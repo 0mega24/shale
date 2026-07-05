@@ -5,6 +5,7 @@
 #include <wlr/types/wlr_scene.h>
 #include <wlr/types/wlr_seat.h>
 #include <wlr/types/wlr_xdg_shell.h>
+#include <wlr/util/log.h>
 
 #include "shale.h"
 
@@ -89,6 +90,20 @@ static void hide_all_except(struct shale_server *server, struct shale_toplevel *
 	wl_list_for_each(entry, &server->scratchpad.entries, link) {
 		if (entry->toplevel != except && entry->toplevel->scene_tree->node.enabled) {
 			set_entry_visible(entry->toplevel, false);
+		}
+	}
+}
+
+void shale_scratchpad_blur(struct shale_server *server, struct wlr_surface *prev_surface) {
+	if (prev_surface == NULL) {
+		return;
+	}
+	struct shale_scratchpad_entry *entry;
+	wl_list_for_each(entry, &server->scratchpad.entries, link) {
+		if (entry->toplevel->xdg_toplevel->base->surface == prev_surface &&
+				entry->toplevel->scene_tree->node.enabled) {
+			set_entry_visible(entry->toplevel, false);
+			return;
 		}
 	}
 }
@@ -196,4 +211,15 @@ void shale_scratchpad_cycle(struct shale_server *server) {
 	next = wl_container_of(next_link, next, link);
 
 	show_and_focus(server, next->toplevel);
+}
+
+void shale_scratchpad_keep_on_top(struct shale_server *server) {
+	struct shale_scratchpad_entry *entry;
+	wl_list_for_each(entry, &server->scratchpad.entries, link) {
+		if (entry->toplevel->scene_tree->node.enabled) {
+			wlr_scene_node_raise_to_top(&entry->toplevel->scene_tree->node);
+			wlr_log(WLR_DEBUG, "scratchpad: reasserted visible entry on top");
+			return;
+		}
+	}
 }

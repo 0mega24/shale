@@ -34,14 +34,34 @@ void shale_focus_toplevel(struct shale_toplevel *toplevel, struct wlr_surface *s
 			keyboard->keycodes, keyboard->num_keycodes, &keyboard->modifiers);
 	}
 
-	struct shale_toplevel *prev_toplevel = server->desktop.focus != NULL ?
-		server->desktop.focus->client : NULL;
-	server->desktop.focus = toplevel->node;
-	shale_history_add(toplevel->node);
-	if (prev_toplevel != NULL && prev_toplevel != toplevel) {
-		shale_border_update(prev_toplevel, false);
+	/*
+	 * A scratchpad toplevel has no tree node: focusing one must not touch
+	 * desktop focus/history/borders, which all assume a tiled node.
+	 */
+	if (toplevel->node != NULL) {
+		struct shale_toplevel *prev_toplevel = server->desktop.focus != NULL ?
+			server->desktop.focus->client : NULL;
+		server->desktop.focus = toplevel->node;
+		shale_history_add(toplevel->node);
+		if (prev_toplevel != NULL && prev_toplevel != toplevel) {
+			shale_border_update(prev_toplevel, false);
+		}
+		shale_border_update(toplevel, true);
 	}
-	shale_border_update(toplevel, true);
+
+	/*
+	 * A visible scratchpad window hides itself the moment focus moves
+	 * away, regardless of what it moved to (another tiled window, a
+	 * different scratchpad entry, anything).
+	 */
+	shale_scratchpad_blur(server, prev_surface);
+
+	/*
+	 * Every toplevel scene node is a sibling in one flat scene tree, so
+	 * raising a regular tiled window above can put it above a currently
+	 * visible scratchpad window. Reassert scratchpad-on-top afterward.
+	 */
+	shale_scratchpad_keep_on_top(server);
 }
 
 struct shale_toplevel *shale_desktop_toplevel_at(struct shale_server *server,

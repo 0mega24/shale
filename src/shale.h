@@ -227,5 +227,7 @@ void shale_scratchpad_toggle_last(struct shale_server *server);
 void shale_scratchpad_hide_all(struct shale_server *server, const char *profile);
 void shale_scratchpad_hide_focused(struct shale_server *server);
 void shale_scratchpad_cycle(struct shale_server *server);
+void shale_scratchpad_keep_on_top(struct shale_server *server);
+void shale_scratchpad_blur(struct shale_server *server, struct wlr_surface *prev_surface);
 
 #endif /* SHALE_H */

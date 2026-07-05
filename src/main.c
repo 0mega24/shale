@@ -92,6 +92,7 @@ int main(int argc, char *argv[]) {
 			execl("/bin/sh", "/bin/sh", "-c", startup_cmd, (void *)NULL);
 		}
 	}
+
 	wlr_log(WLR_INFO, "Running shale on WAYLAND_DISPLAY=%s", socket);
 	wl_display_run(server.wl_display);
 
