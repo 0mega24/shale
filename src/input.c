@@ -17,6 +17,21 @@ static bool handle_keybinding(struct shale_server *server, xkb_keysym_t sym) {
 	case XKB_KEY_F1:
 		shale_tree_focus_cycle(server, true);
 		break;
+	case XKB_KEY_F2:
+		shale_tree_rotate(server, 90);
+		break;
+	case XKB_KEY_F3:
+		shale_tree_flip(server, FLIP_HORIZONTAL);
+		break;
+	case XKB_KEY_F4:
+		shale_tree_equalize(server);
+		break;
+	case XKB_KEY_F5:
+		shale_tree_balance(server);
+		break;
+	case XKB_KEY_F6:
+		shale_tree_circulate(server, CIRCULATE_FORWARD);
+		break;
 	default:
 		return false;
 	}

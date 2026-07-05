@@ -80,6 +80,120 @@ struct shale_node *shale_prev_leaf(struct shale_node *n, struct shale_node *r) {
 	return shale_second_extrema(p->parent->first_child);
 }
 
+void shale_rotate_tree(struct shale_node *n, int deg) {
+	if (n == NULL || shale_is_leaf(n) || deg == 0) {
+		return;
+	}
+
+	if ((deg == 90 && n->split_type == TYPE_HORIZONTAL) ||
+	    (deg == 270 && n->split_type == TYPE_VERTICAL) ||
+	    deg == 180) {
+		struct shale_node *tmp = n->first_child;
+		n->first_child = n->second_child;
+		n->second_child = tmp;
+		n->split_ratio = 1.0 - n->split_ratio;
+	}
+
+	if (deg != 180) {
+		n->split_type = n->split_type == TYPE_HORIZONTAL ? TYPE_VERTICAL : TYPE_HORIZONTAL;
+	}
+
+	shale_rotate_tree(n->first_child, deg);
+	shale_rotate_tree(n->second_child, deg);
+}
+
+void shale_flip_tree(struct shale_node *n, enum shale_flip flp) {
+	if (n == NULL || shale_is_leaf(n)) {
+		return;
+	}
+
+	if ((flp == FLIP_HORIZONTAL && n->split_type == TYPE_HORIZONTAL) ||
+	    (flp == FLIP_VERTICAL && n->split_type == TYPE_VERTICAL)) {
+		struct shale_node *tmp = n->first_child;
+		n->first_child = n->second_child;
+		n->second_child = tmp;
+		n->split_ratio = 1.0 - n->split_ratio;
+	}
+
+	shale_flip_tree(n->first_child, flp);
+	shale_flip_tree(n->second_child, flp);
+}
+
+void shale_equalize_tree(struct shale_node *n) {
+	if (n == NULL) {
+		return;
+	}
+	n->split_ratio = 0.5;
+	shale_equalize_tree(n->first_child);
+	shale_equalize_tree(n->second_child);
+}
+
+int shale_balance_tree(struct shale_node *n) {
+	if (n == NULL) {
+		return 0;
+	} else if (shale_is_leaf(n)) {
+		return 1;
+	} else {
+		int b1 = shale_balance_tree(n->first_child);
+		int b2 = shale_balance_tree(n->second_child);
+		int b = b1 + b2;
+		if (b1 > 0 && b2 > 0) {
+			n->split_ratio = (double)b1 / b;
+		}
+		return b;
+	}
+}
+
+void shale_circulate_leaves(struct shale_desktop *d, enum shale_circulate_dir dir) {
+	if (d->root == NULL || shale_is_leaf(d->root)) {
+		return;
+	}
+
+	int count = 0;
+	for (struct shale_node *n = shale_first_extrema(d->root); n != NULL;
+			n = shale_next_leaf(n, d->root)) {
+		count++;
+	}
+	if (count < 2) {
+		return;
+	}
+
+	struct shale_node **leaves = calloc(count, sizeof(*leaves));
+	int i = 0;
+	for (struct shale_node *n = shale_first_extrema(d->root); n != NULL;
+			n = shale_next_leaf(n, d->root)) {
+		leaves[i++] = n;
+	}
+
+	if (dir == CIRCULATE_FORWARD) {
+		struct shale_toplevel *carry = leaves[count - 1]->client;
+		for (int j = count - 1; j > 0; j--) {
+			leaves[j]->client = leaves[j - 1]->client;
+			if (leaves[j]->client != NULL) {
+				leaves[j]->client->node = leaves[j];
+			}
+		}
+		leaves[0]->client = carry;
+		if (leaves[0]->client != NULL) {
+			leaves[0]->client->node = leaves[0];
+		}
+	} else {
+		struct shale_toplevel *carry = leaves[0]->client;
+		for (int j = 0; j < count - 1; j++) {
+			leaves[j]->client = leaves[j + 1]->client;
+			if (leaves[j]->client != NULL) {
+				leaves[j]->client->node = leaves[j];
+			}
+		}
+		leaves[count - 1]->client = carry;
+		if (leaves[count - 1]->client != NULL) {
+			leaves[count - 1]->client->node = leaves[count - 1];
+		}
+	}
+
+	free(leaves);
+}
+
 static struct shale_node *make_node(void) {
 	struct shale_node *n = calloc(1, sizeof(*n));
 	n->split_ratio = 0.5;
@@ -257,6 +371,41 @@ void shale_tree_relayout(struct shale_server *server) {
 	}
 	shale_apply_layout(server->desktop.root, server->layout_box);
 	update_borders(&server->desktop, server->desktop.root);
+}
+
+void shale_tree_rotate(struct shale_server *server, int deg) {
+	struct shale_node *target = server->desktop.focus != NULL ?
+		server->desktop.focus->parent : NULL;
+	if (target == NULL) {
+		target = server->desktop.root;
+	}
+	shale_rotate_tree(target, deg);
+	shale_tree_relayout(server);
+}
+
+void shale_tree_flip(struct shale_server *server, enum shale_flip flp) {
+	struct shale_node *target = server->desktop.focus != NULL ?
+		server->desktop.focus->parent : NULL;
+	if (target == NULL) {
+		target = server->desktop.root;
+	}
+	shale_flip_tree(target, flp);
+	shale_tree_relayout(server);
+}
+
+void shale_tree_equalize(struct shale_server *server) {
+	shale_equalize_tree(server->desktop.root);
+	shale_tree_relayout(server);
+}
+
+void shale_tree_balance(struct shale_server *server) {
+	shale_balance_tree(server->desktop.root);
+	shale_tree_relayout(server);
+}
+
+void shale_tree_circulate(struct shale_server *server, enum shale_circulate_dir dir) {
+	shale_circulate_leaves(&server->desktop, dir);
+	shale_tree_relayout(server);
 }
 
 void shale_tree_focus_cycle(struct shale_server *server, bool forward) {

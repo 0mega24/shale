@@ -176,6 +176,11 @@ void shale_tree_relayout(struct shale_server *server);
 void shale_tree_insert_toplevel(struct shale_server *server, struct shale_toplevel *toplevel);
 void shale_tree_remove_toplevel(struct shale_server *server, struct shale_toplevel *toplevel);
 void shale_tree_focus_cycle(struct shale_server *server, bool forward);
+void shale_tree_rotate(struct shale_server *server, int deg);
+void shale_tree_flip(struct shale_server *server, enum shale_flip flp);
+void shale_tree_equalize(struct shale_server *server);
+void shale_tree_balance(struct shale_server *server);
+void shale_tree_circulate(struct shale_server *server, enum shale_circulate_dir dir);
 void shale_border_update(struct shale_toplevel *toplevel, bool focused);
 
 #endif /* SHALE_H */
