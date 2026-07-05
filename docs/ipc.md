@@ -234,12 +234,24 @@ shalec scratchpad list-profiles
 Config keys (namespaced under `scratchpad.*` and `scratch.*`, matching the
 fork's naming): `scratchpad.spawn_command`, `scratchpad.default`,
 `scratchpad.profile_<NAME>` (up to 16 profiles), `scratch.width_ratio`,
-`scratch.height_ratio` (both default `0.5`, centered in the layout box),
-`scratch.autohide`, `scratch.autohide_blur_delay_ms` (default `250`),
-`scratch.autohide_desktop_delay_ms` (default `50`). Autohide behavior is
-unchanged from the fork: hide non-focused scratchpad windows a short delay
-after focus moves elsewhere, and hide all of them a shorter delay after a
-desktop/monitor switch.
+`scratch.height_ratio` (both default `0.5`, centered in the layout box).
+
+Three invariants are unconditional baseline behavior in shale, not
+optional config (a second deliberate deviation from the fork, which gates
+its equivalent behind a debounced, opt-in `scratch_autohide` setting):
+
+- **Always on top while visible.** Every toplevel's scene node is a
+  sibling in one flat scene graph, so any newly-focused tiled window can
+  otherwise end up rendered above a visible scratchpad window.
+  `shale_scratchpad_keep_on_top()` reasserts the visible entry's stacking
+  position after every focus change.
+- **At most one visible at a time.** Every code path that shows a
+  scratchpad entry (`toggle`, `toggle last`, `cycle`) hides every other
+  entry first.
+- **Hides immediately on blur, no debounce.** The instant keyboard focus
+  moves away from a visible scratchpad window, to anything, it hides
+  itself (`shale_scratchpad_blur()`). `toggle` still shows it again on
+  request; there's no separate desktop-switch delay to configure.
 
 A window becomes a scratchpad window the same way any other rule-driven
 state is assigned — `rule -a CLASS state=scratch` — once the Phase 5 rule
