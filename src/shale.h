@@ -8,6 +8,7 @@
 #include <wlr/types/wlr_scene.h>
 #include <wlr/types/wlr_seat.h>
 #include <wlr/types/wlr_xcursor_manager.h>
+#include <wlr/types/wlr_xdg_decoration_v1.h>
 #include <wlr/types/wlr_xdg_shell.h>
 
 enum shale_cursor_mode {
@@ -93,6 +94,9 @@ struct shale_server {
 	struct wl_listener new_xdg_toplevel;
 	struct wl_listener new_xdg_popup;
 
+	struct wlr_xdg_decoration_manager_v1 *xdg_decoration_manager;
+	struct wl_listener new_toplevel_decoration;
+
 	struct shale_desktop desktop;
 	struct wlr_box layout_box;
 	struct shale_scratchpad scratchpad;
@@ -135,6 +139,7 @@ struct shale_toplevel {
 	struct shale_node *node;
 	struct shale_scratchpad_entry *scratchpad_entry;
 	struct wlr_xdg_toplevel *xdg_toplevel;
+	struct wlr_xdg_toplevel_decoration_v1 *xdg_decoration;
 	struct wlr_scene_tree *scene_tree;
 	struct wlr_scene_rect *border[4]; /* north, south, west, east */
 	struct wl_listener map;

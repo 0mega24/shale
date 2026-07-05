@@ -37,6 +37,10 @@ static void xdg_toplevel_commit(struct wl_listener *listener, void *data) {
 
 	if (toplevel->xdg_toplevel->base->initial_commit) {
 		wlr_xdg_toplevel_set_size(toplevel->xdg_toplevel, 0, 0);
+		if (toplevel->xdg_decoration != NULL) {
+			wlr_xdg_toplevel_decoration_v1_set_mode(toplevel->xdg_decoration,
+				WLR_XDG_TOPLEVEL_DECORATION_V1_MODE_SERVER_SIDE);
+		}
 	}
 }
 
@@ -158,10 +162,66 @@ static void server_new_xdg_popup(struct wl_listener *listener, void *data) {
 	wl_signal_add(&xdg_popup->events.destroy, &popup->destroy);
 }
 
+/*
+ * The tree owns every window's border, so clients are always forced into
+ * server-side decoration mode: no client-drawn titlebar, no close button.
+ */
+struct shale_decoration {
+	struct wlr_xdg_toplevel_decoration_v1 *deco;
+	struct shale_toplevel *toplevel;
+	struct wl_listener request_mode;
+	struct wl_listener destroy;
+};
+
+static void decoration_request_mode(struct wl_listener *listener, void *data) {
+	struct shale_decoration *decoration = wl_container_of(listener, decoration, request_mode);
+	/*
+	 * Calling set_mode before the xdg_surface's initial commit schedules a
+	 * configure on an uninitialized surface. If that's the case here,
+	 * xdg_toplevel_commit's initial_commit branch applies the mode instead
+	 * once the surface is ready (matches sway's xdg_decoration.c).
+	 */
+	if (decoration->deco->toplevel->base->initialized) {
+		wlr_xdg_toplevel_decoration_v1_set_mode(decoration->deco,
+			WLR_XDG_TOPLEVEL_DECORATION_V1_MODE_SERVER_SIDE);
+	}
+}
+
+static void decoration_destroy(struct wl_listener *listener, void *data) {
+	struct shale_decoration *decoration = wl_container_of(listener, decoration, destroy);
+	if (decoration->toplevel != NULL) {
+		decoration->toplevel->xdg_decoration = NULL;
+	}
+	wl_list_remove(&decoration->request_mode.link);
+	wl_list_remove(&decoration->destroy.link);
+	free(decoration);
+}
+
+static void server_new_toplevel_decoration(struct wl_listener *listener, void *data) {
+	struct wlr_xdg_toplevel_decoration_v1 *deco = data;
+	struct wlr_scene_tree *tree = deco->toplevel->base->data;
+	struct shale_toplevel *toplevel = tree->node.data;
+
+	struct shale_decoration *decoration = calloc(1, sizeof(*decoration));
+	decoration->deco = deco;
+	decoration->toplevel = toplevel;
+	toplevel->xdg_decoration = deco;
+
+	decoration->request_mode.notify = decoration_request_mode;
+	wl_signal_add(&deco->events.request_mode, &decoration->request_mode);
+	decoration->destroy.notify = decoration_destroy;
+	wl_signal_add(&deco->events.destroy, &decoration->destroy);
+}
+
 void shale_surface_init(struct shale_server *server) {
 	server->xdg_shell = wlr_xdg_shell_create(server->wl_display, 3);
 	server->new_xdg_toplevel.notify = server_new_xdg_toplevel;
 	wl_signal_add(&server->xdg_shell->events.new_toplevel, &server->new_xdg_toplevel);
 	server->new_xdg_popup.notify = server_new_xdg_popup;
 	wl_signal_add(&server->xdg_shell->events.new_popup, &server->new_xdg_popup);
+
+	server->xdg_decoration_manager = wlr_xdg_decoration_manager_v1_create(server->wl_display);
+	server->new_toplevel_decoration.notify = server_new_toplevel_decoration;
+	wl_signal_add(&server->xdg_decoration_manager->events.new_toplevel_decoration,
+		&server->new_toplevel_decoration);
 }
