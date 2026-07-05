@@ -304,9 +304,14 @@ void shale_tree_remove_toplevel(struct shale_server *server, struct shale_toplev
 		free(p);
 
 		if (d->focus == n) {
-			d->focus = shale_first_extrema(b);
+			d->focus = shale_history_last_node(n);
+			if (d->focus == NULL) {
+				d->focus = shale_first_extrema(b);
+			}
 		}
 	}
+
+	shale_history_remove(n);
 
 	if (n->presel != NULL) {
 		free(n->presel);

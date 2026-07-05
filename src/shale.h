@@ -54,6 +54,12 @@ struct shale_node {
 	struct shale_toplevel *client;
 };
 
+struct shale_history {
+	struct shale_node *node;
+	struct shale_history *prev;
+	struct shale_history *next;
+};
+
 struct shale_desktop {
 	struct shale_node *root;
 	struct shale_node *focus;
@@ -181,6 +187,11 @@ void shale_tree_flip(struct shale_server *server, enum shale_flip flp);
 void shale_tree_equalize(struct shale_server *server);
 void shale_tree_balance(struct shale_server *server);
 void shale_tree_circulate(struct shale_server *server, enum shale_circulate_dir dir);
+
+/* history.c */
+void shale_history_add(struct shale_node *n);
+void shale_history_remove(struct shale_node *n);
+struct shale_node *shale_history_last_node(struct shale_node *exclude);
 void shale_border_update(struct shale_toplevel *toplevel, bool focused);
 
 #endif /* SHALE_H */

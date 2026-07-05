@@ -1,0 +1,51 @@
+#include <stdlib.h>
+
+#include "shale.h"
+
+static struct shale_history *history_head;
+static struct shale_history *history_tail;
+
+void shale_history_add(struct shale_node *n) {
+	shale_history_remove(n);
+
+	struct shale_history *h = calloc(1, sizeof(*h));
+	h->node = n;
+	h->next = history_head;
+	h->prev = NULL;
+	if (history_head != NULL) {
+		history_head->prev = h;
+	}
+	history_head = h;
+	if (history_tail == NULL) {
+		history_tail = h;
+	}
+}
+
+void shale_history_remove(struct shale_node *n) {
+	for (struct shale_history *h = history_head; h != NULL; h = h->next) {
+		if (h->node != n) {
+			continue;
+		}
+		if (h->prev != NULL) {
+			h->prev->next = h->next;
+		} else {
+			history_head = h->next;
+		}
+		if (h->next != NULL) {
+			h->next->prev = h->prev;
+		} else {
+			history_tail = h->prev;
+		}
+		free(h);
+		return;
+	}
+}
+
+struct shale_node *shale_history_last_node(struct shale_node *exclude) {
+	for (struct shale_history *h = history_head; h != NULL; h = h->next) {
+		if (h->node != exclude) {
+			return h->node;
+		}
+	}
+	return NULL;
+}

@@ -37,6 +37,7 @@ void shale_focus_toplevel(struct shale_toplevel *toplevel, struct wlr_surface *s
 	struct shale_toplevel *prev_toplevel = server->desktop.focus != NULL ?
 		server->desktop.focus->client : NULL;
 	server->desktop.focus = toplevel->node;
+	shale_history_add(toplevel->node);
 	if (prev_toplevel != NULL && prev_toplevel != toplevel) {
 		shale_border_update(prev_toplevel, false);
 	}
