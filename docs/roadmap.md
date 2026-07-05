@@ -122,14 +122,29 @@ Deliverables:
 - Full `desktop`/`monitor` command surface from `docs/ipc.md`.
 - Window rules with pattern matching on class/instance/title.
 - Receptacles (empty leaf nodes as placement slots).
-- Scratchpad, ported from the `0mega24/bspwm` fork.
+- Scratchpad rule integration: `rule -a CLASS state=scratch` routes a
+  matching client into the scratchpad list instead of the BSP tree,
+  replacing the hardcoded `app_id` capture added ahead of schedule in
+  Phase 2 (see below).
 - Xwayland integration behind a config toggle.
 - Preselection UI: a semi-transparent overlay showing the pending split.
 
 Exit criteria: a three-monitor NVIDIA setup runs with independent desktop
 rings per monitor, hot-plug survives a monitor being unplugged and
-replugged mid-session, and the ported scratchpad behaves identically to
-its bspwm counterpart.
+replugged mid-session, and the scratchpad behaves identically to the
+`0mega24/bspwm` fork it's ported from, module for module.
+
+> **Note:** the scratchpad's core module (`src/scratchpad.c`,
+> `src/history.c`-adjacent) landed early, alongside Phase 2, because it's
+> an architectural decision rather than a feature: unlike the bspwm fork
+> (where a scratchpad window is a tree leaf carrying a `scratch` flag),
+> shale keeps scratchpad windows out of `shale_node`/`shale_desktop`
+> entirely — a separate `shale_scratchpad` list on the server. Toggling a
+> scratchpad window never triggers a tree relayout and can never be
+> accidentally tiled by a tree operation. What Phase 5 adds is the rule
+> engine that makes capture declarative (`state=scratch`) instead of the
+> temporary hardcoded `app_id` marker. See `docs/ipc.md`'s `scratchpad`
+> subject for the full command surface, already specified.
 
 Depends on: Phase 4.
 

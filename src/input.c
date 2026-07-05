@@ -32,6 +32,9 @@ static bool handle_keybinding(struct shale_server *server, xkb_keysym_t sym) {
 	case XKB_KEY_F6:
 		shale_tree_circulate(server, CIRCULATE_FORWARD);
 		break;
+	case XKB_KEY_grave:
+		shale_scratchpad_toggle(server, NULL);
+		break;
 	default:
 		return false;
 	}

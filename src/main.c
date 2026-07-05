@@ -69,6 +69,7 @@ int main(int argc, char *argv[]) {
 	server.scene_layout = wlr_scene_attach_output_layout(server.scene, server.output_layout);
 
 	shale_output_init(&server);
+	shale_scratchpad_init(&server);
 	shale_surface_init(&server);
 	shale_seat_init(&server);
 	shale_input_init(&server);

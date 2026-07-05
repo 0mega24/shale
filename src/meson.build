@@ -6,6 +6,7 @@ shale_sources = files(
   'seat.c',
   'tree.c',
   'history.c',
+  'scratchpad.c',
 ) + [xdg_shell_protocol_h]
 
 shale_deps = [

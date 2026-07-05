@@ -9,6 +9,11 @@
 static void xdg_toplevel_map(struct wl_listener *listener, void *data) {
 	struct shale_toplevel *toplevel = wl_container_of(listener, toplevel, map);
 
+	if (shale_scratchpad_should_capture(toplevel->xdg_toplevel)) {
+		shale_scratchpad_add(toplevel->server, toplevel);
+		return;
+	}
+
 	shale_tree_insert_toplevel(toplevel->server, toplevel);
 	shale_focus_toplevel(toplevel, toplevel->xdg_toplevel->base->surface);
 }
@@ -20,7 +25,11 @@ static void xdg_toplevel_unmap(struct wl_listener *listener, void *data) {
 		shale_reset_cursor_mode(toplevel->server);
 	}
 
-	shale_tree_remove_toplevel(toplevel->server, toplevel);
+	if (toplevel->scratchpad_entry != NULL) {
+		shale_scratchpad_remove(toplevel);
+	} else {
+		shale_tree_remove_toplevel(toplevel->server, toplevel);
+	}
 }
 
 static void xdg_toplevel_commit(struct wl_listener *listener, void *data) {

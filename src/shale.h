@@ -65,6 +65,22 @@ struct shale_desktop {
 	struct shale_node *focus;
 };
 
+/*
+ * Scratchpad windows never enter the BSP tree at all: they live in this
+ * list instead, floating, centered, sized as a ratio of the layout box.
+ * A shale_node is a tiling slot; a scratchpad entry is not one.
+ */
+struct shale_scratchpad_entry {
+	struct shale_toplevel *toplevel;
+	char profile[64];
+	struct wl_list link;
+};
+
+struct shale_scratchpad {
+	struct wl_list entries; /* shale_scratchpad_entry.link */
+	struct shale_toplevel *last_shown;
+};
+
 struct shale_server {
 	struct wl_display *wl_display;
 	struct wlr_backend *backend;
@@ -79,6 +95,7 @@ struct shale_server {
 
 	struct shale_desktop desktop;
 	struct wlr_box layout_box;
+	struct shale_scratchpad scratchpad;
 
 	struct wlr_cursor *cursor;
 	struct wlr_xcursor_manager *cursor_mgr;
@@ -116,6 +133,7 @@ struct shale_output {
 struct shale_toplevel {
 	struct shale_server *server;
 	struct shale_node *node;
+	struct shale_scratchpad_entry *scratchpad_entry;
 	struct wlr_xdg_toplevel *xdg_toplevel;
 	struct wlr_scene_tree *scene_tree;
 	struct wlr_scene_rect *border[4]; /* north, south, west, east */
@@ -193,5 +211,16 @@ void shale_history_add(struct shale_node *n);
 void shale_history_remove(struct shale_node *n);
 struct shale_node *shale_history_last_node(struct shale_node *exclude);
 void shale_border_update(struct shale_toplevel *toplevel, bool focused);
+
+/* scratchpad.c */
+void shale_scratchpad_init(struct shale_server *server);
+bool shale_scratchpad_should_capture(struct wlr_xdg_toplevel *xdg_toplevel);
+void shale_scratchpad_add(struct shale_server *server, struct shale_toplevel *toplevel);
+void shale_scratchpad_remove(struct shale_toplevel *toplevel);
+void shale_scratchpad_toggle(struct shale_server *server, const char *profile);
+void shale_scratchpad_toggle_last(struct shale_server *server);
+void shale_scratchpad_hide_all(struct shale_server *server, const char *profile);
+void shale_scratchpad_hide_focused(struct shale_server *server);
+void shale_scratchpad_cycle(struct shale_server *server);
 
 #endif /* SHALE_H */

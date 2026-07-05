@@ -1,0 +1,199 @@
+#include <stdlib.h>
+#include <string.h>
+#include <unistd.h>
+#include <wlr/types/wlr_compositor.h>
+#include <wlr/types/wlr_scene.h>
+#include <wlr/types/wlr_seat.h>
+#include <wlr/types/wlr_xdg_shell.h>
+
+#include "shale.h"
+
+#define SCRATCH_WIDTH_RATIO  0.5
+#define SCRATCH_HEIGHT_RATIO 0.5
+
+/*
+ * Rule-driven capture (rule -a ... state=scratch) is Phase 5. Until then,
+ * a client is claimed for the scratchpad by app_id, matching the spawn
+ * command below.
+ */
+#define SHALE_SCRATCH_APP_ID  "shale-scratch"
+#define SHALE_SCRATCH_SPAWN_CMD "alacritty --class=shale-scratch"
+
+void shale_scratchpad_init(struct shale_server *server) {
+	wl_list_init(&server->scratchpad.entries);
+	server->scratchpad.last_shown = NULL;
+}
+
+bool shale_scratchpad_should_capture(struct wlr_xdg_toplevel *xdg_toplevel) {
+	return xdg_toplevel->app_id != NULL &&
+		strcmp(xdg_toplevel->app_id, SHALE_SCRATCH_APP_ID) == 0;
+}
+
+static void position_entry(struct shale_server *server, struct shale_toplevel *toplevel) {
+	struct wlr_box box = server->layout_box;
+	int w = box.width * SCRATCH_WIDTH_RATIO;
+	int h = box.height * SCRATCH_HEIGHT_RATIO;
+	int x = box.x + (box.width - w) / 2;
+	int y = box.y + (box.height - h) / 2;
+	wlr_scene_node_set_position(&toplevel->scene_tree->node, x, y);
+	wlr_xdg_toplevel_set_size(toplevel->xdg_toplevel, w, h);
+}
+
+static void set_entry_visible(struct shale_toplevel *toplevel, bool visible) {
+	wlr_scene_node_set_enabled(&toplevel->scene_tree->node, visible);
+	for (int i = 0; i < 4; i++) {
+		if (toplevel->border[i] != NULL) {
+			wlr_scene_node_set_enabled(&toplevel->border[i]->node, visible);
+		}
+	}
+}
+
+void shale_scratchpad_add(struct shale_server *server, struct shale_toplevel *toplevel) {
+	struct shale_scratchpad_entry *entry = calloc(1, sizeof(*entry));
+	entry->toplevel = toplevel;
+	const char *app_id = toplevel->xdg_toplevel->app_id;
+	snprintf(entry->profile, sizeof(entry->profile), "%s", app_id != NULL ? app_id : "");
+	toplevel->scratchpad_entry = entry;
+
+	wl_list_insert(&server->scratchpad.entries, &entry->link);
+	position_entry(server, toplevel);
+	set_entry_visible(toplevel, false);
+}
+
+void shale_scratchpad_remove(struct shale_toplevel *toplevel) {
+	struct shale_scratchpad_entry *entry = toplevel->scratchpad_entry;
+	if (entry == NULL) {
+		return;
+	}
+	if (toplevel->server->scratchpad.last_shown == toplevel) {
+		toplevel->server->scratchpad.last_shown = NULL;
+	}
+	wl_list_remove(&entry->link);
+	free(entry);
+	toplevel->scratchpad_entry = NULL;
+}
+
+static struct shale_scratchpad_entry *find_for_profile(struct shale_server *server,
+		const char *profile) {
+	struct shale_scratchpad_entry *entry;
+	wl_list_for_each(entry, &server->scratchpad.entries, link) {
+		if (profile == NULL || profile[0] == '\0' || strcmp(entry->profile, profile) == 0) {
+			return entry;
+		}
+	}
+	return NULL;
+}
+
+static void hide_all_except(struct shale_server *server, struct shale_toplevel *except) {
+	struct shale_scratchpad_entry *entry;
+	wl_list_for_each(entry, &server->scratchpad.entries, link) {
+		if (entry->toplevel != except && entry->toplevel->scene_tree->node.enabled) {
+			set_entry_visible(entry->toplevel, false);
+		}
+	}
+}
+
+static void show_and_focus(struct shale_server *server, struct shale_toplevel *toplevel) {
+	hide_all_except(server, toplevel);
+	set_entry_visible(toplevel, true);
+	wlr_scene_node_raise_to_top(&toplevel->scene_tree->node);
+	shale_focus_toplevel(toplevel, toplevel->xdg_toplevel->base->surface);
+	server->scratchpad.last_shown = toplevel;
+}
+
+static bool is_focused_visible_scratch(struct shale_server *server,
+		struct shale_scratchpad_entry *entry) {
+	struct wlr_surface *focused = server->seat->keyboard_state.focused_surface;
+	return entry->toplevel->xdg_toplevel->base->surface == focused &&
+		entry->toplevel->scene_tree->node.enabled;
+}
+
+void shale_scratchpad_toggle(struct shale_server *server, const char *profile) {
+	if (profile == NULL) {
+		struct shale_scratchpad_entry *entry;
+		wl_list_for_each(entry, &server->scratchpad.entries, link) {
+			if (is_focused_visible_scratch(server, entry)) {
+				set_entry_visible(entry->toplevel, false);
+				return;
+			}
+		}
+	}
+
+	struct shale_scratchpad_entry *entry = find_for_profile(server, profile);
+	if (entry != NULL) {
+		show_and_focus(server, entry->toplevel);
+		return;
+	}
+
+	pid_t pid = fork();
+	if (pid == 0) {
+		setsid();
+		execl("/bin/sh", "sh", "-c", SHALE_SCRATCH_SPAWN_CMD, (void *)NULL);
+		_exit(1);
+	}
+}
+
+void shale_scratchpad_toggle_last(struct shale_server *server) {
+	struct shale_toplevel *toplevel = server->scratchpad.last_shown;
+	if (toplevel == NULL || toplevel->scratchpad_entry == NULL) {
+		server->scratchpad.last_shown = NULL;
+		return;
+	}
+	if (toplevel->scene_tree->node.enabled) {
+		set_entry_visible(toplevel, false);
+	} else {
+		show_and_focus(server, toplevel);
+	}
+}
+
+void shale_scratchpad_hide_all(struct shale_server *server, const char *profile) {
+	struct shale_scratchpad_entry *entry;
+	wl_list_for_each(entry, &server->scratchpad.entries, link) {
+		if (profile != NULL && profile[0] != '\0' && strcmp(entry->profile, profile) != 0) {
+			continue;
+		}
+		set_entry_visible(entry->toplevel, false);
+	}
+}
+
+void shale_scratchpad_hide_focused(struct shale_server *server) {
+	struct shale_scratchpad_entry *entry;
+	wl_list_for_each(entry, &server->scratchpad.entries, link) {
+		if (is_focused_visible_scratch(server, entry)) {
+			set_entry_visible(entry->toplevel, false);
+			return;
+		}
+	}
+}
+
+void shale_scratchpad_cycle(struct shale_server *server) {
+	if (wl_list_empty(&server->scratchpad.entries)) {
+		return;
+	}
+
+	struct wlr_surface *focused = server->seat->keyboard_state.focused_surface;
+	struct shale_scratchpad_entry *entry, *cur = NULL;
+	wl_list_for_each(entry, &server->scratchpad.entries, link) {
+		if (entry->toplevel->xdg_toplevel->base->surface == focused) {
+			cur = entry;
+			break;
+		}
+	}
+	if (cur == NULL) {
+		wl_list_for_each(entry, &server->scratchpad.entries, link) {
+			if (entry->toplevel->scene_tree->node.enabled) {
+				cur = entry;
+				break;
+			}
+		}
+	}
+
+	struct shale_scratchpad_entry *next;
+	struct wl_list *next_link = (cur != NULL) ? cur->link.next : server->scratchpad.entries.next;
+	if (next_link == &server->scratchpad.entries) {
+		next_link = next_link->next;
+	}
+	next = wl_container_of(next_link, next, link);
+
+	show_and_focus(server, next->toplevel);
+}

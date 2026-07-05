@@ -149,10 +149,12 @@ Selectors combine: `shalec node biggest.local.floating -f` is valid.
 | `-l`, `--list` | | list active rules |
 
 Rule options (space-separated `key=value` pairs after the pattern):
-`desktop=<SEL>`, `monitor=<SEL>`, `state=<tiled\|floating\|fullscreen>`,
+`desktop=<SEL>`, `monitor=<SEL>`, `state=<tiled\|floating\|fullscreen\|scratch>`,
 `layer=<below\|normal\|above>`, `follow=<on\|off>`, `sticky=<on\|off>`,
 `hidden=<on\|off>`, `border=<on\|off>`, `center=<on\|off>`, and, as shale
 extensions, `opacity=<0.0-1.0>`, `corner=<0\|PX>`, `blur=<on\|off>`.
+`state=scratch` routes the window to the scratchpad list instead of the
+BSP tree — see the `scratchpad` subject below.
 
 ### `config` — runtime settings
 
@@ -196,6 +198,53 @@ desktop-scoped override is set with `shalec config -m <SEL> <KEY> <VALUE>`
 
 `--bind`/`--unbind`/`--binds` are shale extensions; everything else under
 `wm` mirrors `bspc wm`.
+
+### `scratchpad` — shale-only extension
+
+Ported from [0mega24/bspwm's `scratchpad` branch](https://github.com/0mega24/bspwm/tree/scratchpad),
+with one architectural change: bspwm's fork keeps a scratchpad window as a
+regular tree leaf carrying a `scratch` node flag (hidden/floating via the
+same state machine as every other node). Shale does not. A scratchpad
+window is never inserted into the BSP tree at all — it lives in a
+dedicated list on the compositor (`shale_scratchpad`, see `src/scratchpad.c`),
+entirely outside `shale_node`. Toggling it doesn't touch the tree, doesn't
+trigger a relayout of tiled windows, and can't accidentally get tiled by a
+tree operation. The command surface and behavior are otherwise the same
+as the fork's:
+
+```
+shalec scratchpad toggle [PROFILE|last]
+shalec scratchpad hide [PROFILE]
+shalec scratchpad hide_focused
+shalec scratchpad close [PROFILE]
+shalec scratchpad cycle
+shalec scratchpad list-profiles
+```
+
+| Command | Behavior |
+|---|---|
+| `toggle` | no `PROFILE`: if the focused window is a visible scratchpad window, hide it. Otherwise find a scratchpad window for `scratchpad_default` (or any, if unset), hiding every other visible one, and show + focus it. If none exists, run `scratchpad_spawn_command` (or `scratchpad_profile_<PROFILE>` when a profile is given). |
+| `toggle last` | always retargets the most recently shown scratchpad window, regardless of profile. Fails if none has been shown yet or it no longer exists. |
+| `hide [PROFILE]` | hide every visible scratchpad window, or only ones matching `PROFILE`. |
+| `hide_focused` | hide the focused window if it's a visible scratchpad window. |
+| `close [PROFILE]` | close the focused scratchpad window, or every window matching `PROFILE`. |
+| `cycle` | step to the next scratchpad window in creation order, hiding all others. |
+| `list-profiles` | print each configured `scratchpad_profile_<NAME>=<COMMAND>`. |
+
+Config keys (namespaced under `scratchpad.*` and `scratch.*`, matching the
+fork's naming): `scratchpad.spawn_command`, `scratchpad.default`,
+`scratchpad.profile_<NAME>` (up to 16 profiles), `scratch.width_ratio`,
+`scratch.height_ratio` (both default `0.5`, centered in the layout box),
+`scratch.autohide`, `scratch.autohide_blur_delay_ms` (default `250`),
+`scratch.autohide_desktop_delay_ms` (default `50`). Autohide behavior is
+unchanged from the fork: hide non-focused scratchpad windows a short delay
+after focus moves elsewhere, and hide all of them a shorter delay after a
+desktop/monitor switch.
+
+A window becomes a scratchpad window the same way any other rule-driven
+state is assigned — `rule -a CLASS state=scratch` — once the Phase 5 rule
+engine lands. Until then, `src/scratchpad.c` captures a client by a fixed
+`app_id` marker as a proof of the architecture; see `docs/roadmap.md`.
 
 ### `subscribe` — event stream
 
