@@ -28,13 +28,19 @@ void shale_focus_toplevel(struct shale_toplevel *toplevel, struct wlr_surface *s
 	}
 	struct wlr_keyboard *keyboard = wlr_seat_get_keyboard(seat);
 	wlr_scene_node_raise_to_top(&toplevel->scene_tree->node);
-	wl_list_remove(&toplevel->link);
-	wl_list_insert(&server->toplevels, &toplevel->link);
 	wlr_xdg_toplevel_set_activated(toplevel->xdg_toplevel, true);
 	if (keyboard != NULL) {
 		wlr_seat_keyboard_notify_enter(seat, toplevel->xdg_toplevel->base->surface,
 			keyboard->keycodes, keyboard->num_keycodes, &keyboard->modifiers);
 	}
+
+	struct shale_toplevel *prev_toplevel = server->desktop.focus != NULL ?
+		server->desktop.focus->client : NULL;
+	server->desktop.focus = toplevel->node;
+	if (prev_toplevel != NULL && prev_toplevel != toplevel) {
+		shale_border_update(prev_toplevel, false);
+	}
+	shale_border_update(toplevel, true);
 }
 
 struct shale_toplevel *shale_desktop_toplevel_at(struct shale_server *server,

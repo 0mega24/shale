@@ -9,8 +9,7 @@
 static void xdg_toplevel_map(struct wl_listener *listener, void *data) {
 	struct shale_toplevel *toplevel = wl_container_of(listener, toplevel, map);
 
-	wl_list_insert(&toplevel->server->toplevels, &toplevel->link);
-
+	shale_tree_insert_toplevel(toplevel->server, toplevel);
 	shale_focus_toplevel(toplevel, toplevel->xdg_toplevel->base->surface);
 }
 
@@ -21,7 +20,7 @@ static void xdg_toplevel_unmap(struct wl_listener *listener, void *data) {
 		shale_reset_cursor_mode(toplevel->server);
 	}
 
-	wl_list_remove(&toplevel->link);
+	shale_tree_remove_toplevel(toplevel->server, toplevel);
 }
 
 static void xdg_toplevel_commit(struct wl_listener *listener, void *data) {
@@ -35,6 +34,12 @@ static void xdg_toplevel_commit(struct wl_listener *listener, void *data) {
 static void xdg_toplevel_destroy(struct wl_listener *listener, void *data) {
 	struct shale_toplevel *toplevel = wl_container_of(listener, toplevel, destroy);
 
+	for (int i = 0; i < 4; i++) {
+		if (toplevel->border[i] != NULL) {
+			wlr_scene_node_destroy(&toplevel->border[i]->node);
+		}
+	}
+
 	wl_list_remove(&toplevel->map.link);
 	wl_list_remove(&toplevel->unmap.link);
 	wl_list_remove(&toplevel->commit.link);
@@ -47,15 +52,18 @@ static void xdg_toplevel_destroy(struct wl_listener *listener, void *data) {
 	free(toplevel);
 }
 
+/*
+ * Every node is tiled until Phase 5 adds floating state, so interactive
+ * move/resize requests from clients are ignored: the tree owns geometry.
+ */
 static void xdg_toplevel_request_move(struct wl_listener *listener, void *data) {
-	struct shale_toplevel *toplevel = wl_container_of(listener, toplevel, request_move);
-	shale_begin_interactive(toplevel, SHALE_CURSOR_MOVE, 0);
+	(void)listener;
+	(void)data;
 }
 
 static void xdg_toplevel_request_resize(struct wl_listener *listener, void *data) {
-	struct wlr_xdg_toplevel_resize_event *event = data;
-	struct shale_toplevel *toplevel = wl_container_of(listener, toplevel, request_resize);
-	shale_begin_interactive(toplevel, SHALE_CURSOR_RESIZE, event->edges);
+	(void)listener;
+	(void)data;
 }
 
 static void xdg_toplevel_request_maximize(struct wl_listener *listener, void *data) {
@@ -142,7 +150,6 @@ static void server_new_xdg_popup(struct wl_listener *listener, void *data) {
 }
 
 void shale_surface_init(struct shale_server *server) {
-	wl_list_init(&server->toplevels);
 	server->xdg_shell = wlr_xdg_shell_create(server->wl_display, 3);
 	server->new_xdg_toplevel.notify = server_new_xdg_toplevel;
 	wl_signal_add(&server->xdg_shell->events.new_toplevel, &server->new_xdg_toplevel);

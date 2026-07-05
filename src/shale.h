@@ -1,6 +1,7 @@
 #ifndef SHALE_H
 #define SHALE_H
 
+#include <stdbool.h>
 #include <wayland-server-core.h>
 #include <wlr/types/wlr_cursor.h>
 #include <wlr/types/wlr_output_layout.h>
@@ -15,6 +16,49 @@ enum shale_cursor_mode {
 	SHALE_CURSOR_RESIZE,
 };
 
+enum shale_split_type {
+	TYPE_HORIZONTAL,
+	TYPE_VERTICAL,
+};
+
+enum shale_dir {
+	DIR_NORTH,
+	DIR_WEST,
+	DIR_SOUTH,
+	DIR_EAST,
+};
+
+enum shale_flip {
+	FLIP_HORIZONTAL,
+	FLIP_VERTICAL,
+};
+
+enum shale_circulate_dir {
+	CIRCULATE_FORWARD,
+	CIRCULATE_BACKWARD,
+};
+
+struct shale_presel {
+	double split_ratio;
+	enum shale_dir split_dir;
+};
+
+struct shale_node {
+	enum shale_split_type split_type;
+	double split_ratio;
+	struct shale_presel *presel;
+	struct wlr_box rectangle;
+	struct shale_node *first_child;
+	struct shale_node *second_child;
+	struct shale_node *parent;
+	struct shale_toplevel *client;
+};
+
+struct shale_desktop {
+	struct shale_node *root;
+	struct shale_node *focus;
+};
+
 struct shale_server {
 	struct wl_display *wl_display;
 	struct wlr_backend *backend;
@@ -26,7 +70,9 @@ struct shale_server {
 	struct wlr_xdg_shell *xdg_shell;
 	struct wl_listener new_xdg_toplevel;
 	struct wl_listener new_xdg_popup;
-	struct wl_list toplevels;
+
+	struct shale_desktop desktop;
+	struct wlr_box layout_box;
 
 	struct wlr_cursor *cursor;
 	struct wlr_xcursor_manager *cursor_mgr;
@@ -62,10 +108,11 @@ struct shale_output {
 };
 
 struct shale_toplevel {
-	struct wl_list link;
 	struct shale_server *server;
+	struct shale_node *node;
 	struct wlr_xdg_toplevel *xdg_toplevel;
 	struct wlr_scene_tree *scene_tree;
+	struct wlr_scene_rect *border[4]; /* north, south, west, east */
 	struct wl_listener map;
 	struct wl_listener unmap;
 	struct wl_listener commit;
@@ -109,5 +156,26 @@ struct shale_toplevel *shale_desktop_toplevel_at(struct shale_server *server,
 	double lx, double ly, struct wlr_surface **surface, double *sx, double *sy);
 void shale_begin_interactive(struct shale_toplevel *toplevel,
 	enum shale_cursor_mode mode, uint32_t edges);
+
+/* tree.c */
+bool shale_is_leaf(struct shale_node *n);
+bool shale_is_first_child(struct shale_node *n);
+bool shale_is_second_child(struct shale_node *n);
+struct shale_node *shale_brother_tree(struct shale_node *n);
+struct shale_node *shale_first_extrema(struct shale_node *n);
+struct shale_node *shale_second_extrema(struct shale_node *n);
+struct shale_node *shale_next_leaf(struct shale_node *n, struct shale_node *r);
+struct shale_node *shale_prev_leaf(struct shale_node *n, struct shale_node *r);
+void shale_rotate_tree(struct shale_node *n, int deg);
+void shale_flip_tree(struct shale_node *n, enum shale_flip flp);
+void shale_equalize_tree(struct shale_node *n);
+int shale_balance_tree(struct shale_node *n);
+void shale_circulate_leaves(struct shale_desktop *d, enum shale_circulate_dir dir);
+void shale_apply_layout(struct shale_node *n, struct wlr_box rect);
+void shale_tree_relayout(struct shale_server *server);
+void shale_tree_insert_toplevel(struct shale_server *server, struct shale_toplevel *toplevel);
+void shale_tree_remove_toplevel(struct shale_server *server, struct shale_toplevel *toplevel);
+void shale_tree_focus_cycle(struct shale_server *server, bool forward);
+void shale_border_update(struct shale_toplevel *toplevel, bool focused);
 
 #endif /* SHALE_H */

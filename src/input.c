@@ -15,12 +15,7 @@ static bool handle_keybinding(struct shale_server *server, xkb_keysym_t sym) {
 		wl_display_terminate(server->wl_display);
 		break;
 	case XKB_KEY_F1:
-		if (wl_list_length(&server->toplevels) < 2) {
-			break;
-		}
-		struct shale_toplevel *next_toplevel =
-			wl_container_of(server->toplevels.prev, next_toplevel, link);
-		shale_focus_toplevel(next_toplevel, next_toplevel->xdg_toplevel->base->surface);
+		shale_tree_focus_cycle(server, true);
 		break;
 	default:
 		return false;
