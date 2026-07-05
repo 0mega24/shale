@@ -4,7 +4,7 @@ project(
   version: '0.1.0',
   license: 'BSD-2-Clause',
   default_options: [
-    'c_std=c11',
+    'c_std=gnu11',
     'warning_level=2',
     'werror=false',
   ],
@@ -12,17 +12,28 @@ project(
 
 cc = meson.get_compiler('c')
 
+# wlroots' public headers gate unstable (i.e. all currently-used) APIs
+# behind this define; every wlroots-based compositor sets it project-wide.
+add_project_arguments('-DWLR_USE_UNSTABLE', language: 'c')
+
 # --- external dependencies ---
 # wlroots version is pinned per shale release; see docs/roadmap.md Phase 1.
 wlroots_version = '>=0.18.0'
-wlroots        = dependency('wlroots-0.18', version: wlroots_version, required: false)
-wayland_server = dependency('wayland-server', required: false)
-wayland_protos = dependency('wayland-protocols', version: '>=1.32', required: false)
-xkbcommon      = dependency('xkbcommon', required: false)
-pixman         = dependency('pixman-1', required: false)
+wlroots        = dependency('wlroots-0.18', version: wlroots_version)
+wayland_server = dependency('wayland-server')
+wayland_protos = dependency('wayland-protocols', version: '>=1.32')
+wayland_scanner = find_program('wayland-scanner', native: true)
+xkbcommon      = dependency('xkbcommon')
+pixman         = dependency('pixman-1')
 
-if not wlroots.found()
-  warning('wlroots not found; this is a scaffold-only checkout (see docs/roadmap.md Phase 1)')
-endif
+# --- generated protocol headers ---
+wl_protocol_dir = wayland_protos.get_variable(pkgconfig: 'pkgdatadir')
+
+xdg_shell_protocol_h = custom_target(
+  'xdg-shell-protocol.h',
+  input: wl_protocol_dir / 'stable/xdg-shell/xdg-shell.xml',
+  output: 'xdg-shell-protocol.h',
+  command: [wayland_scanner, 'server-header', '@INPUT@', '@OUTPUT@'],
+)
 
 subdir('src')
