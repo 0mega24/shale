@@ -1,0 +1,35 @@
+# --- build artifacts ---
+build/
+builddir/
+*.o
+*.so
+*.a
+*.out
+compile_commands.json
+.ninja_log
+.ninja_deps
+
+# --- meson subprojects (wrap-fetched sources, not vendored) ---
+subprojects/*/
+!subprojects/*.wrap
+subprojects/packagecache/
+
+# --- editor / OS cruft ---
+.vscode/
+.idea/
+*.swp
+*.swo
+.DS_Store
+
+# --- AI / planning working folders (not part of the shipped project) ---
+DOCS/
+PLANS/
+PLAN/
+NOTES.md
+NOTES/
+SCRATCH/
+scratch/
+.claude/
+CLAUDE.md
+*.claude.md
+AGENTS.md

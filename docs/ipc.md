@@ -1,0 +1,266 @@
+# shalec command surface reference
+
+This is the wire-level and command-level specification for talking to the
+`shale` compositor over IPC. It exists so that a client, a waybar module, or
+a status script can be written against `shale` before the compositor itself
+runs. Where a command exists in `bspc`, `shalec` uses the same subject, verb,
+flags, and output shape; shale-only behavior lives under new subjects or
+under `config <namespace>.<key>` so nothing collides with the bspwm-compatible
+surface.
+
+Everything here is a specification, not yet an implementation. See
+`docs/roadmap.md` Phase 3 for build order.
+
+## Transport
+
+- Socket path: `$XDG_RUNTIME_DIR/shale-socket`, a Unix domain stream socket
+  created by the compositor at startup.
+- One request per connection. `shalec` connects, sends one request, reads one
+  response, and closes, except for `subscribe`, which sends one request and
+  then reads a long-lived event stream until the connection is closed by
+  either side.
+
+### Request framing
+
+```
+uint32 length   (little-endian, byte count of payload that follows)
+bytes  payload  (argv[0] '\0' argv[1] '\0' ... argv[n] '\0')
+```
+
+`shalec node -f west` is sent as a single write: a 4-byte length prefix
+followed by the bytes `node\0-f\0west\0`.
+
+### Response framing
+
+```
+uint8  status    (0 = ok, 1 = parse error, 2 = execution error)
+uint32 length    (little-endian, byte count of payload; 0 if none)
+bytes  payload   (present only when length > 0)
+```
+
+- `status = 0`, no payload: command succeeded, nothing to report (most
+  `node`/`desktop`/`monitor`/`rule`/`config set` calls).
+- `status = 0`, payload present: command succeeded and returned data
+  (`query`, `config get`, `wm --binds`).
+- `status = 1`: the argument grammar didn't parse. Payload is a one-line
+  human-readable error, no trailing newline.
+- `status = 2`: the grammar parsed but execution failed (bad selector, no
+  matching node, etc). Payload is a one-line human-readable error.
+
+`subscribe` is the one exception: after a `status = 0` response with no
+payload, the connection stays open and the server writes one event per line
+(see below) until the client disconnects.
+
+## Selectors
+
+Selectors are shared across `node`, `desktop`, and `monitor` subjects and
+follow bspwm's selector grammar unchanged:
+
+| Form | Meaning |
+|---|---|
+| `focused` | the focused node/desktop/monitor (default if omitted) |
+| `last` | the previously focused one |
+| `newest` | most recently created |
+| `biggest` | largest by area (node selectors only) |
+| `next` / `prev` | adjacent in the natural ring order |
+| `west` / `east` / `north` / `south` | directional, node selectors only |
+| `<NAME>` | an explicit desktop or monitor name |
+| `<NAME>.local` | scoped to the current monitor/desktop |
+| `.<modifier>` | a filter, e.g. `.floating`, `.tiled`, `.hidden`, `.urgent`, `.leaf`, `.window` |
+| `~<selector>` | negation, e.g. `~floating` |
+
+Selectors combine: `shalec node biggest.local.floating -f` is valid.
+
+## Subjects
+
+### `node` — window / tree-node operations
+
+| Flag | Args | Description |
+|---|---|---|
+| `-f`, `--focus` | `[DIR\|SEL]` | focus a node, optionally by direction or selector |
+| `-a`, `--activate` | `[SEL]` | activate without moving focus history |
+| `-d`, `--to-desktop` | `DESKTOP_SEL` | move the node to a desktop |
+| `-m`, `--to-monitor` | `MONITOR_SEL` | move the node to a monitor |
+| `-n`, `--to-node` | `SEL` | swallow the node into the target as a sibling |
+| `-s`, `--swap` | `SEL` | swap two nodes' positions in the tree |
+| `-g`, `--flag` | `FLAG[=on\|off\|toggle]` | set `hidden`, `sticky`, `private`, `locked`, `marked`, `urgent` |
+| `-l`, `--layer` | `below\|normal\|above` | stacking layer |
+| `-t`, `--state` | `tiled\|pseudo_tiled\|floating\|fullscreen` | window state |
+| `-i`, `--presel-dir` | `[~]DIR` | set/cancel preselection direction on a leaf |
+| `-o`, `--presel-ratio` | `RATIO` | set preselection split ratio (0.0-1.0) |
+| `-r`, `--ratio` | `RATIO` | set the split ratio of the node's parent |
+| `-v`, `--move` | `DX DY` | nudge a floating node |
+| `-z`, `--resize` | `SIDE DX DY` | resize from one side (`left`, `right`, `top`, `bottom`) |
+| `-F`, `--flip` | `horizontal\|vertical` | mirror children of a container |
+| `-E`, `--equalize` | | reset all split ratios under the node to 0.5 |
+| `-B`, `--balance` | | balance leaf sizes under the node |
+| `-C`, `--circulate` | `forward\|backward` | rotate node order without changing splits |
+| `-c`, `--close` | | send a close request to the client |
+| `-k`, `--kill` | | force-remove the node (no close request sent) |
+| `--insert-receptacle` | | insert an empty placeholder leaf at the selected position |
+
+### `desktop` — per-monitor desktop operations
+
+| Flag | Args | Description |
+|---|---|---|
+| `-f`, `--focus` | `[SEL]` | focus a desktop |
+| `-a`, `--activate` | `[SEL]` | activate without changing focus history |
+| `-m`, `--to-monitor` | `MONITOR_SEL` | move the desktop (and its tree) to a monitor |
+| `-s`, `--swap` | `SEL` | swap two desktops, trees included |
+| `-l`, `--layout` | `tiled\|monocle` | set the desktop's layout mode |
+| `-n`, `--rename` | `NAME` | rename the desktop |
+| `-r`, `--remove` | | remove the desktop if it's empty |
+| `-R`, `--reset` | | reset the desktop's tree to a single empty leaf |
+
+### `monitor` — output operations
+
+| Flag | Args | Description |
+|---|---|---|
+| `-f`, `--focus` | `[SEL]` | focus a monitor |
+| `-d`, `--reset-desktops` | `NAME...` | replace the monitor's desktop ring |
+| `-a`, `--add-desktops` | `NAME...` | append desktops to the ring |
+| `-o`, `--reorder-desktops` | `NAME...` | reorder the existing ring |
+| `-s`, `--swap` | `SEL` | swap desktop rings between two monitors |
+| `-n`, `--rename` | `NAME` | rename the monitor |
+| `--mode` | `WxH@RATEHz` | set output mode (shale extension, see below) |
+| `--scale` | `FACTOR` | set output scale (shale extension) |
+| `--pos` | `X,Y` | set output position in the layout (shale extension) |
+
+### `query` — read-only introspection
+
+| Flag | Args | Description |
+|---|---|---|
+| `-N`, `--nodes` | | list matching node IDs, one per line |
+| `-D`, `--desktops` | | list matching desktop names, one per line |
+| `-M`, `--monitors` | | list matching monitor names, one per line |
+| `-T`, `--tree` | | dump the selected subtree as JSON |
+| `-H`, `--history` | | dump focus history as JSON |
+| `-S`, `--stack` | | dump stacking order as JSON |
+| `-m`, `-d`, `-n` | `SEL` | scope the query to a monitor/desktop/node selector |
+| `--names` | | print names instead of IDs where applicable |
+| `--effects` | | dump active render-effect passes as JSON (shale extension) |
+
+### `rule` — window rules
+
+| Flag | Args | Description |
+|---|---|---|
+| `-a`, `--add` | `PATTERN OPT...` | add a rule; pattern is `class`, `class:instance`, or `class:instance:title` |
+| `-r`, `--remove` | `INDEX\|all` | remove one rule by index, or all rules |
+| `-l`, `--list` | | list active rules |
+
+Rule options (space-separated `key=value` pairs after the pattern):
+`desktop=<SEL>`, `monitor=<SEL>`, `state=<tiled\|floating\|fullscreen>`,
+`layer=<below\|normal\|above>`, `follow=<on\|off>`, `sticky=<on\|off>`,
+`hidden=<on\|off>`, `border=<on\|off>`, `center=<on\|off>`, and, as shale
+extensions, `opacity=<0.0-1.0>`, `corner=<0\|PX>`, `blur=<on\|off>`.
+
+### `config` — runtime settings
+
+Two verbs, no flags:
+
+```
+shalec config <KEY>            # get current value
+shalec config <KEY> <VALUE>    # set value, effective immediately
+```
+
+`KEY` is dotted for namespaced settings. Core keys mirror bspwm's config
+names unchanged (`border_width`, `window_gap`, `split_ratio`,
+`borderless_monocle`, `gapless_monocle`, `focused_border_color`,
+`normal_border_color`, `presel_feedback_color`, `external_rules_command`).
+Shale extensions live under a namespace prefix:
+
+| Namespace | Keys |
+|---|---|
+| `blur.*` | `enabled`, `strength`, `exclude` |
+| `corner.*` | `radius` |
+| `shadow.*` | `enabled`, `radius`, `opacity`, `offset` |
+| `animation.*` | `window_open`, `window_close`, `move`, `resize`, `workspace` |
+
+Config values with no explicit scope apply globally; a monitor- or
+desktop-scoped override is set with `shalec config -m <SEL> <KEY> <VALUE>`
+(mirrors bspwm's per-desktop config overrides).
+
+### `wm` — compositor-level control
+
+| Flag | Args | Description |
+|---|---|---|
+| `-d`, `--dump-state` | | dump full compositor state as JSON (for `--load-state`) |
+| `-l`, `--load-state` | `FILE` | replace current state from a dump |
+| `-r`, `--restart` | | restart the compositor in place, preserving clients |
+| `-R`, `--restart-hard` | | full restart, dropping all state |
+| `-q`, `--quit` | | terminate the session |
+| `-g`, `--get-status` | | print the bspwm-style status line once (see `report` below) |
+| `--bind` | `COMBO -- CMD...` | register a hotkey binding, replayed by `shale-hkd` |
+| `--unbind` | `COMBO` | remove a binding |
+| `--binds` | | list all active bindings, one per line: `COMBO -- CMD...` |
+
+`--bind`/`--unbind`/`--binds` are shale extensions; everything else under
+`wm` mirrors `bspc wm`.
+
+### `subscribe` — event stream
+
+```
+shalec subscribe [EVENT_TYPE...] [--json]
+```
+
+With no event types given, subscribes to all of them. `--json` switches the
+stream to newline-delimited JSON objects instead of the terse bspwm-style
+format (see below); both modes carry identical information.
+
+## Event stream format
+
+### Terse mode (default, bspwm-compatible)
+
+Each line is space-separated fields: an event name, then IDs in hex
+(`0x`-prefixed), innermost-to-outermost (node, desktop, monitor order varies
+by event, matching bspwm):
+
+```
+monitor_focus 0x02
+desktop_focus 0x02 0x0a
+desktop_layout 0x02 0x0a tiled
+node_add 0x02 0x0a 0x1c 0x1d
+node_remove 0x02 0x0a 0x1c
+node_swap 0x02 0x0a 0x1c 0x2f
+node_transfer 0x02 0x0a 0x1c 0x0b 0x2f
+node_focus 0x02 0x0a 0x1c
+node_activate 0x02 0x0a 0x1c
+node_presel 0x02 0x0a 0x1c east 0.62
+node_stack 0x1c above
+node_geometry 0x02 0x0a 0x1c 1920x1080+0+0
+node_state 0x02 0x0a 0x1c floating on
+node_flag 0x02 0x0a 0x1c urgent on
+pointer_action 0x02 0x0a 0x1c move_begin
+report WMWLMmMFfff:LT:TT:G
+```
+
+`report` is emitted after every state change and is the same
+colon-separated status-line format bspwm's `-g`/report subscribers expect:
+a run of per-monitor/per-desktop letter codes describing occupied,
+free, urgent, and focused desktops, followed by layout and tree-state
+indicators. Any existing bspwm-driven polybar/waybar module that parses
+`report` works against `shalec subscribe report` unmodified.
+
+### JSON mode (`--json`, shale extension)
+
+One JSON object per line, same event set, structured instead of positional:
+
+```json
+{"event":"node_focus","monitor":"0x02","desktop":"0x0a","node":"0x1c"}
+{"event":"node_presel","monitor":"0x02","desktop":"0x0a","node":"0x1c","dir":"east","ratio":0.62}
+{"event":"node_state","monitor":"0x02","desktop":"0x0a","node":"0x1c","state":"floating","value":true}
+```
+
+This is the shape intended for quickshell or any consumer that wants
+structured events instead of parsing the terse grammar: ship terse by
+default for drop-in bspwm compatibility, add `--json` from day one rather
+than bolting it on later.
+
+## Compatibility posture
+
+Wherever bspc has a subject/verb, `shalec` uses the identical grammar and
+output. Extensions are additive: new subjects (`wm --bind`), new namespaced
+config keys (`blur.*`, `corner.*`, `shadow.*`, `animation.*`), and new rule
+options. A script written for `bspc` should work against `shalec` with
+nothing more than `alias bspc=shalec` for anything that doesn't touch a
+shale-only feature.

@@ -1,0 +1,120 @@
+# Testing methodology
+
+Shale is a compositor: most of its surface area is either pure logic (the
+BSP tree, the IPC parser) that unit-tests cleanly, or rendering/input
+behavior that only means something when a real (or headless) Wayland
+session is running. This document splits testing into four layers and maps
+each layer to the phases in `docs/roadmap.md`.
+
+## Layer 1 — unit tests
+
+Scope: anything that doesn't need a compositor session to exercise —
+`tree.c` operations, the IPC argument parser, selector resolution, config
+key/value parsing, rule pattern matching.
+
+- Run via `meson test`, one test binary per module (`test_tree`,
+  `test_parser`, `test_selector`, `test_rule`).
+- No wlroots dependency in this layer; tree/parser code should be
+  structured so it doesn't require a live `wl_display` to construct a tree
+  and run operations on it.
+- Every tree operation in `docs/ipc.md`'s `node` table (rotate, transpose,
+  mirror, circulate, balance, equalize, presel) gets a direct unit test
+  before Phase 2 is considered done.
+- The IPC parser is tested against the full `docs/ipc.md` grammar,
+  including malformed input (missing args, unknown subject/verb, bad
+  selector syntax) to confirm it returns `status = 1` rather than crashing.
+
+Runs on every commit, part of CI, expected to take seconds.
+
+## Layer 2 — headless compositor integration tests
+
+Scope: anything that needs a real event loop and scene graph, but not a
+real display or GPU — IPC round-trips, tree-to-scene wiring, multi-output
+behavior, hotkey dispatch.
+
+- Driven by wlroots' headless backend (`WLR_BACKENDS=headless`) plus the
+  Pixman software renderer, so this layer runs in CI without a GPU.
+- A test harness starts `shale` headless with N virtual outputs, connects
+  to `$XDG_RUNTIME_DIR/shale-socket` as a real `shalec`-shaped client, and
+  drives it purely over IPC — this doubles as the IPC contract test for
+  `docs/ipc.md`: every subject/verb pair in that document gets a scripted
+  round-trip (send request, assert response status and payload shape).
+  A wlroots headless client library (or a minimal hand-rolled xdg-shell
+  client) provides the virtual windows the tree operates on.
+- `subscribe` is tested by opening a second connection, driving a state
+  change over the first, and asserting the expected event line (both
+  terse and `--json` modes) arrives on the second within a timeout.
+- Hot-plug (Phase 5) is tested by adding/removing headless outputs at
+  runtime and asserting the desktop rings and `query -M` output update
+  correctly.
+
+Runs on every commit, part of CI, expected to take under a minute.
+
+## Layer 3 — render & effects verification
+
+Scope: the Phase 6 effects pipeline, where correctness is partly visual.
+
+- Damage-tracking verification: instrument the render loop (behind a debug
+  env var) to count passes-run vs. passes-skipped per frame; a test asserts
+  that an untouched region produces zero blur/shadow re-renders across N
+  frames.
+- Reference-image diffing: render a fixed scene (known window layout, known
+  effect config) via the Pixman software fallback, capture with
+  `wlr-screencopy`, and compare against a checked-in reference PNG with a
+  perceptual diff threshold. Catches shader regressions without requiring a
+  GPU in CI.
+- GPU-specific passes (dual-kawase blur, SDF corners on GLES2/Vulkan) are
+  re-verified manually on real hardware per the hardware matrix below,
+  since CI runs the software fallback only.
+- Frame-timing sanity: a scripted session (open/tile/close N windows with
+  every effect enabled) should hold a target frame budget on reference
+  hardware; regressions here are a manual bisection, not an automated gate,
+  until there's a stable enough baseline to assert against.
+
+Runs on every commit for the software-fallback diff; GPU passes are
+verified manually before each phase's exit criteria are signed off.
+
+## Layer 4 — manual QA
+
+Scope: everything that only shows up with real input devices, real
+monitors, and real driver behavior — this is where `docs/roadmap.md`'s
+per-phase exit criteria actually get checked off.
+
+### Hardware matrix
+
+Every phase from Phase 1 onward gets exercised on:
+
+| Environment | Why it's in the matrix |
+|---|---|
+| Nested inside sway/gnome | fastest iteration loop, catches logic bugs early |
+| Bare DRM/TTY, Mesa (Intel/AMD) | the common-case target, most users land here |
+| Bare DRM/TTY, NVIDIA proprietary | wlroots' least-tested path; blur passes are the likeliest thing to hit driver quirks, so this is a Phase 1 checkbox, not a Phase 8 discovery |
+| Multi-monitor (3+ outputs) | desktop-ring-per-monitor and hot-plug logic (Phase 5) |
+
+### Per-phase manual checklist
+
+Before a phase in `docs/roadmap.md` is marked done, walk its exit-criteria
+list by hand on at least the nested and bare-DRM/Mesa environments, and on
+NVIDIA proprietary from Phase 1 onward. Record any driver-specific
+workaround directly in the source file it affects, not in this document.
+
+### Daily-drive soak
+
+Starting at Phase 4's first daily-drive milestone, every subsequent phase
+adds a soak requirement: run shale as the actual login session for at least
+one full working day before considering the phase's manual QA complete.
+This is the cheapest way to catch state leaks, focus-history bugs, and
+memory growth that scripted tests don't reach.
+
+## CI
+
+- Build matrix: shale built against the pinned wlroots version from
+  `meson.build`, on the oldest and newest distro images the project
+  supports (mirrors sway/wlroots' own CI shape).
+- Every PR runs Layer 1 (unit), Layer 2 (headless integration), and the
+  Layer 3 software-fallback image diff. GPU-dependent verification and
+  Layer 4 manual QA are not CI gates — they're phase-exit gates, tracked
+  against `docs/roadmap.md`.
+- `docs/ipc.md` is the source of truth for Layer 2's contract tests: any
+  change to the command surface in that document should land alongside the
+  corresponding contract-test update in the same PR.
