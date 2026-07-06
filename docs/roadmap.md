@@ -4,7 +4,9 @@ Nine phases, numbered 0-8. Every phase after Phase 3 should be dogfoodable:
 you should be able to daily-drive shale by the end of Phase 5, with effects
 arriving through Phase 6. Each phase lists its exit criteria, the concrete
 deliverables that satisfy them, and what it depends on. See `docs/testing.md`
-for how each phase gets verified before moving on.
+for how each phase gets verified before moving on. See
+`docs/phase-audit.md` for the current implementation status, open
+assumptions, and remediation queue.
 
 ## Current State
 

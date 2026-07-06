@@ -13,10 +13,13 @@ Scope: anything that doesn't need a compositor session to exercise —
 key/value parsing, rule pattern matching.
 
 - Run via `meson test`, one test binary per module (`test_tree`,
-  `test_parser`, `test_selector`, `test_rule`).
-- No wlroots dependency in this layer; tree/parser code should be
+  `test_parser`, `test_selector`, and, once rule matching exists,
+  `test_rule`). `test_bindings` and `shale-hkd`'s expansion test are also
+  Layer 1 tests.
+- No live compositor session in this layer; pure tree/parser code should be
   structured so it doesn't require a live `wl_display` to construct a tree
-  and run operations on it.
+  and run operations on it. Some test binaries still link the shared shale
+  library and therefore transitively link wlroots.
 - Every tree operation in `docs/ipc.md`'s `node` table (rotate, transpose,
   mirror, circulate, balance, equalize, presel) gets a direct unit test
   before Phase 2 is considered done.
