@@ -21,3 +21,14 @@ test_expand_exe = executable(
   dependencies: hkd_expand_dep,
 )
 test('expand', test_expand_exe, suite: 'shale-hkd')
+
+test_hkd_load = find_program('test_hkd_load.sh')
+test(
+  'load',
+  test_hkd_load,
+  suite: 'shale-hkd',
+  env: {
+    'HKD_BIN': shale_hkd_exe.full_path(),
+    'HKD_FIXTURE': meson.current_source_dir() / 'fixtures/phase4.sxhkdrc',
+  },
+)

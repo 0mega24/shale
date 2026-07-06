@@ -32,7 +32,7 @@ Phase 1 manual smoke:
   and a disposable X server was started with:
   `env DISPLAY=:0 Xephyr :100 -screen 1280x800 -resizeable -noreset -ac`.
   Shale was then run inside that nested display with:
-  `timeout 12s env DISPLAY=:100 WLR_BACKENDS=x11 WLR_X11_OUTPUTS=1 WLR_RENDERER=pixman WLR_LIBINPUT_NO_DEVICES=1 ./build/src/shale -s alacritty`.
+  `timeout 12s env DISPLAY=:100 WLR_BACKENDS=x11 WLR_X11_OUTPUTS=1 WLR_RENDERER=pixman WLR_LIBINPUT_NO_DEVICES=1 ./build/src/shale -s 'env -u DISPLAY WINIT_UNIX_BACKEND=wayland alacritty'`.
   Evidence from the compositor log: X11 backend started, Shale announced
   `WAYLAND_DISPLAY=wayland-0`, and `alacritty` created a new xdg toplevel
   and server-side decoration. The final broken pipe was caused by the
@@ -55,3 +55,11 @@ Phase 2 manual smoke:
 - Longer stability session: **not run**. Start with a 30-minute tiled session
   once nested smoke passes, then replace with the multi-hour Phase 2 exit
   evidence before marking Phase 2 complete.
+
+Phase 4 nested binding smoke:
+- `test/phase4_xephyr_smoke.sh`: **pass**. It starts Xephyr on `:101`,
+  starts Shale inside that disposable X server, registers a `Return` binding
+  through `shalec wm --bind`, injects the key through the nested X display
+  with `xdotool`, and asserts that the bound command creates a marker file.
+  The script targets the nested display (`DISPLAY=:101`) for key injection;
+  this avoids sending synthetic key events to the live root X session.

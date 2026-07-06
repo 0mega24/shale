@@ -1,0 +1,11 @@
+super + Return
+    alacritty
+
+super + shift + q
+    shalec node -c
+
+super + {1-2}
+    shalec desktop -f '^{1,2}'
+
+super + r : {h,l}
+    shalec node {-z left -20 0,-z right 20 0}
