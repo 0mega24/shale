@@ -14,10 +14,13 @@ inside one binary, all controllable from a `bspc`-shaped CLI.
 
 ## Status
 
-Early scaffolding. See `docs/roadmap.md` for where the project currently
-stands and what's next.
+Phase 3 is in progress. The compositor builds, runs headless, exposes the
+IPC socket, and has a `shalec` client plus parser/selector/binding tests.
+The Phase 3 contract is not complete until every `docs/ipc.md` row is
+covered by tests and the remaining partial command implementations are
+filled in.
 
-## Components (planned)
+## Components
 
 | Binary | Role |
 |---|---|
@@ -28,12 +31,12 @@ stands and what's next.
 
 ## Building
 
-Not yet buildable end to end, see `docs/roadmap.md` Phase 1. The build
-system is meson/ninja, matching wlroots and sway:
+The build system is meson/ninja, matching wlroots and sway:
 
 ```sh
 meson setup build
 ninja -C build
+meson test -C build
 ```
 
 ## Design constraint

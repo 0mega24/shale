@@ -8,8 +8,9 @@ flags, and output shape; shale-only behavior lives under new subjects or
 under `config <namespace>.<key>` so nothing collides with the bspwm-compatible
 surface.
 
-Everything here is a specification, not yet an implementation. See
-`docs/roadmap.md` Phase 3 for build order.
+Everything here is the command contract. Phase 3 is implementing it
+incrementally; commands listed below are not considered complete until they
+are exercised by the IPC contract tests described in `docs/testing.md`.
 
 ## Transport
 
@@ -188,8 +189,8 @@ desktop-scoped override is set with `shalec config -m <SEL> <KEY> <VALUE>`
 |---|---|---|
 | `-d`, `--dump-state` | | dump full compositor state as JSON (for `--load-state`) |
 | `-l`, `--load-state` | `FILE` | replace current state from a dump |
-| `-r`, `--restart` | | restart the compositor in place, preserving clients |
-| `-R`, `--restart-hard` | | full restart, dropping all state |
+| `-r`, `--restart` | | reset runtime config/rule/binding state to defaults, in place; clients and the tree are untouched (see note below) |
+| `-R`, `--restart-hard` | | disconnect every client and re-exec the compositor process, dropping all state |
 | `-q`, `--quit` | | terminate the session |
 | `-g`, `--get-status` | | print the bspwm-style status line once (see `report` below) |
 | `--bind` | `COMBO -- CMD...` | register a hotkey binding, replayed by `shale-hkd` |
@@ -198,6 +199,17 @@ desktop-scoped override is set with `shalec config -m <SEL> <KEY> <VALUE>`
 
 `--bind`/`--unbind`/`--binds` are shale extensions; everything else under
 `wm` mirrors `bspc wm`.
+
+> **Note on `-r`/`-R`:** unlike `bspc wm -r`, shale's compositor process
+> *is* the display server — there is no separate X server to keep client
+> connections alive across a restart, so a literal "restart in place,
+> preserving clients" isn't something a Wayland compositor can honestly do.
+> `-r` resets what's actually resettable without disturbing anything a
+> client depends on: the runtime `config` store (back to built-in
+> defaults), the `rule` store, and the `--bind` table. It never touches the
+> tree, the scene graph, or any client connection. `-R` is the literal
+> "drop everything" restart: it disconnects every client and `execv`s the
+> same binary, i.e. a fresh process.
 
 ### `scratchpad` — shale-only extension
 

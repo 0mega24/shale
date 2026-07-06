@@ -6,7 +6,25 @@ arriving through Phase 6. Each phase lists its exit criteria, the concrete
 deliverables that satisfy them, and what it depends on. See `docs/testing.md`
 for how each phase gets verified before moving on.
 
-## Phase 0 — Foundations (current)
+## Current State
+
+Development is currently in Phase 3. Phase 1 and the core Phase 2 BSP tree
+are implemented, with scratchpad core landed early as planned. Phase 3 has
+the socket transport, parser, `shalec`, event stream, config/rule stores,
+and a headless contract test in progress. Phase 4 hotkey binding scaffolding
+and `shale-hkd` also exist ahead of schedule, but they are not a daily-drive
+milestone until Phase 3 is complete and an existing `sxhkdrc` has been
+validated in a real session.
+
+Remaining near-term work:
+- Expand IPC contract tests until every implemented row in `docs/ipc.md` is
+  covered.
+- Replace partial single-monitor/single-desktop command behavior with real
+  Phase 5 data structures only after Phase 3/4 are stable.
+- Record nested, bare DRM, Mesa, and NVIDIA smoke-test results before marking
+  earlier phase exit criteria complete.
+
+## Phase 0 — Foundations
 
 **Goal:** lock decisions that would be expensive to change later, before any
 compositor code exists.
