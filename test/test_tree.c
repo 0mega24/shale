@@ -107,11 +107,71 @@ static void test_circulate(void) {
 	CHECK(clients[0].node == shale_first_extrema(root));
 }
 
+static void setup_server(struct shale_server *server, int w, int h) {
+	*server = (struct shale_server){0};
+	server->layout_box = (struct wlr_box){0, 0, w, h};
+	shale_config_init(server);
+	wl_list_init(&server->floating.entries);
+}
+
+static void test_automatic_insertion_policy(void) {
+	struct shale_server server;
+	setup_server(&server, 200, 100);
+
+	shale_tree_insert_receptacle(&server);
+	CHECK(server.desktop.root != NULL);
+	CHECK(server.desktop.root->rectangle.width == 200);
+	CHECK(server.desktop.root->rectangle.height == 100);
+
+	struct shale_node *first = server.desktop.root;
+	shale_tree_insert_receptacle(&server);
+	CHECK(server.desktop.root->split_type == TYPE_VERTICAL);
+	CHECK(server.desktop.root->first_child == first);
+	CHECK(server.desktop.focus == server.desktop.root->second_child);
+}
+
+static void test_preselection_insertion(void) {
+	struct shale_server server;
+	setup_server(&server, 200, 100);
+
+	shale_tree_insert_receptacle(&server);
+	struct shale_node *first = server.desktop.root;
+	first->presel = calloc(1, sizeof(*first->presel));
+	first->presel->split_dir = DIR_WEST;
+	first->presel->split_ratio = 0.25;
+
+	shale_tree_insert_receptacle(&server);
+	CHECK(server.desktop.root->split_type == TYPE_VERTICAL);
+	CHECK(server.desktop.root->split_ratio == 0.25);
+	CHECK(server.desktop.root->second_child == first);
+	CHECK(server.desktop.focus == server.desktop.root->first_child);
+	CHECK(first->presel == NULL);
+}
+
+static void test_receptacle_insertion(void) {
+	struct shale_server server;
+	setup_server(&server, 100, 100);
+
+	shale_tree_insert_receptacle(&server);
+	shale_tree_insert_receptacle(&server);
+
+	int leaves = 0;
+	for (struct shale_node *n = shale_first_extrema(server.desktop.root); n != NULL;
+			n = shale_next_leaf(n, server.desktop.root)) {
+		CHECK(n->client == NULL);
+		leaves++;
+	}
+	CHECK(leaves == 2);
+}
+
 int main(void) {
 	test_leaf_order();
 	test_rotate_and_flip();
 	test_equalize_and_balance();
 	test_circulate();
+	test_automatic_insertion_policy();
+	test_preselection_insertion();
+	test_receptacle_insertion();
 
 	if (failures > 0) {
 		fprintf(stderr, "%d failure(s)\n", failures);

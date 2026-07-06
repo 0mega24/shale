@@ -227,6 +227,9 @@ static void test_subscribe_json_and_types(void) {
 	CHECK(cmd.u.subscribe.json == true);
 	CHECK(cmd.u.subscribe.event_type_count == 2);
 	CHECK(strcmp(cmd.u.subscribe.event_types[0], "node_focus") == 0);
+
+	char *bad[] = {"subscribe", "not_an_event"};
+	CHECK(!parse(bad, 2, &cmd));
 }
 
 static void test_malformed_inputs(void) {

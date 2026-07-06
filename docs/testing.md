@@ -20,8 +20,8 @@ key/value parsing, rule pattern matching.
   structured so it doesn't require a live `wl_display` to construct a tree
   and run operations on it. Some test binaries still link the shared shale
   library and therefore transitively link wlroots.
-- Every tree operation in `docs/ipc.md`'s `node` table (rotate, transpose,
-  mirror, circulate, balance, equalize, presel) gets a direct unit test
+- Every tree operation in `docs/ipc.md`'s `node` table (rotate, flip/mirror,
+  circulate, balance, equalize, presel) gets a direct unit test
   before Phase 2 is considered done.
 - The IPC parser is tested against the full `docs/ipc.md` grammar,
   including malformed input (missing args, unknown subject/verb, bad

@@ -15,6 +15,25 @@ static bool is_filter_word(const char *w) {
 		strcmp(s, "leaf") == 0 || strcmp(s, "window") == 0;
 }
 
+static bool is_event_type_word(const char *w) {
+	return strcmp(w, "monitor_focus") == 0 ||
+		strcmp(w, "desktop_focus") == 0 ||
+		strcmp(w, "desktop_layout") == 0 ||
+		strcmp(w, "node_add") == 0 ||
+		strcmp(w, "node_remove") == 0 ||
+		strcmp(w, "node_swap") == 0 ||
+		strcmp(w, "node_transfer") == 0 ||
+		strcmp(w, "node_focus") == 0 ||
+		strcmp(w, "node_activate") == 0 ||
+		strcmp(w, "node_presel") == 0 ||
+		strcmp(w, "node_stack") == 0 ||
+		strcmp(w, "node_geometry") == 0 ||
+		strcmp(w, "node_state") == 0 ||
+		strcmp(w, "node_flag") == 0 ||
+		strcmp(w, "pointer_action") == 0 ||
+		strcmp(w, "report") == 0;
+}
+
 static bool parse_selector(const char *tok, struct ipc_selector *sel, char *err, size_t errlen) {
 	memset(sel, 0, sizeof(*sel));
 	sel->present = true;
@@ -689,6 +708,10 @@ static bool parse_subscribe(int argc, char **argv, struct ipc_subscribe_command 
 		if (strcmp(argv[i], "--json") == 0) {
 			out->json = true;
 			continue;
+		}
+		if (!is_event_type_word(argv[i])) {
+			snprintf(err, errlen, "unknown event type '%s'", argv[i]);
+			return false;
 		}
 		if (out->event_type_count >= IPC_MAX_EVENT_TYPES) {
 			snprintf(err, errlen, "too many event types");

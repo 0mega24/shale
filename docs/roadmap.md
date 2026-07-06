@@ -77,7 +77,7 @@ Deliverables:
   client pointer.
 - Insertion modes: automatic (spiral, biggest-leaf) and preselection.
 - Per-desktop focus history.
-- Tree operations: rotate, transpose, mirror, circulate, balance,
+- Tree operations: rotate, flip/mirror, circulate, balance,
   equalize — the operations `docs/ipc.md`'s `node` subject exposes later.
 - Geometry wired to `wlr_scene` nodes.
 - Solid-color border rendering (no effects yet — those are Phase 6).

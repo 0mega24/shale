@@ -92,27 +92,26 @@ Implemented:
 - Scratchpad core is present early, outside the BSP tree as planned.
 
 Missing or unverified:
-- The roadmap says "transpose"; the code and IPC docs currently expose
-  `flip` but no transpose operation. This needs either an implementation or
-  a roadmap correction.
-- Automatic insertion is present, but the exact "spiral, biggest-leaf"
-  policy is not fully documented or unit-tested.
+- The roadmap used to say "transpose"; the code and IPC docs expose
+  bspwm-shaped rotate/flip/equalize/balance/circulate instead. Treat
+  transpose as out of Phase 2 unless a specific bspwm-compatible command is
+  added later.
+- Automatic insertion is focused-leaf insertion using the focused leaf's
+  longest axis when no preselection exists. It is now unit-tested. If
+  spiral or biggest-leaf insertion remains desired, that is new policy work
+  rather than current Phase 2 behavior.
 - Preselection data exists and is parsed/executed, but there is no visual
-  preselection feedback and no focused test for preselection insertion.
+  preselection feedback.
 - Solid-color border rendering exists, but needs manual visual smoke
   evidence.
 - Multi-hour session stability is not recorded.
 
 Assumptions to resolve:
-- Whether bspwm transpose semantics are required, or whether rotate/flip are
-  the intended compatible surface.
 - Whether receptacles should remain a Phase 5 deliverable or be treated as
   already-started Phase 2/3 infrastructure.
 
 Remediation:
-- Add focused unit tests for preselection insertion and receptacle behavior.
-- Decide and document transpose semantics; then either implement it or remove
-  it from the Phase 2 deliverables.
+- Add visual preselection feedback in Phase 5.
 - Record manual tiled-layout and border smoke tests with multiple real
   windows.
 

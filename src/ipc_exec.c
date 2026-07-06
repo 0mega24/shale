@@ -96,12 +96,12 @@ static struct ipc_response exec_node(struct shale_server *server,
 			if (!ipc_selector_resolve_desktop(server, &act->sel)) {
 				return resp_err("no such desktop");
 			}
-			break;
+			return resp_err("node transfer to desktop requires multi-desktop support (Phase 5)");
 		case NACT_TO_MONITOR:
 			if (!ipc_selector_resolve_monitor(server, &act->sel)) {
 				return resp_err("no such monitor");
 			}
-			break;
+			return resp_err("node transfer to monitor requires multi-monitor support (Phase 5)");
 		case NACT_TO_NODE: {
 			if (target == NULL) return resp_err("no matching node");
 			struct shale_node *other = ipc_selector_resolve_node(server, &act->sel);
@@ -348,9 +348,9 @@ static struct ipc_response exec_desktop(struct shale_server *server,
 			if (!ipc_selector_resolve_monitor(server, &act->sel)) {
 				return resp_err("only one monitor exists");
 			}
-			break;
+			return resp_err("moving desktops between monitors requires multi-monitor support (Phase 5)");
 		case DACT_SWAP:
-			return resp_err("only one desktop exists");
+			return resp_err("desktop swap requires multi-desktop support (Phase 5)");
 		case DACT_LAYOUT:
 			server->desktop.layout = strcmp(act->str, "monocle") == 0 ?
 				DESKTOP_MONOCLE : DESKTOP_TILED;
@@ -368,7 +368,7 @@ static struct ipc_response exec_desktop(struct shale_server *server,
 			snprintf(server->desktop.name, sizeof(server->desktop.name), "%s", act->str);
 			break;
 		case DACT_REMOVE:
-			return resp_err("cannot remove the only desktop");
+			return resp_err("desktop removal requires multi-desktop support (Phase 5)");
 		case DACT_RESET:
 			if (server->desktop.root != NULL) {
 				return resp_err("desktop is not empty, cannot reset");
@@ -407,9 +407,9 @@ static struct ipc_response exec_monitor(struct shale_server *server,
 		case MACT_ADD_DESKTOPS:
 			return resp_err("adding desktops requires multi-desktop support (Phase 5)");
 		case MACT_REORDER_DESKTOPS:
-			break;
+			return resp_err("reordering desktops requires multi-desktop support (Phase 5)");
 		case MACT_SWAP:
-			return resp_err("only one monitor exists");
+			return resp_err("monitor swap requires multi-monitor support (Phase 5)");
 		case MACT_RENAME:
 			snprintf(server->monitor.name, sizeof(server->monitor.name), "%s", act->str);
 			break;
@@ -545,9 +545,15 @@ static struct ipc_response exec_config(struct shale_server *server,
 		return resp_err("no such scope");
 	}
 	if (cmd->has_value) {
+		if (cmd->has_scope) {
+			return resp_err("scoped config requires multi-desktop/monitor support (Phase 5)");
+		}
 		shale_config_set(server, cmd->key, cmd->value);
 		shale_tree_relayout(server);
 		return resp_ok(NULL);
+	}
+	if (cmd->has_scope) {
+		return resp_err("scoped config requires multi-desktop/monitor support (Phase 5)");
 	}
 	const char *v = shale_config_get(server, cmd->key);
 	if (v == NULL) {
