@@ -28,18 +28,28 @@ Environment check:
 - `DISPLAY=:0`.
 
 Phase 1 manual smoke:
-- Nested under sway/gnome: **blocked** in this session because there is no
-  parent Wayland compositor (`WAYLAND_DISPLAY` unset). Run from a Wayland
-  session with `WLR_BACKENDS=wayland ./build/src/shale -s alacritty`, then
-  verify the terminal maps, renders, receives focus, and closes cleanly.
+- Nested inside X11 via Xephyr: **pass**. `xorg-server-xephyr` was installed
+  and a disposable X server was started with:
+  `env DISPLAY=:0 Xephyr :100 -screen 1280x800 -resizeable -noreset -ac`.
+  Shale was then run inside that nested display with:
+  `timeout 12s env DISPLAY=:100 WLR_BACKENDS=x11 WLR_X11_OUTPUTS=1 WLR_RENDERER=pixman WLR_LIBINPUT_NO_DEVICES=1 ./build/src/shale -s alacritty`.
+  Evidence from the compositor log: X11 backend started, Shale announced
+  `WAYLAND_DISPLAY=wayland-0`, and `alacritty` created a new xdg toplevel
+  and server-side decoration. The final broken pipe was caused by the
+  timeout intentionally killing the compositor.
+- Nested under sway/gnome via the Wayland backend: **not run** in this
+  session because there is no parent Wayland compositor (`WAYLAND_DISPLAY`
+  unset). Run from a Wayland session with
+  `WLR_BACKENDS=wayland ./build/src/shale -s alacritty`.
 - Bare DRM Mesa: **not run**. Requires TTY access on Intel/AMD Mesa hardware.
 - Bare DRM NVIDIA proprietary: **not run**. Requires TTY access on the NVIDIA
   proprietary driver stack.
 
 Phase 2 manual smoke:
-- Multi-window tiled layout with real clients: **not run**. Requires a nested
-  or bare DRM compositor session capable of launching multiple `alacritty`
-  clients.
+- Multi-window tiled layout with real clients: **not run**. The nested X11
+  single-client smoke passed; next run should launch multiple `alacritty`
+  clients inside the same nested Shale session and drive `shalec query -T`
+  from the matching `XDG_RUNTIME_DIR`.
 - Border rendering with real clients: **not run**. Same prerequisite as the
   multi-window smoke.
 - Longer stability session: **not run**. Start with a 30-minute tiled session
