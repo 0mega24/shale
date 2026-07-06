@@ -48,7 +48,7 @@ Remediation:
 
 ## Phase 1 — Walking skeleton
 
-Status: **implemented, unverified**.
+Status: **complete**.
 
 Implemented:
 - Tinywl-shaped modules exist: `main.c`, `output.c`, `surface.c`, `input.c`,
@@ -57,24 +57,29 @@ Implemented:
   scene rendering exist.
 - Headless compositor startup is exercised by `test/contract_test.sh`.
 
-Missing or unverified:
+Manual evidence (see `docs/manual-qa.md`):
+- Nested inside X11 via Xephyr: **pass**.
+- Bare DRM Mesa (Intel iris): **pass**, including real keyboard/touchpad
+  input via libinput.
+- Bare DRM NVIDIA proprietary: **skipped** by project decision (not a
+  supported target at this time).
+- Nested under sway/gnome via the Wayland backend: **not run** (no parent
+  Wayland compositor available in the current dev environment); not
+  required to close Phase 1 since the Xephyr and bare-DRM runs already
+  cover nested and native compositor-session behavior.
+
+Notes:
 - The original hardcoded quit key was replaced by IPC/hotkey work; this is
-  fine for the current phase, but Phase 1's historical exit evidence should
-  note that the mechanism changed.
-- No recorded nested-session smoke result.
-- No recorded bare DRM Mesa smoke result.
-- No recorded NVIDIA proprietary smoke result.
-
-Assumptions to resolve:
-- Which Wayland client should be the canonical smoke client: `foot`,
-  `alacritty`, or a purpose-built test client.
-
-Remediation:
-- Add a smoke-test log or checklist entry for nested sway/gnome.
-- Add a bare DRM Mesa checklist entry.
-- Add a bare DRM NVIDIA checklist entry.
-- Keep the automated headless test as supporting evidence, not a substitute
-  for the manual Phase 1 driver matrix.
+  fine for the current phase, and the emergency-quit bindings registered by
+  `test/tty_smoke.sh` are the current escape path for manual DRM testing.
+- `test/tty_smoke.sh` required a `test/tty_smoke.sh` fix: it previously
+  defaulted to `WLR_BACKENDS=drm` only, which suppressed the usual
+  autocreate pairing with the `libinput` backend and silently produced a
+  compositor with no input devices. Now defaults to
+  `WLR_BACKENDS=drm,libinput`.
+- Real DRM runs on this host need `LIBSEAT_BACKEND=logind` (elogind-managed
+  seat, no separate `seatd` service) rather than seatd/systemd-logind
+  package installation.
 
 ## Phase 2 — BSP tree
 

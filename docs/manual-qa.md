@@ -50,9 +50,28 @@ Phase 1 manual smoke:
   session because there is no parent Wayland compositor (`WAYLAND_DISPLAY`
   unset). Run from a Wayland session with
   `WLR_BACKENDS=wayland ./build/src/shale -s alacritty`.
-- Bare DRM Mesa: **not run**. Requires TTY access on Intel/AMD Mesa hardware.
-- Bare DRM NVIDIA proprietary: **not run**. Requires TTY access on the NVIDIA
-  proprietary driver stack.
+- Bare DRM Mesa: **pass**. Run from a real TTY (tty3) via
+  `LIBSEAT_BACKEND=logind ./test/tty_smoke.sh`, `WLR_BACKENDS=drm,libinput`,
+  `WLR_RENDERER=gles2`, on Intel integrated graphics (Mesa iris driver,
+  `Mesa Intel(R) Iris(R) Xe Graphics (RPL-U)`). Backend/DRM/EGL/GLES2 init
+  succeeded, `eDP-1` modeset to 2240x1400 @ 60.021 Hz, libinput opened the
+  real keyboard and touchpad devices, and `alacritty` mapped as an xdg
+  toplevel. Keyboard input reached the client. Exited cleanly via the
+  script's timeout.
+  - `LIBSEAT_BACKEND=logind` was required: this host runs `elogind` for
+    session/seat management with no separate `seatd` service installed;
+    libseat's default backend probe tries `seatd` first and fails
+    (`Could not connect to socket /run/seatd.sock`) before falling through,
+    so pin the working backend explicitly rather than installing/enabling
+    `seatd` redundantly alongside elogind.
+  - `test/tty_smoke.sh` previously defaulted to `WLR_BACKENDS=drm` only;
+    `WLR_BACKENDS` is an explicit override list, and setting it to `drm`
+    alone suppressed autocreate's usual pairing with the `libinput`
+    backend, so no input devices were ever opened (confirmed by the total
+    absence of `[backend/libinput]` log lines on that run). Fixed to
+    default to `WLR_BACKENDS=drm,libinput`.
+- Bare DRM NVIDIA proprietary: **skipped** by project decision. Revisit if
+  NVIDIA hardware becomes a supported target.
 
 Phase 2 manual smoke:
 - Multi-window tiled layout with real clients: **not run**. The nested X11
