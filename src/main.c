@@ -37,6 +37,7 @@ int main(int argc, char *argv[]) {
 	}
 
 	struct shale_server server = {0};
+	server.restart_argv = argv;
 
 	server.wl_display = wl_display_create();
 	server.backend = wlr_backend_autocreate(
@@ -68,6 +69,10 @@ int main(int argc, char *argv[]) {
 	server.scene = wlr_scene_create();
 	server.scene_layout = wlr_scene_attach_output_layout(server.scene, server.output_layout);
 
+	shale_config_init(&server);
+	shale_rule_init(&server);
+	shale_bindings_init(&server);
+	wl_list_init(&server.floating.entries);
 	shale_output_init(&server);
 	shale_scratchpad_init(&server);
 	shale_surface_init(&server);
@@ -86,6 +91,12 @@ int main(int argc, char *argv[]) {
 		return 1;
 	}
 
+	if (!shale_ipc_init(&server)) {
+		wlr_log(WLR_ERROR, "failed to start IPC socket");
+		wl_display_destroy(server.wl_display);
+		return 1;
+	}
+
 	setenv("WAYLAND_DISPLAY", socket, true);
 	if (startup_cmd) {
 		if (fork() == 0) {
@@ -96,6 +107,8 @@ int main(int argc, char *argv[]) {
 	wlr_log(WLR_INFO, "Running shale on WAYLAND_DISPLAY=%s", socket);
 	wl_display_run(server.wl_display);
 
+	shale_ipc_finish(&server);
+	shale_bindings_finish(&server);
 	wl_display_destroy_clients(server.wl_display);
 	wlr_scene_node_destroy(&server.scene->tree.node);
 	wlr_xcursor_manager_destroy(server.cursor_mgr);

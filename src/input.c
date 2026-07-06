@@ -9,38 +9,6 @@
 
 #include "shale.h"
 
-static bool handle_keybinding(struct shale_server *server, xkb_keysym_t sym) {
-	switch (sym) {
-	case XKB_KEY_Escape:
-		wl_display_terminate(server->wl_display);
-		break;
-	case XKB_KEY_F1:
-		shale_tree_focus_cycle(server, true);
-		break;
-	case XKB_KEY_F2:
-		shale_tree_rotate(server, 90);
-		break;
-	case XKB_KEY_F3:
-		shale_tree_flip(server, FLIP_HORIZONTAL);
-		break;
-	case XKB_KEY_F4:
-		shale_tree_equalize(server);
-		break;
-	case XKB_KEY_F5:
-		shale_tree_balance(server);
-		break;
-	case XKB_KEY_F6:
-		shale_tree_circulate(server, CIRCULATE_FORWARD);
-		break;
-	case XKB_KEY_grave:
-		shale_scratchpad_toggle(server, NULL);
-		break;
-	default:
-		return false;
-	}
-	return true;
-}
-
 static void keyboard_handle_modifiers(struct wl_listener *listener, void *data) {
 	struct shale_keyboard *keyboard = wl_container_of(listener, keyboard, modifiers);
 
@@ -60,16 +28,21 @@ static void keyboard_handle_key(struct wl_listener *listener, void *data) {
 	int nsyms = xkb_state_key_get_syms(
 			keyboard->wlr_keyboard->xkb_state, keycode, &syms);
 
-	bool handled = false;
 	uint32_t modifiers = wlr_keyboard_get_modifiers(keyboard->wlr_keyboard);
-	if ((modifiers & WLR_MODIFIER_ALT) &&
-			event->state == WL_KEYBOARD_KEY_STATE_PRESSED) {
-		for (int i = 0; i < nsyms; i++) {
-			handled = handle_keybinding(server, syms[i]);
+	bool released = event->state == WL_KEYBOARD_KEY_STATE_RELEASED;
+
+	/* Both press and release: @-release chords and the mid-chain Escape abort need release events too. */
+	bool handled = false;
+	bool forward = false;
+	for (int i = 0; i < nsyms; i++) {
+		bool replay = false;
+		if (shale_bindings_handle_key(server, modifiers, syms[i], released, &replay)) {
+			handled = true;
+			forward = forward || replay;
 		}
 	}
 
-	if (!handled) {
+	if (!handled || forward) {
 		wlr_seat_set_keyboard(seat, keyboard->wlr_keyboard);
 		wlr_seat_keyboard_notify_key(seat, event->time_msec,
 			event->keycode, event->state);

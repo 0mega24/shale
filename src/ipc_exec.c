@@ -1,0 +1,693 @@
+#include <signal.h>
+#include <stdarg.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <unistd.h>
+#include <wlr/types/wlr_output.h>
+#include <wlr/types/wlr_output_layout.h>
+#include <wlr/types/wlr_xdg_shell.h>
+#include <wlr/util/log.h>
+
+#include "ipc.h"
+
+static struct ipc_response resp_ok(char *payload) {
+	return (struct ipc_response){IPC_OK, payload};
+}
+
+static struct ipc_response resp_err(const char *fmt, ...) {
+	char *buf = malloc(256);
+	va_list ap;
+	va_start(ap, fmt);
+	vsnprintf(buf, 256, fmt, ap);
+	va_end(ap);
+	return (struct ipc_response){IPC_EXEC_ERROR, buf};
+}
+
+static const char *node_flag_name(unsigned int bit) {
+	switch (bit) {
+	case NODE_FLAG_HIDDEN: return "hidden";
+	case NODE_FLAG_STICKY: return "sticky";
+	case NODE_FLAG_PRIVATE: return "private";
+	case NODE_FLAG_LOCKED: return "locked";
+	case NODE_FLAG_MARKED: return "marked";
+	case NODE_FLAG_URGENT: return "urgent";
+	default: return "";
+	}
+}
+
+static unsigned int node_flag_bit(const char *name) {
+	if (strcmp(name, "hidden") == 0) return NODE_FLAG_HIDDEN;
+	if (strcmp(name, "sticky") == 0) return NODE_FLAG_STICKY;
+	if (strcmp(name, "private") == 0) return NODE_FLAG_PRIVATE;
+	if (strcmp(name, "locked") == 0) return NODE_FLAG_LOCKED;
+	if (strcmp(name, "marked") == 0) return NODE_FLAG_MARKED;
+	if (strcmp(name, "urgent") == 0) return NODE_FLAG_URGENT;
+	return 0;
+}
+
+static const char *dir_name(enum shale_dir d) {
+	switch (d) {
+	case DIR_NORTH: return "north";
+	case DIR_WEST: return "west";
+	case DIR_SOUTH: return "south";
+	case DIR_EAST: return "east";
+	}
+	return "east";
+}
+
+static void emit_node_event(struct shale_server *server, enum shale_event_type type,
+		struct shale_node *n) {
+	struct shale_event e = {0};
+	e.type = type;
+	e.monitor_id = server->monitor.id;
+	e.desktop_id = server->desktop.id;
+	e.node_id = n != NULL ? n->id : 0;
+	shale_ipc_emit(server, &e);
+}
+
+static struct ipc_response exec_node(struct shale_server *server,
+		const struct ipc_node_command *cmd) {
+	struct shale_node *target = ipc_selector_resolve_node(server, &cmd->target);
+
+	for (int i = 0; i < cmd->action_count; i++) {
+		const struct ipc_node_action *act = &cmd->actions[i];
+		switch (act->kind) {
+		case NACT_FOCUS: {
+			struct shale_node *n = ipc_selector_resolve_node(server, &act->sel);
+			if (n == NULL || n->client == NULL) {
+				return resp_err("no matching node to focus");
+			}
+			shale_focus_toplevel(n->client, n->client->xdg_toplevel->base->surface);
+			emit_node_event(server, EVENT_NODE_FOCUS, n);
+			break;
+		}
+		case NACT_ACTIVATE: {
+			struct shale_node *n = ipc_selector_resolve_node(server, &act->sel);
+			if (n == NULL || n->client == NULL) {
+				return resp_err("no matching node to activate");
+			}
+			wlr_xdg_toplevel_set_activated(n->client->xdg_toplevel, true);
+			wlr_scene_node_raise_to_top(&n->client->scene_tree->node);
+			emit_node_event(server, EVENT_NODE_ACTIVATE, n);
+			break;
+		}
+		case NACT_TO_DESKTOP:
+			if (!ipc_selector_resolve_desktop(server, &act->sel)) {
+				return resp_err("no such desktop");
+			}
+			break;
+		case NACT_TO_MONITOR:
+			if (!ipc_selector_resolve_monitor(server, &act->sel)) {
+				return resp_err("no such monitor");
+			}
+			break;
+		case NACT_TO_NODE: {
+			if (target == NULL) return resp_err("no matching node");
+			struct shale_node *other = ipc_selector_resolve_node(server, &act->sel);
+			if (other == NULL || other == target) {
+				return resp_err("no matching node to swallow into");
+			}
+			struct shale_toplevel *tl = target->client;
+			if (tl == NULL) return resp_err("target has no client");
+			shale_tree_detach_toplevel(server, tl);
+			server->desktop.focus = other;
+			shale_tree_reattach_toplevel(server, tl);
+			break;
+		}
+		case NACT_SWAP: {
+			if (target == NULL) return resp_err("no matching node");
+			struct shale_node *other = ipc_selector_resolve_node(server, &act->sel);
+			if (other == NULL || other == target) {
+				return resp_err("no matching node to swap with");
+			}
+			struct shale_toplevel *ta = target->client;
+			struct shale_toplevel *tb = other->client;
+			target->client = tb;
+			if (tb != NULL) tb->node = target;
+			other->client = ta;
+			if (ta != NULL) ta->node = other;
+			shale_tree_relayout(server);
+			emit_node_event(server, EVENT_NODE_SWAP, target);
+			break;
+		}
+		case NACT_FLAG: {
+			if (target == NULL) return resp_err("no matching node");
+			unsigned int bit = node_flag_bit(act->str);
+			bool new_val;
+			if (act->ivalue == 2) new_val = !(target->flags & bit);
+			else new_val = act->ivalue == 1;
+			if (new_val) target->flags |= bit;
+			else target->flags &= ~bit;
+			if (bit == NODE_FLAG_HIDDEN && target->client != NULL) {
+				wlr_scene_node_set_enabled(&target->client->scene_tree->node, !new_val);
+			}
+			struct shale_event e = {0};
+			e.type = EVENT_NODE_FLAG;
+			e.monitor_id = server->monitor.id;
+			e.desktop_id = server->desktop.id;
+			e.node_id = target->id;
+			e.bool_val = new_val;
+			snprintf(e.str_val, sizeof(e.str_val), "%s", node_flag_name(bit));
+			shale_ipc_emit(server, &e);
+			break;
+		}
+		case NACT_LAYER:
+			if (target == NULL) return resp_err("no matching node");
+			target->layer = (enum shale_layer)act->ivalue;
+			if (target->client != NULL) {
+				if (target->layer == LAYER_ABOVE) {
+					wlr_scene_node_raise_to_top(&target->client->scene_tree->node);
+				} else if (target->layer == LAYER_BELOW) {
+					wlr_scene_node_lower_to_bottom(&target->client->scene_tree->node);
+				}
+			}
+			break;
+		case NACT_STATE: {
+			if (target == NULL) return resp_err("no matching node");
+			struct shale_toplevel *tl = target->client;
+			if (tl == NULL) return resp_err("target has no client");
+			enum shale_node_state want = (enum shale_node_state)act->ivalue;
+			enum shale_node_state cur = target->state;
+			if (want != cur) {
+				if (cur == NODE_FULLSCREEN) {
+					shale_tree_set_fullscreen(server, tl, false);
+					cur = target->state;
+				}
+				if (want == NODE_FULLSCREEN) {
+					shale_tree_set_fullscreen(server, tl, true);
+				} else if (want == NODE_FLOATING && cur != NODE_FLOATING) {
+					shale_tree_detach_toplevel(server, tl);
+					target->state = NODE_FLOATING;
+					struct wlr_box box = target->saved_geometry;
+					if (box.width <= 0 || box.height <= 0) {
+						box = server->layout_box;
+					}
+					target->rectangle = box;
+					wlr_scene_node_set_position(&tl->scene_tree->node, box.x, box.y);
+					wlr_xdg_toplevel_set_size(tl->xdg_toplevel, box.width, box.height);
+					shale_border_update(tl, false);
+					struct shale_floating_entry *entry = calloc(1, sizeof(*entry));
+					entry->toplevel = tl;
+					wl_list_insert(&server->floating.entries, &entry->link);
+					tl->floating_entry = entry;
+				} else if ((want == NODE_TILED || want == NODE_PSEUDO_TILED) &&
+						cur == NODE_FLOATING) {
+					if (tl->floating_entry != NULL) {
+						wl_list_remove(&tl->floating_entry->link);
+						free(tl->floating_entry);
+						tl->floating_entry = NULL;
+					}
+					shale_tree_reattach_toplevel(server, tl);
+					target->state = want;
+				} else {
+					target->state = want;
+				}
+			}
+			struct shale_event e = {0};
+			e.type = EVENT_NODE_STATE;
+			e.monitor_id = server->monitor.id;
+			e.desktop_id = server->desktop.id;
+			e.node_id = target->id;
+			e.bool_val = true;
+			snprintf(e.str_val, sizeof(e.str_val), "%s",
+				want == NODE_TILED ? "tiled" :
+				want == NODE_PSEUDO_TILED ? "pseudo_tiled" :
+				want == NODE_FLOATING ? "floating" : "fullscreen");
+			shale_ipc_emit(server, &e);
+			break;
+		}
+		case NACT_PRESEL_DIR:
+			if (target == NULL) return resp_err("no matching node");
+			if (act->ivalue == 1) {
+				free(target->presel);
+				target->presel = NULL;
+			} else {
+				if (target->presel == NULL) {
+					target->presel = calloc(1, sizeof(*target->presel));
+					target->presel->split_ratio = 0.5;
+				}
+				target->presel->split_dir = (enum shale_dir)(int)act->d1;
+			}
+			if (target->presel != NULL) {
+				struct shale_event e = {0};
+				e.type = EVENT_NODE_PRESEL;
+				e.monitor_id = server->monitor.id;
+				e.desktop_id = server->desktop.id;
+				e.node_id = target->id;
+				e.ratio = target->presel->split_ratio;
+				snprintf(e.str_val, sizeof(e.str_val), "%s", dir_name(target->presel->split_dir));
+				shale_ipc_emit(server, &e);
+			}
+			break;
+		case NACT_PRESEL_RATIO:
+			if (target == NULL) return resp_err("no matching node");
+			if (target->presel == NULL) {
+				target->presel = calloc(1, sizeof(*target->presel));
+				target->presel->split_dir = DIR_EAST;
+			}
+			target->presel->split_ratio = act->d1;
+			break;
+		case NACT_RATIO:
+			if (target == NULL || target->parent == NULL) {
+				return resp_err("node has no parent to set a ratio on");
+			}
+			target->parent->split_ratio = act->d1;
+			shale_tree_relayout(server);
+			break;
+		case NACT_MOVE:
+			if (target == NULL || target->state != NODE_FLOATING) {
+				return resp_err("-v/--move only applies to floating nodes");
+			}
+			target->rectangle.x += (int)act->d1;
+			target->rectangle.y += (int)act->d2;
+			wlr_scene_node_set_position(&target->client->scene_tree->node,
+				target->rectangle.x, target->rectangle.y);
+			shale_border_update(target->client,
+				server->seat->keyboard_state.focused_surface ==
+					target->client->xdg_toplevel->base->surface);
+			break;
+		case NACT_RESIZE: {
+			if (target == NULL || target->state != NODE_FLOATING) {
+				return resp_err("-z/--resize only applies to floating nodes");
+			}
+			struct wlr_box box = target->rectangle;
+			int dx = (int)act->d1, dy = (int)act->d2;
+			if (strcmp(act->str, "left") == 0) { box.x += dx; box.width -= dx; }
+			else if (strcmp(act->str, "right") == 0) { box.width += dx; }
+			else if (strcmp(act->str, "top") == 0) { box.y += dy; box.height -= dy; }
+			else if (strcmp(act->str, "bottom") == 0) { box.height += dy; }
+			if (box.width < 1) box.width = 1;
+			if (box.height < 1) box.height = 1;
+			target->rectangle = box;
+			wlr_scene_node_set_position(&target->client->scene_tree->node, box.x, box.y);
+			wlr_xdg_toplevel_set_size(target->client->xdg_toplevel, box.width, box.height);
+			shale_border_update(target->client,
+				server->seat->keyboard_state.focused_surface ==
+					target->client->xdg_toplevel->base->surface);
+			break;
+		}
+		case NACT_FLIP: {
+			struct shale_node *tgt = target != NULL && target->parent != NULL ?
+				target->parent : target;
+			shale_flip_tree(tgt, (enum shale_flip)act->ivalue);
+			shale_tree_relayout(server);
+			break;
+		}
+		case NACT_EQUALIZE:
+			shale_equalize_tree(target);
+			shale_tree_relayout(server);
+			break;
+		case NACT_BALANCE:
+			shale_balance_tree(target);
+			shale_tree_relayout(server);
+			break;
+		case NACT_CIRCULATE:
+			shale_tree_circulate(server, (enum shale_circulate_dir)act->ivalue);
+			break;
+		case NACT_CLOSE:
+			if (target == NULL || target->client == NULL) {
+				return resp_err("no matching node");
+			}
+			wlr_xdg_toplevel_send_close(target->client->xdg_toplevel);
+			break;
+		case NACT_KILL: {
+			if (target == NULL || target->client == NULL) {
+				return resp_err("no matching node");
+			}
+			struct wl_client *client = wl_resource_get_client(
+				target->client->xdg_toplevel->base->resource);
+			pid_t pid = 0;
+			wl_client_get_credentials(client, &pid, NULL, NULL);
+			if (pid > 0) {
+				kill(pid, SIGKILL);
+			}
+			break;
+		}
+		case NACT_INSERT_RECEPTACLE:
+			shale_tree_insert_receptacle(server);
+			break;
+		}
+	}
+
+	return resp_ok(NULL);
+}
+
+static struct ipc_response exec_desktop(struct shale_server *server,
+		const struct ipc_desktop_command *cmd) {
+	for (int i = 0; i < cmd->action_count; i++) {
+		const struct ipc_desktop_action *act = &cmd->actions[i];
+		switch (act->kind) {
+		case DACT_FOCUS:
+		case DACT_ACTIVATE:
+			if (!ipc_selector_resolve_desktop(server, &act->sel)) {
+				return resp_err("no such desktop");
+			}
+			break;
+		case DACT_TO_MONITOR:
+			if (!ipc_selector_resolve_monitor(server, &act->sel)) {
+				return resp_err("only one monitor exists");
+			}
+			break;
+		case DACT_SWAP:
+			return resp_err("only one desktop exists");
+		case DACT_LAYOUT:
+			server->desktop.layout = strcmp(act->str, "monocle") == 0 ?
+				DESKTOP_MONOCLE : DESKTOP_TILED;
+			shale_tree_relayout(server);
+			{
+				struct shale_event e = {0};
+				e.type = EVENT_DESKTOP_LAYOUT;
+				e.monitor_id = server->monitor.id;
+				e.desktop_id = server->desktop.id;
+				snprintf(e.str_val, sizeof(e.str_val), "%s", act->str);
+				shale_ipc_emit(server, &e);
+			}
+			break;
+		case DACT_RENAME:
+			snprintf(server->desktop.name, sizeof(server->desktop.name), "%s", act->str);
+			break;
+		case DACT_REMOVE:
+			return resp_err("cannot remove the only desktop");
+		case DACT_RESET:
+			if (server->desktop.root != NULL) {
+				return resp_err("desktop is not empty, cannot reset");
+			}
+			shale_tree_insert_receptacle(server);
+			break;
+		}
+	}
+	return resp_ok(NULL);
+}
+
+static struct shale_output *first_output(struct shale_server *server) {
+	if (wl_list_empty(&server->outputs)) {
+		return NULL;
+	}
+	struct shale_output *output;
+	wl_list_for_each(output, &server->outputs, link) {
+		return output;
+	}
+	return NULL;
+}
+
+static struct ipc_response exec_monitor(struct shale_server *server,
+		const struct ipc_monitor_command *cmd) {
+	for (int i = 0; i < cmd->action_count; i++) {
+		const struct ipc_monitor_action *act = &cmd->actions[i];
+		switch (act->kind) {
+		case MACT_FOCUS:
+			if (!ipc_selector_resolve_monitor(server, &act->sel)) {
+				return resp_err("no such monitor");
+			}
+			break;
+		case MACT_RESET_DESKTOPS:
+			snprintf(server->desktop.name, sizeof(server->desktop.name), "%s", act->names[0]);
+			break;
+		case MACT_ADD_DESKTOPS:
+			return resp_err("adding desktops requires multi-desktop support (Phase 5)");
+		case MACT_REORDER_DESKTOPS:
+			break;
+		case MACT_SWAP:
+			return resp_err("only one monitor exists");
+		case MACT_RENAME:
+			snprintf(server->monitor.name, sizeof(server->monitor.name), "%s", act->str);
+			break;
+		case MACT_MODE: {
+			struct shale_output *output = first_output(server);
+			if (output == NULL) return resp_err("no monitor available");
+			int w = 0, h = 0;
+			double rate = 0;
+			if (sscanf(act->str, "%dx%d@%lf", &w, &h, &rate) < 2) {
+				return resp_err("invalid mode '%s'", act->str);
+			}
+			struct wlr_output_state state;
+			wlr_output_state_init(&state);
+			wlr_output_state_set_custom_mode(&state, w, h, (int)(rate * 1000));
+			wlr_output_commit_state(output->wlr_output, &state);
+			wlr_output_state_finish(&state);
+			shale_output_update_layout_box(server);
+			break;
+		}
+		case MACT_SCALE: {
+			struct shale_output *output = first_output(server);
+			if (output == NULL) return resp_err("no monitor available");
+			struct wlr_output_state state;
+			wlr_output_state_init(&state);
+			wlr_output_state_set_scale(&state, act->scale);
+			wlr_output_commit_state(output->wlr_output, &state);
+			wlr_output_state_finish(&state);
+			shale_output_update_layout_box(server);
+			break;
+		}
+		case MACT_POS: {
+			struct shale_output *output = first_output(server);
+			if (output == NULL) return resp_err("no monitor available");
+			wlr_output_layout_add(server->output_layout, output->wlr_output, act->x, act->y);
+			shale_output_update_layout_box(server);
+			break;
+		}
+		}
+	}
+	return resp_ok(NULL);
+}
+
+static char *list_lines(const char *single_line) {
+	size_t len = strlen(single_line) + 2;
+	char *buf = malloc(len);
+	snprintf(buf, len, "%s\n", single_line);
+	return buf;
+}
+
+static struct ipc_response exec_query(struct shale_server *server,
+		const struct ipc_query_command *cmd) {
+	if (cmd->has_m_sel && !ipc_selector_resolve_monitor(server, &cmd->m_sel)) {
+		return resp_err("no such monitor");
+	}
+	if (cmd->has_d_sel && !ipc_selector_resolve_desktop(server, &cmd->d_sel)) {
+		return resp_err("no such desktop");
+	}
+	struct shale_node *scope_node = server->desktop.root;
+	if (cmd->has_n_sel) {
+		scope_node = ipc_selector_resolve_node(server, &cmd->n_sel);
+		if (scope_node == NULL) {
+			return resp_err("no such node");
+		}
+	}
+
+	if (cmd->tree) {
+		return resp_ok(ipc_json_tree(server, scope_node));
+	}
+	if (cmd->nodes) {
+		char buf[4096] = "";
+		for (struct shale_node *leaf = shale_first_extrema(server->desktop.root); leaf != NULL;
+				leaf = shale_next_leaf(leaf, server->desktop.root)) {
+			char line[32];
+			snprintf(line, sizeof(line), "0x%x\n", leaf->id);
+			strncat(buf, line, sizeof(buf) - strlen(buf) - 1);
+		}
+		return resp_ok(strdup(buf));
+	}
+	if (cmd->desktops) {
+		return resp_ok(list_lines(server->desktop.name[0] != '\0' ? server->desktop.name : "0"));
+	}
+	if (cmd->monitors) {
+		return resp_ok(list_lines(server->monitor.name[0] != '\0' ? server->monitor.name : "0"));
+	}
+	if (cmd->history) {
+		return resp_ok(ipc_json_history(server));
+	}
+	if (cmd->stack) {
+		return resp_ok(ipc_json_stack(server));
+	}
+	if (cmd->effects) {
+		return resp_ok(strdup("[]"));
+	}
+	return resp_err("query requires at least one output flag");
+}
+
+static struct ipc_response exec_rule(struct shale_server *server,
+		const struct ipc_rule_command *cmd) {
+	switch (cmd->verb) {
+	case RULE_ADD:
+		shale_rule_add(server, cmd->pattern, cmd->options_raw);
+		return resp_ok(NULL);
+	case RULE_REMOVE:
+		if (strcmp(cmd->remove_arg, "all") == 0) {
+			shale_rule_remove_all(server);
+			return resp_ok(NULL);
+		} else {
+			char *end;
+			unsigned long idx = strtoul(cmd->remove_arg, &end, 10);
+			if (*end != '\0' || !shale_rule_remove(server, (uint32_t)idx)) {
+				return resp_err("no such rule '%s'", cmd->remove_arg);
+			}
+			return resp_ok(NULL);
+		}
+	case RULE_LIST: {
+		char buf[4096] = "";
+		struct shale_rule *rule;
+		wl_list_for_each(rule, &server->rules.rules, link) {
+			char line[sizeof(rule->pattern) + sizeof(rule->options) + 32];
+			snprintf(line, sizeof(line), "%u: %s %s\n", rule->index, rule->pattern, rule->options);
+			strncat(buf, line, sizeof(buf) - strlen(buf) - 1);
+		}
+		return resp_ok(strdup(buf));
+	}
+	}
+	return resp_err("unknown rule verb");
+}
+
+static struct ipc_response exec_config(struct shale_server *server,
+		const struct ipc_config_command *cmd) {
+	if (cmd->has_scope && !ipc_selector_resolve_desktop(server, &cmd->scope) &&
+			!ipc_selector_resolve_monitor(server, &cmd->scope)) {
+		return resp_err("no such scope");
+	}
+	if (cmd->has_value) {
+		shale_config_set(server, cmd->key, cmd->value);
+		shale_tree_relayout(server);
+		return resp_ok(NULL);
+	}
+	const char *v = shale_config_get(server, cmd->key);
+	if (v == NULL) {
+		return resp_err("unknown config key '%s'", cmd->key);
+	}
+	return resp_ok(strdup(v));
+}
+
+/* Deferred so execv() doesn't run before this request's response is written back. */
+static void restart_hard_idle(void *data) {
+	struct shale_server *server = data;
+	wl_display_destroy_clients(server->wl_display);
+	execv("/proc/self/exe", server->restart_argv);
+	wlr_log(WLR_ERROR, "wm --restart-hard: execv failed, exiting");
+	exit(1);
+}
+
+static struct ipc_response exec_wm(struct shale_server *server,
+		const struct ipc_wm_command *cmd) {
+	switch (cmd->verb) {
+	case WM_DUMP_STATE: {
+		char *tree_json = ipc_json_tree(server, server->desktop.root);
+		size_t len = strlen(tree_json) + 32;
+		char *out = malloc(len);
+		snprintf(out, len, "{\"tree\":%s}", tree_json);
+		free(tree_json);
+		return resp_ok(out);
+	}
+	case WM_LOAD_STATE:
+		return resp_err("wm --load-state is not yet implemented");
+	case WM_RESTART:
+		/* the compositor is the display server, so this resets policy state instead of re-exec'ing */
+		shale_config_reset(server);
+		shale_rule_remove_all(server);
+		shale_bindings_remove_all(server);
+		return resp_ok(NULL);
+	case WM_RESTART_HARD: {
+		struct wl_event_loop *loop = wl_display_get_event_loop(server->wl_display);
+		wl_event_loop_add_idle(loop, restart_hard_idle, server);
+		return resp_ok(NULL);
+	}
+	case WM_QUIT:
+		wl_display_terminate(server->wl_display);
+		return resp_ok(NULL);
+	case WM_GET_STATUS:
+		return resp_ok(shale_ipc_build_report(server));
+	case WM_BIND: {
+		char *argv[SHALE_MAX_BIND_ARGS];
+		for (int i = 0; i < cmd->command_argc; i++) {
+			argv[i] = (char *)cmd->command_argv[i];
+		}
+		char bind_err[256];
+		if (!shale_bindings_add(server, cmd->combo, argv, cmd->command_argc,
+				bind_err, sizeof(bind_err))) {
+			return resp_err("%s", bind_err);
+		}
+		return resp_ok(NULL);
+	}
+	case WM_UNBIND:
+		if (!shale_bindings_remove(server, cmd->arg)) {
+			return resp_err("no such binding '%s'", cmd->arg);
+		}
+		return resp_ok(NULL);
+	case WM_BINDS:
+		return resp_ok(shale_bindings_list(server));
+	}
+	return resp_err("unknown wm verb");
+}
+
+static struct ipc_response exec_scratchpad(struct shale_server *server,
+		const struct ipc_scratchpad_command *cmd) {
+	switch (cmd->verb) {
+	case SCRATCH_TOGGLE:
+		if (cmd->last) {
+			shale_scratchpad_toggle_last(server);
+		} else {
+			shale_scratchpad_toggle(server, cmd->has_profile ? cmd->profile : NULL);
+		}
+		return resp_ok(NULL);
+	case SCRATCH_HIDE:
+		shale_scratchpad_hide_all(server, cmd->has_profile ? cmd->profile : NULL);
+		return resp_ok(NULL);
+	case SCRATCH_HIDE_FOCUSED:
+		shale_scratchpad_hide_focused(server);
+		return resp_ok(NULL);
+	case SCRATCH_CLOSE: {
+		struct shale_scratchpad_entry *entry, *tmp;
+		wl_list_for_each_safe(entry, tmp, &server->scratchpad.entries, link) {
+			bool match;
+			if (cmd->has_profile) {
+				match = strcmp(entry->profile, cmd->profile) == 0;
+			} else {
+				struct wlr_surface *focused = server->seat->keyboard_state.focused_surface;
+				match = entry->toplevel->xdg_toplevel->base->surface == focused;
+			}
+			if (match) {
+				wlr_xdg_toplevel_send_close(entry->toplevel->xdg_toplevel);
+			}
+		}
+		return resp_ok(NULL);
+	}
+	case SCRATCH_CYCLE:
+		shale_scratchpad_cycle(server);
+		return resp_ok(NULL);
+	case SCRATCH_LIST_PROFILES: {
+		char buf[2048];
+		shale_scratchpad_list_profiles(server, buf, sizeof(buf));
+		return resp_ok(strdup(buf));
+	}
+	}
+	return resp_err("unknown scratchpad verb");
+}
+
+static struct ipc_response exec_subscribe(struct shale_server *server,
+		const struct ipc_subscribe_command *cmd, struct shale_ipc_connection *conn) {
+	(void)server;
+	if (conn == NULL) {
+		return resp_err("subscribe requires a persistent connection");
+	}
+	conn->subscribed = true;
+	conn->json = cmd->json;
+	conn->event_filter_count = cmd->event_type_count < 32 ? cmd->event_type_count : 32;
+	for (int i = 0; i < conn->event_filter_count; i++) {
+		snprintf(conn->event_filter[i], sizeof(conn->event_filter[i]), "%s", cmd->event_types[i]);
+	}
+	return resp_ok(NULL);
+}
+
+struct ipc_response ipc_exec(struct shale_server *server, const struct ipc_command *cmd,
+		struct shale_ipc_connection *conn) {
+	switch (cmd->subject) {
+	case SUBJ_NODE: return exec_node(server, &cmd->u.node);
+	case SUBJ_DESKTOP: return exec_desktop(server, &cmd->u.desktop);
+	case SUBJ_MONITOR: return exec_monitor(server, &cmd->u.monitor);
+	case SUBJ_QUERY: return exec_query(server, &cmd->u.query);
+	case SUBJ_RULE: return exec_rule(server, &cmd->u.rule);
+	case SUBJ_CONFIG: return exec_config(server, &cmd->u.config);
+	case SUBJ_WM: return exec_wm(server, &cmd->u.wm);
+	case SUBJ_SCRATCHPAD: return exec_scratchpad(server, &cmd->u.scratchpad);
+	case SUBJ_SUBSCRIBE: return exec_subscribe(server, &cmd->u.subscribe, conn);
+	}
+	return resp_err("unknown subject");
+}

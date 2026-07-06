@@ -1,0 +1,188 @@
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+#include "ipc.h"
+
+static int failures = 0;
+
+#define CHECK(cond) do { \
+	if (!(cond)) { \
+		fprintf(stderr, "FAIL %s:%d: %s\n", __FILE__, __LINE__, #cond); \
+		failures++; \
+	} \
+} while (0)
+
+static struct shale_node *make_leaf(uint32_t id, int x, int y, int w, int h) {
+	struct shale_node *n = calloc(1, sizeof(*n));
+	n->id = id;
+	n->rectangle = (struct wlr_box){x, y, w, h};
+	n->state = NODE_TILED;
+	n->layer = LAYER_NORMAL;
+	return n;
+}
+
+static struct shale_node *make_container(struct shale_node *a, struct shale_node *b,
+		enum shale_split_type type) {
+	struct shale_node *n = calloc(1, sizeof(*n));
+	n->split_type = type;
+	n->split_ratio = 0.5;
+	n->first_child = a;
+	n->second_child = b;
+	a->parent = n;
+	b->parent = n;
+	return n;
+}
+
+/*
+ * NW(1) | NE(2)
+ * SW(3) | SE(4)
+ * Selector resolution only reads shale_node fields, so this fixture never
+ * needs a live wlroots scene/xdg session (per docs/testing.md Layer 1).
+ */
+static void build_grid(struct shale_server *server) {
+	struct shale_node *nw = make_leaf(1, 0, 0, 100, 100);
+	struct shale_node *ne = make_leaf(2, 100, 0, 100, 100);
+	struct shale_node *sw = make_leaf(3, 0, 100, 100, 100);
+	struct shale_node *se = make_leaf(4, 100, 100, 100, 100);
+
+	struct shale_node *west = make_container(nw, sw, TYPE_HORIZONTAL);
+	struct shale_node *east = make_container(ne, se, TYPE_HORIZONTAL);
+	struct shale_node *root = make_container(west, east, TYPE_VERTICAL);
+
+	memset(server, 0, sizeof(*server));
+	wl_list_init(&server->floating.entries);
+	server->desktop.root = root;
+	server->desktop.focus = nw;
+	snprintf(server->desktop.name, sizeof(server->desktop.name), "main");
+	snprintf(server->monitor.name, sizeof(server->monitor.name), "eDP-1");
+}
+
+static struct ipc_selector sel_ref(enum ipc_sel_ref ref) {
+	struct ipc_selector s = {0};
+	s.present = true;
+	s.ref = ref;
+	return s;
+}
+
+static struct ipc_selector sel_dir(enum shale_dir dir) {
+	struct ipc_selector s = {0};
+	s.present = true;
+	s.ref = SEL_DIR;
+	s.dir = dir;
+	return s;
+}
+
+static void test_focused(void) {
+	struct shale_server server;
+	build_grid(&server);
+	struct ipc_selector s = sel_ref(SEL_FOCUSED);
+	struct shale_node *n = ipc_selector_resolve_node(&server, &s);
+	CHECK(n != NULL && n->id == 1);
+}
+
+static void test_directional(void) {
+	struct shale_server server;
+	build_grid(&server);
+	struct ipc_selector east = sel_dir(DIR_EAST);
+	struct shale_node *n = ipc_selector_resolve_node(&server, &east);
+	CHECK(n != NULL && n->id == 2);
+
+	struct ipc_selector south = sel_dir(DIR_SOUTH);
+	n = ipc_selector_resolve_node(&server, &south);
+	CHECK(n != NULL && n->id == 3);
+}
+
+static void test_next_prev(void) {
+	struct shale_server server;
+	build_grid(&server);
+	struct ipc_selector next = sel_ref(SEL_NEXT);
+	struct shale_node *n = ipc_selector_resolve_node(&server, &next);
+	CHECK(n != NULL && n->id == 3);
+
+	struct ipc_selector prev = sel_ref(SEL_PREV);
+	n = ipc_selector_resolve_node(&server, &prev);
+	CHECK(n != NULL && n->id == 4);
+}
+
+static void test_biggest_with_filter(void) {
+	struct shale_server server;
+	build_grid(&server);
+	struct shale_node *se = shale_tree_find_node(&server, 4);
+	se->rectangle.width = 500;
+	se->rectangle.height = 500;
+
+	struct ipc_selector big = sel_ref(SEL_BIGGEST);
+	struct shale_node *n = ipc_selector_resolve_node(&server, &big);
+	CHECK(n != NULL && n->id == 4);
+
+	se->state = NODE_FLOATING;
+	struct ipc_selector big_tiled = sel_ref(SEL_BIGGEST);
+	big_tiled.filter_count = 1;
+	big_tiled.filters[0].filt = FILT_TILED;
+	n = ipc_selector_resolve_node(&server, &big_tiled);
+	CHECK(n != NULL && n->id != 4);
+}
+
+static void test_negated_filter(void) {
+	struct shale_server server;
+	build_grid(&server);
+	struct shale_node *se = shale_tree_find_node(&server, 4);
+	se->flags |= NODE_FLAG_URGENT;
+
+	struct ipc_selector s = sel_ref(SEL_FOCUSED);
+	s.filter_count = 1;
+	s.filters[0].filt = FILT_URGENT;
+	s.filters[0].negate = true;
+	struct shale_node *n = ipc_selector_resolve_node(&server, &s);
+	CHECK(n != NULL && n->id == 1);
+}
+
+static void test_name_lookup_by_id(void) {
+	struct shale_server server;
+	build_grid(&server);
+	struct ipc_selector s = {0};
+	s.present = true;
+	s.ref = SEL_NAME;
+	snprintf(s.name, sizeof(s.name), "0x3");
+	struct shale_node *n = ipc_selector_resolve_node(&server, &s);
+	CHECK(n != NULL && n->id == 3);
+}
+
+static void test_desktop_monitor_selectors(void) {
+	struct shale_server server;
+	build_grid(&server);
+
+	struct ipc_selector focused = sel_ref(SEL_FOCUSED);
+	CHECK(ipc_selector_resolve_desktop(&server, &focused));
+	CHECK(ipc_selector_resolve_monitor(&server, &focused));
+
+	struct ipc_selector by_name = {0};
+	by_name.present = true;
+	by_name.ref = SEL_NAME;
+	snprintf(by_name.name, sizeof(by_name.name), "main");
+	CHECK(ipc_selector_resolve_desktop(&server, &by_name));
+
+	struct ipc_selector wrong_name = {0};
+	wrong_name.present = true;
+	wrong_name.ref = SEL_NAME;
+	snprintf(wrong_name.name, sizeof(wrong_name.name), "nonexistent");
+	CHECK(!ipc_selector_resolve_desktop(&server, &wrong_name));
+}
+
+int main(void) {
+	test_focused();
+	test_directional();
+	test_next_prev();
+	test_biggest_with_filter();
+	test_negated_filter();
+	test_name_lookup_by_id();
+	test_desktop_monitor_selectors();
+
+	if (failures > 0) {
+		fprintf(stderr, "%d failure(s)\n", failures);
+		return 1;
+	}
+	printf("test_selector: all tests passed\n");
+	return 0;
+}

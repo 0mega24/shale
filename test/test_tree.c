@@ -1,0 +1,122 @@
+#include <stdio.h>
+#include <stdlib.h>
+
+#include "shale.h"
+
+static int failures = 0;
+
+#define CHECK(cond) do { \
+	if (!(cond)) { \
+		fprintf(stderr, "FAIL %s:%d: %s\n", __FILE__, __LINE__, #cond); \
+		failures++; \
+	} \
+} while (0)
+
+static struct shale_node *leaf(uint32_t id) {
+	struct shale_node *n = calloc(1, sizeof(*n));
+	n->id = id;
+	n->split_ratio = 0.5;
+	n->state = NODE_TILED;
+	return n;
+}
+
+static struct shale_node *container(struct shale_node *a, struct shale_node *b,
+		enum shale_split_type type, double ratio) {
+	struct shale_node *n = calloc(1, sizeof(*n));
+	n->first_child = a;
+	n->second_child = b;
+	n->split_type = type;
+	n->split_ratio = ratio;
+	a->parent = n;
+	b->parent = n;
+	return n;
+}
+
+static struct shale_node *fixture(void) {
+	struct shale_node *a = leaf(1);
+	struct shale_node *b = leaf(2);
+	struct shale_node *c = leaf(3);
+	struct shale_node *d = leaf(4);
+	struct shale_node *left = container(a, b, TYPE_HORIZONTAL, 0.25);
+	struct shale_node *right = container(c, d, TYPE_HORIZONTAL, 0.75);
+	return container(left, right, TYPE_VERTICAL, 0.60);
+}
+
+static void test_leaf_order(void) {
+	struct shale_node *root = fixture();
+	struct shale_node *a = shale_first_extrema(root);
+	struct shale_node *b = shale_next_leaf(a, root);
+	struct shale_node *c = shale_next_leaf(b, root);
+	struct shale_node *d = shale_next_leaf(c, root);
+
+	CHECK(a != NULL && a->id == 1);
+	CHECK(b != NULL && b->id == 2);
+	CHECK(c != NULL && c->id == 3);
+	CHECK(d != NULL && d->id == 4);
+	CHECK(shale_next_leaf(d, root) == NULL);
+	CHECK(shale_prev_leaf(a, root) == NULL);
+	CHECK(shale_prev_leaf(d, root)->id == 3);
+}
+
+static void test_rotate_and_flip(void) {
+	struct shale_node *root = fixture();
+	shale_rotate_tree(root, 90);
+
+	CHECK(root->split_type == TYPE_HORIZONTAL);
+	CHECK(shale_first_extrema(root)->id == 2);
+
+	shale_flip_tree(root, FLIP_HORIZONTAL);
+	CHECK(shale_first_extrema(root)->id == 4);
+}
+
+static void test_equalize_and_balance(void) {
+	struct shale_node *root = fixture();
+	shale_equalize_tree(root);
+	CHECK(root->split_ratio == 0.5);
+	CHECK(root->first_child->split_ratio == 0.5);
+	CHECK(root->second_child->split_ratio == 0.5);
+
+	root->split_ratio = 0.10;
+	root->first_child->split_ratio = 0.10;
+	root->second_child->split_ratio = 0.10;
+	CHECK(shale_balance_tree(root) == 4);
+	CHECK(root->split_ratio == 0.5);
+	CHECK(root->first_child->split_ratio == 0.5);
+	CHECK(root->second_child->split_ratio == 0.5);
+}
+
+static void test_circulate(void) {
+	struct shale_node *root = fixture();
+	struct shale_toplevel clients[4] = {0};
+	struct shale_desktop desktop = {.root = root};
+	int i = 0;
+
+	for (struct shale_node *n = shale_first_extrema(root); n != NULL;
+			n = shale_next_leaf(n, root)) {
+		n->client = &clients[i];
+		clients[i].node = n;
+		i++;
+	}
+
+	shale_circulate_leaves(&desktop, CIRCULATE_FORWARD);
+	CHECK(shale_first_extrema(root)->client == &clients[3]);
+	CHECK(clients[3].node == shale_first_extrema(root));
+
+	shale_circulate_leaves(&desktop, CIRCULATE_BACKWARD);
+	CHECK(shale_first_extrema(root)->client == &clients[0]);
+	CHECK(clients[0].node == shale_first_extrema(root));
+}
+
+int main(void) {
+	test_leaf_order();
+	test_rotate_and_flip();
+	test_equalize_and_balance();
+	test_circulate();
+
+	if (failures > 0) {
+		fprintf(stderr, "%d failure(s)\n", failures);
+		return 1;
+	}
+	printf("test_tree: all tests passed\n");
+	return 0;
+}

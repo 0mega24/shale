@@ -37,3 +37,6 @@ xdg_shell_protocol_h = custom_target(
 )
 
 subdir('src')
+subdir('shalec')
+subdir('shale-hkd')
+subdir('test')

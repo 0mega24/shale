@@ -1,0 +1,216 @@
+#include <stdlib.h>
+#include <string.h>
+
+#include "ipc.h"
+
+#define MAX_CANDIDATES 256
+
+static bool node_matches_filters(struct shale_node *n, const struct ipc_selector *sel) {
+	for (int i = 0; i < sel->filter_count; i++) {
+		bool val;
+		switch (sel->filters[i].filt) {
+		case FILT_FLOATING:
+			val = n->state == NODE_FLOATING;
+			break;
+		case FILT_TILED:
+			val = n->state == NODE_TILED || n->state == NODE_PSEUDO_TILED;
+			break;
+		case FILT_HIDDEN:
+			val = (n->flags & NODE_FLAG_HIDDEN) != 0;
+			break;
+		case FILT_URGENT:
+			val = (n->flags & NODE_FLAG_URGENT) != 0;
+			break;
+		case FILT_LEAF:
+			val = shale_is_leaf(n);
+			break;
+		case FILT_WINDOW:
+			val = n->client != NULL;
+			break;
+		default:
+			val = true;
+		}
+		if (sel->filters[i].negate) {
+			val = !val;
+		}
+		if (!val) {
+			return false;
+		}
+	}
+	return true;
+}
+
+static int gather_candidates(struct shale_server *server, struct shale_node **out, int max) {
+	int n = 0;
+	for (struct shale_node *leaf = shale_first_extrema(server->desktop.root); leaf != NULL;
+			leaf = shale_next_leaf(leaf, server->desktop.root)) {
+		if (n < max) {
+			out[n++] = leaf;
+		}
+	}
+	struct shale_floating_entry *entry;
+	wl_list_for_each(entry, &server->floating.entries, link) {
+		if (entry->toplevel->node != NULL && n < max) {
+			out[n++] = entry->toplevel->node;
+		}
+	}
+	return n;
+}
+
+static struct shale_node *resolve_direction(struct shale_server *server, enum shale_dir dir) {
+	struct shale_node *focus = server->desktop.focus;
+	if (focus == NULL) {
+		return NULL;
+	}
+	int fx = focus->rectangle.x + focus->rectangle.width / 2;
+	int fy = focus->rectangle.y + focus->rectangle.height / 2;
+
+	struct shale_node *best = NULL;
+	long best_dist = -1;
+	for (struct shale_node *leaf = shale_first_extrema(server->desktop.root); leaf != NULL;
+			leaf = shale_next_leaf(leaf, server->desktop.root)) {
+		if (leaf == focus) {
+			continue;
+		}
+		int cx = leaf->rectangle.x + leaf->rectangle.width / 2;
+		int cy = leaf->rectangle.y + leaf->rectangle.height / 2;
+		bool in_dir;
+		switch (dir) {
+		case DIR_WEST: in_dir = cx < fx; break;
+		case DIR_EAST: in_dir = cx > fx; break;
+		case DIR_NORTH: in_dir = cy < fy; break;
+		case DIR_SOUTH: in_dir = cy > fy; break;
+		default: in_dir = false;
+		}
+		if (!in_dir) {
+			continue;
+		}
+		long dx = cx - fx, dy = cy - fy;
+		long dist = dx * dx + dy * dy;
+		if (best == NULL || dist < best_dist) {
+			best = leaf;
+			best_dist = dist;
+		}
+	}
+	return best;
+}
+
+struct shale_node *ipc_selector_resolve_node(struct shale_server *server,
+		const struct ipc_selector *sel) {
+	struct shale_node *candidates[MAX_CANDIDATES];
+	int ncand = gather_candidates(server, candidates, MAX_CANDIDATES);
+	struct shale_node *result = NULL;
+
+	switch (sel->ref) {
+	case SEL_FOCUSED: {
+		/*
+		 * A focused floating node never becomes desktop.focus (seat.c
+		 * guards that), so match on the seat's focused surface first and
+		 * only fall back to desktop.focus for the tiled case.
+		 */
+		struct wlr_surface *focused = server->seat != NULL ?
+			server->seat->keyboard_state.focused_surface : NULL;
+		if (focused != NULL) {
+			for (int i = 0; i < ncand; i++) {
+				if (candidates[i]->client != NULL &&
+						candidates[i]->client->xdg_toplevel->base->surface == focused) {
+					result = candidates[i];
+					break;
+				}
+			}
+		}
+		if (result == NULL) {
+			result = server->desktop.focus;
+		}
+		break;
+	}
+	case SEL_LAST:
+		result = shale_history_last_node(server->desktop.focus);
+		break;
+	case SEL_NEWEST: {
+		uint32_t best = 0;
+		for (int i = 0; i < ncand; i++) {
+			if (!node_matches_filters(candidates[i], sel)) {
+				continue;
+			}
+			if (result == NULL || candidates[i]->id > best) {
+				best = candidates[i]->id;
+				result = candidates[i];
+			}
+		}
+		return result;
+	}
+	case SEL_BIGGEST: {
+		double best = -1;
+		for (int i = 0; i < ncand; i++) {
+			if (!node_matches_filters(candidates[i], sel)) {
+				continue;
+			}
+			double area = shale_tree_leaf_area(candidates[i]);
+			if (area > best) {
+				best = area;
+				result = candidates[i];
+			}
+		}
+		return result;
+	}
+	case SEL_NEXT:
+		result = shale_next_leaf(server->desktop.focus, server->desktop.root);
+		if (result == NULL) {
+			result = shale_first_extrema(server->desktop.root);
+		}
+		break;
+	case SEL_PREV:
+		result = shale_prev_leaf(server->desktop.focus, server->desktop.root);
+		if (result == NULL) {
+			result = shale_second_extrema(server->desktop.root);
+		}
+		break;
+	case SEL_DIR:
+		result = resolve_direction(server, sel->dir);
+		break;
+	case SEL_NAME: {
+		char *end;
+		unsigned long id = strtoul(sel->name, &end, 0);
+		if (end != sel->name && *end == '\0') {
+			result = shale_tree_find_node(server, (uint32_t)id);
+		}
+		break;
+	}
+	}
+
+	if (result != NULL && !node_matches_filters(result, sel)) {
+		return NULL;
+	}
+	return result;
+}
+
+bool ipc_selector_resolve_desktop(struct shale_server *server, const struct ipc_selector *sel) {
+	switch (sel->ref) {
+	case SEL_FOCUSED:
+	case SEL_LAST:
+	case SEL_NEWEST:
+	case SEL_NEXT:
+	case SEL_PREV:
+		return true;
+	case SEL_NAME:
+		return strcmp(sel->name, server->desktop.name) == 0;
+	default:
+		return false;
+	}
+}
+
+bool ipc_selector_resolve_monitor(struct shale_server *server, const struct ipc_selector *sel) {
+	switch (sel->ref) {
+	case SEL_FOCUSED:
+	case SEL_LAST:
+	case SEL_NEWEST:
+	case SEL_NEXT:
+	case SEL_PREV:
+		return true;
+	case SEL_NAME:
+		return strcmp(sel->name, server->monitor.name) == 0;
+	default:
+		return false;
+	}
+}

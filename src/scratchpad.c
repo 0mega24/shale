@@ -9,16 +9,12 @@
 
 #include "shale.h"
 
-#define SCRATCH_WIDTH_RATIO  0.5
-#define SCRATCH_HEIGHT_RATIO 0.5
-
 /*
  * Rule-driven capture (rule -a ... state=scratch) is Phase 5. Until then,
- * a client is claimed for the scratchpad by app_id, matching the spawn
- * command below.
+ * a client is claimed for the scratchpad by app_id, matching the default
+ * scratchpad.spawn_command config value.
  */
 #define SHALE_SCRATCH_APP_ID  "shale-scratch"
-#define SHALE_SCRATCH_SPAWN_CMD "alacritty --class=shale-scratch"
 
 void shale_scratchpad_init(struct shale_server *server) {
 	wl_list_init(&server->scratchpad.entries);
@@ -32,8 +28,10 @@ bool shale_scratchpad_should_capture(struct wlr_xdg_toplevel *xdg_toplevel) {
 
 static void position_entry(struct shale_server *server, struct shale_toplevel *toplevel) {
 	struct wlr_box box = server->layout_box;
-	int w = box.width * SCRATCH_WIDTH_RATIO;
-	int h = box.height * SCRATCH_HEIGHT_RATIO;
+	double width_ratio = shale_config_get_double(server, "scratch.width_ratio", 0.5);
+	double height_ratio = shale_config_get_double(server, "scratch.height_ratio", 0.5);
+	int w = box.width * width_ratio;
+	int h = box.height * height_ratio;
 	int x = box.x + (box.width - w) / 2;
 	int y = box.y + (box.height - h) / 2;
 	wlr_scene_node_set_position(&toplevel->scene_tree->node, x, y);
@@ -134,17 +132,54 @@ void shale_scratchpad_toggle(struct shale_server *server, const char *profile) {
 		}
 	}
 
-	struct shale_scratchpad_entry *entry = find_for_profile(server, profile);
+	const char *effective_profile = profile;
+	if (effective_profile == NULL) {
+		const char *def = shale_config_get(server, "scratchpad.default");
+		if (def != NULL && def[0] != '\0') {
+			effective_profile = def;
+		}
+	}
+
+	struct shale_scratchpad_entry *entry = find_for_profile(server, effective_profile);
 	if (entry != NULL) {
 		show_and_focus(server, entry->toplevel);
 		return;
 	}
 
+	const char *cmd;
+	char key[128];
+	if (effective_profile != NULL && effective_profile[0] != '\0') {
+		snprintf(key, sizeof(key), "scratchpad.profile_%s", effective_profile);
+		cmd = shale_config_get(server, key);
+		if (cmd == NULL || cmd[0] == '\0') {
+			return;
+		}
+	} else {
+		cmd = shale_config_get(server, "scratchpad.spawn_command");
+		if (cmd == NULL || cmd[0] == '\0') {
+			return;
+		}
+	}
+
 	pid_t pid = fork();
 	if (pid == 0) {
 		setsid();
-		execl("/bin/sh", "sh", "-c", SHALE_SCRATCH_SPAWN_CMD, (void *)NULL);
+		execl("/bin/sh", "sh", "-c", cmd, (void *)NULL);
 		_exit(1);
+	}
+}
+
+void shale_scratchpad_list_profiles(struct shale_server *server, char *out, size_t out_len) {
+	out[0] = '\0';
+	struct shale_config_entry *e;
+	wl_list_for_each(e, &server->config.entries, link) {
+		if (strncmp(e->key, "scratchpad.profile_", 20) == 0) {
+			size_t len = strlen(out);
+			if (len >= out_len) {
+				break;
+			}
+			snprintf(out + len, out_len - len, "%s=%s\n", e->key + 20, e->value);
+		}
 	}
 }
 

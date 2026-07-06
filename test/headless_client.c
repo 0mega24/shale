@@ -1,0 +1,124 @@
+#define _GNU_SOURCE
+#include <fcntl.h>
+#include <signal.h>
+#include <stdbool.h>
+#include <stdint.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <sys/mman.h>
+#include <unistd.h>
+#include <wayland-client.h>
+
+#include "xdg-shell-client-protocol.h"
+
+/*
+ * The smallest possible mapped xdg-shell client: exists purely so the
+ * Layer 2 contract test (docs/testing.md) has a real window for `shalec
+ * node ...` to operate on. Runs until killed by the test script.
+ */
+
+static struct wl_compositor *compositor;
+static struct xdg_wm_base *wm_base;
+static struct wl_shm *shm;
+static bool configured;
+
+static void registry_global_remove(void *data, struct wl_registry *registry, uint32_t name) {
+	(void)data;
+	(void)registry;
+	(void)name;
+}
+
+static void xdg_surface_handle_configure(void *data, struct xdg_surface *xdg_surface,
+		uint32_t serial) {
+	xdg_surface_ack_configure(xdg_surface, serial);
+	configured = true;
+}
+
+static const struct xdg_surface_listener xdg_surface_listener = {
+	.configure = xdg_surface_handle_configure,
+};
+
+static void wm_base_ping(void *data, struct xdg_wm_base *wm_base, uint32_t serial) {
+	xdg_wm_base_pong(wm_base, serial);
+}
+
+static const struct xdg_wm_base_listener wm_base_listener = {
+	.ping = wm_base_ping,
+};
+
+static void registry_global(void *data, struct wl_registry *registry, uint32_t name,
+		const char *interface, uint32_t version) {
+	if (strcmp(interface, wl_compositor_interface.name) == 0) {
+		compositor = wl_registry_bind(registry, name, &wl_compositor_interface, 4);
+	} else if (strcmp(interface, xdg_wm_base_interface.name) == 0) {
+		wm_base = wl_registry_bind(registry, name, &xdg_wm_base_interface, 1);
+		xdg_wm_base_add_listener(wm_base, &wm_base_listener, NULL);
+	} else if (strcmp(interface, wl_shm_interface.name) == 0) {
+		shm = wl_registry_bind(registry, name, &wl_shm_interface, 1);
+	}
+}
+
+static const struct wl_registry_listener registry_listener = {
+	.global = registry_global,
+	.global_remove = registry_global_remove,
+};
+
+static struct wl_buffer *make_buffer(int w, int h) {
+	int stride = w * 4;
+	int size = stride * h;
+
+	int fd = memfd_create("shale-test-buffer", 0);
+	ftruncate(fd, size);
+	uint8_t *data = mmap(NULL, size, PROT_READ | PROT_WRITE, MAP_SHARED, fd, 0);
+	memset(data, 0x80, size);
+	munmap(data, size);
+
+	struct wl_shm_pool *pool = wl_shm_create_pool(shm, fd, size);
+	struct wl_buffer *buffer = wl_shm_pool_create_buffer(pool, 0, w, h, stride,
+		WL_SHM_FORMAT_ARGB8888);
+	wl_shm_pool_destroy(pool);
+	close(fd);
+	return buffer;
+}
+
+int main(void) {
+	struct wl_display *display = wl_display_connect(NULL);
+	if (display == NULL) {
+		fprintf(stderr, "headless_client: failed to connect to Wayland display\n");
+		return 1;
+	}
+
+	struct wl_registry *registry = wl_display_get_registry(display);
+	wl_registry_add_listener(registry, &registry_listener, NULL);
+	wl_display_roundtrip(display);
+
+	if (compositor == NULL || wm_base == NULL || shm == NULL) {
+		fprintf(stderr, "headless_client: missing compositor/xdg_wm_base/wl_shm\n");
+		return 1;
+	}
+
+	struct wl_surface *surface = wl_compositor_create_surface(compositor);
+	struct xdg_surface *xdg_surface = xdg_wm_base_get_xdg_surface(wm_base, surface);
+	xdg_surface_add_listener(xdg_surface, &xdg_surface_listener, NULL);
+	struct xdg_toplevel *toplevel = xdg_surface_get_toplevel(xdg_surface);
+	xdg_toplevel_set_title(toplevel, "shale-contract-test");
+
+	wl_surface_commit(surface);
+	while (!configured) {
+		wl_display_dispatch(display);
+	}
+
+	struct wl_buffer *buffer = make_buffer(100, 100);
+	wl_surface_attach(surface, buffer, 0, 0);
+	wl_surface_damage(surface, 0, 0, 100, 100);
+	wl_surface_commit(surface);
+	wl_display_roundtrip(display);
+
+	printf("mapped\n");
+	fflush(stdout);
+
+	while (wl_display_dispatch(display) != -1) {
+	}
+	return 0;
+}

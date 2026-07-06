@@ -1,0 +1,62 @@
+test_parser_exe = executable(
+  'test_parser',
+  files('test_parser.c') + [xdg_shell_protocol_h],
+  dependencies: shale_lib_dep,
+)
+test('parser', test_parser_exe)
+
+test_selector_exe = executable(
+  'test_selector',
+  files('test_selector.c') + [xdg_shell_protocol_h],
+  dependencies: shale_lib_dep,
+)
+test('selector', test_selector_exe)
+
+test_tree_exe = executable(
+  'test_tree',
+  files('test_tree.c') + [xdg_shell_protocol_h],
+  dependencies: shale_lib_dep,
+)
+test('tree', test_tree_exe)
+
+test_bindings_exe = executable(
+  'test_bindings',
+  files('test_bindings.c') + [xdg_shell_protocol_h],
+  dependencies: shale_lib_dep,
+)
+test('bindings', test_bindings_exe)
+
+wayland_client = dependency('wayland-client', required: false)
+
+if wayland_client.found()
+  xdg_shell_client_h = custom_target(
+    'xdg-shell-client-protocol.h',
+    input: wl_protocol_dir / 'stable/xdg-shell/xdg-shell.xml',
+    output: 'xdg-shell-client-protocol.h',
+    command: [wayland_scanner, 'client-header', '@INPUT@', '@OUTPUT@'],
+  )
+  xdg_shell_client_c = custom_target(
+    'xdg-shell-protocol-client.c',
+    input: wl_protocol_dir / 'stable/xdg-shell/xdg-shell.xml',
+    output: 'xdg-shell-protocol-client.c',
+    command: [wayland_scanner, 'private-code', '@INPUT@', '@OUTPUT@'],
+  )
+
+  headless_client_exe = executable(
+    'headless_client',
+    files('headless_client.c') + [xdg_shell_client_h, xdg_shell_client_c],
+    dependencies: [wayland_client],
+  )
+
+  contract_test = find_program('contract_test.sh')
+  test(
+    'contract',
+    contract_test,
+    env: {
+      'SHALE_BIN': shale_exe.full_path(),
+      'SHALEC_BIN': shalec_exe.full_path(),
+      'HEADLESS_CLIENT_BIN': headless_client_exe.full_path(),
+    },
+    timeout: 60,
+  )
+endif

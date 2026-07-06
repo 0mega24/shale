@@ -27,6 +27,13 @@ static void xdg_toplevel_unmap(struct wl_listener *listener, void *data) {
 
 	if (toplevel->scratchpad_entry != NULL) {
 		shale_scratchpad_remove(toplevel);
+	} else if (toplevel->floating_entry != NULL) {
+		wl_list_remove(&toplevel->floating_entry->link);
+		free(toplevel->floating_entry);
+		toplevel->floating_entry = NULL;
+		free(toplevel->node->presel);
+		free(toplevel->node);
+		toplevel->node = NULL;
 	} else {
 		shale_tree_remove_toplevel(toplevel->server, toplevel);
 	}
@@ -66,8 +73,9 @@ static void xdg_toplevel_destroy(struct wl_listener *listener, void *data) {
 }
 
 /*
- * Every node is tiled until Phase 5 adds floating state, so interactive
- * move/resize requests from clients are ignored: the tree owns geometry.
+ * Floating/fullscreen state is IPC-driven (`shalec node -t`), not
+ * client-initiated: interactive move/resize requests from clients are
+ * ignored so the tree/floating-list keeps owning geometry.
  */
 static void xdg_toplevel_request_move(struct wl_listener *listener, void *data) {
 	(void)listener;

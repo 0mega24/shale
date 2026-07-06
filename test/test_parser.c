@@ -1,0 +1,307 @@
+#include <assert.h>
+#include <stdio.h>
+#include <string.h>
+
+#include "ipc.h"
+
+static int failures = 0;
+
+#define CHECK(cond) do { \
+	if (!(cond)) { \
+		fprintf(stderr, "FAIL %s:%d: %s\n", __FILE__, __LINE__, #cond); \
+		failures++; \
+	} \
+} while (0)
+
+static bool parse(char **argv, int argc, struct ipc_command *out) {
+	char err[256];
+	return ipc_parse(argc, argv, out, err, sizeof(err));
+}
+
+#define ARGV(...) (char *[]){__VA_ARGS__}
+#define NARGS(...) (sizeof((char *[]){__VA_ARGS__}) / sizeof(char *))
+
+static void test_node_focus(void) {
+	char *argv[] = {"node", "-f", "west"};
+	struct ipc_command cmd;
+	CHECK(parse(argv, 3, &cmd));
+	CHECK(cmd.subject == SUBJ_NODE);
+	CHECK(cmd.u.node.action_count == 1);
+	CHECK(cmd.u.node.actions[0].kind == NACT_FOCUS);
+	CHECK(cmd.u.node.actions[0].sel.ref == SEL_DIR);
+	CHECK(cmd.u.node.actions[0].sel.dir == DIR_WEST);
+}
+
+static void test_node_selector_filters(void) {
+	char *argv[] = {"node", "biggest.local.floating", "-t", "tiled"};
+	struct ipc_command cmd;
+	CHECK(parse(argv, 4, &cmd));
+	CHECK(cmd.u.node.target.ref == SEL_BIGGEST);
+	CHECK(cmd.u.node.target.local == true);
+	CHECK(cmd.u.node.target.filter_count == 1);
+	CHECK(cmd.u.node.target.filters[0].filt == FILT_FLOATING);
+	CHECK(cmd.u.node.target.filters[0].negate == false);
+	CHECK(cmd.u.node.actions[0].kind == NACT_STATE);
+	CHECK(cmd.u.node.actions[0].ivalue == NODE_TILED);
+}
+
+static void test_node_negated_filter(void) {
+	char *argv[] = {"node", "~floating", "-c"};
+	struct ipc_command cmd;
+	CHECK(parse(argv, 3, &cmd));
+	CHECK(cmd.u.node.target.ref == SEL_FOCUSED);
+	CHECK(cmd.u.node.target.filter_count == 1);
+	CHECK(cmd.u.node.target.filters[0].filt == FILT_FLOATING);
+	CHECK(cmd.u.node.target.filters[0].negate == true);
+	CHECK(cmd.u.node.actions[0].kind == NACT_CLOSE);
+}
+
+static void test_node_flag_with_value(void) {
+	char *argv[] = {"node", "-g", "sticky=on"};
+	struct ipc_command cmd;
+	CHECK(parse(argv, 3, &cmd));
+	CHECK(cmd.u.node.actions[0].kind == NACT_FLAG);
+	CHECK(strcmp(cmd.u.node.actions[0].str, "sticky") == 0);
+	CHECK(cmd.u.node.actions[0].ivalue == 1);
+}
+
+static void test_node_flag_default_toggle(void) {
+	char *argv[] = {"node", "-g", "urgent"};
+	struct ipc_command cmd;
+	CHECK(parse(argv, 3, &cmd));
+	CHECK(cmd.u.node.actions[0].ivalue == 2);
+}
+
+static void test_node_move_resize(void) {
+	char *argv[] = {"node", "-v", "10", "-20"};
+	struct ipc_command cmd;
+	CHECK(parse(argv, 4, &cmd));
+	CHECK(cmd.u.node.actions[0].kind == NACT_MOVE);
+	CHECK(cmd.u.node.actions[0].d1 == 10);
+	CHECK(cmd.u.node.actions[0].d2 == -20);
+
+	char *argv2[] = {"node", "-z", "left", "5", "6"};
+	struct ipc_command cmd2;
+	CHECK(parse(argv2, 5, &cmd2));
+	CHECK(cmd2.u.node.actions[0].kind == NACT_RESIZE);
+	CHECK(strcmp(cmd2.u.node.actions[0].str, "left") == 0);
+}
+
+static void test_node_multi_action(void) {
+	char *argv[] = {"node", "-f", "east", "-t", "floating", "-E"};
+	struct ipc_command cmd;
+	CHECK(parse(argv, 6, &cmd));
+	CHECK(cmd.u.node.action_count == 3);
+	CHECK(cmd.u.node.actions[0].kind == NACT_FOCUS);
+	CHECK(cmd.u.node.actions[1].kind == NACT_STATE);
+	CHECK(cmd.u.node.actions[2].kind == NACT_EQUALIZE);
+}
+
+static void test_desktop_layout(void) {
+	char *argv[] = {"desktop", "-l", "monocle"};
+	struct ipc_command cmd;
+	CHECK(parse(argv, 3, &cmd));
+	CHECK(cmd.subject == SUBJ_DESKTOP);
+	CHECK(cmd.u.desktop.actions[0].kind == DACT_LAYOUT);
+	CHECK(strcmp(cmd.u.desktop.actions[0].str, "monocle") == 0);
+}
+
+static void test_desktop_invalid_layout(void) {
+	char *argv[] = {"desktop", "-l", "bogus"};
+	struct ipc_command cmd;
+	CHECK(!parse(argv, 3, &cmd));
+}
+
+static void test_monitor_pos_and_mode(void) {
+	char *argv[] = {"monitor", "--pos", "100,200"};
+	struct ipc_command cmd;
+	CHECK(parse(argv, 3, &cmd));
+	CHECK(cmd.u.monitor.actions[0].kind == MACT_POS);
+	CHECK(cmd.u.monitor.actions[0].x == 100);
+	CHECK(cmd.u.monitor.actions[0].y == 200);
+
+	char *argv2[] = {"monitor", "--mode", "1920x1080@60"};
+	struct ipc_command cmd2;
+	CHECK(parse(argv2, 3, &cmd2));
+	CHECK(cmd2.u.monitor.actions[0].kind == MACT_MODE);
+}
+
+static void test_monitor_add_desktops(void) {
+	char *argv[] = {"monitor", "-a", "web", "chat", "-n", "eDP-1"};
+	struct ipc_command cmd;
+	CHECK(parse(argv, 6, &cmd));
+	CHECK(cmd.u.monitor.actions[0].kind == MACT_ADD_DESKTOPS);
+	CHECK(cmd.u.monitor.actions[0].name_count == 2);
+	CHECK(strcmp(cmd.u.monitor.actions[0].names[0], "web") == 0);
+	CHECK(strcmp(cmd.u.monitor.actions[0].names[1], "chat") == 0);
+	CHECK(cmd.u.monitor.actions[1].kind == MACT_RENAME);
+}
+
+static void test_query_requires_flag(void) {
+	char *argv[] = {"query"};
+	struct ipc_command cmd;
+	CHECK(!parse(argv, 1, &cmd));
+}
+
+static void test_query_tree_with_scope(void) {
+	char *argv[] = {"query", "-T", "-n", "focused"};
+	struct ipc_command cmd;
+	CHECK(parse(argv, 4, &cmd));
+	CHECK(cmd.u.query.tree == true);
+	CHECK(cmd.u.query.has_n_sel == true);
+	CHECK(cmd.u.query.n_sel.ref == SEL_FOCUSED);
+}
+
+static void test_rule_add(void) {
+	char *argv[] = {"rule", "-a", "Firefox", "desktop=web", "state=tiled"};
+	struct ipc_command cmd;
+	CHECK(parse(argv, 5, &cmd));
+	CHECK(cmd.u.rule.verb == RULE_ADD);
+	CHECK(strcmp(cmd.u.rule.pattern, "Firefox") == 0);
+	CHECK(strcmp(cmd.u.rule.options_raw, "desktop=web state=tiled") == 0);
+}
+
+static void test_rule_remove_all(void) {
+	char *argv[] = {"rule", "-r", "all"};
+	struct ipc_command cmd;
+	CHECK(parse(argv, 3, &cmd));
+	CHECK(cmd.u.rule.verb == RULE_REMOVE);
+	CHECK(strcmp(cmd.u.rule.remove_arg, "all") == 0);
+}
+
+static void test_config_get_set(void) {
+	char *argv[] = {"config", "border_width"};
+	struct ipc_command cmd;
+	CHECK(parse(argv, 2, &cmd));
+	CHECK(!cmd.u.config.has_value);
+	CHECK(strcmp(cmd.u.config.key, "border_width") == 0);
+
+	char *argv2[] = {"config", "border_width", "4"};
+	struct ipc_command cmd2;
+	CHECK(parse(argv2, 3, &cmd2));
+	CHECK(cmd2.u.config.has_value);
+	CHECK(strcmp(cmd2.u.config.value, "4") == 0);
+}
+
+static void test_config_scoped(void) {
+	char *argv[] = {"config", "-m", "focused", "window_gap", "10"};
+	struct ipc_command cmd;
+	CHECK(parse(argv, 5, &cmd));
+	CHECK(cmd.u.config.has_scope);
+	CHECK(strcmp(cmd.u.config.key, "window_gap") == 0);
+	CHECK(strcmp(cmd.u.config.value, "10") == 0);
+}
+
+static void test_wm_verbs(void) {
+	char *argv[] = {"wm", "-q"};
+	struct ipc_command cmd;
+	CHECK(parse(argv, 2, &cmd));
+	CHECK(cmd.u.wm.verb == WM_QUIT);
+
+	char *argv2[] = {"wm", "--binds"};
+	struct ipc_command cmd2;
+	CHECK(parse(argv2, 2, &cmd2));
+	CHECK(cmd2.u.wm.verb == WM_BINDS);
+}
+
+static void test_scratchpad_toggle_last(void) {
+	char *argv[] = {"scratchpad", "toggle", "last"};
+	struct ipc_command cmd;
+	CHECK(parse(argv, 3, &cmd));
+	CHECK(cmd.u.scratchpad.verb == SCRATCH_TOGGLE);
+	CHECK(cmd.u.scratchpad.last == true);
+}
+
+static void test_scratchpad_toggle_profile(void) {
+	char *argv[] = {"scratchpad", "toggle", "music"};
+	struct ipc_command cmd;
+	CHECK(parse(argv, 3, &cmd));
+	CHECK(cmd.u.scratchpad.has_profile == true);
+	CHECK(strcmp(cmd.u.scratchpad.profile, "music") == 0);
+}
+
+static void test_subscribe_json_and_types(void) {
+	char *argv[] = {"subscribe", "node_focus", "node_add", "--json"};
+	struct ipc_command cmd;
+	CHECK(parse(argv, 4, &cmd));
+	CHECK(cmd.u.subscribe.json == true);
+	CHECK(cmd.u.subscribe.event_type_count == 2);
+	CHECK(strcmp(cmd.u.subscribe.event_types[0], "node_focus") == 0);
+}
+
+static void test_malformed_inputs(void) {
+	struct ipc_command cmd;
+
+	{
+		char *argv[] = {"bogus_subject"};
+		CHECK(!parse(argv, 1, &cmd));
+	}
+	{
+		char *argv[] = {"node", "-d"};
+		CHECK(!parse(argv, 2, &cmd));
+	}
+	{
+		char *argv[] = {"node", "-g", "notaflag=on"};
+		CHECK(!parse(argv, 3, &cmd));
+	}
+	{
+		char *argv[] = {"node", "-t", "bogus_state"};
+		CHECK(!parse(argv, 3, &cmd));
+	}
+	{
+		char *argv[] = {"node", "-v", "1"};
+		CHECK(!parse(argv, 2, &cmd));
+	}
+	{
+		char *argv[] = {"node", "weird.modifier"};
+		CHECK(!parse(argv, 2, &cmd));
+	}
+	{
+		char *argv[] = {"rule"};
+		CHECK(!parse(argv, 1, &cmd));
+	}
+	{
+		char *argv[] = {"wm", "--nonsense"};
+		CHECK(!parse(argv, 2, &cmd));
+	}
+	{
+		char *argv[] = {"scratchpad", "nonsense_verb"};
+		CHECK(!parse(argv, 2, &cmd));
+	}
+	{
+		char *argv[] = {(char *)NULL};
+		CHECK(!parse(argv, 0, &cmd));
+	}
+}
+
+int main(void) {
+	test_node_focus();
+	test_node_selector_filters();
+	test_node_negated_filter();
+	test_node_flag_with_value();
+	test_node_flag_default_toggle();
+	test_node_move_resize();
+	test_node_multi_action();
+	test_desktop_layout();
+	test_desktop_invalid_layout();
+	test_monitor_pos_and_mode();
+	test_monitor_add_desktops();
+	test_query_requires_flag();
+	test_query_tree_with_scope();
+	test_rule_add();
+	test_rule_remove_all();
+	test_config_get_set();
+	test_config_scoped();
+	test_wm_verbs();
+	test_scratchpad_toggle_last();
+	test_scratchpad_toggle_profile();
+	test_subscribe_json_and_types();
+	test_malformed_inputs();
+
+	if (failures > 0) {
+		fprintf(stderr, "%d failure(s)\n", failures);
+		return 1;
+	}
+	printf("test_parser: all tests passed\n");
+	return 0;
+}

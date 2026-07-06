@@ -10,6 +10,10 @@
 #include "shale.h"
 
 static void update_layout_box(struct shale_server *server) {
+	shale_output_update_layout_box(server);
+}
+
+void shale_output_update_layout_box(struct shale_server *server) {
 	wlr_output_layout_get_box(server->output_layout, NULL, &server->layout_box);
 	shale_tree_relayout(server);
 }

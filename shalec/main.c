@@ -1,0 +1,149 @@
+#include <errno.h>
+#include <stdbool.h>
+#include <stdint.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <sys/socket.h>
+#include <sys/un.h>
+#include <unistd.h>
+
+static bool write_all(int fd, const void *buf, size_t len) {
+	const char *p = buf;
+	size_t left = len;
+	while (left > 0) {
+		ssize_t n = write(fd, p, left);
+		if (n < 0) {
+			if (errno == EINTR) {
+				continue;
+			}
+			return false;
+		}
+		p += n;
+		left -= (size_t)n;
+	}
+	return true;
+}
+
+static bool read_all(int fd, void *buf, size_t len) {
+	char *p = buf;
+	size_t left = len;
+	while (left > 0) {
+		ssize_t n = read(fd, p, left);
+		if (n < 0) {
+			if (errno == EINTR) {
+				continue;
+			}
+			return false;
+		}
+		if (n == 0) {
+			return false;
+		}
+		p += n;
+		left -= (size_t)n;
+	}
+	return true;
+}
+
+int main(int argc, char **argv) {
+	if (argc < 2) {
+		fprintf(stderr, "usage: %s SUBJECT [ARGS...]\n", argv[0]);
+		return 2;
+	}
+
+	const char *runtime_dir = getenv("XDG_RUNTIME_DIR");
+	if (runtime_dir == NULL) {
+		runtime_dir = "/tmp";
+	}
+	char socket_path[256];
+	snprintf(socket_path, sizeof(socket_path), "%s/shale-socket", runtime_dir);
+
+	int fd = socket(AF_UNIX, SOCK_STREAM, 0);
+	if (fd < 0) {
+		perror("socket");
+		return 1;
+	}
+
+	struct sockaddr_un addr = {0};
+	addr.sun_family = AF_UNIX;
+	size_t socket_path_len = strlen(socket_path);
+	if (socket_path_len >= sizeof(addr.sun_path)) {
+		fprintf(stderr, "%s: socket path too long: %s\n", argv[0], socket_path);
+		close(fd);
+		return 1;
+	}
+	memcpy(addr.sun_path, socket_path, socket_path_len + 1);
+
+	if (connect(fd, (struct sockaddr *)&addr, sizeof(addr)) != 0) {
+		perror("connect");
+		close(fd);
+		return 1;
+	}
+
+	size_t payload_len = 0;
+	for (int i = 1; i < argc; i++) {
+		payload_len += strlen(argv[i]) + 1;
+	}
+	char *payload = malloc(payload_len);
+	size_t off = 0;
+	for (int i = 1; i < argc; i++) {
+		size_t l = strlen(argv[i]) + 1;
+		memcpy(payload + off, argv[i], l);
+		off += l;
+	}
+
+	uint32_t len_le = (uint32_t)payload_len;
+	if (!write_all(fd, &len_le, 4) || !write_all(fd, payload, payload_len)) {
+		fprintf(stderr, "%s: failed to send request\n", argv[0]);
+		free(payload);
+		close(fd);
+		return 1;
+	}
+	free(payload);
+
+	uint8_t status;
+	uint32_t resp_len;
+	if (!read_all(fd, &status, 1) || !read_all(fd, &resp_len, 4)) {
+		fprintf(stderr, "%s: connection closed before response\n", argv[0]);
+		close(fd);
+		return 1;
+	}
+
+	char *resp_payload = NULL;
+	if (resp_len > 0) {
+		resp_payload = malloc(resp_len + 1);
+		if (!read_all(fd, resp_payload, resp_len)) {
+			fprintf(stderr, "%s: connection closed while reading response\n", argv[0]);
+			free(resp_payload);
+			close(fd);
+			return 1;
+		}
+		resp_payload[resp_len] = '\0';
+	}
+
+	bool is_subscribe = strcmp(argv[1], "subscribe") == 0;
+
+	if (status != 0) {
+		fprintf(stderr, "%s\n", resp_payload != NULL ? resp_payload : "error");
+		free(resp_payload);
+		close(fd);
+		return 1;
+	}
+
+	if (resp_payload != NULL) {
+		fputs(resp_payload, stdout);
+	}
+	free(resp_payload);
+
+	if (is_subscribe) {
+		char buf[4096];
+		ssize_t n;
+		while ((n = read(fd, buf, sizeof(buf))) > 0) {
+			fwrite(buf, 1, (size_t)n, stdout);
+			fflush(stdout);
+		}
+	}
+
+	close(fd);
+	return 0;
+}

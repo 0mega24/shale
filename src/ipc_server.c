@@ -1,0 +1,203 @@
+#include <errno.h>
+#include <signal.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <sys/socket.h>
+#include <sys/un.h>
+#include <unistd.h>
+
+#include "ipc.h"
+
+#define MAX_ARGV 64
+
+void ipc_server_close_connection(struct shale_ipc_connection *conn) {
+	wl_list_remove(&conn->link);
+	if (conn->source != NULL) {
+		wl_event_source_remove(conn->source);
+	}
+	close(conn->fd);
+	free(conn->inbuf);
+	free(conn);
+}
+
+static bool write_all(int fd, const void *buf, size_t len) {
+	const char *p = buf;
+	size_t left = len;
+	while (left > 0) {
+		ssize_t n = write(fd, p, left);
+		if (n < 0) {
+			if (errno == EINTR) {
+				continue;
+			}
+			return false;
+		}
+		p += n;
+		left -= (size_t)n;
+	}
+	return true;
+}
+
+static void send_response(int fd, struct ipc_response *resp) {
+	uint8_t status = (uint8_t)resp->status;
+	uint32_t len = resp->payload != NULL ? (uint32_t)strlen(resp->payload) : 0;
+	write_all(fd, &status, 1);
+	write_all(fd, &len, 4);
+	if (len > 0) {
+		write_all(fd, resp->payload, len);
+	}
+}
+
+static int handle_connection_data(int fd, uint32_t mask, void *data) {
+	struct shale_ipc_connection *conn = data;
+
+	if (mask & (WL_EVENT_HANGUP | WL_EVENT_ERROR)) {
+		ipc_server_close_connection(conn);
+		return 0;
+	}
+
+	uint8_t chunk[4096];
+	ssize_t n = read(fd, chunk, sizeof(chunk));
+	if (n <= 0) {
+		if (n < 0 && (errno == EAGAIN || errno == EWOULDBLOCK || errno == EINTR)) {
+			return 0;
+		}
+		ipc_server_close_connection(conn);
+		return 0;
+	}
+
+	if (conn->inbuf_len + (size_t)n > conn->inbuf_cap) {
+		conn->inbuf_cap = conn->inbuf_len + (size_t)n;
+		conn->inbuf = realloc(conn->inbuf, conn->inbuf_cap);
+	}
+	memcpy(conn->inbuf + conn->inbuf_len, chunk, (size_t)n);
+	conn->inbuf_len += (size_t)n;
+
+	while (conn->inbuf_len >= 4) {
+		uint32_t payload_len;
+		memcpy(&payload_len, conn->inbuf, 4);
+		if (conn->inbuf_len < 4 + (size_t)payload_len) {
+			break;
+		}
+
+		char *payload = malloc((size_t)payload_len + 1);
+		memcpy(payload, conn->inbuf + 4, payload_len);
+		payload[payload_len] = '\0';
+
+		char *argv[MAX_ARGV];
+		int argc = 0;
+		char *p = payload;
+		char *end = payload + payload_len;
+		while (p < end && argc < MAX_ARGV) {
+			argv[argc++] = p;
+			p += strlen(p) + 1;
+		}
+
+		struct ipc_command cmd;
+		char errbuf[256];
+		struct ipc_response resp;
+		if (!ipc_parse(argc, argv, &cmd, errbuf, sizeof(errbuf))) {
+			resp = (struct ipc_response){IPC_PARSE_ERROR, strdup(errbuf)};
+		} else {
+			resp = ipc_exec(conn->server, &cmd, conn);
+		}
+
+		send_response(conn->fd, &resp);
+		free(resp.payload);
+		free(payload);
+
+		size_t consumed = 4 + (size_t)payload_len;
+		memmove(conn->inbuf, conn->inbuf + consumed, conn->inbuf_len - consumed);
+		conn->inbuf_len -= consumed;
+
+		if (!conn->subscribed) {
+			ipc_server_close_connection(conn);
+			return 0;
+		}
+	}
+
+	return 0;
+}
+
+static int handle_accept(int fd, uint32_t mask, void *data) {
+	struct shale_server *server = data;
+	(void)mask;
+
+	int client_fd = accept(fd, NULL, NULL);
+	if (client_fd < 0) {
+		return 0;
+	}
+
+	struct shale_ipc_connection *conn = calloc(1, sizeof(*conn));
+	conn->server = server;
+	conn->fd = client_fd;
+	conn->inbuf_cap = 4096;
+	conn->inbuf = malloc(conn->inbuf_cap);
+	wl_list_insert(&server->ipc.connections, &conn->link);
+
+	struct wl_event_loop *loop = wl_display_get_event_loop(server->wl_display);
+	conn->source = wl_event_loop_add_fd(loop, client_fd, WL_EVENT_READABLE,
+		handle_connection_data, conn);
+
+	return 0;
+}
+
+bool shale_ipc_init(struct shale_server *server) {
+	signal(SIGPIPE, SIG_IGN);
+	wl_list_init(&server->ipc.connections);
+	server->ipc.listen_fd = -1;
+	server->ipc.listen_source = NULL;
+
+	const char *runtime_dir = getenv("XDG_RUNTIME_DIR");
+	if (runtime_dir == NULL) {
+		runtime_dir = "/tmp";
+	}
+	snprintf(server->ipc.socket_path, sizeof(server->ipc.socket_path),
+		"%s/shale-socket", runtime_dir);
+
+	unlink(server->ipc.socket_path);
+
+	int fd = socket(AF_UNIX, SOCK_STREAM | SOCK_CLOEXEC | SOCK_NONBLOCK, 0);
+	if (fd < 0) {
+		return false;
+	}
+
+	struct sockaddr_un addr = {0};
+	addr.sun_family = AF_UNIX;
+	size_t socket_path_len = strlen(server->ipc.socket_path);
+	if (socket_path_len >= sizeof(addr.sun_path)) {
+		close(fd);
+		return false;
+	}
+	memcpy(addr.sun_path, server->ipc.socket_path, socket_path_len + 1);
+
+	if (bind(fd, (struct sockaddr *)&addr, sizeof(addr)) != 0) {
+		close(fd);
+		return false;
+	}
+	if (listen(fd, 16) != 0) {
+		close(fd);
+		return false;
+	}
+
+	server->ipc.listen_fd = fd;
+	struct wl_event_loop *loop = wl_display_get_event_loop(server->wl_display);
+	server->ipc.listen_source = wl_event_loop_add_fd(loop, fd, WL_EVENT_READABLE,
+		handle_accept, server);
+
+	return true;
+}
+
+void shale_ipc_finish(struct shale_server *server) {
+	struct shale_ipc_connection *conn, *tmp;
+	wl_list_for_each_safe(conn, tmp, &server->ipc.connections, link) {
+		ipc_server_close_connection(conn);
+	}
+	if (server->ipc.listen_source != NULL) {
+		wl_event_source_remove(server->ipc.listen_source);
+	}
+	if (server->ipc.listen_fd >= 0) {
+		close(server->ipc.listen_fd);
+	}
+	unlink(server->ipc.socket_path);
+}

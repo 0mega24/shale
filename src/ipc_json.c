@@ -1,0 +1,269 @@
+#include <stdarg.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <wlr/types/wlr_xdg_shell.h>
+
+#include "ipc.h"
+
+struct strbuf {
+	char *data;
+	size_t len;
+	size_t cap;
+};
+
+static void sb_init(struct strbuf *sb) {
+	sb->cap = 256;
+	sb->data = malloc(sb->cap);
+	sb->data[0] = '\0';
+	sb->len = 0;
+}
+
+static void sb_ensure(struct strbuf *sb, size_t extra) {
+	if (sb->len + extra + 1 > sb->cap) {
+		while (sb->len + extra + 1 > sb->cap) {
+			sb->cap *= 2;
+		}
+		sb->data = realloc(sb->data, sb->cap);
+	}
+}
+
+static void sb_append(struct strbuf *sb, const char *s) {
+	size_t l = strlen(s);
+	sb_ensure(sb, l);
+	memcpy(sb->data + sb->len, s, l + 1);
+	sb->len += l;
+}
+
+static void sb_appendf(struct strbuf *sb, const char *fmt, ...) {
+	char buf[512];
+	va_list ap;
+	va_start(ap, fmt);
+	vsnprintf(buf, sizeof(buf), fmt, ap);
+	va_end(ap);
+	sb_append(sb, buf);
+}
+
+static void json_escape_append(struct strbuf *sb, const char *s) {
+	sb_append(sb, "\"");
+	for (const char *p = s; *p != '\0'; p++) {
+		if (*p == '"' || *p == '\\') {
+			char e[3] = {'\\', *p, '\0'};
+			sb_append(sb, e);
+		} else if (*p == '\n') {
+			sb_append(sb, "\\n");
+		} else {
+			char e[2] = {*p, '\0'};
+			sb_append(sb, e);
+		}
+	}
+	sb_append(sb, "\"");
+}
+
+static const char *state_name(enum shale_node_state s) {
+	switch (s) {
+	case NODE_TILED: return "tiled";
+	case NODE_PSEUDO_TILED: return "pseudo_tiled";
+	case NODE_FLOATING: return "floating";
+	case NODE_FULLSCREEN: return "fullscreen";
+	}
+	return "tiled";
+}
+
+static const char *layer_name(enum shale_layer l) {
+	switch (l) {
+	case LAYER_BELOW: return "below";
+	case LAYER_NORMAL: return "normal";
+	case LAYER_ABOVE: return "above";
+	}
+	return "normal";
+}
+
+static void append_node(struct strbuf *sb, struct shale_node *n) {
+	if (n == NULL) {
+		sb_append(sb, "null");
+		return;
+	}
+
+	sb_appendf(sb, "{\"id\":\"0x%x\",", n->id);
+	sb_appendf(sb, "\"rectangle\":{\"x\":%d,\"y\":%d,\"width\":%d,\"height\":%d},",
+		n->rectangle.x, n->rectangle.y, n->rectangle.width, n->rectangle.height);
+	sb_appendf(sb, "\"state\":\"%s\",\"layer\":\"%s\",", state_name(n->state), layer_name(n->layer));
+
+	static const struct { unsigned int bit; const char *name; } flag_names[] = {
+		{NODE_FLAG_HIDDEN, "hidden"}, {NODE_FLAG_STICKY, "sticky"},
+		{NODE_FLAG_PRIVATE, "private"}, {NODE_FLAG_LOCKED, "locked"},
+		{NODE_FLAG_MARKED, "marked"}, {NODE_FLAG_URGENT, "urgent"},
+	};
+	sb_append(sb, "\"flags\":[");
+	bool first = true;
+	for (size_t i = 0; i < sizeof(flag_names) / sizeof(flag_names[0]); i++) {
+		if (n->flags & flag_names[i].bit) {
+			if (!first) {
+				sb_append(sb, ",");
+			}
+			json_escape_append(sb, flag_names[i].name);
+			first = false;
+		}
+	}
+	sb_append(sb, "],");
+
+	if (shale_is_leaf(n)) {
+		sb_append(sb, "\"type\":\"leaf\",");
+		if (n->client != NULL) {
+			struct wlr_xdg_toplevel *t = n->client->xdg_toplevel;
+			sb_append(sb, "\"client\":{\"app_id\":");
+			json_escape_append(sb, t->app_id != NULL ? t->app_id : "");
+			sb_append(sb, ",\"title\":");
+			json_escape_append(sb, t->title != NULL ? t->title : "");
+			sb_append(sb, "}");
+		} else {
+			sb_append(sb, "\"client\":null");
+		}
+	} else {
+		sb_appendf(sb, "\"type\":\"container\",\"split_type\":\"%s\",\"split_ratio\":%.4f,",
+			n->split_type == TYPE_HORIZONTAL ? "horizontal" : "vertical", n->split_ratio);
+		sb_append(sb, "\"first_child\":");
+		append_node(sb, n->first_child);
+		sb_append(sb, ",\"second_child\":");
+		append_node(sb, n->second_child);
+	}
+	sb_append(sb, "}");
+}
+
+char *ipc_json_tree(struct shale_server *server, struct shale_node *root) {
+	(void)server;
+	struct strbuf sb;
+	sb_init(&sb);
+	append_node(&sb, root);
+	return sb.data;
+}
+
+static void append_history_entry(struct shale_node *n, void *data) {
+	struct strbuf *sb = data;
+	if (sb->len > 1) {
+		sb_append(sb, ",");
+	}
+	sb_appendf(sb, "\"0x%x\"", n->id);
+}
+
+char *ipc_json_history(struct shale_server *server) {
+	struct strbuf sb;
+	sb_init(&sb);
+	sb_append(&sb, "[");
+	shale_history_for_each(append_history_entry, &sb);
+	sb_append(&sb, "]");
+	return sb.data;
+}
+
+char *ipc_json_stack(struct shale_server *server) {
+	struct strbuf sb;
+	sb_init(&sb);
+	sb_append(&sb, "[");
+	bool first = true;
+	for (struct shale_node *leaf = shale_first_extrema(server->desktop.root); leaf != NULL;
+			leaf = shale_next_leaf(leaf, server->desktop.root)) {
+		if (!first) {
+			sb_append(&sb, ",");
+		}
+		sb_appendf(&sb, "\"0x%x\"", leaf->id);
+		first = false;
+	}
+	struct shale_floating_entry *entry;
+	wl_list_for_each(entry, &server->floating.entries, link) {
+		if (entry->toplevel->node == NULL) {
+			continue;
+		}
+		if (!first) {
+			sb_append(&sb, ",");
+		}
+		sb_appendf(&sb, "\"0x%x\"", entry->toplevel->node->id);
+		first = false;
+	}
+	sb_append(&sb, "]");
+	return sb.data;
+}
+
+char *ipc_json_event(const struct shale_event *e) {
+	struct strbuf sb;
+	sb_init(&sb);
+	sb_append(&sb, "{\"event\":");
+	json_escape_append(&sb, ipc_event_type_name(e->type));
+
+	switch (e->type) {
+	case EVENT_MONITOR_FOCUS:
+		sb_appendf(&sb, ",\"monitor\":\"0x%x\"", e->monitor_id);
+		break;
+	case EVENT_DESKTOP_FOCUS:
+		sb_appendf(&sb, ",\"monitor\":\"0x%x\",\"desktop\":\"0x%x\"", e->monitor_id, e->desktop_id);
+		break;
+	case EVENT_DESKTOP_LAYOUT:
+		sb_appendf(&sb, ",\"monitor\":\"0x%x\",\"desktop\":\"0x%x\",\"layout\":",
+			e->monitor_id, e->desktop_id);
+		json_escape_append(&sb, e->str_val);
+		break;
+	case EVENT_NODE_ADD:
+		sb_appendf(&sb,
+			",\"monitor\":\"0x%x\",\"desktop\":\"0x%x\",\"container\":\"0x%x\",\"node\":\"0x%x\"",
+			e->monitor_id, e->desktop_id, e->node_id, e->node_id_b);
+		break;
+	case EVENT_NODE_REMOVE:
+	case EVENT_NODE_FOCUS:
+	case EVENT_NODE_ACTIVATE:
+		sb_appendf(&sb, ",\"monitor\":\"0x%x\",\"desktop\":\"0x%x\",\"node\":\"0x%x\"",
+			e->monitor_id, e->desktop_id, e->node_id);
+		break;
+	case EVENT_NODE_SWAP:
+		sb_appendf(&sb, ",\"monitor\":\"0x%x\",\"desktop\":\"0x%x\",\"node\":\"0x%x\",\"other\":\"0x%x\"",
+			e->monitor_id, e->desktop_id, e->node_id, e->node_id_b);
+		break;
+	case EVENT_NODE_TRANSFER:
+		sb_appendf(&sb,
+			",\"monitor\":\"0x%x\",\"desktop\":\"0x%x\",\"node\":\"0x%x\","
+			"\"dst_desktop\":\"0x%x\",\"dst_node\":\"0x%x\"",
+			e->monitor_id, e->desktop_id, e->node_id, e->node_id_b, e->node_id_c);
+		break;
+	case EVENT_NODE_PRESEL:
+		sb_appendf(&sb, ",\"monitor\":\"0x%x\",\"desktop\":\"0x%x\",\"node\":\"0x%x\",\"dir\":",
+			e->monitor_id, e->desktop_id, e->node_id);
+		json_escape_append(&sb, e->str_val);
+		sb_appendf(&sb, ",\"ratio\":%.4f", e->ratio);
+		break;
+	case EVENT_NODE_STACK:
+		sb_appendf(&sb, ",\"node\":\"0x%x\",\"position\":", e->node_id);
+		json_escape_append(&sb, e->str_val);
+		break;
+	case EVENT_NODE_GEOMETRY:
+		sb_appendf(&sb,
+			",\"monitor\":\"0x%x\",\"desktop\":\"0x%x\",\"node\":\"0x%x\",\"geometry\":\"%dx%d+%d+%d\"",
+			e->monitor_id, e->desktop_id, e->node_id,
+			e->geometry.width, e->geometry.height, e->geometry.x, e->geometry.y);
+		break;
+	case EVENT_NODE_STATE:
+		sb_appendf(&sb, ",\"monitor\":\"0x%x\",\"desktop\":\"0x%x\",\"node\":\"0x%x\",\"state\":",
+			e->monitor_id, e->desktop_id, e->node_id);
+		json_escape_append(&sb, e->str_val);
+		sb_appendf(&sb, ",\"value\":%s", e->bool_val ? "true" : "false");
+		break;
+	case EVENT_NODE_FLAG:
+		sb_appendf(&sb, ",\"monitor\":\"0x%x\",\"desktop\":\"0x%x\",\"node\":\"0x%x\",\"flag\":",
+			e->monitor_id, e->desktop_id, e->node_id);
+		json_escape_append(&sb, e->str_val);
+		sb_appendf(&sb, ",\"value\":%s", e->bool_val ? "true" : "false");
+		break;
+	case EVENT_POINTER_ACTION:
+		sb_appendf(&sb, ",\"monitor\":\"0x%x\",\"desktop\":\"0x%x\",\"node\":\"0x%x\",\"action\":",
+			e->monitor_id, e->desktop_id, e->node_id);
+		json_escape_append(&sb, e->str_val);
+		break;
+	case EVENT_REPORT:
+		sb_append(&sb, ",\"report\":");
+		json_escape_append(&sb, e->str_val);
+		break;
+	default:
+		break;
+	}
+
+	sb_append(&sb, "}");
+	return sb.data;
+}
