@@ -28,6 +28,15 @@ Environment check:
 - `DISPLAY=:0`.
 
 Phase 1 manual smoke:
+- TTY DRM launch helper: use `test/tty_smoke.sh` from a real TTY. It sets
+  `WLR_BACKENDS=drm`, defaults to `WLR_RENDERER=gles2`, forces the startup
+  client to Wayland (`env -u DISPLAY WINIT_UNIX_BACKEND=wayland alacritty`),
+  installs emergency quit bindings (`Ctrl+Alt+BackSpace` and
+  `Ctrl+Alt+Escape`), auto-exits after 120 seconds by default, and prints
+  companion `shalec` commands for another TTY or SSH session. Use
+  `test/tty_smoke.sh --pixman` if GLES renderer startup fails, or
+  `test/tty_smoke.sh --timeout 300` for a longer run after input is known
+  good.
 - Nested inside X11 via Xephyr: **pass**. `xorg-server-xephyr` was installed
   and a disposable X server was started with:
   `env DISPLAY=:0 Xephyr :100 -screen 1280x800 -resizeable -noreset -ac`.
