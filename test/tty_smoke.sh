@@ -4,7 +4,7 @@ set -u
 RENDERER=${WLR_RENDERER:-gles2}
 STARTUP="env -u DISPLAY WINIT_UNIX_BACKEND=wayland alacritty"
 BUILD_ONLY=0
-RUN_TIMEOUT=120
+RUN_TIMEOUT=15
 
 usage() {
 	cat <<EOF
@@ -18,7 +18,7 @@ The run auto-exits after 120 seconds by default. Emergency quit bindings:
 Examples:
   $0
   $0 --pixman
-  $0 --timeout 300
+  $0 --timeout 25
   $0 --no-timeout
   $0 -- foot
   $0 -- 'env -u DISPLAY WINIT_UNIX_BACKEND=wayland alacritty'
@@ -83,7 +83,7 @@ if [ -n "${DISPLAY:-}" ] || [ -n "${WAYLAND_DISPLAY:-}" ]; then
 fi
 
 export XDG_RUNTIME_DIR=${XDG_RUNTIME_DIR:-/run/user/$(id -u)}
-export WLR_BACKENDS=${WLR_BACKENDS:-drm}
+export WLR_BACKENDS=${WLR_BACKENDS:-drm,libinput}
 export WLR_RENDERER=$RENDERER
 export WLR_LIBINPUT_NO_DEVICES=${WLR_LIBINPUT_NO_DEVICES:-0}
 
