@@ -224,9 +224,7 @@ static void unlink_from_tree(struct shale_server *server, struct shale_node *n) 
 		d->root = b;
 	}
 
-	if (p->presel != NULL) {
-		free(p->presel);
-	}
+	shale_presel_free(p);
 	free(p);
 
 	if (d->focus == n) {
@@ -280,8 +278,7 @@ static void insert_node_into_tree(struct shale_server *server, struct shale_node
 				c->second_child = n;
 				break;
 			}
-			free(f->presel);
-			f->presel = NULL;
+			shale_presel_free(f);
 		} else {
 			c->split_type = f->rectangle.width >= f->rectangle.height ?
 				TYPE_VERTICAL : TYPE_HORIZONTAL;
@@ -320,9 +317,7 @@ void shale_tree_remove_toplevel(struct shale_server *server, struct shale_toplev
 	unlink_from_tree(server, n);
 	shale_history_remove(n);
 
-	if (n->presel != NULL) {
-		free(n->presel);
-	}
+	shale_presel_free(n);
 	free(n);
 	toplevel->node = NULL;
 
@@ -464,18 +459,21 @@ static void fullscreen_leaf(struct shale_node *n, void *data) {
 	wlr_scene_node_raise_to_top(&toplevel->scene_tree->node);
 }
 
-static void update_borders(struct shale_desktop *d, struct shale_node *n) {
+static void update_borders(struct shale_server *server, struct shale_node *n) {
 	if (n == NULL) {
 		return;
 	}
 	if (shale_is_leaf(n)) {
 		if (n->client != NULL) {
-			shale_border_update(n->client, n == d->focus);
+			shale_border_update(n->client, n == server->desktop.focus);
+		}
+		if (n->presel != NULL) {
+			shale_presel_update(server, n);
 		}
 		return;
 	}
-	update_borders(d, n->first_child);
-	update_borders(d, n->second_child);
+	update_borders(server, n->first_child);
+	update_borders(server, n->second_child);
 }
 
 void shale_tree_relayout(struct shale_server *server) {
@@ -487,7 +485,7 @@ void shale_tree_relayout(struct shale_server *server) {
 	} else {
 		shale_apply_layout(server, server->desktop.root, server->layout_box);
 	}
-	update_borders(&server->desktop, server->desktop.root);
+	update_borders(server, server->desktop.root);
 	shale_tree_for_each_leaf(server->desktop.root, fullscreen_leaf, server);
 	if (server->desktop.focus != NULL && server->desktop.focus->client != NULL) {
 		wlr_scene_node_raise_to_top(&server->desktop.focus->client->scene_tree->node);
@@ -625,4 +623,52 @@ void shale_border_update(struct shale_toplevel *toplevel, bool focused) {
 	for (int i = 0; i < 4; i++) {
 		wlr_scene_rect_set_color(toplevel->border[i], color);
 	}
+}
+
+void shale_presel_update(struct shale_server *server, struct shale_node *n) {
+	if (n == NULL || n->presel == NULL) {
+		return;
+	}
+	struct shale_presel *p = n->presel;
+	struct wlr_box r = n->rectangle;
+	struct wlr_box pr = r;
+	switch (p->split_dir) {
+	case DIR_NORTH:
+		pr.height = (int)(r.height * p->split_ratio);
+		break;
+	case DIR_SOUTH:
+		pr.height = (int)(r.height * p->split_ratio);
+		pr.y = r.y + r.height - pr.height;
+		break;
+	case DIR_WEST:
+		pr.width = (int)(r.width * p->split_ratio);
+		break;
+	case DIR_EAST:
+	default:
+		pr.width = (int)(r.width * p->split_ratio);
+		pr.x = r.x + r.width - pr.width;
+		break;
+	}
+
+	float color[4];
+	shale_config_get_color(server, "presel_feedback_color", color);
+	if (p->presel_rect == NULL) {
+		p->presel_rect = wlr_scene_rect_create(&server->scene->tree, 0, 0, color);
+	}
+	wlr_scene_node_raise_to_top(&p->presel_rect->node);
+	wlr_scene_rect_set_color(p->presel_rect, color);
+	wlr_scene_rect_set_size(p->presel_rect,
+		pr.width > 0 ? pr.width : 1, pr.height > 0 ? pr.height : 1);
+	wlr_scene_node_set_position(&p->presel_rect->node, pr.x, pr.y);
+}
+
+void shale_presel_free(struct shale_node *n) {
+	if (n == NULL || n->presel == NULL) {
+		return;
+	}
+	if (n->presel->presel_rect != NULL) {
+		wlr_scene_node_destroy(&n->presel->presel_rect->node);
+	}
+	free(n->presel);
+	n->presel = NULL;
 }

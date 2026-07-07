@@ -31,7 +31,7 @@ static void xdg_toplevel_unmap(struct wl_listener *listener, void *data) {
 		wl_list_remove(&toplevel->floating_entry->link);
 		free(toplevel->floating_entry);
 		toplevel->floating_entry = NULL;
-		free(toplevel->node->presel);
+		shale_presel_free(toplevel->node);
 		free(toplevel->node);
 		toplevel->node = NULL;
 	} else {

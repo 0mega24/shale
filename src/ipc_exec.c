@@ -220,14 +220,14 @@ static struct ipc_response exec_node(struct shale_server *server,
 		case NACT_PRESEL_DIR:
 			if (target == NULL) return resp_err("no matching node");
 			if (act->ivalue == 1) {
-				free(target->presel);
-				target->presel = NULL;
+				shale_presel_free(target);
 			} else {
 				if (target->presel == NULL) {
 					target->presel = calloc(1, sizeof(*target->presel));
 					target->presel->split_ratio = 0.5;
 				}
 				target->presel->split_dir = (enum shale_dir)(int)act->d1;
+				shale_presel_update(server, target);
 			}
 			if (target->presel != NULL) {
 				struct shale_event e = {0};
@@ -247,6 +247,7 @@ static struct ipc_response exec_node(struct shale_server *server,
 				target->presel->split_dir = DIR_EAST;
 			}
 			target->presel->split_ratio = act->d1;
+			shale_presel_update(server, target);
 			break;
 		case NACT_RATIO:
 			if (target == NULL || target->parent == NULL) {
