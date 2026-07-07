@@ -17,6 +17,7 @@ static const struct default_kv defaults[] = {
 	{"gapless_monocle", "true"},
 	{"focused_border_color", "#5CC4C4"},
 	{"normal_border_color", "#2F4256"},
+	{"urgent_border_color", "#E5533D"},
 	{"presel_feedback_color", "#5CC4C4"},
 	{"presel_feedback_fill_alpha", "0.35"},
 	{"external_rules_command", ""},

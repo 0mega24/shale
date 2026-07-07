@@ -142,6 +142,9 @@ static struct ipc_response exec_node(struct shale_server *server,
 			if (bit == NODE_FLAG_HIDDEN && target->client != NULL) {
 				wlr_scene_node_set_enabled(&target->client->scene_tree->node, !new_val);
 			}
+			if (bit == NODE_FLAG_URGENT && target->client != NULL) {
+				shale_border_update(target->client, target == server->desktop.focus);
+			}
 			struct shale_event e = {0};
 			e.type = EVENT_NODE_FLAG;
 			e.monitor_id = server->monitor.id;

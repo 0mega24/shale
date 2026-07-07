@@ -175,7 +175,10 @@ shalec config <KEY> <VALUE>    # set value, effective immediately
 `KEY` is dotted for namespaced settings. Core keys mirror bspwm's config
 names unchanged (`border_width`, `window_gap`, `split_ratio`,
 `borderless_monocle`, `gapless_monocle`, `focused_border_color`,
-`normal_border_color`, `presel_feedback_color`, `external_rules_command`).
+`normal_border_color`, `urgent_border_color`, `presel_feedback_color`,
+`presel_feedback_fill_alpha`, `external_rules_command`). Border color is
+chosen by node state: focused takes priority, then `urgent` (node flag set
+via `node -g urgent=on`), then normal.
 Shale extensions live under a namespace prefix:
 
 | Namespace | Keys |

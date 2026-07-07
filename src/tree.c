@@ -581,7 +581,9 @@ void shale_border_update(struct shale_toplevel *toplevel, bool focused) {
 	}
 	struct shale_server *server = toplevel->server;
 	float color[4];
-	shale_config_get_color(server, focused ? "focused_border_color" : "normal_border_color", color);
+	const char *color_key = focused ? "focused_border_color" :
+		(n->flags & NODE_FLAG_URGENT) ? "urgent_border_color" : "normal_border_color";
+	shale_config_get_color(server, color_key, color);
 	int bw = shale_config_get_int(server, "border_width", BORDER_WIDTH);
 	bool hide = bw == 0 ||
 		(server->desktop.layout == DESKTOP_MONOCLE &&
