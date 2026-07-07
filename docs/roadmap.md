@@ -142,6 +142,9 @@ Deliverables:
 - Full `desktop`/`monitor` command surface from `docs/ipc.md`.
 - Window rules with pattern matching on class/instance/title.
 - Receptacles (empty leaf nodes as placement slots).
+- Void spaces: explicit empty layout regions that can be added to a
+  workspace, remain part of that workspace's tree, and are not consumed by
+  normal window insertion.
 - Scratchpad rule integration: `rule -a CLASS state=scratch` routes a
   matching client into the scratchpad list instead of the BSP tree,
   replacing the hardcoded `app_id` capture added ahead of schedule in

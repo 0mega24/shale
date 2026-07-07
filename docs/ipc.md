@@ -112,6 +112,12 @@ Selectors combine: `shalec node biggest.local.floating -f` is valid.
 | `-n`, `--rename` | `NAME` | rename the desktop |
 | `-r`, `--remove` | | remove the desktop if it's empty |
 | `-R`, `--reset` | | reset the desktop's tree to a single empty leaf |
+| `--add-void` | `[NODE_SEL]` | add a persistent empty layout region to the desktop, splitting the selected node or the focused leaf |
+
+A void space is distinct from a receptacle. Receptacles are placement slots
+that the next matching window may consume; void spaces are deliberate empty
+regions in a workspace layout. They stay empty until explicitly removed or
+replaced by a command that targets that void space.
 
 ### `monitor` — output operations
 

@@ -220,6 +220,7 @@ Missing:
 - Desktop add/remove/reorder/move/swap.
 - Hot-plug policy for moving desktops/windows when outputs disappear.
 - `wlr-output-management`.
+- Void-space data model and `desktop --add-void` execution.
 - Rule matching on class/instance/title and rule application on map.
 - `state=scratch` rule capture.
 - Scratchpad promotion into the focused workspace as a locked managed
@@ -242,6 +243,8 @@ Remediation:
 - Replace scratchpad app_id capture with `rule -a CLASS state=scratch`.
 - Define and implement `scratchpad promote` with IPC parser and contract
   coverage once the Phase 5 workspace model can accept promoted windows.
+- Define void-space tree semantics separately from receptacles, then add
+  parser and contract coverage for `desktop --add-void`.
 
 ## Phase 6 — Effects pipeline
 
