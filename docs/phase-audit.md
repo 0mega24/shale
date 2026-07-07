@@ -105,20 +105,31 @@ Missing or unverified:
   longest axis when no preselection exists. It is now unit-tested. If
   spiral or biggest-leaf insertion remains desired, that is new policy work
   rather than current Phase 2 behavior.
-- Preselection data exists and is parsed/executed, but there is no visual
-  preselection feedback.
-- Solid-color border rendering exists, but needs manual visual smoke
-  evidence.
 - Multi-hour session stability is not recorded.
+
+Implemented and verified this session:
+- Visual preselection feedback: a `presel_feedback_color`-filled
+  `wlr_scene_rect` overlay tracks the focused node's presel direction/ratio
+  and is destroyed on cancel/consume (`shale_presel_update`/
+  `shale_presel_free` in `src/tree.c`). Manual nested-Xephyr evidence in
+  `docs/manual-qa.md`.
+- Border rendering and tiled multi-window layout with real clients: manual
+  nested-Xephyr smoke with three `alacritty` clients, screenshot evidence
+  in `docs/manual-qa.md`.
+- Fixed a real bug found while producing that evidence:
+  `insert_node_into_tree` read the leaf's tree position after already
+  reparenting it, corrupting the grandparent's child pointer and hanging
+  the compositor from the third mapped window onward. Regression test
+  `test_third_insert_keeps_grandparent_intact` added to `test/test_tree.c`.
 
 Assumptions to resolve:
 - Whether receptacles should remain a Phase 5 deliverable or be treated as
   already-started Phase 2/3 infrastructure.
 
 Remediation:
-- Add visual preselection feedback in Phase 5.
-- Record manual tiled-layout and border smoke tests with multiple real
-  windows.
+- None outstanding for visual preselection feedback or border/multi-window
+  manual evidence; multi-hour session stability is still open (see Missing
+  above).
 
 ## Phase 3 — IPC & shalec
 

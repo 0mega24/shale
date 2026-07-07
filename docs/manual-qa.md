@@ -74,12 +74,35 @@ Phase 1 manual smoke:
   NVIDIA hardware becomes a supported target.
 
 Phase 2 manual smoke:
-- Multi-window tiled layout with real clients: **not run**. The nested X11
-  single-client smoke passed; next run should launch multiple `alacritty`
-  clients inside the same nested Shale session and drive `shalec query -T`
-  from the matching `XDG_RUNTIME_DIR`.
-- Border rendering with real clients: **not run**. Same prerequisite as the
-  multi-window smoke.
+- Multi-window tiled layout with real clients: **pass**. Nested Shale on
+  Xephyr (`:103`) via
+  `env DISPLAY=:103 WLR_BACKENDS=x11 WLR_X11_OUTPUTS=1 WLR_RENDERER=pixman XDG_RUNTIME_DIR=... ./build/src/shale`,
+  with three `alacritty` clients launched in sequence against the matching
+  `WAYLAND_DISPLAY`. `shalec query -T` returned a correctly nested 3-leaf
+  BSP tree, and a screenshot of the nested Xephyr window (via `import
+  -window`) confirmed the expected left-half/right-top/right-bottom split.
+  This run caught and closed out a real bug: `insert_node_into_tree` in
+  `src/tree.c` checked `shale_is_first_child(f)` *after* already
+  reassigning `f->parent` to the new split container, so the check always
+  read "first child" against the new parent. Once a leaf's grandparent was
+  itself non-root (i.e. starting with the third mapped window),  this
+  clobbered the grandparent's child pointer and produced a tree with a
+  cycle in `next_leaf`, hanging the compositor and every IPC command
+  (reproduced deterministically with the headless backend and
+  `test/headless_client`, 3+ mapped windows). Fixed by capturing the
+  child's position before mutating its parent pointer; regression test
+  `test_third_insert_keeps_grandparent_intact` added to `test/test_tree.c`
+  (fails/hangs without the fix, passes with it).
+- Border rendering with real clients: **pass**, confirmed in the same
+  screenshot above — focused/unfocused border colors render correctly
+  across all three tiled windows.
+- Visual preselection feedback: **pass**. `shalec node -i <dir>` and
+  `shalec node --presel-ratio <r>` render a `presel_feedback_color`-filled
+  `wlr_scene_rect` over the correct fraction of the focused node's
+  rectangle (verified for `south`/0.3 and `west`/0.4 in both a 2-window and
+  a 3-window nested session); the overlay is destroyed when preselection is
+  cancelled or consumed by a new window. Implemented in
+  `shale_presel_update`/`shale_presel_free` in `src/tree.c`.
 - Longer stability session: **not run**. Start with a 30-minute tiled session
   once nested smoke passes, then replace with the multi-hour Phase 2 exit
   evidence before marking Phase 2 complete.
