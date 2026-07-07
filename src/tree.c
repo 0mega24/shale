@@ -650,24 +650,72 @@ void shale_presel_update(struct shale_server *server, struct shale_node *n) {
 		break;
 	}
 
-	float color[4];
-	shale_config_get_color(server, "presel_feedback_color", color);
-	if (p->presel_rect == NULL) {
-		p->presel_rect = wlr_scene_rect_create(&server->scene->tree, 0, 0, color);
+	int w = pr.width > 0 ? pr.width : 1;
+	int h = pr.height > 0 ? pr.height : 1;
+
+	float outline_color[4];
+	shale_config_get_color(server, "presel_feedback_color", outline_color);
+	double fill_alpha = shale_config_get_double(server, "presel_feedback_fill_alpha", 0.35);
+	float fill_color[4] = {outline_color[0], outline_color[1], outline_color[2],
+		(float)fill_alpha};
+
+	int bw = shale_config_get_int(server, "border_width", BORDER_WIDTH);
+	if (bw <= 0) {
+		bw = BORDER_WIDTH;
 	}
-	wlr_scene_node_raise_to_top(&p->presel_rect->node);
-	wlr_scene_rect_set_color(p->presel_rect, color);
-	wlr_scene_rect_set_size(p->presel_rect,
-		pr.width > 0 ? pr.width : 1, pr.height > 0 ? pr.height : 1);
-	wlr_scene_node_set_position(&p->presel_rect->node, pr.x, pr.y);
+	if (bw * 2 > w) {
+		bw = w / 2 > 0 ? w / 2 : 1;
+	}
+	if (bw * 2 > h) {
+		bw = h / 2 > 0 ? h / 2 : bw;
+	}
+
+	if (p->fill == NULL) {
+		p->fill = wlr_scene_rect_create(&server->scene->tree, 0, 0, fill_color);
+		for (int i = 0; i < 4; i++) {
+			p->border[i] = wlr_scene_rect_create(&server->scene->tree, 0, 0, outline_color);
+		}
+	}
+
+	wlr_scene_rect_set_color(p->fill, fill_color);
+	wlr_scene_rect_set_size(p->fill, w, h);
+	wlr_scene_node_set_position(&p->fill->node, pr.x, pr.y);
+	wlr_scene_node_raise_to_top(&p->fill->node);
+
+	int side_h = h - bw * 2 > 0 ? h - bw * 2 : 1;
+
+	wlr_scene_rect_set_color(p->border[0], outline_color);
+	wlr_scene_rect_set_size(p->border[0], w, bw);
+	wlr_scene_node_set_position(&p->border[0]->node, pr.x, pr.y);
+
+	wlr_scene_rect_set_color(p->border[1], outline_color);
+	wlr_scene_rect_set_size(p->border[1], w, bw);
+	wlr_scene_node_set_position(&p->border[1]->node, pr.x, pr.y + h - bw);
+
+	wlr_scene_rect_set_color(p->border[2], outline_color);
+	wlr_scene_rect_set_size(p->border[2], bw, side_h);
+	wlr_scene_node_set_position(&p->border[2]->node, pr.x, pr.y + bw);
+
+	wlr_scene_rect_set_color(p->border[3], outline_color);
+	wlr_scene_rect_set_size(p->border[3], bw, side_h);
+	wlr_scene_node_set_position(&p->border[3]->node, pr.x + w - bw, pr.y + bw);
+
+	for (int i = 0; i < 4; i++) {
+		wlr_scene_node_raise_to_top(&p->border[i]->node);
+	}
 }
 
 void shale_presel_free(struct shale_node *n) {
 	if (n == NULL || n->presel == NULL) {
 		return;
 	}
-	if (n->presel->presel_rect != NULL) {
-		wlr_scene_node_destroy(&n->presel->presel_rect->node);
+	if (n->presel->fill != NULL) {
+		wlr_scene_node_destroy(&n->presel->fill->node);
+	}
+	for (int i = 0; i < 4; i++) {
+		if (n->presel->border[i] != NULL) {
+			wlr_scene_node_destroy(&n->presel->border[i]->node);
+		}
 	}
 	free(n->presel);
 	n->presel = NULL;

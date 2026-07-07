@@ -18,6 +18,7 @@ static const struct default_kv defaults[] = {
 	{"focused_border_color", "#5CC4C4"},
 	{"normal_border_color", "#2F4256"},
 	{"presel_feedback_color", "#5CC4C4"},
+	{"presel_feedback_fill_alpha", "0.35"},
 	{"external_rules_command", ""},
 	{"blur.enabled", "false"},
 	{"blur.strength", "0"},

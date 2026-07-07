@@ -72,7 +72,8 @@ enum shale_desktop_layout {
 struct shale_presel {
 	double split_ratio;
 	enum shale_dir split_dir;
-	struct wlr_scene_rect *presel_rect;
+	struct wlr_scene_rect *fill;
+	struct wlr_scene_rect *border[4]; /* north, south, west, east */
 };
 
 struct shale_node {
