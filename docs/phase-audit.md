@@ -222,6 +222,8 @@ Missing:
 - `wlr-output-management`.
 - Rule matching on class/instance/title and rule application on map.
 - `state=scratch` rule capture.
+- Scratchpad promotion into the focused workspace as a locked managed
+  window.
 - Xwayland integration and config toggle.
 - Preselection overlay UI.
 - Three-monitor NVIDIA exit test.
@@ -238,6 +240,8 @@ Remediation:
 - Port rule matching behavior from bspwm after confirming branch/source with
   the user if needed.
 - Replace scratchpad app_id capture with `rule -a CLASS state=scratch`.
+- Define and implement `scratchpad promote` with IPC parser and contract
+  coverage once the Phase 5 workspace model can accept promoted windows.
 
 ## Phase 6 — Effects pipeline
 

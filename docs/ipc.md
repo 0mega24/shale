@@ -231,6 +231,7 @@ shalec scratchpad hide_focused
 shalec scratchpad close [PROFILE]
 shalec scratchpad cycle
 shalec scratchpad list-profiles
+shalec scratchpad promote [PROFILE|last]
 ```
 
 | Command | Behavior |
@@ -242,6 +243,7 @@ shalec scratchpad list-profiles
 | `close [PROFILE]` | close the focused scratchpad window, or every window matching `PROFILE`. |
 | `cycle` | step to the next scratchpad window in creation order, hiding all others. |
 | `list-profiles` | print each configured `scratchpad_profile_<NAME>=<COMMAND>`. |
+| `promote [PROFILE\|last]` | remove the selected visible scratchpad window from the scratchpad list, insert it into the focused workspace as a managed window, and set its `locked` flag. With no argument, promotes the focused visible scratchpad window; with `PROFILE`, promotes that profile's visible window; with `last`, promotes the most recently shown scratchpad window. Fails if the target is missing, hidden, or the focused workspace cannot accept a managed window. |
 
 Config keys (namespaced under `scratchpad.*` and `scratch.*`, matching the
 fork's naming): `scratchpad.spawn_command`, `scratchpad.default`,
@@ -269,6 +271,9 @@ A window becomes a scratchpad window the same way any other rule-driven
 state is assigned — `rule -a CLASS state=scratch` — once the Phase 5 rule
 engine lands. Until then, `src/scratchpad.c` captures a client by a fixed
 `app_id` marker as a proof of the architecture; see `docs/roadmap.md`.
+Scratchpad promotion is also Phase 5 work: it deliberately crosses the
+scratchpad/workspace boundary and therefore depends on the real
+multi-desktop data model.
 
 ### `subscribe` — event stream
 

@@ -146,6 +146,10 @@ Deliverables:
   matching client into the scratchpad list instead of the BSP tree,
   replacing the hardcoded `app_id` capture added ahead of schedule in
   Phase 2 (see below).
+- Scratchpad promotion: a visible scratchpad window can be promoted out of
+  the scratchpad list into the focused workspace as a locked managed window,
+  preserving the window while making its placement explicit and persistent on
+  that workspace.
 - Xwayland integration behind a config toggle.
 - Preselection UI: a semi-transparent overlay showing the pending split.
 
