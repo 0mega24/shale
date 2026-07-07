@@ -148,6 +148,30 @@ static void test_preselection_insertion(void) {
 	CHECK(first->presel == NULL);
 }
 
+static void test_third_insert_keeps_grandparent_intact(void) {
+	struct shale_server server;
+	setup_server(&server, 300, 100);
+
+	shale_tree_insert_receptacle(&server);
+	struct shale_node *a = server.desktop.root;
+	shale_tree_insert_receptacle(&server);
+	struct shale_node *c1 = server.desktop.root;
+	CHECK(c1->first_child == a);
+	shale_tree_insert_receptacle(&server);
+
+	CHECK(server.desktop.root == c1);
+	CHECK(c1->first_child == a);
+	CHECK(a->parent == c1);
+
+	int leaves = 0;
+	struct shale_node *n = shale_first_extrema(server.desktop.root);
+	while (n != NULL && leaves < 10) {
+		leaves++;
+		n = shale_next_leaf(n, server.desktop.root);
+	}
+	CHECK(leaves == 3);
+}
+
 static void test_receptacle_insertion(void) {
 	struct shale_server server;
 	setup_server(&server, 100, 100);
@@ -171,6 +195,7 @@ int main(void) {
 	test_circulate();
 	test_automatic_insertion_policy();
 	test_preselection_insertion();
+	test_third_insert_keeps_grandparent_intact();
 	test_receptacle_insertion();
 
 	if (failures > 0) {

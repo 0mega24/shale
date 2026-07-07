@@ -249,6 +249,7 @@ static void insert_node_into_tree(struct shale_server *server, struct shale_node
 	} else {
 		struct shale_node *c = make_node(server);
 		struct shale_node *p = f->parent;
+		bool f_was_first_child = shale_is_first_child(f);
 
 		n->parent = c;
 		f->parent = c;
@@ -289,7 +290,7 @@ static void insert_node_into_tree(struct shale_server *server, struct shale_node
 		}
 
 		if (p != NULL) {
-			if (shale_is_first_child(f)) {
+			if (f_was_first_child) {
 				p->first_child = c;
 			} else {
 				p->second_child = c;
