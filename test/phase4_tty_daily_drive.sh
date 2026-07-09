@@ -66,12 +66,11 @@ done
 ROOT=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
 cd "$ROOT"
 
-if [ ! -x ./build/src/shale ] || [ ! -x ./build/shalec/shalec ] || [ ! -x ./build/shale-hkd/shale-hkd ]; then
-	if [ "$BUILD_ONLY" -eq 1 ]; then
-		echo "build outputs are missing; run: meson compile -C build" >&2
-		exit 1
-	fi
+if [ "$BUILD_ONLY" -eq 0 ]; then
 	meson compile -C build
+elif [ ! -x ./build/src/shale ] || [ ! -x ./build/shalec/shalec ] || [ ! -x ./build/shale-hkd/shale-hkd ]; then
+	echo "build outputs are missing; run: meson compile -C build" >&2
+	exit 1
 fi
 
 WRAPPER_OUTPUT=$(./test/phase4_bspc_path.sh)

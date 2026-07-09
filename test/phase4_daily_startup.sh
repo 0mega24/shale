@@ -34,8 +34,9 @@ run config borderless_monocle true
 run config gapless_monocle true
 run config scratch.width_ratio 0.75
 run config scratch.height_ratio 0.75
-run config scratchpad.spawn_command 'setsid alacritty --class Alacritty,scratchterm'
-run config scratchpad.default scratchterm
+run config scratchpad.spawn_command 'setsid alacritty --class shale-scratch'
+run config scratchpad.default ""
+run wm --bind super+alt+Return -- sh -c 'bspc scratchpad toggle'
 
 "$HKD" &
 HKD_PID=$!
