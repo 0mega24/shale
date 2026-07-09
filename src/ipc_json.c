@@ -224,8 +224,9 @@ char *ipc_json_event(const struct shale_event *e) {
 	case EVENT_NODE_TRANSFER:
 		sb_appendf(&sb,
 			",\"monitor\":\"0x%x\",\"desktop\":\"0x%x\",\"node\":\"0x%x\","
-			"\"dst_desktop\":\"0x%x\",\"dst_node\":\"0x%x\"",
-			e->monitor_id, e->desktop_id, e->node_id, e->node_id_b, e->node_id_c);
+			"\"dst_monitor\":\"0x%x\",\"dst_desktop\":\"0x%x\",\"dst_node\":\"0x%x\"",
+			e->monitor_id, e->desktop_id, e->node_id,
+			e->monitor_id_b, e->desktop_id_b, e->node_id_b);
 		break;
 	case EVENT_NODE_PRESEL:
 		sb_appendf(&sb, ",\"monitor\":\"0x%x\",\"desktop\":\"0x%x\",\"node\":\"0x%x\",\"dir\":",

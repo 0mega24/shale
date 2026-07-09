@@ -94,11 +94,32 @@ static struct ipc_response exec_node(struct shale_server *server,
 			emit_node_event(server, EVENT_NODE_ACTIVATE, n);
 			break;
 		}
-		case NACT_TO_DESKTOP:
-			if (!ipc_selector_resolve_desktop(server, &act->sel)) {
+		case NACT_TO_DESKTOP: {
+			struct shale_desktop *dest = ipc_selector_resolve_desktop_ptr(server, &act->sel);
+			if (dest == NULL) {
 				return resp_err("no such desktop");
 			}
-			return resp_err("node transfer to desktop requires multi-desktop support (Phase 5)");
+			if (target == NULL) return resp_err("no matching node");
+			struct shale_toplevel *tl = target->client;
+			if (tl == NULL) return resp_err("target has no client");
+
+			struct shale_monitor *src_m = shale_focused_monitor(server);
+			struct shale_desktop *src_d = shale_node_owning_desktop(server, target);
+			if (!shale_tree_move_toplevel_to_desktop(server, tl, dest)) {
+				return resp_err("node has no desktop to transfer from");
+			}
+
+			struct shale_event e = {0};
+			e.type = EVENT_NODE_TRANSFER;
+			e.monitor_id = src_m != NULL ? src_m->id : 0;
+			e.desktop_id = src_d != NULL ? src_d->id : 0;
+			e.node_id = target->id;
+			e.monitor_id_b = dest->monitor != NULL ? dest->monitor->id : 0;
+			e.desktop_id_b = dest->id;
+			e.node_id_b = target->id;
+			shale_ipc_emit(server, &e);
+			break;
+		}
 		case NACT_TO_MONITOR:
 			if (!ipc_selector_resolve_monitor(server, &act->sel)) {
 				return resp_err("no such monitor");

@@ -260,8 +260,10 @@ Missing or partial:
   output hot-plug behavior are placeholders until Phase 5 data structures
   exist. `monitor -f`, `-d`, `-n`, `--scale`, and `--pos` now have contract
   coverage for the current single-monitor model.
-- `node -d` and `node -m` validate selectors but do not transfer windows
-  because there is only one desktop/monitor.
+- `node -d` transfers a window's tree membership to another desktop in the
+  current monitor's ring; see the Phase 5 section for details. `node -m`
+  still only validates selectors and does not transfer, because there is
+  only one monitor.
 - `query --effects` returns `[]` as a Phase 6 placeholder.
 - `rule` stores and lists rules, but does not validate options or apply them
   to mapped windows.
@@ -517,6 +519,29 @@ Implemented early:
 - `desktop -r` removes empty dynamically-added desktops. Removing the
   singleton bootstrap desktop is still an explicit tested error until the
   initial desktop is no longer embedded in `shale_server`.
+- `node -d DESKTOP_SEL` moves a window's real tree membership (not just a
+  label) from its current desktop to another desktop in the same monitor's
+  ring: `shale_node_owning_desktop` finds which desktop actually owns a
+  node by walking to its tree root and matching desktop roots (no node had
+  a desktop back-pointer before this), and `shale_tree_move_toplevel_to_desktop`
+  detaches it from that desktop's tree and inserts it into the destination
+  desktop's tree, disabling its scene node if the destination isn't the
+  currently visible desktop. Emits a real `node_transfer` event.
+  Found and fixed while adding this: `unlink_from_tree`/
+  `insert_node_into_tree` and the two presel-receptacle helpers
+  (`presel_collapse_receptacle`/`presel_split_receptacle`) all hardcoded
+  `shale_focused_desktop(server)` regardless of which desktop a node
+  actually belonged to -- latent since single-desktop but a real bug now
+  that `monitor -a` can create background desktops (e.g. closing or
+  preselecting on a window on a non-focused desktop would have mutated the
+  wrong desktop's tree). All four now take/resolve the node's actual
+  owning desktop. Also fixed the `node_transfer` event/JSON shape to match
+  bspwm's real 6-field format (`src_monitor src_desktop src_node
+  dst_monitor dst_desktop dst_node`, `bspwm.1.asciidoc`) instead of the
+  placeholder 5-field shape recorded in `docs/ipc.md` before any emitter
+  used it. Contract coverage in `test/contract/node.sh` moves a real mapped
+  window to a throwaway desktop and back, asserting via `query -T`'s JSON
+  node id on each side of the move.
 - Some monitor command parsing/execution exists for output mode, scale, and
   position on the first output.
 - Rule storage exists.

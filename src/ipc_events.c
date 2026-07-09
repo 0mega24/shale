@@ -52,8 +52,9 @@ static void build_terse(const struct shale_event *e, char *out, size_t outlen) {
 			e->monitor_id, e->desktop_id, e->node_id, e->node_id_b);
 		break;
 	case EVENT_NODE_TRANSFER:
-		snprintf(out, outlen, "node_transfer 0x%x 0x%x 0x%x 0x%x 0x%x",
-			e->monitor_id, e->desktop_id, e->node_id, e->node_id_b, e->node_id_c);
+		snprintf(out, outlen, "node_transfer 0x%x 0x%x 0x%x 0x%x 0x%x 0x%x",
+			e->monitor_id, e->desktop_id, e->node_id,
+			e->monitor_id_b, e->desktop_id_b, e->node_id_b);
 		break;
 	case EVENT_NODE_FOCUS:
 		snprintf(out, outlen, "node_focus 0x%x 0x%x 0x%x",

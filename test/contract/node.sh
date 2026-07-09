@@ -68,8 +68,46 @@ if [ -x "${HEADLESS_CLIENT_BIN:-}" ]; then
 	"$SHALEC_BIN" node -C forward || fail "node -C forward failed"
 	"$SHALEC_BIN" node -C backward || fail "node -C backward failed"
 
-	EXPECT_FAIL_CONTAINS="node transfer to desktop requires"
-	expect_fail "node -d focused" "$SHALEC_BIN" node -d focused
+	# Real desktop transfer: add a throwaway empty desktop to move into
+	# (monitor.sh's own reset-desktops coverage already collapsed the ring
+	# back down to a single "phase3" desktop by this point in the suite).
+	"$SHALEC_BIN" monitor -a chat || fail "monitor -a chat (for node -d coverage) failed"
+	nid=$("$SHALEC_BIN" query -T -n focused.window | sed -n 's/.*"id":"\(0x[0-9a-f]*\)".*/\1/p')
+	case "$nid" in
+		0x*) ;;
+		*) fail "could not extract focused.window node id before node -d, got '$nid'" ;;
+	esac
+	nidfield="\"id\":\"$nid\""
+	"$SHALEC_BIN" node -d chat || fail "node -d chat failed"
+	out=$("$SHALEC_BIN" query -T)
+	case "$out" in
+		*"$nidfield"*) fail "query -T on phase3 after node -d chat should no longer contain $nid, got '$out'" ;;
+		*) ;;
+	esac
+	"$SHALEC_BIN" desktop -f chat || fail "desktop -f chat after node -d failed"
+	out=$("$SHALEC_BIN" query -T)
+	case "$out" in
+		*"$nidfield"*) ;;
+		*) fail "query -T on chat after node -d chat expected to contain $nid, got '$out'" ;;
+	esac
+	"$SHALEC_BIN" node -d phase3 || fail "node -d phase3 (move back) failed"
+	out=$("$SHALEC_BIN" query -T)
+	case "$out" in
+		*"$nidfield"*) fail "query -T on chat after node -d phase3 should no longer contain $nid, got '$out'" ;;
+		*) ;;
+	esac
+	"$SHALEC_BIN" desktop -f phase3 || fail "desktop -f phase3 restore failed"
+	out=$("$SHALEC_BIN" query -T)
+	case "$out" in
+		*"$nidfield"*) ;;
+		*) fail "query -T on phase3 after moving back expected to contain $nid, got '$out'" ;;
+	esac
+	"$SHALEC_BIN" desktop -f chat || fail "desktop -f chat (to remove it empty) failed"
+	"$SHALEC_BIN" desktop -r || fail "desktop -r chat (cleanup) failed"
+	"$SHALEC_BIN" desktop -f phase3 || fail "desktop -f phase3 restore (after chat cleanup) failed"
+
+	EXPECT_FAIL_CONTAINS="no such desktop"
+	expect_fail "node -d nonexistent" "$SHALEC_BIN" node -d nonexistent
 	EXPECT_FAIL_CONTAINS="node transfer to monitor requires"
 	expect_fail "node -m focused" "$SHALEC_BIN" node -m focused
 

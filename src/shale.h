@@ -202,7 +202,8 @@ struct shale_event {
 	uint32_t desktop_id;
 	uint32_t node_id;
 	uint32_t node_id_b;
-	uint32_t node_id_c;
+	uint32_t monitor_id_b;
+	uint32_t desktop_id_b;
 	enum shale_dir dir;
 	double ratio;
 	struct wlr_box geometry;
@@ -433,6 +434,9 @@ void shale_tree_for_each_leaf(struct shale_node *root,
 double shale_tree_leaf_area(struct shale_node *n);
 bool shale_tree_detach_toplevel(struct shale_server *server, struct shale_toplevel *toplevel);
 bool shale_tree_reattach_toplevel(struct shale_server *server, struct shale_toplevel *toplevel);
+struct shale_desktop *shale_node_owning_desktop(struct shale_server *server, struct shale_node *n);
+bool shale_tree_move_toplevel_to_desktop(struct shale_server *server,
+	struct shale_toplevel *toplevel, struct shale_desktop *dest);
 void shale_tree_insert_receptacle(struct shale_server *server);
 void shale_tree_set_fullscreen(struct shale_server *server,
 	struct shale_toplevel *toplevel, bool enable);

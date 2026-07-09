@@ -211,8 +211,26 @@ static struct shale_node *make_node(struct shale_server *server) {
 	return n;
 }
 
-static void unlink_from_tree(struct shale_server *server, struct shale_node *n) {
-	struct shale_desktop *d = shale_focused_desktop(server);
+struct shale_desktop *shale_node_owning_desktop(struct shale_server *server, struct shale_node *n) {
+	if (n == NULL) {
+		return NULL;
+	}
+	struct shale_node *top = n;
+	while (top->parent != NULL) {
+		top = top->parent;
+	}
+	for (struct shale_monitor *m = server->mon_head; m != NULL; m = m->next) {
+		for (struct shale_desktop *d = m->desk_head; d != NULL; d = d->next) {
+			if (d->root == top) {
+				return d;
+			}
+		}
+	}
+	return NULL;
+}
+
+static void unlink_from_tree(struct shale_server *server, struct shale_desktop *d,
+		struct shale_node *n) {
 	struct shale_node *p = n->parent;
 
 	if (p == NULL) {
@@ -246,8 +264,8 @@ static void unlink_from_tree(struct shale_server *server, struct shale_node *n) 
 	}
 }
 
-static void insert_node_into_tree(struct shale_server *server, struct shale_node *n) {
-	struct shale_desktop *d = shale_focused_desktop(server);
+static void insert_node_into_tree(struct shale_server *server, struct shale_desktop *d,
+		struct shale_node *n) {
 	struct shale_node *f = d->focus;
 	if (f == NULL) {
 		f = d->root;
@@ -331,7 +349,7 @@ void shale_tree_insert_toplevel(struct shale_server *server, struct shale_toplev
 	struct shale_node *n = make_node(server);
 	n->client = toplevel;
 	toplevel->node = n;
-	insert_node_into_tree(server, n);
+	insert_node_into_tree(server, shale_focused_desktop(server), n);
 }
 
 void shale_tree_remove_toplevel(struct shale_server *server, struct shale_toplevel *toplevel) {
@@ -340,7 +358,11 @@ void shale_tree_remove_toplevel(struct shale_server *server, struct shale_toplev
 		return;
 	}
 
-	unlink_from_tree(server, n);
+	struct shale_desktop *d = shale_node_owning_desktop(server, n);
+	if (d == NULL) {
+		d = shale_focused_desktop(server);
+	}
+	unlink_from_tree(server, d, n);
 	shale_history_remove(n);
 
 	shale_presel_free(server, n);
@@ -356,8 +378,12 @@ bool shale_tree_detach_toplevel(struct shale_server *server, struct shale_toplev
 		return false;
 	}
 
+	struct shale_desktop *d = shale_node_owning_desktop(server, n);
+	if (d == NULL) {
+		d = shale_focused_desktop(server);
+	}
 	n->saved_geometry = n->rectangle;
-	unlink_from_tree(server, n);
+	unlink_from_tree(server, d, n);
 	n->parent = NULL;
 	n->first_child = NULL;
 	n->second_child = NULL;
@@ -368,7 +394,7 @@ bool shale_tree_detach_toplevel(struct shale_server *server, struct shale_toplev
 
 void shale_tree_insert_receptacle(struct shale_server *server) {
 	struct shale_node *n = make_node(server);
-	insert_node_into_tree(server, n);
+	insert_node_into_tree(server, shale_focused_desktop(server), n);
 }
 
 bool shale_tree_reattach_toplevel(struct shale_server *server, struct shale_toplevel *toplevel) {
@@ -377,7 +403,37 @@ bool shale_tree_reattach_toplevel(struct shale_server *server, struct shale_topl
 		return false;
 	}
 
-	insert_node_into_tree(server, n);
+	insert_node_into_tree(server, shale_focused_desktop(server), n);
+	return true;
+}
+
+bool shale_tree_move_toplevel_to_desktop(struct shale_server *server,
+		struct shale_toplevel *toplevel, struct shale_desktop *dest) {
+	struct shale_node *n = toplevel->node;
+	if (n == NULL || dest == NULL) {
+		return false;
+	}
+
+	struct shale_desktop *src = shale_node_owning_desktop(server, n);
+	if (src == NULL) {
+		/* floating and receptacle-less nodes have no desktop membership to transfer */
+		return false;
+	}
+	if (src == dest) {
+		return true;
+	}
+
+	unlink_from_tree(server, src, n);
+	n->parent = NULL;
+	n->first_child = NULL;
+	n->second_child = NULL;
+
+	insert_node_into_tree(server, dest, n);
+
+	bool visible = dest->monitor != NULL && dest->monitor->desk == dest;
+	wlr_scene_node_set_enabled(&toplevel->scene_tree->node, visible);
+
+	shale_tree_relayout(server);
 	return true;
 }
 
@@ -687,9 +743,12 @@ static void presel_collapse_receptacle(struct shale_server *server, struct shale
 	}
 	struct shale_node *ghost = p->receptacle;
 	p->receptacle = NULL;
-	unlink_from_tree(server, ghost);
+	struct shale_desktop *d = shale_node_owning_desktop(server, ghost);
+	if (d == NULL) {
+		d = shale_focused_desktop(server);
+	}
+	unlink_from_tree(server, d, ghost);
 	free(ghost);
-	struct shale_desktop *d = shale_focused_desktop(server);
 	if (d->root != NULL) {
 		shale_apply_layout(server, d->root, server->layout_box);
 	}
@@ -697,6 +756,10 @@ static void presel_collapse_receptacle(struct shale_server *server, struct shale
 
 static void presel_split_receptacle(struct shale_server *server, struct shale_node *target) {
 	struct shale_presel *p = target->presel;
+	struct shale_desktop *d = shale_node_owning_desktop(server, target);
+	if (d == NULL) {
+		d = shale_focused_desktop(server);
+	}
 	struct shale_node *ghost = make_node(server);
 	struct shale_node *c = make_node(server);
 	struct shale_node *par = target->parent;
@@ -738,13 +801,13 @@ static void presel_split_receptacle(struct shale_server *server, struct shale_no
 			par->second_child = c;
 		}
 	} else {
-		shale_focused_desktop(server)->root = c;
+		d->root = c;
 	}
 
 	p->receptacle = ghost;
 	p->applied_dir = p->split_dir;
 	p->applied_ratio = p->split_ratio;
-	shale_apply_layout(server, shale_focused_desktop(server)->root, server->layout_box);
+	shale_apply_layout(server, d->root, server->layout_box);
 }
 
 void shale_presel_update(struct shale_server *server, struct shale_node *n) {
