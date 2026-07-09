@@ -161,13 +161,17 @@ char *ipc_json_stack(struct shale_server *server) {
 	sb_init(&sb);
 	sb_append(&sb, "[");
 	bool first = true;
-	for (struct shale_node *leaf = shale_first_extrema(server->desktop.root); leaf != NULL;
-			leaf = shale_next_leaf(leaf, server->desktop.root)) {
-		if (!first) {
-			sb_append(&sb, ",");
+	for (struct shale_monitor *m = server->mon_head; m != NULL; m = m->next) {
+		for (struct shale_desktop *d = m->desk_head; d != NULL; d = d->next) {
+			for (struct shale_node *leaf = shale_first_extrema(d->root); leaf != NULL;
+					leaf = shale_next_leaf(leaf, d->root)) {
+				if (!first) {
+					sb_append(&sb, ",");
+				}
+				sb_appendf(&sb, "\"0x%x\"", leaf->id);
+				first = false;
+			}
 		}
-		sb_appendf(&sb, "\"0x%x\"", leaf->id);
-		first = false;
 	}
 	struct shale_floating_entry *entry;
 	wl_list_for_each(entry, &server->floating.entries, link) {

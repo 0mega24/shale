@@ -97,13 +97,15 @@ static void build_terse(const struct shale_event *e, char *out, size_t outlen) {
 
 char *shale_ipc_build_report(struct shale_server *server) {
 	char *buf = malloc(256);
-	const char *desktop_marker = server->desktop.root != NULL ? "O" : "F";
-	const char *layout_letter = server->desktop.layout == DESKTOP_MONOCLE ? "M" : "T";
+	struct shale_monitor *m = shale_focused_monitor(server);
+	struct shale_desktop *d = shale_focused_desktop(server);
+	const char *desktop_marker = d->root != NULL ? "O" : "F";
+	const char *layout_letter = d->layout == DESKTOP_MONOCLE ? "M" : "T";
 	snprintf(buf, 256, "M%x:%s%s:L%s:T%s:G",
-		server->monitor.id,
-		desktop_marker, server->desktop.name[0] != '\0' ? server->desktop.name : "0",
+		m->id,
+		desktop_marker, d->name[0] != '\0' ? d->name : "0",
 		layout_letter,
-		server->desktop.root != NULL ? "T" : "F");
+		d->root != NULL ? "T" : "F");
 	return buf;
 }
 

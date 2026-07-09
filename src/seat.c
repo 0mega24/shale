@@ -46,9 +46,10 @@ void shale_focus_toplevel(struct shale_toplevel *toplevel, struct wlr_surface *s
 	 * desktop focus/history/borders, which all assume a tiled node.
 	 */
 	if (toplevel->node != NULL && toplevel->floating_entry == NULL) {
-		struct shale_toplevel *prev_toplevel = server->desktop.focus != NULL ?
-			server->desktop.focus->client : NULL;
-		server->desktop.focus = toplevel->node;
+		struct shale_desktop *d = shale_focused_desktop(server);
+		struct shale_toplevel *prev_toplevel = d->focus != NULL ?
+			d->focus->client : NULL;
+		d->focus = toplevel->node;
 		shale_history_add(toplevel->node);
 		if (prev_toplevel != NULL && prev_toplevel != toplevel) {
 			shale_border_update(prev_toplevel, false);

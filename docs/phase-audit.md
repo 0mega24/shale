@@ -502,6 +502,9 @@ Implemented early:
 - The current singleton monitor/desktop are now wired into the Phase 5 graph
   shape (`mon`/`mon_head`/`mon_tail`, monitor desktop ring, focused desktop
   helper), while preserving single-monitor behavior.
+- Tree layout, selector, stack/report, and seat-focus paths read through the
+  focused monitor/desktop graph instead of directly assuming the singleton
+  fields.
 - Some monitor command parsing/execution exists for output mode, scale, and
   position on the first output.
 - Rule storage exists.
