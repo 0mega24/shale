@@ -52,6 +52,7 @@ static void touch_argv(char **argv, const char *marker) {
 static void setup_server(struct shale_server *server) {
 	memset(server, 0, sizeof(*server));
 	server->wl_display = wl_display_create();
+	shale_config_init(server);
 	shale_bindings_init(server);
 }
 

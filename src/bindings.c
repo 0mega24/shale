@@ -316,7 +316,8 @@ bool shale_bindings_handle_key(struct shale_server *server, uint32_t modifiers,
 		hkd->candidates = cands;
 		hkd->candidate_count = count;
 		hkd->depth = 1;
-		wl_event_source_timer_update(hkd->chain_timeout, 1000);
+		wl_event_source_timer_update(hkd->chain_timeout,
+			shale_config_get_int(server, "bindings.chain_timeout_ms", 1000));
 		return true;
 	}
 
@@ -393,7 +394,8 @@ bool shale_bindings_handle_key(struct shale_server *server, uint32_t modifiers,
 		hkd->candidates = next;
 		hkd->candidate_count = next_count;
 		hkd->depth = check_depth + 1;
-		wl_event_source_timer_update(hkd->chain_timeout, 1000);
+		wl_event_source_timer_update(hkd->chain_timeout,
+			shale_config_get_int(server, "bindings.chain_timeout_ms", 1000));
 	}
 	return true;
 }

@@ -205,6 +205,7 @@ Shale extensions live under a namespace prefix:
 | `corner.*` | `radius` |
 | `shadow.*` | `enabled`, `radius`, `opacity`, `offset` |
 | `animation.*` | `window_open`, `window_close`, `move`, `resize`, `workspace` |
+| `bindings.*` | `chain_timeout_ms` (milliseconds a partial hotkey chain waits for its next chord before resetting; shale extension, no bspwm equivalent) |
 
 Config values with no explicit scope apply globally; a monitor- or
 desktop-scoped override is set with `shalec config -m <SEL> <KEY> <VALUE>`

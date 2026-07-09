@@ -39,6 +39,7 @@ static const struct default_kv defaults[] = {
 	{"scratchpad.default", ""},
 	{"scratch.width_ratio", "0.5"},
 	{"scratch.height_ratio", "0.5"},
+	{"bindings.chain_timeout_ms", "1000"},
 };
 
 static struct shale_config_entry *find_entry(struct shale_server *server, const char *key) {
