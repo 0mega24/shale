@@ -162,15 +162,33 @@ Phase 3 nested IPC smoke:
     driven from a separate `shalec` invocation.
   - `wm -g` returned a real report-shaped string (`M0:O0:LT:TT:G`)
     against actual monitor/desktop state.
-  - Along the way, confirmed two non-bugs worth recording so they aren't
-    mistaken for regressions later: (1) `query -T` with no selector only
-    dumps the tiled BSP tree — a floating node is legitimately absent
-    from that dump but still resolvable via `query -T -n <id>` or
-    `-n focused`, and still listed by `query -S`; (2) `query -H` (focus
-    history) does not include the currently-focused node, only prior
-    focuses, so re-focusing the already-focused node correctly leaves
-    `query -H` unchanged.
-  - No product bugs found in this session.
+  - Found and fixed a real bug while investigating why a focused floating
+    node was missing from `query -H`: `shale_tree_detach_toplevel` in
+    `src/tree.c` (the transition to floating) unconditionally called
+    `shale_history_remove(n)`, copy-pasted from the real node-destruction
+    path (`shale_tree_remove_toplevel`) where purging history is correct
+    because the node is freed. A node going floating survives and stays
+    focusable, so purging its history entry was wrong — it meant a
+    floating node could never be resolved by the `last` selector or
+    appear in `query -H` again until its *next* real focus change, even
+    while it was the actual current focus. Fixed by dropping the
+    erroneous `shale_history_remove(n)` call; regression test
+    `test_detach_toplevel_keeps_history_entry` added to
+    `test/test_tree.c` (asserts `shale_history_last_node` still finds the
+    detached node after `shale_tree_detach_toplevel`).
+  - Separately confirmed (not a bug, a real design point worth recording):
+    `query -T` with no selector dumps only the tiled BSP tree
+    (`server->desktop.root`), by design — floating nodes are deliberately
+    detached from that tree (see `shale_tree_detach_toplevel`) and live in
+    a separate `server->floating.entries` list, so they're legitimately
+    absent from the whole-tree dump but still resolvable via
+    `query -T -n <id>`/`-n focused` and still listed by `query -S`. This
+    is a real divergence from bspwm, where floating nodes remain part of
+    the same tree structure; it's an intentional shale architecture choice
+    (see `docs/ipc.md`'s scratchpad section for the same
+    detach-from-tree pattern used elsewhere), not a defect, but it does
+    mean a `bspc`-authored script that walks `query -T`'s JSON expecting
+    to find floating windows there will not.
 
 Phase 4 nested binding smoke:
 - `test/phase4_xephyr_smoke.sh`: **pass**. It starts Xephyr on `:101`,

@@ -147,6 +147,18 @@ replaced by a command that targets that void space.
 | `--names` | | print names instead of IDs where applicable |
 | `--effects` | | dump active render-effect passes as JSON (shale extension) |
 
+> **Deliberate bspc divergence:** `-T`/`--tree` with no `-n` selector dumps
+> only the tiled BSP tree (the desktop's tiling root). Floating nodes are
+> detached from that tree while floating (see the `node -t floating`
+> architecture note near the `scratchpad` section) and live in a separate
+> internal list, so they are absent from the whole-tree dump — unlike
+> bspwm, where floating nodes remain part of the same tree structure. A
+> floating node is still reachable via `query -T -n <id>` or
+> `-n focused`, and still appears in `query -S`. A script written against
+> `bspc` that walks the whole-tree JSON expecting floating windows to
+> appear there needs to additionally check `query -S` or query the node
+> directly by id.
+
 ### `rule` — window rules
 
 | Flag | Args | Description |
