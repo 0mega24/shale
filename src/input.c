@@ -6,24 +6,51 @@
 #include <wlr/types/wlr_input_device.h>
 #include <wlr/types/wlr_keyboard.h>
 #include <wlr/types/wlr_seat.h>
+#include <wlr/util/log.h>
 #include <xkbcommon/xkbcommon.h>
 
 #include "shale.h"
 
+#ifndef XKB_KEY_Switch_VT_1
+#define XKB_KEY_Switch_VT_1 0x1008fe01
+#endif
+#ifndef XKB_KEY_Switch_VT_12
+#define XKB_KEY_Switch_VT_12 0x1008fe0c
+#endif
+
+static unsigned vt_from_keysym(xkb_keysym_t keysym) {
+	if (keysym >= XKB_KEY_F1 && keysym <= XKB_KEY_F12) {
+		return (unsigned)(keysym - XKB_KEY_F1 + 1);
+	}
+	if (keysym >= XKB_KEY_Switch_VT_1 && keysym <= XKB_KEY_Switch_VT_12) {
+		return (unsigned)(keysym - XKB_KEY_Switch_VT_1 + 1);
+	}
+	return 0;
+}
+
 static bool handle_vt_switch(struct shale_server *server, uint32_t modifiers,
 		xkb_keysym_t keysym, bool released) {
-	if (released || server->session == NULL ||
-			!shale_config_get_bool(server, "session.vt_switching", true)) {
+	if (released || !shale_config_get_bool(server, "session.vt_switching", true)) {
 		return false;
 	}
 	uint32_t mask = modifiers & ~(uint32_t)(WLR_MODIFIER_CAPS | WLR_MODIFIER_MOD2);
 	if (mask != (WLR_MODIFIER_CTRL | WLR_MODIFIER_ALT)) {
 		return false;
 	}
-	if (keysym < XKB_KEY_F1 || keysym > XKB_KEY_F6) {
+	unsigned vt = vt_from_keysym(keysym);
+	if (vt == 0) {
 		return false;
 	}
-	return wlr_session_change_vt(server->session, (unsigned)(keysym - XKB_KEY_F1 + 1));
+	if (server->session == NULL) {
+		wlr_log(WLR_ERROR, "VT switch to %u requested, but no wlroots session exists", vt);
+		return true;
+	}
+	if (!wlr_session_change_vt(server->session, vt)) {
+		wlr_log(WLR_ERROR, "VT switch to %u failed", vt);
+		return true;
+	}
+	wlr_log(WLR_INFO, "VT switch to %u requested", vt);
+	return true;
 }
 
 static void keyboard_handle_modifiers(struct wl_listener *listener, void *data) {
