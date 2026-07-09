@@ -366,8 +366,10 @@ Remediation:
 These are small, high-value tasks that unblock better phase tracking:
 - Add CI skeleton or explicitly move CI out of Phase 0.
 - Decide whether `transpose` is required.
-- Split Phase 3 contract tests by subject so failures point to one command
-  family.
+- Done: Phase 3 contract tests are split by subject under `test/contract/`
+  (`query.sh`, `desktop.sh`, `monitor.sh`, `config.sh`, `wm.sh`, `rule.sh`,
+  `subscribe.sh`, `scratchpad.sh`, `node.sh`), sourced in order by
+  `test/contract_test.sh` so a failure names one command family.
 - Add a `test_rule` target once rules validate/apply options, not just store
   raw strings.
 - Add a manual QA evidence file for nested, bare DRM Mesa, bare DRM NVIDIA,
