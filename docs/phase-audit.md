@@ -156,8 +156,31 @@ Implemented:
 - Runtime config store, rule store, event bus, subscription filtering, and
   a headless IPC contract test.
 
+Implemented and verified this session:
+- Contract coverage for `monitor -f`, `monitor -d` (reset-desktops, exercised
+  against the current single-desktop stand-in), `monitor -n` (rename), and
+  the shale-extension `monitor --scale`/`monitor --pos` forms.
+- Contract coverage for `node -g urgent=on/off/toggle`, `node -l
+  below/normal/above`, presel IPC (`node -i DIR`, `node -o RATIO`, `node -i
+  ~DIR` cancel, asserted via `subscribe node_presel --json`), `node -r RATIO`
+  (using a second mapped window so the target has a real parent split), and
+  floating geometry (`node -v` move, `node -z left/bottom` resize), asserted
+  by parsing the `rectangle` field out of `query -T -n focused`.
+- Fixed a real bug found while adding presel coverage:
+  `node -o RATIO` (`NACT_PRESEL_RATIO` in `src/ipc_exec.c`) updated the
+  preselection ratio but never emitted a `node_presel` event, unlike `node -i
+  DIR`, so `subscribe`rs had no way to observe a ratio-only change. Now emits
+  the same event `node -i` does. No regression test existed for this path
+  before; the new presel contract check in `test/contract_test.sh` covers it.
+- `monitor --mode` is deliberately still not covered here: headless-backend
+  output mode changes are unreliable in this environment, so it's left
+  untested rather than asserted against unstable behavior.
+
 Missing or partial:
-- Contract coverage is intentionally incomplete.
+- Contract coverage is intentionally incomplete: `node -c`/`-k` (close/kill),
+  `node -s`/`-n`/`-f`/`-a` selector variety, `wm -d`/`-r`/`-R`, `rule -a`
+  option combinations, and `query` selector-scope combinations (`-m`/`-d`/`-n`
+  together with filters) still have no contract assertions.
 - `wm --load-state` parses but returns "not yet implemented".
 - `desktop -s`, `desktop -m`, `desktop -r`, and real desktop focus/activate
   are placeholders until multi-desktop support exists.
@@ -167,7 +190,8 @@ Missing or partial:
   coverage for the current single-desktop model.
 - `monitor -a`, `monitor -s`, real multi-monitor focus, desktop rings, and
   output hot-plug behavior are placeholders until Phase 5 data structures
-  exist.
+  exist. `monitor -f`, `-d`, `-n`, `--scale`, and `--pos` now have contract
+  coverage for the current single-monitor model.
 - `node -d` and `node -m` validate selectors but do not transfer windows
   because there is only one desktop/monitor.
 - `query --effects` returns `[]` as a Phase 6 placeholder.
@@ -188,9 +212,10 @@ Assumptions to resolve:
 Remediation:
 - Expand `test/contract_test.sh` into a table-driven contract suite covering
   every implemented parser row and every intentional execution error.
-- Add parser/contract tests for the remaining uncovered command rows,
-  especially monitor rename/reset/focus forms, node close/kill, node
-  movement/resize, and query selector scopes.
+- Add parser/contract tests for the remaining uncovered command rows: node
+  close/kill, the less-common node/desktop/monitor selector forms, `wm
+  -d`/`-r`/`-R`, and query selector-scope combinations. Monitor
+  rename/reset/focus and node movement/resize now have coverage (see above).
 - Either implement rule option validation now or document that Phase 3 rule
   support is storage-only until Phase 5.
 
