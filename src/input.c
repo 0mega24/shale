@@ -1,6 +1,7 @@
 #include <stdbool.h>
 #include <stdlib.h>
 #include <wlr/backend.h>
+#include <wlr/backend/session.h>
 #include <wlr/types/wlr_cursor.h>
 #include <wlr/types/wlr_input_device.h>
 #include <wlr/types/wlr_keyboard.h>
@@ -8,6 +9,22 @@
 #include <xkbcommon/xkbcommon.h>
 
 #include "shale.h"
+
+static bool handle_vt_switch(struct shale_server *server, uint32_t modifiers,
+		xkb_keysym_t keysym, bool released) {
+	if (released || server->session == NULL ||
+			!shale_config_get_bool(server, "session.vt_switching", true)) {
+		return false;
+	}
+	uint32_t mask = modifiers & ~(uint32_t)(WLR_MODIFIER_CAPS | WLR_MODIFIER_MOD2);
+	if (mask != (WLR_MODIFIER_CTRL | WLR_MODIFIER_ALT)) {
+		return false;
+	}
+	if (keysym < XKB_KEY_F1 || keysym > XKB_KEY_F6) {
+		return false;
+	}
+	return wlr_session_change_vt(server->session, (unsigned)(keysym - XKB_KEY_F1 + 1));
+}
 
 static void keyboard_handle_modifiers(struct wl_listener *listener, void *data) {
 	struct shale_keyboard *keyboard = wl_container_of(listener, keyboard, modifiers);
@@ -36,7 +53,9 @@ static void keyboard_handle_key(struct wl_listener *listener, void *data) {
 	bool forward = false;
 	for (int i = 0; i < nsyms; i++) {
 		bool replay = false;
-		if (shale_bindings_handle_key(server, modifiers, syms[i], released, &replay)) {
+		if (handle_vt_switch(server, modifiers, syms[i], released)) {
+			handled = true;
+		} else if (shale_bindings_handle_key(server, modifiers, syms[i], released, &replay)) {
 			handled = true;
 			forward = forward || replay;
 		}

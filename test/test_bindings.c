@@ -49,6 +49,30 @@ static void touch_argv(char **argv, const char *marker) {
 	argv[3] = NULL;
 }
 
+static void append_argv(char **argv, const char *marker) {
+	static char script[512];
+	snprintf(script, sizeof(script), "printf x >> %s/%s", tmpdir, marker);
+	argv[0] = "sh";
+	argv[1] = "-c";
+	argv[2] = script;
+	argv[3] = NULL;
+}
+
+static int marker_size(const char *marker) {
+	char path[512];
+	snprintf(path, sizeof(path), "%s/%s", tmpdir, marker);
+	FILE *f = fopen(path, "r");
+	if (f == NULL) {
+		return 0;
+	}
+	int count = 0;
+	while (fgetc(f) != EOF) {
+		count++;
+	}
+	fclose(f);
+	return count;
+}
+
 static void setup_server(struct shale_server *server) {
 	memset(server, 0, sizeof(*server));
 	server->wl_display = wl_display_create();
@@ -299,6 +323,36 @@ static void test_replay_flag(void) {
 	teardown_server(&server);
 }
 
+static void test_binding_repeat_until_release(void) {
+	struct shale_server server;
+	setup_server(&server);
+	shale_config_set(&server, "bindings.repeat_delay_ms", "20");
+	shale_config_set(&server, "bindings.repeat_interval_ms", "20");
+	char err[256];
+	char *argv[4];
+	append_argv(argv, "repeat");
+	CHECK(shale_bindings_add(&server, "super+Left", argv, 3, err, sizeof(err)));
+
+	bool replay = false;
+	xkb_keysym_t left = xkb_keysym_from_name("Left", XKB_KEYSYM_CASE_INSENSITIVE);
+	CHECK(shale_bindings_handle_key(&server, WLR_MODIFIER_LOGO, left, false, &replay));
+	struct wl_event_loop *loop = wl_display_get_event_loop(server.wl_display);
+	for (int i = 0; i < 5; i++) {
+		wl_event_loop_dispatch(loop, 30);
+	}
+	CHECK(marker_size("repeat") >= 2);
+
+	CHECK(shale_bindings_handle_key(&server, WLR_MODIFIER_LOGO, left, true, &replay));
+	usleep(100000);
+	int after_release = marker_size("repeat");
+	for (int i = 0; i < 3; i++) {
+		wl_event_loop_dispatch(loop, 30);
+	}
+	CHECK(marker_size("repeat") == after_release);
+
+	teardown_server(&server);
+}
+
 int main(void) {
 	make_tmpdir();
 
@@ -312,6 +366,7 @@ int main(void) {
 	test_locked_chain();
 	test_release_binding();
 	test_replay_flag();
+	test_binding_repeat_until_release();
 
 	if (failures > 0) {
 		fprintf(stderr, "%d failure(s)\n", failures);

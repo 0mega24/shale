@@ -197,3 +197,18 @@ Phase 4 nested binding smoke:
   with `xdotool`, and asserts that the bound command creates a marker file.
   The script targets the nested display (`DISPLAY=:101`) for key injection;
   this avoids sending synthetic key events to the live root X session.
+
+Phase 4 real TTY daily-drive findings:
+- `test/phase4_tty_daily_drive.sh`: **partial, user-reported**. The PATH
+  wrapper and `shale-hkd` startup now load enough of the user's real
+  `~/.config/sxhkd/sxhkdrc` for `Super+Return` to spawn `alacritty`.
+- Held hotkey actions did not repeat. Classified as an implementation bug:
+  binding replay now has config-driven repeat delay/interval and unit
+  coverage in `test/test_bindings.c`.
+- Tiled splits could collapse windows below usable size. Classified as an
+  implementation bug: BSP layout now clamps split fences using
+  `layout.min_window_width` and `layout.min_window_height`, with tree tests.
+- Ctrl+Alt+F1-F6 did not switch virtual terminals inside the DRM session.
+  Classified as an implementation bug: Shale now asks the active wlroots
+  session to switch VTs when `session.vt_switching=true`. This still needs
+  real TTY confirmation because headless tests have no VT session.

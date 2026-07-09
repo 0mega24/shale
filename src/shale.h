@@ -14,6 +14,8 @@
 #include <wlr/types/wlr_xdg_shell.h>
 #include <xkbcommon/xkbcommon.h>
 
+struct wlr_session;
+
 enum shale_cursor_mode {
 	SHALE_CURSOR_PASSTHROUGH,
 	SHALE_CURSOR_MOVE,
@@ -253,12 +255,15 @@ struct shale_hkd_state {
 	struct shale_binding **lock_candidates;
 	int lock_candidate_count;
 	struct wl_event_source *chain_timeout; /* persistent; armed/disarmed via timer_update */
+	struct wl_event_source *repeat_timer;
+	struct shale_binding *repeat_binding;
 };
 
 struct shale_server {
 	char **restart_argv; /* main()'s argv, kept alive for wm --restart-hard's execv */
 	struct wl_display *wl_display;
 	struct wlr_backend *backend;
+	struct wlr_session *session;
 	struct wlr_renderer *renderer;
 	struct wlr_allocator *allocator;
 	struct wlr_scene *scene;

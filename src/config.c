@@ -40,6 +40,11 @@ static const struct default_kv defaults[] = {
 	{"scratch.width_ratio", "0.5"},
 	{"scratch.height_ratio", "0.5"},
 	{"bindings.chain_timeout_ms", "1000"},
+	{"bindings.repeat_delay_ms", "600"},
+	{"bindings.repeat_interval_ms", "40"},
+	{"layout.min_window_width", "80"},
+	{"layout.min_window_height", "60"},
+	{"session.vt_switching", "true"},
 };
 
 static struct shale_config_entry *find_entry(struct shale_server *server, const char *key) {

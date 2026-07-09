@@ -158,6 +158,40 @@ static void run_command(struct shale_binding *b) {
 	}
 }
 
+static void stop_repeat(struct shale_hkd_state *hkd) {
+	hkd->repeat_binding = NULL;
+	if (hkd->repeat_timer != NULL) {
+		wl_event_source_timer_update(hkd->repeat_timer, 0);
+	}
+}
+
+static int repeat_timer_cb(void *data) {
+	struct shale_server *server = data;
+	struct shale_hkd_state *hkd = &server->hkd;
+	if (hkd->repeat_binding == NULL) {
+		return 0;
+	}
+	run_command(hkd->repeat_binding);
+	int interval = shale_config_get_int(server, "bindings.repeat_interval_ms", 40);
+	if (interval > 0) {
+		wl_event_source_timer_update(hkd->repeat_timer, interval);
+	} else {
+		stop_repeat(hkd);
+	}
+	return 0;
+}
+
+static void start_repeat(struct shale_server *server, struct shale_binding *b) {
+	int delay = shale_config_get_int(server, "bindings.repeat_delay_ms", 600);
+	int interval = shale_config_get_int(server, "bindings.repeat_interval_ms", 40);
+	if (delay <= 0 || interval <= 0) {
+		stop_repeat(&server->hkd);
+		return;
+	}
+	server->hkd.repeat_binding = b;
+	wl_event_source_timer_update(server->hkd.repeat_timer, delay);
+}
+
 static void append_candidate(struct shale_binding ***arr, int *count, int *cap,
 		struct shale_binding *b) {
 	if (*count >= *cap) {
@@ -193,9 +227,14 @@ void shale_bindings_init(struct shale_server *server) {
 	server->hkd.lock_depth = -1;
 	struct wl_event_loop *loop = wl_display_get_event_loop(server->wl_display);
 	server->hkd.chain_timeout = wl_event_loop_add_timer(loop, chain_timeout_cb, server);
+	server->hkd.repeat_timer = wl_event_loop_add_timer(loop, repeat_timer_cb, server);
 }
 
 void shale_bindings_finish(struct shale_server *server) {
+	if (server->hkd.repeat_timer != NULL) {
+		wl_event_source_remove(server->hkd.repeat_timer);
+		server->hkd.repeat_timer = NULL;
+	}
 	if (server->hkd.chain_timeout != NULL) {
 		wl_event_source_remove(server->hkd.chain_timeout);
 		server->hkd.chain_timeout = NULL;
@@ -285,6 +324,14 @@ bool shale_bindings_handle_key(struct shale_server *server, uint32_t modifiers,
 	struct shale_hkd_state *hkd = &server->hkd;
 	*out_replay = false;
 
+	if (released) {
+		bool had_repeat = hkd->repeat_binding != NULL;
+		stop_repeat(hkd);
+		if (had_repeat) {
+			return true;
+		}
+	}
+
 	if (hkd->depth == 0) {
 		struct shale_binding **cands = NULL;
 		int count = 0, cap = 0;
@@ -309,6 +356,9 @@ bool shale_bindings_handle_key(struct shale_server *server, uint32_t modifiers,
 		if (fire != NULL) {
 			*out_replay = (fire->chords[0].flags & CHORD_REPLAY) != 0;
 			run_command(fire);
+			if (!released && (fire->chords[0].flags & CHORD_RELEASE) == 0) {
+				start_repeat(server, fire);
+			}
 			free(cands);
 			return true;
 		}
@@ -359,6 +409,9 @@ bool shale_bindings_handle_key(struct shale_server *server, uint32_t modifiers,
 	if (fire != NULL) {
 		*out_replay = (fire->chords[check_depth].flags & CHORD_REPLAY) != 0;
 		run_command(fire);
+		if (!released && (fire->chords[check_depth].flags & CHORD_RELEASE) == 0) {
+			start_repeat(server, fire);
+		}
 		free(next);
 
 		/* locked_after[check_depth - 1]: the separator before chords[check_depth] */

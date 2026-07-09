@@ -205,7 +205,9 @@ Shale extensions live under a namespace prefix:
 | `corner.*` | `radius` |
 | `shadow.*` | `enabled`, `radius`, `opacity`, `offset` |
 | `animation.*` | `window_open`, `window_close`, `move`, `resize`, `workspace` |
-| `bindings.*` | `chain_timeout_ms` (milliseconds a partial hotkey chain waits for its next chord before resetting; shale extension, no bspwm equivalent) |
+| `bindings.*` | `chain_timeout_ms` (milliseconds a partial hotkey chain waits for its next chord before resetting; shale extension, no bspwm equivalent), `repeat_delay_ms`, `repeat_interval_ms` |
+| `layout.*` | `min_window_width`, `min_window_height` |
+| `session.*` | `vt_switching` (whether Ctrl+Alt+F1-F6 asks the active wlroots session to switch virtual terminals) |
 
 Config values with no explicit scope apply globally; a monitor- or
 desktop-scoped override is set with `shalec config -m <SEL> <KEY> <VALUE>`

@@ -278,6 +278,26 @@ static void test_monocle_layout_receptacles(void) {
 	CHECK(b->rectangle.height == 100);
 }
 
+static void test_layout_minimum_size_clamps_split(void) {
+	struct shale_server server;
+	setup_server(&server, 300, 200);
+	shale_config_set(&server, "layout.min_window_width", "100");
+	shale_config_set(&server, "layout.min_window_height", "80");
+
+	struct shale_node *a = leaf(1);
+	struct shale_node *b = leaf(2);
+	server.desktop.root = container(a, b, TYPE_VERTICAL, 0.01);
+	shale_tree_relayout(&server);
+	CHECK(a->rectangle.width == 100);
+	CHECK(b->rectangle.width == 200);
+
+	server.desktop.root->split_type = TYPE_HORIZONTAL;
+	server.desktop.root->split_ratio = 0.99;
+	shale_tree_relayout(&server);
+	CHECK(a->rectangle.height == 120);
+	CHECK(b->rectangle.height == 80);
+}
+
 static void test_presel_live_retile(void) {
 	struct shale_server server;
 	setup_server(&server, 200, 100);
@@ -362,6 +382,7 @@ int main(void) {
 	test_detach_and_reattach_receptacle();
 	test_detach_toplevel_keeps_history_entry();
 	test_monocle_layout_receptacles();
+	test_layout_minimum_size_clamps_split();
 	test_presel_live_retile();
 	test_presel_overlay_mode_skips_retile();
 

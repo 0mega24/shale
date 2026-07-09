@@ -19,6 +19,16 @@ bool shale_is_second_child(struct shale_node *n) {
 	return n != NULL && n->parent != NULL && n->parent->second_child == n;
 }
 
+static int clamp_int(int v, int min, int max) {
+	if (v < min) {
+		return min;
+	}
+	if (v > max) {
+		return max;
+	}
+	return v;
+}
+
 struct shale_node *shale_brother_tree(struct shale_node *n) {
 	if (n == NULL || n->parent == NULL) {
 		return NULL;
@@ -429,11 +439,19 @@ void shale_apply_layout(struct shale_server *server, struct shale_node *n, struc
 	n->rectangle = rect;
 	struct wlr_box first_rect, second_rect;
 	if (n->split_type == TYPE_VERTICAL) {
+		int min_width = shale_config_get_int(server, "layout.min_window_width", 80);
 		int fence = rect.width * n->split_ratio;
+		if (rect.width >= min_width * 2) {
+			fence = clamp_int(fence, min_width, rect.width - min_width);
+		}
 		first_rect  = (struct wlr_box){rect.x, rect.y, fence, rect.height};
 		second_rect = (struct wlr_box){rect.x + fence, rect.y, rect.width - fence, rect.height};
 	} else {
+		int min_height = shale_config_get_int(server, "layout.min_window_height", 60);
 		int fence = rect.height * n->split_ratio;
+		if (rect.height >= min_height * 2) {
+			fence = clamp_int(fence, min_height, rect.height - min_height);
+		}
 		first_rect  = (struct wlr_box){rect.x, rect.y, rect.width, fence};
 		second_rect = (struct wlr_box){rect.x, rect.y + fence, rect.width, rect.height - fence};
 	}
