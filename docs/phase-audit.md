@@ -16,22 +16,14 @@ Status terms:
 
 ## Current gate
 
-The project is in **Phase 3 — IPC & shalec**, now **complete**. Phase 1 and
-most Phase 2 code exist, while Phase 4 hotkey scaffolding and some Phase 5
-command surfaces landed early. The IPC contract tests cover the full
-implemented command surface, every intentional partial behavior either
-executes for real or returns a contract-tested deferred error naming the
-phase that will finish it, and manual QA evidence (see `docs/manual-qa.md`'s
-"Phase 3 nested IPC smoke" entry) confirms `shalec` commands move the
-visible layout in a real nested session, not just the headless contract
-harness. Phase 4 is the next gate and is now **implemented, unverified**:
-its bspwm-compatibility gaps are fixed, and it has been validated against
-the user's actual real `sxhkdrc` (see its section below) with zero
-unsupported syntax found. The only remaining blocker to `complete` is the
-manual daily-drive soak, which only the user can run (an agent cannot own
-the user's live login session for a full day), plus a confirmed-impractical
-headless input-injection gap that is documented rather than silently
-skipped.
+The project is moving into **Phase 5 — Multi-monitor, desktops, rules, and
+Xwayland**. Phase 3 is complete, and Phase 4 is implemented with parser,
+IPC, fixture, nested-smoke, and targeted real-TTY evidence. The original
+Phase 4 daily-drive soak remains unrun, so Phase 4 is not marked
+`complete`; by project decision, that soak is deferred until daily-driving
+is a priority again and no longer blocks starting Phase 5 work. The
+confirmed-impractical headless input-injection gap is documented in the
+Phase 4 section rather than silently skipped.
 
 ## Phase 0 — Foundations
 
@@ -301,13 +293,15 @@ Remediation:
 
 ## Phase 4 — Hotkey handling & shale-hkd
 
-Status: **implemented, unverified**. All parser/exec/expansion work and its
-automated coverage are done, including validation against the user's actual
-daily-drive `sxhkdrc`, but the phase cannot be `complete` yet: the manual
-daily-drive soak (a full day of real usage without a compositor restart,
-per `docs/roadmap.md`'s exit criteria) is a hard requirement that cannot be
-performed by an agent, and the headless input-injection layer (item 3
-below) is confirmed impractical in this wlroots version rather than done.
+Status: **implemented, unverified / soak deferred**. All parser/exec/
+expansion work and its automated coverage are done, including validation
+against the user's actual daily-drive `sxhkdrc`, nested binding smoke, and
+targeted real-TTY evidence for the first issues found during the daily-drive
+attempt. The phase cannot be `complete` under `docs/roadmap.md`'s original
+exit criteria until the full-day daily-drive soak is eventually recorded,
+but that soak is explicitly deferred and no longer blocks Phase 5 work. The
+headless input-injection layer (item 3 below) is confirmed impractical in
+this wlroots version rather than done.
 
 Implemented:
 - Compositor-side binding table built around xkb keysyms/modifiers.
@@ -477,8 +471,10 @@ Assumptions resolved this session:
   adding `bindings.chain_timeout_ms` (see above).
 
 Missing or unverified:
-- No manual daily-drive soak (out of scope for an agent to perform; see
-  the `bspc`-aliasing setup above for what the user needs to do first).
+- Full-day manual daily-drive soak is deferred by project decision. It is
+  still required before Phase 4 can be marked `complete`, but it is no
+  longer treated as a blocking prerequisite for Phase 5 work.
+  See the `bspc`-aliasing setup above for what the user needs to do first.
   A first real TTY attempt found three implementation bugs now fixed with
   automated coverage where possible: held bindings did not repeat,
   tiled split ratios could collapse windows below a usable minimum size, and
@@ -488,8 +484,9 @@ Missing or unverified:
   this wlroots version, not a gap left open by omission).
 
 Remediation:
-- User performs the daily-drive soak using the PATH-level `bspc` wrapper
-  described above, and records the result in `docs/manual-qa.md`.
+- Before marking Phase 4 complete, user performs the daily-drive soak using
+  the PATH-level `bspc` wrapper described above, and records the result in
+  `docs/manual-qa.md`.
 - Revisit headless input-injection if a future wlroots version adds a
   virtual input device API to the headless backend.
 - Revisit `-t`/`--state ~|[~]STATE` alongside any future node-state-history

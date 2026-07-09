@@ -10,19 +10,18 @@ assumptions, and remediation queue.
 
 ## Current State
 
-Development is currently in Phase 3. Phase 1 and the core Phase 2 BSP tree
-are implemented, with scratchpad core landed early as planned. Phase 3 has
-the socket transport, parser, `shalec`, event stream, config/rule stores,
-and a headless contract test in progress. Phase 4 hotkey binding scaffolding
-and `shale-hkd` also exist ahead of schedule, but they are not a daily-drive
-milestone until Phase 3 is complete and an existing `sxhkdrc` has been
-validated in a real session.
+Development is moving into Phase 5. Phase 3 is complete, and Phase 4's
+hotkey/`shale-hkd` work is implemented and validated against the real
+`sxhkdrc` plus targeted nested/TTY smoke evidence. The original full-day
+daily-drive soak remains deferred, so Phase 4 is not marked complete in
+`docs/phase-audit.md`, but it is no longer blocking Phase 5 work.
 
 Remaining near-term work:
-- Expand IPC contract tests until every implemented row in `docs/ipc.md` is
-  covered.
+- Establish Phase 5 data structures for real monitor and desktop ownership.
 - Replace partial single-monitor/single-desktop command behavior with real
-  Phase 5 data structures only after Phase 3/4 are stable.
+  Phase 5 behavior.
+- Investigate and track compositor memory footprint before adding more
+  long-lived Phase 5 state.
 - Record nested, bare DRM, Mesa, and NVIDIA smoke-test results before marking
   earlier phase exit criteria complete.
 
