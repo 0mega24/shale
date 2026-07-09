@@ -9,6 +9,39 @@ esac
 EXPECT_FAIL_CONTAINS="load-state is not yet implemented"
 expect_fail "wm --load-state" "$SHALEC_BIN" wm --load-state "$XDG_RUNTIME_DIR/state.json"
 
+out=$("$SHALEC_BIN" wm -d)
+case "$out" in
+	*'"tree"'*) ;;
+	*) fail "wm -d expected a JSON object with a 'tree' key, got '$out'" ;;
+esac
+
+# wm -r resets the runtime config/rule/bind stores in place without
+# touching the tree or any client connection (docs/ipc.md's note on -r/-R).
+# The compiled-in default is "2" (config.sh depends on the same constant);
+# don't re-read the live value here since test/contract/config.sh already
+# left border_width at "7" by this point in the run.
+default_border_width=2
+"$SHALEC_BIN" config border_width 31 || fail "config border_width 31 (pre wm -r) failed"
+"$SHALEC_BIN" wm --bind "super+z" -- sh -c 'echo restart-probe' \
+	|| fail "wm --bind super+z (pre wm -r) failed"
+"$SHALEC_BIN" rule -a RestartProbe state=floating || fail "rule -a RestartProbe (pre wm -r) failed"
+
+"$SHALEC_BIN" wm -r || fail "wm -r (restart, reset in place) failed"
+
+out=$("$SHALEC_BIN" config border_width)
+[ "$out" = "$default_border_width" ] \
+	|| fail "wm -r expected config border_width to reset to '$default_border_width', got '$out'"
+out=$("$SHALEC_BIN" wm --binds)
+case "$out" in
+	*"super+z"*) fail "wm -r expected the bind table to be cleared, still shows 'super+z': got '$out'" ;;
+	*) ;;
+esac
+out=$("$SHALEC_BIN" rule -l)
+case "$out" in
+	*RestartProbe*) fail "wm -r expected the rule store to be cleared, still shows 'RestartProbe': got '$out'" ;;
+	*) ;;
+esac
+
 "$SHALEC_BIN" wm --bind "super+q" -- sh -c 'echo hi' || fail "wm --bind failed"
 "$SHALEC_BIN" wm --bind "super+r:h" -- sh -c 'echo resize-left' || fail "wm --bind locked chain failed"
 "$SHALEC_BIN" wm --bind "~super+space" -- sh -c 'echo replay' || fail "wm --bind replay failed"
