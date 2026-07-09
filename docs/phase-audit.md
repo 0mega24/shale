@@ -24,10 +24,14 @@ executes for real or returns a contract-tested deferred error naming the
 phase that will finish it, and manual QA evidence (see `docs/manual-qa.md`'s
 "Phase 3 nested IPC smoke" entry) confirms `shalec` commands move the
 visible layout in a real nested session, not just the headless contract
-harness. Phase 4 is the next gate: it already has substantial scaffolding
-(see its section below), so the immediate next work is closing its own
-"Missing or unverified" list (real sxhkdrc fixture, daily-drive soak,
-headless input-injection coverage) rather than starting from zero.
+harness. Phase 4 is the next gate and is now **implemented, unverified**:
+its bspwm-compatibility gaps are fixed, and it has been validated against
+the user's actual real `sxhkdrc` (see its section below) with zero
+unsupported syntax found. The only remaining blocker to `complete` is the
+manual daily-drive soak, which only the user can run (an agent cannot own
+the user's live login session for a full day), plus a confirmed-impractical
+headless input-injection gap that is documented rather than silently
+skipped.
 
 ## Phase 0 — Foundations
 
@@ -297,7 +301,13 @@ Remediation:
 
 ## Phase 4 — Hotkey handling & shale-hkd
 
-Status: **partial / ahead of schedule**.
+Status: **implemented, unverified**. All parser/exec/expansion work and its
+automated coverage are done, including validation against the user's actual
+daily-drive `sxhkdrc`, but the phase cannot be `complete` yet: the manual
+daily-drive soak (a full day of real usage without a compositor restart,
+per `docs/roadmap.md`'s exit criteria) is a hard requirement that cannot be
+performed by an agent, and the headless input-injection layer (item 3
+below) is confirmed impractical in this wlroots version rather than done.
 
 Implemented:
 - Compositor-side binding table built around xkb keysyms/modifiers.
@@ -306,26 +316,177 @@ Implemented:
 - `shale-hkd` parser for a useful subset of sxhkd syntax, brace expansion,
   command replay through `shalec`, and `SIGUSR1` reload/diff behavior.
 - Unit tests for binding dispatch and sxhkd-style expansion.
+- Hotkey chain timeout is now config-driven
+  (`bindings.chain_timeout_ms`, default `1000`) instead of a hardcoded
+  literal, closing the "should chain timeout be configurable" assumption
+  below per CLAUDE.md's configurability mandate. Contract-tested in
+  `test/contract/config.sh` (default value, round-trip set, restore).
+
+Fixed this session (bspwm-compatibility bugs found while validating the
+real sxhkdrc against `docs/ipc.md`/`src/ipc_parse.c`, confirmed against
+`/data/omega24/pkgs-git/bspwm/doc/bspwm.1.asciidoc`, not from memory):
+- **Implementation bug:** selector negation only accepted shale's own `~`
+  prefix; real bspwm (and the user's real sxhkdrc, e.g. `node -f
+  next.local.leaf.!hidden.!scratch`) uses `!`. Fixed by accepting both `~`
+  and `!` as per-segment negation prefixes in `is_filter_word`/
+  `parse_selector` (`src/ipc_parse.c`). Regression coverage:
+  `test_node_negated_filter_bang` (`test/test_parser.c`) and a `node -f
+  focused.leaf.!hidden` / `focused.!leaf` pair in
+  `test/contract/node.sh`.
+- **Implementation bug, found while adding the above:** shale's selector
+  filter list (`floating`, `tiled`, `hidden`, `urgent`, `leaf`, `window`)
+  was missing four of real bspwm's `FLAG` modifiers that are also valid
+  selector filters (`bspwm.1.asciidoc`: `FLAG :=
+  hidden|sticky|private|locked|scratch|marked|urgent`) -- `sticky`,
+  `private`, `locked`, and `marked` already exist as real shale node flags
+  (`NODE_FLAG_STICKY` etc., settable via `node -g`) but had no selector
+  filter counterpart, and `scratch` didn't exist at all. The real
+  sxhkdrc's `!scratch` segment would otherwise fail to parse. Added
+  `FILT_STICKY`/`FILT_PRIVATE`/`FILT_LOCKED`/`FILT_MARKED` (checked
+  against the real node flag bits in `src/ipc_selector.c`) and
+  `FILT_SCRATCH` (always evaluates false: shale's scratchpad windows never
+  enter the BSP tree at all, per the architecture note in `docs/ipc.md`'s
+  `scratchpad` section, so no tree node this filter runs against can ever
+  be one -- this is a deliberate, documented divergence, not a stub).
+- **Implementation bug:** `-i`/`-p` were swapped relative to real bspwm.
+  `bspwm.1.asciidoc` has `-p`/`--presel-dir` and `-i`/
+  `--insert-receptacle`; shale had `-i`/`--presel-dir` and no short flag
+  at all for `--insert-receptacle`. The real sxhkdrc's `bspc node -p
+  {east,south}` line (labeled "set split direction" by the user, but
+  actually presel-dir) would otherwise fail to parse. Fixed by swapping
+  the short-flag bindings in `src/ipc_parse.c` (long-form spellings
+  unchanged). This is a breaking rename of already-shipped, already-tested
+  IPC surface, done deliberately for bspwm fidelity -- every call site was
+  grepped and updated in the same commit (`test/contract/node.sh`,
+  `test/contract/lib.sh`, `test/tty_smoke_demo.sh`, `docs/ipc.md`).
+- **Missing grammar:** `desktop -l` only accepted literal `tiled`/
+  `monocle`; real bspwm's `CYCLE_DIR := next|prev` is also valid there
+  (`bspwm.1.asciidoc`). The real sxhkdrc's `super + m` -> `bspc desktop -l
+  next` binding would otherwise fail. Added `next`/`prev` as accepted
+  values in `src/ipc_parse.c`; since shale only has two layout modes right
+  now, both cycle values just toggle between them (`src/ipc_exec.c`).
+  Contract-tested via `subscribe desktop_layout --json` in
+  `test/contract/desktop.sh` (query -T has no layout field to assert
+  against directly, only the container split-type field, so the event
+  stream is the real assertion point).
+
+Confirmed and deferred, not silently unhandled (per CLAUDE.md's problem
+taxonomy, "later-phase dependency"):
+- Real bspwm's `-t`/`--state ~|[~]STATE` (bare `~` toggles to the last
+  state; `[~]STATE` reverts to the last state if the current state already
+  matches `STATE`, per `bspwm.1.asciidoc`) is not implemented. Shale's
+  `-t`/`--state` only accepts a literal state word today, with no concept
+  of "last state" tracked anywhere on `shale_node`. This is not exercised
+  by the real sxhkdrc (it only uses plain `-t {tiled,pseudo_tiled,
+  floating,fullscreen}`), so it isn't a blocker for the fixture test or
+  the daily-drive attempt. Adding real "last state" tracking touches every
+  site that transitions `shale_node.state` (not just `NACT_STATE`'s own
+  handler), which is bigger than a contained parser fix; deferred rather
+  than done partially. A bare `~` or `[~]STATE` argument today produces an
+  explicit parse error ("invalid state '~'"), not a silent no-op, so this
+  is a real but already-visible gap, not a hidden one. Revisit alongside
+  any future Phase 5 node-state-history work.
+
+Real sxhkdrc fixture (`shale-hkd/fixtures/real_sxhkdrc`, a verbatim copy
+of the user's actual `~/.config/sxhkd/sxhkdrc`) and
+`shale-hkd/test_real_sxhkdrc.sh`:
+- All 30 hotkey blocks / 117 lines parse and expand cleanly to exactly 90
+  individual bindings, with **zero unsupported sxhkd syntax found** --
+  brace expansion (single-group, multi-group cartesian products up to
+  2x10, numeric ranges), chords/modifiers, XF86 keysyms (resolved by
+  `xkb_keysym_from_name`, already generic in `src/bindings.c`), the `_`
+  placeholder, and the real file's one `!`-escaped selector negation line
+  all round-trip correctly.
+- Confirmed harmless, not a bug: a few brace alternatives in the real file
+  have a leading/trailing space inside the braces (e.g. `{ -5%, +5% }`,
+  `{alt, control}`), which `shale-hkd`'s manual comma-splitter in
+  `expand.c` doesn't trim. This produces a double space in a handful of
+  expanded commands (e.g. `xinput  disable 12`). Confirmed harmless
+  because the expanded string is only ever handed to `sh -c`, which
+  collapses unquoted whitespace during its own argument splitting --
+  verified directly by loading the real fixture and inspecting every
+  logged `wm --bind` call, not assumed.
+- The whole-tree `query -T` JSON has no per-desktop layout field to assert
+  against (only a per-container split-type field, which is a different
+  thing), so the new `desktop -l next/prev` contract coverage above
+  observes the `subscribe desktop_layout --json` event stream instead.
+
+Headless input-injection integration test (item 3): **confirmed
+impractical, not attempted**. Checked
+`/usr/include/wlroots-0.18/wlr/backend/headless.h` directly (not from
+memory): it exposes only `wlr_headless_backend_create` and
+`wlr_headless_add_output` -- there is no `wlr_headless_add_input_device`
+or any virtual/synthetic input device API in this wlroots version's
+headless backend at all. The only way to reach a real key-dispatch path
+under `test/contract_test.sh`'s headless backend would be to hand-build a
+`struct wlr_keyboard` and wire it into the backend manually, bypassing the
+backend's own input device lifecycle entirely -- substantial new plumbing
+disproportionate to what remains of Phase 4. `test/test_bindings.c`'s
+existing unit-level coverage (real `shale_bindings_handle_key` dispatch,
+forked marker commands) plus the contract-tested `wm --bind`/`--unbind`/
+`--binds` surface remain the automated evidence; real key dispatch through
+actual input hardware is manual-QA territory (Xephyr/DRM), same as
+Phase 1/2's nested/DRM smoke checks.
+
+`bspc`-aliasing setup for the user's own daily-drive soak: **a shell alias
+does not work; a PATH-level `bspc` binary/symlink is required**, and this
+was verified empirically, not assumed. `shale-hkd` shells every bound
+command through a forked `sh -c COMMAND` (see `main.c`'s `bind_one`,
+`expand.c`) -- it does not text-substitute `bspc` -> `shalec` anywhere, so
+whatever resolves `bspc` on `$PATH` at the moment a binding *fires* is
+what actually runs. Tested directly in this environment: `alias
+bspc=echo; sh -c 'bspc hello'` does **not** run the alias -- it still
+resolves and runs the real `/usr/local/bin/bspc` binary (visible from its
+own error output), because shell aliases are session-local and are never
+inherited by a child process, and a non-interactive `sh -c` subshell
+doesn't source the interactive rc file that defines the alias in the
+first place. Since the user's real `bspwm`/`bspc` are installed at
+`/usr/local/bin/bspc` (from `/data/omega24/pkgs-git/bspwm`), the correct
+setup for the daily-drive attempt is: **install (or symlink) a `bspc`
+binary/symlink somewhere earlier in `$PATH` than `/usr/local/bin/bspc`
+that points at (or execs) `shalec`, not a shell alias**. Checked this
+account's actual `$PATH` (not assumed): `/home/omega24/.cargo/bin` :
+`/usr/local/sbin` : `/usr/local/bin` : `/usr/sbin` : ... :
+`/home/omega24/.local/bin` (last) -- so `~/.local/bin` is *behind*
+`/usr/local/bin` here and would NOT shadow the real `bspc`; only
+`~/.cargo/bin` (or `/usr/local/sbin`, which needs root) precedes it. Two
+options, in order of robustness:
+1. (Most robust, recommended) Don't rely on interactive-shell `$PATH`
+   ordering at all: export a `PATH` in whatever session-startup script
+   launches `shale`/`shale-hkd` (e.g. an `.xsession`-equivalent or the
+   display-manager session script Phase 8 will eventually own) that
+   prepends a dedicated directory containing a `bspc` -> `shalec`
+   symlink. Every `sh -c` fork `shale-hkd` makes inherits that PATH,
+   independent of what the user's interactive login shell's `$PATH`
+   looks like.
+2. (Works today, more fragile) `ln -sf "$(command -v shalec)"
+   ~/.cargo/bin/bspc` -- functional right now since `~/.cargo/bin` is
+   first in this account's `$PATH`, but incidental (a rustup-owned
+   directory, not something to depend on long-term) and would break if
+   rustup's install layout or this account's `$PATH` changes.
+
+Assumptions resolved this session:
+- Which sxhkd syntax forms must be bit-for-bit compatible for the first
+  daily-drive milestone: answered empirically by the real fixture test --
+  every syntactic shape actually present in the user's real file is
+  covered and none of it needed a compatibility shim beyond the IPC-level
+  fixes above (`!` negation, `-p`/`-i`, `desktop -l next/prev`).
+- Whether chain timeout duration should be configurable: yes, resolved by
+  adding `bindings.chain_timeout_ms` (see above).
 
 Missing or unverified:
-- No real-session validation against the user's existing `sxhkdrc`.
-- No manual daily-drive soak.
-- `shale-hkd` shells each command through `sh -c`; this matches many sxhkd
-  configs, but the exact compatibility boundary needs documented examples.
-- Runtime binding execution is tested with forked marker commands, not with
-  real compositor input devices.
-
-Assumptions to resolve:
-- Which sxhkd syntax forms must be bit-for-bit compatible for the first
-  daily-drive milestone.
-- Whether chain timeout duration should be configurable.
+- No manual daily-drive soak (out of scope for an agent to perform; see
+  the `bspc`-aliasing setup above for what the user needs to do first).
+- Headless input-injection coverage (see above: confirmed impractical in
+  this wlroots version, not a gap left open by omission).
 
 Remediation:
-- Add a fixture based on the user's real sxhkdrc, or a representative
-  redacted copy, and test the expansion output.
-- Add a headless input integration test that injects key events through a
-  virtual keyboard path if practical.
-- Document unsupported sxhkd syntax before the first daily-drive attempt.
+- User performs the daily-drive soak using the PATH-level `bspc` wrapper
+  described above, and records the result in `docs/manual-qa.md`.
+- Revisit headless input-injection if a future wlroots version adds a
+  virtual input device API to the headless backend.
+- Revisit `-t`/`--state ~|[~]STATE` alongside any future node-state-history
+  work (see "Confirmed and deferred" above).
 
 ## Phase 5 — Multi-monitor, desktops, rules, Xwayland
 
