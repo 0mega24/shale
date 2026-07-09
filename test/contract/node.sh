@@ -22,6 +22,16 @@ if [ -x "${HEADLESS_CLIENT_BIN:-}" ]; then
 		*) fail "query -N with a mapped window expected a hex node id, got '$out'" ;;
 	esac
 
+	"$SHALEC_BIN" query -T -n focused.window >/dev/null \
+		|| fail "query -T -n focused.window (scope + filter) failed"
+	"$SHALEC_BIN" query -T -n focused.tiled >/dev/null \
+		|| fail "query -T -n focused.tiled (scope + filter) failed"
+	EXPECT_FAIL_CONTAINS="no such node"
+	expect_fail "query -T -n focused.floating (tiled window, filter excludes it)" \
+		"$SHALEC_BIN" query -T -n focused.floating
+	"$SHALEC_BIN" query -m focused -d focused -n focused.window -T >/dev/null \
+		|| fail "query -m/-d/-n combined with a filtered node selector failed"
+
 	"$SHALEC_BIN" node -t floating || fail "node -t floating failed"
 	out=$("$SHALEC_BIN" query -T -n focused)
 	case "$out" in
@@ -165,8 +175,79 @@ if [ -x "${HEADLESS_CLIENT_BIN:-}" ]; then
 			*) fail "node -r 0.3 expected parent split_ratio 0.3000 in query -T, got '$out'" ;;
 		esac
 
-		kill "$CLIENT_PID2" 2>/dev/null
-		CLIENT_PID2=""
+		# query -N would also count the standalone receptacle left behind
+		# by 'node --insert-receptacle' above, so use window_ids_of (lib.sh)
+		# to work from the actual windowed leaves instead of raw leaf count.
+		out=$("$SHALEC_BIN" query -T)
+		before_ids=$(window_ids_of "$out")
+		before_count=$(printf '%s\n' "$before_ids" | grep -c '^0x')
+		[ "$before_count" -eq 2 ] || fail "expected 2 windowed leaves with two mapped clients, got $before_count"
+		id_a=$(printf '%s\n' "$before_ids" | sed -n '1p')
+		id_b=$(printf '%s\n' "$before_ids" | sed -n '2p')
+
+		"$SHALEC_BIN" node -f "$id_a" || fail "node -f <NAME selector $id_a> failed"
+		"$SHALEC_BIN" node -f "$id_b" || fail "node -f <NAME selector $id_b> failed"
+		"$SHALEC_BIN" node -f focused.tiled || fail "node -f focused.tiled failed"
+		"$SHALEC_BIN" node -f focused.window || fail "node -f focused.window failed"
+		"$SHALEC_BIN" node -f newest.local || fail "node -f newest.local failed"
+		"$SHALEC_BIN" node -f newest || fail "node -f newest failed"
+		# next/prev/directional selectors may legitimately land on the
+		# standalone receptacle inserted above (it's a real leaf in the
+		# ring), so these are exercised for parser/exec coverage without
+		# asserting which leaf they land on.
+		"$SHALEC_BIN" node -f next >/dev/null 2>&1
+		"$SHALEC_BIN" node -f prev >/dev/null 2>&1
+		for dir in west east north south; do
+			"$SHALEC_BIN" node -f "$dir" >/dev/null 2>&1
+		done
+
+		EXPECT_FAIL_CONTAINS="no matching node to focus"
+		expect_fail "node -f focused.floating (none floating)" "$SHALEC_BIN" node -f focused.floating
+		EXPECT_FAIL_CONTAINS="no matching node to focus"
+		expect_fail "node -f focused.~tiled" "$SHALEC_BIN" node -f focused.~tiled
+
+		"$SHALEC_BIN" node -f "$id_a" || fail "node -f $id_a (re-focus before swap/swallow) failed"
+		"$SHALEC_BIN" node -s "$id_b" || fail "node -s $id_b (swap) failed"
+		# node -s swaps which client's surface backs id_a/id_b, and
+		# "focused" tracks the surface, not the node id -- so after the
+		# swap, "focused" now resolves to the id_b struct (it inherited the
+		# previously-focused surface). Swallow it back into id_a.
+		"$SHALEC_BIN" node -n "$id_a" || fail "node -n $id_a (swallow into sibling) failed"
+
+		EXPECT_FAIL_CONTAINS="no matching node"
+		expect_fail "node -c on nonexistent selector" "$SHALEC_BIN" node 0xdeadbeef -c
+		EXPECT_FAIL_CONTAINS="no matching node"
+		expect_fail "node -k on nonexistent selector" "$SHALEC_BIN" node 0xdeadbeef -k
+
+		# id_a/id_b are node-struct ids, stable across the swap/swallow
+		# above even though the swap can reassign which client backs which
+		# id; targeting id_a by name keeps this deterministic regardless.
+		"$SHALEC_BIN" node -f "$id_a" || fail "node -f $id_a (pick a target for close) failed"
+		"$SHALEC_BIN" node -c || fail "node -c (close, headless_client ignores the protocol event) failed"
+
+		"$SHALEC_BIN" node -k || fail "node -k (kill, sends SIGKILL to the client pid) failed"
+		i=0
+		while kill -0 "$CLIENT_PID" 2>/dev/null && kill -0 "$CLIENT_PID2" 2>/dev/null; do
+			i=$((i + 1))
+			if [ "$i" -gt 50 ]; then
+				fail "node -k never terminated either headless_client process"
+				break
+			fi
+			sleep 0.1
+		done
+		# Reconcile which underlying pid node -k actually killed (swap
+		# above may have moved either client onto id_a) so the trap-based
+		# cleanup doesn't try to kill an already-dead pid or leak the
+		# survivor.
+		if ! kill -0 "$CLIENT_PID" 2>/dev/null; then
+			CLIENT_PID=""
+		elif ! kill -0 "$CLIENT_PID2" 2>/dev/null; then
+			CLIENT_PID2=""
+		fi
+		out=$("$SHALEC_BIN" query -T)
+		after_count=$(printf '%s\n' "$(window_ids_of "$out")" | grep -c '^0x')
+		[ "$after_count" -eq "$((before_count - 1))" ] \
+			|| fail "node -k expected windowed-leaf count to drop from $before_count to $((before_count - 1)), got $after_count"
 	fi
 
 	kill "$CLIENT_PID" 2>/dev/null
