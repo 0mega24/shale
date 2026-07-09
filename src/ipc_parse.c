@@ -9,10 +9,13 @@ static bool flag_is(const char *a, const char *shortf, const char *longf) {
 }
 
 static bool is_filter_word(const char *w) {
-	const char *s = w[0] == '~' ? w + 1 : w;
+	const char *s = (w[0] == '~' || w[0] == '!') ? w + 1 : w;
 	return strcmp(s, "floating") == 0 || strcmp(s, "tiled") == 0 ||
 		strcmp(s, "hidden") == 0 || strcmp(s, "urgent") == 0 ||
-		strcmp(s, "leaf") == 0 || strcmp(s, "window") == 0;
+		strcmp(s, "leaf") == 0 || strcmp(s, "window") == 0 ||
+		strcmp(s, "sticky") == 0 || strcmp(s, "private") == 0 ||
+		strcmp(s, "locked") == 0 || strcmp(s, "marked") == 0 ||
+		strcmp(s, "scratch") == 0;
 }
 
 static bool is_event_type_word(const char *w) {
@@ -98,7 +101,7 @@ static bool parse_selector(const char *tok, struct ipc_selector *sel, char *err,
 			snprintf(err, errlen, "too many selector filters");
 			return false;
 		}
-		bool neg = seg[0] == '~';
+		bool neg = seg[0] == '~' || seg[0] == '!';
 		const char *name = neg ? seg + 1 : seg;
 		struct ipc_filter *f = &sel->filters[sel->filter_count++];
 		f->negate = neg;
@@ -108,6 +111,11 @@ static bool parse_selector(const char *tok, struct ipc_selector *sel, char *err,
 		else if (strcmp(name, "urgent") == 0) f->filt = FILT_URGENT;
 		else if (strcmp(name, "leaf") == 0) f->filt = FILT_LEAF;
 		else if (strcmp(name, "window") == 0) f->filt = FILT_WINDOW;
+		else if (strcmp(name, "sticky") == 0) f->filt = FILT_STICKY;
+		else if (strcmp(name, "private") == 0) f->filt = FILT_PRIVATE;
+		else if (strcmp(name, "locked") == 0) f->filt = FILT_LOCKED;
+		else if (strcmp(name, "marked") == 0) f->filt = FILT_MARKED;
+		else if (strcmp(name, "scratch") == 0) f->filt = FILT_SCRATCH;
 	}
 	return true;
 }

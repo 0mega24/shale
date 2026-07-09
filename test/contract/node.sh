@@ -55,6 +55,12 @@ if [ -x "${HEADLESS_CLIENT_BIN:-}" ]; then
 
 	"$SHALEC_BIN" node -t tiled || fail "node -t tiled (restore after fullscreen) failed"
 
+	"$SHALEC_BIN" node -f focused.leaf.!hidden >/dev/null \
+		|| fail "node -f focused.leaf.!hidden ('!' negation, bspwm's real char) failed"
+	EXPECT_FAIL_CONTAINS="no matching node to focus"
+	expect_fail "node -f focused.!leaf (bang-negated filter excludes a real leaf)" \
+		"$SHALEC_BIN" node -f focused.!leaf
+
 	"$SHALEC_BIN" node -F horizontal || fail "node -F horizontal failed"
 	"$SHALEC_BIN" node --insert-receptacle || fail "node --insert-receptacle failed"
 	"$SHALEC_BIN" node -E || fail "node -E equalize failed"

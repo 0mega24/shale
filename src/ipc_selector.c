@@ -27,6 +27,24 @@ static bool node_matches_filters(struct shale_node *n, const struct ipc_selector
 		case FILT_WINDOW:
 			val = n->client != NULL;
 			break;
+		case FILT_STICKY:
+			val = (n->flags & NODE_FLAG_STICKY) != 0;
+			break;
+		case FILT_PRIVATE:
+			val = (n->flags & NODE_FLAG_PRIVATE) != 0;
+			break;
+		case FILT_LOCKED:
+			val = (n->flags & NODE_FLAG_LOCKED) != 0;
+			break;
+		case FILT_MARKED:
+			val = (n->flags & NODE_FLAG_MARKED) != 0;
+			break;
+		case FILT_SCRATCH:
+			/* Shale never inserts scratchpad windows into the BSP tree (see
+			 * docs/ipc.md's scratchpad architecture note), so no tiled/
+			 * floating tree node this filter ever runs against can be one. */
+			val = false;
+			break;
 		default:
 			val = true;
 		}

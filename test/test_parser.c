@@ -56,6 +56,21 @@ static void test_node_negated_filter(void) {
 	CHECK(cmd.u.node.actions[0].kind == NACT_CLOSE);
 }
 
+static void test_node_negated_filter_bang(void) {
+	char *argv[] = {"node", "next.local.leaf.!hidden.!scratch", "-f"};
+	struct ipc_command cmd;
+	CHECK(parse(argv, 3, &cmd));
+	CHECK(cmd.u.node.target.ref == SEL_NEXT);
+	CHECK(cmd.u.node.target.local == true);
+	CHECK(cmd.u.node.target.filter_count == 3);
+	CHECK(cmd.u.node.target.filters[0].filt == FILT_LEAF);
+	CHECK(cmd.u.node.target.filters[0].negate == false);
+	CHECK(cmd.u.node.target.filters[1].filt == FILT_HIDDEN);
+	CHECK(cmd.u.node.target.filters[1].negate == true);
+	CHECK(cmd.u.node.target.filters[2].filt == FILT_SCRATCH);
+	CHECK(cmd.u.node.target.filters[2].negate == true);
+}
+
 static void test_node_flag_with_value(void) {
 	char *argv[] = {"node", "-g", "sticky=on"};
 	struct ipc_command cmd;
@@ -305,6 +320,7 @@ int main(void) {
 	test_node_focus();
 	test_node_selector_filters();
 	test_node_negated_filter();
+	test_node_negated_filter_bang();
 	test_node_flag_with_value();
 	test_node_flag_default_toggle();
 	test_node_move_resize();

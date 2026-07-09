@@ -68,7 +68,13 @@ follow bspwm's selector grammar unchanged:
 | `<NAME>` | an explicit desktop or monitor name |
 | `<NAME>.local` | scoped to the current monitor/desktop |
 | `.<modifier>` | a filter, e.g. `.floating`, `.tiled`, `.hidden`, `.urgent`, `.leaf`, `.window` |
-| `~<selector>` | negation, e.g. `~floating` |
+| `.[~\|!]<modifier>` | per-segment negation: prefix any dot-chained modifier with `~` or `!` (both accepted, matching real bspwm's `!` and shale's own `~`) to require it be false, e.g. `next.local.leaf.!hidden.!scratch` or `focused.~tiled` |
+
+Modifiers dot-chain and each is independently negatable: `next.local.leaf.!hidden`
+means "the next node, scoped to the current monitor/desktop, that is a leaf
+and is not hidden." A bare filter word (e.g. `floating`) with no explicit
+ref keyword implies `focused`, so `~floating` alone means "the focused node,
+if it is not floating."
 
 Selectors combine: `shalec node biggest.local.floating -f` is valid.
 
