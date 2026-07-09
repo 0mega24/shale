@@ -590,22 +590,15 @@ void shale_tree_focus_cycle(struct shale_server *server, bool forward) {
 	}
 }
 
-void shale_border_update(struct shale_toplevel *toplevel, bool focused) {
-	struct shale_node *n = toplevel->node;
-	if (n == NULL) {
-		return;
-	}
+void shale_border_update_box(struct shale_toplevel *toplevel, struct wlr_box r,
+		bool focused, bool urgent, bool hide) {
 	struct shale_server *server = toplevel->server;
 	float color[4];
 	const char *color_key = focused ? "focused_border_color" :
-		(n->flags & NODE_FLAG_URGENT) ? "urgent_border_color" : "normal_border_color";
+		urgent ? "urgent_border_color" : "normal_border_color";
 	shale_config_get_color(server, color_key, color);
 	int bw = shale_config_get_int(server, "border_width", BORDER_WIDTH);
-	bool hide = bw == 0 ||
-		(server->desktop.layout == DESKTOP_MONOCLE &&
-		 shale_config_get_bool(server, "borderless_monocle", true)) ||
-		n->state == NODE_FULLSCREEN;
-	struct wlr_box r = n->rectangle;
+	hide = hide || bw == 0;
 
 	if (toplevel->border[0] == NULL) {
 		struct wlr_scene_tree *parent = toplevel->scene_tree->node.parent;
@@ -641,6 +634,19 @@ void shale_border_update(struct shale_toplevel *toplevel, bool focused) {
 	for (int i = 0; i < 4; i++) {
 		wlr_scene_rect_set_color(toplevel->border[i], color);
 	}
+}
+
+void shale_border_update(struct shale_toplevel *toplevel, bool focused) {
+	struct shale_node *n = toplevel->node;
+	if (n == NULL) {
+		return;
+	}
+	struct shale_server *server = toplevel->server;
+	bool hide = (server->desktop.layout == DESKTOP_MONOCLE &&
+		 shale_config_get_bool(server, "borderless_monocle", true)) ||
+		n->state == NODE_FULLSCREEN;
+	shale_border_update_box(toplevel, n->rectangle, focused,
+		(n->flags & NODE_FLAG_URGENT) != 0, hide);
 }
 
 /*

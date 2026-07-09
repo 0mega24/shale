@@ -111,9 +111,20 @@ Phase 2 manual smoke:
   Implemented in `shale_presel_update`/`shale_presel_free` in `src/tree.c`.
 - Scratchpad smoke note: `test/tty_smoke.sh --demo` now exercises spawn,
   hide, and reshow after opening three tiled windows and setting a presel.
-  Scratchpad windows currently appear without a border in this demo; treat
-  that as an observed rendering gap to investigate before scratchpad
-  promotion/manual QA is considered complete.
+  This demo exposed that scratchpad windows lacked borders because
+  scratchpad toplevels have no BSP node and the original border updater
+  assumed one. The code now draws scratchpad borders from the scratchpad's
+  centered geometry while keeping scratchpad outside the BSP tree.
+- Nested demo smoke after scratchpad border fix: **pass**. First attempt on
+  Xephyr `:104` was blocked by an existing `/tmp/.X104-lock`, so the smoke
+  was rerun on disposable display `:115`:
+  `env DISPLAY=:115 WLR_BACKENDS=x11 WLR_X11_OUTPUTS=1 WLR_RENDERER=pixman WLR_LIBINPUT_NO_DEVICES=1 ./build/src/shale -s 'sh ./test/tty_smoke_demo.sh'`.
+  The demo opened three tiled `alacritty` clients, set a live `south`
+  preselection, spawned/hid/reshowed the scratchpad, and left the scratchpad
+  visible. `shalec query -T` showed the expected three client leaves plus
+  the live-retile receptacle leaf, and screenshot
+  `/tmp/shale-phase2-smoke.H29evc/phase2-demo.png` showed the scratchpad
+  window centered over the tiled layout with a visible cyan border.
 - Longer stability session: **not run**. Start with a 30-minute tiled session
   once nested smoke passes, then replace with the multi-hour Phase 2 exit
   evidence before marking Phase 2 complete.

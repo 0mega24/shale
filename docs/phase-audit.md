@@ -92,18 +92,15 @@ Implemented:
   cycling, leaf traversal, focus history, borders, tiled geometry, monocle,
   floating detach/reattach, fullscreen state, and receptacle insertion exist.
 - `test_tree` covers core traversal, rotate/flip, equalize/balance, and
-  circulate behavior.
+  circulate behavior, automatic and preselection insertion, live-retile and
+  overlay presel modes, removal with focus-history fallback,
+  detach/reattach, and monocle layout geometry.
+- `test/contract_test.sh` covers real-client IPC transitions for floating,
+  fullscreen, tiled restore, flip, equalize, balance, circulate, and
+  receptacle insertion over the headless backend.
 - Scratchpad core is present early, outside the BSP tree as planned.
 
 Missing or unverified:
-- The roadmap used to say "transpose"; the code and IPC docs expose
-  bspwm-shaped rotate/flip/equalize/balance/circulate instead. Treat
-  transpose as out of Phase 2 unless a specific bspwm-compatible command is
-  added later.
-- Automatic insertion is focused-leaf insertion using the focused leaf's
-  longest axis when no preselection exists. It is now unit-tested. If
-  spiral or biggest-leaf insertion remains desired, that is new policy work
-  rather than current Phase 2 behavior.
 - Multi-hour session stability is not recorded.
 
 Implemented and verified this session:
@@ -122,8 +119,11 @@ Implemented and verified this session:
   in `docs/manual-qa.md`.
 - `test/tty_smoke.sh --demo` now drives a manual DRM sequence for tiled
   windows, live presel feedback, and scratchpad spawn/hide/reshow. The demo
-  exposed that scratchpad windows currently lack borders; keep this as a
-  rendering gap, not completed scratchpad QA.
+  exposed that scratchpad windows lacked borders because scratchpad toplevels
+  intentionally do not have BSP nodes and `shale_border_update` returned
+  early for `node == NULL`. Fixed by sharing the border rectangle renderer
+  with scratchpad's centered geometry while keeping scratchpad outside the
+  BSP tree.
 - Fixed a real bug found while producing that evidence:
   `insert_node_into_tree` read the leaf's tree position after already
   reparenting it, corrupting the grandparent's child pointer and hanging
@@ -131,13 +131,15 @@ Implemented and verified this session:
   `test_third_insert_keeps_grandparent_intact` added to `test/test_tree.c`.
 
 Assumptions to resolve:
-- Whether receptacles should remain a Phase 5 deliverable or be treated as
-  already-started Phase 2/3 infrastructure.
+- Rotate exists as pure tree logic and unit coverage, but is not a documented
+  IPC row. Add an IPC command only if a specific bspwm-compatible surface is
+  wanted.
+- Scratchpad core and receptacles are early Phase 5 infrastructure used by
+  Phase 2/3 testing; do not mark Phase 5 scratchpad promotion, rule capture,
+  or void-space deliverables complete from this work.
 
 Remediation:
-- None outstanding for visual preselection feedback or border/multi-window
-  manual evidence; multi-hour session stability is still open (see Missing
-  above).
+- Run and record the multi-hour Phase 2 stability session.
 
 ## Phase 3 — IPC & shalec
 

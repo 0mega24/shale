@@ -409,6 +409,8 @@ void shale_history_add(struct shale_node *n);
 void shale_history_remove(struct shale_node *n);
 struct shale_node *shale_history_last_node(struct shale_node *exclude);
 void shale_history_for_each(void (*fn)(struct shale_node *n, void *data), void *data);
+void shale_border_update_box(struct shale_toplevel *toplevel, struct wlr_box box,
+	bool focused, bool urgent, bool hide);
 void shale_border_update(struct shale_toplevel *toplevel, bool focused);
 void shale_presel_update(struct shale_server *server, struct shale_node *n);
 void shale_presel_free(struct shale_server *server, struct shale_node *n);

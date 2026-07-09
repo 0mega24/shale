@@ -236,8 +236,21 @@ if [ -x "${HEADLESS_CLIENT_BIN:-}" ]; then
 		*) fail "query -T after 'node -t tiled' expected state=tiled, got '$out'" ;;
 	esac
 
+	"$SHALEC_BIN" node -t fullscreen || fail "node -t fullscreen failed"
+	out=$("$SHALEC_BIN" query -T -n focused)
+	case "$out" in
+		*'"state":"fullscreen"'*) ;;
+		*) fail "query -T -n focused after 'node -t fullscreen' expected state=fullscreen, got '$out'" ;;
+	esac
+
+	"$SHALEC_BIN" node -t tiled || fail "node -t tiled (restore after fullscreen) failed"
+
 	"$SHALEC_BIN" node -F horizontal || fail "node -F horizontal failed"
 	"$SHALEC_BIN" node --insert-receptacle || fail "node --insert-receptacle failed"
+	"$SHALEC_BIN" node -E || fail "node -E equalize failed"
+	"$SHALEC_BIN" node -B || fail "node -B balance failed"
+	"$SHALEC_BIN" node -C forward || fail "node -C forward failed"
+	"$SHALEC_BIN" node -C backward || fail "node -C backward failed"
 
 	EXPECT_FAIL_CONTAINS="node transfer to desktop requires"
 	expect_fail "node -d focused" "$SHALEC_BIN" node -d focused

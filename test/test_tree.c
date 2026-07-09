@@ -188,6 +188,76 @@ static void test_receptacle_insertion(void) {
 	CHECK(leaves == 2);
 }
 
+static void test_remove_uses_focus_history(void) {
+	struct shale_server server;
+	setup_server(&server, 300, 100);
+
+	shale_tree_insert_receptacle(&server);
+	struct shale_node *a = server.desktop.root;
+	shale_tree_insert_receptacle(&server);
+	struct shale_node *b = server.desktop.focus;
+	shale_tree_insert_receptacle(&server);
+	struct shale_node *c = server.desktop.focus;
+
+	shale_history_add(a);
+	shale_history_add(b);
+	shale_history_add(c);
+
+	struct shale_toplevel fake = {.node = c};
+	shale_tree_remove_toplevel(&server, &fake);
+
+	CHECK(fake.node == NULL);
+	CHECK(server.desktop.focus == b);
+	CHECK(shale_history_last_node(c) == b);
+
+	shale_history_remove(a);
+	shale_history_remove(b);
+	shale_history_remove(c);
+}
+
+static void test_detach_and_reattach_receptacle(void) {
+	struct shale_server server;
+	setup_server(&server, 200, 100);
+
+	shale_tree_insert_receptacle(&server);
+	struct shale_node *a = server.desktop.root;
+	shale_tree_insert_receptacle(&server);
+	struct shale_node *b = server.desktop.focus;
+	struct shale_toplevel fake = {.node = b};
+
+	CHECK(shale_tree_detach_toplevel(&server, &fake));
+	CHECK(b->parent == NULL);
+	CHECK(server.desktop.root == a);
+	CHECK(server.desktop.focus == a);
+
+	CHECK(shale_tree_reattach_toplevel(&server, &fake));
+	CHECK(server.desktop.root != NULL && !shale_is_leaf(server.desktop.root));
+	CHECK(fake.node == b);
+	CHECK(server.desktop.focus == b);
+}
+
+static void test_monocle_layout_receptacles(void) {
+	struct shale_server server;
+	setup_server(&server, 200, 100);
+
+	shale_tree_insert_receptacle(&server);
+	struct shale_node *a = server.desktop.root;
+	shale_tree_insert_receptacle(&server);
+	struct shale_node *b = server.desktop.focus;
+
+	server.desktop.layout = DESKTOP_MONOCLE;
+	shale_tree_relayout(&server);
+
+	CHECK(a->rectangle.x == 0);
+	CHECK(a->rectangle.y == 0);
+	CHECK(a->rectangle.width == 200);
+	CHECK(a->rectangle.height == 100);
+	CHECK(b->rectangle.x == 0);
+	CHECK(b->rectangle.y == 0);
+	CHECK(b->rectangle.width == 200);
+	CHECK(b->rectangle.height == 100);
+}
+
 static void test_presel_live_retile(void) {
 	struct shale_server server;
 	setup_server(&server, 200, 100);
@@ -268,6 +338,9 @@ int main(void) {
 	test_preselection_insertion();
 	test_third_insert_keeps_grandparent_intact();
 	test_receptacle_insertion();
+	test_remove_uses_focus_history();
+	test_detach_and_reattach_receptacle();
+	test_monocle_layout_receptacles();
 	test_presel_live_retile();
 	test_presel_overlay_mode_skips_retile();
 

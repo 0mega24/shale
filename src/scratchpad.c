@@ -26,7 +26,7 @@ bool shale_scratchpad_should_capture(struct wlr_xdg_toplevel *xdg_toplevel) {
 		strcmp(xdg_toplevel->app_id, SHALE_SCRATCH_APP_ID) == 0;
 }
 
-static void position_entry(struct shale_server *server, struct shale_toplevel *toplevel) {
+static struct wlr_box scratchpad_box(struct shale_server *server) {
 	struct wlr_box box = server->layout_box;
 	double width_ratio = shale_config_get_double(server, "scratch.width_ratio", 0.5);
 	double height_ratio = shale_config_get_double(server, "scratch.height_ratio", 0.5);
@@ -34,8 +34,18 @@ static void position_entry(struct shale_server *server, struct shale_toplevel *t
 	int h = box.height * height_ratio;
 	int x = box.x + (box.width - w) / 2;
 	int y = box.y + (box.height - h) / 2;
-	wlr_scene_node_set_position(&toplevel->scene_tree->node, x, y);
-	wlr_xdg_toplevel_set_size(toplevel->xdg_toplevel, w, h);
+	return (struct wlr_box){x, y, w, h};
+}
+
+static void position_entry(struct shale_server *server, struct shale_toplevel *toplevel,
+		bool focused) {
+	struct wlr_box box = scratchpad_box(server);
+	int bw = shale_config_get_int(server, "border_width", 2);
+	int client_w = box.width > bw * 2 ? box.width - bw * 2 : 1;
+	int client_h = box.height > bw * 2 ? box.height - bw * 2 : 1;
+	wlr_scene_node_set_position(&toplevel->scene_tree->node, box.x + bw, box.y + bw);
+	wlr_xdg_toplevel_set_size(toplevel->xdg_toplevel, client_w, client_h);
+	shale_border_update_box(toplevel, box, focused, false, false);
 }
 
 static void set_entry_visible(struct shale_toplevel *toplevel, bool visible) {
@@ -55,7 +65,7 @@ void shale_scratchpad_add(struct shale_server *server, struct shale_toplevel *to
 	toplevel->scratchpad_entry = entry;
 
 	wl_list_insert(&server->scratchpad.entries, &entry->link);
-	position_entry(server, toplevel);
+	position_entry(server, toplevel, false);
 	set_entry_visible(toplevel, false);
 }
 
@@ -109,8 +119,14 @@ void shale_scratchpad_blur(struct shale_server *server, struct wlr_surface *prev
 static void show_and_focus(struct shale_server *server, struct shale_toplevel *toplevel) {
 	hide_all_except(server, toplevel);
 	set_entry_visible(toplevel, true);
-	wlr_scene_node_raise_to_top(&toplevel->scene_tree->node);
 	shale_focus_toplevel(toplevel, toplevel->xdg_toplevel->base->surface);
+	position_entry(server, toplevel, true);
+	for (int i = 0; i < 4; i++) {
+		if (toplevel->border[i] != NULL) {
+			wlr_scene_node_raise_to_top(&toplevel->border[i]->node);
+		}
+	}
+	wlr_scene_node_raise_to_top(&toplevel->scene_tree->node);
 	server->scratchpad.last_shown = toplevel;
 }
 

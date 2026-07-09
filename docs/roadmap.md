@@ -69,22 +69,30 @@ Depends on: Phase 0 (wlroots version pin recorded in `meson.build`).
 
 ## Phase 2 — BSP tree
 
-**Goal:** reimplement bspwm's tree inside shale's process. Hardcoded
-keybindings stand in for real IPC-driven hotkeys until Phase 4.
+**Goal:** reimplement bspwm's tree inside shale's process. The original plan
+allowed hardcoded keybindings to stand in until Phase 4; in the current tree,
+IPC and hotkey scaffolding landed early, so Phase 2 validation uses `shalec`
+and the test suite instead of adding temporary keybindings.
 
 Deliverables:
 - `tree.c`: node struct with parent, children, split type, split ratio,
   client pointer.
-- Insertion modes: automatic (spiral, biggest-leaf) and preselection.
+- Insertion modes: focused-leaf automatic insertion using the focused leaf's
+  longest axis, and preselection. Spiral or biggest-leaf insertion would be a
+  new policy knob, not Phase 2 completion work.
 - Per-desktop focus history.
-- Tree operations: rotate, flip/mirror, circulate, balance,
-  equalize — the operations `docs/ipc.md`'s `node` subject exposes later.
+- Tree operations: rotate, flip/mirror, circulate, balance, equalize.
+  `docs/ipc.md` currently exposes flip/mirror, circulate, balance, and
+  equalize; rotate exists as tree logic but is not currently a documented IPC
+  row. `transpose` is intentionally out of Phase 2 unless a compatible
+  bspwm-shaped command is designed later.
 - Geometry wired to `wlr_scene` nodes.
 - Solid-color border rendering (no effects yet — those are Phase 6).
 
-Exit criteria: opening N windows produces a BSP-tiled layout; hardcoded keys
-exercise every tree operation listed above without crashing across a
-multi-hour session.
+Exit criteria: opening N windows produces a BSP-tiled layout; automated tests
+cover the tree operations and implemented IPC rows above; a contained smoke
+run exercises the layout with real clients; and the compositor does not crash
+across a multi-hour Phase 2 session.
 
 Depends on: Phase 1.
 
