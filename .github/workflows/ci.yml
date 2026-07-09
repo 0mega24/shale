@@ -1,0 +1,75 @@
+name: ci
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  build:
+    name: build and unprivileged tests
+    runs-on: ubuntu-latest
+    container: archlinux:base-devel
+
+    steps:
+      - name: Install dependencies
+        run: |
+          pacman -Syu --noconfirm --needed \
+            gcc \
+            git \
+            libxkbcommon \
+            meson \
+            ninja \
+            pixman \
+            pkgconf \
+            wayland \
+            wayland-protocols \
+            wlroots0.18
+
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Configure
+        run: meson setup build
+
+      - name: Compile
+        run: meson compile -C build
+
+      - name: Unit and parser tests
+        run: meson test -C build shale:parser shale:selector shale:tree shale:bindings --print-errorlogs
+
+      - name: shale-hkd tests
+        run: meson test -C build --suite shale-hkd --print-errorlogs
+
+  contract:
+    name: headless IPC contract
+    runs-on: ubuntu-latest
+    container: archlinux:base-devel
+    if: github.event_name == 'workflow_dispatch'
+
+    steps:
+      - name: Install dependencies
+        run: |
+          pacman -Syu --noconfirm --needed \
+            gcc \
+            git \
+            libxkbcommon \
+            meson \
+            ninja \
+            pixman \
+            pkgconf \
+            wayland \
+            wayland-protocols \
+            wlroots0.18
+
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Configure
+        run: meson setup build
+
+      - name: Compile
+        run: meson compile -C build
+
+      - name: Contract test
+        run: meson test -C build shale:contract --print-errorlogs

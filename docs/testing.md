@@ -111,13 +111,21 @@ memory growth that scripted tests don't reach.
 
 ## CI
 
-- Build matrix: shale built against the pinned wlroots version from
-  `meson.build`, on the oldest and newest distro images the project
-  supports (mirrors sway/wlroots' own CI shape).
-- Every PR runs Layer 1 (unit), Layer 2 (headless integration), and the
-  Layer 3 software-fallback image diff. GPU-dependent verification and
-  Layer 4 manual QA are not CI gates — they're phase-exit gates, tracked
-  against `docs/roadmap.md`.
+- The initial CI target is GitHub Actions. The default `ci` workflow uses an
+  Arch container with the distro `wlroots0.18` package, matching the
+  `wlroots-0.18` pkg-config dependency pinned in `meson.build`.
+- Every push and pull request runs `meson setup`, `meson compile`, the
+  parser/selector/tree/bindings tests, and the `shale-hkd` suite. This is
+  the unprivileged Phase 0 CI skeleton.
+- `shale:contract` is present as a manual `workflow_dispatch` job because it
+  creates a real headless Wayland compositor socket. It should be promoted to
+  a default PR gate only after the chosen runner is known to allow that
+  socket setup reliably.
+- The eventual CI matrix should build shale against the pinned wlroots
+  version from `meson.build` on the oldest and newest distro images the
+  project supports (mirrors sway/wlroots' own CI shape).
+- GPU-dependent verification and Layer 4 manual QA are not CI gates — they're
+  phase-exit gates, tracked against `docs/roadmap.md`.
 - `docs/ipc.md` is the source of truth for Layer 2's contract tests: any
   change to the command surface in that document should land alongside the
   corresponding contract-test update in the same PR.

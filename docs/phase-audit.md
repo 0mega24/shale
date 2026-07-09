@@ -24,27 +24,26 @@ either implemented or explicitly scoped to a later phase in the docs.
 
 ## Phase 0 — Foundations
 
-Status: **partial / mostly complete**.
+Status: **complete**.
 
 Implemented:
 - Project naming, license, repo scaffold, Meson build, `docs/roadmap.md`,
   `docs/ipc.md`, and compatibility posture exist.
 - wlroots version pin is recorded in `meson.build`.
+- GitHub Actions is the initial CI target. `.github/workflows/ci.yml` runs
+  `meson setup`, `meson compile`, `shale:parser`, `shale:selector`,
+  `shale:tree`, `shale:bindings`, and the `shale-hkd` suite in an Arch
+  container with the distro `wlroots0.18` package.
+- `shale:contract` is wired as a manual `workflow_dispatch` job because it
+  binds a real headless Wayland compositor socket; promote it to the default
+  PR/push gate only after the selected hosted runner is confirmed to allow
+  that socket path reliably.
 
-Missing or unverified:
-- The roadmap calls for a CI skeleton, but no CI workflow is present.
-- The exit criterion says Phase 0 is committed; the foundational files are
-  committed, but the CI deliverable is not.
-
-Assumptions to resolve:
-- Which CI target should be first-class: GitHub Actions, Forgejo/Gitea, or
-  another runner used by BasaltOS.
-
-Remediation:
-- Add the initial CI workflow running `meson setup`, `meson compile`, and the
-  unit tests that do not require privileged Wayland socket binding.
-- Document how the headless contract test runs in CI if the runner permits
-  wlroots' socket setup.
+Verification:
+- Local equivalent commands passed on 2026-07-09: `meson compile -C build`,
+  `meson test -C build shale:parser shale:selector shale:tree
+  shale:bindings`, `meson test -C build --suite shale-hkd`, and
+  `meson test -C build shale:contract` outside the managed sandbox.
 
 ## Phase 1 — Walking skeleton
 
