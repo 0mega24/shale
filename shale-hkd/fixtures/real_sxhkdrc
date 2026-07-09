@@ -1,0 +1,117 @@
+
+# launch terminal emulator
+super + Return
+	alacritty
+
+super + alt + Return
+        bspc scratchpad toggle
+
+super + alt + s
+	bspc scratchpad toggle spotify
+
+super + alt + Tab
+        bspc scratchpad cycle
+
+# reload sxhkd config
+super + alt + Escape
+	pkill -USR1 -x sxhkd
+
+# reload bspwm
+super + alt + r
+	bspc wm -r
+
+# close or kill highlighted program
+super + {_,shift + }q
+	bspc node -{c,k}
+
+# alternate between the tiled and monocle layout
+super + m
+	bspc desktop -l next
+
+# launch rofi in the 3 variants that I use
+super + {_,shift + , alt + }d
+	rofi -show {drun,window,run}
+
+super + shift + c
+	rofi -show calc
+
+# session (no rofi-power-menu — use window switcher here; power: super+alt+x lock, or terminal)
+super + alt + l
+	rofi -show window
+
+super + alt + x
+	sh "$HOME/.config/i3/lock.sh"
+
+# focus or send to the given desktop
+super + {_,shift + }{1-9,0}
+	bspc {desktop -f,node -d} '^{1-9,10}'
+
+# cycle to next leaf with looping
+alt + Tab
+    bspc node -f next.local.leaf.\!hidden.\!scratch
+
+# set the window state
+super + {t,shift + t,s,space}
+	bspc node -t {tiled,pseudo_tiled,floating,fullscreen}
+
+# set the node flags
+super + ctrl + {m,x,y,z}
+	bspc node -g {marked,locked,sticky,private}
+
+# focus the node in the given direction
+super + {_,shift + }{h,j,k,l}
+	bspc node -{f,s} {west,south,north,east}
+
+# preselect the ratio
+super + ctrl + {1-9}
+	bspc node -o 0.{1-9}
+
+# set split direction
+super + {c,v}
+    bspc node -p {east,south}
+
+# expand a window by moving one of its side outward
+super + shift + {Left,Down,Up,Right}
+	bspc node -z {left -20 0,bottom 0 20,top 0 -20,right 20 0}
+
+# contract a window by moving one of its side inward
+super + ctrl + {Left,Down,Up,Right}
+	bspc node -z {right -20 0,top 0 20,bottom 0 -20,left 20 0}
+
+# move a floating window
+super + {Left,Down,Up,Right}
+	bspc node -v {-20 0,0 20,0 -20,20 0}
+
+# Brightness Control
+XF86MonBrightness{Down,Up}
+    brightnessctl set {5%-,+5%}
+
+shift + XF86MonBrightness{Down,Up}
+    brightnessctl set {25%-,+25%}
+
+# Volume Control
+XF86Audio{LowerVolume,RaiseVolume}
+    pactl set-sink-volume @DEFAULT_SINK@ { -5%, +5% }
+
+shift + XF86Audio{LowerVolume,RaiseVolume}
+    pactl set-sink-volume @DEFAULT_SINK@ { -25%, +25% }
+
+# Mute Controls
+XF86AudioMute
+    pactl set-sink-mute @DEFAULT_SINK@ toggle
+
+XF86AudioMicMute
+    pactl set-source-mute @DEFAULT_SOURCE@ toggle
+
+super + shift + s
+    flameshot gui
+
+#ctrl + shift + {space, right, left}
+#    playerctl -p spotify {play-pause, next, previous}
+
+# Touch Controll
+super + {alt, control} + t
+    xinput {enable, disable} 12
+
+super + {_, shift + }p
+	playerctl {pause, play}

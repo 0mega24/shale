@@ -32,3 +32,14 @@ test(
     'HKD_FIXTURE': meson.current_source_dir() / 'fixtures/phase4.sxhkdrc',
   },
 )
+
+test_real_sxhkdrc = find_program('test_real_sxhkdrc.sh')
+test(
+  'real_sxhkdrc',
+  test_real_sxhkdrc,
+  suite: 'shale-hkd',
+  env: {
+    'HKD_BIN': shale_hkd_exe.full_path(),
+    'HKD_FIXTURE': meson.current_source_dir() / 'fixtures/real_sxhkdrc',
+  },
+)
