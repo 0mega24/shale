@@ -106,6 +106,15 @@ static void test_desktop_layout(void) {
 	CHECK(strcmp(cmd.u.desktop.actions[0].str, "monocle") == 0);
 }
 
+static void test_desktop_add_void(void) {
+	char *argv[] = {"desktop", "--add-void", "focused"};
+	struct ipc_command cmd;
+	CHECK(parse(argv, 3, &cmd));
+	CHECK(cmd.subject == SUBJ_DESKTOP);
+	CHECK(cmd.u.desktop.actions[0].kind == DACT_ADD_VOID);
+	CHECK(cmd.u.desktop.actions[0].sel.ref == SEL_FOCUSED);
+}
+
 static void test_desktop_invalid_layout(void) {
 	char *argv[] = {"desktop", "-l", "bogus"};
 	struct ipc_command cmd;
@@ -220,6 +229,21 @@ static void test_scratchpad_toggle_profile(void) {
 	CHECK(strcmp(cmd.u.scratchpad.profile, "music") == 0);
 }
 
+static void test_scratchpad_promote(void) {
+	char *argv[] = {"scratchpad", "promote", "last"};
+	struct ipc_command cmd;
+	CHECK(parse(argv, 3, &cmd));
+	CHECK(cmd.u.scratchpad.verb == SCRATCH_PROMOTE);
+	CHECK(cmd.u.scratchpad.last == true);
+
+	char *argv2[] = {"scratchpad", "promote", "music"};
+	struct ipc_command cmd2;
+	CHECK(parse(argv2, 3, &cmd2));
+	CHECK(cmd2.u.scratchpad.verb == SCRATCH_PROMOTE);
+	CHECK(cmd2.u.scratchpad.has_profile == true);
+	CHECK(strcmp(cmd2.u.scratchpad.profile, "music") == 0);
+}
+
 static void test_subscribe_json_and_types(void) {
 	char *argv[] = {"subscribe", "node_focus", "node_add", "--json"};
 	struct ipc_command cmd;
@@ -286,6 +310,7 @@ int main(void) {
 	test_node_move_resize();
 	test_node_multi_action();
 	test_desktop_layout();
+	test_desktop_add_void();
 	test_desktop_invalid_layout();
 	test_monitor_pos_and_mode();
 	test_monitor_add_desktops();
@@ -298,6 +323,7 @@ int main(void) {
 	test_wm_verbs();
 	test_scratchpad_toggle_last();
 	test_scratchpad_toggle_profile();
+	test_scratchpad_promote();
 	test_subscribe_json_and_types();
 	test_malformed_inputs();
 

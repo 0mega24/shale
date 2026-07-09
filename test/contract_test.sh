@@ -180,6 +180,8 @@ EXPECT_FAIL_CONTAINS="desktop swap requires"
 expect_fail "desktop -s focused" "$SHALEC_BIN" desktop -s focused
 EXPECT_FAIL_CONTAINS="desktop removal requires"
 expect_fail "desktop -r" "$SHALEC_BIN" desktop -r
+EXPECT_FAIL_CONTAINS="void spaces require Phase 5"
+expect_fail "desktop --add-void" "$SHALEC_BIN" desktop --add-void focused
 
 EXPECT_FAIL_CONTAINS="adding desktops requires"
 expect_fail "monitor -a" "$SHALEC_BIN" monitor -a web
@@ -200,6 +202,9 @@ expect_fail "monitor -s" "$SHALEC_BIN" monitor -s focused
 "$SHALEC_BIN" scratchpad close music || fail "scratchpad close profile failed"
 "$SHALEC_BIN" scratchpad cycle || fail "scratchpad cycle failed"
 "$SHALEC_BIN" scratchpad list-profiles || fail "scratchpad list-profiles failed"
+EXPECT_FAIL_CONTAINS="scratchpad promote requires Phase 5"
+expect_fail "scratchpad promote" "$SHALEC_BIN" scratchpad promote
+expect_fail "scratchpad promote last" "$SHALEC_BIN" scratchpad promote last
 
 if [ -x "${HEADLESS_CLIENT_BIN:-}" ]; then
 	"$HEADLESS_CLIENT_BIN" >"$CLIENT_LOG" 2>&1 &

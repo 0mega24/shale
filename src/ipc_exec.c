@@ -379,6 +379,8 @@ static struct ipc_response exec_desktop(struct shale_server *server,
 			}
 			shale_tree_insert_receptacle(server);
 			break;
+		case DACT_ADD_VOID:
+			return resp_err("desktop void spaces require Phase 5 workspace layout support");
 		}
 	}
 	return resp_ok(NULL);
@@ -667,6 +669,8 @@ static struct ipc_response exec_scratchpad(struct shale_server *server,
 		shale_scratchpad_list_profiles(server, buf, sizeof(buf));
 		return resp_ok(strdup(buf));
 	}
+	case SCRATCH_PROMOTE:
+		return resp_err("scratchpad promote requires Phase 5 workspace promotion support");
 	}
 	return resp_err("unknown scratchpad verb");
 }

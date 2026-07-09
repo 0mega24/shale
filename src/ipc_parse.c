@@ -378,6 +378,15 @@ static bool parse_desktop(int argc, char **argv, struct ipc_desktop_command *out
 		} else if (flag_is(a, "-R", "--reset")) {
 			act->kind = DACT_RESET;
 			i++;
+		} else if (strcmp(a, "--add-void") == 0) {
+			act->kind = DACT_ADD_VOID;
+			i++;
+			if (i < argc && argv[i][0] != '-') {
+				if (!parse_selector(argv[i], &act->sel, err, errlen)) return false;
+				i++;
+			} else {
+				act->sel.ref = SEL_FOCUSED;
+			}
 		} else {
 			snprintf(err, errlen, "unknown desktop flag '%s'", a);
 			return false;
@@ -694,6 +703,16 @@ static bool parse_scratchpad(int argc, char **argv, struct ipc_scratchpad_comman
 		out->verb = SCRATCH_CYCLE;
 	} else if (strcmp(v, "list-profiles") == 0) {
 		out->verb = SCRATCH_LIST_PROFILES;
+	} else if (strcmp(v, "promote") == 0) {
+		out->verb = SCRATCH_PROMOTE;
+		if (argc >= 2) {
+			if (strcmp(argv[1], "last") == 0) {
+				out->last = true;
+			} else {
+				out->has_profile = true;
+				snprintf(out->profile, sizeof(out->profile), "%s", argv[1]);
+			}
+		}
 	} else {
 		snprintf(err, errlen, "unknown scratchpad verb '%s'", v);
 		return false;

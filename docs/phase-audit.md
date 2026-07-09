@@ -161,6 +161,8 @@ Missing or partial:
 - `wm --load-state` parses but returns "not yet implemented".
 - `desktop -s`, `desktop -m`, `desktop -r`, and real desktop focus/activate
   are placeholders until multi-desktop support exists.
+- `desktop --add-void` parses and returns a contract-tested Phase 5
+  deferred error until the void-space data model exists.
 - `monitor -a`, `monitor -s`, real multi-monitor focus, desktop rings, and
   output hot-plug behavior are placeholders until Phase 5 data structures
   exist.
@@ -170,8 +172,8 @@ Missing or partial:
 - `rule` stores and lists rules, but does not validate options or apply them
   to mapped windows.
 - Scoped config parses `-m <SEL>` but uses the global store.
-- `subscribe` accepts arbitrary event type strings; unknown filters are not
-  rejected.
+- `scratchpad promote` parses and returns a contract-tested Phase 5 deferred
+  error until scratchpad promotion into the workspace model exists.
 - Node selector `.local` is parsed but has no effect with the current
   single-desktop/single-monitor model.
 
@@ -184,9 +186,9 @@ Assumptions to resolve:
 Remediation:
 - Expand `test/contract_test.sh` into a table-driven contract suite covering
   every implemented parser row and every intentional execution error.
-- Add parser/contract tests for `wm --load-state`, scoped config, all query
-  flags, all scratchpad verbs, subscribe terse mode, and invalid subscribe
-  filters.
+- Add parser/contract tests for the remaining uncovered command rows,
+  especially desktop/monitor rename/reset/focus forms, node close/kill,
+  node movement/resize, and query selector scopes.
 - Either implement rule option validation now or document that Phase 3 rule
   support is storage-only until Phase 5.
 

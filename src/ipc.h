@@ -116,6 +116,7 @@ enum ipc_desktop_action_kind {
 	DACT_RENAME,
 	DACT_REMOVE,
 	DACT_RESET,
+	DACT_ADD_VOID,
 };
 
 struct ipc_desktop_action {
@@ -226,6 +227,7 @@ enum ipc_scratchpad_verb {
 	SCRATCH_CLOSE,
 	SCRATCH_CYCLE,
 	SCRATCH_LIST_PROFILES,
+	SCRATCH_PROMOTE,
 };
 
 struct ipc_scratchpad_command {
