@@ -115,6 +115,14 @@ and prepend the printed wrapper directory to the `PATH` inherited by
 alias is not inherited by `sh -c` hotkey replay, so `bspc` must be a real
 wrapper or symlink that resolves to `shalec` on `$PATH`.
 
+For a real-TTY Phase 4 launch, use `test/phase4_tty_daily_drive.sh`. It
+creates the `bspc` wrapper, applies the minimal Phase 4-safe config from
+`test/phase4_daily_startup.sh`, starts `shale-hkd` against the default
+`~/.config/sxhkd/sxhkdrc`, installs emergency quit bindings, and runs under
+a timeout by default. Keep SSH or another already-open terminal available
+for `shalec wm -q`; do not rely on switching VTs after launch on machines
+where Ctrl+Alt+Fn is known not to work under the DRM session.
+
 ## CI
 
 - The initial CI target is GitHub Actions. The default `ci` workflow uses an
