@@ -62,6 +62,10 @@ done
 . "$SCRIPT_DIR/contract/scratchpad.sh"
 . "$SCRIPT_DIR/contract/node.sh"
 
+# Must run last: wm -R disconnects clients and re-execs the process, so
+# nothing after it can assume prior state (see contract/wm_restart_hard.sh).
+. "$SCRIPT_DIR/contract/wm_restart_hard.sh"
+
 "$SHALEC_BIN" wm -q || fail "wm -q failed"
 
 if [ "$FAILURES" -gt 0 ]; then
