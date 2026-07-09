@@ -534,7 +534,8 @@ Missing:
 
 Assumptions to resolve:
 - Data model shape for monitors/desktops should mirror bspwm names and
-  behavior while fitting wlroots output lifetime rules.
+  behavior while fitting wlroots output lifetime rules. Initial design is
+  recorded in `docs/phase5-design.md`.
 - Xwayland default should be enabled unless disabled by config, per the
   project plan.
 
@@ -543,6 +544,9 @@ Remediation:
   Phase 5 regressions.
 - Design and land the real monitor/desktop graph before expanding command
   execution further.
+- Implement `wlr-output-management`; `arandr` is X11/XRandR-specific, so
+  Shale's external monitor-profile path should target `kanshi`/`wdisplays`
+  instead.
 - Port rule matching behavior from bspwm after confirming branch/source with
   the user if needed.
 - Replace scratchpad app_id capture with `rule -a CLASS state=scratch`.
