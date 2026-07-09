@@ -129,6 +129,49 @@ Phase 2 manual smoke:
   once nested smoke passes, then replace with the multi-hour Phase 2 exit
   evidence before marking Phase 2 complete.
 
+Phase 3 nested IPC smoke:
+- **pass**. Nested Shale on Xephyr (`:120`) via
+  `env DISPLAY=:120 WLR_BACKENDS=x11 WLR_X11_OUTPUTS=1 WLR_RENDERER=pixman WLR_LIBINPUT_NO_DEVICES=1 XDG_RUNTIME_DIR=... ./build/src/shale`,
+  with two real `alacritty` clients (`--title term1`, `--title term2`)
+  mapped against the matching `WAYLAND_DISPLAY`, driven purely with the
+  real `shalec` binary (no headless test harness) to confirm the newly
+  added Phase 3 contract coverage actually moves the visible layout, not
+  just the headless contract socket.
+  - Tiled baseline: `shalec query -T` showed the expected 2-leaf vertical
+    split; screenshot (`import -window`) confirmed the real side-by-side
+    layout with visible borders.
+  - Floating geometry: `node -t floating`, `node -v 150 100`, `node -z
+    right 100 50` on term2 changed `query -T -n focused`'s `rectangle`
+    from `512,0,512,768` to `662,100,612,768`; a screenshot confirmed
+    term2 visibly moved/grew and now overlaps term1.
+  - Urgent border color: set `urgent_border_color=#ff0000ff`, focused
+    term1, set `node -g urgent=on`, then focused term2 away. Cropped
+    pixel sampling of the screenshot (via `convert ... txt:-`) confirmed
+    term1's left/right border pixels are exactly `#FF0000` while term2's
+    border (focused) is the distinct focused color — proves border color
+    priority (focused > urgent > normal) is real, not just a flag in
+    JSON.
+  - `monitor -f focused`, `monitor -n qa-mon` (confirmed via `query -M`
+    returning `qa-mon`), `monitor --scale 1.0`, `monitor --pos 0,0` all
+    succeeded against the real single monitor.
+  - `rule -a Firefox state=floating desktop=focused opacity=0.9` round-
+    tripped through `rule -l` and `rule -r all` correctly against the
+    real rule store.
+  - `subscribe node_focus --json` in a second real connection correctly
+    emitted `node_focus` events as `node -f 0x2`/`node -f 0x1` were
+    driven from a separate `shalec` invocation.
+  - `wm -g` returned a real report-shaped string (`M0:O0:LT:TT:G`)
+    against actual monitor/desktop state.
+  - Along the way, confirmed two non-bugs worth recording so they aren't
+    mistaken for regressions later: (1) `query -T` with no selector only
+    dumps the tiled BSP tree — a floating node is legitimately absent
+    from that dump but still resolvable via `query -T -n <id>` or
+    `-n focused`, and still listed by `query -S`; (2) `query -H` (focus
+    history) does not include the currently-focused node, only prior
+    focuses, so re-focusing the already-focused node correctly leaves
+    `query -H` unchanged.
+  - No product bugs found in this session.
+
 Phase 4 nested binding smoke:
 - `test/phase4_xephyr_smoke.sh`: **pass**. It starts Xephyr on `:101`,
   starts Shale inside that disposable X server, registers a `Return` binding

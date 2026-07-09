@@ -16,16 +16,18 @@ Status terms:
 
 ## Current gate
 
-The project is in **Phase 3 — IPC & shalec**. Phase 1 and most Phase 2 code
-exist, while Phase 4 hotkey scaffolding and some Phase 5 command surfaces
-landed early. The IPC contract tests now cover the full implemented command
-surface, and every intentional partial behavior either executes for real or
-returns a contract-tested deferred error naming the phase that will finish
-it. Phase 3 is not `complete` yet, though: no manual QA evidence exists for
-driving `shalec` against a real (nested) session and confirming commands
-move the visible layout, as opposed to only the headless contract harness.
-Record that evidence in `docs/manual-qa.md` before flipping Phase 3 to
-`complete`.
+The project is in **Phase 3 — IPC & shalec**, now **complete**. Phase 1 and
+most Phase 2 code exist, while Phase 4 hotkey scaffolding and some Phase 5
+command surfaces landed early. The IPC contract tests cover the full
+implemented command surface, every intentional partial behavior either
+executes for real or returns a contract-tested deferred error naming the
+phase that will finish it, and manual QA evidence (see `docs/manual-qa.md`'s
+"Phase 3 nested IPC smoke" entry) confirms `shalec` commands move the
+visible layout in a real nested session, not just the headless contract
+harness. Phase 4 is the next gate: it already has substantial scaffolding
+(see its section below), so the immediate next work is closing its own
+"Missing or unverified" list (real sxhkdrc fixture, daily-drive soak,
+headless input-injection coverage) rather than starting from zero.
 
 ## Phase 0 — Foundations
 
@@ -148,11 +150,13 @@ Remediation:
 
 ## Phase 3 — IPC & shalec
 
-Status: **implemented, unverified**. Every documented `docs/ipc.md` row now
-has either contract coverage or a contract-tested deferred error, but no
-manual QA evidence exists yet for Phase 3 IPC (see the manual-QA gap noted
-below) -- that's the only thing blocking a `complete` mark, per CLAUDE.md's
-phase-completion rule.
+Status: **complete**. Every documented `docs/ipc.md` row has either contract
+coverage or a contract-tested deferred error, and manual QA evidence now
+exists (`docs/manual-qa.md`'s "Phase 3 nested IPC smoke" entry: real nested
+Xephyr session, two real `alacritty` clients, driven purely with the real
+`shalec` binary) confirming tiled/floating geometry, border-color priority,
+monitor rename, rule storage, and `subscribe` events all actually take
+effect against a visible session, not only the headless contract harness.
 
 Implemented:
 - Unix socket server at `$XDG_RUNTIME_DIR/shale-socket`.
