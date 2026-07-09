@@ -66,6 +66,14 @@ out=$("$SHALEC_BIN" query -T)
 out=$("$SHALEC_BIN" query -D)
 [ "$out" = "0" ] || fail "query -D expected default desktop '0', got '$out'"
 
+"$SHALEC_BIN" desktop -f focused || fail "desktop -f focused failed"
+"$SHALEC_BIN" desktop -a focused || fail "desktop -a focused failed"
+"$SHALEC_BIN" desktop -n phase3 || fail "desktop -n phase3 failed"
+out=$("$SHALEC_BIN" query -D)
+[ "$out" = "phase3" ] || fail "query -D after desktop rename expected 'phase3', got '$out'"
+"$SHALEC_BIN" desktop -f phase3 || fail "desktop -f phase3 failed"
+"$SHALEC_BIN" desktop -a phase3 || fail "desktop -a phase3 failed"
+
 out=$("$SHALEC_BIN" query -M)
 [ "$out" = "0" ] || fail "query -M expected default monitor '0', got '$out'"
 
@@ -83,6 +91,13 @@ esac
 
 out=$("$SHALEC_BIN" query --effects)
 [ "$out" = "[]" ] || fail "query --effects expected Phase 6 placeholder [], got '$out'"
+
+"$SHALEC_BIN" desktop -R || fail "desktop -R on empty desktop failed"
+out=$("$SHALEC_BIN" query -T)
+case "$out" in
+	*'"client":null'*) ;;
+	*) fail "query -T after desktop -R expected an empty receptacle leaf, got '$out'" ;;
+esac
 
 out=$("$SHALEC_BIN" config border_width)
 [ "$out" = "2" ] || fail "config border_width default expected '2', got '$out'"

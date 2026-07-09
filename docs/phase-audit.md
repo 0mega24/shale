@@ -163,6 +163,8 @@ Missing or partial:
   are placeholders until multi-desktop support exists.
 - `desktop --add-void` parses and returns a contract-tested Phase 5
   deferred error until the void-space data model exists.
+- `desktop -f`, `desktop -a`, `desktop -n`, and `desktop -R` have contract
+  coverage for the current single-desktop model.
 - `monitor -a`, `monitor -s`, real multi-monitor focus, desktop rings, and
   output hot-plug behavior are placeholders until Phase 5 data structures
   exist.
@@ -187,8 +189,8 @@ Remediation:
 - Expand `test/contract_test.sh` into a table-driven contract suite covering
   every implemented parser row and every intentional execution error.
 - Add parser/contract tests for the remaining uncovered command rows,
-  especially desktop/monitor rename/reset/focus forms, node close/kill,
-  node movement/resize, and query selector scopes.
+  especially monitor rename/reset/focus forms, node close/kill, node
+  movement/resize, and query selector scopes.
 - Either implement rule option validation now or document that Phase 3 rule
   support is storage-only until Phase 5.
 
