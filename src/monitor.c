@@ -113,3 +113,30 @@ bool shale_monitor_reset_desktops(struct shale_server *server,
 	}
 	return true;
 }
+
+static void set_desktop_visible(struct shale_desktop *d, bool visible) {
+	for (struct shale_node *n = shale_first_extrema(d->root); n != NULL;
+			n = shale_next_leaf(n, d->root)) {
+		if (n->client != NULL) {
+			wlr_scene_node_set_enabled(&n->client->scene_tree->node, visible);
+		}
+	}
+}
+
+bool shale_desktop_focus(struct shale_server *server, struct shale_desktop *d) {
+	if (d == NULL || d->monitor == NULL) {
+		return false;
+	}
+	struct shale_monitor *m = d->monitor;
+	if (m->desk == d) {
+		return true;
+	}
+	if (m->desk != NULL) {
+		set_desktop_visible(m->desk, false);
+	}
+	m->desk = d;
+	set_desktop_visible(d, true);
+	server->mon = m;
+	shale_tree_relayout(server);
+	return true;
+}

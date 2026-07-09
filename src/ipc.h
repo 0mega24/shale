@@ -273,6 +273,10 @@ bool ipc_parse(int argc, char **argv, struct ipc_command *out, char *errbuf, siz
 /* ipc_selector.c */
 struct shale_node *ipc_selector_resolve_node(struct shale_server *server,
 	const struct ipc_selector *sel);
+struct shale_desktop *ipc_selector_resolve_desktop_ptr(struct shale_server *server,
+	const struct ipc_selector *sel);
+struct shale_monitor *ipc_selector_resolve_monitor_ptr(struct shale_server *server,
+	const struct ipc_selector *sel);
 bool ipc_selector_resolve_desktop(struct shale_server *server, const struct ipc_selector *sel);
 bool ipc_selector_resolve_monitor(struct shale_server *server, const struct ipc_selector *sel);
 

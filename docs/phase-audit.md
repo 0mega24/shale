@@ -511,6 +511,9 @@ Implemented early:
 - `monitor -a` adds empty desktops to the focused monitor's desktop ring;
   `monitor -d` renames/adds/removes empty desktops to match the requested
   ring. Contract coverage asserts `query -D` observes the expanded ring.
+- `desktop -f`/`desktop -a` can focus desktops in the current monitor ring;
+  contract coverage focuses an empty desktop added by `monitor -a`, verifies
+  `query -T` switches to that empty tree, then restores the original desktop.
 - Some monitor command parsing/execution exists for output mode, scale, and
   position on the first output.
 - Rule storage exists.

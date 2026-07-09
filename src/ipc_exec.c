@@ -365,11 +365,21 @@ static struct ipc_response exec_desktop(struct shale_server *server,
 		const struct ipc_desktop_action *act = &cmd->actions[i];
 		switch (act->kind) {
 		case DACT_FOCUS:
-		case DACT_ACTIVATE:
-			if (!ipc_selector_resolve_desktop(server, &act->sel)) {
+		case DACT_ACTIVATE: {
+			struct shale_desktop *target = ipc_selector_resolve_desktop_ptr(server, &act->sel);
+			if (target == NULL) {
 				return resp_err("no such desktop");
 			}
+			shale_desktop_focus(server, target);
+			m = shale_focused_monitor(server);
+			d = shale_focused_desktop(server);
+			struct shale_event e = {0};
+			e.type = EVENT_DESKTOP_FOCUS;
+			e.monitor_id = m->id;
+			e.desktop_id = d->id;
+			shale_ipc_emit(server, &e);
 			break;
+		}
 		case DACT_TO_MONITOR:
 			if (!ipc_selector_resolve_monitor(server, &act->sel)) {
 				return resp_err("only one monitor exists");

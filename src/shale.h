@@ -384,6 +384,7 @@ struct shale_desktop *shale_monitor_add_desktop(struct shale_server *server,
 bool shale_monitor_reset_desktops(struct shale_server *server,
 	struct shale_monitor *m, const char names[][64], int name_count,
 	char *err, size_t errlen);
+bool shale_desktop_focus(struct shale_server *server, struct shale_desktop *d);
 
 /* surface.c */
 void shale_surface_init(struct shale_server *server);

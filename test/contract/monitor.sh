@@ -6,6 +6,10 @@ out=$("$SHALEC_BIN" query -D)
 [ "$out" = "phase3
 web
 chat" ] || fail "query -D after monitor -a expected phase3/web/chat, got '$out'"
+"$SHALEC_BIN" desktop -f web || fail "desktop -f web after monitor -a failed"
+out=$("$SHALEC_BIN" query -T)
+[ "$out" = "null" ] || fail "query -T on empty focused desktop web expected null, got '$out'"
+"$SHALEC_BIN" desktop -f phase3 || fail "desktop -f phase3 restore failed"
 
 EXPECT_FAIL_CONTAINS="reordering desktops requires"
 expect_fail "monitor -o" "$SHALEC_BIN" monitor -o web

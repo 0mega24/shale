@@ -210,44 +210,71 @@ struct shale_node *ipc_selector_resolve_node(struct shale_server *server,
 	return result;
 }
 
-bool ipc_selector_resolve_desktop(struct shale_server *server, const struct ipc_selector *sel) {
+struct shale_desktop *ipc_selector_resolve_desktop_ptr(struct shale_server *server,
+		const struct ipc_selector *sel) {
+	struct shale_monitor *m = shale_focused_monitor(server);
 	switch (sel->ref) {
 	case SEL_FOCUSED:
 	case SEL_LAST:
 	case SEL_NEWEST:
+		return shale_focused_desktop(server);
 	case SEL_NEXT:
+		if (m->desk != NULL && m->desk->next != NULL) {
+			return m->desk->next;
+		}
+		return m->desk_head;
 	case SEL_PREV:
-		return true;
+		if (m->desk != NULL && m->desk->prev != NULL) {
+			return m->desk->prev;
+		}
+		return m->desk_tail;
 	case SEL_NAME:
 		for (struct shale_monitor *m = server->mon_head; m != NULL; m = m->next) {
 			for (struct shale_desktop *d = m->desk_head; d != NULL; d = d->next) {
 				if (strcmp(sel->name, d->name) == 0) {
-					return true;
+					return d;
 				}
 			}
 		}
-		return false;
+		return NULL;
 	default:
-		return false;
+		return NULL;
 	}
 }
 
-bool ipc_selector_resolve_monitor(struct shale_server *server, const struct ipc_selector *sel) {
+struct shale_monitor *ipc_selector_resolve_monitor_ptr(struct shale_server *server,
+		const struct ipc_selector *sel) {
 	switch (sel->ref) {
 	case SEL_FOCUSED:
 	case SEL_LAST:
 	case SEL_NEWEST:
+		return shale_focused_monitor(server);
 	case SEL_NEXT:
+		if (server->mon != NULL && server->mon->next != NULL) {
+			return server->mon->next;
+		}
+		return server->mon_head;
 	case SEL_PREV:
-		return true;
+		if (server->mon != NULL && server->mon->prev != NULL) {
+			return server->mon->prev;
+		}
+		return server->mon_tail;
 	case SEL_NAME:
 		for (struct shale_monitor *m = server->mon_head; m != NULL; m = m->next) {
 			if (strcmp(sel->name, m->name) == 0) {
-				return true;
+				return m;
 			}
 		}
-		return false;
+		return NULL;
 	default:
-		return false;
+		return NULL;
 	}
+}
+
+bool ipc_selector_resolve_desktop(struct shale_server *server, const struct ipc_selector *sel) {
+	return ipc_selector_resolve_desktop_ptr(server, sel) != NULL;
+}
+
+bool ipc_selector_resolve_monitor(struct shale_server *server, const struct ipc_selector *sel) {
+	return ipc_selector_resolve_monitor_ptr(server, sel) != NULL;
 }
