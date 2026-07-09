@@ -42,6 +42,10 @@ static void output_request_state(struct wl_listener *listener, void *data) {
 static void output_destroy(struct wl_listener *listener, void *data) {
 	struct shale_output *output = wl_container_of(listener, output, destroy);
 
+	if (output->monitor != NULL && output->monitor->output == output) {
+		output->monitor->output = NULL;
+		output->monitor = NULL;
+	}
 	wl_list_remove(&output->frame.link);
 	wl_list_remove(&output->request_state.link);
 	wl_list_remove(&output->destroy.link);
@@ -70,6 +74,10 @@ static void server_new_output(struct wl_listener *listener, void *data) {
 	struct shale_output *output = calloc(1, sizeof(*output));
 	output->wlr_output = wlr_output;
 	output->server = server;
+	if (server->monitor.output == NULL) {
+		server->monitor.output = output;
+		output->monitor = &server->monitor;
+	}
 
 	output->frame.notify = output_frame;
 	wl_signal_add(&wlr_output->events.frame, &output->frame);
@@ -89,6 +97,7 @@ static void server_new_output(struct wl_listener *listener, void *data) {
 	wlr_scene_output_layout_add_output(server->scene_layout, l_output, scene_output);
 
 	update_layout_box(server);
+	server->monitor.rectangle = server->layout_box;
 }
 
 void shale_output_init(struct shale_server *server) {

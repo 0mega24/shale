@@ -56,6 +56,7 @@ static void build_grid(struct shale_server *server) {
 	server->desktop.focus = nw;
 	snprintf(server->desktop.name, sizeof(server->desktop.name), "main");
 	snprintf(server->monitor.name, sizeof(server->monitor.name), "eDP-1");
+	shale_monitor_init_single(server);
 }
 
 static struct ipc_selector sel_ref(enum ipc_sel_ref ref) {
@@ -156,6 +157,10 @@ static void test_desktop_monitor_selectors(void) {
 	struct ipc_selector focused = sel_ref(SEL_FOCUSED);
 	CHECK(ipc_selector_resolve_desktop(&server, &focused));
 	CHECK(ipc_selector_resolve_monitor(&server, &focused));
+	CHECK(shale_focused_monitor(&server) == &server.monitor);
+	CHECK(shale_focused_desktop(&server) == &server.desktop);
+	CHECK(server.monitor.desk == &server.desktop);
+	CHECK(server.desktop.monitor == &server.monitor);
 
 	struct ipc_selector by_name = {0};
 	by_name.present = true;

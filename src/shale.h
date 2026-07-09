@@ -121,11 +121,21 @@ struct shale_desktop {
 	enum shale_desktop_layout layout;
 	struct shale_node *root;
 	struct shale_node *focus;
+	struct shale_monitor *monitor;
+	struct shale_desktop *prev;
+	struct shale_desktop *next;
 };
 
 struct shale_monitor {
 	uint32_t id;
 	char name[64];
+	struct wlr_box rectangle;
+	struct shale_output *output;
+	struct shale_desktop *desk;
+	struct shale_desktop *desk_head;
+	struct shale_desktop *desk_tail;
+	struct shale_monitor *prev;
+	struct shale_monitor *next;
 };
 
 /*
@@ -281,6 +291,9 @@ struct shale_server {
 	struct shale_scratchpad scratchpad;
 	struct shale_floating floating;
 	struct shale_monitor monitor;
+	struct shale_monitor *mon;
+	struct shale_monitor *mon_head;
+	struct shale_monitor *mon_tail;
 	uint32_t next_node_id;
 
 	struct shale_config config;
@@ -316,6 +329,7 @@ struct shale_output {
 	struct wl_list link;
 	struct shale_server *server;
 	struct wlr_output *wlr_output;
+	struct shale_monitor *monitor;
 	struct wl_listener frame;
 	struct wl_listener request_state;
 	struct wl_listener destroy;
@@ -359,6 +373,11 @@ struct shale_keyboard {
 /* output.c */
 void shale_output_init(struct shale_server *server);
 void shale_output_update_layout_box(struct shale_server *server);
+
+/* monitor.c */
+void shale_monitor_init_single(struct shale_server *server);
+struct shale_monitor *shale_focused_monitor(struct shale_server *server);
+struct shale_desktop *shale_focused_desktop(struct shale_server *server);
 
 /* surface.c */
 void shale_surface_init(struct shale_server *server);

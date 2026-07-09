@@ -3,6 +3,7 @@ shale_lib_sources = files(
   'surface.c',
   'input.c',
   'seat.c',
+  'monitor.c',
   'tree.c',
   'history.c',
   'scratchpad.c',
