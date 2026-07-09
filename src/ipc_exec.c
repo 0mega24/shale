@@ -251,6 +251,16 @@ static struct ipc_response exec_node(struct shale_server *server,
 			}
 			target->presel->split_ratio = act->d1;
 			shale_presel_update(server, target);
+			{
+				struct shale_event e = {0};
+				e.type = EVENT_NODE_PRESEL;
+				e.monitor_id = server->monitor.id;
+				e.desktop_id = server->desktop.id;
+				e.node_id = target->id;
+				e.ratio = target->presel->split_ratio;
+				snprintf(e.str_val, sizeof(e.str_val), "%s", dir_name(target->presel->split_dir));
+				shale_ipc_emit(server, &e);
+			}
 			break;
 		case NACT_RATIO:
 			if (target == NULL || target->parent == NULL) {
