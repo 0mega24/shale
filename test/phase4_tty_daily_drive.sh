@@ -87,7 +87,7 @@ fi
 mkdir -p "$XDG_RUNTIME_DIR"
 chmod 700 "$XDG_RUNTIME_DIR"
 
-export PATH=$WRAPPER_DIR:$PATH
+export PATH=$WRAPPER_DIR:$ROOT/build/shalec:$PATH
 export SHALE_ROOT=$ROOT
 export XDG_RUNTIME_DIR
 export WLR_BACKENDS=${WLR_BACKENDS:-drm,libinput}
@@ -105,7 +105,7 @@ Launching Phase 4 daily-drive session from TTY
   XDG_RUNTIME_DIR=$XDG_RUNTIME_DIR
   WLR_BACKENDS=$WLR_BACKENDS
   WLR_RENDERER=$WLR_RENDERER
-  PATH prefix=$WRAPPER_DIR
+  PATH prefix=$WRAPPER_DIR:$ROOT/build/shalec
   timeout: ${RUN_TIMEOUT}s (0 disables)
 
 Emergency in-session quit bindings:

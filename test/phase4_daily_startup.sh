@@ -38,6 +38,23 @@ run config scratchpad.spawn_command 'setsid alacritty --class Alacritty,scratcht
 run config scratchpad.default scratchterm
 
 "$HKD" &
+HKD_PID=$!
+
+i=0
+while ! run wm --binds 2>/tmp/shale-phase4-binds.err | grep -q 'super+Return --'; do
+	i=$((i + 1))
+	if [ "$i" -gt 50 ]; then
+		echo "phase4_daily_startup: shale-hkd did not register super+Return" >&2
+		cat /tmp/shale-phase4-binds.err >&2
+		break
+	fi
+	kill -0 "$HKD_PID" 2>/dev/null || {
+		echo "phase4_daily_startup: shale-hkd exited before registering bindings" >&2
+		break
+	}
+	sleep 0.1
+done
+run wm --binds >/tmp/shale-phase4-binds 2>/tmp/shale-phase4-binds.err || true
 
 sh -c "$TERM_CMD" &
 
