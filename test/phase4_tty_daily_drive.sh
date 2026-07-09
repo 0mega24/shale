@@ -77,9 +77,19 @@ fi
 WRAPPER_OUTPUT=$(./test/phase4_bspc_path.sh)
 WRAPPER_DIR=$ROOT/build/phase4-bspc-path
 
+if [ -z "${XDG_RUNTIME_DIR:-}" ]; then
+	if [ -d "/run/user/$(id -u)" ]; then
+		XDG_RUNTIME_DIR=/run/user/$(id -u)
+	else
+		XDG_RUNTIME_DIR=/tmp/shale-runtime-$(id -u)
+	fi
+fi
+mkdir -p "$XDG_RUNTIME_DIR"
+chmod 700 "$XDG_RUNTIME_DIR"
+
 export PATH=$WRAPPER_DIR:$PATH
 export SHALE_ROOT=$ROOT
-export XDG_RUNTIME_DIR=${XDG_RUNTIME_DIR:-/run/user/$(id -u)}
+export XDG_RUNTIME_DIR
 export WLR_BACKENDS=${WLR_BACKENDS:-drm,libinput}
 export WLR_RENDERER=$RENDERER
 export WLR_LIBINPUT_NO_DEVICES=${WLR_LIBINPUT_NO_DEVICES:-0}
@@ -108,7 +118,7 @@ Companion quit from SSH or another already-open terminal:
   $ROOT/build/shalec/shalec wm -q
 EOF
 
-SESSION_STARTUP="./build/shalec/shalec wm --bind ctrl+alt+BackSpace -- ./build/shalec/shalec wm -q; ./build/shalec/shalec wm --bind ctrl+alt+Escape -- ./build/shalec/shalec wm -q; ./build/shalec/shalec wm --bind super+alt+Escape -- ./build/shalec/shalec wm -q; exec ./test/phase4_daily_startup.sh"
+SESSION_STARTUP="i=0; while [ ! -S \"\$XDG_RUNTIME_DIR/shale-socket\" ]; do i=\$((i + 1)); [ \"\$i\" -le 100 ] || exit 1; sleep 0.1; done; ./build/shalec/shalec wm --bind ctrl+alt+BackSpace -- ./build/shalec/shalec wm -q; ./build/shalec/shalec wm --bind ctrl+alt+Escape -- ./build/shalec/shalec wm -q; ./build/shalec/shalec wm --bind super+alt+Escape -- ./build/shalec/shalec wm -q; exec ./test/phase4_daily_startup.sh"
 
 if [ "$RUN_TIMEOUT" -gt 0 ]; then
 	if command -v timeout >/dev/null 2>&1; then

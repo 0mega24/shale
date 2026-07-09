@@ -6,9 +6,23 @@ SHALEC=${SHALEC_BIN:-"$ROOT/build/shalec/shalec"}
 HKD=${SHALE_HKD_BIN:-"$ROOT/build/shale-hkd/shale-hkd"}
 TERM_CMD=${TERM_CMD:-"env -u DISPLAY WINIT_UNIX_BACKEND=wayland alacritty"}
 
+wait_for_ipc() {
+	i=0
+	while [ ! -S "$XDG_RUNTIME_DIR/shale-socket" ]; do
+		i=$((i + 1))
+		if [ "$i" -gt 100 ]; then
+			echo "phase4_daily_startup: timed out waiting for $XDG_RUNTIME_DIR/shale-socket" >&2
+			exit 1
+		fi
+		sleep 0.1
+	done
+}
+
 run() {
 	"$SHALEC" "$@"
 }
+
+wait_for_ipc
 
 run config border_width 2
 run config focused_border_color "#808080"
