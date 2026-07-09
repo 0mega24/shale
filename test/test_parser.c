@@ -112,6 +112,20 @@ static void test_node_multi_action(void) {
 	CHECK(cmd.u.node.actions[2].kind == NACT_EQUALIZE);
 }
 
+static void test_node_presel_dir_and_insert_receptacle_flags(void) {
+	/* real bspwm: -p/--presel-dir, -i/--insert-receptacle (not swapped) */
+	char *argv[] = {"node", "-p", "east"};
+	struct ipc_command cmd;
+	CHECK(parse(argv, 3, &cmd));
+	CHECK(cmd.u.node.actions[0].kind == NACT_PRESEL_DIR);
+	CHECK(cmd.u.node.actions[0].d1 == DIR_EAST);
+
+	char *argv2[] = {"node", "-i"};
+	struct ipc_command cmd2;
+	CHECK(parse(argv2, 2, &cmd2));
+	CHECK(cmd2.u.node.actions[0].kind == NACT_INSERT_RECEPTACLE);
+}
+
 static void test_desktop_layout(void) {
 	char *argv[] = {"desktop", "-l", "monocle"};
 	struct ipc_command cmd;
@@ -325,6 +339,7 @@ int main(void) {
 	test_node_flag_default_toggle();
 	test_node_move_resize();
 	test_node_multi_action();
+	test_node_presel_dir_and_insert_receptacle_flags();
 	test_desktop_layout();
 	test_desktop_add_void();
 	test_desktop_invalid_layout();

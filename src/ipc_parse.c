@@ -230,7 +230,7 @@ static bool parse_node(int argc, char **argv, struct ipc_node_command *out,
 			else if (strcmp(argv[i], "fullscreen") == 0) act->ivalue = NODE_FULLSCREEN;
 			else { snprintf(err, errlen, "invalid state '%s'", argv[i]); return false; }
 			i++;
-		} else if (flag_is(a, "-i", "--presel-dir")) {
+		} else if (flag_is(a, "-p", "--presel-dir")) {
 			i++;
 			if (i >= argc) { snprintf(err, errlen, "-i requires [~]DIR"); return false; }
 			act->kind = NACT_PRESEL_DIR;
@@ -302,7 +302,7 @@ static bool parse_node(int argc, char **argv, struct ipc_node_command *out,
 		} else if (flag_is(a, "-k", "--kill")) {
 			act->kind = NACT_KILL;
 			i++;
-		} else if (strcmp(a, "--insert-receptacle") == 0) {
+		} else if (flag_is(a, "-i", "--insert-receptacle")) {
 			act->kind = NACT_INSERT_RECEPTACLE;
 			i++;
 		} else {

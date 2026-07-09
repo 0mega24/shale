@@ -34,7 +34,7 @@ rect_of() {
 # its children's -- safe to grep within a chunk without tripping over the
 # nested "rectangle"/child braces. Distinct from `query -N`, which lists
 # every leaf including empty receptacles inserted by
-# `node --insert-receptacle` or presel.
+# `node -i`/`--insert-receptacle` or presel.
 window_ids_of() {
 	printf '%s' "$1" | sed 's/{"id":"/\n{"id":"/g' |
 		grep '"type":"leaf"' | grep -v '"client":null' |

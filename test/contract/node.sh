@@ -62,7 +62,7 @@ if [ -x "${HEADLESS_CLIENT_BIN:-}" ]; then
 		"$SHALEC_BIN" node -f focused.!leaf
 
 	"$SHALEC_BIN" node -F horizontal || fail "node -F horizontal failed"
-	"$SHALEC_BIN" node --insert-receptacle || fail "node --insert-receptacle failed"
+	"$SHALEC_BIN" node -i || fail "node -i (insert-receptacle short flag) failed"
 	"$SHALEC_BIN" node -E || fail "node -E equalize failed"
 	"$SHALEC_BIN" node -B || fail "node -B balance failed"
 	"$SHALEC_BIN" node -C forward || fail "node -C forward failed"
@@ -112,14 +112,14 @@ if [ -x "${HEADLESS_CLIENT_BIN:-}" ]; then
 	"$SHALEC_BIN" subscribe node_presel --json >"$SUB_OUT" 2>&1 &
 	SUB_PID=$!
 	sleep 0.3
-	"$SHALEC_BIN" node -i east || fail "node -i east failed"
+	"$SHALEC_BIN" node -p east || fail "node -p east failed"
 	sleep 0.3
 	"$SHALEC_BIN" node -o 0.75 || fail "node -o 0.75 failed"
 	sleep 0.3
 	kill "$SUB_PID" 2>/dev/null
 	SUB_PID=""
 	if ! grep -q '"event":"node_presel"' "$SUB_OUT"; then
-		fail "subscribe never saw a node_presel event for 'node -i east'"
+		fail "subscribe never saw a node_presel event for 'node -p east'"
 		cat "$SUB_OUT" >&2
 	fi
 	if ! grep -q '"dir":"east"' "$SUB_OUT"; then
@@ -128,7 +128,7 @@ if [ -x "${HEADLESS_CLIENT_BIN:-}" ]; then
 	if ! grep -q '"ratio":0.7500' "$SUB_OUT"; then
 		fail "node_presel event never showed ratio=0.7500 after 'node -o 0.75'"
 	fi
-	"$SHALEC_BIN" node -i ~east || fail "node -i ~east (cancel presel) failed"
+	"$SHALEC_BIN" node -p ~east || fail "node -p ~east (cancel presel) failed"
 
 	"$SHALEC_BIN" scratchpad list-profiles || fail "scratchpad list-profiles failed"
 
@@ -182,7 +182,7 @@ if [ -x "${HEADLESS_CLIENT_BIN:-}" ]; then
 		esac
 
 		# query -N would also count the standalone receptacle left behind
-		# by 'node --insert-receptacle' above, so use window_ids_of (lib.sh)
+		# by 'node -i/--insert-receptacle' above, so use window_ids_of (lib.sh)
 		# to work from the actual windowed leaves instead of raw leaf count.
 		out=$("$SHALEC_BIN" query -T)
 		before_ids=$(window_ids_of "$out")

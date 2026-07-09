@@ -93,7 +93,7 @@ Selectors combine: `shalec node biggest.local.floating -f` is valid.
 | `-g`, `--flag` | `FLAG[=on\|off\|toggle]` | set `hidden`, `sticky`, `private`, `locked`, `marked`, `urgent` |
 | `-l`, `--layer` | `below\|normal\|above` | stacking layer |
 | `-t`, `--state` | `tiled\|pseudo_tiled\|floating\|fullscreen` | window state |
-| `-i`, `--presel-dir` | `[~]DIR` | set/cancel preselection direction on a leaf |
+| `-p`, `--presel-dir` | `[~]DIR` | set/cancel preselection direction on a leaf |
 | `-o`, `--presel-ratio` | `RATIO` | set preselection split ratio (0.0-1.0) |
 | `-r`, `--ratio` | `RATIO` | set the split ratio of the node's parent |
 | `-v`, `--move` | `DX DY` | nudge a floating node |
@@ -104,7 +104,7 @@ Selectors combine: `shalec node biggest.local.floating -f` is valid.
 | `-C`, `--circulate` | `forward\|backward` | rotate node order without changing splits |
 | `-c`, `--close` | | send a close request to the client |
 | `-k`, `--kill` | | force-remove the node (no close request sent) |
-| `--insert-receptacle` | | insert an empty placeholder leaf at the selected position |
+| `-i`, `--insert-receptacle` | | insert an empty placeholder leaf at the selected position |
 
 ### `desktop` — per-monitor desktop operations
 

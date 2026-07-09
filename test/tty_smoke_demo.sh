@@ -29,7 +29,7 @@ for n in 1 2 3; do
 done
 
 echo "tty_smoke_demo: preselecting south on the focused node (retile should be visible live)"
-"$SHALEC" node -i south
+"$SHALEC" node -p south
 "$SHALEC" node -o 0.5
 
 echo "tty_smoke_demo: exercising the scratchpad (spawn, hide, reshow)"
