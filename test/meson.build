@@ -48,6 +48,9 @@ if wayland_client.found()
     dependencies: [wayland_client],
   )
 
+  # test/contract/*.sh are sourced at runtime by contract_test.sh; they
+  # aren't build inputs, so meson has nothing to track them as, but keep
+  # them in the source tree next to the entry point.
   contract_test = find_program('contract_test.sh')
   test(
     'contract',

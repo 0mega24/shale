@@ -1,0 +1,23 @@
+# monitor subject: focus/reset-desktops/rename/scale/pos for the current
+# single-monitor model, plus the Phase 5 deferred-error rows.
+
+EXPECT_FAIL_CONTAINS="adding desktops requires"
+expect_fail "monitor -a" "$SHALEC_BIN" monitor -a web
+EXPECT_FAIL_CONTAINS="reordering desktops requires"
+expect_fail "monitor -o" "$SHALEC_BIN" monitor -o web
+EXPECT_FAIL_CONTAINS="monitor swap requires"
+expect_fail "monitor -s" "$SHALEC_BIN" monitor -s focused
+
+"$SHALEC_BIN" monitor -f focused || fail "monitor -f focused failed"
+
+"$SHALEC_BIN" monitor -d phase3-mon || fail "monitor -d phase3-mon failed"
+out=$("$SHALEC_BIN" query -D)
+[ "$out" = "phase3-mon" ] || fail "query -D after monitor -d expected 'phase3-mon', got '$out'"
+"$SHALEC_BIN" monitor -d phase3 || fail "monitor -d phase3 (restore) failed"
+
+"$SHALEC_BIN" monitor -n mon0 || fail "monitor -n mon0 failed"
+out=$("$SHALEC_BIN" query -M)
+[ "$out" = "mon0" ] || fail "query -M after monitor -n expected 'mon0', got '$out'"
+
+"$SHALEC_BIN" monitor --scale 2 || fail "monitor --scale 2 failed"
+"$SHALEC_BIN" monitor --pos 0,0 || fail "monitor --pos 0,0 failed"
