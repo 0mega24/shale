@@ -295,6 +295,7 @@ struct shale_server {
 	struct shale_monitor *mon_head;
 	struct shale_monitor *mon_tail;
 	uint32_t next_node_id;
+	uint32_t next_desktop_id;
 
 	struct shale_config config;
 	struct shale_rule_store rules;
@@ -378,6 +379,11 @@ void shale_output_update_layout_box(struct shale_server *server);
 void shale_monitor_init_single(struct shale_server *server);
 struct shale_monitor *shale_focused_monitor(struct shale_server *server);
 struct shale_desktop *shale_focused_desktop(struct shale_server *server);
+struct shale_desktop *shale_monitor_add_desktop(struct shale_server *server,
+	struct shale_monitor *m, const char *name);
+bool shale_monitor_reset_desktops(struct shale_server *server,
+	struct shale_monitor *m, const char names[][64], int name_count,
+	char *err, size_t errlen);
 
 /* surface.c */
 void shale_surface_init(struct shale_server *server);

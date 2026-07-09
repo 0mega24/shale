@@ -1,8 +1,12 @@
-# monitor subject: focus/reset-desktops/rename/scale/pos for the current
-# single-monitor model, plus the Phase 5 deferred-error rows.
+# monitor subject: focus/desktop-ring mutation/rename/scale/pos for the
+# current single-monitor model, plus remaining Phase 5 deferred-error rows.
 
-EXPECT_FAIL_CONTAINS="adding desktops requires"
-expect_fail "monitor -a" "$SHALEC_BIN" monitor -a web
+"$SHALEC_BIN" monitor -a web chat || fail "monitor -a web chat failed"
+out=$("$SHALEC_BIN" query -D)
+[ "$out" = "phase3
+web
+chat" ] || fail "query -D after monitor -a expected phase3/web/chat, got '$out'"
+
 EXPECT_FAIL_CONTAINS="reordering desktops requires"
 expect_fail "monitor -o" "$SHALEC_BIN" monitor -o web
 EXPECT_FAIL_CONTAINS="monitor swap requires"

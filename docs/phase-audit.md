@@ -508,6 +508,9 @@ Implemented early:
 - IPC execution paths for current node/desktop/monitor/query behavior now
   act through the focused graph objects and graph iteration while retaining
   the existing Phase 5 deferred errors for real multi-monitor operations.
+- `monitor -a` adds empty desktops to the focused monitor's desktop ring;
+  `monitor -d` renames/adds/removes empty desktops to match the requested
+  ring. Contract coverage asserts `query -D` observes the expanded ring.
 - Some monitor command parsing/execution exists for output mode, scale, and
   position on the first output.
 - Rule storage exists.

@@ -433,7 +433,6 @@ static struct shale_output *first_output(struct shale_server *server) {
 static struct ipc_response exec_monitor(struct shale_server *server,
 		const struct ipc_monitor_command *cmd) {
 	struct shale_monitor *m = shale_focused_monitor(server);
-	struct shale_desktop *d = shale_focused_desktop(server);
 	for (int i = 0; i < cmd->action_count; i++) {
 		const struct ipc_monitor_action *act = &cmd->actions[i];
 		switch (act->kind) {
@@ -443,10 +442,19 @@ static struct ipc_response exec_monitor(struct shale_server *server,
 			}
 			break;
 		case MACT_RESET_DESKTOPS:
-			snprintf(d->name, sizeof(d->name), "%s", act->names[0]);
+			{
+				char err[256];
+				if (!shale_monitor_reset_desktops(server, m, act->names,
+						act->name_count, err, sizeof(err))) {
+					return resp_err("%s", err);
+				}
+			}
 			break;
 		case MACT_ADD_DESKTOPS:
-			return resp_err("adding desktops requires multi-desktop support (Phase 5)");
+			for (int j = 0; j < act->name_count; j++) {
+				shale_monitor_add_desktop(server, m, act->names[j]);
+			}
+			break;
 		case MACT_REORDER_DESKTOPS:
 			return resp_err("reordering desktops requires multi-desktop support (Phase 5)");
 		case MACT_SWAP:
