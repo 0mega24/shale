@@ -109,13 +109,22 @@ Missing or unverified:
 
 Implemented and verified this session:
 - Visual preselection feedback: a `presel_feedback_color`-filled
-  `wlr_scene_rect` overlay tracks the focused node's presel direction/ratio
-  and is destroyed on cancel/consume (`shale_presel_update`/
-  `shale_presel_free` in `src/tree.c`). Manual nested-Xephyr evidence in
-  `docs/manual-qa.md`.
+  `wlr_scene_rect` overlay tracks the focused node's presel direction/ratio,
+  and the default `presel_feedback_mode=retile` temporarily inserts a
+  receptacle so the live BSP layout previews the pending split. The
+  `presel_feedback_mode=overlay` config value keeps the old overlay-only
+  behavior for comparison. The feedback is destroyed on cancel/consume
+  (`shale_presel_update`/`shale_presel_free` in `src/tree.c`). Unit coverage
+  exists in `test_presel_live_retile` and
+  `test_presel_overlay_mode_skips_retile`; manual nested-Xephyr evidence is
+  in `docs/manual-qa.md`.
 - Border rendering and tiled multi-window layout with real clients: manual
   nested-Xephyr smoke with three `alacritty` clients, screenshot evidence
   in `docs/manual-qa.md`.
+- `test/tty_smoke.sh --demo` now drives a manual DRM sequence for tiled
+  windows, live presel feedback, and scratchpad spawn/hide/reshow. The demo
+  exposed that scratchpad windows currently lack borders; keep this as a
+  rendering gap, not completed scratchpad QA.
 - Fixed a real bug found while producing that evidence:
   `insert_node_into_tree` read the leaf's tree position after already
   reparenting it, corrupting the grandparent's child pointer and hanging

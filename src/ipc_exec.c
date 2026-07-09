@@ -223,7 +223,7 @@ static struct ipc_response exec_node(struct shale_server *server,
 		case NACT_PRESEL_DIR:
 			if (target == NULL) return resp_err("no matching node");
 			if (act->ivalue == 1) {
-				shale_presel_free(target);
+				shale_presel_free(server, target);
 			} else {
 				if (target->presel == NULL) {
 					target->presel = calloc(1, sizeof(*target->presel));

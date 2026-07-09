@@ -99,13 +99,21 @@ Phase 2 manual smoke:
 - Visual preselection feedback: **pass**. `shalec node -i <dir>` and
   `shalec node --presel-ratio <r>` render an opaque `presel_feedback_color`
   outline plus a translucent fill of the same color (alpha from
-  `presel_feedback_fill_alpha`, default 0.35) over the correct fraction of
+  `presel_feedback_fill_alpha`, default 0.12) over the correct fraction of
   the focused node's rectangle, matching bspwm's outline+fill presel style.
   Verified for `south`/0.3 and `west`/0.4 in 2- and 3-window nested
   sessions; a cropped screenshot confirmed the opaque border strip and the
-  translucent fill (terminal text visible faintly through it). The overlay
-  is destroyed when preselection is cancelled or consumed by a new window.
+  translucent fill (terminal text visible faintly through it). The default
+  `presel_feedback_mode=retile` inserts an ephemeral receptacle so the tree
+  retiles live while preselection is active; `presel_feedback_mode=overlay`
+  keeps the old overlay-only behavior for comparison. The feedback is
+  destroyed when preselection is cancelled or consumed by a new window.
   Implemented in `shale_presel_update`/`shale_presel_free` in `src/tree.c`.
+- Scratchpad smoke note: `test/tty_smoke.sh --demo` now exercises spawn,
+  hide, and reshow after opening three tiled windows and setting a presel.
+  Scratchpad windows currently appear without a border in this demo; treat
+  that as an observed rendering gap to investigate before scratchpad
+  promotion/manual QA is considered complete.
 - Longer stability session: **not run**. Start with a 30-minute tiled session
   once nested smoke passes, then replace with the multi-hour Phase 2 exit
   evidence before marking Phase 2 complete.

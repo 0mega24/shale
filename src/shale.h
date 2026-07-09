@@ -72,6 +72,9 @@ enum shale_desktop_layout {
 struct shale_presel {
 	double split_ratio;
 	enum shale_dir split_dir;
+	enum shale_dir applied_dir;
+	double applied_ratio;
+	struct shale_node *receptacle; /* ephemeral node splitting the tree for live retile */
 	struct wlr_scene_rect *fill;
 	struct wlr_scene_rect *border[4]; /* north, south, west, east */
 };
@@ -408,7 +411,7 @@ struct shale_node *shale_history_last_node(struct shale_node *exclude);
 void shale_history_for_each(void (*fn)(struct shale_node *n, void *data), void *data);
 void shale_border_update(struct shale_toplevel *toplevel, bool focused);
 void shale_presel_update(struct shale_server *server, struct shale_node *n);
-void shale_presel_free(struct shale_node *n);
+void shale_presel_free(struct shale_server *server, struct shale_node *n);
 
 /* scratchpad.c */
 void shale_scratchpad_init(struct shale_server *server);

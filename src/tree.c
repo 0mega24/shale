@@ -1,4 +1,5 @@
 #include <stdlib.h>
+#include <string.h>
 #include <wlr/types/wlr_scene.h>
 #include <wlr/types/wlr_xdg_shell.h>
 
@@ -224,7 +225,7 @@ static void unlink_from_tree(struct shale_server *server, struct shale_node *n) 
 		d->root = b;
 	}
 
-	shale_presel_free(p);
+	shale_presel_free(server, p);
 	free(p);
 
 	if (d->focus == n) {
@@ -278,7 +279,7 @@ static void insert_node_into_tree(struct shale_server *server, struct shale_node
 				c->second_child = n;
 				break;
 			}
-			shale_presel_free(f);
+			shale_presel_free(server, f);
 		} else {
 			c->split_type = f->rectangle.width >= f->rectangle.height ?
 				TYPE_VERTICAL : TYPE_HORIZONTAL;
@@ -302,6 +303,21 @@ static void insert_node_into_tree(struct shale_server *server, struct shale_node
 }
 
 void shale_tree_insert_toplevel(struct shale_server *server, struct shale_toplevel *toplevel) {
+	struct shale_desktop *d = &server->desktop;
+	struct shale_node *f = d->focus;
+
+	if (f != NULL && f->presel != NULL && f->presel->receptacle != NULL) {
+		struct shale_node *ghost = f->presel->receptacle;
+		f->presel->receptacle = NULL;
+		shale_presel_free(server, f);
+
+		ghost->client = toplevel;
+		toplevel->node = ghost;
+		d->focus = ghost;
+		shale_tree_relayout(server);
+		return;
+	}
+
 	struct shale_node *n = make_node(server);
 	n->client = toplevel;
 	toplevel->node = n;
@@ -317,7 +333,7 @@ void shale_tree_remove_toplevel(struct shale_server *server, struct shale_toplev
 	unlink_from_tree(server, n);
 	shale_history_remove(n);
 
-	shale_presel_free(n);
+	shale_presel_free(server, n);
 	free(n);
 	toplevel->node = NULL;
 
@@ -627,29 +643,128 @@ void shale_border_update(struct shale_toplevel *toplevel, bool focused) {
 	}
 }
 
+/*
+ * These two only recompute geometry (shale_apply_layout), never the full
+ * shale_tree_relayout: relayout walks every leaf's borders and re-enters
+ * shale_presel_update for any leaf that still carries a presel, which would
+ * observe the tree mid-mutation and race this same split/collapse again.
+ * shale_presel_update runs one real relayout itself once the tree is back in
+ * a consistent state.
+ */
+static void presel_collapse_receptacle(struct shale_server *server, struct shale_node *target) {
+	struct shale_presel *p = target->presel;
+	if (p == NULL || p->receptacle == NULL) {
+		return;
+	}
+	struct shale_node *ghost = p->receptacle;
+	p->receptacle = NULL;
+	unlink_from_tree(server, ghost);
+	free(ghost);
+	if (server->desktop.root != NULL) {
+		shale_apply_layout(server, server->desktop.root, server->layout_box);
+	}
+}
+
+static void presel_split_receptacle(struct shale_server *server, struct shale_node *target) {
+	struct shale_presel *p = target->presel;
+	struct shale_node *ghost = make_node(server);
+	struct shale_node *c = make_node(server);
+	struct shale_node *par = target->parent;
+	bool target_was_first = shale_is_first_child(target);
+
+	ghost->parent = c;
+	target->parent = c;
+	c->parent = par;
+	c->split_ratio = p->split_ratio;
+
+	switch (p->split_dir) {
+	case DIR_WEST:
+		c->split_type = TYPE_VERTICAL;
+		c->first_child = ghost;
+		c->second_child = target;
+		break;
+	case DIR_EAST:
+		c->split_type = TYPE_VERTICAL;
+		c->first_child = target;
+		c->second_child = ghost;
+		break;
+	case DIR_NORTH:
+		c->split_type = TYPE_HORIZONTAL;
+		c->first_child = ghost;
+		c->second_child = target;
+		break;
+	case DIR_SOUTH:
+	default:
+		c->split_type = TYPE_HORIZONTAL;
+		c->first_child = target;
+		c->second_child = ghost;
+		break;
+	}
+
+	if (par != NULL) {
+		if (target_was_first) {
+			par->first_child = c;
+		} else {
+			par->second_child = c;
+		}
+	} else {
+		server->desktop.root = c;
+	}
+
+	p->receptacle = ghost;
+	p->applied_dir = p->split_dir;
+	p->applied_ratio = p->split_ratio;
+	shale_apply_layout(server, server->desktop.root, server->layout_box);
+}
+
 void shale_presel_update(struct shale_server *server, struct shale_node *n) {
 	if (n == NULL || n->presel == NULL) {
 		return;
 	}
 	struct shale_presel *p = n->presel;
-	struct wlr_box r = n->rectangle;
-	struct wlr_box pr = r;
-	switch (p->split_dir) {
-	case DIR_NORTH:
-		pr.height = (int)(r.height * p->split_ratio);
-		break;
-	case DIR_SOUTH:
-		pr.height = (int)(r.height * p->split_ratio);
-		pr.y = r.y + r.height - pr.height;
-		break;
-	case DIR_WEST:
-		pr.width = (int)(r.width * p->split_ratio);
-		break;
-	case DIR_EAST:
-	default:
-		pr.width = (int)(r.width * p->split_ratio);
-		pr.x = r.x + r.width - pr.width;
-		break;
+	const char *mode = shale_config_get(server, "presel_feedback_mode");
+	bool retile = mode == NULL || strcmp(mode, "overlay") != 0;
+	bool changed = false;
+	struct wlr_box pr;
+
+	if (retile) {
+		if (p->receptacle == NULL) {
+			presel_split_receptacle(server, n);
+			changed = true;
+		} else if (p->applied_dir != p->split_dir) {
+			presel_collapse_receptacle(server, n);
+			presel_split_receptacle(server, n);
+			changed = true;
+		} else if (p->applied_ratio != p->split_ratio) {
+			p->receptacle->parent->split_ratio = p->split_ratio;
+			p->applied_ratio = p->split_ratio;
+			if (server->desktop.root != NULL) {
+				shale_apply_layout(server, server->desktop.root, server->layout_box);
+			}
+			changed = true;
+		}
+		pr = p->receptacle->rectangle;
+	} else {
+		presel_collapse_receptacle(server, n);
+		struct wlr_box r = n->rectangle;
+		pr = r;
+		switch (p->split_dir) {
+		case DIR_NORTH:
+			pr.height = (int)(r.height * p->split_ratio);
+			break;
+		case DIR_SOUTH:
+			pr.height = (int)(r.height * p->split_ratio);
+			pr.y = r.y + r.height - pr.height;
+			break;
+		case DIR_WEST:
+			pr.width = (int)(r.width * p->split_ratio);
+			break;
+		case DIR_EAST:
+		default:
+			pr.width = (int)(r.width * p->split_ratio);
+			pr.x = r.x + r.width - pr.width;
+			break;
+		}
 	}
 
 	int w = pr.width > 0 ? pr.width : 1;
@@ -658,8 +773,13 @@ void shale_presel_update(struct shale_server *server, struct shale_node *n) {
 	float outline_color[4];
 	shale_config_get_color(server, "presel_feedback_color", outline_color);
 	double fill_alpha = shale_config_get_double(server, "presel_feedback_fill_alpha", 0.35);
-	float fill_color[4] = {outline_color[0], outline_color[1], outline_color[2],
-		(float)fill_alpha};
+	/* wlr_scene_rect colors feed a premultiplied-alpha render pass. */
+	float fill_color[4] = {
+		outline_color[0] * (float)fill_alpha,
+		outline_color[1] * (float)fill_alpha,
+		outline_color[2] * (float)fill_alpha,
+		(float)fill_alpha,
+	};
 
 	int bw = shale_config_get_int(server, "border_width", BORDER_WIDTH);
 	if (bw <= 0) {
@@ -705,12 +825,17 @@ void shale_presel_update(struct shale_server *server, struct shale_node *n) {
 	for (int i = 0; i < 4; i++) {
 		wlr_scene_node_raise_to_top(&p->border[i]->node);
 	}
+
+	if (changed) {
+		shale_tree_relayout(server);
+	}
 }
 
-void shale_presel_free(struct shale_node *n) {
+void shale_presel_free(struct shale_server *server, struct shale_node *n) {
 	if (n == NULL || n->presel == NULL) {
 		return;
 	}
+	presel_collapse_receptacle(server, n);
 	if (n->presel->fill != NULL) {
 		wlr_scene_node_destroy(&n->presel->fill->node);
 	}
@@ -721,4 +846,5 @@ void shale_presel_free(struct shale_node *n) {
 	}
 	free(n->presel);
 	n->presel = NULL;
+	shale_tree_relayout(server);
 }

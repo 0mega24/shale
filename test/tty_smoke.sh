@@ -4,20 +4,27 @@ set -u
 RENDERER=${WLR_RENDERER:-gles2}
 STARTUP="env -u DISPLAY WINIT_UNIX_BACKEND=wayland alacritty"
 BUILD_ONLY=0
-RUN_TIMEOUT=15
+RUN_TIMEOUT=120
 
 usage() {
 	cat <<EOF
-usage: $0 [--pixman] [--no-build] [--timeout SECONDS|--no-timeout] [--] [STARTUP_COMMAND...]
+usage: $0 [--pixman] [--demo] [--no-build] [--timeout SECONDS|--no-timeout] [--] [STARTUP_COMMAND...]
 
 Launch shale from a real TTY using wlroots' DRM backend.
 The run auto-exits after 120 seconds by default. Emergency quit bindings:
   Ctrl+Alt+BackSpace
   Ctrl+Alt+Escape
 
+--demo replaces the startup command with test/tty_smoke_demo.sh, which opens
+three tiled windows, presels a split (so the live retile/overlay is visible
+on the real renderer), and exercises the scratchpad (spawn, hide, reshow),
+then leaves everything up for visual inspection until the timeout.
+
 Examples:
   $0
   $0 --pixman
+  $0 --demo
+  $0 --demo --timeout 60
   $0 --timeout 25
   $0 --no-timeout
   $0 -- foot
@@ -35,6 +42,10 @@ while [ "$#" -gt 0 ]; do
 	case "$1" in
 		--pixman)
 			RENDERER=pixman
+			shift
+			;;
+		--demo)
+			STARTUP="sh ./test/tty_smoke_demo.sh"
 			shift
 			;;
 		--no-build)

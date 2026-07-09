@@ -188,6 +188,77 @@ static void test_receptacle_insertion(void) {
 	CHECK(leaves == 2);
 }
 
+static void test_presel_live_retile(void) {
+	struct shale_server server;
+	setup_server(&server, 200, 100);
+	server.scene = wlr_scene_create();
+
+	shale_tree_insert_receptacle(&server);
+	struct shale_node *a = server.desktop.root;
+	shale_tree_insert_receptacle(&server);
+	struct shale_node *outer = server.desktop.root;
+	struct shale_node *b = shale_brother_tree(a);
+	int a_width_before = a->rectangle.width;
+	int b_width_before = b->rectangle.width;
+
+	a->presel = calloc(1, sizeof(*a->presel));
+	a->presel->split_dir = DIR_EAST;
+	a->presel->split_ratio = 0.5;
+	shale_presel_update(&server, a);
+
+	CHECK(a->presel->receptacle != NULL);
+	CHECK(a->parent->first_child == a);
+	CHECK(a->parent->second_child == a->presel->receptacle);
+	CHECK(a->rectangle.width < a_width_before);
+	CHECK(a->presel->receptacle->rectangle.width > 0);
+	CHECK(b->rectangle.width == b_width_before);
+	CHECK(server.desktop.root == outer);
+
+	a->presel->split_dir = DIR_WEST;
+	shale_presel_update(&server, a);
+	CHECK(a->presel->receptacle != NULL);
+	CHECK(a->parent->first_child == a->presel->receptacle);
+	CHECK(a->parent->second_child == a);
+	CHECK(a->parent->parent == outer);
+
+	struct shale_node *second_ghost = a->presel->receptacle;
+	a->presel->split_ratio = 0.75;
+	shale_presel_update(&server, a);
+	CHECK(a->presel->receptacle == second_ghost);
+	CHECK(a->presel->receptacle->parent->split_ratio == 0.75);
+
+	shale_presel_free(&server, a);
+	CHECK(a->presel == NULL);
+	CHECK(a->rectangle.width == a_width_before);
+	CHECK(a->parent == outer);
+}
+
+static void test_presel_overlay_mode_skips_retile(void) {
+	struct shale_server server;
+	setup_server(&server, 200, 100);
+	server.scene = wlr_scene_create();
+	shale_config_set(&server, "presel_feedback_mode", "overlay");
+
+	shale_tree_insert_receptacle(&server);
+	struct shale_node *a = server.desktop.root;
+	shale_tree_insert_receptacle(&server);
+	struct shale_node *outer = server.desktop.root;
+	int a_width_before = a->rectangle.width;
+
+	a->presel = calloc(1, sizeof(*a->presel));
+	a->presel->split_dir = DIR_EAST;
+	a->presel->split_ratio = 0.5;
+	shale_presel_update(&server, a);
+
+	CHECK(a->presel->receptacle == NULL);
+	CHECK(a->rectangle.width == a_width_before);
+	CHECK(a->parent == outer);
+	CHECK(shale_is_leaf(a));
+
+	shale_presel_free(&server, a);
+	CHECK(a->presel == NULL);
+}
+
 int main(void) {
 	test_leaf_order();
 	test_rotate_and_flip();
@@ -197,6 +268,8 @@ int main(void) {
 	test_preselection_insertion();
 	test_third_insert_keeps_grandparent_intact();
 	test_receptacle_insertion();
+	test_presel_live_retile();
+	test_presel_overlay_mode_skips_retile();
 
 	if (failures > 0) {
 		fprintf(stderr, "%d failure(s)\n", failures);
