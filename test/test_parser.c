@@ -135,6 +135,19 @@ static void test_desktop_layout(void) {
 	CHECK(strcmp(cmd.u.desktop.actions[0].str, "monocle") == 0);
 }
 
+static void test_desktop_layout_cycle(void) {
+	char *argv[] = {"desktop", "-l", "next"};
+	struct ipc_command cmd;
+	CHECK(parse(argv, 3, &cmd));
+	CHECK(cmd.u.desktop.actions[0].kind == DACT_LAYOUT);
+	CHECK(strcmp(cmd.u.desktop.actions[0].str, "next") == 0);
+
+	char *argv2[] = {"desktop", "-l", "prev"};
+	struct ipc_command cmd2;
+	CHECK(parse(argv2, 3, &cmd2));
+	CHECK(strcmp(cmd2.u.desktop.actions[0].str, "prev") == 0);
+}
+
 static void test_desktop_add_void(void) {
 	char *argv[] = {"desktop", "--add-void", "focused"};
 	struct ipc_command cmd;
@@ -341,6 +354,7 @@ int main(void) {
 	test_node_multi_action();
 	test_node_presel_dir_and_insert_receptacle_flags();
 	test_desktop_layout();
+	test_desktop_layout_cycle();
 	test_desktop_add_void();
 	test_desktop_invalid_layout();
 	test_monitor_pos_and_mode();

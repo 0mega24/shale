@@ -365,19 +365,30 @@ static struct ipc_response exec_desktop(struct shale_server *server,
 			return resp_err("moving desktops between monitors requires multi-monitor support (Phase 5)");
 		case DACT_SWAP:
 			return resp_err("desktop swap requires multi-desktop support (Phase 5)");
-		case DACT_LAYOUT:
-			server->desktop.layout = strcmp(act->str, "monocle") == 0 ?
-				DESKTOP_MONOCLE : DESKTOP_TILED;
+		case DACT_LAYOUT: {
+			bool cycle = strcmp(act->str, "next") == 0 || strcmp(act->str, "prev") == 0;
+			if (cycle) {
+				/* Only two layouts exist right now, so next/prev are
+				 * equivalent; both are accepted for grammar fidelity with
+				 * real bspwm's `desktop -l next|prev`. */
+				server->desktop.layout = server->desktop.layout == DESKTOP_TILED ?
+					DESKTOP_MONOCLE : DESKTOP_TILED;
+			} else {
+				server->desktop.layout = strcmp(act->str, "monocle") == 0 ?
+					DESKTOP_MONOCLE : DESKTOP_TILED;
+			}
 			shale_tree_relayout(server);
 			{
 				struct shale_event e = {0};
 				e.type = EVENT_DESKTOP_LAYOUT;
 				e.monitor_id = server->monitor.id;
 				e.desktop_id = server->desktop.id;
-				snprintf(e.str_val, sizeof(e.str_val), "%s", act->str);
+				snprintf(e.str_val, sizeof(e.str_val), "%s",
+					server->desktop.layout == DESKTOP_MONOCLE ? "monocle" : "tiled");
 				shale_ipc_emit(server, &e);
 			}
 			break;
+		}
 		case DACT_RENAME:
 			snprintf(server->desktop.name, sizeof(server->desktop.name), "%s", act->str);
 			break;

@@ -114,7 +114,7 @@ Selectors combine: `shalec node biggest.local.floating -f` is valid.
 | `-a`, `--activate` | `[SEL]` | activate without changing focus history |
 | `-m`, `--to-monitor` | `MONITOR_SEL` | move the desktop (and its tree) to a monitor |
 | `-s`, `--swap` | `SEL` | swap two desktops, trees included |
-| `-l`, `--layout` | `tiled\|monocle` | set the desktop's layout mode |
+| `-l`, `--layout` | `tiled\|monocle\|next\|prev` | set the desktop's layout mode, or cycle it |
 | `-n`, `--rename` | `NAME` | rename the desktop |
 | `-r`, `--remove` | | remove the desktop if it's empty |
 | `-R`, `--reset` | | reset the desktop's tree to a single empty leaf |

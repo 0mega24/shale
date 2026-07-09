@@ -9,6 +9,34 @@ out=$("$SHALEC_BIN" query -D)
 "$SHALEC_BIN" desktop -f phase3 || fail "desktop -f phase3 failed"
 "$SHALEC_BIN" desktop -a phase3 || fail "desktop -a phase3 failed"
 
+# query -T's tree JSON has no desktop-layout field (only per-container
+# split info), so cycle assertions have to come from the desktop_layout
+# event instead, the same way node.sh observes presel via subscribe.
+>"$SUB_OUT"
+"$SHALEC_BIN" subscribe desktop_layout --json >"$SUB_OUT" 2>&1 &
+SUB_PID=$!
+sleep 0.3
+"$SHALEC_BIN" desktop -l monocle || fail "desktop -l monocle failed"
+sleep 0.2
+"$SHALEC_BIN" desktop -l next || fail "desktop -l next failed"
+sleep 0.2
+"$SHALEC_BIN" desktop -l prev || fail "desktop -l prev failed"
+sleep 0.2
+kill "$SUB_PID" 2>/dev/null
+SUB_PID=""
+lines=$(grep -c '"event":"desktop_layout"' "$SUB_OUT")
+[ "$lines" -eq 3 ] || {
+	fail "expected 3 desktop_layout events (monocle, next, prev), got $lines"
+	cat "$SUB_OUT" >&2
+}
+sed -n '1p' "$SUB_OUT" | grep -q '"layout":"monocle"' \
+	|| fail "desktop -l monocle expected layout=monocle in first desktop_layout event"
+sed -n '2p' "$SUB_OUT" | grep -q '"layout":"tiled"' \
+	|| fail "desktop -l next from monocle expected layout=tiled in second desktop_layout event"
+sed -n '3p' "$SUB_OUT" | grep -q '"layout":"monocle"' \
+	|| fail "desktop -l prev from tiled expected layout=monocle in third desktop_layout event"
+"$SHALEC_BIN" desktop -l tiled || fail "desktop -l tiled (restore) failed"
+
 "$SHALEC_BIN" desktop -R || fail "desktop -R on empty desktop failed"
 out=$("$SHALEC_BIN" query -T)
 case "$out" in

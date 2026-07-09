@@ -366,8 +366,9 @@ static bool parse_desktop(int argc, char **argv, struct ipc_desktop_command *out
 			i++;
 		} else if (flag_is(a, "-l", "--layout")) {
 			i++;
-			if (i >= argc) { snprintf(err, errlen, "-l requires tiled|monocle"); return false; }
-			if (strcmp(argv[i], "tiled") != 0 && strcmp(argv[i], "monocle") != 0) {
+			if (i >= argc) { snprintf(err, errlen, "-l requires tiled|monocle|next|prev"); return false; }
+			if (strcmp(argv[i], "tiled") != 0 && strcmp(argv[i], "monocle") != 0 &&
+					strcmp(argv[i], "next") != 0 && strcmp(argv[i], "prev") != 0) {
 				snprintf(err, errlen, "invalid layout '%s'", argv[i]);
 				return false;
 			}
