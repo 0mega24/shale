@@ -348,7 +348,6 @@ bool shale_tree_detach_toplevel(struct shale_server *server, struct shale_toplev
 
 	n->saved_geometry = n->rectangle;
 	unlink_from_tree(server, n);
-	shale_history_remove(n);
 	n->parent = NULL;
 	n->first_child = NULL;
 	n->second_child = NULL;

@@ -236,6 +236,26 @@ static void test_detach_and_reattach_receptacle(void) {
 	CHECK(server.desktop.focus == b);
 }
 
+static void test_detach_toplevel_keeps_history_entry(void) {
+	struct shale_server server;
+	setup_server(&server, 200, 100);
+
+	shale_tree_insert_receptacle(&server);
+	struct shale_node *a = server.desktop.root;
+	shale_tree_insert_receptacle(&server);
+	struct shale_node *b = server.desktop.focus;
+	struct shale_toplevel fake = {.node = b};
+
+	shale_history_add(a);
+	shale_history_add(b);
+
+	CHECK(shale_tree_detach_toplevel(&server, &fake));
+	CHECK(shale_history_last_node(a) == b);
+
+	shale_history_remove(a);
+	shale_history_remove(b);
+}
+
 static void test_monocle_layout_receptacles(void) {
 	struct shale_server server;
 	setup_server(&server, 200, 100);
@@ -340,6 +360,7 @@ int main(void) {
 	test_receptacle_insertion();
 	test_remove_uses_focus_history();
 	test_detach_and_reattach_receptacle();
+	test_detach_toplevel_keeps_history_entry();
 	test_monocle_layout_receptacles();
 	test_presel_live_retile();
 	test_presel_overlay_mode_skips_retile();
