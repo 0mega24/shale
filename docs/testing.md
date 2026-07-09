@@ -53,6 +53,21 @@ behavior, hotkey dispatch.
 
 Runs on every commit, part of CI, expected to take under a minute.
 
+### Memory baseline
+
+Before adding long-lived Phase 5 state, capture a headless compositor memory
+baseline with:
+
+```
+test/memory_baseline.sh --renderer pixman
+test/memory_baseline.sh --renderer gles2
+```
+
+Compare PSS first. RSS includes shared renderer and driver mappings, so a
+GLES run can look large even when Shale's private heap is small. The Pixman
+run is the software-renderer baseline; the GLES run captures the Mesa/driver
+stack cost that appears in real sessions.
+
 ## Layer 3 — render & effects verification
 
 Scope: the Phase 6 effects pipeline, where correctness is partly visual.

@@ -504,6 +504,18 @@ Implemented early:
 - Rule storage exists.
 - Scratchpad core exists outside the BSP tree.
 - Receptacle insertion exists.
+- `test/memory_baseline.sh` records headless Pixman/GLES RSS, PSS, private
+  memory, and mapped-file attribution before more Phase 5 state is added.
+
+Memory baseline on this host, captured with `test/memory_baseline.sh
+--seconds 5` on 2026-07-09:
+- Headless Pixman: RSS 11,800 kB, PSS 6,466 kB, private dirty 4,528 kB.
+  The largest mapping is the 1280x720 wlroots shm output buffer
+  (`/dev/shm/wlroots-*`, 3,600 kB).
+- Headless GLES2/Mesa iris: RSS 91,016 kB, PSS 23,744 kB, private dirty
+  14,640 kB. The largest RSS mappings are Mesa/Gallium (41,816 kB) and
+  LLVM (23,932 kB); Shale's own heap is 8,076 kB. Treat PSS/private memory
+  as the useful regression signal, not raw RSS.
 
 Missing:
 - Real monitor list with focus order.
@@ -527,6 +539,8 @@ Assumptions to resolve:
   project plan.
 
 Remediation:
+- Use the recorded PSS/private-memory baseline as the comparison point for
+  Phase 5 regressions.
 - Design and land the real monitor/desktop graph before expanding command
   execution further.
 - Port rule matching behavior from bspwm after confirming branch/source with
