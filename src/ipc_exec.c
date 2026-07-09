@@ -414,8 +414,16 @@ static struct ipc_response exec_desktop(struct shale_server *server,
 		case DACT_RENAME:
 			snprintf(d->name, sizeof(d->name), "%s", act->str);
 			break;
-		case DACT_REMOVE:
-			return resp_err("desktop removal requires multi-desktop support (Phase 5)");
+		case DACT_REMOVE: {
+			struct shale_desktop *target = ipc_selector_resolve_desktop_ptr(server, &cmd->target);
+			char err[256];
+			if (!shale_desktop_remove(server, target, err, sizeof(err))) {
+				return resp_err("%s", err);
+			}
+			m = shale_focused_monitor(server);
+			d = shale_focused_desktop(server);
+			break;
+		}
 		case DACT_RESET:
 			if (d->root != NULL) {
 				return resp_err("desktop is not empty, cannot reset");

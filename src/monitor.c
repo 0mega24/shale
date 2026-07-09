@@ -140,3 +140,42 @@ bool shale_desktop_focus(struct shale_server *server, struct shale_desktop *d) {
 	shale_tree_relayout(server);
 	return true;
 }
+
+bool shale_desktop_remove(struct shale_server *server, struct shale_desktop *d,
+		char *err, size_t errlen) {
+	if (d == NULL || d->monitor == NULL) {
+		snprintf(err, errlen, "no such desktop");
+		return false;
+	}
+	struct shale_monitor *m = d->monitor;
+	if (d == &server->desktop) {
+		snprintf(err, errlen, "cannot remove initial desktop yet");
+		return false;
+	}
+	if (d->root != NULL) {
+		snprintf(err, errlen, "desktop '%s' is not empty, cannot remove",
+			d->name[0] != '\0' ? d->name : "0");
+		return false;
+	}
+	if (d->prev == NULL && d->next == NULL) {
+		snprintf(err, errlen, "cannot remove the only desktop");
+		return false;
+	}
+	if (m->desk == d) {
+		m->desk = d->prev != NULL ? d->prev : d->next;
+	}
+	if (d->prev != NULL) {
+		d->prev->next = d->next;
+	} else {
+		m->desk_head = d->next;
+	}
+	if (d->next != NULL) {
+		d->next->prev = d->prev;
+	} else {
+		m->desk_tail = d->prev;
+	}
+	free(d);
+	server->mon = m;
+	shale_tree_relayout(server);
+	return true;
+}

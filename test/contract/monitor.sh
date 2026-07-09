@@ -9,6 +9,10 @@ chat" ] || fail "query -D after monitor -a expected phase3/web/chat, got '$out'"
 "$SHALEC_BIN" desktop -f web || fail "desktop -f web after monitor -a failed"
 out=$("$SHALEC_BIN" query -T)
 [ "$out" = "null" ] || fail "query -T on empty focused desktop web expected null, got '$out'"
+"$SHALEC_BIN" desktop -r || fail "desktop -r on empty focused desktop web failed"
+out=$("$SHALEC_BIN" query -D)
+[ "$out" = "phase3
+chat" ] || fail "query -D after removing web expected phase3/chat, got '$out'"
 "$SHALEC_BIN" desktop -f phase3 || fail "desktop -f phase3 restore failed"
 
 EXPECT_FAIL_CONTAINS="reordering desktops requires"

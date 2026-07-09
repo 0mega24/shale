@@ -514,6 +514,9 @@ Implemented early:
 - `desktop -f`/`desktop -a` can focus desktops in the current monitor ring;
   contract coverage focuses an empty desktop added by `monitor -a`, verifies
   `query -T` switches to that empty tree, then restores the original desktop.
+- `desktop -r` removes empty dynamically-added desktops. Removing the
+  singleton bootstrap desktop is still an explicit tested error until the
+  initial desktop is no longer embedded in `shale_server`.
 - Some monitor command parsing/execution exists for output mode, scale, and
   position on the first output.
 - Rule storage exists.
