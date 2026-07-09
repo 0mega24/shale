@@ -109,6 +109,12 @@ one full working day before considering the phase's manual QA complete.
 This is the cheapest way to catch state leaks, focus-history bugs, and
 memory growth that scripted tests don't reach.
 
+For Phase 4's real `sxhkdrc` soak, run `test/phase4_bspc_path.sh` first
+and prepend the printed wrapper directory to the `PATH` inherited by
+`shale` and `shale-hkd`. The real config still invokes `bspc`; a shell
+alias is not inherited by `sh -c` hotkey replay, so `bspc` must be a real
+wrapper or symlink that resolves to `shalec` on `$PATH`.
+
 ## CI
 
 - The initial CI target is GitHub Actions. The default `ci` workflow uses an

@@ -458,7 +458,9 @@ options, in order of robustness:
    prepends a dedicated directory containing a `bspc` -> `shalec`
    symlink. Every `sh -c` fork `shale-hkd` makes inherits that PATH,
    independent of what the user's interactive login shell's `$PATH`
-   looks like.
+   looks like. `test/phase4_bspc_path.sh` creates a repo-local wrapper
+   directory for exactly this setup and prints the `export PATH=...`
+   command to put in that launcher.
 2. (Works today, more fragile) `ln -sf "$(command -v shalec)"
    ~/.cargo/bin/bspc` -- functional right now since `~/.cargo/bin` is
    first in this account's `$PATH`, but incidental (a rustup-owned

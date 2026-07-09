@@ -367,6 +367,9 @@ than bolting it on later.
 Wherever bspc has a subject/verb, `shalec` uses the identical grammar and
 output. Extensions are additive: new subjects (`wm --bind`), new namespaced
 config keys (`blur.*`, `corner.*`, `shadow.*`, `animation.*`), and new rule
-options. A script written for `bspc` should work against `shalec` with
-nothing more than `alias bspc=shalec` for anything that doesn't touch a
-shale-only feature.
+options. A script written for `bspc` should work against `shalec` when
+`bspc` resolves to `shalec` on `$PATH` for anything that doesn't touch a
+shale-only feature. A shell alias is not enough for hotkey replay:
+`shale-hkd` runs configured commands through `sh -c`, and those child
+shells do not inherit interactive aliases. Use a real `bspc` wrapper or
+symlink in a directory prepended to the `PATH` inherited by `shale-hkd`.
