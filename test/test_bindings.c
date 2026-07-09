@@ -131,6 +131,26 @@ static void test_single_chord_fires(void) {
 	teardown_server(&server);
 }
 
+static void test_lock_modifiers_ignored(void) {
+	struct shale_server server;
+	setup_server(&server);
+	char err[256];
+	char *argv[4];
+	touch_argv(argv, "locked_mods");
+	CHECK(shale_bindings_add(&server, "super+q", argv, 3, err, sizeof(err)));
+
+	bool replay = true;
+	bool handled = shale_bindings_handle_key(&server,
+		WLR_MODIFIER_LOGO | WLR_MODIFIER_CAPS | WLR_MODIFIER_MOD2,
+		xkb_keysym_from_name("q", XKB_KEYSYM_CASE_INSENSITIVE), false, &replay);
+	CHECK(handled);
+	CHECK(!replay);
+	CHECK(wait_for_marker("locked_mods", 1000));
+	CHECK(server.hkd.depth == 0);
+
+	teardown_server(&server);
+}
+
 static void test_unrelated_key_not_handled(void) {
 	struct shale_server server;
 	setup_server(&server);
@@ -284,6 +304,7 @@ int main(void) {
 	test_combo_parse_forms();
 	test_list_and_remove();
 	test_single_chord_fires();
+	test_lock_modifiers_ignored();
 	test_unrelated_key_not_handled();
 	test_one_shot_chain();
 	test_one_shot_chain_abort_and_retry();

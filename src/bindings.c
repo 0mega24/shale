@@ -138,7 +138,9 @@ static bool chord_matches(const struct shale_chord *c, uint32_t modifiers,
 	if (c->keysym != keysym) {
 		return false;
 	}
-	uint32_t mask = modifiers & ~(uint32_t)WLR_MODIFIER_CAPS;
+	/* Caps/Num Lock are latch modifiers, not chord modifiers; ignore them so
+	 * bindings still fire regardless of lock state. */
+	uint32_t mask = modifiers & ~(uint32_t)(WLR_MODIFIER_CAPS | WLR_MODIFIER_MOD2);
 	return mask == c->modifiers;
 }
 
