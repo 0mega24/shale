@@ -29,6 +29,8 @@ NOTES.md
 NOTES/
 SCRATCH/
 scratch/
+output.txt
+test.sh
 .claude/
 CLAUDE.md
 *.claude.md
