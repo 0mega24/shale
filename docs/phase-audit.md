@@ -18,9 +18,14 @@ Status terms:
 
 The project is in **Phase 3 — IPC & shalec**. Phase 1 and most Phase 2 code
 exist, while Phase 4 hotkey scaffolding and some Phase 5 command surfaces
-landed early. Do not mark Phase 3 complete until the IPC contract tests cover
-the full implemented command surface and every intentional partial behavior is
-either implemented or explicitly scoped to a later phase in the docs.
+landed early. The IPC contract tests now cover the full implemented command
+surface, and every intentional partial behavior either executes for real or
+returns a contract-tested deferred error naming the phase that will finish
+it. Phase 3 is not `complete` yet, though: no manual QA evidence exists for
+driving `shalec` against a real (nested) session and confirming commands
+move the visible layout, as opposed to only the headless contract harness.
+Record that evidence in `docs/manual-qa.md` before flipping Phase 3 to
+`complete`.
 
 ## Phase 0 — Foundations
 
@@ -143,7 +148,11 @@ Remediation:
 
 ## Phase 3 — IPC & shalec
 
-Status: **partial / active**.
+Status: **implemented, unverified**. Every documented `docs/ipc.md` row now
+has either contract coverage or a contract-tested deferred error, but no
+manual QA evidence exists yet for Phase 3 IPC (see the manual-QA gap noted
+below) -- that's the only thing blocking a `complete` mark, per CLAUDE.md's
+phase-completion rule.
 
 Implemented:
 - Unix socket server at `$XDG_RUNTIME_DIR/shale-socket`.
@@ -176,11 +185,61 @@ Implemented and verified this session:
   output mode changes are unreliable in this environment, so it's left
   untested rather than asserted against unstable behavior.
 
+Implemented and verified this session (round two):
+- `node -c`/`-k`: both are real, not stubs. `-c` sends a real
+  `wlr_xdg_toplevel_send_close` (unobservable with `test/headless_client`,
+  since it doesn't install a toplevel listener, so the contract test only
+  asserts the command succeeds/fails correctly); `-k` sends a real
+  `SIGKILL` to the client's pid, which the contract test verifies by
+  polling for the client process to actually die and the windowed-leaf
+  count in `query -T` to drop by exactly one.
+- `node -f`/`-s`/`-n` selector variety: named-id selectors, `focused.tiled`,
+  `focused.window`, `newest.local`, filter-miss failures
+  (`focused.floating`, `focused.~tiled` against an all-tiled tree), plus
+  `-s SEL` (swap) and `-n SEL` (swallow) against two real mapped windows.
+  Found while writing this: `node -s` swaps which client's surface backs
+  which node id, and `focused` resolution matches by surface first (see
+  `ipc_selector_resolve_node`'s `SEL_FOCUSED` case) -- so immediately after
+  a swap, "focused" now names the *other* id than the one explicitly
+  focused before the swap. Not a bug, just a real consequence of
+  surface-based focus tracking; documented inline in
+  `test/contract/node.sh` since it's easy to misread as one.
+  `next`/`prev`/directional (`west`/`east`/`north`/`south`) selectors are
+  exercised too, but not asserted on success: the tree at that point in the
+  script also contains a standalone receptacle from an earlier
+  `--insert-receptacle` call, so ring-order selectors can legitimately land
+  on it and get rejected by `NACT_FOCUS`'s "no matching node to focus"
+  check on a clientless node. Real behavior, not a gap -- see
+  `test/contract/lib.sh`'s new `window_ids_of` helper, which extracts only
+  windowed (non-receptacle) leaf ids from a `query -T` JSON blob for the
+  assertions that need a guaranteed-real target.
+- `wm -d`/`--dump-state`: real, not a stub -- returns `{"tree":...}`.
+  Contract-tested for the JSON shape.
+- `wm -r`/`--restart`: real, not a stub -- resets the config store, rule
+  store, and bind table in place (confirmed via `config border_width`,
+  `wm --binds`, and `rule -l` before/after).
+- `wm -R`/`--restart-hard`: real, not a stub -- disconnects every client
+  and `execv`s a fresh process. Contract-tested as the literal last check
+  in the whole suite (`test/contract/wm_restart_hard.sh`, sourced last by
+  `test/contract_test.sh`), since it kills and re-execs the very compositor
+  process every other check in the run depends on; asserts the socket
+  comes back and desktop/monitor/node state resets to defaults.
+- `rule -a` option combinations: confirmed rule storage still does not
+  validate or apply options (see `rule.c`/`ipc_exec.c`'s `exec_rule`), so
+  "option combinations" coverage here means round-tripping the full
+  documented option set (`desktop=`, `monitor=`, `state=`, `layer=`,
+  `follow=`, `sticky=`, `hidden=`, `border=`, `center=`, `opacity=`,
+  `corner=`, `blur=`, plus `state=scratch`) through `rule -a` and `rule -l`,
+  and removal by index and by `all`.
+- `query` selector-scope combinations: `-m`/`-d`/`-n` only validate the
+  selector against the current single-monitor/single-desktop model (they
+  don't actually narrow `-N`/`-D`/`-M`/`-T` output yet -- confirmed in
+  `exec_query`), so what's real to assert is scope-resolution success/
+  failure and that `-n` combined with a filtered node selector
+  (`focused.window`, `focused.floating` against a tiled window) behaves
+  the same as the equivalent bare `node` selector.
+
 Missing or partial:
-- Contract coverage is intentionally incomplete: `node -c`/`-k` (close/kill),
-  `node -s`/`-n`/`-f`/`-a` selector variety, `wm -d`/`-r`/`-R`, `rule -a`
-  option combinations, and `query` selector-scope combinations (`-m`/`-d`/`-n`
-  together with filters) still have no contract assertions.
 - `wm --load-state` parses but returns "not yet implemented".
 - `desktop -s`, `desktop -m`, `desktop -r`, and real desktop focus/activate
   are placeholders until multi-desktop support exists.
@@ -210,14 +269,18 @@ Assumptions to resolve:
   to `bspc`.
 
 Remediation:
-- Expand `test/contract_test.sh` into a table-driven contract suite covering
-  every implemented parser row and every intentional execution error.
-- Add parser/contract tests for the remaining uncovered command rows: node
-  close/kill, the less-common node/desktop/monitor selector forms, `wm
-  -d`/`-r`/`-R`, and query selector-scope combinations. Monitor
-  rename/reset/focus and node movement/resize now have coverage (see above).
+- The only remaining blocker to marking Phase 3 `complete`: record manual
+  QA evidence in `docs/manual-qa.md` for Phase 3 IPC specifically. Drive
+  `shalec` against a real nested Xephyr session (same shape as the Phase 2
+  nested smoke already on file) and confirm IPC commands actually affect
+  the visible layout -- tiling, floating, presel, urgent/layer flags,
+  `subscribe` events -- not just the headless contract harness. The
+  headless contract suite proves the transport/parser/exec/event-bus
+  pipeline end to end, but it is not a substitute for the real-session
+  check CLAUDE.md's phase-completion rule requires.
 - Either implement rule option validation now or document that Phase 3 rule
-  support is storage-only until Phase 5.
+  support is storage-only until Phase 5 (still true: storage-only, see
+  above).
 
 ## Phase 4 — Hotkey handling & shale-hkd
 
