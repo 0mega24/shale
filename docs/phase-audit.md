@@ -136,6 +136,15 @@ Implemented and verified this session:
   reparenting it, corrupting the grandparent's child pointer and hanging
   the compositor from the third mapped window onward. Regression test
   `test_third_insert_keeps_grandparent_intact` added to `test/test_tree.c`.
+- Fixed a second real bug found during Phase 3's nested manual QA:
+  `shale_tree_detach_toplevel` (the transition to floating) unconditionally
+  purged the node's focus-history entry, copy-pasted from the real
+  node-destruction path where that's correct because the node is freed. A
+  floating node survives and stays focusable, so purging it meant it could
+  never be resolved by the `last` selector or appear in `query -H` again
+  until its next real focus change. Fixed by dropping the erroneous
+  `shale_history_remove` call; regression test
+  `test_detach_toplevel_keeps_history_entry` added to `test/test_tree.c`.
 
 Assumptions to resolve:
 - Rotate exists as pure tree logic and unit coverage, but is not a documented
