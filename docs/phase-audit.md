@@ -483,8 +483,7 @@ Missing or unverified:
   automated coverage where possible: held bindings did not repeat,
   tiled split ratios could collapse windows below a usable minimum size, and
   Ctrl+Alt+F1-F6 did not explicitly request wlroots VT switching. The VT fix
-  still needs real TTY confirmation because the headless backend has no VT
-  session.
+  is now confirmed working in a real TTY session by user report.
 - Headless input-injection coverage (see above: confirmed impractical in
   this wlroots version, not a gap left open by omission).
 

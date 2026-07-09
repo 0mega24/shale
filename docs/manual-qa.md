@@ -208,9 +208,8 @@ Phase 4 real TTY daily-drive findings:
 - Tiled splits could collapse windows below usable size. Classified as an
   implementation bug: BSP layout now clamps split fences using
   `layout.min_window_width` and `layout.min_window_height`, with tree tests.
-- Ctrl+Alt+F1-F6 did not switch virtual terminals inside the DRM session.
-  Classified as an implementation bug: Shale now asks the active wlroots
-  session to switch VTs when `session.vt_switching=true`, accepting both
-  plain `F1`-`F12` and XKB's `Switch_VT_1`-`Switch_VT_12` keysyms. This
-  still needs real TTY confirmation because headless tests have no VT
-  session.
+- Ctrl+Alt+F1-F6 virtual-terminal switching: **pass, user-reported**.
+  The earlier failure was classified as an implementation bug; Shale now
+  asks the active wlroots session to switch VTs when
+  `session.vt_switching=true`, accepting both plain `F1`-`F12` and XKB's
+  `Switch_VT_1`-`Switch_VT_12` keysyms.
