@@ -646,7 +646,12 @@ Implemented early:
   names plus `focused`/`next`/`prev`; contract coverage maps a real
   `app_id=DeskProbe` client to a background `routed` desktop, verifies it
   is absent from the current tree, then focuses `routed` and verifies it
-  is present there. A matching `state=scratch` rule routes the
+  is present there. `monitor=<SEL>` routes the mapped node to the selected
+  monitor's focused desktop with the same selector subset; multimonitor
+  contract coverage maps a real `app_id=MonProbe` client through
+  `monitor=next`, verifies it is absent from the source monitor, then
+  focuses the next monitor and verifies it is present there. A matching
+  `state=scratch` rule routes the
   toplevel to Shale's scratchpad list instead of the BSP tree. The old
   hardcoded `app_id == shale-scratch` capture path has been removed, so
   scratchpad capture is now declarative via `rule -a CLASS state=scratch`.
@@ -808,8 +813,7 @@ Missing:
 - Void-space data model and `desktop --add-void` execution.
 - Rule option application beyond `state=scratch`/`state=floating`/
   `state=fullscreen`
-  (monitor routing, follow, border/center placement, effects
-  metadata).
+  (follow, border/center placement, effects metadata).
 - Xwayland integration and config toggle.
 - Preselection overlay UI.
 - Three-monitor NVIDIA exit test.

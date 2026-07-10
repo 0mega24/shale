@@ -185,7 +185,8 @@ subject below. `layer=below|normal|above` sets the mapped node's initial
 layer. `sticky`, `private`, `locked`, `marked`, `urgent`, and `hidden`
 set the corresponding initial node flags when given as `on` or `off`.
 `desktop=<SEL>` routes the mapped node to the selected desktop before focus
-is assigned.
+is assigned; `monitor=<SEL>` routes it to the selected monitor's focused
+desktop.
 
 ### `config` — runtime settings
 

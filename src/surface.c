@@ -54,6 +54,25 @@ static struct shale_desktop *rule_desktop(struct shale_server *server, const cha
 	return NULL;
 }
 
+static struct shale_monitor *rule_monitor(struct shale_server *server, const char *value) {
+	if (strcmp(value, "focused") == 0 || strcmp(value, "last") == 0 ||
+			strcmp(value, "newest") == 0) {
+		return shale_focused_monitor(server);
+	}
+	if (strcmp(value, "next") == 0) {
+		return server->mon != NULL && server->mon->next != NULL ? server->mon->next : server->mon_head;
+	}
+	if (strcmp(value, "prev") == 0) {
+		return server->mon != NULL && server->mon->prev != NULL ? server->mon->prev : server->mon_tail;
+	}
+	for (struct shale_monitor *m = server->mon_head; m != NULL; m = m->next) {
+		if (strcmp(value, m->name) == 0) {
+			return m;
+		}
+	}
+	return NULL;
+}
+
 static void xdg_toplevel_map(struct wl_listener *listener, void *data) {
 	struct shale_toplevel *toplevel = wl_container_of(listener, toplevel, map);
 
@@ -62,12 +81,28 @@ static void xdg_toplevel_map(struct wl_listener *listener, void *data) {
 		return;
 	}
 
+	struct shale_desktop *mapped_from = shale_focused_desktop(toplevel->server);
+	bool allow_focus = true;
 	shale_tree_insert_toplevel(toplevel->server, toplevel);
+	char monitor[128];
+	if (shale_rule_match_option(toplevel->server, toplevel->xdg_toplevel,
+			"monitor", monitor, sizeof(monitor))) {
+		struct shale_monitor *dest_m = rule_monitor(toplevel->server, monitor);
+		if (dest_m != NULL && dest_m->desk != NULL) {
+			if (dest_m->desk != mapped_from) {
+				allow_focus = false;
+			}
+			shale_tree_move_toplevel_to_desktop(toplevel->server, toplevel, dest_m->desk);
+		}
+	}
 	char desktop[128];
 	if (shale_rule_match_option(toplevel->server, toplevel->xdg_toplevel,
 			"desktop", desktop, sizeof(desktop))) {
 		struct shale_desktop *dest = rule_desktop(toplevel->server, desktop);
 		if (dest != NULL) {
+			if (dest != mapped_from) {
+				allow_focus = false;
+			}
 			shale_tree_move_toplevel_to_desktop(toplevel->server, toplevel, dest);
 		}
 	}
@@ -94,7 +129,7 @@ static void xdg_toplevel_map(struct wl_listener *listener, void *data) {
 	apply_rule_flag(toplevel, "urgent", NODE_FLAG_URGENT);
 	apply_rule_flag(toplevel, "hidden", NODE_FLAG_HIDDEN);
 	struct shale_desktop *owner = shale_node_owning_desktop(toplevel->server, toplevel->node);
-	if (owner == NULL || owner->monitor == NULL || owner->monitor->desk == owner) {
+	if (allow_focus && (owner == NULL || owner->monitor == NULL || owner->monitor->desk == owner)) {
 		shale_focus_toplevel(toplevel, toplevel->xdg_toplevel->base->surface);
 	}
 }

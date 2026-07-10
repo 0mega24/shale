@@ -83,6 +83,50 @@ out=$("$SHALEC_BIN" query -D)
 move
 right" ] || fail "query -D after monitor -s next restore expected left/move/right, got '$out'"
 
+SHALE_HEADLESS_APP_ID=MonProbe "$SHALEC_BIN" rule -a MonProbe monitor=next \
+	|| fail "rule -a MonProbe monitor=next failed"
+SHALE_HEADLESS_APP_ID=MonProbe "$HEADLESS_CLIENT_BIN" >"$CLIENT_LOG" 2>&1 &
+CLIENT_PID=$!
+i=0
+while ! grep -q mapped "$CLIENT_LOG" 2>/dev/null; do
+	i=$((i + 1))
+	if [ "$i" -gt 50 ]; then
+		fail "monitor-rule headless_client never reported mapped"
+		cat "$CLIENT_LOG" >&2
+		break
+	fi
+	sleep 0.1
+done
+out=$("$SHALEC_BIN" query -T)
+case "$out" in
+	*'"app_id":"MonProbe"'*) fail "monitor=next rule should keep MonProbe off source monitor, got '$out'" ;;
+	*) ;;
+esac
+"$SHALEC_BIN" monitor -f next || fail "monitor -f next after monitor rule failed"
+out=$("$SHALEC_BIN" query -T)
+case "$out" in
+	*'"app_id":"MonProbe"'*) ;;
+	*) fail "monitor=next rule should place MonProbe on next monitor, got '$out'" ;;
+esac
+kill "$CLIENT_PID" 2>/dev/null
+wait "$CLIENT_PID" 2>/dev/null || true
+CLIENT_PID=""
+i=0
+while [ "$i" -lt 50 ]; do
+	out=$("$SHALEC_BIN" query -T)
+	case "$out" in
+		*'"app_id":"MonProbe"'*) ;;
+		*) break ;;
+	esac
+	i=$((i + 1))
+	sleep 0.1
+done
+case "$out" in
+	*'"app_id":"MonProbe"'*) fail "MonProbe should unmap before monitor rule cleanup continues, got '$out'" ;;
+esac
+"$SHALEC_BIN" rule -r all || fail "rule -r all after monitor rule failed"
+"$SHALEC_BIN" monitor -f prev || fail "monitor -f prev after monitor rule cleanup failed"
+
 "$HEADLESS_CLIENT_BIN" >"$CLIENT_LOG" 2>&1 &
 CLIENT_PID=$!
 
