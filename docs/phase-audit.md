@@ -333,8 +333,7 @@ Implemented and verified this session (round two):
 
 Missing or partial:
 - `wm --load-state` parses but returns "not yet implemented".
-- `desktop -s` and `desktop -m`
-  are placeholders until multi-desktop support exists.
+- `desktop -s` is a placeholder until desktop swap support exists.
 - `desktop --add-void` parses and returns a contract-tested Phase 5
   deferred error until the void-space data model exists.
 - `desktop -f`, `desktop -a`, `desktop -r`, `desktop -n`, and `desktop -R`
@@ -604,6 +603,13 @@ Implemented early:
   desktop/monitor are no longer special-cased (see below), so the only
   remaining removal guard is the generic "cannot remove the only desktop"
   (and the ordinary "is not empty" check).
+- `desktop -m MONITOR_SEL` moves the selected desktop to another monitor's
+  ring, refusing to empty the source monitor. The implemented behavior is
+  bspwm's non-`--follow` form: if the moved desktop was active on the
+  focused monitor, focus remains on that source monitor and falls back to
+  another desktop there. Contract coverage in `shale:contract_multimonitor`
+  verifies the only-desktop guard, moving an empty desktop to the next
+  monitor, focusing it there, and moving it back.
 - The first monitor and its first desktop are no longer embedded fields on
   `shale_server` -- they're heap-allocated through the same `make_monitor`/
   `make_desktop` path as every other monitor/desktop, closing two real bugs
@@ -744,7 +750,7 @@ Memory baseline on this host, captured with `test/memory_baseline.sh
   as the useful regression signal, not raw RSS.
 
 Missing:
-- Desktop move/swap.
+- Desktop swap.
 - Hot-plug policy for moving desktops/windows when outputs disappear for
   good (as opposed to today's leave-output-less-for-later-replug behavior).
 - `wlr-output-management`.

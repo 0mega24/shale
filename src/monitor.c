@@ -273,6 +273,63 @@ bool shale_desktop_focus(struct shale_server *server, struct shale_desktop *d) {
 	return true;
 }
 
+bool shale_desktop_move_to_monitor(struct shale_server *server, struct shale_desktop *d,
+		struct shale_monitor *dest, char *err, size_t errlen) {
+	if (d == NULL || d->monitor == NULL || dest == NULL) {
+		snprintf(err, errlen, "no such desktop or monitor");
+		return false;
+	}
+	struct shale_monitor *src = d->monitor;
+	if (src == dest) {
+		return true;
+	}
+	if (d->prev == NULL && d->next == NULL) {
+		snprintf(err, errlen, "cannot move the only desktop");
+		return false;
+	}
+
+	bool was_focused_monitor = server->mon == src;
+	bool was_active = src->desk == d;
+	struct shale_desktop *fallback = d->prev != NULL ? d->prev : d->next;
+
+	if (d->prev != NULL) {
+		d->prev->next = d->next;
+	} else {
+		src->desk_head = d->next;
+	}
+	if (d->next != NULL) {
+		d->next->prev = d->prev;
+	} else {
+		src->desk_tail = d->prev;
+	}
+	if (was_active) {
+		set_desktop_visible(d, false);
+		src->desk = fallback;
+		set_desktop_visible(src->desk, true);
+	}
+
+	d->monitor = dest;
+	d->prev = dest->desk_tail;
+	d->next = NULL;
+	if (dest->desk_tail != NULL) {
+		dest->desk_tail->next = d;
+	} else {
+		dest->desk_head = d;
+		dest->desk = d;
+	}
+	dest->desk_tail = d;
+
+	if (dest->desk != d) {
+		set_desktop_visible(d, false);
+	}
+	if (was_focused_monitor) {
+		server->mon = src;
+	}
+	shale_tree_relayout_monitor(server, src);
+	shale_tree_relayout_monitor(server, dest);
+	return true;
+}
+
 bool shale_desktop_remove(struct shale_server *server, struct shale_desktop *d,
 		char *err, size_t errlen) {
 	if (d == NULL || d->monitor == NULL) {

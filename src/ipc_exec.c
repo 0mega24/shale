@@ -421,11 +421,20 @@ static struct ipc_response exec_desktop(struct shale_server *server,
 			shale_ipc_emit(server, &e);
 			break;
 		}
-		case DACT_TO_MONITOR:
-			if (!ipc_selector_resolve_monitor(server, &act->sel)) {
+		case DACT_TO_MONITOR: {
+			struct shale_monitor *dest = ipc_selector_resolve_monitor_ptr(server, &act->sel);
+			if (dest == NULL) {
 				return resp_err("only one monitor exists");
 			}
-			return resp_err("moving desktops between monitors requires multi-monitor support (Phase 5)");
+			struct shale_desktop *target = ipc_selector_resolve_desktop_ptr(server, &cmd->target);
+			char err[256];
+			if (!shale_desktop_move_to_monitor(server, target, dest, err, sizeof(err))) {
+				return resp_err("%s", err);
+			}
+			m = shale_focused_monitor(server);
+			d = shale_focused_desktop(server);
+			break;
+		}
 		case DACT_SWAP:
 			return resp_err("desktop swap requires multi-desktop support (Phase 5)");
 		case DACT_LAYOUT: {

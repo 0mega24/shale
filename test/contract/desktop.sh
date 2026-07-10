@@ -44,8 +44,9 @@ case "$out" in
 	*) fail "query -T after desktop -R expected an empty receptacle leaf, got '$out'" ;;
 esac
 
-EXPECT_FAIL_CONTAINS="moving desktops between monitors requires"
-expect_fail "desktop -m focused" "$SHALEC_BIN" desktop -m focused
+"$SHALEC_BIN" desktop -m focused || fail "desktop -m focused failed"
+EXPECT_FAIL_CONTAINS="only one monitor exists"
+expect_fail "desktop -m nonexistent" "$SHALEC_BIN" desktop -m nonexistent
 EXPECT_FAIL_CONTAINS="desktop swap requires"
 expect_fail "desktop -s focused" "$SHALEC_BIN" desktop -s focused
 EXPECT_FAIL_CONTAINS="is not empty, cannot remove"

@@ -44,11 +44,25 @@ out=$("$SHALEC_BIN" query -M)
 mon_count=$(printf '%s\n' "$out" | grep -c .)
 [ "$mon_count" -eq 2 ] || fail "expected 2 headless monitors, got $mon_count: $out"
 
-"$SHALEC_BIN" monitor -f next || fail "monitor -f next failed"
+"$SHALEC_BIN" desktop -n left || fail "desktop -n left on first monitor failed"
+"$SHALEC_BIN" monitor -f next || fail "monitor -f next for desktop move setup failed"
+"$SHALEC_BIN" desktop -n right || fail "desktop -n right on second monitor failed"
+EXPECT_FAIL_CONTAINS="cannot move the only desktop"
+expect_fail "desktop -m prev should not empty a monitor" "$SHALEC_BIN" desktop -m prev
+"$SHALEC_BIN" monitor -f prev || fail "monitor -f prev for desktop move setup failed"
+"$SHALEC_BIN" monitor -a move || fail "monitor -a move failed"
+"$SHALEC_BIN" desktop -f move || fail "desktop -f move failed"
+"$SHALEC_BIN" desktop -m next || fail "desktop -m next failed"
 out=$("$SHALEC_BIN" query -T)
-[ "$out" = "null" ] || fail "query -T on second empty monitor expected null, got '$out'"
+[ "$out" = "null" ] || fail "query -T on source monitor after moving focused empty desktop expected null, got '$out'"
+"$SHALEC_BIN" monitor -f next || fail "monitor -f next after desktop -m failed"
+"$SHALEC_BIN" desktop -f move || fail "desktop -f moved desktop on destination monitor failed"
+out=$("$SHALEC_BIN" query -T)
+[ "$out" = "null" ] || fail "query -T on moved empty desktop expected null, got '$out'"
+"$SHALEC_BIN" desktop -m prev || fail "desktop -m prev (move back) failed"
+"$SHALEC_BIN" monitor -f prev || fail "monitor -f prev after desktop move-back failed"
+"$SHALEC_BIN" desktop -f left || fail "desktop -f left before node tests failed"
 
-"$SHALEC_BIN" monitor -f prev || fail "monitor -f prev failed"
 "$HEADLESS_CLIENT_BIN" >"$CLIENT_LOG" 2>&1 &
 CLIENT_PID=$!
 
