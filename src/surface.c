@@ -83,6 +83,8 @@ static void xdg_toplevel_map(struct wl_listener *listener, void *data) {
 
 	struct shale_desktop *mapped_from = shale_focused_desktop(toplevel->server);
 	bool allow_focus = true;
+	bool follow = false;
+	rule_bool(toplevel->server, toplevel->xdg_toplevel, "follow", &follow);
 	shale_tree_insert_toplevel(toplevel->server, toplevel);
 	char monitor[128];
 	if (shale_rule_match_option(toplevel->server, toplevel->xdg_toplevel,
@@ -129,6 +131,10 @@ static void xdg_toplevel_map(struct wl_listener *listener, void *data) {
 	apply_rule_flag(toplevel, "urgent", NODE_FLAG_URGENT);
 	apply_rule_flag(toplevel, "hidden", NODE_FLAG_HIDDEN);
 	struct shale_desktop *owner = shale_node_owning_desktop(toplevel->server, toplevel->node);
+	if (!allow_focus && follow && owner != NULL) {
+		shale_desktop_focus(toplevel->server, owner);
+		allow_focus = true;
+	}
 	if (allow_focus && (owner == NULL || owner->monitor == NULL || owner->monitor->desk == owner)) {
 		shale_focus_toplevel(toplevel, toplevel->xdg_toplevel->base->surface);
 	}

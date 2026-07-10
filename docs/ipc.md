@@ -186,7 +186,9 @@ layer. `sticky`, `private`, `locked`, `marked`, `urgent`, and `hidden`
 set the corresponding initial node flags when given as `on` or `off`.
 `desktop=<SEL>` routes the mapped node to the selected desktop before focus
 is assigned; `monitor=<SEL>` routes it to the selected monitor's focused
-desktop.
+desktop. Routed windows do not steal focus unless `follow=on` is also set,
+which focuses the destination desktop/monitor and then focuses the new
+window.
 
 ### `config` — runtime settings
 
