@@ -148,6 +148,34 @@ if [ -x "${HEADLESS_CLIENT_BIN:-}" ]; then
 fi
 "$SHALEC_BIN" rule -r all || fail "rule -r all after flag application failed"
 
+"$SHALEC_BIN" monitor -a routed || fail "monitor -a routed for desktop rule failed"
+"$SHALEC_BIN" rule -a DeskProbe desktop=routed || fail "rule -a DeskProbe desktop=routed failed"
+if [ -x "${HEADLESS_CLIENT_BIN:-}" ]; then
+	base_nodes=$(node_count)
+	SHALE_HEADLESS_APP_ID=DeskProbe "$HEADLESS_CLIENT_BIN" >"$CLIENT_LOG" 2>&1 &
+	CLIENT_PID=$!
+	wait_for_mapped_client "$CLIENT_LOG"
+	wait_for_node_count $((base_nodes + 1))
+	out=$("$SHALEC_BIN" query -T)
+	case "$out" in
+		*'"app_id":"DeskProbe"'*) fail "desktop=routed rule should keep DeskProbe off focused desktop, got '$out'" ;;
+		*) ;;
+	esac
+	"$SHALEC_BIN" desktop -f routed || fail "desktop -f routed after desktop rule failed"
+	out=$("$SHALEC_BIN" query -T)
+	case "$out" in
+		*'"app_id":"DeskProbe"'*) ;;
+		*) fail "desktop=routed rule should place DeskProbe on routed desktop, got '$out'" ;;
+	esac
+	stop_rule_client
+	wait_for_node_count "$base_nodes"
+	"$SHALEC_BIN" desktop -f phase3 || fail "desktop -f phase3 after desktop rule failed"
+fi
+"$SHALEC_BIN" desktop -f routed || fail "desktop -f routed before desktop rule cleanup failed"
+"$SHALEC_BIN" desktop -r || fail "desktop -r routed after desktop rule failed"
+"$SHALEC_BIN" desktop -f phase3 || fail "desktop -f phase3 after desktop rule cleanup failed"
+"$SHALEC_BIN" rule -r all || fail "rule -r all after desktop application failed"
+
 # Option combinations: rule storage round-trips whatever option string it's
 # given, since option validation/application is Phase 5 work
 # (docs/phase-audit.md). Exercise the full documented option set at once.

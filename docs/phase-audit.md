@@ -641,7 +641,12 @@ Implemented early:
   `marked`, `urgent`, and `hidden` are applied from `on|off` rule values
   through the same helper as `node -g`; contract coverage maps a real
   `app_id=FlagProbe` client and verifies `locked` plus `marked` in
-  `query -T -n focused`. A matching `state=scratch` rule routes the
+  `query -T -n focused`. `desktop=<SEL>` routes the mapped node to the
+  selected desktop before focus is assigned, with selector support for
+  names plus `focused`/`next`/`prev`; contract coverage maps a real
+  `app_id=DeskProbe` client to a background `routed` desktop, verifies it
+  is absent from the current tree, then focuses `routed` and verifies it
+  is present there. A matching `state=scratch` rule routes the
   toplevel to Shale's scratchpad list instead of the BSP tree. The old
   hardcoded `app_id == shale-scratch` capture path has been removed, so
   scratchpad capture is now declarative via `rule -a CLASS state=scratch`.
@@ -803,7 +808,7 @@ Missing:
 - Void-space data model and `desktop --add-void` execution.
 - Rule option application beyond `state=scratch`/`state=floating`/
   `state=fullscreen`
-  (desktop/monitor routing, follow, border/center placement, effects
+  (monitor routing, follow, border/center placement, effects
   metadata).
 - Xwayland integration and config toggle.
 - Preselection overlay UI.
