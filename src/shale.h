@@ -468,6 +468,7 @@ void shale_tree_insert_receptacle(struct shale_server *server);
 void shale_tree_set_fullscreen(struct shale_server *server,
 	struct shale_toplevel *toplevel, bool enable);
 void shale_tree_set_layer(struct shale_toplevel *toplevel, enum shale_layer layer);
+void shale_tree_set_flag(struct shale_toplevel *toplevel, unsigned int bit, bool value);
 struct shale_node *shale_tree_find_fence(struct shale_node *n, enum shale_dir dir);
 void shale_tree_swap_clients(struct shale_server *server,
 	struct shale_node *a, struct shale_node *b);

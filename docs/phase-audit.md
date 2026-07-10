@@ -637,7 +637,11 @@ Implemented early:
   reports `state=fullscreen`. `layer=below|normal|above` is applied at map
   time through the same node-layer helper as `node -l`; contract coverage
   maps a real `app_id=LayerProbe` client and verifies the focused node
-  reports `layer=above`. A matching `state=scratch` rule routes the
+  reports `layer=above`. Initial node flags `sticky`, `private`, `locked`,
+  `marked`, `urgent`, and `hidden` are applied from `on|off` rule values
+  through the same helper as `node -g`; contract coverage maps a real
+  `app_id=FlagProbe` client and verifies `locked` plus `marked` in
+  `query -T -n focused`. A matching `state=scratch` rule routes the
   toplevel to Shale's scratchpad list instead of the BSP tree. The old
   hardcoded `app_id == shale-scratch` capture path has been removed, so
   scratchpad capture is now declarative via `rule -a CLASS state=scratch`.
@@ -799,7 +803,8 @@ Missing:
 - Void-space data model and `desktop --add-void` execution.
 - Rule option application beyond `state=scratch`/`state=floating`/
   `state=fullscreen`
-  (desktop/monitor routing, flags, effects metadata).
+  (desktop/monitor routing, follow, border/center placement, effects
+  metadata).
 - Xwayland integration and config toggle.
 - Preselection overlay UI.
 - Three-monitor NVIDIA exit test.

@@ -178,14 +178,7 @@ static struct ipc_response exec_node(struct shale_server *server,
 			bool new_val;
 			if (act->ivalue == 2) new_val = !(target->flags & bit);
 			else new_val = act->ivalue == 1;
-			if (new_val) target->flags |= bit;
-			else target->flags &= ~bit;
-			if (bit == NODE_FLAG_HIDDEN && target->client != NULL) {
-				wlr_scene_node_set_enabled(&target->client->scene_tree->node, !new_val);
-			}
-			if (bit == NODE_FLAG_URGENT && target->client != NULL) {
-				shale_border_update(target->client, target == shale_focused_desktop(server)->focus);
-			}
+			shale_tree_set_flag(target->client, bit, new_val);
 			struct shale_event e = {0};
 			struct shale_monitor *m = shale_focused_monitor(server);
 			struct shale_desktop *d = shale_focused_desktop(server);

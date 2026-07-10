@@ -7,6 +7,31 @@
 
 #include "shale.h"
 
+static bool rule_bool(struct shale_server *server, struct wlr_xdg_toplevel *xdg_toplevel,
+		const char *key, bool *out) {
+	char value[32];
+	if (!shale_rule_match_option(server, xdg_toplevel, key, value, sizeof(value))) {
+		return false;
+	}
+	if (strcmp(value, "on") == 0) {
+		*out = true;
+		return true;
+	}
+	if (strcmp(value, "off") == 0) {
+		*out = false;
+		return true;
+	}
+	return false;
+}
+
+static void apply_rule_flag(struct shale_toplevel *toplevel,
+		const char *key, unsigned int bit) {
+	bool value;
+	if (rule_bool(toplevel->server, toplevel->xdg_toplevel, key, &value)) {
+		shale_tree_set_flag(toplevel, bit, value);
+	}
+}
+
 static void xdg_toplevel_map(struct wl_listener *listener, void *data) {
 	struct shale_toplevel *toplevel = wl_container_of(listener, toplevel, map);
 
@@ -32,6 +57,12 @@ static void xdg_toplevel_map(struct wl_listener *listener, void *data) {
 			shale_tree_set_layer(toplevel, LAYER_NORMAL);
 		}
 	}
+	apply_rule_flag(toplevel, "sticky", NODE_FLAG_STICKY);
+	apply_rule_flag(toplevel, "private", NODE_FLAG_PRIVATE);
+	apply_rule_flag(toplevel, "locked", NODE_FLAG_LOCKED);
+	apply_rule_flag(toplevel, "marked", NODE_FLAG_MARKED);
+	apply_rule_flag(toplevel, "urgent", NODE_FLAG_URGENT);
+	apply_rule_flag(toplevel, "hidden", NODE_FLAG_HIDDEN);
 	shale_focus_toplevel(toplevel, toplevel->xdg_toplevel->base->surface);
 }
 

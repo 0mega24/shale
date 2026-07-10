@@ -182,7 +182,8 @@ extensions, `opacity=<0.0-1.0>`, `corner=<0\|PX>`, `blur=<on\|off>`.
 `state=fullscreen` maps it fullscreen, and `state=scratch` routes the window
 to the scratchpad list instead of the BSP tree — see the `scratchpad`
 subject below. `layer=below|normal|above` sets the mapped node's initial
-layer.
+layer. `sticky`, `private`, `locked`, `marked`, `urgent`, and `hidden`
+set the corresponding initial node flags when given as `on` or `off`.
 
 ### `config` — runtime settings
 

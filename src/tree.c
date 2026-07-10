@@ -740,6 +740,23 @@ void shale_tree_set_layer(struct shale_toplevel *toplevel, enum shale_layer laye
 	}
 }
 
+void shale_tree_set_flag(struct shale_toplevel *toplevel, unsigned int bit, bool value) {
+	if (toplevel == NULL || toplevel->node == NULL) {
+		return;
+	}
+	if (value) {
+		toplevel->node->flags |= bit;
+	} else {
+		toplevel->node->flags &= ~bit;
+	}
+	if (bit == NODE_FLAG_HIDDEN) {
+		wlr_scene_node_set_enabled(&toplevel->scene_tree->node, !value);
+	}
+	if (bit == NODE_FLAG_URGENT) {
+		shale_border_update(toplevel, toplevel->node == shale_focused_desktop(toplevel->server)->focus);
+	}
+}
+
 void shale_tree_focus_cycle(struct shale_server *server, bool forward) {
 	struct shale_desktop *d = shale_focused_desktop(server);
 	if (d->focus == NULL) {
