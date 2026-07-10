@@ -67,10 +67,13 @@ static void keyboard_handle_key(struct wl_listener *listener, void *data) {
 	struct wlr_keyboard_key_event *event = data;
 	struct wlr_seat *seat = server->seat;
 
+	/* sxhkd matches keycode + modifier mask, not the shift-applied keysym; use level 0. */
 	uint32_t keycode = event->keycode + 8;
+	struct xkb_keymap *keymap = xkb_state_get_keymap(keyboard->wlr_keyboard->xkb_state);
+	xkb_layout_index_t layout =
+		xkb_state_key_get_layout(keyboard->wlr_keyboard->xkb_state, keycode);
 	const xkb_keysym_t *syms;
-	int nsyms = xkb_state_key_get_syms(
-			keyboard->wlr_keyboard->xkb_state, keycode, &syms);
+	int nsyms = xkb_keymap_key_get_syms_by_level(keymap, keycode, layout, 0, &syms);
 
 	uint32_t modifiers = wlr_keyboard_get_modifiers(keyboard->wlr_keyboard);
 	bool released = event->state == WL_KEYBOARD_KEY_STATE_RELEASED;
