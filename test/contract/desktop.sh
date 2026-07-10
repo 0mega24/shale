@@ -43,6 +43,44 @@ case "$out" in
 	*'"client":null'*) ;;
 	*) fail "query -T after desktop -R expected an empty receptacle leaf, got '$out'" ;;
 esac
+"$SHALEC_BIN" desktop --add-void focused || fail "desktop --add-void focused failed"
+out=$("$SHALEC_BIN" query -T)
+void_count=$(printf '%s\n' "$out" | grep -o '"client":null' | wc -l)
+[ "$void_count" -ge 2 ] || fail "desktop --add-void expected at least two empty leaves, got $void_count: '$out'"
+if [ -x "${HEADLESS_CLIENT_BIN:-}" ]; then
+	"$HEADLESS_CLIENT_BIN" >"$CLIENT_LOG" 2>&1 &
+	CLIENT_PID=$!
+	i=0
+	while ! grep -q mapped "$CLIENT_LOG" 2>/dev/null; do
+		i=$((i + 1))
+		if [ "$i" -gt 50 ]; then
+			fail "headless_client never reported mapped for desktop --add-void"
+			cat "$CLIENT_LOG" >&2
+			break
+		fi
+		sleep 0.1
+	done
+	out=$("$SHALEC_BIN" query -T)
+	void_count_after=$(printf '%s\n' "$out" | grep -o '"client":null' | wc -l)
+	[ "$void_count_after" -ge "$void_count" ] ||
+		fail "mapped client should not consume void leaves; before=$void_count after=$void_count_after tree='$out'"
+	kill "$CLIENT_PID" 2>/dev/null
+	wait "$CLIENT_PID" 2>/dev/null || true
+	CLIENT_PID=""
+	i=0
+	while [ "$i" -lt 50 ]; do
+		out=$("$SHALEC_BIN" query -T)
+		case "$out" in
+			*'"title":"shale-contract-test"'*) ;;
+			*) break ;;
+		esac
+		i=$((i + 1))
+		sleep 0.1
+	done
+	case "$out" in
+		*'"title":"shale-contract-test"'*) fail "desktop --add-void client should unmap before continuing, got '$out'" ;;
+	esac
+fi
 
 "$SHALEC_BIN" desktop -m focused || fail "desktop -m focused failed"
 "$SHALEC_BIN" desktop -s focused || fail "desktop -s focused failed"
@@ -52,5 +90,3 @@ EXPECT_FAIL_CONTAINS="no such desktop"
 expect_fail "desktop -s nonexistent" "$SHALEC_BIN" desktop -s nonexistent
 EXPECT_FAIL_CONTAINS="is not empty, cannot remove"
 expect_fail "desktop -r" "$SHALEC_BIN" desktop -r
-EXPECT_FAIL_CONTAINS="void spaces require Phase 5"
-expect_fail "desktop --add-void" "$SHALEC_BIN" desktop --add-void focused

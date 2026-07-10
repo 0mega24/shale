@@ -425,6 +425,22 @@ void shale_tree_insert_receptacle(struct shale_server *server) {
 	insert_node_into_tree(server, shale_focused_desktop(server), n);
 }
 
+bool shale_tree_insert_void(struct shale_server *server, struct shale_node *target) {
+	struct shale_desktop *d = target != NULL ?
+		shale_node_owning_desktop(server, target) : shale_focused_desktop(server);
+	if (d == NULL) {
+		return false;
+	}
+	struct shale_node *prev_focus = d->focus;
+	if (target != NULL) {
+		d->focus = target;
+	}
+	struct shale_node *n = make_node(server);
+	insert_node_into_tree(server, d, n);
+	d->focus = prev_focus != NULL ? prev_focus : n;
+	return true;
+}
+
 bool shale_tree_reattach_toplevel(struct shale_server *server, struct shale_toplevel *toplevel) {
 	struct shale_node *n = toplevel->node;
 	if (n == NULL) {

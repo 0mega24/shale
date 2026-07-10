@@ -671,6 +671,12 @@ Implemented early:
   Contract coverage extends the rule-captured `app_id=Firefox` case above:
   after `scratchpad toggle`, `scratchpad promote` increases `query -N` by
   one and `query -T` shows a managed Firefox node with the `locked` flag.
+- `desktop --add-void [NODE_SEL]` now inserts a persistent empty BSP leaf
+  beside the selected/focused leaf instead of returning the old deferred
+  error. Normal window insertion splits around that empty leaf instead of
+  consuming it. Contract coverage adds a void after `desktop -R`, verifies
+  multiple `client:null` leaves in `query -T`, maps a real headless client,
+  and verifies the void leaves remain present.
 - The first monitor and its first desktop are no longer embedded fields on
   `shale_server` -- they're heap-allocated through the same `make_monitor`/
   `make_desktop` path as every other monitor/desktop, closing two real bugs
@@ -814,7 +820,6 @@ Missing:
 - Hot-plug policy for moving desktops/windows when outputs disappear for
   good (as opposed to today's leave-output-less-for-later-replug behavior).
 - `wlr-output-management`.
-- Void-space data model and `desktop --add-void` execution.
 - Rule option application beyond `state=scratch`/`state=floating`/
   `state=fullscreen`
   (border/center placement, effects metadata).
@@ -839,8 +844,9 @@ Remediation:
   instead.
 - Port rule matching behavior from bspwm after confirming branch/source with
   the user if needed.
-- Define void-space tree semantics separately from receptacles, then add
-  parser and contract coverage for `desktop --add-void`.
+- Add explicit void-space removal/targeting commands if the planned command
+  surface grows beyond persistent empty leaves inserted by `desktop
+  --add-void`.
 
 ## Phase 6 — Effects pipeline
 

@@ -461,7 +461,16 @@ static struct ipc_response exec_desktop(struct shale_server *server,
 			shale_tree_insert_receptacle(server);
 			break;
 		case DACT_ADD_VOID:
-			return resp_err("desktop void spaces require Phase 5 workspace layout support");
+			{
+				struct shale_node *target = ipc_selector_resolve_node(server, &act->sel);
+				if (target == NULL && shale_focused_desktop(server)->root != NULL) {
+					return resp_err("no matching node");
+				}
+				if (!shale_tree_insert_void(server, target)) {
+					return resp_err("cannot add void space");
+				}
+			}
+			break;
 		}
 	}
 	return resp_ok(NULL);
