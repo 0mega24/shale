@@ -610,6 +610,20 @@ Implemented early:
 - Receptacle insertion exists.
 - `test/memory_baseline.sh` records headless Pixman/GLES RSS, PSS, private
   memory, and mapped-file attribution before more Phase 5 state is added.
+- Headless multi-output test support: `SHALE_HEADLESS_EXTRA_OUTPUTS=<N>`
+  makes `main.c` call `wlr_headless_add_output` N extra times after backend
+  start (found the real headless backend inside the multi-backend
+  `wlr_backend_autocreate` always wraps things in, via
+  `wlr_multi_for_each_backend`, since `wlr_backend_is_headless` on
+  `server.backend` itself is always false). Verified manually: with
+  `SHALE_HEADLESS_EXTRA_OUTPUTS=2`, `query -M` reports three independent
+  monitors, each with its own `query -D` desktop ring, confirming the
+  per-output monitor creation above actually works with more than one real
+  output, not just in the unit tests. No confirmed wlroots-side env var for
+  this existed in the installed 0.18 version, so this is shale's own,
+  version-independent mechanism; documented in `docs/testing.md`. Not yet
+  wired into a contract test script (needs `monitor -f`/focus-follow work
+  first to usefully assert against the non-focused monitors).
 
 Memory baseline on this host, captured with `test/memory_baseline.sh
 --seconds 5` on 2026-07-09:

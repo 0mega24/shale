@@ -4,6 +4,8 @@
 #include <unistd.h>
 #include <wayland-server-core.h>
 #include <wlr/backend.h>
+#include <wlr/backend/headless.h>
+#include <wlr/backend/multi.h>
 #include <wlr/render/allocator.h>
 #include <wlr/render/wlr_renderer.h>
 #include <wlr/types/wlr_compositor.h>
@@ -15,6 +17,25 @@
 #include <wlr/util/log.h>
 
 #include "shale.h"
+
+struct find_headless_ctx {
+	int remaining;
+};
+
+static void add_headless_output(struct wlr_backend *backend, void *data) {
+	struct find_headless_ctx *ctx = data;
+	if (!wlr_backend_is_headless(backend)) {
+		return;
+	}
+	for (; ctx->remaining > 0; ctx->remaining--) {
+		wlr_headless_add_output(backend, 1280, 720);
+	}
+}
+
+static void shale_add_headless_outputs(struct wlr_backend *backend, int count) {
+	struct find_headless_ctx ctx = {count};
+	wlr_multi_for_each_backend(backend, add_headless_output, &ctx);
+}
 
 int main(int argc, char *argv[]) {
 	wlr_log_init(WLR_DEBUG, NULL);
@@ -90,6 +111,22 @@ int main(int argc, char *argv[]) {
 		wlr_backend_destroy(server.backend);
 		wl_display_destroy(server.wl_display);
 		return 1;
+	}
+
+	/*
+	 * The headless backend's autocreate default gives exactly one output;
+	 * test/contract scripts that need a second (or third) real output for
+	 * multi-monitor coverage ask for it explicitly, since there's no
+	 * confirmed wlroots-side env var for this in the installed version.
+	 * wlr_backend_autocreate always wraps the real backend(s) in a multi
+	 * backend, so the headless backend itself has to be found via
+	 * wlr_multi_for_each_backend rather than checked on server.backend
+	 * directly.
+	 */
+	const char *extra_outputs_env = getenv("SHALE_HEADLESS_EXTRA_OUTPUTS");
+	int extra_outputs = extra_outputs_env != NULL ? atoi(extra_outputs_env) : 0;
+	if (extra_outputs > 0) {
+		shale_add_headless_outputs(server.backend, extra_outputs);
 	}
 
 	if (!shale_ipc_init(&server)) {

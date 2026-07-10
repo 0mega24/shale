@@ -50,6 +50,14 @@ behavior, hotkey dispatch.
 - Hot-plug (Phase 5) is tested by adding/removing headless outputs at
   runtime and asserting the desktop rings and `query -M` output update
   correctly.
+- N virtual outputs: `wlr_backend_autocreate`'s headless default only ever
+  creates one output, and there's no confirmed wlroots-side env var for more
+  in the installed 0.18 version, so `shale` itself reads
+  `SHALE_HEADLESS_EXTRA_OUTPUTS=<N>` at startup and calls
+  `wlr_headless_add_output` that many extra times (`src/main.c`) -- set it
+  before launching `$SHALE_BIN` in a contract script to get a real
+  multi-monitor compositor to drive over IPC. No effect on non-headless
+  backends.
 
 Runs on every commit, part of CI, expected to take under a minute.
 
