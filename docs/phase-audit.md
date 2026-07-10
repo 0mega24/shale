@@ -333,20 +333,18 @@ Implemented and verified this session (round two):
 
 Missing or partial:
 - `wm --load-state` parses but returns "not yet implemented".
-- `desktop -s`, `desktop -m`, `desktop -r`, and real desktop focus/activate
+- `desktop -s` and `desktop -m`
   are placeholders until multi-desktop support exists.
 - `desktop --add-void` parses and returns a contract-tested Phase 5
   deferred error until the void-space data model exists.
-- `desktop -f`, `desktop -a`, `desktop -n`, and `desktop -R` have contract
-  coverage for the current single-desktop model.
-- `monitor -a`, `monitor -s`, real multi-monitor focus, desktop rings, and
-  output hot-plug behavior are placeholders until Phase 5 data structures
-  exist. `monitor -f`, `-d`, `-n`, `--scale`, and `--pos` now have contract
-  coverage for the current single-monitor model.
+- `desktop -f`, `desktop -a`, `desktop -r`, `desktop -n`, and `desktop -R`
+  have contract coverage.
+- `monitor -s` and output hot-plug behavior are placeholders until the rest
+  of the Phase 5 monitor policy exists. `monitor -f`, `-d`, `-a`, `-o`,
+  `-n`, `--scale`, and `--pos` now have contract coverage.
 - `node -d` transfers a window's tree membership to another desktop in the
-  current monitor's ring; see the Phase 5 section for details. `node -m`
-  still only validates selectors and does not transfer, because there is
-  only one monitor.
+  current monitor's ring, and `node -m` transfers to another monitor's
+  focused desktop; see the Phase 5 section for details.
 - `query --effects` returns `[]` as a Phase 6 placeholder.
 - `rule` stores and lists rules, but does not validate options or apply them
   to mapped windows.
@@ -596,6 +594,9 @@ Implemented early:
 - `monitor -a` adds empty desktops to the focused monitor's desktop ring;
   `monitor -d` renames/adds/removes empty desktops to match the requested
   ring. Contract coverage asserts `query -D` observes the expanded ring.
+- `monitor -o` reorders the focused monitor's existing desktop ring and
+  rejects missing, duplicate, or incomplete name lists. Contract coverage
+  asserts the reordered ring through `query -D`.
 - `desktop -f`/`desktop -a` can focus desktops in the current monitor ring;
   contract coverage focuses an empty desktop added by `monitor -a`, verifies
   `query -T` switches to that empty tree, then restores the original desktop.
@@ -743,7 +744,7 @@ Memory baseline on this host, captured with `test/memory_baseline.sh
   as the useful regression signal, not raw RSS.
 
 Missing:
-- Desktop add/remove/reorder/move/swap.
+- Desktop move/swap.
 - Hot-plug policy for moving desktops/windows when outputs disappear for
   good (as opposed to today's leave-output-less-for-later-replug behavior).
 - `wlr-output-management`.
@@ -815,7 +816,8 @@ Implemented:
 Missing:
 - Session lock, screencopy/image capture, screenshot IPC, clipboard IPC,
   layer shell, idle notify, cursor themes, HiDPI/per-output scaling polish,
-  and touchpad gestures.
+  touchscreen input (`WLR_INPUT_DEVICE_TOUCH`/`wl_touch` forwarding), and
+  touchpad gestures.
 
 Assumptions to resolve:
 - Which external tools are the compatibility targets for each protocol:

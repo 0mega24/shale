@@ -523,7 +523,14 @@ static struct ipc_response exec_monitor(struct shale_server *server,
 			}
 			break;
 		case MACT_REORDER_DESKTOPS:
-			return resp_err("reordering desktops requires multi-desktop support (Phase 5)");
+			{
+				char err[256];
+				if (!shale_monitor_reorder_desktops(m, act->names,
+						act->name_count, err, sizeof(err))) {
+					return resp_err("%s", err);
+				}
+			}
+			break;
 		case MACT_SWAP:
 			return resp_err("monitor swap requires multi-monitor support (Phase 5)");
 		case MACT_RENAME:

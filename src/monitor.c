@@ -180,6 +180,59 @@ bool shale_monitor_reset_desktops(struct shale_server *server,
 	return true;
 }
 
+static int desktop_count(struct shale_monitor *m) {
+	int count = 0;
+	for (struct shale_desktop *d = m->desk_head; d != NULL; d = d->next) {
+		count++;
+	}
+	return count;
+}
+
+static struct shale_desktop *find_desktop_by_name(struct shale_monitor *m, const char *name) {
+	for (struct shale_desktop *d = m->desk_head; d != NULL; d = d->next) {
+		if (strcmp(d->name, name) == 0) {
+			return d;
+		}
+	}
+	return NULL;
+}
+
+bool shale_monitor_reorder_desktops(struct shale_monitor *m,
+		const char names[][64], int name_count, char *err, size_t errlen) {
+	int count = desktop_count(m);
+	if (name_count != count) {
+		snprintf(err, errlen, "reorder requires exactly %d desktop names", count);
+		return false;
+	}
+
+	struct shale_desktop **ordered = calloc(count, sizeof(*ordered));
+	for (int i = 0; i < name_count; i++) {
+		struct shale_desktop *d = find_desktop_by_name(m, names[i]);
+		if (d == NULL) {
+			snprintf(err, errlen, "no such desktop '%s'", names[i]);
+			free(ordered);
+			return false;
+		}
+		for (int j = 0; j < i; j++) {
+			if (ordered[j] == d) {
+				snprintf(err, errlen, "duplicate desktop '%s'", names[i]);
+				free(ordered);
+				return false;
+			}
+		}
+		ordered[i] = d;
+	}
+
+	m->desk_head = ordered[0];
+	m->desk_tail = ordered[count - 1];
+	for (int i = 0; i < count; i++) {
+		ordered[i]->prev = i > 0 ? ordered[i - 1] : NULL;
+		ordered[i]->next = i + 1 < count ? ordered[i + 1] : NULL;
+	}
+	free(ordered);
+	return true;
+}
+
 bool shale_monitor_focus(struct shale_server *server, struct shale_monitor *m) {
 	if (m == NULL) {
 		return false;

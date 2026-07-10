@@ -13,10 +13,19 @@ out=$("$SHALEC_BIN" query -T)
 out=$("$SHALEC_BIN" query -D)
 [ "$out" = "phase3
 chat" ] || fail "query -D after removing web expected phase3/chat, got '$out'"
+"$SHALEC_BIN" monitor -o chat phase3 || fail "monitor -o chat phase3 failed"
+out=$("$SHALEC_BIN" query -D)
+[ "$out" = "chat
+phase3" ] || fail "query -D after monitor -o chat phase3 expected chat/phase3, got '$out'"
+"$SHALEC_BIN" monitor -o phase3 chat || fail "monitor -o phase3 chat restore failed"
+EXPECT_FAIL_CONTAINS="duplicate desktop"
+expect_fail "monitor -o duplicate desktop" "$SHALEC_BIN" monitor -o phase3 phase3
+EXPECT_FAIL_CONTAINS="reorder requires exactly"
+expect_fail "monitor -o missing desktop" "$SHALEC_BIN" monitor -o phase3
 "$SHALEC_BIN" desktop -f phase3 || fail "desktop -f phase3 restore failed"
 
-EXPECT_FAIL_CONTAINS="reordering desktops requires"
-expect_fail "monitor -o" "$SHALEC_BIN" monitor -o web
+EXPECT_FAIL_CONTAINS="no such desktop"
+expect_fail "monitor -o unknown desktop" "$SHALEC_BIN" monitor -o phase3 web
 EXPECT_FAIL_CONTAINS="monitor swap requires"
 expect_fail "monitor -s" "$SHALEC_BIN" monitor -s focused
 
