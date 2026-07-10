@@ -463,6 +463,7 @@ bool shale_tree_reattach_toplevel(struct shale_server *server, struct shale_topl
 struct shale_desktop *shale_node_owning_desktop(struct shale_server *server, struct shale_node *n);
 bool shale_tree_move_toplevel_to_desktop(struct shale_server *server,
 	struct shale_toplevel *toplevel, struct shale_desktop *dest);
+bool shale_tree_float_toplevel(struct shale_server *server, struct shale_toplevel *toplevel);
 void shale_tree_insert_receptacle(struct shale_server *server);
 void shale_tree_set_fullscreen(struct shale_server *server,
 	struct shale_toplevel *toplevel, bool enable);

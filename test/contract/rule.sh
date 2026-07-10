@@ -73,6 +73,30 @@ if [ -x "${HEADLESS_CLIENT_BIN:-}" ]; then
 	wait_for_node_count "$base_nodes"
 fi
 
+"$SHALEC_BIN" rule -a FloatProbe state=floating || fail "rule -a FloatProbe state=floating failed"
+if [ -x "${HEADLESS_CLIENT_BIN:-}" ]; then
+	base_nodes=$(node_count)
+	SHALE_HEADLESS_APP_ID=FloatProbe "$HEADLESS_CLIENT_BIN" >"$CLIENT_LOG" 2>&1 &
+	CLIENT_PID=$!
+	wait_for_mapped_client "$CLIENT_LOG"
+	i=0
+	while [ "$i" -lt 50 ]; do
+		out=$("$SHALEC_BIN" query -T -n focused)
+		case "$out" in
+			*'"state":"floating"'*'"app_id":"FloatProbe"'*) break ;;
+		esac
+		i=$((i + 1))
+		sleep 0.1
+	done
+	case "$out" in
+		*'"state":"floating"'*'"app_id":"FloatProbe"'*) ;;
+		*) fail "state=floating rule should map FloatProbe as floating, got '$out'" ;;
+	esac
+	stop_rule_client
+	wait_for_node_count "$base_nodes"
+fi
+"$SHALEC_BIN" rule -r all || fail "rule -r all after state=floating application failed"
+
 # Option combinations: rule storage round-trips whatever option string it's
 # given, since option validation/application is Phase 5 work
 # (docs/phase-audit.md). Exercise the full documented option set at once.

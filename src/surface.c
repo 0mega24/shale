@@ -15,6 +15,9 @@ static void xdg_toplevel_map(struct wl_listener *listener, void *data) {
 	}
 
 	shale_tree_insert_toplevel(toplevel->server, toplevel);
+	if (shale_rule_match_state(toplevel->server, toplevel->xdg_toplevel, "floating")) {
+		shale_tree_float_toplevel(toplevel->server, toplevel);
+	}
 	shale_focus_toplevel(toplevel, toplevel->xdg_toplevel->base->surface);
 }
 

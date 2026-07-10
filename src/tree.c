@@ -392,6 +392,34 @@ bool shale_tree_detach_toplevel(struct shale_server *server, struct shale_toplev
 	return true;
 }
 
+bool shale_tree_float_toplevel(struct shale_server *server, struct shale_toplevel *toplevel) {
+	struct shale_node *n = toplevel->node;
+	if (n == NULL) {
+		return false;
+	}
+	if (n->state == NODE_FLOATING) {
+		return true;
+	}
+
+	struct shale_desktop *owner = shale_node_owning_desktop(server, n);
+	shale_tree_detach_toplevel(server, toplevel);
+	n->state = NODE_FLOATING;
+	struct wlr_box box = n->saved_geometry;
+	if (box.width <= 0 || box.height <= 0) {
+		box = shale_desktop_layout_rect(owner != NULL ? owner : shale_focused_desktop(server));
+	}
+	n->rectangle = box;
+	wlr_scene_node_set_position(&toplevel->scene_tree->node, box.x, box.y);
+	wlr_xdg_toplevel_set_size(toplevel->xdg_toplevel, box.width, box.height);
+	shale_border_update(toplevel, false);
+
+	struct shale_floating_entry *entry = calloc(1, sizeof(*entry));
+	entry->toplevel = toplevel;
+	wl_list_insert(&server->floating.entries, &entry->link);
+	toplevel->floating_entry = entry;
+	return true;
+}
+
 void shale_tree_insert_receptacle(struct shale_server *server) {
 	struct shale_node *n = make_node(server);
 	insert_node_into_tree(server, shale_focused_desktop(server), n);

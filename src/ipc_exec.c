@@ -223,22 +223,7 @@ static struct ipc_response exec_node(struct shale_server *server,
 				if (want == NODE_FULLSCREEN) {
 					shale_tree_set_fullscreen(server, tl, true);
 				} else if (want == NODE_FLOATING && cur != NODE_FLOATING) {
-					struct shale_desktop *owner = shale_node_owning_desktop(server, target);
-					shale_tree_detach_toplevel(server, tl);
-					target->state = NODE_FLOATING;
-					struct wlr_box box = target->saved_geometry;
-					if (box.width <= 0 || box.height <= 0) {
-						box = shale_desktop_layout_rect(
-							owner != NULL ? owner : shale_focused_desktop(server));
-					}
-					target->rectangle = box;
-					wlr_scene_node_set_position(&tl->scene_tree->node, box.x, box.y);
-					wlr_xdg_toplevel_set_size(tl->xdg_toplevel, box.width, box.height);
-					shale_border_update(tl, false);
-					struct shale_floating_entry *entry = calloc(1, sizeof(*entry));
-					entry->toplevel = tl;
-					wl_list_insert(&server->floating.entries, &entry->link);
-					tl->floating_entry = entry;
+					shale_tree_float_toplevel(server, tl);
 				} else if ((want == NODE_TILED || want == NODE_PSEUDO_TILED) &&
 						cur == NODE_FLOATING) {
 					if (tl->floating_entry != NULL) {
