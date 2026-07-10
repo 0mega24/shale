@@ -32,11 +32,17 @@ out=$("$SHALEC_BIN" config layout.min_window_height)
 out=$("$SHALEC_BIN" config session.vt_switching)
 [ "$out" = "true" ] || fail "config session.vt_switching default expected 'true', got '$out'"
 "$SHALEC_BIN" config session.vt_switching false || fail "config session.vt_switching false failed"
+out=$("$SHALEC_BIN" config xwayland.enabled)
+[ "$out" = "true" ] || fail "config xwayland.enabled default expected 'true', got '$out'"
+"$SHALEC_BIN" config xwayland.enabled false || fail "config xwayland.enabled false failed"
+out=$("$SHALEC_BIN" config xwayland.enabled)
+[ "$out" = "false" ] || fail "config xwayland.enabled after set expected 'false', got '$out'"
 "$SHALEC_BIN" config bindings.repeat_delay_ms 600 || fail "config bindings.repeat_delay_ms restore failed"
 "$SHALEC_BIN" config bindings.repeat_interval_ms 40 || fail "config bindings.repeat_interval_ms restore failed"
 "$SHALEC_BIN" config layout.min_window_width 80 || fail "config layout.min_window_width restore failed"
 "$SHALEC_BIN" config layout.min_window_height 60 || fail "config layout.min_window_height restore failed"
 "$SHALEC_BIN" config session.vt_switching true || fail "config session.vt_switching restore failed"
+"$SHALEC_BIN" config xwayland.enabled true || fail "config xwayland.enabled restore failed"
 
 # pointer_modifier/pointer_action1-3: config surface only, drag itself needs real input (see phase-audit.md).
 out=$("$SHALEC_BIN" config pointer_modifier)

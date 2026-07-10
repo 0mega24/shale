@@ -9,6 +9,7 @@ shale_lib_sources = files(
   'scratchpad.c',
   'config.c',
   'rule.c',
+  'xwayland.c',
   'ipc_parse.c',
   'ipc_selector.c',
   'ipc_json.c',

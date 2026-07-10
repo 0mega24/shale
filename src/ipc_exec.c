@@ -713,6 +713,9 @@ static struct ipc_response exec_config(struct shale_server *server,
 			return resp_err("scoped config requires multi-desktop/monitor support (Phase 5)");
 		}
 		shale_config_set(server, cmd->key, cmd->value);
+		if (strcmp(cmd->key, "xwayland.enabled") == 0 && !shale_xwayland_update(server)) {
+			return resp_err("failed to update xwayland");
+		}
 		shale_tree_relayout(server);
 		return resp_ok(NULL);
 	}

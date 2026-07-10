@@ -94,7 +94,7 @@ int main(int argc, char *argv[]) {
 		return 1;
 	}
 
-	wlr_compositor_create(server.wl_display, 5, server.renderer);
+	server.compositor = wlr_compositor_create(server.wl_display, 5, server.renderer);
 	wlr_subcompositor_create(server.wl_display);
 	wlr_data_device_manager_create(server.wl_display);
 
@@ -113,6 +113,7 @@ int main(int argc, char *argv[]) {
 	shale_surface_init(&server);
 	shale_seat_init(&server);
 	shale_input_init(&server);
+	shale_xwayland_update(&server);
 
 	const char *socket = wl_display_add_socket_auto(server.wl_display);
 	if (!socket) {
@@ -160,6 +161,7 @@ int main(int argc, char *argv[]) {
 
 	shale_ipc_finish(&server);
 	shale_bindings_finish(&server);
+	shale_xwayland_finish(&server);
 	wl_display_destroy_clients(server.wl_display);
 	wlr_scene_node_destroy(&server.scene->tree.node);
 	wlr_xcursor_manager_destroy(server.cursor_mgr);

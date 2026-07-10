@@ -12,6 +12,7 @@
 #include <wlr/types/wlr_xcursor_manager.h>
 #include <wlr/types/wlr_xdg_decoration_v1.h>
 #include <wlr/types/wlr_xdg_shell.h>
+#include <wlr/xwayland.h>
 #include <xkbcommon/xkbcommon.h>
 
 struct wlr_session;
@@ -288,8 +289,11 @@ struct shale_server {
 	struct wlr_session *session;
 	struct wlr_renderer *renderer;
 	struct wlr_allocator *allocator;
+	struct wlr_compositor *compositor;
 	struct wlr_scene *scene;
 	struct wlr_scene_output_layout *scene_layout;
+	struct wlr_xwayland *xwayland;
+	struct wl_listener new_xwayland_surface;
 
 	struct wlr_xdg_shell *xdg_shell;
 	struct wl_listener new_xdg_toplevel;
@@ -532,6 +536,10 @@ bool shale_rule_match_state(struct shale_server *server,
 bool shale_rule_match_option(struct shale_server *server,
 	struct wlr_xdg_toplevel *xdg_toplevel, const char *key,
 	char *out, size_t out_len);
+
+/* xwayland.c */
+bool shale_xwayland_update(struct shale_server *server);
+void shale_xwayland_finish(struct shale_server *server);
 
 /* ipc_events.c */
 void shale_ipc_emit(struct shale_server *server, struct shale_event *event);

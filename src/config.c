@@ -49,6 +49,7 @@ static const struct default_kv defaults[] = {
 	{"pointer_action1", "move"},
 	{"pointer_action2", "resize_side"},
 	{"pointer_action3", "resize_corner"},
+	{"xwayland.enabled", "true"},
 };
 
 static struct shale_config_entry *find_entry(struct shale_server *server, const char *key) {

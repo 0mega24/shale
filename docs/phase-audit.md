@@ -677,6 +677,19 @@ Implemented early:
   consuming it. Contract coverage adds a void after `desktop -R`, verifies
   multiple `client:null` leaves in `query -T`, maps a real headless client,
   and verifies the void leaves remain present.
+- Xwayland startup scaffolding exists behind `xwayland.enabled` (default
+  `true`). At startup Shale creates wlroots' lazy Xwayland server, wires it
+  to the compositor seat, exports `DISPLAY` when wlroots provides a display
+  name, and registers a `new_surface` listener. Changing
+  `xwayland.enabled` live toggles whether Shale-spawned children inherit
+  that `DISPLAY`; the wlroots object itself is kept until compositor
+  shutdown because destroying/recreating it in one run is not supported by
+  the current wlroots integration. Contract coverage verifies the config
+  key round-trips through IPC; if the host lacks the Xwayland binary,
+  wlroots may decline creation, which Shale logs without failing the config
+  IPC request. This is not full X11 client management yet: the current
+  listener logs Xwayland surfaces instead of inserting them into the normal
+  managed toplevel path.
 - The first monitor and its first desktop are no longer embedded fields on
   `shale_server` -- they're heap-allocated through the same `make_monitor`/
   `make_desktop` path as every other monitor/desktop, closing two real bugs
@@ -823,7 +836,8 @@ Missing:
 - Rule option application beyond `state=scratch`/`state=floating`/
   `state=fullscreen`
   (border/center placement, effects metadata).
-- Xwayland integration and config toggle.
+- Xwayland surface management (map/configure/focus/close X11 windows through
+  the same tree/rule path as xdg-shell).
 - Preselection overlay UI.
 - Three-monitor NVIDIA exit test.
 
