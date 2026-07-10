@@ -102,7 +102,12 @@ int main(void) {
 	struct xdg_surface *xdg_surface = xdg_wm_base_get_xdg_surface(wm_base, surface);
 	xdg_surface_add_listener(xdg_surface, &xdg_surface_listener, NULL);
 	struct xdg_toplevel *toplevel = xdg_surface_get_toplevel(xdg_surface);
-	xdg_toplevel_set_title(toplevel, "shale-contract-test");
+	const char *title = getenv("SHALE_HEADLESS_TITLE");
+	const char *app_id = getenv("SHALE_HEADLESS_APP_ID");
+	xdg_toplevel_set_title(toplevel, title != NULL ? title : "shale-contract-test");
+	if (app_id != NULL) {
+		xdg_toplevel_set_app_id(toplevel, app_id);
+	}
 
 	wl_surface_commit(surface);
 	while (!configured) {

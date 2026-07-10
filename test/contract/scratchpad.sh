@@ -1,8 +1,7 @@
 # scratchpad subject: toggle/hide/close/cycle/list-profiles, and the
 # Phase 5 promote deferred error. No scratchpad window exists in this
-# process (real capture needs a rule-driven app_id match, see
-# docs/ipc.md), so these exercise the parse+exec path against an empty
-# scratchpad list.
+# process here, so these exercise the parse+exec path against an empty
+# scratchpad list. Rule-driven capture is covered in rule.sh.
 
 "$SHALEC_BIN" config scratchpad.spawn_command "" || fail "disable scratchpad spawn failed"
 "$SHALEC_BIN" config scratchpad.profile_music "" || fail "set empty scratchpad profile failed"

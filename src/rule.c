@@ -1,6 +1,8 @@
+#include <fnmatch.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <wlr/types/wlr_xdg_shell.h>
 
 #include "shale.h"
 
@@ -36,4 +38,61 @@ void shale_rule_remove_all(struct shale_server *server) {
 		wl_list_remove(&rule->link);
 		free(rule);
 	}
+}
+
+static bool match_part(const char *pattern, const char *value) {
+	if (pattern == NULL || pattern[0] == '\0' || strcmp(pattern, "*") == 0) {
+		return true;
+	}
+	return fnmatch(pattern, value != NULL ? value : "", 0) == 0;
+}
+
+static bool pattern_matches(const char *pattern, struct wlr_xdg_toplevel *xdg_toplevel) {
+	char buf[256];
+	snprintf(buf, sizeof(buf), "%s", pattern);
+
+	char *class = buf;
+	char *instance = strchr(class, ':');
+	char *title = NULL;
+	if (instance != NULL) {
+		*instance++ = '\0';
+		title = strchr(instance, ':');
+		if (title != NULL) {
+			*title++ = '\0';
+		}
+	}
+
+	if (!match_part(class, xdg_toplevel->app_id)) {
+		return false;
+	}
+	if (instance != NULL && !match_part(instance, "")) {
+		return false;
+	}
+	if (title != NULL && !match_part(title, xdg_toplevel->title)) {
+		return false;
+	}
+	return true;
+}
+
+static bool options_have_state(const char *options, const char *state) {
+	char buf[512];
+	snprintf(buf, sizeof(buf), "%s", options != NULL ? options : "");
+	for (char *tok = strtok(buf, " \t"); tok != NULL; tok = strtok(NULL, " \t")) {
+		if (strncmp(tok, "state=", 6) == 0 && strcmp(tok + 6, state) == 0) {
+			return true;
+		}
+	}
+	return false;
+}
+
+bool shale_rule_match_state(struct shale_server *server,
+		struct wlr_xdg_toplevel *xdg_toplevel, const char *state) {
+	struct shale_rule *rule;
+	wl_list_for_each(rule, &server->rules.rules, link) {
+		if (pattern_matches(rule->pattern, xdg_toplevel) &&
+				options_have_state(rule->options, state)) {
+			return true;
+		}
+	}
+	return false;
 }

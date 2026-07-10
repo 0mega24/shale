@@ -9,21 +9,9 @@
 
 #include "shale.h"
 
-/*
- * Rule-driven capture (rule -a ... state=scratch) is Phase 5. Until then,
- * a client is claimed for the scratchpad by app_id, matching the default
- * scratchpad.spawn_command config value.
- */
-#define SHALE_SCRATCH_APP_ID  "shale-scratch"
-
 void shale_scratchpad_init(struct shale_server *server) {
 	wl_list_init(&server->scratchpad.entries);
 	server->scratchpad.last_shown = NULL;
-}
-
-bool shale_scratchpad_should_capture(struct wlr_xdg_toplevel *xdg_toplevel) {
-	return xdg_toplevel->app_id != NULL &&
-		strcmp(xdg_toplevel->app_id, SHALE_SCRATCH_APP_ID) == 0;
 }
 
 static struct wlr_box scratchpad_box(struct shale_server *server) {

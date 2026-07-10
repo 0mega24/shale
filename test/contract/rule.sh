@@ -1,4 +1,55 @@
-# rule subject: add/list/remove (storage only, no option validation yet).
+# rule subject: add/list/remove plus map-time state=scratch application.
+
+wait_for_mapped_client() {
+	log=$1
+	i=0
+	while ! grep -q mapped "$log" 2>/dev/null; do
+		i=$((i + 1))
+		if [ "$i" -gt 50 ]; then
+			fail "headless_client never reported mapped"
+			cat "$log" >&2
+			break
+		fi
+		sleep 0.1
+	done
+}
+
+node_count() {
+	out=$("$SHALEC_BIN" query -N)
+	if [ -z "$out" ]; then
+		printf '0\n'
+	else
+		printf '%s\n' "$out" | grep -c '^0x'
+	fi
+}
+
+wait_for_node_count() {
+	want=$1
+	i=0
+	while [ "$i" -lt 50 ]; do
+		got=$(node_count)
+		[ "$got" -eq "$want" ] && return
+		i=$((i + 1))
+		sleep 0.1
+	done
+	current=$("$SHALEC_BIN" query -N)
+	fail "query -N expected $want nodes, got $got: '$current'"
+}
+
+stop_rule_client() {
+	[ -n "$CLIENT_PID" ] || return
+	kill "$CLIENT_PID" 2>/dev/null || true
+	i=0
+	while kill -0 "$CLIENT_PID" 2>/dev/null && [ "$i" -lt 20 ]; do
+		i=$((i + 1))
+		sleep 0.1
+	done
+	if kill -0 "$CLIENT_PID" 2>/dev/null; then
+		kill -9 "$CLIENT_PID" 2>/dev/null || true
+	fi
+	wait "$CLIENT_PID" 2>/dev/null || true
+	CLIENT_PID=""
+}
 
 "$SHALEC_BIN" rule -a Firefox state=floating || fail "rule -a failed"
 out=$("$SHALEC_BIN" rule -l)
@@ -9,6 +60,18 @@ esac
 "$SHALEC_BIN" rule -r all || fail "rule -r all failed"
 out=$("$SHALEC_BIN" rule -l)
 [ -z "$out" ] || fail "rule -l after 'rule -r all' expected empty, got '$out'"
+
+if [ -x "${HEADLESS_CLIENT_BIN:-}" ]; then
+	base_nodes=$(node_count)
+	SHALE_HEADLESS_APP_ID=shale-scratch "$HEADLESS_CLIENT_BIN" >"$CLIENT_LOG" 2>&1 &
+	CLIENT_PID=$!
+	wait_for_mapped_client "$CLIENT_LOG"
+	got=$(node_count)
+	[ "$got" -gt "$base_nodes" ] ||
+		fail "shale-scratch app_id without a rule should tile normally; node count stayed $got"
+	stop_rule_client
+	wait_for_node_count "$base_nodes"
+fi
 
 # Option combinations: rule storage round-trips whatever option string it's
 # given, since option validation/application is Phase 5 work
@@ -24,14 +87,27 @@ case "$out" in
 esac
 
 "$SHALEC_BIN" rule -a Firefox state=scratch || fail "rule -a Firefox state=scratch failed"
-out=$("$SHALEC_BIN" rule -l)
-case "$out" in
+rules_out=$("$SHALEC_BIN" rule -l)
+case "$rules_out" in
 	*state=scratch*) ;;
-	*) fail "rule -l expected 'state=scratch' to round-trip, got '$out'" ;;
+	*) fail "rule -l expected 'state=scratch' to round-trip, got '$rules_out'" ;;
 esac
 
-idx=$(printf '%s\n' "$out" | sed -n 's/^\([0-9][0-9]*\): Firefox .*/\1/p')
-[ -n "$idx" ] || fail "could not parse the index of the just-added Firefox rule from '$out'"
+if [ -x "${HEADLESS_CLIENT_BIN:-}" ]; then
+	base_nodes=$(node_count)
+	SHALE_HEADLESS_APP_ID=Firefox "$HEADLESS_CLIENT_BIN" >"$CLIENT_LOG" 2>&1 &
+	CLIENT_PID=$!
+	wait_for_mapped_client "$CLIENT_LOG"
+	got=$(node_count)
+	[ "$got" -eq "$base_nodes" ] ||
+		fail "state=scratch rule should keep Firefox out of query -N; expected $base_nodes nodes, got $got"
+	"$SHALEC_BIN" scratchpad toggle || fail "scratchpad toggle should show captured Firefox scratchpad"
+	stop_rule_client
+	wait_for_node_count "$base_nodes"
+fi
+
+idx=$(printf '%s\n' "$rules_out" | sed -n 's/^\([0-9][0-9]*\): Firefox .*/\1/p')
+[ -n "$idx" ] || fail "could not parse the index of the just-added Firefox rule from '$rules_out'"
 "$SHALEC_BIN" rule -r "$idx" || fail "rule -r $idx (remove by index) failed"
 out=$("$SHALEC_BIN" rule -l)
 case "$out" in

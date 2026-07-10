@@ -483,7 +483,6 @@ void shale_presel_free(struct shale_server *server, struct shale_node *n);
 
 /* scratchpad.c */
 void shale_scratchpad_init(struct shale_server *server);
-bool shale_scratchpad_should_capture(struct wlr_xdg_toplevel *xdg_toplevel);
 void shale_scratchpad_add(struct shale_server *server, struct shale_toplevel *toplevel);
 void shale_scratchpad_remove(struct shale_toplevel *toplevel);
 void shale_scratchpad_toggle(struct shale_server *server, const char *profile);
@@ -522,6 +521,8 @@ void shale_rule_init(struct shale_server *server);
 uint32_t shale_rule_add(struct shale_server *server, const char *pattern, const char *options);
 bool shale_rule_remove(struct shale_server *server, uint32_t index);
 void shale_rule_remove_all(struct shale_server *server);
+bool shale_rule_match_state(struct shale_server *server,
+	struct wlr_xdg_toplevel *xdg_toplevel, const char *state);
 
 /* ipc_events.c */
 void shale_ipc_emit(struct shale_server *server, struct shale_event *event);

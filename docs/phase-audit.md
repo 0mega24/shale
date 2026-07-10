@@ -316,9 +316,10 @@ Implemented and verified this session (round two):
   `test/contract_test.sh`), since it kills and re-execs the very compositor
   process every other check in the run depends on; asserts the socket
   comes back and desktop/monitor/node state resets to defaults.
-- `rule -a` option combinations: confirmed rule storage still does not
-  validate or apply options (see `rule.c`/`ipc_exec.c`'s `exec_rule`), so
-  "option combinations" coverage here means round-tripping the full
+- `rule -a` option combinations: most rule options still only round-trip
+  through storage (see the Phase 5 section for the implemented
+  `state=scratch` path), so "option combinations" coverage here means
+  round-tripping the full
   documented option set (`desktop=`, `monitor=`, `state=`, `layer=`,
   `follow=`, `sticky=`, `hidden=`, `border=`, `center=`, `opacity=`,
   `corner=`, `blur=`, plus `state=scratch`) through `rule -a` and `rule -l`,
@@ -621,6 +622,18 @@ Implemented early:
   desktop's owning monitor, visibility, and layout. Contract coverage
   verifies same-monitor no-op behavior and a two-monitor swap/restore via
   `query -D`.
+- Rule matching now runs at xdg-toplevel map time for `state=scratch`.
+  Pattern matching supports `class`, `class:instance`, and
+  `class:instance:title` shapes against Wayland `app_id` and title (the
+  X11-style instance field is accepted as empty or `*` because xdg-shell
+  has no separate instance). A matching `state=scratch` rule routes the
+  toplevel to Shale's scratchpad list instead of the BSP tree. The old
+  hardcoded `app_id == shale-scratch` capture path has been removed, so
+  scratchpad capture is now declarative via `rule -a CLASS state=scratch`.
+  Contract coverage verifies both sides: `app_id=shale-scratch` without a
+  rule tiles normally, and `rule -a Firefox state=scratch` keeps a real
+  `app_id=Firefox` headless client out of `query -N` while making it
+  available to `scratchpad toggle`.
 - The first monitor and its first desktop are no longer embedded fields on
   `shale_server` -- they're heap-allocated through the same `make_monitor`/
   `make_desktop` path as every other monitor/desktop, closing two real bugs
@@ -765,8 +778,8 @@ Missing:
   good (as opposed to today's leave-output-less-for-later-replug behavior).
 - `wlr-output-management`.
 - Void-space data model and `desktop --add-void` execution.
-- Rule matching on class/instance/title and rule application on map.
-- `state=scratch` rule capture.
+- Rule option application beyond `state=scratch` (`state=floating`,
+  desktop/monitor routing, layer, flags, effects metadata).
 - Scratchpad promotion into the focused workspace as a locked managed
   window.
 - Xwayland integration and config toggle.
