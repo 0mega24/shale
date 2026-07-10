@@ -32,6 +32,66 @@ void shale_monitor_init_single(struct shale_server *server) {
 	shale_monitor_add_desktop(server, m, NULL);
 }
 
+/* bspwm orders monitors by rectangle: top-to-bottom, then left-to-right. */
+static void insert_monitor_sorted(struct shale_server *server, struct shale_monitor *m) {
+	struct shale_monitor *cur = server->mon_head;
+	while (cur != NULL) {
+		bool before = m->rectangle.y < cur->rectangle.y ||
+			(m->rectangle.y == cur->rectangle.y && m->rectangle.x < cur->rectangle.x);
+		if (before) {
+			break;
+		}
+		cur = cur->next;
+	}
+	if (cur == NULL) {
+		m->prev = server->mon_tail;
+		m->next = NULL;
+		if (server->mon_tail != NULL) {
+			server->mon_tail->next = m;
+		} else {
+			server->mon_head = m;
+		}
+		server->mon_tail = m;
+	} else {
+		m->next = cur;
+		m->prev = cur->prev;
+		if (cur->prev != NULL) {
+			cur->prev->next = m;
+		} else {
+			server->mon_head = m;
+		}
+		cur->prev = m;
+	}
+}
+
+static struct shale_monitor *find_output_less_monitor(struct shale_server *server) {
+	for (struct shale_monitor *m = server->mon_head; m != NULL; m = m->next) {
+		if (m->output == NULL) {
+			return m;
+		}
+	}
+	return NULL;
+}
+
+struct shale_monitor *shale_monitor_bind_output(struct shale_server *server,
+		struct shale_output *output, const char *name, struct wlr_box rect) {
+	struct shale_monitor *m = find_output_less_monitor(server);
+	if (m == NULL) {
+		m = make_monitor(server, name);
+		shale_monitor_add_desktop(server, m, NULL);
+		m->rectangle = rect;
+		insert_monitor_sorted(server, m);
+	} else {
+		m->rectangle = rect;
+	}
+	m->output = output;
+	output->monitor = m;
+	if (server->mon == NULL) {
+		server->mon = m;
+	}
+	return m;
+}
+
 struct shale_monitor *shale_focused_monitor(struct shale_server *server) {
 	return server->mon != NULL ? server->mon : server->mon_head;
 }

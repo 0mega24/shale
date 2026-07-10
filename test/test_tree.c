@@ -352,6 +352,42 @@ static void test_monitor_rect_independence(void) {
 	CHECK(b_leaf->rectangle.height == 100);
 }
 
+/*
+ * bspwm orders its monitor list by rectangle: top-to-bottom, then
+ * left-to-right. shale_monitor_bind_output's first real output reuses the
+ * output-less bootstrap monitor created at startup (no new allocation);
+ * later outputs are inserted into mon_head/mon_tail in that same order.
+ */
+static void test_monitor_bind_output_ordering(void) {
+	struct shale_server server;
+	setup_server(&server, 300, 200);
+	struct shale_monitor *bootstrap = server.mon_head;
+
+	struct shale_output out_a = {0};
+	struct shale_output out_b = {0};
+	struct shale_output out_c = {0};
+
+	struct shale_monitor *a = shale_monitor_bind_output(&server, &out_a, "A",
+		(struct wlr_box){0, 0, 1920, 1080});
+	CHECK(a == bootstrap);
+	CHECK(server.mon_head == a && server.mon_tail == a);
+
+	struct shale_monitor *b = shale_monitor_bind_output(&server, &out_b, "B",
+		(struct wlr_box){1920, 0, 1920, 1080});
+	CHECK(server.mon_head == a);
+	CHECK(server.mon_tail == b);
+	CHECK(a->next == b);
+	CHECK(b->prev == a);
+
+	struct shale_monitor *c = shale_monitor_bind_output(&server, &out_c, "C",
+		(struct wlr_box){0, -1080, 1920, 1080});
+	CHECK(server.mon_head == c);
+	CHECK(c->next == a);
+	CHECK(a->prev == c);
+	CHECK(server.mon_tail == b);
+	CHECK(out_a.monitor == a && out_b.monitor == b && out_c.monitor == c);
+}
+
 static void test_presel_live_retile(void) {
 	struct shale_server server;
 	setup_server(&server, 200, 100);
@@ -438,6 +474,7 @@ int main(void) {
 	test_monocle_layout_receptacles();
 	test_layout_minimum_size_clamps_split();
 	test_monitor_rect_independence();
+	test_monitor_bind_output_ordering();
 	test_presel_live_retile();
 	test_presel_overlay_mode_skips_retile();
 

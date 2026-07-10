@@ -73,10 +73,6 @@ static void server_new_output(struct wl_listener *listener, void *data) {
 	struct shale_output *output = calloc(1, sizeof(*output));
 	output->wlr_output = wlr_output;
 	output->server = server;
-	if (server->mon_head->output == NULL) {
-		server->mon_head->output = output;
-		output->monitor = server->mon_head;
-	}
 
 	output->frame.notify = output_frame;
 	wl_signal_add(&wlr_output->events.frame, &output->frame);
@@ -95,7 +91,10 @@ static void server_new_output(struct wl_listener *listener, void *data) {
 		wlr_scene_output_create(server->scene, wlr_output);
 	wlr_scene_output_layout_add_output(server->scene_layout, l_output, scene_output);
 
-	shale_output_update_monitor_rect(server, output);
+	struct wlr_box rect;
+	wlr_output_layout_get_box(server->output_layout, wlr_output, &rect);
+	shale_monitor_bind_output(server, output, wlr_output->name, rect);
+	shale_tree_relayout_monitor(server, output->monitor);
 }
 
 void shale_output_init(struct shale_server *server) {

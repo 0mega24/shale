@@ -381,6 +381,8 @@ struct shale_desktop *shale_focused_desktop(struct shale_server *server);
 struct wlr_box shale_desktop_layout_rect(struct shale_desktop *d);
 struct shale_desktop *shale_monitor_add_desktop(struct shale_server *server,
 	struct shale_monitor *m, const char *name);
+struct shale_monitor *shale_monitor_bind_output(struct shale_server *server,
+	struct shale_output *output, const char *name, struct wlr_box rect);
 bool shale_monitor_reset_desktops(struct shale_server *server,
 	struct shale_monitor *m, const char names[][64], int name_count,
 	char *err, size_t errlen);

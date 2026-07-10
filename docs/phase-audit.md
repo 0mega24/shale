@@ -582,6 +582,27 @@ Implemented early:
   touching the other's; contract coverage in `test/contract/monitor.sh`
   exercises the same shrink-then-grow-back through the real `monitor
   --mode` IPC command via `query -T`.
+- Real per-output monitor creation: `server_new_output` no longer special-cases
+  only the first `wlr_output`. Every connected output either reuses an
+  existing output-less monitor (the startup bootstrap monitor for the first
+  output, or a monitor left behind by a prior unplug) via
+  `shale_monitor_bind_output`, or gets a brand-new `shale_monitor` (named
+  from the `wlr_output`'s own name) with its own default desktop, inserted
+  into `mon_head`/`mon_tail` in bspwm's rectangle order (top-to-bottom, then
+  left-to-right) via a new `insert_monitor_sorted`. This is what actually
+  gives two real displays independent desktop rings and layout rectangles
+  instead of one BSP tree spanning the union of both screens' geometry.
+  Unit-tested directly in `test/test_tree.c`
+  (`test_monitor_bind_output_ordering`) with three synthetic outputs at
+  distinct rectangles, since the headless test backend only ever creates
+  one real output today -- full IPC-level verification against two real
+  outputs (and hot-plug removal policy) is deferred to the next steps in
+  this same effort (headless multi-output test support, then mirroring and
+  hot-plug). `output_destroy`'s existing behavior (clear the monitor's
+  `output` pointer, leave the monitor/desktops/tree otherwise intact) is
+  unchanged for now and is exactly what makes the output-less-monitor reuse
+  path work for a later replug; the real merge-onto-neighbor policy for a
+  monitor that's permanently gone is still to come.
 - Some monitor command parsing/execution exists for output mode, scale, and
   position on the first output.
 - Rule storage exists.
@@ -601,10 +622,9 @@ Memory baseline on this host, captured with `test/memory_baseline.sh
   as the useful regression signal, not raw RSS.
 
 Missing:
-- Real monitor list with focus order.
-- Per-monitor desktop rings.
 - Desktop add/remove/reorder/move/swap.
-- Hot-plug policy for moving desktops/windows when outputs disappear.
+- Hot-plug policy for moving desktops/windows when outputs disappear for
+  good (as opposed to today's leave-output-less-for-later-replug behavior).
 - `wlr-output-management`.
 - Void-space data model and `desktop --add-void` execution.
 - Rule matching on class/instance/title and rule application on map.
