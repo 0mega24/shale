@@ -202,6 +202,19 @@ static void process_tiled_move(struct shale_server *server) {
 	if (current == NULL) {
 		return;
 	}
+
+	struct shale_monitor *dest_m = shale_monitor_at(server, server->cursor->x,
+		server->cursor->y);
+	struct shale_desktop *src_d = shale_node_owning_desktop(server, current);
+	if (dest_m != NULL && dest_m->desk != NULL && src_d != NULL &&
+			src_d->monitor != dest_m) {
+		if (shale_tree_move_toplevel_to_desktop(server, dragged, dest_m->desk)) {
+			shale_monitor_focus(server, dest_m);
+			shale_focus_toplevel(dragged, dragged->xdg_toplevel->base->surface);
+		}
+		return;
+	}
+
 	double sx, sy;
 	struct wlr_surface *surface = NULL;
 	struct shale_toplevel *other = shale_desktop_toplevel_at(server,
@@ -315,6 +328,13 @@ static void server_cursor_button(struct wl_listener *listener, void *data) {
 	struct wlr_surface *surface = NULL;
 	struct shale_toplevel *toplevel = shale_desktop_toplevel_at(server,
 			server->cursor->x, server->cursor->y, &surface, &sx, &sy);
+	if (toplevel == NULL) {
+		struct shale_monitor *m = shale_monitor_at(server, server->cursor->x,
+			server->cursor->y);
+		if (m != NULL) {
+			shale_monitor_focus(server, m);
+		}
+	}
 
 	uint32_t mods = 0;
 	struct wlr_keyboard *keyboard = wlr_seat_get_keyboard(server->seat);

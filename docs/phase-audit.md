@@ -143,6 +143,17 @@ Implemented and verified this session:
   `test_detach_toplevel_keeps_history_entry` added to `test/test_tree.c`.
 
 Implemented and verified this session:
+- **Implementation bug found and fixed**: pointer clicks on empty output
+  space did not change the focused monitor because the seat path only
+  focused a monitor as a side effect of focusing a tiled toplevel. That
+  meant a user could click into an empty monitor and the next mapped
+  window still spawned on the old monitor. Added global monitor hit-testing
+  (`shale_monitor_at`) and use it for empty pointer presses; tiled pointer
+  drags now also treat crossing into another monitor rectangle as
+  `node -m`-style movement into that monitor's active desktop before
+  continuing normal same-desktop swaps. Unit coverage now checks monitor
+  coordinate hit-testing in `test/test_tree.c`; manual multi-output drag
+  smoke is still required for Phase 5 exit evidence.
 - `pointer_modifier` + `pointer_action1/2/3` (super+drag move/resize),
   matching bspwm's config keys and button numbering exactly (`src/seat.c`,
   `src/config.c`). Not called out in `docs/roadmap.md` under any phase, but

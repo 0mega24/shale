@@ -388,6 +388,27 @@ static void test_monitor_bind_output_ordering(void) {
 	CHECK(out_a.monitor == a && out_b.monitor == b && out_c.monitor == c);
 }
 
+static void test_monitor_at_uses_global_rectangles(void) {
+	struct shale_server server;
+	setup_server(&server, 300, 200);
+
+	struct shale_output out_a = {0};
+	struct shale_output out_b = {0};
+	struct shale_output out_c = {0};
+	struct shale_monitor *a = shale_monitor_bind_output(&server, &out_a, "A",
+		(struct wlr_box){0, 0, 300, 200});
+	struct shale_monitor *b = shale_monitor_bind_output(&server, &out_b, "B",
+		(struct wlr_box){300, 0, 300, 200});
+	struct shale_monitor *c = shale_monitor_bind_output(&server, &out_c, "C",
+		(struct wlr_box){0, 200, 300, 200});
+
+	CHECK(shale_monitor_at(&server, 10, 10) == a);
+	CHECK(shale_monitor_at(&server, 300, 10) == b);
+	CHECK(shale_monitor_at(&server, 299, 199) == a);
+	CHECK(shale_monitor_at(&server, 10, 200) == c);
+	CHECK(shale_monitor_at(&server, 700, 10) == NULL);
+}
+
 /*
  * root (VERTICAL): left half | c (100,0,100,100)
  *   left (HORIZONTAL): a (0,0,100,50) / b (0,50,100,50)
@@ -500,6 +521,7 @@ int main(void) {
 	test_layout_minimum_size_clamps_split();
 	test_monitor_rect_independence();
 	test_monitor_bind_output_ordering();
+	test_monitor_at_uses_global_rectangles();
 	test_tree_find_fence();
 	test_presel_live_retile();
 	test_presel_overlay_mode_skips_retile();

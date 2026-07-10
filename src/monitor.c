@@ -101,6 +101,16 @@ struct shale_desktop *shale_focused_desktop(struct shale_server *server) {
 	return m != NULL ? m->desk : NULL;
 }
 
+struct shale_monitor *shale_monitor_at(struct shale_server *server, double lx, double ly) {
+	for (struct shale_monitor *m = server->mon_head; m != NULL; m = m->next) {
+		struct wlr_box r = m->rectangle;
+		if (lx >= r.x && lx < r.x + r.width && ly >= r.y && ly < r.y + r.height) {
+			return m;
+		}
+	}
+	return NULL;
+}
+
 struct wlr_box shale_desktop_layout_rect(struct shale_desktop *d) {
 	if (d == NULL || d->monitor == NULL) {
 		return (struct wlr_box){0};

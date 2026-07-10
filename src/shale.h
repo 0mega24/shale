@@ -396,6 +396,7 @@ void shale_output_update_monitor_rect(struct shale_server *server, struct shale_
 void shale_monitor_init_single(struct shale_server *server);
 struct shale_monitor *shale_focused_monitor(struct shale_server *server);
 struct shale_desktop *shale_focused_desktop(struct shale_server *server);
+struct shale_monitor *shale_monitor_at(struct shale_server *server, double lx, double ly);
 struct wlr_box shale_desktop_layout_rect(struct shale_desktop *d);
 struct shale_desktop *shale_monitor_add_desktop(struct shale_server *server,
 	struct shale_monitor *m, const char *name);
