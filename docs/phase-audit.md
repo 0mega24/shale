@@ -634,6 +634,14 @@ Implemented early:
   rule tiles normally, and `rule -a Firefox state=scratch` keeps a real
   `app_id=Firefox` headless client out of `query -N` while making it
   available to `scratchpad toggle`.
+- `scratchpad promote` now promotes a visible scratchpad window into the
+  focused desktop as a normal managed node and sets its `locked` flag. With
+  no argument, it targets the focused visible scratchpad window; with
+  `last`, it targets the most recently shown visible scratchpad window; and
+  with a profile, it targets a visible scratchpad entry for that profile.
+  Contract coverage extends the rule-captured `app_id=Firefox` case above:
+  after `scratchpad toggle`, `scratchpad promote` increases `query -N` by
+  one and `query -T` shows a managed Firefox node with the `locked` flag.
 - The first monitor and its first desktop are no longer embedded fields on
   `shale_server` -- they're heap-allocated through the same `make_monitor`/
   `make_desktop` path as every other monitor/desktop, closing two real bugs
@@ -780,8 +788,6 @@ Missing:
 - Void-space data model and `desktop --add-void` execution.
 - Rule option application beyond `state=scratch` (`state=floating`,
   desktop/monitor routing, layer, flags, effects metadata).
-- Scratchpad promotion into the focused workspace as a locked managed
-  window.
 - Xwayland integration and config toggle.
 - Preselection overlay UI.
 - Three-monitor NVIDIA exit test.
@@ -803,9 +809,6 @@ Remediation:
   instead.
 - Port rule matching behavior from bspwm after confirming branch/source with
   the user if needed.
-- Replace scratchpad app_id capture with `rule -a CLASS state=scratch`.
-- Define and implement `scratchpad promote` with IPC parser and contract
-  coverage once the Phase 5 workspace model can accept promoted windows.
 - Define void-space tree semantics separately from receptacles, then add
   parser and contract coverage for `desktop --add-void`.
 

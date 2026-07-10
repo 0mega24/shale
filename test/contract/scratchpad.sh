@@ -1,7 +1,7 @@
-# scratchpad subject: toggle/hide/close/cycle/list-profiles, and the
-# Phase 5 promote deferred error. No scratchpad window exists in this
-# process here, so these exercise the parse+exec path against an empty
-# scratchpad list. Rule-driven capture is covered in rule.sh.
+# scratchpad subject: toggle/hide/close/cycle/list-profiles/promote. No
+# scratchpad window exists in this process here, so most rows exercise the
+# parse+exec path against an empty scratchpad list. Real promotion coverage
+# is in rule.sh.
 
 "$SHALEC_BIN" config scratchpad.spawn_command "" || fail "disable scratchpad spawn failed"
 "$SHALEC_BIN" config scratchpad.profile_music "" || fail "set empty scratchpad profile failed"
@@ -15,6 +15,7 @@
 "$SHALEC_BIN" scratchpad close music || fail "scratchpad close profile failed"
 "$SHALEC_BIN" scratchpad cycle || fail "scratchpad cycle failed"
 "$SHALEC_BIN" scratchpad list-profiles || fail "scratchpad list-profiles failed"
-EXPECT_FAIL_CONTAINS="scratchpad promote requires Phase 5"
+EXPECT_FAIL_CONTAINS="focused window is not a visible scratchpad window"
 expect_fail "scratchpad promote" "$SHALEC_BIN" scratchpad promote
+EXPECT_FAIL_CONTAINS="no last scratchpad window to promote"
 expect_fail "scratchpad promote last" "$SHALEC_BIN" scratchpad promote last

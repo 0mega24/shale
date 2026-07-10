@@ -493,6 +493,8 @@ void shale_scratchpad_cycle(struct shale_server *server);
 void shale_scratchpad_keep_on_top(struct shale_server *server);
 void shale_scratchpad_list_profiles(struct shale_server *server, char *out, size_t out_len);
 void shale_scratchpad_blur(struct shale_server *server, struct wlr_surface *prev_surface);
+bool shale_scratchpad_promote(struct shale_server *server, const char *profile,
+	bool last, char *err, size_t errlen);
 
 /* bindings.c */
 bool shale_modifier_from_name(const char *name, uint32_t *out);

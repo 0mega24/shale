@@ -220,6 +220,67 @@ void shale_scratchpad_hide_focused(struct shale_server *server) {
 	}
 }
 
+static bool entry_visible(struct shale_scratchpad_entry *entry) {
+	return entry->toplevel->scene_tree->node.enabled;
+}
+
+static struct shale_scratchpad_entry *find_promote_target(struct shale_server *server,
+		const char *profile, bool last, char *err, size_t errlen) {
+	if (last) {
+		struct shale_toplevel *toplevel = server->scratchpad.last_shown;
+		if (toplevel == NULL || toplevel->scratchpad_entry == NULL) {
+			snprintf(err, errlen, "no last scratchpad window to promote");
+			return NULL;
+		}
+		if (!entry_visible(toplevel->scratchpad_entry)) {
+			snprintf(err, errlen, "last scratchpad window is hidden");
+			return NULL;
+		}
+		return toplevel->scratchpad_entry;
+	}
+
+	struct shale_scratchpad_entry *entry;
+	if (profile != NULL && profile[0] != '\0') {
+		wl_list_for_each(entry, &server->scratchpad.entries, link) {
+			if (strcmp(entry->profile, profile) == 0 && entry_visible(entry)) {
+				return entry;
+			}
+		}
+		snprintf(err, errlen, "no visible scratchpad window for profile '%s'", profile);
+		return NULL;
+	}
+
+	wl_list_for_each(entry, &server->scratchpad.entries, link) {
+		if (is_focused_visible_scratch(server, entry)) {
+			return entry;
+		}
+	}
+	snprintf(err, errlen, "focused window is not a visible scratchpad window");
+	return NULL;
+}
+
+bool shale_scratchpad_promote(struct shale_server *server, const char *profile,
+		bool last, char *err, size_t errlen) {
+	struct shale_scratchpad_entry *entry =
+		find_promote_target(server, profile, last, err, errlen);
+	if (entry == NULL) {
+		return false;
+	}
+
+	struct shale_toplevel *toplevel = entry->toplevel;
+	shale_scratchpad_remove(toplevel);
+	set_entry_visible(toplevel, true);
+	shale_tree_insert_toplevel(server, toplevel);
+	if (toplevel->node == NULL) {
+		snprintf(err, errlen, "focused workspace cannot accept scratchpad window");
+		return false;
+	}
+	toplevel->node->flags |= NODE_FLAG_LOCKED;
+	shale_focus_toplevel(toplevel, toplevel->xdg_toplevel->base->surface);
+	shale_border_update(toplevel, true);
+	return true;
+}
+
 void shale_scratchpad_cycle(struct shale_server *server) {
 	if (wl_list_empty(&server->scratchpad.entries)) {
 		return;

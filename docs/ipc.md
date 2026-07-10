@@ -311,9 +311,8 @@ A window becomes a scratchpad window the same way any other rule-driven
 state is assigned: `rule -a CLASS state=scratch`. Shale no longer captures
 scratchpad windows by a fixed `app_id` marker; add the rule that matches
 the `app_id` your scratchpad command launches.
-Scratchpad promotion is also Phase 5 work: it deliberately crosses the
-scratchpad/workspace boundary and therefore depends on the real
-multi-desktop data model.
+Promotion moves a visible scratchpad window into the focused workspace
+immediately and marks the resulting managed node `locked`.
 
 ### `subscribe` — event stream
 

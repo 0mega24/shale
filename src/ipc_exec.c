@@ -847,8 +847,14 @@ static struct ipc_response exec_scratchpad(struct shale_server *server,
 		shale_scratchpad_list_profiles(server, buf, sizeof(buf));
 		return resp_ok(strdup(buf));
 	}
-	case SCRATCH_PROMOTE:
-		return resp_err("scratchpad promote requires Phase 5 workspace promotion support");
+	case SCRATCH_PROMOTE: {
+		char err[256];
+		if (!shale_scratchpad_promote(server, cmd->has_profile ? cmd->profile : NULL,
+				cmd->last, err, sizeof(err))) {
+			return resp_err("%s", err);
+		}
+		return resp_ok(NULL);
+	}
 	}
 	return resp_err("unknown scratchpad verb");
 }

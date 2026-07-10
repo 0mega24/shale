@@ -102,6 +102,13 @@ if [ -x "${HEADLESS_CLIENT_BIN:-}" ]; then
 	[ "$got" -eq "$base_nodes" ] ||
 		fail "state=scratch rule should keep Firefox out of query -N; expected $base_nodes nodes, got $got"
 	"$SHALEC_BIN" scratchpad toggle || fail "scratchpad toggle should show captured Firefox scratchpad"
+	"$SHALEC_BIN" scratchpad promote || fail "scratchpad promote should promote focused Firefox scratchpad"
+	wait_for_node_count $((base_nodes + 1))
+	out=$("$SHALEC_BIN" query -T)
+	case "$out" in
+		*'"flags":['*'"locked"'*'"app_id":"Firefox"'*) ;;
+		*) fail "promoted scratchpad should be a locked managed Firefox node, got '$out'" ;;
+	esac
 	stop_rule_client
 	wait_for_node_count "$base_nodes"
 fi
