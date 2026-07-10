@@ -100,7 +100,6 @@ struct shale_toplevel *shale_desktop_toplevel_at(struct shale_server *server,
 void shale_reset_cursor_mode(struct shale_server *server) {
 	server->cursor_mode = SHALE_CURSOR_PASSTHROUGH;
 	server->grabbed_toplevel = NULL;
-	server->swap_candidate = NULL;
 	server->resize_fence_v = NULL;
 	server->resize_fence_h = NULL;
 }
@@ -174,6 +173,23 @@ static void process_tiled_resize(struct shale_server *server) {
 	shale_tree_relayout(server);
 }
 
+/* bspwm's move_client for a tiled node: swap live with whatever's under the pointer as you drag. */
+static void process_tiled_move(struct shale_server *server) {
+	struct shale_toplevel *dragged = server->grabbed_toplevel;
+	struct shale_node *current = dragged != NULL ? dragged->node : NULL;
+	if (current == NULL) {
+		return;
+	}
+	double sx, sy;
+	struct wlr_surface *surface = NULL;
+	struct shale_toplevel *other = shale_desktop_toplevel_at(server,
+			server->cursor->x, server->cursor->y, &surface, &sx, &sy);
+	if (other != NULL && other->node != NULL && other->node != current &&
+			other->node->state != NODE_FLOATING) {
+		shale_tree_swap_clients(server, current, other->node);
+	}
+}
+
 static void process_cursor_motion(struct shale_server *server, uint32_t time) {
 	if (server->cursor_mode == SHALE_CURSOR_MOVE) {
 		process_cursor_move(server, time);
@@ -185,6 +201,7 @@ static void process_cursor_motion(struct shale_server *server, uint32_t time) {
 		process_tiled_resize(server);
 		return;
 	} else if (server->cursor_mode == SHALE_CURSOR_MOVE_TILED) {
+		process_tiled_move(server);
 		return;
 	}
 
@@ -266,17 +283,6 @@ static void server_cursor_button(struct wl_listener *listener, void *data) {
 	struct wlr_pointer_button_event *event = data;
 
 	if (event->state == WL_POINTER_BUTTON_STATE_RELEASED) {
-		if (server->cursor_mode == SHALE_CURSOR_MOVE_TILED && server->swap_candidate != NULL) {
-			double sx, sy;
-			struct wlr_surface *surface = NULL;
-			struct shale_toplevel *other = shale_desktop_toplevel_at(server,
-					server->cursor->x, server->cursor->y, &surface, &sx, &sy);
-			if (other != NULL && other->node != NULL &&
-					other->node != server->swap_candidate &&
-					other->node->state != NODE_FLOATING) {
-				shale_tree_swap_clients(server, server->swap_candidate, other->node);
-			}
-		}
 		wlr_seat_pointer_notify_button(server->seat,
 				event->time_msec, event->button, event->state);
 		shale_reset_cursor_mode(server);
@@ -310,7 +316,7 @@ static void server_cursor_button(struct wl_listener *listener, void *data) {
 					shale_begin_interactive(toplevel, SHALE_CURSOR_MOVE, 0);
 				} else {
 					server->cursor_mode = SHALE_CURSOR_MOVE_TILED;
-					server->swap_candidate = n;
+					server->grabbed_toplevel = toplevel;
 				}
 			} else {
 				bool corner = action == POINTER_ACTION_RESIZE_CORNER;

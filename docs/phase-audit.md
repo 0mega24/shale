@@ -149,15 +149,38 @@ Implemented and verified this session:
   is core bspwm window-management behavior, so it lands here rather than
   under hotkeys (Phase 4) or IPC (Phase 3). Floating nodes move/resize
   freely (reuses the existing client-requested-move scene-node path);
-  tiled nodes swap on release for `move`, and `resize_side`/`resize_corner`
-  nudge the nearest split ratio(s) via a new `shale_tree_find_fence`
-  (ported from bspwm's `find_fence`) instead of touching their own
-  geometry. Unit-tested directly (`test_tree_find_fence`); the drag
-  interaction itself needs real pointer motion the headless contract
+  tiled `resize_side`/`resize_corner` nudges the nearest split ratio(s) via
+  a new `shale_tree_find_fence` (ported from bspwm's `find_fence`) instead
+  of touching their own geometry. Tiled `move` swaps live with whatever's
+  under the pointer on every motion event while dragging, not just once on
+  release, matching bspwm's own `move_client`/`track_pointer` behavior
+  (`process_tiled_move` in `src/seat.c`, tracking the dragged client's
+  current node via `toplevel->node` since `shale_tree_swap_clients` moves
+  the client between fixed node slots rather than moving node identity
+  through the tree). Unit-tested directly (`test_tree_find_fence`); the
+  drag interaction itself needs real pointer motion the headless contract
   harness can't inject (same "confirmed impractical" limitation as Phase
   4's key-dispatch gap), so contract coverage is config-surface only
   (`test/contract/config.sh`). Manual nested/DRM verification still needed
   before this can be called done end-to-end.
+- **Implementation bug found and fixed**: `src/input.c`'s key handler used
+  `xkb_state_key_get_syms`, which resolves the keysym *after* applying the
+  currently-held modifiers -- so physical `h` with Shift held produced
+  `XKB_KEY_H`, not `XKB_KEY_h`, and could never match a configured
+  `super + shift + h` binding (parsed and stored as lowercase `h`, per
+  sxhkd's keycode+modifier-mask model). Every shifted alpha-key hotkey
+  (e.g. the real sxhkdrc's `super + shift + {h,j,k,l}` swap bindings) was
+  silently unmatched. Fixed by looking up the shift-level-0 (unshifted)
+  keysym for the active layout via `xkb_keymap_key_get_syms_by_level`
+  instead, matching sxhkd/bspwm's real keycode-based semantics. Regression
+  test `test_shift_level0_keysym_stable` in `test/test_bindings.c`
+  constructs a real `xkb_keymap`/`xkb_state`, confirms
+  `xkb_state_key_get_syms` really does return `H` with Shift held (proving
+  the bug is real, not hypothetical), and confirms the level-0 lookup
+  stays `h` regardless -- this bug lives upstream of `test_bindings.c`'s
+  existing `shale_bindings_handle_key` unit coverage (which is given
+  keysyms directly and never exercised the translation layer), so it went
+  undetected until real hardware surfaced it.
 
 Assumptions to resolve:
 - Rotate exists as pure tree logic and unit coverage, but is not a documented

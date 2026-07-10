@@ -330,7 +330,6 @@ struct shale_server {
 	double grab_x, grab_y;
 	struct wlr_box grab_geobox;
 	uint32_t resize_edges;
-	struct shale_node *swap_candidate;      /* tiled node being dragged for pointer_action move */
 	struct shale_node *resize_fence_v;       /* tiled node being dragged for pointer_action resize */
 	struct shale_node *resize_fence_h;
 	double tiled_grab_x, tiled_grab_y;       /* last cursor position seen during a tiled resize drag */
