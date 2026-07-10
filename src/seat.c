@@ -106,9 +106,15 @@ void shale_reset_cursor_mode(struct shale_server *server) {
 
 static void process_cursor_move(struct shale_server *server, uint32_t time) {
 	struct shale_toplevel *toplevel = server->grabbed_toplevel;
-	wlr_scene_node_set_position(&toplevel->scene_tree->node,
-		server->cursor->x - server->grab_x,
-		server->cursor->y - server->grab_y);
+	int x = server->cursor->x - server->grab_x;
+	int y = server->cursor->y - server->grab_y;
+	wlr_scene_node_set_position(&toplevel->scene_tree->node, x, y);
+	if (toplevel->node != NULL) {
+		toplevel->node->rectangle.x = x;
+		toplevel->node->rectangle.y = y;
+		shale_border_update(toplevel,
+			server->seat->keyboard_state.focused_surface == toplevel->xdg_toplevel->base->surface);
+	}
 }
 
 static void process_cursor_resize(struct shale_server *server, uint32_t time) {
@@ -145,12 +151,19 @@ static void process_cursor_resize(struct shale_server *server, uint32_t time) {
 
 	struct wlr_box geo_box;
 	wlr_xdg_surface_get_geometry(toplevel->xdg_toplevel->base, &geo_box);
-	wlr_scene_node_set_position(&toplevel->scene_tree->node,
-		new_left - geo_box.x, new_top - geo_box.y);
+	int x = new_left - geo_box.x;
+	int y = new_top - geo_box.y;
+	wlr_scene_node_set_position(&toplevel->scene_tree->node, x, y);
 
 	int new_width = new_right - new_left;
 	int new_height = new_bottom - new_top;
 	wlr_xdg_toplevel_set_size(toplevel->xdg_toplevel, new_width, new_height);
+
+	if (toplevel->node != NULL) {
+		toplevel->node->rectangle = (struct wlr_box){x, y, new_width, new_height};
+		shale_border_update(toplevel,
+			server->seat->keyboard_state.focused_surface == toplevel->xdg_toplevel->base->surface);
+	}
 }
 
 /* bspwm's resize_client relative mode: nudge the fence's split_ratio by the cursor delta. */
@@ -309,6 +322,10 @@ static void server_cursor_button(struct wl_listener *listener, void *data) {
 		enum shale_pointer_action action = pointer_action_for_button(server, event->button);
 		if (action == POINTER_ACTION_MOVE || action == POINTER_ACTION_RESIZE_SIDE ||
 				action == POINTER_ACTION_RESIZE_CORNER) {
+			/* shale_begin_interactive checks pointer_state.focused_surface; assert it here. */
+			if (surface != NULL) {
+				wlr_seat_pointer_notify_enter(server->seat, surface, sx, sy);
+			}
 			shale_focus_toplevel(toplevel, surface);
 			struct shale_node *n = toplevel->node;
 			if (action == POINTER_ACTION_MOVE) {

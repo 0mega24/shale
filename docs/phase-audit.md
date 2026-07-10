@@ -163,6 +163,29 @@ Implemented and verified this session:
   4's key-dispatch gap), so contract coverage is config-surface only
   (`test/contract/config.sh`). Manual nested/DRM verification still needed
   before this can be called done end-to-end.
+- **Two implementation bugs found and fixed in the floating move/resize
+  drag path** (`process_cursor_move`/`process_cursor_resize` in
+  `src/seat.c`, dead code before this session since
+  `xdg_toplevel_request_move`/`request_resize` are deliberately no-ops --
+  see `src/surface.c`'s comment on IPC-driven floating geometry -- so
+  `pointer_modifier` drag was the first real caller): (1) neither function
+  ever updated `toplevel->node->rectangle` or called
+  `shale_border_update`, unlike `node -v`/`node -z`'s IPC path which does
+  both immediately (`ipc_exec.c`'s `NACT_MOVE`/`NACT_RESIZE`) -- so the
+  border decoration never tracked the window during a drag, and any
+  subsequent border refresh (e.g. a plain click) snapped it back to the
+  stale pre-drag rectangle. Fixed by updating the node's rectangle and
+  calling `shale_border_update` on every motion event, mirroring the IPC
+  path exactly. (2) `shale_begin_interactive`'s guard compares against
+  `seat->pointer_state.focused_surface`, which is only refreshed by real
+  pointer motion (`process_cursor_motion`'s `wlr_seat_pointer_notify_enter`
+  calls) -- if the cursor was already sitting still over a window when
+  `pointer_modifier` + button was pressed (e.g. a window opened under a
+  stationary cursor), that surface was never asserted as pointer-focused
+  and the grab silently no-op'd, requiring an extra click first. Fixed by
+  asserting `wlr_seat_pointer_notify_enter` explicitly right before
+  invoking the grab, since `shale_desktop_toplevel_at` has already
+  resolved the correct surface at that exact cursor position.
 - **Implementation bug found and fixed**: `src/input.c`'s key handler used
   `xkb_state_key_get_syms`, which resolves the keysym *after* applying the
   currently-held modifiers -- so physical `h` with Shift held produced
