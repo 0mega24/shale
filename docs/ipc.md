@@ -178,9 +178,10 @@ Rule options (space-separated `key=value` pairs after the pattern):
 `layer=<below\|normal\|above>`, `follow=<on\|off>`, `sticky=<on\|off>`,
 `hidden=<on\|off>`, `border=<on\|off>`, `center=<on\|off>`, and, as shale
 extensions, `opacity=<0.0-1.0>`, `corner=<0\|PX>`, `blur=<on\|off>`.
-`state=floating` maps the window as a floating managed node. `state=scratch`
-routes the window to the scratchpad list instead of the BSP tree — see the
-`scratchpad` subject below.
+`state=floating` maps the window as a floating managed node,
+`state=fullscreen` maps it fullscreen, and `state=scratch` routes the window
+to the scratchpad list instead of the BSP tree — see the `scratchpad`
+subject below.
 
 ### `config` — runtime settings
 

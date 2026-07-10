@@ -97,6 +97,23 @@ if [ -x "${HEADLESS_CLIENT_BIN:-}" ]; then
 fi
 "$SHALEC_BIN" rule -r all || fail "rule -r all after state=floating application failed"
 
+"$SHALEC_BIN" rule -a FullProbe state=fullscreen || fail "rule -a FullProbe state=fullscreen failed"
+if [ -x "${HEADLESS_CLIENT_BIN:-}" ]; then
+	base_nodes=$(node_count)
+	SHALE_HEADLESS_APP_ID=FullProbe "$HEADLESS_CLIENT_BIN" >"$CLIENT_LOG" 2>&1 &
+	CLIENT_PID=$!
+	wait_for_mapped_client "$CLIENT_LOG"
+	wait_for_node_count $((base_nodes + 1))
+	out=$("$SHALEC_BIN" query -T -n focused)
+	case "$out" in
+		*'"state":"fullscreen"'*'"app_id":"FullProbe"'*) ;;
+		*) fail "state=fullscreen rule should map FullProbe as fullscreen, got '$out'" ;;
+	esac
+	stop_rule_client
+	wait_for_node_count "$base_nodes"
+fi
+"$SHALEC_BIN" rule -r all || fail "rule -r all after state=fullscreen application failed"
+
 # Option combinations: rule storage round-trips whatever option string it's
 # given, since option validation/application is Phase 5 work
 # (docs/phase-audit.md). Exercise the full documented option set at once.

@@ -622,8 +622,8 @@ Implemented early:
   desktop's owning monitor, visibility, and layout. Contract coverage
   verifies same-monitor no-op behavior and a two-monitor swap/restore via
   `query -D`.
-- Rule matching now runs at xdg-toplevel map time for `state=scratch` and
-  `state=floating`.
+- Rule matching now runs at xdg-toplevel map time for `state=scratch`,
+  `state=floating`, and `state=fullscreen`.
   Pattern matching supports `class`, `class:instance`, and
   `class:instance:title` shapes against Wayland `app_id` and title (the
   X11-style instance field is accepted as empty or `*` because xdg-shell
@@ -631,7 +631,10 @@ Implemented early:
   toplevel as a managed node and then detaches it through the same floating
   path used by `node -t floating`; contract coverage maps a real
   `app_id=FloatProbe` client and verifies `query -T -n focused` reports
-  `state=floating`. A matching `state=scratch` rule routes the
+  `state=floating`. A matching `state=fullscreen` rule uses the existing
+  fullscreen tree transition immediately after insertion; contract coverage
+  maps a real `app_id=FullProbe` client and verifies the focused node
+  reports `state=fullscreen`. A matching `state=scratch` rule routes the
   toplevel to Shale's scratchpad list instead of the BSP tree. The old
   hardcoded `app_id == shale-scratch` capture path has been removed, so
   scratchpad capture is now declarative via `rule -a CLASS state=scratch`.
@@ -791,7 +794,8 @@ Missing:
   good (as opposed to today's leave-output-less-for-later-replug behavior).
 - `wlr-output-management`.
 - Void-space data model and `desktop --add-void` execution.
-- Rule option application beyond `state=scratch`/`state=floating`
+- Rule option application beyond `state=scratch`/`state=floating`/
+  `state=fullscreen`
   (desktop/monitor routing, layer, flags, effects metadata).
 - Xwayland integration and config toggle.
 - Preselection overlay UI.
