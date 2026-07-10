@@ -204,6 +204,22 @@ Implemented and verified this session:
   existing `shale_bindings_handle_key` unit coverage (which is given
   keysyms directly and never exercised the translation layer), so it went
   undetected until real hardware surfaced it.
+- **Implementation bug found and fixed**: every forked command shale itself
+  execs (hotkey commands in `src/bindings.c`'s `run_command`, scratchpad
+  spawn in `src/scratchpad.c`, `-s STARTUP_CMD` in `src/main.c`) was never
+  reaped -- no `waitpid`, no `SIGCHLD` handling anywhere in the compositor
+  process, unlike `shale-hkd`'s own fork in `shale-hkd/main.c`, which
+  already does a synchronous `waitpid` right after forking. Confirmed on
+  the user's real daily-drive session: `ps` showed dozens of
+  `[shalec] <defunct>` zombies accumulating under the running `shale`
+  process, one per fired hotkey. Fixed with a `wl_event_loop_add_signal`
+  `SIGCHLD` handler in `main.c` that loops `waitpid(-1, NULL, WNOHANG)`,
+  reaping every child regardless of which of the three sites forked it.
+  Verified live: triggered `scratchpad toggle` (the one fork site
+  reachable without real input injection) five times in a row against a
+  headless instance and confirmed zero children/zombies remained under the
+  compositor's PID afterward, where the same test would have left five
+  zombies before this fix.
 
 Assumptions to resolve:
 - Rotate exists as pure tree logic and unit coverage, but is not a documented

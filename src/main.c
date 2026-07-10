@@ -1,6 +1,8 @@
 #include <getopt.h>
+#include <signal.h>
 #include <stdio.h>
 #include <stdlib.h>
+#include <sys/wait.h>
 #include <unistd.h>
 #include <wayland-server-core.h>
 #include <wlr/backend.h>
@@ -37,6 +39,15 @@ static void shale_add_headless_outputs(struct wlr_backend *backend, int count) {
 	wlr_multi_for_each_backend(backend, add_headless_output, &ctx);
 }
 
+/* Reap every hotkey/scratchpad/-s child we fork-exec but never wait() on directly. */
+static int handle_sigchld(int signal_number, void *data) {
+	(void)signal_number;
+	(void)data;
+	while (waitpid(-1, NULL, WNOHANG) > 0) {
+	}
+	return 0;
+}
+
 int main(int argc, char *argv[]) {
 	wlr_log_init(WLR_DEBUG, NULL);
 	char *startup_cmd = NULL;
@@ -61,6 +72,8 @@ int main(int argc, char *argv[]) {
 	server.restart_argv = argv;
 
 	server.wl_display = wl_display_create();
+	wl_event_loop_add_signal(wl_display_get_event_loop(server.wl_display),
+		SIGCHLD, handle_sigchld, NULL);
 	server.backend = wlr_backend_autocreate(
 		wl_display_get_event_loop(server.wl_display), &server.session);
 	if (server.backend == NULL) {
