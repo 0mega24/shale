@@ -23,8 +23,8 @@ if [ "$came_back" -ne 1 ]; then
 fi
 
 out=$("$SHALEC_BIN" query -D)
-[ "$out" = "0" ] || fail "wm -R expected desktop state to reset to default '0', got '$out'"
+[ "$out" = "Desktop" ] || fail "wm -R expected desktop state to reset to default 'Desktop', got '$out'"
 out=$("$SHALEC_BIN" query -M)
-[ "$out" = "0" ] || fail "wm -R expected monitor state to reset to default '0', got '$out'"
+[ "$out" = "Monitor" ] || fail "wm -R expected monitor state to reset to default 'Monitor', got '$out'"
 out=$("$SHALEC_BIN" query -N)
 [ -z "$out" ] || fail "wm -R expected no mapped nodes to survive, got '$out'"

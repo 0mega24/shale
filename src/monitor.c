@@ -4,34 +4,11 @@
 
 #include "shale.h"
 
-void shale_monitor_init_single(struct shale_server *server) {
-	server->desktop.monitor = &server->monitor;
-	server->desktop.prev = NULL;
-	server->desktop.next = NULL;
-
-	server->monitor.output = NULL;
-	server->monitor.rectangle = server->layout_box;
-	server->monitor.desk = &server->desktop;
-	server->monitor.desk_head = &server->desktop;
-	server->monitor.desk_tail = &server->desktop;
-	server->monitor.prev = NULL;
-	server->monitor.next = NULL;
-
-	server->mon = &server->monitor;
-	server->mon_head = &server->monitor;
-	server->mon_tail = &server->monitor;
-}
-
-struct shale_monitor *shale_focused_monitor(struct shale_server *server) {
-	return server->mon != NULL ? server->mon : &server->monitor;
-}
-
-struct shale_desktop *shale_focused_desktop(struct shale_server *server) {
-	struct shale_monitor *m = shale_focused_monitor(server);
-	if (m != NULL && m->desk != NULL) {
-		return m->desk;
-	}
-	return &server->desktop;
+static struct shale_monitor *make_monitor(struct shale_server *server, const char *name) {
+	struct shale_monitor *m = calloc(1, sizeof(*m));
+	m->id = ++server->next_monitor_id;
+	snprintf(m->name, sizeof(m->name), "%s", name != NULL ? name : "Monitor");
+	return m;
 }
 
 static struct shale_desktop *make_desktop(struct shale_server *server, const char *name) {
@@ -40,6 +17,29 @@ static struct shale_desktop *make_desktop(struct shale_server *server, const cha
 	snprintf(d->name, sizeof(d->name), "%s", name != NULL ? name : "Desktop");
 	d->layout = DESKTOP_TILED;
 	return d;
+}
+
+void shale_monitor_init_single(struct shale_server *server) {
+	struct shale_monitor *m = make_monitor(server, NULL);
+	m->output = NULL;
+	m->rectangle = server->layout_box;
+	m->prev = NULL;
+	m->next = NULL;
+
+	server->mon = m;
+	server->mon_head = m;
+	server->mon_tail = m;
+
+	shale_monitor_add_desktop(server, m, NULL);
+}
+
+struct shale_monitor *shale_focused_monitor(struct shale_server *server) {
+	return server->mon != NULL ? server->mon : server->mon_head;
+}
+
+struct shale_desktop *shale_focused_desktop(struct shale_server *server) {
+	struct shale_monitor *m = shale_focused_monitor(server);
+	return m != NULL ? m->desk : NULL;
 }
 
 struct shale_desktop *shale_monitor_add_desktop(struct shale_server *server,
@@ -148,10 +148,6 @@ bool shale_desktop_remove(struct shale_server *server, struct shale_desktop *d,
 		return false;
 	}
 	struct shale_monitor *m = d->monitor;
-	if (d == &server->desktop) {
-		snprintf(err, errlen, "cannot remove initial desktop yet");
-		return false;
-	}
 	if (d->root != NULL) {
 		snprintf(err, errlen, "desktop '%s' is not empty, cannot remove",
 			d->name[0] != '\0' ? d->name : "0");

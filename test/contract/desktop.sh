@@ -48,7 +48,7 @@ EXPECT_FAIL_CONTAINS="moving desktops between monitors requires"
 expect_fail "desktop -m focused" "$SHALEC_BIN" desktop -m focused
 EXPECT_FAIL_CONTAINS="desktop swap requires"
 expect_fail "desktop -s focused" "$SHALEC_BIN" desktop -s focused
-EXPECT_FAIL_CONTAINS="cannot remove initial desktop yet"
+EXPECT_FAIL_CONTAINS="is not empty, cannot remove"
 expect_fail "desktop -r" "$SHALEC_BIN" desktop -r
 EXPECT_FAIL_CONTAINS="void spaces require Phase 5"
 expect_fail "desktop --add-void" "$SHALEC_BIN" desktop --add-void focused

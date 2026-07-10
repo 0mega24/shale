@@ -112,6 +112,7 @@ static void setup_server(struct shale_server *server, int w, int h) {
 	server->layout_box = (struct wlr_box){0, 0, w, h};
 	shale_config_init(server);
 	wl_list_init(&server->floating.entries);
+	shale_monitor_init_single(server);
 }
 
 static void test_automatic_insertion_policy(void) {
@@ -119,15 +120,15 @@ static void test_automatic_insertion_policy(void) {
 	setup_server(&server, 200, 100);
 
 	shale_tree_insert_receptacle(&server);
-	CHECK(server.desktop.root != NULL);
-	CHECK(server.desktop.root->rectangle.width == 200);
-	CHECK(server.desktop.root->rectangle.height == 100);
+	CHECK(server.mon->desk->root != NULL);
+	CHECK(server.mon->desk->root->rectangle.width == 200);
+	CHECK(server.mon->desk->root->rectangle.height == 100);
 
-	struct shale_node *first = server.desktop.root;
+	struct shale_node *first = server.mon->desk->root;
 	shale_tree_insert_receptacle(&server);
-	CHECK(server.desktop.root->split_type == TYPE_VERTICAL);
-	CHECK(server.desktop.root->first_child == first);
-	CHECK(server.desktop.focus == server.desktop.root->second_child);
+	CHECK(server.mon->desk->root->split_type == TYPE_VERTICAL);
+	CHECK(server.mon->desk->root->first_child == first);
+	CHECK(server.mon->desk->focus == server.mon->desk->root->second_child);
 }
 
 static void test_preselection_insertion(void) {
@@ -135,16 +136,16 @@ static void test_preselection_insertion(void) {
 	setup_server(&server, 200, 100);
 
 	shale_tree_insert_receptacle(&server);
-	struct shale_node *first = server.desktop.root;
+	struct shale_node *first = server.mon->desk->root;
 	first->presel = calloc(1, sizeof(*first->presel));
 	first->presel->split_dir = DIR_WEST;
 	first->presel->split_ratio = 0.25;
 
 	shale_tree_insert_receptacle(&server);
-	CHECK(server.desktop.root->split_type == TYPE_VERTICAL);
-	CHECK(server.desktop.root->split_ratio == 0.25);
-	CHECK(server.desktop.root->second_child == first);
-	CHECK(server.desktop.focus == server.desktop.root->first_child);
+	CHECK(server.mon->desk->root->split_type == TYPE_VERTICAL);
+	CHECK(server.mon->desk->root->split_ratio == 0.25);
+	CHECK(server.mon->desk->root->second_child == first);
+	CHECK(server.mon->desk->focus == server.mon->desk->root->first_child);
 	CHECK(first->presel == NULL);
 }
 
@@ -153,21 +154,21 @@ static void test_third_insert_keeps_grandparent_intact(void) {
 	setup_server(&server, 300, 100);
 
 	shale_tree_insert_receptacle(&server);
-	struct shale_node *a = server.desktop.root;
+	struct shale_node *a = server.mon->desk->root;
 	shale_tree_insert_receptacle(&server);
-	struct shale_node *c1 = server.desktop.root;
+	struct shale_node *c1 = server.mon->desk->root;
 	CHECK(c1->first_child == a);
 	shale_tree_insert_receptacle(&server);
 
-	CHECK(server.desktop.root == c1);
+	CHECK(server.mon->desk->root == c1);
 	CHECK(c1->first_child == a);
 	CHECK(a->parent == c1);
 
 	int leaves = 0;
-	struct shale_node *n = shale_first_extrema(server.desktop.root);
+	struct shale_node *n = shale_first_extrema(server.mon->desk->root);
 	while (n != NULL && leaves < 10) {
 		leaves++;
-		n = shale_next_leaf(n, server.desktop.root);
+		n = shale_next_leaf(n, server.mon->desk->root);
 	}
 	CHECK(leaves == 3);
 }
@@ -180,8 +181,8 @@ static void test_receptacle_insertion(void) {
 	shale_tree_insert_receptacle(&server);
 
 	int leaves = 0;
-	for (struct shale_node *n = shale_first_extrema(server.desktop.root); n != NULL;
-			n = shale_next_leaf(n, server.desktop.root)) {
+	for (struct shale_node *n = shale_first_extrema(server.mon->desk->root); n != NULL;
+			n = shale_next_leaf(n, server.mon->desk->root)) {
 		CHECK(n->client == NULL);
 		leaves++;
 	}
@@ -193,11 +194,11 @@ static void test_remove_uses_focus_history(void) {
 	setup_server(&server, 300, 100);
 
 	shale_tree_insert_receptacle(&server);
-	struct shale_node *a = server.desktop.root;
+	struct shale_node *a = server.mon->desk->root;
 	shale_tree_insert_receptacle(&server);
-	struct shale_node *b = server.desktop.focus;
+	struct shale_node *b = server.mon->desk->focus;
 	shale_tree_insert_receptacle(&server);
-	struct shale_node *c = server.desktop.focus;
+	struct shale_node *c = server.mon->desk->focus;
 
 	shale_history_add(a);
 	shale_history_add(b);
@@ -207,7 +208,7 @@ static void test_remove_uses_focus_history(void) {
 	shale_tree_remove_toplevel(&server, &fake);
 
 	CHECK(fake.node == NULL);
-	CHECK(server.desktop.focus == b);
+	CHECK(server.mon->desk->focus == b);
 	CHECK(shale_history_last_node(c) == b);
 
 	shale_history_remove(a);
@@ -220,20 +221,20 @@ static void test_detach_and_reattach_receptacle(void) {
 	setup_server(&server, 200, 100);
 
 	shale_tree_insert_receptacle(&server);
-	struct shale_node *a = server.desktop.root;
+	struct shale_node *a = server.mon->desk->root;
 	shale_tree_insert_receptacle(&server);
-	struct shale_node *b = server.desktop.focus;
+	struct shale_node *b = server.mon->desk->focus;
 	struct shale_toplevel fake = {.node = b};
 
 	CHECK(shale_tree_detach_toplevel(&server, &fake));
 	CHECK(b->parent == NULL);
-	CHECK(server.desktop.root == a);
-	CHECK(server.desktop.focus == a);
+	CHECK(server.mon->desk->root == a);
+	CHECK(server.mon->desk->focus == a);
 
 	CHECK(shale_tree_reattach_toplevel(&server, &fake));
-	CHECK(server.desktop.root != NULL && !shale_is_leaf(server.desktop.root));
+	CHECK(server.mon->desk->root != NULL && !shale_is_leaf(server.mon->desk->root));
 	CHECK(fake.node == b);
-	CHECK(server.desktop.focus == b);
+	CHECK(server.mon->desk->focus == b);
 }
 
 static void test_detach_toplevel_keeps_history_entry(void) {
@@ -241,9 +242,9 @@ static void test_detach_toplevel_keeps_history_entry(void) {
 	setup_server(&server, 200, 100);
 
 	shale_tree_insert_receptacle(&server);
-	struct shale_node *a = server.desktop.root;
+	struct shale_node *a = server.mon->desk->root;
 	shale_tree_insert_receptacle(&server);
-	struct shale_node *b = server.desktop.focus;
+	struct shale_node *b = server.mon->desk->focus;
 	struct shale_toplevel fake = {.node = b};
 
 	shale_history_add(a);
@@ -261,11 +262,11 @@ static void test_monocle_layout_receptacles(void) {
 	setup_server(&server, 200, 100);
 
 	shale_tree_insert_receptacle(&server);
-	struct shale_node *a = server.desktop.root;
+	struct shale_node *a = server.mon->desk->root;
 	shale_tree_insert_receptacle(&server);
-	struct shale_node *b = server.desktop.focus;
+	struct shale_node *b = server.mon->desk->focus;
 
-	server.desktop.layout = DESKTOP_MONOCLE;
+	server.mon->desk->layout = DESKTOP_MONOCLE;
 	shale_tree_relayout(&server);
 
 	CHECK(a->rectangle.x == 0);
@@ -286,13 +287,13 @@ static void test_layout_minimum_size_clamps_split(void) {
 
 	struct shale_node *a = leaf(1);
 	struct shale_node *b = leaf(2);
-	server.desktop.root = container(a, b, TYPE_VERTICAL, 0.01);
+	server.mon->desk->root = container(a, b, TYPE_VERTICAL, 0.01);
 	shale_tree_relayout(&server);
 	CHECK(a->rectangle.width == 100);
 	CHECK(b->rectangle.width == 200);
 
-	server.desktop.root->split_type = TYPE_HORIZONTAL;
-	server.desktop.root->split_ratio = 0.99;
+	server.mon->desk->root->split_type = TYPE_HORIZONTAL;
+	server.mon->desk->root->split_ratio = 0.99;
 	shale_tree_relayout(&server);
 	CHECK(a->rectangle.height == 120);
 	CHECK(b->rectangle.height == 80);
@@ -304,9 +305,9 @@ static void test_presel_live_retile(void) {
 	server.scene = wlr_scene_create();
 
 	shale_tree_insert_receptacle(&server);
-	struct shale_node *a = server.desktop.root;
+	struct shale_node *a = server.mon->desk->root;
 	shale_tree_insert_receptacle(&server);
-	struct shale_node *outer = server.desktop.root;
+	struct shale_node *outer = server.mon->desk->root;
 	struct shale_node *b = shale_brother_tree(a);
 	int a_width_before = a->rectangle.width;
 	int b_width_before = b->rectangle.width;
@@ -322,7 +323,7 @@ static void test_presel_live_retile(void) {
 	CHECK(a->rectangle.width < a_width_before);
 	CHECK(a->presel->receptacle->rectangle.width > 0);
 	CHECK(b->rectangle.width == b_width_before);
-	CHECK(server.desktop.root == outer);
+	CHECK(server.mon->desk->root == outer);
 
 	a->presel->split_dir = DIR_WEST;
 	shale_presel_update(&server, a);
@@ -350,9 +351,9 @@ static void test_presel_overlay_mode_skips_retile(void) {
 	shale_config_set(&server, "presel_feedback_mode", "overlay");
 
 	shale_tree_insert_receptacle(&server);
-	struct shale_node *a = server.desktop.root;
+	struct shale_node *a = server.mon->desk->root;
 	shale_tree_insert_receptacle(&server);
-	struct shale_node *outer = server.desktop.root;
+	struct shale_node *outer = server.mon->desk->root;
 	int a_width_before = a->rectangle.width;
 
 	a->presel = calloc(1, sizeof(*a->presel));

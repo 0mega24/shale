@@ -516,9 +516,26 @@ Implemented early:
 - `desktop -f`/`desktop -a` can focus desktops in the current monitor ring;
   contract coverage focuses an empty desktop added by `monitor -a`, verifies
   `query -T` switches to that empty tree, then restores the original desktop.
-- `desktop -r` removes empty dynamically-added desktops. Removing the
-  singleton bootstrap desktop is still an explicit tested error until the
-  initial desktop is no longer embedded in `shale_server`.
+- `desktop -r` removes empty dynamically-added desktops; the bootstrap
+  desktop/monitor are no longer special-cased (see below), so the only
+  remaining removal guard is the generic "cannot remove the only desktop"
+  (and the ordinary "is not empty" check).
+- The first monitor and its first desktop are no longer embedded fields on
+  `shale_server` -- they're heap-allocated through the same `make_monitor`/
+  `make_desktop` path as every other monitor/desktop, closing two real bugs
+  this exposed: `shale_server.monitor.id`/`.desktop.id` were never assigned
+  (no `next_monitor_id` counter existed at all, and the embedded desktop
+  bypassed `make_desktop`'s id allocation, so it stayed `0` forever -- both
+  invisible until monitor/desktop ids are ever surfaced over IPC, but a
+  real latent bug), and `shale_desktop_remove`'s embedded-singleton guard is
+  gone now that there's no singleton to special-case. This groundwork
+  precedes real per-output monitor creation (multiple real monitors will
+  need every monitor allocated the same way, not one embedded + N heap).
+  Default names for the first monitor/desktop are now real, allocated
+  values ("Monitor"/"Desktop") instead of an empty string that `query -M`/
+  `-D` used to render as the literal fallback `"0"` -- a visible, intended
+  side effect of this fix, not a regression (`test/contract/query.sh`,
+  `test/contract/wm_restart_hard.sh` updated to match).
 - `node -d DESKTOP_SEL` moves a window's real tree membership (not just a
   label) from its current desktop to another desktop in the same monitor's
   ring: `shale_node_owning_desktop` finds which desktop actually owns a

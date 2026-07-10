@@ -4,10 +4,10 @@ out=$("$SHALEC_BIN" query -T)
 [ "$out" = "null" ] || fail "query -T with no windows expected 'null', got '$out'"
 
 out=$("$SHALEC_BIN" query -D)
-[ "$out" = "0" ] || fail "query -D expected default desktop '0', got '$out'"
+[ "$out" = "Desktop" ] || fail "query -D expected default desktop 'Desktop', got '$out'"
 
 out=$("$SHALEC_BIN" query -M)
-[ "$out" = "0" ] || fail "query -M expected default monitor '0', got '$out'"
+[ "$out" = "Monitor" ] || fail "query -M expected default monitor 'Monitor', got '$out'"
 
 out=$("$SHALEC_BIN" query -H)
 case "$out" in

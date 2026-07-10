@@ -287,16 +287,15 @@ struct shale_server {
 	struct wlr_xdg_decoration_manager_v1 *xdg_decoration_manager;
 	struct wl_listener new_toplevel_decoration;
 
-	struct shale_desktop desktop;
 	struct wlr_box layout_box;
 	struct shale_scratchpad scratchpad;
 	struct shale_floating floating;
-	struct shale_monitor monitor;
 	struct shale_monitor *mon;
 	struct shale_monitor *mon_head;
 	struct shale_monitor *mon_tail;
 	uint32_t next_node_id;
 	uint32_t next_desktop_id;
+	uint32_t next_monitor_id;
 
 	struct shale_config config;
 	struct shale_rule_store rules;
