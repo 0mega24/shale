@@ -144,13 +144,7 @@ static struct ipc_response exec_node(struct shale_server *server,
 			if (other == NULL || other == target) {
 				return resp_err("no matching node to swap with");
 			}
-			struct shale_toplevel *ta = target->client;
-			struct shale_toplevel *tb = other->client;
-			target->client = tb;
-			if (tb != NULL) tb->node = target;
-			other->client = ta;
-			if (ta != NULL) ta->node = other;
-			shale_tree_relayout(server);
+			shale_tree_swap_clients(server, target, other);
 			emit_node_event(server, EVENT_NODE_SWAP, target);
 			break;
 		}

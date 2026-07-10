@@ -45,6 +45,10 @@ static const struct default_kv defaults[] = {
 	{"layout.min_window_width", "80"},
 	{"layout.min_window_height", "60"},
 	{"session.vt_switching", "true"},
+	{"pointer_modifier", "super"},
+	{"pointer_action1", "move"},
+	{"pointer_action2", "resize_side"},
+	{"pointer_action3", "resize_corner"},
 };
 
 static struct shale_config_entry *find_entry(struct shale_server *server, const char *key) {

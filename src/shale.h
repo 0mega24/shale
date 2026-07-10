@@ -20,6 +20,17 @@ enum shale_cursor_mode {
 	SHALE_CURSOR_PASSTHROUGH,
 	SHALE_CURSOR_MOVE,
 	SHALE_CURSOR_RESIZE,
+	SHALE_CURSOR_MOVE_TILED,
+	SHALE_CURSOR_RESIZE_TILED,
+};
+
+/* pointer_modifier + pointer_action1/2/3, matching bspwm's naming exactly */
+enum shale_pointer_action {
+	POINTER_ACTION_NONE,
+	POINTER_ACTION_FOCUS,
+	POINTER_ACTION_MOVE,
+	POINTER_ACTION_RESIZE_SIDE,
+	POINTER_ACTION_RESIZE_CORNER,
 };
 
 enum shale_split_type {
@@ -319,6 +330,10 @@ struct shale_server {
 	double grab_x, grab_y;
 	struct wlr_box grab_geobox;
 	uint32_t resize_edges;
+	struct shale_node *swap_candidate;      /* tiled node being dragged for pointer_action move */
+	struct shale_node *resize_fence_v;       /* tiled node being dragged for pointer_action resize */
+	struct shale_node *resize_fence_h;
+	double tiled_grab_x, tiled_grab_y;       /* last cursor position seen during a tiled resize drag */
 
 	struct wlr_output_layout *output_layout;
 	struct wl_list outputs;
@@ -404,6 +419,7 @@ struct shale_toplevel *shale_desktop_toplevel_at(struct shale_server *server,
 	double lx, double ly, struct wlr_surface **surface, double *sx, double *sy);
 void shale_begin_interactive(struct shale_toplevel *toplevel,
 	enum shale_cursor_mode mode, uint32_t edges);
+void shale_begin_tiled_resize(struct shale_server *server, struct shale_node *n, uint32_t edges);
 
 /* tree.c */
 bool shale_is_leaf(struct shale_node *n);
@@ -442,6 +458,9 @@ bool shale_tree_move_toplevel_to_desktop(struct shale_server *server,
 void shale_tree_insert_receptacle(struct shale_server *server);
 void shale_tree_set_fullscreen(struct shale_server *server,
 	struct shale_toplevel *toplevel, bool enable);
+struct shale_node *shale_tree_find_fence(struct shale_node *n, enum shale_dir dir);
+void shale_tree_swap_clients(struct shale_server *server,
+	struct shale_node *a, struct shale_node *b);
 
 /* history.c */
 void shale_history_add(struct shale_node *n);
@@ -469,6 +488,7 @@ void shale_scratchpad_list_profiles(struct shale_server *server, char *out, size
 void shale_scratchpad_blur(struct shale_server *server, struct wlr_surface *prev_surface);
 
 /* bindings.c */
+bool shale_modifier_from_name(const char *name, uint32_t *out);
 void shale_bindings_init(struct shale_server *server);
 void shale_bindings_finish(struct shale_server *server);
 bool shale_bindings_add(struct shale_server *server, const char *combo,

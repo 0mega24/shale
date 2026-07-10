@@ -635,6 +635,38 @@ void shale_tree_circulate(struct shale_server *server, enum shale_circulate_dir 
 	shale_tree_relayout(server);
 }
 
+/* bspwm's find_fence: nearest ancestor split whose boundary borders n in dir. */
+struct shale_node *shale_tree_find_fence(struct shale_node *n, enum shale_dir dir) {
+	if (n == NULL) {
+		return NULL;
+	}
+	for (struct shale_node *p = n->parent; p != NULL; p = p->parent) {
+		if ((dir == DIR_NORTH && p->split_type == TYPE_HORIZONTAL && p->rectangle.y < n->rectangle.y) ||
+				(dir == DIR_WEST && p->split_type == TYPE_VERTICAL && p->rectangle.x < n->rectangle.x) ||
+				(dir == DIR_SOUTH && p->split_type == TYPE_HORIZONTAL &&
+					p->rectangle.y + p->rectangle.height > n->rectangle.y + n->rectangle.height) ||
+				(dir == DIR_EAST && p->split_type == TYPE_VERTICAL &&
+					p->rectangle.x + p->rectangle.width > n->rectangle.x + n->rectangle.width)) {
+			return p;
+		}
+	}
+	return NULL;
+}
+
+void shale_tree_swap_clients(struct shale_server *server, struct shale_node *a, struct shale_node *b) {
+	struct shale_toplevel *ta = a->client;
+	struct shale_toplevel *tb = b->client;
+	a->client = tb;
+	if (tb != NULL) {
+		tb->node = a;
+	}
+	b->client = ta;
+	if (ta != NULL) {
+		ta->node = b;
+	}
+	shale_tree_relayout(server);
+}
+
 void shale_tree_set_fullscreen(struct shale_server *server,
 		struct shale_toplevel *toplevel, bool enable) {
 	struct shale_node *n = toplevel->node;

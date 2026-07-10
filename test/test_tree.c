@@ -388,6 +388,31 @@ static void test_monitor_bind_output_ordering(void) {
 	CHECK(out_a.monitor == a && out_b.monitor == b && out_c.monitor == c);
 }
 
+/*
+ * root (VERTICAL): left half | c (100,0,100,100)
+ *   left (HORIZONTAL): a (0,0,100,50) / b (0,50,100,50)
+ */
+static void test_tree_find_fence(void) {
+	struct shale_node *a = leaf(1);
+	struct shale_node *b = leaf(2);
+	struct shale_node *c = leaf(3);
+	a->rectangle = (struct wlr_box){0, 0, 100, 50};
+	b->rectangle = (struct wlr_box){0, 50, 100, 50};
+	c->rectangle = (struct wlr_box){100, 0, 100, 100};
+
+	struct shale_node *left = container(a, b, TYPE_HORIZONTAL, 0.5);
+	left->rectangle = (struct wlr_box){0, 0, 100, 100};
+	struct shale_node *root = container(left, c, TYPE_VERTICAL, 0.5);
+	root->rectangle = (struct wlr_box){0, 0, 200, 100};
+
+	CHECK(shale_tree_find_fence(a, DIR_EAST) == root);
+	CHECK(shale_tree_find_fence(a, DIR_SOUTH) == left);
+	CHECK(shale_tree_find_fence(a, DIR_WEST) == NULL);
+	CHECK(shale_tree_find_fence(a, DIR_NORTH) == NULL);
+	CHECK(shale_tree_find_fence(c, DIR_WEST) == root);
+	CHECK(shale_tree_find_fence(c, DIR_EAST) == NULL);
+}
+
 static void test_presel_live_retile(void) {
 	struct shale_server server;
 	setup_server(&server, 200, 100);
@@ -475,6 +500,7 @@ int main(void) {
 	test_layout_minimum_size_clamps_split();
 	test_monitor_rect_independence();
 	test_monitor_bind_output_ordering();
+	test_tree_find_fence();
 	test_presel_live_retile();
 	test_presel_overlay_mode_skips_retile();
 

@@ -194,9 +194,19 @@ shalec config <KEY> <VALUE>    # set value, effective immediately
 names unchanged (`border_width`, `window_gap`, `split_ratio`,
 `borderless_monocle`, `gapless_monocle`, `focused_border_color`,
 `normal_border_color`, `urgent_border_color`, `presel_feedback_color`,
-`presel_feedback_fill_alpha`, `external_rules_command`). Border color is
+`presel_feedback_fill_alpha`, `external_rules_command`, `pointer_modifier`,
+`pointer_action1`, `pointer_action2`, `pointer_action3`). Border color is
 chosen by node state: focused takes priority, then `urgent` (node flag set
-via `node -g urgent=on`), then normal.
+via `node -g urgent=on`), then normal. `pointer_modifier` (default `super`,
+one of `shift`/`ctrl`/`alt`/`super`/`lock`/`mod2`/`mod3`/`mod5`) plus
+`pointer_action1/2/3` (default `move`/`resize_side`/`resize_corner`, also
+accept `focus`/`none`) control `pointer_modifier` + `button1/2/3`-drag
+window move/resize, exactly like bspwm's setting of the same name (button
+numbering also matches X11/bspwm: button1=left, button2=middle,
+button3=right). A floating node moves/resizes freely; a tiled node's
+`move` swaps it with whatever's under the pointer on release, and its
+`resize_side`/`resize_corner` nudges the nearest split ratio(s) instead of
+its own geometry, matching bspwm's tiled-resize semantics.
 Shale extensions live under a namespace prefix:
 
 | Namespace | Keys |

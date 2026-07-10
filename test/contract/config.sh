@@ -38,6 +38,20 @@ out=$("$SHALEC_BIN" config session.vt_switching)
 "$SHALEC_BIN" config layout.min_window_height 60 || fail "config layout.min_window_height restore failed"
 "$SHALEC_BIN" config session.vt_switching true || fail "config session.vt_switching restore failed"
 
+# pointer_modifier/pointer_action1-3: config surface only, drag itself needs real input (see phase-audit.md).
+out=$("$SHALEC_BIN" config pointer_modifier)
+[ "$out" = "super" ] || fail "config pointer_modifier default expected 'super', got '$out'"
+out=$("$SHALEC_BIN" config pointer_action1)
+[ "$out" = "move" ] || fail "config pointer_action1 default expected 'move', got '$out'"
+out=$("$SHALEC_BIN" config pointer_action2)
+[ "$out" = "resize_side" ] || fail "config pointer_action2 default expected 'resize_side', got '$out'"
+out=$("$SHALEC_BIN" config pointer_action3)
+[ "$out" = "resize_corner" ] || fail "config pointer_action3 default expected 'resize_corner', got '$out'"
+"$SHALEC_BIN" config pointer_action3 focus || fail "config pointer_action3 focus failed"
+out=$("$SHALEC_BIN" config pointer_action3)
+[ "$out" = "focus" ] || fail "config pointer_action3 after set expected 'focus', got '$out'"
+"$SHALEC_BIN" config pointer_action3 resize_corner || fail "config pointer_action3 restore failed"
+
 EXPECT_FAIL_CONTAINS="scoped config requires"
 expect_fail "scoped config get" "$SHALEC_BIN" config -m focused border_width
 expect_fail "scoped config set" "$SHALEC_BIN" config -m focused border_width 9

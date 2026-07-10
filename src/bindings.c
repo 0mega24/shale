@@ -22,7 +22,7 @@ static const struct modname_entry modnames[] = {
 	{"lock", WLR_MODIFIER_CAPS},
 };
 
-static bool modifier_from_name(const char *name, uint32_t *out) {
+bool shale_modifier_from_name(const char *name, uint32_t *out) {
 	for (size_t i = 0; i < sizeof(modnames) / sizeof(modnames[0]); i++) {
 		if (strcasecmp(name, modnames[i].name) == 0) {
 			*out = modnames[i].bit;
@@ -76,7 +76,7 @@ static bool parse_chord(char *token, struct shale_chord *out, char *err, size_t 
 			return false;
 		}
 		uint32_t bit;
-		if (!modifier_from_name(parts[i], &bit)) {
+		if (!shale_modifier_from_name(parts[i], &bit)) {
 			snprintf(err, errlen, "unknown modifier '%s'", parts[i]);
 			return false;
 		}

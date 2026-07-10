@@ -1,6 +1,9 @@
+#include <linux/input-event-codes.h>
+#include <string.h>
 #include <wlr/types/wlr_compositor.h>
 #include <wlr/types/wlr_cursor.h>
 #include <wlr/types/wlr_data_device.h>
+#include <wlr/types/wlr_keyboard.h>
 #include <wlr/types/wlr_output_layout.h>
 #include <wlr/types/wlr_scene.h>
 #include <wlr/types/wlr_seat.h>
@@ -97,6 +100,9 @@ struct shale_toplevel *shale_desktop_toplevel_at(struct shale_server *server,
 void shale_reset_cursor_mode(struct shale_server *server) {
 	server->cursor_mode = SHALE_CURSOR_PASSTHROUGH;
 	server->grabbed_toplevel = NULL;
+	server->swap_candidate = NULL;
+	server->resize_fence_v = NULL;
+	server->resize_fence_h = NULL;
 }
 
 static void process_cursor_move(struct shale_server *server, uint32_t time) {
@@ -148,12 +154,37 @@ static void process_cursor_resize(struct shale_server *server, uint32_t time) {
 	wlr_xdg_toplevel_set_size(toplevel->xdg_toplevel, new_width, new_height);
 }
 
+/* bspwm's resize_client relative mode: nudge the fence's split_ratio by the cursor delta. */
+static void process_tiled_resize(struct shale_server *server) {
+	double dx = server->cursor->x - server->tiled_grab_x;
+	double dy = server->cursor->y - server->tiled_grab_y;
+	server->tiled_grab_x = server->cursor->x;
+	server->tiled_grab_y = server->cursor->y;
+
+	if (server->resize_fence_v != NULL) {
+		struct shale_node *f = server->resize_fence_v;
+		double sr = f->split_ratio + dx / (double)f->rectangle.width;
+		f->split_ratio = sr < 0 ? 0 : (sr > 1 ? 1 : sr);
+	}
+	if (server->resize_fence_h != NULL) {
+		struct shale_node *f = server->resize_fence_h;
+		double sr = f->split_ratio + dy / (double)f->rectangle.height;
+		f->split_ratio = sr < 0 ? 0 : (sr > 1 ? 1 : sr);
+	}
+	shale_tree_relayout(server);
+}
+
 static void process_cursor_motion(struct shale_server *server, uint32_t time) {
 	if (server->cursor_mode == SHALE_CURSOR_MOVE) {
 		process_cursor_move(server, time);
 		return;
 	} else if (server->cursor_mode == SHALE_CURSOR_RESIZE) {
 		process_cursor_resize(server, time);
+		return;
+	} else if (server->cursor_mode == SHALE_CURSOR_RESIZE_TILED) {
+		process_tiled_resize(server);
+		return;
+	} else if (server->cursor_mode == SHALE_CURSOR_MOVE_TILED) {
 		return;
 	}
 
@@ -190,20 +221,114 @@ static void server_cursor_motion_absolute(struct wl_listener *listener, void *da
 	process_cursor_motion(server, event->time_msec);
 }
 
+/* pointer_modifier + pointer_action1/2/3, matching bspwm's button numbering
+ * (X11 button1=left, button2=middle, button3=right). */
+static enum shale_pointer_action pointer_action_for_button(struct shale_server *server,
+		uint32_t button) {
+	const char *key;
+	switch (button) {
+	case BTN_LEFT: key = "pointer_action1"; break;
+	case BTN_MIDDLE: key = "pointer_action2"; break;
+	case BTN_RIGHT: key = "pointer_action3"; break;
+	default: return POINTER_ACTION_NONE;
+	}
+	const char *val = shale_config_get(server, key);
+	if (val == NULL) return POINTER_ACTION_NONE;
+	if (strcmp(val, "move") == 0) return POINTER_ACTION_MOVE;
+	if (strcmp(val, "resize_side") == 0) return POINTER_ACTION_RESIZE_SIDE;
+	if (strcmp(val, "resize_corner") == 0) return POINTER_ACTION_RESIZE_CORNER;
+	if (strcmp(val, "focus") == 0) return POINTER_ACTION_FOCUS;
+	return POINTER_ACTION_NONE;
+}
+
+/* bspwm's get_handle: which side/corner of n's rectangle is nearest lx,ly. */
+static uint32_t handle_edges_for(struct shale_node *n, double lx, double ly, bool corner) {
+	struct wlr_box r = n->rectangle;
+	if (corner) {
+		uint32_t edges = 0;
+		edges |= (lx > r.x + r.width / 2.0) ? WLR_EDGE_RIGHT : WLR_EDGE_LEFT;
+		edges |= (ly > r.y + r.height / 2.0) ? WLR_EDGE_BOTTOM : WLR_EDGE_TOP;
+		return edges;
+	}
+	double ratio = (double)r.width / (double)r.height;
+	double x = lx - r.x;
+	double y = ly - r.y;
+	double diag_a = ratio * y;
+	double diag_b = r.width - diag_a;
+	if (x < diag_a) {
+		return (x < diag_b) ? WLR_EDGE_LEFT : WLR_EDGE_BOTTOM;
+	}
+	return (x < diag_b) ? WLR_EDGE_TOP : WLR_EDGE_RIGHT;
+}
+
 static void server_cursor_button(struct wl_listener *listener, void *data) {
 	struct shale_server *server = wl_container_of(listener, server, cursor_button);
 	struct wlr_pointer_button_event *event = data;
-	wlr_seat_pointer_notify_button(server->seat,
-			event->time_msec, event->button, event->state);
+
+	if (event->state == WL_POINTER_BUTTON_STATE_RELEASED) {
+		if (server->cursor_mode == SHALE_CURSOR_MOVE_TILED && server->swap_candidate != NULL) {
+			double sx, sy;
+			struct wlr_surface *surface = NULL;
+			struct shale_toplevel *other = shale_desktop_toplevel_at(server,
+					server->cursor->x, server->cursor->y, &surface, &sx, &sy);
+			if (other != NULL && other->node != NULL &&
+					other->node != server->swap_candidate &&
+					other->node->state != NODE_FLOATING) {
+				shale_tree_swap_clients(server, server->swap_candidate, other->node);
+			}
+		}
+		wlr_seat_pointer_notify_button(server->seat,
+				event->time_msec, event->button, event->state);
+		shale_reset_cursor_mode(server);
+		return;
+	}
+
 	double sx, sy;
 	struct wlr_surface *surface = NULL;
 	struct shale_toplevel *toplevel = shale_desktop_toplevel_at(server,
 			server->cursor->x, server->cursor->y, &surface, &sx, &sy);
-	if (event->state == WL_POINTER_BUTTON_STATE_RELEASED) {
-		shale_reset_cursor_mode(server);
-	} else {
-		shale_focus_toplevel(toplevel, surface);
+
+	uint32_t mods = 0;
+	struct wlr_keyboard *keyboard = wlr_seat_get_keyboard(server->seat);
+	if (keyboard != NULL) {
+		mods = wlr_keyboard_get_modifiers(keyboard) &
+			~(uint32_t)(WLR_MODIFIER_CAPS | WLR_MODIFIER_MOD2);
 	}
+	uint32_t want_mod = 0;
+	const char *modname = shale_config_get(server, "pointer_modifier");
+	shale_modifier_from_name(modname != NULL ? modname : "super", &want_mod);
+
+	if (toplevel != NULL && toplevel->node != NULL && want_mod != 0 && mods == want_mod &&
+			toplevel->node->state != NODE_FULLSCREEN) {
+		enum shale_pointer_action action = pointer_action_for_button(server, event->button);
+		if (action == POINTER_ACTION_MOVE || action == POINTER_ACTION_RESIZE_SIDE ||
+				action == POINTER_ACTION_RESIZE_CORNER) {
+			shale_focus_toplevel(toplevel, surface);
+			struct shale_node *n = toplevel->node;
+			if (action == POINTER_ACTION_MOVE) {
+				if (n->state == NODE_FLOATING) {
+					shale_begin_interactive(toplevel, SHALE_CURSOR_MOVE, 0);
+				} else {
+					server->cursor_mode = SHALE_CURSOR_MOVE_TILED;
+					server->swap_candidate = n;
+				}
+			} else {
+				bool corner = action == POINTER_ACTION_RESIZE_CORNER;
+				uint32_t edges = handle_edges_for(n, server->cursor->x, server->cursor->y, corner);
+				if (n->state == NODE_FLOATING) {
+					shale_begin_interactive(toplevel, SHALE_CURSOR_RESIZE, edges);
+				} else {
+					shale_begin_tiled_resize(server, n, edges);
+				}
+			}
+			/* swallow the press: bspwm's xcb_grab_pointer takes it exclusively too */
+			return;
+		}
+	}
+
+	wlr_seat_pointer_notify_button(server->seat,
+			event->time_msec, event->button, event->state);
+	shale_focus_toplevel(toplevel, surface);
 }
 
 static void server_cursor_axis(struct wl_listener *listener, void *data) {
@@ -251,6 +376,27 @@ void shale_begin_interactive(struct shale_toplevel *toplevel,
 
 		server->resize_edges = edges;
 	}
+}
+
+void shale_begin_tiled_resize(struct shale_server *server, struct shale_node *n, uint32_t edges) {
+	server->resize_fence_v = NULL;
+	server->resize_fence_h = NULL;
+	if (edges & WLR_EDGE_LEFT) {
+		server->resize_fence_v = shale_tree_find_fence(n, DIR_WEST);
+	} else if (edges & WLR_EDGE_RIGHT) {
+		server->resize_fence_v = shale_tree_find_fence(n, DIR_EAST);
+	}
+	if (edges & WLR_EDGE_TOP) {
+		server->resize_fence_h = shale_tree_find_fence(n, DIR_NORTH);
+	} else if (edges & WLR_EDGE_BOTTOM) {
+		server->resize_fence_h = shale_tree_find_fence(n, DIR_SOUTH);
+	}
+	if (server->resize_fence_v == NULL && server->resize_fence_h == NULL) {
+		return;
+	}
+	server->cursor_mode = SHALE_CURSOR_RESIZE_TILED;
+	server->tiled_grab_x = server->cursor->x;
+	server->tiled_grab_y = server->cursor->y;
 }
 
 static void seat_request_cursor(struct wl_listener *listener, void *data) {

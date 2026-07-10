@@ -142,6 +142,23 @@ Implemented and verified this session:
   `shale_history_remove` call; regression test
   `test_detach_toplevel_keeps_history_entry` added to `test/test_tree.c`.
 
+Implemented and verified this session:
+- `pointer_modifier` + `pointer_action1/2/3` (super+drag move/resize),
+  matching bspwm's config keys and button numbering exactly (`src/seat.c`,
+  `src/config.c`). Not called out in `docs/roadmap.md` under any phase, but
+  is core bspwm window-management behavior, so it lands here rather than
+  under hotkeys (Phase 4) or IPC (Phase 3). Floating nodes move/resize
+  freely (reuses the existing client-requested-move scene-node path);
+  tiled nodes swap on release for `move`, and `resize_side`/`resize_corner`
+  nudge the nearest split ratio(s) via a new `shale_tree_find_fence`
+  (ported from bspwm's `find_fence`) instead of touching their own
+  geometry. Unit-tested directly (`test_tree_find_fence`); the drag
+  interaction itself needs real pointer motion the headless contract
+  harness can't inject (same "confirmed impractical" limitation as Phase
+  4's key-dispatch gap), so contract coverage is config-surface only
+  (`test/contract/config.sh`). Manual nested/DRM verification still needed
+  before this can be called done end-to-end.
+
 Assumptions to resolve:
 - Rotate exists as pure tree logic and unit coverage, but is not a documented
   IPC row. Add an IPC command only if a specific bspwm-compatible surface is
@@ -152,6 +169,8 @@ Assumptions to resolve:
 
 Remediation:
 - Run and record the multi-hour Phase 2 stability session.
+- Manually verify `pointer_modifier` drag move/resize nested/DRM (see
+  above) and record in `docs/manual-qa.md`.
 
 ## Phase 3 — IPC & shalec
 
