@@ -103,8 +103,8 @@ static struct ipc_response exec_node(struct shale_server *server,
 			struct shale_toplevel *tl = target->client;
 			if (tl == NULL) return resp_err("target has no client");
 
-			struct shale_monitor *src_m = shale_focused_monitor(server);
 			struct shale_desktop *src_d = shale_node_owning_desktop(server, target);
+			struct shale_monitor *src_m = src_d != NULL ? src_d->monitor : NULL;
 			if (!shale_tree_move_toplevel_to_desktop(server, tl, dest)) {
 				return resp_err("node has no desktop to transfer from");
 			}
@@ -120,11 +120,35 @@ static struct ipc_response exec_node(struct shale_server *server,
 			shale_ipc_emit(server, &e);
 			break;
 		}
-		case NACT_TO_MONITOR:
-			if (!ipc_selector_resolve_monitor(server, &act->sel)) {
+		case NACT_TO_MONITOR: {
+			struct shale_monitor *dest_m = ipc_selector_resolve_monitor_ptr(server, &act->sel);
+			if (dest_m == NULL) {
 				return resp_err("no such monitor");
 			}
-			return resp_err("node transfer to monitor requires multi-monitor support (Phase 5)");
+			if (dest_m->desk == NULL) {
+				return resp_err("monitor has no desktop");
+			}
+			if (target == NULL) return resp_err("no matching node");
+			struct shale_toplevel *tl = target->client;
+			if (tl == NULL) return resp_err("target has no client");
+
+			struct shale_desktop *src_d = shale_node_owning_desktop(server, target);
+			struct shale_monitor *src_m = src_d != NULL ? src_d->monitor : NULL;
+			if (!shale_tree_move_toplevel_to_desktop(server, tl, dest_m->desk)) {
+				return resp_err("node has no desktop to transfer from");
+			}
+
+			struct shale_event e = {0};
+			e.type = EVENT_NODE_TRANSFER;
+			e.monitor_id = src_m != NULL ? src_m->id : 0;
+			e.desktop_id = src_d != NULL ? src_d->id : 0;
+			e.node_id = target->id;
+			e.monitor_id_b = dest_m->id;
+			e.desktop_id_b = dest_m->desk->id;
+			e.node_id_b = target->id;
+			shale_ipc_emit(server, &e);
+			break;
+		}
 		case NACT_TO_NODE: {
 			if (target == NULL) return resp_err("no matching node");
 			struct shale_node *other = ipc_selector_resolve_node(server, &act->sel);
@@ -471,11 +495,19 @@ static struct ipc_response exec_monitor(struct shale_server *server,
 	for (int i = 0; i < cmd->action_count; i++) {
 		const struct ipc_monitor_action *act = &cmd->actions[i];
 		switch (act->kind) {
-		case MACT_FOCUS:
-			if (!ipc_selector_resolve_monitor(server, &act->sel)) {
+		case MACT_FOCUS: {
+			struct shale_monitor *target = ipc_selector_resolve_monitor_ptr(server, &act->sel);
+			if (target == NULL) {
 				return resp_err("no such monitor");
 			}
+			shale_monitor_focus(server, target);
+			m = shale_focused_monitor(server);
+			struct shale_event e = {0};
+			e.type = EVENT_MONITOR_FOCUS;
+			e.monitor_id = m->id;
+			shale_ipc_emit(server, &e);
 			break;
+		}
 		case MACT_RESET_DESKTOPS:
 			{
 				char err[256];

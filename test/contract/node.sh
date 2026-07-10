@@ -108,8 +108,9 @@ if [ -x "${HEADLESS_CLIENT_BIN:-}" ]; then
 
 	EXPECT_FAIL_CONTAINS="no such desktop"
 	expect_fail "node -d nonexistent" "$SHALEC_BIN" node -d nonexistent
-	EXPECT_FAIL_CONTAINS="node transfer to monitor requires"
-	expect_fail "node -m focused" "$SHALEC_BIN" node -m focused
+	"$SHALEC_BIN" node -m focused || fail "node -m focused failed"
+	EXPECT_FAIL_CONTAINS="no such monitor"
+	expect_fail "node -m nonexistent" "$SHALEC_BIN" node -m nonexistent
 
 	"$SHALEC_BIN" node -g urgent=on || fail "node -g urgent=on failed"
 	out=$("$SHALEC_BIN" query -T -n focused)

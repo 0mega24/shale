@@ -684,6 +684,20 @@ Implemented early:
   unchanged for now and is exactly what makes the output-less-monitor reuse
   path work for a later replug; the real merge-onto-neighbor policy for a
   monitor that's permanently gone is still to come.
+- Real monitor focus and cross-monitor node transfer: `monitor -f SEL`
+  now updates the focused monitor (`server->mon`), refocuses that monitor's
+  focused client when one exists, relayouts the monitor, and emits
+  `monitor_focus`. `node -m MONITOR_SEL` now moves the target node into the
+  destination monitor's focused desktop using the same real tree-membership
+  transfer path as `node -d`, with a 6-field `node_transfer` event. This
+  also fixed a latent monitor-scope layout bug: `insert_node_into_tree`
+  now relayouts the monitor that owns the destination desktop instead of
+  assuming the globally focused monitor. Contract coverage exists in the
+  new `shale:contract_multimonitor` Meson test: it starts headless with
+  `SHALE_HEADLESS_EXTRA_OUTPUTS=1`, focuses `next`/`prev` monitors, maps a
+  real headless xdg-shell client, moves it to the second monitor with
+  `node -m next`, and moves it back with `node -m prev`, asserting `query
+  -T` on each monitor.
 - Some monitor command parsing/execution exists for output mode, scale, and
   position on the first output.
 - Rule storage exists.
@@ -702,9 +716,7 @@ Implemented early:
   per-output monitor creation above actually works with more than one real
   output, not just in the unit tests. No confirmed wlroots-side env var for
   this existed in the installed 0.18 version, so this is shale's own,
-  version-independent mechanism; documented in `docs/testing.md`. Not yet
-  wired into a contract test script (needs `monitor -f`/focus-follow work
-  first to usefully assert against the non-focused monitors).
+  version-independent mechanism; documented in `docs/testing.md`.
 
 Memory baseline on this host, captured with `test/memory_baseline.sh
 --seconds 5` on 2026-07-09:

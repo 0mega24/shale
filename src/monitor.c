@@ -180,6 +180,19 @@ bool shale_monitor_reset_desktops(struct shale_server *server,
 	return true;
 }
 
+bool shale_monitor_focus(struct shale_server *server, struct shale_monitor *m) {
+	if (m == NULL) {
+		return false;
+	}
+	server->mon = m;
+	if (m->desk != NULL && m->desk->focus != NULL && m->desk->focus->client != NULL) {
+		shale_focus_toplevel(m->desk->focus->client,
+			m->desk->focus->client->xdg_toplevel->base->surface);
+	}
+	shale_tree_relayout_monitor(server, m);
+	return true;
+}
+
 static void set_desktop_visible(struct shale_desktop *d, bool visible) {
 	for (struct shale_node *n = shale_first_extrema(d->root); n != NULL;
 			n = shale_next_leaf(n, d->root)) {

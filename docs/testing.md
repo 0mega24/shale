@@ -56,8 +56,10 @@ behavior, hotkey dispatch.
   `SHALE_HEADLESS_EXTRA_OUTPUTS=<N>` at startup and calls
   `wlr_headless_add_output` that many extra times (`src/main.c`) -- set it
   before launching `$SHALE_BIN` in a contract script to get a real
-  multi-monitor compositor to drive over IPC. No effect on non-headless
-  backends.
+  multi-monitor compositor to drive over IPC. `shale:contract` keeps the
+  default single-output contract surface; `shale:contract_multimonitor`
+  uses this env var for focused Phase 5 monitor and node-transfer coverage.
+  No effect on non-headless backends.
 
 Runs on every commit, part of CI, expected to take under a minute.
 

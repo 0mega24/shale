@@ -400,6 +400,7 @@ struct shale_monitor *shale_monitor_bind_output(struct shale_server *server,
 bool shale_monitor_reset_desktops(struct shale_server *server,
 	struct shale_monitor *m, const char names[][64], int name_count,
 	char *err, size_t errlen);
+bool shale_monitor_focus(struct shale_server *server, struct shale_monitor *m);
 bool shale_desktop_focus(struct shale_server *server, struct shale_desktop *d);
 bool shale_desktop_remove(struct shale_server *server, struct shale_desktop *d,
 	char *err, size_t errlen);

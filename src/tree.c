@@ -327,7 +327,7 @@ static void insert_node_into_tree(struct shale_server *server, struct shale_desk
 	}
 
 	d->focus = n;
-	shale_tree_relayout(server);
+	shale_tree_relayout_monitor(server, d->monitor);
 }
 
 void shale_tree_insert_toplevel(struct shale_server *server, struct shale_toplevel *toplevel) {
@@ -427,13 +427,14 @@ bool shale_tree_move_toplevel_to_desktop(struct shale_server *server,
 	n->parent = NULL;
 	n->first_child = NULL;
 	n->second_child = NULL;
+	shale_tree_relayout_monitor(server, src->monitor);
 
 	insert_node_into_tree(server, dest, n);
 
 	bool visible = dest->monitor != NULL && dest->monitor->desk == dest;
 	wlr_scene_node_set_enabled(&toplevel->scene_tree->node, visible);
 
-	shale_tree_relayout(server);
+	shale_tree_relayout_monitor(server, dest->monitor);
 	return true;
 }
 

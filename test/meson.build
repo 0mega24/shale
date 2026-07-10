@@ -52,9 +52,20 @@ if wayland_client.found()
   # aren't build inputs, so meson has nothing to track them as, but keep
   # them in the source tree next to the entry point.
   contract_test = find_program('contract_test.sh')
+  contract_multimonitor_test = find_program('contract_multimonitor.sh')
   test(
     'contract',
     contract_test,
+    env: {
+      'SHALE_BIN': shale_exe.full_path(),
+      'SHALEC_BIN': shalec_exe.full_path(),
+      'HEADLESS_CLIENT_BIN': headless_client_exe.full_path(),
+    },
+    timeout: 60,
+  )
+  test(
+    'contract_multimonitor',
+    contract_multimonitor_test,
     env: {
       'SHALE_BIN': shale_exe.full_path(),
       'SHALEC_BIN': shalec_exe.full_path(),
