@@ -11,12 +11,15 @@ export XDG_RUNTIME_DIR="$(mktemp -d)"
 SOCKET="$XDG_RUNTIME_DIR/shale-socket"
 SHALE_LOG="$XDG_RUNTIME_DIR/shale.log"
 CLIENT_LOG="$XDG_RUNTIME_DIR/client.log"
+CLIENT_LOG2="$XDG_RUNTIME_DIR/client2.log"
 
 SHALE_PID=""
 CLIENT_PID=""
+CLIENT_PID2=""
 
 cleanup() {
 	[ -n "$CLIENT_PID" ] && kill "$CLIENT_PID" 2>/dev/null
+	[ -n "$CLIENT_PID2" ] && kill "$CLIENT_PID2" 2>/dev/null
 	[ -n "$SHALE_PID" ] && kill "$SHALE_PID" 2>/dev/null
 	rm -rf "$XDG_RUNTIME_DIR"
 }
@@ -75,13 +78,44 @@ case "$out" in
 	*) ;;
 esac
 
-"$SHALEC_BIN" monitor -f next || fail "monitor -f next after node -m failed"
+"$SHALEC_BIN" node -f "$nid" || fail "node -f moved node $nid failed"
 out=$("$SHALEC_BIN" query -T)
 case "$out" in
 	*"$nidfield"*) ;;
-	*) fail "query -T on destination monitor expected $nid after node -m next, got '$out'" ;;
+	*) fail "query -T after focusing moved node expected focused monitor to contain $nid, got '$out'" ;;
 esac
 
+"$HEADLESS_CLIENT_BIN" >"$CLIENT_LOG2" 2>&1 &
+CLIENT_PID2=$!
+
+i=0
+while ! grep -q mapped "$CLIENT_LOG2" 2>/dev/null; do
+	i=$((i + 1))
+	if [ "$i" -gt 50 ]; then
+		fail "second headless_client never reported mapped"
+		cat "$CLIENT_LOG2" >&2
+		break
+	fi
+	sleep 0.1
+done
+
+out=$("$SHALEC_BIN" query -T)
+window_count=$(window_ids_of "$out" | grep -c '^0x')
+[ "$window_count" -eq 2 ] || fail "new window after focusing moved node expected 2 windows on destination monitor, got $window_count: $out"
+case "$out" in
+	*"$nidfield"*) ;;
+	*) fail "destination monitor lost moved node $nid after mapping second client, got '$out'" ;;
+esac
+
+"$SHALEC_BIN" monitor -f prev || fail "monitor -f prev after destination insert failed"
+out=$("$SHALEC_BIN" query -T)
+case "$out" in
+	*"$nidfield"*) fail "source monitor should not contain moved node $nid after destination insert, got '$out'" ;;
+	*) ;;
+esac
+
+"$SHALEC_BIN" monitor -f next || fail "monitor -f next before moving original node back failed"
+"$SHALEC_BIN" node -f "$nid" || fail "node -f $nid before moving back failed"
 "$SHALEC_BIN" node -m prev || fail "node -m prev failed"
 out=$("$SHALEC_BIN" query -T)
 case "$out" in

@@ -19,10 +19,8 @@ void shale_focus_toplevel(struct shale_toplevel *toplevel, struct wlr_surface *s
 	struct shale_server *server = toplevel->server;
 	struct wlr_seat *seat = server->seat;
 	struct wlr_surface *prev_surface = seat->keyboard_state.focused_surface;
-	if (prev_surface == surface) {
-		return;
-	}
-	if (prev_surface) {
+	bool same_surface = prev_surface == surface;
+	if (!same_surface && prev_surface) {
 		struct wlr_xdg_toplevel *prev_toplevel =
 			wlr_xdg_toplevel_try_from_wlr_surface(prev_surface);
 		if (prev_toplevel != NULL) {
@@ -37,11 +35,14 @@ void shale_focus_toplevel(struct shale_toplevel *toplevel, struct wlr_surface *s
 	 * attached (headless test sessions, or a session that's briefly
 	 * keyboard-less): IPC's "focused" node selector depends on it.
 	 */
-	if (keyboard != NULL) {
-		wlr_seat_keyboard_notify_enter(seat, toplevel->xdg_toplevel->base->surface,
-			keyboard->keycodes, keyboard->num_keycodes, &keyboard->modifiers);
-	} else {
-		wlr_seat_keyboard_notify_enter(seat, toplevel->xdg_toplevel->base->surface, NULL, 0, NULL);
+	if (!same_surface) {
+		if (keyboard != NULL) {
+			wlr_seat_keyboard_notify_enter(seat, toplevel->xdg_toplevel->base->surface,
+				keyboard->keycodes, keyboard->num_keycodes, &keyboard->modifiers);
+		} else {
+			wlr_seat_keyboard_notify_enter(seat, toplevel->xdg_toplevel->base->surface,
+				NULL, 0, NULL);
+		}
 	}
 
 	/*
@@ -49,15 +50,23 @@ void shale_focus_toplevel(struct shale_toplevel *toplevel, struct wlr_surface *s
 	 * desktop focus/history/borders, which all assume a tiled node.
 	 */
 	if (toplevel->node != NULL && toplevel->floating_entry == NULL) {
-		struct shale_desktop *d = shale_focused_desktop(server);
-		struct shale_toplevel *prev_toplevel = d->focus != NULL ?
-			d->focus->client : NULL;
-		d->focus = toplevel->node;
-		shale_history_add(toplevel->node);
-		if (prev_toplevel != NULL && prev_toplevel != toplevel) {
-			shale_border_update(prev_toplevel, false);
+		struct shale_desktop *d = shale_node_owning_desktop(server, toplevel->node);
+		if (d == NULL) {
+			d = shale_focused_desktop(server);
 		}
-		shale_border_update(toplevel, true);
+		if (d != NULL && d->monitor != NULL) {
+			server->mon = d->monitor;
+		}
+		if (d != NULL) {
+			struct shale_toplevel *prev_toplevel = d->focus != NULL ?
+				d->focus->client : NULL;
+			d->focus = toplevel->node;
+			shale_history_add(toplevel->node);
+			if (prev_toplevel != NULL && prev_toplevel != toplevel) {
+				shale_border_update(prev_toplevel, false);
+			}
+			shale_border_update(toplevel, true);
+		}
 	}
 
 	/*

@@ -698,6 +698,20 @@ Implemented early:
   real headless xdg-shell client, moves it to the second monitor with
   `node -m next`, and moves it back with `node -m prev`, asserting `query
   -T` on each monitor.
+- **Implementation bug found during manual multi-monitor testing:** after
+  `node -m`, the moved window's Wayland surface could still be the seat's
+  focused surface, so a later focus of that same window returned early from
+  `shale_focus_toplevel` before updating `server->mon` or the owning
+  desktop's focus. The next mapped window could then insert through the
+  original monitor while that desktop's focus pointed at a node owned by
+  the destination monitor, corrupting the tree and sometimes crashing.
+  Fixed by making `shale_focus_toplevel` always run the tree/monitor focus
+  bookkeeping, even when the Wayland keyboard surface is already focused,
+  and by resolving the node's owning desktop instead of using
+  `shale_focused_desktop(server)`. Regression coverage was added to
+  `shale:contract_multimonitor`: move a window to the next monitor, focus
+  it by node id while the original monitor was still focused, map a second
+  client, and assert both windows remain on the destination monitor.
 - Some monitor command parsing/execution exists for output mode, scale, and
   position on the first output.
 - Rule storage exists.
