@@ -62,6 +62,16 @@ out=$("$SHALEC_BIN" query -T)
 "$SHALEC_BIN" desktop -m prev || fail "desktop -m prev (move back) failed"
 "$SHALEC_BIN" monitor -f prev || fail "monitor -f prev after desktop move-back failed"
 "$SHALEC_BIN" desktop -f left || fail "desktop -f left before node tests failed"
+"$SHALEC_BIN" desktop -s right || fail "desktop -s right failed"
+out=$("$SHALEC_BIN" query -D)
+[ "$out" = "right
+move
+left" ] || fail "query -D after cross-monitor desktop swap expected right/move/left, got '$out'"
+"$SHALEC_BIN" desktop -s left || fail "desktop -s left restore failed"
+out=$("$SHALEC_BIN" query -D)
+[ "$out" = "left
+move
+right" ] || fail "query -D after cross-monitor desktop swap restore expected left/move/right, got '$out'"
 
 "$HEADLESS_CLIENT_BIN" >"$CLIENT_LOG" 2>&1 &
 CLIENT_PID=$!

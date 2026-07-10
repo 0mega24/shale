@@ -435,8 +435,17 @@ static struct ipc_response exec_desktop(struct shale_server *server,
 			d = shale_focused_desktop(server);
 			break;
 		}
-		case DACT_SWAP:
-			return resp_err("desktop swap requires multi-desktop support (Phase 5)");
+		case DACT_SWAP: {
+			struct shale_desktop *target = ipc_selector_resolve_desktop_ptr(server, &cmd->target);
+			struct shale_desktop *other = ipc_selector_resolve_desktop_ptr(server, &act->sel);
+			char err[256];
+			if (!shale_desktop_swap(server, target, other, err, sizeof(err))) {
+				return resp_err("%s", err);
+			}
+			m = shale_focused_monitor(server);
+			d = shale_focused_desktop(server);
+			break;
+		}
 		case DACT_LAYOUT: {
 			bool cycle = strcmp(act->str, "next") == 0 || strcmp(act->str, "prev") == 0;
 			if (cycle) {

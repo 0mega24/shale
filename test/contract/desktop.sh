@@ -45,10 +45,11 @@ case "$out" in
 esac
 
 "$SHALEC_BIN" desktop -m focused || fail "desktop -m focused failed"
+"$SHALEC_BIN" desktop -s focused || fail "desktop -s focused failed"
 EXPECT_FAIL_CONTAINS="only one monitor exists"
 expect_fail "desktop -m nonexistent" "$SHALEC_BIN" desktop -m nonexistent
-EXPECT_FAIL_CONTAINS="desktop swap requires"
-expect_fail "desktop -s focused" "$SHALEC_BIN" desktop -s focused
+EXPECT_FAIL_CONTAINS="no such desktop"
+expect_fail "desktop -s nonexistent" "$SHALEC_BIN" desktop -s nonexistent
 EXPECT_FAIL_CONTAINS="is not empty, cannot remove"
 expect_fail "desktop -r" "$SHALEC_BIN" desktop -r
 EXPECT_FAIL_CONTAINS="void spaces require Phase 5"

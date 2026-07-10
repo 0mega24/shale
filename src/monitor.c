@@ -330,6 +330,61 @@ bool shale_desktop_move_to_monitor(struct shale_server *server, struct shale_des
 	return true;
 }
 
+bool shale_desktop_swap(struct shale_server *server, struct shale_desktop *a,
+		struct shale_desktop *b, char *err, size_t errlen) {
+	if (a == NULL || b == NULL || a->monitor == NULL || b->monitor == NULL) {
+		snprintf(err, errlen, "no such desktop");
+		return false;
+	}
+	if (a == b) {
+		return true;
+	}
+
+	struct shale_monitor *ma = a->monitor;
+	struct shale_monitor *mb = b->monitor;
+	struct shale_desktop *ap = a->prev;
+	struct shale_desktop *an = a->next;
+	struct shale_desktop *bp = b->prev;
+	struct shale_desktop *bn = b->next;
+
+	if (ma == mb) {
+		if (ma->desk == a) ma->desk = b;
+		else if (ma->desk == b) ma->desk = a;
+	} else {
+		if (ma->desk == a) ma->desk = b;
+		if (mb->desk == b) mb->desk = a;
+	}
+
+	if (ma->desk_head == a) ma->desk_head = b;
+	else if (ma == mb && ma->desk_head == b) ma->desk_head = a;
+	if (ma->desk_tail == a) ma->desk_tail = b;
+	else if (ma == mb && ma->desk_tail == b) ma->desk_tail = a;
+	if (ma != mb) {
+		if (mb->desk_head == b) mb->desk_head = a;
+		if (mb->desk_tail == b) mb->desk_tail = a;
+	}
+
+	if (ap != NULL && ap != b) ap->next = b;
+	if (an != NULL && an != b) an->prev = b;
+	if (bp != NULL && bp != a) bp->next = a;
+	if (bn != NULL && bn != a) bn->prev = a;
+
+	a->prev = bp == a ? b : bp;
+	a->next = bn == a ? b : bn;
+	b->prev = ap == b ? a : ap;
+	b->next = an == b ? a : an;
+
+	a->monitor = mb;
+	b->monitor = ma;
+	set_desktop_visible(a, mb->desk == a);
+	set_desktop_visible(b, ma->desk == b);
+	shale_tree_relayout_monitor(server, ma);
+	if (mb != ma) {
+		shale_tree_relayout_monitor(server, mb);
+	}
+	return true;
+}
+
 bool shale_desktop_remove(struct shale_server *server, struct shale_desktop *d,
 		char *err, size_t errlen) {
 	if (d == NULL || d->monitor == NULL) {

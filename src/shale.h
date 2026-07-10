@@ -406,6 +406,8 @@ bool shale_monitor_focus(struct shale_server *server, struct shale_monitor *m);
 bool shale_desktop_focus(struct shale_server *server, struct shale_desktop *d);
 bool shale_desktop_move_to_monitor(struct shale_server *server, struct shale_desktop *d,
 	struct shale_monitor *dest, char *err, size_t errlen);
+bool shale_desktop_swap(struct shale_server *server, struct shale_desktop *a,
+	struct shale_desktop *b, char *err, size_t errlen);
 bool shale_desktop_remove(struct shale_server *server, struct shale_desktop *d,
 	char *err, size_t errlen);
 
