@@ -114,6 +114,23 @@ if [ -x "${HEADLESS_CLIENT_BIN:-}" ]; then
 fi
 "$SHALEC_BIN" rule -r all || fail "rule -r all after state=fullscreen application failed"
 
+"$SHALEC_BIN" rule -a LayerProbe layer=above || fail "rule -a LayerProbe layer=above failed"
+if [ -x "${HEADLESS_CLIENT_BIN:-}" ]; then
+	base_nodes=$(node_count)
+	SHALE_HEADLESS_APP_ID=LayerProbe "$HEADLESS_CLIENT_BIN" >"$CLIENT_LOG" 2>&1 &
+	CLIENT_PID=$!
+	wait_for_mapped_client "$CLIENT_LOG"
+	wait_for_node_count $((base_nodes + 1))
+	out=$("$SHALEC_BIN" query -T -n focused)
+	case "$out" in
+		*'"layer":"above"'*'"app_id":"LayerProbe"'*) ;;
+		*) fail "layer=above rule should map LayerProbe on above layer, got '$out'" ;;
+	esac
+	stop_rule_client
+	wait_for_node_count "$base_nodes"
+fi
+"$SHALEC_BIN" rule -r all || fail "rule -r all after layer application failed"
+
 # Option combinations: rule storage round-trips whatever option string it's
 # given, since option validation/application is Phase 5 work
 # (docs/phase-audit.md). Exercise the full documented option set at once.

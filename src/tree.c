@@ -728,6 +728,18 @@ void shale_tree_set_fullscreen(struct shale_server *server,
 	shale_tree_relayout(server);
 }
 
+void shale_tree_set_layer(struct shale_toplevel *toplevel, enum shale_layer layer) {
+	if (toplevel == NULL || toplevel->node == NULL) {
+		return;
+	}
+	toplevel->node->layer = layer;
+	if (layer == LAYER_ABOVE) {
+		wlr_scene_node_raise_to_top(&toplevel->scene_tree->node);
+	} else if (layer == LAYER_BELOW) {
+		wlr_scene_node_lower_to_bottom(&toplevel->scene_tree->node);
+	}
+}
+
 void shale_tree_focus_cycle(struct shale_server *server, bool forward) {
 	struct shale_desktop *d = shale_focused_desktop(server);
 	if (d->focus == NULL) {

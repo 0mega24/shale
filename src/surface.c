@@ -1,5 +1,6 @@
 #include <assert.h>
 #include <stdlib.h>
+#include <string.h>
 #include <wlr/types/wlr_compositor.h>
 #include <wlr/types/wlr_scene.h>
 #include <wlr/types/wlr_xdg_shell.h>
@@ -19,6 +20,17 @@ static void xdg_toplevel_map(struct wl_listener *listener, void *data) {
 		shale_tree_float_toplevel(toplevel->server, toplevel);
 	} else if (shale_rule_match_state(toplevel->server, toplevel->xdg_toplevel, "fullscreen")) {
 		shale_tree_set_fullscreen(toplevel->server, toplevel, true);
+	}
+	char layer[32];
+	if (shale_rule_match_option(toplevel->server, toplevel->xdg_toplevel,
+			"layer", layer, sizeof(layer))) {
+		if (strcmp(layer, "below") == 0) {
+			shale_tree_set_layer(toplevel, LAYER_BELOW);
+		} else if (strcmp(layer, "above") == 0) {
+			shale_tree_set_layer(toplevel, LAYER_ABOVE);
+		} else if (strcmp(layer, "normal") == 0) {
+			shale_tree_set_layer(toplevel, LAYER_NORMAL);
+		}
 	}
 	shale_focus_toplevel(toplevel, toplevel->xdg_toplevel->base->surface);
 }

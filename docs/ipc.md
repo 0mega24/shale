@@ -181,7 +181,8 @@ extensions, `opacity=<0.0-1.0>`, `corner=<0\|PX>`, `blur=<on\|off>`.
 `state=floating` maps the window as a floating managed node,
 `state=fullscreen` maps it fullscreen, and `state=scratch` routes the window
 to the scratchpad list instead of the BSP tree — see the `scratchpad`
-subject below.
+subject below. `layer=below|normal|above` sets the mapped node's initial
+layer.
 
 ### `config` — runtime settings
 

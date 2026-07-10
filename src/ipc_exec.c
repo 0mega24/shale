@@ -200,14 +200,7 @@ static struct ipc_response exec_node(struct shale_server *server,
 		}
 		case NACT_LAYER:
 			if (target == NULL) return resp_err("no matching node");
-			target->layer = (enum shale_layer)act->ivalue;
-			if (target->client != NULL) {
-				if (target->layer == LAYER_ABOVE) {
-					wlr_scene_node_raise_to_top(&target->client->scene_tree->node);
-				} else if (target->layer == LAYER_BELOW) {
-					wlr_scene_node_lower_to_bottom(&target->client->scene_tree->node);
-				}
-			}
+			shale_tree_set_layer(target->client, (enum shale_layer)act->ivalue);
 			break;
 		case NACT_STATE: {
 			if (target == NULL) return resp_err("no matching node");

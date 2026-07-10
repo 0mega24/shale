@@ -467,6 +467,7 @@ bool shale_tree_float_toplevel(struct shale_server *server, struct shale_topleve
 void shale_tree_insert_receptacle(struct shale_server *server);
 void shale_tree_set_fullscreen(struct shale_server *server,
 	struct shale_toplevel *toplevel, bool enable);
+void shale_tree_set_layer(struct shale_toplevel *toplevel, enum shale_layer layer);
 struct shale_node *shale_tree_find_fence(struct shale_node *n, enum shale_dir dir);
 void shale_tree_swap_clients(struct shale_server *server,
 	struct shale_node *a, struct shale_node *b);
@@ -526,6 +527,9 @@ bool shale_rule_remove(struct shale_server *server, uint32_t index);
 void shale_rule_remove_all(struct shale_server *server);
 bool shale_rule_match_state(struct shale_server *server,
 	struct wlr_xdg_toplevel *xdg_toplevel, const char *state);
+bool shale_rule_match_option(struct shale_server *server,
+	struct wlr_xdg_toplevel *xdg_toplevel, const char *key,
+	char *out, size_t out_len);
 
 /* ipc_events.c */
 void shale_ipc_emit(struct shale_server *server, struct shale_event *event);

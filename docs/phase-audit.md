@@ -634,7 +634,10 @@ Implemented early:
   `state=floating`. A matching `state=fullscreen` rule uses the existing
   fullscreen tree transition immediately after insertion; contract coverage
   maps a real `app_id=FullProbe` client and verifies the focused node
-  reports `state=fullscreen`. A matching `state=scratch` rule routes the
+  reports `state=fullscreen`. `layer=below|normal|above` is applied at map
+  time through the same node-layer helper as `node -l`; contract coverage
+  maps a real `app_id=LayerProbe` client and verifies the focused node
+  reports `layer=above`. A matching `state=scratch` rule routes the
   toplevel to Shale's scratchpad list instead of the BSP tree. The old
   hardcoded `app_id == shale-scratch` capture path has been removed, so
   scratchpad capture is now declarative via `rule -a CLASS state=scratch`.
@@ -796,7 +799,7 @@ Missing:
 - Void-space data model and `desktop --add-void` execution.
 - Rule option application beyond `state=scratch`/`state=floating`/
   `state=fullscreen`
-  (desktop/monitor routing, layer, flags, effects metadata).
+  (desktop/monitor routing, flags, effects metadata).
 - Xwayland integration and config toggle.
 - Preselection overlay UI.
 - Three-monitor NVIDIA exit test.
