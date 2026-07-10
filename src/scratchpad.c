@@ -27,7 +27,7 @@ bool shale_scratchpad_should_capture(struct wlr_xdg_toplevel *xdg_toplevel) {
 }
 
 static struct wlr_box scratchpad_box(struct shale_server *server) {
-	struct wlr_box box = server->layout_box;
+	struct wlr_box box = shale_desktop_layout_rect(shale_focused_desktop(server));
 	double width_ratio = shale_config_get_double(server, "scratch.width_ratio", 0.5);
 	double height_ratio = shale_config_get_double(server, "scratch.height_ratio", 0.5);
 	int w = box.width * width_ratio;

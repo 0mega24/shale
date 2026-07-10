@@ -31,5 +31,30 @@ out=$("$SHALEC_BIN" query -D)
 out=$("$SHALEC_BIN" query -M)
 [ "$out" = "mon0" ] || fail "query -M after monitor -n expected 'mon0', got '$out'"
 
+# Regression coverage: a monitor's rectangle used to be a second,
+# independently-maintained copy of a single global layout box that only
+# ever grew (refreshed when a new output bound) and never shrank back down
+# on a resize/rescale of an existing output. shale_output_update_monitor_rect
+# now recomputes only the changed output's own monitor rectangle, so a
+# shrink must actually retile smaller, not stick at the larger size. Must
+# run before monitor --scale below, which changes the reported logical size.
+out=$("$SHALEC_BIN" query -T)
+case "$out" in
+	*'"width":1280,"height":720'*) ;;
+	*) fail "query -T before monitor --mode expected the default 1280x720, got '$out'" ;;
+esac
+"$SHALEC_BIN" monitor --mode 640x480 || fail "monitor --mode 640x480 (shrink) failed"
+out=$("$SHALEC_BIN" query -T)
+case "$out" in
+	*'"width":640,"height":480'*) ;;
+	*) fail "query -T after monitor --mode 640x480 expected a real shrink to 640x480, got '$out'" ;;
+esac
+"$SHALEC_BIN" monitor --mode 1280x720 || fail "monitor --mode 1280x720 (grow back) failed"
+out=$("$SHALEC_BIN" query -T)
+case "$out" in
+	*'"width":1280,"height":720'*) ;;
+	*) fail "query -T after monitor --mode 1280x720 expected to grow back to 1280x720, got '$out'" ;;
+esac
+
 "$SHALEC_BIN" monitor --scale 2 || fail "monitor --scale 2 failed"
 "$SHALEC_BIN" monitor --pos 0,0 || fail "monitor --pos 0,0 failed"

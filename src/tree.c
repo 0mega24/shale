@@ -519,13 +519,19 @@ void shale_apply_layout(struct shale_server *server, struct shale_node *n, struc
 	shale_apply_layout(server, n->second_child, second_rect);
 }
 
+struct relayout_ctx {
+	struct shale_server *server;
+	struct shale_desktop *d;
+};
+
 static void monocle_leaf(struct shale_node *n, void *data) {
-	struct shale_server *server = data;
+	struct relayout_ctx *ctx = data;
+	struct shale_server *server = ctx->server;
 	bool gapless = shale_config_get_bool(server, "gapless_monocle", true);
 	bool borderless = shale_config_get_bool(server, "borderless_monocle", true);
 	int gap = gapless ? 0 : shale_config_get_int(server, "window_gap", 0);
 	int bw = borderless ? 0 : shale_config_get_int(server, "border_width", 2);
-	struct wlr_box rect = server->layout_box;
+	struct wlr_box rect = shale_desktop_layout_rect(ctx->d);
 	int w = rect.width - gap * 2 > 0 ? rect.width - gap * 2 : 1;
 	int h = rect.height - gap * 2 > 0 ? rect.height - gap * 2 : 1;
 	struct wlr_box inset = {rect.x + gap, rect.y + gap, w, h};
@@ -540,20 +546,19 @@ static void monocle_leaf(struct shale_node *n, void *data) {
 }
 
 static void fullscreen_leaf(struct shale_node *n, void *data) {
-	struct shale_server *server = data;
+	struct relayout_ctx *ctx = data;
 	if (n->client == NULL || n->state != NODE_FULLSCREEN) {
 		return;
 	}
 	struct shale_toplevel *toplevel = n->client;
-	struct wlr_box box = server->layout_box;
+	struct wlr_box box = shale_desktop_layout_rect(ctx->d);
 	n->rectangle = box;
 	wlr_scene_node_set_position(&toplevel->scene_tree->node, box.x, box.y);
 	wlr_xdg_toplevel_set_size(toplevel->xdg_toplevel, box.width, box.height);
 	wlr_scene_node_raise_to_top(&toplevel->scene_tree->node);
 }
 
-static void update_borders(struct shale_server *server, struct shale_node *n) {
-	struct shale_desktop *d = shale_focused_desktop(server);
+static void update_borders(struct shale_server *server, struct shale_desktop *d, struct shale_node *n) {
 	if (n == NULL) {
 		return;
 	}
@@ -566,25 +571,33 @@ static void update_borders(struct shale_server *server, struct shale_node *n) {
 		}
 		return;
 	}
-	update_borders(server, n->first_child);
-	update_borders(server, n->second_child);
+	update_borders(server, d, n->first_child);
+	update_borders(server, d, n->second_child);
 }
 
-void shale_tree_relayout(struct shale_server *server) {
-	struct shale_desktop *d = shale_focused_desktop(server);
+void shale_tree_relayout_monitor(struct shale_server *server, struct shale_monitor *m) {
+	if (m == NULL || m->desk == NULL) {
+		return;
+	}
+	struct shale_desktop *d = m->desk;
 	if (d->root == NULL) {
 		return;
 	}
+	struct relayout_ctx ctx = {server, d};
 	if (d->layout == DESKTOP_MONOCLE) {
-		shale_tree_for_each_leaf(d->root, monocle_leaf, server);
+		shale_tree_for_each_leaf(d->root, monocle_leaf, &ctx);
 	} else {
-		shale_apply_layout(server, d->root, server->layout_box);
+		shale_apply_layout(server, d->root, shale_desktop_layout_rect(d));
 	}
-	update_borders(server, d->root);
-	shale_tree_for_each_leaf(d->root, fullscreen_leaf, server);
+	update_borders(server, d, d->root);
+	shale_tree_for_each_leaf(d->root, fullscreen_leaf, &ctx);
 	if (d->focus != NULL && d->focus->client != NULL) {
 		wlr_scene_node_raise_to_top(&d->focus->client->scene_tree->node);
 	}
+}
+
+void shale_tree_relayout(struct shale_server *server) {
+	shale_tree_relayout_monitor(server, shale_focused_monitor(server));
 }
 
 void shale_tree_rotate(struct shale_server *server, int deg) {
@@ -635,7 +648,7 @@ void shale_tree_set_fullscreen(struct shale_server *server,
 		/* detached (floating): position directly, tree relayout never sees it */
 		if (enable) {
 			n->state = NODE_FULLSCREEN;
-			struct wlr_box box = server->layout_box;
+			struct wlr_box box = shale_desktop_layout_rect(shale_focused_desktop(server));
 			n->rectangle = box;
 			wlr_scene_node_set_position(&toplevel->scene_tree->node, box.x, box.y);
 			wlr_xdg_toplevel_set_size(toplevel->xdg_toplevel, box.width, box.height);
@@ -750,7 +763,7 @@ static void presel_collapse_receptacle(struct shale_server *server, struct shale
 	unlink_from_tree(server, d, ghost);
 	free(ghost);
 	if (d->root != NULL) {
-		shale_apply_layout(server, d->root, server->layout_box);
+		shale_apply_layout(server, d->root, shale_desktop_layout_rect(d));
 	}
 }
 
@@ -807,7 +820,7 @@ static void presel_split_receptacle(struct shale_server *server, struct shale_no
 	p->receptacle = ghost;
 	p->applied_dir = p->split_dir;
 	p->applied_ratio = p->split_ratio;
-	shale_apply_layout(server, d->root, server->layout_box);
+	shale_apply_layout(server, d->root, shale_desktop_layout_rect(d));
 }
 
 void shale_presel_update(struct shale_server *server, struct shale_node *n) {
@@ -831,9 +844,12 @@ void shale_presel_update(struct shale_server *server, struct shale_node *n) {
 		} else if (p->applied_ratio != p->split_ratio) {
 			p->receptacle->parent->split_ratio = p->split_ratio;
 			p->applied_ratio = p->split_ratio;
-			struct shale_desktop *d = shale_focused_desktop(server);
+			struct shale_desktop *d = shale_node_owning_desktop(server, n);
+			if (d == NULL) {
+				d = shale_focused_desktop(server);
+			}
 			if (d->root != NULL) {
-				shale_apply_layout(server, d->root, server->layout_box);
+				shale_apply_layout(server, d->root, shale_desktop_layout_rect(d));
 			}
 			changed = true;
 		}

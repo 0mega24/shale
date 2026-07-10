@@ -205,11 +205,13 @@ static struct ipc_response exec_node(struct shale_server *server,
 				if (want == NODE_FULLSCREEN) {
 					shale_tree_set_fullscreen(server, tl, true);
 				} else if (want == NODE_FLOATING && cur != NODE_FLOATING) {
+					struct shale_desktop *owner = shale_node_owning_desktop(server, target);
 					shale_tree_detach_toplevel(server, tl);
 					target->state = NODE_FLOATING;
 					struct wlr_box box = target->saved_geometry;
 					if (box.width <= 0 || box.height <= 0) {
-						box = server->layout_box;
+						box = shale_desktop_layout_rect(
+							owner != NULL ? owner : shale_focused_desktop(server));
 					}
 					target->rectangle = box;
 					wlr_scene_node_set_position(&tl->scene_tree->node, box.x, box.y);
@@ -514,7 +516,7 @@ static struct ipc_response exec_monitor(struct shale_server *server,
 			wlr_output_state_set_custom_mode(&state, w, h, (int)(rate * 1000));
 			wlr_output_commit_state(output->wlr_output, &state);
 			wlr_output_state_finish(&state);
-			shale_output_update_layout_box(server);
+			shale_output_update_monitor_rect(server, output);
 			break;
 		}
 		case MACT_SCALE: {
@@ -525,14 +527,14 @@ static struct ipc_response exec_monitor(struct shale_server *server,
 			wlr_output_state_set_scale(&state, act->scale);
 			wlr_output_commit_state(output->wlr_output, &state);
 			wlr_output_state_finish(&state);
-			shale_output_update_layout_box(server);
+			shale_output_update_monitor_rect(server, output);
 			break;
 		}
 		case MACT_POS: {
 			struct shale_output *output = m->output != NULL ? m->output : first_output(server);
 			if (output == NULL) return resp_err("no monitor available");
 			wlr_output_layout_add(server->output_layout, output->wlr_output, act->x, act->y);
-			shale_output_update_layout_box(server);
+			shale_output_update_monitor_rect(server, output);
 			break;
 		}
 		}

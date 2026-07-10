@@ -22,7 +22,6 @@ static struct shale_desktop *make_desktop(struct shale_server *server, const cha
 void shale_monitor_init_single(struct shale_server *server) {
 	struct shale_monitor *m = make_monitor(server, NULL);
 	m->output = NULL;
-	m->rectangle = server->layout_box;
 	m->prev = NULL;
 	m->next = NULL;
 
@@ -40,6 +39,13 @@ struct shale_monitor *shale_focused_monitor(struct shale_server *server) {
 struct shale_desktop *shale_focused_desktop(struct shale_server *server) {
 	struct shale_monitor *m = shale_focused_monitor(server);
 	return m != NULL ? m->desk : NULL;
+}
+
+struct wlr_box shale_desktop_layout_rect(struct shale_desktop *d) {
+	if (d == NULL || d->monitor == NULL) {
+		return (struct wlr_box){0};
+	}
+	return d->monitor->rectangle;
 }
 
 struct shale_desktop *shale_monitor_add_desktop(struct shale_server *server,

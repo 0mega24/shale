@@ -287,7 +287,6 @@ struct shale_server {
 	struct wlr_xdg_decoration_manager_v1 *xdg_decoration_manager;
 	struct wl_listener new_toplevel_decoration;
 
-	struct wlr_box layout_box;
 	struct shale_scratchpad scratchpad;
 	struct shale_floating floating;
 	struct shale_monitor *mon;
@@ -373,12 +372,13 @@ struct shale_keyboard {
 
 /* output.c */
 void shale_output_init(struct shale_server *server);
-void shale_output_update_layout_box(struct shale_server *server);
+void shale_output_update_monitor_rect(struct shale_server *server, struct shale_output *output);
 
 /* monitor.c */
 void shale_monitor_init_single(struct shale_server *server);
 struct shale_monitor *shale_focused_monitor(struct shale_server *server);
 struct shale_desktop *shale_focused_desktop(struct shale_server *server);
+struct wlr_box shale_desktop_layout_rect(struct shale_desktop *d);
 struct shale_desktop *shale_monitor_add_desktop(struct shale_server *server,
 	struct shale_monitor *m, const char *name);
 bool shale_monitor_reset_desktops(struct shale_server *server,
@@ -419,6 +419,7 @@ int shale_balance_tree(struct shale_node *n);
 void shale_circulate_leaves(struct shale_desktop *d, enum shale_circulate_dir dir);
 void shale_apply_layout(struct shale_server *server, struct shale_node *n, struct wlr_box rect);
 void shale_tree_relayout(struct shale_server *server);
+void shale_tree_relayout_monitor(struct shale_server *server, struct shale_monitor *m);
 void shale_tree_insert_toplevel(struct shale_server *server, struct shale_toplevel *toplevel);
 void shale_tree_remove_toplevel(struct shale_server *server, struct shale_toplevel *toplevel);
 void shale_tree_focus_cycle(struct shale_server *server, bool forward);

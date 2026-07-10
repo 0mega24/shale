@@ -109,10 +109,10 @@ static void test_circulate(void) {
 
 static void setup_server(struct shale_server *server, int w, int h) {
 	*server = (struct shale_server){0};
-	server->layout_box = (struct wlr_box){0, 0, w, h};
 	shale_config_init(server);
 	wl_list_init(&server->floating.entries);
 	shale_monitor_init_single(server);
+	server->mon->rectangle = (struct wlr_box){0, 0, w, h};
 }
 
 static void test_automatic_insertion_policy(void) {
@@ -299,6 +299,59 @@ static void test_layout_minimum_size_clamps_split(void) {
 	CHECK(b->rectangle.height == 80);
 }
 
+/*
+ * Direct regression coverage for the bug this stage fixes: a monitor's own
+ * rectangle used to be a second, independently-maintained copy of the
+ * global layout box that only ever grew (refreshed on a new output binding)
+ * and never shrank back down on resize/rescale of an existing output.
+ * shale_desktop_layout_rect/shale_tree_relayout_monitor now derive layout
+ * strictly from each monitor's own rectangle, so two monitors relayout
+ * independently and a monitor's rect can shrink freely without another
+ * monitor's geometry leaking in.
+ */
+static void test_monitor_rect_independence(void) {
+	struct shale_server server;
+	setup_server(&server, 300, 200);
+	struct shale_monitor *a = server.mon;
+
+	struct shale_monitor *b = calloc(1, sizeof(*b));
+	b->id = 99;
+	b->rectangle = (struct wlr_box){300, 0, 400, 100};
+	a->next = b;
+	b->prev = a;
+	server.mon_tail = b;
+	struct shale_desktop *bd = calloc(1, sizeof(*bd));
+	bd->layout = DESKTOP_TILED;
+	bd->monitor = b;
+	b->desk = bd;
+	b->desk_head = bd;
+	b->desk_tail = bd;
+
+	shale_tree_insert_receptacle(&server);
+	struct shale_node *a_leaf = a->desk->root;
+
+	server.mon = b;
+	shale_tree_insert_receptacle(&server);
+	struct shale_node *b_leaf = bd->root;
+	server.mon = a;
+
+	shale_tree_relayout_monitor(&server, a);
+	shale_tree_relayout_monitor(&server, b);
+	CHECK(a_leaf->rectangle.width == 300);
+	CHECK(a_leaf->rectangle.height == 200);
+	CHECK(b_leaf->rectangle.x == 300);
+	CHECK(b_leaf->rectangle.width == 400);
+	CHECK(b_leaf->rectangle.height == 100);
+
+	/* shrink monitor A; monitor B must be unaffected */
+	a->rectangle = (struct wlr_box){0, 0, 150, 100};
+	shale_tree_relayout_monitor(&server, a);
+	CHECK(a_leaf->rectangle.width == 150);
+	CHECK(a_leaf->rectangle.height == 100);
+	CHECK(b_leaf->rectangle.width == 400);
+	CHECK(b_leaf->rectangle.height == 100);
+}
+
 static void test_presel_live_retile(void) {
 	struct shale_server server;
 	setup_server(&server, 200, 100);
@@ -384,6 +437,7 @@ int main(void) {
 	test_detach_toplevel_keeps_history_entry();
 	test_monocle_layout_receptacles();
 	test_layout_minimum_size_clamps_split();
+	test_monitor_rect_independence();
 	test_presel_live_retile();
 	test_presel_overlay_mode_skips_retile();
 

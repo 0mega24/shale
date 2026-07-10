@@ -190,9 +190,11 @@ Implemented and verified this session:
   DIR`, so `subscribe`rs had no way to observe a ratio-only change. Now emits
   the same event `node -i` does. No regression test existed for this path
   before; the new presel contract check in `test/contract_test.sh` covers it.
-- `monitor --mode` is deliberately still not covered here: headless-backend
-  output mode changes are unreliable in this environment, so it's left
-  untested rather than asserted against unstable behavior.
+- `monitor --mode` was left untested here over concern that headless-backend
+  output mode changes might be unreliable; re-checked directly during the
+  Phase 5 monitor-rectangle fix below and it retiles correctly and
+  deterministically on this wlroots version, so it now has real contract
+  coverage in `test/contract/monitor.sh` (shrink then grow back).
 
 Implemented and verified this session (round two):
 - `node -c`/`-k`: both are real, not stubs. `-c` sends a real
@@ -559,6 +561,27 @@ Implemented early:
   used it. Contract coverage in `test/contract/node.sh` moves a real mapped
   window to a throwaway desktop and back, asserting via `query -T`'s JSON
   node id on each side of the move.
+- Each monitor's own rectangle is now the single source of truth for that
+  monitor's layout, closing the real "retiles larger fine but does not
+  shrink back down" bug: the old single global `server->layout_box`
+  (recomputed as the union of every output, via
+  `wlr_output_layout_get_box(layout, NULL, ...)`) is gone entirely, replaced
+  by `shale_output_update_monitor_rect(server, output)`, which recomputes
+  only the rectangle of the specific monitor whose output changed
+  (`wlr_output_layout_get_box(layout, output->wlr_output, ...)`), and
+  `shale_desktop_layout_rect(d)`, which every tiling/monocle/fullscreen/
+  scratchpad/presel site now reads through instead of the old global.
+  `shale_tree_relayout` is now a thin wrapper around a new monitor-scoped
+  `shale_tree_relayout_monitor(server, m)`, which relayouts `m`'s own
+  focused desktop regardless of which monitor currently has global focus --
+  needed so a resize of a non-focused monitor (once real multi-monitor
+  exists) doesn't silently no-op. Direct unit regression coverage in
+  `test/test_tree.c` (`test_monitor_rect_independence`) builds two monitors
+  with distinct rectangles and asserts each relayouts independently, and
+  that shrinking one's rectangle actually shrinks its own leaves without
+  touching the other's; contract coverage in `test/contract/monitor.sh`
+  exercises the same shrink-then-grow-back through the real `monitor
+  --mode` IPC command via `query -T`.
 - Some monitor command parsing/execution exists for output mode, scale, and
   position on the first output.
 - Rule storage exists.

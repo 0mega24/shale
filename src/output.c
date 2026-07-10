@@ -9,13 +9,12 @@
 
 #include "shale.h"
 
-static void update_layout_box(struct shale_server *server) {
-	shale_output_update_layout_box(server);
-}
-
-void shale_output_update_layout_box(struct shale_server *server) {
-	wlr_output_layout_get_box(server->output_layout, NULL, &server->layout_box);
-	shale_tree_relayout(server);
+void shale_output_update_monitor_rect(struct shale_server *server, struct shale_output *output) {
+	if (output == NULL || output->monitor == NULL) {
+		return;
+	}
+	wlr_output_layout_get_box(server->output_layout, output->wlr_output, &output->monitor->rectangle);
+	shale_tree_relayout_monitor(server, output->monitor);
 }
 
 static void output_frame(struct wl_listener *listener, void *data) {
@@ -36,7 +35,7 @@ static void output_request_state(struct wl_listener *listener, void *data) {
 	struct shale_output *output = wl_container_of(listener, output, request_state);
 	const struct wlr_output_event_request_state *event = data;
 	wlr_output_commit_state(output->wlr_output, event->state);
-	update_layout_box(output->server);
+	shale_output_update_monitor_rect(output->server, output);
 }
 
 static void output_destroy(struct wl_listener *listener, void *data) {
@@ -96,8 +95,7 @@ static void server_new_output(struct wl_listener *listener, void *data) {
 		wlr_scene_output_create(server->scene, wlr_output);
 	wlr_scene_output_layout_add_output(server->scene_layout, l_output, scene_output);
 
-	update_layout_box(server);
-	server->mon_head->rectangle = server->layout_box;
+	shale_output_update_monitor_rect(server, output);
 }
 
 void shale_output_init(struct shale_server *server) {
