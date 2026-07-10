@@ -255,6 +255,40 @@ static void set_desktop_visible(struct shale_desktop *d, bool visible) {
 	}
 }
 
+static void update_monitor_desktop_ownership(struct shale_monitor *m) {
+	for (struct shale_desktop *d = m->desk_head; d != NULL; d = d->next) {
+		d->monitor = m;
+		set_desktop_visible(d, d == m->desk);
+	}
+}
+
+bool shale_monitor_swap_desktops(struct shale_server *server, struct shale_monitor *a,
+		struct shale_monitor *b, char *err, size_t errlen) {
+	if (a == NULL || b == NULL) {
+		snprintf(err, errlen, "no such monitor");
+		return false;
+	}
+	if (a == b) {
+		return true;
+	}
+
+	struct shale_desktop *desk = a->desk;
+	struct shale_desktop *head = a->desk_head;
+	struct shale_desktop *tail = a->desk_tail;
+	a->desk = b->desk;
+	a->desk_head = b->desk_head;
+	a->desk_tail = b->desk_tail;
+	b->desk = desk;
+	b->desk_head = head;
+	b->desk_tail = tail;
+
+	update_monitor_desktop_ownership(a);
+	update_monitor_desktop_ownership(b);
+	shale_tree_relayout_monitor(server, a);
+	shale_tree_relayout_monitor(server, b);
+	return true;
+}
+
 bool shale_desktop_focus(struct shale_server *server, struct shale_desktop *d) {
 	if (d == NULL || d->monitor == NULL) {
 		return false;

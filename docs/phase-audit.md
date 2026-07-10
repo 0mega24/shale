@@ -337,9 +337,9 @@ Missing or partial:
   deferred error until the void-space data model exists.
 - `desktop -f`, `desktop -a`, `desktop -r`, `desktop -n`, and `desktop -R`
   have contract coverage.
-- `monitor -s` and output hot-plug behavior are placeholders until the rest
-  of the Phase 5 monitor policy exists. `monitor -f`, `-d`, `-a`, `-o`,
-  `-n`, `--scale`, and `--pos` now have contract coverage.
+- Output hot-plug behavior is a placeholder until the rest of the Phase 5
+  monitor policy exists. `monitor -f`, `-d`, `-a`, `-o`, `-s`, `-n`,
+  `--scale`, and `--pos` now have contract coverage.
 - `node -d` transfers a window's tree membership to another desktop in the
   current monitor's ring, and `node -m` transfers to another monitor's
   focused desktop; see the Phase 5 section for details.
@@ -616,6 +616,11 @@ Implemented early:
   exposed in Shale's parser/model). Contract coverage verifies same-monitor
   ring order through `query -D` and cross-monitor swaps in
   `shale:contract_multimonitor`.
+- `monitor -s MONITOR_SEL` swaps the entire desktop rings between two
+  monitors, preserving logical monitor focus while updating each moved
+  desktop's owning monitor, visibility, and layout. Contract coverage
+  verifies same-monitor no-op behavior and a two-monitor swap/restore via
+  `query -D`.
 - The first monitor and its first desktop are no longer embedded fields on
   `shale_server` -- they're heap-allocated through the same `make_monitor`/
   `make_desktop` path as every other monitor/desktop, closing two real bugs

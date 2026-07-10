@@ -549,8 +549,15 @@ static struct ipc_response exec_monitor(struct shale_server *server,
 				}
 			}
 			break;
-		case MACT_SWAP:
-			return resp_err("monitor swap requires multi-monitor support (Phase 5)");
+		case MACT_SWAP: {
+			struct shale_monitor *other = ipc_selector_resolve_monitor_ptr(server, &act->sel);
+			char err[256];
+			if (!shale_monitor_swap_desktops(server, m, other, err, sizeof(err))) {
+				return resp_err("%s", err);
+			}
+			m = shale_focused_monitor(server);
+			break;
+		}
 		case MACT_RENAME:
 			snprintf(m->name, sizeof(m->name), "%s", act->str);
 			break;

@@ -31,8 +31,9 @@ phase3" ] || fail "query -D after desktop -s chat expected chat/phase3, got '$ou
 
 EXPECT_FAIL_CONTAINS="no such desktop"
 expect_fail "monitor -o unknown desktop" "$SHALEC_BIN" monitor -o phase3 web
-EXPECT_FAIL_CONTAINS="monitor swap requires"
-expect_fail "monitor -s" "$SHALEC_BIN" monitor -s focused
+"$SHALEC_BIN" monitor -s focused || fail "monitor -s focused failed"
+EXPECT_FAIL_CONTAINS="no such monitor"
+expect_fail "monitor -s unknown monitor" "$SHALEC_BIN" monitor -s nonexistent
 
 "$SHALEC_BIN" monitor -f focused || fail "monitor -f focused failed"
 

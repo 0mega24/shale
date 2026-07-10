@@ -403,6 +403,8 @@ bool shale_monitor_reset_desktops(struct shale_server *server,
 bool shale_monitor_reorder_desktops(struct shale_monitor *m,
 	const char names[][64], int name_count, char *err, size_t errlen);
 bool shale_monitor_focus(struct shale_server *server, struct shale_monitor *m);
+bool shale_monitor_swap_desktops(struct shale_server *server, struct shale_monitor *a,
+	struct shale_monitor *b, char *err, size_t errlen);
 bool shale_desktop_focus(struct shale_server *server, struct shale_desktop *d);
 bool shale_desktop_move_to_monitor(struct shale_server *server, struct shale_desktop *d,
 	struct shale_monitor *dest, char *err, size_t errlen);
