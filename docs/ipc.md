@@ -229,7 +229,7 @@ Shale extensions live under a namespace prefix:
 | `bindings.*` | `chain_timeout_ms` (milliseconds a partial hotkey chain waits for its next chord before resetting; shale extension, no bspwm equivalent), `repeat_delay_ms`, `repeat_interval_ms` |
 | `layout.*` | `min_window_width`, `min_window_height` |
 | `session.*` | `vt_switching` (whether Ctrl+Alt+F1-F6 asks the active wlroots session to switch virtual terminals) |
-| `xwayland.*` | `enabled` (create wlroots' lazy Xwayland server at compositor startup and export `DISPLAY`; changing it live toggles whether Shale-spawned children inherit `DISPLAY`; X11 window management is Phase 5 work-in-progress) |
+| `xwayland.*` | `enabled` (create wlroots' lazy Xwayland server at compositor startup and export `DISPLAY`; changing it live toggles whether Shale-spawned children inherit `DISPLAY`; X11 clients are managed through the same toplevel/tree path as xdg-shell clients) |
 
 Config values with no explicit scope apply globally; a monitor- or
 desktop-scoped override is set with `shalec config -m <SEL> <KEY> <VALUE>`
