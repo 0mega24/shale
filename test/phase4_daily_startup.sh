@@ -36,7 +36,16 @@ run config scratch.width_ratio 0.75
 run config scratch.height_ratio 0.75
 run config scratchpad.spawn_command 'setsid alacritty --class shale-scratch'
 run config scratchpad.default ""
+run config scratchpad.profile_term 'setsid alacritty --class shale-scratch-term --title scratch-term'
+run config scratchpad.profile_notes 'setsid alacritty --class shale-scratch-notes --title scratch-notes'
+run rule -a shale-scratch state=scratch
+run rule -a shale-scratch-term state=scratch
+run rule -a shale-scratch-notes state=scratch
 run wm --bind super+alt+Return -- sh -c 'bspc scratchpad toggle'
+run wm --bind super+alt+t -- sh -c 'bspc scratchpad toggle term'
+run wm --bind super+alt+n -- sh -c 'bspc scratchpad toggle notes'
+run wm --bind super+alt+space -- sh -c 'bspc scratchpad toggle last'
+run wm --bind super+alt+BackSpace -- sh -c 'bspc scratchpad hide'
 
 "$HKD" &
 HKD_PID=$!
