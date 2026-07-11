@@ -27,6 +27,7 @@ test_bindings_exe = executable(
 test('bindings', test_bindings_exe)
 
 wayland_client = dependency('wayland-client', required: false)
+xcb = dependency('xcb', required: false)
 
 if wayland_client.found()
   xdg_shell_client_h = custom_target(
@@ -81,6 +82,26 @@ if wayland_client.found()
       'SHALE_BIN': shale_exe.full_path(),
       'SHALEC_BIN': shalec_exe.full_path(),
       'HEADLESS_CLIENT_BIN': headless_client_exe.full_path(),
+    },
+    timeout: 60,
+  )
+endif
+
+if xcb.found()
+  x11_client_exe = executable(
+    'x11_client',
+    files('x11_client.c'),
+    dependencies: [xcb],
+  )
+
+  contract_xwayland_test = find_program('contract_xwayland.sh')
+  test(
+    'contract_xwayland',
+    contract_xwayland_test,
+    env: {
+      'SHALE_BIN': shale_exe.full_path(),
+      'SHALEC_BIN': shalec_exe.full_path(),
+      'X11_CLIENT_BIN': x11_client_exe.full_path(),
     },
     timeout: 60,
   )

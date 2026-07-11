@@ -9,6 +9,7 @@ shale_lib_sources = files(
   'history.c',
   'scratchpad.c',
   'config.c',
+  'child.c',
   'rule.c',
   'xwayland.c',
   'ipc_parse.c',

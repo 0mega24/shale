@@ -144,7 +144,7 @@ static bool chord_matches(const struct shale_chord *c, uint32_t modifiers,
 	return mask == c->modifiers;
 }
 
-static void run_command(struct shale_binding *b) {
+static void run_command(struct shale_server *server, struct shale_binding *b) {
 	pid_t pid = fork();
 	if (pid == 0) {
 		setsid();
@@ -155,6 +155,8 @@ static void run_command(struct shale_binding *b) {
 		argv[b->command_argc] = NULL;
 		execvp(argv[0], argv);
 		_exit(1);
+	} else if (pid > 0) {
+		shale_child_watch(server, pid);
 	}
 }
 
@@ -171,7 +173,7 @@ static int repeat_timer_cb(void *data) {
 	if (hkd->repeat_binding == NULL) {
 		return 0;
 	}
-	run_command(hkd->repeat_binding);
+	run_command(server, hkd->repeat_binding);
 	int interval = shale_config_get_int(server, "bindings.repeat_interval_ms", 40);
 	if (interval > 0) {
 		wl_event_source_timer_update(hkd->repeat_timer, interval);
@@ -355,7 +357,7 @@ bool shale_bindings_handle_key(struct shale_server *server, uint32_t modifiers,
 		}
 		if (fire != NULL) {
 			*out_replay = (fire->chords[0].flags & CHORD_REPLAY) != 0;
-			run_command(fire);
+			run_command(server, fire);
 			if (!released && (fire->chords[0].flags & CHORD_RELEASE) == 0) {
 				start_repeat(server, fire);
 			}
@@ -408,7 +410,7 @@ bool shale_bindings_handle_key(struct shale_server *server, uint32_t modifiers,
 
 	if (fire != NULL) {
 		*out_replay = (fire->chords[check_depth].flags & CHORD_REPLAY) != 0;
-		run_command(fire);
+		run_command(server, fire);
 		if (!released && (fire->chords[check_depth].flags & CHORD_RELEASE) == 0) {
 			start_repeat(server, fire);
 		}

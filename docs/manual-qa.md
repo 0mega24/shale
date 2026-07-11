@@ -244,12 +244,14 @@ Phase 5 output-management findings:
   limited to compile plus the existing monitor and multi-monitor contracts.
 
 Phase 5 Xwayland findings:
-- Xwayland surface management: **implemented, unverified**. Shale now wraps
-  Xwayland surfaces in the same managed toplevel abstraction as xdg-shell
-  clients, with tiling/floating/focus/close/rule/query paths using generic
-  helpers. Override-redirect X11 surfaces remain outside the BSP tree.
-  External smoke was not run on this host because no simple X11 client tool
-  (`xterm`, `xeyes`, `xclock`, or `xdpyinfo`) is currently available in PATH.
+- Xwayland surface management: **pass, contained automated smoke**. Shale
+  wraps Xwayland surfaces in the same managed toplevel abstraction as
+  xdg-shell clients, with tiling/floating/focus/close/rule/query paths
+  using generic helpers. `test/contract_xwayland.sh` builds and launches a
+  tiny XCB client through Shale's `-s` startup path, verifies the mapped X11
+  window appears in `query -T`, and exercises `node -k`. This found and
+  fixed a real SIGCHLD bug where Shale reaped wlroots' Xwayland process.
+  Override-redirect X11 surfaces remain outside the BSP tree.
 
 Phase 5 three-monitor findings:
 - Contained three-output smoke: **pass**. `test/contract_three_monitor.sh`

@@ -39,12 +39,9 @@ static void shale_add_headless_outputs(struct wlr_backend *backend, int count) {
 	wlr_multi_for_each_backend(backend, add_headless_output, &ctx);
 }
 
-/* Reap every hotkey/scratchpad/-s child we fork-exec but never wait() on directly. */
 static int handle_sigchld(int signal_number, void *data) {
 	(void)signal_number;
-	(void)data;
-	while (waitpid(-1, NULL, WNOHANG) > 0) {
-	}
+	shale_child_reap(data);
 	return 0;
 }
 
@@ -70,10 +67,11 @@ int main(int argc, char *argv[]) {
 
 	struct shale_server server = {0};
 	server.restart_argv = argv;
+	wl_list_init(&server.children);
 
 	server.wl_display = wl_display_create();
 	wl_event_loop_add_signal(wl_display_get_event_loop(server.wl_display),
-		SIGCHLD, handle_sigchld, NULL);
+		SIGCHLD, handle_sigchld, &server);
 	server.backend = wlr_backend_autocreate(
 		wl_display_get_event_loop(server.wl_display), &server.session);
 	if (server.backend == NULL) {
@@ -152,8 +150,11 @@ int main(int argc, char *argv[]) {
 
 	setenv("WAYLAND_DISPLAY", socket, true);
 	if (startup_cmd) {
-		if (fork() == 0) {
+		pid_t pid = fork();
+		if (pid == 0) {
 			execl("/bin/sh", "/bin/sh", "-c", startup_cmd, (void *)NULL);
+		} else if (pid > 0) {
+			shale_child_watch(&server, pid);
 		}
 	}
 

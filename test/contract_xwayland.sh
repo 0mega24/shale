@@ -1,0 +1,78 @@
+#!/bin/sh
+set -u
+
+SCRIPT_DIR="$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)"
+
+FAILURES=0
+
+. "$SCRIPT_DIR/contract/lib.sh"
+
+export XDG_RUNTIME_DIR="$(mktemp -d)"
+SOCKET="$XDG_RUNTIME_DIR/shale-socket"
+SHALE_LOG="$XDG_RUNTIME_DIR/shale.log"
+X11_LOG="$XDG_RUNTIME_DIR/x11.log"
+
+SHALE_PID=""
+
+cleanup() {
+	[ -n "$SHALE_PID" ] && kill "$SHALE_PID" 2>/dev/null
+	rm -rf "$XDG_RUNTIME_DIR"
+}
+trap cleanup EXIT INT TERM
+
+startup="$X11_CLIENT_BIN >'$X11_LOG' 2>&1"
+WLR_BACKENDS=headless WLR_RENDERER=pixman WLR_LIBINPUT_NO_DEVICES=1 \
+	"$SHALE_BIN" -s "$startup" >"$SHALE_LOG" 2>&1 &
+SHALE_PID=$!
+
+i=0
+while [ ! -S "$SOCKET" ]; do
+	i=$((i + 1))
+	if [ "$i" -gt 100 ]; then
+		fail "shale never created $SOCKET"
+		cat "$SHALE_LOG" >&2
+		exit 1
+	fi
+	sleep 0.1
+done
+
+i=0
+while ! grep -q mapped "$X11_LOG" 2>/dev/null; do
+	i=$((i + 1))
+	if [ "$i" -gt 100 ]; then
+		fail "x11_client never reported mapped"
+		cat "$X11_LOG" >&2
+		cat "$SHALE_LOG" >&2
+		break
+	fi
+	sleep 0.1
+done
+
+out=$("$SHALEC_BIN" query -T)
+case "$out" in
+	*'"app_id":"XProbe"'*'"title":"xwayland-contract"'*) ;;
+	*) fail "query -T expected managed Xwayland XProbe client, got '$out'" ;;
+esac
+
+"$SHALEC_BIN" rule -a XProbe state=floating || fail "rule -a XProbe state=floating failed"
+"$SHALEC_BIN" node -k || fail "node -k on Xwayland client failed"
+
+i=0
+while [ "$("$SHALEC_BIN" query -N 2>/dev/null)" != "" ]; do
+	i=$((i + 1))
+	if [ "$i" -gt 50 ]; then
+		out=$("$SHALEC_BIN" query -T)
+		fail "Xwayland node remained after node -k: '$out'"
+		break
+	fi
+	sleep 0.1
+done
+
+"$SHALEC_BIN" wm -q || fail "wm -q failed"
+
+if [ "$FAILURES" -gt 0 ]; then
+	echo "$FAILURES failure(s)" >&2
+	exit 1
+fi
+echo "contract_xwayland: all checks passed"
+exit 0

@@ -4,6 +4,7 @@
 #include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
+#include <sys/types.h>
 #include <wayland-server-core.h>
 #include <wlr/types/wlr_cursor.h>
 #include <wlr/types/wlr_output_layout.h>
@@ -351,6 +352,7 @@ struct shale_server {
 	struct wl_listener output_manager_apply;
 	struct wl_listener output_manager_test;
 	struct wl_listener output_manager_destroy;
+	struct wl_list children;
 };
 
 struct shale_output {
@@ -401,6 +403,11 @@ struct shale_keyboard {
 	struct wl_listener modifiers;
 	struct wl_listener key;
 	struct wl_listener destroy;
+};
+
+struct shale_child {
+	pid_t pid;
+	struct wl_list link;
 };
 
 /* output.c */
@@ -556,6 +563,10 @@ void shale_bindings_remove_all(struct shale_server *server);
 char *shale_bindings_list(struct shale_server *server);
 bool shale_bindings_handle_key(struct shale_server *server, uint32_t modifiers,
 	xkb_keysym_t keysym, bool released, bool *out_replay);
+
+/* child.c */
+void shale_child_watch(struct shale_server *server, pid_t pid);
+void shale_child_reap(struct shale_server *server);
 
 /* config.c */
 void shale_config_init(struct shale_server *server);

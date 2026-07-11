@@ -170,6 +170,8 @@ void shale_scratchpad_toggle(struct shale_server *server, const char *profile) {
 		setsid();
 		execl("/bin/sh", "sh", "-c", cmd, (void *)NULL);
 		_exit(1);
+	} else if (pid > 0) {
+		shale_child_watch(server, pid);
 	}
 }
 

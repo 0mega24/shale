@@ -947,6 +947,17 @@ Implemented early:
   exit. This is not a substitute for the required real three-monitor
   NVIDIA exit check, but it covers the same graph and shutdown path in a
   contained backend.
+- Contained Xwayland client smoke is now automated in
+  `test/contract_xwayland.sh`. The test builds a tiny XCB client, launches
+  it through Shale's `-s` startup path so it inherits the compositor's
+  exported `DISPLAY`, waits for the X11 window to map, verifies `query -T`
+  reports the managed Xwayland client class/title, and exercises `node -k`
+  on that client. This also found and fixed a real implementation bug:
+  Shale's broad SIGCHLD handler was calling `waitpid(-1, ...)`, which
+  reaped wlroots' Xwayland child before wlroots could wait for it, causing
+  Xwayland to disconnect with `waitpid ... No child processes`. Shale now
+  tracks only its own spawned shell/hotkey/scratchpad children in
+  `src/child.c` and reaps those specific PIDs.
 
 Memory baseline on this host, captured with `test/memory_baseline.sh
 --seconds 5` on 2026-07-09:
@@ -967,8 +978,6 @@ Missing:
 - Visual rendering of per-window effect overrides (`opacity=`, `corner=`,
   and `blur=`); Phase 5 now stores and reports the metadata, but Phase 6's
   renderer consumes it.
-- External Xwayland smoke with a real X11 client, including map/configure,
-  focus, close, and a rule match.
 - Real three-monitor NVIDIA exit test.
 
 Assumptions to resolve:
