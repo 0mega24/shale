@@ -682,7 +682,12 @@ Implemented early:
   `query -T -n focused`. `border=off|on` is applied at map time as a
   `borderless` node flag consumed by the border renderer; contract coverage
   maps a real `app_id=BorderProbe` client and verifies the flag in
-  `query -T -n focused`. `desktop=<SEL>` routes the mapped node to the
+  `query -T -n focused`. `center=on` applies to matching floating windows
+  after their saved floating geometry is created, moving the floating
+  rectangle to the center of the destination desktop's monitor rectangle;
+  contract coverage maps a real `app_id=CenterProbe` client with
+  `state=floating center=on` and verifies the rectangle is centered.
+  `desktop=<SEL>` routes the mapped node to the
   selected desktop before focus is assigned, with selector support for
   names plus `focused`/`next`/`prev`; contract coverage maps a real
   `app_id=DeskProbe` client to a background `routed` desktop, verifies it
@@ -897,8 +902,8 @@ Missing:
   was removed.
 - `wlr-output-management`.
 - Rule option application beyond `state=scratch`/`state=floating`/
-  `state=fullscreen`, `layer=`, flags, routing, follow, and `border=`
-  (`center` placement and effects metadata).
+  `state=fullscreen`, `layer=`, flags, routing, follow, `border=`, and
+  `center=` placement (effects metadata).
 - Xwayland surface management (map/configure/focus/close X11 windows through
   the same tree/rule path as xdg-shell).
 - Preselection overlay UI.

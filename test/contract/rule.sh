@@ -165,6 +165,27 @@ if [ -x "${HEADLESS_CLIENT_BIN:-}" ]; then
 fi
 "$SHALEC_BIN" rule -r all || fail "rule -r all after border application failed"
 
+"$SHALEC_BIN" rule -a CenterProbe state=floating center=on || fail "rule -a CenterProbe state=floating center=on failed"
+if [ -x "${HEADLESS_CLIENT_BIN:-}" ]; then
+	center_base_nodes=$(node_count)
+	"$HEADLESS_CLIENT_BIN" >"$CLIENT_LOG2" 2>&1 &
+	CLIENT_PID2=$!
+	wait_for_mapped_client "$CLIENT_LOG2"
+	SHALE_HEADLESS_APP_ID=CenterProbe "$HEADLESS_CLIENT_BIN" >"$CLIENT_LOG" 2>&1 &
+	CLIENT_PID=$!
+	wait_for_mapped_client "$CLIENT_LOG"
+	out=$("$SHALEC_BIN" query -T -n focused)
+	set -- $(rect_of "$out")
+	[ $((2 * $1 + $3)) -eq 1280 ] || fail "center=on floating rule expected horizontally centered rectangle, got '$out'"
+	[ $((2 * $2 + $4)) -eq 720 ] || fail "center=on floating rule expected vertically centered rectangle, got '$out'"
+	stop_rule_client
+	[ -n "$CLIENT_PID2" ] && kill "$CLIENT_PID2" 2>/dev/null || true
+	wait "$CLIENT_PID2" 2>/dev/null || true
+	CLIENT_PID2=""
+	wait_for_node_count "$center_base_nodes"
+fi
+"$SHALEC_BIN" rule -r all || fail "rule -r all after center application failed"
+
 "$SHALEC_BIN" monitor -a routed || fail "monitor -a routed for desktop rule failed"
 "$SHALEC_BIN" rule -a DeskProbe desktop=routed || fail "rule -a DeskProbe desktop=routed failed"
 if [ -x "${HEADLESS_CLIENT_BIN:-}" ]; then

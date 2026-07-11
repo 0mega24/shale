@@ -39,6 +39,24 @@ static void apply_rule_border(struct shale_toplevel *toplevel) {
 	}
 }
 
+static void apply_rule_center(struct shale_toplevel *toplevel,
+		struct shale_desktop *dest) {
+	bool value;
+	if (!rule_bool(toplevel->server, toplevel->xdg_toplevel, "center", &value) ||
+			!value || toplevel->node == NULL ||
+			toplevel->node->state != NODE_FLOATING) {
+		return;
+	}
+
+	struct wlr_box layout = shale_desktop_layout_rect(dest);
+	struct wlr_box box = toplevel->node->rectangle;
+	box.x = layout.x + (layout.width - box.width) / 2;
+	box.y = layout.y + (layout.height - box.height) / 2;
+	toplevel->node->rectangle = box;
+	wlr_scene_node_set_position(&toplevel->scene_tree->node, box.x, box.y);
+	shale_border_update(toplevel, false);
+}
+
 static struct shale_desktop *rule_desktop(struct shale_server *server, const char *value) {
 	struct shale_monitor *m = shale_focused_monitor(server);
 	if (strcmp(value, "focused") == 0 || strcmp(value, "last") == 0 ||
@@ -117,6 +135,7 @@ static void xdg_toplevel_map(struct wl_listener *listener, void *data) {
 	wlr_scene_node_set_enabled(&toplevel->scene_tree->node, visible);
 	if (shale_rule_match_state(toplevel->server, toplevel->xdg_toplevel, "floating")) {
 		shale_tree_float_toplevel(toplevel->server, toplevel);
+		apply_rule_center(toplevel, dest);
 	} else if (shale_rule_match_state(toplevel->server, toplevel->xdg_toplevel, "fullscreen")) {
 		shale_tree_set_fullscreen(toplevel->server, toplevel, true);
 	}
