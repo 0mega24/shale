@@ -505,6 +505,40 @@ static void test_presel_overlay_mode_skips_retile(void) {
 	CHECK(a->presel == NULL);
 }
 
+static void test_move_toplevel_clears_presel_receptacle(void) {
+	struct shale_server server;
+	setup_server(&server, 200, 100);
+	server.scene = wlr_scene_create();
+
+	struct shale_output out_a = {0};
+	struct shale_output out_b = {0};
+	struct shale_monitor *a = shale_monitor_bind_output(&server, &out_a, "A",
+		(struct wlr_box){0, 0, 200, 100});
+	struct shale_monitor *b = shale_monitor_bind_output(&server, &out_b, "B",
+		(struct wlr_box){200, 0, 200, 100});
+	struct shale_desktop *dest = b->desk;
+
+	shale_tree_insert_receptacle(&server);
+	struct shale_node *n = a->desk->root;
+	n->presel = calloc(1, sizeof(*n->presel));
+	n->presel->split_dir = DIR_EAST;
+	n->presel->split_ratio = 0.5;
+	shale_presel_update(&server, n);
+
+	struct shale_toplevel fake = {0};
+	fake.server = &server;
+	fake.node = n;
+	fake.scene_tree = wlr_scene_tree_create(&server.scene->tree);
+
+	CHECK(n->presel != NULL);
+	CHECK(n->presel->receptacle != NULL);
+	CHECK(shale_tree_move_toplevel_to_desktop(&server, &fake, dest));
+	CHECK(n->presel == NULL);
+	CHECK(a->desk->root == NULL);
+	CHECK(dest->root == n);
+	CHECK(shale_node_owning_desktop(&server, n) == dest);
+}
+
 int main(void) {
 	test_leaf_order();
 	test_rotate_and_flip();
@@ -525,6 +559,7 @@ int main(void) {
 	test_tree_find_fence();
 	test_presel_live_retile();
 	test_presel_overlay_mode_skips_retile();
+	test_move_toplevel_clears_presel_receptacle();
 
 	if (failures > 0) {
 		fprintf(stderr, "%d failure(s)\n", failures);

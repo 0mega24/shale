@@ -467,6 +467,7 @@ bool shale_tree_move_toplevel_to_desktop(struct shale_server *server,
 		return true;
 	}
 
+	shale_presel_free(server, n);
 	unlink_from_tree(server, src, n);
 	n->parent = NULL;
 	n->first_child = NULL;

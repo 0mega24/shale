@@ -154,6 +154,15 @@ Implemented and verified this session:
   continuing normal same-desktop swaps. Unit coverage now checks monitor
   coordinate hit-testing in `test/test_tree.c`; manual multi-output drag
   smoke is still required for Phase 5 exit evidence.
+- **Implementation bug found and fixed**: moving a node with live retile
+  preselection to another desktop/monitor left its presel receptacle in the
+  source tree while the moved node still pointed at that stale receptacle.
+  Later relayouts or pointer moves could then mutate the wrong monitor's
+  tree. `shale_tree_move_toplevel_to_desktop` now clears the node's presel
+  before detach/insert, matching the existing "presel consumed/cancelled on
+  structural move" behavior. Regression coverage in `test/test_tree.c`
+  builds a two-monitor transfer with an active presel receptacle and asserts
+  the source tree is emptied and the destination owns the moved node.
 - `pointer_modifier` + `pointer_action1/2/3` (super+drag move/resize),
   matching bspwm's config keys and button numbering exactly (`src/seat.c`,
   `src/config.c`). Not called out in `docs/roadmap.md` under any phase, but
