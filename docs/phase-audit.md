@@ -758,8 +758,8 @@ Implemented early:
   the current wlroots integration. Contract coverage verifies the config
   key round-trips through IPC; if the host lacks the Xwayland binary,
   wlroots may decline creation, which Shale logs without failing the config
-  IPC request. X11 surface management is described below; external
-  Xwayland client smoke is still missing on this host.
+  IPC request. X11 surface management and contained smoke coverage are
+  described below.
 - The first monitor and its first desktop are no longer embedded fields on
   `shale_server` -- they're heap-allocated through the same `make_monitor`/
   `make_desktop` path as every other monitor/desktop, closing two real bugs
@@ -934,10 +934,9 @@ Implemented early:
   focused, closed, and matched by rules (`class:instance:title` for
   Xwayland; existing xdg app-id/title behavior is preserved). Override-
   redirect X11 surfaces are kept outside the BSP tree and shown at their
-  requested coordinates. This is **implemented, unverified**: the xdg-shell
-  regression contracts pass after the abstraction, but this host currently
-  lacks a simple X11 client (`xterm`, `xeyes`, `xclock`, or `xdpyinfo`) for
-  contained Xwayland smoke.
+  requested coordinates. `test/contract_xwayland.sh` now provides contained
+  smoke coverage with a tiny XCB client, verifying map/query and `node -k`
+  through the real Xwayland path.
 - Scoped config now stores monitor- and desktop-specific overrides through
   the same key/value backend using stable monitor/desktop IDs, with lookup
   order `desktop -> monitor -> global` where a desktop context is known.
@@ -1012,7 +1011,6 @@ Remediation:
   execution further.
 - Smoke `wlr-output-management` with `kanshi`/`wdisplays`; `arandr` is
   X11/XRandR-specific and is not the Wayland compatibility target.
-- Smoke Xwayland with a contained X11 client once one is available in PATH.
 - Port rule matching behavior from bspwm after confirming branch/source with
   the user if needed.
 - Add explicit void-space removal/targeting commands if the planned command
