@@ -136,7 +136,7 @@ struct shale_node *ipc_selector_resolve_node(struct shale_server *server,
 		if (focused != NULL) {
 			for (int i = 0; i < ncand; i++) {
 				if (candidates[i]->client != NULL &&
-						candidates[i]->client->xdg_toplevel->base->surface == focused) {
+						shale_toplevel_surface(candidates[i]->client) == focused) {
 					result = candidates[i];
 					break;
 				}

@@ -2,8 +2,6 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#include <wlr/types/wlr_xdg_shell.h>
-
 #include "shale.h"
 
 void shale_rule_init(struct shale_server *server) {
@@ -47,7 +45,7 @@ static bool match_part(const char *pattern, const char *value) {
 	return fnmatch(pattern, value != NULL ? value : "", 0) == 0;
 }
 
-static bool pattern_matches(const char *pattern, struct wlr_xdg_toplevel *xdg_toplevel) {
+static bool pattern_matches(const char *pattern, struct shale_toplevel *toplevel) {
 	char buf[256];
 	snprintf(buf, sizeof(buf), "%s", pattern);
 
@@ -62,13 +60,13 @@ static bool pattern_matches(const char *pattern, struct wlr_xdg_toplevel *xdg_to
 		}
 	}
 
-	if (!match_part(class, xdg_toplevel->app_id)) {
+	if (!match_part(class, shale_toplevel_app_id(toplevel))) {
 		return false;
 	}
-	if (instance != NULL && !match_part(instance, "")) {
+	if (instance != NULL && !match_part(instance, shale_toplevel_instance(toplevel))) {
 		return false;
 	}
-	if (title != NULL && !match_part(title, xdg_toplevel->title)) {
+	if (title != NULL && !match_part(title, shale_toplevel_title(toplevel))) {
 		return false;
 	}
 	return true;
@@ -94,10 +92,10 @@ static bool options_have_state(const char *options, const char *state) {
 }
 
 bool shale_rule_match_state(struct shale_server *server,
-		struct wlr_xdg_toplevel *xdg_toplevel, const char *state) {
+		struct shale_toplevel *toplevel, const char *state) {
 	struct shale_rule *rule;
 	wl_list_for_each(rule, &server->rules.rules, link) {
-		if (pattern_matches(rule->pattern, xdg_toplevel) &&
+		if (pattern_matches(rule->pattern, toplevel) &&
 				options_have_state(rule->options, state)) {
 			return true;
 		}
@@ -106,11 +104,11 @@ bool shale_rule_match_state(struct shale_server *server,
 }
 
 bool shale_rule_match_option(struct shale_server *server,
-		struct wlr_xdg_toplevel *xdg_toplevel, const char *key,
+		struct shale_toplevel *toplevel, const char *key,
 		char *out, size_t out_len) {
 	struct shale_rule *rule;
 	wl_list_for_each(rule, &server->rules.rules, link) {
-		if (pattern_matches(rule->pattern, xdg_toplevel) &&
+		if (pattern_matches(rule->pattern, toplevel) &&
 				option_value(rule->options, key, out, out_len)) {
 			return true;
 		}

@@ -370,6 +370,7 @@ struct shale_toplevel {
 	struct shale_floating_entry *floating_entry;
 	struct wlr_xdg_toplevel *xdg_toplevel;
 	struct wlr_xdg_toplevel_decoration_v1 *xdg_decoration;
+	struct wlr_xwayland_surface *xwayland_surface;
 	struct wlr_scene_tree *scene_tree;
 	struct wlr_scene_rect *border[4]; /* north, south, west, east */
 	struct wl_listener map;
@@ -380,6 +381,10 @@ struct shale_toplevel {
 	struct wl_listener request_resize;
 	struct wl_listener request_maximize;
 	struct wl_listener request_fullscreen;
+	struct wl_listener request_activate;
+	struct wl_listener associate;
+	struct wl_listener dissociate;
+	struct wl_listener request_configure;
 };
 
 struct shale_popup {
@@ -437,6 +442,17 @@ bool shale_desktop_remove(struct shale_server *server, struct shale_desktop *d,
 
 /* surface.c */
 void shale_surface_init(struct shale_server *server);
+struct wlr_surface *shale_toplevel_surface(struct shale_toplevel *toplevel);
+const char *shale_toplevel_app_id(struct shale_toplevel *toplevel);
+const char *shale_toplevel_instance(struct shale_toplevel *toplevel);
+const char *shale_toplevel_title(struct shale_toplevel *toplevel);
+void shale_toplevel_get_geometry(struct shale_toplevel *toplevel, struct wlr_box *box);
+void shale_toplevel_set_size(struct shale_toplevel *toplevel, int width, int height);
+void shale_toplevel_set_activated(struct shale_toplevel *toplevel, bool activated);
+void shale_toplevel_set_fullscreen(struct shale_toplevel *toplevel, bool fullscreen);
+void shale_toplevel_close(struct shale_toplevel *toplevel);
+void shale_toplevel_kill(struct shale_toplevel *toplevel);
+void shale_toplevel_map(struct shale_toplevel *toplevel);
 
 /* input.c */
 void shale_input_init(struct shale_server *server);
@@ -557,9 +573,9 @@ uint32_t shale_rule_add(struct shale_server *server, const char *pattern, const 
 bool shale_rule_remove(struct shale_server *server, uint32_t index);
 void shale_rule_remove_all(struct shale_server *server);
 bool shale_rule_match_state(struct shale_server *server,
-	struct wlr_xdg_toplevel *xdg_toplevel, const char *state);
+	struct shale_toplevel *toplevel, const char *state);
 bool shale_rule_match_option(struct shale_server *server,
-	struct wlr_xdg_toplevel *xdg_toplevel, const char *key,
+	struct shale_toplevel *toplevel, const char *key,
 	char *out, size_t out_len);
 
 /* xwayland.c */

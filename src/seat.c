@@ -8,7 +8,6 @@
 #include <wlr/types/wlr_scene.h>
 #include <wlr/types/wlr_seat.h>
 #include <wlr/types/wlr_xcursor_manager.h>
-#include <wlr/types/wlr_xdg_shell.h>
 
 #include "shale.h"
 
@@ -21,16 +20,12 @@ void shale_focus_toplevel(struct shale_toplevel *toplevel, struct wlr_surface *s
 	struct wlr_surface *prev_surface = seat->keyboard_state.focused_surface;
 	struct shale_toplevel *prev_toplevel = server->focused_toplevel;
 	bool same_surface = prev_surface == surface;
-	if (!same_surface && prev_surface) {
-		struct wlr_xdg_toplevel *prev_xdg_toplevel =
-			wlr_xdg_toplevel_try_from_wlr_surface(prev_surface);
-		if (prev_xdg_toplevel != NULL) {
-			wlr_xdg_toplevel_set_activated(prev_xdg_toplevel, false);
-		}
+	if (!same_surface && prev_toplevel != NULL) {
+		shale_toplevel_set_activated(prev_toplevel, false);
 	}
 	struct wlr_keyboard *keyboard = wlr_seat_get_keyboard(seat);
 	wlr_scene_node_raise_to_top(&toplevel->scene_tree->node);
-	wlr_xdg_toplevel_set_activated(toplevel->xdg_toplevel, true);
+	shale_toplevel_set_activated(toplevel, true);
 	/*
 	 * Track keyboard_state.focused_surface even with zero keyboards
 	 * attached (headless test sessions, or a session that's briefly
@@ -38,10 +33,10 @@ void shale_focus_toplevel(struct shale_toplevel *toplevel, struct wlr_surface *s
 	 */
 	if (!same_surface) {
 		if (keyboard != NULL) {
-			wlr_seat_keyboard_notify_enter(seat, toplevel->xdg_toplevel->base->surface,
+			wlr_seat_keyboard_notify_enter(seat, surface,
 				keyboard->keycodes, keyboard->num_keycodes, &keyboard->modifiers);
 		} else {
-			wlr_seat_keyboard_notify_enter(seat, toplevel->xdg_toplevel->base->surface,
+			wlr_seat_keyboard_notify_enter(seat, surface,
 				NULL, 0, NULL);
 		}
 	}
@@ -124,7 +119,7 @@ static void process_cursor_move(struct shale_server *server, uint32_t time) {
 		toplevel->node->rectangle.x = x;
 		toplevel->node->rectangle.y = y;
 		shale_border_update(toplevel,
-			server->seat->keyboard_state.focused_surface == toplevel->xdg_toplevel->base->surface);
+			server->seat->keyboard_state.focused_surface == shale_toplevel_surface(toplevel));
 	}
 }
 
@@ -161,19 +156,19 @@ static void process_cursor_resize(struct shale_server *server, uint32_t time) {
 	}
 
 	struct wlr_box geo_box;
-	wlr_xdg_surface_get_geometry(toplevel->xdg_toplevel->base, &geo_box);
+	shale_toplevel_get_geometry(toplevel, &geo_box);
 	int x = new_left - geo_box.x;
 	int y = new_top - geo_box.y;
 	wlr_scene_node_set_position(&toplevel->scene_tree->node, x, y);
 
 	int new_width = new_right - new_left;
 	int new_height = new_bottom - new_top;
-	wlr_xdg_toplevel_set_size(toplevel->xdg_toplevel, new_width, new_height);
+	shale_toplevel_set_size(toplevel, new_width, new_height);
 
 	if (toplevel->node != NULL) {
 		toplevel->node->rectangle = (struct wlr_box){x, y, new_width, new_height};
 		shale_border_update(toplevel,
-			server->seat->keyboard_state.focused_surface == toplevel->xdg_toplevel->base->surface);
+			server->seat->keyboard_state.focused_surface == shale_toplevel_surface(toplevel));
 	}
 }
 
@@ -212,7 +207,7 @@ static void process_tiled_move(struct shale_server *server) {
 			src_d->monitor != dest_m) {
 		if (shale_tree_move_toplevel_to_desktop(server, dragged, dest_m->desk)) {
 			shale_monitor_focus(server, dest_m);
-			shale_focus_toplevel(dragged, dragged->xdg_toplevel->base->surface);
+			shale_focus_toplevel(dragged, shale_toplevel_surface(dragged));
 		}
 		return;
 	}
@@ -403,7 +398,7 @@ void shale_begin_interactive(struct shale_toplevel *toplevel,
 	struct shale_server *server = toplevel->server;
 	struct wlr_surface *focused_surface =
 		server->seat->pointer_state.focused_surface;
-	if (toplevel->xdg_toplevel->base->surface !=
+	if (shale_toplevel_surface(toplevel) !=
 			wlr_surface_get_root_surface(focused_surface)) {
 		return;
 	}
@@ -415,7 +410,7 @@ void shale_begin_interactive(struct shale_toplevel *toplevel,
 		server->grab_y = server->cursor->y - toplevel->scene_tree->node.y;
 	} else {
 		struct wlr_box geo_box;
-		wlr_xdg_surface_get_geometry(toplevel->xdg_toplevel->base, &geo_box);
+		shale_toplevel_get_geometry(toplevel, &geo_box);
 
 		double border_x = (toplevel->scene_tree->node.x + geo_box.x) +
 			((edges & WLR_EDGE_RIGHT) ? geo_box.width : 0);

@@ -2,7 +2,6 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#include <wlr/types/wlr_xdg_shell.h>
 
 #include "ipc.h"
 
@@ -114,11 +113,12 @@ static void append_node(struct strbuf *sb, struct shale_node *n) {
 	if (shale_is_leaf(n)) {
 		sb_append(sb, "\"type\":\"leaf\",");
 		if (n->client != NULL) {
-			struct wlr_xdg_toplevel *t = n->client->xdg_toplevel;
 			sb_append(sb, "\"client\":{\"app_id\":");
-			json_escape_append(sb, t->app_id != NULL ? t->app_id : "");
+			const char *app_id = shale_toplevel_app_id(n->client);
+			json_escape_append(sb, app_id != NULL ? app_id : "");
 			sb_append(sb, ",\"title\":");
-			json_escape_append(sb, t->title != NULL ? t->title : "");
+			const char *title = shale_toplevel_title(n->client);
+			json_escape_append(sb, title != NULL ? title : "");
 			sb_append(sb, "}");
 		} else {
 			sb_append(sb, "\"client\":null");

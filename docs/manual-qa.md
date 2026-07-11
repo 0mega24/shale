@@ -242,3 +242,11 @@ Phase 5 output-management findings:
   this host because no `wayland-info`, `kanshi`, or `wdisplays` binary is
   currently available in PATH. Automated verification for this slice is
   limited to compile plus the existing monitor and multi-monitor contracts.
+
+Phase 5 Xwayland findings:
+- Xwayland surface management: **implemented, unverified**. Shale now wraps
+  Xwayland surfaces in the same managed toplevel abstraction as xdg-shell
+  clients, with tiling/floating/focus/close/rule/query paths using generic
+  helpers. Override-redirect X11 surfaces remain outside the BSP tree.
+  External smoke was not run on this host because no simple X11 client tool
+  (`xterm`, `xeyes`, `xclock`, or `xdpyinfo`) is currently available in PATH.

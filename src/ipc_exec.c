@@ -6,7 +6,6 @@
 #include <unistd.h>
 #include <wlr/types/wlr_output.h>
 #include <wlr/types/wlr_output_layout.h>
-#include <wlr/types/wlr_xdg_shell.h>
 #include <wlr/util/log.h>
 
 #include "ipc.h"
@@ -80,7 +79,7 @@ static struct ipc_response exec_node(struct shale_server *server,
 			if (n == NULL || n->client == NULL) {
 				return resp_err("no matching node to focus");
 			}
-			shale_focus_toplevel(n->client, n->client->xdg_toplevel->base->surface);
+			shale_focus_toplevel(n->client, shale_toplevel_surface(n->client));
 			emit_node_event(server, EVENT_NODE_FOCUS, n);
 			break;
 		}
@@ -89,7 +88,7 @@ static struct ipc_response exec_node(struct shale_server *server,
 			if (n == NULL || n->client == NULL) {
 				return resp_err("no matching node to activate");
 			}
-			wlr_xdg_toplevel_set_activated(n->client->xdg_toplevel, true);
+			shale_toplevel_set_activated(n->client, true);
 			wlr_scene_node_raise_to_top(&n->client->scene_tree->node);
 			shale_scene_restack(server);
 			emit_node_event(server, EVENT_NODE_ACTIVATE, n);
@@ -302,7 +301,7 @@ static struct ipc_response exec_node(struct shale_server *server,
 				target->rectangle.x, target->rectangle.y);
 			shale_border_update(target->client,
 				server->seat->keyboard_state.focused_surface ==
-					target->client->xdg_toplevel->base->surface);
+					shale_toplevel_surface(target->client));
 			break;
 		case NACT_RESIZE: {
 			if (target == NULL || target->state != NODE_FLOATING) {
@@ -318,10 +317,10 @@ static struct ipc_response exec_node(struct shale_server *server,
 			if (box.height < 1) box.height = 1;
 			target->rectangle = box;
 			wlr_scene_node_set_position(&target->client->scene_tree->node, box.x, box.y);
-			wlr_xdg_toplevel_set_size(target->client->xdg_toplevel, box.width, box.height);
+			shale_toplevel_set_size(target->client, box.width, box.height);
 			shale_border_update(target->client,
 				server->seat->keyboard_state.focused_surface ==
-					target->client->xdg_toplevel->base->surface);
+					shale_toplevel_surface(target->client));
 			break;
 		}
 		case NACT_FLIP: {
@@ -346,19 +345,13 @@ static struct ipc_response exec_node(struct shale_server *server,
 			if (target == NULL || target->client == NULL) {
 				return resp_err("no matching node");
 			}
-			wlr_xdg_toplevel_send_close(target->client->xdg_toplevel);
+			shale_toplevel_close(target->client);
 			break;
 		case NACT_KILL: {
 			if (target == NULL || target->client == NULL) {
 				return resp_err("no matching node");
 			}
-			struct wl_client *client = wl_resource_get_client(
-				target->client->xdg_toplevel->base->resource);
-			pid_t pid = 0;
-			wl_client_get_credentials(client, &pid, NULL, NULL);
-			if (pid > 0) {
-				kill(pid, SIGKILL);
-			}
+			shale_toplevel_kill(target->client);
 			break;
 		}
 		case NACT_INSERT_RECEPTACLE:
@@ -815,10 +808,10 @@ static struct ipc_response exec_scratchpad(struct shale_server *server,
 				match = strcmp(entry->profile, cmd->profile) == 0;
 			} else {
 				struct wlr_surface *focused = server->seat->keyboard_state.focused_surface;
-				match = entry->toplevel->xdg_toplevel->base->surface == focused;
+				match = shale_toplevel_surface(entry->toplevel) == focused;
 			}
 			if (match) {
-				wlr_xdg_toplevel_send_close(entry->toplevel->xdg_toplevel);
+				shale_toplevel_close(entry->toplevel);
 			}
 		}
 		return resp_ok(NULL);

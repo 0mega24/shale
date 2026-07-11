@@ -263,7 +263,7 @@ bool shale_monitor_focus(struct shale_server *server, struct shale_monitor *m) {
 	server->mon = m;
 	if (m->desk != NULL && m->desk->focus != NULL && m->desk->focus->client != NULL) {
 		shale_focus_toplevel(m->desk->focus->client,
-			m->desk->focus->client->xdg_toplevel->base->surface);
+			shale_toplevel_surface(m->desk->focus->client));
 	}
 	shale_tree_relayout_monitor(server, m);
 	return true;

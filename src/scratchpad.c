@@ -4,7 +4,6 @@
 #include <wlr/types/wlr_compositor.h>
 #include <wlr/types/wlr_scene.h>
 #include <wlr/types/wlr_seat.h>
-#include <wlr/types/wlr_xdg_shell.h>
 #include <wlr/util/log.h>
 
 #include "shale.h"
@@ -32,7 +31,7 @@ static void position_entry(struct shale_server *server, struct shale_toplevel *t
 	int client_w = box.width > bw * 2 ? box.width - bw * 2 : 1;
 	int client_h = box.height > bw * 2 ? box.height - bw * 2 : 1;
 	wlr_scene_node_set_position(&toplevel->scene_tree->node, box.x + bw, box.y + bw);
-	wlr_xdg_toplevel_set_size(toplevel->xdg_toplevel, client_w, client_h);
+	shale_toplevel_set_size(toplevel, client_w, client_h);
 	shale_border_update_box(toplevel, box, focused, false, false);
 }
 
@@ -48,7 +47,7 @@ static void set_entry_visible(struct shale_toplevel *toplevel, bool visible) {
 void shale_scratchpad_add(struct shale_server *server, struct shale_toplevel *toplevel) {
 	struct shale_scratchpad_entry *entry = calloc(1, sizeof(*entry));
 	entry->toplevel = toplevel;
-	const char *app_id = toplevel->xdg_toplevel->app_id;
+	const char *app_id = shale_toplevel_app_id(toplevel);
 	snprintf(entry->profile, sizeof(entry->profile), "%s", app_id != NULL ? app_id : "");
 	toplevel->scratchpad_entry = entry;
 
@@ -96,7 +95,7 @@ void shale_scratchpad_blur(struct shale_server *server, struct wlr_surface *prev
 	}
 	struct shale_scratchpad_entry *entry;
 	wl_list_for_each(entry, &server->scratchpad.entries, link) {
-		if (entry->toplevel->xdg_toplevel->base->surface == prev_surface &&
+		if (shale_toplevel_surface(entry->toplevel) == prev_surface &&
 				entry->toplevel->scene_tree->node.enabled) {
 			set_entry_visible(entry->toplevel, false);
 			return;
@@ -107,7 +106,7 @@ void shale_scratchpad_blur(struct shale_server *server, struct wlr_surface *prev
 static void show_and_focus(struct shale_server *server, struct shale_toplevel *toplevel) {
 	hide_all_except(server, toplevel);
 	set_entry_visible(toplevel, true);
-	shale_focus_toplevel(toplevel, toplevel->xdg_toplevel->base->surface);
+	shale_focus_toplevel(toplevel, shale_toplevel_surface(toplevel));
 	position_entry(server, toplevel, true);
 	for (int i = 0; i < 4; i++) {
 		if (toplevel->border[i] != NULL) {
@@ -121,7 +120,7 @@ static void show_and_focus(struct shale_server *server, struct shale_toplevel *t
 static bool is_focused_visible_scratch(struct shale_server *server,
 		struct shale_scratchpad_entry *entry) {
 	struct wlr_surface *focused = server->seat->keyboard_state.focused_surface;
-	return entry->toplevel->xdg_toplevel->base->surface == focused &&
+	return shale_toplevel_surface(entry->toplevel) == focused &&
 		entry->toplevel->scene_tree->node.enabled;
 }
 
@@ -276,7 +275,7 @@ bool shale_scratchpad_promote(struct shale_server *server, const char *profile,
 		return false;
 	}
 	toplevel->node->flags |= NODE_FLAG_LOCKED;
-	shale_focus_toplevel(toplevel, toplevel->xdg_toplevel->base->surface);
+	shale_focus_toplevel(toplevel, shale_toplevel_surface(toplevel));
 	shale_border_update(toplevel, true);
 	return true;
 }
@@ -289,7 +288,7 @@ void shale_scratchpad_cycle(struct shale_server *server) {
 	struct wlr_surface *focused = server->seat->keyboard_state.focused_surface;
 	struct shale_scratchpad_entry *entry, *cur = NULL;
 	wl_list_for_each(entry, &server->scratchpad.entries, link) {
-		if (entry->toplevel->xdg_toplevel->base->surface == focused) {
+		if (shale_toplevel_surface(entry->toplevel) == focused) {
 			cur = entry;
 			break;
 		}

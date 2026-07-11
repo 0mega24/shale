@@ -1,4 +1,5 @@
 #include <assert.h>
+#include <signal.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -8,10 +9,120 @@
 
 #include "shale.h"
 
-static bool rule_bool(struct shale_server *server, struct wlr_xdg_toplevel *xdg_toplevel,
+struct wlr_surface *shale_toplevel_surface(struct shale_toplevel *toplevel) {
+	if (toplevel == NULL) {
+		return NULL;
+	}
+	if (toplevel->xdg_toplevel != NULL) {
+		return toplevel->xdg_toplevel->base->surface;
+	}
+	if (toplevel->xwayland_surface != NULL) {
+		return toplevel->xwayland_surface->surface;
+	}
+	return NULL;
+}
+
+const char *shale_toplevel_app_id(struct shale_toplevel *toplevel) {
+	if (toplevel == NULL) {
+		return NULL;
+	}
+	if (toplevel->xdg_toplevel != NULL) {
+		return toplevel->xdg_toplevel->app_id;
+	}
+	if (toplevel->xwayland_surface != NULL) {
+		return toplevel->xwayland_surface->class;
+	}
+	return NULL;
+}
+
+const char *shale_toplevel_instance(struct shale_toplevel *toplevel) {
+	return toplevel != NULL && toplevel->xwayland_surface != NULL ?
+		toplevel->xwayland_surface->instance : "";
+}
+
+const char *shale_toplevel_title(struct shale_toplevel *toplevel) {
+	if (toplevel == NULL) {
+		return NULL;
+	}
+	if (toplevel->xdg_toplevel != NULL) {
+		return toplevel->xdg_toplevel->title;
+	}
+	if (toplevel->xwayland_surface != NULL) {
+		return toplevel->xwayland_surface->title;
+	}
+	return NULL;
+}
+
+void shale_toplevel_get_geometry(struct shale_toplevel *toplevel, struct wlr_box *box) {
+	if (toplevel->xdg_toplevel != NULL) {
+		wlr_xdg_surface_get_geometry(toplevel->xdg_toplevel->base, box);
+		return;
+	}
+	*box = (struct wlr_box){
+		.x = 0,
+		.y = 0,
+		.width = toplevel->xwayland_surface != NULL ? toplevel->xwayland_surface->width : 1,
+		.height = toplevel->xwayland_surface != NULL ? toplevel->xwayland_surface->height : 1,
+	};
+}
+
+void shale_toplevel_set_size(struct shale_toplevel *toplevel, int width, int height) {
+	if (width < 1) width = 1;
+	if (height < 1) height = 1;
+	if (toplevel->xdg_toplevel != NULL) {
+		wlr_xdg_toplevel_set_size(toplevel->xdg_toplevel, width, height);
+	} else if (toplevel->xwayland_surface != NULL) {
+		wlr_xwayland_surface_configure(toplevel->xwayland_surface,
+			toplevel->scene_tree->node.x, toplevel->scene_tree->node.y,
+			width, height);
+	}
+}
+
+void shale_toplevel_set_activated(struct shale_toplevel *toplevel, bool activated) {
+	if (toplevel == NULL) {
+		return;
+	}
+	if (toplevel->xdg_toplevel != NULL) {
+		wlr_xdg_toplevel_set_activated(toplevel->xdg_toplevel, activated);
+	} else if (toplevel->xwayland_surface != NULL) {
+		wlr_xwayland_surface_activate(toplevel->xwayland_surface, activated);
+	}
+}
+
+void shale_toplevel_set_fullscreen(struct shale_toplevel *toplevel, bool fullscreen) {
+	if (toplevel->xdg_toplevel != NULL) {
+		wlr_xdg_toplevel_set_fullscreen(toplevel->xdg_toplevel, fullscreen);
+	} else if (toplevel->xwayland_surface != NULL) {
+		wlr_xwayland_surface_set_fullscreen(toplevel->xwayland_surface, fullscreen);
+	}
+}
+
+void shale_toplevel_close(struct shale_toplevel *toplevel) {
+	if (toplevel->xdg_toplevel != NULL) {
+		wlr_xdg_toplevel_send_close(toplevel->xdg_toplevel);
+	} else if (toplevel->xwayland_surface != NULL) {
+		wlr_xwayland_surface_close(toplevel->xwayland_surface);
+	}
+}
+
+void shale_toplevel_kill(struct shale_toplevel *toplevel) {
+	pid_t pid = 0;
+	if (toplevel->xdg_toplevel != NULL) {
+		struct wl_client *client = wl_resource_get_client(
+			toplevel->xdg_toplevel->base->resource);
+		wl_client_get_credentials(client, &pid, NULL, NULL);
+	} else if (toplevel->xwayland_surface != NULL) {
+		pid = toplevel->xwayland_surface->pid;
+	}
+	if (pid > 0) {
+		kill(pid, SIGKILL);
+	}
+}
+
+static bool rule_bool(struct shale_server *server, struct shale_toplevel *toplevel,
 		const char *key, bool *out) {
 	char value[32];
-	if (!shale_rule_match_option(server, xdg_toplevel, key, value, sizeof(value))) {
+	if (!shale_rule_match_option(server, toplevel, key, value, sizeof(value))) {
 		return false;
 	}
 	if (strcmp(value, "on") == 0) {
@@ -28,14 +139,14 @@ static bool rule_bool(struct shale_server *server, struct wlr_xdg_toplevel *xdg_
 static void apply_rule_flag(struct shale_toplevel *toplevel,
 		const char *key, unsigned int bit) {
 	bool value;
-	if (rule_bool(toplevel->server, toplevel->xdg_toplevel, key, &value)) {
+	if (rule_bool(toplevel->server, toplevel, key, &value)) {
 		shale_tree_set_flag(toplevel, bit, value);
 	}
 }
 
 static void apply_rule_border(struct shale_toplevel *toplevel) {
 	bool value;
-	if (rule_bool(toplevel->server, toplevel->xdg_toplevel, "border", &value)) {
+	if (rule_bool(toplevel->server, toplevel, "border", &value)) {
 		shale_tree_set_flag(toplevel, NODE_FLAG_BORDERLESS, !value);
 	}
 }
@@ -43,7 +154,7 @@ static void apply_rule_border(struct shale_toplevel *toplevel) {
 static void apply_rule_center(struct shale_toplevel *toplevel,
 		struct shale_desktop *dest) {
 	bool value;
-	if (!rule_bool(toplevel->server, toplevel->xdg_toplevel, "center", &value) ||
+	if (!rule_bool(toplevel->server, toplevel, "center", &value) ||
 			!value || toplevel->node == NULL ||
 			toplevel->node->state != NODE_FLOATING) {
 		return;
@@ -65,7 +176,7 @@ static void apply_rule_effects(struct shale_toplevel *toplevel) {
 	}
 
 	char value[64];
-	if (shale_rule_match_option(toplevel->server, toplevel->xdg_toplevel,
+	if (shale_rule_match_option(toplevel->server, toplevel,
 			"opacity", value, sizeof(value))) {
 		double opacity = 1.0;
 		if (sscanf(value, "%lf", &opacity) == 1) {
@@ -74,7 +185,7 @@ static void apply_rule_effects(struct shale_toplevel *toplevel) {
 			n->opacity = opacity;
 		}
 	}
-	if (shale_rule_match_option(toplevel->server, toplevel->xdg_toplevel,
+	if (shale_rule_match_option(toplevel->server, toplevel,
 			"corner", value, sizeof(value))) {
 		int radius = 0;
 		if (sscanf(value, "%d", &radius) == 1) {
@@ -82,7 +193,7 @@ static void apply_rule_effects(struct shale_toplevel *toplevel) {
 		}
 	}
 	bool blur;
-	if (rule_bool(toplevel->server, toplevel->xdg_toplevel, "blur", &blur)) {
+	if (rule_bool(toplevel->server, toplevel, "blur", &blur)) {
 		n->blur = blur;
 	}
 }
@@ -128,10 +239,8 @@ static struct shale_monitor *rule_monitor(struct shale_server *server, const cha
 	return NULL;
 }
 
-static void xdg_toplevel_map(struct wl_listener *listener, void *data) {
-	struct shale_toplevel *toplevel = wl_container_of(listener, toplevel, map);
-
-	if (shale_rule_match_state(toplevel->server, toplevel->xdg_toplevel, "scratch")) {
+void shale_toplevel_map(struct shale_toplevel *toplevel) {
+	if (shale_rule_match_state(toplevel->server, toplevel, "scratch")) {
 		shale_scratchpad_add(toplevel->server, toplevel);
 		return;
 	}
@@ -140,9 +249,9 @@ static void xdg_toplevel_map(struct wl_listener *listener, void *data) {
 	struct shale_desktop *dest = mapped_from;
 	bool allow_focus = true;
 	bool follow = false;
-	rule_bool(toplevel->server, toplevel->xdg_toplevel, "follow", &follow);
+	rule_bool(toplevel->server, toplevel, "follow", &follow);
 	char monitor[128];
-	if (shale_rule_match_option(toplevel->server, toplevel->xdg_toplevel,
+	if (shale_rule_match_option(toplevel->server, toplevel,
 			"monitor", monitor, sizeof(monitor))) {
 		struct shale_monitor *dest_m = rule_monitor(toplevel->server, monitor);
 		if (dest_m != NULL && dest_m->desk != NULL) {
@@ -150,7 +259,7 @@ static void xdg_toplevel_map(struct wl_listener *listener, void *data) {
 		}
 	}
 	char desktop[128];
-	if (shale_rule_match_option(toplevel->server, toplevel->xdg_toplevel,
+	if (shale_rule_match_option(toplevel->server, toplevel,
 			"desktop", desktop, sizeof(desktop))) {
 		struct shale_desktop *rule_dest = rule_desktop(toplevel->server, desktop);
 		if (rule_dest != NULL) {
@@ -163,14 +272,14 @@ static void xdg_toplevel_map(struct wl_listener *listener, void *data) {
 	shale_tree_insert_toplevel_on_desktop(toplevel->server, toplevel, dest);
 	bool visible = dest->monitor != NULL && dest->monitor->desk == dest;
 	wlr_scene_node_set_enabled(&toplevel->scene_tree->node, visible);
-	if (shale_rule_match_state(toplevel->server, toplevel->xdg_toplevel, "floating")) {
+	if (shale_rule_match_state(toplevel->server, toplevel, "floating")) {
 		shale_tree_float_toplevel(toplevel->server, toplevel);
 		apply_rule_center(toplevel, dest);
-	} else if (shale_rule_match_state(toplevel->server, toplevel->xdg_toplevel, "fullscreen")) {
+	} else if (shale_rule_match_state(toplevel->server, toplevel, "fullscreen")) {
 		shale_tree_set_fullscreen(toplevel->server, toplevel, true);
 	}
 	char layer[32];
-	if (shale_rule_match_option(toplevel->server, toplevel->xdg_toplevel,
+	if (shale_rule_match_option(toplevel->server, toplevel,
 			"layer", layer, sizeof(layer))) {
 		if (strcmp(layer, "below") == 0) {
 			shale_tree_set_layer(toplevel, LAYER_BELOW);
@@ -194,8 +303,14 @@ static void xdg_toplevel_map(struct wl_listener *listener, void *data) {
 		allow_focus = true;
 	}
 	if (allow_focus && (owner == NULL || owner->monitor == NULL || owner->monitor->desk == owner)) {
-		shale_focus_toplevel(toplevel, toplevel->xdg_toplevel->base->surface);
+		shale_focus_toplevel(toplevel, shale_toplevel_surface(toplevel));
 	}
+}
+
+static void toplevel_map(struct wl_listener *listener, void *data) {
+	struct shale_toplevel *toplevel = wl_container_of(listener, toplevel, map);
+	(void)data;
+	shale_toplevel_map(toplevel);
 }
 
 static void unmanage_toplevel(struct shale_toplevel *toplevel) {
@@ -297,7 +412,7 @@ static void server_new_xdg_toplevel(struct wl_listener *listener, void *data) {
 	toplevel->scene_tree->node.data = toplevel;
 	xdg_toplevel->base->data = toplevel->scene_tree;
 
-	toplevel->map.notify = xdg_toplevel_map;
+	toplevel->map.notify = toplevel_map;
 	wl_signal_add(&xdg_toplevel->base->surface->events.map, &toplevel->map);
 	toplevel->unmap.notify = xdg_toplevel_unmap;
 	wl_signal_add(&xdg_toplevel->base->surface->events.unmap, &toplevel->unmap);

@@ -914,6 +914,20 @@ Implemented early:
   monitor graph. This is **implemented, unverified**: compile and existing
   monitor/multi-monitor contracts cover regressions, but no external
   `kanshi`/`wdisplays`/`wayland-info` smoke has run in this environment.
+- Xwayland surface management now creates `shale_toplevel` entries for
+  `wlr_xwayland_surface` objects instead of only logging them. A thin
+  toplevel helper layer abstracts surface lookup, app/class/title metadata,
+  configure/activate/fullscreen/close/kill operations, and geometry so the
+  existing BSP tree, scratchpad, IPC node actions, focus, query JSON, and
+  rule paths can operate on either xdg-shell or Xwayland clients. Normal
+  X11 windows enter the shared map/unmap path and can be tiled, floated,
+  focused, closed, and matched by rules (`class:instance:title` for
+  Xwayland; existing xdg app-id/title behavior is preserved). Override-
+  redirect X11 surfaces are kept outside the BSP tree and shown at their
+  requested coordinates. This is **implemented, unverified**: the xdg-shell
+  regression contracts pass after the abstraction, but this host currently
+  lacks a simple X11 client (`xterm`, `xeyes`, `xclock`, or `xdpyinfo`) for
+  contained Xwayland smoke.
 
 Memory baseline on this host, captured with `test/memory_baseline.sh
 --seconds 5` on 2026-07-09:
@@ -934,8 +948,8 @@ Missing:
 - Visual rendering of per-window effect overrides (`opacity=`, `corner=`,
   and `blur=`); Phase 5 now stores and reports the metadata, but Phase 6's
   renderer consumes it.
-- Xwayland surface management (map/configure/focus/close X11 windows through
-  the same tree/rule path as xdg-shell).
+- External Xwayland smoke with a real X11 client, including map/configure,
+  focus, close, and a rule match.
 - Preselection overlay UI.
 - Three-monitor NVIDIA exit test.
 
@@ -953,6 +967,7 @@ Remediation:
   execution further.
 - Smoke `wlr-output-management` with `kanshi`/`wdisplays`; `arandr` is
   X11/XRandR-specific and is not the Wayland compatibility target.
+- Smoke Xwayland with a contained X11 client once one is available in PATH.
 - Port rule matching behavior from bspwm after confirming branch/source with
   the user if needed.
 - Add explicit void-space removal/targeting commands if the planned command
