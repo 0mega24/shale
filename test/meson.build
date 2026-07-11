@@ -53,6 +53,7 @@ if wayland_client.found()
   # them in the source tree next to the entry point.
   contract_test = find_program('contract_test.sh')
   contract_multimonitor_test = find_program('contract_multimonitor.sh')
+  contract_three_monitor_test = find_program('contract_three_monitor.sh')
   test(
     'contract',
     contract_test,
@@ -66,6 +67,16 @@ if wayland_client.found()
   test(
     'contract_multimonitor',
     contract_multimonitor_test,
+    env: {
+      'SHALE_BIN': shale_exe.full_path(),
+      'SHALEC_BIN': shalec_exe.full_path(),
+      'HEADLESS_CLIENT_BIN': headless_client_exe.full_path(),
+    },
+    timeout: 60,
+  )
+  test(
+    'contract_three_monitor',
+    contract_three_monitor_test,
     env: {
       'SHALE_BIN': shale_exe.full_path(),
       'SHALEC_BIN': shalec_exe.full_path(),

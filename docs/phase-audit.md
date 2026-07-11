@@ -938,6 +938,15 @@ Implemented early:
   `query -T` without `-n` dumps the scoped desktop tree. Contract coverage
   asserts the single-monitor forms and multimonitor narrowing across
   separate `left`/`right` monitor desktop rings.
+- Three-output contained smoke coverage exists in
+  `test/contract_three_monitor.sh`: it starts Shale with
+  `SHALE_HEADLESS_EXTRA_OUTPUTS=2`, verifies three independent headless
+  monitors, names each monitor's focused desktop separately, asserts
+  scoped `query -m focused/prev/next -D` sees independent rings including
+  wraparound, and sends `wm -q` then waits for the compositor process to
+  exit. This is not a substitute for the required real three-monitor
+  NVIDIA exit check, but it covers the same graph and shutdown path in a
+  contained backend.
 
 Memory baseline on this host, captured with `test/memory_baseline.sh
 --seconds 5` on 2026-07-09:
@@ -960,7 +969,7 @@ Missing:
   renderer consumes it.
 - External Xwayland smoke with a real X11 client, including map/configure,
   focus, close, and a rule match.
-- Three-monitor NVIDIA exit test.
+- Real three-monitor NVIDIA exit test.
 
 Assumptions to resolve:
 - Data model shape for monitors/desktops should mirror bspwm names and

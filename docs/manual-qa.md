@@ -250,3 +250,11 @@ Phase 5 Xwayland findings:
   helpers. Override-redirect X11 surfaces remain outside the BSP tree.
   External smoke was not run on this host because no simple X11 client tool
   (`xterm`, `xeyes`, `xclock`, or `xdpyinfo`) is currently available in PATH.
+
+Phase 5 three-monitor findings:
+- Contained three-output smoke: **pass**. `test/contract_three_monitor.sh`
+  starts the headless backend with two extra outputs, verifies three
+  monitors with independent desktop rings via scoped `query -m ... -D`,
+  then sends `wm -q` and waits for Shale to exit. This is automated
+  headless evidence only; the real three-monitor NVIDIA exit check still
+  needs hardware/manual QA.
