@@ -44,6 +44,8 @@ static const struct default_kv defaults[] = {
 	{"bindings.repeat_interval_ms", "40"},
 	{"layout.min_window_width", "80"},
 	{"layout.min_window_height", "60"},
+	{"layout.min_window_width_ratio", "0.10"},
+	{"layout.min_window_height_ratio", "0.10"},
 	{"session.vt_switching", "true"},
 	{"pointer_modifier", "super"},
 	{"pointer_action1", "move"},

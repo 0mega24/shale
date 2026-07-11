@@ -28,6 +28,12 @@ out=$("$SHALEC_BIN" config layout.min_window_width)
 out=$("$SHALEC_BIN" config layout.min_window_height)
 [ "$out" = "60" ] || fail "config layout.min_window_height default expected '60', got '$out'"
 "$SHALEC_BIN" config layout.min_window_height 90 || fail "config layout.min_window_height 90 failed"
+out=$("$SHALEC_BIN" config layout.min_window_width_ratio)
+[ "$out" = "0.10" ] || fail "config layout.min_window_width_ratio default expected '0.10', got '$out'"
+"$SHALEC_BIN" config layout.min_window_width_ratio 0.15 || fail "config layout.min_window_width_ratio 0.15 failed"
+out=$("$SHALEC_BIN" config layout.min_window_height_ratio)
+[ "$out" = "0.10" ] || fail "config layout.min_window_height_ratio default expected '0.10', got '$out'"
+"$SHALEC_BIN" config layout.min_window_height_ratio 0.20 || fail "config layout.min_window_height_ratio 0.20 failed"
 out=$("$SHALEC_BIN" config session.vt_switching)
 [ "$out" = "true" ] || fail "config session.vt_switching default expected 'true', got '$out'"
 "$SHALEC_BIN" config session.vt_switching false || fail "config session.vt_switching false failed"
@@ -40,6 +46,8 @@ out=$("$SHALEC_BIN" config xwayland.enabled)
 "$SHALEC_BIN" config bindings.repeat_interval_ms 40 || fail "config bindings.repeat_interval_ms restore failed"
 "$SHALEC_BIN" config layout.min_window_width 80 || fail "config layout.min_window_width restore failed"
 "$SHALEC_BIN" config layout.min_window_height 60 || fail "config layout.min_window_height restore failed"
+"$SHALEC_BIN" config layout.min_window_width_ratio 0.10 || fail "config layout.min_window_width_ratio restore failed"
+"$SHALEC_BIN" config layout.min_window_height_ratio 0.10 || fail "config layout.min_window_height_ratio restore failed"
 "$SHALEC_BIN" config session.vt_switching true || fail "config session.vt_switching restore failed"
 "$SHALEC_BIN" config xwayland.enabled true || fail "config xwayland.enabled restore failed"
 

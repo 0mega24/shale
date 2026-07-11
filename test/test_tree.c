@@ -331,6 +331,22 @@ static void test_layout_minimum_size_clamps_split(void) {
 	shale_tree_relayout(&server);
 	CHECK(a->rectangle.height == 120);
 	CHECK(b->rectangle.height == 80);
+
+	shale_config_set(&server, "layout.min_window_width", "0");
+	shale_config_set(&server, "layout.min_window_height", "0");
+	shale_config_set(&server, "layout.min_window_width_ratio", "0.10");
+	shale_config_set(&server, "layout.min_window_height_ratio", "0.10");
+	server.mon->desk->root->split_type = TYPE_VERTICAL;
+	server.mon->desk->root->split_ratio = 0.01;
+	shale_tree_relayout(&server);
+	CHECK(a->rectangle.width == 30);
+	CHECK(b->rectangle.width == 270);
+
+	server.mon->desk->root->split_type = TYPE_HORIZONTAL;
+	server.mon->desk->root->split_ratio = 0.99;
+	shale_tree_relayout(&server);
+	CHECK(a->rectangle.height == 180);
+	CHECK(b->rectangle.height == 20);
 }
 
 static void test_split_leaf_even_builds_nested_slots(void) {

@@ -28,6 +28,24 @@ static int clamp_int(int v, int min, int max) {
 	return v;
 }
 
+static int min_axis_size(struct shale_server *server, struct shale_desktop *d,
+		int axis, const char *pixel_key, int pixel_fallback,
+		const char *ratio_key, double ratio_fallback) {
+	int px = shale_config_get_int_for_desktop(server, d, pixel_key, pixel_fallback);
+	double ratio = shale_config_get_double_for_desktop(server, d, ratio_key, ratio_fallback);
+	if (ratio < 0) {
+		ratio = 0;
+	} else if (ratio > 0.5) {
+		ratio = 0.5;
+	}
+	double exact = axis * ratio;
+	int pct = exact;
+	if ((double)pct < exact) {
+		pct++;
+	}
+	return px > pct ? px : pct;
+}
+
 struct shale_node *shale_brother_tree(struct shale_node *n) {
 	if (n == NULL || n->parent == NULL) {
 		return NULL;
@@ -664,7 +682,9 @@ void shale_apply_layout(struct shale_server *server, struct shale_node *n, struc
 	struct wlr_box first_rect, second_rect;
 	struct shale_desktop *d = config_desktop_for_node(server, n);
 	if (n->split_type == TYPE_VERTICAL) {
-		int min_width = shale_config_get_int_for_desktop(server, d, "layout.min_window_width", 80);
+		int min_width = min_axis_size(server, d, rect.width,
+			"layout.min_window_width", 80,
+			"layout.min_window_width_ratio", 0.10);
 		int fence = rect.width * n->split_ratio;
 		if (rect.width >= min_width * 2) {
 			fence = clamp_int(fence, min_width, rect.width - min_width);
@@ -672,7 +692,9 @@ void shale_apply_layout(struct shale_server *server, struct shale_node *n, struc
 		first_rect  = (struct wlr_box){rect.x, rect.y, fence, rect.height};
 		second_rect = (struct wlr_box){rect.x + fence, rect.y, rect.width - fence, rect.height};
 	} else {
-		int min_height = shale_config_get_int_for_desktop(server, d, "layout.min_window_height", 60);
+		int min_height = min_axis_size(server, d, rect.height,
+			"layout.min_window_height", 60,
+			"layout.min_window_height_ratio", 0.10);
 		int fence = rect.height * n->split_ratio;
 		if (rect.height >= min_height * 2) {
 			fence = clamp_int(fence, min_height, rect.height - min_height);

@@ -206,8 +206,10 @@ Phase 4 real TTY daily-drive findings:
   binding replay now has config-driven repeat delay/interval and unit
   coverage in `test/test_bindings.c`.
 - Tiled splits could collapse windows below usable size. Classified as an
-  implementation bug: BSP layout now clamps split fences using
-  `layout.min_window_width` and `layout.min_window_height`, with tree tests.
+  implementation bug: BSP layout now clamps split fences using the larger of
+  `layout.min_window_width`/`layout.min_window_height` and the default 10%
+  `layout.min_window_width_ratio`/`layout.min_window_height_ratio`, with tree
+  tests.
 - Ctrl+Alt+F1-F6 virtual-terminal switching: **pass, user-reported**.
   The earlier failure was classified as an implementation bug; Shale now
   asks the active wlroots session to switch VTs when
