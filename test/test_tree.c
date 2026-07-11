@@ -409,6 +409,30 @@ static void test_monitor_at_uses_global_rectangles(void) {
 	CHECK(shale_monitor_at(&server, 700, 10) == NULL);
 }
 
+static void test_floating_toplevel_monitor_uses_geometry(void) {
+	struct shale_server server;
+	setup_server(&server, 300, 200);
+
+	struct shale_output out_a = {0};
+	struct shale_output out_b = {0};
+	struct shale_monitor *a = shale_monitor_bind_output(&server, &out_a, "A",
+		(struct wlr_box){0, 0, 300, 200});
+	struct shale_monitor *b = shale_monitor_bind_output(&server, &out_b, "B",
+		(struct wlr_box){300, 0, 300, 200});
+
+	struct shale_node n = {0};
+	struct shale_toplevel toplevel = {0};
+	struct shale_floating_entry entry = {0};
+	n.state = NODE_FLOATING;
+	n.rectangle = (struct wlr_box){360, 40, 100, 100};
+	toplevel.node = &n;
+	toplevel.floating_entry = &entry;
+
+	CHECK(shale_toplevel_monitor(&server, &toplevel) == b);
+	n.rectangle = (struct wlr_box){40, 40, 100, 100};
+	CHECK(shale_toplevel_monitor(&server, &toplevel) == a);
+}
+
 /*
  * root (VERTICAL): left half | c (100,0,100,100)
  *   left (HORIZONTAL): a (0,0,100,50) / b (0,50,100,50)
@@ -556,6 +580,7 @@ int main(void) {
 	test_monitor_rect_independence();
 	test_monitor_bind_output_ordering();
 	test_monitor_at_uses_global_rectangles();
+	test_floating_toplevel_monitor_uses_geometry();
 	test_tree_find_fence();
 	test_presel_live_retile();
 	test_presel_overlay_mode_skips_retile();

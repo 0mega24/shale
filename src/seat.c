@@ -19,12 +19,13 @@ void shale_focus_toplevel(struct shale_toplevel *toplevel, struct wlr_surface *s
 	struct shale_server *server = toplevel->server;
 	struct wlr_seat *seat = server->seat;
 	struct wlr_surface *prev_surface = seat->keyboard_state.focused_surface;
+	struct shale_toplevel *prev_toplevel = server->focused_toplevel;
 	bool same_surface = prev_surface == surface;
 	if (!same_surface && prev_surface) {
-		struct wlr_xdg_toplevel *prev_toplevel =
+		struct wlr_xdg_toplevel *prev_xdg_toplevel =
 			wlr_xdg_toplevel_try_from_wlr_surface(prev_surface);
-		if (prev_toplevel != NULL) {
-			wlr_xdg_toplevel_set_activated(prev_toplevel, false);
+		if (prev_xdg_toplevel != NULL) {
+			wlr_xdg_toplevel_set_activated(prev_xdg_toplevel, false);
 		}
 	}
 	struct wlr_keyboard *keyboard = wlr_seat_get_keyboard(seat);
@@ -44,6 +45,11 @@ void shale_focus_toplevel(struct shale_toplevel *toplevel, struct wlr_surface *s
 				NULL, 0, NULL);
 		}
 	}
+	server->focused_toplevel = toplevel;
+	if (prev_toplevel != NULL && prev_toplevel != toplevel) {
+		shale_border_update(prev_toplevel, false);
+	}
+	shale_border_update(toplevel, true);
 
 	/*
 	 * A scratchpad toplevel has no tree node: focusing one must not touch
@@ -58,14 +64,13 @@ void shale_focus_toplevel(struct shale_toplevel *toplevel, struct wlr_surface *s
 			server->mon = d->monitor;
 		}
 		if (d != NULL) {
-			struct shale_toplevel *prev_toplevel = d->focus != NULL ?
-				d->focus->client : NULL;
 			d->focus = toplevel->node;
 			shale_history_add(toplevel->node);
-			if (prev_toplevel != NULL && prev_toplevel != toplevel) {
-				shale_border_update(prev_toplevel, false);
-			}
-			shale_border_update(toplevel, true);
+		}
+	} else if (toplevel->floating_entry != NULL) {
+		struct shale_monitor *m = shale_toplevel_monitor(server, toplevel);
+		if (m != NULL) {
+			server->mon = m;
 		}
 	}
 

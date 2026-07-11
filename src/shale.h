@@ -330,6 +330,7 @@ struct shale_server {
 	struct wl_listener request_set_selection;
 	struct wl_list keyboards;
 	enum shale_cursor_mode cursor_mode;
+	struct shale_toplevel *focused_toplevel;
 	struct shale_toplevel *grabbed_toplevel;
 	double grab_x, grab_y;
 	struct wlr_box grab_geobox;
@@ -397,6 +398,8 @@ void shale_monitor_init_single(struct shale_server *server);
 struct shale_monitor *shale_focused_monitor(struct shale_server *server);
 struct shale_desktop *shale_focused_desktop(struct shale_server *server);
 struct shale_monitor *shale_monitor_at(struct shale_server *server, double lx, double ly);
+struct shale_monitor *shale_toplevel_monitor(struct shale_server *server,
+	struct shale_toplevel *toplevel);
 struct wlr_box shale_desktop_layout_rect(struct shale_desktop *d);
 struct shale_desktop *shale_monitor_add_desktop(struct shale_server *server,
 	struct shale_monitor *m, const char *name);

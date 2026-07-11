@@ -144,6 +144,9 @@ static void unmanage_toplevel(struct shale_toplevel *toplevel) {
 	if (toplevel == toplevel->server->grabbed_toplevel) {
 		shale_reset_cursor_mode(toplevel->server);
 	}
+	if (toplevel == toplevel->server->focused_toplevel) {
+		toplevel->server->focused_toplevel = NULL;
+	}
 
 	if (toplevel->scratchpad_entry != NULL) {
 		shale_scratchpad_remove(toplevel);

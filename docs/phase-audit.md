@@ -163,6 +163,16 @@ Implemented and verified this session:
   structural move" behavior. Regression coverage in `test/test_tree.c`
   builds a two-monitor transfer with an active presel receptacle and asserts
   the source tree is emptied and the destination owns the moved node.
+- **Implementation bug found and fixed**: floating focus still activated the
+  client surface but skipped border focus updates and monitor focus updates
+  because `shale_focus_toplevel` treated all floating nodes like
+  scratchpads. Shale now tracks the focused toplevel separately from the
+  BSP desktop focus: focusing a floating node repaints the previous focused
+  window as unfocused, repaints the floating window as focused, and updates
+  the active monitor from the floating window's global geometry without
+  assigning that floating node to `desktop.focus`. Unit coverage checks the
+  geometry-to-monitor helper used by floating focus; manual multi-output
+  drag/floating-border smoke is still required for Phase 5 exit evidence.
 - `pointer_modifier` + `pointer_action1/2/3` (super+drag move/resize),
   matching bspwm's config keys and button numbering exactly (`src/seat.c`,
   `src/config.c`). Not called out in `docs/roadmap.md` under any phase, but

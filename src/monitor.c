@@ -111,6 +111,19 @@ struct shale_monitor *shale_monitor_at(struct shale_server *server, double lx, d
 	return NULL;
 }
 
+struct shale_monitor *shale_toplevel_monitor(struct shale_server *server,
+		struct shale_toplevel *toplevel) {
+	if (toplevel == NULL || toplevel->node == NULL) {
+		return NULL;
+	}
+	struct shale_desktop *d = shale_node_owning_desktop(server, toplevel->node);
+	if (d != NULL) {
+		return d->monitor;
+	}
+	struct wlr_box r = toplevel->node->rectangle;
+	return shale_monitor_at(server, r.x + r.width / 2.0, r.y + r.height / 2.0);
+}
+
 struct wlr_box shale_desktop_layout_rect(struct shale_desktop *d) {
 	if (d == NULL || d->monitor == NULL) {
 		return (struct wlr_box){0};
