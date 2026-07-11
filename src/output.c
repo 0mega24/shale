@@ -15,6 +15,7 @@ void shale_output_update_monitor_rect(struct shale_server *server, struct shale_
 	}
 	wlr_output_layout_get_box(server->output_layout, output->wlr_output, &output->monitor->rectangle);
 	shale_tree_relayout_monitor(server, output->monitor);
+	shale_output_management_update(server);
 }
 
 static void output_frame(struct wl_listener *listener, void *data) {
@@ -49,6 +50,7 @@ static void output_destroy(struct wl_listener *listener, void *data) {
 	wl_list_remove(&output->request_state.link);
 	wl_list_remove(&output->destroy.link);
 	wl_list_remove(&output->link);
+	shale_output_management_update(output->server);
 	free(output);
 }
 

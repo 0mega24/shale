@@ -1,5 +1,6 @@
 shale_lib_sources = files(
   'output.c',
+  'output_management.c',
   'surface.c',
   'input.c',
   'seat.c',

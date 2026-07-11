@@ -16,6 +16,7 @@
 #include <xkbcommon/xkbcommon.h>
 
 struct wlr_session;
+struct wlr_output_manager_v1;
 
 enum shale_cursor_mode {
 	SHALE_CURSOR_PASSTHROUGH,
@@ -344,8 +345,12 @@ struct shale_server {
 	double tiled_grab_x, tiled_grab_y;       /* last cursor position seen during a tiled resize drag */
 
 	struct wlr_output_layout *output_layout;
+	struct wlr_output_manager_v1 *output_manager;
 	struct wl_list outputs;
 	struct wl_listener new_output;
+	struct wl_listener output_manager_apply;
+	struct wl_listener output_manager_test;
+	struct wl_listener output_manager_destroy;
 };
 
 struct shale_output {
@@ -396,6 +401,10 @@ struct shale_keyboard {
 /* output.c */
 void shale_output_init(struct shale_server *server);
 void shale_output_update_monitor_rect(struct shale_server *server, struct shale_output *output);
+
+/* output_management.c */
+void shale_output_management_init(struct shale_server *server);
+void shale_output_management_update(struct shale_server *server);
 
 /* monitor.c */
 void shale_monitor_init_single(struct shale_server *server);

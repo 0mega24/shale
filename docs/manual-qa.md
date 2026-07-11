@@ -232,3 +232,13 @@ Phase 5 floating lifecycle findings:
   Fixed in code by purging focus history before freeing a floating node;
   automated tree and headless contract coverage passed after the fix. The
   exact manual three-window close sequence has not been rerun after the fix.
+
+Phase 5 output-management findings:
+- `wlr-output-management`: **implemented, unverified**. Shale now advertises
+  the protocol, publishes output heads, and handles client test/apply requests
+  through the wlroots backend state path. Position updates are applied to the
+  Shale output layout; enable/disable shares the same monitor bind/unbind
+  migration policy as physical hot-plug. External client smoke is not run on
+  this host because no `wayland-info`, `kanshi`, or `wdisplays` binary is
+  currently available in PATH. Automated verification for this slice is
+  limited to compile plus the existing monitor and multi-monitor contracts.

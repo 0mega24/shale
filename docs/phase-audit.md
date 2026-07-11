@@ -901,6 +901,19 @@ Implemented early:
   output, not just in the unit tests. No confirmed wlroots-side env var for
   this existed in the installed 0.18 version, so this is shale's own,
   version-independent mechanism; documented in `docs/testing.md`.
+- `wlr-output-management` is now wired up at the protocol level:
+  `shale_output_management_init` creates the manager global, publishes the
+  current output heads through `wlr_output_manager_v1_set_configuration`,
+  republishes after output geometry/destroy changes, and handles client
+  `test`/`apply` requests through `wlr_output_configuration_v1_build_state`
+  plus `wlr_backend_test`/`wlr_backend_commit`. Position changes are applied
+  to Shale's output layout manually, as required by wlroots, and
+  enable/disable reuses the same monitor bind/unbind policy as real
+  hot-plug: disabled outputs migrate/park desktops according to
+  `shale_monitor_unbind_output`, and re-enabled outputs bind back into the
+  monitor graph. This is **implemented, unverified**: compile and existing
+  monitor/multi-monitor contracts cover regressions, but no external
+  `kanshi`/`wdisplays`/`wayland-info` smoke has run in this environment.
 
 Memory baseline on this host, captured with `test/memory_baseline.sh
 --seconds 5` on 2026-07-09:
@@ -916,7 +929,8 @@ Missing:
 - Real physical hot-plug smoke evidence for the new merge-to-neighbor
   output-destroy policy, including replug behavior after the logical monitor
   was removed.
-- `wlr-output-management`.
+- External `wlr-output-management` smoke with a real client such as
+  `kanshi` or `wdisplays`.
 - Visual rendering of per-window effect overrides (`opacity=`, `corner=`,
   and `blur=`); Phase 5 now stores and reports the metadata, but Phase 6's
   renderer consumes it.
@@ -937,9 +951,8 @@ Remediation:
   Phase 5 regressions.
 - Design and land the real monitor/desktop graph before expanding command
   execution further.
-- Implement `wlr-output-management`; `arandr` is X11/XRandR-specific, so
-  Shale's external monitor-profile path should target `kanshi`/`wdisplays`
-  instead.
+- Smoke `wlr-output-management` with `kanshi`/`wdisplays`; `arandr` is
+  X11/XRandR-specific and is not the Wayland compatibility target.
 - Port rule matching behavior from bspwm after confirming branch/source with
   the user if needed.
 - Add explicit void-space removal/targeting commands if the planned command

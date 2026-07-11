@@ -109,6 +109,7 @@ int main(int argc, char *argv[]) {
 	wl_list_init(&server.floating.entries);
 	shale_monitor_init_single(&server);
 	shale_output_init(&server);
+	shale_output_management_init(&server);
 	shale_scratchpad_init(&server);
 	shale_surface_init(&server);
 	shale_seat_init(&server);
