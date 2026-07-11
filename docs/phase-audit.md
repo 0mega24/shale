@@ -848,6 +848,14 @@ Implemented early:
   because `server->mon` still pointed at the removed monitor while border
   updates resolved `shale_focused_desktop(server)`; fixed by switching
   global monitor focus to the fallback before merging and relayout.
+- A later manual unplug check exposed a remaining floating-window variant:
+  floating toplevels on the unplugged monitor could remain logically managed
+  but offscreen because they are global entries positioned by geometry, not
+  part of the desktop tree merge. `shale_monitor_unbind_output` now migrates
+  floating toplevels whose geometry resolves to the removed monitor into the
+  survivor monitor rectangle. Unit coverage in `test/test_tree.c`
+  (`test_unplug_monitor_migrates_floating_toplevel`) verifies the floating
+  node remains managed and reachable on the fallback monitor.
 - Real monitor focus and cross-monitor node transfer: `monitor -f SEL`
   now updates the focused monitor (`server->mon`), refocuses that monitor's
   focused client when one exists, relayouts the monitor, and emits

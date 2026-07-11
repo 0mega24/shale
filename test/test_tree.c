@@ -555,6 +555,39 @@ static void test_floating_toplevel_monitor_uses_geometry(void) {
 	CHECK(shale_toplevel_monitor(&server, &toplevel) == a);
 }
 
+static void test_unplug_monitor_migrates_floating_toplevel(void) {
+	struct shale_server server;
+	setup_server(&server, 300, 200);
+
+	struct shale_output out_a = {0};
+	struct shale_output out_b = {0};
+	struct shale_monitor *a = shale_monitor_bind_output(&server, &out_a, "A",
+		(struct wlr_box){0, 0, 300, 200});
+	struct shale_monitor *b = shale_monitor_bind_output(&server, &out_b, "B",
+		(struct wlr_box){300, 0, 300, 200});
+
+	struct shale_node n = {0};
+	struct shale_toplevel toplevel = {0};
+	struct shale_floating_entry entry = {0};
+	n.state = NODE_FLOATING;
+	n.rectangle = (struct wlr_box){360, 40, 100, 100};
+	toplevel.node = &n;
+	toplevel.floating_entry = &entry;
+	entry.toplevel = &toplevel;
+	wl_list_insert(&server.floating.entries, &entry.link);
+
+	CHECK(shale_toplevel_monitor(&server, &toplevel) == b);
+	shale_monitor_unbind_output(&server, b);
+	CHECK(server.mon_head == a && server.mon_tail == a);
+	CHECK(shale_toplevel_monitor(&server, &toplevel) == a);
+	CHECK(n.rectangle.x >= a->rectangle.x);
+	CHECK(n.rectangle.x + n.rectangle.width <= a->rectangle.x + a->rectangle.width);
+	CHECK(n.rectangle.y >= a->rectangle.y);
+	CHECK(n.rectangle.y + n.rectangle.height <= a->rectangle.y + a->rectangle.height);
+
+	wl_list_remove(&entry.link);
+}
+
 /*
  * root (VERTICAL): left half | c (100,0,100,100)
  *   left (HORIZONTAL): a (0,0,100,50) / b (0,50,100,50)
@@ -707,6 +740,7 @@ int main(void) {
 	test_unplug_focused_monitor_merges_desktops();
 	test_unplug_background_monitor_keeps_focus();
 	test_floating_toplevel_monitor_uses_geometry();
+	test_unplug_monitor_migrates_floating_toplevel();
 	test_tree_find_fence();
 	test_presel_live_retile();
 	test_presel_overlay_mode_skips_retile();

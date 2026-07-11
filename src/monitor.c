@@ -333,6 +333,45 @@ static void unlink_desktop(struct shale_monitor *m, struct shale_desktop *d) {
 	d->next = NULL;
 }
 
+static int clamp_axis(int pos, int size, int min, int max) {
+	if (size >= max - min) {
+		return min;
+	}
+	if (pos < min) {
+		return min;
+	}
+	if (pos + size > max) {
+		return max - size;
+	}
+	return pos;
+}
+
+static void migrate_floating_toplevels(struct shale_server *server,
+		struct shale_monitor *removed, struct shale_monitor *dest) {
+	struct shale_floating_entry *entry;
+	struct wlr_box dest_box = dest->rectangle;
+	wl_list_for_each(entry, &server->floating.entries, link) {
+		struct shale_toplevel *toplevel = entry->toplevel;
+		if (toplevel == NULL || toplevel->node == NULL ||
+				shale_toplevel_monitor(server, toplevel) != removed) {
+			continue;
+		}
+		struct shale_node *n = toplevel->node;
+		n->rectangle.x = clamp_axis(n->rectangle.x, n->rectangle.width,
+			dest_box.x, dest_box.x + dest_box.width);
+		n->rectangle.y = clamp_axis(n->rectangle.y, n->rectangle.height,
+			dest_box.y, dest_box.y + dest_box.height);
+		if (toplevel->scene_tree != NULL) {
+			wlr_scene_node_set_position(&toplevel->scene_tree->node,
+				n->rectangle.x, n->rectangle.y);
+			shale_border_update(toplevel,
+				server->seat != NULL &&
+				server->seat->keyboard_state.focused_surface ==
+					shale_toplevel_surface(toplevel));
+		}
+	}
+}
+
 void shale_monitor_unbind_output(struct shale_server *server, struct shale_monitor *m) {
 	if (m == NULL) {
 		return;
@@ -349,6 +388,7 @@ void shale_monitor_unbind_output(struct shale_server *server, struct shale_monit
 	if (server->mon == m) {
 		server->mon = dest;
 	}
+	migrate_floating_toplevels(server, m, dest);
 	if (moved_focus != NULL && dest->desk != NULL) {
 		unlink_desktop(m, moved_focus);
 		shale_tree_merge_desktops(server, dest->desk, moved_focus);

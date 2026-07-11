@@ -222,8 +222,12 @@ Phase 5 real multi-monitor findings:
   active desktop during `output_destroy`; automated unit coverage verifies
   focused and background unplug graph behavior. A follow-up user test found
   a focused-monitor unplug crash during merge relayout; fixed by switching
-  global monitor focus to the survivor before relayout. Real physical
-  unplug/replug smoke has not been rerun after the crash fix.
+  global monitor focus to the survivor before relayout. Another follow-up
+  found floating windows could remain offscreen after unplug because they
+  are geometry-based global entries; fixed by migrating floating toplevels
+  into the survivor monitor rectangle, covered by
+  `test_unplug_monitor_migrates_floating_toplevel`. Real physical unplug/
+  replug smoke has not been rerun after the crash fixes.
 
 Phase 5 floating lifecycle findings:
 - Mixed tiled/floating close crash: **implementation bug, user-reported**.
