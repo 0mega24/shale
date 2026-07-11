@@ -285,6 +285,92 @@ static void update_monitor_desktop_ownership(struct shale_monitor *m) {
 	}
 }
 
+static struct shale_monitor *fallback_monitor(struct shale_server *server,
+		struct shale_monitor *removed) {
+	for (struct shale_monitor *m = server->mon_head; m != NULL; m = m->next) {
+		if (m != removed && m->output != NULL) {
+			return m;
+		}
+	}
+	for (struct shale_monitor *m = server->mon_head; m != NULL; m = m->next) {
+		if (m != removed) {
+			return m;
+		}
+	}
+	return NULL;
+}
+
+static void unlink_monitor(struct shale_server *server, struct shale_monitor *m) {
+	if (m->prev != NULL) {
+		m->prev->next = m->next;
+	} else {
+		server->mon_head = m->next;
+	}
+	if (m->next != NULL) {
+		m->next->prev = m->prev;
+	} else {
+		server->mon_tail = m->prev;
+	}
+	m->prev = NULL;
+	m->next = NULL;
+}
+
+void shale_monitor_unbind_output(struct shale_server *server, struct shale_monitor *m) {
+	if (m == NULL) {
+		return;
+	}
+
+	m->output = NULL;
+	struct shale_monitor *dest = fallback_monitor(server, m);
+	if (dest == NULL) {
+		server->mon = m;
+		return;
+	}
+
+	bool was_focused = server->mon == m;
+	struct shale_desktop *moved_focus = m->desk;
+	struct shale_desktop *old_dest_focus = dest->desk;
+
+	for (struct shale_desktop *d = m->desk_head; d != NULL; d = d->next) {
+		d->monitor = dest;
+		set_desktop_visible(d, false);
+	}
+
+	if (dest->desk_tail != NULL) {
+		dest->desk_tail->next = m->desk_head;
+		if (m->desk_head != NULL) {
+			m->desk_head->prev = dest->desk_tail;
+		}
+	} else {
+		dest->desk_head = m->desk_head;
+	}
+	if (m->desk_tail != NULL) {
+		dest->desk_tail = m->desk_tail;
+	}
+	if (dest->desk == NULL) {
+		dest->desk = m->desk_head;
+	}
+
+	if (was_focused && moved_focus != NULL) {
+		if (old_dest_focus != NULL) {
+			set_desktop_visible(old_dest_focus, false);
+		}
+		dest->desk = moved_focus;
+		set_desktop_visible(dest->desk, true);
+		server->mon = dest;
+	} else if (server->mon == m) {
+		server->mon = dest;
+	}
+
+	unlink_monitor(server, m);
+	m->desk = NULL;
+	m->desk_head = NULL;
+	m->desk_tail = NULL;
+	free(m);
+
+	shale_tree_relayout_monitor(server, dest);
+}
+
 bool shale_monitor_swap_desktops(struct shale_server *server, struct shale_monitor *a,
 		struct shale_monitor *b, char *err, size_t errlen) {
 	if (a == NULL || b == NULL) {

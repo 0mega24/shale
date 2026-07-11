@@ -410,6 +410,59 @@ static void test_monitor_at_uses_global_rectangles(void) {
 	CHECK(shale_monitor_at(&server, 700, 10) == NULL);
 }
 
+static void test_unplug_focused_monitor_merges_desktops(void) {
+	struct shale_server server;
+	setup_server(&server, 300, 200);
+
+	struct shale_output out_a = {0};
+	struct shale_output out_b = {0};
+	struct shale_monitor *a = shale_monitor_bind_output(&server, &out_a, "A",
+		(struct wlr_box){0, 0, 300, 200});
+	struct shale_monitor *b = shale_monitor_bind_output(&server, &out_b, "B",
+		(struct wlr_box){300, 0, 300, 200});
+	struct shale_desktop *a_desk = a->desk;
+	struct shale_desktop *b_desk = b->desk;
+
+	server.mon = b;
+	shale_monitor_unbind_output(&server, b);
+
+	CHECK(server.mon == a);
+	CHECK(server.mon_head == a && server.mon_tail == a);
+	CHECK(a->prev == NULL && a->next == NULL);
+	CHECK(a->desk == b_desk);
+	CHECK(a->desk_head == a_desk);
+	CHECK(a->desk_tail == b_desk);
+	CHECK(a_desk->monitor == a);
+	CHECK(b_desk->monitor == a);
+	CHECK(a_desk->next == b_desk);
+	CHECK(b_desk->prev == a_desk);
+}
+
+static void test_unplug_background_monitor_keeps_focus(void) {
+	struct shale_server server;
+	setup_server(&server, 300, 200);
+
+	struct shale_output out_a = {0};
+	struct shale_output out_b = {0};
+	struct shale_monitor *a = shale_monitor_bind_output(&server, &out_a, "A",
+		(struct wlr_box){0, 0, 300, 200});
+	struct shale_monitor *b = shale_monitor_bind_output(&server, &out_b, "B",
+		(struct wlr_box){300, 0, 300, 200});
+	struct shale_desktop *a_desk = a->desk;
+	struct shale_desktop *b_desk = b->desk;
+
+	server.mon = a;
+	shale_monitor_unbind_output(&server, b);
+
+	CHECK(server.mon == a);
+	CHECK(a->desk == a_desk);
+	CHECK(a->desk_head == a_desk);
+	CHECK(a->desk_tail == b_desk);
+	CHECK(b_desk->monitor == a);
+	CHECK(a_desk->next == b_desk);
+	CHECK(b_desk->prev == a_desk);
+}
+
 static void test_floating_toplevel_monitor_uses_geometry(void) {
 	struct shale_server server;
 	setup_server(&server, 300, 200);
@@ -581,6 +634,8 @@ int main(void) {
 	test_monitor_rect_independence();
 	test_monitor_bind_output_ordering();
 	test_monitor_at_uses_global_rectangles();
+	test_unplug_focused_monitor_merges_desktops();
+	test_unplug_background_monitor_keeps_focus();
 	test_floating_toplevel_monitor_uses_geometry();
 	test_tree_find_fence();
 	test_presel_live_retile();

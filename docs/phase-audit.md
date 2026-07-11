@@ -799,8 +799,7 @@ Implemented early:
   --mode` IPC command via `query -T`.
 - Real per-output monitor creation: `server_new_output` no longer special-cases
   only the first `wlr_output`. Every connected output either reuses an
-  existing output-less monitor (the startup bootstrap monitor for the first
-  output, or a monitor left behind by a prior unplug) via
+  existing output-less bootstrap monitor for the first output via
   `shale_monitor_bind_output`, or gets a brand-new `shale_monitor` (named
   from the `wlr_output`'s own name) with its own default desktop, inserted
   into `mon_head`/`mon_tail` in bspwm's rectangle order (top-to-bottom, then
@@ -813,11 +812,21 @@ Implemented early:
   one real output today -- full IPC-level verification against two real
   outputs (and hot-plug removal policy) is deferred to the next steps in
   this same effort (headless multi-output test support, then mirroring and
-  hot-plug). `output_destroy`'s existing behavior (clear the monitor's
-  `output` pointer, leave the monitor/desktops/tree otherwise intact) is
-  unchanged for now and is exactly what makes the output-less-monitor reuse
-  path work for a later replug; the real merge-onto-neighbor policy for a
-  monitor that's permanently gone is still to come.
+  hot-plug).
+- **Implementation bug found during manual multi-monitor testing:** unplugging
+  a monitor left its logical `shale_monitor`, desktop ring, and BSP tree in
+  place with only `monitor->output` cleared. Windows on that monitor were
+  therefore still logically present but rendered against a dead output, so
+  they could not be reached normally. `output_destroy` now calls
+  `shale_monitor_unbind_output`: if another monitor survives, every desktop
+  from the disconnected monitor is appended to the fallback monitor's ring,
+  the dead logical monitor is removed from `query -M`, and if the unplugged
+  monitor was focused its active desktop becomes focused on the fallback
+  monitor. If no other monitor exists, the old output-less bootstrap behavior
+  remains because there is nowhere to migrate windows. Unit coverage in
+  `test/test_tree.c` verifies both focused and background monitor unplug
+  graph transitions. Real physical unplug/replug smoke still needs to be
+  rerun before Phase 5 hot-plug exit evidence is complete.
 - Real monitor focus and cross-monitor node transfer: `monitor -f SEL`
   now updates the focused monitor (`server->mon`), refocuses that monitor's
   focused client when one exists, relayouts the monitor, and emits
@@ -877,8 +886,9 @@ Memory baseline on this host, captured with `test/memory_baseline.sh
   as the useful regression signal, not raw RSS.
 
 Missing:
-- Hot-plug policy for moving desktops/windows when outputs disappear for
-  good (as opposed to today's leave-output-less-for-later-replug behavior).
+- Real physical hot-plug smoke evidence for the new merge-to-neighbor
+  output-destroy policy, including replug behavior after the logical monitor
+  was removed.
 - `wlr-output-management`.
 - Rule option application beyond `state=scratch`/`state=floating`/
   `state=fullscreen`, `layer=`, flags, routing, follow, and `border=`

@@ -42,7 +42,7 @@ static void output_destroy(struct wl_listener *listener, void *data) {
 	struct shale_output *output = wl_container_of(listener, output, destroy);
 
 	if (output->monitor != NULL && output->monitor->output == output) {
-		output->monitor->output = NULL;
+		shale_monitor_unbind_output(output->server, output->monitor);
 		output->monitor = NULL;
 	}
 	wl_list_remove(&output->frame.link);

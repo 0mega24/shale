@@ -213,3 +213,12 @@ Phase 4 real TTY daily-drive findings:
   asks the active wlroots session to switch VTs when
   `session.vt_switching=true`, accepting both plain `F1`-`F12` and XKB's
   `Switch_VT_1`-`Switch_VT_12` keysyms.
+
+Phase 5 real multi-monitor findings:
+- Physical monitor unplug: **implementation bug, user-reported**. Unplugging
+  a monitor left its windows/desktops on an output-less logical monitor,
+  making them unreachable in normal use. Fixed in code by migrating the
+  disconnected monitor's desktops onto a surviving monitor during
+  `output_destroy`; automated unit coverage verifies focused and background
+  unplug graph behavior. Real physical unplug/replug smoke has not been
+  rerun after the fix.
