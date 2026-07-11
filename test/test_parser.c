@@ -126,6 +126,27 @@ static void test_node_presel_dir_and_insert_receptacle_flags(void) {
 	CHECK(cmd2.u.node.actions[0].kind == NACT_INSERT_RECEPTACLE);
 }
 
+static void test_node_split_even(void) {
+	char *argv[] = {"node", "newest", "--split", "south", "3"};
+	struct ipc_command cmd;
+	CHECK(parse(argv, 5, &cmd));
+	CHECK(cmd.subject == SUBJ_NODE);
+	CHECK(cmd.u.node.target.ref == SEL_NEWEST);
+	CHECK(cmd.u.node.actions[0].kind == NACT_SPLIT);
+	CHECK(cmd.u.node.actions[0].ivalue == DIR_SOUTH);
+	CHECK((int)cmd.u.node.actions[0].d1 == 3);
+
+	char *bad[] = {"node", "--split", "sideways", "3"};
+	struct ipc_command bad_cmd;
+	CHECK(!parse(bad, 4, &bad_cmd));
+
+	char *fractional[] = {"node", "--split", "south", "2.5"};
+	CHECK(!parse(fractional, 4, &bad_cmd));
+
+	char *huge[] = {"node", "--split", "south", "257"};
+	CHECK(!parse(huge, 4, &bad_cmd));
+}
+
 static void test_desktop_layout(void) {
 	char *argv[] = {"desktop", "-l", "monocle"};
 	struct ipc_command cmd;
@@ -362,6 +383,7 @@ int main(void) {
 	test_node_move_resize();
 	test_node_multi_action();
 	test_node_presel_dir_and_insert_receptacle_flags();
+	test_node_split_even();
 	test_desktop_layout();
 	test_desktop_layout_cycle();
 	test_desktop_add_void();

@@ -305,6 +305,31 @@ static bool parse_node(int argc, char **argv, struct ipc_node_command *out,
 		} else if (flag_is(a, "-i", "--insert-receptacle")) {
 			act->kind = NACT_INSERT_RECEPTACLE;
 			i++;
+		} else if (strcmp(a, "--split") == 0) {
+			i++;
+			if (i + 1 >= argc) { snprintf(err, errlen, "--split requires DIR COUNT"); return false; }
+			act->kind = NACT_SPLIT;
+			if (strcmp(argv[i], "west") == 0) act->ivalue = DIR_WEST;
+			else if (strcmp(argv[i], "east") == 0) act->ivalue = DIR_EAST;
+			else if (strcmp(argv[i], "north") == 0) act->ivalue = DIR_NORTH;
+			else if (strcmp(argv[i], "south") == 0) act->ivalue = DIR_SOUTH;
+			else { snprintf(err, errlen, "invalid split direction '%s'", argv[i]); return false; }
+			char *end = NULL;
+			long count = strtol(argv[i + 1], &end, 10);
+			if (*argv[i + 1] == '\0' || *end != '\0') {
+				snprintf(err, errlen, "--split count must be an integer");
+				return false;
+			}
+			if (count < 2) {
+				snprintf(err, errlen, "--split count must be at least 2");
+				return false;
+			}
+			if (count > 256) {
+				snprintf(err, errlen, "--split count must be at most 256");
+				return false;
+			}
+			act->d1 = count;
+			i += 2;
 		} else {
 			snprintf(err, errlen, "unknown node flag '%s'", a);
 			return false;

@@ -92,6 +92,7 @@ enum ipc_node_action_kind {
 	NACT_CLOSE,
 	NACT_KILL,
 	NACT_INSERT_RECEPTACLE,
+	NACT_SPLIT,
 };
 
 struct ipc_node_action {

@@ -357,6 +357,15 @@ static struct ipc_response exec_node(struct shale_server *server,
 		case NACT_INSERT_RECEPTACLE:
 			shale_tree_insert_receptacle(server);
 			break;
+		case NACT_SPLIT:
+			if (target == NULL) {
+				return resp_err("no matching node");
+			}
+			if (!shale_tree_split_leaf_even(server, target,
+					(enum shale_dir)act->ivalue, (int)act->d1)) {
+				return resp_err("cannot split node");
+			}
+			break;
 		}
 	}
 

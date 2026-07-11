@@ -211,6 +211,22 @@ static struct shale_node *make_node(struct shale_server *server) {
 	return n;
 }
 
+static struct shale_node *chain_equal_splits(struct shale_server *server,
+		struct shale_node **leaves, int index, int count,
+		enum shale_split_type split_type) {
+	if (index == count - 1) {
+		return leaves[index];
+	}
+	struct shale_node *c = make_node(server);
+	c->split_type = split_type;
+	c->split_ratio = 1.0 / (count - index);
+	c->first_child = leaves[index];
+	c->second_child = chain_equal_splits(server, leaves, index + 1, count, split_type);
+	c->first_child->parent = c;
+	c->second_child->parent = c;
+	return c;
+}
+
 struct shale_desktop *shale_node_owning_desktop(struct shale_server *server, struct shale_node *n) {
 	if (n == NULL) {
 		return NULL;
@@ -460,6 +476,50 @@ bool shale_tree_insert_void(struct shale_server *server, struct shale_node *targ
 	struct shale_node *n = make_node(server);
 	insert_node_into_tree(server, d, n);
 	d->focus = prev_focus != NULL ? prev_focus : n;
+	return true;
+}
+
+bool shale_tree_split_leaf_even(struct shale_server *server, struct shale_node *target,
+		enum shale_dir dir, int count) {
+	if (target == NULL || !shale_is_leaf(target) || count < 2 ||
+			target->state == NODE_FLOATING || target->state == NODE_FULLSCREEN) {
+		return false;
+	}
+	struct shale_desktop *d = shale_node_owning_desktop(server, target);
+	if (d == NULL) {
+		return false;
+	}
+
+	shale_presel_free(server, target);
+	struct shale_node *old_parent = target->parent;
+	bool was_first = shale_is_first_child(target);
+	struct shale_node **leaves = calloc(count, sizeof(*leaves));
+	if (leaves == NULL) {
+		return false;
+	}
+
+	bool target_first = dir == DIR_EAST || dir == DIR_SOUTH;
+	int target_index = target_first ? 0 : count - 1;
+	for (int i = 0; i < count; i++) {
+		leaves[i] = i == target_index ? target : make_node(server);
+	}
+
+	enum shale_split_type split_type =
+		(dir == DIR_EAST || dir == DIR_WEST) ? TYPE_VERTICAL : TYPE_HORIZONTAL;
+	struct shale_node *subtree = chain_equal_splits(server, leaves, 0, count, split_type);
+	subtree->parent = old_parent;
+	if (old_parent != NULL) {
+		if (was_first) {
+			old_parent->first_child = subtree;
+		} else {
+			old_parent->second_child = subtree;
+		}
+	} else {
+		d->root = subtree;
+	}
+	d->focus = target;
+	free(leaves);
+	shale_tree_relayout_monitor(server, d->monitor);
 	return true;
 }
 

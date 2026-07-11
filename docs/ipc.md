@@ -105,6 +105,7 @@ Selectors combine: `shalec node biggest.local.floating -f` is valid.
 | `-c`, `--close` | | send a close request to the client |
 | `-k`, `--kill` | | force-remove the node (no close request sent) |
 | `-i`, `--insert-receptacle` | | insert an empty placeholder leaf at the selected position |
+| `--split` | `DIR COUNT` | split the selected leaf into `COUNT` equal slots along `DIR`, preserving the selected leaf and filling the other slots with void leaves |
 
 ### `desktop` — per-monitor desktop operations
 

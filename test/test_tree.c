@@ -333,6 +333,39 @@ static void test_layout_minimum_size_clamps_split(void) {
 	CHECK(b->rectangle.height == 80);
 }
 
+static void test_split_leaf_even_builds_nested_slots(void) {
+	struct shale_server server;
+	setup_server(&server, 400, 300);
+
+	shale_tree_insert_receptacle(&server);
+	struct shale_node *left = server.mon->desk->root;
+	CHECK(shale_tree_split_leaf_even(&server, left, DIR_EAST, 2));
+	struct shale_node *right = shale_second_extrema(server.mon->desk->root);
+	CHECK(right != NULL && right != left);
+	CHECK(shale_tree_split_leaf_even(&server, right, DIR_SOUTH, 3));
+
+	int count = 0;
+	struct shale_node *leaves[4] = {0};
+	for (struct shale_node *n = shale_first_extrema(server.mon->desk->root);
+			n != NULL; n = shale_next_leaf(n, server.mon->desk->root)) {
+		leaves[count++] = n;
+	}
+	CHECK(count == 4);
+	CHECK(leaves[0] == left);
+	CHECK(leaves[0]->rectangle.x == 0);
+	CHECK(leaves[0]->rectangle.y == 0);
+	CHECK(leaves[0]->rectangle.width == 200);
+	CHECK(leaves[0]->rectangle.height == 300);
+	for (int i = 1; i < 4; i++) {
+		CHECK(leaves[i]->rectangle.x == 200);
+		CHECK(leaves[i]->rectangle.width == 200);
+		CHECK(leaves[i]->rectangle.height == 100);
+	}
+	CHECK(leaves[1]->rectangle.y == 0);
+	CHECK(leaves[2]->rectangle.y == 100);
+	CHECK(leaves[3]->rectangle.y == 200);
+}
+
 static void test_scoped_config_drives_layout(void) {
 	struct shale_server server;
 	setup_server(&server, 200, 100);
@@ -733,6 +766,7 @@ int main(void) {
 	test_remove_floating_toplevel_purges_history();
 	test_monocle_layout_receptacles();
 	test_layout_minimum_size_clamps_split();
+	test_split_leaf_even_builds_nested_slots();
 	test_scoped_config_drives_layout();
 	test_monitor_rect_independence();
 	test_monitor_bind_output_ordering();

@@ -246,6 +246,15 @@ if [ -x "${HEADLESS_CLIENT_BIN:-}" ]; then
 			"$SHALEC_BIN" node -f "$dir" >/dev/null 2>&1
 		done
 
+		"$SHALEC_BIN" node -f "$id_a" || fail "node -f $id_a before --split failed"
+		"$SHALEC_BIN" node --split east 2 || fail "node --split east 2 failed"
+		"$SHALEC_BIN" node newest --split south 3 || fail "node newest --split south 3 failed"
+		out=$("$SHALEC_BIN" query -T)
+		windowed=$(printf '%s\n' "$(window_ids_of "$out")" | grep -c '^0x')
+		voids=$(printf '%s\n' "$out" | grep -o '"client":null' | wc -l)
+		[ "$windowed" -eq 2 ] || fail "node --split should preserve two client leaves, got $windowed: '$out'"
+		[ "$voids" -ge 3 ] || fail "node --split should create at least three void slots, got $voids: '$out'"
+
 		EXPECT_FAIL_CONTAINS="no matching node to focus"
 		expect_fail "node -f focused.floating (none floating)" "$SHALEC_BIN" node -f focused.floating
 		EXPECT_FAIL_CONTAINS="no matching node to focus"

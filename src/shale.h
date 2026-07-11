@@ -516,6 +516,8 @@ void shale_tree_remove_floating_toplevel(struct shale_server *server,
 	struct shale_toplevel *toplevel);
 void shale_tree_insert_receptacle(struct shale_server *server);
 bool shale_tree_insert_void(struct shale_server *server, struct shale_node *target);
+bool shale_tree_split_leaf_even(struct shale_server *server, struct shale_node *target,
+	enum shale_dir dir, int count);
 void shale_tree_merge_desktops(struct shale_server *server, struct shale_desktop *dest,
 	struct shale_desktop *src);
 void shale_tree_set_fullscreen(struct shale_server *server,
