@@ -346,6 +346,9 @@ void shale_monitor_unbind_output(struct shale_server *server, struct shale_monit
 	}
 
 	struct shale_desktop *moved_focus = m->desk;
+	if (server->mon == m) {
+		server->mon = dest;
+	}
 	if (moved_focus != NULL && dest->desk != NULL) {
 		unlink_desktop(m, moved_focus);
 		shale_tree_merge_desktops(server, dest->desk, moved_focus);
@@ -379,9 +382,6 @@ void shale_monitor_unbind_output(struct shale_server *server, struct shale_monit
 		dest->desk = m->desk_head;
 	}
 
-	if (server->mon == m) {
-		server->mon = dest;
-	}
 	if (dest->desk != NULL) {
 		set_desktop_visible(dest->desk, true);
 	}

@@ -220,5 +220,7 @@ Phase 5 real multi-monitor findings:
   making them unreachable in normal use. Fixed in code by merging the
   disconnected monitor's active desktop tree into the surviving monitor's
   active desktop during `output_destroy`; automated unit coverage verifies
-  focused and background unplug graph behavior. Real physical unplug/replug
-  smoke has not been rerun after the fix.
+  focused and background unplug graph behavior. A follow-up user test found
+  a focused-monitor unplug crash during merge relayout; fixed by switching
+  global monitor focus to the survivor before relayout. Real physical
+  unplug/replug smoke has not been rerun after the crash fix.

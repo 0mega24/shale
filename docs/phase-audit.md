@@ -828,7 +828,11 @@ Implemented early:
   remains because there is nowhere to migrate windows. Unit coverage in
   `test/test_tree.c` verifies both focused and background monitor unplug
   graph transitions. Real physical unplug/replug smoke still needs to be
-  rerun before Phase 5 hot-plug exit evidence is complete.
+  rerun before Phase 5 hot-plug exit evidence is complete. A follow-up real
+  smoke exposed that focused-monitor unplug crashed during the merge relayout
+  because `server->mon` still pointed at the removed monitor while border
+  updates resolved `shale_focused_desktop(server)`; fixed by switching
+  global monitor focus to the fallback before merging and relayout.
 - Real monitor focus and cross-monitor node transfer: `monitor -f SEL`
   now updates the focused monitor (`server->mon`), refocuses that monitor's
   focused client when one exists, relayouts the monitor, and emits

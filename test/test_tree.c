@@ -433,6 +433,7 @@ static void test_unplug_focused_monitor_merges_desktops(void) {
 	shale_monitor_unbind_output(&server, b);
 
 	CHECK(server.mon == a);
+	CHECK(shale_focused_desktop(&server) == a_desk);
 	CHECK(server.mon_head == a && server.mon_tail == a);
 	CHECK(a->prev == NULL && a->next == NULL);
 	CHECK(a->desk_head == a_desk);
