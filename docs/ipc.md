@@ -124,7 +124,7 @@ Selectors combine: `shalec node biggest.local.floating -f` is valid.
 A void space is distinct from a receptacle. Receptacles are placement slots
 that the next matching window may consume; void spaces are deliberate empty
 regions in a workspace layout. They stay empty until explicitly removed or
-replaced by a command that targets that void space.
+explicitly focused before the next window maps.
 
 ### `monitor` — output operations
 

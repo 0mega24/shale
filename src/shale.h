@@ -110,6 +110,7 @@ struct shale_node {
 	enum shale_node_state state;
 	enum shale_layer layer;
 	unsigned int flags; /* enum shale_node_flag bitmask */
+	bool accepts_next_client;
 	double opacity;
 	int corner_radius;
 	bool blur;

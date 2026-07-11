@@ -747,7 +747,10 @@ Implemented early:
   stacked slots on the right (`node --split east 2`, then
   `node newest --split south 3`). Parser coverage rejects invalid directions
   and non-integer counts, unit coverage verifies the exact nested geometry,
-  and the IPC contract exercises the command through `shalec`.
+  and the IPC contract exercises the command through `shalec`. Explicitly
+  focusing an empty leaf before mapping a new client now consumes that leaf,
+  allowing prepared count-split slots to be filled without changing the BSP
+  shape.
 - Tiled layout now enforces both pixel and proportional minimum split sizes:
   defaults keep the old `layout.min_window_width=80` and
   `layout.min_window_height=60` floors, and add

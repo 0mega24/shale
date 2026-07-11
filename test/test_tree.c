@@ -352,6 +352,7 @@ static void test_layout_minimum_size_clamps_split(void) {
 static void test_split_leaf_even_builds_nested_slots(void) {
 	struct shale_server server;
 	setup_server(&server, 400, 300);
+	server.scene = wlr_scene_create();
 
 	shale_tree_insert_receptacle(&server);
 	struct shale_node *left = server.mon->desk->root;
@@ -380,6 +381,22 @@ static void test_split_leaf_even_builds_nested_slots(void) {
 	CHECK(leaves[1]->rectangle.y == 0);
 	CHECK(leaves[2]->rectangle.y == 100);
 	CHECK(leaves[3]->rectangle.y == 200);
+
+	struct shale_toplevel filled = {0};
+	filled.server = &server;
+	filled.scene_tree = wlr_scene_tree_create(&server.scene->tree);
+	server.mon->desk->focus = leaves[1];
+	leaves[1]->accepts_next_client = true;
+	shale_tree_insert_toplevel_on_desktop(&server, &filled, server.mon->desk);
+	CHECK(filled.node == leaves[1]);
+	CHECK(leaves[1]->client == &filled);
+	CHECK(!leaves[1]->accepts_next_client);
+	count = 0;
+	for (struct shale_node *n = shale_first_extrema(server.mon->desk->root);
+			n != NULL; n = shale_next_leaf(n, server.mon->desk->root)) {
+		count++;
+	}
+	CHECK(count == 4);
 }
 
 static void test_scoped_config_drives_layout(void) {

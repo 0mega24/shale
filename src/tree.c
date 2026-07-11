@@ -380,6 +380,14 @@ void shale_tree_insert_toplevel_on_desktop(struct shale_server *server,
 		return;
 	}
 
+	if (f != NULL && shale_is_leaf(f) && f->client == NULL && f->accepts_next_client) {
+		f->client = toplevel;
+		f->accepts_next_client = false;
+		toplevel->node = f;
+		shale_tree_relayout(server);
+		return;
+	}
+
 	struct shale_node *n = make_node(server);
 	n->client = toplevel;
 	toplevel->node = n;

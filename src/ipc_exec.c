@@ -76,10 +76,20 @@ static struct ipc_response exec_node(struct shale_server *server,
 		switch (act->kind) {
 		case NACT_FOCUS: {
 			struct shale_node *n = ipc_selector_resolve_node(server, &act->sel);
-			if (n == NULL || n->client == NULL) {
+			if (n == NULL) {
 				return resp_err("no matching node to focus");
 			}
-			shale_focus_toplevel(n->client, shale_toplevel_surface(n->client));
+			if (n->client != NULL) {
+				shale_focus_toplevel(n->client, shale_toplevel_surface(n->client));
+			} else if (shale_is_leaf(n)) {
+				struct shale_desktop *d = shale_node_owning_desktop(server, n);
+				if (d != NULL) {
+					d->focus = n;
+					n->accepts_next_client = true;
+				}
+			} else {
+				return resp_err("no matching node to focus");
+			}
 			emit_node_event(server, EVENT_NODE_FOCUS, n);
 			break;
 		}

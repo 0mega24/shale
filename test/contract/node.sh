@@ -255,6 +255,37 @@ if [ -x "${HEADLESS_CLIENT_BIN:-}" ]; then
 		[ "$windowed" -eq 2 ] || fail "node --split should preserve two client leaves, got $windowed: '$out'"
 		[ "$voids" -ge 3 ] || fail "node --split should create at least three void slots, got $voids: '$out'"
 
+		"$SHALEC_BIN" node -f newest.!window || fail "node -f newest.!window before filling void failed"
+		"$HEADLESS_CLIENT_BIN" >"$CLIENT_LOG3" 2>&1 &
+		CLIENT_PID3=$!
+		i=0
+		while ! grep -q mapped "$CLIENT_LOG3" 2>/dev/null; do
+			i=$((i + 1))
+			if [ "$i" -gt 50 ]; then
+				fail "third headless_client never reported mapped"
+				cat "$CLIENT_LOG3" >&2
+				break
+			fi
+			sleep 0.1
+		done
+		out=$("$SHALEC_BIN" query -T)
+		windowed=$(printf '%s\n' "$(window_ids_of "$out")" | grep -c '^0x')
+		voids_after_fill=$(printf '%s\n' "$out" | grep -o '"client":null' | wc -l)
+		[ "$windowed" -eq 3 ] || fail "focused empty slot should accept mapped client, got $windowed windowed leaves: '$out'"
+		[ "$voids_after_fill" -eq "$((voids - 1))" ] ||
+			fail "focused empty slot should be consumed; before=$voids after=$voids_after_fill tree='$out'"
+		"$SHALEC_BIN" node newest.window -k || fail "node -k third filled split client failed"
+		i=0
+		while kill -0 "$CLIENT_PID3" 2>/dev/null; do
+			i=$((i + 1))
+			if [ "$i" -gt 50 ]; then
+				fail "third headless_client did not exit after node -k"
+				break
+			fi
+			sleep 0.1
+		done
+		CLIENT_PID3=""
+
 		EXPECT_FAIL_CONTAINS="no matching node to focus"
 		expect_fail "node -f focused.floating (none floating)" "$SHALEC_BIN" node -f focused.floating
 		EXPECT_FAIL_CONTAINS="no matching node to focus"
