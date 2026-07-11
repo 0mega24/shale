@@ -141,6 +141,16 @@ Implemented and verified this session:
   until its next real focus change. Fixed by dropping the erroneous
   `shale_history_remove` call; regression test
   `test_detach_toplevel_keeps_history_entry` added to `test/test_tree.c`.
+- **Implementation bug found during Phase 5 manual use:** opening three
+  windows, floating one, then closing all windows could crash because the
+  floating unmanage path freed the detached node without removing it from
+  global focus history. A later tiled removal could use the stale history
+  entry as focus fallback. Floating teardown now goes through
+  `shale_tree_remove_floating_toplevel`, which removes the node from the
+  floating list, purges focus history, frees presel state, and only then
+  frees the node. Regression coverage in
+  `test_remove_floating_toplevel_purges_history` closes the floating node
+  before the remaining tiled nodes.
 
 Implemented and verified this session:
 - **Implementation bug found and fixed**: pointer clicks on empty output

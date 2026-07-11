@@ -477,6 +477,8 @@ struct shale_desktop *shale_node_owning_desktop(struct shale_server *server, str
 bool shale_tree_move_toplevel_to_desktop(struct shale_server *server,
 	struct shale_toplevel *toplevel, struct shale_desktop *dest);
 bool shale_tree_float_toplevel(struct shale_server *server, struct shale_toplevel *toplevel);
+void shale_tree_remove_floating_toplevel(struct shale_server *server,
+	struct shale_toplevel *toplevel);
 void shale_tree_insert_receptacle(struct shale_server *server);
 bool shale_tree_insert_void(struct shale_server *server, struct shale_node *target);
 void shale_tree_merge_desktops(struct shale_server *server, struct shale_desktop *dest,

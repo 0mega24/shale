@@ -224,3 +224,11 @@ Phase 5 real multi-monitor findings:
   a focused-monitor unplug crash during merge relayout; fixed by switching
   global monitor focus to the survivor before relayout. Real physical
   unplug/replug smoke has not been rerun after the crash fix.
+
+Phase 5 floating lifecycle findings:
+- Mixed tiled/floating close crash: **implementation bug, user-reported**.
+  Opening three windows, setting one floating, then closing all windows could
+  crash because floating node destruction left a stale focus-history entry.
+  Fixed in code by purging focus history before freeing a floating node;
+  automated tree and headless contract coverage passed after the fix. The
+  exact manual three-window close sequence has not been rerun after the fix.

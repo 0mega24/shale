@@ -258,6 +258,39 @@ static void test_detach_toplevel_keeps_history_entry(void) {
 	shale_history_remove(b);
 }
 
+static void test_remove_floating_toplevel_purges_history(void) {
+	struct shale_server server;
+	setup_server(&server, 300, 100);
+
+	shale_tree_insert_receptacle(&server);
+	struct shale_node *a = server.mon->desk->root;
+	shale_tree_insert_receptacle(&server);
+	struct shale_node *b = server.mon->desk->focus;
+	shale_tree_insert_receptacle(&server);
+	struct shale_node *c = server.mon->desk->focus;
+	struct shale_toplevel floating = {.node = b};
+	struct shale_floating_entry *entry = calloc(1, sizeof(*entry));
+	entry->toplevel = &floating;
+	wl_list_insert(&server.floating.entries, &entry->link);
+	floating.floating_entry = entry;
+
+	shale_history_add(a);
+	shale_history_add(b);
+	shale_history_add(c);
+
+	CHECK(shale_tree_detach_toplevel(&server, &floating));
+	CHECK(shale_history_last_node(c) == b);
+	shale_tree_remove_floating_toplevel(&server, &floating);
+	CHECK(shale_history_last_node(c) == a);
+
+	struct shale_toplevel close_c = {.node = c};
+	shale_tree_remove_toplevel(&server, &close_c);
+	CHECK(server.mon->desk->focus == a);
+	struct shale_toplevel close_a = {.node = a};
+	shale_tree_remove_toplevel(&server, &close_a);
+	CHECK(server.mon->desk->root == NULL);
+}
+
 static void test_monocle_layout_receptacles(void) {
 	struct shale_server server;
 	setup_server(&server, 200, 100);
@@ -644,6 +677,7 @@ int main(void) {
 	test_remove_uses_focus_history();
 	test_detach_and_reattach_receptacle();
 	test_detach_toplevel_keeps_history_entry();
+	test_remove_floating_toplevel_purges_history();
 	test_monocle_layout_receptacles();
 	test_layout_minimum_size_clamps_split();
 	test_monitor_rect_independence();

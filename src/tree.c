@@ -426,6 +426,22 @@ bool shale_tree_float_toplevel(struct shale_server *server, struct shale_topleve
 	return true;
 }
 
+void shale_tree_remove_floating_toplevel(struct shale_server *server,
+		struct shale_toplevel *toplevel) {
+	if (toplevel == NULL || toplevel->node == NULL) {
+		return;
+	}
+	if (toplevel->floating_entry != NULL) {
+		wl_list_remove(&toplevel->floating_entry->link);
+		free(toplevel->floating_entry);
+		toplevel->floating_entry = NULL;
+	}
+	shale_history_remove(toplevel->node);
+	shale_presel_free(server, toplevel->node);
+	free(toplevel->node);
+	toplevel->node = NULL;
+}
+
 void shale_tree_insert_receptacle(struct shale_server *server) {
 	struct shale_node *n = make_node(server);
 	insert_node_into_tree(server, shale_focused_desktop(server), n);

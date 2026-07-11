@@ -178,12 +178,7 @@ static void unmanage_toplevel(struct shale_toplevel *toplevel) {
 	if (toplevel->scratchpad_entry != NULL) {
 		shale_scratchpad_remove(toplevel);
 	} else if (toplevel->floating_entry != NULL) {
-		wl_list_remove(&toplevel->floating_entry->link);
-		free(toplevel->floating_entry);
-		toplevel->floating_entry = NULL;
-		shale_presel_free(toplevel->server, toplevel->node);
-		free(toplevel->node);
-		toplevel->node = NULL;
+		shale_tree_remove_floating_toplevel(toplevel->server, toplevel);
 	} else {
 		shale_tree_remove_toplevel(toplevel->server, toplevel);
 	}
