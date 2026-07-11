@@ -68,6 +68,8 @@ void shale_focus_toplevel(struct shale_toplevel *toplevel, struct wlr_surface *s
 			shale_history_add(toplevel->node);
 		}
 	} else if (toplevel->floating_entry != NULL) {
+		wl_list_remove(&toplevel->floating_entry->link);
+		wl_list_insert(server->floating.entries.prev, &toplevel->floating_entry->link);
 		struct shale_monitor *m = shale_toplevel_monitor(server, toplevel);
 		if (m != NULL) {
 			server->mon = m;
@@ -81,12 +83,7 @@ void shale_focus_toplevel(struct shale_toplevel *toplevel, struct wlr_surface *s
 	 */
 	shale_scratchpad_blur(server, prev_surface);
 
-	/*
-	 * Every toplevel scene node is a sibling in one flat scene tree, so
-	 * raising a regular tiled window above can put it above a currently
-	 * visible scratchpad window. Reassert scratchpad-on-top afterward.
-	 */
-	shale_scratchpad_keep_on_top(server);
+	shale_scene_restack(server);
 }
 
 struct shale_toplevel *shale_desktop_toplevel_at(struct shale_server *server,

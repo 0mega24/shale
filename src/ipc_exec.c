@@ -91,6 +91,7 @@ static struct ipc_response exec_node(struct shale_server *server,
 			}
 			wlr_xdg_toplevel_set_activated(n->client->xdg_toplevel, true);
 			wlr_scene_node_raise_to_top(&n->client->scene_tree->node);
+			shale_scene_restack(server);
 			emit_node_event(server, EVENT_NODE_ACTIVATE, n);
 			break;
 		}

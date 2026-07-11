@@ -454,6 +454,7 @@ void shale_circulate_leaves(struct shale_desktop *d, enum shale_circulate_dir di
 void shale_apply_layout(struct shale_server *server, struct shale_node *n, struct wlr_box rect);
 void shale_tree_relayout(struct shale_server *server);
 void shale_tree_relayout_monitor(struct shale_server *server, struct shale_monitor *m);
+void shale_scene_restack(struct shale_server *server);
 void shale_tree_insert_toplevel(struct shale_server *server, struct shale_toplevel *toplevel);
 void shale_tree_remove_toplevel(struct shale_server *server, struct shale_toplevel *toplevel);
 void shale_tree_focus_cycle(struct shale_server *server, bool forward);

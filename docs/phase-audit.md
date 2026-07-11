@@ -173,6 +173,14 @@ Implemented and verified this session:
   assigning that floating node to `desktop.focus`. Unit coverage checks the
   geometry-to-monitor helper used by floating focus; manual multi-output
   drag/floating-border smoke is still required for Phase 5 exit evidence.
+- Floating windows now have a central stacking policy instead of relying on
+  incidental focus order. `shale_scene_restack` orders visible tiled windows
+  first, then visible floating windows, preserving `layer=below/normal/above`
+  within each group and leaving scratchpads as the final topmost group.
+  Focus, relayout, state/layer changes, and `node -A` all reassert this
+  policy, so focusing a tiled window cannot accidentally place it above an
+  existing floating window. Automated coverage is the existing full contract
+  suite; visual overlap QA still needs a nested/DRM pass.
 - `pointer_modifier` + `pointer_action1/2/3` (super+drag move/resize),
   matching bspwm's config keys and button numbering exactly (`src/seat.c`,
   `src/config.c`). Not called out in `docs/roadmap.md` under any phase, but

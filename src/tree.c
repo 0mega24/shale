@@ -415,8 +415,9 @@ bool shale_tree_float_toplevel(struct shale_server *server, struct shale_topleve
 
 	struct shale_floating_entry *entry = calloc(1, sizeof(*entry));
 	entry->toplevel = toplevel;
-	wl_list_insert(&server->floating.entries, &entry->link);
+	wl_list_insert(server->floating.entries.prev, &entry->link);
 	toplevel->floating_entry = entry;
+	shale_scene_restack(server);
 	return true;
 }
 
@@ -621,12 +622,64 @@ static void update_borders(struct shale_server *server, struct shale_desktop *d,
 	update_borders(server, d, n->second_child);
 }
 
+static void raise_toplevel(struct shale_toplevel *toplevel) {
+	if (toplevel == NULL || toplevel->scene_tree == NULL) {
+		return;
+	}
+	wlr_scene_node_raise_to_top(&toplevel->scene_tree->node);
+	for (int i = 0; i < 4; i++) {
+		if (toplevel->border[i] != NULL) {
+			wlr_scene_node_raise_to_top(&toplevel->border[i]->node);
+		}
+	}
+}
+
+static void restack_tiled(struct shale_server *server, enum shale_layer layer) {
+	for (struct shale_monitor *m = server->mon_head; m != NULL; m = m->next) {
+		struct shale_desktop *d = m->desk;
+		if (d == NULL) {
+			continue;
+		}
+		for (struct shale_node *n = shale_first_extrema(d->root); n != NULL;
+				n = shale_next_leaf(n, d->root)) {
+			if (n->client != NULL && n->client->scene_tree != NULL &&
+					n->layer == layer && n->state != NODE_FLOATING &&
+					n->client->scene_tree->node.enabled) {
+				raise_toplevel(n->client);
+			}
+		}
+	}
+}
+
+static void restack_floating(struct shale_server *server, enum shale_layer layer) {
+	struct shale_floating_entry *entry;
+	wl_list_for_each(entry, &server->floating.entries, link) {
+		struct shale_toplevel *toplevel = entry->toplevel;
+		if (toplevel->node != NULL && toplevel->scene_tree != NULL &&
+				toplevel->node->layer == layer &&
+				toplevel->scene_tree->node.enabled) {
+			raise_toplevel(toplevel);
+		}
+	}
+}
+
+void shale_scene_restack(struct shale_server *server) {
+	restack_tiled(server, LAYER_BELOW);
+	restack_tiled(server, LAYER_NORMAL);
+	restack_tiled(server, LAYER_ABOVE);
+	restack_floating(server, LAYER_BELOW);
+	restack_floating(server, LAYER_NORMAL);
+	restack_floating(server, LAYER_ABOVE);
+	shale_scratchpad_keep_on_top(server);
+}
+
 void shale_tree_relayout_monitor(struct shale_server *server, struct shale_monitor *m) {
 	if (m == NULL || m->desk == NULL) {
 		return;
 	}
 	struct shale_desktop *d = m->desk;
 	if (d->root == NULL) {
+		shale_scene_restack(server);
 		return;
 	}
 	struct relayout_ctx ctx = {server, d};
@@ -637,9 +690,7 @@ void shale_tree_relayout_monitor(struct shale_server *server, struct shale_monit
 	}
 	update_borders(server, d, d->root);
 	shale_tree_for_each_leaf(d->root, fullscreen_leaf, &ctx);
-	if (d->focus != NULL && d->focus->client != NULL) {
-		wlr_scene_node_raise_to_top(&d->focus->client->scene_tree->node);
-	}
+	shale_scene_restack(server);
 }
 
 void shale_tree_relayout(struct shale_server *server) {
@@ -750,11 +801,7 @@ void shale_tree_set_layer(struct shale_toplevel *toplevel, enum shale_layer laye
 		return;
 	}
 	toplevel->node->layer = layer;
-	if (layer == LAYER_ABOVE) {
-		wlr_scene_node_raise_to_top(&toplevel->scene_tree->node);
-	} else if (layer == LAYER_BELOW) {
-		wlr_scene_node_lower_to_bottom(&toplevel->scene_tree->node);
-	}
+	shale_scene_restack(toplevel->server);
 }
 
 void shale_tree_set_flag(struct shale_toplevel *toplevel, unsigned int bit, bool value) {
