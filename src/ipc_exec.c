@@ -574,57 +574,107 @@ static struct ipc_response exec_monitor(struct shale_server *server,
 	return resp_ok(NULL);
 }
 
-static char *list_desktops(struct shale_server *server) {
+static void append_line(char **buf, size_t *cap, const char *value) {
+	size_t need = strlen(*buf) + strlen(value) + 2;
+	if (need > *cap) {
+		while (need > *cap) {
+			*cap *= 2;
+		}
+		*buf = realloc(*buf, *cap);
+	}
+	strcat(*buf, value);
+	strcat(*buf, "\n");
+}
+
+static char *list_desktops(struct shale_server *server, struct shale_monitor *scope_m,
+		struct shale_desktop *scope_d) {
 	size_t cap = 256;
 	char *buf = calloc(1, cap);
+	if (scope_d != NULL) {
+		append_line(&buf, &cap, scope_d->name[0] != '\0' ? scope_d->name : "0");
+		return buf;
+	}
 	for (struct shale_monitor *m = server->mon_head; m != NULL; m = m->next) {
+		if (scope_m != NULL && m != scope_m) {
+			continue;
+		}
 		for (struct shale_desktop *d = m->desk_head; d != NULL; d = d->next) {
-			const char *name = d->name[0] != '\0' ? d->name : "0";
-			size_t need = strlen(buf) + strlen(name) + 2;
-			if (need > cap) {
-				while (need > cap) {
-					cap *= 2;
-				}
-				buf = realloc(buf, cap);
-			}
-			strcat(buf, name);
-			strcat(buf, "\n");
+			append_line(&buf, &cap, d->name[0] != '\0' ? d->name : "0");
 		}
 	}
 	return buf;
 }
 
-static char *list_monitors(struct shale_server *server) {
+static char *list_monitors(struct shale_server *server, struct shale_monitor *scope_m,
+		struct shale_desktop *scope_d) {
 	size_t cap = 256;
 	char *buf = calloc(1, cap);
+	if (scope_d != NULL) {
+		scope_m = scope_d->monitor;
+	}
 	for (struct shale_monitor *m = server->mon_head; m != NULL; m = m->next) {
-		const char *name = m->name[0] != '\0' ? m->name : "0";
-		size_t need = strlen(buf) + strlen(name) + 2;
-		if (need > cap) {
-			while (need > cap) {
-				cap *= 2;
-			}
-			buf = realloc(buf, cap);
+		if (scope_m != NULL && m != scope_m) {
+			continue;
 		}
-		strcat(buf, name);
-		strcat(buf, "\n");
+		append_line(&buf, &cap, m->name[0] != '\0' ? m->name : "0");
 	}
 	return buf;
+}
+
+static void append_node_ids_from_desktop(char **buf, size_t *cap, struct shale_desktop *desktop) {
+	for (struct shale_node *leaf = shale_first_extrema(desktop->root); leaf != NULL;
+			leaf = shale_next_leaf(leaf, desktop->root)) {
+		char line[32];
+		snprintf(line, sizeof(line), "0x%x", leaf->id);
+		append_line(buf, cap, line);
+	}
+}
+
+static bool node_matches_query_scope(struct shale_server *server, struct shale_node *n,
+		struct shale_monitor *scope_m, struct shale_desktop *scope_d) {
+	if (scope_m == NULL && scope_d == NULL) {
+		return true;
+	}
+	struct shale_desktop *node_d = shale_node_owning_desktop(server, n);
+	if (node_d != NULL) {
+		return (scope_d == NULL || node_d == scope_d) &&
+			(scope_m == NULL || node_d->monitor == scope_m);
+	}
+	if (n->client == NULL || n->client->floating_entry == NULL) {
+		return false;
+	}
+	struct shale_monitor *node_m = shale_toplevel_monitor(server, n->client);
+	if (scope_m != NULL && node_m != scope_m) {
+		return false;
+	}
+	return scope_d == NULL || (node_m != NULL && node_m->desk == scope_d);
 }
 
 static struct ipc_response exec_query(struct shale_server *server,
 		const struct ipc_query_command *cmd) {
-	if (cmd->has_m_sel && !ipc_selector_resolve_monitor(server, &cmd->m_sel)) {
-		return resp_err("no such monitor");
+	struct shale_monitor *scope_m = NULL;
+	struct shale_desktop *scope_d = NULL;
+	if (cmd->has_m_sel) {
+		scope_m = ipc_selector_resolve_monitor_ptr(server, &cmd->m_sel);
+		if (scope_m == NULL) {
+			return resp_err("no such monitor");
+		}
 	}
-	if (cmd->has_d_sel && !ipc_selector_resolve_desktop(server, &cmd->d_sel)) {
-		return resp_err("no such desktop");
+	if (cmd->has_d_sel) {
+		scope_d = ipc_selector_resolve_desktop_ptr(server, &cmd->d_sel);
+		if (scope_d == NULL || (scope_m != NULL && scope_d->monitor != scope_m)) {
+			return resp_err("no such desktop");
+		}
 	}
-	struct shale_desktop *d = shale_focused_desktop(server);
-	struct shale_node *scope_node = d->root;
+	struct shale_desktop *d = scope_d != NULL ? scope_d :
+		(scope_m != NULL ? scope_m->desk : shale_focused_desktop(server));
+	struct shale_node *scope_node = d != NULL ? d->root : NULL;
 	if (cmd->has_n_sel) {
 		scope_node = ipc_selector_resolve_node(server, &cmd->n_sel);
 		if (scope_node == NULL) {
+			return resp_err("no such node");
+		}
+		if (!node_matches_query_scope(server, scope_node, scope_m, scope_d)) {
 			return resp_err("no such node");
 		}
 	}
@@ -633,24 +683,32 @@ static struct ipc_response exec_query(struct shale_server *server,
 		return resp_ok(ipc_json_tree(server, scope_node));
 	}
 	if (cmd->nodes) {
-		char buf[4096] = "";
-		for (struct shale_monitor *m = server->mon_head; m != NULL; m = m->next) {
-			for (struct shale_desktop *desktop = m->desk_head; desktop != NULL; desktop = desktop->next) {
-				for (struct shale_node *leaf = shale_first_extrema(desktop->root); leaf != NULL;
-						leaf = shale_next_leaf(leaf, desktop->root)) {
-					char line[32];
-					snprintf(line, sizeof(line), "0x%x\n", leaf->id);
-					strncat(buf, line, sizeof(buf) - strlen(buf) - 1);
+		size_t cap = 256;
+		char *buf = calloc(1, cap);
+		if (cmd->has_n_sel && scope_node != NULL) {
+			char line[32];
+			snprintf(line, sizeof(line), "0x%x", scope_node->id);
+			append_line(&buf, &cap, line);
+		} else if (scope_d != NULL) {
+			append_node_ids_from_desktop(&buf, &cap, scope_d);
+		} else {
+			for (struct shale_monitor *m = server->mon_head; m != NULL; m = m->next) {
+				if (scope_m != NULL && m != scope_m) {
+					continue;
+				}
+				for (struct shale_desktop *desktop = m->desk_head; desktop != NULL;
+						desktop = desktop->next) {
+					append_node_ids_from_desktop(&buf, &cap, desktop);
 				}
 			}
 		}
-		return resp_ok(strdup(buf));
+		return resp_ok(buf);
 	}
 	if (cmd->desktops) {
-		return resp_ok(list_desktops(server));
+		return resp_ok(list_desktops(server, scope_m, scope_d));
 	}
 	if (cmd->monitors) {
-		return resp_ok(list_monitors(server));
+		return resp_ok(list_monitors(server, scope_m, scope_d));
 	}
 	if (cmd->history) {
 		return resp_ok(ipc_json_history(server));

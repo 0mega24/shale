@@ -82,6 +82,22 @@ out=$("$SHALEC_BIN" query -D)
 [ "$out" = "left
 move
 right" ] || fail "query -D after monitor -s next restore expected left/move/right, got '$out'"
+out=$("$SHALEC_BIN" query -m focused -D)
+[ "$out" = "left
+move" ] || fail "query -m focused -D expected left/move, got '$out'"
+out=$("$SHALEC_BIN" query -m next -D)
+[ "$out" = "right" ] || fail "query -m next -D expected right, got '$out'"
+out=$("$SHALEC_BIN" query -d right -D)
+[ "$out" = "right" ] || fail "query -d right -D expected right, got '$out'"
+out=$("$SHALEC_BIN" query -m focused -M)
+left_mon="$out"
+left_mon_count=$(printf '%s\n' "$left_mon" | grep -c .)
+[ "$left_mon_count" -eq 1 ] || fail "query -m focused -M expected one monitor, got '$left_mon'"
+out=$("$SHALEC_BIN" query -d right -M)
+right_mon="$out"
+right_mon_count=$(printf '%s\n' "$right_mon" | grep -c .)
+[ "$right_mon_count" -eq 1 ] || fail "query -d right -M expected one monitor, got '$right_mon'"
+[ "$left_mon" != "$right_mon" ] || fail "query -d right -M should resolve the other monitor, got '$right_mon'"
 
 SHALE_HEADLESS_APP_ID=MonFollow "$SHALEC_BIN" rule -a MonFollow monitor=next follow=on \
 	|| fail "rule -a MonFollow monitor=next follow=on failed"

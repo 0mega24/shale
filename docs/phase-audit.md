@@ -372,13 +372,8 @@ Implemented and verified this session (round two):
   `follow=`, `sticky=`, `hidden=`, `border=`, `center=`, `opacity=`,
   `corner=`, `blur=`, plus `state=scratch`) through `rule -a` and `rule -l`,
   and removal by index and by `all`.
-- `query` selector-scope combinations: `-m`/`-d`/`-n` only validate the
-  selector against the current single-monitor/single-desktop model (they
-  don't actually narrow `-N`/`-D`/`-M`/`-T` output yet -- confirmed in
-  `exec_query`), so what's real to assert is scope-resolution success/
-  failure and that `-n` combined with a filtered node selector
-  (`focused.window`, `focused.floating` against a tiled window) behaves
-  the same as the equivalent bare `node` selector.
+- `query` selector-scope combinations parse and error-check here; Phase 5
+  now applies `-m`/`-d` scope narrowing to `-N`/`-D`/`-M`/`-T`.
 
 Missing or partial:
 - `wm --load-state` parses but returns "not yet implemented".
@@ -936,6 +931,13 @@ Implemented early:
   `window_gap` changes layout; contract coverage verifies inherited get,
   scoped set, global isolation, desktop-over-monitor precedence, and that
   `xwayland.enabled` is rejected as a scoped key.
+- Query scope narrowing is implemented for the real monitor/desktop graph:
+  `query -m SEL -D` lists only that monitor's desktop ring, `query -d SEL
+  -D` lists that desktop, `query -m/-d -M` resolves to the scoped monitor,
+  `query -m/-d -N` limits listed node IDs to the selected scope, and
+  `query -T` without `-n` dumps the scoped desktop tree. Contract coverage
+  asserts the single-monitor forms and multimonitor narrowing across
+  separate `left`/`right` monitor desktop rings.
 
 Memory baseline on this host, captured with `test/memory_baseline.sh
 --seconds 5` on 2026-07-09:

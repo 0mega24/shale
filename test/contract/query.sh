@@ -24,14 +24,15 @@ esac
 out=$("$SHALEC_BIN" query --effects)
 [ "$out" = "[]" ] || fail "query --effects expected Phase 6 placeholder [], got '$out'"
 
-# Selector-scope combinations: -m/-d/-n only validate the selector against
-# the current single-monitor/single-desktop model (see docs/phase-audit.md),
-# they don't actually narrow -N/-D/-M output yet, so what's real to assert
-# here is that scope resolution succeeds/fails correctly and combines.
-"$SHALEC_BIN" query -m focused -N >/dev/null || fail "query -m focused -N failed"
-"$SHALEC_BIN" query -d focused -D >/dev/null || fail "query -d focused -D failed"
-"$SHALEC_BIN" query -m focused -d focused -D >/dev/null \
-	|| fail "query -m focused -d focused -D (combined scope) failed"
+# Selector-scope combinations narrow output when the selected scope exists.
+out=$("$SHALEC_BIN" query -m focused -D)
+[ "$out" = "Desktop" ] || fail "query -m focused -D expected Desktop, got '$out'"
+out=$("$SHALEC_BIN" query -d focused -D)
+[ "$out" = "Desktop" ] || fail "query -d focused -D expected Desktop, got '$out'"
+out=$("$SHALEC_BIN" query -m focused -d focused -D)
+[ "$out" = "Desktop" ] || fail "query -m focused -d focused -D expected Desktop, got '$out'"
+out=$("$SHALEC_BIN" query -m focused -M)
+[ "$out" = "Monitor" ] || fail "query -m focused -M expected Monitor, got '$out'"
 
 EXPECT_FAIL_CONTAINS="no such monitor"
 expect_fail "query -m <bogus> -N" "$SHALEC_BIN" query -m nosuchmon -N
