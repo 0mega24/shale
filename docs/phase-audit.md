@@ -950,7 +950,6 @@ Missing:
   renderer consumes it.
 - External Xwayland smoke with a real X11 client, including map/configure,
   focus, close, and a rule match.
-- Preselection overlay UI.
 - Three-monitor NVIDIA exit test.
 
 Assumptions to resolve:
