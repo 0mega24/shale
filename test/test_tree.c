@@ -375,6 +375,10 @@ static void test_split_leaf_even_builds_nested_slots(void) {
 	CHECK(leaves[0]->rectangle.height == 300);
 	for (int i = 1; i < 4; i++) {
 		CHECK(leaves[i]->accepts_next_client);
+		CHECK(leaves[i]->queued_fill != NULL);
+		for (int j = 0; j < 4; j++) {
+			CHECK(leaves[i]->queued_border[j] != NULL);
+		}
 		CHECK(leaves[i]->rectangle.x == 200);
 		CHECK(leaves[i]->rectangle.width == 200);
 		CHECK(leaves[i]->rectangle.height == 100);
@@ -391,6 +395,10 @@ static void test_split_leaf_even_builds_nested_slots(void) {
 		CHECK(filled[i].node == leaves[i + 1]);
 		CHECK(leaves[i + 1]->client == &filled[i]);
 		CHECK(!leaves[i + 1]->accepts_next_client);
+		CHECK(leaves[i + 1]->queued_fill == NULL);
+		for (int j = 0; j < 4; j++) {
+			CHECK(leaves[i + 1]->queued_border[j] == NULL);
+		}
 	}
 	count = 0;
 	for (struct shale_node *n = shale_first_extrema(server.mon->desk->root);

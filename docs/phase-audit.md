@@ -750,7 +750,11 @@ Implemented early:
   geometry, and the IPC contract exercises the command through `shalec`.
   Upcoming clients consume queued count-split slots in tree order before
   normal insertion splits another window; explicitly focusing an empty leaf
-  before mapping a new client also marks it for consumption.
+  before mapping a new client also marks it for consumption. Queued empty
+  slots render with the same `presel_feedback_color`,
+  `presel_feedback_fill_alpha`, and border-width styling as visual
+  preselection feedback, and that feedback is destroyed when the slot is
+  consumed.
 - Tiled layout now enforces both pixel and proportional minimum split sizes:
   defaults keep the old `layout.min_window_width=80` and
   `layout.min_window_height=60` floors, and add

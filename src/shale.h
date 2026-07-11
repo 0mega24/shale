@@ -111,6 +111,8 @@ struct shale_node {
 	enum shale_layer layer;
 	unsigned int flags; /* enum shale_node_flag bitmask */
 	bool accepts_next_client;
+	struct wlr_scene_rect *queued_fill;
+	struct wlr_scene_rect *queued_border[4];
 	double opacity;
 	int corner_radius;
 	bool blur;

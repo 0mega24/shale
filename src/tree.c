@@ -325,6 +325,22 @@ static void insert_floating_toplevel_on_desktop(struct shale_server *server,
 	shale_scene_restack(server);
 }
 
+static void destroy_queued_feedback(struct shale_node *n) {
+	if (n == NULL) {
+		return;
+	}
+	if (n->queued_fill != NULL) {
+		wlr_scene_node_destroy(&n->queued_fill->node);
+		n->queued_fill = NULL;
+	}
+	for (int i = 0; i < 4; i++) {
+		if (n->queued_border[i] != NULL) {
+			wlr_scene_node_destroy(&n->queued_border[i]->node);
+			n->queued_border[i] = NULL;
+		}
+	}
+}
+
 struct shale_desktop *shale_node_owning_desktop(struct shale_server *server, struct shale_node *n) {
 	if (n == NULL) {
 		return NULL;
@@ -462,6 +478,7 @@ void shale_tree_insert_toplevel_on_desktop(struct shale_server *server,
 
 	struct shale_node *slot = first_accepting_empty_leaf(d);
 	if (slot != NULL) {
+		destroy_queued_feedback(slot);
 		slot->client = toplevel;
 		slot->accepts_next_client = false;
 		toplevel->node = slot;
@@ -860,11 +877,74 @@ static void fullscreen_leaf(struct shale_node *n, void *data) {
 	wlr_scene_node_raise_to_top(&toplevel->scene_tree->node);
 }
 
+static void update_queued_feedback(struct shale_server *server,
+		struct shale_desktop *d, struct shale_node *n) {
+	if (n == NULL || !n->accepts_next_client || n->client != NULL || server->scene == NULL) {
+		destroy_queued_feedback(n);
+		return;
+	}
+	struct wlr_box r = n->rectangle;
+	int w = r.width > 0 ? r.width : 1;
+	int h = r.height > 0 ? r.height : 1;
+
+	float outline_color[4];
+	shale_config_get_color_for_desktop(server, d, "presel_feedback_color", outline_color);
+	double fill_alpha = shale_config_get_double_for_desktop(server, d,
+		"presel_feedback_fill_alpha", 0.35);
+	float fill_color[4] = {
+		outline_color[0] * (float)fill_alpha,
+		outline_color[1] * (float)fill_alpha,
+		outline_color[2] * (float)fill_alpha,
+		(float)fill_alpha,
+	};
+
+	int bw = shale_config_get_int_for_desktop(server, d, "border_width", BORDER_WIDTH);
+	if (bw <= 0) {
+		bw = BORDER_WIDTH;
+	}
+	if (bw * 2 > w) {
+		bw = w / 2 > 0 ? w / 2 : 1;
+	}
+	if (bw * 2 > h) {
+		bw = h / 2 > 0 ? h / 2 : bw;
+	}
+
+	if (n->queued_fill == NULL) {
+		n->queued_fill = wlr_scene_rect_create(&server->scene->tree, 0, 0, fill_color);
+		for (int i = 0; i < 4; i++) {
+			n->queued_border[i] = wlr_scene_rect_create(&server->scene->tree, 0, 0, outline_color);
+		}
+	}
+
+	wlr_scene_rect_set_color(n->queued_fill, fill_color);
+	wlr_scene_rect_set_size(n->queued_fill, w, h);
+	wlr_scene_node_set_position(&n->queued_fill->node, r.x, r.y);
+	wlr_scene_node_raise_to_top(&n->queued_fill->node);
+
+	int side_h = h - bw * 2 > 0 ? h - bw * 2 : 1;
+	wlr_scene_rect_set_color(n->queued_border[0], outline_color);
+	wlr_scene_rect_set_size(n->queued_border[0], w, bw);
+	wlr_scene_node_set_position(&n->queued_border[0]->node, r.x, r.y);
+	wlr_scene_rect_set_color(n->queued_border[1], outline_color);
+	wlr_scene_rect_set_size(n->queued_border[1], w, bw);
+	wlr_scene_node_set_position(&n->queued_border[1]->node, r.x, r.y + h - bw);
+	wlr_scene_rect_set_color(n->queued_border[2], outline_color);
+	wlr_scene_rect_set_size(n->queued_border[2], bw, side_h);
+	wlr_scene_node_set_position(&n->queued_border[2]->node, r.x, r.y + bw);
+	wlr_scene_rect_set_color(n->queued_border[3], outline_color);
+	wlr_scene_rect_set_size(n->queued_border[3], bw, side_h);
+	wlr_scene_node_set_position(&n->queued_border[3]->node, r.x + w - bw, r.y + bw);
+	for (int i = 0; i < 4; i++) {
+		wlr_scene_node_raise_to_top(&n->queued_border[i]->node);
+	}
+}
+
 static void update_borders(struct shale_server *server, struct shale_desktop *d, struct shale_node *n) {
 	if (n == NULL) {
 		return;
 	}
 	if (shale_is_leaf(n)) {
+		update_queued_feedback(server, d, n);
 		if (n->client != NULL) {
 			shale_border_update(n->client, n == d->focus);
 		}
