@@ -697,6 +697,12 @@ Implemented early:
   rectangle to the center of the destination desktop's monitor rectangle;
   contract coverage maps a real `app_id=CenterProbe` client with
   `state=floating center=on` and verifies the rectangle is centered.
+  `opacity=<0.0-1.0>`, `corner=<PX>`, and `blur=<on|off>` are now parsed
+  at map time into per-node effect override metadata (`node.effects` in
+  `query -T`) so Phase 6's renderer has stable window-scoped state to
+  consume. Values are inert visually until Phase 6; contract coverage maps
+  a real `app_id=EffectProbe` client and verifies the effective opacity,
+  corner radius, and blur metadata in `query -T -n focused`.
   `desktop=<SEL>` routes the mapped node to the
   selected desktop before focus is assigned, with selector support for
   names plus `focused`/`next`/`prev`; contract coverage maps a real
@@ -911,9 +917,9 @@ Missing:
   output-destroy policy, including replug behavior after the logical monitor
   was removed.
 - `wlr-output-management`.
-- Rule option application beyond `state=scratch`/`state=floating`/
-  `state=fullscreen`, `layer=`, flags, routing, follow, `border=`, and
-  `center=` placement (effects metadata).
+- Visual rendering of per-window effect overrides (`opacity=`, `corner=`,
+  and `blur=`); Phase 5 now stores and reports the metadata, but Phase 6's
+  renderer consumes it.
 - Xwayland surface management (map/configure/focus/close X11 windows through
   the same tree/rule path as xdg-shell).
 - Preselection overlay UI.

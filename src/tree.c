@@ -208,6 +208,7 @@ static struct shale_node *make_node(struct shale_server *server) {
 	n->split_type = TYPE_VERTICAL;
 	n->id = ++server->next_node_id;
 	n->layer = LAYER_NORMAL;
+	n->opacity = 1.0;
 	return n;
 }
 

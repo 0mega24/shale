@@ -108,6 +108,9 @@ struct shale_node {
 	enum shale_node_state state;
 	enum shale_layer layer;
 	unsigned int flags; /* enum shale_node_flag bitmask */
+	double opacity;
+	int corner_radius;
+	bool blur;
 	/* tiled geometry remembered while floating/fullscreen, and vice versa */
 	struct wlr_box saved_geometry;
 };

@@ -1,4 +1,5 @@
 #include <assert.h>
+#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <wlr/types/wlr_compositor.h>
@@ -55,6 +56,35 @@ static void apply_rule_center(struct shale_toplevel *toplevel,
 	toplevel->node->rectangle = box;
 	wlr_scene_node_set_position(&toplevel->scene_tree->node, box.x, box.y);
 	shale_border_update(toplevel, false);
+}
+
+static void apply_rule_effects(struct shale_toplevel *toplevel) {
+	struct shale_node *n = toplevel->node;
+	if (n == NULL) {
+		return;
+	}
+
+	char value[64];
+	if (shale_rule_match_option(toplevel->server, toplevel->xdg_toplevel,
+			"opacity", value, sizeof(value))) {
+		double opacity = 1.0;
+		if (sscanf(value, "%lf", &opacity) == 1) {
+			if (opacity < 0.0) opacity = 0.0;
+			if (opacity > 1.0) opacity = 1.0;
+			n->opacity = opacity;
+		}
+	}
+	if (shale_rule_match_option(toplevel->server, toplevel->xdg_toplevel,
+			"corner", value, sizeof(value))) {
+		int radius = 0;
+		if (sscanf(value, "%d", &radius) == 1) {
+			n->corner_radius = radius < 0 ? 0 : radius;
+		}
+	}
+	bool blur;
+	if (rule_bool(toplevel->server, toplevel->xdg_toplevel, "blur", &blur)) {
+		n->blur = blur;
+	}
 }
 
 static struct shale_desktop *rule_desktop(struct shale_server *server, const char *value) {
@@ -157,6 +187,7 @@ static void xdg_toplevel_map(struct wl_listener *listener, void *data) {
 	apply_rule_flag(toplevel, "urgent", NODE_FLAG_URGENT);
 	apply_rule_flag(toplevel, "hidden", NODE_FLAG_HIDDEN);
 	apply_rule_border(toplevel);
+	apply_rule_effects(toplevel);
 	struct shale_desktop *owner = shale_node_owning_desktop(toplevel->server, toplevel->node);
 	if (!allow_focus && follow && owner != NULL) {
 		shale_desktop_focus(toplevel->server, owner);

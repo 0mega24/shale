@@ -186,6 +186,23 @@ if [ -x "${HEADLESS_CLIENT_BIN:-}" ]; then
 fi
 "$SHALEC_BIN" rule -r all || fail "rule -r all after center application failed"
 
+"$SHALEC_BIN" rule -a EffectProbe opacity=0.8 corner=6 blur=on || fail "rule -a EffectProbe effects failed"
+if [ -x "${HEADLESS_CLIENT_BIN:-}" ]; then
+	base_nodes=$(node_count)
+	SHALE_HEADLESS_APP_ID=EffectProbe "$HEADLESS_CLIENT_BIN" >"$CLIENT_LOG" 2>&1 &
+	CLIENT_PID=$!
+	wait_for_mapped_client "$CLIENT_LOG"
+	wait_for_node_count $((base_nodes + 1))
+	out=$("$SHALEC_BIN" query -T -n focused)
+	case "$out" in
+		*'"effects":{"opacity":0.8000,"corner":6,"blur":true}'*'"app_id":"EffectProbe"'*) ;;
+		*) fail "effect rule should set opacity/corner/blur metadata, got '$out'" ;;
+	esac
+	stop_rule_client
+	wait_for_node_count "$base_nodes"
+fi
+"$SHALEC_BIN" rule -r all || fail "rule -r all after effect metadata application failed"
+
 "$SHALEC_BIN" monitor -a routed || fail "monitor -a routed for desktop rule failed"
 "$SHALEC_BIN" rule -a DeskProbe desktop=routed || fail "rule -a DeskProbe desktop=routed failed"
 if [ -x "${HEADLESS_CLIENT_BIN:-}" ]; then
