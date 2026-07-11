@@ -217,8 +217,8 @@ Phase 4 real TTY daily-drive findings:
 Phase 5 real multi-monitor findings:
 - Physical monitor unplug: **implementation bug, user-reported**. Unplugging
   a monitor left its windows/desktops on an output-less logical monitor,
-  making them unreachable in normal use. Fixed in code by migrating the
-  disconnected monitor's desktops onto a surviving monitor during
-  `output_destroy`; automated unit coverage verifies focused and background
-  unplug graph behavior. Real physical unplug/replug smoke has not been
-  rerun after the fix.
+  making them unreachable in normal use. Fixed in code by merging the
+  disconnected monitor's active desktop tree into the surviving monitor's
+  active desktop during `output_destroy`; automated unit coverage verifies
+  focused and background unplug graph behavior. Real physical unplug/replug
+  smoke has not been rerun after the fix.

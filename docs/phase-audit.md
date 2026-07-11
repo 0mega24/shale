@@ -818,11 +818,13 @@ Implemented early:
   place with only `monitor->output` cleared. Windows on that monitor were
   therefore still logically present but rendered against a dead output, so
   they could not be reached normally. `output_destroy` now calls
-  `shale_monitor_unbind_output`: if another monitor survives, every desktop
-  from the disconnected monitor is appended to the fallback monitor's ring,
-  the dead logical monitor is removed from `query -M`, and if the unplugged
-  monitor was focused its active desktop becomes focused on the fallback
-  monitor. If no other monitor exists, the old output-less bootstrap behavior
+  `shale_monitor_unbind_output`: if another monitor survives, the
+  disconnected monitor's active desktop tree is merged into the fallback
+  monitor's active desktop so one-window-per-monitor sessions remain visible
+  as one tiled desktop after unplug. Any non-active desktops from the
+  disconnected monitor are appended to the fallback monitor's ring, and the
+  dead logical monitor is removed from `query -M`. If no other monitor
+  exists, the old output-less bootstrap behavior
   remains because there is nowhere to migrate windows. Unit coverage in
   `test/test_tree.c` verifies both focused and background monitor unplug
   graph transitions. Real physical unplug/replug smoke still needs to be

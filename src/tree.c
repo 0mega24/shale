@@ -447,6 +447,35 @@ bool shale_tree_insert_void(struct shale_server *server, struct shale_node *targ
 	return true;
 }
 
+void shale_tree_merge_desktops(struct shale_server *server, struct shale_desktop *dest,
+		struct shale_desktop *src) {
+	if (dest == NULL || src == NULL || src->root == NULL) {
+		return;
+	}
+	if (dest->root == NULL) {
+		dest->root = src->root;
+		dest->focus = src->focus;
+		src->root = NULL;
+		src->focus = NULL;
+		shale_tree_relayout_monitor(server, dest->monitor);
+		return;
+	}
+
+	struct shale_node *c = make_node(server);
+	c->split_type = dest->root->rectangle.width >= dest->root->rectangle.height ?
+		TYPE_VERTICAL : TYPE_HORIZONTAL;
+	c->split_ratio = 0.5;
+	c->first_child = dest->root;
+	c->second_child = src->root;
+	c->first_child->parent = c;
+	c->second_child->parent = c;
+	dest->root = c;
+	dest->focus = src->focus != NULL ? src->focus : shale_first_extrema(src->root);
+	src->root = NULL;
+	src->focus = NULL;
+	shale_tree_relayout_monitor(server, dest->monitor);
+}
+
 bool shale_tree_reattach_toplevel(struct shale_server *server, struct shale_toplevel *toplevel) {
 	struct shale_node *n = toplevel->node;
 	if (n == NULL) {

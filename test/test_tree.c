@@ -421,7 +421,13 @@ static void test_unplug_focused_monitor_merges_desktops(void) {
 	struct shale_monitor *b = shale_monitor_bind_output(&server, &out_b, "B",
 		(struct wlr_box){300, 0, 300, 200});
 	struct shale_desktop *a_desk = a->desk;
-	struct shale_desktop *b_desk = b->desk;
+
+	server.mon = a;
+	shale_tree_insert_receptacle(&server);
+	struct shale_node *a_leaf = a_desk->root;
+	server.mon = b;
+	shale_tree_insert_receptacle(&server);
+	struct shale_node *b_leaf = b->desk->root;
 
 	server.mon = b;
 	shale_monitor_unbind_output(&server, b);
@@ -429,13 +435,14 @@ static void test_unplug_focused_monitor_merges_desktops(void) {
 	CHECK(server.mon == a);
 	CHECK(server.mon_head == a && server.mon_tail == a);
 	CHECK(a->prev == NULL && a->next == NULL);
-	CHECK(a->desk == b_desk);
 	CHECK(a->desk_head == a_desk);
-	CHECK(a->desk_tail == b_desk);
+	CHECK(a->desk_tail == a_desk);
 	CHECK(a_desk->monitor == a);
-	CHECK(b_desk->monitor == a);
-	CHECK(a_desk->next == b_desk);
-	CHECK(b_desk->prev == a_desk);
+	CHECK(a_desk->root != NULL);
+	CHECK(a_leaf->parent != NULL);
+	CHECK(b_leaf->parent != NULL);
+	CHECK(shale_node_owning_desktop(&server, a_leaf) == a_desk);
+	CHECK(shale_node_owning_desktop(&server, b_leaf) == a_desk);
 }
 
 static void test_unplug_background_monitor_keeps_focus(void) {
@@ -449,7 +456,13 @@ static void test_unplug_background_monitor_keeps_focus(void) {
 	struct shale_monitor *b = shale_monitor_bind_output(&server, &out_b, "B",
 		(struct wlr_box){300, 0, 300, 200});
 	struct shale_desktop *a_desk = a->desk;
-	struct shale_desktop *b_desk = b->desk;
+
+	server.mon = a;
+	shale_tree_insert_receptacle(&server);
+	struct shale_node *a_leaf = a_desk->root;
+	server.mon = b;
+	shale_tree_insert_receptacle(&server);
+	struct shale_node *b_leaf = b->desk->root;
 
 	server.mon = a;
 	shale_monitor_unbind_output(&server, b);
@@ -457,10 +470,11 @@ static void test_unplug_background_monitor_keeps_focus(void) {
 	CHECK(server.mon == a);
 	CHECK(a->desk == a_desk);
 	CHECK(a->desk_head == a_desk);
-	CHECK(a->desk_tail == b_desk);
-	CHECK(b_desk->monitor == a);
-	CHECK(a_desk->next == b_desk);
-	CHECK(b_desk->prev == a_desk);
+	CHECK(a->desk_tail == a_desk);
+	CHECK(a_leaf->parent != NULL);
+	CHECK(b_leaf->parent != NULL);
+	CHECK(shale_node_owning_desktop(&server, a_leaf) == a_desk);
+	CHECK(shale_node_owning_desktop(&server, b_leaf) == a_desk);
 }
 
 static void test_floating_toplevel_monitor_uses_geometry(void) {

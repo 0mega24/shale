@@ -315,6 +315,24 @@ static void unlink_monitor(struct shale_server *server, struct shale_monitor *m)
 	m->next = NULL;
 }
 
+static void unlink_desktop(struct shale_monitor *m, struct shale_desktop *d) {
+	if (d->prev != NULL) {
+		d->prev->next = d->next;
+	} else {
+		m->desk_head = d->next;
+	}
+	if (d->next != NULL) {
+		d->next->prev = d->prev;
+	} else {
+		m->desk_tail = d->prev;
+	}
+	if (m->desk == d) {
+		m->desk = d->prev != NULL ? d->prev : d->next;
+	}
+	d->prev = NULL;
+	d->next = NULL;
+}
+
 void shale_monitor_unbind_output(struct shale_server *server, struct shale_monitor *m) {
 	if (m == NULL) {
 		return;
@@ -327,9 +345,19 @@ void shale_monitor_unbind_output(struct shale_server *server, struct shale_monit
 		return;
 	}
 
-	bool was_focused = server->mon == m;
 	struct shale_desktop *moved_focus = m->desk;
-	struct shale_desktop *old_dest_focus = dest->desk;
+	if (moved_focus != NULL && dest->desk != NULL) {
+		unlink_desktop(m, moved_focus);
+		shale_tree_merge_desktops(server, dest->desk, moved_focus);
+		free(moved_focus);
+	} else if (moved_focus != NULL && dest->desk == NULL) {
+		unlink_desktop(m, moved_focus);
+		dest->desk = moved_focus;
+		dest->desk_head = moved_focus;
+		dest->desk_tail = moved_focus;
+		moved_focus->monitor = dest;
+		set_desktop_visible(moved_focus, true);
+	}
 
 	for (struct shale_desktop *d = m->desk_head; d != NULL; d = d->next) {
 		d->monitor = dest;
@@ -351,15 +379,11 @@ void shale_monitor_unbind_output(struct shale_server *server, struct shale_monit
 		dest->desk = m->desk_head;
 	}
 
-	if (was_focused && moved_focus != NULL) {
-		if (old_dest_focus != NULL) {
-			set_desktop_visible(old_dest_focus, false);
-		}
-		dest->desk = moved_focus;
+	if (server->mon == m) {
+		server->mon = dest;
+	}
+	if (dest->desk != NULL) {
 		set_desktop_visible(dest->desk, true);
-		server->mon = dest;
-	} else if (server->mon == m) {
-		server->mon = dest;
 	}
 
 	unlink_monitor(server, m);
