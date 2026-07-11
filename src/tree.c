@@ -330,8 +330,8 @@ static void insert_node_into_tree(struct shale_server *server, struct shale_desk
 	shale_tree_relayout_monitor(server, d->monitor);
 }
 
-void shale_tree_insert_toplevel(struct shale_server *server, struct shale_toplevel *toplevel) {
-	struct shale_desktop *d = shale_focused_desktop(server);
+void shale_tree_insert_toplevel_on_desktop(struct shale_server *server,
+		struct shale_toplevel *toplevel, struct shale_desktop *d) {
 	struct shale_node *f = d->focus;
 
 	if (f != NULL && f->presel != NULL && f->presel->receptacle != NULL) {
@@ -349,7 +349,12 @@ void shale_tree_insert_toplevel(struct shale_server *server, struct shale_toplev
 	struct shale_node *n = make_node(server);
 	n->client = toplevel;
 	toplevel->node = n;
-	insert_node_into_tree(server, shale_focused_desktop(server), n);
+	insert_node_into_tree(server, d, n);
+}
+
+void shale_tree_insert_toplevel(struct shale_server *server, struct shale_toplevel *toplevel) {
+	shale_tree_insert_toplevel_on_desktop(server, toplevel,
+		shale_focused_desktop(server));
 }
 
 void shale_tree_remove_toplevel(struct shale_server *server, struct shale_toplevel *toplevel) {

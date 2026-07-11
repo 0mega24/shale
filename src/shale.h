@@ -457,6 +457,8 @@ void shale_tree_relayout(struct shale_server *server);
 void shale_tree_relayout_monitor(struct shale_server *server, struct shale_monitor *m);
 void shale_scene_restack(struct shale_server *server);
 void shale_tree_insert_toplevel(struct shale_server *server, struct shale_toplevel *toplevel);
+void shale_tree_insert_toplevel_on_desktop(struct shale_server *server,
+	struct shale_toplevel *toplevel, struct shale_desktop *d);
 void shale_tree_remove_toplevel(struct shale_server *server, struct shale_toplevel *toplevel);
 void shale_tree_focus_cycle(struct shale_server *server, bool forward);
 void shale_tree_rotate(struct shale_server *server, int deg);

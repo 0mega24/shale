@@ -165,6 +165,62 @@ esac
 "$SHALEC_BIN" rule -r all || fail "rule -r all after monitor rule failed"
 "$SHALEC_BIN" monitor -f prev || fail "monitor -f prev after monitor rule cleanup failed"
 
+SHALE_HEADLESS_APP_ID=PreselKeep "$HEADLESS_CLIENT_BIN" >"$CLIENT_LOG" 2>&1 &
+CLIENT_PID=$!
+i=0
+while ! grep -q mapped "$CLIENT_LOG" 2>/dev/null; do
+	i=$((i + 1))
+	if [ "$i" -gt 50 ]; then
+		fail "presel-keep headless_client never reported mapped"
+		cat "$CLIENT_LOG" >&2
+		break
+	fi
+	sleep 0.1
+done
+"$SHALEC_BIN" node -p east || fail "node -p east before desktop rule route failed"
+out=$("$SHALEC_BIN" query -T)
+case "$out" in
+	*'"client":null'*) ;;
+	*) fail "left desktop should have a presel placeholder before routed map, got '$out'" ;;
+esac
+
+"$SHALEC_BIN" rule -a PreselRoute desktop=right || fail "rule -a PreselRoute desktop=right failed"
+SHALE_HEADLESS_APP_ID=PreselRoute "$HEADLESS_CLIENT_BIN" >"$CLIENT_LOG2" 2>&1 &
+CLIENT_PID2=$!
+i=0
+while ! grep -q mapped "$CLIENT_LOG2" 2>/dev/null; do
+	i=$((i + 1))
+	if [ "$i" -gt 50 ]; then
+		fail "presel-route headless_client never reported mapped"
+		cat "$CLIENT_LOG2" >&2
+		break
+	fi
+	sleep 0.1
+done
+out=$("$SHALEC_BIN" query -T)
+case "$out" in
+	*'"app_id":"PreselRoute"'*) fail "desktop=right rule should keep PreselRoute off source monitor, got '$out'" ;;
+	*) ;;
+esac
+case "$out" in
+	*'"client":null'*) ;;
+	*) fail "source presel placeholder should survive desktop=right routed map, got '$out'" ;;
+esac
+"$SHALEC_BIN" monitor -f next || fail "monitor -f next after presel route failed"
+out=$("$SHALEC_BIN" query -T)
+case "$out" in
+	*'"app_id":"PreselRoute"'*) ;;
+	*) fail "desktop=right rule should place PreselRoute on right desktop, got '$out'" ;;
+esac
+kill "$CLIENT_PID" 2>/dev/null
+kill "$CLIENT_PID2" 2>/dev/null
+wait "$CLIENT_PID" 2>/dev/null || true
+wait "$CLIENT_PID2" 2>/dev/null || true
+CLIENT_PID=""
+CLIENT_PID2=""
+"$SHALEC_BIN" rule -r all || fail "rule -r all after presel route rule failed"
+"$SHALEC_BIN" monitor -f prev || fail "monitor -f prev after presel route cleanup failed"
+
 "$HEADLESS_CLIENT_BIN" >"$CLIENT_LOG" 2>&1 &
 CLIENT_PID=$!
 

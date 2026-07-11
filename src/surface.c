@@ -89,32 +89,32 @@ static void xdg_toplevel_map(struct wl_listener *listener, void *data) {
 	}
 
 	struct shale_desktop *mapped_from = shale_focused_desktop(toplevel->server);
+	struct shale_desktop *dest = mapped_from;
 	bool allow_focus = true;
 	bool follow = false;
 	rule_bool(toplevel->server, toplevel->xdg_toplevel, "follow", &follow);
-	shale_tree_insert_toplevel(toplevel->server, toplevel);
 	char monitor[128];
 	if (shale_rule_match_option(toplevel->server, toplevel->xdg_toplevel,
 			"monitor", monitor, sizeof(monitor))) {
 		struct shale_monitor *dest_m = rule_monitor(toplevel->server, monitor);
 		if (dest_m != NULL && dest_m->desk != NULL) {
-			if (dest_m->desk != mapped_from) {
-				allow_focus = false;
-			}
-			shale_tree_move_toplevel_to_desktop(toplevel->server, toplevel, dest_m->desk);
+			dest = dest_m->desk;
 		}
 	}
 	char desktop[128];
 	if (shale_rule_match_option(toplevel->server, toplevel->xdg_toplevel,
 			"desktop", desktop, sizeof(desktop))) {
-		struct shale_desktop *dest = rule_desktop(toplevel->server, desktop);
-		if (dest != NULL) {
-			if (dest != mapped_from) {
-				allow_focus = false;
-			}
-			shale_tree_move_toplevel_to_desktop(toplevel->server, toplevel, dest);
+		struct shale_desktop *rule_dest = rule_desktop(toplevel->server, desktop);
+		if (rule_dest != NULL) {
+			dest = rule_dest;
 		}
 	}
+	if (dest != mapped_from) {
+		allow_focus = false;
+	}
+	shale_tree_insert_toplevel_on_desktop(toplevel->server, toplevel, dest);
+	bool visible = dest->monitor != NULL && dest->monitor->desk == dest;
+	wlr_scene_node_set_enabled(&toplevel->scene_tree->node, visible);
 	if (shale_rule_match_state(toplevel->server, toplevel->xdg_toplevel, "floating")) {
 		shale_tree_float_toplevel(toplevel->server, toplevel);
 	} else if (shale_rule_match_state(toplevel->server, toplevel->xdg_toplevel, "fullscreen")) {

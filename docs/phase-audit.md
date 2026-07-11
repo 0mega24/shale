@@ -696,7 +696,13 @@ Implemented early:
   `monitor=` routing and then focuses the new window; contract coverage
   maps a real `app_id=FollowProbe` through `desktop=routed-follow
   follow=on`, and multimonitor coverage maps `app_id=MonFollow` through
-  `monitor=next follow=on`. A matching `state=scratch` rule routes the
+  `monitor=next follow=on`. Routed windows are inserted directly into the
+  rule-selected desktop instead of being inserted into the source desktop
+  and moved afterward, so source-desktop live presel/receptacle state is
+  not consumed by a window that never belongs there; multimonitor contract
+  coverage maps `app_id=PreselRoute` through `desktop=right` while a source
+  presel is active and verifies the source placeholder survives. A matching
+  `state=scratch` rule routes the
   toplevel to Shale's scratchpad list instead of the BSP tree. The old
   hardcoded `app_id == shale-scratch` capture path has been removed, so
   scratchpad capture is now declarative via `rule -a CLASS state=scratch`.
