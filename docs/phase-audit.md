@@ -150,7 +150,9 @@ Implemented and verified this session:
   floating list, purges focus history, frees presel state, and only then
   frees the node. Regression coverage in
   `test_remove_floating_toplevel_purges_history` closes the floating node
-  before the remaining tiled nodes.
+  before the remaining tiled nodes, and `test/contract_floating_close.sh`
+  now maps three real xdg-shell clients, floats one, then closes all three
+  cooperatively through `node -c`.
 
 Implemented and verified this session:
 - **Implementation bug found and fixed**: pointer clicks on empty output

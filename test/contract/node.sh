@@ -268,14 +268,25 @@ if [ -x "${HEADLESS_CLIENT_BIN:-}" ]; then
 		# above even though the swap can reassign which client backs which
 		# id; targeting id_a by name keeps this deterministic regardless.
 		"$SHALEC_BIN" node -f "$id_a" || fail "node -f $id_a (pick a target for close) failed"
-		"$SHALEC_BIN" node -c || fail "node -c (close, headless_client ignores the protocol event) failed"
-
-		"$SHALEC_BIN" node -k || fail "node -k (kill, sends SIGKILL to the client pid) failed"
+		"$SHALEC_BIN" node -c || fail "node -c (close cooperative headless_client) failed"
 		i=0
-		while kill -0 "$CLIENT_PID" 2>/dev/null && kill -0 "$CLIENT_PID2" 2>/dev/null; do
+		while [ "$(window_ids_of "$("$SHALEC_BIN" query -T)" | grep -c '^0x')" -ne "$((before_count - 1))" ]; do
 			i=$((i + 1))
 			if [ "$i" -gt 50 ]; then
-				fail "node -k never terminated either headless_client process"
+				out=$("$SHALEC_BIN" query -T)
+				after_close=$(printf '%s\n' "$(window_ids_of "$out")" | grep -c '^0x')
+				fail "node -c expected windowed-leaf count to drop from $before_count to $((before_count - 1)), got $after_close"
+				break
+			fi
+			sleep 0.1
+		done
+
+		"$SHALEC_BIN" node newest.window -k || fail "node -k (kill, sends SIGKILL to the client pid) failed"
+		i=0
+		while kill -0 "$CLIENT_PID" 2>/dev/null || kill -0 "$CLIENT_PID2" 2>/dev/null; do
+			i=$((i + 1))
+			if [ "$i" -gt 50 ]; then
+				fail "node -c/node -k never terminated both headless_client processes"
 				break
 			fi
 			sleep 0.1
@@ -291,8 +302,8 @@ if [ -x "${HEADLESS_CLIENT_BIN:-}" ]; then
 		fi
 		out=$("$SHALEC_BIN" query -T)
 		after_count=$(printf '%s\n' "$(window_ids_of "$out")" | grep -c '^0x')
-		[ "$after_count" -eq "$((before_count - 1))" ] \
-			|| fail "node -k expected windowed-leaf count to drop from $before_count to $((before_count - 1)), got $after_count"
+		[ "$after_count" -eq 0 ] \
+			|| fail "node -c/node -k expected no windowed leaves, got $after_count"
 	fi
 
 	kill "$CLIENT_PID" 2>/dev/null

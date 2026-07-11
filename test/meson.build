@@ -85,6 +85,18 @@ if wayland_client.found()
     },
     timeout: 60,
   )
+
+  contract_floating_close_test = find_program('contract_floating_close.sh')
+  test(
+    'contract_floating_close',
+    contract_floating_close_test,
+    env: {
+      'SHALE_BIN': shale_exe.full_path(),
+      'SHALEC_BIN': shalec_exe.full_path(),
+      'HEADLESS_CLIENT_BIN': headless_client_exe.full_path(),
+    },
+    timeout: 60,
+  )
 endif
 
 if xcb.found()

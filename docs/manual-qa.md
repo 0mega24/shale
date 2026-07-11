@@ -230,8 +230,10 @@ Phase 5 floating lifecycle findings:
   Opening three windows, setting one floating, then closing all windows could
   crash because floating node destruction left a stale focus-history entry.
   Fixed in code by purging focus history before freeing a floating node;
-  automated tree and headless contract coverage passed after the fix. The
-  exact manual three-window close sequence has not been rerun after the fix.
+  automated tree coverage and `test/contract_floating_close.sh` passed after
+  the fix. The contract maps three real xdg-shell clients, floats one, and
+  closes all three cooperatively through `node -c`; the exact manual desktop
+  three-window close sequence has not been rerun after the fix.
 
 Phase 5 output-management findings:
 - `wlr-output-management`: **implemented, unverified**. Shale now advertises

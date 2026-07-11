@@ -15,13 +15,14 @@
 /*
  * The smallest possible mapped xdg-shell client: exists purely so the
  * Layer 2 contract test (docs/testing.md) has a real window for `shalec
- * node ...` to operate on. Runs until killed by the test script.
+ * node ...` to operate on. Runs until killed or sent xdg_toplevel.close.
  */
 
 static struct wl_compositor *compositor;
 static struct xdg_wm_base *wm_base;
 static struct wl_shm *shm;
 static bool configured;
+static bool running = true;
 
 static void registry_global_remove(void *data, struct wl_registry *registry, uint32_t name) {
 	(void)data;
@@ -37,6 +38,26 @@ static void xdg_surface_handle_configure(void *data, struct xdg_surface *xdg_sur
 
 static const struct xdg_surface_listener xdg_surface_listener = {
 	.configure = xdg_surface_handle_configure,
+};
+
+static void xdg_toplevel_handle_configure(void *data, struct xdg_toplevel *xdg_toplevel,
+		int32_t width, int32_t height, struct wl_array *states) {
+	(void)data;
+	(void)xdg_toplevel;
+	(void)width;
+	(void)height;
+	(void)states;
+}
+
+static void xdg_toplevel_handle_close(void *data, struct xdg_toplevel *xdg_toplevel) {
+	(void)data;
+	(void)xdg_toplevel;
+	running = false;
+}
+
+static const struct xdg_toplevel_listener xdg_toplevel_listener = {
+	.configure = xdg_toplevel_handle_configure,
+	.close = xdg_toplevel_handle_close,
 };
 
 static void wm_base_ping(void *data, struct xdg_wm_base *wm_base, uint32_t serial) {
@@ -102,6 +123,7 @@ int main(void) {
 	struct xdg_surface *xdg_surface = xdg_wm_base_get_xdg_surface(wm_base, surface);
 	xdg_surface_add_listener(xdg_surface, &xdg_surface_listener, NULL);
 	struct xdg_toplevel *toplevel = xdg_surface_get_toplevel(xdg_surface);
+	xdg_toplevel_add_listener(toplevel, &xdg_toplevel_listener, NULL);
 	const char *title = getenv("SHALE_HEADLESS_TITLE");
 	const char *app_id = getenv("SHALE_HEADLESS_APP_ID");
 	xdg_toplevel_set_title(toplevel, title != NULL ? title : "shale-contract-test");
@@ -123,7 +145,15 @@ int main(void) {
 	printf("mapped\n");
 	fflush(stdout);
 
-	while (wl_display_dispatch(display) != -1) {
+	while (running && wl_display_dispatch(display) != -1) {
 	}
+	wl_surface_attach(surface, NULL, 0, 0);
+	wl_surface_commit(surface);
+	wl_display_roundtrip(display);
+	xdg_toplevel_destroy(toplevel);
+	xdg_surface_destroy(xdg_surface);
+	wl_surface_destroy(surface);
+	wl_buffer_destroy(buffer);
+	wl_display_disconnect(display);
 	return 0;
 }
