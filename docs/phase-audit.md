@@ -679,6 +679,9 @@ Implemented early:
   `marked`, `urgent`, and `hidden` are applied from `on|off` rule values
   through the same helper as `node -g`; contract coverage maps a real
   `app_id=FlagProbe` client and verifies `locked` plus `marked` in
+  `query -T -n focused`. `border=off|on` is applied at map time as a
+  `borderless` node flag consumed by the border renderer; contract coverage
+  maps a real `app_id=BorderProbe` client and verifies the flag in
   `query -T -n focused`. `desktop=<SEL>` routes the mapped node to the
   selected desktop before focus is assigned, with selector support for
   names plus `focused`/`next`/`prev`; contract coverage maps a real
@@ -872,8 +875,8 @@ Missing:
   good (as opposed to today's leave-output-less-for-later-replug behavior).
 - `wlr-output-management`.
 - Rule option application beyond `state=scratch`/`state=floating`/
-  `state=fullscreen`
-  (border/center placement, effects metadata).
+  `state=fullscreen`, `layer=`, flags, routing, follow, and `border=`
+  (`center` placement and effects metadata).
 - Xwayland surface management (map/configure/focus/close X11 windows through
   the same tree/rule path as xdg-shell).
 - Preselection overlay UI.

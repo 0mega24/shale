@@ -94,6 +94,7 @@ static void append_node(struct strbuf *sb, struct shale_node *n) {
 		{NODE_FLAG_HIDDEN, "hidden"}, {NODE_FLAG_STICKY, "sticky"},
 		{NODE_FLAG_PRIVATE, "private"}, {NODE_FLAG_LOCKED, "locked"},
 		{NODE_FLAG_MARKED, "marked"}, {NODE_FLAG_URGENT, "urgent"},
+		{NODE_FLAG_BORDERLESS, "borderless"},
 	};
 	sb_append(sb, "\"flags\":[");
 	bool first = true;

@@ -184,6 +184,8 @@ to the scratchpad list instead of the BSP tree — see the `scratchpad`
 subject below. `layer=below|normal|above` sets the mapped node's initial
 layer. `sticky`, `private`, `locked`, `marked`, `urgent`, and `hidden`
 set the corresponding initial node flags when given as `on` or `off`.
+`border=off` suppresses border rendering for the mapped node; `border=on`
+leaves borders enabled.
 `desktop=<SEL>` routes the mapped node to the selected desktop before focus
 is assigned; `monitor=<SEL>` routes it to the selected monitor's focused
 desktop. Routed windows do not steal focus unless `follow=on` is also set,

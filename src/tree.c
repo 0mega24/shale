@@ -890,7 +890,8 @@ void shale_border_update(struct shale_toplevel *toplevel, bool focused) {
 	struct shale_server *server = toplevel->server;
 	bool hide = (shale_focused_desktop(server)->layout == DESKTOP_MONOCLE &&
 		 shale_config_get_bool(server, "borderless_monocle", true)) ||
-		n->state == NODE_FULLSCREEN;
+		n->state == NODE_FULLSCREEN ||
+		(n->flags & NODE_FLAG_BORDERLESS) != 0;
 	shale_border_update_box(toplevel, n->rectangle, focused,
 		(n->flags & NODE_FLAG_URGENT) != 0, hide);
 }

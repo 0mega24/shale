@@ -76,6 +76,7 @@ enum shale_node_flag {
 	NODE_FLAG_LOCKED  = 1 << 3,
 	NODE_FLAG_MARKED  = 1 << 4,
 	NODE_FLAG_URGENT  = 1 << 5,
+	NODE_FLAG_BORDERLESS = 1 << 6,
 };
 
 enum shale_desktop_layout {

@@ -32,6 +32,13 @@ static void apply_rule_flag(struct shale_toplevel *toplevel,
 	}
 }
 
+static void apply_rule_border(struct shale_toplevel *toplevel) {
+	bool value;
+	if (rule_bool(toplevel->server, toplevel->xdg_toplevel, "border", &value)) {
+		shale_tree_set_flag(toplevel, NODE_FLAG_BORDERLESS, !value);
+	}
+}
+
 static struct shale_desktop *rule_desktop(struct shale_server *server, const char *value) {
 	struct shale_monitor *m = shale_focused_monitor(server);
 	if (strcmp(value, "focused") == 0 || strcmp(value, "last") == 0 ||
@@ -130,6 +137,7 @@ static void xdg_toplevel_map(struct wl_listener *listener, void *data) {
 	apply_rule_flag(toplevel, "marked", NODE_FLAG_MARKED);
 	apply_rule_flag(toplevel, "urgent", NODE_FLAG_URGENT);
 	apply_rule_flag(toplevel, "hidden", NODE_FLAG_HIDDEN);
+	apply_rule_border(toplevel);
 	struct shale_desktop *owner = shale_node_owning_desktop(toplevel->server, toplevel->node);
 	if (!allow_focus && follow && owner != NULL) {
 		shale_desktop_focus(toplevel->server, owner);

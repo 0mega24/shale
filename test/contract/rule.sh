@@ -148,6 +148,23 @@ if [ -x "${HEADLESS_CLIENT_BIN:-}" ]; then
 fi
 "$SHALEC_BIN" rule -r all || fail "rule -r all after flag application failed"
 
+"$SHALEC_BIN" rule -a BorderProbe border=off || fail "rule -a BorderProbe border=off failed"
+if [ -x "${HEADLESS_CLIENT_BIN:-}" ]; then
+	base_nodes=$(node_count)
+	SHALE_HEADLESS_APP_ID=BorderProbe "$HEADLESS_CLIENT_BIN" >"$CLIENT_LOG" 2>&1 &
+	CLIENT_PID=$!
+	wait_for_mapped_client "$CLIENT_LOG"
+	wait_for_node_count $((base_nodes + 1))
+	out=$("$SHALEC_BIN" query -T -n focused)
+	case "$out" in
+		*'"flags":['*'"borderless"'*'"app_id":"BorderProbe"'*) ;;
+		*) fail "border=off rule should set BorderProbe borderless, got '$out'" ;;
+	esac
+	stop_rule_client
+	wait_for_node_count "$base_nodes"
+fi
+"$SHALEC_BIN" rule -r all || fail "rule -r all after border application failed"
+
 "$SHALEC_BIN" monitor -a routed || fail "monitor -a routed for desktop rule failed"
 "$SHALEC_BIN" rule -a DeskProbe desktop=routed || fail "rule -a DeskProbe desktop=routed failed"
 if [ -x "${HEADLESS_CLIENT_BIN:-}" ]; then
