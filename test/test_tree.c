@@ -333,6 +333,26 @@ static void test_layout_minimum_size_clamps_split(void) {
 	CHECK(b->rectangle.height == 80);
 }
 
+static void test_scoped_config_drives_layout(void) {
+	struct shale_server server;
+	setup_server(&server, 200, 100);
+
+	shale_tree_insert_receptacle(&server);
+	struct shale_node *n = server.mon->desk->root;
+	CHECK(n->rectangle.x == 0);
+	CHECK(n->rectangle.width == 200);
+
+	shale_config_set_for_monitor(&server, server.mon, "window_gap", "10");
+	shale_tree_relayout(&server);
+	CHECK(n->rectangle.x == 10);
+	CHECK(n->rectangle.width == 180);
+
+	shale_config_set_for_desktop(&server, server.mon->desk, "window_gap", "20");
+	shale_tree_relayout(&server);
+	CHECK(n->rectangle.x == 20);
+	CHECK(n->rectangle.width == 160);
+}
+
 /*
  * Direct regression coverage for the bug this stage fixes: a monitor's own
  * rectangle used to be a second, independently-maintained copy of the
@@ -680,6 +700,7 @@ int main(void) {
 	test_remove_floating_toplevel_purges_history();
 	test_monocle_layout_receptacles();
 	test_layout_minimum_size_clamps_split();
+	test_scoped_config_drives_layout();
 	test_monitor_rect_independence();
 	test_monitor_bind_output_ordering();
 	test_monitor_at_uses_global_rectangles();

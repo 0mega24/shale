@@ -198,6 +198,7 @@ struct ipc_config_command {
 	bool has_value;
 	char value[256];
 	bool has_scope;
+	bool scope_is_monitor;
 	struct ipc_selector scope;
 };
 

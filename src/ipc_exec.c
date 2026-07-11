@@ -698,13 +698,37 @@ static struct ipc_response exec_rule(struct shale_server *server,
 
 static struct ipc_response exec_config(struct shale_server *server,
 		const struct ipc_config_command *cmd) {
-	if (cmd->has_scope && !ipc_selector_resolve_desktop(server, &cmd->scope) &&
-			!ipc_selector_resolve_monitor(server, &cmd->scope)) {
-		return resp_err("no such scope");
+	struct shale_monitor *scope_m = NULL;
+	struct shale_desktop *scope_d = NULL;
+	if (cmd->has_scope) {
+		if (cmd->scope_is_monitor) {
+			scope_m = ipc_selector_resolve_monitor_ptr(server, &cmd->scope);
+			if (scope_m == NULL) {
+				return resp_err("no such monitor");
+			}
+		} else {
+			scope_d = ipc_selector_resolve_desktop_ptr(server, &cmd->scope);
+			if (scope_d == NULL) {
+				return resp_err("no such desktop");
+			}
+		}
 	}
 	if (cmd->has_value) {
 		if (cmd->has_scope) {
-			return resp_err("scoped config requires multi-desktop/monitor support (Phase 5)");
+			if (strcmp(cmd->key, "xwayland.enabled") == 0) {
+				return resp_err("xwayland.enabled cannot be scoped");
+			}
+			if (scope_m != NULL) {
+				shale_config_set_for_monitor(server, scope_m, cmd->key, cmd->value);
+			} else {
+				shale_config_set_for_desktop(server, scope_d, cmd->key, cmd->value);
+			}
+			if (scope_m != NULL) {
+				shale_tree_relayout_monitor(server, scope_m);
+			} else if (scope_d != NULL && scope_d->monitor != NULL) {
+				shale_tree_relayout_monitor(server, scope_d->monitor);
+			}
+			return resp_ok(NULL);
 		}
 		shale_config_set(server, cmd->key, cmd->value);
 		if (strcmp(cmd->key, "xwayland.enabled") == 0 && !shale_xwayland_update(server)) {
@@ -714,7 +738,13 @@ static struct ipc_response exec_config(struct shale_server *server,
 		return resp_ok(NULL);
 	}
 	if (cmd->has_scope) {
-		return resp_err("scoped config requires multi-desktop/monitor support (Phase 5)");
+		const char *v = scope_m != NULL ?
+			shale_config_get_for_monitor(server, scope_m, cmd->key) :
+			shale_config_get_for_desktop(server, scope_d, cmd->key);
+		if (v == NULL) {
+			return resp_err("unknown config key '%s'", cmd->key);
+		}
+		return resp_ok(strdup(v));
 	}
 	const char *v = shale_config_get(server, cmd->key);
 	if (v == NULL) {

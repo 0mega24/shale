@@ -62,6 +62,11 @@ static struct shale_config_entry *find_entry(struct shale_server *server, const 
 	return NULL;
 }
 
+static void scoped_key(char *out, size_t out_len, const char *scope,
+		uint32_t id, const char *key) {
+	snprintf(out, out_len, "%s:%u:%s", scope, id, key);
+}
+
 void shale_config_init(struct shale_server *server) {
 	wl_list_init(&server->config.entries);
 	shale_config_reset(server);
@@ -94,6 +99,53 @@ bool shale_config_set(struct shale_server *server, const char *key, const char *
 	return true;
 }
 
+const char *shale_config_get_for_monitor(struct shale_server *server,
+		struct shale_monitor *m, const char *key) {
+	if (m != NULL) {
+		char scoped[256];
+		scoped_key(scoped, sizeof(scoped), "monitor", m->id, key);
+		const char *v = shale_config_get(server, scoped);
+		if (v != NULL) {
+			return v;
+		}
+	}
+	return shale_config_get(server, key);
+}
+
+const char *shale_config_get_for_desktop(struct shale_server *server,
+		struct shale_desktop *d, const char *key) {
+	if (d != NULL) {
+		char scoped[256];
+		scoped_key(scoped, sizeof(scoped), "desktop", d->id, key);
+		const char *v = shale_config_get(server, scoped);
+		if (v != NULL) {
+			return v;
+		}
+		return shale_config_get_for_monitor(server, d->monitor, key);
+	}
+	return shale_config_get(server, key);
+}
+
+bool shale_config_set_for_monitor(struct shale_server *server,
+		struct shale_monitor *m, const char *key, const char *value) {
+	if (m == NULL) {
+		return false;
+	}
+	char scoped[256];
+	scoped_key(scoped, sizeof(scoped), "monitor", m->id, key);
+	return shale_config_set(server, scoped, value);
+}
+
+bool shale_config_set_for_desktop(struct shale_server *server,
+		struct shale_desktop *d, const char *key, const char *value) {
+	if (d == NULL) {
+		return false;
+	}
+	char scoped[256];
+	scoped_key(scoped, sizeof(scoped), "desktop", d->id, key);
+	return shale_config_set(server, scoped, value);
+}
+
 double shale_config_get_double(struct shale_server *server, const char *key, double fallback) {
 	const char *v = shale_config_get(server, key);
 	if (v == NULL || v[0] == '\0') {
@@ -120,6 +172,48 @@ bool shale_config_get_bool(struct shale_server *server, const char *key, bool fa
 
 void shale_config_get_color(struct shale_server *server, const char *key, float out[4]) {
 	const char *v = shale_config_get(server, key);
+	out[3] = 1.0f;
+	if (v == NULL || v[0] != '#' || strlen(v) < 7) {
+		out[0] = out[1] = out[2] = 0.5f;
+		return;
+	}
+	unsigned int r = 0, g = 0, b = 0;
+	sscanf(v + 1, "%2x%2x%2x", &r, &g, &b);
+	out[0] = r / 255.0f;
+	out[1] = g / 255.0f;
+	out[2] = b / 255.0f;
+}
+
+double shale_config_get_double_for_desktop(struct shale_server *server,
+		struct shale_desktop *d, const char *key, double fallback) {
+	const char *v = shale_config_get_for_desktop(server, d, key);
+	if (v == NULL || v[0] == '\0') {
+		return fallback;
+	}
+	return atof(v);
+}
+
+int shale_config_get_int_for_desktop(struct shale_server *server,
+		struct shale_desktop *d, const char *key, int fallback) {
+	const char *v = shale_config_get_for_desktop(server, d, key);
+	if (v == NULL || v[0] == '\0') {
+		return fallback;
+	}
+	return atoi(v);
+}
+
+bool shale_config_get_bool_for_desktop(struct shale_server *server,
+		struct shale_desktop *d, const char *key, bool fallback) {
+	const char *v = shale_config_get_for_desktop(server, d, key);
+	if (v == NULL || v[0] == '\0') {
+		return fallback;
+	}
+	return strcmp(v, "true") == 0 || strcmp(v, "on") == 0 || strcmp(v, "1") == 0;
+}
+
+void shale_config_get_color_for_desktop(struct shale_server *server,
+		struct shale_desktop *d, const char *key, float out[4]) {
+	const char *v = shale_config_get_for_desktop(server, d, key);
 	out[3] = 1.0f;
 	if (v == NULL || v[0] != '#' || strlen(v) < 7) {
 		out[0] = out[1] = out[2] = 0.5f;

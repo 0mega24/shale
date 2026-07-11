@@ -562,10 +562,26 @@ void shale_config_init(struct shale_server *server);
 void shale_config_reset(struct shale_server *server);
 const char *shale_config_get(struct shale_server *server, const char *key);
 bool shale_config_set(struct shale_server *server, const char *key, const char *value);
+const char *shale_config_get_for_monitor(struct shale_server *server,
+	struct shale_monitor *m, const char *key);
+const char *shale_config_get_for_desktop(struct shale_server *server,
+	struct shale_desktop *d, const char *key);
+bool shale_config_set_for_monitor(struct shale_server *server,
+	struct shale_monitor *m, const char *key, const char *value);
+bool shale_config_set_for_desktop(struct shale_server *server,
+	struct shale_desktop *d, const char *key, const char *value);
 double shale_config_get_double(struct shale_server *server, const char *key, double fallback);
 int shale_config_get_int(struct shale_server *server, const char *key, int fallback);
 bool shale_config_get_bool(struct shale_server *server, const char *key, bool fallback);
 void shale_config_get_color(struct shale_server *server, const char *key, float out[4]);
+double shale_config_get_double_for_desktop(struct shale_server *server,
+	struct shale_desktop *d, const char *key, double fallback);
+int shale_config_get_int_for_desktop(struct shale_server *server,
+	struct shale_desktop *d, const char *key, int fallback);
+bool shale_config_get_bool_for_desktop(struct shale_server *server,
+	struct shale_desktop *d, const char *key, bool fallback);
+void shale_config_get_color_for_desktop(struct shale_server *server,
+	struct shale_desktop *d, const char *key, float out[4]);
 
 /* rule.c */
 void shale_rule_init(struct shale_server *server);

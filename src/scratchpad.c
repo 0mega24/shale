@@ -14,9 +14,10 @@ void shale_scratchpad_init(struct shale_server *server) {
 }
 
 static struct wlr_box scratchpad_box(struct shale_server *server) {
-	struct wlr_box box = shale_desktop_layout_rect(shale_focused_desktop(server));
-	double width_ratio = shale_config_get_double(server, "scratch.width_ratio", 0.5);
-	double height_ratio = shale_config_get_double(server, "scratch.height_ratio", 0.5);
+	struct shale_desktop *d = shale_focused_desktop(server);
+	struct wlr_box box = shale_desktop_layout_rect(d);
+	double width_ratio = shale_config_get_double_for_desktop(server, d, "scratch.width_ratio", 0.5);
+	double height_ratio = shale_config_get_double_for_desktop(server, d, "scratch.height_ratio", 0.5);
 	int w = box.width * width_ratio;
 	int h = box.height * height_ratio;
 	int x = box.x + (box.width - w) / 2;
@@ -27,7 +28,7 @@ static struct wlr_box scratchpad_box(struct shale_server *server) {
 static void position_entry(struct shale_server *server, struct shale_toplevel *toplevel,
 		bool focused) {
 	struct wlr_box box = scratchpad_box(server);
-	int bw = shale_config_get_int(server, "border_width", 2);
+	int bw = shale_config_get_int_for_desktop(server, shale_focused_desktop(server), "border_width", 2);
 	int client_w = box.width > bw * 2 ? box.width - bw * 2 : 1;
 	int client_h = box.height > bw * 2 ? box.height - bw * 2 : 1;
 	wlr_scene_node_set_position(&toplevel->scene_tree->node, box.x + bw, box.y + bw);

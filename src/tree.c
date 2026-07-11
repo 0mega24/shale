@@ -569,14 +569,21 @@ double shale_tree_leaf_area(struct shale_node *n) {
 	return (double)n->rectangle.width * (double)n->rectangle.height;
 }
 
+static struct shale_desktop *config_desktop_for_node(struct shale_server *server,
+		struct shale_node *n) {
+	struct shale_desktop *d = shale_node_owning_desktop(server, n);
+	return d != NULL ? d : shale_focused_desktop(server);
+}
+
 void shale_apply_layout(struct shale_server *server, struct shale_node *n, struct wlr_box rect) {
 	if (n == NULL) {
 		return;
 	}
 
 	if (shale_is_leaf(n)) {
-		int gap = shale_config_get_int(server, "window_gap", 0);
-		int bw = shale_config_get_int(server, "border_width", 2);
+		struct shale_desktop *d = config_desktop_for_node(server, n);
+		int gap = shale_config_get_int_for_desktop(server, d, "window_gap", 0);
+		int bw = shale_config_get_int_for_desktop(server, d, "border_width", 2);
 		int w = rect.width - gap * 2 > 0 ? rect.width - gap * 2 : 1;
 		int h = rect.height - gap * 2 > 0 ? rect.height - gap * 2 : 1;
 		struct wlr_box inset = {rect.x + gap, rect.y + gap, w, h};
@@ -595,8 +602,9 @@ void shale_apply_layout(struct shale_server *server, struct shale_node *n, struc
 
 	n->rectangle = rect;
 	struct wlr_box first_rect, second_rect;
+	struct shale_desktop *d = config_desktop_for_node(server, n);
 	if (n->split_type == TYPE_VERTICAL) {
-		int min_width = shale_config_get_int(server, "layout.min_window_width", 80);
+		int min_width = shale_config_get_int_for_desktop(server, d, "layout.min_window_width", 80);
 		int fence = rect.width * n->split_ratio;
 		if (rect.width >= min_width * 2) {
 			fence = clamp_int(fence, min_width, rect.width - min_width);
@@ -604,7 +612,7 @@ void shale_apply_layout(struct shale_server *server, struct shale_node *n, struc
 		first_rect  = (struct wlr_box){rect.x, rect.y, fence, rect.height};
 		second_rect = (struct wlr_box){rect.x + fence, rect.y, rect.width - fence, rect.height};
 	} else {
-		int min_height = shale_config_get_int(server, "layout.min_window_height", 60);
+		int min_height = shale_config_get_int_for_desktop(server, d, "layout.min_window_height", 60);
 		int fence = rect.height * n->split_ratio;
 		if (rect.height >= min_height * 2) {
 			fence = clamp_int(fence, min_height, rect.height - min_height);
@@ -624,10 +632,10 @@ struct relayout_ctx {
 static void monocle_leaf(struct shale_node *n, void *data) {
 	struct relayout_ctx *ctx = data;
 	struct shale_server *server = ctx->server;
-	bool gapless = shale_config_get_bool(server, "gapless_monocle", true);
-	bool borderless = shale_config_get_bool(server, "borderless_monocle", true);
-	int gap = gapless ? 0 : shale_config_get_int(server, "window_gap", 0);
-	int bw = borderless ? 0 : shale_config_get_int(server, "border_width", 2);
+	bool gapless = shale_config_get_bool_for_desktop(server, ctx->d, "gapless_monocle", true);
+	bool borderless = shale_config_get_bool_for_desktop(server, ctx->d, "borderless_monocle", true);
+	int gap = gapless ? 0 : shale_config_get_int_for_desktop(server, ctx->d, "window_gap", 0);
+	int bw = borderless ? 0 : shale_config_get_int_for_desktop(server, ctx->d, "border_width", 2);
 	struct wlr_box rect = shale_desktop_layout_rect(ctx->d);
 	int w = rect.width - gap * 2 > 0 ? rect.width - gap * 2 : 1;
 	int h = rect.height - gap * 2 > 0 ? rect.height - gap * 2 : 1;
@@ -892,8 +900,9 @@ void shale_border_update_box(struct shale_toplevel *toplevel, struct wlr_box r,
 	float color[4];
 	const char *color_key = focused ? "focused_border_color" :
 		urgent ? "urgent_border_color" : "normal_border_color";
-	shale_config_get_color(server, color_key, color);
-	int bw = shale_config_get_int(server, "border_width", BORDER_WIDTH);
+	struct shale_desktop *d = config_desktop_for_node(server, toplevel->node);
+	shale_config_get_color_for_desktop(server, d, color_key, color);
+	int bw = shale_config_get_int_for_desktop(server, d, "border_width", BORDER_WIDTH);
 	hide = hide || bw == 0;
 
 	if (toplevel->border[0] == NULL) {
@@ -938,8 +947,9 @@ void shale_border_update(struct shale_toplevel *toplevel, bool focused) {
 		return;
 	}
 	struct shale_server *server = toplevel->server;
-	bool hide = (shale_focused_desktop(server)->layout == DESKTOP_MONOCLE &&
-		 shale_config_get_bool(server, "borderless_monocle", true)) ||
+	struct shale_desktop *d = config_desktop_for_node(server, n);
+	bool hide = (d != NULL && d->layout == DESKTOP_MONOCLE &&
+		 shale_config_get_bool_for_desktop(server, d, "borderless_monocle", true)) ||
 		n->state == NODE_FULLSCREEN ||
 		(n->flags & NODE_FLAG_BORDERLESS) != 0;
 	shale_border_update_box(toplevel, n->rectangle, focused,
@@ -1033,7 +1043,8 @@ void shale_presel_update(struct shale_server *server, struct shale_node *n) {
 		return;
 	}
 	struct shale_presel *p = n->presel;
-	const char *mode = shale_config_get(server, "presel_feedback_mode");
+	struct shale_desktop *d = config_desktop_for_node(server, n);
+	const char *mode = shale_config_get_for_desktop(server, d, "presel_feedback_mode");
 	bool retile = mode == NULL || strcmp(mode, "overlay") != 0;
 	bool changed = false;
 	struct wlr_box pr;
@@ -1086,8 +1097,9 @@ void shale_presel_update(struct shale_server *server, struct shale_node *n) {
 	int h = pr.height > 0 ? pr.height : 1;
 
 	float outline_color[4];
-	shale_config_get_color(server, "presel_feedback_color", outline_color);
-	double fill_alpha = shale_config_get_double(server, "presel_feedback_fill_alpha", 0.35);
+	shale_config_get_color_for_desktop(server, d, "presel_feedback_color", outline_color);
+	double fill_alpha = shale_config_get_double_for_desktop(server, d,
+		"presel_feedback_fill_alpha", 0.35);
 	/* wlr_scene_rect colors feed a premultiplied-alpha render pass. */
 	float fill_color[4] = {
 		outline_color[0] * (float)fill_alpha,
@@ -1096,7 +1108,7 @@ void shale_presel_update(struct shale_server *server, struct shale_node *n) {
 		(float)fill_alpha,
 	};
 
-	int bw = shale_config_get_int(server, "border_width", BORDER_WIDTH);
+	int bw = shale_config_get_int_for_desktop(server, d, "border_width", BORDER_WIDTH);
 	if (bw <= 0) {
 		bw = BORDER_WIDTH;
 	}

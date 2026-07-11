@@ -239,8 +239,17 @@ static void test_config_scoped(void) {
 	struct ipc_command cmd;
 	CHECK(parse(argv, 5, &cmd));
 	CHECK(cmd.u.config.has_scope);
+	CHECK(cmd.u.config.scope_is_monitor);
 	CHECK(strcmp(cmd.u.config.key, "window_gap") == 0);
 	CHECK(strcmp(cmd.u.config.value, "10") == 0);
+
+	char *argv2[] = {"config", "-d", "focused", "window_gap", "11"};
+	struct ipc_command cmd2;
+	CHECK(parse(argv2, 5, &cmd2));
+	CHECK(cmd2.u.config.has_scope);
+	CHECK(!cmd2.u.config.scope_is_monitor);
+	CHECK(strcmp(cmd2.u.config.key, "window_gap") == 0);
+	CHECK(strcmp(cmd2.u.config.value, "11") == 0);
 }
 
 static void test_wm_verbs(void) {

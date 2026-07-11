@@ -600,9 +600,10 @@ static bool parse_config(int argc, char **argv, struct ipc_config_command *out,
 		char *err, size_t errlen) {
 	memset(out, 0, sizeof(*out));
 	int i = 0;
-	if (i < argc && strcmp(argv[i], "-m") == 0) {
+	if (i < argc && (strcmp(argv[i], "-m") == 0 || strcmp(argv[i], "-d") == 0)) {
+		out->scope_is_monitor = strcmp(argv[i], "-m") == 0;
 		i++;
-		if (i >= argc) { snprintf(err, errlen, "-m requires a selector"); return false; }
+		if (i >= argc) { snprintf(err, errlen, "%s requires a selector", out->scope_is_monitor ? "-m" : "-d"); return false; }
 		out->has_scope = true;
 		if (!parse_selector(argv[i], &out->scope, err, errlen)) return false;
 		i++;

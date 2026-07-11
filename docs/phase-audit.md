@@ -382,8 +382,7 @@ Implemented and verified this session (round two):
 
 Missing or partial:
 - `wm --load-state` parses but returns "not yet implemented".
-- `desktop --add-void` parses and returns a contract-tested Phase 5
-  deferred error until the void-space data model exists.
+- `desktop --add-void` is implemented in Phase 5; see the Phase 5 section.
 - `desktop -f`, `desktop -a`, `desktop -r`, `desktop -n`, and `desktop -R`
   have contract coverage.
 - Output hot-plug behavior is a placeholder until the rest of the Phase 5
@@ -393,11 +392,10 @@ Missing or partial:
   current monitor's ring, and `node -m` transfers to another monitor's
   focused desktop; see the Phase 5 section for details.
 - `query --effects` returns `[]` as a Phase 6 placeholder.
-- `rule` stores and lists rules, but does not validate options or apply them
-  to mapped windows.
-- Scoped config parses `-m <SEL>` but uses the global store.
-- `scratchpad promote` parses and returns a contract-tested Phase 5 deferred
-  error until scratchpad promotion into the workspace model exists.
+- `rule` storage/listing started here; Phase 5 applies the documented
+  rule options at map time.
+- Scoped config is implemented in Phase 5 for monitor and desktop scopes.
+- `scratchpad promote` is implemented in Phase 5.
 - Node selector `.local` is parsed but has no effect with the current
   single-desktop/single-monitor model.
 
@@ -927,6 +925,17 @@ Implemented early:
   regression contracts pass after the abstraction, but this host currently
   lacks a simple X11 client (`xterm`, `xeyes`, `xclock`, or `xdpyinfo`) for
   contained Xwayland smoke.
+- Scoped config now stores monitor- and desktop-specific overrides through
+  the same key/value backend using stable monitor/desktop IDs, with lookup
+  order `desktop -> monitor -> global` where a desktop context is known.
+  `shalec config -m SEL KEY [VALUE]` and `shalec config -d SEL KEY [VALUE]`
+  both resolve selectors, get inherited values, and set scoped overrides
+  without mutating the global value. Layout/border/scratchpad/preselection
+  reads that have a desktop context consume those scoped values. Parser
+  coverage asserts both `-m` and `-d`; direct tree coverage verifies scoped
+  `window_gap` changes layout; contract coverage verifies inherited get,
+  scoped set, global isolation, desktop-over-monitor precedence, and that
+  `xwayland.enabled` is rejected as a scoped key.
 
 Memory baseline on this host, captured with `test/memory_baseline.sh
 --seconds 5` on 2026-07-09:

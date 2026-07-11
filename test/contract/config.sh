@@ -1,5 +1,4 @@
-# config subject: runtime settings get/set, and the Phase 5 scoped-config
-# deferred error.
+# config subject: runtime settings get/set and monitor/desktop scoped overrides.
 
 out=$("$SHALEC_BIN" config border_width)
 [ "$out" = "2" ] || fail "config border_width default expected '2', got '$out'"
@@ -58,6 +57,21 @@ out=$("$SHALEC_BIN" config pointer_action3)
 [ "$out" = "focus" ] || fail "config pointer_action3 after set expected 'focus', got '$out'"
 "$SHALEC_BIN" config pointer_action3 resize_corner || fail "config pointer_action3 restore failed"
 
-EXPECT_FAIL_CONTAINS="scoped config requires"
-expect_fail "scoped config get" "$SHALEC_BIN" config -m focused border_width
-expect_fail "scoped config set" "$SHALEC_BIN" config -m focused border_width 9
+out=$("$SHALEC_BIN" config -m focused border_width)
+[ "$out" = "7" ] || fail "config -m focused border_width expected inherited '7', got '$out'"
+"$SHALEC_BIN" config -m focused border_width 9 || fail "config -m focused border_width 9 failed"
+out=$("$SHALEC_BIN" config -m focused border_width)
+[ "$out" = "9" ] || fail "config -m focused border_width after set expected '9', got '$out'"
+out=$("$SHALEC_BIN" config border_width)
+[ "$out" = "7" ] || fail "global config border_width should remain '7' after monitor scoped set, got '$out'"
+
+out=$("$SHALEC_BIN" config -d focused border_width)
+[ "$out" = "9" ] || fail "config -d focused border_width expected inherited monitor '9', got '$out'"
+"$SHALEC_BIN" config -d focused border_width 11 || fail "config -d focused border_width 11 failed"
+out=$("$SHALEC_BIN" config -d focused border_width)
+[ "$out" = "11" ] || fail "config -d focused border_width after set expected '11', got '$out'"
+out=$("$SHALEC_BIN" config -m focused border_width)
+[ "$out" = "9" ] || fail "monitor scoped config should remain '9' after desktop scoped set, got '$out'"
+
+EXPECT_FAIL_CONTAINS="cannot be scoped"
+expect_fail "xwayland scoped config set" "$SHALEC_BIN" config -m focused xwayland.enabled false
