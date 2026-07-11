@@ -374,6 +374,7 @@ static void test_split_leaf_even_builds_nested_slots(void) {
 	CHECK(leaves[0]->rectangle.width == 200);
 	CHECK(leaves[0]->rectangle.height == 300);
 	for (int i = 1; i < 4; i++) {
+		CHECK(leaves[i]->accepts_next_client);
 		CHECK(leaves[i]->rectangle.x == 200);
 		CHECK(leaves[i]->rectangle.width == 200);
 		CHECK(leaves[i]->rectangle.height == 100);
@@ -382,21 +383,22 @@ static void test_split_leaf_even_builds_nested_slots(void) {
 	CHECK(leaves[2]->rectangle.y == 100);
 	CHECK(leaves[3]->rectangle.y == 200);
 
-	struct shale_toplevel filled = {0};
-	filled.server = &server;
-	filled.scene_tree = wlr_scene_tree_create(&server.scene->tree);
-	server.mon->desk->focus = leaves[1];
-	leaves[1]->accepts_next_client = true;
-	shale_tree_insert_toplevel_on_desktop(&server, &filled, server.mon->desk);
-	CHECK(filled.node == leaves[1]);
-	CHECK(leaves[1]->client == &filled);
-	CHECK(!leaves[1]->accepts_next_client);
+	struct shale_toplevel filled[3] = {0};
+	for (int i = 0; i < 3; i++) {
+		filled[i].server = &server;
+		filled[i].scene_tree = wlr_scene_tree_create(&server.scene->tree);
+		shale_tree_insert_toplevel_on_desktop(&server, &filled[i], server.mon->desk);
+		CHECK(filled[i].node == leaves[i + 1]);
+		CHECK(leaves[i + 1]->client == &filled[i]);
+		CHECK(!leaves[i + 1]->accepts_next_client);
+	}
 	count = 0;
 	for (struct shale_node *n = shale_first_extrema(server.mon->desk->root);
 			n != NULL; n = shale_next_leaf(n, server.mon->desk->root)) {
 		count++;
 	}
 	CHECK(count == 4);
+	CHECK(!shale_tree_split_leaf_even(&server, left, DIR_SOUTH, 20));
 }
 
 static void test_scoped_config_drives_layout(void) {

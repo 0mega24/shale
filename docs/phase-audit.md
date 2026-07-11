@@ -742,22 +742,24 @@ Implemented early:
   and verifies the void leaves remain present.
 - `node --split DIR COUNT` now splits the selected leaf into N equal BSP
   slots along the requested direction, preserving the selected leaf and
-  filling the other slots with void leaves. This keeps the tree binary
-  internally while supporting layouts like a left half plus three equal
-  stacked slots on the right (`node --split east 2`, then
-  `node newest --split south 3`). Parser coverage rejects invalid directions
-  and non-integer counts, unit coverage verifies the exact nested geometry,
-  and the IPC contract exercises the command through `shalec`. Explicitly
-  focusing an empty leaf before mapping a new client now consumes that leaf,
-  allowing prepared count-split slots to be filled without changing the BSP
-  shape.
+  filling the other slots with queued void leaves. This keeps the tree
+  binary internally while supporting layouts like a left half plus three
+  equal stacked slots on the right (`node --split east 2`, then
+  `node biggest.~window --split south 3`). Parser coverage rejects invalid
+  directions and non-integer counts, unit coverage verifies the exact nested
+  geometry, and the IPC contract exercises the command through `shalec`.
+  Upcoming clients consume queued count-split slots in tree order before
+  normal insertion splits another window; explicitly focusing an empty leaf
+  before mapping a new client also marks it for consumption.
 - Tiled layout now enforces both pixel and proportional minimum split sizes:
   defaults keep the old `layout.min_window_width=80` and
   `layout.min_window_height=60` floors, and add
   `layout.min_window_width_ratio=0.10` plus
-  `layout.min_window_height_ratio=0.10`. Layout uses the larger floor for the
-  active split axis, so a split cannot shrink below 10% of that axis unless
-  the user explicitly lowers the ratio config live.
+  `layout.min_window_height_ratio=0.10`. Layout uses the larger floor against
+  the desktop layout axis, not the current nested parent rectangle. Automatic
+  insertion avoids splitting leaves that cannot fit two minimum-sized
+  children, and count split refuses impossible counts instead of creating
+  unusable slots.
 - Xwayland integration exists behind `xwayland.enabled` (default
   `true`). At startup Shale creates wlroots' lazy Xwayland server, wires it
   to the compositor seat, exports `DISPLAY` when wlroots provides a display

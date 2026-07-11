@@ -29,7 +29,7 @@ static int clamp_int(int v, int min, int max) {
 }
 
 static int min_axis_size(struct shale_server *server, struct shale_desktop *d,
-		int axis, const char *pixel_key, int pixel_fallback,
+		int basis, const char *pixel_key, int pixel_fallback,
 		const char *ratio_key, double ratio_fallback) {
 	int px = shale_config_get_int_for_desktop(server, d, pixel_key, pixel_fallback);
 	double ratio = shale_config_get_double_for_desktop(server, d, ratio_key, ratio_fallback);
@@ -38,12 +38,37 @@ static int min_axis_size(struct shale_server *server, struct shale_desktop *d,
 	} else if (ratio > 0.5) {
 		ratio = 0.5;
 	}
-	double exact = axis * ratio;
+	double exact = basis * ratio;
 	int pct = exact;
 	if ((double)pct < exact) {
 		pct++;
 	}
 	return px > pct ? px : pct;
+}
+
+static int min_layout_width(struct shale_server *server, struct shale_desktop *d) {
+	struct wlr_box basis = shale_desktop_layout_rect(d);
+	return min_axis_size(server, d, basis.width,
+		"layout.min_window_width", 80,
+		"layout.min_window_width_ratio", 0.10);
+}
+
+static int min_layout_height(struct shale_server *server, struct shale_desktop *d) {
+	struct wlr_box basis = shale_desktop_layout_rect(d);
+	return min_axis_size(server, d, basis.height,
+		"layout.min_window_height", 60,
+		"layout.min_window_height_ratio", 0.10);
+}
+
+static bool node_has_split_room(struct shale_server *server, struct shale_desktop *d,
+		struct shale_node *n, enum shale_split_type split_type, int count) {
+	if (n == NULL || !shale_is_leaf(n) || count < 2) {
+		return false;
+	}
+	if (split_type == TYPE_VERTICAL) {
+		return n->rectangle.width >= min_layout_width(server, d) * count;
+	}
+	return n->rectangle.height >= min_layout_height(server, d) * count;
 }
 
 struct shale_node *shale_brother_tree(struct shale_node *n) {
@@ -245,6 +270,61 @@ static struct shale_node *chain_equal_splits(struct shale_server *server,
 	return c;
 }
 
+static struct shale_node *first_accepting_empty_leaf(struct shale_desktop *d) {
+	if (d == NULL || d->root == NULL) {
+		return NULL;
+	}
+	for (struct shale_node *n = shale_first_extrema(d->root); n != NULL;
+			n = shale_next_leaf(n, d->root)) {
+		if (n->client == NULL && n->accepts_next_client) {
+			return n;
+		}
+	}
+	return NULL;
+}
+
+static enum shale_split_type insertion_split_type(struct shale_node *n) {
+	if (n != NULL && n->presel != NULL) {
+		return n->presel->split_dir == DIR_EAST || n->presel->split_dir == DIR_WEST ?
+			TYPE_VERTICAL : TYPE_HORIZONTAL;
+	}
+	return n != NULL && n->rectangle.width < n->rectangle.height ?
+		TYPE_HORIZONTAL : TYPE_VERTICAL;
+}
+
+static struct shale_node *first_splittable_leaf(struct shale_server *server,
+		struct shale_desktop *d, enum shale_split_type split_type) {
+	if (d == NULL || d->root == NULL) {
+		return NULL;
+	}
+	for (struct shale_node *n = shale_first_extrema(d->root); n != NULL;
+			n = shale_next_leaf(n, d->root)) {
+		if (n->client != NULL && node_has_split_room(server, d, n, split_type, 2)) {
+			return n;
+		}
+	}
+	return NULL;
+}
+
+static void insert_floating_toplevel_on_desktop(struct shale_server *server,
+		struct shale_toplevel *toplevel, struct shale_desktop *d) {
+	struct shale_node *n = make_node(server);
+	n->client = toplevel;
+	n->state = NODE_FLOATING;
+	n->rectangle = shale_desktop_layout_rect(d);
+	toplevel->node = n;
+
+	wlr_scene_node_set_position(&toplevel->scene_tree->node, n->rectangle.x, n->rectangle.y);
+	shale_toplevel_set_size(toplevel, n->rectangle.width, n->rectangle.height);
+	shale_border_update(toplevel, false);
+
+	struct shale_floating_entry *entry = calloc(1, sizeof(*entry));
+	entry->toplevel = toplevel;
+	wl_list_insert(server->floating.entries.prev, &entry->link);
+	toplevel->floating_entry = entry;
+	shale_scene_restack(server);
+}
+
 struct shale_desktop *shale_node_owning_desktop(struct shale_server *server, struct shale_node *n) {
 	if (n == NULL) {
 		return NULL;
@@ -380,12 +460,31 @@ void shale_tree_insert_toplevel_on_desktop(struct shale_server *server,
 		return;
 	}
 
-	if (f != NULL && shale_is_leaf(f) && f->client == NULL && f->accepts_next_client) {
+	struct shale_node *slot = first_accepting_empty_leaf(d);
+	if (slot != NULL) {
+		slot->client = toplevel;
+		slot->accepts_next_client = false;
+		toplevel->node = slot;
+		d->focus = slot;
+		shale_tree_relayout(server);
+		return;
+	}
+
+	if (f != NULL && shale_is_leaf(f) && f->client == NULL && d->root == f) {
 		f->client = toplevel;
-		f->accepts_next_client = false;
 		toplevel->node = f;
 		shale_tree_relayout(server);
 		return;
+	}
+
+	if (f != NULL && !node_has_split_room(server, d, f, insertion_split_type(f), 2)) {
+		struct shale_node *s = first_splittable_leaf(server, d, insertion_split_type(f));
+		if (s != NULL) {
+			d->focus = s;
+		} else {
+			insert_floating_toplevel_on_desktop(server, toplevel, d);
+			return;
+		}
 	}
 
 	struct shale_node *n = make_node(server);
@@ -528,10 +627,22 @@ bool shale_tree_split_leaf_even(struct shale_server *server, struct shale_node *
 	int target_index = target_first ? 0 : count - 1;
 	for (int i = 0; i < count; i++) {
 		leaves[i] = i == target_index ? target : make_node(server);
+		if (i != target_index) {
+			leaves[i]->accepts_next_client = true;
+		}
 	}
 
 	enum shale_split_type split_type =
 		(dir == DIR_EAST || dir == DIR_WEST) ? TYPE_VERTICAL : TYPE_HORIZONTAL;
+	if (!node_has_split_room(server, d, target, split_type, count)) {
+		for (int i = 0; i < count; i++) {
+			if (i != target_index) {
+				free(leaves[i]);
+			}
+		}
+		free(leaves);
+		return false;
+	}
 	struct shale_node *subtree = chain_equal_splits(server, leaves, 0, count, split_type);
 	subtree->parent = old_parent;
 	if (old_parent != NULL) {
@@ -690,9 +801,7 @@ void shale_apply_layout(struct shale_server *server, struct shale_node *n, struc
 	struct wlr_box first_rect, second_rect;
 	struct shale_desktop *d = config_desktop_for_node(server, n);
 	if (n->split_type == TYPE_VERTICAL) {
-		int min_width = min_axis_size(server, d, rect.width,
-			"layout.min_window_width", 80,
-			"layout.min_window_width_ratio", 0.10);
+		int min_width = min_layout_width(server, d);
 		int fence = rect.width * n->split_ratio;
 		if (rect.width >= min_width * 2) {
 			fence = clamp_int(fence, min_width, rect.width - min_width);
@@ -700,9 +809,7 @@ void shale_apply_layout(struct shale_server *server, struct shale_node *n, struc
 		first_rect  = (struct wlr_box){rect.x, rect.y, fence, rect.height};
 		second_rect = (struct wlr_box){rect.x + fence, rect.y, rect.width - fence, rect.height};
 	} else {
-		int min_height = min_axis_size(server, d, rect.height,
-			"layout.min_window_height", 60,
-			"layout.min_window_height_ratio", 0.10);
+		int min_height = min_layout_height(server, d);
 		int fence = rect.height * n->split_ratio;
 		if (rect.height >= min_height * 2) {
 			fence = clamp_int(fence, min_height, rect.height - min_height);

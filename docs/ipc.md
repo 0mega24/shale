@@ -105,7 +105,7 @@ Selectors combine: `shalec node biggest.local.floating -f` is valid.
 | `-c`, `--close` | | send a close request to the client |
 | `-k`, `--kill` | | force-remove the node (no close request sent) |
 | `-i`, `--insert-receptacle` | | insert an empty placeholder leaf at the selected position |
-| `--split` | `DIR COUNT` | split the selected leaf into `COUNT` equal slots along `DIR`, preserving the selected leaf and filling the other slots with void leaves |
+| `--split` | `DIR COUNT` | split the selected leaf into `COUNT` equal slots along `DIR`, preserving the selected leaf and filling the other slots with queued void leaves for upcoming clients |
 
 ### `desktop` — per-monitor desktop operations
 
@@ -124,7 +124,9 @@ Selectors combine: `shalec node biggest.local.floating -f` is valid.
 A void space is distinct from a receptacle. Receptacles are placement slots
 that the next matching window may consume; void spaces are deliberate empty
 regions in a workspace layout. They stay empty until explicitly removed or
-explicitly focused before the next window maps.
+explicitly focused before the next window maps. Empty leaves created by
+`node --split DIR COUNT` are queued placement slots, so upcoming clients
+consume them in tree order before normal insertion splits another window.
 
 ### `monitor` — output operations
 
@@ -228,7 +230,7 @@ Shale extensions live under a namespace prefix:
 | `shadow.*` | `enabled`, `radius`, `opacity`, `offset` |
 | `animation.*` | `window_open`, `window_close`, `move`, `resize`, `workspace` |
 | `bindings.*` | `chain_timeout_ms` (milliseconds a partial hotkey chain waits for its next chord before resetting; shale extension, no bspwm equivalent), `repeat_delay_ms`, `repeat_interval_ms` |
-| `layout.*` | `min_window_width`, `min_window_height`, `min_window_width_ratio`, `min_window_height_ratio` |
+| `layout.*` | `min_window_width`, `min_window_height`, `min_window_width_ratio`, `min_window_height_ratio` (ratios are measured against the desktop layout size, not each nested split) |
 | `session.*` | `vt_switching` (whether Ctrl+Alt+F1-F6 asks the active wlroots session to switch virtual terminals) |
 | `xwayland.*` | `enabled` (create wlroots' lazy Xwayland server at compositor startup and export `DISPLAY`; changing it live toggles whether Shale-spawned children inherit `DISPLAY`; X11 clients are managed through the same toplevel/tree path as xdg-shell clients) |
 
