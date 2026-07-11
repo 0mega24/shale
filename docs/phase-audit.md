@@ -628,9 +628,9 @@ Implemented early:
 - Tree layout, selector, stack/report, and seat-focus paths read through the
   focused monitor/desktop graph instead of directly assuming the singleton
   fields.
-- IPC execution paths for current node/desktop/monitor/query behavior now
-  act through the focused graph objects and graph iteration while retaining
-  the existing Phase 5 deferred errors for real multi-monitor operations.
+- IPC execution paths for node/desktop/monitor/query behavior now act
+  through the focused graph objects and graph iteration; later Phase 5
+  commits filled in the real multi-monitor operations described below.
 - `monitor -a` adds empty desktops to the focused monitor's desktop ring;
   `monitor -d` renames/adds/removes empty desktops to match the requested
   ring. Contract coverage asserts `query -D` observes the expanded ring.

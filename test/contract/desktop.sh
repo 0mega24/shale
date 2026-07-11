@@ -1,5 +1,5 @@
-# desktop subject: focus/activate/rename/reset for the current
-# single-desktop model, plus the Phase 5 deferred-error rows.
+# desktop subject: focus/activate/rename/reset/layout plus Phase 5 desktop
+# mutation rows covered in the single-monitor contract.
 
 "$SHALEC_BIN" desktop -f focused || fail "desktop -f focused failed"
 "$SHALEC_BIN" desktop -a focused || fail "desktop -a focused failed"

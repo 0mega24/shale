@@ -1,5 +1,5 @@
 # monitor subject: focus/desktop-ring mutation/rename/scale/pos for the
-# current single-monitor model, plus remaining Phase 5 deferred-error rows.
+# current monitor, with cross-monitor behavior covered separately.
 
 "$SHALEC_BIN" monitor -a web chat || fail "monitor -a web chat failed"
 out=$("$SHALEC_BIN" query -D)
