@@ -813,6 +813,18 @@ double shale_node_effective_opacity(struct shale_server *server, struct shale_no
 	return clamp_opacity(shale_config_get_double_for_desktop(server, d, "opacity.default", 1.0));
 }
 
+int shale_node_effective_corner_radius(struct shale_server *server, struct shale_node *n) {
+	if (server == NULL || n == NULL) {
+		return 0;
+	}
+	if (n->corner_radius_override) {
+		return n->corner_radius < 0 ? 0 : n->corner_radius;
+	}
+	struct shale_desktop *d = config_desktop_for_node(server, n);
+	int radius = shale_config_get_int_for_desktop(server, d, "corner.radius", 0);
+	return radius < 0 ? 0 : radius;
+}
+
 void shale_apply_layout(struct shale_server *server, struct shale_node *n, struct wlr_box rect) {
 	if (n == NULL) {
 		return;

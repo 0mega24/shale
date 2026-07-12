@@ -89,7 +89,8 @@ static void append_node(struct strbuf *sb, struct shale_server *server, struct s
 		n->rectangle.x, n->rectangle.y, n->rectangle.width, n->rectangle.height);
 	sb_appendf(sb, "\"state\":\"%s\",\"layer\":\"%s\",", state_name(n->state), layer_name(n->layer));
 	sb_appendf(sb, "\"effects\":{\"opacity\":%.4f,\"corner\":%d,\"blur\":%s},",
-		shale_node_effective_opacity(server, n), n->corner_radius, n->blur ? "true" : "false");
+		shale_node_effective_opacity(server, n),
+		shale_node_effective_corner_radius(server, n), n->blur ? "true" : "false");
 
 	static const struct { unsigned int bit; const char *name; } flag_names[] = {
 		{NODE_FLAG_HIDDEN, "hidden"}, {NODE_FLAG_STICKY, "sticky"},

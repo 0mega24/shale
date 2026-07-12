@@ -26,6 +26,7 @@ void shale_effects_apply_toplevel(struct shale_toplevel *toplevel) {
 		return;
 	}
 	double opacity = shale_node_effective_opacity(toplevel->server, toplevel->node);
+	int corner_radius = shale_node_effective_corner_radius(toplevel->server, toplevel->node);
 	struct opacity_ctx ctx = {(float)opacity};
 	wlr_scene_node_for_each_buffer(&toplevel->scene_tree->node,
 		set_buffer_opacity, &ctx);
@@ -33,6 +34,11 @@ void shale_effects_apply_toplevel(struct shale_toplevel *toplevel) {
 		toplevel->server->render_opacity_runs++;
 	} else {
 		toplevel->server->render_opacity_skips++;
+	}
+	if (corner_radius > 0) {
+		toplevel->server->render_corner_runs++;
+	} else {
+		toplevel->server->render_corner_skips++;
 	}
 }
 
@@ -241,6 +247,7 @@ static void apply_rule_effects(struct shale_toplevel *toplevel) {
 		int radius = 0;
 		if (sscanf(value, "%d", &radius) == 1) {
 			n->corner_radius = radius < 0 ? 0 : radius;
+			n->corner_radius_override = true;
 		}
 	}
 	bool blur;

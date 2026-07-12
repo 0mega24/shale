@@ -188,6 +188,7 @@ fi
 
 if [ -x "${HEADLESS_CLIENT_BIN:-}" ]; then
 	"$SHALEC_BIN" config opacity.default 0.6 || fail "config opacity.default 0.6 failed"
+	"$SHALEC_BIN" config corner.radius 9 || fail "config corner.radius 9 failed"
 	base_nodes=$(node_count)
 	SHALE_HEADLESS_APP_ID=DefaultOpacityProbe "$HEADLESS_CLIENT_BIN" >"$CLIENT_LOG" 2>&1 &
 	CLIENT_PID=$!
@@ -195,12 +196,13 @@ if [ -x "${HEADLESS_CLIENT_BIN:-}" ]; then
 	wait_for_node_count $((base_nodes + 1))
 	out=$("$SHALEC_BIN" query -T -n focused)
 	case "$out" in
-		*'"effects":{"opacity":0.6000,'*'"app_id":"DefaultOpacityProbe"'*) ;;
-		*) fail "opacity.default should set effective opacity for clients without rule overrides, got '$out'" ;;
+		*'"effects":{"opacity":0.6000,"corner":9,'*'"app_id":"DefaultOpacityProbe"'*) ;;
+		*) fail "opacity.default/corner.radius should set effective effects for clients without rule overrides, got '$out'" ;;
 	esac
 	stop_rule_client
 	wait_for_node_count "$base_nodes"
 	"$SHALEC_BIN" config opacity.default 1.0 || fail "config opacity.default restore failed"
+	"$SHALEC_BIN" config corner.radius 0 || fail "config corner.radius restore failed"
 fi
 
 "$SHALEC_BIN" rule -a EffectProbe opacity=0.8 corner=6 blur=on || fail "rule -a EffectProbe effects failed"
@@ -227,6 +229,25 @@ if [ -x "${HEADLESS_CLIENT_BIN:-}" ]; then
 	"$SHALEC_BIN" config opacity.default 1.0 || fail "config opacity.default restore after effect rule failed"
 fi
 "$SHALEC_BIN" rule -r all || fail "rule -r all after effect metadata application failed"
+
+"$SHALEC_BIN" rule -a SquareProbe corner=0 || fail "rule -a SquareProbe corner=0 failed"
+if [ -x "${HEADLESS_CLIENT_BIN:-}" ]; then
+	"$SHALEC_BIN" config corner.radius 9 || fail "config corner.radius 9 before square rule failed"
+	base_nodes=$(node_count)
+	SHALE_HEADLESS_APP_ID=SquareProbe "$HEADLESS_CLIENT_BIN" >"$CLIENT_LOG" 2>&1 &
+	CLIENT_PID=$!
+	wait_for_mapped_client "$CLIENT_LOG"
+	wait_for_node_count $((base_nodes + 1))
+	out=$("$SHALEC_BIN" query -T -n focused)
+	case "$out" in
+		*'"effects":{"opacity":1.0000,"corner":0,"blur":false}'*'"app_id":"SquareProbe"'*) ;;
+		*) fail "corner=0 rule should override nonzero corner.radius, got '$out'" ;;
+	esac
+	stop_rule_client
+	wait_for_node_count "$base_nodes"
+	"$SHALEC_BIN" config corner.radius 0 || fail "config corner.radius restore after square rule failed"
+fi
+"$SHALEC_BIN" rule -r all || fail "rule -r all after square effect override failed"
 
 "$SHALEC_BIN" monitor -a routed || fail "monitor -a routed for desktop rule failed"
 "$SHALEC_BIN" rule -a DeskProbe desktop=routed || fail "rule -a DeskProbe desktop=routed failed"

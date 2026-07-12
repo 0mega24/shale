@@ -1036,12 +1036,21 @@ Implemented:
   `wlr_scene_buffer_set_opacity`, and `query --effects` reports opacity pass
   run/skip counters. Contract coverage maps an `opacity=0.8` rule client and
   verifies the opacity pass counter increases.
+- Corner-radius metadata now follows the same effective-value path the
+  renderer will consume: `corner.radius` is a live global/scoped config key,
+  `rule -a ... corner=PX` overrides it per window, and `corner=0` explicitly
+  suppresses a nonzero configured default. `query -T` reports the effective
+  radius, and `query --effects` exposes corner run/skip counters so the
+  eventual SDF mask pass has a stable introspection row. Contract coverage
+  verifies configured defaults, rule override, explicit zero override, and
+  the `query --effects` row.
 
 Missing:
 - Custom render loop.
 - Damage tracking.
-- Blur, corners, shadows, fade animations, move/resize animations, software
-  fallback verification, and deeper effect introspection.
+- Visual corner masking, blur, shadows, fade animations, move/resize
+  animations, software fallback verification, and deeper effect
+  introspection.
 
 Assumptions to resolve:
 - Exact wlroots renderer path to wrap for wlroots 0.18.

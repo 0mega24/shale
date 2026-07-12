@@ -77,6 +77,12 @@ out=$("$SHALEC_BIN" config opacity.default)
 out=$("$SHALEC_BIN" config opacity.default)
 [ "$out" = "0.85" ] || fail "config opacity.default after set expected '0.85', got '$out'"
 "$SHALEC_BIN" config opacity.default 1.0 || fail "config opacity.default restore failed"
+out=$("$SHALEC_BIN" config corner.radius)
+[ "$out" = "0" ] || fail "config corner.radius default expected '0', got '$out'"
+"$SHALEC_BIN" config corner.radius 8 || fail "config corner.radius 8 failed"
+out=$("$SHALEC_BIN" config corner.radius)
+[ "$out" = "8" ] || fail "config corner.radius after set expected '8', got '$out'"
+"$SHALEC_BIN" config corner.radius 0 || fail "config corner.radius restore failed"
 
 out=$("$SHALEC_BIN" config -m focused border_width)
 [ "$out" = "7" ] || fail "config -m focused border_width expected inherited '7', got '$out'"

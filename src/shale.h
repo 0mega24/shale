@@ -116,6 +116,7 @@ struct shale_node {
 	double opacity;
 	bool opacity_override;
 	int corner_radius;
+	bool corner_radius_override;
 	bool blur;
 	/* tiled geometry remembered while floating/fullscreen, and vice versa */
 	struct wlr_box saved_geometry;
@@ -330,6 +331,8 @@ struct shale_server {
 	uint64_t render_scene_commit_failures;
 	uint64_t render_opacity_runs;
 	uint64_t render_opacity_skips;
+	uint64_t render_corner_runs;
+	uint64_t render_corner_skips;
 
 	struct wlr_cursor *cursor;
 	struct wlr_xcursor_manager *cursor_mgr;
@@ -470,6 +473,7 @@ void shale_toplevel_close(struct shale_toplevel *toplevel);
 void shale_toplevel_kill(struct shale_toplevel *toplevel);
 void shale_toplevel_map(struct shale_toplevel *toplevel);
 double shale_node_effective_opacity(struct shale_server *server, struct shale_node *n);
+int shale_node_effective_corner_radius(struct shale_server *server, struct shale_node *n);
 void shale_effects_apply_toplevel(struct shale_toplevel *toplevel);
 void shale_effects_apply_all(struct shale_server *server);
 
