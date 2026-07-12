@@ -189,6 +189,7 @@ fi
 "$SHALEC_BIN" rule -a EffectProbe opacity=0.8 corner=6 blur=on || fail "rule -a EffectProbe effects failed"
 if [ -x "${HEADLESS_CLIENT_BIN:-}" ]; then
 	base_nodes=$(node_count)
+	before_effects=$("$SHALEC_BIN" query --effects)
 	SHALE_HEADLESS_APP_ID=EffectProbe "$HEADLESS_CLIENT_BIN" >"$CLIENT_LOG" 2>&1 &
 	CLIENT_PID=$!
 	wait_for_mapped_client "$CLIENT_LOG"
@@ -198,6 +199,11 @@ if [ -x "${HEADLESS_CLIENT_BIN:-}" ]; then
 		*'"effects":{"opacity":0.8000,"corner":6,"blur":true}'*'"app_id":"EffectProbe"'*) ;;
 		*) fail "effect rule should set opacity/corner/blur metadata, got '$out'" ;;
 	esac
+	after_effects=$("$SHALEC_BIN" query --effects)
+	before_runs=$(printf '%s\n' "$before_effects" | sed -n 's/.*"name":"opacity","runs":\([0-9][0-9]*\).*/\1/p')
+	after_runs=$(printf '%s\n' "$after_effects" | sed -n 's/.*"name":"opacity","runs":\([0-9][0-9]*\).*/\1/p')
+	[ -n "$before_runs" ] && [ -n "$after_runs" ] && [ "$after_runs" -gt "$before_runs" ] ||
+		fail "opacity effect pass should run for opacity=0.8 rule; before='$before_effects' after='$after_effects'"
 	stop_rule_client
 	wait_for_node_count "$base_nodes"
 fi

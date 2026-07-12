@@ -23,7 +23,7 @@ esac
 
 out=$("$SHALEC_BIN" query --effects)
 case "$out" in
-	*'"name":"scene"'*'"frames":'*'"commits":'*'"failures":'*) ;;
+	*'"name":"scene"'*'"frames":'*'"commits":'*'"failures":'*'"name":"opacity"'*'"runs":'*'"skips":'*) ;;
 	*) fail "query --effects expected scene render instrumentation, got '$out'" ;;
 esac
 

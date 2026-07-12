@@ -9,6 +9,38 @@
 
 #include "shale.h"
 
+struct opacity_ctx {
+	float opacity;
+};
+
+static void set_buffer_opacity(struct wlr_scene_buffer *buffer,
+		int sx, int sy, void *data) {
+	struct opacity_ctx *ctx = data;
+	(void)sx;
+	(void)sy;
+	wlr_scene_buffer_set_opacity(buffer, ctx->opacity);
+}
+
+static void shale_effects_apply_opacity(struct shale_toplevel *toplevel) {
+	if (toplevel == NULL || toplevel->node == NULL || toplevel->scene_tree == NULL) {
+		return;
+	}
+	double opacity = toplevel->node->opacity;
+	if (opacity < 0.0) {
+		opacity = 0.0;
+	} else if (opacity > 1.0) {
+		opacity = 1.0;
+	}
+	struct opacity_ctx ctx = {(float)opacity};
+	wlr_scene_node_for_each_buffer(&toplevel->scene_tree->node,
+		set_buffer_opacity, &ctx);
+	if (opacity < 1.0) {
+		toplevel->server->render_opacity_runs++;
+	} else {
+		toplevel->server->render_opacity_skips++;
+	}
+}
+
 struct wlr_surface *shale_toplevel_surface(struct shale_toplevel *toplevel) {
 	if (toplevel == NULL) {
 		return NULL;
@@ -196,6 +228,7 @@ static void apply_rule_effects(struct shale_toplevel *toplevel) {
 	if (rule_bool(toplevel->server, toplevel, "blur", &blur)) {
 		n->blur = blur;
 	}
+	shale_effects_apply_opacity(toplevel);
 }
 
 static struct shale_desktop *rule_desktop(struct shale_server *server, const char *value) {
@@ -344,6 +377,8 @@ static void xdg_toplevel_commit(struct wl_listener *listener, void *data) {
 			wlr_xdg_toplevel_decoration_v1_set_mode(toplevel->xdg_decoration,
 				WLR_XDG_TOPLEVEL_DECORATION_V1_MODE_SERVER_SIDE);
 		}
+	} else if (toplevel->node != NULL) {
+		shale_effects_apply_opacity(toplevel);
 	}
 }
 

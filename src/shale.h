@@ -327,6 +327,8 @@ struct shale_server {
 	uint64_t render_frames;
 	uint64_t render_scene_commits;
 	uint64_t render_scene_commit_failures;
+	uint64_t render_opacity_runs;
+	uint64_t render_opacity_skips;
 
 	struct wlr_cursor *cursor;
 	struct wlr_xcursor_manager *cursor_mgr;

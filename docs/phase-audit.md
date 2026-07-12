@@ -1029,6 +1029,11 @@ Implemented:
   frame-event count, successful scene commits, and scene commit failures.
   This replaces the old empty-array placeholder and gives Phase 6 a contract
   surface before individual effect passes are added.
+- Opacity is the first real effect slice. Rule-driven `opacity=<0.0-1.0>`
+  metadata is applied to every wlroots scene buffer under the managed
+  toplevel via `wlr_scene_buffer_set_opacity`, and `query --effects`
+  reports opacity pass run/skip counters. Contract coverage maps an
+  `opacity=0.8` rule client and verifies the opacity pass counter increases.
 
 Missing:
 - Custom render loop.
