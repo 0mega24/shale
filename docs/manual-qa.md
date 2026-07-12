@@ -229,7 +229,7 @@ Phase 5 real multi-monitor findings:
   are geometry-based global entries; fixed by migrating floating toplevels
   into the survivor monitor rectangle, covered by
   `test_unplug_monitor_migrates_floating_toplevel`. Real physical unplug/
-  replug smoke has not been rerun after the crash fixes.
+  replug smoke after the crash fixes: **pass, user-reported 2026-07-12**.
 
 Phase 5 floating lifecycle findings:
 - Mixed tiled/floating close crash: **implementation bug, user-reported**.
@@ -238,18 +238,19 @@ Phase 5 floating lifecycle findings:
   Fixed in code by purging focus history before freeing a floating node;
   automated tree coverage and `test/contract_floating_close.sh` passed after
   the fix. The contract maps three real xdg-shell clients, floats one, and
-  closes all three cooperatively through `node -c`; the exact manual desktop
-  three-window close sequence has not been rerun after the fix.
+  closes all three cooperatively through `node -c`. The exact manual desktop
+  three-window close sequence after the fix: **pass, user-reported
+  2026-07-12**.
 
 Phase 5 output-management findings:
-- `wlr-output-management`: **implemented, unverified**. Shale now advertises
+- `wlr-output-management`: **pass, user-reported 2026-07-12**. Shale now advertises
   the protocol, publishes output heads, and handles client test/apply requests
   through the wlroots backend state path. Position updates are applied to the
   Shale output layout; enable/disable shares the same monitor bind/unbind
-  migration policy as physical hot-plug. External client smoke is not run on
-  this host because no `wayland-info`, `kanshi`, or `wdisplays` binary is
-  currently available in PATH. Automated verification for this slice is
-  limited to compile plus the existing monitor and multi-monitor contracts.
+  migration policy as physical hot-plug. External client smoke was reported
+  passing by the user; exact client command transcript was not captured.
+  Automated verification for this slice remains compile plus the existing
+  monitor and multi-monitor contracts.
 
 Phase 5 Xwayland findings:
 - Xwayland surface management: **pass, contained automated smoke**. Shale
@@ -266,5 +267,10 @@ Phase 5 three-monitor findings:
   starts the headless backend with two extra outputs, verifies three
   monitors with independent desktop rings via scoped `query -m ... -D`,
   then sends `wm -q` and waits for Shale to exit. This is automated
-  headless evidence only; the real three-monitor NVIDIA exit check still
-  needs hardware/manual QA.
+  headless evidence only. Real three-monitor NVIDIA exit check: **pass,
+  user-reported 2026-07-12**.
+
+Phase 5 scratchpad parity findings:
+- Scratchpad rule capture, toggle behavior, and promotion parity with the
+  user's bspwm fork: **pass, user-reported 2026-07-12**. Exact command
+  transcript was not captured.

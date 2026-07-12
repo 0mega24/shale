@@ -22,7 +22,10 @@ case "$out" in
 esac
 
 out=$("$SHALEC_BIN" query --effects)
-[ "$out" = "[]" ] || fail "query --effects expected Phase 6 placeholder [], got '$out'"
+case "$out" in
+	*'"name":"scene"'*'"frames":'*'"commits":'*'"failures":'*) ;;
+	*) fail "query --effects expected scene render instrumentation, got '$out'" ;;
+esac
 
 # Selector-scope combinations narrow output when the selected scope exists.
 out=$("$SHALEC_BIN" query -m focused -D)

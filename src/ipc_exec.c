@@ -736,7 +736,13 @@ static struct ipc_response exec_query(struct shale_server *server,
 		return resp_ok(ipc_json_stack(server));
 	}
 	if (cmd->effects) {
-		return resp_ok(strdup("[]"));
+		char *buf = calloc(1, 192);
+		snprintf(buf, 192,
+			"[{\"name\":\"scene\",\"frames\":%llu,\"commits\":%llu,\"failures\":%llu}]",
+			(unsigned long long)server->render_frames,
+			(unsigned long long)server->render_scene_commits,
+			(unsigned long long)server->render_scene_commit_failures);
+		return resp_ok(buf);
 	}
 	return resp_err("query requires at least one output flag");
 }

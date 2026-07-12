@@ -324,6 +324,9 @@ struct shale_server {
 	struct shale_rule_store rules;
 	struct shale_ipc ipc;
 	struct shale_hkd_state hkd;
+	uint64_t render_frames;
+	uint64_t render_scene_commits;
+	uint64_t render_scene_commit_failures;
 
 	struct wlr_cursor *cursor;
 	struct wlr_xcursor_manager *cursor_mgr;

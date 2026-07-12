@@ -154,7 +154,7 @@ consume them in tree order before normal insertion splits another window.
 | `-S`, `--stack` | | dump stacking order as JSON |
 | `-m`, `-d`, `-n` | `SEL` | scope the query to a monitor/desktop/node selector |
 | `--names` | | print names instead of IDs where applicable |
-| `--effects` | | dump active render-effect passes as JSON (shale extension) |
+| `--effects` | | dump render/effect pass instrumentation as JSON (shale extension) |
 
 > **Deliberate bspc divergence:** `-T`/`--tree` with no `-n` selector dumps
 > only the tiled BSP tree (the desktop's tiling root). Floating nodes are

@@ -10,20 +10,17 @@ assumptions, and remediation queue.
 
 ## Current State
 
-Development is moving into Phase 5. Phase 3 is complete, and Phase 4's
-hotkey/`shale-hkd` work is implemented and validated against the real
-`sxhkdrc` plus targeted nested/TTY smoke evidence. The original full-day
-daily-drive soak remains deferred, so Phase 4 is not marked complete in
-`docs/phase-audit.md`, but it is no longer blocking Phase 5 work.
+Development is moving into Phase 6. Phase 5 is complete, with automated
+coverage and user-reported manual exit evidence recorded in
+`docs/phase-audit.md` and `docs/manual-qa.md`. Phase 4's original full-day
+daily-drive soak remains deferred by project decision, but it no longer
+blocks Phase 6 work.
 
 Remaining near-term work:
-- Establish Phase 5 data structures for real monitor and desktop ownership.
-- Replace partial single-monitor/single-desktop command behavior with real
-  Phase 5 behavior.
-- Investigate and track compositor memory footprint before adding more
-  long-lived Phase 5 state.
-- Record nested, bare DRM, Mesa, and NVIDIA smoke-test results before marking
-  earlier phase exit criteria complete.
+- Design the Phase 6 render path around wlroots 0.18 before landing effects.
+- Add render instrumentation hooks for damage/effect verification.
+- Implement and verify the effect pipeline incrementally: opacity first,
+  then corners, blur, shadows, and animations.
 
 ## Phase 0 — Foundations
 

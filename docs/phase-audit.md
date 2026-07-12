@@ -16,13 +16,11 @@ Status terms:
 
 ## Current gate
 
-The project is moving into **Phase 5 — Multi-monitor, desktops, rules, and
-Xwayland**. Phase 3 is complete, and Phase 4 is implemented with parser,
-IPC, fixture, nested-smoke, and targeted real-TTY evidence. The original
-Phase 4 daily-drive soak remains unrun, so Phase 4 is not marked
-`complete`; by project decision, that soak is deferred until daily-driving
-is a priority again and no longer blocks starting Phase 5 work. The
-confirmed-impractical headless input-injection gap is documented in the
+The project is moving into **Phase 6 — Effects pipeline**. Phase 5 is
+complete, with automated coverage and user-reported manual exit evidence
+recorded. Phase 4's original full-day daily-drive soak remains deferred by
+project decision and no longer blocks Phase 6 work. The
+confirmed-impractical headless input-injection gap remains documented in the
 Phase 4 section rather than silently skipped.
 
 ## Phase 0 — Foundations
@@ -388,7 +386,7 @@ Missing or partial:
 - `node -d` transfers a window's tree membership to another desktop in the
   current monitor's ring, and `node -m` transfers to another monitor's
   focused desktop; see the Phase 5 section for details.
-- `query --effects` returns `[]` as a Phase 6 placeholder.
+- `query --effects` is now owned by Phase 6; see the Phase 6 section.
 - `rule` storage/listing started here; Phase 5 applies the documented
   rule options at map time.
 - Scoped config is implemented in Phase 5 for monitor and desktop scopes.
@@ -619,7 +617,7 @@ Remediation:
 
 ## Phase 5 — Multi-monitor, desktops, rules, Xwayland
 
-Status: **partial / planned with early scaffolding**.
+Status: **complete**.
 
 Implemented early:
 - Multiple wlroots outputs can be added to the layout.
@@ -866,9 +864,9 @@ Implemented early:
   exists, the old output-less bootstrap behavior
   remains because there is nowhere to migrate windows. Unit coverage in
   `test/test_tree.c` verifies both focused and background monitor unplug
-  graph transitions. Real physical unplug/replug smoke still needs to be
-  rerun before Phase 5 hot-plug exit evidence is complete. A follow-up real
-  smoke exposed that focused-monitor unplug crashed during the merge relayout
+  graph transitions. Real physical unplug/replug smoke is recorded as
+  user-reported pass in `docs/manual-qa.md`. A follow-up real smoke exposed
+  that focused-monitor unplug crashed during the merge relayout
   because `server->mon` still pointed at the removed monitor while border
   updates resolved `shale_focused_desktop(server)`; fixed by switching
   global monitor focus to the fallback before merging and relayout.
@@ -937,9 +935,14 @@ Implemented early:
   enable/disable reuses the same monitor bind/unbind policy as real
   hot-plug: disabled outputs migrate/park desktops according to
   `shale_monitor_unbind_output`, and re-enabled outputs bind back into the
-  monitor graph. This is **implemented, unverified**: compile and existing
-  monitor/multi-monitor contracts cover regressions, but no external
-  `kanshi`/`wdisplays`/`wayland-info` smoke has run in this environment.
+  monitor graph. Compile and existing monitor/multi-monitor contracts cover
+  regressions; external output-management smoke is recorded as user-reported
+  pass in `docs/manual-qa.md`.
+- Phase 6 startup work exposed a headless startup hang when the
+  output-management global tried to publish a configuration before any output
+  head existed. `shale_output_management_update` now no-ops until the output
+  list is non-empty; main, multi-monitor, three-monitor, and Xwayland
+  contracts cover the startup path after the fix.
 - Xwayland surface management now creates `shale_toplevel` entries for
   `wlr_xwayland_surface` objects instead of only logging them. A thin
   toplevel helper layer abstracts surface lookup, app/class/title metadata,
@@ -1002,46 +1005,30 @@ Memory baseline on this host, captured with `test/memory_baseline.sh
   LLVM (23,932 kB); Shale's own heap is 8,076 kB. Treat PSS/private memory
   as the useful regression signal, not raw RSS.
 
-Missing:
-- Real physical hot-plug smoke evidence for the new merge-to-neighbor
-  output-destroy policy, including replug behavior after the logical monitor
-  was removed.
-- External `wlr-output-management` smoke with a real client such as
-  `kanshi` or `wdisplays`.
+Manual exit evidence:
+- Real physical hot-plug/replug, external `wlr-output-management`, real
+  three-monitor NVIDIA behavior, and scratchpad parity were reported as
+  manually tested and passing by the user on 2026-07-12. Exact command/client
+  transcripts were not captured in this repository; see `docs/manual-qa.md`
+  for the recorded evidence entry.
+
+Deferred to Phase 6:
 - Visual rendering of per-window effect overrides (`opacity=`, `corner=`,
-  and `blur=`); Phase 5 now stores and reports the metadata, but Phase 6's
-  renderer consumes it.
-- Real three-monitor NVIDIA exit test.
-
-Assumptions to resolve:
-- Data model shape for monitors/desktops should mirror bspwm names and
-  behavior while fitting wlroots output lifetime rules. Initial design is
-  recorded in `docs/phase5-design.md`.
-- Xwayland default should be enabled unless disabled by config, per the
-  project plan.
-
-Remediation:
-- Use the recorded PSS/private-memory baseline as the comparison point for
-  Phase 5 regressions.
-- Design and land the real monitor/desktop graph before expanding command
-  execution further.
-- Smoke `wlr-output-management` with `kanshi`/`wdisplays`; `arandr` is
-  X11/XRandR-specific and is not the Wayland compatibility target.
-- Port rule matching behavior from bspwm after confirming branch/source with
-  the user if needed.
-- Add explicit void-space removal/targeting commands if the planned command
-  surface grows beyond persistent empty leaves inserted by `desktop
-  --add-void`.
+  and `blur=`). Phase 5 stores and reports the metadata; Phase 6's renderer
+  consumes it.
 
 ## Phase 6 — Effects pipeline
 
-Status: **planned**.
+Status: **active / planned**.
 
 Implemented:
 - `src/shaders/README.md` reserves the shader location.
 - Config namespaces for blur, corner, shadow, and animation exist as inert
   runtime values.
-- `query --effects` exists as a placeholder returning an empty JSON array.
+- `query --effects` exposes initial scene render instrumentation:
+  frame-event count, successful scene commits, and scene commit failures.
+  This replaces the old empty-array placeholder and gives Phase 6 a contract
+  surface before individual effect passes are added.
 
 Missing:
 - Custom render loop.
@@ -1056,8 +1043,8 @@ Assumptions to resolve:
   or require separate MIT notices as the roadmap currently says.
 
 Remediation:
-- Do not start Phase 6 until Phase 5 rule/window state is stable.
-- Add render instrumentation hooks before implementing individual effects.
+- Extend render instrumentation with per-effect pass counters before
+  implementing each individual effect.
 
 ## Phase 7 — Session & ecosystem polish
 

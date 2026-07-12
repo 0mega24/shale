@@ -18,7 +18,7 @@ static struct shale_output *output_for_wlr(struct shale_server *server,
 }
 
 void shale_output_management_update(struct shale_server *server) {
-	if (server->output_manager == NULL) {
+	if (server->output_manager == NULL || wl_list_empty(&server->outputs)) {
 		return;
 	}
 

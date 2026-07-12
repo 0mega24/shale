@@ -20,12 +20,18 @@ void shale_output_update_monitor_rect(struct shale_server *server, struct shale_
 
 static void output_frame(struct wl_listener *listener, void *data) {
 	struct shale_output *output = wl_container_of(listener, output, frame);
-	struct wlr_scene *scene = output->server->scene;
+	struct shale_server *server = output->server;
+	struct wlr_scene *scene = server->scene;
 
 	struct wlr_scene_output *scene_output = wlr_scene_get_scene_output(
 		scene, output->wlr_output);
 
-	wlr_scene_output_commit(scene_output, NULL);
+	server->render_frames++;
+	if (wlr_scene_output_commit(scene_output, NULL)) {
+		server->render_scene_commits++;
+	} else {
+		server->render_scene_commit_failures++;
+	}
 
 	struct timespec now;
 	clock_gettime(CLOCK_MONOTONIC, &now);
