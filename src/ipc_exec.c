@@ -736,14 +736,20 @@ static struct ipc_response exec_query(struct shale_server *server,
 		return resp_ok(ipc_json_stack(server));
 	}
 	if (cmd->effects) {
-		char *buf = calloc(1, 256);
-		snprintf(buf, 256,
-			"[{\"name\":\"scene\",\"frames\":%llu,\"commits\":%llu,\"failures\":%llu},"
+		char *buf = calloc(1, 384);
+		uint64_t avg_ns = server->render_scene_timer_samples > 0 ?
+			server->render_scene_total_duration_ns / server->render_scene_timer_samples : 0;
+		snprintf(buf, 384,
+			"[{\"name\":\"scene\",\"frames\":%llu,\"commits\":%llu,\"failures\":%llu,"
+			"\"timer_samples\":%llu,\"last_render_ns\":%llu,\"avg_render_ns\":%llu},"
 			"{\"name\":\"opacity\",\"runs\":%llu,\"skips\":%llu},"
 			"{\"name\":\"corner\",\"runs\":%llu,\"skips\":%llu}]",
 			(unsigned long long)server->render_frames,
 			(unsigned long long)server->render_scene_commits,
 			(unsigned long long)server->render_scene_commit_failures,
+			(unsigned long long)server->render_scene_timer_samples,
+			(unsigned long long)server->render_scene_last_duration_ns,
+			(unsigned long long)avg_ns,
 			(unsigned long long)server->render_opacity_runs,
 			(unsigned long long)server->render_opacity_skips,
 			(unsigned long long)server->render_corner_runs,

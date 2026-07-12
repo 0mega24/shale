@@ -299,6 +299,7 @@ struct shale_server {
 	struct wlr_backend *backend;
 	struct wlr_session *session;
 	struct wlr_renderer *renderer;
+	struct wlr_render_timer *render_timer;
 	struct wlr_allocator *allocator;
 	struct wlr_compositor *compositor;
 	struct wlr_scene *scene;
@@ -329,6 +330,9 @@ struct shale_server {
 	uint64_t render_frames;
 	uint64_t render_scene_commits;
 	uint64_t render_scene_commit_failures;
+	uint64_t render_scene_timer_samples;
+	uint64_t render_scene_last_duration_ns;
+	uint64_t render_scene_total_duration_ns;
 	uint64_t render_opacity_runs;
 	uint64_t render_opacity_skips;
 	uint64_t render_corner_runs;

@@ -1044,6 +1044,20 @@ Implemented:
   eventual SDF mask pass has a stable introspection row. Contract coverage
   verifies configured defaults, rule override, explicit zero override, and
   the `query --effects` row.
+- Scene render instrumentation now records wlroots render-timer samples where
+  the active renderer supports them. `query --effects` reports
+  `timer_samples`, `last_render_ns`, and `avg_render_ns` on the `scene` row
+  alongside frame/commit/failure counters. Pixman software rendering keeps
+  those timing fields at zero because wlroots' render timer is GPU-backed,
+  but the same query contract covers the field shape on the headless Pixman
+  fallback.
+- Phase 6 verification exposed an Xwayland startup-order bug: starting
+  Xwayland before IPC setup could block ordinary headless startup before
+  contracts could drive the compositor. Shale now exports `WAYLAND_DISPLAY`
+  before backend start, initializes IPC before optional startup commands, and
+  starts Xwayland synchronously only when a startup command needs it; the
+  live `xwayland.enabled` config toggle and the dedicated Xwayland contract
+  still verify the Xwayland path.
 
 Missing:
 - Custom render loop.

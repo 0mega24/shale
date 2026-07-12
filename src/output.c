@@ -27,10 +27,27 @@ static void output_frame(struct wl_listener *listener, void *data) {
 		scene, output->wlr_output);
 
 	server->render_frames++;
-	if (wlr_scene_output_commit(scene_output, NULL)) {
+	struct wlr_scene_timer timer = {0};
+	struct wlr_scene_output_state_options options = {0};
+	struct wlr_scene_output_state_options *options_ptr = NULL;
+	if (server->render_timer != NULL) {
+		timer.render_timer = server->render_timer;
+		options.timer = &timer;
+		options_ptr = &options;
+	}
+	if (wlr_scene_output_commit(scene_output, options_ptr)) {
 		server->render_scene_commits++;
 	} else {
 		server->render_scene_commit_failures++;
+	}
+	if (server->render_timer != NULL) {
+		int64_t duration = wlr_scene_timer_get_duration_ns(&timer);
+		if (duration >= 0) {
+			server->render_scene_last_duration_ns = (uint64_t)duration;
+			server->render_scene_total_duration_ns += (uint64_t)duration;
+			server->render_scene_timer_samples++;
+		}
+		wlr_scene_timer_finish(&timer);
 	}
 
 	struct timespec now;

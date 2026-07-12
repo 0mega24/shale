@@ -9,6 +9,7 @@
 #include <wlr/backend/headless.h>
 #include <wlr/backend/multi.h>
 #include <wlr/render/allocator.h>
+#include <wlr/render/pixman.h>
 #include <wlr/render/wlr_renderer.h>
 #include <wlr/types/wlr_compositor.h>
 #include <wlr/types/wlr_data_device.h>
@@ -112,13 +113,13 @@ int main(int argc, char *argv[]) {
 	shale_surface_init(&server);
 	shale_seat_init(&server);
 	shale_input_init(&server);
-	shale_xwayland_update(&server);
 
 	const char *socket = wl_display_add_socket_auto(server.wl_display);
 	if (!socket) {
 		wlr_backend_destroy(server.backend);
 		return 1;
 	}
+	setenv("WAYLAND_DISPLAY", socket, true);
 
 	if (!wlr_backend_start(server.backend)) {
 		wlr_backend_destroy(server.backend);
@@ -142,14 +143,18 @@ int main(int argc, char *argv[]) {
 		shale_add_headless_outputs(server.backend, extra_outputs);
 	}
 
+	if (!wlr_renderer_is_pixman(server.renderer)) {
+		server.render_timer = wlr_render_timer_create(server.renderer);
+	}
+
 	if (!shale_ipc_init(&server)) {
 		wlr_log(WLR_ERROR, "failed to start IPC socket");
 		wl_display_destroy(server.wl_display);
 		return 1;
 	}
 
-	setenv("WAYLAND_DISPLAY", socket, true);
 	if (startup_cmd) {
+		shale_xwayland_update(&server);
 		pid_t pid = fork();
 		if (pid == 0) {
 			execl("/bin/sh", "/bin/sh", "-c", startup_cmd, (void *)NULL);
@@ -169,6 +174,9 @@ int main(int argc, char *argv[]) {
 	wlr_xcursor_manager_destroy(server.cursor_mgr);
 	wlr_cursor_destroy(server.cursor);
 	wlr_allocator_destroy(server.allocator);
+	if (server.render_timer != NULL) {
+		wlr_render_timer_destroy(server.render_timer);
+	}
 	wlr_renderer_destroy(server.renderer);
 	wlr_backend_destroy(server.backend);
 	wl_display_destroy(server.wl_display);
