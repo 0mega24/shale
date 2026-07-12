@@ -186,8 +186,26 @@ if [ -x "${HEADLESS_CLIENT_BIN:-}" ]; then
 fi
 "$SHALEC_BIN" rule -r all || fail "rule -r all after center application failed"
 
+if [ -x "${HEADLESS_CLIENT_BIN:-}" ]; then
+	"$SHALEC_BIN" config opacity.default 0.6 || fail "config opacity.default 0.6 failed"
+	base_nodes=$(node_count)
+	SHALE_HEADLESS_APP_ID=DefaultOpacityProbe "$HEADLESS_CLIENT_BIN" >"$CLIENT_LOG" 2>&1 &
+	CLIENT_PID=$!
+	wait_for_mapped_client "$CLIENT_LOG"
+	wait_for_node_count $((base_nodes + 1))
+	out=$("$SHALEC_BIN" query -T -n focused)
+	case "$out" in
+		*'"effects":{"opacity":0.6000,'*'"app_id":"DefaultOpacityProbe"'*) ;;
+		*) fail "opacity.default should set effective opacity for clients without rule overrides, got '$out'" ;;
+	esac
+	stop_rule_client
+	wait_for_node_count "$base_nodes"
+	"$SHALEC_BIN" config opacity.default 1.0 || fail "config opacity.default restore failed"
+fi
+
 "$SHALEC_BIN" rule -a EffectProbe opacity=0.8 corner=6 blur=on || fail "rule -a EffectProbe effects failed"
 if [ -x "${HEADLESS_CLIENT_BIN:-}" ]; then
+	"$SHALEC_BIN" config opacity.default 0.6 || fail "config opacity.default 0.6 before effect rule failed"
 	base_nodes=$(node_count)
 	before_effects=$("$SHALEC_BIN" query --effects)
 	SHALE_HEADLESS_APP_ID=EffectProbe "$HEADLESS_CLIENT_BIN" >"$CLIENT_LOG" 2>&1 &
@@ -206,6 +224,7 @@ if [ -x "${HEADLESS_CLIENT_BIN:-}" ]; then
 		fail "opacity effect pass should run for opacity=0.8 rule; before='$before_effects' after='$after_effects'"
 	stop_rule_client
 	wait_for_node_count "$base_nodes"
+	"$SHALEC_BIN" config opacity.default 1.0 || fail "config opacity.default restore after effect rule failed"
 fi
 "$SHALEC_BIN" rule -r all || fail "rule -r all after effect metadata application failed"
 

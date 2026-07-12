@@ -114,6 +114,7 @@ struct shale_node {
 	struct wlr_scene_rect *queued_fill;
 	struct wlr_scene_rect *queued_border[4];
 	double opacity;
+	bool opacity_override;
 	int corner_radius;
 	bool blur;
 	/* tiled geometry remembered while floating/fullscreen, and vice versa */
@@ -468,6 +469,9 @@ void shale_toplevel_set_fullscreen(struct shale_toplevel *toplevel, bool fullscr
 void shale_toplevel_close(struct shale_toplevel *toplevel);
 void shale_toplevel_kill(struct shale_toplevel *toplevel);
 void shale_toplevel_map(struct shale_toplevel *toplevel);
+double shale_node_effective_opacity(struct shale_server *server, struct shale_node *n);
+void shale_effects_apply_toplevel(struct shale_toplevel *toplevel);
+void shale_effects_apply_all(struct shale_server *server);
 
 /* input.c */
 void shale_input_init(struct shale_server *server);

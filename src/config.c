@@ -22,6 +22,8 @@ static const struct default_kv defaults[] = {
 	{"presel_feedback_fill_alpha", "0.12"},
 	{"presel_feedback_mode", "retile"}, /* "retile" or "overlay" */
 	{"external_rules_command", ""},
+	{"opacity.enabled", "true"},
+	{"opacity.default", "1.0"},
 	{"blur.enabled", "false"},
 	{"blur.strength", "0"},
 	{"blur.exclude", ""},

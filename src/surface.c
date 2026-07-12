@@ -21,16 +21,11 @@ static void set_buffer_opacity(struct wlr_scene_buffer *buffer,
 	wlr_scene_buffer_set_opacity(buffer, ctx->opacity);
 }
 
-static void shale_effects_apply_opacity(struct shale_toplevel *toplevel) {
+void shale_effects_apply_toplevel(struct shale_toplevel *toplevel) {
 	if (toplevel == NULL || toplevel->node == NULL || toplevel->scene_tree == NULL) {
 		return;
 	}
-	double opacity = toplevel->node->opacity;
-	if (opacity < 0.0) {
-		opacity = 0.0;
-	} else if (opacity > 1.0) {
-		opacity = 1.0;
-	}
+	double opacity = shale_node_effective_opacity(toplevel->server, toplevel->node);
 	struct opacity_ctx ctx = {(float)opacity};
 	wlr_scene_node_for_each_buffer(&toplevel->scene_tree->node,
 		set_buffer_opacity, &ctx);
@@ -38,6 +33,29 @@ static void shale_effects_apply_opacity(struct shale_toplevel *toplevel) {
 		toplevel->server->render_opacity_runs++;
 	} else {
 		toplevel->server->render_opacity_skips++;
+	}
+}
+
+static void apply_effects_leaf(struct shale_node *n, void *data) {
+	(void)data;
+	if (n->client != NULL) {
+		shale_effects_apply_toplevel(n->client);
+	}
+}
+
+void shale_effects_apply_all(struct shale_server *server) {
+	for (struct shale_monitor *m = server->mon_head; m != NULL; m = m->next) {
+		for (struct shale_desktop *d = m->desk_head; d != NULL; d = d->next) {
+			shale_tree_for_each_leaf(d->root, apply_effects_leaf, NULL);
+		}
+	}
+	struct shale_floating_entry *entry;
+	wl_list_for_each(entry, &server->floating.entries, link) {
+		shale_effects_apply_toplevel(entry->toplevel);
+	}
+	struct shale_scratchpad_entry *scratch;
+	wl_list_for_each(scratch, &server->scratchpad.entries, link) {
+		shale_effects_apply_toplevel(scratch->toplevel);
 	}
 }
 
@@ -215,6 +233,7 @@ static void apply_rule_effects(struct shale_toplevel *toplevel) {
 			if (opacity < 0.0) opacity = 0.0;
 			if (opacity > 1.0) opacity = 1.0;
 			n->opacity = opacity;
+			n->opacity_override = true;
 		}
 	}
 	if (shale_rule_match_option(toplevel->server, toplevel,
@@ -228,7 +247,7 @@ static void apply_rule_effects(struct shale_toplevel *toplevel) {
 	if (rule_bool(toplevel->server, toplevel, "blur", &blur)) {
 		n->blur = blur;
 	}
-	shale_effects_apply_opacity(toplevel);
+	shale_effects_apply_toplevel(toplevel);
 }
 
 static struct shale_desktop *rule_desktop(struct shale_server *server, const char *value) {
@@ -378,7 +397,7 @@ static void xdg_toplevel_commit(struct wl_listener *listener, void *data) {
 				WLR_XDG_TOPLEVEL_DECORATION_V1_MODE_SERVER_SIDE);
 		}
 	} else if (toplevel->node != NULL) {
-		shale_effects_apply_opacity(toplevel);
+		shale_effects_apply_toplevel(toplevel);
 	}
 }
 

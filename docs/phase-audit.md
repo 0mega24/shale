@@ -1029,18 +1029,19 @@ Implemented:
   frame-event count, successful scene commits, and scene commit failures.
   This replaces the old empty-array placeholder and gives Phase 6 a contract
   surface before individual effect passes are added.
-- Opacity is the first real effect slice. Rule-driven `opacity=<0.0-1.0>`
-  metadata is applied to every wlroots scene buffer under the managed
-  toplevel via `wlr_scene_buffer_set_opacity`, and `query --effects`
-  reports opacity pass run/skip counters. Contract coverage maps an
-  `opacity=0.8` rule client and verifies the opacity pass counter increases.
+- Opacity is the first real effect slice. `opacity.enabled` and
+  `opacity.default` are live config keys, rule-driven `opacity=<0.0-1.0>`
+  overrides the configured default per window, effective opacity is applied
+  to every wlroots scene buffer under the managed toplevel via
+  `wlr_scene_buffer_set_opacity`, and `query --effects` reports opacity pass
+  run/skip counters. Contract coverage maps an `opacity=0.8` rule client and
+  verifies the opacity pass counter increases.
 
 Missing:
 - Custom render loop.
 - Damage tracking.
-- Blur, corners, shadows, opacity handling, fade animations, move/resize
-  animations, effect rule overrides, software fallback verification, and
-  effect introspection.
+- Blur, corners, shadows, fade animations, move/resize animations, software
+  fallback verification, and deeper effect introspection.
 
 Assumptions to resolve:
 - Exact wlroots renderer path to wrap for wlroots 0.18.

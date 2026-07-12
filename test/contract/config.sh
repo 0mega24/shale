@@ -65,6 +65,19 @@ out=$("$SHALEC_BIN" config pointer_action3)
 [ "$out" = "focus" ] || fail "config pointer_action3 after set expected 'focus', got '$out'"
 "$SHALEC_BIN" config pointer_action3 resize_corner || fail "config pointer_action3 restore failed"
 
+out=$("$SHALEC_BIN" config opacity.enabled)
+[ "$out" = "true" ] || fail "config opacity.enabled default expected 'true', got '$out'"
+"$SHALEC_BIN" config opacity.enabled false || fail "config opacity.enabled false failed"
+out=$("$SHALEC_BIN" config opacity.enabled)
+[ "$out" = "false" ] || fail "config opacity.enabled after set expected 'false', got '$out'"
+"$SHALEC_BIN" config opacity.enabled true || fail "config opacity.enabled restore failed"
+out=$("$SHALEC_BIN" config opacity.default)
+[ "$out" = "1.0" ] || fail "config opacity.default default expected '1.0', got '$out'"
+"$SHALEC_BIN" config opacity.default 0.85 || fail "config opacity.default 0.85 failed"
+out=$("$SHALEC_BIN" config opacity.default)
+[ "$out" = "0.85" ] || fail "config opacity.default after set expected '0.85', got '$out'"
+"$SHALEC_BIN" config opacity.default 1.0 || fail "config opacity.default restore failed"
+
 out=$("$SHALEC_BIN" config -m focused border_width)
 [ "$out" = "7" ] || fail "config -m focused border_width expected inherited '7', got '$out'"
 "$SHALEC_BIN" config -m focused border_width 9 || fail "config -m focused border_width 9 failed"

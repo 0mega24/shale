@@ -225,6 +225,7 @@ Shale extensions live under a namespace prefix:
 
 | Namespace | Keys |
 |---|---|
+| `opacity.*` | `enabled`, `default` |
 | `blur.*` | `enabled`, `strength`, `exclude` |
 | `corner.*` | `radius` |
 | `shadow.*` | `enabled`, `radius`, `opacity`, `offset` |

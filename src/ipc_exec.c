@@ -814,6 +814,7 @@ static struct ipc_response exec_config(struct shale_server *server,
 			} else if (scope_d != NULL && scope_d->monitor != NULL) {
 				shale_tree_relayout_monitor(server, scope_d->monitor);
 			}
+			shale_effects_apply_all(server);
 			return resp_ok(NULL);
 		}
 		shale_config_set(server, cmd->key, cmd->value);
@@ -821,6 +822,7 @@ static struct ipc_response exec_config(struct shale_server *server,
 			return resp_err("failed to update xwayland");
 		}
 		shale_tree_relayout(server);
+		shale_effects_apply_all(server);
 		return resp_ok(NULL);
 	}
 	if (cmd->has_scope) {
@@ -866,6 +868,8 @@ static struct ipc_response exec_wm(struct shale_server *server,
 		shale_config_reset(server);
 		shale_rule_remove_all(server);
 		shale_bindings_remove_all(server);
+		shale_tree_relayout(server);
+		shale_effects_apply_all(server);
 		return resp_ok(NULL);
 	case WM_RESTART_HARD: {
 		struct wl_event_loop *loop = wl_display_get_event_loop(server->wl_display);

@@ -78,7 +78,7 @@ static const char *layer_name(enum shale_layer l) {
 	return "normal";
 }
 
-static void append_node(struct strbuf *sb, struct shale_node *n) {
+static void append_node(struct strbuf *sb, struct shale_server *server, struct shale_node *n) {
 	if (n == NULL) {
 		sb_append(sb, "null");
 		return;
@@ -89,7 +89,7 @@ static void append_node(struct strbuf *sb, struct shale_node *n) {
 		n->rectangle.x, n->rectangle.y, n->rectangle.width, n->rectangle.height);
 	sb_appendf(sb, "\"state\":\"%s\",\"layer\":\"%s\",", state_name(n->state), layer_name(n->layer));
 	sb_appendf(sb, "\"effects\":{\"opacity\":%.4f,\"corner\":%d,\"blur\":%s},",
-		n->opacity, n->corner_radius, n->blur ? "true" : "false");
+		shale_node_effective_opacity(server, n), n->corner_radius, n->blur ? "true" : "false");
 
 	static const struct { unsigned int bit; const char *name; } flag_names[] = {
 		{NODE_FLAG_HIDDEN, "hidden"}, {NODE_FLAG_STICKY, "sticky"},
@@ -127,18 +127,17 @@ static void append_node(struct strbuf *sb, struct shale_node *n) {
 		sb_appendf(sb, "\"type\":\"container\",\"split_type\":\"%s\",\"split_ratio\":%.4f,",
 			n->split_type == TYPE_HORIZONTAL ? "horizontal" : "vertical", n->split_ratio);
 		sb_append(sb, "\"first_child\":");
-		append_node(sb, n->first_child);
+		append_node(sb, server, n->first_child);
 		sb_append(sb, ",\"second_child\":");
-		append_node(sb, n->second_child);
+		append_node(sb, server, n->second_child);
 	}
 	sb_append(sb, "}");
 }
 
 char *ipc_json_tree(struct shale_server *server, struct shale_node *root) {
-	(void)server;
 	struct strbuf sb;
 	sb_init(&sb);
-	append_node(&sb, root);
+	append_node(&sb, server, root);
 	return sb.data;
 }
 

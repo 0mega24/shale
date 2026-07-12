@@ -783,10 +783,34 @@ double shale_tree_leaf_area(struct shale_node *n) {
 	return (double)n->rectangle.width * (double)n->rectangle.height;
 }
 
+static double clamp_opacity(double opacity) {
+	if (opacity < 0.0) {
+		return 0.0;
+	}
+	if (opacity > 1.0) {
+		return 1.0;
+	}
+	return opacity;
+}
+
 static struct shale_desktop *config_desktop_for_node(struct shale_server *server,
 		struct shale_node *n) {
 	struct shale_desktop *d = shale_node_owning_desktop(server, n);
 	return d != NULL ? d : shale_focused_desktop(server);
+}
+
+double shale_node_effective_opacity(struct shale_server *server, struct shale_node *n) {
+	if (server == NULL || n == NULL) {
+		return 1.0;
+	}
+	struct shale_desktop *d = config_desktop_for_node(server, n);
+	if (!shale_config_get_bool_for_desktop(server, d, "opacity.enabled", true)) {
+		return 1.0;
+	}
+	if (n->opacity_override) {
+		return clamp_opacity(n->opacity);
+	}
+	return clamp_opacity(shale_config_get_double_for_desktop(server, d, "opacity.default", 1.0));
 }
 
 void shale_apply_layout(struct shale_server *server, struct shale_node *n, struct wlr_box rect) {
