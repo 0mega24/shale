@@ -86,7 +86,7 @@ while ! printf '%s\n' "$effects" | grep -q '"last_buffers":[1-9]'; do
 done
 
 case "$effects" in
-	*'"renderer":"pixman"'*'"software":true'*'"effect_frame_requests":'*'"name":"opacity"'*'"runs":'*'"invalidations":'*'"enabled":true'*'"default":0.7500'*'"name":"corner"'*'"visual":"mask"'*'"radius":8'*'"name":"blur"'*'"runs":'*'"excluded":'*'"invalidations":'*'"enabled":true'*'"strength":5'*'"name":"shadow"'*'"runs":'*'"invalidations":'*'"enabled":true'*'"visual":"rect"'*'"radius":12'*'"opacity":0.4500'*'"offset":{"x":4,"y":6}'*'"name":"animation"'*'"runs":'*'"skips":'*'"dirty":'*'"clean":'*'"invalidations":'*'"enabled":true'*'"window_open":100'*'"window_close":110'*'"move":120'*'"resize":130'*'"workspace":140'*) ;;
+	*'"renderer":"pixman"'*'"software":true'*'"effect_frame_requests":'*'"name":"opacity"'*'"runs":'*'"invalidations":'*'"enabled":true'*'"default":0.7500'*'"name":"corner"'*'"visual":"shader-pending"'*'"radius":8'*'"name":"blur"'*'"runs":'*'"excluded":'*'"invalidations":'*'"enabled":true'*'"strength":5'*'"name":"shadow"'*'"runs":'*'"invalidations":'*'"enabled":true'*'"visual":"rect"'*'"radius":12'*'"opacity":0.4500'*'"offset":{"x":4,"y":6}'*'"name":"animation"'*'"runs":'*'"skips":'*'"dirty":'*'"clean":'*'"invalidations":'*'"enabled":true'*'"window_open":100'*'"window_close":110'*'"move":120'*'"resize":130'*'"workspace":140'*) ;;
 	*) fail "query --effects expected Pixman software effect metadata, got '$effects'" ;;
 esac
 

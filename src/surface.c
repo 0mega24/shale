@@ -1,5 +1,4 @@
 #include <assert.h>
-#include <math.h>
 #include <signal.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -72,153 +71,11 @@ static void corner_masks_clear(struct shale_toplevel *toplevel) {
 	}
 }
 
-static double clamp_unit(double value) {
-	if (value < 0.0) {
-		return 0.0;
-	}
-	if (value > 1.0) {
-		return 1.0;
-	}
-	return value;
-}
-
-static double corner_outside_alpha(int radius, int row, int col) {
-	double dx = (double)radius - ((double)col + 0.5);
-	double dy = (double)radius - ((double)row + 0.5);
-	double signed_distance = sqrt(dx * dx + dy * dy) - (double)radius;
-	return clamp_unit(0.5 + signed_distance);
-}
-
-static void corner_rect_add(struct shale_toplevel *toplevel,
-		struct wlr_scene_tree *parent, const float color[static 4],
-		struct wlr_box box, int corner, int row, int offset, int width) {
-	if (width <= 0) {
-		return;
-	}
-	struct shale_corner_mask *mask = calloc(1, sizeof(*mask));
-	mask->rect = wlr_scene_rect_create(parent, width, 1, color);
-	int x = box.x;
-	int y = box.y;
-	switch (corner) {
-	case 0:
-		x += offset;
-		y += row;
-		break;
-	case 1:
-		x += box.width - offset - width;
-		y += row;
-		break;
-	case 2:
-		x += offset;
-		y += box.height - row - 1;
-		break;
-	default:
-		x += box.width - offset - width;
-		y += box.height - row - 1;
-		break;
-	}
-	wlr_scene_node_set_position(&mask->rect->node, x, y);
-	wlr_scene_node_raise_to_top(&mask->rect->node);
-	wl_list_insert(&toplevel->corner_masks, &mask->link);
-}
-
-static void corner_pixel_add(struct shale_toplevel *toplevel,
-		struct wlr_scene_tree *parent, const float color[static 4],
-		struct wlr_box box, int corner, int row, int col, double alpha) {
-	if (alpha <= 0.01) {
-		return;
-	}
-	float c[4] = {
-		color[0] * (float)alpha,
-		color[1] * (float)alpha,
-		color[2] * (float)alpha,
-		color[3] * (float)alpha,
-	};
-	corner_rect_add(toplevel, parent, c, box, corner, row, col, 1);
-}
-
-static int clamp_corner_radius(struct shale_node *n, int radius) {
-	if (radius > n->rectangle.width / 2) {
-		radius = n->rectangle.width / 2;
-	}
-	if (radius > n->rectangle.height / 2) {
-		radius = n->rectangle.height / 2;
-	}
-	if (radius > 128) {
-		radius = 128;
-	}
-	return radius > 0 ? radius : 0;
-}
-
-static bool corner_border_hidden(struct shale_server *server, struct shale_desktop *d,
-		struct shale_node *n) {
-	return (d != NULL && d->layout == DESKTOP_MONOCLE &&
-		 shale_config_get_bool_for_desktop(server, d, "borderless_monocle", true)) ||
-		(n->flags & NODE_FLAG_BORDERLESS) != 0;
-}
-
 void shale_corner_update(struct shale_toplevel *toplevel) {
 	if (toplevel == NULL) {
 		return;
 	}
 	corner_masks_clear(toplevel);
-	if (toplevel->node == NULL || toplevel->scene_tree == NULL) {
-		return;
-	}
-
-	struct shale_node *n = toplevel->node;
-	if (n->state == NODE_FULLSCREEN || !toplevel->scene_tree->node.enabled ||
-			(n->flags & NODE_FLAG_HIDDEN) != 0) {
-		return;
-	}
-
-	int radius = shale_node_effective_corner_radius(toplevel->server, n);
-	if (radius <= 0) {
-		return;
-	}
-	radius = clamp_corner_radius(n, radius);
-	if (radius <= 0) {
-		return;
-	}
-
-	struct shale_desktop *d = shale_node_owning_desktop(toplevel->server, n);
-	float mask_color[4];
-	shale_config_get_color_for_desktop(toplevel->server, d, "corner.mask_color", mask_color);
-
-	float border_color[4];
-	const char *color_key = toplevel->server->focused_toplevel == toplevel ? "focused_border_color" :
-		(n->flags & NODE_FLAG_URGENT) != 0 ? "urgent_border_color" : "normal_border_color";
-	shale_config_get_color_for_desktop(toplevel->server, d, color_key, border_color);
-	int bw = corner_border_hidden(toplevel->server, d, n) ? 0 :
-		shale_config_get_int_for_desktop(toplevel->server, d, "border_width", 2);
-	if (bw < 0) {
-		bw = 0;
-	}
-	if (bw > radius) {
-		bw = radius;
-	}
-	int inner_radius = radius - bw;
-
-	struct wlr_scene_tree *parent = toplevel->scene_tree->node.parent;
-	for (int row = 0; row < radius; row++) {
-		for (int corner = 0; corner < 4; corner++) {
-			for (int col = 0; col < radius; col++) {
-				double outer_outside = corner_outside_alpha(radius, row, col);
-				corner_pixel_add(toplevel, parent, mask_color,
-					n->rectangle, corner, row, col, outer_outside);
-				if (bw <= 0) {
-					continue;
-				}
-				double inner_outside = 1.0;
-				if (inner_radius > 0 && row >= bw && col >= bw) {
-					inner_outside = corner_outside_alpha(inner_radius, row - bw, col - bw);
-				}
-				double border_alpha = (1.0 - outer_outside) * inner_outside;
-				corner_pixel_add(toplevel, parent, border_color,
-					n->rectangle, corner, row, col, border_alpha);
-			}
-		}
-	}
 }
 
 void shale_shadow_update(struct shale_toplevel *toplevel) {

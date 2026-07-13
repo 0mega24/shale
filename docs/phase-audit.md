@@ -1054,16 +1054,13 @@ Implemented:
   configured radius so the eventual SDF mask pass has a stable introspection
   row. Contract coverage verifies configured defaults, rule override,
   explicit zero override, and the `query --effects` row.
-- Rounded corners now have a visible software fallback. wlroots 0.18's scene
-  graph has no rounded clip primitive, so Shale creates small scene-rect
-  cutout masks around each enabled toplevel's outer rectangle using
-  `corner.radius` and the live `corner.mask_color` config key. The straight
-  border strips stop before the corner radius, and the corner overlay draws
-  an alpha-smoothed border-colored rounded ring so the border follows the
-  cutout rather than leaving square ends. The masks are restacked with the
-  window, cleared on unmap/destroy, suppressed for fullscreen/hidden
-  windows, and reported by `query --effects` as `visual:"mask"`. This is not
-  the final SDF fragment mask, but `corner=PX` now changes visible pixels.
+- Rounded corner scene-node fallback was removed after manual inspection:
+  approximating an SDF with many tiny scene rects was laggy and could show
+  mismatched corner/border color. The straight border strips still stop
+  before the configured corner radius so the final shader path can own the
+  curved edge, but `query --effects` now reports `visual:"shader-pending"`
+  until the GLES SDF pass lands. The shader implementation should replace
+  this with one GPU pass rather than reintroducing per-pixel scene nodes.
 - Scene render instrumentation exposes wlroots render-timer fields.
   `query --effects` reports `timer_samples`, `last_render_ns`, and
   `avg_render_ns` on the `scene` row alongside frame/commit/failure
