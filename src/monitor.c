@@ -274,6 +274,7 @@ static void set_desktop_visible(struct shale_desktop *d, bool visible) {
 			n = shale_next_leaf(n, d->root)) {
 		if (n->client != NULL) {
 			wlr_scene_node_set_enabled(&n->client->scene_tree->node, visible);
+			shale_shadow_update(n->client);
 		}
 	}
 }

@@ -426,6 +426,7 @@ struct shale_toplevel {
 	struct wlr_xdg_toplevel_decoration_v1 *xdg_decoration;
 	struct wlr_xwayland_surface *xwayland_surface;
 	struct wlr_scene_tree *scene_tree;
+	struct wlr_scene_rect *shadow;
 	struct wlr_scene_rect *border[4]; /* north, south, west, east */
 	struct wl_listener map;
 	struct wl_listener unmap;
@@ -519,6 +520,7 @@ struct shale_shadow_effect shale_node_effective_shadow(struct shale_server *serv
 	struct shale_node *n);
 void shale_effects_apply_toplevel(struct shale_toplevel *toplevel);
 void shale_effects_apply_all(struct shale_server *server);
+void shale_shadow_update(struct shale_toplevel *toplevel);
 void shale_toplevel_apply_rule_effects(struct shale_toplevel *toplevel);
 void shale_rule_effects_reapply_all(struct shale_server *server);
 

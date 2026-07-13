@@ -86,7 +86,7 @@ while ! printf '%s\n' "$effects" | grep -q '"last_buffers":[1-9]'; do
 done
 
 case "$effects" in
-	*'"renderer":"pixman"'*'"software":true'*'"name":"opacity"'*'"runs":'*'"name":"blur"'*'"runs":'*'"enabled":true'*'"strength":5'*'"name":"shadow"'*'"runs":'*'"enabled":true'*'"radius":12'*'"opacity":0.4500'*'"offset":{"x":4,"y":6}'*'"name":"animation"'*'"window_open":100'*'"window_close":110'*'"move":120'*'"resize":130'*'"workspace":140'*) ;;
+	*'"renderer":"pixman"'*'"software":true'*'"name":"opacity"'*'"runs":'*'"name":"blur"'*'"runs":'*'"enabled":true'*'"strength":5'*'"name":"shadow"'*'"runs":'*'"enabled":true'*'"visual":"rect"'*'"radius":12'*'"opacity":0.4500'*'"offset":{"x":4,"y":6}'*'"name":"animation"'*'"window_open":100'*'"window_close":110'*'"move":120'*'"resize":130'*'"workspace":140'*) ;;
 	*) fail "query --effects expected Pixman software effect metadata, got '$effects'" ;;
 esac
 

@@ -1033,6 +1033,9 @@ static void raise_toplevel(struct shale_toplevel *toplevel) {
 	if (toplevel == NULL || toplevel->scene_tree == NULL) {
 		return;
 	}
+	if (toplevel->shadow != NULL && toplevel->shadow->node.enabled) {
+		wlr_scene_node_raise_to_top(&toplevel->shadow->node);
+	}
 	wlr_scene_node_raise_to_top(&toplevel->scene_tree->node);
 	for (int i = 0; i < 4; i++) {
 		if (toplevel->border[i] != NULL) {
@@ -1222,6 +1225,7 @@ void shale_tree_set_flag(struct shale_toplevel *toplevel, unsigned int bit, bool
 	}
 	if (bit == NODE_FLAG_HIDDEN) {
 		wlr_scene_node_set_enabled(&toplevel->scene_tree->node, !value);
+		shale_shadow_update(toplevel);
 	}
 	if (bit == NODE_FLAG_URGENT) {
 		shale_border_update(toplevel, toplevel->node == shale_focused_desktop(toplevel->server)->focus);
@@ -1269,6 +1273,7 @@ void shale_border_update_box(struct shale_toplevel *toplevel, struct wlr_box r,
 		for (int i = 0; i < 4; i++) {
 			wlr_scene_rect_set_color(toplevel->border[i], color);
 		}
+		shale_shadow_update(toplevel);
 		return;
 	}
 
@@ -1288,6 +1293,7 @@ void shale_border_update_box(struct shale_toplevel *toplevel, struct wlr_box r,
 	for (int i = 0; i < 4; i++) {
 		wlr_scene_rect_set_color(toplevel->border[i], color);
 	}
+	shale_shadow_update(toplevel);
 }
 
 void shale_border_update(struct shale_toplevel *toplevel, bool focused) {

@@ -817,7 +817,7 @@ static struct ipc_response exec_query(struct shale_server *server,
 			"{\"name\":\"blur\",\"runs\":%llu,\"skips\":%llu,\"dirty\":%llu,\"clean\":%llu,"
 			"\"enabled\":%s,\"strength\":%d,\"exclude\":\"%s\"},"
 			"{\"name\":\"shadow\",\"runs\":%llu,\"skips\":%llu,\"dirty\":%llu,\"clean\":%llu,"
-			"\"enabled\":%s,\"radius\":%d,\"opacity\":%.4f,"
+			"\"enabled\":%s,\"visual\":\"rect\",\"radius\":%d,\"opacity\":%.4f,"
 			"\"offset\":{\"x\":%d,\"y\":%d}},"
 			"{\"name\":\"animation\",\"window_open\":%d,\"window_close\":%d,"
 			"\"move\":%d,\"resize\":%d,\"workspace\":%d}]",

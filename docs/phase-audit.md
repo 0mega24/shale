@@ -1089,6 +1089,12 @@ Implemented:
   coverage exercises all effect config keys and verifies shadow dirty
   accounting with a mapped client. Visual shadow and animation passes remain
   missing.
+- Shadow has an initial visual software fallback: when effective shadow state
+  is enabled, Shale creates a black translucent scene-rect behind the managed
+  window using `shadow.radius`, `shadow.opacity`, and `shadow.offset`.
+  `query --effects` reports this as `visual:"rect"`. This is not the final
+  separable gaussian silhouette pass, but it verifies scene-level visual
+  plumbing, stacking, visibility, and Pixman fallback rendering.
 - `shale:effects_pixman_smoke` verifies the Pixman software-renderer fallback
   can start headless, map a real xdg-shell client with all Phase 6 effect
   metadata configured, and report software renderer/effect instrumentation
