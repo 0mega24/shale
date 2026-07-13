@@ -1028,7 +1028,7 @@ Deferred to Phase 6:
 
 ## Phase 6 — Effects pipeline
 
-Status: **active / planned**.
+Status: **active / partial**.
 
 Implemented:
 - `src/shaders/README.md` reserves the shader location.
@@ -1126,9 +1126,17 @@ Implemented:
   starts Xwayland synchronously only when a startup command needs it; the
   live `xwayland.enabled` config toggle and the dedicated Xwayland contract
   still verify the Xwayland path.
+- The output frame path now enters Phase 6 through `src/render.c`.
+  `output.c` only handles the wlroots output frame signal and delegates to
+  `shale_render_output_frame`, which owns scene-buffer accounting,
+  damage-ring accounting, render-timer sampling, `wlr_scene_output_commit`,
+  and frame-done delivery. This is the first custom render-loop wrapper: it
+  still delegates drawing to wlroots' scene renderer, but it gives the blur,
+  corner, shadow, and animation passes one owned place to hook rendering and
+  per-effect damage.
 
 Missing:
-- Custom render loop.
+- Custom render loop beyond the initial wlroots scene wrapper.
 - Per-effect damaged-region tracking.
 - Visual corner masking, blur, shadows, fade animations, move/resize
   animations, software fallback verification, and deeper effect
@@ -1140,8 +1148,9 @@ Assumptions to resolve:
   or require separate MIT notices as the roadmap currently says.
 
 Remediation:
-- Extend render instrumentation with per-effect pass counters before
-  implementing each individual effect.
+- Add the per-effect damage model inside `src/render.c`, then replace the
+  existing scene-rect shadow fallback with the real shadow pass and implement
+  corner/blur/animation passes against that wrapper.
 
 ## Phase 7 — Session & ecosystem polish
 

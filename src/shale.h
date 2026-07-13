@@ -483,6 +483,9 @@ struct shale_child {
 	struct wl_list link;
 };
 
+/* render.c */
+void shale_render_output_frame(struct shale_output *output);
+
 /* output.c */
 void shale_output_init(struct shale_server *server);
 void shale_output_update_monitor_rect(struct shale_server *server, struct shale_output *output);
