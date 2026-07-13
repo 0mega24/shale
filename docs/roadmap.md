@@ -218,7 +218,8 @@ Deliverables:
 - `wlr-screencopy-v1` and `ext-image-capture-source-v1` (OBS, screenshots).
 - Built-in `shalec screenshot` IPC command.
 - Built-in `shalec clipboard` IPC command.
-- `wlr-layer-shell` support (waybar, wofi, mako layers).
+- `zwlr_layer_shell_v1` support (background wallpaper clients such as
+  swaybg/swww, plus waybar, wofi, mako layers).
 - Idle notification protocol (swayidle/xss-lock replacement).
 - Cursor themes, HiDPI and per-output scaling.
 - Touchpad gestures mapped to IPC where sensible (workspace swipe, etc.).

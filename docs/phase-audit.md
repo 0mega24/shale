@@ -1103,9 +1103,10 @@ Implemented:
 
 Missing:
 - Session lock, screencopy/image capture, screenshot IPC, clipboard IPC,
-  layer shell, idle notify, cursor themes, HiDPI/per-output scaling polish,
-  touchscreen input (`WLR_INPUT_DEVICE_TOUCH`/`wl_touch` forwarding), and
-  touchpad gestures.
+  `zwlr_layer_shell_v1` for background wallpaper clients plus shell surfaces
+  such as waybar/wofi/mako, idle notify, cursor themes, HiDPI/per-output
+  scaling polish, touchscreen input (`WLR_INPUT_DEVICE_TOUCH`/`wl_touch`
+  forwarding), and touchpad gestures.
 
 Assumptions to resolve:
 - Which external tools are the compatibility targets for each protocol:
