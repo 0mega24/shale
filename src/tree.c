@@ -1424,6 +1424,7 @@ void shale_border_update_box(struct shale_toplevel *toplevel, struct wlr_box r,
 		struct wlr_scene_tree *parent = toplevel->scene_tree->node.parent;
 		for (int i = 0; i < 4; i++) {
 			toplevel->border[i] = wlr_scene_rect_create(parent, 0, 0, color);
+			toplevel->border[i]->node.data = toplevel;
 			wlr_scene_node_lower_to_bottom(&toplevel->border[i]->node);
 		}
 	}

@@ -260,6 +260,13 @@ Phase 4 real TTY daily-drive findings:
   clamp their outer box to the monitor; the follow-up screenshot
   `/tmp/shale-float-visual.DBVG0P/floating.png` shows the moved floating
   border fully visible and focused.
+- 2026-07-13 Phase 6 border-click focus smoke:
+  **implementation bug, contained reproduction**. Clicking on server-side
+  border rectangles did not participate in scene hit-testing, so the previous
+  focused window could remain highlighted even when the click visually landed
+  on another window's border. Border scene nodes now point back to their
+  owning toplevel; contained Xephyr clicks on the top-right and bottom-right
+  border slivers focused `BProbe` and `CProbe` respectively.
 - Held hotkey actions did not repeat. Classified as an implementation bug:
   binding replay now has config-driven repeat delay/interval and unit
   coverage in `test/test_bindings.c`.

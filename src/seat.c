@@ -85,22 +85,31 @@ struct shale_toplevel *shale_desktop_toplevel_at(struct shale_server *server,
 		double lx, double ly, struct wlr_surface **surface, double *sx, double *sy) {
 	struct wlr_scene_node *node = wlr_scene_node_at(
 		&server->scene->tree.node, lx, ly, sx, sy);
-	if (node == NULL || node->type != WLR_SCENE_NODE_BUFFER) {
-		return NULL;
-	}
-	struct wlr_scene_buffer *scene_buffer = wlr_scene_buffer_from_node(node);
-	struct wlr_scene_surface *scene_surface =
-		wlr_scene_surface_try_from_buffer(scene_buffer);
-	if (!scene_surface) {
+	if (node == NULL) {
 		return NULL;
 	}
 
-	*surface = scene_surface->surface;
-	struct wlr_scene_tree *tree = node->parent;
-	while (tree != NULL && tree->node.data == NULL) {
-		tree = tree->node.parent;
+	if (node->type == WLR_SCENE_NODE_BUFFER) {
+		struct wlr_scene_buffer *scene_buffer = wlr_scene_buffer_from_node(node);
+		struct wlr_scene_surface *scene_surface =
+			wlr_scene_surface_try_from_buffer(scene_buffer);
+		if (!scene_surface) {
+			return NULL;
+		}
+		*surface = scene_surface->surface;
+	} else {
+		*surface = NULL;
 	}
-	return tree->node.data;
+
+	struct wlr_scene_node *cur = node;
+	while (cur != NULL && cur->data == NULL) {
+		cur = cur->parent != NULL ? &cur->parent->node : NULL;
+	}
+	struct shale_toplevel *toplevel = cur != NULL ? cur->data : NULL;
+	if (*surface == NULL && toplevel != NULL) {
+		*surface = shale_toplevel_surface(toplevel);
+	}
+	return toplevel;
 }
 
 void shale_reset_cursor_mode(struct shale_server *server) {
