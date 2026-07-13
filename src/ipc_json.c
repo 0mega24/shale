@@ -88,10 +88,18 @@ static void append_node(struct strbuf *sb, struct shale_server *server, struct s
 	sb_appendf(sb, "\"rectangle\":{\"x\":%d,\"y\":%d,\"width\":%d,\"height\":%d},",
 		n->rectangle.x, n->rectangle.y, n->rectangle.width, n->rectangle.height);
 	sb_appendf(sb, "\"state\":\"%s\",\"layer\":\"%s\",", state_name(n->state), layer_name(n->layer));
-	sb_appendf(sb, "\"effects\":{\"opacity\":%.4f,\"corner\":%d,\"blur\":%s},",
+	struct shale_shadow_effect shadow = shale_node_effective_shadow(server, n);
+	sb_appendf(sb, "\"effects\":{\"opacity\":%.4f,\"corner\":%d,\"blur\":%s,"
+		"\"shadow\":{\"enabled\":%s,\"radius\":%d,\"opacity\":%.4f,"
+		"\"offset\":{\"x\":%d,\"y\":%d}}},",
 		shale_node_effective_opacity(server, n),
 		shale_node_effective_corner_radius(server, n),
-		shale_node_effective_blur(server, n) ? "true" : "false");
+		shale_node_effective_blur(server, n) ? "true" : "false",
+		shadow.enabled ? "true" : "false",
+		shadow.radius,
+		shadow.opacity,
+		shadow.offset_x,
+		shadow.offset_y);
 
 	static const struct { unsigned int bit; const char *name; } flag_names[] = {
 		{NODE_FLAG_HIDDEN, "hidden"}, {NODE_FLAG_STICKY, "sticky"},

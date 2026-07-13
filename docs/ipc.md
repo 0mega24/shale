@@ -168,6 +168,10 @@ consume them in tree order before normal insertion splits another window.
 > appear there needs to additionally check `query -S` or query the node
 > directly by id.
 
+Each node object includes Shale's effective visual metadata under
+`effects`: `opacity`, `corner`, `blur`, and a `shadow` object with
+`enabled`, `radius`, `opacity`, and `offset`.
+
 ### `rule` — window rules
 
 | Flag | Args | Description |
