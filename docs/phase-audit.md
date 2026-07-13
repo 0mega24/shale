@@ -277,6 +277,17 @@ Implemented and verified this session:
   headless instance and confirmed zero children/zombies remained under the
   compositor's PID afterward, where the same test would have left five
   zombies before this fix.
+- **Implementation bug found and fixed**: `wm -R` hard restart disconnected
+  Wayland clients and `execv`'d the compositor but did not terminate
+  process trees started by Shale, so manual-test startup shells could exit
+  while leaving long-lived clients behind as orphaned background processes.
+  Shale now starts the `-s STARTUP_CMD` shell in its own session like
+  hotkey and scratchpad commands, tracks each spawned command's process
+  group even after the direct shell child exits, and sends TERM/KILL to
+  all tracked groups before the hard-restart `execv`. Automated coverage:
+  `test/test_child.c` exercises the shell-exits/background-child-remains
+  case directly, and `test/contract_restart_cleanup.sh` verifies a real
+  headless `wm -R` removes a background `sleep` started through `-s`.
 
 Assumptions to resolve:
 - Rotate exists as pure tree logic and unit coverage, but is not a documented

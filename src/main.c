@@ -157,6 +157,7 @@ int main(int argc, char *argv[]) {
 		shale_xwayland_update(&server);
 		pid_t pid = fork();
 		if (pid == 0) {
+			setsid();
 			execl("/bin/sh", "/bin/sh", "-c", startup_cmd, (void *)NULL);
 		} else if (pid > 0) {
 			shale_child_watch(&server, pid);

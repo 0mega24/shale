@@ -1046,6 +1046,7 @@ static struct ipc_response exec_config(struct shale_server *server,
 /* Deferred so execv() doesn't run before this request's response is written back. */
 static void restart_hard_idle(void *data) {
 	struct shale_server *server = data;
+	shale_child_terminate_all(server);
 	wl_display_destroy_clients(server->wl_display);
 	execv("/proc/self/exe", server->restart_argv);
 	wlr_log(WLR_ERROR, "wm --restart-hard: execv failed, exiting");

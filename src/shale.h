@@ -496,6 +496,8 @@ struct shale_keyboard {
 
 struct shale_child {
 	pid_t pid;
+	pid_t pgid;
+	bool exited;
 	struct wl_list link;
 };
 
@@ -677,6 +679,7 @@ bool shale_bindings_handle_key(struct shale_server *server, uint32_t modifiers,
 /* child.c */
 void shale_child_watch(struct shale_server *server, pid_t pid);
 void shale_child_reap(struct shale_server *server);
+void shale_child_terminate_all(struct shale_server *server);
 
 /* config.c */
 void shale_config_init(struct shale_server *server);

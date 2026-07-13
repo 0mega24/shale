@@ -26,6 +26,13 @@ test_bindings_exe = executable(
 )
 test('bindings', test_bindings_exe)
 
+test_child_exe = executable(
+  'test_child',
+  files('test_child.c') + [xdg_shell_protocol_h],
+  dependencies: shale_lib_dep,
+)
+test('child', test_child_exe)
+
 wayland_client = dependency('wayland-client', required: false)
 xcb = dependency('xcb', required: false)
 
@@ -55,6 +62,7 @@ if wayland_client.found()
   contract_test = find_program('contract_test.sh')
   contract_multimonitor_test = find_program('contract_multimonitor.sh')
   contract_three_monitor_test = find_program('contract_three_monitor.sh')
+  contract_restart_cleanup_test = find_program('contract_restart_cleanup.sh')
   effects_pixman_smoke_test = find_program('effects_pixman_smoke.sh')
   effects_visual_xephyr_smoke_test = find_program('effects_visual_xephyr_smoke.sh')
   test(
@@ -84,6 +92,15 @@ if wayland_client.found()
       'SHALE_BIN': shale_exe.full_path(),
       'SHALEC_BIN': shalec_exe.full_path(),
       'HEADLESS_CLIENT_BIN': headless_client_exe.full_path(),
+    },
+    timeout: 60,
+  )
+  test(
+    'contract_restart_cleanup',
+    contract_restart_cleanup_test,
+    env: {
+      'SHALE_BIN': shale_exe.full_path(),
+      'SHALEC_BIN': shalec_exe.full_path(),
     },
     timeout: 60,
   )
