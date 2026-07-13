@@ -32,7 +32,8 @@ Phase 1 manual smoke:
   `WLR_BACKENDS=drm`, defaults to `WLR_RENDERER=gles2`, forces the startup
   client to Wayland (`env -u DISPLAY WINIT_UNIX_BACKEND=wayland alacritty`),
   installs emergency quit bindings (`Ctrl+Alt+BackSpace` and
-  `Ctrl+Alt+Escape`), auto-exits after 120 seconds by default, and prints
+  `Ctrl+Alt+Escape`), auto-exits after 120 seconds by default, writes the
+  compositor log to `$XDG_RUNTIME_DIR/shale-tty-smoke.log`, and prints
   companion `shalec` commands for another TTY or SSH session. Use
   `test/tty_smoke.sh --pixman` if GLES renderer startup fails, or
   `test/tty_smoke.sh --timeout 300` for a longer run after input is known
@@ -202,6 +203,12 @@ Phase 4 real TTY daily-drive findings:
 - `test/phase4_tty_daily_drive.sh`: **partial, user-reported**. The PATH
   wrapper and `shale-hkd` startup now load enough of the user's real
   `~/.config/sxhkd/sxhkdrc` for `Super+Return` to spawn `alacritty`.
+- 2026-07-12 Phase 6 follow-up: **blocked, user-reported**. Real TTY launch
+  still fails after reverting the `animation.window_open` opacity-fade slice.
+  The exact DRM/wlroots error has not been captured yet; TTY helpers now
+  default `LIBSEAT_BACKEND=logind` for this elogind host and persist
+  compositor logs under `$XDG_RUNTIME_DIR` (`shale-tty-smoke.log` or
+  `shale-phase4-tty.log`) for the next reproduction.
 - Held hotkey actions did not repeat. Classified as an implementation bug:
   binding replay now has config-driven repeat delay/interval and unit
   coverage in `test/test_bindings.c`.

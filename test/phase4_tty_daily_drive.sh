@@ -92,6 +92,8 @@ export XDG_RUNTIME_DIR
 export WLR_BACKENDS=${WLR_BACKENDS:-drm,libinput}
 export WLR_RENDERER=$RENDERER
 export WLR_LIBINPUT_NO_DEVICES=${WLR_LIBINPUT_NO_DEVICES:-0}
+export LIBSEAT_BACKEND=${LIBSEAT_BACKEND:-logind}
+LOG_FILE=${SHALE_TTY_LOG:-"$XDG_RUNTIME_DIR/shale-phase4-tty.log"}
 
 if [ -n "${DISPLAY:-}" ] || [ -n "${WAYLAND_DISPLAY:-}" ]; then
 	echo "warning: DISPLAY/WAYLAND_DISPLAY is set; this helper is intended for a real TTY" >&2
@@ -104,7 +106,9 @@ Launching Phase 4 daily-drive session from TTY
   XDG_RUNTIME_DIR=$XDG_RUNTIME_DIR
   WLR_BACKENDS=$WLR_BACKENDS
   WLR_RENDERER=$WLR_RENDERER
+  LIBSEAT_BACKEND=$LIBSEAT_BACKEND
   PATH prefix=$WRAPPER_DIR:$ROOT/build/shalec
+  log: $LOG_FILE
   timeout: ${RUN_TIMEOUT}s (0 disables)
 
 Emergency in-session quit bindings:
@@ -121,9 +125,9 @@ SESSION_STARTUP="i=0; while [ ! -S \"\$XDG_RUNTIME_DIR/shale-socket\" ]; do i=\$
 
 if [ "$RUN_TIMEOUT" -gt 0 ]; then
 	if command -v timeout >/dev/null 2>&1; then
-		exec timeout --foreground "$RUN_TIMEOUT" ./build/src/shale -s "$SESSION_STARTUP"
+		exec timeout --foreground "$RUN_TIMEOUT" ./build/src/shale -s "$SESSION_STARTUP" >"$LOG_FILE" 2>&1
 	fi
 	echo "warning: timeout command not found; running without auto-exit" >&2
 fi
 
-exec ./build/src/shale -s "$SESSION_STARTUP"
+exec ./build/src/shale -s "$SESSION_STARTUP" >"$LOG_FILE" 2>&1

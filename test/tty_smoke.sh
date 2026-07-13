@@ -97,11 +97,15 @@ export XDG_RUNTIME_DIR=${XDG_RUNTIME_DIR:-/run/user/$(id -u)}
 export WLR_BACKENDS=${WLR_BACKENDS:-drm,libinput}
 export WLR_RENDERER=$RENDERER
 export WLR_LIBINPUT_NO_DEVICES=${WLR_LIBINPUT_NO_DEVICES:-0}
+export LIBSEAT_BACKEND=${LIBSEAT_BACKEND:-logind}
+LOG_FILE=${SHALE_TTY_LOG:-"$XDG_RUNTIME_DIR/shale-tty-smoke.log"}
 
 echo "Launching shale on TTY"
 echo "  XDG_RUNTIME_DIR=$XDG_RUNTIME_DIR"
 echo "  WLR_BACKENDS=$WLR_BACKENDS"
 echo "  WLR_RENDERER=$WLR_RENDERER"
+echo "  LIBSEAT_BACKEND=$LIBSEAT_BACKEND"
+echo "  log: $LOG_FILE"
 echo "  timeout: ${RUN_TIMEOUT}s (0 disables)"
 echo "  startup: $STARTUP"
 echo
@@ -121,9 +125,9 @@ SESSION_STARTUP="./build/shalec/shalec wm --bind ctrl+alt+BackSpace -- ./build/s
 
 if [ "$RUN_TIMEOUT" -gt 0 ]; then
 	if command -v timeout >/dev/null 2>&1; then
-		exec timeout --foreground "$RUN_TIMEOUT" ./build/src/shale -s "$SESSION_STARTUP"
+		exec timeout --foreground "$RUN_TIMEOUT" ./build/src/shale -s "$SESSION_STARTUP" >"$LOG_FILE" 2>&1
 	fi
 	echo "warning: timeout command not found; running without auto-exit" >&2
 fi
 
-exec ./build/src/shale -s "$SESSION_STARTUP"
+exec ./build/src/shale -s "$SESSION_STARTUP" >"$LOG_FILE" 2>&1
