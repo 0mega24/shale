@@ -29,7 +29,7 @@ run config focused_border_color "#808080"
 run config normal_border_color "#505050"
 run config presel_feedback_color "#808080"
 run config window_gap 10
-run config corner.radius 16
+run config corner.radius 32
 run config corner.sdf.enabled true
 run config corner.mask_color "#000000"
 run config split_ratio 0.5
