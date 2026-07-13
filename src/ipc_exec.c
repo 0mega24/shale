@@ -762,8 +762,8 @@ static struct ipc_response exec_query(struct shale_server *server,
 			"\"frames\":%llu,\"commits\":%llu,\"failures\":%llu,"
 			"\"timer_samples\":%llu,\"last_render_ns\":%llu,\"avg_render_ns\":%llu,"
 			"\"last_buffers\":%llu,\"avg_buffers\":%llu,\"max_buffers\":%llu},"
-			"{\"name\":\"opacity\",\"runs\":%llu,\"skips\":%llu},"
-			"{\"name\":\"corner\",\"runs\":%llu,\"skips\":%llu}]",
+			"{\"name\":\"opacity\",\"runs\":%llu,\"skips\":%llu,\"dirty\":%llu,\"clean\":%llu},"
+			"{\"name\":\"corner\",\"runs\":%llu,\"skips\":%llu,\"dirty\":%llu,\"clean\":%llu}]",
 			rname,
 			strcmp(rname, "pixman") == 0 ? "true" : "false",
 			(unsigned long long)server->render_frames,
@@ -777,8 +777,12 @@ static struct ipc_response exec_query(struct shale_server *server,
 			(unsigned long long)server->render_scene_max_buffers,
 			(unsigned long long)server->render_opacity_runs,
 			(unsigned long long)server->render_opacity_skips,
+			(unsigned long long)server->render_opacity_dirty,
+			(unsigned long long)server->render_opacity_clean,
 			(unsigned long long)server->render_corner_runs,
-			(unsigned long long)server->render_corner_skips);
+			(unsigned long long)server->render_corner_skips,
+			(unsigned long long)server->render_corner_dirty,
+			(unsigned long long)server->render_corner_clean);
 		return resp_ok(buf);
 	}
 	return resp_err("query requires at least one output flag");

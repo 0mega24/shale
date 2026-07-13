@@ -224,6 +224,14 @@ if [ -x "${HEADLESS_CLIENT_BIN:-}" ]; then
 	after_runs=$(printf '%s\n' "$after_effects" | sed -n 's/.*"name":"opacity","runs":\([0-9][0-9]*\).*/\1/p')
 	[ -n "$before_runs" ] && [ -n "$after_runs" ] && [ "$after_runs" -gt "$before_runs" ] ||
 		fail "opacity effect pass should run for opacity=0.8 rule; before='$before_effects' after='$after_effects'"
+	before_opacity_dirty=$(printf '%s\n' "$before_effects" | sed -n 's/.*"name":"opacity","runs":[0-9][0-9]*,"skips":[0-9][0-9]*,"dirty":\([0-9][0-9]*\).*/\1/p')
+	after_opacity_dirty=$(printf '%s\n' "$after_effects" | sed -n 's/.*"name":"opacity","runs":[0-9][0-9]*,"skips":[0-9][0-9]*,"dirty":\([0-9][0-9]*\).*/\1/p')
+	[ -n "$before_opacity_dirty" ] && [ -n "$after_opacity_dirty" ] && [ "$after_opacity_dirty" -gt "$before_opacity_dirty" ] ||
+		fail "opacity dirty counter should increase for new opacity rule client; before='$before_effects' after='$after_effects'"
+	before_corner_dirty=$(printf '%s\n' "$before_effects" | sed -n 's/.*"name":"corner","runs":[0-9][0-9]*,"skips":[0-9][0-9]*,"dirty":\([0-9][0-9]*\).*/\1/p')
+	after_corner_dirty=$(printf '%s\n' "$after_effects" | sed -n 's/.*"name":"corner","runs":[0-9][0-9]*,"skips":[0-9][0-9]*,"dirty":\([0-9][0-9]*\).*/\1/p')
+	[ -n "$before_corner_dirty" ] && [ -n "$after_corner_dirty" ] && [ "$after_corner_dirty" -gt "$before_corner_dirty" ] ||
+		fail "corner dirty counter should increase for new corner rule client; before='$before_effects' after='$after_effects'"
 	stop_rule_client
 	wait_for_node_count "$base_nodes"
 	"$SHALEC_BIN" config opacity.default 1.0 || fail "config opacity.default restore after effect rule failed"

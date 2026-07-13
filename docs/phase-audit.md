@@ -1058,6 +1058,12 @@ Implemented:
   scene buffers observed before each scene commit. The headless contract pins
   the Pixman fallback shape; GPU renderer values remain environment-specific
   and are left for nested/manual Phase 6 evidence.
+- Existing metadata-driven effect application now records dirty/clean counts
+  for opacity and corner metadata. Dirty means the effective value for that
+  node changed since its last effect application; clean means the path was
+  visited with the same value. This is not region damage tracking yet, but it
+  gives the eventual custom render path a tested invalidation counter to
+  replace with per-effect damaged-region accounting.
 - Phase 6 verification exposed an Xwayland startup-order bug: starting
   Xwayland before IPC setup could block ordinary headless startup before
   contracts could drive the compositor. Shale now exports `WAYLAND_DISPLAY`
