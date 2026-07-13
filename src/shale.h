@@ -5,6 +5,7 @@
 #include <stddef.h>
 #include <stdint.h>
 #include <sys/types.h>
+#include <time.h>
 #include <wayland-server-core.h>
 #include <wlr/types/wlr_cursor.h>
 #include <wlr/types/wlr_output_layout.h>
@@ -371,6 +372,9 @@ struct shale_server {
 	uint64_t render_shadow_skips;
 	uint64_t render_shadow_dirty;
 	uint64_t render_shadow_clean;
+	uint64_t render_animation_open_runs;
+	uint64_t render_animation_open_skips;
+	uint64_t render_animation_open_ticks;
 
 	struct wlr_cursor *cursor;
 	struct wlr_xcursor_manager *cursor_mgr;
@@ -428,6 +432,10 @@ struct shale_toplevel {
 	struct wlr_scene_tree *scene_tree;
 	struct wlr_scene_rect *shadow;
 	struct wlr_scene_rect *border[4]; /* north, south, west, east */
+	struct wl_event_source *open_animation_timer;
+	struct timespec open_animation_start;
+	int open_animation_duration_ms;
+	double open_animation_alpha;
 	struct wl_listener map;
 	struct wl_listener unmap;
 	struct wl_listener commit;
@@ -521,6 +529,8 @@ struct shale_shadow_effect shale_node_effective_shadow(struct shale_server *serv
 void shale_effects_apply_toplevel(struct shale_toplevel *toplevel);
 void shale_effects_apply_all(struct shale_server *server);
 void shale_shadow_update(struct shale_toplevel *toplevel);
+void shale_open_animation_start(struct shale_toplevel *toplevel);
+void shale_open_animation_stop(struct shale_toplevel *toplevel);
 void shale_toplevel_apply_rule_effects(struct shale_toplevel *toplevel);
 void shale_rule_effects_reapply_all(struct shale_server *server);
 

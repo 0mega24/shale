@@ -1095,6 +1095,11 @@ Implemented:
   `query --effects` reports this as `visual:"rect"`. This is not the final
   separable gaussian silhouette pass, but it verifies scene-level visual
   plumbing, stacking, visibility, and Pixman fallback rendering.
+- `animation.window_open` now has an initial visual path: mapped windows fade
+  in by multiplying the existing effective opacity through a Wayland timer.
+  `query --effects` reports this as `visual:"opacity-fade"` with open
+  run/skip/tick counters. Close, move, resize, and workspace animations remain
+  metadata only.
 - `shale:effects_pixman_smoke` verifies the Pixman software-renderer fallback
   can start headless, map a real xdg-shell client with all Phase 6 effect
   metadata configured, and report software renderer/effect instrumentation
@@ -1111,9 +1116,9 @@ Implemented:
 Missing:
 - Custom render loop.
 - Damage tracking.
-- Visual corner masking, blur, shadows, fade animations, move/resize
-  animations, software fallback verification, and deeper effect
-  introspection.
+- Visual corner masking, blur, final shadow rendering, close fade animations,
+  move/resize/workspace animations, reference-image software fallback
+  verification, and deeper effect introspection.
 
 Assumptions to resolve:
 - Exact wlroots renderer path to wrap for wlroots 0.18.
