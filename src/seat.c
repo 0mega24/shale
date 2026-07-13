@@ -171,8 +171,8 @@ static void process_cursor_resize(struct shale_server *server, uint32_t time) {
 	int new_height = new_bottom - new_top;
 
 	if (toplevel->node != NULL) {
-		shale_toplevel_apply_outer_box(toplevel,
-			(struct wlr_box){new_left, new_top, new_width, new_height});
+		toplevel->node->rectangle = (struct wlr_box){new_left, new_top, new_width, new_height};
+		shale_toplevel_apply_outer_box(toplevel, toplevel->node->rectangle);
 		shale_border_update(toplevel, shale_toplevel_is_focused(server, toplevel));
 	}
 }
