@@ -3,7 +3,6 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#include <time.h>
 #include <wlr/types/wlr_compositor.h>
 #include <wlr/types/wlr_scene.h>
 #include <wlr/types/wlr_xdg_shell.h>
@@ -28,83 +27,6 @@ static bool shadow_equal(struct shale_shadow_effect a, struct shale_shadow_effec
 		a.opacity == b.opacity &&
 		a.offset_x == b.offset_x &&
 		a.offset_y == b.offset_y;
-}
-
-static int64_t timespec_elapsed_ms(struct timespec start, struct timespec now) {
-	return (now.tv_sec - start.tv_sec) * 1000 +
-		(now.tv_nsec - start.tv_nsec) / 1000000;
-}
-
-static int open_animation_timer(void *data) {
-	struct shale_toplevel *toplevel = data;
-	if (toplevel->open_animation_timer == NULL ||
-			toplevel->open_animation_duration_ms <= 0) {
-		return 0;
-	}
-	struct timespec now;
-	clock_gettime(CLOCK_MONOTONIC, &now);
-	int64_t elapsed = timespec_elapsed_ms(toplevel->open_animation_start, now);
-	if (elapsed >= toplevel->open_animation_duration_ms) {
-		toplevel->open_animation_alpha = 1.0;
-		shale_effects_apply_toplevel(toplevel);
-		shale_open_animation_stop(toplevel);
-		return 0;
-	}
-	double progress = (double)elapsed / (double)toplevel->open_animation_duration_ms;
-	if (progress < 0.0) {
-		progress = 0.0;
-	}
-	toplevel->open_animation_alpha = progress;
-	toplevel->server->render_animation_open_ticks++;
-	shale_effects_apply_toplevel(toplevel);
-	wl_event_source_timer_update(toplevel->open_animation_timer, 16);
-	return 0;
-}
-
-void shale_open_animation_stop(struct shale_toplevel *toplevel) {
-	if (toplevel == NULL) {
-		return;
-	}
-	if (toplevel->open_animation_timer != NULL) {
-		wl_event_source_remove(toplevel->open_animation_timer);
-		toplevel->open_animation_timer = NULL;
-	}
-	toplevel->open_animation_duration_ms = 0;
-	toplevel->open_animation_alpha = 1.0;
-}
-
-void shale_open_animation_start(struct shale_toplevel *toplevel) {
-	struct shale_node *n = toplevel != NULL ? toplevel->node : NULL;
-	if (n == NULL || toplevel->server == NULL || toplevel->server->wl_display == NULL) {
-		return;
-	}
-	struct shale_desktop *d = shale_node_owning_desktop(toplevel->server, n);
-	if (d == NULL) {
-		d = shale_focused_desktop(toplevel->server);
-	}
-	int duration = shale_config_get_int_for_desktop(toplevel->server, d,
-		"animation.window_open", 0);
-	if (duration <= 0 || n->state == NODE_FULLSCREEN) {
-		toplevel->server->render_animation_open_skips++;
-		toplevel->open_animation_alpha = 1.0;
-		return;
-	}
-	shale_open_animation_stop(toplevel);
-	toplevel->open_animation_duration_ms = duration;
-	toplevel->open_animation_alpha = 0.0;
-	clock_gettime(CLOCK_MONOTONIC, &toplevel->open_animation_start);
-	struct wl_event_loop *loop = wl_display_get_event_loop(toplevel->server->wl_display);
-	toplevel->open_animation_timer =
-		wl_event_loop_add_timer(loop, open_animation_timer, toplevel);
-	if (toplevel->open_animation_timer == NULL) {
-		toplevel->open_animation_alpha = 1.0;
-		toplevel->open_animation_duration_ms = 0;
-		toplevel->server->render_animation_open_skips++;
-		return;
-	}
-	toplevel->server->render_animation_open_runs++;
-	shale_effects_apply_toplevel(toplevel);
-	wl_event_source_timer_update(toplevel->open_animation_timer, 16);
 }
 
 void shale_shadow_update(struct shale_toplevel *toplevel) {
@@ -153,9 +75,6 @@ void shale_effects_apply_toplevel(struct shale_toplevel *toplevel) {
 		return;
 	}
 	double opacity = shale_node_effective_opacity(toplevel->server, toplevel->node);
-	if (toplevel->open_animation_duration_ms > 0) {
-		opacity *= toplevel->open_animation_alpha;
-	}
 	int corner_radius = shale_node_effective_corner_radius(toplevel->server, toplevel->node);
 	bool blur = shale_node_effective_blur(toplevel->server, toplevel->node);
 	struct shale_shadow_effect shadow =
@@ -574,7 +493,6 @@ void shale_toplevel_map(struct shale_toplevel *toplevel) {
 	apply_rule_flag(toplevel, "hidden", NODE_FLAG_HIDDEN);
 	apply_rule_border(toplevel);
 	shale_toplevel_apply_rule_effects(toplevel);
-	shale_open_animation_start(toplevel);
 	struct shale_desktop *owner = shale_node_owning_desktop(toplevel->server, toplevel->node);
 	if (!allow_focus && follow && owner != NULL) {
 		shale_desktop_focus(toplevel->server, owner);
@@ -592,7 +510,6 @@ static void toplevel_map(struct wl_listener *listener, void *data) {
 }
 
 static void unmanage_toplevel(struct shale_toplevel *toplevel) {
-	shale_open_animation_stop(toplevel);
 	if (toplevel == toplevel->server->grabbed_toplevel) {
 		shale_reset_cursor_mode(toplevel->server);
 	}

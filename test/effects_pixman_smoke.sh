@@ -86,22 +86,19 @@ while ! printf '%s\n' "$effects" | grep -q '"last_buffers":[1-9]'; do
 done
 
 case "$effects" in
-	*'"renderer":"pixman"'*'"software":true'*'"name":"opacity"'*'"runs":'*'"name":"blur"'*'"runs":'*'"enabled":true'*'"strength":5'*'"name":"shadow"'*'"runs":'*'"enabled":true'*'"visual":"rect"'*'"radius":12'*'"opacity":0.4500'*'"offset":{"x":4,"y":6}'*'"name":"animation"'*'"window_open":100'*'"window_close":110'*'"move":120'*'"resize":130'*'"workspace":140'*'"visual":"opacity-fade"'*'"open_runs":'*'"open_skips":'*'"open_ticks":'*) ;;
+	*'"renderer":"pixman"'*'"software":true'*'"name":"opacity"'*'"runs":'*'"name":"blur"'*'"runs":'*'"enabled":true'*'"strength":5'*'"name":"shadow"'*'"runs":'*'"enabled":true'*'"visual":"rect"'*'"radius":12'*'"opacity":0.4500'*'"offset":{"x":4,"y":6}'*'"name":"animation"'*'"window_open":100'*'"window_close":110'*'"move":120'*'"resize":130'*'"workspace":140'*) ;;
 	*) fail "query --effects expected Pixman software effect metadata, got '$effects'" ;;
 esac
 
 opacity_runs=$(printf '%s\n' "$effects" | sed -n 's/.*"name":"opacity","runs":\([0-9][0-9]*\).*/\1/p')
 blur_runs=$(printf '%s\n' "$effects" | sed -n 's/.*"name":"blur","runs":\([0-9][0-9]*\).*/\1/p')
 shadow_runs=$(printf '%s\n' "$effects" | sed -n 's/.*"name":"shadow","runs":\([0-9][0-9]*\).*/\1/p')
-open_runs=$(printf '%s\n' "$effects" | sed -n 's/.*"name":"animation".*"open_runs":\([0-9][0-9]*\).*/\1/p')
 [ -n "$opacity_runs" ] && [ "$opacity_runs" -gt 0 ] ||
 	fail "opacity runs should increase in Pixman smoke, got '$effects'"
 [ -n "$blur_runs" ] && [ "$blur_runs" -gt 0 ] ||
 	fail "blur runs should increase in Pixman smoke, got '$effects'"
 [ -n "$shadow_runs" ] && [ "$shadow_runs" -gt 0 ] ||
 	fail "shadow runs should increase in Pixman smoke, got '$effects'"
-[ -n "$open_runs" ] && [ "$open_runs" -gt 0 ] ||
-	fail "animation open runs should increase in Pixman smoke, got '$effects'"
 
 "$SHALEC_BIN" wm -q || fail "wm -q failed"
 

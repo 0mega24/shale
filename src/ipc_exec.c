@@ -820,9 +820,7 @@ static struct ipc_response exec_query(struct shale_server *server,
 			"\"enabled\":%s,\"visual\":\"rect\",\"radius\":%d,\"opacity\":%.4f,"
 			"\"offset\":{\"x\":%d,\"y\":%d}},"
 			"{\"name\":\"animation\",\"window_open\":%d,\"window_close\":%d,"
-			"\"move\":%d,\"resize\":%d,\"workspace\":%d,"
-			"\"visual\":\"opacity-fade\",\"open_runs\":%llu,"
-			"\"open_skips\":%llu,\"open_ticks\":%llu}]",
+			"\"move\":%d,\"resize\":%d,\"workspace\":%d}]",
 			rname,
 			strcmp(rname, "pixman") == 0 ? "true" : "false",
 			(unsigned long long)server->render_frames,
@@ -868,10 +866,7 @@ static struct ipc_response exec_query(struct shale_server *server,
 			shale_config_get_int_for_desktop(server, d, "animation.window_close", 0),
 			shale_config_get_int_for_desktop(server, d, "animation.move", 0),
 			shale_config_get_int_for_desktop(server, d, "animation.resize", 0),
-			shale_config_get_int_for_desktop(server, d, "animation.workspace", 0),
-			(unsigned long long)server->render_animation_open_runs,
-			(unsigned long long)server->render_animation_open_skips,
-			(unsigned long long)server->render_animation_open_ticks);
+			shale_config_get_int_for_desktop(server, d, "animation.workspace", 0));
 		free(blur_exclude);
 		return resp_ok(buf);
 	}
