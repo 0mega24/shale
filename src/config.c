@@ -34,6 +34,8 @@ static const struct default_kv defaults[] = {
 	{"shadow.radius", "0"},
 	{"shadow.opacity", "0"},
 	{"shadow.offset", "0,0"},
+	{"floating.width_ratio", "0.5"},
+	{"floating.height_ratio", "0.6"},
 	{"animation.window_open", "0"},
 	{"animation.window_close", "0"},
 	{"animation.move", "0"},

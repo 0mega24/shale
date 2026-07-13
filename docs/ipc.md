@@ -244,6 +244,7 @@ Shale extensions live under a namespace prefix:
 | `blur.*` | `enabled`, `strength`, `exclude` |
 | `corner.*` | `radius`, `mask_color` |
 | `shadow.*` | `enabled`, `radius`, `opacity`, `offset` |
+| `floating.*` | `width_ratio`, `height_ratio` |
 | `animation.*` | `window_open`, `window_close`, `move`, `resize`, `workspace` |
 | `bindings.*` | `chain_timeout_ms` (milliseconds a partial hotkey chain waits for its next chord before resetting; shale extension, no bspwm equivalent), `repeat_delay_ms`, `repeat_interval_ms` |
 | `layout.*` | `min_window_width`, `min_window_height`, `min_window_width_ratio`, `min_window_height_ratio` (ratios are measured against the desktop layout size, not each nested split) |

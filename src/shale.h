@@ -448,6 +448,7 @@ struct shale_output {
 	struct wl_listener needs_frame;
 	struct wl_listener request_state;
 	struct wl_listener destroy;
+	bool corner_sdf_had_draws;
 };
 
 struct shale_toplevel {

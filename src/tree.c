@@ -294,6 +294,9 @@ static enum shale_split_type insertion_split_type(struct shale_node *n) {
 		TYPE_HORIZONTAL : TYPE_VERTICAL;
 }
 
+static struct wlr_box default_floating_box(struct shale_server *server,
+	struct shale_toplevel *toplevel, struct shale_desktop *d);
+
 static struct shale_node *first_splittable_leaf(struct shale_server *server,
 		struct shale_desktop *d, enum shale_split_type split_type) {
 	if (d == NULL || d->root == NULL) {
@@ -313,7 +316,7 @@ static void insert_floating_toplevel_on_desktop(struct shale_server *server,
 	struct shale_node *n = make_node(server);
 	n->client = toplevel;
 	n->state = NODE_FLOATING;
-	n->rectangle = shale_desktop_layout_rect(d);
+	n->rectangle = default_floating_box(server, toplevel, d);
 	toplevel->node = n;
 
 	shale_toplevel_apply_outer_box(toplevel, n->rectangle);
@@ -568,10 +571,8 @@ bool shale_tree_float_toplevel(struct shale_server *server, struct shale_topleve
 	struct shale_desktop *owner = shale_node_owning_desktop(server, n);
 	shale_tree_detach_toplevel(server, toplevel);
 	n->state = NODE_FLOATING;
-	struct wlr_box box = n->saved_geometry;
-	if (box.width <= 0 || box.height <= 0) {
-		box = shale_desktop_layout_rect(owner != NULL ? owner : shale_focused_desktop(server));
-	}
+	struct wlr_box box = default_floating_box(server, toplevel,
+		owner != NULL ? owner : shale_focused_desktop(server));
 	shale_toplevel_apply_outer_box(toplevel, box);
 	shale_border_update(toplevel, false);
 
@@ -809,6 +810,69 @@ static int visible_border_width(struct shale_toplevel *toplevel) {
 	return bw > 0 ? bw : 0;
 }
 
+static double clamp_ratio(double ratio, double fallback) {
+	if (ratio <= 0.0 || ratio > 1.0) {
+		return fallback;
+	}
+	return ratio;
+}
+
+static struct wlr_box fit_box_to_bounds(struct wlr_box box, struct wlr_box bounds) {
+	if (box.width > bounds.width) {
+		box.width = bounds.width;
+	}
+	if (box.height > bounds.height) {
+		box.height = bounds.height;
+	}
+	if (box.width < 1) {
+		box.width = 1;
+	}
+	if (box.height < 1) {
+		box.height = 1;
+	}
+	if (box.x < bounds.x) {
+		box.x = bounds.x;
+	}
+	if (box.y < bounds.y) {
+		box.y = bounds.y;
+	}
+	if (box.x + box.width > bounds.x + bounds.width) {
+		box.x = bounds.x + bounds.width - box.width;
+	}
+	if (box.y + box.height > bounds.y + bounds.height) {
+		box.y = bounds.y + bounds.height - box.height;
+	}
+	return box;
+}
+
+static struct wlr_box floating_bounds(struct shale_server *server,
+		struct shale_toplevel *toplevel) {
+	struct shale_monitor *m = shale_toplevel_monitor(server, toplevel);
+	if (m != NULL) {
+		return m->rectangle;
+	}
+	return shale_desktop_layout_rect(shale_focused_desktop(server));
+}
+
+static struct wlr_box default_floating_box(struct shale_server *server,
+		struct shale_toplevel *toplevel, struct shale_desktop *d) {
+	struct wlr_box bounds = d != NULL ? shale_desktop_layout_rect(d) :
+		floating_bounds(server, toplevel);
+	double width_ratio = clamp_ratio(
+		shale_config_get_double_for_desktop(server, d, "floating.width_ratio", 0.5), 0.5);
+	double height_ratio = clamp_ratio(
+		shale_config_get_double_for_desktop(server, d, "floating.height_ratio", 0.6), 0.6);
+	int width = (int)((double)bounds.width * width_ratio);
+	int height = (int)((double)bounds.height * height_ratio);
+	struct wlr_box box = {
+		.x = bounds.x + (bounds.width - width) / 2,
+		.y = bounds.y + (bounds.height - height) / 2,
+		.width = width,
+		.height = height,
+	};
+	return fit_box_to_bounds(box, bounds);
+}
+
 static void apply_outer_box_with_border(struct shale_toplevel *toplevel,
 		struct wlr_box box, int bw) {
 	if (toplevel == NULL || toplevel->node == NULL || toplevel->scene_tree == NULL) {
@@ -822,6 +886,9 @@ static void apply_outer_box_with_border(struct shale_toplevel *toplevel,
 	}
 	if (bw < 0) {
 		bw = 0;
+	}
+	if (toplevel->node->state == NODE_FLOATING) {
+		box = fit_box_to_bounds(box, floating_bounds(toplevel->server, toplevel));
 	}
 	toplevel->node->rectangle = box;
 	int width = box.width > bw * 2 ? box.width - bw * 2 : 1;

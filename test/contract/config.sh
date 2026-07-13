@@ -137,6 +137,18 @@ out=$("$SHALEC_BIN" config shadow.offset)
 out=$("$SHALEC_BIN" config shadow.offset)
 [ "$out" = "4,6" ] || fail "config shadow.offset after set expected '4,6', got '$out'"
 "$SHALEC_BIN" config shadow.offset "0,0" || fail "config shadow.offset restore failed"
+out=$("$SHALEC_BIN" config floating.width_ratio)
+[ "$out" = "0.5" ] || fail "config floating.width_ratio default expected '0.5', got '$out'"
+"$SHALEC_BIN" config floating.width_ratio 0.4 || fail "config floating.width_ratio 0.4 failed"
+out=$("$SHALEC_BIN" config floating.width_ratio)
+[ "$out" = "0.4" ] || fail "config floating.width_ratio after set expected '0.4', got '$out'"
+"$SHALEC_BIN" config floating.width_ratio 0.5 || fail "config floating.width_ratio restore failed"
+out=$("$SHALEC_BIN" config floating.height_ratio)
+[ "$out" = "0.6" ] || fail "config floating.height_ratio default expected '0.6', got '$out'"
+"$SHALEC_BIN" config floating.height_ratio 0.5 || fail "config floating.height_ratio 0.5 failed"
+out=$("$SHALEC_BIN" config floating.height_ratio)
+[ "$out" = "0.5" ] || fail "config floating.height_ratio after set expected '0.5', got '$out'"
+"$SHALEC_BIN" config floating.height_ratio 0.6 || fail "config floating.height_ratio restore failed"
 for key in animation.window_open animation.window_close animation.move animation.resize animation.workspace; do
 	out=$("$SHALEC_BIN" config "$key")
 	[ "$out" = "0" ] || fail "config $key default expected '0', got '$out'"

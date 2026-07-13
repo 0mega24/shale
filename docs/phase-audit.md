@@ -1073,7 +1073,16 @@ Implemented:
   verification is blocked on this host because wlroots cannot create a GLES2
   renderer for the headless backend without a DRM FD, so nested X11/Wayland
   or real TTY DRM visual smoke is still required before enabling it by
-  default.
+  default. Because this is still an overlay rather than a true pre-composite
+  window mask, it now damages the whole output while SDF corners are present
+  or were present on the previous frame so stale corner pixels are cleaned up
+  when windows close; transparent cutouts over layered windows still require
+  replacing the overlay with a masked per-window render path.
+- Floating windows now use `floating.width_ratio` and
+  `floating.height_ratio` as live config keys for their initial floating
+  rectangle, and floating outer geometry is clamped to the monitor. This fixes
+  the Phase 6 visual regression where floating a tiled full-height window and
+  moving it could leave the bottom border offscreen.
 - Scene render instrumentation exposes wlroots render-timer fields.
   `query --effects` reports `timer_samples`, `last_render_ns`, and
   `avg_render_ns` on the `scene` row alongside frame/commit/failure

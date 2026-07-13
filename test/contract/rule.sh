@@ -92,6 +92,9 @@ if [ -x "${HEADLESS_CLIENT_BIN:-}" ]; then
 		*'"state":"floating"'*'"app_id":"FloatProbe"'*) ;;
 		*) fail "state=floating rule should map FloatProbe as floating, got '$out'" ;;
 	esac
+	set -- $(rect_of "$out")
+	[ "$3" -eq 640 ] || fail "state=floating rule expected default width 640, got '$out'"
+	[ "$4" -eq 432 ] || fail "state=floating rule expected default height 432, got '$out'"
 	stop_rule_client
 	wait_for_node_count "$base_nodes"
 fi

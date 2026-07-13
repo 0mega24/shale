@@ -251,6 +251,15 @@ Phase 4 real TTY daily-drive findings:
   `server->focused_toplevel`; both now use the seat's focused surface first,
   falling back to `server->focused_toplevel` only when no focused surface is
   available.
+- 2026-07-13 Phase 6 floating border screenshot smoke:
+  **implementation bug, contained reproduction**. A nested Xephyr/Pixman
+  session mapped a tiled `TileProbe`, mapped `FloatProbe` as floating, moved
+  it, and captured `/tmp/shale-float-visual.yvfyHu/floating.png`; the
+  floating node inherited a full-height tiled rectangle so its bottom border
+  moved offscreen. Floating windows now use config-driven default ratios and
+  clamp their outer box to the monitor; the follow-up screenshot
+  `/tmp/shale-float-visual.DBVG0P/floating.png` shows the moved floating
+  border fully visible and focused.
 - Held hotkey actions did not repeat. Classified as an implementation bug:
   binding replay now has config-driven repeat delay/interval and unit
   coverage in `test/test_bindings.c`.

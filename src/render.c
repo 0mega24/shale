@@ -452,6 +452,11 @@ void shale_render_output_frame(struct shale_output *output) {
 		server->scene, output->wlr_output);
 	struct corner_draws corner_draws;
 	collect_corner_draws(server, output, &corner_draws);
+	bool use_corner_sdf = corner_sdf_enabled(server) &&
+		wlr_renderer_is_gles2(server->renderer);
+	if (use_corner_sdf && (corner_draws.len > 0 || output->corner_sdf_had_draws)) {
+		wlr_damage_ring_add_whole(&scene_output->damage_ring);
+	}
 
 	uint64_t buffer_count = 0;
 	wlr_scene_output_for_each_buffer(scene_output, count_scene_buffer, &buffer_count);
@@ -495,8 +500,7 @@ void shale_render_output_frame(struct shale_output *output) {
 	}
 
 	bool committed = false;
-	if (corner_sdf_enabled(server) && corner_draws.len > 0 &&
-			wlr_renderer_is_gles2(server->renderer)) {
+	if (use_corner_sdf && corner_draws.len > 0) {
 		struct wlr_output_state state;
 		wlr_output_state_init(&state);
 		if (wlr_scene_output_build_state(scene_output, &state, options_ptr) &&
@@ -512,6 +516,7 @@ void shale_render_output_frame(struct shale_output *output) {
 
 	if (committed) {
 		server->render_scene_commits++;
+		output->corner_sdf_had_draws = use_corner_sdf && corner_draws.len > 0;
 	} else {
 		server->render_scene_commit_failures++;
 	}
