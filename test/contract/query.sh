@@ -23,7 +23,7 @@ esac
 
 out=$("$SHALEC_BIN" query --effects)
 case "$out" in
-	*'"name":"scene"'*'"renderer":"pixman"'*'"software":true'*'"frames":'*'"commits":'*'"failures":'*'"timer_samples":'*'"last_render_ns":'*'"avg_render_ns":'*'"last_buffers":'*'"avg_buffers":'*'"max_buffers":'*'"damage_frames":'*'"empty_damage_frames":'*'"last_damage_rects":'*'"max_damage_rects":'*'"output_damage_events":'*'"output_needs_frame_events":'*'"name":"opacity"'*'"runs":'*'"skips":'*'"dirty":'*'"clean":'*'"name":"corner"'*'"runs":'*'"skips":'*'"dirty":'*'"clean":'*'"name":"blur"'*'"runs":'*'"skips":'*'"dirty":'*'"clean":'*'"enabled":'*'"strength":'*'"exclude":'*'"name":"shadow"'*'"runs":'*'"skips":'*'"dirty":'*'"clean":'*'"enabled":'*'"visual":"rect"'*'"radius":'*'"opacity":'*'"offset":'*'"name":"animation"'*'"window_open":'*'"window_close":'*'"move":'*'"resize":'*'"workspace":'*) ;;
+	*'"name":"scene"'*'"renderer":"pixman"'*'"software":true'*'"frames":'*'"commits":'*'"failures":'*'"timer_samples":'*'"last_render_ns":'*'"avg_render_ns":'*'"last_buffers":'*'"avg_buffers":'*'"max_buffers":'*'"damage_frames":'*'"empty_damage_frames":'*'"last_damage_rects":'*'"max_damage_rects":'*'"output_damage_events":'*'"output_needs_frame_events":'*'"name":"opacity"'*'"runs":'*'"skips":'*'"dirty":'*'"clean":'*'"name":"corner"'*'"runs":'*'"skips":'*'"dirty":'*'"clean":'*'"name":"blur"'*'"runs":'*'"skips":'*'"dirty":'*'"clean":'*'"enabled":'*'"strength":'*'"exclude":'*'"name":"shadow"'*'"runs":'*'"skips":'*'"dirty":'*'"clean":'*'"enabled":'*'"visual":"rect"'*'"radius":'*'"opacity":'*'"offset":'*'"name":"animation"'*'"runs":'*'"skips":'*'"dirty":'*'"clean":'*'"enabled":'*'"window_open":'*'"window_close":'*'"move":'*'"resize":'*'"workspace":'*) ;;
 	*) fail "query --effects expected scene render instrumentation, got '$out'" ;;
 esac
 
@@ -41,7 +41,7 @@ esac
 "$SHALEC_BIN" config animation.workspace 140 || fail "config animation.workspace 140 before query effects failed"
 out=$("$SHALEC_BIN" query --effects)
 case "$out" in
-	*'"name":"blur"'*'"enabled":true'*'"strength":5'*'"exclude":"app_id=NoBlur"'*'"name":"shadow"'*'"enabled":true'*'"visual":"rect"'*'"radius":12'*'"opacity":0.4500'*'"offset":{"x":4,"y":6}'*'"name":"animation"'*'"window_open":100'*'"window_close":110'*'"move":120'*'"resize":130'*'"workspace":140'*) ;;
+	*'"name":"blur"'*'"enabled":true'*'"strength":5'*'"exclude":"app_id=NoBlur"'*'"name":"shadow"'*'"enabled":true'*'"visual":"rect"'*'"radius":12'*'"opacity":0.4500'*'"offset":{"x":4,"y":6}'*'"name":"animation"'*'"runs":'*'"skips":'*'"dirty":'*'"clean":'*'"enabled":true'*'"window_open":100'*'"window_close":110'*'"move":120'*'"resize":130'*'"workspace":140'*) ;;
 	*) fail "query --effects should report configured effect metadata, got '$out'" ;;
 esac
 "$SHALEC_BIN" config blur.enabled false || fail "config blur.enabled restore after query effects failed"

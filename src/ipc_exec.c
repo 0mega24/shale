@@ -770,7 +770,7 @@ static struct ipc_response exec_query(struct shale_server *server,
 		return resp_ok(ipc_json_stack(server));
 	}
 	if (cmd->effects) {
-		char *buf = calloc(1, 2048);
+		char *buf = calloc(1, 4096);
 		uint64_t avg_ns = server->render_scene_timer_samples > 0 ?
 			server->render_scene_total_duration_ns / server->render_scene_timer_samples : 0;
 		uint64_t avg_buffers = server->render_frames > 0 ?
@@ -802,7 +802,32 @@ static struct ipc_response exec_query(struct shale_server *server,
 		if (shadow_offset != NULL) {
 			sscanf(shadow_offset, "%d,%d", &shadow_offset_x, &shadow_offset_y);
 		}
-		snprintf(buf, 2048,
+		int animation_window_open =
+			shale_config_get_int_for_desktop(server, d, "animation.window_open", 0);
+		int animation_window_close =
+			shale_config_get_int_for_desktop(server, d, "animation.window_close", 0);
+		int animation_move =
+			shale_config_get_int_for_desktop(server, d, "animation.move", 0);
+		int animation_resize =
+			shale_config_get_int_for_desktop(server, d, "animation.resize", 0);
+		int animation_workspace =
+			shale_config_get_int_for_desktop(server, d, "animation.workspace", 0);
+		if (animation_window_open < 0) {
+			animation_window_open = 0;
+		}
+		if (animation_window_close < 0) {
+			animation_window_close = 0;
+		}
+		if (animation_move < 0) {
+			animation_move = 0;
+		}
+		if (animation_resize < 0) {
+			animation_resize = 0;
+		}
+		if (animation_workspace < 0) {
+			animation_workspace = 0;
+		}
+		snprintf(buf, 4096,
 			"[{\"name\":\"scene\",\"renderer\":\"%s\",\"software\":%s,"
 			"\"frames\":%llu,\"commits\":%llu,\"failures\":%llu,"
 			"\"timer_samples\":%llu,\"last_render_ns\":%llu,\"avg_render_ns\":%llu,"
@@ -817,7 +842,8 @@ static struct ipc_response exec_query(struct shale_server *server,
 			"{\"name\":\"shadow\",\"runs\":%llu,\"skips\":%llu,\"dirty\":%llu,\"clean\":%llu,"
 			"\"enabled\":%s,\"visual\":\"rect\",\"radius\":%d,\"opacity\":%.4f,"
 			"\"offset\":{\"x\":%d,\"y\":%d}},"
-			"{\"name\":\"animation\",\"window_open\":%d,\"window_close\":%d,"
+			"{\"name\":\"animation\",\"runs\":%llu,\"skips\":%llu,\"dirty\":%llu,\"clean\":%llu,"
+			"\"enabled\":%s,\"window_open\":%d,\"window_close\":%d,"
 			"\"move\":%d,\"resize\":%d,\"workspace\":%d}]",
 			rname,
 			strcmp(rname, "pixman") == 0 ? "true" : "false",
@@ -860,11 +886,18 @@ static struct ipc_response exec_query(struct shale_server *server,
 			shadow_opacity,
 			shadow_offset_x,
 			shadow_offset_y,
-			shale_config_get_int_for_desktop(server, d, "animation.window_open", 0),
-			shale_config_get_int_for_desktop(server, d, "animation.window_close", 0),
-			shale_config_get_int_for_desktop(server, d, "animation.move", 0),
-			shale_config_get_int_for_desktop(server, d, "animation.resize", 0),
-			shale_config_get_int_for_desktop(server, d, "animation.workspace", 0));
+			(unsigned long long)server->render_animation_runs,
+			(unsigned long long)server->render_animation_skips,
+			(unsigned long long)server->render_animation_dirty,
+			(unsigned long long)server->render_animation_clean,
+			animation_window_open > 0 || animation_window_close > 0 ||
+				animation_move > 0 || animation_resize > 0 ||
+				animation_workspace > 0 ? "true" : "false",
+			animation_window_open,
+			animation_window_close,
+			animation_move,
+			animation_resize,
+			animation_workspace);
 		free(blur_exclude);
 		return resp_ok(buf);
 	}

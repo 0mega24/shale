@@ -29,6 +29,23 @@ static bool shadow_equal(struct shale_shadow_effect a, struct shale_shadow_effec
 		a.offset_y == b.offset_y;
 }
 
+static bool animation_equal(struct shale_animation_effect a,
+		struct shale_animation_effect b) {
+	return a.window_open == b.window_open &&
+		a.window_close == b.window_close &&
+		a.move == b.move &&
+		a.resize == b.resize &&
+		a.workspace == b.workspace;
+}
+
+static bool animation_enabled(struct shale_animation_effect animation) {
+	return animation.window_open > 0 ||
+		animation.window_close > 0 ||
+		animation.move > 0 ||
+		animation.resize > 0 ||
+		animation.workspace > 0;
+}
+
 void shale_shadow_update(struct shale_toplevel *toplevel) {
 	struct shale_node *n = toplevel != NULL ? toplevel->node : NULL;
 	if (n == NULL || toplevel->scene_tree == NULL) {
@@ -79,6 +96,8 @@ void shale_effects_apply_toplevel(struct shale_toplevel *toplevel) {
 	bool blur = shale_node_effective_blur(toplevel->server, toplevel->node);
 	struct shale_shadow_effect shadow =
 		shale_node_effective_shadow(toplevel->server, toplevel->node);
+	struct shale_animation_effect animation =
+		shale_node_effective_animation(toplevel->server, toplevel->node);
 	bool opacity_dirty = !toplevel->node->effects_initialized ||
 		toplevel->node->applied_opacity != opacity;
 	bool corner_dirty = !toplevel->node->effects_initialized ||
@@ -87,6 +106,8 @@ void shale_effects_apply_toplevel(struct shale_toplevel *toplevel) {
 		toplevel->node->applied_blur != blur;
 	bool shadow_dirty = !toplevel->node->effects_initialized ||
 		!shadow_equal(toplevel->node->applied_shadow, shadow);
+	bool animation_dirty = !toplevel->node->effects_initialized ||
+		!animation_equal(toplevel->node->applied_animation, animation);
 	struct opacity_ctx ctx = {(float)opacity};
 	wlr_scene_node_for_each_buffer(&toplevel->scene_tree->node,
 		set_buffer_opacity, &ctx);
@@ -130,11 +151,22 @@ void shale_effects_apply_toplevel(struct shale_toplevel *toplevel) {
 	} else {
 		toplevel->server->render_shadow_clean++;
 	}
+	if (animation_enabled(animation)) {
+		toplevel->server->render_animation_runs++;
+	} else {
+		toplevel->server->render_animation_skips++;
+	}
+	if (animation_dirty) {
+		toplevel->server->render_animation_dirty++;
+	} else {
+		toplevel->server->render_animation_clean++;
+	}
 	toplevel->node->effects_initialized = true;
 	toplevel->node->applied_opacity = opacity;
 	toplevel->node->applied_corner_radius = corner_radius;
 	toplevel->node->applied_blur = blur;
 	toplevel->node->applied_shadow = shadow;
+	toplevel->node->applied_animation = animation;
 	shale_shadow_update(toplevel);
 }
 

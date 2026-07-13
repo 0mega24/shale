@@ -1096,9 +1096,11 @@ Implemented:
   `query --effects` reports configured blur strength/exclusions, effective
   shadow state (`shadow.enabled`, radius, opacity, and offset) with run/skip
   plus dirty/clean counters, and animation timing config for window
-  open/close, move, resize, and workspace transitions. Contract coverage
-  exercises all effect config keys and verifies shadow dirty accounting with
-  a mapped client. Visual animation passes remain missing.
+  open/close, move, resize, and workspace transitions. Animation metadata
+  now has the same run/skip and dirty/clean counters as the other Phase 6
+  metadata passes. Contract coverage exercises all effect config keys and
+  verifies shadow and animation dirty accounting with a mapped client.
+  Visual animation passes remain missing.
 - Shadow has an initial visual software fallback: when effective shadow state
   is enabled, Shale creates a black translucent scene-rect behind the managed
   window using `shadow.radius`, `shadow.opacity`, and `shadow.offset`.

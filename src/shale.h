@@ -138,6 +138,7 @@ struct shale_node {
 	int applied_corner_radius;
 	bool applied_blur;
 	struct shale_shadow_effect applied_shadow;
+	struct shale_animation_effect applied_animation;
 	bool blur;
 	/* tiled geometry remembered while floating/fullscreen, and vice versa */
 	struct wlr_box saved_geometry;
@@ -379,6 +380,10 @@ struct shale_server {
 	uint64_t render_shadow_skips;
 	uint64_t render_shadow_dirty;
 	uint64_t render_shadow_clean;
+	uint64_t render_animation_runs;
+	uint64_t render_animation_skips;
+	uint64_t render_animation_dirty;
+	uint64_t render_animation_clean;
 
 	struct wlr_cursor *cursor;
 	struct wlr_xcursor_manager *cursor_mgr;
