@@ -1,4 +1,5 @@
 #include <assert.h>
+#include <math.h>
 #include <signal.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -71,15 +72,21 @@ static void corner_masks_clear(struct shale_toplevel *toplevel) {
 	}
 }
 
-static int corner_row_cutout(int radius, int row) {
-	for (int x = 0; x < radius; x++) {
-		int dx = radius - x;
-		int dy = radius - row;
-		if (dx * dx + dy * dy <= radius * radius) {
-			return x;
-		}
+static double clamp_unit(double value) {
+	if (value < 0.0) {
+		return 0.0;
 	}
-	return radius;
+	if (value > 1.0) {
+		return 1.0;
+	}
+	return value;
+}
+
+static double corner_outside_alpha(int radius, int row, int col) {
+	double dx = (double)radius - ((double)col + 0.5);
+	double dy = (double)radius - ((double)row + 0.5);
+	double signed_distance = sqrt(dx * dx + dy * dy) - (double)radius;
+	return clamp_unit(0.5 + signed_distance);
 }
 
 static void corner_rect_add(struct shale_toplevel *toplevel,
@@ -113,6 +120,21 @@ static void corner_rect_add(struct shale_toplevel *toplevel,
 	wlr_scene_node_set_position(&mask->rect->node, x, y);
 	wlr_scene_node_raise_to_top(&mask->rect->node);
 	wl_list_insert(&toplevel->corner_masks, &mask->link);
+}
+
+static void corner_pixel_add(struct shale_toplevel *toplevel,
+		struct wlr_scene_tree *parent, const float color[static 4],
+		struct wlr_box box, int corner, int row, int col, double alpha) {
+	if (alpha <= 0.01) {
+		return;
+	}
+	float c[4] = {
+		color[0] * (float)alpha,
+		color[1] * (float)alpha,
+		color[2] * (float)alpha,
+		color[3] * (float)alpha,
+	};
+	corner_rect_add(toplevel, parent, c, box, corner, row, col, 1);
 }
 
 static int clamp_corner_radius(struct shale_node *n, int radius) {
@@ -179,29 +201,22 @@ void shale_corner_update(struct shale_toplevel *toplevel) {
 
 	struct wlr_scene_tree *parent = toplevel->scene_tree->node.parent;
 	for (int row = 0; row < radius; row++) {
-		int cutout = corner_row_cutout(radius, row);
 		for (int corner = 0; corner < 4; corner++) {
-			corner_rect_add(toplevel, parent, mask_color, n->rectangle, corner, row, 0, cutout);
-		}
-
-		if (bw <= 0) {
-			continue;
-		}
-
-		int border_width = radius - cutout;
-		if (inner_radius > 0 && row >= bw) {
-			int inner_row = row - bw;
-			if (inner_row < inner_radius) {
-				border_width = bw + corner_row_cutout(inner_radius, inner_row) - cutout;
+			for (int col = 0; col < radius; col++) {
+				double outer_outside = corner_outside_alpha(radius, row, col);
+				corner_pixel_add(toplevel, parent, mask_color,
+					n->rectangle, corner, row, col, outer_outside);
+				if (bw <= 0) {
+					continue;
+				}
+				double inner_outside = 1.0;
+				if (inner_radius > 0 && row >= bw && col >= bw) {
+					inner_outside = corner_outside_alpha(inner_radius, row - bw, col - bw);
+				}
+				double border_alpha = (1.0 - outer_outside) * inner_outside;
+				corner_pixel_add(toplevel, parent, border_color,
+					n->rectangle, corner, row, col, border_alpha);
 			}
-		}
-		if (border_width <= 0) {
-			continue;
-		}
-		struct wlr_box row_box = n->rectangle;
-		for (int corner = 0; corner < 4; corner++) {
-			corner_rect_add(toplevel, parent, border_color, row_box, corner, row,
-				cutout, border_width);
 		}
 	}
 }

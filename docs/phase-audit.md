@@ -1059,11 +1059,11 @@ Implemented:
   cutout masks around each enabled toplevel's outer rectangle using
   `corner.radius` and the live `corner.mask_color` config key. The straight
   border strips stop before the corner radius, and the corner overlay draws
-  a border-colored rounded ring so the border follows the cutout rather than
-  leaving square ends. The masks are restacked with the window, cleared on
-  unmap/destroy, suppressed for fullscreen/hidden windows, and reported by
-  `query --effects` as `visual:"mask"`. This is not the final SDF fragment
-  mask, but `corner=PX` now changes visible pixels.
+  an alpha-smoothed border-colored rounded ring so the border follows the
+  cutout rather than leaving square ends. The masks are restacked with the
+  window, cleared on unmap/destroy, suppressed for fullscreen/hidden
+  windows, and reported by `query --effects` as `visual:"mask"`. This is not
+  the final SDF fragment mask, but `corner=PX` now changes visible pixels.
 - Scene render instrumentation exposes wlroots render-timer fields.
   `query --effects` reports `timer_samples`, `last_render_ns`, and
   `avg_render_ns` on the `scene` row alongside frame/commit/failure
