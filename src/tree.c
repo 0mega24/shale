@@ -894,6 +894,30 @@ struct shale_shadow_effect shale_node_effective_shadow(struct shale_server *serv
 	return shadow;
 }
 
+static int clamp_duration(int duration) {
+	return duration > 0 ? duration : 0;
+}
+
+struct shale_animation_effect shale_node_effective_animation(struct shale_server *server,
+		struct shale_node *n) {
+	struct shale_animation_effect animation = {0};
+	if (server == NULL || n == NULL) {
+		return animation;
+	}
+	struct shale_desktop *d = config_desktop_for_node(server, n);
+	animation.window_open = clamp_duration(
+		shale_config_get_int_for_desktop(server, d, "animation.window_open", 0));
+	animation.window_close = clamp_duration(
+		shale_config_get_int_for_desktop(server, d, "animation.window_close", 0));
+	animation.move = clamp_duration(
+		shale_config_get_int_for_desktop(server, d, "animation.move", 0));
+	animation.resize = clamp_duration(
+		shale_config_get_int_for_desktop(server, d, "animation.resize", 0));
+	animation.workspace = clamp_duration(
+		shale_config_get_int_for_desktop(server, d, "animation.workspace", 0));
+	return animation;
+}
+
 void shale_apply_layout(struct shale_server *server, struct shale_node *n, struct wlr_box rect) {
 	if (n == NULL) {
 		return;

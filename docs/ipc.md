@@ -170,7 +170,8 @@ consume them in tree order before normal insertion splits another window.
 
 Each node object includes Shale's effective visual metadata under
 `effects`: `opacity`, `corner`, `blur`, and a `shadow` object with
-`enabled`, `radius`, `opacity`, and `offset`.
+`enabled`, `radius`, `opacity`, and `offset`, plus an `animation` object
+with `window_open`, `window_close`, `move`, `resize`, and `workspace`.
 
 ### `rule` — window rules
 

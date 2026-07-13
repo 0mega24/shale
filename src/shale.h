@@ -44,6 +44,14 @@ struct shale_shadow_effect {
 	int offset_y;
 };
 
+struct shale_animation_effect {
+	int window_open;
+	int window_close;
+	int move;
+	int resize;
+	int workspace;
+};
+
 enum shale_split_type {
 	TYPE_HORIZONTAL,
 	TYPE_VERTICAL,
@@ -517,6 +525,8 @@ double shale_node_effective_opacity(struct shale_server *server, struct shale_no
 int shale_node_effective_corner_radius(struct shale_server *server, struct shale_node *n);
 bool shale_node_effective_blur(struct shale_server *server, struct shale_node *n);
 struct shale_shadow_effect shale_node_effective_shadow(struct shale_server *server,
+	struct shale_node *n);
+struct shale_animation_effect shale_node_effective_animation(struct shale_server *server,
 	struct shale_node *n);
 void shale_effects_apply_toplevel(struct shale_toplevel *toplevel);
 void shale_effects_apply_all(struct shale_server *server);

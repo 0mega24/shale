@@ -69,7 +69,7 @@ done
 
 tree=$("$SHALEC_BIN" query -T -n focused)
 case "$tree" in
-	*'"effects":{"opacity":0.6500,"corner":10,"blur":true,"shadow":{"enabled":true,"radius":12,"opacity":0.4500,"offset":{"x":4,"y":6}}}'*'"app_id":"PixmanEffectProbe"'*) ;;
+	*'"effects":{"opacity":0.6500,"corner":10,"blur":true,"shadow":{"enabled":true,"radius":12,"opacity":0.4500,"offset":{"x":4,"y":6}},"animation":{"window_open":100,"window_close":110,"move":120,"resize":130,"workspace":140}}'*'"app_id":"PixmanEffectProbe"'*) ;;
 	*) fail "query -T expected effective Pixman effect metadata, got '$tree'" ;;
 esac
 
