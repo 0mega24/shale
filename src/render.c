@@ -189,7 +189,7 @@ static bool ensure_corner_program(void) {
 		"void main() {\n"
 		"  pixel = pos;\n"
 		"  vec2 clip = vec2(pos.x / output_size.x * 2.0 - 1.0,\n"
-		"    1.0 - pos.y / output_size.y * 2.0);\n"
+		"    pos.y / output_size.y * 2.0 - 1.0);\n"
 		"  gl_Position = vec4(clip, 0.0, 1.0);\n"
 		"}\n";
 	const char *fragment =
