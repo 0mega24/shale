@@ -106,6 +106,7 @@ void shale_effects_apply_toplevel(struct shale_toplevel *toplevel) {
 	double opacity = shale_node_effective_opacity(toplevel->server, toplevel->node);
 	int corner_radius = shale_node_effective_corner_radius(toplevel->server, toplevel->node);
 	bool blur = shale_node_effective_blur(toplevel->server, toplevel->node);
+	bool blur_excluded = shale_node_blur_excluded(toplevel->server, toplevel->node);
 	struct shale_shadow_effect shadow =
 		shale_node_effective_shadow(toplevel->server, toplevel->node);
 	struct shale_animation_effect animation =
@@ -147,6 +148,8 @@ void shale_effects_apply_toplevel(struct shale_toplevel *toplevel) {
 	}
 	if (blur) {
 		toplevel->server->render_blur_runs++;
+	} else if (blur_excluded) {
+		toplevel->server->render_blur_excluded++;
 	} else {
 		toplevel->server->render_blur_skips++;
 	}

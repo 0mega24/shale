@@ -174,7 +174,8 @@ Each node object includes Shale's effective visual metadata under
 with `window_open`, `window_close`, `move`, `resize`, and `workspace`.
 The `query --effects` rows report render/effect counters including
 `runs`, `skips`, `dirty`, `clean`, and metadata `invalidations` where
-applicable.
+applicable. The blur row also reports `excluded` for windows suppressed by
+`blur.exclude`.
 
 ### `rule` — window rules
 

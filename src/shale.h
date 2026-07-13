@@ -377,6 +377,7 @@ struct shale_server {
 	uint64_t render_corner_invalidations;
 	uint64_t render_blur_runs;
 	uint64_t render_blur_skips;
+	uint64_t render_blur_excluded;
 	uint64_t render_blur_dirty;
 	uint64_t render_blur_clean;
 	uint64_t render_blur_invalidations;
@@ -535,6 +536,7 @@ void shale_toplevel_map(struct shale_toplevel *toplevel);
 double shale_node_effective_opacity(struct shale_server *server, struct shale_node *n);
 int shale_node_effective_corner_radius(struct shale_server *server, struct shale_node *n);
 bool shale_node_effective_blur(struct shale_server *server, struct shale_node *n);
+bool shale_node_blur_excluded(struct shale_server *server, struct shale_node *n);
 struct shale_shadow_effect shale_node_effective_shadow(struct shale_server *server,
 	struct shale_node *n);
 struct shale_animation_effect shale_node_effective_animation(struct shale_server *server,

@@ -860,7 +860,7 @@ int shale_node_effective_corner_radius(struct shale_server *server, struct shale
 	return radius < 0 ? 0 : radius;
 }
 
-bool shale_node_effective_blur(struct shale_server *server, struct shale_node *n) {
+bool shale_node_blur_excluded(struct shale_server *server, struct shale_node *n) {
 	if (server == NULL || n == NULL) {
 		return false;
 	}
@@ -873,7 +873,7 @@ bool shale_node_effective_blur(struct shale_server *server, struct shale_node *n
 	}
 	const char *exclude = shale_config_get_for_desktop(server, d, "blur.exclude");
 	if (exclude == NULL || exclude[0] == '\0' || n->client == NULL) {
-		return n->blur;
+		return false;
 	}
 	char buf[256];
 	snprintf(buf, sizeof(buf), "%s", exclude);
@@ -895,10 +895,24 @@ bool shale_node_effective_blur(struct shale_server *server, struct shale_node *n
 			value = tok;
 		}
 		if (fnmatch(value, subject != NULL ? subject : "", 0) == 0) {
-			return false;
+			return true;
 		}
 	}
-	return n->blur;
+	return false;
+}
+
+bool shale_node_effective_blur(struct shale_server *server, struct shale_node *n) {
+	if (server == NULL || n == NULL) {
+		return false;
+	}
+	struct shale_desktop *d = config_desktop_for_node(server, n);
+	if (!shale_config_get_bool_for_desktop(server, d, "blur.enabled", false)) {
+		return false;
+	}
+	if (!n->blur) {
+		return false;
+	}
+	return !shale_node_blur_excluded(server, n);
 }
 
 struct shale_shadow_effect shale_node_effective_shadow(struct shale_server *server,

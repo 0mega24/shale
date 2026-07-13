@@ -840,7 +840,8 @@ static struct ipc_response exec_query(struct shale_server *server,
 			"\"invalidations\":%llu},"
 			"{\"name\":\"corner\",\"runs\":%llu,\"skips\":%llu,\"dirty\":%llu,\"clean\":%llu,"
 			"\"invalidations\":%llu},"
-			"{\"name\":\"blur\",\"runs\":%llu,\"skips\":%llu,\"dirty\":%llu,\"clean\":%llu,"
+			"{\"name\":\"blur\",\"runs\":%llu,\"skips\":%llu,\"excluded\":%llu,"
+			"\"dirty\":%llu,\"clean\":%llu,"
 			"\"invalidations\":%llu,"
 			"\"enabled\":%s,\"strength\":%d,\"exclude\":\"%s\"},"
 			"{\"name\":\"shadow\",\"runs\":%llu,\"skips\":%llu,\"dirty\":%llu,\"clean\":%llu,"
@@ -881,6 +882,7 @@ static struct ipc_response exec_query(struct shale_server *server,
 			(unsigned long long)server->render_corner_invalidations,
 			(unsigned long long)server->render_blur_runs,
 			(unsigned long long)server->render_blur_skips,
+			(unsigned long long)server->render_blur_excluded,
 			(unsigned long long)server->render_blur_dirty,
 			(unsigned long long)server->render_blur_clean,
 			(unsigned long long)server->render_blur_invalidations,

@@ -1094,8 +1094,8 @@ Implemented:
   early Phase 6 effects. `blur.enabled` gates rule-driven `blur=on`,
   `blur.exclude` suppresses matching windows by `app_id`/class, instance, or
   title pattern, `query -T` reports the effective blur state, and
-  `query --effects` exposes blur run/skip and dirty/clean counters. This is
-  still metadata only; the dual-kawase visual pass remains missing.
+  `query --effects` exposes blur run/skip/excluded and dirty/clean counters.
+  This is still metadata only; the dual-kawase visual pass remains missing.
 - The remaining Phase 6 effect metadata knobs are now surfaced together.
   `query -T` reports the per-node effective shadow object next to
   opacity/corner/blur and the per-node effective animation timing object,
