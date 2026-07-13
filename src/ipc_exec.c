@@ -343,8 +343,7 @@ static struct ipc_response exec_node(struct shale_server *server,
 			}
 			target->rectangle.x += (int)act->d1;
 			target->rectangle.y += (int)act->d2;
-			wlr_scene_node_set_position(&target->client->scene_tree->node,
-				target->rectangle.x, target->rectangle.y);
+			shale_toplevel_apply_outer_box(target->client, target->rectangle);
 			shale_border_update(target->client,
 				server->seat->keyboard_state.focused_surface ==
 					shale_toplevel_surface(target->client));
@@ -362,8 +361,7 @@ static struct ipc_response exec_node(struct shale_server *server,
 			if (box.width < 1) box.width = 1;
 			if (box.height < 1) box.height = 1;
 			target->rectangle = box;
-			wlr_scene_node_set_position(&target->client->scene_tree->node, box.x, box.y);
-			shale_toplevel_set_size(target->client, box.width, box.height);
+			shale_toplevel_apply_outer_box(target->client, box);
 			shale_border_update(target->client,
 				server->seat->keyboard_state.focused_surface ==
 					shale_toplevel_surface(target->client));

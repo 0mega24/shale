@@ -145,6 +145,11 @@ Phase 3 nested IPC smoke:
     right 100 50` on term2 changed `query -T -n focused`'s `rectangle`
     from `512,0,512,768` to `662,100,612,768`; a screenshot confirmed
     term2 visibly moved/grew and now overlaps term1.
+  - 2026-07-13 follow-up: user reported that floating borders cut into
+    window content. Fixed by treating floating `node->rectangle` as the
+    outer decorated box and insetting the client surface by the visible
+    border width across floating IPC, pointer, rule, Xwayland, fullscreen,
+    and monitor-migration paths. Needs visual TTY/nested confirmation.
   - Urgent border color: set `urgent_border_color=#ff0000ff`, focused
     term1, set `node -g urgent=on`, then focused term2 away. Cropped
     pixel sampling of the screenshot (via `convert ... txt:-`) confirmed

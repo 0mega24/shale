@@ -315,8 +315,7 @@ static void insert_floating_toplevel_on_desktop(struct shale_server *server,
 	n->rectangle = shale_desktop_layout_rect(d);
 	toplevel->node = n;
 
-	wlr_scene_node_set_position(&toplevel->scene_tree->node, n->rectangle.x, n->rectangle.y);
-	shale_toplevel_set_size(toplevel, n->rectangle.width, n->rectangle.height);
+	shale_toplevel_apply_outer_box(toplevel, n->rectangle);
 	shale_border_update(toplevel, false);
 
 	struct shale_floating_entry *entry = calloc(1, sizeof(*entry));
@@ -572,9 +571,7 @@ bool shale_tree_float_toplevel(struct shale_server *server, struct shale_topleve
 	if (box.width <= 0 || box.height <= 0) {
 		box = shale_desktop_layout_rect(owner != NULL ? owner : shale_focused_desktop(server));
 	}
-	n->rectangle = box;
-	wlr_scene_node_set_position(&toplevel->scene_tree->node, box.x, box.y);
-	shale_toplevel_set_size(toplevel, box.width, box.height);
+	shale_toplevel_apply_outer_box(toplevel, box);
 	shale_border_update(toplevel, false);
 
 	struct shale_floating_entry *entry = calloc(1, sizeof(*entry));
@@ -800,6 +797,42 @@ static struct shale_desktop *config_desktop_for_node(struct shale_server *server
 	return d != NULL ? d : shale_focused_desktop(server);
 }
 
+static int visible_border_width(struct shale_toplevel *toplevel) {
+	struct shale_node *n = toplevel != NULL ? toplevel->node : NULL;
+	if (n == NULL || n->state == NODE_FULLSCREEN ||
+			(n->flags & NODE_FLAG_BORDERLESS) != 0) {
+		return 0;
+	}
+	struct shale_desktop *d = config_desktop_for_node(toplevel->server, n);
+	int bw = shale_config_get_int_for_desktop(toplevel->server, d, "border_width", BORDER_WIDTH);
+	return bw > 0 ? bw : 0;
+}
+
+static void apply_outer_box_with_border(struct shale_toplevel *toplevel,
+		struct wlr_box box, int bw) {
+	if (toplevel == NULL || toplevel->node == NULL || toplevel->scene_tree == NULL) {
+		return;
+	}
+	if (box.width < 1) {
+		box.width = 1;
+	}
+	if (box.height < 1) {
+		box.height = 1;
+	}
+	if (bw < 0) {
+		bw = 0;
+	}
+	toplevel->node->rectangle = box;
+	int width = box.width > bw * 2 ? box.width - bw * 2 : 1;
+	int height = box.height > bw * 2 ? box.height - bw * 2 : 1;
+	wlr_scene_node_set_position(&toplevel->scene_tree->node, box.x + bw, box.y + bw);
+	shale_toplevel_set_size(toplevel, width, height);
+}
+
+void shale_toplevel_apply_outer_box(struct shale_toplevel *toplevel, struct wlr_box box) {
+	apply_outer_box_with_border(toplevel, box, visible_border_width(toplevel));
+}
+
 double shale_node_effective_opacity(struct shale_server *server, struct shale_node *n) {
 	if (server == NULL || n == NULL) {
 		return 1.0;
@@ -878,11 +911,7 @@ void shale_apply_layout(struct shale_server *server, struct shale_node *n, struc
 			return;
 		}
 		struct shale_toplevel *toplevel = n->client;
-		int width = inset.width > bw * 2 ? inset.width - bw * 2 : 1;
-		int height = inset.height > bw * 2 ? inset.height - bw * 2 : 1;
-		wlr_scene_node_set_position(&toplevel->scene_tree->node,
-			inset.x + bw, inset.y + bw);
-		shale_toplevel_set_size(toplevel, width, height);
+		apply_outer_box_with_border(toplevel, inset, bw);
 		return;
 	}
 
@@ -930,10 +959,7 @@ static void monocle_leaf(struct shale_node *n, void *data) {
 	if (n->client == NULL) {
 		return;
 	}
-	int width = inset.width > bw * 2 ? inset.width - bw * 2 : 1;
-	int height = inset.height > bw * 2 ? inset.height - bw * 2 : 1;
-	wlr_scene_node_set_position(&n->client->scene_tree->node, inset.x + bw, inset.y + bw);
-	shale_toplevel_set_size(n->client, width, height);
+	apply_outer_box_with_border(n->client, inset, bw);
 }
 
 static void fullscreen_leaf(struct shale_node *n, void *data) {
@@ -943,9 +969,7 @@ static void fullscreen_leaf(struct shale_node *n, void *data) {
 	}
 	struct shale_toplevel *toplevel = n->client;
 	struct wlr_box box = shale_desktop_layout_rect(ctx->d);
-	n->rectangle = box;
-	wlr_scene_node_set_position(&toplevel->scene_tree->node, box.x, box.y);
-	shale_toplevel_set_size(toplevel, box.width, box.height);
+	shale_toplevel_apply_outer_box(toplevel, box);
 	wlr_scene_node_raise_to_top(&toplevel->scene_tree->node);
 }
 
@@ -1188,16 +1212,12 @@ void shale_tree_set_fullscreen(struct shale_server *server,
 		if (enable) {
 			n->state = NODE_FULLSCREEN;
 			struct wlr_box box = shale_desktop_layout_rect(shale_focused_desktop(server));
-			n->rectangle = box;
-			wlr_scene_node_set_position(&toplevel->scene_tree->node, box.x, box.y);
-			shale_toplevel_set_size(toplevel, box.width, box.height);
+			shale_toplevel_apply_outer_box(toplevel, box);
 			wlr_scene_node_raise_to_top(&toplevel->scene_tree->node);
 		} else {
 			n->state = NODE_FLOATING;
 			struct wlr_box box = n->saved_geometry;
-			n->rectangle = box;
-			wlr_scene_node_set_position(&toplevel->scene_tree->node, box.x, box.y);
-			shale_toplevel_set_size(toplevel, box.width, box.height);
+			shale_toplevel_apply_outer_box(toplevel, box);
 		}
 		return;
 	}

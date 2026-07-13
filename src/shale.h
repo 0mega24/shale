@@ -590,6 +590,7 @@ void shale_tree_set_flag(struct shale_toplevel *toplevel, unsigned int bit, bool
 struct shale_node *shale_tree_find_fence(struct shale_node *n, enum shale_dir dir);
 void shale_tree_swap_clients(struct shale_server *server,
 	struct shale_node *a, struct shale_node *b);
+void shale_toplevel_apply_outer_box(struct shale_toplevel *toplevel, struct wlr_box box);
 
 /* history.c */
 void shale_history_add(struct shale_node *n);

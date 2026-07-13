@@ -114,10 +114,10 @@ static void process_cursor_move(struct shale_server *server, uint32_t time) {
 	struct shale_toplevel *toplevel = server->grabbed_toplevel;
 	int x = server->cursor->x - server->grab_x;
 	int y = server->cursor->y - server->grab_y;
-	wlr_scene_node_set_position(&toplevel->scene_tree->node, x, y);
 	if (toplevel->node != NULL) {
 		toplevel->node->rectangle.x = x;
 		toplevel->node->rectangle.y = y;
+		shale_toplevel_apply_outer_box(toplevel, toplevel->node->rectangle);
 		shale_border_update(toplevel,
 			server->seat->keyboard_state.focused_surface == shale_toplevel_surface(toplevel));
 	}
@@ -155,18 +155,12 @@ static void process_cursor_resize(struct shale_server *server, uint32_t time) {
 		}
 	}
 
-	struct wlr_box geo_box;
-	shale_toplevel_get_geometry(toplevel, &geo_box);
-	int x = new_left - geo_box.x;
-	int y = new_top - geo_box.y;
-	wlr_scene_node_set_position(&toplevel->scene_tree->node, x, y);
-
 	int new_width = new_right - new_left;
 	int new_height = new_bottom - new_top;
-	shale_toplevel_set_size(toplevel, new_width, new_height);
 
 	if (toplevel->node != NULL) {
-		toplevel->node->rectangle = (struct wlr_box){x, y, new_width, new_height};
+		shale_toplevel_apply_outer_box(toplevel,
+			(struct wlr_box){new_left, new_top, new_width, new_height});
 		shale_border_update(toplevel,
 			server->seat->keyboard_state.focused_surface == shale_toplevel_surface(toplevel));
 	}
@@ -406,22 +400,17 @@ void shale_begin_interactive(struct shale_toplevel *toplevel,
 	server->cursor_mode = mode;
 
 	if (mode == SHALE_CURSOR_MOVE) {
-		server->grab_x = server->cursor->x - toplevel->scene_tree->node.x;
-		server->grab_y = server->cursor->y - toplevel->scene_tree->node.y;
+		server->grab_x = server->cursor->x - toplevel->node->rectangle.x;
+		server->grab_y = server->cursor->y - toplevel->node->rectangle.y;
 	} else {
-		struct wlr_box geo_box;
-		shale_toplevel_get_geometry(toplevel, &geo_box);
+		struct wlr_box box = toplevel->node->rectangle;
 
-		double border_x = (toplevel->scene_tree->node.x + geo_box.x) +
-			((edges & WLR_EDGE_RIGHT) ? geo_box.width : 0);
-		double border_y = (toplevel->scene_tree->node.y + geo_box.y) +
-			((edges & WLR_EDGE_BOTTOM) ? geo_box.height : 0);
+		double border_x = box.x + ((edges & WLR_EDGE_RIGHT) ? box.width : 0);
+		double border_y = box.y + ((edges & WLR_EDGE_BOTTOM) ? box.height : 0);
 		server->grab_x = server->cursor->x - border_x;
 		server->grab_y = server->cursor->y - border_y;
 
-		server->grab_geobox = geo_box;
-		server->grab_geobox.x += toplevel->scene_tree->node.x;
-		server->grab_geobox.y += toplevel->scene_tree->node.y;
+		server->grab_geobox = box;
 
 		server->resize_edges = edges;
 	}

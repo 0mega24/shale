@@ -90,12 +90,9 @@ static void xwayland_surface_request_configure(struct wl_listener *listener, voi
 		return;
 	}
 
-	wlr_xwayland_surface_configure(toplevel->xwayland_surface,
-		event->x, event->y, event->width, event->height);
 	if (toplevel->node != NULL) {
-		toplevel->node->rectangle =
-			(struct wlr_box){event->x, event->y, event->width, event->height};
-		wlr_scene_node_set_position(&toplevel->scene_tree->node, event->x, event->y);
+		shale_toplevel_apply_outer_box(toplevel,
+			(struct wlr_box){event->x, event->y, event->width, event->height});
 		shale_border_update(toplevel,
 			toplevel->server->seat->keyboard_state.focused_surface ==
 				shale_toplevel_surface(toplevel));

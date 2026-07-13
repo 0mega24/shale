@@ -316,8 +316,7 @@ static void apply_rule_center(struct shale_toplevel *toplevel,
 	struct wlr_box box = toplevel->node->rectangle;
 	box.x = layout.x + (layout.width - box.width) / 2;
 	box.y = layout.y + (layout.height - box.height) / 2;
-	toplevel->node->rectangle = box;
-	wlr_scene_node_set_position(&toplevel->scene_tree->node, box.x, box.y);
+	shale_toplevel_apply_outer_box(toplevel, box);
 	shale_border_update(toplevel, false);
 }
 

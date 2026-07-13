@@ -234,6 +234,15 @@ Implemented and verified this session:
   asserting `wlr_seat_pointer_notify_enter` explicitly right before
   invoking the grab, since `shale_desktop_toplevel_at` has already
   resolved the correct surface at that exact cursor position.
+- **Implementation bug found during manual floating-window use:** floating
+  borders were drawn over the client content because several floating paths
+  treated `node->rectangle` as both the outer decorated window rectangle and
+  the client surface rectangle. Shale now keeps `node->rectangle` as the
+  outer box for IPC/query semantics and applies visible border insets when
+  positioning/sizing floating clients. The same helper is used by IPC
+  move/resize, pointer move/resize, floating creation, rule centering,
+  Xwayland floating configure, fullscreen restore, and monitor-unplug
+  migration.
 - **Implementation bug found and fixed**: `src/input.c`'s key handler used
   `xkb_state_key_get_syms`, which resolves the keysym *after* applying the
   currently-held modifiers -- so physical `h` with Shift held produced

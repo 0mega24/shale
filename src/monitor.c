@@ -363,8 +363,7 @@ static void migrate_floating_toplevels(struct shale_server *server,
 		n->rectangle.y = clamp_axis(n->rectangle.y, n->rectangle.height,
 			dest_box.y, dest_box.y + dest_box.height);
 		if (toplevel->scene_tree != NULL) {
-			wlr_scene_node_set_position(&toplevel->scene_tree->node,
-				n->rectangle.x, n->rectangle.y);
+			shale_toplevel_apply_outer_box(toplevel, n->rectangle);
 			shale_border_update(toplevel,
 				server->seat != NULL &&
 				server->seat->keyboard_state.focused_surface ==
