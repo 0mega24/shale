@@ -23,10 +23,12 @@ esac
 
 out=$("$SHALEC_BIN" query --effects)
 case "$out" in
-	*'"name":"scene"'*'"renderer":"pixman"'*'"software":true'*'"frames":'*'"commits":'*'"failures":'*'"timer_samples":'*'"last_render_ns":'*'"avg_render_ns":'*'"last_buffers":'*'"avg_buffers":'*'"max_buffers":'*'"damage_frames":'*'"empty_damage_frames":'*'"last_damage_rects":'*'"max_damage_rects":'*'"output_damage_events":'*'"output_needs_frame_events":'*'"effect_frame_requests":'*'"name":"opacity"'*'"runs":'*'"skips":'*'"dirty":'*'"clean":'*'"invalidations":'*'"name":"corner"'*'"runs":'*'"skips":'*'"dirty":'*'"clean":'*'"invalidations":'*'"name":"blur"'*'"runs":'*'"skips":'*'"excluded":'*'"dirty":'*'"clean":'*'"invalidations":'*'"enabled":'*'"strength":'*'"exclude":'*'"name":"shadow"'*'"runs":'*'"skips":'*'"dirty":'*'"clean":'*'"invalidations":'*'"enabled":'*'"visual":"rect"'*'"radius":'*'"opacity":'*'"offset":'*'"name":"animation"'*'"runs":'*'"skips":'*'"dirty":'*'"clean":'*'"invalidations":'*'"enabled":'*'"window_open":'*'"window_close":'*'"move":'*'"resize":'*'"workspace":'*) ;;
+	*'"name":"scene"'*'"renderer":"pixman"'*'"software":true'*'"frames":'*'"commits":'*'"failures":'*'"timer_samples":'*'"last_render_ns":'*'"avg_render_ns":'*'"last_buffers":'*'"avg_buffers":'*'"max_buffers":'*'"damage_frames":'*'"empty_damage_frames":'*'"last_damage_rects":'*'"max_damage_rects":'*'"output_damage_events":'*'"output_needs_frame_events":'*'"effect_frame_requests":'*'"name":"opacity"'*'"runs":'*'"skips":'*'"dirty":'*'"clean":'*'"invalidations":'*'"enabled":'*'"default":'*'"name":"corner"'*'"runs":'*'"skips":'*'"dirty":'*'"clean":'*'"invalidations":'*'"radius":'*'"name":"blur"'*'"runs":'*'"skips":'*'"excluded":'*'"dirty":'*'"clean":'*'"invalidations":'*'"enabled":'*'"strength":'*'"exclude":'*'"name":"shadow"'*'"runs":'*'"skips":'*'"dirty":'*'"clean":'*'"invalidations":'*'"enabled":'*'"visual":"rect"'*'"radius":'*'"opacity":'*'"offset":'*'"name":"animation"'*'"runs":'*'"skips":'*'"dirty":'*'"clean":'*'"invalidations":'*'"enabled":'*'"window_open":'*'"window_close":'*'"move":'*'"resize":'*'"workspace":'*) ;;
 	*) fail "query --effects expected scene render instrumentation, got '$out'" ;;
 esac
 
+"$SHALEC_BIN" config opacity.default 0.75 || fail "config opacity.default 0.75 before query effects failed"
+"$SHALEC_BIN" config corner.radius 8 || fail "config corner.radius 8 before query effects failed"
 "$SHALEC_BIN" config blur.enabled true || fail "config blur.enabled true before query effects failed"
 "$SHALEC_BIN" config blur.strength 5 || fail "config blur.strength 5 before query effects failed"
 "$SHALEC_BIN" config blur.exclude "app_id=NoBlur" || fail "config blur.exclude before query effects failed"
@@ -41,9 +43,11 @@ esac
 "$SHALEC_BIN" config animation.workspace 140 || fail "config animation.workspace 140 before query effects failed"
 out=$("$SHALEC_BIN" query --effects)
 case "$out" in
-	*'"name":"blur"'*'"invalidations":'*'"enabled":true'*'"strength":5'*'"exclude":"app_id=NoBlur"'*'"name":"shadow"'*'"invalidations":'*'"enabled":true'*'"visual":"rect"'*'"radius":12'*'"opacity":0.4500'*'"offset":{"x":4,"y":6}'*'"name":"animation"'*'"runs":'*'"skips":'*'"dirty":'*'"clean":'*'"invalidations":'*'"enabled":true'*'"window_open":100'*'"window_close":110'*'"move":120'*'"resize":130'*'"workspace":140'*) ;;
+	*'"name":"opacity"'*'"enabled":true'*'"default":0.7500'*'"name":"corner"'*'"radius":8'*'"name":"blur"'*'"invalidations":'*'"enabled":true'*'"strength":5'*'"exclude":"app_id=NoBlur"'*'"name":"shadow"'*'"invalidations":'*'"enabled":true'*'"visual":"rect"'*'"radius":12'*'"opacity":0.4500'*'"offset":{"x":4,"y":6}'*'"name":"animation"'*'"runs":'*'"skips":'*'"dirty":'*'"clean":'*'"invalidations":'*'"enabled":true'*'"window_open":100'*'"window_close":110'*'"move":120'*'"resize":130'*'"workspace":140'*) ;;
 	*) fail "query --effects should report configured effect metadata, got '$out'" ;;
 esac
+"$SHALEC_BIN" config opacity.default 1.0 || fail "config opacity.default restore after query effects failed"
+"$SHALEC_BIN" config corner.radius 0 || fail "config corner.radius restore after query effects failed"
 "$SHALEC_BIN" config blur.enabled false || fail "config blur.enabled restore after query effects failed"
 "$SHALEC_BIN" config blur.strength 0 || fail "config blur.strength restore after query effects failed"
 "$SHALEC_BIN" config blur.exclude "" || fail "config blur.exclude restore after query effects failed"

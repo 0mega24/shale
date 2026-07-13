@@ -175,7 +175,9 @@ with `window_open`, `window_close`, `move`, `resize`, and `workspace`.
 The `query --effects` rows report render/effect counters including
 `runs`, `skips`, `dirty`, `clean`, and metadata `invalidations` where
 applicable. The blur row also reports `excluded` for windows suppressed by
-`blur.exclude`.
+`blur.exclude`. Effect rows include their relevant configured values such as
+opacity default/enabled state, corner radius, blur settings, shadow settings,
+and animation timings.
 
 ### `rule` — window rules
 

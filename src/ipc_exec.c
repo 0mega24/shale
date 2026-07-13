@@ -777,6 +777,20 @@ static struct ipc_response exec_query(struct shale_server *server,
 			server->render_scene_total_buffers / server->render_frames : 0;
 		const char *rname = renderer_name(server->renderer);
 		struct shale_desktop *d = shale_focused_desktop(server);
+		bool opacity_enabled =
+			shale_config_get_bool_for_desktop(server, d, "opacity.enabled", true);
+		double opacity_default =
+			shale_config_get_double_for_desktop(server, d, "opacity.default", 1.0);
+		if (opacity_default < 0.0) {
+			opacity_default = 0.0;
+		}
+		if (opacity_default > 1.0) {
+			opacity_default = 1.0;
+		}
+		int corner_radius = shale_config_get_int_for_desktop(server, d, "corner.radius", 0);
+		if (corner_radius < 0) {
+			corner_radius = 0;
+		}
 		bool blur_enabled = shale_config_get_bool_for_desktop(server, d, "blur.enabled", false);
 		int blur_strength = shale_config_get_int_for_desktop(server, d, "blur.strength", 0);
 		if (blur_strength < 0) {
@@ -837,9 +851,9 @@ static struct ipc_response exec_query(struct shale_server *server,
 			"\"output_damage_events\":%llu,\"output_needs_frame_events\":%llu,"
 			"\"effect_frame_requests\":%llu},"
 			"{\"name\":\"opacity\",\"runs\":%llu,\"skips\":%llu,\"dirty\":%llu,\"clean\":%llu,"
-			"\"invalidations\":%llu},"
+			"\"invalidations\":%llu,\"enabled\":%s,\"default\":%.4f},"
 			"{\"name\":\"corner\",\"runs\":%llu,\"skips\":%llu,\"dirty\":%llu,\"clean\":%llu,"
-			"\"invalidations\":%llu},"
+			"\"invalidations\":%llu,\"radius\":%d},"
 			"{\"name\":\"blur\",\"runs\":%llu,\"skips\":%llu,\"excluded\":%llu,"
 			"\"dirty\":%llu,\"clean\":%llu,"
 			"\"invalidations\":%llu,"
@@ -875,11 +889,14 @@ static struct ipc_response exec_query(struct shale_server *server,
 			(unsigned long long)server->render_opacity_dirty,
 			(unsigned long long)server->render_opacity_clean,
 			(unsigned long long)server->render_opacity_invalidations,
+			opacity_enabled ? "true" : "false",
+			opacity_default,
 			(unsigned long long)server->render_corner_runs,
 			(unsigned long long)server->render_corner_skips,
 			(unsigned long long)server->render_corner_dirty,
 			(unsigned long long)server->render_corner_clean,
 			(unsigned long long)server->render_corner_invalidations,
+			corner_radius,
 			(unsigned long long)server->render_blur_runs,
 			(unsigned long long)server->render_blur_skips,
 			(unsigned long long)server->render_blur_excluded,

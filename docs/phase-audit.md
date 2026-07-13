@@ -1043,16 +1043,17 @@ Implemented:
   overrides the configured default per window, effective opacity is applied
   to every wlroots scene buffer under the managed toplevel via
   `wlr_scene_buffer_set_opacity`, and `query --effects` reports opacity pass
-  run/skip counters. Contract coverage maps an `opacity=0.8` rule client and
-  verifies the opacity pass counter increases.
+  run/skip counters plus configured enabled/default state. Contract coverage
+  maps an `opacity=0.8` rule client and verifies the opacity pass counter
+  increases.
 - Corner-radius metadata now follows the same effective-value path the
   renderer will consume: `corner.radius` is a live global/scoped config key,
   `rule -a ... corner=PX` overrides it per window, and `corner=0` explicitly
   suppresses a nonzero configured default. `query -T` reports the effective
-  radius, and `query --effects` exposes corner run/skip counters so the
-  eventual SDF mask pass has a stable introspection row. Contract coverage
-  verifies configured defaults, rule override, explicit zero override, and
-  the `query --effects` row.
+  radius, and `query --effects` exposes corner run/skip counters plus the
+  configured radius so the eventual SDF mask pass has a stable introspection
+  row. Contract coverage verifies configured defaults, rule override,
+  explicit zero override, and the `query --effects` row.
 - Scene render instrumentation exposes wlroots render-timer fields.
   `query --effects` reports `timer_samples`, `last_render_ns`, and
   `avg_render_ns` on the `scene` row alongside frame/commit/failure
