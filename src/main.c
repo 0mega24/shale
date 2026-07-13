@@ -143,7 +143,7 @@ int main(int argc, char *argv[]) {
 		shale_add_headless_outputs(server.backend, extra_outputs);
 	}
 
-	if (!wlr_renderer_is_pixman(server.renderer)) {
+	if (getenv("SHALE_RENDER_TIMER") != NULL && !wlr_renderer_is_pixman(server.renderer)) {
 		server.render_timer = wlr_render_timer_create(server.renderer);
 	}
 

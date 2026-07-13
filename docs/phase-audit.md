@@ -1044,13 +1044,13 @@ Implemented:
   eventual SDF mask pass has a stable introspection row. Contract coverage
   verifies configured defaults, rule override, explicit zero override, and
   the `query --effects` row.
-- Scene render instrumentation now records wlroots render-timer samples where
-  the active renderer supports them. `query --effects` reports
-  `timer_samples`, `last_render_ns`, and `avg_render_ns` on the `scene` row
-  alongside frame/commit/failure counters. Pixman software rendering keeps
-  those timing fields at zero because wlroots' render timer is GPU-backed,
-  but the same query contract covers the field shape on the headless Pixman
-  fallback.
+- Scene render instrumentation exposes wlroots render-timer fields.
+  `query --effects` reports `timer_samples`, `last_render_ns`, and
+  `avg_render_ns` on the `scene` row alongside frame/commit/failure
+  counters. Render timers are currently opt-in with `SHALE_RENDER_TIMER=1`
+  because real DRM/GLES startup on the Intel iris TTY path crashed during
+  the first scene commit with timers enabled. Pixman software rendering and
+  the default runtime keep those timing fields at zero.
 - Renderer and visible-buffer introspection are exposed on the same scene
   row: `renderer` identifies the active wlroots renderer
   (`pixman`/`gles2`/`unknown`), `software` marks the Pixman

@@ -205,10 +205,11 @@ Phase 4 real TTY daily-drive findings:
   `~/.config/sxhkd/sxhkdrc` for `Super+Return` to spawn `alacritty`.
 - 2026-07-12 Phase 6 follow-up: **blocked, user-reported**. Real TTY launch
   still fails after reverting the `animation.window_open` opacity-fade slice.
-  The exact DRM/wlroots error has not been captured yet; TTY helpers now
-  default `LIBSEAT_BACKEND=logind` for this elogind host and persist
-  compositor logs under `$XDG_RUNTIME_DIR` (`shale-tty-smoke.log` or
-  `shale-phase4-tty.log`) for the next reproduction.
+  Captured logs show logind seat setup, DRM modeset, libinput startup, and
+  `WAYLAND_DISPLAY` export all succeed, then the process exits during the
+  first DRM/GLES scene commit with wlroots render timers enabled. Render
+  timers are now opt-in through `SHALE_RENDER_TIMER`; retry the same TTY
+  helper before reclassifying the blocker.
 - Held hotkey actions did not repeat. Classified as an implementation bug:
   binding replay now has config-driven repeat delay/interval and unit
   coverage in `test/test_bindings.c`.
