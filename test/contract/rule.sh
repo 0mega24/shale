@@ -255,6 +255,27 @@ fi
 "$SHALEC_BIN" rule -r all || fail "rule -r all after effect metadata application failed"
 
 if [ -x "${HEADLESS_CLIENT_BIN:-}" ]; then
+	"$SHALEC_BIN" rule -a NoBlur blur=on || fail "rule -a NoBlur blur=on failed"
+	"$SHALEC_BIN" config blur.enabled true || fail "config blur.enabled true before blur exclude failed"
+	"$SHALEC_BIN" config blur.exclude "app_id=NoBlur" || fail "config blur.exclude before blur exclude failed"
+	base_nodes=$(node_count)
+	SHALE_HEADLESS_APP_ID=NoBlur "$HEADLESS_CLIENT_BIN" >"$CLIENT_LOG" 2>&1 &
+	CLIENT_PID=$!
+	wait_for_mapped_client "$CLIENT_LOG"
+	wait_for_node_count $((base_nodes + 1))
+	out=$("$SHALEC_BIN" query -T -n focused)
+	case "$out" in
+		*'"effects":{"opacity":1.0000,"corner":0,"blur":false,'*'"app_id":"NoBlur"'*) ;;
+		*) fail "blur.exclude app_id=NoBlur should suppress matching blur=on rule, got '$out'" ;;
+	esac
+	stop_rule_client
+	wait_for_node_count "$base_nodes"
+	"$SHALEC_BIN" config blur.enabled false || fail "config blur.enabled restore after blur exclude failed"
+	"$SHALEC_BIN" config blur.exclude "" || fail "config blur.exclude restore after blur exclude failed"
+	"$SHALEC_BIN" rule -r all || fail "rule -r all after blur exclude failed"
+fi
+
+if [ -x "${HEADLESS_CLIENT_BIN:-}" ]; then
 	base_nodes=$(node_count)
 	SHALE_HEADLESS_APP_ID=LiveEffectProbe "$HEADLESS_CLIENT_BIN" >"$CLIENT_LOG" 2>&1 &
 	CLIENT_PID=$!

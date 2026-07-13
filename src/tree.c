@@ -1,3 +1,4 @@
+#include <fnmatch.h>
 #include <stdlib.h>
 #include <stdio.h>
 #include <string.h>
@@ -866,6 +867,36 @@ bool shale_node_effective_blur(struct shale_server *server, struct shale_node *n
 	struct shale_desktop *d = config_desktop_for_node(server, n);
 	if (!shale_config_get_bool_for_desktop(server, d, "blur.enabled", false)) {
 		return false;
+	}
+	if (!n->blur) {
+		return false;
+	}
+	const char *exclude = shale_config_get_for_desktop(server, d, "blur.exclude");
+	if (exclude == NULL || exclude[0] == '\0' || n->client == NULL) {
+		return n->blur;
+	}
+	char buf[256];
+	snprintf(buf, sizeof(buf), "%s", exclude);
+	for (char *tok = strtok(buf, ", \t"); tok != NULL; tok = strtok(NULL, ", \t")) {
+		char *value = strchr(tok, '=');
+		const char *subject = shale_toplevel_app_id(n->client);
+		if (value != NULL) {
+			*value++ = '\0';
+			if (strcmp(tok, "app_id") == 0 || strcmp(tok, "class") == 0) {
+				subject = shale_toplevel_app_id(n->client);
+			} else if (strcmp(tok, "instance") == 0) {
+				subject = shale_toplevel_instance(n->client);
+			} else if (strcmp(tok, "title") == 0) {
+				subject = shale_toplevel_title(n->client);
+			} else {
+				continue;
+			}
+		} else {
+			value = tok;
+		}
+		if (fnmatch(value, subject != NULL ? subject : "", 0) == 0) {
+			return false;
+		}
 	}
 	return n->blur;
 }

@@ -246,6 +246,9 @@ Shale extensions live under a namespace prefix:
 Config values with no explicit scope apply globally; a monitor- or
 desktop-scoped override is set with `shalec config -m <SEL> <KEY> <VALUE>`
 (mirrors bspwm's per-desktop config overrides).
+`blur.exclude` accepts comma- or whitespace-separated patterns. Bare values
+match `app_id`; keyed values can use `app_id=`, `class=`, `instance=`, or
+`title=`.
 
 ### `wm` — compositor-level control
 
