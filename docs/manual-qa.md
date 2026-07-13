@@ -215,6 +215,14 @@ Phase 4 real TTY daily-drive findings:
   first DRM/GLES scene commit with wlroots render timers enabled. Render
   timers are now opt-in through `SHALE_RENDER_TIMER`; retry the same TTY
   helper before reclassifying the blocker.
+- 2026-07-13 Phase 6 GLES SDF corner smoke: **blocked in contained
+  headless/Xephyr environments**. `WLR_BACKENDS=headless WLR_RENDERER=gles2`
+  failed before socket creation because wlroots could not create a GLES2
+  renderer without a DRM FD (`drmGetDevices2 failed`, `no DRM FD available`).
+  Retrying inside contained Xephyr with `WLR_BACKENDS=x11 WLR_RENDERER=gles2`
+  also failed because Xephyr's X11 server did not advertise DRI3, leaving
+  wlroots with no DRM FD for GLES2. Verify the SDF pass in a real DRM TTY
+  session or a parent compositor/server that provides a DRM-backed GLES path.
 - Held hotkey actions did not repeat. Classified as an implementation bug:
   binding replay now has config-driven repeat delay/interval and unit
   coverage in `test/test_bindings.c`.
