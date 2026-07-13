@@ -2,6 +2,7 @@
 #include <pixman.h>
 #include <time.h>
 #include <wlr/render/gles2.h>
+#include <wlr/render/pass.h>
 #include <wlr/types/wlr_output.h>
 #include <wlr/types/wlr_scene.h>
 
@@ -253,47 +254,58 @@ static bool ensure_corner_program(void) {
 static bool render_corner_sdf(struct shale_server *server,
 		struct shale_output *output, struct wlr_buffer *buffer,
 		struct corner_draws *draws) {
-	if (!wlr_renderer_is_gles2(server->renderer) || draws->len == 0 ||
-			!ensure_corner_program()) {
+	if (!wlr_renderer_is_gles2(server->renderer) || draws->len == 0) {
 		return false;
 	}
+
+	struct wlr_render_pass *pass =
+		wlr_renderer_begin_buffer_pass(server->renderer, buffer, NULL);
+	if (pass == NULL) {
+		return false;
+	}
+
+	bool ok = ensure_corner_program();
 	GLuint fbo = wlr_gles2_renderer_get_buffer_fbo(server->renderer, buffer);
 	if (fbo == 0) {
-		return false;
+		ok = false;
 	}
 
-	glBindFramebuffer(GL_FRAMEBUFFER, fbo);
-	glViewport(0, 0, output->wlr_output->width, output->wlr_output->height);
-	glUseProgram(corner_program);
-	glEnable(GL_BLEND);
-	glBlendFunc(GL_ONE, GL_ONE_MINUS_SRC_ALPHA);
-	glUniform2f(corner_output_size_uniform,
-		(float)output->wlr_output->width, (float)output->wlr_output->height);
-	glEnableVertexAttribArray(corner_pos_attr);
+	if (ok) {
+		glBindFramebuffer(GL_FRAMEBUFFER, fbo);
+		glViewport(0, 0, output->wlr_output->width, output->wlr_output->height);
+		glUseProgram(corner_program);
+		glEnable(GL_BLEND);
+		glBlendFunc(GL_ONE, GL_ONE_MINUS_SRC_ALPHA);
+		glUniform2f(corner_output_size_uniform,
+			(float)output->wlr_output->width, (float)output->wlr_output->height);
+		glEnableVertexAttribArray(corner_pos_attr);
 
-	for (size_t i = 0; i < draws->len; i++) {
-		struct corner_draw *draw = &draws->items[i];
-		float x1 = (float)draw->box.x;
-		float y1 = (float)draw->box.y;
-		float x2 = (float)(draw->box.x + draw->box.width);
-		float y2 = (float)(draw->box.y + draw->box.height);
-		float vertices[] = {
-			x1, y1, x2, y1, x1, y2,
-			x1, y2, x2, y1, x2, y2,
-		};
-		glVertexAttribPointer(corner_pos_attr, 2, GL_FLOAT, GL_FALSE, 0, vertices);
-		glUniform4f(corner_box_uniform, x1, y1,
-			(float)draw->box.width, (float)draw->box.height);
-		glUniform1f(corner_radius_uniform, (float)draw->radius);
-		glUniform1f(corner_border_width_uniform, (float)draw->border_width);
-		glUniform4fv(corner_mask_color_uniform, 1, draw->mask_color);
-		glUniform4fv(corner_border_color_uniform, 1, draw->border_color);
-		glDrawArrays(GL_TRIANGLES, 0, 6);
+		for (size_t i = 0; i < draws->len; i++) {
+			struct corner_draw *draw = &draws->items[i];
+			float x1 = (float)draw->box.x;
+			float y1 = (float)draw->box.y;
+			float x2 = (float)(draw->box.x + draw->box.width);
+			float y2 = (float)(draw->box.y + draw->box.height);
+			float vertices[] = {
+				x1, y1, x2, y1, x1, y2,
+				x1, y2, x2, y1, x2, y2,
+			};
+			glVertexAttribPointer(corner_pos_attr, 2, GL_FLOAT, GL_FALSE, 0, vertices);
+			glUniform4f(corner_box_uniform, x1, y1,
+				(float)draw->box.width, (float)draw->box.height);
+			glUniform1f(corner_radius_uniform, (float)draw->radius);
+			glUniform1f(corner_border_width_uniform, (float)draw->border_width);
+			glUniform4fv(corner_mask_color_uniform, 1, draw->mask_color);
+			glUniform4fv(corner_border_color_uniform, 1, draw->border_color);
+			glDrawArrays(GL_TRIANGLES, 0, 6);
+		}
+
+		glDisableVertexAttribArray(corner_pos_attr);
+		glUseProgram(0);
 	}
 
-	glDisableVertexAttribArray(corner_pos_attr);
-	glUseProgram(0);
-	return true;
+	bool submitted = wlr_render_pass_submit(pass);
+	return ok && submitted;
 }
 
 static void add_box_region(pixman_region32_t *region,
