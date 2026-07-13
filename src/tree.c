@@ -2,6 +2,7 @@
 #include <stdlib.h>
 #include <stdio.h>
 #include <string.h>
+#include <wlr/types/wlr_compositor.h>
 #include <wlr/types/wlr_output.h>
 #include <wlr/types/wlr_scene.h>
 
@@ -1406,7 +1407,8 @@ void shale_tree_set_flag(struct shale_toplevel *toplevel, unsigned int bit, bool
 		shale_shadow_update(toplevel);
 	}
 	if (bit == NODE_FLAG_URGENT) {
-		shale_border_update(toplevel, toplevel->node == shale_focused_desktop(toplevel->server)->focus);
+		shale_border_update(toplevel,
+			shale_toplevel_is_focused(toplevel->server, toplevel));
 	}
 }
 
@@ -1437,9 +1439,8 @@ void shale_border_update_box(struct shale_toplevel *toplevel, struct wlr_box r,
 	hide = hide || bw == 0;
 
 	if (toplevel->border[0] == NULL) {
-		struct wlr_scene_tree *parent = toplevel->scene_tree->node.parent;
 		for (int i = 0; i < 4; i++) {
-			toplevel->border[i] = wlr_scene_rect_create(parent, 0, 0, color);
+			toplevel->border[i] = wlr_scene_rect_create(toplevel->scene_tree, 0, 0, color);
 			toplevel->border[i]->node.data = toplevel;
 			wlr_scene_node_lower_to_bottom(&toplevel->border[i]->node);
 		}
@@ -1478,18 +1479,24 @@ void shale_border_update_box(struct shale_toplevel *toplevel, struct wlr_box r,
 	if (vertical_h < 1) {
 		vertical_h = 1;
 	}
+	int content_x = r.x + bw;
+	int content_y = r.y + bw;
 
 	wlr_scene_rect_set_size(toplevel->border[0], horizontal_w, bw);
-	wlr_scene_node_set_position(&toplevel->border[0]->node, horizontal_x, r.y);
+	wlr_scene_node_set_position(&toplevel->border[0]->node,
+		horizontal_x - content_x, r.y - content_y);
 
 	wlr_scene_rect_set_size(toplevel->border[1], horizontal_w, bw);
-	wlr_scene_node_set_position(&toplevel->border[1]->node, horizontal_x, r.y + r.height - bw);
+	wlr_scene_node_set_position(&toplevel->border[1]->node,
+		horizontal_x - content_x, r.y + r.height - bw - content_y);
 
 	wlr_scene_rect_set_size(toplevel->border[2], bw, vertical_h);
-	wlr_scene_node_set_position(&toplevel->border[2]->node, r.x, vertical_y);
+	wlr_scene_node_set_position(&toplevel->border[2]->node,
+		r.x - content_x, vertical_y - content_y);
 
 	wlr_scene_rect_set_size(toplevel->border[3], bw, vertical_h);
-	wlr_scene_node_set_position(&toplevel->border[3]->node, r.x + r.width - bw, vertical_y);
+	wlr_scene_node_set_position(&toplevel->border[3]->node,
+		r.x + r.width - bw - content_x, vertical_y - content_y);
 
 	for (int i = 0; i < 4; i++) {
 		wlr_scene_rect_set_color(toplevel->border[i], color);
@@ -1522,7 +1529,7 @@ bool shale_toplevel_is_focused(struct shale_server *server, struct shale_topleve
 	struct wlr_surface *focused = server->seat != NULL ?
 		server->seat->keyboard_state.focused_surface : NULL;
 	if (focused != NULL) {
-		return surface == focused;
+		return surface == wlr_surface_get_root_surface(focused);
 	}
 	return server->focused_toplevel == toplevel;
 }

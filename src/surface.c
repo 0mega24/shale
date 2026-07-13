@@ -71,6 +71,25 @@ static void corner_masks_clear(struct shale_toplevel *toplevel) {
 	}
 }
 
+static int effect_border_width(struct shale_toplevel *toplevel) {
+	if (toplevel == NULL || toplevel->node == NULL) {
+		return 0;
+	}
+	struct shale_node *n = toplevel->node;
+	struct shale_desktop *d = shale_node_owning_desktop(toplevel->server, n);
+	bool hide = (d != NULL && d->layout == DESKTOP_MONOCLE &&
+		 shale_config_get_bool_for_desktop(toplevel->server, d,
+			 "borderless_monocle", true)) ||
+		n->state == NODE_FULLSCREEN ||
+		(n->flags & NODE_FLAG_BORDERLESS) != 0;
+	if (hide) {
+		return 0;
+	}
+	int bw = shale_config_get_int_for_desktop(toplevel->server, d,
+		"border_width", 2);
+	return bw > 0 ? bw : 0;
+}
+
 void shale_corner_update(struct shale_toplevel *toplevel) {
 	if (toplevel == NULL) {
 		return;
@@ -97,8 +116,7 @@ void shale_shadow_update(struct shale_toplevel *toplevel) {
 	}
 	if (toplevel->shadow == NULL) {
 		float color[4] = {0.0f, 0.0f, 0.0f, (float)shadow.opacity};
-		struct wlr_scene_tree *parent = toplevel->scene_tree->node.parent;
-		toplevel->shadow = wlr_scene_rect_create(parent, 1, 1, color);
+		toplevel->shadow = wlr_scene_rect_create(toplevel->scene_tree, 1, 1, color);
 		wlr_scene_node_lower_to_bottom(&toplevel->shadow->node);
 	}
 	int spread = shadow.radius;
@@ -113,9 +131,10 @@ void shale_shadow_update(struct shale_toplevel *toplevel) {
 	float color[4] = {0.0f, 0.0f, 0.0f, (float)shadow.opacity};
 	wlr_scene_rect_set_color(toplevel->shadow, color);
 	wlr_scene_rect_set_size(toplevel->shadow, width, height);
+	int bw = effect_border_width(toplevel);
 	wlr_scene_node_set_position(&toplevel->shadow->node,
-		n->rectangle.x + shadow.offset_x - spread,
-		n->rectangle.y + shadow.offset_y - spread);
+		shadow.offset_x - spread - bw,
+		shadow.offset_y - spread - bw);
 	wlr_scene_node_set_enabled(&toplevel->shadow->node, true);
 }
 

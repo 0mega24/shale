@@ -345,8 +345,7 @@ static struct ipc_response exec_node(struct shale_server *server,
 			target->rectangle.y += (int)act->d2;
 			shale_toplevel_apply_outer_box(target->client, target->rectangle);
 			shale_border_update(target->client,
-				server->seat->keyboard_state.focused_surface ==
-					shale_toplevel_surface(target->client));
+				shale_toplevel_is_focused(server, target->client));
 			break;
 		case NACT_RESIZE: {
 			if (target == NULL || target->state != NODE_FLOATING) {
@@ -363,8 +362,7 @@ static struct ipc_response exec_node(struct shale_server *server,
 			target->rectangle = box;
 			shale_toplevel_apply_outer_box(target->client, box);
 			shale_border_update(target->client,
-				server->seat->keyboard_state.focused_surface ==
-					shale_toplevel_surface(target->client));
+				shale_toplevel_is_focused(server, target->client));
 			break;
 		}
 		case NACT_FLIP: {

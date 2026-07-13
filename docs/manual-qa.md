@@ -273,6 +273,16 @@ Phase 4 real TTY daily-drive findings:
   only after unrelated damage. Toplevel geometry and border updates now
   explicitly schedule output frames after moving, resizing, hiding, or showing
   scene nodes so the compositor presents the changed visual geometry promptly.
+- 2026-07-13 Phase 6 floating frame alignment follow-up:
+  **implementation bug, user-reported; contained reproduction passed**. The
+  previous frame scheduling fix did not correct real-session vertical border
+  alignment or tearing while moving. Border and shadow scene rects now live
+  under the toplevel's client scene tree and use content-relative coordinates,
+  so the frame moves as one scene subtree with the window content. A contained
+  Xephyr/Pixman capture of a focused floating Alacritty after `node -t
+  floating` and `node -v 160 120` was kept at
+  `/tmp/shale-float-check.xUAjvS/floating.png` and showed the visible border
+  aligned with the moved content.
 - Held hotkey actions did not repeat. Classified as an implementation bug:
   binding replay now has config-driven repeat delay/interval and unit
   coverage in `test/test_bindings.c`.

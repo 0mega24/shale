@@ -18,8 +18,12 @@ void shale_focus_toplevel(struct shale_toplevel *toplevel, struct wlr_surface *s
 	struct shale_server *server = toplevel->server;
 	struct wlr_seat *seat = server->seat;
 	struct wlr_surface *prev_surface = seat->keyboard_state.focused_surface;
+	struct wlr_surface *prev_root = prev_surface != NULL ?
+		wlr_surface_get_root_surface(prev_surface) : NULL;
+	struct wlr_surface *root_surface = surface != NULL ?
+		wlr_surface_get_root_surface(surface) : shale_toplevel_surface(toplevel);
 	struct shale_toplevel *prev_toplevel = server->focused_toplevel;
-	bool same_surface = prev_surface == surface;
+	bool same_surface = prev_root == root_surface;
 	if (!same_surface && prev_toplevel != NULL) {
 		shale_toplevel_set_activated(prev_toplevel, false);
 	}
@@ -33,10 +37,10 @@ void shale_focus_toplevel(struct shale_toplevel *toplevel, struct wlr_surface *s
 	 */
 	if (!same_surface) {
 		if (keyboard != NULL) {
-			wlr_seat_keyboard_notify_enter(seat, surface,
+			wlr_seat_keyboard_notify_enter(seat, root_surface,
 				keyboard->keycodes, keyboard->num_keycodes, &keyboard->modifiers);
 		} else {
-			wlr_seat_keyboard_notify_enter(seat, surface,
+			wlr_seat_keyboard_notify_enter(seat, root_surface,
 				NULL, 0, NULL);
 		}
 	}
@@ -127,8 +131,7 @@ static void process_cursor_move(struct shale_server *server, uint32_t time) {
 		toplevel->node->rectangle.x = x;
 		toplevel->node->rectangle.y = y;
 		shale_toplevel_apply_outer_box(toplevel, toplevel->node->rectangle);
-		shale_border_update(toplevel,
-			server->seat->keyboard_state.focused_surface == shale_toplevel_surface(toplevel));
+		shale_border_update(toplevel, shale_toplevel_is_focused(server, toplevel));
 	}
 }
 
@@ -170,8 +173,7 @@ static void process_cursor_resize(struct shale_server *server, uint32_t time) {
 	if (toplevel->node != NULL) {
 		shale_toplevel_apply_outer_box(toplevel,
 			(struct wlr_box){new_left, new_top, new_width, new_height});
-		shale_border_update(toplevel,
-			server->seat->keyboard_state.focused_surface == shale_toplevel_surface(toplevel));
+		shale_border_update(toplevel, shale_toplevel_is_focused(server, toplevel));
 	}
 }
 
