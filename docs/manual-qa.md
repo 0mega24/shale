@@ -267,6 +267,12 @@ Phase 4 real TTY daily-drive findings:
   on another window's border. Border scene nodes now point back to their
   owning toplevel; contained Xephyr clicks on the top-right and bottom-right
   border slivers focused `BProbe` and `CProbe` respectively.
+- 2026-07-13 Phase 6 floating border redraw smoke:
+  **implementation bug, user-reported**. During floating moves, the horizontal
+  and vertical border/corner geometry could trail behind the window and redraw
+  only after unrelated damage. Toplevel geometry and border updates now
+  explicitly schedule output frames after moving, resizing, hiding, or showing
+  scene nodes so the compositor presents the changed visual geometry promptly.
 - Held hotkey actions did not repeat. Classified as an implementation bug:
   binding replay now has config-driven repeat delay/interval and unit
   coverage in `test/test_bindings.c`.

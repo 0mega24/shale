@@ -2,6 +2,7 @@
 #include <stdlib.h>
 #include <stdio.h>
 #include <string.h>
+#include <wlr/types/wlr_output.h>
 #include <wlr/types/wlr_scene.h>
 
 #include "shale.h"
@@ -296,6 +297,20 @@ static enum shale_split_type insertion_split_type(struct shale_node *n) {
 
 static struct wlr_box default_floating_box(struct shale_server *server,
 	struct shale_toplevel *toplevel, struct shale_desktop *d);
+
+static void schedule_toplevel_frame(struct shale_toplevel *toplevel) {
+	if (toplevel == NULL || toplevel->server == NULL) {
+		return;
+	}
+	if (toplevel->server->outputs.next == NULL ||
+			toplevel->server->outputs.prev == NULL) {
+		return;
+	}
+	struct shale_output *output;
+	wl_list_for_each(output, &toplevel->server->outputs, link) {
+		wlr_output_schedule_frame(output->wlr_output);
+	}
+}
 
 static struct shale_node *first_splittable_leaf(struct shale_server *server,
 		struct shale_desktop *d, enum shale_split_type split_type) {
@@ -895,6 +910,7 @@ static void apply_outer_box_with_border(struct shale_toplevel *toplevel,
 	int height = box.height > bw * 2 ? box.height - bw * 2 : 1;
 	wlr_scene_node_set_position(&toplevel->scene_tree->node, box.x + bw, box.y + bw);
 	shale_toplevel_set_size(toplevel, width, height);
+	schedule_toplevel_frame(toplevel);
 }
 
 void shale_toplevel_apply_outer_box(struct shale_toplevel *toplevel, struct wlr_box box) {
@@ -1438,6 +1454,7 @@ void shale_border_update_box(struct shale_toplevel *toplevel, struct wlr_box r,
 		}
 		shale_shadow_update(toplevel);
 		shale_corner_update(toplevel);
+		schedule_toplevel_frame(toplevel);
 		return;
 	}
 
@@ -1479,6 +1496,7 @@ void shale_border_update_box(struct shale_toplevel *toplevel, struct wlr_box r,
 	}
 	shale_shadow_update(toplevel);
 	shale_corner_update(toplevel);
+	schedule_toplevel_frame(toplevel);
 }
 
 void shale_border_update(struct shale_toplevel *toplevel, bool focused) {
