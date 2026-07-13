@@ -37,6 +37,7 @@ struct corner_draw {
 
 struct stack_box {
 	struct wlr_box box;
+	int radius;
 };
 
 struct corner_draws {
@@ -151,7 +152,11 @@ static bool add_stack_box(struct shale_toplevel *toplevel,
 		return false;
 	}
 	*stack_index = draws->stack_len;
-	draws->stack[draws->stack_len++].box = local;
+	struct shale_node *n = toplevel->node;
+	draws->stack[draws->stack_len].box = local;
+	draws->stack[draws->stack_len].radius =
+		clamp_corner_radius(n, shale_node_effective_corner_radius(toplevel->server, n));
+	draws->stack_len++;
 	return true;
 }
 
@@ -247,8 +252,39 @@ static void clip_corner_draws(struct corner_draws *draws) {
 			}
 		}
 		struct wlr_box box = draws->stack[stack_index].box;
-		pixman_region32_union_rect(&occluded, &occluded,
-			box.x, box.y, box.width, box.height);
+		int radius = draws->stack[stack_index].radius;
+		if (radius <= 0) {
+			pixman_region32_union_rect(&occluded, &occluded,
+				box.x, box.y, box.width, box.height);
+		} else {
+			int center_w = box.width - radius * 2;
+			int center_h = box.height - radius * 2;
+			if (center_w > 0) {
+				pixman_region32_union_rect(&occluded, &occluded,
+					box.x + radius, box.y, center_w, box.height);
+			}
+			if (center_h > 0) {
+				pixman_region32_union_rect(&occluded, &occluded,
+					box.x, box.y + radius, box.width, center_h);
+			}
+			for (int y = 0; y < radius; y++) {
+				int dy = radius - y;
+				int dx = radius;
+				while (dx > 0 && dx * dx + dy * dy > radius * radius) {
+					dx--;
+				}
+				if (dx > 0) {
+					pixman_region32_union_rect(&occluded, &occluded,
+						box.x + radius - dx, box.y + y, dx, 1);
+					pixman_region32_union_rect(&occluded, &occluded,
+						box.x + box.width - radius, box.y + y, dx, 1);
+					pixman_region32_union_rect(&occluded, &occluded,
+						box.x + radius - dx, box.y + box.height - y - 1, dx, 1);
+					pixman_region32_union_rect(&occluded, &occluded,
+						box.x + box.width - radius, box.y + box.height - y - 1, dx, 1);
+				}
+			}
+		}
 	}
 	pixman_region32_fini(&occluded);
 }

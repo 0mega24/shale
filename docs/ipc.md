@@ -236,6 +236,9 @@ button3=right). A floating node moves/resizes freely; a tiled node's
 `move` swaps it with whatever's under the pointer on release, and its
 `resize_side`/`resize_corner` nudges the nearest split ratio(s) instead of
 its own geometry, matching bspwm's tiled-resize semantics.
+Color values accept `#RRGGBB` or `#RRGGBBAA`; omitted alpha is treated as
+opaque. `corner.mask_color` defaults to transparent so rounded cutouts reveal
+lower scene content instead of painting a flat background color over it.
 Shale extensions live under a namespace prefix:
 
 | Namespace | Keys |

@@ -90,11 +90,11 @@ out=$("$SHALEC_BIN" config corner.sdf.enabled)
 [ "$out" = "true" ] || fail "config corner.sdf.enabled after set expected 'true', got '$out'"
 "$SHALEC_BIN" config corner.sdf.enabled false || fail "config corner.sdf.enabled restore failed"
 out=$("$SHALEC_BIN" config corner.mask_color)
-[ "$out" = "#000000" ] || fail "config corner.mask_color default expected '#000000', got '$out'"
-"$SHALEC_BIN" config corner.mask_color "#101820" || fail "config corner.mask_color set failed"
+[ "$out" = "#00000000" ] || fail "config corner.mask_color default expected '#00000000', got '$out'"
+"$SHALEC_BIN" config corner.mask_color "#10182080" || fail "config corner.mask_color set failed"
 out=$("$SHALEC_BIN" config corner.mask_color)
-[ "$out" = "#101820" ] || fail "config corner.mask_color after set expected '#101820', got '$out'"
-"$SHALEC_BIN" config corner.mask_color "#000000" || fail "config corner.mask_color restore failed"
+[ "$out" = "#10182080" ] || fail "config corner.mask_color after set expected '#10182080', got '$out'"
+"$SHALEC_BIN" config corner.mask_color "#00000000" || fail "config corner.mask_color restore failed"
 out=$("$SHALEC_BIN" config blur.enabled)
 [ "$out" = "false" ] || fail "config blur.enabled default expected 'false', got '$out'"
 "$SHALEC_BIN" config blur.enabled true || fail "config blur.enabled true failed"

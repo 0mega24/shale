@@ -1079,7 +1079,7 @@ Implemented:
   least one visible window has a nonzero effective corner radius, Shale builds
   the wlroots scene output state, binds the output buffer's GLES FBO, and
   draws one SDF quad per rounded window using the effective border color plus
-  `corner.mask_color`; `query --effects` reports `visual:"sdf"` only in that
+  optional `corner.mask_color`; `query --effects` reports `visual:"sdf"` only in that
   opt-in mode and `visual:"shader-pending"` otherwise. Headless GLES
   verification is blocked on this host because wlroots cannot create a GLES2
   renderer for the headless backend without a DRM FD, so nested X11/Wayland
@@ -1088,10 +1088,14 @@ Implemented:
   window mask, it now damages the whole output while SDF corners are present
   or were present on the previous frame so stale corner pixels are cleaned up
   when windows close. The overlay draw list now follows scene stacking order
-  and clips lower SDF quads against higher window boxes, fixing the reported
-  case where a tiled background window's rounded border appeared above a
-  floating window; transparent cutouts over non-window scene content still
-  require replacing the overlay with a masked per-window render path.
+  and clips lower SDF quads against higher rounded window shapes, not whole
+  bounding boxes, so a floating window's rounded cutout can reveal lower
+  rounded window content instead of suppressing it. `corner.mask_color`
+  supports `#RRGGBBAA` and now defaults to transparent (`#00000000`);
+  setting an opaque mask color intentionally paints those cutouts instead.
+  Presel and queued empty-region feedback borders now use the same configured
+  `corner.radius` edge shortening as real window borders, so rounded-corner
+  sessions no longer draw square presel outlines.
 - Floating windows now use `floating.width_ratio` and
   `floating.height_ratio` as live config keys for their initial floating
   rectangle, and floating outer geometry is clamped to the monitor. This fixes

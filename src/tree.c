@@ -1126,6 +1126,21 @@ static void fullscreen_leaf(struct shale_node *n, void *data) {
 	wlr_scene_node_raise_to_top(&toplevel->scene_tree->node);
 }
 
+static int feedback_corner_radius(struct shale_server *server,
+		struct shale_desktop *d, int w, int h) {
+	int radius = shale_config_get_int_for_desktop(server, d, "corner.radius", 0);
+	if (radius < 0) {
+		radius = 0;
+	}
+	if (radius > w / 2) {
+		radius = w / 2;
+	}
+	if (radius > h / 2) {
+		radius = h / 2;
+	}
+	return radius;
+}
+
 static void update_queued_feedback(struct shale_server *server,
 		struct shale_desktop *d, struct shale_node *n) {
 	if (n == NULL || !n->accepts_next_client || n->client != NULL || server->scene == NULL) {
@@ -1170,19 +1185,30 @@ static void update_queued_feedback(struct shale_server *server,
 	wlr_scene_node_set_position(&n->queued_fill->node, r.x, r.y);
 	wlr_scene_node_raise_to_top(&n->queued_fill->node);
 
-	int side_h = h - bw * 2 > 0 ? h - bw * 2 : 1;
+	int radius = feedback_corner_radius(server, d, w, h);
+	int horizontal_x = radius > 0 ? r.x + radius : r.x;
+	int horizontal_w = radius > 0 ? w - radius * 2 : w;
+	int vertical_y = radius > 0 ? r.y + radius : r.y + bw;
+	int vertical_h = radius > 0 ? h - radius * 2 : h - bw * 2;
+	if (horizontal_w < 1) {
+		horizontal_w = 1;
+	}
+	if (vertical_h < 1) {
+		vertical_h = 1;
+	}
+
 	wlr_scene_rect_set_color(n->queued_border[0], outline_color);
-	wlr_scene_rect_set_size(n->queued_border[0], w, bw);
-	wlr_scene_node_set_position(&n->queued_border[0]->node, r.x, r.y);
+	wlr_scene_rect_set_size(n->queued_border[0], horizontal_w, bw);
+	wlr_scene_node_set_position(&n->queued_border[0]->node, horizontal_x, r.y);
 	wlr_scene_rect_set_color(n->queued_border[1], outline_color);
-	wlr_scene_rect_set_size(n->queued_border[1], w, bw);
-	wlr_scene_node_set_position(&n->queued_border[1]->node, r.x, r.y + h - bw);
+	wlr_scene_rect_set_size(n->queued_border[1], horizontal_w, bw);
+	wlr_scene_node_set_position(&n->queued_border[1]->node, horizontal_x, r.y + h - bw);
 	wlr_scene_rect_set_color(n->queued_border[2], outline_color);
-	wlr_scene_rect_set_size(n->queued_border[2], bw, side_h);
-	wlr_scene_node_set_position(&n->queued_border[2]->node, r.x, r.y + bw);
+	wlr_scene_rect_set_size(n->queued_border[2], bw, vertical_h);
+	wlr_scene_node_set_position(&n->queued_border[2]->node, r.x, vertical_y);
 	wlr_scene_rect_set_color(n->queued_border[3], outline_color);
-	wlr_scene_rect_set_size(n->queued_border[3], bw, side_h);
-	wlr_scene_node_set_position(&n->queued_border[3]->node, r.x + w - bw, r.y + bw);
+	wlr_scene_rect_set_size(n->queued_border[3], bw, vertical_h);
+	wlr_scene_node_set_position(&n->queued_border[3]->node, r.x + w - bw, vertical_y);
 	for (int i = 0; i < 4; i++) {
 		wlr_scene_node_raise_to_top(&n->queued_border[i]->node);
 	}
@@ -1712,23 +1738,33 @@ void shale_presel_update(struct shale_server *server, struct shale_node *n) {
 	wlr_scene_node_set_position(&p->fill->node, pr.x, pr.y);
 	wlr_scene_node_raise_to_top(&p->fill->node);
 
-	int side_h = h - bw * 2 > 0 ? h - bw * 2 : 1;
+	int radius = feedback_corner_radius(server, d, w, h);
+	int horizontal_x = radius > 0 ? pr.x + radius : pr.x;
+	int horizontal_w = radius > 0 ? w - radius * 2 : w;
+	int vertical_y = radius > 0 ? pr.y + radius : pr.y + bw;
+	int vertical_h = radius > 0 ? h - radius * 2 : h - bw * 2;
+	if (horizontal_w < 1) {
+		horizontal_w = 1;
+	}
+	if (vertical_h < 1) {
+		vertical_h = 1;
+	}
 
 	wlr_scene_rect_set_color(p->border[0], outline_color);
-	wlr_scene_rect_set_size(p->border[0], w, bw);
-	wlr_scene_node_set_position(&p->border[0]->node, pr.x, pr.y);
+	wlr_scene_rect_set_size(p->border[0], horizontal_w, bw);
+	wlr_scene_node_set_position(&p->border[0]->node, horizontal_x, pr.y);
 
 	wlr_scene_rect_set_color(p->border[1], outline_color);
-	wlr_scene_rect_set_size(p->border[1], w, bw);
-	wlr_scene_node_set_position(&p->border[1]->node, pr.x, pr.y + h - bw);
+	wlr_scene_rect_set_size(p->border[1], horizontal_w, bw);
+	wlr_scene_node_set_position(&p->border[1]->node, horizontal_x, pr.y + h - bw);
 
 	wlr_scene_rect_set_color(p->border[2], outline_color);
-	wlr_scene_rect_set_size(p->border[2], bw, side_h);
-	wlr_scene_node_set_position(&p->border[2]->node, pr.x, pr.y + bw);
+	wlr_scene_rect_set_size(p->border[2], bw, vertical_h);
+	wlr_scene_node_set_position(&p->border[2]->node, pr.x, vertical_y);
 
 	wlr_scene_rect_set_color(p->border[3], outline_color);
-	wlr_scene_rect_set_size(p->border[3], bw, side_h);
-	wlr_scene_node_set_position(&p->border[3]->node, pr.x + w - bw, pr.y + bw);
+	wlr_scene_rect_set_size(p->border[3], bw, vertical_h);
+	wlr_scene_node_set_position(&p->border[3]->node, pr.x + w - bw, vertical_y);
 
 	for (int i = 0; i < 4; i++) {
 		wlr_scene_node_raise_to_top(&p->border[i]->node);

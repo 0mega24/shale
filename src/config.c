@@ -29,7 +29,7 @@ static const struct default_kv defaults[] = {
 	{"blur.exclude", ""},
 	{"corner.radius", "0"},
 	{"corner.sdf.enabled", "false"},
-	{"corner.mask_color", "#000000"},
+	{"corner.mask_color", "#00000000"},
 	{"shadow.enabled", "false"},
 	{"shadow.radius", "0"},
 	{"shadow.opacity", "0"},
@@ -185,11 +185,12 @@ void shale_config_get_color(struct shale_server *server, const char *key, float 
 		out[0] = out[1] = out[2] = 0.5f;
 		return;
 	}
-	unsigned int r = 0, g = 0, b = 0;
-	sscanf(v + 1, "%2x%2x%2x", &r, &g, &b);
+	unsigned int r = 0, g = 0, b = 0, a = 255;
+	sscanf(v + 1, "%2x%2x%2x%2x", &r, &g, &b, &a);
 	out[0] = r / 255.0f;
 	out[1] = g / 255.0f;
 	out[2] = b / 255.0f;
+	out[3] = a / 255.0f;
 }
 
 double shale_config_get_double_for_desktop(struct shale_server *server,
@@ -227,9 +228,10 @@ void shale_config_get_color_for_desktop(struct shale_server *server,
 		out[0] = out[1] = out[2] = 0.5f;
 		return;
 	}
-	unsigned int r = 0, g = 0, b = 0;
-	sscanf(v + 1, "%2x%2x%2x", &r, &g, &b);
+	unsigned int r = 0, g = 0, b = 0, a = 255;
+	sscanf(v + 1, "%2x%2x%2x%2x", &r, &g, &b, &a);
 	out[0] = r / 255.0f;
 	out[1] = g / 255.0f;
 	out[2] = b / 255.0f;
+	out[3] = a / 255.0f;
 }
