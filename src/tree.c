@@ -1373,18 +1373,38 @@ void shale_border_update_box(struct shale_toplevel *toplevel, struct wlr_box r,
 		return;
 	}
 
-	/* north, south: full width strips; west, east: fill the remaining height */
-	wlr_scene_rect_set_size(toplevel->border[0], r.width, bw);
-	wlr_scene_node_set_position(&toplevel->border[0]->node, r.x, r.y);
+	int radius = shale_node_effective_corner_radius(server, toplevel->node);
+	if (radius < 0) {
+		radius = 0;
+	}
+	if (radius > r.width / 2) {
+		radius = r.width / 2;
+	}
+	if (radius > r.height / 2) {
+		radius = r.height / 2;
+	}
+	int horizontal_x = radius > 0 ? r.x + radius : r.x;
+	int horizontal_w = radius > 0 ? r.width - radius * 2 : r.width;
+	int vertical_y = radius > 0 ? r.y + radius : r.y + bw;
+	int vertical_h = radius > 0 ? r.height - radius * 2 : r.height - bw * 2;
+	if (horizontal_w < 1) {
+		horizontal_w = 1;
+	}
+	if (vertical_h < 1) {
+		vertical_h = 1;
+	}
 
-	wlr_scene_rect_set_size(toplevel->border[1], r.width, bw);
-	wlr_scene_node_set_position(&toplevel->border[1]->node, r.x, r.y + r.height - bw);
+	wlr_scene_rect_set_size(toplevel->border[0], horizontal_w, bw);
+	wlr_scene_node_set_position(&toplevel->border[0]->node, horizontal_x, r.y);
 
-	wlr_scene_rect_set_size(toplevel->border[2], bw, r.height - bw * 2);
-	wlr_scene_node_set_position(&toplevel->border[2]->node, r.x, r.y + bw);
+	wlr_scene_rect_set_size(toplevel->border[1], horizontal_w, bw);
+	wlr_scene_node_set_position(&toplevel->border[1]->node, horizontal_x, r.y + r.height - bw);
 
-	wlr_scene_rect_set_size(toplevel->border[3], bw, r.height - bw * 2);
-	wlr_scene_node_set_position(&toplevel->border[3]->node, r.x + r.width - bw, r.y + bw);
+	wlr_scene_rect_set_size(toplevel->border[2], bw, vertical_h);
+	wlr_scene_node_set_position(&toplevel->border[2]->node, r.x, vertical_y);
+
+	wlr_scene_rect_set_size(toplevel->border[3], bw, vertical_h);
+	wlr_scene_node_set_position(&toplevel->border[3]->node, r.x + r.width - bw, vertical_y);
 
 	for (int i = 0; i < 4; i++) {
 		wlr_scene_rect_set_color(toplevel->border[i], color);
