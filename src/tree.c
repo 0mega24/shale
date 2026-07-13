@@ -825,6 +825,17 @@ int shale_node_effective_corner_radius(struct shale_server *server, struct shale
 	return radius < 0 ? 0 : radius;
 }
 
+bool shale_node_effective_blur(struct shale_server *server, struct shale_node *n) {
+	if (server == NULL || n == NULL) {
+		return false;
+	}
+	struct shale_desktop *d = config_desktop_for_node(server, n);
+	if (!shale_config_get_bool_for_desktop(server, d, "blur.enabled", false)) {
+		return false;
+	}
+	return n->blur;
+}
+
 void shale_apply_layout(struct shale_server *server, struct shale_node *n, struct wlr_box rect) {
 	if (n == NULL) {
 		return;

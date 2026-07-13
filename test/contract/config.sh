@@ -83,6 +83,12 @@ out=$("$SHALEC_BIN" config corner.radius)
 out=$("$SHALEC_BIN" config corner.radius)
 [ "$out" = "8" ] || fail "config corner.radius after set expected '8', got '$out'"
 "$SHALEC_BIN" config corner.radius 0 || fail "config corner.radius restore failed"
+out=$("$SHALEC_BIN" config blur.enabled)
+[ "$out" = "false" ] || fail "config blur.enabled default expected 'false', got '$out'"
+"$SHALEC_BIN" config blur.enabled true || fail "config blur.enabled true failed"
+out=$("$SHALEC_BIN" config blur.enabled)
+[ "$out" = "true" ] || fail "config blur.enabled after set expected 'true', got '$out'"
+"$SHALEC_BIN" config blur.enabled false || fail "config blur.enabled restore failed"
 
 out=$("$SHALEC_BIN" config -m focused border_width)
 [ "$out" = "7" ] || fail "config -m focused border_width expected inherited '7', got '$out'"

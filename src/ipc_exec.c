@@ -751,19 +751,20 @@ static struct ipc_response exec_query(struct shale_server *server,
 		return resp_ok(ipc_json_stack(server));
 	}
 	if (cmd->effects) {
-		char *buf = calloc(1, 512);
+		char *buf = calloc(1, 768);
 		uint64_t avg_ns = server->render_scene_timer_samples > 0 ?
 			server->render_scene_total_duration_ns / server->render_scene_timer_samples : 0;
 		uint64_t avg_buffers = server->render_frames > 0 ?
 			server->render_scene_total_buffers / server->render_frames : 0;
 		const char *rname = renderer_name(server->renderer);
-		snprintf(buf, 512,
+		snprintf(buf, 768,
 			"[{\"name\":\"scene\",\"renderer\":\"%s\",\"software\":%s,"
 			"\"frames\":%llu,\"commits\":%llu,\"failures\":%llu,"
 			"\"timer_samples\":%llu,\"last_render_ns\":%llu,\"avg_render_ns\":%llu,"
 			"\"last_buffers\":%llu,\"avg_buffers\":%llu,\"max_buffers\":%llu},"
 			"{\"name\":\"opacity\",\"runs\":%llu,\"skips\":%llu,\"dirty\":%llu,\"clean\":%llu},"
-			"{\"name\":\"corner\",\"runs\":%llu,\"skips\":%llu,\"dirty\":%llu,\"clean\":%llu}]",
+			"{\"name\":\"corner\",\"runs\":%llu,\"skips\":%llu,\"dirty\":%llu,\"clean\":%llu},"
+			"{\"name\":\"blur\",\"runs\":%llu,\"skips\":%llu,\"dirty\":%llu,\"clean\":%llu}]",
 			rname,
 			strcmp(rname, "pixman") == 0 ? "true" : "false",
 			(unsigned long long)server->render_frames,
@@ -782,7 +783,11 @@ static struct ipc_response exec_query(struct shale_server *server,
 			(unsigned long long)server->render_corner_runs,
 			(unsigned long long)server->render_corner_skips,
 			(unsigned long long)server->render_corner_dirty,
-			(unsigned long long)server->render_corner_clean);
+			(unsigned long long)server->render_corner_clean,
+			(unsigned long long)server->render_blur_runs,
+			(unsigned long long)server->render_blur_skips,
+			(unsigned long long)server->render_blur_dirty,
+			(unsigned long long)server->render_blur_clean);
 		return resp_ok(buf);
 	}
 	return resp_err("query requires at least one output flag");

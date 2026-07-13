@@ -208,6 +208,7 @@ fi
 "$SHALEC_BIN" rule -a EffectProbe opacity=0.8 corner=6 blur=on || fail "rule -a EffectProbe effects failed"
 if [ -x "${HEADLESS_CLIENT_BIN:-}" ]; then
 	"$SHALEC_BIN" config opacity.default 0.6 || fail "config opacity.default 0.6 before effect rule failed"
+	"$SHALEC_BIN" config blur.enabled true || fail "config blur.enabled true before effect rule failed"
 	base_nodes=$(node_count)
 	before_effects=$("$SHALEC_BIN" query --effects)
 	SHALE_HEADLESS_APP_ID=EffectProbe "$HEADLESS_CLIENT_BIN" >"$CLIENT_LOG" 2>&1 &
@@ -235,6 +236,7 @@ if [ -x "${HEADLESS_CLIENT_BIN:-}" ]; then
 	stop_rule_client
 	wait_for_node_count "$base_nodes"
 	"$SHALEC_BIN" config opacity.default 1.0 || fail "config opacity.default restore after effect rule failed"
+	"$SHALEC_BIN" config blur.enabled false || fail "config blur.enabled restore after effect rule failed"
 fi
 "$SHALEC_BIN" rule -r all || fail "rule -r all after effect metadata application failed"
 
@@ -254,20 +256,31 @@ if [ -x "${HEADLESS_CLIENT_BIN:-}" ]; then
 		fail "rule -a LiveEffectProbe live effects failed"
 	out=$("$SHALEC_BIN" query -T -n focused)
 	case "$out" in
+		*'"effects":{"opacity":0.7000,"corner":5,"blur":false}'*'"app_id":"LiveEffectProbe"'*) ;;
+		*) fail "blur.enabled=false should suppress live blur rule metadata, got '$out'" ;;
+	esac
+	"$SHALEC_BIN" config blur.enabled true || fail "config blur.enabled true before live reapply failed"
+	out=$("$SHALEC_BIN" query -T -n focused)
+	case "$out" in
 		*'"effects":{"opacity":0.7000,"corner":5,"blur":true}'*'"app_id":"LiveEffectProbe"'*) ;;
-		*) fail "effect rule add should update already-mapped client metadata, got '$out'" ;;
+		*) fail "effect rule add should update already-mapped client metadata when blur is enabled, got '$out'" ;;
 	esac
 	after_effects=$("$SHALEC_BIN" query --effects)
 	before_opacity_dirty=$(printf '%s\n' "$before_effects" | sed -n 's/.*"name":"opacity","runs":[0-9][0-9]*,"skips":[0-9][0-9]*,"dirty":\([0-9][0-9]*\).*/\1/p')
 	after_opacity_dirty=$(printf '%s\n' "$after_effects" | sed -n 's/.*"name":"opacity","runs":[0-9][0-9]*,"skips":[0-9][0-9]*,"dirty":\([0-9][0-9]*\).*/\1/p')
 	[ -n "$before_opacity_dirty" ] && [ -n "$after_opacity_dirty" ] && [ "$after_opacity_dirty" -gt "$before_opacity_dirty" ] ||
 		fail "live rule reapply should dirty opacity metadata; before='$before_effects' after='$after_effects'"
+	before_blur_dirty=$(printf '%s\n' "$before_effects" | sed -n 's/.*"name":"blur","runs":[0-9][0-9]*,"skips":[0-9][0-9]*,"dirty":\([0-9][0-9]*\).*/\1/p')
+	after_blur_dirty=$(printf '%s\n' "$after_effects" | sed -n 's/.*"name":"blur","runs":[0-9][0-9]*,"skips":[0-9][0-9]*,"dirty":\([0-9][0-9]*\).*/\1/p')
+	[ -n "$before_blur_dirty" ] && [ -n "$after_blur_dirty" ] && [ "$after_blur_dirty" -gt "$before_blur_dirty" ] ||
+		fail "live rule reapply should dirty blur metadata; before='$before_effects' after='$after_effects'"
 	"$SHALEC_BIN" rule -r all || fail "rule -r all after live effect reapply failed"
 	out=$("$SHALEC_BIN" query -T -n focused)
 	case "$out" in
 		*'"effects":{"opacity":1.0000,"corner":0,"blur":false}'*'"app_id":"LiveEffectProbe"'*) ;;
 		*) fail "effect rule removal should restore already-mapped client defaults, got '$out'" ;;
 	esac
+	"$SHALEC_BIN" config blur.enabled false || fail "config blur.enabled restore after live reapply failed"
 	stop_rule_client
 	wait_for_node_count "$base_nodes"
 fi

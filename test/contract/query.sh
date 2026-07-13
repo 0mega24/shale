@@ -23,7 +23,7 @@ esac
 
 out=$("$SHALEC_BIN" query --effects)
 case "$out" in
-	*'"name":"scene"'*'"renderer":"pixman"'*'"software":true'*'"frames":'*'"commits":'*'"failures":'*'"timer_samples":'*'"last_render_ns":'*'"avg_render_ns":'*'"last_buffers":'*'"avg_buffers":'*'"max_buffers":'*'"name":"opacity"'*'"runs":'*'"skips":'*'"dirty":'*'"clean":'*'"name":"corner"'*'"runs":'*'"skips":'*'"dirty":'*'"clean":'*) ;;
+	*'"name":"scene"'*'"renderer":"pixman"'*'"software":true'*'"frames":'*'"commits":'*'"failures":'*'"timer_samples":'*'"last_render_ns":'*'"avg_render_ns":'*'"last_buffers":'*'"avg_buffers":'*'"max_buffers":'*'"name":"opacity"'*'"runs":'*'"skips":'*'"dirty":'*'"clean":'*'"name":"corner"'*'"runs":'*'"skips":'*'"dirty":'*'"clean":'*'"name":"blur"'*'"runs":'*'"skips":'*'"dirty":'*'"clean":'*) ;;
 	*) fail "query --effects expected scene render instrumentation, got '$out'" ;;
 esac
 

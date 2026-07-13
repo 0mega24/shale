@@ -27,10 +27,13 @@ void shale_effects_apply_toplevel(struct shale_toplevel *toplevel) {
 	}
 	double opacity = shale_node_effective_opacity(toplevel->server, toplevel->node);
 	int corner_radius = shale_node_effective_corner_radius(toplevel->server, toplevel->node);
+	bool blur = shale_node_effective_blur(toplevel->server, toplevel->node);
 	bool opacity_dirty = !toplevel->node->effects_initialized ||
 		toplevel->node->applied_opacity != opacity;
 	bool corner_dirty = !toplevel->node->effects_initialized ||
 		toplevel->node->applied_corner_radius != corner_radius;
+	bool blur_dirty = !toplevel->node->effects_initialized ||
+		toplevel->node->applied_blur != blur;
 	struct opacity_ctx ctx = {(float)opacity};
 	wlr_scene_node_for_each_buffer(&toplevel->scene_tree->node,
 		set_buffer_opacity, &ctx);
@@ -54,9 +57,20 @@ void shale_effects_apply_toplevel(struct shale_toplevel *toplevel) {
 	} else {
 		toplevel->server->render_corner_clean++;
 	}
+	if (blur) {
+		toplevel->server->render_blur_runs++;
+	} else {
+		toplevel->server->render_blur_skips++;
+	}
+	if (blur_dirty) {
+		toplevel->server->render_blur_dirty++;
+	} else {
+		toplevel->server->render_blur_clean++;
+	}
 	toplevel->node->effects_initialized = true;
 	toplevel->node->applied_opacity = opacity;
 	toplevel->node->applied_corner_radius = corner_radius;
+	toplevel->node->applied_blur = blur;
 }
 
 static void apply_effects_leaf(struct shale_node *n, void *data) {

@@ -1070,6 +1070,11 @@ Implemented:
   behavior map-time only. Contract coverage maps a client before adding its
   effect rule, verifies `query -T` updates without remapping, and verifies
   removal restores configured/default effective values.
+- Blur now has the same effective metadata/introspection path as the other
+  early Phase 6 effects. `blur.enabled` gates rule-driven `blur=on`,
+  `query -T` reports the effective blur state, and `query --effects` exposes
+  blur run/skip and dirty/clean counters. This is still metadata only; the
+  dual-kawase visual pass remains missing.
 - Phase 6 verification exposed an Xwayland startup-order bug: starting
   Xwayland before IPC setup could block ordinary headless startup before
   contracts could drive the compositor. Shale now exports `WAYLAND_DISPLAY`
