@@ -1525,13 +1525,16 @@ bool shale_toplevel_is_focused(struct shale_server *server, struct shale_topleve
 	if (server == NULL || toplevel == NULL) {
 		return false;
 	}
+	if (server->focused_toplevel != NULL) {
+		return server->focused_toplevel == toplevel;
+	}
 	struct wlr_surface *surface = shale_toplevel_surface(toplevel);
 	struct wlr_surface *focused = server->seat != NULL ?
 		server->seat->keyboard_state.focused_surface : NULL;
-	if (focused != NULL) {
-		return surface == wlr_surface_get_root_surface(focused);
+	if (focused == NULL) {
+		return false;
 	}
-	return server->focused_toplevel == toplevel;
+	return surface == wlr_surface_get_root_surface(focused);
 }
 
 /*
