@@ -1111,7 +1111,7 @@ static void update_borders(struct shale_server *server, struct shale_desktop *d,
 	if (shale_is_leaf(n)) {
 		update_queued_feedback(server, d, n);
 		if (n->client != NULL) {
-			shale_border_update(n->client, n == d->focus);
+			shale_border_update(n->client, shale_toplevel_is_focused(server, n->client));
 		}
 		if (n->presel != NULL) {
 			shale_presel_update(server, n);
@@ -1426,6 +1426,19 @@ void shale_border_update(struct shale_toplevel *toplevel, bool focused) {
 		(n->flags & NODE_FLAG_BORDERLESS) != 0;
 	shale_border_update_box(toplevel, n->rectangle, focused,
 		(n->flags & NODE_FLAG_URGENT) != 0, hide);
+}
+
+bool shale_toplevel_is_focused(struct shale_server *server, struct shale_toplevel *toplevel) {
+	if (server == NULL || toplevel == NULL) {
+		return false;
+	}
+	struct wlr_surface *surface = shale_toplevel_surface(toplevel);
+	struct wlr_surface *focused = server->seat != NULL ?
+		server->seat->keyboard_state.focused_surface : NULL;
+	if (focused != NULL) {
+		return surface == focused;
+	}
+	return server->focused_toplevel == toplevel;
 }
 
 /*

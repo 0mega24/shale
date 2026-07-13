@@ -642,6 +642,7 @@ void shale_history_for_each(void (*fn)(struct shale_node *n, void *data), void *
 void shale_border_update_box(struct shale_toplevel *toplevel, struct wlr_box box,
 	bool focused, bool urgent, bool hide);
 void shale_border_update(struct shale_toplevel *toplevel, bool focused);
+bool shale_toplevel_is_focused(struct shale_server *server, struct shale_toplevel *toplevel);
 void shale_presel_update(struct shale_server *server, struct shale_node *n);
 void shale_presel_free(struct shale_server *server, struct shale_node *n);
 

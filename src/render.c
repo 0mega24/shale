@@ -83,11 +83,6 @@ static void premultiply(float color[4]) {
 	color[2] *= color[3];
 }
 
-static bool focused_toplevel(struct shale_server *server,
-		struct shale_toplevel *toplevel) {
-	return server->focused_toplevel == toplevel;
-}
-
 static void add_corner_draw(struct shale_server *server,
 		struct shale_toplevel *toplevel, struct corner_draws *draws) {
 	if (draws->len >= sizeof(draws->items) / sizeof(draws->items[0]) ||
@@ -121,7 +116,7 @@ static void add_corner_draw(struct shale_server *server,
 	draw->radius = radius;
 	shale_config_get_color_for_desktop(server, d, "corner.mask_color", draw->mask_color);
 	premultiply(draw->mask_color);
-	const char *color_key = focused_toplevel(server, toplevel) ? "focused_border_color" :
+	const char *color_key = shale_toplevel_is_focused(server, toplevel) ? "focused_border_color" :
 		(n->flags & NODE_FLAG_URGENT) != 0 ? "urgent_border_color" : "normal_border_color";
 	shale_config_get_color_for_desktop(server, d, color_key, draw->border_color);
 	premultiply(draw->border_color);
