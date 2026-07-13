@@ -1135,6 +1135,12 @@ static void raise_toplevel(struct shale_toplevel *toplevel) {
 			wlr_scene_node_raise_to_top(&toplevel->border[i]->node);
 		}
 	}
+	if (toplevel->corner_masks_initialized) {
+		struct shale_corner_mask *mask;
+		wl_list_for_each(mask, &toplevel->corner_masks, link) {
+			wlr_scene_node_raise_to_top(&mask->rect->node);
+		}
+	}
 }
 
 static void restack_tiled(struct shale_server *server, enum shale_layer layer) {
@@ -1363,6 +1369,7 @@ void shale_border_update_box(struct shale_toplevel *toplevel, struct wlr_box r,
 			wlr_scene_rect_set_color(toplevel->border[i], color);
 		}
 		shale_shadow_update(toplevel);
+		shale_corner_update(toplevel);
 		return;
 	}
 
@@ -1383,6 +1390,7 @@ void shale_border_update_box(struct shale_toplevel *toplevel, struct wlr_box r,
 		wlr_scene_rect_set_color(toplevel->border[i], color);
 	}
 	shale_shadow_update(toplevel);
+	shale_corner_update(toplevel);
 }
 
 void shale_border_update(struct shale_toplevel *toplevel, bool focused) {

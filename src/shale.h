@@ -144,6 +144,11 @@ struct shale_node {
 	struct wlr_box saved_geometry;
 };
 
+struct shale_corner_mask {
+	struct wlr_scene_rect *rect;
+	struct wl_list link;
+};
+
 /* Lives outside the BSP tree entirely, like shale_scratchpad. */
 struct shale_floating_entry {
 	struct shale_toplevel *toplevel;
@@ -456,6 +461,8 @@ struct shale_toplevel {
 	struct wlr_scene_tree *scene_tree;
 	struct wlr_scene_rect *shadow;
 	struct wlr_scene_rect *border[4]; /* north, south, west, east */
+	struct wl_list corner_masks; /* shale_corner_mask.link */
+	bool corner_masks_initialized;
 	struct wl_listener map;
 	struct wl_listener unmap;
 	struct wl_listener commit;
@@ -555,6 +562,7 @@ struct shale_animation_effect shale_node_effective_animation(struct shale_server
 void shale_effects_apply_toplevel(struct shale_toplevel *toplevel);
 void shale_effects_apply_all(struct shale_server *server);
 void shale_shadow_update(struct shale_toplevel *toplevel);
+void shale_corner_update(struct shale_toplevel *toplevel);
 void shale_toplevel_apply_rule_effects(struct shale_toplevel *toplevel);
 void shale_rule_effects_reapply_all(struct shale_server *server);
 

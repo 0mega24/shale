@@ -3,6 +3,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <wayland-util.h>
 #include <wlr/types/wlr_compositor.h>
 #include <wlr/types/wlr_output.h>
 #include <wlr/types/wlr_scene.h>
@@ -55,6 +56,105 @@ static void schedule_effect_frame(struct shale_server *server) {
 	struct shale_output *output;
 	wl_list_for_each(output, &server->outputs, link) {
 		wlr_output_schedule_frame(output->wlr_output);
+	}
+}
+
+static void corner_masks_clear(struct shale_toplevel *toplevel) {
+	if (!toplevel->corner_masks_initialized) {
+		return;
+	}
+	struct shale_corner_mask *mask, *tmp;
+	wl_list_for_each_safe(mask, tmp, &toplevel->corner_masks, link) {
+		wl_list_remove(&mask->link);
+		wlr_scene_node_destroy(&mask->rect->node);
+		free(mask);
+	}
+}
+
+static int corner_row_cutout(int radius, int row) {
+	for (int x = 0; x < radius; x++) {
+		int dx = radius - x;
+		int dy = radius - row;
+		if (dx * dx + dy * dy <= radius * radius) {
+			return x;
+		}
+	}
+	return radius;
+}
+
+static void corner_mask_add(struct shale_toplevel *toplevel,
+		struct wlr_scene_tree *parent, const float color[static 4],
+		struct wlr_box box, int corner, int row, int cutout) {
+	if (cutout <= 0) {
+		return;
+	}
+	struct shale_corner_mask *mask = calloc(1, sizeof(*mask));
+	mask->rect = wlr_scene_rect_create(parent, cutout, 1, color);
+	int x = box.x;
+	int y = box.y;
+	switch (corner) {
+	case 0:
+		y += row;
+		break;
+	case 1:
+		x += box.width - cutout;
+		y += row;
+		break;
+	case 2:
+		y += box.height - row - 1;
+		break;
+	default:
+		x += box.width - cutout;
+		y += box.height - row - 1;
+		break;
+	}
+	wlr_scene_node_set_position(&mask->rect->node, x, y);
+	wlr_scene_node_raise_to_top(&mask->rect->node);
+	wl_list_insert(&toplevel->corner_masks, &mask->link);
+}
+
+void shale_corner_update(struct shale_toplevel *toplevel) {
+	if (toplevel == NULL) {
+		return;
+	}
+	corner_masks_clear(toplevel);
+	if (toplevel->node == NULL || toplevel->scene_tree == NULL) {
+		return;
+	}
+
+	struct shale_node *n = toplevel->node;
+	if (n->state == NODE_FULLSCREEN || !toplevel->scene_tree->node.enabled ||
+			(n->flags & NODE_FLAG_HIDDEN) != 0) {
+		return;
+	}
+
+	int radius = shale_node_effective_corner_radius(toplevel->server, n);
+	if (radius <= 0) {
+		return;
+	}
+	if (radius > n->rectangle.width / 2) {
+		radius = n->rectangle.width / 2;
+	}
+	if (radius > n->rectangle.height / 2) {
+		radius = n->rectangle.height / 2;
+	}
+	if (radius > 128) {
+		radius = 128;
+	}
+	if (radius <= 0) {
+		return;
+	}
+
+	struct shale_desktop *d = shale_node_owning_desktop(toplevel->server, n);
+	float color[4];
+	shale_config_get_color_for_desktop(toplevel->server, d, "corner.mask_color", color);
+
+	struct wlr_scene_tree *parent = toplevel->scene_tree->node.parent;
+	for (int row = 0; row < radius; row++) {
+		int cutout = corner_row_cutout(radius, row);
+		for (int corner = 0; corner < 4; corner++) {
+			corner_mask_add(toplevel, parent, color, n->rectangle, corner, row, cutout);
+		}
 	}
 }
 
@@ -191,6 +291,7 @@ void shale_effects_apply_toplevel(struct shale_toplevel *toplevel) {
 	toplevel->node->applied_shadow = shadow;
 	toplevel->node->applied_animation = animation;
 	shale_shadow_update(toplevel);
+	shale_corner_update(toplevel);
 }
 
 static void apply_effects_leaf(struct shale_node *n, void *data) {
@@ -581,6 +682,7 @@ static void unmanage_toplevel(struct shale_toplevel *toplevel) {
 	if (toplevel->shadow != NULL) {
 		wlr_scene_node_set_enabled(&toplevel->shadow->node, false);
 	}
+	corner_masks_clear(toplevel);
 }
 
 static void xdg_toplevel_unmap(struct wl_listener *listener, void *data) {
@@ -614,6 +716,7 @@ static void xdg_toplevel_destroy(struct wl_listener *listener, void *data) {
 	if (toplevel->shadow != NULL) {
 		wlr_scene_node_destroy(&toplevel->shadow->node);
 	}
+	corner_masks_clear(toplevel);
 
 	wl_list_remove(&toplevel->map.link);
 	wl_list_remove(&toplevel->unmap.link);
@@ -669,6 +772,8 @@ static void server_new_xdg_toplevel(struct wl_listener *listener, void *data) {
 		wlr_scene_xdg_surface_create(&toplevel->server->scene->tree, xdg_toplevel->base);
 	toplevel->scene_tree->node.data = toplevel;
 	xdg_toplevel->base->data = toplevel->scene_tree;
+	wl_list_init(&toplevel->corner_masks);
+	toplevel->corner_masks_initialized = true;
 
 	toplevel->map.notify = toplevel_map;
 	wl_signal_add(&xdg_toplevel->base->surface->events.map, &toplevel->map);

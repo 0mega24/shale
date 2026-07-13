@@ -176,8 +176,8 @@ The `query --effects` rows report render/effect counters including
 `runs`, `skips`, `dirty`, `clean`, and metadata `invalidations` where
 applicable. The blur row also reports `excluded` for windows suppressed by
 `blur.exclude`. Effect rows include their relevant configured values such as
-opacity default/enabled state, corner radius, blur settings, shadow settings,
-and animation timings. Visual effect rows also report `damage_runs` and
+opacity default/enabled state, corner visual mode/radius, blur settings,
+shadow settings, and animation timings. Visual effect rows also report `damage_runs` and
 `damage_skips`, counted by intersecting that effect's output-local region
 with the current scene damage before the frame commit.
 
@@ -240,7 +240,7 @@ Shale extensions live under a namespace prefix:
 |---|---|
 | `opacity.*` | `enabled`, `default` |
 | `blur.*` | `enabled`, `strength`, `exclude` |
-| `corner.*` | `radius` |
+| `corner.*` | `radius`, `mask_color` |
 | `shadow.*` | `enabled`, `radius`, `opacity`, `offset` |
 | `animation.*` | `window_open`, `window_close`, `move`, `resize`, `workspace` |
 | `bindings.*` | `chain_timeout_ms` (milliseconds a partial hotkey chain waits for its next chord before resetting; shale extension, no bspwm equivalent), `repeat_delay_ms`, `repeat_interval_ms` |
