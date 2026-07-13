@@ -4,6 +4,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <wlr/types/wlr_compositor.h>
+#include <wlr/types/wlr_output.h>
 #include <wlr/types/wlr_scene.h>
 #include <wlr/types/wlr_xdg_shell.h>
 
@@ -44,6 +45,17 @@ static bool animation_enabled(struct shale_animation_effect animation) {
 		animation.move > 0 ||
 		animation.resize > 0 ||
 		animation.workspace > 0;
+}
+
+static void schedule_effect_frame(struct shale_server *server) {
+	if (server == NULL) {
+		return;
+	}
+	server->render_effect_frame_requests++;
+	struct shale_output *output;
+	wl_list_for_each(output, &server->outputs, link) {
+		wlr_output_schedule_frame(output->wlr_output);
+	}
 }
 
 void shale_shadow_update(struct shale_toplevel *toplevel) {
@@ -118,6 +130,7 @@ void shale_effects_apply_toplevel(struct shale_toplevel *toplevel) {
 	}
 	if (opacity_dirty) {
 		toplevel->server->render_opacity_dirty++;
+		toplevel->server->render_opacity_invalidations++;
 	} else {
 		toplevel->server->render_opacity_clean++;
 	}
@@ -128,6 +141,7 @@ void shale_effects_apply_toplevel(struct shale_toplevel *toplevel) {
 	}
 	if (corner_dirty) {
 		toplevel->server->render_corner_dirty++;
+		toplevel->server->render_corner_invalidations++;
 	} else {
 		toplevel->server->render_corner_clean++;
 	}
@@ -138,6 +152,7 @@ void shale_effects_apply_toplevel(struct shale_toplevel *toplevel) {
 	}
 	if (blur_dirty) {
 		toplevel->server->render_blur_dirty++;
+		toplevel->server->render_blur_invalidations++;
 	} else {
 		toplevel->server->render_blur_clean++;
 	}
@@ -148,6 +163,7 @@ void shale_effects_apply_toplevel(struct shale_toplevel *toplevel) {
 	}
 	if (shadow_dirty) {
 		toplevel->server->render_shadow_dirty++;
+		toplevel->server->render_shadow_invalidations++;
 	} else {
 		toplevel->server->render_shadow_clean++;
 	}
@@ -158,8 +174,12 @@ void shale_effects_apply_toplevel(struct shale_toplevel *toplevel) {
 	}
 	if (animation_dirty) {
 		toplevel->server->render_animation_dirty++;
+		toplevel->server->render_animation_invalidations++;
 	} else {
 		toplevel->server->render_animation_clean++;
+	}
+	if (opacity_dirty || corner_dirty || blur_dirty || shadow_dirty || animation_dirty) {
+		schedule_effect_frame(toplevel->server);
 	}
 	toplevel->node->effects_initialized = true;
 	toplevel->node->applied_opacity = opacity;

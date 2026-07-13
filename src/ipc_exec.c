@@ -834,15 +834,21 @@ static struct ipc_response exec_query(struct shale_server *server,
 			"\"last_buffers\":%llu,\"avg_buffers\":%llu,\"max_buffers\":%llu,"
 			"\"damage_frames\":%llu,\"empty_damage_frames\":%llu,"
 			"\"last_damage_rects\":%llu,\"max_damage_rects\":%llu,"
-			"\"output_damage_events\":%llu,\"output_needs_frame_events\":%llu},"
-			"{\"name\":\"opacity\",\"runs\":%llu,\"skips\":%llu,\"dirty\":%llu,\"clean\":%llu},"
-			"{\"name\":\"corner\",\"runs\":%llu,\"skips\":%llu,\"dirty\":%llu,\"clean\":%llu},"
+			"\"output_damage_events\":%llu,\"output_needs_frame_events\":%llu,"
+			"\"effect_frame_requests\":%llu},"
+			"{\"name\":\"opacity\",\"runs\":%llu,\"skips\":%llu,\"dirty\":%llu,\"clean\":%llu,"
+			"\"invalidations\":%llu},"
+			"{\"name\":\"corner\",\"runs\":%llu,\"skips\":%llu,\"dirty\":%llu,\"clean\":%llu,"
+			"\"invalidations\":%llu},"
 			"{\"name\":\"blur\",\"runs\":%llu,\"skips\":%llu,\"dirty\":%llu,\"clean\":%llu,"
+			"\"invalidations\":%llu,"
 			"\"enabled\":%s,\"strength\":%d,\"exclude\":\"%s\"},"
 			"{\"name\":\"shadow\",\"runs\":%llu,\"skips\":%llu,\"dirty\":%llu,\"clean\":%llu,"
+			"\"invalidations\":%llu,"
 			"\"enabled\":%s,\"visual\":\"rect\",\"radius\":%d,\"opacity\":%.4f,"
 			"\"offset\":{\"x\":%d,\"y\":%d}},"
 			"{\"name\":\"animation\",\"runs\":%llu,\"skips\":%llu,\"dirty\":%llu,\"clean\":%llu,"
+			"\"invalidations\":%llu,"
 			"\"enabled\":%s,\"window_open\":%d,\"window_close\":%d,"
 			"\"move\":%d,\"resize\":%d,\"workspace\":%d}]",
 			rname,
@@ -862,18 +868,22 @@ static struct ipc_response exec_query(struct shale_server *server,
 			(unsigned long long)server->render_scene_max_damage_rects,
 			(unsigned long long)server->render_output_damage_events,
 			(unsigned long long)server->render_output_needs_frame_events,
+			(unsigned long long)server->render_effect_frame_requests,
 			(unsigned long long)server->render_opacity_runs,
 			(unsigned long long)server->render_opacity_skips,
 			(unsigned long long)server->render_opacity_dirty,
 			(unsigned long long)server->render_opacity_clean,
+			(unsigned long long)server->render_opacity_invalidations,
 			(unsigned long long)server->render_corner_runs,
 			(unsigned long long)server->render_corner_skips,
 			(unsigned long long)server->render_corner_dirty,
 			(unsigned long long)server->render_corner_clean,
+			(unsigned long long)server->render_corner_invalidations,
 			(unsigned long long)server->render_blur_runs,
 			(unsigned long long)server->render_blur_skips,
 			(unsigned long long)server->render_blur_dirty,
 			(unsigned long long)server->render_blur_clean,
+			(unsigned long long)server->render_blur_invalidations,
 			blur_enabled ? "true" : "false",
 			blur_strength,
 			blur_exclude,
@@ -881,6 +891,7 @@ static struct ipc_response exec_query(struct shale_server *server,
 			(unsigned long long)server->render_shadow_skips,
 			(unsigned long long)server->render_shadow_dirty,
 			(unsigned long long)server->render_shadow_clean,
+			(unsigned long long)server->render_shadow_invalidations,
 			shadow_enabled && shadow_radius > 0 && shadow_opacity > 0.0 ? "true" : "false",
 			shadow_radius,
 			shadow_opacity,
@@ -890,6 +901,7 @@ static struct ipc_response exec_query(struct shale_server *server,
 			(unsigned long long)server->render_animation_skips,
 			(unsigned long long)server->render_animation_dirty,
 			(unsigned long long)server->render_animation_clean,
+			(unsigned long long)server->render_animation_invalidations,
 			animation_window_open > 0 || animation_window_close > 0 ||
 				animation_move > 0 || animation_resize > 0 ||
 				animation_workspace > 0 ? "true" : "false",

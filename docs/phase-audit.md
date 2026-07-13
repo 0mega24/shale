@@ -1079,6 +1079,11 @@ Implemented:
   visited with the same value. This is not region damage tracking yet, but it
   gives the eventual custom render path a tested invalidation counter to
   replace with per-effect damaged-region accounting.
+- Metadata-driven effect changes now schedule an output frame and expose
+  per-effect `invalidations` plus a scene-level `effect_frame_requests`
+  counter in `query --effects`. This is still not per-region damage
+  tracking; it is the explicit frame-invalidation hook the later custom
+  render path will narrow to effect-specific damaged regions.
 - Effect rule changes are now live for already-managed windows. `rule -a` and
   `rule -r` recompute only the Phase 6 effect metadata (`opacity=`,
   `corner=`, `blur=`) for existing clients, leaving placement/state rule
@@ -1097,10 +1102,10 @@ Implemented:
   shadow state (`shadow.enabled`, radius, opacity, and offset) with run/skip
   plus dirty/clean counters, and animation timing config for window
   open/close, move, resize, and workspace transitions. Animation metadata
-  now has the same run/skip and dirty/clean counters as the other Phase 6
-  metadata passes. Contract coverage exercises all effect config keys and
-  verifies shadow and animation dirty accounting with a mapped client.
-  Visual animation passes remain missing.
+  now has the same run/skip, dirty/clean, and invalidation counters as the
+  other Phase 6 metadata passes. Contract coverage exercises all effect
+  config keys and verifies shadow and animation dirty/invalidation accounting
+  with a mapped client. Visual animation passes remain missing.
 - Shadow has an initial visual software fallback: when effective shadow state
   is enabled, Shale creates a black translucent scene-rect behind the managed
   window using `shadow.radius`, `shadow.opacity`, and `shadow.offset`.
@@ -1122,7 +1127,7 @@ Implemented:
 
 Missing:
 - Custom render loop.
-- Damage tracking.
+- Per-effect damaged-region tracking.
 - Visual corner masking, blur, shadows, fade animations, move/resize
   animations, software fallback verification, and deeper effect
   introspection.

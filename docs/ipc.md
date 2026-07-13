@@ -172,6 +172,9 @@ Each node object includes Shale's effective visual metadata under
 `effects`: `opacity`, `corner`, `blur`, and a `shadow` object with
 `enabled`, `radius`, `opacity`, and `offset`, plus an `animation` object
 with `window_open`, `window_close`, `move`, `resize`, and `workspace`.
+The `query --effects` rows report render/effect counters including
+`runs`, `skips`, `dirty`, `clean`, and metadata `invalidations` where
+applicable.
 
 ### `rule` — window rules
 

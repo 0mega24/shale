@@ -86,15 +86,20 @@ while ! printf '%s\n' "$effects" | grep -q '"last_buffers":[1-9]'; do
 done
 
 case "$effects" in
-	*'"renderer":"pixman"'*'"software":true'*'"name":"opacity"'*'"runs":'*'"name":"blur"'*'"runs":'*'"enabled":true'*'"strength":5'*'"name":"shadow"'*'"runs":'*'"enabled":true'*'"visual":"rect"'*'"radius":12'*'"opacity":0.4500'*'"offset":{"x":4,"y":6}'*'"name":"animation"'*'"runs":'*'"skips":'*'"dirty":'*'"clean":'*'"enabled":true'*'"window_open":100'*'"window_close":110'*'"move":120'*'"resize":130'*'"workspace":140'*) ;;
+	*'"renderer":"pixman"'*'"software":true'*'"effect_frame_requests":'*'"name":"opacity"'*'"runs":'*'"invalidations":'*'"name":"blur"'*'"runs":'*'"invalidations":'*'"enabled":true'*'"strength":5'*'"name":"shadow"'*'"runs":'*'"invalidations":'*'"enabled":true'*'"visual":"rect"'*'"radius":12'*'"opacity":0.4500'*'"offset":{"x":4,"y":6}'*'"name":"animation"'*'"runs":'*'"skips":'*'"dirty":'*'"clean":'*'"invalidations":'*'"enabled":true'*'"window_open":100'*'"window_close":110'*'"move":120'*'"resize":130'*'"workspace":140'*) ;;
 	*) fail "query --effects expected Pixman software effect metadata, got '$effects'" ;;
 esac
 
+effect_frame_requests=$(printf '%s\n' "$effects" | sed -n 's/.*"effect_frame_requests":\([0-9][0-9]*\).*/\1/p')
 opacity_runs=$(printf '%s\n' "$effects" | sed -n 's/.*"name":"opacity","runs":\([0-9][0-9]*\).*/\1/p')
 blur_runs=$(printf '%s\n' "$effects" | sed -n 's/.*"name":"blur","runs":\([0-9][0-9]*\).*/\1/p')
 shadow_runs=$(printf '%s\n' "$effects" | sed -n 's/.*"name":"shadow","runs":\([0-9][0-9]*\).*/\1/p')
 animation_runs=$(printf '%s\n' "$effects" | sed -n 's/.*"name":"animation","runs":\([0-9][0-9]*\).*/\1/p')
 animation_dirty=$(printf '%s\n' "$effects" | sed -n 's/.*"name":"animation","runs":[0-9][0-9]*,"skips":[0-9][0-9]*,"dirty":\([0-9][0-9]*\).*/\1/p')
+opacity_invalidations=$(printf '%s\n' "$effects" | sed -n 's/.*"name":"opacity","runs":[0-9][0-9]*,"skips":[0-9][0-9]*,"dirty":[0-9][0-9]*,"clean":[0-9][0-9]*,"invalidations":\([0-9][0-9]*\).*/\1/p')
+animation_invalidations=$(printf '%s\n' "$effects" | sed -n 's/.*"name":"animation","runs":[0-9][0-9]*,"skips":[0-9][0-9]*,"dirty":[0-9][0-9]*,"clean":[0-9][0-9]*,"invalidations":\([0-9][0-9]*\).*/\1/p')
+[ -n "$effect_frame_requests" ] && [ "$effect_frame_requests" -gt 0 ] ||
+	fail "effect frame requests should increase in Pixman smoke, got '$effects'"
 [ -n "$opacity_runs" ] && [ "$opacity_runs" -gt 0 ] ||
 	fail "opacity runs should increase in Pixman smoke, got '$effects'"
 [ -n "$blur_runs" ] && [ "$blur_runs" -gt 0 ] ||
@@ -105,6 +110,10 @@ animation_dirty=$(printf '%s\n' "$effects" | sed -n 's/.*"name":"animation","run
 	fail "animation runs should increase in Pixman smoke, got '$effects'"
 [ -n "$animation_dirty" ] && [ "$animation_dirty" -gt 0 ] ||
 	fail "animation dirty counter should increase in Pixman smoke, got '$effects'"
+[ -n "$opacity_invalidations" ] && [ "$opacity_invalidations" -gt 0 ] ||
+	fail "opacity invalidations should increase in Pixman smoke, got '$effects'"
+[ -n "$animation_invalidations" ] && [ "$animation_invalidations" -gt 0 ] ||
+	fail "animation invalidations should increase in Pixman smoke, got '$effects'"
 
 "$SHALEC_BIN" wm -q || fail "wm -q failed"
 
