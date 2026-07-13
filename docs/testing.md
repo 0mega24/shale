@@ -91,6 +91,12 @@ Scope: the Phase 6 effects pipeline, where correctness is partly visual.
   `wlr-screencopy`, and compare against a checked-in reference PNG with a
   perceptual diff threshold. Catches shader regressions without requiring a
   GPU in CI.
+- Software-fallback smoke:
+  `meson test -C build shale:effects_pixman_smoke` starts the headless Pixman
+  renderer, maps a real xdg-shell client with all Phase 6 effect metadata
+  configured, and verifies `query --effects` reports the software renderer
+  and effect instrumentation. This is not a replacement for the reference
+  image diff.
 - GPU-specific passes (dual-kawase blur, SDF corners on GLES2/Vulkan) are
   re-verified manually on real hardware per the hardware matrix below,
   since CI runs the software fallback only.

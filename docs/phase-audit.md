@@ -1089,6 +1089,11 @@ Implemented:
   coverage exercises all effect config keys and verifies shadow dirty
   accounting with a mapped client. Visual shadow and animation passes remain
   missing.
+- `shale:effects_pixman_smoke` verifies the Pixman software-renderer fallback
+  can start headless, map a real xdg-shell client with all Phase 6 effect
+  metadata configured, and report software renderer/effect instrumentation
+  through `query --effects`. This is a smoke test for the fallback path and
+  metadata plumbing; reference-image visual diffing is still missing.
 - Phase 6 verification exposed an Xwayland startup-order bug: starting
   Xwayland before IPC setup could block ordinary headless startup before
   contracts could drive the compositor. Shale now exports `WAYLAND_DISPLAY`
