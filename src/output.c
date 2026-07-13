@@ -42,6 +42,16 @@ static void output_frame(struct wl_listener *listener, void *data) {
 	if (buffer_count > server->render_scene_max_buffers) {
 		server->render_scene_max_buffers = buffer_count;
 	}
+	uint64_t damage_rects = pixman_region32_n_rects(&scene_output->damage_ring.current);
+	server->render_scene_last_damage_rects = damage_rects;
+	if (damage_rects > 0) {
+		server->render_scene_damage_frames++;
+		if (damage_rects > server->render_scene_max_damage_rects) {
+			server->render_scene_max_damage_rects = damage_rects;
+		}
+	} else {
+		server->render_scene_empty_damage_frames++;
+	}
 
 	server->render_frames++;
 	struct wlr_scene_timer timer = {0};
@@ -72,6 +82,18 @@ static void output_frame(struct wl_listener *listener, void *data) {
 	wlr_scene_output_send_frame_done(scene_output, &now);
 }
 
+static void output_damage(struct wl_listener *listener, void *data) {
+	struct shale_output *output = wl_container_of(listener, output, damage);
+	(void)data;
+	output->server->render_output_damage_events++;
+}
+
+static void output_needs_frame(struct wl_listener *listener, void *data) {
+	struct shale_output *output = wl_container_of(listener, output, needs_frame);
+	(void)data;
+	output->server->render_output_needs_frame_events++;
+}
+
 static void output_request_state(struct wl_listener *listener, void *data) {
 	struct shale_output *output = wl_container_of(listener, output, request_state);
 	const struct wlr_output_event_request_state *event = data;
@@ -87,6 +109,8 @@ static void output_destroy(struct wl_listener *listener, void *data) {
 		output->monitor = NULL;
 	}
 	wl_list_remove(&output->frame.link);
+	wl_list_remove(&output->damage.link);
+	wl_list_remove(&output->needs_frame.link);
 	wl_list_remove(&output->request_state.link);
 	wl_list_remove(&output->destroy.link);
 	wl_list_remove(&output->link);
@@ -118,6 +142,12 @@ static void server_new_output(struct wl_listener *listener, void *data) {
 
 	output->frame.notify = output_frame;
 	wl_signal_add(&wlr_output->events.frame, &output->frame);
+
+	output->damage.notify = output_damage;
+	wl_signal_add(&wlr_output->events.damage, &output->damage);
+
+	output->needs_frame.notify = output_needs_frame;
+	wl_signal_add(&wlr_output->events.needs_frame, &output->needs_frame);
 
 	output->request_state.notify = output_request_state;
 	wl_signal_add(&wlr_output->events.request_state, &output->request_state);

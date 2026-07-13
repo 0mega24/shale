@@ -772,7 +772,7 @@ static struct ipc_response exec_query(struct shale_server *server,
 		return resp_ok(ipc_json_stack(server));
 	}
 	if (cmd->effects) {
-		char *buf = calloc(1, 1536);
+		char *buf = calloc(1, 2048);
 		uint64_t avg_ns = server->render_scene_timer_samples > 0 ?
 			server->render_scene_total_duration_ns / server->render_scene_timer_samples : 0;
 		uint64_t avg_buffers = server->render_frames > 0 ?
@@ -804,11 +804,14 @@ static struct ipc_response exec_query(struct shale_server *server,
 		if (shadow_offset != NULL) {
 			sscanf(shadow_offset, "%d,%d", &shadow_offset_x, &shadow_offset_y);
 		}
-		snprintf(buf, 1536,
+		snprintf(buf, 2048,
 			"[{\"name\":\"scene\",\"renderer\":\"%s\",\"software\":%s,"
 			"\"frames\":%llu,\"commits\":%llu,\"failures\":%llu,"
 			"\"timer_samples\":%llu,\"last_render_ns\":%llu,\"avg_render_ns\":%llu,"
-			"\"last_buffers\":%llu,\"avg_buffers\":%llu,\"max_buffers\":%llu},"
+			"\"last_buffers\":%llu,\"avg_buffers\":%llu,\"max_buffers\":%llu,"
+			"\"damage_frames\":%llu,\"empty_damage_frames\":%llu,"
+			"\"last_damage_rects\":%llu,\"max_damage_rects\":%llu,"
+			"\"output_damage_events\":%llu,\"output_needs_frame_events\":%llu},"
 			"{\"name\":\"opacity\",\"runs\":%llu,\"skips\":%llu,\"dirty\":%llu,\"clean\":%llu},"
 			"{\"name\":\"corner\",\"runs\":%llu,\"skips\":%llu,\"dirty\":%llu,\"clean\":%llu},"
 			"{\"name\":\"blur\",\"runs\":%llu,\"skips\":%llu,\"dirty\":%llu,\"clean\":%llu,"
@@ -829,6 +832,12 @@ static struct ipc_response exec_query(struct shale_server *server,
 			(unsigned long long)server->render_scene_last_buffers,
 			(unsigned long long)avg_buffers,
 			(unsigned long long)server->render_scene_max_buffers,
+			(unsigned long long)server->render_scene_damage_frames,
+			(unsigned long long)server->render_scene_empty_damage_frames,
+			(unsigned long long)server->render_scene_last_damage_rects,
+			(unsigned long long)server->render_scene_max_damage_rects,
+			(unsigned long long)server->render_output_damage_events,
+			(unsigned long long)server->render_output_needs_frame_events,
 			(unsigned long long)server->render_opacity_runs,
 			(unsigned long long)server->render_opacity_skips,
 			(unsigned long long)server->render_opacity_dirty,

@@ -1058,6 +1058,12 @@ Implemented:
   scene buffers observed before each scene commit. The headless contract pins
   the Pixman fallback shape; GPU renderer values remain environment-specific
   and are left for nested/manual Phase 6 evidence.
+- Scene damage instrumentation now records wlroots scene damage-ring
+  snapshots at commit time plus output damage/needs-frame events.
+  `query --effects` reports damage-frame counts, empty-damage frame counts,
+  last/max damage rectangle counts, and output event totals on the `scene`
+  row. This is still renderer-facing instrumentation; per-effect damaged
+  regions and skip decisions remain missing.
 - Existing metadata-driven effect application now records dirty/clean counts
   for opacity and corner metadata. Dirty means the effective value for that
   node changed since its last effect application; clean means the path was

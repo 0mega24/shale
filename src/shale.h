@@ -349,6 +349,12 @@ struct shale_server {
 	uint64_t render_scene_last_buffers;
 	uint64_t render_scene_total_buffers;
 	uint64_t render_scene_max_buffers;
+	uint64_t render_scene_damage_frames;
+	uint64_t render_scene_empty_damage_frames;
+	uint64_t render_scene_last_damage_rects;
+	uint64_t render_scene_max_damage_rects;
+	uint64_t render_output_damage_events;
+	uint64_t render_output_needs_frame_events;
 	uint64_t render_opacity_runs;
 	uint64_t render_opacity_skips;
 	uint64_t render_opacity_dirty;
@@ -405,6 +411,8 @@ struct shale_output {
 	struct wlr_output *wlr_output;
 	struct shale_monitor *monitor;
 	struct wl_listener frame;
+	struct wl_listener damage;
+	struct wl_listener needs_frame;
 	struct wl_listener request_state;
 	struct wl_listener destroy;
 };

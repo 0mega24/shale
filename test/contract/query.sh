@@ -23,7 +23,7 @@ esac
 
 out=$("$SHALEC_BIN" query --effects)
 case "$out" in
-	*'"name":"scene"'*'"renderer":"pixman"'*'"software":true'*'"frames":'*'"commits":'*'"failures":'*'"timer_samples":'*'"last_render_ns":'*'"avg_render_ns":'*'"last_buffers":'*'"avg_buffers":'*'"max_buffers":'*'"name":"opacity"'*'"runs":'*'"skips":'*'"dirty":'*'"clean":'*'"name":"corner"'*'"runs":'*'"skips":'*'"dirty":'*'"clean":'*'"name":"blur"'*'"runs":'*'"skips":'*'"dirty":'*'"clean":'*'"enabled":'*'"strength":'*'"exclude":'*'"name":"shadow"'*'"runs":'*'"skips":'*'"dirty":'*'"clean":'*'"enabled":'*'"radius":'*'"opacity":'*'"offset":'*'"name":"animation"'*'"window_open":'*'"window_close":'*'"move":'*'"resize":'*'"workspace":'*) ;;
+	*'"name":"scene"'*'"renderer":"pixman"'*'"software":true'*'"frames":'*'"commits":'*'"failures":'*'"timer_samples":'*'"last_render_ns":'*'"avg_render_ns":'*'"last_buffers":'*'"avg_buffers":'*'"max_buffers":'*'"damage_frames":'*'"empty_damage_frames":'*'"last_damage_rects":'*'"max_damage_rects":'*'"output_damage_events":'*'"output_needs_frame_events":'*'"name":"opacity"'*'"runs":'*'"skips":'*'"dirty":'*'"clean":'*'"name":"corner"'*'"runs":'*'"skips":'*'"dirty":'*'"clean":'*'"name":"blur"'*'"runs":'*'"skips":'*'"dirty":'*'"clean":'*'"enabled":'*'"strength":'*'"exclude":'*'"name":"shadow"'*'"runs":'*'"skips":'*'"dirty":'*'"clean":'*'"enabled":'*'"radius":'*'"opacity":'*'"offset":'*'"name":"animation"'*'"window_open":'*'"window_close":'*'"move":'*'"resize":'*'"workspace":'*) ;;
 	*) fail "query --effects expected scene render instrumentation, got '$out'" ;;
 esac
 
