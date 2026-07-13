@@ -82,10 +82,11 @@ stack cost that appears in real sessions.
 
 Scope: the Phase 6 effects pipeline, where correctness is partly visual.
 
-- Damage-tracking verification: instrument the render loop (behind a debug
-  env var) to count passes-run vs. passes-skipped per frame; a test asserts
-  that an untouched region produces zero blur/shadow re-renders across N
-  frames.
+- Damage-tracking verification: the render loop reports per-effect
+  `damage_runs`/`damage_skips` through `query --effects`. The Pixman smoke
+  asserts that enabled corner, blur, shadow, and animation regions run when
+  their mapped client's region is damaged; a later idle-frame test should
+  assert untouched regions produce only skips across N frames.
 - Reference-image diffing: render a fixed scene (known window layout, known
   effect config) via the Pixman software fallback, capture with
   `wlr-screencopy`, and compare against a checked-in reference PNG with a

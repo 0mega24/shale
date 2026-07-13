@@ -1072,8 +1072,7 @@ Implemented:
   snapshots at commit time plus output damage/needs-frame events.
   `query --effects` reports damage-frame counts, empty-damage frame counts,
   last/max damage rectangle counts, and output event totals on the `scene`
-  row. This is still renderer-facing instrumentation; per-effect damaged
-  regions and skip decisions remain missing.
+  row.
 - Existing metadata-driven effect application now records dirty/clean counts
   for opacity and corner metadata. Dirty means the effective value for that
   node changed since its last effect application; clean means the path was
@@ -1134,10 +1133,18 @@ Implemented:
   still delegates drawing to wlroots' scene renderer, but it gives the blur,
   corner, shadow, and animation passes one owned place to hook rendering and
   per-effect damage.
+- Initial per-effect damage tracking lives in the render wrapper. Before
+  each scene commit, `src/render.c` builds output-local regions for enabled
+  corner, blur, shadow, and animation effects from real window geometry and
+  intersects each one with the current scene damage. `query --effects`
+  exposes `damage_runs` and `damage_skips` for those rows, and the Pixman
+  smoke asserts that all four enabled effect regions run when the mapped
+  client damages them. This is pass gating only; shader rendering and
+  idle-frame skip coverage still need to land.
 
 Missing:
 - Custom render loop beyond the initial wlroots scene wrapper.
-- Per-effect damaged-region tracking.
+- Idle-frame proof that untouched effect regions produce only damage skips.
 - Visual corner masking, blur, shadows, fade animations, move/resize
   animations, software fallback verification, and deeper effect
   introspection.
@@ -1148,9 +1155,9 @@ Assumptions to resolve:
   or require separate MIT notices as the roadmap currently says.
 
 Remediation:
-- Add the per-effect damage model inside `src/render.c`, then replace the
-  existing scene-rect shadow fallback with the real shadow pass and implement
-  corner/blur/animation passes against that wrapper.
+- Add idle-frame damage-skip coverage, then replace the existing scene-rect
+  shadow fallback with the real shadow pass and implement corner, blur, and
+  animation passes against the render wrapper.
 
 ## Phase 7 — Session & ecosystem polish
 

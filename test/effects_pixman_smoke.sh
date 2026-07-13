@@ -98,6 +98,10 @@ animation_runs=$(printf '%s\n' "$effects" | sed -n 's/.*"name":"animation","runs
 animation_dirty=$(printf '%s\n' "$effects" | sed -n 's/.*"name":"animation","runs":[0-9][0-9]*,"skips":[0-9][0-9]*,"dirty":\([0-9][0-9]*\).*/\1/p')
 opacity_invalidations=$(printf '%s\n' "$effects" | sed -n 's/.*"name":"opacity","runs":[0-9][0-9]*,"skips":[0-9][0-9]*,"dirty":[0-9][0-9]*,"clean":[0-9][0-9]*,"invalidations":\([0-9][0-9]*\).*/\1/p')
 animation_invalidations=$(printf '%s\n' "$effects" | sed -n 's/.*"name":"animation","runs":[0-9][0-9]*,"skips":[0-9][0-9]*,"dirty":[0-9][0-9]*,"clean":[0-9][0-9]*,"invalidations":\([0-9][0-9]*\).*/\1/p')
+corner_damage_runs=$(printf '%s\n' "$effects" | sed -n 's/.*"name":"corner"[^}]*"damage_runs":\([0-9][0-9]*\).*/\1/p')
+blur_damage_runs=$(printf '%s\n' "$effects" | sed -n 's/.*"name":"blur"[^}]*"damage_runs":\([0-9][0-9]*\).*/\1/p')
+shadow_damage_runs=$(printf '%s\n' "$effects" | sed -n 's/.*"name":"shadow".*"offset":{"x":[0-9-]*,"y":[0-9-]*},"damage_runs":\([0-9][0-9]*\).*/\1/p')
+animation_damage_runs=$(printf '%s\n' "$effects" | sed -n 's/.*"name":"animation"[^}]*"damage_runs":\([0-9][0-9]*\).*/\1/p')
 [ -n "$effect_frame_requests" ] && [ "$effect_frame_requests" -gt 0 ] ||
 	fail "effect frame requests should increase in Pixman smoke, got '$effects'"
 [ -n "$opacity_runs" ] && [ "$opacity_runs" -gt 0 ] ||
@@ -114,6 +118,14 @@ animation_invalidations=$(printf '%s\n' "$effects" | sed -n 's/.*"name":"animati
 	fail "opacity invalidations should increase in Pixman smoke, got '$effects'"
 [ -n "$animation_invalidations" ] && [ "$animation_invalidations" -gt 0 ] ||
 	fail "animation invalidations should increase in Pixman smoke, got '$effects'"
+[ -n "$corner_damage_runs" ] && [ "$corner_damage_runs" -gt 0 ] ||
+	fail "corner damage runs should increase in Pixman smoke, got '$effects'"
+[ -n "$blur_damage_runs" ] && [ "$blur_damage_runs" -gt 0 ] ||
+	fail "blur damage runs should increase in Pixman smoke, got '$effects'"
+[ -n "$shadow_damage_runs" ] && [ "$shadow_damage_runs" -gt 0 ] ||
+	fail "shadow damage runs should increase in Pixman smoke, got '$effects'"
+[ -n "$animation_damage_runs" ] && [ "$animation_damage_runs" -gt 0 ] ||
+	fail "animation damage runs should increase in Pixman smoke, got '$effects'"
 
 "$SHALEC_BIN" wm -q || fail "wm -q failed"
 

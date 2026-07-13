@@ -177,7 +177,9 @@ The `query --effects` rows report render/effect counters including
 applicable. The blur row also reports `excluded` for windows suppressed by
 `blur.exclude`. Effect rows include their relevant configured values such as
 opacity default/enabled state, corner radius, blur settings, shadow settings,
-and animation timings.
+and animation timings. Visual effect rows also report `damage_runs` and
+`damage_skips`, counted by intersecting that effect's output-local region
+with the current scene damage before the frame commit.
 
 ### `rule` — window rules
 

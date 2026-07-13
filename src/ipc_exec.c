@@ -770,7 +770,7 @@ static struct ipc_response exec_query(struct shale_server *server,
 		return resp_ok(ipc_json_stack(server));
 	}
 	if (cmd->effects) {
-		char *buf = calloc(1, 4096);
+		char *buf = calloc(1, 8192);
 		uint64_t avg_ns = server->render_scene_timer_samples > 0 ?
 			server->render_scene_total_duration_ns / server->render_scene_timer_samples : 0;
 		uint64_t avg_buffers = server->render_frames > 0 ?
@@ -841,7 +841,7 @@ static struct ipc_response exec_query(struct shale_server *server,
 		if (animation_workspace < 0) {
 			animation_workspace = 0;
 		}
-		snprintf(buf, 4096,
+		snprintf(buf, 8192,
 			"[{\"name\":\"scene\",\"renderer\":\"%s\",\"software\":%s,"
 			"\"frames\":%llu,\"commits\":%llu,\"failures\":%llu,"
 			"\"timer_samples\":%llu,\"last_render_ns\":%llu,\"avg_render_ns\":%llu,"
@@ -853,19 +853,23 @@ static struct ipc_response exec_query(struct shale_server *server,
 			"{\"name\":\"opacity\",\"runs\":%llu,\"skips\":%llu,\"dirty\":%llu,\"clean\":%llu,"
 			"\"invalidations\":%llu,\"enabled\":%s,\"default\":%.4f},"
 			"{\"name\":\"corner\",\"runs\":%llu,\"skips\":%llu,\"dirty\":%llu,\"clean\":%llu,"
-			"\"invalidations\":%llu,\"radius\":%d},"
+			"\"invalidations\":%llu,\"radius\":%d,"
+			"\"damage_runs\":%llu,\"damage_skips\":%llu},"
 			"{\"name\":\"blur\",\"runs\":%llu,\"skips\":%llu,\"excluded\":%llu,"
 			"\"dirty\":%llu,\"clean\":%llu,"
 			"\"invalidations\":%llu,"
-			"\"enabled\":%s,\"strength\":%d,\"exclude\":\"%s\"},"
+			"\"enabled\":%s,\"strength\":%d,\"exclude\":\"%s\","
+			"\"damage_runs\":%llu,\"damage_skips\":%llu},"
 			"{\"name\":\"shadow\",\"runs\":%llu,\"skips\":%llu,\"dirty\":%llu,\"clean\":%llu,"
 			"\"invalidations\":%llu,"
 			"\"enabled\":%s,\"visual\":\"rect\",\"radius\":%d,\"opacity\":%.4f,"
-			"\"offset\":{\"x\":%d,\"y\":%d}},"
+			"\"offset\":{\"x\":%d,\"y\":%d},"
+			"\"damage_runs\":%llu,\"damage_skips\":%llu},"
 			"{\"name\":\"animation\",\"runs\":%llu,\"skips\":%llu,\"dirty\":%llu,\"clean\":%llu,"
 			"\"invalidations\":%llu,"
 			"\"enabled\":%s,\"window_open\":%d,\"window_close\":%d,"
-			"\"move\":%d,\"resize\":%d,\"workspace\":%d}]",
+			"\"move\":%d,\"resize\":%d,\"workspace\":%d,"
+			"\"damage_runs\":%llu,\"damage_skips\":%llu}]",
 			rname,
 			strcmp(rname, "pixman") == 0 ? "true" : "false",
 			(unsigned long long)server->render_frames,
@@ -897,6 +901,8 @@ static struct ipc_response exec_query(struct shale_server *server,
 			(unsigned long long)server->render_corner_clean,
 			(unsigned long long)server->render_corner_invalidations,
 			corner_radius,
+			(unsigned long long)server->render_corner_damage_runs,
+			(unsigned long long)server->render_corner_damage_skips,
 			(unsigned long long)server->render_blur_runs,
 			(unsigned long long)server->render_blur_skips,
 			(unsigned long long)server->render_blur_excluded,
@@ -906,6 +912,8 @@ static struct ipc_response exec_query(struct shale_server *server,
 			blur_enabled ? "true" : "false",
 			blur_strength,
 			blur_exclude,
+			(unsigned long long)server->render_blur_damage_runs,
+			(unsigned long long)server->render_blur_damage_skips,
 			(unsigned long long)server->render_shadow_runs,
 			(unsigned long long)server->render_shadow_skips,
 			(unsigned long long)server->render_shadow_dirty,
@@ -916,6 +924,8 @@ static struct ipc_response exec_query(struct shale_server *server,
 			shadow_opacity,
 			shadow_offset_x,
 			shadow_offset_y,
+			(unsigned long long)server->render_shadow_damage_runs,
+			(unsigned long long)server->render_shadow_damage_skips,
 			(unsigned long long)server->render_animation_runs,
 			(unsigned long long)server->render_animation_skips,
 			(unsigned long long)server->render_animation_dirty,
@@ -928,7 +938,9 @@ static struct ipc_response exec_query(struct shale_server *server,
 			animation_window_close,
 			animation_move,
 			animation_resize,
-			animation_workspace);
+			animation_workspace,
+			(unsigned long long)server->render_animation_damage_runs,
+			(unsigned long long)server->render_animation_damage_skips);
 		free(blur_exclude);
 		return resp_ok(buf);
 	}
