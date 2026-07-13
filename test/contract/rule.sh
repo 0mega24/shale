@@ -238,6 +238,40 @@ if [ -x "${HEADLESS_CLIENT_BIN:-}" ]; then
 fi
 "$SHALEC_BIN" rule -r all || fail "rule -r all after effect metadata application failed"
 
+if [ -x "${HEADLESS_CLIENT_BIN:-}" ]; then
+	base_nodes=$(node_count)
+	SHALE_HEADLESS_APP_ID=LiveEffectProbe "$HEADLESS_CLIENT_BIN" >"$CLIENT_LOG" 2>&1 &
+	CLIENT_PID=$!
+	wait_for_mapped_client "$CLIENT_LOG"
+	wait_for_node_count $((base_nodes + 1))
+	out=$("$SHALEC_BIN" query -T -n focused)
+	case "$out" in
+		*'"effects":{"opacity":1.0000,"corner":0,"blur":false}'*'"app_id":"LiveEffectProbe"'*) ;;
+		*) fail "live effect probe should start with default effects, got '$out'" ;;
+	esac
+	before_effects=$("$SHALEC_BIN" query --effects)
+	"$SHALEC_BIN" rule -a LiveEffectProbe opacity=0.7 corner=5 blur=on ||
+		fail "rule -a LiveEffectProbe live effects failed"
+	out=$("$SHALEC_BIN" query -T -n focused)
+	case "$out" in
+		*'"effects":{"opacity":0.7000,"corner":5,"blur":true}'*'"app_id":"LiveEffectProbe"'*) ;;
+		*) fail "effect rule add should update already-mapped client metadata, got '$out'" ;;
+	esac
+	after_effects=$("$SHALEC_BIN" query --effects)
+	before_opacity_dirty=$(printf '%s\n' "$before_effects" | sed -n 's/.*"name":"opacity","runs":[0-9][0-9]*,"skips":[0-9][0-9]*,"dirty":\([0-9][0-9]*\).*/\1/p')
+	after_opacity_dirty=$(printf '%s\n' "$after_effects" | sed -n 's/.*"name":"opacity","runs":[0-9][0-9]*,"skips":[0-9][0-9]*,"dirty":\([0-9][0-9]*\).*/\1/p')
+	[ -n "$before_opacity_dirty" ] && [ -n "$after_opacity_dirty" ] && [ "$after_opacity_dirty" -gt "$before_opacity_dirty" ] ||
+		fail "live rule reapply should dirty opacity metadata; before='$before_effects' after='$after_effects'"
+	"$SHALEC_BIN" rule -r all || fail "rule -r all after live effect reapply failed"
+	out=$("$SHALEC_BIN" query -T -n focused)
+	case "$out" in
+		*'"effects":{"opacity":1.0000,"corner":0,"blur":false}'*'"app_id":"LiveEffectProbe"'*) ;;
+		*) fail "effect rule removal should restore already-mapped client defaults, got '$out'" ;;
+	esac
+	stop_rule_client
+	wait_for_node_count "$base_nodes"
+fi
+
 "$SHALEC_BIN" rule -a SquareProbe corner=0 || fail "rule -a SquareProbe corner=0 failed"
 if [ -x "${HEADLESS_CLIENT_BIN:-}" ]; then
 	"$SHALEC_BIN" config corner.radius 9 || fail "config corner.radius 9 before square rule failed"

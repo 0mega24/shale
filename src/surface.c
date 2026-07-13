@@ -242,8 +242,8 @@ static void apply_rule_center(struct shale_toplevel *toplevel,
 	shale_border_update(toplevel, false);
 }
 
-static void apply_rule_effects(struct shale_toplevel *toplevel) {
-	struct shale_node *n = toplevel->node;
+void shale_toplevel_apply_rule_effects(struct shale_toplevel *toplevel) {
+	struct shale_node *n = toplevel != NULL ? toplevel->node : NULL;
 	if (n == NULL) {
 		return;
 	}
@@ -272,6 +272,47 @@ static void apply_rule_effects(struct shale_toplevel *toplevel) {
 		n->blur = blur;
 	}
 	shale_effects_apply_toplevel(toplevel);
+}
+
+static void shale_node_reset_rule_effects(struct shale_node *n) {
+	n->opacity = 1.0;
+	n->opacity_override = false;
+	n->corner_radius = 0;
+	n->corner_radius_override = false;
+	n->blur = false;
+}
+
+static void reapply_rule_effects_leaf(struct shale_node *n, void *data) {
+	(void)data;
+	if (n->client != NULL) {
+		shale_node_reset_rule_effects(n);
+		shale_toplevel_apply_rule_effects(n->client);
+	}
+}
+
+static void reapply_rule_effects_toplevel(struct shale_toplevel *toplevel) {
+	struct shale_node *n = toplevel != NULL ? toplevel->node : NULL;
+	if (n == NULL) {
+		return;
+	}
+	shale_node_reset_rule_effects(n);
+	shale_toplevel_apply_rule_effects(toplevel);
+}
+
+void shale_rule_effects_reapply_all(struct shale_server *server) {
+	for (struct shale_monitor *m = server->mon_head; m != NULL; m = m->next) {
+		for (struct shale_desktop *d = m->desk_head; d != NULL; d = d->next) {
+			shale_tree_for_each_leaf(d->root, reapply_rule_effects_leaf, NULL);
+		}
+	}
+	struct shale_floating_entry *entry;
+	wl_list_for_each(entry, &server->floating.entries, link) {
+		reapply_rule_effects_toplevel(entry->toplevel);
+	}
+	struct shale_scratchpad_entry *scratch;
+	wl_list_for_each(scratch, &server->scratchpad.entries, link) {
+		reapply_rule_effects_toplevel(scratch->toplevel);
+	}
 }
 
 static struct shale_desktop *rule_desktop(struct shale_server *server, const char *value) {
@@ -372,7 +413,7 @@ void shale_toplevel_map(struct shale_toplevel *toplevel) {
 	apply_rule_flag(toplevel, "urgent", NODE_FLAG_URGENT);
 	apply_rule_flag(toplevel, "hidden", NODE_FLAG_HIDDEN);
 	apply_rule_border(toplevel);
-	apply_rule_effects(toplevel);
+	shale_toplevel_apply_rule_effects(toplevel);
 	struct shale_desktop *owner = shale_node_owning_desktop(toplevel->server, toplevel->node);
 	if (!allow_focus && follow && owner != NULL) {
 		shale_desktop_focus(toplevel->server, owner);

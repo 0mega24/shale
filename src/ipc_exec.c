@@ -793,10 +793,12 @@ static struct ipc_response exec_rule(struct shale_server *server,
 	switch (cmd->verb) {
 	case RULE_ADD:
 		shale_rule_add(server, cmd->pattern, cmd->options_raw);
+		shale_rule_effects_reapply_all(server);
 		return resp_ok(NULL);
 	case RULE_REMOVE:
 		if (strcmp(cmd->remove_arg, "all") == 0) {
 			shale_rule_remove_all(server);
+			shale_rule_effects_reapply_all(server);
 			return resp_ok(NULL);
 		} else {
 			char *end;
@@ -804,6 +806,7 @@ static struct ipc_response exec_rule(struct shale_server *server,
 			if (*end != '\0' || !shale_rule_remove(server, (uint32_t)idx)) {
 				return resp_err("no such rule '%s'", cmd->remove_arg);
 			}
+			shale_rule_effects_reapply_all(server);
 			return resp_ok(NULL);
 		}
 	case RULE_LIST: {

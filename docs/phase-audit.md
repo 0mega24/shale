@@ -1064,6 +1064,12 @@ Implemented:
   visited with the same value. This is not region damage tracking yet, but it
   gives the eventual custom render path a tested invalidation counter to
   replace with per-effect damaged-region accounting.
+- Effect rule changes are now live for already-managed windows. `rule -a` and
+  `rule -r` recompute only the Phase 6 effect metadata (`opacity=`,
+  `corner=`, `blur=`) for existing clients, leaving placement/state rule
+  behavior map-time only. Contract coverage maps a client before adding its
+  effect rule, verifies `query -T` updates without remapping, and verifies
+  removal restores configured/default effective values.
 - Phase 6 verification exposed an Xwayland startup-order bug: starting
   Xwayland before IPC setup could block ordinary headless startup before
   contracts could drive the compositor. Shale now exports `WAYLAND_DISPLAY`

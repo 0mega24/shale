@@ -490,6 +490,8 @@ double shale_node_effective_opacity(struct shale_server *server, struct shale_no
 int shale_node_effective_corner_radius(struct shale_server *server, struct shale_node *n);
 void shale_effects_apply_toplevel(struct shale_toplevel *toplevel);
 void shale_effects_apply_all(struct shale_server *server);
+void shale_toplevel_apply_rule_effects(struct shale_toplevel *toplevel);
+void shale_rule_effects_reapply_all(struct shale_server *server);
 
 /* input.c */
 void shale_input_init(struct shale_server *server);
