@@ -1096,6 +1096,14 @@ Implemented:
   Presel and queued empty-region feedback borders now use the same configured
   `corner.radius` edge shortening as real window borders, so rounded-corner
   sessions no longer draw square presel outlines.
+- Planned replacement for the current rounded-corner overlay: render each
+  managed window into an intermediate texture, apply the SDF mask to that
+  texture, then composite the masked texture in Shale's normal scene/stacking
+  order. This is the chosen Phase 6 architecture over custom wlroots scene
+  nodes or subsurface-only clipping because it gives correct layer/floating/
+  scratchpad ordering without relying on private wlroots scene internals, and
+  it removes the current full-output-damage and occlusion approximation once
+  implemented.
 - Floating windows now use `floating.width_ratio` and
   `floating.height_ratio` as live config keys for their initial floating
   rectangle, and floating outer geometry is clamped to the monitor. This fixes

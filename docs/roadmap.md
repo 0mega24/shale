@@ -190,7 +190,12 @@ Deliverables:
 - Per-effect damage tracking (a blur pass only runs when its region
   changed).
 - Blur: dual-kawase implementation.
-- Rounded corners: SDF fragment mask.
+- Rounded corners: render each managed window into an intermediate texture,
+  apply the SDF mask there, then composite that texture in scene/stacking
+  order. This replaces the temporary post-scene overlay path; rounded
+  cutouts must reveal the actual lower scene content and respect floating,
+  scratchpad, layer, and presel ordering without full-rectangle clipping
+  hacks.
 - Drop shadow: separable gaussian silhouette pass.
 - Fade animations on map/unmap.
 - Move/resize animations with easing curves.
