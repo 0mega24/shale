@@ -1,4 +1,5 @@
 #include <stdlib.h>
+#include <stdio.h>
 #include <string.h>
 #include <wlr/types/wlr_scene.h>
 
@@ -834,6 +835,30 @@ bool shale_node_effective_blur(struct shale_server *server, struct shale_node *n
 		return false;
 	}
 	return n->blur;
+}
+
+struct shale_shadow_effect shale_node_effective_shadow(struct shale_server *server,
+		struct shale_node *n) {
+	struct shale_shadow_effect shadow = {0};
+	if (server == NULL || n == NULL) {
+		return shadow;
+	}
+	struct shale_desktop *d = config_desktop_for_node(server, n);
+	if (!shale_config_get_bool_for_desktop(server, d, "shadow.enabled", false)) {
+		return shadow;
+	}
+	shadow.radius = shale_config_get_int_for_desktop(server, d, "shadow.radius", 0);
+	if (shadow.radius < 0) {
+		shadow.radius = 0;
+	}
+	shadow.opacity = clamp_opacity(
+		shale_config_get_double_for_desktop(server, d, "shadow.opacity", 0.0));
+	const char *offset = shale_config_get_for_desktop(server, d, "shadow.offset");
+	if (offset != NULL) {
+		sscanf(offset, "%d,%d", &shadow.offset_x, &shadow.offset_y);
+	}
+	shadow.enabled = shadow.radius > 0 && shadow.opacity > 0.0;
+	return shadow;
 }
 
 void shale_apply_layout(struct shale_server *server, struct shale_node *n, struct wlr_box rect) {

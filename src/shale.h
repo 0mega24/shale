@@ -36,6 +36,14 @@ enum shale_pointer_action {
 	POINTER_ACTION_RESIZE_CORNER,
 };
 
+struct shale_shadow_effect {
+	bool enabled;
+	int radius;
+	double opacity;
+	int offset_x;
+	int offset_y;
+};
+
 enum shale_split_type {
 	TYPE_HORIZONTAL,
 	TYPE_VERTICAL,
@@ -121,6 +129,7 @@ struct shale_node {
 	double applied_opacity;
 	int applied_corner_radius;
 	bool applied_blur;
+	struct shale_shadow_effect applied_shadow;
 	bool blur;
 	/* tiled geometry remembered while floating/fullscreen, and vice versa */
 	struct wlr_box saved_geometry;
@@ -352,6 +361,10 @@ struct shale_server {
 	uint64_t render_blur_skips;
 	uint64_t render_blur_dirty;
 	uint64_t render_blur_clean;
+	uint64_t render_shadow_runs;
+	uint64_t render_shadow_skips;
+	uint64_t render_shadow_dirty;
+	uint64_t render_shadow_clean;
 
 	struct wlr_cursor *cursor;
 	struct wlr_xcursor_manager *cursor_mgr;
@@ -494,6 +507,8 @@ void shale_toplevel_map(struct shale_toplevel *toplevel);
 double shale_node_effective_opacity(struct shale_server *server, struct shale_node *n);
 int shale_node_effective_corner_radius(struct shale_server *server, struct shale_node *n);
 bool shale_node_effective_blur(struct shale_server *server, struct shale_node *n);
+struct shale_shadow_effect shale_node_effective_shadow(struct shale_server *server,
+	struct shale_node *n);
 void shale_effects_apply_toplevel(struct shale_toplevel *toplevel);
 void shale_effects_apply_all(struct shale_server *server);
 void shale_toplevel_apply_rule_effects(struct shale_toplevel *toplevel);

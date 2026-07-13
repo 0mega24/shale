@@ -38,6 +38,27 @@ static const char *renderer_name(struct wlr_renderer *renderer) {
 	return "unknown";
 }
 
+static char *json_escape_string(const char *s) {
+	size_t cap = 64;
+	size_t len = 0;
+	char *out = calloc(1, cap);
+	if (s == NULL) {
+		return out;
+	}
+	for (; *s != '\0'; s++) {
+		if (len + 3 >= cap) {
+			cap *= 2;
+			out = realloc(out, cap);
+		}
+		if (*s == '"' || *s == '\\') {
+			out[len++] = '\\';
+		}
+		out[len++] = *s;
+		out[len] = '\0';
+	}
+	return out;
+}
+
 static const char *node_flag_name(unsigned int bit) {
 	switch (bit) {
 	case NODE_FLAG_HIDDEN: return "hidden";
@@ -751,20 +772,52 @@ static struct ipc_response exec_query(struct shale_server *server,
 		return resp_ok(ipc_json_stack(server));
 	}
 	if (cmd->effects) {
-		char *buf = calloc(1, 768);
+		char *buf = calloc(1, 1536);
 		uint64_t avg_ns = server->render_scene_timer_samples > 0 ?
 			server->render_scene_total_duration_ns / server->render_scene_timer_samples : 0;
 		uint64_t avg_buffers = server->render_frames > 0 ?
 			server->render_scene_total_buffers / server->render_frames : 0;
 		const char *rname = renderer_name(server->renderer);
-		snprintf(buf, 768,
+		struct shale_desktop *d = shale_focused_desktop(server);
+		bool blur_enabled = shale_config_get_bool_for_desktop(server, d, "blur.enabled", false);
+		int blur_strength = shale_config_get_int_for_desktop(server, d, "blur.strength", 0);
+		if (blur_strength < 0) {
+			blur_strength = 0;
+		}
+		char *blur_exclude = json_escape_string(
+			shale_config_get_for_desktop(server, d, "blur.exclude"));
+		bool shadow_enabled = shale_config_get_bool_for_desktop(server, d, "shadow.enabled", false);
+		int shadow_radius = shale_config_get_int_for_desktop(server, d, "shadow.radius", 0);
+		if (shadow_radius < 0) {
+			shadow_radius = 0;
+		}
+		double shadow_opacity = shale_config_get_double_for_desktop(server, d, "shadow.opacity", 0.0);
+		if (shadow_opacity < 0.0) {
+			shadow_opacity = 0.0;
+		}
+		if (shadow_opacity > 1.0) {
+			shadow_opacity = 1.0;
+		}
+		int shadow_offset_x = 0;
+		int shadow_offset_y = 0;
+		const char *shadow_offset = shale_config_get_for_desktop(server, d, "shadow.offset");
+		if (shadow_offset != NULL) {
+			sscanf(shadow_offset, "%d,%d", &shadow_offset_x, &shadow_offset_y);
+		}
+		snprintf(buf, 1536,
 			"[{\"name\":\"scene\",\"renderer\":\"%s\",\"software\":%s,"
 			"\"frames\":%llu,\"commits\":%llu,\"failures\":%llu,"
 			"\"timer_samples\":%llu,\"last_render_ns\":%llu,\"avg_render_ns\":%llu,"
 			"\"last_buffers\":%llu,\"avg_buffers\":%llu,\"max_buffers\":%llu},"
 			"{\"name\":\"opacity\",\"runs\":%llu,\"skips\":%llu,\"dirty\":%llu,\"clean\":%llu},"
 			"{\"name\":\"corner\",\"runs\":%llu,\"skips\":%llu,\"dirty\":%llu,\"clean\":%llu},"
-			"{\"name\":\"blur\",\"runs\":%llu,\"skips\":%llu,\"dirty\":%llu,\"clean\":%llu}]",
+			"{\"name\":\"blur\",\"runs\":%llu,\"skips\":%llu,\"dirty\":%llu,\"clean\":%llu,"
+			"\"enabled\":%s,\"strength\":%d,\"exclude\":\"%s\"},"
+			"{\"name\":\"shadow\",\"runs\":%llu,\"skips\":%llu,\"dirty\":%llu,\"clean\":%llu,"
+			"\"enabled\":%s,\"radius\":%d,\"opacity\":%.4f,"
+			"\"offset\":{\"x\":%d,\"y\":%d}},"
+			"{\"name\":\"animation\",\"window_open\":%d,\"window_close\":%d,"
+			"\"move\":%d,\"resize\":%d,\"workspace\":%d}]",
 			rname,
 			strcmp(rname, "pixman") == 0 ? "true" : "false",
 			(unsigned long long)server->render_frames,
@@ -787,7 +840,25 @@ static struct ipc_response exec_query(struct shale_server *server,
 			(unsigned long long)server->render_blur_runs,
 			(unsigned long long)server->render_blur_skips,
 			(unsigned long long)server->render_blur_dirty,
-			(unsigned long long)server->render_blur_clean);
+			(unsigned long long)server->render_blur_clean,
+			blur_enabled ? "true" : "false",
+			blur_strength,
+			blur_exclude,
+			(unsigned long long)server->render_shadow_runs,
+			(unsigned long long)server->render_shadow_skips,
+			(unsigned long long)server->render_shadow_dirty,
+			(unsigned long long)server->render_shadow_clean,
+			shadow_enabled && shadow_radius > 0 && shadow_opacity > 0.0 ? "true" : "false",
+			shadow_radius,
+			shadow_opacity,
+			shadow_offset_x,
+			shadow_offset_y,
+			shale_config_get_int_for_desktop(server, d, "animation.window_open", 0),
+			shale_config_get_int_for_desktop(server, d, "animation.window_close", 0),
+			shale_config_get_int_for_desktop(server, d, "animation.move", 0),
+			shale_config_get_int_for_desktop(server, d, "animation.resize", 0),
+			shale_config_get_int_for_desktop(server, d, "animation.workspace", 0));
+		free(blur_exclude);
 		return resp_ok(buf);
 	}
 	return resp_err("query requires at least one output flag");

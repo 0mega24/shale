@@ -1075,6 +1075,14 @@ Implemented:
   `query -T` reports the effective blur state, and `query --effects` exposes
   blur run/skip and dirty/clean counters. This is still metadata only; the
   dual-kawase visual pass remains missing.
+- The remaining Phase 6 effect metadata knobs are now surfaced together.
+  `query --effects` reports configured blur strength/exclusions, effective
+  shadow state (`shadow.enabled`, radius, opacity, and offset) with
+  run/skip plus dirty/clean counters, and animation timing config for
+  window open/close, move, resize, and workspace transitions. Contract
+  coverage exercises all effect config keys and verifies shadow dirty
+  accounting with a mapped client. Visual shadow and animation passes remain
+  missing.
 - Phase 6 verification exposed an Xwayland startup-order bug: starting
   Xwayland before IPC setup could block ordinary headless startup before
   contracts could drive the compositor. Shale now exports `WAYLAND_DISPLAY`

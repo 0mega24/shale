@@ -89,6 +89,50 @@ out=$("$SHALEC_BIN" config blur.enabled)
 out=$("$SHALEC_BIN" config blur.enabled)
 [ "$out" = "true" ] || fail "config blur.enabled after set expected 'true', got '$out'"
 "$SHALEC_BIN" config blur.enabled false || fail "config blur.enabled restore failed"
+out=$("$SHALEC_BIN" config blur.strength)
+[ "$out" = "0" ] || fail "config blur.strength default expected '0', got '$out'"
+"$SHALEC_BIN" config blur.strength 7 || fail "config blur.strength 7 failed"
+out=$("$SHALEC_BIN" config blur.strength)
+[ "$out" = "7" ] || fail "config blur.strength after set expected '7', got '$out'"
+"$SHALEC_BIN" config blur.strength 0 || fail "config blur.strength restore failed"
+out=$("$SHALEC_BIN" config blur.exclude)
+[ "$out" = "" ] || fail "config blur.exclude default expected empty, got '$out'"
+"$SHALEC_BIN" config blur.exclude "app_id=NoBlur" || fail "config blur.exclude set failed"
+out=$("$SHALEC_BIN" config blur.exclude)
+[ "$out" = "app_id=NoBlur" ] || fail "config blur.exclude after set expected 'app_id=NoBlur', got '$out'"
+"$SHALEC_BIN" config blur.exclude "" || fail "config blur.exclude restore failed"
+out=$("$SHALEC_BIN" config shadow.enabled)
+[ "$out" = "false" ] || fail "config shadow.enabled default expected 'false', got '$out'"
+"$SHALEC_BIN" config shadow.enabled true || fail "config shadow.enabled true failed"
+out=$("$SHALEC_BIN" config shadow.enabled)
+[ "$out" = "true" ] || fail "config shadow.enabled after set expected 'true', got '$out'"
+"$SHALEC_BIN" config shadow.enabled false || fail "config shadow.enabled restore failed"
+out=$("$SHALEC_BIN" config shadow.radius)
+[ "$out" = "0" ] || fail "config shadow.radius default expected '0', got '$out'"
+"$SHALEC_BIN" config shadow.radius 12 || fail "config shadow.radius 12 failed"
+out=$("$SHALEC_BIN" config shadow.radius)
+[ "$out" = "12" ] || fail "config shadow.radius after set expected '12', got '$out'"
+"$SHALEC_BIN" config shadow.radius 0 || fail "config shadow.radius restore failed"
+out=$("$SHALEC_BIN" config shadow.opacity)
+[ "$out" = "0" ] || fail "config shadow.opacity default expected '0', got '$out'"
+"$SHALEC_BIN" config shadow.opacity 0.45 || fail "config shadow.opacity 0.45 failed"
+out=$("$SHALEC_BIN" config shadow.opacity)
+[ "$out" = "0.45" ] || fail "config shadow.opacity after set expected '0.45', got '$out'"
+"$SHALEC_BIN" config shadow.opacity 0 || fail "config shadow.opacity restore failed"
+out=$("$SHALEC_BIN" config shadow.offset)
+[ "$out" = "0,0" ] || fail "config shadow.offset default expected '0,0', got '$out'"
+"$SHALEC_BIN" config shadow.offset "4,6" || fail "config shadow.offset 4,6 failed"
+out=$("$SHALEC_BIN" config shadow.offset)
+[ "$out" = "4,6" ] || fail "config shadow.offset after set expected '4,6', got '$out'"
+"$SHALEC_BIN" config shadow.offset "0,0" || fail "config shadow.offset restore failed"
+for key in animation.window_open animation.window_close animation.move animation.resize animation.workspace; do
+	out=$("$SHALEC_BIN" config "$key")
+	[ "$out" = "0" ] || fail "config $key default expected '0', got '$out'"
+	"$SHALEC_BIN" config "$key" 125 || fail "config $key 125 failed"
+	out=$("$SHALEC_BIN" config "$key")
+	[ "$out" = "125" ] || fail "config $key after set expected '125', got '$out'"
+	"$SHALEC_BIN" config "$key" 0 || fail "config $key restore failed"
+done
 
 out=$("$SHALEC_BIN" config -m focused border_width)
 [ "$out" = "7" ] || fail "config -m focused border_width expected inherited '7', got '$out'"

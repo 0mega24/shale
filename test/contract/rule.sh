@@ -189,7 +189,12 @@ fi
 if [ -x "${HEADLESS_CLIENT_BIN:-}" ]; then
 	"$SHALEC_BIN" config opacity.default 0.6 || fail "config opacity.default 0.6 failed"
 	"$SHALEC_BIN" config corner.radius 9 || fail "config corner.radius 9 failed"
+	"$SHALEC_BIN" config shadow.enabled true || fail "config shadow.enabled true failed"
+	"$SHALEC_BIN" config shadow.radius 10 || fail "config shadow.radius 10 failed"
+	"$SHALEC_BIN" config shadow.opacity 0.4 || fail "config shadow.opacity 0.4 failed"
+	"$SHALEC_BIN" config shadow.offset "3,5" || fail "config shadow.offset 3,5 failed"
 	base_nodes=$(node_count)
+	before_effects=$("$SHALEC_BIN" query --effects)
 	SHALE_HEADLESS_APP_ID=DefaultOpacityProbe "$HEADLESS_CLIENT_BIN" >"$CLIENT_LOG" 2>&1 &
 	CLIENT_PID=$!
 	wait_for_mapped_client "$CLIENT_LOG"
@@ -199,10 +204,19 @@ if [ -x "${HEADLESS_CLIENT_BIN:-}" ]; then
 		*'"effects":{"opacity":0.6000,"corner":9,'*'"app_id":"DefaultOpacityProbe"'*) ;;
 		*) fail "opacity.default/corner.radius should set effective effects for clients without rule overrides, got '$out'" ;;
 	esac
+	after_effects=$("$SHALEC_BIN" query --effects)
+	before_shadow_dirty=$(printf '%s\n' "$before_effects" | sed -n 's/.*"name":"shadow","runs":[0-9][0-9]*,"skips":[0-9][0-9]*,"dirty":\([0-9][0-9]*\).*/\1/p')
+	after_shadow_dirty=$(printf '%s\n' "$after_effects" | sed -n 's/.*"name":"shadow","runs":[0-9][0-9]*,"skips":[0-9][0-9]*,"dirty":\([0-9][0-9]*\).*/\1/p')
+	[ -n "$before_shadow_dirty" ] && [ -n "$after_shadow_dirty" ] && [ "$after_shadow_dirty" -gt "$before_shadow_dirty" ] ||
+		fail "shadow dirty counter should increase for mapped shadow-enabled client; before='$before_effects' after='$after_effects'"
 	stop_rule_client
 	wait_for_node_count "$base_nodes"
 	"$SHALEC_BIN" config opacity.default 1.0 || fail "config opacity.default restore failed"
 	"$SHALEC_BIN" config corner.radius 0 || fail "config corner.radius restore failed"
+	"$SHALEC_BIN" config shadow.enabled false || fail "config shadow.enabled restore failed"
+	"$SHALEC_BIN" config shadow.radius 0 || fail "config shadow.radius restore failed"
+	"$SHALEC_BIN" config shadow.opacity 0 || fail "config shadow.opacity restore failed"
+	"$SHALEC_BIN" config shadow.offset "0,0" || fail "config shadow.offset restore failed"
 fi
 
 "$SHALEC_BIN" rule -a EffectProbe opacity=0.8 corner=6 blur=on || fail "rule -a EffectProbe effects failed"
