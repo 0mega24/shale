@@ -251,6 +251,14 @@ Phase 4 real TTY daily-drive findings:
   `server->focused_toplevel`; both now use the seat's focused surface first,
   falling back to `server->focused_toplevel` only when no focused surface is
   available.
+- 2026-07-13 Phase 6 SDF overlay stacking smoke:
+  **implementation bug, user-reported; contained fallback passed**. The GLES
+  SDF overlay drew after the wlroots scene, so a background window's rounded
+  border/mask could appear on top of a floating window. The SDF draw list now
+  follows scene stacking order and clips each lower draw against higher window
+  boxes before drawing. `meson test -C build` and the contained headless
+  Pixman compositor smoke both pass, but visual GLES confirmation remains
+  blocked here by the no-DRM-FD GLES limitation documented above.
 - 2026-07-13 Phase 6 floating border screenshot smoke:
   **implementation bug, contained reproduction**. A nested Xephyr/Pixman
   session mapped a tiled `TileProbe`, mapped `FloatProbe` as floating, moved

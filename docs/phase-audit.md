@@ -1076,8 +1076,11 @@ Implemented:
   default. Because this is still an overlay rather than a true pre-composite
   window mask, it now damages the whole output while SDF corners are present
   or were present on the previous frame so stale corner pixels are cleaned up
-  when windows close; transparent cutouts over layered windows still require
-  replacing the overlay with a masked per-window render path.
+  when windows close. The overlay draw list now follows scene stacking order
+  and clips lower SDF quads against higher window boxes, fixing the reported
+  case where a tiled background window's rounded border appeared above a
+  floating window; transparent cutouts over non-window scene content still
+  require replacing the overlay with a masked per-window render path.
 - Floating windows now use `floating.width_ratio` and
   `floating.height_ratio` as live config keys for their initial floating
   rectangle, and floating outer geometry is clamped to the monitor. This fixes

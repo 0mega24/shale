@@ -27,15 +27,23 @@ struct effect_regions {
 
 struct corner_draw {
 	struct wlr_box box;
+	pixman_region32_t visible;
 	float mask_color[4];
 	float border_color[4];
+	size_t stack_index;
 	int radius;
 	int border_width;
 };
 
+struct stack_box {
+	struct wlr_box box;
+};
+
 struct corner_draws {
 	struct corner_draw items[128];
+	struct stack_box stack[128];
 	size_t len;
+	size_t stack_len;
 	struct wlr_box output_box;
 };
 
@@ -83,15 +91,79 @@ static void premultiply(float color[4]) {
 	color[2] *= color[3];
 }
 
+static bool output_local_box(struct wlr_box box, struct corner_draws *draws,
+		struct wlr_box *local) {
+	int x1 = box.x - draws->output_box.x;
+	int y1 = box.y - draws->output_box.y;
+	int x2 = x1 + box.width;
+	int y2 = y1 + box.height;
+	if (x1 < 0) {
+		x1 = 0;
+	}
+	if (y1 < 0) {
+		y1 = 0;
+	}
+	if (x2 > draws->output_box.width) {
+		x2 = draws->output_box.width;
+	}
+	if (y2 > draws->output_box.height) {
+		y2 = draws->output_box.height;
+	}
+	if (x2 <= x1 || y2 <= y1) {
+		return false;
+	}
+	*local = (struct wlr_box){
+		.x = x1,
+		.y = y1,
+		.width = x2 - x1,
+		.height = y2 - y1,
+	};
+	return true;
+}
+
+static bool corner_toplevel_visible_on_output(struct shale_toplevel *toplevel,
+		struct corner_draws *draws) {
+	if (toplevel == NULL || toplevel->node == NULL ||
+			toplevel->scene_tree == NULL || !toplevel->scene_tree->node.enabled) {
+		return false;
+	}
+	struct shale_node *n = toplevel->node;
+	if ((n->flags & NODE_FLAG_HIDDEN) != 0 ||
+			n->rectangle.width <= 0 || n->rectangle.height <= 0) {
+		return false;
+	}
+	struct wlr_box box = n->rectangle;
+	return box.x < draws->output_box.x + draws->output_box.width &&
+		box.x + box.width > draws->output_box.x &&
+		box.y < draws->output_box.y + draws->output_box.height &&
+		box.y + box.height > draws->output_box.y;
+}
+
+static bool add_stack_box(struct shale_toplevel *toplevel,
+		struct corner_draws *draws, size_t *stack_index) {
+	if (!corner_toplevel_visible_on_output(toplevel, draws) ||
+			draws->stack_len >= sizeof(draws->stack) / sizeof(draws->stack[0])) {
+		return false;
+	}
+	struct wlr_box box = toplevel->node->rectangle;
+	struct wlr_box local;
+	if (!output_local_box(box, draws, &local)) {
+		return false;
+	}
+	*stack_index = draws->stack_len;
+	draws->stack[draws->stack_len++].box = local;
+	return true;
+}
+
 static void add_corner_draw(struct shale_server *server,
 		struct shale_toplevel *toplevel, struct corner_draws *draws) {
+	size_t stack_index = 0;
 	if (draws->len >= sizeof(draws->items) / sizeof(draws->items[0]) ||
-			toplevel == NULL || toplevel->node == NULL ||
-			toplevel->scene_tree == NULL || !toplevel->scene_tree->node.enabled) {
+			!add_stack_box(toplevel, draws, &stack_index)) {
 		return;
 	}
 	struct shale_node *n = toplevel->node;
-	if (n->state == NODE_FULLSCREEN || (n->flags & NODE_FLAG_HIDDEN) != 0) {
+	if (n->state == NODE_FULLSCREEN) {
 		return;
 	}
 	int radius = clamp_corner_radius(n, shale_node_effective_corner_radius(server, n));
@@ -99,20 +171,16 @@ static void add_corner_draw(struct shale_server *server,
 		return;
 	}
 	struct wlr_box box = n->rectangle;
-	if (box.x >= draws->output_box.x + draws->output_box.width ||
-			box.x + box.width <= draws->output_box.x ||
-			box.y >= draws->output_box.y + draws->output_box.height ||
-			box.y + box.height <= draws->output_box.y) {
+	struct wlr_box local;
+	if (!output_local_box(box, draws, &local)) {
 		return;
 	}
 	struct shale_desktop *d = shale_node_owning_desktop(server, n);
 	struct corner_draw *draw = &draws->items[draws->len++];
-	draw->box = (struct wlr_box){
-		.x = box.x - draws->output_box.x,
-		.y = box.y - draws->output_box.y,
-		.width = box.width,
-		.height = box.height,
-	};
+	draw->box = local;
+	pixman_region32_init_rect(&draw->visible,
+		draw->box.x, draw->box.y, draw->box.width, draw->box.height);
+	draw->stack_index = stack_index;
 	draw->radius = radius;
 	shale_config_get_color_for_desktop(server, d, "corner.mask_color", draw->mask_color);
 	premultiply(draw->mask_color);
@@ -131,16 +199,58 @@ static void add_corner_draw(struct shale_server *server,
 }
 
 static void collect_corner_draw_nodes(struct shale_server *server,
-		struct shale_node *n, struct corner_draws *draws) {
+		struct shale_node *n, struct corner_draws *draws, enum shale_layer layer) {
 	if (n == NULL) {
 		return;
 	}
 	if (shale_is_leaf(n)) {
-		add_corner_draw(server, n->client, draws);
+		if (n->layer == layer && n->state != NODE_FLOATING) {
+			add_corner_draw(server, n->client, draws);
+		}
 		return;
 	}
-	collect_corner_draw_nodes(server, n->first_child, draws);
-	collect_corner_draw_nodes(server, n->second_child, draws);
+	collect_corner_draw_nodes(server, n->first_child, draws, layer);
+	collect_corner_draw_nodes(server, n->second_child, draws, layer);
+}
+
+static void collect_corner_draw_tiled(struct shale_server *server,
+		struct corner_draws *draws, enum shale_layer layer) {
+	for (struct shale_monitor *m = server->mon_head; m != NULL; m = m->next) {
+		struct shale_desktop *d = m->desk;
+		if (d != NULL) {
+			collect_corner_draw_nodes(server, d->root, draws, layer);
+		}
+	}
+}
+
+static void collect_corner_draw_floating(struct shale_server *server,
+		struct corner_draws *draws, enum shale_layer layer) {
+	struct shale_floating_entry *entry;
+	wl_list_for_each(entry, &server->floating.entries, link) {
+		struct shale_toplevel *toplevel = entry->toplevel;
+		if (toplevel->node != NULL && toplevel->node->layer == layer) {
+			add_corner_draw(server, toplevel, draws);
+		}
+	}
+}
+
+static void clip_corner_draws(struct corner_draws *draws) {
+	pixman_region32_t occluded;
+	pixman_region32_init(&occluded);
+	for (size_t i = draws->stack_len; i > 0; i--) {
+		size_t stack_index = i - 1;
+		for (size_t j = 0; j < draws->len; j++) {
+			struct corner_draw *draw = &draws->items[j];
+			if (draw->stack_index == stack_index) {
+				pixman_region32_subtract(&draw->visible,
+					&draw->visible, &occluded);
+			}
+		}
+		struct wlr_box box = draws->stack[stack_index].box;
+		pixman_region32_union_rect(&occluded, &occluded,
+			box.x, box.y, box.width, box.height);
+	}
+	pixman_region32_fini(&occluded);
 }
 
 static void collect_corner_draws(struct shale_server *server,
@@ -149,20 +259,26 @@ static void collect_corner_draws(struct shale_server *server,
 		output->monitor->rectangle :
 		(struct wlr_box){0, 0, output->wlr_output->width, output->wlr_output->height};
 	draws->len = 0;
-
-	for (struct shale_monitor *m = server->mon_head; m != NULL; m = m->next) {
-		for (struct shale_desktop *d = m->desk_head; d != NULL; d = d->next) {
-			collect_corner_draw_nodes(server, d->root, draws);
-		}
-	}
-	struct shale_floating_entry *entry;
-	wl_list_for_each(entry, &server->floating.entries, link) {
-		add_corner_draw(server, entry->toplevel, draws);
-	}
+	draws->stack_len = 0;
+	collect_corner_draw_tiled(server, draws, LAYER_BELOW);
+	collect_corner_draw_tiled(server, draws, LAYER_NORMAL);
+	collect_corner_draw_tiled(server, draws, LAYER_ABOVE);
+	collect_corner_draw_floating(server, draws, LAYER_BELOW);
+	collect_corner_draw_floating(server, draws, LAYER_NORMAL);
+	collect_corner_draw_floating(server, draws, LAYER_ABOVE);
 	struct shale_scratchpad_entry *scratch;
 	wl_list_for_each(scratch, &server->scratchpad.entries, link) {
 		add_corner_draw(server, scratch->toplevel, draws);
 	}
+	clip_corner_draws(draws);
+}
+
+static void finish_corner_draws(struct corner_draws *draws) {
+	for (size_t i = 0; i < draws->len; i++) {
+		pixman_region32_fini(&draws->items[i].visible);
+	}
+	draws->len = 0;
+	draws->stack_len = 0;
 }
 
 static GLuint compile_shader(GLenum type, const char *source) {
@@ -274,9 +390,13 @@ static bool render_corner_sdf(struct shale_server *server,
 		glUniform2f(corner_output_size_uniform,
 			(float)output->wlr_output->width, (float)output->wlr_output->height);
 		glEnableVertexAttribArray(corner_pos_attr);
+		glEnable(GL_SCISSOR_TEST);
 
 		for (size_t i = 0; i < draws->len; i++) {
 			struct corner_draw *draw = &draws->items[i];
+			if (!pixman_region32_not_empty(&draw->visible)) {
+				continue;
+			}
 			float x1 = (float)draw->box.x;
 			float y1 = (float)draw->box.y;
 			float x2 = (float)(draw->box.x + draw->box.width);
@@ -292,9 +412,18 @@ static bool render_corner_sdf(struct shale_server *server,
 			glUniform1f(corner_border_width_uniform, (float)draw->border_width);
 			glUniform4fv(corner_mask_color_uniform, 1, draw->mask_color);
 			glUniform4fv(corner_border_color_uniform, 1, draw->border_color);
-			glDrawArrays(GL_TRIANGLES, 0, 6);
+			int rect_count = 0;
+			pixman_box32_t *rects =
+				pixman_region32_rectangles(&draw->visible, &rect_count);
+			for (int j = 0; j < rect_count; j++) {
+				glScissor(rects[j].x1, rects[j].y1,
+					rects[j].x2 - rects[j].x1,
+					rects[j].y2 - rects[j].y1);
+				glDrawArrays(GL_TRIANGLES, 0, 6);
+			}
 		}
 
+		glDisable(GL_SCISSOR_TEST);
 		glDisableVertexAttribArray(corner_pos_attr);
 		glUseProgram(0);
 	}
@@ -520,6 +649,7 @@ void shale_render_output_frame(struct shale_output *output) {
 	} else {
 		server->render_scene_commit_failures++;
 	}
+	finish_corner_draws(&corner_draws);
 
 	if (server->render_timer != NULL) {
 		int64_t duration = wlr_scene_timer_get_duration_ns(&timer);
