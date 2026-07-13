@@ -237,6 +237,13 @@ Phase 4 real TTY daily-drive findings:
   installed, but against the nested Shale socket it failed with
   `compositor doesn't support the screen capture protocol`; this is expected
   until Shale implements `wlr-screencopy-v1`.
+- 2026-07-13 Phase 6 real-session TTY corner smoke:
+  **implementation bug, user-reported**. The daily TTY startup configured
+  `corner.radius=16`, so straight border strips stopped before the corner
+  area, but it did not enable the gated GLES SDF pass. Real-session windows
+  therefore had missing square corner regions instead of rounded corners.
+  `test/phase4_daily_startup.sh` now sets `corner.sdf.enabled=true` for this
+  manual smoke so the DRM/GLES path actually exercises the shader.
 - Held hotkey actions did not repeat. Classified as an implementation bug:
   binding replay now has config-driven repeat delay/interval and unit
   coverage in `test/test_bindings.c`.

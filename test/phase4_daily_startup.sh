@@ -24,11 +24,14 @@ run() {
 
 wait_for_ipc
 
-run config border_width 2
+run config border_width 10
 run config focused_border_color "#808080"
 run config normal_border_color "#505050"
 run config presel_feedback_color "#808080"
-run config window_gap 4
+run config window_gap 10
+run config corner.radius 16
+run config corner.sdf.enabled true
+run config corner.mask_color "#000000"
 run config split_ratio 0.5
 run config borderless_monocle true
 run config gapless_monocle true
