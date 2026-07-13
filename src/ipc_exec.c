@@ -4,6 +4,8 @@
 #include <stdlib.h>
 #include <string.h>
 #include <unistd.h>
+#include <wlr/render/gles2.h>
+#include <wlr/render/pixman.h>
 #include <wlr/types/wlr_output.h>
 #include <wlr/types/wlr_output_layout.h>
 #include <wlr/util/log.h>
@@ -21,6 +23,19 @@ static struct ipc_response resp_err(const char *fmt, ...) {
 	vsnprintf(buf, 256, fmt, ap);
 	va_end(ap);
 	return (struct ipc_response){IPC_EXEC_ERROR, buf};
+}
+
+static const char *renderer_name(struct wlr_renderer *renderer) {
+	if (renderer == NULL) {
+		return "none";
+	}
+	if (wlr_renderer_is_pixman(renderer)) {
+		return "pixman";
+	}
+	if (wlr_renderer_is_gles2(renderer)) {
+		return "gles2";
+	}
+	return "unknown";
 }
 
 static const char *node_flag_name(unsigned int bit) {
@@ -736,20 +751,30 @@ static struct ipc_response exec_query(struct shale_server *server,
 		return resp_ok(ipc_json_stack(server));
 	}
 	if (cmd->effects) {
-		char *buf = calloc(1, 384);
+		char *buf = calloc(1, 512);
 		uint64_t avg_ns = server->render_scene_timer_samples > 0 ?
 			server->render_scene_total_duration_ns / server->render_scene_timer_samples : 0;
-		snprintf(buf, 384,
-			"[{\"name\":\"scene\",\"frames\":%llu,\"commits\":%llu,\"failures\":%llu,"
-			"\"timer_samples\":%llu,\"last_render_ns\":%llu,\"avg_render_ns\":%llu},"
+		uint64_t avg_buffers = server->render_frames > 0 ?
+			server->render_scene_total_buffers / server->render_frames : 0;
+		const char *rname = renderer_name(server->renderer);
+		snprintf(buf, 512,
+			"[{\"name\":\"scene\",\"renderer\":\"%s\",\"software\":%s,"
+			"\"frames\":%llu,\"commits\":%llu,\"failures\":%llu,"
+			"\"timer_samples\":%llu,\"last_render_ns\":%llu,\"avg_render_ns\":%llu,"
+			"\"last_buffers\":%llu,\"avg_buffers\":%llu,\"max_buffers\":%llu},"
 			"{\"name\":\"opacity\",\"runs\":%llu,\"skips\":%llu},"
 			"{\"name\":\"corner\",\"runs\":%llu,\"skips\":%llu}]",
+			rname,
+			strcmp(rname, "pixman") == 0 ? "true" : "false",
 			(unsigned long long)server->render_frames,
 			(unsigned long long)server->render_scene_commits,
 			(unsigned long long)server->render_scene_commit_failures,
 			(unsigned long long)server->render_scene_timer_samples,
 			(unsigned long long)server->render_scene_last_duration_ns,
 			(unsigned long long)avg_ns,
+			(unsigned long long)server->render_scene_last_buffers,
+			(unsigned long long)avg_buffers,
+			(unsigned long long)server->render_scene_max_buffers,
 			(unsigned long long)server->render_opacity_runs,
 			(unsigned long long)server->render_opacity_skips,
 			(unsigned long long)server->render_corner_runs,

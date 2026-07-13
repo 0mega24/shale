@@ -333,6 +333,9 @@ struct shale_server {
 	uint64_t render_scene_timer_samples;
 	uint64_t render_scene_last_duration_ns;
 	uint64_t render_scene_total_duration_ns;
+	uint64_t render_scene_last_buffers;
+	uint64_t render_scene_total_buffers;
+	uint64_t render_scene_max_buffers;
 	uint64_t render_opacity_runs;
 	uint64_t render_opacity_skips;
 	uint64_t render_corner_runs;

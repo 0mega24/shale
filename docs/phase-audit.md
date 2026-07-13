@@ -1051,6 +1051,13 @@ Implemented:
   those timing fields at zero because wlroots' render timer is GPU-backed,
   but the same query contract covers the field shape on the headless Pixman
   fallback.
+- Renderer and visible-buffer introspection are exposed on the same scene
+  row: `renderer` identifies the active wlroots renderer
+  (`pixman`/`gles2`/`unknown`), `software` marks the Pixman
+  fallback, and `last_buffers`/`avg_buffers`/`max_buffers` count visible
+  scene buffers observed before each scene commit. The headless contract pins
+  the Pixman fallback shape; GPU renderer values remain environment-specific
+  and are left for nested/manual Phase 6 evidence.
 - Phase 6 verification exposed an Xwayland startup-order bug: starting
   Xwayland before IPC setup could block ordinary headless startup before
   contracts could drive the compositor. Shale now exports `WAYLAND_DISPLAY`

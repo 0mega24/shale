@@ -9,6 +9,15 @@
 
 #include "shale.h"
 
+static void count_scene_buffer(struct wlr_scene_buffer *buffer,
+		int sx, int sy, void *data) {
+	uint64_t *count = data;
+	(void)buffer;
+	(void)sx;
+	(void)sy;
+	(*count)++;
+}
+
 void shale_output_update_monitor_rect(struct shale_server *server, struct shale_output *output) {
 	if (output == NULL || output->monitor == NULL) {
 		return;
@@ -25,6 +34,14 @@ static void output_frame(struct wl_listener *listener, void *data) {
 
 	struct wlr_scene_output *scene_output = wlr_scene_get_scene_output(
 		scene, output->wlr_output);
+
+	uint64_t buffer_count = 0;
+	wlr_scene_output_for_each_buffer(scene_output, count_scene_buffer, &buffer_count);
+	server->render_scene_last_buffers = buffer_count;
+	server->render_scene_total_buffers += buffer_count;
+	if (buffer_count > server->render_scene_max_buffers) {
+		server->render_scene_max_buffers = buffer_count;
+	}
 
 	server->render_frames++;
 	struct wlr_scene_timer timer = {0};
