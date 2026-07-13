@@ -91,13 +91,22 @@ Scope: the Phase 6 effects pipeline, where correctness is partly visual.
   effect config) via the Pixman software fallback, capture with
   `wlr-screencopy`, and compare against a checked-in reference PNG with a
   perceptual diff threshold. Catches shader regressions without requiring a
-  GPU in CI.
+  GPU in CI. Until Shale implements `wlr-screencopy-v1`, `grim` cannot
+  capture from Shale directly; use the nested Xephyr/ImageMagick smoke below
+  for local screenshots.
 - Software-fallback smoke:
   `meson test -C build shale:effects_pixman_smoke` starts the headless Pixman
   renderer, maps a real xdg-shell client with all Phase 6 effect metadata
   configured, and verifies `query --effects` reports the software renderer
   and effect instrumentation. This is not a replacement for the reference
   image diff.
+- Nested visual smoke:
+  `meson test -C build shale:effects_visual_xephyr_smoke` starts Shale inside
+  a disposable Xephyr display with the Pixman renderer, maps a real
+  `alacritty` Wayland client, captures the Xephyr window with ImageMagick
+  `import`, and rejects empty screenshots. Set `SHALE_VISUAL_KEEP=1` when
+  running the script directly to keep the captured PNG for inspection. The
+  test skips when no outer X display or screenshot tooling is available.
 - GPU-specific passes (dual-kawase blur, SDF corners on GLES2/Vulkan) are
   re-verified manually on real hardware per the hardware matrix below,
   since CI runs the software fallback only.

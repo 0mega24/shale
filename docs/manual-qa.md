@@ -229,6 +229,14 @@ Phase 4 real TTY daily-drive findings:
   The pass is now disabled by default behind `corner.sdf.enabled=false` so
   `corner.radius` uses the normal wlroots scene commit path unless the
   experimental shader path is explicitly enabled for isolated testing.
+- 2026-07-13 Phase 6 nested Pixman screenshot smoke: **pass**. A contained
+  Xephyr session on `:219` ran nested Shale with `WLR_BACKENDS=x11`,
+  `WLR_RENDERER=pixman`, mapped a real `alacritty` Wayland client with
+  `app_id=VisualProbe`, captured `/tmp/shale-visual.OkRIXJ/visual.png` via
+  ImageMagick `import`, and confirmed a nonblank 551x674 image. `grim` is
+  installed, but against the nested Shale socket it failed with
+  `compositor doesn't support the screen capture protocol`; this is expected
+  until Shale implements `wlr-screencopy-v1`.
 - Held hotkey actions did not repeat. Classified as an implementation bug:
   binding replay now has config-driven repeat delay/interval and unit
   coverage in `test/test_bindings.c`.

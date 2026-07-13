@@ -56,6 +56,7 @@ if wayland_client.found()
   contract_multimonitor_test = find_program('contract_multimonitor.sh')
   contract_three_monitor_test = find_program('contract_three_monitor.sh')
   effects_pixman_smoke_test = find_program('effects_pixman_smoke.sh')
+  effects_visual_xephyr_smoke_test = find_program('effects_visual_xephyr_smoke.sh')
   test(
     'contract',
     contract_test,
@@ -93,6 +94,15 @@ if wayland_client.found()
       'SHALE_BIN': shale_exe.full_path(),
       'SHALEC_BIN': shalec_exe.full_path(),
       'HEADLESS_CLIENT_BIN': headless_client_exe.full_path(),
+    },
+    timeout: 60,
+  )
+  test(
+    'effects_visual_xephyr_smoke',
+    effects_visual_xephyr_smoke_test,
+    env: {
+      'SHALE_BIN': shale_exe.full_path(),
+      'SHALEC_BIN': shalec_exe.full_path(),
     },
     timeout: 60,
   )
