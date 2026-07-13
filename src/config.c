@@ -28,6 +28,7 @@ static const struct default_kv defaults[] = {
 	{"blur.strength", "0"},
 	{"blur.exclude", ""},
 	{"corner.radius", "0"},
+	{"corner.sdf.enabled", "false"},
 	{"corner.mask_color", "#000000"},
 	{"shadow.enabled", "false"},
 	{"shadow.radius", "0"},

@@ -223,6 +223,12 @@ Phase 4 real TTY daily-drive findings:
   also failed because Xephyr's X11 server did not advertise DRI3, leaving
   wlroots with no DRM FD for GLES2. Verify the SDF pass in a real DRM TTY
   session or a parent compositor/server that provides a DRM-backed GLES path.
+- 2026-07-13 Phase 6 real-session GLES SDF corner smoke:
+  **implementation bug, user-reported**. With the initial direct GLES SDF
+  overlay path active, client windows no longer rendered in a real session.
+  The pass is now disabled by default behind `corner.sdf.enabled=false` so
+  `corner.radius` uses the normal wlroots scene commit path unless the
+  experimental shader path is explicitly enabled for isolated testing.
 - Held hotkey actions did not repeat. Classified as an implementation bug:
   binding replay now has config-driven repeat delay/interval and unit
   coverage in `test/test_bindings.c`.

@@ -47,6 +47,10 @@ static GLint corner_border_width_uniform;
 static GLint corner_mask_color_uniform;
 static GLint corner_border_color_uniform;
 
+static bool corner_sdf_enabled(struct shale_server *server) {
+	return shale_config_get_bool(server, "corner.sdf.enabled", false);
+}
+
 static bool animation_enabled(struct shale_animation_effect animation) {
 	return animation.window_open > 0 ||
 		animation.window_close > 0 ||
@@ -484,7 +488,8 @@ void shale_render_output_frame(struct shale_output *output) {
 	}
 
 	bool committed = false;
-	if (corner_draws.len > 0 && wlr_renderer_is_gles2(server->renderer)) {
+	if (corner_sdf_enabled(server) && corner_draws.len > 0 &&
+			wlr_renderer_is_gles2(server->renderer)) {
 		struct wlr_output_state state;
 		wlr_output_state_init(&state);
 		if (wlr_scene_output_build_state(scene_output, &state, options_ptr) &&

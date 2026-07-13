@@ -776,7 +776,9 @@ static struct ipc_response exec_query(struct shale_server *server,
 		uint64_t avg_buffers = server->render_frames > 0 ?
 			server->render_scene_total_buffers / server->render_frames : 0;
 		const char *rname = renderer_name(server->renderer);
-		const char *corner_visual = strcmp(rname, "gles2") == 0 ? "sdf" : "shader-pending";
+		bool corner_sdf_enabled = shale_config_get_bool(server, "corner.sdf.enabled", false);
+		const char *corner_visual = strcmp(rname, "gles2") == 0 &&
+			corner_sdf_enabled ? "sdf" : "shader-pending";
 		struct shale_desktop *d = shale_focused_desktop(server);
 		bool opacity_enabled =
 			shale_config_get_bool_for_desktop(server, d, "opacity.enabled", true);

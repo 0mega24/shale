@@ -83,6 +83,12 @@ out=$("$SHALEC_BIN" config corner.radius)
 out=$("$SHALEC_BIN" config corner.radius)
 [ "$out" = "8" ] || fail "config corner.radius after set expected '8', got '$out'"
 "$SHALEC_BIN" config corner.radius 0 || fail "config corner.radius restore failed"
+out=$("$SHALEC_BIN" config corner.sdf.enabled)
+[ "$out" = "false" ] || fail "config corner.sdf.enabled default expected 'false', got '$out'"
+"$SHALEC_BIN" config corner.sdf.enabled true || fail "config corner.sdf.enabled true failed"
+out=$("$SHALEC_BIN" config corner.sdf.enabled)
+[ "$out" = "true" ] || fail "config corner.sdf.enabled after set expected 'true', got '$out'"
+"$SHALEC_BIN" config corner.sdf.enabled false || fail "config corner.sdf.enabled restore failed"
 out=$("$SHALEC_BIN" config corner.mask_color)
 [ "$out" = "#000000" ] || fail "config corner.mask_color default expected '#000000', got '$out'"
 "$SHALEC_BIN" config corner.mask_color "#101820" || fail "config corner.mask_color set failed"
