@@ -1061,6 +1061,16 @@ Implemented:
   curved edge, but `query --effects` now reports `visual:"shader-pending"`
   until the GLES SDF pass lands. The shader implementation should replace
   this with one GPU pass rather than reintroducing per-pixel scene nodes.
+- Rounded corners now have an initial GLES2 SDF overlay pass in the custom
+  render wrapper. When the active renderer is GLES2 and at least one visible
+  window has a nonzero effective corner radius, Shale builds the wlroots
+  scene output state, binds the output buffer's GLES FBO, and draws one SDF
+  quad per rounded window using the effective border color plus
+  `corner.mask_color`; `query --effects` reports `visual:"sdf"` on GLES2 and
+  `visual:"shader-pending"` on Pixman. Headless GLES verification is blocked
+  on this host because wlroots cannot create a GLES2 renderer for the
+  headless backend without a DRM FD, so nested X11/Wayland or real TTY DRM
+  visual smoke is still required.
 - Scene render instrumentation exposes wlroots render-timer fields.
   `query --effects` reports `timer_samples`, `last_render_ns`, and
   `avg_render_ns` on the `scene` row alongside frame/commit/failure

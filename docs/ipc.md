@@ -180,6 +180,8 @@ opacity default/enabled state, corner visual mode/radius, blur settings,
 shadow settings, and animation timings. Visual effect rows also report `damage_runs` and
 `damage_skips`, counted by intersecting that effect's output-local region
 with the current scene damage before the frame commit.
+The corner row reports `visual:"sdf"` when the GLES2 SDF pass is active and
+`visual:"shader-pending"` on the Pixman software path.
 
 ### `rule` — window rules
 

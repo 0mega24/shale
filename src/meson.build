@@ -27,6 +27,7 @@ shale_deps = [
   wayland_server,
   xkbcommon,
   pixman,
+  glesv2,
 ]
 
 shale_lib = static_library(

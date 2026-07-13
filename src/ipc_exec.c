@@ -776,6 +776,7 @@ static struct ipc_response exec_query(struct shale_server *server,
 		uint64_t avg_buffers = server->render_frames > 0 ?
 			server->render_scene_total_buffers / server->render_frames : 0;
 		const char *rname = renderer_name(server->renderer);
+		const char *corner_visual = strcmp(rname, "gles2") == 0 ? "sdf" : "shader-pending";
 		struct shale_desktop *d = shale_focused_desktop(server);
 		bool opacity_enabled =
 			shale_config_get_bool_for_desktop(server, d, "opacity.enabled", true);
@@ -853,7 +854,7 @@ static struct ipc_response exec_query(struct shale_server *server,
 			"{\"name\":\"opacity\",\"runs\":%llu,\"skips\":%llu,\"dirty\":%llu,\"clean\":%llu,"
 			"\"invalidations\":%llu,\"enabled\":%s,\"default\":%.4f},"
 			"{\"name\":\"corner\",\"runs\":%llu,\"skips\":%llu,\"dirty\":%llu,\"clean\":%llu,"
-			"\"invalidations\":%llu,\"visual\":\"shader-pending\",\"radius\":%d,"
+			"\"invalidations\":%llu,\"visual\":\"%s\",\"radius\":%d,"
 			"\"damage_runs\":%llu,\"damage_skips\":%llu},"
 			"{\"name\":\"blur\",\"runs\":%llu,\"skips\":%llu,\"excluded\":%llu,"
 			"\"dirty\":%llu,\"clean\":%llu,"
@@ -900,6 +901,7 @@ static struct ipc_response exec_query(struct shale_server *server,
 			(unsigned long long)server->render_corner_dirty,
 			(unsigned long long)server->render_corner_clean,
 			(unsigned long long)server->render_corner_invalidations,
+			corner_visual,
 			corner_radius,
 			(unsigned long long)server->render_corner_damage_runs,
 			(unsigned long long)server->render_corner_damage_skips,
