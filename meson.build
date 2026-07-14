@@ -31,7 +31,7 @@ pixman         = dependency('pixman-1')
 glesv2         = dependency('glesv2')
 
 # --- generated protocol headers ---
-wl_protocol_dir = wayland_protos.get_variable(pkgconfig: 'pkgdatadir')
+wl_protocol_dir = wayland_protos.get_variable('pkgdatadir')
 
 xdg_shell_protocol_h = custom_target(
   'xdg-shell-protocol.h',
