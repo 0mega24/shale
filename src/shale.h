@@ -462,6 +462,7 @@ struct shale_toplevel {
 	struct wlr_xdg_toplevel_decoration_v1 *xdg_decoration;
 	struct wlr_xwayland_surface *xwayland_surface;
 	struct wlr_scene_tree *scene_tree;
+	struct wlr_scene_blur *blur;
 	struct wlr_scene_shadow *shadow;
 	struct wlr_scene_rect *border[4]; /* north, south, west, east */
 	struct wl_list corner_masks; /* shale_corner_mask.link */

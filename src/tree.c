@@ -1435,7 +1435,7 @@ void shale_tree_set_flag(struct shale_toplevel *toplevel, unsigned int bit, bool
 	}
 	if (bit == NODE_FLAG_HIDDEN) {
 		wlr_scene_node_set_enabled(&toplevel->scene_tree->node, !value);
-		shale_shadow_update(toplevel);
+		shale_effects_apply_toplevel(toplevel);
 	}
 	if (bit == NODE_FLAG_URGENT) {
 		shale_border_update(toplevel,

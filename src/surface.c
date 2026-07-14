@@ -15,7 +15,6 @@
 struct opacity_ctx {
 	float opacity;
 	int corner_radius;
-	bool blur;
 };
 
 static void set_buffer_opacity(struct wlr_scene_buffer *buffer,
@@ -25,7 +24,6 @@ static void set_buffer_opacity(struct wlr_scene_buffer *buffer,
 	(void)sy;
 	wlr_scene_buffer_set_opacity(buffer, ctx->opacity);
 	wlr_scene_buffer_set_corner_radius(buffer, ctx->corner_radius);
-	(void)ctx->blur;
 }
 
 static bool shadow_equal(struct shale_shadow_effect a, struct shale_shadow_effect b) {
@@ -148,6 +146,45 @@ void shale_shadow_update(struct shale_toplevel *toplevel) {
 	wlr_scene_node_set_enabled(&toplevel->shadow->node, true);
 }
 
+static void shale_blur_update(struct shale_toplevel *toplevel, bool enabled,
+		int corner_radius) {
+	struct shale_node *n = toplevel != NULL ? toplevel->node : NULL;
+	if (n == NULL || toplevel->scene_tree == NULL) {
+		if (toplevel != NULL && toplevel->blur != NULL) {
+			wlr_scene_node_set_enabled(&toplevel->blur->node, false);
+		}
+		return;
+	}
+	bool visible = enabled && n->state != NODE_FULLSCREEN &&
+		toplevel->scene_tree->node.enabled;
+	if (!visible) {
+		if (toplevel->blur != NULL) {
+			wlr_scene_node_set_enabled(&toplevel->blur->node, false);
+		}
+		return;
+	}
+	if (toplevel->blur == NULL) {
+		toplevel->blur = wlr_scene_blur_create(toplevel->scene_tree, 1, 1);
+		wlr_scene_blur_set_should_only_blur_bottom_layer(toplevel->blur, true);
+		wlr_scene_node_lower_to_bottom(&toplevel->blur->node);
+	}
+	int bw = effect_border_width(toplevel);
+	int width = n->rectangle.width > bw * 2 ? n->rectangle.width - bw * 2 : 1;
+	int height = n->rectangle.height > bw * 2 ? n->rectangle.height - bw * 2 : 1;
+	struct shale_desktop *d = shale_node_owning_desktop(toplevel->server, n);
+	int configured_strength = shale_config_get_int_for_desktop(toplevel->server, d,
+		"blur.strength", 0);
+	float strength = configured_strength > 0 ? (float)configured_strength / 10.0f : 1.0f;
+	if (strength > 1.0f) {
+		strength = 1.0f;
+	}
+	wlr_scene_blur_set_size(toplevel->blur, width, height);
+	wlr_scene_blur_set_corner_radius(toplevel->blur, corner_radius);
+	wlr_scene_blur_set_strength(toplevel->blur, strength);
+	wlr_scene_node_set_position(&toplevel->blur->node, 0, 0);
+	wlr_scene_node_set_enabled(&toplevel->blur->node, true);
+}
+
 void shale_effects_apply_toplevel(struct shale_toplevel *toplevel) {
 	if (toplevel == NULL || toplevel->node == NULL || toplevel->scene_tree == NULL) {
 		return;
@@ -173,7 +210,6 @@ void shale_effects_apply_toplevel(struct shale_toplevel *toplevel) {
 	struct opacity_ctx ctx = {
 		.opacity = (float)opacity,
 		.corner_radius = corner_radius,
-		.blur = blur,
 	};
 	wlr_scene_node_for_each_buffer(&toplevel->scene_tree->node,
 		set_buffer_opacity, &ctx);
@@ -244,6 +280,7 @@ void shale_effects_apply_toplevel(struct shale_toplevel *toplevel) {
 	toplevel->node->applied_shadow = shadow;
 	toplevel->node->applied_animation = animation;
 	shale_shadow_update(toplevel);
+	shale_blur_update(toplevel, blur, corner_radius);
 	shale_corner_update(toplevel);
 }
 
@@ -635,6 +672,9 @@ static void unmanage_toplevel(struct shale_toplevel *toplevel) {
 	if (toplevel->shadow != NULL) {
 		wlr_scene_node_set_enabled(&toplevel->shadow->node, false);
 	}
+	if (toplevel->blur != NULL) {
+		wlr_scene_node_set_enabled(&toplevel->blur->node, false);
+	}
 	corner_masks_clear(toplevel);
 }
 
@@ -671,6 +711,9 @@ static void xdg_toplevel_destroy(struct wl_listener *listener, void *data) {
 	}
 	if (toplevel->shadow != NULL) {
 		wlr_scene_node_destroy(&toplevel->shadow->node);
+	}
+	if (toplevel->blur != NULL) {
+		wlr_scene_node_destroy(&toplevel->blur->node);
 	}
 	corner_masks_clear(toplevel);
 

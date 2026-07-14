@@ -62,9 +62,13 @@ Implemented:
   frame-done through `wlr_scene_output_send_frame_done()`.
 - Toplevel opacity and corner radius apply through SceneFX buffer setters.
 - Shadow nodes use `wlr_scene_shadow`.
+- Blur rules/config now create and maintain `wlr_scene_blur` nodes under each
+  toplevel scene tree, with SceneFX strength, corner radius, sizing, and
+  visibility updates driven by Shale's existing effect resolution.
 
 Partial / remaining:
-- Blur is not yet wired to SceneFX 0.5's explicit `wlr_scene_blur` nodes.
+- Blur is wired through SceneFX and headless-contract verified, but visual
+  blur output still needs nested/DRM manual evidence.
 - `query --effects` still reports transitional counters, not final
   SceneFX-backed effect state.
 - Nested headless IPC smoke passes with a real client; nested visual and DRM
