@@ -3,22 +3,27 @@
 a bspwm-shaped compositor for wayland
 
 Shale is a tiling Wayland compositor that collapses the design DNA of
-**bspwm**, **sxhkd**, and **picom** into a single process. A BSP tree window
-layout, a socket-driven IPC, a tiny CLI client, and hand-written GLSL effects,
-nothing you can't read in an afternoon. Built on
-[wlroots](https://gitlab.freedesktop.org/wlroots/wlroots) in C.
+**bspwm**, **sxhkd**, and **picom** into one process. A BSP tree window
+layout, socket-driven IPC, a tiny CLI client, sxhkd-compatible hotkeys, and
+scenefx-backed blur/shadow/corner effects live in one readable C codebase.
+Built on [wlroots](https://gitlab.freedesktop.org/wlroots/wlroots) and
+[scenefx](https://github.com/wlrfx/scenefx).
 
-The compositor owns the render pipeline and the keyboard, so the BSP tree,
-the hotkey bindings, and the blur/shadow/corner/animation pipeline all live
-inside one binary, all controllable from a `bspc`-shaped CLI.
+The compositor owns the tree, input grabs, effect state, and IPC socket.
+External programs configure it through `shalec`, following the
+`bspc`-shaped command surface in `docs/ipc.md`.
 
 ## Status
 
-Phase 3 is in progress. The compositor builds, runs headless, exposes the
-IPC socket, and has a `shalec` client plus parser/selector/binding tests.
-The Phase 3 contract is not complete until every `docs/ipc.md` row is
-covered by tests and the remaining partial command implementations are
-filled in.
+The repo is intentionally between v2 phases. The v1 compositor reached a
+substantial wlroots/wlr_scene implementation; v2 keeps the BSP, IPC,
+hotkey, scratchpad, and monitor behavior but rebuilds the render path around
+scenefx. See `docs/roadmap.md`, `SCOPE.md`, `docs/architecture.md`, and
+`docs/audit.md`.
+
+Current source is not link-complete until Phase 1 wires the scenefx scene
+path. `src/render.c` was dropped per the v2 audit, while the remaining
+`wlr_scene` call sites are being rewritten to `fx_scene`.
 
 ## Components
 
@@ -39,6 +44,11 @@ ninja -C build
 meson test -C build
 ```
 
+During the Phase 0/1 transition, configure or compile failures may indicate
+the expected scenefx/wlroots migration work rather than a regression in the
+tree or IPC logic. Check `docs/phase-audit.md` before treating a failure as
+unexpected.
+
 ## Design constraint
 
 If a subsystem can't be understood in a weekend of reading, it doesn't
@@ -46,6 +56,5 @@ belong.
 
 ## License
 
-BSD-2-Clause. See `LICENSE`. Shale's shaders and code are written from
-scratch; picom is cited as design inspiration only, no MPL-2.0 source is
-included anywhere in this repository.
+BSD-2-Clause. See `LICENSE`. picom is cited as design inspiration only; no
+MPL-2.0 source is included anywhere in this repository.

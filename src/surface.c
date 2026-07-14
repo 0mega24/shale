@@ -4,15 +4,18 @@
 #include <stdlib.h>
 #include <string.h>
 #include <wayland-util.h>
+#include <scenefx/types/fx/corner_location.h>
+#include <scenefx/types/wlr_scene.h>
 #include <wlr/types/wlr_compositor.h>
 #include <wlr/types/wlr_output.h>
-#include <wlr/types/wlr_scene.h>
 #include <wlr/types/wlr_xdg_shell.h>
 
 #include "shale.h"
 
 struct opacity_ctx {
 	float opacity;
+	int corner_radius;
+	bool blur;
 };
 
 static void set_buffer_opacity(struct wlr_scene_buffer *buffer,
@@ -21,6 +24,11 @@ static void set_buffer_opacity(struct wlr_scene_buffer *buffer,
 	(void)sx;
 	(void)sy;
 	wlr_scene_buffer_set_opacity(buffer, ctx->opacity);
+	wlr_scene_buffer_set_corner_radius(buffer, ctx->corner_radius,
+		ctx->corner_radius > 0 ? CORNER_LOCATION_ALL : CORNER_LOCATION_NONE);
+	wlr_scene_buffer_set_backdrop_blur(buffer, ctx->blur);
+	wlr_scene_buffer_set_backdrop_blur_optimized(buffer, ctx->blur);
+	wlr_scene_buffer_set_backdrop_blur_ignore_transparent(buffer, ctx->blur);
 }
 
 static bool shadow_equal(struct shale_shadow_effect a, struct shale_shadow_effect b) {
@@ -116,7 +124,9 @@ void shale_shadow_update(struct shale_toplevel *toplevel) {
 	}
 	if (toplevel->shadow == NULL) {
 		float color[4] = {0.0f, 0.0f, 0.0f, (float)shadow.opacity};
-		toplevel->shadow = wlr_scene_rect_create(toplevel->scene_tree, 1, 1, color);
+		toplevel->shadow = wlr_scene_shadow_create(toplevel->scene_tree,
+			1, 1, shale_node_effective_corner_radius(toplevel->server, n),
+			(float)shadow.radius, color);
 		wlr_scene_node_lower_to_bottom(&toplevel->shadow->node);
 	}
 	int spread = shadow.radius;
@@ -129,8 +139,11 @@ void shale_shadow_update(struct shale_toplevel *toplevel) {
 		height = 1;
 	}
 	float color[4] = {0.0f, 0.0f, 0.0f, (float)shadow.opacity};
-	wlr_scene_rect_set_color(toplevel->shadow, color);
-	wlr_scene_rect_set_size(toplevel->shadow, width, height);
+	wlr_scene_shadow_set_color(toplevel->shadow, color);
+	wlr_scene_shadow_set_size(toplevel->shadow, width, height);
+	wlr_scene_shadow_set_corner_radius(toplevel->shadow,
+		shale_node_effective_corner_radius(toplevel->server, n));
+	wlr_scene_shadow_set_blur_sigma(toplevel->shadow, (float)shadow.radius);
 	int bw = effect_border_width(toplevel);
 	wlr_scene_node_set_position(&toplevel->shadow->node,
 		shadow.offset_x - spread - bw,
@@ -160,7 +173,11 @@ void shale_effects_apply_toplevel(struct shale_toplevel *toplevel) {
 		!shadow_equal(toplevel->node->applied_shadow, shadow);
 	bool animation_dirty = !toplevel->node->effects_initialized ||
 		!animation_equal(toplevel->node->applied_animation, animation);
-	struct opacity_ctx ctx = {(float)opacity};
+	struct opacity_ctx ctx = {
+		.opacity = (float)opacity,
+		.corner_radius = corner_radius,
+		.blur = blur,
+	};
 	wlr_scene_node_for_each_buffer(&toplevel->scene_tree->node,
 		set_buffer_opacity, &ctx);
 	if (opacity < 1.0) {

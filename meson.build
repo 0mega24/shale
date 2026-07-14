@@ -20,6 +20,8 @@ add_project_arguments('-DWLR_USE_UNSTABLE', language: 'c')
 # wlroots version is pinned per shale release; see docs/roadmap.md Phase 1.
 wlroots_version = '>=0.18.0'
 wlroots        = dependency('wlroots-0.18', version: wlroots_version)
+scenefx        = dependency('scenefx-0.4', version: '0.4.1',
+                  fallback: ['scenefx', 'scenefx'])
 wayland_server = dependency('wayland-server')
 wayland_protos = dependency('wayland-protocols', version: '>=1.32')
 wayland_scanner = find_program('wayland-scanner', native: true)

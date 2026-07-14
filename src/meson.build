@@ -28,6 +28,7 @@ shale_lib_sources = files(
 
 shale_deps = [
   wlroots,
+  scenefx,
   wayland_server,
   xkbcommon,
   pixman,

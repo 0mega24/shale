@@ -8,7 +8,7 @@
 #include <wayland-server-core.h>
 #include <wlr/types/wlr_cursor.h>
 #include <wlr/types/wlr_output_layout.h>
-#include <wlr/types/wlr_scene.h>
+#include <scenefx/types/wlr_scene.h>
 #include <wlr/types/wlr_seat.h>
 #include <wlr/types/wlr_xcursor_manager.h>
 #include <wlr/types/wlr_xdg_decoration_v1.h>
@@ -461,7 +461,7 @@ struct shale_toplevel {
 	struct wlr_xdg_toplevel_decoration_v1 *xdg_decoration;
 	struct wlr_xwayland_surface *xwayland_surface;
 	struct wlr_scene_tree *scene_tree;
-	struct wlr_scene_rect *shadow;
+	struct wlr_scene_shadow *shadow;
 	struct wlr_scene_rect *border[4]; /* north, south, west, east */
 	struct wl_list corner_masks; /* shale_corner_mask.link */
 	bool corner_masks_initialized;

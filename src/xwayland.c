@@ -1,6 +1,6 @@
 #include <stdlib.h>
 #include <string.h>
-#include <wlr/types/wlr_scene.h>
+#include <scenefx/types/wlr_scene.h>
 #include <wlr/util/log.h>
 #include <wlr/xwayland.h>
 
