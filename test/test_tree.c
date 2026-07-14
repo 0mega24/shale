@@ -190,7 +190,7 @@ static void test_receptacle_insertion(void) {
 	CHECK(leaves == 2);
 }
 
-static void test_remove_uses_focus_history(void) {
+static void test_remove_prefers_sibling_before_focus_history(void) {
 	struct shale_server server;
 	setup_server(&server, 300, 100);
 
@@ -201,8 +201,8 @@ static void test_remove_uses_focus_history(void) {
 	shale_tree_insert_receptacle(&server);
 	struct shale_node *c = server.mon->desk->focus;
 
-	shale_history_add(a);
 	shale_history_add(b);
+	shale_history_add(a);
 	shale_history_add(c);
 
 	struct shale_toplevel fake = {.node = c};
@@ -210,7 +210,7 @@ static void test_remove_uses_focus_history(void) {
 
 	CHECK(fake.node == NULL);
 	CHECK(server.mon->desk->focus == b);
-	CHECK(shale_history_last_node(c) == b);
+	CHECK(shale_history_last_node(c) == a);
 
 	shale_history_remove(a);
 	shale_history_remove(b);
@@ -803,7 +803,7 @@ int main(void) {
 	test_preselection_insertion();
 	test_third_insert_keeps_grandparent_intact();
 	test_receptacle_insertion();
-	test_remove_uses_focus_history();
+	test_remove_prefers_sibling_before_focus_history();
 	test_detach_and_reattach_receptacle();
 	test_detach_toplevel_keeps_history_entry();
 	test_remove_floating_toplevel_purges_history();

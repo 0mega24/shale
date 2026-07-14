@@ -94,7 +94,7 @@ Implemented:
   floating detach/reattach, fullscreen state, and receptacle insertion exist.
 - `test_tree` covers core traversal, rotate/flip, equalize/balance, and
   circulate behavior, automatic and preselection insertion, live-retile and
-  overlay presel modes, removal with focus-history fallback,
+  overlay presel modes, removal with sibling-first focus fallback,
   detach/reattach, and monocle layout geometry.
 - `test/contract_test.sh` covers real-client IPC transitions for floating,
   fullscreen, tiled restore, flip, equalize, balance, circulate, and

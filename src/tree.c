@@ -407,9 +407,9 @@ static void unlink_from_tree(struct shale_server *server, struct shale_desktop *
 	free(p);
 
 	if (d->focus == n) {
-		d->focus = shale_history_last_node(n);
+		d->focus = shale_first_extrema(b);
 		if (d->focus == NULL) {
-			d->focus = shale_first_extrema(b);
+			d->focus = shale_history_last_node(n);
 		}
 	}
 }
@@ -545,6 +545,7 @@ void shale_tree_remove_toplevel(struct shale_server *server, struct shale_toplev
 	if (d == NULL) {
 		d = shale_focused_desktop(server);
 	}
+	bool removed_focus = d->focus == n;
 	unlink_from_tree(server, d, n);
 	shale_history_remove(n);
 
@@ -553,6 +554,10 @@ void shale_tree_remove_toplevel(struct shale_server *server, struct shale_toplev
 	toplevel->node = NULL;
 
 	shale_tree_relayout(server);
+	if (removed_focus && d->monitor != NULL && d->monitor->desk == d &&
+			d->focus != NULL && d->focus->client != NULL) {
+		shale_focus_toplevel(d->focus->client, shale_toplevel_surface(d->focus->client));
+	}
 }
 
 bool shale_tree_detach_toplevel(struct shale_server *server, struct shale_toplevel *toplevel) {
