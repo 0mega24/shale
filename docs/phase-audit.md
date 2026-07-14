@@ -68,6 +68,9 @@ Implemented:
 - Blur nodes use the toplevel's main scene buffer as their SceneFX
   transparency mask source, so transparent clients expose blurred background
   instead of an opaque blur rectangle.
+- Window blur uses SceneFX's regular per-node blur path. Shale deliberately
+  does not enable `should_only_blur_bottom_layer` until it also owns an
+  optimized blur layer sized per output.
 
 Partial / remaining:
 - Blur is wired through SceneFX and headless-contract verified, but visual

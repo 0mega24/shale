@@ -176,7 +176,6 @@ static void shale_blur_update(struct shale_toplevel *toplevel, bool enabled,
 	}
 	if (toplevel->blur == NULL) {
 		toplevel->blur = wlr_scene_blur_create(toplevel->scene_tree, 1, 1);
-		wlr_scene_blur_set_should_only_blur_bottom_layer(toplevel->blur, true);
 		wlr_scene_node_lower_to_bottom(&toplevel->blur->node);
 	}
 	int bw = effect_border_width(toplevel);
