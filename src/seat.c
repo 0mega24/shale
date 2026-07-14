@@ -80,7 +80,7 @@ void shale_focus_toplevel(struct shale_toplevel *toplevel, struct wlr_surface *s
 	 * away, regardless of what it moved to (another tiled window, a
 	 * different scratchpad entry, anything).
 	 */
-	shale_scratchpad_blur(server, prev_surface);
+	shale_scratchpad_blur(server, prev_surface, root_surface);
 
 	shale_scene_restack(server);
 }

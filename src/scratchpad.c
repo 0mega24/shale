@@ -28,6 +28,7 @@ static struct wlr_box scratchpad_box(struct shale_server *server) {
 static void position_entry(struct shale_server *server, struct shale_toplevel *toplevel,
 		bool focused) {
 	struct wlr_box box = scratchpad_box(server);
+	toplevel->scratchpad_box = box;
 	int bw = shale_config_get_int_for_desktop(server, shale_focused_desktop(server), "border_width", 2);
 	int client_w = box.width > bw * 2 ? box.width - bw * 2 : 1;
 	int client_h = box.height > bw * 2 ? box.height - bw * 2 : 1;
@@ -91,8 +92,14 @@ static void hide_all_except(struct shale_server *server, struct shale_toplevel *
 	}
 }
 
-void shale_scratchpad_blur(struct shale_server *server, struct wlr_surface *prev_surface) {
+void shale_scratchpad_blur(struct shale_server *server,
+		struct wlr_surface *prev_surface, struct wlr_surface *next_surface) {
 	if (prev_surface == NULL) {
+		return;
+	}
+	struct wlr_surface *next_root = next_surface != NULL ?
+		wlr_surface_get_root_surface(next_surface) : NULL;
+	if (prev_surface == next_surface || prev_surface == next_root) {
 		return;
 	}
 	struct shale_scratchpad_entry *entry;

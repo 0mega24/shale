@@ -134,6 +134,13 @@ Implemented and verified this session:
   early for `node == NULL`. Fixed by sharing the border rectangle renderer
   with scratchpad's centered geometry while keeping scratchpad outside the
   BSP tree.
+- Scratchpad click/autohide follow-up: clicking or refocusing the visible
+  scratchpad itself no longer hides it. `shale_scratchpad_blur` now compares
+  the previous focused root surface with the new focused root surface and
+  only hides when focus moves to a different surface. Scratchpad toplevels
+  also keep their centered outer box on the toplevel so border geometry,
+  SDF corner collection, and corner damage accounting can use
+  `corner.radius` even though scratchpads still live outside the BSP tree.
 - Fixed a real bug found while producing that evidence:
   `insert_node_into_tree` read the leaf's tree position after already
   reparenting it, corrupting the grandparent's child pointer and hanging

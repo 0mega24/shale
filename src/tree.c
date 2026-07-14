@@ -1485,7 +1485,9 @@ void shale_border_update_box(struct shale_toplevel *toplevel, struct wlr_box r,
 		return;
 	}
 
-	int radius = shale_node_effective_corner_radius(server, toplevel->node);
+	int radius = toplevel->scratchpad_entry != NULL && toplevel->node == NULL ?
+		shale_config_get_int_for_desktop(server, d, "corner.radius", 0) :
+		shale_node_effective_corner_radius(server, toplevel->node);
 	if (radius < 0) {
 		radius = 0;
 	}

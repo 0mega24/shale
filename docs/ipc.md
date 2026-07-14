@@ -341,8 +341,9 @@ its equivalent behind a debounced, opt-in `scratch_autohide` setting):
   scratchpad entry (`toggle`, `toggle last`, `cycle`) hides every other
   entry first.
 - **Hides immediately on blur, no debounce.** The instant keyboard focus
-  moves away from a visible scratchpad window, to anything, it hides
-  itself (`shale_scratchpad_blur()`). `toggle` still shows it again on
+  moves from a visible scratchpad window to a different surface, it hides
+  itself (`shale_scratchpad_blur()`). Clicking or refocusing the same
+  scratchpad surface keeps it visible. `toggle` still shows it again on
   request; there's no separate desktop-switch delay to configure.
 
 A window becomes a scratchpad window the same way any other rule-driven

@@ -73,17 +73,46 @@ static bool corner_border_hidden(struct shale_server *server, struct shale_deskt
 		struct shale_node *n) {
 	return (d != NULL && d->layout == DESKTOP_MONOCLE &&
 		 shale_config_get_bool_for_desktop(server, d, "borderless_monocle", true)) ||
-		(n->flags & NODE_FLAG_BORDERLESS) != 0;
+		(n != NULL && (n->flags & NODE_FLAG_BORDERLESS) != 0);
 }
 
 static int clamp_corner_radius(struct shale_node *n, int radius) {
-	if (radius > n->rectangle.width / 2) {
-		radius = n->rectangle.width / 2;
+	struct wlr_box box = n->rectangle;
+	if (radius > box.width / 2) {
+		radius = box.width / 2;
 	}
-	if (radius > n->rectangle.height / 2) {
-		radius = n->rectangle.height / 2;
+	if (radius > box.height / 2) {
+		radius = box.height / 2;
 	}
 	return radius > 0 ? radius : 0;
+}
+
+static int clamp_box_corner_radius(struct wlr_box box, int radius) {
+	if (radius > box.width / 2) {
+		radius = box.width / 2;
+	}
+	if (radius > box.height / 2) {
+		radius = box.height / 2;
+	}
+	return radius > 0 ? radius : 0;
+}
+
+static struct wlr_box corner_toplevel_box(struct shale_toplevel *toplevel) {
+	if (toplevel->node != NULL) {
+		return toplevel->node->rectangle;
+	}
+	return toplevel->scratchpad_box;
+}
+
+static int corner_toplevel_radius(struct shale_server *server,
+		struct shale_toplevel *toplevel) {
+	if (toplevel->node != NULL) {
+		return clamp_corner_radius(toplevel->node,
+			shale_node_effective_corner_radius(server, toplevel->node));
+	}
+	struct shale_desktop *d = shale_focused_desktop(server);
+	return clamp_box_corner_radius(toplevel->scratchpad_box,
+		shale_config_get_int_for_desktop(server, d, "corner.radius", 0));
 }
 
 static void premultiply(float color[4]) {
@@ -124,16 +153,17 @@ static bool output_local_box(struct wlr_box box, struct corner_draws *draws,
 
 static bool corner_toplevel_visible_on_output(struct shale_toplevel *toplevel,
 		struct corner_draws *draws) {
-	if (toplevel == NULL || toplevel->node == NULL ||
+	if (toplevel == NULL ||
 			toplevel->scene_tree == NULL || !toplevel->scene_tree->node.enabled) {
 		return false;
 	}
-	struct shale_node *n = toplevel->node;
-	if ((n->flags & NODE_FLAG_HIDDEN) != 0 ||
-			n->rectangle.width <= 0 || n->rectangle.height <= 0) {
+	if (toplevel->node != NULL && (toplevel->node->flags & NODE_FLAG_HIDDEN) != 0) {
 		return false;
 	}
-	struct wlr_box box = n->rectangle;
+	struct wlr_box box = corner_toplevel_box(toplevel);
+	if (box.width <= 0 || box.height <= 0) {
+		return false;
+	}
 	return box.x < draws->output_box.x + draws->output_box.width &&
 		box.x + box.width > draws->output_box.x &&
 		box.y < draws->output_box.y + draws->output_box.height &&
@@ -146,16 +176,14 @@ static bool add_stack_box(struct shale_toplevel *toplevel,
 			draws->stack_len >= sizeof(draws->stack) / sizeof(draws->stack[0])) {
 		return false;
 	}
-	struct wlr_box box = toplevel->node->rectangle;
+	struct wlr_box box = corner_toplevel_box(toplevel);
 	struct wlr_box local;
 	if (!output_local_box(box, draws, &local)) {
 		return false;
 	}
 	*stack_index = draws->stack_len;
-	struct shale_node *n = toplevel->node;
 	draws->stack[draws->stack_len].box = local;
-	draws->stack[draws->stack_len].radius =
-		clamp_corner_radius(n, shale_node_effective_corner_radius(toplevel->server, n));
+	draws->stack[draws->stack_len].radius = corner_toplevel_radius(toplevel->server, toplevel);
 	draws->stack_len++;
 	return true;
 }
@@ -168,14 +196,14 @@ static void add_corner_draw(struct shale_server *server,
 		return;
 	}
 	struct shale_node *n = toplevel->node;
-	if (n->state == NODE_FULLSCREEN) {
+	if (n != NULL && n->state == NODE_FULLSCREEN) {
 		return;
 	}
-	int radius = clamp_corner_radius(n, shale_node_effective_corner_radius(server, n));
+	int radius = corner_toplevel_radius(server, toplevel);
 	if (radius <= 0) {
 		return;
 	}
-	struct wlr_box box = n->rectangle;
+	struct wlr_box box = corner_toplevel_box(toplevel);
 	struct wlr_box local;
 	if (!output_local_box(box, draws, &local)) {
 		return;
@@ -494,17 +522,20 @@ static void add_box_region(pixman_region32_t *region,
 
 static bool toplevel_visible_on_output(struct shale_toplevel *toplevel,
 		struct effect_regions *regions) {
-	return toplevel != NULL &&
-		toplevel->node != NULL &&
-		toplevel->scene_tree != NULL &&
-		toplevel->scene_tree->node.enabled &&
-		(toplevel->node->flags & NODE_FLAG_HIDDEN) == 0 &&
-		toplevel->node->rectangle.width > 0 &&
-		toplevel->node->rectangle.height > 0 &&
-		toplevel->node->rectangle.x < regions->output_box.x + regions->output_box.width &&
-		toplevel->node->rectangle.x + toplevel->node->rectangle.width > regions->output_box.x &&
-		toplevel->node->rectangle.y < regions->output_box.y + regions->output_box.height &&
-		toplevel->node->rectangle.y + toplevel->node->rectangle.height > regions->output_box.y;
+	if (toplevel == NULL || toplevel->scene_tree == NULL ||
+			!toplevel->scene_tree->node.enabled) {
+		return false;
+	}
+	if (toplevel->node != NULL && (toplevel->node->flags & NODE_FLAG_HIDDEN) != 0) {
+		return false;
+	}
+	struct wlr_box box = toplevel->node != NULL ?
+		toplevel->node->rectangle : toplevel->scratchpad_box;
+	return box.width > 0 && box.height > 0 &&
+		box.x < regions->output_box.x + regions->output_box.width &&
+		box.x + box.width > regions->output_box.x &&
+		box.y < regions->output_box.y + regions->output_box.height &&
+		box.y + box.height > regions->output_box.y;
 }
 
 static void collect_toplevel_regions(struct shale_server *server,
@@ -513,17 +544,21 @@ static void collect_toplevel_regions(struct shale_server *server,
 		return;
 	}
 	struct shale_node *n = toplevel->node;
-	if (n->state == NODE_FULLSCREEN) {
+	if (n != NULL && n->state == NODE_FULLSCREEN) {
 		return;
 	}
-	struct wlr_box box = n->rectangle;
-	if (shale_node_effective_corner_radius(server, n) > 0) {
+	struct wlr_box box = n != NULL ? n->rectangle : toplevel->scratchpad_box;
+	int corner_radius = n != NULL ? shale_node_effective_corner_radius(server, n) :
+		shale_config_get_int_for_desktop(server, shale_focused_desktop(server),
+			"corner.radius", 0);
+	if (corner_radius > 0) {
 		add_box_region(&regions->corner, regions->output_box, box);
 	}
-	if (shale_node_effective_blur(server, n)) {
+	if (n != NULL && shale_node_effective_blur(server, n)) {
 		add_box_region(&regions->blur, regions->output_box, box);
 	}
-	struct shale_shadow_effect shadow = shale_node_effective_shadow(server, n);
+	struct shale_shadow_effect shadow = n != NULL ?
+		shale_node_effective_shadow(server, n) : (struct shale_shadow_effect){0};
 	if (shadow.enabled) {
 		struct wlr_box shadow_box = {
 			.x = box.x + shadow.offset_x - shadow.radius,
@@ -533,7 +568,7 @@ static void collect_toplevel_regions(struct shale_server *server,
 		};
 		add_box_region(&regions->shadow, regions->output_box, shadow_box);
 	}
-	if (animation_enabled(shale_node_effective_animation(server, n))) {
+	if (n != NULL && animation_enabled(shale_node_effective_animation(server, n))) {
 		add_box_region(&regions->animation, regions->output_box, box);
 	}
 }

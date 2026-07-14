@@ -456,6 +456,7 @@ struct shale_toplevel {
 	struct shale_node *node;
 	struct shale_scratchpad_entry *scratchpad_entry;
 	struct shale_floating_entry *floating_entry;
+	struct wlr_box scratchpad_box;
 	struct wlr_xdg_toplevel *xdg_toplevel;
 	struct wlr_xdg_toplevel_decoration_v1 *xdg_decoration;
 	struct wlr_xwayland_surface *xwayland_surface;
@@ -660,7 +661,8 @@ void shale_scratchpad_hide_focused(struct shale_server *server);
 void shale_scratchpad_cycle(struct shale_server *server);
 void shale_scratchpad_keep_on_top(struct shale_server *server);
 void shale_scratchpad_list_profiles(struct shale_server *server, char *out, size_t out_len);
-void shale_scratchpad_blur(struct shale_server *server, struct wlr_surface *prev_surface);
+void shale_scratchpad_blur(struct shale_server *server,
+	struct wlr_surface *prev_surface, struct wlr_surface *next_surface);
 bool shale_scratchpad_promote(struct shale_server *server, const char *profile,
 	bool last, char *err, size_t errlen);
 
