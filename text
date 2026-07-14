@@ -1,0 +1,10 @@
+  For manual testing, use:
+
+  ./build/shalec/shalec query -M
+  ./build/shalec/shalec node -m next
+
+  That moves the focused window to the focused desktop on the next monitor. To verify:
+
+  ./build/shalec/shalec query -T
+  ./build/shalec/shalec monitor -f next
+  ./build/shalec/shalec query -T

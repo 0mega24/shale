@@ -1,5 +1,9 @@
+# src/render.c and src/shaders/ are dropped (docs/audit.md): scenefx owns
+# damage tracking, blur, shadow, and per-window SDF corners now. output.c's
+# frame path, and the render_corner_* counters in shale.h/surface.c/
+# ipc/dispatch.c, are Phase 1 rewrite work (docs/roadmap.md) to wire fx_scene
+# in — this tree intentionally does not link until that lands.
 shale_lib_sources = files(
-  'render.c',
   'output.c',
   'output_management.c',
   'surface.c',
@@ -13,13 +17,13 @@ shale_lib_sources = files(
   'child.c',
   'rule.c',
   'xwayland.c',
-  'ipc_parse.c',
-  'ipc_selector.c',
-  'ipc_json.c',
-  'ipc_events.c',
-  'ipc_exec.c',
-  'ipc_server.c',
-  'bindings.c',
+  'ipc/parse.c',
+  'ipc/selector.c',
+  'ipc/query.c',
+  'ipc/subscribe.c',
+  'ipc/dispatch.c',
+  'ipc/server.c',
+  'keybind.c',
 ) + [xdg_shell_protocol_h]
 
 shale_deps = [
