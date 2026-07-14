@@ -124,6 +124,7 @@ void shale_reset_cursor_mode(struct shale_server *server) {
 }
 
 static void process_cursor_move(struct shale_server *server, uint32_t time) {
+	(void)time;
 	struct shale_toplevel *toplevel = server->grabbed_toplevel;
 	int x = server->cursor->x - server->grab_x;
 	int y = server->cursor->y - server->grab_y;
@@ -136,6 +137,7 @@ static void process_cursor_move(struct shale_server *server, uint32_t time) {
 }
 
 static void process_cursor_resize(struct shale_server *server, uint32_t time) {
+	(void)time;
 	struct shale_toplevel *toplevel = server->grabbed_toplevel;
 	double border_x = server->cursor->x - server->grab_x;
 	double border_y = server->cursor->y - server->grab_y;
@@ -394,6 +396,7 @@ static void server_cursor_axis(struct wl_listener *listener, void *data) {
 }
 
 static void server_cursor_frame(struct wl_listener *listener, void *data) {
+	(void)data;
 	struct shale_server *server = wl_container_of(listener, server, cursor_frame);
 	wlr_seat_pointer_notify_frame(server->seat);
 }

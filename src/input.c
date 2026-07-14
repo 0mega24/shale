@@ -54,6 +54,7 @@ static bool handle_vt_switch(struct shale_server *server, uint32_t modifiers,
 }
 
 static void keyboard_handle_modifiers(struct wl_listener *listener, void *data) {
+	(void)data;
 	struct shale_keyboard *keyboard = wl_container_of(listener, keyboard, modifiers);
 
 	wlr_seat_set_keyboard(keyboard->server->seat, keyboard->wlr_keyboard);
@@ -99,6 +100,7 @@ static void keyboard_handle_key(struct wl_listener *listener, void *data) {
 }
 
 static void keyboard_handle_destroy(struct wl_listener *listener, void *data) {
+	(void)data;
 	struct shale_keyboard *keyboard = wl_container_of(listener, keyboard, destroy);
 	wl_list_remove(&keyboard->modifiers.link);
 	wl_list_remove(&keyboard->key.link);

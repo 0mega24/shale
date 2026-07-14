@@ -625,11 +625,13 @@ static void unmanage_toplevel(struct shale_toplevel *toplevel) {
 }
 
 static void xdg_toplevel_unmap(struct wl_listener *listener, void *data) {
+	(void)data;
 	struct shale_toplevel *toplevel = wl_container_of(listener, toplevel, unmap);
 	unmanage_toplevel(toplevel);
 }
 
 static void xdg_toplevel_commit(struct wl_listener *listener, void *data) {
+	(void)data;
 	struct shale_toplevel *toplevel = wl_container_of(listener, toplevel, commit);
 
 	if (toplevel->xdg_toplevel->base->initial_commit) {
@@ -644,6 +646,7 @@ static void xdg_toplevel_commit(struct wl_listener *listener, void *data) {
 }
 
 static void xdg_toplevel_destroy(struct wl_listener *listener, void *data) {
+	(void)data;
 	struct shale_toplevel *toplevel = wl_container_of(listener, toplevel, destroy);
 	unmanage_toplevel(toplevel);
 
@@ -685,6 +688,7 @@ static void xdg_toplevel_request_resize(struct wl_listener *listener, void *data
 }
 
 static void xdg_toplevel_request_maximize(struct wl_listener *listener, void *data) {
+	(void)data;
 	struct shale_toplevel *toplevel =
 		wl_container_of(listener, toplevel, request_maximize);
 	if (toplevel->xdg_toplevel->base->initialized) {
@@ -693,6 +697,7 @@ static void xdg_toplevel_request_maximize(struct wl_listener *listener, void *da
 }
 
 static void xdg_toplevel_request_fullscreen(struct wl_listener *listener, void *data) {
+	(void)data;
 	struct shale_toplevel *toplevel =
 		wl_container_of(listener, toplevel, request_fullscreen);
 	if (toplevel->xdg_toplevel->base->initialized) {
@@ -735,6 +740,7 @@ static void server_new_xdg_toplevel(struct wl_listener *listener, void *data) {
 }
 
 static void xdg_popup_commit(struct wl_listener *listener, void *data) {
+	(void)data;
 	struct shale_popup *popup = wl_container_of(listener, popup, commit);
 
 	if (popup->xdg_popup->base->initial_commit) {
@@ -743,6 +749,7 @@ static void xdg_popup_commit(struct wl_listener *listener, void *data) {
 }
 
 static void xdg_popup_destroy(struct wl_listener *listener, void *data) {
+	(void)data;
 	struct shale_popup *popup = wl_container_of(listener, popup, destroy);
 
 	wl_list_remove(&popup->commit.link);
@@ -752,6 +759,7 @@ static void xdg_popup_destroy(struct wl_listener *listener, void *data) {
 }
 
 static void server_new_xdg_popup(struct wl_listener *listener, void *data) {
+	(void)listener;
 	struct wlr_xdg_popup *xdg_popup = data;
 
 	struct shale_popup *popup = calloc(1, sizeof(*popup));
@@ -781,6 +789,7 @@ struct shale_decoration {
 };
 
 static void decoration_request_mode(struct wl_listener *listener, void *data) {
+	(void)data;
 	struct shale_decoration *decoration = wl_container_of(listener, decoration, request_mode);
 	/*
 	 * Calling set_mode before the xdg_surface's initial commit schedules a
@@ -795,6 +804,7 @@ static void decoration_request_mode(struct wl_listener *listener, void *data) {
 }
 
 static void decoration_destroy(struct wl_listener *listener, void *data) {
+	(void)data;
 	struct shale_decoration *decoration = wl_container_of(listener, decoration, destroy);
 	if (decoration->toplevel != NULL) {
 		decoration->toplevel->xdg_decoration = NULL;
@@ -805,6 +815,7 @@ static void decoration_destroy(struct wl_listener *listener, void *data) {
 }
 
 static void server_new_toplevel_decoration(struct wl_listener *listener, void *data) {
+	(void)listener;
 	struct wlr_xdg_toplevel_decoration_v1 *deco = data;
 	struct wlr_scene_tree *tree = deco->toplevel->base->data;
 	struct shale_toplevel *toplevel = tree->node.data;
