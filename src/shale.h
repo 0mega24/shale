@@ -442,6 +442,7 @@ struct shale_output {
 	struct wl_list link;
 	struct shale_server *server;
 	struct wlr_output *wlr_output;
+	struct wlr_scene_output *scene_output;
 	struct shale_monitor *monitor;
 	struct wl_listener frame;
 	struct wl_listener damage;
@@ -501,11 +502,6 @@ struct shale_child {
 	bool exited;
 	struct wl_list link;
 };
-
-/* Phase 1 (docs/roadmap.md): src/render.c is dropped (docs/audit.md),
- * superseded by scenefx. This declaration and its one caller in output.c
- * are dangling until the fx_scene frame path replaces it. */
-void shale_render_output_frame(struct shale_output *output);
 
 /* output.c */
 void shale_output_init(struct shale_server *server);

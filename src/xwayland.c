@@ -41,7 +41,8 @@ static void xwayland_surface_map(struct wl_listener *listener, void *data) {
 		wlr_scene_node_set_position(&toplevel->scene_tree->node,
 			toplevel->xwayland_surface->x, toplevel->xwayland_surface->y);
 		wlr_scene_node_set_enabled(&toplevel->scene_tree->node, true);
-		if (wlr_xwayland_or_surface_wants_focus(toplevel->xwayland_surface)) {
+		if (wlr_xwayland_surface_override_redirect_wants_focus(
+				toplevel->xwayland_surface)) {
 			shale_focus_toplevel(toplevel, toplevel->xwayland_surface->surface);
 		}
 		return;

@@ -1,4 +1,5 @@
 #include <stdlib.h>
+#include <time.h>
 #include <wlr/backend.h>
 #include <wlr/render/allocator.h>
 #include <wlr/render/wlr_renderer.h>
@@ -20,7 +21,18 @@ void shale_output_update_monitor_rect(struct shale_server *server, struct shale_
 static void output_frame(struct wl_listener *listener, void *data) {
 	struct shale_output *output = wl_container_of(listener, output, frame);
 	(void)data;
-	shale_render_output_frame(output);
+	if (output->scene_output == NULL) {
+		return;
+	}
+	output->server->render_frames++;
+	if (wlr_scene_output_commit(output->scene_output, NULL)) {
+		output->server->render_scene_commits++;
+		struct timespec now;
+		clock_gettime(CLOCK_MONOTONIC, &now);
+		wlr_scene_output_send_frame_done(output->scene_output, &now);
+	} else {
+		output->server->render_scene_commit_failures++;
+	}
 }
 
 static void output_damage(struct wl_listener *listener, void *data) {
@@ -54,6 +66,9 @@ static void output_destroy(struct wl_listener *listener, void *data) {
 	wl_list_remove(&output->needs_frame.link);
 	wl_list_remove(&output->request_state.link);
 	wl_list_remove(&output->destroy.link);
+	if (output->scene_output != NULL) {
+		wlr_scene_output_destroy(output->scene_output);
+	}
 	wl_list_remove(&output->link);
 	shale_output_management_update(output->server);
 	free(output);
@@ -100,9 +115,9 @@ static void server_new_output(struct wl_listener *listener, void *data) {
 
 	struct wlr_output_layout_output *l_output =
 		wlr_output_layout_add_auto(server->output_layout, wlr_output);
-	struct wlr_scene_output *scene_output =
-		wlr_scene_output_create(server->scene, wlr_output);
-	wlr_scene_output_layout_add_output(server->scene_layout, l_output, scene_output);
+	output->scene_output = wlr_scene_output_create(server->scene, wlr_output);
+	wlr_scene_output_layout_add_output(server->scene_layout, l_output,
+		output->scene_output);
 
 	struct wlr_box rect;
 	wlr_output_layout_get_box(server->output_layout, wlr_output, &rect);

@@ -52,7 +52,7 @@ behavior, hotkey dispatch.
   correctly.
 - N virtual outputs: `wlr_backend_autocreate`'s headless default only ever
   creates one output, and there's no confirmed wlroots-side env var for more
-  in the installed 0.18 version, so `shale` itself reads
+  in the pinned wlroots 0.20 version, so `shale` itself reads
   `SHALE_HEADLESS_EXTRA_OUTPUTS=<N>` at startup and calls
   `wlr_headless_add_output` that many extra times (`src/main.c`) -- set it
   before launching `$SHALE_BIN` in a contract script to get a real
@@ -171,8 +171,9 @@ recognizes.
 ## CI
 
 - The initial CI target is GitHub Actions. The default `ci` workflow uses an
-  Arch container with the distro `wlroots0.18` package, matching the
-  `wlroots-0.18` pkg-config dependency pinned in `meson.build`.
+  Arch container with the distro `wlroots0.20` package when available, with
+  `subprojects/wlroots.wrap` providing the pinned wlroots 0.20.0 fallback
+  for local and CI environments that do not ship that pkg-config dependency.
 - Every push and pull request runs `meson setup`, `meson compile`, the
   parser/selector/tree/bindings tests, and the `shale-hkd` suite. This is
   the unprivileged Phase 0 CI skeleton.

@@ -4,7 +4,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <wayland-util.h>
-#include <scenefx/types/fx/corner_location.h>
+#include <scenefx/types/fx/clipped_region.h>
 #include <scenefx/types/wlr_scene.h>
 #include <wlr/types/wlr_compositor.h>
 #include <wlr/types/wlr_output.h>
@@ -24,11 +24,8 @@ static void set_buffer_opacity(struct wlr_scene_buffer *buffer,
 	(void)sx;
 	(void)sy;
 	wlr_scene_buffer_set_opacity(buffer, ctx->opacity);
-	wlr_scene_buffer_set_corner_radius(buffer, ctx->corner_radius,
-		ctx->corner_radius > 0 ? CORNER_LOCATION_ALL : CORNER_LOCATION_NONE);
-	wlr_scene_buffer_set_backdrop_blur(buffer, ctx->blur);
-	wlr_scene_buffer_set_backdrop_blur_optimized(buffer, ctx->blur);
-	wlr_scene_buffer_set_backdrop_blur_ignore_transparent(buffer, ctx->blur);
+	wlr_scene_buffer_set_corner_radius(buffer, ctx->corner_radius);
+	(void)ctx->blur;
 }
 
 static bool shadow_equal(struct shale_shadow_effect a, struct shale_shadow_effect b) {
@@ -319,7 +316,7 @@ const char *shale_toplevel_title(struct shale_toplevel *toplevel) {
 
 void shale_toplevel_get_geometry(struct shale_toplevel *toplevel, struct wlr_box *box) {
 	if (toplevel->xdg_toplevel != NULL) {
-		wlr_xdg_surface_get_geometry(toplevel->xdg_toplevel->base, box);
+		*box = toplevel->xdg_toplevel->base->geometry;
 		return;
 	}
 	*box = (struct wlr_box){

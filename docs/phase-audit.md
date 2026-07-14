@@ -13,15 +13,14 @@ Status words:
 
 ## Current State
 
-The source tree is intentionally between phases. The v1 `src/render.c` and
-hand-written shader path were dropped according to `docs/audit.md`, but the
-Phase 1 `fx_scene` rewrite has not fully replaced every `wlr_scene` call site.
-Build/link failures in this window are expected until Phase 1 lands the
-scenefx scene creation, output frame path, and effect setter migration.
+The v1 `src/render.c` and hand-written shader path were dropped according to
+`docs/audit.md`. The tree now configures and compiles against SceneFX 0.5 and
+wlroots 0.20, but Phase 1 is not complete until nested/headless smoke evidence
+proves the SceneFX frame path renders a real client.
 
 ## Phase 0 - Documents before code
 
-Status: `partial`.
+Status: `implemented, unverified`.
 
 Implemented:
 - v2 planning documents exist: `SCOPE.md`, `docs/roadmap.md`,
@@ -33,40 +32,42 @@ Implemented:
   track with the v2 reset.
 
 Partial / remaining:
-- `scenefx` is pinned as a Meson wrap at `0.4.1`, matching the v2
-  architecture note's 0.4.x baseline.
-- `meson setup build --reconfigure` fetched the pinned scenefx subproject
-  when run with network access, then stopped because scenefx 0.4.1 requires
-  `wlroots-0.19` and no `subprojects/wlroots.wrap` is present. The local
-  top-level Meson dependency still pins `wlroots-0.18`. Phase 0/1 must
-  resolve that version contract before configure can be considered meaningful.
-- `docs/testing.md` and `.github/workflows/ci.yml` still describe the old
-  wlroots0.18 build lane. They need to be updated once the wlroots/scenefx
-  version pair is finalized.
+- `scenefx` is pinned as a Meson wrap at `0.5`, the latest stable SceneFX
+  release as of 2026-07-14.
+- `wlroots` is pinned to the `0.20.x` dependency family because SceneFX 0.5
+  moved to wlroots 0.20.
+- `.github/workflows/ci.yml` now targets the `wlroots0.20` package lane.
+- `subprojects/wlroots.wrap` provides a wlroots 0.20.0 fallback when the
+  distro does not ship `wlroots-0.20`.
 
 Exit evidence:
-- Not complete. No fresh v2 configure/build evidence yet.
+- `meson setup build --wipe`: pass with subproject fallbacks for
+  `wlroots-0.20` and `scenefx-0.5`.
+- `meson compile -C build`: pass.
+- `meson test -C build shale:parser shale:selector shale:tree shale:bindings
+  --print-errorlogs`: pass.
+- `meson test -C build --suite shale-hkd --print-errorlogs`: pass.
 
 ## Phase 1 - Walking skeleton, with effects
 
-Status: `planned`.
+Status: `partial`.
 
 Implemented:
-- No complete Phase 1 scenefx walking skeleton yet.
+- Top-level build uses SceneFX 0.5 and wlroots 0.20.
+- Scene includes use `<scenefx/types/wlr_scene.h>`.
+- Output frame handling commits through `wlr_scene_output_commit()` and sends
+  frame-done through `wlr_scene_output_send_frame_done()`.
+- Toplevel opacity and corner radius apply through SceneFX buffer setters.
+- Shadow nodes use `wlr_scene_shadow`.
 
 Partial / remaining:
-- Replace top-level scene creation and output binding with scenefx.
-- Replace the dropped `shale_render_output_frame` path with scenefx output
-  commit/frame handling.
-- Convert toplevel scene buffers and effect application from old render
-  metadata/instrumentation to scenefx setters. Initial work changed Shale's
-  scene includes to `<scenefx/types/wlr_scene.h>`, switched shadows to
-  `wlr_scene_shadow`, and applies opacity/corner/blur via SceneFX buffer
-  setters. SceneFX 0.4.1 intentionally keeps the public `wlr_scene_*` symbol
-  names; the migration is ownership/API-backed, not a literal `fx_scene_*`
-  rename.
+- Blur is not yet wired to SceneFX 0.5's explicit `wlr_scene_blur` nodes.
+- `query --effects` still reports transitional counters, not final
+  SceneFX-backed effect state.
+- Nested/headless smoke with a real client has not been rerun.
 - Remove stale render instrumentation from `query --effects` or redefine it
   around scenefx-backed state.
 
 Exit evidence:
-- Not run.
+- `meson compile -C build`: pass.
+- Runtime smoke: not run.

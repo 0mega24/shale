@@ -24,7 +24,7 @@ jobs:
             pkgconf \
             wayland \
             wayland-protocols \
-            wlroots0.18
+            wlroots0.20
 
       - name: Check out repository
         uses: actions/checkout@v4
@@ -60,7 +60,7 @@ jobs:
             pkgconf \
             wayland \
             wayland-protocols \
-            wlroots0.18
+            wlroots0.20
 
       - name: Check out repository
         uses: actions/checkout@v4
