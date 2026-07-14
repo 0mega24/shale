@@ -27,6 +27,13 @@ core is solid, not a separate release someday.
 - Multi-monitor: independent desktop rings per output, hot-plug
   connect/disconnect with tree and floating-window migration,
   `wlr-output-management` (kanshi).
+- Monitor identity & profiles: EDID-keyed identity (not connector-keyed),
+  so position/mode/desktop-ring/scoped-config profiles declared in
+  `shalerc` reapply correctly regardless of which port a known monitor is
+  plugged into (`docs/ipc.md` §11). Reusability for per-monitor wallpaper
+  tiling/rules/workspace numbers was the original ask; shale's part of
+  that is a stable identity-derived name external tools can target, not
+  owning wallpaper rendering itself (still "Never," below).
 - Multi-desktop: full `desktop`/`monitor` command surface (focus, swap,
   move, reorder, rename, remove, reset, add-void).
 - Scoped config (`config -m SEL`, `config -d SEL`), lookup order
