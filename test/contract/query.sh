@@ -23,8 +23,8 @@ esac
 
 out=$("$SHALEC_BIN" query --effects)
 case "$out" in
-	*'"name":"scene"'*'"renderer":"gles2"'*'"software":false'*'"frames":'*'"commits":'*'"failures":'*'"timer_samples":'*'"last_render_ns":'*'"avg_render_ns":'*'"last_buffers":'*'"avg_buffers":'*'"max_buffers":'*'"damage_frames":'*'"empty_damage_frames":'*'"last_damage_rects":'*'"max_damage_rects":'*'"output_damage_events":'*'"output_needs_frame_events":'*'"effect_frame_requests":'*'"name":"opacity"'*'"runs":'*'"skips":'*'"dirty":'*'"clean":'*'"invalidations":'*'"enabled":'*'"default":'*'"name":"corner"'*'"runs":'*'"skips":'*'"dirty":'*'"clean":'*'"invalidations":'*'"visual":"shader-pending"'*'"radius":'*'"name":"blur"'*'"runs":'*'"skips":'*'"excluded":'*'"dirty":'*'"clean":'*'"invalidations":'*'"enabled":'*'"strength":'*'"exclude":'*'"name":"shadow"'*'"runs":'*'"skips":'*'"dirty":'*'"clean":'*'"invalidations":'*'"enabled":'*'"visual":"rect"'*'"radius":'*'"opacity":'*'"offset":'*'"name":"animation"'*'"runs":'*'"skips":'*'"dirty":'*'"clean":'*'"invalidations":'*'"enabled":'*'"window_open":'*'"window_close":'*'"move":'*'"resize":'*'"workspace":'*) ;;
-	*) fail "query --effects expected scene render instrumentation, got '$out'" ;;
+	*'"version":2'*'"type":"effects"'*'"renderer":"gles2"'*'"scenefx_version":"0.5.0"'*'"opacity":{"enabled":true,"default":1.0000}'*'"blur":{"enabled":false,"strength":0,"exclude":"","excluded":0}'*'"corner":{"configured_radius":0,'*'"shadow":{"enabled":false,"radius":0,"opacity":0.0000,"offset":[0,0]}'*'"animation":{"enabled":false,"window_open":0,"window_close":0,"move":0,"resize":0,"workspace":0}'*) ;;
+	*) fail "query --effects expected v2 scenefx state, got '$out'" ;;
 esac
 
 "$SHALEC_BIN" config opacity.default 0.75 || fail "config opacity.default 0.75 before query effects failed"
@@ -43,7 +43,7 @@ esac
 "$SHALEC_BIN" config animation.workspace 140 || fail "config animation.workspace 140 before query effects failed"
 out=$("$SHALEC_BIN" query --effects)
 case "$out" in
-	*'"name":"opacity"'*'"enabled":true'*'"default":0.7500'*'"name":"corner"'*'"visual":"shader-pending"'*'"radius":8'*'"name":"blur"'*'"invalidations":'*'"enabled":true'*'"strength":5'*'"exclude":"app_id=NoBlur"'*'"name":"shadow"'*'"invalidations":'*'"enabled":true'*'"visual":"rect"'*'"radius":12'*'"opacity":0.4500'*'"offset":{"x":4,"y":6}'*'"name":"animation"'*'"runs":'*'"skips":'*'"dirty":'*'"clean":'*'"invalidations":'*'"enabled":true'*'"window_open":100'*'"window_close":110'*'"move":120'*'"resize":130'*'"workspace":140'*) ;;
+	*'"opacity":{"enabled":true,"default":0.7500}'*'"blur":{"enabled":true,"strength":5,"exclude":"app_id=NoBlur","excluded":0}'*'"corner":{"configured_radius":8,'*'"shadow":{"enabled":true,"radius":12,"opacity":0.4500,"offset":[4,6]}'*'"animation":{"enabled":true,"window_open":100,"window_close":110,"move":120,"resize":130,"workspace":140}'*) ;;
 	*) fail "query --effects should report configured effect metadata, got '$out'" ;;
 esac
 "$SHALEC_BIN" config opacity.default 1.0 || fail "config opacity.default restore after query effects failed"

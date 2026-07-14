@@ -197,7 +197,6 @@ if [ -x "${HEADLESS_CLIENT_BIN:-}" ]; then
 	"$SHALEC_BIN" config shadow.opacity 0.4 || fail "config shadow.opacity 0.4 failed"
 	"$SHALEC_BIN" config shadow.offset "3,5" || fail "config shadow.offset 3,5 failed"
 	base_nodes=$(node_count)
-	before_effects=$("$SHALEC_BIN" query --effects)
 	SHALE_HEADLESS_APP_ID=DefaultOpacityProbe "$HEADLESS_CLIENT_BIN" >"$CLIENT_LOG" 2>&1 &
 	CLIENT_PID=$!
 	wait_for_mapped_client "$CLIENT_LOG"
@@ -207,11 +206,6 @@ if [ -x "${HEADLESS_CLIENT_BIN:-}" ]; then
 		*'"effects":{"opacity":0.6000,"corner":9,"blur":false,"shadow":{"enabled":true,"radius":10,"opacity":0.4000,"offset":{"x":3,"y":5}},"animation":{"window_open":0,"window_close":0,"move":0,"resize":0,"workspace":0}}'*'"app_id":"DefaultOpacityProbe"'*) ;;
 		*) fail "opacity.default/corner.radius/shadow config should set effective effects for clients without rule overrides, got '$out'" ;;
 	esac
-	after_effects=$("$SHALEC_BIN" query --effects)
-	before_shadow_dirty=$(printf '%s\n' "$before_effects" | sed -n 's/.*"name":"shadow","runs":[0-9][0-9]*,"skips":[0-9][0-9]*,"dirty":\([0-9][0-9]*\).*/\1/p')
-	after_shadow_dirty=$(printf '%s\n' "$after_effects" | sed -n 's/.*"name":"shadow","runs":[0-9][0-9]*,"skips":[0-9][0-9]*,"dirty":\([0-9][0-9]*\).*/\1/p')
-	[ -n "$before_shadow_dirty" ] && [ -n "$after_shadow_dirty" ] && [ "$after_shadow_dirty" -gt "$before_shadow_dirty" ] ||
-		fail "shadow dirty counter should increase for mapped shadow-enabled client; before='$before_effects' after='$after_effects'"
 	stop_rule_client
 	wait_for_node_count "$base_nodes"
 	"$SHALEC_BIN" config opacity.default 1.0 || fail "config opacity.default restore failed"
@@ -227,7 +221,6 @@ if [ -x "${HEADLESS_CLIENT_BIN:-}" ]; then
 	"$SHALEC_BIN" config opacity.default 0.6 || fail "config opacity.default 0.6 before effect rule failed"
 	"$SHALEC_BIN" config blur.enabled true || fail "config blur.enabled true before effect rule failed"
 	base_nodes=$(node_count)
-	before_effects=$("$SHALEC_BIN" query --effects)
 	SHALE_HEADLESS_APP_ID=EffectProbe "$HEADLESS_CLIENT_BIN" >"$CLIENT_LOG" 2>&1 &
 	CLIENT_PID=$!
 	wait_for_mapped_client "$CLIENT_LOG"
@@ -237,19 +230,6 @@ if [ -x "${HEADLESS_CLIENT_BIN:-}" ]; then
 		*'"effects":{"opacity":0.8000,"corner":6,"blur":true,"shadow":{"enabled":false,"radius":0,"opacity":0.0000,"offset":{"x":0,"y":0}},"animation":{"window_open":0,"window_close":0,"move":0,"resize":0,"workspace":0}}'*'"app_id":"EffectProbe"'*) ;;
 		*) fail "effect rule should set opacity/corner/blur metadata, got '$out'" ;;
 	esac
-	after_effects=$("$SHALEC_BIN" query --effects)
-	before_runs=$(printf '%s\n' "$before_effects" | sed -n 's/.*"name":"opacity","runs":\([0-9][0-9]*\).*/\1/p')
-	after_runs=$(printf '%s\n' "$after_effects" | sed -n 's/.*"name":"opacity","runs":\([0-9][0-9]*\).*/\1/p')
-	[ -n "$before_runs" ] && [ -n "$after_runs" ] && [ "$after_runs" -gt "$before_runs" ] ||
-		fail "opacity effect pass should run for opacity=0.8 rule; before='$before_effects' after='$after_effects'"
-	before_opacity_dirty=$(printf '%s\n' "$before_effects" | sed -n 's/.*"name":"opacity","runs":[0-9][0-9]*,"skips":[0-9][0-9]*,"dirty":\([0-9][0-9]*\).*/\1/p')
-	after_opacity_dirty=$(printf '%s\n' "$after_effects" | sed -n 's/.*"name":"opacity","runs":[0-9][0-9]*,"skips":[0-9][0-9]*,"dirty":\([0-9][0-9]*\).*/\1/p')
-	[ -n "$before_opacity_dirty" ] && [ -n "$after_opacity_dirty" ] && [ "$after_opacity_dirty" -gt "$before_opacity_dirty" ] ||
-		fail "opacity dirty counter should increase for new opacity rule client; before='$before_effects' after='$after_effects'"
-	before_corner_dirty=$(printf '%s\n' "$before_effects" | sed -n 's/.*"name":"corner","runs":[0-9][0-9]*,"skips":[0-9][0-9]*,"dirty":\([0-9][0-9]*\).*/\1/p')
-	after_corner_dirty=$(printf '%s\n' "$after_effects" | sed -n 's/.*"name":"corner","runs":[0-9][0-9]*,"skips":[0-9][0-9]*,"dirty":\([0-9][0-9]*\).*/\1/p')
-	[ -n "$before_corner_dirty" ] && [ -n "$after_corner_dirty" ] && [ "$after_corner_dirty" -gt "$before_corner_dirty" ] ||
-		fail "corner dirty counter should increase for new corner rule client; before='$before_effects' after='$after_effects'"
 	stop_rule_client
 	wait_for_node_count "$base_nodes"
 	"$SHALEC_BIN" config opacity.default 1.0 || fail "config opacity.default restore after effect rule failed"
@@ -262,7 +242,6 @@ if [ -x "${HEADLESS_CLIENT_BIN:-}" ]; then
 	"$SHALEC_BIN" config blur.enabled true || fail "config blur.enabled true before blur exclude failed"
 	"$SHALEC_BIN" config blur.exclude "app_id=NoBlur" || fail "config blur.exclude before blur exclude failed"
 	base_nodes=$(node_count)
-	before_effects=$("$SHALEC_BIN" query --effects)
 	SHALE_HEADLESS_APP_ID=NoBlur "$HEADLESS_CLIENT_BIN" >"$CLIENT_LOG" 2>&1 &
 	CLIENT_PID=$!
 	wait_for_mapped_client "$CLIENT_LOG"
@@ -272,11 +251,11 @@ if [ -x "${HEADLESS_CLIENT_BIN:-}" ]; then
 		*'"effects":{"opacity":1.0000,"corner":0,"blur":false,'*'"app_id":"NoBlur"'*) ;;
 		*) fail "blur.exclude app_id=NoBlur should suppress matching blur=on rule, got '$out'" ;;
 	esac
-	after_effects=$("$SHALEC_BIN" query --effects)
-	before_blur_excluded=$(printf '%s\n' "$before_effects" | sed -n 's/.*"name":"blur","runs":[0-9][0-9]*,"skips":[0-9][0-9]*,"excluded":\([0-9][0-9]*\).*/\1/p')
-	after_blur_excluded=$(printf '%s\n' "$after_effects" | sed -n 's/.*"name":"blur","runs":[0-9][0-9]*,"skips":[0-9][0-9]*,"excluded":\([0-9][0-9]*\).*/\1/p')
-	[ -n "$before_blur_excluded" ] && [ -n "$after_blur_excluded" ] && [ "$after_blur_excluded" -gt "$before_blur_excluded" ] ||
-		fail "blur.exclude should increase blur excluded counter; before='$before_effects' after='$after_effects'"
+	out=$("$SHALEC_BIN" query --effects)
+	case "$out" in
+		*'"blur":{"enabled":true,"strength":0,"exclude":"app_id=NoBlur","excluded":1}'*) ;;
+		*) fail "query --effects should report one currently blur-excluded window, got '$out'" ;;
+	esac
 	stop_rule_client
 	wait_for_node_count "$base_nodes"
 	"$SHALEC_BIN" config blur.enabled false || fail "config blur.enabled restore after blur exclude failed"
@@ -295,7 +274,6 @@ if [ -x "${HEADLESS_CLIENT_BIN:-}" ]; then
 		*'"effects":{"opacity":1.0000,"corner":0,"blur":false,"shadow":{"enabled":false,"radius":0,"opacity":0.0000,"offset":{"x":0,"y":0}},"animation":{"window_open":0,"window_close":0,"move":0,"resize":0,"workspace":0}}'*'"app_id":"LiveEffectProbe"'*) ;;
 		*) fail "live effect probe should start with default effects, got '$out'" ;;
 	esac
-	before_effects=$("$SHALEC_BIN" query --effects)
 	"$SHALEC_BIN" rule -a LiveEffectProbe opacity=0.7 corner=5 blur=on ||
 		fail "rule -a LiveEffectProbe live effects failed"
 	out=$("$SHALEC_BIN" query -T -n focused)
@@ -309,15 +287,6 @@ if [ -x "${HEADLESS_CLIENT_BIN:-}" ]; then
 		*'"effects":{"opacity":0.7000,"corner":5,"blur":true,"shadow":{"enabled":false,"radius":0,"opacity":0.0000,"offset":{"x":0,"y":0}},"animation":{"window_open":0,"window_close":0,"move":0,"resize":0,"workspace":0}}'*'"app_id":"LiveEffectProbe"'*) ;;
 		*) fail "effect rule add should update already-mapped client metadata when blur is enabled, got '$out'" ;;
 	esac
-	after_effects=$("$SHALEC_BIN" query --effects)
-	before_opacity_dirty=$(printf '%s\n' "$before_effects" | sed -n 's/.*"name":"opacity","runs":[0-9][0-9]*,"skips":[0-9][0-9]*,"dirty":\([0-9][0-9]*\).*/\1/p')
-	after_opacity_dirty=$(printf '%s\n' "$after_effects" | sed -n 's/.*"name":"opacity","runs":[0-9][0-9]*,"skips":[0-9][0-9]*,"dirty":\([0-9][0-9]*\).*/\1/p')
-	[ -n "$before_opacity_dirty" ] && [ -n "$after_opacity_dirty" ] && [ "$after_opacity_dirty" -gt "$before_opacity_dirty" ] ||
-		fail "live rule reapply should dirty opacity metadata; before='$before_effects' after='$after_effects'"
-	before_blur_dirty=$(printf '%s\n' "$before_effects" | sed -n 's/.*"name":"blur","runs":[0-9][0-9]*,"skips":[0-9][0-9]*,"excluded":[0-9][0-9]*,"dirty":\([0-9][0-9]*\).*/\1/p')
-	after_blur_dirty=$(printf '%s\n' "$after_effects" | sed -n 's/.*"name":"blur","runs":[0-9][0-9]*,"skips":[0-9][0-9]*,"excluded":[0-9][0-9]*,"dirty":\([0-9][0-9]*\).*/\1/p')
-	[ -n "$before_blur_dirty" ] && [ -n "$after_blur_dirty" ] && [ "$after_blur_dirty" -gt "$before_blur_dirty" ] ||
-		fail "live rule reapply should dirty blur metadata; before='$before_effects' after='$after_effects'"
 	"$SHALEC_BIN" rule -r all || fail "rule -r all after live effect reapply failed"
 	out=$("$SHALEC_BIN" query -T -n focused)
 	case "$out" in

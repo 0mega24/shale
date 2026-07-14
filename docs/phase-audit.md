@@ -71,16 +71,15 @@ Implemented:
 - Window blur uses SceneFX's regular per-node blur path. Shale deliberately
   does not enable `should_only_blur_bottom_layer` until it also owns an
   optimized blur layer sized per output.
+- `query --effects` now returns the v2 SceneFX-backed object from
+  `docs/ipc.md`: renderer, pinned SceneFX version, configured opacity,
+  blur/corner/shadow/animation state, and current blur-excluded window count.
 
 Partial / remaining:
 - Blur is wired through SceneFX and headless-contract verified, but visual
   blur output still needs nested/DRM manual evidence.
-- `query --effects` still reports transitional counters, not final
-  SceneFX-backed effect state.
 - Nested headless IPC smoke passes with a real client; nested visual and DRM
   smoke have not been run.
-- Remove stale render instrumentation from `query --effects` or redefine it
-  around scenefx-backed state.
 - The old `shale:effects_pixman_smoke` target is a v1 leftover and must be
   rewritten for the SceneFX/GLES path before it can be phase evidence.
 
@@ -94,6 +93,8 @@ Exit evidence:
   shale:contract shale:contract_multimonitor shale:contract_three_monitor
   shale:contract_restart_cleanup shale:contract_floating_close
   shale:contract_xwayland --print-errorlogs`: pass.
+- `meson test -C build shale:contract --print-errorlogs`: pass after the
+  `query --effects` v2 contract rewrite.
 - `meson test -C build --suite shale-hkd --print-errorlogs`: pass.
 - Runtime smoke: headless IPC/client contract passed; nested visual and DRM
   manual smoke not run.

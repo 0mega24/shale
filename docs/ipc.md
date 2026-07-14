@@ -340,11 +340,12 @@ or repurposing a field is a breaking change and bumps §3's version.
   "version": 2,
   "type": "effects",
   "renderer": "gles2",
-  "scenefx_version": "0.4.x",
-  "blur": {"enabled": true, "strength": 3, "excluded": 1},
-  "corner": {"configured_radius": 8},
+  "scenefx_version": "0.5.0",
+  "opacity": {"enabled": true, "default": 0.82},
+  "blur": {"enabled": true, "strength": 7, "exclude": "", "excluded": 1},
+  "corner": {"configured_radius": 8, "visual": "sdf"},
   "shadow": {"enabled": true, "radius": 24, "opacity": 0.55, "offset": [0, 6]},
-  "animation": {"window_open": "fade,140ms,easeOut"}
+  "animation": {"enabled": true, "window_open": 140, "window_close": 90, "move": 0, "resize": 0, "workspace": 0}
 }
 ```
 
