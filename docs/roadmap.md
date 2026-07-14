@@ -83,6 +83,12 @@ Deliverables:
   row. `transpose` is intentionally out of Phase 2 unless a compatible
   bspwm-shaped command is designed later.
 - Geometry wired to `wlr_scene` nodes.
+- Monocle layout keeps the focused window on top when entering or cycling
+  monocle, and exposes a documented way to reorder the visible monocle stack
+  independently of tree shape so users can choose what is on the surface.
+  It must also support a full-surface mode for shell/panel clients such as
+  quickshell: no gaps, no borders, and no rounded corners, using config-driven
+  policy rather than hardcoded special cases.
 - Solid-color border rendering (no effects yet — those are Phase 6).
 
 Exit criteria: opening N windows produces a BSP-tiled layout; automated tests

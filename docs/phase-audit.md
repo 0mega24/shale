@@ -103,6 +103,15 @@ Implemented:
 
 Missing or unverified:
 - Multi-hour session stability is not recorded.
+- Monocle stack policy is not yet verified against the desired behavior:
+  entering/cycling monocle should keep the focused window on top, and Shale
+  needs a documented IPC/user action for reordering which monocle window is
+  on the visible surface without changing the BSP tree shape.
+- Monocle full-surface policy is partial: `borderless_monocle` and
+  `gapless_monocle` exist as config keys, but rounded corners are still driven
+  by the normal `corner.radius` path. Monocle needs config-driven corner
+  suppression as well, so clients like quickshell can occupy the whole
+  allowable surface with no border, no spacing, and square corners.
 
 Implemented and verified this session:
 - Visual preselection feedback: a `presel_feedback_color`-filled
