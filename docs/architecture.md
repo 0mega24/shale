@@ -132,6 +132,17 @@ footnotes.
   layout.** No global layout-box union; each monitor's own rectangle
   drives its own tiling independently, which is what makes hot-plug and
   independent per-output resize correct.
+- **Monitor identity is EDID-keyed, not connector-keyed.** A connector
+  name (`DP-1`) identifies a port; an EDID make/model/serial identifies
+  the physical screen. `shale_monitor` carries both. Position, mode,
+  desktop ring, and scoped `config` targeted at an identity selector
+  before that monitor is even connected are stored as a pending profile
+  and applied automatically the moment a matching output binds — this is
+  what makes "plug a known monitor into any port and get the right
+  workspaces/position/gaps back" work without an external profile daemon.
+  Full command shape and JSON in `docs/ipc.md` §11. Wallpaper assignment
+  itself stays external (`SCOPE.md`); shale's job is only making sure the
+  name a wallpaper spawner targets is identity-stable, not port-stable.
 
 ## Module map
 

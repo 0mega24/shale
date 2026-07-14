@@ -209,6 +209,15 @@ Deliverables:
   order (top-to-bottom, left-to-right).
 - Hot-plug: disconnect migrates the active desktop tree and floating
   windows to a surviving monitor; reconnect re-binds.
+- **Monitor identity & profiles** (`docs/ipc.md` §11, `docs/architecture.md`):
+  EDID make/model/serial identity exposed via selectors, `query -M`, and
+  new `monitor_connect`/`monitor_disconnect` events. `monitor`/`desktop`/
+  scoped-`config` commands targeting an identity selector for a
+  not-yet-connected monitor are stored as a pending profile and applied
+  automatically on connect — position, mode, desktop ring, and scoped
+  config all follow the physical monitor across ports, not just the
+  connector. `monitor -n` against an identity assigns a stable logical
+  name external tools (wallpaper spawners, status bars) can target.
 - `wlr-output-management` (kanshi, wlr-randr).
 - Full `desktop`/`monitor` command surface: focus, swap, move, reorder,
   rename, remove, reset, add-void — all real tree/graph operations, not
@@ -236,6 +245,10 @@ Exit test:
 - Disconnect/reconnect a monitor: windows survive, workspace layout
   restored on the surviving monitor, then re-bound on reconnect.
 - A kanshi profile applies through `wlr-output-management`.
+- A monitor profile declared in `shalerc` by identity selector (position,
+  mode, desktop ring, scoped config) applies correctly when that monitor
+  is plugged into a *different* port than it was configured against, and
+  `query -M`'s `name` stays stable across the move.
 - `rule -a Firefox desktop=^2 corner=0` both places Firefox on desktop 2
   and disables its corners.
 - A scratchpad terminal toggles in/out via keybind and obeys all three

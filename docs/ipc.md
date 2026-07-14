@@ -102,7 +102,10 @@ Selectors combine: `biggest.local.floating` is valid.
 
 Node selector filter set: `floating`, `tiled`, `hidden`, `urgent`, `leaf`,
 `window`, `sticky`, `private`, `locked`, `marked`, `scratch` (always
-evaluates false — scratchpad windows never enter the BSP tree, see §11).
+evaluates false — scratchpad windows never enter the BSP tree, see §10).
+
+Monitor selectors additionally accept `<MAKE>:<MODEL>:<SERIAL>`, an
+EDID-derived identity selector — see §11.
 
 ## 5. Command grammar
 
@@ -197,7 +200,7 @@ consume them in tree order before normal insertion splits another window.
 
 > **Deliberate bspc divergence:** `-T`/`--tree` with no `-n` selector dumps
 > only the tiled BSP tree. Floating nodes are detached from that tree
-> while floating (see §11) and live in a separate internal list, so they
+> while floating (see §10) and live in a separate internal list, so they
 > are absent from the whole-tree dump — unlike bspwm, where floating
 > nodes remain part of the same tree structure. A floating node is still
 > reachable via `query -T -n <id>` / `-n focused`, and still appears in
@@ -286,7 +289,7 @@ shalec scratchpad list-profiles
 shalec scratchpad promote [PROFILE|last]
 ```
 
-See §11 for the architecture. Config keys: `scratchpad.spawn_command`,
+See §10 for the architecture. Config keys: `scratchpad.spawn_command`,
 `scratchpad.default`, `scratchpad.profile_<NAME>` (up to 16 profiles),
 `scratch.width_ratio`, `scratch.height_ratio` (default `0.5`, centered).
 
@@ -354,11 +357,32 @@ instrumentation of a pipeline shale no longer owns. If per-effect
 introspection deeper than this is needed later, it's a scenefx feature
 request (see `SCOPE.md`), not a reason to reintroduce shale-side counters.
 
+### `query -M` monitor object (excerpt, v2 adds `identity`)
+
+```json
+{
+  "version": 2,
+  "type": "monitor",
+  "id": "0x02",
+  "name": "desk-left",
+  "connector": "DP-1",
+  "identity": {"make": "DEL", "model": "U2720Q", "serial": "ABC123"},
+  "rectangle": {"x": 0, "y": 0, "width": 3840, "height": 2160}
+}
+```
+
+`name` is the logical, identity-stable name (§11) if one was assigned via
+`monitor -n` against an identity selector, else it defaults to
+`connector`. External tools that want replug-stable targeting (wallpaper
+spawners, status bars) should key off `name`, not `connector`.
+
 ### Event catalogue
 
 Terse mode (default, bspwm-compatible), space-separated fields, IDs in hex:
 
 ```
+monitor_connect 0x02 DEL:U2720Q:ABC123
+monitor_disconnect 0x02 DEL:U2720Q:ABC123
 monitor_focus 0x02
 desktop_focus 0x02 0x0a
 desktop_layout 0x02 0x0a tiled
@@ -459,3 +483,82 @@ debounced, opt-in setting):
 `promote` removes a visible scratchpad window from the scratchpad list,
 inserts it into the focused workspace as a managed node, and sets its
 `locked` flag.
+
+## 11. Monitor identity & profiles
+
+**Problem this solves:** a monitor's connector name (`DP-1`, `HDMI-A-1`)
+identifies a physical *port*, not a physical *monitor*. Move a cable to a
+different port, dock/undock a laptop, or reconnect through a different
+hub, and the connector name changes even though it's the same screen — so
+anything keyed by connector name (desktop ring, position, scoped config,
+which wallpaper to show) silently resets. bspwm doesn't have this problem
+because X11 has no equivalent hot-plug identity question at this layer;
+shale does, because Wayland output objects are created fresh per connect
+with wlroots handing back whatever the kernel calls that port this time.
+
+**Identity.** Every `shale_monitor` bound to a real output additionally
+carries an EDID-derived identity: `make`, `model`, `serial` (from
+`wlr_output`'s `make`/`model`/`serial` fields, populated by wlroots from
+the connected display's EDID). This identity is exposed:
+- As a selector form, `<MAKE>:<MODEL>:<SERIAL>` (§4), usable anywhere a
+  monitor selector is accepted, including targeting a monitor **before**
+  it's physically connected.
+- In `query -M` output, alongside the connector name and the logical
+  (possibly user-renamed) name.
+- In `monitor_connect`/`monitor_disconnect` events (new event names,
+  emitted in addition to the existing hot-plug graph transition — see
+  §6's event catalogue), so external tools (wallpaper spawners, status
+  bars) can react to identity rather than connector name.
+
+A monitor missing usable EDID fields (rare, but real for some KVMs/
+adapters) falls back to `unknown:unknown:<connector-name>` as its
+identity — stable within one boot, not guaranteed stable across a cable
+move, which is the honest limit of what EDID-less hardware allows.
+
+**Profiles.** Any `monitor`/`desktop`/scoped-`config` command targeting an
+identity selector for a monitor that isn't currently connected doesn't
+error — it's stored as a **pending profile** keyed by that identity. The
+moment an output connects whose EDID identity matches, shale applies every
+pending command for that identity, in the order they were issued, before
+the monitor's first relayout. This means `shalerc` can declare per-monitor
+setup declaratively and unconditionally, the same way it declares
+everything else — no separate profile file, no external daemon required
+(unlike kanshi, which applies profiles from outside over
+`wlr-output-management` and only helps with mode/position/scale, not
+desktop rings or shale's own scoped config):
+
+```sh
+# ~/.config/shale/shalerc — monitor profiles, applied whenever each
+# physical monitor connects, regardless of which port it's plugged into
+shalec monitor "DEL:U2720Q:ABC123"  --pos 0,0    --mode 3840x2160@60
+shalec monitor "DEL:U2720Q:ABC123"  -d "1 2 3 4"
+shalec config  -m "DEL:U2720Q:ABC123" window_gap 12
+
+shalec monitor "AUO:B140HAN:0"      --pos 3840,0 --mode 1920x1080@60
+shalec monitor "AUO:B140HAN:0"      -d "5 6"
+```
+
+`monitor -n NAME` against an identity selector sets a **stable logical
+name** for that identity, re-applied on every future connect regardless of
+connector — this is what a per-monitor wallpaper spawner should key off,
+since it's shale-assigned and identity-stable rather than kernel-assigned
+and port-stable:
+
+```sh
+shalec monitor "DEL:U2720Q:ABC123" -n desk-left
+shalec monitor "AUO:B140HAN:0"     -n laptop-panel
+# elsewhere in shalerc, after shale assigns stable names above:
+swaybg -o desk-left     -i ~/wallpapers/desk.png   -m fill &
+swaybg -o laptop-panel  -i ~/wallpapers/laptop.png -m fill &
+```
+
+Wallpaper rendering itself stays out of shale's scope (`SCOPE.md`'s
+"Never" list — no compositor-side asset rendering); what shale owns is
+making sure the *name* an external tool targets is stable across replugs,
+which is the actual reusability problem.
+
+**What "resets to default" on a genuinely new monitor.** An identity never
+seen before gets shale's existing bootstrap behavior: default desktop
+ring, default position (appended per the existing rectangle-sort hot-plug
+policy), global (unscoped) config. There's no silent guessing at intent
+for hardware shale has never been told about.
