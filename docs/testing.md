@@ -32,11 +32,13 @@ Runs on every commit, part of CI, expected to take seconds.
 ## Layer 2 — headless compositor integration tests
 
 Scope: anything that needs a real event loop and scene graph, but not a
-real display or GPU — IPC round-trips, tree-to-scene wiring, multi-output
+real display or hardware GPU — IPC round-trips, tree-to-scene wiring, multi-output
 behavior, hotkey dispatch.
 
-- Driven by wlroots' headless backend (`WLR_BACKENDS=headless`) plus the
-  Pixman software renderer, so this layer runs in CI without a GPU.
+- Driven by wlroots' headless backend (`WLR_BACKENDS=headless`) plus
+  SceneFX's GLES renderer (`WLR_RENDERER=gles2`). On CI this requires Mesa
+  llvmpipe or another software EGL/GLES path; wlroots' Pixman renderer is not
+  valid for the SceneFX 0.5 scene path.
 - A test harness starts `shale` headless with N virtual outputs, connects
   to `$XDG_RUNTIME_DIR/shale-socket` as a real `shalec`-shaped client, and
   drives it purely over IPC — this doubles as the IPC contract test for
@@ -69,37 +71,31 @@ Before adding long-lived Phase 5 state, capture a headless compositor memory
 baseline with:
 
 ```
-test/memory_baseline.sh --renderer pixman
 test/memory_baseline.sh --renderer gles2
 ```
 
 Compare PSS first. RSS includes shared renderer and driver mappings, so a
-GLES run can look large even when Shale's private heap is small. The Pixman
-run is the software-renderer baseline; the GLES run captures the Mesa/driver
-stack cost that appears in real sessions.
+GLES run can look large even when Shale's private heap is small. For v2,
+GLES/llvmpipe is the software-rendered baseline because SceneFX owns the
+render pass.
 
 ## Layer 3 — render & effects verification
 
 Scope: the Phase 6 effects pipeline, where correctness is partly visual.
 
-- Damage-tracking verification: the render loop reports per-effect
-  `damage_runs`/`damage_skips` through `query --effects`. The Pixman smoke
-  asserts that enabled corner, blur, shadow, and animation regions run when
-  their mapped client's region is damaged; a later idle-frame test should
-  assert untouched regions produce only skips across N frames.
+- Damage-tracking verification: v1's shale-owned `damage_runs`/
+  `damage_skips` counters are being removed as `query --effects` is
+  rewritten around SceneFX-backed state.
 - Reference-image diffing: render a fixed scene (known window layout, known
-  effect config) via the Pixman software fallback, capture with
+  effect config) via the GLES/llvmpipe path, capture with
   `wlr-screencopy`, and compare against a checked-in reference PNG with a
   perceptual diff threshold. Catches shader regressions without requiring a
   GPU in CI. Until Shale implements `wlr-screencopy-v1`, `grim` cannot
   capture from Shale directly; use the nested Xephyr/ImageMagick smoke below
   for local screenshots.
-- Software-fallback smoke:
-  `meson test -C build shale:effects_pixman_smoke` starts the headless Pixman
-  renderer, maps a real xdg-shell client with all Phase 6 effect metadata
-  configured, and verifies `query --effects` reports the software renderer
-  and effect instrumentation. This is not a replacement for the reference
-  image diff.
+- Software-fallback smoke: the old `shale:effects_pixman_smoke` target is a
+  v1 leftover and must be rewritten for SceneFX/GLES before Phase 6 can use
+  it as evidence. It is not a Phase 1 gate.
 - Nested visual smoke:
   `meson test -C build shale:effects_visual_xephyr_smoke` starts Shale inside
   a disposable Xephyr display with the Pixman renderer, maps a real
@@ -109,7 +105,7 @@ Scope: the Phase 6 effects pipeline, where correctness is partly visual.
   test skips when no outer X display or screenshot tooling is available.
 - GPU-specific passes (dual-kawase blur, SDF corners on GLES2/Vulkan) are
   re-verified manually on real hardware per the hardware matrix below,
-  since CI runs the software fallback only.
+  since CI runs only the headless software EGL/GLES path.
 - Frame-timing sanity: a scripted session (open/tile/close N windows with
   every effect enabled) should hold a target frame budget on reference
   hardware; regressions here are a manual bisection, not an automated gate,

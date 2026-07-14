@@ -27,8 +27,8 @@ shale_lib_sources = files(
 ) + [xdg_shell_protocol_h]
 
 shale_deps = [
-  wlroots,
   scenefx,
+  wlroots,
   wayland_server,
   xkbcommon,
   pixman,

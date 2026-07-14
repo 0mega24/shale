@@ -14,9 +14,10 @@ Status words:
 ## Current State
 
 The v1 `src/render.c` and hand-written shader path were dropped according to
-`docs/audit.md`. The tree now configures and compiles against SceneFX 0.5 and
-wlroots 0.20, but Phase 1 is not complete until nested/headless smoke evidence
-proves the SceneFX frame path renders a real client.
+`docs/audit.md`. The tree now configures, compiles, and passes the headless IPC
+contract against SceneFX 0.5 and wlroots 0.20. The source is still
+intentionally between phases: it is not link-complete until Phase 1 finishes
+the remaining SceneFX effect-node rewrite and manual smoke evidence.
 
 ## Phase 0 - Documents before code
 
@@ -54,6 +55,8 @@ Status: `partial`.
 
 Implemented:
 - Top-level build uses SceneFX 0.5 and wlroots 0.20.
+- Runtime renderer creation now uses SceneFX's `fx_renderer_create()`; the
+  headless contract path runs with `WLR_RENDERER=gles2`.
 - Scene includes use `<scenefx/types/wlr_scene.h>`.
 - Output frame handling commits through `wlr_scene_output_commit()` and sends
   frame-done through `wlr_scene_output_send_frame_done()`.
@@ -64,10 +67,28 @@ Partial / remaining:
 - Blur is not yet wired to SceneFX 0.5's explicit `wlr_scene_blur` nodes.
 - `query --effects` still reports transitional counters, not final
   SceneFX-backed effect state.
-- Nested/headless smoke with a real client has not been rerun.
+- Nested headless IPC smoke passes with a real client; nested visual and DRM
+  smoke have not been run.
 - Remove stale render instrumentation from `query --effects` or redefine it
   around scenefx-backed state.
+- The old `shale:effects_pixman_smoke` target is a v1 leftover and must be
+  rewritten for the SceneFX/GLES path before it can be phase evidence.
 
 Exit evidence:
 - `meson compile -C build`: pass.
-- Runtime smoke: not run.
+- `meson test -C build shale:parser shale:selector shale:tree shale:bindings
+  --print-errorlogs`: pass.
+- `meson test -C build shale:contract --print-errorlogs`: pass with
+  `WLR_BACKENDS=headless WLR_RENDERER=gles2`.
+- `meson test -C build shale:parser shale:selector shale:tree shale:bindings
+  shale:contract shale:contract_multimonitor shale:contract_three_monitor
+  shale:contract_restart_cleanup shale:contract_floating_close
+  shale:contract_xwayland --print-errorlogs`: pass.
+- `meson test -C build --suite shale-hkd --print-errorlogs`: pass.
+- Runtime smoke: headless IPC/client contract passed; nested visual and DRM
+  manual smoke not run.
+
+Blocked / decisions:
+- `WLR_RENDERER=pixman` is not a valid Phase 1 contract for SceneFX 0.5. It
+  reaches SceneFX's render-pass assertion because the SceneFX renderer owns
+  that path. Use GLES/llvmpipe for headless software coverage.

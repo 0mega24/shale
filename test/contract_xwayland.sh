@@ -21,7 +21,7 @@ cleanup() {
 trap cleanup EXIT INT TERM
 
 startup="$X11_CLIENT_BIN >'$X11_LOG' 2>&1"
-WLR_BACKENDS=headless WLR_RENDERER=pixman WLR_LIBINPUT_NO_DEVICES=1 \
+WLR_BACKENDS=headless WLR_RENDERER=gles2 WLR_LIBINPUT_NO_DEVICES=1 \
 	"$SHALE_BIN" -s "$startup" >"$SHALE_LOG" 2>&1 &
 SHALE_PID=$!
 

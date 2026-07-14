@@ -6,6 +6,7 @@
 #include <unistd.h>
 #include <wlr/render/gles2.h>
 #include <wlr/render/pixman.h>
+#include <scenefx/render/fx_renderer/fx_renderer.h>
 #include <wlr/types/wlr_output.h>
 #include <wlr/types/wlr_output_layout.h>
 #include <wlr/util/log.h>
@@ -33,6 +34,9 @@ static const char *renderer_name(struct wlr_renderer *renderer) {
 		return "pixman";
 	}
 	if (wlr_renderer_is_gles2(renderer)) {
+		return "gles2";
+	}
+	if (fx_get_renderer(renderer) != NULL) {
 		return "gles2";
 	}
 	return "unknown";

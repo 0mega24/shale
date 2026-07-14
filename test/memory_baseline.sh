@@ -1,14 +1,14 @@
 #!/bin/sh
 set -u
 
-RENDERER=${WLR_RENDERER:-pixman}
+RENDERER=${WLR_RENDERER:-gles2}
 RUN_SECONDS=${RUN_SECONDS:-30}
 TOP=${TOP:-20}
 SHALE_BIN=${SHALE_BIN:-./build/src/shale}
 
 usage() {
 	cat <<EOF
-usage: $0 [--renderer pixman|gles2] [--seconds N] [--top N]
+usage: $0 [--renderer gles2] [--seconds N] [--top N]
 
 Starts a short-lived headless shale session and reports process memory from
 /proc. PSS is the main number to compare across runs; RSS includes shared
