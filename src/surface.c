@@ -13,8 +13,10 @@
 #include "shale.h"
 
 struct opacity_ctx {
+	struct shale_toplevel *toplevel;
 	float opacity;
 	int corner_radius;
+	bool blur;
 };
 
 static void set_buffer_opacity(struct wlr_scene_buffer *buffer,
@@ -24,6 +26,15 @@ static void set_buffer_opacity(struct wlr_scene_buffer *buffer,
 	(void)sy;
 	wlr_scene_buffer_set_opacity(buffer, ctx->opacity);
 	wlr_scene_buffer_set_corner_radius(buffer, ctx->corner_radius);
+	if (ctx->blur && ctx->toplevel != NULL && ctx->toplevel->blur != NULL) {
+		struct wlr_scene_surface *scene_surface =
+			wlr_scene_surface_try_from_buffer(buffer);
+		if (scene_surface != NULL &&
+				scene_surface->surface == shale_toplevel_surface(ctx->toplevel)) {
+			wlr_scene_blur_set_transparency_mask_source(ctx->toplevel->blur,
+				buffer);
+		}
+	}
 }
 
 static bool shadow_equal(struct shale_shadow_effect a, struct shale_shadow_effect b) {
@@ -207,9 +218,13 @@ void shale_effects_apply_toplevel(struct shale_toplevel *toplevel) {
 		!shadow_equal(toplevel->node->applied_shadow, shadow);
 	bool animation_dirty = !toplevel->node->effects_initialized ||
 		!animation_equal(toplevel->node->applied_animation, animation);
+	shale_shadow_update(toplevel);
+	shale_blur_update(toplevel, blur, corner_radius);
 	struct opacity_ctx ctx = {
+		.toplevel = toplevel,
 		.opacity = (float)opacity,
 		.corner_radius = corner_radius,
+		.blur = blur,
 	};
 	wlr_scene_node_for_each_buffer(&toplevel->scene_tree->node,
 		set_buffer_opacity, &ctx);
@@ -279,8 +294,6 @@ void shale_effects_apply_toplevel(struct shale_toplevel *toplevel) {
 	toplevel->node->applied_blur = blur;
 	toplevel->node->applied_shadow = shadow;
 	toplevel->node->applied_animation = animation;
-	shale_shadow_update(toplevel);
-	shale_blur_update(toplevel, blur, corner_radius);
 	shale_corner_update(toplevel);
 }
 

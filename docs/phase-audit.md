@@ -65,6 +65,9 @@ Implemented:
 - Blur rules/config now create and maintain `wlr_scene_blur` nodes under each
   toplevel scene tree, with SceneFX strength, corner radius, sizing, and
   visibility updates driven by Shale's existing effect resolution.
+- Blur nodes use the toplevel's main scene buffer as their SceneFX
+  transparency mask source, so transparent clients expose blurred background
+  instead of an opaque blur rectangle.
 
 Partial / remaining:
 - Blur is wired through SceneFX and headless-contract verified, but visual
