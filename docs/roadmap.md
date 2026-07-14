@@ -1,261 +1,319 @@
-# Development phases
+# Roadmap (v2, scenefx-based rebuild)
 
-Nine phases, numbered 0-8. Every phase after Phase 3 should be dogfoodable:
-you should be able to daily-drive shale by the end of Phase 5, with effects
-arriving through Phase 6. Each phase lists its exit criteria, the concrete
-deliverables that satisfy them, and what it depends on. See `docs/testing.md`
-for how each phase gets verified before moving on. See
-`docs/phase-audit.md` for the current implementation status, open
-assumptions, and remediation queue.
+Eight phases, numbered 0-7. This supersedes the v1 roadmap. The
+difference from v1 isn't the feature set — it's where features land:
+multi-monitor, receptacles, void spaces, count-split, and scratchpad were
+all real v1 deliverables, but several landed ad hoc, ahead of their
+"official" phase, because the phase boundaries didn't anticipate them.
+This version puts each of them in the earliest phase that actually needs
+them, so nothing has to jump the queue again. Effects (blur, shadow,
+rounded corners) are a **Phase 1** deliverable, not Phase 6 — scenefx
+makes them close to free, so there's no reason to defer them.
 
-## Current State
+See `SCOPE.md` for the three-tier in/later/never list, `docs/audit.md` for
+what transplants from the real v1 tree vs. gets rewritten vs. dropped, and
+`docs/architecture.md` for the scene-graph and module design each phase
+builds toward. `docs/ipc.md` is frozen before Phase 3 writes any socket
+code; Phase 3 implements it, not the other way around.
 
-Development is moving into Phase 6. Phase 5 is complete, with automated
-coverage and user-reported manual exit evidence recorded in
-`docs/phase-audit.md` and `docs/manual-qa.md`. Phase 4's original full-day
-daily-drive soak remains deferred by project decision, but it no longer
-blocks Phase 6 work.
+Every phase has an exit test. If the exit test fails, don't start the next
+phase. Tag `phase-N-complete` at each real gate.
 
-Remaining near-term work:
-- Design the Phase 6 render path around wlroots 0.18 before landing effects.
-- Add render instrumentation hooks for damage/effect verification.
-- Implement and verify the effect pipeline incrementally: opacity first,
-  then corners, blur, shadows, and animations.
+## Phase 0 — Documents before code
 
-## Phase 0 — Foundations
-
-**Goal:** lock decisions that would be expensive to change later, before any
-compositor code exists.
+**Goal:** every planning document is real and complete before anything
+compiles.
 
 Deliverables:
-- Naming locked: `shale` (compositor), `shalec` (client), `shalerc` (startup
-  script), `shale-hkd` (hotkey shim).
-- License: BSD-2-Clause (matches bspwm and sxhkd).
-- Repo scaffold: `meson.build`, `src/`, `docs/`, CI skeleton.
-- `docs/ipc.md`: the full subject/verb/flag matrix and event-stream format,
-  written before any IPC code, so the client-side contract is fixed first.
-- Decision: bspc-strict grammar for shared subjects, shale-native subjects
-  for anything new (recorded in `docs/ipc.md`'s compatibility posture).
+- `SCOPE.md`, `docs/ipc.md`, `docs/architecture.md`, `docs/audit.md` exist
+  and are filled in (this pass).
+- `docs/audit.md` tags every file in the current `src/`, `shalec/`,
+  `shale-hkd/`, `test/`, `docs/` tree — done in this pass.
+- `wlroots` and `scenefx` pinned as meson subprojects.
+- Old `docs/phase-audit.md` and `docs/phase5-design.md` moved to
+  `docs/archive/` (real historical record, not deleted — see
+  `docs/audit.md`).
 
-Exit criteria: this document, `docs/ipc.md`, and a buildable-but-empty
-`meson.build` exist and are committed.
+Exit test: someone who has never touched shale can read `docs/ipc.md` and
+list every command `shalec` will accept. `SCOPE.md` has no vague
+"maybe"/"eventually" entries — every deferred item names the phase or
+condition that unlocks it.
 
-## Phase 1 — Walking skeleton
+## Phase 1 — Walking skeleton, with effects
 
-**Goal:** a `tinywl`-derived compositor that opens one window on one
-monitor. No BSP tree, no IPC, no hotkeys beyond what's needed to quit.
-
-Deliverables:
-- Fork `tinywl.c`, split into `main.c`, `output.c`, `surface.c`, `input.c`,
-  `seat.c`.
-- `xdg-shell` surface support (map, unmap, configure).
-- Single output, floating cursor, keyboard focus, single hardcoded
-  quit-key binding.
-- Runs from a TTY via the wlroots DRM backend.
-- Runs nested inside an existing sway/gnome session for fast iteration.
-- Runs on the NVIDIA proprietary driver, not just Mesa. This is a Phase 1
-  checkbox specifically so a driver-quirk discovery doesn't surface at
-  Phase 8 (see `docs/testing.md` hardware matrix).
-
-Exit criteria: a client (e.g. `alacritty` or `foot`) opens, renders, and
-closes cleanly both nested and on bare DRM, on both the NVIDIA proprietary
-driver and Mesa.
-
-Depends on: Phase 0 (wlroots version pin recorded in `meson.build`).
-
-## Phase 2 — BSP tree
-
-**Goal:** reimplement bspwm's tree inside shale's process. The original plan
-allowed hardcoded keybindings to stand in until Phase 4; in the current tree,
-IPC and hotkey scaffolding landed early, so Phase 2 validation uses `shalec`
-and the test suite instead of adding temporary keybindings.
+**Goal:** a `tinywl`-shaped compositor that opens one window on one
+monitor, rendered through scenefx with blur/shadow/corners live from the
+first frame. No BSP tree, no IPC, no hotkeys beyond quit.
 
 Deliverables:
-- `tree.c`: node struct with parent, children, split type, split ratio,
-  client pointer.
-- Insertion modes: focused-leaf automatic insertion using the focused leaf's
-  longest axis, and preselection. Spiral or biggest-leaf insertion would be a
-  new policy knob, not Phase 2 completion work.
+- `main.c`/`server.c`/`output.c`/`surface.c`/`input.c`/`seat.c`, wlroots
+  session/output/input wiring (`KEEP` per `docs/audit.md` — this is
+  boilerplate that already works).
+- `wlr_scene` replaced by `fx_scene` (scenefx) at every scene-tree
+  creation site.
+- `xdg-shell` surface support; a new surface gets an `fx_scene_buffer`
+  under a floating tree.
+- Hardcoded `corner.radius=8`, `shadow.enabled=true`, `blur.enabled=true`
+  on every buffer (config-driven defaults land properly in Phase 3; Phase
+  1 just proves the pipeline).
+- Runs nested inside an existing compositor and from a TTY via
+  `WLR_BACKENDS=drm`.
+- Runs on the NVIDIA proprietary driver, not just Mesa — a Phase 1
+  checkbox, not a Phase 7 discovery (see "NVIDIA validation" below).
+
+Exit test:
+- Nested: open a terminal, it renders with rounded corners.
+- Open a second window over the first; the second's shadow is visible on
+  the first.
+- Set the first window's opacity below 1.0 (client-side, e.g. terminal
+  transparency); the blur behind it is visible.
+- Same three checks pass on the real NVIDIA triple-monitor rig from a TTY.
+- Compositor stays under 200 MB RSS with three windows open (compare
+  against the v1 memory baseline in `docs/archive/phase-audit-v1.md`,
+  which recorded ~91 MB RSS under GLES2/Mesa with far more running — this
+  is a regression guard, not a new target).
+
+Depends on: Phase 0 (wlroots + scenefx versions pinned in `meson.build`).
+
+## Phase 2 — BSP tree & scene translator
+
+**Goal:** windows tile. All bspwm tree ops work, plus the extended
+primitives that were ad hoc in v1: receptacles, void spaces, count-split,
+full monocle policy. Effects stay on throughout.
+
+Deliverables:
+- `tree.c`: node struct (`first_child`/`second_child`/parent/split
+  type/split ratio/client/presel), ported largely verbatim from the real
+  v1 tree per `docs/audit.md` — the algorithm was already correct.
+- Insertion modes: focused-leaf automatic insertion (longest axis) and
+  preselection.
+- Tree ops: rotate, flip/mirror, circulate, balance, equalize.
+- **Receptacles** (`node -i`) and **void spaces** (`desktop --add-void`)
+  as first-class Phase 2 deliverables, not later additions.
+- **`node --split DIR COUNT`** count-split with queued void-leaf
+  consumption order.
+- **Monocle full-surface policy**: config-driven suppression of
+  border/gap/corner for monocle, plus a documented reorder action for the
+  visible monocle stack independent of tree shape.
 - Per-desktop focus history.
-- Tree operations: rotate, flip/mirror, circulate, balance, equalize.
-  `docs/ipc.md` currently exposes flip/mirror, circulate, balance, and
-  equalize; rotate exists as tree logic but is not currently a documented IPC
-  row. `transpose` is intentionally out of Phase 2 unless a compatible
-  bspwm-shaped command is designed later.
-- Geometry wired to `wlr_scene` nodes.
-- Monocle layout keeps the focused window on top when entering or cycling
-  monocle, and exposes a documented way to reorder the visible monocle stack
-  independently of tree shape so users can choose what is on the surface.
-  It must also support a full-surface mode for shell/panel clients such as
-  quickshell: no gaps, no borders, and no rounded corners, using config-driven
-  policy rather than hardcoded special cases.
-- Solid-color border rendering (no effects yet — those are Phase 6).
+- `tree_scene.c`: after every mutation, walk the tree and set scene node
+  positions/sizes against `fx_scene`.
+- Border rendering as scene-tree nodes; effect state (corner/shadow/blur)
+  stays attached per-window via scenefx setters through every insert/
+  remove/resize.
+- Hardcoded keybinds for now (compositor-owned; real IPC-driven binding
+  is Phase 4).
 
-Exit criteria: opening N windows produces a BSP-tiled layout; automated tests
-cover the tree operations and implemented IPC rows above; a contained smoke
-run exercises the layout with real clients; and the compositor does not crash
-across a multi-hour Phase 2 session.
+Exit test:
+- Open three windows: spiral-BSP tiling with visible gaps, borders,
+  corners, shadow, blur all present.
+- Focus moves west/east/north/south via hardcoded keys.
+- Kill the middle window: tree rebalances, no gap left.
+- Insert a receptacle, then map a client into it; open a void space,
+  confirm it stays empty across further window opens.
+- `node --split east 2` then split one of the resulting slots again:
+  nested geometry matches the requested layout exactly.
+- Rotate a subtree: layout updates in one frame, no flicker.
+- Entering monocle keeps the focused window on top; the reorder action
+  changes which window is visible without changing tree shape.
+- 100 open/close cycles: RSS growth under 10 MB.
+- Automated: unit coverage for every tree op above, matching the real
+  depth of the v1 `test_tree.c` suite (traversal, rotate/flip, equalize/
+  balance, circulate, insertion modes, live-retile presel, detach/
+  reattach, monocle geometry) — that suite transplants close to verbatim.
 
 Depends on: Phase 1.
 
-## Phase 3 — IPC & shalec
+## Phase 3 — IPC & shalec, to the spec
 
 **Goal:** the project becomes itself — everything moves behind the socket
-specified in `docs/ipc.md`.
+specified in `docs/ipc.md`. The spec was frozen in Phase 0; this phase
+implements it, not the other way around.
 
 Deliverables:
-- Unix socket server at `$XDG_RUNTIME_DIR/shale-socket`, framing exactly as
-  specified in `docs/ipc.md` (length-prefixed argv, status-byte response).
-- Command parser: subject → verb → flags, per the `docs/ipc.md` matrix.
-- `node`, `desktop`, `monitor`, `query`, `config`, `rule`, `subscribe`, `wm`
-  implemented against the hardcoded Phase 2 tree operations.
-- `shalec` client (~200 lines of C: connect, frame argv, print response).
-- `query -T` JSON output matching the shape documented in `docs/ipc.md`.
-- `subscribe` event stream, both terse and `--json` modes.
+- `ipc/server.c`: framing exactly as `docs/ipc.md` §2.
+- `ipc/parse.c` + selector resolution: the **full** flag surface already
+  documented in `docs/ipc.md` §5 — `node`, `desktop`, `monitor`, `query`,
+  `config` (including `-m`/`-d` scoping), `rule`, `wm`, `scratchpad`,
+  `subscribe` — not a reduced skeleton. Most of this parser transplants
+  from the real v1 `ipc_parse.c`/`ipc_selector.c` per `docs/audit.md`.
+- `ipc/dispatch.c`: routes to handlers against the Phase 2 tree; unknown
+  subjects/flags return status `1`.
+- `ipc/query.c`: `-T`/`-N`/`-D`/`-M`/`-H`/`-S`/`--effects`, JSON shapes
+  from `docs/ipc.md` §6. `--effects` reports scenefx-backed state, not
+  shale's own pass counters (the real architectural change vs. v1).
+- `ipc/subscribe.c`: event fan-out, terse and `--json` modes, catalogue
+  from `docs/ipc.md` §6.
+- `shalec.c`: client, ~250-300 lines, mirrors `bspc` invocations.
+- `shalerc`: shell script running `shalec` calls, no parser.
+- CI script that parses `docs/ipc.md`'s subject/verb tables and fails the
+  build if the parser doesn't cover every declared row.
 
-Exit criteria: every row in `docs/ipc.md`'s subject tables is implemented
-and covered by the IPC contract tests in `docs/testing.md`; the Phase 2
-hardcoded keybindings are fully replaced by `shalec` calls.
+Exit test:
+- `shalec query -T -d focused` returns JSON matching the `docs/ipc.md` §6
+  schema.
+- Every subject/verb pair in `docs/ipc.md` executes without an "unknown
+  subject/flag" error.
+- `shalec subscribe node_focus` streams events as windows are focused;
+  `--json` mode carries the same information structured.
+- Killing a `shalec` client mid-request doesn't crash `shale`.
+- Malformed frames (short length, oversize length, non-UTF-8) terminate
+  the connection cleanly per `docs/ipc.md` §2, not a crash.
+- A ~40-line waybar module driven by `shalec subscribe` updates on focus
+  change.
+- The CI verb-coverage gate is green: every `docs/ipc.md` row has a
+  handler.
 
-Depends on: Phase 2.
+Depends on: Phase 2, `docs/ipc.md` (frozen in Phase 0).
 
-## Phase 4 — Hotkey handling & shale-hkd
+## Phase 4 — Hotkeys & shale-hkd
 
-**Goal:** bindings move behind IPC entirely. An existing `sxhkdrc` works
-unmodified.
+**Goal:** bindings move entirely behind IPC. An existing `sxhkdrc` works
+unmodified. First daily-drive milestone.
 
 Deliverables:
-- Compositor-side key binding table built on `xkbcommon`.
-- `wm --bind`, `wm --unbind`, `wm --binds` (per `docs/ipc.md`).
-- Chord/mode support (bspwm-style `super + m : {t,f}` mode chains).
-- Modifier-release detection (sxhkd's `super + @Return` shape).
-- `shale-hkd`: parses `~/.config/sxhkd/sxhkdrc`, replays each binding as a
-  `shalec wm --bind` call.
-- `SIGUSR1` reload: re-parse, diff against the live binding table, apply
-  only the delta.
+- Compositor-side key binding table on `xkbcommon`, including the
+  shift-level-0 keysym lookup fix already proven necessary in v1 (real
+  bspwm/sxhkd keycode-based semantics, not post-modifier keysym
+  resolution).
+- `wm --bind`, `wm --unbind`, `wm --binds`.
+- Chord/mode support (`super + m : {t,f}`), modifier-release detection
+  (`super + @Return`).
+- `shale-hkd`: sxhkdrc parser (brace expansion, XF86 keysyms, `_`
+  placeholder), replay via `shalec wm --bind`, `SIGUSR1` diff/reload.
+  Transplants close to verbatim from v1 per `docs/audit.md` — it was
+  already validated against a real 117-line, 30-block sxhkdrc with zero
+  unsupported syntax.
+- `bindings.chain_timeout_ms`, `repeat_delay_ms`, `repeat_interval_ms` as
+  live config keys from the start, not added after the fact.
 
-Exit criteria: **first daily-drive milestone.** An existing `sxhkdrc` is
-copied in unmodified and every binding fires correctly; a full working
-session (open terminal, tile, switch desktops, quit) runs hands-on for a
-full day without a compositor restart.
+Exit test:
+- A real, unmodified `sxhkdrc` runs under `shale-hkd` and every binding
+  fires correctly.
+- `shalec wm --binds` lists all live bindings including chords.
+- `SIGUSR1` to `shale-hkd` picks up a config change without a restart.
+- A full workday daily-drive session runs without a compositor restart.
 
 Depends on: Phase 3.
 
-## Phase 5 — Multi-monitor, desktops, rules, Xwayland
+## Phase 5 — Multi-monitor, rules, scratchpad, Xwayland
 
-**Goal:** feature parity with bspwm proper, scratchpad included.
+**Goal:** feature parity with bspwm proper, including the scratchpad fork,
+shipped together rather than staged — v1 proved these all depend on each
+other in practice (rule routing needs the monitor/desktop graph; the
+scratchpad needs rule-driven capture).
 
 Deliverables:
-- Multiple outputs, each with an independent desktop ring.
-- Output hot-plug (connect/disconnect handled without a restart).
-- `wlr-output-management` protocol support (for `kanshi` and similar).
-- Full `desktop`/`monitor` command surface from `docs/ipc.md`.
-- Window rules with pattern matching on class/instance/title.
-- Receptacles (empty leaf nodes as placement slots).
-- Void spaces: explicit empty layout regions that can be added to a
-  workspace, remain part of that workspace's tree, and are not consumed by
-  normal window insertion.
-- Scratchpad rule integration: `rule -a CLASS state=scratch` routes a
-  matching client into the scratchpad list instead of the BSP tree,
-  replacing the hardcoded `app_id` capture added ahead of schedule in
-  Phase 2 (see below).
-- Scratchpad promotion: a visible scratchpad window can be promoted out of
-  the scratchpad list into the focused workspace as a locked managed window,
-  preserving the window while making its placement explicit and persistent on
-  that workspace.
-- Xwayland integration behind a config toggle.
-- Preselection UI: a semi-transparent overlay showing the pending split.
+- Real per-output monitor creation: every connected output gets its own
+  `shale_monitor` with independent desktop ring, inserted in rectangle
+  order (top-to-bottom, left-to-right).
+- Hot-plug: disconnect migrates the active desktop tree and floating
+  windows to a surviving monitor; reconnect re-binds.
+- `wlr-output-management` (kanshi, wlr-randr).
+- Full `desktop`/`monitor` command surface: focus, swap, move, reorder,
+  rename, remove, reset, add-void — all real tree/graph operations, not
+  placeholders.
+- Scoped config (`config -m`, `config -d`), lookup order desktop → monitor
+  → global.
+- Rule engine, full option set: `desktop=`, `monitor=`, `state=`,
+  `layer=`, `follow=`, `sticky=`/`hidden=`/etc. flags, `border=`,
+  `center=`, plus effect overrides (`opacity=`, `corner=`, `blur=`)
+  applied through scenefx setters at map time and live on rule change.
+- Scratchpad: separate-list architecture, the three invariants (always
+  on top while visible, at most one visible, hide-on-blur-no-debounce),
+  `promote`. `state=scratch` is the declarative capture mechanism from
+  day one — no interim hardcoded `app_id` marker.
+- Xwayland: wrapped via a thin toplevel-abstraction layer so tree/rule/
+  IPC code is shared with xdg-shell; on by default with a config toggle,
+  per `SCOPE.md` (already implemented and contract-tested in v1 — not
+  deferred here just because a generic template plan assumed a
+  from-scratch start).
+- Preselection UI: `presel_feedback_color`-filled overlay tracking presel
+  direction/ratio, with live-retile as the default mode.
 
-Exit criteria: a three-monitor NVIDIA setup runs with independent desktop
-rings per monitor, hot-plug survives a monitor being unplugged and
-replugged mid-session, and the scratchpad behaves identically to the
-`0mega24/bspwm` fork it's ported from, module for module.
-
-> **Note:** the scratchpad's core module (`src/scratchpad.c`,
-> `src/history.c`-adjacent) landed early, alongside Phase 2, because it's
-> an architectural decision rather than a feature: unlike the bspwm fork
-> (where a scratchpad window is a tree leaf carrying a `scratch` flag),
-> shale keeps scratchpad windows out of `shale_node`/`shale_desktop`
-> entirely — a separate `shale_scratchpad` list on the server. Toggling a
-> scratchpad window never triggers a tree relayout and can never be
-> accidentally tiled by a tree operation. What Phase 5 adds is the rule
-> engine that makes capture declarative (`state=scratch`) instead of the
-> temporary hardcoded `app_id` marker. See `docs/ipc.md`'s `scratchpad`
-> subject for the full command surface, already specified.
+Exit test:
+- Triple-monitor NVIDIA setup: independent desktops per output.
+- Disconnect/reconnect a monitor: windows survive, workspace layout
+  restored on the surviving monitor, then re-bound on reconnect.
+- A kanshi profile applies through `wlr-output-management`.
+- `rule -a Firefox desktop=^2 corner=0` both places Firefox on desktop 2
+  and disables its corners.
+- A scratchpad terminal toggles in/out via keybind and obeys all three
+  invariants under manual test.
+- A real Xwayland client (e.g. an X11-only app) maps, tiles, floats, and
+  closes correctly.
 
 Depends on: Phase 4.
 
-## Phase 6 — Effects pipeline
+## Phase 6 — Session protocols & ecosystem polish
 
-**Goal:** the picom-shaped work — written from scratch, MIT-headered
-shaders. See `LICENSE` and the discipline note there: read the algorithms,
-write the shader from math, never paste picom source.
-
-Deliverables:
-- Custom render loop wrapping wlroots' scene renderer.
-- Per-effect damage tracking (a blur pass only runs when its region
-  changed).
-- Blur: dual-kawase implementation.
-- Rounded corners: render each managed window into an intermediate texture,
-  apply the SDF mask there, then composite that texture in scene/stacking
-  order. This replaces the temporary post-scene overlay path; rounded
-  cutouts must reveal the actual lower scene content and respect floating,
-  scratchpad, layer, and presel ordering without full-rectangle clipping
-  hacks.
-- Drop shadow: separable gaussian silhouette pass.
-- Fade animations on map/unmap.
-- Move/resize animations with easing curves.
-- Per-window effect overrides via `rule` (a fullscreen game gets zero
-  passes).
-- Software-renderer fallback for GPU-less environments (VMs, TTY debug).
-- `query --effects` introspection, per `docs/ipc.md`.
-
-Exit criteria: all seven effects in the plan's effect inventory are
-independently toggleable at runtime via `config`, damage tracking is
-verified to skip untouched regions (see `docs/testing.md`'s render-perf
-methodology), and the software fallback renders correctly with no GPU
-present.
-
-Depends on: Phase 5 (needs the full window/rule surface to scope effects
-per-window).
-
-## Phase 7 — Session & ecosystem polish
-
-**Goal:** everything a daily driver needs that isn't the window manager
-itself.
+**Goal:** everything the daily driver needs from the wider Wayland
+ecosystem, now that layer ordering and the effects model are stable.
 
 Deliverables:
-- `ext-session-lock-v1` (swaylock/hyprlock work against shale).
-- `wlr-screencopy-v1` and `ext-image-capture-source-v1` (OBS, screenshots).
-- Built-in `shalec screenshot` IPC command.
-- Built-in `shalec clipboard` IPC command.
-- `zwlr_layer_shell_v1` support (background wallpaper clients such as
-  swaybg/swww, plus waybar, wofi, mako layers).
-- Idle notification protocol (swayidle/xss-lock replacement).
-- Cursor themes, HiDPI and per-output scaling.
-- Touchpad gestures mapped to IPC where sensible (workspace swipe, etc.).
+- `ext-session-lock-v1` (swaylock/hyprlock).
+- `wlr-screencopy-v1` + `ext-image-copy-capture-v1` (OBS, grim/slurp).
+- `ext-idle-notify-v1` (swayidle-shape daemons).
+- `xdg-decoration-v1` (SSD/CSD negotiation).
+- `xdg-desktop-portal-wlr` works out of the box.
+- Cursor themes, per-output scaling (integer only — fractional is
+  `SCOPE.md` later-stage).
+- Built-in `shalec screenshot`/`shalec clipboard` IPC commands
+  (`SCOPE.md` later-stage item promoted here once the underlying
+  protocols are proven).
 
-Exit criteria: swaylock, waybar, mako, and OBS screen capture all work
-against shale with no shale-specific patches.
+Exit test:
+- swaylock locks and unlocks correctly.
+- OBS captures a specific window via screencopy.
+- swayidle triggers screen-off after N minutes idle.
+- Screenshare through `xdg-desktop-portal-wlr` works in a real
+  video-call client.
 
-Depends on: Phase 6 (layer-shell ordering interacts with the effects
-pipeline's stacking).
+Depends on: Phase 5.
 
-## Phase 8 — Packaging & release
+## Phase 7 — Packaging & 0.1 release
 
-**Goal:** ship it. First-class citizen on BasaltOS, opt-in everywhere else.
+**Goal:** ship it. First-class citizen on BasaltOS, opt-in everywhere
+else.
 
 Deliverables:
-- Arch `PKGBUILD` (feeds into BasaltOS's repo).
-- Nix flake.
-- Debian packaging (nice-to-have, not blocking).
+- Arch `PKGBUILD` (BasaltOS repo), Nix flake, Debian packaging
+  (nice-to-have).
 - systemd and dinit user service units.
-- Sample `shalerc`, `sxhkdrc`, and waybar config under `/etc/xdg/shale/`.
-- Session file for lightdm/gdm/sddm/greetd.
-- Man pages: `shale(1)`, `shalec(1)`, `shale-hkd(1)`, `shalerc(5)`.
+- `greetd` session file, sample `/etc/xdg/shale/` configs.
+- Man pages: `shale(1)`, `shalec(1)`, `shale-hkd(1)`, `shalerc(5)`,
+  `shale-ipc(7)` (renders `docs/ipc.md`).
+- Migration guide from bspwm (subject/verb table, deltas called out).
 - Tag `0.1.0`.
 
-Exit criteria: a clean install on a fresh Arch VM, via the `PKGBUILD` alone,
-boots to a working shale session from a greetd session file.
+Exit test: a clean install on a fresh Arch VM via the `PKGBUILD` alone
+boots to a working shale session from a `greetd` session file. Someone who
+has never touched shale can configure it using only the man pages. A
+bspwm user can migrate their `bspwmrc` using only the migration guide.
 
-Depends on: Phase 7.
+Depends on: Phase 6.
+
+## NVIDIA validation, as a running checkpoint
+
+The daily-drive rig is NVIDIA proprietary + triple monitor — exactly the
+hardware most likely to expose scenefx blur precision bugs and wlroots
+direct-scanout edge cases. v1 deferred bare-DRM NVIDIA testing past Phase
+1 and only caught it for real in Phase 5; that gap doesn't reopen here.
+
+- Phase 1's exit test already requires the NVIDIA rig, from a TTY.
+- Phase 2 through Phase 6 exit tests each require a real NVIDIA-rig pass,
+  not just nested-in-sway.
+- Track scenefx's NVIDIA-related issues (e.g. border/blur precision) and
+  pin around them if needed.
+- If NVIDIA blur breaks, the fallback is per-output `blur.enabled=false`
+  as a rule, not disabling the feature globally — supported from Phase 5
+  once scoped config exists.
+
+## Later-stage-of-0.1 items, sequenced
+
+Per `SCOPE.md`: animations, non-BSP layout algorithms, touchpad gestures,
+fractional scaling, and richer JSON event payloads are real goals, not cut
+features — they're sequenced after Phase 5 (animations need the effect
+plumbing settled; non-BSP layouts need `tree_scene.c`'s translator
+boundary stable so a second layout engine has a clean seam). Track their
+unlock conditions in `SCOPE.md`, not here.

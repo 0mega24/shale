@@ -1,0 +1,95 @@
+# SCOPE.md
+
+Three lists. Nothing moves from a lower list to a higher one without a
+dated entry here justifying the move. Nothing ships in the earliest phases
+without going through here first. This file exists so "wouldn't it be cool
+if" ideas have somewhere to go that isn't the parser.
+
+This is the v2 (scenefx-based) scope, replacing the v0.1 plan's implicit
+scope. Unlike a from-scratch v0.1, several "in scope" items below were
+already built and manually validated against real hardware before this
+document existed — they're in scope because they work, not because
+they're aspirational. Everything v0.2 called "0.2+" is not cut from the
+project; it's a later stage of the same 0.1 line, sequenced after the
+core is solid, not a separate release someday.
+
+## Core (earliest phases)
+
+- BSP tree: all tree ops (rotate, flip/mirror, circulate, balance,
+  equalize), automatic + preselection insertion, focus history.
+- Receptacles (empty placement-slot leaves) and void spaces (persistent
+  empty layout regions), both already implemented — kept as first-class
+  primitives, not ad hoc additions.
+- `node --split DIR COUNT` (count-split into equal queued slots).
+- Monocle layout, including full-surface policy (no gap/border/corner) for
+  shell clients such as quickshell, and a documented reorder action for the
+  visible monocle stack independent of tree shape.
+- Multi-monitor: independent desktop rings per output, hot-plug
+  connect/disconnect with tree and floating-window migration,
+  `wlr-output-management` (kanshi).
+- Multi-desktop: full `desktop`/`monitor` command surface (focus, swap,
+  move, reorder, rename, remove, reset, add-void).
+- Scoped config (`config -m SEL`, `config -d SEL`), lookup order
+  desktop → monitor → global.
+- xdg-shell and Xwayland (already implemented and contract-tested — not
+  deferred just because a template plan assumed a from-scratch start).
+- Layer-shell (waybar, wallpaper, notifications, lock-screen layers).
+- Rules: `class`/`class:instance`/`class:instance:title` matching, full
+  option set (`desktop=`, `monitor=`, `state=`, `layer=`, `follow=`,
+  `sticky=`, `hidden=`, `border=`, `center=`, plus effect overrides).
+- Effects via scenefx from day one: blur, shadow, rounded corners
+  (per-window SDF, alpha-correct). No hand-written shader replaces these.
+- Per-window effect overrides via rules, applied at map time and live on
+  rule change.
+- IPC command + event sockets, implemented exactly to `docs/ipc.md`.
+- `shalec` client.
+- `shale-hkd` (sxhkdrc replay, chords, modifier-release, `SIGUSR1` diff
+  reload).
+- Scratchpad (ported from the `0mega24/bspwm` fork): separate list outside
+  the BSP tree, always-on-top-while-visible, at-most-one-visible,
+  hide-on-blur invariants, `promote`.
+- Session lock (`ext-session-lock-v1`), screencopy/image-capture.
+
+## Later stage of 0.1 (sequenced after core, not cut)
+
+- Fade / move / resize / workspace-transition animations. scenefx does not
+  tween; when these land they are shale-side tween loops driving scene
+  node position and scenefx opacity setters, not new shaders.
+- Non-BSP layout algorithms (e.g. a spiral/master-stack alternative to the
+  BSP tree). Real goal, sequenced late because it needs the tree/scene
+  translator boundary (`docs/architecture.md`) to be stable first so a
+  second layout engine has a clean seam to plug into instead of forking
+  `tree.c`. Reference when this phase starts: `inclement/vivarium`
+  (wlroots-based, non-BSP tiling layouts) — worth reading its layout
+  module for shape ideas before designing shale's own, same spirit as
+  checking `0mega24/bspwm` before designing scratchpad.
+- Screenshot IPC command, clipboard IPC command (protocols land early via
+  scenefx/wlroots; the `shalec` convenience wrappers come after).
+- Touchpad gestures.
+- Fractional (non-integer) per-output scaling.
+- `xdg-desktop-portal-wlr` integration polish beyond "works."
+- Optional richer JSON event payloads beyond the frozen v1 shape (the
+  `--json` flag itself ships early — see `docs/ipc.md`).
+- `external_rules_command`: the config key already exists
+  (`src/config.c`) but nothing consumes it. Either implement it as a real
+  external-scripting hook, or remove the key entirely. As of this document
+  it is unresolved — flagged, not silently shipped as a dead key.
+
+## Never
+
+- Compositor-side widgets or status bars.
+- Forking wlroots or scenefx.
+- Custom Wayland protocols.
+- Custom shaders shipped in shale's own tree (scenefx owns blur/shadow/
+  corners; if a future need genuinely exceeds scenefx's per-window SDF
+  masking, that's a scenefx feature request, not a shale shader).
+- Plugin system, Lua or any non-shell config runtime, any config file
+  format that isn't a POSIX shell script calling `shalec`.
+
+## The rule that matters
+
+Every new idea gets written into this file with a dated entry before it
+enters code. The exception process for pulling something out of "later
+stage" early: write a paragraph in this file justifying why it's actually
+a blocker for the current phase, then move the item up. No silent scope
+creep into the parser or the tree.
