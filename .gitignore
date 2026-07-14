@@ -11,7 +11,9 @@ compile_commands.json
 
 # --- meson subprojects (wrap-fetched sources, not vendored) ---
 subprojects/*/
-!subprojects/*.wrap
+subprojects/*.wrap
+!subprojects/scenefx.wrap
+!subprojects/wlroots.wrap
 subprojects/packagecache/
 subprojects/.wraplock
 
