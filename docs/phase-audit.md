@@ -108,6 +108,7 @@ Exit evidence:
   shale:contract_xwayland --print-errorlogs`: pass.
 - `meson test -C build shale:contract --print-errorlogs`: pass after the
   `query --effects` v2 contract rewrite.
+- `meson test -C build shale:layer_shell_smoke --print-errorlogs`: pass.
 - `meson test -C build shale:effects_gles_smoke --print-errorlogs`: pass.
 - `meson test -C build --suite shale-hkd --print-errorlogs`: pass.
 - Runtime smoke: headless IPC/client contract passed; nested visual and DRM

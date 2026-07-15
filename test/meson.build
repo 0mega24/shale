@@ -49,10 +49,14 @@ if wayland_client.found()
     output: 'xdg-shell-protocol-client.c',
     command: [wayland_scanner, 'private-code', '@INPUT@', '@OUTPUT@'],
   )
-
   headless_client_exe = executable(
     'headless_client',
     files('headless_client.c') + [xdg_shell_client_h, xdg_shell_client_c],
+    dependencies: [wayland_client],
+  )
+  layer_shell_client_exe = executable(
+    'layer_shell_client',
+    files('layer_shell_client.c'),
     dependencies: [wayland_client],
   )
 
@@ -63,6 +67,7 @@ if wayland_client.found()
   contract_multimonitor_test = find_program('contract_multimonitor.sh')
   contract_three_monitor_test = find_program('contract_three_monitor.sh')
   contract_restart_cleanup_test = find_program('contract_restart_cleanup.sh')
+  layer_shell_smoke_test = find_program('layer_shell_smoke.sh')
   effects_gles_smoke_test = find_program('effects_gles_smoke.sh')
   effects_visual_xephyr_smoke_test = find_program('effects_visual_xephyr_smoke.sh')
   test(
@@ -101,6 +106,17 @@ if wayland_client.found()
     env: {
       'SHALE_BIN': shale_exe.full_path(),
       'SHALEC_BIN': shalec_exe.full_path(),
+    },
+    timeout: 60,
+  )
+  test(
+    'layer_shell_smoke',
+    layer_shell_smoke_test,
+    env: {
+      'SHALE_BIN': shale_exe.full_path(),
+      'SHALEC_BIN': shalec_exe.full_path(),
+      'HEADLESS_CLIENT_BIN': headless_client_exe.full_path(),
+      'LAYER_SHELL_CLIENT_BIN': layer_shell_client_exe.full_path(),
     },
     timeout: 60,
   )

@@ -97,6 +97,9 @@ Scope: the Phase 6 effects pipeline, where correctness is partly visual.
   with the headless backend and GLES renderer, maps a real xdg-shell client,
   and verifies effective per-window metadata plus the v2 SceneFX-backed
   `query --effects` object. It replaces the old v1 Pixman/counter smoke.
+- Headless layer-shell smoke: `shale:layer_shell_smoke` maps a real
+  layer-shell top panel with an exclusive zone, maps a real xdg-shell client,
+  and verifies the managed desktop uses and then restores the reserved area.
 - Nested visual smoke:
   `meson test -C build shale:effects_visual_xephyr_smoke` starts Shale inside
   a disposable Xephyr display with the GLES renderer, maps a real

@@ -66,6 +66,7 @@ static void configure_layer_for_output(struct shale_server *server,
 	struct shale_layer_surface *surface;
 	wl_list_for_each(surface, &server->layer_surfaces, link) {
 		if (!layer_matches(surface, layer) ||
+				!surface->layer_surface->initialized ||
 				output_for_layer_surface(server, surface->layer_surface) != output) {
 			continue;
 		}
