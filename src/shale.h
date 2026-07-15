@@ -18,6 +18,17 @@
 
 struct wlr_session;
 struct wlr_output_manager_v1;
+struct wlr_alpha_modifier_v1;
+struct wlr_fractional_scale_manager_v1;
+struct wlr_gamma_control_manager_v1;
+struct wlr_layer_shell_v1;
+struct wlr_layer_surface_v1;
+struct wlr_scene_layer_surface_v1;
+struct wlr_linux_dmabuf_v1;
+struct wlr_presentation;
+struct wlr_screencopy_manager_v1;
+struct wlr_single_pixel_buffer_manager_v1;
+struct wlr_viewporter;
 
 enum shale_cursor_mode {
 	SHALE_CURSOR_PASSTHROUGH,
@@ -180,6 +191,7 @@ struct shale_monitor {
 	uint32_t id;
 	char name[64];
 	struct wlr_box rectangle;
+	struct wlr_box usable_rectangle;
 	struct shale_output *output;
 	struct shale_desktop *desk;
 	struct shale_desktop *desk_head;
@@ -329,6 +341,14 @@ struct shale_server {
 	struct wlr_render_timer *render_timer;
 	struct wlr_allocator *allocator;
 	struct wlr_compositor *compositor;
+	struct wlr_viewporter *viewporter;
+	struct wlr_presentation *presentation;
+	struct wlr_fractional_scale_manager_v1 *fractional_scale_manager;
+	struct wlr_alpha_modifier_v1 *alpha_modifier;
+	struct wlr_linux_dmabuf_v1 *linux_dmabuf;
+	struct wlr_screencopy_manager_v1 *screencopy_manager;
+	struct wlr_single_pixel_buffer_manager_v1 *single_pixel_buffer_manager;
+	struct wlr_gamma_control_manager_v1 *gamma_control_manager;
 	struct wlr_scene *scene;
 	struct wlr_scene_output_layout *scene_layout;
 	struct wlr_xwayland *xwayland;
@@ -340,6 +360,10 @@ struct shale_server {
 
 	struct wlr_xdg_decoration_manager_v1 *xdg_decoration_manager;
 	struct wl_listener new_toplevel_decoration;
+
+	struct wlr_layer_shell_v1 *layer_shell;
+	struct wl_listener new_layer_surface;
+	struct wl_list layer_surfaces;
 
 	struct shale_scratchpad scratchpad;
 	struct shale_floating floating;
@@ -438,6 +462,17 @@ struct shale_server {
 	struct wl_list children;
 };
 
+struct shale_layer_surface {
+	struct wl_list link;
+	struct shale_server *server;
+	struct wlr_layer_surface_v1 *layer_surface;
+	struct wlr_scene_layer_surface_v1 *scene_layer_surface;
+	struct wl_listener commit;
+	struct wl_listener map;
+	struct wl_listener unmap;
+	struct wl_listener destroy;
+};
+
 struct shale_output {
 	struct wl_list link;
 	struct shale_server *server;
@@ -465,8 +500,20 @@ struct shale_toplevel {
 	struct wlr_scene_blur *blur;
 	struct wlr_scene_shadow *shadow;
 	struct wlr_scene_rect *border[4]; /* north, south, west, east */
+	struct wlr_scene_rect *border_corner[4]; /* nw, ne, se, sw */
 	struct wl_list corner_masks; /* shale_corner_mask.link */
 	bool corner_masks_initialized;
+	double opacity;
+	bool opacity_override;
+	int corner_radius;
+	bool corner_radius_override;
+	bool effects_initialized;
+	double applied_opacity;
+	int applied_corner_radius;
+	bool applied_blur;
+	struct shale_shadow_effect applied_shadow;
+	struct shale_animation_effect applied_animation;
+	bool blur_override;
 	struct wl_listener map;
 	struct wl_listener unmap;
 	struct wl_listener commit;
@@ -511,6 +558,12 @@ void shale_output_update_monitor_rect(struct shale_server *server, struct shale_
 /* output_management.c */
 void shale_output_management_init(struct shale_server *server);
 void shale_output_management_update(struct shale_server *server);
+
+/* layer.c */
+void shale_layer_shell_init(struct shale_server *server);
+void shale_layer_configure_all(struct shale_server *server);
+void shale_layer_restack_background_bottom(struct shale_server *server);
+void shale_layer_restack_top_overlay(struct shale_server *server);
 
 /* monitor.c */
 void shale_monitor_init_single(struct shale_server *server);
@@ -562,6 +615,10 @@ struct shale_shadow_effect shale_node_effective_shadow(struct shale_server *serv
 	struct shale_node *n);
 struct shale_animation_effect shale_node_effective_animation(struct shale_server *server,
 	struct shale_node *n);
+double shale_toplevel_effective_opacity(struct shale_toplevel *toplevel);
+int shale_toplevel_effective_corner_radius(struct shale_toplevel *toplevel);
+bool shale_toplevel_effective_blur(struct shale_toplevel *toplevel);
+struct shale_shadow_effect shale_toplevel_effective_shadow(struct shale_toplevel *toplevel);
 void shale_effects_apply_toplevel(struct shale_toplevel *toplevel);
 void shale_effects_apply_all(struct shale_server *server);
 void shale_shadow_update(struct shale_toplevel *toplevel);

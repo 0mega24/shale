@@ -35,6 +35,7 @@ static void position_entry(struct shale_server *server, struct shale_toplevel *t
 	wlr_scene_node_set_position(&toplevel->scene_tree->node, box.x + bw, box.y + bw);
 	shale_toplevel_set_size(toplevel, client_w, client_h);
 	shale_border_update_box(toplevel, box, focused, false, false);
+	shale_effects_apply_toplevel(toplevel);
 }
 
 static void set_entry_visible(struct shale_toplevel *toplevel, bool visible) {
@@ -44,7 +45,11 @@ static void set_entry_visible(struct shale_toplevel *toplevel, bool visible) {
 		if (toplevel->border[i] != NULL) {
 			wlr_scene_node_set_enabled(&toplevel->border[i]->node, visible);
 		}
+		if (toplevel->border_corner[i] != NULL) {
+			wlr_scene_node_set_enabled(&toplevel->border_corner[i]->node, visible);
+		}
 	}
+	shale_effects_apply_toplevel(toplevel);
 }
 
 void shale_scratchpad_add(struct shale_server *server, struct shale_toplevel *toplevel) {
@@ -56,6 +61,7 @@ void shale_scratchpad_add(struct shale_server *server, struct shale_toplevel *to
 
 	wl_list_insert(&server->scratchpad.entries, &entry->link);
 	position_entry(server, toplevel, false);
+	shale_toplevel_apply_rule_effects(toplevel);
 	set_entry_visible(toplevel, false);
 }
 
@@ -120,6 +126,9 @@ static void show_and_focus(struct shale_server *server, struct shale_toplevel *t
 	for (int i = 0; i < 4; i++) {
 		if (toplevel->border[i] != NULL) {
 			wlr_scene_node_raise_to_top(&toplevel->border[i]->node);
+		}
+		if (toplevel->border_corner[i] != NULL) {
+			wlr_scene_node_raise_to_top(&toplevel->border_corner[i]->node);
 		}
 	}
 	wlr_scene_node_raise_to_top(&toplevel->scene_tree->node);

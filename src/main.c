@@ -12,11 +12,19 @@
 #include <wlr/render/pixman.h>
 #include <wlr/render/wlr_renderer.h>
 #include <scenefx/render/fx_renderer/fx_renderer.h>
+#include <wlr/types/wlr_alpha_modifier_v1.h>
 #include <wlr/types/wlr_compositor.h>
 #include <wlr/types/wlr_data_device.h>
+#include <wlr/types/wlr_fractional_scale_v1.h>
+#include <wlr/types/wlr_gamma_control_v1.h>
+#include <wlr/types/wlr_linux_dmabuf_v1.h>
 #include <wlr/types/wlr_output_layout.h>
+#include <wlr/types/wlr_presentation_time.h>
+#include <wlr/types/wlr_screencopy_v1.h>
 #include <scenefx/types/wlr_scene.h>
+#include <wlr/types/wlr_single_pixel_buffer_v1.h>
 #include <wlr/types/wlr_subcompositor.h>
+#include <wlr/types/wlr_viewporter.h>
 #include <wlr/types/wlr_xcursor_manager.h>
 #include <wlr/util/log.h>
 
@@ -97,10 +105,30 @@ int main(int argc, char *argv[]) {
 	server.compositor = wlr_compositor_create(server.wl_display, 5, server.renderer);
 	wlr_subcompositor_create(server.wl_display);
 	wlr_data_device_manager_create(server.wl_display);
+	server.viewporter = wlr_viewporter_create(server.wl_display);
+	server.presentation = wlr_presentation_create(server.wl_display, server.backend, 2);
+	server.fractional_scale_manager =
+		wlr_fractional_scale_manager_v1_create(server.wl_display, 1);
+	server.alpha_modifier = wlr_alpha_modifier_v1_create(server.wl_display);
+	server.linux_dmabuf =
+		wlr_linux_dmabuf_v1_create_with_renderer(server.wl_display, 5,
+			server.renderer);
+	server.screencopy_manager = wlr_screencopy_manager_v1_create(server.wl_display);
+	server.single_pixel_buffer_manager =
+		wlr_single_pixel_buffer_manager_v1_create(server.wl_display);
+	server.gamma_control_manager =
+		wlr_gamma_control_manager_v1_create(server.wl_display);
 
 	server.output_layout = wlr_output_layout_create(server.wl_display);
 
 	server.scene = wlr_scene_create();
+	if (server.linux_dmabuf != NULL) {
+		wlr_scene_set_linux_dmabuf_v1(server.scene, server.linux_dmabuf);
+	}
+	if (server.gamma_control_manager != NULL) {
+		wlr_scene_set_gamma_control_manager_v1(server.scene,
+			server.gamma_control_manager);
+	}
 	server.scene_layout = wlr_scene_attach_output_layout(server.scene, server.output_layout);
 
 	shale_config_init(&server);
@@ -111,6 +139,7 @@ int main(int argc, char *argv[]) {
 	shale_output_init(&server);
 	shale_output_management_init(&server);
 	shale_scratchpad_init(&server);
+	shale_layer_shell_init(&server);
 	shale_surface_init(&server);
 	shale_seat_init(&server);
 	shale_input_init(&server);

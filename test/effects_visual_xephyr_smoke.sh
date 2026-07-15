@@ -58,7 +58,7 @@ done
 WIN=$(env DISPLAY="$HOST_DISPLAY" xdotool search --name "Xephyr.*$DISPLAY_NUM" | head -n 1)
 
 env XDG_RUNTIME_DIR="$RUNTIME" DISPLAY="$DISPLAY_NUM" WLR_BACKENDS=x11 WLR_X11_OUTPUTS=1 \
-	WLR_RENDERER=pixman WLR_LIBINPUT_NO_DEVICES=1 "$SHALE_BIN" >"$SLOG" 2>&1 &
+	WLR_RENDERER=gles2 WLR_LIBINPUT_NO_DEVICES=1 "$SHALE_BIN" >"$SLOG" 2>&1 &
 SHALE_PID=$!
 
 i=0
@@ -67,6 +67,10 @@ while [ ! -S "$RUNTIME/shale-socket" ]; do
 	if [ "$i" -gt 100 ]; then
 		echo "effects_visual_xephyr_smoke: Shale IPC socket did not appear" >&2
 		cat "$SLOG" >&2
+		if grep -q 'Cannot create GLES2 renderer: no DRM FD available' "$SLOG"; then
+			echo "effects_visual_xephyr_smoke: GLES renderer unavailable under this X11 backend" >&2
+			exit 77
+		fi
 		exit 1
 	fi
 	sleep 0.1
@@ -120,7 +124,7 @@ esac
 
 effects=$(env XDG_RUNTIME_DIR="$RUNTIME" "$SHALEC_BIN" query --effects)
 case "$effects" in
-	*'"renderer":"pixman"'*'"software":true'*'"name":"corner"'*'"visual":"shader-pending"'*'"radius":18'*) ;;
+	*'"renderer":"gles2"'*'"corner":{"configured_radius":18,"visual":"scenefx"}'*) ;;
 	*) echo "effects_visual_xephyr_smoke: unexpected effects row: $effects" >&2; exit 1 ;;
 esac
 

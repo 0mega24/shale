@@ -93,12 +93,13 @@ Scope: the Phase 6 effects pipeline, where correctness is partly visual.
   GPU in CI. Until Shale implements `wlr-screencopy-v1`, `grim` cannot
   capture from Shale directly; use the nested Xephyr/ImageMagick smoke below
   for local screenshots.
-- Software-fallback smoke: the old `shale:effects_pixman_smoke` target is a
-  v1 leftover and must be rewritten for SceneFX/GLES before Phase 6 can use
-  it as evidence. It is not a Phase 1 gate.
+- Headless effects smoke: `shale:effects_gles_smoke` starts the compositor
+  with the headless backend and GLES renderer, maps a real xdg-shell client,
+  and verifies effective per-window metadata plus the v2 SceneFX-backed
+  `query --effects` object. It replaces the old v1 Pixman/counter smoke.
 - Nested visual smoke:
   `meson test -C build shale:effects_visual_xephyr_smoke` starts Shale inside
-  a disposable Xephyr display with the Pixman renderer, maps a real
+  a disposable Xephyr display with the GLES renderer, maps a real
   `alacritty` Wayland client, captures the Xephyr window with ImageMagick
   `import`, and rejects empty screenshots. Set `SHALE_VISUAL_KEEP=1` when
   running the script directly to keep the captured PNG for inspection. The

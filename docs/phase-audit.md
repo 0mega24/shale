@@ -74,14 +74,27 @@ Implemented:
 - `query --effects` now returns the v2 SceneFX-backed object from
   `docs/ipc.md`: renderer, pinned SceneFX version, configured opacity,
   blur/corner/shadow/animation state, and current blur-excluded window count.
+- Wayland protocol globals needed by modern shell clients are advertised:
+  viewporter, presentation-time, fractional-scale, alpha-modifier,
+  linux-dmabuf feedback, screencopy, single-pixel-buffer, gamma-control,
+  xdg-decoration, and wlr-layer-shell.
+- Layer-shell surfaces are wired into the SceneFX scene with
+  `wlr_scene_layer_surface_v1`, ordered as background/bottom below managed
+  windows and top/overlay above scratchpads. Mapped exclusive zones update
+  monitor usable rectangles before BSP relayout, so panels can reserve space.
 
 Partial / remaining:
 - Blur is wired through SceneFX and headless-contract verified, but visual
   blur output still needs nested/DRM manual evidence.
 - Nested headless IPC smoke passes with a real client; nested visual and DRM
   smoke have not been run.
-- The old `shale:effects_pixman_smoke` target is a v1 leftover and must be
-  rewritten for the SceneFX/GLES path before it can be phase evidence.
+- `shale:effects_gles_smoke` replaces the old v1 Pixman/counter smoke with a
+  headless GLES client smoke for effective effect metadata and the v2
+  SceneFX-backed `query --effects` object.
+- Layer-shell keyboard interactivity, layer popups, session-lock, and
+  ext-image-copy-capture are still follow-up work; the current pass covers
+  wallpaper/panel rendering, stacking, pointer hit-testing, and exclusive
+  zones.
 
 Exit evidence:
 - `meson compile -C build`: pass.
@@ -95,6 +108,7 @@ Exit evidence:
   shale:contract_xwayland --print-errorlogs`: pass.
 - `meson test -C build shale:contract --print-errorlogs`: pass after the
   `query --effects` v2 contract rewrite.
+- `meson test -C build shale:effects_gles_smoke --print-errorlogs`: pass.
 - `meson test -C build --suite shale-hkd --print-errorlogs`: pass.
 - Runtime smoke: headless IPC/client contract passed; nested visual and DRM
   manual smoke not run.

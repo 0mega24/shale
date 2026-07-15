@@ -8,6 +8,7 @@ static struct shale_monitor *make_monitor(struct shale_server *server, const cha
 	struct shale_monitor *m = calloc(1, sizeof(*m));
 	m->id = ++server->next_monitor_id;
 	snprintf(m->name, sizeof(m->name), "%s", name != NULL ? name : "Monitor");
+	m->usable_rectangle = m->rectangle;
 	return m;
 }
 
@@ -128,7 +129,9 @@ struct wlr_box shale_desktop_layout_rect(struct shale_desktop *d) {
 	if (d == NULL || d->monitor == NULL) {
 		return (struct wlr_box){0};
 	}
-	return d->monitor->rectangle;
+	return d->monitor->usable_rectangle.width > 0 &&
+		d->monitor->usable_rectangle.height > 0 ?
+		d->monitor->usable_rectangle : d->monitor->rectangle;
 }
 
 struct shale_desktop *shale_monitor_add_desktop(struct shale_server *server,

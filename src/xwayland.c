@@ -65,6 +65,7 @@ static void xwayland_surface_dissociate(struct wl_listener *listener, void *data
 		toplevel->shadow = NULL;
 		for (int i = 0; i < 4; i++) {
 			toplevel->border[i] = NULL;
+			toplevel->border_corner[i] = NULL;
 		}
 	}
 }
@@ -126,11 +127,15 @@ static void xwayland_surface_destroy(struct wl_listener *listener, void *data) {
 		toplevel->shadow = NULL;
 		for (int i = 0; i < 4; i++) {
 			toplevel->border[i] = NULL;
+			toplevel->border_corner[i] = NULL;
 		}
 	}
 	for (int i = 0; i < 4; i++) {
 		if (toplevel->border[i] != NULL) {
 			wlr_scene_node_destroy(&toplevel->border[i]->node);
+		}
+		if (toplevel->border_corner[i] != NULL) {
+			wlr_scene_node_destroy(&toplevel->border_corner[i]->node);
 		}
 	}
 	if (toplevel->shadow != NULL) {

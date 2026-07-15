@@ -72,13 +72,13 @@ rounded window over another window shows the lower window through the
 rounded corners with correct alpha, no punch-out, no manual clip-order
 bookkeeping.
 
-**Stacking order invariant:** tiled windows, then floating windows
-(layer-ordered `below`/`normal`/`above` within that group), then
-scratchpad windows as the topmost managed group when visible, then
-layer-shell top/overlay, then session-lock, then drag icons. This mirrors
-the real ordering already validated in the v1 tree (`shale_scene_restack`)
-and is reasserted on focus change, relayout, state/layer change, and
-`node -A`.
+**Stacking order invariant:** layer-shell background/bottom, then tiled
+windows, then floating windows (layer-ordered `below`/`normal`/`above`
+within that group), then scratchpad windows as the topmost managed group
+when visible, then layer-shell top/overlay, then session-lock, then drag
+icons. This mirrors the real ordering already validated in the v1 tree
+(`shale_scene_restack`) and is reasserted on focus change, relayout,
+state/layer change, layer-shell commit/map/unmap, and `node -A`.
 
 ## Writes are point mutations, not repaints
 

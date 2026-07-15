@@ -1,8 +1,5 @@
 # src/render.c and src/shaders/ are dropped (docs/audit.md): scenefx owns
-# damage tracking, blur, shadow, and per-window SDF corners now. output.c's
-# frame path, and the render_corner_* counters in shale.h/surface.c/
-# ipc/dispatch.c, are Phase 1 rewrite work (docs/roadmap.md) to wire fx_scene
-# in — this tree intentionally does not link until that lands.
+# damage tracking, blur, shadow, and per-window SDF corners now.
 shale_lib_sources = files(
   'output.c',
   'output_management.c',
@@ -13,6 +10,7 @@ shale_lib_sources = files(
   'tree.c',
   'history.c',
   'scratchpad.c',
+  'layer.c',
   'config.c',
   'child.c',
   'rule.c',
@@ -35,10 +33,13 @@ shale_deps = [
   glesv2,
 ]
 
+wlroots_protocol_build_dir = meson.project_build_root() / 'subprojects/wlroots/protocol'
+
 shale_lib = static_library(
   'shale_lib',
   shale_lib_sources,
   dependencies: shale_deps,
+  c_args: ['-I' + wlroots_protocol_build_dir],
 )
 
 shale_lib_dep = declare_dependency(

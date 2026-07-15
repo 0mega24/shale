@@ -59,7 +59,7 @@ Decision key:
 | `test_tree.c`, `test_bindings.c`, `test_parser.c`, `shale-hkd` suite | KEEP | Cover algorithms unaffected by the scene-backend swap. |
 | `contract/node.sh`, `desktop.sh`, `monitor.sh`, `query.sh`, `rule.sh`, `wm.sh`, `scratchpad.sh`, `subscribe.sh`, `config.sh` | KEEP | Exercise the real IPC surface, which doesn't change shape. |
 | `contract_xwayland.sh`, `contract_multimonitor.sh`, `contract_three_monitor.sh` | KEEP | Exercise multi-monitor/Xwayland graph logic, unaffected. |
-| `effects_pixman_smoke` and any `query --effects` instrumentation assertions | REWRITE | `query --effects` schema is being redefined around scenefx-backed state (see `docs/ipc.md`); the old shale-only damage/dirty counters go away with `render.c`. |
+| `effects_gles_smoke` and `query --effects` contract assertions | KEEP | The old Pixman/counter smoke was rewritten around the scenefx-backed v2 schema (see `docs/ipc.md`); shale-owned damage/dirty counters stay removed with `render.c`. |
 
 ## `docs/`
 
