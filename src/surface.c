@@ -128,6 +128,12 @@ static struct wlr_box effect_outer_box(struct shale_toplevel *toplevel) {
 	return toplevel->scratchpad_box;
 }
 
+static int effect_content_corner_radius(struct shale_toplevel *toplevel,
+		int outer_radius) {
+	int bw = effect_border_width(toplevel);
+	return outer_radius > bw ? outer_radius - bw : 0;
+}
+
 void shale_corner_update(struct shale_toplevel *toplevel) {
 	if (toplevel == NULL) {
 		return;
@@ -219,7 +225,8 @@ static void shale_blur_update(struct shale_toplevel *toplevel, bool enabled,
 		strength = 1.0f;
 	}
 	wlr_scene_blur_set_size(toplevel->blur, width, height);
-	wlr_scene_blur_set_corner_radius(toplevel->blur, corner_radius);
+	wlr_scene_blur_set_corner_radius(toplevel->blur,
+		effect_content_corner_radius(toplevel, corner_radius));
 	wlr_scene_blur_set_strength(toplevel->blur, strength);
 	wlr_scene_node_set_position(&toplevel->blur->node, 0, 0);
 	wlr_scene_node_set_enabled(&toplevel->blur->node, true);
@@ -258,7 +265,7 @@ void shale_effects_apply_toplevel(struct shale_toplevel *toplevel) {
 	struct opacity_ctx ctx = {
 		.toplevel = toplevel,
 		.opacity = (float)opacity,
-		.corner_radius = corner_radius,
+		.corner_radius = effect_content_corner_radius(toplevel, corner_radius),
 		.blur = blur,
 	};
 	wlr_scene_node_for_each_buffer(&toplevel->scene_tree->node,
