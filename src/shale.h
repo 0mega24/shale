@@ -118,6 +118,7 @@ struct shale_presel {
 	struct shale_node *receptacle; /* ephemeral node splitting the tree for live retile */
 	struct wlr_scene_rect *fill;
 	struct wlr_scene_rect *border[4]; /* north, south, west, east */
+	struct wlr_scene_rect *border_corner[4]; /* nw, ne, se, sw */
 };
 
 struct shale_node {
@@ -137,6 +138,7 @@ struct shale_node {
 	bool accepts_next_client;
 	struct wlr_scene_rect *queued_fill;
 	struct wlr_scene_rect *queued_border[4];
+	struct wlr_scene_rect *queued_border_corner[4];
 	double opacity;
 	bool opacity_override;
 	int corner_radius;
