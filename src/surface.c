@@ -184,6 +184,10 @@ void shale_shadow_update(struct shale_toplevel *toplevel) {
 	wlr_scene_shadow_set_corner_radius(toplevel->shadow,
 		shale_toplevel_effective_corner_radius(toplevel));
 	wlr_scene_shadow_set_blur_sigma(toplevel->shadow, (float)shadow.radius);
+	wlr_scene_shadow_set_clipped_region(toplevel->shadow, (struct clipped_region) {
+		.area = {spread, spread, box.width, box.height},
+		.corners = corner_radii_all(shale_toplevel_effective_corner_radius(toplevel)),
+	});
 	int bw = effect_border_width(toplevel);
 	wlr_scene_node_set_position(&toplevel->shadow->node,
 		shadow.offset_x - spread - bw,
