@@ -151,6 +151,7 @@ int main(int argc, char *argv[]) {
 	shale_layer_shell_init(&server);
 	shale_session_lock_init(&server);
 	shale_surface_init(&server);
+	shale_animation_init(&server);
 	shale_seat_init(&server);
 	shale_input_init(&server);
 

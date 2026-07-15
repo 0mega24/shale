@@ -35,6 +35,11 @@ run config window_gap 10
 run config corner.radius 32
 run config corner.sdf.enabled true
 run config corner.mask_color "#00000000"
+run config animation.window_open 400
+run config animation.window_close 400
+run config animation.move 200
+run config animation.resize 200
+run config animation.workspace 0
 run config split_ratio 0.5
 run config borderless_monocle true
 run config gapless_monocle true

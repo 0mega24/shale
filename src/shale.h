@@ -427,6 +427,7 @@ struct shale_server {
 	uint64_t render_animation_invalidations;
 	uint64_t render_animation_damage_runs;
 	uint64_t render_animation_damage_skips;
+	struct wl_event_source *animation_timer;
 
 	struct wlr_cursor *cursor;
 	struct wlr_xcursor_manager *cursor_mgr;
@@ -522,6 +523,11 @@ struct shale_toplevel {
 	int applied_corner_radius;
 	bool applied_blur;
 	struct shale_animation_effect applied_animation;
+	bool animation_active;
+	uint32_t animation_start_ms;
+	uint32_t animation_duration_ms;
+	double animation_from_opacity;
+	double animation_to_opacity;
 	bool blur_override;
 	struct wl_listener map;
 	struct wl_listener unmap;
@@ -631,6 +637,7 @@ int shale_toplevel_effective_corner_radius(struct shale_toplevel *toplevel);
 bool shale_toplevel_effective_blur(struct shale_toplevel *toplevel);
 void shale_effects_apply_toplevel(struct shale_toplevel *toplevel);
 void shale_effects_apply_all(struct shale_server *server);
+void shale_animation_init(struct shale_server *server);
 void shale_corner_update(struct shale_toplevel *toplevel);
 void shale_toplevel_apply_rule_effects(struct shale_toplevel *toplevel);
 void shale_rule_effects_reapply_all(struct shale_server *server);

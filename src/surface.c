@@ -3,6 +3,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <time.h>
 #include <wayland-util.h>
 #include <scenefx/types/wlr_scene.h>
 #include <wlr/types/wlr_compositor.h>
@@ -54,6 +55,52 @@ static bool animation_enabled(struct shale_animation_effect animation) {
 		animation.workspace > 0;
 }
 
+static uint32_t now_msec(void) {
+	struct timespec ts;
+	clock_gettime(CLOCK_MONOTONIC, &ts);
+	return (uint32_t)(ts.tv_sec * 1000u + ts.tv_nsec / 1000000u);
+}
+
+static double animation_progress(struct shale_toplevel *toplevel, uint32_t now) {
+	if (toplevel == NULL || !toplevel->animation_active ||
+			toplevel->animation_duration_ms == 0) {
+		return 1.0;
+	}
+	uint32_t elapsed = now - toplevel->animation_start_ms;
+	if (elapsed >= toplevel->animation_duration_ms) {
+		return 1.0;
+	}
+	return (double)elapsed / (double)toplevel->animation_duration_ms;
+}
+
+static double animation_ease_out(double t) {
+	if (t <= 0.0) {
+		return 0.0;
+	}
+	if (t >= 1.0) {
+		return 1.0;
+	}
+	/* Smoothstep: cheap, monotonic, close to picom's non-linear appear feel. */
+	return t * t * (3.0 - 2.0 * t);
+}
+
+static double animated_opacity(struct shale_toplevel *toplevel, double target,
+		uint32_t now) {
+	if (toplevel == NULL || !toplevel->animation_active) {
+		return target;
+	}
+	double t = animation_ease_out(animation_progress(toplevel, now));
+	double opacity = toplevel->animation_from_opacity +
+		(toplevel->animation_to_opacity - toplevel->animation_from_opacity) * t;
+	if (opacity < 0.0) {
+		return 0.0;
+	}
+	if (opacity > target) {
+		return target;
+	}
+	return opacity;
+}
+
 static void schedule_effect_frame(struct shale_server *server) {
 	if (server == NULL) {
 		return;
@@ -63,6 +110,103 @@ static void schedule_effect_frame(struct shale_server *server) {
 	wl_list_for_each(output, &server->outputs, link) {
 		wlr_output_schedule_frame(output->wlr_output);
 	}
+}
+
+static void animation_apply_one(struct shale_toplevel *toplevel, uint32_t now,
+		bool *any_active) {
+	if (toplevel == NULL || toplevel->scene_tree == NULL ||
+			!toplevel->animation_active) {
+		return;
+	}
+	double target = shale_toplevel_effective_opacity(toplevel);
+	double opacity = animated_opacity(toplevel, target, now);
+	int corner_radius = shale_toplevel_effective_corner_radius(toplevel);
+	bool blur = shale_toplevel_effective_blur(toplevel);
+	struct opacity_ctx ctx = {
+		.toplevel = toplevel,
+		.opacity = (float)opacity,
+		.corner_radius = corner_radius,
+		.blur = blur,
+	};
+	wlr_scene_node_for_each_buffer(&toplevel->scene_tree->node,
+		set_buffer_opacity, &ctx);
+	if (animation_progress(toplevel, now) >= 1.0) {
+		toplevel->animation_active = false;
+		ctx.opacity = (float)target;
+		wlr_scene_node_for_each_buffer(&toplevel->scene_tree->node,
+			set_buffer_opacity, &ctx);
+	} else {
+		*any_active = true;
+	}
+}
+
+static void animation_apply_leaf(struct shale_node *n, void *data) {
+	if (n->client == NULL) {
+		return;
+	}
+	struct {
+		uint32_t now;
+		bool any_active;
+	} *ctx = data;
+	animation_apply_one(n->client, ctx->now, &ctx->any_active);
+}
+
+static int animation_timer_cb(void *data) {
+	struct shale_server *server = data;
+	struct {
+		uint32_t now;
+		bool any_active;
+	} ctx = {
+		.now = now_msec(),
+		.any_active = false,
+	};
+	for (struct shale_monitor *m = server->mon_head; m != NULL; m = m->next) {
+		for (struct shale_desktop *d = m->desk_head; d != NULL; d = d->next) {
+			shale_tree_for_each_leaf(d->root, animation_apply_leaf, &ctx);
+		}
+	}
+	struct shale_floating_entry *entry;
+	wl_list_for_each(entry, &server->floating.entries, link) {
+		animation_apply_one(entry->toplevel, ctx.now, &ctx.any_active);
+	}
+	struct shale_scratchpad_entry *scratch;
+	wl_list_for_each(scratch, &server->scratchpad.entries, link) {
+		animation_apply_one(scratch->toplevel, ctx.now, &ctx.any_active);
+	}
+	schedule_effect_frame(server);
+	if (ctx.any_active) {
+		wl_event_source_timer_update(server->animation_timer, 16);
+	}
+	return 0;
+}
+
+void shale_animation_init(struct shale_server *server) {
+	struct wl_event_loop *loop = wl_display_get_event_loop(server->wl_display);
+	server->animation_timer = wl_event_loop_add_timer(loop, animation_timer_cb, server);
+}
+
+static void animation_schedule(struct shale_server *server) {
+	if (server != NULL && server->animation_timer != NULL) {
+		wl_event_source_timer_update(server->animation_timer, 0);
+	}
+}
+
+static void toplevel_start_open_animation(struct shale_toplevel *toplevel) {
+	if (toplevel == NULL || toplevel->scene_tree == NULL) {
+		return;
+	}
+	struct shale_animation_effect animation = toplevel->node != NULL ?
+		shale_node_effective_animation(toplevel->server, toplevel->node) :
+		toplevel->applied_animation;
+	if (animation.window_open <= 0) {
+		return;
+	}
+	toplevel->animation_active = true;
+	toplevel->animation_start_ms = now_msec();
+	toplevel->animation_duration_ms = (uint32_t)animation.window_open;
+	toplevel->animation_from_opacity = 0.0;
+	toplevel->animation_to_opacity = shale_toplevel_effective_opacity(toplevel);
+	animation_schedule(toplevel->server);
 }
 
 static void corner_masks_clear(struct shale_toplevel *toplevel) {
@@ -193,7 +337,7 @@ void shale_effects_apply_toplevel(struct shale_toplevel *toplevel) {
 	shale_blur_update(toplevel, blur, corner_radius);
 	struct opacity_ctx ctx = {
 		.toplevel = toplevel,
-		.opacity = (float)opacity,
+		.opacity = (float)animated_opacity(toplevel, opacity, now_msec()),
 		.corner_radius = corner_radius,
 		.blur = blur,
 	};
@@ -640,6 +784,8 @@ void shale_toplevel_map(struct shale_toplevel *toplevel) {
 	apply_rule_flag(toplevel, "hidden", NODE_FLAG_HIDDEN);
 	apply_rule_border(toplevel);
 	shale_toplevel_apply_rule_effects(toplevel);
+	toplevel_start_open_animation(toplevel);
+	shale_effects_apply_toplevel(toplevel);
 	struct shale_desktop *owner = shale_node_owning_desktop(toplevel->server, toplevel->node);
 	if (!allow_focus && follow && owner != NULL) {
 		shale_desktop_focus(toplevel->server, owner);
