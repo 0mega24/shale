@@ -633,6 +633,7 @@ bool shale_node_blur_excluded(struct shale_server *server, struct shale_node *n)
 struct shale_animation_effect shale_node_effective_animation(struct shale_server *server,
 	struct shale_node *n);
 double shale_toplevel_effective_opacity(struct shale_toplevel *toplevel);
+double shale_toplevel_render_opacity(struct shale_toplevel *toplevel);
 int shale_toplevel_effective_corner_radius(struct shale_toplevel *toplevel);
 bool shale_toplevel_effective_blur(struct shale_toplevel *toplevel);
 void shale_effects_apply_toplevel(struct shale_toplevel *toplevel);
@@ -702,6 +703,7 @@ bool shale_tree_split_leaf_even(struct shale_server *server, struct shale_node *
 	enum shale_dir dir, int count);
 void shale_tree_merge_desktops(struct shale_server *server, struct shale_desktop *dest,
 	struct shale_desktop *src);
+void shale_desktop_feedback_set_visible(struct shale_desktop *d, bool visible);
 void shale_tree_set_fullscreen(struct shale_server *server,
 	struct shale_toplevel *toplevel, bool enable);
 void shale_tree_set_layer(struct shale_toplevel *toplevel, enum shale_layer layer);

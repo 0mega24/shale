@@ -33,6 +33,36 @@ static int clamp_int(int v, int min, int max) {
 	return v;
 }
 
+static void scene_rect_color_apply_opacity(float color[4], double opacity) {
+	if (opacity < 0.0) {
+		opacity = 0.0;
+	} else if (opacity > 1.0) {
+		opacity = 1.0;
+	}
+	float o = (float)opacity;
+	color[0] *= o;
+	color[1] *= o;
+	color[2] *= o;
+	color[3] *= o;
+}
+
+static double desktop_effective_opacity(struct shale_server *server,
+		struct shale_desktop *d) {
+	if (server == NULL ||
+			!shale_config_get_bool_for_desktop(server, d, "opacity.enabled", true)) {
+		return 1.0;
+	}
+	double opacity = shale_config_get_double_for_desktop(server, d,
+		"opacity.default", 1.0);
+	if (opacity < 0.0) {
+		return 0.0;
+	}
+	if (opacity > 1.0) {
+		return 1.0;
+	}
+	return opacity;
+}
+
 static int min_axis_size(struct shale_server *server, struct shale_desktop *d,
 		int basis, const char *pixel_key, int pixel_fallback,
 		const char *ratio_key, double ratio_fallback) {
@@ -1191,13 +1221,15 @@ static void update_queued_feedback(struct shale_server *server,
 
 	float outline_color[4];
 	shale_config_get_color_for_desktop(server, d, "presel_feedback_color", outline_color);
+	double feedback_opacity = desktop_effective_opacity(server, d);
+	scene_rect_color_apply_opacity(outline_color, feedback_opacity);
 	double fill_alpha = shale_config_get_double_for_desktop(server, d,
 		"presel_feedback_fill_alpha", 0.35);
 	float fill_color[4] = {
 		outline_color[0] * (float)fill_alpha,
 		outline_color[1] * (float)fill_alpha,
 		outline_color[2] * (float)fill_alpha,
-		(float)fill_alpha,
+		(float)(fill_alpha * feedback_opacity),
 	};
 
 	int bw = shale_config_get_int_for_desktop(server, d, "border_width", BORDER_WIDTH);
@@ -1224,6 +1256,7 @@ static void update_queued_feedback(struct shale_server *server,
 	wlr_scene_node_raise_to_top(&n->queued_fill->node);
 
 	int radius = feedback_corner_radius(server, d, w, h);
+	wlr_scene_rect_set_corner_radius(n->queued_fill, radius);
 	int horizontal_x = radius > 0 ? r.x + radius : r.x;
 	int horizontal_w = radius > 0 ? w - radius * 2 : w;
 	int vertical_y = radius > 0 ? r.y + radius : r.y + bw;
@@ -1248,8 +1281,39 @@ static void update_queued_feedback(struct shale_server *server,
 	wlr_scene_rect_set_size(n->queued_border[3], bw, vertical_h);
 	wlr_scene_node_set_position(&n->queued_border[3]->node, r.x + w - bw, vertical_y);
 	for (int i = 0; i < 4; i++) {
+		wlr_scene_node_set_enabled(&n->queued_border[i]->node,
+			n->queued_fill->node.enabled);
 		wlr_scene_node_raise_to_top(&n->queued_border[i]->node);
 	}
+}
+
+static void feedback_set_visible_leaf(struct shale_node *n, void *data) {
+	bool visible = *(bool *)data;
+	if (n->queued_fill != NULL) {
+		wlr_scene_node_set_enabled(&n->queued_fill->node, visible);
+	}
+	for (int i = 0; i < 4; i++) {
+		if (n->queued_border[i] != NULL) {
+			wlr_scene_node_set_enabled(&n->queued_border[i]->node, visible);
+		}
+	}
+	if (n->presel != NULL) {
+		if (n->presel->fill != NULL) {
+			wlr_scene_node_set_enabled(&n->presel->fill->node, visible);
+		}
+		for (int i = 0; i < 4; i++) {
+			if (n->presel->border[i] != NULL) {
+				wlr_scene_node_set_enabled(&n->presel->border[i]->node, visible);
+			}
+		}
+	}
+}
+
+void shale_desktop_feedback_set_visible(struct shale_desktop *d, bool visible) {
+	if (d == NULL || d->root == NULL) {
+		return;
+	}
+	shale_tree_for_each_leaf(d->root, feedback_set_visible_leaf, &visible);
 }
 
 static void update_borders(struct shale_server *server, struct shale_desktop *d, struct shale_node *n) {
@@ -1502,6 +1566,7 @@ void shale_border_update_box(struct shale_toplevel *toplevel, struct wlr_box r,
 		urgent ? "urgent_border_color" : "normal_border_color";
 	struct shale_desktop *d = config_desktop_for_node(server, toplevel->node);
 	shale_config_get_color_for_desktop(server, d, color_key, color);
+	scene_rect_color_apply_opacity(color, shale_toplevel_render_opacity(toplevel));
 	int bw = shale_config_get_int_for_desktop(server, d, "border_width", BORDER_WIDTH);
 	hide = hide || bw == 0;
 
@@ -1809,6 +1874,8 @@ void shale_presel_update(struct shale_server *server, struct shale_node *n) {
 
 	float outline_color[4];
 	shale_config_get_color_for_desktop(server, d, "presel_feedback_color", outline_color);
+	double feedback_opacity = desktop_effective_opacity(server, d);
+	scene_rect_color_apply_opacity(outline_color, feedback_opacity);
 	double fill_alpha = shale_config_get_double_for_desktop(server, d,
 		"presel_feedback_fill_alpha", 0.35);
 	/* wlr_scene_rect colors feed a premultiplied-alpha render pass. */
@@ -1816,7 +1883,7 @@ void shale_presel_update(struct shale_server *server, struct shale_node *n) {
 		outline_color[0] * (float)fill_alpha,
 		outline_color[1] * (float)fill_alpha,
 		outline_color[2] * (float)fill_alpha,
-		(float)fill_alpha,
+		(float)(fill_alpha * feedback_opacity),
 	};
 
 	int bw = shale_config_get_int_for_desktop(server, d, "border_width", BORDER_WIDTH);
@@ -1843,6 +1910,7 @@ void shale_presel_update(struct shale_server *server, struct shale_node *n) {
 	wlr_scene_node_raise_to_top(&p->fill->node);
 
 	int radius = feedback_corner_radius(server, d, w, h);
+	wlr_scene_rect_set_corner_radius(p->fill, radius);
 	int horizontal_x = radius > 0 ? pr.x + radius : pr.x;
 	int horizontal_w = radius > 0 ? w - radius * 2 : w;
 	int vertical_y = radius > 0 ? pr.y + radius : pr.y + bw;

@@ -271,6 +271,7 @@ bool shale_monitor_focus(struct shale_server *server, struct shale_monitor *m) {
 }
 
 static void set_desktop_visible(struct shale_desktop *d, bool visible) {
+	shale_desktop_feedback_set_visible(d, visible);
 	for (struct shale_node *n = shale_first_extrema(d->root); n != NULL;
 			n = shale_next_leaf(n, d->root)) {
 		if (n->client != NULL && n->client->scene_tree != NULL) {

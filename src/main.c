@@ -58,6 +58,13 @@ static int handle_sigchld(int signal_number, void *data) {
 	return 0;
 }
 
+static int handle_terminate_signal(int signal_number, void *data) {
+	(void)signal_number;
+	struct shale_server *server = data;
+	wl_display_terminate(server->wl_display);
+	return 0;
+}
+
 int main(int argc, char *argv[]) {
 	wlr_log_init(WLR_DEBUG, NULL);
 	char *startup_cmd = NULL;
@@ -85,6 +92,10 @@ int main(int argc, char *argv[]) {
 	server.wl_display = wl_display_create();
 	wl_event_loop_add_signal(wl_display_get_event_loop(server.wl_display),
 		SIGCHLD, handle_sigchld, &server);
+	wl_event_loop_add_signal(wl_display_get_event_loop(server.wl_display),
+		SIGTERM, handle_terminate_signal, &server);
+	wl_event_loop_add_signal(wl_display_get_event_loop(server.wl_display),
+		SIGINT, handle_terminate_signal, &server);
 	server.backend = wlr_backend_autocreate(
 		wl_display_get_event_loop(server.wl_display), &server.session);
 	if (server.backend == NULL) {
@@ -207,6 +218,14 @@ int main(int argc, char *argv[]) {
 
 	wlr_log(WLR_INFO, "Running shale on WAYLAND_DISPLAY=%s", socket);
 	wl_display_run(server.wl_display);
+
+	/*
+	 * Every quit path (IPC `wm -q`, SIGTERM/SIGINT above, or wl_display_run
+	 * returning for any other reason) funnels through here so spawned
+	 * children (shale-hkd, hotkey/scratchpad/startup commands) are always
+	 * reaped, not just on `wm -R`'s hard restart.
+	 */
+	shale_child_terminate_all(&server);
 
 	shale_ipc_finish(&server);
 	shale_bindings_finish(&server);

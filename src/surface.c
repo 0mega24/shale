@@ -106,6 +106,11 @@ static double animated_opacity(struct shale_toplevel *toplevel, double target,
 	return opacity;
 }
 
+double shale_toplevel_render_opacity(struct shale_toplevel *toplevel) {
+	return animated_opacity(toplevel, shale_toplevel_effective_opacity(toplevel),
+		now_msec());
+}
+
 static void schedule_effect_frame(struct shale_server *server) {
 	if (server == NULL) {
 		return;
@@ -135,11 +140,25 @@ static void animation_apply_one(struct shale_toplevel *toplevel, uint32_t now,
 	};
 	wlr_scene_node_for_each_buffer(&toplevel->scene_tree->node,
 		set_buffer_opacity, &ctx);
+	if (toplevel->node != NULL) {
+		shale_border_update(toplevel,
+			shale_toplevel_is_focused(toplevel->server, toplevel));
+	} else if (toplevel->scratchpad_entry != NULL) {
+		shale_border_update_box(toplevel, toplevel->scratchpad_box,
+			shale_toplevel_is_focused(toplevel->server, toplevel), false, false);
+	}
 	if (animation_progress(toplevel, now) >= 1.0) {
 		toplevel->animation_active = false;
 		ctx.opacity = (float)target;
 		wlr_scene_node_for_each_buffer(&toplevel->scene_tree->node,
 			set_buffer_opacity, &ctx);
+		if (toplevel->node != NULL) {
+			shale_border_update(toplevel,
+				shale_toplevel_is_focused(toplevel->server, toplevel));
+		} else if (toplevel->scratchpad_entry != NULL) {
+			shale_border_update_box(toplevel, toplevel->scratchpad_box,
+				shale_toplevel_is_focused(toplevel->server, toplevel), false, false);
+		}
 	} else {
 		*any_active = true;
 	}
@@ -345,7 +364,7 @@ void shale_effects_apply_toplevel(struct shale_toplevel *toplevel) {
 	shale_blur_update(toplevel, blur, corner_radius);
 	struct opacity_ctx ctx = {
 		.toplevel = toplevel,
-		.opacity = (float)animated_opacity(toplevel, opacity, now_msec()),
+		.opacity = (float)shale_toplevel_render_opacity(toplevel),
 		.corner_radius = corner_radius,
 		.blur = blur,
 	};
