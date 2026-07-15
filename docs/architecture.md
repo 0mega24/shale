@@ -11,7 +11,7 @@ specified in `docs/ipc.md`.
 |---|---|---|
 | Session/DRM/KMS, input (libinput), xkbcommon, output management, most Wayland protocol implementations | wlroots | ~50k lines shale doesn't write. |
 | Scene graph, damage tracking, output layout integration, direct scanout | scenefx (`fx_scene`, drop-in `wlr_scene` replacement) | Retained-mode compositing; shale mutates the tree, scenefx repaints. |
-| Blur (dual-kawase), drop shadows, per-window SDF rounded corners | scenefx | Alpha-correct per-window effects, no hand-written shaders. |
+| Blur (dual-kawase), per-window SDF rounded corners | scenefx | Alpha-correct per-window effects, no hand-written shaders. |
 | Xwayland | wlroots xwayland | Wrapped by a thin toplevel-abstraction layer (`src/xwayland.c`) so the same tree/IPC/rule code handles xdg-shell and X11 clients. |
 | Layer shell | wlr-layer-shell | Waybar, wallpaper, notifications, lock-screen layers with no shale-side protocol code beyond wiring layers to scene trees. |
 | Screen capture | wlr-screencopy, ext-image-copy-capture | OBS, grim, slurp. |
@@ -65,8 +65,8 @@ fx_scene (root), per output
 ```
 
 Each `client_scene_buffer` is an `fx_scene_buffer` carrying the surface
-texture plus per-window effect state (SDF corner radius, shadow region,
-blur region) applied through scenefx setters — see `docs/ipc.md` §9.
+texture plus per-window effect state (SDF corner radius, blur region)
+applied through scenefx setters — see `docs/ipc.md` §9.
 scenefx composites: corners are genuinely transparent, so a floating
 rounded window over another window shows the lower window through the
 rounded corners with correct alpha, no punch-out, no manual clip-order
@@ -94,8 +94,8 @@ What shale writes for rendering:
   scene node positions/sizes. Roughly the size of the old `render.c`'s
   geometry-sync code, none of its damage/shader logic.
 - **rule-to-effect application** (`src/rule.c` + `src/ipc_exec.c`) — after
-  every window map or rule change, read the effective opacity/corner/blur/
-  shadow for that window and call scenefx setters on its buffer.
+  every window map or rule change, read the effective opacity/corner/blur
+  for that window and call scenefx setters on its buffer.
 - **layer-shell wire-up** — on layer-surface commit, attach it to the
   correct layer tree.
 

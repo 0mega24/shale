@@ -834,24 +834,6 @@ static struct ipc_response exec_query(struct shale_server *server,
 		char *blur_exclude = json_escape_string(
 			shale_config_get_for_desktop(server, d, "blur.exclude"));
 		int blur_excluded = count_blur_excluded(server);
-		bool shadow_enabled = shale_config_get_bool_for_desktop(server, d, "shadow.enabled", false);
-		int shadow_radius = shale_config_get_int_for_desktop(server, d, "shadow.radius", 0);
-		if (shadow_radius < 0) {
-			shadow_radius = 0;
-		}
-		double shadow_opacity = shale_config_get_double_for_desktop(server, d, "shadow.opacity", 0.0);
-		if (shadow_opacity < 0.0) {
-			shadow_opacity = 0.0;
-		}
-		if (shadow_opacity > 1.0) {
-			shadow_opacity = 1.0;
-		}
-		int shadow_offset_x = 0;
-		int shadow_offset_y = 0;
-		const char *shadow_offset = shale_config_get_for_desktop(server, d, "shadow.offset");
-		if (shadow_offset != NULL) {
-			sscanf(shadow_offset, "%d,%d", &shadow_offset_x, &shadow_offset_y);
-		}
 		int animation_window_open =
 			shale_config_get_int_for_desktop(server, d, "animation.window_open", 0);
 		int animation_window_close =
@@ -884,8 +866,6 @@ static struct ipc_response exec_query(struct shale_server *server,
 			"\"blur\":{\"enabled\":%s,\"strength\":%d,\"exclude\":\"%s\","
 			"\"excluded\":%d},"
 			"\"corner\":{\"configured_radius\":%d,\"visual\":\"%s\"},"
-			"\"shadow\":{\"enabled\":%s,\"radius\":%d,\"opacity\":%.4f,"
-			"\"offset\":[%d,%d]},"
 			"\"animation\":{\"enabled\":%s,\"window_open\":%d,"
 			"\"window_close\":%d,\"move\":%d,\"resize\":%d,"
 			"\"workspace\":%d}}",
@@ -898,11 +878,6 @@ static struct ipc_response exec_query(struct shale_server *server,
 			blur_excluded,
 			corner_radius,
 			corner_visual,
-			shadow_enabled && shadow_radius > 0 && shadow_opacity > 0.0 ? "true" : "false",
-			shadow_radius,
-			shadow_opacity,
-			shadow_offset_x,
-			shadow_offset_y,
 			animation_window_open > 0 || animation_window_close > 0 ||
 				animation_move > 0 || animation_resize > 0 ||
 				animation_workspace > 0 ? "true" : "false",

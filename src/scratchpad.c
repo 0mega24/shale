@@ -40,7 +40,6 @@ static void position_entry(struct shale_server *server, struct shale_toplevel *t
 
 static void set_entry_visible(struct shale_toplevel *toplevel, bool visible) {
 	wlr_scene_node_set_enabled(&toplevel->scene_tree->node, visible);
-	shale_shadow_update(toplevel);
 	for (int i = 0; i < 4; i++) {
 		if (toplevel->border[i] != NULL) {
 			wlr_scene_node_set_enabled(&toplevel->border[i]->node, visible);

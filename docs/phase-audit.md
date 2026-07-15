@@ -61,7 +61,6 @@ Implemented:
 - Output frame handling commits through `wlr_scene_output_commit()` and sends
   frame-done through `wlr_scene_output_send_frame_done()`.
 - Toplevel opacity and corner radius apply through SceneFX buffer setters.
-- Shadow nodes use `wlr_scene_shadow`.
 - Blur rules/config now create and maintain `wlr_scene_blur` nodes under each
   toplevel scene tree, with SceneFX strength, corner radius, sizing, and
   visibility updates driven by Shale's existing effect resolution.
@@ -73,7 +72,7 @@ Implemented:
   optimized blur layer sized per output.
 - `query --effects` now returns the v2 SceneFX-backed object from
   `docs/ipc.md`: renderer, pinned SceneFX version, configured opacity,
-  blur/corner/shadow/animation state, and current blur-excluded window count.
+  blur/corner/animation state, and current blur-excluded window count.
 - Wayland protocol globals needed by modern shell clients are advertised:
   viewporter, presentation-time, fractional-scale, alpha-modifier,
   linux-dmabuf feedback, screencopy, single-pixel-buffer, gamma-control,

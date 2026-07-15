@@ -113,30 +113,6 @@ out=$("$SHALEC_BIN" config blur.exclude)
 out=$("$SHALEC_BIN" config blur.exclude)
 [ "$out" = "app_id=NoBlur" ] || fail "config blur.exclude after set expected 'app_id=NoBlur', got '$out'"
 "$SHALEC_BIN" config blur.exclude "" || fail "config blur.exclude restore failed"
-out=$("$SHALEC_BIN" config shadow.enabled)
-[ "$out" = "false" ] || fail "config shadow.enabled default expected 'false', got '$out'"
-"$SHALEC_BIN" config shadow.enabled true || fail "config shadow.enabled true failed"
-out=$("$SHALEC_BIN" config shadow.enabled)
-[ "$out" = "true" ] || fail "config shadow.enabled after set expected 'true', got '$out'"
-"$SHALEC_BIN" config shadow.enabled false || fail "config shadow.enabled restore failed"
-out=$("$SHALEC_BIN" config shadow.radius)
-[ "$out" = "0" ] || fail "config shadow.radius default expected '0', got '$out'"
-"$SHALEC_BIN" config shadow.radius 12 || fail "config shadow.radius 12 failed"
-out=$("$SHALEC_BIN" config shadow.radius)
-[ "$out" = "12" ] || fail "config shadow.radius after set expected '12', got '$out'"
-"$SHALEC_BIN" config shadow.radius 0 || fail "config shadow.radius restore failed"
-out=$("$SHALEC_BIN" config shadow.opacity)
-[ "$out" = "0" ] || fail "config shadow.opacity default expected '0', got '$out'"
-"$SHALEC_BIN" config shadow.opacity 0.45 || fail "config shadow.opacity 0.45 failed"
-out=$("$SHALEC_BIN" config shadow.opacity)
-[ "$out" = "0.45" ] || fail "config shadow.opacity after set expected '0.45', got '$out'"
-"$SHALEC_BIN" config shadow.opacity 0 || fail "config shadow.opacity restore failed"
-out=$("$SHALEC_BIN" config shadow.offset)
-[ "$out" = "0,0" ] || fail "config shadow.offset default expected '0,0', got '$out'"
-"$SHALEC_BIN" config shadow.offset "4,6" || fail "config shadow.offset 4,6 failed"
-out=$("$SHALEC_BIN" config shadow.offset)
-[ "$out" = "4,6" ] || fail "config shadow.offset after set expected '4,6', got '$out'"
-"$SHALEC_BIN" config shadow.offset "0,0" || fail "config shadow.offset restore failed"
 out=$("$SHALEC_BIN" config floating.width_ratio)
 [ "$out" = "0.5" ] || fail "config floating.width_ratio default expected '0.5', got '$out'"
 "$SHALEC_BIN" config floating.width_ratio 0.4 || fail "config floating.width_ratio 0.4 failed"

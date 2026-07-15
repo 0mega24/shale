@@ -246,7 +246,6 @@ Shale-extension namespaces:
 | `opacity.*` | `enabled`, `default` |
 | `blur.*` | `enabled`, `strength`, `exclude` |
 | `corner.*` | `radius`, `mask_color` |
-| `shadow.*` | `enabled`, `radius`, `opacity`, `offset` |
 | `floating.*` | `width_ratio`, `height_ratio` |
 | `animation.*` | `window_open`, `window_close`, `move`, `resize`, `workspace` (later-stage — see `SCOPE.md`) |
 | `bindings.*` | `chain_timeout_ms`, `repeat_delay_ms`, `repeat_interval_ms` |
@@ -254,8 +253,8 @@ Shale-extension namespaces:
 | `session.*` | `vt_switching` |
 | `xwayland.*` | `enabled` |
 
-`opacity.*`/`blur.*`/`corner.*`/`shadow.*` set the defaults consumed by
-scenefx setters (§10); they are not shale's own render passes.
+`opacity.*`/`blur.*`/`corner.*` set the defaults consumed by scenefx
+setters (§10); they are not shale's own render passes.
 
 ### `wm` — compositor-level control
 
@@ -327,7 +326,6 @@ or repurposing a field is a breaking change and bumps §3's version.
     "opacity": 1.0,
     "corner": 8,
     "blur": true,
-    "shadow": {"enabled": true, "radius": 24, "opacity": 0.55, "offset": [0, 6]},
     "animation": {"window_open": "fade,140ms,easeOut", "window_close": "fade,90ms,easeIn", "move": null, "resize": null, "workspace": null}
   }
 }
@@ -344,15 +342,14 @@ or repurposing a field is a breaking change and bumps §3's version.
   "opacity": {"enabled": true, "default": 0.82},
   "blur": {"enabled": true, "strength": 7, "exclude": "", "excluded": 1},
   "corner": {"configured_radius": 8, "visual": "sdf"},
-  "shadow": {"enabled": true, "radius": 24, "opacity": 0.55, "offset": [0, 6]},
   "animation": {"enabled": true, "window_open": 140, "window_close": 90, "move": 0, "resize": 0, "workspace": 0}
 }
 ```
 
 This replaces v1's shale-owned pass counters (`runs`/`skips`/`dirty`/
 `clean`/`damage_runs`/`damage_skips`) — under scenefx, damage tracking,
-blur, shadow, and corner compositing are scenefx's responsibility, not
-shale's. `query --effects` reports configured state and what scenefx
+blur and corner compositing are scenefx's responsibility, not shale's.
+`query --effects` reports configured state and what scenefx
 reports back (renderer, its own version string), not shale-side
 instrumentation of a pipeline shale no longer owns. If per-effect
 introspection deeper than this is needed later, it's a scenefx feature
@@ -447,11 +444,11 @@ ignored by clients per §6.
 
 ## 9. Effect application (scenefx)
 
-Effect config (`opacity.*`, `blur.*`, `corner.*`, `shadow.*`) and
+Effect config (`opacity.*`, `blur.*`, `corner.*`) and
 per-window rule overrides (`opacity=`, `corner=`, `blur=`) resolve to an
 *effective value* per window exactly as documented in earlier sections,
 but the sink is scenefx: `wlr_scene_buffer_set_opacity`,
-`_set_corner_radius`, `_set_shadow`, `_set_blur`, called once at map time
+`_set_corner_radius`, `_set_blur`, called once at map time
 and again on rule add/remove for already-managed clients. Shale does not
 track its own run/skip/dirty counters for these — see §6's `query
 --effects` note. `blur.exclude` (comma/whitespace-separated `app_id=`/

@@ -192,10 +192,6 @@ fi
 if [ -x "${HEADLESS_CLIENT_BIN:-}" ]; then
 	"$SHALEC_BIN" config opacity.default 0.6 || fail "config opacity.default 0.6 failed"
 	"$SHALEC_BIN" config corner.radius 9 || fail "config corner.radius 9 failed"
-	"$SHALEC_BIN" config shadow.enabled true || fail "config shadow.enabled true failed"
-	"$SHALEC_BIN" config shadow.radius 10 || fail "config shadow.radius 10 failed"
-	"$SHALEC_BIN" config shadow.opacity 0.4 || fail "config shadow.opacity 0.4 failed"
-	"$SHALEC_BIN" config shadow.offset "3,5" || fail "config shadow.offset 3,5 failed"
 	base_nodes=$(node_count)
 	SHALE_HEADLESS_APP_ID=DefaultOpacityProbe "$HEADLESS_CLIENT_BIN" >"$CLIENT_LOG" 2>&1 &
 	CLIENT_PID=$!
@@ -203,17 +199,13 @@ if [ -x "${HEADLESS_CLIENT_BIN:-}" ]; then
 	wait_for_node_count $((base_nodes + 1))
 	out=$("$SHALEC_BIN" query -T -n focused)
 	case "$out" in
-		*'"effects":{"opacity":0.6000,"corner":9,"blur":false,"shadow":{"enabled":true,"radius":10,"opacity":0.4000,"offset":{"x":3,"y":5}},"animation":{"window_open":0,"window_close":0,"move":0,"resize":0,"workspace":0}}'*'"app_id":"DefaultOpacityProbe"'*) ;;
-		*) fail "opacity.default/corner.radius/shadow config should set effective effects for clients without rule overrides, got '$out'" ;;
+		*'"effects":{"opacity":0.6000,"corner":9,"blur":false,"animation":{"window_open":0,"window_close":0,"move":0,"resize":0,"workspace":0}}'*'"app_id":"DefaultOpacityProbe"'*) ;;
+		*) fail "opacity.default/corner.radius config should set effective effects for clients without rule overrides, got '$out'" ;;
 	esac
 	stop_rule_client
 	wait_for_node_count "$base_nodes"
 	"$SHALEC_BIN" config opacity.default 1.0 || fail "config opacity.default restore failed"
 	"$SHALEC_BIN" config corner.radius 0 || fail "config corner.radius restore failed"
-	"$SHALEC_BIN" config shadow.enabled false || fail "config shadow.enabled restore failed"
-	"$SHALEC_BIN" config shadow.radius 0 || fail "config shadow.radius restore failed"
-	"$SHALEC_BIN" config shadow.opacity 0 || fail "config shadow.opacity restore failed"
-	"$SHALEC_BIN" config shadow.offset "0,0" || fail "config shadow.offset restore failed"
 fi
 
 "$SHALEC_BIN" rule -a EffectProbe opacity=0.8 corner=6 blur=on || fail "rule -a EffectProbe effects failed"
@@ -227,7 +219,7 @@ if [ -x "${HEADLESS_CLIENT_BIN:-}" ]; then
 	wait_for_node_count $((base_nodes + 1))
 	out=$("$SHALEC_BIN" query -T -n focused)
 	case "$out" in
-		*'"effects":{"opacity":0.8000,"corner":6,"blur":true,"shadow":{"enabled":false,"radius":0,"opacity":0.0000,"offset":{"x":0,"y":0}},"animation":{"window_open":0,"window_close":0,"move":0,"resize":0,"workspace":0}}'*'"app_id":"EffectProbe"'*) ;;
+		*'"effects":{"opacity":0.8000,"corner":6,"blur":true,"animation":{"window_open":0,"window_close":0,"move":0,"resize":0,"workspace":0}}'*'"app_id":"EffectProbe"'*) ;;
 		*) fail "effect rule should set opacity/corner/blur metadata, got '$out'" ;;
 	esac
 	stop_rule_client
@@ -271,26 +263,26 @@ if [ -x "${HEADLESS_CLIENT_BIN:-}" ]; then
 	wait_for_node_count $((base_nodes + 1))
 	out=$("$SHALEC_BIN" query -T -n focused)
 	case "$out" in
-		*'"effects":{"opacity":1.0000,"corner":0,"blur":false,"shadow":{"enabled":false,"radius":0,"opacity":0.0000,"offset":{"x":0,"y":0}},"animation":{"window_open":0,"window_close":0,"move":0,"resize":0,"workspace":0}}'*'"app_id":"LiveEffectProbe"'*) ;;
+		*'"effects":{"opacity":1.0000,"corner":0,"blur":false,"animation":{"window_open":0,"window_close":0,"move":0,"resize":0,"workspace":0}}'*'"app_id":"LiveEffectProbe"'*) ;;
 		*) fail "live effect probe should start with default effects, got '$out'" ;;
 	esac
 	"$SHALEC_BIN" rule -a LiveEffectProbe opacity=0.7 corner=5 blur=on ||
 		fail "rule -a LiveEffectProbe live effects failed"
 	out=$("$SHALEC_BIN" query -T -n focused)
 	case "$out" in
-		*'"effects":{"opacity":0.7000,"corner":5,"blur":false,"shadow":{"enabled":false,"radius":0,"opacity":0.0000,"offset":{"x":0,"y":0}},"animation":{"window_open":0,"window_close":0,"move":0,"resize":0,"workspace":0}}'*'"app_id":"LiveEffectProbe"'*) ;;
+		*'"effects":{"opacity":0.7000,"corner":5,"blur":false,"animation":{"window_open":0,"window_close":0,"move":0,"resize":0,"workspace":0}}'*'"app_id":"LiveEffectProbe"'*) ;;
 		*) fail "blur.enabled=false should suppress live blur rule metadata, got '$out'" ;;
 	esac
 	"$SHALEC_BIN" config blur.enabled true || fail "config blur.enabled true before live reapply failed"
 	out=$("$SHALEC_BIN" query -T -n focused)
 	case "$out" in
-		*'"effects":{"opacity":0.7000,"corner":5,"blur":true,"shadow":{"enabled":false,"radius":0,"opacity":0.0000,"offset":{"x":0,"y":0}},"animation":{"window_open":0,"window_close":0,"move":0,"resize":0,"workspace":0}}'*'"app_id":"LiveEffectProbe"'*) ;;
+		*'"effects":{"opacity":0.7000,"corner":5,"blur":true,"animation":{"window_open":0,"window_close":0,"move":0,"resize":0,"workspace":0}}'*'"app_id":"LiveEffectProbe"'*) ;;
 		*) fail "effect rule add should update already-mapped client metadata when blur is enabled, got '$out'" ;;
 	esac
 	"$SHALEC_BIN" rule -r all || fail "rule -r all after live effect reapply failed"
 	out=$("$SHALEC_BIN" query -T -n focused)
 	case "$out" in
-		*'"effects":{"opacity":1.0000,"corner":0,"blur":false,"shadow":{"enabled":false,"radius":0,"opacity":0.0000,"offset":{"x":0,"y":0}},"animation":{"window_open":0,"window_close":0,"move":0,"resize":0,"workspace":0}}'*'"app_id":"LiveEffectProbe"'*) ;;
+		*'"effects":{"opacity":1.0000,"corner":0,"blur":false,"animation":{"window_open":0,"window_close":0,"move":0,"resize":0,"workspace":0}}'*'"app_id":"LiveEffectProbe"'*) ;;
 		*) fail "effect rule removal should restore already-mapped client defaults, got '$out'" ;;
 	esac
 	"$SHALEC_BIN" config blur.enabled false || fail "config blur.enabled restore after live reapply failed"
@@ -308,7 +300,7 @@ if [ -x "${HEADLESS_CLIENT_BIN:-}" ]; then
 	wait_for_node_count $((base_nodes + 1))
 	out=$("$SHALEC_BIN" query -T -n focused)
 	case "$out" in
-		*'"effects":{"opacity":1.0000,"corner":0,"blur":false,"shadow":{"enabled":false,"radius":0,"opacity":0.0000,"offset":{"x":0,"y":0}},"animation":{"window_open":0,"window_close":0,"move":0,"resize":0,"workspace":0}}'*'"app_id":"SquareProbe"'*) ;;
+		*'"effects":{"opacity":1.0000,"corner":0,"blur":false,"animation":{"window_open":0,"window_close":0,"move":0,"resize":0,"workspace":0}}'*'"app_id":"SquareProbe"'*) ;;
 		*) fail "corner=0 rule should override nonzero corner.radius, got '$out'" ;;
 	esac
 	stop_rule_client

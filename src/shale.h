@@ -52,14 +52,6 @@ enum shale_pointer_action {
 	POINTER_ACTION_RESIZE_CORNER,
 };
 
-struct shale_shadow_effect {
-	bool enabled;
-	int radius;
-	double opacity;
-	int offset_x;
-	int offset_y;
-};
-
 struct shale_animation_effect {
 	int window_open;
 	int window_close;
@@ -153,7 +145,6 @@ struct shale_node {
 	double applied_opacity;
 	int applied_corner_radius;
 	bool applied_blur;
-	struct shale_shadow_effect applied_shadow;
 	struct shale_animation_effect applied_animation;
 	bool blur;
 	/* tiled geometry remembered while floating/fullscreen, and vice versa */
@@ -429,13 +420,6 @@ struct shale_server {
 	uint64_t render_blur_invalidations;
 	uint64_t render_blur_damage_runs;
 	uint64_t render_blur_damage_skips;
-	uint64_t render_shadow_runs;
-	uint64_t render_shadow_skips;
-	uint64_t render_shadow_dirty;
-	uint64_t render_shadow_clean;
-	uint64_t render_shadow_invalidations;
-	uint64_t render_shadow_damage_runs;
-	uint64_t render_shadow_damage_skips;
 	uint64_t render_animation_runs;
 	uint64_t render_animation_skips;
 	uint64_t render_animation_dirty;
@@ -525,7 +509,6 @@ struct shale_toplevel {
 	struct wlr_xwayland_surface *xwayland_surface;
 	struct wlr_scene_tree *scene_tree;
 	struct wlr_scene_blur *blur;
-	struct wlr_scene_shadow *shadow;
 	struct wlr_scene_rect *border[4]; /* north, south, west, east */
 	struct wlr_scene_rect *border_corner[4]; /* nw, ne, se, sw */
 	struct wl_list corner_masks; /* shale_corner_mask.link */
@@ -538,7 +521,6 @@ struct shale_toplevel {
 	double applied_opacity;
 	int applied_corner_radius;
 	bool applied_blur;
-	struct shale_shadow_effect applied_shadow;
 	struct shale_animation_effect applied_animation;
 	bool blur_override;
 	struct wl_listener map;
@@ -642,17 +624,13 @@ double shale_node_effective_opacity(struct shale_server *server, struct shale_no
 int shale_node_effective_corner_radius(struct shale_server *server, struct shale_node *n);
 bool shale_node_effective_blur(struct shale_server *server, struct shale_node *n);
 bool shale_node_blur_excluded(struct shale_server *server, struct shale_node *n);
-struct shale_shadow_effect shale_node_effective_shadow(struct shale_server *server,
-	struct shale_node *n);
 struct shale_animation_effect shale_node_effective_animation(struct shale_server *server,
 	struct shale_node *n);
 double shale_toplevel_effective_opacity(struct shale_toplevel *toplevel);
 int shale_toplevel_effective_corner_radius(struct shale_toplevel *toplevel);
 bool shale_toplevel_effective_blur(struct shale_toplevel *toplevel);
-struct shale_shadow_effect shale_toplevel_effective_shadow(struct shale_toplevel *toplevel);
 void shale_effects_apply_toplevel(struct shale_toplevel *toplevel);
 void shale_effects_apply_all(struct shale_server *server);
-void shale_shadow_update(struct shale_toplevel *toplevel);
 void shale_corner_update(struct shale_toplevel *toplevel);
 void shale_toplevel_apply_rule_effects(struct shale_toplevel *toplevel);
 void shale_rule_effects_reapply_all(struct shale_server *server);

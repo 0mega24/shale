@@ -5,7 +5,7 @@ a bspwm-shaped compositor for wayland
 Shale is a tiling Wayland compositor that collapses the design DNA of
 **bspwm**, **sxhkd**, and **picom** into one process. A BSP tree window
 layout, socket-driven IPC, a tiny CLI client, sxhkd-compatible hotkeys, and
-scenefx-backed blur/shadow/corner effects live in one readable C codebase.
+scenefx-backed blur/corner effects live in one readable C codebase.
 Built on [wlroots](https://gitlab.freedesktop.org/wlroots/wlroots) and
 [scenefx](https://github.com/wlrfx/scenefx).
 

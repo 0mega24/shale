@@ -27,9 +27,6 @@ static void xwayland_surface_unmap(struct wl_listener *listener, void *data) {
 	} else {
 		shale_tree_remove_toplevel(toplevel->server, toplevel);
 	}
-	if (toplevel->shadow != NULL) {
-		wlr_scene_node_set_enabled(&toplevel->shadow->node, false);
-	}
 	shale_corner_update(toplevel);
 }
 
@@ -62,7 +59,6 @@ static void xwayland_surface_dissociate(struct wl_listener *listener, void *data
 		shale_corner_update(toplevel);
 		wlr_scene_node_destroy(&toplevel->scene_tree->node);
 		toplevel->scene_tree = NULL;
-		toplevel->shadow = NULL;
 		for (int i = 0; i < 4; i++) {
 			toplevel->border[i] = NULL;
 			toplevel->border_corner[i] = NULL;
@@ -124,7 +120,6 @@ static void xwayland_surface_destroy(struct wl_listener *listener, void *data) {
 		shale_corner_update(toplevel);
 		wlr_scene_node_destroy(&toplevel->scene_tree->node);
 		toplevel->scene_tree = NULL;
-		toplevel->shadow = NULL;
 		for (int i = 0; i < 4; i++) {
 			toplevel->border[i] = NULL;
 			toplevel->border_corner[i] = NULL;
@@ -138,10 +133,6 @@ static void xwayland_surface_destroy(struct wl_listener *listener, void *data) {
 			wlr_scene_node_destroy(&toplevel->border_corner[i]->node);
 		}
 	}
-	if (toplevel->shadow != NULL) {
-		wlr_scene_node_destroy(&toplevel->shadow->node);
-	}
-
 	wl_list_remove(&toplevel->destroy.link);
 	wl_list_remove(&toplevel->associate.link);
 	wl_list_remove(&toplevel->dissociate.link);

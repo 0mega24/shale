@@ -88,21 +88,13 @@ static void append_node(struct strbuf *sb, struct shale_server *server, struct s
 	sb_appendf(sb, "\"rectangle\":{\"x\":%d,\"y\":%d,\"width\":%d,\"height\":%d},",
 		n->rectangle.x, n->rectangle.y, n->rectangle.width, n->rectangle.height);
 	sb_appendf(sb, "\"state\":\"%s\",\"layer\":\"%s\",", state_name(n->state), layer_name(n->layer));
-	struct shale_shadow_effect shadow = shale_node_effective_shadow(server, n);
 	struct shale_animation_effect animation = shale_node_effective_animation(server, n);
 	sb_appendf(sb, "\"effects\":{\"opacity\":%.4f,\"corner\":%d,\"blur\":%s,"
-		"\"shadow\":{\"enabled\":%s,\"radius\":%d,\"opacity\":%.4f,"
-		"\"offset\":{\"x\":%d,\"y\":%d}},"
 		"\"animation\":{\"window_open\":%d,\"window_close\":%d,"
 		"\"move\":%d,\"resize\":%d,\"workspace\":%d}},",
 		shale_node_effective_opacity(server, n),
 		shale_node_effective_corner_radius(server, n),
 		shale_node_effective_blur(server, n) ? "true" : "false",
-		shadow.enabled ? "true" : "false",
-		shadow.radius,
-		shadow.opacity,
-		shadow.offset_x,
-		shadow.offset_y,
 		animation.window_open,
 		animation.window_close,
 		animation.move,

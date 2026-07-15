@@ -41,10 +41,6 @@ done
 "$SHALEC_BIN" config corner.radius 8 || fail "config corner.radius failed"
 "$SHALEC_BIN" config blur.enabled true || fail "config blur.enabled failed"
 "$SHALEC_BIN" config blur.strength 5 || fail "config blur.strength failed"
-"$SHALEC_BIN" config shadow.enabled true || fail "config shadow.enabled failed"
-"$SHALEC_BIN" config shadow.radius 12 || fail "config shadow.radius failed"
-"$SHALEC_BIN" config shadow.opacity 0.45 || fail "config shadow.opacity failed"
-"$SHALEC_BIN" config shadow.offset "4,6" || fail "config shadow.offset failed"
 "$SHALEC_BIN" config animation.window_open 100 || fail "config animation.window_open failed"
 "$SHALEC_BIN" config animation.window_close 110 || fail "config animation.window_close failed"
 "$SHALEC_BIN" config animation.move 120 || fail "config animation.move failed"
@@ -69,13 +65,13 @@ done
 
 tree=$("$SHALEC_BIN" query -T -n focused)
 case "$tree" in
-	*'"effects":{"opacity":0.6500,"corner":10,"blur":true,"shadow":{"enabled":true,"radius":12,"opacity":0.4500,"offset":{"x":4,"y":6}},"animation":{"window_open":100,"window_close":110,"move":120,"resize":130,"workspace":140}}'*'"app_id":"GlesEffectProbe"'*) ;;
+	*'"effects":{"opacity":0.6500,"corner":10,"blur":true,"animation":{"window_open":100,"window_close":110,"move":120,"resize":130,"workspace":140}}'*'"app_id":"GlesEffectProbe"'*) ;;
 	*) fail "query -T expected effective GLES effect metadata, got '$tree'" ;;
 esac
 
 effects=$("$SHALEC_BIN" query --effects)
 case "$effects" in
-	*'"version":2'*'"type":"effects"'*'"renderer":"gles2"'*'"scenefx_version":"0.5.0"'*'"opacity":{"enabled":true,"default":0.7500}'*'"blur":{"enabled":true,"strength":5,"exclude":"","excluded":0}'*'"corner":{"configured_radius":8,"visual":"scenefx"}'*'"shadow":{"enabled":true,"radius":12,"opacity":0.4500,"offset":[4,6]}'*'"animation":{"enabled":true,"window_open":100,"window_close":110,"move":120,"resize":130,"workspace":140}'*) ;;
+	*'"version":2'*'"type":"effects"'*'"renderer":"gles2"'*'"scenefx_version":"0.5.0"'*'"opacity":{"enabled":true,"default":0.7500}'*'"blur":{"enabled":true,"strength":5,"exclude":"","excluded":0}'*'"corner":{"configured_radius":8,"visual":"scenefx"}'*'"animation":{"enabled":true,"window_open":100,"window_close":110,"move":120,"resize":130,"workspace":140}'*) ;;
 	*) fail "query --effects expected SceneFX/GLES effect metadata, got '$effects'" ;;
 esac
 
