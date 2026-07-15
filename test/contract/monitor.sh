@@ -40,6 +40,29 @@ expect_fail "monitor -s unknown monitor" "$SHALEC_BIN" monitor -s nonexistent
 "$SHALEC_BIN" monitor -d phase3-mon || fail "monitor -d phase3-mon failed"
 out=$("$SHALEC_BIN" query -D)
 [ "$out" = "phase3-mon" ] || fail "query -D after monitor -d expected 'phase3-mon', got '$out'"
+
+"$SHALEC_BIN" monitor -n eDP-1 || fail "monitor -n eDP-1 before bspwm desktop ring failed"
+"$SHALEC_BIN" monitor eDP-1 -d 1 2 3 4 5 6 7 8 9 0 \
+	|| fail "monitor eDP-1 -d 1 2 3 4 5 6 7 8 9 0 failed"
+out=$("$SHALEC_BIN" query -D)
+[ "$out" = "1
+2
+3
+4
+5
+6
+7
+8
+9
+0" ] || fail "query -D after bspwm desktop ring expected 1..0, got '$out'"
+workspace_1_tree=$("$SHALEC_BIN" query -T)
+"$SHALEC_BIN" workspace -f 2 || fail "workspace -f 2 failed"
+out=$("$SHALEC_BIN" query -T)
+[ "$out" = "null" ] || fail "workspace 2 should have an independent empty tree, got '$out'"
+"$SHALEC_BIN" workspace -f 1 || fail "workspace -f 1 failed"
+out=$("$SHALEC_BIN" query -T)
+[ "$out" = "$workspace_1_tree" ] \
+	|| fail "workspace 1 should keep its own BSP tree after switching away, got '$out'"
 "$SHALEC_BIN" monitor -d phase3 || fail "monitor -d phase3 (restore) failed"
 
 "$SHALEC_BIN" monitor -n mon0 || fail "monitor -n mon0 failed"

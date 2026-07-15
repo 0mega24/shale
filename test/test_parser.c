@@ -219,6 +219,19 @@ static void test_monitor_add_desktops(void) {
 	CHECK(cmd.u.monitor.actions[1].kind == MACT_RENAME);
 }
 
+static void test_monitor_bspwm_desktop_ring(void) {
+	char *argv[] = {"monitor", "eDP-1", "-d", "1", "2", "3", "4", "5", "6", "7", "8", "9", "0"};
+	struct ipc_command cmd;
+	CHECK(parse(argv, 13, &cmd));
+	CHECK(cmd.subject == SUBJ_MONITOR);
+	CHECK(cmd.u.monitor.target.ref == SEL_NAME);
+	CHECK(strcmp(cmd.u.monitor.target.name, "eDP-1") == 0);
+	CHECK(cmd.u.monitor.actions[0].kind == MACT_RESET_DESKTOPS);
+	CHECK(cmd.u.monitor.actions[0].name_count == 10);
+	CHECK(strcmp(cmd.u.monitor.actions[0].names[0], "1") == 0);
+	CHECK(strcmp(cmd.u.monitor.actions[0].names[9], "0") == 0);
+}
+
 static void test_query_requires_flag(void) {
 	char *argv[] = {"query"};
 	struct ipc_command cmd;
@@ -401,6 +414,7 @@ int main(void) {
 	test_desktop_invalid_layout();
 	test_monitor_pos_and_mode();
 	test_monitor_add_desktops();
+	test_monitor_bspwm_desktop_ring();
 	test_query_requires_flag();
 	test_query_tree_with_scope();
 	test_rule_add();

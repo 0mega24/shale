@@ -151,7 +151,7 @@ enum ipc_monitor_action_kind {
 	MACT_POS,
 };
 
-#define IPC_MAX_NAMES 8
+#define IPC_MAX_NAMES 32
 
 struct ipc_monitor_action {
 	enum ipc_monitor_action_kind kind;

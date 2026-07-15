@@ -200,9 +200,7 @@ bool shale_monitor_reset_desktops(struct shale_server *server,
 		d = next;
 	}
 
-	if (m->desk == NULL) {
-		m->desk = m->desk_head;
-	}
+	m->desk = m->desk_head;
 	return true;
 }
 
