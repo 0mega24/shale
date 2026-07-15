@@ -19,11 +19,16 @@
 struct wlr_session;
 struct wlr_output_manager_v1;
 struct wlr_alpha_modifier_v1;
+struct wlr_ext_image_copy_capture_manager_v1;
+struct wlr_ext_output_image_capture_source_manager_v1;
 struct wlr_fractional_scale_manager_v1;
 struct wlr_gamma_control_manager_v1;
 struct wlr_layer_shell_v1;
 struct wlr_layer_surface_v1;
 struct wlr_scene_layer_surface_v1;
+struct wlr_session_lock_manager_v1;
+struct wlr_session_lock_v1;
+struct wlr_session_lock_surface_v1;
 struct wlr_linux_dmabuf_v1;
 struct wlr_presentation;
 struct wlr_screencopy_manager_v1;
@@ -347,6 +352,8 @@ struct shale_server {
 	struct wlr_alpha_modifier_v1 *alpha_modifier;
 	struct wlr_linux_dmabuf_v1 *linux_dmabuf;
 	struct wlr_screencopy_manager_v1 *screencopy_manager;
+	struct wlr_ext_image_copy_capture_manager_v1 *ext_image_copy_capture_manager;
+	struct wlr_ext_output_image_capture_source_manager_v1 *ext_output_image_capture_source_manager;
 	struct wlr_single_pixel_buffer_manager_v1 *single_pixel_buffer_manager;
 	struct wlr_gamma_control_manager_v1 *gamma_control_manager;
 	struct wlr_scene *scene;
@@ -364,6 +371,14 @@ struct shale_server {
 	struct wlr_layer_shell_v1 *layer_shell;
 	struct wl_listener new_layer_surface;
 	struct wl_list layer_surfaces;
+
+	struct wlr_session_lock_manager_v1 *session_lock_manager;
+	struct wlr_session_lock_v1 *session_lock;
+	struct wl_listener new_session_lock;
+	struct wl_listener session_lock_new_surface;
+	struct wl_listener session_lock_unlock;
+	struct wl_listener session_lock_destroy;
+	struct wl_list session_lock_surfaces;
 
 	struct shale_scratchpad scratchpad;
 	struct shale_floating floating;
@@ -470,6 +485,18 @@ struct shale_layer_surface {
 	struct wl_listener commit;
 	struct wl_listener map;
 	struct wl_listener unmap;
+	struct wl_listener new_popup;
+	struct wl_listener destroy;
+};
+
+struct shale_session_lock_surface {
+	struct wl_list link;
+	struct shale_server *server;
+	struct wlr_session_lock_surface_v1 *lock_surface;
+	struct wlr_scene_tree *scene_tree;
+	struct wl_listener map;
+	struct wl_listener unmap;
+	struct wl_listener commit;
 	struct wl_listener destroy;
 };
 
@@ -564,6 +591,10 @@ void shale_layer_shell_init(struct shale_server *server);
 void shale_layer_configure_all(struct shale_server *server);
 void shale_layer_restack_background_bottom(struct shale_server *server);
 void shale_layer_restack_top_overlay(struct shale_server *server);
+
+/* session_lock.c */
+void shale_session_lock_init(struct shale_server *server);
+void shale_session_lock_restack(struct shale_server *server);
 
 /* monitor.c */
 void shale_monitor_init_single(struct shale_server *server);

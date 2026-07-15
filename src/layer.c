@@ -1,6 +1,7 @@
 #include <stdlib.h>
 #include <wlr/types/wlr_layer_shell_v1.h>
 #include <scenefx/types/wlr_scene.h>
+#include <wlr/types/wlr_seat.h>
 
 #include "shale.h"
 
@@ -112,6 +113,29 @@ static void layer_surface_map(struct wl_listener *listener, void *data) {
 		wl_container_of(listener, surface, map);
 	(void)data;
 	shale_layer_configure_all(surface->server);
+	if (surface->layer_surface->current.keyboard_interactive !=
+			ZWLR_LAYER_SURFACE_V1_KEYBOARD_INTERACTIVITY_NONE) {
+		struct shale_server *server = surface->server;
+		struct wlr_surface *wlr_surface = surface->layer_surface->surface;
+		struct wlr_surface *prev_surface =
+			server->seat->keyboard_state.focused_surface;
+		struct shale_toplevel *prev_toplevel = server->focused_toplevel;
+		if (prev_toplevel != NULL) {
+			shale_toplevel_set_activated(prev_toplevel, false);
+			shale_border_update(prev_toplevel, false);
+		}
+		struct wlr_keyboard *keyboard = wlr_seat_get_keyboard(server->seat);
+		if (keyboard != NULL) {
+			wlr_seat_keyboard_notify_enter(server->seat, wlr_surface,
+				keyboard->keycodes, keyboard->num_keycodes,
+				&keyboard->modifiers);
+		} else {
+			wlr_seat_keyboard_notify_enter(server->seat, wlr_surface,
+				NULL, 0, NULL);
+		}
+		server->focused_toplevel = NULL;
+		shale_scratchpad_blur(server, prev_surface, wlr_surface);
+	}
 }
 
 static void layer_surface_unmap(struct wl_listener *listener, void *data) {
@@ -130,9 +154,22 @@ static void layer_surface_destroy(struct wl_listener *listener, void *data) {
 	wl_list_remove(&surface->commit.link);
 	wl_list_remove(&surface->map.link);
 	wl_list_remove(&surface->unmap.link);
+	wl_list_remove(&surface->new_popup.link);
 	wl_list_remove(&surface->destroy.link);
 	free(surface);
 	shale_layer_configure_all(server);
+}
+
+static void layer_surface_new_popup(struct wl_listener *listener, void *data) {
+	struct shale_layer_surface *surface =
+		wl_container_of(listener, surface, new_popup);
+	struct wlr_xdg_popup *xdg_popup = data;
+	if (surface->scene_layer_surface == NULL ||
+			surface->scene_layer_surface->tree == NULL) {
+		return;
+	}
+	xdg_popup->base->data = wlr_scene_xdg_surface_create(
+		surface->scene_layer_surface->tree, xdg_popup->base);
 }
 
 static void server_new_layer_surface(struct wl_listener *listener, void *data) {
@@ -158,6 +195,7 @@ static void server_new_layer_surface(struct wl_listener *listener, void *data) {
 		wlr_layer_surface_v1_destroy(layer_surface);
 		return;
 	}
+	layer_surface->surface->data = surface->scene_layer_surface->tree;
 
 	surface->commit.notify = layer_surface_commit;
 	wl_signal_add(&layer_surface->surface->events.commit, &surface->commit);
@@ -165,6 +203,8 @@ static void server_new_layer_surface(struct wl_listener *listener, void *data) {
 	wl_signal_add(&layer_surface->surface->events.map, &surface->map);
 	surface->unmap.notify = layer_surface_unmap;
 	wl_signal_add(&layer_surface->surface->events.unmap, &surface->unmap);
+	surface->new_popup.notify = layer_surface_new_popup;
+	wl_signal_add(&layer_surface->events.new_popup, &surface->new_popup);
 	surface->destroy.notify = layer_surface_destroy;
 	wl_signal_add(&layer_surface->events.destroy, &surface->destroy);
 	wl_list_insert(&server->layer_surfaces, &surface->link);

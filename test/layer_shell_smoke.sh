@@ -13,11 +13,13 @@ CLIENT_LOG="$XDG_RUNTIME_DIR/client.log"
 
 SHALE_PID=""
 LAYER_PID=""
+LAYER_PID2=""
 CLIENT_PID=""
 
 cleanup() {
 	[ -n "$CLIENT_PID" ] && kill "$CLIENT_PID" 2>/dev/null
 	[ -n "$LAYER_PID" ] && kill "$LAYER_PID" 2>/dev/null
+	[ -n "$LAYER_PID2" ] && kill "$LAYER_PID2" 2>/dev/null
 	[ -n "$SHALE_PID" ] && kill "$SHALE_PID" 2>/dev/null
 	rm -rf "$XDG_RUNTIME_DIR"
 }
@@ -79,6 +81,63 @@ tree=$("$SHALEC_BIN" query -T -n focused)
 case "$tree" in
 	*'"rectangle":{"x":0,"y":0,"width":1280,"height":720}'*) ;;
 	*) fail "usable area should restore after layer client exits, got '$tree'" ;;
+esac
+
+kill "$CLIENT_PID" 2>/dev/null
+CLIENT_PID=""
+"$SHALEC_BIN" wm -q || fail "wm -q failed"
+wait "$SHALE_PID" 2>/dev/null || true
+SHALE_PID=""
+
+rm -rf "$XDG_RUNTIME_DIR"
+export XDG_RUNTIME_DIR="$(mktemp -d)"
+SOCKET="$XDG_RUNTIME_DIR/shale-socket"
+SHALE_LOG="$XDG_RUNTIME_DIR/shale-multi.log"
+LAYER_LOG="$XDG_RUNTIME_DIR/layer-multi.log"
+CLIENT_LOG="$XDG_RUNTIME_DIR/client-multi.log"
+
+SHALE_HEADLESS_EXTRA_OUTPUTS=1 WLR_BACKENDS=headless WLR_RENDERER=gles2 WLR_LIBINPUT_NO_DEVICES=1 \
+	"$SHALE_BIN" >"$SHALE_LOG" 2>&1 &
+SHALE_PID=$!
+
+i=0
+while [ ! -S "$SOCKET" ]; do
+	i=$((i + 1))
+	if [ "$i" -gt 100 ]; then
+		fail "multi-output shale never created $SOCKET"
+		cat "$SHALE_LOG" >&2
+		exit 1
+	fi
+	sleep 0.1
+done
+
+out=$("$SHALEC_BIN" query -M)
+mon_count=$(printf '%s\n' "$out" | grep -c .)
+[ "$mon_count" -eq 2 ] || fail "layer-shell multi-output expected 2 monitors, got $mon_count: $out"
+
+SHALE_LAYER_OUTPUT_INDEX=1 "$LAYER_SHELL_CLIENT_BIN" >"$LAYER_LOG" 2>&1 &
+LAYER_PID2=$!
+i=0
+while ! grep -q '^mapped$' "$LAYER_LOG"; do
+	i=$((i + 1))
+	if [ "$i" -gt 100 ]; then
+		fail "multi-output layer-shell client never mapped"
+		cat "$LAYER_LOG" >&2
+		cat "$SHALE_LOG" >&2
+		exit 1
+	fi
+	sleep 0.1
+done
+
+"$SHALEC_BIN" rule -a LayerMultiProbe monitor=next follow=on ||
+	fail "rule -a LayerMultiProbe monitor=next follow=on failed"
+SHALE_HEADLESS_APP_ID=LayerMultiProbe "$HEADLESS_CLIENT_BIN" >"$CLIENT_LOG" 2>&1 &
+CLIENT_PID=$!
+wait_for_mapped_client "$CLIENT_LOG"
+tree=$("$SHALEC_BIN" query -T -n focused)
+case "$tree" in
+	*'"rectangle":{"x":1280,"y":32,"width":1280,"height":688}'*'"app_id":"LayerMultiProbe"'*) ;;
+	*) fail "layer exclusive zone should apply to second output only, got '$tree'" ;;
 esac
 
 "$SHALEC_BIN" wm -q || fail "wm -q failed"

@@ -1386,6 +1386,7 @@ void shale_scene_restack(struct shale_server *server) {
 	restack_floating(server, LAYER_ABOVE);
 	shale_scratchpad_keep_on_top(server);
 	shale_layer_restack_top_overlay(server);
+	shale_session_lock_restack(server);
 }
 
 void shale_tree_relayout_monitor(struct shale_server *server, struct shale_monitor *m) {

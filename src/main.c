@@ -15,12 +15,15 @@
 #include <wlr/types/wlr_alpha_modifier_v1.h>
 #include <wlr/types/wlr_compositor.h>
 #include <wlr/types/wlr_data_device.h>
+#include <wlr/types/wlr_ext_image_capture_source_v1.h>
+#include <wlr/types/wlr_ext_image_copy_capture_v1.h>
 #include <wlr/types/wlr_fractional_scale_v1.h>
 #include <wlr/types/wlr_gamma_control_v1.h>
 #include <wlr/types/wlr_linux_dmabuf_v1.h>
 #include <wlr/types/wlr_output_layout.h>
 #include <wlr/types/wlr_presentation_time.h>
 #include <wlr/types/wlr_screencopy_v1.h>
+#include <wlr/types/wlr_session_lock_v1.h>
 #include <scenefx/types/wlr_scene.h>
 #include <wlr/types/wlr_single_pixel_buffer_v1.h>
 #include <wlr/types/wlr_subcompositor.h>
@@ -114,10 +117,16 @@ int main(int argc, char *argv[]) {
 		wlr_linux_dmabuf_v1_create_with_renderer(server.wl_display, 5,
 			server.renderer);
 	server.screencopy_manager = wlr_screencopy_manager_v1_create(server.wl_display);
+	server.ext_image_copy_capture_manager =
+		wlr_ext_image_copy_capture_manager_v1_create(server.wl_display, 1);
+	server.ext_output_image_capture_source_manager =
+		wlr_ext_output_image_capture_source_manager_v1_create(server.wl_display, 1);
 	server.single_pixel_buffer_manager =
 		wlr_single_pixel_buffer_manager_v1_create(server.wl_display);
 	server.gamma_control_manager =
 		wlr_gamma_control_manager_v1_create(server.wl_display);
+	server.session_lock_manager =
+		wlr_session_lock_manager_v1_create(server.wl_display);
 
 	server.output_layout = wlr_output_layout_create(server.wl_display);
 
@@ -140,6 +149,7 @@ int main(int argc, char *argv[]) {
 	shale_output_management_init(&server);
 	shale_scratchpad_init(&server);
 	shale_layer_shell_init(&server);
+	shale_session_lock_init(&server);
 	shale_surface_init(&server);
 	shale_seat_init(&server);
 	shale_input_init(&server);

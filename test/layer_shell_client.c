@@ -15,6 +15,8 @@ struct zwlr_layer_surface_v1;
 static struct wl_compositor *compositor;
 static struct wl_shm *shm;
 static struct zwlr_layer_shell_v1 *layer_shell;
+static struct wl_output *outputs[8];
+static int output_count;
 static bool configured;
 static bool running = true;
 static uint32_t configured_width = 1280;
@@ -164,6 +166,11 @@ static void registry_global(void *data, struct wl_registry *registry, uint32_t n
 		compositor = wl_registry_bind(registry, name, &wl_compositor_interface, 4);
 	} else if (strcmp(interface, wl_shm_interface.name) == 0) {
 		shm = wl_registry_bind(registry, name, &wl_shm_interface, 1);
+	} else if (strcmp(interface, wl_output_interface.name) == 0) {
+		if (output_count < (int)(sizeof(outputs) / sizeof(outputs[0]))) {
+			outputs[output_count++] = wl_registry_bind(registry, name,
+				&wl_output_interface, 4);
+		}
 	} else if (strcmp(interface, zwlr_layer_shell_v1_interface.name) == 0) {
 		uint32_t bind_version = version < 4 ? version : 4;
 		layer_shell = wl_registry_bind(registry, name,
@@ -210,9 +217,14 @@ int main(void) {
 		return 1;
 	}
 
+	const char *output_index_env = getenv("SHALE_LAYER_OUTPUT_INDEX");
+	int output_index = output_index_env != NULL ? atoi(output_index_env) : -1;
+	struct wl_output *output = output_index >= 0 && output_index < output_count ?
+		outputs[output_index] : NULL;
+
 	struct wl_surface *surface = wl_compositor_create_surface(compositor);
 	struct zwlr_layer_surface_v1 *layer_surface =
-		layer_shell_get_layer_surface(layer_shell, surface, NULL,
+		layer_shell_get_layer_surface(layer_shell, surface, output,
 			ZWLR_LAYER_SHELL_V1_LAYER_TOP, "shale-layer-smoke");
 	layer_surface_add_listener(layer_surface, &layer_surface_listener, NULL);
 	layer_surface_set_size(layer_surface, 0, 32);

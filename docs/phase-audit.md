@@ -82,6 +82,14 @@ Implemented:
   `wlr_scene_layer_surface_v1`, ordered as background/bottom below managed
   windows and top/overlay above scratchpads. Mapped exclusive zones update
   monitor usable rectangles before BSP relayout, so panels can reserve space.
+- Layer-shell keyboard-interactive surfaces take keyboard focus on map,
+  layer-shell popups attach to their parent layer scene tree, and the
+  layer-shell smoke covers single-output and multi-output exclusive zones.
+- Session-lock manager support is wired with output-sized lock surfaces,
+  topmost scene stacking, and keyboard focus for mapped lock surfaces.
+- `ext-image-copy-capture-v1` is advertised with wlroots' output capture
+  source manager. Foreign-toplevel image capture is not wired yet because
+  Shale does not yet publish foreign-toplevel handles.
 
 Partial / remaining:
 - Blur is wired through SceneFX and headless-contract verified, but visual
@@ -91,10 +99,10 @@ Partial / remaining:
 - `shale:effects_gles_smoke` replaces the old v1 Pixman/counter smoke with a
   headless GLES client smoke for effective effect metadata and the v2
   SceneFX-backed `query --effects` object.
-- Layer-shell keyboard interactivity, layer popups, session-lock, and
-  ext-image-copy-capture are still follow-up work; the current pass covers
-  wallpaper/panel rendering, stacking, pointer hit-testing, and exclusive
-  zones.
+- Session-lock has no dedicated protocol-client smoke yet; current evidence
+  is compile/startup/full-suite coverage.
+- Ext image copy capture is output-source only; foreign-toplevel capture is
+  still follow-up work.
 
 Exit evidence:
 - `meson compile -C build`: pass.

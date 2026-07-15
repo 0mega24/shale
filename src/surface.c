@@ -7,6 +7,7 @@
 #include <scenefx/types/fx/clipped_region.h>
 #include <scenefx/types/wlr_scene.h>
 #include <wlr/types/wlr_compositor.h>
+#include <wlr/types/wlr_layer_shell_v1.h>
 #include <wlr/types/wlr_output.h>
 #include <wlr/types/wlr_xdg_shell.h>
 
@@ -904,9 +905,16 @@ static void server_new_xdg_popup(struct wl_listener *listener, void *data) {
 	popup->xdg_popup = xdg_popup;
 
 	struct wlr_xdg_surface *parent = wlr_xdg_surface_try_from_wlr_surface(xdg_popup->parent);
-	assert(parent != NULL);
-	struct wlr_scene_tree *parent_tree = parent->data;
-	xdg_popup->base->data = wlr_scene_xdg_surface_create(parent_tree, xdg_popup->base);
+	struct wlr_scene_tree *parent_tree = parent != NULL ? parent->data : NULL;
+	if (parent_tree == NULL) {
+		struct wlr_layer_surface_v1 *layer_surface =
+			wlr_layer_surface_v1_try_from_wlr_surface(xdg_popup->parent);
+		parent_tree = layer_surface != NULL ? layer_surface->surface->data : NULL;
+	}
+	if (parent_tree != NULL && xdg_popup->base->data == NULL) {
+		xdg_popup->base->data = wlr_scene_xdg_surface_create(parent_tree,
+			xdg_popup->base);
+	}
 
 	popup->commit.notify = xdg_popup_commit;
 	wl_signal_add(&xdg_popup->base->surface->events.commit, &popup->commit);

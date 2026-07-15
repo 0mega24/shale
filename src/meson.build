@@ -11,6 +11,7 @@ shale_lib_sources = files(
   'history.c',
   'scratchpad.c',
   'layer.c',
+  'session_lock.c',
   'config.c',
   'child.c',
   'rule.c',

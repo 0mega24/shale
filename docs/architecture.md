@@ -78,7 +78,8 @@ within that group), then scratchpad windows as the topmost managed group
 when visible, then layer-shell top/overlay, then session-lock, then drag
 icons. This mirrors the real ordering already validated in the v1 tree
 (`shale_scene_restack`) and is reasserted on focus change, relayout,
-state/layer change, layer-shell commit/map/unmap, and `node -A`.
+state/layer change, layer-shell commit/map/unmap, session-lock map, and
+`node -A`.
 
 ## Writes are point mutations, not repaints
 
