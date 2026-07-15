@@ -111,7 +111,7 @@ EDID-derived identity selector — see §11.
 
 ```
 request      ::= subject SP verb-or-flags
-subject      ::= "node" | "desktop" | "monitor" | "query"
+subject      ::= "node" | "desktop" | "workspace" | "monitor" | "query"
               | "config" | "rule" | "wm" | "scratchpad" | "subscribe"
 flag         ::= "-" letter | "--" word
 selector     ::= see §4
@@ -150,6 +150,10 @@ relevant table here, not a parser change.
 | `--split` | `DIR COUNT` | split the selected leaf into `COUNT` equal slots along `DIR`, preserving the selected leaf and filling the other slots with queued void leaves for upcoming clients |
 
 ### `desktop` — per-monitor desktop operations
+
+`workspace` is accepted as an alias for `desktop`; both names operate on
+the same per-monitor desktop ring, and every desktop/workspace owns its
+own BSP tree.
 
 | Flag | Args | Description |
 |---|---|---|

@@ -790,7 +790,7 @@ bool ipc_parse(int argc, char **argv, struct ipc_command *out, char *errbuf, siz
 		out->subject = SUBJ_NODE;
 		return parse_node(rargc, rargv, &out->u.node, errbuf, errbuf_len);
 	}
-	if (strcmp(subj, "desktop") == 0) {
+	if (strcmp(subj, "desktop") == 0 || strcmp(subj, "workspace") == 0) {
 		out->subject = SUBJ_DESKTOP;
 		return parse_desktop(rargc, rargv, &out->u.desktop, errbuf, errbuf_len);
 	}

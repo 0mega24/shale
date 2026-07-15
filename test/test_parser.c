@@ -156,6 +156,16 @@ static void test_desktop_layout(void) {
 	CHECK(strcmp(cmd.u.desktop.actions[0].str, "monocle") == 0);
 }
 
+static void test_workspace_alias(void) {
+	char *argv[] = {"workspace", "-f", "web"};
+	struct ipc_command cmd;
+	CHECK(parse(argv, 3, &cmd));
+	CHECK(cmd.subject == SUBJ_DESKTOP);
+	CHECK(cmd.u.desktop.actions[0].kind == DACT_FOCUS);
+	CHECK(cmd.u.desktop.actions[0].sel.ref == SEL_NAME);
+	CHECK(strcmp(cmd.u.desktop.actions[0].sel.name, "web") == 0);
+}
+
 static void test_desktop_layout_cycle(void) {
 	char *argv[] = {"desktop", "-l", "next"};
 	struct ipc_command cmd;
@@ -385,6 +395,7 @@ int main(void) {
 	test_node_presel_dir_and_insert_receptacle_flags();
 	test_node_split_even();
 	test_desktop_layout();
+	test_workspace_alias();
 	test_desktop_layout_cycle();
 	test_desktop_add_void();
 	test_desktop_invalid_layout();
