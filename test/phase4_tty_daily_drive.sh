@@ -119,6 +119,11 @@ Emergency in-session quit bindings:
 Companion quit from SSH or another already-open terminal:
   export XDG_RUNTIME_DIR=$XDG_RUNTIME_DIR
   $ROOT/build/shalec/shalec wm -q
+
+Workspace checks from SSH or another already-open terminal:
+  $ROOT/build/shalec/shalec query -D
+  $ROOT/build/shalec/shalec workspace -f 2
+  $ROOT/build/shalec/shalec workspace -f 1
 EOF
 
 SESSION_STARTUP="i=0; while [ ! -S \"\$XDG_RUNTIME_DIR/shale-socket\" ]; do i=\$((i + 1)); [ \"\$i\" -le 100 ] || exit 1; sleep 0.1; done; ./build/shalec/shalec wm --bind ctrl+alt+BackSpace -- ./build/shalec/shalec wm -q; ./build/shalec/shalec wm --bind ctrl+alt+Escape -- ./build/shalec/shalec wm -q; ./build/shalec/shalec wm --bind super+alt+Escape -- ./build/shalec/shalec wm -q; exec ./test/phase4_daily_startup.sh"

@@ -5,6 +5,7 @@ ROOT=${SHALE_ROOT:-$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)}
 SHALEC=${SHALEC_BIN:-"$ROOT/build/shalec/shalec"}
 HKD=${SHALE_HKD_BIN:-"$ROOT/build/shale-hkd/shale-hkd"}
 TERM_CMD=${TERM_CMD:-"env -u DISPLAY WINIT_UNIX_BACKEND=wayland alacritty"}
+WORKSPACES=${SHALE_WORKSPACES:-"1 2 3 4 5 6 7 8 9 0"}
 
 wait_for_ipc() {
 	i=0
@@ -23,6 +24,8 @@ run() {
 }
 
 wait_for_ipc
+
+run monitor focused -d $WORKSPACES
 
 run config border_width 10
 run config focused_border_color "#808080"
@@ -49,6 +52,13 @@ run wm --bind super+alt+t -- sh -c 'bspc scratchpad toggle term'
 run wm --bind super+alt+n -- sh -c 'bspc scratchpad toggle notes'
 run wm --bind super+alt+space -- sh -c 'bspc scratchpad toggle last'
 run wm --bind super+alt+BackSpace -- sh -c 'bspc scratchpad hide'
+
+for workspace in $WORKSPACES; do
+	key=$workspace
+	[ "$workspace" = "0" ] && key=0
+	run wm --bind "super+$key" -- sh -c "bspc workspace -f '$workspace'"
+	run wm --bind "super+shift+$key" -- sh -c "bspc node -d '$workspace'"
+done
 
 "$HKD" &
 HKD_PID=$!
