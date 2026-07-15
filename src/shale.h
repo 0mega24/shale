@@ -638,6 +638,7 @@ bool shale_toplevel_effective_blur(struct shale_toplevel *toplevel);
 void shale_effects_apply_toplevel(struct shale_toplevel *toplevel);
 void shale_effects_apply_all(struct shale_server *server);
 void shale_animation_init(struct shale_server *server);
+bool shale_animation_tick(struct shale_server *server);
 void shale_corner_update(struct shale_toplevel *toplevel);
 void shale_toplevel_apply_rule_effects(struct shale_toplevel *toplevel);
 void shale_rule_effects_reapply_all(struct shale_server *server);

@@ -27,11 +27,15 @@ static void output_frame(struct wl_listener *listener, void *data) {
 		return;
 	}
 	output->server->render_frames++;
+	bool animation_active = shale_animation_tick(output->server);
 	if (wlr_scene_output_commit(output->scene_output, NULL)) {
 		output->server->render_scene_commits++;
 		struct timespec now;
 		clock_gettime(CLOCK_MONOTONIC, &now);
 		wlr_scene_output_send_frame_done(output->scene_output, &now);
+		if (animation_active) {
+			wlr_output_schedule_frame(output->wlr_output);
+		}
 	} else {
 		output->server->render_scene_commit_failures++;
 	}

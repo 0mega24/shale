@@ -20,6 +20,11 @@ struct opacity_ctx {
 	bool blur;
 };
 
+struct animation_tick_ctx {
+	uint32_t now;
+	bool any_active;
+};
+
 static void set_buffer_opacity(struct wlr_scene_buffer *buffer,
 		int sx, int sy, void *data) {
 	struct opacity_ctx *ctx = data;
@@ -144,19 +149,15 @@ static void animation_apply_leaf(struct shale_node *n, void *data) {
 	if (n->client == NULL) {
 		return;
 	}
-	struct {
-		uint32_t now;
-		bool any_active;
-	} *ctx = data;
+	struct animation_tick_ctx *ctx = data;
 	animation_apply_one(n->client, ctx->now, &ctx->any_active);
 }
 
-static int animation_timer_cb(void *data) {
-	struct shale_server *server = data;
-	struct {
-		uint32_t now;
-		bool any_active;
-	} ctx = {
+bool shale_animation_tick(struct shale_server *server) {
+	if (server == NULL) {
+		return false;
+	}
+	struct animation_tick_ctx ctx = {
 		.now = now_msec(),
 		.any_active = false,
 	};
@@ -173,8 +174,14 @@ static int animation_timer_cb(void *data) {
 	wl_list_for_each(scratch, &server->scratchpad.entries, link) {
 		animation_apply_one(scratch->toplevel, ctx.now, &ctx.any_active);
 	}
+	return ctx.any_active;
+}
+
+static int animation_timer_cb(void *data) {
+	struct shale_server *server = data;
+	bool any_active = shale_animation_tick(server);
 	schedule_effect_frame(server);
-	if (ctx.any_active) {
+	if (any_active) {
 		wl_event_source_timer_update(server->animation_timer, 16);
 	}
 	return 0;
@@ -186,6 +193,7 @@ void shale_animation_init(struct shale_server *server) {
 }
 
 static void animation_schedule(struct shale_server *server) {
+	schedule_effect_frame(server);
 	if (server != NULL && server->animation_timer != NULL) {
 		wl_event_source_timer_update(server->animation_timer, 0);
 	}
