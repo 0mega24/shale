@@ -284,8 +284,8 @@ Phase 4 real TTY daily-drive findings:
 - 2026-07-13 Phase 6 floating frame alignment follow-up:
   **implementation bug, user-reported; contained reproduction passed**. The
   previous frame scheduling fix did not correct real-session vertical border
-  alignment or tearing while moving. Border and shadow scene rects now live
-  under the toplevel's client scene tree and use content-relative coordinates,
+  alignment or tearing while moving. Border scene rects now live under the
+  toplevel's client scene tree and use content-relative coordinates,
   so the frame moves as one scene subtree with the window content. A contained
   Xephyr/Pixman capture of a focused floating Alacritty after `node -t
   floating` and `node -v 160 120` was kept at

@@ -6,8 +6,8 @@ multi-monitor, receptacles, void spaces, count-split, and scratchpad were
 all real v1 deliverables, but several landed ad hoc, ahead of their
 "official" phase, because the phase boundaries didn't anticipate them.
 This version puts each of them in the earliest phase that actually needs
-them, so nothing has to jump the queue again. Effects (blur, shadow,
-rounded corners) are a **Phase 1** deliverable, not Phase 6 — scenefx
+them, so nothing has to jump the queue again. Effects (blur and rounded
+corners) are a **Phase 1** deliverable, not Phase 6 — scenefx
 makes them close to free, so there's no reason to defer them.
 
 See `SCOPE.md` for the three-tier in/later/never list, `docs/audit.md` for
@@ -42,7 +42,7 @@ condition that unlocks it.
 ## Phase 1 — Walking skeleton, with effects
 
 **Goal:** a `tinywl`-shaped compositor that opens one window on one
-monitor, rendered through scenefx with blur/shadow/corners live from the
+monitor, rendered through scenefx with blur/corners live from the
 first frame. No BSP tree, no IPC, no hotkeys beyond quit.
 
 Deliverables:
@@ -53,7 +53,7 @@ Deliverables:
   creation site.
 - `xdg-shell` surface support; a new surface gets an `fx_scene_buffer`
   under a floating tree.
-- Hardcoded `corner.radius=8`, `shadow.enabled=true`, `blur.enabled=true`
+- Hardcoded `corner.radius=8`, `blur.enabled=true`
   on every buffer (config-driven defaults land properly in Phase 3; Phase
   1 just proves the pipeline).
 - Runs nested inside an existing compositor and from a TTY via
@@ -63,7 +63,7 @@ Deliverables:
 
 Exit test:
 - Nested: open a terminal, it renders with rounded corners.
-- Open a second window over the first; the second's shadow is visible on
+- Open a second window over the first; rounded corners remain clean over
   the first.
 - Set the first window's opacity below 1.0 (client-side, e.g. terminal
   transparency); the blur behind it is visible.
@@ -98,7 +98,7 @@ Deliverables:
 - Per-desktop focus history.
 - `tree_scene.c`: after every mutation, walk the tree and set scene node
   positions/sizes against `fx_scene`.
-- Border rendering as scene-tree nodes; effect state (corner/shadow/blur)
+- Border rendering as scene-tree nodes; effect state (corner/blur)
   stays attached per-window via scenefx setters through every insert/
   remove/resize.
 - Hardcoded keybinds for now (compositor-owned; real IPC-driven binding
@@ -106,7 +106,7 @@ Deliverables:
 
 Exit test:
 - Open three windows: spiral-BSP tiling with visible gaps, borders,
-  corners, shadow, blur all present.
+  corners, and blur all present.
 - Focus moves west/east/north/south via hardcoded keys.
 - Kill the middle window: tree rebalances, no gap left.
 - Insert a receptacle, then map a client into it; open a void space,

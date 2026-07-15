@@ -27,23 +27,23 @@ Decision key:
 | `surface.c` | REWRITE | xdg-shell + Xwayland toplevel map/unmap/configure listener shape is unchanged; every site that creates a `wlr_scene_tree`/`wlr_scene_buffer` for a client switches to `fx_scene`. |
 | `xwayland.c` | KEEP | Toplevel-abstraction layer over `wlr_xwayland_surface` is independent of the scene backend; ships in the core phase, not deferred (it's already implemented and contract-tested — see `docs/audit.md`'s note in `docs/roadmap.md` Phase 5). |
 | `tree.c` | REWRITE | The BSP algorithm itself — insertion modes, rotate/flip/circulate/balance/equalize, receptacles, void spaces, count-split, monocle policy (including full-surface mode), floating stacking policy, focus history — is correct and KEEPs conceptually. What rewrites: the border-rectangle and presel-feedback-overlay code that currently manufactures `wlr_scene_rect` nodes by hand. Under scenefx those become scene-tree structure plus scenefx setters, not hand-drawn rects. |
-| `render.c` | DROP | Custom render-loop wrapper, GLES2 SDF corner overlay, shadow scene-rect fallback, and all render-instrumentation damage-region bookkeeping are superseded wholesale by scenefx's built-in damage tracking, blur, shadow, and per-window SDF corners. Nothing here transplants. |
+| `render.c` | DROP | Custom render-loop wrapper, GLES2 SDF corner overlay, old visual fallback code, and all render-instrumentation damage-region bookkeeping are superseded wholesale by scenefx's built-in damage tracking, blur, and per-window SDF corners. Nothing here transplants. |
 | `rule.c` | KEEP | Pattern matching (`class`/`class:instance`/`class:instance:title`) and option parsing are protocol- and render-agnostic. Only the effect-application call sites change (see `ipc_exec.c`). |
 | `scratchpad.c` | REWRITE | The three invariants (always-on-top-while-visible, at-most-one-visible, hide-on-blur-no-debounce) and the separate-list-outside-the-tree architecture are the real differentiator and stay exactly as designed. The stacking-reassertion code that touches scene-node order directly moves to `fx_scene_tree` reparenting/raise calls. |
 | `history.c` | KEEP | Focus-history list, unaffected by rendering. |
 | `child.c` | KEEP | Process-group tracking and `SIGCHLD` reaping for hotkey/scratchpad/startup children; unaffected by rendering. |
 | `monitor.c` | KEEP | Monitor graph, desktop rings, per-output rectangle, hot-plug bind/unbind/migration policy — all orthogonal to the render backend swap. |
-| `config.c` | KEEP | Key/value store and scoped (`-m`/`-d`) override resolution are unaffected. The *meaning* of `opacity.*`/`blur.*`/`corner.*`/`shadow.*` keys changes (they now map onto scenefx setters instead of shale's own metadata-only pass), but the store itself doesn't change. |
+| `config.c` | KEEP | Key/value store and scoped (`-m`/`-d`) override resolution are unaffected. The *meaning* of `opacity.*`/`blur.*`/`corner.*` keys changes (they now map onto scenefx setters instead of shale's own metadata-only pass), but the store itself doesn't change. |
 | `bindings.c` | KEEP | xkb binding table, chord/mode state machine, modifier-release detection — fully independent of rendering. |
 | `ipc_server.c` | KEEP | Socket server and request/response framing already match the frozen spec (see `docs/ipc.md`); no change needed. |
 | `ipc_parse.c` | KEEP | Subject/verb/flag grammar for the real (large) command surface documented in `docs/ipc.md`; this is the "spec as code" v0.2 asked for — it already exists. |
 | `ipc_selector.c` | KEEP | Selector resolution (`focused`, directional, filters, negation) is render-agnostic. |
-| `ipc_exec.c` | REWRITE (partial) | Most subject handlers (`node`, `desktop`, `monitor`, `wm`, `scratchpad`) are unaffected. The effect-rule execution paths (`opacity=`, `corner=`, `blur=`, `shadow.*` application) currently write metadata for `render.c` to read; they get rewritten to call scenefx setters (`wlr_scene_buffer_set_opacity`/`_set_corner_radius`/`_set_shadow`/`_set_blur`) directly. |
+| `ipc_exec.c` | REWRITE (partial) | Most subject handlers (`node`, `desktop`, `monitor`, `wm`, `scratchpad`) are unaffected. The effect-rule execution paths (`opacity=`, `corner=`, `blur=`) currently write metadata for `render.c` to read; they get rewritten to call scenefx setters (`wlr_scene_buffer_set_opacity`/`_set_corner_radius`/`_set_blur`) directly. |
 | `ipc_json.c` | KEEP | `query -T`/`-H`/`-S` JSON shape is unaffected except the `effects` object's source of truth moves from shale's own counters to scenefx-backed state; the JSON schema itself (documented in `docs/ipc.md`) doesn't need to change. |
 | `ipc_events.c` | KEEP | Event bus and terse/JSON dual-mode formatting are render-agnostic. |
 | `ipc.h` | KEEP | Shared IPC types. |
 | `shale.h` | REWRITE | Central struct definitions hold `struct wlr_scene_tree *`/`struct wlr_scene_buffer *` fields in several places (node, monitor, scratchpad entry); these become `struct fx_scene_tree *`/`struct fx_scene_buffer *`. |
-| `shaders/` | DROP | Empty reserved directory for hand-written GLSL that will never be written — scenefx owns blur/shadow/corner shaders. Delete the directory. |
+| `shaders/` | DROP | Empty reserved directory for hand-written GLSL that will never be written — scenefx owns blur/corner shaders. Delete the directory. |
 
 ## `shalec/`, `shale-hkd/`
 
