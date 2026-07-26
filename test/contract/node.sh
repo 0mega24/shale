@@ -137,6 +137,10 @@ if [ -x "${HEADLESS_CLIENT_BIN:-}" ]; then
 		*) ;;
 	esac
 
+	>"$SUB_OUT"
+	"$SHALEC_BIN" subscribe node_stack --json >"$SUB_OUT" 2>&1 &
+	SUB_PID=$!
+	sleep 0.3
 	for side in below normal above; do
 		"$SHALEC_BIN" node -l "$side" || fail "node -l $side failed"
 		out=$("$SHALEC_BIN" query -T -n focused)
@@ -145,6 +149,16 @@ if [ -x "${HEADLESS_CLIENT_BIN:-}" ]; then
 			*) fail "query -T -n focused after 'node -l $side' expected layer=$side, got '$out'" ;;
 		esac
 	done
+	sleep 0.3
+	kill "$SUB_PID" 2>/dev/null
+	SUB_PID=""
+	if ! grep -q '"event":"node_stack"' "$SUB_OUT"; then
+		fail "subscribe never saw a node_stack event for 'node -l'"
+		cat "$SUB_OUT" >&2
+	fi
+	if ! grep -q '"position":"above"' "$SUB_OUT"; then
+		fail "node_stack event never showed position=above after 'node -l above'"
+	fi
 	"$SHALEC_BIN" node -l normal || fail "node -l normal (restore) failed"
 
 	>"$SUB_OUT"
@@ -176,12 +190,25 @@ if [ -x "${HEADLESS_CLIENT_BIN:-}" ]; then
 	set -- $(rect_of "$out")
 	x0=$1; y0=$2; w0=$3; h0=$4
 
+	>"$SUB_OUT"
+	"$SHALEC_BIN" subscribe node_geometry --json >"$SUB_OUT" 2>&1 &
+	SUB_PID=$!
+	sleep 0.3
+
 	"$SHALEC_BIN" node -v 15 20 || fail "node -v 15 20 (move) failed"
 	out=$("$SHALEC_BIN" query -T -n focused)
 	set -- $(rect_of "$out")
 	x1=$1; y1=$2; w1=$3; h1=$4
 	[ "$x1" -eq "$((x0 + 15))" ] || fail "node -v move: expected x=$((x0 + 15)), got x=$x1"
 	[ "$y1" -eq "$((y0 + 20))" ] || fail "node -v move: expected y=$((y0 + 20)), got y=$y1"
+
+	sleep 0.3
+	kill "$SUB_PID" 2>/dev/null
+	SUB_PID=""
+	if ! grep -q '"event":"node_geometry"' "$SUB_OUT"; then
+		fail "subscribe never saw a node_geometry event for 'node -v' (move)"
+		cat "$SUB_OUT" >&2
+	fi
 
 	"$SHALEC_BIN" node -z left 10 0 || fail "node -z left 10 0 (resize) failed"
 	out=$("$SHALEC_BIN" query -T -n focused)

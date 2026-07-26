@@ -109,6 +109,31 @@ static const char *node_flag_name(unsigned int bit) {
 	}
 }
 
+/* NACT_MOVE/NACT_RESIZE mutate a floating node's rectangle directly and
+ * never go through shale_apply_layout()'s tiled-tree relayout walk (which
+ * is where src/tree.c's own node_geometry emit for tiled/monocle leaves
+ * lives), so floating move/resize needs its own emit site here. */
+static void emit_node_geometry(struct shale_server *server, struct shale_node *n) {
+	struct shale_monitor *m = shale_focused_monitor(server);
+	struct shale_desktop *d = shale_focused_desktop(server);
+	struct shale_event e = {0};
+	e.type = EVENT_NODE_GEOMETRY;
+	e.monitor_id = m != NULL ? m->id : 0;
+	e.desktop_id = d != NULL ? d->id : 0;
+	e.node_id = n->id;
+	e.geometry = n->rectangle;
+	shale_ipc_emit(server, &e);
+}
+
+static const char *stack_layer_name(enum shale_layer l) {
+	switch (l) {
+	case LAYER_BELOW: return "below";
+	case LAYER_NORMAL: return "normal";
+	case LAYER_ABOVE: return "above";
+	}
+	return "normal";
+}
+
 static unsigned int node_flag_bit(const char *name) {
 	if (strcmp(name, "hidden") == 0) return NODE_FLAG_HIDDEN;
 	if (strcmp(name, "sticky") == 0) return NODE_FLAG_STICKY;
@@ -275,10 +300,17 @@ static struct ipc_response exec_node(struct shale_server *server,
 			shale_ipc_emit(server, &e);
 			break;
 		}
-		case NACT_LAYER:
+		case NACT_LAYER: {
 			if (target == NULL) return resp_err("no matching node");
 			shale_tree_set_layer(target->client, (enum shale_layer)act->ivalue);
+			struct shale_event e = {0};
+			e.type = EVENT_NODE_STACK;
+			e.node_id = target->id;
+			snprintf(e.str_val, sizeof(e.str_val), "%s",
+				stack_layer_name((enum shale_layer)act->ivalue));
+			shale_ipc_emit(server, &e);
 			break;
+		}
 		case NACT_STATE: {
 			if (target == NULL) return resp_err("no matching node");
 			struct shale_toplevel *tl = target->client;
@@ -384,6 +416,7 @@ static struct ipc_response exec_node(struct shale_server *server,
 			shale_toplevel_apply_outer_box(target->client, target->rectangle);
 			shale_border_update(target->client,
 				shale_toplevel_is_focused(server, target->client));
+			emit_node_geometry(server, target);
 			break;
 		case NACT_RESIZE: {
 			if (target == NULL || target->state != NODE_FLOATING) {
@@ -401,6 +434,7 @@ static struct ipc_response exec_node(struct shale_server *server,
 			shale_toplevel_apply_outer_box(target->client, box);
 			shale_border_update(target->client,
 				shale_toplevel_is_focused(server, target->client));
+			emit_node_geometry(server, target);
 			break;
 		}
 		case NACT_FLIP: {

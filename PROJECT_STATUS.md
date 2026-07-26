@@ -248,23 +248,51 @@ Open / broken:
     was missing, not adding defensive-but-unnecessary NULL/init checks
     to `shale_ipc_emit()` itself for a state that can't happen in the
     real program.
-  - **Not fixed, explicitly deferred:** `node_stack` (stacking-order
-    change on raise/lower), `node_geometry` (per-node resize -- real
-    bspwm emits this very frequently, so a correct implementation needs
-    dirty-tracking to only fire when a node's rectangle actually changed
-    during relayout, not on every relayout call), `pointer_action`
-    (pointer move/resize drag begin/end, would touch `src/seat.c`'s
-    cursor-mode transitions), and `report` (the bspwm-style
+  - **Fixed 2026-07-26 (second pass):** `node_stack` now emits from
+    `NACT_LAYER` in `src/ipc/dispatch.c` (`node -l below|normal|above`),
+    the one place shale has an explicit, persistent node-stacking-layer
+    concept (`enum shale_layer`/`n->layer`) as opposed to the constant
+    internal `wlr_scene_node_raise_to_top()`/`shale_scene_restack()`
+    z-order bookkeeping that runs on nearly every relayout -- emitting
+    for those would have been pure noise with no semantic meaning to an
+    external consumer. Contract-tested in `test/contract/node.sh`.
+  - **Fixed 2026-07-26 (second pass):** `node_geometry` now emits from
+    two places: `emit_node_geometry_if_changed()` in `src/tree.c`, called
+    from both `shale_apply_layout()`'s leaf branch and `monocle_leaf()`,
+    dirty-tracked against each node's previous `rectangle` so relayout
+    passes that don't actually move a given windowed leaf don't also
+    emit for it; and `emit_node_geometry()` in `src/ipc/dispatch.c`'s
+    `NACT_MOVE`/`NACT_RESIZE` handlers (`node -v`/`node -z`), since
+    floating-node move/resize mutates `target->rectangle` directly and
+    never goes through `shale_apply_layout()` at all -- the first
+    contract-test pass for this caught exactly that gap (the `node -v`
+    assertion failed until the dispatch-side emit was added). Contract-
+    tested in `test/contract/node.sh`.
+  - **Fixed 2026-07-26 (second pass):** `pointer_action` now emits
+    `move_begin`/`resize_begin` from `shale_begin_interactive()` (floating
+    move/resize), the tiled-move begin site, and
+    `shale_begin_tiled_resize()` (tiled resize) in `src/seat.c`, and the
+    matching `move_end`/`resize_end` from `shale_reset_cursor_mode()`
+    (button release, or a toplevel closing mid-drag) based on which
+    cursor mode was active before the reset. **Not contract-tested**:
+    headless input injection for pointer button/drag needs a virtual-
+    pointer protocol shale doesn't implement, so this is build-verified
+    and code-reviewed only, not exercised by an automated test the way
+    `node_stack`/`node_geometry` are.
+  - **Not fixed, explicitly deferred:** `report` (the bspwm-style
     colon-separated status line -- a real feature in its own right, not
     a one-line emit-site fix; needs its own field-format design, not
-    something to improvise inline here). `docs/ipc.md`'s event catalogue
-    also shows `monitor_connect`/`monitor_disconnect` examples that
-    aren't valid `subscribe` event-type words at all -- monitor hotplug
-    eventing needs its own scope decision. This file's prior claim that
-    `subscribe` supports "the full event catalogue" was only ever
-    verified against the parser's accepted vocabulary, not against which
-    types anything emits -- that claim should be read as "node_focus/
-    desktop_focus/et al." until the deferred items above are picked up.
+    something to improvise inline here) and monitor hotplug eventing.
+    `docs/ipc.md`'s event catalogue also shows `monitor_connect`/
+    `monitor_disconnect` examples that aren't valid `subscribe`
+    event-type words at all -- adding them is an IPC spec addition, not
+    an internal fix, and needs the same docs-before-code sequencing as
+    everything else in `docs/ipc.md` (`docs/roadmap.md` calls the spec
+    frozen as of Phase 0). This file's prior claim that `subscribe`
+    supports "the full event catalogue" was only ever verified against
+    the parser's accepted vocabulary; it's now accurate for every
+    node/desktop/monitor-focus-and-lifecycle event except `report` and
+    monitor hotplug.
 - `docs/phase-audit.md` has no Phase 2 or Phase 3 section — only Phase 0/1
   are documented, so there is no recorded evidence trail for either phase.
 
@@ -504,13 +532,14 @@ Skipped:           1
 6. ~~Implement `easymotion.font_file`.~~ Done 2026-07-26 — see "Direct
    font-file support" above.
 7. Event-catalogue emission gap found 2026-07-26 — see "Phase 3 gap
-   audit": `node_add`/`node_remove` are **done** (real emit sites in
-   `src/tree.c`, contract-tested in `waybar.sh`). Still open:
-   `node_stack`, `node_geometry` (needs relayout dirty-tracking, not a
-   naive per-relayout emit), `pointer_action`, `report` (its own feature,
-   not a one-line fix), and monitor hotplug events (`docs/ipc.md` shows
-   `monitor_connect`/`monitor_disconnect` examples that aren't even valid
-   `subscribe` words yet — needs its own scope decision first).
+   audit": `node_add`/`node_remove`/`node_stack`/`node_geometry`/
+   `pointer_action` are **done** (real emit sites, contract-tested except
+   `pointer_action`, which is build-verified only — no headless
+   virtual-pointer input injection exists to drive it). Still open:
+   `report` (its own feature, not a one-line fix) and monitor hotplug
+   events (`docs/ipc.md` shows `monitor_connect`/`monitor_disconnect`
+   examples that aren't even valid `subscribe` words yet — needs its own
+   scope decision first, since adding them is an IPC spec addition).
 8. `prd-native-zoom.md` added 2026-07-26 — a draft PRD for a native
    compositor-side cursor-zoom/magnifier feature (replacing an external
    animate-`hyprctl`-in-a-loop tool's design with an internally-tweened

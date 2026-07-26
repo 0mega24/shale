@@ -284,22 +284,34 @@ Partial / remaining:
     so any `shale_ipc_emit()` from a normal insert/remove crashed the
     unit test; fixed in the test harness, not by adding defensive checks
     to `shale_ipc_emit()` for a state real startup never produces.
-  - **Still open:** `node_stack` (needs a real emit site at
-    raise/lower), `node_geometry` (needs dirty-tracking during relayout
-    so it only fires on an actual rectangle change, not every relayout
-    call — real bspwm emits this very frequently), `pointer_action`
-    (drag begin/end in `src/seat.c`'s cursor-mode transitions), and
-    `report` (the bspwm-style colon-separated status line — its own
-    feature, not a one-line fix). `docs/ipc.md` also shows
-    `monitor_connect`/`monitor_disconnect` examples that aren't valid
-    `subscribe` event-type words at all — monitor hotplug eventing needs
-    its own scope decision. Net effect: the roadmap's Phase 3 exit test
-    item "a ~40-line waybar module driven by `shalec subscribe` updates
-    on focus change" is satisfied, and a module can now also redraw on
-    window map/close (`node_add`/`node_remove`); stacking-order,
-    resize, drag, and monitor-hotplug-driven redraws still require
-    polling. See `PROJECT_STATUS.md`'s Phase 3 gap audit for the same
-    finding.
+  - **Fixed:** `node_stack` emits from `NACT_LAYER` in
+    `src/ipc/dispatch.c` (`node -l below|normal|above`) — the one place
+    shale has an explicit, persistent stacking-layer concept, as opposed
+    to the constant internal scene-restack z-ordering that would have
+    been pure noise to emit on. `node_geometry` emits from
+    `emit_node_geometry_if_changed()` in `src/tree.c` (dirty-tracked
+    against each node's previous rectangle, called from both
+    `shale_apply_layout()` and `monocle_leaf()`) and from
+    `emit_node_geometry()` in `src/ipc/dispatch.c`'s `NACT_MOVE`/
+    `NACT_RESIZE` handlers — floating move/resize never goes through
+    `shale_apply_layout()`, which the first contract-test pass caught.
+    `pointer_action` emits `move_begin`/`resize_begin`/`move_end`/
+    `resize_end` from `src/seat.c`'s cursor-mode transition sites, but is
+    build-verified/code-reviewed only, not contract-tested — headless
+    input injection would need a virtual-pointer protocol shale doesn't
+    implement.
+  - **Still open:** `report` (the bspwm-style colon-separated status
+    line — its own feature, not a one-line fix) and monitor hotplug
+    eventing. `docs/ipc.md` also shows `monitor_connect`/
+    `monitor_disconnect` examples that aren't valid `subscribe`
+    event-type words at all — adding them is an IPC spec addition, not
+    an internal fix. Net effect: the roadmap's Phase 3 exit test item "a
+    ~40-line waybar module driven by `shalec subscribe` updates on focus
+    change" is satisfied, and a module can now also redraw on window
+    map/close, stacking-layer changes, geometry changes, and (build-
+    verified) drag begin/end; only a `report`-driven status line or
+    monitor-hotplug-driven redraws still require polling. See
+    `PROJECT_STATUS.md`'s Phase 3 gap audit for the same finding.
 - No monitor-identity persistence subsystem: `query -M --json`'s
   `identity` object is a live read of `wlr_output`, not backed by a
   saved/restorable profile store (`docs/ipc.md` §11).

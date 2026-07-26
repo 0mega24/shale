@@ -13,6 +13,23 @@
 
 #include "shale.h"
 
+static void emit_pointer_action(struct shale_server *server, struct shale_node *n,
+		const char *action) {
+	if (n == NULL) {
+		return;
+	}
+	struct shale_desktop *d = shale_node_owning_desktop(server, n);
+	struct shale_event e = {0};
+	e.type = EVENT_POINTER_ACTION;
+	e.monitor_id = d != NULL && d->monitor != NULL ? d->monitor->id :
+		(shale_focused_monitor(server) != NULL ? shale_focused_monitor(server)->id : 0);
+	e.desktop_id = d != NULL ? d->id :
+		(shale_focused_desktop(server) != NULL ? shale_focused_desktop(server)->id : 0);
+	e.node_id = n->id;
+	snprintf(e.str_val, sizeof(e.str_val), "%s", action);
+	shale_ipc_emit(server, &e);
+}
+
 void shale_focus_toplevel(struct shale_toplevel *toplevel, struct wlr_surface *surface) {
 	if (toplevel == NULL) {
 		return;
@@ -119,6 +136,26 @@ struct shale_toplevel *shale_desktop_toplevel_at(struct shale_server *server,
 }
 
 void shale_reset_cursor_mode(struct shale_server *server) {
+	switch (server->cursor_mode) {
+	case SHALE_CURSOR_MOVE:
+	case SHALE_CURSOR_MOVE_TILED:
+		emit_pointer_action(server,
+			server->grabbed_toplevel != NULL ? server->grabbed_toplevel->node : NULL,
+			"move_end");
+		break;
+	case SHALE_CURSOR_RESIZE:
+		emit_pointer_action(server,
+			server->grabbed_toplevel != NULL ? server->grabbed_toplevel->node : NULL,
+			"resize_end");
+		break;
+	case SHALE_CURSOR_RESIZE_TILED:
+		emit_pointer_action(server,
+			server->resize_fence_v != NULL ? server->resize_fence_v : server->resize_fence_h,
+			"resize_end");
+		break;
+	case SHALE_CURSOR_PASSTHROUGH:
+		break;
+	}
 	server->cursor_mode = SHALE_CURSOR_PASSTHROUGH;
 	server->grabbed_toplevel = NULL;
 	server->resize_fence_v = NULL;
@@ -376,6 +413,7 @@ static void server_cursor_button(struct wl_listener *listener, void *data) {
 				} else {
 					server->cursor_mode = SHALE_CURSOR_MOVE_TILED;
 					server->grabbed_toplevel = toplevel;
+					emit_pointer_action(server, n, "move_begin");
 				}
 			} else {
 				bool corner = action == POINTER_ACTION_RESIZE_CORNER;
@@ -421,6 +459,7 @@ void shale_begin_interactive(struct shale_toplevel *toplevel,
 	}
 	server->grabbed_toplevel = toplevel;
 	server->cursor_mode = mode;
+	emit_pointer_action(server, toplevel->node, mode == SHALE_CURSOR_MOVE ? "move_begin" : "resize_begin");
 
 	if (mode == SHALE_CURSOR_MOVE) {
 		server->grab_x = server->cursor->x - toplevel->node->rectangle.x;
@@ -456,6 +495,9 @@ void shale_begin_tiled_resize(struct shale_server *server, struct shale_node *n,
 		return;
 	}
 	server->cursor_mode = SHALE_CURSOR_RESIZE_TILED;
+	emit_pointer_action(server,
+		server->resize_fence_v != NULL ? server->resize_fence_v : server->resize_fence_h,
+		"resize_begin");
 	server->tiled_grab_x = server->cursor->x;
 	server->tiled_grab_y = server->cursor->y;
 }

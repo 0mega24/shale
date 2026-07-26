@@ -1267,6 +1267,31 @@ struct shale_animation_effect shale_node_effective_animation(struct shale_server
 	return animation;
 }
 
+static bool box_eq(struct wlr_box a, struct wlr_box b) {
+	return a.x == b.x && a.y == b.y && a.width == b.width && a.height == b.height;
+}
+
+/* Only windowed leaves emit node_geometry -- containers' rectangles are
+ * layout-internal bookkeeping recomputed on every relayout pass, and
+ * emitting for every one of them (real bspwm-scale trees relayout
+ * constantly) would be noise no external consumer asked for. Dirty-checked
+ * against the node's previous rectangle so an unchanged leaf during an
+ * unrelated sibling's resize doesn't also emit. */
+static void emit_node_geometry_if_changed(struct shale_server *server,
+		struct shale_node *n, struct wlr_box old_rect, struct wlr_box new_rect) {
+	if (n->client == NULL || box_eq(old_rect, new_rect)) {
+		return;
+	}
+	struct shale_desktop *d = config_desktop_for_node(server, n);
+	struct shale_event e = {0};
+	e.type = EVENT_NODE_GEOMETRY;
+	e.monitor_id = d != NULL && d->monitor != NULL ? d->monitor->id : 0;
+	e.desktop_id = d != NULL ? d->id : 0;
+	e.node_id = n->id;
+	e.geometry = new_rect;
+	shale_ipc_emit(server, &e);
+}
+
 void shale_apply_layout(struct shale_server *server, struct shale_node *n, struct wlr_box rect) {
 	if (n == NULL) {
 		return;
@@ -1279,7 +1304,9 @@ void shale_apply_layout(struct shale_server *server, struct shale_node *n, struc
 		int w = rect.width - gap * 2 > 0 ? rect.width - gap * 2 : 1;
 		int h = rect.height - gap * 2 > 0 ? rect.height - gap * 2 : 1;
 		struct wlr_box inset = {rect.x + gap, rect.y + gap, w, h};
+		struct wlr_box old_rect = n->rectangle;
 		n->rectangle = inset;
+		emit_node_geometry_if_changed(server, n, old_rect, inset);
 		if (n->client == NULL) {
 			return;
 		}
@@ -1328,7 +1355,9 @@ static void monocle_leaf(struct shale_node *n, void *data) {
 	int w = rect.width - gap * 2 > 0 ? rect.width - gap * 2 : 1;
 	int h = rect.height - gap * 2 > 0 ? rect.height - gap * 2 : 1;
 	struct wlr_box inset = {rect.x + gap, rect.y + gap, w, h};
+	struct wlr_box old_rect = n->rectangle;
 	n->rectangle = inset;
+	emit_node_geometry_if_changed(server, n, old_rect, inset);
 	if (n->client == NULL) {
 		return;
 	}
