@@ -145,7 +145,54 @@ int main(void) {
 	printf("mapped\n");
 	fflush(stdout);
 
+	/*
+	 * SHALE_HEADLESS_CHILD=1 additionally maps a second toplevel with
+	 * xdg_toplevel_set_parent() pointed at the first -- exercises the
+	 * transient/dialog auto-float path (src/surface.c's
+	 * toplevel_is_transient()), found missing via a real Nemo dialog
+	 * getting force-tiled on a real desktop. xdg-shell's parent
+	 * relationship needs both toplevels' proxies in the same client
+	 * connection, so this lives here rather than as a second process.
+	 */
+	struct xdg_toplevel *child_toplevel = NULL;
+	struct xdg_surface *child_xdg_surface = NULL;
+	struct wl_surface *child_surface = NULL;
+	struct wl_buffer *child_buffer = NULL;
+	if (getenv("SHALE_HEADLESS_CHILD") != NULL) {
+		child_surface = wl_compositor_create_surface(compositor);
+		child_xdg_surface = xdg_wm_base_get_xdg_surface(wm_base, child_surface);
+		xdg_surface_add_listener(child_xdg_surface, &xdg_surface_listener, NULL);
+		child_toplevel = xdg_surface_get_toplevel(child_xdg_surface);
+		xdg_toplevel_add_listener(child_toplevel, &xdg_toplevel_listener, NULL);
+		xdg_toplevel_set_title(child_toplevel, "shale-contract-test-child");
+		xdg_toplevel_set_parent(child_toplevel, toplevel);
+
+		configured = false;
+		wl_surface_commit(child_surface);
+		while (!configured) {
+			wl_display_dispatch(display);
+		}
+
+		child_buffer = make_buffer(80, 60);
+		wl_surface_attach(child_surface, child_buffer, 0, 0);
+		wl_surface_damage(child_surface, 0, 0, 80, 60);
+		wl_surface_commit(child_surface);
+		wl_display_roundtrip(display);
+
+		printf("child-mapped\n");
+		fflush(stdout);
+	}
+
 	while (running && wl_display_dispatch(display) != -1) {
+	}
+	if (child_toplevel != NULL) {
+		wl_surface_attach(child_surface, NULL, 0, 0);
+		wl_surface_commit(child_surface);
+		wl_display_roundtrip(display);
+		xdg_toplevel_destroy(child_toplevel);
+		xdg_surface_destroy(child_xdg_surface);
+		wl_surface_destroy(child_surface);
+		wl_buffer_destroy(child_buffer);
 	}
 	wl_surface_attach(surface, NULL, 0, 0);
 	wl_surface_commit(surface);

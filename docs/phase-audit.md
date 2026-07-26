@@ -91,10 +91,52 @@ Implemented:
   Shale does not yet publish foreign-toplevel handles.
 
 Partial / remaining:
-- Blur is wired through SceneFX and headless-contract verified, but visual
-  blur output still needs nested/DRM manual evidence.
-- Nested headless IPC smoke passes with a real client; nested visual and DRM
-  smoke have not been run.
+- **Real-DRM manual smoke run 2026-07-26** (`PROJECT_STATUS.md`'s "Manual
+  real-DRM smoke testing" section): shale ran as the actual compositor on
+  real Intel Iris Xe/eDP-1 hardware, driven by
+  `test/phase4_daily_startup.sh`. Confirmed real GLES2+SceneFX 0.5.0
+  rendering with the real SDF corner path
+  (`"corner":{"configured_radius":32,"visual":"sdf"}`), a real mapped/
+  tiled client, and `wm -g`'s report line all working on live hardware.
+  Nested Xephyr was tried first but is blocked in this environment (host
+  X server has no DRI3, so wlroots' x11 backend can't get a DRM fd
+  through it — not a shale bug, and `WLR_RENDERER=pixman` is a dead end
+  per "Blocked / decisions" below).
+  - Found a real `wl_output` global-lifecycle bug specific to this
+    hardware/kernel: wlroots' own DRM backend attempts a stray CRTC
+    disable ~4s after a successful modeset (`dealloc_crtc()`, commented
+    in wlroots' own source as a GPU-unplug handler), which fails at the
+    hardware level but tears down the `wl_output` global anyway via
+    `wlr_output_layout`'s commit-tied global lifecycle, and it never
+    comes back — breaking any real client needing output info (`grim`,
+    bars, etc.) even though the display itself kept rendering correctly.
+    This is upstream wlroots/kernel-driver behavior, not shale
+    application code (`SCOPE.md` rules out forking wlroots to patch it).
+    Added a defensive per-frame re-assert in `src/output.c` that fixes
+    the more common transient-teardown case, though it did not resolve
+    this specific persistent instance.
+  - Found and **fixed** a real transient/dialog auto-float gap: shale had
+    no dialog detection at all, so a Nemo file-replace confirmation
+    dialog got force-tiled into the BSP tree instead of floating, styled
+    wrong, border not matching its rendered size. `src/surface.c` now
+    auto-floats any window with an `xdg_toplevel`/Xwayland parent set,
+    the same way an explicit `state=floating` rule already did.
+    Contract-tested (`test/contract/transient.sh`, using a new
+    `SHALE_HEADLESS_CHILD=1` mode in `test/headless_client.c`). The
+    border-vs-actual-committed-size half of the original symptom is
+    tracked separately as still-open (see `PROJECT_STATUS.md`), since a
+    safe fix needs care to avoid jitter during real interactive resizes.
+  - Also flagged, not investigated: `dmesg` showed two much-older
+    (pre-session) `shale` crashes — a GPF inside `libwayland-server.so`
+    at the same instruction address both times. Unrelated to today's
+    findings; worth its own look later.
+- Blur is wired through SceneFX and headless-contract verified; visual
+  blur output specifically (as opposed to corners, confirmed above) still
+  has no dedicated real-hardware screenshot evidence, since `grim` is
+  blocked by the `wl_output` issue above on this machine.
+- Nested headless IPC smoke passes with a real client; nested *visual*
+  smoke (a screenshot-based comparison) still has not been captured, for
+  the `wl_output`/DRI3 reasons above rather than lack of effort.
 - `shale:effects_gles_smoke` replaces the old v1 Pixman/counter smoke with a
   headless GLES client smoke for effective effect metadata and the v2
   SceneFX-backed `query --effects` object.
@@ -118,8 +160,14 @@ Exit evidence:
 - `meson test -C build shale:layer_shell_smoke --print-errorlogs`: pass.
 - `meson test -C build shale:effects_gles_smoke --print-errorlogs`: pass.
 - `meson test -C build --suite shale-hkd --print-errorlogs`: pass.
-- Runtime smoke: headless IPC/client contract passed; nested visual and DRM
-  manual smoke not run.
+- Runtime smoke: headless IPC/client contract passed. Real-DRM manual
+  smoke run 2026-07-26 (see "Partial / remaining" above): confirmed real
+  GLES2/SceneFX rendering and IPC on live hardware, found and fixed a
+  real transient-window auto-float bug, found (not fixed — upstream
+  wlroots/kernel) a `wl_output` global-lifecycle bug. Nested *visual*
+  smoke (a screenshot-based comparison) specifically is still not
+  captured, blocked by DRI3 unavailability (Xephyr) and the `wl_output`
+  bug (`grim` on real DRM) rather than by lack of effort.
 
 Blocked / decisions:
 - `WLR_RENDERER=pixman` is not a valid Phase 1 contract for SceneFX 0.5. It

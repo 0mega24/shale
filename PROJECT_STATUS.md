@@ -464,6 +464,93 @@ IPC contract test work above.
   requirements can be locked in as MUSTs.
 - Draft only, not promoted into `SCOPE.md`. Not implemented.
 
+### Manual real-DRM smoke testing (2026-07-26)
+
+First real (non-headless, non-nested) manual smoke evidence for Phase 1:
+shale running as the actual compositor on real DRM/KMS hardware (Intel
+Iris Xe / eDP-1, 2240x1400@60Hz), driven by `test/phase4_daily_startup.sh`
+(a real "daily driver" config: borders, gaps, corner radius, blur-adjacent
+animation durations, scratchpad, workspace binds, `shale-hkd`). Nested
+Xephyr was tried first but is blocked in this environment: the host X
+server has no DRI3 extension, so wlroots' x11 backend can't get a DRM fd
+through it (`fx_renderer_create()` fails with "no DRM FD available") —
+not fixable from shale's side, and `WLR_RENDERER=pixman` is a dead end
+too (SceneFX hits its own render-pass assertion, per the Phase 1 section
+above).
+
+Evidence gathered on real hardware: `query --effects` confirms
+`"renderer":"gles2"`, real SceneFX 0.5.0 corner rendering
+(`"corner":{"configured_radius":32,"visual":"sdf"}` — the real SDF path,
+not a headless approximation), a real mapped/tiled client with correct
+effects metadata, and `wm -g`'s bspwm-style report line working
+correctly on a live session. This is real evidence a headless contract
+test suite structurally cannot produce.
+
+Two real bugs found this way, that no headless test ever could catch:
+
+- **`wl_output` global instability (found, partially mitigated, root
+  cause is upstream wlroots, not shale):** `grim` (and by extension any
+  real client needing output info) saw zero `wl_output` globals for the
+  entire session, even though the display was rendering correctly the
+  whole time. Traced through `wlr_output_layout`'s own logic (which ties
+  the `wl_output` global's existence to whether the output's committed
+  size is positive) to the actual trigger in the session log:
+  ```
+  00:00:00.101 [INFO] connector eDP-1: Modesetting with 2240x1400 @ 60.021 Hz
+  00:00:04.324 [DEBUG] connector eDP-1: De-allocating CRTC 149
+  00:00:04.324 [ERROR] connector eDP-1: Failed to disable CRTC 149
+  ```
+  `subprojects/wlroots/backend/drm/drm.c`'s `dealloc_crtc()` — commented
+  in wlroots' own source as `// On GPU unplug, disabling the CRTC can
+  fail with EPERM` — attempts to disable the *active* CRTC ~4s after a
+  successful modeset, on this specific hardware/kernel combination. The
+  hardware disable fails (the screen keeps showing content, which is why
+  this was easy to miss), but the software-side output state appears to
+  transition anyway, tearing down the global via `wlr_output_layout`'s
+  commit-tied lifecycle logic, and it never gets recreated. This is
+  wlroots/kernel-driver behavior triggered on this machine, not
+  something in shale's own code, and `SCOPE.md` explicitly rules out
+  forking wlroots to patch it. Added a defensive re-assert in
+  `src/output.c`'s per-frame callback (`wlr_output_create_global()`,
+  cheap/idempotent when already present) that fixes the more common
+  transient-teardown case, but did not resolve this specific instance
+  (the underlying state transition looks more persistent than a
+  one-frame race). Not contract-tested — this only reproduces on real
+  DRM hardware with whatever is triggering the spurious disable.
+- **Transient/dialog windows were force-tiled instead of floating
+  (found and fixed):** a Nemo (file manager) "replace file?" confirmation
+  dialog got inserted into the BSP tree like a regular window, styled
+  wrong, with its border not matching its actual rendered size — because
+  shale had **no** transient/dialog detection at all: every new
+  `xdg_toplevel`/Xwayland surface went through the normal tiled-insert
+  path regardless of whether it had a parent set. Fixed in
+  `src/surface.c`: `toplevel_is_transient()` checks
+  `xdg_toplevel->parent`/`xwayland_surface->parent`, and
+  `shale_toplevel_map()` now auto-floats a transient window the same way
+  an explicit `state=floating` rule already did. Extended
+  `test/headless_client.c` with a `SHALE_HEADLESS_CHILD=1` mode (maps a
+  second toplevel with `xdg_toplevel_set_parent()` pointed at the first,
+  since xdg-shell's parent relationship needs both toplevels' proxies in
+  one client connection) and added `test/contract/transient.sh`
+  asserting the child auto-floats. The border/geometry-mismatch half of
+  the symptom is very likely just a *consequence* of the too-small forced
+  tile (a fixed-size dialog refusing an undersized configure and
+  committing its own size instead, which the border never reconciled
+  against) rather than an independent bug — auto-floating removes the
+  undersized-tile scenario for the common case. The underlying
+  border-vs-actual-committed-size reconciliation gap in
+  `apply_outer_box_with_border()`/`shale_border_update_box()` (both
+  always draw from the *requested* box, never re-synced to what the
+  client actually committed) is still real and deferred as its own item,
+  since fixing it safely needs care to avoid introducing jitter during
+  legitimate interactive resizes.
+- **Unrelated, flagged for separate investigation:** `dmesg` showed two
+  prior `shale` processes (predating this session, ~45h of machine uptime
+  ago) hit a general-protection-fault crash inside `libwayland-server.so`
+  at the same instruction address. Not investigated further here — noted
+  as a real crash worth a dedicated look, not conflated with today's
+  findings.
+
 ### Animation / SceneFX related dirty work
 
 - There are untracked/modified animation-related files:

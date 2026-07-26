@@ -46,6 +46,23 @@ static void output_frame(struct wl_listener *listener, void *data) {
 	if (output->scene_output == NULL) {
 		return;
 	}
+	/*
+	 * wlr_output_layout ties the wl_output global's lifecycle to
+	 * output->width/height at each commit (destroyed whenever a commit
+	 * reports a non-positive size, e.g. during an early/async DRM modeset
+	 * race before the real mode lands, and only ever recreated by a
+	 * later commit -- found via a real DRM-backend manual smoke test:
+	 * grim/any real wl_output client saw zero wl_output globals for the
+	 * whole session even though the compositor was rendering real frames
+	 * with a valid, correctly-sized output the entire time). Re-assert it
+	 * every frame once we're actually compositing: cheap (a single NULL
+	 * check when it already exists) and guarantees it exists whenever
+	 * output->width/height are valid, regardless of the exact commit
+	 * that raced it away.
+	 */
+	if (output->wlr_output->width > 0 && output->wlr_output->height > 0) {
+		wlr_output_create_global(output->wlr_output, output->server->wl_display);
+	}
 	shale_easymotion_ensure_on_top(output->server);
 	bool animation_active = shale_animation_tick(output->server);
 	if (wlr_scene_output_commit(output->scene_output, NULL)) {

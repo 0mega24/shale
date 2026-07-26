@@ -1187,6 +1187,27 @@ static struct shale_desktop *rule_desktop(struct shale_server *server, const cha
 	return NULL;
 }
 
+/*
+ * Transient/dialog windows (an xdg_toplevel with set_parent, or an
+ * xwayland WM_TRANSIENT_FOR surface) should float like any other WM's
+ * dialog handling, not get force-tiled into a BSP slot -- a fixed-size
+ * confirm/replace dialog squeezed into an arbitrary tile refuses the
+ * requested configure and commits its own natural size instead, leaving
+ * the border drawn against the (too-small) requested rectangle instead
+ * of the dialog's real rendered size. Found via manual real-desktop
+ * testing (a Nemo file-replace dialog): headless contract tests never
+ * map a transient child, so this never surfaced there.
+ */
+static bool toplevel_is_transient(struct shale_toplevel *toplevel) {
+	if (toplevel->xdg_toplevel != NULL) {
+		return toplevel->xdg_toplevel->parent != NULL;
+	}
+	if (toplevel->xwayland_surface != NULL) {
+		return toplevel->xwayland_surface->parent != NULL;
+	}
+	return false;
+}
+
 static struct shale_monitor *rule_monitor(struct shale_server *server, const char *value) {
 	if (strcmp(value, "focused") == 0 || strcmp(value, "last") == 0 ||
 			strcmp(value, "newest") == 0) {
@@ -1239,7 +1260,8 @@ void shale_toplevel_map(struct shale_toplevel *toplevel) {
 	shale_tree_insert_toplevel_on_desktop(toplevel->server, toplevel, dest);
 	bool visible = dest->monitor != NULL && dest->monitor->desk == dest;
 	wlr_scene_node_set_enabled(&toplevel->scene_tree->node, visible);
-	if (shale_rule_match_state(toplevel->server, toplevel, "floating")) {
+	if (shale_rule_match_state(toplevel->server, toplevel, "floating") ||
+			toplevel_is_transient(toplevel)) {
 		shale_tree_float_toplevel(toplevel->server, toplevel);
 		apply_rule_center(toplevel, dest);
 	} else if (shale_rule_match_state(toplevel->server, toplevel, "fullscreen")) {
