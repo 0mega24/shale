@@ -22,12 +22,15 @@ struct wlr_buffer;
 struct wlr_output;
 struct wlr_output_manager_v1;
 struct wlr_alpha_modifier_v1;
+struct wlr_cursor_shape_manager_v1;
+struct wlr_data_control_manager_v1;
 struct wlr_ext_image_copy_capture_manager_v1;
 struct wlr_ext_output_image_capture_source_manager_v1;
 struct wlr_fractional_scale_manager_v1;
 struct wlr_foreign_toplevel_manager_v1;
 struct wlr_foreign_toplevel_handle_v1;
 struct wlr_gamma_control_manager_v1;
+struct wlr_idle_notifier_v1;
 struct wlr_layer_shell_v1;
 struct wlr_layer_surface_v1;
 struct wlr_scene_layer_surface_v1;
@@ -39,6 +42,8 @@ struct wlr_presentation;
 struct wlr_screencopy_manager_v1;
 struct wlr_single_pixel_buffer_manager_v1;
 struct wlr_viewporter;
+struct wlr_xdg_activation_v1;
+struct wlr_xdg_output_manager_v1;
 
 enum shale_cursor_mode {
 	SHALE_CURSOR_PASSTHROUGH,
@@ -444,6 +449,11 @@ struct shale_server {
 	struct wlr_ext_output_image_capture_source_manager_v1 *ext_output_image_capture_source_manager;
 	struct wlr_single_pixel_buffer_manager_v1 *single_pixel_buffer_manager;
 	struct wlr_gamma_control_manager_v1 *gamma_control_manager;
+	struct wlr_xdg_output_manager_v1 *xdg_output_manager;
+	struct wlr_data_control_manager_v1 *data_control_manager;
+	struct wlr_idle_notifier_v1 *idle_notifier;
+	struct wlr_cursor_shape_manager_v1 *cursor_shape_manager;
+	struct wl_listener request_set_shape;
 	struct wlr_scene *scene;
 	struct wlr_scene_output_layout *scene_layout;
 	struct wlr_xwayland *xwayland;
@@ -455,6 +465,9 @@ struct shale_server {
 
 	struct wlr_xdg_decoration_manager_v1 *xdg_decoration_manager;
 	struct wl_listener new_toplevel_decoration;
+
+	struct wlr_xdg_activation_v1 *xdg_activation;
+	struct wl_listener xdg_activation_request_activate;
 
 	struct wlr_layer_shell_v1 *layer_shell;
 	struct wl_listener new_layer_surface;

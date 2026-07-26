@@ -14,12 +14,15 @@
 #include <scenefx/render/fx_renderer/fx_renderer.h>
 #include <wlr/types/wlr_alpha_modifier_v1.h>
 #include <wlr/types/wlr_compositor.h>
+#include <wlr/types/wlr_cursor_shape_v1.h>
+#include <wlr/types/wlr_data_control_v1.h>
 #include <wlr/types/wlr_data_device.h>
 #include <wlr/types/wlr_ext_image_capture_source_v1.h>
 #include <wlr/types/wlr_ext_image_copy_capture_v1.h>
 #include <wlr/types/wlr_foreign_toplevel_management_v1.h>
 #include <wlr/types/wlr_fractional_scale_v1.h>
 #include <wlr/types/wlr_gamma_control_v1.h>
+#include <wlr/types/wlr_idle_notify_v1.h>
 #include <wlr/types/wlr_linux_dmabuf_v1.h>
 #include <wlr/types/wlr_output_layout.h>
 #include <wlr/types/wlr_presentation_time.h>
@@ -30,6 +33,7 @@
 #include <wlr/types/wlr_subcompositor.h>
 #include <wlr/types/wlr_viewporter.h>
 #include <wlr/types/wlr_xcursor_manager.h>
+#include <wlr/types/wlr_xdg_output_v1.h>
 #include <wlr/util/log.h>
 
 #include "shale.h"
@@ -141,8 +145,15 @@ int main(int argc, char *argv[]) {
 		wlr_gamma_control_manager_v1_create(server.wl_display);
 	server.session_lock_manager =
 		wlr_session_lock_manager_v1_create(server.wl_display);
+	server.data_control_manager =
+		wlr_data_control_manager_v1_create(server.wl_display);
+	server.idle_notifier = wlr_idle_notifier_v1_create(server.wl_display);
+	server.cursor_shape_manager =
+		wlr_cursor_shape_manager_v1_create(server.wl_display, 1);
 
 	server.output_layout = wlr_output_layout_create(server.wl_display);
+	server.xdg_output_manager =
+		wlr_xdg_output_manager_v1_create(server.wl_display, server.output_layout);
 
 	server.scene = wlr_scene_create();
 	if (server.linux_dmabuf != NULL) {

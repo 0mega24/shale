@@ -11,6 +11,7 @@
 #include <wlr/types/wlr_foreign_toplevel_management_v1.h>
 #include <wlr/types/wlr_layer_shell_v1.h>
 #include <wlr/types/wlr_output.h>
+#include <wlr/types/wlr_xdg_activation_v1.h>
 #include <wlr/types/wlr_xdg_shell.h>
 
 #include "shale.h"
@@ -1548,6 +1549,23 @@ static void server_new_toplevel_decoration(struct wl_listener *listener, void *d
 	wl_signal_add(&deco->events.destroy, &decoration->destroy);
 }
 
+static void xdg_activation_request_activate(struct wl_listener *listener, void *data) {
+	struct shale_server *server =
+		wl_container_of(listener, server, xdg_activation_request_activate);
+	struct wlr_xdg_activation_v1_request_activate_event *event = data;
+
+	struct wlr_xdg_toplevel *xdg_toplevel =
+		wlr_xdg_toplevel_try_from_wlr_surface(event->surface);
+	if (xdg_toplevel == NULL || xdg_toplevel->base->data == NULL) {
+		return;
+	}
+	struct wlr_scene_tree *tree = xdg_toplevel->base->data;
+	struct shale_toplevel *toplevel = tree->node.data;
+	if (toplevel != NULL) {
+		shale_focus_toplevel(toplevel, event->surface);
+	}
+}
+
 void shale_surface_init(struct shale_server *server) {
 	server->xdg_shell = wlr_xdg_shell_create(server->wl_display, 3);
 	server->new_xdg_toplevel.notify = server_new_xdg_toplevel;
@@ -1559,4 +1577,9 @@ void shale_surface_init(struct shale_server *server) {
 	server->new_toplevel_decoration.notify = server_new_toplevel_decoration;
 	wl_signal_add(&server->xdg_decoration_manager->events.new_toplevel_decoration,
 		&server->new_toplevel_decoration);
+
+	server->xdg_activation = wlr_xdg_activation_v1_create(server->wl_display);
+	server->xdg_activation_request_activate.notify = xdg_activation_request_activate;
+	wl_signal_add(&server->xdg_activation->events.request_activate,
+		&server->xdg_activation_request_activate);
 }

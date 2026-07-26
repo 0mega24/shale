@@ -2,7 +2,9 @@
 #include <string.h>
 #include <wlr/types/wlr_compositor.h>
 #include <wlr/types/wlr_cursor.h>
+#include <wlr/types/wlr_cursor_shape_v1.h>
 #include <wlr/types/wlr_data_device.h>
+#include <wlr/types/wlr_idle_notify_v1.h>
 #include <wlr/types/wlr_keyboard.h>
 #include <wlr/types/wlr_output_layout.h>
 #include <scenefx/types/wlr_scene.h>
@@ -230,6 +232,9 @@ static void process_tiled_move(struct shale_server *server) {
 }
 
 static void process_cursor_motion(struct shale_server *server, uint32_t time) {
+	if (server->idle_notifier != NULL) {
+		wlr_idle_notifier_v1_notify_activity(server->idle_notifier, server->seat);
+	}
 	if (server->cursor_mode == SHALE_CURSOR_MOVE) {
 		process_cursor_move(server, time);
 		return;
@@ -320,6 +325,10 @@ static uint32_t handle_edges_for(struct shale_node *n, double lx, double ly, boo
 static void server_cursor_button(struct wl_listener *listener, void *data) {
 	struct shale_server *server = wl_container_of(listener, server, cursor_button);
 	struct wlr_pointer_button_event *event = data;
+
+	if (server->idle_notifier != NULL) {
+		wlr_idle_notifier_v1_notify_activity(server->idle_notifier, server->seat);
+	}
 
 	if (event->state == WL_POINTER_BUTTON_STATE_RELEASED) {
 		wlr_seat_pointer_notify_button(server->seat,
@@ -469,6 +478,17 @@ static void seat_request_set_selection(struct wl_listener *listener, void *data)
 	wlr_seat_set_selection(server->seat, event->source, event->serial);
 }
 
+static void seat_request_set_shape(struct wl_listener *listener, void *data) {
+	struct shale_server *server = wl_container_of(listener, server, request_set_shape);
+	struct wlr_cursor_shape_manager_v1_request_set_shape_event *event = data;
+	struct wlr_seat_client *focused_client =
+		server->seat->pointer_state.focused_client;
+	if (focused_client == event->seat_client) {
+		const char *name = wlr_cursor_shape_v1_name(event->shape);
+		wlr_cursor_set_xcursor(server->cursor, server->cursor_mgr, name);
+	}
+}
+
 void shale_seat_init(struct shale_server *server) {
 	server->cursor = wlr_cursor_create();
 	wlr_cursor_attach_output_layout(server->cursor, server->output_layout);
@@ -495,4 +515,10 @@ void shale_seat_init(struct shale_server *server) {
 	server->request_set_selection.notify = seat_request_set_selection;
 	wl_signal_add(&server->seat->events.request_set_selection,
 			&server->request_set_selection);
+
+	if (server->cursor_shape_manager != NULL) {
+		server->request_set_shape.notify = seat_request_set_shape;
+		wl_signal_add(&server->cursor_shape_manager->events.request_set_shape,
+				&server->request_set_shape);
+	}
 }

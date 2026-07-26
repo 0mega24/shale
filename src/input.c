@@ -3,6 +3,7 @@
 #include <wlr/backend.h>
 #include <wlr/backend/session.h>
 #include <wlr/types/wlr_cursor.h>
+#include <wlr/types/wlr_idle_notify_v1.h>
 #include <wlr/types/wlr_input_device.h>
 #include <wlr/types/wlr_keyboard.h>
 #include <wlr/types/wlr_seat.h>
@@ -67,6 +68,10 @@ static void keyboard_handle_key(struct wl_listener *listener, void *data) {
 	struct shale_server *server = keyboard->server;
 	struct wlr_keyboard_key_event *event = data;
 	struct wlr_seat *seat = server->seat;
+
+	if (server->idle_notifier != NULL) {
+		wlr_idle_notifier_v1_notify_activity(server->idle_notifier, seat);
+	}
 
 	/* sxhkd matches keycode + modifier mask, not the shift-applied keysym; use level 0. */
 	uint32_t keycode = event->keycode + 8;
