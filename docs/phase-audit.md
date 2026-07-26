@@ -125,3 +125,193 @@ Blocked / decisions:
 - `WLR_RENDERER=pixman` is not a valid Phase 1 contract for SceneFX 0.5. It
   reaches SceneFX's render-pass assertion because the SceneFX renderer owns
   that path. Use GLES/llvmpipe for headless software coverage.
+
+Correction (2026-07-26): the "Foreign-toplevel image capture is not wired
+yet because Shale does not yet publish foreign-toplevel handles" note above
+is stale. `wlr_foreign_toplevel_manager_v1_create()` is called in
+`src/main.c`, and `src/surface.c` creates/updates a
+`wlr_foreign_toplevel_handle_v1` for every toplevel (title/app-id/
+activated/fullscreen/maximized/minimized/output enter-leave, plus the
+request-* signals). Foreign-toplevel image capture specifically (i.e.
+`ext-image-copy-capture-v1` sourcing from a foreign-toplevel handle rather
+than an output) is still not wired — only the output-source manager is —
+but the manager/handle publishing itself is done, not absent.
+
+## Phase 2 - BSP tree & scene translator
+
+Status: `implemented, unverified` (no dedicated Phase 2 promotion has been
+recorded in this file before now; headless automated evidence is strong,
+manual "one frame, no flicker"/RSS-growth evidence from the roadmap's exit
+test has not been captured here).
+
+Implemented (source-level, `src/tree.c` unless noted):
+- Node struct with `first_child`/`second_child`/parent/split type/split
+  ratio/client/presel, per the roadmap's port-from-v1 deliverable.
+- Tree ops: `shale_rotate_tree()`, `shale_flip_tree()`,
+  `shale_equalize_tree()`, `shale_balance_tree()`,
+  `shale_circulate_leaves()`/`shale_tree_circulate()`.
+- Receptacles: `shale_tree_insert_receptacle()`, plus presel-driven
+  receptacle split/collapse (`presel_split_receptacle()`/
+  `presel_collapse_receptacle()`).
+- Void spaces: `desktop --add-void` (`DACT_ADD_VOID` in
+  `src/ipc/dispatch.c`).
+- `node --split DIR COUNT` count-split, with count validated to
+  `2..256` (`src/ipc/parse.c`).
+- Monocle full-surface policy: `gapless_monocle`/`borderless_monocle`
+  config keys, applied per-desktop in `monocle_leaf()` and
+  `node_in_borderless_monocle()`.
+- Per-node focus history: `src/history.c` (add/remove, doubly linked,
+  used for `newest`/`next`/`prev` node-selector resolution).
+- `tree_scene.c`-equivalent scene sync lives directly in `src/tree.c`/
+  `src/surface.c` (no separate file was split out, unlike the roadmap's
+  file-naming sketch) — scene node position/size is set against
+  `fx_scene` after every mutation via `shale_toplevel_apply_outer_box()`
+  and the relayout path.
+- Border rendering as scene-tree nodes, with corner/blur effect state
+  attached per-window through insert/remove/resize (shared with Phase 1's
+  SceneFX work, not duplicated).
+- Compiled-in default keybindings (`src/keybind.c`), matching the
+  roadmap's "hardcoded for now" note — real IPC-driven binding
+  (`wm --bind`) already exists ahead of Phase 4, see Phase 3 below.
+
+Partial / remaining:
+- No dedicated Phase 2 exit-test manual smoke (three-window spiral tiling
+  screenshot, 100 open/close cycle RSS check, one-frame rotate-without-
+  flicker) has been captured in this file; the automated `shale:tree` unit
+  suite and the headless contract tests are the only recorded evidence.
+- The roadmap's `tree_scene.c` is described as a separate file; in this
+  tree the equivalent logic is folded into `tree.c`/`surface.c` instead.
+  Functionally equivalent, just organized differently than the roadmap
+  sketch — not a gap, but worth a `docs/architecture.md` cross-check if
+  that doc still claims a standalone `tree_scene.c`.
+
+Exit evidence:
+- `meson test -C build shale:tree --print-errorlogs`: pass (traversal,
+  rotate/flip, equalize/balance, circulate, insertion modes, presel,
+  detach/reattach — see "Completed / Verified" and the Phase 3 contract
+  evidence below for the IPC-level coverage of the same tree ops).
+- `meson test -C build shale:contract shale:contract_multimonitor
+  shale:contract_three_monitor --print-errorlogs`: pass (exercises real
+  BSP insert/remove/split/receptacle/void-space behavior over the IPC
+  socket, not just the unit-level tree API).
+- No recorded manual visual smoke (spiral-tiling screenshot, 100-cycle RSS
+  measurement) — see "Partial / remaining" above.
+
+## Phase 3 - IPC & shalec, to the spec
+
+Status: `partial` (parser/dispatcher are feature-complete against
+`docs/ipc.md` §5 for the 9 non-subscribe subjects; framing, `query -T`/
+`-M` JSON conformance, `wm --dump-state`/`--load-state`, `shalerc`, and the
+CI verb-coverage gate are all done; the full roadmap exit test is now
+covered except for the event-catalogue gap noted below).
+
+Implemented:
+- `ipc/server.c` framing: 1 MiB max request size enforced against the
+  4-byte length prefix before buffering, and UTF-8 payload validation
+  (RFC 3629, embedded NULs as argv separators); either violation closes
+  the connection with no status byte, per `docs/ipc.md` §2. Covered by
+  `test/contract/framing.sh` (oversized length, invalid UTF-8, and a
+  sanity check that a normal frame still works afterward).
+- `ipc/parse.c` + `ipc/selector.c`: full flag surface for `node`,
+  `desktop`, `monitor`, `query`, `config` (`-m`/`-d` scoping), `rule`,
+  `wm`, `scratchpad`, `subscribe`, plus the v2-only `easymotion` subject.
+  Enforced in CI by `scripts/check-ipc-verb-coverage.sh`, which parses
+  `docs/ipc.md`'s six flag-table subjects (`node`, `desktop`, `monitor`,
+  `query`, `rule`, `wm`) and fails the build if any documented flag lacks
+  a matching literal in the corresponding `parse_<subject>()`.
+- `ipc/dispatch.c`: every handler performs real tree/state mutation
+  except `wm --load-state`, which is now also implemented (see below).
+  Unknown subjects/flags return a parse error and status `1`, swept by
+  `test/contract/unknown.sh` across all 9 non-`config`/`easymotion`
+  subjects (those two have no fixed flag/verb set to sweep) plus one
+  entirely unrecognized subject name.
+- `ipc/query.c`: `-T` wraps its response as
+  `{"version":2,"type":"tree","root":<node-or-null>}`; `-M --json` adds
+  the `docs/ipc.md` §6 identity-bearing array
+  (`version`/`type`/`id`/`name`/`connector`/`identity`/`rectangle`),
+  reading `make`/`model`/`serial` off `wlr_output` directly (no
+  persistent identity subsystem yet — §11's `<MAKE>:<MODEL>:<SERIAL>`
+  selector form and pending-profile behavior are still unimplemented).
+  `-N`/`-D`/`-H`/`-S`/`--effects` are terse-only, no `--json` variants
+  exist for them.
+- `ipc/subscribe.c`: terse and `--json` modes; `monitor_focus`,
+  `desktop_focus`, `desktop_layout`, `node_focus`, `node_activate`,
+  `node_swap`, `node_transfer`, `node_flag`, `node_presel`, and
+  `node_state` are real, emitted events (see "Partial / remaining" for
+  the ones that are accepted-but-never-emitted).
+- `wm --dump-state`/`wm --load-state` (`src/ipc/state.c`,
+  `src/ipc/json_parse.c`): round-trips config (global + per-monitor/
+  per-desktop, keyed by name), rules, keybindings, and each monitor's
+  desktop ring/names. Deliberately excludes the tiled tree/window
+  placement (a `shale_node` wraps a live client connection with no JSON
+  representation to restore from). Validates the whole file before
+  mutating any state. Covered by `test/contract/wm.sh`.
+- `shalec.c`: client mirroring `bspc`-style invocations.
+- `contrib/shalerc.example`: thin shell script wrapping `shalec` calls, no
+  parser, covering config defaults, the default nine-desktop ring,
+  bspwm/vim-shaped bindings, scratchpad, monitor focus, and a
+  commented-out monitor-identity-profile example.
+- CI verb-coverage gate: `scripts/check-ipc-verb-coverage.sh`, wired into
+  the `build` job in `.github/workflows/ci.yml`; verified to actually
+  catch a real gap (tested by deleting a handler from a scratch copy of
+  `parse.c` and confirming the gate fails with a pointed error).
+
+Partial / remaining:
+- `bsp.overflow_policy` is a discoverability hook, not a functioning
+  switch: only `"float"` is implemented, no alternate policy exists yet
+  (`insert_floating_toplevel_on_desktop()` in `src/tree.c` logs and emits
+  `node_state ... floating on` when it falls back, so the behavior is at
+  least no longer silent).
+- Event-catalogue gap (found 2026-07-26 while writing
+  `test/contract/waybar.sh`): `subscribe` accepts, and `docs/ipc.md`'s
+  event catalogue documents, `node_add`, `node_remove`, `node_stack`,
+  `node_geometry`, `pointer_action`, and `report` as event types, but
+  nothing in `src/*.c` ever emits them. All ten emitted event types
+  listed above only fire from explicit IPC commands in
+  `src/ipc/dispatch.c` (plus `node_state`'s extra BSP-overflow emit in
+  `src/tree.c`), never from the compositor's own window-map/unmap
+  lifecycle. `docs/ipc.md` also shows `monitor_connect`/
+  `monitor_disconnect` examples that aren't valid `subscribe` event-type
+  words at all. Net effect: the roadmap's Phase 3 exit test item "a
+  ~40-line waybar module driven by `shalec subscribe` updates on focus
+  change" is satisfied (`node_focus`/`desktop_focus` work), but a module
+  that wants to redraw on window map/close or monitor hotplug can't be
+  driven by events yet — it would have to poll. See `PROJECT_STATUS.md`'s
+  Phase 3 gap audit for the same finding and a suggested fix shape.
+- No monitor-identity persistence subsystem: `query -M --json`'s
+  `identity` object is a live read of `wlr_output`, not backed by a
+  saved/restorable profile store (`docs/ipc.md` §11).
+
+Exit evidence:
+- `meson test -C build shale:contract --print-errorlogs`: pass, including
+  `test/contract/framing.sh`, `test/contract/client_kill.sh`,
+  `test/contract/unknown.sh`, and `test/contract/waybar.sh`.
+- `meson test -C build shale:contract_multimonitor
+  shale:contract_three_monitor --print-errorlogs`: pass, including the
+  `query -M --json` identity-array assertions.
+- `meson test -C build shale:contract_restart_cleanup
+  shale:contract_floating_close shale:contract_xwayland
+  --print-errorlogs`: pass.
+- Roadmap exit-test checklist:
+  - `shalec query -T -d focused` returns `docs/ipc.md` §6-shaped JSON: yes
+    (`test/contract/query.sh`).
+  - Every `docs/ipc.md` subject/verb pair executes without an "unknown
+    subject/flag" error: yes for the 6 flag-table subjects, enforced by
+    the CI verb-coverage gate; `config`/`scratchpad`/`easymotion`/
+    `subscribe` are documented as usage examples rather than flag tables,
+    so they're covered by contract tests instead (`unknown.sh` sweeps
+    `scratchpad`/`subscribe`, `config`/`easymotion` have no fixed flag set
+    to sweep).
+  - `shalec subscribe node_focus` streams events as windows are focused,
+    `--json` carries the same info structured: yes (`test/contract/
+    subscribe.sh`, `test/contract/waybar.sh`).
+  - Killing a `shalec` client mid-request doesn't crash `shale`: yes
+    (`test/contract/client_kill.sh`, added 2026-07-26).
+  - Malformed frames terminate the connection cleanly, not a crash: yes
+    (`test/contract/framing.sh`).
+  - A ~40-line waybar module driven by `shalec subscribe` updates on
+    focus change: yes for focus/desktop events (`test/contract/
+    waybar.sh`, added 2026-07-26); not yet for window map/close or
+    monitor hotplug (see the event-catalogue gap above).
+  - CI verb-coverage gate is green: yes (`scripts/check-ipc-verb-
+    coverage.sh` in `.github/workflows/ci.yml`).

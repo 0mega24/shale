@@ -1,6 +1,6 @@
 # Shale Project Status
 
-Last updated: 2026-07-25
+Last updated: 2026-07-26
 
 This is the shared audit snapshot for the current dirty worktree. It is not a
 release note and does not mean every listed change is ready to commit.
@@ -134,28 +134,156 @@ Open / broken:
   python3 harness: oversized length, invalid UTF-8, and a sanity check
   that a normal frame still works afterward), sourced from
   `contract_test.sh`. 20/20 Meson tests pass after the change.
-- `query -T` JSON output is missing the root `version`/`type` wrapper
-  required by `docs/ipc.md` §6 (only per-node fields are present).
-- `query -M` returns plain monitor names rather than the
-  `identity`-bearing JSON object shown in §6 — needs a decision on whether
-  the doc or the implementation is wrong.
-- `wm --load-state` is explicitly unimplemented
-  (`dispatch.c`: `"wm --load-state is not yet implemented"`).
-- `shalerc` (Phase 3 deliverable: thin shell script wrapping `shalec`
-  calls) does not exist anywhere in the tree.
-- The CI verb-coverage gate script (fails the build if the parser doesn't
-  cover every `docs/ipc.md` subject/verb row) does not exist; not wired
-  into `.github/workflows/ci.yml`.
-- No contract test exists for: killing a `shalec` client mid-request, or a
-  full subject/verb "no unknown subject/flag" sweep (malformed-frame
-  handling is now covered, see above). No waybar-module smoke exists.
+- Fixed 2026-07-25: `query -T` now wraps its response as
+  `{"version":2,"type":"tree","root":<node-or-null>}` (`src/ipc/query.c`).
+  The node is nested under `root` rather than merged flat into the
+  wrapper, because a node's own `"type":"leaf"/"container"` discriminator
+  would otherwise collide with the wrapper's `"type":"tree"` key on the
+  same object — `docs/ipc.md` §6's excerpt is corrected to match. Contract
+  tests (`test/contract/query.sh`, `monitor.sh`, `contract_multimonitor.sh`)
+  updated for the new empty-tree shape
+  (`{"version":2,"type":"tree","root":null}`).
+- Fixed 2026-07-25: `query -M` decision resolved — added a `--json` flag
+  to the `query` subject (`src/ipc/parse.c`, `src/ipc.h`). Plain `-M`
+  stays terse/bspwm-compatible (one monitor name per line, unchanged);
+  `-M --json` returns the `docs/ipc.md` §6 identity-bearing array
+  (`version`/`type`/`id`/`name`/`connector`/`identity`/`rectangle`) via
+  new `ipc_json_monitors()` in `src/ipc/query.c`, reading
+  `make`/`model`/`serial` straight off `wlr_output` (no persistent
+  identity subsystem — §11's selector form `<MAKE>:<MODEL>:<SERIAL>` and
+  pending-profile behavior are still unimplemented; this only fixes JSON
+  output shape). Covered by a new assertion in `test/contract/query.sh`.
+  20/20 Meson tests pass after the change.
+- Implemented 2026-07-26: `wm --dump-state`/`wm --load-state`
+  (`src/ipc/state.c`, new minimal JSON parser in `src/ipc/json_parse.c`).
+  Round-trips config (global + per-monitor/per-desktop, keyed by name
+  rather than shale's runtime id so it survives a restart), rules,
+  keybindings, and each monitor's desktop ring/names. Deliberately does
+  **not** restore the tiled tree/window placement — a `shale_node` wraps
+  a live client connection, which has no JSON representation to restore
+  from, so `--load-state` treats `tree` as informational-only, the same
+  way `wm -r` already treats the tree as not resettable. `--load-state`
+  validates the whole file before mutating any state (bad dump = no
+  effect). See `docs/ipc.md`'s `wm` section for the concrete schema.
+  Covered by a dump/mutate/load/verify round trip plus two failure-path
+  assertions in `test/contract/wm.sh`. 20/20 Meson tests pass after the
+  change.
+- Added 2026-07-26: `contrib/shalerc.example` (Phase 3 deliverable: thin
+  shell script wrapping `shalec` calls, no parser), the location
+  `docs/architecture.md`'s planned tree and `README.md`'s component table
+  already named. Covers config defaults, the default nine-desktop ring,
+  bspwm/vim-shaped bindings (arrow keys for directional focus/swap, not
+  `hjkl`, so it doesn't shadow shale's one compiled-in default —
+  `super+j -- shalec easymotion` from `src/keybind.c`, which `wm -r`
+  always restores regardless of what a `shalerc` adds), scratchpad,
+  monitor focus, and a commented-out monitor-identity-profile example from
+  `docs/ipc.md` §11. Not installed or auto-run by anything yet — Stage 4b
+  is what adds an `autostart{}`/session-start mechanism; until then a user
+  copies it to `~/.config/shale/shalerc` and sources it from their own
+  session unit.
+- Added 2026-07-26: `scripts/check-ipc-verb-coverage.sh`, the CI
+  verb-coverage gate script, wired into `.github/workflows/ci.yml`'s
+  `build` job. Parses the six `docs/ipc.md` subjects documented as
+  markdown flag tables (`node`, `desktop`, `monitor`, `query`, `rule`,
+  `wm` — `config`/`scratchpad`/`easymotion`/`subscribe` are documented as
+  usage examples, not flag tables, so there's no row shape to check) and
+  fails if any flag lacks a matching literal in the corresponding
+  `parse_<subject>()` in `src/ipc/parse.c`. Verified it actually catches a
+  real gap (tested by deleting the `--binds` handler from a scratch copy
+  of `parse.c`, confirmed the gate fails with a pointed error) before
+  trusting it as a real gate rather than a vacuous pass.
+- Added 2026-07-26: `test/contract/client_kill.sh` -- a raw-socket python3
+  harness (same style as `framing.sh`) that kills the client connection
+  after only the length prefix, and again after a truncated payload,
+  then proves a fresh connection still gets served. Covers the
+  previously-missing "kill a client mid-request" case.
+- Added 2026-07-26: `test/contract/unknown.sh` -- sweeps every subject
+  (`node`, `desktop`, `monitor`, `query`, `rule`, `wm`, `scratchpad`,
+  `subscribe`) with a bogus flag/verb plus one entirely unknown subject
+  name, asserting each gets a clean parse error (not a hang/crash), then
+  checks the server is still responsive afterward. `config`/`easymotion`
+  don't have a fixed flag set (arbitrary key/value and free-text action
+  respectively) so aren't part of the sweep.
+- Added 2026-07-26: `test/contract/waybar.sh` -- gated on
+  `HEADLESS_CLIENT_BIN` like `node.sh`. Exercises `query -M --json` at
+  startup, a live `subscribe --json node_focus desktop_focus` stream
+  reacting to `node -f newest.window`, and the terse `query -D`/`query -N`
+  polling forms a workspace-occupancy module would use.
+- Found while writing `waybar.sh` 2026-07-26 and tracked as its own
+  follow-up item: `subscribe` accepts, and `docs/ipc.md`'s event
+  catalogue documents, `node_add`, `node_remove`, `node_stack`,
+  `node_geometry`, `pointer_action`, and `report` as event types, but
+  nothing in `src/*.c` ever emits them -- only `monitor_focus`,
+  `desktop_focus`, `desktop_layout`, `node_focus`, `node_activate`,
+  `node_swap`, `node_transfer`, `node_flag`, `node_presel`, and
+  `node_state` have real emit sites, and all of those (except
+  `node_state`'s BSP-overflow emit in `src/tree.c`) only fire from
+  explicit IPC commands in `src/ipc/dispatch.c`, never from the
+  compositor's own window-map/unmap lifecycle. `docs/ipc.md`'s event
+  catalogue also shows `monitor_connect`/`monitor_disconnect` examples
+  that aren't even valid `subscribe` event-type words. This means a real
+  waybar/quickshell workspace-bar module can't yet redraw on window
+  map/close or monitor hotplug via events (it would have to poll), and
+  contradicts this file's prior claim that `subscribe` supports "the full
+  event catalogue" -- that claim was only ever verified against the
+  parser's accepted vocabulary, not against which of those types anything
+  actually emits. Not fixed in this pass; needs real emit sites in
+  `src/tree.c` (node add/remove, mirroring the existing `EVENT_NODE_STATE`
+  emit) and a decision on `node_stack`/`node_geometry`/`pointer_action`/
+  `report`/monitor hotplug scope.
 - `docs/phase-audit.md` has no Phase 2 or Phase 3 section — only Phase 0/1
   are documented, so there is no recorded evidence trail for either phase.
 
-Suggested close-out order: `server.c` framing is done → next fix
-`query -T`/`-M` JSON conformance → implement or explicitly defer
-`wm --load-state` → write `shalerc` + the CI gate script → add the missing
-contract tests → backfill `docs/phase-audit.md` Phase 2/3 sections.
+Suggested close-out order: `server.c` framing is done, `query -T`/`-M`
+JSON conformance is done, `wm --load-state` is done, `shalerc` +
+the CI gate script are done, the three missing contract tests are done →
+next backfill `docs/phase-audit.md` Phase 2/3 sections → then decide
+scope/fix for the event-catalogue gap above.
+
+### Desktop-integration protocol audit (2026-07-26)
+
+Audited which Wayland protocol globals shale advertises against what
+quickshell/waybar-style shells, screen recording/OBS, screenshots, clipboard
+managers, notification daemons, and idle/lock tooling actually need.
+
+Already present (no change needed): `xdg-shell`, `xdg-decoration`,
+`wlr-layer-shell` (needed by quickshell/waybar/mako/dunst/swaync popups),
+`wlr-output-management` (kanshi/wlr-randr), `wlr-screencopy` +
+`ext-image-copy-capture` (the pair `xdg-desktop-portal-wlr` needs for
+OBS/screenshots — audio capture and D-Bus notifications aren't compositor
+protocols at all; they go through PipeWire and a notification daemon
+respectively, both of which only need layer-shell), `wlr-foreign-toplevel-
+management` (taskbars/quickshell), `wlr-gamma-control` (gammastep/wlsunset),
+`ext-session-lock` (swaylock-equivalents), `viewporter`, `presentation-time`,
+`fractional-scale`, `alpha-modifier`, `single-pixel-buffer`.
+
+Added 2026-07-26 (headers confirmed present in the pinned wlroots-0.20;
+`src/main.c`, `src/shale.h`, `src/seat.c`, `src/surface.c`, `src/input.c`):
+- `xdg-output-manager-v1` (`wlr_xdg_output_manager_v1_create`, wired off
+  `server.output_layout`) — bars/tools like waybar rely on this for
+  correct per-output name/scale.
+- `wlr-data-control-manager-v1` (`wlr_data_control_manager_v1_create`) —
+  clipboard managers/history (cliphist, clipse).
+- `ext-idle-notify-v1` (`wlr_idle_notifier_v1_create`), with
+  `wlr_idle_notifier_v1_notify_activity()` wired into pointer motion,
+  pointer button, and keyboard key handling in `src/seat.c`/`src/input.c` —
+  this is also exactly what Stage 4c's `idle{}` policy will consume.
+- `xdg-activation-v1` (`wlr_xdg_activation_v1_create`), with a
+  `request_activate` handler in `src/surface.c` that resolves the target
+  `wlr_surface` back to its `shale_toplevel` (via
+  `xdg_toplevel->base->data` → scene tree → `node.data`) and calls
+  `shale_focus_toplevel()` — gives launchers/quickshell focus-follows-launch.
+- `cursor-shape-v1` (`wlr_cursor_shape_manager_v1_create`), with a
+  `request_set_shape` handler in `src/seat.c` mirroring the existing
+  `request_set_cursor` handler, resolving the shape to an xcursor name via
+  `wlr_cursor_shape_v1_name()`.
+
+20/20 Meson tests still pass after the change. Not done: none of these
+protocols required new contract-test coverage beyond compile+existing
+suite, since they're passive protocol globals rather than IPC-facing
+behavior; if a headless contract test becomes valuable here (e.g. exercising
+`xdg-activation`'s focus hand-off) it should be added alongside the Phase 3
+IPC contract test work above.
 
 ### BSP overflow behavior
 
@@ -224,10 +352,17 @@ Known new files:
 - `plan-lua-config-core.md`
 - `prd-overview-mission-control.md`
 - `PROJECT_STATUS.md`
+- `contrib/` (`shalerc.example`)
+- `scripts/` (`check-ipc-verb-coverage.sh`)
+- `src/ipc/json_parse.c`, `src/ipc/json_parse.h` (minimal JSON parser for
+  `wm --load-state`)
+- `src/ipc/state.c` (`wm --dump-state`/`--load-state`)
+- `test/contract/client_kill.sh`, `test/contract/unknown.sh`,
+  `test/contract/waybar.sh` (added 2026-07-26, see "Phase 3 gap audit")
 
 Notable modified areas:
 
-- Docs: `SCOPE.md`, `docs/ipc.md`, `docs/roadmap.md`
+- Docs: `SCOPE.md`, `docs/ipc.md`, `docs/roadmap.md`, `docs/phase-audit.md`
 - Build: `meson.build`, `src/meson.build`, `test/meson.build`
 - Core compositor: `src/main.c`, `src/shale.h`, `src/surface.c`,
   `src/tree.c`, `src/layer.c`, `src/monitor.c`, `src/output.c`,
@@ -235,16 +370,27 @@ Notable modified areas:
 - IPC/config/input: `src/config.c`, `src/input.c`, `src/ipc.h`,
   `src/ipc/dispatch.c`, `src/ipc/parse.c`, `src/ipc/query.c`,
   `src/ipc/selector.c`, `src/keybind.c`
-- Tests: `test/contract/*.sh`, `test/test_parser.c`,
-  `test/test_selector.c`, `test/test_tree.c`
+- Desktop-integration protocols (added 2026-07-26): `src/main.c`,
+  `src/shale.h`, `src/seat.c`, `src/surface.c`, `src/input.c` — see
+  "Desktop-integration protocol audit" above.
+- Tests: `test/contract/*.sh`, `test/contract_test.sh`,
+  `test/test_parser.c`, `test/test_selector.c`, `test/test_tree.c`
 
 ## Verification Commands Last Recorded
 
 ```sh
 /home/omega24/.nix-profile/bin/nix flake check
+/home/omega24/.nix-profile/bin/nix develop -c meson setup build-nix --wipe
 /home/omega24/.nix-profile/bin/nix develop -c meson compile -C build-nix
 /home/omega24/.nix-profile/bin/nix develop -c meson test -C build-nix --print-errorlogs
 ```
+
+Rerun 2026-07-26 against the current dirty worktree (protocol audit +
+3 new IPC contract tests included), from a full `--wipe` setup:
+`nix flake check` passed; the wipe rebuild fell back to the
+`subprojects/wlroots`/`subprojects/scenefx` wraps rather than a system
+`wlroots-0.20` package this time (still within the pinned
+`>=0.20.0,<0.21.0` range) and compiled clean.
 
 Last recorded full test result:
 
@@ -260,15 +406,38 @@ Skipped:           1
    2026-07-25 (log + IPC notify, `bsp.overflow_policy` config hook).
 2. ~~Fix `src/ipc/server.c` framing (1 MiB cap + malformed-frame close).~~
    Done 2026-07-25, see "Phase 3 gap audit" above.
-3. Fix `query -T`/`-M` JSON schema conformance, implement or defer
-   `wm --load-state`, write `shalerc` and the CI verb-coverage gate script,
-   add the missing IPC contract tests, and backfill `docs/phase-audit.md`
-   Phase 2/3 sections.
+3. ~~Fix `query -T`/`-M` JSON schema conformance.~~ Done 2026-07-25 (root
+   `version`/`type` wrapper for `-T`, `--json` flag + identity object for
+   `-M`).
+3b. ~~Implement or explicitly defer `wm --load-state`.~~ Implemented
+    2026-07-26 (`src/ipc/state.c` + `src/ipc/json_parse.c`; config/rules/
+    bindings/desktop-ring round trip, tree deliberately excluded — see
+    "Phase 3 gap audit" above).
+3c. ~~Write `shalerc` and the CI verb-coverage gate script.~~ Done
+    2026-07-26: `contrib/shalerc.example` and
+    `scripts/check-ipc-verb-coverage.sh` (wired into the `build` job in
+    `.github/workflows/ci.yml`) — see "Phase 3 gap audit" above.
+3d. ~~Add the missing IPC contract tests.~~ Done 2026-07-26:
+    `test/contract/client_kill.sh`, `test/contract/unknown.sh`,
+    `test/contract/waybar.sh` — see "Phase 3 gap audit" above. Found and
+    tracked (not fixed) an event-catalogue emission gap in the process —
+    see the same section. Remaining: backfill `docs/phase-audit.md`
+    Phase 2/3 sections.
+3e. ~~Desktop-integration protocol audit + fixes (quickshell/OBS/
+    notifications/clipboard/idle).~~ Done 2026-07-26: added
+    `xdg-output-manager-v1`, `wlr-data-control-manager-v1`,
+    `ext-idle-notify-v1` (with activity wiring), `xdg-activation-v1` (with
+    focus-follows-launch), and `cursor-shape-v1` — see "Desktop-integration
+    protocol audit" section above.
 4. Rerun the full Meson/Nix verification commands and update this file with
    fresh results.
 5. Review and split the dirty tree into coherent commits:
-   Nix flake, Easymotion, styling/default bind, animation/SceneFX, docs/plans.
+   Nix flake, Easymotion, styling/default bind, animation/SceneFX,
+   IPC Phase 3 work + contract tests, protocol audit, docs/plans.
 6. Implement `easymotion.font_file` if font-file selection is still desired
    before Lua config work.
-7. Start Stage 4a only after the current compositor baseline (including the
+7. Decide scope and fix the event-catalogue emission gap (node_add/
+   node_remove/node_stack/node_geometry/pointer_action/report, and
+   monitor hotplug events) found 2026-07-26 — see "Phase 3 gap audit".
+8. Start Stage 4a only after the current compositor baseline (including the
    Phase 3 IPC gaps above) is audited and stable, not before.
