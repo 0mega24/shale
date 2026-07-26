@@ -10,6 +10,52 @@
 #include "ipc.h"
 
 #define MAX_ARGV 64
+#define MAX_MESSAGE_SIZE (1u * 1024 * 1024)
+
+/* RFC 3629: validates the raw byte stream, including embedded NULs (valid
+ * one-byte code points used here as argv separators). */
+static bool is_valid_utf8(const uint8_t *buf, size_t len) {
+	size_t i = 0;
+	while (i < len) {
+		uint8_t b0 = buf[i];
+		size_t extra;
+		uint32_t cp;
+		uint32_t min_cp;
+		if (b0 < 0x80) {
+			i += 1;
+			continue;
+		} else if ((b0 & 0xE0) == 0xC0) {
+			extra = 1;
+			cp = b0 & 0x1F;
+			min_cp = 0x80;
+		} else if ((b0 & 0xF0) == 0xE0) {
+			extra = 2;
+			cp = b0 & 0x0F;
+			min_cp = 0x800;
+		} else if ((b0 & 0xF8) == 0xF0) {
+			extra = 3;
+			cp = b0 & 0x07;
+			min_cp = 0x10000;
+		} else {
+			return false;
+		}
+		if (i + extra >= len) {
+			return false;
+		}
+		for (size_t j = 1; j <= extra; j++) {
+			uint8_t bn = buf[i + j];
+			if ((bn & 0xC0) != 0x80) {
+				return false;
+			}
+			cp = (cp << 6) | (bn & 0x3F);
+		}
+		if (cp < min_cp || cp > 0x10FFFF || (cp >= 0xD800 && cp <= 0xDFFF)) {
+			return false;
+		}
+		i += extra + 1;
+	}
+	return true;
+}
 
 void ipc_server_close_connection(struct shale_ipc_connection *conn) {
 	wl_list_remove(&conn->link);
@@ -76,8 +122,17 @@ static int handle_connection_data(int fd, uint32_t mask, void *data) {
 	while (conn->inbuf_len >= 4) {
 		uint32_t payload_len;
 		memcpy(&payload_len, conn->inbuf, 4);
+		if (payload_len > MAX_MESSAGE_SIZE) {
+			ipc_server_close_connection(conn);
+			return 0;
+		}
 		if (conn->inbuf_len < 4 + (size_t)payload_len) {
 			break;
+		}
+
+		if (!is_valid_utf8(conn->inbuf + 4, payload_len)) {
+			ipc_server_close_connection(conn);
+			return 0;
 		}
 
 		char *payload = malloc((size_t)payload_len + 1);

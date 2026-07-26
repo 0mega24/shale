@@ -125,10 +125,15 @@ Done:
   the full event catalogue, and is contract-tested.
 
 Open / broken:
-- `src/ipc/server.c` does not enforce the `docs/ipc.md` §2 1 MiB max
-  message size (unbounded realloc on any `payload_len`) and does not
-  validate UTF-8 — malformed frames are not closed cleanly per spec. This
-  is a real correctness/DoS-shaped bug, not just a missing spec checkbox.
+- Fixed 2026-07-25: `src/ipc/server.c` now enforces the `docs/ipc.md` §2
+  1 MiB max request size (checked against `payload_len` as soon as the
+  4-byte length prefix is read, before buffering the rest) and validates
+  the payload as UTF-8 (RFC 3629, including embedded NULs as argv
+  separators); either violation closes the connection with no status byte,
+  per spec. Covered by new `test/contract/framing.sh` (raw-socket
+  python3 harness: oversized length, invalid UTF-8, and a sanity check
+  that a normal frame still works afterward), sourced from
+  `contract_test.sh`. 20/20 Meson tests pass after the change.
 - `query -T` JSON output is missing the root `version`/`type` wrapper
   required by `docs/ipc.md` §6 (only per-node fields are present).
 - `query -M` returns plain monitor names rather than the
@@ -141,13 +146,13 @@ Open / broken:
 - The CI verb-coverage gate script (fails the build if the parser doesn't
   cover every `docs/ipc.md` subject/verb row) does not exist; not wired
   into `.github/workflows/ci.yml`.
-- No contract test exists for: malformed-frame handling, killing a
-  `shalec` client mid-request, or a full subject/verb "no unknown
-  subject/flag" sweep. No waybar-module smoke exists.
+- No contract test exists for: killing a `shalec` client mid-request, or a
+  full subject/verb "no unknown subject/flag" sweep (malformed-frame
+  handling is now covered, see above). No waybar-module smoke exists.
 - `docs/phase-audit.md` has no Phase 2 or Phase 3 section — only Phase 0/1
   are documented, so there is no recorded evidence trail for either phase.
 
-Suggested close-out order: fix `server.c` framing first (real bug) → fix
+Suggested close-out order: `server.c` framing is done → next fix
 `query -T`/`-M` JSON conformance → implement or explicitly defer
 `wm --load-state` → write `shalerc` + the CI gate script → add the missing
 contract tests → backfill `docs/phase-audit.md` Phase 2/3 sections.
@@ -251,9 +256,10 @@ Skipped:           1
 
 ## Suggested Next Audit Steps
 
-1. Fix or explicitly change the BSP overflow-to-floating policy.
-2. Fix `src/ipc/server.c` framing (1 MiB cap + malformed-frame close) —
-   see "Phase 3 gap audit" above.
+1. ~~Fix or explicitly change the BSP overflow-to-floating policy.~~ Done
+   2026-07-25 (log + IPC notify, `bsp.overflow_policy` config hook).
+2. ~~Fix `src/ipc/server.c` framing (1 MiB cap + malformed-frame close).~~
+   Done 2026-07-25, see "Phase 3 gap audit" above.
 3. Fix `query -T`/`-M` JSON schema conformance, implement or defer
    `wm --load-state`, write `shalerc` and the CI verb-coverage gate script,
    add the missing IPC contract tests, and backfill `docs/phase-audit.md`
