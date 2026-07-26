@@ -40,6 +40,8 @@ shale_deps = [
   cairo,
   pango,
   pangocairo,
+  fontconfig,
+  freetype2,
 ]
 
 wlroots_protocol_build_dir = meson.project_build_root() / 'subprojects/wlroots/protocol'

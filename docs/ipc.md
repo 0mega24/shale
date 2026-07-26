@@ -257,7 +257,7 @@ Shale-extension namespaces:
 | `floating.*` | `width_ratio`, `height_ratio` |
 | `animation.*` | `window_open`, `window_close`, `move`, `resize`, `workspace` (legacy flat durations; extend a profile's duration when it's otherwise 0, never introduce a track the profile omits), `profile` (`default\|appear\|slide-right\|slide-up\|skippy\|none`, default `default`), `curve` (global curve override, same syntax as the `animation_curve=` rule option, default unset), `layer.<namespace-glob>` (per-namespace profile override for layer-shell surfaces, e.g. `animation.layer.waybar appear` — see §12) |
 | `bindings.*` | `chain_timeout_ms`, `repeat_delay_ms`, `repeat_interval_ms` |
-| `easymotion.*` | `keys`, `font`, `font_size`, `padding_x`, `padding_y`, `min_width`, `min_height`, `corner_radius`, `border_width`, `background_color`, `border_color`, `text_color` |
+| `easymotion.*` | `keys`, `font`, `font_file`, `font_size`, `padding_x`, `padding_y`, `min_width`, `min_height`, `corner_radius`, `border_width`, `background_color`, `border_color`, `text_color` |
 | `layout.*` | `min_window_width`, `min_window_height`, `min_window_width_ratio`, `min_window_height_ratio` |
 | `session.*` | `vt_switching` |
 | `xwayland.*` | `enabled` |
@@ -365,7 +365,12 @@ running an action. Config key: `easymotion.keys` (default
 `easymotion.padding_y`, `easymotion.min_width`, `easymotion.min_height`,
 `easymotion.corner_radius`, `easymotion.border_width`,
 `easymotion.background_color`, `easymotion.border_color`, and
-`easymotion.text_color`.
+`easymotion.text_color`. `easymotion.font_file` (default empty) points
+directly at a `.ttf`/`.otf` file instead of naming an installed font
+family; when set, the file is registered with fontconfig and its family
+name is used in place of `easymotion.font`. An invalid or unreadable path
+logs an error and falls back to `easymotion.font`/`"Sans Bold"` rather
+than failing the command.
 
 ### `subscribe` — event stream
 

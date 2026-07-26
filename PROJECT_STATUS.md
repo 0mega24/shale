@@ -335,11 +335,24 @@ IPC contract test work above.
 
 ### Direct font-file support
 
-- User clarified that `font` should support pointing at a specific font file,
-  such as `.ttf` or `.otf`.
-- Not implemented yet.
-- Likely direction: add `easymotion.font_file`, register or resolve the file
-  through Fontconfig/Pango, then render through the existing Pango path.
+- Implemented 2026-07-26: `easymotion.font_file` config key (default empty
+  string, `src/config.c`). `resolve_font_file()` in `src/easymotion.c`
+  registers the file with fontconfig's default config
+  (`FcConfigAppFontAddFile`), extracts the family name fontconfig parsed
+  out of the file itself (`FcFreeTypeQuery`/`FC_FAMILY`), and uses that in
+  place of `easymotion.font` when building the Pango font description --
+  same render path as before, just a different family-name source.
+  Cached by path so repeated label renders don't re-register the same
+  file. An invalid/unreadable path logs an error and falls back to
+  `easymotion.font`/`"Sans Bold"` rather than failing the `easymotion`
+  command. Added `fontconfig`/`freetype2` as explicit Meson dependencies
+  (`meson.build`, `src/meson.build`) since this is direct Fontconfig API
+  use, not just Pango's transitive linkage. Covered by
+  `test/contract/config.sh` (default-empty check, set/readback with a
+  real font found via `fc-match` when available, and a bogus-path error
+  path that still leaves the server responsive) and manually verified
+  against a real `.ttf` and a nonexistent path in a headless run. 20/20
+  Meson tests pass after the change.
 
 ### Lua configuration core
 
@@ -488,8 +501,8 @@ Skipped:           1
    new contract tests, docs backfill (four commits;
    Nix flake/Easymotion/styling/animation had already been committed in
    an earlier session, per `git log`).
-6. Implement `easymotion.font_file` if font-file selection is still desired
-   before Lua config work.
+6. ~~Implement `easymotion.font_file`.~~ Done 2026-07-26 — see "Direct
+   font-file support" above.
 7. Event-catalogue emission gap found 2026-07-26 — see "Phase 3 gap
    audit": `node_add`/`node_remove` are **done** (real emit sites in
    `src/tree.c`, contract-tested in `waybar.sh`). Still open:

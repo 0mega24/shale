@@ -28,6 +28,25 @@ out=$("$SHALEC_BIN" config easymotion.keys)
 out=$("$SHALEC_BIN" config easymotion.font)
 [ "$out" = "Sans Bold" ] || fail "config easymotion.font default expected 'Sans Bold', got '$out'"
 "$SHALEC_BIN" config easymotion.font "monospace" || fail "config easymotion.font set failed"
+out=$("$SHALEC_BIN" config easymotion.font_file)
+[ "$out" = "" ] || fail "config easymotion.font_file default expected empty, got '$out'"
+FONT_FILE=$(command -v fc-match >/dev/null 2>&1 && fc-match -f '%{file}' 2>/dev/null || true)
+if [ -n "$FONT_FILE" ] && [ -f "$FONT_FILE" ]; then
+	"$SHALEC_BIN" config easymotion.font_file "$FONT_FILE" \
+		|| fail "config easymotion.font_file set to a real font failed"
+	out=$("$SHALEC_BIN" config easymotion.font_file)
+	[ "$out" = "$FONT_FILE" ] || fail "config easymotion.font_file readback expected '$FONT_FILE', got '$out'"
+	"$SHALEC_BIN" easymotion >/dev/null 2>&1
+	"$SHALEC_BIN" query -M >/dev/null \
+		|| fail "server unresponsive after 'shalec easymotion' with a real easymotion.font_file"
+else
+	echo "skipping easymotion.font_file real-font check: fc-match unavailable" >&2
+fi
+"$SHALEC_BIN" config easymotion.font_file "/nonexistent/does-not-exist.ttf" \
+	|| fail "config easymotion.font_file set to a bogus path failed"
+"$SHALEC_BIN" easymotion >/dev/null 2>&1
+"$SHALEC_BIN" query -M >/dev/null \
+	|| fail "server unresponsive after 'shalec easymotion' with a bogus easymotion.font_file"
 out=$("$SHALEC_BIN" config easymotion.font_size)
 [ "$out" = "16" ] || fail "config easymotion.font_size default expected '16', got '$out'"
 "$SHALEC_BIN" config easymotion.font_size 22 || fail "config easymotion.font_size set failed"
@@ -61,6 +80,7 @@ out=$("$SHALEC_BIN" config xwayland.enabled)
 "$SHALEC_BIN" config bindings.repeat_interval_ms 40 || fail "config bindings.repeat_interval_ms restore failed"
 "$SHALEC_BIN" config easymotion.keys "abcdefghijklmnopqrstuvwxyz" || fail "config easymotion.keys restore failed"
 "$SHALEC_BIN" config easymotion.font "Sans Bold" || fail "config easymotion.font restore failed"
+"$SHALEC_BIN" config easymotion.font_file "" || fail "config easymotion.font_file restore failed"
 "$SHALEC_BIN" config easymotion.font_size 16 || fail "config easymotion.font_size restore failed"
 "$SHALEC_BIN" config easymotion.background_color "#0A0D0FE0" || fail "config easymotion.background_color restore failed"
 "$SHALEC_BIN" config easymotion.text_color "#FFFFFFFF" || fail "config easymotion.text_color restore failed"

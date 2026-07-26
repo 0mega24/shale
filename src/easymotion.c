@@ -1,5 +1,7 @@
 #include <ctype.h>
 #include <drm_fourcc.h>
+#include <fontconfig/fontconfig.h>
+#include <fontconfig/fcfreetype.h>
 #include <math.h>
 #include <pango/pangocairo.h>
 #include <scenefx/types/wlr_scene.h>
@@ -113,9 +115,65 @@ static void easymotion_clear(struct shale_server *server) {
 	schedule_overlay_frame(server);
 }
 
+/* Registers font_file's face with fontconfig's default config (so Pango's
+ * fontconfig-backed fontmap can find it) and returns the family name
+ * fontconfig parsed out of the file itself -- callers combine that with
+ * their own size/weight the same way they would a config-declared family
+ * string. Cached by path so repeated label renders in one easymotion
+ * session (or across sessions with an unchanged config) don't re-parse and
+ * re-register the same file every time. Returns false (leaving *out_family
+ * untouched) if font_file is unset or fails to load, so callers can fall
+ * back to easymotion.font/"Sans Bold" as before. */
+static bool resolve_font_file(const char *font_file, char *out_family, size_t out_family_len) {
+	static char cached_path[512];
+	static char cached_family[256];
+	static bool cached_ok;
+
+	if (font_file == NULL || font_file[0] == '\0') {
+		return false;
+	}
+	if (cached_ok && strcmp(cached_path, font_file) == 0) {
+		snprintf(out_family, out_family_len, "%s", cached_family);
+		return true;
+	}
+
+	if (!FcConfigAppFontAddFile(NULL, (const FcChar8 *)font_file)) {
+		wlr_log(WLR_ERROR, "easymotion.font_file: failed to load '%s'", font_file);
+		cached_ok = false;
+		return false;
+	}
+
+	int count = 0;
+	FcPattern *pattern = FcFreeTypeQuery((const FcChar8 *)font_file, 0, NULL, &count);
+	if (pattern == NULL) {
+		wlr_log(WLR_ERROR, "easymotion.font_file: '%s' is not a font fontconfig recognizes",
+			font_file);
+		cached_ok = false;
+		return false;
+	}
+	FcChar8 *family = NULL;
+	if (FcPatternGetString(pattern, FC_FAMILY, 0, &family) != FcResultMatch || family == NULL) {
+		wlr_log(WLR_ERROR, "easymotion.font_file: '%s' has no usable family name", font_file);
+		FcPatternDestroy(pattern);
+		cached_ok = false;
+		return false;
+	}
+
+	snprintf(cached_family, sizeof(cached_family), "%s", (const char *)family);
+	snprintf(cached_path, sizeof(cached_path), "%s", font_file);
+	cached_ok = true;
+	FcPatternDestroy(pattern);
+
+	snprintf(out_family, out_family_len, "%s", cached_family);
+	return true;
+}
+
 static struct wlr_buffer *render_label_buffer(struct shale_server *server, const char *text,
 		int *out_width, int *out_height) {
-	const char *font_family = shale_config_get(server, "easymotion.font");
+	char file_family[256];
+	const char *font_file = shale_config_get(server, "easymotion.font_file");
+	const char *font_family = resolve_font_file(font_file, file_family, sizeof(file_family)) ?
+		file_family : shale_config_get(server, "easymotion.font");
 	if (font_family == NULL || font_family[0] == '\0') {
 		font_family = "Sans Bold";
 	}

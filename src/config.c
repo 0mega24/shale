@@ -48,6 +48,7 @@ static const struct default_kv defaults[] = {
 	{"bindings.repeat_interval_ms", "40"},
 	{"easymotion.keys", "abcdefghijklmnopqrstuvwxyz"},
 	{"easymotion.font", "Sans Bold"},
+	{"easymotion.font_file", ""},
 	{"easymotion.font_size", "16"},
 	{"easymotion.padding_x", "10"},
 	{"easymotion.padding_y", "5"},

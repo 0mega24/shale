@@ -32,6 +32,8 @@ glesv2         = dependency('glesv2')
 cairo          = dependency('cairo')
 pango          = dependency('pango')
 pangocairo     = dependency('pangocairo')
+fontconfig     = dependency('fontconfig')
+freetype2      = dependency('freetype2')
 
 # --- generated protocol headers ---
 wl_protocol_dir = wayland_protos.get_variable('pkgdatadir')
