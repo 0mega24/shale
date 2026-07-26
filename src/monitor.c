@@ -270,12 +270,25 @@ bool shale_monitor_focus(struct shale_server *server, struct shale_monitor *m) {
 	return true;
 }
 
+static void disable_leaf_scene(struct shale_toplevel *toplevel, void *data) {
+	(void)data;
+	if (toplevel->scene_tree != NULL) {
+		wlr_scene_node_set_enabled(&toplevel->scene_tree->node, false);
+	}
+}
+
 static void set_desktop_visible(struct shale_desktop *d, bool visible) {
 	shale_desktop_feedback_set_visible(d, visible);
 	for (struct shale_node *n = shale_first_extrema(d->root); n != NULL;
 			n = shale_next_leaf(n, d->root)) {
-		if (n->client != NULL && n->client->scene_tree != NULL) {
-			wlr_scene_node_set_enabled(&n->client->scene_tree->node, visible);
+		if (n->client == NULL || n->client->scene_tree == NULL) {
+			continue;
+		}
+		if (visible) {
+			wlr_scene_node_set_enabled(&n->client->scene_tree->node, true);
+			shale_toplevel_start_show_animation(n->client);
+		} else {
+			shale_toplevel_start_hide_animation(n->client, disable_leaf_scene, NULL);
 		}
 	}
 }

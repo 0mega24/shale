@@ -14,6 +14,8 @@ static void xwayland_surface_unmap(struct wl_listener *listener, void *data) {
 		wlr_scene_node_set_enabled(&toplevel->scene_tree->node, false);
 		return;
 	}
+	shale_foreign_toplevel_destroy(toplevel);
+	shale_toplevel_reset_animation_state(toplevel);
 	if (toplevel == toplevel->server->grabbed_toplevel) {
 		shale_reset_cursor_mode(toplevel->server);
 	}
@@ -109,6 +111,19 @@ static void xwayland_surface_request_fullscreen(struct wl_listener *listener, vo
 	struct shale_toplevel *toplevel = wl_container_of(listener, toplevel, request_fullscreen);
 	(void)data;
 	shale_tree_set_fullscreen(toplevel->server, toplevel, toplevel->xwayland_surface->fullscreen);
+	shale_foreign_toplevel_update(toplevel);
+}
+
+static void xwayland_surface_set_title(struct wl_listener *listener, void *data) {
+	(void)data;
+	struct shale_toplevel *toplevel = wl_container_of(listener, toplevel, set_title);
+	shale_foreign_toplevel_update(toplevel);
+}
+
+static void xwayland_surface_set_class(struct wl_listener *listener, void *data) {
+	(void)data;
+	struct shale_toplevel *toplevel = wl_container_of(listener, toplevel, set_class);
+	shale_foreign_toplevel_update(toplevel);
 }
 
 static void xwayland_surface_destroy(struct wl_listener *listener, void *data) {
@@ -141,6 +156,8 @@ static void xwayland_surface_destroy(struct wl_listener *listener, void *data) {
 	wl_list_remove(&toplevel->request_resize.link);
 	wl_list_remove(&toplevel->request_fullscreen.link);
 	wl_list_remove(&toplevel->request_activate.link);
+	wl_list_remove(&toplevel->set_title.link);
+	wl_list_remove(&toplevel->set_class.link);
 	free(toplevel);
 }
 
@@ -176,6 +193,10 @@ static void new_xwayland_surface(struct wl_listener *listener, void *data) {
 	wl_signal_add(&surface->events.request_fullscreen, &toplevel->request_fullscreen);
 	toplevel->request_activate.notify = xwayland_surface_request_activate;
 	wl_signal_add(&surface->events.request_activate, &toplevel->request_activate);
+	toplevel->set_title.notify = xwayland_surface_set_title;
+	wl_signal_add(&surface->events.set_title, &toplevel->set_title);
+	toplevel->set_class.notify = xwayland_surface_set_class;
+	wl_signal_add(&surface->events.set_class, &toplevel->set_class);
 }
 
 static bool start_xwayland(struct shale_server *server) {

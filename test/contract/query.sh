@@ -23,7 +23,7 @@ esac
 
 out=$("$SHALEC_BIN" query --effects)
 case "$out" in
-	*'"version":2'*'"type":"effects"'*'"renderer":"gles2"'*'"scenefx_version":"0.5.0"'*'"opacity":{"enabled":true,"default":1.0000}'*'"blur":{"enabled":false,"strength":0,"exclude":"","excluded":0}'*'"corner":{"configured_radius":0,'*'"animation":{"enabled":false,"window_open":0,"window_close":0,"move":0,"resize":0,"workspace":0}'*) ;;
+	*'"version":2'*'"type":"effects"'*'"renderer":"gles2"'*'"scenefx_version":"0.5.0"'*'"opacity":{"enabled":true,"default":1.0000}'*'"blur":{"enabled":false,"strength":0,"exclude":"","excluded":0}'*'"corner":{"configured_radius":0,'*'"animation":{"enabled":false,"window_open":0,"window_close":0,"move":0,"resize":0,"workspace":0,"profile":"default"}'*) ;;
 	*) fail "query --effects expected v2 scenefx state, got '$out'" ;;
 esac
 
@@ -39,7 +39,7 @@ esac
 "$SHALEC_BIN" config animation.workspace 140 || fail "config animation.workspace 140 before query effects failed"
 out=$("$SHALEC_BIN" query --effects)
 case "$out" in
-	*'"opacity":{"enabled":true,"default":0.7500}'*'"blur":{"enabled":true,"strength":5,"exclude":"app_id=NoBlur","excluded":0}'*'"corner":{"configured_radius":8,'*'"animation":{"enabled":true,"window_open":100,"window_close":110,"move":120,"resize":130,"workspace":140}'*) ;;
+	*'"opacity":{"enabled":true,"default":0.7500}'*'"blur":{"enabled":true,"strength":5,"exclude":"app_id=NoBlur","excluded":0}'*'"corner":{"configured_radius":8,'*'"animation":{"enabled":true,"window_open":100,"window_close":110,"move":120,"resize":130,"workspace":140,"profile":"default"}'*) ;;
 	*) fail "query --effects should report configured effect metadata, got '$out'" ;;
 esac
 "$SHALEC_BIN" config opacity.default 1.0 || fail "config opacity.default restore after query effects failed"

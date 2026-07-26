@@ -1,9 +1,66 @@
+#include <fnmatch.h>
+#include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
 #include <wlr/types/wlr_layer_shell_v1.h>
 #include <scenefx/types/wlr_scene.h>
 #include <wlr/types/wlr_seat.h>
 
 #include "shale.h"
+
+/* Namespace-based matching for animation.layer.<namespace-glob>=<profile>
+ * config keys -- the layer-shell analogue of the rule engine's app-id
+ * matching (layer surfaces have no app_id/instance/title, only a wlroots
+ * "namespace" string, e.g. "waybar"/"mako"/"wofi"). */
+static bool layer_namespace_profile(struct shale_server *server, const char *namespace,
+		char *out, size_t out_len) {
+	if (namespace == NULL || namespace[0] == '\0') {
+		return false;
+	}
+	struct shale_config_entry *e;
+	wl_list_for_each(e, &server->config.entries, link) {
+		if (strncmp(e->key, "animation.layer.", 16) != 0) {
+			continue;
+		}
+		if (fnmatch(e->key + 16, namespace, 0) == 0) {
+			snprintf(out, out_len, "%s", e->value);
+			return true;
+		}
+	}
+	return false;
+}
+
+static enum shale_anim_profile layer_resolve_profile(struct shale_layer_surface *surface) {
+	if (surface->animation_profile_override[0] != '\0') {
+		return shale_anim_profile_parse(surface->animation_profile_override);
+	}
+	const char *name = shale_config_get(surface->server, "animation.profile");
+	return shale_anim_profile_parse(name != NULL && name[0] != '\0' ? name : "default");
+}
+
+/* Minimal layer-shell effects: opacity-only open/show fade. No close/
+ * teardown animation -- layer-shell teardown is always client-initiated
+ * (e.g. waybar exiting), closer to toplevel self-unmap (must stay instant)
+ * than a Shale-initiated close, and animating it would require keeping a
+ * zombie scene node alive past the wlroots object's destruction. */
+static void layer_surface_start_open_animation(struct shale_layer_surface *surface) {
+	enum shale_anim_profile profile = layer_resolve_profile(surface);
+	const struct shale_anim_kind_spec *spec =
+		shale_anim_profile_kind(profile, SHALE_ANIM_KIND_OPEN);
+	if (spec->duration_ms == 0 || !(spec->tracks & SHALE_ANIM_TRACK_OPACITY)) {
+		return;
+	}
+	surface->anim = (struct shale_animation_state){
+		.active = true,
+		.tracks = SHALE_ANIM_TRACK_OPACITY,
+		.start_ms = shale_now_msec(),
+		.duration_ms = spec->duration_ms,
+		.curve = spec->curve,
+		.opacity_from = 0.0,
+		.opacity_to = 1.0,
+	};
+	shale_animation_kick(surface->server);
+}
 
 static bool layer_matches(struct shale_layer_surface *surface,
 		enum zwlr_layer_shell_v1_layer layer) {
@@ -113,6 +170,7 @@ static void layer_surface_map(struct wl_listener *listener, void *data) {
 		wl_container_of(listener, surface, map);
 	(void)data;
 	shale_layer_configure_all(surface->server);
+	layer_surface_start_open_animation(surface);
 	if (surface->layer_surface->current.keyboard_interactive !=
 			ZWLR_LAYER_SURFACE_V1_KEYBOARD_INTERACTIVITY_NONE) {
 		struct shale_server *server = surface->server;
@@ -188,6 +246,8 @@ static void server_new_layer_surface(struct wl_listener *listener, void *data) {
 	}
 	surface->server = server;
 	surface->layer_surface = layer_surface;
+	layer_namespace_profile(server, layer_surface->namespace,
+		surface->animation_profile_override, sizeof(surface->animation_profile_override));
 	surface->scene_layer_surface =
 		wlr_scene_layer_surface_v1_create(&server->scene->tree, layer_surface);
 	if (surface->scene_layer_surface == NULL) {

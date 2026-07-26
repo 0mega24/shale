@@ -38,17 +38,39 @@ static void position_entry(struct shale_server *server, struct shale_toplevel *t
 	shale_effects_apply_toplevel(toplevel);
 }
 
-static void set_entry_visible(struct shale_toplevel *toplevel, bool visible) {
-	wlr_scene_node_set_enabled(&toplevel->scene_tree->node, visible);
+static void disable_entry_scene(struct shale_toplevel *toplevel, void *data) {
+	(void)data;
+	wlr_scene_node_set_enabled(&toplevel->scene_tree->node, false);
 	for (int i = 0; i < 4; i++) {
 		if (toplevel->border[i] != NULL) {
-			wlr_scene_node_set_enabled(&toplevel->border[i]->node, visible);
+			wlr_scene_node_set_enabled(&toplevel->border[i]->node, false);
 		}
 		if (toplevel->border_corner[i] != NULL) {
-			wlr_scene_node_set_enabled(&toplevel->border_corner[i]->node, visible);
+			wlr_scene_node_set_enabled(&toplevel->border_corner[i]->node, false);
 		}
 	}
 	shale_effects_apply_toplevel(toplevel);
+}
+
+static void set_entry_visible(struct shale_toplevel *toplevel, bool visible) {
+	if (visible) {
+		wlr_scene_node_set_enabled(&toplevel->scene_tree->node, true);
+		for (int i = 0; i < 4; i++) {
+			if (toplevel->border[i] != NULL) {
+				wlr_scene_node_set_enabled(&toplevel->border[i]->node, true);
+			}
+			if (toplevel->border_corner[i] != NULL) {
+				wlr_scene_node_set_enabled(&toplevel->border_corner[i]->node, true);
+			}
+		}
+		shale_effects_apply_toplevel(toplevel);
+		shale_toplevel_start_show_animation(toplevel);
+		return;
+	}
+	/* Fades out (per the resolved hide profile) before actually disabling
+	 * the scene node; if no hide animation is configured, disable_entry_scene
+	 * runs synchronously. */
+	shale_toplevel_start_hide_animation(toplevel, disable_entry_scene, NULL);
 }
 
 void shale_scratchpad_add(struct shale_server *server, struct shale_toplevel *toplevel) {

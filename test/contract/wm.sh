@@ -15,6 +15,12 @@ case "$out" in
 	*) fail "wm -d expected a JSON object with a 'tree' key, got '$out'" ;;
 esac
 
+out=$("$SHALEC_BIN" wm --binds)
+case "$out" in
+	*"super+j -- shalec easymotion"*) ;;
+	*) fail "default wm --binds should contain super+j easymotion binding, got '$out'" ;;
+esac
+
 # wm -r resets the runtime config/rule/bind stores in place without
 # touching the tree or any client connection (docs/ipc.md's note on -r/-R).
 # The compiled-in default is "2" (config.sh depends on the same constant);
@@ -35,6 +41,10 @@ out=$("$SHALEC_BIN" wm --binds)
 case "$out" in
 	*"super+z"*) fail "wm -r expected the bind table to be cleared, still shows 'super+z': got '$out'" ;;
 	*) ;;
+esac
+case "$out" in
+	*"super+j -- shalec easymotion"*) ;;
+	*) fail "wm -r expected default super+j easymotion binding to be restored, got '$out'" ;;
 esac
 out=$("$SHALEC_BIN" rule -l)
 case "$out" in

@@ -29,6 +29,9 @@ wayland_scanner = find_program('wayland-scanner', native: true)
 xkbcommon      = dependency('xkbcommon')
 pixman         = dependency('pixman-1')
 glesv2         = dependency('glesv2')
+cairo          = dependency('cairo')
+pango          = dependency('pango')
+pangocairo     = dependency('pangocairo')
 
 # --- generated protocol headers ---
 wl_protocol_dir = wayland_protos.get_variable('pkgdatadir')

@@ -22,6 +22,21 @@ out=$("$SHALEC_BIN" config bindings.repeat_delay_ms)
 out=$("$SHALEC_BIN" config bindings.repeat_interval_ms)
 [ "$out" = "40" ] || fail "config bindings.repeat_interval_ms default expected '40', got '$out'"
 "$SHALEC_BIN" config bindings.repeat_interval_ms 50 || fail "config bindings.repeat_interval_ms 50 failed"
+out=$("$SHALEC_BIN" config easymotion.keys)
+[ "$out" = "abcdefghijklmnopqrstuvwxyz" ] || fail "config easymotion.keys default expected alphabet, got '$out'"
+"$SHALEC_BIN" config easymotion.keys "asdfjkl;" || fail "config easymotion.keys set failed"
+out=$("$SHALEC_BIN" config easymotion.font)
+[ "$out" = "Sans Bold" ] || fail "config easymotion.font default expected 'Sans Bold', got '$out'"
+"$SHALEC_BIN" config easymotion.font "monospace" || fail "config easymotion.font set failed"
+out=$("$SHALEC_BIN" config easymotion.font_size)
+[ "$out" = "16" ] || fail "config easymotion.font_size default expected '16', got '$out'"
+"$SHALEC_BIN" config easymotion.font_size 22 || fail "config easymotion.font_size set failed"
+out=$("$SHALEC_BIN" config easymotion.background_color)
+[ "$out" = "#0A0D0FE0" ] || fail "config easymotion.background_color default expected '#0A0D0FE0', got '$out'"
+"$SHALEC_BIN" config easymotion.background_color "#202020CC" || fail "config easymotion.background_color set failed"
+out=$("$SHALEC_BIN" config easymotion.text_color)
+[ "$out" = "#FFFFFFFF" ] || fail "config easymotion.text_color default expected '#FFFFFFFF', got '$out'"
+"$SHALEC_BIN" config easymotion.text_color "#FFCC00FF" || fail "config easymotion.text_color set failed"
 out=$("$SHALEC_BIN" config layout.min_window_width)
 [ "$out" = "80" ] || fail "config layout.min_window_width default expected '80', got '$out'"
 "$SHALEC_BIN" config layout.min_window_width 120 || fail "config layout.min_window_width 120 failed"
@@ -44,6 +59,11 @@ out=$("$SHALEC_BIN" config xwayland.enabled)
 [ "$out" = "false" ] || fail "config xwayland.enabled after set expected 'false', got '$out'"
 "$SHALEC_BIN" config bindings.repeat_delay_ms 600 || fail "config bindings.repeat_delay_ms restore failed"
 "$SHALEC_BIN" config bindings.repeat_interval_ms 40 || fail "config bindings.repeat_interval_ms restore failed"
+"$SHALEC_BIN" config easymotion.keys "abcdefghijklmnopqrstuvwxyz" || fail "config easymotion.keys restore failed"
+"$SHALEC_BIN" config easymotion.font "Sans Bold" || fail "config easymotion.font restore failed"
+"$SHALEC_BIN" config easymotion.font_size 16 || fail "config easymotion.font_size restore failed"
+"$SHALEC_BIN" config easymotion.background_color "#0A0D0FE0" || fail "config easymotion.background_color restore failed"
+"$SHALEC_BIN" config easymotion.text_color "#FFFFFFFF" || fail "config easymotion.text_color restore failed"
 "$SHALEC_BIN" config layout.min_window_width 80 || fail "config layout.min_window_width restore failed"
 "$SHALEC_BIN" config layout.min_window_height 60 || fail "config layout.min_window_height restore failed"
 "$SHALEC_BIN" config layout.min_window_width_ratio 0.10 || fail "config layout.min_window_width_ratio restore failed"

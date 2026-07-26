@@ -909,9 +909,17 @@ static struct shale_desktop *config_desktop_for_node(struct shale_server *server
 	return d != NULL ? d : shale_focused_desktop(server);
 }
 
+static bool node_in_borderless_monocle(struct shale_server *server,
+		struct shale_node *n) {
+	struct shale_desktop *d = config_desktop_for_node(server, n);
+	return d != NULL && d->layout == DESKTOP_MONOCLE &&
+		shale_config_get_bool_for_desktop(server, d, "borderless_monocle", true);
+}
+
 static int visible_border_width(struct shale_toplevel *toplevel) {
 	struct shale_node *n = toplevel != NULL ? toplevel->node : NULL;
-	if (n == NULL || n->state == NODE_FULLSCREEN ||
+	if (n == NULL || node_in_borderless_monocle(toplevel->server, n) ||
+			n->state == NODE_FULLSCREEN ||
 			(n->flags & NODE_FLAG_BORDERLESS) != 0) {
 		return 0;
 	}
@@ -1000,12 +1008,41 @@ static void apply_outer_box_with_border(struct shale_toplevel *toplevel,
 	if (toplevel->node->state == NODE_FLOATING) {
 		box = fit_box_to_bounds(box, floating_bounds(toplevel->server, toplevel));
 	}
+
+	bool box_changed = toplevel->has_outer_box &&
+		(toplevel->last_outer_box.x != box.x || toplevel->last_outer_box.y != box.y ||
+		 toplevel->last_outer_box.width != box.width ||
+		 toplevel->last_outer_box.height != box.height);
+	bool animate = box_changed && toplevel->node->state != NODE_FULLSCREEN;
+	if (animate) {
+		struct shale_animation_effect legacy =
+			shale_node_effective_animation(toplevel->server, toplevel->node);
+		bool resized = box.width != toplevel->last_outer_box.width ||
+			box.height != toplevel->last_outer_box.height;
+		int legacy_duration = resized ? legacy.resize : legacy.move;
+		struct shale_anim_kind_spec spec = shale_animation_resolve(toplevel,
+			SHALE_ANIM_KIND_GEOMETRY, legacy_duration);
+		if (spec.duration_ms > 0 && (spec.tracks & SHALE_ANIM_TRACK_SCALE)) {
+			shale_toplevel_start_geometry_animation(toplevel,
+				toplevel->last_outer_box, box, spec.duration_ms, spec.curve);
+		} else {
+			animate = false;
+		}
+	}
+
 	toplevel->node->rectangle = box;
 	int width = box.width > bw * 2 ? box.width - bw * 2 : 1;
 	int height = box.height > bw * 2 ? box.height - bw * 2 : 1;
-	wlr_scene_node_set_position(&toplevel->scene_tree->node, box.x + bw, box.y + bw);
+	/* When animating, leave the scene node position/size for the tween's
+	 * first tick to set (starting from last_outer_box) instead of jumping
+	 * straight to the final box here. */
+	if (!animate) {
+		wlr_scene_node_set_position(&toplevel->scene_tree->node, box.x + bw, box.y + bw);
+	}
 	shale_toplevel_set_size(toplevel, width, height);
 	schedule_toplevel_frame(toplevel);
+	toplevel->last_outer_box = box;
+	toplevel->has_outer_box = true;
 }
 
 void shale_toplevel_apply_outer_box(struct shale_toplevel *toplevel, struct wlr_box box) {
@@ -1028,6 +1065,9 @@ double shale_node_effective_opacity(struct shale_server *server, struct shale_no
 
 int shale_node_effective_corner_radius(struct shale_server *server, struct shale_node *n) {
 	if (server == NULL || n == NULL) {
+		return 0;
+	}
+	if (node_in_borderless_monocle(server, n)) {
 		return 0;
 	}
 	if (n->corner_radius_override) {
@@ -1428,13 +1468,25 @@ static void restack_tiled(struct shale_server *server, enum shale_layer layer) {
 		if (d == NULL) {
 			continue;
 		}
+		struct shale_node *monocle_focus =
+			d->layout == DESKTOP_MONOCLE ? d->focus : NULL;
 		for (struct shale_node *n = shale_first_extrema(d->root); n != NULL;
 				n = shale_next_leaf(n, d->root)) {
+			if (n == monocle_focus) {
+				continue;
+			}
 			if (n->client != NULL && n->client->scene_tree != NULL &&
 					n->layer == layer && n->state != NODE_FLOATING &&
 					n->client->scene_tree->node.enabled) {
 				raise_toplevel(n->client);
 			}
+		}
+		if (monocle_focus != NULL && monocle_focus->client != NULL &&
+				monocle_focus->client->scene_tree != NULL &&
+				monocle_focus->layer == layer &&
+				monocle_focus->state != NODE_FLOATING &&
+				monocle_focus->client->scene_tree->node.enabled) {
+			raise_toplevel(monocle_focus->client);
 		}
 	}
 }
@@ -1486,36 +1538,6 @@ void shale_tree_relayout_monitor(struct shale_server *server, struct shale_monit
 
 void shale_tree_relayout(struct shale_server *server) {
 	shale_tree_relayout_monitor(server, shale_focused_monitor(server));
-}
-
-void shale_tree_rotate(struct shale_server *server, int deg) {
-	struct shale_desktop *d = shale_focused_desktop(server);
-	struct shale_node *target = d->focus != NULL ? d->focus->parent : NULL;
-	if (target == NULL) {
-		target = d->root;
-	}
-	shale_rotate_tree(target, deg);
-	shale_tree_relayout(server);
-}
-
-void shale_tree_flip(struct shale_server *server, enum shale_flip flp) {
-	struct shale_desktop *d = shale_focused_desktop(server);
-	struct shale_node *target = d->focus != NULL ? d->focus->parent : NULL;
-	if (target == NULL) {
-		target = d->root;
-	}
-	shale_flip_tree(target, flp);
-	shale_tree_relayout(server);
-}
-
-void shale_tree_equalize(struct shale_server *server) {
-	shale_equalize_tree(shale_focused_desktop(server)->root);
-	shale_tree_relayout(server);
-}
-
-void shale_tree_balance(struct shale_server *server) {
-	shale_balance_tree(shale_focused_desktop(server)->root);
-	shale_tree_relayout(server);
 }
 
 void shale_tree_circulate(struct shale_server *server, enum shale_circulate_dir dir) {
@@ -1607,21 +1629,6 @@ void shale_tree_set_flag(struct shale_toplevel *toplevel, unsigned int bit, bool
 	if (bit == NODE_FLAG_URGENT) {
 		shale_border_update(toplevel,
 			shale_toplevel_is_focused(toplevel->server, toplevel));
-	}
-}
-
-void shale_tree_focus_cycle(struct shale_server *server, bool forward) {
-	struct shale_desktop *d = shale_focused_desktop(server);
-	if (d->focus == NULL) {
-		return;
-	}
-	struct shale_node *n = forward ?
-		shale_next_leaf(d->focus, d->root) : shale_prev_leaf(d->focus, d->root);
-	if (n == NULL) {
-		n = forward ? shale_first_extrema(d->root) : shale_second_extrema(d->root);
-	}
-	if (n != NULL && n->client != NULL) {
-		shale_focus_toplevel(n->client, shale_toplevel_surface(n->client));
 	}
 }
 

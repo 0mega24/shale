@@ -17,11 +17,16 @@
 #include <xkbcommon/xkbcommon.h>
 
 struct wlr_session;
+struct shale_toplevel;
+struct wlr_buffer;
+struct wlr_output;
 struct wlr_output_manager_v1;
 struct wlr_alpha_modifier_v1;
 struct wlr_ext_image_copy_capture_manager_v1;
 struct wlr_ext_output_image_capture_source_manager_v1;
 struct wlr_fractional_scale_manager_v1;
+struct wlr_foreign_toplevel_manager_v1;
+struct wlr_foreign_toplevel_handle_v1;
 struct wlr_gamma_control_manager_v1;
 struct wlr_layer_shell_v1;
 struct wlr_layer_surface_v1;
@@ -58,6 +63,79 @@ struct shale_animation_effect {
 	int move;
 	int resize;
 	int workspace;
+};
+
+enum shale_curve_kind {
+	SHALE_CURVE_LINEAR,
+	SHALE_CURVE_EASE_OUT_SMOOTHSTEP,
+	SHALE_CURVE_CUBIC_BEZIER,
+};
+
+/* x1/y1/x2/y2 are only meaningful when kind == SHALE_CURVE_CUBIC_BEZIER. */
+struct shale_curve {
+	enum shale_curve_kind kind;
+	double x1, y1, x2, y2;
+};
+
+enum shale_anim_track {
+	SHALE_ANIM_TRACK_OPACITY = 1 << 0,
+	SHALE_ANIM_TRACK_SCALE   = 1 << 1,
+	SHALE_ANIM_TRACK_OFFSET  = 1 << 2, /* reserved; unused until slide profiles */
+};
+
+/*
+ * Generic multi-track tween state. One shared struct (rather than separate
+ * typed fields per kind) because "scale" is applied through the same
+ * box-interpolation path as geometry tweening, and because layer-shell
+ * surfaces will need the identical shape later.
+ */
+struct shale_animation_state {
+	bool active;
+	uint32_t tracks;
+	uint32_t start_ms;
+	uint32_t duration_ms;
+	struct shale_curve curve;
+
+	double opacity_from, opacity_to;
+	double scale_from, scale_to;     /* uniform scale, box-center anchored */
+	struct wlr_box box_from, box_to; /* same space as apply_outer_box_with_border */
+
+	void (*on_complete)(struct shale_toplevel *toplevel, void *user_data);
+	void *on_complete_data;
+};
+
+enum shale_anim_kind {
+	SHALE_ANIM_KIND_OPEN,
+	SHALE_ANIM_KIND_SHOW,
+	SHALE_ANIM_KIND_HIDE,
+	SHALE_ANIM_KIND_CLOSE,
+	SHALE_ANIM_KIND_GEOMETRY,
+};
+
+enum shale_anim_profile {
+	ANIM_PROFILE_DEFAULT,
+	ANIM_PROFILE_APPEAR,
+	ANIM_PROFILE_SLIDE_RIGHT,
+	ANIM_PROFILE_SLIDE_UP,
+	ANIM_PROFILE_SKIPPY,
+	ANIM_PROFILE_NONE,
+};
+
+/* Resolved parameters for one animation kind within a profile. Not a
+ * runtime state -- shale_animation_resolve() turns this (plus rule/config
+ * overrides) into a concrete struct shale_animation_state at trigger time. */
+struct shale_anim_kind_spec {
+	uint32_t tracks;
+	uint32_t duration_ms;    /* 0 = disabled for this kind */
+	struct shale_curve curve;
+	double opacity_from, opacity_to;
+	double scale_from;       /* box-center-anchored; scale_to is always 1.0 */
+	int offset_dx, offset_dy; /* pixels, for slide profiles */
+	bool allow_scale_fullscreen; /* explicit opt-in; no built-in profile sets this */
+};
+
+struct shale_anim_profile_def {
+	struct shale_anim_kind_spec open, show, hide, close, geometry;
 };
 
 enum shale_split_type {
@@ -330,6 +408,22 @@ struct shale_hkd_state {
 	struct shale_binding *repeat_binding;
 };
 
+struct shale_easymotion_label {
+	char key;
+	uint32_t node_id;
+	struct wlr_scene_buffer *scene_buffer;
+	struct wlr_buffer *buffer;
+	struct wl_list link;
+};
+
+struct shale_easymotion {
+	bool active;
+	char action[512];
+	char keys[128];
+	struct wlr_scene_tree *scene_tree;
+	struct wl_list labels; /* shale_easymotion_label.link */
+};
+
 struct shale_server {
 	char **restart_argv; /* main()'s argv, kept alive for wm --restart-hard's execv */
 	struct wl_display *wl_display;
@@ -345,6 +439,7 @@ struct shale_server {
 	struct wlr_alpha_modifier_v1 *alpha_modifier;
 	struct wlr_linux_dmabuf_v1 *linux_dmabuf;
 	struct wlr_screencopy_manager_v1 *screencopy_manager;
+	struct wlr_foreign_toplevel_manager_v1 *foreign_toplevel_manager;
 	struct wlr_ext_image_copy_capture_manager_v1 *ext_image_copy_capture_manager;
 	struct wlr_ext_output_image_capture_source_manager_v1 *ext_output_image_capture_source_manager;
 	struct wlr_single_pixel_buffer_manager_v1 *single_pixel_buffer_manager;
@@ -386,49 +481,7 @@ struct shale_server {
 	struct shale_rule_store rules;
 	struct shale_ipc ipc;
 	struct shale_hkd_state hkd;
-	uint64_t render_frames;
-	uint64_t render_scene_commits;
-	uint64_t render_scene_commit_failures;
-	uint64_t render_scene_timer_samples;
-	uint64_t render_scene_last_duration_ns;
-	uint64_t render_scene_total_duration_ns;
-	uint64_t render_scene_last_buffers;
-	uint64_t render_scene_total_buffers;
-	uint64_t render_scene_max_buffers;
-	uint64_t render_scene_damage_frames;
-	uint64_t render_scene_empty_damage_frames;
-	uint64_t render_scene_last_damage_rects;
-	uint64_t render_scene_max_damage_rects;
-	uint64_t render_output_damage_events;
-	uint64_t render_output_needs_frame_events;
-	uint64_t render_effect_frame_requests;
-	uint64_t render_opacity_runs;
-	uint64_t render_opacity_skips;
-	uint64_t render_opacity_dirty;
-	uint64_t render_opacity_clean;
-	uint64_t render_opacity_invalidations;
-	uint64_t render_corner_runs;
-	uint64_t render_corner_skips;
-	uint64_t render_corner_dirty;
-	uint64_t render_corner_clean;
-	uint64_t render_corner_invalidations;
-	uint64_t render_corner_damage_runs;
-	uint64_t render_corner_damage_skips;
-	uint64_t render_blur_runs;
-	uint64_t render_blur_skips;
-	uint64_t render_blur_excluded;
-	uint64_t render_blur_dirty;
-	uint64_t render_blur_clean;
-	uint64_t render_blur_invalidations;
-	uint64_t render_blur_damage_runs;
-	uint64_t render_blur_damage_skips;
-	uint64_t render_animation_runs;
-	uint64_t render_animation_skips;
-	uint64_t render_animation_dirty;
-	uint64_t render_animation_clean;
-	uint64_t render_animation_invalidations;
-	uint64_t render_animation_damage_runs;
-	uint64_t render_animation_damage_skips;
+	struct shale_easymotion easymotion;
 	struct wl_event_source *animation_timer;
 
 	struct wlr_cursor *cursor;
@@ -469,6 +522,12 @@ struct shale_layer_surface {
 	struct shale_server *server;
 	struct wlr_layer_surface_v1 *layer_surface;
 	struct wlr_scene_layer_surface_v1 *scene_layer_surface;
+	/* Minimal effects: opacity + open/show fade only (see docs/plan) -- no
+	 * corner radius/blur, and no close/teardown animation (layer-shell
+	 * teardown is always client-initiated, closer to toplevel self-unmap
+	 * than Shale-initiated close, so it stays instant). */
+	struct shale_animation_state anim;
+	char animation_profile_override[64]; /* resolved from animation.layer.<namespace-glob>= */
 	struct wl_listener commit;
 	struct wl_listener map;
 	struct wl_listener unmap;
@@ -494,8 +553,6 @@ struct shale_output {
 	struct wlr_scene_output *scene_output;
 	struct shale_monitor *monitor;
 	struct wl_listener frame;
-	struct wl_listener damage;
-	struct wl_listener needs_frame;
 	struct wl_listener request_state;
 	struct wl_listener destroy;
 	bool corner_sdf_had_draws;
@@ -510,6 +567,8 @@ struct shale_toplevel {
 	struct wlr_xdg_toplevel *xdg_toplevel;
 	struct wlr_xdg_toplevel_decoration_v1 *xdg_decoration;
 	struct wlr_xwayland_surface *xwayland_surface;
+	struct wlr_foreign_toplevel_handle_v1 *foreign_handle;
+	struct wlr_output *foreign_output;
 	struct wlr_scene_tree *scene_tree;
 	struct wlr_scene_blur *blur;
 	struct wlr_scene_rect *border[4]; /* north, south, west, east */
@@ -525,11 +584,14 @@ struct shale_toplevel {
 	int applied_corner_radius;
 	bool applied_blur;
 	struct shale_animation_effect applied_animation;
-	bool animation_active;
-	uint32_t animation_start_ms;
-	uint32_t animation_duration_ms;
-	double animation_from_opacity;
-	double animation_to_opacity;
+	struct shale_animation_state anim;
+	struct wlr_box last_outer_box;
+	bool has_outer_box;
+	bool close_pending;
+	struct wl_event_source *close_timeout_timer;
+	char animation_profile_override[64];
+	struct shale_curve animation_curve_override;
+	bool animation_curve_override_set;
 	bool blur_override;
 	struct wl_listener map;
 	struct wl_listener unmap;
@@ -540,6 +602,15 @@ struct shale_toplevel {
 	struct wl_listener request_maximize;
 	struct wl_listener request_fullscreen;
 	struct wl_listener request_activate;
+	struct wl_listener foreign_request_activate;
+	struct wl_listener foreign_request_close;
+	struct wl_listener foreign_request_fullscreen;
+	struct wl_listener foreign_request_maximize;
+	struct wl_listener foreign_request_minimize;
+	struct wl_listener foreign_handle_destroy;
+	struct wl_listener set_title;
+	struct wl_listener set_app_id;
+	struct wl_listener set_class;
 	struct wl_listener associate;
 	struct wl_listener dissociate;
 	struct wl_listener request_configure;
@@ -555,6 +626,17 @@ struct shale_keyboard {
 	struct wl_list link;
 	struct shale_server *server;
 	struct wlr_keyboard *wlr_keyboard;
+
+	/* Tracks, per raw evdev keycode, whether its most recent press was
+	 * forwarded to the seat. A grab (easymotion, bindings) can become
+	 * active between a key's press and its release -- e.g. the Enter that
+	 * submits `shalec easymotion` is forwarded to the focused client, but
+	 * by the time Enter is released the grab may already be active and
+	 * would otherwise swallow the release, leaving the client believing
+	 * the key is still held (and auto-repeating it). Forwarded presses
+	 * must always get their matching release forwarded too, regardless of
+	 * grab state at release time. */
+	uint8_t forwarded_keycodes[32];
 
 	struct wl_listener modifiers;
 	struct wl_listener key;
@@ -615,19 +697,43 @@ bool shale_desktop_swap(struct shale_server *server, struct shale_desktop *a,
 bool shale_desktop_remove(struct shale_server *server, struct shale_desktop *d,
 	char *err, size_t errlen);
 
+/* animation.c */
+double shale_curve_eval(struct shale_curve curve, double t);
+bool shale_curve_parse(const char *text, struct shale_curve *out);
+
+/* animation_profile.c */
+enum shale_anim_profile shale_anim_profile_parse(const char *name);
+const char *shale_anim_profile_name(enum shale_anim_profile profile);
+const struct shale_anim_kind_spec *shale_anim_profile_kind(
+	enum shale_anim_profile profile, enum shale_anim_kind kind);
+enum shale_anim_profile shale_toplevel_resolved_profile(struct shale_toplevel *toplevel);
+struct shale_anim_kind_spec shale_animation_resolve(struct shale_toplevel *toplevel,
+	enum shale_anim_kind kind, int legacy_duration_ms);
+
 /* surface.c */
 void shale_surface_init(struct shale_server *server);
 struct wlr_surface *shale_toplevel_surface(struct shale_toplevel *toplevel);
 const char *shale_toplevel_app_id(struct shale_toplevel *toplevel);
 const char *shale_toplevel_instance(struct shale_toplevel *toplevel);
 const char *shale_toplevel_title(struct shale_toplevel *toplevel);
-void shale_toplevel_get_geometry(struct shale_toplevel *toplevel, struct wlr_box *box);
 void shale_toplevel_set_size(struct shale_toplevel *toplevel, int width, int height);
 void shale_toplevel_set_activated(struct shale_toplevel *toplevel, bool activated);
 void shale_toplevel_set_fullscreen(struct shale_toplevel *toplevel, bool fullscreen);
 void shale_toplevel_close(struct shale_toplevel *toplevel);
 void shale_toplevel_kill(struct shale_toplevel *toplevel);
+void shale_toplevel_reset_animation_state(struct shale_toplevel *toplevel);
+void shale_toplevel_start_geometry_animation(struct shale_toplevel *toplevel,
+	struct wlr_box from, struct wlr_box to, uint32_t duration_ms, struct shale_curve curve);
+void shale_toplevel_start_show_animation(struct shale_toplevel *toplevel);
+void shale_toplevel_start_hide_animation(struct shale_toplevel *toplevel,
+	void (*on_complete)(struct shale_toplevel *toplevel, void *user_data), void *user_data);
+struct shale_desktop *shale_toplevel_config_desktop(struct shale_toplevel *toplevel);
+uint32_t shale_now_msec(void);
+void shale_animation_kick(struct shale_server *server);
 void shale_toplevel_map(struct shale_toplevel *toplevel);
+void shale_foreign_toplevel_create(struct shale_toplevel *toplevel);
+void shale_foreign_toplevel_update(struct shale_toplevel *toplevel);
+void shale_foreign_toplevel_destroy(struct shale_toplevel *toplevel);
 double shale_node_effective_opacity(struct shale_server *server, struct shale_node *n);
 int shale_node_effective_corner_radius(struct shale_server *server, struct shale_node *n);
 bool shale_node_effective_blur(struct shale_server *server, struct shale_node *n);
@@ -681,11 +787,6 @@ void shale_tree_insert_toplevel(struct shale_server *server, struct shale_toplev
 void shale_tree_insert_toplevel_on_desktop(struct shale_server *server,
 	struct shale_toplevel *toplevel, struct shale_desktop *d);
 void shale_tree_remove_toplevel(struct shale_server *server, struct shale_toplevel *toplevel);
-void shale_tree_focus_cycle(struct shale_server *server, bool forward);
-void shale_tree_rotate(struct shale_server *server, int deg);
-void shale_tree_flip(struct shale_server *server, enum shale_flip flp);
-void shale_tree_equalize(struct shale_server *server);
-void shale_tree_balance(struct shale_server *server);
 void shale_tree_circulate(struct shale_server *server, enum shale_circulate_dir dir);
 struct shale_node *shale_tree_find_node(struct shale_server *server, uint32_t id);
 void shale_tree_for_each_leaf(struct shale_node *root,
@@ -747,6 +848,7 @@ bool shale_scratchpad_promote(struct shale_server *server, const char *profile,
 bool shale_modifier_from_name(const char *name, uint32_t *out);
 void shale_bindings_init(struct shale_server *server);
 void shale_bindings_finish(struct shale_server *server);
+void shale_bindings_add_defaults(struct shale_server *server);
 bool shale_bindings_add(struct shale_server *server, const char *combo,
 	char **argv, int argc, char *err, size_t errlen);
 bool shale_bindings_remove(struct shale_server *server, const char *combo);
@@ -754,6 +856,15 @@ void shale_bindings_remove_all(struct shale_server *server);
 char *shale_bindings_list(struct shale_server *server);
 bool shale_bindings_handle_key(struct shale_server *server, uint32_t modifiers,
 	xkb_keysym_t keysym, bool released, bool *out_replay);
+
+/* easymotion.c */
+void shale_easymotion_init(struct shale_server *server);
+void shale_easymotion_finish(struct shale_server *server);
+bool shale_easymotion_begin(struct shale_server *server, const char *action,
+	char *err, size_t errlen);
+bool shale_easymotion_handle_key(struct shale_server *server, xkb_keysym_t keysym,
+	bool released);
+void shale_easymotion_ensure_on_top(struct shale_server *server);
 
 /* child.c */
 void shale_child_watch(struct shale_server *server, pid_t pid);

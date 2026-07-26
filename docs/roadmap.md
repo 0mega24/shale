@@ -166,33 +166,108 @@ Exit test:
 
 Depends on: Phase 2, `docs/ipc.md` (frozen in Phase 0).
 
-## Phase 4 — Hotkeys & shale-hkd
+## Phase 4 — Lua config core & daily-drive policy
 
-**Goal:** bindings move entirely behind IPC. An existing `sxhkdrc` works
-unmodified. First daily-drive milestone.
+**Goal:** startup configuration moves into a compositor-linked LuaJIT
+runtime. `init.lua` becomes the primary declarative config surface for
+binds, rules, scoped config, profiles, monitor profiles, autostart, and
+idle policy. `shalec` remains the live/runtime IPC control surface, but
+`shale-hkd` and sxhkdrc support are removed rather than carried as a
+parallel config path.
+
+Phase 4 is split into independently shippable stages so the highest-risk
+runtime and reload semantics land before monitor-profile and idle-policy
+subsystems build on top of them.
+
+### Stage 4a — Lua VM core
 
 Deliverables:
-- Compositor-side key binding table on `xkbcommon`, including the
-  shift-level-0 keysym lookup fix already proven necessary in v1 (real
-  bspwm/sxhkd keycode-based semantics, not post-modifier keysym
-  resolution).
-- `wm --bind`, `wm --unbind`, `wm --binds`.
-- Chord/mode support (`super + m : {t,f}`), modifier-release detection
-  (`super + @Return`).
-- `shale-hkd`: sxhkdrc parser (brace expansion, XF86 keysyms, `_`
-  placeholder), replay via `shalec wm --bind`, `SIGUSR1` diff/reload.
-  Transplants close to verbatim from v1 per `docs/audit.md` — it was
-  already validated against a real 117-line, 30-block sxhkdrc with zero
-  unsupported syntax.
-- `bindings.chain_timeout_ms`, `repeat_delay_ms`, `repeat_interval_ms` as
-  live config keys from the start, not added after the fact.
+- LuaJIT vendored through a Meson wrap and linked into the compositor.
+- `~/.config/shale/init.lua` loading, respecting `$XDG_CONFIG_HOME`, with
+  fallback to an installed default `/etc/xdg/shale/init.lua`.
+- Ordinary Lua `require()` works for modules in the shale config
+  directory; the full Lua/LuaJIT standard library is available.
+- Lua API for the core existing stores: `bind()`, `rule()`, `config()` /
+  `config{}`, and `config_for()`.
+- Lua-owned provenance on config entries, bindings, and rules, so reloads
+  clear only state created by the previous Lua run while preserving direct
+  `shalec` changes.
+- Atomic `SIGUSR1` reload: evaluate a complete candidate config into a
+  staging structure, then full-replace Lua-owned state only after the
+  script succeeds.
+- `config_reload_error` IPC event plus stderr logging when parse/runtime
+  errors reject a candidate config.
+- Crash isolation around Lua evaluation through protected calls; a broken
+  config never crashes or partially mutates the compositor.
+- `shale-hkd`, sxhkdrc parsing, and shale-hkd-specific tests/build targets
+  removed from the tree.
 
 Exit test:
-- A real, unmodified `sxhkdrc` runs under `shale-hkd` and every binding
-  fires correctly.
-- `shalec wm --binds` lists all live bindings including chords.
-- `SIGUSR1` to `shale-hkd` picks up a config change without a restart.
-- A full workday daily-drive session runs without a compositor restart.
+- With no user config, the installed default `init.lua` produces a usable
+  session: terminal, close/kill, focus movement, desktop switching, and the
+  existing binding timing config all work.
+- A custom `init.lua` using `bind()`, `rule()`, `config()`, and
+  `config_for()` applies on startup and is visible through `shalec
+  wm --binds`, `rule -l`, and `config`.
+- Sending `SIGUSR1` applies a changed config without a restart and removes
+  Lua-owned entries that disappeared from the file.
+- Live state created through direct `shalec` survives a Lua reload.
+- A syntactically broken or throwing `init.lua` is rejected atomically:
+  previous-good state remains visible, `config_reload_error` is emitted,
+  and the compositor keeps running.
+- The tree no longer builds or tests `shale-hkd`.
+
+### Stage 4b — Profiles, monitors, and autostart
+
+Deliverables:
+- Runtime named profile store seeded from built-in animation/effect
+  defaults; `profile(kind, opts)` can override a built-in by name or add a
+  new profile.
+- `animation.profile` and rule-based profile selection resolve against the
+  runtime profile table.
+- EDID make/model/serial identity captured for monitors; identity
+  selectors work for `monitor`/`config_for()` profile declarations.
+- Pending monitor profiles apply when a known physical monitor connects,
+  independent of which connector it uses.
+- `monitor(identity, opts)` and `shale.monitors()` Lua API.
+- `autostart{}` runs configured commands once at session startup and never
+  reruns on `SIGUSR1` reload.
+
+Exit test:
+- A Lua-defined animation profile changes window animation/effect behavior
+  and survives reload as Lua-owned state.
+- `shale.monitors()` returns the connected monitor identities during
+  config evaluation.
+- A monitor profile declared by EDID identity applies position, mode,
+  desktop ring, and scoped config when the monitor is connected.
+- Unplug/replug on a different port preserves the identity-derived logical
+  profile.
+- `autostart{}` commands run once at initial startup and do not run again
+  on reload.
+
+### Stage 4c — Idle policy
+
+Deliverables:
+- `idle{}` Lua API for ordered timeout/action entries.
+- Shale consumes `ext-idle-notify-v1` directly for idle timers, pulling
+  this protocol forward from the old Phase 6 ecosystem-polish bucket.
+- `"dim"` is an internal scene-wide overlay.
+- `"lock"`, `"suspend"`, and arbitrary string actions spawn through the
+  same shared command helper used by scratchpad/autostart.
+- `idle_state` IPC event emitted on entering dim/lock/suspend and returning
+  active.
+
+Exit test:
+- Idle timeout enters dim with the internal overlay and emits `idle_state`.
+- A later timeout runs the configured lock command.
+- A later timeout runs the configured suspend command.
+- Input at any stage returns to active, clears dim state, and emits
+  `idle_state`.
+
+Phase 4 exit test:
+- Stages 4a, 4b, and 4c pass.
+- A full workday daily-drive session runs from Lua config without a
+  compositor restart.
 
 Depends on: Phase 3.
 
@@ -211,13 +286,13 @@ Deliverables:
   windows to a surviving monitor; reconnect re-binds.
 - **Monitor identity & profiles** (`docs/ipc.md` §11, `docs/architecture.md`):
   EDID make/model/serial identity exposed via selectors, `query -M`, and
-  new `monitor_connect`/`monitor_disconnect` events. `monitor`/`desktop`/
-  scoped-`config` commands targeting an identity selector for a
+  new `monitor_connect`/`monitor_disconnect` events. Lua `monitor()` and
+  `config_for()` declarations targeting an identity selector for a
   not-yet-connected monitor are stored as a pending profile and applied
   automatically on connect — position, mode, desktop ring, and scoped
   config all follow the physical monitor across ports, not just the
-  connector. `monitor -n` against an identity assigns a stable logical
-  name external tools (wallpaper spawners, status bars) can target.
+  connector. A monitor profile can assign a stable logical name external
+  tools (wallpaper spawners, status bars) can target.
 - `wlr-output-management` (kanshi, wlr-randr).
 - Full `desktop`/`monitor` command surface: focus, swap, move, reorder,
   rename, remove, reset, add-void — all real tree/graph operations, not
@@ -245,7 +320,7 @@ Exit test:
 - Disconnect/reconnect a monitor: windows survive, workspace layout
   restored on the surviving monitor, then re-bound on reconnect.
 - A kanshi profile applies through `wlr-output-management`.
-- A monitor profile declared in `shalerc` by identity selector (position,
+- A monitor profile declared in `init.lua` by identity selector (position,
   mode, desktop ring, scoped config) applies correctly when that monitor
   is plugged into a *different* port than it was configured against, and
   `query -M`'s `name` stays stable across the move.
@@ -266,7 +341,6 @@ ecosystem, now that layer ordering and the effects model are stable.
 Deliverables:
 - `ext-session-lock-v1` (swaylock/hyprlock).
 - `wlr-screencopy-v1` + `ext-image-copy-capture-v1` (OBS, grim/slurp).
-- `ext-idle-notify-v1` (swayidle-shape daemons).
 - `xdg-decoration-v1` (SSD/CSD negotiation).
 - `xdg-desktop-portal-wlr` works out of the box.
 - Cursor themes, per-output scaling (integer only — fractional is
@@ -278,7 +352,8 @@ Deliverables:
 Exit test:
 - swaylock locks and unlocks correctly.
 - OBS captures a specific window via screencopy.
-- swayidle triggers screen-off after N minutes idle.
+- Shale's Phase 4 Lua idle policy coexists with session lock and
+  screencopy clients after the ecosystem protocols are enabled.
 - Screenshare through `xdg-desktop-portal-wlr` works in a real
   video-call client.
 
@@ -294,7 +369,7 @@ Deliverables:
   (nice-to-have).
 - systemd and dinit user service units.
 - `greetd` session file, sample `/etc/xdg/shale/` configs.
-- Man pages: `shale(1)`, `shalec(1)`, `shale-hkd(1)`, `shalerc(5)`,
+- Man pages: `shale(1)`, `shalec(1)`, `shale-init.lua(5)`,
   `shale-ipc(7)` (renders `docs/ipc.md`).
 - Migration guide from bspwm (subject/verb table, deltas called out).
 - Tag `0.1.0`.
@@ -324,9 +399,14 @@ direct-scanout edge cases. v1 deferred bare-DRM NVIDIA testing past Phase
 
 ## Later-stage-of-0.1 items, sequenced
 
-Per `SCOPE.md`: animations, non-BSP layout algorithms, touchpad gestures,
-fractional scaling, and richer JSON event payloads are real goals, not cut
-features — they're sequenced after Phase 5 (animations need the effect
-plumbing settled; non-BSP layouts need `tree_scene.c`'s translator
-boundary stable so a second layout engine has a clean seam). Track their
-unlock conditions in `SCOPE.md`, not here.
+Per `SCOPE.md`: non-BSP layout algorithms, touchpad gestures, fractional
+scaling, and richer JSON event payloads are real goals, not cut
+features — they're sequenced after Phase 5 (non-BSP layouts need
+`tree_scene.c`'s translator boundary stable so a second layout engine has
+a clean seam). Track their unlock conditions in `SCOPE.md`, not here.
+
+Animations landed once the effect plumbing settled: a picom-parity
+multi-track animation engine (opacity/scale/offset, arbitrary
+cubic-bezier curves, deferred close, geometry tweening) plus
+`animation.profile`/rule-based profile selection and minimal layer-shell
+support — see `docs/ipc.md` §12.

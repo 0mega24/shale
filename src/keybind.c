@@ -232,6 +232,14 @@ void shale_bindings_init(struct shale_server *server) {
 	server->hkd.repeat_timer = wl_event_loop_add_timer(loop, repeat_timer_cb, server);
 }
 
+void shale_bindings_add_defaults(struct shale_server *server) {
+	char err[256];
+	char *easymotion[] = {"shalec", "easymotion"};
+	if (!shale_bindings_add(server, "super+j", easymotion, 2, err, sizeof(err))) {
+		fprintf(stderr, "failed to add default easymotion binding: %s\n", err);
+	}
+}
+
 void shale_bindings_finish(struct shale_server *server) {
 	if (server->hkd.repeat_timer != NULL) {
 		wl_event_source_remove(server->hkd.repeat_timer);
@@ -256,6 +264,8 @@ bool shale_bindings_add(struct shale_server *server, const char *combo,
 		snprintf(err, errlen, "invalid command argument count");
 		return false;
 	}
+
+	shale_bindings_remove(server, combo);
 
 	struct shale_binding *b = calloc(1, sizeof(*b));
 	if (!parse_combo(combo, b, err, errlen)) {

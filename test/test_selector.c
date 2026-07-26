@@ -174,6 +174,31 @@ static void test_desktop_monitor_selectors(void) {
 	CHECK(!ipc_selector_resolve_desktop(&server, &wrong_name));
 }
 
+static void test_desktop_index_selector(void) {
+	struct shale_server server;
+	build_grid(&server);
+	struct shale_desktop *first = server.mon->desk_head;
+	struct shale_desktop *second = shale_monitor_add_desktop(&server, server.mon, "two");
+
+	struct ipc_selector one = {0};
+	one.present = true;
+	one.ref = SEL_NAME;
+	snprintf(one.name, sizeof(one.name), "^1");
+	CHECK(ipc_selector_resolve_desktop_ptr(&server, &one) == first);
+
+	struct ipc_selector two = {0};
+	two.present = true;
+	two.ref = SEL_NAME;
+	snprintf(two.name, sizeof(two.name), "^2");
+	CHECK(ipc_selector_resolve_desktop_ptr(&server, &two) == second);
+
+	struct ipc_selector missing = {0};
+	missing.present = true;
+	missing.ref = SEL_NAME;
+	snprintf(missing.name, sizeof(missing.name), "^3");
+	CHECK(ipc_selector_resolve_desktop_ptr(&server, &missing) == NULL);
+}
+
 int main(void) {
 	test_focused();
 	test_directional();
@@ -182,6 +207,7 @@ int main(void) {
 	test_negated_filter();
 	test_name_lookup_by_id();
 	test_desktop_monitor_selectors();
+	test_desktop_index_selector();
 
 	if (failures > 0) {
 		fprintf(stderr, "%d failure(s)\n", failures);

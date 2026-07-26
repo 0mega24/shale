@@ -65,13 +65,13 @@ done
 
 tree=$("$SHALEC_BIN" query -T -n focused)
 case "$tree" in
-	*'"effects":{"opacity":0.6500,"corner":10,"blur":true,"animation":{"window_open":100,"window_close":110,"move":120,"resize":130,"workspace":140}}'*'"app_id":"GlesEffectProbe"'*) ;;
+	*'"effects":{"opacity":0.6500,"corner":10,"blur":true,"animation":{"window_open":100,"window_close":110,"move":120,"resize":130,"workspace":140,"profile":"default"}}'*'"app_id":"GlesEffectProbe"'*) ;;
 	*) fail "query -T expected effective GLES effect metadata, got '$tree'" ;;
 esac
 
 effects=$("$SHALEC_BIN" query --effects)
 case "$effects" in
-	*'"version":2'*'"type":"effects"'*'"renderer":"gles2"'*'"scenefx_version":"0.5.0"'*'"opacity":{"enabled":true,"default":0.7500}'*'"blur":{"enabled":true,"strength":5,"exclude":"","excluded":0}'*'"corner":{"configured_radius":8,"visual":"scenefx"}'*'"animation":{"enabled":true,"window_open":100,"window_close":110,"move":120,"resize":130,"workspace":140}'*) ;;
+	*'"version":2'*'"type":"effects"'*'"renderer":"gles2"'*'"scenefx_version":"0.5.0"'*'"opacity":{"enabled":true,"default":0.7500}'*'"blur":{"enabled":true,"strength":5,"exclude":"","excluded":0}'*'"corner":{"configured_radius":8,"visual":"scenefx"}'*'"animation":{"enabled":true,"window_open":100,"window_close":110,"move":120,"resize":130,"workspace":140,"profile":"default"}'*) ;;
 	*) fail "query --effects expected SceneFX/GLES effect metadata, got '$effects'" ;;
 esac
 

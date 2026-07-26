@@ -1,6 +1,9 @@
 # src/render.c and src/shaders/ are dropped (docs/audit.md): scenefx owns
 # damage tracking, blur, and per-window SDF corners now.
 shale_lib_sources = files(
+  'animation.c',
+  'animation_profile.c',
+  'easymotion.c',
   'output.c',
   'output_management.c',
   'surface.c',
@@ -32,6 +35,9 @@ shale_deps = [
   xkbcommon,
   pixman,
   glesv2,
+  cairo,
+  pango,
+  pangocairo,
 ]
 
 wlroots_protocol_build_dir = meson.project_build_root() / 'subprojects/wlroots/protocol'

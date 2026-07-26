@@ -112,7 +112,8 @@ EDID-derived identity selector — see §11.
 ```
 request      ::= subject SP verb-or-flags
 subject      ::= "node" | "desktop" | "workspace" | "monitor" | "query"
-              | "config" | "rule" | "wm" | "scratchpad" | "subscribe"
+              | "config" | "rule" | "wm" | "easymotion" | "scratchpad"
+              | "subscribe"
 flag         ::= "-" letter | "--" word
 selector     ::= see §4
 ```
@@ -222,9 +223,11 @@ Options (space-separated `key=value` after the pattern): `desktop=<SEL>`,
 `monitor=<SEL>`, `state=<tiled\|floating\|fullscreen\|scratch>`,
 `layer=<below\|normal\|above>`, `follow=<on\|off>`, `sticky=<on\|off>`,
 `hidden=<on\|off>`, `border=<on\|off>`, `center=<on\|off>`, plus shale
-effect extensions `opacity=<0.0-1.0>`, `corner=<0\|PX>`, `blur=<on\|off>`.
+effect extensions `opacity=<0.0-1.0>`, `corner=<0\|PX>`, `blur=<on\|off>`,
+`animation=<default\|appear\|slide-right\|slide-up\|skippy\|none>`,
+`animation_curve=<linear\|ease-out\|cubic-bezier(x1,y1,x2,y2)>`.
 Effect options apply at map time and live on rule add/remove for
-already-managed clients — see §10.
+already-managed clients — see §10 and §12.
 
 ### `config` — runtime settings
 
@@ -251,8 +254,9 @@ Shale-extension namespaces:
 | `blur.*` | `enabled`, `strength`, `exclude` |
 | `corner.*` | `radius`, `mask_color` |
 | `floating.*` | `width_ratio`, `height_ratio` |
-| `animation.*` | `window_open`, `window_close`, `move`, `resize`, `workspace` (later-stage — see `SCOPE.md`) |
+| `animation.*` | `window_open`, `window_close`, `move`, `resize`, `workspace` (legacy flat durations; extend a profile's duration when it's otherwise 0, never introduce a track the profile omits), `profile` (`default\|appear\|slide-right\|slide-up\|skippy\|none`, default `default`), `curve` (global curve override, same syntax as the `animation_curve=` rule option, default unset), `layer.<namespace-glob>` (per-namespace profile override for layer-shell surfaces, e.g. `animation.layer.waybar appear` — see §12) |
 | `bindings.*` | `chain_timeout_ms`, `repeat_delay_ms`, `repeat_interval_ms` |
+| `easymotion.*` | `keys`, `font`, `font_size`, `padding_x`, `padding_y`, `min_width`, `min_height`, `corner_radius`, `border_width`, `background_color`, `border_color`, `text_color` |
 | `layout.*` | `min_window_width`, `min_window_height`, `min_window_width_ratio`, `min_window_height_ratio` |
 | `session.*` | `vt_switching` |
 | `xwayland.*` | `enabled` |
@@ -296,6 +300,25 @@ See §10 for the architecture. Config keys: `scratchpad.spawn_command`,
 `scratchpad.default`, `scratchpad.profile_<NAME>` (up to 16 profiles),
 `scratch.width_ratio`, `scratch.height_ratio` (default `0.5`, centered).
 
+### `easymotion` — compositor-native target labels
+
+```
+shalec easymotion [ACTION...]
+```
+
+Shows one-key labels over visible windows and grabs the next keypress.
+The default action is `node -f {}`. A custom action is joined from
+`ACTION...` and must contain `{}`, which is replaced with the selected
+node ID before dispatching through shale's normal IPC parser, for example
+`shalec easymotion node {} -c`. `Escape` cancels the modal without
+running an action. Config key: `easymotion.keys` (default
+`abcdefghijklmnopqrstuvwxyz`). Label styling is controlled through
+`easymotion.font`, `easymotion.font_size`, `easymotion.padding_x`,
+`easymotion.padding_y`, `easymotion.min_width`, `easymotion.min_height`,
+`easymotion.corner_radius`, `easymotion.border_width`,
+`easymotion.background_color`, `easymotion.border_color`, and
+`easymotion.text_color`.
+
 ### `subscribe` — event stream
 
 ```
@@ -330,10 +353,16 @@ or repurposing a field is a breaking change and bumps §3's version.
     "opacity": 1.0,
     "corner": 8,
     "blur": true,
-    "animation": {"window_open": "fade,140ms,easeOut", "window_close": "fade,90ms,easeIn", "move": null, "resize": null, "workspace": null}
+    "animation": {"window_open": 140, "window_close": 90, "move": 0, "resize": 0, "workspace": 0, "profile": "default"}
   }
 }
 ```
+
+`animation.profile` is the resolved profile name (rule `animation=` override, else the
+`animation.profile` config value) — see §12 for how it combines with the legacy
+duration ints. The per-kind/per-track/curve breakdown (`"fade,140ms,easeOut"`-style)
+this field once aspired to isn't exposed yet; `profile` plus the five legacy
+durations is the current introspection surface.
 
 ### `query --effects` (scenefx-backed, v2 shape)
 
@@ -346,7 +375,7 @@ or repurposing a field is a breaking change and bumps §3's version.
   "opacity": {"enabled": true, "default": 0.82},
   "blur": {"enabled": true, "strength": 7, "exclude": "", "excluded": 1},
   "corner": {"configured_radius": 8, "visual": "sdf"},
-  "animation": {"enabled": true, "window_open": 140, "window_close": 90, "move": 0, "resize": 0, "workspace": 0}
+  "animation": {"enabled": true, "window_open": 140, "window_close": 90, "move": 0, "resize": 0, "workspace": 0, "profile": "default"}
 }
 ```
 
@@ -564,3 +593,79 @@ seen before gets shale's existing bootstrap behavior: default desktop
 ring, default position (appended per the existing rectangle-sort hot-plug
 policy), global (unscoped) config. There's no silent guessing at intent
 for hardware shale has never been told about.
+
+## 12. Animations
+
+Shale owns animation timing, easing, and rule resolution itself — SceneFX
+just applies the opacity/scale/position values shale computes each frame
+(`wlr_scene_buffer_set_opacity`/`set_dest_size`, `wlr_scene_node_set_position`).
+There's no picom process and no separate compositing pass; the same
+`shale`/`shale_lib` process that owns the tree owns the tween.
+
+**Kinds.** Every animatable event is one of five *kinds*: `open` (new
+window maps), `show` (an existing hidden window becomes visible — same
+shape as `open`), `hide` (scratchpad/workspace hide, fades before actually
+disabling the scene node), `close` (Shale-initiated `node -c`/`-k` or
+`scratchpad close`; plays a fade/shrink before sending the real
+close/kill), `geometry` (a tiled/floating layout box changes — the real
+layout target updates immediately, only the on-screen box is tweened).
+
+**Tracks.** Each kind can drive opacity, a uniform box-center-anchored
+scale, and/or a pixel offset (for slide profiles) — all three collapse
+into one box-interpolation mechanism internally (scale and slide are both
+just "tween from a different box to the target box").
+
+**Curves.** `linear`, `ease-out` (smoothstep), or an arbitrary
+`cubic-bezier(x1,y1,x2,y2)` (`x1`/`x2` in `[0,1]`, same convention as CSS —
+`y1`/`y2` may exceed `[0,1]` for overshoot/bounce). Selectable per-window
+via the rule option `animation_curve=`, or globally via config key
+`animation.curve`; falls back to whatever curve the resolved profile
+defines for that kind if neither override is set.
+
+**Profiles.** `animation.profile` (global config, default `default`) or
+the rule option `animation=<profile>` (highest precedence) select one of:
+
+| Profile | Behavior |
+|---|---|
+| `default` | picom-parity: fade+scale open/show (0.6→1.0, 400ms), fade hide (200ms), fade+shrink close (200ms), linear geometry tween (200ms) |
+| `appear` | fast opacity-only appear/disappear (~120ms), no geometry tween — for status bars, lock screens |
+| `slide-right` | slide-in/out from the right + fade (~200-250ms) — for notification daemons |
+| `slide-up` | small slide from below + fade (~150ms) — for popup menus |
+| `skippy` | scale+fade (0.8→1.0, ~200ms) — for window-switcher/overview tools |
+| `none` | every kind disabled — today's pre-animation instant behavior |
+
+Only `default`'s durations come from a real picom config; the others are
+first-draft placeholders (see `docs/roadmap.md`/plan history) pending
+tuning against real-world use.
+
+**Resolution precedence** (implemented by `shale_animation_resolve()` in
+`src/animation_profile.c`), per kind: (1) rule `animation=` override, (2)
+global `animation.profile`; if the resolved kind's duration is `0`, (3)
+fall back to the matching legacy flat duration key
+(`animation.window_open`/`window_close`/`move`/`resize`/`workspace`) —
+this only *extends* duration, it never adds a track the profile
+intentionally omits (so `animation.move` doesn't make `appear` start
+tweening geometry, and `animation.profile none` stays fully disabled even
+if the legacy keys are nonzero). Curve resolves separately: rule
+`animation_curve=` > global `animation.curve` > the profile's own curve.
+Fullscreen windows never get the scale track unless a profile explicitly
+opts in (none do today).
+
+**Layer-shell surfaces** (status bars, notification daemons running as
+native Wayland clients, not Xwayland) get a parallel, deliberately minimal
+path: opacity-only open/show fade, matched by namespace instead of
+app-id/class via `animation.layer.<namespace-glob>=<profile>` (e.g.
+`shalec config animation.layer.waybar appear`), fnmatch'd against
+`wlr_layer_surface_v1`'s `namespace` string. There is no layer-shell close
+animation — layer-shell teardown is always client-initiated (the surface
+object is already gone by the time shale would react), which is closer to
+a toplevel's self-unmap (instant, no buffer to keep compositing) than a
+Shale-initiated close. Xwayland status bars/notifiers/lock
+screens/switchers need none of this — they map as ordinary Xwayland
+toplevels and go through the normal rule engine like any other window.
+
+**Introspection.** `query -T`'s `effects.animation` and `query --effects`'s
+`animation` object report the resolved profile name (`"profile"`) plus the
+five legacy duration ints — see §6. There's no per-kind/track/curve
+breakdown exposed yet; that's a possible future extension once there's a
+concrete client that needs it.

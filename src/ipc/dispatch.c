@@ -859,6 +859,10 @@ static struct ipc_response exec_query(struct shale_server *server,
 		if (animation_workspace < 0) {
 			animation_workspace = 0;
 		}
+		const char *animation_profile = shale_config_get_for_desktop(server, d, "animation.profile");
+		if (animation_profile == NULL || animation_profile[0] == '\0') {
+			animation_profile = "default";
+		}
 		snprintf(buf, 4096,
 			"{\"version\":2,\"type\":\"effects\",\"renderer\":\"%s\","
 			"\"scenefx_version\":\"0.5.0\","
@@ -868,7 +872,7 @@ static struct ipc_response exec_query(struct shale_server *server,
 			"\"corner\":{\"configured_radius\":%d,\"visual\":\"%s\"},"
 			"\"animation\":{\"enabled\":%s,\"window_open\":%d,"
 			"\"window_close\":%d,\"move\":%d,\"resize\":%d,"
-			"\"workspace\":%d}}",
+			"\"workspace\":%d,\"profile\":\"%s\"}}",
 			rname,
 			opacity_enabled ? "true" : "false",
 			opacity_default,
@@ -885,7 +889,8 @@ static struct ipc_response exec_query(struct shale_server *server,
 			animation_window_close,
 			animation_move,
 			animation_resize,
-			animation_workspace);
+			animation_workspace,
+			animation_profile);
 		free(blur_exclude);
 		return resp_ok(buf);
 	}
@@ -1014,6 +1019,7 @@ static struct ipc_response exec_wm(struct shale_server *server,
 		shale_config_reset(server);
 		shale_rule_remove_all(server);
 		shale_bindings_remove_all(server);
+		shale_bindings_add_defaults(server);
 		shale_tree_relayout(server);
 		shale_effects_apply_all(server);
 		return resp_ok(NULL);
@@ -1102,6 +1108,15 @@ static struct ipc_response exec_scratchpad(struct shale_server *server,
 	return resp_err("unknown scratchpad verb");
 }
 
+static struct ipc_response exec_easymotion(struct shale_server *server,
+		const struct ipc_easymotion_command *cmd) {
+	char err[256];
+	if (!shale_easymotion_begin(server, cmd->action, err, sizeof(err))) {
+		return resp_err("%s", err);
+	}
+	return resp_ok(NULL);
+}
+
 static struct ipc_response exec_subscribe(struct shale_server *server,
 		const struct ipc_subscribe_command *cmd, struct shale_ipc_connection *conn) {
 	(void)server;
@@ -1127,6 +1142,7 @@ struct ipc_response ipc_exec(struct shale_server *server, const struct ipc_comma
 	case SUBJ_RULE: return exec_rule(server, &cmd->u.rule);
 	case SUBJ_CONFIG: return exec_config(server, &cmd->u.config);
 	case SUBJ_WM: return exec_wm(server, &cmd->u.wm);
+	case SUBJ_EASYMOTION: return exec_easymotion(server, &cmd->u.easymotion);
 	case SUBJ_SCRATCHPAD: return exec_scratchpad(server, &cmd->u.scratchpad);
 	case SUBJ_SUBSCRIBE: return exec_subscribe(server, &cmd->u.subscribe, conn);
 	}

@@ -19,6 +19,13 @@ test_tree_exe = executable(
 )
 test('tree', test_tree_exe)
 
+test_animation_exe = executable(
+  'test_animation',
+  files('test_animation.c') + [xdg_shell_protocol_h],
+  dependencies: shale_lib_dep,
+)
+test('animation', test_animation_exe)
+
 test_bindings_exe = executable(
   'test_bindings',
   files('test_bindings.c') + [xdg_shell_protocol_h],
@@ -70,6 +77,9 @@ if wayland_client.found()
   layer_shell_smoke_test = find_program('layer_shell_smoke.sh')
   effects_gles_smoke_test = find_program('effects_gles_smoke.sh')
   effects_visual_xephyr_smoke_test = find_program('effects_visual_xephyr_smoke.sh')
+  animation_close_smoke_test = find_program('animation_close_smoke.sh')
+  animation_geometry_smoke_test = find_program('animation_geometry_smoke.sh')
+  animation_profile_smoke_test = find_program('animation_profile_smoke.sh')
   test(
     'contract',
     contract_test,
@@ -136,6 +146,36 @@ if wayland_client.found()
     env: {
       'SHALE_BIN': shale_exe.full_path(),
       'SHALEC_BIN': shalec_exe.full_path(),
+    },
+    timeout: 60,
+  )
+  test(
+    'animation_close_smoke',
+    animation_close_smoke_test,
+    env: {
+      'SHALE_BIN': shale_exe.full_path(),
+      'SHALEC_BIN': shalec_exe.full_path(),
+      'HEADLESS_CLIENT_BIN': headless_client_exe.full_path(),
+    },
+    timeout: 60,
+  )
+  test(
+    'animation_geometry_smoke',
+    animation_geometry_smoke_test,
+    env: {
+      'SHALE_BIN': shale_exe.full_path(),
+      'SHALEC_BIN': shalec_exe.full_path(),
+      'HEADLESS_CLIENT_BIN': headless_client_exe.full_path(),
+    },
+    timeout: 60,
+  )
+  test(
+    'animation_profile_smoke',
+    animation_profile_smoke_test,
+    env: {
+      'SHALE_BIN': shale_exe.full_path(),
+      'SHALEC_BIN': shalec_exe.full_path(),
+      'HEADLESS_CLIENT_BIN': headless_client_exe.full_path(),
     },
     timeout: 60,
   )

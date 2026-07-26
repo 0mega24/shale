@@ -84,7 +84,12 @@ static void keyboard_handle_key(struct wl_listener *listener, void *data) {
 	bool forward = false;
 	for (int i = 0; i < nsyms; i++) {
 		bool replay = false;
+		/* VT switching must escape every grab, easymotion included --
+		 * it's the only way off a stuck session, so no modal gets to
+		 * swallow it. */
 		if (handle_vt_switch(server, modifiers, syms[i], released)) {
+			handled = true;
+		} else if (shale_easymotion_handle_key(server, syms[i], released)) {
 			handled = true;
 		} else if (shale_bindings_handle_key(server, modifiers, syms[i], released, &replay)) {
 			handled = true;
@@ -92,7 +97,28 @@ static void keyboard_handle_key(struct wl_listener *listener, void *data) {
 		}
 	}
 
-	if (!handled || forward) {
+	uint32_t raw_keycode = event->keycode % (sizeof(keyboard->forwarded_keycodes) * 8);
+	uint8_t *byte = &keyboard->forwarded_keycodes[raw_keycode / 8];
+	uint8_t bit = 1 << (raw_keycode % 8);
+	bool was_forwarded = (*byte & bit) != 0;
+
+	bool send = !handled || forward;
+	if (released && was_forwarded) {
+		/* The press for this key reached the client; the release must
+		 * too, even if a grab is now active and would otherwise claim
+		 * it -- otherwise the client thinks the key is still held. */
+		send = true;
+	}
+
+	if (released) {
+		*byte &= ~bit;
+	} else if (send) {
+		*byte |= bit;
+	} else {
+		*byte &= ~bit;
+	}
+
+	if (send) {
 		wlr_seat_set_keyboard(seat, keyboard->wlr_keyboard);
 		wlr_seat_keyboard_notify_key(seat, event->time_msec,
 			event->keycode, event->state);

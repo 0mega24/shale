@@ -313,6 +313,26 @@ static void test_monocle_layout_receptacles(void) {
 	CHECK(b->rectangle.height == 100);
 }
 
+static void test_monocle_borderless_suppresses_corner_radius(void) {
+	struct shale_server server;
+	setup_server(&server, 200, 100);
+	shale_config_set(&server, "corner.radius", "11");
+
+	shale_tree_insert_receptacle(&server);
+	struct shale_node *n = server.mon->desk->root;
+	n->corner_radius = 7;
+	n->corner_radius_override = true;
+
+	server.mon->desk->layout = DESKTOP_MONOCLE;
+	CHECK(shale_node_effective_corner_radius(&server, n) == 0);
+
+	shale_config_set(&server, "borderless_monocle", "false");
+	CHECK(shale_node_effective_corner_radius(&server, n) == 7);
+
+	n->corner_radius_override = false;
+	CHECK(shale_node_effective_corner_radius(&server, n) == 11);
+}
+
 static void test_layout_minimum_size_clamps_split(void) {
 	struct shale_server server;
 	setup_server(&server, 300, 200);
@@ -808,6 +828,7 @@ int main(void) {
 	test_detach_toplevel_keeps_history_entry();
 	test_remove_floating_toplevel_purges_history();
 	test_monocle_layout_receptacles();
+	test_monocle_borderless_suppresses_corner_radius();
 	test_layout_minimum_size_clamps_split();
 	test_split_leaf_even_builds_nested_slots();
 	test_scoped_config_drives_layout();

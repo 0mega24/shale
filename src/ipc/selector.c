@@ -229,6 +229,21 @@ struct shale_desktop *ipc_selector_resolve_desktop_ptr(struct shale_server *serv
 		}
 		return m->desk_tail;
 	case SEL_NAME:
+		if (sel->name[0] == '^') {
+			char *end;
+			unsigned long index = strtoul(sel->name + 1, &end, 10);
+			if (index == 0 || *end != '\0') {
+				return NULL;
+			}
+			unsigned long i = 1;
+			for (struct shale_desktop *d = m != NULL ? m->desk_head : NULL;
+					d != NULL; d = d->next, i++) {
+				if (i == index) {
+					return d;
+				}
+			}
+			return NULL;
+		}
 		for (struct shale_monitor *m = server->mon_head; m != NULL; m = m->next) {
 			for (struct shale_desktop *d = m->desk_head; d != NULL; d = d->next) {
 				if (strcmp(sel->name, d->name) == 0) {

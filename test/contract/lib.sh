@@ -22,6 +22,20 @@ expect_fail() {
 	esac
 }
 
+wait_for_mapped_client() {
+	log=$1
+	i=0
+	while ! grep -q mapped "$log" 2>/dev/null; do
+		i=$((i + 1))
+		if [ "$i" -gt 50 ]; then
+			fail "headless_client never reported mapped"
+			cat "$log" >&2
+			break
+		fi
+		sleep 0.1
+	done
+}
+
 # Extracts "x y width height" from a query -T rectangle field.
 rect_of() {
 	echo "$1" | sed -n 's/.*"rectangle":{"x":\(-\{0,1\}[0-9]*\),"y":\(-\{0,1\}[0-9]*\),"width":\([0-9]*\),"height":\([0-9]*\)}.*/\1 \2 \3 \4/p'

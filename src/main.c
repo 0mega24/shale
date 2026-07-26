@@ -17,6 +17,7 @@
 #include <wlr/types/wlr_data_device.h>
 #include <wlr/types/wlr_ext_image_capture_source_v1.h>
 #include <wlr/types/wlr_ext_image_copy_capture_v1.h>
+#include <wlr/types/wlr_foreign_toplevel_management_v1.h>
 #include <wlr/types/wlr_fractional_scale_v1.h>
 #include <wlr/types/wlr_gamma_control_v1.h>
 #include <wlr/types/wlr_linux_dmabuf_v1.h>
@@ -128,6 +129,8 @@ int main(int argc, char *argv[]) {
 		wlr_linux_dmabuf_v1_create_with_renderer(server.wl_display, 5,
 			server.renderer);
 	server.screencopy_manager = wlr_screencopy_manager_v1_create(server.wl_display);
+	server.foreign_toplevel_manager =
+		wlr_foreign_toplevel_manager_v1_create(server.wl_display);
 	server.ext_image_copy_capture_manager =
 		wlr_ext_image_copy_capture_manager_v1_create(server.wl_display, 1);
 	server.ext_output_image_capture_source_manager =
@@ -154,6 +157,8 @@ int main(int argc, char *argv[]) {
 	shale_config_init(&server);
 	shale_rule_init(&server);
 	shale_bindings_init(&server);
+	shale_bindings_add_defaults(&server);
+	shale_easymotion_init(&server);
 	wl_list_init(&server.floating.entries);
 	shale_monitor_init_single(&server);
 	shale_output_init(&server);
@@ -228,6 +233,7 @@ int main(int argc, char *argv[]) {
 	shale_child_terminate_all(&server);
 
 	shale_ipc_finish(&server);
+	shale_easymotion_finish(&server);
 	shale_bindings_finish(&server);
 	shale_xwayland_finish(&server);
 	wl_display_destroy_clients(server.wl_display);

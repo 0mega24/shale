@@ -22,6 +22,7 @@ enum ipc_subject {
 	SUBJ_RULE,
 	SUBJ_CONFIG,
 	SUBJ_WM,
+	SUBJ_EASYMOTION,
 	SUBJ_SCRATCHPAD,
 	SUBJ_SUBSCRIBE,
 };
@@ -225,6 +226,12 @@ struct ipc_wm_command {
 	int command_argc;
 };
 
+/* ---- easymotion ---- */
+
+struct ipc_easymotion_command {
+	char action[512];
+};
+
 /* ---- scratchpad ---- */
 
 enum ipc_scratchpad_verb {
@@ -264,6 +271,7 @@ struct ipc_command {
 		struct ipc_rule_command rule;
 		struct ipc_config_command config;
 		struct ipc_wm_command wm;
+		struct ipc_easymotion_command easymotion;
 		struct ipc_scratchpad_command scratchpad;
 		struct ipc_subscribe_command subscribe;
 	} u;
