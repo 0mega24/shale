@@ -64,7 +64,10 @@ done
 . "$SCRIPT_DIR/contract/monitor.sh"
 . "$SCRIPT_DIR/contract/scratchpad.sh"
 . "$SCRIPT_DIR/contract/node.sh"
+. "$SCRIPT_DIR/contract/waybar.sh"
 . "$SCRIPT_DIR/contract/framing.sh"
+. "$SCRIPT_DIR/contract/client_kill.sh"
+. "$SCRIPT_DIR/contract/unknown.sh"
 
 # Must run last: wm -R disconnects clients and re-execs the process, so
 # nothing after it can assume prior state (see contract/wm_restart_hard.sh).
