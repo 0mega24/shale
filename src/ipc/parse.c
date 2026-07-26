@@ -19,7 +19,9 @@ static bool is_filter_word(const char *w) {
 }
 
 static bool is_event_type_word(const char *w) {
-	return strcmp(w, "monitor_focus") == 0 ||
+	return strcmp(w, "monitor_connect") == 0 ||
+		strcmp(w, "monitor_disconnect") == 0 ||
+		strcmp(w, "monitor_focus") == 0 ||
 		strcmp(w, "desktop_focus") == 0 ||
 		strcmp(w, "desktop_layout") == 0 ||
 		strcmp(w, "node_add") == 0 ||

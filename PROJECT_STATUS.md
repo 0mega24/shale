@@ -210,16 +210,19 @@ Open / broken:
   desktop_focus` stream reacting to a real window mapping, `node -f
   newest.window`, and the window closing, plus the terse `query -D`
   polling form a workspace-occupancy module would use.
-- Found while writing `waybar.sh` 2026-07-26, then partially fixed the
-  same day: `subscribe` accepts, and `docs/ipc.md`'s event catalogue
+- Found while writing `waybar.sh` 2026-07-26, then largely fixed over the
+  same session: `subscribe` accepts, and `docs/ipc.md`'s event catalogue
   documents, `node_add`, `node_remove`, `node_stack`, `node_geometry`,
-  `pointer_action`, and `report` as event types, but nothing in `src/*.c`
-  ever emitted any of them -- only `monitor_focus`, `desktop_focus`,
-  `desktop_layout`, `node_focus`, `node_activate`, `node_swap`,
-  `node_transfer`, `node_flag`, `node_presel`, and `node_state` had real
-  emit sites, and all of those (except `node_state`'s BSP-overflow emit)
-  only fired from explicit IPC commands in `src/ipc/dispatch.c`, never
-  from the compositor's own window-map/unmap lifecycle.
+  and `pointer_action` as event types, but nothing in `src/tree.c`/
+  `src/ipc/dispatch.c`/`src/seat.c` ever emitted any of them -- only
+  `monitor_focus`, `desktop_focus`, `desktop_layout`, `node_focus`,
+  `node_activate`, `node_swap`, `node_transfer`, `node_flag`,
+  `node_presel`, and `node_state` had real emit sites, and all of those
+  (except `node_state`'s BSP-overflow emit) only fired from explicit IPC
+  commands in `src/ipc/dispatch.c`, never from the compositor's own
+  window-map/unmap lifecycle. (`report` was *not* actually part of this
+  gap -- see the correction below; that was this session's own research
+  error, caught and fixed the same day.)
   - **Fixed 2026-07-26:** `node_add`/`node_remove` now have real emit
     sites in `src/tree.c` -- `emit_node_add()`/`emit_node_remove()`,
     called from every branch of `shale_tree_insert_toplevel_on_desktop()`
@@ -279,20 +282,66 @@ Open / broken:
     pointer protocol shale doesn't implement, so this is build-verified
     and code-reviewed only, not exercised by an automated test the way
     `node_stack`/`node_geometry` are.
-  - **Not fixed, explicitly deferred:** `report` (the bspwm-style
-    colon-separated status line -- a real feature in its own right, not
-    a one-line emit-site fix; needs its own field-format design, not
-    something to improvise inline here) and monitor hotplug eventing.
-    `docs/ipc.md`'s event catalogue also shows `monitor_connect`/
-    `monitor_disconnect` examples that aren't valid `subscribe`
-    event-type words at all -- adding them is an IPC spec addition, not
-    an internal fix, and needs the same docs-before-code sequencing as
-    everything else in `docs/ipc.md` (`docs/roadmap.md` calls the spec
-    frozen as of Phase 0). This file's prior claim that `subscribe`
-    supports "the full event catalogue" was only ever verified against
-    the parser's accepted vocabulary; it's now accurate for every
-    node/desktop/monitor-focus-and-lifecycle event except `report` and
-    monitor hotplug.
+  - **Correction 2026-07-26:** the original write-up of this finding
+    (above) claimed `report` was entirely unemitted like the others. That
+    was wrong -- it was based on a `grep` across `src/*.c` that
+    (unintentionally) excluded `src/ipc/*.c`, and `report` already had a
+    real, working implementation in `src/ipc/subscribe.c`
+    (`shale_ipc_build_report()`, auto-broadcast by `shale_ipc_emit()`
+    after every other event, exactly matching the docs' "emitted after
+    every state change"/"always fires last" wording) predating this
+    entire session. It just wasn't spec-complete: it only reported the
+    **focused** monitor and desktop, not bspwm's real multi-monitor,
+    multi-desktop line shape, and never populated node-state letters
+    beyond tiled/floating or any `G` flag letters. **Fixed 2026-07-26:**
+    `shale_ipc_build_report()` now walks every monitor
+    (`M`/`m` + id) and every desktop on each (`o`/`f`/`u` occupied/free/
+    urgent, upper-case if not that monitor's current desktop), then
+    `:L<T|M>` for the focused desktop's layout and `:T<letter>:G<flags>`
+    for the focused node (tiled/pseudo-tiled/floating/fullscreen letters,
+    locked/sticky/private/marked flag letters), omitting the `:T`/`:G`
+    segments entirely when nothing is focused, matching real bspwm's
+    line shape closely enough that `docs/ipc.md`'s claim ("any
+    bspwm-driven polybar/waybar module... works... unmodified") is now
+    actually exercised, not just asserted. Widened `struct shale_event`'s
+    `str_val` from 64 to 256 bytes since a multi-monitor report line no
+    longer reliably fits in 64. Contract-tested in
+    `test/contract/node.sh` (marked-flag → `:TT:G...M...`) and
+    `test/contract/wm.sh` (`wm -g` now expected to start `WM`, not just
+    `M` -- the old test's expectation was itself written against the
+    incomplete pre-fix format).
+  - **Fixed 2026-07-26:** re-read `docs/ipc.md`'s own event-catalogue
+    example block and found `monitor_connect 0x02 DEL:U2720Q:ABC123`/
+    `monitor_disconnect 0x02 DEL:U2720Q:ABC123` were already spec'd there
+    as concrete wire formats -- this isn't a fresh IPC spec addition the
+    way it first looked, just the same "documented but unemitted" gap as
+    everything else on this list, so it didn't need a separate scope
+    decision after all. Added `EVENT_MONITOR_CONNECT`/
+    `EVENT_MONITOR_DISCONNECT` to `enum shale_event_type` (`src/shale.h`)
+    and `is_event_type_word()` (`src/ipc/parse.c`), terse/JSON builders
+    in `src/ipc/subscribe.c`/`src/ipc/query.c` (monitor id + a
+    `MAKE:MODEL:SERIAL` identity string, same fallback rule as
+    `query -M --json`'s identity object), and emit sites in
+    `src/output.c`'s `server_new_output()`/`output_destroy()`.
+  - **Found while fixing:** the same class of bug as the `test_tree.c`
+    fix above, but in production this time -- `SHALE_HEADLESS_EXTRA_OUTPUTS`
+    adds outputs (and now emits `monitor_connect`) in `main()` *before*
+    `shale_ipc_init()` runs, so `server.ipc.connections` wasn't
+    initialized yet and `shale_ipc_emit()` segfaulted on startup. Fixed
+    by moving `wl_list_init(&server.ipc.connections)` into `main()`
+    itself, right after the server struct is zeroed, decoupled from the
+    rest of `shale_ipc_init()`'s socket setup (which still separately
+    re-initializes the now-empty list harmlessly).
+  - **Not contract-tested:** there's no existing mechanism to add or
+    remove a headless output *after* boot (only at startup, via
+    `SHALE_HEADLESS_EXTRA_OUTPUTS`), so a `subscribe`-based test can't
+    observe either event without new test scaffolding for dynamic
+    output hotplug -- manually verified instead (a two-output headless
+    boot no longer segfaults, and `query -M --json` reports both).
+  - This file's prior claim that `subscribe` supports "the full event
+    catalogue" was only ever verified against the parser's accepted
+    vocabulary; every event type in the catalogue now has a real emit
+    site.
 - `docs/phase-audit.md` has no Phase 2 or Phase 3 section — only Phase 0/1
   are documented, so there is no recorded evidence trail for either phase.
 
@@ -535,11 +584,14 @@ Skipped:           1
    audit": `node_add`/`node_remove`/`node_stack`/`node_geometry`/
    `pointer_action` are **done** (real emit sites, contract-tested except
    `pointer_action`, which is build-verified only — no headless
-   virtual-pointer input injection exists to drive it). Still open:
-   `report` (its own feature, not a one-line fix) and monitor hotplug
-   events (`docs/ipc.md` shows `monitor_connect`/`monitor_disconnect`
-   examples that aren't even valid `subscribe` words yet — needs its own
-   scope decision first, since adding them is an IPC spec addition).
+   virtual-pointer input injection exists to drive it). `report` turned
+   out to already exist (this file's earlier claim otherwise was a
+   research error) and is now **done** as a proper bspwm-shaped,
+   multi-monitor/multi-desktop line, contract-tested. Still open:
+   monitor hotplug events (`docs/ipc.md` shows `monitor_connect`/
+   `monitor_disconnect` examples that aren't even valid `subscribe` words
+   yet — needs its own scope decision first, since adding them is an IPC
+   spec addition).
 8. `prd-native-zoom.md` added 2026-07-26 — a draft PRD for a native
    compositor-side cursor-zoom/magnifier feature (replacing an external
    animate-`hyprctl`-in-a-loop tool's design with an internally-tweened

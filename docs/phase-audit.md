@@ -201,9 +201,12 @@ Exit evidence:
 
 Status: `partial` (parser/dispatcher are feature-complete against
 `docs/ipc.md` §5 for the 9 non-subscribe subjects; framing, `query -T`/
-`-M` JSON conformance, `wm --dump-state`/`--load-state`, `shalerc`, and the
-CI verb-coverage gate are all done; the full roadmap exit test is now
-covered except for the event-catalogue gap noted below).
+`-M` JSON conformance, `wm --dump-state`/`--load-state`, `shalerc`, the
+CI verb-coverage gate, and every event in the event catalogue having a
+real emit site are all done; kept at `partial` rather than `complete`
+because `pointer_action` and monitor hotplug are build-verified/manually
+verified only, not contract-tested — see the event-catalogue gap note
+below — and because of the still-open monitor-identity persistence gap).
 
 Implemented:
 - `ipc/server.c` framing: 1 MiB max request size enforced against the
@@ -263,14 +266,17 @@ Partial / remaining:
   `node_state ... floating on` when it falls back, so the behavior is at
   least no longer silent).
 - Event-catalogue gap (found 2026-07-26 while writing
-  `test/contract/waybar.sh`, partially fixed the same day): `subscribe`
+  `test/contract/waybar.sh`, largely fixed the same day): `subscribe`
   accepts, and `docs/ipc.md`'s event catalogue documents, `node_add`,
-  `node_remove`, `node_stack`, `node_geometry`, `pointer_action`, and
-  `report` as event types, but none of them had a real emit site — every
-  other listed event type only fired from explicit IPC commands in
+  `node_remove`, `node_stack`, `node_geometry`, and `pointer_action` as
+  event types, but none of them had a real emit site — every other
+  listed event type only fired from explicit IPC commands in
   `src/ipc/dispatch.c` (plus `node_state`'s extra BSP-overflow emit in
   `src/tree.c`), never from the compositor's own window-map/unmap
-  lifecycle.
+  lifecycle. (The initial write-up of this finding also claimed `report`
+  belonged on this list; that was a research error — a `grep` across
+  `src/*.c` that unintentionally excluded `src/ipc/*.c` — caught and
+  corrected the same day, see below.)
   - **Fixed:** `node_add`/`node_remove` now emit from the real tree
     insert/remove sites in `src/tree.c`
     (`shale_tree_insert_toplevel_on_desktop()`,
@@ -300,18 +306,47 @@ Partial / remaining:
     build-verified/code-reviewed only, not contract-tested — headless
     input injection would need a virtual-pointer protocol shale doesn't
     implement.
-  - **Still open:** `report` (the bspwm-style colon-separated status
-    line — its own feature, not a one-line fix) and monitor hotplug
-    eventing. `docs/ipc.md` also shows `monitor_connect`/
-    `monitor_disconnect` examples that aren't valid `subscribe`
-    event-type words at all — adding them is an IPC spec addition, not
-    an internal fix. Net effect: the roadmap's Phase 3 exit test item "a
-    ~40-line waybar module driven by `shalec subscribe` updates on focus
-    change" is satisfied, and a module can now also redraw on window
-    map/close, stacking-layer changes, geometry changes, and (build-
-    verified) drag begin/end; only a `report`-driven status line or
-    monitor-hotplug-driven redraws still require polling. See
-    `PROJECT_STATUS.md`'s Phase 3 gap audit for the same finding.
+  - **Fixed:** `report` (`shale_ipc_build_report()` in
+    `src/ipc/subscribe.c`) already had a real, working implementation
+    predating this session — auto-broadcast by `shale_ipc_emit()` after
+    every other event — it just only reported the focused monitor/
+    desktop rather than bspwm's real multi-monitor/multi-desktop line
+    shape, and never populated flag letters. Rewrote it to walk every
+    monitor and desktop (`M`/`m` + id, `o`/`f`/`u` per desktop,
+    upper-cased when not that monitor's current desktop), add
+    pseudo-tiled/fullscreen node-state letters, and populate the `:G`
+    flag letters (locked/sticky/private/marked). Widened `struct
+    shale_event.str_val` from 64 to 256 bytes since a multi-monitor line
+    no longer reliably fits in 64. Contract-tested (`test/contract/
+    node.sh`, `test/contract/wm.sh` — the latter's `wm -g` shape
+    assertion had itself been written against the incomplete pre-fix
+    format and needed updating).
+  - **Fixed:** monitor hotplug (`monitor_connect`/`monitor_disconnect`).
+    `docs/ipc.md`'s event catalogue already spec'd concrete wire formats
+    for both, so this turned out to be the same "documented but
+    unemitted" gap as everything else here, not a fresh spec addition.
+    Added the enum values, `is_event_type_word()` entries, terse/JSON
+    builders, and emit sites in `src/output.c`'s `server_new_output()`/
+    `output_destroy()` (monitor id + a `MAKE:MODEL:SERIAL` identity
+    string, matching `query -M --json`'s identity fallback). Wiring this
+    up exposed a second instance of the same bug class as the
+    `test_tree.c` fix above, this time in production:
+    `SHALE_HEADLESS_EXTRA_OUTPUTS` adds outputs (now emitting
+    `monitor_connect`) in `main()` before `shale_ipc_init()` runs, so
+    `shale_ipc_emit()` segfaulted on startup; fixed by moving
+    `wl_list_init(&server.ipc.connections)` into `main()` itself, ahead
+    of the rest of IPC socket setup. Not contract-tested: no mechanism
+    exists to add/remove a headless output after boot, only at startup,
+    so this is manually verified only (a two-output headless boot no
+    longer segfaults; `query -M --json` reports both).
+  - Net effect: the roadmap's Phase 3 exit test item "a ~40-line waybar
+    module driven by `shalec subscribe` updates on focus change" is
+    satisfied, and a module can now also redraw on window map/close,
+    stacking-layer changes, geometry changes, (build-verified) drag
+    begin/end, and monitor hotplug, and can drive a full bspwm-style
+    status line from `report`. Every event type in `docs/ipc.md`'s
+    catalogue now has a real emit site. See `PROJECT_STATUS.md`'s Phase 3
+    gap audit for the same finding.
 - No monitor-identity persistence subsystem: `query -M --json`'s
   `identity` object is a live read of `wlr_output`, not backed by a
   saved/restorable profile store (`docs/ipc.md` §11).

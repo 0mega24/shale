@@ -320,6 +320,8 @@ struct shale_rule_store {
 };
 
 enum shale_event_type {
+	EVENT_MONITOR_CONNECT,
+	EVENT_MONITOR_DISCONNECT,
 	EVENT_MONITOR_FOCUS,
 	EVENT_DESKTOP_FOCUS,
 	EVENT_DESKTOP_LAYOUT,
@@ -351,7 +353,7 @@ struct shale_event {
 	double ratio;
 	struct wlr_box geometry;
 	bool bool_val;
-	char str_val[64];
+	char str_val[256]; /* report needs room for every monitor/desktop; other event types stay short */
 };
 
 struct shale_ipc_connection {

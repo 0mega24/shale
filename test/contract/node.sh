@@ -137,6 +137,17 @@ if [ -x "${HEADLESS_CLIENT_BIN:-}" ]; then
 		*) ;;
 	esac
 
+	# report (docs/ipc.md's bspwm-style status line): the focused node's
+	# state/flag segments should reflect 'node -g marked=on' on a tiled
+	# node -- "TT" (tiled) then "G" with an "M" (marked) letter.
+	"$SHALEC_BIN" node -g marked=on || fail "node -g marked=on (report check) failed"
+	out=$("$SHALEC_BIN" wm -g)
+	case "$out" in
+		*":TT:G"*"M"*) ;;
+		*) fail "wm -g after 'node -g marked=on' expected ':TT:G...M...', got '$out'" ;;
+	esac
+	"$SHALEC_BIN" node -g marked=off || fail "node -g marked=off (report restore) failed"
+
 	>"$SUB_OUT"
 	"$SHALEC_BIN" subscribe node_stack --json >"$SUB_OUT" 2>&1 &
 	SUB_PID=$!

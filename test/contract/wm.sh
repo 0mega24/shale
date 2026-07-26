@@ -2,8 +2,8 @@
 
 out=$("$SHALEC_BIN" wm -g)
 case "$out" in
-	M*) ;;
-	*) fail "wm -g expected a report-shaped string, got '$out'" ;;
+	WM*) ;;
+	*) fail "wm -g expected a report-shaped string starting with 'WM' (docs/ipc.md's bspwm-style report grammar), got '$out'" ;;
 esac
 
 EXPECT_FAIL_CONTAINS="could not open"

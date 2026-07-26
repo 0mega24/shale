@@ -9,6 +9,26 @@
 
 #include "shale.h"
 
+/* Matches ipc_json_monitors()'s (src/ipc/query.c) identity fallback so
+ * monitor_connect/monitor_disconnect report the same "MAKE:MODEL:SERIAL"
+ * shape as query -M --json's identity object (docs/ipc.md §11). */
+static void build_monitor_identity(struct wlr_output *wlr_output, char *out, size_t outlen) {
+	const char *connector = wlr_output->name != NULL ? wlr_output->name : "";
+	const char *make = wlr_output->make != NULL ? wlr_output->make : "unknown";
+	const char *model = wlr_output->model != NULL ? wlr_output->model : "unknown";
+	const char *serial = wlr_output->serial != NULL ? wlr_output->serial : connector;
+	snprintf(out, outlen, "%s:%s:%s", make, model, serial);
+}
+
+static void emit_monitor_hotplug(struct shale_server *server, enum shale_event_type type,
+		uint32_t monitor_id, struct wlr_output *wlr_output) {
+	struct shale_event e = {0};
+	e.type = type;
+	e.monitor_id = monitor_id;
+	build_monitor_identity(wlr_output, e.str_val, sizeof(e.str_val));
+	shale_ipc_emit(server, &e);
+}
+
 void shale_output_update_monitor_rect(struct shale_server *server, struct shale_output *output) {
 	if (output == NULL || output->monitor == NULL) {
 		return;
@@ -50,6 +70,9 @@ static void output_destroy(struct wl_listener *listener, void *data) {
 	(void)data;
 
 	if (output->monitor != NULL && output->monitor->output == output) {
+		uint32_t monitor_id = output->monitor->id;
+		emit_monitor_hotplug(output->server, EVENT_MONITOR_DISCONNECT, monitor_id,
+			output->wlr_output);
 		shale_monitor_unbind_output(output->server, output->monitor);
 		output->monitor = NULL;
 	}
@@ -108,6 +131,9 @@ static void server_new_output(struct wl_listener *listener, void *data) {
 	shale_monitor_bind_output(server, output, wlr_output->name, rect);
 	shale_layer_configure_all(server);
 	shale_tree_relayout_monitor(server, output->monitor);
+	if (output->monitor != NULL) {
+		emit_monitor_hotplug(server, EVENT_MONITOR_CONNECT, output->monitor->id, wlr_output);
+	}
 }
 
 void shale_output_init(struct shale_server *server) {

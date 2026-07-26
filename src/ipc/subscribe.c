@@ -1,3 +1,5 @@
+#include <ctype.h>
+#include <stdarg.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -5,8 +7,48 @@
 
 #include "ipc.h"
 
+struct strbuf {
+	char *data;
+	size_t len;
+	size_t cap;
+};
+
+static void sb_init(struct strbuf *sb) {
+	sb->cap = 256;
+	sb->data = malloc(sb->cap);
+	sb->data[0] = '\0';
+	sb->len = 0;
+}
+
+static void sb_ensure(struct strbuf *sb, size_t extra) {
+	if (sb->len + extra + 1 > sb->cap) {
+		while (sb->len + extra + 1 > sb->cap) {
+			sb->cap *= 2;
+		}
+		sb->data = realloc(sb->data, sb->cap);
+	}
+}
+
+static void sb_append(struct strbuf *sb, const char *s) {
+	size_t l = strlen(s);
+	sb_ensure(sb, l);
+	memcpy(sb->data + sb->len, s, l + 1);
+	sb->len += l;
+}
+
+static void sb_appendf(struct strbuf *sb, const char *fmt, ...) {
+	char buf[512];
+	va_list ap;
+	va_start(ap, fmt);
+	vsnprintf(buf, sizeof(buf), fmt, ap);
+	va_end(ap);
+	sb_append(sb, buf);
+}
+
 const char *ipc_event_type_name(enum shale_event_type type) {
 	switch (type) {
+	case EVENT_MONITOR_CONNECT: return "monitor_connect";
+	case EVENT_MONITOR_DISCONNECT: return "monitor_disconnect";
 	case EVENT_MONITOR_FOCUS: return "monitor_focus";
 	case EVENT_DESKTOP_FOCUS: return "desktop_focus";
 	case EVENT_DESKTOP_LAYOUT: return "desktop_layout";
@@ -29,6 +71,12 @@ const char *ipc_event_type_name(enum shale_event_type type) {
 
 static void build_terse(const struct shale_event *e, char *out, size_t outlen) {
 	switch (e->type) {
+	case EVENT_MONITOR_CONNECT:
+		snprintf(out, outlen, "monitor_connect 0x%x %s", e->monitor_id, e->str_val);
+		break;
+	case EVENT_MONITOR_DISCONNECT:
+		snprintf(out, outlen, "monitor_disconnect 0x%x %s", e->monitor_id, e->str_val);
+		break;
 	case EVENT_MONITOR_FOCUS:
 		snprintf(out, outlen, "monitor_focus 0x%x", e->monitor_id);
 		break;
@@ -96,18 +144,92 @@ static void build_terse(const struct shale_event *e, char *out, size_t outlen) {
 	}
 }
 
+struct desktop_status_ctx {
+	bool occupied;
+	bool urgent;
+};
+
+static void desktop_status_leaf(struct shale_node *n, void *data) {
+	struct desktop_status_ctx *ctx = data;
+	if (n->client == NULL) {
+		return;
+	}
+	ctx->occupied = true;
+	if (n->flags & NODE_FLAG_URGENT) {
+		ctx->urgent = true;
+	}
+}
+
+static char desktop_letter(struct shale_desktop *d, bool is_current) {
+	struct desktop_status_ctx ctx = {0};
+	shale_tree_for_each_leaf(d->root, desktop_status_leaf, &ctx);
+	char letter;
+	if (ctx.urgent) {
+		letter = 'u';
+	} else if (ctx.occupied) {
+		letter = 'o';
+	} else {
+		letter = 'f';
+	}
+	return is_current ? letter : (char)toupper((unsigned char)letter);
+}
+
+static char node_state_letter(enum shale_node_state state) {
+	switch (state) {
+	case NODE_TILED: return 'T';
+	case NODE_PSEUDO_TILED: return 'P';
+	case NODE_FLOATING: return 'F';
+	case NODE_FULLSCREEN: return '=';
+	}
+	return 'T';
+}
+
+/*
+ * Mirrors real bspwm's `bspc subscribe report` line so an existing
+ * bspwm-driven polybar/waybar module can parse `shalec subscribe report`
+ * unmodified (docs/ipc.md): W, then per monitor `M`/`m` + name followed by
+ * that monitor's desktops as one status letter + name each (lower = that
+ * monitor's current desktop, upper = not), then `:L<T|M>` for the focused
+ * desktop's layout, then `:T<letter>` + `:G<flags>` for the focused node
+ * (both omitted if nothing is focused, matching bspwm's own omission when
+ * a desktop is empty).
+ */
 char *shale_ipc_build_report(struct shale_server *server) {
-	char *buf = malloc(256);
-	struct shale_monitor *m = shale_focused_monitor(server);
-	struct shale_desktop *d = shale_focused_desktop(server);
-	const char *desktop_marker = d->root != NULL ? "O" : "F";
-	const char *layout_letter = d->layout == DESKTOP_MONOCLE ? "M" : "T";
-	snprintf(buf, 256, "M%x:%s%s:L%s:T%s:G",
-		m->id,
-		desktop_marker, d->name[0] != '\0' ? d->name : "0",
-		layout_letter,
-		d->root != NULL ? "T" : "F");
-	return buf;
+	struct strbuf sb;
+	sb_init(&sb);
+	sb_append(&sb, "W");
+
+	struct shale_monitor *focused_m = shale_focused_monitor(server);
+	for (struct shale_monitor *m = server->mon_head; m != NULL; m = m->next) {
+		sb_appendf(&sb, "%s%x", m == focused_m ? "M" : "m", m->id);
+		for (struct shale_desktop *d = m->desk_head; d != NULL; d = d->next) {
+			sb_appendf(&sb, "%c%s", desktop_letter(d, d == m->desk),
+				d->name[0] != '\0' ? d->name : "0");
+		}
+	}
+
+	struct shale_desktop *fd = shale_focused_desktop(server);
+	if (fd != NULL) {
+		sb_appendf(&sb, ":L%s", fd->layout == DESKTOP_MONOCLE ? "M" : "T");
+	}
+
+	struct shale_toplevel *ft = server->focused_toplevel;
+	if (ft != NULL && ft->node != NULL) {
+		sb_appendf(&sb, ":T%c:G", node_state_letter(ft->node->state));
+		static const struct { unsigned int bit; char letter; } flag_letters[] = {
+			{NODE_FLAG_LOCKED, 'L'},
+			{NODE_FLAG_STICKY, 'S'},
+			{NODE_FLAG_PRIVATE, 'P'},
+			{NODE_FLAG_MARKED, 'M'},
+		};
+		for (size_t i = 0; i < sizeof(flag_letters) / sizeof(flag_letters[0]); i++) {
+			if (ft->node->flags & flag_letters[i].bit) {
+				sb_appendf(&sb, "%c", flag_letters[i].letter);
+			}
+		}
+	}
+
+	return sb.data;
 }
 
 static bool filter_matches(struct shale_ipc_connection *conn, enum shale_event_type type) {

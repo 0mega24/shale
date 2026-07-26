@@ -93,6 +93,15 @@ int main(int argc, char *argv[]) {
 	struct shale_server server = {0};
 	server.restart_argv = argv;
 	wl_list_init(&server.children);
+	/*
+	 * shale_ipc_init() re-does this, but monitor/output hotplug can emit
+	 * IPC events (shale_ipc_emit() walks server.ipc.connections) before
+	 * shale_ipc_init() runs -- e.g. SHALE_HEADLESS_EXTRA_OUTPUTS adding
+	 * extra outputs below, well before the IPC socket is up. Initialize
+	 * the list this early so that's never a use of an uninitialized
+	 * wl_list.
+	 */
+	wl_list_init(&server.ipc.connections);
 
 	server.wl_display = wl_display_create();
 	wl_event_loop_add_signal(wl_display_get_event_loop(server.wl_display),

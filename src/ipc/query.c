@@ -256,6 +256,11 @@ char *ipc_json_event(const struct shale_event *e) {
 	json_escape_append(&sb, ipc_event_type_name(e->type));
 
 	switch (e->type) {
+	case EVENT_MONITOR_CONNECT:
+	case EVENT_MONITOR_DISCONNECT:
+		sb_appendf(&sb, ",\"monitor\":\"0x%x\",\"identity\":", e->monitor_id);
+		json_escape_append(&sb, e->str_val);
+		break;
 	case EVENT_MONITOR_FOCUS:
 		sb_appendf(&sb, ",\"monitor\":\"0x%x\"", e->monitor_id);
 		break;
