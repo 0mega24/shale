@@ -6,14 +6,66 @@ case "$out" in
 	*) fail "wm -g expected a report-shaped string, got '$out'" ;;
 esac
 
-EXPECT_FAIL_CONTAINS="load-state is not yet implemented"
-expect_fail "wm --load-state" "$SHALEC_BIN" wm --load-state "$XDG_RUNTIME_DIR/state.json"
+EXPECT_FAIL_CONTAINS="could not open"
+expect_fail "wm --load-state on a missing file" "$SHALEC_BIN" wm --load-state "$XDG_RUNTIME_DIR/nonexistent-state.json"
 
 out=$("$SHALEC_BIN" wm -d)
 case "$out" in
-	*'"tree"'*) ;;
-	*) fail "wm -d expected a JSON object with a 'tree' key, got '$out'" ;;
+	*'"version":2'*'"type":"state"'*'"tree"'*'"config"'*'"rules"'*'"bindings"'*'"monitors"'*) ;;
+	*) fail "wm -d expected a full state JSON object, got '$out'" ;;
 esac
+
+# Round trip: mutate config/rules/bindings/desktop ring, dump, mutate again,
+# then load the first dump back and confirm it actually took. Capture the
+# live desktop ring first (desktop.sh, which runs before this fragment,
+# renames the sole default desktop to "phase3") so it can be restored
+# exactly, since monitor.sh right after this fragment depends on it.
+orig_desktop_ring=$("$SHALEC_BIN" query -D)
+orig_border_width=$("$SHALEC_BIN" config border_width)
+"$SHALEC_BIN" config border_width 19 || fail "config border_width 19 (pre dump-state) failed"
+"$SHALEC_BIN" rule -a StateProbe state=floating || fail "rule -a StateProbe (pre dump-state) failed"
+"$SHALEC_BIN" wm --bind "super+y" -- sh -c 'echo state-probe' \
+	|| fail "wm --bind super+y (pre dump-state) failed"
+"$SHALEC_BIN" monitor -d state-a state-b || fail "monitor -d state-a state-b (pre dump-state) failed"
+
+STATE_FILE="$XDG_RUNTIME_DIR/state.json"
+"$SHALEC_BIN" wm -d > "$STATE_FILE" || fail "wm -d redirected to file failed"
+
+"$SHALEC_BIN" config border_width 3 || fail "config border_width 3 (post dump-state) failed"
+"$SHALEC_BIN" rule -r all || fail "rule -r all (post dump-state) failed"
+"$SHALEC_BIN" wm --unbind "super+y" || fail "wm --unbind super+y (post dump-state) failed"
+"$SHALEC_BIN" monitor -d only-c || fail "monitor -d only-c (post dump-state) failed"
+
+"$SHALEC_BIN" wm --load-state "$STATE_FILE" || fail "wm --load-state $STATE_FILE failed"
+
+out=$("$SHALEC_BIN" config border_width)
+[ "$out" = "19" ] || fail "wm --load-state expected border_width 19, got '$out'"
+out=$("$SHALEC_BIN" rule -l)
+case "$out" in
+	*StateProbe*) ;;
+	*) fail "wm --load-state expected rule StateProbe restored, got '$out'" ;;
+esac
+out=$("$SHALEC_BIN" wm --binds)
+case "$out" in
+	*"super+y -- sh -c echo state-probe"*) ;;
+	*) fail "wm --load-state expected super+y binding restored, got '$out'" ;;
+esac
+out=$("$SHALEC_BIN" query -D)
+[ "$out" = "state-a
+state-b" ] || fail "wm --load-state expected desktop ring state-a/state-b restored, got '$out'"
+
+# Clean up the probe state so later fragments see what they expect.
+"$SHALEC_BIN" config border_width "$orig_border_width" \
+	|| fail "config border_width restore (post load-state) failed"
+"$SHALEC_BIN" rule -r all || fail "rule -r all (post load-state) failed"
+"$SHALEC_BIN" wm --unbind "super+y" || fail "wm --unbind super+y (post load-state) failed"
+"$SHALEC_BIN" monitor -d $orig_desktop_ring \
+	|| fail "monitor -d (desktop ring restore, post load-state) failed"
+
+EXPECT_FAIL_CONTAINS="not a shale state dump"
+BAD_STATE_FILE="$XDG_RUNTIME_DIR/bad-state.json"
+printf '{"version":2,"type":"tree","root":null}' > "$BAD_STATE_FILE"
+expect_fail "wm --load-state on a non-state JSON file" "$SHALEC_BIN" wm --load-state "$BAD_STATE_FILE"
 
 out=$("$SHALEC_BIN" wm --binds)
 case "$out" in

@@ -150,7 +150,52 @@ static void append_node(struct strbuf *sb, struct shale_server *server, struct s
 char *ipc_json_tree(struct shale_server *server, struct shale_node *root) {
 	struct strbuf sb;
 	sb_init(&sb);
+	sb_append(&sb, "{\"version\":2,\"type\":\"tree\",\"root\":");
 	append_node(&sb, server, root);
+	sb_append(&sb, "}");
+	return sb.data;
+}
+
+char *ipc_json_monitors(struct shale_server *server, struct shale_monitor *scope_m,
+		struct shale_desktop *scope_d) {
+	if (scope_d != NULL) {
+		scope_m = scope_d->monitor;
+	}
+	struct strbuf sb;
+	sb_init(&sb);
+	sb_append(&sb, "[");
+	bool first = true;
+	for (struct shale_monitor *m = server->mon_head; m != NULL; m = m->next) {
+		if (scope_m != NULL && m != scope_m) {
+			continue;
+		}
+		if (!first) {
+			sb_append(&sb, ",");
+		}
+		first = false;
+		const char *connector = m->output != NULL && m->output->wlr_output != NULL &&
+			m->output->wlr_output->name != NULL ? m->output->wlr_output->name : "";
+		const char *make = m->output != NULL && m->output->wlr_output != NULL &&
+			m->output->wlr_output->make != NULL ? m->output->wlr_output->make : "unknown";
+		const char *model = m->output != NULL && m->output->wlr_output != NULL &&
+			m->output->wlr_output->model != NULL ? m->output->wlr_output->model : "unknown";
+		const char *serial = m->output != NULL && m->output->wlr_output != NULL &&
+			m->output->wlr_output->serial != NULL ? m->output->wlr_output->serial : connector;
+		sb_appendf(&sb, "{\"version\":2,\"type\":\"monitor\",\"id\":\"0x%x\",\"name\":",
+			m->id);
+		json_escape_append(&sb, m->name[0] != '\0' ? m->name : connector);
+		sb_append(&sb, ",\"connector\":");
+		json_escape_append(&sb, connector);
+		sb_append(&sb, ",\"identity\":{\"make\":");
+		json_escape_append(&sb, make);
+		sb_append(&sb, ",\"model\":");
+		json_escape_append(&sb, model);
+		sb_append(&sb, ",\"serial\":");
+		json_escape_append(&sb, serial);
+		sb_appendf(&sb, "},\"rectangle\":{\"x\":%d,\"y\":%d,\"width\":%d,\"height\":%d}}",
+			m->rectangle.x, m->rectangle.y, m->rectangle.width, m->rectangle.height);
+	}
+	sb_append(&sb, "]");
 	return sb.data;
 }
 

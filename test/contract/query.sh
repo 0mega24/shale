@@ -1,13 +1,21 @@
 # query subject: read-only introspection with no windows mapped yet.
 
 out=$("$SHALEC_BIN" query -T)
-[ "$out" = "null" ] || fail "query -T with no windows expected 'null', got '$out'"
+[ "$out" = '{"version":2,"type":"tree","root":null}' ] ||
+	fail "query -T with no windows expected empty-tree wrapper, got '$out'"
 
 out=$("$SHALEC_BIN" query -D)
 [ "$out" = "Desktop" ] || fail "query -D expected default desktop 'Desktop', got '$out'"
 
 out=$("$SHALEC_BIN" query -M)
 [ "$out" = "Monitor" ] || fail "query -M expected default monitor 'Monitor', got '$out'"
+
+out=$("$SHALEC_BIN" query -M --json)
+case "$out" in
+	*'"version":2'*'"type":"monitor"'*'"name":"Monitor"'*'"identity":{"make":'*'"model":'*'"serial":'*'"rectangle":{'*)
+		;;
+	*) fail "query -M --json expected identity-bearing monitor array, got '$out'" ;;
+esac
 
 out=$("$SHALEC_BIN" query -H)
 case "$out" in

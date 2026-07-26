@@ -38,6 +38,9 @@ jobs:
       - name: Unit and parser tests
         run: meson test -C build shale:parser shale:selector shale:tree shale:bindings --print-errorlogs
 
+      - name: IPC verb-coverage gate
+        run: bash scripts/check-ipc-verb-coverage.sh docs/ipc.md src/ipc/parse.c
+
       - name: shale-hkd tests
         run: meson test -C build --suite shale-hkd --print-errorlogs
 

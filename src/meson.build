@@ -25,6 +25,8 @@ shale_lib_sources = files(
   'ipc/subscribe.c',
   'ipc/dispatch.c',
   'ipc/server.c',
+  'ipc/json_parse.c',
+  'ipc/state.c',
   'keybind.c',
 ) + [xdg_shell_protocol_h]
 

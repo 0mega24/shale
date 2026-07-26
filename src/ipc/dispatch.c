@@ -797,6 +797,9 @@ static struct ipc_response exec_query(struct shale_server *server,
 		return resp_ok(list_desktops(server, scope_m, scope_d));
 	}
 	if (cmd->monitors) {
+		if (cmd->json) {
+			return resp_ok(ipc_json_monitors(server, scope_m, scope_d));
+		}
 		return resp_ok(list_monitors(server, scope_m, scope_d));
 	}
 	if (cmd->history) {
@@ -1004,16 +1007,15 @@ static void restart_hard_idle(void *data) {
 static struct ipc_response exec_wm(struct shale_server *server,
 		const struct ipc_wm_command *cmd) {
 	switch (cmd->verb) {
-	case WM_DUMP_STATE: {
-		char *tree_json = ipc_json_tree(server, shale_focused_desktop(server)->root);
-		size_t len = strlen(tree_json) + 32;
-		char *out = malloc(len);
-		snprintf(out, len, "{\"tree\":%s}", tree_json);
-		free(tree_json);
-		return resp_ok(out);
+	case WM_DUMP_STATE:
+		return resp_ok(shale_wm_dump_state(server));
+	case WM_LOAD_STATE: {
+		char load_err[256];
+		if (!shale_wm_load_state(server, cmd->arg, load_err, sizeof(load_err))) {
+			return resp_err("%s", load_err);
+		}
+		return resp_ok(NULL);
 	}
-	case WM_LOAD_STATE:
-		return resp_err("wm --load-state is not yet implemented");
 	case WM_RESTART:
 		/* the compositor is the display server, so this resets policy state instead of re-exec'ing */
 		shale_config_reset(server);

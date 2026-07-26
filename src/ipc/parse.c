@@ -558,6 +558,8 @@ static bool parse_query(int argc, char **argv, struct ipc_query_command *out,
 			out->names = true;
 		} else if (strcmp(a, "--effects") == 0) {
 			out->effects = true;
+		} else if (strcmp(a, "--json") == 0) {
+			out->json = true;
 		} else if (strcmp(a, "-m") == 0) {
 			i++;
 			if (i >= argc) { snprintf(err, errlen, "-m requires a monitor selector"); return false; }

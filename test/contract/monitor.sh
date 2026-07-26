@@ -8,7 +8,8 @@ web
 chat" ] || fail "query -D after monitor -a expected phase3/web/chat, got '$out'"
 "$SHALEC_BIN" desktop -f web || fail "desktop -f web after monitor -a failed"
 out=$("$SHALEC_BIN" query -T)
-[ "$out" = "null" ] || fail "query -T on empty focused desktop web expected null, got '$out'"
+[ "$out" = '{"version":2,"type":"tree","root":null}' ] ||
+	fail "query -T on empty focused desktop web expected empty-tree wrapper, got '$out'"
 "$SHALEC_BIN" desktop -r || fail "desktop -r on empty focused desktop web failed"
 out=$("$SHALEC_BIN" query -D)
 [ "$out" = "phase3
@@ -58,7 +59,8 @@ out=$("$SHALEC_BIN" query -D)
 workspace_1_tree=$("$SHALEC_BIN" query -T)
 "$SHALEC_BIN" workspace -f 2 || fail "workspace -f 2 failed"
 out=$("$SHALEC_BIN" query -T)
-[ "$out" = "null" ] || fail "workspace 2 should have an independent empty tree, got '$out'"
+[ "$out" = '{"version":2,"type":"tree","root":null}' ] ||
+	fail "workspace 2 should have an independent empty tree, got '$out'"
 "$SHALEC_BIN" workspace -f 1 || fail "workspace -f 1 failed"
 out=$("$SHALEC_BIN" query -T)
 [ "$out" = "$workspace_1_tree" ] \

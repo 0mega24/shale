@@ -174,6 +174,7 @@ struct ipc_monitor_command {
 
 struct ipc_query_command {
 	bool nodes, desktops, monitors, tree, history, stack, names, effects;
+	bool json;
 	bool has_m_sel, has_d_sel, has_n_sel;
 	struct ipc_selector m_sel, d_sel, n_sel;
 };
@@ -298,6 +299,12 @@ struct ipc_response ipc_exec(struct shale_server *server, const struct ipc_comma
 char *ipc_json_tree(struct shale_server *server, struct shale_node *root);
 char *ipc_json_history(struct shale_server *server);
 char *ipc_json_stack(struct shale_server *server);
+char *ipc_json_monitors(struct shale_server *server, struct shale_monitor *scope_m,
+	struct shale_desktop *scope_d);
+
+/* ipc/state.c */
+char *shale_wm_dump_state(struct shale_server *server);
+bool shale_wm_load_state(struct shale_server *server, const char *path, char *err, size_t errlen);
 char *ipc_json_event(const struct shale_event *event);
 
 #endif /* SHALE_IPC_H */

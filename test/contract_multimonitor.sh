@@ -54,11 +54,11 @@ expect_fail "desktop -m prev should not empty a monitor" "$SHALEC_BIN" desktop -
 "$SHALEC_BIN" desktop -f move || fail "desktop -f move failed"
 "$SHALEC_BIN" desktop -m next || fail "desktop -m next failed"
 out=$("$SHALEC_BIN" query -T)
-[ "$out" = "null" ] || fail "query -T on source monitor after moving focused empty desktop expected null, got '$out'"
+[ "$out" = '{"version":2,"type":"tree","root":null}' ] || fail "query -T on source monitor after moving focused empty desktop expected empty-tree wrapper, got '$out'"
 "$SHALEC_BIN" monitor -f next || fail "monitor -f next after desktop -m failed"
 "$SHALEC_BIN" desktop -f move || fail "desktop -f moved desktop on destination monitor failed"
 out=$("$SHALEC_BIN" query -T)
-[ "$out" = "null" ] || fail "query -T on moved empty desktop expected null, got '$out'"
+[ "$out" = '{"version":2,"type":"tree","root":null}' ] || fail "query -T on moved empty desktop expected empty-tree wrapper, got '$out'"
 "$SHALEC_BIN" desktop -m prev || fail "desktop -m prev (move back) failed"
 "$SHALEC_BIN" monitor -f prev || fail "monitor -f prev after desktop move-back failed"
 "$SHALEC_BIN" desktop -f left || fail "desktop -f left before node tests failed"

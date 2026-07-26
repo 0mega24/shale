@@ -195,13 +195,14 @@ consume them in tree order before normal insertion splits another window.
 |---|---|---|
 | `-N`, `--nodes` | | list matching node IDs, one per line |
 | `-D`, `--desktops` | | list matching desktop names, one per line |
-| `-M`, `--monitors` | | list matching monitor names, one per line |
+| `-M`, `--monitors` | | list matching monitor names, one per line (bspwm-compatible terse form) |
 | `-T`, `--tree` | | dump the selected subtree as JSON |
 | `-H`, `--history` | | dump focus history as JSON |
 | `-S`, `--stack` | | dump stacking order as JSON |
 | `-m`, `-d`, `-n` | `SEL` | scope the query to a monitor/desktop/node selector |
 | `--names` | | print names instead of IDs where applicable |
 | `--effects` | | dump scenefx-backed effect state as JSON (shale extension) |
+| `--json` | | with `-M`, emit the identity-bearing monitor object array from §6 instead of the terse name list; no effect on `-N`/`-D` (still terse) or `-T`/`-H`/`-S`/`--effects` (already JSON) |
 
 > **Deliberate bspc divergence:** `-T`/`--tree` with no `-n` selector dumps
 > only the tiled BSP tree. Floating nodes are detached from that tree
@@ -284,6 +285,53 @@ setters (§10); they are not shale's own render passes.
 > store, bind table) without touching the tree, scene graph, or any client
 > connection. `-R` is the literal "drop everything" restart.
 
+**`-d`/`--dump-state` schema:**
+
+```json
+{
+  "version": 2,
+  "type": "state",
+  "tree": { "version": 2, "type": "tree", "root": null },
+  "config": {
+    "global": {"border_width": "2", "window_gap": "0", "...": "..."},
+    "monitors": {"<monitor-name>": {"<key>": "<value>", "..."}, "...": {}},
+    "desktops": {"<monitor-name>/<desktop-name>": {"<key>": "<value>"}, "...": {}}
+  },
+  "rules": [{"pattern": "firefox", "options": "state=floating"}],
+  "bindings": [{"combo": "super+j", "command": ["shalec", "easymotion"]}],
+  "monitors": [{"name": "desk-left", "desktops": ["1", "2", "3"]}]
+}
+```
+
+`tree` is the same object `query -T` would return for the focused
+desktop, included for introspection/diffing only — **`--load-state`
+ignores it.** A `shale_node` wraps a live client connection (an actual
+mapped Wayland surface); there is no JSON representation of "the process
+that owns this window," so a dumped tree cannot be reconstructed the way
+a desktop name or a config value can. This mirrors `-r`'s existing
+scope: config store, rule store, and bind table are resettable in place;
+the tree, scene graph, and client connections are not.
+
+`config.monitors`/`config.desktops` key scoped config by the monitor's
+and desktop's *name* rather than shale's internal runtime id (which is
+reassigned on every restart), so a value set with `config -m <SEL> ...`
+round-trips onto whichever currently-connected monitor has that name.
+
+**`-l`/`--load-state FILE` semantics:** reads and validates the whole
+file before changing anything (a malformed dump is rejected with no
+effect on the running state). On success it resets the config/rule/bind
+stores exactly like `-r`, then applies, in order: `config.global`,
+`config.monitors`/`config.desktops` (skipping any monitor/desktop not
+currently connected/present by name — it does not create monitors),
+`rules`, the default bindings (`-r`'s baseline) overridden/extended by
+`bindings`, and finally each `monitors[].desktops` entry through the
+same by-name desktop-ring machinery as `monitor -d` (creates missing
+desktops, renames existing ones, drops trailing empty ones — skipped
+entirely for a monitor not currently connected). `tree` is not applied.
+Fails with a one-line error (file unreadable, invalid JSON, wrong
+`"type"`, unsupported `"version"`) rather than partially applying a bad
+dump.
+
 ### `scratchpad` — shale-only extension
 
 ```
@@ -335,28 +383,40 @@ Every JSON payload's root object carries `version` (protocol version, see
 client must ignore fields it doesn't recognize rather than fail. Removing
 or repurposing a field is a breaking change and bumps §3's version.
 
-### `query -T` node object (excerpt)
+### `query -T` response (excerpt)
+
+The root object's own `type` is always the literal string `"tree"` (per
+the root-wrapper rule above); a node's leaf-vs-container discriminator is
+a distinct field, so the node itself is nested under `root` rather than
+merged into the wrapper — that avoids two different things both wanting
+the key `type` on the same object. An empty tree (no windows on the
+scoped desktop) is `{"version": 2, "type": "tree", "root": null}`.
 
 ```json
 {
   "version": 2,
   "type": "tree",
-  "id": "0x1c",
-  "client": "0x7f2a1c",
-  "split_type": "horizontal",
-  "split_ratio": 0.52,
-  "state": "tiled",
-  "flags": {"hidden": false, "sticky": false, "urgent": false},
-  "layer": "normal",
-  "rectangle": {"x": 0, "y": 0, "width": 960, "height": 1080},
-  "effects": {
-    "opacity": 1.0,
-    "corner": 8,
-    "blur": true,
-    "animation": {"window_open": 140, "window_close": 90, "move": 0, "resize": 0, "workspace": 0, "profile": "default"}
+  "root": {
+    "id": "0x1c",
+    "type": "leaf",
+    "client": {"app_id": "foot", "title": "foot"},
+    "state": "tiled",
+    "flags": ["urgent"],
+    "layer": "normal",
+    "rectangle": {"x": 0, "y": 0, "width": 960, "height": 1080},
+    "effects": {
+      "opacity": 1.0,
+      "corner": 8,
+      "blur": true,
+      "animation": {"window_open": 140, "window_close": 90, "move": 0, "resize": 0, "workspace": 0, "profile": "default"}
+    }
   }
 }
 ```
+
+A container node instead has `"type": "container"`, `"split_type"`,
+`"split_ratio"`, `"first_child"`, and `"second_child"` (each a nested node
+object or `null`) in place of `"client"`.
 
 `animation.profile` is the resolved profile name (rule `animation=` override, else the
 `animation.profile` config value) — see §12 for how it combines with the legacy
@@ -388,7 +448,10 @@ instrumentation of a pipeline shale no longer owns. If per-effect
 introspection deeper than this is needed later, it's a scenefx feature
 request (see `SCOPE.md`), not a reason to reintroduce shale-side counters.
 
-### `query -M` monitor object (excerpt, v2 adds `identity`)
+### `query -M --json` monitor object (excerpt, v2 adds `identity`)
+
+Plain `query -M` (no `--json`) stays terse: monitor names, one per line,
+bspwm-compatible. `--json` returns a JSON array of these objects instead.
 
 ```json
 {
@@ -541,8 +604,8 @@ the connected display's EDID). This identity is exposed:
 - As a selector form, `<MAKE>:<MODEL>:<SERIAL>` (§4), usable anywhere a
   monitor selector is accepted, including targeting a monitor **before**
   it's physically connected.
-- In `query -M` output, alongside the connector name and the logical
-  (possibly user-renamed) name.
+- In `query -M --json` output, alongside the connector name and the
+  logical (possibly user-renamed) name.
 - In `monitor_connect`/`monitor_disconnect` events (new event names,
   emitted in addition to the existing hot-plug graph transition — see
   §6's event catalogue), so external tools (wallpaper spawners, status

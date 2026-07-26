@@ -1,0 +1,98 @@
+#!/bin/sh
+# shalerc.example — install as ~/.config/shale/shalerc (chmod +x) and run it
+# once at session startup (Phase 3 has no autostart mechanism yet — Stage 4b
+# adds one; until then, invoke this from a greetd/systemd/dinit session unit
+# or by hand after shale starts).
+#
+# This is a thin sequence of `shalec` calls, nothing else — no parser, no
+# control flow beyond what a shell script gives for free. Everything here
+# is the bspwm-shaped default surface documented in docs/ipc.md; adjust
+# freely, it's a starting point, not policy shale enforces.
+#
+# shale ships exactly one compiled-in default binding, super+j -- shalec
+# easymotion (src/keybind.c), which `wm -r` always restores regardless of
+# what shalerc adds. shalerc does not rebind super+j so that default stays
+# intact; every other binding below is this file's own choice.
+
+set -e
+
+# --- config -------------------------------------------------------------
+
+shalec config border_width 2
+shalec config window_gap 8
+shalec config split_ratio 0.5
+shalec config focused_border_color "#89b4faff"
+shalec config normal_border_color "#45475aff"
+shalec config urgent_border_color "#f38ba8ff"
+
+# --- desktops -------------------------------------------------------------
+
+shalec monitor -d "1 2 3 4 5 6 7 8 9"
+
+# --- bindings -------------------------------------------------------------
+
+shalec wm --bind "super+Return" -- foot
+shalec wm --bind "super+q" -- shalec node -c
+shalec wm --bind "super+shift+q" -- shalec node -k
+
+# super+j is left alone: it's shale's one compiled-in default
+# (super+j -- shalec easymotion, src/keybind.c), so directional focus uses
+# the arrow keys here instead of vim-style hjkl to avoid shadowing it.
+shalec wm --bind "super+Left" -- shalec node -f west
+shalec wm --bind "super+Down" -- shalec node -f south
+shalec wm --bind "super+Up" -- shalec node -f north
+shalec wm --bind "super+Right" -- shalec node -f east
+
+shalec wm --bind "super+shift+Left" -- shalec node -s west
+shalec wm --bind "super+shift+Down" -- shalec node -s south
+shalec wm --bind "super+shift+Up" -- shalec node -s north
+shalec wm --bind "super+shift+Right" -- shalec node -s east
+
+shalec wm --bind "super+space" -- shalec node -t floating
+shalec wm --bind "super+f" -- shalec node -t fullscreen
+shalec wm --bind "super+m" -- shalec desktop -l next
+
+shalec wm --bind "super+1" -- shalec desktop -f 1
+shalec wm --bind "super+2" -- shalec desktop -f 2
+shalec wm --bind "super+3" -- shalec desktop -f 3
+shalec wm --bind "super+4" -- shalec desktop -f 4
+shalec wm --bind "super+5" -- shalec desktop -f 5
+shalec wm --bind "super+6" -- shalec desktop -f 6
+shalec wm --bind "super+7" -- shalec desktop -f 7
+shalec wm --bind "super+8" -- shalec desktop -f 8
+shalec wm --bind "super+9" -- shalec desktop -f 9
+
+shalec wm --bind "super+shift+1" -- shalec node -d 1
+shalec wm --bind "super+shift+2" -- shalec node -d 2
+shalec wm --bind "super+shift+3" -- shalec node -d 3
+shalec wm --bind "super+shift+4" -- shalec node -d 4
+shalec wm --bind "super+shift+5" -- shalec node -d 5
+shalec wm --bind "super+shift+6" -- shalec node -d 6
+shalec wm --bind "super+shift+7" -- shalec node -d 7
+shalec wm --bind "super+shift+8" -- shalec node -d 8
+shalec wm --bind "super+shift+9" -- shalec node -d 9
+
+shalec wm --bind "super+grave" -- shalec scratchpad toggle
+shalec wm --bind "super+shift+grave" -- shalec scratchpad hide_focused
+
+shalec wm --bind "super+comma" -- shalec monitor -f prev
+shalec wm --bind "super+period" -- shalec monitor -f next
+
+shalec wm --bind "super+shift+r" -- shalec wm -R
+shalec wm --bind "super+shift+e" -- shalec wm -q
+
+# --- rules ------------------------------------------------------------
+
+# shalec rule -a "firefox" desktop=^2
+# shalec rule -a "mpv" state=floating
+
+# --- per-monitor identity profiles -------------------------------------
+# Uncomment and fill in real EDID identities (`shalec query -M --json`
+# reports `identity` for every connected monitor). Pending profiles apply
+# automatically whenever a matching physical monitor connects, regardless
+# of which port it's plugged into — see docs/ipc.md §11.
+
+# shalec monitor "DEL:U2720Q:ABC123" --pos 0,0 --mode 3840x2160@60
+# shalec monitor "DEL:U2720Q:ABC123" -d "1 2 3 4"
+# shalec monitor "DEL:U2720Q:ABC123" -n desk-left
+# shalec config -m "DEL:U2720Q:ABC123" window_gap 12
