@@ -206,39 +206,75 @@ Open / broken:
   respectively) so aren't part of the sweep.
 - Added 2026-07-26: `test/contract/waybar.sh` -- gated on
   `HEADLESS_CLIENT_BIN` like `node.sh`. Exercises `query -M --json` at
-  startup, a live `subscribe --json node_focus desktop_focus` stream
-  reacting to `node -f newest.window`, and the terse `query -D`/`query -N`
-  polling forms a workspace-occupancy module would use.
-- Found while writing `waybar.sh` 2026-07-26 and tracked as its own
-  follow-up item: `subscribe` accepts, and `docs/ipc.md`'s event
-  catalogue documents, `node_add`, `node_remove`, `node_stack`,
-  `node_geometry`, `pointer_action`, and `report` as event types, but
-  nothing in `src/*.c` ever emits them -- only `monitor_focus`,
-  `desktop_focus`, `desktop_layout`, `node_focus`, `node_activate`,
-  `node_swap`, `node_transfer`, `node_flag`, `node_presel`, and
-  `node_state` have real emit sites, and all of those (except
-  `node_state`'s BSP-overflow emit in `src/tree.c`) only fire from
-  explicit IPC commands in `src/ipc/dispatch.c`, never from the
-  compositor's own window-map/unmap lifecycle. `docs/ipc.md`'s event
-  catalogue also shows `monitor_connect`/`monitor_disconnect` examples
-  that aren't even valid `subscribe` event-type words. This means a real
-  waybar/quickshell workspace-bar module can't yet redraw on window
-  map/close or monitor hotplug via events (it would have to poll), and
-  contradicts this file's prior claim that `subscribe` supports "the full
-  event catalogue" -- that claim was only ever verified against the
-  parser's accepted vocabulary, not against which of those types anything
-  actually emits. Not fixed in this pass; needs real emit sites in
-  `src/tree.c` (node add/remove, mirroring the existing `EVENT_NODE_STATE`
-  emit) and a decision on `node_stack`/`node_geometry`/`pointer_action`/
-  `report`/monitor hotplug scope.
+  startup, a live `subscribe --json node_add node_remove node_focus
+  desktop_focus` stream reacting to a real window mapping, `node -f
+  newest.window`, and the window closing, plus the terse `query -D`
+  polling form a workspace-occupancy module would use.
+- Found while writing `waybar.sh` 2026-07-26, then partially fixed the
+  same day: `subscribe` accepts, and `docs/ipc.md`'s event catalogue
+  documents, `node_add`, `node_remove`, `node_stack`, `node_geometry`,
+  `pointer_action`, and `report` as event types, but nothing in `src/*.c`
+  ever emitted any of them -- only `monitor_focus`, `desktop_focus`,
+  `desktop_layout`, `node_focus`, `node_activate`, `node_swap`,
+  `node_transfer`, `node_flag`, `node_presel`, and `node_state` had real
+  emit sites, and all of those (except `node_state`'s BSP-overflow emit)
+  only fired from explicit IPC commands in `src/ipc/dispatch.c`, never
+  from the compositor's own window-map/unmap lifecycle.
+  - **Fixed 2026-07-26:** `node_add`/`node_remove` now have real emit
+    sites in `src/tree.c` -- `emit_node_add()`/`emit_node_remove()`,
+    called from every branch of `shale_tree_insert_toplevel_on_desktop()`
+    (presel-receptacle fill, empty-leaf-slot fill, root-leaf fill,
+    normal split-insert) and `insert_floating_toplevel_on_desktop()` for
+    adds, and from `shale_tree_remove_toplevel()`/
+    `shale_tree_remove_floating_toplevel()` for removes. Field mapping
+    matches the pre-existing `ipc_json_event()` wire contract in
+    `src/ipc/query.c` (`node_id`="container"/ancestor,
+    `node_id_b`="node"/the new node -- the reverse of the more natural-
+    looking assignment, so the code has a comment calling this out).
+    `shale_tree_detach_toplevel()` (used when floating an existing tiled
+    window) deliberately does NOT emit `node_remove`: the node object
+    survives with the same id, it just leaves the BSP tree, so it isn't
+    a removal in the bspwm sense. Covered by `test/contract/waybar.sh`.
+  - **Found while fixing:** wiring these into the ordinary (not just the
+    rare BSP-overflow) insert/remove path immediately crashed
+    `shale:tree` (`SIGSEGV` in `shale_ipc_emit`'s
+    `wl_list_for_each_safe(&server->ipc.connections, ...)`) because
+    `test/test_tree.c`'s `setup_server()` zero-inits `struct
+    shale_server` directly instead of calling `shale_ipc_init()`, so
+    `ipc.connections` was never `wl_list_init()`'d the way production
+    startup always does. Fixed by adding
+    `wl_list_init(&server->ipc.connections)` to `setup_server()` --
+    matching the real invariant the unit test's synthetic environment
+    was missing, not adding defensive-but-unnecessary NULL/init checks
+    to `shale_ipc_emit()` itself for a state that can't happen in the
+    real program.
+  - **Not fixed, explicitly deferred:** `node_stack` (stacking-order
+    change on raise/lower), `node_geometry` (per-node resize -- real
+    bspwm emits this very frequently, so a correct implementation needs
+    dirty-tracking to only fire when a node's rectangle actually changed
+    during relayout, not on every relayout call), `pointer_action`
+    (pointer move/resize drag begin/end, would touch `src/seat.c`'s
+    cursor-mode transitions), and `report` (the bspwm-style
+    colon-separated status line -- a real feature in its own right, not
+    a one-line emit-site fix; needs its own field-format design, not
+    something to improvise inline here). `docs/ipc.md`'s event catalogue
+    also shows `monitor_connect`/`monitor_disconnect` examples that
+    aren't valid `subscribe` event-type words at all -- monitor hotplug
+    eventing needs its own scope decision. This file's prior claim that
+    `subscribe` supports "the full event catalogue" was only ever
+    verified against the parser's accepted vocabulary, not against which
+    types anything emits -- that claim should be read as "node_focus/
+    desktop_focus/et al." until the deferred items above are picked up.
 - `docs/phase-audit.md` has no Phase 2 or Phase 3 section — only Phase 0/1
   are documented, so there is no recorded evidence trail for either phase.
 
 Suggested close-out order: `server.c` framing is done, `query -T`/`-M`
 JSON conformance is done, `wm --load-state` is done, `shalerc` +
-the CI gate script are done, the three missing contract tests are done →
-next backfill `docs/phase-audit.md` Phase 2/3 sections → then decide
-scope/fix for the event-catalogue gap above.
+the CI gate script are done, the three missing contract tests are done,
+`node_add`/`node_remove` emission is done → next backfill
+`docs/phase-audit.md` Phase 2/3 sections (also done, see below) → then
+decide scope/fix for `node_stack`/`node_geometry`/`pointer_action`/
+`report`/monitor hotplug.
 
 ### Desktop-integration protocol audit (2026-07-26)
 
@@ -322,6 +358,21 @@ IPC contract test work above.
 - Current direction: compositor-native overview mode using render-time
   transforms, not client resize/tree mutation.
 - This is planning only. Overview implementation is not present yet.
+
+### Native cursor zoom (magnifier)
+
+- Added 2026-07-26: `prd-native-zoom.md`, a native compositor-side
+  replacement for `FShou/hypr-zoom`'s external animate-`hyprctl` binary —
+  a `cursor.zoom_factor` config key plus an internally-tweened animated
+  toggle verb, reusing `src/animation.c`/`src/animation_profile.c` instead
+  of a client polling `config` in a loop.
+- Flags its own primary open question rather than picking blind: `wlr_scene`
+  (what shale composites through, unlike Hyprland's own render pass) has no
+  built-in "zoom the whole output" primitive, only per-node position/
+  buffer-dest-size setters (used today for per-window animation, not
+  per-output). A small rendering spike is needed before the PRD's
+  requirements can be locked in as MUSTs.
+- Draft only, not promoted into `SCOPE.md`. Not implemented.
 
 ### Animation / SceneFX related dirty work
 
@@ -429,15 +480,30 @@ Skipped:           1
     `ext-idle-notify-v1` (with activity wiring), `xdg-activation-v1` (with
     focus-follows-launch), and `cursor-shape-v1` — see "Desktop-integration
     protocol audit" section above.
-4. Rerun the full Meson/Nix verification commands and update this file with
-   fresh results.
-5. Review and split the dirty tree into coherent commits:
-   Nix flake, Easymotion, styling/default bind, animation/SceneFX,
-   IPC Phase 3 work + contract tests, protocol audit, docs/plans.
+4. ~~Rerun the full Meson/Nix verification commands and update this file
+   with fresh results.~~ Done 2026-07-26 (see "Verification Commands Last
+   Recorded" above).
+5. ~~Review and split the dirty tree into coherent commits.~~ Done
+   2026-07-26: Phase 3 IPC close-out, desktop-integration protocol audit,
+   new contract tests, docs backfill (four commits;
+   Nix flake/Easymotion/styling/animation had already been committed in
+   an earlier session, per `git log`).
 6. Implement `easymotion.font_file` if font-file selection is still desired
    before Lua config work.
-7. Decide scope and fix the event-catalogue emission gap (node_add/
-   node_remove/node_stack/node_geometry/pointer_action/report, and
-   monitor hotplug events) found 2026-07-26 — see "Phase 3 gap audit".
-8. Start Stage 4a only after the current compositor baseline (including the
+7. Event-catalogue emission gap found 2026-07-26 — see "Phase 3 gap
+   audit": `node_add`/`node_remove` are **done** (real emit sites in
+   `src/tree.c`, contract-tested in `waybar.sh`). Still open:
+   `node_stack`, `node_geometry` (needs relayout dirty-tracking, not a
+   naive per-relayout emit), `pointer_action`, `report` (its own feature,
+   not a one-line fix), and monitor hotplug events (`docs/ipc.md` shows
+   `monitor_connect`/`monitor_disconnect` examples that aren't even valid
+   `subscribe` words yet — needs its own scope decision first).
+8. `prd-native-zoom.md` added 2026-07-26 — a draft PRD for a native
+   compositor-side cursor-zoom/magnifier feature (replacing an external
+   animate-`hyprctl`-in-a-loop tool's design with an internally-tweened
+   IPC verb). Flags its own open technical spike (how to actually scale a
+   whole output around the cursor through `wlr_scene`, which has no
+   built-in primitive for that) before any requirement is locked in as a
+   MUST. Draft only, not promoted into `SCOPE.md`, not implemented.
+9. Start Stage 4a only after the current compositor baseline (including the
    Phase 3 IPC gaps above) is audited and stable, not before.

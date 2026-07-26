@@ -263,21 +263,43 @@ Partial / remaining:
   `node_state ... floating on` when it falls back, so the behavior is at
   least no longer silent).
 - Event-catalogue gap (found 2026-07-26 while writing
-  `test/contract/waybar.sh`): `subscribe` accepts, and `docs/ipc.md`'s
-  event catalogue documents, `node_add`, `node_remove`, `node_stack`,
-  `node_geometry`, `pointer_action`, and `report` as event types, but
-  nothing in `src/*.c` ever emits them. All ten emitted event types
-  listed above only fire from explicit IPC commands in
+  `test/contract/waybar.sh`, partially fixed the same day): `subscribe`
+  accepts, and `docs/ipc.md`'s event catalogue documents, `node_add`,
+  `node_remove`, `node_stack`, `node_geometry`, `pointer_action`, and
+  `report` as event types, but none of them had a real emit site — every
+  other listed event type only fired from explicit IPC commands in
   `src/ipc/dispatch.c` (plus `node_state`'s extra BSP-overflow emit in
   `src/tree.c`), never from the compositor's own window-map/unmap
-  lifecycle. `docs/ipc.md` also shows `monitor_connect`/
-  `monitor_disconnect` examples that aren't valid `subscribe` event-type
-  words at all. Net effect: the roadmap's Phase 3 exit test item "a
-  ~40-line waybar module driven by `shalec subscribe` updates on focus
-  change" is satisfied (`node_focus`/`desktop_focus` work), but a module
-  that wants to redraw on window map/close or monitor hotplug can't be
-  driven by events yet — it would have to poll. See `PROJECT_STATUS.md`'s
-  Phase 3 gap audit for the same finding and a suggested fix shape.
+  lifecycle.
+  - **Fixed:** `node_add`/`node_remove` now emit from the real tree
+    insert/remove sites in `src/tree.c`
+    (`shale_tree_insert_toplevel_on_desktop()`,
+    `insert_floating_toplevel_on_desktop()`,
+    `shale_tree_remove_toplevel()`,
+    `shale_tree_remove_floating_toplevel()`), matching the pre-existing
+    `ipc_json_event()` field mapping in `src/ipc/query.c`. Wiring this
+    into the ordinary (not just overflow) path exposed a latent bug:
+    `test/test_tree.c`'s `setup_server()` never called
+    `wl_list_init(&server->ipc.connections)` the way real startup does,
+    so any `shale_ipc_emit()` from a normal insert/remove crashed the
+    unit test; fixed in the test harness, not by adding defensive checks
+    to `shale_ipc_emit()` for a state real startup never produces.
+  - **Still open:** `node_stack` (needs a real emit site at
+    raise/lower), `node_geometry` (needs dirty-tracking during relayout
+    so it only fires on an actual rectangle change, not every relayout
+    call — real bspwm emits this very frequently), `pointer_action`
+    (drag begin/end in `src/seat.c`'s cursor-mode transitions), and
+    `report` (the bspwm-style colon-separated status line — its own
+    feature, not a one-line fix). `docs/ipc.md` also shows
+    `monitor_connect`/`monitor_disconnect` examples that aren't valid
+    `subscribe` event-type words at all — monitor hotplug eventing needs
+    its own scope decision. Net effect: the roadmap's Phase 3 exit test
+    item "a ~40-line waybar module driven by `shalec subscribe` updates
+    on focus change" is satisfied, and a module can now also redraw on
+    window map/close (`node_add`/`node_remove`); stacking-order,
+    resize, drag, and monitor-hotplug-driven redraws still require
+    polling. See `PROJECT_STATUS.md`'s Phase 3 gap audit for the same
+    finding.
 - No monitor-identity persistence subsystem: `query -M --json`'s
   `identity` object is a live read of `wlr_output`, not backed by a
   saved/restorable profile store (`docs/ipc.md` §11).
@@ -310,8 +332,10 @@ Exit evidence:
   - Malformed frames terminate the connection cleanly, not a crash: yes
     (`test/contract/framing.sh`).
   - A ~40-line waybar module driven by `shalec subscribe` updates on
-    focus change: yes for focus/desktop events (`test/contract/
-    waybar.sh`, added 2026-07-26); not yet for window map/close or
-    monitor hotplug (see the event-catalogue gap above).
+    focus change: yes for focus/desktop/window map/close events
+    (`test/contract/waybar.sh`, added 2026-07-26, extended the same day
+    to cover `node_add`/`node_remove`); not yet for stacking-order,
+    resize, drag, or monitor hotplug (see the event-catalogue gap
+    above).
   - CI verb-coverage gate is green: yes (`scripts/check-ipc-verb-
     coverage.sh` in `.github/workflows/ci.yml`).

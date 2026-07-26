@@ -359,6 +359,31 @@ static struct shale_node *first_splittable_leaf(struct shale_server *server,
 	return NULL;
 }
 
+/* ipc_json_event()'s EVENT_NODE_ADD mapping (src/ipc/query.c) labels
+ * node_id as the "container" (ancestor) and node_id_b as the new "node" --
+ * match that existing wire contract rather than the more natural-looking
+ * node_id=new/node_id_b=parent. */
+static void emit_node_add(struct shale_server *server, struct shale_desktop *d,
+		struct shale_node *n) {
+	struct shale_event e = {0};
+	e.type = EVENT_NODE_ADD;
+	e.monitor_id = d->monitor != NULL ? d->monitor->id : 0;
+	e.desktop_id = d->id;
+	e.node_id = n->parent != NULL ? n->parent->id : 0;
+	e.node_id_b = n->id;
+	shale_ipc_emit(server, &e);
+}
+
+static void emit_node_remove(struct shale_server *server, struct shale_desktop *d,
+		uint32_t node_id) {
+	struct shale_event e = {0};
+	e.type = EVENT_NODE_REMOVE;
+	e.monitor_id = d != NULL && d->monitor != NULL ? d->monitor->id : 0;
+	e.desktop_id = d != NULL ? d->id : 0;
+	e.node_id = node_id;
+	shale_ipc_emit(server, &e);
+}
+
 static void insert_floating_toplevel_on_desktop(struct shale_server *server,
 		struct shale_toplevel *toplevel, struct shale_desktop *d) {
 	struct shale_node *n = make_node(server);
@@ -392,6 +417,8 @@ static void insert_floating_toplevel_on_desktop(struct shale_server *server,
 	e.bool_val = true;
 	snprintf(e.str_val, sizeof(e.str_val), "floating");
 	shale_ipc_emit(server, &e);
+
+	emit_node_add(server, d, n);
 }
 
 static void destroy_queued_feedback(struct shale_node *n) {
@@ -600,6 +627,7 @@ void shale_tree_insert_toplevel_on_desktop(struct shale_server *server,
 		toplevel->node = ghost;
 		d->focus = ghost;
 		shale_tree_relayout(server);
+		emit_node_add(server, d, ghost);
 		return;
 	}
 
@@ -611,6 +639,7 @@ void shale_tree_insert_toplevel_on_desktop(struct shale_server *server,
 		toplevel->node = slot;
 		d->focus = slot;
 		shale_tree_relayout(server);
+		emit_node_add(server, d, slot);
 		return;
 	}
 
@@ -618,6 +647,7 @@ void shale_tree_insert_toplevel_on_desktop(struct shale_server *server,
 		f->client = toplevel;
 		toplevel->node = f;
 		shale_tree_relayout(server);
+		emit_node_add(server, d, f);
 		return;
 	}
 
@@ -635,6 +665,7 @@ void shale_tree_insert_toplevel_on_desktop(struct shale_server *server,
 	n->client = toplevel;
 	toplevel->node = n;
 	insert_node_into_tree(server, d, n);
+	emit_node_add(server, d, n);
 }
 
 void shale_tree_insert_toplevel(struct shale_server *server, struct shale_toplevel *toplevel) {
@@ -653,6 +684,7 @@ void shale_tree_remove_toplevel(struct shale_server *server, struct shale_toplev
 		d = shale_focused_desktop(server);
 	}
 	bool removed_focus = d->focus == n;
+	uint32_t removed_id = n->id;
 	unlink_from_tree(server, d, n);
 	shale_history_remove(n);
 
@@ -660,6 +692,7 @@ void shale_tree_remove_toplevel(struct shale_server *server, struct shale_toplev
 	free(n);
 	toplevel->node = NULL;
 
+	emit_node_remove(server, d, removed_id);
 	shale_tree_relayout(server);
 	if (removed_focus && d->monitor != NULL && d->monitor->desk == d &&
 			d->focus != NULL && d->focus->client != NULL) {
@@ -722,10 +755,13 @@ void shale_tree_remove_floating_toplevel(struct shale_server *server,
 		free(toplevel->floating_entry);
 		toplevel->floating_entry = NULL;
 	}
+	uint32_t removed_id = toplevel->node->id;
 	shale_history_remove(toplevel->node);
 	shale_presel_free(server, toplevel->node);
 	free(toplevel->node);
 	toplevel->node = NULL;
+
+	emit_node_remove(server, shale_focused_desktop(server), removed_id);
 }
 
 void shale_tree_insert_receptacle(struct shale_server *server) {
