@@ -448,6 +448,13 @@ No ordering guarantee is made *between* distinct event types emitted for
 the same logical change beyond what's documented per-event; `report`
 always fires last for a given state change.
 
+`node_state ... floating on` is also emitted when a new window can't be
+tiled into a full BSP tree (no leaf has room to split without violating
+`layout.min_window_width`/`layout.min_window_height`) and is placed as a
+floating window instead. This automatic fallback is governed by
+`bsp.overflow_policy` (currently only `float` is implemented) and is also
+logged at `WLR_INFO`; it is not silent.
+
 ## 7. Errors
 
 Status byte `1` (parse) vs `2` (execution) is the contract (§2); payload

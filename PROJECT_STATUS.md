@@ -154,15 +154,15 @@ contract tests → backfill `docs/phase-audit.md` Phase 2/3 sections.
 
 ### BSP overflow behavior
 
-- Reproduction: holding the terminal spawn binding opens enough terminals to
-  fill the BSP; additional terminals are spawned as floating windows outside
-  the BSP tree.
-- Cause found in `src/tree.c`: when no focused or alternate leaf has enough
-  split room, `shale_tree_insert_toplevel_on_desktop()` falls back to
-  `insert_floating_toplevel_on_desktop()`.
-- This is probably the next practical fix before deeper Phase 4 work. The
-  policy should be decided explicitly: keep subdividing, queue/refuse, send to
-  another desktop, or make overflow-floating opt-in instead of silent.
+- Fixed 2026-07-25: overflow still falls back to floating (the only
+  implemented policy), but it is no longer silent. `insert_floating_toplevel_on_desktop()`
+  in `src/tree.c` now logs at `WLR_INFO` and emits a `node_state ... floating on`
+  IPC event, and the fallback is documented as `bsp.overflow_policy` (config
+  default `"float"`, only value implemented) in `src/config.c` and
+  `docs/ipc.md`. 20/20 Meson tests still pass after the change.
+- Not done: no alternate policy (queue/refuse/send-to-another-desktop) is
+  implemented; `bsp.overflow_policy` is a discoverability hook, not a
+  functioning switch, until a second policy is written.
 
 ### Direct font-file support
 

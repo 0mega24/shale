@@ -5,6 +5,7 @@
 #include <scenefx/types/fx/clipped_region.h>
 #include <wlr/types/wlr_compositor.h>
 #include <wlr/types/wlr_output.h>
+#include <wlr/util/log.h>
 #include <scenefx/types/wlr_scene.h>
 
 #include "shale.h"
@@ -374,6 +375,23 @@ static void insert_floating_toplevel_on_desktop(struct shale_server *server,
 	wl_list_insert(server->floating.entries.prev, &entry->link);
 	toplevel->floating_entry = entry;
 	shale_scene_restack(server);
+
+	/* Overflow: no leaf on the desktop had room to split without violating
+	 * layout.min_window_width/height. bsp.overflow_policy documents the
+	 * behavior (only "float" is implemented); surface it via log + IPC
+	 * instead of silently changing window state. */
+	wlr_log(WLR_INFO,
+		"bsp: desktop 0x%x is full (min window size reached), "
+		"floating node 0x%x instead of tiling", d->id, n->id);
+
+	struct shale_event e = {0};
+	e.type = EVENT_NODE_STATE;
+	e.monitor_id = d->monitor != NULL ? d->monitor->id : 0;
+	e.desktop_id = d->id;
+	e.node_id = n->id;
+	e.bool_val = true;
+	snprintf(e.str_val, sizeof(e.str_val), "floating");
+	shale_ipc_emit(server, &e);
 }
 
 static void destroy_queued_feedback(struct shale_node *n) {
