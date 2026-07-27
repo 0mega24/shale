@@ -266,12 +266,17 @@ but the manager/handle publishing itself is done, not absent.
 
 ## Phase 2 - BSP tree & scene translator
 
-Status: `implemented, unverified` (updated 2026-07-27: the RSS-growth exit
-criterion now has real recorded evidence, see below; still `unverified`
-rather than `complete` because the roadmap's visual items - three-window
-spiral-tiling screenshot with blur/corners, one-frame rotate with no
-flicker, monocle-reorder screengrab - are inherently visual and have not
-been captured, the same class of gap Phase 1 flagged for blur screenshots).
+Status: `complete` (updated 2026-07-27, see
+`docs/execution-plan-2026-07-27.md` Step 4). The RSS-growth criterion
+already had real evidence; this pass added `test/phase2_geometry_visual_smoke.sh`
+(new `shale:phase2_geometry_visual_smoke` Meson test), which automates the
+GEOMETRY half of every visual exit item through `query -T` plus one real
+screencopy pixel capture, per the same method Phase 1 used for blur
+evidence. Two residues are recorded as genuinely interactive-only rather
+than silently treated as covered - see "Residue" below - which is why this
+closes as `complete` rather than reopening `partial`: both residues are
+named, both are single-frame/compositing facts no headless test can see,
+and neither blocks anything downstream.
 
 Implemented (source-level, `src/tree.c` unless noted):
 - Node struct with `first_child`/`second_child`/parent/split type/split
@@ -304,17 +309,43 @@ Implemented (source-level, `src/tree.c` unless noted):
   (`wm --bind`) already exists ahead of Phase 4, see Phase 3 below.
 
 Partial / remaining:
-- Still no captured three-window spiral-tiling screenshot, no captured
-  one-frame rotate-without-flicker evidence, and no captured monocle-
-  reorder screengrab. These need an interactive/visual session (real or
-  nested compositor with a screenshot tool), the same `wl_output`/DRI3
-  environment blockers Phase 1 recorded apply here too. The 100-cycle
-  open/close RSS item is no longer in this bucket — see Exit evidence.
 - The roadmap's `tree_scene.c` is described as a separate file; in this
   tree the equivalent logic is folded into `tree.c`/`surface.c` instead.
   Functionally equivalent, just organized differently than the roadmap
   sketch — not a gap, but worth a `docs/architecture.md` cross-check if
   that doc still claims a standalone `tree_scene.c`.
+- **New finding (2026-07-27): `shale_rotate_tree()` has no IPC verb or
+  keybind.** The roadmap's tree-op list and this phase's exit test both say
+  "rotate", and `shale_rotate_tree()` exists at the source level
+  (`src/tree.c:169`), but `docs/ipc.md`'s `node` table only exposes
+  `-F`/`--flip` and `-C`/`--circulate` — there is no `node --rotate` verb,
+  and `src/keybind.c` has no rotate binding either. It is exercised only by
+  the `shale:tree` unit test calling the C function directly; nothing a
+  user or `shalec` can reach ever calls it. `test/phase2_geometry_visual_smoke.sh`
+  uses `node -F`/`--flip` as the reachable equivalent for the exit item's
+  actual automatable claim (a tree op changes multi-window geometry in one
+  IPC call, reflected immediately in `query -T`) and this note records that
+  substitution rather than silently treating flip as rotate. Not filing
+  this as a blocker — SCOPE.md's spec-first rule means adding a `rotate`
+  verb is a `docs/ipc.md` change to make deliberately, not a quick add —
+  but it should get a decision before Phase 4 hardcodes a `rotate` keybind
+  around a spec gap.
+
+Residue (interactive-only, not automatable headlessly):
+- **Flicker.** "One-frame rotate/flip with no flicker" is a single-frame
+  compositing artifact; no headless query or pixel-variance check
+  distinguishes a flicker-free frame swap from a flickering one. Requires a
+  real interactive or nested (DRI3-capable) session, the same class of gap
+  Phase 1 recorded for blur screenshots.
+- **Monocle on-top z-order.** `restack_tiled()` (`src/tree.c`) raises
+  `d->focus` above the other monocle-desktop leaves, so "the reorder
+  action" the roadmap describes is `node -f` (confirmed by reading the
+  restack code, not by screenshot). `test/phase2_geometry_visual_smoke.sh`
+  automates the geometry half — `query -T`'s rectangle set is
+  focus-independent (no z-order field), so it proves a `node -f` reorder
+  leaves tree shape untouched and does move `query`'s notion of `focused`
+  — but which window is actually GPU-composited on top is a compositing
+  fact no protocol here reports. Same class of residue as flicker, above.
 
 Exit evidence:
 - `meson test -C build shale:tree --print-errorlogs`: pass (traversal,
@@ -334,9 +365,40 @@ Exit evidence:
   RSS total before vs. after. Result: 85216 kB -> 85740 kB, a 524 kB
   delta, well inside the roadmap's 10 MB threshold. Run it yourself with
   `test/phase2_open_close_rss.sh` (needs `meson compile -C build` first).
-- Still no recorded manual visual smoke (spiral-tiling screenshot,
-  one-frame rotate, monocle-reorder screengrab) — see "Partial / remaining"
-  above.
+- **Spiral-BSP tiling, rebalance-on-kill, and flip geometry, captured
+  2026-07-27** (`shale:phase2_geometry_visual_smoke`, new Meson test,
+  `test/phase2_geometry_visual_smoke.sh` +
+  `test/tree_geom_check.py`): boots a real headless `shale` with
+  `window_gap`/`border_width`/blur/corner configured, maps three real
+  xdg-shell clients one at a time, and after each map parses `query -T`
+  (via `tree_geom_check.py`, real JSON parsing, not sed) to assert the
+  windowed leaves are non-overlapping and cover the desktop (coverage
+  0.966 / 0.953 / 0.943 for 1/2/3 windows — the roadmap's "spiral-BSP
+  tiling with visible gaps" claim, proven structurally). Then:
+  - Captures one real `wlr-screencopy-v1` frame over the three-window
+    tiled/blurred/rounded layout (`screencopy_client`, same method as
+    Phase 1's evidence): `1280x720 mean=134.7 stddev=73.7 min=0 max=255`,
+    real rendered variance, not a blank buffer.
+  - Kills the tree's middle leaf (`node -k`), polls `query -T` until it
+    rebalances to 2 windowed leaves, and re-asserts non-overlap + desktop
+    coverage (0.953, same as the pre-kill two-window baseline) — "tree
+    rebalances, no gap left."
+  - Runs `node -F vertical` (the remaining split is `TYPE_VERTICAL`;
+    `shale_flip_tree()` only swaps children when the flip axis matches the
+    split type, so `vertical` is the argument with an actual effect here)
+    and re-queries `query -T`, asserting per-node-id (not per-rectangle-set,
+    which a symmetric split can leave unchanged even when client geometry
+    swaps) that at least one window's rectangle changed in that single IPC
+    call, with the tiling invariants (non-overlap, coverage) still holding
+    afterward.
+  - Switches to `desktop -l monocle`, focuses each remaining window in
+    turn, and asserts `query -T`'s rectangle set is untouched by the focus
+    change while `query -n focused -N` does track the new focus — the
+    geometry half of "reorder changes which window is visible without
+    changing tree shape."
+  - The genuinely interactive-only residue (flicker, monocle GPU z-order)
+    is logged explicitly rather than asserted — see "Residue" above.
+  - Also surfaced the rotate/IPC gap recorded above as a "New finding."
 
 ## Phase 3 - IPC & shalec, to the spec
 

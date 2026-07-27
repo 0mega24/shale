@@ -98,6 +98,7 @@ if wayland_client.found()
   effects_gles_smoke_test = find_program('effects_gles_smoke.sh')
   effects_visual_xephyr_smoke_test = find_program('effects_visual_xephyr_smoke.sh')
   effects_visual_screencopy_smoke_test = find_program('effects_visual_screencopy_smoke.sh')
+  phase2_geometry_visual_smoke_test = find_program('phase2_geometry_visual_smoke.sh')
   animation_close_smoke_test = find_program('animation_close_smoke.sh')
   animation_geometry_smoke_test = find_program('animation_geometry_smoke.sh')
   animation_profile_smoke_test = find_program('animation_profile_smoke.sh')
@@ -173,6 +174,17 @@ if wayland_client.found()
   test(
     'effects_visual_screencopy_smoke',
     effects_visual_screencopy_smoke_test,
+    env: {
+      'SHALE_BIN': shale_exe.full_path(),
+      'SHALEC_BIN': shalec_exe.full_path(),
+      'HEADLESS_CLIENT_BIN': headless_client_exe.full_path(),
+      'SCREENCOPY_CLIENT_BIN': screencopy_client_exe.full_path(),
+    },
+    timeout: 60,
+  )
+  test(
+    'phase2_geometry_visual_smoke',
+    phase2_geometry_visual_smoke_test,
     env: {
       'SHALE_BIN': shale_exe.full_path(),
       'SHALEC_BIN': shalec_exe.full_path(),

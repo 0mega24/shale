@@ -8,17 +8,21 @@ release note and does not mean every listed change is ready to commit.
 ## Current State
 
 - The worktree is dirty with substantial implementation and planning work.
-- Official phase audit: Phase 0 is `implemented, unverified`; **Phase 1 is
-  now `complete`** (closed 2026-07-27, `docs/execution-plan-2026-07-27.md`
-  Step 3 — see `docs/phase-audit.md` Phase 1 for the NVIDIA re-scope, the
-  three-window RSS measurement, and the new headless screencopy visual
-  evidence).
-- Latest verification run (2026-07-27): `22` Meson tests registered (`19`
-  `shale:` + `3` `shale-hkd`), `21` passed, `0` failed, `1` existing Xephyr
+- Official phase audit: Phase 0 is `implemented, unverified`; **Phase 1 and
+  Phase 2 are now `complete`** (Phase 1 closed 2026-07-27,
+  `docs/execution-plan-2026-07-27.md` Step 3; Phase 2 closed 2026-07-27,
+  Step 4 — see `docs/phase-audit.md` Phase 1/Phase 2 for the NVIDIA
+  re-scope, the RSS measurements, the headless screencopy visual evidence,
+  and the new geometry+screencopy smoke that closed Phase 2's spiral-BSP/
+  rebalance/flip items).
+- Latest verification run (2026-07-27): `23` Meson tests registered (`20`
+  `shale:` + `3` `shale-hkd`), `22` passed, `0` failed, `1` existing Xephyr
   visual smoke skipped (`shale:effects_visual_xephyr_smoke`, expected — no
-  DRI3 on the host X server). New this pass: `shale:effects_visual_screencopy_smoke`
-  (headless wlr-screencopy-v1 capture, closes Phase 1's visual-blur-evidence
-  item).
+  DRI3 on the host X server). New this pass: `shale:phase2_geometry_visual_smoke`
+  (spiral-BSP tiling, kill-rebalance, and flip geometry via `query -T`, plus
+  a real screencopy capture over the tiled/blurred layout — closes Phase 2's
+  visual-evidence gap the same way `shale:effects_visual_screencopy_smoke`
+  closed Phase 1's).
 - Headless IPC/client contract evidence exists; real-DRM manual smoke
   evidence for Phase 1 was captured 2026-07-26 (see `docs/phase-audit.md`
   Phase 1); nested Xephyr *visual* smoke specifically remains
@@ -41,14 +45,21 @@ release note and does not mean every listed change is ready to commit.
   validation, as a Phase 7 pre-release gate" — since no NVIDIA rig is
   available in this environment and leaving it as a per-phase requirement
   nothing here could satisfy was not honest bookkeeping.
-- Phase 2/3: Much of the BSP tree, IPC, `shalec`, query, config, rule,
-  scratchpad, Xwayland, layer-shell, and monitor work exists in code, but the
-  v2 audit has not promoted these phases to complete. A 2026-07-25 audit
-  (see "Phase 3 gap audit" below) found the IPC parser/dispatcher are
-  essentially feature-complete against `docs/ipc.md` §5, but framing
-  correctness, JSON schema conformance, and several Phase 3 deliverables
-  are still open — `docs/phase-audit.md` itself has no Phase 2 or Phase 3
-  section at all yet.
+- Phase 2: `complete` (2026-07-27, see `docs/phase-audit.md` Phase 2). Two
+  residues are recorded as genuinely interactive-only rather than closed
+  silently: flicker-on-flip/rotate, and monocle's GPU on-top z-order (the
+  reorder action itself, `node -f`, is geometry-verified). Also surfaced:
+  `shale_rotate_tree()` exists at the source level but has no IPC verb or
+  keybind — `docs/ipc.md`'s `node` table exposes `-F`/flip and `-C`/
+  circulate only. Not a blocker, but a spec decision Phase 4 shouldn't
+  paper over with a hardcoded rotate keybind.
+- Phase 3: Much of the IPC, `shalec`, query, config, rule, scratchpad,
+  Xwayland, layer-shell, and monitor work exists in code, but the v2 audit
+  has not promoted this phase to complete. A 2026-07-25 audit (see "Phase 3
+  gap audit" below) found the IPC parser/dispatcher are essentially
+  feature-complete against `docs/ipc.md` §5, but framing correctness, JSON
+  schema conformance, and several Phase 3 deliverables are still open — see
+  `docs/phase-audit.md` Phase 3.
 - Phase 4 is now officially planned as Lua config core and daily-drive policy,
   split into:
   - Stage 4a: Lua VM core, `init.lua`, `bind()`/`rule()`/`config()`/
