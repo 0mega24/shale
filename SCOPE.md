@@ -57,6 +57,28 @@ core is solid, not a separate release someday.
   autostart, and idle policy. This replaces `shale-hkd`/sxhkdrc entirely;
   direct `shalec` and shell scripting remain the live/runtime control
   surface.
+- Overview / Mission Control (added 2026-07-27 by explicit project
+  decision; full requirements in `prd-overview-mission-control.md`): a
+  compositor-native modal overlay that scales every eligible window on the
+  focused monitor into non-overlapping live previews grouped per desktop,
+  over a dimmed/blurred backdrop, and lets the user pick one by jump-key,
+  mouse, or hold-and-cycle switch mode. **Built in, not a plugin.**
+  scenefx-native — the backdrop blur and preview corners are existing
+  scenefx setters, and no new shader ships for this. The overlay follows
+  the modal pattern `src/easymotion.c` already established (input grab,
+  reassert-on-top, `{}`-substituted action template through the internal
+  IPC path) and reuses `src/animation.c`'s tween loop rather than adding a
+  second one. **v1 is the focused monitor only**; an all-monitors overview
+  is deferred. **Touchpad gestures are explicitly deferred** and stay a
+  later-stage item below — they do not enter scope with this entry.
+  Two references worth reading before designing shale's own, same spirit
+  as checking `0mega24/bspwm` before the scratchpad: `gfhdhytghd/hymission`
+  (Hyprland exposé — the source of the per-desktop-section model) and
+  `richardgv/skippy-xd` (X11 expose *and* alt-tab switcher — the source of
+  the separate filmstrip switch layout, the current-desktop/all-desktops
+  scope filters, and middle-click-to-close, which is the close affordance
+  that adds no overlay chrome and so doesn't tension against "no
+  compositor-side widgets" below).
 - Scratchpad (ported from the `0mega24/bspwm` fork): separate list outside
   the BSP tree, always-on-top-while-visible, at-most-one-visible,
   hide-on-blur invariants, `promote`.
@@ -77,15 +99,33 @@ core is solid, not a separate release someday.
   checking `0mega24/bspwm` before designing scratchpad.
 - Screenshot IPC command, clipboard IPC command (protocols land early via
   scenefx/wlroots; the `shalec` convenience wrappers come after).
-- Touchpad gestures.
+- Touchpad gestures. Unlock condition sharpened 2026-07-27: the concrete
+  first consumer is the overview's 4-finger-swipe toggle and 3-finger
+  section scroll (`prd-overview-mission-control.md` P2-1), so this moves
+  up when overview v1 ships, not before.
+- Native cursor zoom / magnifier (added 2026-07-27 as a *later-stage*
+  item, not Core; draft requirements in `prd-native-zoom.md`): a
+  `cursor.zoom_factor` config key plus an internally-tweened animated
+  toggle verb, replacing the external animate-`hyprctl`-in-a-loop design
+  it was modeled on. Deliberately not Core because it has an unresolved
+  technical spike — `wlr_scene`, which shale composites through, has no
+  whole-output zoom primitive, only per-node position and buffer-dest-size
+  setters. Unlock condition: after the overview's multi-surface
+  proportional-scaling spike lands, since both features need the same
+  per-subtree scale primitive and doing zoom first would mean solving it
+  twice.
 - Fractional (non-integer) per-output scaling.
 - `xdg-desktop-portal-wlr` integration polish beyond "works."
 - Optional richer JSON event payloads beyond the frozen v1 shape (the
   `--json` flag itself ships early — see `docs/ipc.md`).
-- `external_rules_command`: the config key already exists
-  (`src/config.c`) but nothing consumes it. Either implement it as a real
-  external-scripting hook, or remove the key entirely. As of this document
-  it is unresolved — flagged, not silently shipped as a dead key.
+- `external_rules_command`: **removed 2026-07-27.** The config key
+  existed in `src/config.c` but nothing ever consumed it. Decided against
+  implementing it as a real external-scripting hook: the Lua config core
+  (above) is about to give shale real `rule()`/`bind()`/`config_for()`
+  hooks with proper provenance, which makes a shell-out rules command
+  both redundant and slower than an in-process Lua callback. The default
+  key was removed from `src/config.c`'s default table and the reference
+  in `docs/ipc.md` §5 was updated to record the removal.
 
 ## Never
 

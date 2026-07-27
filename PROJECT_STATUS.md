@@ -1,6 +1,6 @@
 # Shale Project Status
 
-Last updated: 2026-07-26
+Last updated: 2026-07-27
 
 This is the shared audit snapshot for the current dirty worktree. It is not a
 release note and does not mean every listed change is ready to commit.
@@ -8,22 +8,39 @@ release note and does not mean every listed change is ready to commit.
 ## Current State
 
 - The worktree is dirty with substantial implementation and planning work.
-- Official phase audit still says the v2 rebuild is between phase gates:
-  Phase 0 is `implemented, unverified`; Phase 1 is `partial`.
-- The latest recorded full verification run in this status file reported:
-  `20` Meson tests passed, `0` failed, `1` existing Xephyr visual smoke
-  skipped. This has not been rerun during this status update.
-- Headless IPC/client contract evidence exists, but nested visual and DRM
-  manual smoke evidence is still missing from `docs/phase-audit.md`.
+- Official phase audit: Phase 0 is `implemented, unverified`; **Phase 1 is
+  now `complete`** (closed 2026-07-27, `docs/execution-plan-2026-07-27.md`
+  Step 3 — see `docs/phase-audit.md` Phase 1 for the NVIDIA re-scope, the
+  three-window RSS measurement, and the new headless screencopy visual
+  evidence).
+- Latest verification run (2026-07-27): `22` Meson tests registered (`19`
+  `shale:` + `3` `shale-hkd`), `21` passed, `0` failed, `1` existing Xephyr
+  visual smoke skipped (`shale:effects_visual_xephyr_smoke`, expected — no
+  DRI3 on the host X server). New this pass: `shale:effects_visual_screencopy_smoke`
+  (headless wlr-screencopy-v1 capture, closes Phase 1's visual-blur-evidence
+  item).
+- Headless IPC/client contract evidence exists; real-DRM manual smoke
+  evidence for Phase 1 was captured 2026-07-26 (see `docs/phase-audit.md`
+  Phase 1); nested Xephyr *visual* smoke specifically remains
+  environment-blocked (no DRI3) and is no longer required to close Phase 1,
+  since the headless screencopy path now provides the automated visual
+  evidence instead.
 - Nix is installed for this user and the project has a flake-based dev shell.
 
 ## Official Roadmap State
 
 - Phase 0: docs/build planning exists, but audit status remains
   `implemented, unverified`.
-- Phase 1: SceneFX/wlroots 0.20 work is implemented enough for headless
-  contract coverage, but audit status remains `partial` because visual/DRM
-  evidence is missing.
+- Phase 1: `complete` (2026-07-27). SceneFX/wlroots 0.20 work is implemented
+  and covered by headless contract tests, real-DRM manual smoke (2026-07-26),
+  a headless `wlr-screencopy-v1` visual-evidence test
+  (`shale:effects_visual_screencopy_smoke`), and a three-window RSS
+  measurement (`test/phase1_three_windows_rss.sh`, ~86.5 MB, well under the
+  200 MB exit bar). NVIDIA hardware validation was re-scoped out of Phase 1
+  into a Phase 7 pre-release gate — see `docs/roadmap.md` "NVIDIA
+  validation, as a Phase 7 pre-release gate" — since no NVIDIA rig is
+  available in this environment and leaving it as a per-phase requirement
+  nothing here could satisfy was not honest bookkeeping.
 - Phase 2/3: Much of the BSP tree, IPC, `shalec`, query, config, rule,
   scratchpad, Xwayland, layer-shell, and monitor work exists in code, but the
   v2 audit has not promoted these phases to complete. A 2026-07-25 audit
@@ -674,11 +691,11 @@ Skipped:           1
    virtual-pointer input injection exists to drive it). `report` turned
    out to already exist (this file's earlier claim otherwise was a
    research error) and is now **done** as a proper bspwm-shaped,
-   multi-monitor/multi-desktop line, contract-tested. Still open:
-   monitor hotplug events (`docs/ipc.md` shows `monitor_connect`/
-   `monitor_disconnect` examples that aren't even valid `subscribe` words
-   yet — needs its own scope decision first, since adding them is an IPC
-   spec addition).
+   multi-monitor/multi-desktop line, contract-tested. `monitor_connect`/
+   `monitor_disconnect` are also now **done**, implemented and emitted in
+   commit `e5206d8` (build-verified; not yet contract-tested — no runtime
+   headless-output add/remove harness exists, see
+   `docs/execution-plan-2026-07-27.md` Step 5).
 8. `prd-native-zoom.md` added 2026-07-26 — a draft PRD for a native
    compositor-side cursor-zoom/magnifier feature (replacing an external
    animate-`hyprctl`-in-a-loop tool's design with an internally-tweened

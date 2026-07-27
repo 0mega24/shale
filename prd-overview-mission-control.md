@@ -243,7 +243,7 @@ foundation.
 
 ### Governance / SCOPE
 
-- **FR-G1 (MUST):** `SCOPE.md` MUST receive a **dated entry (2026-07-18)**
+- **FR-G1 (MUST):** `SCOPE.md` MUST receive a **dated entry (2026-07-27)**
   adding the overview feature to scope, per SCOPE's "every new idea gets a
   dated entry before it enters code" rule. The entry MUST record: built-in
   (not a plugin), scenefx-native (no new shaders), focused-monitor scope for
@@ -388,7 +388,7 @@ foundation.
   previews overlap.
 - **AC-12:** Given a session lock is active, when `shalec overview` is invoked,
   then the overview does not render above the lock surface.
-- **AC-13:** `SCOPE.md` contains a dated 2026-07-18 entry for the overview
+- **AC-13:** `SCOPE.md` contains a dated 2026-07-27 entry for the overview
   feature, and `docs/ipc.md` documents the `overview` subject and `overview.*`
   config keys.
 - **AC-14:** With the overview never opened, all existing tiling/focus/

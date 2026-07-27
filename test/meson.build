@@ -67,6 +67,26 @@ if wayland_client.found()
     dependencies: [wayland_client],
   )
 
+  # wlr-screencopy-unstable-v1's client bindings, for screencopy_client.c
+  # (Phase 1 blur visual-evidence: see docs/phase-audit.md). The .xml ships
+  # inside the wlroots subproject rather than wayland-protocols.
+  wlr_screencopy_xml = meson.project_source_root() / 'subprojects/wlroots/protocol/wlr-screencopy-unstable-v1.xml'
+  screencopy_client_h = custom_target(
+    'wlr-screencopy-unstable-v1-client-protocol.h',
+    output: 'wlr-screencopy-unstable-v1-client-protocol.h',
+    command: [wayland_scanner, 'client-header', wlr_screencopy_xml, '@OUTPUT@'],
+  )
+  screencopy_client_c = custom_target(
+    'wlr-screencopy-unstable-v1-protocol-client.c',
+    output: 'wlr-screencopy-unstable-v1-protocol-client.c',
+    command: [wayland_scanner, 'private-code', wlr_screencopy_xml, '@OUTPUT@'],
+  )
+  screencopy_client_exe = executable(
+    'screencopy_client',
+    files('screencopy_client.c') + [screencopy_client_h, screencopy_client_c],
+    dependencies: [wayland_client],
+  )
+
   # test/contract/*.sh are sourced at runtime by contract_test.sh; they
   # aren't build inputs, so meson has nothing to track them as, but keep
   # them in the source tree next to the entry point.
@@ -77,6 +97,7 @@ if wayland_client.found()
   layer_shell_smoke_test = find_program('layer_shell_smoke.sh')
   effects_gles_smoke_test = find_program('effects_gles_smoke.sh')
   effects_visual_xephyr_smoke_test = find_program('effects_visual_xephyr_smoke.sh')
+  effects_visual_screencopy_smoke_test = find_program('effects_visual_screencopy_smoke.sh')
   animation_close_smoke_test = find_program('animation_close_smoke.sh')
   animation_geometry_smoke_test = find_program('animation_geometry_smoke.sh')
   animation_profile_smoke_test = find_program('animation_profile_smoke.sh')
@@ -146,6 +167,17 @@ if wayland_client.found()
     env: {
       'SHALE_BIN': shale_exe.full_path(),
       'SHALEC_BIN': shalec_exe.full_path(),
+    },
+    timeout: 60,
+  )
+  test(
+    'effects_visual_screencopy_smoke',
+    effects_visual_screencopy_smoke_test,
+    env: {
+      'SHALE_BIN': shale_exe.full_path(),
+      'SHALEC_BIN': shalec_exe.full_path(),
+      'HEADLESS_CLIENT_BIN': headless_client_exe.full_path(),
+      'SCREENCOPY_CLIENT_BIN': screencopy_client_exe.full_path(),
     },
     timeout: 60,
   )

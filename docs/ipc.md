@@ -243,9 +243,10 @@ Lookup order where a desktop context is known: desktop → monitor →
 global. Core keys mirror bspwm's config names unchanged: `border_width`,
 `window_gap`, `split_ratio`, `borderless_monocle`, `gapless_monocle`,
 `focused_border_color`, `normal_border_color`, `urgent_border_color`,
-`presel_feedback_color`, `presel_feedback_fill_alpha`,
-`external_rules_command` (see `SCOPE.md` — unresolved), `pointer_modifier`,
+`presel_feedback_color`, `presel_feedback_fill_alpha`, `pointer_modifier`,
 `pointer_action1/2/3`. Color values accept `#RRGGBB` or `#RRGGBBAA`.
+`external_rules_command` was removed 2026-07-27 (see `SCOPE.md`) — the
+Lua config core supersedes an external shell-out rules hook.
 
 Shale-extension namespaces:
 

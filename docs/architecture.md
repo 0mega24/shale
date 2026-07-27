@@ -31,9 +31,10 @@ deliberately, not automatically.
 - The per-monitor/per-desktop graph: monitor ring, desktop rings, hot-plug
   migration (`src/monitor.c`).
 - IPC: socket server, command dispatch, event stream, to the frozen spec
-  (`src/ipc_*.c`).
+  (`src/ipc/*.c`).
 - `shalec`: thin CLI client.
-- `shale-hkd`: sxhkdrc parsing and replay.
+- `shale-hkd`: sxhkdrc parsing and replay — removed in Phase 4a, superseded
+  by the Lua config core's `bind()`.
 - Rules: pattern matching and effect/placement application (`src/rule.c`).
 - Scratchpad: the separate-list architecture (`src/scratchpad.c`).
 - Config store: key/value with monitor/desktop scoping (`src/config.c`).
@@ -90,12 +91,16 @@ loop itself is scenefx's frame scheduler per output, not shale's.
 
 What shale writes for rendering:
 
-- **`tree_scene.c`** — after every BSP mutation, walk the tree and set
-  scene node positions/sizes. Roughly the size of the old `render.c`'s
-  geometry-sync code, none of its damage/shader logic.
-- **rule-to-effect application** (`src/rule.c` + `src/ipc_exec.c`) — after
-  every window map or rule change, read the effective opacity/corner/blur
-  for that window and call scenefx setters on its buffer.
+- **scene sync** — after every BSP mutation, walk the tree and set scene
+  node positions/sizes. No separate `tree_scene.c` was split out; this
+  logic lives directly in `src/tree.c`'s relayout path and
+  `src/surface.c`'s `shale_toplevel_apply_outer_box()`. Roughly the size
+  of the old `render.c`'s geometry-sync code, none of its damage/shader
+  logic.
+- **rule-to-effect application** (`src/rule.c` + `src/ipc/dispatch.c`) —
+  after every window map or rule change, read the effective
+  opacity/corner/blur for that window and call scenefx setters on its
+  buffer.
 - **layer-shell wire-up** — on layer-surface commit, attach it to the
   correct layer tree.
 
@@ -147,54 +152,68 @@ footnotes.
 
 ## Module map
 
+This reflects the actual tree (`ls src/ src/ipc/`), not the v2 planning
+sketch. The sketch called for a standalone `server.c` and `tree_scene.c`;
+neither was split out — `main.c` kept session/seat/backend startup, and
+scene sync lives directly in `tree.c`/`surface.c` (see "Writes are point
+mutations" above). A standalone `util/` directory was never split out
+either; logging/list/string helpers live alongside the modules that use
+them.
+
 ```
 src/
-├── main.c            # wl_display, event loop, arg parsing, SIGCHLD reaping
-├── server.c          # (new in v2) session, seat, backend startup — split out of main.c
-├── output.c          # monitor lifecycle, fx_scene output binding
-├── output_management.c # wlr-output-management protocol
-├── input.c            # keyboard/pointer/touch wiring
-├── seat.c             # focus, cursor, pointer_modifier drag move/resize
-├── keybind.c          # (renamed from bindings.c) bind table, chord state
-├── tree.c             # BSP nodes, splits, ratios, ops, receptacles, void, monocle
-├── tree_scene.c        # (new) tree-to-fx_scene translator
-├── monitor.c           # per-monitor/per-desktop graph, hot-plug
-├── rule.c              # pattern matching, placement + effect application
-├── surface.c           # xdg-shell surface handling
-├── xwayland.c           # Xwayland toplevel abstraction
-├── layer.c              # (new) wlr-layer-shell handling
-├── scratchpad.c         # separate-list scratchpad
-├── history.c            # focus history
-├── child.c              # process-group tracking, SIGCHLD reaping
-├── config.c             # key/value store, monitor/desktop scoping
+├── main.c              # wl_display, event loop, arg parsing, SIGCHLD reaping,
+│                        # session/seat/backend startup (no separate server.c)
+├── output.c             # monitor lifecycle, fx_scene output binding
+├── output_management.c  # wlr-output-management protocol
+├── input.c               # keyboard/pointer/touch wiring
+├── seat.c                # focus, cursor, pointer_modifier drag move/resize
+├── keybind.c              # bind table, chord state
+├── tree.c                 # BSP nodes, splits, ratios, ops, receptacles, void,
+│                          # monocle, and scene-sync relayout (no tree_scene.c)
+├── monitor.c               # per-monitor/per-desktop graph, hot-plug
+├── rule.c                   # pattern matching, placement + effect application
+├── surface.c                 # xdg-shell surface handling, shale_toplevel_apply_outer_box()
+├── xwayland.c                 # Xwayland toplevel abstraction
+├── layer.c                     # wlr-layer-shell handling
+├── scratchpad.c                # separate-list scratchpad
+├── history.c                    # focus history
+├── child.c                       # process-group tracking, SIGCHLD reaping
+├── config.c                       # key/value store, monitor/desktop scoping
+├── animation.c                     # tween/animation state machine
+├── animation_profile.c              # named animation profile table
+├── easymotion.c                      # modal jump-label overlay (Cairo/Pango)
+├── session_lock.c                     # ext-session-lock-v1
 ├── shale.h
-├── ipc/
-│   ├── server.c        # socket server, framing
-│   ├── parse.c         # subject/verb/args parser
-│   ├── dispatch.c       # route to handler by subject (renamed exec.c)
-│   ├── query.c          # tree/monitor/effects JSON output
-│   ├── selector.c        # selector resolution
-│   ├── subscribe.c       # event fan-out, terse + JSON
-│   └── error.c           # (new) status/error text table
-└── util/
-    ├── log.c
-    ├── list.c
-    └── string.c
+├── ipc.h
+└── ipc/
+    ├── server.c        # socket server, framing
+    ├── parse.c         # subject/verb/args parser
+    ├── dispatch.c       # route to handler by subject
+    ├── query.c          # tree/monitor/effects JSON output
+    ├── selector.c        # selector resolution
+    ├── subscribe.c       # event fan-out, terse + JSON
+    ├── state.c           # wm --load-state / --save-state
+    └── json_parse.c      # JSON parsing for state load and query args
 
-client/
-└── shalec.c           # ~250-300 line client
-
-hkd/
-└── shale-hkd.c          # sxhkdrc replay daemon, chord/mode replay
+shalec/
+└── main.c              # ~250-300 line client
 
 docs/                    # this spec set
 contrib/
-├── shalerc.example
-└── sxhkdrc.example
+└── shalerc.example
 ```
 
-This is a light reshuffle of the real v1 tree (`src/ipc_exec.c` →
-`src/ipc/dispatch.c`, `src/bindings.c` → `src/keybind.c`, new
-`src/tree_scene.c`/`src/layer.c`/`src/server.c`), not a from-scratch
-layout — see `docs/audit.md` for the exact per-file KEEP/REWRITE/DROP
-mapping from the current tree into this one.
+**Removed in Phase 4a:** `contrib/sxhkdrc.example` is already gone from
+the tree. `shale-hkd/` (the sxhkdrc replay daemon, `shale-hkd/main.c` +
+`expand.c`) is still present as of this writing; Stage 4a deletes it
+along with its three registered Meson tests (`shale-hkd:expand`,
+`:load`, `:real_sxhkdrc`) once the Lua config core replaces sxhkd-
+compatible hotkey loading.
+
+There is no per-file KEEP/REWRITE/DROP table to point to beyond
+`docs/audit.md`, which predates several of these modules
+(`easymotion.c`, `animation.c`, `animation_profile.c`, `session_lock.c`,
+`output_management.c`, `ipc/state.c`, `ipc/json_parse.c` are not
+mentioned there) — treat `docs/audit.md` as the historical v1→v2
+decision record, and this module map as current.

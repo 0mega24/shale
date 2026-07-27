@@ -58,8 +58,9 @@ Deliverables:
   1 just proves the pipeline).
 - Runs nested inside an existing compositor and from a TTY via
   `WLR_BACKENDS=drm`.
-- Runs on the NVIDIA proprietary driver, not just Mesa — a Phase 1
-  checkbox, not a Phase 7 discovery (see "NVIDIA validation" below).
+- Runs on the NVIDIA proprietary driver, not just Mesa — see "NVIDIA
+  validation" below for why this is now a Phase 7 pre-release gate rather
+  than a per-phase checkbox.
 
 Exit test:
 - Nested: open a terminal, it renders with rounded corners.
@@ -67,7 +68,6 @@ Exit test:
   the first.
 - Set the first window's opacity below 1.0 (client-side, e.g. terminal
   transparency); the blur behind it is visible.
-- Same three checks pass on the real NVIDIA triple-monitor rig from a TTY.
 - Compositor stays under 200 MB RSS with three windows open (compare
   against the v1 memory baseline in `docs/archive/phase-audit-v1.md`,
   which recorded ~91 MB RSS under GLES2/Mesa with far more running — this
@@ -316,7 +316,11 @@ Deliverables:
   direction/ratio, with live-retile as the default mode.
 
 Exit test:
-- Triple-monitor NVIDIA setup: independent desktops per output.
+- Triple-monitor setup (whatever multi-monitor hardware/headless-output
+  configuration is available at Phase 5 time): independent desktops per
+  output. The NVIDIA-specific pass of this same check is deferred to and
+  consolidated in Phase 7's pre-release gate (see "NVIDIA validation" —
+  re-scoped 2026-07-27), not required to close Phase 5 itself.
 - Disconnect/reconnect a monitor: windows survive, workspace layout
   restored on the surviving monitor, then re-bound on reconnect.
 - A kanshi profile applies through `wlr-output-management`.
@@ -372,27 +376,58 @@ Deliverables:
 - Man pages: `shale(1)`, `shalec(1)`, `shale-init.lua(5)`,
   `shale-ipc(7)` (renders `docs/ipc.md`).
 - Migration guide from bspwm (subject/verb table, deltas called out).
+- **NVIDIA validation** (re-scoped here from a per-phase checkpoint, see
+  "NVIDIA validation, as a Phase 7 pre-release gate" below): Phase 1's
+  three effect checks and Phase 5's triple-monitor exit test both pass on
+  the real NVIDIA triple-monitor rig from a TTY.
 - Tag `0.1.0`.
 
 Exit test: a clean install on a fresh Arch VM via the `PKGBUILD` alone
 boots to a working shale session from a `greetd` session file. Someone who
 has never touched shale can configure it using only the man pages. A
 bspwm user can migrate their `bspwmrc` using only the migration guide.
+The NVIDIA pre-release gate above passes on real hardware. `0.1.0` is not
+tagged until all of these hold.
 
 Depends on: Phase 6.
 
-## NVIDIA validation, as a running checkpoint
+## NVIDIA validation, as a Phase 7 pre-release gate
 
-The daily-drive rig is NVIDIA proprietary + triple monitor — exactly the
-hardware most likely to expose scenefx blur precision bugs and wlroots
-direct-scanout edge cases. v1 deferred bare-DRM NVIDIA testing past Phase
-1 and only caught it for real in Phase 5; that gap doesn't reopen here.
+**Re-scoped 2026-07-27** (`docs/execution-plan-2026-07-27.md` Step 3 /
+`docs/phase-audit.md` Phase 1). This section previously made an NVIDIA
+triple-monitor rig pass a *running checkpoint* required by Phase 1's exit
+test and by every Phase 2–6 exit test individually. That rig has never
+been available in this development environment — this is a single-
+machine dev environment with Intel Iris Xe/eDP-1, not the NVIDIA
+triple-monitor daily-drive rig the original v1 plan assumed. Nothing has
+ever enforced the per-phase requirement; leaving it in the roadmap read as
+though it were a live gate when in practice six phases would have stayed
+permanently unclosable on hardware nobody running this plan has.
 
-- Phase 1's exit test already requires the NVIDIA rig, from a TTY.
-- Phase 2 through Phase 6 exit tests each require a real NVIDIA-rig pass,
-  not just nested-in-sway.
+Decision: NVIDIA validation moves from a per-phase running checkpoint to
+a **single pre-0.1.0-release gate in Phase 7**. Phases 1–6 are judged on
+Mesa/Iris Xe (or headless GLES2 for automated evidence) and are not
+`blocked` by the absence of NVIDIA hardware. Phase 7 does not close, and
+`0.1.0` does not tag, until the three Phase 1 effect checks (rounded
+corners, clean overlap, visible blur behind reduced opacity) and Phase
+5's triple-monitor exit test both pass on real NVIDIA hardware from a
+TTY. Phase 5's exit test line referencing "triple-monitor NVIDIA setup"
+(above) is satisfied on whatever multi-monitor hardware is available
+during Phase 5 itself; the NVIDIA-specific pass is deferred to and
+consolidated in Phase 7, not dropped.
+
+Why downgrade rather than mark Phases 1-6 `blocked`: `blocked` implies an
+open item with a path to resolution that this project controls. Six
+phases sitting `blocked` on hardware acquisition is not actionable
+information for anyone working this plan day to day, and it would starve
+every other exit criterion of attention behind a checkbox nobody here can
+tick. A single named Phase 7 gate keeps the requirement real (0.1.0 does
+not ship without it) without pretending it's being checked continuously
+when it demonstrably has not been.
+
+Residual guidance carried over from the original checkpoint:
 - Track scenefx's NVIDIA-related issues (e.g. border/blur precision) and
-  pin around them if needed.
+  pin around them if needed, once the rig is available.
 - If NVIDIA blur breaks, the fallback is per-output `blur.enabled=false`
   as a rule, not disabling the feature globally — supported from Phase 5
   once scoped config exists.

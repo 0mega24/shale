@@ -3,11 +3,13 @@
 a bspwm-shaped compositor for wayland
 
 Shale is a tiling Wayland compositor that collapses the design DNA of
-**bspwm**, **sxhkd**, and **picom** into one process. A BSP tree window
-layout, socket-driven IPC, a tiny CLI client, sxhkd-compatible hotkeys, and
-scenefx-backed blur/corner effects live in one readable C codebase.
-Built on [wlroots](https://gitlab.freedesktop.org/wlroots/wlroots) and
-[scenefx](https://github.com/wlrfx/scenefx).
+**bspwm** and **picom** into one process. A BSP tree window layout,
+socket-driven IPC, a tiny CLI client, and scenefx-backed blur/corner
+effects live in one readable C codebase. Built on
+[wlroots](https://gitlab.freedesktop.org/wlroots/wlroots) and
+[scenefx](https://github.com/wlrfx/scenefx). Hotkeys are moving from a
+bundled sxhkdrc-parsing shim (`shale-hkd`, removed in Phase 4a) to a
+built-in Lua config core — see `docs/roadmap.md` Stage 4a.
 
 The compositor owns the tree, input grabs, effect state, and IPC socket.
 External programs configure it through `shalec`, following the
@@ -15,15 +17,13 @@ External programs configure it through `shalec`, following the
 
 ## Status
 
-The repo is intentionally between v2 phases. The v1 compositor reached a
-substantial wlroots/wlr_scene implementation; v2 keeps the BSP, IPC,
-hotkey, scratchpad, and monitor behavior but rebuilds the render path around
-scenefx. See `docs/roadmap.md`, `SCOPE.md`, `docs/architecture.md`, and
-`docs/audit.md`.
-
-Current source is not link-complete until Phase 1 wires the scenefx scene
-path. `src/render.c` was dropped per the v2 audit, while the remaining
-`wlr_scene` call sites are being rewritten to `fx_scene`.
+The v2 scenefx rebuild builds, links, and passes its test suite
+(`meson test -C build`). Phases 0-3 are implemented with contract-test
+coverage; Phases 5-6 (multi-monitor/hotplug, scratchpad, Xwayland, rules,
+session-lock, screencopy, xdg-decoration) are also substantially
+implemented. See `docs/phase-audit.md` for the authoritative per-phase
+gate status, `docs/roadmap.md` for phase definitions, and `SCOPE.md` for
+what's in/later/never.
 
 ## Components
 
@@ -31,8 +31,8 @@ path. `src/render.c` was dropped per the v2 audit, while the remaining
 |---|---|
 | `shale` | the compositor, session leader, BSP tree, render pipeline, IPC server |
 | `shalec` | CLI client, mirrors `bspc` (`shalec node -f west`, `shalec query -T`, ...) |
-| `shale-hkd` | hotkey shim, parses an existing `sxhkdrc` and replays bindings via IPC |
-| `shalerc` | startup script, `~/.config/shale/shalerc`, a sequence of `shalec` calls |
+| `shale-hkd` | hotkey shim, parses an existing `sxhkdrc` and replays bindings via IPC — removed in Phase 4a, superseded by the Lua config core's `bind()` |
+| `shalerc` | startup script, `~/.config/shale/shalerc`, a sequence of `shalec` calls — superseded by `~/.config/shale/init.lua` after Phase 4a, kept as a shell-scripting example |
 
 ## Building
 
