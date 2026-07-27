@@ -96,5 +96,8 @@ case "$out" in
 	*) fail "query -T after monitor --mode 1280x720 expected to grow back to 1280x720, got '$out'" ;;
 esac
 
+EXPECT_FAIL_CONTAINS="whole number"
+expect_fail "monitor --scale 1.5 (fractional per-output scaling not implemented, SCOPE.md)" \
+	"$SHALEC_BIN" monitor --scale 1.5
 "$SHALEC_BIN" monitor --scale 2 || fail "monitor --scale 2 failed"
 "$SHALEC_BIN" monitor --pos 0,0 || fail "monitor --pos 0,0 failed"

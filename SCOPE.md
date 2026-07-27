@@ -126,6 +126,22 @@ core is solid, not a separate release someday.
   both redundant and slower than an in-process Lua callback. The default
   key was removed from `src/config.c`'s default table and the reference
   in `docs/ipc.md` §5 was updated to record the removal.
+- `bsp.overflow_policy`: **decided 2026-07-27, kept single-valued for
+  0.1.** The config key (`src/config.c`) only ever implements `"float"` —
+  when a new window can't be tiled into a full BSP tree without violating
+  `layout.min_window_width`/`layout.min_window_height`, it's placed
+  floating instead, logged and IPC-emitted (`node_state ... floating on`,
+  `docs/ipc.md` §6), not silently. Considered implementing a second value
+  (e.g. `"deny"` refuses the map, `"queue"` holds the client until space
+  frees) now; decided against it — no real user has asked for
+  alternate-policy behavior yet, and `float` is the only fallback that
+  doesn't need new client-facing semantics (a denied/queued map is a
+  protocol-visible behavior change, not just an internal fallback choice).
+  Kept the key rather than removing it, unlike `external_rules_command`
+  above: it's a real, exercised code path today (not a dead stub), and
+  the name gives a future alternate policy somewhere to land without an
+  IPC spec change. Unlock condition for a second value: a concrete
+  reported case where floating-fallback is the wrong behavior.
 
 ## Never
 

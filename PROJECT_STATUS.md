@@ -9,21 +9,25 @@ release note and does not mean every listed change is ready to commit.
 
 - The worktree is dirty with substantial implementation and planning work.
 - Official phase audit: Phase 0 is `implemented, unverified`; **Phases 1, 2,
-  and 3 are now `complete`** (Phase 1 closed 2026-07-27,
+  and 3 are `complete`** (Phase 1 closed 2026-07-27,
   `docs/execution-plan-2026-07-27.md` Step 3; Phase 2 closed 2026-07-27,
   Step 4; Phase 3 closed 2026-07-27, Step 5 — see `docs/phase-audit.md`
   Phase 1/2/3 for the NVIDIA re-scope, the RSS measurements, the headless
   screencopy visual evidence, the geometry+screencopy smoke that closed
   Phase 2's spiral-BSP/rebalance/flip items, and the monitor-identity
   selector + runtime hotplug contract test that closed Phase 3).
+  **Phases 5 and 6 got real audit sections for the first time 2026-07-27**
+  (Step 6 — the audit previously stopped at Phase 3, under-reporting
+  substantial implemented work): Phase 5 is `implemented, unverified`,
+  Phase 6 is `partial` — see `docs/phase-audit.md` Phase 5/Phase 6 and
+  "Two orphan bugs" below.
 - Latest verification run (2026-07-27): `23` Meson tests registered (`20`
   `shale:` + `3` `shale-hkd`), `22` passed, `0` failed, `1` existing Xephyr
   visual smoke skipped (`shale:effects_visual_xephyr_smoke`, expected — no
-  DRI3 on the host X server). Same registered count as Step 4's pass —
-  Step 5's new coverage (`test/contract/monitor_hotplug.sh`, identity-
-  selector assertions in `test/contract_multimonitor.sh`) landed inside
-  the existing `shale:contract`/`shale:contract_multimonitor` tests rather
-  than as new Meson test targets.
+  DRI3 on the host X server). Same registered count as Step 5's pass —
+  Step 6's new coverage (a `--scale` fractional-value rejection assertion
+  in `test/contract/monitor.sh`) landed inside the existing
+  `shale:contract` test rather than as a new Meson test target.
 - Headless IPC/client contract evidence exists; real-DRM manual smoke
   evidence for Phase 1 was captured 2026-07-26 (see `docs/phase-audit.md`
   Phase 1); nested Xephyr *visual* smoke specifically remains
@@ -78,8 +82,51 @@ release note and does not mean every listed change is ready to commit.
     `shale.monitors()`, and `autostart{}`.
   - Stage 4c: `idle{}` policy, internal dim overlay, lock/suspend command
     spawning, and `idle_state`.
+  Not started yet — no code exists for any of the three stages.
 - `SCOPE.md` now admits the Lua config core as Core scope and no longer lists
   Lua config under Never.
+- Phase 5: `implemented, unverified` (backfilled 2026-07-27, see
+  `docs/phase-audit.md` Phase 5). Real per-output monitors, hotplug
+  disconnect-migration, the full `desktop`/`monitor` command surface,
+  scoped config, the full rule-engine option set, scratchpad, Xwayland, and
+  presel are all source-real and mostly contract-tested. One real
+  previously-unrecorded gap: monitor RECONNECT does not restore a
+  disconnected monitor's prior state (verified empirically with the Step 5
+  hotplug signal hook) — the roadmap's exit-test wording implies it should,
+  but that's actually Stage 4b's pending-profile-store job, not built yet.
+  `wlr-output-management` and the presel overlay's on-screen rendering are
+  real but never exercised by any test or real client.
+- Phase 6: `partial` (backfilled 2026-07-27, see `docs/phase-audit.md`
+  Phase 6). Session lock and `xdg-decoration-v1` are real, substantive
+  implementations with zero test coverage. `wlr-screencopy-v1` is real and
+  exercised (via Phase 1/2's visual-evidence tests); `ext-image-copy-
+  capture-v1` is advertised but unexercised. `shalec screenshot`/`shalec
+  clipboard` convenience commands were never built at all — the underlying
+  protocols exist, the CLI wrapper layer doesn't. `xdg-desktop-portal-wlr`
+  and swaylock/OBS-specific integration can't be verified in this
+  environment (no real portal daemon or session-lock/capture clients
+  available). One real bug found and fixed this pass: `monitor --scale`
+  accepted fractional factors with zero validation, reachable straight
+  past `SCOPE.md`'s "fractional per-output scaling" later-stage boundary —
+  fixed in `src/ipc/parse.c`, contract-tested.
+- Two orphan bugs adopted 2026-07-27 (see `docs/phase-audit.md`
+  "Cross-cutting: orphan bugs and discoverability hooks" for the full
+  writeup):
+  - Border-vs-committed-size reconciliation
+    (`apply_outer_box_with_border()`/`shale_border_update_box()` in
+    `src/tree.c` always draw from the requested box, never the client's
+    actual committed size) — confirmed still real, given a phase (5) and a
+    concrete exit criterion, not fixed yet (needs a new headless test
+    client mode to exercise safely).
+  - The `libwayland-server.so` general-protection-fault noted in this
+    file's history: attempted to investigate further, blocked —
+    `coredumpctl` isn't installed and `dmesg`/`core_pattern` are
+    permission-denied in this sandboxed environment, and the original
+    crash predates this session on a different host session. Recorded
+    `blocked` with the exact blocker rather than left as unowned prose.
+  - `bsp.overflow_policy` (a third "decide or delete" item, not a bug):
+    decided, not implemented further — see `SCOPE.md`'s 2026-07-27 entry,
+    kept single-valued for 0.1 with a stated unlock condition.
 
 ## Completed / Verified In This Worktree
 

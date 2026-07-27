@@ -15,10 +15,15 @@ Status words:
 
 The v1 `src/render.c` and hand-written shader path were dropped according to
 `docs/audit.md`. The tree now configures, compiles, and passes the headless IPC
-contract against SceneFX 0.5 and wlroots 0.20. Phases 1, 2, and 3 all closed
-2026-07-27 (see below); Phases 5 and 6 have no recorded gate status yet
-despite substantial implemented work (`docs/execution-plan-2026-07-27.md`
-Step 6 backfills this next).
+contract against SceneFX 0.5 and wlroots 0.20. Phases 1, 2, and 3 closed
+2026-07-27; Phases 5 and 6 were backfilled the same day
+(`docs/execution-plan-2026-07-27.md` Step 6) — Phase 5 is
+`implemented, unverified` (one real reconnect-restoration gap, correctly
+Stage 4b's to fix, not Phase 5's), Phase 6 is `partial`
+(`shalec screenshot`/`clipboard` unbuilt, several real-client-dependent
+items unverifiable in this environment). Phase 4 (Lua config core) has not
+started yet — it has no phase-audit section because there's nothing to
+audit.
 
 ## Phase 0 - Documents before code
 
@@ -665,3 +670,291 @@ Exit evidence:
     contract-tested end to end the way hotplug now is).
   - CI verb-coverage gate is green: yes (`scripts/check-ipc-verb-
     coverage.sh` in `.github/workflows/ci.yml`).
+
+## Phase 5 - Multi-monitor, rules, scratchpad, Xwayland
+
+Status: `implemented, unverified` (backfilled 2026-07-27, see
+`docs/execution-plan-2026-07-27.md` Step 6 — this section previously did
+not exist at all, which under-reported the project: most of Phase 5 is
+real, source-level-implemented, and contract-tested. Kept below
+`complete` for one substantive reason found during this backfill — monitor
+RECONNECT does not actually restore a disconnected monitor's prior state,
+contrary to the roadmap's exit-test wording — plus two smaller
+unexercised items (`wlr-output-management`, preselection UI).
+
+Implemented:
+- Real per-output monitor creation: `server_new_output()` (`src/output.c`)
+  binds every connected `wlr_output` to its own `shale_monitor`
+  (`shale_monitor_bind_output()`, `src/monitor.c`), inserted in rectangle
+  order (`insert_monitor_sorted()`). Contract-tested with 2 and 3 headless
+  outputs (`test/contract_multimonitor.sh`, `test/contract_three_monitor.sh`).
+- Hot-plug DISCONNECT: `shale_monitor_unbind_output()` (`src/monitor.c`)
+  migrates the disconnected monitor's desktop ring and floating windows
+  onto a surviving monitor (`fallback_monitor()`,
+  `migrate_floating_toplevels()`), preserving desktop names/order and
+  focus. Real, and now directly exercisable via the Step 5 test-only
+  `SIGHUP` hook, though no automated test exercises the *migration* path
+  specifically yet (`test/contract/monitor_hotplug.sh` only covers the
+  `monitor_connect`/`monitor_disconnect` event wire format, with a single
+  monitor and no windows mapped).
+- Monitor identity & profiles: see Phase 3 above (selector form,
+  `query -M --json`, hotplug events) and Stage 4b (pending-profile store,
+  not yet built) — this phase's own piece (per-output monitors existing at
+  all) is done; see `docs/roadmap.md`'s Phase 5 bullet for the exact split.
+- Full `desktop`/`monitor` command surface: focus, swap, move, reorder,
+  rename, remove, reset, add-void are all real tree/graph mutations (not
+  placeholders), contract-tested across `test/contract/monitor.sh`,
+  `test/contract/desktop.sh`, `test/contract_multimonitor.sh`.
+- Scoped config (`config -m`, `config -d`, lookup order desktop → monitor
+  → global): implemented and contract-tested (`test/contract/config.sh`).
+- Rule engine, full option set: `desktop=`, `monitor=`, `state=`
+  (including `state=scratch`), `layer=`, `follow=`, the flag options
+  (`sticky=`/`hidden=`/`private=`/`locked=`/`marked=`/`urgent=`),
+  `border=`, `center=`, and the effect overrides (`opacity=`, `corner=`,
+  `blur=`, plus `animation=`/`animation_curve=` beyond the roadmap's
+  original list) are all real, applied through `apply_rule_flag()`/
+  `apply_rule_border()`/`apply_rule_center()`/
+  `shale_toplevel_apply_rule_effects()` (`src/surface.c`) at map time and
+  through scenefx setters. Contract-tested (`test/contract/rule.sh`,
+  `test/contract_multimonitor.sh`'s `monitor=`/`follow=` coverage).
+- Scratchpad: separate-list architecture (`src/scratchpad.c`, outside the
+  BSP tree), the three invariants (always-on-top-while-visible,
+  at-most-one-visible via `hide_all_except()`, hide-on-blur with no
+  debounce via `shale_scratchpad_blur()`), `promote`
+  (`shale_scratchpad_promote()`). `state=scratch` is the declarative
+  capture mechanism (`shale_rule_match_state(..., "scratch")` in
+  `src/surface.c`), no hardcoded `app_id` marker. Contract-tested
+  (`test/contract/scratchpad.sh`).
+- Xwayland: wrapped via `src/xwayland.c` sharing the tree/rule/IPC path
+  with xdg-shell, on by default with a config toggle. Contract-tested
+  (`test/contract_xwayland.sh`).
+- Preselection UI: `presel_feedback_color`/`presel_feedback_fill_alpha`-
+  driven scene overlay (`update_queued_feedback()` in `src/tree.c`) with
+  live-retile as the default mode. Source-level real (fill + outline scene
+  rect, opacity-aware), but not visually captured or contract-tested for
+  its actual on-screen appearance — geometry-level presel behavior
+  (`node -p`) IS contract-tested (`test/contract/node.sh`,
+  `test/contract_multimonitor.sh`), the overlay's rendering itself isn't.
+
+Partial / remaining:
+- **New finding (2026-07-27): monitor RECONNECT does not restore prior
+  per-monitor state.** The roadmap's Phase 5 exit test says "Disconnect/
+  reconnect a monitor: windows survive, workspace layout restored on the
+  surviving monitor, then re-bound on reconnect." The first half is true
+  (`shale_monitor_unbind_output()` genuinely migrates desktops/windows to
+  a surviving monitor). The second half is not: `shale_monitor_unbind_output()`
+  calls `unlink_monitor()` + `free(m)` on the disconnected `shale_monitor`
+  — it does not keep it around output-less. `shale_monitor_bind_output()`'s
+  `find_output_less_monitor()` lookup (which is what "re-bind on reconnect"
+  would need) can only ever find the single bootstrap monitor
+  `shale_monitor_init_single()` creates before the first real output binds
+  — after that, it's dead code in practice, since no monitor is ever
+  freed-but-not-really; every subsequent reconnect calls `make_monitor()`
+  and gets a brand-new monitor with a fresh default desktop ring appended
+  to the end of the ring. Verified empirically 2026-07-27 using the Step 5
+  `SIGUSR2`/`SIGHUP` test hook: renamed a desktop on a runtime-added
+  headless output (`HEADLESS-3` → desktop `third-mon-desktop`), disconnected
+  it (`SIGHUP`), reconnected (`SIGUSR2`) — the reconnect produced a brand
+  new `HEADLESS-4` monitor with the default `Desktop` name; `third-mon-
+  desktop` was gone, permanently merged into the surviving monitor from the
+  disconnect step. This is not a regression to fix in Phase 5 — genuine
+  identity-based "this physical monitor's state comes back when it
+  reconnects, regardless of connector" is exactly Stage 4b's pending-profile
+  store (`docs/roadmap.md`), which doesn't exist yet. Recorded here so the
+  roadmap's Phase 5 exit-test wording isn't read as already satisfied:
+  disconnect-migration is Phase 5's and is done; reconnect-restoration is
+  Stage 4b's and isn't.
+- `wlr-output-management` (`src/output_management.c`): real implementation
+  — `apply`/`test` handlers actually call `wlr_backend_test()`/
+  `wlr_backend_commit()` and rebind monitors on success, not stubs — but
+  zero test coverage of any kind (no contract test, no manual note). A
+  real kanshi/wlr-randr client was never run against it. Wired but
+  unexercised.
+- Preselection UI's actual on-screen rendering (color/fill/outline) is
+  unexercised — see "Implemented" above.
+
+Exit evidence:
+- `meson test -C build shale:contract shale:contract_multimonitor
+  shale:contract_three_monitor shale:contract_xwayland
+  --print-errorlogs`: pass (covers monitor/desktop/rule/scratchpad/
+  Xwayland command surfaces over the real IPC socket).
+- Triple-monitor setup: yes, headless (`test/contract_three_monitor.sh`);
+  real NVIDIA triple-monitor hardware pass is consolidated into Phase 7's
+  pre-release gate per the Step 3 NVIDIA re-scope, not required here.
+- Disconnect/reconnect a monitor: disconnect-side migration yes
+  (`shale_monitor_unbind_output()`, exercised manually via the Step 5
+  signal hook, not yet contract-tested); reconnect-restoration no — see
+  "New finding" above, this is Stage 4b scope, not a Phase 5 gap.
+- A kanshi profile applies through `wlr-output-management`: implemented,
+  not run against a real kanshi/wlr-randr client — see "wlr-output-
+  management" above.
+- A monitor profile declared by identity selector, surviving a port
+  change: not yet — pending-profile store is Stage 4b's, not built.
+- `rule -a Firefox desktop=^2 corner=0` placing + disabling corners: yes,
+  same mechanism contract-tested with other app-ids/options in
+  `test/contract/rule.sh`.
+- A scratchpad terminal toggling via keybind, obeying all three
+  invariants: the three invariants are contract-tested via IPC
+  (`test/contract/scratchpad.sh`); keybind-triggered toggle is
+  code-reviewed (`src/keybind.c` binds to `scratchpad -s`), not itself
+  contract-tested (would need a real keypress injection harness — same
+  class of gap as `pointer_action`, Phase 3).
+- A real Xwayland client maps/tiles/floats/closes: yes
+  (`test/contract_xwayland.sh`).
+
+## Phase 6 - Session protocols & ecosystem polish
+
+Status: `partial` (backfilled 2026-07-27, see
+`docs/execution-plan-2026-07-27.md` Step 6 — like Phase 5, this section
+previously did not exist. Session lock and screencopy are real,
+source-level implementations; the newer `ext-image-copy-capture-v1` is
+advertised but unexercised; `shalec screenshot`/`shalec clipboard`
+convenience commands were never built at all; and a real scope-boundary
+bug was found and fixed during this pass — `monitor --scale` accepted
+fractional factors with zero validation, silently reachable past
+SCOPE.md's "Fractional per-output scaling" later-stage boundary).
+
+Implemented:
+- `ext-session-lock-v1` (`src/session_lock.c`): output-sized lock surfaces
+  per monitor, stacked topmost (`shale_session_lock_restack()`), keyboard
+  focus handed to the lock surface on map, prior focus deactivated. Real,
+  substantive implementation — not a stub — but has **zero test coverage
+  of any kind**, not even a manual-verification note. No `swaylock`/
+  `hyprlock` (or any client) was ever run against it in this tree's
+  history as far as this audit can tell.
+- `wlr-screencopy-v1` + `ext-image-copy-capture-v1`: both protocol
+  managers created in `src/main.c`
+  (`wlr_screencopy_manager_v1_create()`,
+  `wlr_ext_image_copy_capture_manager_v1_create()`,
+  `wlr_ext_output_image_capture_source_manager_v1_create()`).
+  `wlr-screencopy-v1` specifically is real and exercised — it's the
+  mechanism behind Phase 1/2's visual-evidence tests
+  (`test/screencopy_client.c`, `shale:effects_visual_screencopy_smoke`,
+  `shale:phase2_geometry_visual_smoke`), which is stronger evidence than
+  the roadmap asked for at this stage (those tests predate this Phase 6
+  backfill and weren't written for it, but they are real coverage of this
+  deliverable). `ext-image-copy-capture-v1` (the newer replacement
+  protocol) is advertised but has no client ever exercising it — OBS and
+  other real capture clients still speak `wlr-screencopy-v1` as of this
+  writing, so this gap is low-risk, but it is unexercised.
+- `xdg-decoration-v1` (`src/surface.c`): `wlr_xdg_decoration_manager_v1`
+  created, forces `WLR_XDG_TOPLEVEL_DECORATION_V1_MODE_SERVER_SIDE` on
+  initial commit (shale always draws borders itself; no CSD/SSD
+  negotiation ambiguity to support). Real and unconditional, but
+  unexercised by any test — no client ever asked for client-side
+  decoration to confirm shale actually refuses/overrides it.
+- Cursor themes: `wlr_xcursor_manager` (`src/seat.c`), real theme
+  loading and `wlr_cursor_set_xcursor()` calls on cursor-mode change.
+  Not test-covered (cursor rendering is visual by nature — same class of
+  gap as Phase 1/2's blur/rotate residues).
+- Integer per-output scaling: `monitor --scale FACTOR` → real
+  `wlr_output_state_set_scale()` (`src/ipc/dispatch.c`). **Bug found and
+  fixed 2026-07-27**: `--scale`'s parser (`src/ipc/parse.c`) used
+  `atof()` with no validation at all — `monitor --scale 1.5` was silently
+  accepted and applied as a genuinely fractional output scale, directly
+  reachable past `SCOPE.md`'s "Fractional (non-integer) per-output
+  scaling" later-stage boundary. Fixed by rejecting any `--scale` value
+  that isn't a whole number ≥ 1, with the error message naming
+  `SCOPE.md`. Contract-tested (`test/contract/monitor.sh`: `--scale 1.5`
+  now fails with "whole number"; `--scale 2` still succeeds).
+- Bonus, beyond the roadmap's literal Phase 6 list but adjacent to it:
+  `xdg-output-v1`, `wlr-data-control-v1` (clipboard *protocol*, distinct
+  from the `shalec clipboard` convenience command below), `ext-idle-
+  notify-v1`, `xdg-activation-v1`, `cursor-shape-v1` are all advertised
+  (`src/main.c`, commit history around `db9b03d`). `ext-idle-notify-v1`
+  already has activity-notification wiring ahead of Stage 4c, which will
+  consume it for real idle timers.
+
+Partial / remaining:
+- **`shalec screenshot`/`shalec clipboard` convenience commands: not
+  built at all.** `docs/roadmap.md`'s Phase 6 deliverable list names these
+  explicitly ("Built-in `shalec screenshot`/`shalec clipboard` IPC
+  commands"); `grep`ing `src/shalec.c` and `docs/ipc.md` for either finds
+  nothing. The underlying protocols they'd wrap (`wlr-screencopy-v1`,
+  `wlr-data-control-v1`) are both already advertised and real — this is
+  purely the convenience-wrapper layer, unbuilt.
+- `xdg-desktop-portal-wlr` "works out of the box": cannot be verified in
+  this headless/sandboxed environment — it requires a real portal daemon
+  and a real screen-share-capable client (a video-call app or similar),
+  neither of which exist here. Not attempted; recorded as untestable in
+  this environment rather than silently assumed to pass.
+- Session lock and `xdg-decoration-v1` are real but genuinely untested —
+  see "Implemented" above. Both would need either a real client
+  (`swaylock`, an app requesting CSD) or new test-client scaffolding
+  (a minimal test client speaking `ext-session-lock-v1`, mirroring how
+  `test/screencopy_client.c` was purpose-built for screencopy) — neither
+  exists yet.
+
+Exit evidence:
+- swaylock locks/unlocks: not run — no `swaylock` (or any session-lock
+  client) available in this environment; `src/session_lock.c` is
+  source-real per "Implemented" above but this exit item is unverified.
+- OBS captures a specific window via screencopy: not run with real OBS;
+  the closest evidence is `shale:effects_visual_screencopy_smoke` and
+  `shale:phase2_geometry_visual_smoke`, which drive the same
+  `wlr-screencopy-v1` protocol with a purpose-built test client and
+  confirm real, varied pixel output — protocol-level evidence, not an
+  OBS-specific integration test.
+- Idle policy coexisting with session lock and screencopy clients: not
+  applicable yet — Stage 4c (idle policy) doesn't exist yet, this exit
+  item depends on it.
+- Screenshare via `xdg-desktop-portal-wlr` in a real video-call client:
+  not run — see "Partial / remaining" above.
+
+## Cross-cutting: orphan bugs and discoverability hooks
+
+Two real bugs and one config key were recorded in prose across
+`PROJECT_STATUS.md`/`SCOPE.md` with no phase, owner, or exit criterion.
+Adopted 2026-07-27 (`docs/execution-plan-2026-07-27.md` Step 6):
+
+- **Border-vs-committed-size reconciliation (real bug, not yet fixed).**
+  `apply_outer_box_with_border()` and `shale_border_update_box()`
+  (`src/tree.c`) always draw the border/outer-box from the *requested*
+  box (`toplevel->node->rectangle`, set at configure time) and never
+  re-sync to what the client actually committed
+  (`toplevel->xdg_toplevel->base->surface->current.width/height`).
+  Confirmed by reading `xdg_toplevel_commit()` (`src/surface.c`): on an
+  ordinary (non-initial) commit it only calls
+  `shale_effects_apply_toplevel()` — no geometry reconciliation at all. A
+  client that refuses part of a configure (fixed-size dialogs are the
+  known case) gets a border drawn around the size shale asked for, not
+  the size the client actually rendered. The previously-recorded reason
+  for deferring a fix — risk of jitter during interactive resize — is
+  real and addressable: `server->cursor_mode` (`src/shale.h`) already
+  distinguishes `SHALE_CURSOR_RESIZE`/`SHALE_CURSOR_RESIZE_TILED` from
+  idle, so a commit-time reconcile can gate on "not currently in an
+  interactive resize" using state that already exists, rather than
+  needing new plumbing.
+  - **Phase:** Phase 5 (tiling/border correctness is squarely that
+    phase's territory; not blocking Phase 5's own close since this bug
+    predates and is orthogonal to everything backfilled above).
+  - **Exit criterion:** a headless contract test that maps a client which
+    acks a configure with a smaller-than-requested size (extending
+    `test/headless_client.c` with an opt-in "shrink on configure" mode),
+    asserts the border/outer-box reconciles to the client's actual
+    committed size once idle, and asserts it does NOT reconcile
+    mid-interactive-resize (`server->cursor_mode` in a resize state).
+- **`libwayland-server.so` general-protection-fault: still unresolved,
+  `blocked`.** Originally noted in `PROJECT_STATUS.md`: `dmesg` showed two
+  prior `shale` processes (predating that session) crash with a GPF inside
+  `libwayland-server.so` at the same instruction address. Attempted to
+  investigate further this pass: `coredumpctl` is not installed/available
+  in this sandboxed environment, and `dmesg`/`/proc/sys/kernel/core_pattern`
+  are permission-denied here — there is no accessible kernel log or core
+  dump to inspect, and the original crash is from a different host session
+  (not reproducible on demand). Same address twice means it's a real,
+  deterministic bug, not noise — but nothing in this environment can
+  root-cause it further right now.
+  - **Phase:** none — cross-cutting stability item, not owned by any
+    single phase's deliverable list.
+  - **Exit criterion:** if it recurs, capture a core dump
+    (`coredumpctl`/`ulimit -c unlimited` + `core_pattern`, wherever it's
+    actually reproduced) and symbolize the faulting address against the
+    installed `libwayland-server.so` build. Not actionable further until
+    then.
+- **`bsp.overflow_policy`: decided, not a gap.** See `SCOPE.md`'s
+  2026-07-27 entry — kept single-valued (`"float"` only) for 0.1, decided
+  against adding a second policy value now for lack of a concrete use
+  case, with a stated unlock condition. The key already documents its own
+  single-valued status honestly in `docs/ipc.md` §6, so this was a
+  decision to record, not a code change.

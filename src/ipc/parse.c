@@ -517,6 +517,17 @@ static bool parse_monitor(int argc, char **argv, struct ipc_monitor_command *out
 			if (i >= argc) { snprintf(err, errlen, "--scale requires a factor"); return false; }
 			act->kind = MACT_SCALE;
 			act->scale = atof(argv[i]);
+			/* Fractional (non-integer) per-output scaling is a SCOPE.md
+			 * "Later stage" item, not implemented -- reject rather than
+			 * silently apply a fractional wlr_output scale, found
+			 * 2026-07-27 (docs/execution-plan-2026-07-27.md Step 6) when
+			 * this had no validation at all. */
+			if (act->scale < 1.0 || act->scale != (double)(long)act->scale) {
+				snprintf(err, errlen,
+					"--scale requires a whole number >= 1 (fractional per-output scaling is not implemented, see SCOPE.md), got '%s'",
+					argv[i]);
+				return false;
+			}
 			i++;
 		} else if (strcmp(a, "--pos") == 0) {
 			i++;
