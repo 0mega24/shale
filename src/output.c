@@ -9,9 +9,14 @@
 
 #include "shale.h"
 
-/* Matches ipc_json_monitors()'s (src/ipc/query.c) identity fallback so
- * monitor_connect/monitor_disconnect report the same "MAKE:MODEL:SERIAL"
- * shape as query -M --json's identity object (docs/ipc.md §11). */
+/* Matches shale_monitor_identity_string()'s (src/monitor.c) fallback rules
+ * so monitor_connect/monitor_disconnect report the same "MAKE:MODEL:SERIAL"
+ * shape as query -M --json's identity object and the identity selector form
+ * (docs/ipc.md §11). Kept as its own wlr_output-based helper rather than
+ * calling shale_monitor_identity_string() directly because disconnect fires
+ * with the shale_monitor already unbound in some paths -- see
+ * shale_monitor_unbind_output() -- while wlr_output is always still valid
+ * here. */
 static void build_monitor_identity(struct wlr_output *wlr_output, char *out, size_t outlen) {
 	const char *connector = wlr_output->name != NULL ? wlr_output->name : "";
 	const char *make = wlr_output->make != NULL ? wlr_output->make : "unknown";

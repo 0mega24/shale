@@ -15,8 +15,10 @@ Status words:
 
 The v1 `src/render.c` and hand-written shader path were dropped according to
 `docs/audit.md`. The tree now configures, compiles, and passes the headless IPC
-contract against SceneFX 0.5 and wlroots 0.20. Phase 1 closed 2026-07-27 (see
-below); Phases 2 and 3 remain the next open gates.
+contract against SceneFX 0.5 and wlroots 0.20. Phases 1, 2, and 3 all closed
+2026-07-27 (see below); Phases 5 and 6 have no recorded gate status yet
+despite substantial implemented work (`docs/execution-plan-2026-07-27.md`
+Step 6 backfills this next).
 
 ## Phase 0 - Documents before code
 
@@ -402,19 +404,26 @@ Exit evidence:
 
 ## Phase 3 - IPC & shalec, to the spec
 
-Status: `partial` (parser/dispatcher are feature-complete against
-`docs/ipc.md` §5 for the 9 non-subscribe subjects; framing, `query -T`/
-`-M` JSON conformance, `wm --dump-state`/`--load-state`, `shalerc`, the
-CI verb-coverage gate, and every event in the event catalogue having a
-real emit site are all done; kept at `partial` rather than `complete`
-because `pointer_action` and monitor hotplug are build-verified/manually
-verified only, not contract-tested — see the event-catalogue gap note
-below — and because of the still-open monitor-identity persistence gap.
-Re-checked 2026-07-27: still accurate, no code changes since the
-2026-07-26 audit; the two remaining gaps are unchanged and are the
-concrete blockers this doc names before Phase 3 can close - a virtual-
-pointer/hotplug contract-test harness, and a decision on scope for
-monitor-identity persistence per `docs/ipc.md` §11).
+Status: `complete` (updated 2026-07-27, see
+`docs/execution-plan-2026-07-27.md` Step 5). Parser/dispatcher are
+feature-complete against `docs/ipc.md` §5; framing, `query -T`/`-M` JSON
+conformance, `wm --dump-state`/`--load-state`, `shalerc`, the CI
+verb-coverage gate, and every event in the event catalogue having a real
+emit site were already done. This pass closed the two remaining named
+blockers:
+- **Monitor-identity selector form**, implemented and contract-tested (see
+  "Monitor identity" below) — the pending-profile STORE half of
+  `docs/ipc.md` §11 is deliberately deferred to Stage 4b (Lua's
+  `monitor()` is what populates it); `docs/roadmap.md` now states this
+  split in exactly one place instead of Phase 3/Stage 4b/Phase 5 each
+  partially claiming it.
+- **Monitor hotplug**, now contract-tested end-to-end through `subscribe`
+  (see "Monitor hotplug" below), closing the one piece of the
+  event-catalogue gap that was previously manual-only.
+
+`pointer_action` remains build-verified/code-reviewed only, not
+contract-tested — see "pointer_action" below for the explicit decision
+this pass recorded (not a blocker, a scoped-out residue).
 
 Implemented:
 - `ipc/server.c` framing: 1 MiB max request size enforced against the
@@ -466,6 +475,48 @@ Implemented:
   the `build` job in `.github/workflows/ci.yml`; verified to actually
   catch a real gap (tested by deleting a handler from a scratch copy of
   `parse.c` and confirming the gate fails with a pointed error).
+- **Monitor identity selector, implemented 2026-07-27**
+  (`docs/ipc.md` §11's `<MAKE>:<MODEL>:<SERIAL>` form): factored the
+  identity-fallback logic that `query -M --json` and `monitor_connect`/
+  `monitor_disconnect` each had their own copy of into
+  `shale_monitor_identity_parts()`/`shale_monitor_identity_string()`/
+  `shale_monitor_connector()` (`src/monitor.c`), so all three call sites
+  (plus this new one) can't drift on the "unknown"/connector-serial
+  fallback rule. `ipc_selector_resolve_monitor_ptr()`
+  (`src/ipc/selector.c`) tries a logical-name match first (unchanged),
+  then — only if the token contains `:` — an identity-string match against
+  every connected monitor's live identity. Only resolves a monitor that is
+  currently connected; the pending-profile store for a not-yet-connected
+  identity is Stage 4b's, per the `docs/roadmap.md` split written this
+  pass. Contract-tested in `test/contract_multimonitor.sh`: two headless
+  monitors' distinct `unknown:unknown:HEADLESS-N` fallback identities each
+  resolve `query -m "<identity>" -M --json` to the right monitor, and a
+  bogus identity selector fails with `no such monitor`.
+- **Monitor hotplug, contract-tested 2026-07-27**
+  (`test/contract/monitor_hotplug.sh`): `monitor_connect`/
+  `monitor_disconnect` were previously manually verified only, because
+  there was no way to add or remove a headless output after boot. Added a
+  test-only runtime hook in `src/main.c` — `SIGUSR2` finds the headless
+  backend (via `wlr_multi_for_each_backend`, so it's inert on any real
+  session that has no headless backend) and calls
+  `wlr_headless_add_output()`; `SIGHUP` destroys the most recently
+  runtime-added one via `wlr_output_destroy()`, which drives the real
+  `server_new_output()`/`output_destroy()` emit sites in `src/output.c`
+  exactly like a real hotplug would. Not documented in `docs/ipc.md` or
+  any man page — it's test scaffolding, not a shipped feature. The new
+  contract fragment adds an output, confirms `monitor_connect` fires (both
+  `--json` and terse `subscribe` modes) with the expected
+  `unknown:unknown:HEADLESS-N` identity and that `query -M` picks it up,
+  then removes it and confirms `monitor_disconnect` fires and the monitor
+  count returns to baseline.
+- **`pointer_action`: recommendation recorded 2026-07-27.** Assessed
+  whether to implement `virtual-pointer-v1` purely to make this
+  contract-testable. Decided against it for now: it would be new Wayland
+  protocol surface added solely for test injection, and
+  `move_begin`/`resize_begin`/`move_end`/`resize_end` already emit from
+  real cursor-mode transitions in `src/seat.c` (build-verified,
+  code-reviewed). Revisit only if a real feature (not a test) needs
+  virtual pointer input.
 
 Partial / remaining:
 - `bsp.overflow_policy` is a discoverability hook, not a functioning
@@ -543,21 +594,23 @@ Partial / remaining:
     `monitor_connect`) in `main()` before `shale_ipc_init()` runs, so
     `shale_ipc_emit()` segfaulted on startup; fixed by moving
     `wl_list_init(&server.ipc.connections)` into `main()` itself, ahead
-    of the rest of IPC socket setup. Not contract-tested: no mechanism
-    exists to add/remove a headless output after boot, only at startup,
-    so this is manually verified only (a two-output headless boot no
-    longer segfaults; `query -M --json` reports both).
+    of the rest of IPC socket setup. **Now contract-tested** (2026-07-27,
+    see "Monitor hotplug" above) — at the time this bug was fixed there
+    was no mechanism to add/remove a headless output after boot, only at
+    startup, so it was manually verified only; that gap is closed.
   - Net effect: the roadmap's Phase 3 exit test item "a ~40-line waybar
     module driven by `shalec subscribe` updates on focus change" is
     satisfied, and a module can now also redraw on window map/close,
     stacking-layer changes, geometry changes, (build-verified) drag
-    begin/end, and monitor hotplug, and can drive a full bspwm-style
-    status line from `report`. Every event type in `docs/ipc.md`'s
-    catalogue now has a real emit site. See `PROJECT_STATUS.md`'s Phase 3
-    gap audit for the same finding.
-- No monitor-identity persistence subsystem: `query -M --json`'s
-  `identity` object is a live read of `wlr_output`, not backed by a
-  saved/restorable profile store (`docs/ipc.md` §11).
+    begin/end, and (contract-tested) monitor hotplug, and can drive a full
+    bspwm-style status line from `report`. Every event type in
+    `docs/ipc.md`'s catalogue now has a real emit site. See
+    `PROJECT_STATUS.md`'s Phase 3 gap audit for the same finding.
+- `query -M --json`'s `identity` object remains a live read of
+  `wlr_output`, not backed by a saved/restorable profile store — that's
+  Stage 4b's pending-profile store (`docs/ipc.md` §11), not this phase's;
+  the selector form that reads this live identity is now implemented (see
+  "Monitor identity selector" above).
 
 Exit evidence:
 - `meson test -C build shale:contract --print-errorlogs`: pass, including
@@ -575,6 +628,16 @@ Exit evidence:
   shale:contract_xwayland --print-errorlogs`): 7/7 pass, confirming the
   above evidence still holds against the current tree with no code
   changes since 2026-07-26.
+- **Step 5 evidence, captured 2026-07-27**: `meson test -C build
+  shale:contract shale:contract_multimonitor --print-errorlogs`: pass,
+  now including `test/contract/monitor_hotplug.sh` (runtime
+  `monitor_connect`/`monitor_disconnect` via `SIGUSR2`/`SIGHUP`, both
+  `--json` and terse `subscribe` modes) and the identity-selector
+  assertions added to `test/contract_multimonitor.sh` (`query -m
+  "<identity>" -M --json` resolves the right monitor; a bogus identity
+  selector fails `no such monitor`). Full suite re-run:
+  `meson test -C build --print-errorlogs` — 22/23 pass, 1 skip
+  (`shale:effects_visual_xephyr_smoke`, expected, no DRI3), 0 fail.
 - Roadmap exit-test checklist:
   - `shalec query -T -d focused` returns `docs/ipc.md` §6-shaped JSON: yes
     (`test/contract/query.sh`).
@@ -595,8 +658,10 @@ Exit evidence:
   - A ~40-line waybar module driven by `shalec subscribe` updates on
     focus change: yes for focus/desktop/window map/close events
     (`test/contract/waybar.sh`, added 2026-07-26, extended the same day
-    to cover `node_add`/`node_remove`); not yet for stacking-order,
-    resize, drag, or monitor hotplug (see the event-catalogue gap
-    above).
+    to cover `node_add`/`node_remove`) and now also for monitor hotplug
+    (`test/contract/monitor_hotplug.sh`, 2026-07-27); not yet for
+    stacking-order, resize, or drag specifically (`node_stack`/
+    `node_geometry`/`pointer_action` are real emit sites but not
+    contract-tested end to end the way hotplug now is).
   - CI verb-coverage gate is green: yes (`scripts/check-ipc-verb-
     coverage.sh` in `.github/workflows/ci.yml`).

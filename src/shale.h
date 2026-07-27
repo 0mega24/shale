@@ -704,6 +704,10 @@ bool shale_monitor_focus(struct shale_server *server, struct shale_monitor *m);
 bool shale_monitor_swap_desktops(struct shale_server *server, struct shale_monitor *a,
 	struct shale_monitor *b, char *err, size_t errlen);
 void shale_monitor_unbind_output(struct shale_server *server, struct shale_monitor *m);
+const char *shale_monitor_connector(struct shale_monitor *m);
+void shale_monitor_identity_parts(struct shale_monitor *m, const char **make,
+	const char **model, const char **serial);
+void shale_monitor_identity_string(struct shale_monitor *m, char *out, size_t outlen);
 bool shale_desktop_focus(struct shale_server *server, struct shale_desktop *d);
 bool shale_desktop_move_to_monitor(struct shale_server *server, struct shale_desktop *d,
 	struct shale_monitor *dest, char *err, size_t errlen);

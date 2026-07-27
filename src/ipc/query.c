@@ -173,14 +173,9 @@ char *ipc_json_monitors(struct shale_server *server, struct shale_monitor *scope
 			sb_append(&sb, ",");
 		}
 		first = false;
-		const char *connector = m->output != NULL && m->output->wlr_output != NULL &&
-			m->output->wlr_output->name != NULL ? m->output->wlr_output->name : "";
-		const char *make = m->output != NULL && m->output->wlr_output != NULL &&
-			m->output->wlr_output->make != NULL ? m->output->wlr_output->make : "unknown";
-		const char *model = m->output != NULL && m->output->wlr_output != NULL &&
-			m->output->wlr_output->model != NULL ? m->output->wlr_output->model : "unknown";
-		const char *serial = m->output != NULL && m->output->wlr_output != NULL &&
-			m->output->wlr_output->serial != NULL ? m->output->wlr_output->serial : connector;
+		const char *connector = shale_monitor_connector(m);
+		const char *make, *model, *serial;
+		shale_monitor_identity_parts(m, &make, &model, &serial);
 		sb_appendf(&sb, "{\"version\":2,\"type\":\"monitor\",\"id\":\"0x%x\",\"name\":",
 			m->id);
 		json_escape_append(&sb, m->name[0] != '\0' ? m->name : connector);

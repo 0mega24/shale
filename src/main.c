@@ -24,6 +24,7 @@
 #include <wlr/types/wlr_gamma_control_v1.h>
 #include <wlr/types/wlr_idle_notify_v1.h>
 #include <wlr/types/wlr_linux_dmabuf_v1.h>
+#include <wlr/types/wlr_output.h>
 #include <wlr/types/wlr_output_layout.h>
 #include <wlr/types/wlr_presentation_time.h>
 #include <wlr/types/wlr_screencopy_v1.h>
@@ -55,6 +56,66 @@ static void add_headless_output(struct wlr_backend *backend, void *data) {
 static void shale_add_headless_outputs(struct wlr_backend *backend, int count) {
 	struct find_headless_ctx ctx = {count};
 	wlr_multi_for_each_backend(backend, add_headless_output, &ctx);
+}
+
+static void find_headless_backend(struct wlr_backend *backend, void *data) {
+	struct wlr_backend **out = data;
+	if (wlr_backend_is_headless(backend)) {
+		*out = backend;
+	}
+}
+
+/*
+ * Test-only runtime output hotplug (docs/execution-plan-2026-07-27.md
+ * Step 5): wlroots' headless backend can add/destroy outputs after boot,
+ * but shale previously only ever added headless outputs at startup
+ * (SHALE_HEADLESS_EXTRA_OUTPUTS above), so monitor_connect/
+ * monitor_disconnect (src/output.c) had no way to be driven through
+ * `subscribe` in a contract test -- only manually verified. SIGUSR2 adds
+ * one headless output; SIGHUP drops the most recently (runtime-)added one.
+ * Both are gated on actually finding a headless backend via
+ * wlr_multi_for_each_backend, so on a real session (no headless backend
+ * present) these signals just no-op -- this is deliberately not a
+ * documented feature (no docs/ipc.md entry, no man page): it is test
+ * scaffolding, not a shipped runtime-hotplug API for real hardware.
+ */
+struct headless_output_node {
+	struct wlr_output *output;
+	struct wl_list link;
+};
+
+static struct wl_list runtime_headless_outputs;
+
+static int handle_headless_output_add(int signal_number, void *data) {
+	(void)signal_number;
+	struct shale_server *server = data;
+	struct wlr_backend *headless = NULL;
+	wlr_multi_for_each_backend(server->backend, find_headless_backend, &headless);
+	if (headless == NULL) {
+		return 0;
+	}
+	struct wlr_output *output = wlr_headless_add_output(headless, 1280, 720);
+	if (output == NULL) {
+		return 0;
+	}
+	struct headless_output_node *node = calloc(1, sizeof(*node));
+	node->output = output;
+	wl_list_insert(&runtime_headless_outputs, &node->link);
+	return 0;
+}
+
+static int handle_headless_output_remove(int signal_number, void *data) {
+	(void)signal_number;
+	(void)data;
+	if (wl_list_empty(&runtime_headless_outputs)) {
+		return 0;
+	}
+	struct headless_output_node *node =
+		wl_container_of(runtime_headless_outputs.next, node, link);
+	wl_list_remove(&node->link);
+	wlr_output_destroy(node->output);
+	free(node);
+	return 0;
 }
 
 static int handle_sigchld(int signal_number, void *data) {
@@ -102,6 +163,7 @@ int main(int argc, char *argv[]) {
 	 * wl_list.
 	 */
 	wl_list_init(&server.ipc.connections);
+	wl_list_init(&runtime_headless_outputs);
 
 	server.wl_display = wl_display_create();
 	wl_event_loop_add_signal(wl_display_get_event_loop(server.wl_display),
@@ -110,6 +172,10 @@ int main(int argc, char *argv[]) {
 		SIGTERM, handle_terminate_signal, &server);
 	wl_event_loop_add_signal(wl_display_get_event_loop(server.wl_display),
 		SIGINT, handle_terminate_signal, &server);
+	wl_event_loop_add_signal(wl_display_get_event_loop(server.wl_display),
+		SIGUSR2, handle_headless_output_add, &server);
+	wl_event_loop_add_signal(wl_display_get_event_loop(server.wl_display),
+		SIGHUP, handle_headless_output_remove, &server);
 	server.backend = wlr_backend_autocreate(
 		wl_display_get_event_loop(server.wl_display), &server.session);
 	if (server.backend == NULL) {

@@ -280,6 +280,23 @@ struct shale_monitor *ipc_selector_resolve_monitor_ptr(struct shale_server *serv
 				return m;
 			}
 		}
+		/* docs/ipc.md §11's "<MAKE>:<MODEL>:<SERIAL>" selector form: only
+		 * tried once a logical-name match fails, since logical names are
+		 * shale-assigned and never contain ':' in practice, but this way a
+		 * name that did happen to collide with the identity syntax still
+		 * resolves by name first. Matches shale_monitor_identity_string()'s
+		 * live wlr_output identity -- there is no persistent identity store
+		 * yet (that's Stage 4b's pending-profile work, docs/roadmap.md), so
+		 * this only resolves a monitor that is currently connected. */
+		if (strchr(sel->name, ':') != NULL) {
+			for (struct shale_monitor *m = server->mon_head; m != NULL; m = m->next) {
+				char identity[128];
+				shale_monitor_identity_string(m, identity, sizeof(identity));
+				if (strcmp(sel->name, identity) == 0) {
+					return m;
+				}
+			}
+		}
 		return NULL;
 	default:
 		return NULL;

@@ -1,6 +1,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <wlr/types/wlr_output.h>
 
 #include "shale.h"
 
@@ -639,4 +640,30 @@ bool shale_desktop_remove(struct shale_server *server, struct shale_desktop *d,
 	server->mon = m;
 	shale_tree_relayout(server);
 	return true;
+}
+
+/*
+ * EDID-derived identity (docs/ipc.md §11), single source of truth so
+ * query -M --json, monitor_connect/monitor_disconnect (src/output.c), and
+ * the "<MAKE>:<MODEL>:<SERIAL>" selector form (src/ipc/selector.c) can't
+ * drift from each other's fallback rules the way the query.c/output.c
+ * copies already had before this was factored out.
+ */
+const char *shale_monitor_connector(struct shale_monitor *m) {
+	struct wlr_output *o = m != NULL && m->output != NULL ? m->output->wlr_output : NULL;
+	return o != NULL && o->name != NULL ? o->name : "";
+}
+
+void shale_monitor_identity_parts(struct shale_monitor *m, const char **make,
+		const char **model, const char **serial) {
+	struct wlr_output *o = m != NULL && m->output != NULL ? m->output->wlr_output : NULL;
+	*make = o != NULL && o->make != NULL ? o->make : "unknown";
+	*model = o != NULL && o->model != NULL ? o->model : "unknown";
+	*serial = o != NULL && o->serial != NULL ? o->serial : shale_monitor_connector(m);
+}
+
+void shale_monitor_identity_string(struct shale_monitor *m, char *out, size_t outlen) {
+	const char *make, *model, *serial;
+	shale_monitor_identity_parts(m, &make, &model, &serial);
+	snprintf(out, outlen, "%s:%s:%s", make, model, serial);
 }

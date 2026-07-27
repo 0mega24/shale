@@ -44,6 +44,44 @@ out=$("$SHALEC_BIN" query -M)
 mon_count=$(printf '%s\n' "$out" | grep -c .)
 [ "$mon_count" -eq 2 ] || fail "expected 2 headless monitors, got $mon_count: $out"
 
+# docs/ipc.md §11's "<MAKE>:<MODEL>:<SERIAL>" identity selector form
+# (docs/execution-plan-2026-07-27.md Step 5). Headless outputs have no real
+# EDID, so each falls back to "unknown:unknown:<connector>" -- still two
+# distinct, real identity strings since the two headless connectors differ,
+# which is exactly the fallback case docs/ipc.md §11 documents ("stable
+# within one boot"). This only tests the SELECTOR form against a currently-
+# connected monitor; the pending-profile store for a not-yet-connected
+# identity is Stage 4b work (docs/roadmap.md), not implemented yet.
+mon_json=$("$SHALEC_BIN" query -M --json)
+identities=$(printf '%s' "$mon_json" | python3 -c '
+import json, sys
+for m in json.load(sys.stdin):
+	ident = m["identity"]
+	print("%s:%s:%s|%s" % (ident["make"], ident["model"], ident["serial"], m["connector"]))
+')
+first_identity=$(printf '%s\n' "$identities" | sed -n '1p' | cut -d'|' -f1)
+first_connector=$(printf '%s\n' "$identities" | sed -n '1p' | cut -d'|' -f2)
+second_identity=$(printf '%s\n' "$identities" | sed -n '2p' | cut -d'|' -f1)
+second_connector=$(printf '%s\n' "$identities" | sed -n '2p' | cut -d'|' -f2)
+[ -n "$first_identity" ] && [ -n "$second_identity" ] ||
+	fail "could not extract two monitor identities from query -M --json: $mon_json"
+[ "$first_identity" != "$second_identity" ] ||
+	fail "expected distinct identities for two headless monitors, got '$first_identity' twice"
+
+out=$("$SHALEC_BIN" query -m "$first_identity" -M --json)
+case "$out" in
+	*"\"connector\":\"$first_connector\""*) ;;
+	*) fail "query -m <identity selector> -M --json should resolve the matching monitor ($first_identity -> $first_connector), got '$out'" ;;
+esac
+out=$("$SHALEC_BIN" query -m "$second_identity" -M --json)
+case "$out" in
+	*"\"connector\":\"$second_connector\""*) ;;
+	*) fail "query -m <identity selector> -M --json should resolve the matching monitor ($second_identity -> $second_connector), got '$out'" ;;
+esac
+
+EXPECT_FAIL_CONTAINS="no such monitor"
+expect_fail "query -m <bogus identity selector> -N" "$SHALEC_BIN" query -m "nope:nope:nope" -N
+
 "$SHALEC_BIN" desktop -n left || fail "desktop -n left on first monitor failed"
 "$SHALEC_BIN" monitor -f next || fail "monitor -f next for desktop move setup failed"
 "$SHALEC_BIN" desktop -n right || fail "desktop -n right on second monitor failed"

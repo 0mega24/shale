@@ -137,6 +137,16 @@ Deliverables:
   `config` (including `-m`/`-d` scoping), `rule`, `wm`, `scratchpad`,
   `subscribe` — not a reduced skeleton. Most of this parser transplants
   from the real v1 `ipc_parse.c`/`ipc_selector.c` per `docs/audit.md`.
+- The `<MAKE>:<MODEL>:<SERIAL>` monitor identity **selector form**
+  (`docs/ipc.md` §11) resolves against a monitor's live `wlr_output`
+  identity, for any currently-connected monitor. This is pure
+  parser/selector-resolution work (`src/ipc/selector.c`) and belongs here,
+  not in Stage 4b or Phase 5, both of which used to also claim it — see
+  those sections for what's actually still theirs: the **pending-profile
+  store** (a not-yet-connected identity's declared profile, held and
+  applied on connect) is Stage 4b's, since Lua's `monitor()` declaration is
+  what populates it; per-output monitor creation/hot-plug-migration and the
+  rest of `wlr-output-management` are Phase 5's.
 - `ipc/dispatch.c`: routes to handlers against the Phase 2 tree; unknown
   subjects/flags return status `1`.
 - `ipc/query.c`: `-T`/`-N`/`-D`/`-M`/`-H`/`-S`/`--effects`, JSON shapes
@@ -225,10 +235,13 @@ Deliverables:
   new profile.
 - `animation.profile` and rule-based profile selection resolve against the
   runtime profile table.
-- EDID make/model/serial identity captured for monitors; identity
-  selectors work for `monitor`/`config_for()` profile declarations.
-- Pending monitor profiles apply when a known physical monitor connects,
-  independent of which connector it uses.
+- **Pending monitor profile store**: `monitor(identity, opts)`/
+  `config_for()` declarations targeting an identity selector (Phase 3's
+  `<MAKE>:<MODEL>:<SERIAL>` form, already resolves against connected
+  monitors) for a monitor that ISN'T yet connected are held and applied,
+  in order, the moment a matching EDID identity connects — independent of
+  which connector it uses. This is the piece Phase 3's selector work
+  deliberately left undone.
 - `monitor(identity, opts)` and `shale.monitors()` Lua API.
 - `autostart{}` runs configured commands once at session startup and never
   reruns on `SIGUSR1` reload.
@@ -284,15 +297,18 @@ Deliverables:
   order (top-to-bottom, left-to-right).
 - Hot-plug: disconnect migrates the active desktop tree and floating
   windows to a surviving monitor; reconnect re-binds.
-- **Monitor identity & profiles** (`docs/ipc.md` §11, `docs/architecture.md`):
-  EDID make/model/serial identity exposed via selectors, `query -M`, and
-  new `monitor_connect`/`monitor_disconnect` events. Lua `monitor()` and
-  `config_for()` declarations targeting an identity selector for a
-  not-yet-connected monitor are stored as a pending profile and applied
-  automatically on connect — position, mode, desktop ring, and scoped
-  config all follow the physical monitor across ports, not just the
-  connector. A monitor profile can assign a stable logical name external
-  tools (wallpaper spawners, status bars) can target.
+- **Monitor identity & profiles** (`docs/ipc.md` §11,
+  `docs/architecture.md`): the EDID identity itself, the selector form,
+  `query -M`'s identity object, and `monitor_connect`/`monitor_disconnect`
+  are Phase 3's (already implemented — see that section); the
+  pending-profile store that makes a declared-but-not-yet-connected
+  profile apply automatically on connect is Stage 4b's. What's left for
+  Phase 5 specifically: real per-output monitor creation/hot-plug so there
+  are multiple independent monitors for identity/profiles to mean anything
+  across (see the bullet above), and a monitor profile assigning a stable
+  logical name external tools (wallpaper spawners, status bars) can
+  target — that's `monitor -n` against an identity selector, exercised
+  once Stage 4b's `monitor()` Lua API can declare it.
 - `wlr-output-management` (kanshi, wlr-randr).
 - Full `desktop`/`monitor` command surface: focus, swap, move, reorder,
   rename, remove, reset, add-void — all real tree/graph operations, not

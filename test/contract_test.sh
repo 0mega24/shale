@@ -62,6 +62,7 @@ done
 . "$SCRIPT_DIR/contract/rule.sh"
 . "$SCRIPT_DIR/contract/subscribe.sh"
 . "$SCRIPT_DIR/contract/monitor.sh"
+. "$SCRIPT_DIR/contract/monitor_hotplug.sh"
 . "$SCRIPT_DIR/contract/scratchpad.sh"
 . "$SCRIPT_DIR/contract/node.sh"
 . "$SCRIPT_DIR/contract/transient.sh"

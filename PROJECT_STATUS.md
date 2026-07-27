@@ -8,21 +8,22 @@ release note and does not mean every listed change is ready to commit.
 ## Current State
 
 - The worktree is dirty with substantial implementation and planning work.
-- Official phase audit: Phase 0 is `implemented, unverified`; **Phase 1 and
-  Phase 2 are now `complete`** (Phase 1 closed 2026-07-27,
+- Official phase audit: Phase 0 is `implemented, unverified`; **Phases 1, 2,
+  and 3 are now `complete`** (Phase 1 closed 2026-07-27,
   `docs/execution-plan-2026-07-27.md` Step 3; Phase 2 closed 2026-07-27,
-  Step 4 — see `docs/phase-audit.md` Phase 1/Phase 2 for the NVIDIA
-  re-scope, the RSS measurements, the headless screencopy visual evidence,
-  and the new geometry+screencopy smoke that closed Phase 2's spiral-BSP/
-  rebalance/flip items).
+  Step 4; Phase 3 closed 2026-07-27, Step 5 — see `docs/phase-audit.md`
+  Phase 1/2/3 for the NVIDIA re-scope, the RSS measurements, the headless
+  screencopy visual evidence, the geometry+screencopy smoke that closed
+  Phase 2's spiral-BSP/rebalance/flip items, and the monitor-identity
+  selector + runtime hotplug contract test that closed Phase 3).
 - Latest verification run (2026-07-27): `23` Meson tests registered (`20`
   `shale:` + `3` `shale-hkd`), `22` passed, `0` failed, `1` existing Xephyr
   visual smoke skipped (`shale:effects_visual_xephyr_smoke`, expected — no
-  DRI3 on the host X server). New this pass: `shale:phase2_geometry_visual_smoke`
-  (spiral-BSP tiling, kill-rebalance, and flip geometry via `query -T`, plus
-  a real screencopy capture over the tiled/blurred layout — closes Phase 2's
-  visual-evidence gap the same way `shale:effects_visual_screencopy_smoke`
-  closed Phase 1's).
+  DRI3 on the host X server). Same registered count as Step 4's pass —
+  Step 5's new coverage (`test/contract/monitor_hotplug.sh`, identity-
+  selector assertions in `test/contract_multimonitor.sh`) landed inside
+  the existing `shale:contract`/`shale:contract_multimonitor` tests rather
+  than as new Meson test targets.
 - Headless IPC/client contract evidence exists; real-DRM manual smoke
   evidence for Phase 1 was captured 2026-07-26 (see `docs/phase-audit.md`
   Phase 1); nested Xephyr *visual* smoke specifically remains
@@ -53,10 +54,18 @@ release note and does not mean every listed change is ready to commit.
   keybind — `docs/ipc.md`'s `node` table exposes `-F`/flip and `-C`/
   circulate only. Not a blocker, but a spec decision Phase 4 shouldn't
   paper over with a hardcoded rotate keybind.
-- Phase 3: Much of the IPC, `shalec`, query, config, rule, scratchpad,
-  Xwayland, layer-shell, and monitor work exists in code, but the v2 audit
-  has not promoted this phase to complete. A 2026-07-25 audit (see "Phase 3
-  gap audit" below) found the IPC parser/dispatcher are essentially
+- Phase 3: `complete` (2026-07-27, see `docs/phase-audit.md` Phase 3). The
+  two named blockers from the 2026-07-26 audit are closed: the
+  `<MAKE>:<MODEL>:<SERIAL>` monitor-identity selector form is implemented
+  and contract-tested (the pending-profile *store* half is deliberately
+  Stage 4b's — `docs/roadmap.md` now states that split in one place
+  instead of three), and monitor hotplug (`monitor_connect`/
+  `monitor_disconnect`) is contract-tested via a new test-only runtime
+  hook (`SIGUSR2`/`SIGHUP` in `src/main.c`, gated to the headless backend,
+  not a shipped feature). `pointer_action` stays build-verified only — a
+  recorded decision against adding `virtual-pointer-v1` purely for test
+  injection, not a gap. Below is a 2026-07-25 audit (see "Phase 3 gap
+  audit") that found the IPC parser/dispatcher are essentially
   feature-complete against `docs/ipc.md` §5, but framing correctness, JSON
   schema conformance, and several Phase 3 deliverables are still open — see
   `docs/phase-audit.md` Phase 3.
