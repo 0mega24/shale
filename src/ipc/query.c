@@ -326,6 +326,10 @@ char *ipc_json_event(const struct shale_event *e) {
 		sb_append(&sb, ",\"report\":");
 		json_escape_append(&sb, e->str_val);
 		break;
+	case EVENT_CONFIG_RELOAD_ERROR:
+		sb_append(&sb, ",\"error\":");
+		json_escape_append(&sb, e->lua_error);
+		break;
 	default:
 		break;
 	}

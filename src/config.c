@@ -107,7 +107,8 @@ const char *shale_config_get(struct shale_server *server, const char *key) {
 	return e != NULL ? e->value : NULL;
 }
 
-bool shale_config_set(struct shale_server *server, const char *key, const char *value) {
+static bool config_set(struct shale_server *server, const char *key, const char *value,
+		bool from_lua) {
 	struct shale_config_entry *e = find_entry(server, key);
 	if (e == NULL) {
 		e = calloc(1, sizeof(*e));
@@ -115,7 +116,26 @@ bool shale_config_set(struct shale_server *server, const char *key, const char *
 		wl_list_insert(&server->config.entries, &e->link);
 	}
 	snprintf(e->value, sizeof(e->value), "%s", value);
+	e->from_lua = from_lua;
 	return true;
+}
+
+bool shale_config_set(struct shale_server *server, const char *key, const char *value) {
+	return config_set(server, key, value, false);
+}
+
+bool shale_config_set_lua(struct shale_server *server, const char *key, const char *value) {
+	return config_set(server, key, value, true);
+}
+
+void shale_config_clear_lua_owned(struct shale_server *server) {
+	struct shale_config_entry *e, *tmp;
+	wl_list_for_each_safe(e, tmp, &server->config.entries, link) {
+		if (e->from_lua) {
+			wl_list_remove(&e->link);
+			free(e);
+		}
+	}
 }
 
 const char *shale_config_get_for_monitor(struct shale_server *server,
@@ -163,6 +183,26 @@ bool shale_config_set_for_desktop(struct shale_server *server,
 	char scoped[256];
 	scoped_key(scoped, sizeof(scoped), "desktop", d->id, key);
 	return shale_config_set(server, scoped, value);
+}
+
+bool shale_config_set_for_monitor_lua(struct shale_server *server,
+		struct shale_monitor *m, const char *key, const char *value) {
+	if (m == NULL) {
+		return false;
+	}
+	char scoped[256];
+	scoped_key(scoped, sizeof(scoped), "monitor", m->id, key);
+	return shale_config_set_lua(server, scoped, value);
+}
+
+bool shale_config_set_for_desktop_lua(struct shale_server *server,
+		struct shale_desktop *d, const char *key, const char *value) {
+	if (d == NULL) {
+		return false;
+	}
+	char scoped[256];
+	scoped_key(scoped, sizeof(scoped), "desktop", d->id, key);
+	return shale_config_set_lua(server, scoped, value);
 }
 
 double shale_config_get_double(struct shale_server *server, const char *key, double fallback) {

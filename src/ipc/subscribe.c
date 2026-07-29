@@ -65,6 +65,7 @@ const char *ipc_event_type_name(enum shale_event_type type) {
 	case EVENT_NODE_FLAG: return "node_flag";
 	case EVENT_POINTER_ACTION: return "pointer_action";
 	case EVENT_REPORT: return "report";
+	case EVENT_CONFIG_RELOAD_ERROR: return "config_reload_error";
 	default: return "unknown";
 	}
 }
@@ -138,6 +139,9 @@ static void build_terse(const struct shale_event *e, char *out, size_t outlen) {
 		break;
 	case EVENT_REPORT:
 		snprintf(out, outlen, "report %s", e->str_val);
+		break;
+	case EVENT_CONFIG_RELOAD_ERROR:
+		snprintf(out, outlen, "config_reload_error %s", e->lua_error);
 		break;
 	default:
 		out[0] = '\0';

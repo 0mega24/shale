@@ -68,7 +68,7 @@ cd "$ROOT"
 
 if [ "$BUILD_ONLY" -eq 0 ]; then
 	meson compile -C build
-elif [ ! -x ./build/src/shale ] || [ ! -x ./build/shalec/shalec ] || [ ! -x ./build/shale-hkd/shale-hkd ]; then
+elif [ ! -x ./build/src/shale ] || [ ! -x ./build/shalec/shalec ]; then
 	echo "build outputs are missing; run: meson compile -C build" >&2
 	exit 1
 fi

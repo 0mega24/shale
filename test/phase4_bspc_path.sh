@@ -46,5 +46,5 @@ chmod 755 "$TMP"
 mv "$TMP" "$WRAPPER_DIR/bspc"
 
 printf '%s\n' "created $WRAPPER_DIR/bspc -> $SHALEC"
-printf '%s\n' "prepend this before launching shale and shale-hkd:"
+printf '%s\n' "prepend this before launching shale (e.g. for init.lua binds that shell out to bspc):"
 printf '%s\n' "export PATH='$WRAPPER_DIR':\"\$PATH\""

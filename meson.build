@@ -27,6 +27,11 @@ wayland_server = dependency('wayland-server')
 wayland_protos = dependency('wayland-protocols', version: '>=1.32')
 wayland_scanner = find_program('wayland-scanner', native: true)
 xkbcommon      = dependency('xkbcommon')
+# LuaJIT (Phase 4 Stage 4a, docs/roadmap.md): no maintained meson wrap exists
+# upstream (LuaJIT's own build is a hand-rolled Makefile), so this is a
+# plain pkg-config dependency rather than a subprojects/ fallback like
+# wlroots/scenefx -- see plan-lua-config-core.md's "Risks" section.
+luajit         = dependency('luajit')
 pixman         = dependency('pixman-1')
 glesv2         = dependency('glesv2')
 cairo          = dependency('cairo')
@@ -47,5 +52,4 @@ xdg_shell_protocol_h = custom_target(
 
 subdir('src')
 subdir('shalec')
-subdir('shale-hkd')
 subdir('test')

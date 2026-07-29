@@ -9,13 +9,23 @@ void shale_rule_init(struct shale_server *server) {
 	server->rules.next_index = 1;
 }
 
-uint32_t shale_rule_add(struct shale_server *server, const char *pattern, const char *options) {
+static uint32_t rule_add(struct shale_server *server, const char *pattern,
+		const char *options, bool from_lua) {
 	struct shale_rule *rule = calloc(1, sizeof(*rule));
 	rule->index = server->rules.next_index++;
 	snprintf(rule->pattern, sizeof(rule->pattern), "%s", pattern);
 	snprintf(rule->options, sizeof(rule->options), "%s", options != NULL ? options : "");
+	rule->from_lua = from_lua;
 	wl_list_insert(server->rules.rules.prev, &rule->link);
 	return rule->index;
+}
+
+uint32_t shale_rule_add(struct shale_server *server, const char *pattern, const char *options) {
+	return rule_add(server, pattern, options, false);
+}
+
+uint32_t shale_rule_add_lua(struct shale_server *server, const char *pattern, const char *options) {
+	return rule_add(server, pattern, options, true);
 }
 
 bool shale_rule_remove(struct shale_server *server, uint32_t index) {
@@ -35,6 +45,16 @@ void shale_rule_remove_all(struct shale_server *server) {
 	wl_list_for_each_safe(rule, tmp, &server->rules.rules, link) {
 		wl_list_remove(&rule->link);
 		free(rule);
+	}
+}
+
+void shale_rule_remove_lua_owned(struct shale_server *server) {
+	struct shale_rule *rule, *tmp;
+	wl_list_for_each_safe(rule, tmp, &server->rules.rules, link) {
+		if (rule->from_lua) {
+			wl_list_remove(&rule->link);
+			free(rule);
+		}
 	}
 }
 

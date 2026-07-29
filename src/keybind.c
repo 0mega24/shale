@@ -232,10 +232,14 @@ void shale_bindings_init(struct shale_server *server) {
 	server->hkd.repeat_timer = wl_event_loop_add_timer(loop, repeat_timer_cb, server);
 }
 
+/* super+space rather than super+j: Phase 4's default init.lua (config_lua.c)
+ * uses the vim-homerow super+h/j/k/l for tiled focus movement, so the
+ * compiled-in easymotion default moved off super+j to avoid the two
+ * defaults shadowing each other at startup. */
 void shale_bindings_add_defaults(struct shale_server *server) {
 	char err[256];
 	char *easymotion[] = {"shalec", "easymotion"};
-	if (!shale_bindings_add(server, "super+j", easymotion, 2, err, sizeof(err))) {
+	if (!shale_bindings_add(server, "super+space", easymotion, 2, err, sizeof(err))) {
 		fprintf(stderr, "failed to add default easymotion binding: %s\n", err);
 	}
 }
@@ -258,8 +262,8 @@ void shale_bindings_finish(struct shale_server *server) {
 	}
 }
 
-bool shale_bindings_add(struct shale_server *server, const char *combo,
-		char **argv, int argc, char *err, size_t errlen) {
+static bool bindings_add(struct shale_server *server, const char *combo,
+		char **argv, int argc, bool from_lua, char *err, size_t errlen) {
 	if (argc <= 0 || argc > SHALE_MAX_BIND_ARGS) {
 		snprintf(err, errlen, "invalid command argument count");
 		return false;
@@ -277,9 +281,20 @@ bool shale_bindings_add(struct shale_server *server, const char *combo,
 	for (int i = 0; i < argc; i++) {
 		snprintf(b->command_argv[i], sizeof(b->command_argv[i]), "%s", argv[i]);
 	}
+	b->from_lua = from_lua;
 
 	wl_list_insert(server->hkd.bindings.prev, &b->link);
 	return true;
+}
+
+bool shale_bindings_add(struct shale_server *server, const char *combo,
+		char **argv, int argc, char *err, size_t errlen) {
+	return bindings_add(server, combo, argv, argc, false, err, errlen);
+}
+
+bool shale_bindings_add_lua(struct shale_server *server, const char *combo,
+		char **argv, int argc, char *err, size_t errlen) {
+	return bindings_add(server, combo, argv, argc, true, err, errlen);
 }
 
 bool shale_bindings_remove(struct shale_server *server, const char *combo) {
@@ -300,6 +315,17 @@ void shale_bindings_remove_all(struct shale_server *server) {
 	wl_list_for_each_safe(b, tmp, &server->hkd.bindings, link) {
 		wl_list_remove(&b->link);
 		free(b);
+	}
+}
+
+void shale_bindings_remove_lua_owned(struct shale_server *server) {
+	reset_chain(&server->hkd);
+	struct shale_binding *b, *tmp;
+	wl_list_for_each_safe(b, tmp, &server->hkd.bindings, link) {
+		if (b->from_lua) {
+			wl_list_remove(&b->link);
+			free(b);
+		}
 	}
 }
 

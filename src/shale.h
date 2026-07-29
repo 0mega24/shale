@@ -300,6 +300,7 @@ struct shale_scratchpad {
 struct shale_config_entry {
 	char key[128];
 	char value[256];
+	bool from_lua;
 	struct wl_list link;
 };
 
@@ -311,6 +312,7 @@ struct shale_rule {
 	uint32_t index;
 	char pattern[256];
 	char options[512];
+	bool from_lua;
 	struct wl_list link;
 };
 
@@ -338,6 +340,7 @@ enum shale_event_type {
 	EVENT_NODE_FLAG,
 	EVENT_POINTER_ACTION,
 	EVENT_REPORT,
+	EVENT_CONFIG_RELOAD_ERROR,
 	SHALE_EVENT_TYPE_COUNT,
 };
 
@@ -354,6 +357,7 @@ struct shale_event {
 	struct wlr_box geometry;
 	bool bool_val;
 	char str_val[256]; /* report needs room for every monitor/desktop; other event types stay short */
+	char lua_error[512]; /* config_reload_error only: luaL_loadfile-style "file:line: message" */
 };
 
 struct shale_ipc_connection {
@@ -391,7 +395,7 @@ struct shale_chord {
 	unsigned int flags; /* enum shale_chord_flag bitmask */
 };
 
-/* One already brace-expanded binding; shale-hkd owns sxhkdrc syntax, not this. */
+/* One already brace-expanded binding (Lua's bind() stages one entry per call directly). */
 struct shale_binding {
 	char combo[256];
 	struct shale_chord chords[SHALE_MAX_CHAIN_LEN];
@@ -399,6 +403,7 @@ struct shale_binding {
 	int chord_count;
 	char command_argv[SHALE_MAX_BIND_ARGS][256];
 	int command_argc;
+	bool from_lua;
 	struct wl_list link;
 };
 
@@ -870,8 +875,11 @@ void shale_bindings_finish(struct shale_server *server);
 void shale_bindings_add_defaults(struct shale_server *server);
 bool shale_bindings_add(struct shale_server *server, const char *combo,
 	char **argv, int argc, char *err, size_t errlen);
+bool shale_bindings_add_lua(struct shale_server *server, const char *combo,
+	char **argv, int argc, char *err, size_t errlen);
 bool shale_bindings_remove(struct shale_server *server, const char *combo);
 void shale_bindings_remove_all(struct shale_server *server);
+void shale_bindings_remove_lua_owned(struct shale_server *server);
 char *shale_bindings_list(struct shale_server *server);
 bool shale_bindings_handle_key(struct shale_server *server, uint32_t modifiers,
 	xkb_keysym_t keysym, bool released, bool *out_replay);
@@ -895,6 +903,8 @@ void shale_config_init(struct shale_server *server);
 void shale_config_reset(struct shale_server *server);
 const char *shale_config_get(struct shale_server *server, const char *key);
 bool shale_config_set(struct shale_server *server, const char *key, const char *value);
+bool shale_config_set_lua(struct shale_server *server, const char *key, const char *value);
+void shale_config_clear_lua_owned(struct shale_server *server);
 const char *shale_config_get_for_monitor(struct shale_server *server,
 	struct shale_monitor *m, const char *key);
 const char *shale_config_get_for_desktop(struct shale_server *server,
@@ -902,6 +912,10 @@ const char *shale_config_get_for_desktop(struct shale_server *server,
 bool shale_config_set_for_monitor(struct shale_server *server,
 	struct shale_monitor *m, const char *key, const char *value);
 bool shale_config_set_for_desktop(struct shale_server *server,
+	struct shale_desktop *d, const char *key, const char *value);
+bool shale_config_set_for_monitor_lua(struct shale_server *server,
+	struct shale_monitor *m, const char *key, const char *value);
+bool shale_config_set_for_desktop_lua(struct shale_server *server,
 	struct shale_desktop *d, const char *key, const char *value);
 double shale_config_get_double(struct shale_server *server, const char *key, double fallback);
 int shale_config_get_int(struct shale_server *server, const char *key, int fallback);
@@ -919,8 +933,10 @@ void shale_config_get_color_for_desktop(struct shale_server *server,
 /* rule.c */
 void shale_rule_init(struct shale_server *server);
 uint32_t shale_rule_add(struct shale_server *server, const char *pattern, const char *options);
+uint32_t shale_rule_add_lua(struct shale_server *server, const char *pattern, const char *options);
 bool shale_rule_remove(struct shale_server *server, uint32_t index);
 void shale_rule_remove_all(struct shale_server *server);
+void shale_rule_remove_lua_owned(struct shale_server *server);
 bool shale_rule_match_state(struct shale_server *server,
 	struct shale_toplevel *toplevel, const char *state);
 bool shale_rule_match_option(struct shale_server *server,
@@ -930,6 +946,11 @@ bool shale_rule_match_option(struct shale_server *server,
 /* xwayland.c */
 bool shale_xwayland_update(struct shale_server *server);
 void shale_xwayland_finish(struct shale_server *server);
+
+/* config_lua.c */
+void shale_lua_init(struct shale_server *server);
+void shale_lua_finish(struct shale_server *server);
+bool shale_lua_reload(struct shale_server *server);
 
 /* ipc_events.c */
 void shale_ipc_emit(struct shale_server *server, struct shale_event *event);

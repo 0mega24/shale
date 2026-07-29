@@ -131,6 +131,12 @@ static int handle_terminate_signal(int signal_number, void *data) {
 	return 0;
 }
 
+static int handle_lua_reload(int signal_number, void *data) {
+	(void)signal_number;
+	shale_lua_reload(data);
+	return 0;
+}
+
 int main(int argc, char *argv[]) {
 	wlr_log_init(WLR_DEBUG, NULL);
 	char *startup_cmd = NULL;
@@ -176,6 +182,8 @@ int main(int argc, char *argv[]) {
 		SIGUSR2, handle_headless_output_add, &server);
 	wl_event_loop_add_signal(wl_display_get_event_loop(server.wl_display),
 		SIGHUP, handle_headless_output_remove, &server);
+	wl_event_loop_add_signal(wl_display_get_event_loop(server.wl_display),
+		SIGUSR1, handle_lua_reload, &server);
 	server.backend = wlr_backend_autocreate(
 		wl_display_get_event_loop(server.wl_display), &server.session);
 	if (server.backend == NULL) {
@@ -256,6 +264,7 @@ int main(int argc, char *argv[]) {
 	shale_animation_init(&server);
 	shale_seat_init(&server);
 	shale_input_init(&server);
+	shale_lua_init(&server);
 
 	const char *socket = wl_display_add_socket_auto(server.wl_display);
 	if (!socket) {
@@ -313,11 +322,12 @@ int main(int argc, char *argv[]) {
 	/*
 	 * Every quit path (IPC `wm -q`, SIGTERM/SIGINT above, or wl_display_run
 	 * returning for any other reason) funnels through here so spawned
-	 * children (shale-hkd, hotkey/scratchpad/startup commands) are always
+	 * children (hotkey/scratchpad/startup commands) are always
 	 * reaped, not just on `wm -R`'s hard restart.
 	 */
 	shale_child_terminate_all(&server);
 
+	shale_lua_finish(&server);
 	shale_ipc_finish(&server);
 	shale_easymotion_finish(&server);
 	shale_bindings_finish(&server);

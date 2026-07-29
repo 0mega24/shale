@@ -36,7 +36,8 @@ static bool is_event_type_word(const char *w) {
 		strcmp(w, "node_state") == 0 ||
 		strcmp(w, "node_flag") == 0 ||
 		strcmp(w, "pointer_action") == 0 ||
-		strcmp(w, "report") == 0;
+		strcmp(w, "report") == 0 ||
+		strcmp(w, "config_reload_error") == 0;
 }
 
 static bool parse_selector(const char *tok, struct ipc_selector *sel, char *err, size_t errlen) {

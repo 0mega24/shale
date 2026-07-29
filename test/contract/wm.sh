@@ -69,8 +69,8 @@ expect_fail "wm --load-state on a non-state JSON file" "$SHALEC_BIN" wm --load-s
 
 out=$("$SHALEC_BIN" wm --binds)
 case "$out" in
-	*"super+j -- shalec easymotion"*) ;;
-	*) fail "default wm --binds should contain super+j easymotion binding, got '$out'" ;;
+	*"super+space -- shalec easymotion"*) ;;
+	*) fail "default wm --binds should contain super+space easymotion binding, got '$out'" ;;
 esac
 
 # wm -r resets the runtime config/rule/bind stores in place without
@@ -95,8 +95,8 @@ case "$out" in
 	*) ;;
 esac
 case "$out" in
-	*"super+j -- shalec easymotion"*) ;;
-	*) fail "wm -r expected default super+j easymotion binding to be restored, got '$out'" ;;
+	*"super+space -- shalec easymotion"*) ;;
+	*) fail "wm -r expected default super+space easymotion binding to be restored, got '$out'" ;;
 esac
 out=$("$SHALEC_BIN" rule -l)
 case "$out" in

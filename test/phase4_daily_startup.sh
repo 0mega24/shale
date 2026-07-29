@@ -3,7 +3,6 @@ set -eu
 
 ROOT=${SHALE_ROOT:-$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)}
 SHALEC=${SHALEC_BIN:-"$ROOT/build/shalec/shalec"}
-HKD=${SHALE_HKD_BIN:-"$ROOT/build/shale-hkd/shale-hkd"}
 TERM_CMD=${TERM_CMD:-"env -u DISPLAY WINIT_UNIX_BACKEND=wayland alacritty"}
 WORKSPACES=${SHALE_WORKSPACES:-"1 2 3 4 5 6 7 8 9 0"}
 
@@ -65,23 +64,7 @@ for workspace in $WORKSPACES; do
 	run wm --bind "super+shift+$key" -- sh -c "bspc node -d '$workspace'"
 done
 
-"$HKD" &
-HKD_PID=$!
-
-i=0
-while ! run wm --binds 2>/tmp/shale-phase4-binds.err | grep -q 'super+Return --'; do
-	i=$((i + 1))
-	if [ "$i" -gt 50 ]; then
-		echo "phase4_daily_startup: shale-hkd did not register super+Return" >&2
-		cat /tmp/shale-phase4-binds.err >&2
-		break
-	fi
-	kill -0 "$HKD_PID" 2>/dev/null || {
-		echo "phase4_daily_startup: shale-hkd exited before registering bindings" >&2
-		break
-	}
-	sleep 0.1
-done
+run wm --bind super+Return -- sh -c "$TERM_CMD"
 run wm --binds >/tmp/shale-phase4-binds 2>/tmp/shale-phase4-binds.err || true
 
 sh -c "$TERM_CMD" &

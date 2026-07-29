@@ -40,6 +40,13 @@ test_child_exe = executable(
 )
 test('child', test_child_exe)
 
+test_lua_config_exe = executable(
+  'test_lua_config',
+  files('test_lua_config.c') + [xdg_shell_protocol_h],
+  dependencies: shale_lib_dep,
+)
+test('lua_config', test_lua_config_exe)
+
 wayland_client = dependency('wayland-client', required: false)
 xcb = dependency('xcb', required: false)
 
@@ -102,6 +109,7 @@ if wayland_client.found()
   animation_close_smoke_test = find_program('animation_close_smoke.sh')
   animation_geometry_smoke_test = find_program('animation_geometry_smoke.sh')
   animation_profile_smoke_test = find_program('animation_profile_smoke.sh')
+  lua_config_smoke_test = find_program('lua_config_smoke.sh')
   test(
     'contract',
     contract_test,
@@ -220,6 +228,16 @@ if wayland_client.found()
       'SHALE_BIN': shale_exe.full_path(),
       'SHALEC_BIN': shalec_exe.full_path(),
       'HEADLESS_CLIENT_BIN': headless_client_exe.full_path(),
+    },
+    timeout: 60,
+  )
+
+  test(
+    'lua_config_smoke',
+    lua_config_smoke_test,
+    env: {
+      'SHALE_BIN': shale_exe.full_path(),
+      'SHALEC_BIN': shalec_exe.full_path(),
     },
     timeout: 60,
   )

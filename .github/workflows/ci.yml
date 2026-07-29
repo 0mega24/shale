@@ -18,6 +18,7 @@ jobs:
             gcc \
             git \
             libxkbcommon \
+            luajit \
             meson \
             ninja \
             pixman \
@@ -36,13 +37,10 @@ jobs:
         run: meson compile -C build
 
       - name: Unit and parser tests
-        run: meson test -C build shale:parser shale:selector shale:tree shale:bindings --print-errorlogs
+        run: meson test -C build shale:parser shale:selector shale:tree shale:bindings shale:lua_config --print-errorlogs
 
       - name: IPC verb-coverage gate
         run: bash scripts/check-ipc-verb-coverage.sh docs/ipc.md src/ipc/parse.c
-
-      - name: shale-hkd tests
-        run: meson test -C build --suite shale-hkd --print-errorlogs
 
   contract:
     name: headless IPC contract
@@ -57,6 +55,7 @@ jobs:
             gcc \
             git \
             libxkbcommon \
+            luajit \
             meson \
             ninja \
             pixman \
