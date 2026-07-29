@@ -50,7 +50,7 @@ Decision key:
 | File | Decision | Why |
 |---|---|---|
 | `shalec/main.c` | KEEP | Thin client speaking the wire format; wire format is unchanged (see `docs/ipc.md`). |
-| `shale-hkd/main.c`, `expand.c`, `expand.h` | KEEP | sxhkdrc parsing, brace expansion, `SIGUSR1` diff/reload, `shalec wm --bind` replay — entirely independent of the render backend. |
+| `shale-hkd/main.c`, `expand.c`, `expand.h` | KEEP *(superseded)* | sxhkdrc parsing, brace expansion, `SIGUSR1` diff/reload, `shalec wm --bind` replay — entirely independent of the render backend. This KEEP was correct at the time of this v1→v2 render-backend audit; `shale-hkd/` was actually removed in Phase 4 Stage 4a (2026-07-29), superseded by the Lua config core's `bind()` (`src/config_lua.c`), per `SCOPE.md`'s 2026-07-18 decision. See `docs/architecture.md`'s "Removed in Phase 4a" note. |
 
 ## `test/`
 

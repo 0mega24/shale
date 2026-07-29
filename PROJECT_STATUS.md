@@ -21,13 +21,14 @@ release note and does not mean every listed change is ready to commit.
   substantial implemented work): Phase 5 is `implemented, unverified`,
   Phase 6 is `partial` — see `docs/phase-audit.md` Phase 5/Phase 6 and
   "Two orphan bugs" below.
-- Latest verification run (2026-07-27): `23` Meson tests registered (`20`
-  `shale:` + `3` `shale-hkd`), `22` passed, `0` failed, `1` existing Xephyr
-  visual smoke skipped (`shale:effects_visual_xephyr_smoke`, expected — no
-  DRI3 on the host X server). Same registered count as Step 5's pass —
-  Step 6's new coverage (a `--scale` fractional-value rejection assertion
-  in `test/contract/monitor.sh`) landed inside the existing
-  `shale:contract` test rather than as a new Meson test target.
+- Latest verification run (2026-07-29, after Phase 4 Stage 4a): `22`
+  Meson tests registered, all `shale:` (`shale-hkd`'s 3 tests are gone —
+  the whole `shale-hkd/` tree was removed in Stage 4a). `21` passed, `0`
+  failed, `1` existing Xephyr visual smoke skipped
+  (`shale:effects_visual_xephyr_smoke`, expected — no DRI3 on the host X
+  server). Net change from the prior 23-test/20-`shale:` count: `-3`
+  `shale-hkd` tests, `+2` new Stage 4a tests (`shale:lua_config`,
+  `shale:lua_config_smoke`).
 - Headless IPC/client contract evidence exists; real-DRM manual smoke
   evidence for Phase 1 was captured 2026-07-26 (see `docs/phase-audit.md`
   Phase 1); nested Xephyr *visual* smoke specifically remains
@@ -73,16 +74,19 @@ release note and does not mean every listed change is ready to commit.
   feature-complete against `docs/ipc.md` §5, but framing correctness, JSON
   schema conformance, and several Phase 3 deliverables are still open — see
   `docs/phase-audit.md` Phase 3.
-- Phase 4 is now officially planned as Lua config core and daily-drive policy,
-  split into:
+- Phase 4 is split into three stages; **Stage 4a is `complete`** (2026-07-29,
+  `docs/execution-plan-2026-07-27.md` Step 7 — see `docs/phase-audit.md`
+  Phase 4):
   - Stage 4a: Lua VM core, `init.lua`, `bind()`/`rule()`/`config()`/
     `config_for()`, provenance, atomic `SIGUSR1` reload,
-    `config_reload_error`, and removal of `shale-hkd`/sxhkdrc.
+    `config_reload_error`, and removal of `shale-hkd`/sxhkdrc — **done**.
+    LuaJIT is linked via plain `dependency('luajit')` (pkg-config), not a
+    Meson wrap — no maintained upstream wrap exists, and the dev/CI
+    environment already ships a `luajit.pc`.
   - Stage 4b: runtime profiles, EDID monitor identity/profiles,
-    `shale.monitors()`, and `autostart{}`.
+    `shale.monitors()`, and `autostart{}`. Not started.
   - Stage 4c: `idle{}` policy, internal dim overlay, lock/suspend command
-    spawning, and `idle_state`.
-  Not started yet — no code exists for any of the three stages.
+    spawning, and `idle_state`. Not started.
 - `SCOPE.md` now admits the Lua config core as Core scope and no longer lists
   Lua config under Never.
 - Phase 5: `implemented, unverified` (backfilled 2026-07-27, see

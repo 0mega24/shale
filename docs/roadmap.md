@@ -192,7 +192,10 @@ subsystems build on top of them.
 ### Stage 4a — Lua VM core
 
 Deliverables:
-- LuaJIT vendored through a Meson wrap and linked into the compositor.
+- LuaJIT linked into the compositor. Linked via plain `dependency('luajit')`
+  (pkg-config), not a Meson wrap/subproject — no maintained meson-wrapped
+  LuaJIT exists upstream (LuaJIT's own build is a hand-rolled Makefile),
+  and the dev/CI environment already ships a system `luajit.pc`.
 - `~/.config/shale/init.lua` loading, respecting `$XDG_CONFIG_HOME`, with
   fallback to an installed default `/etc/xdg/shale/init.lua`.
 - Ordinary Lua `require()` works for modules in the shale config

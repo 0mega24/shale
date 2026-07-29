@@ -276,7 +276,7 @@ setters (§10); they are not shale's own render passes.
 | `-R`, `--restart-hard` | | disconnect every client and re-exec the compositor process |
 | `-q`, `--quit` | | terminate the session |
 | `-g`, `--get-status` | | print the bspwm-style status line once |
-| `--bind` | `COMBO -- CMD...` | register a hotkey binding, replayed by `shale-hkd` |
+| `--bind` | `COMBO -- CMD...` | register a hotkey binding, matched and run by shale itself |
 | `--unbind` | `COMBO` | remove a binding |
 | `--binds` | | list all active bindings, one per line: `COMBO -- CMD...` |
 
@@ -499,6 +499,7 @@ node_state 0x02 0x0a 0x1c floating on
 node_flag 0x02 0x0a 0x1c urgent on
 pointer_action 0x02 0x0a 0x1c move_begin
 report WMWLMmMFfff:LT:TT:G
+config_reload_error init.lua:12: attempt to call a nil value (global 'bnid')
 ```
 
 `report` is emitted after every state change: the bspwm-style
@@ -511,7 +512,16 @@ JSON mode (`--json`), one object per line, same event set:
 {"event":"node_focus","monitor":"0x02","desktop":"0x0a","node":"0x1c"}
 {"event":"node_presel","monitor":"0x02","desktop":"0x0a","node":"0x1c","dir":"east","ratio":0.62}
 {"event":"node_state","monitor":"0x02","desktop":"0x0a","node":"0x1c","state":"floating","value":true}
+{"event":"config_reload_error","error":"init.lua:12: attempt to call a nil value (global 'bnid')"}
 ```
+
+`config_reload_error` fires on a `SIGUSR1` reload whenever the candidate
+`init.lua` fails to parse or run; the previous Lua-owned config/rule/bind
+state is left completely untouched (docs/roadmap.md Phase 4 Stage 4a). It
+is not emitted for the initial startup load — a startup failure falls back
+silently (per requirement) to `/etc/xdg/shale/init.lua` and then a
+built-in default, logged to stderr only, since no IPC client can be
+subscribed yet at that point in startup.
 
 No ordering guarantee is made *between* distinct event types emitted for
 the same logical change beyond what's documented per-event; `report`
@@ -541,10 +551,10 @@ output. Extensions are additive: new subjects (`wm --bind`, `scratchpad`),
 new namespaced config keys, new rule options. A script written for `bspc`
 works against `shalec` when `bspc` resolves to `shalec` on `$PATH`, for
 anything that doesn't touch a shale-only feature. A shell alias is **not**
-enough for hotkey replay: `shale-hkd` runs configured commands through
-`sh -c`, and those child shells don't inherit interactive aliases — use a
-real `bspc` wrapper/symlink in a directory prepended to the `PATH`
-inherited by `shale-hkd`.
+enough for hotkey replay: shale runs bound commands through `sh -c`
+directly, and those child shells don't inherit interactive aliases — use a
+real `bspc` wrapper/symlink in a directory prepended to `PATH` before
+launching shale (see `test/phase4_bspc_path.sh`).
 
 Unknown flags and unknown subjects are rejected with status `1`. Unknown
 JSON fields on client requests (none currently accept JSON input — all

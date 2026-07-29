@@ -180,6 +180,8 @@ src/
 ├── history.c                    # focus history
 ├── child.c                       # process-group tracking, SIGCHLD reaping
 ├── config.c                       # key/value store, monitor/desktop scoping
+├── config_lua.c                   # Phase 4: LuaJIT VM lifecycle, bind()/rule()/
+│                                   # config()/config_for(), pending-staging reload
 ├── animation.c                     # tween/animation state machine
 ├── animation_profile.c              # named animation profile table
 ├── easymotion.c                      # modal jump-label overlay (Cairo/Pango)
@@ -204,12 +206,44 @@ contrib/
 └── shalerc.example
 ```
 
-**Removed in Phase 4a:** `contrib/sxhkdrc.example` is already gone from
-the tree. `shale-hkd/` (the sxhkdrc replay daemon, `shale-hkd/main.c` +
-`expand.c`) is still present as of this writing; Stage 4a deletes it
-along with its three registered Meson tests (`shale-hkd:expand`,
-`:load`, `:real_sxhkdrc`) once the Lua config core replaces sxhkd-
-compatible hotkey loading.
+**Removed in Phase 4a:** `contrib/sxhkdrc.example` and `shale-hkd/` (the
+sxhkdrc replay daemon, `shale-hkd/main.c` + `expand.c`) are gone from the
+tree, along with their three registered Meson tests (`shale-hkd:expand`,
+`:load`, `:real_sxhkdrc`). `src/keybind.c`'s bind table is now populated
+either directly over IPC (`wm --bind`) or by `config_lua.c`'s `bind()`,
+both funneling through the same `shale_bindings_add()`/`_add_lua()` pair.
+
+### Lua evaluation lifecycle (Phase 4 Stage 4a)
+
+- A fresh LuaJIT `lua_State` is created for every load attempt (startup
+  and every `SIGUSR1` reload) and closed again once that attempt finishes
+  — there is no persistent VM held on `shale_server` between reloads.
+- `bind()`/`rule()`/`config()`/`config_for()` never touch the live
+  config/rule/bind stores while the script is evaluating; they append to a
+  `struct shale_lua_pending` staging list instead. Only once the whole
+  script returns from `lua_pcall` without error does
+  `apply_pending()` clear prior Lua-owned state and commit the staged
+  state in one pass — a mid-script error therefore leaves zero
+  partially-applied state.
+- Provenance: `shale_config_entry`/`shale_binding`/`shale_rule` each carry
+  a `bool from_lua`. Anything set directly through `shalec` (IPC) is
+  `from_lua == false` and survives a Lua reload untouched;
+  `shale_config_clear_lua_owned()`/`shale_bindings_remove_lua_owned()`/
+  `shale_rule_remove_lua_owned()` only ever remove `from_lua == true`
+  entries.
+- Startup load order: `$XDG_CONFIG_HOME/shale/init.lua` (or
+  `~/.config/shale/init.lua`) → `/etc/xdg/shale/init.lua` → a compiled-in
+  default `init.lua` string in `config_lua.c`. Each failure is logged to
+  `WLR_ERROR` and falls through to the next; there is no meson `install()`
+  target yet, so the `/etc/xdg` path only ever resolves on a system that
+  ships one out of band.
+- `SIGUSR1` reload only retries the user's own `init.lua` — no fallback to
+  `/etc/xdg` or the built-in default, since those are strictly a
+  first-load safety net. A parse/runtime error emits `config_reload_error`
+  over IPC and logs to stderr; the live state is untouched.
+- Crash isolation: every Lua evaluation runs inside `lua_pcall`, so a
+  script error (or `error()` call) is a normal Lua error return, never a
+  C-level panic into the compositor.
 
 There is no per-file KEEP/REWRITE/DROP table to point to beyond
 `docs/audit.md`, which predates several of these modules

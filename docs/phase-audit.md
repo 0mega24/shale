@@ -21,9 +21,9 @@ contract against SceneFX 0.5 and wlroots 0.20. Phases 1, 2, and 3 closed
 `implemented, unverified` (one real reconnect-restoration gap, correctly
 Stage 4b's to fix, not Phase 5's), Phase 6 is `partial`
 (`shalec screenshot`/`clipboard` unbuilt, several real-client-dependent
-items unverifiable in this environment). Phase 4 (Lua config core) has not
-started yet — it has no phase-audit section because there's nothing to
-audit.
+items unverifiable in this environment). Phase 4 Stage 4a (Lua VM core)
+closed 2026-07-29 (`docs/execution-plan-2026-07-27.md` Step 7); Stages 4b
+and 4c are not started.
 
 ## Phase 0 - Documents before code
 
@@ -670,6 +670,100 @@ Exit evidence:
     contract-tested end to end the way hotplug now is).
   - CI verb-coverage gate is green: yes (`scripts/check-ipc-verb-
     coverage.sh` in `.github/workflows/ci.yml`).
+
+## Phase 4 - Lua config core & daily-drive policy
+
+Status: Stage 4a `complete` (2026-07-29,
+`docs/execution-plan-2026-07-27.md` Step 7). Stages 4b and 4c: `planned`,
+no code exists yet.
+
+### Stage 4a — Lua VM core
+
+Implemented:
+- LuaJIT linked via `dependency('luajit')` (`meson.build`,
+  `src/meson.build`) — pkg-config, not a Meson wrap; see `docs/roadmap.md`
+  Stage 4a for why no wrap was used.
+- `src/config_lua.c`: a fresh `lua_State` per load attempt (startup and
+  every `SIGUSR1`), full stdlib via `luaL_openlibs`, `bind()`/`rule()`/
+  `config()`/`config{}`/`config_for()` registered as C functions that
+  stage into a `struct shale_lua_pending` rather than mutating live
+  stores during evaluation.
+- Path resolution: `$XDG_CONFIG_HOME/shale/init.lua` (falling back to
+  `~/.config/shale/init.lua`), then `/etc/xdg/shale/init.lua`, then a
+  compiled-in default `init.lua` string (`default_init_lua` in
+  `config_lua.c`) — tried in order at startup only; `SIGUSR1` only ever
+  retries the user path.
+- Provenance: `bool from_lua` on `shale_config_entry`/`shale_binding`/
+  `shale_rule` (`shale.h`); `shale_config_set_lua()`/
+  `shale_bindings_add_lua()`/`shale_rule_add_lua()` mark entries
+  Lua-owned, `shale_config_clear_lua_owned()`/
+  `shale_bindings_remove_lua_owned()`/`shale_rule_remove_lua_owned()`
+  clear only those. Verified by `test_lua_config`'s
+  `test_reload_clears_removed_binds_preserves_shalec`.
+- Atomic reload: `apply_pending()` resolves every `config_for()` scope
+  selector *before* mutating anything (so an unresolvable scope rejects
+  the whole candidate), then clears Lua-owned state and commits the
+  staged binds/rules/config in one pass. A `lua_pcall` error, and a
+  post-resolution `config_for()` failure, both leave the live stores
+  byte-for-byte unchanged — verified by `test_lua_config`'s
+  `test_syntax_error_rejects_atomically`,
+  `test_runtime_error_rejects_atomically`, and
+  `test_config_for_unknown_scope_rejects_whole_reload`, and by
+  `test/lua_config_smoke.sh`'s broken-`init.lua` case over the real IPC
+  socket.
+- `config_reload_error` IPC event: `shale.h` enum + `lua_error[512]`
+  field, `ipc_event_type_name`/terse/JSON encodings
+  (`src/ipc/subscribe.c`, `src/ipc/query.c`), subscribable via
+  `src/ipc/parse.c`'s event whitelist, documented in `docs/ipc.md` §6.
+  Fired only on `SIGUSR1` failures (not startup failures, which have no
+  possible subscriber yet and only log to `WLR_ERROR`).
+- Crash isolation: every evaluation runs inside `lua_pcall`; a broken
+  script is a normal Lua error return, never a C-level panic.
+- `shale-hkd`/sxhkdrc removed entirely: `shale-hkd/` deleted, `meson.build`
+  no longer has `subdir('shale-hkd')`, its three registered Meson tests
+  are gone. `docs/audit.md`'s old KEEP row is annotated superseded rather
+  than rewritten (historical record).
+- `src/keybind.c`'s compiled-in default bind moved off `super+j` to
+  `super+space` (`shale_bindings_add_defaults()`) so it doesn't shadow the
+  default `init.lua`'s vim-homerow `super+h/j/k/l` focus-movement binds;
+  `test/contract/wm.sh` updated to match.
+
+Exit test (docs/roadmap.md Stage 4a, verbatim):
+- No user config → built-in default `init.lua` gives a usable session
+  (terminal, kill, focus movement, desktop switching): `test_lua_config`'s
+  `test_startup_default_registers_binds` and
+  `test/lua_config_smoke.sh`'s first block (real headless process, no
+  `$XDG_CONFIG_HOME/shale/init.lua`), which also confirms
+  `bindings.chain_timeout_ms`/etc. (pre-existing config-driven timing) is
+  untouched by the Lua path.
+- Custom `init.lua` using `bind()`/`rule()`/`config()`/`config_for()`
+  applies on startup, visible through `wm --binds`/`rule -l`/`config`:
+  `test/lua_config_smoke.sh` block 2, real IPC round trip.
+- `SIGUSR1` applies a changed config without a restart, removing
+  Lua-owned entries dropped from the file: `test/lua_config_smoke.sh`
+  block 3.
+- Live state set through direct `shalec` survives a Lua reload: same
+  block, the `super+z` bind set via `wm --bind` before the reload.
+- A broken `init.lua` is rejected atomically, previous state remains,
+  `config_reload_error` is emitted, compositor keeps running:
+  `test/lua_config_smoke.sh` block 4 (`subscribe config_reload_error`
+  over a real socket, plus a `query -M` liveness check after).
+- The tree no longer builds or tests `shale-hkd`: confirmed by
+  `meson test -C build --list` showing zero `shale-hkd:*` entries.
+
+All six exit-test bullets pass. Stage 4a is `complete`.
+
+Not yet done (explicitly out of Stage 4a's scope, tracked for 4b/4c):
+- `bind(combo, function)` Lua-callback binds — the plan's own "Risks"
+  section already concluded string-command `bind()` is sufficient for v1;
+  no C-side support exists for a Lua function value as the second
+  argument (`l_bind()` in `config_lua.c` calls `luaL_checkstring` on it).
+- `profile()`, `monitor()`, `shale.monitors()`, `autostart{}`, `idle{}` —
+  Stage 4b/4c, not started.
+- No `meson install()` target exists yet, so `/etc/xdg/shale/init.lua`
+  never resolves on this tree unless installed out of band; the
+  compiled-in default string is what actually backstops "no config
+  anywhere" in practice today.
 
 ## Phase 5 - Multi-monitor, rules, scratchpad, Xwayland
 

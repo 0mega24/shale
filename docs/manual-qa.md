@@ -16,7 +16,9 @@ replacement for a real terminal in manual QA.
 
 Automated evidence:
 - `meson compile -C build`: pass.
-- `meson test -C build --suite shale-hkd`: pass.
+- `meson test -C build --suite shale-hkd`: pass. (Historical: `shale-hkd`
+  and its test suite were removed in Phase 4 Stage 4a, superseded by the
+  Lua config core's `bind()`/`test_lua_config`.)
 - `meson test -C build shale:parser shale:selector shale:tree shale:bindings`:
   pass.
 - `meson test -C build shale:contract`: pass when run outside the sandbox;

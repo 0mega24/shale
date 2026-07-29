@@ -14,8 +14,8 @@ key/value parsing, rule pattern matching.
 
 - Run via `meson test`, one test binary per module (`test_tree`,
   `test_parser`, `test_selector`, and, once rule matching exists,
-  `test_rule`). `test_bindings` and `shale-hkd`'s expansion test are also
-  Layer 1 tests.
+  `test_rule`). `test_bindings` and `test_lua_config` (Phase 4 Stage 4a)
+  are also Layer 1 tests.
 - No live compositor session in this layer; pure tree/parser code should be
   structured so it doesn't require a live `wl_display` to construct a tree
   and run operations on it. Some test binaries still link the shared shale
@@ -152,17 +152,19 @@ one full working day before considering the phase's manual QA complete.
 This is the cheapest way to catch state leaks, focus-history bugs, and
 memory growth that scripted tests don't reach.
 
-For Phase 4's real `sxhkdrc` soak, run `test/phase4_bspc_path.sh` first
+For Phase 4's real `init.lua` soak, run `test/phase4_bspc_path.sh` first
 and prepend the printed wrapper directory to the `PATH` inherited by
-`shale` and `shale-hkd`. The real config still invokes `bspc`; a shell
-alias is not inherited by `sh -c` hotkey replay, so `bspc` must be a real
-wrapper or symlink that resolves to `shalec` on `$PATH`.
+`shale`. If `init.lua` binds shell out to `bspc`, a shell alias is not
+inherited by `sh -c` hotkey execution, so `bspc` must be a real wrapper or
+symlink that resolves to `shalec` on `$PATH`.
 
 For a real-TTY Phase 4 launch, use `test/phase4_tty_daily_drive.sh`. It
-builds the current tree, creates the `bspc` wrapper, applies the minimal Phase 4-safe config from
-`test/phase4_daily_startup.sh`, starts `shale-hkd` against the default
-`~/.config/sxhkd/sxhkdrc`, installs emergency quit bindings, and runs under
-a timeout by default. Keep SSH or another already-open terminal available
+builds the current tree, creates the `bspc` wrapper, applies the minimal
+Phase 4-safe config from `test/phase4_daily_startup.sh` (binds are set
+live over IPC by that script; `~/.config/shale/init.lua`, if present, is
+also loaded by `shale` itself at startup), installs emergency quit
+bindings, and runs under a timeout by default. Keep SSH or another
+already-open terminal available
 for `shalec wm -q`; do not rely on switching VTs after launch on machines
 where Ctrl+Alt+Fn is known not to work under the DRM session.
 The startup also installs a direct `Super+Alt+Return` fallback for
@@ -176,9 +178,9 @@ recognizes.
   Arch container with the distro `wlroots0.20` package when available, with
   `subprojects/wlroots.wrap` providing the pinned wlroots 0.20.0 fallback
   for local and CI environments that do not ship that pkg-config dependency.
-- Every push and pull request runs `meson setup`, `meson compile`, the
-  parser/selector/tree/bindings tests, and the `shale-hkd` suite. This is
-  the unprivileged Phase 0 CI skeleton.
+- Every push and pull request runs `meson setup`, `meson compile`, and the
+  parser/selector/tree/bindings/lua_config tests. This is the unprivileged
+  Phase 0 CI skeleton.
 - `shale:contract` is present as a manual `workflow_dispatch` job because it
   creates a real headless Wayland compositor socket. It should be promoted to
   a default PR gate only after the chosen runner is known to allow that
