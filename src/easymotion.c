@@ -138,7 +138,7 @@ static bool resolve_font_file(const char *font_file, char *out_family, size_t ou
 	}
 
 	if (!FcConfigAppFontAddFile(NULL, (const FcChar8 *)font_file)) {
-		wlr_log(WLR_ERROR, "easymotion.font_file: failed to load '%s'", font_file);
+		shale_log_error("easymotion.font_file: failed to load '%s'", font_file);
 		cached_ok = false;
 		return false;
 	}
@@ -146,14 +146,14 @@ static bool resolve_font_file(const char *font_file, char *out_family, size_t ou
 	int count = 0;
 	FcPattern *pattern = FcFreeTypeQuery((const FcChar8 *)font_file, 0, NULL, &count);
 	if (pattern == NULL) {
-		wlr_log(WLR_ERROR, "easymotion.font_file: '%s' is not a font fontconfig recognizes",
+		shale_log_error("easymotion.font_file: '%s' is not a font fontconfig recognizes",
 			font_file);
 		cached_ok = false;
 		return false;
 	}
 	FcChar8 *family = NULL;
 	if (FcPatternGetString(pattern, FC_FAMILY, 0, &family) != FcResultMatch || family == NULL) {
-		wlr_log(WLR_ERROR, "easymotion.font_file: '%s' has no usable family name", font_file);
+		shale_log_error("easymotion.font_file: '%s' has no usable family name", font_file);
 		FcPatternDestroy(pattern);
 		cached_ok = false;
 		return false;
@@ -194,7 +194,7 @@ static struct wlr_buffer *render_label_buffer(struct shale_server *server, const
 	cairo_t *measure_cr = cairo_create(measure_surface);
 	PangoLayout *layout = pango_cairo_create_layout(measure_cr);
 	char font_desc[256];
-	snprintf(font_desc, sizeof(font_desc), "%s %d", font_family, font_size);
+	snprintf(font_desc, sizeof(font_desc), "%.200s %d", font_family, font_size);
 	PangoFontDescription *font = pango_font_description_from_string(font_desc);
 	pango_layout_set_font_description(layout, font);
 	pango_layout_set_text(layout, text, -1);
@@ -206,7 +206,7 @@ static struct wlr_buffer *render_label_buffer(struct shale_server *server, const
 	if (width < min_width) width = min_width;
 	if (height < min_height) height = min_height;
 
-	struct label_buffer *buffer = calloc(1, sizeof(*buffer));
+	struct label_buffer *buffer = shale_xcalloc(1, sizeof(*buffer));
 	if (buffer == NULL) {
 		pango_font_description_free(font);
 		g_object_unref(layout);
@@ -289,7 +289,7 @@ static bool add_label(struct shale_server *server, struct shale_node *node,
 	int ly = box.y + box.height / 2 - height / 2;
 	wlr_scene_node_set_position(&scene_buffer->node, lx, ly);
 
-	struct shale_easymotion_label *label = calloc(1, sizeof(*label));
+	struct shale_easymotion_label *label = shale_xcalloc(1, sizeof(*label));
 	if (label == NULL) {
 		wlr_scene_node_destroy(&scene_buffer->node);
 		wlr_buffer_drop(buffer);
@@ -462,7 +462,7 @@ static int split_words(char *buf, char **argv, int max) {
 static void run_action(struct shale_server *server, uint32_t node_id) {
 	char action[768];
 	if (!build_action(server->easymotion.action, node_id, action, sizeof(action))) {
-		wlr_log(WLR_ERROR, "easymotion action is missing '{}' or is too long");
+		shale_log_error("easymotion action is missing '{}' or is too long");
 		easymotion_clear(server);
 		return;
 	}
@@ -476,12 +476,12 @@ static void run_action(struct shale_server *server, uint32_t node_id) {
 	struct ipc_command cmd;
 	char err[256];
 	if (!ipc_parse(argc, argv, &cmd, err, sizeof(err))) {
-		wlr_log(WLR_ERROR, "easymotion action parse failed: %s", err);
+		shale_log_error("easymotion action parse failed: %s", err);
 		return;
 	}
 	struct ipc_response resp = ipc_exec(server, &cmd, NULL);
 	if (resp.status != IPC_OK) {
-		wlr_log(WLR_ERROR, "easymotion action failed: %s",
+		shale_log_error("easymotion action failed: %s",
 			resp.payload != NULL ? resp.payload : "unknown error");
 	}
 	free(resp.payload);

@@ -81,6 +81,7 @@ static void registry_global_remove(void *data, struct wl_registry *registry, uin
 static void registry_global(void *data, struct wl_registry *registry, uint32_t name,
 		const char *interface, uint32_t version) {
 	(void)data;
+	(void)version;
 	if (strcmp(interface, wl_shm_interface.name) == 0) {
 		shm = wl_registry_bind(registry, name, &wl_shm_interface, 1);
 	} else if (strcmp(interface, zwlr_screencopy_manager_v1_interface.name) == 0) {

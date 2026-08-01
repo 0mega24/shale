@@ -6,7 +6,7 @@
 #include "shale.h"
 
 static struct shale_monitor *make_monitor(struct shale_server *server, const char *name) {
-	struct shale_monitor *m = calloc(1, sizeof(*m));
+	struct shale_monitor *m = shale_xcalloc(1, sizeof(*m));
 	m->id = ++server->next_monitor_id;
 	snprintf(m->name, sizeof(m->name), "%s", name != NULL ? name : "Monitor");
 	m->usable_rectangle = m->rectangle;
@@ -14,7 +14,7 @@ static struct shale_monitor *make_monitor(struct shale_server *server, const cha
 }
 
 static struct shale_desktop *make_desktop(struct shale_server *server, const char *name) {
-	struct shale_desktop *d = calloc(1, sizeof(*d));
+	struct shale_desktop *d = shale_xcalloc(1, sizeof(*d));
 	d->id = ++server->next_desktop_id;
 	snprintf(d->name, sizeof(d->name), "%s", name != NULL ? name : "Desktop");
 	d->layout = DESKTOP_TILED;
@@ -230,7 +230,7 @@ bool shale_monitor_reorder_desktops(struct shale_monitor *m,
 		return false;
 	}
 
-	struct shale_desktop **ordered = calloc(count, sizeof(*ordered));
+	struct shale_desktop **ordered = shale_xcalloc(count, sizeof(*ordered));
 	for (int i = 0; i < name_count; i++) {
 		struct shale_desktop *d = find_desktop_by_name(m, names[i]);
 		if (d == NULL) {
@@ -666,4 +666,28 @@ void shale_monitor_identity_string(struct shale_monitor *m, char *out, size_t ou
 	const char *make, *model, *serial;
 	shale_monitor_identity_parts(m, &make, &model, &serial);
 	snprintf(out, outlen, "%s:%s:%s", make, model, serial);
+}
+
+/* A monitor identity selector is exactly "<MAKE>:<MODEL>:<SERIAL>" (docs/
+ * ipc.md §11/§4) -- three non-empty colon-separated segments. Used to tell
+ * an identity selector apart from a plain monitor name in monitor_profile.c
+ * and config_lua.c's config_for() pending-profile handling, since only
+ * identity selectors are allowed to target a monitor that isn't connected
+ * yet. */
+bool shale_string_is_monitor_identity(const char *s) {
+	if (s == NULL) {
+		return false;
+	}
+	const char *first = strchr(s, ':');
+	if (first == NULL || first == s) {
+		return false;
+	}
+	const char *second = strchr(first + 1, ':');
+	if (second == NULL || second == first + 1) {
+		return false;
+	}
+	if (strchr(second + 1, ':') != NULL || second[1] == '\0') {
+		return false;
+	}
+	return true;
 }

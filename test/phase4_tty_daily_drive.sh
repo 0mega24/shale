@@ -4,21 +4,36 @@ set -eu
 RENDERER=${WLR_RENDERER:-gles2}
 RUN_TIMEOUT=36000
 BUILD_ONLY=0
+STATUS_INTERVAL=30
 
 usage() {
 	cat <<EOF
 usage: $0 [--pixman] [--no-build] [--timeout SECONDS|--no-timeout]
+          [--status-interval SECONDS]
 
 Launch shale from a real TTY for the Phase 4 daily-drive soak.
 
-This helper does not rely on VT switching after launch. It installs a
-repo-local bspc wrapper, starts shale with emergency quit bindings, and runs
-under timeout by default so the session exits even if Ctrl+Alt+Fn switching
-does not work on the test machine.
+This helper does not rely on VT switching after launch. It runs shale
+directly under \`timeout\` by default so the session exits even if
+Ctrl+Alt+Fn switching does not work on the test machine, and it collects
+three observability streams alongside the compositor's own log:
+  - a full IPC event stream (\`shalec subscribe --json\`, every event type)
+  - a periodic bspwm-style status line + monitor/desktop snapshot
+  - a start/end summary once the session exits (exit code, wall time,
+    whether shale looks like it crashed vs. was quit cleanly)
+
+Everything shale does at startup -- config, rules, keybinds, autostart
+(wallpaper, ssh-agent, polybar, skippy-xd, desktop ring), and idle policy
+-- now lives in ~/.config/shale/{init,config,rules,keybinds,autostart,
+idle}.lua and applies on its own; this script no longer injects a separate
+startup script or a \`bspc\` PATH shim (test/phase4_bspc_path.sh is still
+available for scripts that specifically need one, just not used here). It
+does still put build/shalec on PATH, since there's no meson install()
+target yet and the dotfiles call \`shalec\` directly.
 
 Defaults:
   timeout: 36000 seconds (10 hours)
-  startup: test/phase4_daily_startup.sh
+  status snapshot interval: ${STATUS_INTERVAL}s
 
 Before launching from the TTY, starting an SSH session from another machine
 or another already-open terminal is strongly recommended. Companion commands:
@@ -52,6 +67,15 @@ while [ "$#" -gt 0 ]; do
 			RUN_TIMEOUT=0
 			shift
 			;;
+		--status-interval)
+			shift
+			if [ "$#" -eq 0 ]; then
+				echo "--status-interval requires seconds" >&2
+				exit 2
+			fi
+			STATUS_INTERVAL=$1
+			shift
+			;;
 		-h|--help)
 			usage
 			exit 0
@@ -73,9 +97,6 @@ elif [ ! -x ./build/src/shale ] || [ ! -x ./build/shalec/shalec ]; then
 	exit 1
 fi
 
-WRAPPER_OUTPUT=$(./test/phase4_bspc_path.sh)
-WRAPPER_DIR=$ROOT/build/phase4-bspc-path
-
 if [ -z "${XDG_RUNTIME_DIR:-}" ]; then
 	if [ -d "/run/user/$(id -u)" ]; then
 		XDG_RUNTIME_DIR=/run/user/$(id -u)
@@ -86,53 +107,142 @@ fi
 mkdir -p "$XDG_RUNTIME_DIR"
 chmod 700 "$XDG_RUNTIME_DIR"
 
-export PATH=$WRAPPER_DIR:$ROOT/build/shalec:$PATH
-export SHALE_ROOT=$ROOT
 export XDG_RUNTIME_DIR
 export WLR_BACKENDS=${WLR_BACKENDS:-drm,libinput}
 export WLR_RENDERER=$RENDERER
 export WLR_LIBINPUT_NO_DEVICES=${WLR_LIBINPUT_NO_DEVICES:-0}
 export LIBSEAT_BACKEND=${LIBSEAT_BACKEND:-logind}
-LOG_FILE=${SHALE_TTY_LOG:-"$XDG_RUNTIME_DIR/shale-phase4-tty.log"}
+# No meson install() target exists yet (docs/phase-audit.md Phase 4), so
+# `shalec` isn't on PATH anywhere by default -- and unlike the old
+# phase4_bspc_path.sh wrapper this script used to set up, ~/.config/shale's
+# keybinds.lua/autostart.lua/rules.lua call `shalec` directly, not `bspc`,
+# so they need the real binary reachable by that name.
+export PATH="$ROOT/build/shalec:$PATH"
+
+SESSION_DIR=${SHALE_TTY_SESSION_DIR:-"$XDG_RUNTIME_DIR/shale-phase4-session-$(date +%Y%m%d-%H%M%S)"}
+mkdir -p "$SESSION_DIR"
+LOG_FILE="$SESSION_DIR/shale.log"
+EVENTS_FILE="$SESSION_DIR/events.jsonl"
+STATUS_FILE="$SESSION_DIR/status.log"
+SUMMARY_FILE="$SESSION_DIR/summary.txt"
+SOCKET="$XDG_RUNTIME_DIR/shale-socket"
+SHALEC=$ROOT/build/shalec/shalec
 
 if [ -n "${DISPLAY:-}" ] || [ -n "${WAYLAND_DISPLAY:-}" ]; then
 	echo "warning: DISPLAY/WAYLAND_DISPLAY is set; this helper is intended for a real TTY" >&2
 fi
 
 cat <<EOF
-$WRAPPER_OUTPUT
-
 Launching Phase 4 daily-drive session from TTY
   XDG_RUNTIME_DIR=$XDG_RUNTIME_DIR
   WLR_BACKENDS=$WLR_BACKENDS
   WLR_RENDERER=$WLR_RENDERER
   LIBSEAT_BACKEND=$LIBSEAT_BACKEND
-  PATH prefix=$WRAPPER_DIR:$ROOT/build/shalec
-  log: $LOG_FILE
   timeout: ${RUN_TIMEOUT}s (0 disables)
 
-Emergency in-session quit bindings:
+  session dir: $SESSION_DIR
+    shale.log    - compositor stderr/stdout (wlr_log, config_lua, etc.)
+    events.jsonl - every IPC event, one JSON object per line
+    status.log   - a status snapshot every ${STATUS_INTERVAL}s (wm -g +
+                   query -M/-D), so a post-mortem doesn't depend on
+                   whatever was on screen at the time
+    summary.txt  - written once the session ends: exit code, wall time,
+                   last status line seen
+
+  live tail while running, from SSH or another terminal:
+    tail -f $LOG_FILE
+    tail -f $EVENTS_FILE
+    tail -f $STATUS_FILE
+
+Emergency in-session quit bindings (~/.config/shale/keybinds.lua):
   Ctrl+Alt+BackSpace
   Ctrl+Alt+Escape
   Super+Alt+Escape
 
-Companion quit from SSH or another already-open terminal:
+Companion commands from SSH or another already-open terminal:
   export XDG_RUNTIME_DIR=$XDG_RUNTIME_DIR
-  $ROOT/build/shalec/shalec wm -q
-
-Workspace checks from SSH or another already-open terminal:
-  $ROOT/build/shalec/shalec query -D
-  $ROOT/build/shalec/shalec workspace -f 2
-  $ROOT/build/shalec/shalec workspace -f 1
+  $SHALEC wm -g
+  $SHALEC query -T
+  $SHALEC wm -q
 EOF
 
-SESSION_STARTUP="i=0; while [ ! -S \"\$XDG_RUNTIME_DIR/shale-socket\" ]; do i=\$((i + 1)); [ \"\$i\" -le 100 ] || exit 1; sleep 0.1; done; ./build/shalec/shalec wm --bind ctrl+alt+BackSpace -- ./build/shalec/shalec wm -q; ./build/shalec/shalec wm --bind ctrl+alt+Escape -- ./build/shalec/shalec wm -q; ./build/shalec/shalec wm --bind super+alt+Escape -- ./build/shalec/shalec wm -q; exec ./test/phase4_daily_startup.sh"
+START_TIME=$(date +%s)
 
-if [ "$RUN_TIMEOUT" -gt 0 ]; then
-	if command -v timeout >/dev/null 2>&1; then
-		exec timeout --foreground "$RUN_TIMEOUT" ./build/src/shale -s "$SESSION_STARTUP" >"$LOG_FILE" 2>&1
+# --- background observers, started once the socket exists ---
+wait_for_socket() {
+	i=0
+	while [ ! -S "$SOCKET" ]; do
+		i=$((i + 1))
+		[ "$i" -le 200 ] || return 1
+		sleep 0.1
+	done
+	return 0
+}
+
+run_observers() {
+	if ! wait_for_socket; then
+		echo "observers: shale-socket never appeared, giving up" >>"$STATUS_FILE"
+		return
 	fi
-	echo "warning: timeout command not found; running without auto-exit" >&2
-fi
+	"$SHALEC" subscribe --json >"$EVENTS_FILE" 2>&1 &
+	echo "$!" >"$SESSION_DIR/subscribe.pid"
 
-exec ./build/src/shale -s "$SESSION_STARTUP" >"$LOG_FILE" 2>&1
+	while true; do
+		{
+			printf '=== %s ===\n' "$(date -Iseconds)"
+			"$SHALEC" wm -g 2>&1
+			"$SHALEC" query -M 2>&1
+			"$SHALEC" query -D 2>&1
+		} >>"$STATUS_FILE" 2>&1
+		sleep "$STATUS_INTERVAL"
+	done
+}
+
+run_observers &
+OBSERVER_PID=$!
+
+write_summary() {
+	exit_code=$1
+	end_time=$(date +%s)
+	duration=$((end_time - START_TIME))
+	{
+		printf 'exit code:    %s\n' "$exit_code"
+		printf 'wall time:    %ss\n' "$duration"
+		last_block_line=$(grep -n '^=== ' "$STATUS_FILE" 2>/dev/null | tail -n 1 | cut -d: -f1)
+		if [ -n "${last_block_line:-}" ]; then
+			printf 'last status block:\n%s\n' "$(tail -n "+$last_block_line" "$STATUS_FILE")"
+		else
+			printf 'last status block:  (none captured)\n'
+		fi
+		if [ "$exit_code" -ne 0 ] && [ "$exit_code" -ne 124 ]; then
+			printf 'note:         nonzero, non-timeout exit -- check shale.log for a crash\n'
+		elif [ "$exit_code" -eq 124 ]; then
+			printf 'note:         hit the --timeout wall clock, not a crash\n'
+		fi
+	} >"$SUMMARY_FILE"
+	cat "$SUMMARY_FILE"
+}
+
+cleanup() {
+	if [ -f "$SESSION_DIR/subscribe.pid" ]; then
+		kill "$(cat "$SESSION_DIR/subscribe.pid")" 2>/dev/null || true
+	fi
+	kill "$OBSERVER_PID" 2>/dev/null || true
+	return 0
+}
+trap cleanup EXIT INT TERM
+
+set +e
+if [ "$RUN_TIMEOUT" -gt 0 ] && command -v timeout >/dev/null 2>&1; then
+	timeout --foreground "$RUN_TIMEOUT" ./build/src/shale >"$LOG_FILE" 2>&1
+	SHALE_EXIT=$?
+else
+	./build/src/shale >"$LOG_FILE" 2>&1
+	SHALE_EXIT=$?
+fi
+set -e
+
+cleanup
+trap - EXIT INT TERM
+write_summary "$SHALE_EXIT"
+exit "$SHALE_EXIT"

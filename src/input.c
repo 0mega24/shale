@@ -43,14 +43,14 @@ static bool handle_vt_switch(struct shale_server *server, uint32_t modifiers,
 		return false;
 	}
 	if (server->session == NULL) {
-		wlr_log(WLR_ERROR, "VT switch to %u requested, but no wlroots session exists", vt);
+		shale_log_error("VT switch to %u requested, but no wlroots session exists", vt);
 		return true;
 	}
 	if (!wlr_session_change_vt(server->session, vt)) {
-		wlr_log(WLR_ERROR, "VT switch to %u failed", vt);
+		shale_log_error("VT switch to %u failed", vt);
 		return true;
 	}
-	wlr_log(WLR_INFO, "VT switch to %u requested", vt);
+	shale_log_info("VT switch to %u requested", vt);
 	return true;
 }
 
@@ -72,6 +72,7 @@ static void keyboard_handle_key(struct wl_listener *listener, void *data) {
 	if (server->idle_notifier != NULL) {
 		wlr_idle_notifier_v1_notify_activity(server->idle_notifier, seat);
 	}
+	shale_idle_notify_activity(server);
 
 	/* sxhkd matches keycode + modifier mask, not the shift-applied keysym; use level 0. */
 	uint32_t keycode = event->keycode + 8;
@@ -144,7 +145,7 @@ static void server_new_keyboard(struct shale_server *server,
 		struct wlr_input_device *device) {
 	struct wlr_keyboard *wlr_keyboard = wlr_keyboard_from_input_device(device);
 
-	struct shale_keyboard *keyboard = calloc(1, sizeof(*keyboard));
+	struct shale_keyboard *keyboard = shale_xcalloc(1, sizeof(*keyboard));
 	keyboard->server = server;
 	keyboard->wlr_keyboard = wlr_keyboard;
 
@@ -198,4 +199,13 @@ void shale_input_init(struct shale_server *server) {
 	wl_list_init(&server->keyboards);
 	server->new_input.notify = server_new_input;
 	wl_signal_add(&server->backend->events.new_input, &server->new_input);
+}
+
+/* wlr_backend_finish() asserts backend->events.new_input's listener list is
+ * empty (subprojects/wlroots/backend/backend.c) and does not remove
+ * listeners itself; without this shale_input_init()'s never-unlinked
+ * new_input listener SIGABRTs every clean shutdown, same class of bug as
+ * shale_seat_finish() for the cursor signals. */
+void shale_input_finish(struct shale_server *server) {
+	wl_list_remove(&server->new_input.link);
 }

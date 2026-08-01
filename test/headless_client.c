@@ -1,12 +1,12 @@
 #define _GNU_SOURCE
 #include <fcntl.h>
-#include <signal.h>
 #include <stdbool.h>
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <sys/mman.h>
+#include <time.h>
 #include <unistd.h>
 #include <wayland-client.h>
 
@@ -32,6 +32,7 @@ static void registry_global_remove(void *data, struct wl_registry *registry, uin
 
 static void xdg_surface_handle_configure(void *data, struct xdg_surface *xdg_surface,
 		uint32_t serial) {
+	(void)data;
 	xdg_surface_ack_configure(xdg_surface, serial);
 	configured = true;
 }
@@ -61,6 +62,7 @@ static const struct xdg_toplevel_listener xdg_toplevel_listener = {
 };
 
 static void wm_base_ping(void *data, struct xdg_wm_base *wm_base, uint32_t serial) {
+	(void)data;
 	xdg_wm_base_pong(wm_base, serial);
 }
 
@@ -70,6 +72,8 @@ static const struct xdg_wm_base_listener wm_base_listener = {
 
 static void registry_global(void *data, struct wl_registry *registry, uint32_t name,
 		const char *interface, uint32_t version) {
+	(void)data;
+	(void)version;
 	if (strcmp(interface, wl_compositor_interface.name) == 0) {
 		compositor = wl_registry_bind(registry, name, &wl_compositor_interface, 4);
 	} else if (strcmp(interface, xdg_wm_base_interface.name) == 0) {
@@ -146,6 +150,57 @@ int main(void) {
 	fflush(stdout);
 
 	/*
+	 * SHALE_HEADLESS_RECOMMIT_AFTER_MS=<n>: after mapping, sleep n
+	 * milliseconds and commit an identical buffer again -- simulates a
+	 * client redraw with unchanged content (e.g. a terminal recommitting
+	 * because the user typed) after some settling period, so a test can
+	 * compare compositor-side effects state (blur, opacity, corner
+	 * masking) from right after map against state after a later, ordinary
+	 * recommit. Prints "recommitted" once done.
+	 */
+	const char *recommit_after = getenv("SHALE_HEADLESS_RECOMMIT_AFTER_MS");
+	if (recommit_after != NULL) {
+		int ms = atoi(recommit_after);
+		if (ms > 0) {
+			struct timespec ts = {.tv_sec = ms / 1000, .tv_nsec = (long)(ms % 1000) * 1000000L};
+			nanosleep(&ts, NULL);
+		}
+		wl_surface_attach(surface, buffer, 0, 0);
+		wl_surface_damage(surface, 0, 0, 100, 100);
+		wl_surface_commit(surface);
+		wl_display_roundtrip(display);
+		printf("recommitted\n");
+		fflush(stdout);
+	}
+
+	/*
+	 * SHALE_HEADLESS_RESIZE_AFTER_MS=<n>: after mapping at 100x100, sleep
+	 * n ms then commit a *different*-sized buffer (60x45) without shale
+	 * ever having requested a resize -- reproduces an ordinary (non-
+	 * transient) floating window's client recommitting a smaller buffer
+	 * on its own, observed with Nemo's main window across a TTY VT switch
+	 * (see resync_floating_box_to_surface_size() in src/surface.c). Prints
+	 * "resized" once done.
+	 */
+	const char *resize_after = getenv("SHALE_HEADLESS_RESIZE_AFTER_MS");
+	if (resize_after != NULL) {
+		int ms = atoi(resize_after);
+		if (ms > 0) {
+			struct timespec ts = {.tv_sec = ms / 1000, .tv_nsec = (long)(ms % 1000) * 1000000L};
+			nanosleep(&ts, NULL);
+		}
+		struct wl_buffer *resized_buffer = make_buffer(60, 45);
+		wl_surface_attach(surface, resized_buffer, 0, 0);
+		wl_surface_damage(surface, 0, 0, 60, 45);
+		wl_surface_commit(surface);
+		wl_display_roundtrip(display);
+		wl_buffer_destroy(buffer);
+		buffer = resized_buffer;
+		printf("resized\n");
+		fflush(stdout);
+	}
+
+	/*
 	 * SHALE_HEADLESS_CHILD=1 additionally maps a second toplevel with
 	 * xdg_toplevel_set_parent() pointed at the first -- exercises the
 	 * transient/dialog auto-float path (src/surface.c's
@@ -181,6 +236,34 @@ int main(void) {
 
 		printf("child-mapped\n");
 		fflush(stdout);
+
+		/*
+		 * SHALE_HEADLESS_CHILD_RESIZE_AFTER_MS=<n>: after the child maps at
+		 * 80x60, sleep n ms then commit a *different*-sized buffer (120x90)
+		 * without shale ever having requested a resize -- reproduces a real
+		 * Nemo confirm/delete dialog committing a placeholder size at map,
+		 * then its real size once content finishes laying out (see
+		 * resync_floating_box_to_surface_size() in src/surface.c). Prints
+		 * "child-resized" once done.
+		 */
+		const char *child_resize_after = getenv("SHALE_HEADLESS_CHILD_RESIZE_AFTER_MS");
+		if (child_resize_after != NULL) {
+			int ms = atoi(child_resize_after);
+			if (ms > 0) {
+				struct timespec ts = {
+					.tv_sec = ms / 1000, .tv_nsec = (long)(ms % 1000) * 1000000L};
+				nanosleep(&ts, NULL);
+			}
+			struct wl_buffer *resized_buffer = make_buffer(120, 90);
+			wl_surface_attach(child_surface, resized_buffer, 0, 0);
+			wl_surface_damage(child_surface, 0, 0, 120, 90);
+			wl_surface_commit(child_surface);
+			wl_display_roundtrip(display);
+			wl_buffer_destroy(child_buffer);
+			child_buffer = resized_buffer;
+			printf("child-resized\n");
+			fflush(stdout);
+		}
 	}
 
 	while (running && wl_display_dispatch(display) != -1) {

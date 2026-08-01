@@ -66,8 +66,17 @@ void shale_focus_toplevel(struct shale_toplevel *toplevel, struct wlr_surface *s
 	server->focused_toplevel = toplevel;
 	if (prev_toplevel != NULL && prev_toplevel != toplevel) {
 		shale_border_update(prev_toplevel, false);
+		/* Border color/activation aren't the only per-focus state: blur's
+		 * "only blur bottom layer" fast path (src/surface.c) also depends on
+		 * !anim.active, and effects are otherwise only ever recomputed by a
+		 * client recommit (xdg_toplevel_commit) or an explicit trigger
+		 * elsewhere -- neither of which a plain focus-only click guarantees.
+		 * Reapply here so blur/opacity/corner state can't silently drift out
+		 * of sync with the surface that just lost focus. */
+		shale_effects_apply_toplevel(prev_toplevel);
 	}
 	shale_border_update(toplevel, true);
+	shale_effects_apply_toplevel(toplevel);
 
 	/*
 	 * A scratchpad toplevel has no tree node: focusing one must not touch
@@ -272,6 +281,7 @@ static void process_cursor_motion(struct shale_server *server, uint32_t time) {
 	if (server->idle_notifier != NULL) {
 		wlr_idle_notifier_v1_notify_activity(server->idle_notifier, server->seat);
 	}
+	shale_idle_notify_activity(server);
 	if (server->cursor_mode == SHALE_CURSOR_MOVE) {
 		process_cursor_move(server, time);
 		return;
@@ -366,6 +376,7 @@ static void server_cursor_button(struct wl_listener *listener, void *data) {
 	if (server->idle_notifier != NULL) {
 		wlr_idle_notifier_v1_notify_activity(server->idle_notifier, server->seat);
 	}
+	shale_idle_notify_activity(server);
 
 	if (event->state == WL_POINTER_BUTTON_STATE_RELEASED) {
 		wlr_seat_pointer_notify_button(server->seat,
@@ -562,5 +573,30 @@ void shale_seat_init(struct shale_server *server) {
 		server->request_set_shape.notify = seat_request_set_shape;
 		wl_signal_add(&server->cursor_shape_manager->events.request_set_shape,
 				&server->request_set_shape);
+	}
+}
+
+/* wlr_cursor_destroy() asserts every one of its signals' listener lists is
+ * empty (subprojects/wlroots/types/wlr_cursor.c) -- it does not remove
+ * listeners on the caller's behalf the way wl_display_destroy_clients()
+ * does for client-owned resources. The 5 listeners shale_seat_init() wires
+ * onto server->cursor are static struct wl_listener fields, never unlinked
+ * anywhere else, so main.c's wlr_cursor_destroy(server.cursor) call
+ * SIGABRTs on every clean shutdown without this. */
+void shale_seat_finish(struct shale_server *server) {
+	wl_list_remove(&server->cursor_motion.link);
+	wl_list_remove(&server->cursor_motion_absolute.link);
+	wl_list_remove(&server->cursor_button.link);
+	wl_list_remove(&server->cursor_axis.link);
+	wl_list_remove(&server->cursor_frame.link);
+	/* server->seat and server->cursor_shape_manager are wlroots globals
+	 * torn down by wl_display_destroy(), which -- same as
+	 * wlr_backend_finish()/wlr_cursor_destroy() -- asserts these signals'
+	 * listener lists are empty first and does not remove listeners
+	 * itself. */
+	wl_list_remove(&server->request_cursor.link);
+	wl_list_remove(&server->request_set_selection.link);
+	if (server->cursor_shape_manager != NULL) {
+		wl_list_remove(&server->request_set_shape.link);
 	}
 }

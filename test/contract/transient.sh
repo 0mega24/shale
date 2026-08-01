@@ -26,6 +26,10 @@ if [ -x "${HEADLESS_CLIENT_BIN:-}" ]; then
 		*'"state":"floating"'*'"title":"shale-contract-test-child"'*) ;;
 		*) fail "transient: expected the auto-floated child toplevel focused with state=floating, got '$out'" ;;
 	esac
+	case "$out" in
+		*'"width":84,"height":64'*'"title":"shale-contract-test-child"'*) ;;
+		*) fail "transient: expected natural 80x60 child plus 2px border centered as 84x64, got '$out'" ;;
+	esac
 
 	kill "$CLIENT_PID3" 2>/dev/null
 	CLIENT_PID3=""

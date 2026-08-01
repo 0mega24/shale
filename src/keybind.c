@@ -198,7 +198,7 @@ static void append_candidate(struct shale_binding ***arr, int *count, int *cap,
 		struct shale_binding *b) {
 	if (*count >= *cap) {
 		*cap = *cap ? *cap * 2 : 8;
-		*arr = realloc(*arr, (size_t)*cap * sizeof(**arr));
+		*arr = shale_xrealloc(*arr, (size_t)*cap * sizeof(**arr));
 	}
 	(*arr)[(*count)++] = b;
 }
@@ -271,7 +271,7 @@ static bool bindings_add(struct shale_server *server, const char *combo,
 
 	shale_bindings_remove(server, combo);
 
-	struct shale_binding *b = calloc(1, sizeof(*b));
+	struct shale_binding *b = shale_xcalloc(1, sizeof(*b));
 	if (!parse_combo(combo, b, err, errlen)) {
 		free(b);
 		return false;
@@ -331,7 +331,7 @@ void shale_bindings_remove_lua_owned(struct shale_server *server) {
 
 char *shale_bindings_list(struct shale_server *server) {
 	size_t cap = 4096;
-	char *buf = malloc(cap);
+	char *buf = shale_xmalloc(cap);
 	buf[0] = '\0';
 
 	struct shale_binding *b;
@@ -350,7 +350,7 @@ char *shale_bindings_list(struct shale_server *server) {
 			while (needed > cap) {
 				cap *= 2;
 			}
-			buf = realloc(buf, cap);
+			buf = shale_xrealloc(buf, cap);
 		}
 		strncat(buf, line, cap - strlen(buf) - 1);
 	}

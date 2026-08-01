@@ -8,7 +8,7 @@ static struct shale_history *history_tail;
 void shale_history_add(struct shale_node *n) {
 	shale_history_remove(n);
 
-	struct shale_history *h = calloc(1, sizeof(*h));
+	struct shale_history *h = shale_xcalloc(1, sizeof(*h));
 	h->node = n;
 	h->next = history_head;
 	h->prev = NULL;

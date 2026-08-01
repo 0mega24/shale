@@ -10,13 +10,16 @@ shale_lib_sources = files(
   'input.c',
   'seat.c',
   'monitor.c',
+  'monitor_profile.c',
   'tree.c',
   'history.c',
   'scratchpad.c',
   'layer.c',
+  'log.c',
   'session_lock.c',
   'config.c',
   'config_lua.c',
+  'idle.c',
   'child.c',
   'rule.c',
   'xwayland.c',
@@ -59,6 +62,7 @@ shale_lib_dep = declare_dependency(
   link_with: shale_lib,
   dependencies: shale_deps,
   include_directories: include_directories('.'),
+  compile_args: ['-I' + wlroots_protocol_build_dir],
 )
 
 shale_exe = executable(

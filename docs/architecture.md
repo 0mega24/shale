@@ -181,9 +181,13 @@ src/
 ├── child.c                       # process-group tracking, SIGCHLD reaping
 ├── config.c                       # key/value store, monitor/desktop scoping
 ├── config_lua.c                   # Phase 4: LuaJIT VM lifecycle, bind()/rule()/
-│                                   # config()/config_for(), pending-staging reload
+│                                   # config()/config_for()/profile()/monitor()/
+│                                   # autostart()/idle(), pending-staging reload
+├── monitor_profile.c                # Stage 4b: identity-keyed pending monitor
+│                                     # profile store (monitor()/config_for())
+├── idle.c                            # Stage 4c: idle{} timeout/action chain
 ├── animation.c                     # tween/animation state machine
-├── animation_profile.c              # named animation profile table
+├── animation_profile.c              # runtime named animation profile store
 ├── easymotion.c                      # modal jump-label overlay (Cairo/Pango)
 ├── session_lock.c                     # ext-session-lock-v1
 ├── shale.h
@@ -244,6 +248,52 @@ both funneling through the same `shale_bindings_add()`/`_add_lua()` pair.
 - Crash isolation: every Lua evaluation runs inside `lua_pcall`, so a
   script error (or `error()` call) is a normal Lua error return, never a
   C-level panic into the compositor.
+
+### Lua API additions (Phase 4 Stage 4b/4c)
+
+- `profile(name, opts)`: `animation_profile.c` now keeps a runtime,
+  name-keyed store (`server->anim_profiles`) seeded from the six compiled-in
+  definitions instead of a fixed enum table — every resolution path
+  (toplevel animation, layer-shell open fade, `query -T --json`'s
+  `effects.animation.profile`) looks a profile up by name through
+  `shale_anim_profile_resolve_kind()`. `opts` has optional
+  `open`/`show`/`hide`/`close`/`geometry` sub-tables; a field left out keeps
+  whatever the merge base (this run's own earlier call for the same name,
+  else the live store, else compiled `default`) already had, so overriding
+  a built-in only needs to restate the kinds that actually change.
+- `monitor(identity, opts)` / `config_for(identity, key, value)`:
+  `monitor_profile.c` holds an identity-keyed (`<MAKE>:<MODEL>:<SERIAL>`,
+  docs/ipc.md §11) pending-profile store, entirely Lua-owned (wholesale
+  cleared and rebuilt on every apply). `shale_monitor_profile_apply()` runs
+  both right after a fresh connect (`src/output.c`) and once per
+  already-connected monitor at the end of every Lua apply, so a declaration
+  takes effect immediately if the identity is already live and again on
+  every future reconnect regardless of port. `shale.monitors()` returns the
+  currently connected identities as a plain string array.
+- `autostart{...}`: staged like everything else during evaluation, but only
+  ever copied into the persistent `server->autostart_commands` list from
+  the very first Lua evaluation (`server->autostart_ran` gates this in
+  `apply_pending()`) — main() calls `shale_autostart_run()` once, after
+  `WAYLAND_DISPLAY` is set and the IPC socket is up, which is always before
+  any `SIGUSR1` reload can occur.
+- `idle{{timeout_ms = N, action = "dim" | "<command>"}, ...}`:
+  `idle.c` re-arms a single `wl_event_source` timer sized to the gap
+  between consecutive (ascending-sorted) entries, all measured from one
+  shared last-activity instant. `shale_idle_notify_activity()` is called
+  alongside every existing `wlr_idle_notifier_v1_notify_activity()` call
+  site (`src/input.c`, `src/seat.c`) — Stage 4c only adds the
+  timer/notification consumption, the `ext-idle-notify-v1` global and
+  activity plumbing already existed. `"dim"` renders as a scene-wide
+  `wlr_scene_rect` overlay sized to the union of connected monitors'
+  rectangles, re-stacked below session-lock surfaces on every entry so it
+  never fights `ext-session-lock-v1` for topmost. Every other action string
+  spawns through the same `shale_spawn_command()` helper as `autostart{}`
+  and scratchpad. `idle_state` (docs/ipc.md §6) fires on every stage
+  transition, including the return to `"active"`.
+- `shale_spawn_command()` (`src/child.c`) is now the one fork/setsid/exec
+  path shared by the `-s` startup command, scratchpad, `autostart{}`, and
+  `idle{}`'s non-`"dim"` actions, replacing three near-identical inline
+  copies.
 
 There is no per-file KEEP/REWRITE/DROP table to point to beyond
 `docs/audit.md`, which predates several of these modules

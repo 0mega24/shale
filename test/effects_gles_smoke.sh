@@ -8,6 +8,7 @@ FAILURES=0
 . "$SCRIPT_DIR/contract/lib.sh"
 
 export XDG_RUNTIME_DIR="$(mktemp -d)"
+export XDG_CONFIG_HOME="$XDG_RUNTIME_DIR/no-user-config"
 SOCKET="$XDG_RUNTIME_DIR/shale-socket"
 SHALE_LOG="$XDG_RUNTIME_DIR/shale.log"
 CLIENT_LOG="$XDG_RUNTIME_DIR/client.log"

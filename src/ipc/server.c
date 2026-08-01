@@ -114,7 +114,7 @@ static int handle_connection_data(int fd, uint32_t mask, void *data) {
 
 	if (conn->inbuf_len + (size_t)n > conn->inbuf_cap) {
 		conn->inbuf_cap = conn->inbuf_len + (size_t)n;
-		conn->inbuf = realloc(conn->inbuf, conn->inbuf_cap);
+		conn->inbuf = shale_xrealloc(conn->inbuf, conn->inbuf_cap);
 	}
 	memcpy(conn->inbuf + conn->inbuf_len, chunk, (size_t)n);
 	conn->inbuf_len += (size_t)n;
@@ -135,7 +135,7 @@ static int handle_connection_data(int fd, uint32_t mask, void *data) {
 			return 0;
 		}
 
-		char *payload = malloc((size_t)payload_len + 1);
+		char *payload = shale_xmalloc((size_t)payload_len + 1);
 		memcpy(payload, conn->inbuf + 4, payload_len);
 		payload[payload_len] = '\0';
 
@@ -183,11 +183,11 @@ static int handle_accept(int fd, uint32_t mask, void *data) {
 		return 0;
 	}
 
-	struct shale_ipc_connection *conn = calloc(1, sizeof(*conn));
+	struct shale_ipc_connection *conn = shale_xcalloc(1, sizeof(*conn));
 	conn->server = server;
 	conn->fd = client_fd;
 	conn->inbuf_cap = 4096;
-	conn->inbuf = malloc(conn->inbuf_cap);
+	conn->inbuf = shale_xmalloc(conn->inbuf_cap);
 	wl_list_insert(&server->ipc.connections, &conn->link);
 
 	struct wl_event_loop *loop = wl_display_get_event_loop(server->wl_display);

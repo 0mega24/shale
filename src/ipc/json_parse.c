@@ -26,7 +26,7 @@ static void skip_ws(struct parser *ps) {
 }
 
 static struct json_value *new_value(enum json_type type) {
-	struct json_value *v = calloc(1, sizeof(*v));
+	struct json_value *v = shale_xcalloc(1, sizeof(*v));
 	v->type = type;
 	return v;
 }
@@ -48,7 +48,7 @@ static void append_utf8(char **buf, size_t *len, size_t *cap, unsigned int cp) {
 	}
 	if (*len + (size_t)n + 1 > *cap) {
 		*cap = (*len + n + 1) * 2;
-		*buf = realloc(*buf, *cap);
+		*buf = shale_xrealloc(*buf, *cap);
 	}
 	memcpy(*buf + *len, enc, n);
 	*len += n;
@@ -61,7 +61,7 @@ static char *parse_string_raw(struct parser *ps) {
 	}
 	ps->p++;
 	size_t cap = 32, len = 0;
-	char *buf = malloc(cap);
+	char *buf = shale_xmalloc(cap);
 	while (*ps->p != '"') {
 		if (*ps->p == '\0') {
 			fail(ps, "unterminated string");
@@ -104,7 +104,7 @@ static char *parse_string_raw(struct parser *ps) {
 		} else {
 			if (len + 1 > cap) {
 				cap *= 2;
-				buf = realloc(buf, cap);
+				buf = shale_xrealloc(buf, cap);
 			}
 			buf[len++] = (char)c;
 			ps->p++;
@@ -112,7 +112,7 @@ static char *parse_string_raw(struct parser *ps) {
 	}
 	ps->p++; /* closing quote */
 	if (len + 1 > cap) {
-		buf = realloc(buf, len + 1);
+		buf = shale_xrealloc(buf, len + 1);
 	}
 	buf[len] = '\0';
 	return buf;
@@ -127,8 +127,8 @@ static struct json_value *parse_object(struct parser *ps) {
 		return v;
 	}
 	size_t cap = 4;
-	v->keys = calloc(cap, sizeof(char *));
-	v->items = calloc(cap, sizeof(struct json_value *));
+	v->keys = shale_xcalloc(cap, sizeof(char *));
+	v->items = shale_xcalloc(cap, sizeof(struct json_value *));
 	while (true) {
 		skip_ws(ps);
 		char *key = parse_string_raw(ps);
@@ -147,8 +147,8 @@ static struct json_value *parse_object(struct parser *ps) {
 		struct json_value *val = parse_value(ps);
 		if (v->count == cap) {
 			cap *= 2;
-			v->keys = realloc(v->keys, cap * sizeof(char *));
-			v->items = realloc(v->items, cap * sizeof(struct json_value *));
+			v->keys = shale_xrealloc(v->keys, cap * sizeof(char *));
+			v->items = shale_xrealloc(v->items, cap * sizeof(struct json_value *));
 		}
 		v->keys[v->count] = key;
 		v->items[v->count] = val;
@@ -179,13 +179,13 @@ static struct json_value *parse_array(struct parser *ps) {
 		return v;
 	}
 	size_t cap = 4;
-	v->items = calloc(cap, sizeof(struct json_value *));
+	v->items = shale_xcalloc(cap, sizeof(struct json_value *));
 	while (true) {
 		skip_ws(ps);
 		struct json_value *val = parse_value(ps);
 		if (v->count == cap) {
 			cap *= 2;
-			v->items = realloc(v->items, cap * sizeof(struct json_value *));
+			v->items = shale_xrealloc(v->items, cap * sizeof(struct json_value *));
 		}
 		v->items[v->count++] = val;
 		if (ps->failed) {

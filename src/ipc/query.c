@@ -13,7 +13,7 @@ struct strbuf {
 
 static void sb_init(struct strbuf *sb) {
 	sb->cap = 256;
-	sb->data = malloc(sb->cap);
+	sb->data = shale_xmalloc(sb->cap);
 	sb->data[0] = '\0';
 	sb->len = 0;
 }
@@ -23,7 +23,7 @@ static void sb_ensure(struct strbuf *sb, size_t extra) {
 		while (sb->len + extra + 1 > sb->cap) {
 			sb->cap *= 2;
 		}
-		sb->data = realloc(sb->data, sb->cap);
+		sb->data = shale_xrealloc(sb->data, sb->cap);
 	}
 }
 
@@ -90,7 +90,7 @@ static void append_node(struct strbuf *sb, struct shale_server *server, struct s
 	sb_appendf(sb, "\"state\":\"%s\",\"layer\":\"%s\",", state_name(n->state), layer_name(n->layer));
 	struct shale_animation_effect animation = shale_node_effective_animation(server, n);
 	const char *animation_profile = n->client != NULL ?
-		shale_anim_profile_name(shale_toplevel_resolved_profile(n->client)) : "default";
+		shale_toplevel_resolved_profile(n->client) : "default";
 	sb_appendf(sb, "\"effects\":{\"opacity\":%.4f,\"corner\":%d,\"blur\":%s,"
 		"\"animation\":{\"window_open\":%d,\"window_close\":%d,"
 		"\"move\":%d,\"resize\":%d,\"workspace\":%d,\"profile\":\"%s\"}},",
@@ -244,6 +244,106 @@ char *ipc_json_stack(struct shale_server *server) {
 	return sb.data;
 }
 
+static bool window_matches_scope(struct shale_server *server, struct shale_node *n,
+		struct shale_monitor *scope_m, struct shale_desktop *scope_d,
+		struct shale_node *scope_node) {
+	if (n == NULL || n->client == NULL) {
+		return false;
+	}
+	if (scope_node != NULL && n != scope_node) {
+		return false;
+	}
+	struct shale_desktop *d = shale_node_owning_desktop(server, n);
+	if (d != NULL) {
+		return (scope_d == NULL || d == scope_d) &&
+			(scope_m == NULL || d->monitor == scope_m);
+	}
+	struct shale_monitor *m = shale_toplevel_monitor(server, n->client);
+	if (scope_m != NULL && m != scope_m) {
+		return false;
+	}
+	return scope_d == NULL || (m != NULL && m->desk == scope_d);
+}
+
+static void append_window(struct strbuf *sb, struct shale_server *server, struct shale_node *n,
+		bool *first) {
+	if (n == NULL || n->client == NULL) {
+		return;
+	}
+	if (!*first) {
+		sb_append(sb, ",");
+	}
+	*first = false;
+
+	struct shale_toplevel *toplevel = n->client;
+	struct shale_desktop *d = shale_node_owning_desktop(server, n);
+	struct shale_monitor *m = d != NULL ? d->monitor : shale_toplevel_monitor(server, toplevel);
+	const char *app_id = shale_toplevel_app_id(toplevel);
+	const char *title = shale_toplevel_title(toplevel);
+	bool visible = toplevel->scene_tree != NULL && toplevel->scene_tree->node.enabled;
+
+	sb_appendf(sb, "{\"id\":\"0x%x\",", n->id);
+	sb_append(sb, "\"app_id\":");
+	json_escape_append(sb, app_id != NULL ? app_id : "");
+	sb_append(sb, ",\"title\":");
+	json_escape_append(sb, title != NULL ? title : "");
+	sb_appendf(sb, ",\"state\":\"%s\",\"layer\":\"%s\",",
+		state_name(n->state), layer_name(n->layer));
+	sb_appendf(sb, "\"focused\":%s,\"visible\":%s,",
+		shale_toplevel_is_focused(server, toplevel) ? "true" : "false",
+		visible ? "true" : "false");
+	sb_appendf(sb, "\"rectangle\":{\"x\":%d,\"y\":%d,\"width\":%d,\"height\":%d},",
+		n->rectangle.x, n->rectangle.y, n->rectangle.width, n->rectangle.height);
+	sb_append(sb, "\"monitor\":");
+	if (m != NULL) {
+		sb_appendf(sb, "{\"id\":\"0x%x\",\"name\":", m->id);
+		json_escape_append(sb, m->name[0] != '\0' ? m->name : shale_monitor_connector(m));
+		sb_append(sb, "}");
+	} else {
+		sb_append(sb, "null");
+	}
+	sb_append(sb, ",\"desktop\":");
+	if (d != NULL) {
+		sb_appendf(sb, "{\"id\":\"0x%x\",\"name\":", d->id);
+		json_escape_append(sb, d->name[0] != '\0' ? d->name : "0");
+		sb_append(sb, "}");
+	} else if (m != NULL && m->desk != NULL) {
+		sb_appendf(sb, "{\"id\":\"0x%x\",\"name\":", m->desk->id);
+		json_escape_append(sb, m->desk->name[0] != '\0' ? m->desk->name : "0");
+		sb_append(sb, "}");
+	} else {
+		sb_append(sb, "null");
+	}
+	sb_append(sb, "}");
+}
+
+char *ipc_json_windows(struct shale_server *server, struct shale_monitor *scope_m,
+		struct shale_desktop *scope_d, struct shale_node *scope_node) {
+	struct strbuf sb;
+	sb_init(&sb);
+	sb_append(&sb, "[");
+	bool first = true;
+	for (struct shale_monitor *m = server->mon_head; m != NULL; m = m->next) {
+		for (struct shale_desktop *d = m->desk_head; d != NULL; d = d->next) {
+			for (struct shale_node *leaf = shale_first_extrema(d->root); leaf != NULL;
+					leaf = shale_next_leaf(leaf, d->root)) {
+				if (window_matches_scope(server, leaf, scope_m, scope_d, scope_node)) {
+					append_window(&sb, server, leaf, &first);
+				}
+			}
+		}
+	}
+	struct shale_floating_entry *entry;
+	wl_list_for_each(entry, &server->floating.entries, link) {
+		struct shale_node *n = entry->toplevel != NULL ? entry->toplevel->node : NULL;
+		if (window_matches_scope(server, n, scope_m, scope_d, scope_node)) {
+			append_window(&sb, server, n, &first);
+		}
+	}
+	sb_append(&sb, "]");
+	return sb.data;
+}
+
 char *ipc_json_event(const struct shale_event *e) {
 	struct strbuf sb;
 	sb_init(&sb);
@@ -329,6 +429,10 @@ char *ipc_json_event(const struct shale_event *e) {
 	case EVENT_CONFIG_RELOAD_ERROR:
 		sb_append(&sb, ",\"error\":");
 		json_escape_append(&sb, e->lua_error);
+		break;
+	case EVENT_IDLE_STATE:
+		sb_append(&sb, ",\"state\":");
+		json_escape_append(&sb, e->str_val);
 		break;
 	default:
 		break;

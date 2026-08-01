@@ -95,35 +95,32 @@ static void test_curve_parse_rejects_malformed(void) {
 	CHECK(!shale_curve_parse(NULL, &c));
 }
 
-static void test_profile_parse(void) {
-	CHECK(shale_anim_profile_parse("default") == ANIM_PROFILE_DEFAULT);
-	CHECK(shale_anim_profile_parse("appear") == ANIM_PROFILE_APPEAR);
-	CHECK(shale_anim_profile_parse("slide-right") == ANIM_PROFILE_SLIDE_RIGHT);
-	CHECK(shale_anim_profile_parse("slide-up") == ANIM_PROFILE_SLIDE_UP);
-	CHECK(shale_anim_profile_parse("skippy") == ANIM_PROFILE_SKIPPY);
-	CHECK(shale_anim_profile_parse("none") == ANIM_PROFILE_NONE);
-	/* unknown names fall back to default rather than erroring */
-	CHECK(shale_anim_profile_parse("bogus") == ANIM_PROFILE_DEFAULT);
-	CHECK(shale_anim_profile_parse(NULL) == ANIM_PROFILE_DEFAULT);
+static void test_profile_store_seeds_builtins(struct shale_server *server) {
+	/* unknown names fall back to "default" rather than erroring */
+	const struct shale_anim_kind_spec *bogus =
+		shale_anim_profile_resolve_kind(server, "bogus", SHALE_ANIM_KIND_OPEN);
+	const struct shale_anim_kind_spec *def =
+		shale_anim_profile_resolve_kind(server, "default", SHALE_ANIM_KIND_OPEN);
+	CHECK(bogus->duration_ms == def->duration_ms);
 }
 
-static void test_profile_none_disables_every_kind(void) {
+static void test_profile_none_disables_every_kind(struct shale_server *server) {
 	enum shale_anim_kind kinds[] = {
 		SHALE_ANIM_KIND_OPEN, SHALE_ANIM_KIND_SHOW, SHALE_ANIM_KIND_HIDE,
 		SHALE_ANIM_KIND_CLOSE, SHALE_ANIM_KIND_GEOMETRY,
 	};
 	for (size_t i = 0; i < sizeof(kinds) / sizeof(kinds[0]); i++) {
 		const struct shale_anim_kind_spec *spec =
-			shale_anim_profile_kind(ANIM_PROFILE_NONE, kinds[i]);
+			shale_anim_profile_resolve_kind(server, "none", kinds[i]);
 		CHECK(spec->tracks == 0);
 		CHECK(spec->duration_ms == 0);
 	}
 }
 
-static void test_profile_default_matches_spec_numbers(void) {
+static void test_profile_default_matches_spec_numbers(struct shale_server *server) {
 	/* the only numbers the user's spec gives directly */
 	const struct shale_anim_kind_spec *open =
-		shale_anim_profile_kind(ANIM_PROFILE_DEFAULT, SHALE_ANIM_KIND_OPEN);
+		shale_anim_profile_resolve_kind(server, "default", SHALE_ANIM_KIND_OPEN);
 	CHECK(open->duration_ms == 400);
 	CHECK(open->tracks & SHALE_ANIM_TRACK_OPACITY);
 	CHECK(open->tracks & SHALE_ANIM_TRACK_SCALE);
@@ -131,19 +128,43 @@ static void test_profile_default_matches_spec_numbers(void) {
 	CHECK(open->curve.kind == SHALE_CURVE_CUBIC_BEZIER);
 
 	const struct shale_anim_kind_spec *hide =
-		shale_anim_profile_kind(ANIM_PROFILE_DEFAULT, SHALE_ANIM_KIND_HIDE);
+		shale_anim_profile_resolve_kind(server, "default", SHALE_ANIM_KIND_HIDE);
 	CHECK(hide->duration_ms == 200);
 
 	const struct shale_anim_kind_spec *geometry =
-		shale_anim_profile_kind(ANIM_PROFILE_DEFAULT, SHALE_ANIM_KIND_GEOMETRY);
+		shale_anim_profile_resolve_kind(server, "default", SHALE_ANIM_KIND_GEOMETRY);
 	CHECK(geometry->duration_ms == 200);
 }
 
-static void test_profile_appear_has_no_geometry_track(void) {
+static void test_profile_appear_has_no_geometry_track(struct shale_server *server) {
 	/* appear (Polybar/i3lock-style) must never tween position */
 	const struct shale_anim_kind_spec *geometry =
-		shale_anim_profile_kind(ANIM_PROFILE_APPEAR, SHALE_ANIM_KIND_GEOMETRY);
+		shale_anim_profile_resolve_kind(server, "appear", SHALE_ANIM_KIND_GEOMETRY);
 	CHECK(geometry->tracks == 0);
+}
+
+static void test_profile_store_set_overrides_and_resets(struct shale_server *server) {
+	struct shale_anim_profile_def custom = {0};
+	custom.open.duration_ms = 999;
+	custom.open.tracks = SHALE_ANIM_TRACK_OPACITY;
+	shale_anim_profile_store_set(server, "my-custom", &custom, true);
+	const struct shale_anim_kind_spec *open =
+		shale_anim_profile_resolve_kind(server, "my-custom", SHALE_ANIM_KIND_OPEN);
+	CHECK(open->duration_ms == 999);
+
+	/* overriding a builtin by name replaces it in place */
+	struct shale_anim_profile_def def;
+	CHECK(shale_anim_profile_store_get(server, "default", &def));
+	def.open.duration_ms = 111;
+	shale_anim_profile_store_set(server, "default", &def, true);
+	open = shale_anim_profile_resolve_kind(server, "default", SHALE_ANIM_KIND_OPEN);
+	CHECK(open->duration_ms == 111);
+
+	/* reset drops the custom profile and restores builtins */
+	shale_anim_profile_store_reset(server);
+	CHECK(!shale_anim_profile_store_get(server, "my-custom", &def));
+	open = shale_anim_profile_resolve_kind(server, "default", SHALE_ANIM_KIND_OPEN);
+	CHECK(open->duration_ms == 400);
 }
 
 int main(void) {
@@ -154,10 +175,14 @@ int main(void) {
 	test_curve_parse_named();
 	test_curve_parse_bezier();
 	test_curve_parse_rejects_malformed();
-	test_profile_parse();
-	test_profile_none_disables_every_kind();
-	test_profile_default_matches_spec_numbers();
-	test_profile_appear_has_no_geometry_track();
+
+	struct shale_server server = {0};
+	shale_anim_profile_store_init(&server);
+	test_profile_store_seeds_builtins(&server);
+	test_profile_none_disables_every_kind(&server);
+	test_profile_default_matches_spec_numbers(&server);
+	test_profile_appear_has_no_geometry_track(&server);
+	test_profile_store_set_overrides_and_resets(&server);
 
 	if (failures > 0) {
 		fprintf(stderr, "%d failure(s)\n", failures);

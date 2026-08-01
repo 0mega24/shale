@@ -11,7 +11,7 @@ void shale_rule_init(struct shale_server *server) {
 
 static uint32_t rule_add(struct shale_server *server, const char *pattern,
 		const char *options, bool from_lua) {
-	struct shale_rule *rule = calloc(1, sizeof(*rule));
+	struct shale_rule *rule = shale_xcalloc(1, sizeof(*rule));
 	rule->index = server->rules.next_index++;
 	snprintf(rule->pattern, sizeof(rule->pattern), "%s", pattern);
 	snprintf(rule->options, sizeof(rule->options), "%s", options != NULL ? options : "");

@@ -1,0 +1,9 @@
+Checks: >
+  bugprone-*,
+  clang-analyzer-*,
+  readability-braces-around-statements,
+  readability-container-size-empty,
+  readability-redundant-control-flow,
+  readability-simplify-boolean-expr
+HeaderFilterRegex: '^(src|shalec|test)/.*'
+WarningsAsErrors: ''

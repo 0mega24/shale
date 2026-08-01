@@ -15,7 +15,7 @@ struct strbuf {
 
 static void sb_init(struct strbuf *sb) {
 	sb->cap = 256;
-	sb->data = malloc(sb->cap);
+	sb->data = shale_xmalloc(sb->cap);
 	sb->data[0] = '\0';
 	sb->len = 0;
 }
@@ -25,7 +25,7 @@ static void sb_ensure(struct strbuf *sb, size_t extra) {
 		while (sb->len + extra + 1 > sb->cap) {
 			sb->cap *= 2;
 		}
-		sb->data = realloc(sb->data, sb->cap);
+		sb->data = shale_xrealloc(sb->data, sb->cap);
 	}
 }
 
@@ -66,6 +66,7 @@ const char *ipc_event_type_name(enum shale_event_type type) {
 	case EVENT_POINTER_ACTION: return "pointer_action";
 	case EVENT_REPORT: return "report";
 	case EVENT_CONFIG_RELOAD_ERROR: return "config_reload_error";
+	case EVENT_IDLE_STATE: return "idle_state";
 	default: return "unknown";
 	}
 }
@@ -141,7 +142,10 @@ static void build_terse(const struct shale_event *e, char *out, size_t outlen) {
 		snprintf(out, outlen, "report %s", e->str_val);
 		break;
 	case EVENT_CONFIG_RELOAD_ERROR:
-		snprintf(out, outlen, "config_reload_error %s", e->lua_error);
+		snprintf(out, outlen, "config_reload_error %.379s", e->lua_error);
+		break;
+	case EVENT_IDLE_STATE:
+		snprintf(out, outlen, "idle_state %s", e->str_val);
 		break;
 	default:
 		out[0] = '\0';

@@ -29,7 +29,7 @@ struct strbuf {
 
 static void sb_init(struct strbuf *sb) {
 	sb->cap = 256;
-	sb->data = malloc(sb->cap);
+	sb->data = shale_xmalloc(sb->cap);
 	sb->data[0] = '\0';
 	sb->len = 0;
 }
@@ -39,7 +39,7 @@ static void sb_ensure(struct strbuf *sb, size_t extra) {
 		while (sb->len + extra + 1 > sb->cap) {
 			sb->cap *= 2;
 		}
-		sb->data = realloc(sb->data, sb->cap);
+		sb->data = shale_xrealloc(sb->data, sb->cap);
 	}
 }
 
@@ -331,7 +331,7 @@ static char *read_file(const char *path, char *err, size_t errlen) {
 		return NULL;
 	}
 	rewind(f);
-	char *buf = malloc((size_t)size + 1);
+	char *buf = shale_xmalloc((size_t)size + 1);
 	size_t n = fread(buf, 1, (size_t)size, f);
 	fclose(f);
 	if (n != (size_t)size) {

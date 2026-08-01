@@ -3,6 +3,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <time.h>
 #include <unistd.h>
 #include <wlr/render/gles2.h>
 #include <wlr/render/pixman.h>
@@ -18,7 +19,7 @@ static struct ipc_response resp_ok(char *payload) {
 }
 
 static struct ipc_response resp_err(const char *fmt, ...) {
-	char *buf = malloc(256);
+	char *buf = shale_xmalloc(256);
 	va_list ap;
 	va_start(ap, fmt);
 	vsnprintf(buf, 256, fmt, ap);
@@ -76,17 +77,45 @@ static int count_blur_excluded(struct shale_server *server) {
 	return ctx.count;
 }
 
+static void count_active_blur_leaf(struct shale_node *n, void *data) {
+	int *count = data;
+	if (n != NULL && n->client != NULL && n->client->blur != NULL &&
+			n->client->blur->node.enabled) {
+		(*count)++;
+	}
+}
+
+static int count_active_blur_nodes(struct shale_server *server) {
+	int count = 0;
+	for (struct shale_monitor *m = server->mon_head; m != NULL; m = m->next) {
+		for (struct shale_desktop *d = m->desk_head; d != NULL; d = d->next) {
+			shale_tree_for_each_leaf(d->root, count_active_blur_leaf, &count);
+		}
+	}
+	struct shale_floating_entry *entry;
+	wl_list_for_each(entry, &server->floating.entries, link) {
+		count_active_blur_leaf(entry->toplevel->node, &count);
+	}
+	struct shale_scratchpad_entry *scratch;
+	wl_list_for_each(scratch, &server->scratchpad.entries, link) {
+		if (scratch->toplevel->blur != NULL && scratch->toplevel->blur->node.enabled) {
+			count++;
+		}
+	}
+	return count;
+}
+
 static char *json_escape_string(const char *s) {
 	size_t cap = 64;
 	size_t len = 0;
-	char *out = calloc(1, cap);
+	char *out = shale_xcalloc(1, cap);
 	if (s == NULL) {
 		return out;
 	}
 	for (; *s != '\0'; s++) {
 		if (len + 3 >= cap) {
 			cap *= 2;
-			out = realloc(out, cap);
+			out = shale_xrealloc(out, cap);
 		}
 		if (*s == '"' || *s == '\\') {
 			out[len++] = '\\';
@@ -335,9 +364,24 @@ static struct ipc_response exec_node(struct shale_server *server,
 					}
 					shale_tree_reattach_toplevel(server, tl);
 					target->state = want;
+					/* shale_tree_reattach_toplevel() only restructures the
+					 * BSP tree -- unlike shale_tree_float_toplevel() above,
+					 * it never applies the node's new tiled geometry to its
+					 * scene node. Without a relayout here the window stays
+					 * at its old floating position/size on screen (still
+					 * structurally tiled) until something unrelated forces
+					 * a full relayout, e.g. mapping another window. */
+					shale_tree_relayout(server);
 				} else {
 					target->state = want;
 				}
+				/* Every branch above can change target->state, which feeds
+				 * shale_node_effective_blur()'s state gate (src/tree.c) --
+				 * nothing else on this path re-triggers effects, so without
+				 * this a floating->tiled/pseudo_tiled toggle would leave a
+				 * stale blur node enabled (or vice versa) until some
+				 * unrelated trigger happened to reapply effects. */
+				shale_effects_apply_toplevel(tl);
 			}
 			struct shale_event e = {0};
 			struct shale_monitor *m = shale_focused_monitor(server);
@@ -360,7 +404,7 @@ static struct ipc_response exec_node(struct shale_server *server,
 				shale_presel_free(server, target);
 			} else {
 				if (target->presel == NULL) {
-					target->presel = calloc(1, sizeof(*target->presel));
+					target->presel = shale_xcalloc(1, sizeof(*target->presel));
 					target->presel->split_ratio = 0.5;
 				}
 				target->presel->split_dir = (enum shale_dir)(int)act->d1;
@@ -382,7 +426,7 @@ static struct ipc_response exec_node(struct shale_server *server,
 		case NACT_PRESEL_RATIO:
 			if (target == NULL) return resp_err("no matching node");
 			if (target->presel == NULL) {
-				target->presel = calloc(1, sizeof(*target->presel));
+				target->presel = shale_xcalloc(1, sizeof(*target->presel));
 				target->presel->split_dir = DIR_EAST;
 			}
 			target->presel->split_ratio = act->d1;
@@ -703,7 +747,7 @@ static void append_line(char **buf, size_t *cap, const char *value) {
 		while (need > *cap) {
 			*cap *= 2;
 		}
-		*buf = realloc(*buf, *cap);
+		*buf = shale_xrealloc(*buf, *cap);
 	}
 	strcat(*buf, value);
 	strcat(*buf, "\n");
@@ -712,7 +756,7 @@ static void append_line(char **buf, size_t *cap, const char *value) {
 static char *list_desktops(struct shale_server *server, struct shale_monitor *scope_m,
 		struct shale_desktop *scope_d) {
 	size_t cap = 256;
-	char *buf = calloc(1, cap);
+	char *buf = shale_xcalloc(1, cap);
 	if (scope_d != NULL) {
 		append_line(&buf, &cap, scope_d->name[0] != '\0' ? scope_d->name : "0");
 		return buf;
@@ -731,7 +775,7 @@ static char *list_desktops(struct shale_server *server, struct shale_monitor *sc
 static char *list_monitors(struct shale_server *server, struct shale_monitor *scope_m,
 		struct shale_desktop *scope_d) {
 	size_t cap = 256;
-	char *buf = calloc(1, cap);
+	char *buf = shale_xcalloc(1, cap);
 	if (scope_d != NULL) {
 		scope_m = scope_d->monitor;
 	}
@@ -773,6 +817,32 @@ static bool node_matches_query_scope(struct shale_server *server, struct shale_n
 	return scope_d == NULL || (node_m != NULL && node_m->desk == scope_d);
 }
 
+/* append_node_ids_from_desktop() only walks each desktop's tiled BSP tree
+ * -- floating nodes are detached from that tree while floating (docs/
+ * ipc.md's "Deliberate bspc divergence" note, which documents this same
+ * omission for plain `query -T`) and live in server->floating.entries
+ * instead, so `query -N`/--nodes silently omitted them entirely (found via
+ * a real Nemo dialog: reachable and fully styled via `query -T -n <id>`/
+ * `query -S`, invisible to `query -N`, which made it look untracked when
+ * it wasn't). Mirrors ipc_json_stack()'s floating.entries walk above, but
+ * scope-filtered like everything else `query -N` returns. */
+static void append_floating_node_ids(char **buf, size_t *cap, struct shale_server *server,
+		struct shale_monitor *scope_m, struct shale_desktop *scope_d) {
+	struct shale_floating_entry *entry;
+	wl_list_for_each(entry, &server->floating.entries, link) {
+		struct shale_node *n = entry->toplevel->node;
+		if (n == NULL) {
+			continue;
+		}
+		if (!node_matches_query_scope(server, n, scope_m, scope_d)) {
+			continue;
+		}
+		char line[32];
+		snprintf(line, sizeof(line), "0x%x", n->id);
+		append_line(buf, cap, line);
+	}
+}
+
 static struct ipc_response exec_query(struct shale_server *server,
 		const struct ipc_query_command *cmd) {
 	struct shale_monitor *scope_m = NULL;
@@ -807,13 +877,14 @@ static struct ipc_response exec_query(struct shale_server *server,
 	}
 	if (cmd->nodes) {
 		size_t cap = 256;
-		char *buf = calloc(1, cap);
+		char *buf = shale_xcalloc(1, cap);
 		if (cmd->has_n_sel && scope_node != NULL) {
 			char line[32];
 			snprintf(line, sizeof(line), "0x%x", scope_node->id);
 			append_line(&buf, &cap, line);
 		} else if (scope_d != NULL) {
 			append_node_ids_from_desktop(&buf, &cap, scope_d);
+			append_floating_node_ids(&buf, &cap, server, scope_m, scope_d);
 		} else {
 			for (struct shale_monitor *m = server->mon_head; m != NULL; m = m->next) {
 				if (scope_m != NULL && m != scope_m) {
@@ -824,6 +895,7 @@ static struct ipc_response exec_query(struct shale_server *server,
 					append_node_ids_from_desktop(&buf, &cap, desktop);
 				}
 			}
+			append_floating_node_ids(&buf, &cap, server, scope_m, scope_d);
 		}
 		return resp_ok(buf);
 	}
@@ -842,8 +914,11 @@ static struct ipc_response exec_query(struct shale_server *server,
 	if (cmd->stack) {
 		return resp_ok(ipc_json_stack(server));
 	}
+	if (cmd->windows) {
+		return resp_ok(ipc_json_windows(server, scope_m, scope_d, scope_node));
+	}
 	if (cmd->effects) {
-		char *buf = calloc(1, 4096);
+		char *buf = shale_xcalloc(1, 4096);
 		const char *rname = renderer_name(server->renderer);
 		bool corner_sdf_enabled = shale_config_get_bool(server, "corner.sdf.enabled", false);
 		const char *corner_visual = strcmp(rname, "gles2") == 0 &&
@@ -929,6 +1004,31 @@ static struct ipc_response exec_query(struct shale_server *server,
 			animation_workspace,
 			animation_profile);
 		free(blur_exclude);
+		return resp_ok(buf);
+	}
+	if (cmd->perf) {
+		struct timespec now;
+		clock_gettime(CLOCK_MONOTONIC, &now);
+		uint64_t now_ns = (uint64_t)now.tv_sec * 1000000000ull + (uint64_t)now.tv_nsec;
+		double uptime_s = server->perf.start_ns != 0 ?
+			(double)(now_ns - server->perf.start_ns) / 1e9 : 0.0;
+		double avg_commit_us = server->perf.frames != 0 ?
+			(double)server->perf.commit_ns_total / (double)server->perf.frames / 1e3 : 0.0;
+		double max_commit_us = (double)server->perf.commit_ns_max / 1e3;
+		double fps = uptime_s > 0.0 ? (double)server->perf.frames / uptime_s : 0.0;
+		int blur_active = count_active_blur_nodes(server);
+		char *buf = shale_xcalloc(1, 512);
+		snprintf(buf, 512,
+			"{\"version\":2,\"type\":\"perf\","
+			"\"uptime_s\":%.2f,\"frames\":%llu,\"fps\":%.2f,"
+			"\"commit_us\":{\"avg\":%.3f,\"max\":%.3f},"
+			"\"blur_nodes_active\":%d}",
+			uptime_s,
+			(unsigned long long)server->perf.frames,
+			fps,
+			avg_commit_us,
+			max_commit_us,
+			blur_active);
 		return resp_ok(buf);
 	}
 	return resp_err("query requires at least one output flag");
@@ -1034,7 +1134,7 @@ static void restart_hard_idle(void *data) {
 	shale_child_terminate_all(server);
 	wl_display_destroy_clients(server->wl_display);
 	execv("/proc/self/exe", server->restart_argv);
-	wlr_log(WLR_ERROR, "wm --restart-hard: execv failed, exiting");
+	shale_log_error("wm --restart-hard: execv failed, exiting");
 	exit(1);
 }
 

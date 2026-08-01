@@ -201,8 +201,10 @@ consume them in tree order before normal insertion splits another window.
 | `-S`, `--stack` | | dump stacking order as JSON |
 | `-m`, `-d`, `-n` | `SEL` | scope the query to a monitor/desktop/node selector |
 | `--names` | | print names instead of IDs where applicable |
+| `--windows` | | dump all switchable windows as JSON objects with node ID, app_id, title, state, layer, focus/visibility, geometry, monitor, and desktop (shale extension; useful for rofi script-mode switchers) |
 | `--effects` | | dump scenefx-backed effect state as JSON (shale extension) |
-| `--json` | | with `-M`, emit the identity-bearing monitor object array from §6 instead of the terse name list; no effect on `-N`/`-D` (still terse) or `-T`/`-H`/`-S`/`--effects` (already JSON) |
+| `--perf` | | dump live frame-commit timing as JSON: uptime, frame count, fps, avg/max `wlr_scene_output_commit` time in µs, and the number of currently-enabled per-window blur nodes (shale extension; see `output_frame()` in src/output.c for how these are sampled) |
+| `--json` | | with `-M`, emit the identity-bearing monitor object array from §6 instead of the terse name list; no effect on `-N`/`-D` (still terse) or `-T`/`-H`/`-S`/`--windows`/`--effects`/`--perf` (already JSON) |
 
 > **Deliberate bspc divergence:** `-T`/`--tree` with no `-n` selector dumps
 > only the tiled BSP tree. Floating nodes are detached from that tree
@@ -245,6 +247,10 @@ global. Core keys mirror bspwm's config names unchanged: `border_width`,
 `focused_border_color`, `normal_border_color`, `urgent_border_color`,
 `presel_feedback_color`, `presel_feedback_fill_alpha`, `pointer_modifier`,
 `pointer_action1/2/3`. Color values accept `#RRGGBB` or `#RRGGBBAA`.
+`window_gap` is the outer gap applied where a leaf's edge meets the
+desktop's usable-area boundary; `window_gap_inner` is applied where a
+leaf's edge meets a split fence against a sibling (split each get half of
+it, so two adjacent windows are `window_gap_inner` apart in total).
 `external_rules_command` was removed 2026-07-27 (see `SCOPE.md`) — the
 Lua config core supersedes an external shell-out rules hook.
 
@@ -500,6 +506,7 @@ node_flag 0x02 0x0a 0x1c urgent on
 pointer_action 0x02 0x0a 0x1c move_begin
 report WMWLMmMFfff:LT:TT:G
 config_reload_error init.lua:12: attempt to call a nil value (global 'bnid')
+idle_state dim
 ```
 
 `report` is emitted after every state change: the bspwm-style
@@ -513,6 +520,7 @@ JSON mode (`--json`), one object per line, same event set:
 {"event":"node_presel","monitor":"0x02","desktop":"0x0a","node":"0x1c","dir":"east","ratio":0.62}
 {"event":"node_state","monitor":"0x02","desktop":"0x0a","node":"0x1c","state":"floating","value":true}
 {"event":"config_reload_error","error":"init.lua:12: attempt to call a nil value (global 'bnid')"}
+{"event":"idle_state","state":"dim"}
 ```
 
 `config_reload_error` fires on a `SIGUSR1` reload whenever the candidate
@@ -526,6 +534,13 @@ subscribed yet at that point in startup.
 No ordering guarantee is made *between* distinct event types emitted for
 the same logical change beyond what's documented per-event; `report`
 always fires last for a given state change.
+
+`idle_state` fires on entering each `idle{}` stage (docs/roadmap.md Phase 4
+Stage 4c) -- `state` is that stage's `action` string verbatim (`"dim"` or
+whatever command an escalation stage runs, e.g. `"swaylock"`) -- and once
+more with `state` `"active"` when input activity returns from any stage.
+`"dim"` is an internal scene-wide overlay; every other action spawns as a
+shell command through the same helper `autostart{}`/`scratchpad` use.
 
 `node_state ... floating on` is also emitted when a new window can't be
 tiled into a full BSP tree (no leaf has room to split without violating

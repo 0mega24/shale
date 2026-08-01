@@ -25,7 +25,7 @@ void shale_output_management_update(struct shale_server *server) {
 	struct wlr_output_configuration_v1 *config =
 		wlr_output_configuration_v1_create();
 	if (config == NULL) {
-		wlr_log(WLR_ERROR, "failed to create output-management configuration");
+		shale_log_error("failed to create output-management configuration");
 		return;
 	}
 
@@ -35,7 +35,7 @@ void shale_output_management_update(struct shale_server *server) {
 			wlr_output_configuration_head_v1_create(config, output->wlr_output);
 		if (head == NULL) {
 			wlr_output_configuration_v1_destroy(config);
-			wlr_log(WLR_ERROR, "failed to create output-management head");
+			shale_log_error("failed to create output-management head");
 			return;
 		}
 		if (output->monitor != NULL) {
@@ -65,7 +65,7 @@ static void apply_layout_head(struct shale_server *server,
 
 	if (wlr_output_layout_add(server->output_layout, output->wlr_output,
 			head->state.x, head->state.y) == NULL) {
-		wlr_log(WLR_ERROR, "failed to place output %s in output layout",
+		shale_log_error("failed to place output %s in output layout",
 			output->wlr_output->name);
 		return;
 	}
@@ -147,7 +147,7 @@ static void output_manager_destroy(struct wl_listener *listener, void *data) {
 void shale_output_management_init(struct shale_server *server) {
 	server->output_manager = wlr_output_manager_v1_create(server->wl_display);
 	if (server->output_manager == NULL) {
-		wlr_log(WLR_ERROR, "failed to create wlr-output-management manager");
+		shale_log_error("failed to create wlr-output-management manager");
 		return;
 	}
 

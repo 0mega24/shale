@@ -247,6 +247,15 @@ static void test_query_tree_with_scope(void) {
 	CHECK(cmd.u.query.n_sel.ref == SEL_FOCUSED);
 }
 
+static void test_query_windows(void) {
+	char *argv[] = {"query", "--windows", "-m", "focused"};
+	struct ipc_command cmd;
+	CHECK(parse(argv, 4, &cmd));
+	CHECK(cmd.u.query.windows == true);
+	CHECK(cmd.u.query.has_m_sel == true);
+	CHECK(cmd.u.query.m_sel.ref == SEL_FOCUSED);
+}
+
 static void test_rule_add(void) {
 	char *argv[] = {"rule", "-a", "Firefox", "desktop=web", "state=tiled"};
 	struct ipc_command cmd;
@@ -441,6 +450,7 @@ int main(void) {
 	test_monitor_bspwm_desktop_ring();
 	test_query_requires_flag();
 	test_query_tree_with_scope();
+	test_query_windows();
 	test_rule_add();
 	test_rule_remove_all();
 	test_config_get_set();

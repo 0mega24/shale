@@ -98,7 +98,7 @@ static int handle_headless_output_add(int signal_number, void *data) {
 	if (output == NULL) {
 		return 0;
 	}
-	struct headless_output_node *node = calloc(1, sizeof(*node));
+	struct headless_output_node *node = shale_xcalloc(1, sizeof(*node));
 	node->output = output;
 	wl_list_insert(&runtime_headless_outputs, &node->link);
 	return 0;
@@ -139,6 +139,8 @@ static int handle_lua_reload(int signal_number, void *data) {
 
 int main(int argc, char *argv[]) {
 	wlr_log_init(WLR_DEBUG, NULL);
+	/* wlroots keeps its own logger; Shale-owned messages use shale_log_*(). */
+	shale_log_init(SHALE_LOG_DEBUG);
 	char *startup_cmd = NULL;
 
 	int c;
@@ -187,20 +189,20 @@ int main(int argc, char *argv[]) {
 	server.backend = wlr_backend_autocreate(
 		wl_display_get_event_loop(server.wl_display), &server.session);
 	if (server.backend == NULL) {
-		wlr_log(WLR_ERROR, "failed to create wlr_backend");
+		shale_log_error("failed to create wlr_backend");
 		return 1;
 	}
 
 	server.renderer = fx_renderer_create(server.backend);
 	if (server.renderer == NULL) {
-		wlr_log(WLR_ERROR, "failed to create wlr_renderer");
+		shale_log_error("failed to create wlr_renderer");
 		return 1;
 	}
 	wlr_renderer_init_wl_display(server.renderer, server.wl_display);
 
 	server.allocator = wlr_allocator_autocreate(server.backend, server.renderer);
 	if (server.allocator == NULL) {
-		wlr_log(WLR_ERROR, "failed to create wlr_allocator");
+		shale_log_error("failed to create wlr_allocator");
 		return 1;
 	}
 
@@ -249,6 +251,9 @@ int main(int argc, char *argv[]) {
 	server.scene_layout = wlr_scene_attach_output_layout(server.scene, server.output_layout);
 
 	shale_config_init(&server);
+	shale_anim_profile_store_init(&server);
+	shale_monitor_profile_store_init(&server);
+	wl_list_init(&server.autostart_commands);
 	shale_rule_init(&server);
 	shale_bindings_init(&server);
 	shale_bindings_add_defaults(&server);
@@ -262,9 +267,9 @@ int main(int argc, char *argv[]) {
 	shale_session_lock_init(&server);
 	shale_surface_init(&server);
 	shale_animation_init(&server);
+	shale_idle_init(&server);
 	shale_seat_init(&server);
 	shale_input_init(&server);
-	shale_lua_init(&server);
 
 	const char *socket = wl_display_add_socket_auto(server.wl_display);
 	if (!socket) {
@@ -299,24 +304,33 @@ int main(int argc, char *argv[]) {
 		server.render_timer = wlr_render_timer_create(server.renderer);
 	}
 
+	/*
+	 * Lua evaluates after the backend is started (real/headless outputs are
+	 * enumerated synchronously by wlr_backend_start -> server_new_output),
+	 * not before -- plan-lua-config-core.md requirement 7 ("enumerate
+	 * outputs -> run init.lua -> apply all results in one batch"). Running
+	 * it earlier (as Stage 4a originally did) left shale.monitors() always
+	 * empty on the very first load and meant a monitor()/config_for()
+	 * declaration for the machine's actual (already-connected) identity
+	 * couldn't take effect until the pending-profile store's connect-time
+	 * apply ran anyway -- correct eventually, but not "applied in one
+	 * batch" the way a reload already behaves.
+	 */
+	shale_lua_init(&server);
+
 	if (!shale_ipc_init(&server)) {
-		wlr_log(WLR_ERROR, "failed to start IPC socket");
+		shale_log_error("failed to start IPC socket");
 		wl_display_destroy(server.wl_display);
 		return 1;
 	}
 
 	if (startup_cmd) {
 		shale_xwayland_update(&server);
-		pid_t pid = fork();
-		if (pid == 0) {
-			setsid();
-			execl("/bin/sh", "/bin/sh", "-c", startup_cmd, (void *)NULL);
-		} else if (pid > 0) {
-			shale_child_watch(&server, pid);
-		}
+		shale_spawn_command(&server, startup_cmd);
 	}
+	shale_autostart_run(&server);
 
-	wlr_log(WLR_INFO, "Running shale on WAYLAND_DISPLAY=%s", socket);
+	shale_log_info("Running shale on WAYLAND_DISPLAY=%s", socket);
 	wl_display_run(server.wl_display);
 
 	/*
@@ -328,20 +342,50 @@ int main(int argc, char *argv[]) {
 	shale_child_terminate_all(&server);
 
 	shale_lua_finish(&server);
+	shale_idle_finish(&server);
 	shale_ipc_finish(&server);
 	shale_easymotion_finish(&server);
 	shale_bindings_finish(&server);
 	shale_xwayland_finish(&server);
 	wl_display_destroy_clients(server.wl_display);
+	/*
+	 * Backend/outputs must be torn down before the scene tree: destroying
+	 * each wlr_output fires our output_destroy listener (src/output.c),
+	 * which calls wlr_scene_output_destroy() on that output's
+	 * wlr_scene_output -- and that internally walks
+	 * scene_output->scene->tree.node (scene_node_output_update(), see
+	 * subprojects/scenefx/types/scene/wlr_scene.c) to update per-node
+	 * primary-output tracking. If the scene tree is destroyed first (as
+	 * this used to do, with wlr_scene_node_destroy() ahead of
+	 * wlr_backend_destroy()), that's a use-after-free -- reproduced as a
+	 * SIGSEGV inside wlr_addon_finish() during a clean `wm -q` shutdown,
+	 * masked until now by the cursor/backend-listener asserts below always
+	 * aborting the process first, before shutdown ever reached this far.
+	 */
+	shale_input_finish(&server);
+	shale_output_finish(&server);
+	wlr_backend_destroy(server.backend);
 	wlr_scene_node_destroy(&server.scene->tree.node);
 	wlr_xcursor_manager_destroy(server.cursor_mgr);
+	shale_seat_finish(&server);
 	wlr_cursor_destroy(server.cursor);
 	wlr_allocator_destroy(server.allocator);
 	if (server.render_timer != NULL) {
 		wlr_render_timer_destroy(server.render_timer);
 	}
 	wlr_renderer_destroy(server.renderer);
-	wlr_backend_destroy(server.backend);
+	/*
+	 * wl_display_destroy() tears down every remaining wlroots global
+	 * (xdg_shell, xdg_decoration_manager, xdg_activation, layer_shell,
+	 * session_lock_manager, ...), and each of those asserts its own
+	 * signals' listener lists are empty first, same as
+	 * wlr_backend_finish()/wlr_cursor_destroy() above -- so their
+	 * listeners need removing here too, or this SIGABRTs on whichever
+	 * global's assert comes first.
+	 */
+	shale_surface_finish(&server);
+	shale_layer_shell_finish(&server);
+	shale_session_lock_finish(&server);
 	wl_display_destroy(server.wl_display);
 	return 0;
 }

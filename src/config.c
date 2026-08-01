@@ -12,6 +12,7 @@ struct default_kv {
 static const struct default_kv defaults[] = {
 	{"border_width", "2"},
 	{"window_gap", "0"},
+	{"window_gap_inner", "0"},
 	{"split_ratio", "0.5"},
 	{"borderless_monocle", "true"},
 	{"gapless_monocle", "true"},
@@ -69,6 +70,7 @@ static const struct default_kv defaults[] = {
 	{"pointer_action2", "resize_side"},
 	{"pointer_action3", "resize_corner"},
 	{"xwayland.enabled", "true"},
+	{"idle.dim_color", "#00000090"},
 };
 
 static struct shale_config_entry *find_entry(struct shale_server *server, const char *key) {
@@ -111,7 +113,7 @@ static bool config_set(struct shale_server *server, const char *key, const char 
 		bool from_lua) {
 	struct shale_config_entry *e = find_entry(server, key);
 	if (e == NULL) {
-		e = calloc(1, sizeof(*e));
+		e = shale_xcalloc(1, sizeof(*e));
 		snprintf(e->key, sizeof(e->key), "%s", key);
 		wl_list_insert(&server->config.entries, &e->link);
 	}

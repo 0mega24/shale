@@ -2,6 +2,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <wlr/types/wlr_compositor.h>
 #include <wlr/types/wlr_layer_shell_v1.h>
 #include <scenefx/types/wlr_scene.h>
 #include <wlr/types/wlr_seat.h>
@@ -23,19 +24,19 @@ static bool layer_namespace_profile(struct shale_server *server, const char *nam
 			continue;
 		}
 		if (fnmatch(e->key + 16, namespace, 0) == 0) {
-			snprintf(out, out_len, "%s", e->value);
+			snprintf(out, out_len, "%.63s", e->value);
 			return true;
 		}
 	}
 	return false;
 }
 
-static enum shale_anim_profile layer_resolve_profile(struct shale_layer_surface *surface) {
+static const char *layer_resolve_profile(struct shale_layer_surface *surface) {
 	if (surface->animation_profile_override[0] != '\0') {
-		return shale_anim_profile_parse(surface->animation_profile_override);
+		return surface->animation_profile_override;
 	}
 	const char *name = shale_config_get(surface->server, "animation.profile");
-	return shale_anim_profile_parse(name != NULL && name[0] != '\0' ? name : "default");
+	return name != NULL && name[0] != '\0' ? name : "default";
 }
 
 /* Minimal layer-shell effects: opacity-only open/show fade. No close/
@@ -44,9 +45,9 @@ static enum shale_anim_profile layer_resolve_profile(struct shale_layer_surface 
  * than a Shale-initiated close, and animating it would require keeping a
  * zombie scene node alive past the wlroots object's destruction. */
 static void layer_surface_start_open_animation(struct shale_layer_surface *surface) {
-	enum shale_anim_profile profile = layer_resolve_profile(surface);
+	const char *profile = layer_resolve_profile(surface);
 	const struct shale_anim_kind_spec *spec =
-		shale_anim_profile_kind(profile, SHALE_ANIM_KIND_OPEN);
+		shale_anim_profile_resolve_kind(surface->server, profile, SHALE_ANIM_KIND_OPEN);
 	if (spec->duration_ms == 0 || !(spec->tracks & SHALE_ANIM_TRACK_OPACITY)) {
 		return;
 	}
@@ -96,6 +97,19 @@ void shale_layer_restack_background_bottom(struct shale_server *server) {
 void shale_layer_restack_top_overlay(struct shale_server *server) {
 	restack_layer(server, ZWLR_LAYER_SHELL_V1_LAYER_TOP);
 	restack_layer(server, ZWLR_LAYER_SHELL_V1_LAYER_OVERLAY);
+}
+
+void shale_layer_forget_toplevel(struct shale_server *server,
+		struct shale_toplevel *toplevel) {
+	if (!layer_shell_ready(server)) {
+		return;
+	}
+	struct shale_layer_surface *surface;
+	wl_list_for_each(surface, &server->layer_surfaces, link) {
+		if (surface->restore_focus == toplevel) {
+			surface->restore_focus = NULL;
+		}
+	}
 }
 
 static struct shale_output *output_for_layer_surface(
@@ -158,10 +172,46 @@ void shale_layer_configure_all(struct shale_server *server) {
 	shale_scene_restack(server);
 }
 
+/* Whether the parts of layer_surface->current that shale_layer_configure_all()
+ * actually acts on (anchor/margin/exclusive zone/desired size/layer) differ
+ * from what we last configured against. Ignores fields like
+ * keyboard_interactive and configure_serial that don't affect arrangement. */
+static bool layer_arrangement_changed(struct shale_layer_surface *surface) {
+	if (!surface->arrangement_cached) {
+		return true;
+	}
+	const struct wlr_layer_surface_v1_state *cur = &surface->layer_surface->current;
+	const struct wlr_layer_surface_v1_state *prev = &surface->cached_arrangement;
+	struct wlr_output *output =
+		surface->layer_surface->output != NULL ? surface->layer_surface->output : NULL;
+	return cur->anchor != prev->anchor ||
+		cur->exclusive_zone != prev->exclusive_zone ||
+		cur->exclusive_edge != prev->exclusive_edge ||
+		cur->margin.top != prev->margin.top ||
+		cur->margin.right != prev->margin.right ||
+		cur->margin.bottom != prev->margin.bottom ||
+		cur->margin.left != prev->margin.left ||
+		cur->desired_width != prev->desired_width ||
+		cur->desired_height != prev->desired_height ||
+		cur->layer != prev->layer ||
+		output != surface->cached_output;
+}
+
 static void layer_surface_commit(struct wl_listener *listener, void *data) {
 	struct shale_layer_surface *surface =
 		wl_container_of(listener, surface, commit);
 	(void)data;
+	if (layer_matches(surface, ZWLR_LAYER_SHELL_V1_LAYER_BACKGROUND)) {
+		shale_output_mark_optimized_blur_dirty(
+			output_for_layer_surface(surface->server, surface->layer_surface));
+	}
+	if (!surface->layer_surface->initial_commit &&
+			!layer_arrangement_changed(surface)) {
+		return;
+	}
+	surface->cached_arrangement = surface->layer_surface->current;
+	surface->cached_output = surface->layer_surface->output;
+	surface->arrangement_cached = true;
 	shale_layer_configure_all(surface->server);
 }
 
@@ -170,6 +220,18 @@ static void layer_surface_map(struct wl_listener *listener, void *data) {
 		wl_container_of(listener, surface, map);
 	(void)data;
 	shale_layer_configure_all(surface->server);
+	/* Unconditional, not just when an open animation kicks a frame: on a
+	 * fully idle desktop (nothing animating, no already-mapped window
+	 * driving its own frame_callback loop) nothing else guarantees this
+	 * output ever renders again, so a newly mapped layer surface (e.g. a
+	 * launcher) would sit invisible/hung forever without this -- its scene
+	 * buffer needs at least one real commit to get a primary_output before
+	 * wlroots' own commit-driven scheduling can take over. */
+	struct shale_output *output =
+		output_for_layer_surface(surface->server, surface->layer_surface);
+	if (output != NULL) {
+		wlr_output_schedule_frame(output->wlr_output);
+	}
 	layer_surface_start_open_animation(surface);
 	if (surface->layer_surface->current.keyboard_interactive !=
 			ZWLR_LAYER_SURFACE_V1_KEYBOARD_INTERACTIVITY_NONE) {
@@ -178,6 +240,7 @@ static void layer_surface_map(struct wl_listener *listener, void *data) {
 		struct wlr_surface *prev_surface =
 			server->seat->keyboard_state.focused_surface;
 		struct shale_toplevel *prev_toplevel = server->focused_toplevel;
+		surface->restore_focus = prev_toplevel;
 		if (prev_toplevel != NULL) {
 			shale_toplevel_set_activated(prev_toplevel, false);
 			shale_border_update(prev_toplevel, false);
@@ -196,10 +259,32 @@ static void layer_surface_map(struct wl_listener *listener, void *data) {
 	}
 }
 
+static void restore_layer_focus(struct shale_layer_surface *surface) {
+	struct shale_server *server = surface->server;
+	struct wlr_surface *layer_wlr_surface = surface->layer_surface->surface;
+	struct wlr_surface *focused = server->seat->keyboard_state.focused_surface;
+	if (focused != NULL &&
+			wlr_surface_get_root_surface(focused) != layer_wlr_surface) {
+		surface->restore_focus = NULL;
+		return;
+	}
+
+	struct shale_toplevel *restore = surface->restore_focus;
+	surface->restore_focus = NULL;
+	if (restore == NULL || restore->node == NULL || restore->scene_tree == NULL) {
+		struct shale_desktop *d = shale_focused_desktop(server);
+		restore = d != NULL && d->focus != NULL ? d->focus->client : NULL;
+	}
+	if (restore != NULL && restore->node != NULL && restore->scene_tree != NULL) {
+		shale_focus_toplevel(restore, shale_toplevel_surface(restore));
+	}
+}
+
 static void layer_surface_unmap(struct wl_listener *listener, void *data) {
 	struct shale_layer_surface *surface =
 		wl_container_of(listener, surface, unmap);
 	(void)data;
+	restore_layer_focus(surface);
 	shale_layer_configure_all(surface->server);
 }
 
@@ -208,6 +293,7 @@ static void layer_surface_destroy(struct wl_listener *listener, void *data) {
 		wl_container_of(listener, surface, destroy);
 	(void)data;
 	struct shale_server *server = surface->server;
+	restore_layer_focus(surface);
 	wl_list_remove(&surface->link);
 	wl_list_remove(&surface->commit.link);
 	wl_list_remove(&surface->map.link);
@@ -239,7 +325,7 @@ static void server_new_layer_surface(struct wl_listener *listener, void *data) {
 		layer_surface->output = output->wlr_output;
 	}
 
-	struct shale_layer_surface *surface = calloc(1, sizeof(*surface));
+	struct shale_layer_surface *surface = shale_xcalloc(1, sizeof(*surface));
 	if (surface == NULL) {
 		wlr_layer_surface_v1_destroy(layer_surface);
 		return;
@@ -278,4 +364,11 @@ void shale_layer_shell_init(struct shale_server *server) {
 	server->new_layer_surface.notify = server_new_layer_surface;
 	wl_signal_add(&server->layer_shell->events.new_surface,
 		&server->new_layer_surface);
+}
+
+/* layer_shell is a wlroots global torn down by wl_display_destroy(), which
+ * asserts events.new_surface's listener list is empty first -- same class
+ * of bug as shale_seat_finish()/shale_input_finish(). */
+void shale_layer_shell_finish(struct shale_server *server) {
+	wl_list_remove(&server->new_layer_surface.link);
 }

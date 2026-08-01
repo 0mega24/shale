@@ -19,6 +19,7 @@ static void xwayland_surface_unmap(struct wl_listener *listener, void *data) {
 	if (toplevel == toplevel->server->grabbed_toplevel) {
 		shale_reset_cursor_mode(toplevel->server);
 	}
+	shale_layer_forget_toplevel(toplevel->server, toplevel);
 	if (toplevel == toplevel->server->focused_toplevel) {
 		toplevel->server->focused_toplevel = NULL;
 	}
@@ -44,6 +45,7 @@ static void xwayland_surface_map(struct wl_listener *listener, void *data) {
 				toplevel->xwayland_surface)) {
 			shale_focus_toplevel(toplevel, toplevel->xwayland_surface->surface);
 		}
+		shale_output_schedule_all_frames(toplevel->server);
 		return;
 	}
 	shale_toplevel_map(toplevel);
@@ -170,7 +172,7 @@ static void new_xwayland_surface(struct wl_listener *listener, void *data) {
 	struct shale_server *server = wl_container_of(listener, server, new_xwayland_surface);
 	struct wlr_xwayland_surface *surface = data;
 
-	struct shale_toplevel *toplevel = calloc(1, sizeof(*toplevel));
+	struct shale_toplevel *toplevel = shale_xcalloc(1, sizeof(*toplevel));
 	toplevel->server = server;
 	toplevel->xwayland_surface = surface;
 	wl_list_init(&toplevel->corner_masks);
@@ -204,12 +206,12 @@ static bool start_xwayland(struct shale_server *server) {
 		return true;
 	}
 	if (server->compositor == NULL || server->seat == NULL) {
-		wlr_log(WLR_ERROR, "xwayland: compositor/seat not ready");
+		shale_log_error("xwayland: compositor/seat not ready");
 		return false;
 	}
 	server->xwayland = wlr_xwayland_create(server->wl_display, server->compositor, true);
 	if (server->xwayland == NULL) {
-		wlr_log(WLR_ERROR, "xwayland: failed to create lazy server");
+		shale_log_error("xwayland: failed to create lazy server");
 		return true;
 	}
 	wlr_xwayland_set_seat(server->xwayland, server->seat);
@@ -217,7 +219,7 @@ static bool start_xwayland(struct shale_server *server) {
 	wl_signal_add(&server->xwayland->events.new_surface, &server->new_xwayland_surface);
 	if (server->xwayland->display_name != NULL) {
 		setenv("DISPLAY", server->xwayland->display_name, true);
-		wlr_log(WLR_INFO, "xwayland: DISPLAY=%s", server->xwayland->display_name);
+		shale_log_info("xwayland: DISPLAY=%s", server->xwayland->display_name);
 	}
 	return true;
 }

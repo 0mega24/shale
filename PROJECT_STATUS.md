@@ -1,9 +1,30 @@
 # Shale Project Status
 
-Last updated: 2026-07-27
+Last updated: 2026-07-29
 
 This is the shared audit snapshot for the current dirty worktree. It is not a
 release note and does not mean every listed change is ready to commit.
+
+## 2026-07-29: Phase 4 Stages 4b and 4c closed
+
+Phase 4 is now fully `complete` (4a + 4b + 4c). Stage 4b (runtime named
+animation profiles via `profile()`, EDID-identity-keyed pending monitor
+profiles via `monitor()`/`config_for()`, `shale.monitors()`, `autostart{}`
+run-once) and Stage 4c (`idle{}` timeout/action chain consuming the
+already-wired `ext-idle-notify-v1` activity signal, internal `"dim"`
+overlay, `idle_state` IPC event) are both implemented and covered by new
+smoke tests (`shale:lua_config_stage4b_smoke`,
+`shale:lua_config_stage4c_smoke`) plus new `shale:animation` unit cases for
+the profile store. Full detail, including the two exit-test bullets that
+could only be verified structurally/manually (real-hardware port-move
+identity persistence; input-returns-to-active with no synthetic input
+device in the headless harness) rather than by an automated assertion, is
+in `docs/phase-audit.md`'s Phase 4 Stage 4b/4c sections — see those before
+assuming this note captures every caveat.
+
+Meson test count is now `24` registered (`+2` over the post-4a `22`:
+`lua_config_stage4b_smoke`, `lua_config_stage4c_smoke`), `23` passed, `0`
+failed, `1` skipped (the pre-existing Xephyr visual smoke, unrelated).
 
 ## Current State
 

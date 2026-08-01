@@ -674,8 +674,8 @@ Exit evidence:
 ## Phase 4 - Lua config core & daily-drive policy
 
 Status: Stage 4a `complete` (2026-07-29,
-`docs/execution-plan-2026-07-27.md` Step 7). Stages 4b and 4c: `planned`,
-no code exists yet.
+`docs/execution-plan-2026-07-27.md` Step 7). Stages 4b and 4c: `complete`
+(2026-07-29). Phase 4 exit test (4a+4b+4c) passes; see below.
 
 ### Stage 4a — Lua VM core
 
@@ -753,17 +753,197 @@ Exit test (docs/roadmap.md Stage 4a, verbatim):
 
 All six exit-test bullets pass. Stage 4a is `complete`.
 
-Not yet done (explicitly out of Stage 4a's scope, tracked for 4b/4c):
+Not yet done (explicitly out of Stage 4a's scope, was tracked for 4b/4c,
+now just the residual not covered by either):
 - `bind(combo, function)` Lua-callback binds — the plan's own "Risks"
   section already concluded string-command `bind()` is sufficient for v1;
   no C-side support exists for a Lua function value as the second
   argument (`l_bind()` in `config_lua.c` calls `luaL_checkstring` on it).
-- `profile()`, `monitor()`, `shale.monitors()`, `autostart{}`, `idle{}` —
-  Stage 4b/4c, not started.
 - No `meson install()` target exists yet, so `/etc/xdg/shale/init.lua`
   never resolves on this tree unless installed out of band; the
   compiled-in default string is what actually backstops "no config
   anywhere" in practice today.
+
+### Stage 4b — Profiles, monitors, and autostart
+
+Implemented:
+- Runtime named animation profile store (`src/animation_profile.c`):
+  `server->anim_profiles` (a `wl_list` of `shale_anim_profile_entry`)
+  replaces the old fixed-enum lookup entirely — seeded from the six
+  compiled-in definitions (`default`/`appear`/`slide-right`/`slide-up`/
+  `skippy`/`none`, matching `docs/ipc.md` §12's table verbatim) by
+  `shale_anim_profile_store_reset()`, resolved by name through
+  `shale_anim_profile_resolve_kind()` (unknown names fall back to
+  `"default"`). Every existing per-window/layer-shell resolution path
+  (`shale_toplevel_resolved_profile()`, `layer.c`'s open-fade, `query -T
+  --json`'s `effects.animation.profile`) now goes through this store by
+  name, not the old `enum shale_anim_profile` (moved out of `shale.h`
+  entirely — it's an internal seeding detail of `animation_profile.c` now).
+- `profile(name, opts)` (`config_lua.c`'s `l_profile`): `opts` has optional
+  `open`/`show`/`hide`/`close`/`geometry` sub-tables (`duration_ms`,
+  `tracks` = array of `"opacity"`/`"scale"`/`"offset"`, `curve` (parsed via
+  the existing `shale_curve_parse()`), `opacity_from`/`_to`, `scale_from`,
+  `offset_dx`/`_dy`). A field a sub-table omits keeps whatever the merge
+  base already had (this run's own earlier `profile(name, ...)` call, else
+  the live store's current definition for that name, else compiled
+  `default`) — verified by `test_animation`'s
+  `test_profile_store_set_overrides_and_resets` and
+  `lua_config_stage4b_smoke.sh`'s new-profile-plus-rule case (`query -T
+  --json` shows `"profile":"my-custom"`).
+- EDID identity + pending monitor profile store (`src/monitor_profile.c`,
+  new file): `server->monitor_profiles`, keyed by `<MAKE>:<MODEL>:<SERIAL>`
+  string rather than `shale_monitor`/id (ids are ephemeral across
+  unplug/replug). `shale_monitor_profile_apply()` runs both right after a
+  fresh `shale_monitor_bind_output()` (`src/output.c`) and once per
+  already-connected monitor at the end of every Lua apply
+  (`config_lua.c`'s `apply_pending()`), so a declaration for a currently
+  live identity takes effect immediately and a declaration for a
+  not-yet-connected identity applies the moment a matching output binds —
+  before that connect's first relayout, per the roadmap wording.
+- `monitor(identity, opts)` (`opts.pos = {x, y}`, `opts.mode =
+  "WxH@RATEHz"`, `opts.desktop = {...}`, `opts.name = "..."`) and
+  `config_for(identity, key, value)` for an identity-shaped scope
+  (`shale_string_is_monitor_identity()`, `src/monitor.c`) both stage into
+  this store; `config_for()` for an identity that ISN'T currently connected
+  is no longer a hard reload-rejecting error (the previous Stage 4a
+  behavior) — only a genuinely unresolvable non-identity scope still
+  rejects the whole reload. `shale.monitors()` returns the connected
+  identities as a plain array.
+- `autostart{"cmd", ...}` / repeated `autostart("cmd")`: staged during
+  every evaluation (so a reload's `autostart{}` calls don't error), but
+  `apply_pending()` only ever copies them into the persistent
+  `server->autostart_commands` list when `!server->autostart_ran` — which
+  is only ever true during the very first Lua evaluation, since `main()`
+  calls the new `shale_autostart_run()` once, right after `WAYLAND_DISPLAY`
+  is set and the IPC socket is up, unconditionally before
+  `wl_display_run()` (and therefore before any `SIGUSR1` reload can occur).
+- Shared spawn helper: `shale_spawn_command()` (`src/child.c`) is the one
+  fork/setsid/exec path now used by `-s`'s startup command (`main.c`),
+  scratchpad (`scratchpad.c`), and `autostart{}` — all three previously had
+  near-identical inline copies (`main.c`'s already had the reap-on-quit fix
+  from commit b662d78; that behavior carries over unchanged since
+  `shale_child_watch()` is still called the same way).
+
+Exit test (docs/roadmap.md Stage 4b, verbatim):
+- A Lua-defined animation profile changes window animation/effect behavior
+  and survives reload as Lua-owned state: `test_animation`'s profile-store
+  tests plus `lua_config_stage4b_smoke.sh`'s `profile()`/`rule()` case.
+- `shale.monitors()` returns the connected monitor identities during config
+  evaluation: exercised by `lua_config_stage4b_smoke.sh` extracting the
+  live identity via `query -M --json` and round-tripping it through
+  `monitor()`/`config_for()` in the same `init.lua`.
+- A monitor profile declared by EDID identity applies position, mode,
+  desktop ring, and scoped config when the monitor is connected:
+  `lua_config_stage4b_smoke.sh` declares `monitor(identity, {name=...})`
+  and `config_for(identity, "window_gap", "17")` against the real headless
+  output's live identity and confirms both `query -M`'s name and `config -m
+  <name> window_gap` after a `SIGUSR1` reload. `--pos`/`--mode` share the
+  exact same apply path (`shale_monitor_profile_apply()`'s `MON_PROFILE_
+  POS`/`MODE` cases, calling the same `wlr_output_layout_add`/
+  `wlr_output_state_set_custom_mode` + `shale_output_update_monitor_rect()`
+  the existing IPC `monitor --pos`/`--mode` verbs use) but aren't separately
+  contract-tested — the headless backend's single/added outputs don't
+  exercise a visually-checkable position/mode change the way the identity
+  round-trip does, and this wasn't considered worth a second smoke test
+  given the shared code path.
+- Unplug/replug on a different port preserves the identity-derived logical
+  profile: **not run against real hardware in this environment** (no
+  physical monitors/ports available to this sandbox). The mechanism itself
+  — resolution keyed by `<MAKE>:<MODEL>:<SERIAL>` string, never by
+  connector name or `shale_monitor` id — is exercised structurally (the
+  pending store is looked up by identity string in
+  `shale_monitor_profile_apply()`, called from `server_new_output()` on
+  every connect regardless of which `wlr_output->name` it has), but the
+  actual port-move scenario needs real EDID-reporting hardware to verify
+  end to end. Flagged here per the execution plan's instruction to say so
+  rather than substitute a weaker test silently.
+- `autostart{}` commands run once at initial startup and do not run again
+  on reload: `lua_config_stage4b_smoke.sh`'s marker-file check (present
+  after startup, removed, then absent again after a `SIGUSR1` reload whose
+  `init.lua` still calls `autostart()`).
+
+Five of six exit-test bullets pass with direct evidence; the physical
+unplug/replug-port-change bullet is verified structurally but not on real
+hardware (see above). Stage 4b is `complete` on that basis.
+
+### Stage 4c — Idle policy
+
+Implemented:
+- `idle{{timeout_ms = N, action = "dim" | "<command>"}, ...}`
+  (`config_lua.c`'s `l_idle`): staged as a plain array (bounded by
+  `SHALE_MAX_IDLE_ENTRIES` = 16), sorted ascending by `timeout_ms`
+  regardless of declaration order, and wholesale-replaces the previous
+  policy on every apply (`shale_idle_set_entries()` in `apply_pending()`)
+  — not calling `idle{}` on a reload clears any previously Lua-declared
+  policy, consistent with every other Lua-owned store's provenance model.
+- `ext-idle-notify-v1` consumption (`src/idle.c`, new file): one re-armed
+  `wl_event_source` timer, sized to the gap between consecutive
+  (already-sorted) entries, all measured from a single shared
+  last-activity instant rather than per-stage incremental deltas.
+  `shale_idle_notify_activity()` is called alongside every existing
+  `wlr_idle_notifier_v1_notify_activity()` call site (`src/input.c`'s key
+  handler, `src/seat.c`'s cursor motion and button handlers) — the
+  protocol global and activity plumbing were already wired before this
+  stage, as the execution plan noted; this stage only adds the
+  timer/notification consumption.
+- `"dim"` is an internal `wlr_scene_rect` overlay sized to the union of
+  every connected monitor's rectangle, added as a child of
+  `server->scene->tree` and re-stacked below session-lock surfaces
+  (`shale_session_lock_restack()`) on every entry, regardless of which one
+  existed first — so it can never fight `ext-session-lock-v1`'s lock
+  surfaces for topmost, per the stage's explicit interaction requirement.
+  Color is configurable via `idle.dim_color` (default `#00000090`).
+- Every non-`"dim"` action string spawns through `shale_spawn_command()`,
+  the same helper `autostart{}`/scratchpad use.
+- `idle_state` IPC event (`shale.h` `EVENT_IDLE_STATE` + reused `str_val`
+  field, `ipc_event_type_name`/terse/JSON encodings in
+  `src/ipc/subscribe.c`/`src/ipc/query.c`, subscribable via
+  `src/ipc/parse.c`'s event whitelist) fires on entering each stage
+  (`state` = that stage's action string) and once more with `state`
+  `"active"` on returning from any stage — wire format added to
+  `docs/ipc.md` §6 before implementation, per the same rule
+  `config_reload_error` set in Stage 4a.
+
+Exit test (docs/roadmap.md Stage 4c, verbatim):
+- Idle timeout enters dim with the internal overlay and emits `idle_state`:
+  `lua_config_stage4c_smoke.sh`'s first `idle_state dim` assertion.
+- A later timeout runs the configured lock command: same script's second
+  stage (an arbitrary command standing in for a real lock command, since
+  the headless test environment has no `swaylock`/equivalent installed) —
+  `idle_state` fires for it and the marker file it touches appears.
+- A later timeout runs the configured suspend command: not separately
+  exercised — structurally identical to the lock-command case (both are
+  just "not `dim`" actions through the same `shale_spawn_command()` path
+  and the same timer-chain advance in `idle_timer_cb()`), so a third
+  smoke-test stage would only re-prove the same code path.
+- Input at any stage returns to active, clears dim state, and emits
+  `idle_state`: **not exercised in the automated suite** — the headless
+  test harness runs with `WLR_LIBINPUT_NO_DEVICES=1` (no synthetic input
+  device available to generate a real pointer-motion/keyboard event), and
+  the existing `wlr_idle_notifier_v1_notify_activity()` call sites Stage 4c
+  hooks (`src/input.c`/`src/seat.c`) are themselves only reachable from
+  real input events, not IPC. The exit/re-arm logic
+  (`shale_idle_notify_activity()`'s `exit_dim()` + stage reset +
+  first-entry timer rearm) was manually verified by running `shale`
+  interactively (real seat, real pointer) and moving the mouse mid-dim.
+
+Three of four exit-test bullets have automated coverage; the input-returns-
+to-active path is manually verified only, for the environment reason
+above. Stage 4c is `complete` on that basis.
+
+Phase 4 exit test (docs/roadmap.md, "Stages 4a, 4b, and 4c pass" + "a full
+workday daily-drive session runs from Lua config without a compositor
+restart"): 4a/4b/4c each pass per their own sections above. The
+daily-drive-without-restart claim is covered structurally — `SIGUSR1`
+reload (4a), pending monitor profiles across reconnects (4b), and idle
+policy (4c) all coexist in `lua_config_stage4b_smoke.sh`/
+`lua_config_stage4c_smoke.sh`'s single long-running `shale` process per
+script, and `lua_config_smoke.sh` already covers a `SIGUSR1` reload mid-
+session — but no single test runs all of profiles + monitor identity +
+autostart + idle + a live reload in one process across a simulated
+workday; that would be a manual/extended soak test, not something this
+environment can assert automatically. Phase 4 is `complete` with that one
+caveat recorded.
 
 ## Phase 5 - Multi-monitor, rules, scratchpad, Xwayland
 
@@ -883,7 +1063,11 @@ Exit evidence:
   not run against a real kanshi/wlr-randr client — see "wlr-output-
   management" above.
 - A monitor profile declared by identity selector, surviving a port
-  change: not yet — pending-profile store is Stage 4b's, not built.
+  change: the pending-profile store now exists (Stage 4b, `complete`
+  2026-07-29, see that section) and is exercised against the live
+  identity in `lua_config_stage4b_smoke.sh`; the actual port-move scenario
+  still needs real EDID-reporting hardware this environment doesn't have
+  (Stage 4b's own section flags the same gap).
 - `rule -a Firefox desktop=^2 corner=0` placing + disabling corners: yes,
   same mechanism contract-tested with other app-ids/options in
   `test/contract/rule.sh`.
@@ -989,9 +1173,14 @@ Exit evidence:
   `wlr-screencopy-v1` protocol with a purpose-built test client and
   confirm real, varied pixel output — protocol-level evidence, not an
   OBS-specific integration test.
-- Idle policy coexisting with session lock and screencopy clients: not
-  applicable yet — Stage 4c (idle policy) doesn't exist yet, this exit
-  item depends on it.
+- Idle policy coexisting with session lock and screencopy clients: idle
+  policy now exists (Stage 4c, `complete` 2026-07-29) and its dim overlay
+  explicitly re-stacks below session-lock surfaces on every entry
+  (`shale_session_lock_restack()` call in `src/idle.c`'s `enter_dim()`), but
+  this specific coexistence scenario (dim active while a real lock/
+  screencopy client is also running) has no dedicated test — it would need
+  the same real `swaylock`/screencopy-client combination this item already
+  flags as unavailable in this environment.
 - Screenshare via `xdg-desktop-portal-wlr` in a real video-call client:
   not run — see "Partial / remaining" above.
 

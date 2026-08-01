@@ -5,16 +5,23 @@ project(
   license: 'BSD-2-Clause',
   default_options: [
     'c_std=gnu11',
-    'warning_level=2',
+    'warning_level=3',
     'werror=false',
   ],
 )
 
 cc = meson.get_compiler('c')
 
+shale_warning_args = cc.get_supported_arguments(
+  '-Wformat=2',
+  '-Wformat-security',
+  '-Wshadow',
+)
+
 # wlroots' public headers gate unstable (i.e. all currently-used) APIs
 # behind this define; every wlroots-based compositor sets it project-wide.
 add_project_arguments('-DWLR_USE_UNSTABLE', language: 'c')
+add_project_arguments(shale_warning_args, language: 'c')
 
 # --- external dependencies ---
 # wlroots version is pinned per shale release; see docs/roadmap.md Phase 1.

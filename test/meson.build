@@ -105,11 +105,17 @@ if wayland_client.found()
   effects_gles_smoke_test = find_program('effects_gles_smoke.sh')
   effects_visual_xephyr_smoke_test = find_program('effects_visual_xephyr_smoke.sh')
   effects_visual_screencopy_smoke_test = find_program('effects_visual_screencopy_smoke.sh')
+  state_transition_smoke_test = find_program('state_transition_smoke.sh')
+  transient_resize_smoke_test = find_program('transient_resize_smoke.sh')
+  floating_resync_smoke_test = find_program('floating_resync_smoke.sh')
   phase2_geometry_visual_smoke_test = find_program('phase2_geometry_visual_smoke.sh')
   animation_close_smoke_test = find_program('animation_close_smoke.sh')
   animation_geometry_smoke_test = find_program('animation_geometry_smoke.sh')
   animation_profile_smoke_test = find_program('animation_profile_smoke.sh')
   lua_config_smoke_test = find_program('lua_config_smoke.sh')
+  lua_config_stage4b_smoke_test = find_program('lua_config_stage4b_smoke.sh')
+  lua_config_stage4c_smoke_test = find_program('lua_config_stage4c_smoke.sh')
+  scratchpad_toggle_race_smoke_test = find_program('scratchpad_toggle_race_smoke.sh')
   test(
     'contract',
     contract_test,
@@ -191,6 +197,36 @@ if wayland_client.found()
     timeout: 60,
   )
   test(
+    'state_transition_smoke',
+    state_transition_smoke_test,
+    env: {
+      'SHALE_BIN': shale_exe.full_path(),
+      'SHALEC_BIN': shalec_exe.full_path(),
+      'HEADLESS_CLIENT_BIN': headless_client_exe.full_path(),
+    },
+    timeout: 60,
+  )
+  test(
+    'transient_resize_smoke',
+    transient_resize_smoke_test,
+    env: {
+      'SHALE_BIN': shale_exe.full_path(),
+      'SHALEC_BIN': shalec_exe.full_path(),
+      'HEADLESS_CLIENT_BIN': headless_client_exe.full_path(),
+    },
+    timeout: 60,
+  )
+  test(
+    'floating_resync_smoke',
+    floating_resync_smoke_test,
+    env: {
+      'SHALE_BIN': shale_exe.full_path(),
+      'SHALEC_BIN': shalec_exe.full_path(),
+      'HEADLESS_CLIENT_BIN': headless_client_exe.full_path(),
+    },
+    timeout: 60,
+  )
+  test(
     'phase2_geometry_visual_smoke',
     phase2_geometry_visual_smoke_test,
     env: {
@@ -238,6 +274,35 @@ if wayland_client.found()
     env: {
       'SHALE_BIN': shale_exe.full_path(),
       'SHALEC_BIN': shalec_exe.full_path(),
+    },
+    timeout: 60,
+  )
+  test(
+    'lua_config_stage4b_smoke',
+    lua_config_stage4b_smoke_test,
+    env: {
+      'SHALE_BIN': shale_exe.full_path(),
+      'SHALEC_BIN': shalec_exe.full_path(),
+      'HEADLESS_CLIENT_BIN': headless_client_exe.full_path(),
+    },
+    timeout: 60,
+  )
+  test(
+    'lua_config_stage4c_smoke',
+    lua_config_stage4c_smoke_test,
+    env: {
+      'SHALE_BIN': shale_exe.full_path(),
+      'SHALEC_BIN': shalec_exe.full_path(),
+    },
+    timeout: 60,
+  )
+  test(
+    'scratchpad_toggle_race_smoke',
+    scratchpad_toggle_race_smoke_test,
+    env: {
+      'SHALE_BIN': shale_exe.full_path(),
+      'SHALEC_BIN': shalec_exe.full_path(),
+      'HEADLESS_CLIENT_BIN': headless_client_exe.full_path(),
     },
     timeout: 60,
   )

@@ -34,6 +34,7 @@ FAILURES=0
 : "${SHALE_BIN:?}" "${SHALEC_BIN:?}" "${HEADLESS_CLIENT_BIN:?}" "${SCREENCOPY_CLIENT_BIN:?}"
 
 export XDG_RUNTIME_DIR="$(mktemp -d)"
+export XDG_CONFIG_HOME="$XDG_RUNTIME_DIR/no-user-config"
 SOCKET="$XDG_RUNTIME_DIR/shale-socket"
 SHALE_LOG="$XDG_RUNTIME_DIR/shale.log"
 

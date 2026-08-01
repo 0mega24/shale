@@ -8,8 +8,85 @@
 
 #include "shale.h"
 
+/*
+ * A scratchpad profile spawn (toggle() with no existing entry for that
+ * profile) takes a moment before the client's first map -- until then,
+ * find_for_profile() has nothing to find. Without tracking that a spawn is
+ * already in flight, every toggle press in that window (a slightly slow-
+ * starting terminal, or two presses close together) forks ANOTHER
+ * instance of the same profile instead of waiting for the first one,
+ * which is what a held/repeated bind visibly shows as a flicker of
+ * terminals opening rather than one toggling.
+ *
+ * shale_scratchpad_add() also resolves the oldest pending entry (FIFO,
+ * not PID-matched: shale_spawn_command()'s fork() runs "sh -c CMD", and a
+ * profile's spawn command is typically "setsid alacritty ..." --  setsid
+ * always forks again to become a session leader, so the PID shale_spawn_
+ * command() returns is sh's, never the actual client's; there is no
+ * reliable PID to match against) onto the newly-mapped window, and that
+ * resolved PROFILE NAME -- not the client's own app_id/class, which only
+ * accidentally matches the profile name for a spawn command whose --class
+ * happens to equal the profile -- becomes entry->profile. This fixes
+ * find_for_profile() for any profile whose spawn command's app_id/class
+ * differs from the profile name, not just the double-spawn race. FIFO
+ * matching can mis-assign if two different profiles are toggled within
+ * the same map-delay window, but that's a narrow edge case next to
+ * "named-profile toggle never worked at all" and "toggle flickers a new
+ * terminal every press".
+ */
+struct shale_scratchpad_pending {
+	char profile[64];
+	uint32_t spawned_ms;
+	struct wl_list link;
+};
+
+#define SCRATCHPAD_PENDING_TIMEOUT_MS 10000
+
+static void purge_stale_pending(struct shale_server *server) {
+	struct shale_scratchpad_pending *p, *tmp;
+	wl_list_for_each_safe(p, tmp, &server->scratchpad.pending, link) {
+		if (shale_now_msec() - p->spawned_ms > SCRATCHPAD_PENDING_TIMEOUT_MS) {
+			/* self-heal: the spawned process never mapped (crashed,
+			 * missing binary, etc) -- stop blocking future toggles for
+			 * this profile. */
+			wl_list_remove(&p->link);
+			free(p);
+		}
+	}
+}
+
+static struct shale_scratchpad_pending *find_pending_by_profile(
+		struct shale_server *server, const char *profile) {
+	const char *key = profile != NULL ? profile : "";
+	purge_stale_pending(server);
+	struct shale_scratchpad_pending *p;
+	wl_list_for_each(p, &server->scratchpad.pending, link) {
+		if (strcmp(p->profile, key) == 0) {
+			return p;
+		}
+	}
+	return NULL;
+}
+
+/* Oldest-first: server->scratchpad.pending is a FIFO (new entries inserted
+ * at the tail in shale_scratchpad_toggle()), so .next is the oldest. */
+static bool pop_oldest_pending(struct shale_server *server, char *out_profile,
+		size_t out_profile_len) {
+	purge_stale_pending(server);
+	if (wl_list_empty(&server->scratchpad.pending)) {
+		return false;
+	}
+	struct shale_scratchpad_pending *p =
+		wl_container_of(server->scratchpad.pending.next, p, link);
+	snprintf(out_profile, out_profile_len, "%s", p->profile);
+	wl_list_remove(&p->link);
+	free(p);
+	return true;
+}
+
 void shale_scratchpad_init(struct shale_server *server) {
 	wl_list_init(&server->scratchpad.entries);
+	wl_list_init(&server->scratchpad.pending);
 	server->scratchpad.last_shown = NULL;
 }
 
@@ -74,10 +151,21 @@ static void set_entry_visible(struct shale_toplevel *toplevel, bool visible) {
 }
 
 void shale_scratchpad_add(struct shale_server *server, struct shale_toplevel *toplevel) {
-	struct shale_scratchpad_entry *entry = calloc(1, sizeof(*entry));
+	struct shale_scratchpad_entry *entry = shale_xcalloc(1, sizeof(*entry));
 	entry->toplevel = toplevel;
-	const char *app_id = shale_toplevel_app_id(toplevel);
-	snprintf(entry->profile, sizeof(entry->profile), "%s", app_id != NULL ? app_id : "");
+
+	char pending_profile[64] = "";
+	if (pop_oldest_pending(server, pending_profile, sizeof(pending_profile))) {
+		/* mapped as the direct result of a toggle() spawn -- use the
+		 * profile name that spawn was for, not the client's own app_id. */
+		snprintf(entry->profile, sizeof(entry->profile), "%s", pending_profile);
+	} else {
+		/* not toggle-spawned (a state=scratch rule matched an externally-
+		 * launched or manually-run client) -- fall back to app_id as the
+		 * profile key, same as before. */
+		const char *app_id = shale_toplevel_app_id(toplevel);
+		snprintf(entry->profile, sizeof(entry->profile), "%s", app_id != NULL ? app_id : "");
+	}
 	toplevel->scratchpad_entry = entry;
 
 	wl_list_insert(&server->scratchpad.entries, &entry->link);
@@ -164,16 +252,6 @@ static bool is_focused_visible_scratch(struct shale_server *server,
 }
 
 void shale_scratchpad_toggle(struct shale_server *server, const char *profile) {
-	if (profile == NULL) {
-		struct shale_scratchpad_entry *entry;
-		wl_list_for_each(entry, &server->scratchpad.entries, link) {
-			if (is_focused_visible_scratch(server, entry)) {
-				set_entry_visible(entry->toplevel, false);
-				return;
-			}
-		}
-	}
-
 	const char *effective_profile = profile;
 	if (effective_profile == NULL) {
 		const char *def = shale_config_get(server, "scratchpad.default");
@@ -182,9 +260,39 @@ void shale_scratchpad_toggle(struct shale_server *server, const char *profile) {
 		}
 	}
 
+	if (profile == NULL) {
+		/* bare `scratchpad toggle` (no profile): hide whichever scratch
+		 * window currently has focus, regardless of its profile. */
+		struct shale_scratchpad_entry *focused_entry;
+		wl_list_for_each(focused_entry, &server->scratchpad.entries, link) {
+			if (is_focused_visible_scratch(server, focused_entry)) {
+				set_entry_visible(focused_entry->toplevel, false);
+				return;
+			}
+		}
+	}
+
 	struct shale_scratchpad_entry *entry = find_for_profile(server, effective_profile);
 	if (entry != NULL) {
+		if (profile != NULL && is_focused_visible_scratch(server, entry)) {
+			/* a NAMED profile toggles itself off too -- previously only
+			 * the bare-toggle branch above ever hid anything, so a
+			 * second press on a named-profile bind just refocused an
+			 * already-visible window instead of hiding it. */
+			set_entry_visible(entry->toplevel, false);
+			return;
+		}
 		show_and_focus(server, entry->toplevel);
+		return;
+	}
+
+	if (find_pending_by_profile(server, effective_profile) != NULL) {
+		/* a spawn for this profile is already in flight, awaiting its
+		 * first map -- don't fork a second one. Without this, pressing
+		 * (or holding, via bind repeat) a scratchpad toggle bind before
+		 * the first spawn has mapped forks a new client every press,
+		 * which is what shows up on screen as terminals flickering open
+		 * instead of one window toggling. */
 		return;
 	}
 
@@ -203,13 +311,14 @@ void shale_scratchpad_toggle(struct shale_server *server, const char *profile) {
 		}
 	}
 
-	pid_t pid = fork();
-	if (pid == 0) {
-		setsid();
-		execl("/bin/sh", "sh", "-c", cmd, (void *)NULL);
-		_exit(1);
-	} else if (pid > 0) {
-		shale_child_watch(server, pid);
+	pid_t pid = shale_spawn_command(server, cmd);
+	if (pid > 0) {
+		struct shale_scratchpad_pending *pend = shale_xcalloc(1, sizeof(*pend));
+		snprintf(pend->profile, sizeof(pend->profile), "%s",
+			effective_profile != NULL ? effective_profile : "");
+		pend->spawned_ms = shale_now_msec();
+		/* tail-insert: pop_oldest_pending() reads from the head (FIFO). */
+		wl_list_insert(server->scratchpad.pending.prev, &pend->link);
 	}
 }
 
@@ -358,7 +467,7 @@ void shale_scratchpad_keep_on_top(struct shale_server *server) {
 	wl_list_for_each(entry, &server->scratchpad.entries, link) {
 		if (entry->toplevel->scene_tree->node.enabled) {
 			wlr_scene_node_raise_to_top(&entry->toplevel->scene_tree->node);
-			wlr_log(WLR_DEBUG, "scratchpad: reasserted visible entry on top");
+			shale_log_debug("scratchpad: reasserted visible entry on top");
 			return;
 		}
 	}

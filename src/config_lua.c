@@ -46,11 +46,62 @@ struct lua_pending_config {
 	struct wl_list link;
 };
 
+/* profile(name, opts): staged as a full merged shale_anim_profile_def
+ * (config_lua.c merges opts onto the profile's current definition at eval
+ * time -- see l_profile below), applied verbatim by
+ * shale_anim_profile_store_set() in apply_pending(). */
+struct lua_pending_profile {
+	char name[64];
+	struct shale_anim_profile_def def;
+	struct wl_list link;
+};
+
+/* monitor(identity, opts): one entry per opts field present, staged in
+ * declaration order and handed to monitor_profile.c's store as-is. */
+enum lua_pending_monitor_action_kind {
+	PENDING_MON_POS,
+	PENDING_MON_MODE,
+	PENDING_MON_DESKTOPS,
+	PENDING_MON_NAME,
+};
+struct lua_pending_monitor {
+	char identity[128];
+	enum lua_pending_monitor_action_kind kind;
+	int x, y;
+	int width, height;
+	double refresh_hz;
+	char names[32][64];
+	int name_count;
+	char str[128];
+	struct wl_list link;
+};
+
+struct lua_pending_autostart {
+	char cmd[512];
+	struct wl_list link;
+};
+
 struct shale_lua_pending {
 	struct shale_server *server;
-	struct wl_list binds;   /* lua_pending_bind.link */
-	struct wl_list rules;   /* lua_pending_rule.link */
-	struct wl_list configs; /* lua_pending_config.link */
+	struct wl_list binds;      /* lua_pending_bind.link */
+	struct wl_list rules;      /* lua_pending_rule.link */
+	struct wl_list configs;    /* lua_pending_config.link */
+	struct wl_list profiles;   /* lua_pending_profile.link */
+	struct wl_list monitors;   /* lua_pending_monitor.link */
+	struct wl_list autostarts; /* lua_pending_autostart.link */
+	/* idle{} (Stage 4c): small fixed bound, plain array rather than a
+	 * list -- wholesale-replaced on every apply like the other stores,
+	 * see shale_idle_set_entries() in apply_pending(). */
+	struct shale_idle_entry idle_entries[SHALE_MAX_IDLE_ENTRIES];
+	int idle_entry_count;
+};
+
+/* Persistent (not staged) -- populated once, from the very first Lua
+ * evaluation's autostart{} calls, and never touched again on reload. See
+ * shale_autostart_run() / apply_pending(). */
+struct shale_autostart_entry {
+	char cmd[512];
+	struct wl_list link;
 };
 
 /*
@@ -75,6 +126,10 @@ static void pending_init(struct shale_lua_pending *pending, struct shale_server 
 	wl_list_init(&pending->binds);
 	wl_list_init(&pending->rules);
 	wl_list_init(&pending->configs);
+	wl_list_init(&pending->profiles);
+	wl_list_init(&pending->monitors);
+	wl_list_init(&pending->autostarts);
+	pending->idle_entry_count = 0;
 }
 
 static void pending_free(struct shale_lua_pending *pending) {
@@ -92,6 +147,21 @@ static void pending_free(struct shale_lua_pending *pending) {
 	wl_list_for_each_safe(c, ctmp, &pending->configs, link) {
 		wl_list_remove(&c->link);
 		free(c);
+	}
+	struct lua_pending_profile *p, *ptmp;
+	wl_list_for_each_safe(p, ptmp, &pending->profiles, link) {
+		wl_list_remove(&p->link);
+		free(p);
+	}
+	struct lua_pending_monitor *m, *mtmp;
+	wl_list_for_each_safe(m, mtmp, &pending->monitors, link) {
+		wl_list_remove(&m->link);
+		free(m);
+	}
+	struct lua_pending_autostart *a, *atmp;
+	wl_list_for_each_safe(a, atmp, &pending->autostarts, link) {
+		wl_list_remove(&a->link);
+		free(a);
 	}
 }
 
@@ -130,7 +200,7 @@ static int l_bind(lua_State *L) {
 	const char *combo = luaL_checkstring(L, 1);
 	const char *command = luaL_checkstring(L, 2);
 
-	struct lua_pending_bind *b = calloc(1, sizeof(*b));
+	struct lua_pending_bind *b = shale_xcalloc(1, sizeof(*b));
 	snprintf(b->combo, sizeof(b->combo), "%s", combo);
 	snprintf(b->argv[0], sizeof(b->argv[0]), "/bin/sh");
 	snprintf(b->argv[1], sizeof(b->argv[1]), "-c");
@@ -147,7 +217,7 @@ static int l_rule(lua_State *L) {
 	const char *pattern = luaL_checkstring(L, 1);
 	luaL_checktype(L, 2, LUA_TTABLE);
 
-	struct lua_pending_rule *r = calloc(1, sizeof(*r));
+	struct lua_pending_rule *r = shale_xcalloc(1, sizeof(*r));
 	snprintf(r->pattern, sizeof(r->pattern), "%s", pattern);
 	r->options[0] = '\0';
 
@@ -176,7 +246,7 @@ static int l_rule(lua_State *L) {
 
 static void stage_config_kv(struct shale_lua_pending *pending, const char *key,
 		const char *value, enum lua_pending_config_scope scope_kind, const char *scope_name) {
-	struct lua_pending_config *c = calloc(1, sizeof(*c));
+	struct lua_pending_config *c = shale_xcalloc(1, sizeof(*c));
 	snprintf(c->key, sizeof(c->key), "%s", key);
 	snprintf(c->value, sizeof(c->value), "%s", value);
 	c->scope_kind = scope_kind;
@@ -239,6 +309,264 @@ static int l_config_for(lua_State *L) {
 	return 0;
 }
 
+static bool lua_field_number(lua_State *L, int table_idx, const char *field, double *out) {
+	lua_getfield(L, table_idx, field);
+	bool present = !lua_isnil(L, -1);
+	if (present) {
+		*out = lua_tonumber(L, -1);
+	}
+	lua_pop(L, 1);
+	return present;
+}
+
+static bool lua_field_string(lua_State *L, int table_idx, const char *field, char *out, size_t outlen) {
+	lua_getfield(L, table_idx, field);
+	bool present = lua_type(L, -1) == LUA_TSTRING;
+	if (present) {
+		snprintf(out, outlen, "%s", lua_tostring(L, -1));
+	}
+	lua_pop(L, 1);
+	return present;
+}
+
+static void parse_track_list(lua_State *L, int table_idx, uint32_t *tracks) {
+	lua_getfield(L, table_idx, "tracks");
+	if (lua_type(L, -1) == LUA_TTABLE) {
+		uint32_t parsed = 0;
+		lua_pushnil(L);
+		while (lua_next(L, -2) != 0) {
+			if (lua_type(L, -1) == LUA_TSTRING) {
+				const char *t = lua_tostring(L, -1);
+				if (strcmp(t, "opacity") == 0) parsed |= SHALE_ANIM_TRACK_OPACITY;
+				else if (strcmp(t, "scale") == 0) parsed |= SHALE_ANIM_TRACK_SCALE;
+				else if (strcmp(t, "offset") == 0) parsed |= SHALE_ANIM_TRACK_OFFSET;
+			}
+			lua_pop(L, 1);
+		}
+		*tracks = parsed;
+	}
+	lua_pop(L, 1);
+}
+
+/* Parses one kind sub-table (open/show/hide/close/geometry) onto *spec,
+ * only overwriting fields the table actually sets -- so
+ * profile("default", {open = {duration_ms = 500}}) changes just the
+ * duration and leaves every other field (curve, tracks, opacity_from/to,
+ * scale_from, offsets) at whatever l_profile's merge base already had. */
+static void parse_kind_spec(lua_State *L, int table_idx, struct shale_anim_kind_spec *spec) {
+	double num;
+	if (lua_field_number(L, table_idx, "duration_ms", &num)) spec->duration_ms = (uint32_t)num;
+	if (lua_field_number(L, table_idx, "opacity_from", &num)) spec->opacity_from = num;
+	if (lua_field_number(L, table_idx, "opacity_to", &num)) spec->opacity_to = num;
+	if (lua_field_number(L, table_idx, "scale_from", &num)) spec->scale_from = num;
+	if (lua_field_number(L, table_idx, "offset_dx", &num)) spec->offset_dx = (int)num;
+	if (lua_field_number(L, table_idx, "offset_dy", &num)) spec->offset_dy = (int)num;
+	char curve_str[128];
+	if (lua_field_string(L, table_idx, "curve", curve_str, sizeof(curve_str))) {
+		struct shale_curve c;
+		if (shale_curve_parse(curve_str, &c)) {
+			spec->curve = c;
+		}
+	}
+	parse_track_list(L, table_idx, &spec->tracks);
+}
+
+/* profile(name, opts): opts has optional open/show/hide/close/geometry
+ * sub-tables, each parsed onto a merge base -- this run's own earlier
+ * profile(name, ...) call if any, else the live store's current definition
+ * for that name (built-in or a previous Lua run's override), else compiled
+ * "default". This is what lets `profile("default", {open = {...}})`
+ * tweak one kind without having to restate the other four. */
+static int l_profile(lua_State *L) {
+	struct shale_lua_pending *pending = pending_from_registry(L);
+	struct shale_server *server = pending->server;
+	const char *name = luaL_checkstring(L, 1);
+	luaL_checktype(L, 2, LUA_TTABLE);
+
+	struct lua_pending_profile *p = NULL;
+	struct lua_pending_profile *existing;
+	wl_list_for_each(existing, &pending->profiles, link) {
+		if (strcmp(existing->name, name) == 0) {
+			p = existing;
+			break;
+		}
+	}
+
+	struct shale_anim_profile_def def;
+	if (p != NULL) {
+		def = p->def;
+	} else if (!shale_anim_profile_store_get(server, name, &def)) {
+		shale_anim_profile_store_get(server, "default", &def);
+	}
+
+	static const char *kind_names[] = {"open", "show", "hide", "close", "geometry"};
+	struct shale_anim_kind_spec *kind_ptrs[] = {
+		&def.open, &def.show, &def.hide, &def.close, &def.geometry,
+	};
+	for (int i = 0; i < 5; i++) {
+		lua_getfield(L, 2, kind_names[i]);
+		if (lua_type(L, -1) == LUA_TTABLE) {
+			parse_kind_spec(L, lua_gettop(L), kind_ptrs[i]);
+		}
+		lua_pop(L, 1);
+	}
+
+	if (p == NULL) {
+		p = shale_xcalloc(1, sizeof(*p));
+		snprintf(p->name, sizeof(p->name), "%s", name);
+		wl_list_insert(pending->profiles.prev, &p->link);
+	}
+	p->def = def;
+	return 0;
+}
+
+static struct lua_pending_monitor *stage_monitor_action(struct shale_lua_pending *pending,
+		const char *identity, enum lua_pending_monitor_action_kind kind) {
+	struct lua_pending_monitor *a = shale_xcalloc(1, sizeof(*a));
+	snprintf(a->identity, sizeof(a->identity), "%s", identity);
+	a->kind = kind;
+	wl_list_insert(pending->monitors.prev, &a->link);
+	return a;
+}
+
+/* monitor(identity, opts): opts.pos = {x, y}, opts.mode = "WxH@RATEHz",
+ * opts.desktop = {"1", "2", ...}, opts.name = "logical-name" -- the Lua
+ * counterpart of `shalec monitor <identity> --pos/--mode/-d/-n` (docs/
+ * ipc.md §11), staged for monitor_profile.c's identity-keyed pending store
+ * rather than applied directly (see apply_pending()). Scoped config for an
+ * identity goes through config_for(), not here. */
+static int l_monitor(lua_State *L) {
+	struct shale_lua_pending *pending = pending_from_registry(L);
+	const char *identity = luaL_checkstring(L, 1);
+	luaL_checktype(L, 2, LUA_TTABLE);
+
+	lua_getfield(L, 2, "pos");
+	if (lua_type(L, -1) == LUA_TTABLE) {
+		lua_rawgeti(L, -1, 1);
+		int x = (int)luaL_checknumber(L, -1);
+		lua_pop(L, 1);
+		lua_rawgeti(L, -1, 2);
+		int y = (int)luaL_checknumber(L, -1);
+		lua_pop(L, 1);
+		struct lua_pending_monitor *a = stage_monitor_action(pending, identity, PENDING_MON_POS);
+		a->x = x;
+		a->y = y;
+	}
+	lua_pop(L, 1);
+
+	char mode_str[64];
+	if (lua_field_string(L, 2, "mode", mode_str, sizeof(mode_str))) {
+		int w = 0, h = 0;
+		double rate = 0;
+		if (sscanf(mode_str, "%dx%d@%lf", &w, &h, &rate) < 2) {
+			return luaL_error(L, "monitor('%s', ...): invalid mode '%s'", identity, mode_str);
+		}
+		struct lua_pending_monitor *a = stage_monitor_action(pending, identity, PENDING_MON_MODE);
+		a->width = w;
+		a->height = h;
+		a->refresh_hz = rate;
+	}
+
+	lua_getfield(L, 2, "desktop");
+	if (lua_type(L, -1) == LUA_TTABLE) {
+		struct lua_pending_monitor *a =
+			stage_monitor_action(pending, identity, PENDING_MON_DESKTOPS);
+		int len = (int)lua_objlen(L, -1);
+		for (int i = 1; i <= len && a->name_count < 32; i++) {
+			lua_rawgeti(L, -1, i);
+			snprintf(a->names[a->name_count++], sizeof(a->names[0]), "%s", luaL_checkstring(L, -1));
+			lua_pop(L, 1);
+		}
+	}
+	lua_pop(L, 1);
+
+	char name_str[128];
+	if (lua_field_string(L, 2, "name", name_str, sizeof(name_str))) {
+		struct lua_pending_monitor *a = stage_monitor_action(pending, identity, PENDING_MON_NAME);
+		snprintf(a->str, sizeof(a->str), "%s", name_str);
+	}
+
+	return 0;
+}
+
+static int l_shale_monitors(lua_State *L) {
+	struct shale_lua_pending *pending = pending_from_registry(L);
+	struct shale_server *server = pending->server;
+	lua_newtable(L);
+	int idx = 1;
+	for (struct shale_monitor *m = server->mon_head; m != NULL; m = m->next) {
+		if (m->output == NULL) {
+			continue;
+		}
+		char identity[128];
+		shale_monitor_identity_string(m, identity, sizeof(identity));
+		lua_pushstring(L, identity);
+		lua_rawseti(L, -2, idx++);
+	}
+	return 1;
+}
+
+static void stage_autostart(struct shale_lua_pending *pending, const char *cmd) {
+	struct lua_pending_autostart *a = shale_xcalloc(1, sizeof(*a));
+	snprintf(a->cmd, sizeof(a->cmd), "%s", cmd);
+	wl_list_insert(pending->autostarts.prev, &a->link);
+}
+
+/* autostart{"cmd1", "cmd2"} or repeated autostart("cmd") calls -- run once
+ * at the very first Lua evaluation only, never again on SIGUSR1 reload (see
+ * apply_pending()/shale_autostart_run()). Each command runs through the
+ * same shared spawn helper (src/child.c) as scratchpad/idle actions. */
+static int l_autostart(lua_State *L) {
+	struct shale_lua_pending *pending = pending_from_registry(L);
+	if (lua_type(L, 1) == LUA_TTABLE) {
+		int len = (int)lua_objlen(L, 1);
+		for (int i = 1; i <= len; i++) {
+			lua_rawgeti(L, 1, i);
+			stage_autostart(pending, luaL_checkstring(L, -1));
+			lua_pop(L, 1);
+		}
+		return 0;
+	}
+	stage_autostart(pending, luaL_checkstring(L, 1));
+	return 0;
+}
+
+/* idle{{timeout_ms = N, action = "dim"|"<shell command>"}, ...}: staged as
+ * a plain array, sorted ascending by timeout_ms (the timer chain in
+ * src/idle.c assumes non-decreasing order regardless of declaration
+ * order), and wholesale-replaces the previous idle policy in
+ * apply_pending() -- calling idle{} again on reload replaces the chain;
+ * not calling it at all clears any previous Lua-declared idle policy. */
+static int l_idle(lua_State *L) {
+	struct shale_lua_pending *pending = pending_from_registry(L);
+	luaL_checktype(L, 1, LUA_TTABLE);
+	int len = (int)lua_objlen(L, 1);
+	pending->idle_entry_count = 0;
+	for (int i = 1; i <= len && pending->idle_entry_count < SHALE_MAX_IDLE_ENTRIES; i++) {
+		lua_rawgeti(L, 1, i);
+		luaL_checktype(L, -1, LUA_TTABLE);
+		lua_getfield(L, -1, "timeout_ms");
+		double timeout = luaL_checknumber(L, -1);
+		lua_pop(L, 1);
+		lua_getfield(L, -1, "action");
+		const char *action = luaL_checkstring(L, -1);
+		struct shale_idle_entry *e = &pending->idle_entries[pending->idle_entry_count++];
+		e->timeout_ms = (uint32_t)timeout;
+		snprintf(e->action, sizeof(e->action), "%s", action);
+		lua_pop(L, 2); /* action value + the entry table from lua_rawgeti */
+	}
+	for (int i = 1; i < pending->idle_entry_count; i++) {
+		struct shale_idle_entry key = pending->idle_entries[i];
+		int j = i - 1;
+		while (j >= 0 && pending->idle_entries[j].timeout_ms > key.timeout_ms) {
+			pending->idle_entries[j + 1] = pending->idle_entries[j];
+			j--;
+		}
+		pending->idle_entries[j + 1] = key;
+	}
+	return 0;
+}
+
 static void register_api(lua_State *L) {
 	lua_pushcfunction(L, l_bind);
 	lua_setglobal(L, "bind");
@@ -248,6 +576,18 @@ static void register_api(lua_State *L) {
 	lua_setglobal(L, "config");
 	lua_pushcfunction(L, l_config_for);
 	lua_setglobal(L, "config_for");
+	lua_pushcfunction(L, l_profile);
+	lua_setglobal(L, "profile");
+	lua_pushcfunction(L, l_monitor);
+	lua_setglobal(L, "monitor");
+	lua_pushcfunction(L, l_autostart);
+	lua_setglobal(L, "autostart");
+	lua_pushcfunction(L, l_idle);
+	lua_setglobal(L, "idle");
+	lua_newtable(L);
+	lua_pushcfunction(L, l_shale_monitors);
+	lua_setfield(L, -2, "monitors");
+	lua_setglobal(L, "shale");
 }
 
 static void resolve_init_lua_path(char *out, size_t outlen) {
@@ -266,6 +606,39 @@ enum lua_load_result {
 	LUA_LOAD_ERROR,
 };
 
+/* plan-lua-config-core.md requirement 3: "ordinary require() semantics for
+ * other .lua files in that directory". LuaJIT's default package.path is
+ * relative to the process's cwd (or its own install prefix), not to
+ * init.lua's location, and shale is normally launched with an unrelated
+ * cwd (a session manager, systemd, a TTY login shell) -- so without this,
+ * require("config") from init.lua would only ever work by accident.
+ * Prepends "<init.lua's dir>/?.lua;<dir>/?/init.lua;" onto package.path in
+ * this (freshly created, per-load) Lua state before the script runs. */
+static void add_require_path(lua_State *L, const char *script_path) {
+	const char *slash = strrchr(script_path, '/');
+	if (slash == NULL) {
+		return;
+	}
+	char dir[400];
+	size_t len = (size_t)(slash - script_path);
+	if (len >= sizeof(dir)) {
+		len = sizeof(dir) - 1;
+	}
+	memcpy(dir, script_path, len);
+	dir[len] = '\0';
+
+	lua_getglobal(L, "package");
+	lua_getfield(L, -1, "path");
+	const char *existing = lua_tostring(L, -1);
+	char newpath[1024];
+	snprintf(newpath, sizeof(newpath), "%s/?.lua;%s/?/init.lua;%s",
+		dir, dir, existing != NULL ? existing : "");
+	lua_pop(L, 1);
+	lua_pushstring(L, newpath);
+	lua_setfield(L, -2, "path");
+	lua_pop(L, 1);
+}
+
 static enum lua_load_result load_and_run(struct shale_server *server, const char *path,
 		const char *inline_source, struct shale_lua_pending *pending, char *err, size_t errlen) {
 	if (path != NULL) {
@@ -283,6 +656,9 @@ static enum lua_load_result load_and_run(struct shale_server *server, const char
 	}
 	luaL_openlibs(L);
 	register_api(L);
+	if (path != NULL) {
+		add_require_path(L, path);
+	}
 	lua_pushlightuserdata(L, pending);
 	lua_setfield(L, LUA_REGISTRYINDEX, "shale_lua_pending");
 	lua_pushlightuserdata(L, server);
@@ -338,9 +714,12 @@ static bool resolve_config_for_scope(struct shale_server *server, const char *sc
 static bool apply_pending(struct shale_lua_pending *pending, char *err, size_t errlen) {
 	struct shale_server *server = pending->server;
 
-	/* Resolve every scoped config_for() target before mutating anything,
-	 * so a bad scope selector rejects the whole reload atomically instead
-	 * of leaving earlier entries applied and later ones missing. */
+	/* Resolve every scoped config_for() target before mutating anything, so
+	 * a bad scope selector rejects the whole reload atomically instead of
+	 * leaving earlier entries applied and later ones missing. An identity-
+	 * shaped scope (<MAKE>:<MODEL>:<SERIAL>) that doesn't currently resolve
+	 * is not an error -- see docs/ipc.md §11: it's recorded as a pending
+	 * monitor profile below and applied the moment that identity connects. */
 	struct lua_pending_config *c;
 	wl_list_for_each(c, &pending->configs, link) {
 		if (c->scope_kind != PENDING_CONFIG_MONITOR_OR_DESKTOP) {
@@ -348,7 +727,8 @@ static bool apply_pending(struct shale_lua_pending *pending, char *err, size_t e
 		}
 		struct shale_monitor *m;
 		struct shale_desktop *d;
-		if (!resolve_config_for_scope(server, c->scope_name, &m, &d)) {
+		if (!resolve_config_for_scope(server, c->scope_name, &m, &d) &&
+				!shale_string_is_monitor_identity(c->scope_name)) {
 			snprintf(err, errlen, "config_for('%s', ...): no such monitor or desktop",
 				c->scope_name);
 			return false;
@@ -358,6 +738,8 @@ static bool apply_pending(struct shale_lua_pending *pending, char *err, size_t e
 	shale_config_clear_lua_owned(server);
 	shale_bindings_remove_lua_owned(server);
 	shale_rule_remove_lua_owned(server);
+	shale_anim_profile_store_reset(server);
+	shale_monitor_profile_store_clear(server);
 
 	struct lua_pending_bind *b;
 	wl_list_for_each(b, &pending->binds, link) {
@@ -367,7 +749,7 @@ static bool apply_pending(struct shale_lua_pending *pending, char *err, size_t e
 		}
 		char bind_err[256];
 		if (!shale_bindings_add_lua(server, b->combo, argv, b->argc, bind_err, sizeof(bind_err))) {
-			wlr_log(WLR_ERROR, "config_lua: bind('%s', ...) rejected: %s", b->combo, bind_err);
+			shale_log_error("config_lua: bind('%s', ...) rejected: %s", b->combo, bind_err);
 		}
 	}
 
@@ -376,23 +758,77 @@ static bool apply_pending(struct shale_lua_pending *pending, char *err, size_t e
 		shale_rule_add_lua(server, r->pattern, r->options);
 	}
 
+	struct lua_pending_profile *p;
+	wl_list_for_each(p, &pending->profiles, link) {
+		shale_anim_profile_store_set(server, p->name, &p->def, true);
+	}
+
 	wl_list_for_each(c, &pending->configs, link) {
 		if (c->scope_kind == PENDING_CONFIG_GLOBAL) {
 			shale_config_set_lua(server, c->key, c->value);
 			continue;
 		}
+		bool is_identity = shale_string_is_monitor_identity(c->scope_name);
+		if (is_identity) {
+			shale_monitor_profile_add_config(server, c->scope_name, c->key, c->value);
+		}
 		struct shale_monitor *m;
 		struct shale_desktop *d;
-		/* Already validated to resolve above; re-resolve since nothing
-		 * moved in between (all mutation so far is config/bind/rule
-		 * stores, not monitor/desktop topology). */
-		resolve_config_for_scope(server, c->scope_name, &m, &d);
-		if (m != NULL) {
-			shale_config_set_for_monitor_lua(server, m, c->key, c->value);
-		} else {
-			shale_config_set_for_desktop_lua(server, d, c->key, c->value);
+		/* Already validated to resolve or be identity-shaped above;
+		 * re-resolve since nothing moved in between (all mutation so far
+		 * is config/bind/rule/profile stores, not monitor/desktop
+		 * topology). */
+		if (resolve_config_for_scope(server, c->scope_name, &m, &d)) {
+			if (m != NULL) {
+				shale_config_set_for_monitor_lua(server, m, c->key, c->value);
+			} else {
+				shale_config_set_for_desktop_lua(server, d, c->key, c->value);
+			}
 		}
 	}
+
+	struct lua_pending_monitor *mp;
+	wl_list_for_each(mp, &pending->monitors, link) {
+		switch (mp->kind) {
+		case PENDING_MON_POS:
+			shale_monitor_profile_add_pos(server, mp->identity, mp->x, mp->y);
+			break;
+		case PENDING_MON_MODE:
+			shale_monitor_profile_add_mode(server, mp->identity, mp->width, mp->height,
+				mp->refresh_hz);
+			break;
+		case PENDING_MON_DESKTOPS:
+			shale_monitor_profile_add_desktops(server, mp->identity, mp->names, mp->name_count);
+			break;
+		case PENDING_MON_NAME:
+			shale_monitor_profile_add_name(server, mp->identity, mp->str);
+			break;
+		}
+	}
+
+	/* Re-apply to every already-connected monitor so a monitor()/
+	 * config_for() declaration for a currently-live identity takes effect
+	 * immediately, not just on the next reconnect. */
+	for (struct shale_monitor *m = server->mon_head; m != NULL; m = m->next) {
+		shale_monitor_profile_apply(server, m);
+	}
+
+	/* autostart{} only ever populates server->autostart_commands from the
+	 * very first Lua evaluation (main() calls shale_autostart_run() once,
+	 * before the event loop -- and thus before any SIGUSR1 reload -- can
+	 * run); every later reload's autostart{} calls are parsed (so they
+	 * don't error) but otherwise discarded here, per docs/roadmap.md Stage
+	 * 4b: "autostart{} ... never reruns on SIGUSR1 reload." */
+	if (!server->autostart_ran) {
+		struct lua_pending_autostart *a;
+		wl_list_for_each(a, &pending->autostarts, link) {
+			struct shale_autostart_entry *entry = shale_xcalloc(1, sizeof(*entry));
+			snprintf(entry->cmd, sizeof(entry->cmd), "%s", a->cmd);
+			wl_list_insert(server->autostart_commands.prev, &entry->link);
+		}
+	}
+
+	shale_idle_set_entries(server, pending->idle_entries, pending->idle_entry_count);
 
 	shale_tree_relayout(server);
 	shale_effects_apply_all(server);
@@ -400,8 +836,19 @@ static bool apply_pending(struct shale_lua_pending *pending, char *err, size_t e
 	return true;
 }
 
+void shale_autostart_run(struct shale_server *server) {
+	if (server->autostart_ran) {
+		return;
+	}
+	server->autostart_ran = true;
+	struct shale_autostart_entry *entry;
+	wl_list_for_each(entry, &server->autostart_commands, link) {
+		shale_spawn_command(server, entry->cmd);
+	}
+}
+
 static void emit_reload_error(struct shale_server *server, const char *message) {
-	wlr_log(WLR_ERROR, "config_lua: %s", message);
+	shale_log_error("config_lua: %s", message);
 	struct shale_event event = {0};
 	event.type = EVENT_CONFIG_RELOAD_ERROR;
 	snprintf(event.lua_error, sizeof(event.lua_error), "%s", message);
@@ -440,7 +887,7 @@ void shale_lua_init(struct shale_server *server) {
 			continue;
 		}
 		if (result == LUA_LOAD_ERROR) {
-			wlr_log(WLR_ERROR, "config_lua: failed to load %s: %s",
+			shale_log_error("config_lua: failed to load %s: %s",
 				candidates[i].path != NULL ? candidates[i].path : "built-in default init.lua", err);
 			pending_free(&pending);
 			continue;
@@ -448,13 +895,13 @@ void shale_lua_init(struct shale_server *server) {
 
 		char apply_err[256];
 		if (!apply_pending(&pending, apply_err, sizeof(apply_err))) {
-			wlr_log(WLR_ERROR, "config_lua: %s", apply_err);
+			shale_log_error("config_lua: %s", apply_err);
 		}
 		pending_free(&pending);
 		return;
 	}
 
-	wlr_log(WLR_ERROR, "config_lua: no init.lua could be loaded; running with compiled-in defaults only");
+	shale_log_error("config_lua: no init.lua could be loaded; running with compiled-in defaults only");
 }
 
 void shale_lua_finish(struct shale_server *server) {

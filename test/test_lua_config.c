@@ -57,9 +57,13 @@ static void setup_server(struct shale_server *server) {
 	wl_list_init(&server->ipc.connections);
 	server->wl_display = wl_display_create();
 	shale_config_init(server);
+	shale_anim_profile_store_init(server);
+	shale_monitor_profile_store_init(server);
+	wl_list_init(&server->autostart_commands);
 	shale_rule_init(server);
 	shale_bindings_init(server);
 	shale_scratchpad_init(server);
+	shale_idle_init(server);
 }
 
 static void teardown_server(struct shale_server *server) {
