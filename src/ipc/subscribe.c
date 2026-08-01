@@ -47,102 +47,135 @@ static void sb_appendf(struct strbuf *sb, const char *fmt, ...) {
 
 const char *ipc_event_type_name(enum shale_event_type type) {
 	switch (type) {
-	case EVENT_MONITOR_CONNECT: return "monitor_connect";
-	case EVENT_MONITOR_DISCONNECT: return "monitor_disconnect";
-	case EVENT_MONITOR_FOCUS: return "monitor_focus";
-	case EVENT_DESKTOP_FOCUS: return "desktop_focus";
-	case EVENT_DESKTOP_LAYOUT: return "desktop_layout";
-	case EVENT_NODE_ADD: return "node_add";
-	case EVENT_NODE_REMOVE: return "node_remove";
-	case EVENT_NODE_SWAP: return "node_swap";
-	case EVENT_NODE_TRANSFER: return "node_transfer";
-	case EVENT_NODE_FOCUS: return "node_focus";
-	case EVENT_NODE_ACTIVATE: return "node_activate";
-	case EVENT_NODE_PRESEL: return "node_presel";
-	case EVENT_NODE_STACK: return "node_stack";
-	case EVENT_NODE_GEOMETRY: return "node_geometry";
-	case EVENT_NODE_STATE: return "node_state";
-	case EVENT_NODE_FLAG: return "node_flag";
-	case EVENT_POINTER_ACTION: return "pointer_action";
-	case EVENT_REPORT: return "report";
-	case EVENT_CONFIG_RELOAD_ERROR: return "config_reload_error";
-	case EVENT_IDLE_STATE: return "idle_state";
-	default: return "unknown";
+	case EVENT_MONITOR_CONNECT:
+		return "monitor_connect";
+	case EVENT_MONITOR_DISCONNECT:
+		return "monitor_disconnect";
+	case EVENT_MONITOR_FOCUS:
+		return "monitor_focus";
+	case EVENT_DESKTOP_FOCUS:
+		return "desktop_focus";
+	case EVENT_DESKTOP_LAYOUT:
+		return "desktop_layout";
+	case EVENT_NODE_ADD:
+		return "node_add";
+	case EVENT_NODE_REMOVE:
+		return "node_remove";
+	case EVENT_NODE_SWAP:
+		return "node_swap";
+	case EVENT_NODE_TRANSFER:
+		return "node_transfer";
+	case EVENT_NODE_FOCUS:
+		return "node_focus";
+	case EVENT_NODE_ACTIVATE:
+		return "node_activate";
+	case EVENT_NODE_PRESEL:
+		return "node_presel";
+	case EVENT_NODE_STACK:
+		return "node_stack";
+	case EVENT_NODE_GEOMETRY:
+		return "node_geometry";
+	case EVENT_NODE_STATE:
+		return "node_state";
+	case EVENT_NODE_FLAG:
+		return "node_flag";
+	case EVENT_POINTER_ACTION:
+		return "pointer_action";
+	case EVENT_REPORT:
+		return "report";
+	case EVENT_CONFIG_RELOAD_ERROR:
+		return "config_reload_error";
+	case EVENT_IDLE_STATE:
+		return "idle_state";
+	default:
+		return "unknown";
 	}
 }
 
 static void build_terse(const struct shale_event *e, char *out, size_t outlen) {
 	switch (e->type) {
 	case EVENT_MONITOR_CONNECT:
-		snprintf(out, outlen, "monitor_connect 0x%x %s", e->monitor_id, e->str_val);
+		snprintf(out, outlen, "monitor_connect 0x%x %s", e->monitor_id,
+			 e->str_val);
 		break;
 	case EVENT_MONITOR_DISCONNECT:
-		snprintf(out, outlen, "monitor_disconnect 0x%x %s", e->monitor_id, e->str_val);
+		snprintf(out, outlen, "monitor_disconnect 0x%x %s",
+			 e->monitor_id, e->str_val);
 		break;
 	case EVENT_MONITOR_FOCUS:
 		snprintf(out, outlen, "monitor_focus 0x%x", e->monitor_id);
 		break;
 	case EVENT_DESKTOP_FOCUS:
-		snprintf(out, outlen, "desktop_focus 0x%x 0x%x", e->monitor_id, e->desktop_id);
+		snprintf(out, outlen, "desktop_focus 0x%x 0x%x", e->monitor_id,
+			 e->desktop_id);
 		break;
 	case EVENT_DESKTOP_LAYOUT:
 		snprintf(out, outlen, "desktop_layout 0x%x 0x%x %s",
-			e->monitor_id, e->desktop_id, e->str_val);
+			 e->monitor_id, e->desktop_id, e->str_val);
 		break;
 	case EVENT_NODE_ADD:
 		snprintf(out, outlen, "node_add 0x%x 0x%x 0x%x 0x%x",
-			e->monitor_id, e->desktop_id, e->node_id, e->node_id_b);
+			 e->monitor_id, e->desktop_id, e->node_id,
+			 e->node_id_b);
 		break;
 	case EVENT_NODE_REMOVE:
 		snprintf(out, outlen, "node_remove 0x%x 0x%x 0x%x",
-			e->monitor_id, e->desktop_id, e->node_id);
+			 e->monitor_id, e->desktop_id, e->node_id);
 		break;
 	case EVENT_NODE_SWAP:
 		snprintf(out, outlen, "node_swap 0x%x 0x%x 0x%x 0x%x",
-			e->monitor_id, e->desktop_id, e->node_id, e->node_id_b);
+			 e->monitor_id, e->desktop_id, e->node_id,
+			 e->node_id_b);
 		break;
 	case EVENT_NODE_TRANSFER:
-		snprintf(out, outlen, "node_transfer 0x%x 0x%x 0x%x 0x%x 0x%x 0x%x",
-			e->monitor_id, e->desktop_id, e->node_id,
-			e->monitor_id_b, e->desktop_id_b, e->node_id_b);
+		snprintf(out, outlen,
+			 "node_transfer 0x%x 0x%x 0x%x 0x%x 0x%x 0x%x",
+			 e->monitor_id, e->desktop_id, e->node_id,
+			 e->monitor_id_b, e->desktop_id_b, e->node_id_b);
 		break;
 	case EVENT_NODE_FOCUS:
 		snprintf(out, outlen, "node_focus 0x%x 0x%x 0x%x",
-			e->monitor_id, e->desktop_id, e->node_id);
+			 e->monitor_id, e->desktop_id, e->node_id);
 		break;
 	case EVENT_NODE_ACTIVATE:
 		snprintf(out, outlen, "node_activate 0x%x 0x%x 0x%x",
-			e->monitor_id, e->desktop_id, e->node_id);
+			 e->monitor_id, e->desktop_id, e->node_id);
 		break;
 	case EVENT_NODE_PRESEL:
 		snprintf(out, outlen, "node_presel 0x%x 0x%x 0x%x %s %.2f",
-			e->monitor_id, e->desktop_id, e->node_id, e->str_val, e->ratio);
+			 e->monitor_id, e->desktop_id, e->node_id, e->str_val,
+			 e->ratio);
 		break;
 	case EVENT_NODE_STACK:
-		snprintf(out, outlen, "node_stack 0x%x %s", e->node_id, e->str_val);
+		snprintf(out, outlen, "node_stack 0x%x %s", e->node_id,
+			 e->str_val);
 		break;
 	case EVENT_NODE_GEOMETRY:
-		snprintf(out, outlen, "node_geometry 0x%x 0x%x 0x%x %dx%d+%d+%d",
-			e->monitor_id, e->desktop_id, e->node_id,
-			e->geometry.width, e->geometry.height, e->geometry.x, e->geometry.y);
+		snprintf(
+		    out, outlen, "node_geometry 0x%x 0x%x 0x%x %dx%d+%d+%d",
+		    e->monitor_id, e->desktop_id, e->node_id, e->geometry.width,
+		    e->geometry.height, e->geometry.x, e->geometry.y);
 		break;
 	case EVENT_NODE_STATE:
 		snprintf(out, outlen, "node_state 0x%x 0x%x 0x%x %s %s",
-			e->monitor_id, e->desktop_id, e->node_id, e->str_val, e->bool_val ? "on" : "off");
+			 e->monitor_id, e->desktop_id, e->node_id, e->str_val,
+			 e->bool_val ? "on" : "off");
 		break;
 	case EVENT_NODE_FLAG:
 		snprintf(out, outlen, "node_flag 0x%x 0x%x 0x%x %s %s",
-			e->monitor_id, e->desktop_id, e->node_id, e->str_val, e->bool_val ? "on" : "off");
+			 e->monitor_id, e->desktop_id, e->node_id, e->str_val,
+			 e->bool_val ? "on" : "off");
 		break;
 	case EVENT_POINTER_ACTION:
 		snprintf(out, outlen, "pointer_action 0x%x 0x%x 0x%x %s",
-			e->monitor_id, e->desktop_id, e->node_id, e->str_val);
+			 e->monitor_id, e->desktop_id, e->node_id, e->str_val);
 		break;
 	case EVENT_REPORT:
 		snprintf(out, outlen, "report %s", e->str_val);
 		break;
 	case EVENT_CONFIG_RELOAD_ERROR:
-		snprintf(out, outlen, "config_reload_error %.379s", e->lua_error);
+		snprintf(out, outlen, "config_reload_error %.379s",
+			 e->lua_error);
 		break;
 	case EVENT_IDLE_STATE:
 		snprintf(out, outlen, "idle_state %s", e->str_val);
@@ -184,10 +217,14 @@ static char desktop_letter(struct shale_desktop *d, bool is_current) {
 
 static char node_state_letter(enum shale_node_state state) {
 	switch (state) {
-	case NODE_TILED: return 'T';
-	case NODE_PSEUDO_TILED: return 'P';
-	case NODE_FLOATING: return 'F';
-	case NODE_FULLSCREEN: return '=';
+	case NODE_TILED:
+		return 'T';
+	case NODE_PSEUDO_TILED:
+		return 'P';
+	case NODE_FLOATING:
+		return 'F';
+	case NODE_FULLSCREEN:
+		return '=';
 	}
 	return 'T';
 }
@@ -208,29 +245,36 @@ char *shale_ipc_build_report(struct shale_server *server) {
 	sb_append(&sb, "W");
 
 	struct shale_monitor *focused_m = shale_focused_monitor(server);
-	for (struct shale_monitor *m = server->mon_head; m != NULL; m = m->next) {
+	for (struct shale_monitor *m = server->mon_head; m != NULL;
+	     m = m->next) {
 		sb_appendf(&sb, "%s%x", m == focused_m ? "M" : "m", m->id);
-		for (struct shale_desktop *d = m->desk_head; d != NULL; d = d->next) {
+		for (struct shale_desktop *d = m->desk_head; d != NULL;
+		     d = d->next) {
 			sb_appendf(&sb, "%c%s", desktop_letter(d, d == m->desk),
-				d->name[0] != '\0' ? d->name : "0");
+				   d->name[0] != '\0' ? d->name : "0");
 		}
 	}
 
 	struct shale_desktop *fd = shale_focused_desktop(server);
 	if (fd != NULL) {
-		sb_appendf(&sb, ":L%s", fd->layout == DESKTOP_MONOCLE ? "M" : "T");
+		sb_appendf(&sb, ":L%s",
+			   fd->layout == DESKTOP_MONOCLE ? "M" : "T");
 	}
 
 	struct shale_toplevel *ft = server->focused_toplevel;
 	if (ft != NULL && ft->node != NULL) {
 		sb_appendf(&sb, ":T%c:G", node_state_letter(ft->node->state));
-		static const struct { unsigned int bit; char letter; } flag_letters[] = {
-			{NODE_FLAG_LOCKED, 'L'},
-			{NODE_FLAG_STICKY, 'S'},
-			{NODE_FLAG_PRIVATE, 'P'},
-			{NODE_FLAG_MARKED, 'M'},
+		static const struct {
+			unsigned int bit;
+			char letter;
+		} flag_letters[] = {
+		    {NODE_FLAG_LOCKED, 'L'},
+		    {NODE_FLAG_STICKY, 'S'},
+		    {NODE_FLAG_PRIVATE, 'P'},
+		    {NODE_FLAG_MARKED, 'M'},
 		};
-		for (size_t i = 0; i < sizeof(flag_letters) / sizeof(flag_letters[0]); i++) {
+		for (size_t i = 0;
+		     i < sizeof(flag_letters) / sizeof(flag_letters[0]); i++) {
 			if (ft->node->flags & flag_letters[i].bit) {
 				sb_appendf(&sb, "%c", flag_letters[i].letter);
 			}
@@ -240,7 +284,8 @@ char *shale_ipc_build_report(struct shale_server *server) {
 	return sb.data;
 }
 
-static bool filter_matches(struct shale_ipc_connection *conn, enum shale_event_type type) {
+static bool filter_matches(struct shale_ipc_connection *conn,
+			   enum shale_event_type type) {
 	if (conn->event_filter_count == 0) {
 		return true;
 	}

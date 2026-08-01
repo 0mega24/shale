@@ -10,70 +10,71 @@ struct default_kv {
 };
 
 static const struct default_kv defaults[] = {
-	{"border_width", "2"},
-	{"window_gap", "0"},
-	{"window_gap_inner", "0"},
-	{"split_ratio", "0.5"},
-	{"borderless_monocle", "true"},
-	{"gapless_monocle", "true"},
-	{"focused_border_color", "#5CC4C4"},
-	{"normal_border_color", "#2F4256"},
-	{"urgent_border_color", "#E5533D"},
-	{"presel_feedback_color", "#5CC4C4"},
-	{"presel_feedback_fill_alpha", "0.12"},
-	{"presel_feedback_mode", "retile"}, /* "retile" or "overlay" */
-	{"opacity.enabled", "true"},
-	{"opacity.default", "1.0"},
-	{"blur.enabled", "false"},
-	{"blur.strength", "0"},
-	{"blur.exclude", ""},
-	{"corner.radius", "0"},
-	{"corner.sdf.enabled", "false"},
-	{"corner.mask_color", "#00000000"},
-	{"floating.width_ratio", "0.5"},
-	{"floating.height_ratio", "0.6"},
-	{"animation.window_open", "0"},
-	{"animation.window_close", "0"},
-	{"animation.move", "0"},
-	{"animation.resize", "0"},
-	{"animation.workspace", "0"},
-	{"animation.profile", "default"},
-	{"animation.curve", ""},
-	{"scratchpad.spawn_command", "alacritty --class=shale-scratch"},
-	{"scratchpad.default", ""},
-	{"scratch.width_ratio", "0.5"},
-	{"scratch.height_ratio", "0.5"},
-	{"bindings.chain_timeout_ms", "1000"},
-	{"bindings.repeat_delay_ms", "600"},
-	{"bindings.repeat_interval_ms", "40"},
-	{"easymotion.keys", "abcdefghijklmnopqrstuvwxyz"},
-	{"easymotion.font", "Sans Bold"},
-	{"easymotion.font_file", ""},
-	{"easymotion.font_size", "16"},
-	{"easymotion.padding_x", "10"},
-	{"easymotion.padding_y", "5"},
-	{"easymotion.min_width", "28"},
-	{"easymotion.min_height", "24"},
-	{"easymotion.corner_radius", "5"},
-	{"easymotion.border_width", "1"},
-	{"easymotion.background_color", "#0A0D0FE0"},
-	{"easymotion.border_color", "#D9EBFFFF"},
-	{"easymotion.text_color", "#FFFFFFFF"},
-	{"layout.min_window_width", "80"},
-	{"layout.min_window_height", "60"},
-	{"layout.min_window_width_ratio", "0.10"},
-	{"layout.min_window_height_ratio", "0.10"},
-	{"bsp.overflow_policy", "float"},
-	{"session.vt_switching", "true"},
-	{"pointer_modifier", "super"},
-	{"pointer_action1", "move"},
-	{"pointer_action2", "resize_side"},
-	{"pointer_action3", "resize_corner"},
-	{"xwayland.enabled", "true"},
-	{"idle.dim_color", "#00000090"},
+    {"border_width", "2"},
+    {"window_gap", "0"},
+    {"window_gap_inner", "0"},
+    {"split_ratio", "0.5"},
+    {"borderless_monocle", "true"},
+    {"gapless_monocle", "true"},
+    {"focused_border_color", "#5CC4C4"},
+    {"normal_border_color", "#2F4256"},
+    {"urgent_border_color", "#E5533D"},
+    {"presel_feedback_color", "#5CC4C4"},
+    {"presel_feedback_fill_alpha", "0.12"},
+    {"presel_feedback_mode", "retile"}, /* "retile" or "overlay" */
+    {"opacity.enabled", "true"},
+    {"opacity.default", "1.0"},
+    {"blur.enabled", "false"},
+    {"blur.strength", "0"},
+    {"blur.exclude", ""},
+    {"corner.radius", "0"},
+    {"corner.sdf.enabled", "false"},
+    {"corner.mask_color", "#00000000"},
+    {"floating.width_ratio", "0.5"},
+    {"floating.height_ratio", "0.6"},
+    {"animation.window_open", "0"},
+    {"animation.window_close", "0"},
+    {"animation.move", "0"},
+    {"animation.resize", "0"},
+    {"animation.workspace", "0"},
+    {"animation.profile", "default"},
+    {"animation.curve", ""},
+    {"scratchpad.spawn_command", "alacritty --class=shale-scratch"},
+    {"scratchpad.default", ""},
+    {"scratch.width_ratio", "0.5"},
+    {"scratch.height_ratio", "0.5"},
+    {"bindings.chain_timeout_ms", "1000"},
+    {"bindings.repeat_delay_ms", "600"},
+    {"bindings.repeat_interval_ms", "40"},
+    {"easymotion.keys", "abcdefghijklmnopqrstuvwxyz"},
+    {"easymotion.font", "Sans Bold"},
+    {"easymotion.font_file", ""},
+    {"easymotion.font_size", "16"},
+    {"easymotion.padding_x", "10"},
+    {"easymotion.padding_y", "5"},
+    {"easymotion.min_width", "28"},
+    {"easymotion.min_height", "24"},
+    {"easymotion.corner_radius", "5"},
+    {"easymotion.border_width", "1"},
+    {"easymotion.background_color", "#0A0D0FE0"},
+    {"easymotion.border_color", "#D9EBFFFF"},
+    {"easymotion.text_color", "#FFFFFFFF"},
+    {"layout.min_window_width", "80"},
+    {"layout.min_window_height", "60"},
+    {"layout.min_window_width_ratio", "0.10"},
+    {"layout.min_window_height_ratio", "0.10"},
+    {"bsp.overflow_policy", "float"},
+    {"session.vt_switching", "true"},
+    {"pointer_modifier", "super"},
+    {"pointer_action1", "move"},
+    {"pointer_action2", "resize_side"},
+    {"pointer_action3", "resize_corner"},
+    {"xwayland.enabled", "true"},
+    {"idle.dim_color", "#00000090"},
 };
 
-static struct shale_config_entry *find_entry(struct shale_server *server, const char *key) {
+static struct shale_config_entry *find_entry(struct shale_server *server,
+					     const char *key) {
 	struct shale_config_entry *e;
 	wl_list_for_each(e, &server->config.entries, link) {
 		if (strcmp(e->key, key) == 0) {
@@ -84,7 +85,7 @@ static struct shale_config_entry *find_entry(struct shale_server *server, const 
 }
 
 static void scoped_key(char *out, size_t out_len, const char *scope,
-		uint32_t id, const char *key) {
+		       uint32_t id, const char *key) {
 	snprintf(out, out_len, "%s:%u:%s", scope, id, key);
 }
 
@@ -109,8 +110,8 @@ const char *shale_config_get(struct shale_server *server, const char *key) {
 	return e != NULL ? e->value : NULL;
 }
 
-static bool config_set(struct shale_server *server, const char *key, const char *value,
-		bool from_lua) {
+static bool config_set(struct shale_server *server, const char *key,
+		       const char *value, bool from_lua) {
 	struct shale_config_entry *e = find_entry(server, key);
 	if (e == NULL) {
 		e = shale_xcalloc(1, sizeof(*e));
@@ -122,11 +123,13 @@ static bool config_set(struct shale_server *server, const char *key, const char 
 	return true;
 }
 
-bool shale_config_set(struct shale_server *server, const char *key, const char *value) {
+bool shale_config_set(struct shale_server *server, const char *key,
+		      const char *value) {
 	return config_set(server, key, value, false);
 }
 
-bool shale_config_set_lua(struct shale_server *server, const char *key, const char *value) {
+bool shale_config_set_lua(struct shale_server *server, const char *key,
+			  const char *value) {
 	return config_set(server, key, value, true);
 }
 
@@ -141,7 +144,8 @@ void shale_config_clear_lua_owned(struct shale_server *server) {
 }
 
 const char *shale_config_get_for_monitor(struct shale_server *server,
-		struct shale_monitor *m, const char *key) {
+					 struct shale_monitor *m,
+					 const char *key) {
 	if (m != NULL) {
 		char scoped[256];
 		scoped_key(scoped, sizeof(scoped), "monitor", m->id, key);
@@ -154,7 +158,8 @@ const char *shale_config_get_for_monitor(struct shale_server *server,
 }
 
 const char *shale_config_get_for_desktop(struct shale_server *server,
-		struct shale_desktop *d, const char *key) {
+					 struct shale_desktop *d,
+					 const char *key) {
 	if (d != NULL) {
 		char scoped[256];
 		scoped_key(scoped, sizeof(scoped), "desktop", d->id, key);
@@ -168,7 +173,8 @@ const char *shale_config_get_for_desktop(struct shale_server *server,
 }
 
 bool shale_config_set_for_monitor(struct shale_server *server,
-		struct shale_monitor *m, const char *key, const char *value) {
+				  struct shale_monitor *m, const char *key,
+				  const char *value) {
 	if (m == NULL) {
 		return false;
 	}
@@ -178,7 +184,8 @@ bool shale_config_set_for_monitor(struct shale_server *server,
 }
 
 bool shale_config_set_for_desktop(struct shale_server *server,
-		struct shale_desktop *d, const char *key, const char *value) {
+				  struct shale_desktop *d, const char *key,
+				  const char *value) {
 	if (d == NULL) {
 		return false;
 	}
@@ -188,7 +195,8 @@ bool shale_config_set_for_desktop(struct shale_server *server,
 }
 
 bool shale_config_set_for_monitor_lua(struct shale_server *server,
-		struct shale_monitor *m, const char *key, const char *value) {
+				      struct shale_monitor *m, const char *key,
+				      const char *value) {
 	if (m == NULL) {
 		return false;
 	}
@@ -198,7 +206,8 @@ bool shale_config_set_for_monitor_lua(struct shale_server *server,
 }
 
 bool shale_config_set_for_desktop_lua(struct shale_server *server,
-		struct shale_desktop *d, const char *key, const char *value) {
+				      struct shale_desktop *d, const char *key,
+				      const char *value) {
 	if (d == NULL) {
 		return false;
 	}
@@ -207,7 +216,8 @@ bool shale_config_set_for_desktop_lua(struct shale_server *server,
 	return shale_config_set_lua(server, scoped, value);
 }
 
-double shale_config_get_double(struct shale_server *server, const char *key, double fallback) {
+double shale_config_get_double(struct shale_server *server, const char *key,
+			       double fallback) {
 	const char *v = shale_config_get(server, key);
 	if (v == NULL || v[0] == '\0') {
 		return fallback;
@@ -215,7 +225,8 @@ double shale_config_get_double(struct shale_server *server, const char *key, dou
 	return atof(v);
 }
 
-int shale_config_get_int(struct shale_server *server, const char *key, int fallback) {
+int shale_config_get_int(struct shale_server *server, const char *key,
+			 int fallback) {
 	const char *v = shale_config_get(server, key);
 	if (v == NULL || v[0] == '\0') {
 		return fallback;
@@ -223,15 +234,18 @@ int shale_config_get_int(struct shale_server *server, const char *key, int fallb
 	return atoi(v);
 }
 
-bool shale_config_get_bool(struct shale_server *server, const char *key, bool fallback) {
+bool shale_config_get_bool(struct shale_server *server, const char *key,
+			   bool fallback) {
 	const char *v = shale_config_get(server, key);
 	if (v == NULL || v[0] == '\0') {
 		return fallback;
 	}
-	return strcmp(v, "true") == 0 || strcmp(v, "on") == 0 || strcmp(v, "1") == 0;
+	return strcmp(v, "true") == 0 || strcmp(v, "on") == 0 ||
+	       strcmp(v, "1") == 0;
 }
 
-void shale_config_get_color(struct shale_server *server, const char *key, float out[4]) {
+void shale_config_get_color(struct shale_server *server, const char *key,
+			    float out[4]) {
 	const char *v = shale_config_get(server, key);
 	out[3] = 1.0f;
 	if (v == NULL || v[0] != '#' || strlen(v) < 7) {
@@ -247,7 +261,8 @@ void shale_config_get_color(struct shale_server *server, const char *key, float 
 }
 
 double shale_config_get_double_for_desktop(struct shale_server *server,
-		struct shale_desktop *d, const char *key, double fallback) {
+					   struct shale_desktop *d,
+					   const char *key, double fallback) {
 	const char *v = shale_config_get_for_desktop(server, d, key);
 	if (v == NULL || v[0] == '\0') {
 		return fallback;
@@ -256,7 +271,8 @@ double shale_config_get_double_for_desktop(struct shale_server *server,
 }
 
 int shale_config_get_int_for_desktop(struct shale_server *server,
-		struct shale_desktop *d, const char *key, int fallback) {
+				     struct shale_desktop *d, const char *key,
+				     int fallback) {
 	const char *v = shale_config_get_for_desktop(server, d, key);
 	if (v == NULL || v[0] == '\0') {
 		return fallback;
@@ -265,16 +281,19 @@ int shale_config_get_int_for_desktop(struct shale_server *server,
 }
 
 bool shale_config_get_bool_for_desktop(struct shale_server *server,
-		struct shale_desktop *d, const char *key, bool fallback) {
+				       struct shale_desktop *d, const char *key,
+				       bool fallback) {
 	const char *v = shale_config_get_for_desktop(server, d, key);
 	if (v == NULL || v[0] == '\0') {
 		return fallback;
 	}
-	return strcmp(v, "true") == 0 || strcmp(v, "on") == 0 || strcmp(v, "1") == 0;
+	return strcmp(v, "true") == 0 || strcmp(v, "on") == 0 ||
+	       strcmp(v, "1") == 0;
 }
 
 void shale_config_get_color_for_desktop(struct shale_server *server,
-		struct shale_desktop *d, const char *key, float out[4]) {
+					struct shale_desktop *d,
+					const char *key, float out[4]) {
 	const char *v = shale_config_get_for_desktop(server, d, key);
 	out[3] = 1.0f;
 	if (v == NULL || v[0] != '#' || strlen(v) < 7) {

@@ -62,8 +62,8 @@ struct ipc_filter {
 struct ipc_selector {
 	bool present; /* token given at all vs. implicit default */
 	enum ipc_sel_ref ref;
-	enum shale_dir dir;   /* for SEL_DIR */
-	char name[128];       /* for SEL_NAME */
+	enum shale_dir dir; /* for SEL_DIR */
+	char name[128];	    /* for SEL_NAME */
 	bool local;
 	struct ipc_filter filters[IPC_MAX_FILTERS];
 	int filter_count;
@@ -100,7 +100,8 @@ struct ipc_node_action {
 	enum ipc_node_action_kind kind;
 	struct ipc_selector sel;
 	char str[32];
-	int ivalue; /* tri-state 0=off 1=on 2=toggle, or dir/flip/circulate enum, or presel-cancel flag */
+	int ivalue; /* tri-state 0=off 1=on 2=toggle, or dir/flip/circulate
+		       enum, or presel-cancel flag */
 	double d1, d2;
 };
 
@@ -173,7 +174,8 @@ struct ipc_monitor_command {
 /* ---- query ---- */
 
 struct ipc_query_command {
-	bool nodes, desktops, monitors, tree, history, stack, windows, names, effects, perf;
+	bool nodes, desktops, monitors, tree, history, stack, windows, names,
+	    effects, perf;
 	bool json;
 	bool has_m_sel, has_d_sel, has_n_sel;
 	struct ipc_selector m_sel, d_sel, n_sel;
@@ -221,7 +223,7 @@ enum ipc_wm_verb {
 
 struct ipc_wm_command {
 	enum ipc_wm_verb verb;
-	char arg[256];   /* load-state's FILE, or unbind's COMBO */
+	char arg[256];	 /* load-state's FILE, or unbind's COMBO */
 	char combo[256]; /* bind's COMBO */
 	char command_argv[SHALE_MAX_BIND_ARGS][256]; /* bind's CMD... */
 	int command_argc;
@@ -279,34 +281,44 @@ struct ipc_command {
 };
 
 /* ipc_parse.c */
-bool ipc_parse(int argc, char **argv, struct ipc_command *out, char *errbuf, size_t errbuf_len);
+bool ipc_parse(int argc, char **argv, struct ipc_command *out, char *errbuf,
+	       size_t errbuf_len);
 
 /* ipc_selector.c */
 struct shale_node *ipc_selector_resolve_node(struct shale_server *server,
-	const struct ipc_selector *sel);
-struct shale_desktop *ipc_selector_resolve_desktop_ptr(struct shale_server *server,
-	const struct ipc_selector *sel);
-struct shale_monitor *ipc_selector_resolve_monitor_ptr(struct shale_server *server,
-	const struct ipc_selector *sel);
-bool ipc_selector_resolve_desktop(struct shale_server *server, const struct ipc_selector *sel);
-bool ipc_selector_resolve_monitor(struct shale_server *server, const struct ipc_selector *sel);
+					     const struct ipc_selector *sel);
+struct shale_desktop *
+ipc_selector_resolve_desktop_ptr(struct shale_server *server,
+				 const struct ipc_selector *sel);
+struct shale_monitor *
+ipc_selector_resolve_monitor_ptr(struct shale_server *server,
+				 const struct ipc_selector *sel);
+bool ipc_selector_resolve_desktop(struct shale_server *server,
+				  const struct ipc_selector *sel);
+bool ipc_selector_resolve_monitor(struct shale_server *server,
+				  const struct ipc_selector *sel);
 
 /* ipc_exec.c */
-struct ipc_response ipc_exec(struct shale_server *server, const struct ipc_command *cmd,
-	struct shale_ipc_connection *conn);
+struct ipc_response ipc_exec(struct shale_server *server,
+			     const struct ipc_command *cmd,
+			     struct shale_ipc_connection *conn);
 
 /* ipc_json.c */
 char *ipc_json_tree(struct shale_server *server, struct shale_node *root);
 char *ipc_json_history(struct shale_server *server);
 char *ipc_json_stack(struct shale_server *server);
-char *ipc_json_windows(struct shale_server *server, struct shale_monitor *scope_m,
-	struct shale_desktop *scope_d, struct shale_node *scope_node);
-char *ipc_json_monitors(struct shale_server *server, struct shale_monitor *scope_m,
-	struct shale_desktop *scope_d);
+char *ipc_json_windows(struct shale_server *server,
+		       struct shale_monitor *scope_m,
+		       struct shale_desktop *scope_d,
+		       struct shale_node *scope_node);
+char *ipc_json_monitors(struct shale_server *server,
+			struct shale_monitor *scope_m,
+			struct shale_desktop *scope_d);
 
 /* ipc/state.c */
 char *shale_wm_dump_state(struct shale_server *server);
-bool shale_wm_load_state(struct shale_server *server, const char *path, char *err, size_t errlen);
+bool shale_wm_load_state(struct shale_server *server, const char *path,
+			 char *err, size_t errlen);
 char *ipc_json_event(const struct shale_event *event);
 
 #endif /* SHALE_IPC_H */

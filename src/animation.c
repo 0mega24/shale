@@ -12,15 +12,13 @@
 static double bezier_component(double p1, double p2, double u) {
 	double one_minus_u = 1.0 - u;
 	return 3.0 * one_minus_u * one_minus_u * u * p1 +
-		3.0 * one_minus_u * u * u * p2 +
-		u * u * u;
+	       3.0 * one_minus_u * u * u * p2 + u * u * u;
 }
 
 static double bezier_component_deriv(double p1, double p2, double u) {
 	double one_minus_u = 1.0 - u;
 	return 3.0 * one_minus_u * one_minus_u * p1 +
-		6.0 * one_minus_u * u * (p2 - p1) +
-		3.0 * u * u * (1.0 - p2);
+	       6.0 * one_minus_u * u * (p2 - p1) + 3.0 * u * u * (1.0 - p2);
 }
 
 static double solve_bezier_u_for_x(double x1, double x2, double x) {
@@ -98,19 +96,24 @@ bool shale_curve_parse(const char *text, struct shale_curve *out) {
 		return true;
 	}
 	if (strcmp(text, "ease-out") == 0) {
-		*out = (struct shale_curve){.kind = SHALE_CURVE_EASE_OUT_SMOOTHSTEP};
+		*out = (struct shale_curve){
+		    .kind = SHALE_CURVE_EASE_OUT_SMOOTHSTEP};
 		return true;
 	}
 	double x1, y1, x2, y2;
-	if (sscanf(text, "cubic-bezier(%lf,%lf,%lf,%lf)", &x1, &y1, &x2, &y2) == 4 ||
-			sscanf(text, "cubic-bezier( %lf , %lf , %lf , %lf )",
-				&x1, &y1, &x2, &y2) == 4) {
+	if (sscanf(text, "cubic-bezier(%lf,%lf,%lf,%lf)", &x1, &y1, &x2, &y2) ==
+		4 ||
+	    sscanf(text, "cubic-bezier( %lf , %lf , %lf , %lf )", &x1, &y1, &x2,
+		   &y2) == 4) {
 		if (x1 < 0.0 || x1 > 1.0 || x2 < 0.0 || x2 > 1.0) {
 			return false;
 		}
 		*out = (struct shale_curve){
-			.kind = SHALE_CURVE_CUBIC_BEZIER,
-			.x1 = x1, .y1 = y1, .x2 = x2, .y2 = y2,
+		    .kind = SHALE_CURVE_CUBIC_BEZIER,
+		    .x1 = x1,
+		    .y1 = y1,
+		    .x2 = x2,
+		    .y2 = y2,
 		};
 		return true;
 	}

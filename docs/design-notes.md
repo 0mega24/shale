@@ -16,3 +16,113 @@ The current codebase does not propagate allocation errors through public APIs or
 IPC response paths consistently. The checked allocation helpers therefore log
 and abort on out-of-memory. This keeps failures explicit and prevents unchecked
 `NULL` dereferences after partial setup.
+
+## Lua Config Staging
+
+Phase 4 Stage 4a: the Lua config core (docs/roadmap.md,
+plan-lua-config-core.md). A fresh LuaJIT state is created for every load/reload
+attempt, evaluated once end to end with lua_pcall, and staged into a
+shale_lua_pending struct rather than mutating the live config/rule/binding
+stores directly. Only once the whole script has evaluated without error does
+shale_lua_apply_pending() clear prior Lua-owned state and commit the staged state
+in one pass. This is what makes a mid-script error leave zero partially-applied
+state, and what makes a reload not need to keep the Lua VM alive between
+evaluations.
+
+Default init.lua is used when neither `$XDG_CONFIG_HOME/shale/init.lua` (or
+`~/.config/shale/init.lua`) nor `/etc/xdg/shale/init.lua` exist. It is baked in
+rather than installed, since the tree has no Meson `install()` rules yet. See
+plan-lua-config-core.md's "Default init.lua contents".
+
+## Monitor Profile Store
+
+Phase 4 Stage 4b: the pending monitor-profile store (docs/roadmap.md,
+docs/ipc.md §11). Every monitor()/config_for() Lua declaration that targets an
+identity selector (`<MAKE>:<MODEL>:<SERIAL>`) is recorded here, keyed by identity
+string rather than by shale_monitor. Monitor ids are ephemeral (reused across
+unplug/replug, reassigned per connect), so identity is the only stable key
+across a physical monitor's whole lifetime. shale_monitor_profile_apply() is
+called both right after a fresh connect (src/output.c) and once per
+already-connected monitor at the end of every Lua apply (src/config_lua.c), so a
+declaration takes effect immediately if the monitor is already live, and again on
+every future reconnect regardless of which port it lands on.
+
+This store is entirely Lua-owned: nothing else in the tree writes to it, so every
+Lua apply (initial load or SIGUSR1 reload) wholesale-clears and rebuilds it from
+that run's monitor()/config_for() calls, the same atomic-replace shape
+config_lua.c already uses for binds/rules/config.
+
+## Scratchpad Pending Spawns
+
+A scratchpad profile spawn (toggle() with no existing entry for that profile)
+takes a moment before the client's first map; until then, find_for_profile() has
+nothing to find. Without tracking that a spawn is already in flight, every toggle
+press in that window forks another instance of the same profile instead of
+waiting for the first one, which a held/repeated bind shows as terminals opening
+rather than one toggling.
+
+shale_scratchpad_add() resolves the oldest pending entry FIFO, not by PID:
+shale_spawn_command() forks `sh -c CMD`, and a profile's spawn command often
+forks again through `setsid`, so there is no reliable client PID to match. The
+resolved profile name becomes entry->profile, not the client's app_id/class. FIFO
+matching can mis-assign if two profiles are toggled in the same map-delay
+window, but that edge case is narrower than named-profile toggle never working.
+
+## Runtime Headless Hotplug
+
+Test-only runtime output hotplug (docs/execution-plan-2026-07-27.md Step 5):
+wlroots' headless backend can add/destroy outputs after boot, but shale
+previously only ever added headless outputs at startup
+(`SHALE_HEADLESS_EXTRA_OUTPUTS`), so monitor_connect/monitor_disconnect had no
+contract-test path through `subscribe`. SIGUSR2 adds one headless output; SIGHUP
+drops the most recently runtime-added one.
+
+Both signals are gated on finding a headless backend via wlr_multi_for_each_backend.
+On a real session they no-op. This is deliberately test scaffolding, not a
+documented runtime-hotplug API for real hardware.
+
+## Shutdown Ordering
+
+Every quit path (IPC `wm -q`, SIGTERM/SIGINT, or wl_display_run returning for
+any other reason) funnels through the same cleanup path so spawned children are
+always reaped, not just on `wm -R`'s hard restart.
+
+Backend/outputs must be torn down before the scene tree: destroying each
+wlr_output fires Shale's output_destroy listener (src/output.c), which calls
+wlr_scene_output_destroy() on that output's wlr_scene_output. That internally
+walks scene_output->scene->tree.node (scene_node_output_update(), see
+subprojects/scenefx/types/scene/wlr_scene.c) to update per-node primary-output
+tracking. If the scene tree is destroyed first, as it used to be with
+wlr_scene_node_destroy() ahead of wlr_backend_destroy(), that is a use-after-free.
+It reproduced as a SIGSEGV inside wlr_addon_finish() during a clean `wm -q`
+shutdown, previously masked by cursor/backend-listener asserts aborting first.
+
+wl_display_destroy() tears down every remaining wlroots global (xdg_shell,
+xdg_decoration_manager, xdg_activation, layer_shell, session_lock_manager, ...),
+and each asserts its own signals' listener lists are empty first, same as
+wlr_backend_finish()/wlr_cursor_destroy(). Their listeners must be removed before
+wl_display_destroy() or shutdown SIGABRTs on whichever global's assert comes
+first.
+
+## Blur Fast Path
+
+The "only blur bottom layer" fast path (should_only_blur_bottom_layer) samples
+the per-output cached optimized_blur backdrop instead of live-rendering whatever
+is beneath this window. That is correct only for tiled/pseudo-tiled/fullscreen
+nodes, which can never have anything but the desktop background behind them.
+shale_node_effective_blur() now refuses blur for exactly those states, and the
+scratchpad path never had a node to check state on. By the time control reaches
+shale_blur_update(), the toplevel is always either floating or scratchpad, both
+of which can overlap arbitrary content and need live rendering.
+
+The cached fast path also turned out buggy for a tiled transparent terminal:
+blur was correct while toplevel->anim.active kept it off, then broke once
+anything switched it on after the open animation settled. Root cause remains
+unconfirmed, but the path now has no remaining caller.
+
+## Child Spawning
+
+main.c's `-s` startup command, scratchpad spawns, autostart{}, and idle{}'s
+lock/suspend/arbitrary-command actions all use one fork/setsid/exec path.
+Centralizing that path ensures every spawned child is watched and reaped on
+every quit path by shale_child_terminate_all(), not just on `wm -R` hard restart.

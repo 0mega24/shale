@@ -13,13 +13,12 @@ struct modname_entry {
 };
 
 static const struct modname_entry modnames[] = {
-	{"super", WLR_MODIFIER_LOGO}, {"hyper", WLR_MODIFIER_LOGO},
-	{"shift", WLR_MODIFIER_SHIFT},
-	{"ctrl", WLR_MODIFIER_CTRL}, {"control", WLR_MODIFIER_CTRL},
-	{"alt", WLR_MODIFIER_ALT}, {"mod1", WLR_MODIFIER_ALT},
-	{"mod2", WLR_MODIFIER_MOD2}, {"mod3", WLR_MODIFIER_MOD3},
-	{"mod4", WLR_MODIFIER_LOGO}, {"mod5", WLR_MODIFIER_MOD5},
-	{"lock", WLR_MODIFIER_CAPS},
+    {"super", WLR_MODIFIER_LOGO},   {"hyper", WLR_MODIFIER_LOGO},
+    {"shift", WLR_MODIFIER_SHIFT},  {"ctrl", WLR_MODIFIER_CTRL},
+    {"control", WLR_MODIFIER_CTRL}, {"alt", WLR_MODIFIER_ALT},
+    {"mod1", WLR_MODIFIER_ALT},	    {"mod2", WLR_MODIFIER_MOD2},
+    {"mod3", WLR_MODIFIER_MOD3},    {"mod4", WLR_MODIFIER_LOGO},
+    {"mod5", WLR_MODIFIER_MOD5},    {"lock", WLR_MODIFIER_CAPS},
 };
 
 bool shale_modifier_from_name(const char *name, uint32_t *out) {
@@ -32,7 +31,8 @@ bool shale_modifier_from_name(const char *name, uint32_t *out) {
 	return false;
 }
 
-static bool parse_chord(char *token, struct shale_chord *out, char *err, size_t errlen) {
+static bool parse_chord(char *token, struct shale_chord *out, char *err,
+			size_t errlen) {
 	if (*token == '\0') {
 		snprintf(err, errlen, "empty chord");
 		return false;
@@ -42,8 +42,8 @@ static bool parse_chord(char *token, struct shale_chord *out, char *err, size_t 
 	int n = 0;
 	char *save = NULL;
 	for (char *p = strtok_r(token, "+", &save);
-			p != NULL && n < (int)(sizeof(parts) / sizeof(parts[0]));
-			p = strtok_r(NULL, "+", &save)) {
+	     p != NULL && n < (int)(sizeof(parts) / sizeof(parts[0]));
+	     p = strtok_r(NULL, "+", &save)) {
 		parts[n++] = p;
 	}
 	if (n == 0) {
@@ -51,7 +51,8 @@ static bool parse_chord(char *token, struct shale_chord *out, char *err, size_t 
 		return false;
 	}
 
-	/* '~'/'@' may lead the whole chord or just the keysym token; both accepted. */
+	/* '~'/'@' may lead the whole chord or just the keysym token; both
+	 * accepted. */
 	unsigned int flags = 0;
 	for (int i = 0; i < n; i++) {
 		while (parts[i][0] == '~' || parts[i][0] == '@') {
@@ -77,13 +78,15 @@ static bool parse_chord(char *token, struct shale_chord *out, char *err, size_t 
 		}
 		uint32_t bit;
 		if (!shale_modifier_from_name(parts[i], &bit)) {
-			snprintf(err, errlen, "unknown modifier '%s'", parts[i]);
+			snprintf(err, errlen, "unknown modifier '%s'",
+				 parts[i]);
 			return false;
 		}
 		modifiers |= bit;
 	}
 
-	xkb_keysym_t sym = xkb_keysym_from_name(parts[n - 1], XKB_KEYSYM_CASE_INSENSITIVE);
+	xkb_keysym_t sym =
+	    xkb_keysym_from_name(parts[n - 1], XKB_KEYSYM_CASE_INSENSITIVE);
 	if (sym == XKB_KEY_NoSymbol) {
 		snprintf(err, errlen, "unknown keysym '%s'", parts[n - 1]);
 		return false;
@@ -95,7 +98,8 @@ static bool parse_chord(char *token, struct shale_chord *out, char *err, size_t 
 	return true;
 }
 
-static bool parse_combo(const char *combo, struct shale_binding *out, char *err, size_t errlen) {
+static bool parse_combo(const char *combo, struct shale_binding *out, char *err,
+			size_t errlen) {
 	char buf[256];
 	snprintf(buf, sizeof(buf), "%s", combo);
 	out->chord_count = 0;
@@ -111,10 +115,12 @@ static bool parse_combo(const char *combo, struct shale_binding *out, char *err,
 			*p = '\0';
 		}
 		if (out->chord_count >= SHALE_MAX_CHAIN_LEN) {
-			snprintf(err, errlen, "chain too long (max %d chords)", SHALE_MAX_CHAIN_LEN);
+			snprintf(err, errlen, "chain too long (max %d chords)",
+				 SHALE_MAX_CHAIN_LEN);
 			return false;
 		}
-		if (!parse_chord(start, &out->chords[out->chord_count], err, errlen)) {
+		if (!parse_chord(start, &out->chords[out->chord_count], err,
+				 errlen)) {
 			return false;
 		}
 		out->chord_count++;
@@ -130,7 +136,7 @@ static bool parse_combo(const char *combo, struct shale_binding *out, char *err,
 }
 
 static bool chord_matches(const struct shale_chord *c, uint32_t modifiers,
-		xkb_keysym_t keysym, bool released) {
+			  xkb_keysym_t keysym, bool released) {
 	bool want_release = (c->flags & CHORD_RELEASE) != 0;
 	if (want_release != released) {
 		return false;
@@ -138,9 +144,10 @@ static bool chord_matches(const struct shale_chord *c, uint32_t modifiers,
 	if (c->keysym != keysym) {
 		return false;
 	}
-	/* Caps/Num Lock are latch modifiers, not chord modifiers; ignore them so
-	 * bindings still fire regardless of lock state. */
-	uint32_t mask = modifiers & ~(uint32_t)(WLR_MODIFIER_CAPS | WLR_MODIFIER_MOD2);
+	/* Caps/Num Lock are latch modifiers, not chord modifiers; ignore them
+	 * so bindings still fire regardless of lock state. */
+	uint32_t mask =
+	    modifiers & ~(uint32_t)(WLR_MODIFIER_CAPS | WLR_MODIFIER_MOD2);
 	return mask == c->modifiers;
 }
 
@@ -174,7 +181,8 @@ static int repeat_timer_cb(void *data) {
 		return 0;
 	}
 	run_command(server, hkd->repeat_binding);
-	int interval = shale_config_get_int(server, "bindings.repeat_interval_ms", 40);
+	int interval =
+	    shale_config_get_int(server, "bindings.repeat_interval_ms", 40);
 	if (interval > 0) {
 		wl_event_source_timer_update(hkd->repeat_timer, interval);
 	} else {
@@ -184,8 +192,10 @@ static int repeat_timer_cb(void *data) {
 }
 
 static void start_repeat(struct shale_server *server, struct shale_binding *b) {
-	int delay = shale_config_get_int(server, "bindings.repeat_delay_ms", 600);
-	int interval = shale_config_get_int(server, "bindings.repeat_interval_ms", 40);
+	int delay =
+	    shale_config_get_int(server, "bindings.repeat_delay_ms", 600);
+	int interval =
+	    shale_config_get_int(server, "bindings.repeat_interval_ms", 40);
 	if (delay <= 0 || interval <= 0) {
 		stop_repeat(&server->hkd);
 		return;
@@ -195,7 +205,7 @@ static void start_repeat(struct shale_server *server, struct shale_binding *b) {
 }
 
 static void append_candidate(struct shale_binding ***arr, int *count, int *cap,
-		struct shale_binding *b) {
+			     struct shale_binding *b) {
 	if (*count >= *cap) {
 		*cap = *cap ? *cap * 2 : 8;
 		*arr = shale_xrealloc(*arr, (size_t)*cap * sizeof(**arr));
@@ -227,9 +237,12 @@ void shale_bindings_init(struct shale_server *server) {
 	wl_list_init(&server->hkd.bindings);
 	server->hkd.depth = 0;
 	server->hkd.lock_depth = -1;
-	struct wl_event_loop *loop = wl_display_get_event_loop(server->wl_display);
-	server->hkd.chain_timeout = wl_event_loop_add_timer(loop, chain_timeout_cb, server);
-	server->hkd.repeat_timer = wl_event_loop_add_timer(loop, repeat_timer_cb, server);
+	struct wl_event_loop *loop =
+	    wl_display_get_event_loop(server->wl_display);
+	server->hkd.chain_timeout =
+	    wl_event_loop_add_timer(loop, chain_timeout_cb, server);
+	server->hkd.repeat_timer =
+	    wl_event_loop_add_timer(loop, repeat_timer_cb, server);
 }
 
 /* super+space rather than super+j: Phase 4's default init.lua (config_lua.c)
@@ -239,8 +252,10 @@ void shale_bindings_init(struct shale_server *server) {
 void shale_bindings_add_defaults(struct shale_server *server) {
 	char err[256];
 	char *easymotion[] = {"shalec", "easymotion"};
-	if (!shale_bindings_add(server, "super+space", easymotion, 2, err, sizeof(err))) {
-		fprintf(stderr, "failed to add default easymotion binding: %s\n", err);
+	if (!shale_bindings_add(server, "super+space", easymotion, 2, err,
+				sizeof(err))) {
+		fprintf(stderr,
+			"failed to add default easymotion binding: %s\n", err);
 	}
 }
 
@@ -263,7 +278,8 @@ void shale_bindings_finish(struct shale_server *server) {
 }
 
 static bool bindings_add(struct shale_server *server, const char *combo,
-		char **argv, int argc, bool from_lua, char *err, size_t errlen) {
+			 char **argv, int argc, bool from_lua, char *err,
+			 size_t errlen) {
 	if (argc <= 0 || argc > SHALE_MAX_BIND_ARGS) {
 		snprintf(err, errlen, "invalid command argument count");
 		return false;
@@ -279,7 +295,8 @@ static bool bindings_add(struct shale_server *server, const char *combo,
 
 	b->command_argc = argc;
 	for (int i = 0; i < argc; i++) {
-		snprintf(b->command_argv[i], sizeof(b->command_argv[i]), "%s", argv[i]);
+		snprintf(b->command_argv[i], sizeof(b->command_argv[i]), "%s",
+			 argv[i]);
 	}
 	b->from_lua = from_lua;
 
@@ -288,12 +305,12 @@ static bool bindings_add(struct shale_server *server, const char *combo,
 }
 
 bool shale_bindings_add(struct shale_server *server, const char *combo,
-		char **argv, int argc, char *err, size_t errlen) {
+			char **argv, int argc, char *err, size_t errlen) {
 	return bindings_add(server, combo, argv, argc, false, err, errlen);
 }
 
 bool shale_bindings_add_lua(struct shale_server *server, const char *combo,
-		char **argv, int argc, char *err, size_t errlen) {
+			    char **argv, int argc, char *err, size_t errlen) {
 	return bindings_add(server, combo, argv, argc, true, err, errlen);
 }
 
@@ -358,7 +375,8 @@ char *shale_bindings_list(struct shale_server *server) {
 }
 
 bool shale_bindings_handle_key(struct shale_server *server, uint32_t modifiers,
-		xkb_keysym_t keysym, bool released, bool *out_replay) {
+			       xkb_keysym_t keysym, bool released,
+			       bool *out_replay) {
 	struct shale_hkd_state *hkd = &server->hkd;
 	*out_replay = false;
 
@@ -375,7 +393,8 @@ bool shale_bindings_handle_key(struct shale_server *server, uint32_t modifiers,
 		int count = 0, cap = 0;
 		struct shale_binding *b;
 		wl_list_for_each(b, &hkd->bindings, link) {
-			if (chord_matches(&b->chords[0], modifiers, keysym, released)) {
+			if (chord_matches(&b->chords[0], modifiers, keysym,
+					  released)) {
 				append_candidate(&cands, &count, &cap, b);
 			}
 		}
@@ -392,9 +411,11 @@ bool shale_bindings_handle_key(struct shale_server *server, uint32_t modifiers,
 			}
 		}
 		if (fire != NULL) {
-			*out_replay = (fire->chords[0].flags & CHORD_REPLAY) != 0;
+			*out_replay =
+			    (fire->chords[0].flags & CHORD_REPLAY) != 0;
 			run_command(server, fire);
-			if (!released && (fire->chords[0].flags & CHORD_RELEASE) == 0) {
+			if (!released &&
+			    (fire->chords[0].flags & CHORD_RELEASE) == 0) {
 				start_repeat(server, fire);
 			}
 			free(cands);
@@ -404,8 +425,10 @@ bool shale_bindings_handle_key(struct shale_server *server, uint32_t modifiers,
 		hkd->candidates = cands;
 		hkd->candidate_count = count;
 		hkd->depth = 1;
-		wl_event_source_timer_update(hkd->chain_timeout,
-			shale_config_get_int(server, "bindings.chain_timeout_ms", 1000));
+		wl_event_source_timer_update(
+		    hkd->chain_timeout,
+		    shale_config_get_int(server, "bindings.chain_timeout_ms",
+					 1000));
 		return true;
 	}
 
@@ -415,15 +438,19 @@ bool shale_bindings_handle_key(struct shale_server *server, uint32_t modifiers,
 	}
 
 	bool was_locked = hkd->lock_depth >= 0;
-	struct shale_binding **base = was_locked ? hkd->lock_candidates : hkd->candidates;
-	int base_count = was_locked ? hkd->lock_candidate_count : hkd->candidate_count;
+	struct shale_binding **base =
+	    was_locked ? hkd->lock_candidates : hkd->candidates;
+	int base_count =
+	    was_locked ? hkd->lock_candidate_count : hkd->candidate_count;
 	int check_depth = was_locked ? hkd->lock_depth : hkd->depth;
 
 	struct shale_binding **next = NULL;
 	int next_count = 0, next_cap = 0;
 	for (int i = 0; i < base_count; i++) {
-		if (chord_matches(&base[i]->chords[check_depth], modifiers, keysym, released)) {
-			append_candidate(&next, &next_count, &next_cap, base[i]);
+		if (chord_matches(&base[i]->chords[check_depth], modifiers,
+				  keysym, released)) {
+			append_candidate(&next, &next_count, &next_cap,
+					 base[i]);
 		}
 	}
 
@@ -433,7 +460,8 @@ bool shale_bindings_handle_key(struct shale_server *server, uint32_t modifiers,
 			return true;
 		}
 		reset_chain(hkd);
-		return shale_bindings_handle_key(server, modifiers, keysym, released, out_replay);
+		return shale_bindings_handle_key(server, modifiers, keysym,
+						 released, out_replay);
 	}
 
 	struct shale_binding *fire = NULL;
@@ -445,17 +473,22 @@ bool shale_bindings_handle_key(struct shale_server *server, uint32_t modifiers,
 	}
 
 	if (fire != NULL) {
-		*out_replay = (fire->chords[check_depth].flags & CHORD_REPLAY) != 0;
+		*out_replay =
+		    (fire->chords[check_depth].flags & CHORD_REPLAY) != 0;
 		run_command(server, fire);
-		if (!released && (fire->chords[check_depth].flags & CHORD_RELEASE) == 0) {
+		if (!released &&
+		    (fire->chords[check_depth].flags & CHORD_RELEASE) == 0) {
 			start_repeat(server, fire);
 		}
 		free(next);
 
-		/* locked_after[check_depth - 1]: the separator before chords[check_depth] */
+		/* locked_after[check_depth - 1]: the separator before
+		 * chords[check_depth] */
 		if (fire->locked_after[check_depth - 1]) {
 			if (!was_locked) {
-				/* freeze the sibling set, not just the one that fired, so brace-expanded terminals keep matching */
+				/* freeze the sibling set, not just the one that
+				 * fired, so brace-expanded terminals keep
+				 * matching */
 				hkd->lock_candidates = base;
 				hkd->lock_candidate_count = base_count;
 				hkd->lock_depth = check_depth;
@@ -485,8 +518,10 @@ bool shale_bindings_handle_key(struct shale_server *server, uint32_t modifiers,
 		hkd->candidates = next;
 		hkd->candidate_count = next_count;
 		hkd->depth = check_depth + 1;
-		wl_event_source_timer_update(hkd->chain_timeout,
-			shale_config_get_int(server, "bindings.chain_timeout_ms", 1000));
+		wl_event_source_timer_update(
+		    hkd->chain_timeout,
+		    shale_config_get_int(server, "bindings.chain_timeout_ms",
+					 1000));
 	}
 	return true;
 }

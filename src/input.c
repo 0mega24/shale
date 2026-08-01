@@ -30,11 +30,13 @@ static unsigned vt_from_keysym(xkb_keysym_t keysym) {
 }
 
 static bool handle_vt_switch(struct shale_server *server, uint32_t modifiers,
-		xkb_keysym_t keysym, bool released) {
-	if (released || !shale_config_get_bool(server, "session.vt_switching", true)) {
+			     xkb_keysym_t keysym, bool released) {
+	if (released ||
+	    !shale_config_get_bool(server, "session.vt_switching", true)) {
 		return false;
 	}
-	uint32_t mask = modifiers & ~(uint32_t)(WLR_MODIFIER_CAPS | WLR_MODIFIER_MOD2);
+	uint32_t mask =
+	    modifiers & ~(uint32_t)(WLR_MODIFIER_CAPS | WLR_MODIFIER_MOD2);
 	if (mask != (WLR_MODIFIER_CTRL | WLR_MODIFIER_ALT)) {
 		return false;
 	}
@@ -43,7 +45,9 @@ static bool handle_vt_switch(struct shale_server *server, uint32_t modifiers,
 		return false;
 	}
 	if (server->session == NULL) {
-		shale_log_error("VT switch to %u requested, but no wlroots session exists", vt);
+		shale_log_error(
+		    "VT switch to %u requested, but no wlroots session exists",
+		    vt);
 		return true;
 	}
 	if (!wlr_session_change_vt(server->session, vt)) {
@@ -54,38 +58,46 @@ static bool handle_vt_switch(struct shale_server *server, uint32_t modifiers,
 	return true;
 }
 
-static void keyboard_handle_modifiers(struct wl_listener *listener, void *data) {
+static void keyboard_handle_modifiers(struct wl_listener *listener,
+				      void *data) {
 	(void)data;
-	struct shale_keyboard *keyboard = wl_container_of(listener, keyboard, modifiers);
+	struct shale_keyboard *keyboard =
+	    wl_container_of(listener, keyboard, modifiers);
 
 	wlr_seat_set_keyboard(keyboard->server->seat, keyboard->wlr_keyboard);
 	wlr_seat_keyboard_notify_modifiers(keyboard->server->seat,
-		&keyboard->wlr_keyboard->modifiers);
+					   &keyboard->wlr_keyboard->modifiers);
 }
 
 static void keyboard_handle_key(struct wl_listener *listener, void *data) {
-	struct shale_keyboard *keyboard = wl_container_of(listener, keyboard, key);
+	struct shale_keyboard *keyboard =
+	    wl_container_of(listener, keyboard, key);
 	struct shale_server *server = keyboard->server;
 	struct wlr_keyboard_key_event *event = data;
 	struct wlr_seat *seat = server->seat;
 
 	if (server->idle_notifier != NULL) {
-		wlr_idle_notifier_v1_notify_activity(server->idle_notifier, seat);
+		wlr_idle_notifier_v1_notify_activity(server->idle_notifier,
+						     seat);
 	}
 	shale_idle_notify_activity(server);
 
-	/* sxhkd matches keycode + modifier mask, not the shift-applied keysym; use level 0. */
+	/* sxhkd matches keycode + modifier mask, not the shift-applied keysym;
+	 * use level 0. */
 	uint32_t keycode = event->keycode + 8;
-	struct xkb_keymap *keymap = xkb_state_get_keymap(keyboard->wlr_keyboard->xkb_state);
-	xkb_layout_index_t layout =
-		xkb_state_key_get_layout(keyboard->wlr_keyboard->xkb_state, keycode);
+	struct xkb_keymap *keymap =
+	    xkb_state_get_keymap(keyboard->wlr_keyboard->xkb_state);
+	xkb_layout_index_t layout = xkb_state_key_get_layout(
+	    keyboard->wlr_keyboard->xkb_state, keycode);
 	const xkb_keysym_t *syms;
-	int nsyms = xkb_keymap_key_get_syms_by_level(keymap, keycode, layout, 0, &syms);
+	int nsyms =
+	    xkb_keymap_key_get_syms_by_level(keymap, keycode, layout, 0, &syms);
 
 	uint32_t modifiers = wlr_keyboard_get_modifiers(keyboard->wlr_keyboard);
 	bool released = event->state == WL_KEYBOARD_KEY_STATE_RELEASED;
 
-	/* Both press and release: @-release chords and the mid-chain Escape abort need release events too. */
+	/* Both press and release: @-release chords and the mid-chain Escape
+	 * abort need release events too. */
 	bool handled = false;
 	bool forward = false;
 	for (int i = 0; i < nsyms; i++) {
@@ -95,15 +107,18 @@ static void keyboard_handle_key(struct wl_listener *listener, void *data) {
 		 * swallow it. */
 		if (handle_vt_switch(server, modifiers, syms[i], released)) {
 			handled = true;
-		} else if (shale_easymotion_handle_key(server, syms[i], released)) {
+		} else if (shale_easymotion_handle_key(server, syms[i],
+						       released)) {
 			handled = true;
-		} else if (shale_bindings_handle_key(server, modifiers, syms[i], released, &replay)) {
+		} else if (shale_bindings_handle_key(server, modifiers, syms[i],
+						     released, &replay)) {
 			handled = true;
 			forward = forward || replay;
 		}
 	}
 
-	uint32_t raw_keycode = event->keycode % (sizeof(keyboard->forwarded_keycodes) * 8);
+	uint32_t raw_keycode =
+	    event->keycode % (sizeof(keyboard->forwarded_keycodes) * 8);
 	uint8_t *byte = &keyboard->forwarded_keycodes[raw_keycode / 8];
 	uint8_t bit = 1 << (raw_keycode % 8);
 	bool was_forwarded = (*byte & bit) != 0;
@@ -127,13 +142,14 @@ static void keyboard_handle_key(struct wl_listener *listener, void *data) {
 	if (send) {
 		wlr_seat_set_keyboard(seat, keyboard->wlr_keyboard);
 		wlr_seat_keyboard_notify_key(seat, event->time_msec,
-			event->keycode, event->state);
+					     event->keycode, event->state);
 	}
 }
 
 static void keyboard_handle_destroy(struct wl_listener *listener, void *data) {
 	(void)data;
-	struct shale_keyboard *keyboard = wl_container_of(listener, keyboard, destroy);
+	struct shale_keyboard *keyboard =
+	    wl_container_of(listener, keyboard, destroy);
 	wl_list_remove(&keyboard->modifiers.link);
 	wl_list_remove(&keyboard->key.link);
 	wl_list_remove(&keyboard->destroy.link);
@@ -142,16 +158,17 @@ static void keyboard_handle_destroy(struct wl_listener *listener, void *data) {
 }
 
 static void server_new_keyboard(struct shale_server *server,
-		struct wlr_input_device *device) {
-	struct wlr_keyboard *wlr_keyboard = wlr_keyboard_from_input_device(device);
+				struct wlr_input_device *device) {
+	struct wlr_keyboard *wlr_keyboard =
+	    wlr_keyboard_from_input_device(device);
 
 	struct shale_keyboard *keyboard = shale_xcalloc(1, sizeof(*keyboard));
 	keyboard->server = server;
 	keyboard->wlr_keyboard = wlr_keyboard;
 
 	struct xkb_context *context = xkb_context_new(XKB_CONTEXT_NO_FLAGS);
-	struct xkb_keymap *keymap = xkb_keymap_new_from_names(context, NULL,
-		XKB_KEYMAP_COMPILE_NO_FLAGS);
+	struct xkb_keymap *keymap = xkb_keymap_new_from_names(
+	    context, NULL, XKB_KEYMAP_COMPILE_NO_FLAGS);
 
 	wlr_keyboard_set_keymap(wlr_keyboard, keymap);
 	xkb_keymap_unref(keymap);
@@ -171,12 +188,13 @@ static void server_new_keyboard(struct shale_server *server,
 }
 
 static void server_new_pointer(struct shale_server *server,
-		struct wlr_input_device *device) {
+			       struct wlr_input_device *device) {
 	wlr_cursor_attach_input_device(server->cursor, device);
 }
 
 static void server_new_input(struct wl_listener *listener, void *data) {
-	struct shale_server *server = wl_container_of(listener, server, new_input);
+	struct shale_server *server =
+	    wl_container_of(listener, server, new_input);
 	struct wlr_input_device *device = data;
 	switch (device->type) {
 	case WLR_INPUT_DEVICE_KEYBOARD:

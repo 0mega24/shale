@@ -5,7 +5,8 @@
 
 #define MAX_CANDIDATES 256
 
-static bool node_matches_filters(struct shale_node *n, const struct ipc_selector *sel) {
+static bool node_matches_filters(struct shale_node *n,
+				 const struct ipc_selector *sel) {
 	for (int i = 0; i < sel->filter_count; i++) {
 		bool val;
 		switch (sel->filters[i].filt) {
@@ -13,7 +14,8 @@ static bool node_matches_filters(struct shale_node *n, const struct ipc_selector
 			val = n->state == NODE_FLOATING;
 			break;
 		case FILT_TILED:
-			val = n->state == NODE_TILED || n->state == NODE_PSEUDO_TILED;
+			val = n->state == NODE_TILED ||
+			      n->state == NODE_PSEUDO_TILED;
 			break;
 		case FILT_HIDDEN:
 			val = (n->flags & NODE_FLAG_HIDDEN) != 0;
@@ -40,9 +42,10 @@ static bool node_matches_filters(struct shale_node *n, const struct ipc_selector
 			val = (n->flags & NODE_FLAG_MARKED) != 0;
 			break;
 		case FILT_SCRATCH:
-			/* Shale never inserts scratchpad windows into the BSP tree (see
-			 * docs/ipc.md's scratchpad architecture note), so no tiled/
-			 * floating tree node this filter ever runs against can be one. */
+			/* Shale never inserts scratchpad windows into the BSP
+			 * tree (see docs/ipc.md's scratchpad architecture
+			 * note), so no tiled/ floating tree node this filter
+			 * ever runs against can be one. */
 			val = false;
 			break;
 		default:
@@ -58,12 +61,17 @@ static bool node_matches_filters(struct shale_node *n, const struct ipc_selector
 	return true;
 }
 
-static int gather_candidates(struct shale_server *server, struct shale_node **out, int max) {
+static int gather_candidates(struct shale_server *server,
+			     struct shale_node **out, int max) {
 	int n = 0;
-	for (struct shale_monitor *m = server->mon_head; m != NULL; m = m->next) {
-		for (struct shale_desktop *d = m->desk_head; d != NULL; d = d->next) {
-			for (struct shale_node *leaf = shale_first_extrema(d->root); leaf != NULL;
-					leaf = shale_next_leaf(leaf, d->root)) {
+	for (struct shale_monitor *m = server->mon_head; m != NULL;
+	     m = m->next) {
+		for (struct shale_desktop *d = m->desk_head; d != NULL;
+		     d = d->next) {
+			for (struct shale_node *leaf =
+				 shale_first_extrema(d->root);
+			     leaf != NULL;
+			     leaf = shale_next_leaf(leaf, d->root)) {
 				if (n < max) {
 					out[n++] = leaf;
 				}
@@ -79,7 +87,8 @@ static int gather_candidates(struct shale_server *server, struct shale_node **ou
 	return n;
 }
 
-static struct shale_node *resolve_direction(struct shale_server *server, enum shale_dir dir) {
+static struct shale_node *resolve_direction(struct shale_server *server,
+					    enum shale_dir dir) {
 	struct shale_desktop *d = shale_focused_desktop(server);
 	struct shale_node *focus = d->focus;
 	if (focus == NULL) {
@@ -90,8 +99,8 @@ static struct shale_node *resolve_direction(struct shale_server *server, enum sh
 
 	struct shale_node *best = NULL;
 	long best_dist = -1;
-	for (struct shale_node *leaf = shale_first_extrema(d->root); leaf != NULL;
-			leaf = shale_next_leaf(leaf, d->root)) {
+	for (struct shale_node *leaf = shale_first_extrema(d->root);
+	     leaf != NULL; leaf = shale_next_leaf(leaf, d->root)) {
 		if (leaf == focus) {
 			continue;
 		}
@@ -99,11 +108,20 @@ static struct shale_node *resolve_direction(struct shale_server *server, enum sh
 		int cy = leaf->rectangle.y + leaf->rectangle.height / 2;
 		bool in_dir;
 		switch (dir) {
-		case DIR_WEST: in_dir = cx < fx; break;
-		case DIR_EAST: in_dir = cx > fx; break;
-		case DIR_NORTH: in_dir = cy < fy; break;
-		case DIR_SOUTH: in_dir = cy > fy; break;
-		default: in_dir = false;
+		case DIR_WEST:
+			in_dir = cx < fx;
+			break;
+		case DIR_EAST:
+			in_dir = cx > fx;
+			break;
+		case DIR_NORTH:
+			in_dir = cy < fy;
+			break;
+		case DIR_SOUTH:
+			in_dir = cy > fy;
+			break;
+		default:
+			in_dir = false;
 		}
 		if (!in_dir) {
 			continue;
@@ -119,7 +137,7 @@ static struct shale_node *resolve_direction(struct shale_server *server, enum sh
 }
 
 struct shale_node *ipc_selector_resolve_node(struct shale_server *server,
-		const struct ipc_selector *sel) {
+					     const struct ipc_selector *sel) {
 	struct shale_node *candidates[MAX_CANDIDATES];
 	int ncand = gather_candidates(server, candidates, MAX_CANDIDATES);
 	struct shale_node *result = NULL;
@@ -128,15 +146,18 @@ struct shale_node *ipc_selector_resolve_node(struct shale_server *server,
 	case SEL_FOCUSED: {
 		/*
 		 * A focused floating node never becomes desktop.focus (seat.c
-		 * guards that), so match on the seat's focused surface first and
-		 * only fall back to desktop.focus for the tiled case.
+		 * guards that), so match on the seat's focused surface first
+		 * and only fall back to desktop.focus for the tiled case.
 		 */
-		struct wlr_surface *focused = server->seat != NULL ?
-			server->seat->keyboard_state.focused_surface : NULL;
+		struct wlr_surface *focused =
+		    server->seat != NULL
+			? server->seat->keyboard_state.focused_surface
+			: NULL;
 		if (focused != NULL) {
 			for (int i = 0; i < ncand; i++) {
 				if (candidates[i]->client != NULL &&
-						shale_toplevel_surface(candidates[i]->client) == focused) {
+				    shale_toplevel_surface(
+					candidates[i]->client) == focused) {
 					result = candidates[i];
 					break;
 				}
@@ -148,7 +169,8 @@ struct shale_node *ipc_selector_resolve_node(struct shale_server *server,
 		break;
 	}
 	case SEL_LAST:
-		result = shale_history_last_node(shale_focused_desktop(server)->focus);
+		result = shale_history_last_node(
+		    shale_focused_desktop(server)->focus);
 		break;
 	case SEL_NEWEST: {
 		uint32_t best = 0;
@@ -179,16 +201,18 @@ struct shale_node *ipc_selector_resolve_node(struct shale_server *server,
 	}
 	case SEL_NEXT:
 		result = shale_next_leaf(shale_focused_desktop(server)->focus,
-			shale_focused_desktop(server)->root);
+					 shale_focused_desktop(server)->root);
 		if (result == NULL) {
-			result = shale_first_extrema(shale_focused_desktop(server)->root);
+			result = shale_first_extrema(
+			    shale_focused_desktop(server)->root);
 		}
 		break;
 	case SEL_PREV:
 		result = shale_prev_leaf(shale_focused_desktop(server)->focus,
-			shale_focused_desktop(server)->root);
+					 shale_focused_desktop(server)->root);
 		if (result == NULL) {
-			result = shale_second_extrema(shale_focused_desktop(server)->root);
+			result = shale_second_extrema(
+			    shale_focused_desktop(server)->root);
 		}
 		break;
 	case SEL_DIR:
@@ -210,8 +234,9 @@ struct shale_node *ipc_selector_resolve_node(struct shale_server *server,
 	return result;
 }
 
-struct shale_desktop *ipc_selector_resolve_desktop_ptr(struct shale_server *server,
-		const struct ipc_selector *sel) {
+struct shale_desktop *
+ipc_selector_resolve_desktop_ptr(struct shale_server *server,
+				 const struct ipc_selector *sel) {
 	struct shale_monitor *m = shale_focused_monitor(server);
 	switch (sel->ref) {
 	case SEL_FOCUSED:
@@ -236,16 +261,19 @@ struct shale_desktop *ipc_selector_resolve_desktop_ptr(struct shale_server *serv
 				return NULL;
 			}
 			unsigned long i = 1;
-			for (struct shale_desktop *d = m != NULL ? m->desk_head : NULL;
-					d != NULL; d = d->next, i++) {
+			for (struct shale_desktop *d = m != NULL ? m->desk_head
+								 : NULL;
+			     d != NULL; d = d->next, i++) {
 				if (i == index) {
 					return d;
 				}
 			}
 			return NULL;
 		}
-		for (struct shale_monitor *m = server->mon_head; m != NULL; m = m->next) {
-			for (struct shale_desktop *d = m->desk_head; d != NULL; d = d->next) {
+		for (struct shale_monitor *mon = server->mon_head; mon != NULL;
+		     mon = mon->next) {
+			for (struct shale_desktop *d = mon->desk_head;
+			     d != NULL; d = d->next) {
 				if (strcmp(sel->name, d->name) == 0) {
 					return d;
 				}
@@ -257,8 +285,9 @@ struct shale_desktop *ipc_selector_resolve_desktop_ptr(struct shale_server *serv
 	}
 }
 
-struct shale_monitor *ipc_selector_resolve_monitor_ptr(struct shale_server *server,
-		const struct ipc_selector *sel) {
+struct shale_monitor *
+ipc_selector_resolve_monitor_ptr(struct shale_server *server,
+				 const struct ipc_selector *sel) {
 	switch (sel->ref) {
 	case SEL_FOCUSED:
 	case SEL_LAST:
@@ -275,23 +304,27 @@ struct shale_monitor *ipc_selector_resolve_monitor_ptr(struct shale_server *serv
 		}
 		return server->mon_tail;
 	case SEL_NAME:
-		for (struct shale_monitor *m = server->mon_head; m != NULL; m = m->next) {
+		for (struct shale_monitor *m = server->mon_head; m != NULL;
+		     m = m->next) {
 			if (strcmp(sel->name, m->name) == 0) {
 				return m;
 			}
 		}
-		/* docs/ipc.md §11's "<MAKE>:<MODEL>:<SERIAL>" selector form: only
-		 * tried once a logical-name match fails, since logical names are
-		 * shale-assigned and never contain ':' in practice, but this way a
-		 * name that did happen to collide with the identity syntax still
-		 * resolves by name first. Matches shale_monitor_identity_string()'s
-		 * live wlr_output identity -- there is no persistent identity store
-		 * yet (that's Stage 4b's pending-profile work, docs/roadmap.md), so
-		 * this only resolves a monitor that is currently connected. */
+		/* docs/ipc.md §11's "<MAKE>:<MODEL>:<SERIAL>" selector form:
+		 * only tried once a logical-name match fails, since logical
+		 * names are shale-assigned and never contain ':' in practice,
+		 * but this way a name that did happen to collide with the
+		 * identity syntax still resolves by name first. Matches
+		 * shale_monitor_identity_string()'s live wlr_output identity --
+		 * there is no persistent identity store yet (that's Stage 4b's
+		 * pending-profile work, docs/roadmap.md), so this only resolves
+		 * a monitor that is currently connected. */
 		if (strchr(sel->name, ':') != NULL) {
-			for (struct shale_monitor *m = server->mon_head; m != NULL; m = m->next) {
+			for (struct shale_monitor *m = server->mon_head;
+			     m != NULL; m = m->next) {
 				char identity[128];
-				shale_monitor_identity_string(m, identity, sizeof(identity));
+				shale_monitor_identity_string(m, identity,
+							      sizeof(identity));
 				if (strcmp(sel->name, identity) == 0) {
 					return m;
 				}
@@ -303,10 +336,12 @@ struct shale_monitor *ipc_selector_resolve_monitor_ptr(struct shale_server *serv
 	}
 }
 
-bool ipc_selector_resolve_desktop(struct shale_server *server, const struct ipc_selector *sel) {
+bool ipc_selector_resolve_desktop(struct shale_server *server,
+				  const struct ipc_selector *sel) {
 	return ipc_selector_resolve_desktop_ptr(server, sel) != NULL;
 }
 
-bool ipc_selector_resolve_monitor(struct shale_server *server, const struct ipc_selector *sel) {
+bool ipc_selector_resolve_monitor(struct shale_server *server,
+				  const struct ipc_selector *sel) {
 	return ipc_selector_resolve_monitor_ptr(server, sel) != NULL;
 }

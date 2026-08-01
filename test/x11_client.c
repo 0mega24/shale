@@ -13,9 +13,9 @@ static void handle_signal(int signal_number) {
 }
 
 static void set_string_property(xcb_connection_t *conn, xcb_window_t win,
-		xcb_atom_t atom, const char *value) {
+				xcb_atom_t atom, const char *value) {
 	xcb_change_property(conn, XCB_PROP_MODE_REPLACE, win, atom,
-		XCB_ATOM_STRING, 8, strlen(value), value);
+			    XCB_ATOM_STRING, 8, strlen(value), value);
 }
 
 int main(void) {
@@ -46,17 +46,18 @@ int main(void) {
 	xcb_screen_t *screen = iter.data;
 	xcb_window_t win = xcb_generate_id(conn);
 	uint32_t values[] = {
-		screen->black_pixel,
-		XCB_EVENT_MASK_EXPOSURE | XCB_EVENT_MASK_STRUCTURE_NOTIFY,
+	    screen->black_pixel,
+	    XCB_EVENT_MASK_EXPOSURE | XCB_EVENT_MASK_STRUCTURE_NOTIFY,
 	};
-	xcb_create_window(conn, XCB_COPY_FROM_PARENT, win, screen->root,
-		40, 50, 200, 120, 0, XCB_WINDOW_CLASS_INPUT_OUTPUT,
-		screen->root_visual, XCB_CW_BACK_PIXEL | XCB_CW_EVENT_MASK, values);
+	xcb_create_window(conn, XCB_COPY_FROM_PARENT, win, screen->root, 40, 50,
+			  200, 120, 0, XCB_WINDOW_CLASS_INPUT_OUTPUT,
+			  screen->root_visual,
+			  XCB_CW_BACK_PIXEL | XCB_CW_EVENT_MASK, values);
 
 	set_string_property(conn, win, XCB_ATOM_WM_NAME, "xwayland-contract");
 	const char wm_class[] = "XProbe\0XProbe";
 	xcb_change_property(conn, XCB_PROP_MODE_REPLACE, win, XCB_ATOM_WM_CLASS,
-		XCB_ATOM_STRING, 8, sizeof(wm_class), wm_class);
+			    XCB_ATOM_STRING, 8, sizeof(wm_class), wm_class);
 
 	xcb_map_window(conn, win);
 	xcb_flush(conn);

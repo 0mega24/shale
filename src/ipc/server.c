@@ -49,7 +49,8 @@ static bool is_valid_utf8(const uint8_t *buf, size_t len) {
 			}
 			cp = (cp << 6) | (bn & 0x3F);
 		}
-		if (cp < min_cp || cp > 0x10FFFF || (cp >= 0xD800 && cp <= 0xDFFF)) {
+		if (cp < min_cp || cp > 0x10FFFF ||
+		    (cp >= 0xD800 && cp <= 0xDFFF)) {
 			return false;
 		}
 		i += extra + 1;
@@ -86,7 +87,8 @@ static bool write_all(int fd, const void *buf, size_t len) {
 
 static void send_response(int fd, struct ipc_response *resp) {
 	uint8_t status = (uint8_t)resp->status;
-	uint32_t len = resp->payload != NULL ? (uint32_t)strlen(resp->payload) : 0;
+	uint32_t len =
+	    resp->payload != NULL ? (uint32_t)strlen(resp->payload) : 0;
 	write_all(fd, &status, 1);
 	write_all(fd, &len, 4);
 	if (len > 0) {
@@ -105,7 +107,8 @@ static int handle_connection_data(int fd, uint32_t mask, void *data) {
 	uint8_t chunk[4096];
 	ssize_t n = read(fd, chunk, sizeof(chunk));
 	if (n <= 0) {
-		if (n < 0 && (errno == EAGAIN || errno == EWOULDBLOCK || errno == EINTR)) {
+		if (n < 0 && (errno == EAGAIN || errno == EWOULDBLOCK ||
+			      errno == EINTR)) {
 			return 0;
 		}
 		ipc_server_close_connection(conn);
@@ -152,7 +155,8 @@ static int handle_connection_data(int fd, uint32_t mask, void *data) {
 		char errbuf[256];
 		struct ipc_response resp;
 		if (!ipc_parse(argc, argv, &cmd, errbuf, sizeof(errbuf))) {
-			resp = (struct ipc_response){IPC_PARSE_ERROR, strdup(errbuf)};
+			resp = (struct ipc_response){IPC_PARSE_ERROR,
+						     strdup(errbuf)};
 		} else {
 			resp = ipc_exec(conn->server, &cmd, conn);
 		}
@@ -162,7 +166,8 @@ static int handle_connection_data(int fd, uint32_t mask, void *data) {
 		free(payload);
 
 		size_t consumed = 4 + (size_t)payload_len;
-		memmove(conn->inbuf, conn->inbuf + consumed, conn->inbuf_len - consumed);
+		memmove(conn->inbuf, conn->inbuf + consumed,
+			conn->inbuf_len - consumed);
 		conn->inbuf_len -= consumed;
 
 		if (!conn->subscribed) {
@@ -190,9 +195,10 @@ static int handle_accept(int fd, uint32_t mask, void *data) {
 	conn->inbuf = shale_xmalloc(conn->inbuf_cap);
 	wl_list_insert(&server->ipc.connections, &conn->link);
 
-	struct wl_event_loop *loop = wl_display_get_event_loop(server->wl_display);
+	struct wl_event_loop *loop =
+	    wl_display_get_event_loop(server->wl_display);
 	conn->source = wl_event_loop_add_fd(loop, client_fd, WL_EVENT_READABLE,
-		handle_connection_data, conn);
+					    handle_connection_data, conn);
 
 	return 0;
 }
@@ -208,7 +214,7 @@ bool shale_ipc_init(struct shale_server *server) {
 		runtime_dir = "/tmp";
 	}
 	snprintf(server->ipc.socket_path, sizeof(server->ipc.socket_path),
-		"%s/shale-socket", runtime_dir);
+		 "%s/shale-socket", runtime_dir);
 
 	unlink(server->ipc.socket_path);
 
@@ -236,9 +242,10 @@ bool shale_ipc_init(struct shale_server *server) {
 	}
 
 	server->ipc.listen_fd = fd;
-	struct wl_event_loop *loop = wl_display_get_event_loop(server->wl_display);
-	server->ipc.listen_source = wl_event_loop_add_fd(loop, fd, WL_EVENT_READABLE,
-		handle_accept, server);
+	struct wl_event_loop *loop =
+	    wl_display_get_event_loop(server->wl_display);
+	server->ipc.listen_source = wl_event_loop_add_fd(
+	    loop, fd, WL_EVENT_READABLE, handle_accept, server);
 
 	return true;
 }

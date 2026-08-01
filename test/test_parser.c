@@ -6,19 +6,22 @@
 
 static int failures = 0;
 
-#define CHECK(cond) do { \
-	if (!(cond)) { \
-		fprintf(stderr, "FAIL %s:%d: %s\n", __FILE__, __LINE__, #cond); \
-		failures++; \
-	} \
-} while (0)
+#define CHECK(cond)                                                            \
+	do {                                                                   \
+		if (!(cond)) {                                                 \
+			fprintf(stderr, "FAIL %s:%d: %s\n", __FILE__,          \
+				__LINE__, #cond);                              \
+			failures++;                                            \
+		}                                                              \
+	} while (0)
 
 static bool parse(char **argv, int argc, struct ipc_command *out) {
 	char err[256];
 	return ipc_parse(argc, argv, out, err, sizeof(err));
 }
 
-#define ARGV(...) (char *[]){__VA_ARGS__}
+#define ARGV(...)                                                              \
+	(char *[]) { __VA_ARGS__ }
 #define NARGS(...) (sizeof((char *[]){__VA_ARGS__}) / sizeof(char *))
 
 static void test_node_focus(void) {
@@ -220,7 +223,8 @@ static void test_monitor_add_desktops(void) {
 }
 
 static void test_monitor_bspwm_desktop_ring(void) {
-	char *argv[] = {"monitor", "eDP-1", "-d", "1", "2", "3", "4", "5", "6", "7", "8", "9", "0"};
+	char *argv[] = {"monitor", "eDP-1", "-d", "1", "2", "3", "4",
+			"5",	   "6",	    "7",  "8", "9", "0"};
 	struct ipc_command cmd;
 	CHECK(parse(argv, 13, &cmd));
 	CHECK(cmd.subject == SUBJ_MONITOR);

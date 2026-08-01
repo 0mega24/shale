@@ -65,20 +65,7 @@ static void find_headless_backend(struct wlr_backend *backend, void *data) {
 	}
 }
 
-/*
- * Test-only runtime output hotplug (docs/execution-plan-2026-07-27.md
- * Step 5): wlroots' headless backend can add/destroy outputs after boot,
- * but shale previously only ever added headless outputs at startup
- * (SHALE_HEADLESS_EXTRA_OUTPUTS above), so monitor_connect/
- * monitor_disconnect (src/output.c) had no way to be driven through
- * `subscribe` in a contract test -- only manually verified. SIGUSR2 adds
- * one headless output; SIGHUP drops the most recently (runtime-)added one.
- * Both are gated on actually finding a headless backend via
- * wlr_multi_for_each_backend, so on a real session (no headless backend
- * present) these signals just no-op -- this is deliberately not a
- * documented feature (no docs/ipc.md entry, no man page): it is test
- * scaffolding, not a shipped runtime-hotplug API for real hardware.
- */
+/* Test-only SIGUSR2/SIGHUP headless hotplug hooks; see design notes. */
 struct headless_output_node {
 	struct wlr_output *output;
 	struct wl_list link;
@@ -90,11 +77,13 @@ static int handle_headless_output_add(int signal_number, void *data) {
 	(void)signal_number;
 	struct shale_server *server = data;
 	struct wlr_backend *headless = NULL;
-	wlr_multi_for_each_backend(server->backend, find_headless_backend, &headless);
+	wlr_multi_for_each_backend(server->backend, find_headless_backend,
+				   &headless);
 	if (headless == NULL) {
 		return 0;
 	}
-	struct wlr_output *output = wlr_headless_add_output(headless, 1280, 720);
+	struct wlr_output *output =
+	    wlr_headless_add_output(headless, 1280, 720);
 	if (output == NULL) {
 		return 0;
 	}
@@ -111,7 +100,7 @@ static int handle_headless_output_remove(int signal_number, void *data) {
 		return 0;
 	}
 	struct headless_output_node *node =
-		wl_container_of(runtime_headless_outputs.next, node, link);
+	    wl_container_of(runtime_headless_outputs.next, node, link);
 	wl_list_remove(&node->link);
 	wlr_output_destroy(node->output);
 	free(node);
@@ -139,7 +128,8 @@ static int handle_lua_reload(int signal_number, void *data) {
 
 int main(int argc, char *argv[]) {
 	wlr_log_init(WLR_DEBUG, NULL);
-	/* wlroots keeps its own logger; Shale-owned messages use shale_log_*(). */
+	/* wlroots keeps its own logger; Shale-owned messages use shale_log_*().
+	 */
 	shale_log_init(SHALE_LOG_DEBUG);
 	char *startup_cmd = NULL;
 
@@ -175,19 +165,20 @@ int main(int argc, char *argv[]) {
 
 	server.wl_display = wl_display_create();
 	wl_event_loop_add_signal(wl_display_get_event_loop(server.wl_display),
-		SIGCHLD, handle_sigchld, &server);
+				 SIGCHLD, handle_sigchld, &server);
 	wl_event_loop_add_signal(wl_display_get_event_loop(server.wl_display),
-		SIGTERM, handle_terminate_signal, &server);
+				 SIGTERM, handle_terminate_signal, &server);
 	wl_event_loop_add_signal(wl_display_get_event_loop(server.wl_display),
-		SIGINT, handle_terminate_signal, &server);
+				 SIGINT, handle_terminate_signal, &server);
 	wl_event_loop_add_signal(wl_display_get_event_loop(server.wl_display),
-		SIGUSR2, handle_headless_output_add, &server);
+				 SIGUSR2, handle_headless_output_add, &server);
 	wl_event_loop_add_signal(wl_display_get_event_loop(server.wl_display),
-		SIGHUP, handle_headless_output_remove, &server);
+				 SIGHUP, handle_headless_output_remove,
+				 &server);
 	wl_event_loop_add_signal(wl_display_get_event_loop(server.wl_display),
-		SIGUSR1, handle_lua_reload, &server);
+				 SIGUSR1, handle_lua_reload, &server);
 	server.backend = wlr_backend_autocreate(
-		wl_display_get_event_loop(server.wl_display), &server.session);
+	    wl_display_get_event_loop(server.wl_display), &server.session);
 	if (server.backend == NULL) {
 		shale_log_error("failed to create wlr_backend");
 		return 1;
@@ -200,55 +191,61 @@ int main(int argc, char *argv[]) {
 	}
 	wlr_renderer_init_wl_display(server.renderer, server.wl_display);
 
-	server.allocator = wlr_allocator_autocreate(server.backend, server.renderer);
+	server.allocator =
+	    wlr_allocator_autocreate(server.backend, server.renderer);
 	if (server.allocator == NULL) {
 		shale_log_error("failed to create wlr_allocator");
 		return 1;
 	}
 
-	server.compositor = wlr_compositor_create(server.wl_display, 5, server.renderer);
+	server.compositor =
+	    wlr_compositor_create(server.wl_display, 5, server.renderer);
 	wlr_subcompositor_create(server.wl_display);
 	wlr_data_device_manager_create(server.wl_display);
 	server.viewporter = wlr_viewporter_create(server.wl_display);
-	server.presentation = wlr_presentation_create(server.wl_display, server.backend, 2);
+	server.presentation =
+	    wlr_presentation_create(server.wl_display, server.backend, 2);
 	server.fractional_scale_manager =
-		wlr_fractional_scale_manager_v1_create(server.wl_display, 1);
+	    wlr_fractional_scale_manager_v1_create(server.wl_display, 1);
 	server.alpha_modifier = wlr_alpha_modifier_v1_create(server.wl_display);
-	server.linux_dmabuf =
-		wlr_linux_dmabuf_v1_create_with_renderer(server.wl_display, 5,
-			server.renderer);
-	server.screencopy_manager = wlr_screencopy_manager_v1_create(server.wl_display);
+	server.linux_dmabuf = wlr_linux_dmabuf_v1_create_with_renderer(
+	    server.wl_display, 5, server.renderer);
+	server.screencopy_manager =
+	    wlr_screencopy_manager_v1_create(server.wl_display);
 	server.foreign_toplevel_manager =
-		wlr_foreign_toplevel_manager_v1_create(server.wl_display);
+	    wlr_foreign_toplevel_manager_v1_create(server.wl_display);
 	server.ext_image_copy_capture_manager =
-		wlr_ext_image_copy_capture_manager_v1_create(server.wl_display, 1);
+	    wlr_ext_image_copy_capture_manager_v1_create(server.wl_display, 1);
 	server.ext_output_image_capture_source_manager =
-		wlr_ext_output_image_capture_source_manager_v1_create(server.wl_display, 1);
+	    wlr_ext_output_image_capture_source_manager_v1_create(
+		server.wl_display, 1);
 	server.single_pixel_buffer_manager =
-		wlr_single_pixel_buffer_manager_v1_create(server.wl_display);
+	    wlr_single_pixel_buffer_manager_v1_create(server.wl_display);
 	server.gamma_control_manager =
-		wlr_gamma_control_manager_v1_create(server.wl_display);
+	    wlr_gamma_control_manager_v1_create(server.wl_display);
 	server.session_lock_manager =
-		wlr_session_lock_manager_v1_create(server.wl_display);
+	    wlr_session_lock_manager_v1_create(server.wl_display);
 	server.data_control_manager =
-		wlr_data_control_manager_v1_create(server.wl_display);
+	    wlr_data_control_manager_v1_create(server.wl_display);
 	server.idle_notifier = wlr_idle_notifier_v1_create(server.wl_display);
 	server.cursor_shape_manager =
-		wlr_cursor_shape_manager_v1_create(server.wl_display, 1);
+	    wlr_cursor_shape_manager_v1_create(server.wl_display, 1);
 
 	server.output_layout = wlr_output_layout_create(server.wl_display);
-	server.xdg_output_manager =
-		wlr_xdg_output_manager_v1_create(server.wl_display, server.output_layout);
+	server.xdg_output_manager = wlr_xdg_output_manager_v1_create(
+	    server.wl_display, server.output_layout);
 
 	server.scene = wlr_scene_create();
 	if (server.linux_dmabuf != NULL) {
-		wlr_scene_set_linux_dmabuf_v1(server.scene, server.linux_dmabuf);
+		wlr_scene_set_linux_dmabuf_v1(server.scene,
+					      server.linux_dmabuf);
 	}
 	if (server.gamma_control_manager != NULL) {
-		wlr_scene_set_gamma_control_manager_v1(server.scene,
-			server.gamma_control_manager);
+		wlr_scene_set_gamma_control_manager_v1(
+		    server.scene, server.gamma_control_manager);
 	}
-	server.scene_layout = wlr_scene_attach_output_layout(server.scene, server.output_layout);
+	server.scene_layout =
+	    wlr_scene_attach_output_layout(server.scene, server.output_layout);
 
 	shale_config_init(&server);
 	shale_anim_profile_store_init(&server);
@@ -295,12 +292,14 @@ int main(int argc, char *argv[]) {
 	 * directly.
 	 */
 	const char *extra_outputs_env = getenv("SHALE_HEADLESS_EXTRA_OUTPUTS");
-	int extra_outputs = extra_outputs_env != NULL ? atoi(extra_outputs_env) : 0;
+	int extra_outputs =
+	    extra_outputs_env != NULL ? atoi(extra_outputs_env) : 0;
 	if (extra_outputs > 0) {
 		shale_add_headless_outputs(server.backend, extra_outputs);
 	}
 
-	if (getenv("SHALE_RENDER_TIMER") != NULL && !wlr_renderer_is_pixman(server.renderer)) {
+	if (getenv("SHALE_RENDER_TIMER") != NULL &&
+	    !wlr_renderer_is_pixman(server.renderer)) {
 		server.render_timer = wlr_render_timer_create(server.renderer);
 	}
 
@@ -333,12 +332,7 @@ int main(int argc, char *argv[]) {
 	shale_log_info("Running shale on WAYLAND_DISPLAY=%s", socket);
 	wl_display_run(server.wl_display);
 
-	/*
-	 * Every quit path (IPC `wm -q`, SIGTERM/SIGINT above, or wl_display_run
-	 * returning for any other reason) funnels through here so spawned
-	 * children (hotkey/scratchpad/startup commands) are always
-	 * reaped, not just on `wm -R`'s hard restart.
-	 */
+	/* Every quit path funnels through child teardown; see design notes. */
 	shale_child_terminate_all(&server);
 
 	shale_lua_finish(&server);
@@ -348,20 +342,7 @@ int main(int argc, char *argv[]) {
 	shale_bindings_finish(&server);
 	shale_xwayland_finish(&server);
 	wl_display_destroy_clients(server.wl_display);
-	/*
-	 * Backend/outputs must be torn down before the scene tree: destroying
-	 * each wlr_output fires our output_destroy listener (src/output.c),
-	 * which calls wlr_scene_output_destroy() on that output's
-	 * wlr_scene_output -- and that internally walks
-	 * scene_output->scene->tree.node (scene_node_output_update(), see
-	 * subprojects/scenefx/types/scene/wlr_scene.c) to update per-node
-	 * primary-output tracking. If the scene tree is destroyed first (as
-	 * this used to do, with wlr_scene_node_destroy() ahead of
-	 * wlr_backend_destroy()), that's a use-after-free -- reproduced as a
-	 * SIGSEGV inside wlr_addon_finish() during a clean `wm -q` shutdown,
-	 * masked until now by the cursor/backend-listener asserts below always
-	 * aborting the process first, before shutdown ever reached this far.
-	 */
+	/* Backend/output teardown must precede scene destruction; see notes. */
 	shale_input_finish(&server);
 	shale_output_finish(&server);
 	wlr_backend_destroy(server.backend);
@@ -374,15 +355,8 @@ int main(int argc, char *argv[]) {
 		wlr_render_timer_destroy(server.render_timer);
 	}
 	wlr_renderer_destroy(server.renderer);
-	/*
-	 * wl_display_destroy() tears down every remaining wlroots global
-	 * (xdg_shell, xdg_decoration_manager, xdg_activation, layer_shell,
-	 * session_lock_manager, ...), and each of those asserts its own
-	 * signals' listener lists are empty first, same as
-	 * wlr_backend_finish()/wlr_cursor_destroy() above -- so their
-	 * listeners need removing here too, or this SIGABRTs on whichever
-	 * global's assert comes first.
-	 */
+	/* Remaining wlroots global listeners must be removed before display
+	 * destroy. */
 	shale_surface_finish(&server);
 	shale_layer_shell_finish(&server);
 	shale_session_lock_finish(&server);

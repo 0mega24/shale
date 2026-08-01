@@ -6,11 +6,7 @@
 
 #include "shale.h"
 
-/* Shared by main.c's -s startup command, scratchpad.c, autostart{}, and
- * idle{}'s lock/suspend/arbitrary-command actions -- one fork/setsid/exec
- * path so every spawned child is watched here and reaped on every quit path
- * (shale_child_terminate_all()), not just wm -R's hard restart (fixed once
- * already for the startup-command path in commit b662d78). */
+/* Shared fork/setsid/exec path for Shale-spawned children; see design notes. */
 pid_t shale_spawn_command(struct shale_server *server, const char *cmd) {
 	pid_t pid = fork();
 	if (pid == 0) {
@@ -47,7 +43,8 @@ void shale_child_reap(struct shale_server *server) {
 	struct shale_child *child, *tmp;
 	wl_list_for_each_safe(child, tmp, &server->children, link) {
 		int status;
-		pid_t rv = child->exited ? -1 : waitpid(child->pid, &status, WNOHANG);
+		pid_t rv =
+		    child->exited ? -1 : waitpid(child->pid, &status, WNOHANG);
 		if (rv == child->pid || (rv < 0 && errno == ECHILD)) {
 			child->exited = true;
 		}

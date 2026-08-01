@@ -4,6 +4,7 @@
 #include <string.h>
 
 #include "json_parse.h"
+#include "log.h"
 
 struct parser {
 	const char *p;
@@ -20,7 +21,8 @@ static void fail(struct parser *ps, const char *msg) {
 }
 
 static void skip_ws(struct parser *ps) {
-	while (*ps->p == ' ' || *ps->p == '\t' || *ps->p == '\n' || *ps->p == '\r') {
+	while (*ps->p == ' ' || *ps->p == '\t' || *ps->p == '\n' ||
+	       *ps->p == '\r') {
 		ps->p++;
 	}
 }
@@ -72,25 +74,51 @@ static char *parse_string_raw(struct parser *ps) {
 		if (c == '\\') {
 			ps->p++;
 			switch (*ps->p) {
-			case '"': append_utf8(&buf, &len, &cap, '"'); ps->p++; break;
-			case '\\': append_utf8(&buf, &len, &cap, '\\'); ps->p++; break;
-			case '/': append_utf8(&buf, &len, &cap, '/'); ps->p++; break;
-			case 'b': append_utf8(&buf, &len, &cap, '\b'); ps->p++; break;
-			case 'f': append_utf8(&buf, &len, &cap, '\f'); ps->p++; break;
-			case 'n': append_utf8(&buf, &len, &cap, '\n'); ps->p++; break;
-			case 'r': append_utf8(&buf, &len, &cap, '\r'); ps->p++; break;
-			case 't': append_utf8(&buf, &len, &cap, '\t'); ps->p++; break;
+			case '"':
+				append_utf8(&buf, &len, &cap, '"');
+				ps->p++;
+				break;
+			case '\\':
+				append_utf8(&buf, &len, &cap, '\\');
+				ps->p++;
+				break;
+			case '/':
+				append_utf8(&buf, &len, &cap, '/');
+				ps->p++;
+				break;
+			case 'b':
+				append_utf8(&buf, &len, &cap, '\b');
+				ps->p++;
+				break;
+			case 'f':
+				append_utf8(&buf, &len, &cap, '\f');
+				ps->p++;
+				break;
+			case 'n':
+				append_utf8(&buf, &len, &cap, '\n');
+				ps->p++;
+				break;
+			case 'r':
+				append_utf8(&buf, &len, &cap, '\r');
+				ps->p++;
+				break;
+			case 't':
+				append_utf8(&buf, &len, &cap, '\t');
+				ps->p++;
+				break;
 			case 'u': {
 				ps->p++;
 				unsigned int cp = 0;
 				for (int i = 0; i < 4; i++) {
-					if (!isxdigit((unsigned char)ps->p[i])) {
+					if (!isxdigit(
+						(unsigned char)ps->p[i])) {
 						fail(ps, "invalid \\u escape");
 						free(buf);
 						return NULL;
 					}
 					char hex[2] = {ps->p[i], '\0'};
-					cp = (cp << 4) | (unsigned int)strtoul(hex, NULL, 16);
+					cp = (cp << 4) | (unsigned int)strtoul(
+							     hex, NULL, 16);
 				}
 				ps->p += 4;
 				append_utf8(&buf, &len, &cap, cp);
@@ -148,7 +176,8 @@ static struct json_value *parse_object(struct parser *ps) {
 		if (v->count == cap) {
 			cap *= 2;
 			v->keys = shale_xrealloc(v->keys, cap * sizeof(char *));
-			v->items = shale_xrealloc(v->items, cap * sizeof(struct json_value *));
+			v->items = shale_xrealloc(
+			    v->items, cap * sizeof(struct json_value *));
 		}
 		v->keys[v->count] = key;
 		v->items[v->count] = val;
@@ -185,7 +214,8 @@ static struct json_value *parse_array(struct parser *ps) {
 		struct json_value *val = parse_value(ps);
 		if (v->count == cap) {
 			cap *= 2;
-			v->items = shale_xrealloc(v->items, cap * sizeof(struct json_value *));
+			v->items = shale_xrealloc(
+			    v->items, cap * sizeof(struct json_value *));
 		}
 		v->items[v->count++] = val;
 		if (ps->failed) {
@@ -252,7 +282,8 @@ static struct json_value *parse_value(struct parser *ps) {
 }
 
 struct json_value *json_parse(const char *text, char *err, size_t errlen) {
-	struct parser ps = {.p = text, .err = err, .errlen = errlen, .failed = false};
+	struct parser ps = {
+	    .p = text, .err = err, .errlen = errlen, .failed = false};
 	if (err != NULL && errlen > 0) {
 		err[0] = '\0';
 	}
@@ -298,7 +329,8 @@ void json_free(struct json_value *v) {
 	free(v);
 }
 
-const struct json_value *json_object_get(const struct json_value *v, const char *key) {
+const struct json_value *json_object_get(const struct json_value *v,
+					 const char *key) {
 	if (v == NULL || v->type != JSON_OBJECT) {
 		return NULL;
 	}
@@ -310,7 +342,8 @@ const struct json_value *json_object_get(const struct json_value *v, const char 
 	return NULL;
 }
 
-const char *json_object_get_string(const struct json_value *v, const char *key) {
+const char *json_object_get_string(const struct json_value *v,
+				   const char *key) {
 	const struct json_value *s = json_object_get(v, key);
 	if (s == NULL || s->type != JSON_STRING) {
 		return NULL;

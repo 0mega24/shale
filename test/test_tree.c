@@ -5,12 +5,14 @@
 
 static int failures = 0;
 
-#define CHECK(cond) do { \
-	if (!(cond)) { \
-		fprintf(stderr, "FAIL %s:%d: %s\n", __FILE__, __LINE__, #cond); \
-		failures++; \
-	} \
-} while (0)
+#define CHECK(cond)                                                            \
+	do {                                                                   \
+		if (!(cond)) {                                                 \
+			fprintf(stderr, "FAIL %s:%d: %s\n", __FILE__,          \
+				__LINE__, #cond);                              \
+			failures++;                                            \
+		}                                                              \
+	} while (0)
 
 static struct shale_node *leaf(uint32_t id) {
 	struct shale_node *n = calloc(1, sizeof(*n));
@@ -21,7 +23,7 @@ static struct shale_node *leaf(uint32_t id) {
 }
 
 static struct shale_node *container(struct shale_node *a, struct shale_node *b,
-		enum shale_split_type type, double ratio) {
+				    enum shale_split_type type, double ratio) {
 	struct shale_node *n = calloc(1, sizeof(*n));
 	n->first_child = a;
 	n->second_child = b;
@@ -92,7 +94,7 @@ static void test_circulate(void) {
 	int i = 0;
 
 	for (struct shale_node *n = shale_first_extrema(root); n != NULL;
-			n = shale_next_leaf(n, root)) {
+	     n = shale_next_leaf(n, root)) {
 		n->client = &clients[i];
 		clients[i].node = n;
 		i++;
@@ -183,8 +185,8 @@ static void test_receptacle_insertion(void) {
 	shale_tree_insert_receptacle(&server);
 
 	int leaves = 0;
-	for (struct shale_node *n = shale_first_extrema(server.mon->desk->root); n != NULL;
-			n = shale_next_leaf(n, server.mon->desk->root)) {
+	for (struct shale_node *n = shale_first_extrema(server.mon->desk->root);
+	     n != NULL; n = shale_next_leaf(n, server.mon->desk->root)) {
 		CHECK(n->client == NULL);
 		leaves++;
 	}
@@ -234,7 +236,8 @@ static void test_detach_and_reattach_receptacle(void) {
 	CHECK(server.mon->desk->focus == a);
 
 	CHECK(shale_tree_reattach_toplevel(&server, &fake));
-	CHECK(server.mon->desk->root != NULL && !shale_is_leaf(server.mon->desk->root));
+	CHECK(server.mon->desk->root != NULL &&
+	      !shale_is_leaf(server.mon->desk->root));
 	CHECK(fake.node == b);
 	CHECK(server.mon->desk->focus == b);
 }
@@ -385,7 +388,7 @@ static void test_split_leaf_even_builds_nested_slots(void) {
 	int count = 0;
 	struct shale_node *leaves[4] = {0};
 	for (struct shale_node *n = shale_first_extrema(server.mon->desk->root);
-			n != NULL; n = shale_next_leaf(n, server.mon->desk->root)) {
+	     n != NULL; n = shale_next_leaf(n, server.mon->desk->root)) {
 		leaves[count++] = n;
 	}
 	CHECK(count == 4);
@@ -411,8 +414,10 @@ static void test_split_leaf_even_builds_nested_slots(void) {
 	struct shale_toplevel filled[3] = {0};
 	for (int i = 0; i < 3; i++) {
 		filled[i].server = &server;
-		filled[i].scene_tree = wlr_scene_tree_create(&server.scene->tree);
-		shale_tree_insert_toplevel_on_desktop(&server, &filled[i], server.mon->desk);
+		filled[i].scene_tree =
+		    wlr_scene_tree_create(&server.scene->tree);
+		shale_tree_insert_toplevel_on_desktop(&server, &filled[i],
+						      server.mon->desk);
 		CHECK(filled[i].node == leaves[i + 1]);
 		CHECK(leaves[i + 1]->client == &filled[i]);
 		CHECK(!leaves[i + 1]->accepts_next_client);
@@ -423,7 +428,7 @@ static void test_split_leaf_even_builds_nested_slots(void) {
 	}
 	count = 0;
 	for (struct shale_node *n = shale_first_extrema(server.mon->desk->root);
-			n != NULL; n = shale_next_leaf(n, server.mon->desk->root)) {
+	     n != NULL; n = shale_next_leaf(n, server.mon->desk->root)) {
 		count++;
 	}
 	CHECK(count == 4);
@@ -444,7 +449,8 @@ static void test_scoped_config_drives_layout(void) {
 	CHECK(n->rectangle.x == 10);
 	CHECK(n->rectangle.width == 180);
 
-	shale_config_set_for_desktop(&server, server.mon->desk, "window_gap", "20");
+	shale_config_set_for_desktop(&server, server.mon->desk, "window_gap",
+				     "20");
 	shale_tree_relayout(&server);
 	CHECK(n->rectangle.x == 20);
 	CHECK(n->rectangle.width == 160);
@@ -518,20 +524,20 @@ static void test_monitor_bind_output_ordering(void) {
 	struct shale_output out_b = {0};
 	struct shale_output out_c = {0};
 
-	struct shale_monitor *a = shale_monitor_bind_output(&server, &out_a, "A",
-		(struct wlr_box){0, 0, 1920, 1080});
+	struct shale_monitor *a = shale_monitor_bind_output(
+	    &server, &out_a, "A", (struct wlr_box){0, 0, 1920, 1080});
 	CHECK(a == bootstrap);
 	CHECK(server.mon_head == a && server.mon_tail == a);
 
-	struct shale_monitor *b = shale_monitor_bind_output(&server, &out_b, "B",
-		(struct wlr_box){1920, 0, 1920, 1080});
+	struct shale_monitor *b = shale_monitor_bind_output(
+	    &server, &out_b, "B", (struct wlr_box){1920, 0, 1920, 1080});
 	CHECK(server.mon_head == a);
 	CHECK(server.mon_tail == b);
 	CHECK(a->next == b);
 	CHECK(b->prev == a);
 
-	struct shale_monitor *c = shale_monitor_bind_output(&server, &out_c, "C",
-		(struct wlr_box){0, -1080, 1920, 1080});
+	struct shale_monitor *c = shale_monitor_bind_output(
+	    &server, &out_c, "C", (struct wlr_box){0, -1080, 1920, 1080});
 	CHECK(server.mon_head == c);
 	CHECK(c->next == a);
 	CHECK(a->prev == c);
@@ -546,12 +552,12 @@ static void test_monitor_at_uses_global_rectangles(void) {
 	struct shale_output out_a = {0};
 	struct shale_output out_b = {0};
 	struct shale_output out_c = {0};
-	struct shale_monitor *a = shale_monitor_bind_output(&server, &out_a, "A",
-		(struct wlr_box){0, 0, 300, 200});
-	struct shale_monitor *b = shale_monitor_bind_output(&server, &out_b, "B",
-		(struct wlr_box){300, 0, 300, 200});
-	struct shale_monitor *c = shale_monitor_bind_output(&server, &out_c, "C",
-		(struct wlr_box){0, 200, 300, 200});
+	struct shale_monitor *a = shale_monitor_bind_output(
+	    &server, &out_a, "A", (struct wlr_box){0, 0, 300, 200});
+	struct shale_monitor *b = shale_monitor_bind_output(
+	    &server, &out_b, "B", (struct wlr_box){300, 0, 300, 200});
+	struct shale_monitor *c = shale_monitor_bind_output(
+	    &server, &out_c, "C", (struct wlr_box){0, 200, 300, 200});
 
 	CHECK(shale_monitor_at(&server, 10, 10) == a);
 	CHECK(shale_monitor_at(&server, 300, 10) == b);
@@ -566,10 +572,10 @@ static void test_unplug_focused_monitor_merges_desktops(void) {
 
 	struct shale_output out_a = {0};
 	struct shale_output out_b = {0};
-	struct shale_monitor *a = shale_monitor_bind_output(&server, &out_a, "A",
-		(struct wlr_box){0, 0, 300, 200});
-	struct shale_monitor *b = shale_monitor_bind_output(&server, &out_b, "B",
-		(struct wlr_box){300, 0, 300, 200});
+	struct shale_monitor *a = shale_monitor_bind_output(
+	    &server, &out_a, "A", (struct wlr_box){0, 0, 300, 200});
+	struct shale_monitor *b = shale_monitor_bind_output(
+	    &server, &out_b, "B", (struct wlr_box){300, 0, 300, 200});
 	struct shale_desktop *a_desk = a->desk;
 
 	server.mon = a;
@@ -602,10 +608,10 @@ static void test_unplug_background_monitor_keeps_focus(void) {
 
 	struct shale_output out_a = {0};
 	struct shale_output out_b = {0};
-	struct shale_monitor *a = shale_monitor_bind_output(&server, &out_a, "A",
-		(struct wlr_box){0, 0, 300, 200});
-	struct shale_monitor *b = shale_monitor_bind_output(&server, &out_b, "B",
-		(struct wlr_box){300, 0, 300, 200});
+	struct shale_monitor *a = shale_monitor_bind_output(
+	    &server, &out_a, "A", (struct wlr_box){0, 0, 300, 200});
+	struct shale_monitor *b = shale_monitor_bind_output(
+	    &server, &out_b, "B", (struct wlr_box){300, 0, 300, 200});
 	struct shale_desktop *a_desk = a->desk;
 
 	server.mon = a;
@@ -634,10 +640,10 @@ static void test_floating_toplevel_monitor_uses_geometry(void) {
 
 	struct shale_output out_a = {0};
 	struct shale_output out_b = {0};
-	struct shale_monitor *a = shale_monitor_bind_output(&server, &out_a, "A",
-		(struct wlr_box){0, 0, 300, 200});
-	struct shale_monitor *b = shale_monitor_bind_output(&server, &out_b, "B",
-		(struct wlr_box){300, 0, 300, 200});
+	struct shale_monitor *a = shale_monitor_bind_output(
+	    &server, &out_a, "A", (struct wlr_box){0, 0, 300, 200});
+	struct shale_monitor *b = shale_monitor_bind_output(
+	    &server, &out_b, "B", (struct wlr_box){300, 0, 300, 200});
 
 	struct shale_node n = {0};
 	struct shale_toplevel toplevel = {0};
@@ -658,10 +664,10 @@ static void test_unplug_monitor_migrates_floating_toplevel(void) {
 
 	struct shale_output out_a = {0};
 	struct shale_output out_b = {0};
-	struct shale_monitor *a = shale_monitor_bind_output(&server, &out_a, "A",
-		(struct wlr_box){0, 0, 300, 200});
-	struct shale_monitor *b = shale_monitor_bind_output(&server, &out_b, "B",
-		(struct wlr_box){300, 0, 300, 200});
+	struct shale_monitor *a = shale_monitor_bind_output(
+	    &server, &out_a, "A", (struct wlr_box){0, 0, 300, 200});
+	struct shale_monitor *b = shale_monitor_bind_output(
+	    &server, &out_b, "B", (struct wlr_box){300, 0, 300, 200});
 
 	struct shale_node n = {0};
 	struct shale_toplevel toplevel = {0};
@@ -678,9 +684,11 @@ static void test_unplug_monitor_migrates_floating_toplevel(void) {
 	CHECK(server.mon_head == a && server.mon_tail == a);
 	CHECK(shale_toplevel_monitor(&server, &toplevel) == a);
 	CHECK(n.rectangle.x >= a->rectangle.x);
-	CHECK(n.rectangle.x + n.rectangle.width <= a->rectangle.x + a->rectangle.width);
+	CHECK(n.rectangle.x + n.rectangle.width <=
+	      a->rectangle.x + a->rectangle.width);
 	CHECK(n.rectangle.y >= a->rectangle.y);
-	CHECK(n.rectangle.y + n.rectangle.height <= a->rectangle.y + a->rectangle.height);
+	CHECK(n.rectangle.y + n.rectangle.height <=
+	      a->rectangle.y + a->rectangle.height);
 
 	wl_list_remove(&entry.link);
 }
@@ -788,10 +796,10 @@ static void test_move_toplevel_clears_presel_receptacle(void) {
 
 	struct shale_output out_a = {0};
 	struct shale_output out_b = {0};
-	struct shale_monitor *a = shale_monitor_bind_output(&server, &out_a, "A",
-		(struct wlr_box){0, 0, 200, 100});
-	struct shale_monitor *b = shale_monitor_bind_output(&server, &out_b, "B",
-		(struct wlr_box){200, 0, 200, 100});
+	struct shale_monitor *a = shale_monitor_bind_output(
+	    &server, &out_a, "A", (struct wlr_box){0, 0, 200, 100});
+	struct shale_monitor *b = shale_monitor_bind_output(
+	    &server, &out_b, "B", (struct wlr_box){200, 0, 200, 100});
 	struct shale_desktop *dest = b->desk;
 
 	shale_tree_insert_receptacle(&server);

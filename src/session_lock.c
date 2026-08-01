@@ -6,8 +6,9 @@
 
 #include "shale.h"
 
-static struct shale_output *output_for_lock_surface(struct shale_server *server,
-		struct wlr_session_lock_surface_v1 *lock_surface) {
+static struct shale_output *
+output_for_lock_surface(struct shale_server *server,
+			struct wlr_session_lock_surface_v1 *lock_surface) {
 	struct shale_output *output;
 	wl_list_for_each(output, &server->outputs, link) {
 		if (output->wlr_output == lock_surface->output) {
@@ -30,23 +31,24 @@ void shale_session_lock_restack(struct shale_server *server) {
 }
 
 static void configure_lock_surface(struct shale_session_lock_surface *surface) {
-	struct shale_output *output = output_for_lock_surface(surface->server,
-		surface->lock_surface);
+	struct shale_output *output =
+	    output_for_lock_surface(surface->server, surface->lock_surface);
 	if (output == NULL || output->monitor == NULL) {
 		return;
 	}
 	struct wlr_box box = output->monitor->rectangle;
 	if (surface->scene_tree != NULL) {
-		wlr_scene_node_set_position(&surface->scene_tree->node, box.x, box.y);
+		wlr_scene_node_set_position(&surface->scene_tree->node, box.x,
+					    box.y);
 	}
-	wlr_session_lock_surface_v1_configure(surface->lock_surface,
-		box.width, box.height);
+	wlr_session_lock_surface_v1_configure(surface->lock_surface, box.width,
+					      box.height);
 }
 
 static void lock_surface_map(struct wl_listener *listener, void *data) {
 	(void)data;
 	struct shale_session_lock_surface *surface =
-		wl_container_of(listener, surface, map);
+	    wl_container_of(listener, surface, map);
 	struct shale_server *server = surface->server;
 	struct wlr_surface *wlr_surface = surface->lock_surface->surface;
 	struct shale_toplevel *prev_toplevel = server->focused_toplevel;
@@ -56,12 +58,12 @@ static void lock_surface_map(struct wl_listener *listener, void *data) {
 	}
 	struct wlr_keyboard *keyboard = wlr_seat_get_keyboard(server->seat);
 	if (keyboard != NULL) {
-		wlr_seat_keyboard_notify_enter(server->seat, wlr_surface,
-			keyboard->keycodes, keyboard->num_keycodes,
-			&keyboard->modifiers);
+		wlr_seat_keyboard_notify_enter(
+		    server->seat, wlr_surface, keyboard->keycodes,
+		    keyboard->num_keycodes, &keyboard->modifiers);
 	} else {
-		wlr_seat_keyboard_notify_enter(server->seat, wlr_surface,
-			NULL, 0, NULL);
+		wlr_seat_keyboard_notify_enter(server->seat, wlr_surface, NULL,
+					       0, NULL);
 	}
 	server->focused_toplevel = NULL;
 	shale_session_lock_restack(server);
@@ -70,7 +72,7 @@ static void lock_surface_map(struct wl_listener *listener, void *data) {
 static void lock_surface_unmap(struct wl_listener *listener, void *data) {
 	(void)data;
 	struct shale_session_lock_surface *surface =
-		wl_container_of(listener, surface, unmap);
+	    wl_container_of(listener, surface, unmap);
 	if (surface->scene_tree != NULL) {
 		wlr_scene_node_set_enabled(&surface->scene_tree->node, false);
 	}
@@ -79,14 +81,14 @@ static void lock_surface_unmap(struct wl_listener *listener, void *data) {
 static void lock_surface_commit(struct wl_listener *listener, void *data) {
 	(void)data;
 	struct shale_session_lock_surface *surface =
-		wl_container_of(listener, surface, commit);
+	    wl_container_of(listener, surface, commit);
 	configure_lock_surface(surface);
 }
 
 static void lock_surface_destroy(struct wl_listener *listener, void *data) {
 	(void)data;
 	struct shale_session_lock_surface *surface =
-		wl_container_of(listener, surface, destroy);
+	    wl_container_of(listener, surface, destroy);
 	wl_list_remove(&surface->link);
 	wl_list_remove(&surface->map.link);
 	wl_list_remove(&surface->unmap.link);
@@ -100,16 +102,17 @@ static void lock_surface_destroy(struct wl_listener *listener, void *data) {
 
 static void session_lock_new_surface(struct wl_listener *listener, void *data) {
 	struct shale_server *server =
-		wl_container_of(listener, server, session_lock_new_surface);
+	    wl_container_of(listener, server, session_lock_new_surface);
 	struct wlr_session_lock_surface_v1 *lock_surface = data;
-	struct shale_session_lock_surface *surface = shale_xcalloc(1, sizeof(*surface));
+	struct shale_session_lock_surface *surface =
+	    shale_xcalloc(1, sizeof(*surface));
 	if (surface == NULL) {
 		return;
 	}
 	surface->server = server;
 	surface->lock_surface = lock_surface;
-	surface->scene_tree = wlr_scene_subsurface_tree_create(&server->scene->tree,
-		lock_surface->surface);
+	surface->scene_tree = wlr_scene_subsurface_tree_create(
+	    &server->scene->tree, lock_surface->surface);
 	if (surface->scene_tree == NULL) {
 		free(surface);
 		return;
@@ -132,14 +135,14 @@ static void session_lock_new_surface(struct wl_listener *listener, void *data) {
 static void session_lock_unlock(struct wl_listener *listener, void *data) {
 	(void)data;
 	struct shale_server *server =
-		wl_container_of(listener, server, session_lock_unlock);
+	    wl_container_of(listener, server, session_lock_unlock);
 	server->session_lock = NULL;
 }
 
 static void session_lock_destroy(struct wl_listener *listener, void *data) {
 	(void)data;
 	struct shale_server *server =
-		wl_container_of(listener, server, session_lock_destroy);
+	    wl_container_of(listener, server, session_lock_destroy);
 	wl_list_remove(&server->session_lock_new_surface.link);
 	wl_list_remove(&server->session_lock_unlock.link);
 	wl_list_remove(&server->session_lock_destroy.link);
@@ -148,7 +151,7 @@ static void session_lock_destroy(struct wl_listener *listener, void *data) {
 
 static void new_session_lock(struct wl_listener *listener, void *data) {
 	struct shale_server *server =
-		wl_container_of(listener, server, new_session_lock);
+	    wl_container_of(listener, server, new_session_lock);
 	struct wlr_session_lock_v1 *lock = data;
 	if (server->session_lock != NULL) {
 		wlr_session_lock_v1_destroy(lock);
@@ -157,7 +160,7 @@ static void new_session_lock(struct wl_listener *listener, void *data) {
 	server->session_lock = lock;
 	server->session_lock_new_surface.notify = session_lock_new_surface;
 	wl_signal_add(&lock->events.new_surface,
-		&server->session_lock_new_surface);
+		      &server->session_lock_new_surface);
 	server->session_lock_unlock.notify = session_lock_unlock;
 	wl_signal_add(&lock->events.unlock, &server->session_lock_unlock);
 	server->session_lock_destroy.notify = session_lock_destroy;
@@ -169,7 +172,7 @@ void shale_session_lock_init(struct shale_server *server) {
 	wl_list_init(&server->session_lock_surfaces);
 	server->new_session_lock.notify = new_session_lock;
 	wl_signal_add(&server->session_lock_manager->events.new_lock,
-		&server->new_session_lock);
+		      &server->new_session_lock);
 }
 
 /* session_lock_manager is a wlroots global torn down by

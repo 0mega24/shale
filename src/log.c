@@ -40,9 +40,7 @@ static const char *level_color(enum shale_log_level level) {
 	return "";
 }
 
-void shale_log_init(enum shale_log_level level) {
-	min_level = level;
-}
+void shale_log_init(enum shale_log_level level) { min_level = level; }
 
 void shale_log(enum shale_log_level level, const char *fmt, ...) {
 	if (level > min_level) {
@@ -63,8 +61,9 @@ void shale_log(enum shale_log_level level, const char *fmt, ...) {
 void *shale_xcalloc(size_t nmemb, size_t size) {
 	void *ptr = calloc(nmemb, size);
 	if (ptr == NULL) {
-		shale_log_error("out of memory allocating %zu objects of %zu bytes",
-			nmemb, size);
+		shale_log_error(
+		    "out of memory allocating %zu objects of %zu bytes", nmemb,
+		    size);
 		abort();
 	}
 	return ptr;
@@ -82,7 +81,8 @@ void *shale_xmalloc(size_t size) {
 void *shale_xrealloc(void *ptr, size_t size) {
 	void *new_ptr = realloc(ptr, size);
 	if (new_ptr == NULL) {
-		shale_log_error("out of memory resizing allocation to %zu bytes", size);
+		shale_log_error(
+		    "out of memory resizing allocation to %zu bytes", size);
 		abort();
 	}
 	return new_ptr;

@@ -39,7 +39,8 @@ static void enter_dim(struct shale_server *server) {
 	}
 	struct wlr_box bounds = {0};
 	bool have_bounds = false;
-	for (struct shale_monitor *m = server->mon_head; m != NULL; m = m->next) {
+	for (struct shale_monitor *m = server->mon_head; m != NULL;
+	     m = m->next) {
 		if (m->output == NULL) {
 			continue;
 		}
@@ -49,9 +50,12 @@ static void enter_dim(struct shale_server *server) {
 			continue;
 		}
 		int x2 = bounds.x + bounds.width, y2 = bounds.y + bounds.height;
-		int mx2 = m->rectangle.x + m->rectangle.width, my2 = m->rectangle.y + m->rectangle.height;
-		bounds.x = bounds.x < m->rectangle.x ? bounds.x : m->rectangle.x;
-		bounds.y = bounds.y < m->rectangle.y ? bounds.y : m->rectangle.y;
+		int mx2 = m->rectangle.x + m->rectangle.width,
+		    my2 = m->rectangle.y + m->rectangle.height;
+		bounds.x =
+		    bounds.x < m->rectangle.x ? bounds.x : m->rectangle.x;
+		bounds.y =
+		    bounds.y < m->rectangle.y ? bounds.y : m->rectangle.y;
 		x2 = x2 > mx2 ? x2 : mx2;
 		y2 = y2 > my2 ? y2 : my2;
 		bounds.width = x2 - bounds.x;
@@ -62,9 +66,10 @@ static void enter_dim(struct shale_server *server) {
 	}
 	float color[4];
 	shale_config_get_color(server, "idle.dim_color", color);
-	idle->dim_overlay = wlr_scene_rect_create(&server->scene->tree,
-		bounds.width, bounds.height, color);
-	wlr_scene_node_set_position(&idle->dim_overlay->node, bounds.x, bounds.y);
+	idle->dim_overlay = wlr_scene_rect_create(
+	    &server->scene->tree, bounds.width, bounds.height, color);
+	wlr_scene_node_set_position(&idle->dim_overlay->node, bounds.x,
+				    bounds.y);
 	idle->dim_active = true;
 	/* Never fight ext-session-lock-v1's lock surfaces for stacking (docs/
 	 * ipc.md's session-lock section, Phase 6 exit test) -- the dim overlay
@@ -100,7 +105,8 @@ static int idle_timer_cb(void *data) {
 	}
 	run_stage(server, next);
 	if (next + 1 < idle->entry_count) {
-		uint32_t delay = idle->entries[next + 1].timeout_ms - idle->entries[next].timeout_ms;
+		uint32_t delay = idle->entries[next + 1].timeout_ms -
+				 idle->entries[next].timeout_ms;
 		wl_event_source_timer_update(idle->timer, delay);
 	}
 	return 0;
@@ -112,7 +118,8 @@ void shale_idle_init(struct shale_server *server) {
 	idle->current_stage = -1;
 	idle->dim_active = false;
 	idle->dim_overlay = NULL;
-	struct wl_event_loop *loop = wl_display_get_event_loop(server->wl_display);
+	struct wl_event_loop *loop =
+	    wl_display_get_event_loop(server->wl_display);
 	idle->timer = wl_event_loop_add_timer(loop, idle_timer_cb, server);
 }
 
@@ -128,7 +135,8 @@ void shale_idle_finish(struct shale_server *server) {
  * apply, same as bind()/rule()/config()): restarts the idle clock from
  * active with the new chain, per docs/roadmap.md Stage 4c. */
 void shale_idle_set_entries(struct shale_server *server,
-		const struct shale_idle_entry *entries, int entry_count) {
+			    const struct shale_idle_entry *entries,
+			    int entry_count) {
 	struct shale_idle_state *idle = &server->idle;
 	if (entry_count > SHALE_MAX_IDLE_ENTRIES) {
 		entry_count = SHALE_MAX_IDLE_ENTRIES;
@@ -149,7 +157,8 @@ void shale_idle_notify_activity(struct shale_server *server) {
 		return;
 	}
 	if (idle->entry_count > 0) {
-		wl_event_source_timer_update(idle->timer, idle->entries[0].timeout_ms);
+		wl_event_source_timer_update(idle->timer,
+					     idle->entries[0].timeout_ms);
 	} else {
 		wl_event_source_timer_update(idle->timer, 0);
 	}

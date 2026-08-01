@@ -6,7 +6,7 @@ project(
   default_options: [
     'c_std=gnu11',
     'warning_level=3',
-    'werror=false',
+    'werror=true',
   ],
 )
 

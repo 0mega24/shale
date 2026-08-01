@@ -6,12 +6,14 @@
 
 static int failures = 0;
 
-#define CHECK(cond) do { \
-	if (!(cond)) { \
-		fprintf(stderr, "FAIL %s:%d: %s\n", __FILE__, __LINE__, #cond); \
-		failures++; \
-	} \
-} while (0)
+#define CHECK(cond)                                                            \
+	do {                                                                   \
+		if (!(cond)) {                                                 \
+			fprintf(stderr, "FAIL %s:%d: %s\n", __FILE__,          \
+				__LINE__, #cond);                              \
+			failures++;                                            \
+		}                                                              \
+	} while (0)
 
 static struct shale_node *make_leaf(uint32_t id, int x, int y, int w, int h) {
 	struct shale_node *n = calloc(1, sizeof(*n));
@@ -22,8 +24,9 @@ static struct shale_node *make_leaf(uint32_t id, int x, int y, int w, int h) {
 	return n;
 }
 
-static struct shale_node *make_container(struct shale_node *a, struct shale_node *b,
-		enum shale_split_type type) {
+static struct shale_node *make_container(struct shale_node *a,
+					 struct shale_node *b,
+					 enum shale_split_type type) {
 	struct shale_node *n = calloc(1, sizeof(*n));
 	n->split_type = type;
 	n->split_ratio = 0.5;
@@ -55,7 +58,8 @@ static void build_grid(struct shale_server *server) {
 	shale_monitor_init_single(server);
 	server->mon->desk->root = root;
 	server->mon->desk->focus = nw;
-	snprintf(server->mon->desk->name, sizeof(server->mon->desk->name), "main");
+	snprintf(server->mon->desk->name, sizeof(server->mon->desk->name),
+		 "main");
 	snprintf(server->mon->name, sizeof(server->mon->name), "eDP-1");
 }
 
@@ -178,7 +182,8 @@ static void test_desktop_index_selector(void) {
 	struct shale_server server;
 	build_grid(&server);
 	struct shale_desktop *first = server.mon->desk_head;
-	struct shale_desktop *second = shale_monitor_add_desktop(&server, server.mon, "two");
+	struct shale_desktop *second =
+	    shale_monitor_add_desktop(&server, server.mon, "two");
 
 	struct ipc_selector one = {0};
 	one.present = true;

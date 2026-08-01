@@ -12,7 +12,7 @@ enum shale_log_level {
 
 void shale_log_init(enum shale_log_level level);
 void shale_log(enum shale_log_level level, const char *fmt, ...)
-	__attribute__((format(printf, 2, 3)));
+    __attribute__((format(printf, 2, 3)));
 void *shale_xcalloc(size_t nmemb, size_t size);
 void *shale_xmalloc(size_t size);
 void *shale_xrealloc(void *ptr, size_t size);

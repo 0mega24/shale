@@ -33,15 +33,16 @@ struct animation_tick_ctx {
 	bool any_active;
 };
 
-static struct shale_desktop *config_desktop_for_toplevel(struct shale_toplevel *toplevel);
+static struct shale_desktop *
+config_desktop_for_toplevel(struct shale_toplevel *toplevel);
 static int effect_border_width(struct shale_toplevel *toplevel);
 static void shale_blur_update(struct shale_toplevel *toplevel, bool enabled,
-	int corner_radius, struct wlr_box box);
+			      int corner_radius, struct wlr_box box);
 static void unmanage_toplevel(struct shale_toplevel *toplevel);
 void shale_foreign_toplevel_update(struct shale_toplevel *toplevel);
 
-static void set_buffer_opacity(struct wlr_scene_buffer *buffer,
-		int sx, int sy, void *data) {
+static void set_buffer_opacity(struct wlr_scene_buffer *buffer, int sx, int sy,
+			       void *data) {
 	struct opacity_ctx *ctx = data;
 	(void)sx;
 	(void)sy;
@@ -49,17 +50,18 @@ static void set_buffer_opacity(struct wlr_scene_buffer *buffer,
 	wlr_scene_buffer_set_corner_radius(buffer, ctx->corner_radius);
 	if (ctx->blur && ctx->toplevel != NULL && ctx->toplevel->blur != NULL) {
 		struct wlr_scene_surface *scene_surface =
-			wlr_scene_surface_try_from_buffer(buffer);
+		    wlr_scene_surface_try_from_buffer(buffer);
 		if (scene_surface != NULL &&
-				scene_surface->surface == shale_toplevel_surface(ctx->toplevel)) {
-			wlr_scene_blur_set_transparency_mask_source(ctx->toplevel->blur,
-				buffer);
+		    scene_surface->surface ==
+			shale_toplevel_surface(ctx->toplevel)) {
+			wlr_scene_blur_set_transparency_mask_source(
+			    ctx->toplevel->blur, buffer);
 		}
 	}
 }
 
-static void set_buffer_dest_size(struct wlr_scene_buffer *buffer,
-		int sx, int sy, void *data) {
+static void set_buffer_dest_size(struct wlr_scene_buffer *buffer, int sx,
+				 int sy, void *data) {
 	struct dest_size_ctx *ctx = data;
 	(void)sx;
 	(void)sy;
@@ -67,17 +69,18 @@ static void set_buffer_dest_size(struct wlr_scene_buffer *buffer,
 }
 
 static bool surface_is_fully_opaque(struct wlr_surface *surface) {
-	if (surface == NULL || surface->current.width <= 0 || surface->current.height <= 0) {
+	if (surface == NULL || surface->current.width <= 0 ||
+	    surface->current.height <= 0) {
 		return false;
 	}
 	pixman_box32_t full_surface = {
-		.x1 = 0,
-		.y1 = 0,
-		.x2 = surface->current.width,
-		.y2 = surface->current.height,
+	    .x1 = 0,
+	    .y1 = 0,
+	    .x2 = surface->current.width,
+	    .y2 = surface->current.height,
 	};
-	return pixman_region32_contains_rectangle(&surface->opaque_region,
-		&full_surface) == PIXMAN_REGION_IN;
+	return pixman_region32_contains_rectangle(
+		   &surface->opaque_region, &full_surface) == PIXMAN_REGION_IN;
 }
 
 /* corner_radius > 0 always carves transparent corner pixels into the buffer
@@ -92,19 +95,18 @@ static bool surface_is_fully_opaque(struct wlr_surface *surface) {
  * surface_is_fully_opaque()/opacity<1.0 true -- once that transient reason
  * goes away the blur node gets disabled outright and the rounded corners
  * stop showing anything blurred behind them. */
-static bool toplevel_blur_can_be_seen(struct shale_toplevel *toplevel, int corner_radius) {
+static bool toplevel_blur_can_be_seen(struct shale_toplevel *toplevel,
+				      int corner_radius) {
 	return corner_radius > 0 ||
-		shale_toplevel_render_opacity(toplevel) < 1.0 ||
-		!surface_is_fully_opaque(shale_toplevel_surface(toplevel));
+	       shale_toplevel_render_opacity(toplevel) < 1.0 ||
+	       !surface_is_fully_opaque(shale_toplevel_surface(toplevel));
 }
 
 static bool animation_equal(struct shale_animation_effect a,
-		struct shale_animation_effect b) {
+			    struct shale_animation_effect b) {
 	return a.window_open == b.window_open &&
-		a.window_close == b.window_close &&
-		a.move == b.move &&
-		a.resize == b.resize &&
-		a.workspace == b.workspace;
+	       a.window_close == b.window_close && a.move == b.move &&
+	       a.resize == b.resize && a.workspace == b.workspace;
 }
 
 static uint32_t now_msec(void) {
@@ -113,7 +115,8 @@ static uint32_t now_msec(void) {
 	return (uint32_t)(ts.tv_sec * 1000u + ts.tv_nsec / 1000000u);
 }
 
-static double anim_state_progress(const struct shale_animation_state *anim, uint32_t now) {
+static double anim_state_progress(const struct shale_animation_state *anim,
+				  uint32_t now) {
 	if (anim == NULL || !anim->active || anim->duration_ms == 0) {
 		return 1.0;
 	}
@@ -124,38 +127,42 @@ static double anim_state_progress(const struct shale_animation_state *anim, uint
 	return (double)elapsed / (double)anim->duration_ms;
 }
 
-static double lerp(double a, double b, double t) {
-	return a + (b - a) * t;
-}
+static double lerp(double a, double b, double t) { return a + (b - a) * t; }
 
 static struct wlr_box lerp_box(struct wlr_box a, struct wlr_box b, double t) {
 	return (struct wlr_box){
-		.x = (int)lround(lerp(a.x, b.x, t)),
-		.y = (int)lround(lerp(a.y, b.y, t)),
-		.width = (int)lround(lerp(a.width, b.width, t)),
-		.height = (int)lround(lerp(a.height, b.height, t)),
+	    .x = (int)lround(lerp(a.x, b.x, t)),
+	    .y = (int)lround(lerp(a.y, b.y, t)),
+	    .width = (int)lround(lerp(a.width, b.width, t)),
+	    .height = (int)lround(lerp(a.height, b.height, t)),
 	};
 }
 
-static double anim_opacity_at(const struct shale_animation_state *anim, double eased) {
+static double anim_opacity_at(const struct shale_animation_state *anim,
+			      double eased) {
 	double opacity = lerp(anim->opacity_from, anim->opacity_to, eased);
 	double lo = fmin(anim->opacity_from, anim->opacity_to);
 	double hi = fmax(anim->opacity_from, anim->opacity_to);
-	if (opacity < lo) opacity = lo;
-	if (opacity > hi) opacity = hi;
-	if (opacity < 0.0) opacity = 0.0;
-	if (opacity > 1.0) opacity = 1.0;
+	if (opacity < lo)
+		opacity = lo;
+	if (opacity > hi)
+		opacity = hi;
+	if (opacity < 0.0)
+		opacity = 0.0;
+	if (opacity > 1.0)
+		opacity = 1.0;
 	return opacity;
 }
 
 double shale_toplevel_render_opacity(struct shale_toplevel *toplevel) {
 	double target = shale_toplevel_effective_opacity(toplevel);
 	if (toplevel == NULL || !toplevel->anim.active ||
-			!(toplevel->anim.tracks & SHALE_ANIM_TRACK_OPACITY)) {
+	    !(toplevel->anim.tracks & SHALE_ANIM_TRACK_OPACITY)) {
 		return target;
 	}
-	double eased = shale_curve_eval(toplevel->anim.curve,
-		anim_state_progress(&toplevel->anim, now_msec()));
+	double eased =
+	    shale_curve_eval(toplevel->anim.curve,
+			     anim_state_progress(&toplevel->anim, now_msec()));
 	return anim_opacity_at(&toplevel->anim, eased);
 }
 
@@ -173,27 +180,31 @@ static void schedule_effect_frame(struct shale_server *server) {
  * (scale is just a box tween from a shrunk box to the full-size box). Keeps
  * content buffer, border rects, and blur node in sync — the same three
  * things animation_apply_one() already had to keep in sync for opacity. */
-static void animation_apply_box(struct shale_toplevel *toplevel, struct wlr_box box) {
+static void animation_apply_box(struct shale_toplevel *toplevel,
+				struct wlr_box box) {
 	if (toplevel == NULL || toplevel->scene_tree == NULL) {
 		return;
 	}
 	int bw = effect_border_width(toplevel);
 	int width = box.width > bw * 2 ? box.width - bw * 2 : 1;
 	int height = box.height > bw * 2 ? box.height - bw * 2 : 1;
-	wlr_scene_node_set_position(&toplevel->scene_tree->node, box.x + bw, box.y + bw);
+	wlr_scene_node_set_position(&toplevel->scene_tree->node, box.x + bw,
+				    box.y + bw);
 	struct dest_size_ctx dctx = {.width = width, .height = height};
 	wlr_scene_node_for_each_buffer(&toplevel->scene_tree->node,
-		set_buffer_dest_size, &dctx);
+				       set_buffer_dest_size, &dctx);
 	bool focused = shale_toplevel_is_focused(toplevel->server, toplevel);
 	shale_border_update_box(toplevel, box, focused, false, bw == 0);
 	shale_blur_update(toplevel, shale_toplevel_effective_blur(toplevel),
-		shale_toplevel_effective_corner_radius(toplevel), box);
+			  shale_toplevel_effective_corner_radius(toplevel),
+			  box);
 	schedule_effect_frame(toplevel->server);
 }
 
 static void anim_finish(struct shale_toplevel *toplevel) {
 	struct shale_animation_state *anim = &toplevel->anim;
-	void (*on_complete)(struct shale_toplevel *, void *) = anim->on_complete;
+	void (*on_complete)(struct shale_toplevel *, void *) =
+	    anim->on_complete;
 	void *on_complete_data = anim->on_complete_data;
 	anim->active = false;
 	anim->tracks = 0;
@@ -205,8 +216,9 @@ static void anim_finish(struct shale_toplevel *toplevel) {
 }
 
 static void animation_apply_one(struct shale_toplevel *toplevel, uint32_t now,
-		bool *any_active) {
-	if (toplevel == NULL || toplevel->scene_tree == NULL || !toplevel->anim.active) {
+				bool *any_active) {
+	if (toplevel == NULL || toplevel->scene_tree == NULL ||
+	    !toplevel->anim.active) {
 		return;
 	}
 	struct shale_animation_state *anim = &toplevel->anim;
@@ -215,27 +227,35 @@ static void animation_apply_one(struct shale_toplevel *toplevel, uint32_t now,
 	bool done = raw_t >= 1.0;
 
 	if (anim->tracks & SHALE_ANIM_TRACK_OPACITY) {
-		double opacity = done ? anim->opacity_to : anim_opacity_at(anim, eased);
-		int corner_radius = shale_toplevel_effective_corner_radius(toplevel);
+		double opacity =
+		    done ? anim->opacity_to : anim_opacity_at(anim, eased);
+		int corner_radius =
+		    shale_toplevel_effective_corner_radius(toplevel);
 		bool blur = shale_toplevel_effective_blur(toplevel);
 		struct opacity_ctx ctx = {
-			.toplevel = toplevel,
-			.opacity = (float)opacity,
-			.corner_radius = corner_radius,
-			.blur = blur,
+		    .toplevel = toplevel,
+		    .opacity = (float)opacity,
+		    .corner_radius = corner_radius,
+		    .blur = blur,
 		};
 		wlr_scene_node_for_each_buffer(&toplevel->scene_tree->node,
-			set_buffer_opacity, &ctx);
+					       set_buffer_opacity, &ctx);
 		if (toplevel->node != NULL) {
 			shale_border_update(toplevel,
-				shale_toplevel_is_focused(toplevel->server, toplevel));
+					    shale_toplevel_is_focused(
+						toplevel->server, toplevel));
 		} else if (toplevel->scratchpad_entry != NULL) {
-			shale_border_update_box(toplevel, toplevel->scratchpad_box,
-				shale_toplevel_is_focused(toplevel->server, toplevel), false, false);
+			shale_border_update_box(toplevel,
+						toplevel->scratchpad_box,
+						shale_toplevel_is_focused(
+						    toplevel->server, toplevel),
+						false, false);
 		}
 	}
 	if (anim->tracks & (SHALE_ANIM_TRACK_SCALE)) {
-		struct wlr_box box = done ? anim->box_to : lerp_box(anim->box_from, anim->box_to, eased);
+		struct wlr_box box =
+		    done ? anim->box_to
+			 : lerp_box(anim->box_from, anim->box_to, eased);
 		animation_apply_box(toplevel, box);
 	}
 
@@ -254,8 +274,8 @@ static void animation_apply_leaf(struct shale_node *n, void *data) {
 	animation_apply_one(n->client, ctx->now, &ctx->any_active);
 }
 
-static void set_layer_buffer_opacity(struct wlr_scene_buffer *buffer,
-		int sx, int sy, void *data) {
+static void set_layer_buffer_opacity(struct wlr_scene_buffer *buffer, int sx,
+				     int sy, void *data) {
 	(void)sx;
 	(void)sy;
 	wlr_scene_buffer_set_opacity(buffer, *(float *)data);
@@ -264,10 +284,10 @@ static void set_layer_buffer_opacity(struct wlr_scene_buffer *buffer,
 /* Minimal effects for layer-shell surfaces: opacity-only, no box tween (see
  * struct shale_layer_surface comment for why scale/close are out of scope). */
 static void layer_animation_apply_one(struct shale_layer_surface *surface,
-		uint32_t now, bool *any_active) {
+				      uint32_t now, bool *any_active) {
 	if (surface == NULL || !surface->anim.active ||
-			surface->scene_layer_surface == NULL ||
-			surface->scene_layer_surface->tree == NULL) {
+	    surface->scene_layer_surface == NULL ||
+	    surface->scene_layer_surface->tree == NULL) {
 		return;
 	}
 	struct shale_animation_state *anim = &surface->anim;
@@ -275,9 +295,11 @@ static void layer_animation_apply_one(struct shale_layer_surface *surface,
 	bool done = raw_t >= 1.0;
 	if (anim->tracks & SHALE_ANIM_TRACK_OPACITY) {
 		double eased = shale_curve_eval(anim->curve, raw_t);
-		float opacity = (float)(done ? anim->opacity_to : anim_opacity_at(anim, eased));
-		wlr_scene_node_for_each_buffer(&surface->scene_layer_surface->tree->node,
-			set_layer_buffer_opacity, &opacity);
+		float opacity = (float)(done ? anim->opacity_to
+					     : anim_opacity_at(anim, eased));
+		wlr_scene_node_for_each_buffer(
+		    &surface->scene_layer_surface->tree->node,
+		    set_layer_buffer_opacity, &opacity);
 	}
 	if (done) {
 		anim->active = false;
@@ -296,12 +318,15 @@ bool shale_animation_tick(struct shale_server *server) {
 		return server->animation_tick_any_active;
 	}
 	struct animation_tick_ctx ctx = {
-		.now = now,
-		.any_active = false,
+	    .now = now,
+	    .any_active = false,
 	};
-	for (struct shale_monitor *m = server->mon_head; m != NULL; m = m->next) {
-		for (struct shale_desktop *d = m->desk_head; d != NULL; d = d->next) {
-			shale_tree_for_each_leaf(d->root, animation_apply_leaf, &ctx);
+	for (struct shale_monitor *m = server->mon_head; m != NULL;
+	     m = m->next) {
+		for (struct shale_desktop *d = m->desk_head; d != NULL;
+		     d = d->next) {
+			shale_tree_for_each_leaf(d->root, animation_apply_leaf,
+						 &ctx);
 		}
 	}
 	struct shale_floating_entry *entry;
@@ -310,11 +335,13 @@ bool shale_animation_tick(struct shale_server *server) {
 	}
 	struct shale_scratchpad_entry *scratch;
 	wl_list_for_each(scratch, &server->scratchpad.entries, link) {
-		animation_apply_one(scratch->toplevel, ctx.now, &ctx.any_active);
+		animation_apply_one(scratch->toplevel, ctx.now,
+				    &ctx.any_active);
 	}
 	struct shale_layer_surface *layer_surface;
 	wl_list_for_each(layer_surface, &server->layer_surfaces, link) {
-		layer_animation_apply_one(layer_surface, ctx.now, &ctx.any_active);
+		layer_animation_apply_one(layer_surface, ctx.now,
+					  &ctx.any_active);
 	}
 	server->animation_tick_valid = true;
 	server->animation_tick_ms = now;
@@ -334,20 +361,24 @@ static int animation_timer_cb(void *data) {
 	bool any_active = shale_animation_tick(server);
 	schedule_effect_frame(server);
 	if (any_active) {
-		wl_event_source_timer_update(server->animation_timer, SHALE_ANIMATION_WATCHDOG_MS);
+		wl_event_source_timer_update(server->animation_timer,
+					     SHALE_ANIMATION_WATCHDOG_MS);
 	}
 	return 0;
 }
 
 void shale_animation_init(struct shale_server *server) {
-	struct wl_event_loop *loop = wl_display_get_event_loop(server->wl_display);
-	server->animation_timer = wl_event_loop_add_timer(loop, animation_timer_cb, server);
+	struct wl_event_loop *loop =
+	    wl_display_get_event_loop(server->wl_display);
+	server->animation_timer =
+	    wl_event_loop_add_timer(loop, animation_timer_cb, server);
 }
 
 static void animation_schedule(struct shale_server *server) {
 	schedule_effect_frame(server);
 	if (server != NULL && server->animation_timer != NULL) {
-		wl_event_source_timer_update(server->animation_timer, SHALE_ANIMATION_WATCHDOG_MS);
+		wl_event_source_timer_update(server->animation_timer,
+					     SHALE_ANIMATION_WATCHDOG_MS);
 	}
 }
 
@@ -356,23 +387,24 @@ static void animation_schedule(struct shale_server *server) {
  * be deferred (animation still running -- push it back out) or disarmed
  * (finished -- nothing left to catch) instead of firing on its own 200ms
  * cadence and redundantly re-ticking. */
-void shale_animation_defer_watchdog(struct shale_server *server, bool any_active) {
+void shale_animation_defer_watchdog(struct shale_server *server,
+				    bool any_active) {
 	if (server == NULL || server->animation_timer == NULL) {
 		return;
 	}
 	wl_event_source_timer_update(server->animation_timer,
-		any_active ? SHALE_ANIMATION_WATCHDOG_MS : 0);
+				     any_active ? SHALE_ANIMATION_WATCHDOG_MS
+						: 0);
 }
 
-uint32_t shale_now_msec(void) {
-	return now_msec();
-}
+uint32_t shale_now_msec(void) { return now_msec(); }
 
 void shale_animation_kick(struct shale_server *server) {
 	animation_schedule(server);
 }
 
-struct shale_desktop *shale_toplevel_config_desktop(struct shale_toplevel *toplevel) {
+struct shale_desktop *
+shale_toplevel_config_desktop(struct shale_toplevel *toplevel) {
 	return config_desktop_for_toplevel(toplevel);
 }
 
@@ -380,7 +412,8 @@ struct shale_desktop *shale_toplevel_config_desktop(struct shale_toplevel *tople
  * mechanism owns it (tiled/floating go through apply_outer_box_with_border
  * in tree.c and track last_outer_box there; scratchpad windows are
  * positioned directly by scratchpad.c and never touch that path). */
-static struct wlr_box toplevel_current_box(struct shale_toplevel *toplevel, bool *ok) {
+static struct wlr_box toplevel_current_box(struct shale_toplevel *toplevel,
+					   bool *ok) {
 	if (toplevel->node != NULL) {
 		*ok = toplevel->has_outer_box;
 		return toplevel->last_outer_box;
@@ -389,8 +422,9 @@ static struct wlr_box toplevel_current_box(struct shale_toplevel *toplevel, bool
 	return toplevel->scratchpad_box;
 }
 
-static struct wlr_box anim_scaled_offset_box(struct wlr_box target,
-		const struct shale_anim_kind_spec *spec) {
+static struct wlr_box
+anim_scaled_offset_box(struct wlr_box target,
+		       const struct shale_anim_kind_spec *spec) {
 	double scale = spec->scale_from;
 	if (scale <= 0.0 || scale > 1.0) {
 		scale = 1.0;
@@ -398,10 +432,12 @@ static struct wlr_box anim_scaled_offset_box(struct wlr_box target,
 	int shrink_w = (int)lround(target.width * (1.0 - scale) / 2.0);
 	int shrink_h = (int)lround(target.height * (1.0 - scale) / 2.0);
 	struct wlr_box box = {
-		.x = target.x + shrink_w + spec->offset_dx,
-		.y = target.y + shrink_h + spec->offset_dy,
-		.width = target.width > shrink_w * 2 ? target.width - shrink_w * 2 : 1,
-		.height = target.height > shrink_h * 2 ? target.height - shrink_h * 2 : 1,
+	    .x = target.x + shrink_w + spec->offset_dx,
+	    .y = target.y + shrink_h + spec->offset_dy,
+	    .width =
+		target.width > shrink_w * 2 ? target.width - shrink_w * 2 : 1,
+	    .height =
+		target.height > shrink_h * 2 ? target.height - shrink_h * 2 : 1,
 	};
 	return box;
 }
@@ -409,24 +445,29 @@ static struct wlr_box anim_scaled_offset_box(struct wlr_box target,
 /* Resolves the animation spec for `kind`, folding in the matching legacy flat
  * duration: window_open for open/show, window_close for the teardown kinds.
  * (Geometry's move/resize legacy split is chosen by the caller in tree.c.) */
-static struct shale_anim_kind_spec toplevel_resolve_kind(struct shale_toplevel *toplevel,
-		enum shale_anim_kind kind) {
-	struct shale_animation_effect legacy = toplevel->node != NULL ?
-		shale_node_effective_animation(toplevel->server, toplevel->node) :
-		toplevel->applied_animation;
-	int legacy_dur = (kind == SHALE_ANIM_KIND_OPEN || kind == SHALE_ANIM_KIND_SHOW) ?
-		legacy.window_open : legacy.window_close;
+static struct shale_anim_kind_spec
+toplevel_resolve_kind(struct shale_toplevel *toplevel,
+		      enum shale_anim_kind kind) {
+	struct shale_animation_effect legacy =
+	    toplevel->node != NULL ? shale_node_effective_animation(
+					 toplevel->server, toplevel->node)
+				   : toplevel->applied_animation;
+	int legacy_dur =
+	    (kind == SHALE_ANIM_KIND_OPEN || kind == SHALE_ANIM_KIND_SHOW)
+		? legacy.window_open
+		: legacy.window_close;
 	return shale_animation_resolve(toplevel, kind, legacy_dur);
 }
 
 /* Shared by open/show (both structurally identical per the profile table)
  * and by scratchpad/workspace show. */
 static void toplevel_start_enter_animation(struct shale_toplevel *toplevel,
-		enum shale_anim_kind kind) {
+					   enum shale_anim_kind kind) {
 	if (toplevel == NULL || toplevel->scene_tree == NULL) {
 		return;
 	}
-	struct shale_anim_kind_spec spec = toplevel_resolve_kind(toplevel, kind);
+	struct shale_anim_kind_spec spec =
+	    toplevel_resolve_kind(toplevel, kind);
 	uint32_t tracks = spec.tracks;
 	bool have_box;
 	struct wlr_box target = toplevel_current_box(toplevel, &have_box);
@@ -438,11 +479,11 @@ static void toplevel_start_enter_animation(struct shale_toplevel *toplevel,
 	}
 	struct shale_animation_state *anim = &toplevel->anim;
 	*anim = (struct shale_animation_state){
-		.active = true,
-		.tracks = tracks,
-		.start_ms = now_msec(),
-		.duration_ms = spec.duration_ms,
-		.curve = spec.curve,
+	    .active = true,
+	    .tracks = tracks,
+	    .start_ms = now_msec(),
+	    .duration_ms = spec.duration_ms,
+	    .curve = spec.curve,
 	};
 	if (tracks & SHALE_ANIM_TRACK_OPACITY) {
 		anim->opacity_from = spec.opacity_from;
@@ -468,20 +509,22 @@ void shale_toplevel_start_show_animation(struct shale_toplevel *toplevel) {
  * caller, this only drives the purely-visual interpolation from the
  * previous on-screen box to the new one. */
 void shale_toplevel_start_geometry_animation(struct shale_toplevel *toplevel,
-		struct wlr_box from, struct wlr_box to, uint32_t duration_ms,
-		struct shale_curve curve) {
+					     struct wlr_box from,
+					     struct wlr_box to,
+					     uint32_t duration_ms,
+					     struct shale_curve curve) {
 	if (toplevel == NULL || duration_ms == 0) {
 		return;
 	}
 	struct shale_animation_state *anim = &toplevel->anim;
 	*anim = (struct shale_animation_state){
-		.active = true,
-		.tracks = SHALE_ANIM_TRACK_SCALE,
-		.start_ms = now_msec(),
-		.duration_ms = duration_ms,
-		.curve = curve,
-		.box_from = from,
-		.box_to = to,
+	    .active = true,
+	    .tracks = SHALE_ANIM_TRACK_SCALE,
+	    .start_ms = now_msec(),
+	    .duration_ms = duration_ms,
+	    .curve = curve,
+	    .box_from = from,
+	    .box_to = to,
 	};
 	animation_schedule(toplevel->server);
 }
@@ -490,9 +533,11 @@ void shale_toplevel_start_geometry_animation(struct shale_toplevel *toplevel,
  * animation finishes. Shared by close and kill (§1.5) — both are
  * Shale-initiated, so both get to animate before the real teardown request
  * goes out; client self-unmap (unmanage_toplevel) never uses this. */
-static void toplevel_start_close_animation(struct shale_toplevel *toplevel,
-		void (*on_complete)(struct shale_toplevel *, void *)) {
-	struct shale_anim_kind_spec spec = toplevel_resolve_kind(toplevel, SHALE_ANIM_KIND_CLOSE);
+static void toplevel_start_close_animation(
+    struct shale_toplevel *toplevel,
+    void (*on_complete)(struct shale_toplevel *, void *)) {
+	struct shale_anim_kind_spec spec =
+	    toplevel_resolve_kind(toplevel, SHALE_ANIM_KIND_CLOSE);
 	uint32_t tracks = spec.tracks;
 	bool have_box;
 	struct wlr_box target = toplevel_current_box(toplevel, &have_box);
@@ -501,12 +546,12 @@ static void toplevel_start_close_animation(struct shale_toplevel *toplevel,
 	}
 	struct shale_animation_state *anim = &toplevel->anim;
 	*anim = (struct shale_animation_state){
-		.active = true,
-		.tracks = tracks,
-		.start_ms = now_msec(),
-		.duration_ms = spec.duration_ms,
-		.curve = spec.curve,
-		.on_complete = on_complete,
+	    .active = true,
+	    .tracks = tracks,
+	    .start_ms = now_msec(),
+	    .duration_ms = spec.duration_ms,
+	    .curve = spec.curve,
+	    .on_complete = on_complete,
 	};
 	if (tracks & SHALE_ANIM_TRACK_OPACITY) {
 		anim->opacity_from = shale_toplevel_effective_opacity(toplevel);
@@ -537,31 +582,35 @@ static int effect_border_width(struct shale_toplevel *toplevel) {
 	}
 	struct shale_node *n = toplevel->node;
 	if (n == NULL) {
-		struct shale_desktop *d = shale_focused_desktop(toplevel->server);
+		struct shale_desktop *d =
+		    shale_focused_desktop(toplevel->server);
 		int bw = shale_config_get_int_for_desktop(toplevel->server, d,
-			"border_width", 2);
+							  "border_width", 2);
 		return bw > 0 ? bw : 0;
 	}
-	struct shale_desktop *d = shale_node_owning_desktop(toplevel->server, n);
+	struct shale_desktop *d =
+	    shale_node_owning_desktop(toplevel->server, n);
 	bool hide = (d != NULL && d->layout == DESKTOP_MONOCLE &&
-		 shale_config_get_bool_for_desktop(toplevel->server, d,
-			 "borderless_monocle", true)) ||
-		n->state == NODE_FULLSCREEN ||
-		(n->flags & NODE_FLAG_BORDERLESS) != 0;
+		     shale_config_get_bool_for_desktop(
+			 toplevel->server, d, "borderless_monocle", true)) ||
+		    n->state == NODE_FULLSCREEN ||
+		    (n->flags & NODE_FLAG_BORDERLESS) != 0;
 	if (hide) {
 		return 0;
 	}
 	int bw = shale_config_get_int_for_desktop(toplevel->server, d,
-		"border_width", 2);
+						  "border_width", 2);
 	return bw > 0 ? bw : 0;
 }
 
-static struct shale_desktop *config_desktop_for_toplevel(struct shale_toplevel *toplevel) {
+static struct shale_desktop *
+config_desktop_for_toplevel(struct shale_toplevel *toplevel) {
 	if (toplevel == NULL) {
 		return NULL;
 	}
 	if (toplevel->node != NULL) {
-		return shale_node_owning_desktop(toplevel->server, toplevel->node);
+		return shale_node_owning_desktop(toplevel->server,
+						 toplevel->node);
 	}
 	return shale_focused_desktop(toplevel->server);
 }
@@ -581,57 +630,46 @@ void shale_corner_update(struct shale_toplevel *toplevel) {
 }
 
 static void shale_blur_update(struct shale_toplevel *toplevel, bool enabled,
-		int corner_radius, struct wlr_box box) {
+			      int corner_radius, struct wlr_box box) {
 	struct shale_node *n = toplevel != NULL ? toplevel->node : NULL;
 	if (toplevel == NULL || toplevel->scene_tree == NULL) {
 		if (toplevel != NULL && toplevel->blur != NULL) {
-			wlr_scene_node_set_enabled(&toplevel->blur->node, false);
+			wlr_scene_node_set_enabled(&toplevel->blur->node,
+						   false);
 		}
 		return;
 	}
 	bool fullscreen = n != NULL && n->state == NODE_FULLSCREEN;
 	bool visible = enabled && !fullscreen &&
-		toplevel->scene_tree->node.enabled &&
-		toplevel_blur_can_be_seen(toplevel, corner_radius);
+		       toplevel->scene_tree->node.enabled &&
+		       toplevel_blur_can_be_seen(toplevel, corner_radius);
 	if (!visible) {
 		if (toplevel->blur != NULL) {
-			wlr_scene_node_set_enabled(&toplevel->blur->node, false);
+			wlr_scene_node_set_enabled(&toplevel->blur->node,
+						   false);
 		}
 		return;
 	}
 	if (toplevel->blur == NULL) {
-		toplevel->blur = wlr_scene_blur_create(toplevel->scene_tree, 1, 1);
+		toplevel->blur =
+		    wlr_scene_blur_create(toplevel->scene_tree, 1, 1);
 		wlr_scene_node_lower_to_bottom(&toplevel->blur->node);
 	}
 	int bw = effect_border_width(toplevel);
 	int width = box.width > bw * 2 ? box.width - bw * 2 : 1;
 	int height = box.height > bw * 2 ? box.height - bw * 2 : 1;
 	struct shale_desktop *d = config_desktop_for_toplevel(toplevel);
-	int configured_strength = shale_config_get_int_for_desktop(toplevel->server, d,
-		"blur.strength", 0);
-	float strength = configured_strength > 0 ? (float)configured_strength / 10.0f : 1.0f;
+	int configured_strength = shale_config_get_int_for_desktop(
+	    toplevel->server, d, "blur.strength", 0);
+	float strength =
+	    configured_strength > 0 ? (float)configured_strength / 10.0f : 1.0f;
 	if (strength > 1.0f) {
 		strength = 1.0f;
 	}
 	wlr_scene_blur_set_size(toplevel->blur, width, height);
 	wlr_scene_blur_set_corner_radius(toplevel->blur, corner_radius);
 	wlr_scene_blur_set_strength(toplevel->blur, strength);
-	/* The "only blur bottom layer" fast path (should_only_blur_bottom_layer)
-	 * samples the per-output cached optimized_blur backdrop instead of
-	 * live-rendering whatever's beneath this window -- correct only for
-	 * tiled/pseudo-tiled/fullscreen nodes, which can never have anything but
-	 * the desktop background behind them. shale_node_effective_blur()
-	 * (src/tree.c) now refuses blur for exactly those states (they only ever
-	 * showed a thin corner-radius ring for the cost of a full blur render;
-	 * see its comment), and the scratchpad path below never had a node to
-	 * check state on in the first place -- so by the time control reaches
-	 * here, toplevel is always either NODE_FLOATING or a scratchpad window,
-	 * both of which can genuinely overlap arbitrary content and always need
-	 * live rendering. The cached fast path has no remaining caller; always
-	 * live-render. (It also, independently, turned out buggy for a tiled
-	 * transparent terminal -- blur was correct while toplevel->anim.active
-	 * kept it off, then broke the moment anything switched it on after the
-	 * open animation settled. Root cause unconfirmed, but moot now.) */
+	/* Floating/scratchpad blur must live-render; see design notes. */
 	wlr_scene_blur_set_should_only_blur_bottom_layer(toplevel->blur, false);
 	wlr_scene_node_set_position(&toplevel->blur->node, 0, 0);
 	wlr_scene_node_set_enabled(&toplevel->blur->node, true);
@@ -646,29 +684,34 @@ void shale_effects_apply_toplevel(struct shale_toplevel *toplevel) {
 	int corner_radius = shale_toplevel_effective_corner_radius(toplevel);
 	bool blur = shale_toplevel_effective_blur(toplevel);
 	struct shale_animation_effect animation =
-		n != NULL ? shale_node_effective_animation(toplevel->server, n) :
-		toplevel->applied_animation;
-	bool initialized = n != NULL ? n->effects_initialized : toplevel->effects_initialized;
-	double applied_opacity = n != NULL ? n->applied_opacity : toplevel->applied_opacity;
-	int applied_corner_radius = n != NULL ?
-		n->applied_corner_radius : toplevel->applied_corner_radius;
-	bool applied_blur = n != NULL ? n->applied_blur : toplevel->applied_blur;
+	    n != NULL ? shale_node_effective_animation(toplevel->server, n)
+		      : toplevel->applied_animation;
+	bool initialized =
+	    n != NULL ? n->effects_initialized : toplevel->effects_initialized;
+	double applied_opacity =
+	    n != NULL ? n->applied_opacity : toplevel->applied_opacity;
+	int applied_corner_radius = n != NULL ? n->applied_corner_radius
+					      : toplevel->applied_corner_radius;
+	bool applied_blur =
+	    n != NULL ? n->applied_blur : toplevel->applied_blur;
 	struct shale_animation_effect applied_animation =
-		n != NULL ? n->applied_animation : toplevel->applied_animation;
+	    n != NULL ? n->applied_animation : toplevel->applied_animation;
 	bool opacity_dirty = !initialized || applied_opacity != opacity;
-	bool corner_dirty = !initialized || applied_corner_radius != corner_radius;
+	bool corner_dirty =
+	    !initialized || applied_corner_radius != corner_radius;
 	bool blur_dirty = !initialized || applied_blur != blur;
-	bool animation_dirty = !initialized ||
-		!animation_equal(applied_animation, animation);
-	shale_blur_update(toplevel, blur, corner_radius, effect_outer_box(toplevel));
+	bool animation_dirty =
+	    !initialized || !animation_equal(applied_animation, animation);
+	shale_blur_update(toplevel, blur, corner_radius,
+			  effect_outer_box(toplevel));
 	struct opacity_ctx ctx = {
-		.toplevel = toplevel,
-		.opacity = (float)shale_toplevel_render_opacity(toplevel),
-		.corner_radius = corner_radius,
-		.blur = blur,
+	    .toplevel = toplevel,
+	    .opacity = (float)shale_toplevel_render_opacity(toplevel),
+	    .corner_radius = corner_radius,
+	    .blur = blur,
 	};
 	wlr_scene_node_for_each_buffer(&toplevel->scene_tree->node,
-		set_buffer_opacity, &ctx);
+				       set_buffer_opacity, &ctx);
 	if (opacity_dirty || corner_dirty || blur_dirty || animation_dirty) {
 		schedule_effect_frame(toplevel->server);
 	}
@@ -696,9 +739,12 @@ static void apply_effects_leaf(struct shale_node *n, void *data) {
 }
 
 void shale_effects_apply_all(struct shale_server *server) {
-	for (struct shale_monitor *m = server->mon_head; m != NULL; m = m->next) {
-		for (struct shale_desktop *d = m->desk_head; d != NULL; d = d->next) {
-			shale_tree_for_each_leaf(d->root, apply_effects_leaf, NULL);
+	for (struct shale_monitor *m = server->mon_head; m != NULL;
+	     m = m->next) {
+		for (struct shale_desktop *d = m->desk_head; d != NULL;
+		     d = d->next) {
+			shale_tree_for_each_leaf(d->root, apply_effects_leaf,
+						 NULL);
 		}
 	}
 	struct shale_floating_entry *entry;
@@ -738,8 +784,9 @@ const char *shale_toplevel_app_id(struct shale_toplevel *toplevel) {
 }
 
 const char *shale_toplevel_instance(struct shale_toplevel *toplevel) {
-	return toplevel != NULL && toplevel->xwayland_surface != NULL ?
-		toplevel->xwayland_surface->instance : "";
+	return toplevel != NULL && toplevel->xwayland_surface != NULL
+		   ? toplevel->xwayland_surface->instance
+		   : "";
 }
 
 const char *shale_toplevel_title(struct shale_toplevel *toplevel) {
@@ -755,42 +802,52 @@ const char *shale_toplevel_title(struct shale_toplevel *toplevel) {
 	return NULL;
 }
 
-void shale_toplevel_set_size(struct shale_toplevel *toplevel, int width, int height) {
-	if (width < 1) width = 1;
-	if (height < 1) height = 1;
+void shale_toplevel_set_size(struct shale_toplevel *toplevel, int width,
+			     int height) {
+	if (width < 1)
+		width = 1;
+	if (height < 1)
+		height = 1;
 	if (toplevel->xdg_toplevel != NULL) {
-		wlr_xdg_toplevel_set_size(toplevel->xdg_toplevel, width, height);
+		wlr_xdg_toplevel_set_size(toplevel->xdg_toplevel, width,
+					  height);
 	} else if (toplevel->xwayland_surface != NULL) {
-		wlr_xwayland_surface_configure(toplevel->xwayland_surface,
-			toplevel->scene_tree->node.x, toplevel->scene_tree->node.y,
-			width, height);
+		wlr_xwayland_surface_configure(
+		    toplevel->xwayland_surface, toplevel->scene_tree->node.x,
+		    toplevel->scene_tree->node.y, width, height);
 	}
 }
 
-void shale_toplevel_set_activated(struct shale_toplevel *toplevel, bool activated) {
+void shale_toplevel_set_activated(struct shale_toplevel *toplevel,
+				  bool activated) {
 	if (toplevel == NULL) {
 		return;
 	}
 	if (toplevel->xdg_toplevel != NULL) {
-		wlr_xdg_toplevel_set_activated(toplevel->xdg_toplevel, activated);
+		wlr_xdg_toplevel_set_activated(toplevel->xdg_toplevel,
+					       activated);
 	} else if (toplevel->xwayland_surface != NULL) {
-		wlr_xwayland_surface_activate(toplevel->xwayland_surface, activated);
+		wlr_xwayland_surface_activate(toplevel->xwayland_surface,
+					      activated);
 	}
 	if (toplevel->foreign_handle != NULL) {
 		wlr_foreign_toplevel_handle_v1_set_activated(
-			toplevel->foreign_handle, activated);
+		    toplevel->foreign_handle, activated);
 	}
 }
 
-void shale_toplevel_set_fullscreen(struct shale_toplevel *toplevel, bool fullscreen) {
+void shale_toplevel_set_fullscreen(struct shale_toplevel *toplevel,
+				   bool fullscreen) {
 	if (toplevel->xdg_toplevel != NULL) {
-		wlr_xdg_toplevel_set_fullscreen(toplevel->xdg_toplevel, fullscreen);
+		wlr_xdg_toplevel_set_fullscreen(toplevel->xdg_toplevel,
+						fullscreen);
 	} else if (toplevel->xwayland_surface != NULL) {
-		wlr_xwayland_surface_set_fullscreen(toplevel->xwayland_surface, fullscreen);
+		wlr_xwayland_surface_set_fullscreen(toplevel->xwayland_surface,
+						    fullscreen);
 	}
 	if (toplevel->foreign_handle != NULL) {
 		wlr_foreign_toplevel_handle_v1_set_fullscreen(
-			toplevel->foreign_handle, fullscreen);
+		    toplevel->foreign_handle, fullscreen);
 	}
 }
 
@@ -806,20 +863,21 @@ static void foreign_toplevel_update_output(struct shale_toplevel *toplevel) {
 	if (toplevel == NULL || toplevel->foreign_handle == NULL) {
 		return;
 	}
-	struct shale_monitor *m = shale_toplevel_monitor(toplevel->server, toplevel);
-	struct wlr_output *output = m != NULL && m->output != NULL ?
-		m->output->wlr_output : NULL;
+	struct shale_monitor *m =
+	    shale_toplevel_monitor(toplevel->server, toplevel);
+	struct wlr_output *output =
+	    m != NULL && m->output != NULL ? m->output->wlr_output : NULL;
 	if (output == toplevel->foreign_output) {
 		return;
 	}
 	if (toplevel->foreign_output != NULL) {
 		wlr_foreign_toplevel_handle_v1_output_leave(
-			toplevel->foreign_handle, toplevel->foreign_output);
+		    toplevel->foreign_handle, toplevel->foreign_output);
 	}
 	toplevel->foreign_output = output;
 	if (output != NULL) {
 		wlr_foreign_toplevel_handle_v1_output_enter(
-			toplevel->foreign_handle, output);
+		    toplevel->foreign_handle, output);
 	}
 }
 
@@ -830,13 +888,15 @@ void shale_foreign_toplevel_update(struct shale_toplevel *toplevel) {
 	const char *title = shale_toplevel_title(toplevel);
 	const char *app_id = shale_toplevel_app_id(toplevel);
 	wlr_foreign_toplevel_handle_v1_set_title(toplevel->foreign_handle,
-		title != NULL ? title : "");
+						 title != NULL ? title : "");
 	wlr_foreign_toplevel_handle_v1_set_app_id(toplevel->foreign_handle,
-		app_id != NULL ? app_id : "");
-	wlr_foreign_toplevel_handle_v1_set_activated(toplevel->foreign_handle,
-		shale_toplevel_is_focused(toplevel->server, toplevel));
-	wlr_foreign_toplevel_handle_v1_set_fullscreen(toplevel->foreign_handle,
-		toplevel->node != NULL && toplevel->node->state == NODE_FULLSCREEN);
+						  app_id != NULL ? app_id : "");
+	wlr_foreign_toplevel_handle_v1_set_activated(
+	    toplevel->foreign_handle,
+	    shale_toplevel_is_focused(toplevel->server, toplevel));
+	wlr_foreign_toplevel_handle_v1_set_fullscreen(
+	    toplevel->foreign_handle,
+	    toplevel->node != NULL && toplevel->node->state == NODE_FULLSCREEN);
 	foreign_toplevel_update_output(toplevel);
 }
 
@@ -862,7 +922,7 @@ void shale_foreign_toplevel_destroy(struct shale_toplevel *toplevel) {
 static void foreign_handle_destroy(struct wl_listener *listener, void *data) {
 	(void)data;
 	struct shale_toplevel *toplevel =
-		wl_container_of(listener, toplevel, foreign_handle_destroy);
+	    wl_container_of(listener, toplevel, foreign_handle_destroy);
 	foreign_unlink_listeners(toplevel);
 	toplevel->foreign_handle = NULL;
 	toplevel->foreign_output = NULL;
@@ -871,10 +931,10 @@ static void foreign_handle_destroy(struct wl_listener *listener, void *data) {
 static void foreign_request_activate(struct wl_listener *listener, void *data) {
 	(void)data;
 	struct shale_toplevel *toplevel =
-		wl_container_of(listener, toplevel, foreign_request_activate);
+	    wl_container_of(listener, toplevel, foreign_request_activate);
 	if (toplevel->node != NULL && toplevel->floating_entry == NULL) {
 		struct shale_desktop *d =
-			shale_node_owning_desktop(toplevel->server, toplevel->node);
+		    shale_node_owning_desktop(toplevel->server, toplevel->node);
 		if (d != NULL && d->monitor != NULL && d->monitor->desk != d) {
 			shale_desktop_focus(toplevel->server, d);
 		}
@@ -889,65 +949,68 @@ static void foreign_request_activate(struct wl_listener *listener, void *data) {
 static void foreign_request_close(struct wl_listener *listener, void *data) {
 	(void)data;
 	struct shale_toplevel *toplevel =
-		wl_container_of(listener, toplevel, foreign_request_close);
+	    wl_container_of(listener, toplevel, foreign_request_close);
 	shale_toplevel_close(toplevel);
 }
 
-static void foreign_request_fullscreen(struct wl_listener *listener, void *data) {
+static void foreign_request_fullscreen(struct wl_listener *listener,
+				       void *data) {
 	struct shale_toplevel *toplevel =
-		wl_container_of(listener, toplevel, foreign_request_fullscreen);
+	    wl_container_of(listener, toplevel, foreign_request_fullscreen);
 	struct wlr_foreign_toplevel_handle_v1_fullscreen_event *event = data;
-	shale_tree_set_fullscreen(toplevel->server, toplevel, event->fullscreen);
+	shale_tree_set_fullscreen(toplevel->server, toplevel,
+				  event->fullscreen);
 	shale_foreign_toplevel_update(toplevel);
 }
 
 static void foreign_request_maximize(struct wl_listener *listener, void *data) {
 	(void)data;
 	struct shale_toplevel *toplevel =
-		wl_container_of(listener, toplevel, foreign_request_maximize);
+	    wl_container_of(listener, toplevel, foreign_request_maximize);
 	if (toplevel->foreign_handle != NULL) {
 		wlr_foreign_toplevel_handle_v1_set_maximized(
-			toplevel->foreign_handle, false);
+		    toplevel->foreign_handle, false);
 	}
 }
 
 static void foreign_request_minimize(struct wl_listener *listener, void *data) {
 	(void)data;
 	struct shale_toplevel *toplevel =
-		wl_container_of(listener, toplevel, foreign_request_minimize);
+	    wl_container_of(listener, toplevel, foreign_request_minimize);
 	if (toplevel->foreign_handle != NULL) {
 		wlr_foreign_toplevel_handle_v1_set_minimized(
-			toplevel->foreign_handle, false);
+		    toplevel->foreign_handle, false);
 	}
 }
 
 void shale_foreign_toplevel_create(struct shale_toplevel *toplevel) {
 	if (toplevel == NULL || toplevel->foreign_handle != NULL ||
-			toplevel->server->foreign_toplevel_manager == NULL) {
+	    toplevel->server->foreign_toplevel_manager == NULL) {
 		return;
 	}
 	toplevel->foreign_handle = wlr_foreign_toplevel_handle_v1_create(
-		toplevel->server->foreign_toplevel_manager);
+	    toplevel->server->foreign_toplevel_manager);
 	toplevel->foreign_handle->data = toplevel;
 
 	toplevel->foreign_request_activate.notify = foreign_request_activate;
 	wl_signal_add(&toplevel->foreign_handle->events.request_activate,
-		&toplevel->foreign_request_activate);
+		      &toplevel->foreign_request_activate);
 	toplevel->foreign_request_close.notify = foreign_request_close;
 	wl_signal_add(&toplevel->foreign_handle->events.request_close,
-		&toplevel->foreign_request_close);
-	toplevel->foreign_request_fullscreen.notify = foreign_request_fullscreen;
+		      &toplevel->foreign_request_close);
+	toplevel->foreign_request_fullscreen.notify =
+	    foreign_request_fullscreen;
 	wl_signal_add(&toplevel->foreign_handle->events.request_fullscreen,
-		&toplevel->foreign_request_fullscreen);
+		      &toplevel->foreign_request_fullscreen);
 	toplevel->foreign_request_maximize.notify = foreign_request_maximize;
 	wl_signal_add(&toplevel->foreign_handle->events.request_maximize,
-		&toplevel->foreign_request_maximize);
+		      &toplevel->foreign_request_maximize);
 	toplevel->foreign_request_minimize.notify = foreign_request_minimize;
 	wl_signal_add(&toplevel->foreign_handle->events.request_minimize,
-		&toplevel->foreign_request_minimize);
+		      &toplevel->foreign_request_minimize);
 	toplevel->foreign_handle_destroy.notify = foreign_handle_destroy;
 	wl_signal_add(&toplevel->foreign_handle->events.destroy,
-		&toplevel->foreign_handle_destroy);
+		      &toplevel->foreign_handle_destroy);
 
 	shale_foreign_toplevel_update(toplevel);
 }
@@ -956,7 +1019,7 @@ pid_t shale_toplevel_pid(struct shale_toplevel *toplevel) {
 	if (toplevel->xdg_toplevel != NULL) {
 		pid_t pid = 0;
 		struct wl_client *client = wl_resource_get_client(
-			toplevel->xdg_toplevel->base->resource);
+		    toplevel->xdg_toplevel->base->resource);
 		wl_client_get_credentials(client, &pid, NULL, NULL);
 		return pid;
 	}
@@ -991,14 +1054,17 @@ static int close_safety_timeout_cb(void *data) {
 }
 
 static void arm_close_safety_timeout(struct shale_toplevel *toplevel) {
-	struct shale_anim_kind_spec spec = toplevel_resolve_kind(toplevel, SHALE_ANIM_KIND_CLOSE);
+	struct shale_anim_kind_spec spec =
+	    toplevel_resolve_kind(toplevel, SHALE_ANIM_KIND_CLOSE);
 	if (spec.duration_ms == 0) {
 		return;
 	}
-	struct wl_event_loop *loop = wl_display_get_event_loop(toplevel->server->wl_display);
-	toplevel->close_timeout_timer = wl_event_loop_add_timer(loop, close_safety_timeout_cb, toplevel);
+	struct wl_event_loop *loop =
+	    wl_display_get_event_loop(toplevel->server->wl_display);
+	toplevel->close_timeout_timer =
+	    wl_event_loop_add_timer(loop, close_safety_timeout_cb, toplevel);
 	wl_event_source_timer_update(toplevel->close_timeout_timer,
-		(int)(spec.duration_ms * 2));
+				     (int)(spec.duration_ms * 2));
 }
 
 /* Used by scratchpad/workspace hide: fades (and, per the resolved profile,
@@ -1009,13 +1075,15 @@ static void arm_close_safety_timeout(struct shale_toplevel *toplevel) {
  * on_complete to do the actual wlr_scene_node_set_enabled(false)/teardown.
  * If no hide animation is configured, on_complete fires synchronously so
  * callers don't need a separate instant-hide code path. */
-void shale_toplevel_start_hide_animation(struct shale_toplevel *toplevel,
-		void (*on_complete)(struct shale_toplevel *toplevel, void *user_data),
-		void *user_data) {
+void shale_toplevel_start_hide_animation(
+    struct shale_toplevel *toplevel,
+    void (*on_complete)(struct shale_toplevel *toplevel, void *user_data),
+    void *user_data) {
 	if (toplevel == NULL) {
 		return;
 	}
-	struct shale_anim_kind_spec spec = toplevel_resolve_kind(toplevel, SHALE_ANIM_KIND_HIDE);
+	struct shale_anim_kind_spec spec =
+	    toplevel_resolve_kind(toplevel, SHALE_ANIM_KIND_HIDE);
 	uint32_t tracks = spec.tracks;
 	bool have_box;
 	struct wlr_box target = toplevel_current_box(toplevel, &have_box);
@@ -1030,13 +1098,13 @@ void shale_toplevel_start_hide_animation(struct shale_toplevel *toplevel,
 	}
 	struct shale_animation_state *anim = &toplevel->anim;
 	*anim = (struct shale_animation_state){
-		.active = true,
-		.tracks = tracks,
-		.start_ms = now_msec(),
-		.duration_ms = spec.duration_ms,
-		.curve = spec.curve,
-		.on_complete = on_complete,
-		.on_complete_data = user_data,
+	    .active = true,
+	    .tracks = tracks,
+	    .start_ms = now_msec(),
+	    .duration_ms = spec.duration_ms,
+	    .curve = spec.curve,
+	    .on_complete = on_complete,
+	    .on_complete_data = user_data,
 	};
 	if (tracks & SHALE_ANIM_TRACK_OPACITY) {
 		anim->opacity_from = shale_toplevel_effective_opacity(toplevel);
@@ -1049,13 +1117,15 @@ void shale_toplevel_start_hide_animation(struct shale_toplevel *toplevel,
 	animation_schedule(toplevel->server);
 }
 
-static void close_animation_send_close(struct shale_toplevel *toplevel, void *data) {
+static void close_animation_send_close(struct shale_toplevel *toplevel,
+				       void *data) {
 	(void)data;
 	shale_toplevel_send_close_now(toplevel);
 	arm_close_safety_timeout(toplevel);
 }
 
-static void close_animation_send_kill(struct shale_toplevel *toplevel, void *data) {
+static void close_animation_send_kill(struct shale_toplevel *toplevel,
+				      void *data) {
 	(void)data;
 	shale_toplevel_kill_now(toplevel);
 	/* SIGKILL is not ignorable — no client cooperation needed, so no
@@ -1064,7 +1134,8 @@ static void close_animation_send_kill(struct shale_toplevel *toplevel, void *dat
 }
 
 static bool close_animation_enabled(struct shale_toplevel *toplevel) {
-	struct shale_anim_kind_spec spec = toplevel_resolve_kind(toplevel, SHALE_ANIM_KIND_CLOSE);
+	struct shale_anim_kind_spec spec =
+	    toplevel_resolve_kind(toplevel, SHALE_ANIM_KIND_CLOSE);
 	return spec.duration_ms > 0 && spec.tracks != 0;
 }
 
@@ -1092,10 +1163,12 @@ void shale_toplevel_kill(struct shale_toplevel *toplevel) {
 	toplevel_start_close_animation(toplevel, close_animation_send_kill);
 }
 
-static bool rule_bool(struct shale_server *server, struct shale_toplevel *toplevel,
-		const char *key, bool *out) {
+static bool rule_bool(struct shale_server *server,
+		      struct shale_toplevel *toplevel, const char *key,
+		      bool *out) {
 	char value[32];
-	if (!shale_rule_match_option(server, toplevel, key, value, sizeof(value))) {
+	if (!shale_rule_match_option(server, toplevel, key, value,
+				     sizeof(value))) {
 		return false;
 	}
 	if (strcmp(value, "on") == 0 || strcmp(value, "true") == 0) {
@@ -1109,8 +1182,8 @@ static bool rule_bool(struct shale_server *server, struct shale_toplevel *toplev
 	return false;
 }
 
-static void apply_rule_flag(struct shale_toplevel *toplevel,
-		const char *key, unsigned int bit) {
+static void apply_rule_flag(struct shale_toplevel *toplevel, const char *key,
+			    unsigned int bit) {
 	bool value;
 	if (rule_bool(toplevel->server, toplevel, key, &value)) {
 		shale_tree_set_flag(toplevel, bit, value);
@@ -1125,11 +1198,11 @@ static void apply_rule_border(struct shale_toplevel *toplevel) {
 }
 
 static void apply_rule_center(struct shale_toplevel *toplevel,
-		struct shale_desktop *dest) {
+			      struct shale_desktop *dest) {
 	bool value;
 	if (!rule_bool(toplevel->server, toplevel, "center", &value) ||
-			!value || toplevel->node == NULL ||
-			toplevel->node->state != NODE_FLOATING) {
+	    !value || toplevel->node == NULL ||
+	    toplevel->node->state != NODE_FLOATING) {
 		return;
 	}
 
@@ -1148,12 +1221,14 @@ void shale_toplevel_apply_rule_effects(struct shale_toplevel *toplevel) {
 	}
 
 	char value[64];
-	if (shale_rule_match_option(toplevel->server, toplevel,
-			"opacity", value, sizeof(value))) {
+	if (shale_rule_match_option(toplevel->server, toplevel, "opacity",
+				    value, sizeof(value))) {
 		double opacity = 1.0;
 		if (sscanf(value, "%lf", &opacity) == 1) {
-			if (opacity < 0.0) opacity = 0.0;
-			if (opacity > 1.0) opacity = 1.0;
+			if (opacity < 0.0)
+				opacity = 0.0;
+			if (opacity > 1.0)
+				opacity = 1.0;
 			if (n != NULL) {
 				n->opacity = opacity;
 				n->opacity_override = true;
@@ -1163,15 +1238,16 @@ void shale_toplevel_apply_rule_effects(struct shale_toplevel *toplevel) {
 			}
 		}
 	}
-	if (shale_rule_match_option(toplevel->server, toplevel,
-			"corner", value, sizeof(value))) {
+	if (shale_rule_match_option(toplevel->server, toplevel, "corner", value,
+				    sizeof(value))) {
 		int radius = 0;
 		if (sscanf(value, "%d", &radius) == 1) {
 			if (n != NULL) {
 				n->corner_radius = radius < 0 ? 0 : radius;
 				n->corner_radius_override = true;
 			} else {
-				toplevel->corner_radius = radius < 0 ? 0 : radius;
+				toplevel->corner_radius =
+				    radius < 0 ? 0 : radius;
 				toplevel->corner_radius_override = true;
 			}
 		}
@@ -1184,13 +1260,14 @@ void shale_toplevel_apply_rule_effects(struct shale_toplevel *toplevel) {
 			toplevel->blur_override = blur;
 		}
 	}
-	if (shale_rule_match_option(toplevel->server, toplevel,
-			"animation", value, sizeof(value))) {
+	if (shale_rule_match_option(toplevel->server, toplevel, "animation",
+				    value, sizeof(value))) {
 		snprintf(toplevel->animation_profile_override,
-			sizeof(toplevel->animation_profile_override), "%s", value);
+			 sizeof(toplevel->animation_profile_override), "%s",
+			 value);
 	}
 	if (shale_rule_match_option(toplevel->server, toplevel,
-			"animation_curve", value, sizeof(value))) {
+				    "animation_curve", value, sizeof(value))) {
 		struct shale_curve curve;
 		if (shale_curve_parse(value, &curve)) {
 			toplevel->animation_curve_override = curve;
@@ -1211,7 +1288,8 @@ static void shale_node_reset_rule_effects(struct shale_node *n) {
 /* animation.* rule overrides live on shale_toplevel (like blur_override),
  * not on shale_node -- both tiled/floating (n != NULL) and scratchpad
  * (n == NULL) toplevels share one override slot. */
-static void toplevel_reset_animation_rule_overrides(struct shale_toplevel *toplevel) {
+static void
+toplevel_reset_animation_rule_overrides(struct shale_toplevel *toplevel) {
 	toplevel->animation_profile_override[0] = '\0';
 	toplevel->animation_curve_override_set = false;
 }
@@ -1244,9 +1322,12 @@ static void reapply_rule_effects_toplevel(struct shale_toplevel *toplevel) {
 }
 
 void shale_rule_effects_reapply_all(struct shale_server *server) {
-	for (struct shale_monitor *m = server->mon_head; m != NULL; m = m->next) {
-		for (struct shale_desktop *d = m->desk_head; d != NULL; d = d->next) {
-			shale_tree_for_each_leaf(d->root, reapply_rule_effects_leaf, NULL);
+	for (struct shale_monitor *m = server->mon_head; m != NULL;
+	     m = m->next) {
+		for (struct shale_desktop *d = m->desk_head; d != NULL;
+		     d = d->next) {
+			shale_tree_for_each_leaf(
+			    d->root, reapply_rule_effects_leaf, NULL);
 		}
 	}
 	struct shale_floating_entry *entry;
@@ -1259,20 +1340,25 @@ void shale_rule_effects_reapply_all(struct shale_server *server) {
 	}
 }
 
-static struct shale_desktop *rule_desktop(struct shale_server *server, const char *value) {
+static struct shale_desktop *rule_desktop(struct shale_server *server,
+					  const char *value) {
 	struct shale_monitor *m = shale_focused_monitor(server);
 	if (strcmp(value, "focused") == 0 || strcmp(value, "last") == 0 ||
-			strcmp(value, "newest") == 0) {
+	    strcmp(value, "newest") == 0) {
 		return shale_focused_desktop(server);
 	}
 	if (strcmp(value, "next") == 0) {
-		return m->desk != NULL && m->desk->next != NULL ? m->desk->next : m->desk_head;
+		return m->desk != NULL && m->desk->next != NULL ? m->desk->next
+								: m->desk_head;
 	}
 	if (strcmp(value, "prev") == 0) {
-		return m->desk != NULL && m->desk->prev != NULL ? m->desk->prev : m->desk_tail;
+		return m->desk != NULL && m->desk->prev != NULL ? m->desk->prev
+								: m->desk_tail;
 	}
-	for (struct shale_monitor *mon = server->mon_head; mon != NULL; mon = mon->next) {
-		for (struct shale_desktop *d = mon->desk_head; d != NULL; d = d->next) {
+	for (struct shale_monitor *mon = server->mon_head; mon != NULL;
+	     mon = mon->next) {
+		for (struct shale_desktop *d = mon->desk_head; d != NULL;
+		     d = d->next) {
 			if (strcmp(value, d->name) == 0) {
 				return d;
 			}
@@ -1297,19 +1383,21 @@ static bool toplevel_is_transient(struct shale_toplevel *toplevel) {
 		return toplevel->xdg_toplevel->parent != NULL;
 	}
 	if (toplevel->xwayland_surface != NULL) {
-		struct wlr_xwayland_surface *xsurface = toplevel->xwayland_surface;
+		struct wlr_xwayland_surface *xsurface =
+		    toplevel->xwayland_surface;
 		return xsurface->parent != NULL || xsurface->modal ||
-			wlr_xwayland_surface_has_window_type(xsurface,
-				WLR_XWAYLAND_NET_WM_WINDOW_TYPE_DIALOG) ||
-			wlr_xwayland_surface_has_window_type(xsurface,
-				WLR_XWAYLAND_NET_WM_WINDOW_TYPE_SPLASH) ||
-			wlr_xwayland_surface_has_window_type(xsurface,
-				WLR_XWAYLAND_NET_WM_WINDOW_TYPE_UTILITY);
+		       wlr_xwayland_surface_has_window_type(
+			   xsurface, WLR_XWAYLAND_NET_WM_WINDOW_TYPE_DIALOG) ||
+		       wlr_xwayland_surface_has_window_type(
+			   xsurface, WLR_XWAYLAND_NET_WM_WINDOW_TYPE_SPLASH) ||
+		       wlr_xwayland_surface_has_window_type(
+			   xsurface, WLR_XWAYLAND_NET_WM_WINDOW_TYPE_UTILITY);
 	}
 	return false;
 }
 
-static struct wlr_box center_box_in_desktop(struct wlr_box box, struct shale_desktop *d) {
+static struct wlr_box center_box_in_desktop(struct wlr_box box,
+					    struct shale_desktop *d) {
 	struct wlr_box bounds = shale_desktop_layout_rect(d);
 	if (box.width < 1) {
 		box.width = 1;
@@ -1333,8 +1421,10 @@ static struct wlr_box center_box_in_desktop(struct wlr_box box, struct shale_des
  * wlroots auto-fills base->geometry from the client's committed geometry,
  * falling back to the full surface bounds when the client never sets one,
  * so this is safe to prefer unconditionally for any xdg_toplevel. */
-static bool toplevel_geometry_size(struct shale_toplevel *toplevel, int *w, int *h) {
-	if (toplevel->xdg_toplevel != NULL && toplevel->xdg_toplevel->base != NULL) {
+static bool toplevel_geometry_size(struct shale_toplevel *toplevel, int *w,
+				   int *h) {
+	if (toplevel->xdg_toplevel != NULL &&
+	    toplevel->xdg_toplevel->base != NULL) {
 		struct wlr_box *geo = &toplevel->xdg_toplevel->base->geometry;
 		if (geo->width > 0 && geo->height > 0) {
 			*w = geo->width;
@@ -1346,19 +1436,20 @@ static bool toplevel_geometry_size(struct shale_toplevel *toplevel, int *w, int 
 }
 
 static struct wlr_box transient_floating_box(struct shale_toplevel *toplevel,
-		struct shale_desktop *d) {
+					     struct shale_desktop *d) {
 	struct wlr_surface *surface = shale_toplevel_surface(toplevel);
 	struct wlr_box box = {0};
 	int gw, gh;
 	if (toplevel_geometry_size(toplevel, &gw, &gh)) {
 		box.width = gw;
 		box.height = gh;
-	} else if (surface != NULL && surface->current.width > 0 && surface->current.height > 0) {
+	} else if (surface != NULL && surface->current.width > 0 &&
+		   surface->current.height > 0) {
 		box.width = surface->current.width;
 		box.height = surface->current.height;
 	} else if (toplevel->xwayland_surface != NULL &&
-			toplevel->xwayland_surface->width > 0 &&
-			toplevel->xwayland_surface->height > 0) {
+		   toplevel->xwayland_surface->width > 0 &&
+		   toplevel->xwayland_surface->height > 0) {
 		box.width = toplevel->xwayland_surface->width;
 		box.height = toplevel->xwayland_surface->height;
 	} else {
@@ -1366,7 +1457,8 @@ static struct wlr_box transient_floating_box(struct shale_toplevel *toplevel,
 		box.width = bounds.width / 3;
 		box.height = bounds.height / 3;
 	}
-	int bw = shale_config_get_int_for_desktop(toplevel->server, d, "border_width", 2);
+	int bw = shale_config_get_int_for_desktop(toplevel->server, d,
+						  "border_width", 2);
 	if (bw > 0) {
 		box.width += bw * 2;
 		box.height += bw * 2;
@@ -1374,18 +1466,24 @@ static struct wlr_box transient_floating_box(struct shale_toplevel *toplevel,
 	return center_box_in_desktop(box, d);
 }
 
-static struct shale_monitor *rule_monitor(struct shale_server *server, const char *value) {
+static struct shale_monitor *rule_monitor(struct shale_server *server,
+					  const char *value) {
 	if (strcmp(value, "focused") == 0 || strcmp(value, "last") == 0 ||
-			strcmp(value, "newest") == 0) {
+	    strcmp(value, "newest") == 0) {
 		return shale_focused_monitor(server);
 	}
 	if (strcmp(value, "next") == 0) {
-		return server->mon != NULL && server->mon->next != NULL ? server->mon->next : server->mon_head;
+		return server->mon != NULL && server->mon->next != NULL
+			   ? server->mon->next
+			   : server->mon_head;
 	}
 	if (strcmp(value, "prev") == 0) {
-		return server->mon != NULL && server->mon->prev != NULL ? server->mon->prev : server->mon_tail;
+		return server->mon != NULL && server->mon->prev != NULL
+			   ? server->mon->prev
+			   : server->mon_tail;
 	}
-	for (struct shale_monitor *m = server->mon_head; m != NULL; m = m->next) {
+	for (struct shale_monitor *m = server->mon_head; m != NULL;
+	     m = m->next) {
 		if (strcmp(value, m->name) == 0) {
 			return m;
 		}
@@ -1399,25 +1497,29 @@ void shale_toplevel_map(struct shale_toplevel *toplevel) {
 		return;
 	}
 
-	struct shale_desktop *mapped_from = shale_focused_desktop(toplevel->server);
+	struct shale_desktop *mapped_from =
+	    shale_focused_desktop(toplevel->server);
 	struct shale_desktop *dest = mapped_from;
-	bool floating = shale_rule_match_state(toplevel->server, toplevel, "floating");
+	bool floating =
+	    shale_rule_match_state(toplevel->server, toplevel, "floating");
 	bool transient = toplevel_is_transient(toplevel);
 	bool allow_focus = true;
 	bool follow = false;
 	rule_bool(toplevel->server, toplevel, "follow", &follow);
 	char monitor[128];
-	if (shale_rule_match_option(toplevel->server, toplevel,
-			"monitor", monitor, sizeof(monitor))) {
-		struct shale_monitor *dest_m = rule_monitor(toplevel->server, monitor);
+	if (shale_rule_match_option(toplevel->server, toplevel, "monitor",
+				    monitor, sizeof(monitor))) {
+		struct shale_monitor *dest_m =
+		    rule_monitor(toplevel->server, monitor);
 		if (dest_m != NULL && dest_m->desk != NULL) {
 			dest = dest_m->desk;
 		}
 	}
 	char desktop[128];
-	if (shale_rule_match_option(toplevel->server, toplevel,
-			"desktop", desktop, sizeof(desktop))) {
-		struct shale_desktop *rule_dest = rule_desktop(toplevel->server, desktop);
+	if (shale_rule_match_option(toplevel->server, toplevel, "desktop",
+				    desktop, sizeof(desktop))) {
+		struct shale_desktop *rule_dest =
+		    rule_desktop(toplevel->server, desktop);
 		if (rule_dest != NULL) {
 			dest = rule_dest;
 		}
@@ -1427,26 +1529,29 @@ void shale_toplevel_map(struct shale_toplevel *toplevel) {
 	}
 	if (transient) {
 		struct wlr_box box = transient_floating_box(toplevel, dest);
-		if (shale_tree_add_floating_toplevel_on_desktop(toplevel->server,
-				toplevel, dest, box, false)) {
+		if (shale_tree_add_floating_toplevel_on_desktop(
+			toplevel->server, toplevel, dest, box, false)) {
 			toplevel->node->skip_open_animation = true;
 		} else {
-			shale_tree_insert_toplevel_on_desktop(toplevel->server, toplevel, dest);
+			shale_tree_insert_toplevel_on_desktop(toplevel->server,
+							      toplevel, dest);
 		}
 	} else {
-		shale_tree_insert_toplevel_on_desktop(toplevel->server, toplevel, dest);
+		shale_tree_insert_toplevel_on_desktop(toplevel->server,
+						      toplevel, dest);
 	}
 	bool visible = dest->monitor != NULL && dest->monitor->desk == dest;
 	wlr_scene_node_set_enabled(&toplevel->scene_tree->node, visible);
 	if (floating && !transient) {
 		shale_tree_float_toplevel(toplevel->server, toplevel);
 		apply_rule_center(toplevel, dest);
-	} else if (shale_rule_match_state(toplevel->server, toplevel, "fullscreen")) {
+	} else if (shale_rule_match_state(toplevel->server, toplevel,
+					  "fullscreen")) {
 		shale_tree_set_fullscreen(toplevel->server, toplevel, true);
 	}
 	char layer[32];
-	if (shale_rule_match_option(toplevel->server, toplevel,
-			"layer", layer, sizeof(layer))) {
+	if (shale_rule_match_option(toplevel->server, toplevel, "layer", layer,
+				    sizeof(layer))) {
 		if (strcmp(layer, "below") == 0) {
 			shale_tree_set_layer(toplevel, LAYER_BELOW);
 		} else if (strcmp(layer, "above") == 0) {
@@ -1468,18 +1573,22 @@ void shale_toplevel_map(struct shale_toplevel *toplevel) {
 		toplevel_start_open_animation(toplevel);
 	}
 	shale_effects_apply_toplevel(toplevel);
-	struct shale_desktop *owner = shale_node_owning_desktop(toplevel->server, toplevel->node);
+	struct shale_desktop *owner =
+	    shale_node_owning_desktop(toplevel->server, toplevel->node);
 	if (!allow_focus && follow && owner != NULL) {
 		shale_desktop_focus(toplevel->server, owner);
 		allow_focus = true;
 	}
-	if (allow_focus && (owner == NULL || owner->monitor == NULL || owner->monitor->desk == owner)) {
-		shale_focus_toplevel(toplevel, shale_toplevel_surface(toplevel));
+	if (allow_focus && (owner == NULL || owner->monitor == NULL ||
+			    owner->monitor->desk == owner)) {
+		shale_focus_toplevel(toplevel,
+				     shale_toplevel_surface(toplevel));
 	}
 }
 
 static void toplevel_map(struct wl_listener *listener, void *data) {
-	struct shale_toplevel *toplevel = wl_container_of(listener, toplevel, map);
+	struct shale_toplevel *toplevel =
+	    wl_container_of(listener, toplevel, map);
 	(void)data;
 	shale_toplevel_map(toplevel);
 }
@@ -1518,7 +1627,8 @@ static void unmanage_toplevel(struct shale_toplevel *toplevel) {
 
 static void xdg_toplevel_unmap(struct wl_listener *listener, void *data) {
 	(void)data;
-	struct shale_toplevel *toplevel = wl_container_of(listener, toplevel, unmap);
+	struct shale_toplevel *toplevel =
+	    wl_container_of(listener, toplevel, unmap);
 	unmanage_toplevel(toplevel);
 }
 
@@ -1546,19 +1656,21 @@ static void xdg_toplevel_unmap(struct wl_listener *listener, void *data) {
  * drift, only an actual later change from that baseline does.
  * Recenter-and-resize around the box's current center so this doesn't
  * jump position, just grows/shrinks into place. */
-static void resync_floating_box_to_surface_size(struct shale_toplevel *toplevel) {
+static void
+resync_floating_box_to_surface_size(struct shale_toplevel *toplevel) {
 	struct shale_node *n = toplevel->node;
 	int cur_w, cur_h;
 	if (!toplevel_geometry_size(toplevel, &cur_w, &cur_h)) {
 		struct wlr_surface *surface = shale_toplevel_surface(toplevel);
-		if (surface == NULL || surface->current.width <= 0 || surface->current.height <= 0) {
+		if (surface == NULL || surface->current.width <= 0 ||
+		    surface->current.height <= 0) {
 			return;
 		}
 		cur_w = surface->current.width;
 		cur_h = surface->current.height;
 	}
 	bool changed = cur_w != toplevel->last_synced_content_w ||
-		cur_h != toplevel->last_synced_content_h;
+		       cur_h != toplevel->last_synced_content_h;
 	toplevel->last_synced_content_w = cur_w;
 	toplevel->last_synced_content_h = cur_h;
 	if (!changed) {
@@ -1573,13 +1685,14 @@ static void resync_floating_box_to_surface_size(struct shale_toplevel *toplevel)
 	int cx = n->rectangle.x + n->rectangle.width / 2;
 	int cy = n->rectangle.y + n->rectangle.height / 2;
 	struct wlr_box box = {
-		.x = cx - want_w / 2,
-		.y = cy - want_h / 2,
-		.width = want_w,
-		.height = want_h,
+	    .x = cx - want_w / 2,
+	    .y = cy - want_h / 2,
+	    .width = want_w,
+	    .height = want_h,
 	};
 	shale_toplevel_apply_outer_box(toplevel, box);
-	shale_border_update(toplevel, shale_toplevel_is_focused(toplevel->server, toplevel));
+	shale_border_update(
+	    toplevel, shale_toplevel_is_focused(toplevel->server, toplevel));
 }
 
 /* Requests a content size for a TILED/PSEUDO_TILED node, proactively
@@ -1596,9 +1709,10 @@ static void resync_floating_box_to_surface_size(struct shale_toplevel *toplevel)
  * only serves as a fallback for -- means the client's very first
  * configure for this target is already the perturbed one, cutting the
  * visible undersized-content window down to a single round trip. */
-void shale_toplevel_request_tiled_size(struct shale_toplevel *toplevel, int width, int height) {
+void shale_toplevel_request_tiled_size(struct shale_toplevel *toplevel,
+				       int width, int height) {
 	bool changed = width != toplevel->last_requested_tiled_w ||
-		height != toplevel->last_requested_tiled_h;
+		       height != toplevel->last_requested_tiled_h;
 	toplevel->last_requested_tiled_w = width;
 	toplevel->last_requested_tiled_h = height;
 	toplevel->last_reasserted_tiled_w = width;
@@ -1629,13 +1743,15 @@ void shale_toplevel_request_tiled_size(struct shale_toplevel *toplevel, int widt
  * requested size so a client that permanently can't/won't honor it
  * doesn't get configure-stormed on every subsequent commit. */
 static void reassert_tiled_size_if_undersized(struct shale_toplevel *toplevel) {
-	if (toplevel->last_requested_tiled_w <= 0 || toplevel->last_requested_tiled_h <= 0) {
+	if (toplevel->last_requested_tiled_w <= 0 ||
+	    toplevel->last_requested_tiled_h <= 0) {
 		return;
 	}
 	int cur_w, cur_h;
 	if (!toplevel_geometry_size(toplevel, &cur_w, &cur_h)) {
 		struct wlr_surface *surface = shale_toplevel_surface(toplevel);
-		if (surface == NULL || surface->current.width <= 0 || surface->current.height <= 0) {
+		if (surface == NULL || surface->current.width <= 0 ||
+		    surface->current.height <= 0) {
 			return;
 		}
 		cur_w = surface->current.width;
@@ -1643,43 +1759,52 @@ static void reassert_tiled_size_if_undersized(struct shale_toplevel *toplevel) {
 	}
 	if (toplevel->tiled_wiggle_pending) {
 		toplevel->tiled_wiggle_pending = false;
-		if (cur_w == toplevel->last_requested_tiled_w && cur_h == toplevel->last_requested_tiled_h) {
+		if (cur_w == toplevel->last_requested_tiled_w &&
+		    cur_h == toplevel->last_requested_tiled_h) {
 			return;
 		}
 		shale_toplevel_set_size(toplevel,
-			toplevel->last_requested_tiled_w, toplevel->last_requested_tiled_h);
+					toplevel->last_requested_tiled_w,
+					toplevel->last_requested_tiled_h);
 		return;
 	}
-	if (cur_w == toplevel->last_requested_tiled_w && cur_h == toplevel->last_requested_tiled_h) {
+	if (cur_w == toplevel->last_requested_tiled_w &&
+	    cur_h == toplevel->last_requested_tiled_h) {
 		return;
 	}
-	if (toplevel->last_reasserted_tiled_w == toplevel->last_requested_tiled_w &&
-			toplevel->last_reasserted_tiled_h == toplevel->last_requested_tiled_h) {
+	if (toplevel->last_reasserted_tiled_w ==
+		toplevel->last_requested_tiled_w &&
+	    toplevel->last_reasserted_tiled_h ==
+		toplevel->last_requested_tiled_h) {
 		return;
 	}
 	toplevel->last_reasserted_tiled_w = toplevel->last_requested_tiled_w;
 	toplevel->last_reasserted_tiled_h = toplevel->last_requested_tiled_h;
 	toplevel->tiled_wiggle_pending = true;
-	int wiggle_w = toplevel->last_requested_tiled_w > 1 ?
-		toplevel->last_requested_tiled_w - 1 : toplevel->last_requested_tiled_w + 1;
-	shale_toplevel_set_size(toplevel, wiggle_w, toplevel->last_requested_tiled_h);
+	int wiggle_w = toplevel->last_requested_tiled_w > 1
+			   ? toplevel->last_requested_tiled_w - 1
+			   : toplevel->last_requested_tiled_w + 1;
+	shale_toplevel_set_size(toplevel, wiggle_w,
+				toplevel->last_requested_tiled_h);
 }
 
 static void xdg_toplevel_commit(struct wl_listener *listener, void *data) {
 	(void)data;
-	struct shale_toplevel *toplevel = wl_container_of(listener, toplevel, commit);
+	struct shale_toplevel *toplevel =
+	    wl_container_of(listener, toplevel, commit);
 
 	if (toplevel->xdg_toplevel->base->initial_commit) {
 		wlr_xdg_toplevel_set_size(toplevel->xdg_toplevel, 0, 0);
 		if (toplevel->xdg_decoration != NULL) {
-			wlr_xdg_toplevel_decoration_v1_set_mode(toplevel->xdg_decoration,
-				WLR_XDG_TOPLEVEL_DECORATION_V1_MODE_SERVER_SIDE);
+			wlr_xdg_toplevel_decoration_v1_set_mode(
+			    toplevel->xdg_decoration,
+			    WLR_XDG_TOPLEVEL_DECORATION_V1_MODE_SERVER_SIDE);
 		}
 	} else if (toplevel->node != NULL) {
 		if (toplevel->node->state == NODE_FLOATING) {
 			resync_floating_box_to_surface_size(toplevel);
 		} else if (toplevel->node->state == NODE_TILED ||
-				toplevel->node->state == NODE_PSEUDO_TILED) {
+			   toplevel->node->state == NODE_PSEUDO_TILED) {
 			reassert_tiled_size_if_undersized(toplevel);
 		}
 		shale_effects_apply_toplevel(toplevel);
@@ -1688,19 +1813,22 @@ static void xdg_toplevel_commit(struct wl_listener *listener, void *data) {
 
 static void xdg_toplevel_set_title(struct wl_listener *listener, void *data) {
 	(void)data;
-	struct shale_toplevel *toplevel = wl_container_of(listener, toplevel, set_title);
+	struct shale_toplevel *toplevel =
+	    wl_container_of(listener, toplevel, set_title);
 	shale_foreign_toplevel_update(toplevel);
 }
 
 static void xdg_toplevel_set_app_id(struct wl_listener *listener, void *data) {
 	(void)data;
-	struct shale_toplevel *toplevel = wl_container_of(listener, toplevel, set_app_id);
+	struct shale_toplevel *toplevel =
+	    wl_container_of(listener, toplevel, set_app_id);
 	shale_foreign_toplevel_update(toplevel);
 }
 
 static void xdg_toplevel_destroy(struct wl_listener *listener, void *data) {
 	(void)data;
-	struct shale_toplevel *toplevel = wl_container_of(listener, toplevel, destroy);
+	struct shale_toplevel *toplevel =
+	    wl_container_of(listener, toplevel, destroy);
 	unmanage_toplevel(toplevel);
 
 	for (int i = 0; i < 4; i++) {
@@ -1708,7 +1836,8 @@ static void xdg_toplevel_destroy(struct wl_listener *listener, void *data) {
 			wlr_scene_node_destroy(&toplevel->border[i]->node);
 		}
 		if (toplevel->border_corner[i] != NULL) {
-			wlr_scene_node_destroy(&toplevel->border_corner[i]->node);
+			wlr_scene_node_destroy(
+			    &toplevel->border_corner[i]->node);
 		}
 	}
 	if (toplevel->blur != NULL) {
@@ -1735,43 +1864,50 @@ static void xdg_toplevel_destroy(struct wl_listener *listener, void *data) {
  * client-initiated: interactive move/resize requests from clients are
  * ignored so the tree/floating-list keeps owning geometry.
  */
-static void xdg_toplevel_request_move(struct wl_listener *listener, void *data) {
+static void xdg_toplevel_request_move(struct wl_listener *listener,
+				      void *data) {
 	(void)listener;
 	(void)data;
 }
 
-static void xdg_toplevel_request_resize(struct wl_listener *listener, void *data) {
+static void xdg_toplevel_request_resize(struct wl_listener *listener,
+					void *data) {
 	(void)listener;
 	(void)data;
 }
 
-static void xdg_toplevel_request_maximize(struct wl_listener *listener, void *data) {
+static void xdg_toplevel_request_maximize(struct wl_listener *listener,
+					  void *data) {
 	(void)data;
 	struct shale_toplevel *toplevel =
-		wl_container_of(listener, toplevel, request_maximize);
+	    wl_container_of(listener, toplevel, request_maximize);
 	if (toplevel->xdg_toplevel->base->initialized) {
-		wlr_xdg_surface_schedule_configure(toplevel->xdg_toplevel->base);
+		wlr_xdg_surface_schedule_configure(
+		    toplevel->xdg_toplevel->base);
 	}
 }
 
-static void xdg_toplevel_request_fullscreen(struct wl_listener *listener, void *data) {
+static void xdg_toplevel_request_fullscreen(struct wl_listener *listener,
+					    void *data) {
 	(void)data;
 	struct shale_toplevel *toplevel =
-		wl_container_of(listener, toplevel, request_fullscreen);
+	    wl_container_of(listener, toplevel, request_fullscreen);
 	if (toplevel->xdg_toplevel->base->initialized) {
-		wlr_xdg_surface_schedule_configure(toplevel->xdg_toplevel->base);
+		wlr_xdg_surface_schedule_configure(
+		    toplevel->xdg_toplevel->base);
 	}
 }
 
 static void server_new_xdg_toplevel(struct wl_listener *listener, void *data) {
-	struct shale_server *server = wl_container_of(listener, server, new_xdg_toplevel);
+	struct shale_server *server =
+	    wl_container_of(listener, server, new_xdg_toplevel);
 	struct wlr_xdg_toplevel *xdg_toplevel = data;
 
 	struct shale_toplevel *toplevel = shale_xcalloc(1, sizeof(*toplevel));
 	toplevel->server = server;
 	toplevel->xdg_toplevel = xdg_toplevel;
-	toplevel->scene_tree =
-		wlr_scene_xdg_surface_create(&toplevel->server->scene->tree, xdg_toplevel->base);
+	toplevel->scene_tree = wlr_scene_xdg_surface_create(
+	    &toplevel->server->scene->tree, xdg_toplevel->base);
 	toplevel->scene_tree->node.data = toplevel;
 	xdg_toplevel->base->data = toplevel->scene_tree;
 	wl_list_init(&toplevel->corner_masks);
@@ -1780,9 +1916,11 @@ static void server_new_xdg_toplevel(struct wl_listener *listener, void *data) {
 	toplevel->map.notify = toplevel_map;
 	wl_signal_add(&xdg_toplevel->base->surface->events.map, &toplevel->map);
 	toplevel->unmap.notify = xdg_toplevel_unmap;
-	wl_signal_add(&xdg_toplevel->base->surface->events.unmap, &toplevel->unmap);
+	wl_signal_add(&xdg_toplevel->base->surface->events.unmap,
+		      &toplevel->unmap);
 	toplevel->commit.notify = xdg_toplevel_commit;
-	wl_signal_add(&xdg_toplevel->base->surface->events.commit, &toplevel->commit);
+	wl_signal_add(&xdg_toplevel->base->surface->events.commit,
+		      &toplevel->commit);
 
 	toplevel->destroy.notify = xdg_toplevel_destroy;
 	wl_signal_add(&xdg_toplevel->events.destroy, &toplevel->destroy);
@@ -1792,13 +1930,17 @@ static void server_new_xdg_toplevel(struct wl_listener *listener, void *data) {
 	wl_signal_add(&xdg_toplevel->events.set_app_id, &toplevel->set_app_id);
 
 	toplevel->request_move.notify = xdg_toplevel_request_move;
-	wl_signal_add(&xdg_toplevel->events.request_move, &toplevel->request_move);
+	wl_signal_add(&xdg_toplevel->events.request_move,
+		      &toplevel->request_move);
 	toplevel->request_resize.notify = xdg_toplevel_request_resize;
-	wl_signal_add(&xdg_toplevel->events.request_resize, &toplevel->request_resize);
+	wl_signal_add(&xdg_toplevel->events.request_resize,
+		      &toplevel->request_resize);
 	toplevel->request_maximize.notify = xdg_toplevel_request_maximize;
-	wl_signal_add(&xdg_toplevel->events.request_maximize, &toplevel->request_maximize);
+	wl_signal_add(&xdg_toplevel->events.request_maximize,
+		      &toplevel->request_maximize);
 	toplevel->request_fullscreen.notify = xdg_toplevel_request_fullscreen;
-	wl_signal_add(&xdg_toplevel->events.request_fullscreen, &toplevel->request_fullscreen);
+	wl_signal_add(&xdg_toplevel->events.request_fullscreen,
+		      &toplevel->request_fullscreen);
 }
 
 static void xdg_popup_commit(struct wl_listener *listener, void *data) {
@@ -1827,16 +1969,20 @@ static void server_new_xdg_popup(struct wl_listener *listener, void *data) {
 	struct shale_popup *popup = shale_xcalloc(1, sizeof(*popup));
 	popup->xdg_popup = xdg_popup;
 
-	struct wlr_xdg_surface *parent = wlr_xdg_surface_try_from_wlr_surface(xdg_popup->parent);
-	struct wlr_scene_tree *parent_tree = parent != NULL ? parent->data : NULL;
+	struct wlr_xdg_surface *parent =
+	    wlr_xdg_surface_try_from_wlr_surface(xdg_popup->parent);
+	struct wlr_scene_tree *parent_tree =
+	    parent != NULL ? parent->data : NULL;
 	if (parent_tree == NULL) {
 		struct wlr_layer_surface_v1 *layer_surface =
-			wlr_layer_surface_v1_try_from_wlr_surface(xdg_popup->parent);
-		parent_tree = layer_surface != NULL ? layer_surface->surface->data : NULL;
+		    wlr_layer_surface_v1_try_from_wlr_surface(
+			xdg_popup->parent);
+		parent_tree =
+		    layer_surface != NULL ? layer_surface->surface->data : NULL;
 	}
 	if (parent_tree != NULL && xdg_popup->base->data == NULL) {
-		xdg_popup->base->data = wlr_scene_xdg_surface_create(parent_tree,
-			xdg_popup->base);
+		xdg_popup->base->data =
+		    wlr_scene_xdg_surface_create(parent_tree, xdg_popup->base);
 	}
 
 	popup->commit.notify = xdg_popup_commit;
@@ -1859,7 +2005,8 @@ struct shale_decoration {
 
 static void decoration_request_mode(struct wl_listener *listener, void *data) {
 	(void)data;
-	struct shale_decoration *decoration = wl_container_of(listener, decoration, request_mode);
+	struct shale_decoration *decoration =
+	    wl_container_of(listener, decoration, request_mode);
 	/*
 	 * Calling set_mode before the xdg_surface's initial commit schedules a
 	 * configure on an uninitialized surface. If that's the case here,
@@ -1867,14 +2014,16 @@ static void decoration_request_mode(struct wl_listener *listener, void *data) {
 	 * once the surface is ready (matches sway's xdg_decoration.c).
 	 */
 	if (decoration->deco->toplevel->base->initialized) {
-		wlr_xdg_toplevel_decoration_v1_set_mode(decoration->deco,
-			WLR_XDG_TOPLEVEL_DECORATION_V1_MODE_SERVER_SIDE);
+		wlr_xdg_toplevel_decoration_v1_set_mode(
+		    decoration->deco,
+		    WLR_XDG_TOPLEVEL_DECORATION_V1_MODE_SERVER_SIDE);
 	}
 }
 
 static void decoration_destroy(struct wl_listener *listener, void *data) {
 	(void)data;
-	struct shale_decoration *decoration = wl_container_of(listener, decoration, destroy);
+	struct shale_decoration *decoration =
+	    wl_container_of(listener, decoration, destroy);
 	if (decoration->toplevel != NULL) {
 		decoration->toplevel->xdg_decoration = NULL;
 	}
@@ -1883,13 +2032,15 @@ static void decoration_destroy(struct wl_listener *listener, void *data) {
 	free(decoration);
 }
 
-static void server_new_toplevel_decoration(struct wl_listener *listener, void *data) {
+static void server_new_toplevel_decoration(struct wl_listener *listener,
+					   void *data) {
 	(void)listener;
 	struct wlr_xdg_toplevel_decoration_v1 *deco = data;
 	struct wlr_scene_tree *tree = deco->toplevel->base->data;
 	struct shale_toplevel *toplevel = tree->node.data;
 
-	struct shale_decoration *decoration = shale_xcalloc(1, sizeof(*decoration));
+	struct shale_decoration *decoration =
+	    shale_xcalloc(1, sizeof(*decoration));
 	decoration->deco = deco;
 	decoration->toplevel = toplevel;
 	toplevel->xdg_decoration = deco;
@@ -1900,13 +2051,14 @@ static void server_new_toplevel_decoration(struct wl_listener *listener, void *d
 	wl_signal_add(&deco->events.destroy, &decoration->destroy);
 }
 
-static void xdg_activation_request_activate(struct wl_listener *listener, void *data) {
+static void xdg_activation_request_activate(struct wl_listener *listener,
+					    void *data) {
 	struct shale_server *server =
-		wl_container_of(listener, server, xdg_activation_request_activate);
+	    wl_container_of(listener, server, xdg_activation_request_activate);
 	struct wlr_xdg_activation_v1_request_activate_event *event = data;
 
 	struct wlr_xdg_toplevel *xdg_toplevel =
-		wlr_xdg_toplevel_try_from_wlr_surface(event->surface);
+	    wlr_xdg_toplevel_try_from_wlr_surface(event->surface);
 	if (xdg_toplevel == NULL || xdg_toplevel->base->data == NULL) {
 		return;
 	}
@@ -1920,19 +2072,25 @@ static void xdg_activation_request_activate(struct wl_listener *listener, void *
 void shale_surface_init(struct shale_server *server) {
 	server->xdg_shell = wlr_xdg_shell_create(server->wl_display, 3);
 	server->new_xdg_toplevel.notify = server_new_xdg_toplevel;
-	wl_signal_add(&server->xdg_shell->events.new_toplevel, &server->new_xdg_toplevel);
+	wl_signal_add(&server->xdg_shell->events.new_toplevel,
+		      &server->new_xdg_toplevel);
 	server->new_xdg_popup.notify = server_new_xdg_popup;
-	wl_signal_add(&server->xdg_shell->events.new_popup, &server->new_xdg_popup);
+	wl_signal_add(&server->xdg_shell->events.new_popup,
+		      &server->new_xdg_popup);
 
-	server->xdg_decoration_manager = wlr_xdg_decoration_manager_v1_create(server->wl_display);
+	server->xdg_decoration_manager =
+	    wlr_xdg_decoration_manager_v1_create(server->wl_display);
 	server->new_toplevel_decoration.notify = server_new_toplevel_decoration;
-	wl_signal_add(&server->xdg_decoration_manager->events.new_toplevel_decoration,
-		&server->new_toplevel_decoration);
+	wl_signal_add(
+	    &server->xdg_decoration_manager->events.new_toplevel_decoration,
+	    &server->new_toplevel_decoration);
 
-	server->xdg_activation = wlr_xdg_activation_v1_create(server->wl_display);
-	server->xdg_activation_request_activate.notify = xdg_activation_request_activate;
+	server->xdg_activation =
+	    wlr_xdg_activation_v1_create(server->wl_display);
+	server->xdg_activation_request_activate.notify =
+	    xdg_activation_request_activate;
 	wl_signal_add(&server->xdg_activation->events.request_activate,
-		&server->xdg_activation_request_activate);
+		      &server->xdg_activation_request_activate);
 }
 
 /* xdg_shell/xdg_decoration_manager/xdg_activation are wlroots globals torn

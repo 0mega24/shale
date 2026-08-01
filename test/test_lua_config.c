@@ -8,12 +8,14 @@
 
 static int failures = 0;
 
-#define CHECK(cond) do { \
-	if (!(cond)) { \
-		fprintf(stderr, "FAIL %s:%d: %s\n", __FILE__, __LINE__, #cond); \
-		failures++; \
-	} \
-} while (0)
+#define CHECK(cond)                                                            \
+	do {                                                                   \
+		if (!(cond)) {                                                 \
+			fprintf(stderr, "FAIL %s:%d: %s\n", __FILE__,          \
+				__LINE__, #cond);                              \
+			failures++;                                            \
+		}                                                              \
+	} while (0)
 
 static char tmpdir[256];
 
@@ -75,9 +77,7 @@ static void teardown_server(struct shale_server *server) {
 static int rule_count(struct shale_server *server) {
 	int n = 0;
 	struct shale_rule *r;
-	wl_list_for_each(r, &server->rules.rules, link) {
-		n++;
-	}
+	wl_list_for_each(r, &server->rules.rules, link) { n++; }
 	return n;
 }
 
@@ -86,11 +86,10 @@ static void test_bind_rule_config_staged_and_applied(void) {
 	setup_server(&server);
 
 	write_init_lua(
-		"bind(\"super+Return\", \"true\")\n"
-		"rule(\"Alacritty\", {state=\"floating\", opacity=\"0.9\"})\n"
-		"config(\"border_width\", \"9\")\n"
-		"config{window_gap = 12, split_ratio = 0.4}\n"
-	);
+	    "bind(\"super+Return\", \"true\")\n"
+	    "rule(\"Alacritty\", {state=\"floating\", opacity=\"0.9\"})\n"
+	    "config(\"border_width\", \"9\")\n"
+	    "config{window_gap = 12, split_ratio = 0.4}\n");
 
 	CHECK(shale_lua_reload(&server));
 
@@ -99,7 +98,8 @@ static void test_bind_rule_config_staged_and_applied(void) {
 	free(list);
 
 	CHECK(rule_count(&server) == 1);
-	struct shale_rule *r = wl_container_of(server.rules.rules.next, r, link);
+	struct shale_rule *r =
+	    wl_container_of(server.rules.rules.next, r, link);
 	CHECK(strcmp(r->pattern, "Alacritty") == 0);
 	CHECK(strstr(r->options, "state=floating") != NULL);
 	CHECK(strstr(r->options, "opacity=0.9") != NULL);
@@ -118,9 +118,11 @@ static void test_reload_clears_removed_binds_preserves_shalec(void) {
 
 	char err[256];
 	char *argv[4] = {"true", NULL, NULL, NULL};
-	CHECK(shale_bindings_add(&server, "super+z", argv, 1, err, sizeof(err)));
+	CHECK(
+	    shale_bindings_add(&server, "super+z", argv, 1, err, sizeof(err)));
 
-	write_init_lua("bind(\"super+a\", \"true\")\nbind(\"super+b\", \"true\")\n");
+	write_init_lua(
+	    "bind(\"super+a\", \"true\")\nbind(\"super+b\", \"true\")\n");
 	CHECK(shale_lua_reload(&server));
 
 	char *list = shale_bindings_list(&server);
@@ -137,7 +139,8 @@ static void test_reload_clears_removed_binds_preserves_shalec(void) {
 	CHECK(list != NULL);
 	CHECK(strstr(list, "super+z") != NULL); /* shalec-owned bind survives */
 	CHECK(strstr(list, "super+a") != NULL);
-	CHECK(strstr(list, "super+b") == NULL); /* dropped from init.lua, so cleared */
+	CHECK(strstr(list, "super+b") ==
+	      NULL); /* dropped from init.lua, so cleared */
 	free(list);
 
 	teardown_server(&server);
@@ -168,7 +171,8 @@ static void test_runtime_error_rejects_atomically(void) {
 	struct shale_server server;
 	setup_server(&server);
 
-	write_init_lua("bind(\"super+a\", \"true\")\nconfig(\"border_width\", \"3\")\n");
+	write_init_lua(
+	    "bind(\"super+a\", \"true\")\nconfig(\"border_width\", \"3\")\n");
 	CHECK(shale_lua_reload(&server));
 	const char *before = shale_config_get(&server, "border_width");
 	CHECK(strcmp(before, "3") == 0);
@@ -176,11 +180,9 @@ static void test_runtime_error_rejects_atomically(void) {
 	/* second bind stages fine, then a runtime error aborts the whole
 	 * script -- nothing from this candidate should apply, including the
 	 * config() call that ran before the error. */
-	write_init_lua(
-		"config(\"border_width\", \"77\")\n"
-		"bind(\"super+c\", \"true\")\n"
-		"error(\"boom\")\n"
-	);
+	write_init_lua("config(\"border_width\", \"77\")\n"
+		       "bind(\"super+c\", \"true\")\n"
+		       "error(\"boom\")\n");
 	CHECK(!shale_lua_reload(&server));
 
 	CHECK(strcmp(shale_config_get(&server, "border_width"), "3") == 0);
@@ -196,9 +198,8 @@ static void test_config_for_unknown_scope_rejects_whole_reload(void) {
 	setup_server(&server);
 
 	write_init_lua(
-		"bind(\"super+d\", \"true\")\n"
-		"config_for(\"no-such-monitor\", \"border_width\", \"5\")\n"
-	);
+	    "bind(\"super+d\", \"true\")\n"
+	    "config_for(\"no-such-monitor\", \"border_width\", \"5\")\n");
 	CHECK(!shale_lua_reload(&server));
 
 	char *list = shale_bindings_list(&server);
