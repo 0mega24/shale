@@ -207,7 +207,11 @@ static void start_repeat(struct shale_server *server, struct shale_binding *b) {
 static void append_candidate(struct shale_binding ***arr, int *count, int *cap,
 			     struct shale_binding *b) {
 	if (*count >= *cap) {
-		*cap = *cap ? *cap * 2 : 8;
+		if (*cap == 0) {
+			*cap = 8;
+		} else {
+			*cap *= 2;
+		}
 		*arr = shale_xrealloc(*arr, (size_t)*cap * sizeof(**arr));
 	}
 	(*arr)[(*count)++] = b;
@@ -245,10 +249,10 @@ void shale_bindings_init(struct shale_server *server) {
 	    wl_event_loop_add_timer(loop, repeat_timer_cb, server);
 }
 
-/* super+space rather than super+j: Phase 4's default init.lua (config_lua.c)
- * uses the vim-homerow super+h/j/k/l for tiled focus movement, so the
- * compiled-in easymotion default moved off super+j to avoid the two
- * defaults shadowing each other at startup. */
+// super+space rather than super+j: Phase 4's default init.lua (config_lua.c)
+// uses the vim-homerow super+h/j/k/l for tiled focus movement, so the
+// compiled-in easymotion default moved off super+j to avoid the two
+// defaults shadowing each other at startup.
 void shale_bindings_add_defaults(struct shale_server *server) {
 	char err[256];
 	char *easymotion[] = {"shalec", "easymotion"};
@@ -438,11 +442,14 @@ bool shale_bindings_handle_key(struct shale_server *server, uint32_t modifiers,
 	}
 
 	bool was_locked = hkd->lock_depth >= 0;
-	struct shale_binding **base =
-	    was_locked ? hkd->lock_candidates : hkd->candidates;
-	int base_count =
-	    was_locked ? hkd->lock_candidate_count : hkd->candidate_count;
-	int check_depth = was_locked ? hkd->lock_depth : hkd->depth;
+	struct shale_binding **base = hkd->candidates;
+	int base_count = hkd->candidate_count;
+	int check_depth = hkd->depth;
+	if (was_locked) {
+		base = hkd->lock_candidates;
+		base_count = hkd->lock_candidate_count;
+		check_depth = hkd->lock_depth;
+	}
 
 	struct shale_binding **next = NULL;
 	int next_count = 0, next_cap = 0;
@@ -486,9 +493,9 @@ bool shale_bindings_handle_key(struct shale_server *server, uint32_t modifiers,
 		 * chords[check_depth] */
 		if (fire->locked_after[check_depth - 1]) {
 			if (!was_locked) {
-				/* freeze the sibling set, not just the one that
-				 * fired, so brace-expanded terminals keep
-				 * matching */
+				// freeze the sibling set, not just the one that
+				// fired, so brace-expanded terminals keep
+				// matching
 				hkd->lock_candidates = base;
 				hkd->lock_candidate_count = base_count;
 				hkd->lock_depth = check_depth;

@@ -3,11 +3,7 @@
 
 #include "shale.h"
 
-/* Internal indices into the compiled-in `profiles[]` table below, used only
- * to seed the runtime name-keyed store (shale_anim_profile_store_reset()).
- * Nothing outside this file resolves a profile by enum -- every other
- * caller goes through the store by name (see
- * shale_anim_profile_resolve_kind()). */
+/* Internal indices for seeding the runtime name-keyed profile store. */
 enum shale_anim_profile {
 	ANIM_PROFILE_DEFAULT,
 	ANIM_PROFILE_APPEAR,
@@ -34,13 +30,7 @@ enum shale_anim_profile {
 			      .x2 = 0.75,                                      \
 			      .y2 = 0.9})
 
-/*
- * Only `default`'s numbers (400ms open fade, 200ms open scale, 200ms
- * hide/close, 200ms geometry) come directly from the user's picom.conf-
- * derived spec. Every other profile's timing here is a first-draft
- * placeholder pending the user's actual picom.conf values (see the plan's
- * open questions) -- deliberately not treated as final.
- */
+/* Default timing is spec-derived; other profiles are placeholders. */
 static const struct shale_anim_profile_def profiles[] = {
     [ANIM_PROFILE_DEFAULT] =
 	{
@@ -274,14 +264,14 @@ static const struct shale_anim_profile_def profiles[] = {
 	},
 };
 
-/*
- * Runtime named profile store (Phase 4 Stage 4b, docs/roadmap.md): seeded
- * from the six built-ins above, then mutable at runtime through Lua's
- * profile(name, opts) -- see config_lua.c's l_profile. Every profile lookup
- * in the rest of the compositor goes through this store by NAME, never
- * through the enum above, so a Lua-declared override or a wholly new
- * profile name behaves identically to a compiled-in one.
- */
+//
+// Runtime named profile store (Phase 4 Stage 4b, docs/roadmap.md): seeded
+// from the six built-ins above, then mutable at runtime through Lua's
+// profile(name, opts) -- see config_lua.c's l_profile. Every profile lookup
+// in the rest of the compositor goes through this store by NAME, never
+// through the enum above, so a Lua-declared override or a wholly new
+// profile name behaves identically to a compiled-in one.
+//
 struct shale_anim_profile_entry {
 	char name[64];
 	struct shale_anim_profile_def def;
@@ -388,7 +378,10 @@ const char *shale_toplevel_resolved_profile(struct shale_toplevel *toplevel) {
 	struct shale_desktop *d = shale_toplevel_config_desktop(toplevel);
 	const char *name = shale_config_get_for_desktop(toplevel->server, d,
 							"animation.profile");
-	return name != NULL && name[0] != '\0' ? name : "default";
+	if (name != NULL && name[0] != '\0') {
+		return name;
+	}
+	return "default";
 }
 
 struct shale_anim_kind_spec

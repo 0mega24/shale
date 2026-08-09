@@ -9,8 +9,11 @@ static struct shale_monitor *make_monitor(struct shale_server *server,
 					  const char *name) {
 	struct shale_monitor *m = shale_xcalloc(1, sizeof(*m));
 	m->id = ++server->next_monitor_id;
-	snprintf(m->name, sizeof(m->name), "%s",
-		 name != NULL ? name : "Monitor");
+	const char *safe_name = "Monitor";
+	if (name != NULL) {
+		safe_name = name;
+	}
+	snprintf(m->name, sizeof(m->name), "%s", safe_name);
 	m->usable_rectangle = m->rectangle;
 	return m;
 }
@@ -19,8 +22,11 @@ static struct shale_desktop *make_desktop(struct shale_server *server,
 					  const char *name) {
 	struct shale_desktop *d = shale_xcalloc(1, sizeof(*d));
 	d->id = ++server->next_desktop_id;
-	snprintf(d->name, sizeof(d->name), "%s",
-		 name != NULL ? name : "Desktop");
+	const char *safe_name = "Desktop";
+	if (name != NULL) {
+		safe_name = name;
+	}
+	snprintf(d->name, sizeof(d->name), "%s", safe_name);
 	d->layout = DESKTOP_TILED;
 	return d;
 }
@@ -105,12 +111,18 @@ struct shale_monitor *shale_monitor_bind_output(struct shale_server *server,
 }
 
 struct shale_monitor *shale_focused_monitor(struct shale_server *server) {
-	return server->mon != NULL ? server->mon : server->mon_head;
+	if (server->mon != NULL) {
+		return server->mon;
+	}
+	return server->mon_head;
 }
 
 struct shale_desktop *shale_focused_desktop(struct shale_server *server) {
 	struct shale_monitor *m = shale_focused_monitor(server);
-	return m != NULL ? m->desk : NULL;
+	if (m == NULL) {
+		return NULL;
+	}
+	return m->desk;
 }
 
 struct shale_monitor *shale_monitor_at(struct shale_server *server, double lx,
@@ -145,10 +157,11 @@ struct wlr_box shale_desktop_layout_rect(struct shale_desktop *d) {
 	if (d == NULL || d->monitor == NULL) {
 		return (struct wlr_box){0};
 	}
-	return d->monitor->usable_rectangle.width > 0 &&
-		       d->monitor->usable_rectangle.height > 0
-		   ? d->monitor->usable_rectangle
-		   : d->monitor->rectangle;
+	if (d->monitor->usable_rectangle.width > 0 &&
+	    d->monitor->usable_rectangle.height > 0) {
+		return d->monitor->usable_rectangle;
+	}
+	return d->monitor->rectangle;
 }
 
 struct shale_desktop *shale_monitor_add_desktop(struct shale_server *server,
@@ -172,13 +185,19 @@ static bool remove_empty_desktop(struct shale_monitor *m,
 				 struct shale_desktop *d, char *err,
 				 size_t errlen) {
 	if (d->root != NULL) {
+		const char *name = "0";
+		if (d->name[0] != '\0') {
+			name = d->name;
+		}
 		snprintf(err, errlen,
-			 "desktop '%s' is not empty, cannot remove",
-			 d->name[0] != '\0' ? d->name : "0");
+			 "desktop '%s' is not empty, cannot remove", name);
 		return false;
 	}
 	if (d == m->desk) {
-		m->desk = d->prev != NULL ? d->prev : d->next;
+		m->desk = d->next;
+		if (d->prev != NULL) {
+			m->desk = d->prev;
+		}
 	}
 	if (d->prev != NULL) {
 		d->prev->next = d->next;
@@ -277,8 +296,14 @@ bool shale_monitor_reorder_desktops(struct shale_monitor *m,
 	m->desk_head = ordered[0];
 	m->desk_tail = ordered[count - 1];
 	for (int i = 0; i < count; i++) {
-		ordered[i]->prev = i > 0 ? ordered[i - 1] : NULL;
-		ordered[i]->next = i + 1 < count ? ordered[i + 1] : NULL;
+		ordered[i]->prev = NULL;
+		if (i > 0) {
+			ordered[i]->prev = ordered[i - 1];
+		}
+		ordered[i]->next = NULL;
+		if (i + 1 < count) {
+			ordered[i]->next = ordered[i + 1];
+		}
 	}
 	free(ordered);
 	return true;
@@ -376,7 +401,10 @@ static void unlink_desktop(struct shale_monitor *m, struct shale_desktop *d) {
 		m->desk_tail = d->prev;
 	}
 	if (m->desk == d) {
-		m->desk = d->prev != NULL ? d->prev : d->next;
+		m->desk = d->next;
+		if (d->prev != NULL) {
+			m->desk = d->prev;
+		}
 	}
 	d->prev = NULL;
 	d->next = NULL;
@@ -554,7 +582,10 @@ bool shale_desktop_move_to_monitor(struct shale_server *server,
 
 	bool was_focused_monitor = server->mon == src;
 	bool was_active = src->desk == d;
-	struct shale_desktop *fallback = d->prev != NULL ? d->prev : d->next;
+	struct shale_desktop *fallback = d->next;
+	if (d->prev != NULL) {
+		fallback = d->prev;
+	}
 
 	if (d->prev != NULL) {
 		d->prev->next = d->next;
@@ -648,10 +679,22 @@ bool shale_desktop_swap(struct shale_server *server, struct shale_desktop *a,
 	if (bn != NULL && bn != a)
 		bn->prev = a;
 
-	a->prev = bp == a ? b : bp;
-	a->next = bn == a ? b : bn;
-	b->prev = ap == b ? a : ap;
-	b->next = an == b ? a : an;
+	a->prev = bp;
+	if (bp == a) {
+		a->prev = b;
+	}
+	a->next = bn;
+	if (bn == a) {
+		a->next = b;
+	}
+	b->prev = ap;
+	if (ap == b) {
+		b->prev = a;
+	}
+	b->next = an;
+	if (an == b) {
+		b->next = a;
+	}
 
 	a->monitor = mb;
 	b->monitor = ma;
@@ -672,9 +715,12 @@ bool shale_desktop_remove(struct shale_server *server, struct shale_desktop *d,
 	}
 	struct shale_monitor *m = d->monitor;
 	if (d->root != NULL) {
+		const char *name = "0";
+		if (d->name[0] != '\0') {
+			name = d->name;
+		}
 		snprintf(err, errlen,
-			 "desktop '%s' is not empty, cannot remove",
-			 d->name[0] != '\0' ? d->name : "0");
+			 "desktop '%s' is not empty, cannot remove", name);
 		return false;
 	}
 	if (d->prev == NULL && d->next == NULL) {
@@ -682,7 +728,10 @@ bool shale_desktop_remove(struct shale_server *server, struct shale_desktop *d,
 		return false;
 	}
 	if (m->desk == d) {
-		m->desk = d->prev != NULL ? d->prev : d->next;
+		m->desk = d->next;
+		if (d->prev != NULL) {
+			m->desk = d->prev;
+		}
 	}
 	if (d->prev != NULL) {
 		d->prev->next = d->next;
@@ -700,27 +749,36 @@ bool shale_desktop_remove(struct shale_server *server, struct shale_desktop *d,
 	return true;
 }
 
-/*
- * EDID-derived identity (docs/ipc.md §11), single source of truth so
- * query -M --json, monitor_connect/monitor_disconnect (src/output.c), and
- * the "<MAKE>:<MODEL>:<SERIAL>" selector form (src/ipc/selector.c) can't
- * drift from each other's fallback rules the way the query.c/output.c
- * copies already had before this was factored out.
- */
+/* EDID-derived monitor identity is centralized here; see design notes. */
 const char *shale_monitor_connector(struct shale_monitor *m) {
-	struct wlr_output *o =
-	    m != NULL && m->output != NULL ? m->output->wlr_output : NULL;
-	return o != NULL && o->name != NULL ? o->name : "";
+	struct wlr_output *o = NULL;
+	if (m != NULL && m->output != NULL) {
+		o = m->output->wlr_output;
+	}
+	if (o != NULL && o->name != NULL) {
+		return o->name;
+	}
+	return "";
 }
 
 void shale_monitor_identity_parts(struct shale_monitor *m, const char **make,
 				  const char **model, const char **serial) {
-	struct wlr_output *o =
-	    m != NULL && m->output != NULL ? m->output->wlr_output : NULL;
-	*make = o != NULL && o->make != NULL ? o->make : "unknown";
-	*model = o != NULL && o->model != NULL ? o->model : "unknown";
-	*serial = o != NULL && o->serial != NULL ? o->serial
-						 : shale_monitor_connector(m);
+	struct wlr_output *o = NULL;
+	if (m != NULL && m->output != NULL) {
+		o = m->output->wlr_output;
+	}
+	*make = "unknown";
+	if (o != NULL && o->make != NULL) {
+		*make = o->make;
+	}
+	*model = "unknown";
+	if (o != NULL && o->model != NULL) {
+		*model = o->model;
+	}
+	*serial = shale_monitor_connector(m);
+	if (o != NULL && o->serial != NULL) {
+		*serial = o->serial;
+	}
 }
 
 void shale_monitor_identity_string(struct shale_monitor *m, char *out,
@@ -730,12 +788,7 @@ void shale_monitor_identity_string(struct shale_monitor *m, char *out,
 	snprintf(out, outlen, "%s:%s:%s", make, model, serial);
 }
 
-/* A monitor identity selector is exactly "<MAKE>:<MODEL>:<SERIAL>" (docs/
- * ipc.md §11/§4) -- three non-empty colon-separated segments. Used to tell
- * an identity selector apart from a plain monitor name in monitor_profile.c
- * and config_lua.c's config_for() pending-profile handling, since only
- * identity selectors are allowed to target a monitor that isn't connected
- * yet. */
+/* Identity selectors are three non-empty colon-separated segments. */
 bool shale_string_is_monitor_identity(const char *s) {
 	if (s == NULL) {
 		return false;

@@ -37,12 +37,12 @@ static struct shale_node *make_container(struct shale_node *a,
 	return n;
 }
 
-/*
- * NW(1) | NE(2)
- * SW(3) | SE(4)
- * Selector resolution only reads shale_node fields, so this fixture never
- * needs a live wlroots scene/xdg session (per docs/testing.md Layer 1).
- */
+//
+// NW(1) | NE(2)
+// SW(3) | SE(4)
+// Selector resolution only reads shale_node fields, so this fixture never
+// needs a live wlroots scene/xdg session (per docs/testing.md Layer 1).
+//
 static void build_grid(struct shale_server *server) {
 	struct shale_node *nw = make_leaf(1, 0, 0, 100, 100);
 	struct shale_node *ne = make_leaf(2, 100, 0, 100, 100);

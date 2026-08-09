@@ -226,11 +226,17 @@ cleanup() {
 trap cleanup EXIT INT TERM
 
 set +e
+# No display manager/systemd-user on this runit box, so nothing else ever
+# starts a D-Bus session bus for a bare-TTY launch -- without one,
+# xdg-desktop-portal-wlr (autostart.lua) fails immediately with "failed to
+# connect to user bus" and OBS's PipeWire screen-capture source never
+# appears. dbus-run-session spins up a session bus and exports
+# DBUS_SESSION_BUS_ADDRESS for shale and everything it autostarts.
 if [ "$RUN_TIMEOUT" -gt 0 ] && command -v timeout >/dev/null 2>&1; then
-	timeout --foreground "$RUN_TIMEOUT" "./$BUILD_DIR/src/shale" >"$LOG_FILE" 2>&1
+	dbus-run-session -- timeout --foreground "$RUN_TIMEOUT" "./$BUILD_DIR/src/shale" >"$LOG_FILE" 2>&1
 	SHALE_EXIT=$?
 else
-	"./$BUILD_DIR/src/shale" >"$LOG_FILE" 2>&1
+	dbus-run-session -- "./$BUILD_DIR/src/shale" >"$LOG_FILE" 2>&1
 	SHALE_EXIT=$?
 fi
 set -e

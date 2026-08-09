@@ -542,21 +542,27 @@ IPC contract test work above.
 
 ### Lua configuration core
 
-- Draft planning exists:
+- Planning exists:
   - `prd-lua-config-core.md`
   - `plan-lua-config-core.md`
-- The roadmap and scope now officially include this as Phase 4.
-- Stage 4a should happen after the existing Phase 1-3 baseline is audited and
-  stable, not before fixing known compositor behavior bugs.
-- Lua runtime integration is not implemented in the current code.
+- The roadmap and scope officially include this as Phase 4.
+- Stages 4a, 4b, and 4c are implemented in the current dirty tree; see
+  `docs/phase-audit.md` Phase 4 for evidence and caveats.
+- Stage 4d (added 2026-08-05) is the missing workspace-policy layer:
+  hybrid virtual/split workspace groups and dynamic monitor-collapse
+  behavior, planned in `prd-hybrid-workspace-groups.md`.
 
 ### Overview / Mission Control
 
-- Draft planning exists:
+- Planning exists:
   - `prd-overview-mission-control.md`
 - Current direction: compositor-native overview mode using render-time
   transforms, not client resize/tree mutation.
 - This is planning only. Overview implementation is not present yet.
+- All-monitor overview is no longer an isolated deferred checkbox: it now
+  depends on the workspace-group model from `prd-hybrid-workspace-groups.md`
+  so it can render Shale's actual hybrid topology rather than raw
+  per-monitor desktop rings.
 
 ### Native cursor zoom (magnifier)
 
@@ -571,7 +577,21 @@ IPC contract test work above.
   buffer-dest-size setters (used today for per-window animation, not
   per-output). A small rendering spike is needed before the PRD's
   requirements can be locked in as MUSTs.
-- Draft only, not promoted into `SCOPE.md`. Not implemented.
+- Promoted into `SCOPE.md` as a later-stage item, not Core. Not
+  implemented. It should follow overview's multi-surface/per-subtree
+  scaling spike because both features need the same scene-scaling answer.
+
+### Other planned UX / ecosystem records added 2026-08-05
+
+- `prd-portal-obs-polish.md`: real PipeWire/`xdg-desktop-portal-wlr`/OBS
+  validation and troubleshooting, distinct from compositor screencopy
+  protocol coverage.
+- `prd-touchpad-gestures.md`: overview/workspace gestures after overview
+  v1 and workspace groups define the target semantics.
+- `prd-non-bsp-layouts.md`: later layout engines without replacing BSP or
+  adding a plugin system.
+- `prd-screenshot-clipboard-wrappers.md`: first-party `shalec`
+  screenshot/clipboard convenience commands over existing protocols.
 
 ### Manual real-DRM smoke testing (2026-07-26)
 
@@ -794,6 +814,6 @@ Skipped:           1
    IPC verb). Flags its own open technical spike (how to actually scale a
    whole output around the cursor through `wlr_scene`, which has no
    built-in primitive for that) before any requirement is locked in as a
-   MUST. Draft only, not promoted into `SCOPE.md`, not implemented.
+   MUST. Promoted into `SCOPE.md` as a later-stage item, not implemented.
 9. Start Stage 4a only after the current compositor baseline (including the
    Phase 3 IPC gaps above) is audited and stable, not before.

@@ -14,8 +14,11 @@ static uint32_t rule_add(struct shale_server *server, const char *pattern,
 	struct shale_rule *rule = shale_xcalloc(1, sizeof(*rule));
 	rule->index = server->rules.next_index++;
 	snprintf(rule->pattern, sizeof(rule->pattern), "%s", pattern);
-	snprintf(rule->options, sizeof(rule->options), "%s",
-		 options != NULL ? options : "");
+	const char *safe_options = "";
+	if (options != NULL) {
+		safe_options = options;
+	}
+	snprintf(rule->options, sizeof(rule->options), "%s", safe_options);
 	rule->from_lua = from_lua;
 	wl_list_insert(server->rules.rules.prev, &rule->link);
 	return rule->index;
@@ -66,7 +69,11 @@ static bool match_part(const char *pattern, const char *value) {
 	    strcmp(pattern, "*") == 0) {
 		return true;
 	}
-	return fnmatch(pattern, value != NULL ? value : "", 0) == 0;
+	const char *safe_value = "";
+	if (value != NULL) {
+		safe_value = value;
+	}
+	return fnmatch(pattern, safe_value, 0) == 0;
 }
 
 static bool pattern_matches(const char *pattern,
@@ -102,7 +109,11 @@ static bool pattern_matches(const char *pattern,
 static bool option_value(const char *options, const char *key, char *out,
 			 size_t out_len) {
 	char buf[512];
-	snprintf(buf, sizeof(buf), "%s", options != NULL ? options : "");
+	const char *safe_options = "";
+	if (options != NULL) {
+		safe_options = options;
+	}
+	snprintf(buf, sizeof(buf), "%s", safe_options);
 	size_t key_len = strlen(key);
 	for (char *tok = strtok(buf, " \t"); tok != NULL;
 	     tok = strtok(NULL, " \t")) {

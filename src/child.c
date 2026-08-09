@@ -43,8 +43,10 @@ void shale_child_reap(struct shale_server *server) {
 	struct shale_child *child, *tmp;
 	wl_list_for_each_safe(child, tmp, &server->children, link) {
 		int status;
-		pid_t rv =
-		    child->exited ? -1 : waitpid(child->pid, &status, WNOHANG);
+		pid_t rv = -1;
+		if (!child->exited) {
+			rv = waitpid(child->pid, &status, WNOHANG);
+		}
 		if (rv == child->pid || (rv < 0 && errno == ECHILD)) {
 			child->exited = true;
 		}

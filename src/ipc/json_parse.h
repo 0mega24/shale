@@ -4,12 +4,12 @@
 #include <stdbool.h>
 #include <stddef.h>
 
-/*
- * Minimal recursive-descent JSON parser. Only used to read back shale's own
- * `wm --dump-state` output for `wm --load-state`; not a general-purpose
- * JSON library (no streaming, no comments, no bignum handling beyond
- * double precision).
- */
+//
+// Minimal recursive-descent JSON parser. Only used to read back shale's own
+// `wm --dump-state` output for `wm --load-state`; not a general-purpose
+// JSON library (no streaming, no comments, no bignum handling beyond
+// double precision).
+//
 
 enum json_type {
 	JSON_NULL,

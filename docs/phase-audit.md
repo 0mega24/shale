@@ -17,13 +17,16 @@ The v1 `src/render.c` and hand-written shader path were dropped according to
 `docs/audit.md`. The tree now configures, compiles, and passes the headless IPC
 contract against SceneFX 0.5 and wlroots 0.20. Phases 1, 2, and 3 closed
 2026-07-27; Phases 5 and 6 were backfilled the same day
-(`docs/execution-plan-2026-07-27.md` Step 6) — Phase 5 is
-`implemented, unverified` (one real reconnect-restoration gap, correctly
-Stage 4b's to fix, not Phase 5's), Phase 6 is `partial`
-(`shalec screenshot`/`clipboard` unbuilt, several real-client-dependent
-items unverifiable in this environment). Phase 4 Stage 4a (Lua VM core)
-closed 2026-07-29 (`docs/execution-plan-2026-07-27.md` Step 7); Stages 4b
-and 4c are not started.
+(`docs/execution-plan-2026-07-27.md` Step 6). Phase 4a/4b/4c are
+`complete` with caveats recorded below; Phase 4d workspace groups are
+`planned` only and have no implementation. Phase 5 remains
+`implemented, unverified`: disconnect-side migration exists, but the final
+identity/profile reconnect and hybrid workspace restoration story is split
+between Stage 4b's implemented profile store, Stage 4d's planned
+workspace-group policy, and real-hardware validation. Phase 6 is
+`partial` (`shalec screenshot`/`clipboard` unbuilt, real
+OBS/portal/session-lock/decor-client validation missing). Phase 7 has not
+started.
 
 ## Phase 0 - Documents before code
 
@@ -53,7 +56,9 @@ Exit evidence:
 - `meson compile -C build`: pass.
 - `meson test -C build shale:parser shale:selector shale:tree shale:bindings
   --print-errorlogs`: pass.
-- `meson test -C build --suite shale-hkd --print-errorlogs`: pass.
+- Historical Phase 0 evidence included `shale-hkd` tests. That no longer
+  reflects the current tree: Stage 4a removed `shale-hkd` and
+  `meson test -C build --list` now shows no `shale-hkd:*` tests.
 
 ## Phase 1 - Walking skeleton, with effects
 
@@ -234,11 +239,11 @@ Exit evidence:
   same convention as `test/phase2_open_close_rss.sh`): pass (2026-07-27),
   86,512–86,576 kB RSS with three windows open across two runs, against
   the 200 MB exit bar (item (b) above).
-- `meson test -C build --suite shale-hkd --print-errorlogs`: pass.
-- Full suite: `meson test -C build --print-errorlogs` under
-  `WLR_BACKENDS=headless WLR_RENDERER=gles2`: 21/22 registered `shale:`
-  tests pass, 1 skip (`shale:effects_visual_xephyr_smoke`, exit 77, no
-  DRI3 in this environment — documented below, not a regression).
+- Historical full-suite evidence from this close-out was 21/22 registered
+  `shale:` tests passing with one Xephyr/DRI3 skip, plus then-existing
+  `shale-hkd` tests. That is no longer the current suite shape: Stage 4a
+  removed `shale-hkd`, and `meson test -C build --list` now shows 28
+  registered `shale:` tests.
 - Runtime smoke: headless IPC/client contract passed. Real-DRM manual
   smoke run 2026-07-26 (see "Partial / remaining" above): confirmed real
   GLES2/SceneFX rendering and IPC on live hardware, found and fixed a
@@ -931,9 +936,10 @@ Three of four exit-test bullets have automated coverage; the input-returns-
 to-active path is manually verified only, for the environment reason
 above. Stage 4c is `complete` on that basis.
 
-Phase 4 exit test (docs/roadmap.md, "Stages 4a, 4b, and 4c pass" + "a full
-workday daily-drive session runs from Lua config without a compositor
-restart"): 4a/4b/4c each pass per their own sections above. The
+Phase 4a/4b/4c exit test (docs/roadmap.md before Stage 4d was added:
+"Stages 4a, 4b, and 4c pass" + "a full workday daily-drive session runs
+from Lua config without a compositor restart"): 4a/4b/4c each pass per
+their own sections above. The
 daily-drive-without-restart claim is covered structurally — `SIGUSR1`
 reload (4a), pending monitor profiles across reconnects (4b), and idle
 policy (4c) all coexist in `lua_config_stage4b_smoke.sh`/
@@ -942,8 +948,13 @@ script, and `lua_config_smoke.sh` already covers a `SIGUSR1` reload mid-
 session — but no single test runs all of profiles + monitor identity +
 autostart + idle + a live reload in one process across a simulated
 workday; that would be a manual/extended soak test, not something this
-environment can assert automatically. Phase 4 is `complete` with that one
-caveat recorded.
+environment can assert automatically.
+
+Stage 4d was added on 2026-08-05 for hybrid workspace groups and dynamic
+monitor policy (`prd-hybrid-workspace-groups.md`). It is `planned`: no
+Lua API, IPC/query surface, storage model, collapse/park/move policy, or
+tests exist yet. Therefore the whole Phase 4 block is now best read as:
+4a/4b/4c `complete`, 4d `planned`.
 
 ## Phase 5 - Multi-monitor, rules, scratchpad, Xwayland
 
@@ -951,10 +962,12 @@ Status: `implemented, unverified` (backfilled 2026-07-27, see
 `docs/execution-plan-2026-07-27.md` Step 6 — this section previously did
 not exist at all, which under-reported the project: most of Phase 5 is
 real, source-level-implemented, and contract-tested. Kept below
-`complete` for one substantive reason found during this backfill — monitor
-RECONNECT does not actually restore a disconnected monitor's prior state,
-contrary to the roadmap's exit-test wording — plus two smaller
-unexercised items (`wlr-output-management`, preselection UI).
+`complete` because real hardware disconnect/reconnect/port-change
+validation is still missing, `wlr-output-management` has not been driven
+by a real kanshi/wlr-randr client, and preselection UI rendering has not
+been visually captured. The older raw "reconnect restores prior monitor
+state" wording is superseded by Stage 4b identity profiles plus Stage 4d
+workspace-group policy.)
 
 Implemented:
 - Real per-output monitor creation: `server_new_output()` (`src/output.c`)
@@ -973,8 +986,10 @@ Implemented:
   monitor and no windows mapped).
 - Monitor identity & profiles: see Phase 3 above (selector form,
   `query -M --json`, hotplug events) and Stage 4b (pending-profile store,
-  not yet built) — this phase's own piece (per-output monitors existing at
-  all) is done; see `docs/roadmap.md`'s Phase 5 bullet for the exact split.
+  now implemented and smoke-tested for connected identities). Phase 5's
+  own piece is per-output monitors existing at all; real physical
+  port-move restoration still needs EDID hardware evidence, and hybrid
+  workspace restoration is Stage 4d scope.
 - Full `desktop`/`monitor` command surface: focus, swap, move, reorder,
   rename, remove, reset, add-void are all real tree/graph mutations (not
   placeholders), contract-tested across `test/contract/monitor.sh`,
@@ -1011,33 +1026,20 @@ Implemented:
   `test/contract_multimonitor.sh`), the overlay's rendering itself isn't.
 
 Partial / remaining:
-- **New finding (2026-07-27): monitor RECONNECT does not restore prior
-  per-monitor state.** The roadmap's Phase 5 exit test says "Disconnect/
-  reconnect a monitor: windows survive, workspace layout restored on the
-  surviving monitor, then re-bound on reconnect." The first half is true
+- **2026-07-27 finding, superseded by later scope split: raw monitor
+  RECONNECT did not restore prior per-monitor state.** The old roadmap
+  exit test said "Disconnect/reconnect a monitor: windows survive,
+  workspace layout restored on the surviving monitor, then re-bound on
+  reconnect." The first half is true
   (`shale_monitor_unbind_output()` genuinely migrates desktops/windows to
-  a surviving monitor). The second half is not: `shale_monitor_unbind_output()`
-  calls `unlink_monitor()` + `free(m)` on the disconnected `shale_monitor`
-  — it does not keep it around output-less. `shale_monitor_bind_output()`'s
-  `find_output_less_monitor()` lookup (which is what "re-bind on reconnect"
-  would need) can only ever find the single bootstrap monitor
-  `shale_monitor_init_single()` creates before the first real output binds
-  — after that, it's dead code in practice, since no monitor is ever
-  freed-but-not-really; every subsequent reconnect calls `make_monitor()`
-  and gets a brand-new monitor with a fresh default desktop ring appended
-  to the end of the ring. Verified empirically 2026-07-27 using the Step 5
-  `SIGUSR2`/`SIGHUP` test hook: renamed a desktop on a runtime-added
-  headless output (`HEADLESS-3` → desktop `third-mon-desktop`), disconnected
-  it (`SIGHUP`), reconnected (`SIGUSR2`) — the reconnect produced a brand
-  new `HEADLESS-4` monitor with the default `Desktop` name; `third-mon-
-  desktop` was gone, permanently merged into the surviving monitor from the
-  disconnect step. This is not a regression to fix in Phase 5 — genuine
-  identity-based "this physical monitor's state comes back when it
-  reconnects, regardless of connector" is exactly Stage 4b's pending-profile
-  store (`docs/roadmap.md`), which doesn't exist yet. Recorded here so the
-  roadmap's Phase 5 exit-test wording isn't read as already satisfied:
-  disconnect-migration is Phase 5's and is done; reconnect-restoration is
-  Stage 4b's and isn't.
+  a surviving monitor). The second half was not true in raw Phase 5:
+  `shale_monitor_unbind_output()` freed the disconnected `shale_monitor`,
+  and reconnect created a new monitor with default state. Verified
+  empirically 2026-07-27 using the Step 5 `SIGUSR2`/`SIGHUP` test hook.
+  The plan no longer treats that old wording as a Phase 5 promise.
+  Identity-keyed profile restoration is Stage 4b and now exists
+  structurally; the hybrid workspace restore/collapse/parking semantics
+  the user wants are Stage 4d and are not implemented.
 - `wlr-output-management` (`src/output_management.c`): real implementation
   — `apply`/`test` handlers actually call `wlr_backend_test()`/
   `wlr_backend_commit()` and rebind monitors on success, not stubs — but
@@ -1057,8 +1059,9 @@ Exit evidence:
   pre-release gate per the Step 3 NVIDIA re-scope, not required here.
 - Disconnect/reconnect a monitor: disconnect-side migration yes
   (`shale_monitor_unbind_output()`, exercised manually via the Step 5
-  signal hook, not yet contract-tested); reconnect-restoration no — see
-  "New finding" above, this is Stage 4b scope, not a Phase 5 gap.
+  signal hook, not yet contract-tested). Identity/profile reconnect is
+  Stage 4b plus real-hardware validation; hybrid workspace restoration is
+  Stage 4d and not implemented.
 - A kanshi profile applies through `wlr-output-management`: implemented,
   not run against a real kanshi/wlr-randr client — see "wlr-output-
   management" above.
@@ -1217,6 +1220,26 @@ Adopted 2026-07-27 (`docs/execution-plan-2026-07-27.md` Step 6):
     asserts the border/outer-box reconciles to the client's actual
     committed size once idle, and asserts it does NOT reconcile
     mid-interactive-resize (`server->cursor_mode` in a resize state).
+- **Floating-to-fullscreen border/corner/full-output bug (reported
+  2026-08-06, not fixed).** A floating window switched to fullscreen can
+  keep a visible border, keep rounded corners, and fail to occupy the full
+  output. The observed behavior is closer to a broken monocle path than a
+  proper fullscreen state: it appears to respect reserved usable area
+  instead of taking the full output when full-surface behavior is required
+  for shell/fullscreen clients such as quickshell, and the effect state
+  does not collapse to square corner-to-corner rendering.
+  - **Phase:** Phase 5 for state-transition correctness, with Phase 2's
+    monocle full-surface policy as the closest existing invariant to reuse.
+  - **Expected invariant:** entering fullscreen from tiled or floating
+    state moves the surface to the fullscreen path, sizes it to the
+    intended full output area, suppresses border/gap/corner regardless of
+    prior floating/rule effect state, and restores the previous geometry/
+    state cleanly on exit.
+  - **Exit criterion:** a smoke or contract test that maps a floating
+    client, toggles fullscreen, asserts the reported/rendered geometry is
+    full-output, asserts no border/corner radius is active while
+    fullscreen, and asserts leaving fullscreen restores the previous
+    floating box and effects.
 - **`libwayland-server.so` general-protection-fault: still unresolved,
   `blocked`.** Originally noted in `PROJECT_STATUS.md`: `dmesg` showed two
   prior `shale` processes (predating that session) crash with a GPF inside

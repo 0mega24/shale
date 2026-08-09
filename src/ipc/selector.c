@@ -42,10 +42,7 @@ static bool node_matches_filters(struct shale_node *n,
 			val = (n->flags & NODE_FLAG_MARKED) != 0;
 			break;
 		case FILT_SCRATCH:
-			/* Shale never inserts scratchpad windows into the BSP
-			 * tree (see docs/ipc.md's scratchpad architecture
-			 * note), so no tiled/ floating tree node this filter
-			 * ever runs against can be one. */
+			/* Scratchpad windows never enter the BSP tree. */
 			val = false;
 			break;
 		default:
@@ -144,15 +141,15 @@ struct shale_node *ipc_selector_resolve_node(struct shale_server *server,
 
 	switch (sel->ref) {
 	case SEL_FOCUSED: {
-		/*
-		 * A focused floating node never becomes desktop.focus (seat.c
-		 * guards that), so match on the seat's focused surface first
-		 * and only fall back to desktop.focus for the tiled case.
-		 */
-		struct wlr_surface *focused =
-		    server->seat != NULL
-			? server->seat->keyboard_state.focused_surface
-			: NULL;
+		//
+		// A focused floating node never becomes desktop.focus (seat.c
+		// guards that), so match on the seat's focused surface first
+		// and only fall back to desktop.focus for the tiled case.
+		//
+		struct wlr_surface *focused = NULL;
+		if (server->seat != NULL) {
+			focused = server->seat->keyboard_state.focused_surface;
+		}
 		if (focused != NULL) {
 			for (int i = 0; i < ncand; i++) {
 				if (candidates[i]->client != NULL &&
@@ -261,9 +258,11 @@ ipc_selector_resolve_desktop_ptr(struct shale_server *server,
 				return NULL;
 			}
 			unsigned long i = 1;
-			for (struct shale_desktop *d = m != NULL ? m->desk_head
-								 : NULL;
-			     d != NULL; d = d->next, i++) {
+			struct shale_desktop *d = NULL;
+			if (m != NULL) {
+				d = m->desk_head;
+			}
+			for (; d != NULL; d = d->next, i++) {
 				if (i == index) {
 					return d;
 				}
@@ -310,15 +309,7 @@ ipc_selector_resolve_monitor_ptr(struct shale_server *server,
 				return m;
 			}
 		}
-		/* docs/ipc.md §11's "<MAKE>:<MODEL>:<SERIAL>" selector form:
-		 * only tried once a logical-name match fails, since logical
-		 * names are shale-assigned and never contain ':' in practice,
-		 * but this way a name that did happen to collide with the
-		 * identity syntax still resolves by name first. Matches
-		 * shale_monitor_identity_string()'s live wlr_output identity --
-		 * there is no persistent identity store yet (that's Stage 4b's
-		 * pending-profile work, docs/roadmap.md), so this only resolves
-		 * a monitor that is currently connected. */
+		/* Identity selector fallback runs after logical-name match. */
 		if (strchr(sel->name, ':') != NULL) {
 			for (struct shale_monitor *m = server->mon_head;
 			     m != NULL; m = m->next) {

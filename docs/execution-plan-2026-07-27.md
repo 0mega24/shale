@@ -40,7 +40,7 @@ is an unusually well-maintained evidence ledger.
 | **A4** | **`docs/architecture.md`'s module map is aspirational, not descriptive.** It lists `server.c`, `tree_scene.c`, `ipc/error.c`, and a `util/` directory that do not exist, and omits `easymotion.c`, `animation.c`, `animation_profile.c`, `session_lock.c`, `output_management.c`, `ipc/state.c`, `ipc/json_parse.c` that do. It still documents `hkd/shale-hkd.c` and `contrib/sxhkdrc.example` (Phase 4a deletes both) and describes `tree_scene.c` as a real rendering module (arch.md:93, :160, :198). The audit flags this only as "worth a cross-check" — it's confirmed stale. | `docs/architecture.md` |
 | **A5** | **`PROJECT_STATUS.md` step 7 is stale.** It says monitor hotplug events are "still open… needs its own scope decision first". They were implemented and committed (`e5206d8`), and `docs/phase-audit.md` correctly records that. The two files disagree. | `PROJECT_STATUS.md:677-681` |
 | **A6** | **"20/20 tests" is stale.** The tree now registers **21** `shale:` tests plus **3** `shale-hkd` tests. Both `PROJECT_STATUS.md` and Phase 0's exit evidence quote the old count. | multiple |
-| **A7** | **Two PRDs exist for features that `SCOPE.md` has never admitted.** `prd-overview-mission-control.md` and `prd-native-zoom.md` are both drafted, and the overview PRD's own **FR-G1/AC-13 require a dated `SCOPE.md` entry before code**. `SCOPE.md` contains neither. Per SCOPE's "the rule that matters", neither feature may legally enter the parser yet. | `SCOPE.md` |
+| **A7** | **Resolved by later docs updates:** feature PRDs must be admitted by `SCOPE.md` before code. Overview was admitted to Core, native cursor zoom was admitted as later-stage, and the 2026-08-05 planning pass added missing records for hybrid workspace groups, portal/OBS polish, touchpad gestures, non-BSP layouts, and screenshot/clipboard wrappers. | `SCOPE.md`, `prd-*.md` |
 | **A8** | **Two known-real bugs are recorded but unowned.** (a) border-vs-actually-committed-size reconciliation in `apply_outer_box_with_border()` / `shale_border_update_box()` — always drawn from the *requested* box, never re-synced to what the client committed. (b) A general-protection fault inside `libwayland-server.so`, same instruction address twice, never investigated. Neither has a phase, an owner, or an exit criterion. | Phase 1 / `PROJECT_STATUS.md` |
 | **A9** | **`external_rules_command` is still a dead config key** and `bsp.overflow_policy` is still a one-value hook. `SCOPE.md` explicitly flags the first as unresolved. Both are small, both are "decide or delete". | `SCOPE.md`, `src/config.c` |
 
@@ -210,55 +210,43 @@ claims a file that isn't there. Test counts are real.
 
 ---
 
-### Step 2 — Governance: admit the features into SCOPE.md
+### Step 2 — Governance: keep SCOPE.md and PRDs aligned
 
-**Why here:** Finding A7. Two PRDs exist for features SCOPE.md has never
-admitted, and the overview PRD's own AC-13 makes the SCOPE entry an
-acceptance criterion. Per SCOPE's "the rule that matters", no overview
-code may be written until this exists. Cheap, blocking, do it now.
+**Why here:** Finding A7 was resolved by later docs updates, but this is
+still the guardrail for every feature in this repo. Features may be
+planned as PRDs, but code does not enter `src/` until `SCOPE.md` admits
+the idea and records the sequencing decision.
 
 **Docs:** `SCOPE.md`, `prd-overview-mission-control.md`,
-`prd-native-zoom.md`
+`prd-native-zoom.md`, `prd-hybrid-workspace-groups.md`,
+`prd-portal-obs-polish.md`, `prd-touchpad-gestures.md`,
+`prd-non-bsp-layouts.md`, `prd-screenshot-clipboard-wrappers.md`
 
 **Prompt:**
 ```text
-SCOPE.md governance pass. Two feature PRDs exist (overview/mission
-control, native cursor zoom) but SCOPE.md — which per its own closing
-rule gates every idea before it enters code — names neither.
-prd-overview-mission-control.md's FR-G1 and AC-13 explicitly REQUIRE a
-dated SCOPE.md entry as an acceptance criterion.
+SCOPE.md governance pass. Reconcile every PRD against SCOPE.md and the
+roadmap before writing feature code.
 
-1. Add a dated 2026-07-27 entry to SCOPE.md's "Core" list for Overview
-   (Mission Control). It must record, per FR-G1: built-in not a plugin;
-   scenefx-native with no new shaders; focused-monitor scope for v1;
-   touchpad gestures explicitly deferred; and that it is inspired by
-   gfhdhytghd/hymission and richardgv/skippy-xd the same way the
-   scratchpad was informed by 0mega24/bspwm and later layout work will
-   be informed by inclement/vivarium.
+1. Confirm every PRD has a corresponding SCOPE.md entry, either Core or
+   Later stage, with an unlock condition if it is deferred.
 
-2. Decide and record native cursor zoom (prd-native-zoom.md). It has an
-   unresolved technical spike (wlr_scene has no whole-output zoom
-   primitive) and it is NOT a blocker for anything. Recommend adding it
-   to "Later stage of 0.1" with the unlock condition stated as "after
-   the overview's multi-surface scaling spike lands, since both need the
-   same per-subtree scale primitive". Do not put it in Core.
+2. Confirm `docs/roadmap.md` sequences Core PRDs explicitly. As of
+   2026-08-05, hybrid workspace groups are Phase 4d and overview must
+   consume that topology before all-monitor overview is designed.
 
-3. Resolve SCOPE.md's own flagged-unresolved item: external_rules_command
-   is a config key in src/config.c that nothing consumes. SCOPE.md says
-   "either implement it as a real external-scripting hook, or remove the
-   key entirely. As of this document it is unresolved." Make the call.
-   Recommend removing it: shale is about to gain a full Lua config core
-   with real hooks, which makes a shell-out rules command redundant and
-   slower. If you agree, remove the key from src/config.c and any docs
-   referencing it, and record the removal decision in SCOPE.md with
-   today's date.
+3. Confirm deferred PRDs have a planning record and no parser/code entry
+   points yet: native cursor zoom, portal/OBS polish, touchpad gestures,
+   non-BSP layouts, screenshot/clipboard wrappers.
+
+4. If a new PRD is found with no SCOPE entry, add the SCOPE entry or mark
+   the PRD out of scope before touching code.
 
 Report the entries you wrote before committing.
 ```
 
-**Exit:** SCOPE.md has dated entries for overview and zoom;
-`external_rules_command` is decided either way; overview is legally
-buildable.
+**Exit:** SCOPE.md, PRDs, roadmap sequencing, and `PROJECT_STATUS.md` do
+not contradict each other about whether a feature is Core, later-stage,
+planned only, or implemented.
 
 ---
 
@@ -919,31 +907,52 @@ BLOCK B — Phase 4, the daily-driver layer
   7. Stage 4a  Lua VM core               largest remaining piece
   8. Stage 4b  profiles, identity, autostart
   9. Stage 4c  idle policy
+ 10. Stage 4d  workspace groups          hybrid virtual/split policy
 
 BLOCK C — the feature you asked for
- 10. Overview rendering spike            answers PRD open questions
- 11. PRD amendment (skippy-xd) + build
+ 11. Overview rendering spike            answers PRD open questions
+ 12. PRD amendment + build v1            focused monitor, group-aware
 
-BLOCK D — ship
- 12. Phase 5/6 formal close
- 13. Phase 7 packaging, tag 0.1.0
+BLOCK D — later-stage UX/polish records
+ 13. All-monitor overview                after workspace groups
+ 14. Native cursor zoom                  after scaling spike
+ 15. Touchpad gestures                   after overview + groups
+ 16. Portal/OBS polish                   real PipeWire/portal validation
+ 17. Screenshot/clipboard wrappers       Phase 6 convenience commands
+ 18. Non-BSP layout PRD/spike            after scene boundary is stable
+
+BLOCK E — ship
+ 19. Phase 5/6 formal close
+ 20. Phase 7 packaging, tag 0.1.0
 ```
 
-**Why overview is at 10-11 and not earlier.** It has no hard dependency
+**Why workspace groups now precede overview.** The project is not aiming
+for a plain per-monitor ring UX. It needs hybrid groups where a workspace
+may span both monitors or only one monitor, and where disconnect policy
+parks, collapses, or explicitly moves missing-role members without losing
+windows. Overview, Waybar output, and default keybinds must consume that
+topology instead of freezing the raw monitor-ring model into user-facing
+behavior.
+
+**Why overview is after the Phase 4 block.** It has no hard dependency
 on Lua — it uses the flat config store that Lua writes into, so it could
 in principle be built after Step 6. Two things put it after Phase 4
 anyway: FR-I3's switch mode needs modifier-release detection in
 `keybind.c`, which Stage 4a takes ownership of (building it first means
 doing that work twice), and Stage 4b's runtime profile store is what
 makes the `skippy` animation profile configurable rather than
-hardcoded. If overview is wanted sooner, the cheapest reorder is to run
-**Step 10 (spike) immediately after Step 6** — it's read-only
-investigation, it de-risks the hardest requirement early, and it costs
-nothing to do out of order.
+hardcoded. Workspace groups add a third reason: all-monitor overview
+cannot be designed honestly until the workspace topology is real. If
+overview is wanted sooner, the cheapest reorder is to run the rendering
+spike immediately after Step 6 — it's read-only investigation, it de-risks
+the hardest rendering requirement early, and it costs nothing to do out
+of order.
 
 ## Parallelism
 
 Steps 1, 2, and 6 are documentation-shaped and independent of each
 other. Steps 3, 4, and 5 each touch code and the audit and should be
-serial. Block B is strictly serial (4b consumes 4a's provenance, 4c
-consumes 4b's spawn helper). Step 10 can run any time after Step 6.
+serial. Block B is mostly serial: 4b consumes 4a's provenance, 4c
+consumes 4b's spawn helper, and 4d consumes 4b's monitor identity store.
+The overview rendering spike can run any time after Step 6, but the
+all-monitor overview design should wait for 4d.

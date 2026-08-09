@@ -5,10 +5,7 @@
 
 #include "shale.h"
 
-/* Cubic bezier with control points (0,0), (x1,y1), (x2,y2), (1,1) — same
- * convention as CSS/picom. X(u) must be monotonic for control points in the
- * normal [0,1] x-range, so solving X(u) = t for u is well-defined even
- * though Y(u) may overshoot outside [0,1] (the intended "bounce" look). */
+/* CSS/picom-style cubic bezier; X(u) is monotonic in normal [0,1] range. */
 static double bezier_component(double p1, double p2, double u) {
 	double one_minus_u = 1.0 - u;
 	return 3.0 * one_minus_u * one_minus_u * u * p1 +
@@ -44,9 +41,8 @@ static double solve_bezier_u_for_x(double x1, double x2, double x) {
 			return u;
 		}
 	}
-	/* Newton-Raphson didn't converge (can happen near flat derivatives with
-	 * overshoot control points) — fall back to bisection, which always
-	 * converges for a monotonic X(u). */
+	/* Bisection fallback for flat derivatives or overshoot control points.
+	 */
 	double lo = 0.0, hi = 1.0;
 	for (int i = 0; i < 30; i++) {
 		u = (lo + hi) / 2.0;

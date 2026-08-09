@@ -99,9 +99,12 @@ static bool commit_configuration(struct shale_server *server,
 		return false;
 	}
 
-	bool ok = test_only
-		      ? wlr_backend_test(server->backend, states, states_len)
-		      : wlr_backend_commit(server->backend, states, states_len);
+	bool ok;
+	if (test_only) {
+		ok = wlr_backend_test(server->backend, states, states_len);
+	} else {
+		ok = wlr_backend_commit(server->backend, states, states_len);
+	}
 	free(states);
 	if (!ok || test_only) {
 		return ok;

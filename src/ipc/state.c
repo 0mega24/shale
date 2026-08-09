@@ -7,19 +7,19 @@
 #include "ipc.h"
 #include "json_parse.h"
 
-/*
- * `wm --dump-state` / `wm --load-state` round-trip everything that is
- * genuinely re-appliable: the config store (global + per-monitor/desktop
- * scoped, resolved to stable names rather than the runtime ids used
- * internally), rules, keybindings, and each monitor's desktop ring/names.
- * It deliberately does NOT restore the tiled tree or window placement --
- * a shale_node wraps a live client connection (an actual mapped Wayland
- * surface), which cannot be reconstructed from a JSON dump the way a
- * desktop name or a config value can. `tree` is included in the dump for
- * introspection/diffing only; `--load-state` ignores it, the same way
- * `wm -r` already treats the tree/scene-graph/client connections as not
- * resettable.
- */
+//
+// `wm --dump-state` / `wm --load-state` round-trip everything that is
+// genuinely re-appliable: the config store (global + per-monitor/desktop
+// scoped, resolved to stable names rather than the runtime ids used
+// internally), rules, keybindings, and each monitor's desktop ring/names.
+// It deliberately does NOT restore the tiled tree or window placement --
+// a shale_node wraps a live client connection (an actual mapped Wayland
+// surface), which cannot be reconstructed from a JSON dump the way a
+// desktop name or a config value can. `tree` is included in the dump for
+// introspection/diffing only; `--load-state` ignores it, the same way
+// `wm -r` already treats the tree/scene-graph/client connections as not
+// resettable.
+//
 
 struct strbuf {
 	char *data;
@@ -104,9 +104,9 @@ find_desktop_by_qualified_name(struct shale_server *server,
 	return NULL;
 }
 
-/* Splits a scoped config key ("monitor:<id>:<key>" / "desktop:<id>:<key>",
- * see src/config.c's scoped_key()) into its parts. Returns false for
- * global (unscoped) keys. */
+// Splits a scoped config key ("monitor:<id>:<key>" / "desktop:<id>:<key>",
+// see src/config.c's scoped_key()) into its parts. Returns false for
+// global (unscoped) keys.
 static bool split_scoped_key(const char *full_key, char *scope,
 			     size_t scope_len, uint32_t *id,
 			     const char **subkey) {
@@ -454,9 +454,9 @@ bool shale_wm_load_state(struct shale_server *server, const char *path,
 		return false;
 	}
 
-	/* Validation passed -- now actually reset+apply. Mirrors wm -r's
-	 * "reset what's resettable" scope (config/rule/bind stores), plus
-	 * per-monitor desktop rings/names looked up by name. */
+	// Validation passed -- now actually reset+apply. Mirrors wm -r's
+	// "reset what's resettable" scope (config/rule/bind stores), plus
+	// per-monitor desktop rings/names looked up by name.
 	shale_config_reset(server);
 	shale_rule_remove_all(server);
 	shale_bindings_remove_all(server);
@@ -560,8 +560,11 @@ bool shale_wm_load_state(struct shale_server *server, const char *path,
 			const char *options =
 			    json_object_get_string(rules->items[i], "options");
 			if (pattern != NULL) {
-				shale_rule_add(server, pattern,
-					       options != NULL ? options : "");
+				const char *safe_options = "";
+				if (options != NULL) {
+					safe_options = options;
+				}
+				shale_rule_add(server, pattern, safe_options);
 			}
 		}
 	}

@@ -1,19 +1,4 @@
-/*
- * Phase 4 Stage 4c: idle policy (docs/roadmap.md). The ext-idle-notify-v1
- * global and the activity notifications that feed it are already wired
- * (wlr_idle_notifier_v1_create in src/main.c; wlr_idle_notifier_v1_notify_
- * activity called from pointer motion/button and keyboard key handling in
- * src/input.c and src/seat.c) -- this file adds the timer/notification
- * CONSUMPTION side: shale's own idle{} timeout/action chain, driven off the
- * exact same activity signal via shale_idle_notify_activity(), called
- * alongside every existing notify_activity call site.
- *
- * Entries are ordered by ascending timeout_ms and measured from the same
- * last-activity instant (absolute idle duration, not incremental deltas):
- * entry[0] fires at timeout_ms since last activity, entry[1] at its own
- * (later) timeout_ms since the SAME last activity, and so on. One re-armed
- * wl_event_source timer, always scheduled for the next stage's remaining
- * delay, implements this without polling.
+/* Idle policy is driven from wlroots activity notifications; see design notes.
  */
 #include <stdlib.h>
 #include <string.h>
@@ -52,12 +37,18 @@ static void enter_dim(struct shale_server *server) {
 		int x2 = bounds.x + bounds.width, y2 = bounds.y + bounds.height;
 		int mx2 = m->rectangle.x + m->rectangle.width,
 		    my2 = m->rectangle.y + m->rectangle.height;
-		bounds.x =
-		    bounds.x < m->rectangle.x ? bounds.x : m->rectangle.x;
-		bounds.y =
-		    bounds.y < m->rectangle.y ? bounds.y : m->rectangle.y;
-		x2 = x2 > mx2 ? x2 : mx2;
-		y2 = y2 > my2 ? y2 : my2;
+		if (m->rectangle.x < bounds.x) {
+			bounds.x = m->rectangle.x;
+		}
+		if (m->rectangle.y < bounds.y) {
+			bounds.y = m->rectangle.y;
+		}
+		if (mx2 > x2) {
+			x2 = mx2;
+		}
+		if (my2 > y2) {
+			y2 = my2;
+		}
 		bounds.width = x2 - bounds.x;
 		bounds.height = y2 - bounds.y;
 	}
@@ -71,9 +62,7 @@ static void enter_dim(struct shale_server *server) {
 	wlr_scene_node_set_position(&idle->dim_overlay->node, bounds.x,
 				    bounds.y);
 	idle->dim_active = true;
-	/* Never fight ext-session-lock-v1's lock surfaces for stacking (docs/
-	 * ipc.md's session-lock section, Phase 6 exit test) -- the dim overlay
-	 * must sit below them regardless of which entered first. */
+	/* Keep dim overlays below ext-session-lock-v1 surfaces. */
 	shale_session_lock_restack(server);
 }
 
@@ -131,9 +120,9 @@ void shale_idle_finish(struct shale_server *server) {
 	}
 }
 
-/* Lua-owned wholesale replace (idle{} is re-evaluated in full on every Lua
- * apply, same as bind()/rule()/config()): restarts the idle clock from
- * active with the new chain, per docs/roadmap.md Stage 4c. */
+// Lua-owned wholesale replace (idle{} is re-evaluated in full on every Lua
+// apply, same as bind()/rule()/config()): restarts the idle clock from
+// active with the new chain, per docs/roadmap.md Stage 4c.
 void shale_idle_set_entries(struct shale_server *server,
 			    const struct shale_idle_entry *entries,
 			    int entry_count) {

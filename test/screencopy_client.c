@@ -12,22 +12,22 @@
 
 #include "wlr-screencopy-unstable-v1-client-protocol.h"
 
-/*
- * Phase 1 exit-test evidence (docs/roadmap.md): "the blur behind a
- * transparent client is visible." grim can't be used on real DRM here
- * (upstream wl_output teardown bug, see docs/phase-audit.md) and Xephyr
- * can't be used here (host X server has no DRI3). This client drives
- * wlr-screencopy-v1 directly against shale's headless GLES2 backend: it
- * captures one real rendered frame of an output and reports basic pixel
- * statistics (mean, stddev, min/max) so a caller can assert the frame is
- * neither blank nor a single flat color -- i.e. that real GPU rendering
- * (not a stub) produced it.
- *
- * Usage: screencopy_client [output-name]
- * Prints on success: "captured <w>x<h> mean=<m> stddev=<s> min=<lo> max=<hi>"
- * and exits 0. Exits 1 on any protocol/setup failure, 2 if the frame event
- * reports "failed".
- */
+//
+// Phase 1 exit-test evidence (docs/roadmap.md): "the blur behind a
+// transparent client is visible." grim can't be used on real DRM here
+// (upstream wl_output teardown bug, see docs/phase-audit.md) and Xephyr
+// can't be used here (host X server has no DRI3). This client drives
+// wlr-screencopy-v1 directly against shale's headless GLES2 backend: it
+// captures one real rendered frame of an output and reports basic pixel
+// statistics (mean, stddev, min/max) so a caller can assert the frame is
+// neither blank nor a single flat color -- i.e. that real GPU rendering
+// (not a stub) produced it.
+//
+// Usage: screencopy_client [output-name]
+// Prints on success: "captured <w>x<h> mean=<m> stddev=<s> min=<lo> max=<hi>"
+// and exits 0. Exits 1 on any protocol/setup failure, 2 if the frame event
+// reports "failed".
+//
 
 static struct wl_shm *shm;
 static struct zwlr_screencopy_manager_v1 *screencopy_manager;
@@ -287,10 +287,10 @@ int main(int argc, char **argv) {
 		return 2;
 	}
 
-	/* Basic pixel statistics over all bytes (all common shm formats here
-	 * are 4 bytes/pixel BGRx/ARGB variants; treating them as a flat byte
-	 * stream is enough to detect "blank" or "single flat color", which is
-	 * all this test needs to prove). */
+	// Basic pixel statistics over all bytes (all common shm formats here
+	// are 4 bytes/pixel BGRx/ARGB variants; treating them as a flat byte
+	// stream is enough to detect "blank" or "single flat color", which is
+	// all this test needs to prove).
 	double sum = 0, sumsq = 0;
 	uint8_t lo = 255, hi = 0;
 	size_t n = (size_t)buf_stride * buf_height;

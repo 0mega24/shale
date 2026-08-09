@@ -27,6 +27,9 @@ struct wlr_output_manager_v1;
 struct wlr_alpha_modifier_v1;
 struct wlr_cursor_shape_manager_v1;
 struct wlr_data_control_manager_v1;
+struct wlr_ext_foreign_toplevel_handle_v1;
+struct wlr_ext_foreign_toplevel_image_capture_source_manager_v1;
+struct wlr_ext_foreign_toplevel_list_v1;
 struct wlr_ext_image_copy_capture_manager_v1;
 struct wlr_ext_output_image_capture_source_manager_v1;
 struct wlr_fractional_scale_manager_v1;
@@ -93,12 +96,12 @@ enum shale_anim_track {
 	    1 << 2, /* reserved; unused until slide profiles */
 };
 
-/*
- * Generic multi-track tween state. One shared struct (rather than separate
- * typed fields per kind) because "scale" is applied through the same
- * box-interpolation path as geometry tweening, and because layer-shell
- * surfaces will need the identical shape later.
- */
+//
+// Generic multi-track tween state. One shared struct (rather than separate
+// typed fields per kind) because "scale" is applied through the same
+// box-interpolation path as geometry tweening, and because layer-shell
+// surfaces will need the identical shape later.
+//
 struct shale_animation_state {
 	bool active;
 	uint32_t tracks;
@@ -123,9 +126,9 @@ enum shale_anim_kind {
 	SHALE_ANIM_KIND_GEOMETRY,
 };
 
-/* Resolved parameters for one animation kind within a profile. Not a
- * runtime state -- shale_animation_resolve() turns this (plus rule/config
- * overrides) into a concrete struct shale_animation_state at trigger time. */
+// Resolved parameters for one animation kind within a profile. Not a
+// runtime state -- shale_animation_resolve() turns this (plus rule/config
+// overrides) into a concrete struct shale_animation_state at trigger time.
 struct shale_anim_kind_spec {
 	uint32_t tracks;
 	uint32_t duration_ms; /* 0 = disabled for this kind */
@@ -282,11 +285,11 @@ struct shale_monitor {
 	struct shale_monitor *next;
 };
 
-/*
- * Scratchpad windows never enter the BSP tree at all: they live in this
- * list instead, floating, centered, sized as a ratio of the layout box.
- * A shale_node is a tiling slot; a scratchpad entry is not one.
- */
+//
+// Scratchpad windows never enter the BSP tree at all: they live in this
+// list instead, floating, centered, sized as a ratio of the layout box.
+// A shale_node is a tiling slot; a scratchpad entry is not one.
+//
 struct shale_scratchpad_entry {
 	struct shale_toplevel *toplevel;
 	char profile[64];
@@ -406,8 +409,8 @@ struct shale_chord {
 struct shale_binding {
 	char combo[256];
 	struct shale_chord chords[SHALE_MAX_CHAIN_LEN];
-	bool locked_after[SHALE_MAX_CHAIN_LEN]; /* was the separator after chord
-						   i ':' ? */
+	bool locked_after[SHALE_MAX_CHAIN_LEN]; /* separator after chord was ':'
+						 */
 	int chord_count;
 	char command_argv[SHALE_MAX_BIND_ARGS][256];
 	int command_argc;
@@ -447,9 +450,9 @@ struct shale_easymotion {
 
 #define SHALE_MAX_IDLE_ENTRIES 16
 
-/* One idle{} timeout/action entry (docs/roadmap.md Stage 4c). "dim" is
- * handled internally (a scene-wide overlay); any other action string spawns
- * as a shell command through the shared child-spawn helper. */
+// One idle{} timeout/action entry (docs/roadmap.md Stage 4c). "dim" is
+// handled internally (a scene-wide overlay); any other action string spawns
+// as a shell command through the shared child-spawn helper.
 struct shale_idle_entry {
 	uint32_t timeout_ms;
 	char action[256];
@@ -464,13 +467,13 @@ struct shale_idle_state {
 	struct wlr_scene_rect *dim_overlay;
 };
 
-/* Frame-commit timing, accumulated in output_frame() (src/output.c) and
- * reported both as a periodic wlr_log summary and on demand via
- * `shalec query --perf` (src/ipc/dispatch.c) -- added to let CPU-usage
- * regressions against other compositors (e.g. swayfx) be pinned to actual
- * per-frame commit cost instead of guessed at. window_* fields cover the
- * interval since the last periodic log line and are reset there; the
- * non-window fields are lifetime totals since compositor start. */
+// Frame-commit timing, accumulated in output_frame() (src/output.c) and
+// reported both as a periodic wlr_log summary and on demand via
+// `shalec query --perf` (src/ipc/dispatch.c) -- added to let CPU-usage
+// regressions against other compositors (e.g. swayfx) be pinned to actual
+// per-frame commit cost instead of guessed at. window_* fields cover the
+// interval since the last periodic log line and are reset there; the
+// non-window fields are lifetime totals since compositor start.
 struct shale_perf_stats {
 	uint64_t start_ns;
 	uint64_t frames;
@@ -499,10 +502,14 @@ struct shale_server {
 	struct wlr_linux_dmabuf_v1 *linux_dmabuf;
 	struct wlr_screencopy_manager_v1 *screencopy_manager;
 	struct wlr_foreign_toplevel_manager_v1 *foreign_toplevel_manager;
+	struct wlr_ext_foreign_toplevel_list_v1 *ext_foreign_toplevel_list;
 	struct wlr_ext_image_copy_capture_manager_v1
 	    *ext_image_copy_capture_manager;
 	struct wlr_ext_output_image_capture_source_manager_v1
 	    *ext_output_image_capture_source_manager;
+	struct wlr_ext_foreign_toplevel_image_capture_source_manager_v1
+	    *ext_foreign_toplevel_image_capture_source_manager;
+	struct wl_listener ext_foreign_toplevel_image_capture_source_request;
 	struct wlr_single_pixel_buffer_manager_v1 *single_pixel_buffer_manager;
 	struct wlr_gamma_control_manager_v1 *gamma_control_manager;
 	struct wlr_xdg_output_manager_v1 *xdg_output_manager;
@@ -552,11 +559,11 @@ struct shale_server {
 	struct shale_hkd_state hkd;
 	struct shale_easymotion easymotion;
 	struct wl_event_source *animation_timer;
-	/* Dedup guard for shale_animation_tick(): with N outputs,
-	 * output_frame() calls it once per output's own vsync, so without this
-	 * an N-monitor rig re-runs the full
-	 * desktop/leaf/floating/scratchpad/layer walk (and any live blur it
-	 * triggers) N times per real time step instead of once. */
+	// Dedup guard for shale_animation_tick(): with N outputs,
+	// output_frame() calls it once per output's own vsync, so without this
+	// an N-monitor rig re-runs the full
+	// desktop/leaf/floating/scratchpad/layer walk (and any live blur it
+	// triggers) N times per real time step instead of once.
 	bool animation_tick_valid;
 	uint32_t animation_tick_ms;
 	bool animation_tick_any_active;
@@ -614,20 +621,20 @@ struct shale_layer_surface {
 	struct wlr_layer_surface_v1 *layer_surface;
 	struct wlr_scene_layer_surface_v1 *scene_layer_surface;
 	struct shale_toplevel *restore_focus;
-	/* Minimal effects: opacity + open/show fade only (see docs/plan) -- no
-	 * corner radius/blur, and no close/teardown animation (layer-shell
-	 * teardown is always client-initiated, closer to toplevel self-unmap
-	 * than Shale-initiated close, so it stays instant). */
+	// Minimal effects: opacity + open/show fade only (see docs/plan) -- no
+	// corner radius/blur, and no close/teardown animation (layer-shell
+	// teardown is always client-initiated, closer to toplevel self-unmap
+	// than Shale-initiated close, so it stays instant).
 	struct shale_animation_state anim;
 	char animation_profile_override
 	    [64]; /* resolved from animation.layer.<namespace-glob>= */
-	/* Cache of the arrangement-relevant fields from the last commit that
-	 * triggered shale_layer_configure_all(), so layer_surface_commit() can
-	 * skip reconfiguring every layer surface on the output when a commit
-	 * doesn't actually change anything about size/anchor/margin/exclusive
-	 * zone -- wlroots sends a fresh configure on every such call with no
-	 * dedup of its own, and the client acking + recommitting that configure
-	 * would otherwise re-trigger this same path forever. */
+	// Cache of the arrangement-relevant fields from the last commit that
+	// triggered shale_layer_configure_all(), so layer_surface_commit() can
+	// skip reconfiguring every layer surface on the output when a commit
+	// doesn't actually change anything about size/anchor/margin/exclusive
+	// zone -- wlroots sends a fresh configure on every such call with no
+	// dedup of its own, and the client acking + recommitting that configure
+	// would otherwise re-trigger this same path forever.
 	bool arrangement_cached;
 	struct wlr_layer_surface_v1_state cached_arrangement;
 	struct wlr_output *cached_output;
@@ -673,6 +680,7 @@ struct shale_toplevel {
 	struct wlr_xdg_toplevel_decoration_v1 *xdg_decoration;
 	struct wlr_xwayland_surface *xwayland_surface;
 	struct wlr_foreign_toplevel_handle_v1 *foreign_handle;
+	struct wlr_ext_foreign_toplevel_handle_v1 *ext_foreign_handle;
 	struct wlr_output *foreign_output;
 	struct wlr_scene_tree *scene_tree;
 	struct wlr_scene_blur *blur;
@@ -692,35 +700,35 @@ struct shale_toplevel {
 	struct shale_animation_state anim;
 	struct wlr_box last_outer_box;
 	bool has_outer_box;
-	/* Client-committed content size resync_floating_box_to_surface_size()
-	 * (src/surface.c) last saw a floating node actually have -- seeded in
-	 * apply_outer_box_with_border() (src/tree.c) to whatever the client had
-	 * *already* committed at the moment a floating box was applied (not to
-	 * the size shale requested: a default/rule-set floating box may stay
-	 * legitimately larger than a client that just never grows to fill it,
-	 * and that permanent gap must never be fought). A later commit whose
-	 * size differs from this baseline is the client changing its own size
-	 * unprompted, and gets resynced. */
+	// Client-committed content size resync_floating_box_to_surface_size()
+	// (src/surface.c) last saw a floating node actually have -- seeded in
+	// apply_outer_box_with_border() (src/tree.c) to whatever the client had
+	// *already* committed at the moment a floating box was applied (not to
+	// the size shale requested: a default/rule-set floating box may stay
+	// legitimately larger than a client that just never grows to fill it,
+	// and that permanent gap must never be fought). A later commit whose
+	// size differs from this baseline is the client changing its own size
+	// unprompted, and gets resynced.
 	int last_synced_content_w;
 	int last_synced_content_h;
-	/* Content size last requested via shale_toplevel_set_size() (set in
-	 * apply_outer_box_with_border(), src/tree.c) for a TILED/PSEUDO_TILED
-	 * node -- unlike floating, a tiled box can't just be resized to follow
-	 * whatever the client committed (that would fight the split layout and
-	 * its siblings), so a client that commits something other than this
-	 * gets nudged back toward it (xdg_toplevel_commit(), src/surface.c) in
-	 * case it just hasn't caught up yet (real Nemo/GTK3 behavior: a
-	 * placeholder-size commit right after being tiled, then its real size
-	 * -- but ONLY once something perturbs the configure size GTK3's
-	 * Wayland backend already saw and rejected once; re-sending the exact
-	 * same width/height is a silent no-op to it). last_reasserted_w/h
-	 * dedupes the nudge to once per target size so a client that
-	 * permanently can't/won't honor it doesn't get configure-stormed on
-	 * every commit. tiled_wiggle_pending marks that the *previous* nudge
-	 * was a deliberately-perturbed intermediate size (see
-	 * reassert_tiled_size_if_undersized(), src/surface.c) and the next
-	 * commit should follow up with the real target rather than
-	 * perturbing again. */
+	// Content size last requested via shale_toplevel_set_size() (set in
+	// apply_outer_box_with_border(), src/tree.c) for a TILED/PSEUDO_TILED
+	// node -- unlike floating, a tiled box can't just be resized to follow
+	// whatever the client committed (that would fight the split layout and
+	// its siblings), so a client that commits something other than this
+	// gets nudged back toward it (xdg_toplevel_commit(), src/surface.c) in
+	// case it just hasn't caught up yet (real Nemo/GTK3 behavior: a
+	// placeholder-size commit right after being tiled, then its real size
+	// -- but ONLY once something perturbs the configure size GTK3's
+	// Wayland backend already saw and rejected once; re-sending the exact
+	// same width/height is a silent no-op to it). last_reasserted_w/h
+	// dedupes the nudge to once per target size so a client that
+	// permanently can't/won't honor it doesn't get configure-stormed on
+	// every commit. tiled_wiggle_pending marks that the *previous* nudge
+	// was a deliberately-perturbed intermediate size (see
+	// reassert_tiled_size_if_undersized(), src/surface.c) and the next
+	// commit should follow up with the real target rather than
+	// perturbing again.
 	int last_requested_tiled_w;
 	int last_requested_tiled_h;
 	int last_reasserted_tiled_w;
@@ -747,6 +755,7 @@ struct shale_toplevel {
 	struct wl_listener foreign_request_maximize;
 	struct wl_listener foreign_request_minimize;
 	struct wl_listener foreign_handle_destroy;
+	struct wl_listener ext_foreign_handle_destroy;
 	struct wl_listener set_title;
 	struct wl_listener set_app_id;
 	struct wl_listener set_class;
@@ -766,15 +775,15 @@ struct shale_keyboard {
 	struct shale_server *server;
 	struct wlr_keyboard *wlr_keyboard;
 
-	/* Tracks, per raw evdev keycode, whether its most recent press was
-	 * forwarded to the seat. A grab (easymotion, bindings) can become
-	 * active between a key's press and its release -- e.g. the Enter that
-	 * submits `shalec easymotion` is forwarded to the focused client, but
-	 * by the time Enter is released the grab may already be active and
-	 * would otherwise swallow the release, leaving the client believing
-	 * the key is still held (and auto-repeating it). Forwarded presses
-	 * must always get their matching release forwarded too, regardless of
-	 * grab state at release time. */
+	// Tracks, per raw evdev keycode, whether its most recent press was
+	// forwarded to the seat. A grab (easymotion, bindings) can become
+	// active between a key's press and its release -- e.g. the Enter that
+	// submits `shalec easymotion` is forwarded to the focused client, but
+	// by the time Enter is released the grab may already be active and
+	// would otherwise swallow the release, leaving the client believing
+	// the key is still held (and auto-repeating it). Forwarded presses
+	// must always get their matching release forwarded too, regardless of
+	// grab state at release time.
 	uint8_t forwarded_keycodes[32];
 
 	struct wl_listener modifiers;

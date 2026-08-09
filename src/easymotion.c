@@ -117,15 +117,15 @@ static void easymotion_clear(struct shale_server *server) {
 	schedule_overlay_frame(server);
 }
 
-/* Registers font_file's face with fontconfig's default config (so Pango's
- * fontconfig-backed fontmap can find it) and returns the family name
- * fontconfig parsed out of the file itself -- callers combine that with
- * their own size/weight the same way they would a config-declared family
- * string. Cached by path so repeated label renders in one easymotion
- * session (or across sessions with an unchanged config) don't re-parse and
- * re-register the same file every time. Returns false (leaving *out_family
- * untouched) if font_file is unset or fails to load, so callers can fall
- * back to easymotion.font/"Sans Bold" as before. */
+// Registers font_file's face with fontconfig's default config (so Pango's
+// fontconfig-backed fontmap can find it) and returns the family name
+// fontconfig parsed out of the file itself -- callers combine that with
+// their own size/weight the same way they would a config-declared family
+// string. Cached by path so repeated label renders in one easymotion
+// session (or across sessions with an unchanged config) don't re-parse and
+// re-register the same file every time. Returns false (leaving *out_family
+// untouched) if font_file is unset or fails to load, so callers can fall
+// back to easymotion.font/"Sans Bold" as before.
 static bool resolve_font_file(const char *font_file, char *out_family,
 			      size_t out_family_len) {
 	static char cached_path[512];
@@ -185,10 +185,10 @@ static struct wlr_buffer *render_label_buffer(struct shale_server *server,
 	char file_family[256];
 	const char *font_file =
 	    shale_config_get(server, "easymotion.font_file");
-	const char *font_family =
-	    resolve_font_file(font_file, file_family, sizeof(file_family))
-		? file_family
-		: shale_config_get(server, "easymotion.font");
+	const char *font_family = shale_config_get(server, "easymotion.font");
+	if (resolve_font_file(font_file, file_family, sizeof(file_family))) {
+		font_family = file_family;
+	}
 	if (font_family == NULL || font_family[0] == '\0') {
 		font_family = "Sans Bold";
 	}
@@ -258,7 +258,11 @@ static struct wlr_buffer *render_label_buffer(struct shale_server *server,
 	cairo_set_operator(cr, CAIRO_OPERATOR_SOURCE);
 	cairo_set_source_rgba(cr, bg[0], bg[1], bg[2], bg[3]);
 	double draw_radius = radius;
-	double max_radius = (width < height ? width : height) / 2.0;
+	int shorter = height;
+	if (width < height) {
+		shorter = width;
+	}
+	double max_radius = shorter / 2.0;
 	if (draw_radius > max_radius) {
 		draw_radius = max_radius;
 	}
@@ -360,10 +364,10 @@ static bool add_node_candidate(struct collect_ctx *ctx, struct shale_node *node,
 	return true;
 }
 
-/* Monocle leaves all share the same full-screen node->rectangle (only the
- * topmost is actually drawn), so labeling them at their real rectangle would
- * stack every label on top of each other. Spread them across a grid over
- * the desktop instead, purely for label placement -- doesn't touch layout. */
+// Monocle leaves all share the same full-screen node->rectangle (only the
+// topmost is actually drawn), so labeling them at their real rectangle would
+// stack every label on top of each other. Spread them across a grid over
+// the desktop instead, purely for label placement -- doesn't touch layout.
 static struct wlr_box monocle_slot_box(struct wlr_box area, int index,
 				       int count) {
 	int cols = (int)ceil(sqrt((double)count));
@@ -524,9 +528,11 @@ static void run_action(struct shale_server *server, uint32_t node_id) {
 	}
 	struct ipc_response resp = ipc_exec(server, &cmd, NULL);
 	if (resp.status != IPC_OK) {
-		shale_log_error("easymotion action failed: %s",
-				resp.payload != NULL ? resp.payload
-						     : "unknown error");
+		const char *payload = "unknown error";
+		if (resp.payload != NULL) {
+			payload = resp.payload;
+		}
+		shale_log_error("easymotion action failed: %s", payload);
 	}
 	free(resp.payload);
 }
@@ -541,10 +547,10 @@ void shale_easymotion_finish(struct shale_server *server) {
 	easymotion_clear(server);
 }
 
-/* The scene is a flat list of siblings under server->scene->tree, and
- * everything from focus-raise to scratchpad-show reorders it with its own
- * raise_to_top() call. Re-asserting every frame is cheaper and far less
- * fragile than hunting down and patching every such call site. */
+// The scene is a flat list of siblings under server->scene->tree, and
+// everything from focus-raise to scratchpad-show reorders it with its own
+// raise_to_top() call. Re-asserting every frame is cheaper and far less
+// fragile than hunting down and patching every such call site.
 void shale_easymotion_ensure_on_top(struct shale_server *server) {
 	if (server->easymotion.active &&
 	    server->easymotion.scene_tree != NULL) {
@@ -561,8 +567,11 @@ bool shale_easymotion_begin(struct shale_server *server, const char *action,
 	}
 	easymotion_clear(server);
 	snprintf(server->easymotion.action, sizeof(server->easymotion.action),
-		 "%s",
-		 action != NULL && action[0] != '\0' ? action : DEFAULT_ACTION);
+		 "%s", DEFAULT_ACTION);
+	if (action != NULL && action[0] != '\0') {
+		snprintf(server->easymotion.action,
+			 sizeof(server->easymotion.action), "%s", action);
+	}
 	if (strstr(server->easymotion.action, "{}") == NULL) {
 		snprintf(err, errlen, "easymotion action must contain '{}'");
 		return false;

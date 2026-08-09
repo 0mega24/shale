@@ -9,7 +9,10 @@ static bool flag_is(const char *a, const char *shortf, const char *longf) {
 }
 
 static bool is_filter_word(const char *w) {
-	const char *s = (w[0] == '~' || w[0] == '!') ? w + 1 : w;
+	const char *s = w;
+	if (w[0] == '~' || w[0] == '!') {
+		s = w + 1;
+	}
 	return strcmp(s, "floating") == 0 || strcmp(s, "tiled") == 0 ||
 	       strcmp(s, "hidden") == 0 || strcmp(s, "urgent") == 0 ||
 	       strcmp(s, "leaf") == 0 || strcmp(s, "window") == 0 ||
@@ -107,7 +110,10 @@ static bool parse_selector(const char *tok, struct ipc_selector *sel, char *err,
 			return false;
 		}
 		bool neg = seg[0] == '~' || seg[0] == '!';
-		const char *name = neg ? seg + 1 : seg;
+		const char *name = seg;
+		if (neg) {
+			name = seg + 1;
+		}
 		struct ipc_filter *f = &sel->filters[sel->filter_count++];
 		f->negate = neg;
 		if (strcmp(name, "floating") == 0)
@@ -720,12 +726,12 @@ static bool parse_monitor(int argc, char **argv,
 			}
 			act->kind = MACT_SCALE;
 			act->scale = atof(argv[i]);
-			/* Fractional (non-integer) per-output scaling is a
-			 * SCOPE.md "Later stage" item, not implemented --
-			 * reject rather than silently apply a fractional
-			 * wlr_output scale, found 2026-07-27
-			 * (docs/execution-plan-2026-07-27.md Step 6) when this
-			 * had no validation at all. */
+			// Fractional (non-integer) per-output scaling is a
+			// SCOPE.md "Later stage" item, not implemented --
+			// reject rather than silently apply a fractional
+			// wlr_output scale, found 2026-07-27
+			// (docs/execution-plan-2026-07-27.md Step 6) when this
+			// had no validation at all.
 			if (act->scale < 1.0 ||
 			    act->scale != (double)(long)act->scale) {
 				snprintf(
@@ -890,8 +896,11 @@ static bool parse_config(int argc, char **argv, struct ipc_config_command *out,
 		out->scope_is_monitor = strcmp(argv[i], "-m") == 0;
 		i++;
 		if (i >= argc) {
-			snprintf(err, errlen, "%s requires a selector",
-				 out->scope_is_monitor ? "-m" : "-d");
+			const char *flag = "-d";
+			if (out->scope_is_monitor) {
+				flag = "-m";
+			}
+			snprintf(err, errlen, "%s requires a selector", flag);
 			return false;
 		}
 		out->has_scope = true;

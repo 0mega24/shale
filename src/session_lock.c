@@ -175,10 +175,10 @@ void shale_session_lock_init(struct shale_server *server) {
 		      &server->new_session_lock);
 }
 
-/* session_lock_manager is a wlroots global torn down by
- * wl_display_destroy(), which asserts events.new_lock's listener list is
- * empty first -- same class of bug as shale_seat_finish()/
- * shale_input_finish(). */
+// session_lock_manager is a wlroots global torn down by
+// wl_display_destroy(), which asserts events.new_lock's listener list is
+// empty first -- same class of bug as shale_seat_finish()/
+// shale_input_finish().
 void shale_session_lock_finish(struct shale_server *server) {
 	wl_list_remove(&server->new_session_lock.link);
 }

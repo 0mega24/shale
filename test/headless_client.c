@@ -12,11 +12,11 @@
 
 #include "xdg-shell-client-protocol.h"
 
-/*
- * The smallest possible mapped xdg-shell client: exists purely so the
- * Layer 2 contract test (docs/testing.md) has a real window for `shalec
- * node ...` to operate on. Runs until killed or sent xdg_toplevel.close.
- */
+//
+// The smallest possible mapped xdg-shell client: exists purely so the
+// Layer 2 contract test (docs/testing.md) has a real window for `shalec
+// node ...` to operate on. Runs until killed or sent xdg_toplevel.close.
+//
 
 static struct wl_compositor *compositor;
 static struct xdg_wm_base *wm_base;
@@ -165,15 +165,15 @@ int main(void) {
 	printf("mapped\n");
 	fflush(stdout);
 
-	/*
-	 * SHALE_HEADLESS_RECOMMIT_AFTER_MS=<n>: after mapping, sleep n
-	 * milliseconds and commit an identical buffer again -- simulates a
-	 * client redraw with unchanged content (e.g. a terminal recommitting
-	 * because the user typed) after some settling period, so a test can
-	 * compare compositor-side effects state (blur, opacity, corner
-	 * masking) from right after map against state after a later, ordinary
-	 * recommit. Prints "recommitted" once done.
-	 */
+	//
+	// SHALE_HEADLESS_RECOMMIT_AFTER_MS=<n>: after mapping, sleep n
+	// milliseconds and commit an identical buffer again -- simulates a
+	// client redraw with unchanged content (e.g. a terminal recommitting
+	// because the user typed) after some settling period, so a test can
+	// compare compositor-side effects state (blur, opacity, corner
+	// masking) from right after map against state after a later, ordinary
+	// recommit. Prints "recommitted" once done.
+	//
 	const char *recommit_after = getenv("SHALE_HEADLESS_RECOMMIT_AFTER_MS");
 	if (recommit_after != NULL) {
 		int ms = atoi(recommit_after);
@@ -191,15 +191,15 @@ int main(void) {
 		fflush(stdout);
 	}
 
-	/*
-	 * SHALE_HEADLESS_RESIZE_AFTER_MS=<n>: after mapping at 100x100, sleep
-	 * n ms then commit a *different*-sized buffer (60x45) without shale
-	 * ever having requested a resize -- reproduces an ordinary (non-
-	 * transient) floating window's client recommitting a smaller buffer
-	 * on its own, observed with Nemo's main window across a TTY VT switch
-	 * (see resync_floating_box_to_surface_size() in src/surface.c). Prints
-	 * "resized" once done.
-	 */
+	//
+	// SHALE_HEADLESS_RESIZE_AFTER_MS=<n>: after mapping at 100x100, sleep
+	// n ms then commit a *different*-sized buffer (60x45) without shale
+	// ever having requested a resize -- reproduces an ordinary (non-
+	// transient) floating window's client recommitting a smaller buffer
+	// on its own, observed with Nemo's main window across a TTY VT switch
+	// (see resync_floating_box_to_surface_size() in src/surface.c). Prints
+	// "resized" once done.
+	//
 	const char *resize_after = getenv("SHALE_HEADLESS_RESIZE_AFTER_MS");
 	if (resize_after != NULL) {
 		int ms = atoi(resize_after);
@@ -220,15 +220,15 @@ int main(void) {
 		fflush(stdout);
 	}
 
-	/*
-	 * SHALE_HEADLESS_CHILD=1 additionally maps a second toplevel with
-	 * xdg_toplevel_set_parent() pointed at the first -- exercises the
-	 * transient/dialog auto-float path (src/surface.c's
-	 * toplevel_is_transient()), found missing via a real Nemo dialog
-	 * getting force-tiled on a real desktop. xdg-shell's parent
-	 * relationship needs both toplevels' proxies in the same client
-	 * connection, so this lives here rather than as a second process.
-	 */
+	//
+	// SHALE_HEADLESS_CHILD=1 additionally maps a second toplevel with
+	// xdg_toplevel_set_parent() pointed at the first -- exercises the
+	// transient/dialog auto-float path (src/surface.c's
+	// toplevel_is_transient()), found missing via a real Nemo dialog
+	// getting force-tiled on a real desktop. xdg-shell's parent
+	// relationship needs both toplevels' proxies in the same client
+	// connection, so this lives here rather than as a second process.
+	//
 	struct xdg_toplevel *child_toplevel = NULL;
 	struct xdg_surface *child_xdg_surface = NULL;
 	struct wl_surface *child_surface = NULL;
@@ -261,16 +261,16 @@ int main(void) {
 		printf("child-mapped\n");
 		fflush(stdout);
 
-		/*
-		 * SHALE_HEADLESS_CHILD_RESIZE_AFTER_MS=<n>: after the child
-		 * maps at 80x60, sleep n ms then commit a *different*-sized
-		 * buffer (120x90) without shale ever having requested a resize
-		 * -- reproduces a real Nemo confirm/delete dialog committing a
-		 * placeholder size at map, then its real size once content
-		 * finishes laying out (see
-		 * resync_floating_box_to_surface_size() in src/surface.c).
-		 * Prints "child-resized" once done.
-		 */
+		//
+		// SHALE_HEADLESS_CHILD_RESIZE_AFTER_MS=<n>: after the child
+		// maps at 80x60, sleep n ms then commit a *different*-sized
+		// buffer (120x90) without shale ever having requested a resize
+		// -- reproduces a real Nemo confirm/delete dialog committing a
+		// placeholder size at map, then its real size once content
+		// finishes laying out (see
+		// resync_floating_box_to_surface_size() in src/surface.c).
+		// Prints "child-resized" once done.
+		//
 		const char *child_resize_after =
 		    getenv("SHALE_HEADLESS_CHILD_RESIZE_AFTER_MS");
 		if (child_resize_after != NULL) {

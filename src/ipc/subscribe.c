@@ -156,16 +156,26 @@ static void build_terse(const struct shale_event *e, char *out, size_t outlen) {
 		    e->monitor_id, e->desktop_id, e->node_id, e->geometry.width,
 		    e->geometry.height, e->geometry.x, e->geometry.y);
 		break;
-	case EVENT_NODE_STATE:
+	case EVENT_NODE_STATE: {
+		const char *state_enabled = "off";
+		if (e->bool_val) {
+			state_enabled = "on";
+		}
 		snprintf(out, outlen, "node_state 0x%x 0x%x 0x%x %s %s",
 			 e->monitor_id, e->desktop_id, e->node_id, e->str_val,
-			 e->bool_val ? "on" : "off");
+			 state_enabled);
 		break;
-	case EVENT_NODE_FLAG:
+	}
+	case EVENT_NODE_FLAG: {
+		const char *flag_enabled = "off";
+		if (e->bool_val) {
+			flag_enabled = "on";
+		}
 		snprintf(out, outlen, "node_flag 0x%x 0x%x 0x%x %s %s",
 			 e->monitor_id, e->desktop_id, e->node_id, e->str_val,
-			 e->bool_val ? "on" : "off");
+			 flag_enabled);
 		break;
+	}
 	case EVENT_POINTER_ACTION:
 		snprintf(out, outlen, "pointer_action 0x%x 0x%x 0x%x %s",
 			 e->monitor_id, e->desktop_id, e->node_id, e->str_val);
@@ -212,7 +222,10 @@ static char desktop_letter(struct shale_desktop *d, bool is_current) {
 	} else {
 		letter = 'f';
 	}
-	return is_current ? letter : (char)toupper((unsigned char)letter);
+	if (!is_current) {
+		letter = (char)toupper((unsigned char)letter);
+	}
+	return letter;
 }
 
 static char node_state_letter(enum shale_node_state state) {
@@ -229,16 +242,7 @@ static char node_state_letter(enum shale_node_state state) {
 	return 'T';
 }
 
-/*
- * Mirrors real bspwm's `bspc subscribe report` line so an existing
- * bspwm-driven polybar/waybar module can parse `shalec subscribe report`
- * unmodified (docs/ipc.md): W, then per monitor `M`/`m` + name followed by
- * that monitor's desktops as one status letter + name each (lower = that
- * monitor's current desktop, upper = not), then `:L<T|M>` for the focused
- * desktop's layout, then `:T<letter>` + `:G<flags>` for the focused node
- * (both omitted if nothing is focused, matching bspwm's own omission when
- * a desktop is empty).
- */
+/* Report output mirrors bspwm for existing bar modules; see design notes. */
 char *shale_ipc_build_report(struct shale_server *server) {
 	struct strbuf sb;
 	sb_init(&sb);
@@ -247,18 +251,29 @@ char *shale_ipc_build_report(struct shale_server *server) {
 	struct shale_monitor *focused_m = shale_focused_monitor(server);
 	for (struct shale_monitor *m = server->mon_head; m != NULL;
 	     m = m->next) {
-		sb_appendf(&sb, "%s%x", m == focused_m ? "M" : "m", m->id);
+		const char *monitor_prefix = "m";
+		if (m == focused_m) {
+			monitor_prefix = "M";
+		}
+		sb_appendf(&sb, "%s%x", monitor_prefix, m->id);
 		for (struct shale_desktop *d = m->desk_head; d != NULL;
 		     d = d->next) {
+			const char *name = "0";
+			if (d->name[0] != '\0') {
+				name = d->name;
+			}
 			sb_appendf(&sb, "%c%s", desktop_letter(d, d == m->desk),
-				   d->name[0] != '\0' ? d->name : "0");
+				   name);
 		}
 	}
 
 	struct shale_desktop *fd = shale_focused_desktop(server);
 	if (fd != NULL) {
-		sb_appendf(&sb, ":L%s",
-			   fd->layout == DESKTOP_MONOCLE ? "M" : "T");
+		const char *layout = "T";
+		if (fd->layout == DESKTOP_MONOCLE) {
+			layout = "M";
+		}
+		sb_appendf(&sb, ":L%s", layout);
 	}
 
 	struct shale_toplevel *ft = server->focused_toplevel;

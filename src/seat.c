@@ -46,12 +46,14 @@ void shale_focus_toplevel(struct shale_toplevel *toplevel,
 	struct shale_server *server = toplevel->server;
 	struct wlr_seat *seat = server->seat;
 	struct wlr_surface *prev_surface = seat->keyboard_state.focused_surface;
-	struct wlr_surface *prev_root =
-	    prev_surface != NULL ? wlr_surface_get_root_surface(prev_surface)
-				 : NULL;
-	struct wlr_surface *root_surface =
-	    surface != NULL ? wlr_surface_get_root_surface(surface)
-			    : shale_toplevel_surface(toplevel);
+	struct wlr_surface *prev_root = NULL;
+	if (prev_surface != NULL) {
+		prev_root = wlr_surface_get_root_surface(prev_surface);
+	}
+	struct wlr_surface *root_surface = shale_toplevel_surface(toplevel);
+	if (surface != NULL) {
+		root_surface = wlr_surface_get_root_surface(surface);
+	}
 	struct shale_toplevel *prev_toplevel = server->focused_toplevel;
 	bool same_surface = prev_root == root_surface;
 	if (!same_surface && prev_toplevel != NULL) {
@@ -60,11 +62,11 @@ void shale_focus_toplevel(struct shale_toplevel *toplevel,
 	struct wlr_keyboard *keyboard = wlr_seat_get_keyboard(seat);
 	wlr_scene_node_raise_to_top(&toplevel->scene_tree->node);
 	shale_toplevel_set_activated(toplevel, true);
-	/*
-	 * Track keyboard_state.focused_surface even with zero keyboards
-	 * attached (headless test sessions, or a session that's briefly
-	 * keyboard-less): IPC's "focused" node selector depends on it.
-	 */
+	//
+	// Track keyboard_state.focused_surface even with zero keyboards
+	// attached (headless test sessions, or a session that's briefly
+	// keyboard-less): IPC's "focused" node selector depends on it.
+	//
 	if (!same_surface) {
 		if (keyboard != NULL) {
 			wlr_seat_keyboard_notify_enter(
@@ -78,23 +80,13 @@ void shale_focus_toplevel(struct shale_toplevel *toplevel,
 	server->focused_toplevel = toplevel;
 	if (prev_toplevel != NULL && prev_toplevel != toplevel) {
 		shale_border_update(prev_toplevel, false);
-		/* Border color/activation aren't the only per-focus state:
-		 * blur's "only blur bottom layer" fast path (src/surface.c)
-		 * also depends on !anim.active, and effects are otherwise only
-		 * ever recomputed by a client recommit (xdg_toplevel_commit) or
-		 * an explicit trigger elsewhere -- neither of which a plain
-		 * focus-only click guarantees. Reapply here so
-		 * blur/opacity/corner state can't silently drift out of sync
-		 * with the surface that just lost focus. */
+		/* Reapply effects so focus-only clicks cannot leave drift. */
 		shale_effects_apply_toplevel(prev_toplevel);
 	}
 	shale_border_update(toplevel, true);
 	shale_effects_apply_toplevel(toplevel);
 
-	/*
-	 * A scratchpad toplevel has no tree node: focusing one must not touch
-	 * desktop focus/history/borders, which all assume a tiled node.
-	 */
+	/* Scratchpads have no tiled node, so skip desktop focus/history. */
 	if (toplevel->node != NULL && toplevel->floating_entry == NULL) {
 		struct shale_desktop *d =
 		    shale_node_owning_desktop(server, toplevel->node);
@@ -119,11 +111,7 @@ void shale_focus_toplevel(struct shale_toplevel *toplevel,
 		}
 	}
 
-	/*
-	 * A visible scratchpad window hides itself the moment focus moves
-	 * away, regardless of what it moved to (another tiled window, a
-	 * different scratchpad entry, anything).
-	 */
+	/* Visible scratchpads hide when focus moves away. */
 	shale_scratchpad_blur(server, prev_surface, root_surface);
 
 	shale_scene_restack(server);
@@ -174,25 +162,25 @@ void shale_reset_cursor_mode(struct shale_server *server) {
 	switch (server->cursor_mode) {
 	case SHALE_CURSOR_MOVE:
 	case SHALE_CURSOR_MOVE_TILED:
-		emit_pointer_action(server,
-				    server->grabbed_toplevel != NULL
-					? server->grabbed_toplevel->node
-					: NULL,
-				    "move_end");
+		struct shale_node *move_node = NULL;
+		if (server->grabbed_toplevel != NULL) {
+			move_node = server->grabbed_toplevel->node;
+		}
+		emit_pointer_action(server, move_node, "move_end");
 		break;
 	case SHALE_CURSOR_RESIZE:
-		emit_pointer_action(server,
-				    server->grabbed_toplevel != NULL
-					? server->grabbed_toplevel->node
-					: NULL,
-				    "resize_end");
+		struct shale_node *resize_node = NULL;
+		if (server->grabbed_toplevel != NULL) {
+			resize_node = server->grabbed_toplevel->node;
+		}
+		emit_pointer_action(server, resize_node, "resize_end");
 		break;
 	case SHALE_CURSOR_RESIZE_TILED:
-		emit_pointer_action(server,
-				    server->resize_fence_v != NULL
-					? server->resize_fence_v
-					: server->resize_fence_h,
-				    "resize_end");
+		struct shale_node *fence = server->resize_fence_h;
+		if (server->resize_fence_v != NULL) {
+			fence = server->resize_fence_v;
+		}
+		emit_pointer_action(server, fence, "resize_end");
 		break;
 	case SHALE_CURSOR_PASSTHROUGH:
 		break;
@@ -626,11 +614,11 @@ void shale_begin_tiled_resize(struct shale_server *server, struct shale_node *n,
 		return;
 	}
 	server->cursor_mode = SHALE_CURSOR_RESIZE_TILED;
-	emit_pointer_action(server,
-			    server->resize_fence_v != NULL
-				? server->resize_fence_v
-				: server->resize_fence_h,
-			    "resize_begin");
+	struct shale_node *fence = server->resize_fence_h;
+	if (server->resize_fence_v != NULL) {
+		fence = server->resize_fence_v;
+	}
+	emit_pointer_action(server, fence, "resize_begin");
 	server->tiled_grab_x = server->cursor->x;
 	server->tiled_grab_y = server->cursor->y;
 }
@@ -704,24 +692,24 @@ void shale_seat_init(struct shale_server *server) {
 	}
 }
 
-/* wlr_cursor_destroy() asserts every one of its signals' listener lists is
- * empty (subprojects/wlroots/types/wlr_cursor.c) -- it does not remove
- * listeners on the caller's behalf the way wl_display_destroy_clients()
- * does for client-owned resources. The 5 listeners shale_seat_init() wires
- * onto server->cursor are static struct wl_listener fields, never unlinked
- * anywhere else, so main.c's wlr_cursor_destroy(server.cursor) call
- * SIGABRTs on every clean shutdown without this. */
+// wlr_cursor_destroy() asserts every one of its signals' listener lists is
+// empty (subprojects/wlroots/types/wlr_cursor.c) -- it does not remove
+// listeners on the caller's behalf the way wl_display_destroy_clients()
+// does for client-owned resources. The 5 listeners shale_seat_init() wires
+// onto server->cursor are static struct wl_listener fields, never unlinked
+// anywhere else, so main.c's wlr_cursor_destroy(server.cursor) call
+// SIGABRTs on every clean shutdown without this.
 void shale_seat_finish(struct shale_server *server) {
 	wl_list_remove(&server->cursor_motion.link);
 	wl_list_remove(&server->cursor_motion_absolute.link);
 	wl_list_remove(&server->cursor_button.link);
 	wl_list_remove(&server->cursor_axis.link);
 	wl_list_remove(&server->cursor_frame.link);
-	/* server->seat and server->cursor_shape_manager are wlroots globals
-	 * torn down by wl_display_destroy(), which -- same as
-	 * wlr_backend_finish()/wlr_cursor_destroy() -- asserts these signals'
-	 * listener lists are empty first and does not remove listeners
-	 * itself. */
+	// server->seat and server->cursor_shape_manager are wlroots globals
+	// torn down by wl_display_destroy(), which -- same as
+	// wlr_backend_finish()/wlr_cursor_destroy() -- asserts these signals'
+	// listener lists are empty first and does not remove listeners
+	// itself.
 	wl_list_remove(&server->request_cursor.link);
 	wl_list_remove(&server->request_set_selection.link);
 	if (server->cursor_shape_manager != NULL) {

@@ -19,7 +19,7 @@ static const char *level_prefix(enum shale_log_level level) {
 	case SHALE_LOG_DEBUG:
 		return "[DEBUG]";
 	}
-	return "[?????]";
+	return "[UNKWN]";
 }
 
 static const char *level_color(enum shale_log_level level) {
@@ -48,7 +48,10 @@ void shale_log(enum shale_log_level level, const char *fmt, ...) {
 	}
 
 	const char *color = level_color(level);
-	const char *reset = color[0] != '\0' ? "\033[0m" : "";
+	const char *reset = "";
+	if (color[0] != '\0') {
+		reset = "\033[0m";
+	}
 	fprintf(stderr, "%s%s%s ", color, level_prefix(level), reset);
 
 	va_list args;

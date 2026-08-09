@@ -1,4 +1,0 @@
-0x1
-0x5
-0x2
-{"version":2,"type":"tree","root":{"id":"0x5","rectangle":{"x":4,"y":716,"width":1114,"height":680},"state":"tiled","layer":"normal","effects":{"opacity":1.0000,"corner":12,"blur":true,"animation":{"window_open":0,"window_close":0,"move":0,"resize":0,"workspace":0,"profile":"default"}},"flags":[],"type":"leaf","client":{"app_id":"Alacritty","title":"~/projects/shale"}}}

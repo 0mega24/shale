@@ -17,6 +17,7 @@
 #include <wlr/types/wlr_cursor_shape_v1.h>
 #include <wlr/types/wlr_data_control_v1.h>
 #include <wlr/types/wlr_data_device.h>
+#include <wlr/types/wlr_ext_foreign_toplevel_list_v1.h>
 #include <wlr/types/wlr_ext_image_capture_source_v1.h>
 #include <wlr/types/wlr_ext_image_copy_capture_v1.h>
 #include <wlr/types/wlr_foreign_toplevel_management_v1.h>
@@ -126,6 +127,38 @@ static int handle_lua_reload(int signal_number, void *data) {
 	return 0;
 }
 
+static void handle_ext_foreign_toplevel_image_capture_source_request(
+    struct wl_listener *listener, void *data) {
+	struct shale_server *server =
+	    wl_container_of(listener, server,
+			    ext_foreign_toplevel_image_capture_source_request);
+	struct wlr_ext_foreign_toplevel_image_capture_source_manager_v1_request
+	    *request = data;
+	struct shale_toplevel *toplevel = NULL;
+	if (request->toplevel_handle != NULL) {
+		toplevel = request->toplevel_handle->data;
+	}
+	struct wlr_ext_image_capture_source_v1 *source = NULL;
+	if (toplevel != NULL && toplevel->scene_tree != NULL) {
+		source = wlr_ext_image_capture_source_v1_create_with_scene_node(
+		    &toplevel->scene_tree->node,
+		    wl_display_get_event_loop(server->wl_display),
+		    server->allocator, server->renderer);
+	}
+	wlr_ext_foreign_toplevel_image_capture_source_manager_v1_request_accept(
+	    request, source);
+}
+
+static void shale_ext_foreign_toplevel_image_capture_source_finish(
+    struct shale_server *server) {
+	if (server->ext_foreign_toplevel_image_capture_source_manager == NULL) {
+		return;
+	}
+	wl_list_remove(
+	    &server->ext_foreign_toplevel_image_capture_source_request.link);
+	server->ext_foreign_toplevel_image_capture_source_manager = NULL;
+}
+
 int main(int argc, char *argv[]) {
 	wlr_log_init(WLR_DEBUG, NULL);
 	/* wlroots keeps its own logger; Shale-owned messages use shale_log_*().
@@ -152,14 +185,8 @@ int main(int argc, char *argv[]) {
 	struct shale_server server = {0};
 	server.restart_argv = argv;
 	wl_list_init(&server.children);
-	/*
-	 * shale_ipc_init() re-does this, but monitor/output hotplug can emit
-	 * IPC events (shale_ipc_emit() walks server.ipc.connections) before
-	 * shale_ipc_init() runs -- e.g. SHALE_HEADLESS_EXTRA_OUTPUTS adding
-	 * extra outputs below, well before the IPC socket is up. Initialize
-	 * the list this early so that's never a use of an uninitialized
-	 * wl_list.
-	 */
+	/* Hotplug can emit IPC events before shale_ipc_init(); see design
+	 * notes. */
 	wl_list_init(&server.ipc.connections);
 	wl_list_init(&runtime_headless_outputs);
 
@@ -214,11 +241,25 @@ int main(int argc, char *argv[]) {
 	    wlr_screencopy_manager_v1_create(server.wl_display);
 	server.foreign_toplevel_manager =
 	    wlr_foreign_toplevel_manager_v1_create(server.wl_display);
+	server.ext_foreign_toplevel_list =
+	    wlr_ext_foreign_toplevel_list_v1_create(server.wl_display, 1);
 	server.ext_image_copy_capture_manager =
 	    wlr_ext_image_copy_capture_manager_v1_create(server.wl_display, 1);
 	server.ext_output_image_capture_source_manager =
 	    wlr_ext_output_image_capture_source_manager_v1_create(
 		server.wl_display, 1);
+	server.ext_foreign_toplevel_image_capture_source_manager =
+	    wlr_ext_foreign_toplevel_image_capture_source_manager_v1_create(
+		server.wl_display, 1);
+	if (server.ext_foreign_toplevel_image_capture_source_manager != NULL) {
+		server.ext_foreign_toplevel_image_capture_source_request
+		    .notify =
+		    handle_ext_foreign_toplevel_image_capture_source_request;
+		wl_signal_add(
+		    &server.ext_foreign_toplevel_image_capture_source_manager
+			 ->events.new_request,
+		    &server.ext_foreign_toplevel_image_capture_source_request);
+	}
 	server.single_pixel_buffer_manager =
 	    wlr_single_pixel_buffer_manager_v1_create(server.wl_display);
 	server.gamma_control_manager =
@@ -281,19 +322,12 @@ int main(int argc, char *argv[]) {
 		return 1;
 	}
 
-	/*
-	 * The headless backend's autocreate default gives exactly one output;
-	 * test/contract scripts that need a second (or third) real output for
-	 * multi-monitor coverage ask for it explicitly, since there's no
-	 * confirmed wlroots-side env var for this in the installed version.
-	 * wlr_backend_autocreate always wraps the real backend(s) in a multi
-	 * backend, so the headless backend itself has to be found via
-	 * wlr_multi_for_each_backend rather than checked on server.backend
-	 * directly.
-	 */
+	/* Tests request extra headless outputs explicitly; see design notes. */
 	const char *extra_outputs_env = getenv("SHALE_HEADLESS_EXTRA_OUTPUTS");
-	int extra_outputs =
-	    extra_outputs_env != NULL ? atoi(extra_outputs_env) : 0;
+	int extra_outputs = 0;
+	if (extra_outputs_env != NULL) {
+		extra_outputs = atoi(extra_outputs_env);
+	}
 	if (extra_outputs > 0) {
 		shale_add_headless_outputs(server.backend, extra_outputs);
 	}
@@ -303,22 +337,12 @@ int main(int argc, char *argv[]) {
 		server.render_timer = wlr_render_timer_create(server.renderer);
 	}
 
-	/*
-	 * Lua evaluates after the backend is started (real/headless outputs are
-	 * enumerated synchronously by wlr_backend_start -> server_new_output),
-	 * not before -- plan-lua-config-core.md requirement 7 ("enumerate
-	 * outputs -> run init.lua -> apply all results in one batch"). Running
-	 * it earlier (as Stage 4a originally did) left shale.monitors() always
-	 * empty on the very first load and meant a monitor()/config_for()
-	 * declaration for the machine's actual (already-connected) identity
-	 * couldn't take effect until the pending-profile store's connect-time
-	 * apply ran anyway -- correct eventually, but not "applied in one
-	 * batch" the way a reload already behaves.
-	 */
+	/* Lua runs after outputs enumerate, preserving batch semantics. */
 	shale_lua_init(&server);
 
 	if (!shale_ipc_init(&server)) {
 		shale_log_error("failed to start IPC socket");
+		shale_ext_foreign_toplevel_image_capture_source_finish(&server);
 		wl_display_destroy(server.wl_display);
 		return 1;
 	}
@@ -360,6 +384,7 @@ int main(int argc, char *argv[]) {
 	shale_surface_finish(&server);
 	shale_layer_shell_finish(&server);
 	shale_session_lock_finish(&server);
+	shale_ext_foreign_toplevel_image_capture_source_finish(&server);
 	wl_display_destroy(server.wl_display);
 	return 0;
 }

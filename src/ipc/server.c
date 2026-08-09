@@ -87,8 +87,10 @@ static bool write_all(int fd, const void *buf, size_t len) {
 
 static void send_response(int fd, struct ipc_response *resp) {
 	uint8_t status = (uint8_t)resp->status;
-	uint32_t len =
-	    resp->payload != NULL ? (uint32_t)strlen(resp->payload) : 0;
+	uint32_t len = 0;
+	if (resp->payload != NULL) {
+		len = (uint32_t)strlen(resp->payload);
+	}
 	write_all(fd, &status, 1);
 	write_all(fd, &len, 4);
 	if (len > 0) {

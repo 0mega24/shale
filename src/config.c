@@ -107,7 +107,10 @@ void shale_config_reset(struct shale_server *server) {
 
 const char *shale_config_get(struct shale_server *server, const char *key) {
 	struct shale_config_entry *e = find_entry(server, key);
-	return e != NULL ? e->value : NULL;
+	if (e == NULL) {
+		return NULL;
+	}
+	return e->value;
 }
 
 static bool config_set(struct shale_server *server, const char *key,

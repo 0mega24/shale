@@ -456,16 +456,16 @@ static void test_scoped_config_drives_layout(void) {
 	CHECK(n->rectangle.width == 160);
 }
 
-/*
- * Direct regression coverage for the bug this stage fixes: a monitor's own
- * rectangle used to be a second, independently-maintained copy of the
- * global layout box that only ever grew (refreshed on a new output binding)
- * and never shrank back down on resize/rescale of an existing output.
- * shale_desktop_layout_rect/shale_tree_relayout_monitor now derive layout
- * strictly from each monitor's own rectangle, so two monitors relayout
- * independently and a monitor's rect can shrink freely without another
- * monitor's geometry leaking in.
- */
+//
+// Direct regression coverage for the bug this stage fixes: a monitor's own
+// rectangle used to be a second, independently-maintained copy of the
+// global layout box that only ever grew (refreshed on a new output binding)
+// and never shrank back down on resize/rescale of an existing output.
+// shale_desktop_layout_rect/shale_tree_relayout_monitor now derive layout
+// strictly from each monitor's own rectangle, so two monitors relayout
+// independently and a monitor's rect can shrink freely without another
+// monitor's geometry leaking in.
+//
 static void test_monitor_rect_independence(void) {
 	struct shale_server server;
 	setup_server(&server, 300, 200);
@@ -509,12 +509,12 @@ static void test_monitor_rect_independence(void) {
 	CHECK(b_leaf->rectangle.height == 100);
 }
 
-/*
- * bspwm orders its monitor list by rectangle: top-to-bottom, then
- * left-to-right. shale_monitor_bind_output's first real output reuses the
- * output-less bootstrap monitor created at startup (no new allocation);
- * later outputs are inserted into mon_head/mon_tail in that same order.
- */
+//
+// bspwm orders its monitor list by rectangle: top-to-bottom, then
+// left-to-right. shale_monitor_bind_output's first real output reuses the
+// output-less bootstrap monitor created at startup (no new allocation);
+// later outputs are inserted into mon_head/mon_tail in that same order.
+//
 static void test_monitor_bind_output_ordering(void) {
 	struct shale_server server;
 	setup_server(&server, 300, 200);
@@ -693,10 +693,10 @@ static void test_unplug_monitor_migrates_floating_toplevel(void) {
 	wl_list_remove(&entry.link);
 }
 
-/*
- * root (VERTICAL): left half | c (100,0,100,100)
- *   left (HORIZONTAL): a (0,0,100,50) / b (0,50,100,50)
- */
+//
+// root (VERTICAL): left half | c (100,0,100,100)
+// left (HORIZONTAL): a (0,0,100,50) / b (0,50,100,50)
+//
 static void test_tree_find_fence(void) {
 	struct shale_node *a = leaf(1);
 	struct shale_node *b = leaf(2);

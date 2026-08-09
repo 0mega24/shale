@@ -177,9 +177,9 @@ static void test_runtime_error_rejects_atomically(void) {
 	const char *before = shale_config_get(&server, "border_width");
 	CHECK(strcmp(before, "3") == 0);
 
-	/* second bind stages fine, then a runtime error aborts the whole
-	 * script -- nothing from this candidate should apply, including the
-	 * config() call that ran before the error. */
+	// second bind stages fine, then a runtime error aborts the whole
+	// script -- nothing from this candidate should apply, including the
+	// config() call that ran before the error.
 	write_init_lua("config(\"border_width\", \"77\")\n"
 		       "bind(\"super+c\", \"true\")\n"
 		       "error(\"boom\")\n");

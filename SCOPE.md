@@ -37,6 +37,18 @@ core is solid, not a separate release someday.
   below).
 - Multi-desktop: full `desktop`/`monitor` command surface (focus, swap,
   move, reorder, rename, remove, reset, add-void).
+- Workspace groups / dynamic monitor workspace policy (added 2026-08-05;
+  requirements in `prd-hybrid-workspace-groups.md`): a Lua-configured
+  policy layer over the per-monitor desktop rings that can express hybrid
+  virtual/split workspace layouts such as "workspace 1 activates laptop:1
+  and remote:1, workspace 2 is laptop-only, workspace 3 is remote-only."
+  This is Core because it defines the day-to-day workspace semantics that
+  overview, Waybar/status output, monitor reconnect, and keybind defaults
+  must respect. The compositor must never destroy or make windows
+  unreachable just because a monitor role disappears; missing-monitor
+  members are either parked, temporarily collapsed onto a fallback monitor,
+  or moved by explicit policy, then restored by monitor identity when the
+  role returns.
 - Scoped config (`config -m SEL`, `config -d SEL`), lookup order
   desktop → monitor → global.
 - xdg-shell and Xwayland (already implemented and contract-tested — not
@@ -93,18 +105,22 @@ core is solid, not a separate release someday.
   BSP tree). Real goal, sequenced late because it needs the tree/scene
   translator boundary (`docs/architecture.md`) to be stable first so a
   second layout engine has a clean seam to plug into instead of forking
-  `tree.c`. Reference when this phase starts: `inclement/vivarium`
+  `tree.c`; planning record in `prd-non-bsp-layouts.md`. Reference when
+  this phase starts: `inclement/vivarium`
   (wlroots-based, non-BSP tiling layouts) — worth reading its layout
   module for shape ideas before designing shale's own, same spirit as
   checking `0mega24/bspwm` before designing scratchpad.
 - Screenshot IPC command, clipboard IPC command (protocols land early via
-  scenefx/wlroots; the `shalec` convenience wrappers come after).
+  scenefx/wlroots; the `shalec` convenience wrappers come after; planning
+  record in `prd-screenshot-clipboard-wrappers.md`).
 - Touchpad gestures. Unlock condition sharpened 2026-07-27: the concrete
   first consumer is the overview's 4-finger-swipe toggle and 3-finger
-  section scroll (`prd-overview-mission-control.md` P2-1), so this moves
-  up when overview v1 ships, not before.
+  section scroll (`prd-overview-mission-control.md` P2-1); planning
+  record in `prd-touchpad-gestures.md`. This moves up after overview v1
+  and workspace groups agree on cross-monitor/section semantics, not
+  before.
 - Native cursor zoom / magnifier (added 2026-07-27 as a *later-stage*
-  item, not Core; draft requirements in `prd-native-zoom.md`): a
+  item, not Core; requirements in `prd-native-zoom.md`): a
   `cursor.zoom_factor` config key plus an internally-tweened animated
   toggle verb, replacing the external animate-`hyprctl`-in-a-loop design
   it was modeled on. Deliberately not Core because it has an unresolved
@@ -115,7 +131,8 @@ core is solid, not a separate release someday.
   per-subtree scale primitive and doing zoom first would mean solving it
   twice.
 - Fractional (non-integer) per-output scaling.
-- `xdg-desktop-portal-wlr` integration polish beyond "works."
+- `xdg-desktop-portal-wlr` / OBS integration polish beyond "works";
+  planning record in `prd-portal-obs-polish.md`.
 - Optional richer JSON event payloads beyond the frozen v1 shape (the
   `--json` flag itself ships early — see `docs/ipc.md`).
 - `external_rules_command`: **removed 2026-07-27.** The config key

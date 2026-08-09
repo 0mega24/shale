@@ -101,17 +101,21 @@ static void append_node(struct strbuf *sb, struct shale_server *server,
 		   state_name(n->state), layer_name(n->layer));
 	struct shale_animation_effect animation =
 	    shale_node_effective_animation(server, n);
-	const char *animation_profile =
-	    n->client != NULL ? shale_toplevel_resolved_profile(n->client)
-			      : "default";
+	const char *animation_profile = "default";
+	if (n->client != NULL) {
+		animation_profile = shale_toplevel_resolved_profile(n->client);
+	}
+	const char *blur_enabled = "false";
+	if (shale_node_effective_blur(server, n)) {
+		blur_enabled = "true";
+	}
 	sb_appendf(
 	    sb,
 	    "\"effects\":{\"opacity\":%.4f,\"corner\":%d,\"blur\":%s,"
 	    "\"animation\":{\"window_open\":%d,\"window_close\":%d,"
 	    "\"move\":%d,\"resize\":%d,\"workspace\":%d,\"profile\":\"%s\"}},",
 	    shale_node_effective_opacity(server, n),
-	    shale_node_effective_corner_radius(server, n),
-	    shale_node_effective_blur(server, n) ? "true" : "false",
+	    shale_node_effective_corner_radius(server, n), blur_enabled,
 	    animation.window_open, animation.window_close, animation.move,
 	    animation.resize, animation.workspace, animation_profile);
 
@@ -143,21 +147,29 @@ static void append_node(struct strbuf *sb, struct shale_server *server,
 		if (n->client != NULL) {
 			sb_append(sb, "\"client\":{\"app_id\":");
 			const char *app_id = shale_toplevel_app_id(n->client);
-			json_escape_append(sb, app_id != NULL ? app_id : "");
+			if (app_id == NULL) {
+				app_id = "";
+			}
+			json_escape_append(sb, app_id);
 			sb_append(sb, ",\"title\":");
 			const char *title = shale_toplevel_title(n->client);
-			json_escape_append(sb, title != NULL ? title : "");
+			if (title == NULL) {
+				title = "";
+			}
+			json_escape_append(sb, title);
 			sb_append(sb, "}");
 		} else {
 			sb_append(sb, "\"client\":null");
 		}
 	} else {
+		const char *split_type = "vertical";
+		if (n->split_type == TYPE_HORIZONTAL) {
+			split_type = "horizontal";
+		}
 		sb_appendf(sb,
 			   "\"type\":\"container\",\"split_type\":\"%s\","
 			   "\"split_ratio\":%.4f,",
-			   n->split_type == TYPE_HORIZONTAL ? "horizontal"
-							    : "vertical",
-			   n->split_ratio);
+			   split_type, n->split_ratio);
 		sb_append(sb, "\"first_child\":");
 		append_node(sb, server, n->first_child);
 		sb_append(sb, ",\"second_child\":");
@@ -201,8 +213,11 @@ char *ipc_json_monitors(struct shale_server *server,
 			   "{\"version\":2,\"type\":\"monitor\",\"id\":\"0x%"
 			   "x\",\"name\":",
 			   m->id);
-		json_escape_append(&sb,
-				   m->name[0] != '\0' ? m->name : connector);
+		const char *name = connector;
+		if (m->name[0] != '\0') {
+			name = m->name;
+		}
+		json_escape_append(&sb, name);
 		sb_append(&sb, ",\"connector\":");
 		json_escape_append(&sb, connector);
 		sb_append(&sb, ",\"identity\":{\"make\":");
@@ -310,8 +325,10 @@ static void append_window(struct strbuf *sb, struct shale_server *server,
 
 	struct shale_toplevel *toplevel = n->client;
 	struct shale_desktop *d = shale_node_owning_desktop(server, n);
-	struct shale_monitor *m =
-	    d != NULL ? d->monitor : shale_toplevel_monitor(server, toplevel);
+	struct shale_monitor *m = shale_toplevel_monitor(server, toplevel);
+	if (d != NULL) {
+		m = d->monitor;
+	}
 	const char *app_id = shale_toplevel_app_id(toplevel);
 	const char *title = shale_toplevel_title(toplevel);
 	bool visible =
@@ -319,15 +336,26 @@ static void append_window(struct strbuf *sb, struct shale_server *server,
 
 	sb_appendf(sb, "{\"id\":\"0x%x\",", n->id);
 	sb_append(sb, "\"app_id\":");
-	json_escape_append(sb, app_id != NULL ? app_id : "");
+	if (app_id == NULL) {
+		app_id = "";
+	}
+	json_escape_append(sb, app_id);
 	sb_append(sb, ",\"title\":");
-	json_escape_append(sb, title != NULL ? title : "");
+	if (title == NULL) {
+		title = "";
+	}
+	json_escape_append(sb, title);
 	sb_appendf(sb, ",\"state\":\"%s\",\"layer\":\"%s\",",
 		   state_name(n->state), layer_name(n->layer));
-	sb_appendf(sb, "\"focused\":%s,\"visible\":%s,",
-		   shale_toplevel_is_focused(server, toplevel) ? "true"
-							       : "false",
-		   visible ? "true" : "false");
+	const char *focused = "false";
+	if (shale_toplevel_is_focused(server, toplevel)) {
+		focused = "true";
+	}
+	const char *visible_text = "false";
+	if (visible) {
+		visible_text = "true";
+	}
+	sb_appendf(sb, "\"focused\":%s,\"visible\":%s,", focused, visible_text);
 	sb_appendf(
 	    sb, "\"rectangle\":{\"x\":%d,\"y\":%d,\"width\":%d,\"height\":%d},",
 	    n->rectangle.x, n->rectangle.y, n->rectangle.width,
@@ -335,9 +363,11 @@ static void append_window(struct strbuf *sb, struct shale_server *server,
 	sb_append(sb, "\"monitor\":");
 	if (m != NULL) {
 		sb_appendf(sb, "{\"id\":\"0x%x\",\"name\":", m->id);
-		json_escape_append(sb, m->name[0] != '\0'
-					   ? m->name
-					   : shale_monitor_connector(m));
+		const char *name = shale_monitor_connector(m);
+		if (m->name[0] != '\0') {
+			name = m->name;
+		}
+		json_escape_append(sb, name);
 		sb_append(sb, "}");
 	} else {
 		sb_append(sb, "null");
@@ -345,12 +375,19 @@ static void append_window(struct strbuf *sb, struct shale_server *server,
 	sb_append(sb, ",\"desktop\":");
 	if (d != NULL) {
 		sb_appendf(sb, "{\"id\":\"0x%x\",\"name\":", d->id);
-		json_escape_append(sb, d->name[0] != '\0' ? d->name : "0");
+		const char *name = "0";
+		if (d->name[0] != '\0') {
+			name = d->name;
+		}
+		json_escape_append(sb, name);
 		sb_append(sb, "}");
 	} else if (m != NULL && m->desk != NULL) {
 		sb_appendf(sb, "{\"id\":\"0x%x\",\"name\":", m->desk->id);
-		json_escape_append(sb, m->desk->name[0] != '\0' ? m->desk->name
-								: "0");
+		const char *name = "0";
+		if (m->desk->name[0] != '\0') {
+			name = m->desk->name;
+		}
+		json_escape_append(sb, name);
 		sb_append(sb, "}");
 	} else {
 		sb_append(sb, "null");
@@ -384,8 +421,10 @@ char *ipc_json_windows(struct shale_server *server,
 	}
 	struct shale_floating_entry *entry;
 	wl_list_for_each(entry, &server->floating.entries, link) {
-		struct shale_node *n =
-		    entry->toplevel != NULL ? entry->toplevel->node : NULL;
+		struct shale_node *n = NULL;
+		if (entry->toplevel != NULL) {
+			n = entry->toplevel->node;
+		}
 		if (window_matches_scope(server, n, scope_m, scope_d,
 					 scope_node)) {
 			append_window(&sb, server, n, &first);
@@ -473,24 +512,32 @@ char *ipc_json_event(const struct shale_event *e) {
 			   e->geometry.width, e->geometry.height, e->geometry.x,
 			   e->geometry.y);
 		break;
-	case EVENT_NODE_STATE:
+	case EVENT_NODE_STATE: {
+		const char *state_enabled = "false";
+		if (e->bool_val) {
+			state_enabled = "true";
+		}
 		sb_appendf(&sb,
 			   ",\"monitor\":\"0x%x\",\"desktop\":\"0x%x\","
 			   "\"node\":\"0x%x\",\"state\":",
 			   e->monitor_id, e->desktop_id, e->node_id);
 		json_escape_append(&sb, e->str_val);
-		sb_appendf(&sb, ",\"value\":%s",
-			   e->bool_val ? "true" : "false");
+		sb_appendf(&sb, ",\"value\":%s", state_enabled);
 		break;
-	case EVENT_NODE_FLAG:
+	}
+	case EVENT_NODE_FLAG: {
+		const char *flag_enabled = "false";
+		if (e->bool_val) {
+			flag_enabled = "true";
+		}
 		sb_appendf(&sb,
 			   ",\"monitor\":\"0x%x\",\"desktop\":\"0x%x\","
 			   "\"node\":\"0x%x\",\"flag\":",
 			   e->monitor_id, e->desktop_id, e->node_id);
 		json_escape_append(&sb, e->str_val);
-		sb_appendf(&sb, ",\"value\":%s",
-			   e->bool_val ? "true" : "false");
+		sb_appendf(&sb, ",\"value\":%s", flag_enabled);
 		break;
+	}
 	case EVENT_POINTER_ACTION:
 		sb_appendf(&sb,
 			   ",\"monitor\":\"0x%x\",\"desktop\":\"0x%x\","
