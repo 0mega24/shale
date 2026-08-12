@@ -141,7 +141,9 @@ Launching Phase 4 daily-drive session from TTY
   timeout: ${RUN_TIMEOUT}s (0 disables)
 
   session dir: $SESSION_DIR
-    shale.log    - compositor stderr/stdout (wlr_log, config_lua, etc.)
+    shale.log    - compositor log (wlr_log, config_lua, etc.), written by
+                   shale itself via -l and capped at ~10MB total on disk
+                   (rotates to shale.log.old)
     events.jsonl - every IPC event, one JSON object per line
     status.log   - a status snapshot every ${STATUS_INTERVAL}s (wm -g +
                    query -M/-D), so a post-mortem doesn't depend on
@@ -239,11 +241,15 @@ set +e
 # connect to user bus" and OBS's PipeWire screen-capture source never
 # appears. dbus-run-session spins up a session bus and exports
 # DBUS_SESSION_BUS_ADDRESS for shale and everything it autostarts.
+# shale writes shale.log itself (-l), rotating it at ~10MB total on disk, so
+# stdout/stderr are dropped here rather than redirected to the same path --
+# redirecting both would double the content shale already logs internally
+# and race two writers on one file.
 if [ "$RUN_TIMEOUT" -gt 0 ] && command -v timeout >/dev/null 2>&1; then
-	dbus-run-session -- timeout --foreground "$RUN_TIMEOUT" ./build/src/shale >"$LOG_FILE" 2>&1
+	dbus-run-session -- timeout --foreground "$RUN_TIMEOUT" ./build/src/shale -l "$LOG_FILE" >/dev/null 2>&1
 	SHALE_EXIT=$?
 else
-	dbus-run-session -- ./build/src/shale >"$LOG_FILE" 2>&1
+	dbus-run-session -- ./build/src/shale -l "$LOG_FILE" >/dev/null 2>&1
 	SHALE_EXIT=$?
 fi
 set -e

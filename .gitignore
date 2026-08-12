@@ -1,5 +1,6 @@
 # --- build artifacts ---
 build/
+build-*/
 builddir/
 *.o
 *.so
@@ -8,6 +9,9 @@ builddir/
 compile_commands.json
 .ninja_log
 .ninja_deps
+
+# --- tool caches ---
+.cache/
 
 # --- meson subprojects (wrap-fetched sources, not vendored) ---
 subprojects/*/
@@ -49,6 +53,7 @@ AGENTS.md
 /new.txt
 /temp.txt
 /tmp.txt
+/temper.txt
 
 # --- loose top-level planning docs (drafts, not shipped project docs) ---
 /prd-*.md

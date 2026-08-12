@@ -99,6 +99,15 @@ id_c=$(printf '%s\n' "$ids" | sed -n '3p')
 "$SHALEC_BIN" node "$id_b" -t floating \
 	|| fail "node -t floating on middle client failed"
 
+# Fullscreen the last client too: shale_tree_set_fullscreen() now detaches a
+# tiled window from the BSP tree and gives it a synthetic floating.entries
+# membership (see src/tree.c). Closing it while still fullscreen exercises
+# the shale_tree_remove_floating_toplevel() cleanup path instead of
+# shale_tree_remove_toplevel(), which would try (and fail/corrupt state) to
+# unlink an already-detached node from the tree.
+"$SHALEC_BIN" node "$id_c" -t fullscreen \
+	|| fail "node -t fullscreen on last client failed"
+
 for id in "$id_a" "$id_b" "$id_c"; do
 	"$SHALEC_BIN" node "$id" -c || fail "node -c $id failed"
 	i=0
@@ -114,7 +123,7 @@ done
 
 out=$("$SHALEC_BIN" query -N)
 [ -z "$out" ] || fail "all clients closed but query -N returned '$out'"
-kill -0 "$SHALE_PID" 2>/dev/null || fail "shale exited during mixed tiled/floating close"
+kill -0 "$SHALE_PID" 2>/dev/null || fail "shale exited during mixed tiled/floating/fullscreen close"
 
 "$SHALEC_BIN" wm -q || fail "wm -q failed"
 

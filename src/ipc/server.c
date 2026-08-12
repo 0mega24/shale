@@ -79,23 +79,26 @@ static bool write_all(int fd, const void *buf, size_t len) {
 			}
 			return false;
 		}
+		if (n == 0) {
+			return false;
+		}
 		p += n;
 		left -= (size_t)n;
 	}
 	return true;
 }
 
-static void send_response(int fd, struct ipc_response *resp) {
+static bool send_response(int fd, struct ipc_response *resp) {
 	uint8_t status = (uint8_t)resp->status;
 	uint32_t len = 0;
 	if (resp->payload != NULL) {
 		len = (uint32_t)strlen(resp->payload);
 	}
-	write_all(fd, &status, 1);
-	write_all(fd, &len, 4);
-	if (len > 0) {
-		write_all(fd, resp->payload, len);
+	if (!write_all(fd, &status, sizeof(status)) ||
+	    !write_all(fd, &len, sizeof(len))) {
+		return false;
 	}
+	return len == 0 || write_all(fd, resp->payload, len);
 }
 
 static int handle_connection_data(int fd, uint32_t mask, void *data) {
@@ -163,9 +166,13 @@ static int handle_connection_data(int fd, uint32_t mask, void *data) {
 			resp = ipc_exec(conn->server, &cmd, conn);
 		}
 
-		send_response(conn->fd, &resp);
+		bool sent = send_response(conn->fd, &resp);
 		free(resp.payload);
 		free(payload);
+		if (!sent) {
+			ipc_server_close_connection(conn);
+			return 0;
+		}
 
 		size_t consumed = 4 + (size_t)payload_len;
 		memmove(conn->inbuf, conn->inbuf + consumed,
@@ -201,6 +208,9 @@ static int handle_accept(int fd, uint32_t mask, void *data) {
 	    wl_display_get_event_loop(server->wl_display);
 	conn->source = wl_event_loop_add_fd(loop, client_fd, WL_EVENT_READABLE,
 					    handle_connection_data, conn);
+	if (conn->source == NULL) {
+		ipc_server_close_connection(conn);
+	}
 
 	return 0;
 }
@@ -248,6 +258,12 @@ bool shale_ipc_init(struct shale_server *server) {
 	    wl_display_get_event_loop(server->wl_display);
 	server->ipc.listen_source = wl_event_loop_add_fd(
 	    loop, fd, WL_EVENT_READABLE, handle_accept, server);
+	if (server->ipc.listen_source == NULL) {
+		close(fd);
+		server->ipc.listen_fd = -1;
+		unlink(server->ipc.socket_path);
+		return false;
+	}
 
 	return true;
 }

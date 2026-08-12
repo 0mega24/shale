@@ -116,7 +116,6 @@ static void test_node_multi_action(void) {
 }
 
 static void test_node_presel_dir_and_insert_receptacle_flags(void) {
-	/* real bspwm: -p/--presel-dir, -i/--insert-receptacle (not swapped) */
 	char *argv[] = {"node", "-p", "east"};
 	struct ipc_command cmd;
 	CHECK(parse(argv, 3, &cmd));

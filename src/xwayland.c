@@ -11,6 +11,9 @@ static void xwayland_surface_unmap(struct wl_listener *listener, void *data) {
 	    wl_container_of(listener, toplevel, unmap);
 	(void)data;
 
+	if (toplevel->xwayland_surface == NULL) {
+		return;
+	}
 	if (toplevel->xwayland_surface->override_redirect) {
 		wlr_scene_node_set_enabled(&toplevel->scene_tree->node, false);
 		return;
@@ -39,6 +42,9 @@ static void xwayland_surface_map(struct wl_listener *listener, void *data) {
 	    wl_container_of(listener, toplevel, map);
 	(void)data;
 
+	if (toplevel->xwayland_surface == NULL) {
+		return;
+	}
 	if (toplevel->xwayland_surface->override_redirect) {
 		wlr_scene_node_set_position(&toplevel->scene_tree->node,
 					    toplevel->xwayland_surface->x,
@@ -61,7 +67,8 @@ static void xwayland_surface_dissociate(struct wl_listener *listener,
 	    wl_container_of(listener, toplevel, dissociate);
 	(void)data;
 
-	if (toplevel->xwayland_surface->surface != NULL) {
+	if (toplevel->xwayland_surface != NULL &&
+	    toplevel->xwayland_surface->surface != NULL) {
 		wl_list_remove(&toplevel->map.link);
 		wl_list_remove(&toplevel->unmap.link);
 	}
@@ -82,9 +89,16 @@ static void xwayland_surface_associate(struct wl_listener *listener,
 	    wl_container_of(listener, toplevel, associate);
 	(void)data;
 
+	if (toplevel->xwayland_surface == NULL ||
+	    toplevel->xwayland_surface->surface == NULL) {
+		return;
+	}
 	toplevel->scene_tree = wlr_scene_subsurface_tree_create(
 	    &toplevel->server->scene->tree,
 	    toplevel->xwayland_surface->surface);
+	if (toplevel->scene_tree == NULL) {
+		return;
+	}
 	toplevel->scene_tree->node.data = toplevel;
 	wlr_scene_node_set_enabled(&toplevel->scene_tree->node, false);
 
@@ -102,6 +116,9 @@ static void xwayland_surface_request_configure(struct wl_listener *listener,
 	    wl_container_of(listener, toplevel, request_configure);
 	struct wlr_xwayland_surface_configure_event *event = data;
 
+	if (toplevel->xwayland_surface == NULL) {
+		return;
+	}
 	if (toplevel->node != NULL && toplevel->node->state != NODE_FLOATING) {
 		shale_tree_relayout(toplevel->server);
 		return;

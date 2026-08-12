@@ -42,7 +42,6 @@ static bool node_matches_filters(struct shale_node *n,
 			val = (n->flags & NODE_FLAG_MARKED) != 0;
 			break;
 		case FILT_SCRATCH:
-			/* Scratchpad windows never enter the BSP tree. */
 			val = false;
 			break;
 		default:
@@ -141,11 +140,6 @@ struct shale_node *ipc_selector_resolve_node(struct shale_server *server,
 
 	switch (sel->ref) {
 	case SEL_FOCUSED: {
-		//
-		// A focused floating node never becomes desktop.focus (seat.c
-		// guards that), so match on the seat's focused surface first
-		// and only fall back to desktop.focus for the tiled case.
-		//
 		struct wlr_surface *focused = NULL;
 		if (server->seat != NULL) {
 			focused = server->seat->keyboard_state.focused_surface;
@@ -309,7 +303,6 @@ ipc_selector_resolve_monitor_ptr(struct shale_server *server,
 				return m;
 			}
 		}
-		/* Identity selector fallback runs after logical-name match. */
 		if (strchr(sel->name, ':') != NULL) {
 			for (struct shale_monitor *m = server->mon_head;
 			     m != NULL; m = m->next) {

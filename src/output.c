@@ -10,7 +10,6 @@
 
 #include "shale.h"
 
-/* wlr_output-based identity helper for hotplug events; see design notes. */
 static void build_monitor_identity(struct wlr_output *wlr_output, char *out,
 				   size_t outlen) {
 	const char *connector = "";
@@ -67,7 +66,6 @@ static void output_update_optimized_blur_node(struct shale_output *output) {
 	}
 }
 
-/* Wallpaper commits dirty the cached optimized blur backdrop. */
 void shale_output_mark_optimized_blur_dirty(struct shale_output *output) {
 	if (output == NULL || output->optimized_blur == NULL) {
 		return;
@@ -75,7 +73,6 @@ void shale_output_mark_optimized_blur_dirty(struct shale_output *output) {
 	wlr_scene_optimized_blur_mark_dirty(output->optimized_blur);
 }
 
-/* Schedule frames for scene changes outside normal map paths. */
 void shale_output_schedule_all_frames(struct shale_server *server) {
 	if (server == NULL) {
 		return;
@@ -118,7 +115,6 @@ static uint64_t timespec_to_ns(struct timespec *ts) {
 	return (uint64_t)ts->tv_sec * 1000000000ull + (uint64_t)ts->tv_nsec;
 }
 
-/* Perf logging uses a coarse window to catch regressions without spam. */
 #define SHALE_PERF_LOG_INTERVAL_NS (5000000000ull)
 
 static void perf_record_commit(struct shale_server *server,
@@ -166,7 +162,6 @@ static void output_frame(struct wl_listener *listener, void *data) {
 	if (output->scene_output == NULL) {
 		return;
 	}
-	/* Keep wl_output globals alive after DRM modeset races; see notes. */
 	if (output->wlr_output->width > 0 && output->wlr_output->height > 0) {
 		wlr_output_create_global(output->wlr_output,
 					 output->server->wl_display);
@@ -192,13 +187,11 @@ static void output_frame(struct wl_listener *listener, void *data) {
 	}
 }
 
-/* Satisfy needs_frame requests on otherwise idle desktops. */
 static void output_handle_needs_frame(struct wl_listener *listener,
 				      void *data) {
 	struct shale_output *output =
 	    wl_container_of(listener, output, needs_frame);
 	(void)data;
-	/* Redundant with scenefx, but useful for stuck-frame diagnosis. */
 	shale_log_debug("output %s: needs_frame fired, scheduling",
 			output->wlr_output->name);
 	wlr_output_schedule_frame(output->wlr_output);
@@ -309,7 +302,6 @@ void shale_output_init(struct shale_server *server) {
 	wl_signal_add(&server->backend->events.new_output, &server->new_output);
 }
 
-/* wlr_backend_finish() requires new_output listeners to be removed first. */
 void shale_output_finish(struct shale_server *server) {
 	wl_list_remove(&server->new_output.link);
 }

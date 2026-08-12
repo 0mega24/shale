@@ -123,11 +123,13 @@ echo
 
 SESSION_STARTUP="./build/shalec/shalec wm --bind ctrl+alt+BackSpace -- ./build/shalec/shalec wm -q; ./build/shalec/shalec wm --bind ctrl+alt+Escape -- ./build/shalec/shalec wm -q; exec $STARTUP"
 
+# shale writes LOG_FILE itself (-l), rotating it at ~10MB total on disk, so
+# stdout/stderr are dropped here rather than redirected to the same path.
 if [ "$RUN_TIMEOUT" -gt 0 ]; then
 	if command -v timeout >/dev/null 2>&1; then
-		exec timeout --foreground "$RUN_TIMEOUT" ./build/src/shale -s "$SESSION_STARTUP" >"$LOG_FILE" 2>&1
+		exec timeout --foreground "$RUN_TIMEOUT" ./build/src/shale -s "$SESSION_STARTUP" -l "$LOG_FILE" >/dev/null 2>&1
 	fi
 	echo "warning: timeout command not found; running without auto-exit" >&2
 fi
 
-exec ./build/src/shale -s "$SESSION_STARTUP" >"$LOG_FILE" 2>&1
+exec ./build/src/shale -s "$SESSION_STARTUP" -l "$LOG_FILE" >/dev/null 2>&1

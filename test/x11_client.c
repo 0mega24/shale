@@ -26,14 +26,16 @@ int main(void) {
 	xcb_connection_t *conn = NULL;
 	for (int i = 0; i < 500; i++) {
 		conn = xcb_connect(NULL, &screen_num);
-		if (!xcb_connection_has_error(conn)) {
+		if (conn != NULL && !xcb_connection_has_error(conn)) {
 			break;
 		}
-		xcb_disconnect(conn);
+		if (conn != NULL) {
+			xcb_disconnect(conn);
+		}
 		conn = NULL;
 		usleep(10000);
 	}
-	if (conn == NULL) {
+	if (conn == NULL || xcb_connection_has_error(conn)) {
 		fprintf(stderr, "x11_client: failed to connect to DISPLAY\n");
 		return 1;
 	}

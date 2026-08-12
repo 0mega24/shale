@@ -809,6 +809,16 @@ Core planned work:
   hybrid virtual/split workspace model: all-monitor groups, monitor-only
   groups, explicit monitor-role membership, and deterministic `park` /
   `collapse` / `move_to_fallback` behavior when a monitor role disappears.
+- **Sticky windows (deliberately-cross-desktop windows):** not
+  implemented. Requested 2026-08-09, explicitly as a real feature to build
+  intentionally, distinct from the desktop-scoping *bug* fixed the same
+  day (`docs/phase-audit.md`'s Phase 5 section, "Third pass" — floating/
+  fullscreen windows were visible on every desktop by accident, now fixed
+  to stay tied to the desktop they were opened on). A real sticky feature
+  would need an explicit opt-in (a `NODE_FLAG_STICKY`-style flag, or
+  `entry->desktop == NULL` meaning "shown on whichever desktop is
+  focused on its monitor") rather than reusing the accidental behavior
+  the bug fix just removed.
 - **Focused-monitor overview v1:** not implemented. Captured in
   `prd-overview-mission-control.md` and admitted to Core by `SCOPE.md`.
   Missing pieces include the `overview` IPC subject, `overview.*` config

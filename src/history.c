@@ -6,6 +6,9 @@ static struct shale_history *history_head;
 static struct shale_history *history_tail;
 
 void shale_history_add(struct shale_node *n) {
+	if (n == NULL) {
+		return;
+	}
 	shale_history_remove(n);
 
 	struct shale_history *h = shale_xcalloc(1, sizeof(*h));
@@ -22,6 +25,9 @@ void shale_history_add(struct shale_node *n) {
 }
 
 void shale_history_remove(struct shale_node *n) {
+	if (n == NULL) {
+		return;
+	}
 	for (struct shale_history *h = history_head; h != NULL; h = h->next) {
 		if (h->node != n) {
 			continue;
@@ -52,6 +58,9 @@ struct shale_node *shale_history_last_node(struct shale_node *exclude) {
 
 void shale_history_for_each(void (*fn)(struct shale_node *n, void *data),
 			    void *data) {
+	if (fn == NULL) {
+		return;
+	}
 	for (struct shale_history *h = history_head; h != NULL; h = h->next) {
 		fn(h->node, data);
 	}

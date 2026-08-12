@@ -3,7 +3,6 @@
 
 #include "shale.h"
 
-/* Internal indices for seeding the runtime name-keyed profile store. */
 enum shale_anim_profile {
 	ANIM_PROFILE_DEFAULT,
 	ANIM_PROFILE_APPEAR,
@@ -16,7 +15,6 @@ enum shale_anim_profile {
 #define CURVE_LINEAR ((struct shale_curve){.kind = SHALE_CURVE_LINEAR})
 #define CURVE_EASE_OUT                                                         \
 	((struct shale_curve){.kind = SHALE_CURVE_EASE_OUT_SMOOTHSTEP})
-/* The two picom curves named in the original spec. */
 #define CURVE_OPEN                                                             \
 	((struct shale_curve){.kind = SHALE_CURVE_CUBIC_BEZIER,                \
 			      .x1 = 0.75,                                      \
@@ -30,7 +28,6 @@ enum shale_anim_profile {
 			      .x2 = 0.75,                                      \
 			      .y2 = 0.9})
 
-/* Default timing is spec-derived; other profiles are placeholders. */
 static const struct shale_anim_profile_def profiles[] = {
     [ANIM_PROFILE_DEFAULT] =
 	{
@@ -264,14 +261,6 @@ static const struct shale_anim_profile_def profiles[] = {
 	},
 };
 
-//
-// Runtime named profile store (Phase 4 Stage 4b, docs/roadmap.md): seeded
-// from the six built-ins above, then mutable at runtime through Lua's
-// profile(name, opts) -- see config_lua.c's l_profile. Every profile lookup
-// in the rest of the compositor goes through this store by NAME, never
-// through the enum above, so a Lua-declared override or a wholly new
-// profile name behaves identically to a compiled-in one.
-//
 struct shale_anim_profile_entry {
 	char name[64];
 	struct shale_anim_profile_def def;
@@ -411,7 +400,8 @@ shale_animation_resolve(struct shale_toplevel *toplevel,
 		}
 	}
 
-	if (!spec.allow_scale_fullscreen && toplevel->node != NULL &&
+	if (!spec.allow_scale_fullscreen && kind != SHALE_ANIM_KIND_GEOMETRY &&
+	    toplevel->node != NULL &&
 	    toplevel->node->state == NODE_FULLSCREEN) {
 		spec.tracks &= ~SHALE_ANIM_TRACK_SCALE;
 	}

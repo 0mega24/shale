@@ -93,22 +93,12 @@ Scope: the Phase 6 effects pipeline, where correctness is partly visual.
   GPU in CI. Until Shale implements `wlr-screencopy-v1`, `grim` cannot
   capture from Shale directly; use the nested Xephyr/ImageMagick smoke below
   for local screenshots.
-- Headless effects smoke: `shale:effects_gles_smoke` starts the compositor
-  with the headless backend and GLES renderer, maps a real xdg-shell client,
-  and verifies effective per-window metadata plus the v2 SceneFX-backed
-  `query --effects` object. It replaces the old v1 Pixman/counter smoke.
-- Headless layer-shell smoke: `shale:layer_shell_smoke` maps a real
-  layer-shell top panel with an exclusive zone, maps a real xdg-shell client,
-  and verifies the managed desktop uses and then restores the reserved area.
-  It also repeats the check on a two-output headless compositor to make sure
-  the exclusive zone applies to the intended output only.
-- Nested visual smoke:
-  `meson test -C build shale:effects_visual_xephyr_smoke` starts Shale inside
-  a disposable Xephyr display with the GLES renderer, maps a real
-  `alacritty` Wayland client, captures the Xephyr window with ImageMagick
-  `import`, and rejects empty screenshots. Set `SHALE_VISUAL_KEEP=1` when
-  running the script directly to keep the captured PNG for inspection. The
-  test skips when no outer X display or screenshot tooling is available.
+- Automated render/effects smoke scripts were retired from the default tree.
+  Effects regressions now need either focused unit/contract coverage or a
+  manual QA note with the exact compositor/client commands used.
+- Layer-shell, visual Xephyr, screencopy, animation, Lua reload, and transient
+  resize scenarios are manual QA flows rather than Meson tests. Keep them as
+  short reproduction notes instead of reintroducing broad smoke scripts.
 - GPU-specific passes (dual-kawase blur, SDF corners on GLES2/Vulkan) are
   re-verified manually on real hardware per the hardware matrix below,
   since CI runs only the headless software EGL/GLES path.
@@ -131,7 +121,7 @@ per-phase exit criteria actually get checked off.
 Every phase from Phase 1 onward gets exercised on:
 
 | Environment | Why it's in the matrix |
-|---|---|
+| --- | --- |
 | Nested inside sway/gnome | fastest iteration loop, catches logic bugs early |
 | Bare DRM/TTY, Mesa (Intel/AMD) | the common-case target, most users land here |
 | Bare DRM/TTY, NVIDIA proprietary | wlroots' least-tested path; blur passes are the likeliest thing to hit driver quirks, so this is a Phase 1 checkbox, not a Phase 8 discovery |

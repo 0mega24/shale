@@ -6,7 +6,6 @@
 
 #include "shale.h"
 
-/* Shared fork/setsid/exec path for Shale-spawned children; see design notes. */
 pid_t shale_spawn_command(struct shale_server *server, const char *cmd) {
 	pid_t pid = fork();
 	if (pid == 0) {

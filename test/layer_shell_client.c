@@ -196,9 +196,18 @@ static struct wl_buffer *make_buffer(int w, int h) {
 	int stride = w * 4;
 	int size = stride * h;
 	int fd = memfd_create("shale-layer-test-buffer", 0);
-	ftruncate(fd, size);
+	if (fd < 0 || ftruncate(fd, size) != 0) {
+		if (fd >= 0) {
+			close(fd);
+		}
+		return NULL;
+	}
 	uint32_t *data =
 	    mmap(NULL, size, PROT_READ | PROT_WRITE, MAP_SHARED, fd, 0);
+	if (data == MAP_FAILED) {
+		close(fd);
+		return NULL;
+	}
 	for (int i = 0; i < w * h; i++) {
 		data[i] = 0xff204860;
 	}
@@ -238,6 +247,11 @@ int main(void) {
 		: NULL;
 
 	struct wl_surface *surface = wl_compositor_create_surface(compositor);
+	if (surface == NULL) {
+		fprintf(stderr,
+			"layer_shell_client: failed to create surface\n");
+		return 1;
+	}
 	struct zwlr_layer_surface_v1 *layer_surface =
 	    layer_shell_get_layer_surface(layer_shell, surface, output,
 					  ZWLR_LAYER_SHELL_V1_LAYER_TOP,
@@ -261,6 +275,11 @@ int main(void) {
 
 	struct wl_buffer *buffer =
 	    make_buffer((int)configured_width, (int)configured_height);
+	if (buffer == NULL) {
+		fprintf(stderr,
+			"layer_shell_client: failed to create buffer\n");
+		return 1;
+	}
 	wl_surface_attach(surface, buffer, 0, 0);
 	wl_surface_damage(surface, 0, 0, (int)configured_width,
 			  (int)configured_height);

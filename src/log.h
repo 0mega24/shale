@@ -1,6 +1,7 @@
 #ifndef SHALE_LOG_H
 #define SHALE_LOG_H
 
+#include <stdarg.h>
 #include <stddef.h>
 
 enum shale_log_level {
@@ -13,6 +14,15 @@ enum shale_log_level {
 void shale_log_init(enum shale_log_level level);
 void shale_log(enum shale_log_level level, const char *fmt, ...)
     __attribute__((format(printf, 2, 3)));
+void shale_log_vlog(enum shale_log_level level, const char *fmt, va_list args)
+    __attribute__((format(printf, 2, 0)));
+
+/* Mirror all log output into `path` in addition to stderr, capped at
+ * roughly 2x SHALE_LOG_ROTATE_BYTES on disk: once the active file crosses
+ * that size it's rotated to "<path>.old" (overwriting any previous one) and
+ * a fresh file is started. Pass NULL to stop file logging. */
+void shale_log_set_file(const char *path);
+
 void *shale_xcalloc(size_t nmemb, size_t size);
 void *shale_xmalloc(size_t size);
 void *shale_xrealloc(void *ptr, size_t size);

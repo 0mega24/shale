@@ -34,6 +34,9 @@ static void sb_append(struct strbuf *sb, const char *s) {
 	sb->len += l;
 }
 
+static void sb_appendf(struct strbuf *sb, const char *fmt, ...)
+    __attribute__((format(printf, 2, 3)));
+
 static void sb_appendf(struct strbuf *sb, const char *fmt, ...) {
 	char buf[512];
 	va_list ap;
@@ -302,6 +305,9 @@ static bool window_matches_scope(struct shale_server *server,
 		return false;
 	}
 	struct shale_desktop *d = shale_node_owning_desktop(server, n);
+	if (d == NULL && n->client->floating_entry != NULL) {
+		d = n->client->floating_entry->desktop;
+	}
 	if (d != NULL) {
 		return (scope_d == NULL || d == scope_d) &&
 		       (scope_m == NULL || d->monitor == scope_m);
@@ -325,6 +331,9 @@ static void append_window(struct strbuf *sb, struct shale_server *server,
 
 	struct shale_toplevel *toplevel = n->client;
 	struct shale_desktop *d = shale_node_owning_desktop(server, n);
+	if (d == NULL && toplevel->floating_entry != NULL) {
+		d = toplevel->floating_entry->desktop;
+	}
 	struct shale_monitor *m = shale_toplevel_monitor(server, toplevel);
 	if (d != NULL) {
 		m = d->monitor;

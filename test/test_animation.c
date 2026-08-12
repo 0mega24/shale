@@ -30,12 +30,10 @@ static void test_ease_out_smoothstep(void) {
 	CHECK_NEAR(shale_curve_eval(c, 1.0), 1.0, 1e-9);
 	CHECK_NEAR(shale_curve_eval(c, 0.5), 0.5,
 		   1e-9); /* smoothstep is symmetric about 0.5 */
-	/* monotonic */
 	CHECK(shale_curve_eval(c, 0.25) < shale_curve_eval(c, 0.75));
 }
 
 static void test_cubic_bezier_endpoints(void) {
-	/* the two picom curves named in the spec */
 	struct shale_curve open_curve = {
 	    .kind = SHALE_CURVE_CUBIC_BEZIER,
 	    .x1 = 0.75,
@@ -114,7 +112,6 @@ static void test_curve_parse_rejects_malformed(void) {
 }
 
 static void test_profile_store_seeds_builtins(struct shale_server *server) {
-	/* unknown names fall back to "default" rather than erroring */
 	const struct shale_anim_kind_spec *bogus =
 	    shale_anim_profile_resolve_kind(server, "bogus",
 					    SHALE_ANIM_KIND_OPEN);
@@ -140,7 +137,6 @@ static void test_profile_none_disables_every_kind(struct shale_server *server) {
 
 static void
 test_profile_default_matches_spec_numbers(struct shale_server *server) {
-	/* the only numbers the user's spec gives directly */
 	const struct shale_anim_kind_spec *open =
 	    shale_anim_profile_resolve_kind(server, "default",
 					    SHALE_ANIM_KIND_OPEN);
@@ -163,7 +159,6 @@ test_profile_default_matches_spec_numbers(struct shale_server *server) {
 
 static void
 test_profile_appear_has_no_geometry_track(struct shale_server *server) {
-	/* appear (Polybar/i3lock-style) must never tween position */
 	const struct shale_anim_kind_spec *geometry =
 	    shale_anim_profile_resolve_kind(server, "appear",
 					    SHALE_ANIM_KIND_GEOMETRY);
@@ -181,7 +176,6 @@ test_profile_store_set_overrides_and_resets(struct shale_server *server) {
 					    SHALE_ANIM_KIND_OPEN);
 	CHECK(open->duration_ms == 999);
 
-	/* overriding a builtin by name replaces it in place */
 	struct shale_anim_profile_def def;
 	CHECK(shale_anim_profile_store_get(server, "default", &def));
 	def.open.duration_ms = 111;
@@ -190,12 +184,34 @@ test_profile_store_set_overrides_and_resets(struct shale_server *server) {
 					       SHALE_ANIM_KIND_OPEN);
 	CHECK(open->duration_ms == 111);
 
-	/* reset drops the custom profile and restores builtins */
 	shale_anim_profile_store_reset(server);
 	CHECK(!shale_anim_profile_store_get(server, "my-custom", &def));
 	open = shale_anim_profile_resolve_kind(server, "default",
 					       SHALE_ANIM_KIND_OPEN);
 	CHECK(open->duration_ms == 400);
+}
+
+static void test_geometry_kind_exempt_from_fullscreen_scale_guard(
+    struct shale_server *server) {
+	/* shale_animation_resolve()'s allow_scale_fullscreen guard strips
+	 * SHALE_ANIM_TRACK_SCALE for OPEN/SHOW/HIDE/CLOSE while a node is
+	 * NODE_FULLSCREEN (no built-in profile opts in -- scale-animating a
+	 * box the size of the whole output tends to look broken). GEOMETRY
+	 * is a different kind: it's the resize tween that plays *while
+	 * transitioning* into/out of fullscreen
+	 * (apply_outer_box_with_border(), src/tree.c), which is exactly what
+	 * a smooth fullscreen transition needs -- it must stay exempt, or
+	 * fullscreen can never animate at all. */
+	struct shale_node node = {.state = NODE_FULLSCREEN};
+	struct shale_toplevel toplevel = {.server = server, .node = &node};
+
+	struct shale_anim_kind_spec geometry =
+	    shale_animation_resolve(&toplevel, SHALE_ANIM_KIND_GEOMETRY, 0);
+	CHECK(geometry.tracks & SHALE_ANIM_TRACK_SCALE);
+
+	struct shale_anim_kind_spec open =
+	    shale_animation_resolve(&toplevel, SHALE_ANIM_KIND_OPEN, 0);
+	CHECK(!(open.tracks & SHALE_ANIM_TRACK_SCALE));
 }
 
 int main(void) {
@@ -208,12 +224,14 @@ int main(void) {
 	test_curve_parse_rejects_malformed();
 
 	struct shale_server server = {0};
+	wl_list_init(&server.config.entries);
 	shale_anim_profile_store_init(&server);
 	test_profile_store_seeds_builtins(&server);
 	test_profile_none_disables_every_kind(&server);
 	test_profile_default_matches_spec_numbers(&server);
 	test_profile_appear_has_no_geometry_track(&server);
 	test_profile_store_set_overrides_and_resets(&server);
+	test_geometry_kind_exempt_from_fullscreen_scale_guard(&server);
 
 	if (failures > 0) {
 		fprintf(stderr, "%d failure(s)\n", failures);

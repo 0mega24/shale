@@ -71,6 +71,11 @@ static char *parse_string_raw(struct parser *ps) {
 			return NULL;
 		}
 		unsigned char c = (unsigned char)*ps->p;
+		if (c < 0x20) {
+			fail(ps, "unescaped control character in string");
+			free(buf);
+			return NULL;
+		}
 		if (c == '\\') {
 			ps->p++;
 			switch (*ps->p) {

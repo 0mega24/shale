@@ -5,7 +5,7 @@
 #include <sys/types.h>
 #include <unistd.h>
 
-#include "shale.h"
+#include "../src/shale.h"
 
 static int failures = 0;
 
@@ -37,6 +37,9 @@ static void test_terminate_orphaned_process_group(void) {
 	}
 
 	CHECK(pid > 0);
+	if (pid <= 0) {
+		return;
+	}
 	shale_child_watch(&server, pid);
 
 	for (int i = 0; i < 100 && !process_group_alive(pid); i++) {

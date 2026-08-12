@@ -9,7 +9,6 @@
 
 #include "shale.h"
 
-/* Layer animation profiles match on layer-shell namespace globs. */
 static bool layer_namespace_profile(struct shale_server *server,
 				    const char *namespace, char *out,
 				    size_t out_len) {
@@ -41,7 +40,6 @@ static const char *layer_resolve_profile(struct shale_layer_surface *surface) {
 	return "default";
 }
 
-/* Layer-shell effects are opacity-only open/show fades; see design notes. */
 static void
 layer_surface_start_open_animation(struct shale_layer_surface *surface) {
 	const char *profile = layer_resolve_profile(surface);
@@ -70,6 +68,91 @@ static bool layer_matches(struct shale_layer_surface *surface,
 	       surface->layer_surface->current.layer == layer;
 }
 
+/* Mirrors rule_bool() in surface.c, against a namespace instead of a
+ * toplevel's app_id/instance/title. */
+static bool layer_rule_bool(struct shale_layer_surface *surface,
+			    const char *key, bool *out) {
+	char value[32];
+	if (!shale_rule_match_layer_option(surface->server,
+					   surface->layer_surface->namespace,
+					   key, value, sizeof(value))) {
+		return false;
+	}
+	if (strcmp(value, "on") == 0 || strcmp(value, "true") == 0) {
+		*out = true;
+		return true;
+	}
+	if (strcmp(value, "off") == 0 || strcmp(value, "false") == 0) {
+		*out = false;
+		return true;
+	}
+	return false;
+}
+
+static bool layer_effective_blur(struct shale_layer_surface *surface) {
+	if (!shale_config_get_bool(surface->server, "blur.enabled", false)) {
+		return false;
+	}
+	bool blur = false;
+	layer_rule_bool(surface, "blur", &blur);
+	return blur;
+}
+
+/* Same scenefx primitive/strength convention as shale_blur_update() in
+ * surface.c, minus the toplevel-only concerns (border width, corner
+ * radius, per-buffer transparency mask): a layer surface is one opaque
+ * panel rect, not a stack of resizable/roundable client buffers. */
+static void layer_blur_update(struct shale_layer_surface *surface) {
+	if (surface->scene_layer_surface == NULL ||
+	    surface->scene_layer_surface->tree == NULL) {
+		return;
+	}
+	bool visible = layer_effective_blur(surface) &&
+		       surface->scene_layer_surface->tree->node.enabled;
+	if (!visible) {
+		if (surface->blur != NULL) {
+			wlr_scene_node_set_enabled(&surface->blur->node, false);
+		}
+		return;
+	}
+	if (surface->blur == NULL) {
+		surface->blur = wlr_scene_blur_create(
+		    surface->scene_layer_surface->tree, 1, 1);
+		wlr_scene_node_lower_to_bottom(&surface->blur->node);
+	}
+	struct wlr_surface *wl_surface = surface->layer_surface->surface;
+	int width = 1;
+	if (wl_surface != NULL && wl_surface->current.width > 0) {
+		width = wl_surface->current.width;
+	} else if (surface->layer_surface->current.actual_width > 0) {
+		width = (int)surface->layer_surface->current.actual_width;
+	}
+	int height = 1;
+	if (wl_surface != NULL && wl_surface->current.height > 0) {
+		height = wl_surface->current.height;
+	} else if (surface->layer_surface->current.actual_height > 0) {
+		height = (int)surface->layer_surface->current.actual_height;
+	}
+	int configured_strength =
+	    shale_config_get_int(surface->server, "blur.strength", 0);
+	float strength = 1.0f;
+	if (configured_strength > 0) {
+		strength = (float)configured_strength / 10.0f;
+	}
+	if (strength > 1.0f) {
+		strength = 1.0f;
+	}
+	wlr_scene_blur_set_size(surface->blur, width, height);
+	wlr_scene_blur_set_corner_radius(surface->blur, 0);
+	wlr_scene_blur_set_strength(surface->blur, strength);
+	/* A bar sits over live-changing content (windows, other panels
+	 * moving underneath); it must live-render like floating/scratchpad
+	 * toplevel blur does, not sample a cached bottom layer. */
+	wlr_scene_blur_set_should_only_blur_bottom_layer(surface->blur, false);
+	wlr_scene_node_set_position(&surface->blur->node, 0, 0);
+	wlr_scene_node_set_enabled(&surface->blur->node, true);
+}
+
 static bool layer_shell_ready(struct shale_server *server) {
 	return server != NULL && server->layer_surfaces.next != NULL;
 }
@@ -95,9 +178,26 @@ void shale_layer_restack_background_bottom(struct shale_server *server) {
 	restack_layer(server, ZWLR_LAYER_SHELL_V1_LAYER_BOTTOM);
 }
 
-void shale_layer_restack_top_overlay(struct shale_server *server) {
+void shale_layer_restack_top(struct shale_server *server) {
 	restack_layer(server, ZWLR_LAYER_SHELL_V1_LAYER_TOP);
+}
+
+void shale_layer_restack_overlay(struct shale_server *server) {
 	restack_layer(server, ZWLR_LAYER_SHELL_V1_LAYER_OVERLAY);
+}
+
+/* Called after a Lua config/rule reload (config_lua.c), same trigger as
+ * shale_rule_effects_reapply_all() for toplevels -- a mapped panel like
+ * quickshell that was already blurred (or not) before the reload should
+ * pick up a changed rule immediately, not just on its next commit. */
+void shale_layer_effects_reapply_all(struct shale_server *server) {
+	if (!layer_shell_ready(server)) {
+		return;
+	}
+	struct shale_layer_surface *surface;
+	wl_list_for_each(surface, &server->layer_surfaces, link) {
+		layer_blur_update(surface);
+	}
 }
 
 void shale_layer_forget_toplevel(struct shale_server *server,
@@ -181,7 +281,6 @@ void shale_layer_configure_all(struct shale_server *server) {
 	shale_scene_restack(server);
 }
 
-/* Detect arrangement fields that shale_layer_configure_all() acts on. */
 static bool layer_arrangement_changed(struct shale_layer_surface *surface) {
 	if (!surface->arrangement_cached) {
 		return true;
@@ -214,6 +313,7 @@ static void layer_surface_commit(struct wl_listener *listener, void *data) {
 		shale_output_mark_optimized_blur_dirty(output_for_layer_surface(
 		    surface->server, surface->layer_surface));
 	}
+	layer_blur_update(surface);
 	if (!surface->layer_surface->initial_commit &&
 	    !layer_arrangement_changed(surface)) {
 		return;
@@ -229,7 +329,7 @@ static void layer_surface_map(struct wl_listener *listener, void *data) {
 	    wl_container_of(listener, surface, map);
 	(void)data;
 	shale_layer_configure_all(surface->server);
-	/* Force one frame on idle desktops for newly mapped layer surfaces. */
+	layer_blur_update(surface);
 	struct shale_output *output =
 	    output_for_layer_surface(surface->server, surface->layer_surface);
 	if (output != NULL) {
@@ -380,9 +480,6 @@ void shale_layer_shell_init(struct shale_server *server) {
 		      &server->new_layer_surface);
 }
 
-// layer_shell is a wlroots global torn down by wl_display_destroy(), which
-// asserts events.new_surface's listener list is empty first -- same class
-// of bug as shale_seat_finish()/shale_input_finish().
 void shale_layer_shell_finish(struct shale_server *server) {
 	wl_list_remove(&server->new_layer_surface.link);
 }

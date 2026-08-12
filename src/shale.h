@@ -60,7 +60,6 @@ enum shale_cursor_mode {
 	SHALE_CURSOR_RESIZE_TILED,
 };
 
-/* pointer_modifier + pointer_action1/2/3, matching bspwm's naming exactly */
 enum shale_pointer_action {
 	POINTER_ACTION_NONE,
 	POINTER_ACTION_FOCUS,
@@ -83,7 +82,6 @@ enum shale_curve_kind {
 	SHALE_CURVE_CUBIC_BEZIER,
 };
 
-/* x1/y1/x2/y2 are only meaningful when kind == SHALE_CURVE_CUBIC_BEZIER. */
 struct shale_curve {
 	enum shale_curve_kind kind;
 	double x1, y1, x2, y2;
@@ -96,12 +94,6 @@ enum shale_anim_track {
 	    1 << 2, /* reserved; unused until slide profiles */
 };
 
-//
-// Generic multi-track tween state. One shared struct (rather than separate
-// typed fields per kind) because "scale" is applied through the same
-// box-interpolation path as geometry tweening, and because layer-shell
-// surfaces will need the identical shape later.
-//
 struct shale_animation_state {
 	bool active;
 	uint32_t tracks;
@@ -126,9 +118,6 @@ enum shale_anim_kind {
 	SHALE_ANIM_KIND_GEOMETRY,
 };
 
-// Resolved parameters for one animation kind within a profile. Not a
-// runtime state -- shale_animation_resolve() turns this (plus rule/config
-// overrides) into a concrete struct shale_animation_state at trigger time.
 struct shale_anim_kind_spec {
 	uint32_t tracks;
 	uint32_t duration_ms; /* 0 = disabled for this kind */
@@ -238,6 +227,12 @@ struct shale_node {
 	/* tiled geometry remembered while floating/fullscreen, and vice versa
 	 */
 	struct wlr_box saved_geometry;
+	/* Set while NODE_FULLSCREEN if this node was pulled out of the BSP
+	 * tree to go fullscreen (as opposed to a window that was already
+	 * floating). Tells shale_tree_set_fullscreen() whether leaving
+	 * fullscreen should reattach it to the tree or restore it to
+	 * NODE_FLOATING. */
+	bool fullscreen_from_tiled;
 };
 
 struct shale_corner_mask {
@@ -245,9 +240,13 @@ struct shale_corner_mask {
 	struct wl_list link;
 };
 
-/* Lives outside the BSP tree entirely, like shale_scratchpad. */
+/* Lives outside the BSP tree entirely, like shale_scratchpad. Still belongs
+ * to exactly one desktop (the desktop it was floated/fullscreened from) --
+ * `desktop` is what set_desktop_visible() (src/monitor.c) uses to hide it
+ * when that desktop isn't the one showing, the same as a tiled window. */
 struct shale_floating_entry {
 	struct shale_toplevel *toplevel;
+	struct shale_desktop *desktop;
 	struct wl_list link;
 };
 
@@ -285,11 +284,6 @@ struct shale_monitor {
 	struct shale_monitor *next;
 };
 
-//
-// Scratchpad windows never enter the BSP tree at all: they live in this
-// list instead, floating, centered, sized as a ratio of the layout box.
-// A shale_node is a tiling slot; a scratchpad entry is not one.
-//
 struct shale_scratchpad_entry {
 	struct shale_toplevel *toplevel;
 	char profile[64];
@@ -450,9 +444,6 @@ struct shale_easymotion {
 
 #define SHALE_MAX_IDLE_ENTRIES 16
 
-// One idle{} timeout/action entry (docs/roadmap.md Stage 4c). "dim" is
-// handled internally (a scene-wide overlay); any other action string spawns
-// as a shell command through the shared child-spawn helper.
 struct shale_idle_entry {
 	uint32_t timeout_ms;
 	char action[256];
@@ -467,13 +458,6 @@ struct shale_idle_state {
 	struct wlr_scene_rect *dim_overlay;
 };
 
-// Frame-commit timing, accumulated in output_frame() (src/output.c) and
-// reported both as a periodic wlr_log summary and on demand via
-// `shalec query --perf` (src/ipc/dispatch.c) -- added to let CPU-usage
-// regressions against other compositors (e.g. swayfx) be pinned to actual
-// per-frame commit cost instead of guessed at. window_* fields cover the
-// interval since the last periodic log line and are reset there; the
-// non-window fields are lifetime totals since compositor start.
 struct shale_perf_stats {
 	uint64_t start_ns;
 	uint64_t frames;
@@ -559,11 +543,6 @@ struct shale_server {
 	struct shale_hkd_state hkd;
 	struct shale_easymotion easymotion;
 	struct wl_event_source *animation_timer;
-	// Dedup guard for shale_animation_tick(): with N outputs,
-	// output_frame() calls it once per output's own vsync, so without this
-	// an N-monitor rig re-runs the full
-	// desktop/leaf/floating/scratchpad/layer walk (and any live blur it
-	// triggers) N times per real time step instead of once.
 	bool animation_tick_valid;
 	uint32_t animation_tick_ms;
 	bool animation_tick_any_active;
@@ -621,20 +600,10 @@ struct shale_layer_surface {
 	struct wlr_layer_surface_v1 *layer_surface;
 	struct wlr_scene_layer_surface_v1 *scene_layer_surface;
 	struct shale_toplevel *restore_focus;
-	// Minimal effects: opacity + open/show fade only (see docs/plan) -- no
-	// corner radius/blur, and no close/teardown animation (layer-shell
-	// teardown is always client-initiated, closer to toplevel self-unmap
-	// than Shale-initiated close, so it stays instant).
 	struct shale_animation_state anim;
+	struct wlr_scene_blur *blur;
 	char animation_profile_override
 	    [64]; /* resolved from animation.layer.<namespace-glob>= */
-	// Cache of the arrangement-relevant fields from the last commit that
-	// triggered shale_layer_configure_all(), so layer_surface_commit() can
-	// skip reconfiguring every layer surface on the output when a commit
-	// doesn't actually change anything about size/anchor/margin/exclusive
-	// zone -- wlroots sends a fresh configure on every such call with no
-	// dedup of its own, and the client acking + recommitting that configure
-	// would otherwise re-trigger this same path forever.
 	bool arrangement_cached;
 	struct wlr_layer_surface_v1_state cached_arrangement;
 	struct wlr_output *cached_output;
@@ -700,40 +669,14 @@ struct shale_toplevel {
 	struct shale_animation_state anim;
 	struct wlr_box last_outer_box;
 	bool has_outer_box;
-	// Client-committed content size resync_floating_box_to_surface_size()
-	// (src/surface.c) last saw a floating node actually have -- seeded in
-	// apply_outer_box_with_border() (src/tree.c) to whatever the client had
-	// *already* committed at the moment a floating box was applied (not to
-	// the size shale requested: a default/rule-set floating box may stay
-	// legitimately larger than a client that just never grows to fill it,
-	// and that permanent gap must never be fought). A later commit whose
-	// size differs from this baseline is the client changing its own size
-	// unprompted, and gets resynced.
 	int last_synced_content_w;
 	int last_synced_content_h;
-	// Content size last requested via shale_toplevel_set_size() (set in
-	// apply_outer_box_with_border(), src/tree.c) for a TILED/PSEUDO_TILED
-	// node -- unlike floating, a tiled box can't just be resized to follow
-	// whatever the client committed (that would fight the split layout and
-	// its siblings), so a client that commits something other than this
-	// gets nudged back toward it (xdg_toplevel_commit(), src/surface.c) in
-	// case it just hasn't caught up yet (real Nemo/GTK3 behavior: a
-	// placeholder-size commit right after being tiled, then its real size
-	// -- but ONLY once something perturbs the configure size GTK3's
-	// Wayland backend already saw and rejected once; re-sending the exact
-	// same width/height is a silent no-op to it). last_reasserted_w/h
-	// dedupes the nudge to once per target size so a client that
-	// permanently can't/won't honor it doesn't get configure-stormed on
-	// every commit. tiled_wiggle_pending marks that the *previous* nudge
-	// was a deliberately-perturbed intermediate size (see
-	// reassert_tiled_size_if_undersized(), src/surface.c) and the next
-	// commit should follow up with the real target rather than
-	// perturbing again.
 	int last_requested_tiled_w;
 	int last_requested_tiled_h;
 	int last_reasserted_tiled_w;
 	int last_reasserted_tiled_h;
 	bool tiled_wiggle_pending;
+	int32_t last_tiled_edges_sent;
 	bool close_pending;
 	struct wl_event_source *close_timeout_timer;
 	char animation_profile_override[64];
@@ -775,15 +718,6 @@ struct shale_keyboard {
 	struct shale_server *server;
 	struct wlr_keyboard *wlr_keyboard;
 
-	// Tracks, per raw evdev keycode, whether its most recent press was
-	// forwarded to the seat. A grab (easymotion, bindings) can become
-	// active between a key's press and its release -- e.g. the Enter that
-	// submits `shalec easymotion` is forwarded to the focused client, but
-	// by the time Enter is released the grab may already be active and
-	// would otherwise swallow the release, leaving the client believing
-	// the key is still held (and auto-repeating it). Forwarded presses
-	// must always get their matching release forwarded too, regardless of
-	// grab state at release time.
 	uint8_t forwarded_keycodes[32];
 
 	struct wl_listener modifiers;
@@ -798,7 +732,6 @@ struct shale_child {
 	struct wl_list link;
 };
 
-/* output.c */
 void shale_output_init(struct shale_server *server);
 void shale_output_finish(struct shale_server *server);
 void shale_output_update_monitor_rect(struct shale_server *server,
@@ -807,25 +740,23 @@ void shale_output_restack_optimized_blur(struct shale_server *server);
 void shale_output_mark_optimized_blur_dirty(struct shale_output *output);
 void shale_output_schedule_all_frames(struct shale_server *server);
 
-/* output_management.c */
 void shale_output_management_init(struct shale_server *server);
 void shale_output_management_update(struct shale_server *server);
 
-/* layer.c */
 void shale_layer_shell_init(struct shale_server *server);
 void shale_layer_shell_finish(struct shale_server *server);
 void shale_layer_configure_all(struct shale_server *server);
 void shale_layer_restack_background_bottom(struct shale_server *server);
-void shale_layer_restack_top_overlay(struct shale_server *server);
+void shale_layer_restack_top(struct shale_server *server);
+void shale_layer_restack_overlay(struct shale_server *server);
 void shale_layer_forget_toplevel(struct shale_server *server,
 				 struct shale_toplevel *toplevel);
+void shale_layer_effects_reapply_all(struct shale_server *server);
 
-/* session_lock.c */
 void shale_session_lock_init(struct shale_server *server);
 void shale_session_lock_finish(struct shale_server *server);
 void shale_session_lock_restack(struct shale_server *server);
 
-/* monitor.c */
 void shale_monitor_init_single(struct shale_server *server);
 struct shale_monitor *shale_focused_monitor(struct shale_server *server);
 struct shale_desktop *shale_focused_desktop(struct shale_server *server);
@@ -834,6 +765,7 @@ struct shale_monitor *shale_monitor_at(struct shale_server *server, double lx,
 struct shale_monitor *shale_toplevel_monitor(struct shale_server *server,
 					     struct shale_toplevel *toplevel);
 struct wlr_box shale_desktop_layout_rect(struct shale_desktop *d);
+struct wlr_box shale_desktop_full_rect(struct shale_desktop *d);
 struct shale_desktop *shale_monitor_add_desktop(struct shale_server *server,
 						struct shale_monitor *m,
 						const char *name);
@@ -871,7 +803,6 @@ bool shale_desktop_swap(struct shale_server *server, struct shale_desktop *a,
 bool shale_desktop_remove(struct shale_server *server, struct shale_desktop *d,
 			  char *err, size_t errlen);
 
-/* monitor_profile.c */
 void shale_monitor_profile_store_init(struct shale_server *server);
 void shale_monitor_profile_store_clear(struct shale_server *server);
 void shale_monitor_profile_add_pos(struct shale_server *server,
@@ -890,11 +821,9 @@ void shale_monitor_profile_add_config(struct shale_server *server,
 void shale_monitor_profile_apply(struct shale_server *server,
 				 struct shale_monitor *m);
 
-/* animation.c */
 double shale_curve_eval(struct shale_curve curve, double t);
 bool shale_curve_parse(const char *text, struct shale_curve *out);
 
-/* animation_profile.c */
 void shale_anim_profile_store_init(struct shale_server *server);
 void shale_anim_profile_store_reset(struct shale_server *server);
 bool shale_anim_profile_store_get(struct shale_server *server, const char *name,
@@ -910,7 +839,6 @@ struct shale_anim_kind_spec
 shale_animation_resolve(struct shale_toplevel *toplevel,
 			enum shale_anim_kind kind, int legacy_duration_ms);
 
-/* surface.c */
 void shale_surface_init(struct shale_server *server);
 void shale_surface_finish(struct shale_server *server);
 struct wlr_surface *shale_toplevel_surface(struct shale_toplevel *toplevel);
@@ -972,11 +900,9 @@ void shale_corner_update(struct shale_toplevel *toplevel);
 void shale_toplevel_apply_rule_effects(struct shale_toplevel *toplevel);
 void shale_rule_effects_reapply_all(struct shale_server *server);
 
-/* input.c */
 void shale_input_init(struct shale_server *server);
 void shale_input_finish(struct shale_server *server);
 
-/* seat.c */
 void shale_seat_init(struct shale_server *server);
 void shale_seat_finish(struct shale_server *server);
 void shale_focus_toplevel(struct shale_toplevel *toplevel,
@@ -991,7 +917,6 @@ void shale_begin_interactive(struct shale_toplevel *toplevel,
 void shale_begin_tiled_resize(struct shale_server *server, struct shale_node *n,
 			      uint32_t edges);
 
-/* tree.c */
 bool shale_is_leaf(struct shale_node *n);
 bool shale_is_first_child(struct shale_node *n);
 bool shale_is_second_child(struct shale_node *n);
@@ -1066,7 +991,6 @@ void shale_tree_swap_clients(struct shale_server *server, struct shale_node *a,
 void shale_toplevel_apply_outer_box(struct shale_toplevel *toplevel,
 				    struct wlr_box box);
 
-/* history.c */
 void shale_history_add(struct shale_node *n);
 void shale_history_remove(struct shale_node *n);
 struct shale_node *shale_history_last_node(struct shale_node *exclude);
@@ -1081,7 +1005,6 @@ bool shale_toplevel_is_focused(struct shale_server *server,
 void shale_presel_update(struct shale_server *server, struct shale_node *n);
 void shale_presel_free(struct shale_server *server, struct shale_node *n);
 
-/* scratchpad.c */
 void shale_scratchpad_init(struct shale_server *server);
 void shale_scratchpad_add(struct shale_server *server,
 			  struct shale_toplevel *toplevel);
@@ -1101,7 +1024,6 @@ void shale_scratchpad_blur(struct shale_server *server,
 bool shale_scratchpad_promote(struct shale_server *server, const char *profile,
 			      bool last, char *err, size_t errlen);
 
-/* bindings.c */
 bool shale_modifier_from_name(const char *name, uint32_t *out);
 void shale_bindings_init(struct shale_server *server);
 void shale_bindings_finish(struct shale_server *server);
@@ -1118,7 +1040,6 @@ bool shale_bindings_handle_key(struct shale_server *server, uint32_t modifiers,
 			       xkb_keysym_t keysym, bool released,
 			       bool *out_replay);
 
-/* easymotion.c */
 void shale_easymotion_init(struct shale_server *server);
 void shale_easymotion_finish(struct shale_server *server);
 bool shale_easymotion_begin(struct shale_server *server, const char *action,
@@ -1127,13 +1048,11 @@ bool shale_easymotion_handle_key(struct shale_server *server,
 				 xkb_keysym_t keysym, bool released);
 void shale_easymotion_ensure_on_top(struct shale_server *server);
 
-/* child.c */
 void shale_child_watch(struct shale_server *server, pid_t pid);
 void shale_child_reap(struct shale_server *server);
 void shale_child_terminate_all(struct shale_server *server);
 pid_t shale_spawn_command(struct shale_server *server, const char *cmd);
 
-/* config.c */
 void shale_config_init(struct shale_server *server);
 void shale_config_reset(struct shale_server *server);
 const char *shale_config_get(struct shale_server *server, const char *key);
@@ -1181,7 +1100,6 @@ void shale_config_get_color_for_desktop(struct shale_server *server,
 					struct shale_desktop *d,
 					const char *key, float out[4]);
 
-/* rule.c */
 void shale_rule_init(struct shale_server *server);
 uint32_t shale_rule_add(struct shale_server *server, const char *pattern,
 			const char *options);
@@ -1195,18 +1113,18 @@ bool shale_rule_match_state(struct shale_server *server,
 bool shale_rule_match_option(struct shale_server *server,
 			     struct shale_toplevel *toplevel, const char *key,
 			     char *out, size_t out_len);
+bool shale_rule_match_layer_option(struct shale_server *server,
+				   const char *namespace, const char *key,
+				   char *out, size_t out_len);
 
-/* xwayland.c */
 bool shale_xwayland_update(struct shale_server *server);
 void shale_xwayland_finish(struct shale_server *server);
 
-/* config_lua.c */
 void shale_lua_init(struct shale_server *server);
 void shale_lua_finish(struct shale_server *server);
 bool shale_lua_reload(struct shale_server *server);
 void shale_autostart_run(struct shale_server *server);
 
-/* idle.c */
 void shale_idle_init(struct shale_server *server);
 void shale_idle_finish(struct shale_server *server);
 void shale_idle_set_entries(struct shale_server *server,
@@ -1214,12 +1132,10 @@ void shale_idle_set_entries(struct shale_server *server,
 			    int entry_count);
 void shale_idle_notify_activity(struct shale_server *server);
 
-/* ipc_events.c */
 void shale_ipc_emit(struct shale_server *server, struct shale_event *event);
 char *shale_ipc_build_report(struct shale_server *server);
 const char *ipc_event_type_name(enum shale_event_type type);
 
-/* ipc_server.c */
 bool shale_ipc_init(struct shale_server *server);
 void shale_ipc_finish(struct shale_server *server);
 void ipc_server_close_connection(struct shale_ipc_connection *conn);

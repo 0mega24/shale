@@ -69,8 +69,6 @@ struct ipc_selector {
 	int filter_count;
 };
 
-/* ---- node ---- */
-
 enum ipc_node_action_kind {
 	NACT_FOCUS,
 	NACT_ACTIVATE,
@@ -113,8 +111,6 @@ struct ipc_node_command {
 	int action_count;
 };
 
-/* ---- desktop ---- */
-
 enum ipc_desktop_action_kind {
 	DACT_FOCUS,
 	DACT_ACTIVATE,
@@ -138,8 +134,6 @@ struct ipc_desktop_command {
 	struct ipc_desktop_action actions[8];
 	int action_count;
 };
-
-/* ---- monitor ---- */
 
 enum ipc_monitor_action_kind {
 	MACT_FOCUS,
@@ -171,8 +165,6 @@ struct ipc_monitor_command {
 	int action_count;
 };
 
-/* ---- query ---- */
-
 struct ipc_query_command {
 	bool nodes, desktops, monitors, tree, history, stack, windows, names,
 	    effects, perf;
@@ -180,8 +172,6 @@ struct ipc_query_command {
 	bool has_m_sel, has_d_sel, has_n_sel;
 	struct ipc_selector m_sel, d_sel, n_sel;
 };
-
-/* ---- rule ---- */
 
 enum ipc_rule_verb {
 	RULE_ADD,
@@ -196,8 +186,6 @@ struct ipc_rule_command {
 	char remove_arg[16]; /* index or "all" */
 };
 
-/* ---- config ---- */
-
 struct ipc_config_command {
 	char key[128];
 	bool has_value;
@@ -206,8 +194,6 @@ struct ipc_config_command {
 	bool scope_is_monitor;
 	struct ipc_selector scope;
 };
-
-/* ---- wm ---- */
 
 enum ipc_wm_verb {
 	WM_DUMP_STATE,
@@ -229,13 +215,9 @@ struct ipc_wm_command {
 	int command_argc;
 };
 
-/* ---- easymotion ---- */
-
 struct ipc_easymotion_command {
 	char action[512];
 };
-
-/* ---- scratchpad ---- */
 
 enum ipc_scratchpad_verb {
 	SCRATCH_TOGGLE,
@@ -253,8 +235,6 @@ struct ipc_scratchpad_command {
 	char profile[64];
 	bool last;
 };
-
-/* ---- subscribe ---- */
 
 #define IPC_MAX_EVENT_TYPES 32
 
@@ -280,11 +260,9 @@ struct ipc_command {
 	} u;
 };
 
-/* ipc_parse.c */
 bool ipc_parse(int argc, char **argv, struct ipc_command *out, char *errbuf,
 	       size_t errbuf_len);
 
-/* ipc_selector.c */
 struct shale_node *ipc_selector_resolve_node(struct shale_server *server,
 					     const struct ipc_selector *sel);
 struct shale_desktop *
@@ -298,12 +276,10 @@ bool ipc_selector_resolve_desktop(struct shale_server *server,
 bool ipc_selector_resolve_monitor(struct shale_server *server,
 				  const struct ipc_selector *sel);
 
-/* ipc_exec.c */
 struct ipc_response ipc_exec(struct shale_server *server,
 			     const struct ipc_command *cmd,
 			     struct shale_ipc_connection *conn);
 
-/* ipc_json.c */
 char *ipc_json_tree(struct shale_server *server, struct shale_node *root);
 char *ipc_json_history(struct shale_server *server);
 char *ipc_json_stack(struct shale_server *server);
@@ -315,7 +291,6 @@ char *ipc_json_monitors(struct shale_server *server,
 			struct shale_monitor *scope_m,
 			struct shale_desktop *scope_d);
 
-/* ipc/state.c */
 char *shale_wm_dump_state(struct shale_server *server);
 bool shale_wm_load_state(struct shale_server *server, const char *path,
 			 char *err, size_t errlen);

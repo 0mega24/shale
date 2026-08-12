@@ -5,7 +5,6 @@
 
 #include "shale.h"
 
-/* CSS/picom-style cubic bezier; X(u) is monotonic in normal [0,1] range. */
 static double bezier_component(double p1, double p2, double u) {
 	double one_minus_u = 1.0 - u;
 	return 3.0 * one_minus_u * one_minus_u * u * p1 +
@@ -71,7 +70,6 @@ double shale_curve_eval(struct shale_curve curve, double t) {
 	case SHALE_CURVE_LINEAR:
 		return t;
 	case SHALE_CURVE_EASE_OUT_SMOOTHSTEP:
-		/* cheap, monotonic, close to picom's non-linear appear feel */
 		return t * t * (3.0 - 2.0 * t);
 	case SHALE_CURVE_CUBIC_BEZIER:
 		return eval_cubic_bezier(curve, t);
@@ -79,7 +77,6 @@ double shale_curve_eval(struct shale_curve curve, double t) {
 	return t;
 }
 
-/* Accepts "linear", "ease-out", or "cubic-bezier(x1,y1,x2,y2)". */
 bool shale_curve_parse(const char *text, struct shale_curve *out) {
 	if (text == NULL || out == NULL) {
 		return false;

@@ -75,6 +75,22 @@ case "$tree" in
 	*) fail "layer exclusive zone should reserve top 32px, got '$tree'" ;;
 esac
 
+# Fullscreen must cover the whole output, including a layer-shell exclusive
+# zone (e.g. a bar) -- not just the usable area tiled/monocle layout uses.
+"$SHALEC_BIN" node -t fullscreen || fail "node -t fullscreen failed"
+tree=$("$SHALEC_BIN" query -T -n focused)
+case "$tree" in
+	*'"rectangle":{"x":0,"y":0,"width":1280,"height":720}'*) ;;
+	*) fail "fullscreen should cover the full output over the layer exclusive zone, got '$tree'" ;;
+esac
+
+"$SHALEC_BIN" node -t tiled || fail "node -t tiled (restore after fullscreen) failed"
+tree=$("$SHALEC_BIN" query -T -n focused)
+case "$tree" in
+	*'"rectangle":{"x":0,"y":32,"width":1280,"height":688}'*) ;;
+	*) fail "leaving fullscreen should restore the usable-area rectangle, got '$tree'" ;;
+esac
+
 kill "$LAYER_PID" 2>/dev/null
 LAYER_PID=""
 sleep 0.2

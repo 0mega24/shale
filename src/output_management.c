@@ -92,6 +92,9 @@ static void apply_layout_head(struct shale_server *server,
 static bool commit_configuration(struct shale_server *server,
 				 struct wlr_output_configuration_v1 *config,
 				 bool test_only) {
+	if (server->backend == NULL) {
+		return false;
+	}
 	size_t states_len = 0;
 	struct wlr_backend_output_state *states =
 	    wlr_output_configuration_v1_build_state(config, &states_len);

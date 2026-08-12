@@ -726,12 +726,6 @@ static bool parse_monitor(int argc, char **argv,
 			}
 			act->kind = MACT_SCALE;
 			act->scale = atof(argv[i]);
-			// Fractional (non-integer) per-output scaling is a
-			// SCOPE.md "Later stage" item, not implemented --
-			// reject rather than silently apply a fractional
-			// wlr_output scale, found 2026-07-27
-			// (docs/execution-plan-2026-07-27.md Step 6) when this
-			// had no validation at all.
 			if (act->scale < 1.0 ||
 			    act->scale != (double)(long)act->scale) {
 				snprintf(

@@ -36,6 +36,9 @@ static void sb_append(struct strbuf *sb, const char *s) {
 	sb->len += l;
 }
 
+static void sb_appendf(struct strbuf *sb, const char *fmt, ...)
+    __attribute__((format(printf, 2, 3)));
+
 static void sb_appendf(struct strbuf *sb, const char *fmt, ...) {
 	char buf[512];
 	va_list ap;
@@ -242,7 +245,6 @@ static char node_state_letter(enum shale_node_state state) {
 	return 'T';
 }
 
-/* Report output mirrors bspwm for existing bar modules; see design notes. */
 char *shale_ipc_build_report(struct shale_server *server) {
 	struct strbuf sb;
 	sb_init(&sb);

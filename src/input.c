@@ -102,9 +102,6 @@ static void keyboard_handle_key(struct wl_listener *listener, void *data) {
 	bool forward = false;
 	for (int i = 0; i < nsyms; i++) {
 		bool replay = false;
-		// VT switching must escape every grab, easymotion included --
-		// it's the only way off a stuck session, so no modal gets to
-		// swallow it.
 		if (handle_vt_switch(server, modifiers, syms[i], released)) {
 			handled = true;
 		} else if (shale_easymotion_handle_key(server, syms[i],
@@ -125,9 +122,6 @@ static void keyboard_handle_key(struct wl_listener *listener, void *data) {
 
 	bool send = !handled || forward;
 	if (released && was_forwarded) {
-		// The press for this key reached the client; the release must
-		// too, even if a grab is now active and would otherwise claim
-		// it -- otherwise the client thinks the key is still held.
 		send = true;
 	}
 
@@ -219,11 +213,6 @@ void shale_input_init(struct shale_server *server) {
 	wl_signal_add(&server->backend->events.new_input, &server->new_input);
 }
 
-// wlr_backend_finish() asserts backend->events.new_input's listener list is
-// empty (subprojects/wlroots/backend/backend.c) and does not remove
-// listeners itself; without this shale_input_init()'s never-unlinked
-// new_input listener SIGABRTs every clean shutdown, same class of bug as
-// shale_seat_finish() for the cursor signals.
 void shale_input_finish(struct shale_server *server) {
 	wl_list_remove(&server->new_input.link);
 }

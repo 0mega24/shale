@@ -66,7 +66,6 @@ static void find_headless_backend(struct wlr_backend *backend, void *data) {
 	}
 }
 
-/* Test-only SIGUSR2/SIGHUP headless hotplug hooks; see design notes. */
 struct headless_output_node {
 	struct wlr_output *output;
 	struct wl_list link;
@@ -127,6 +126,30 @@ static int handle_lua_reload(int signal_number, void *data) {
 	return 0;
 }
 
+/* Routes wlroots' own log output through shale_log so it shares stderr
+ * formatting and, when configured, the same rotated on-disk file. */
+static void handle_wlr_log(enum wlr_log_importance importance,
+			   const char *fmt, va_list args)
+    __attribute__((format(printf, 2, 0)));
+
+static void handle_wlr_log(enum wlr_log_importance importance,
+			   const char *fmt, va_list args) {
+	enum shale_log_level level;
+	switch (importance) {
+	case WLR_ERROR:
+		level = SHALE_LOG_ERROR;
+		break;
+	case WLR_INFO:
+		level = SHALE_LOG_INFO;
+		break;
+	case WLR_DEBUG:
+	default:
+		level = SHALE_LOG_DEBUG;
+		break;
+	}
+	shale_log_vlog(level, fmt, args);
+}
+
 static void handle_ext_foreign_toplevel_image_capture_source_request(
     struct wl_listener *listener, void *data) {
 	struct shale_server *server =
@@ -160,26 +183,36 @@ static void shale_ext_foreign_toplevel_image_capture_source_finish(
 }
 
 int main(int argc, char *argv[]) {
-	wlr_log_init(WLR_DEBUG, NULL);
-	/* wlroots keeps its own logger; Shale-owned messages use shale_log_*().
-	 */
 	shale_log_init(SHALE_LOG_DEBUG);
+	wlr_log_init(WLR_DEBUG, handle_wlr_log);
 	char *startup_cmd = NULL;
+	const char *log_path = getenv("SHALE_LOG_FILE");
 
 	int c;
-	while ((c = getopt(argc, argv, "s:h")) != -1) {
+	while ((c = getopt(argc, argv, "s:l:h")) != -1) {
 		switch (c) {
 		case 's':
 			startup_cmd = optarg;
 			break;
+		case 'l':
+			log_path = optarg;
+			break;
 		default:
-			printf("Usage: %s [-s startup command]\n", argv[0]);
+			printf("Usage: %s [-s startup command] [-l log file]\n",
+			       argv[0]);
 			return 0;
 		}
 	}
 	if (optind < argc) {
-		printf("Usage: %s [-s startup command]\n", argv[0]);
+		printf("Usage: %s [-s startup command] [-l log file]\n", argv[0]);
 		return 0;
+	}
+
+	/* -l/SHALE_LOG_FILE mirrors all log output (shale's own plus
+	 * wlroots', via handle_wlr_log above) into a size-rotated file; see
+	 * shale_log_set_file(). Stderr output is unaffected either way. */
+	if (log_path != NULL) {
+		shale_log_set_file(log_path);
 	}
 
 	struct shale_server server = {0};
@@ -322,7 +355,6 @@ int main(int argc, char *argv[]) {
 		return 1;
 	}
 
-	/* Tests request extra headless outputs explicitly; see design notes. */
 	const char *extra_outputs_env = getenv("SHALE_HEADLESS_EXTRA_OUTPUTS");
 	int extra_outputs = 0;
 	if (extra_outputs_env != NULL) {
@@ -337,7 +369,6 @@ int main(int argc, char *argv[]) {
 		server.render_timer = wlr_render_timer_create(server.renderer);
 	}
 
-	/* Lua runs after outputs enumerate, preserving batch semantics. */
 	shale_lua_init(&server);
 
 	if (!shale_ipc_init(&server)) {
@@ -356,7 +387,6 @@ int main(int argc, char *argv[]) {
 	shale_log_info("Running shale on WAYLAND_DISPLAY=%s", socket);
 	wl_display_run(server.wl_display);
 
-	/* Every quit path funnels through child teardown; see design notes. */
 	shale_child_terminate_all(&server);
 
 	shale_lua_finish(&server);
@@ -366,7 +396,6 @@ int main(int argc, char *argv[]) {
 	shale_bindings_finish(&server);
 	shale_xwayland_finish(&server);
 	wl_display_destroy_clients(server.wl_display);
-	/* Backend/output teardown must precede scene destruction; see notes. */
 	shale_input_finish(&server);
 	shale_output_finish(&server);
 	wlr_backend_destroy(server.backend);

@@ -1,4 +1,3 @@
-/* Lua-owned monitor identity profile store; see design notes. */
 #include <stdlib.h>
 #include <string.h>
 #include <wlr/types/wlr_output.h>

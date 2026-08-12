@@ -44,7 +44,6 @@ void shale_monitor_init_single(struct shale_server *server) {
 	shale_monitor_add_desktop(server, m, NULL);
 }
 
-/* bspwm orders monitors by rectangle: top-to-bottom, then left-to-right. */
 static void insert_monitor_sorted(struct shale_server *server,
 				  struct shale_monitor *m) {
 	struct shale_monitor *cur = server->mon_head;
@@ -160,6 +159,13 @@ struct wlr_box shale_desktop_layout_rect(struct shale_desktop *d) {
 	if (d->monitor->usable_rectangle.width > 0 &&
 	    d->monitor->usable_rectangle.height > 0) {
 		return d->monitor->usable_rectangle;
+	}
+	return d->monitor->rectangle;
+}
+
+struct wlr_box shale_desktop_full_rect(struct shale_desktop *d) {
+	if (d == NULL || d->monitor == NULL) {
+		return (struct wlr_box){0};
 	}
 	return d->monitor->rectangle;
 }
@@ -331,7 +337,8 @@ static void disable_leaf_scene(struct shale_toplevel *toplevel, void *data) {
 	}
 }
 
-static void set_desktop_visible(struct shale_desktop *d, bool visible) {
+static void set_desktop_visible(struct shale_server *server,
+				struct shale_desktop *d, bool visible) {
 	shale_desktop_feedback_set_visible(d, visible);
 	for (struct shale_node *n = shale_first_extrema(d->root); n != NULL;
 	     n = shale_next_leaf(n, d->root)) {
@@ -347,12 +354,28 @@ static void set_desktop_visible(struct shale_desktop *d, bool visible) {
 			    n->client, disable_leaf_scene, NULL);
 		}
 	}
+	struct shale_floating_entry *entry;
+	wl_list_for_each(entry, &server->floating.entries, link) {
+		if (entry->desktop != d || entry->toplevel == NULL ||
+		    entry->toplevel->scene_tree == NULL) {
+			continue;
+		}
+		if (visible) {
+			wlr_scene_node_set_enabled(
+			    &entry->toplevel->scene_tree->node, true);
+			shale_toplevel_start_show_animation(entry->toplevel);
+		} else {
+			shale_toplevel_start_hide_animation(
+			    entry->toplevel, disable_leaf_scene, NULL);
+		}
+	}
 }
 
-static void update_monitor_desktop_ownership(struct shale_monitor *m) {
+static void update_monitor_desktop_ownership(struct shale_server *server,
+					     struct shale_monitor *m) {
 	for (struct shale_desktop *d = m->desk_head; d != NULL; d = d->next) {
 		d->monitor = m;
-		set_desktop_visible(d, d == m->desk);
+		set_desktop_visible(server, d, d == m->desk);
 	}
 }
 
@@ -480,12 +503,12 @@ void shale_monitor_unbind_output(struct shale_server *server,
 		dest->desk_head = moved_focus;
 		dest->desk_tail = moved_focus;
 		moved_focus->monitor = dest;
-		set_desktop_visible(moved_focus, true);
+		set_desktop_visible(server, moved_focus, true);
 	}
 
 	for (struct shale_desktop *d = m->desk_head; d != NULL; d = d->next) {
 		d->monitor = dest;
-		set_desktop_visible(d, false);
+		set_desktop_visible(server, d, false);
 	}
 
 	if (dest->desk_tail != NULL) {
@@ -504,7 +527,7 @@ void shale_monitor_unbind_output(struct shale_server *server,
 	}
 
 	if (dest->desk != NULL) {
-		set_desktop_visible(dest->desk, true);
+		set_desktop_visible(server, dest->desk, true);
 	}
 
 	unlink_monitor(server, m);
@@ -538,8 +561,8 @@ bool shale_monitor_swap_desktops(struct shale_server *server,
 	b->desk_head = head;
 	b->desk_tail = tail;
 
-	update_monitor_desktop_ownership(a);
-	update_monitor_desktop_ownership(b);
+	update_monitor_desktop_ownership(server, a);
+	update_monitor_desktop_ownership(server, b);
 	shale_tree_relayout_monitor(server, a);
 	shale_tree_relayout_monitor(server, b);
 	return true;
@@ -554,10 +577,10 @@ bool shale_desktop_focus(struct shale_server *server, struct shale_desktop *d) {
 		return true;
 	}
 	if (m->desk != NULL) {
-		set_desktop_visible(m->desk, false);
+		set_desktop_visible(server, m->desk, false);
 	}
 	m->desk = d;
-	set_desktop_visible(d, true);
+	set_desktop_visible(server, d, true);
 	server->mon = m;
 	shale_tree_relayout(server);
 	return true;
@@ -598,9 +621,9 @@ bool shale_desktop_move_to_monitor(struct shale_server *server,
 		src->desk_tail = d->prev;
 	}
 	if (was_active) {
-		set_desktop_visible(d, false);
+		set_desktop_visible(server, d, false);
 		src->desk = fallback;
-		set_desktop_visible(src->desk, true);
+		set_desktop_visible(server, src->desk, true);
 	}
 
 	d->monitor = dest;
@@ -615,7 +638,7 @@ bool shale_desktop_move_to_monitor(struct shale_server *server,
 	dest->desk_tail = d;
 
 	if (dest->desk != d) {
-		set_desktop_visible(d, false);
+		set_desktop_visible(server, d, false);
 	}
 	if (was_focused_monitor) {
 		server->mon = src;
@@ -698,8 +721,8 @@ bool shale_desktop_swap(struct shale_server *server, struct shale_desktop *a,
 
 	a->monitor = mb;
 	b->monitor = ma;
-	set_desktop_visible(a, mb->desk == a);
-	set_desktop_visible(b, ma->desk == b);
+	set_desktop_visible(server, a, mb->desk == a);
+	set_desktop_visible(server, b, ma->desk == b);
 	shale_tree_relayout_monitor(server, ma);
 	if (mb != ma) {
 		shale_tree_relayout_monitor(server, mb);
@@ -749,7 +772,6 @@ bool shale_desktop_remove(struct shale_server *server, struct shale_desktop *d,
 	return true;
 }
 
-/* EDID-derived monitor identity is centralized here; see design notes. */
 const char *shale_monitor_connector(struct shale_monitor *m) {
 	struct wlr_output *o = NULL;
 	if (m != NULL && m->output != NULL) {
@@ -788,7 +810,6 @@ void shale_monitor_identity_string(struct shale_monitor *m, char *out,
 	snprintf(out, outlen, "%s:%s:%s", make, model, serial);
 }
 
-/* Identity selectors are three non-empty colon-separated segments. */
 bool shale_string_is_monitor_identity(const char *s) {
 	if (s == NULL) {
 		return false;

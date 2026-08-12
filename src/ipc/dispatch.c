@@ -1,4 +1,3 @@
-#include <signal.h>
 #include <stdarg.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -17,6 +16,9 @@
 static struct ipc_response resp_ok(char *payload) {
 	return (struct ipc_response){IPC_OK, payload};
 }
+
+static struct ipc_response resp_err(const char *fmt, ...)
+    __attribute__((format(printf, 1, 2)));
 
 static struct ipc_response resp_err(const char *fmt, ...) {
 	char *buf = shale_xmalloc(256);
@@ -152,7 +154,6 @@ static const char *node_flag_name(unsigned int bit) {
 	}
 }
 
-/* Floating move/resize emits geometry directly; tiled relayout does its own. */
 static void emit_node_geometry(struct shale_server *server,
 			       struct shale_node *n) {
 	struct shale_monitor *m = shale_focused_monitor(server);
@@ -429,7 +430,10 @@ static struct ipc_response exec_node(struct shale_server *server,
 			enum shale_node_state want =
 			    (enum shale_node_state)act->ivalue;
 			enum shale_node_state cur = target->state;
-			if (want != cur) {
+			if (want == NODE_FULLSCREEN && cur == NODE_FULLSCREEN) {
+				shale_tree_set_fullscreen(server, tl, false);
+				shale_effects_apply_toplevel(tl);
+			} else if (want != cur) {
 				if (cur == NODE_FULLSCREEN) {
 					shale_tree_set_fullscreen(server, tl,
 								  false);
@@ -453,29 +457,10 @@ static struct ipc_response exec_node(struct shale_server *server,
 					shale_tree_reattach_toplevel(server,
 								     tl);
 					target->state = want;
-					// shale_tree_reattach_toplevel() only
-					// restructures the BSP tree -- unlike
-					// shale_tree_float_toplevel() above, it
-					// never applies the node's new tiled
-					// geometry to its scene node. Without a
-					// relayout here the window stays at its
-					// old floating position/size on screen
-					// (still structurally tiled) until
-					// something unrelated forces a full
-					// relayout, e.g. mapping another
-					// window.
 					shale_tree_relayout(server);
 				} else {
 					target->state = want;
 				}
-				// Every branch above can change target->state,
-				// which feeds shale_node_effective_blur()'s
-				// state gate (src/tree.c) -- nothing else on
-				// this path re-triggers effects, so without
-				// this a floating->tiled/pseudo_tiled toggle
-				// would leave a stale blur node enabled (or
-				// vice versa) until some unrelated trigger
-				// happened to reapply effects.
 				shale_effects_apply_toplevel(tl);
 			}
 			struct shale_event e = {0};
@@ -487,11 +472,11 @@ static struct ipc_response exec_node(struct shale_server *server,
 			e.node_id = target->id;
 			e.bool_val = true;
 			const char *state = "fullscreen";
-			if (want == NODE_TILED) {
+			if (target->state == NODE_TILED) {
 				state = "tiled";
-			} else if (want == NODE_PSEUDO_TILED) {
+			} else if (target->state == NODE_PSEUDO_TILED) {
 				state = "pseudo_tiled";
-			} else if (want == NODE_FLOATING) {
+			} else if (target->state == NODE_FLOATING) {
 				state = "floating";
 			}
 			snprintf(e.str_val, sizeof(e.str_val), "%s", state);
@@ -1006,15 +991,6 @@ static bool node_matches_query_scope(struct shale_server *server,
 	return scope_d == NULL || (node_m != NULL && node_m->desk == scope_d);
 }
 
-// append_node_ids_from_desktop() only walks each desktop's tiled BSP tree
-// -- floating nodes are detached from that tree while floating (docs/
-// ipc.md's "Deliberate bspc divergence" note, which documents this same
-// omission for plain `query -T`) and live in server->floating.entries
-// instead, so `query -N`/--nodes silently omitted them entirely (found via
-// a real Nemo dialog: reachable and fully styled via `query -T -n <id>`/
-// `query -S`, invisible to `query -N`, which made it look untracked when
-// it wasn't). Mirrors ipc_json_stack()'s floating.entries walk above, but
-// scope-filtered like everything else `query -N` returns.
 static void append_floating_node_ids(char **buf, size_t *cap,
 				     struct shale_server *server,
 				     struct shale_monitor *scope_m,
@@ -1122,8 +1098,10 @@ static struct ipc_response exec_query(struct shale_server *server,
 		return resp_ok(ipc_json_stack(server));
 	}
 	if (cmd->windows) {
-		return resp_ok(
-		    ipc_json_windows(server, scope_m, scope_d, scope_node));
+		struct shale_node *windows_scope_node =
+		    cmd->has_n_sel ? scope_node : NULL;
+		return resp_ok(ipc_json_windows(server, scope_m, scope_d,
+						windows_scope_node));
 	}
 	if (cmd->effects) {
 		char *buf = shale_xcalloc(1, 4096);

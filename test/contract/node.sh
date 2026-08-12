@@ -52,8 +52,41 @@ if [ -x "${HEADLESS_CLIENT_BIN:-}" ]; then
 		*'"state":"fullscreen"'*) ;;
 		*) fail "query -T -n focused after 'node -t fullscreen' expected state=fullscreen, got '$out'" ;;
 	esac
+	node_id=$(printf '%s' "$out" | sed -n 's/.*"id":"\(0x[0-9a-fA-F]*\)".*/\1/p')
+	[ -n "$node_id" ] || fail "could not extract node id from '$out'"
+	# Going fullscreen pulls a tiled window out of the BSP tree (like
+	# floating already does) instead of leaving it as a tree leaf that
+	# the normal layout pass would also try to resize -- its node id
+	# should no longer appear anywhere in the whole-desktop tree dump.
+	out=$("$SHALEC_BIN" query -T)
+	case "$out" in
+		*"\"id\":\"$node_id\""*) fail "query -T while '$node_id' is fullscreen still shows it in the BSP tree, got '$out'" ;;
+		*) ;;
+	esac
 
+	# 'node -t fullscreen' while already fullscreen is a toggle: it should
+	# leave fullscreen and put a tiled-origin window straight back in the
+	# BSP tree, not sit as a no-op.
+	"$SHALEC_BIN" node -t fullscreen \
+		|| fail "node -t fullscreen (toggle off while fullscreen) failed"
+	out=$("$SHALEC_BIN" query -T)
+	case "$out" in
+		*"\"id\":\"$node_id\""*) ;;
+		*) fail "query -T after toggling '$node_id' off fullscreen (via repeated 'node -t fullscreen') expected it back in the BSP tree, got '$out'" ;;
+	esac
+	out=$("$SHALEC_BIN" query -T -n focused)
+	case "$out" in
+		*'"state":"tiled"'*) ;;
+		*) fail "query -T -n focused after toggling off fullscreen expected state=tiled, got '$out'" ;;
+	esac
+
+	"$SHALEC_BIN" node -t fullscreen || fail "node -t fullscreen (re-enter for restore test) failed"
 	"$SHALEC_BIN" node -t tiled || fail "node -t tiled (restore after fullscreen) failed"
+	out=$("$SHALEC_BIN" query -T)
+	case "$out" in
+		*"\"id\":\"$node_id\""*) ;;
+		*) fail "query -T after restoring '$node_id' from fullscreen expected it back in the BSP tree, got '$out'" ;;
+	esac
 
 	"$SHALEC_BIN" node -f focused.leaf.!hidden >/dev/null \
 		|| fail "node -f focused.leaf.!hidden ('!' negation, bspwm's real char) failed"
@@ -102,6 +135,61 @@ if [ -x "${HEADLESS_CLIENT_BIN:-}" ]; then
 		*"$nidfield"*) ;;
 		*) fail "query -T on phase3 after moving back expected to contain $nid, got '$out'" ;;
 	esac
+	# Floating (and fullscreen, which shares the same floating.entries
+	# list -- see shale_tree_set_fullscreen(), src/tree.c) windows must
+	# stay tied to the desktop they were floated on, not show on every
+	# desktop of the monitor: window_matches_scope() (src/ipc/query.c)
+	# only recently learned to use entry->desktop for a floating node
+	# instead of "whatever desktop its monitor currently has focused".
+	"$SHALEC_BIN" node "$nid" -t floating || fail "node $nid -t floating (for desktop-scoping coverage) failed"
+	out=$("$SHALEC_BIN" query -d phase3 --windows)
+	case "$out" in
+		*"$nidfield"*) ;;
+		*) fail "query -d phase3 --windows right after floating on phase3 expected $nid, got '$out'" ;;
+	esac
+	out=$("$SHALEC_BIN" query -d chat --windows)
+	case "$out" in
+		*"$nidfield"*) fail "query -d chat --windows should not contain $nid (floated on phase3, not chat), got '$out'" ;;
+		*) ;;
+	esac
+	"$SHALEC_BIN" desktop -f chat || fail "desktop -f chat (float desktop-scoping coverage) failed"
+	out=$("$SHALEC_BIN" query -d phase3 --windows)
+	case "$out" in
+		*"$nidfield"*) ;;
+		*) fail "query -d phase3 --windows after switching to chat should still contain $nid (still owned by phase3), got '$out'" ;;
+	esac
+	out=$("$SHALEC_BIN" query -d chat --windows)
+	case "$out" in
+		*"$nidfield"*) fail "query -d chat --windows should still not contain $nid just because chat is now focused, got '$out'" ;;
+		*) ;;
+	esac
+	"$SHALEC_BIN" desktop -f phase3 || fail "desktop -f phase3 (float desktop-scoping restore) failed"
+	"$SHALEC_BIN" node "$nid" -t tiled || fail "node $nid -t tiled (restore after desktop-scoping coverage) failed"
+
+	# Same coverage again for fullscreen specifically -- it takes a
+	# different code path to floating.entries membership (the was_tiled
+	# branch in shale_tree_set_fullscreen()) than shale_tree_float_toplevel()
+	# does above, so it needs its own assertion.
+	"$SHALEC_BIN" node "$nid" -t fullscreen || fail "node $nid -t fullscreen (for desktop-scoping coverage) failed"
+	out=$("$SHALEC_BIN" query -d phase3 --windows)
+	case "$out" in
+		*"$nidfield"*) ;;
+		*) fail "query -d phase3 --windows right after fullscreening on phase3 expected $nid, got '$out'" ;;
+	esac
+	"$SHALEC_BIN" desktop -f chat || fail "desktop -f chat (fullscreen desktop-scoping coverage) failed"
+	out=$("$SHALEC_BIN" query -d chat --windows)
+	case "$out" in
+		*"$nidfield"*) fail "query -d chat --windows should not contain $nid (fullscreened on phase3, not chat), got '$out'" ;;
+		*) ;;
+	esac
+	out=$("$SHALEC_BIN" query -d phase3 --windows)
+	case "$out" in
+		*"$nidfield"*) ;;
+		*) fail "query -d phase3 --windows after switching to chat should still contain the fullscreen $nid, got '$out'" ;;
+	esac
+	"$SHALEC_BIN" desktop -f phase3 || fail "desktop -f phase3 (fullscreen desktop-scoping restore) failed"
+	"$SHALEC_BIN" node "$nid" -t tiled || fail "node $nid -t tiled (restore after fullscreen desktop-scoping coverage) failed"
+
 	"$SHALEC_BIN" desktop -f chat || fail "desktop -f chat (to remove it empty) failed"
 	"$SHALEC_BIN" desktop -r || fail "desktop -r chat (cleanup) failed"
 	"$SHALEC_BIN" desktop -f phase3 || fail "desktop -f phase3 restore (after chat cleanup) failed"

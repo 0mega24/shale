@@ -156,3 +156,16 @@ bool shale_rule_match_option(struct shale_server *server,
 	}
 	return false;
 }
+
+bool shale_rule_match_layer_option(struct shale_server *server,
+				   const char *namespace, const char *key,
+				   char *out, size_t out_len) {
+	struct shale_rule *rule;
+	wl_list_for_each(rule, &server->rules.rules, link) {
+		if (match_part(rule->pattern, namespace) &&
+		    option_value(rule->options, key, out, out_len)) {
+			return true;
+		}
+	}
+	return false;
+}

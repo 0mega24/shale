@@ -18,13 +18,12 @@ shale_warning_args = cc.get_supported_arguments(
   '-Wshadow',
 )
 
-# wlroots' public headers gate unstable (i.e. all currently-used) APIs
-# behind this define; every wlroots-based compositor sets it project-wide.
+# wlroots gates its compositor-facing APIs behind this project-wide define.
 add_project_arguments('-DWLR_USE_UNSTABLE', language: 'c')
 add_project_arguments(shale_warning_args, language: 'c')
 
 # --- external dependencies ---
-# wlroots version is pinned per shale release; see docs/roadmap.md Phase 1.
+# wlroots version is pinned per shale release.
 wlroots_version = ['>=0.20.0', '<0.21.0']
 wlroots        = dependency('wlroots-0.20', version: wlroots_version,
                   fallback: ['wlroots', 'wlroots'])
@@ -34,10 +33,8 @@ wayland_server = dependency('wayland-server')
 wayland_protos = dependency('wayland-protocols', version: '>=1.32')
 wayland_scanner = find_program('wayland-scanner', native: true)
 xkbcommon      = dependency('xkbcommon')
-# LuaJIT (Phase 4 Stage 4a, docs/roadmap.md): no maintained meson wrap exists
-# upstream (LuaJIT's own build is a hand-rolled Makefile), so this is a
-# plain pkg-config dependency rather than a subprojects/ fallback like
-# wlroots/scenefx -- see plan-lua-config-core.md's "Risks" section.
+# LuaJIT has no maintained Meson wrap upstream, so this stays a plain
+# pkg-config dependency rather than a subprojects/ fallback.
 luajit         = dependency('luajit')
 pixman         = dependency('pixman-1')
 glesv2         = dependency('glesv2')

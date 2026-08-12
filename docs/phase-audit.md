@@ -1221,25 +1221,223 @@ Adopted 2026-07-27 (`docs/execution-plan-2026-07-27.md` Step 6):
     committed size once idle, and asserts it does NOT reconcile
     mid-interactive-resize (`server->cursor_mode` in a resize state).
 - **Floating-to-fullscreen border/corner/full-output bug (reported
-  2026-08-06, not fixed).** A floating window switched to fullscreen can
-  keep a visible border, keep rounded corners, and fail to occupy the full
-  output. The observed behavior is closer to a broken monocle path than a
-  proper fullscreen state: it appears to respect reserved usable area
-  instead of taking the full output when full-surface behavior is required
-  for shell/fullscreen clients such as quickshell, and the effect state
-  does not collapse to square corner-to-corner rendering.
-  - **Phase:** Phase 5 for state-transition correctness, with Phase 2's
-    monocle full-surface policy as the closest existing invariant to reuse.
-  - **Expected invariant:** entering fullscreen from tiled or floating
-    state moves the surface to the fullscreen path, sizes it to the
-    intended full output area, suppresses border/gap/corner regardless of
-    prior floating/rule effect state, and restores the previous geometry/
-    state cleanly on exit.
-  - **Exit criterion:** a smoke or contract test that maps a floating
-    client, toggles fullscreen, asserts the reported/rendered geometry is
-    full-output, asserts no border/corner radius is active while
-    fullscreen, and asserts leaving fullscreen restores the previous
-    floating box and effects.
+  2026-08-06, fixed 2026-08-09).** Root-caused to three separate bugs, all
+  in `src/tree.c`/`src/monitor.c`:
+  1. `shale_tree_set_fullscreen()`'s detached-floating branch called
+     `shale_toplevel_apply_outer_box()` but never `shale_border_update()`
+     afterward (every other call site pairs the two) — the border scene
+     rects kept the pre-fullscreen floating box's position/size until the
+     next unrelated focus change happened to call `shale_border_update()`
+     for other reasons, which is exactly the "border in the top-left
+     corner until you click into the window" symptom. Fixed by calling
+     `shale_border_update()` right after `shale_toplevel_apply_outer_box()`
+     in both the enable and disable paths.
+  2. Both fullscreen paths (`fullscreen_leaf()` for tiled,
+     `shale_tree_set_fullscreen()` for floating) sized the surface with
+     `shale_desktop_layout_rect()` — the *usable* area, i.e. the output
+     minus any layer-shell exclusive zone (a bar's reserved strip) — not
+     the full output. That's correct for monocle but wrong for real
+     fullscreen, and is why a fullscreen client never covered a quickshell
+     bar: it was never sized to reach that strip in the first place. Added
+     `shale_desktop_full_rect()` (`src/monitor.c`), always
+     `d->monitor->rectangle` regardless of exclusive zones, and switched
+     both fullscreen paths to it.
+  3. Even with correct geometry, a layer-shell bar on `LAYER_TOP` would
+     still have rendered above a fullscreen window: `shale_scene_restack()`
+     unconditionally re-raised `LAYER_TOP`/`LAYER_OVERLAY` above every
+     toplevel on every restack, with no exception for fullscreen state.
+     Split `shale_layer_restack_top_overlay()` into
+     `shale_layer_restack_top()`/`shale_layer_restack_overlay()`
+     (`src/layer.c`) and inserted a new `raise_fullscreen_toplevels()`
+     between them, so a fullscreen toplevel (tiled or floating) now sits
+     above `LAYER_TOP` but still below `LAYER_OVERLAY` (screen locks,
+     critical notifications) — matching sway/hyprland's z-order.
+  - Also fixed the corner-radius half of the "not really fullscreen" look:
+     `shale_node_effective_corner_radius()` checked borderless-monocle but
+     never `NODE_FULLSCREEN`, so a fullscreen window with
+     `corner.radius` configured kept rounded corners. Now returns `0` for
+     `NODE_FULLSCREEN` the same way `visible_border_width()` already did.
+  - **Verification:** 27/28 Meson tests pass (1 pre-existing Xephyr skip,
+    unrelated), full clean rebuild. Added an assertion to
+    `test/layer_shell_smoke.sh` proving a fullscreen toplevel's reported
+    geometry covers a real layer-shell exclusive zone (not just the usable
+    rect). **Not yet exit-tested**: no automated test asserts the
+    z-order/rendering fix (IPC has no way to query stacking order or
+    border/corner rendering state) or the border-scene-rect timing fix, so
+    those two remain code-reviewed only. Real-hardware manual verification
+    (actual quickshell bar + real fullscreen client) still needed — see
+    `docs/whats-next-plan-2026-08-06.md` Track A item 2.
+- **Second pass, 2026-08-09: tiled-fullscreen double-relayout race (border
+  gone but window not resized until a workspace switch) + fullscreen not
+  pulled out of the BSP tree.** Reported after the first pass above:
+  fullscreening the *first* window on an otherwise-empty BSP desktop left
+  the border correctly hidden, but the surface rendered at its old tiled
+  size in the top-left corner of the (correctly-sized) full-output scene
+  node — switching desktops away and back fixed it. Root cause: a tiled
+  fullscreen node stayed in the BSP tree, so every relayout ran the normal
+  tiled/monocle layout pass first (which resized it to its ordinary small
+  tiled box via `apply_layout_edges()`/`monocle_leaf()`, neither of which
+  checked for `NODE_FULLSCREEN`), immediately followed by the fullscreen
+  override resizing it again to the full box in the same pass — two
+  configure requests back-to-back raced the client's commit, and the
+  client's buffer didn't catch up until some later, unrelated relayout.
+  Also implements the separately-requested behavior change: a fullscreen
+  window should be pulled out of the BSP tree, not just visually
+  overridden while still occupying a tree slot.
+  - **Fix:** `shale_tree_set_fullscreen()` now always detaches a
+    newly-fullscreened tiled node from the tree via the existing
+    `shale_tree_detach_toplevel()` (siblings reflow to fill the gap, same
+    as floating already does), positions it directly exactly once, and
+    gives it a synthetic `floating.entries` membership purely so the
+    existing detached-node machinery (z-order's
+    `raise_fullscreen_toplevels()`, monitor-disconnect migration, and
+    close/unmap cleanup via `shale_tree_remove_floating_toplevel()`
+    instead of `shale_tree_remove_toplevel()`, which would try to unlink
+    an already-detached node) all see it as detached like a real floating
+    window. A new `struct shale_node.fullscreen_from_tiled` flag
+    (`src/shale.h`) records whether leaving fullscreen should reattach it
+    to the BSP tree (`shale_tree_reattach_toplevel()`) or restore it to
+    `NODE_FLOATING` from `saved_geometry`, since both now go through the
+    same detached representation. Deleted the now-dead `fullscreen_leaf()`
+    tree-walk override and simplified `raise_fullscreen_toplevels()` to
+    only walk `floating.entries` — a `NODE_FULLSCREEN` leaf can no longer
+    exist inside a desktop's tree.
+  - **Verification:** 27/28 Meson tests pass. Extended
+    `test/contract/node.sh`'s existing single-window fullscreen toggle to
+    assert the node's id disappears from `query -T`'s whole-tree dump
+    while fullscreen and reappears after restoring to tiled. Extended
+    `test/contract_floating_close.sh` to fullscreen (not just float) one
+    of three clients before closing all three, exercising the
+    close-while-fullscreen cleanup path specifically — passes, no crash,
+    clean final state.
+  - **Exit criterion (still open, unchanged from the first pass):** a
+    contract test that maps a layer-shell surface with a non-zero
+    exclusive zone plus a toplevel, toggles fullscreen, and asserts no
+    border/corner-radius is applied while fullscreen (geometry is now
+    covered by `layer_shell_smoke.sh`). Z-order/stacking is still only
+    code-reviewed, not asserted — IPC has no query surface for it.
+- **Third pass, 2026-08-09: reported after the second pass — no smooth
+  resize animation into fullscreen, fullscreen still landing in a "wrong
+  size" state for some clients, blur dropped in fullscreen, and floating/
+  fullscreen windows visible on every desktop instead of the one they were
+  opened on.** Sticky windows (a window intentionally visible on every
+  desktop) was explicitly named as a *wanted future feature*, not a
+  description of the current bug — noted here so it isn't confused with
+  the cross-desktop leak fixed below, and tracked as a real follow-up in
+  `docs/roadmap.md`'s "Later-stage-of-0.1 items" (a proper
+  `NODE_FLAG_STICKY` or `entry->desktop == NULL` "shown everywhere"
+  convention, not the accidental version this bug had).
+  1. **No animation entering/leaving fullscreen.** Two separate gates,
+     both had to go: `apply_outer_box_with_border()` (`src/tree.c`)
+     excluded `NODE_FULLSCREEN` from its animate gate because the old
+     double-resize race made animating it look broken — that race is gone
+     (a fullscreen node is positioned directly, exactly once), so removed.
+     That alone wasn't enough: `shale_animation_resolve()`
+     (`src/animation_profile.c`) separately strips
+     `SHALE_ANIM_TRACK_SCALE` (the geometry/position/size track) whenever
+     a node's *current* state is `NODE_FULLSCREEN`, for any animation
+     kind being resolved — a real, deliberate guard for OPEN/SHOW/HIDE/
+     CLOSE (`allow_scale_fullscreen`; no built-in profile opts in, since
+     scale-animating a box the size of the whole output tends to look
+     broken), but it doesn't distinguish "OPEN/CLOSE while already
+     fullscreen" from "the GEOMETRY resize tween that IS the fullscreen
+     transition itself" — since by the time `apply_outer_box_with_border`
+     resolves it, `n->state` is already `NODE_FULLSCREEN`. Scoped the
+     guard to skip `SHALE_ANIM_KIND_GEOMETRY` specifically; OPEN/SHOW/
+     HIDE/CLOSE while fullscreen are still correctly unscaled. Unit-tested
+     directly (unlike everything else in this section, this one's a pure
+     function): `test/test_animation.c`'s new
+     `test_geometry_kind_exempt_from_fullscreen_scale_guard` asserts
+     `SHALE_ANIM_TRACK_SCALE` is present for `GEOMETRY` and absent for
+     `OPEN` on a `NODE_FULLSCREEN` node.
+  2. **Still landing in a "wrong size" fullscreen state, connected to
+     Firefox/Nemo/sound-manager not quite filling their tiled/floating
+     space either.** Root cause: `xdg_toplevel_commit()` (`src/surface.c`)
+     only reconciles a client's *actual* committed size back into the
+     outer box/border for `NODE_FLOATING` (`resync_floating_box_to_
+     surface_size()`) and `NODE_TILED`/`NODE_PSEUDO_TILED`
+     (`reassert_tiled_size_if_undersized()`, the pre-existing
+     wiggle-a-1px-then-reassert trick). `NODE_FULLSCREEN` had neither —
+     if a client didn't commit *exactly* the requested full-output size on
+     its first configure (common for GTK apps like Nemo doing their own
+     internal layout pass, or Firefox, both named in the report), nothing
+     ever corrected it, and the surface just stayed at whatever smaller
+     size the client actually committed. This is almost certainly the same
+     underlying class of bug as the already-tracked "Border-vs-committed-
+     size reconciliation" orphan bug above (Phase 5 section), just newly
+     glaring at fullscreen size instead of a few stray pixels in a tiled
+     pane. **Fixed for fullscreen specifically**: `apply_outer_box_with_
+     border()` now treats `NODE_FULLSCREEN` the same as tiled for sizing
+     (`is_tiled_state`, routes through the wiggle-tracked
+     `shale_toplevel_request_tiled_size()` instead of a bare
+     `shale_toplevel_set_size()`), and `xdg_toplevel_commit()` now calls
+     `reassert_tiled_size_if_undersized()` for `NODE_FULLSCREEN` too. The
+     general floating/tiled version of this bug (Nemo/Firefox not filling
+     space when merely tiled or floating, not fullscreen) is **not**
+     fixed by this — that's still the original orphan bug, unresolved.
+  3. **Blur dropped in fullscreen.** `shale_blur_update()` (`src/surface.c`)
+     explicitly forced blur off whenever `n->state == NODE_FULLSCREEN`.
+     Removed the exclusion — a fullscreen window that had backdrop blur
+     while tiled/floating now keeps it (it just samples whatever's
+     directly behind it, usually the wallpaper, instead of another
+     window).
+  4. **Floating/fullscreen windows visible on every desktop.** The real
+     bug behind the "tied to a workspace" report, and pre-existing (not
+     introduced by the earlier passes, though the second pass's
+     fullscreen-uses-floating.entries change inherited it directly):
+     `struct shale_floating_entry` never recorded which desktop it
+     belonged to, and `set_desktop_visible()` (`src/monitor.c`) only ever
+     walked a desktop's BSP tree to show/hide toplevels — floating.entries
+     was never touched, so a floating (or, after the second pass,
+     fullscreen) window's scene node stayed enabled regardless of which
+     desktop was actually focused. IPC introspection had the identical bug
+     one layer up: `window_matches_scope()`/`append_window()`
+     (`src/ipc/query.c`) fell back to "whichever desktop this window's
+     monitor currently has focused" for any detached node, since
+     `shale_node_owning_desktop()` can't find a node with no tree
+     membership — so a floated window would appear to *change* desktops
+     just because you switched desktops on its monitor, not because it
+     ever actually moved. **Fixed:** added `struct shale_desktop *desktop`
+     to `shale_floating_entry`, set at every creation site
+     (`shale_tree_add_floating_toplevel_on_desktop()`,
+     `shale_tree_float_toplevel()`, and the fullscreen-detach branch of
+     `shale_tree_set_fullscreen()` — the last one captures the owning
+     desktop *before* detaching, since `shale_node_owning_desktop()`
+     can't find it afterward). `set_desktop_visible()` now also walks
+     `floating.entries` filtered by `entry->desktop`, threading `server`
+     through itself and `update_monitor_desktop_ownership()` to reach it.
+     `window_matches_scope()`/`append_window()` now prefer
+     `floating_entry->desktop` over the geometric fallback. Note: moving a
+     floating window to another desktop (`node -d <desktop>`) is still
+     unsupported for floating nodes — `shale_tree_move_toplevel_to_
+     desktop()` already documented this ("floating... nodes have no
+     desktop membership to transfer") and still returns `false` for them;
+     this pass only fixed *visibility* being wrongly global, not added
+     the missing move-floating-to-desktop capability.
+  - **Found as a byproduct, unrelated to any of the above:** `query
+    -d <desktop> --windows` (no `-n`) silently returned an empty list
+    regardless of desktop, for any desktop, even before this pass's
+    changes. `exec_query()` (`src/ipc/dispatch.c`) defaults `scope_node`
+    to `scope_d->root` when no `-n` selector is given — correct for
+    `query -T`'s "render this node as the tree root" use, but `cmd->
+    windows`'s `window_matches_scope()` treats a non-NULL `scope_node` as
+    an *exact single node* filter, so the desktop-root default silently
+    meant "match only the root node" instead of "no extra node filter."
+    `cmd->nodes` already guarded on `cmd->has_n_sel` before reusing
+    `scope_node` this way; `cmd->windows` didn't. Fixed by only passing
+    `scope_node` through to `ipc_json_windows()` when `cmd->has_n_sel` is
+    actually set.
+  - **Verification:** 27/28 Meson tests pass (1 pre-existing unrelated
+    skip), including a new assertion added to the existing `shale:animation`
+    test binary (see item 1 above). Extended `test/contract/node.sh` with
+    `query -d <name> --windows` desktop-scoping assertions for both a
+    floated and a fullscreened window (present when queried by its own
+    desktop, absent when queried by another, and — critically — *stays*
+    correctly scoped after switching focus to that other desktop, which is
+    the exact bug reported). Blur-in-fullscreen is a visual effect IPC
+    can't assert and remains code-reviewed only, still needing
+    real-hardware confirmation — see
+    `docs/whats-next-plan-2026-08-06.md` Track A.
 - **`libwayland-server.so` general-protection-fault: still unresolved,
   `blocked`.** Originally noted in `PROJECT_STATUS.md`: `dmesg` showed two
   prior `shale` processes (predating that session) crash with a GPF inside

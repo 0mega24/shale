@@ -249,10 +249,6 @@ void shale_bindings_init(struct shale_server *server) {
 	    wl_event_loop_add_timer(loop, repeat_timer_cb, server);
 }
 
-// super+space rather than super+j: Phase 4's default init.lua (config_lua.c)
-// uses the vim-homerow super+h/j/k/l for tiled focus movement, so the
-// compiled-in easymotion default moved off super+j to avoid the two
-// defaults shadowing each other at startup.
 void shale_bindings_add_defaults(struct shale_server *server) {
 	char err[256];
 	char *easymotion[] = {"shalec", "easymotion"};
@@ -493,9 +489,6 @@ bool shale_bindings_handle_key(struct shale_server *server, uint32_t modifiers,
 		 * chords[check_depth] */
 		if (fire->locked_after[check_depth - 1]) {
 			if (!was_locked) {
-				// freeze the sibling set, not just the one that
-				// fired, so brace-expanded terminals keep
-				// matching
 				hkd->lock_candidates = base;
 				hkd->lock_candidate_count = base_count;
 				hkd->lock_depth = check_depth;

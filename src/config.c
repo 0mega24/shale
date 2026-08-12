@@ -247,20 +247,23 @@ bool shale_config_get_bool(struct shale_server *server, const char *key,
 	       strcmp(v, "1") == 0;
 }
 
-void shale_config_get_color(struct shale_server *server, const char *key,
-			    float out[4]) {
-	const char *v = shale_config_get(server, key);
+static void parse_color_value(const char *value, float out[4]) {
 	out[3] = 1.0f;
-	if (v == NULL || v[0] != '#' || strlen(v) < 7) {
+	if (value == NULL || value[0] != '#' || strlen(value) < 7) {
 		out[0] = out[1] = out[2] = 0.5f;
 		return;
 	}
 	unsigned int r = 0, g = 0, b = 0, a = 255;
-	sscanf(v + 1, "%2x%2x%2x%2x", &r, &g, &b, &a);
+	sscanf(value + 1, "%2x%2x%2x%2x", &r, &g, &b, &a);
 	out[0] = r / 255.0f;
 	out[1] = g / 255.0f;
 	out[2] = b / 255.0f;
 	out[3] = a / 255.0f;
+}
+
+void shale_config_get_color(struct shale_server *server, const char *key,
+			    float out[4]) {
+	parse_color_value(shale_config_get(server, key), out);
 }
 
 double shale_config_get_double_for_desktop(struct shale_server *server,
@@ -297,16 +300,5 @@ bool shale_config_get_bool_for_desktop(struct shale_server *server,
 void shale_config_get_color_for_desktop(struct shale_server *server,
 					struct shale_desktop *d,
 					const char *key, float out[4]) {
-	const char *v = shale_config_get_for_desktop(server, d, key);
-	out[3] = 1.0f;
-	if (v == NULL || v[0] != '#' || strlen(v) < 7) {
-		out[0] = out[1] = out[2] = 0.5f;
-		return;
-	}
-	unsigned int r = 0, g = 0, b = 0, a = 255;
-	sscanf(v + 1, "%2x%2x%2x%2x", &r, &g, &b, &a);
-	out[0] = r / 255.0f;
-	out[1] = g / 255.0f;
-	out[2] = b / 255.0f;
-	out[3] = a / 255.0f;
+	parse_color_value(shale_config_get_for_desktop(server, d, key), out);
 }

@@ -62,7 +62,6 @@ static void enter_dim(struct shale_server *server) {
 	wlr_scene_node_set_position(&idle->dim_overlay->node, bounds.x,
 				    bounds.y);
 	idle->dim_active = true;
-	/* Keep dim overlays below ext-session-lock-v1 surfaces. */
 	shale_session_lock_restack(server);
 }
 
@@ -120,9 +119,6 @@ void shale_idle_finish(struct shale_server *server) {
 	}
 }
 
-// Lua-owned wholesale replace (idle{} is re-evaluated in full on every Lua
-// apply, same as bind()/rule()/config()): restarts the idle clock from
-// active with the new chain, per docs/roadmap.md Stage 4c.
 void shale_idle_set_entries(struct shale_server *server,
 			    const struct shale_idle_entry *entries,
 			    int entry_count) {

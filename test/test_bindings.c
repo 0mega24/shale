@@ -342,17 +342,14 @@ static void test_locked_chain(void) {
 	CHECK(wait_for_marker("locked_h", 1000));
 	CHECK(server.hkd.lock_depth >= 0);
 
-	/* still locked: 'j' fires its sibling without re-pressing super+r */
 	CHECK(shale_bindings_handle_key(&server, 0, j, false, &replay));
 	CHECK(wait_for_marker("locked_j", 1000));
 	CHECK(server.hkd.lock_depth >= 0);
 
-	/* Escape exits the locked chain */
 	CHECK(shale_bindings_handle_key(&server, 0, escape, false, &replay));
 	CHECK(server.hkd.lock_depth == -1);
 	CHECK(server.hkd.depth == 0);
 
-	/* 'j' alone (no prior super+r) must not match now */
 	bool handled = shale_bindings_handle_key(&server, 0, j, false, &replay);
 	CHECK(!handled);
 

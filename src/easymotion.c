@@ -117,15 +117,6 @@ static void easymotion_clear(struct shale_server *server) {
 	schedule_overlay_frame(server);
 }
 
-// Registers font_file's face with fontconfig's default config (so Pango's
-// fontconfig-backed fontmap can find it) and returns the family name
-// fontconfig parsed out of the file itself -- callers combine that with
-// their own size/weight the same way they would a config-declared family
-// string. Cached by path so repeated label renders in one easymotion
-// session (or across sessions with an unchanged config) don't re-parse and
-// re-register the same file every time. Returns false (leaving *out_family
-// untouched) if font_file is unset or fails to load, so callers can fall
-// back to easymotion.font/"Sans Bold" as before.
 static bool resolve_font_file(const char *font_file, char *out_family,
 			      size_t out_family_len) {
 	static char cached_path[512];
@@ -364,10 +355,6 @@ static bool add_node_candidate(struct collect_ctx *ctx, struct shale_node *node,
 	return true;
 }
 
-// Monocle leaves all share the same full-screen node->rectangle (only the
-// topmost is actually drawn), so labeling them at their real rectangle would
-// stack every label on top of each other. Spread them across a grid over
-// the desktop instead, purely for label placement -- doesn't touch layout.
 static struct wlr_box monocle_slot_box(struct wlr_box area, int index,
 				       int count) {
 	int cols = (int)ceil(sqrt((double)count));
@@ -547,10 +534,6 @@ void shale_easymotion_finish(struct shale_server *server) {
 	easymotion_clear(server);
 }
 
-// The scene is a flat list of siblings under server->scene->tree, and
-// everything from focus-raise to scratchpad-show reorders it with its own
-// raise_to_top() call. Re-asserting every frame is cheaper and far less
-// fragile than hunting down and patching every such call site.
 void shale_easymotion_ensure_on_top(struct shale_server *server) {
 	if (server->easymotion.active &&
 	    server->easymotion.scene_tree != NULL) {

@@ -19,6 +19,9 @@ static bool write_all(int fd, const void *buf, size_t len) {
 			}
 			return false;
 		}
+		if (n == 0) {
+			return false;
+		}
 		p += n;
 		left -= (size_t)n;
 	}
@@ -56,8 +59,13 @@ int main(int argc, char **argv) {
 		runtime_dir = "/tmp";
 	}
 	char socket_path[256];
-	snprintf(socket_path, sizeof(socket_path), "%s/shale-socket",
-		 runtime_dir);
+	int socket_path_written = snprintf(socket_path, sizeof(socket_path),
+					   "%s/shale-socket", runtime_dir);
+	if (socket_path_written < 0 ||
+	    (size_t)socket_path_written >= sizeof(socket_path)) {
+		fprintf(stderr, "%s: socket path too long\n", argv[0]);
+		return 1;
+	}
 
 	int fd = socket(AF_UNIX, SOCK_STREAM, 0);
 	if (fd < 0) {
@@ -84,9 +92,21 @@ int main(int argc, char **argv) {
 
 	size_t payload_len = 0;
 	for (int i = 1; i < argc; i++) {
-		payload_len += strlen(argv[i]) + 1;
+		size_t arg_len = strlen(argv[i]) + 1;
+		if (payload_len > UINT32_MAX - arg_len) {
+			fprintf(stderr, "%s: request too large\n", argv[0]);
+			close(fd);
+			return 1;
+		}
+		payload_len += arg_len;
 	}
 	char *payload = malloc(payload_len);
+	if (payload == NULL) {
+		fprintf(stderr, "%s: out of memory building request\n",
+			argv[0]);
+		close(fd);
+		return 1;
+	}
 	size_t off = 0;
 	for (int i = 1; i < argc; i++) {
 		size_t l = strlen(argv[i]) + 1;
@@ -95,7 +115,7 @@ int main(int argc, char **argv) {
 	}
 
 	uint32_t len_le = (uint32_t)payload_len;
-	if (!write_all(fd, &len_le, 4) ||
+	if (!write_all(fd, &len_le, sizeof(len_le)) ||
 	    !write_all(fd, payload, payload_len)) {
 		fprintf(stderr, "%s: failed to send request\n", argv[0]);
 		free(payload);
@@ -106,7 +126,8 @@ int main(int argc, char **argv) {
 
 	uint8_t status;
 	uint32_t resp_len;
-	if (!read_all(fd, &status, 1) || !read_all(fd, &resp_len, 4)) {
+	if (!read_all(fd, &status, sizeof(status)) ||
+	    !read_all(fd, &resp_len, sizeof(resp_len))) {
 		fprintf(stderr, "%s: connection closed before response\n",
 			argv[0]);
 		close(fd);
@@ -115,7 +136,13 @@ int main(int argc, char **argv) {
 
 	char *resp_payload = NULL;
 	if (resp_len > 0) {
-		resp_payload = malloc(resp_len + 1);
+		resp_payload = malloc((size_t)resp_len + 1);
+		if (resp_payload == NULL) {
+			fprintf(stderr, "%s: out of memory reading response\n",
+				argv[0]);
+			close(fd);
+			return 1;
+		}
 		if (!read_all(fd, resp_payload, resp_len)) {
 			fprintf(
 			    stderr,

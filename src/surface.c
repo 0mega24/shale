@@ -84,18 +84,6 @@ static bool surface_is_fully_opaque(struct wlr_surface *surface) {
 		   &surface->opaque_region, &full_surface) == PIXMAN_REGION_IN;
 }
 
-// corner_radius > 0 always carves transparent corner pixels into the buffer
-// at render time (scenefx's SDF corner mask, applied via
-// wlr_scene_buffer_set_corner_radius() in set_buffer_opacity() below) even
-// when the client itself reports a fully opaque surface -- surface->
-// opaque_region only reflects what the client set, which has no idea shale
-// is about to round its corners. Without this, a rounded, fully-opaque
-// window (the common case: corner.radius set globally, opacity untouched)
-// only shows blur through those rounded corners for as long as some other
-// reason (e.g. the window-open opacity animation) also makes
-// surface_is_fully_opaque()/opacity<1.0 true -- once that transient reason
-// goes away the blur node gets disabled outright and the rounded corners
-// stop showing anything blurred behind them.
 static bool toplevel_blur_can_be_seen(struct shale_toplevel *toplevel,
 				      int corner_radius) {
 	return corner_radius > 0 ||
@@ -177,7 +165,6 @@ static void schedule_effect_frame(struct shale_server *server) {
 	}
 }
 
-/* Keeps animated content buffers, border rects, and blur nodes in sync. */
 static void animation_apply_box(struct shale_toplevel *toplevel,
 				struct wlr_box box) {
 	if (toplevel == NULL || toplevel->scene_tree == NULL) {
@@ -289,7 +276,6 @@ static void set_layer_buffer_opacity(struct wlr_scene_buffer *buffer, int sx,
 	wlr_scene_buffer_set_opacity(buffer, *(float *)data);
 }
 
-/* Layer-shell animation is opacity-only. */
 static void layer_animation_apply_one(struct shale_layer_surface *surface,
 				      uint32_t now, bool *any_active) {
 	if (surface == NULL || !surface->anim.active ||
@@ -358,11 +344,6 @@ bool shale_animation_tick(struct shale_server *server) {
 	return ctx.any_active;
 }
 
-// Watchdog interval: several multiples of any real display's frame interval
-// (even 30Hz is ~33ms), so it only ever fires when output_frame has
-// genuinely stopped delivering vsyncs for a whole animation (e.g. every
-// output DPMS'd off or disconnected mid-animation) rather than racing the
-// real per-vsync tick in output_frame as a second driver.
 #define SHALE_ANIMATION_WATCHDOG_MS 200
 
 static int animation_timer_cb(void *data) {
@@ -391,7 +372,6 @@ static void animation_schedule(struct shale_server *server) {
 	}
 }
 
-/* Real output frames defer or disarm the animation watchdog. */
 void shale_animation_defer_watchdog(struct shale_server *server,
 				    bool any_active) {
 	if (server == NULL || server->animation_timer == NULL) {
@@ -415,7 +395,6 @@ shale_toplevel_config_desktop(struct shale_toplevel *toplevel) {
 	return config_desktop_for_toplevel(toplevel);
 }
 
-/* Returns the on-screen box for the placement mechanism owning a toplevel. */
 static struct wlr_box toplevel_current_box(struct shale_toplevel *toplevel,
 					   bool *ok) {
 	if (toplevel->node != NULL) {
@@ -450,7 +429,6 @@ anim_scaled_offset_box(struct wlr_box target,
 	return box;
 }
 
-/* Resolves profile animation with legacy open/close duration fallback. */
 static struct shale_anim_kind_spec
 toplevel_resolve_kind(struct shale_toplevel *toplevel,
 		      enum shale_anim_kind kind) {
@@ -511,10 +489,6 @@ void shale_toplevel_start_show_animation(struct shale_toplevel *toplevel) {
 	toplevel_start_enter_animation(toplevel, SHALE_ANIM_KIND_SHOW);
 }
 
-// Called from apply_outer_box_with_border() (tree.c) when a tiled/floating
-// layout box changes: the real layout target is already applied by the
-// caller, this only drives the purely-visual interpolation from the
-// previous on-screen box to the new one.
 void shale_toplevel_start_geometry_animation(struct shale_toplevel *toplevel,
 					     struct wlr_box from,
 					     struct wlr_box to,
@@ -536,10 +510,6 @@ void shale_toplevel_start_geometry_animation(struct shale_toplevel *toplevel,
 	animation_schedule(toplevel->server);
 }
 
-// Starts a fade(+shrink) animation ending with `on_complete` firing once the
-// animation finishes. Shared by close and kill (§1.5) — both are
-// Shale-initiated, so both get to animate before the real teardown request
-// goes out; client self-unmap (unmanage_toplevel) never uses this.
 static void toplevel_start_close_animation(
     struct shale_toplevel *toplevel,
     void (*on_complete)(struct shale_toplevel *, void *)) {
@@ -644,10 +614,6 @@ void shale_corner_update(struct shale_toplevel *toplevel) {
 
 static void shale_blur_update(struct shale_toplevel *toplevel, bool enabled,
 			      int corner_radius, struct wlr_box box) {
-	struct shale_node *n = NULL;
-	if (toplevel != NULL) {
-		n = toplevel->node;
-	}
 	if (toplevel == NULL || toplevel->scene_tree == NULL) {
 		if (toplevel != NULL && toplevel->blur != NULL) {
 			wlr_scene_node_set_enabled(&toplevel->blur->node,
@@ -655,9 +621,7 @@ static void shale_blur_update(struct shale_toplevel *toplevel, bool enabled,
 		}
 		return;
 	}
-	bool fullscreen = n != NULL && n->state == NODE_FULLSCREEN;
-	bool visible = enabled && !fullscreen &&
-		       toplevel->scene_tree->node.enabled &&
+	bool visible = enabled && toplevel->scene_tree->node.enabled &&
 		       toplevel_blur_can_be_seen(toplevel, corner_radius);
 	if (!visible) {
 		if (toplevel->blur != NULL) {
@@ -693,7 +657,6 @@ static void shale_blur_update(struct shale_toplevel *toplevel, bool enabled,
 	wlr_scene_blur_set_size(toplevel->blur, width, height);
 	wlr_scene_blur_set_corner_radius(toplevel->blur, corner_radius);
 	wlr_scene_blur_set_strength(toplevel->blur, strength);
-	/* Floating/scratchpad blur must live-render; see design notes. */
 	wlr_scene_blur_set_should_only_blur_bottom_layer(toplevel->blur, false);
 	wlr_scene_node_set_position(&toplevel->blur->node, 0, 0);
 	wlr_scene_node_set_enabled(&toplevel->blur->node, true);
@@ -1154,9 +1117,6 @@ static void cancel_close_timeout(struct shale_toplevel *toplevel) {
 	}
 }
 
-// Frozen/unresponsive clients must not leave an invisible-but-still-mapped
-// ghost window after a Shale-initiated close/kill: force removal if the
-// client never actually unmaps within 2x the close-animation duration.
 static int close_safety_timeout_cb(void *data) {
 	struct shale_toplevel *toplevel = data;
 	toplevel->close_timeout_timer = NULL;
@@ -1178,14 +1138,6 @@ static void arm_close_safety_timeout(struct shale_toplevel *toplevel) {
 				     (int)(spec.duration_ms * 2));
 }
 
-// Used by scratchpad/workspace hide: fades (and, per the resolved profile,
-// shrinks toward its own center -- mirroring toplevel_start_close_animation's
-// box tween, so a scratchpad window that scales in from its center on show
-// also scales back down to that same center on hide instead of just fading
-// in place) the window out while it's still enabled, then invokes
-// on_complete to do the actual wlr_scene_node_set_enabled(false)/teardown.
-// If no hide animation is configured, on_complete fires synchronously so
-// callers don't need a separate instant-hide code path.
 void shale_toplevel_start_hide_animation(
     struct shale_toplevel *toplevel,
     void (*on_complete)(struct shale_toplevel *toplevel, void *user_data),
@@ -1239,9 +1191,6 @@ static void close_animation_send_kill(struct shale_toplevel *toplevel,
 				      void *data) {
 	(void)data;
 	shale_toplevel_kill_now(toplevel);
-	// SIGKILL is not ignorable — no client cooperation needed, so no
-	// safety timeout: unmap follows almost immediately via wlroots' own
-	// destroy signal once the process actually dies.
 }
 
 static bool close_animation_enabled(struct shale_toplevel *toplevel) {
@@ -1398,7 +1347,6 @@ static void shale_node_reset_rule_effects(struct shale_node *n) {
 	n->blur = false;
 }
 
-/* animation.* rule overrides live on shale_toplevel, not shale_node. */
 static void
 toplevel_reset_animation_rule_overrides(struct shale_toplevel *toplevel) {
 	toplevel->animation_profile_override[0] = '\0';
@@ -1482,17 +1430,6 @@ static struct shale_desktop *rule_desktop(struct shale_server *server,
 	return NULL;
 }
 
-//
-// Transient/dialog windows (an xdg_toplevel with set_parent, or an
-// xwayland WM_TRANSIENT_FOR surface) should float like any other WM's
-// dialog handling, not get force-tiled into a BSP slot -- a fixed-size
-// confirm/replace dialog squeezed into an arbitrary tile refuses the
-// requested configure and commits its own natural size instead, leaving
-// the border drawn against the (too-small) requested rectangle instead
-// of the dialog's real rendered size. Found via manual real-desktop
-// testing (a Nemo file-replace dialog): headless contract tests never
-// map a transient child, so this never surfaced there.
-//
 static bool toplevel_is_transient(struct shale_toplevel *toplevel) {
 	if (toplevel->xdg_toplevel != NULL) {
 		return toplevel->xdg_toplevel->parent != NULL;
@@ -1511,6 +1448,15 @@ static bool toplevel_is_transient(struct shale_toplevel *toplevel) {
 	return false;
 }
 
+static bool toplevel_has_fixed_size(struct shale_toplevel *toplevel) {
+	if (toplevel->xdg_toplevel == NULL) {
+		return false;
+	}
+	struct wlr_xdg_toplevel_state *state = &toplevel->xdg_toplevel->current;
+	return state->min_width > 0 && state->min_width == state->max_width &&
+	       state->min_height > 0 && state->min_height == state->max_height;
+}
+
 static struct wlr_box center_box_in_desktop(struct wlr_box box,
 					    struct shale_desktop *d) {
 	struct wlr_box bounds = shale_desktop_layout_rect(d);
@@ -1525,17 +1471,6 @@ static struct wlr_box center_box_in_desktop(struct wlr_box box,
 	return box;
 }
 
-// Effective content size for box-sizing purposes: prefers the xdg-shell
-// window geometry (base->geometry) over the raw surface buffer size.
-// GTK4/libadwaita commonly pads its buffer with an invisible drop-shadow
-// margin and declares the actual visible window rectangle via
-// xdg_surface.set_window_geometry -- sizing shale's border to the raw
-// buffer instead draws it around the whole padded buffer, well outside the
-// client's own visible panel, showing the client's own (partially
-// translucent) shadow margin as a gap between the border and the panel.
-// wlroots auto-fills base->geometry from the client's committed geometry,
-// falling back to the full surface bounds when the client never sets one,
-// so this is safe to prefer unconditionally for any xdg_toplevel.
 static bool toplevel_geometry_size(struct shale_toplevel *toplevel, int *w,
 				   int *h) {
 	if (toplevel->xdg_toplevel != NULL &&
@@ -1619,7 +1554,8 @@ void shale_toplevel_map(struct shale_toplevel *toplevel) {
 	struct shale_desktop *dest = mapped_from;
 	bool floating =
 	    shale_rule_match_state(toplevel->server, toplevel, "floating");
-	bool transient = toplevel_is_transient(toplevel);
+	bool transient = toplevel_is_transient(toplevel) ||
+			 toplevel_has_fixed_size(toplevel);
 	bool allow_focus = true;
 	bool follow = false;
 	rule_bool(toplevel->server, toplevel, "follow", &follow);
@@ -1749,30 +1685,6 @@ static void xdg_toplevel_unmap(struct wl_listener *listener, void *data) {
 	unmanage_toplevel(toplevel);
 }
 
-// A floating window's outer box can legitimately be larger than its
-// content (a default/rule-set floating box for a small client), so "box
-// size != content size" alone can't mean "stale, needs resync" -- that
-// would fight deliberately-larger boxes whose client just never grows to
-// fill them (a synthetic oversized rule box the contract tests exercise).
-// What actually needs catching is a floating client changing its OWN
-// committed size without shale ever requesting it: a transient dialog
-// (e.g. a Nemo confirm/delete dialog) committing a placeholder size at
-// map and its real size once content finishes laying out; or an ordinary
-// floating window's client recommitting a smaller buffer on its own
-// (observed with Nemo's main window across a TTY VT switch). Nothing
-// else re-syncs the outer box/border to that new size, so the border
-// stays drawn for the stale box while the content buffer is now a
-// different size -- shows up as a border/content mismatch, letting the
-// background peek through on whichever edges differ.
-//
-// last_synced_content_w/h (src/shale.h) is seeded in
-// apply_outer_box_with_border() (src/tree.c) to whatever the client had
-// *already* committed at the moment the current floating box was applied
-// -- not to the size shale requested -- so a permanently-ignored
-// oversized box (the client never grows to fill it) never looks like
-// drift, only an actual later change from that baseline does.
-// Recenter-and-resize around the box's current center so this doesn't
-// jump position, just grows/shrinks into place.
 static void
 resync_floating_box_to_surface_size(struct shale_toplevel *toplevel) {
 	struct shale_node *n = toplevel->node;
@@ -1812,7 +1724,6 @@ resync_floating_box_to_surface_size(struct shale_toplevel *toplevel) {
 	    toplevel, shale_toplevel_is_focused(toplevel->server, toplevel));
 }
 
-/* Tiled size requests wiggle changed targets; see design notes. */
 void shale_toplevel_request_tiled_size(struct shale_toplevel *toplevel,
 				       int width, int height) {
 	bool changed = width != toplevel->last_requested_tiled_w ||
@@ -1834,7 +1745,6 @@ void shale_toplevel_request_tiled_size(struct shale_toplevel *toplevel,
 	shale_toplevel_set_size(toplevel, wiggle_w, height);
 }
 
-/* Fallback wiggle for clients committing a stale tiled content size. */
 static void reassert_tiled_size_if_undersized(struct shale_toplevel *toplevel) {
 	if (toplevel->last_requested_tiled_w <= 0 ||
 	    toplevel->last_requested_tiled_h <= 0) {
@@ -1898,7 +1808,8 @@ static void xdg_toplevel_commit(struct wl_listener *listener, void *data) {
 		if (toplevel->node->state == NODE_FLOATING) {
 			resync_floating_box_to_surface_size(toplevel);
 		} else if (toplevel->node->state == NODE_TILED ||
-			   toplevel->node->state == NODE_PSEUDO_TILED) {
+			   toplevel->node->state == NODE_PSEUDO_TILED ||
+			   toplevel->node->state == NODE_FULLSCREEN) {
 			reassert_tiled_size_if_undersized(toplevel);
 		}
 		shale_effects_apply_toplevel(toplevel);
@@ -1953,11 +1864,6 @@ static void xdg_toplevel_destroy(struct wl_listener *listener, void *data) {
 	free(toplevel);
 }
 
-//
-// Floating/fullscreen state is IPC-driven (`shalec node -t`), not
-// client-initiated: interactive move/resize requests from clients are
-// ignored so the tree/floating-list keeps owning geometry.
-//
 static void xdg_toplevel_request_move(struct wl_listener *listener,
 				      void *data) {
 	(void)listener;
@@ -2089,10 +1995,6 @@ static void server_new_xdg_popup(struct wl_listener *listener, void *data) {
 	wl_signal_add(&xdg_popup->events.destroy, &popup->destroy);
 }
 
-//
-// The tree owns every window's border, so clients are always forced into
-// server-side decoration mode: no client-drawn titlebar, no close button.
-//
 struct shale_decoration {
 	struct wlr_xdg_toplevel_decoration_v1 *deco;
 	struct shale_toplevel *toplevel;
@@ -2104,12 +2006,6 @@ static void decoration_request_mode(struct wl_listener *listener, void *data) {
 	(void)data;
 	struct shale_decoration *decoration =
 	    wl_container_of(listener, decoration, request_mode);
-	//
-	// Calling set_mode before the xdg_surface's initial commit schedules a
-	// configure on an uninitialized surface. If that's the case here,
-	// xdg_toplevel_commit's initial_commit branch applies the mode instead
-	// once the surface is ready (matches sway's xdg_decoration.c).
-	//
 	if (decoration->deco->toplevel->base->initialized) {
 		wlr_xdg_toplevel_decoration_v1_set_mode(
 		    decoration->deco,
@@ -2190,10 +2086,6 @@ void shale_surface_init(struct shale_server *server) {
 		      &server->xdg_activation_request_activate);
 }
 
-// xdg_shell/xdg_decoration_manager/xdg_activation are wlroots globals torn
-// down by wl_display_destroy(), which asserts these signals' listener
-// lists are empty first and does not remove listeners itself -- same class
-// of bug as shale_seat_finish()/shale_input_finish().
 void shale_surface_finish(struct shale_server *server) {
 	wl_list_remove(&server->new_xdg_toplevel.link);
 	wl_list_remove(&server->new_xdg_popup.link);

@@ -401,7 +401,6 @@ first_splittable_leaf(struct shale_server *server, struct shale_desktop *d,
 	return NULL;
 }
 
-/* Preserve EVENT_NODE_ADD's existing container/node wire mapping. */
 static void emit_node_add(struct shale_server *server, struct shale_desktop *d,
 			  struct shale_node *n) {
 	struct shale_event e = {0};
@@ -457,16 +456,12 @@ bool shale_tree_add_floating_toplevel_on_desktop(
 	shale_effects_apply_toplevel(toplevel);
 
 	entry->toplevel = toplevel;
+	entry->desktop = d;
 	wl_list_insert(server->floating.entries.prev, &entry->link);
 	toplevel->floating_entry = entry;
 	shale_scene_restack(server);
 
 	if (log_overflow) {
-		// Overflow: no leaf on the desktop had room to split without
-		// violating layout.min_window_width/height. bsp.overflow_policy
-		// documents the behavior (only "float" is implemented); surface
-		// it via log + IPC instead of silently changing window state.
-		//
 		shale_log_info(
 		    "bsp: desktop 0x%x is full (min window size reached), "
 		    "floating node 0x%x instead of tiling",
@@ -836,11 +831,11 @@ bool shale_tree_float_toplevel(struct shale_server *server,
 	struct wlr_box box = default_floating_box(server, toplevel, owner);
 	shale_toplevel_apply_outer_box(toplevel, box);
 	shale_border_update(toplevel, false);
-	/* State changes can flip blur eligibility; reapply effects now. */
 	shale_effects_apply_toplevel(toplevel);
 
 	struct shale_floating_entry *entry = shale_xcalloc(1, sizeof(*entry));
 	entry->toplevel = toplevel;
+	entry->desktop = owner;
 	wl_list_insert(server->floating.entries.prev, &entry->link);
 	toplevel->floating_entry = entry;
 	shale_scene_restack(server);
@@ -1222,7 +1217,7 @@ static void apply_outer_box_with_border(struct shale_toplevel *toplevel,
 			    toplevel->last_outer_box.y != box.y ||
 			    toplevel->last_outer_box.width != box.width ||
 			    toplevel->last_outer_box.height != box.height);
-	bool animate = box_changed && toplevel->node->state != NODE_FULLSCREEN;
+	bool animate = box_changed;
 	if (animate) {
 		struct shale_animation_effect legacy =
 		    shale_node_effective_animation(toplevel->server,
@@ -1248,21 +1243,27 @@ static void apply_outer_box_with_border(struct shale_toplevel *toplevel,
 	toplevel->node->rectangle = box;
 	int width = positive_or_one(box.width - bw * 2);
 	int height = positive_or_one(box.height - bw * 2);
-	// When animating, leave the scene node position/size for the tween's
-	// first tick to set (starting from last_outer_box) instead of jumping
-	// straight to the final box here.
 	if (!animate) {
 		wlr_scene_node_set_position(&toplevel->scene_tree->node,
 					    box.x + bw, box.y + bw);
 	}
 	bool is_tiled_state = toplevel->node->state == NODE_TILED ||
-			      toplevel->node->state == NODE_PSEUDO_TILED;
+			      toplevel->node->state == NODE_PSEUDO_TILED ||
+			      toplevel->node->state == NODE_FULLSCREEN;
+	if (toplevel->xdg_toplevel != NULL) {
+		uint32_t want_tiled_edges =
+		    is_tiled_state ? (WLR_EDGE_TOP | WLR_EDGE_BOTTOM |
+				      WLR_EDGE_LEFT | WLR_EDGE_RIGHT)
+				   : WLR_EDGE_NONE;
+		if (toplevel->last_tiled_edges_sent !=
+		    (int32_t)want_tiled_edges) {
+			wlr_xdg_toplevel_set_tiled(toplevel->xdg_toplevel,
+						   want_tiled_edges);
+			toplevel->last_tiled_edges_sent =
+			    (int32_t)want_tiled_edges;
+		}
+	}
 	if (is_tiled_state) {
-		// Proactively wiggles the configure (see shale.h's comment on
-		// last_requested_tiled_w/h) right when a new tiled size is
-		// decided, instead of waiting to observe a bad commit first --
-		// cuts the visible undersized-content flash down to a single
-		// round trip instead of two.
 		shale_toplevel_request_tiled_size(toplevel, width, height);
 	} else {
 		shale_toplevel_set_size(toplevel, width, height);
@@ -1270,12 +1271,6 @@ static void apply_outer_box_with_border(struct shale_toplevel *toplevel,
 	schedule_toplevel_frame(toplevel);
 	toplevel->last_outer_box = box;
 	toplevel->has_outer_box = true;
-	// Seed resync_floating_box_to_surface_size()'s (src/surface.c) drift
-	// baseline to whatever the client has *already* committed at this
-	// exact moment, not to the width/height just requested above -- a
-	// default/rule-set floating box may stay larger than a client that
-	// never grows to fill it, and seeding to the request would mistake
-	// that permanent, deliberate gap for drift on the very next commit.
 	if (toplevel->node->state == NODE_FLOATING) {
 		struct wlr_surface *surface = shale_toplevel_surface(toplevel);
 		if (surface != NULL && surface->current.width > 0 &&
@@ -1316,7 +1311,8 @@ int shale_node_effective_corner_radius(struct shale_server *server,
 	if (server == NULL || n == NULL) {
 		return 0;
 	}
-	if (node_in_borderless_monocle(server, n)) {
+	if (node_in_borderless_monocle(server, n) ||
+	    n->state == NODE_FULLSCREEN) {
 		return 0;
 	}
 	if (n->corner_radius_override) {
@@ -1485,12 +1481,6 @@ static bool box_eq(struct wlr_box a, struct wlr_box b) {
 	       a.height == b.height;
 }
 
-// Only windowed leaves emit node_geometry -- containers' rectangles are
-// layout-internal bookkeeping recomputed on every relayout pass, and
-// emitting for every one of them (real bspwm-scale trees relayout
-// constantly) would be noise no external consumer asked for. Dirty-checked
-// against the node's previous rectangle so an unchanged leaf during an
-// unrelated sibling's resize doesn't also emit.
 static void emit_node_geometry_if_changed(struct shale_server *server,
 					  struct shale_node *n,
 					  struct wlr_box old_rect,
@@ -1512,7 +1502,6 @@ static void emit_node_geometry_if_changed(struct shale_server *server,
 	shale_ipc_emit(server, &e);
 }
 
-/* Layout edge flags distinguish outer boundaries from split fences. */
 enum {
 	LAYOUT_EDGE_LEFT = 1 << 0,
 	LAYOUT_EDGE_RIGHT = 1 << 1,
@@ -1643,17 +1632,6 @@ static void monocle_leaf(struct shale_node *n, void *data) {
 	apply_outer_box_with_border(n->client, inset, bw);
 }
 
-static void fullscreen_leaf(struct shale_node *n, void *data) {
-	struct relayout_ctx *ctx = data;
-	if (n->client == NULL || n->state != NODE_FULLSCREEN) {
-		return;
-	}
-	struct shale_toplevel *toplevel = n->client;
-	struct wlr_box box = shale_desktop_layout_rect(ctx->d);
-	shale_toplevel_apply_outer_box(toplevel, box);
-	wlr_scene_node_raise_to_top(&toplevel->scene_tree->node);
-}
-
 static int feedback_corner_radius(struct shale_server *server,
 				  struct shale_desktop *d, int w, int h) {
 	int radius =
@@ -1771,12 +1749,6 @@ static void update_queued_feedback(struct shale_server *server,
 				     outline_color);
 }
 
-// update_borders() positions and raises presel/queued-feedback overlay
-// rects mid-walk, but shale_tree_relayout_monitor() always ends with
-// shale_scene_restack(), which re-raises the background/blur/tiled/
-// floating layers to the top of the whole scene in their canonical order --
-// burying those overlays behind a full-screen background/wallpaper layer.
-// Called after shale_scene_restack() to put them back on top.
 static void raise_leaf_feedback(struct shale_node *n, void *data) {
 	(void)data;
 	if (n->queued_fill != NULL) {
@@ -1949,6 +1921,19 @@ static void restack_floating(struct shale_server *server,
 	}
 }
 
+static void raise_fullscreen_toplevels(struct shale_server *server) {
+	struct shale_floating_entry *entry;
+	wl_list_for_each(entry, &server->floating.entries, link) {
+		struct shale_toplevel *toplevel = entry->toplevel;
+		if (toplevel->node != NULL &&
+		    toplevel->node->state == NODE_FULLSCREEN &&
+		    toplevel->scene_tree != NULL &&
+		    toplevel->scene_tree->node.enabled) {
+			raise_toplevel(toplevel);
+		}
+	}
+}
+
 void shale_scene_restack(struct shale_server *server) {
 	shale_layer_restack_background_bottom(server);
 	shale_output_restack_optimized_blur(server);
@@ -1959,7 +1944,9 @@ void shale_scene_restack(struct shale_server *server) {
 	restack_floating(server, LAYER_NORMAL);
 	restack_floating(server, LAYER_ABOVE);
 	shale_scratchpad_keep_on_top(server);
-	shale_layer_restack_top_overlay(server);
+	shale_layer_restack_top(server);
+	raise_fullscreen_toplevels(server);
+	shale_layer_restack_overlay(server);
 	shale_session_lock_restack(server);
 	raise_all_feedback(server);
 }
@@ -1982,7 +1969,6 @@ void shale_tree_relayout_monitor(struct shale_server *server,
 				   shale_desktop_layout_rect(d));
 	}
 	update_borders(server, d, d->root);
-	shale_tree_for_each_leaf(d->root, fullscreen_leaf, &ctx);
 	shale_scene_restack(server);
 }
 
@@ -2051,36 +2037,61 @@ void shale_tree_set_fullscreen(struct shale_server *server,
 
 	shale_toplevel_set_fullscreen(toplevel, enable);
 
-	if (n->parent == NULL && shale_focused_desktop(server)->root != n) {
-		/* detached (floating): position directly, tree relayout never
-		 * sees it */
-		if (enable) {
-			n->state = NODE_FULLSCREEN;
-			struct wlr_box box = shale_desktop_layout_rect(
-			    shale_focused_desktop(server));
-			shale_toplevel_apply_outer_box(toplevel, box);
-			wlr_scene_node_raise_to_top(
-			    &toplevel->scene_tree->node);
+	if (enable) {
+		bool was_tiled = toplevel->floating_entry == NULL;
+		struct shale_desktop *d =
+		    was_tiled ? shale_node_owning_desktop(server, n)
+			      : toplevel->floating_entry->desktop;
+		if (d == NULL) {
+			d = shale_focused_desktop(server);
+		}
+		if (was_tiled) {
+			shale_tree_detach_toplevel(server, toplevel);
+			struct shale_floating_entry *entry =
+			    shale_xcalloc(1, sizeof(*entry));
+			entry->toplevel = toplevel;
+			entry->desktop = d;
+			wl_list_insert(server->floating.entries.prev,
+				       &entry->link);
+			toplevel->floating_entry = entry;
+		}
+		n->fullscreen_from_tiled = was_tiled;
+		n->state = NODE_FULLSCREEN;
+		struct wlr_box box = shale_desktop_full_rect(d);
+		shale_toplevel_apply_outer_box(toplevel, box);
+		shale_border_update(
+		    toplevel, shale_toplevel_is_focused(server, toplevel));
+		shale_effects_apply_toplevel(toplevel);
+		shale_scene_restack(server);
+		return;
+	}
+
+	if (n->fullscreen_from_tiled) {
+		n->fullscreen_from_tiled = false;
+		if (toplevel->floating_entry != NULL) {
+			wl_list_remove(&toplevel->floating_entry->link);
+			free(toplevel->floating_entry);
+			toplevel->floating_entry = NULL;
+		}
+		n->state = NODE_TILED;
+		shale_tree_reattach_toplevel(server, toplevel);
+		struct shale_desktop *d = shale_node_owning_desktop(server, n);
+		if (d != NULL) {
+			shale_tree_relayout_monitor(server, d->monitor);
 		} else {
-			n->state = NODE_FLOATING;
-			struct wlr_box box = n->saved_geometry;
-			shale_toplevel_apply_outer_box(toplevel, box);
+			shale_tree_relayout(server);
 		}
 		shale_effects_apply_toplevel(toplevel);
 		return;
 	}
 
-	n->state = NODE_TILED;
-	if (enable) {
-		n->state = NODE_FULLSCREEN;
-	}
-	struct shale_desktop *d = shale_node_owning_desktop(server, n);
-	if (d != NULL) {
-		shale_tree_relayout_monitor(server, d->monitor);
-	} else {
-		shale_tree_relayout(server);
-	}
+	n->state = NODE_FLOATING;
+	struct wlr_box box = n->saved_geometry;
+	shale_toplevel_apply_outer_box(toplevel, box);
+	shale_border_update(toplevel,
+			    shale_toplevel_is_focused(server, toplevel));
 	shale_effects_apply_toplevel(toplevel);
+	shale_scene_restack(server);
 }
 
 void shale_tree_set_layer(struct shale_toplevel *toplevel,
@@ -2318,14 +2329,6 @@ bool shale_toplevel_is_focused(struct shale_server *server,
 	return surface == wlr_surface_get_root_surface(focused);
 }
 
-//
-// These two only recompute geometry (shale_apply_layout), never the full
-// shale_tree_relayout: relayout walks every leaf's borders and re-enters
-// shale_presel_update for any leaf that still carries a presel, which would
-// observe the tree mid-mutation and race this same split/collapse again.
-// shale_presel_update runs one real relayout itself once the tree is back in
-// a consistent state.
-//
 static void presel_collapse_receptacle(struct shale_server *server,
 				       struct shale_node *target) {
 	struct shale_presel *p = target->presel;
@@ -2472,7 +2475,6 @@ void shale_presel_update(struct shale_server *server, struct shale_node *n) {
 	scene_rect_color_apply_opacity(outline_color, feedback_opacity);
 	double fill_alpha = shale_config_get_double_for_desktop(
 	    server, d, "presel_feedback_fill_alpha", 0.35);
-	/* wlr_scene_rect colors feed a premultiplied-alpha render pass. */
 	float fill_color[4] = {
 	    outline_color[0] * (float)fill_alpha,
 	    outline_color[1] * (float)fill_alpha,

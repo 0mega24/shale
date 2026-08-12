@@ -1,4 +1,3 @@
-/* Lua config is staged before live stores are replaced; see design notes. */
 #include <lauxlib.h>
 #include <lua.h>
 #include <lualib.h>
@@ -39,10 +38,6 @@ struct lua_pending_config {
 				 PENDING_CONFIG_GLOBAL */
 };
 
-// profile(name, opts): staged as a full merged shale_anim_profile_def
-// (config_lua.c merges opts onto the profile's current definition at eval
-// time -- see l_profile below), applied verbatim by
-// shale_anim_profile_store_set() in apply_pending().
 struct lua_pending_profile {
 	struct wl_list link;
 	char name[64];
@@ -82,16 +77,10 @@ struct shale_lua_pending {
 	struct wl_list profiles;   /* lua_pending_profile.link */
 	struct wl_list monitors;   /* lua_pending_monitor.link */
 	struct wl_list autostarts; /* lua_pending_autostart.link */
-	// idle{} (Stage 4c): small fixed bound, plain array rather than a
-	// list -- wholesale-replaced on every apply like the other stores,
-	// see shale_idle_set_entries() in apply_pending().
 	struct shale_idle_entry idle_entries[SHALE_MAX_IDLE_ENTRIES];
 	int idle_entry_count;
 };
 
-// Persistent (not staged) -- populated once, from the very first Lua
-// evaluation's autostart{} calls, and never touched again on reload. See
-// shale_autostart_run() / apply_pending().
 struct shale_autostart_entry {
 	struct wl_list link;
 	char cmd[512];
@@ -118,7 +107,6 @@ static void *stage_alloc(struct wl_list *list, size_t size) {
 	return link;
 }
 
-/* Fallback init.lua is baked in until Meson install rules exist. */
 static const char *default_init_lua =
     "bind(\"super+Return\", \"foot\")\n"
     "bind(\"super+shift+q\", \"shalec node -k\")\n"
@@ -182,7 +170,6 @@ static struct shale_lua_pending *pending_from_registry(lua_State *L) {
 	return pending;
 }
 
-/* Coerce Lua scalar values to Shale's string config representation. */
 static const char *lua_value_to_string(lua_State *L, int idx, char *buf,
 				       size_t buflen) {
 	int type = lua_type(L, idx);
@@ -205,7 +192,6 @@ static const char *lua_value_to_string(lua_State *L, int idx, char *buf,
 	}
 }
 
-/* bind(combo, command) stages the same argv shape IPC binds use. */
 static int l_bind(lua_State *L) {
 	struct shale_lua_pending *pending = pending_from_registry(L);
 	const char *combo = luaL_checkstring(L, 1);
@@ -279,7 +265,6 @@ static void stage_config_kv(struct shale_lua_pending *pending, const char *key,
 	}
 }
 
-/* config(key, value) or config{key=value, ...}. */
 static int l_config(lua_State *L) {
 	struct shale_lua_pending *pending = pending_from_registry(L);
 
@@ -318,11 +303,6 @@ static int l_config(lua_State *L) {
 	return 0;
 }
 
-// config_for(scope_selector, key, value): scope_selector is resolved at
-// apply time (once every monitor from this evaluation's connected set is
-// known) against monitors then desktops, via the identical name/identity
-// resolution ipc/selector.c's ipc_selector_resolve_monitor_ptr/
-// _desktop_ptr already implement -- see resolve_config_for_scope() below.
 static int l_config_for(lua_State *L) {
 	struct shale_lua_pending *pending = pending_from_registry(L);
 	const char *scope = luaL_checkstring(L, 1);
@@ -386,11 +366,6 @@ static void parse_track_list(lua_State *L, int table_idx, uint32_t *tracks) {
 	lua_pop(L, 1);
 }
 
-// Parses one kind sub-table (open/show/hide/close/geometry) onto *spec,
-// only overwriting fields the table actually sets -- so
-// profile("default", {open = {duration_ms = 500}}) changes just the
-// duration and leaves every other field (curve, tracks, opacity_from/to,
-// scale_from, offsets) at whatever l_profile's merge base already had.
 static void parse_kind_spec(lua_State *L, int table_idx,
 			    struct shale_anim_kind_spec *spec) {
 	double num;
@@ -417,12 +392,6 @@ static void parse_kind_spec(lua_State *L, int table_idx,
 	parse_track_list(L, table_idx, &spec->tracks);
 }
 
-// profile(name, opts): opts has optional open/show/hide/close/geometry
-// sub-tables, each parsed onto a merge base -- this run's own earlier
-// profile(name, ...) call if any, else the live store's current definition
-// for that name (built-in or a previous Lua run's override), else compiled
-// "default". This is what lets `profile("default", {open = {...}})`
-// tweak one kind without having to restate the other four.
 static int l_profile(lua_State *L) {
 	struct shale_lua_pending *pending = pending_from_registry(L);
 	struct shale_server *server = pending->server;
@@ -476,12 +445,6 @@ stage_monitor_action(struct shale_lua_pending *pending, const char *identity,
 	return a;
 }
 
-// monitor(identity, opts): opts.pos = {x, y}, opts.mode = "WxH@RATEHz",
-// opts.desktop = {"1", "2", ...}, opts.name = "logical-name" -- the Lua
-// counterpart of `shalec monitor <identity> --pos/--mode/-d/-n` (docs/
-// ipc.md §11), staged for monitor_profile.c's identity-keyed pending store
-// rather than applied directly (see apply_pending()). Scoped config for an
-// identity goes through config_for(), not here.
 static int l_monitor(lua_State *L) {
 	struct shale_lua_pending *pending = pending_from_registry(L);
 	const char *identity = luaL_checkstring(L, 1);
@@ -567,10 +530,6 @@ static void stage_autostart(struct shale_lua_pending *pending,
 	SHALE_STR_COPY(a->cmd, cmd);
 }
 
-// autostart{"cmd1", "cmd2"} or repeated autostart("cmd") calls -- run once
-// at the very first Lua evaluation only, never again on SIGUSR1 reload (see
-// apply_pending()/shale_autostart_run()). Each command runs through the
-// same shared spawn helper (src/child.c) as scratchpad/idle actions.
 static int l_autostart(lua_State *L) {
 	struct shale_lua_pending *pending = pending_from_registry(L);
 	if (lua_type(L, 1) == LUA_TTABLE) {
@@ -586,12 +545,6 @@ static int l_autostart(lua_State *L) {
 	return 0;
 }
 
-// idle{{timeout_ms = N, action = "dim"|"<shell command>"}, ...}: staged as
-// a plain array, sorted ascending by timeout_ms (the timer chain in
-// src/idle.c assumes non-decreasing order regardless of declaration
-// order), and wholesale-replaces the previous idle policy in
-// apply_pending() -- calling idle{} again on reload replaces the chain;
-// not calling it at all clears any previous Lua-declared idle policy.
 static int l_idle(lua_State *L) {
 	struct shale_lua_pending *pending = pending_from_registry(L);
 	luaL_checktype(L, 1, LUA_TTABLE);
@@ -669,7 +622,6 @@ enum lua_load_result {
 	LUA_LOAD_ERROR,
 };
 
-/* Add init.lua's directory to package.path before running it. */
 static void add_require_path(lua_State *L, const char *script_path) {
 	const char *slash = strrchr(script_path, '/');
 	if (slash == NULL) {
@@ -748,11 +700,6 @@ static enum lua_load_result load_and_run(struct shale_server *server,
 	return LUA_LOAD_OK;
 }
 
-// Resolves a config_for() scope string the same way IPC's `config -m`/`-d`
-// scoping resolves a selector: try a monitor name/identity match first
-// (ipc_selector_resolve_monitor_ptr already also matches the
-// <MAKE>:<MODEL>:<SERIAL> form), then a desktop name match. "focused" is
-// accepted for both, matching the IPC selector grammar's SEL_FOCUSED.
 static bool resolve_config_for_scope(struct shale_server *server,
 				     const char *scope,
 				     struct shale_monitor **out_m,
@@ -787,13 +734,6 @@ static bool apply_pending(struct shale_lua_pending *pending, char *err,
 			  size_t errlen) {
 	struct shale_server *server = pending->server;
 
-	// Resolve every scoped config_for() target before mutating anything, so
-	// a bad scope selector rejects the whole reload atomically instead of
-	// leaving earlier entries applied and later ones missing. An identity-
-	// shaped scope (<MAKE>:<MODEL>:<SERIAL>) that doesn't currently resolve
-	// is not an error -- see docs/ipc.md §11: it's recorded as a pending
-	// monitor profile below and applied the moment that identity connects.
-	//
 	struct lua_pending_config *c;
 	wl_list_for_each(c, &pending->configs, link) {
 		if (c->scope_kind != PENDING_CONFIG_MONITOR_OR_DESKTOP) {
@@ -855,10 +795,6 @@ static bool apply_pending(struct shale_lua_pending *pending, char *err,
 		}
 		struct shale_monitor *m;
 		struct shale_desktop *d;
-		// Already validated to resolve or be identity-shaped above;
-		// re-resolve since nothing moved in between (all mutation so
-		// far is config/bind/rule/profile stores, not monitor/desktop
-		// topology).
 		if (resolve_config_for_scope(server, c->scope_name, &m, &d)) {
 			if (m != NULL) {
 				shale_config_set_for_monitor_lua(
@@ -893,20 +829,11 @@ static bool apply_pending(struct shale_lua_pending *pending, char *err,
 		}
 	}
 
-	// Re-apply to every already-connected monitor so a monitor()/
-	// config_for() declaration for a currently-live identity takes effect
-	// immediately, not just on the next reconnect.
 	for (struct shale_monitor *m = server->mon_head; m != NULL;
 	     m = m->next) {
 		shale_monitor_profile_apply(server, m);
 	}
 
-	// autostart{} only ever populates server->autostart_commands from the
-	// very first Lua evaluation (main() calls shale_autostart_run() once,
-	// before the event loop -- and thus before any SIGUSR1 reload -- can
-	// run); every later reload's autostart{} calls are parsed (so they
-	// don't error) but otherwise discarded here, per docs/roadmap.md Stage
-	// 4b: "autostart{} ... never reruns on SIGUSR1 reload."
 	if (!server->autostart_ran) {
 		struct lua_pending_autostart *a;
 		wl_list_for_each(a, &pending->autostarts, link) {
@@ -922,6 +849,7 @@ static bool apply_pending(struct shale_lua_pending *pending, char *err,
 	shale_tree_relayout(server);
 	shale_effects_apply_all(server);
 	shale_rule_effects_reapply_all(server);
+	shale_layer_effects_reapply_all(server);
 	return true;
 }
 
@@ -945,16 +873,6 @@ static void emit_reload_error(struct shale_server *server,
 	shale_ipc_emit(server, &event);
 }
 
-//
-// Startup load: try $XDG_CONFIG_HOME/shale/init.lua (or
-// ~/.config/shale/init.lua), then /etc/xdg/shale/init.lua, then the
-// baked-in default -- per requirement 14 (first-load-at-startup failure
-// falls back rather than leaving shale with no Lua-owned config at all).
-// A parse/runtime error at any of those three stages is logged, and the
-// next fallback is tried; if all three fail, shale continues with only the
-// compiled-in config.c defaults (shale_config_reset() already applied
-// those before this runs).
-//
 void shale_lua_init(struct shale_server *server) {
 	char user_path[512];
 	resolve_init_lua_path(user_path, sizeof(user_path));
@@ -1006,12 +924,6 @@ void shale_lua_init(struct shale_server *server) {
 
 void shale_lua_finish(struct shale_server *server) { (void)server; }
 
-//
-// SIGUSR1 reload: only the user's own init.lua is retried (no fallback to
-// /etc/xdg or the built-in default -- those are strictly a first-load
-// safety net). On any failure the live Lua-owned state is left completely
-// untouched, config_reload_error fires, and the failure is logged.
-//
 bool shale_lua_reload(struct shale_server *server) {
 	char path[512];
 	resolve_init_lua_path(path, sizeof(path));
