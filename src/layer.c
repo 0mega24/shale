@@ -65,6 +65,14 @@ static struct wlr_box layer_current_box(struct shale_layer_surface *surface) {
 
 static void
 layer_surface_start_open_animation(struct shale_layer_surface *surface) {
+	/* A fullscreen background/wallpaper surface should just appear --
+	 * the shrink-toward-center open animation reads as the wallpaper
+	 * itself shrinking, not a window opening. */
+	if (surface->layer_surface != NULL &&
+	    surface->layer_surface->current.layer ==
+		ZWLR_LAYER_SHELL_V1_LAYER_BACKGROUND) {
+		return;
+	}
 	const char *profile = layer_resolve_profile(surface);
 	const struct shale_anim_kind_spec *spec =
 	    shale_anim_profile_resolve_kind(surface->server, profile,
