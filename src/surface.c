@@ -6,6 +6,7 @@
 #include <string.h>
 #include <time.h>
 #include <wayland-util.h>
+#include <scenefx/types/fx/clipped_region.h>
 #include <scenefx/types/wlr_scene.h>
 #include <wlr/types/wlr_compositor.h>
 #include <wlr/types/wlr_ext_foreign_toplevel_list_v1.h>
@@ -22,11 +23,6 @@ struct opacity_ctx {
 	float opacity;
 	int corner_radius;
 	bool blur;
-};
-
-struct dest_size_ctx {
-	int width;
-	int height;
 };
 
 struct animation_tick_ctx {
@@ -48,8 +44,9 @@ static void set_buffer_opacity(struct wlr_scene_buffer *buffer, int sx, int sy,
 	(void)sx;
 	(void)sy;
 	wlr_scene_buffer_set_opacity(buffer, ctx->opacity);
-	wlr_scene_buffer_set_corner_radius(buffer, ctx->corner_radius);
-	if (ctx->blur && ctx->toplevel != NULL && ctx->toplevel->blur != NULL) {
+	wlr_scene_buffer_set_corner_radii(buffer, corner_radii_all(ctx->corner_radius));
+	if (ctx->blur && ctx->toplevel != NULL && ctx->toplevel->blur != NULL &&
+	    shale_toplevel_effective_blur_ignore_transparent(ctx->toplevel)) {
 		struct wlr_scene_surface *scene_surface =
 		    wlr_scene_surface_try_from_buffer(buffer);
 		if (scene_surface != NULL &&
@@ -61,12 +58,92 @@ static void set_buffer_opacity(struct wlr_scene_buffer *buffer, int sx, int sy,
 	}
 }
 
-static void set_buffer_dest_size(struct wlr_scene_buffer *buffer, int sx,
-				 int sy, void *data) {
-	struct dest_size_ctx *ctx = data;
+struct content_crop_ctx {
+	struct wlr_surface *surface;
+	struct wlr_fbox src_box;
+	bool has_crop;
+	int offset_x;
+	int offset_y;
+	int dest_w;
+	int dest_h;
+};
+
+static void apply_content_crop(struct wlr_scene_buffer *buffer, int sx,
+				int sy, void *data) {
+	struct content_crop_ctx *ctx = data;
 	(void)sx;
 	(void)sy;
-	wlr_scene_buffer_set_dest_size(buffer, ctx->width, ctx->height);
+	struct wlr_scene_surface *scene_surface =
+	    wlr_scene_surface_try_from_buffer(buffer);
+	if (ctx->has_crop && scene_surface != NULL &&
+	    scene_surface->surface == ctx->surface) {
+		wlr_scene_buffer_set_source_box(buffer, &ctx->src_box);
+		wlr_scene_node_set_position(&buffer->node, ctx->offset_x,
+					    ctx->offset_y);
+	}
+	/* dest_size must always be set explicitly alongside any src_box crop:
+	 * per wlroots' render math, an unset dest_size with a crop in effect
+	 * scales the *cropped* region up to the buffer's full natural size,
+	 * not 1:1 -- for a margin-padded client that means the (correctly
+	 * cropped) visible content gets stretched past the intended box by
+	 * roughly the margin fraction the instant dest_size isn't freshly
+	 * driven by an active scale animation (e.g. a static dialog, or any
+	 * window between animations), overshooting the border/gap on the
+	 * bottom/right. Always pairing dest_size with the crop here, from a
+	 * single call site, avoids that gap ever opening up again. */
+	wlr_scene_buffer_set_dest_size(buffer, ctx->dest_w, ctx->dest_h);
+}
+
+/* A GTK4/libadwaita client's natural buffer includes an invisible CSD
+ * drop-shadow margin around its actual content -- xdg_surface.geometry
+ * declares the content-only rect within that padded buffer (a plain client
+ * like Alacritty has no margin, so geometry == the whole buffer for it).
+ * wlr_scene_xdg_surface_create() shifts the surface's scene subtree by
+ * (-geometry.x, -geometry.y) so the *unscaled* buffer's visible content
+ * aligns with the toplevel's own origin, but says nothing about the
+ * buffer's own box for sizing (wlr_scene_buffer_set_dest_size()) or corner-
+ * radius rounding (wlr_scene_buffer_set_corner_radius()) purposes -- both
+ * of those operate on the buffer's own full (margin-included) box, so a
+ * margin-padded client permanently under-fills its target box slightly
+ * (the margin gets scaled/counted as if it were content) and rounds its
+ * corners out in the invisible padding instead of at the visible edge.
+ * Cropping the buffer to exactly the geometry rect via
+ * wlr_scene_buffer_set_source_box() removes the margin from consideration
+ * entirely: dest_size and corner-radius calls elsewhere then operate on
+ * what's actually visible, and the position only needs a fixed correction
+ * (+geometry.x, +geometry.y, canceling wlroots' own offset) rather than a
+ * scale-dependent one. Must be reapplied on every commit (not just once):
+ * a client commit resets this node's position back to wlroots' raw
+ * unscaled offset on its own, via wlroots' internal clip handling.
+ *
+ * dest_w/dest_h is the target *content* size (border already excluded, same
+ * convention as animation_apply_box's width/height) for whatever's calling
+ * this right now -- crop and size are set together, from this one call
+ * site, so they can never disagree about what "correct" looks like. */
+static void sync_toplevel_content_crop(struct shale_toplevel *toplevel,
+				       int dest_w, int dest_h) {
+	if (toplevel == NULL || toplevel->scene_tree == NULL) {
+		return;
+	}
+	struct content_crop_ctx ctx = {
+	    .surface = shale_toplevel_surface(toplevel),
+	    .dest_w = dest_w,
+	    .dest_h = dest_h,
+	};
+	if (toplevel->xdg_toplevel != NULL) {
+		struct wlr_box geo = toplevel->xdg_toplevel->base->geometry;
+		if (geo.width > 0 && geo.height > 0) {
+			ctx.has_crop = true;
+			ctx.src_box = (struct wlr_fbox){.x = geo.x,
+							.y = geo.y,
+							.width = geo.width,
+							.height = geo.height};
+			ctx.offset_x = geo.x;
+			ctx.offset_y = geo.y;
+		}
+	}
+	wlr_scene_node_for_each_buffer(&toplevel->scene_tree->node,
+				       apply_content_crop, &ctx);
 }
 
 static bool surface_is_fully_opaque(struct wlr_surface *surface) {
@@ -89,6 +166,19 @@ static bool toplevel_blur_can_be_seen(struct shale_toplevel *toplevel,
 	return corner_radius > 0 ||
 	       shale_toplevel_render_opacity(toplevel) < 1.0 ||
 	       !surface_is_fully_opaque(shale_toplevel_surface(toplevel));
+}
+
+/* A tiled toplevel that isn't mid-animation can never have anything but the
+ * output background under it -- tiling is mutually exclusive by definition,
+ * so it's safe to blur only the bottom layer instead of the live composited
+ * scene. Floating/scratchpad toplevels and anything mid-animation can
+ * transiently overlap other content, so they need the full live blur. */
+static bool toplevel_could_overlap(struct shale_toplevel *toplevel) {
+	if (toplevel->floating_entry != NULL ||
+	    toplevel->scratchpad_entry != NULL) {
+		return true;
+	}
+	return toplevel->anim.active;
 }
 
 static bool animation_equal(struct shale_animation_effect a,
@@ -181,9 +271,7 @@ static void animation_apply_box(struct shale_toplevel *toplevel,
 	}
 	wlr_scene_node_set_position(&toplevel->scene_tree->node, box.x + bw,
 				    box.y + bw);
-	struct dest_size_ctx dctx = {.width = width, .height = height};
-	wlr_scene_node_for_each_buffer(&toplevel->scene_tree->node,
-				       set_buffer_dest_size, &dctx);
+	sync_toplevel_content_crop(toplevel, width, height);
 	bool focused = shale_toplevel_is_focused(toplevel->server, toplevel);
 	shale_border_update_box(toplevel, box, focused, false, bw == 0);
 	shale_blur_update(toplevel, shale_toplevel_effective_blur(toplevel),
@@ -276,6 +364,14 @@ static void set_layer_buffer_opacity(struct wlr_scene_buffer *buffer, int sx,
 	wlr_scene_buffer_set_opacity(buffer, *(float *)data);
 }
 
+static void set_layer_buffer_dest_size(struct wlr_scene_buffer *buffer, int sx,
+				       int sy, void *data) {
+	(void)sx;
+	(void)sy;
+	struct wlr_box *box = data;
+	wlr_scene_buffer_set_dest_size(buffer, box->width, box->height);
+}
+
 static void layer_animation_apply_one(struct shale_layer_surface *surface,
 				      uint32_t now, bool *any_active) {
 	if (surface == NULL || !surface->anim.active ||
@@ -295,6 +391,23 @@ static void layer_animation_apply_one(struct shale_layer_surface *surface,
 		wlr_scene_node_for_each_buffer(
 		    &surface->scene_layer_surface->tree->node,
 		    set_layer_buffer_opacity, &opacity);
+	}
+	if (anim->tracks & SHALE_ANIM_TRACK_SCALE) {
+		struct wlr_box box = anim->box_to;
+		if (!done) {
+			double eased = shale_curve_eval(anim->curve, raw_t);
+			box = lerp_box(anim->box_from, anim->box_to, eased);
+		}
+		wlr_scene_node_set_position(
+		    &surface->scene_layer_surface->tree->node, box.x, box.y);
+		/* Zero dest size means "use the buffer's natural size" (see
+		 * wlr_scene_buffer_set_dest_size) -- release the pin once the
+		 * animation reaches box_to instead of leaving a stale forced
+		 * size that would mismatch a later natural resize. */
+		struct wlr_box dest_box = done ? (struct wlr_box){0} : box;
+		wlr_scene_node_for_each_buffer(
+		    &surface->scene_layer_surface->tree->node,
+		    set_layer_buffer_dest_size, &dest_box);
 	}
 	if (done) {
 		anim->active = false;
@@ -405,9 +518,9 @@ static struct wlr_box toplevel_current_box(struct shale_toplevel *toplevel,
 	return toplevel->scratchpad_box;
 }
 
-static struct wlr_box
-anim_scaled_offset_box(struct wlr_box target,
-		       const struct shale_anim_kind_spec *spec) {
+struct wlr_box
+shale_anim_scaled_offset_box(struct wlr_box target,
+			     const struct shale_anim_kind_spec *spec) {
 	double scale = spec->scale_from;
 	if (scale <= 0.0 || scale > 1.0) {
 		scale = 1.0;
@@ -475,7 +588,7 @@ static void toplevel_start_enter_animation(struct shale_toplevel *toplevel,
 		anim->opacity_to = shale_toplevel_effective_opacity(toplevel);
 	}
 	if (tracks & SHALE_ANIM_TRACK_SCALE) {
-		anim->box_from = anim_scaled_offset_box(target, &spec);
+		anim->box_from = shale_anim_scaled_offset_box(target, &spec);
 		anim->box_to = target;
 	}
 	animation_schedule(toplevel->server);
@@ -536,7 +649,7 @@ static void toplevel_start_close_animation(
 	}
 	if (tracks & SHALE_ANIM_TRACK_SCALE) {
 		anim->box_from = target;
-		anim->box_to = anim_scaled_offset_box(target, &spec);
+		anim->box_to = shale_anim_scaled_offset_box(target, &spec);
 	}
 	animation_schedule(toplevel->server);
 }
@@ -655,9 +768,18 @@ static void shale_blur_update(struct shale_toplevel *toplevel, bool enabled,
 		strength = 1.0f;
 	}
 	wlr_scene_blur_set_size(toplevel->blur, width, height);
-	wlr_scene_blur_set_corner_radius(toplevel->blur, corner_radius);
+	wlr_scene_blur_set_corner_radii(toplevel->blur,
+					corner_radii_all(corner_radius));
 	wlr_scene_blur_set_strength(toplevel->blur, strength);
-	wlr_scene_blur_set_should_only_blur_bottom_layer(toplevel->blur, false);
+	struct shale_node *xray_node = toplevel->node;
+	bool xray_explicit = xray_node != NULL
+				 ? xray_node->blur_xray_override
+				 : toplevel->blur_xray_override;
+	bool xray = shale_toplevel_effective_blur_xray(toplevel);
+	if (!xray_explicit) {
+		xray = xray || !toplevel_could_overlap(toplevel);
+	}
+	wlr_scene_blur_set_should_only_blur_bottom_layer(toplevel->blur, xray);
 	wlr_scene_node_set_position(&toplevel->blur->node, 0, 0);
 	wlr_scene_node_set_enabled(&toplevel->blur->node, true);
 }
@@ -701,6 +823,11 @@ void shale_effects_apply_toplevel(struct shale_toplevel *toplevel) {
 	};
 	wlr_scene_node_for_each_buffer(&toplevel->scene_tree->node,
 				       set_buffer_opacity, &ctx);
+	struct wlr_box outer = effect_outer_box(toplevel);
+	int crop_bw = effect_border_width(toplevel);
+	int crop_w = outer.width > crop_bw * 2 ? outer.width - crop_bw * 2 : 1;
+	int crop_h = outer.height > crop_bw * 2 ? outer.height - crop_bw * 2 : 1;
+	sync_toplevel_content_crop(toplevel, crop_w, crop_h);
 	if (opacity_dirty || corner_dirty || blur_dirty || animation_dirty) {
 		schedule_effect_frame(toplevel->server);
 	}
@@ -728,6 +855,7 @@ static void apply_effects_leaf(struct shale_node *n, void *data) {
 }
 
 void shale_effects_apply_all(struct shale_server *server) {
+	shale_blur_apply_scene_data(server);
 	for (struct shale_monitor *m = server->mon_head; m != NULL;
 	     m = m->next) {
 		for (struct shale_desktop *d = m->desk_head; d != NULL;
@@ -1175,7 +1303,7 @@ void shale_toplevel_start_hide_animation(
 	}
 	if (tracks & SHALE_ANIM_TRACK_SCALE) {
 		anim->box_from = target;
-		anim->box_to = anim_scaled_offset_box(target, &spec);
+		anim->box_to = shale_anim_scaled_offset_box(target, &spec);
 	}
 	animation_schedule(toplevel->server);
 }
@@ -1322,6 +1450,47 @@ void shale_toplevel_apply_rule_effects(struct shale_toplevel *toplevel) {
 			toplevel->blur_override = blur;
 		}
 	}
+	bool blur_xray;
+	if (rule_bool(toplevel->server, toplevel, "blur_xray", &blur_xray)) {
+		if (n != NULL) {
+			n->blur_xray = blur_xray;
+			n->blur_xray_override = true;
+		} else {
+			toplevel->blur_xray = blur_xray;
+			toplevel->blur_xray_override = true;
+		}
+	}
+	bool blur_ignore_transparent;
+	if (rule_bool(toplevel->server, toplevel, "blur_ignore_transparent",
+		     &blur_ignore_transparent)) {
+		if (n != NULL) {
+			n->blur_ignore_transparent = blur_ignore_transparent;
+			n->blur_ignore_transparent_override = true;
+		} else {
+			toplevel->blur_ignore_transparent =
+			    blur_ignore_transparent;
+			toplevel->blur_ignore_transparent_override = true;
+		}
+	}
+	if (shale_rule_match_option(toplevel->server, toplevel, "dim_inactive",
+				    value, sizeof(value))) {
+		double dim = 0.0;
+		if (sscanf(value, "%lf", &dim) == 1) {
+			if (dim < 0.0) {
+				dim = 0.0;
+			}
+			if (dim > 1.0) {
+				dim = 1.0;
+			}
+			if (n != NULL) {
+				n->dim_inactive = dim;
+				n->dim_inactive_override = true;
+			} else {
+				toplevel->dim_inactive = dim;
+				toplevel->dim_inactive_override = true;
+			}
+		}
+	}
 	if (shale_rule_match_option(toplevel->server, toplevel, "animation",
 				    value, sizeof(value))) {
 		snprintf(toplevel->animation_profile_override,
@@ -1345,6 +1514,12 @@ static void shale_node_reset_rule_effects(struct shale_node *n) {
 	n->corner_radius = 0;
 	n->corner_radius_override = false;
 	n->blur = false;
+	n->blur_xray = false;
+	n->blur_xray_override = false;
+	n->blur_ignore_transparent = false;
+	n->blur_ignore_transparent_override = false;
+	n->dim_inactive = 0.0;
+	n->dim_inactive_override = false;
 }
 
 static void
@@ -1375,6 +1550,12 @@ static void reapply_rule_effects_toplevel(struct shale_toplevel *toplevel) {
 		toplevel->corner_radius = 0;
 		toplevel->corner_radius_override = false;
 		toplevel->blur_override = false;
+		toplevel->blur_xray = false;
+		toplevel->blur_xray_override = false;
+		toplevel->blur_ignore_transparent = false;
+		toplevel->blur_ignore_transparent_override = false;
+		toplevel->dim_inactive = 0.0;
+		toplevel->dim_inactive_override = false;
 	}
 	toplevel_reset_animation_rule_overrides(toplevel);
 	shale_toplevel_apply_rule_effects(toplevel);
@@ -1847,6 +2028,9 @@ static void xdg_toplevel_destroy(struct wl_listener *listener, void *data) {
 	}
 	if (toplevel->blur != NULL) {
 		wlr_scene_node_destroy(&toplevel->blur->node);
+	}
+	if (toplevel->dim_overlay != NULL) {
+		wlr_scene_node_destroy(&toplevel->dim_overlay->node);
 	}
 	corner_masks_clear(toplevel);
 

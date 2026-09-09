@@ -147,33 +147,58 @@ struct shale_toplevel *shale_desktop_toplevel_at(struct shale_server *server,
 	if (*surface == NULL && toplevel != NULL) {
 		*surface = shale_toplevel_surface(toplevel);
 	}
+
+	/* sync_toplevel_content_crop() (src/surface.c) repositions a
+	 * margin-padded CSD client's buffer node by (+geometry.x, +geometry.y)
+	 * so it *renders* aligned with the toplevel's border box, canceling
+	 * wlroots' own (-geometry.x, -geometry.y) scene-tree shift. But
+	 * wlr_surface_point_accepts_input() (and the client's input_region)
+	 * still expects sx/sy in full-buffer-local coordinates, i.e. relative
+	 * to that uncancelled wlroots shift -- so wlr_scene_node_at()'s sx/sy
+	 * here comes back short by exactly (geometry.x, geometry.y) for any
+	 * such toplevel (GTK/libadwaita apps like Nemo and Firefox; plain
+	 * clients with no CSD margin have geometry.x == geometry.y == 0 and
+	 * are unaffected). Add the offset back so hit-testing and rendering
+	 * agree on where the content actually is. */
+	if (toplevel != NULL && toplevel->xdg_toplevel != NULL &&
+	    *surface == shale_toplevel_surface(toplevel)) {
+		struct wlr_box geo = toplevel->xdg_toplevel->base->geometry;
+		if (geo.width > 0 && geo.height > 0) {
+			*sx += geo.x;
+			*sy += geo.y;
+		}
+	}
+
 	return toplevel;
 }
 
 void shale_reset_cursor_mode(struct shale_server *server) {
 	switch (server->cursor_mode) {
 	case SHALE_CURSOR_MOVE:
-	case SHALE_CURSOR_MOVE_TILED:
+	case SHALE_CURSOR_MOVE_TILED: {
 		struct shale_node *move_node = NULL;
 		if (server->grabbed_toplevel != NULL) {
 			move_node = server->grabbed_toplevel->node;
 		}
 		emit_pointer_action(server, move_node, "move_end");
 		break;
-	case SHALE_CURSOR_RESIZE:
+	}
+	case SHALE_CURSOR_RESIZE: {
 		struct shale_node *resize_node = NULL;
 		if (server->grabbed_toplevel != NULL) {
 			resize_node = server->grabbed_toplevel->node;
 		}
 		emit_pointer_action(server, resize_node, "resize_end");
 		break;
-	case SHALE_CURSOR_RESIZE_TILED:
+	}
+	case SHALE_CURSOR_RESIZE_TILED: {
 		struct shale_node *fence = server->resize_fence_h;
 		if (server->resize_fence_v != NULL) {
 			fence = server->resize_fence_v;
 		}
 		emit_pointer_action(server, fence, "resize_end");
 		break;
+	}
 	case SHALE_CURSOR_PASSTHROUGH:
 		break;
 	}
@@ -680,9 +705,15 @@ void shale_seat_init(struct shale_server *server) {
 		    &server->cursor_shape_manager->events.request_set_shape,
 		    &server->request_set_shape);
 	}
+
+	shale_touch_init(server);
+	shale_tablet_init(server);
 }
 
 void shale_seat_finish(struct shale_server *server) {
+	shale_tablet_finish(server);
+	shale_touch_finish(server);
+
 	wl_list_remove(&server->cursor_motion.link);
 	wl_list_remove(&server->cursor_motion_absolute.link);
 	wl_list_remove(&server->cursor_button.link);

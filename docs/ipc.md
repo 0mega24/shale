@@ -189,6 +189,17 @@ consume them in tree order before normal insertion splits another window.
 | `--scale` | `FACTOR` | set output scale (shale extension) |
 | `--pos` | `X,Y` | set output position in the layout (shale extension) |
 
+### `group` — hybrid workspace groups & dynamic monitor policy
+
+| Flag | Args | Description |
+|---|---|---|
+| `-r`, `--role` | `NAME IDENTITY` | declare/update a monitor role bound to an EDID identity (new roles default to `park` policy) |
+| `--policy` | `NAME POLICY` | set a role's missing-monitor policy: `park`, `collapse`, or `move_to_fallback` |
+| `--fallback` | `NAME ROLE` | set the role to collapse/move onto when its monitor disconnects (combines with a preceding `--policy` for the same role in one command) |
+| `-g`, `--group` | `NAME MEMBER...` | declare/replace a workspace group, each `MEMBER` is `role:desktop` |
+| `-a`, `--activate` | `NAME` | activate a group: focuses each live member role's mapped desktop |
+| `-m`, `--move` | `ROLE MONITOR_SEL` | explicitly reclaim a parked/collapsed/moved role's desktops onto a live monitor |
+
 ### `query` — read-only introspection
 
 | Flag | Args | Description |
@@ -770,3 +781,106 @@ toplevels and go through the normal rule engine like any other window.
 five legacy duration ints — see §6. There's no per-kind/track/curve
 breakdown exposed yet; that's a possible future extension once there's a
 concrete client that needs it.
+
+## 13. Workspace groups & dynamic monitor policy
+
+**Problem this solves:** a hybrid laptop-plus-external-monitor daily
+driver has two recurring needs neither `monitor`/`desktop` addresses on
+their own: naming a cross-monitor *set* of desktops that should focus
+together as one logical "workspace" (e.g. "1" means code on the external
+panel and chat on the laptop panel), and deciding, deterministically, what
+happens to a monitor's desktops the moment that monitor's cable comes out
+— rather than falling back to whichever ad hoc monitor `monitor.c`'s
+existing hot-plug policy happens to pick. `group` (a new IPC subject,
+`src/workspace_group.c`) gives both a durable, identity-bound model
+instead of a one-off script reacting to `monitor_disconnect`.
+
+**Roles.** A role (`shalec group -r NAME IDENTITY`, or Lua
+`role(name, {identity=..., policy=..., fallback=...})`) binds a stable
+logical name to a monitor's EDID identity (`<MAKE>:<MODEL>:<SERIAL>`, §11)
+— the same identity space `monitor`/`config -m` profiles already use. A
+newly declared role defaults to `park` policy. Every role also carries a
+missing-monitor policy (`park` | `collapse` | `move_to_fallback`,
+`--policy NAME POLICY`) and an optional fallback role
+(`--fallback NAME ROLE`, which folds into a preceding `--policy` action
+for the same role when issued as part of the same `group` command, or
+stands alone as its own action otherwise).
+
+**Groups.** A group (`shalec group -g NAME MEMBER...`, or Lua
+`group(name, {role1=desktop1, role2=desktop2, ...})`) maps a group name to
+a set of `role:desktop` pairs. Groups are additive over each role
+monitor's existing desktop ring — they don't replace or reset it, they
+just name a coordinated focus target. Activating a group
+(`shalec group -a NAME`) walks its members, and for each role that is
+currently live (an actual connected monitor), focuses the mapped desktop
+on that monitor — auto-creating the desktop if it doesn't already exist
+on that ring. Members whose role has no live monitor are silently
+skipped; a group only ever affects the monitors that are actually present.
+
+**Policies.** When a role-bound monitor disconnects, `shale_monitor_unbind_output()`
+looks up its role and branches by policy:
+- `park`: the `shale_monitor` struct is kept alive with `output = NULL`
+  and its desktop ring intact — it stays addressable by role/identity
+  selector and its desktops are untouched, just not shown anywhere, until
+  the same identity reconnects (ordinary Phase 4/5 profile-driven
+  reconnect handling applies).
+- `collapse`: the disconnecting monitor's entire desktop ring is spliced
+  onto a destination monitor — the role's configured fallback role's live
+  monitor if one resolves, else whatever hot-plug fallback the existing
+  disconnect path would have picked. The role is marked collapsed with
+  the destination's monitor id recorded, and `server_new_output()`
+  automatically restores those desktops back by identity the moment the
+  original monitor reconnects — no manual step required.
+- `move_to_fallback`: identical splice onto the destination monitor, but
+  the role is *not* auto-restored on reconnect — the desktops stay on the
+  fallback monitor until explicitly reclaimed with
+  `shalec group -m ROLE MONITOR_SEL`. Use this when a disconnect should be
+  treated as a durable topology change rather than a temporary blip.
+
+`-m`/`--move ROLE MONITOR_SEL` is the explicit reclaim path for both
+`collapse` (before its automatic restore fires) and `move_to_fallback`
+(its only path back): it splices the role's desktops (wherever they
+currently live) onto the given monitor selector and clears the role's
+collapsed flag.
+
+**Query & events.** `query -R`/`--roles` and `query -G`/`--groups` dump
+role and group state as JSON (`ipc_json_roles()`/`ipc_json_groups()`):
+role objects report `name`, `identity`, `status`
+(`"live"`/`"parked"`/`"collapsed"`/`"missing"`), `policy`
+(`"park"`/`"collapse"`/`"move_to_fallback"`), `fallback_role`,
+`live_monitor_id`, and `collapsed_onto_monitor_id`; group objects report
+`name` and a `members` array of `{role, desktop, status}`. Four new event
+types fire on policy transitions — `role_park`, `role_collapse`,
+`role_move_to_fallback`, `role_restore` — each carrying the affected
+monitor id and role name (terse form: `role_park 0x%x %s`, etc.; see §6's
+event catalogue for the JSON shape).
+
+```sh
+# ~/.config/shale/shalerc — two roles for a hybrid laptop+dock setup,
+# collapsing the external monitor's desktops onto the laptop panel when
+# undocked, with two groups that focus both panels together
+shalec group -r laptop DEL:U2720Q:ABC123
+shalec group --policy laptop collapse --fallback laptop remote
+shalec group -r remote AUO:B140HAN:0
+shalec group -g 1 laptop:1 remote:1
+shalec group -g 2 laptop:2
+shalec group -g 3 remote:3
+shalec group -a 1
+```
+
+`workspace` remains exactly what it already was — a plain alias for
+`desktop` (§5) — and `group` is an entirely separate, new subject; nothing
+about existing `desktop`/`workspace`/`monitor` semantics changes.
+
+**Known limitation.** Collapse/move splicing only moves tiled desktop-ring
+content correctly today; floating toplevels that were on the disconnecting
+role's monitor are not currently re-clamped into the destination
+monitor's rectangle, so they can end up positioned outside the visible
+area until manually moved. Tracked as a follow-up, not yet fixed.
+
+**Role-scoped config.** Lua's `config_for(role_name, key, value)` resolves
+against a role name when the value isn't a live monitor/desktop selector
+or a bare EDID identity (see `resolve_config_for_scope()` /
+`shale_config_set_for_role_lua()` in `src/config_lua.c`). There is no
+`shalec config -r` equivalent yet — role-scoped config is currently
+Lua-only.

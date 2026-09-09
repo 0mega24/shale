@@ -27,6 +27,17 @@ static const struct default_kv defaults[] = {
     {"blur.enabled", "false"},
     {"blur.strength", "0"},
     {"blur.exclude", ""},
+    {"blur.xray", "false"},
+    {"blur.ignore_transparent", "false"},
+    {"blur.passes", "3"},
+    {"blur.radius", "5"},
+    {"blur.noise", "0.02"},
+    {"blur.brightness", "1.0"},
+    {"blur.contrast", "1.0"},
+    {"blur.saturation", "1.0"},
+    {"dim_inactive.default", "0.0"},
+    {"dim_inactive.unfocused_color", "#000000FF"},
+    {"dim_inactive.urgent_color", "#900000FF"},
     {"corner.radius", "0"},
     {"corner.sdf.enabled", "false"},
     {"corner.mask_color", "#00000000"},
@@ -89,6 +100,11 @@ static void scoped_key(char *out, size_t out_len, const char *scope,
 	snprintf(out, out_len, "%s:%u:%s", scope, id, key);
 }
 
+static void scoped_key_name(char *out, size_t out_len, const char *scope,
+			    const char *name, const char *key) {
+	snprintf(out, out_len, "%s:%s:%s", scope, name, key);
+}
+
 void shale_config_init(struct shale_server *server) {
 	wl_list_init(&server->config.entries);
 	shale_config_reset(server);
@@ -146,6 +162,19 @@ void shale_config_clear_lua_owned(struct shale_server *server) {
 	}
 }
 
+const char *shale_config_get_for_role(struct shale_server *server,
+				      const char *role_name, const char *key) {
+	if (role_name != NULL && role_name[0] != '\0') {
+		char scoped[256];
+		scoped_key_name(scoped, sizeof(scoped), "role", role_name, key);
+		const char *v = shale_config_get(server, scoped);
+		if (v != NULL) {
+			return v;
+		}
+	}
+	return shale_config_get(server, key);
+}
+
 const char *shale_config_get_for_monitor(struct shale_server *server,
 					 struct shale_monitor *m,
 					 const char *key) {
@@ -155,6 +184,9 @@ const char *shale_config_get_for_monitor(struct shale_server *server,
 		const char *v = shale_config_get(server, scoped);
 		if (v != NULL) {
 			return v;
+		}
+		if (m->role[0] != '\0') {
+			return shale_config_get_for_role(server, m->role, key);
 		}
 	}
 	return shale_config_get(server, key);
@@ -205,6 +237,28 @@ bool shale_config_set_for_monitor_lua(struct shale_server *server,
 	}
 	char scoped[256];
 	scoped_key(scoped, sizeof(scoped), "monitor", m->id, key);
+	return shale_config_set_lua(server, scoped, value);
+}
+
+bool shale_config_set_for_role(struct shale_server *server,
+			       const char *role_name, const char *key,
+			       const char *value) {
+	if (role_name == NULL || role_name[0] == '\0') {
+		return false;
+	}
+	char scoped[256];
+	scoped_key_name(scoped, sizeof(scoped), "role", role_name, key);
+	return shale_config_set(server, scoped, value);
+}
+
+bool shale_config_set_for_role_lua(struct shale_server *server,
+				   const char *role_name, const char *key,
+				   const char *value) {
+	if (role_name == NULL || role_name[0] == '\0') {
+		return false;
+	}
+	char scoped[256];
+	scoped_key_name(scoped, sizeof(scoped), "role", role_name, key);
 	return shale_config_set_lua(server, scoped, value);
 }
 

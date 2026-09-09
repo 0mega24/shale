@@ -806,9 +806,9 @@ static struct ipc_response exec_monitor(struct shale_server *server,
 		}
 		case MACT_RESET_DESKTOPS: {
 			char err[256];
-			if (!shale_monitor_reset_desktops(server, m, act->names,
-							  act->name_count, err,
-							  sizeof(err))) {
+			if (!shale_monitor_reset_desktops(
+				server, m, (const char (*)[64])act->names,
+				act->name_count, err, sizeof(err))) {
 				return resp_err("%s", err);
 			}
 		} break;
@@ -887,6 +887,110 @@ static struct ipc_response exec_monitor(struct shale_server *server,
 					      output->wlr_output, act->x,
 					      act->y);
 			shale_output_update_monitor_rect(server, output);
+			break;
+		}
+		}
+	}
+	return resp_ok(NULL);
+}
+
+static enum shale_monitor_role_policy parse_role_policy(const char *s) {
+	if (strcmp(s, "collapse") == 0) {
+		return ROLE_POLICY_COLLAPSE;
+	}
+	if (strcmp(s, "move_to_fallback") == 0) {
+		return ROLE_POLICY_MOVE_TO_FALLBACK;
+	}
+	return ROLE_POLICY_PARK;
+}
+
+static struct shale_monitor *role_live_monitor(struct shale_server *server,
+					       const char *role_name) {
+	for (struct shale_monitor *m = server->mon_head; m != NULL;
+	     m = m->next) {
+		if (m->output != NULL && strcmp(m->role, role_name) == 0) {
+			return m;
+		}
+	}
+	return NULL;
+}
+
+static void emit_group_member_focus(const char *role_name,
+				    const char *desktop_name, void *data) {
+	struct shale_server *server = data;
+	struct shale_monitor *m = role_live_monitor(server, role_name);
+	if (m == NULL || m->desk == NULL) {
+		return;
+	}
+	(void)desktop_name;
+	struct shale_event e = {0};
+	e.type = EVENT_DESKTOP_FOCUS;
+	e.monitor_id = m->id;
+	e.desktop_id = m->desk->id;
+	shale_ipc_emit(server, &e);
+}
+
+static struct ipc_response exec_group(struct shale_server *server,
+				      const struct ipc_group_command *cmd) {
+	for (int i = 0; i < cmd->action_count; i++) {
+		const struct ipc_group_action *act = &cmd->actions[i];
+		switch (act->kind) {
+		case GACT_DEFINE_ROLE:
+			shale_monitor_role_declare(
+			    server, act->identity_or_policy, act->role_name,
+			    ROLE_POLICY_PARK, "");
+			break;
+		case GACT_ROLE_POLICY: {
+			struct shale_monitor_role *role =
+			    shale_monitor_role_find_by_name(server,
+							    act->role_name);
+			if (role == NULL) {
+				return resp_err("no such role '%s'",
+						act->role_name);
+			}
+			enum shale_monitor_role_policy policy =
+			    shale_monitor_role_get_policy(role);
+			if (act->identity_or_policy[0] != '\0') {
+				policy =
+				    parse_role_policy(act->identity_or_policy);
+			}
+			shale_monitor_role_set_policy(
+			    server, act->role_name, policy, act->fallback_role);
+			break;
+		}
+		case GACT_DEFINE_GROUP:
+			shale_workspace_group_declare(
+			    server, act->group_name, act->member_roles,
+			    act->member_desktops, act->member_count);
+			break;
+		case GACT_ACTIVATE: {
+			struct shale_workspace_group *group =
+			    shale_workspace_group_find(server, act->group_name);
+			if (group == NULL) {
+				return resp_err("no such group '%s'",
+						act->group_name);
+			}
+			char err[256];
+			if (!shale_workspace_group_activate(server, group, err,
+							    sizeof(err))) {
+				return resp_err("%s", err);
+			}
+			shale_workspace_group_member_for_each(
+			    group, emit_group_member_focus, server);
+			break;
+		}
+		case GACT_RECLAIM: {
+			struct shale_monitor *dest =
+			    ipc_selector_resolve_monitor_ptr(server, &act->sel);
+			if (dest == NULL) {
+				return resp_err("no such monitor");
+			}
+			char err[256];
+			if (!shale_workspace_role_reclaim(server,
+							  act->role_name, dest,
+							  err, sizeof(err))) {
+				return resp_err("%s", err);
+			}
 			break;
 		}
 		}
@@ -1091,6 +1195,12 @@ static struct ipc_response exec_query(struct shale_server *server,
 		}
 		return resp_ok(list_monitors(server, scope_m, scope_d));
 	}
+	if (cmd->roles) {
+		return resp_ok(ipc_json_roles(server));
+	}
+	if (cmd->groups) {
+		return resp_ok(ipc_json_groups(server));
+	}
 	if (cmd->history) {
 		return resp_ok(ipc_json_history(server));
 	}
@@ -1280,7 +1390,13 @@ static struct ipc_response exec_config(struct shale_server *server,
 				       const struct ipc_config_command *cmd) {
 	struct shale_monitor *scope_m = NULL;
 	struct shale_desktop *scope_d = NULL;
-	if (cmd->has_scope) {
+	if (cmd->has_scope && cmd->scope_is_role) {
+		if (shale_monitor_role_find_by_name(
+			server, cmd->scope_role_name) == NULL) {
+			return resp_err("no such role '%s'",
+					cmd->scope_role_name);
+		}
+	} else if (cmd->has_scope) {
 		if (cmd->scope_is_monitor) {
 			scope_m = ipc_selector_resolve_monitor_ptr(server,
 								   &cmd->scope);
@@ -1296,6 +1412,15 @@ static struct ipc_response exec_config(struct shale_server *server,
 		}
 	}
 	if (cmd->has_value) {
+		if (cmd->has_scope && cmd->scope_is_role) {
+			if (strcmp(cmd->key, "xwayland.enabled") == 0) {
+				return resp_err(
+				    "xwayland.enabled cannot be scoped");
+			}
+			shale_config_set_for_role(server, cmd->scope_role_name,
+						  cmd->key, cmd->value);
+			return resp_ok(NULL);
+		}
 		if (cmd->has_scope) {
 			if (strcmp(cmd->key, "xwayland.enabled") == 0) {
 				return resp_err(
@@ -1326,6 +1451,14 @@ static struct ipc_response exec_config(struct shale_server *server,
 		shale_tree_relayout(server);
 		shale_effects_apply_all(server);
 		return resp_ok(NULL);
+	}
+	if (cmd->has_scope && cmd->scope_is_role) {
+		const char *v = shale_config_get_for_role(
+		    server, cmd->scope_role_name, cmd->key);
+		if (v == NULL) {
+			return resp_err("unknown config key '%s'", cmd->key);
+		}
+		return resp_ok(strdup(v));
 	}
 	if (cmd->has_scope) {
 		const char *v;
@@ -1529,6 +1662,8 @@ struct ipc_response ipc_exec(struct shale_server *server,
 		return exec_desktop(server, &cmd->u.desktop);
 	case SUBJ_MONITOR:
 		return exec_monitor(server, &cmd->u.monitor);
+	case SUBJ_GROUP:
+		return exec_group(server, &cmd->u.group);
 	case SUBJ_QUERY:
 		return exec_query(server, &cmd->u.query);
 	case SUBJ_RULE:

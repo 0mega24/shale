@@ -443,6 +443,160 @@ char *ipc_json_windows(struct shale_server *server,
 	return sb.data;
 }
 
+static const char *role_policy_name(enum shale_monitor_role_policy p) {
+	switch (p) {
+	case ROLE_POLICY_PARK:
+		return "park";
+	case ROLE_POLICY_COLLAPSE:
+		return "collapse";
+	case ROLE_POLICY_MOVE_TO_FALLBACK:
+		return "move_to_fallback";
+	}
+	return "park";
+}
+
+static const char *role_status_for(struct shale_server *server,
+				   const char *role_name, bool collapsed,
+				   uint32_t *live_monitor_id) {
+	*live_monitor_id = 0;
+	for (struct shale_monitor *m = server->mon_head; m != NULL;
+	     m = m->next) {
+		if (strcmp(m->role, role_name) != 0) {
+			continue;
+		}
+		if (m->output != NULL) {
+			*live_monitor_id = m->id;
+			return "live";
+		}
+		return "parked";
+	}
+	if (collapsed) {
+		return "collapsed";
+	}
+	return "missing";
+}
+
+struct roles_ctx {
+	struct strbuf *sb;
+	struct shale_server *server;
+	bool first;
+};
+
+static void append_role(struct shale_monitor_role *role, void *data) {
+	struct roles_ctx *ctx = data;
+	if (!ctx->first) {
+		sb_append(ctx->sb, ",");
+	}
+	ctx->first = false;
+
+	const char *name = shale_monitor_role_get_name(role);
+	uint32_t live_monitor_id = 0;
+	const char *status = role_status_for(
+	    ctx->server, name, shale_monitor_role_is_collapsed(role),
+	    &live_monitor_id);
+
+	sb_append(ctx->sb, "{\"version\":2,\"type\":\"role\",\"name\":");
+	json_escape_append(ctx->sb, name);
+	sb_append(ctx->sb, ",\"identity\":");
+	json_escape_append(ctx->sb, shale_monitor_role_get_identity(role));
+	sb_append(ctx->sb, ",\"status\":");
+	json_escape_append(ctx->sb, status);
+	sb_append(ctx->sb, ",\"policy\":");
+	json_escape_append(
+	    ctx->sb, role_policy_name(shale_monitor_role_get_policy(role)));
+	sb_append(ctx->sb, ",\"fallback_role\":");
+	json_escape_append(ctx->sb, shale_monitor_role_get_fallback_role(role));
+	if (strcmp(status, "live") == 0) {
+		sb_appendf(ctx->sb, ",\"live_monitor_id\":\"0x%x\"",
+			   live_monitor_id);
+	} else {
+		sb_append(ctx->sb, ",\"live_monitor_id\":\"\"");
+	}
+	if (strcmp(status, "collapsed") == 0) {
+		sb_appendf(
+		    ctx->sb, ",\"collapsed_onto_monitor_id\":\"0x%x\"",
+		    shale_monitor_role_get_collapsed_onto_monitor_id(role));
+	} else {
+		sb_append(ctx->sb, ",\"collapsed_onto_monitor_id\":\"\"");
+	}
+	sb_append(ctx->sb, "}");
+}
+
+char *ipc_json_roles(struct shale_server *server) {
+	struct strbuf sb;
+	sb_init(&sb);
+	sb_append(&sb, "[");
+	struct roles_ctx ctx = {&sb, server, true};
+	shale_monitor_role_for_each(server, append_role, &ctx);
+	sb_append(&sb, "]");
+	return sb.data;
+}
+
+struct group_member_ctx {
+	struct strbuf *sb;
+	struct shale_server *server;
+	bool first;
+};
+
+static void append_group_member(const char *role_name, const char *desktop_name,
+				void *data) {
+	struct group_member_ctx *ctx = data;
+	if (!ctx->first) {
+		sb_append(ctx->sb, ",");
+	}
+	ctx->first = false;
+
+	sb_append(ctx->sb, "{\"role\":");
+	json_escape_append(ctx->sb, role_name);
+	sb_append(ctx->sb, ",\"desktop\":");
+	json_escape_append(ctx->sb, desktop_name);
+	sb_append(ctx->sb, ",\"status\":");
+
+	struct shale_monitor_role *role =
+	    shale_monitor_role_find_by_name(ctx->server, role_name);
+	const char *status = "missing";
+	if (role != NULL) {
+		uint32_t live_monitor_id = 0;
+		status = role_status_for(ctx->server, role_name,
+					 shale_monitor_role_is_collapsed(role),
+					 &live_monitor_id);
+	}
+	json_escape_append(ctx->sb, status);
+	sb_append(ctx->sb, "}");
+}
+
+struct groups_ctx {
+	struct strbuf *sb;
+	struct shale_server *server;
+	bool first;
+};
+
+static void append_group(struct shale_workspace_group *group, void *data) {
+	struct groups_ctx *ctx = data;
+	if (!ctx->first) {
+		sb_append(ctx->sb, ",");
+	}
+	ctx->first = false;
+
+	sb_append(ctx->sb, "{\"version\":2,\"type\":\"group\",\"name\":");
+	json_escape_append(ctx->sb, shale_workspace_group_get_name(group));
+	sb_append(ctx->sb, ",\"members\":[");
+	struct group_member_ctx mctx = {ctx->sb, ctx->server, true};
+	shale_workspace_group_member_for_each(group, append_group_member,
+					      &mctx);
+	sb_append(ctx->sb, "]}");
+}
+
+char *ipc_json_groups(struct shale_server *server) {
+	struct strbuf sb;
+	sb_init(&sb);
+	sb_append(&sb, "[");
+	struct groups_ctx ctx = {&sb, server, true};
+	shale_workspace_group_for_each(server, append_group, &ctx);
+	sb_append(&sb, "]");
+	return sb.data;
+}
+
 char *ipc_json_event(const struct shale_event *e) {
 	struct strbuf sb;
 	sb_init(&sb);
@@ -564,6 +718,14 @@ char *ipc_json_event(const struct shale_event *e) {
 		break;
 	case EVENT_IDLE_STATE:
 		sb_append(&sb, ",\"state\":");
+		json_escape_append(&sb, e->str_val);
+		break;
+	case EVENT_ROLE_PARK:
+	case EVENT_ROLE_COLLAPSE:
+	case EVENT_ROLE_MOVE_TO_FALLBACK:
+	case EVENT_ROLE_RESTORE:
+		sb_appendf(&sb,
+			   ",\"monitor\":\"0x%x\",\"role\":", e->monitor_id);
 		json_escape_append(&sb, e->str_val);
 		break;
 	default:

@@ -36,7 +36,10 @@ static bool is_event_type_word(const char *w) {
 	       strcmp(w, "node_state") == 0 || strcmp(w, "node_flag") == 0 ||
 	       strcmp(w, "pointer_action") == 0 || strcmp(w, "report") == 0 ||
 	       strcmp(w, "config_reload_error") == 0 ||
-	       strcmp(w, "idle_state") == 0;
+	       strcmp(w, "idle_state") == 0 || strcmp(w, "role_park") == 0 ||
+	       strcmp(w, "role_collapse") == 0 ||
+	       strcmp(w, "role_move_to_fallback") == 0 ||
+	       strcmp(w, "role_restore") == 0;
 }
 
 static bool parse_selector(const char *tok, struct ipc_selector *sel, char *err,
@@ -762,6 +765,199 @@ static bool parse_monitor(int argc, char **argv,
 	return true;
 }
 
+static bool parse_group(int argc, char **argv, struct ipc_group_command *out,
+			char *err, size_t errlen) {
+	memset(out, 0, sizeof(*out));
+	int i = 0;
+
+	while (i < argc) {
+		const char *a = argv[i];
+		if (flag_is(a, "-r", "--role")) {
+			i++;
+			if (i + 1 >= argc) {
+				snprintf(err, errlen,
+					 "-r requires NAME IDENTITY");
+				return false;
+			}
+			if (out->action_count >= 8) {
+				snprintf(err, errlen, "too many group actions");
+				return false;
+			}
+			struct ipc_group_action *act =
+			    &out->actions[out->action_count];
+			memset(act, 0, sizeof(*act));
+			act->kind = GACT_DEFINE_ROLE;
+			snprintf(act->role_name, sizeof(act->role_name), "%s",
+				 argv[i]);
+			snprintf(act->identity_or_policy,
+				 sizeof(act->identity_or_policy), "%s",
+				 argv[i + 1]);
+			out->action_count++;
+			i += 2;
+		} else if (strcmp(a, "--policy") == 0) {
+			i++;
+			if (i + 1 >= argc) {
+				snprintf(err, errlen,
+					 "--policy requires NAME POLICY");
+				return false;
+			}
+			const char *policy = argv[i + 1];
+			if (strcmp(policy, "park") != 0 &&
+			    strcmp(policy, "collapse") != 0 &&
+			    strcmp(policy, "move_to_fallback") != 0) {
+				snprintf(err, errlen, "invalid policy '%s'",
+					 policy);
+				return false;
+			}
+			if (out->action_count >= 8) {
+				snprintf(err, errlen, "too many group actions");
+				return false;
+			}
+			struct ipc_group_action *act =
+			    &out->actions[out->action_count];
+			memset(act, 0, sizeof(*act));
+			act->kind = GACT_ROLE_POLICY;
+			snprintf(act->role_name, sizeof(act->role_name), "%s",
+				 argv[i]);
+			snprintf(act->identity_or_policy,
+				 sizeof(act->identity_or_policy), "%s", policy);
+			out->action_count++;
+			i += 2;
+		} else if (strcmp(a, "--fallback") == 0) {
+			i++;
+			if (i + 1 >= argc) {
+				snprintf(err, errlen,
+					 "--fallback requires NAME ROLE");
+				return false;
+			}
+			const char *name = argv[i];
+			const char *role = argv[i + 1];
+			struct ipc_group_action *prev = NULL;
+			if (out->action_count > 0) {
+				prev = &out->actions[out->action_count - 1];
+			}
+			if (prev != NULL && prev->kind == GACT_ROLE_POLICY &&
+			    strcmp(prev->role_name, name) == 0) {
+				snprintf(prev->fallback_role,
+					 sizeof(prev->fallback_role), "%s",
+					 role);
+			} else {
+				if (out->action_count >= 8) {
+					snprintf(err, errlen,
+						 "too many group actions");
+					return false;
+				}
+				struct ipc_group_action *act =
+				    &out->actions[out->action_count];
+				memset(act, 0, sizeof(*act));
+				act->kind = GACT_ROLE_POLICY;
+				snprintf(act->role_name, sizeof(act->role_name),
+					 "%s", name);
+				snprintf(act->fallback_role,
+					 sizeof(act->fallback_role), "%s",
+					 role);
+				out->action_count++;
+			}
+			i += 2;
+		} else if (flag_is(a, "-g", "--group")) {
+			i++;
+			if (i >= argc) {
+				snprintf(err, errlen,
+					 "-g requires NAME MEMBER...");
+				return false;
+			}
+			if (out->action_count >= 8) {
+				snprintf(err, errlen, "too many group actions");
+				return false;
+			}
+			struct ipc_group_action *act =
+			    &out->actions[out->action_count];
+			memset(act, 0, sizeof(*act));
+			act->kind = GACT_DEFINE_GROUP;
+			snprintf(act->group_name, sizeof(act->group_name), "%s",
+				 argv[i]);
+			i++;
+			while (i < argc && argv[i][0] != '-' &&
+			       act->member_count < IPC_MAX_NAMES) {
+				char *sep = strchr(argv[i], ':');
+				if (sep == NULL) {
+					snprintf(err, errlen,
+						 "invalid group member '%s', "
+						 "expected role:desktop",
+						 argv[i]);
+					return false;
+				}
+				size_t rolelen = (size_t)(sep - argv[i]);
+				if (rolelen >= sizeof(act->member_roles[0])) {
+					rolelen =
+					    sizeof(act->member_roles[0]) - 1;
+				}
+				memcpy(act->member_roles[act->member_count],
+				       argv[i], rolelen);
+				act->member_roles[act->member_count][rolelen] =
+				    '\0';
+				snprintf(
+				    act->member_desktops[act->member_count],
+				    sizeof(act->member_desktops[0]), "%s",
+				    sep + 1);
+				act->member_count++;
+				i++;
+			}
+			if (act->member_count == 0) {
+				snprintf(err, errlen,
+					 "-g requires at least one member");
+				return false;
+			}
+			out->action_count++;
+		} else if (flag_is(a, "-a", "--activate")) {
+			i++;
+			if (i >= argc) {
+				snprintf(err, errlen,
+					 "-a requires a group NAME");
+				return false;
+			}
+			if (out->action_count >= 8) {
+				snprintf(err, errlen, "too many group actions");
+				return false;
+			}
+			struct ipc_group_action *act =
+			    &out->actions[out->action_count];
+			memset(act, 0, sizeof(*act));
+			act->kind = GACT_ACTIVATE;
+			snprintf(act->group_name, sizeof(act->group_name), "%s",
+				 argv[i]);
+			out->action_count++;
+			i++;
+		} else if (flag_is(a, "-m", "--move")) {
+			i++;
+			if (i + 1 >= argc) {
+				snprintf(err, errlen,
+					 "-m requires ROLE MONITOR_SEL");
+				return false;
+			}
+			if (out->action_count >= 8) {
+				snprintf(err, errlen, "too many group actions");
+				return false;
+			}
+			struct ipc_group_action *act =
+			    &out->actions[out->action_count];
+			memset(act, 0, sizeof(*act));
+			act->kind = GACT_RECLAIM;
+			snprintf(act->role_name, sizeof(act->role_name), "%s",
+				 argv[i]);
+			if (!parse_selector(argv[i + 1], &act->sel, err,
+					    errlen))
+				return false;
+			out->action_count++;
+			i += 2;
+		} else {
+			snprintf(err, errlen, "unknown group flag '%s'", a);
+			return false;
+		}
+	}
+	return true;
+}
+
 static bool parse_query(int argc, char **argv, struct ipc_query_command *out,
 			char *err, size_t errlen) {
 	memset(out, 0, sizeof(*out));
@@ -787,6 +983,10 @@ static bool parse_query(int argc, char **argv, struct ipc_query_command *out,
 			out->effects = true;
 		} else if (strcmp(a, "--perf") == 0) {
 			out->perf = true;
+		} else if (flag_is(a, "-R", "--roles")) {
+			out->roles = true;
+		} else if (flag_is(a, "-G", "--groups")) {
+			out->groups = true;
 		} else if (strcmp(a, "--json") == 0) {
 			out->json = true;
 		} else if (strcmp(a, "-m") == 0) {
@@ -826,10 +1026,10 @@ static bool parse_query(int argc, char **argv, struct ipc_query_command *out,
 	}
 	if (!out->nodes && !out->desktops && !out->monitors && !out->tree &&
 	    !out->history && !out->stack && !out->windows && !out->effects &&
-	    !out->perf) {
+	    !out->perf && !out->roles && !out->groups) {
 		snprintf(err, errlen,
 			 "query requires at least one of "
-			 "-N/-D/-M/-T/-H/-S/--windows/--effects/--perf");
+			 "-N/-D/-M/-T/-H/-S/-R/-G/--windows/--effects/--perf");
 		return false;
 	}
 	return true;
@@ -885,8 +1085,19 @@ static bool parse_config(int argc, char **argv, struct ipc_config_command *out,
 			 char *err, size_t errlen) {
 	memset(out, 0, sizeof(*out));
 	int i = 0;
-	if (i < argc &&
-	    (strcmp(argv[i], "-m") == 0 || strcmp(argv[i], "-d") == 0)) {
+	if (i < argc && strcmp(argv[i], "-r") == 0) {
+		i++;
+		if (i >= argc) {
+			snprintf(err, errlen, "-r requires a ROLE name");
+			return false;
+		}
+		out->has_scope = true;
+		out->scope_is_role = true;
+		snprintf(out->scope_role_name, sizeof(out->scope_role_name),
+			 "%s", argv[i]);
+		i++;
+	} else if (i < argc &&
+		   (strcmp(argv[i], "-m") == 0 || strcmp(argv[i], "-d") == 0)) {
 		out->scope_is_monitor = strcmp(argv[i], "-m") == 0;
 		i++;
 		if (i >= argc) {
@@ -1130,6 +1341,11 @@ bool ipc_parse(int argc, char **argv, struct ipc_command *out, char *errbuf,
 		out->subject = SUBJ_MONITOR;
 		return parse_monitor(rargc, rargv, &out->u.monitor, errbuf,
 				     errbuf_len);
+	}
+	if (strcmp(subj, "group") == 0) {
+		out->subject = SUBJ_GROUP;
+		return parse_group(rargc, rargv, &out->u.group, errbuf,
+				   errbuf_len);
 	}
 	if (strcmp(subj, "query") == 0) {
 		out->subject = SUBJ_QUERY;

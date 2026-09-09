@@ -4,6 +4,7 @@
 #include <string.h>
 #include <wlr/types/wlr_compositor.h>
 #include <wlr/types/wlr_layer_shell_v1.h>
+#include <scenefx/types/fx/clipped_region.h>
 #include <scenefx/types/wlr_scene.h>
 #include <wlr/types/wlr_seat.h>
 
@@ -40,6 +41,28 @@ static const char *layer_resolve_profile(struct shale_layer_surface *surface) {
 	return "default";
 }
 
+static struct wlr_box layer_current_box(struct shale_layer_surface *surface) {
+	struct wlr_surface *wl_surface = surface->layer_surface->surface;
+	int width = 1;
+	if (wl_surface != NULL && wl_surface->current.width > 0) {
+		width = wl_surface->current.width;
+	} else if (surface->layer_surface->current.actual_width > 0) {
+		width = (int)surface->layer_surface->current.actual_width;
+	}
+	int height = 1;
+	if (wl_surface != NULL && wl_surface->current.height > 0) {
+		height = wl_surface->current.height;
+	} else if (surface->layer_surface->current.actual_height > 0) {
+		height = (int)surface->layer_surface->current.actual_height;
+	}
+	return (struct wlr_box){
+	    .x = surface->scene_layer_surface->tree->node.x,
+	    .y = surface->scene_layer_surface->tree->node.y,
+	    .width = width,
+	    .height = height,
+	};
+}
+
 static void
 layer_surface_start_open_animation(struct shale_layer_surface *surface) {
 	const char *profile = layer_resolve_profile(surface);
@@ -47,18 +70,26 @@ layer_surface_start_open_animation(struct shale_layer_surface *surface) {
 	    shale_anim_profile_resolve_kind(surface->server, profile,
 					    SHALE_ANIM_KIND_OPEN);
 	if (spec->duration_ms == 0 ||
-	    !(spec->tracks & SHALE_ANIM_TRACK_OPACITY)) {
+	    !(spec->tracks & (SHALE_ANIM_TRACK_OPACITY | SHALE_ANIM_TRACK_SCALE))) {
 		return;
 	}
+	uint32_t tracks = spec->tracks &
+			  (SHALE_ANIM_TRACK_OPACITY | SHALE_ANIM_TRACK_SCALE);
 	surface->anim = (struct shale_animation_state){
 	    .active = true,
-	    .tracks = SHALE_ANIM_TRACK_OPACITY,
+	    .tracks = tracks,
 	    .start_ms = shale_now_msec(),
 	    .duration_ms = spec->duration_ms,
 	    .curve = spec->curve,
 	    .opacity_from = 0.0,
 	    .opacity_to = 1.0,
 	};
+	if (tracks & SHALE_ANIM_TRACK_SCALE) {
+		struct wlr_box target = layer_current_box(surface);
+		surface->anim.box_from =
+		    shale_anim_scaled_offset_box(target, spec);
+		surface->anim.box_to = target;
+	}
 	shale_animation_kick(surface->server);
 }
 
@@ -98,10 +129,49 @@ static bool layer_effective_blur(struct shale_layer_surface *surface) {
 	return blur;
 }
 
+static bool layer_effective_blur_xray(struct shale_layer_surface *surface) {
+	bool xray = false;
+	if (layer_rule_bool(surface, "blur_xray", &xray)) {
+		return xray;
+	}
+	return shale_config_get_bool(surface->server, "blur.xray", false);
+}
+
+static bool
+layer_effective_blur_ignore_transparent(struct shale_layer_surface *surface) {
+	bool ignore = false;
+	if (layer_rule_bool(surface, "blur_ignore_transparent", &ignore)) {
+		return ignore;
+	}
+	return shale_config_get_bool(surface->server, "blur.ignore_transparent",
+				     false);
+}
+
+struct layer_buffer_find_ctx {
+	struct wlr_surface *surface;
+	struct wlr_scene_buffer *found;
+};
+
+static void find_layer_surface_buffer(struct wlr_scene_buffer *buffer, int sx,
+				      int sy, void *data) {
+	(void)sx;
+	(void)sy;
+	struct layer_buffer_find_ctx *ctx = data;
+	struct wlr_scene_surface *scene_surface =
+	    wlr_scene_surface_try_from_buffer(buffer);
+	if (scene_surface != NULL && scene_surface->surface == ctx->surface) {
+		ctx->found = buffer;
+	}
+}
+
 /* Same scenefx primitive/strength convention as shale_blur_update() in
  * surface.c, minus the toplevel-only concerns (border width, corner
- * radius, per-buffer transparency mask): a layer surface is one opaque
- * panel rect, not a stack of resizable/roundable client buffers. */
+ * radius): a layer surface is one opaque panel rect, not a stack of
+ * resizable/roundable client buffers -- but it can still have transparent
+ * pixels within that one rect (e.g. a launcher whose theme visually splits
+ * it into sections with a gap between them), so it gets the same
+ * transparency-mask wiring shale_blur_update() gives toplevels, just
+ * without the rest. */
 static void layer_blur_update(struct shale_layer_surface *surface) {
 	if (surface->scene_layer_surface == NULL ||
 	    surface->scene_layer_surface->tree == NULL) {
@@ -143,14 +213,27 @@ static void layer_blur_update(struct shale_layer_surface *surface) {
 		strength = 1.0f;
 	}
 	wlr_scene_blur_set_size(surface->blur, width, height);
-	wlr_scene_blur_set_corner_radius(surface->blur, 0);
+	wlr_scene_blur_set_corner_radii(surface->blur, corner_radii_none());
 	wlr_scene_blur_set_strength(surface->blur, strength);
 	/* A bar sits over live-changing content (windows, other panels
-	 * moving underneath); it must live-render like floating/scratchpad
-	 * toplevel blur does, not sample a cached bottom layer. */
-	wlr_scene_blur_set_should_only_blur_bottom_layer(surface->blur, false);
+	 * moving underneath); by default it must live-render like
+	 * floating/scratchpad toplevel blur does, not sample a cached bottom
+	 * layer -- blur_xray opts a namespace out of that when the user knows
+	 * nothing will ever occlude it. */
+	wlr_scene_blur_set_should_only_blur_bottom_layer(
+	    surface->blur, layer_effective_blur_xray(surface));
 	wlr_scene_node_set_position(&surface->blur->node, 0, 0);
 	wlr_scene_node_set_enabled(&surface->blur->node, true);
+	if (wl_surface != NULL && layer_effective_blur_ignore_transparent(surface)) {
+		struct layer_buffer_find_ctx find_ctx = {.surface = wl_surface};
+		wlr_scene_node_for_each_buffer(
+		    &surface->scene_layer_surface->tree->node,
+		    find_layer_surface_buffer, &find_ctx);
+		if (find_ctx.found != NULL) {
+			wlr_scene_blur_set_transparency_mask_source(
+			    surface->blur, find_ctx.found);
+		}
+	}
 }
 
 static bool layer_shell_ready(struct shale_server *server) {

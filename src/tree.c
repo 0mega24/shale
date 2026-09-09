@@ -1099,6 +1099,15 @@ config_desktop_for_node(struct shale_server *server, struct shale_node *n) {
 
 static bool node_in_borderless_monocle(struct shale_server *server,
 				       struct shale_node *n) {
+	/* A floating node is never "in" monocle mode, regardless of which
+	 * desktop it used to belong to or which one is currently focused --
+	 * without this, a node with no owning desktop yet (e.g. freshly
+	 * detached to float) falls back to config_desktop_for_node()'s
+	 * focused-desktop guess, wrongly inheriting borderless_monocle from
+	 * whatever desktop happens to be focused. */
+	if (n->state == NODE_FLOATING) {
+		return false;
+	}
 	struct shale_desktop *d = config_desktop_for_node(server, n);
 	return d != NULL && d->layout == DESKTOP_MONOCLE &&
 	       shale_config_get_bool_for_desktop(server, d,
@@ -1389,6 +1398,45 @@ bool shale_node_effective_blur(struct shale_server *server,
 	return !shale_node_blur_excluded(server, n);
 }
 
+bool shale_node_effective_blur_xray(struct shale_server *server,
+				    struct shale_node *n) {
+	if (server == NULL || n == NULL) {
+		return false;
+	}
+	if (n->blur_xray_override) {
+		return n->blur_xray;
+	}
+	struct shale_desktop *d = config_desktop_for_node(server, n);
+	return shale_config_get_bool_for_desktop(server, d, "blur.xray", false);
+}
+
+bool shale_node_effective_blur_ignore_transparent(struct shale_server *server,
+						  struct shale_node *n) {
+	if (server == NULL || n == NULL) {
+		return false;
+	}
+	if (n->blur_ignore_transparent_override) {
+		return n->blur_ignore_transparent;
+	}
+	struct shale_desktop *d = config_desktop_for_node(server, n);
+	return shale_config_get_bool_for_desktop(server, d,
+						 "blur.ignore_transparent",
+						 false);
+}
+
+double shale_node_effective_dim_inactive(struct shale_server *server,
+					 struct shale_node *n) {
+	if (server == NULL || n == NULL) {
+		return 0.0;
+	}
+	if (n->dim_inactive_override) {
+		return clamp_opacity(n->dim_inactive);
+	}
+	struct shale_desktop *d = config_desktop_for_node(server, n);
+	return clamp_opacity(shale_config_get_double_for_desktop(
+	    server, d, "dim_inactive.default", 0.0));
+}
+
 static struct shale_desktop *
 config_desktop_for_toplevel(struct shale_toplevel *toplevel) {
 	if (toplevel == NULL) {
@@ -1450,6 +1498,55 @@ bool shale_toplevel_effective_blur(struct shale_toplevel *toplevel) {
 	return shale_config_get_bool_for_desktop(toplevel->server, d,
 						 "blur.enabled", false) &&
 	       toplevel->blur_override;
+}
+
+bool shale_toplevel_effective_blur_xray(struct shale_toplevel *toplevel) {
+	if (toplevel == NULL) {
+		return false;
+	}
+	if (toplevel->node != NULL) {
+		return shale_node_effective_blur_xray(toplevel->server,
+						      toplevel->node);
+	}
+	if (toplevel->blur_xray_override) {
+		return toplevel->blur_xray;
+	}
+	struct shale_desktop *d = config_desktop_for_toplevel(toplevel);
+	return shale_config_get_bool_for_desktop(toplevel->server, d,
+						 "blur.xray", false);
+}
+
+bool shale_toplevel_effective_blur_ignore_transparent(
+    struct shale_toplevel *toplevel) {
+	if (toplevel == NULL) {
+		return false;
+	}
+	if (toplevel->node != NULL) {
+		return shale_node_effective_blur_ignore_transparent(
+		    toplevel->server, toplevel->node);
+	}
+	if (toplevel->blur_ignore_transparent_override) {
+		return toplevel->blur_ignore_transparent;
+	}
+	struct shale_desktop *d = config_desktop_for_toplevel(toplevel);
+	return shale_config_get_bool_for_desktop(
+	    toplevel->server, d, "blur.ignore_transparent", false);
+}
+
+double shale_toplevel_effective_dim_inactive(struct shale_toplevel *toplevel) {
+	if (toplevel == NULL) {
+		return 0.0;
+	}
+	if (toplevel->node != NULL) {
+		return shale_node_effective_dim_inactive(toplevel->server,
+							 toplevel->node);
+	}
+	if (toplevel->dim_inactive_override) {
+		return clamp_opacity(toplevel->dim_inactive);
+	}
+	struct shale_desktop *d = config_desktop_for_toplevel(toplevel);
+	return clamp_opacity(shale_config_get_double_for_desktop(
+	    toplevel->server, d, "dim_inactive.default", 0.0));
 }
 
 static int clamp_duration(int duration) { return positive_or_zero(duration); }
@@ -2156,6 +2253,29 @@ void shale_border_update_box(struct shale_toplevel *toplevel, struct wlr_box r,
 			wlr_scene_node_lower_to_bottom(
 			    &toplevel->border_corner[i]->node);
 		}
+	}
+	if (toplevel->dim_overlay == NULL) {
+		float transparent[4] = {0.0f, 0.0f, 0.0f, 0.0f};
+		toplevel->dim_overlay = wlr_scene_rect_create(
+		    toplevel->scene_tree, 0, 0, transparent);
+		toplevel->dim_overlay->node.data = toplevel;
+	}
+	{
+		const char *dim_color_key = "dim_inactive.unfocused_color";
+		if (urgent) {
+			dim_color_key = "dim_inactive.urgent_color";
+		}
+		float dim_color[4];
+		shale_config_get_color_for_desktop(server, d, dim_color_key,
+						   dim_color);
+		double dim_alpha =
+		    focused ? 0.0 : shale_toplevel_effective_dim_inactive(toplevel);
+		dim_color[3] = (float)(dim_color[3] * dim_alpha);
+		wlr_scene_rect_set_color(toplevel->dim_overlay, dim_color);
+		wlr_scene_rect_set_size(toplevel->dim_overlay, r.width, r.height);
+		wlr_scene_node_set_position(&toplevel->dim_overlay->node, -bw,
+					    -bw);
+		wlr_scene_node_raise_to_top(&toplevel->dim_overlay->node);
 	}
 
 	for (int i = 0; i < 4; i++) {

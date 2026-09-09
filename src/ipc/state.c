@@ -527,9 +527,9 @@ bool shale_wm_load_state(struct shale_server *server, const char *path,
 				}
 			}
 			char reset_err[256];
-			shale_monitor_reset_desktops(server, m, names,
-						     name_count, reset_err,
-						     sizeof(reset_err));
+			shale_monitor_reset_desktops(
+			    server, m, (const char (*)[64])names, name_count,
+			    reset_err, sizeof(reset_err));
 		}
 	}
 

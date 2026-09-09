@@ -69,6 +69,29 @@ if wayland_client.found()
     dependencies: [wayland_client],
   )
 
+  # Vendored copy of subprojects/wlroots/protocol/wlr-screencopy-unstable-v1.xml
+  # (meson's sandbox forbids reaching into a nested subproject's files
+  # directly from the parent project).
+  wlr_screencopy_xml = 'protocol/wlr-screencopy-unstable-v1.xml'
+  screencopy_client_h = custom_target(
+    'wlr-screencopy-unstable-v1-client-protocol.h',
+    input: wlr_screencopy_xml,
+    output: 'wlr-screencopy-unstable-v1-client-protocol.h',
+    command: [wayland_scanner, 'client-header', '@INPUT@', '@OUTPUT@'],
+  )
+  screencopy_client_c = custom_target(
+    'wlr-screencopy-unstable-v1-protocol-client.c',
+    input: wlr_screencopy_xml,
+    output: 'wlr-screencopy-unstable-v1-protocol-client.c',
+    command: [wayland_scanner, 'private-code', '@INPUT@', '@OUTPUT@'],
+  )
+  screencopy_client_exe = executable(
+    'screencopy_client',
+    files('screencopy_client.c') + [screencopy_client_h, screencopy_client_c],
+    dependencies: [wayland_client],
+    link_args: ['-lm'],
+  )
+
   contract_test = find_program('contract_test.sh')
   contract_multimonitor_test = find_program('contract_multimonitor.sh')
   contract_three_monitor_test = find_program('contract_three_monitor.sh')
@@ -125,6 +148,19 @@ if wayland_client.found()
       'SHALE_BIN': shale_exe.full_path(),
       'SHALEC_BIN': shalec_exe.full_path(),
       'HEADLESS_CLIENT_BIN': headless_client_exe.full_path(),
+    },
+    timeout: 60,
+    suite: 'contract',
+  )
+
+  screencopy_smoke_test = find_program('screencopy_smoke.sh')
+  test(
+    'screencopy_smoke',
+    screencopy_smoke_test,
+    env: {
+      'SHALE_BIN': shale_exe.full_path(),
+      'SHALEC_BIN': shalec_exe.full_path(),
+      'SCREENCOPY_CLIENT_BIN': screencopy_client_exe.full_path(),
     },
     timeout: 60,
     suite: 'contract',

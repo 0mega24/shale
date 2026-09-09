@@ -166,8 +166,11 @@ src/
 │                        # session/seat/backend startup (no separate server.c)
 ├── output.c             # monitor lifecycle, fx_scene output binding
 ├── output_management.c  # wlr-output-management protocol
-├── input.c               # keyboard/pointer/touch wiring
+├── input.c               # keyboard/pointer/touch/tablet device registration
+│                          # (dispatch only)
 ├── seat.c                # focus, cursor, pointer_modifier drag move/resize
+├── touch.c                # multi-touch wl_touch wiring (touch_id -> surface)
+├── tablet.c                # tablet-v2 stylus wiring (pressure/tilt/proximity)
 ├── keybind.c              # bind table, chord state
 ├── tree.c                 # BSP nodes, splits, ratios, ops, receptacles, void,
 │                          # monocle, and scene-sync relayout (no tree_scene.c)
@@ -185,6 +188,8 @@ src/
 │                                   # autostart()/idle(), pending-staging reload
 ├── monitor_profile.c                # Stage 4b: identity-keyed pending monitor
 │                                     # profile store (monitor()/config_for())
+├── workspace_group.c                # Stage 4d: hybrid workspace group / dynamic
+│                                     # monitor policy store (role()/group())
 ├── idle.c                            # Stage 4c: idle{} timeout/action chain
 ├── animation.c                     # tween/animation state machine
 ├── animation_profile.c              # runtime named animation profile store
@@ -249,7 +254,7 @@ both funneling through the same `shale_bindings_add()`/`_add_lua()` pair.
   script error (or `error()` call) is a normal Lua error return, never a
   C-level panic into the compositor.
 
-### Lua API additions (Phase 4 Stage 4b/4c)
+### Lua API additions (Phase 4 Stage 4b/4c/4d)
 
 - `profile(name, opts)`: `animation_profile.c` now keeps a runtime,
   name-keyed store (`server->anim_profiles`) seeded from the six compiled-in
@@ -294,6 +299,16 @@ both funneling through the same `shale_bindings_add()`/`_add_lua()` pair.
   path shared by the `-s` startup command, scratchpad, `autostart{}`, and
   `idle{}`'s non-`"dim"` actions, replacing three near-identical inline
   copies.
+- `role(name, opts)` / `group(name, members)`: `workspace_group.c` holds two
+  identity/name-keyed stores — monitor roles (identity → name, missing-monitor
+  policy, optional fallback role) and workspace groups (name → per-role desktop
+  mapping) — both Lua-owned, wholesale cleared and rebuilt on every apply
+  alongside `monitor_profile.c`'s store. `shale_monitor_unbind_output()`
+  branches to park/collapse/move_to_fallback handling for any role-bound
+  monitor before falling through to the original Phase 5 disconnect path;
+  `server_new_output()` restores a collapsed role's desktops by identity on
+  reconnect. A new `group` IPC subject (`docs/ipc.md` §13) provides full
+  parity with the Lua API.
 
 There is no per-file KEEP/REWRITE/DROP table to point to beyond
 `docs/audit.md`, which predates several of these modules

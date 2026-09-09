@@ -12,21 +12,20 @@ enum shale_anim_profile {
 	ANIM_PROFILE_NONE,
 };
 
-#define CURVE_LINEAR ((struct shale_curve){.kind = SHALE_CURVE_LINEAR})
-#define CURVE_EASE_OUT                                                         \
-	((struct shale_curve){.kind = SHALE_CURVE_EASE_OUT_SMOOTHSTEP})
+#define CURVE_LINEAR {.kind = SHALE_CURVE_LINEAR}
+#define CURVE_EASE_OUT {.kind = SHALE_CURVE_EASE_OUT_SMOOTHSTEP}
 #define CURVE_OPEN                                                             \
-	((struct shale_curve){.kind = SHALE_CURVE_CUBIC_BEZIER,                \
-			      .x1 = 0.75,                                      \
-			      .y1 = 1.5,                                       \
-			      .x2 = 0.25,                                      \
-			      .y2 = 1.0})
+	{.kind = SHALE_CURVE_CUBIC_BEZIER,                                     \
+	 .x1 = 0.75,                                                           \
+	 .y1 = 1.5,                                                            \
+	 .x2 = 0.25,                                                           \
+	 .y2 = 1.0}
 #define CURVE_CLOSE                                                            \
-	((struct shale_curve){.kind = SHALE_CURVE_CUBIC_BEZIER,                \
-			      .x1 = 0.5,                                       \
-			      .y1 = 1.25,                                      \
-			      .x2 = 0.75,                                      \
-			      .y2 = 0.9})
+	{.kind = SHALE_CURVE_CUBIC_BEZIER,                                     \
+	 .x1 = 0.5,                                                            \
+	 .y1 = 1.25,                                                           \
+	 .x2 = 0.75,                                                           \
+	 .y2 = 0.9}
 
 static const struct shale_anim_profile_def profiles[] = {
     [ANIM_PROFILE_DEFAULT] =

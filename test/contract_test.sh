@@ -72,6 +72,11 @@ done
 . "$SCRIPT_DIR/contract/client_kill.sh"
 . "$SCRIPT_DIR/contract/unknown.sh"
 
+# Runs after every other subject fragment: declares/activates roles and
+# groups and creates its own desktops, which would otherwise disturb the
+# fixed desktop-ring/window assumptions baked into the fragments above.
+. "$SCRIPT_DIR/contract/group.sh"
+
 # Must run last: wm -R disconnects clients and re-execs the process, so
 # nothing after it can assume prior state (see contract/wm_restart_hard.sh).
 . "$SCRIPT_DIR/contract/wm_restart_hard.sh"

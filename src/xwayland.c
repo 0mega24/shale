@@ -80,6 +80,7 @@ static void xwayland_surface_dissociate(struct wl_listener *listener,
 			toplevel->border[i] = NULL;
 			toplevel->border_corner[i] = NULL;
 		}
+		toplevel->dim_overlay = NULL;
 	}
 }
 
@@ -183,6 +184,7 @@ static void xwayland_surface_destroy(struct wl_listener *listener, void *data) {
 			toplevel->border[i] = NULL;
 			toplevel->border_corner[i] = NULL;
 		}
+		toplevel->dim_overlay = NULL;
 	}
 	for (int i = 0; i < 4; i++) {
 		if (toplevel->border[i] != NULL) {

@@ -7,6 +7,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <sys/mman.h>
+#include <time.h>
 #include <unistd.h>
 #include <wayland-client.h>
 
@@ -187,9 +188,122 @@ static const struct zwlr_screencopy_frame_v1_listener frame_listener = {
     .buffer_done = frame_handle_buffer_done,
 };
 
+/* Captures and copies exactly one frame from target_output, reusing the
+ * connection's globals. Returns 0 on success, matching main()'s original
+ * single-shot exit codes (1 = transport/setup error, 2 = frame failure). */
+static int capture_one_frame(struct wl_display *display) {
+	have_buffer_info = false;
+	frame_ready = false;
+	frame_failed = false;
+
+	struct zwlr_screencopy_frame_v1 *frame =
+	    zwlr_screencopy_manager_v1_capture_output(screencopy_manager, 0,
+						      target_output);
+	zwlr_screencopy_frame_v1_add_listener(frame, &frame_listener, NULL);
+
+	while (!have_buffer_info && !frame_failed) {
+		if (wl_display_dispatch(display) == -1) {
+			fprintf(stderr, "screencopy_client: display dispatch "
+					"failed waiting for buffer info\n");
+			return 1;
+		}
+	}
+	if (frame_failed) {
+		fprintf(stderr,
+			"screencopy_client: frame failed before buffer info\n");
+		zwlr_screencopy_frame_v1_destroy(frame);
+		return 2;
+	}
+
+	size_t size = (size_t)buf_stride * buf_height;
+	int fd = memfd_create("shale-screencopy", 0);
+	if (fd < 0 || ftruncate(fd, (off_t)size) != 0) {
+		fprintf(stderr,
+			"screencopy_client: memfd_create/ftruncate failed\n");
+		zwlr_screencopy_frame_v1_destroy(frame);
+		return 1;
+	}
+	uint8_t *pixels =
+	    mmap(NULL, size, PROT_READ | PROT_WRITE, MAP_SHARED, fd, 0);
+	if (pixels == MAP_FAILED) {
+		fprintf(stderr, "screencopy_client: mmap failed\n");
+		zwlr_screencopy_frame_v1_destroy(frame);
+		return 1;
+	}
+
+	struct wl_shm_pool *pool = wl_shm_create_pool(shm, fd, (int32_t)size);
+	struct wl_buffer *buffer = wl_shm_pool_create_buffer(
+	    pool, 0, (int32_t)buf_width, (int32_t)buf_height,
+	    (int32_t)buf_stride, buf_format);
+	wl_shm_pool_destroy(pool);
+	close(fd);
+
+	zwlr_screencopy_frame_v1_copy(frame, buffer);
+
+	while (!frame_ready && !frame_failed) {
+		if (wl_display_dispatch(display) == -1) {
+			fprintf(stderr, "screencopy_client: display dispatch "
+					"failed waiting for ready\n");
+			munmap(pixels, size);
+			wl_buffer_destroy(buffer);
+			zwlr_screencopy_frame_v1_destroy(frame);
+			return 1;
+		}
+	}
+	if (frame_failed) {
+		fprintf(stderr, "screencopy_client: frame copy failed\n");
+		munmap(pixels, size);
+		wl_buffer_destroy(buffer);
+		zwlr_screencopy_frame_v1_destroy(frame);
+		return 2;
+	}
+
+	double sum = 0, sumsq = 0;
+	uint8_t lo = 255, hi = 0;
+	size_t n = (size_t)buf_stride * buf_height;
+	for (size_t i = 0; i < n; i++) {
+		uint8_t v = pixels[i];
+		sum += v;
+		sumsq += (double)v * v;
+		if (v < lo)
+			lo = v;
+		if (v > hi)
+			hi = v;
+	}
+	double mean = sum / (double)n;
+	double variance = sumsq / (double)n - mean * mean;
+	double stddev = variance > 0 ? sqrt(variance) : 0;
+
+	printf("captured %ux%u mean=%.3f stddev=%.3f min=%u max=%u\n",
+	       buf_width, buf_height, mean, stddev, lo, hi);
+	fflush(stdout);
+
+	munmap(pixels, size);
+	wl_buffer_destroy(buffer);
+	zwlr_screencopy_frame_v1_destroy(frame);
+	return 0;
+}
+
 int main(int argc, char **argv) {
-	if (argc > 1) {
-		want_output_name = argv[1];
+	/* Optional trailing "--frames N [DELAY_MS]" repeats the whole
+	 * capture_output/copy/ready cycle N times, each preceded by a sleep,
+	 * to prove sustained capture over an otherwise-idle/undamaged scene
+	 * keeps working -- the original single-shot form only ever proved
+	 * the first frame, which let a "no retry after a failed output
+	 * commit" bug in the compositor's frame loop go unnoticed. */
+	int frame_count = 1;
+	int delay_ms = 0;
+	for (int i = 1; i < argc; i++) {
+		if (strcmp(argv[i], "--frames") == 0 && i + 1 < argc) {
+			frame_count = atoi(argv[i + 1]);
+			if (i + 2 < argc && argv[i + 2][0] != '-') {
+				delay_ms = atoi(argv[i + 2]);
+			}
+			break;
+		}
+		if (want_output_name == NULL) {
+			want_output_name = argv[i];
+		}
 	}
 
 	struct wl_display *display = wl_display_connect(NULL);
@@ -217,82 +331,23 @@ int main(int argc, char **argv) {
 		return 1;
 	}
 
-	struct zwlr_screencopy_frame_v1 *frame =
-	    zwlr_screencopy_manager_v1_capture_output(screencopy_manager, 0,
-						      target_output);
-	zwlr_screencopy_frame_v1_add_listener(frame, &frame_listener, NULL);
-
-	while (!have_buffer_info && !frame_failed) {
-		if (wl_display_dispatch(display) == -1) {
-			fprintf(stderr, "screencopy_client: display dispatch "
-					"failed waiting for buffer info\n");
-			return 1;
+	for (int i = 0; i < frame_count; i++) {
+		if (i > 0 && delay_ms > 0) {
+			struct timespec ts = {
+			    .tv_sec = delay_ms / 1000,
+			    .tv_nsec = (long)(delay_ms % 1000) * 1000000L,
+			};
+			nanosleep(&ts, NULL);
+		}
+		int ret = capture_one_frame(display);
+		if (ret != 0) {
+			fprintf(stderr,
+				"screencopy_client: frame %d/%d failed\n",
+				i + 1, frame_count);
+			return ret;
 		}
 	}
-	if (frame_failed) {
-		fprintf(stderr,
-			"screencopy_client: frame failed before buffer info\n");
-		return 2;
-	}
 
-	size_t size = (size_t)buf_stride * buf_height;
-	int fd = memfd_create("shale-screencopy", 0);
-	if (fd < 0 || ftruncate(fd, (off_t)size) != 0) {
-		fprintf(stderr,
-			"screencopy_client: memfd_create/ftruncate failed\n");
-		return 1;
-	}
-	uint8_t *pixels =
-	    mmap(NULL, size, PROT_READ | PROT_WRITE, MAP_SHARED, fd, 0);
-	if (pixels == MAP_FAILED) {
-		fprintf(stderr, "screencopy_client: mmap failed\n");
-		return 1;
-	}
-
-	struct wl_shm_pool *pool = wl_shm_create_pool(shm, fd, (int32_t)size);
-	struct wl_buffer *buffer = wl_shm_pool_create_buffer(
-	    pool, 0, (int32_t)buf_width, (int32_t)buf_height,
-	    (int32_t)buf_stride, buf_format);
-	wl_shm_pool_destroy(pool);
-	close(fd);
-
-	zwlr_screencopy_frame_v1_copy(frame, buffer);
-
-	while (!frame_ready && !frame_failed) {
-		if (wl_display_dispatch(display) == -1) {
-			fprintf(stderr, "screencopy_client: display dispatch "
-					"failed waiting for ready\n");
-			return 1;
-		}
-	}
-	if (frame_failed) {
-		fprintf(stderr, "screencopy_client: frame copy failed\n");
-		return 2;
-	}
-
-	double sum = 0, sumsq = 0;
-	uint8_t lo = 255, hi = 0;
-	size_t n = (size_t)buf_stride * buf_height;
-	for (size_t i = 0; i < n; i++) {
-		uint8_t v = pixels[i];
-		sum += v;
-		sumsq += (double)v * v;
-		if (v < lo)
-			lo = v;
-		if (v > hi)
-			hi = v;
-	}
-	double mean = sum / (double)n;
-	double variance = sumsq / (double)n - mean * mean;
-	double stddev = variance > 0 ? sqrt(variance) : 0;
-
-	printf("captured %ux%u mean=%.3f stddev=%.3f min=%u max=%u\n",
-	       buf_width, buf_height, mean, stddev, lo, hi);
-	fflush(stdout);
-
-	munmap(pixels, size);
-	wl_buffer_destroy(buffer);
-	zwlr_screencopy_frame_v1_destroy(frame);
 	wl_display_disconnect(display);
 	return 0;
 }

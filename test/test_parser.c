@@ -235,6 +235,95 @@ static void test_monitor_bspwm_desktop_ring(void) {
 	CHECK(strcmp(cmd.u.monitor.actions[0].names[9], "0") == 0);
 }
 
+static void test_group_define_role(void) {
+	char *argv[] = {"group", "-r", "laptop", "DEL:U2720Q:ABC123"};
+	struct ipc_command cmd;
+	CHECK(parse(argv, 4, &cmd));
+	CHECK(cmd.subject == SUBJ_GROUP);
+	CHECK(cmd.u.group.action_count == 1);
+	CHECK(cmd.u.group.actions[0].kind == GACT_DEFINE_ROLE);
+	CHECK(strcmp(cmd.u.group.actions[0].role_name, "laptop") == 0);
+	CHECK(strcmp(cmd.u.group.actions[0].identity_or_policy,
+		     "DEL:U2720Q:ABC123") == 0);
+}
+
+static void test_group_policy_with_fallback(void) {
+	char *argv[] = {"group",      "--policy", "laptop", "collapse",
+			"--fallback", "laptop",	  "remote"};
+	struct ipc_command cmd;
+	CHECK(parse(argv, 7, &cmd));
+	CHECK(cmd.u.group.action_count == 1);
+	CHECK(cmd.u.group.actions[0].kind == GACT_ROLE_POLICY);
+	CHECK(strcmp(cmd.u.group.actions[0].role_name, "laptop") == 0);
+	CHECK(strcmp(cmd.u.group.actions[0].identity_or_policy, "collapse") ==
+	      0);
+	CHECK(strcmp(cmd.u.group.actions[0].fallback_role, "remote") == 0);
+}
+
+static void test_group_fallback_alone(void) {
+	char *argv[] = {"group", "--fallback", "laptop", "remote"};
+	struct ipc_command cmd;
+	CHECK(parse(argv, 4, &cmd));
+	CHECK(cmd.u.group.action_count == 1);
+	CHECK(cmd.u.group.actions[0].kind == GACT_ROLE_POLICY);
+	CHECK(strcmp(cmd.u.group.actions[0].identity_or_policy, "") == 0);
+	CHECK(strcmp(cmd.u.group.actions[0].fallback_role, "remote") == 0);
+}
+
+static void test_group_policy_invalid_value(void) {
+	char *argv[] = {"group", "--policy", "laptop", "bogus_policy"};
+	struct ipc_command cmd;
+	char err[256];
+	CHECK(!ipc_parse(4, argv, &cmd, err, sizeof(err)));
+	CHECK(strlen(err) > 0);
+}
+
+static void test_group_define_group(void) {
+	char *argv[] = {"group", "-g", "1", "laptop:1", "remote:1"};
+	struct ipc_command cmd;
+	CHECK(parse(argv, 5, &cmd));
+	CHECK(cmd.u.group.action_count == 1);
+	CHECK(cmd.u.group.actions[0].kind == GACT_DEFINE_GROUP);
+	CHECK(strcmp(cmd.u.group.actions[0].group_name, "1") == 0);
+	CHECK(cmd.u.group.actions[0].member_count == 2);
+	CHECK(strcmp(cmd.u.group.actions[0].member_roles[0], "laptop") == 0);
+	CHECK(strcmp(cmd.u.group.actions[0].member_desktops[0], "1") == 0);
+	CHECK(strcmp(cmd.u.group.actions[0].member_roles[1], "remote") == 0);
+	CHECK(strcmp(cmd.u.group.actions[0].member_desktops[1], "1") == 0);
+}
+
+static void test_group_define_group_bad_member(void) {
+	char *argv[] = {"group", "-g", "1", "badmember"};
+	struct ipc_command cmd;
+	CHECK(!parse(argv, 4, &cmd));
+}
+
+static void test_group_activate(void) {
+	char *argv[] = {"group", "-a", "1"};
+	struct ipc_command cmd;
+	CHECK(parse(argv, 3, &cmd));
+	CHECK(cmd.subject == SUBJ_GROUP);
+	CHECK(cmd.u.group.action_count == 1);
+	CHECK(cmd.u.group.actions[0].kind == GACT_ACTIVATE);
+	CHECK(strcmp(cmd.u.group.actions[0].group_name, "1") == 0);
+}
+
+static void test_group_reclaim(void) {
+	char *argv[] = {"group", "-m", "laptop", "next"};
+	struct ipc_command cmd;
+	CHECK(parse(argv, 4, &cmd));
+	CHECK(cmd.u.group.action_count == 1);
+	CHECK(cmd.u.group.actions[0].kind == GACT_RECLAIM);
+	CHECK(strcmp(cmd.u.group.actions[0].role_name, "laptop") == 0);
+	CHECK(cmd.u.group.actions[0].sel.ref == SEL_NEXT);
+}
+
+static void test_group_unknown_flag(void) {
+	char *argv[] = {"group", "--bogus"};
+	struct ipc_command cmd;
+	CHECK(!parse(argv, 2, &cmd));
+}
+
 static void test_query_requires_flag(void) {
 	char *argv[] = {"query"};
 	struct ipc_command cmd;
@@ -451,6 +540,15 @@ int main(void) {
 	test_monitor_pos_and_mode();
 	test_monitor_add_desktops();
 	test_monitor_bspwm_desktop_ring();
+	test_group_define_role();
+	test_group_policy_with_fallback();
+	test_group_fallback_alone();
+	test_group_policy_invalid_value();
+	test_group_define_group();
+	test_group_define_group_bad_member();
+	test_group_activate();
+	test_group_reclaim();
+	test_group_unknown_flag();
 	test_query_requires_flag();
 	test_query_tree_with_scope();
 	test_query_windows();

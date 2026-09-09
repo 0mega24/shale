@@ -33,6 +33,7 @@
 #include <scenefx/types/wlr_scene.h>
 #include <wlr/types/wlr_single_pixel_buffer_v1.h>
 #include <wlr/types/wlr_subcompositor.h>
+#include <wlr/types/wlr_tablet_v2.h>
 #include <wlr/types/wlr_viewporter.h>
 #include <wlr/types/wlr_xcursor_manager.h>
 #include <wlr/types/wlr_xdg_output_v1.h>
@@ -304,6 +305,7 @@ int main(int argc, char *argv[]) {
 	server.idle_notifier = wlr_idle_notifier_v1_create(server.wl_display);
 	server.cursor_shape_manager =
 	    wlr_cursor_shape_manager_v1_create(server.wl_display, 1);
+	server.tablet_manager = wlr_tablet_v2_create(server.wl_display);
 
 	server.output_layout = wlr_output_layout_create(server.wl_display);
 	server.xdg_output_manager = wlr_xdg_output_manager_v1_create(
@@ -324,6 +326,7 @@ int main(int argc, char *argv[]) {
 	shale_config_init(&server);
 	shale_anim_profile_store_init(&server);
 	shale_monitor_profile_store_init(&server);
+	shale_workspace_group_store_init(&server);
 	wl_list_init(&server.autostart_commands);
 	shale_rule_init(&server);
 	shale_bindings_init(&server);
@@ -370,6 +373,7 @@ int main(int argc, char *argv[]) {
 	}
 
 	shale_lua_init(&server);
+	shale_blur_apply_scene_data(&server);
 
 	if (!shale_ipc_init(&server)) {
 		shale_log_error("failed to start IPC socket");

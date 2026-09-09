@@ -69,6 +69,25 @@ struct lua_pending_autostart {
 	char cmd[512];
 };
 
+/* role(name, opts): identity-bound role declaration, staged and handed to
+ * workspace_group.c's store as-is. */
+struct lua_pending_role {
+	struct wl_list link;
+	char identity[128];
+	char name[64];
+	char policy_str[32];
+	char fallback_role[64];
+};
+
+/* group(name, {role=desktop, ...}): name -> per-role desktop-name mapping. */
+struct lua_pending_group {
+	struct wl_list link;
+	char name[64];
+	char member_roles[32][64];
+	char member_desktops[32][64];
+	int member_count;
+};
+
 struct shale_lua_pending {
 	struct shale_server *server;
 	struct wl_list binds;	   /* lua_pending_bind.link */
@@ -77,6 +96,8 @@ struct shale_lua_pending {
 	struct wl_list profiles;   /* lua_pending_profile.link */
 	struct wl_list monitors;   /* lua_pending_monitor.link */
 	struct wl_list autostarts; /* lua_pending_autostart.link */
+	struct wl_list roles;	   /* lua_pending_role.link */
+	struct wl_list groups;	   /* lua_pending_group.link */
 	struct shale_idle_entry idle_entries[SHALE_MAX_IDLE_ENTRIES];
 	int idle_entry_count;
 };
@@ -99,6 +120,10 @@ _Static_assert(offsetof(struct lua_pending_monitor, link) == 0,
 _Static_assert(offsetof(struct lua_pending_autostart, link) == 0,
 	       "stage_alloc requires link first");
 _Static_assert(offsetof(struct shale_autostart_entry, link) == 0,
+	       "stage_alloc requires link first");
+_Static_assert(offsetof(struct lua_pending_role, link) == 0,
+	       "stage_alloc requires link first");
+_Static_assert(offsetof(struct lua_pending_group, link) == 0,
 	       "stage_alloc requires link first");
 
 static void *stage_alloc(struct wl_list *list, size_t size) {
@@ -127,6 +152,8 @@ static void pending_init(struct shale_lua_pending *pending,
 	wl_list_init(&pending->profiles);
 	wl_list_init(&pending->monitors);
 	wl_list_init(&pending->autostarts);
+	wl_list_init(&pending->roles);
+	wl_list_init(&pending->groups);
 	pending->idle_entry_count = 0;
 }
 
@@ -161,6 +188,16 @@ static void pending_free(struct shale_lua_pending *pending) {
 		wl_list_remove(&a->link);
 		free(a);
 	}
+	struct lua_pending_role *ro, *rotmp;
+	wl_list_for_each_safe(ro, rotmp, &pending->roles, link) {
+		wl_list_remove(&ro->link);
+		free(ro);
+	}
+	struct lua_pending_group *g, *gtmp;
+	wl_list_for_each_safe(g, gtmp, &pending->groups, link) {
+		wl_list_remove(&g->link);
+		free(g);
+	}
 }
 
 static struct shale_lua_pending *pending_from_registry(lua_State *L) {
@@ -180,13 +217,14 @@ static const char *lua_value_to_string(lua_State *L, int idx, char *buf,
 	case LUA_TNUMBER:
 		snprintf(buf, buflen, "%s", lua_tostring(L, idx));
 		return buf;
-	case LUA_TBOOLEAN:
+	case LUA_TBOOLEAN: {
 		const char *value = "false";
 		if (lua_toboolean(L, idx)) {
 			value = "true";
 		}
 		snprintf(buf, buflen, "%s", value);
 		return buf;
+	}
 	default:
 		return NULL;
 	}
@@ -505,6 +543,86 @@ static int l_monitor(lua_State *L) {
 	return 0;
 }
 
+/* role(name, {identity=..., policy="park"|"collapse"|"move_to_fallback",
+ * fallback=...}): identity-bound role declaration. */
+static int l_role(lua_State *L) {
+	struct shale_lua_pending *pending = pending_from_registry(L);
+	const char *name = luaL_checkstring(L, 1);
+	luaL_checktype(L, 2, LUA_TTABLE);
+
+	char identity[128];
+	if (!lua_field_string(L, 2, "identity", identity, sizeof(identity))) {
+		return luaL_error(L, "role('%s', ...): 'identity' is required",
+				  name);
+	}
+
+	char policy[32];
+	if (lua_field_string(L, 2, "policy", policy, sizeof(policy))) {
+		if (strcmp(policy, "park") != 0 &&
+		    strcmp(policy, "collapse") != 0 &&
+		    strcmp(policy, "move_to_fallback") != 0) {
+			return luaL_error(
+			    L, "role('%s', ...): invalid policy '%s'", name,
+			    policy);
+		}
+	} else {
+		SHALE_STR_COPY(policy, "park");
+	}
+
+	char fallback[64];
+	fallback[0] = '\0';
+	lua_field_string(L, 2, "fallback", fallback, sizeof(fallback));
+
+	struct lua_pending_role *a = stage_alloc(&pending->roles, sizeof(*a));
+	SHALE_STR_COPY(a->name, name);
+	SHALE_STR_COPY(a->identity, identity);
+	SHALE_STR_COPY(a->policy_str, policy);
+	SHALE_STR_COPY(a->fallback_role, fallback);
+
+	return 0;
+}
+
+/* group(name, {role=desktop, ...}): table keys are role names, values are
+ * the desktop name to activate on that role's monitor. */
+static int l_group(lua_State *L) {
+	struct shale_lua_pending *pending = pending_from_registry(L);
+	const char *name = luaL_checkstring(L, 1);
+	luaL_checktype(L, 2, LUA_TTABLE);
+
+	struct lua_pending_group *a = stage_alloc(&pending->groups, sizeof(*a));
+	SHALE_STR_COPY(a->name, name);
+
+	lua_pushnil(L);
+	while (lua_next(L, 2) != 0) {
+		if (lua_type(L, -2) != LUA_TSTRING) {
+			wl_list_remove(&a->link);
+			free(a);
+			return luaL_error(
+			    L, "group('%s', ...): keys must be strings", name);
+		}
+		if (lua_type(L, -1) != LUA_TSTRING) {
+			wl_list_remove(&a->link);
+			free(a);
+			return luaL_error(
+			    L, "group('%s', ...): values must be strings",
+			    name);
+		}
+		if (a->member_count >= 32) {
+			lua_pop(L, 1);
+			continue;
+		}
+		const char *role_name = lua_tostring(L, -2);
+		const char *desktop_name = lua_tostring(L, -1);
+		SHALE_STR_COPY(a->member_roles[a->member_count], role_name);
+		SHALE_STR_COPY(a->member_desktops[a->member_count],
+			       desktop_name);
+		a->member_count++;
+		lua_pop(L, 1);
+	}
+
+	return 0;
+}
+
 static int l_shale_monitors(lua_State *L) {
 	struct shale_lua_pending *pending = pending_from_registry(L);
 	struct shale_server *server = pending->server;
@@ -593,6 +711,10 @@ static void register_api(lua_State *L) {
 	lua_setglobal(L, "profile");
 	lua_pushcfunction(L, l_monitor);
 	lua_setglobal(L, "monitor");
+	lua_pushcfunction(L, l_role);
+	lua_setglobal(L, "role");
+	lua_pushcfunction(L, l_group);
+	lua_setglobal(L, "group");
 	lua_pushcfunction(L, l_autostart);
 	lua_setglobal(L, "autostart");
 	lua_pushcfunction(L, l_idle);
@@ -742,11 +864,13 @@ static bool apply_pending(struct shale_lua_pending *pending, char *err,
 		struct shale_monitor *m;
 		struct shale_desktop *d;
 		if (!resolve_config_for_scope(server, c->scope_name, &m, &d) &&
-		    !shale_string_is_monitor_identity(c->scope_name)) {
-			snprintf(
-			    err, errlen,
-			    "config_for('%s', ...): no such monitor or desktop",
-			    c->scope_name);
+		    !shale_string_is_monitor_identity(c->scope_name) &&
+		    shale_monitor_role_find_by_name(server, c->scope_name) ==
+			NULL) {
+			snprintf(err, errlen,
+				 "config_for('%s', ...): no such monitor, "
+				 "desktop, or role",
+				 c->scope_name);
 			return false;
 		}
 	}
@@ -756,6 +880,7 @@ static bool apply_pending(struct shale_lua_pending *pending, char *err,
 	shale_rule_remove_lua_owned(server);
 	shale_anim_profile_store_reset(server);
 	shale_monitor_profile_store_clear(server);
+	shale_workspace_group_store_clear(server);
 
 	struct lua_pending_bind *b;
 	wl_list_for_each(b, &pending->binds, link) {
@@ -803,6 +928,9 @@ static bool apply_pending(struct shale_lua_pending *pending, char *err,
 				shale_config_set_for_desktop_lua(
 				    server, d, c->key, c->value);
 			}
+		} else if (!is_identity) {
+			shale_config_set_for_role_lua(server, c->scope_name,
+						      c->key, c->value);
 		}
 	}
 
@@ -820,7 +948,8 @@ static bool apply_pending(struct shale_lua_pending *pending, char *err,
 			break;
 		case PENDING_MON_DESKTOPS:
 			shale_monitor_profile_add_desktops(
-			    server, mp->identity, mp->names, mp->name_count);
+			    server, mp->identity,
+			    (const char (*)[64])mp->names, mp->name_count);
 			break;
 		case PENDING_MON_NAME:
 			shale_monitor_profile_add_name(server, mp->identity,
@@ -832,6 +961,25 @@ static bool apply_pending(struct shale_lua_pending *pending, char *err,
 	for (struct shale_monitor *m = server->mon_head; m != NULL;
 	     m = m->next) {
 		shale_monitor_profile_apply(server, m);
+	}
+
+	struct lua_pending_role *rp;
+	wl_list_for_each(rp, &pending->roles, link) {
+		enum shale_monitor_role_policy policy = ROLE_POLICY_PARK;
+		if (strcmp(rp->policy_str, "collapse") == 0) {
+			policy = ROLE_POLICY_COLLAPSE;
+		} else if (strcmp(rp->policy_str, "move_to_fallback") == 0) {
+			policy = ROLE_POLICY_MOVE_TO_FALLBACK;
+		}
+		shale_monitor_role_declare(server, rp->identity, rp->name,
+					   policy, rp->fallback_role);
+	}
+
+	struct lua_pending_group *gp;
+	wl_list_for_each(gp, &pending->groups, link) {
+		shale_workspace_group_declare(
+		    server, gp->name, (const char (*)[64])gp->member_roles,
+		    (const char (*)[64])gp->member_desktops, gp->member_count);
 	}
 
 	if (!server->autostart_ran) {

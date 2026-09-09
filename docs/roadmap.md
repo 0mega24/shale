@@ -488,7 +488,17 @@ Depends on: Phase 3.
 
 ### Stage 4d — Workspace groups and dynamic monitor policy
 
-Current status: `planned`; no implementation exists.
+Current status: `implemented, unverified on real hardware`. `src/workspace_group.c`
+plus a new `group` IPC subject (`docs/ipc.md` §13) and Lua `role()`/`group()`
+API exist and are contract- and unit-tested against the headless harness.
+Identity-based reconnect restore is implemented (`shale_workspace_role_restore`,
+wired from `server_new_output()`) but not exercised by any test, headless or
+real: `wlr_headless_add_output()` never reuses a connector name, so the
+synthetic `unknown:unknown:HEADLESS-N` identity this harness produces can
+never match across a disconnect/reconnect cycle. Real-EDID validation is
+needed to close this gap. Restart-persistence asymmetry (Lua roles/groups
+survive restart, IPC-declared ones don't) and the zero-live-monitor
+degenerate case are implemented per the PRD but likewise untested.
 
 Deliverables:
 - Lua API and backing compositor model for monitor roles and workspace

@@ -51,6 +51,7 @@ struct wlr_single_pixel_buffer_manager_v1;
 struct wlr_viewporter;
 struct wlr_xdg_activation_v1;
 struct wlr_xdg_output_manager_v1;
+struct wlr_tablet_manager_v2;
 
 enum shale_cursor_mode {
 	SHALE_CURSOR_PASSTHROUGH,
@@ -224,6 +225,12 @@ struct shale_node {
 	struct shale_animation_effect applied_animation;
 	bool skip_open_animation;
 	bool blur;
+	bool blur_xray;
+	bool blur_xray_override;
+	bool blur_ignore_transparent;
+	bool blur_ignore_transparent_override;
+	double dim_inactive;
+	bool dim_inactive_override;
 	/* tiled geometry remembered while floating/fullscreen, and vice versa
 	 */
 	struct wlr_box saved_geometry;
@@ -269,6 +276,7 @@ struct shale_desktop {
 	struct shale_monitor *monitor;
 	struct shale_desktop *prev;
 	struct shale_desktop *next;
+	char role[64]; /* empty = not part of a role's ring */
 };
 
 struct shale_monitor {
@@ -282,6 +290,7 @@ struct shale_monitor {
 	struct shale_desktop *desk_tail;
 	struct shale_monitor *prev;
 	struct shale_monitor *next;
+	char role[64]; /* empty = no role bound to this monitor */
 };
 
 struct shale_scratchpad_entry {
@@ -342,6 +351,10 @@ enum shale_event_type {
 	EVENT_REPORT,
 	EVENT_CONFIG_RELOAD_ERROR,
 	EVENT_IDLE_STATE,
+	EVENT_ROLE_PARK,
+	EVENT_ROLE_COLLAPSE,
+	EVENT_ROLE_MOVE_TO_FALLBACK,
+	EVENT_ROLE_RESTORE,
 	SHALE_EVENT_TYPE_COUNT,
 };
 
@@ -551,6 +564,10 @@ struct shale_server {
 					    (animation_profile.c) */
 	struct wl_list monitor_profiles; /* shale_monitor_profile.link
 					    (monitor_profile.c) */
+	struct wl_list monitor_roles;	 /* shale_monitor_role.link
+					    (workspace_group.c) */
+	struct wl_list workspace_groups; /* shale_workspace_group.link
+					    (workspace_group.c) */
 	bool autostart_ran;
 	struct wl_list autostart_commands; /* shale_autostart_entry.link
 					      (config_lua.c), populated once */
@@ -570,6 +587,23 @@ struct shale_server {
 	struct wl_listener request_cursor;
 	struct wl_listener request_set_selection;
 	struct wl_list keyboards;
+
+	struct wl_listener cursor_touch_down;
+	struct wl_listener cursor_touch_up;
+	struct wl_listener cursor_touch_motion;
+	struct wl_listener cursor_touch_cancel;
+	struct wl_listener cursor_touch_frame;
+	struct wl_list
+	    touch_points;	/* shale_touch_point.link: active contacts */
+	int touch_device_count; /* drives WL_SEAT_CAPABILITY_TOUCH */
+
+	struct wlr_tablet_manager_v2 *tablet_manager;
+	struct wl_listener cursor_tablet_tool_axis;
+	struct wl_listener cursor_tablet_tool_proximity;
+	struct wl_listener cursor_tablet_tool_tip;
+	struct wl_listener cursor_tablet_tool_button;
+	struct wl_list tablets; /* shale_tablet.link */
+
 	enum shale_cursor_mode cursor_mode;
 	struct shale_toplevel *focused_toplevel;
 	struct shale_toplevel *grabbed_toplevel;
@@ -655,12 +689,19 @@ struct shale_toplevel {
 	struct wlr_scene_blur *blur;
 	struct wlr_scene_rect *border[4];	 /* north, south, west, east */
 	struct wlr_scene_rect *border_corner[4]; /* nw, ne, se, sw */
+	struct wlr_scene_rect *dim_overlay;
 	struct wl_list corner_masks;		 /* shale_corner_mask.link */
 	bool corner_masks_initialized;
 	double opacity;
 	bool opacity_override;
 	int corner_radius;
 	bool corner_radius_override;
+	bool blur_xray;
+	bool blur_xray_override;
+	bool blur_ignore_transparent;
+	bool blur_ignore_transparent_override;
+	double dim_inactive;
+	bool dim_inactive_override;
 	bool effects_initialized;
 	double applied_opacity;
 	int applied_corner_radius;
@@ -725,6 +766,66 @@ struct shale_keyboard {
 	struct wl_listener destroy;
 };
 
+/* Most toolkits (GTK, Qt) bind wl_touch unconditionally as soon as the seat
+ * advertises WL_SEAT_CAPABILITY_TOUCH, whether or not the app actually
+ * handles touch -- so "did this client bind wl_touch" is not a usable signal
+ * for "does this app want real touch events". Instead: a lone finger (no
+ * other contact active at the same time) is assumed to be an ordinary
+ * tap/click/drag and is emulated as a left-click pointer interaction, which
+ * is what nearly every app expects and matches the X11 experience. A second
+ * concurrent finger is a strong, reliable signal of an intentional
+ * multi-touch gesture (pinch/two-finger-scroll), so any contact that starts
+ * while another is still down is delivered as real wl_touch instead. */
+enum shale_touch_contact_mode {
+	SHALE_TOUCH_CONTACT_PENDING,  /* sole contact, tap-vs-drag undecided */
+	SHALE_TOUCH_CONTACT_DRAGGING, /* sole contact, drag threshold crossed:
+					 pointer button is held */
+	SHALE_TOUCH_CONTACT_REAL,     /* concurrent with another contact */
+};
+
+/* One active finger contact, from touch-down until touch-up/cancel. Motion
+ * must keep routing to the surface recorded here rather than re-hit-testing,
+ * since a contact must stay associated with the surface it started on even
+ * if the finger drags outside its bounds. */
+struct shale_touch_point {
+	struct wl_list link; /* server->touch_points */
+	int32_t touch_id;
+	struct wlr_surface *surface; /* NULL if the contact started outside any
+					surface; kept to make later motion/up
+					events for this touch_id inert */
+	double origin_lx, origin_ly; /* layout coords of surface-local (0,0),
+					cached at touch-down so motion can
+					derive sx/sy without re-hit-testing */
+	double down_lx, down_ly;     /* layout coords at touch-down, to measure
+					drag-threshold displacement */
+	double last_lx, last_ly; /* most recent layout coords; touch-up events
+				    carry no position, so this is what a
+				    pending tap resolves at */
+	enum shale_touch_contact_mode mode;
+	struct wl_listener surface_destroy;
+};
+
+/* Tracks a WLR_INPUT_DEVICE_TABLET and its wlr_tablet_v2 counterpart. One
+ * created per new_input event of type WLR_INPUT_DEVICE_TABLET. */
+struct shale_tablet {
+	struct wl_list link; /* server->tablets */
+	struct shale_server *server;
+	struct wlr_tablet *wlr_tablet;
+	struct wlr_tablet_v2_tablet *tablet_v2; /* NULL if tablet_manager is
+						    unavailable */
+	struct wl_listener destroy;
+};
+
+/* Tracks one physical stylus/eraser tool, lazily created the first time a
+ * shale_tablet observes an axis/proximity event referencing an unseen
+ * wlr_tablet_tool. Cached in wlr_tablet_tool->data for lookup on subsequent
+ * events, mirroring the wlr_scene_node->data convention used elsewhere. */
+struct shale_tablet_tool {
+	struct wlr_tablet_tool *wlr_tool;
+	struct wlr_tablet_v2_tablet_tool *tool_v2;
+	struct wl_listener destroy;
+};
+
 struct shale_child {
 	pid_t pid;
 	pid_t pgid;
@@ -738,6 +839,7 @@ void shale_output_update_monitor_rect(struct shale_server *server,
 				      struct shale_output *output);
 void shale_output_restack_optimized_blur(struct shale_server *server);
 void shale_output_mark_optimized_blur_dirty(struct shale_output *output);
+void shale_blur_apply_scene_data(struct shale_server *server);
 void shale_output_schedule_all_frames(struct shale_server *server);
 
 void shale_output_management_init(struct shale_server *server);
@@ -821,6 +923,78 @@ void shale_monitor_profile_add_config(struct shale_server *server,
 void shale_monitor_profile_apply(struct shale_server *server,
 				 struct shale_monitor *m);
 
+enum shale_monitor_role_policy {
+	ROLE_POLICY_PARK,
+	ROLE_POLICY_COLLAPSE,
+	ROLE_POLICY_MOVE_TO_FALLBACK,
+};
+
+struct shale_monitor_role;
+struct shale_workspace_group;
+
+void shale_workspace_group_store_init(struct shale_server *server);
+void shale_workspace_group_store_clear(struct shale_server *server);
+
+struct shale_monitor_role *shale_monitor_role_declare(
+    struct shale_server *server, const char *identity, const char *name,
+    enum shale_monitor_role_policy policy, const char *fallback_role);
+struct shale_monitor_role *
+shale_monitor_role_find_by_identity(struct shale_server *server,
+				    const char *identity);
+struct shale_monitor_role *
+shale_monitor_role_find_by_name(struct shale_server *server, const char *name);
+enum shale_monitor_role_policy
+shale_monitor_role_get_policy(const struct shale_monitor_role *role);
+const char *shale_monitor_role_get_name(const struct shale_monitor_role *role);
+bool shale_monitor_role_is_collapsed(const struct shale_monitor_role *role);
+bool shale_monitor_role_set_policy(struct shale_server *server,
+				   const char *name,
+				   enum shale_monitor_role_policy policy,
+				   const char *fallback_role);
+const char *
+shale_monitor_role_get_identity(const struct shale_monitor_role *role);
+const char *
+shale_monitor_role_get_fallback_role(const struct shale_monitor_role *role);
+uint32_t shale_monitor_role_get_collapsed_onto_monitor_id(
+    const struct shale_monitor_role *role);
+void shale_monitor_role_for_each(struct shale_server *server,
+				 void (*fn)(struct shale_monitor_role *role,
+					    void *data),
+				 void *data);
+
+struct shale_workspace_group *
+shale_workspace_group_declare(struct shale_server *server, const char *name,
+			      const char (*member_roles)[64],
+			      const char (*member_desktops)[64],
+			      int member_count);
+struct shale_workspace_group *
+shale_workspace_group_find(struct shale_server *server, const char *name);
+const char *
+shale_workspace_group_get_name(const struct shale_workspace_group *group);
+void shale_workspace_group_for_each(
+    struct shale_server *server,
+    void (*fn)(struct shale_workspace_group *group, void *data), void *data);
+void shale_workspace_group_member_for_each(struct shale_workspace_group *group,
+					   void (*fn)(const char *role_name,
+						      const char *desktop_name,
+						      void *data),
+					   void *data);
+
+void shale_workspace_role_park(struct shale_server *server,
+			       struct shale_monitor *m);
+void shale_workspace_role_collapse(struct shale_server *server,
+				   struct shale_monitor *m, bool permanent);
+void shale_workspace_role_restore(struct shale_server *server,
+				  struct shale_monitor_role *role,
+				  struct shale_monitor *reconnected);
+bool shale_workspace_role_reclaim(struct shale_server *server,
+				  const char *role_name,
+				  struct shale_monitor *dest, char *err,
+				  size_t errlen);
+bool shale_workspace_group_activate(struct shale_server *server,
+				    struct shale_workspace_group *group,
+				    char *err, size_t errlen);
+
 double shale_curve_eval(struct shale_curve curve, double t);
 bool shale_curve_parse(const char *text, struct shale_curve *out);
 
@@ -838,6 +1012,9 @@ const char *shale_toplevel_resolved_profile(struct shale_toplevel *toplevel);
 struct shale_anim_kind_spec
 shale_animation_resolve(struct shale_toplevel *toplevel,
 			enum shale_anim_kind kind, int legacy_duration_ms);
+struct wlr_box
+shale_anim_scaled_offset_box(struct wlr_box target,
+			     const struct shale_anim_kind_spec *spec);
 
 void shale_surface_init(struct shale_server *server);
 void shale_surface_finish(struct shale_server *server);
@@ -883,6 +1060,12 @@ bool shale_node_effective_blur(struct shale_server *server,
 			       struct shale_node *n);
 bool shale_node_blur_excluded(struct shale_server *server,
 			      struct shale_node *n);
+bool shale_node_effective_blur_xray(struct shale_server *server,
+				    struct shale_node *n);
+bool shale_node_effective_blur_ignore_transparent(struct shale_server *server,
+						  struct shale_node *n);
+double shale_node_effective_dim_inactive(struct shale_server *server,
+					 struct shale_node *n);
 struct shale_animation_effect
 shale_node_effective_animation(struct shale_server *server,
 			       struct shale_node *n);
@@ -890,6 +1073,10 @@ double shale_toplevel_effective_opacity(struct shale_toplevel *toplevel);
 double shale_toplevel_render_opacity(struct shale_toplevel *toplevel);
 int shale_toplevel_effective_corner_radius(struct shale_toplevel *toplevel);
 bool shale_toplevel_effective_blur(struct shale_toplevel *toplevel);
+bool shale_toplevel_effective_blur_xray(struct shale_toplevel *toplevel);
+bool shale_toplevel_effective_blur_ignore_transparent(
+    struct shale_toplevel *toplevel);
+double shale_toplevel_effective_dim_inactive(struct shale_toplevel *toplevel);
 void shale_effects_apply_toplevel(struct shale_toplevel *toplevel);
 void shale_effects_apply_all(struct shale_server *server);
 void shale_animation_init(struct shale_server *server);
@@ -902,9 +1089,17 @@ void shale_rule_effects_reapply_all(struct shale_server *server);
 
 void shale_input_init(struct shale_server *server);
 void shale_input_finish(struct shale_server *server);
+void shale_touch_new_input(struct shale_server *server,
+			   struct wlr_input_device *device);
+void shale_tablet_new_input(struct shale_server *server,
+			    struct wlr_input_device *device);
 
 void shale_seat_init(struct shale_server *server);
 void shale_seat_finish(struct shale_server *server);
+void shale_touch_init(struct shale_server *server);
+void shale_touch_finish(struct shale_server *server);
+void shale_tablet_init(struct shale_server *server);
+void shale_tablet_finish(struct shale_server *server);
 void shale_focus_toplevel(struct shale_toplevel *toplevel,
 			  struct wlr_surface *surface);
 void shale_reset_cursor_mode(struct shale_server *server);
@@ -1067,6 +1262,8 @@ const char *shale_config_get_for_monitor(struct shale_server *server,
 const char *shale_config_get_for_desktop(struct shale_server *server,
 					 struct shale_desktop *d,
 					 const char *key);
+const char *shale_config_get_for_role(struct shale_server *server,
+				      const char *role_name, const char *key);
 bool shale_config_set_for_monitor(struct shale_server *server,
 				  struct shale_monitor *m, const char *key,
 				  const char *value);
@@ -1079,6 +1276,12 @@ bool shale_config_set_for_monitor_lua(struct shale_server *server,
 bool shale_config_set_for_desktop_lua(struct shale_server *server,
 				      struct shale_desktop *d, const char *key,
 				      const char *value);
+bool shale_config_set_for_role(struct shale_server *server,
+			       const char *role_name, const char *key,
+			       const char *value);
+bool shale_config_set_for_role_lua(struct shale_server *server,
+				   const char *role_name, const char *key,
+				   const char *value);
 double shale_config_get_double(struct shale_server *server, const char *key,
 			       double fallback);
 int shale_config_get_int(struct shale_server *server, const char *key,

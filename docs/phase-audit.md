@@ -951,10 +951,51 @@ workday; that would be a manual/extended soak test, not something this
 environment can assert automatically.
 
 Stage 4d was added on 2026-08-05 for hybrid workspace groups and dynamic
-monitor policy (`prd-hybrid-workspace-groups.md`). It is `planned`: no
-Lua API, IPC/query surface, storage model, collapse/park/move policy, or
-tests exist yet. Therefore the whole Phase 4 block is now best read as:
-4a/4b/4c `complete`, 4d `planned`.
+monitor policy (`prd-hybrid-workspace-groups.md`, `plan-hybrid-workspace-groups.md`,
+implemented 2026-08-14). It is `implemented, unverified on real hardware`:
+`src/workspace_group.c` holds identity-keyed monitor roles and name-keyed
+workspace groups; a new `group` IPC subject and Lua `role()`/`group()` API
+provide full declaration/activation/policy/reclaim parity (`docs/ipc.md`
+§13); `shale_monitor_unbind_output()` branches to park/collapse/
+move_to_fallback for any role-bound monitor before falling through to the
+original Phase 5 disconnect path unchanged for unrelated monitors.
+
+Tested / verified: `test/test_parser.c` (group flag grammar), a
+`test/test_lua_config.c` role/group Lua-staging suite (declare, atomic
+syntax-error rejection, atomic invalid-policy rejection), and
+`test/contract/group.sh` over the headless multi-output harness (role/group
+declaration parity via `shalec` alone, group activation with auto-created
+desktops, park policy with reachability + `role_park` event, explicit
+reclaim + `role_restore` event, unknown-role/unknown-group error paths).
+Manually verified beyond the automated suite: `collapse` policy merges a
+disconnecting role's desktop ring onto its fallback role's monitor and
+reports `status: "collapsed"`.
+
+Not done / caveats:
+- Identity-based reconnect restore (`shale_workspace_role_restore`, wired
+  from `server_new_output()`) is implemented but not exercised by any test:
+  `wlr_headless_add_output()` never reuses a connector name, so the
+  headless harness's `unknown:unknown:HEADLESS-N` fallback identity can
+  never match across a disconnect/reconnect cycle. Needs real-EDID hardware
+  to validate the `collapse`-policy auto-restore and `move_to_fallback`'s
+  deliberate non-restore.
+- Restart-persistence asymmetry (Lua-declared roles/groups survive
+  `SIGUSR1` reload and restart; IPC-declared ones are runtime-only) is
+  implemented per the PRD but has no automated test.
+- The zero-live-monitor degenerate case (PRD Requirement 26) is
+  structurally unchanged (`shale_monitor_init_single`'s placeholder path is
+  untouched) but has no dedicated test.
+- Role-scoped config (`config -r`, `config_for(role_name, ...)`) works for
+  the desktop → monitor → role → global lookup chain but has no dedicated
+  test beyond incidental exercise in the Lua-staging suite.
+- Floating toplevels on a `collapse`/`move_to_fallback` monitor are not
+  re-clamped to the destination's rectangle (only tiled/desktop-ring
+  content moves correctly) -- `migrate_floating_toplevels()` is `static` in
+  `monitor.c` and was not reachable from `workspace_group.c`; a follow-up
+  should promote it to non-static.
+
+Therefore the whole Phase 4 block is now best read as: 4a/4b/4c `complete`,
+4d `implemented, unverified on real hardware`.
 
 ## Phase 5 - Multi-monitor, rules, scratchpad, Xwayland
 
@@ -1118,6 +1159,51 @@ Implemented:
   protocol) is advertised but has no client ever exercising it — OBS and
   other real capture clients still speak `wlr-screencopy-v1` as of this
   writing, so this gap is low-risk, but it is unexercised.
+
+  **Real bug found and fixed (2026-08-14)**, prompted by a "Google Meet /
+  screen capture freezes sometimes" report: `test/screencopy_client.c`
+  above only ever proved a *single* frame — no test exercised sustained
+  capture over an idle (undamaged) scene, which is exactly the
+  request-a-new-frame-per-frame pattern real portal/OBS clients use for
+  the duration of a share. `src/output.c`'s `output_frame()` only sent
+  `frame_done`/rescheduled when `wlr_scene_output_commit()` returned
+  `true`; on a failed `wlr_output_commit_state()` (a transient KMS
+  busy/page-flip condition — real on DRM hardware under load, never
+  triggered by the headless backend, which is why this went unnoticed)
+  there was no retry, silently stalling the *entire* output's frame loop
+  — not just screencopy — until unrelated damage or input happened to
+  reschedule it. Fixed by retrying via `wlr_output_schedule_frame()` on a
+  failed commit. `test/screencopy_client.c` gained a `--frames N
+  DELAY_MS` sustained-capture mode, and a new `test/screencopy_smoke.sh`
+  (`shale:screencopy_smoke`) proves 8 frames land correctly across
+  150ms idle gaps. The failed-commit retry path itself still cannot be
+  exercised without real DRM hardware — same caveat as the rest of this
+  section.
+
+  **Second real bug found and fixed (2026-08-18)**, prompted by a "clicks
+  land offset from where they visually appear" report specific to GTK/
+  libadwaita apps (Nemo, Firefox): `sync_toplevel_content_crop()`
+  (`src/surface.c`) repositions a CSD-margin client's buffer node by
+  `(+geometry.x, +geometry.y)` so rendering lines up with the border box,
+  correctly canceling wlroots' own `(-geometry.x, -geometry.y)`
+  scene-tree shift (`wlr_scene_xdg_surface_create()`) — but
+  `wlr_surface_point_accepts_input()` (and the client's `input_region`)
+  still expect `sx`/`sy` in full-buffer-local coordinates relative to
+  that uncancelled wlroots shift. `wlr_scene_node_at()`'s result came
+  back short by exactly `(geometry.x, geometry.y)` for any such
+  toplevel, so pointer motion/button/touch/tablet hit-testing was
+  offset by the CSD shadow-margin size; apps with no margin
+  (`geometry.x == geometry.y == 0`) were unaffected, matching the report
+  exactly. Fixed in `shale_desktop_toplevel_at()` (`src/seat.c`) by
+  adding the offset back, gated on the hit surface being the toplevel's
+  own main surface (matching `apply_content_crop`'s exact filter, so
+  popups/subsurfaces — never touched by the crop — aren't double-
+  corrected). **No automated regression test exists for this**: the
+  contract harness drives interaction via `shalec` IPC node/desktop
+  selectors, not synthetic pointer clicks at specific coordinates, so
+  verifying this end-to-end would need new pointer-injection test
+  infrastructure (`headless_client.c` also has no `set_window_geometry`
+  support today) — flagged as a real coverage gap, not built here.
 - `xdg-decoration-v1` (`src/surface.c`): `wlr_xdg_decoration_manager_v1`
   created, forces `WLR_XDG_TOPLEVEL_DECORATION_V1_MODE_SERVER_SIDE` on
   initial commit (shale always draws borders itself; no CSD/SSD

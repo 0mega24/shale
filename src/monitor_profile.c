@@ -163,9 +163,9 @@ found:;
 		}
 		case MON_PROFILE_DESKTOPS: {
 			char err[256];
-			if (!shale_monitor_reset_desktops(server, m, a->names,
-							  a->name_count, err,
-							  sizeof(err))) {
+			if (!shale_monitor_reset_desktops(
+				server, m, (const char (*)[64])a->names,
+				a->name_count, err, sizeof(err))) {
 				shale_log_error("monitor_profile: %s: %s",
 						identity, err);
 			}

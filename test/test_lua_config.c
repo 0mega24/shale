@@ -61,6 +61,7 @@ static void setup_server(struct shale_server *server) {
 	shale_config_init(server);
 	shale_anim_profile_store_init(server);
 	shale_monitor_profile_store_init(server);
+	shale_workspace_group_store_init(server);
 	wl_list_init(&server->autostart_commands);
 	shale_rule_init(server);
 	shale_bindings_init(server);
@@ -78,6 +79,44 @@ static int rule_count(struct shale_server *server) {
 	int n = 0;
 	struct shale_rule *r;
 	wl_list_for_each(r, &server->rules.rules, link) { n++; }
+	return n;
+}
+
+static void count_role_cb(struct shale_monitor_role *role, void *data) {
+	(void)role;
+	int *n = data;
+	(*n)++;
+}
+
+static int role_count(struct shale_server *server) {
+	int n = 0;
+	shale_monitor_role_for_each(server, count_role_cb, &n);
+	return n;
+}
+
+static void count_group_cb(struct shale_workspace_group *group, void *data) {
+	(void)group;
+	int *n = data;
+	(*n)++;
+}
+
+static int group_count(struct shale_server *server) {
+	int n = 0;
+	shale_workspace_group_for_each(server, count_group_cb, &n);
+	return n;
+}
+
+static void count_member_cb(const char *role_name, const char *desktop_name,
+			    void *data) {
+	(void)role_name;
+	(void)desktop_name;
+	int *n = data;
+	(*n)++;
+}
+
+static int group_member_count(struct shale_workspace_group *group) {
+	int n = 0;
+	shale_workspace_group_member_for_each(group, count_member_cb, &n);
 	return n;
 }
 
@@ -230,6 +269,80 @@ static void test_startup_default_registers_binds(void) {
 	teardown_server(&server);
 }
 
+static void test_role_group_staged_and_applied(void) {
+	struct shale_server server;
+	setup_server(&server);
+
+	write_init_lua("role(\"laptop\", {identity=\"DEL:U2720Q:ABC123\", "
+		       "policy=\"collapse\", fallback=\"remote\"})\n"
+		       "role(\"remote\", {identity=\"AUO:B140HAN:0\"})\n"
+		       "group(\"1\", {laptop=\"1\", remote=\"1\"})\n");
+
+	CHECK(shale_lua_reload(&server));
+	CHECK(role_count(&server) == 2);
+	CHECK(group_count(&server) == 1);
+
+	struct shale_monitor_role *r =
+	    shale_monitor_role_find_by_name(&server, "laptop");
+	CHECK(r != NULL);
+	CHECK(shale_monitor_role_get_policy(r) == ROLE_POLICY_COLLAPSE);
+	CHECK(strcmp(shale_monitor_role_get_identity(r), "DEL:U2720Q:ABC123") ==
+	      0);
+	CHECK(strcmp(shale_monitor_role_get_fallback_role(r), "remote") == 0);
+
+	struct shale_monitor_role *r2 =
+	    shale_monitor_role_find_by_name(&server, "remote");
+	CHECK(r2 != NULL);
+	CHECK(shale_monitor_role_get_policy(r2) == ROLE_POLICY_PARK);
+
+	struct shale_workspace_group *g =
+	    shale_workspace_group_find(&server, "1");
+	CHECK(g != NULL);
+	CHECK(group_member_count(g) == 2);
+
+	teardown_server(&server);
+}
+
+static void test_role_syntax_error_rejects_atomically(void) {
+	struct shale_server server;
+	setup_server(&server);
+
+	write_init_lua("role(\"laptop\", {identity=\"DEL:U2720Q:ABC123\"})\n");
+	CHECK(shale_lua_reload(&server));
+	CHECK(role_count(&server) == 1);
+
+	write_init_lua(
+	    "role(\"laptop\", {identity=\"X\" -- unbalanced paren\n");
+	CHECK(!shale_lua_reload(&server));
+
+	CHECK(role_count(&server) == 1);
+	struct shale_monitor_role *r =
+	    shale_monitor_role_find_by_name(&server, "laptop");
+	CHECK(r != NULL);
+	CHECK(strcmp(shale_monitor_role_get_identity(r), "DEL:U2720Q:ABC123") ==
+	      0);
+
+	teardown_server(&server);
+}
+
+static void test_role_invalid_policy_rejects_whole_reload(void) {
+	struct shale_server server;
+	setup_server(&server);
+
+	write_init_lua(
+	    "bind(\"super+d\", \"true\")\n"
+	    "role(\"laptop\", {identity=\"X:Y:Z\", policy=\"bogus\"})\n");
+	CHECK(!shale_lua_reload(&server));
+
+	char *list = shale_bindings_list(&server);
+	CHECK(list != NULL && strstr(list, "super+d") == NULL);
+	free(list);
+
+	CHECK(role_count(&server) == 0);
+
+	teardown_server(&server);
+}
+
 int main(void) {
 	make_tmpdir();
 
@@ -240,6 +353,9 @@ int main(void) {
 	test_config_for_unknown_scope_rejects_whole_reload();
 	test_missing_init_lua_is_not_an_error();
 	test_startup_default_registers_binds();
+	test_role_group_staged_and_applied();
+	test_role_syntax_error_rejects_atomically();
+	test_role_invalid_policy_rejects_whole_reload();
 
 	if (failures > 0) {
 		fprintf(stderr, "%d failure(s)\n", failures);

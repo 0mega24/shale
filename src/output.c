@@ -10,6 +10,23 @@
 
 #include "shale.h"
 
+void shale_blur_apply_scene_data(struct shale_server *server) {
+	if (server == NULL || server->scene == NULL) {
+		return;
+	}
+	int passes = shale_config_get_int(server, "blur.passes", 3);
+	int radius = shale_config_get_int(server, "blur.radius", 5);
+	float noise = (float)shale_config_get_double(server, "blur.noise", 0.02);
+	float brightness =
+	    (float)shale_config_get_double(server, "blur.brightness", 1.0);
+	float contrast =
+	    (float)shale_config_get_double(server, "blur.contrast", 1.0);
+	float saturation =
+	    (float)shale_config_get_double(server, "blur.saturation", 1.0);
+	wlr_scene_set_blur_data(server->scene, passes, radius, noise, brightness,
+				contrast, saturation);
+}
+
 static void build_monitor_identity(struct wlr_output *wlr_output, char *out,
 				   size_t outlen) {
 	const char *connector = "";
@@ -117,8 +134,8 @@ static uint64_t timespec_to_ns(struct timespec *ts) {
 
 #define SHALE_PERF_LOG_INTERVAL_NS (5000000000ull)
 
-static void perf_record_commit(struct shale_server *server,
-			       uint64_t commit_ns) {
+static void perf_record_commit(struct shale_server *server, uint64_t commit_ns,
+			       int render_locks) {
 	struct timespec now;
 	clock_gettime(CLOCK_MONOTONIC, &now);
 	uint64_t now_ns = timespec_to_ns(&now);
@@ -146,9 +163,10 @@ static void perf_record_commit(struct shale_server *server,
 		double fps = (double)server->perf.window_frames /
 			     ((double)window_elapsed / 1e9);
 		shale_log_info("perf: %.1f fps, commit avg=%.1fus max=%.1fus "
-			       "over %llu frames",
+			       "over %llu frames, render_locks=%d",
 			       fps, avg_us, max_us,
-			       (unsigned long long)server->perf.window_frames);
+			       (unsigned long long)server->perf.window_frames,
+			       render_locks);
 		server->perf.window_start_ns = now_ns;
 		server->perf.window_frames = 0;
 		server->perf.window_commit_ns_total = 0;
@@ -175,8 +193,10 @@ static void output_frame(struct wl_listener *listener, void *data) {
 	bool committed = wlr_scene_output_commit(output->scene_output, NULL);
 	struct timespec commit_end;
 	clock_gettime(CLOCK_MONOTONIC, &commit_end);
-	perf_record_commit(output->server, timespec_to_ns(&commit_end) -
-					       timespec_to_ns(&commit_start));
+	perf_record_commit(output->server,
+			   timespec_to_ns(&commit_end) -
+			       timespec_to_ns(&commit_start),
+			   output->wlr_output->attach_render_locks);
 	if (committed) {
 		struct timespec now;
 		clock_gettime(CLOCK_MONOTONIC, &now);
@@ -184,7 +204,30 @@ static void output_frame(struct wl_listener *listener, void *data) {
 		if (animation_active) {
 			wlr_output_schedule_frame(output->wlr_output);
 		}
+		return;
 	}
+
+	/* wlr_scene_output_commit() only returns false when there was
+	 * something to commit (damage, an active animation, or a pending
+	 * needs_frame from a screencopy/portal client) but the underlying
+	 * wlr_output_commit_state() was rejected -- e.g. a transient KMS
+	 * busy/page-flip-pending condition under real DRM. Without a retry,
+	 * nothing re-arms the frame loop for this output: no more damage
+	 * means no more scheduling, so every client on it (including any
+	 * screen-capture consumer) silently stalls until unrelated input
+	 * or redraw elsewhere happens to call wlr_output_schedule_frame()
+	 * again. */
+	/* attach_render_locks is a real, publicly-readable wlr_output field
+	 * (subprojects/wlroots/include/wlr/types/wlr_output.h) incremented by
+	 * screencopy while a copy is in flight (forces composited rendering
+	 * instead of direct scan-out) and decremented when the frame is
+	 * destroyed. Logging it here turns "did a screencopy client leak a
+	 * render lock right before this stall" from a guess into something
+	 * a debug log can answer directly. */
+	shale_log_debug(
+	    "output %s: commit failed, retrying next frame (render_locks=%d)",
+	    output->wlr_output->name, output->wlr_output->attach_render_locks);
+	wlr_output_schedule_frame(output->wlr_output);
 }
 
 static void output_handle_needs_frame(struct wl_listener *listener,
@@ -192,8 +235,10 @@ static void output_handle_needs_frame(struct wl_listener *listener,
 	struct shale_output *output =
 	    wl_container_of(listener, output, needs_frame);
 	(void)data;
-	shale_log_debug("output %s: needs_frame fired, scheduling",
-			output->wlr_output->name);
+	shale_log_debug("output %s: needs_frame fired, scheduling "
+			"(render_locks=%d)",
+			output->wlr_output->name,
+			output->wlr_output->attach_render_locks);
 	wlr_output_schedule_frame(output->wlr_output);
 }
 
@@ -288,6 +333,26 @@ static void server_new_output(struct wl_listener *listener, void *data) {
 	wlr_output_layout_get_box(server->output_layout, wlr_output, &rect);
 	shale_monitor_bind_output(server, output, wlr_output->name, rect);
 	shale_monitor_profile_apply(server, output->monitor);
+
+	if (output->monitor != NULL) {
+		char identity[128];
+		shale_monitor_identity_string(output->monitor, identity,
+					      sizeof(identity));
+		struct shale_monitor_role *role =
+		    shale_monitor_role_find_by_identity(server, identity);
+		if (role != NULL) {
+			snprintf(output->monitor->role,
+				 sizeof(output->monitor->role), "%s",
+				 shale_monitor_role_get_name(role));
+			if (shale_monitor_role_is_collapsed(role) &&
+			    shale_monitor_role_get_policy(role) ==
+				ROLE_POLICY_COLLAPSE) {
+				shale_workspace_role_restore(server, role,
+							     output->monitor);
+			}
+		}
+	}
+
 	shale_layer_configure_all(server);
 	shale_tree_relayout_monitor(server, output->monitor);
 	if (output->monitor != NULL) {

@@ -197,12 +197,21 @@ static void server_new_input(struct wl_listener *listener, void *data) {
 	case WLR_INPUT_DEVICE_POINTER:
 		server_new_pointer(server, device);
 		break;
+	case WLR_INPUT_DEVICE_TOUCH:
+		shale_touch_new_input(server, device);
+		break;
+	case WLR_INPUT_DEVICE_TABLET:
+		shale_tablet_new_input(server, device);
+		break;
 	default:
 		break;
 	}
 	uint32_t caps = WL_SEAT_CAPABILITY_POINTER;
 	if (!wl_list_empty(&server->keyboards)) {
 		caps |= WL_SEAT_CAPABILITY_KEYBOARD;
+	}
+	if (server->touch_device_count > 0) {
+		caps |= WL_SEAT_CAPABILITY_TOUCH;
 	}
 	wlr_seat_set_capabilities(server->seat, caps);
 }

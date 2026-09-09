@@ -481,6 +481,24 @@ void shale_monitor_unbind_output(struct shale_server *server,
 		return;
 	}
 
+	if (m->role[0] != '\0') {
+		struct shale_monitor_role *role =
+		    shale_monitor_role_find_by_name(server, m->role);
+		if (role != NULL) {
+			switch (shale_monitor_role_get_policy(role)) {
+			case ROLE_POLICY_PARK:
+				shale_workspace_role_park(server, m);
+				return;
+			case ROLE_POLICY_COLLAPSE:
+				shale_workspace_role_collapse(server, m, false);
+				return;
+			case ROLE_POLICY_MOVE_TO_FALLBACK:
+				shale_workspace_role_collapse(server, m, true);
+				return;
+			}
+		}
+	}
+
 	m->output = NULL;
 	struct shale_monitor *dest = fallback_monitor(server, m);
 	if (dest == NULL) {

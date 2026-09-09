@@ -90,6 +90,14 @@ const char *ipc_event_type_name(enum shale_event_type type) {
 		return "config_reload_error";
 	case EVENT_IDLE_STATE:
 		return "idle_state";
+	case EVENT_ROLE_PARK:
+		return "role_park";
+	case EVENT_ROLE_COLLAPSE:
+		return "role_collapse";
+	case EVENT_ROLE_MOVE_TO_FALLBACK:
+		return "role_move_to_fallback";
+	case EVENT_ROLE_RESTORE:
+		return "role_restore";
 	default:
 		return "unknown";
 	}
@@ -192,6 +200,22 @@ static void build_terse(const struct shale_event *e, char *out, size_t outlen) {
 		break;
 	case EVENT_IDLE_STATE:
 		snprintf(out, outlen, "idle_state %s", e->str_val);
+		break;
+	case EVENT_ROLE_PARK:
+		snprintf(out, outlen, "role_park 0x%x %s", e->monitor_id,
+			 e->str_val);
+		break;
+	case EVENT_ROLE_COLLAPSE:
+		snprintf(out, outlen, "role_collapse 0x%x %s", e->monitor_id,
+			 e->str_val);
+		break;
+	case EVENT_ROLE_MOVE_TO_FALLBACK:
+		snprintf(out, outlen, "role_move_to_fallback 0x%x %s",
+			 e->monitor_id, e->str_val);
+		break;
+	case EVENT_ROLE_RESTORE:
+		snprintf(out, outlen, "role_restore 0x%x %s", e->monitor_id,
+			 e->str_val);
 		break;
 	default:
 		out[0] = '\0';

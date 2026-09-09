@@ -18,6 +18,7 @@ enum ipc_subject {
 	SUBJ_NODE,
 	SUBJ_DESKTOP,
 	SUBJ_MONITOR,
+	SUBJ_GROUP,
 	SUBJ_QUERY,
 	SUBJ_RULE,
 	SUBJ_CONFIG,
@@ -165,9 +166,35 @@ struct ipc_monitor_command {
 	int action_count;
 };
 
+enum ipc_group_action_kind {
+	GACT_DEFINE_ROLE,
+	GACT_ROLE_POLICY,
+	GACT_DEFINE_GROUP,
+	GACT_ACTIVATE,
+	GACT_RECLAIM,
+};
+
+struct ipc_group_action {
+	enum ipc_group_action_kind kind;
+	struct ipc_selector sel;
+	char role_name[64];
+	char identity_or_policy[128];
+	char fallback_role[64];
+	char group_name[64];
+	char member_roles[IPC_MAX_NAMES][64];
+	char member_desktops[IPC_MAX_NAMES][64];
+	int member_count;
+};
+
+struct ipc_group_command {
+	struct ipc_group_action actions[8];
+	int action_count;
+};
+
 struct ipc_query_command {
 	bool nodes, desktops, monitors, tree, history, stack, windows, names,
 	    effects, perf;
+	bool roles, groups;
 	bool json;
 	bool has_m_sel, has_d_sel, has_n_sel;
 	struct ipc_selector m_sel, d_sel, n_sel;
@@ -193,6 +220,8 @@ struct ipc_config_command {
 	bool has_scope;
 	bool scope_is_monitor;
 	struct ipc_selector scope;
+	bool scope_is_role;
+	char scope_role_name[64];
 };
 
 enum ipc_wm_verb {
@@ -250,6 +279,7 @@ struct ipc_command {
 		struct ipc_node_command node;
 		struct ipc_desktop_command desktop;
 		struct ipc_monitor_command monitor;
+		struct ipc_group_command group;
 		struct ipc_query_command query;
 		struct ipc_rule_command rule;
 		struct ipc_config_command config;
@@ -290,6 +320,8 @@ char *ipc_json_windows(struct shale_server *server,
 char *ipc_json_monitors(struct shale_server *server,
 			struct shale_monitor *scope_m,
 			struct shale_desktop *scope_d);
+char *ipc_json_roles(struct shale_server *server);
+char *ipc_json_groups(struct shale_server *server);
 
 char *shale_wm_dump_state(struct shale_server *server);
 bool shale_wm_load_state(struct shale_server *server, const char *path,
