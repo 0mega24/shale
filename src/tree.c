@@ -1,4 +1,5 @@
 #include <fnmatch.h>
+#include <math.h>
 #include <stdlib.h>
 #include <stdio.h>
 #include <string.h>
@@ -1241,9 +1242,15 @@ static void apply_outer_box_with_border(struct shale_toplevel *toplevel,
 		    toplevel, SHALE_ANIM_KIND_GEOMETRY, legacy_duration);
 		if (spec.duration_ms > 0 &&
 		    (spec.tracks & SHALE_ANIM_TRACK_SCALE)) {
+			/* Sample where the window is actually rendered right
+			 * now (mid-flight through any previous animation),
+			 * not the previous animation's target -- otherwise an
+			 * interrupted move/resize snaps to a stale box before
+			 * easing onward. */
+			struct wlr_box from = shale_toplevel_current_animated_box(
+			    toplevel, toplevel->last_outer_box);
 			shale_toplevel_start_geometry_animation(
-			    toplevel, toplevel->last_outer_box, box,
-			    spec.duration_ms, spec.curve);
+			    toplevel, from, box, spec.duration_ms, spec.curve);
 		} else {
 			animate = false;
 		}
@@ -1549,6 +1556,18 @@ double shale_toplevel_effective_dim_inactive(struct shale_toplevel *toplevel) {
 	    toplevel->server, d, "dim_inactive.default", 0.0));
 }
 
+bool shale_toplevel_effective_shadow(struct shale_toplevel *toplevel) {
+	if (toplevel == NULL) {
+		return false;
+	}
+	if (toplevel->node != NULL && toplevel->node->state == NODE_FULLSCREEN) {
+		return false;
+	}
+	struct shale_desktop *d = config_desktop_for_toplevel(toplevel);
+	return shale_config_get_bool_for_desktop(toplevel->server, d,
+						 "shadow.enabled", false);
+}
+
 static int clamp_duration(int duration) { return positive_or_zero(duration); }
 
 struct shale_animation_effect
@@ -1789,11 +1808,14 @@ static void update_queued_feedback(struct shale_server *server,
 	if (n->queued_fill == NULL) {
 		n->queued_fill = wlr_scene_rect_create(&server->scene->tree, 0,
 						       0, fill_color);
+		n->queued_fill->accepts_input = false;
 		for (int i = 0; i < 4; i++) {
 			n->queued_border[i] = wlr_scene_rect_create(
 			    &server->scene->tree, 0, 0, outline_color);
+			n->queued_border[i]->accepts_input = false;
 			n->queued_border_corner[i] = wlr_scene_rect_create(
 			    &server->scene->tree, 0, 0, outline_color);
+			n->queued_border_corner[i]->accepts_input = false;
 		}
 	}
 
@@ -2256,16 +2278,79 @@ void shale_border_update_box(struct shale_toplevel *toplevel, struct wlr_box r,
 		radius = r.height / 2;
 	}
 
+	/* Created (and lowered to the bottom of toplevel->scene_tree) before
+	 * anything else here, so a blur node -- created lazily, later, by
+	 * shale_blur_update() -- always ends up below the shadow and the
+	 * shadow always ends up below border/content. Matches SwayFX's real
+	 * on-screen order (bottom to top: blur, shadow, border/content); the
+	 * shadow's own interior cutout below means it never actually overlaps
+	 * the blur rectangle in practice, so the blur/shadow relative order
+	 * has no visible effect either way. */
+	if (toplevel->shadow == NULL) {
+		float shadow_color[4] = {0.0f, 0.0f, 0.0f, 0.0f};
+		toplevel->shadow = wlr_scene_shadow_create(
+		    toplevel->scene_tree, 1, 1, 0, 1.0f, shadow_color);
+		toplevel->shadow->node.data = toplevel;
+		/* wlr_scene_shadow has no accepts_input field -- scenefx's
+		 * own hit-test (scene_node_at_iterator) unconditionally
+		 * excludes WLR_SCENE_NODE_SHADOW from input, so there's
+		 * nothing to set here. */
+		wlr_scene_node_lower_to_bottom(&toplevel->shadow->node);
+	}
+	bool shadow_enabled = shale_toplevel_effective_shadow(toplevel);
+	wlr_scene_node_set_enabled(&toplevel->shadow->node, shadow_enabled);
+	if (shadow_enabled) {
+		float shadow_blur_sigma = (float)shale_config_get_double_for_desktop(
+		    server, d, "shadow.blur_sigma", 20.0);
+		if (shadow_blur_sigma < 0.0f) {
+			shadow_blur_sigma = 0.0f;
+		}
+		int shadow_offset_x =
+		    shale_config_get_int_for_desktop(server, d, "shadow.offset_x", 0);
+		int shadow_offset_y =
+		    shale_config_get_int_for_desktop(server, d, "shadow.offset_y", 0);
+		float shadow_color[4];
+		shale_config_get_color_for_desktop(server, d, "shadow.color",
+						   shadow_color);
+		scene_rect_color_apply_opacity(
+		    shadow_color, shale_toplevel_render_opacity(toplevel));
+
+		int sigma_i = (int)lroundf(shadow_blur_sigma);
+		wlr_scene_shadow_set_size(toplevel->shadow, r.width + sigma_i * 2,
+					  r.height + sigma_i * 2);
+		wlr_scene_node_set_position(
+		    &toplevel->shadow->node,
+		    shadow_offset_x - sigma_i - bw,
+		    shadow_offset_y - sigma_i - bw);
+		wlr_scene_shadow_set_blur_sigma(toplevel->shadow, shadow_blur_sigma);
+		wlr_scene_shadow_set_corner_radius(toplevel->shadow, radius);
+		wlr_scene_shadow_set_color(toplevel->shadow, shadow_color);
+		wlr_scene_shadow_set_clipped_region(
+		    toplevel->shadow,
+		    (struct clipped_region){
+			.corners = corner_radii_all(radius),
+			.area =
+			    {
+				.x = sigma_i - shadow_offset_x,
+				.y = sigma_i - shadow_offset_y,
+				.width = r.width,
+				.height = r.height,
+			    },
+		    });
+	}
+
 	if (toplevel->border[0] == NULL) {
 		for (int i = 0; i < 4; i++) {
 			toplevel->border[i] = wlr_scene_rect_create(
 			    toplevel->scene_tree, 0, 0, color);
 			toplevel->border[i]->node.data = toplevel;
+			toplevel->border[i]->accepts_input = false;
 			wlr_scene_node_lower_to_bottom(
 			    &toplevel->border[i]->node);
 			toplevel->border_corner[i] = wlr_scene_rect_create(
 			    toplevel->scene_tree, 0, 0, color);
 			toplevel->border_corner[i]->node.data = toplevel;
+			toplevel->border_corner[i]->accepts_input = false;
 			wlr_scene_node_lower_to_bottom(
 			    &toplevel->border_corner[i]->node);
 		}
@@ -2275,6 +2360,7 @@ void shale_border_update_box(struct shale_toplevel *toplevel, struct wlr_box r,
 		toplevel->dim_overlay = wlr_scene_rect_create(
 		    toplevel->scene_tree, 0, 0, transparent);
 		toplevel->dim_overlay->node.data = toplevel;
+		toplevel->dim_overlay->accepts_input = false;
 	}
 	{
 		const char *dim_color_key = "dim_inactive.unfocused_color";
@@ -2623,11 +2709,14 @@ void shale_presel_update(struct shale_server *server, struct shale_node *n) {
 	if (p->fill == NULL) {
 		p->fill = wlr_scene_rect_create(&server->scene->tree, 0, 0,
 						fill_color);
+		p->fill->accepts_input = false;
 		for (int i = 0; i < 4; i++) {
 			p->border[i] = wlr_scene_rect_create(
 			    &server->scene->tree, 0, 0, outline_color);
+			p->border[i]->accepts_input = false;
 			p->border_corner[i] = wlr_scene_rect_create(
 			    &server->scene->tree, 0, 0, outline_color);
+			p->border_corner[i]->accepts_input = false;
 		}
 	}
 

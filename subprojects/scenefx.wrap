@@ -1,6 +1,13 @@
 [wrap-git]
 url = https://github.com/wlrfx/scenefx.git
-revision = 0.5
+# 12 commits past the 0.5 tag: pulls in three confirmed blur damage/artifact
+# fixes not present in 0.5 --
+#   1d5ce45 blur: use a normal transform when blurring offscreen buffers
+#   06fb6d8 blur: clip damage compensation to the output
+#   3606f3d fix(scene): detect full blur damage by region coverage
+# Public API (wlr_scene.h, blur_data.h) is unchanged between 0.5 and this
+# commit -- verified via `git diff 0.5..3606f3d -- include/`, empty diff.
+revision = 3606f3d3bb4bb97e13228adc5190bf57fc687c88
 depth = 1
 
 [provide]

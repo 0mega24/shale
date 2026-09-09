@@ -107,6 +107,45 @@ static bool layer_matches(struct shale_layer_surface *surface,
 	       surface->layer_surface->current.layer == layer;
 }
 
+/* Mirrors layer_surface_start_open_animation(), but for unmap: without this,
+ * layer-shell surfaces (launchers, notification popups, bar dropdowns) would
+ * animate opening but vanish with a hard cut on close. Snapshots into an
+ * independent scene subtree (shale_scene_start_close_snapshot(), same
+ * mechanism as shale_toplevel_start_close_snapshot()) since the live
+ * scene_layer_surface tree is about to be reparented/destroyed by the
+ * caller. Must run before that teardown, while content is still there to
+ * capture. */
+static void
+layer_surface_start_close_snapshot(struct shale_layer_surface *surface) {
+	if (surface->layer_surface != NULL &&
+	    surface->layer_surface->current.layer ==
+		ZWLR_LAYER_SHELL_V1_LAYER_BACKGROUND) {
+		return;
+	}
+	if (surface->scene_layer_surface == NULL ||
+	    surface->scene_layer_surface->tree == NULL) {
+		return;
+	}
+	const char *profile = layer_resolve_profile(surface);
+	const struct shale_anim_kind_spec *spec =
+	    shale_anim_profile_resolve_kind(surface->server, profile,
+					    SHALE_ANIM_KIND_CLOSE);
+	if (spec->duration_ms == 0 ||
+	    !(spec->tracks & (SHALE_ANIM_TRACK_OPACITY | SHALE_ANIM_TRACK_SCALE))) {
+		return;
+	}
+	uint32_t tracks = spec->tracks &
+			  (SHALE_ANIM_TRACK_OPACITY | SHALE_ANIM_TRACK_SCALE);
+	struct wlr_box box_from = layer_current_box(surface);
+	struct wlr_box box_to = (tracks & SHALE_ANIM_TRACK_SCALE)
+				     ? shale_anim_scaled_offset_box(box_from, spec)
+				     : box_from;
+	shale_scene_start_close_snapshot(
+	    surface->server, &surface->server->scene->tree,
+	    &surface->scene_layer_surface->tree->node, box_from, box_to, tracks,
+	    1.0, 0.0, spec->duration_ms, spec->curve);
+}
+
 /* Mirrors rule_bool() in surface.c, against a namespace instead of a
  * toplevel's app_id/instance/title. */
 static bool layer_rule_bool(struct shale_layer_surface *surface,
@@ -212,13 +251,16 @@ static void layer_blur_update(struct shale_layer_surface *surface) {
 		height = (int)surface->layer_surface->current.actual_height;
 	}
 	int configured_strength =
-	    shale_config_get_int(surface->server, "blur.strength", 0);
+	    shale_config_get_int(surface->server, "blur.strength", -1);
 	float strength = 1.0f;
-	if (configured_strength > 0) {
+	if (configured_strength >= 0) {
 		strength = (float)configured_strength / 10.0f;
 	}
 	if (strength > 1.0f) {
 		strength = 1.0f;
+	}
+	if (strength < 0.0f) {
+		strength = 0.0f;
 	}
 	wlr_scene_blur_set_size(surface->blur, width, height);
 	wlr_scene_blur_set_corner_radii(surface->blur, corner_radii_none());
@@ -486,6 +528,11 @@ static void layer_surface_unmap(struct wl_listener *listener, void *data) {
 	struct shale_layer_surface *surface =
 	    wl_container_of(listener, surface, unmap);
 	(void)data;
+	layer_surface_start_close_snapshot(surface);
+	if (layer_matches(surface, ZWLR_LAYER_SHELL_V1_LAYER_BACKGROUND)) {
+		shale_output_mark_optimized_blur_dirty(output_for_layer_surface(
+		    surface->server, surface->layer_surface));
+	}
 	restore_layer_focus(surface);
 	shale_layer_configure_all(surface->server);
 }
@@ -495,6 +542,10 @@ static void layer_surface_destroy(struct wl_listener *listener, void *data) {
 	    wl_container_of(listener, surface, destroy);
 	(void)data;
 	struct shale_server *server = surface->server;
+	if (layer_matches(surface, ZWLR_LAYER_SHELL_V1_LAYER_BACKGROUND)) {
+		shale_output_mark_optimized_blur_dirty(
+		    output_for_layer_surface(server, surface->layer_surface));
+	}
 	restore_layer_focus(surface);
 	wl_list_remove(&surface->link);
 	wl_list_remove(&surface->commit.link);

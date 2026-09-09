@@ -5,14 +5,31 @@ project(
   license: 'BSD-2-Clause',
   default_options: [
     'c_std=gnu11',
-    'warning_level=3',
-    'werror=true',
   ],
 )
 
 cc = meson.get_compiler('c')
 
-shale_warning_args = cc.get_supported_arguments(
+# `warning_level`/`werror` are Meson "yielding" built-in options: setting
+# them in this project()'s default_options doesn't just apply to shale's own
+# targets, it becomes the value every wrap-fetched subproject at every
+# nesting depth yields to (libdrm, v4l-utils, seatd, ... -- some of them
+# nested two levels down, under wlroots, where shale has no dependency()/
+# subproject() call of its own to override just that one). Concretely: this
+# used to be `default_options: ['warning_level=3', 'werror=true']` and it
+# broke the build over a vendored third-party warning that isn't shale's
+# code and wasn't introduced by shale (libdrm's xf86drmMode.c format
+# mismatch, then v4l-utils' get_media_devices.c qualifier discard) --
+# confirmed as the actual cause of three separate build failures in a row,
+# none of which ever reached shale's own src/. Scoping an equivalent
+# `-Werror`+warnings bar to shale's own compiled objects via
+# add_project_arguments() (below) gets the same strictness for shale's code
+# without cascading it into vendored dependencies that were never held to
+# it upstream.
+shale_strict_warning_args = cc.get_supported_arguments(
+  '-Wall',
+  '-Wextra',
+  '-Werror',
   '-Wformat=2',
   '-Wformat-security',
   '-Wshadow',
@@ -20,7 +37,7 @@ shale_warning_args = cc.get_supported_arguments(
 
 # wlroots gates its compositor-facing APIs behind this project-wide define.
 add_project_arguments('-DWLR_USE_UNSTABLE', language: 'c')
-add_project_arguments(shale_warning_args, language: 'c')
+add_project_arguments(shale_strict_warning_args, language: 'c')
 
 # --- external dependencies ---
 # wlroots version is pinned per shale release.

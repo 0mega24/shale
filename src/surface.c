@@ -8,6 +8,8 @@
 #include <wayland-util.h>
 #include <scenefx/types/fx/clipped_region.h>
 #include <scenefx/types/wlr_scene.h>
+#include <wlr/types/wlr_alpha_modifier_v1.h>
+#include <wlr/types/wlr_buffer.h>
 #include <wlr/types/wlr_compositor.h>
 #include <wlr/types/wlr_ext_foreign_toplevel_list_v1.h>
 #include <wlr/types/wlr_foreign_toplevel_management_v1.h>
@@ -36,6 +38,9 @@ static int effect_border_width(struct shale_toplevel *toplevel);
 static void shale_blur_update(struct shale_toplevel *toplevel, bool enabled,
 			      int corner_radius, struct wlr_box box);
 static void unmanage_toplevel(struct shale_toplevel *toplevel);
+static void animation_schedule(struct shale_server *server);
+static int clamp_corner_radius(int radius, int width, int height);
+static struct wlr_box effect_outer_box(struct shale_toplevel *toplevel);
 void shale_foreign_toplevel_update(struct shale_toplevel *toplevel);
 
 static void set_buffer_opacity(struct wlr_scene_buffer *buffer, int sx, int sy,
@@ -43,12 +48,33 @@ static void set_buffer_opacity(struct wlr_scene_buffer *buffer, int sx, int sy,
 	struct opacity_ctx *ctx = data;
 	(void)sx;
 	(void)sy;
-	wlr_scene_buffer_set_opacity(buffer, ctx->opacity);
-	wlr_scene_buffer_set_corner_radii(buffer, corner_radii_all(ctx->corner_radius));
+
+	struct wlr_scene_surface *scene_surface =
+	    wlr_scene_surface_try_from_buffer(buffer);
+
+	float opacity = ctx->opacity;
+	if (scene_surface != NULL) {
+		const struct wlr_alpha_modifier_surface_v1_state *alpha_state =
+		    wlr_alpha_modifier_v1_get_surface_state(
+			scene_surface->surface);
+		if (alpha_state != NULL) {
+			opacity *= (float)alpha_state->multiplier;
+		}
+	}
+	wlr_scene_buffer_set_opacity(buffer, opacity);
+
+	/* Popups (dropdowns/tooltips/context menus) are children of the same
+	 * scene_tree as their parent toplevel but must not inherit its corner
+	 * rounding. */
+	bool is_popup = scene_surface != NULL &&
+			wlr_xdg_popup_try_from_wlr_surface(
+			    scene_surface->surface) != NULL;
+	if (!is_popup) {
+		wlr_scene_buffer_set_corner_radii(buffer,
+						  corner_radii_all(ctx->corner_radius));
+	}
 	if (ctx->blur && ctx->toplevel != NULL && ctx->toplevel->blur != NULL &&
 	    shale_toplevel_effective_blur_ignore_transparent(ctx->toplevel)) {
-		struct wlr_scene_surface *scene_surface =
-		    wlr_scene_surface_try_from_buffer(buffer);
 		if (scene_surface != NULL &&
 		    scene_surface->surface ==
 			shale_toplevel_surface(ctx->toplevel)) {
@@ -217,6 +243,21 @@ static struct wlr_box lerp_box(struct wlr_box a, struct wlr_box b, double t) {
 	};
 }
 
+struct wlr_box shale_toplevel_current_animated_box(struct shale_toplevel *toplevel,
+						   struct wlr_box fallback) {
+	if (toplevel == NULL || !toplevel->anim.active ||
+	    !(toplevel->anim.tracks & SHALE_ANIM_TRACK_SCALE)) {
+		return fallback;
+	}
+	const struct shale_animation_state *anim = &toplevel->anim;
+	double raw_t = anim_state_progress(anim, now_msec());
+	if (raw_t >= 1.0) {
+		return anim->box_to;
+	}
+	double eased = shale_curve_eval(anim->curve, raw_t);
+	return lerp_box(anim->box_from, anim->box_to, eased);
+}
+
 static double anim_opacity_at(const struct shale_animation_state *anim,
 			      double eased) {
 	double opacity = lerp(anim->opacity_from, anim->opacity_to, eased);
@@ -313,6 +354,10 @@ static void animation_apply_one(struct shale_toplevel *toplevel, uint32_t now,
 		int corner_radius =
 		    shale_toplevel_effective_corner_radius(toplevel);
 		bool blur = shale_toplevel_effective_blur(toplevel);
+		struct wlr_box outer_box = effect_outer_box(toplevel);
+		corner_radius = clamp_corner_radius(corner_radius,
+						    outer_box.width,
+						    outer_box.height);
 		struct opacity_ctx ctx = {
 		    .toplevel = toplevel,
 		    .opacity = (float)opacity,
@@ -321,6 +366,14 @@ static void animation_apply_one(struct shale_toplevel *toplevel, uint32_t now,
 		};
 		wlr_scene_node_for_each_buffer(&toplevel->scene_tree->node,
 					       set_buffer_opacity, &ctx);
+		/* Keep the blur node's alpha fading in lockstep with opacity
+		 * so a blur-only backdrop doesn't stay at full strength while
+		 * the content has already faded, then pop off abruptly when
+		 * the animation completes. */
+		shale_blur_update(toplevel, blur, corner_radius, outer_box);
+		if (toplevel->blur != NULL) {
+			wlr_scene_blur_set_alpha(toplevel->blur, (float)opacity);
+		}
 		if (toplevel->node != NULL) {
 			shale_border_update(toplevel,
 					    shale_toplevel_is_focused(
@@ -417,6 +470,184 @@ static void layer_animation_apply_one(struct shale_layer_surface *surface,
 	}
 }
 
+/* Retained-buffer close/fade animation: captures every buffer under a scene
+ * node into an independent snapshot tree (mirrors SwayFX's
+ * view_save_buffer()/view_save_buffer_iterator(), tree/view.c) so the
+ * animation runs on content the client can no longer touch, instead of on
+ * the live client (which would otherwise stay focused/interactive and keep
+ * committing frames for the whole animation). */
+#define SHALE_CLOSE_SNAPSHOT_MAX_BUFFERS 16
+
+struct shale_close_snapshot_buffer {
+	struct wlr_scene_buffer *node;
+	/* Position/size captured at snapshot time, relative to snap->tree.
+	 * Re-derived every tick from the SCALE track's current box so a
+	 * multi-buffer surface (subsurfaces) shrinks as one unit instead of
+	 * just sliding its wrapper tree around. */
+	struct wlr_box orig;
+};
+
+struct shale_close_snapshot {
+	struct wl_list link; /* server->close_snapshots */
+	struct wlr_scene_tree *tree;
+	struct wlr_box orig_box; /* == anim.box_from; the box `orig` above is relative to */
+	int buffer_count;
+	struct shale_close_snapshot_buffer buffers[SHALE_CLOSE_SNAPSHOT_MAX_BUFFERS];
+	struct shale_animation_state anim;
+};
+
+struct close_snapshot_capture_ctx {
+	struct shale_close_snapshot *snap;
+};
+
+static void close_snapshot_capture_buffer(struct wlr_scene_buffer *buffer,
+					  int sx, int sy, void *data) {
+	struct close_snapshot_capture_ctx *ctx = data;
+	struct shale_close_snapshot *snap = ctx->snap;
+	if (buffer->buffer == NULL ||
+	    snap->buffer_count >= SHALE_CLOSE_SNAPSHOT_MAX_BUFFERS) {
+		return;
+	}
+	struct wlr_scene_buffer *copy = wlr_scene_buffer_create(snap->tree, NULL);
+	if (copy == NULL) {
+		return;
+	}
+	int dst_w = buffer->dst_width > 0 ? buffer->dst_width : buffer->buffer->width;
+	int dst_h = buffer->dst_height > 0 ? buffer->dst_height
+					   : buffer->buffer->height;
+	wlr_scene_buffer_set_dest_size(copy, dst_w, dst_h);
+	wlr_scene_buffer_set_opaque_region(copy, &buffer->opaque_region);
+	wlr_scene_buffer_set_opacity(copy, buffer->opacity);
+	wlr_scene_buffer_set_filter_mode(copy, buffer->filter_mode);
+	wlr_scene_buffer_set_transfer_function(copy, buffer->transfer_function);
+	wlr_scene_buffer_set_primaries(copy, buffer->primaries);
+	wlr_scene_buffer_set_source_box(copy, &buffer->src_box);
+	wlr_scene_node_set_position(&copy->node, sx, sy);
+	wlr_scene_buffer_set_transform(copy, buffer->transform);
+	wlr_scene_buffer_set_buffer(copy, buffer->buffer);
+	wlr_scene_buffer_set_corner_radii(copy, buffer->corners);
+
+	struct shale_close_snapshot_buffer *rec =
+	    &snap->buffers[snap->buffer_count++];
+	rec->node = copy;
+	rec->orig = (struct wlr_box){
+	    .x = sx, .y = sy, .width = dst_w, .height = dst_h};
+}
+
+static void close_snapshot_apply_opacity(struct wlr_scene_buffer *buffer,
+					 int sx, int sy, void *data) {
+	(void)sx;
+	(void)sy;
+	wlr_scene_buffer_set_opacity(buffer, *(float *)data);
+}
+
+void shale_scene_start_close_snapshot(struct shale_server *server,
+				      struct wlr_scene_tree *parent,
+				      struct wlr_scene_node *source_root,
+				      struct wlr_box box_from,
+				      struct wlr_box box_to, uint32_t tracks,
+				      double opacity_from, double opacity_to,
+				      uint32_t duration_ms,
+				      struct shale_curve curve) {
+	if (server == NULL || parent == NULL || source_root == NULL ||
+	    tracks == 0 || duration_ms == 0) {
+		return;
+	}
+	struct shale_close_snapshot *snap = shale_xcalloc(1, sizeof(*snap));
+	if (snap == NULL) {
+		return;
+	}
+	snap->tree = wlr_scene_tree_create(parent);
+	if (snap->tree == NULL) {
+		free(snap);
+		return;
+	}
+	struct close_snapshot_capture_ctx capture_ctx = {.snap = snap};
+	wlr_scene_node_for_each_buffer(source_root, close_snapshot_capture_buffer,
+				       &capture_ctx);
+	if (snap->buffer_count == 0) {
+		/* Nothing was ever committed (e.g. closed before its first
+		 * commit) -- nothing to animate. */
+		wlr_scene_node_destroy(&snap->tree->node);
+		free(snap);
+		return;
+	}
+	snap->orig_box = box_from;
+	wlr_scene_node_set_position(&snap->tree->node, box_from.x, box_from.y);
+	snap->anim = (struct shale_animation_state){
+	    .active = true,
+	    .tracks = tracks,
+	    .start_ms = now_msec(),
+	    .duration_ms = duration_ms,
+	    .curve = curve,
+	    .opacity_from = opacity_from,
+	    .opacity_to = opacity_to,
+	    .box_from = box_from,
+	    .box_to = box_to,
+	};
+	wl_list_insert(&server->close_snapshots, &snap->link);
+	animation_schedule(server);
+}
+
+static void close_snapshot_destroy(struct shale_close_snapshot *snap) {
+	wl_list_remove(&snap->link);
+	wlr_scene_node_destroy(&snap->tree->node);
+	free(snap);
+}
+
+static void close_snapshot_tick(struct shale_close_snapshot *snap,
+				uint32_t now, bool *any_active) {
+	struct shale_animation_state *anim = &snap->anim;
+	double raw_t = anim_state_progress(anim, now);
+	bool done = raw_t >= 1.0;
+	double eased = shale_curve_eval(anim->curve, raw_t);
+
+	if (anim->tracks & SHALE_ANIM_TRACK_OPACITY) {
+		float opacity =
+		    done ? (float)anim->opacity_to
+			 : (float)anim_opacity_at(anim, eased);
+		wlr_scene_node_for_each_buffer(&snap->tree->node,
+					       close_snapshot_apply_opacity,
+					       &opacity);
+	}
+	if (anim->tracks & SHALE_ANIM_TRACK_SCALE) {
+		struct wlr_box box =
+		    done ? anim->box_to : lerp_box(anim->box_from, anim->box_to, eased);
+		wlr_scene_node_set_position(&snap->tree->node, box.x, box.y);
+		/* Scale every captured buffer's position/size in lockstep so
+		 * a multi-buffer surface shrinks/grows as one rigid unit
+		 * around snap->orig_box, matching animation_apply_box()'s
+		 * treatment of a live toplevel's content. */
+		double scale_x = snap->orig_box.width > 0
+				     ? (double)box.width / snap->orig_box.width
+				     : 1.0;
+		double scale_y = snap->orig_box.height > 0
+				     ? (double)box.height / snap->orig_box.height
+				     : 1.0;
+		for (int i = 0; i < snap->buffer_count; i++) {
+			struct shale_close_snapshot_buffer *rec =
+			    &snap->buffers[i];
+			int x = (int)lround(rec->orig.x * scale_x);
+			int y = (int)lround(rec->orig.y * scale_y);
+			int w = (int)lround(rec->orig.width * scale_x);
+			int h = (int)lround(rec->orig.height * scale_y);
+			if (w < 1) {
+				w = 1;
+			}
+			if (h < 1) {
+				h = 1;
+			}
+			wlr_scene_node_set_position(&rec->node->node, x, y);
+			wlr_scene_buffer_set_dest_size(rec->node, w, h);
+		}
+	}
+	if (done) {
+		close_snapshot_destroy(snap);
+	} else {
+		*any_active = true;
+	}
+}
+
 bool shale_animation_tick(struct shale_server *server) {
 	if (server == NULL) {
 		return false;
@@ -451,6 +682,10 @@ bool shale_animation_tick(struct shale_server *server) {
 		layer_animation_apply_one(layer_surface, ctx.now,
 					  &ctx.any_active);
 	}
+	struct shale_close_snapshot *snap, *snap_tmp;
+	wl_list_for_each_safe(snap, snap_tmp, &server->close_snapshots, link) {
+		close_snapshot_tick(snap, ctx.now, &ctx.any_active);
+	}
 	server->animation_tick_valid = true;
 	server->animation_tick_ms = now;
 	server->animation_tick_any_active = ctx.any_active;
@@ -475,6 +710,7 @@ void shale_animation_init(struct shale_server *server) {
 	    wl_display_get_event_loop(server->wl_display);
 	server->animation_timer =
 	    wl_event_loop_add_timer(loop, animation_timer_cb, server);
+	wl_list_init(&server->close_snapshots);
 }
 
 static void animation_schedule(struct shale_server *server) {
@@ -623,35 +859,45 @@ void shale_toplevel_start_geometry_animation(struct shale_toplevel *toplevel,
 	animation_schedule(toplevel->server);
 }
 
-static void toplevel_start_close_animation(
-    struct shale_toplevel *toplevel,
-    void (*on_complete)(struct shale_toplevel *, void *)) {
+/* Called from the real unmap handler (client unmapped its surface, whether
+ * because the compositor asked it to close/die or the client quit on its
+ * own -- SwayFX and Mango both key their close/fade-out animation off the
+ * real unmap for exactly this reason, not off who requested it). Snapshots
+ * whatever content was still live into an independent, self-animating scene
+ * subtree, so the animation runs on retained pixels instead of the (by this
+ * point already-gone-or-going) live client. Must run before any tree/focus
+ * teardown so the content is still there to capture. */
+void shale_toplevel_start_close_snapshot(struct shale_toplevel *toplevel) {
+	if (toplevel->scene_tree == NULL) {
+		return;
+	}
 	struct shale_anim_kind_spec spec =
 	    toplevel_resolve_kind(toplevel, SHALE_ANIM_KIND_CLOSE);
+	if (spec.duration_ms == 0 || spec.tracks == 0) {
+		return;
+	}
 	uint32_t tracks = spec.tracks;
 	bool have_box;
-	struct wlr_box target = toplevel_current_box(toplevel, &have_box);
+	struct wlr_box outer_from = toplevel_current_box(toplevel, &have_box);
 	if (!have_box) {
 		tracks &= ~SHALE_ANIM_TRACK_SCALE;
 	}
-	struct shale_animation_state *anim = &toplevel->anim;
-	*anim = (struct shale_animation_state){
-	    .active = true,
-	    .tracks = tracks,
-	    .start_ms = now_msec(),
-	    .duration_ms = spec.duration_ms,
-	    .curve = spec.curve,
-	    .on_complete = on_complete,
+	int bw = effect_border_width(toplevel);
+	struct wlr_box content_from = {
+	    .x = outer_from.x + bw,
+	    .y = outer_from.y + bw,
+	    .width = outer_from.width > bw * 2 ? outer_from.width - bw * 2 : 1,
+	    .height = outer_from.height > bw * 2 ? outer_from.height - bw * 2 : 1,
 	};
-	if (tracks & SHALE_ANIM_TRACK_OPACITY) {
-		anim->opacity_from = shale_toplevel_effective_opacity(toplevel);
-		anim->opacity_to = spec.opacity_to;
-	}
-	if (tracks & SHALE_ANIM_TRACK_SCALE) {
-		anim->box_from = target;
-		anim->box_to = shale_anim_scaled_offset_box(target, &spec);
-	}
-	animation_schedule(toplevel->server);
+	struct wlr_box content_to =
+	    (tracks & SHALE_ANIM_TRACK_SCALE)
+		? shale_anim_scaled_offset_box(content_from, &spec)
+		: content_from;
+	double opacity_from = shale_toplevel_effective_opacity(toplevel);
+	shale_scene_start_close_snapshot(
+	    toplevel->server, &toplevel->server->scene->tree,
+	    &toplevel->scene_tree->node, content_from, content_to, tracks,
+	    opacity_from, spec.opacity_to, spec.duration_ms, spec.curve);
 }
 
 static void corner_masks_clear(struct shale_toplevel *toplevel) {
@@ -711,6 +957,19 @@ config_desktop_for_toplevel(struct shale_toplevel *toplevel) {
 	return shale_focused_desktop(toplevel->server);
 }
 
+static int clamp_corner_radius(int radius, int width, int height) {
+	if (radius < 0) {
+		return 0;
+	}
+	if (radius > width / 2) {
+		radius = width / 2;
+	}
+	if (radius > height / 2) {
+		radius = height / 2;
+	}
+	return radius;
+}
+
 static struct wlr_box effect_outer_box(struct shale_toplevel *toplevel) {
 	if (toplevel->node != NULL) {
 		return toplevel->node->rectangle;
@@ -757,20 +1016,25 @@ static void shale_blur_update(struct shale_toplevel *toplevel, bool enabled,
 	if (box.height > bw * 2) {
 		height = box.height - bw * 2;
 	}
+	corner_radius = clamp_corner_radius(corner_radius, width, height);
 	struct shale_desktop *d = config_desktop_for_toplevel(toplevel);
 	int configured_strength = shale_config_get_int_for_desktop(
-	    toplevel->server, d, "blur.strength", 0);
+	    toplevel->server, d, "blur.strength", -1);
 	float strength = 1.0f;
-	if (configured_strength > 0) {
+	if (configured_strength >= 0) {
 		strength = (float)configured_strength / 10.0f;
 	}
 	if (strength > 1.0f) {
 		strength = 1.0f;
 	}
+	if (strength < 0.0f) {
+		strength = 0.0f;
+	}
 	wlr_scene_blur_set_size(toplevel->blur, width, height);
 	wlr_scene_blur_set_corner_radii(toplevel->blur,
 					corner_radii_all(corner_radius));
 	wlr_scene_blur_set_strength(toplevel->blur, strength);
+	wlr_scene_blur_set_alpha(toplevel->blur, 1.0f);
 	struct shale_node *xray_node = toplevel->node;
 	bool xray_explicit = xray_node != NULL
 				 ? xray_node->blur_xray_override
@@ -813,12 +1077,14 @@ void shale_effects_apply_toplevel(struct shale_toplevel *toplevel) {
 	bool blur_dirty = !initialized || applied_blur != blur;
 	bool animation_dirty =
 	    !initialized || !animation_equal(applied_animation, animation);
-	shale_blur_update(toplevel, blur, corner_radius,
-			  effect_outer_box(toplevel));
+	struct wlr_box outer_for_clamp = effect_outer_box(toplevel);
+	shale_blur_update(toplevel, blur, corner_radius, outer_for_clamp);
 	struct opacity_ctx ctx = {
 	    .toplevel = toplevel,
 	    .opacity = (float)shale_toplevel_render_opacity(toplevel),
-	    .corner_radius = corner_radius,
+	    .corner_radius = clamp_corner_radius(corner_radius,
+						 outer_for_clamp.width,
+						 outer_for_clamp.height),
 	    .blur = blur,
 	};
 	wlr_scene_node_for_each_buffer(&toplevel->scene_tree->node,
@@ -1252,18 +1518,20 @@ static int close_safety_timeout_cb(void *data) {
 	return 0;
 }
 
+#define SHALE_CLOSE_SAFETY_TIMEOUT_MS 2000
+
+/* Grace period for the client to actually honor the close/kill request and
+ * unmap. Independent of the close animation's duration now: we no longer
+ * wait for an animation before sending the request (see
+ * shale_toplevel_close()/_kill()), so this is purely "the client is
+ * unresponsive," not "the animation plus the client's response time." */
 static void arm_close_safety_timeout(struct shale_toplevel *toplevel) {
-	struct shale_anim_kind_spec spec =
-	    toplevel_resolve_kind(toplevel, SHALE_ANIM_KIND_CLOSE);
-	if (spec.duration_ms == 0) {
-		return;
-	}
 	struct wl_event_loop *loop =
 	    wl_display_get_event_loop(toplevel->server->wl_display);
 	toplevel->close_timeout_timer =
 	    wl_event_loop_add_timer(loop, close_safety_timeout_cb, toplevel);
 	wl_event_source_timer_update(toplevel->close_timeout_timer,
-				     (int)(spec.duration_ms * 2));
+				     SHALE_CLOSE_SAFETY_TIMEOUT_MS);
 }
 
 void shale_toplevel_start_hide_animation(
@@ -1308,47 +1576,29 @@ void shale_toplevel_start_hide_animation(
 	animation_schedule(toplevel->server);
 }
 
-static void close_animation_send_close(struct shale_toplevel *toplevel,
-				       void *data) {
-	(void)data;
-	shale_toplevel_send_close_now(toplevel);
-	arm_close_safety_timeout(toplevel);
-}
-
-static void close_animation_send_kill(struct shale_toplevel *toplevel,
-				      void *data) {
-	(void)data;
-	shale_toplevel_kill_now(toplevel);
-}
-
-static bool close_animation_enabled(struct shale_toplevel *toplevel) {
-	struct shale_anim_kind_spec spec =
-	    toplevel_resolve_kind(toplevel, SHALE_ANIM_KIND_CLOSE);
-	return spec.duration_ms > 0 && spec.tracks != 0;
-}
-
+/* Sends the close/kill request immediately -- no pre-animation here. The
+ * fade/shrink-out animation happens later, automatically, from the real
+ * unmap handler once the client actually goes away (see
+ * shale_toplevel_start_close_snapshot()), whether that's a prompt response to this
+ * request or the client quitting on its own. This also means the window
+ * never stays focused/interactive for an extra animation-duration window
+ * after a close was requested -- it's exactly as long as the client itself
+ * takes to respond, same as any other compositor. */
 void shale_toplevel_close(struct shale_toplevel *toplevel) {
 	if (toplevel->close_pending) {
 		return;
 	}
-	if (!close_animation_enabled(toplevel)) {
-		shale_toplevel_send_close_now(toplevel);
-		return;
-	}
 	toplevel->close_pending = true;
-	toplevel_start_close_animation(toplevel, close_animation_send_close);
+	shale_toplevel_send_close_now(toplevel);
+	arm_close_safety_timeout(toplevel);
 }
 
 void shale_toplevel_kill(struct shale_toplevel *toplevel) {
 	if (toplevel->close_pending) {
 		return;
 	}
-	if (!close_animation_enabled(toplevel)) {
-		shale_toplevel_kill_now(toplevel);
-		return;
-	}
 	toplevel->close_pending = true;
-	toplevel_start_close_animation(toplevel, close_animation_send_kill);
+	shale_toplevel_kill_now(toplevel);
 }
 
 static bool rule_bool(struct shale_server *server,
@@ -1863,6 +2113,7 @@ static void xdg_toplevel_unmap(struct wl_listener *listener, void *data) {
 	(void)data;
 	struct shale_toplevel *toplevel =
 	    wl_container_of(listener, toplevel, unmap);
+	shale_toplevel_start_close_snapshot(toplevel);
 	unmanage_toplevel(toplevel);
 }
 
@@ -2028,6 +2279,9 @@ static void xdg_toplevel_destroy(struct wl_listener *listener, void *data) {
 	}
 	if (toplevel->blur != NULL) {
 		wlr_scene_node_destroy(&toplevel->blur->node);
+	}
+	if (toplevel->shadow != NULL) {
+		wlr_scene_node_destroy(&toplevel->shadow->node);
 	}
 	if (toplevel->dim_overlay != NULL) {
 		wlr_scene_node_destroy(&toplevel->dim_overlay->node);

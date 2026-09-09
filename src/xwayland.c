@@ -18,6 +18,7 @@ static void xwayland_surface_unmap(struct wl_listener *listener, void *data) {
 		wlr_scene_node_set_enabled(&toplevel->scene_tree->node, false);
 		return;
 	}
+	shale_toplevel_start_close_snapshot(toplevel);
 	shale_foreign_toplevel_destroy(toplevel);
 	shale_toplevel_reset_animation_state(toplevel);
 	if (toplevel == toplevel->server->grabbed_toplevel) {
@@ -81,6 +82,8 @@ static void xwayland_surface_dissociate(struct wl_listener *listener,
 			toplevel->border_corner[i] = NULL;
 		}
 		toplevel->dim_overlay = NULL;
+		toplevel->blur = NULL;
+		toplevel->shadow = NULL;
 	}
 }
 
@@ -185,6 +188,8 @@ static void xwayland_surface_destroy(struct wl_listener *listener, void *data) {
 			toplevel->border_corner[i] = NULL;
 		}
 		toplevel->dim_overlay = NULL;
+		toplevel->blur = NULL;
+		toplevel->shadow = NULL;
 	}
 	for (int i = 0; i < 4; i++) {
 		if (toplevel->border[i] != NULL) {

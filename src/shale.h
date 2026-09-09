@@ -556,6 +556,11 @@ struct shale_server {
 	struct shale_hkd_state hkd;
 	struct shale_easymotion easymotion;
 	struct wl_event_source *animation_timer;
+	/* shale_close_snapshot.link -- independent retained-buffer close/fade
+	 * animations for toplevels and layer-shell surfaces that have already
+	 * unmapped, driven by the same tick as everything else in
+	 * shale_animation_tick(). See surface.c. */
+	struct wl_list close_snapshots;
 	bool animation_tick_valid;
 	uint32_t animation_tick_ms;
 	bool animation_tick_any_active;
@@ -687,6 +692,7 @@ struct shale_toplevel {
 	struct wlr_output *foreign_output;
 	struct wlr_scene_tree *scene_tree;
 	struct wlr_scene_blur *blur;
+	struct wlr_scene_shadow *shadow;
 	struct wlr_scene_rect *border[4];	 /* north, south, west, east */
 	struct wlr_scene_rect *border_corner[4]; /* nw, ne, se, sw */
 	struct wlr_scene_rect *dim_overlay;
@@ -1032,6 +1038,12 @@ void shale_toplevel_set_fullscreen(struct shale_toplevel *toplevel,
 				   bool fullscreen);
 void shale_toplevel_close(struct shale_toplevel *toplevel);
 void shale_toplevel_kill(struct shale_toplevel *toplevel);
+/* Captures a close/fade-out snapshot from the toplevel's still-live content
+ * and starts its independent close animation. Call this from the real
+ * unmap handler, before any tree/focus teardown -- see
+ * shale_scene_start_close_snapshot(). A no-op if no close animation is
+ * configured or the toplevel never committed a buffer. */
+void shale_toplevel_start_close_snapshot(struct shale_toplevel *toplevel);
 pid_t shale_toplevel_pid(struct shale_toplevel *toplevel);
 void shale_toplevel_reset_animation_state(struct shale_toplevel *toplevel);
 void shale_toplevel_start_geometry_animation(struct shale_toplevel *toplevel,
@@ -1039,6 +1051,15 @@ void shale_toplevel_start_geometry_animation(struct shale_toplevel *toplevel,
 					     struct wlr_box to,
 					     uint32_t duration_ms,
 					     struct shale_curve curve);
+/* Returns the box the toplevel is visually at *right now*: the current
+ * point along an in-flight scale-track animation, or `fallback` if no such
+ * animation is active. Callers retargeting a move/resize animation must
+ * sample this as the new `from`, never the previous animation's final
+ * target -- otherwise the window snaps to the stale target before easing
+ * on toward the new one. */
+struct wlr_box
+shale_toplevel_current_animated_box(struct shale_toplevel *toplevel,
+				    struct wlr_box fallback);
 void shale_toplevel_start_show_animation(struct shale_toplevel *toplevel);
 void shale_toplevel_start_hide_animation(
     struct shale_toplevel *toplevel,
@@ -1077,10 +1098,28 @@ bool shale_toplevel_effective_blur_xray(struct shale_toplevel *toplevel);
 bool shale_toplevel_effective_blur_ignore_transparent(
     struct shale_toplevel *toplevel);
 double shale_toplevel_effective_dim_inactive(struct shale_toplevel *toplevel);
+bool shale_toplevel_effective_shadow(struct shale_toplevel *toplevel);
 void shale_effects_apply_toplevel(struct shale_toplevel *toplevel);
 void shale_effects_apply_all(struct shale_server *server);
 void shale_animation_init(struct shale_server *server);
 bool shale_animation_tick(struct shale_server *server);
+/* Snapshots every buffer currently under `source_root` (positions captured
+ * relative to it) into an independent, self-destroying scene subtree parented
+ * at `parent`, animates that snapshot through the given close/hide-style
+ * animation, then tears it down -- so the animation runs on retained content
+ * after the real surface is already gone/hidden, instead of on the live
+ * client (which would otherwise stay focused/interactive/re-rendering for
+ * the whole animation). `box_from`/`box_to` are in `parent`-relative
+ * coordinates. A no-op (returns immediately, nothing to clean up) if
+ * `tracks` is 0 or `duration_ms` is 0. */
+void shale_scene_start_close_snapshot(struct shale_server *server,
+				      struct wlr_scene_tree *parent,
+				      struct wlr_scene_node *source_root,
+				      struct wlr_box box_from,
+				      struct wlr_box box_to, uint32_t tracks,
+				      double opacity_from, double opacity_to,
+				      uint32_t duration_ms,
+				      struct shale_curve curve);
 void shale_animation_defer_watchdog(struct shale_server *server,
 				    bool any_active);
 void shale_corner_update(struct shale_toplevel *toplevel);
