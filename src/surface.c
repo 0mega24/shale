@@ -23,6 +23,7 @@
 struct opacity_ctx {
 	float opacity;
 	int corner_radius;
+	struct wlr_surface *root_surface;
 };
 
 struct animation_tick_ctx {
@@ -59,15 +60,13 @@ static void set_buffer_opacity(struct wlr_scene_buffer *buffer, int sx, int sy,
 	}
 	wlr_scene_buffer_set_opacity(buffer, opacity);
 
-	/* Popups (dropdowns/tooltips/context menus) are children of the same
-	 * scene_tree as their parent toplevel but must not inherit its corner
-	 * rounding. */
-	bool is_popup = scene_surface != NULL &&
-			wlr_xdg_popup_try_from_wlr_surface(
-			    scene_surface->surface) != NULL;
-	if (!is_popup) {
+	/* The radius describes the outer toplevel, not each independently
+	 * positioned subsurface or popup within it.  Rounding those children
+	 * creates holes and dark rectangular seams at their own boundaries. */
+	if (scene_surface != NULL &&
+	    scene_surface->surface == ctx->root_surface) {
 		wlr_scene_buffer_set_corner_radii(buffer,
-						  corner_radii_all(ctx->corner_radius));
+					 corner_radii_all(ctx->corner_radius));
 	}
 }
 
@@ -88,11 +87,19 @@ static void apply_content_crop(struct wlr_scene_buffer *buffer, int sx,
 	(void)sy;
 	struct wlr_scene_surface *scene_surface =
 	    wlr_scene_surface_try_from_buffer(buffer);
-	if (ctx->has_crop && scene_surface != NULL &&
-	    scene_surface->surface == ctx->surface) {
+	if (scene_surface == NULL || scene_surface->surface != ctx->surface) {
+		/* Older Shale builds incorrectly stretched every subsurface and popup
+		 * to the root window size. Restore their wlroots-managed natural size;
+		 * only the xdg_toplevel root is a geometry-animation target. */
+		wlr_scene_buffer_set_dest_size(buffer, 0, 0);
+		return;
+	}
+	if (ctx->has_crop) {
 		wlr_scene_buffer_set_source_box(buffer, &ctx->src_box);
 		wlr_scene_node_set_position(&buffer->node, ctx->offset_x,
 					    ctx->offset_y);
+	} else {
+		wlr_scene_buffer_set_source_box(buffer, NULL);
 	}
 	/* dest_size must always be set explicitly alongside any src_box crop:
 	 * per wlroots' render math, an unset dest_size with a crop in effect
@@ -310,6 +317,7 @@ static void animation_apply_one(struct shale_toplevel *toplevel, uint32_t now,
 		struct opacity_ctx ctx = {
 		    .opacity = (float)opacity,
 		    .corner_radius = corner_radius,
+		    .root_surface = shale_toplevel_surface(toplevel),
 		};
 		wlr_scene_node_for_each_buffer(&toplevel->scene_tree->node,
 					       set_buffer_opacity, &ctx);
@@ -1016,6 +1024,7 @@ void shale_effects_apply_toplevel(struct shale_toplevel *toplevel) {
 	    .corner_radius = clamp_corner_radius(corner_radius,
 						 outer_for_clamp.width,
 						 outer_for_clamp.height),
+	    .root_surface = shale_toplevel_surface(toplevel),
 	};
 	wlr_scene_node_for_each_buffer(&toplevel->scene_tree->node,
 				       set_buffer_opacity, &ctx);
@@ -2430,6 +2439,18 @@ static void xdg_activation_request_activate(struct wl_listener *listener,
 }
 
 void shale_surface_init(struct shale_server *server) {
+	/* GTK applications such as Ghostty still use the KDE server-decoration
+	 * protocol to choose between their own title bar and compositor borders.
+	 * Sway/SwayFX advertise this alongside xdg-decoration; doing the same
+	 * avoids an unnecessary CSD fallback without application-specific rules. */
+	server->server_decoration_manager =
+	    wlr_server_decoration_manager_create(server->wl_display);
+	if (server->server_decoration_manager != NULL) {
+		wlr_server_decoration_manager_set_default_mode(
+		    server->server_decoration_manager,
+		    WLR_SERVER_DECORATION_MANAGER_MODE_SERVER);
+	}
+
 	server->xdg_shell = wlr_xdg_shell_create(server->wl_display, 3);
 	server->new_xdg_toplevel.notify = server_new_xdg_toplevel;
 	wl_signal_add(&server->xdg_shell->events.new_toplevel,
