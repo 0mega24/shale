@@ -26,6 +26,10 @@ function M.setup()
 		normal_border_color = "#505050",
 		presel_feedback_color = "#FF00FF",
 		presel_feedback_fill_alpha = 0.5,
+		pointer_move_preview_color = "#FF00FF",
+		pointer_move_preview_fill_alpha = 0.5,
+		-- Time allowed between a leader chord and its first table key.
+		["bindings.chain_timeout_ms"] = 1000,
 		split_ratio = 0.5,
 		borderless_monocle = true,
 		gapless_monocle = true,

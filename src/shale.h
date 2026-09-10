@@ -169,6 +169,14 @@ enum shale_dir {
 	DIR_EAST,
 };
 
+enum shale_tiled_drop_zone {
+	SHALE_DROP_CENTER,
+	SHALE_DROP_NORTH,
+	SHALE_DROP_EAST,
+	SHALE_DROP_SOUTH,
+	SHALE_DROP_WEST,
+};
+
 enum shale_flip {
 	FLIP_HORIZONTAL,
 	FLIP_VERTICAL,
@@ -644,6 +652,14 @@ struct shale_server {
 	struct shale_node *resize_fence_h;
 	double tiled_grab_x, tiled_grab_y; /* last cursor position seen during a
 					      tiled resize drag */
+	/* Tiled pointer moves follow SwayFX's deferred-drop model: motion only
+	 * updates this non-interactive preview, and button release performs the
+	 * tree mutation.  IDs are used instead of borrowed node/desktop pointers
+	 * because a drop target can disappear while the button is held. */
+	struct wlr_scene_rect *tiled_move_preview;
+	uint32_t tiled_move_target_node_id;
+	uint32_t tiled_move_target_desktop_id;
+	enum shale_tiled_drop_zone tiled_move_target_zone;
 
 	struct wlr_output_layout *output_layout;
 	struct wlr_output_manager_v1 *output_manager;
@@ -1254,6 +1270,12 @@ struct shale_node *shale_tree_find_fence(struct shale_node *n,
 					 enum shale_dir dir);
 void shale_tree_swap_clients(struct shale_server *server, struct shale_node *a,
 			     struct shale_node *b);
+bool shale_tree_move_toplevel_to_edge(
+    struct shale_server *server, struct shale_toplevel *toplevel,
+    struct shale_node *target, enum shale_tiled_drop_zone zone);
+enum shale_tiled_drop_zone shale_tiled_drop_box(struct wlr_box target,
+						double lx, double ly,
+						struct wlr_box *preview);
 void shale_toplevel_apply_outer_box(struct shale_toplevel *toplevel,
 				    struct wlr_box box);
 

@@ -198,6 +198,52 @@ static void test_desktop_index_selector(void) {
 	CHECK(ipc_selector_resolve_desktop_ptr(&server, &missing) == NULL);
 }
 
+static void test_monitor_qualified_desktop_selector(void) {
+	struct shale_server server;
+	build_grid(&server);
+	struct shale_monitor *left = server.mon;
+	snprintf(left->desk->name, sizeof(left->desk->name), "3");
+
+	struct shale_monitor *right = calloc(1, sizeof(*right));
+	struct shale_desktop *right_two = calloc(1, sizeof(*right_two));
+	snprintf(right->name, sizeof(right->name), "desk-right");
+	snprintf(right_two->name, sizeof(right_two->name), "2");
+	right_two->monitor = right;
+	right->desk = right_two;
+	right->desk_head = right_two;
+	right->desk_tail = right_two;
+	right->prev = left;
+	left->next = right;
+	server.mon_tail = right;
+
+	struct ipc_selector qualified = {
+	    .present = true,
+	    .ref = SEL_NAME,
+	};
+	snprintf(qualified.name, sizeof(qualified.name), "desk-right/2");
+	CHECK(ipc_selector_resolve_desktop_ptr(&server, &qualified) == right_two);
+	snprintf(qualified.name, sizeof(qualified.name), "next/2");
+	CHECK(ipc_selector_resolve_desktop_ptr(&server, &qualified) == right_two);
+	snprintf(qualified.name, sizeof(qualified.name), "focused/3");
+	CHECK(ipc_selector_resolve_desktop_ptr(&server, &qualified) == left->desk);
+	snprintf(qualified.name, sizeof(qualified.name), "^2/2");
+	CHECK(ipc_selector_resolve_desktop_ptr(&server, &qualified) == right_two);
+	snprintf(qualified.name, sizeof(qualified.name), "^1/3");
+	CHECK(ipc_selector_resolve_desktop_ptr(&server, &qualified) == left->desk);
+
+	/* .local must disambiguate duplicate names in favor of the focused
+	 * monitor rather than returning the first global match. */
+	snprintf(left->desk->name, sizeof(left->desk->name), "2");
+	server.mon = right;
+	struct ipc_selector local = {
+	    .present = true,
+	    .ref = SEL_NAME,
+	    .local = true,
+	};
+	snprintf(local.name, sizeof(local.name), "2");
+	CHECK(ipc_selector_resolve_desktop_ptr(&server, &local) == right_two);
+}
+
 int main(void) {
 	test_focused();
 	test_directional();
@@ -207,6 +253,7 @@ int main(void) {
 	test_name_lookup_by_id();
 	test_desktop_monitor_selectors();
 	test_desktop_index_selector();
+	test_monitor_qualified_desktop_selector();
 
 	if (failures > 0) {
 		fprintf(stderr, "%d failure(s)\n", failures);

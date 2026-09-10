@@ -90,6 +90,7 @@ selector grammar unchanged.
 | `west` / `east` / `north` / `south` | directional, node selectors only |
 | `<NAME>` | an explicit desktop or monitor name |
 | `<NAME>.local` | scoped to the current monitor/desktop |
+| `<MONITOR>/<NAME>` | a desktop name scoped to an explicit monitor; the monitor part may also be `focused`, `next`, `prev`, or an ordinal such as `^2` |
 | `.<modifier>` | a filter, e.g. `.floating`, `.tiled`, `.hidden`, `.urgent`, `.leaf`, `.window` |
 | `.[~\|!]<modifier>` | per-segment negation: prefix any dot-chained modifier with `~` or `!` (both accepted) to require it be false, e.g. `next.local.leaf.!hidden.!scratch` or `focused.~tiled` |
 
@@ -257,7 +258,12 @@ global. Core keys mirror bspwm's config names unchanged: `border_width`,
 `window_gap`, `split_ratio`, `borderless_monocle`, `gapless_monocle`,
 `focused_border_color`, `normal_border_color`, `urgent_border_color`,
 `presel_feedback_color`, `presel_feedback_fill_alpha`, `pointer_modifier`,
-`pointer_action1/2/3`. Color values accept `#RRGGBB` or `#RRGGBBAA`.
+`pointer_action1/2/3`, `pointer_move_preview_color`, and
+`pointer_move_preview_fill_alpha`. The pointer-move preview uses Sway's five
+drop zones: the centered region swaps locations, while the four edge zones
+(each 30% of the target's shorter dimension) insert the dragged window on that
+side and change the BSP split axis as needed. Color values accept `#RRGGBB` or
+`#RRGGBBAA`.
 `window_gap` is the outer gap applied where a leaf's edge meets the
 desktop's usable-area boundary; `window_gap_inner` is applied where a
 leaf's edge meets a split fence against a sibling (split each get half of
@@ -282,6 +288,28 @@ Shale-extension namespaces:
 
 `opacity.*`/`blur.*`/`corner.*` set the defaults consumed by scenefx
 setters (§10); they are not shale's own render passes.
+
+### Staged and modal bindings
+
+`bind()` and `wm --bind` accept up to eight chords. Separate chords with `;`
+for a tmux-style one-shot leader, or with `:` for a locked key table:
+
+```lua
+-- super+w, then s; swap monitor 2/desktop 2 with monitor 1/desktop 3.
+bind("super+w;s", "shalec desktop ^2/2 -s ^1/3")
+
+-- super+w, then h/j/k/l; remain in this table for more h/j/k/l presses.
+-- Escape leaves the table.
+bind("super+w:h", "shalec node -f west")
+bind("super+w:j", "shalec node -f south")
+bind("super+w:k", "shalec node -f north")
+bind("super+w:l", "shalec node -f east")
+```
+
+Before the second chord is entered, a one-shot chain expires after
+`bindings.chain_timeout_ms` (1000 ms by default). Locked tables do not expire;
+press Escape to leave them. Prefix a chord with `@` to match key release or
+`~` to replay the event to the focused client.
 
 ### `wm` — compositor-level control
 

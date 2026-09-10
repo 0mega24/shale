@@ -85,6 +85,8 @@ static const struct default_kv defaults[] = {
     {"pointer_action1", "move"},
     {"pointer_action2", "resize_side"},
     {"pointer_action3", "resize_corner"},
+    {"pointer_move_preview_color", "#5CC4C4"},
+    {"pointer_move_preview_fill_alpha", "0.35"},
     {"xwayland.enabled", "true"},
     {"idle.dim_color", "#00000090"},
 };

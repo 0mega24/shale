@@ -245,9 +245,73 @@ ipc_selector_resolve_desktop_ptr(struct shale_server *server,
 		}
 		return m->desk_tail;
 	case SEL_NAME:
-		if (sel->name[0] == '^') {
+		/* A desktop name is only globally unique by convention.  Accept
+		 * MONITOR/DESKTOP so duplicate names in per-monitor rings remain
+		 * addressable, including relative focused/next/prev monitors. */
+		const char *desktop_name = sel->name;
+		const char *slash = strrchr(sel->name, '/');
+		if (slash != NULL) {
+			char monitor_name[128];
+			size_t len = (size_t)(slash - sel->name);
+			if (len == 0 || len >= sizeof(monitor_name) || slash[1] == '\0') {
+				return NULL;
+			}
+			memcpy(monitor_name, sel->name, len);
+			monitor_name[len] = '\0';
+			desktop_name = slash + 1;
+			if (strcmp(monitor_name, "focused") == 0) {
+				m = shale_focused_monitor(server);
+			} else if (strcmp(monitor_name, "next") == 0) {
+				struct shale_monitor *focused =
+				    shale_focused_monitor(server);
+				m = focused != NULL && focused->next != NULL
+					? focused->next
+					: server->mon_head;
+			} else if (strcmp(monitor_name, "prev") == 0) {
+				struct shale_monitor *focused =
+				    shale_focused_monitor(server);
+				m = focused != NULL && focused->prev != NULL
+					? focused->prev
+					: server->mon_tail;
+			} else if (monitor_name[0] == '^') {
+				char *end;
+				unsigned long index =
+				    strtoul(monitor_name + 1, &end, 10);
+				m = server->mon_head;
+				if (index == 0 || *end != '\0') {
+					m = NULL;
+				} else {
+					for (unsigned long i = 1;
+					     m != NULL && i < index; i++) {
+						m = m->next;
+					}
+				}
+			} else {
+				m = NULL;
+				for (struct shale_monitor *candidate = server->mon_head;
+				     candidate != NULL; candidate = candidate->next) {
+					char identity[128];
+					shale_monitor_identity_string(
+					    candidate, identity, sizeof(identity));
+					if (strcmp(candidate->name, monitor_name) == 0 ||
+					    strcmp(shale_monitor_connector(candidate),
+						   monitor_name) == 0 ||
+					    strcmp(identity, monitor_name) == 0) {
+						m = candidate;
+						break;
+					}
+				}
+			}
+			if (m == NULL) {
+				return NULL;
+			}
+		} else if (!sel->local && sel->name[0] != '^') {
+			m = NULL;
+		}
+
+		if (desktop_name[0] == '^') {
 			char *end;
-			unsigned long index = strtoul(sel->name + 1, &end, 10);
+			unsigned long index = strtoul(desktop_name + 1, &end, 10);
 			if (index == 0 || *end != '\0') {
 				return NULL;
 			}
@@ -263,13 +327,18 @@ ipc_selector_resolve_desktop_ptr(struct shale_server *server,
 			}
 			return NULL;
 		}
-		for (struct shale_monitor *mon = server->mon_head; mon != NULL;
+		struct shale_monitor *first = m != NULL ? m : server->mon_head;
+		struct shale_monitor *last = m;
+		for (struct shale_monitor *mon = first; mon != NULL;
 		     mon = mon->next) {
 			for (struct shale_desktop *d = mon->desk_head;
 			     d != NULL; d = d->next) {
-				if (strcmp(sel->name, d->name) == 0) {
+				if (strcmp(desktop_name, d->name) == 0) {
 					return d;
 				}
+			}
+			if (mon == last) {
+				break;
 			}
 		}
 		return NULL;

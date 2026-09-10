@@ -2164,6 +2164,73 @@ void shale_tree_swap_clients(struct shale_server *server, struct shale_node *a,
 	}
 }
 
+bool shale_tree_move_toplevel_to_edge(
+    struct shale_server *server, struct shale_toplevel *toplevel,
+    struct shale_node *target, enum shale_tiled_drop_zone zone) {
+	if (server == NULL || toplevel == NULL || toplevel->node == NULL ||
+	    target == NULL || target == toplevel->node || !shale_is_leaf(target) ||
+	    zone == SHALE_DROP_CENTER) {
+		return false;
+	}
+
+	struct shale_node *moving = toplevel->node;
+	struct shale_desktop *src =
+	    shale_node_owning_desktop(server, moving);
+	struct shale_desktop *dest =
+	    shale_node_owning_desktop(server, target);
+	if (src == NULL || dest == NULL) {
+		return false;
+	}
+
+	shale_presel_free(server, moving);
+	unlink_from_tree(server, src, moving);
+	moving->parent = NULL;
+	moving->first_child = NULL;
+	moving->second_child = NULL;
+
+	/* Detaching can collapse the target's former parent when the two leaves
+	 * were siblings, so resolve its placement only after the detach. */
+	struct shale_node *old_parent = target->parent;
+	bool target_was_first = shale_is_first_child(target);
+	struct shale_node *split = make_node(server);
+	split->parent = old_parent;
+	split->split_ratio = 0.5;
+	if (zone == SHALE_DROP_WEST || zone == SHALE_DROP_EAST) {
+		split->split_type = TYPE_VERTICAL;
+	} else {
+		split->split_type = TYPE_HORIZONTAL;
+	}
+	if (zone == SHALE_DROP_WEST || zone == SHALE_DROP_NORTH) {
+		split->first_child = moving;
+		split->second_child = target;
+	} else {
+		split->first_child = target;
+		split->second_child = moving;
+	}
+	moving->parent = split;
+	target->parent = split;
+	if (old_parent != NULL) {
+		if (target_was_first) {
+			old_parent->first_child = split;
+		} else {
+			old_parent->second_child = split;
+		}
+	} else {
+		dest->root = split;
+	}
+	dest->focus = moving;
+
+	bool visible = dest->monitor != NULL && dest->monitor->desk == dest;
+	if (toplevel->scene_tree != NULL) {
+		wlr_scene_node_set_enabled(&toplevel->scene_tree->node, visible);
+	}
+	if (src != dest) {
+		shale_tree_relayout_monitor(server, src->monitor);
+	}
+	shale_tree_relayout_monitor(server, dest->monitor);
+	return true;
+}
+
 void shale_tree_set_fullscreen(struct shale_server *server,
 			       struct shale_toplevel *toplevel, bool enable) {
 	struct shale_node *n = toplevel->node;

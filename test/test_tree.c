@@ -44,6 +44,8 @@ static struct shale_node *fixture(void) {
 	return container(left, right, TYPE_VERTICAL, 0.60);
 }
 
+static void setup_server(struct shale_server *server, int w, int h);
+
 static void test_leaf_order(void) {
 	struct shale_node *root = fixture();
 	struct shale_node *a = shale_first_extrema(root);
@@ -107,6 +109,120 @@ static void test_circulate(void) {
 	shale_circulate_leaves(&desktop, CIRCULATE_BACKWARD);
 	CHECK(shale_first_extrema(root)->client == &clients[0]);
 	CHECK(clients[0].node == shale_first_extrema(root));
+}
+
+static void test_swap_clients_animates_from_previous_locations(void) {
+	struct shale_server server;
+	setup_server(&server, 200, 100);
+	server.scene = wlr_scene_create();
+	CHECK(server.scene != NULL);
+	CHECK(shale_fx_scene_init(&server));
+	shale_anim_profile_store_init(&server);
+	wl_list_init(&server.outputs);
+
+	shale_tree_insert_receptacle(&server);
+	shale_tree_insert_receptacle(&server);
+	struct shale_node *left = shale_first_extrema(server.mon->desk->root);
+	struct shale_node *right = shale_next_leaf(left, server.mon->desk->root);
+	struct shale_toplevel a = {.server = &server, .node = left};
+	struct shale_toplevel b = {.server = &server, .node = right};
+	a.scene_tree = wlr_scene_tree_create(
+	    shale_fx_layer(&server, SHALE_FX_TILED_NORMAL));
+	b.scene_tree = wlr_scene_tree_create(
+	    shale_fx_layer(&server, SHALE_FX_TILED_NORMAL));
+	CHECK(a.scene_tree != NULL && b.scene_tree != NULL);
+	wl_list_init(&a.corner_masks);
+	wl_list_init(&b.corner_masks);
+	a.corner_masks_initialized = true;
+	b.corner_masks_initialized = true;
+	left->client = &a;
+	right->client = &b;
+	a.last_outer_box = left->rectangle;
+	b.last_outer_box = right->rectangle;
+	a.has_outer_box = true;
+	b.has_outer_box = true;
+	struct wlr_box a_from = a.last_outer_box;
+	struct wlr_box b_from = b.last_outer_box;
+
+	shale_tree_swap_clients(&server, left, right);
+
+	CHECK(a.node == right && b.node == left);
+	CHECK(a.anim.active && b.anim.active);
+	CHECK(a.anim.box_from.x == a_from.x);
+	CHECK(a.anim.box_to.x == right->rectangle.x);
+	CHECK(b.anim.box_from.x == b_from.x);
+	CHECK(b.anim.box_to.x == left->rectangle.x);
+	wlr_scene_node_destroy(&server.scene->tree.node);
+}
+
+static void test_tiled_drop_box_uses_five_sway_zones(void) {
+	struct wlr_box target = {10, 20, 100, 100};
+	struct wlr_box preview;
+
+	CHECK(shale_tiled_drop_box(target, 60, 70, &preview) ==
+	      SHALE_DROP_CENTER);
+	CHECK(preview.x == 40 && preview.y == 50);
+	CHECK(preview.width == 40 && preview.height == 40);
+
+	CHECK(shale_tiled_drop_box(target, 60, 25, &preview) ==
+	      SHALE_DROP_NORTH);
+	CHECK(preview.x == 10 && preview.y == 20);
+	CHECK(preview.width == 100 && preview.height == 30);
+
+	CHECK(shale_tiled_drop_box(target, 105, 70, &preview) ==
+	      SHALE_DROP_EAST);
+	CHECK(preview.x == 80 && preview.width == 30);
+	CHECK(shale_tiled_drop_box(target, 60, 115, &preview) ==
+	      SHALE_DROP_SOUTH);
+	CHECK(preview.y == 90 && preview.height == 30);
+	CHECK(shale_tiled_drop_box(target, 15, 70, &preview) ==
+	      SHALE_DROP_WEST);
+	CHECK(preview.x == 10 && preview.width == 30);
+}
+
+static void test_edge_drop_changes_split_orientation(void) {
+	struct shale_server server;
+	setup_server(&server, 300, 300);
+	server.scene = wlr_scene_create();
+	CHECK(server.scene != NULL);
+	CHECK(shale_fx_scene_init(&server));
+	shale_anim_profile_store_init(&server);
+	wl_list_init(&server.outputs);
+	struct shale_node *a = leaf(1);
+	struct shale_node *moving = leaf(2);
+	struct shale_node *target = leaf(3);
+	struct shale_node *stack =
+	    container(a, moving, TYPE_HORIZONTAL, 0.5);
+	server.mon->desk->root =
+	    container(stack, target, TYPE_VERTICAL, 0.5);
+	shale_apply_layout(&server, server.mon->desk->root,
+			   (struct wlr_box){0, 0, 300, 300});
+
+	struct shale_toplevel toplevel = {
+	    .server = &server,
+	    .node = moving,
+	};
+	toplevel.scene_tree = wlr_scene_tree_create(
+	    shale_fx_layer(&server, SHALE_FX_TILED_NORMAL));
+	wl_list_init(&toplevel.corner_masks);
+	toplevel.corner_masks_initialized = true;
+	moving->client = &toplevel;
+	toplevel.last_outer_box = moving->rectangle;
+	toplevel.has_outer_box = true;
+	struct wlr_box moving_from = moving->rectangle;
+	CHECK(shale_tree_move_toplevel_to_edge(
+	    &server, &toplevel, target, SHALE_DROP_EAST));
+	CHECK(target->parent == moving->parent);
+	CHECK(target->parent->split_type == TYPE_VERTICAL);
+	CHECK(target->parent->first_child == target);
+	CHECK(target->parent->second_child == moving);
+	CHECK(shale_node_owning_desktop(&server, moving) == server.mon->desk);
+	CHECK(toplevel.anim.active);
+	CHECK(toplevel.anim.box_from.x == moving_from.x);
+	CHECK(toplevel.anim.box_from.y == moving_from.y);
+	CHECK(toplevel.anim.box_to.x == moving->rectangle.x);
+	CHECK(toplevel.anim.box_to.y == moving->rectangle.y);
+	wlr_scene_node_destroy(&server.scene->tree.node);
 }
 
 static void setup_server(struct shale_server *server, int w, int h) {
@@ -853,6 +969,9 @@ int main(void) {
 	test_rotate_and_flip();
 	test_equalize_and_balance();
 	test_circulate();
+	test_swap_clients_animates_from_previous_locations();
+	test_tiled_drop_box_uses_five_sway_zones();
+	test_edge_drop_changes_split_orientation();
 	test_automatic_insertion_policy();
 	test_preselection_insertion();
 	test_third_insert_keeps_grandparent_intact();

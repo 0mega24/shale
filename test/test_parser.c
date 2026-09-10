@@ -168,6 +168,18 @@ static void test_workspace_alias(void) {
 	CHECK(strcmp(cmd.u.desktop.actions[0].sel.name, "web") == 0);
 }
 
+static void test_desktop_monitor_qualified_swap(void) {
+	char *argv[] = {"desktop", "^2/2", "-s", "^1/3"};
+	struct ipc_command cmd;
+	CHECK(parse(argv, 4, &cmd));
+	CHECK(cmd.subject == SUBJ_DESKTOP);
+	CHECK(cmd.u.desktop.target.ref == SEL_NAME);
+	CHECK(strcmp(cmd.u.desktop.target.name, "^2/2") == 0);
+	CHECK(cmd.u.desktop.actions[0].kind == DACT_SWAP);
+	CHECK(cmd.u.desktop.actions[0].sel.ref == SEL_NAME);
+	CHECK(strcmp(cmd.u.desktop.actions[0].sel.name, "^1/3") == 0);
+}
+
 static void test_desktop_layout_cycle(void) {
 	char *argv[] = {"desktop", "-l", "next"};
 	struct ipc_command cmd;
@@ -534,6 +546,7 @@ int main(void) {
 	test_node_split_even();
 	test_desktop_layout();
 	test_workspace_alias();
+	test_desktop_monitor_qualified_swap();
 	test_desktop_layout_cycle();
 	test_desktop_add_void();
 	test_desktop_invalid_layout();

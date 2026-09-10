@@ -10,6 +10,20 @@ local M = {}
 
 local SHALEC = "shalec"
 
+-- Staged bindings use the compositor's native chain syntax. `;` is a
+-- tmux-style one-shot prefix; `:` enters a locked key table which stays active
+-- for subsequent keys until Escape. The leader itself times out according to
+-- config.lua's bindings.chain_timeout_ms.
+local LEADER = "super+w"
+
+local function leader_bind(key, command)
+	bind(LEADER .. ";" .. key, command)
+end
+
+local function mode_bind(key, command)
+	bind(LEADER .. ":" .. key, command)
+end
+
 -- super+{h,j,k,l} focus a direction, super+shift+{h,j,k,l} swap into it --
 -- sxhkdrc's `super + {_,shift + }{h,j,k,l}` -> `bspc node -{f,s} {...}`.
 local DIRECTIONS = {h = "west", j = "south", k = "north", l = "east"}
@@ -59,12 +73,12 @@ local function media_binds()
 	bind("XF86MonBrightnessUp", "brightnessctl set +5%")
 	bind("shift+XF86MonBrightnessDown", "brightnessctl set 25%-")
 	bind("shift+XF86MonBrightnessUp", "brightnessctl set +25%")
-	bind("XF86AudioLowerVolume", "pactl set-sink-volume @DEFAULT_SINK@ -5%")
-	bind("XF86AudioRaiseVolume", "pactl set-sink-volume @DEFAULT_SINK@ +5%")
-	bind("shift+XF86AudioLowerVolume", "pactl set-sink-volume @DEFAULT_SINK@ -25%")
-	bind("shift+XF86AudioRaiseVolume", "pactl set-sink-volume @DEFAULT_SINK@ +25%")
-	bind("XF86AudioMute", "pactl set-sink-mute @DEFAULT_SINK@ toggle")
-	bind("XF86AudioMicMute", "pactl set-source-mute @DEFAULT_SOURCE@ toggle")
+	bind("XF86AudioLowerVolume", "wpctl set-volume @DEFAULT_AUDIO_SINK@ 5%-")
+	bind("XF86AudioRaiseVolume", "wpctl set-volume @DEFAULT_AUDIO_SINK@ 5%+")
+	bind("shift+XF86AudioLowerVolume", "wpctl set-volume @DEFAULT_AUDIO_SINK@ 25%-")
+	bind("shift+XF86AudioRaiseVolume", "wpctl set-volume @DEFAULT_AUDIO_SINK@ 25%+")
+	bind("XF86AudioMute", "wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle")
+	bind("XF86AudioMicMute", "wpctl set-mute @DEFAULT_AUDIO_SOURCE@ toggle")
 	-- playerctl isn't installed on this machine as of writing; the binds are
 	-- harmless (sh -c playerctl ... just fails) but won't do anything until
 	-- it is.
@@ -114,6 +128,18 @@ function M.setup()
 	bind("super+m", SHALEC .. " desktop -l next")
 	bind("alt+Tab", SHALEC .. " node -f next.local.leaf.!hidden.!scratch")
 
+	-- Leader then s swaps desktop 2 on monitor 2 with desktop 3 on monitor 1.
+	-- `MONITOR/DESKTOP` qualification keeps duplicate numeric desktop names
+	-- unambiguous and does not depend on which monitor currently has focus.
+	-- This is one-shot: the leader table closes after the swap.
+	leader_bind("s", SHALEC .. " desktop ^2/2 -s ^1/3")
+
+	-- A persistent navigation table: leader then one direction enters it;
+	-- further h/j/k/l presses need no modifier. Escape returns to normal.
+	for key, dir in pairs(DIRECTIONS) do
+		mode_bind(key, SHALEC .. " node -f " .. dir)
+	end
+
 	bind("super+t", SHALEC .. " node -t tiled")
 	bind("super+shift+t", SHALEC .. " node -t pseudo_tiled")
 	bind("super+s", SHALEC .. " node -t floating")
@@ -138,7 +164,7 @@ function M.setup()
 	scratchpad_binds()
 	media_binds()
 
-	-- screenshot: grim+slurp (both already installed) instead of
+	-- screenshot: grim+slurp (install slurp; grim is already present) instead of
 	-- sxhkdrc's flameshot, which needs a real Wayland-native build to work
 	-- under shale at all and wasn't confirmed to be one.
 	--

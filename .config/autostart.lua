@@ -30,7 +30,9 @@ function M.setup()
 	-- switching to `monitor("<MAKE>:<MODEL>:<SERIAL>", {desktop = {...}})`
 	-- in config.lua would make it replug/dock-port stable -- not that it
 	-- matters much for a panel that never moves ports.
-	autostart("shalec monitor focused -d 1 2 3 4 5 6 7 8 9 0")
+	-- Initialize the next monitor too. With one monitor, `next` wraps back to
+	-- `focused`, so the second reset is harmless.
+	autostart("shalec monitor focused -d 1 2 3 4 5 6 7 8 9 0 && shalec monitor next -d 1 2 3 4 5 6 7 8 9 0")
 
 	-- touchpad gestures. Reads libinput directly (not X11), but its default
 	-- gesture ACTIONS (wmctrl/xdotool-based workspace/window switching)
@@ -62,22 +64,22 @@ function M.setup()
 	-- should set themselves once configured.
 	autostart("quickshell")
 
-	-- portals for OBS / PipeWire screen capture. This Artix/runit session
-	-- does not have systemd user activation, so seed D-Bus activation with
-	-- the Wayland session identity and ensure the portal broker is alive.
+	-- Portals for OBS / PipeWire screen capture. Seed D-Bus activation with
+	-- the Wayland session identity and ensure both the broker and wlroots
+	-- backend are alive. Ubuntu installs portal executables in /usr/libexec.
 	autostart("dbus-update-activation-environment XDG_CURRENT_DESKTOP=wlroots:shale XDG_SESSION_DESKTOP=shale XDG_SESSION_TYPE=wayland WAYLAND_DISPLAY")
 	-- pgrep -x matches against the truncated 15-char comm name, and
 	-- "xdg-desktop-portal" and "xdg-desktop-portal-wlr" both truncate to
 	-- the same "xdg-desktop-por" -- an -x guard on one would false-match
 	-- the other. Use -f (full cmdline) against each binary's own path
 	-- instead so the two guards can't collide.
-	autostart("pgrep -f /usr/lib/xdg-desktop-portal$ >/dev/null || XDG_CURRENT_DESKTOP=wlroots:shale XDG_SESSION_DESKTOP=shale XDG_SESSION_TYPE=wayland /usr/lib/xdg-desktop-portal")
+	autostart("pgrep -f /usr/libexec/xdg-desktop-portal$ >/dev/null || XDG_CURRENT_DESKTOP=wlroots:shale XDG_SESSION_DESKTOP=shale XDG_SESSION_TYPE=wayland /usr/libexec/xdg-desktop-portal")
 	-- the broker above only routes requests -- ScreenCast (what OBS's
 	-- "Screen Capture (PipeWire)" source needs) is implemented by this
 	-- backend, not by xdg-desktop-portal-gtk. Without it running,
 	-- wlr-portals.conf's `default=wlr` has nothing to resolve to and OBS
 	-- shows no screen/window capture option at all.
-	autostart("pgrep -f /usr/lib/xdg-desktop-portal-wlr >/dev/null || XDG_CURRENT_DESKTOP=wlroots:shale XDG_SESSION_DESKTOP=shale XDG_SESSION_TYPE=wayland /usr/lib/xdg-desktop-portal-wlr")
+	autostart("pgrep -f /usr/libexec/xdg-desktop-portal-wlr >/dev/null || XDG_CURRENT_DESKTOP=wlroots:shale XDG_SESSION_DESKTOP=shale XDG_SESSION_TYPE=wayland /usr/libexec/xdg-desktop-portal-wlr")
 
 	-- wallpaper
 	autostart("swaybg -i $HOME/.config/assets/skyline.jpg -m fill")
