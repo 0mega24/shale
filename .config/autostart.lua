@@ -82,7 +82,7 @@ function M.setup()
 	autostart("pgrep -f /usr/libexec/xdg-desktop-portal-wlr >/dev/null || XDG_CURRENT_DESKTOP=wlroots:shale XDG_SESSION_DESKTOP=shale XDG_SESSION_TYPE=wayland /usr/libexec/xdg-desktop-portal-wlr")
 
 	-- wallpaper
-	autostart("swaybg -i $HOME/.config/assets/skyline.jpg -m fill")
+	autostart("swaybg -i $HOME/Pictures/Wallpapers/composite.webp -m fill")
 end
 
 return M

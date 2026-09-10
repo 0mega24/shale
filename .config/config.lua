@@ -28,8 +28,16 @@ function M.setup()
 		presel_feedback_fill_alpha = 0.5,
 		pointer_move_preview_color = "#FF00FF",
 		pointer_move_preview_fill_alpha = 0.5,
+		pointer_move_preview_empty_fill_alpha = 0.14,
+		pointer_move_preview_empty_scale = 0.72,
+		pointer_move_preview_fade_duration_ms = 100,
+		pointer_move_preview_duration_ms = 140,
 		-- Time allowed between a leader chord and its first table key.
 		["bindings.chain_timeout_ms"] = 1000,
+		-- Directional h/j/k/l navigation stays on the current monitor.
+		-- Set true to allow an unqualified direction to cross outputs;
+		-- selector suffix `.local` remains desktop-only either way.
+		["navigation.cross_monitor"] = false,
 		split_ratio = 0.5,
 		borderless_monocle = true,
 		gapless_monocle = true,

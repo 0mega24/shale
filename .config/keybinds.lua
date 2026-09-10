@@ -31,7 +31,8 @@ local DIRECTIONS = {h = "west", j = "south", k = "north", l = "east"}
 local function directional_binds()
 	for key, dir in pairs(DIRECTIONS) do
 		bind("super+" .. key, SHALEC .. " node -f " .. dir)
-		bind("super+shift+" .. key, SHALEC .. " node -s " .. dir)
+		bind("super+shift+" .. key,
+		     SHALEC .. " node -s " .. dir .. ".tiled")
 	end
 end
 
@@ -134,10 +135,12 @@ function M.setup()
 	-- This is one-shot: the leader table closes after the swap.
 	leader_bind("s", SHALEC .. " desktop ^2/2 -s ^1/3")
 
-	-- A persistent navigation table: leader then one direction enters it;
-	-- further h/j/k/l presses need no modifier. Escape returns to normal.
+	-- A persistent navigation table: h/j/k/l focuses and Shift+h/j/k/l
+	-- swaps windows. Escape returns to normal.
 	for key, dir in pairs(DIRECTIONS) do
 		mode_bind(key, SHALEC .. " node -f " .. dir)
+		mode_bind("shift+" .. key,
+			  SHALEC .. " node -s " .. dir .. ".tiled")
 	end
 
 	bind("super+t", SHALEC .. " node -t tiled")

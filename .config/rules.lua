@@ -72,6 +72,13 @@ function M.setup()
 	-- Covers a Dunst build with native wlr-layer-shell support too (no
 	-- app-id/class on a layer surface, only a namespace -- docs/ipc.md §12).
 	config("animation.layer.dunst", "slide-right")
+
+	-- Rofi is a short-lived launcher overlay. Scaling its layer-shell box makes
+	-- it sweep across the output, so use opacity-only entrance/exit fades.
+	-- Keep both forms because builds can expose Rofi as either an ordinary
+	-- toplevel identity or a layer-shell namespace.
+	rule("*rofi*", {animation = "appear"})
+	config("animation.layer.*rofi*", "appear")
 end
 
 return M
