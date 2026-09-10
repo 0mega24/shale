@@ -780,6 +780,7 @@ struct shale_toplevel {
 	bool tiled_wiggle_pending;
 	int32_t last_tiled_edges_sent;
 	bool close_pending;
+	bool close_snapshot_started;
 	struct wl_event_source *close_timeout_timer;
 	char animation_profile_override[64];
 	struct shale_curve animation_curve_override;
@@ -1102,12 +1103,8 @@ void shale_toplevel_set_fullscreen(struct shale_toplevel *toplevel,
 				   bool fullscreen);
 void shale_toplevel_close(struct shale_toplevel *toplevel);
 void shale_toplevel_kill(struct shale_toplevel *toplevel);
-/* Captures a close/fade-out snapshot from the toplevel's still-live content
- * and starts its independent close animation. Call this from the real
- * unmap handler, before any tree/focus teardown -- see
- * shale_scene_start_close_snapshot(). A no-op if no close animation is
- * configured or the toplevel never committed a buffer. */
-void shale_toplevel_start_close_snapshot(struct shale_toplevel *toplevel);
+/* Starts a retained close snapshot before unmap tears down live content. */
+bool shale_toplevel_start_close_snapshot(struct shale_toplevel *toplevel);
 pid_t shale_toplevel_pid(struct shale_toplevel *toplevel);
 void shale_toplevel_reset_animation_state(struct shale_toplevel *toplevel);
 void shale_toplevel_start_geometry_animation(struct shale_toplevel *toplevel,
@@ -1167,16 +1164,9 @@ void shale_effects_apply_toplevel(struct shale_toplevel *toplevel);
 void shale_effects_apply_all(struct shale_server *server);
 void shale_animation_init(struct shale_server *server);
 bool shale_animation_tick(struct shale_server *server);
-/* Snapshots every buffer currently under `source_root` (positions captured
- * relative to it) into an independent, self-destroying scene subtree parented
- * at `parent`, animates that snapshot through the given close/hide-style
- * animation, then tears it down -- so the animation runs on retained content
- * after the real surface is already gone/hidden, instead of on the live
- * client (which would otherwise stay focused/interactive/re-rendering for
- * the whole animation). `box_from`/`box_to` are in `parent`-relative
- * coordinates. A no-op (returns immediately, nothing to clean up) if
- * `tracks` is 0 or `duration_ms` is 0. */
-void shale_scene_start_close_snapshot(struct shale_server *server,
+/* Animates a retained buffer snapshot in parent-relative coordinates. The
+ * snapshot self-destructs; zero tracks or duration is a no-op. */
+bool shale_scene_start_close_snapshot(struct shale_server *server,
 				      struct wlr_scene_tree *parent,
 				      struct wlr_scene_node *source_root,
 				      struct wlr_box box_from,

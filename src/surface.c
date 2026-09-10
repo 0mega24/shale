@@ -88,9 +88,7 @@ static void apply_content_crop(struct wlr_scene_buffer *buffer, int sx,
 	struct wlr_scene_surface *scene_surface =
 	    wlr_scene_surface_try_from_buffer(buffer);
 	if (scene_surface == NULL || scene_surface->surface != ctx->surface) {
-		/* Older Shale builds incorrectly stretched every subsurface and popup
-		 * to the root window size. Restore their wlroots-managed natural size;
-		 * only the xdg_toplevel root is a geometry-animation target. */
+		/* Only the xdg-toplevel root follows animated destination sizing. */
 		wlr_scene_buffer_set_dest_size(buffer, 0, 0);
 		return;
 	}
@@ -101,45 +99,13 @@ static void apply_content_crop(struct wlr_scene_buffer *buffer, int sx,
 	} else {
 		wlr_scene_buffer_set_source_box(buffer, NULL);
 	}
-	/* dest_size must always be set explicitly alongside any src_box crop:
-	 * per wlroots' render math, an unset dest_size with a crop in effect
-	 * scales the *cropped* region up to the buffer's full natural size,
-	 * not 1:1 -- for a margin-padded client that means the (correctly
-	 * cropped) visible content gets stretched past the intended box by
-	 * roughly the margin fraction the instant dest_size isn't freshly
-	 * driven by an active scale animation (e.g. a static dialog, or any
-	 * window between animations), overshooting the border/gap on the
-	 * bottom/right. Always pairing dest_size with the crop here, from a
-	 * single call site, avoids that gap ever opening up again. */
+	/* Cropped buffers require an explicit destination size to remain 1:1.
+	 * See "CSD geometry" in docs/design-notes.md. */
 	wlr_scene_buffer_set_dest_size(buffer, ctx->dest_w, ctx->dest_h);
 }
 
-/* A GTK4/libadwaita client's natural buffer includes an invisible CSD
- * drop-shadow margin around its actual content -- xdg_surface.geometry
- * declares the content-only rect within that padded buffer (a plain client
- * like Alacritty has no margin, so geometry == the whole buffer for it).
- * wlr_scene_xdg_surface_create() shifts the surface's scene subtree by
- * (-geometry.x, -geometry.y) so the *unscaled* buffer's visible content
- * aligns with the toplevel's own origin, but says nothing about the
- * buffer's own box for sizing (wlr_scene_buffer_set_dest_size()) or corner-
- * radius rounding (wlr_scene_buffer_set_corner_radius()) purposes -- both
- * of those operate on the buffer's own full (margin-included) box, so a
- * margin-padded client permanently under-fills its target box slightly
- * (the margin gets scaled/counted as if it were content) and rounds its
- * corners out in the invisible padding instead of at the visible edge.
- * Cropping the buffer to exactly the geometry rect via
- * wlr_scene_buffer_set_source_box() removes the margin from consideration
- * entirely: dest_size and corner-radius calls elsewhere then operate on
- * what's actually visible, and the position only needs a fixed correction
- * (+geometry.x, +geometry.y, canceling wlroots' own offset) rather than a
- * scale-dependent one. Must be reapplied on every commit (not just once):
- * a client commit resets this node's position back to wlroots' raw
- * unscaled offset on its own, via wlroots' internal clip handling.
- *
- * dest_w/dest_h is the target *content* size (border already excluded, same
- * convention as animation_apply_box's width/height) for whatever's calling
- * this right now -- crop and size are set together, from this one call
- * site, so they can never disagree about what "correct" looks like. */
+/* Crop invisible CSD margins and size the visible root content as one unit.
+ * This must run after every client commit; see docs/design-notes.md. */
 static void sync_toplevel_content_crop(struct shale_toplevel *toplevel,
 				       int dest_w, int dest_h) {
 	if (toplevel == NULL || toplevel->scene_tree == NULL) {
@@ -401,10 +367,7 @@ static void layer_animation_apply_one(struct shale_layer_surface *surface,
 		}
 		wlr_scene_node_set_position(
 		    &surface->scene_layer_surface->tree->node, box.x, box.y);
-		/* Zero dest size means "use the buffer's natural size" (see
-		 * wlr_scene_buffer_set_dest_size) -- release the pin once the
-		 * animation reaches box_to instead of leaving a stale forced
-		 * size that would mismatch a later natural resize. */
+		/* Restore natural sizing after the animation reaches its target. */
 		struct wlr_box dest_box = done ? (struct wlr_box){0} : box;
 		wlr_scene_node_for_each_buffer(
 		    &surface->scene_layer_surface->tree->node,
@@ -418,21 +381,12 @@ static void layer_animation_apply_one(struct shale_layer_surface *surface,
 	}
 }
 
-/* Retained-buffer close/fade animation: captures every buffer under a scene
- * node into an independent snapshot tree (mirrors SwayFX's
- * view_save_buffer()/view_save_buffer_iterator(), tree/view.c) so the
- * animation runs on content the client can no longer touch, instead of on
- * the live client (which would otherwise stay focused/interactive and keep
- * committing frames for the whole animation). */
+/* Retained close snapshots animate independently of client-owned surfaces. */
 #define SHALE_CLOSE_SNAPSHOT_MAX_BUFFERS 16
 
 struct shale_close_snapshot_buffer {
 	struct wlr_scene_buffer *node;
-	/* Position/size captured at snapshot time, relative to snap->tree.
-	 * Re-derived every tick from the SCALE track's current box so a
-	 * multi-buffer surface (subsurfaces) shrinks as one unit instead of
-	 * just sliding its wrapper tree around. */
-	struct wlr_box orig;
+	struct wlr_box orig; /* snapshot-relative geometry */
 };
 
 struct shale_close_snapshot {
@@ -446,6 +400,8 @@ struct shale_close_snapshot {
 
 struct close_snapshot_capture_ctx {
 	struct shale_close_snapshot *snap;
+	int origin_x;
+	int origin_y;
 };
 
 static void close_snapshot_capture_buffer(struct wlr_scene_buffer *buffer,
@@ -470,7 +426,9 @@ static void close_snapshot_capture_buffer(struct wlr_scene_buffer *buffer,
 	wlr_scene_buffer_set_transfer_function(copy, buffer->transfer_function);
 	wlr_scene_buffer_set_primaries(copy, buffer->primaries);
 	wlr_scene_buffer_set_source_box(copy, &buffer->src_box);
-	wlr_scene_node_set_position(&copy->node, sx, sy);
+	int relative_x = sx - ctx->origin_x;
+	int relative_y = sy - ctx->origin_y;
+	wlr_scene_node_set_position(&copy->node, relative_x, relative_y);
 	wlr_scene_buffer_set_transform(copy, buffer->transform);
 	wlr_scene_buffer_set_buffer(copy, buffer->buffer);
 	wlr_scene_buffer_set_corner_radii(copy, buffer->corners);
@@ -479,7 +437,11 @@ static void close_snapshot_capture_buffer(struct wlr_scene_buffer *buffer,
 	    &snap->buffers[snap->buffer_count++];
 	rec->node = copy;
 	rec->orig = (struct wlr_box){
-	    .x = sx, .y = sy, .width = dst_w, .height = dst_h};
+	    .x = relative_x,
+	    .y = relative_y,
+	    .width = dst_w,
+	    .height = dst_h,
+	};
 }
 
 static void close_snapshot_apply_opacity(struct wlr_scene_buffer *buffer,
@@ -489,7 +451,7 @@ static void close_snapshot_apply_opacity(struct wlr_scene_buffer *buffer,
 	wlr_scene_buffer_set_opacity(buffer, *(float *)data);
 }
 
-void shale_scene_start_close_snapshot(struct shale_server *server,
+bool shale_scene_start_close_snapshot(struct shale_server *server,
 				      struct wlr_scene_tree *parent,
 				      struct wlr_scene_node *source_root,
 				      struct wlr_box box_from,
@@ -499,26 +461,29 @@ void shale_scene_start_close_snapshot(struct shale_server *server,
 				      struct shale_curve curve) {
 	if (server == NULL || parent == NULL || source_root == NULL ||
 	    tracks == 0 || duration_ms == 0) {
-		return;
+		return false;
 	}
 	struct shale_close_snapshot *snap = shale_xcalloc(1, sizeof(*snap));
 	if (snap == NULL) {
-		return;
+		return false;
 	}
 	snap->tree = wlr_scene_tree_create(parent);
 	if (snap->tree == NULL) {
 		free(snap);
-		return;
+		return false;
 	}
-	struct close_snapshot_capture_ctx capture_ctx = {.snap = snap};
+	struct close_snapshot_capture_ctx capture_ctx = {
+	    .snap = snap,
+	    .origin_x = box_from.x,
+	    .origin_y = box_from.y,
+	};
 	wlr_scene_node_for_each_buffer(source_root, close_snapshot_capture_buffer,
 				       &capture_ctx);
 	if (snap->buffer_count == 0) {
-		/* Nothing was ever committed (e.g. closed before its first
-		 * commit) -- nothing to animate. */
+		/* A surface closed before its first commit has no snapshot. */
 		wlr_scene_node_destroy(&snap->tree->node);
 		free(snap);
-		return;
+		return false;
 	}
 	snap->orig_box = box_from;
 	wlr_scene_node_set_position(&snap->tree->node, box_from.x, box_from.y);
@@ -534,7 +499,12 @@ void shale_scene_start_close_snapshot(struct shale_server *server,
 	    .box_to = box_to,
 	};
 	wl_list_insert(&server->close_snapshots, &snap->link);
+	shale_log_debug("close snapshot: captured %d buffer%s at %d,%d %dx%d",
+			snap->buffer_count,
+			snap->buffer_count == 1 ? "" : "s", box_from.x,
+			box_from.y, box_from.width, box_from.height);
 	animation_schedule(server);
+	return true;
 }
 
 static void close_snapshot_destroy(struct shale_close_snapshot *snap) {
@@ -562,10 +532,7 @@ static void close_snapshot_tick(struct shale_close_snapshot *snap,
 		struct wlr_box box =
 		    done ? anim->box_to : lerp_box(anim->box_from, anim->box_to, eased);
 		wlr_scene_node_set_position(&snap->tree->node, box.x, box.y);
-		/* Scale every captured buffer's position/size in lockstep so
-		 * a multi-buffer surface shrinks/grows as one rigid unit
-		 * around snap->orig_box, matching animation_apply_box()'s
-		 * treatment of a live toplevel's content. */
+		/* Scale all captured buffers around the snapshot's original box. */
 		double scale_x = snap->orig_box.width > 0
 				     ? (double)box.width / snap->orig_box.width
 				     : 1.0;
@@ -634,6 +601,9 @@ bool shale_animation_tick(struct shale_server *server) {
 	wl_list_for_each_safe(snap, snap_tmp, &server->close_snapshots, link) {
 		close_snapshot_tick(snap, ctx.now, &ctx.any_active);
 	}
+	if (shale_tiled_move_preview_tick(server, ctx.now)) {
+		ctx.any_active = true;
+	}
 	server->animation_tick_valid = true;
 	server->animation_tick_ms = now;
 	server->animation_tick_any_active = ctx.any_active;
@@ -684,6 +654,9 @@ void shale_animation_defer_watchdog(struct shale_server *server,
 uint32_t shale_now_msec(void) { return now_msec(); }
 
 void shale_animation_kick(struct shale_server *server) {
+	if (server != NULL) {
+		server->animation_tick_valid = false;
+	}
 	animation_schedule(server);
 }
 
@@ -741,8 +714,7 @@ toplevel_resolve_kind(struct shale_toplevel *toplevel,
 	return shale_animation_resolve(toplevel, kind, legacy_dur);
 }
 
-/* Shared by open/show (both structurally identical per the profile table)
- * and by scratchpad/workspace show. */
+/* Shared entry animation for map, scratchpad, and workspace visibility. */
 static void toplevel_start_enter_animation(struct shale_toplevel *toplevel,
 					   enum shale_anim_kind kind) {
 	if (toplevel == NULL || toplevel->scene_tree == NULL) {
@@ -807,22 +779,15 @@ void shale_toplevel_start_geometry_animation(struct shale_toplevel *toplevel,
 	animation_schedule(toplevel->server);
 }
 
-/* Called from the real unmap handler (client unmapped its surface, whether
- * because the compositor asked it to close/die or the client quit on its
- * own -- SwayFX and Mango both key their close/fade-out animation off the
- * real unmap for exactly this reason, not off who requested it). Snapshots
- * whatever content was still live into an independent, self-animating scene
- * subtree, so the animation runs on retained pixels instead of the (by this
- * point already-gone-or-going) live client. Must run before any tree/focus
- * teardown so the content is still there to capture. */
-void shale_toplevel_start_close_snapshot(struct shale_toplevel *toplevel) {
+/* Capture retained content before a close request or unmap tears it down. */
+bool shale_toplevel_start_close_snapshot(struct shale_toplevel *toplevel) {
 	if (toplevel->scene_tree == NULL) {
-		return;
+		return false;
 	}
 	struct shale_anim_kind_spec spec =
 	    toplevel_resolve_kind(toplevel, SHALE_ANIM_KIND_CLOSE);
 	if (spec.duration_ms == 0 || spec.tracks == 0) {
-		return;
+		return false;
 	}
 	uint32_t tracks = spec.tracks;
 	bool have_box;
@@ -842,7 +807,7 @@ void shale_toplevel_start_close_snapshot(struct shale_toplevel *toplevel) {
 		? shale_anim_scaled_offset_box(content_from, &spec)
 		: content_from;
 	double opacity_from = shale_toplevel_effective_opacity(toplevel);
-	shale_scene_start_close_snapshot(
+	return shale_scene_start_close_snapshot(
 	    toplevel->server,
 	    shale_fx_layer(toplevel->server, SHALE_FX_FADE),
 	    &toplevel->scene_tree->node, content_from, content_to, tracks,
@@ -926,10 +891,7 @@ static struct wlr_box effect_outer_box(struct shale_toplevel *toplevel) {
 	return toplevel->scratchpad_box;
 }
 
-/* SceneFX renders siblings in list order (bottom to top).  Keep the complete
- * window effect stack explicit so later-created decoration nodes cannot move
- * in front of content, and a focus/restack operation cannot move blur to the
- * wrong sampling point. */
+/* Keep effect siblings in explicit bottom-to-top SceneFX order. */
 static void restack_toplevel_effects(struct shale_toplevel *toplevel) {
 	struct wlr_scene_node *anchor = NULL;
 	if (toplevel->blur != NULL) {
@@ -1460,11 +1422,7 @@ static int close_safety_timeout_cb(void *data) {
 
 #define SHALE_CLOSE_SAFETY_TIMEOUT_MS 2000
 
-/* Grace period for the client to actually honor the close/kill request and
- * unmap. Independent of the close animation's duration now: we no longer
- * wait for an animation before sending the request (see
- * shale_toplevel_close()/_kill()), so this is purely "the client is
- * unresponsive," not "the animation plus the client's response time." */
+/* Bound how long an unresponsive client may ignore close or kill. */
 static void arm_close_safety_timeout(struct shale_toplevel *toplevel) {
 	struct wl_event_loop *loop =
 	    wl_display_get_event_loop(toplevel->server->wl_display);
@@ -1516,19 +1474,17 @@ void shale_toplevel_start_hide_animation(
 	animation_schedule(toplevel->server);
 }
 
-/* Sends the close/kill request immediately -- no pre-animation here. The
- * fade/shrink-out animation happens later, automatically, from the real
- * unmap handler once the client actually goes away (see
- * shale_toplevel_start_close_snapshot()), whether that's a prompt response to this
- * request or the client quitting on its own. This also means the window
- * never stays focused/interactive for an extra animation-duration window
- * after a close was requested -- it's exactly as long as the client itself
- * takes to respond, same as any other compositor. */
+/* Send close immediately; retained animation begins when unmap occurs. */
 void shale_toplevel_close(struct shale_toplevel *toplevel) {
 	if (toplevel->close_pending) {
 		return;
 	}
 	toplevel->close_pending = true;
+	toplevel->close_snapshot_started =
+	    shale_toplevel_start_close_snapshot(toplevel);
+	if (toplevel->close_snapshot_started && toplevel->scene_tree != NULL) {
+		wlr_scene_node_set_enabled(&toplevel->scene_tree->node, false);
+	}
 	shale_toplevel_send_close_now(toplevel);
 	arm_close_safety_timeout(toplevel);
 }
@@ -1538,6 +1494,11 @@ void shale_toplevel_kill(struct shale_toplevel *toplevel) {
 		return;
 	}
 	toplevel->close_pending = true;
+	toplevel->close_snapshot_started =
+	    shale_toplevel_start_close_snapshot(toplevel);
+	if (toplevel->close_snapshot_started && toplevel->scene_tree != NULL) {
+		wlr_scene_node_set_enabled(&toplevel->scene_tree->node, false);
+	}
 	shale_toplevel_kill_now(toplevel);
 }
 
@@ -2020,6 +1981,7 @@ static void toplevel_map(struct wl_listener *listener, void *data) {
 void shale_toplevel_reset_animation_state(struct shale_toplevel *toplevel) {
 	cancel_close_timeout(toplevel);
 	toplevel->close_pending = false;
+	toplevel->close_snapshot_started = false;
 	toplevel->anim.active = false;
 	toplevel->anim.tracks = 0;
 	toplevel->anim.on_complete = NULL;
@@ -2050,7 +2012,10 @@ static void xdg_toplevel_unmap(struct wl_listener *listener, void *data) {
 	(void)data;
 	struct shale_toplevel *toplevel =
 	    wl_container_of(listener, toplevel, unmap);
-	shale_toplevel_start_close_snapshot(toplevel);
+	if (!toplevel->close_snapshot_started) {
+		toplevel->close_snapshot_started =
+		    shale_toplevel_start_close_snapshot(toplevel);
+	}
 	unmanage_toplevel(toplevel);
 }
 
@@ -2276,9 +2241,13 @@ static void server_new_xdg_toplevel(struct wl_listener *listener, void *data) {
 		free(toplevel);
 		return;
 	}
+	toplevel->unmap.notify = xdg_toplevel_unmap;
+	wl_signal_add(&xdg_toplevel->base->surface->events.unmap,
+		      &toplevel->unmap);
 	toplevel->content_tree = wlr_scene_xdg_surface_create(
 	    toplevel->scene_tree, xdg_toplevel->base);
 	if (toplevel->content_tree == NULL) {
+		wl_list_remove(&toplevel->unmap.link);
 		wlr_scene_node_destroy(&toplevel->scene_tree->node);
 		free(toplevel);
 		return;
@@ -2291,9 +2260,6 @@ static void server_new_xdg_toplevel(struct wl_listener *listener, void *data) {
 
 	toplevel->map.notify = toplevel_map;
 	wl_signal_add(&xdg_toplevel->base->surface->events.map, &toplevel->map);
-	toplevel->unmap.notify = xdg_toplevel_unmap;
-	wl_signal_add(&xdg_toplevel->base->surface->events.unmap,
-		      &toplevel->unmap);
 	toplevel->commit.notify = xdg_toplevel_commit;
 	wl_signal_add(&xdg_toplevel->base->surface->events.commit,
 		      &toplevel->commit);
@@ -2439,10 +2405,8 @@ static void xdg_activation_request_activate(struct wl_listener *listener,
 }
 
 void shale_surface_init(struct shale_server *server) {
-	/* GTK applications such as Ghostty still use the KDE server-decoration
-	 * protocol to choose between their own title bar and compositor borders.
-	 * Sway/SwayFX advertise this alongside xdg-decoration; doing the same
-	 * avoids an unnecessary CSD fallback without application-specific rules. */
+	/* Advertise the legacy server-decoration protocol for GTK clients that
+	 * use it instead of xdg-decoration. */
 	server->server_decoration_manager =
 	    wlr_server_decoration_manager_create(server->wl_display);
 	if (server->server_decoration_manager != NULL) {

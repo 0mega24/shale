@@ -65,9 +65,7 @@ static struct wlr_box layer_current_box(struct shale_layer_surface *surface) {
 
 static void
 layer_surface_start_open_animation(struct shale_layer_surface *surface) {
-	/* A fullscreen background/wallpaper surface should just appear --
-	 * the shrink-toward-center open animation reads as the wallpaper
-	 * itself shrinking, not a window opening. */
+	/* Background layers appear directly instead of animating as windows. */
 	if (surface->layer_surface != NULL &&
 	    surface->layer_surface->current.layer ==
 		ZWLR_LAYER_SHELL_V1_LAYER_BACKGROUND) {
@@ -123,14 +121,8 @@ layer_scene_parent(struct shale_server *server,
 	return shale_fx_layer(server, SHALE_FX_TOP);
 }
 
-/* Mirrors layer_surface_start_open_animation(), but for unmap: without this,
- * layer-shell surfaces (launchers, notification popups, bar dropdowns) would
- * animate opening but vanish with a hard cut on close. Snapshots into an
- * independent scene subtree (shale_scene_start_close_snapshot(), same
- * mechanism as shale_toplevel_start_close_snapshot()) since the live
- * scene_layer_surface tree is about to be reparented/destroyed by the
- * caller. Must run before that teardown, while content is still there to
- * capture. */
+/* Capture layer content before unmap so its close animation can outlive the
+ * client-owned scene subtree. */
 static void
 layer_surface_start_close_snapshot(struct shale_layer_surface *surface) {
 	if (surface->layer_surface != NULL &&
@@ -167,10 +159,7 @@ static bool layer_shell_ready(struct shale_server *server) {
 	return server != NULL && server->layer_surfaces.next != NULL;
 }
 
-/* Called after a Lua config/rule reload (config_lua.c), same trigger as
- * shale_rule_effects_reapply_all() for toplevels -- a mapped panel like
- * quickshell that was already blurred (or not) before the reload should
- * pick up a changed rule immediately, not just on its next commit. */
+/* Reapply effects to mapped layer surfaces after a Lua config reload. */
 void shale_layer_effects_reapply_all(struct shale_server *server) {
 	if (!layer_shell_ready(server)) {
 		return;
@@ -450,6 +439,11 @@ static void server_new_layer_surface(struct wl_listener *listener, void *data) {
 	layer_namespace_profile(server, layer_surface->namespace,
 				surface->animation_profile_override,
 				sizeof(surface->animation_profile_override));
+	shale_log_debug("layer %s: open animation profile=%s",
+			layer_surface->namespace != NULL
+			    ? layer_surface->namespace
+			    : "<unnamed>",
+			layer_resolve_profile(surface));
 	surface->scene_layer_surface = wlr_scene_layer_surface_v1_create(
 	    layer_scene_parent(server, layer_surface->pending.layer),
 	    layer_surface);

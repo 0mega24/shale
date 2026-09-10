@@ -18,7 +18,10 @@ static void xwayland_surface_unmap(struct wl_listener *listener, void *data) {
 		wlr_scene_node_set_enabled(&toplevel->scene_tree->node, false);
 		return;
 	}
-	shale_toplevel_start_close_snapshot(toplevel);
+	if (!toplevel->close_snapshot_started) {
+		toplevel->close_snapshot_started =
+		    shale_toplevel_start_close_snapshot(toplevel);
+	}
 	shale_foreign_toplevel_destroy(toplevel);
 	shale_toplevel_reset_animation_state(toplevel);
 	if (toplevel == toplevel->server->grabbed_toplevel) {
@@ -108,9 +111,13 @@ static void xwayland_surface_associate(struct wl_listener *listener,
 		toplevel->scene_tree = NULL;
 		return;
 	}
+	toplevel->unmap.notify = xwayland_surface_unmap;
+	wl_signal_add(&toplevel->xwayland_surface->surface->events.unmap,
+		      &toplevel->unmap);
 	toplevel->content_tree = wlr_scene_subsurface_tree_create(
 	    toplevel->scene_tree, toplevel->xwayland_surface->surface);
 	if (toplevel->content_tree == NULL) {
+		wl_list_remove(&toplevel->unmap.link);
 		wlr_scene_node_destroy(&toplevel->scene_tree->node);
 		toplevel->scene_tree = NULL;
 		toplevel->blur = NULL;
@@ -123,9 +130,6 @@ static void xwayland_surface_associate(struct wl_listener *listener,
 	toplevel->map.notify = xwayland_surface_map;
 	wl_signal_add(&toplevel->xwayland_surface->surface->events.map,
 		      &toplevel->map);
-	toplevel->unmap.notify = xwayland_surface_unmap;
-	wl_signal_add(&toplevel->xwayland_surface->surface->events.unmap,
-		      &toplevel->unmap);
 }
 
 static void xwayland_surface_request_configure(struct wl_listener *listener,
