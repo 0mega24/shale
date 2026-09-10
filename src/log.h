@@ -17,10 +17,8 @@ void shale_log(enum shale_log_level level, const char *fmt, ...)
 void shale_log_vlog(enum shale_log_level level, const char *fmt, va_list args)
     __attribute__((format(printf, 2, 0)));
 
-/* Mirror all log output into `path` in addition to stderr, capped at
- * roughly 2x SHALE_LOG_ROTATE_BYTES on disk: once the active file crosses
- * that size it's rotated to "<path>.old" (overwriting any previous one) and
- * a fresh file is started. Pass NULL to stop file logging. */
+/* Mirror logs to path with one size-rotated path.old file. NULL disables the
+ * file sink without affecting stderr. */
 void shale_log_set_file(const char *path);
 
 void *shale_xcalloc(size_t nmemb, size_t size);

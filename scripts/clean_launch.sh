@@ -1,6 +1,6 @@
 #!/bin/sh
-# Clean-build shale and launch it directly, with no logging/observers --
-# for a quick "does it still work" check from a real TTY.
+# Clean-build shale and launch it directly with bounded Shale logging plus a
+# per-run session log for output inherited by autostarted programs.
 set -eu
 
 BUILD_DIR=build
@@ -11,9 +11,11 @@ usage() {
 usage: $0 [--build-dir DIR] [--pixman]
 
 Wipes BUILD_DIR's compiled artifacts (\`meson compile --clean\`), rebuilds,
-then execs ./BUILD_DIR/src/shale directly -- no session dir, no log
-capture, no status/event observers. Must be run from a real TTY
-(DRM/logind seat), same as test/phase4_tty_daily_drive.sh.
+then execs ./BUILD_DIR/src/shale directly. Logs are written to
+\$XDG_RUNTIME_DIR/shale.log (Shale/wlroots, size-rotated) and
+\$XDG_RUNTIME_DIR/shale-session.log (including autostarted programs).
+Must be run from a real TTY (DRM/logind seat), same as
+test/phase4_tty_daily_drive.sh.
 
 Defaults: build dir=$BUILD_DIR renderer=$RENDERER
 EOF
@@ -69,8 +71,15 @@ export WLR_RENDERER=$RENDERER
 export LIBSEAT_BACKEND=${LIBSEAT_BACKEND:-logind}
 export PATH="$ROOT/$BUILD_DIR/shalec:$PATH"
 
+LOG_FILE=${SHALE_LOG_FILE:-"$XDG_RUNTIME_DIR/shale.log"}
+SESSION_LOG=${SHALE_SESSION_LOG:-"$XDG_RUNTIME_DIR/shale-session.log"}
+: >"$SESSION_LOG"
+
 if [ -n "${DISPLAY:-}" ] || [ -n "${WAYLAND_DISPLAY:-}" ]; then
 	echo "warning: DISPLAY/WAYLAND_DISPLAY is set; this helper is intended for a real TTY" >&2
 fi
 
-exec dbus-run-session -- "$ROOT/$BUILD_DIR/src/shale"
+echo "shale log:   $LOG_FILE"
+echo "session log: $SESSION_LOG"
+exec dbus-run-session -- "$ROOT/$BUILD_DIR/src/shale" -l "$LOG_FILE" \
+	>>"$SESSION_LOG" 2>&1
