@@ -20,7 +20,9 @@ See `SCOPE.md` for the three-tier in/later/never list, `docs/audit.md` for
 what transplants from the real v1 tree vs. gets rewritten vs. dropped, and
 `docs/architecture.md` for the scene-graph and module design each phase
 builds toward. `docs/ipc.md` is frozen before Phase 3 writes any socket
-code; Phase 3 implements it, not the other way around.
+code; Phase 3 implements it, not the other way around. The dated
+`docs/release-readiness-v0.1.0.md` audit records the remaining packaging,
+factory-default, validation, documentation, and release-management work.
 
 Every phase has an exit test. Historically the code moved ahead of a few
 formal gates; that reality is now documented rather than hidden. Status
