@@ -377,8 +377,6 @@ int main(int argc, char *argv[]) {
 	}
 
 	shale_lua_init(&server);
-	shale_blur_apply_scene_data(&server);
-
 	if (!shale_ipc_init(&server)) {
 		shale_log_error("failed to start IPC socket");
 		shale_ext_foreign_toplevel_image_capture_source_finish(&server);

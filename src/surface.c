@@ -21,10 +21,8 @@
 #include "shale.h"
 
 struct opacity_ctx {
-	struct shale_toplevel *toplevel;
 	float opacity;
 	int corner_radius;
-	bool blur;
 };
 
 struct animation_tick_ctx {
@@ -35,8 +33,6 @@ struct animation_tick_ctx {
 static struct shale_desktop *
 config_desktop_for_toplevel(struct shale_toplevel *toplevel);
 static int effect_border_width(struct shale_toplevel *toplevel);
-static void shale_blur_update(struct shale_toplevel *toplevel, bool enabled,
-			      int corner_radius, struct wlr_box box);
 static void unmanage_toplevel(struct shale_toplevel *toplevel);
 static void animation_schedule(struct shale_server *server);
 static int clamp_corner_radius(int radius, int width, int height);
@@ -72,15 +68,6 @@ static void set_buffer_opacity(struct wlr_scene_buffer *buffer, int sx, int sy,
 	if (!is_popup) {
 		wlr_scene_buffer_set_corner_radii(buffer,
 						  corner_radii_all(ctx->corner_radius));
-	}
-	if (ctx->blur && ctx->toplevel != NULL && ctx->toplevel->blur != NULL &&
-	    shale_toplevel_effective_blur_ignore_transparent(ctx->toplevel)) {
-		if (scene_surface != NULL &&
-		    scene_surface->surface ==
-			shale_toplevel_surface(ctx->toplevel)) {
-			wlr_scene_blur_set_transparency_mask_source(
-			    ctx->toplevel->blur, buffer);
-		}
 	}
 }
 
@@ -170,41 +157,6 @@ static void sync_toplevel_content_crop(struct shale_toplevel *toplevel,
 	}
 	wlr_scene_node_for_each_buffer(&toplevel->scene_tree->node,
 				       apply_content_crop, &ctx);
-}
-
-static bool surface_is_fully_opaque(struct wlr_surface *surface) {
-	if (surface == NULL || surface->current.width <= 0 ||
-	    surface->current.height <= 0) {
-		return false;
-	}
-	pixman_box32_t full_surface = {
-	    .x1 = 0,
-	    .y1 = 0,
-	    .x2 = surface->current.width,
-	    .y2 = surface->current.height,
-	};
-	return pixman_region32_contains_rectangle(
-		   &surface->opaque_region, &full_surface) == PIXMAN_REGION_IN;
-}
-
-static bool toplevel_blur_can_be_seen(struct shale_toplevel *toplevel,
-				      int corner_radius) {
-	return corner_radius > 0 ||
-	       shale_toplevel_render_opacity(toplevel) < 1.0 ||
-	       !surface_is_fully_opaque(shale_toplevel_surface(toplevel));
-}
-
-/* A tiled toplevel that isn't mid-animation can never have anything but the
- * output background under it -- tiling is mutually exclusive by definition,
- * so it's safe to blur only the bottom layer instead of the live composited
- * scene. Floating/scratchpad toplevels and anything mid-animation can
- * transiently overlap other content, so they need the full live blur. */
-static bool toplevel_could_overlap(struct shale_toplevel *toplevel) {
-	if (toplevel->floating_entry != NULL ||
-	    toplevel->scratchpad_entry != NULL) {
-		return true;
-	}
-	return toplevel->anim.active;
 }
 
 static bool animation_equal(struct shale_animation_effect a,
@@ -315,9 +267,6 @@ static void animation_apply_box(struct shale_toplevel *toplevel,
 	sync_toplevel_content_crop(toplevel, width, height);
 	bool focused = shale_toplevel_is_focused(toplevel->server, toplevel);
 	shale_border_update_box(toplevel, box, focused, false, bw == 0);
-	shale_blur_update(toplevel, shale_toplevel_effective_blur(toplevel),
-			  shale_toplevel_effective_corner_radius(toplevel),
-			  box);
 	schedule_effect_frame(toplevel->server);
 }
 
@@ -353,27 +302,16 @@ static void animation_apply_one(struct shale_toplevel *toplevel, uint32_t now,
 		}
 		int corner_radius =
 		    shale_toplevel_effective_corner_radius(toplevel);
-		bool blur = shale_toplevel_effective_blur(toplevel);
 		struct wlr_box outer_box = effect_outer_box(toplevel);
 		corner_radius = clamp_corner_radius(corner_radius,
 						    outer_box.width,
 						    outer_box.height);
 		struct opacity_ctx ctx = {
-		    .toplevel = toplevel,
 		    .opacity = (float)opacity,
 		    .corner_radius = corner_radius,
-		    .blur = blur,
 		};
 		wlr_scene_node_for_each_buffer(&toplevel->scene_tree->node,
 					       set_buffer_opacity, &ctx);
-		/* Keep the blur node's alpha fading in lockstep with opacity
-		 * so a blur-only backdrop doesn't stay at full strength while
-		 * the content has already faded, then pop off abruptly when
-		 * the animation completes. */
-		shale_blur_update(toplevel, blur, corner_radius, outer_box);
-		if (toplevel->blur != NULL) {
-			wlr_scene_blur_set_alpha(toplevel->blur, (float)opacity);
-		}
 		if (toplevel->node != NULL) {
 			shale_border_update(toplevel,
 					    shale_toplevel_is_focused(
@@ -988,14 +926,6 @@ static void restack_toplevel_effects(struct shale_toplevel *toplevel) {
 		wlr_scene_node_lower_to_bottom(&toplevel->shadow->node);
 		anchor = &toplevel->shadow->node;
 	}
-	if (toplevel->blur != NULL) {
-		if (anchor != NULL) {
-			wlr_scene_node_place_above(&toplevel->blur->node, anchor);
-		} else {
-			wlr_scene_node_lower_to_bottom(&toplevel->blur->node);
-		}
-		anchor = &toplevel->blur->node;
-	}
 	for (int i = 0; i < 4; i++) {
 		struct wlr_scene_node *nodes[] = {
 		    toplevel->border[i] != NULL ? &toplevel->border[i]->node : NULL,
@@ -1033,71 +963,6 @@ void shale_corner_update(struct shale_toplevel *toplevel) {
 	corner_masks_clear(toplevel);
 }
 
-static void shale_blur_update(struct shale_toplevel *toplevel, bool enabled,
-			      int corner_radius, struct wlr_box box) {
-	if (toplevel == NULL || toplevel->scene_tree == NULL) {
-		if (toplevel != NULL && toplevel->blur != NULL) {
-			wlr_scene_node_set_enabled(&toplevel->blur->node,
-						   false);
-		}
-		return;
-	}
-	bool visible = enabled && toplevel->scene_tree->node.enabled &&
-		       toplevel_blur_can_be_seen(toplevel, corner_radius);
-	if (!visible) {
-		if (toplevel->blur != NULL) {
-			wlr_scene_node_set_enabled(&toplevel->blur->node,
-						   false);
-		}
-		return;
-	}
-	if (toplevel->blur == NULL) {
-		toplevel->blur =
-		    wlr_scene_blur_create(toplevel->scene_tree, 1, 1);
-		wlr_scene_node_lower_to_bottom(&toplevel->blur->node);
-	}
-	int bw = effect_border_width(toplevel);
-	int width = 1;
-	if (box.width > bw * 2) {
-		width = box.width - bw * 2;
-	}
-	int height = 1;
-	if (box.height > bw * 2) {
-		height = box.height - bw * 2;
-	}
-	corner_radius = clamp_corner_radius(corner_radius, width, height);
-	struct shale_desktop *d = config_desktop_for_toplevel(toplevel);
-	int configured_strength = shale_config_get_int_for_desktop(
-	    toplevel->server, d, "blur.strength", -1);
-	float strength = 1.0f;
-	if (configured_strength >= 0) {
-		strength = (float)configured_strength / 10.0f;
-	}
-	if (strength > 1.0f) {
-		strength = 1.0f;
-	}
-	if (strength < 0.0f) {
-		strength = 0.0f;
-	}
-	wlr_scene_blur_set_size(toplevel->blur, width, height);
-	wlr_scene_blur_set_corner_radii(toplevel->blur,
-					corner_radii_all(corner_radius));
-	wlr_scene_blur_set_strength(toplevel->blur, strength);
-	wlr_scene_blur_set_alpha(toplevel->blur, 1.0f);
-	struct shale_node *xray_node = toplevel->node;
-	bool xray_explicit = xray_node != NULL
-				 ? xray_node->blur_xray_override
-				 : toplevel->blur_xray_override;
-	bool xray = shale_toplevel_effective_blur_xray(toplevel);
-	if (!xray_explicit) {
-		xray = xray || !toplevel_could_overlap(toplevel);
-	}
-	wlr_scene_blur_set_should_only_blur_bottom_layer(toplevel->blur, xray);
-	wlr_scene_node_set_position(&toplevel->blur->node, 0, 0);
-	wlr_scene_node_set_enabled(&toplevel->blur->node, true);
-	restack_toplevel_effects(toplevel);
-}
-
 void shale_effects_apply_toplevel(struct shale_toplevel *toplevel) {
 	if (toplevel == NULL || toplevel->scene_tree == NULL) {
 		return;
@@ -1128,21 +993,12 @@ void shale_effects_apply_toplevel(struct shale_toplevel *toplevel) {
 	bool animation_dirty =
 	    !initialized || !animation_equal(applied_animation, animation);
 	struct wlr_box outer_for_clamp = effect_outer_box(toplevel);
-	shale_blur_update(toplevel, blur, corner_radius, outer_for_clamp);
 	struct opacity_ctx ctx = {
-	    .toplevel = toplevel,
 	    .opacity = (float)shale_toplevel_render_opacity(toplevel),
 	    .corner_radius = clamp_corner_radius(corner_radius,
 						 outer_for_clamp.width,
 						 outer_for_clamp.height),
-	    .blur = blur,
 	};
-	if (toplevel->blur != NULL) {
-		/* SceneFX stores a linked mask buffer.  Clear it before discovery so
-		 * disabling ignore-transparent or replacing the client's main buffer
-		 * cannot leave a stale linked node behind. */
-		wlr_scene_blur_set_transparency_mask_source(toplevel->blur, NULL);
-	}
 	wlr_scene_node_for_each_buffer(&toplevel->scene_tree->node,
 				       set_buffer_opacity, &ctx);
 	struct wlr_box outer = effect_outer_box(toplevel);
@@ -1178,7 +1034,6 @@ static void apply_effects_leaf(struct shale_node *n, void *data) {
 }
 
 void shale_effects_apply_all(struct shale_server *server) {
-	shale_blur_apply_scene_data(server);
 	for (struct shale_monitor *m = server->mon_head; m != NULL;
 	     m = m->next) {
 		for (struct shale_desktop *d = m->desk_head; d != NULL;
@@ -2160,9 +2015,6 @@ static void unmanage_toplevel(struct shale_toplevel *toplevel) {
 	} else {
 		shale_tree_remove_toplevel(toplevel->server, toplevel);
 	}
-	if (toplevel->blur != NULL) {
-		wlr_scene_node_set_enabled(&toplevel->blur->node, false);
-	}
 	corner_masks_clear(toplevel);
 }
 
@@ -2333,9 +2185,6 @@ static void xdg_toplevel_destroy(struct wl_listener *listener, void *data) {
 			wlr_scene_node_destroy(
 			    &toplevel->border_corner[i]->node);
 		}
-	}
-	if (toplevel->blur != NULL) {
-		wlr_scene_node_destroy(&toplevel->blur->node);
 	}
 	if (toplevel->shadow != NULL) {
 		wlr_scene_node_destroy(&toplevel->shadow->node);

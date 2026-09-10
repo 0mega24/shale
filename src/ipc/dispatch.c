@@ -82,36 +82,9 @@ static int count_blur_excluded(struct shale_server *server) {
 	return ctx.count;
 }
 
-static void count_active_blur_leaf(struct shale_node *n, void *data) {
-	int *count = data;
-	if (n != NULL && n->client != NULL && n->client->blur != NULL &&
-	    n->client->blur->node.enabled) {
-		(*count)++;
-	}
-}
-
 static int count_active_blur_nodes(struct shale_server *server) {
-	int count = 0;
-	for (struct shale_monitor *m = server->mon_head; m != NULL;
-	     m = m->next) {
-		for (struct shale_desktop *d = m->desk_head; d != NULL;
-		     d = d->next) {
-			shale_tree_for_each_leaf(
-			    d->root, count_active_blur_leaf, &count);
-		}
-	}
-	struct shale_floating_entry *entry;
-	wl_list_for_each(entry, &server->floating.entries, link) {
-		count_active_blur_leaf(entry->toplevel->node, &count);
-	}
-	struct shale_scratchpad_entry *scratch;
-	wl_list_for_each(scratch, &server->scratchpad.entries, link) {
-		if (scratch->toplevel->blur != NULL &&
-		    scratch->toplevel->blur->node.enabled) {
-			count++;
-		}
-	}
-	return count;
+	(void)server;
+	return 0;
 }
 
 static char *json_escape_string(const char *s) {

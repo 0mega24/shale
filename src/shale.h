@@ -40,7 +40,6 @@ struct wlr_idle_notifier_v1;
 struct wlr_layer_shell_v1;
 struct wlr_layer_surface_v1;
 struct wlr_scene_layer_surface_v1;
-struct wlr_scene_optimized_blur;
 struct wlr_session_lock_manager_v1;
 struct wlr_session_lock_v1;
 struct wlr_session_lock_surface_v1;
@@ -60,7 +59,6 @@ struct wlr_tablet_manager_v2;
 enum shale_fx_layer {
 	SHALE_FX_BACKGROUND,
 	SHALE_FX_BOTTOM,
-	SHALE_FX_BLUR_CACHE,
 	SHALE_FX_TILED_BELOW,
 	SHALE_FX_TILED_NORMAL,
 	SHALE_FX_TILED_ABOVE,
@@ -665,7 +663,6 @@ struct shale_layer_surface {
 	struct wlr_scene_layer_surface_v1 *scene_layer_surface;
 	struct shale_toplevel *restore_focus;
 	struct shale_animation_state anim;
-	struct wlr_scene_blur *blur;
 	char animation_profile_override
 	    [64]; /* resolved from animation.layer.<namespace-glob>= */
 	bool arrangement_cached;
@@ -694,7 +691,6 @@ struct shale_output {
 	struct shale_server *server;
 	struct wlr_output *wlr_output;
 	struct wlr_scene_output *scene_output;
-	struct wlr_scene_optimized_blur *optimized_blur;
 	struct shale_monitor *monitor;
 	struct wl_listener frame;
 	struct wl_listener request_state;
@@ -716,7 +712,6 @@ struct shale_toplevel {
 	struct wlr_ext_foreign_toplevel_handle_v1 *ext_foreign_handle;
 	struct wlr_output *foreign_output;
 	struct wlr_scene_tree *scene_tree;
-	struct wlr_scene_blur *blur;
 	struct wlr_scene_shadow *shadow;
 	struct wlr_scene_rect *border[4];	 /* north, south, west, east */
 	struct wlr_scene_rect *border_corner[4]; /* nw, ne, se, sw */
@@ -868,8 +863,6 @@ void shale_output_init(struct shale_server *server);
 void shale_output_finish(struct shale_server *server);
 void shale_output_update_monitor_rect(struct shale_server *server,
 				      struct shale_output *output);
-void shale_output_mark_optimized_blur_dirty(struct shale_output *output);
-void shale_blur_apply_scene_data(struct shale_server *server);
 void shale_output_schedule_all_frames(struct shale_server *server);
 bool shale_fx_scene_init(struct shale_server *server);
 struct wlr_scene_tree *shale_fx_layer(struct shale_server *server,

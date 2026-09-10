@@ -2295,14 +2295,8 @@ void shale_border_update_box(struct shale_toplevel *toplevel, struct wlr_box r,
 		radius = r.height / 2;
 	}
 
-	/* Created (and lowered to the bottom of toplevel->scene_tree) before
-	 * anything else here, so a blur node -- created lazily, later, by
-	 * shale_blur_update() -- always ends up below the shadow and the
-	 * shadow always ends up below border/content. Matches SwayFX's real
-	 * on-screen order (bottom to top: blur, shadow, border/content); the
-	 * shadow's own interior cutout below means it never actually overlaps
-	 * the blur rectangle in practice, so the blur/shadow relative order
-	 * has no visible effect either way. */
+	/* Shadows and decorations are kept below client content; the blur-free
+	 * baseline deliberately has no backdrop sampling node. */
 	if (toplevel->shadow == NULL) {
 		float shadow_color[4] = {0.0f, 0.0f, 0.0f, 0.0f};
 		toplevel->shadow = wlr_scene_shadow_create(

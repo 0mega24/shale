@@ -37,36 +37,6 @@ struct wlr_scene_tree *shale_fx_layer(struct shale_server *server,
 	return server->scene != NULL ? &server->scene->tree : NULL;
 }
 
-void shale_blur_apply_scene_data(struct shale_server *server) {
-	if (server == NULL || server->scene == NULL) {
-		return;
-	}
-	int passes = shale_config_get_int(server, "blur.passes", 3);
-	int radius = shale_config_get_int(server, "blur.radius", 5);
-	float noise = (float)shale_config_get_double(server, "blur.noise", 0.02);
-	float brightness =
-	    (float)shale_config_get_double(server, "blur.brightness", 0.9);
-	float contrast =
-	    (float)shale_config_get_double(server, "blur.contrast", 0.9);
-	float saturation =
-	    (float)shale_config_get_double(server, "blur.saturation", 1.1);
-	/* Match SwayFX's accepted SceneFX domain.  In particular, an unchecked
-	 * pass count feeds pow(2, passes + 1) in SceneFX's damage expansion and
-	 * can overflow or turn one bad config value into enormous redraws. */
-	passes = passes < 0 ? 0 : passes > 10 ? 10 : passes;
-	radius = radius < 0 ? 0 : radius > 10 ? 10 : radius;
-	noise = noise < 0.0f ? 0.0f : noise > 1.0f ? 1.0f : noise;
-	brightness = brightness < 0.0f
-			 ? 0.0f
-			 : brightness > 2.0f ? 2.0f : brightness;
-	contrast = contrast < 0.0f ? 0.0f : contrast > 2.0f ? 2.0f : contrast;
-	saturation = saturation < 0.0f
-			 ? 0.0f
-			 : saturation > 2.0f ? 2.0f : saturation;
-	wlr_scene_set_blur_data(server->scene, passes, radius, noise, brightness,
-				contrast, saturation);
-}
-
 static void build_monitor_identity(struct wlr_output *wlr_output, char *out,
 				   size_t outlen) {
 	const char *connector = "";
@@ -99,37 +69,6 @@ static void emit_monitor_hotplug(struct shale_server *server,
 	shale_ipc_emit(server, &e);
 }
 
-static void output_update_optimized_blur_node(struct shale_output *output) {
-	if (output == NULL || output->server == NULL ||
-	    output->wlr_output == NULL || output->optimized_blur == NULL) {
-		return;
-	}
-	struct wlr_box box = {0};
-	wlr_output_layout_get_box(output->server->output_layout,
-				  output->wlr_output, &box);
-	if (box.width <= 0 || box.height <= 0) {
-		wlr_scene_node_set_enabled(&output->optimized_blur->node,
-					   false);
-		return;
-	}
-	bool was_enabled = output->optimized_blur->node.enabled;
-	wlr_scene_node_set_enabled(&output->optimized_blur->node, true);
-	wlr_scene_node_set_position(&output->optimized_blur->node, box.x,
-				    box.y);
-	wlr_scene_optimized_blur_set_size(output->optimized_blur, box.width,
-					  box.height);
-	if (!was_enabled) {
-		wlr_scene_optimized_blur_mark_dirty(output->optimized_blur);
-	}
-}
-
-void shale_output_mark_optimized_blur_dirty(struct shale_output *output) {
-	if (output == NULL || output->optimized_blur == NULL) {
-		return;
-	}
-	wlr_scene_optimized_blur_mark_dirty(output->optimized_blur);
-}
-
 void shale_output_schedule_all_frames(struct shale_server *server) {
 	if (server == NULL) {
 		return;
@@ -148,7 +87,6 @@ void shale_output_update_monitor_rect(struct shale_server *server,
 	wlr_output_layout_get_box(server->output_layout, output->wlr_output,
 				  &output->monitor->rectangle);
 	output->monitor->usable_rectangle = output->monitor->rectangle;
-	output_update_optimized_blur_node(output);
 	shale_layer_configure_all(server);
 	shale_tree_relayout_monitor(server, output->monitor);
 	shale_output_management_update(server);
@@ -210,7 +148,6 @@ static void output_frame(struct wl_listener *listener, void *data) {
 		wlr_output_create_global(output->wlr_output,
 					 output->server->wl_display);
 	}
-	output_update_optimized_blur_node(output);
 	shale_easymotion_ensure_on_top(output->server);
 	bool animation_active = shale_animation_tick(output->server);
 	shale_animation_defer_watchdog(output->server, animation_active);
@@ -295,10 +232,6 @@ static void output_destroy(struct wl_listener *listener, void *data) {
 	if (output->scene_output != NULL) {
 		wlr_scene_output_destroy(output->scene_output);
 	}
-	if (output->optimized_blur != NULL) {
-		wlr_scene_node_destroy(&output->optimized_blur->node);
-		output->optimized_blur = NULL;
-	}
 	wl_list_remove(&output->link);
 	shale_output_management_update(output->server);
 	free(output);
@@ -348,13 +281,6 @@ static void server_new_output(struct wl_listener *listener, void *data) {
 	    wlr_scene_output_create(server->scene, wlr_output);
 	wlr_scene_output_layout_add_output(server->scene_layout, l_output,
 					   output->scene_output);
-	output->optimized_blur =
-	    wlr_scene_optimized_blur_create(
-		shale_fx_layer(server, SHALE_FX_BLUR_CACHE), 1, 1);
-	if (output->optimized_blur != NULL) {
-		output_update_optimized_blur_node(output);
-	}
-
 	struct wlr_box rect;
 	wlr_output_layout_get_box(server->output_layout, wlr_output, &rect);
 	shale_monitor_bind_output(server, output, wlr_output->name, rect);

@@ -163,147 +163,6 @@ layer_surface_start_close_snapshot(struct shale_layer_surface *surface) {
 	    1.0, 0.0, spec->duration_ms, spec->curve);
 }
 
-/* Mirrors rule_bool() in surface.c, against a namespace instead of a
- * toplevel's app_id/instance/title. */
-static bool layer_rule_bool(struct shale_layer_surface *surface,
-			    const char *key, bool *out) {
-	char value[32];
-	if (!shale_rule_match_layer_option(surface->server,
-					   surface->layer_surface->namespace,
-					   key, value, sizeof(value))) {
-		return false;
-	}
-	if (strcmp(value, "on") == 0 || strcmp(value, "true") == 0) {
-		*out = true;
-		return true;
-	}
-	if (strcmp(value, "off") == 0 || strcmp(value, "false") == 0) {
-		*out = false;
-		return true;
-	}
-	return false;
-}
-
-static bool layer_effective_blur(struct shale_layer_surface *surface) {
-	if (!shale_config_get_bool(surface->server, "blur.enabled", false)) {
-		return false;
-	}
-	bool blur = false;
-	layer_rule_bool(surface, "blur", &blur);
-	return blur;
-}
-
-static bool layer_effective_blur_xray(struct shale_layer_surface *surface) {
-	bool xray = false;
-	if (layer_rule_bool(surface, "blur_xray", &xray)) {
-		return xray;
-	}
-	return shale_config_get_bool(surface->server, "blur.xray", false);
-}
-
-static bool
-layer_effective_blur_ignore_transparent(struct shale_layer_surface *surface) {
-	bool ignore = false;
-	if (layer_rule_bool(surface, "blur_ignore_transparent", &ignore)) {
-		return ignore;
-	}
-	return shale_config_get_bool(surface->server, "blur.ignore_transparent",
-				     false);
-}
-
-struct layer_buffer_find_ctx {
-	struct wlr_surface *surface;
-	struct wlr_scene_buffer *found;
-};
-
-static void find_layer_surface_buffer(struct wlr_scene_buffer *buffer, int sx,
-				      int sy, void *data) {
-	(void)sx;
-	(void)sy;
-	struct layer_buffer_find_ctx *ctx = data;
-	struct wlr_scene_surface *scene_surface =
-	    wlr_scene_surface_try_from_buffer(buffer);
-	if (scene_surface != NULL && scene_surface->surface == ctx->surface) {
-		ctx->found = buffer;
-	}
-}
-
-/* Same scenefx primitive/strength convention as shale_blur_update() in
- * surface.c, minus the toplevel-only concerns (border width, corner
- * radius): a layer surface is one opaque panel rect, not a stack of
- * resizable/roundable client buffers -- but it can still have transparent
- * pixels within that one rect (e.g. a launcher whose theme visually splits
- * it into sections with a gap between them), so it gets the same
- * transparency-mask wiring shale_blur_update() gives toplevels, just
- * without the rest. */
-static void layer_blur_update(struct shale_layer_surface *surface) {
-	if (surface->scene_layer_surface == NULL ||
-	    surface->scene_layer_surface->tree == NULL) {
-		return;
-	}
-	bool visible = layer_effective_blur(surface) &&
-		       surface->scene_layer_surface->tree->node.enabled;
-	if (!visible) {
-		if (surface->blur != NULL) {
-			wlr_scene_node_set_enabled(&surface->blur->node, false);
-		}
-		return;
-	}
-	if (surface->blur == NULL) {
-		surface->blur = wlr_scene_blur_create(
-		    surface->scene_layer_surface->tree, 1, 1);
-		wlr_scene_node_lower_to_bottom(&surface->blur->node);
-	}
-	wlr_scene_blur_set_transparency_mask_source(surface->blur, NULL);
-	struct wlr_surface *wl_surface = surface->layer_surface->surface;
-	int width = 1;
-	if (wl_surface != NULL && wl_surface->current.width > 0) {
-		width = wl_surface->current.width;
-	} else if (surface->layer_surface->current.actual_width > 0) {
-		width = (int)surface->layer_surface->current.actual_width;
-	}
-	int height = 1;
-	if (wl_surface != NULL && wl_surface->current.height > 0) {
-		height = wl_surface->current.height;
-	} else if (surface->layer_surface->current.actual_height > 0) {
-		height = (int)surface->layer_surface->current.actual_height;
-	}
-	int configured_strength =
-	    shale_config_get_int(surface->server, "blur.strength", -1);
-	float strength = 1.0f;
-	if (configured_strength >= 0) {
-		strength = (float)configured_strength / 10.0f;
-	}
-	if (strength > 1.0f) {
-		strength = 1.0f;
-	}
-	if (strength < 0.0f) {
-		strength = 0.0f;
-	}
-	wlr_scene_blur_set_size(surface->blur, width, height);
-	wlr_scene_blur_set_corner_radii(surface->blur, corner_radii_none());
-	wlr_scene_blur_set_strength(surface->blur, strength);
-	/* A bar sits over live-changing content (windows, other panels
-	 * moving underneath); by default it must live-render like
-	 * floating/scratchpad toplevel blur does, not sample a cached bottom
-	 * layer -- blur_xray opts a namespace out of that when the user knows
-	 * nothing will ever occlude it. */
-	wlr_scene_blur_set_should_only_blur_bottom_layer(
-	    surface->blur, layer_effective_blur_xray(surface));
-	wlr_scene_node_set_position(&surface->blur->node, 0, 0);
-	wlr_scene_node_set_enabled(&surface->blur->node, true);
-	if (wl_surface != NULL && layer_effective_blur_ignore_transparent(surface)) {
-		struct layer_buffer_find_ctx find_ctx = {.surface = wl_surface};
-		wlr_scene_node_for_each_buffer(
-		    &surface->scene_layer_surface->tree->node,
-		    find_layer_surface_buffer, &find_ctx);
-		if (find_ctx.found != NULL) {
-			wlr_scene_blur_set_transparency_mask_source(
-			    surface->blur, find_ctx.found);
-		}
-	}
-}
-
 static bool layer_shell_ready(struct shale_server *server) {
 	return server != NULL && server->layer_surfaces.next != NULL;
 }
@@ -313,13 +172,7 @@ static bool layer_shell_ready(struct shale_server *server) {
  * quickshell that was already blurred (or not) before the reload should
  * pick up a changed rule immediately, not just on its next commit. */
 void shale_layer_effects_reapply_all(struct shale_server *server) {
-	if (!layer_shell_ready(server)) {
-		return;
-	}
-	struct shale_layer_surface *surface;
-	wl_list_for_each(surface, &server->layer_surfaces, link) {
-		layer_blur_update(surface);
-	}
+	(void)server;
 }
 
 void shale_layer_forget_toplevel(struct shale_server *server,
@@ -431,11 +284,6 @@ static void layer_surface_commit(struct wl_listener *listener, void *data) {
 	struct shale_layer_surface *surface =
 	    wl_container_of(listener, surface, commit);
 	(void)data;
-	if (layer_matches(surface, ZWLR_LAYER_SHELL_V1_LAYER_BACKGROUND) ||
-	    layer_matches(surface, ZWLR_LAYER_SHELL_V1_LAYER_BOTTOM)) {
-		shale_output_mark_optimized_blur_dirty(output_for_layer_surface(
-		    surface->server, surface->layer_surface));
-	}
 	if (surface->scene_layer_surface != NULL &&
 	    surface->scene_layer_surface->tree != NULL) {
 		wlr_scene_node_reparent(
@@ -443,7 +291,6 @@ static void layer_surface_commit(struct wl_listener *listener, void *data) {
 		    layer_scene_parent(surface->server,
 				       surface->layer_surface->current.layer));
 	}
-	layer_blur_update(surface);
 	if (!surface->layer_surface->initial_commit &&
 	    !layer_arrangement_changed(surface)) {
 		return;
@@ -459,7 +306,6 @@ static void layer_surface_map(struct wl_listener *listener, void *data) {
 	    wl_container_of(listener, surface, map);
 	(void)data;
 	shale_layer_configure_all(surface->server);
-	layer_blur_update(surface);
 	struct shale_output *output =
 	    output_for_layer_surface(surface->server, surface->layer_surface);
 	if (output != NULL) {
@@ -526,11 +372,6 @@ static void layer_surface_unmap(struct wl_listener *listener, void *data) {
 	    wl_container_of(listener, surface, unmap);
 	(void)data;
 	layer_surface_start_close_snapshot(surface);
-	if (layer_matches(surface, ZWLR_LAYER_SHELL_V1_LAYER_BACKGROUND) ||
-	    layer_matches(surface, ZWLR_LAYER_SHELL_V1_LAYER_BOTTOM)) {
-		shale_output_mark_optimized_blur_dirty(output_for_layer_surface(
-		    surface->server, surface->layer_surface));
-	}
 	restore_layer_focus(surface);
 	shale_layer_configure_all(surface->server);
 }
@@ -540,11 +381,6 @@ static void layer_surface_destroy(struct wl_listener *listener, void *data) {
 	    wl_container_of(listener, surface, destroy);
 	(void)data;
 	struct shale_server *server = surface->server;
-	if (layer_matches(surface, ZWLR_LAYER_SHELL_V1_LAYER_BACKGROUND) ||
-	    layer_matches(surface, ZWLR_LAYER_SHELL_V1_LAYER_BOTTOM)) {
-		shale_output_mark_optimized_blur_dirty(
-		    output_for_layer_surface(server, surface->layer_surface));
-	}
 	restore_layer_focus(surface);
 	wl_list_remove(&surface->link);
 	wl_list_remove(&surface->commit.link);
