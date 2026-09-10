@@ -99,8 +99,7 @@ struct ipc_node_action {
 	enum ipc_node_action_kind kind;
 	struct ipc_selector sel;
 	char str[32];
-	int ivalue; /* tri-state 0=off 1=on 2=toggle, or dir/flip/circulate
-		       enum, or presel-cancel flag */
+	int ivalue; /* tri-state, direction, transform, or cancel value */
 	double d1, d2;
 };
 
@@ -238,9 +237,9 @@ enum ipc_wm_verb {
 
 struct ipc_wm_command {
 	enum ipc_wm_verb verb;
-	char arg[256];	 /* load-state's FILE, or unbind's COMBO */
+	char arg[256]; /* load-state file or unbind combo */
 	char combo[256]; /* bind's COMBO */
-	char command_argv[SHALE_MAX_BIND_ARGS][256]; /* bind's CMD... */
+	char command_argv[SHALE_MAX_BIND_ARGS][256];
 	int command_argc;
 };
 

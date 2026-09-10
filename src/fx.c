@@ -220,8 +220,7 @@ void shale_fx_blur_toplevel_update_box(struct shale_toplevel *toplevel,
 	wlr_scene_blur_set_strength(
 	    toplevel->blur,
 	    configured_strength(toplevel->server, desktop) * opacity);
-	/* SwayFX fades blur by strength alongside the surface opacity.  Keep
-	 * SceneFX alpha at its neutral value to avoid applying opacity twice. */
+	/* Fade blur through strength and keep SceneFX alpha neutral. */
 	wlr_scene_blur_set_alpha(toplevel->blur, 1.0f);
 
 	struct wlr_scene_buffer *mask = NULL;

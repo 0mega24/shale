@@ -45,11 +45,8 @@ static void touch_point_handle_surface_destroy(struct wl_listener *listener,
 	touch_point_destroy(point);
 }
 
-/* Commits a pending single-finger contact to a pointer button-press (drag
- * start or tap). sx/sy (already relative to point->surface) are what's sent
- * to the client; focus is decided by a fresh hit-test at the press location,
- * matching how a real pointer button-press re-hit-tests independently of
- * whatever surface last had motion focus. */
+/* Convert a pending contact to a pointer press and refresh focus at the
+ * current hit-test location. */
 static void touch_point_press(struct shale_server *server,
 			      struct shale_touch_point *point, uint32_t time_msec,
 			      double sx, double sy) {

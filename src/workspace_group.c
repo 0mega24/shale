@@ -76,10 +76,7 @@ found:
 	}
 	snprintf(r->fallback_role, sizeof(r->fallback_role), "%s", fb);
 
-	/* A role declared after its monitor already connected (e.g. via
-	 * shalec, or Lua reload against a live identity) must still get
-	 * tagged -- server_new_output() only tags m->role at connect time,
-	 * which already happened. */
+	/* Tag an already-connected monitor when its role is declared late. */
 	for (struct shale_monitor *m = server->mon_head; m != NULL;
 	     m = m->next) {
 		if (m->output == NULL) {
@@ -468,11 +465,7 @@ bool shale_workspace_role_reclaim(struct shale_server *server,
 		return false;
 	}
 
-	/* A purely parked (never collapsed) role's monitor keeps its whole
-	 * ring intact with no per-desktop d->role tags -- unlike collapse,
-	 * park never tags them. Splice that entire ring onto dest first,
-	 * tagging as we go, before the tagged-desktop scan below (which only
-	 * finds desktops left behind by a prior collapse). */
+	/* Reclaim an intact parked ring before scanning tagged collapsed entries. */
 	for (struct shale_monitor *m = server->mon_head; m != NULL;
 	     m = m->next) {
 		if (m == dest || m->output != NULL ||

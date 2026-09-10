@@ -34,8 +34,7 @@ struct lua_pending_config {
 	char key[128];
 	char value[256];
 	enum lua_pending_config_scope scope_kind;
-	char scope_name[128]; /* only meaningful if scope_kind !=
-				 PENDING_CONFIG_GLOBAL */
+	char scope_name[128]; /* empty for global scope */
 };
 
 struct lua_pending_profile {
@@ -90,14 +89,14 @@ struct lua_pending_group {
 
 struct shale_lua_pending {
 	struct shale_server *server;
-	struct wl_list binds;	   /* lua_pending_bind.link */
-	struct wl_list rules;	   /* lua_pending_rule.link */
-	struct wl_list configs;	   /* lua_pending_config.link */
-	struct wl_list profiles;   /* lua_pending_profile.link */
-	struct wl_list monitors;   /* lua_pending_monitor.link */
-	struct wl_list autostarts; /* lua_pending_autostart.link */
-	struct wl_list roles;	   /* lua_pending_role.link */
-	struct wl_list groups;	   /* lua_pending_group.link */
+	struct wl_list binds;
+	struct wl_list rules;
+	struct wl_list configs;
+	struct wl_list profiles;
+	struct wl_list monitors;
+	struct wl_list autostarts;
+	struct wl_list roles;
+	struct wl_list groups;
 	struct shale_idle_entry idle_entries[SHALE_MAX_IDLE_ENTRIES];
 	int idle_entry_count;
 };

@@ -319,7 +319,7 @@ static bool parse_node(int argc, char **argv, struct ipc_node_command *out,
 		} else if (flag_is(a, "-p", "--presel-dir")) {
 			i++;
 			if (i >= argc) {
-				snprintf(err, errlen, "-i requires [~]DIR");
+				snprintf(err, errlen, "-p requires [~]DIR");
 				return false;
 			}
 			act->kind = NACT_PRESEL_DIR;

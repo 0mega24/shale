@@ -1,5 +1,4 @@
-/* Idle policy is driven from wlroots activity notifications; see design notes.
- */
+/* Idle policy is driven by wlroots activity notifications. */
 #include <stdlib.h>
 #include <string.h>
 

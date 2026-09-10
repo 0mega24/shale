@@ -16,6 +16,11 @@ when they are project-scoped. File-local helpers stay unprefixed and `static`.
 Keep code comments to one or two lines. If a rationale needs more space, move it
 to `docs/design-notes.md` and leave a short pointer comment in code.
 
+Use complete sentences for standalone comments. Struct fields may use short
+trailing annotations when the type and name do not fully express the invariant;
+do not interrupt a field group with implementation-history commentary. Comments
+explain current behavior or constraints, not the sequence of past fixes.
+
 Do not delete safety rationale. Preserve teardown ordering notes, protocol
 workarounds, and unconfirmed-root-cause notes in design docs before trimming.
 
