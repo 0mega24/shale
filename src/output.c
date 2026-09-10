@@ -10,6 +10,33 @@
 
 #include "shale.h"
 
+bool shale_fx_scene_init(struct shale_server *server) {
+	if (server == NULL || server->scene == NULL) {
+		return false;
+	}
+	for (int i = 0; i < SHALE_FX_LAYER_COUNT; i++) {
+		server->fx_layers[i] =
+		    wlr_scene_tree_create(&server->scene->tree);
+		if (server->fx_layers[i] == NULL) {
+			return false;
+		}
+	}
+	return true;
+}
+
+struct wlr_scene_tree *shale_fx_layer(struct shale_server *server,
+				      enum shale_fx_layer layer) {
+	if (server == NULL || layer < 0 || layer >= SHALE_FX_LAYER_COUNT) {
+		return NULL;
+	}
+	if (server->fx_layers[layer] != NULL) {
+		return server->fx_layers[layer];
+	}
+	/* Small unit fixtures may construct only a bare scene.  Production
+	 * startup always calls shale_fx_scene_init() before creating nodes. */
+	return server->scene != NULL ? &server->scene->tree : NULL;
+}
+
 void shale_blur_apply_scene_data(struct shale_server *server) {
 	if (server == NULL || server->scene == NULL) {
 		return;
@@ -18,11 +45,24 @@ void shale_blur_apply_scene_data(struct shale_server *server) {
 	int radius = shale_config_get_int(server, "blur.radius", 5);
 	float noise = (float)shale_config_get_double(server, "blur.noise", 0.02);
 	float brightness =
-	    (float)shale_config_get_double(server, "blur.brightness", 1.0);
+	    (float)shale_config_get_double(server, "blur.brightness", 0.9);
 	float contrast =
-	    (float)shale_config_get_double(server, "blur.contrast", 1.0);
+	    (float)shale_config_get_double(server, "blur.contrast", 0.9);
 	float saturation =
-	    (float)shale_config_get_double(server, "blur.saturation", 1.0);
+	    (float)shale_config_get_double(server, "blur.saturation", 1.1);
+	/* Match SwayFX's accepted SceneFX domain.  In particular, an unchecked
+	 * pass count feeds pow(2, passes + 1) in SceneFX's damage expansion and
+	 * can overflow or turn one bad config value into enormous redraws. */
+	passes = passes < 0 ? 0 : passes > 10 ? 10 : passes;
+	radius = radius < 0 ? 0 : radius > 10 ? 10 : radius;
+	noise = noise < 0.0f ? 0.0f : noise > 1.0f ? 1.0f : noise;
+	brightness = brightness < 0.0f
+			 ? 0.0f
+			 : brightness > 2.0f ? 2.0f : brightness;
+	contrast = contrast < 0.0f ? 0.0f : contrast > 2.0f ? 2.0f : contrast;
+	saturation = saturation < 0.0f
+			 ? 0.0f
+			 : saturation > 2.0f ? 2.0f : saturation;
 	wlr_scene_set_blur_data(server->scene, passes, radius, noise, brightness,
 				contrast, saturation);
 }
@@ -97,20 +137,6 @@ void shale_output_schedule_all_frames(struct shale_server *server) {
 	struct shale_output *output;
 	wl_list_for_each(output, &server->outputs, link) {
 		wlr_output_schedule_frame(output->wlr_output);
-	}
-}
-
-void shale_output_restack_optimized_blur(struct shale_server *server) {
-	if (server == NULL || server->outputs.next == NULL) {
-		return;
-	}
-	struct shale_output *output;
-	wl_list_for_each(output, &server->outputs, link) {
-		if (output->optimized_blur != NULL) {
-			output_update_optimized_blur_node(output);
-			wlr_scene_node_raise_to_top(
-			    &output->optimized_blur->node);
-		}
 	}
 }
 
@@ -323,10 +349,10 @@ static void server_new_output(struct wl_listener *listener, void *data) {
 	wlr_scene_output_layout_add_output(server->scene_layout, l_output,
 					   output->scene_output);
 	output->optimized_blur =
-	    wlr_scene_optimized_blur_create(&server->scene->tree, 1, 1);
+	    wlr_scene_optimized_blur_create(
+		shale_fx_layer(server, SHALE_FX_BLUR_CACHE), 1, 1);
 	if (output->optimized_blur != NULL) {
 		output_update_optimized_blur_node(output);
-		wlr_scene_node_lower_to_bottom(&output->optimized_blur->node);
 	}
 
 	struct wlr_box rect;

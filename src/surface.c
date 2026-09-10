@@ -895,7 +895,8 @@ void shale_toplevel_start_close_snapshot(struct shale_toplevel *toplevel) {
 		: content_from;
 	double opacity_from = shale_toplevel_effective_opacity(toplevel);
 	shale_scene_start_close_snapshot(
-	    toplevel->server, &toplevel->server->scene->tree,
+	    toplevel->server,
+	    shale_fx_layer(toplevel->server, SHALE_FX_FADE),
 	    &toplevel->scene_tree->node, content_from, content_to, tracks,
 	    opacity_from, spec.opacity_to, spec.duration_ms, spec.curve);
 }
@@ -977,6 +978,54 @@ static struct wlr_box effect_outer_box(struct shale_toplevel *toplevel) {
 	return toplevel->scratchpad_box;
 }
 
+/* SceneFX renders siblings in list order (bottom to top).  Keep the complete
+ * window effect stack explicit so later-created decoration nodes cannot move
+ * in front of content, and a focus/restack operation cannot move blur to the
+ * wrong sampling point. */
+static void restack_toplevel_effects(struct shale_toplevel *toplevel) {
+	struct wlr_scene_node *anchor = NULL;
+	if (toplevel->shadow != NULL) {
+		wlr_scene_node_lower_to_bottom(&toplevel->shadow->node);
+		anchor = &toplevel->shadow->node;
+	}
+	if (toplevel->blur != NULL) {
+		if (anchor != NULL) {
+			wlr_scene_node_place_above(&toplevel->blur->node, anchor);
+		} else {
+			wlr_scene_node_lower_to_bottom(&toplevel->blur->node);
+		}
+		anchor = &toplevel->blur->node;
+	}
+	for (int i = 0; i < 4; i++) {
+		struct wlr_scene_node *nodes[] = {
+		    toplevel->border[i] != NULL ? &toplevel->border[i]->node : NULL,
+		    toplevel->border_corner[i] != NULL
+			? &toplevel->border_corner[i]->node
+			: NULL,
+		};
+		for (size_t j = 0; j < sizeof(nodes) / sizeof(nodes[0]); j++) {
+			if (nodes[j] == NULL) {
+				continue;
+			}
+			if (anchor != NULL) {
+				wlr_scene_node_place_above(nodes[j], anchor);
+			} else {
+				wlr_scene_node_lower_to_bottom(nodes[j]);
+			}
+			anchor = nodes[j];
+		}
+	}
+	if (toplevel->dim_overlay != NULL) {
+		wlr_scene_node_raise_to_top(&toplevel->dim_overlay->node);
+	}
+	if (toplevel->corner_masks_initialized) {
+		struct shale_corner_mask *mask;
+		wl_list_for_each(mask, &toplevel->corner_masks, link) {
+			wlr_scene_node_raise_to_top(&mask->rect->node);
+		}
+	}
+}
+
 void shale_corner_update(struct shale_toplevel *toplevel) {
 	if (toplevel == NULL) {
 		return;
@@ -1046,6 +1095,7 @@ static void shale_blur_update(struct shale_toplevel *toplevel, bool enabled,
 	wlr_scene_blur_set_should_only_blur_bottom_layer(toplevel->blur, xray);
 	wlr_scene_node_set_position(&toplevel->blur->node, 0, 0);
 	wlr_scene_node_set_enabled(&toplevel->blur->node, true);
+	restack_toplevel_effects(toplevel);
 }
 
 void shale_effects_apply_toplevel(struct shale_toplevel *toplevel) {
@@ -1087,6 +1137,12 @@ void shale_effects_apply_toplevel(struct shale_toplevel *toplevel) {
 						 outer_for_clamp.height),
 	    .blur = blur,
 	};
+	if (toplevel->blur != NULL) {
+		/* SceneFX stores a linked mask buffer.  Clear it before discovery so
+		 * disabling ignore-transparent or replacing the client's main buffer
+		 * cannot leave a stale linked node behind. */
+		wlr_scene_blur_set_transparency_mask_source(toplevel->blur, NULL);
+	}
 	wlr_scene_node_for_each_buffer(&toplevel->scene_tree->node,
 				       set_buffer_opacity, &ctx);
 	struct wlr_box outer = effect_outer_box(toplevel);
@@ -1111,6 +1167,7 @@ void shale_effects_apply_toplevel(struct shale_toplevel *toplevel) {
 		toplevel->applied_animation = animation;
 	}
 	shale_corner_update(toplevel);
+	restack_toplevel_effects(toplevel);
 }
 
 static void apply_effects_leaf(struct shale_node *n, void *data) {
@@ -2345,7 +2402,8 @@ static void server_new_xdg_toplevel(struct wl_listener *listener, void *data) {
 	toplevel->server = server;
 	toplevel->xdg_toplevel = xdg_toplevel;
 	toplevel->scene_tree = wlr_scene_xdg_surface_create(
-	    &toplevel->server->scene->tree, xdg_toplevel->base);
+	    shale_fx_layer(toplevel->server, SHALE_FX_TILED_NORMAL),
+	    xdg_toplevel->base);
 	toplevel->scene_tree->node.data = toplevel;
 	xdg_toplevel->base->data = toplevel->scene_tree;
 	wl_list_init(&toplevel->corner_masks);

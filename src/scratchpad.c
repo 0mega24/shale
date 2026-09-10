@@ -225,15 +225,6 @@ static void show_and_focus(struct shale_server *server,
 	set_entry_visible(toplevel, true);
 	shale_focus_toplevel(toplevel, shale_toplevel_surface(toplevel));
 	position_entry(server, toplevel, true);
-	for (int i = 0; i < 4; i++) {
-		if (toplevel->border[i] != NULL) {
-			wlr_scene_node_raise_to_top(&toplevel->border[i]->node);
-		}
-		if (toplevel->border_corner[i] != NULL) {
-			wlr_scene_node_raise_to_top(
-			    &toplevel->border_corner[i]->node);
-		}
-	}
 	wlr_scene_node_raise_to_top(&toplevel->scene_tree->node);
 	server->scratchpad.last_shown = toplevel;
 }

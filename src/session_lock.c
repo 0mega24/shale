@@ -112,7 +112,7 @@ static void session_lock_new_surface(struct wl_listener *listener, void *data) {
 	surface->server = server;
 	surface->lock_surface = lock_surface;
 	surface->scene_tree = wlr_scene_subsurface_tree_create(
-	    &server->scene->tree, lock_surface->surface);
+	    shale_fx_layer(server, SHALE_FX_LOCK), lock_surface->surface);
 	if (surface->scene_tree == NULL) {
 		free(surface);
 		return;

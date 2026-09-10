@@ -567,7 +567,7 @@ bool shale_easymotion_begin(struct shale_server *server, const char *action,
 		 keys);
 
 	server->easymotion.scene_tree =
-	    wlr_scene_tree_create(&server->scene->tree);
+	    wlr_scene_tree_create(shale_fx_layer(server, SHALE_FX_UI));
 	if (server->easymotion.scene_tree == NULL) {
 		snprintf(err, errlen, "failed to create easymotion overlay");
 		return false;

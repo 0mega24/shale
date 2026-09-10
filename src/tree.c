@@ -1806,15 +1806,18 @@ static void update_queued_feedback(struct shale_server *server,
 	}
 
 	if (n->queued_fill == NULL) {
-		n->queued_fill = wlr_scene_rect_create(&server->scene->tree, 0,
-						       0, fill_color);
+		n->queued_fill = wlr_scene_rect_create(
+		    shale_fx_layer(server, SHALE_FX_UI), 0,
+					       0, fill_color);
 		n->queued_fill->accepts_input = false;
 		for (int i = 0; i < 4; i++) {
 			n->queued_border[i] = wlr_scene_rect_create(
-			    &server->scene->tree, 0, 0, outline_color);
+			    shale_fx_layer(server, SHALE_FX_UI), 0, 0,
+			    outline_color);
 			n->queued_border[i]->accepts_input = false;
 			n->queued_border_corner[i] = wlr_scene_rect_create(
-			    &server->scene->tree, 0, 0, outline_color);
+			    shale_fx_layer(server, SHALE_FX_UI), 0, 0,
+			    outline_color);
 			n->queued_border_corner[i]->accepts_input = false;
 		}
 	}
@@ -1976,22 +1979,34 @@ static void raise_toplevel(struct shale_toplevel *toplevel) {
 	if (toplevel == NULL || toplevel->scene_tree == NULL) {
 		return;
 	}
+	struct shale_server *server = toplevel->server;
+	struct shale_node *n = toplevel->node;
+	enum shale_fx_layer fx_layer = SHALE_FX_TILED_NORMAL;
+	if (n != NULL && n->state == NODE_FULLSCREEN) {
+		fx_layer = SHALE_FX_FULLSCREEN;
+	} else if (toplevel->scratchpad_entry != NULL) {
+		fx_layer = SHALE_FX_SCRATCHPAD;
+	} else {
+		bool floating = toplevel->floating_entry != NULL ||
+				(n != NULL && n->state == NODE_FLOATING);
+		enum shale_layer layer = n != NULL ? n->layer : LAYER_NORMAL;
+		if (floating) {
+			fx_layer = layer == LAYER_BELOW
+					   ? SHALE_FX_FLOATING_BELOW
+				   : layer == LAYER_ABOVE
+					   ? SHALE_FX_FLOATING_ABOVE
+					   : SHALE_FX_FLOATING_NORMAL;
+		} else {
+			fx_layer = layer == LAYER_BELOW
+					   ? SHALE_FX_TILED_BELOW
+				   : layer == LAYER_ABOVE
+					   ? SHALE_FX_TILED_ABOVE
+					   : SHALE_FX_TILED_NORMAL;
+		}
+	}
+	wlr_scene_node_reparent(&toplevel->scene_tree->node,
+				shale_fx_layer(server, fx_layer));
 	wlr_scene_node_raise_to_top(&toplevel->scene_tree->node);
-	for (int i = 0; i < 4; i++) {
-		if (toplevel->border[i] != NULL) {
-			wlr_scene_node_raise_to_top(&toplevel->border[i]->node);
-		}
-		if (toplevel->border_corner[i] != NULL) {
-			wlr_scene_node_raise_to_top(
-			    &toplevel->border_corner[i]->node);
-		}
-	}
-	if (toplevel->corner_masks_initialized) {
-		struct shale_corner_mask *mask;
-		wl_list_for_each(mask, &toplevel->corner_masks, link) {
-			wlr_scene_node_raise_to_top(&mask->rect->node);
-		}
-	}
 }
 
 static void restack_tiled(struct shale_server *server, enum shale_layer layer) {
@@ -2054,19 +2069,21 @@ static void raise_fullscreen_toplevels(struct shale_server *server) {
 }
 
 void shale_scene_restack(struct shale_server *server) {
-	shale_layer_restack_background_bottom(server);
-	shale_output_restack_optimized_blur(server);
 	restack_tiled(server, LAYER_BELOW);
 	restack_tiled(server, LAYER_NORMAL);
 	restack_tiled(server, LAYER_ABOVE);
 	restack_floating(server, LAYER_BELOW);
 	restack_floating(server, LAYER_NORMAL);
 	restack_floating(server, LAYER_ABOVE);
+	struct shale_scratchpad_entry *scratch;
+	wl_list_for_each(scratch, &server->scratchpad.entries, link) {
+		if (scratch->toplevel->scene_tree != NULL &&
+		    scratch->toplevel->scene_tree->node.enabled) {
+			raise_toplevel(scratch->toplevel);
+		}
+	}
 	shale_scratchpad_keep_on_top(server);
-	shale_layer_restack_top(server);
 	raise_fullscreen_toplevels(server);
-	shale_layer_restack_overlay(server);
-	shale_session_lock_restack(server);
 	raise_all_feedback(server);
 }
 
@@ -2707,15 +2724,18 @@ void shale_presel_update(struct shale_server *server, struct shale_node *n) {
 	}
 
 	if (p->fill == NULL) {
-		p->fill = wlr_scene_rect_create(&server->scene->tree, 0, 0,
-						fill_color);
+		p->fill = wlr_scene_rect_create(
+		    shale_fx_layer(server, SHALE_FX_UI), 0, 0,
+					fill_color);
 		p->fill->accepts_input = false;
 		for (int i = 0; i < 4; i++) {
 			p->border[i] = wlr_scene_rect_create(
-			    &server->scene->tree, 0, 0, outline_color);
+			    shale_fx_layer(server, SHALE_FX_UI), 0, 0,
+			    outline_color);
 			p->border[i]->accepts_input = false;
 			p->border_corner[i] = wlr_scene_rect_create(
-			    &server->scene->tree, 0, 0, outline_color);
+			    shale_fx_layer(server, SHALE_FX_UI), 0, 0,
+			    outline_color);
 			p->border_corner[i]->accepts_input = false;
 		}
 	}

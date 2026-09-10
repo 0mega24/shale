@@ -53,6 +53,30 @@ struct wlr_xdg_activation_v1;
 struct wlr_xdg_output_manager_v1;
 struct wlr_tablet_manager_v2;
 
+/* Stable SceneFX render strata, created once in this exact bottom-to-top
+ * order.  Effects must get their ordering from parentage, not from repeatedly
+ * raising unrelated root children: backdrop blur samples the framebuffer at
+ * its precise scene position. */
+enum shale_fx_layer {
+	SHALE_FX_BACKGROUND,
+	SHALE_FX_BOTTOM,
+	SHALE_FX_BLUR_CACHE,
+	SHALE_FX_TILED_BELOW,
+	SHALE_FX_TILED_NORMAL,
+	SHALE_FX_TILED_ABOVE,
+	SHALE_FX_FLOATING_BELOW,
+	SHALE_FX_FLOATING_NORMAL,
+	SHALE_FX_FLOATING_ABOVE,
+	SHALE_FX_SCRATCHPAD,
+	SHALE_FX_FULLSCREEN,
+	SHALE_FX_TOP,
+	SHALE_FX_FADE,
+	SHALE_FX_OVERLAY,
+	SHALE_FX_UI,
+	SHALE_FX_LOCK,
+	SHALE_FX_LAYER_COUNT,
+};
+
 enum shale_cursor_mode {
 	SHALE_CURSOR_PASSTHROUGH,
 	SHALE_CURSOR_MOVE,
@@ -516,6 +540,7 @@ struct shale_server {
 	struct wl_listener request_set_shape;
 	struct wlr_scene *scene;
 	struct wlr_scene_output_layout *scene_layout;
+	struct wlr_scene_tree *fx_layers[SHALE_FX_LAYER_COUNT];
 	struct wlr_xwayland *xwayland;
 	struct wl_listener new_xwayland_surface;
 
@@ -843,10 +868,12 @@ void shale_output_init(struct shale_server *server);
 void shale_output_finish(struct shale_server *server);
 void shale_output_update_monitor_rect(struct shale_server *server,
 				      struct shale_output *output);
-void shale_output_restack_optimized_blur(struct shale_server *server);
 void shale_output_mark_optimized_blur_dirty(struct shale_output *output);
 void shale_blur_apply_scene_data(struct shale_server *server);
 void shale_output_schedule_all_frames(struct shale_server *server);
+bool shale_fx_scene_init(struct shale_server *server);
+struct wlr_scene_tree *shale_fx_layer(struct shale_server *server,
+				      enum shale_fx_layer layer);
 
 void shale_output_management_init(struct shale_server *server);
 void shale_output_management_update(struct shale_server *server);
@@ -854,9 +881,6 @@ void shale_output_management_update(struct shale_server *server);
 void shale_layer_shell_init(struct shale_server *server);
 void shale_layer_shell_finish(struct shale_server *server);
 void shale_layer_configure_all(struct shale_server *server);
-void shale_layer_restack_background_bottom(struct shale_server *server);
-void shale_layer_restack_top(struct shale_server *server);
-void shale_layer_restack_overlay(struct shale_server *server);
 void shale_layer_forget_toplevel(struct shale_server *server,
 				 struct shale_toplevel *toplevel);
 void shale_layer_effects_reapply_all(struct shale_server *server);

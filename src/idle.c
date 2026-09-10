@@ -58,7 +58,8 @@ static void enter_dim(struct shale_server *server) {
 	float color[4];
 	shale_config_get_color(server, "idle.dim_color", color);
 	idle->dim_overlay = wlr_scene_rect_create(
-	    &server->scene->tree, bounds.width, bounds.height, color);
+	    shale_fx_layer(server, SHALE_FX_UI), bounds.width, bounds.height,
+	    color);
 	wlr_scene_node_set_position(&idle->dim_overlay->node, bounds.x,
 				    bounds.y);
 	idle->dim_active = true;

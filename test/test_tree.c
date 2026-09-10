@@ -119,6 +119,25 @@ static void setup_server(struct shale_server *server, int w, int h) {
 	server->mon->rectangle = (struct wlr_box){0, 0, w, h};
 }
 
+static void test_fx_scene_layer_order(void) {
+	struct shale_server server = {0};
+	server.scene = wlr_scene_create();
+	CHECK(server.scene != NULL);
+	CHECK(shale_fx_scene_init(&server));
+
+	int layer = 0;
+	struct wlr_scene_node *node;
+	wl_list_for_each(node, &server.scene->tree.children, link) {
+		CHECK(layer < SHALE_FX_LAYER_COUNT);
+		if (layer < SHALE_FX_LAYER_COUNT) {
+			CHECK(node == &server.fx_layers[layer]->node);
+		}
+		layer++;
+	}
+	CHECK(layer == SHALE_FX_LAYER_COUNT);
+	wlr_scene_node_destroy(&server.scene->tree.node);
+}
+
 static void test_automatic_insertion_policy(void) {
 	struct shale_server server;
 	setup_server(&server, 200, 100);
@@ -803,6 +822,7 @@ static void test_move_toplevel_clears_presel_receptacle(void) {
 }
 
 int main(void) {
+	test_fx_scene_layer_order();
 	test_leaf_order();
 	test_rotate_and_flip();
 	test_equalize_and_balance();

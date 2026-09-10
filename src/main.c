@@ -312,6 +312,10 @@ int main(int argc, char *argv[]) {
 	    server.wl_display, server.output_layout);
 
 	server.scene = wlr_scene_create();
+	if (server.scene == NULL || !shale_fx_scene_init(&server)) {
+		shale_log_error("failed to create SceneFX scene layers");
+		return 1;
+	}
 	if (server.linux_dmabuf != NULL) {
 		wlr_scene_set_linux_dmabuf_v1(server.scene,
 					      server.linux_dmabuf);

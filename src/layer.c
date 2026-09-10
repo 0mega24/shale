@@ -107,6 +107,22 @@ static bool layer_matches(struct shale_layer_surface *surface,
 	       surface->layer_surface->current.layer == layer;
 }
 
+static struct wlr_scene_tree *
+layer_scene_parent(struct shale_server *server,
+		   enum zwlr_layer_shell_v1_layer layer) {
+	switch (layer) {
+	case ZWLR_LAYER_SHELL_V1_LAYER_BACKGROUND:
+		return shale_fx_layer(server, SHALE_FX_BACKGROUND);
+	case ZWLR_LAYER_SHELL_V1_LAYER_BOTTOM:
+		return shale_fx_layer(server, SHALE_FX_BOTTOM);
+	case ZWLR_LAYER_SHELL_V1_LAYER_TOP:
+		return shale_fx_layer(server, SHALE_FX_TOP);
+	case ZWLR_LAYER_SHELL_V1_LAYER_OVERLAY:
+		return shale_fx_layer(server, SHALE_FX_OVERLAY);
+	}
+	return shale_fx_layer(server, SHALE_FX_TOP);
+}
+
 /* Mirrors layer_surface_start_open_animation(), but for unmap: without this,
  * layer-shell surfaces (launchers, notification popups, bar dropdowns) would
  * animate opening but vanish with a hard cut on close. Snapshots into an
@@ -141,7 +157,8 @@ layer_surface_start_close_snapshot(struct shale_layer_surface *surface) {
 				     ? shale_anim_scaled_offset_box(box_from, spec)
 				     : box_from;
 	shale_scene_start_close_snapshot(
-	    surface->server, &surface->server->scene->tree,
+	    surface->server,
+	    shale_fx_layer(surface->server, SHALE_FX_FADE),
 	    &surface->scene_layer_surface->tree->node, box_from, box_to, tracks,
 	    1.0, 0.0, spec->duration_ms, spec->curve);
 }
@@ -237,6 +254,7 @@ static void layer_blur_update(struct shale_layer_surface *surface) {
 		    surface->scene_layer_surface->tree, 1, 1);
 		wlr_scene_node_lower_to_bottom(&surface->blur->node);
 	}
+	wlr_scene_blur_set_transparency_mask_source(surface->blur, NULL);
 	struct wlr_surface *wl_surface = surface->layer_surface->surface;
 	int width = 1;
 	if (wl_surface != NULL && wl_surface->current.width > 0) {
@@ -288,35 +306,6 @@ static void layer_blur_update(struct shale_layer_surface *surface) {
 
 static bool layer_shell_ready(struct shale_server *server) {
 	return server != NULL && server->layer_surfaces.next != NULL;
-}
-
-static void restack_layer(struct shale_server *server,
-			  enum zwlr_layer_shell_v1_layer layer) {
-	if (!layer_shell_ready(server)) {
-		return;
-	}
-	struct shale_layer_surface *surface;
-	wl_list_for_each(surface, &server->layer_surfaces, link) {
-		if (layer_matches(surface, layer) &&
-		    surface->scene_layer_surface != NULL &&
-		    surface->scene_layer_surface->tree != NULL) {
-			wlr_scene_node_raise_to_top(
-			    &surface->scene_layer_surface->tree->node);
-		}
-	}
-}
-
-void shale_layer_restack_background_bottom(struct shale_server *server) {
-	restack_layer(server, ZWLR_LAYER_SHELL_V1_LAYER_BACKGROUND);
-	restack_layer(server, ZWLR_LAYER_SHELL_V1_LAYER_BOTTOM);
-}
-
-void shale_layer_restack_top(struct shale_server *server) {
-	restack_layer(server, ZWLR_LAYER_SHELL_V1_LAYER_TOP);
-}
-
-void shale_layer_restack_overlay(struct shale_server *server) {
-	restack_layer(server, ZWLR_LAYER_SHELL_V1_LAYER_OVERLAY);
 }
 
 /* Called after a Lua config/rule reload (config_lua.c), same trigger as
@@ -442,9 +431,17 @@ static void layer_surface_commit(struct wl_listener *listener, void *data) {
 	struct shale_layer_surface *surface =
 	    wl_container_of(listener, surface, commit);
 	(void)data;
-	if (layer_matches(surface, ZWLR_LAYER_SHELL_V1_LAYER_BACKGROUND)) {
+	if (layer_matches(surface, ZWLR_LAYER_SHELL_V1_LAYER_BACKGROUND) ||
+	    layer_matches(surface, ZWLR_LAYER_SHELL_V1_LAYER_BOTTOM)) {
 		shale_output_mark_optimized_blur_dirty(output_for_layer_surface(
 		    surface->server, surface->layer_surface));
+	}
+	if (surface->scene_layer_surface != NULL &&
+	    surface->scene_layer_surface->tree != NULL) {
+		wlr_scene_node_reparent(
+		    &surface->scene_layer_surface->tree->node,
+		    layer_scene_parent(surface->server,
+				       surface->layer_surface->current.layer));
 	}
 	layer_blur_update(surface);
 	if (!surface->layer_surface->initial_commit &&
@@ -529,7 +526,8 @@ static void layer_surface_unmap(struct wl_listener *listener, void *data) {
 	    wl_container_of(listener, surface, unmap);
 	(void)data;
 	layer_surface_start_close_snapshot(surface);
-	if (layer_matches(surface, ZWLR_LAYER_SHELL_V1_LAYER_BACKGROUND)) {
+	if (layer_matches(surface, ZWLR_LAYER_SHELL_V1_LAYER_BACKGROUND) ||
+	    layer_matches(surface, ZWLR_LAYER_SHELL_V1_LAYER_BOTTOM)) {
 		shale_output_mark_optimized_blur_dirty(output_for_layer_surface(
 		    surface->server, surface->layer_surface));
 	}
@@ -542,7 +540,8 @@ static void layer_surface_destroy(struct wl_listener *listener, void *data) {
 	    wl_container_of(listener, surface, destroy);
 	(void)data;
 	struct shale_server *server = surface->server;
-	if (layer_matches(surface, ZWLR_LAYER_SHELL_V1_LAYER_BACKGROUND)) {
+	if (layer_matches(surface, ZWLR_LAYER_SHELL_V1_LAYER_BACKGROUND) ||
+	    layer_matches(surface, ZWLR_LAYER_SHELL_V1_LAYER_BOTTOM)) {
 		shale_output_mark_optimized_blur_dirty(
 		    output_for_layer_surface(server, surface->layer_surface));
 	}
@@ -591,7 +590,8 @@ static void server_new_layer_surface(struct wl_listener *listener, void *data) {
 				surface->animation_profile_override,
 				sizeof(surface->animation_profile_override));
 	surface->scene_layer_surface = wlr_scene_layer_surface_v1_create(
-	    &server->scene->tree, layer_surface);
+	    layer_scene_parent(server, layer_surface->pending.layer),
+	    layer_surface);
 	if (surface->scene_layer_surface == NULL) {
 		free(surface);
 		wlr_layer_surface_v1_destroy(layer_surface);

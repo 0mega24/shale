@@ -98,7 +98,7 @@ static void xwayland_surface_associate(struct wl_listener *listener,
 		return;
 	}
 	toplevel->scene_tree = wlr_scene_subsurface_tree_create(
-	    &toplevel->server->scene->tree,
+	    shale_fx_layer(toplevel->server, SHALE_FX_TILED_NORMAL),
 	    toplevel->xwayland_surface->surface);
 	if (toplevel->scene_tree == NULL) {
 		return;
