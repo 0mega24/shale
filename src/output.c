@@ -1,6 +1,7 @@
 #include <stdlib.h>
 #include <time.h>
 #include <wlr/backend.h>
+#include <wlr/backend/session.h>
 #include <wlr/render/allocator.h>
 #include <wlr/render/wlr_renderer.h>
 #include <wlr/types/wlr_output.h>
@@ -40,19 +41,19 @@ struct wlr_scene_tree *shale_fx_layer(struct shale_server *server,
 static void build_monitor_identity(struct wlr_output *wlr_output, char *out,
 				   size_t outlen) {
 	const char *connector = "";
-	if (wlr_output->name != NULL) {
+	if (wlr_output->name != NULL && wlr_output->name[0] != '\0') {
 		connector = wlr_output->name;
 	}
 	const char *make = "unknown";
-	if (wlr_output->make != NULL) {
+	if (wlr_output->make != NULL && wlr_output->make[0] != '\0') {
 		make = wlr_output->make;
 	}
 	const char *model = "unknown";
-	if (wlr_output->model != NULL) {
+	if (wlr_output->model != NULL && wlr_output->model[0] != '\0') {
 		model = wlr_output->model;
 	}
 	const char *serial = connector;
-	if (wlr_output->serial != NULL) {
+	if (wlr_output->serial != NULL && wlr_output->serial[0] != '\0') {
 		serial = wlr_output->serial;
 	}
 	snprintf(out, outlen, "%s:%s:%s", make, model, serial);
@@ -67,6 +68,63 @@ static void emit_monitor_hotplug(struct shale_server *server,
 	e.monitor_id = monitor_id;
 	build_monitor_identity(wlr_output, e.str_val, sizeof(e.str_val));
 	shale_ipc_emit(server, &e);
+}
+
+static void emit_cached_monitor_disconnect(struct shale_server *server,
+					   struct shale_monitor *monitor) {
+	struct shale_event e = {0};
+	e.type = EVENT_MONITOR_DISCONNECT;
+	e.monitor_id = monitor->id;
+	shale_monitor_identity_string(monitor, e.str_val, sizeof(e.str_val));
+	shale_ipc_emit(server, &e);
+}
+
+void shale_output_reconcile_session_resume(struct shale_server *server) {
+	server->session_resume_idle = NULL;
+
+	/* Recreated outputs clear session_suspended; remaining entries represent
+	 * physical removals that occurred while the VT was inactive. */
+	struct shale_monitor *monitor = server->mon_head;
+	while (monitor != NULL) {
+		struct shale_monitor *next = monitor->next;
+		if (monitor->session_suspended && monitor->output == NULL) {
+			monitor->session_suspended = false;
+			shale_log_info(
+			    "session resume: monitor %s did not return; applying "
+			    "disconnect policy",
+			    monitor->identity);
+			emit_cached_monitor_disconnect(server, monitor);
+			shale_monitor_unbind_output(server, monitor);
+		}
+		monitor = next;
+	}
+	shale_output_management_update(server);
+}
+
+static void session_resume_reconcile(void *data) {
+	shale_output_reconcile_session_resume(data);
+}
+
+static void handle_session_active(struct wl_listener *listener, void *data) {
+	(void)data;
+	struct shale_server *server =
+	    wl_container_of(listener, server, session_active);
+	if (!server->session->active) {
+		if (server->session_resume_idle != NULL) {
+			wl_event_source_remove(server->session_resume_idle);
+			server->session_resume_idle = NULL;
+		}
+		shale_log_info(
+		    "session inactive: preserving monitor desktop rings for VT switch");
+		return;
+	}
+
+	shale_log_info("session active: reconciling recreated DRM outputs");
+	if (server->session_resume_idle == NULL) {
+		server->session_resume_idle = wl_event_loop_add_idle(
+		    wl_display_get_event_loop(server->wl_display),
+		    session_resume_reconcile, server);
+	}
 }
 
 void shale_output_schedule_all_frames(struct shale_server *server) {
@@ -145,6 +203,10 @@ static void output_frame(struct wl_listener *listener, void *data) {
 	if (output->scene_output == NULL) {
 		return;
 	}
+	if (output->server->session != NULL &&
+	    !output->server->session->active) {
+		return;
+	}
 	if (output->wlr_output->width > 0 && output->wlr_output->height > 0) {
 		wlr_output_create_global(output->wlr_output,
 					 output->server->wl_display);
@@ -171,27 +233,15 @@ static void output_frame(struct wl_listener *listener, void *data) {
 		return;
 	}
 
-	/* wlr_scene_output_commit() only returns false when there was
-	 * something to commit (damage, an active animation, or a pending
-	 * needs_frame from a screencopy/portal client) but the underlying
-	 * wlr_output_commit_state() was rejected -- e.g. a transient KMS
-	 * busy/page-flip-pending condition under real DRM. Without a retry,
-	 * nothing re-arms the frame loop for this output: no more damage
-	 * means no more scheduling, so every client on it (including any
-	 * screen-capture consumer) silently stalls until unrelated input
-	 * or redraw elsewhere happens to call wlr_output_schedule_frame()
-	 * again. */
-	/* attach_render_locks is a real, publicly-readable wlr_output field
-	 * (subprojects/wlroots/include/wlr/types/wlr_output.h) incremented by
-	 * screencopy while a copy is in flight (forces composited rendering
-	 * instead of direct scan-out) and decremented when the frame is
-	 * destroyed. Logging it here turns "did a screencopy client leak a
-	 * render lock right before this stall" from a guess into something
-	 * a debug log can answer directly. */
+	/* A rejected scene commit needs an explicit retry to keep the output's
+	 * frame loop alive. Do not retry after the session became inactive. */
 	shale_log_debug(
 	    "output %s: commit failed, retrying next frame (render_locks=%d)",
 	    output->wlr_output->name, output->wlr_output->attach_render_locks);
-	wlr_output_schedule_frame(output->wlr_output);
+	if (output->server->session == NULL ||
+	    output->server->session->active) {
+		wlr_output_schedule_frame(output->wlr_output);
+	}
 }
 
 static void output_handle_needs_frame(struct wl_listener *listener,
@@ -199,6 +249,10 @@ static void output_handle_needs_frame(struct wl_listener *listener,
 	struct shale_output *output =
 	    wl_container_of(listener, output, needs_frame);
 	(void)data;
+	if (output->server->session != NULL &&
+	    !output->server->session->active) {
+		return;
+	}
 	shale_log_debug("output %s: needs_frame fired, scheduling "
 			"(render_locks=%d)",
 			output->wlr_output->name,
@@ -221,10 +275,22 @@ static void output_destroy(struct wl_listener *listener, void *data) {
 	shale_fx_blur_output_destroy(output);
 
 	if (output->monitor != NULL && output->monitor->output == output) {
-		uint32_t monitor_id = output->monitor->id;
-		emit_monitor_hotplug(output->server, EVENT_MONITOR_DISCONNECT,
-				     monitor_id, output->wlr_output);
-		shale_monitor_unbind_output(output->server, output->monitor);
+		struct shale_monitor *monitor = output->monitor;
+		if (output->server->session != NULL &&
+		    !output->server->session->active) {
+			/* VT suspension destroys wlr_output objects but not logical
+			 * monitors; resume reconciliation handles missing connectors. */
+			monitor->output = NULL;
+			monitor->session_suspended = true;
+			shale_log_debug("output %s suspended; preserving monitor %s",
+					output->wlr_output->name,
+					monitor->identity);
+		} else {
+			emit_monitor_hotplug(output->server,
+					     EVENT_MONITOR_DISCONNECT,
+					     monitor->id, output->wlr_output);
+			shale_monitor_unbind_output(output->server, monitor);
+		}
 		output->monitor = NULL;
 	}
 	wl_list_remove(&output->frame.link);
@@ -286,7 +352,11 @@ static void server_new_output(struct wl_listener *listener, void *data) {
 	struct wlr_box rect;
 	wlr_output_layout_get_box(server->output_layout, wlr_output, &rect);
 	shale_monitor_bind_output(server, output, wlr_output->name, rect);
-	shale_monitor_profile_apply(server, output->monitor);
+	if (output->monitor_resumed) {
+		shale_monitor_profile_apply_resume(server, output->monitor);
+	} else {
+		shale_monitor_profile_apply(server, output->monitor);
+	}
 	shale_fx_blur_output_create(output);
 
 	if (output->monitor != NULL) {
@@ -310,9 +380,12 @@ static void server_new_output(struct wl_listener *listener, void *data) {
 
 	shale_layer_configure_all(server);
 	shale_tree_relayout_monitor(server, output->monitor);
-	if (output->monitor != NULL) {
+	if (output->monitor != NULL && !output->monitor_resumed) {
 		emit_monitor_hotplug(server, EVENT_MONITOR_CONNECT,
 				     output->monitor->id, wlr_output);
+	} else if (output->monitor != NULL) {
+		shale_log_debug("output %s resumed on preserved monitor %s",
+				wlr_output->name, output->monitor->identity);
 	}
 }
 
@@ -320,8 +393,22 @@ void shale_output_init(struct shale_server *server) {
 	wl_list_init(&server->outputs);
 	server->new_output.notify = server_new_output;
 	wl_signal_add(&server->backend->events.new_output, &server->new_output);
+	if (server->session != NULL) {
+		server->session_active.notify = handle_session_active;
+		wl_signal_add(&server->session->events.active,
+			      &server->session_active);
+		server->session_listener_attached = true;
+	}
 }
 
 void shale_output_finish(struct shale_server *server) {
+	if (server->session_resume_idle != NULL) {
+		wl_event_source_remove(server->session_resume_idle);
+		server->session_resume_idle = NULL;
+	}
+	if (server->session_listener_attached) {
+		wl_list_remove(&server->session_active.link);
+		server->session_listener_attached = false;
+	}
 	wl_list_remove(&server->new_output.link);
 }

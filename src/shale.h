@@ -314,9 +314,17 @@ struct shale_desktop {
 struct shale_monitor {
 	uint32_t id;
 	char name[64];
+	char connector[64];
+	char make[64];
+	char model[64];
+	char serial[64];
+	char identity[256];
+
 	struct wlr_box rectangle;
 	struct wlr_box usable_rectangle;
 	struct shale_output *output;
+	bool session_suspended;
+
 	struct shale_desktop *desk;
 	struct shale_desktop *desk_head;
 	struct shale_desktop *desk_tail;
@@ -667,6 +675,9 @@ struct shale_server {
 	struct wlr_output_manager_v1 *output_manager;
 	struct wl_list outputs;
 	struct wl_listener new_output;
+	struct wl_listener session_active;
+	struct wl_event_source *session_resume_idle;
+	bool session_listener_attached;
 	struct wl_listener output_manager_apply;
 	struct wl_listener output_manager_test;
 	struct wl_listener output_manager_destroy;
@@ -718,6 +729,7 @@ struct shale_output {
 	struct wl_listener needs_frame;
 	struct wl_listener destroy;
 	bool corner_sdf_had_draws;
+	bool monitor_resumed;
 };
 
 struct shale_toplevel {
@@ -978,6 +990,8 @@ void shale_monitor_profile_add_config(struct shale_server *server,
 				      const char *value);
 void shale_monitor_profile_apply(struct shale_server *server,
 				 struct shale_monitor *m);
+void shale_monitor_profile_apply_resume(struct shale_server *server,
+					struct shale_monitor *m);
 
 enum shale_monitor_role_policy {
 	ROLE_POLICY_PARK,

@@ -124,8 +124,9 @@ void shale_monitor_profile_add_config(struct shale_server *server,
 	snprintf(a->value, sizeof(a->value), "%s", value);
 }
 
-void shale_monitor_profile_apply(struct shale_server *server,
-				 struct shale_monitor *m) {
+static void monitor_profile_apply(struct shale_server *server,
+				  struct shale_monitor *m,
+				  bool preserve_desktops) {
 	if (m == NULL || m->output == NULL) {
 		return;
 	}
@@ -162,6 +163,9 @@ found:;
 			break;
 		}
 		case MON_PROFILE_DESKTOPS: {
+			if (preserve_desktops) {
+				break;
+			}
 			char err[256];
 			if (!shale_monitor_reset_desktops(
 				server, m, (const char (*)[64])a->names,
@@ -180,4 +184,16 @@ found:;
 			break;
 		}
 	}
+}
+
+void shale_monitor_profile_apply(struct shale_server *server,
+				 struct shale_monitor *m) {
+	monitor_profile_apply(server, m, false);
+}
+
+void shale_monitor_profile_apply_resume(struct shale_server *server,
+					struct shale_monitor *m) {
+	/* Reapply KMS placement/mode and scoped settings, but do not rename,
+	 * remove, or refocus entries in the preserved desktop ring. */
+	monitor_profile_apply(server, m, true);
 }

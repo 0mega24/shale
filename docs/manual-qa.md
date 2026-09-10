@@ -321,6 +321,13 @@ Phase 5 real multi-monitor findings:
   into the survivor monitor rectangle, covered by
   `test_unplug_monitor_migrates_floating_toplevel`. Real physical unplug/
   replug smoke after the crash fixes: **pass, user-reported 2026-07-12**.
+- VT switch with multiple DRM outputs: Shale now distinguishes wlroots'
+  session-inactive destruction of every `wlr_output` from a physical unplug.
+  Logical monitors cache identity/geometry and retain their desktop rings;
+  recreated outputs rebind by identity even when enumeration order changes,
+  and only outputs absent after resume enter the unplug policy. Unit coverage
+  exercises reverse-order rebind and the genuinely-missing-output case; real
+  multi-monitor TTY verification remains required.
 
 Phase 5 floating lifecycle findings:
 - Mixed tiled/floating close crash: **implementation bug, user-reported**.

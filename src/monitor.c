@@ -77,11 +77,61 @@ static void insert_monitor_sorted(struct shale_server *server,
 	}
 }
 
-static struct shale_monitor *
-find_output_less_monitor(struct shale_server *server) {
+static void cache_output_identity(struct shale_monitor *m,
+				  struct shale_output *output,
+				  const char *connector) {
+	struct wlr_output *wlr_output = output != NULL ? output->wlr_output : NULL;
+	const char *safe_connector = connector != NULL ? connector : "";
+	const char *make = "unknown";
+	const char *model = "unknown";
+	const char *serial = safe_connector;
+	if (wlr_output != NULL) {
+		if (wlr_output->name != NULL && wlr_output->name[0] != '\0') {
+			safe_connector = wlr_output->name;
+		}
+		if (wlr_output->make != NULL && wlr_output->make[0] != '\0') {
+			make = wlr_output->make;
+		}
+		if (wlr_output->model != NULL && wlr_output->model[0] != '\0') {
+			model = wlr_output->model;
+		}
+		if (wlr_output->serial != NULL &&
+		    wlr_output->serial[0] != '\0') {
+			serial = wlr_output->serial;
+		} else {
+			serial = safe_connector;
+		}
+	}
+	snprintf(m->connector, sizeof(m->connector), "%s", safe_connector);
+	snprintf(m->make, sizeof(m->make), "%s", make);
+	snprintf(m->model, sizeof(m->model), "%s", model);
+	snprintf(m->serial, sizeof(m->serial), "%s", serial);
+	snprintf(m->identity, sizeof(m->identity), "%s:%s:%s", make, model,
+		 serial);
+}
+
+static void output_identity(struct shale_output *output, const char *connector,
+			    char *identity, size_t identity_len) {
+	struct shale_monitor scratch = {0};
+	cache_output_identity(&scratch, output, connector);
+	snprintf(identity, identity_len, "%s", scratch.identity);
+}
+
+static struct shale_monitor *find_output_less_monitor(
+    struct shale_server *server, const char *identity) {
+	/* A suspended or parked monitor must reclaim only its own recreated
+	 * output. DRM connector enumeration order is not stable across resume. */
 	for (struct shale_monitor *m = server->mon_head; m != NULL;
 	     m = m->next) {
-		if (m->output == NULL) {
+		if (m->output == NULL && m->identity[0] != '\0' &&
+		    strcmp(m->identity, identity) == 0) {
+			return m;
+		}
+	}
+	/* The single bootstrap monitor has no identity until the first output. */
+	for (struct shale_monitor *m = server->mon_head; m != NULL;
+	     m = m->next) {
+		if (m->output == NULL && m->identity[0] == '\0') {
 			return m;
 		}
 	}
@@ -92,7 +142,9 @@ struct shale_monitor *shale_monitor_bind_output(struct shale_server *server,
 						struct shale_output *output,
 						const char *name,
 						struct wlr_box rect) {
-	struct shale_monitor *m = find_output_less_monitor(server);
+	char identity[256];
+	output_identity(output, name, identity, sizeof(identity));
+	struct shale_monitor *m = find_output_less_monitor(server, identity);
 	if (m == NULL) {
 		m = make_monitor(server, name);
 		shale_monitor_add_desktop(server, m, NULL);
@@ -101,6 +153,9 @@ struct shale_monitor *shale_monitor_bind_output(struct shale_server *server,
 	} else {
 		m->rectangle = rect;
 	}
+	output->monitor_resumed = m->session_suspended;
+	cache_output_identity(m, output, name);
+	m->session_suspended = false;
 	m->output = output;
 	output->monitor = m;
 	if (server->mon == NULL) {
@@ -795,10 +850,10 @@ const char *shale_monitor_connector(struct shale_monitor *m) {
 	if (m != NULL && m->output != NULL) {
 		o = m->output->wlr_output;
 	}
-	if (o != NULL && o->name != NULL) {
+	if (o != NULL && o->name != NULL && o->name[0] != '\0') {
 		return o->name;
 	}
-	return "";
+	return m != NULL ? m->connector : "";
 }
 
 void shale_monitor_identity_parts(struct shale_monitor *m, const char **make,
@@ -807,16 +862,18 @@ void shale_monitor_identity_parts(struct shale_monitor *m, const char **make,
 	if (m != NULL && m->output != NULL) {
 		o = m->output->wlr_output;
 	}
-	*make = "unknown";
-	if (o != NULL && o->make != NULL) {
+	*make = m != NULL && m->make[0] != '\0' ? m->make : "unknown";
+	if (o != NULL && o->make != NULL && o->make[0] != '\0') {
 		*make = o->make;
 	}
-	*model = "unknown";
-	if (o != NULL && o->model != NULL) {
+	*model = m != NULL && m->model[0] != '\0' ? m->model : "unknown";
+	if (o != NULL && o->model != NULL && o->model[0] != '\0') {
 		*model = o->model;
 	}
-	*serial = shale_monitor_connector(m);
-	if (o != NULL && o->serial != NULL) {
+	*serial = m != NULL && m->serial[0] != '\0'
+		      ? m->serial
+		      : shale_monitor_connector(m);
+	if (o != NULL && o->serial != NULL && o->serial[0] != '\0') {
 		*serial = o->serial;
 	}
 }
