@@ -62,6 +62,7 @@ static const struct default_kv defaults[] = {
     {"bindings.chain_timeout_ms", "1000"},
     {"bindings.repeat_delay_ms", "600"},
     {"bindings.repeat_interval_ms", "40"},
+    {"navigation.cross_monitor", "false"},
     {"easymotion.keys", "abcdefghijklmnopqrstuvwxyz"},
     {"easymotion.font", "Sans Bold"},
     {"easymotion.font_file", ""},
@@ -87,6 +88,10 @@ static const struct default_kv defaults[] = {
     {"pointer_action3", "resize_corner"},
     {"pointer_move_preview_color", "#5CC4C4"},
     {"pointer_move_preview_fill_alpha", "0.35"},
+    {"pointer_move_preview_empty_fill_alpha", "0.14"},
+    {"pointer_move_preview_empty_scale", "0.72"},
+    {"pointer_move_preview_fade_duration_ms", "100"},
+    {"pointer_move_preview_duration_ms", "120"},
     {"xwayland.enabled", "true"},
     {"idle.dim_color", "#00000090"},
 };

@@ -42,6 +42,8 @@ static void tiled_move_preview_clear(struct shale_server *server) {
 	server->tiled_move_target_node_id = 0;
 	server->tiled_move_target_desktop_id = 0;
 	server->tiled_move_target_zone = SHALE_DROP_CENTER;
+	server->tiled_move_preview_anim.active = false;
+	server->tiled_move_preview_fade_anim.active = false;
 	if (server->tiled_move_preview != NULL) {
 		wlr_scene_node_destroy(&server->tiled_move_preview->node);
 		server->tiled_move_preview = NULL;
@@ -52,15 +54,104 @@ static void tiled_move_preview_hide(struct shale_server *server) {
 	server->tiled_move_target_node_id = 0;
 	server->tiled_move_target_desktop_id = 0;
 	server->tiled_move_target_zone = SHALE_DROP_CENTER;
+	server->tiled_move_preview_anim.active = false;
+	server->tiled_move_preview_fade_anim.active = false;
 	if (server->tiled_move_preview != NULL) {
 		wlr_scene_node_set_enabled(&server->tiled_move_preview->node,
 					   false);
 	}
 }
 
+static bool boxes_equal(struct wlr_box a, struct wlr_box b) {
+	return a.x == b.x && a.y == b.y && a.width == b.width &&
+	       a.height == b.height;
+}
+
+static int lerp_int(int from, int to, double amount) {
+	return from + (int)((to - from) * amount);
+}
+
+static void tiled_move_preview_apply(struct shale_server *server,
+				     struct wlr_box box, float opacity) {
+	if (server->tiled_move_preview == NULL) {
+		return;
+	}
+	float color[4];
+	memcpy(color, server->tiled_move_preview_color, sizeof(color));
+	color[3] *= opacity;
+	wlr_scene_rect_set_color(server->tiled_move_preview, color);
+	wlr_scene_rect_set_size(server->tiled_move_preview, box.width, box.height);
+	wlr_scene_node_set_position(&server->tiled_move_preview->node, box.x,
+				    box.y);
+	server->tiled_move_preview_box = box;
+}
+
+bool shale_tiled_move_preview_tick(struct shale_server *server, uint32_t now) {
+	if (server == NULL || server->tiled_move_preview == NULL ||
+	    (!server->tiled_move_preview_anim.active &&
+	     !server->tiled_move_preview_fade_anim.active)) {
+		return false;
+	}
+
+	struct wlr_box box = server->tiled_move_preview_box;
+	struct shale_animation_state *geometry =
+	    &server->tiled_move_preview_anim;
+	if (geometry->active) {
+		double progress = 1.0;
+		if (geometry->duration_ms > 0) {
+			uint32_t elapsed = now - geometry->start_ms;
+			progress = elapsed >= geometry->duration_ms
+					   ? 1.0
+					   : (double)elapsed /
+						 geometry->duration_ms;
+		}
+		double eased = shale_curve_eval(geometry->curve, progress);
+		box = (struct wlr_box){
+		    .x = lerp_int(geometry->box_from.x, geometry->box_to.x,
+				  eased),
+		    .y = lerp_int(geometry->box_from.y, geometry->box_to.y,
+				  eased),
+		    .width = lerp_int(geometry->box_from.width,
+				      geometry->box_to.width, eased),
+		    .height = lerp_int(geometry->box_from.height,
+				       geometry->box_to.height, eased),
+		};
+		if (progress >= 1.0) {
+			geometry->active = false;
+		}
+	}
+	if (box.width < 1) {
+		box.width = 1;
+	}
+	if (box.height < 1) {
+		box.height = 1;
+	}
+	float opacity = 1.0f;
+	struct shale_animation_state *fade =
+	    &server->tiled_move_preview_fade_anim;
+	if (fade->active) {
+		double progress = 1.0;
+		if (fade->duration_ms > 0) {
+			uint32_t elapsed = now - fade->start_ms;
+			progress = elapsed >= fade->duration_ms
+					   ? 1.0
+					   : (double)elapsed / fade->duration_ms;
+		}
+		double eased = shale_curve_eval(fade->curve, progress);
+		opacity = (float)(fade->opacity_from +
+				  (fade->opacity_to - fade->opacity_from) *
+				      eased);
+		if (progress >= 1.0) {
+			fade->active = false;
+		}
+	}
+	tiled_move_preview_apply(server, box, opacity);
+	return geometry->active || fade->active;
+}
+
 static void tiled_move_preview_show(struct shale_server *server,
 				    struct shale_desktop *d,
-				    struct wlr_box box) {
+				    struct wlr_box box, bool empty_target) {
 	if (server->tiled_move_preview == NULL || box.width < 1 ||
 	    box.height < 1) {
 		return;
@@ -69,20 +160,78 @@ static void tiled_move_preview_show(struct shale_server *server,
 	float color[4];
 	shale_config_get_color_for_desktop(server, d,
 					   "pointer_move_preview_color", color);
+	const char *alpha_key = empty_target
+				    ? "pointer_move_preview_empty_fill_alpha"
+				    : "pointer_move_preview_fill_alpha";
 	double alpha = shale_config_get_double_for_desktop(
-	    server, d, "pointer_move_preview_fill_alpha", 0.35);
+	    server, d, alpha_key, empty_target ? 0.14 : 0.35);
 	if (alpha < 0.0) {
 		alpha = 0.0;
 	} else if (alpha > 1.0) {
 		alpha = 1.0;
 	}
 	color[3] *= (float)alpha;
+	memcpy(server->tiled_move_preview_color, color, sizeof(color));
 
-	wlr_scene_rect_set_color(server->tiled_move_preview, color);
-	wlr_scene_rect_set_size(server->tiled_move_preview, box.width,
-				box.height);
-	wlr_scene_node_set_position(&server->tiled_move_preview->node, box.x,
-				    box.y);
+	bool was_visible = server->tiled_move_preview->node.enabled;
+	uint32_t now = shale_now_msec();
+	if (server->tiled_move_preview_anim.active ||
+	    server->tiled_move_preview_fade_anim.active) {
+		shale_tiled_move_preview_tick(server, now);
+	}
+	struct wlr_box current_target = server->tiled_move_preview_anim.active
+					    ? server->tiled_move_preview_anim.box_to
+					    : server->tiled_move_preview_box;
+	if (!was_visible) {
+		int fade_duration = shale_config_get_int_for_desktop(
+		    server, d, "pointer_move_preview_fade_duration_ms", 100);
+		if (fade_duration < 0) {
+			fade_duration = 0;
+		} else if (fade_duration > 500) {
+			fade_duration = 500;
+		}
+		server->tiled_move_preview_anim.active = false;
+		server->tiled_move_preview_anim.box_from = box;
+		server->tiled_move_preview_anim.box_to = box;
+		server->tiled_move_preview_fade_anim =
+		    (struct shale_animation_state){
+			.active = fade_duration > 0,
+			.tracks = SHALE_ANIM_TRACK_OPACITY,
+			.start_ms = now,
+			.duration_ms = (uint32_t)fade_duration,
+			.curve = {.kind = SHALE_CURVE_EASE_OUT_SMOOTHSTEP},
+			.opacity_from = 0.0,
+			.opacity_to = 1.0,
+		    };
+		tiled_move_preview_apply(server, box,
+					 fade_duration > 0 ? 0.0f : 1.0f);
+	} else if (!boxes_equal(current_target, box)) {
+		int duration = shale_config_get_int_for_desktop(
+		    server, d, "pointer_move_preview_duration_ms", 120);
+		if (duration < 0) {
+			duration = 0;
+		} else if (duration > 500) {
+			duration = 500;
+		}
+		server->tiled_move_preview_anim =
+		    (struct shale_animation_state){
+			.active = duration > 0,
+			.tracks = SHALE_ANIM_TRACK_SCALE,
+			.start_ms = now,
+			.duration_ms = (uint32_t)duration,
+			.curve = {.kind = SHALE_CURVE_EASE_OUT_SMOOTHSTEP},
+			.box_from = server->tiled_move_preview_box,
+			.box_to = box,
+		    };
+		if (duration == 0) {
+			server->tiled_move_preview_box = box;
+			if (server->tiled_move_preview_fade_anim.active) {
+				shale_tiled_move_preview_tick(server, now);
+			} else {
+				tiled_move_preview_apply(server, box, 1.0f);
+			}
+		}
+	}
 	int radius = shale_config_get_int_for_desktop(server, d,
 					      "corner.radius", 0);
 	if (radius < 0) {
@@ -97,6 +246,33 @@ static void tiled_move_preview_show(struct shale_server *server,
 	wlr_scene_rect_set_corner_radius(server->tiled_move_preview, radius);
 	wlr_scene_node_set_enabled(&server->tiled_move_preview->node, true);
 	wlr_scene_node_raise_to_top(&server->tiled_move_preview->node);
+	if (server->tiled_move_preview_anim.active ||
+	    server->tiled_move_preview_fade_anim.active) {
+		server->animation_tick_valid = false;
+		shale_animation_kick(server);
+	}
+}
+
+struct wlr_box shale_tiled_empty_drop_box(struct wlr_box box, double scale) {
+	if (scale < 0.1) {
+		scale = 0.1;
+	} else if (scale > 1.0) {
+		scale = 1.0;
+	}
+	int width = (int)(box.width * scale);
+	int height = (int)(box.height * scale);
+	if (width < 1) {
+		width = 1;
+	}
+	if (height < 1) {
+		height = 1;
+	}
+	return (struct wlr_box){
+	    .x = box.x + (box.width - width) / 2,
+	    .y = box.y + (box.height - height) / 2,
+	    .width = width,
+	    .height = height,
+	};
 }
 
 enum shale_tiled_drop_zone shale_tiled_drop_box(struct wlr_box target,
@@ -290,18 +466,8 @@ struct shale_toplevel *shale_desktop_toplevel_at(struct shale_server *server,
 		*surface = shale_toplevel_surface(toplevel);
 	}
 
-	/* sync_toplevel_content_crop() (src/surface.c) repositions a
-	 * margin-padded CSD client's buffer node by (+geometry.x, +geometry.y)
-	 * so it *renders* aligned with the toplevel's border box, canceling
-	 * wlroots' own (-geometry.x, -geometry.y) scene-tree shift. But
-	 * wlr_surface_point_accepts_input() (and the client's input_region)
-	 * still expects sx/sy in full-buffer-local coordinates, i.e. relative
-	 * to that uncancelled wlroots shift -- so wlr_scene_node_at()'s sx/sy
-	 * here comes back short by exactly (geometry.x, geometry.y) for any
-	 * such toplevel (GTK/libadwaita apps like Nemo and Firefox; plain
-	 * clients with no CSD margin have geometry.x == geometry.y == 0 and
-	 * are unaffected). Add the offset back so hit-testing and rendering
-	 * agree on where the content actually is. */
+	/* Cropped CSD content needs its geometry offset restored for input-space
+	 * hit-testing. See "CSD geometry" in docs/design-notes.md. */
 	if (toplevel != NULL && toplevel->xdg_toplevel != NULL &&
 	    *surface == shale_toplevel_surface(toplevel)) {
 		struct wlr_box geo = toplevel->xdg_toplevel->base->geometry;
@@ -365,8 +531,9 @@ static void process_cursor_move(struct shale_server *server, uint32_t time) {
 	if (toplevel->node != NULL) {
 		toplevel->node->rectangle.x = x;
 		toplevel->node->rectangle.y = y;
-		shale_toplevel_apply_outer_box(toplevel,
-					       toplevel->node->rectangle);
+		shale_toplevel_apply_outer_box_immediate(
+		    toplevel, toplevel->node->rectangle);
+		shale_floating_update_desktop(toplevel);
 		shale_border_update(
 		    toplevel, shale_toplevel_is_focused(server, toplevel));
 	}
@@ -411,8 +578,9 @@ static void process_cursor_resize(struct shale_server *server, uint32_t time) {
 	if (toplevel->node != NULL) {
 		toplevel->node->rectangle =
 		    (struct wlr_box){new_left, new_top, new_width, new_height};
-		shale_toplevel_apply_outer_box(toplevel,
-					       toplevel->node->rectangle);
+		shale_toplevel_apply_outer_box_immediate(
+		    toplevel, toplevel->node->rectangle);
+		shale_floating_update_desktop(toplevel);
 		shale_border_update(
 		    toplevel, shale_toplevel_is_focused(server, toplevel));
 	}
@@ -447,10 +615,8 @@ static void process_tiled_resize(struct shale_server *server) {
 	shale_tree_relayout(server);
 }
 
-/* SwayFX-style deferred tiled drag: keep the BSP tree stable while the pointer
- * moves and show the location that will receive the dragged client.  The
- * actual swap/move is committed on button release, allowing the ordinary
- * geometry path to animate both clients from their current locations. */
+/* Tiled drags preview a target without mutating the BSP tree; release commits
+ * the move through the normal animated geometry path. */
 static void process_tiled_move(struct shale_server *server) {
 	struct shale_toplevel *dragged = server->grabbed_toplevel;
 	struct shale_node *current = NULL;
@@ -476,12 +642,18 @@ static void process_tiled_move(struct shale_server *server) {
 		server->tiled_move_target_zone = shale_tiled_drop_box(
 		    other->node->rectangle, server->cursor->x, server->cursor->y,
 		    &preview);
-		tiled_move_preview_show(server, dest_d, preview);
+		if (server->tiled_move_target_zone != SHALE_DROP_CENTER &&
+		    !shale_tree_can_move_toplevel_to_edge(
+			server, dragged, other->node,
+			server->tiled_move_target_zone)) {
+			tiled_move_preview_hide(server);
+			return;
+		}
+		tiled_move_preview_show(server, dest_d, preview, false);
 		return;
 	}
 
-	/* An empty active desktop has no surface to hit-test.  Retain SwayFX's
-	 * useful empty-workspace drop by previewing its complete layout area. */
+	/* An empty desktop uses its complete layout area as the drop target. */
 	struct shale_monitor *dest_m =
 	    shale_monitor_at(server, server->cursor->x, server->cursor->y);
 	struct shale_desktop *src_d =
@@ -491,8 +663,11 @@ static void process_tiled_move(struct shale_server *server) {
 		server->tiled_move_target_node_id = 0;
 		server->tiled_move_target_desktop_id = dest_m->desk->id;
 		server->tiled_move_target_zone = SHALE_DROP_CENTER;
-		tiled_move_preview_show(server, dest_m->desk,
-					shale_desktop_layout_rect(dest_m->desk));
+		double scale = shale_config_get_double_for_desktop(
+		    server, dest_m->desk, "pointer_move_preview_empty_scale", 0.72);
+		struct wlr_box preview = shale_tiled_empty_drop_box(
+		    shale_desktop_layout_rect(dest_m->desk), scale);
+		tiled_move_preview_show(server, dest_m->desk, preview, true);
 		return;
 	}
 
@@ -588,8 +763,7 @@ static void server_cursor_motion_absolute(struct wl_listener *listener,
 	process_cursor_motion(server, event->time_msec);
 }
 
-/* pointer_modifier + pointer_action1/2/3, matching bspwm's button numbering
- * (X11 button1=left, button2=middle, button3=right). */
+/* Pointer actions use conventional button1/2/3 numbering. */
 static enum shale_pointer_action
 pointer_action_for_button(struct shale_server *server, uint32_t button) {
 	const char *key;
@@ -708,8 +882,7 @@ static void server_cursor_button(struct wl_listener *listener, void *data) {
 		if (action == POINTER_ACTION_MOVE ||
 		    action == POINTER_ACTION_RESIZE_SIDE ||
 		    action == POINTER_ACTION_RESIZE_CORNER) {
-			/* shale_begin_interactive checks
-			 * pointer_state.focused_surface; assert it here. */
+			/* Interactive grabs require pointer focus on the target. */
 			if (surface != NULL) {
 				wlr_seat_pointer_notify_enter(server->seat,
 							      surface, sx, sy);
@@ -758,8 +931,7 @@ static void server_cursor_button(struct wl_listener *listener, void *data) {
 								 edges);
 				}
 			}
-			/* swallow the press: bspwm's xcb_grab_pointer takes it
-			 * exclusively too */
+			/* The compositor owns the initiating press during a grab. */
 			return;
 		}
 	}

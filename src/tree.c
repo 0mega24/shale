@@ -993,15 +993,27 @@ void shale_tree_merge_desktops(struct shale_server *server,
 	shale_tree_relayout_monitor(server, dest->monitor);
 }
 
-bool shale_tree_reattach_toplevel(struct shale_server *server,
-				  struct shale_toplevel *toplevel) {
+bool shale_tree_reattach_toplevel_on_desktop(
+    struct shale_server *server, struct shale_toplevel *toplevel,
+    struct shale_desktop *desktop) {
 	struct shale_node *n = toplevel->node;
-	if (n == NULL) {
+	if (n == NULL || desktop == NULL) {
 		return false;
 	}
 
-	insert_node_into_tree(server, shale_focused_desktop(server), n);
+	insert_node_into_tree(server, desktop, n);
+	bool visible = desktop->monitor != NULL &&
+		       desktop->monitor->desk == desktop;
+	if (toplevel->scene_tree != NULL) {
+		wlr_scene_node_set_enabled(&toplevel->scene_tree->node, visible);
+	}
 	return true;
+}
+
+bool shale_tree_reattach_toplevel(struct shale_server *server,
+				  struct shale_toplevel *toplevel) {
+	return shale_tree_reattach_toplevel_on_desktop(
+	    server, toplevel, shale_focused_desktop(server));
 }
 
 bool shale_tree_move_toplevel_to_desktop(struct shale_server *server,
@@ -1100,12 +1112,7 @@ config_desktop_for_node(struct shale_server *server, struct shale_node *n) {
 
 static bool node_in_borderless_monocle(struct shale_server *server,
 				       struct shale_node *n) {
-	/* A floating node is never "in" monocle mode, regardless of which
-	 * desktop it used to belong to or which one is currently focused --
-	 * without this, a node with no owning desktop yet (e.g. freshly
-	 * detached to float) falls back to config_desktop_for_node()'s
-	 * focused-desktop guess, wrongly inheriting borderless_monocle from
-	 * whatever desktop happens to be focused. */
+	/* Floating nodes never inherit monocle border policy from focus. */
 	if (n->state == NODE_FLOATING) {
 		return false;
 	}
@@ -1217,11 +1224,6 @@ static void apply_outer_box_with_border(struct shale_toplevel *toplevel,
 	if (bw < 0) {
 		bw = 0;
 	}
-	if (toplevel->node->state == NODE_FLOATING) {
-		box = fit_box_to_bounds(
-		    box, floating_bounds(toplevel->server, toplevel));
-	}
-
 	bool box_changed = toplevel->has_outer_box &&
 			   (toplevel->last_outer_box.x != box.x ||
 			    toplevel->last_outer_box.y != box.y ||
@@ -1242,11 +1244,7 @@ static void apply_outer_box_with_border(struct shale_toplevel *toplevel,
 		    toplevel, SHALE_ANIM_KIND_GEOMETRY, legacy_duration);
 		if (spec.duration_ms > 0 &&
 		    (spec.tracks & SHALE_ANIM_TRACK_SCALE)) {
-			/* Sample where the window is actually rendered right
-			 * now (mid-flight through any previous animation),
-			 * not the previous animation's target -- otherwise an
-			 * interrupted move/resize snaps to a stale box before
-			 * easing onward. */
+			/* Retarget from current rendered geometry to avoid snapping. */
 			struct wlr_box from = shale_toplevel_current_animated_box(
 			    toplevel, toplevel->last_outer_box);
 			shale_toplevel_start_geometry_animation(
@@ -1300,9 +1298,37 @@ static void apply_outer_box_with_border(struct shale_toplevel *toplevel,
 }
 
 void shale_toplevel_apply_outer_box(struct shale_toplevel *toplevel,
-				    struct wlr_box box) {
+					    struct wlr_box box) {
 	apply_outer_box_with_border(toplevel, box,
-				    visible_border_width(toplevel));
+					    visible_border_width(toplevel));
+}
+
+void shale_toplevel_apply_outer_box_immediate(struct shale_toplevel *toplevel,
+					      struct wlr_box box) {
+	if (toplevel != NULL) {
+		toplevel->anim.active = false;
+		toplevel->has_outer_box = false;
+	}
+	shale_toplevel_apply_outer_box(toplevel, box);
+}
+
+void shale_floating_update_desktop(struct shale_toplevel *toplevel) {
+	if (toplevel == NULL || toplevel->server == NULL || toplevel->node == NULL ||
+	    toplevel->floating_entry == NULL ||
+	    toplevel->node->state != NODE_FLOATING) {
+		return;
+	}
+	struct shale_server *server = toplevel->server;
+	struct wlr_box box = toplevel->node->rectangle;
+	struct shale_monitor *monitor = shale_monitor_at(
+	    server, box.x + box.width / 2.0, box.y + box.height / 2.0);
+	if (monitor == NULL || monitor->desk == NULL) {
+		return;
+	}
+	toplevel->floating_entry->desktop = monitor->desk;
+	if (server->focused_toplevel == toplevel) {
+		server->mon = monitor;
+	}
 }
 
 double shale_node_effective_opacity(struct shale_server *server,
@@ -2118,8 +2144,7 @@ void shale_tree_circulate(struct shale_server *server,
 	shale_tree_relayout(server);
 }
 
-/* bspwm's find_fence: nearest ancestor split whose boundary borders n in dir.
- */
+/* Find the nearest ancestor split whose boundary borders n in dir. */
 struct shale_node *shale_tree_find_fence(struct shale_node *n,
 					 enum shale_dir dir) {
 	if (n == NULL) {
@@ -2140,6 +2165,33 @@ struct shale_node *shale_tree_find_fence(struct shale_node *n,
 		}
 	}
 	return NULL;
+}
+
+bool shale_tree_resize_tiled(struct shale_server *server,
+			     struct shale_node *n, enum shale_dir dir,
+			     int delta) {
+	struct shale_node *fence = shale_tree_find_fence(n, dir);
+	if (fence == NULL) {
+		return false;
+	}
+	int span = dir == DIR_WEST || dir == DIR_EAST
+			   ? fence->rectangle.width
+			   : fence->rectangle.height;
+	if (span <= 0) {
+		return false;
+	}
+	double ratio = fence->split_ratio + (double)delta / span;
+	if (ratio < 0.0) {
+		ratio = 0.0;
+	} else if (ratio > 1.0) {
+		ratio = 1.0;
+	}
+	fence->split_ratio = ratio;
+	struct shale_desktop *owner = shale_node_owning_desktop(server, n);
+	if (owner != NULL) {
+		shale_tree_relayout_monitor(server, owner->monitor);
+	}
+	return true;
 }
 
 void shale_tree_swap_clients(struct shale_server *server, struct shale_node *a,
@@ -2164,12 +2216,47 @@ void shale_tree_swap_clients(struct shale_server *server, struct shale_node *a,
 	}
 }
 
-bool shale_tree_move_toplevel_to_edge(
+bool shale_tree_can_move_toplevel_to_edge(
     struct shale_server *server, struct shale_toplevel *toplevel,
     struct shale_node *target, enum shale_tiled_drop_zone zone) {
 	if (server == NULL || toplevel == NULL || toplevel->node == NULL ||
 	    target == NULL || target == toplevel->node || !shale_is_leaf(target) ||
 	    zone == SHALE_DROP_CENTER) {
+		return false;
+	}
+	struct shale_desktop *dest =
+	    shale_node_owning_desktop(server, target);
+	if (dest == NULL || dest->layout != DESKTOP_TILED) {
+		return false;
+	}
+	enum shale_split_type split_type;
+	if (zone == SHALE_DROP_WEST || zone == SHALE_DROP_EAST) {
+		split_type = TYPE_VERTICAL;
+	} else if (zone == SHALE_DROP_NORTH || zone == SHALE_DROP_SOUTH) {
+		split_type = TYPE_HORIZONTAL;
+	} else {
+		return false;
+	}
+
+	/* Reject an existing sibling order; orthogonal edges still change axis. */
+	struct shale_node *moving = toplevel->node;
+	if (moving->parent != NULL && moving->parent == target->parent &&
+	    moving->parent->split_type == split_type) {
+		bool moving_is_first = moving->parent->first_child == moving;
+		bool wants_moving_first =
+		    zone == SHALE_DROP_WEST || zone == SHALE_DROP_NORTH;
+		if (moving_is_first == wants_moving_first) {
+			return false;
+		}
+	}
+	return node_has_split_room(server, dest, target, split_type, 2);
+}
+
+bool shale_tree_move_toplevel_to_edge(
+    struct shale_server *server, struct shale_toplevel *toplevel,
+    struct shale_node *target, enum shale_tiled_drop_zone zone) {
+	if (!shale_tree_can_move_toplevel_to_edge(server, toplevel, target,
+						 zone)) {
 		return false;
 	}
 
@@ -2178,7 +2265,7 @@ bool shale_tree_move_toplevel_to_edge(
 	    shale_node_owning_desktop(server, moving);
 	struct shale_desktop *dest =
 	    shale_node_owning_desktop(server, target);
-	if (src == NULL || dest == NULL) {
+	if (src == NULL) {
 		return false;
 	}
 
@@ -2362,17 +2449,13 @@ void shale_border_update_box(struct shale_toplevel *toplevel, struct wlr_box r,
 		radius = r.height / 2;
 	}
 
-	/* The wrapper stack is blur, shadow, decorations, then client content.
-	 * restack_toplevel_effects() enforces that order after lazy creation. */
+	/* Lazily create effects; restack_toplevel_effects() restores their order. */
 	if (toplevel->shadow == NULL) {
 		float shadow_color[4] = {0.0f, 0.0f, 0.0f, 0.0f};
 		toplevel->shadow = wlr_scene_shadow_create(
 		    toplevel->scene_tree, 1, 1, 0, 1.0f, shadow_color);
 		toplevel->shadow->node.data = toplevel;
-		/* wlr_scene_shadow has no accepts_input field -- scenefx's
-		 * own hit-test (scene_node_at_iterator) unconditionally
-		 * excludes WLR_SCENE_NODE_SHADOW from input, so there's
-		 * nothing to set here. */
+		/* SceneFX excludes shadow nodes from hit-testing. */
 		wlr_scene_node_lower_to_bottom(&toplevel->shadow->node);
 	}
 	bool shadow_enabled = shale_toplevel_effective_shadow(toplevel);

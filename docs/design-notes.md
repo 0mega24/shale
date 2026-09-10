@@ -52,6 +52,58 @@ Lua apply (initial load or SIGUSR1 reload) wholesale-clears and rebuilds it from
 that run's monitor()/config_for() calls, the same atomic-replace shape
 config_lua.c already uses for binds/rules/config.
 
+## VT Output Preservation
+
+wlroots destroys compositor-facing DRM output objects when a session becomes
+inactive and recreates them after the VT resumes. Those object-destroy events do
+not imply physical disconnection. Shale therefore caches connector and EDID
+identity on each logical monitor, preserves its desktop ring while inactive,
+and identity-matches replacement output objects after resume. Reconciliation is
+deferred until the session-active signal finishes so every DRM backend has had
+an opportunity to rescan. Only identities that remain absent then enter normal
+physical-unplug policy.
+
+Monitor profiles still reapply output mode, position, name, and scoped settings
+after a resume. Their desktop-list action is skipped because the existing ring,
+active desktop, focus stack, and window trees are authoritative session state.
+
+## CSD Geometry
+
+GTK and libadwaita buffers may include invisible client-side shadow margins;
+`xdg_surface.geometry` identifies the visible content within that allocation.
+wlroots offsets the scene subtree for unscaled rendering, but destination sizing
+and corner radii still operate on the complete buffer. Shale crops the root
+buffer to its declared geometry, pairs every crop with an explicit destination
+size, and reapplies both after every client commit. Subsurfaces retain their
+natural wlroots-managed size. Pointer hit-testing restores the same geometry
+offset so input and rendered content share a coordinate space.
+
+## Retained Close Animations
+
+Close and hide animations cannot safely run on a client-owned surface after
+unmap. Shale captures its buffers into an independent scene subtree before
+focus/tree teardown, scales multi-buffer snapshots as one unit, and destroys
+the snapshot when animation completes. Compositor close and kill requests
+capture immediately before signaling the client. Client-initiated closes use
+an early unmap listener while the scene buffer is still available.
+
+## Touch Compatibility
+
+GTK and Qt commonly bind `wl_touch` whenever the seat advertises it, even when
+an application expects ordinary tap-and-drag pointer behavior. A lone contact
+therefore begins as pending pointer input and crosses a movement threshold into
+a held left-button drag. Concurrent contacts are the reliable signal for real
+multi-touch delivery. Each contact remains bound to its original surface until
+touch-up or cancellation, even after moving outside that surface.
+
+## Output Commit Retry
+
+A rejected `wlr_scene_output_commit()` can otherwise leave an output with no
+future frame scheduled after transient KMS busy or pending-page-flip states.
+Shale explicitly schedules the next frame. Debug logs include the output render
+lock count because screencopy consumers hold those locks while forcing
+composited rendering, making leaked or long-lived capture state diagnosable.
+
 ## Scratchpad Pending Spawns
 
 A scratchpad profile spawn (toggle() with no existing entry for that profile)

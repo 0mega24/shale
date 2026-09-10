@@ -83,27 +83,96 @@ static int gather_candidates(struct shale_server *server,
 	return n;
 }
 
-static struct shale_node *resolve_direction(struct shale_server *server,
-					    enum shale_dir dir) {
-	struct shale_desktop *d = shale_focused_desktop(server);
-	struct shale_node *focus = d->focus;
+static struct shale_desktop *node_desktop(struct shale_server *server,
+					  struct shale_node *node) {
+	struct shale_desktop *desktop = shale_node_owning_desktop(server, node);
+	if (desktop == NULL && node != NULL && node->client != NULL &&
+	    node->client->floating_entry != NULL) {
+		desktop = node->client->floating_entry->desktop;
+	}
+	return desktop;
+}
+
+static bool node_is_visible(struct shale_server *server,
+			    struct shale_node *node) {
+	struct shale_desktop *desktop = node_desktop(server, node);
+	return desktop != NULL && desktop->monitor != NULL &&
+	       desktop->monitor->desk == desktop &&
+	       (node->flags & NODE_FLAG_HIDDEN) == 0;
+}
+
+static struct shale_node *focused_node(struct shale_server *server,
+				       struct shale_node **candidates,
+				       int candidate_count) {
+	if (server->focused_toplevel != NULL &&
+	    server->focused_toplevel->node != NULL) {
+		return server->focused_toplevel->node;
+	}
+	struct wlr_surface *focused = NULL;
+	if (server->seat != NULL) {
+		focused = server->seat->keyboard_state.focused_surface;
+	}
+	if (focused != NULL) {
+		for (int i = 0; i < candidate_count; i++) {
+			if (candidates[i]->client != NULL &&
+			    shale_toplevel_surface(candidates[i]->client) == focused) {
+				return candidates[i];
+			}
+		}
+	}
+	struct shale_desktop *desktop = shale_focused_desktop(server);
+	return desktop != NULL ? desktop->focus : NULL;
+}
+
+static int interval_gap(int a_start, int a_end, int b_start, int b_end) {
+	if (a_end < b_start) {
+		return b_start - a_end;
+	}
+	if (b_end < a_start) {
+		return a_start - b_end;
+	}
+	return 0;
+}
+
+static struct shale_node *resolve_direction(
+    struct shale_server *server, const struct ipc_selector *sel,
+    struct shale_node **candidates, int candidate_count) {
+	struct shale_node *focus =
+	    focused_node(server, candidates, candidate_count);
 	if (focus == NULL) {
 		return NULL;
 	}
+	struct shale_desktop *focus_desktop = node_desktop(server, focus);
+	struct shale_monitor *focus_monitor =
+	    focus_desktop != NULL ? focus_desktop->monitor : NULL;
+	bool cross_monitor = shale_config_get_bool_for_desktop(
+	    server, focus_desktop, "navigation.cross_monitor", false);
 	int fx = focus->rectangle.x + focus->rectangle.width / 2;
 	int fy = focus->rectangle.y + focus->rectangle.height / 2;
 
 	struct shale_node *best = NULL;
-	long best_dist = -1;
-	for (struct shale_node *leaf = shale_first_extrema(d->root);
-	     leaf != NULL; leaf = shale_next_leaf(leaf, d->root)) {
-		if (leaf == focus) {
+	int best_gap = 0;
+	long best_primary = 0;
+	long best_secondary = 0;
+	for (int i = 0; i < candidate_count; i++) {
+		struct shale_node *candidate = candidates[i];
+		if (candidate == focus || !node_is_visible(server, candidate) ||
+		    !node_matches_filters(candidate, sel)) {
 			continue;
 		}
-		int cx = leaf->rectangle.x + leaf->rectangle.width / 2;
-		int cy = leaf->rectangle.y + leaf->rectangle.height / 2;
+		if (sel->local && node_desktop(server, candidate) != focus_desktop) {
+			continue;
+		}
+		struct shale_desktop *candidate_desktop =
+		    node_desktop(server, candidate);
+		if (!cross_monitor && candidate_desktop != NULL &&
+		    candidate_desktop->monitor != focus_monitor) {
+			continue;
+		}
+		int cx = candidate->rectangle.x + candidate->rectangle.width / 2;
+		int cy = candidate->rectangle.y + candidate->rectangle.height / 2;
 		bool in_dir;
-		switch (dir) {
+		switch (sel->dir) {
 		case DIR_WEST:
 			in_dir = cx < fx;
 			break;
@@ -122,11 +191,35 @@ static struct shale_node *resolve_direction(struct shale_server *server,
 		if (!in_dir) {
 			continue;
 		}
-		long dx = cx - fx, dy = cy - fy;
-		long dist = dx * dx + dy * dy;
-		if (best == NULL || dist < best_dist) {
-			best = leaf;
-			best_dist = dist;
+		bool horizontal = sel->dir == DIR_WEST || sel->dir == DIR_EAST;
+		long primary = horizontal ? labs((long)cx - fx) : labs((long)cy - fy);
+		long secondary = horizontal ? labs((long)cy - fy) : labs((long)cx - fx);
+		int gap = horizontal
+			? interval_gap(focus->rectangle.y,
+				       focus->rectangle.y + focus->rectangle.height,
+				       candidate->rectangle.y,
+				       candidate->rectangle.y + candidate->rectangle.height)
+			: interval_gap(focus->rectangle.x,
+				       focus->rectangle.x + focus->rectangle.width,
+				       candidate->rectangle.x,
+				       candidate->rectangle.x + candidate->rectangle.width);
+		bool better = best == NULL;
+		if (!better && (gap == 0) != (best_gap == 0)) {
+			better = gap == 0;
+		} else if (!better && gap == best_gap &&
+			   (primary < best_primary ||
+			    (primary == best_primary && secondary < best_secondary))) {
+			better = true;
+		} else if (!better && gap != 0 && best_gap != 0 &&
+			   (gap < best_gap ||
+			    (gap == best_gap && primary < best_primary))) {
+			better = true;
+		}
+		if (better) {
+			best = candidate;
+			best_gap = gap;
+			best_primary = primary;
+			best_secondary = secondary;
 		}
 	}
 	return best;
@@ -140,23 +233,7 @@ struct shale_node *ipc_selector_resolve_node(struct shale_server *server,
 
 	switch (sel->ref) {
 	case SEL_FOCUSED: {
-		struct wlr_surface *focused = NULL;
-		if (server->seat != NULL) {
-			focused = server->seat->keyboard_state.focused_surface;
-		}
-		if (focused != NULL) {
-			for (int i = 0; i < ncand; i++) {
-				if (candidates[i]->client != NULL &&
-				    shale_toplevel_surface(
-					candidates[i]->client) == focused) {
-					result = candidates[i];
-					break;
-				}
-			}
-		}
-		if (result == NULL) {
-			result = shale_focused_desktop(server)->focus;
-		}
+		result = focused_node(server, candidates, ncand);
 		break;
 	}
 	case SEL_LAST:
@@ -207,7 +284,7 @@ struct shale_node *ipc_selector_resolve_node(struct shale_server *server,
 		}
 		break;
 	case SEL_DIR:
-		result = resolve_direction(server, sel->dir);
+		result = resolve_direction(server, sel, candidates, ncand);
 		break;
 	case SEL_NAME: {
 		char *end;

@@ -375,9 +375,17 @@ static struct ipc_response exec_node(struct shale_server *server,
 			struct shale_toplevel *tl = target->client;
 			if (tl == NULL)
 				return resp_err("target has no client");
+			struct shale_desktop *src =
+			    shale_node_owning_desktop(server, target);
+			struct shale_desktop *dest =
+			    shale_node_owning_desktop(server, other);
+			if (src == NULL || dest == NULL) {
+				return resp_err(
+				    "node reinsert requires two tiled nodes");
+			}
 			shale_tree_detach_toplevel(server, tl);
-			shale_focused_desktop(server)->focus = other;
-			shale_tree_reattach_toplevel(server, tl);
+			dest->focus = other;
+			shale_tree_reattach_toplevel_on_desktop(server, tl, dest);
 			break;
 		}
 		case NACT_SWAP: {
@@ -389,7 +397,18 @@ static struct ipc_response exec_node(struct shale_server *server,
 				return resp_err(
 				    "no matching node to swap with");
 			}
+			if (shale_node_owning_desktop(server, target) == NULL ||
+			    shale_node_owning_desktop(server, other) == NULL) {
+				return resp_err(
+				    "node swap requires two tiled nodes");
+			}
+			struct shale_toplevel *moved = target->client;
 			shale_tree_swap_clients(server, target, other);
+			if (moved != NULL && moved->node != NULL) {
+				target = moved->node;
+				shale_focus_toplevel(
+				    moved, shale_toplevel_surface(moved));
+			}
 			emit_node_event(server, EVENT_NODE_SWAP, target);
 			break;
 		}
@@ -564,17 +583,43 @@ static struct ipc_response exec_node(struct shale_server *server,
 			}
 			target->rectangle.x += (int)act->d1;
 			target->rectangle.y += (int)act->d2;
-			shale_toplevel_apply_outer_box(target->client,
-						       target->rectangle);
+			shale_toplevel_apply_outer_box_immediate(
+			    target->client, target->rectangle);
+			shale_floating_update_desktop(target->client);
 			shale_border_update(
 			    target->client,
 			    shale_toplevel_is_focused(server, target->client));
 			emit_node_geometry(server, target);
 			break;
 		case NACT_RESIZE: {
-			if (target == NULL || target->state != NODE_FLOATING) {
-				return resp_err("-z/--resize only applies to "
-						"floating nodes");
+			if (target == NULL) {
+				return resp_err("no matching node");
+			}
+			if (target->state == NODE_TILED ||
+			    target->state == NODE_PSEUDO_TILED) {
+				enum shale_dir dir = DIR_WEST;
+				int delta = (int)act->d1;
+				if (strcmp(act->str, "right") == 0) {
+					dir = DIR_EAST;
+				} else if (strcmp(act->str, "top") == 0) {
+					dir = DIR_NORTH;
+					delta = (int)act->d2;
+				} else if (strcmp(act->str, "bottom") == 0) {
+					dir = DIR_SOUTH;
+					delta = (int)act->d2;
+				}
+				if (!shale_tree_resize_tiled(server, target, dir,
+							     delta)) {
+					return resp_err(
+					    "no tiled split boundary on %s side",
+					    act->str);
+				}
+				emit_node_geometry(server, target);
+				break;
+			}
+			if (target->state != NODE_FLOATING) {
+				return resp_err(
+				    "-z/--resize cannot resize this node state");
 			}
 			struct wlr_box box = target->rectangle;
 			int dx = (int)act->d1, dy = (int)act->d2;
@@ -594,7 +639,9 @@ static struct ipc_response exec_node(struct shale_server *server,
 			if (box.height < 1)
 				box.height = 1;
 			target->rectangle = box;
-			shale_toplevel_apply_outer_box(target->client, box);
+			shale_toplevel_apply_outer_box_immediate(target->client,
+							 box);
+			shale_floating_update_desktop(target->client);
 			shale_border_update(
 			    target->client,
 			    shale_toplevel_is_focused(server, target->client));

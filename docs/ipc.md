@@ -132,8 +132,8 @@ relevant table here, not a parser change.
 | `-a`, `--activate` | `[SEL]` | activate without moving focus history |
 | `-d`, `--to-desktop` | `DESKTOP_SEL` | move the node to a desktop (real tree-membership transfer) |
 | `-m`, `--to-monitor` | `MONITOR_SEL` | move the node to a monitor |
-| `-n`, `--to-node` | `SEL` | swallow the node into the target as a sibling |
-| `-s`, `--swap` | `SEL` | swap two nodes' positions in the tree |
+| `-n`, `--to-node` | `SEL` | reinsert a tiled node beside a tiled target, on the target's desktop |
+| `-s`, `--swap` | `SEL` | swap two tiled nodes' positions in their trees |
 | `-g`, `--flag` | `FLAG[=on\|off\|toggle]` | set `hidden`, `sticky`, `private`, `locked`, `marked`, `urgent` |
 | `-l`, `--layer` | `below\|normal\|above` | stacking layer |
 | `-t`, `--state` | `tiled\|pseudo_tiled\|floating\|fullscreen` | window state |
@@ -141,13 +141,28 @@ relevant table here, not a parser change.
 | `-o`, `--presel-ratio` | `RATIO` | set preselection split ratio (0.0-1.0) |
 | `-r`, `--ratio` | `RATIO` | set the split ratio of the node's parent |
 | `-v`, `--move` | `DX DY` | nudge a floating node |
-| `-z`, `--resize` | `SIDE DX DY` | resize from one side (`left`, `right`, `top`, `bottom`) |
+| `-z`, `--resize` | `SIDE DX DY` | resize a floating side or the nearest tiled split boundary |
 | `-F`, `--flip` | `horizontal\|vertical` | mirror children of a container |
 | `-E`, `--equalize` | | reset all split ratios under the node to 0.5 |
 | `-B`, `--balance` | | balance leaf sizes under the node |
 | `-C`, `--circulate` | `forward\|backward` | rotate node order without changing splits |
 | `-c`, `--close` | | send a close request to the client |
 | `-k`, `--kill` | | force-remove the node (`SIGKILL` for the owning client) |
+
+Directional focus selectors use the actual focused window and visible layout
+geometry. They are monitor-locked by default; set
+`navigation.cross_monitor=true` to let an unqualified direction traverse active
+outputs. Windows whose perpendicular span overlaps the focused window are
+preferred before diagonal candidates. Add `.local` to limit navigation to the
+focused desktop regardless of that setting, or `.tiled` to exclude floating
+windows. Directional swap bindings use the latter so a nearby floating window
+does not block a tiled swap.
+
+Floating `--move` and pointer drags use global layout coordinates. They may
+straddle adjacent outputs or sit partly outside the output layout; when the
+window center enters another output, ownership follows that output's active
+desktop. Direct manipulation is applied immediately rather than interpolated,
+so the window remains under the pointer or advances by the exact IPC delta.
 | `-i`, `--insert-receptacle` | | insert an empty placeholder leaf at the selected position |
 | `--split` | `DIR COUNT` | split the selected leaf into `COUNT` equal slots along `DIR`, preserving the selected leaf and filling the other slots with queued void leaves for upcoming clients |
 
@@ -259,11 +274,21 @@ global. Core keys mirror bspwm's config names unchanged: `border_width`,
 `focused_border_color`, `normal_border_color`, `urgent_border_color`,
 `presel_feedback_color`, `presel_feedback_fill_alpha`, `pointer_modifier`,
 `pointer_action1/2/3`, `pointer_move_preview_color`, and
-`pointer_move_preview_fill_alpha`. The pointer-move preview uses Sway's five
-drop zones: the centered region swaps locations, while the four edge zones
-(each 30% of the target's shorter dimension) insert the dragged window on that
-side and change the BSP split axis as needed. Color values accept `#RRGGBB` or
-`#RRGGBBAA`.
+`pointer_move_preview_fill_alpha`. Empty-desktop targets use the quieter
+`pointer_move_preview_empty_fill_alpha` (default 0.14) and a centered fraction
+of the output selected by `pointer_move_preview_empty_scale` (default 0.72,
+clamped to 0.1--1.0). `pointer_move_preview_fade_duration_ms`
+controls the initial fade (default 100), while
+`pointer_move_preview_duration_ms` controls eased geometry transitions between
+targets (default 120). Both are clamped to 0--500; use 0 for immediate
+movement. The pointer-move preview uses Sway's
+five drop zones: the centered region swaps locations, while the four edge
+zones (each 30% of the target's shorter dimension) insert the dragged window
+on that side and change the BSP split axis as needed. Edge zones that cannot
+produce a valid split -- including ones that violate the configured minimum
+window dimensions, target a monocle desktop, or would reinsert direct siblings
+in their existing axis and order -- are not shown and cannot be committed.
+Color values accept `#RRGGBB` or `#RRGGBBAA`.
 `window_gap` is the outer gap applied where a leaf's edge meets the
 desktop's usable-area boundary; `window_gap_inner` is applied where a
 leaf's edge meets a split fence against a sibling (split each get half of
@@ -686,6 +711,16 @@ adapters) falls back to `unknown:unknown:<connector-name>` as its
 identity — stable within one boot, not guaranteed stable across a cable
 move, which is the honest limit of what EDID-less hardware allows.
 
+The identity is cached on the logical monitor rather than borrowed only from
+the current `wlr_output`. This matters during a VT switch: wlroots destroys
+DRM output objects while the session is inactive and recreates them on resume.
+Shale parks the logical monitors and their desktop rings during that interval,
+then rebinds recreated outputs by cached identity, independent of connector
+enumeration order. A monitor still absent after the resume scan is processed
+through the normal physical-disconnect policy. Transient VT suspension does
+not emit monitor disconnect/connect events or merge desktops onto another
+output.
+
 **Profiles.** Any `monitor`/`desktop`/scoped-`config` command targeting an
 identity selector for a monitor that isn't currently connected doesn't
 error — it's stored as a **pending profile** keyed by that identity. The
@@ -792,17 +827,14 @@ Fullscreen windows never get the scale track unless a profile explicitly
 opts in (none do today).
 
 **Layer-shell surfaces** (status bars, notification daemons running as
-native Wayland clients, not Xwayland) get a parallel, deliberately minimal
-path: opacity-only open/show fade, matched by namespace instead of
-app-id/class via `animation.layer.<namespace-glob>=<profile>` (e.g.
+native Wayland clients, not Xwayland) get a parallel path matched by namespace
+instead of app-id/class via
+`animation.layer.<namespace-glob>=<profile>` (for example,
 `shalec config animation.layer.waybar appear`), fnmatch'd against
-`wlr_layer_surface_v1`'s `namespace` string. There is no layer-shell close
-animation — layer-shell teardown is always client-initiated (the surface
-object is already gone by the time shale would react), which is closer to
-a toplevel's self-unmap (instant, no buffer to keep compositing) than a
-Shale-initiated close. Xwayland status bars/notifiers/lock
-screens/switchers need none of this — they map as ordinary Xwayland
-toplevels and go through the normal rule engine like any other window.
+`wlr_layer_surface_v1`'s `namespace` string. Their open and close tracks use
+the selected profile; close retains the last buffers before unmap just like a
+toplevel. Xwayland status bars, notifiers, lock screens, and switchers map as
+ordinary Xwayland toplevels and use the normal rule engine.
 
 **Introspection.** `query -T`'s `effects.animation` and `query --effects`'s
 `animation` object report the resolved profile name (`"profile"`) plus the

@@ -49,6 +49,7 @@ static void build_grid(struct shale_server *server) {
 
 	memset(server, 0, sizeof(*server));
 	wl_list_init(&server->floating.entries);
+	shale_config_init(server);
 	shale_monitor_init_single(server);
 	server->mon->desk->root = root;
 	server->mon->desk->focus = nw;
@@ -90,6 +91,74 @@ static void test_directional(void) {
 	struct ipc_selector south = sel_dir(DIR_SOUTH);
 	n = ipc_selector_resolve_node(&server, &south);
 	CHECK(n != NULL && n->id == 3);
+}
+
+static void test_directional_uses_actual_focused_window(void) {
+	struct shale_server server;
+	build_grid(&server);
+	struct shale_node *northeast = shale_tree_find_node(&server, 2);
+	struct shale_toplevel focused = {.node = northeast};
+	server.focused_toplevel = &focused;
+
+	/* A client swap moves the focused window to a different leaf. Directional
+	 * navigation must follow that window, not the desktop's stale leaf cache. */
+	struct ipc_selector west = sel_dir(DIR_WEST);
+	struct shale_node *n = ipc_selector_resolve_node(&server, &west);
+	CHECK(n != NULL && n->id == 1);
+
+	struct ipc_selector south = sel_dir(DIR_SOUTH);
+	n = ipc_selector_resolve_node(&server, &south);
+	CHECK(n != NULL && n->id == 4);
+}
+
+static void test_directional_filter_is_applied_during_search(void) {
+	struct shale_server server;
+	build_grid(&server);
+	struct shale_node floating_node = {
+	    .id = 5,
+	    .state = NODE_FLOATING,
+	    .rectangle = {60, 10, 20, 20},
+	};
+	struct shale_toplevel floating_toplevel = {
+	    .node = &floating_node,
+	};
+	struct shale_floating_entry entry = {
+	    .toplevel = &floating_toplevel,
+	    .desktop = server.mon->desk,
+	};
+	floating_node.client = &floating_toplevel;
+	floating_toplevel.floating_entry = &entry;
+	wl_list_insert(server.floating.entries.prev, &entry.link);
+
+	struct ipc_selector east = sel_dir(DIR_EAST);
+	east.filter_count = 1;
+	east.filters[0].filt = FILT_TILED;
+	struct shale_node *n = ipc_selector_resolve_node(&server, &east);
+	CHECK(n != NULL && n->id == 2);
+	wl_list_remove(&entry.link);
+}
+
+static void test_directional_crosses_active_monitors(void) {
+	struct shale_server server;
+	build_grid(&server);
+	struct shale_output output_a = {0};
+	struct shale_output output_b = {0};
+	struct shale_monitor *monitor_a = shale_monitor_bind_output(
+	    &server, &output_a, "A", (struct wlr_box){0, 0, 200, 200});
+	struct shale_monitor *monitor_b = shale_monitor_bind_output(
+	    &server, &output_b, "B", (struct wlr_box){200, 0, 200, 200});
+	struct shale_node *east = make_leaf(5, 200, 0, 200, 200);
+	monitor_b->desk->root = east;
+	monitor_b->desk->focus = east;
+	server.mon = monitor_a;
+	server.mon->desk->focus = shale_tree_find_node(&server, 2);
+
+	struct ipc_selector selector = sel_dir(DIR_EAST);
+	struct shale_node *n = ipc_selector_resolve_node(&server, &selector);
+	CHECK(n == NULL);
+	shale_config_set(&server, "navigation.cross_monitor", "true");
+	n = ipc_selector_resolve_node(&server, &selector);
+	CHECK(n == east);
 }
 
 static void test_next_prev(void) {
@@ -247,6 +316,9 @@ static void test_monitor_qualified_desktop_selector(void) {
 int main(void) {
 	test_focused();
 	test_directional();
+	test_directional_uses_actual_focused_window();
+	test_directional_filter_is_applied_during_search();
+	test_directional_crosses_active_monitors();
 	test_next_prev();
 	test_biggest_with_filter();
 	test_negated_filter();

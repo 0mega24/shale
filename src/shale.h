@@ -53,10 +53,8 @@ struct wlr_xdg_activation_v1;
 struct wlr_xdg_output_manager_v1;
 struct wlr_tablet_manager_v2;
 
-/* Stable SceneFX render strata, created once in this exact bottom-to-top
- * order.  Effects must get their ordering from parentage, not from repeatedly
- * raising unrelated root children: backdrop blur samples the framebuffer at
- * its precise scene position. */
+/* Stable SceneFX strata in bottom-to-top order. Parentage defines effect
+ * ordering because backdrop blur samples at its scene position. */
 enum shale_fx_layer {
 	SHALE_FX_BACKGROUND,
 	SHALE_FX_BOTTOM,
@@ -263,15 +261,8 @@ struct shale_node {
 	bool blur_ignore_transparent_override;
 	double dim_inactive;
 	bool dim_inactive_override;
-	/* tiled geometry remembered while floating/fullscreen, and vice versa
-	 */
-	struct wlr_box saved_geometry;
-	/* Set while NODE_FULLSCREEN if this node was pulled out of the BSP
-	 * tree to go fullscreen (as opposed to a window that was already
-	 * floating). Tells shale_tree_set_fullscreen() whether leaving
-	 * fullscreen should reattach it to the tree or restore it to
-	 * NODE_FLOATING. */
-	bool fullscreen_from_tiled;
+	struct wlr_box saved_geometry; /* retained tiled geometry */
+	bool fullscreen_from_tiled;   /* reattach to BSP on fullscreen exit */
 };
 
 struct shale_corner_mask {
@@ -279,10 +270,8 @@ struct shale_corner_mask {
 	struct wl_list link;
 };
 
-/* Lives outside the BSP tree entirely, like shale_scratchpad. Still belongs
- * to exactly one desktop (the desktop it was floated/fullscreened from) --
- * `desktop` is what set_desktop_visible() (src/monitor.c) uses to hide it
- * when that desktop isn't the one showing, the same as a tiled window. */
+/* A floating window lives outside the BSP tree but remains owned by one
+ * desktop for visibility and focus management. */
 struct shale_floating_entry {
 	struct shale_toplevel *toplevel;
 	struct shale_desktop *desktop;
@@ -341,8 +330,7 @@ struct shale_scratchpad_entry {
 
 struct shale_scratchpad {
 	struct wl_list entries; /* shale_scratchpad_entry.link */
-	struct wl_list pending; /* shale_scratchpad_pending.link -- toggle()
-				 * spawns awaiting their client's first map */
+	struct wl_list pending; /* pending scratchpad spawns */
 	struct shale_toplevel *last_shown;
 };
 
@@ -410,10 +398,8 @@ struct shale_event {
 	double ratio;
 	struct wlr_box geometry;
 	bool bool_val;
-	char str_val[256]; /* report needs room for every monitor/desktop; other
-			      event types stay short */
-	char lua_error[512]; /* config_reload_error only: luaL_loadfile-style
-				"file:line: message" */
+	char str_val[256];
+	char lua_error[512]; /* config reload error with source location */
 };
 
 struct shale_ipc_connection {
@@ -456,8 +442,7 @@ struct shale_chord {
 struct shale_binding {
 	char combo[256];
 	struct shale_chord chords[SHALE_MAX_CHAIN_LEN];
-	bool locked_after[SHALE_MAX_CHAIN_LEN]; /* separator after chord was ':'
-						 */
+	bool locked_after[SHALE_MAX_CHAIN_LEN]; /* ':' follows this chord */
 	int chord_count;
 	char command_argv[SHALE_MAX_BIND_ARGS][256];
 	int command_argc;
@@ -473,8 +458,7 @@ struct shale_hkd_state {
 	int candidate_count;
 	struct shale_binding **lock_candidates;
 	int lock_candidate_count;
-	struct wl_event_source
-	    *chain_timeout; /* persistent; armed/disarmed via timer_update */
+	struct wl_event_source *chain_timeout;
 	struct wl_event_source *repeat_timer;
 	struct shale_binding *repeat_binding;
 };
@@ -523,8 +507,7 @@ struct shale_perf_stats {
 };
 
 struct shale_server {
-	char **restart_argv; /* main()'s argv, kept alive for wm
-				--restart-hard's execv */
+	char **restart_argv; /* retained for wm --restart-hard */
 	struct wl_display *wl_display;
 	struct wlr_backend *backend;
 	struct wlr_session *session;
@@ -598,26 +581,17 @@ struct shale_server {
 	struct shale_hkd_state hkd;
 	struct shale_easymotion easymotion;
 	struct wl_event_source *animation_timer;
-	/* shale_close_snapshot.link -- independent retained-buffer close/fade
-	 * animations for toplevels and layer-shell surfaces that have already
-	 * unmapped, driven by the same tick as everything else in
-	 * shale_animation_tick(). See surface.c. */
 	struct wl_list close_snapshots;
 	bool animation_tick_valid;
 	uint32_t animation_tick_ms;
 	bool animation_tick_any_active;
 
-	struct wl_list anim_profiles;	 /* shale_anim_profile_entry.link
-					    (animation_profile.c) */
-	struct wl_list monitor_profiles; /* shale_monitor_profile.link
-					    (monitor_profile.c) */
-	struct wl_list monitor_roles;	 /* shale_monitor_role.link
-					    (workspace_group.c) */
-	struct wl_list workspace_groups; /* shale_workspace_group.link
-					    (workspace_group.c) */
+	struct wl_list anim_profiles;
+	struct wl_list monitor_profiles;
+	struct wl_list monitor_roles;
+	struct wl_list workspace_groups;
 	bool autostart_ran;
-	struct wl_list autostart_commands; /* shale_autostart_entry.link
-					      (config_lua.c), populated once */
+	struct wl_list autostart_commands;
 
 	struct shale_idle_state idle;
 
@@ -640,16 +614,15 @@ struct shale_server {
 	struct wl_listener cursor_touch_motion;
 	struct wl_listener cursor_touch_cancel;
 	struct wl_listener cursor_touch_frame;
-	struct wl_list
-	    touch_points;	/* shale_touch_point.link: active contacts */
-	int touch_device_count; /* drives WL_SEAT_CAPABILITY_TOUCH */
+	struct wl_list touch_points;
+	int touch_device_count;
 
 	struct wlr_tablet_manager_v2 *tablet_manager;
 	struct wl_listener cursor_tablet_tool_axis;
 	struct wl_listener cursor_tablet_tool_proximity;
 	struct wl_listener cursor_tablet_tool_tip;
 	struct wl_listener cursor_tablet_tool_button;
-	struct wl_list tablets; /* shale_tablet.link */
+	struct wl_list tablets;
 
 	enum shale_cursor_mode cursor_mode;
 	struct shale_toplevel *focused_toplevel;
@@ -657,19 +630,18 @@ struct shale_server {
 	double grab_x, grab_y;
 	struct wlr_box grab_geobox;
 	uint32_t resize_edges;
-	struct shale_node *resize_fence_v; /* tiled node being dragged for
-					      pointer_action resize */
+	struct shale_node *resize_fence_v;
 	struct shale_node *resize_fence_h;
-	double tiled_grab_x, tiled_grab_y; /* last cursor position seen during a
-					      tiled resize drag */
-	/* Tiled pointer moves follow SwayFX's deferred-drop model: motion only
-	 * updates this non-interactive preview, and button release performs the
-	 * tree mutation.  IDs are used instead of borrowed node/desktop pointers
-	 * because a drop target can disappear while the button is held. */
+	double tiled_grab_x, tiled_grab_y;
+
 	struct wlr_scene_rect *tiled_move_preview;
 	uint32_t tiled_move_target_node_id;
 	uint32_t tiled_move_target_desktop_id;
 	enum shale_tiled_drop_zone tiled_move_target_zone;
+	struct shale_animation_state tiled_move_preview_anim;
+	struct shale_animation_state tiled_move_preview_fade_anim;
+	struct wlr_box tiled_move_preview_box;
+	float tiled_move_preview_color[4];
 
 	struct wlr_output_layout *output_layout;
 	struct wlr_output_manager_v1 *output_manager;
@@ -694,8 +666,7 @@ struct shale_layer_surface {
 	struct wlr_scene_blur *blur;
 	struct shale_toplevel *restore_focus;
 	struct shale_animation_state anim;
-	char animation_profile_override
-	    [64]; /* resolved from animation.layer.<namespace-glob>= */
+	char animation_profile_override[64];
 	bool arrangement_cached;
 	struct wlr_layer_surface_v1_state cached_arrangement;
 	struct wlr_output *cached_output;
@@ -748,10 +719,10 @@ struct shale_toplevel {
 	struct wlr_scene_tree *content_tree;
 	struct wlr_scene_blur *blur;
 	struct wlr_scene_shadow *shadow;
-	struct wlr_scene_rect *border[4];	 /* north, south, west, east */
+	struct wlr_scene_rect *border[4]; /* north, south, west, east */
 	struct wlr_scene_rect *border_corner[4]; /* nw, ne, se, sw */
 	struct wlr_scene_rect *dim_overlay;
-	struct wl_list corner_masks;		 /* shale_corner_mask.link */
+	struct wl_list corner_masks;
 	bool corner_masks_initialized;
 	double opacity;
 	bool opacity_override;
@@ -828,60 +799,37 @@ struct shale_keyboard {
 	struct wl_listener destroy;
 };
 
-/* Most toolkits (GTK, Qt) bind wl_touch unconditionally as soon as the seat
- * advertises WL_SEAT_CAPABILITY_TOUCH, whether or not the app actually
- * handles touch -- so "did this client bind wl_touch" is not a usable signal
- * for "does this app want real touch events". Instead: a lone finger (no
- * other contact active at the same time) is assumed to be an ordinary
- * tap/click/drag and is emulated as a left-click pointer interaction, which
- * is what nearly every app expects and matches the X11 experience. A second
- * concurrent finger is a strong, reliable signal of an intentional
- * multi-touch gesture (pinch/two-finger-scroll), so any contact that starts
- * while another is still down is delivered as real wl_touch instead. */
+/* A lone contact emulates pointer input; concurrent contacts use wl_touch.
+ * See docs/design-notes.md for the toolkit compatibility rationale. */
 enum shale_touch_contact_mode {
 	SHALE_TOUCH_CONTACT_PENDING,  /* sole contact, tap-vs-drag undecided */
-	SHALE_TOUCH_CONTACT_DRAGGING, /* sole contact, drag threshold crossed:
-					 pointer button is held */
+	SHALE_TOUCH_CONTACT_DRAGGING, /* sole contact, pointer button held */
 	SHALE_TOUCH_CONTACT_REAL,     /* concurrent with another contact */
 };
 
-/* One active finger contact, from touch-down until touch-up/cancel. Motion
- * must keep routing to the surface recorded here rather than re-hit-testing,
- * since a contact must stay associated with the surface it started on even
- * if the finger drags outside its bounds. */
+/* One contact from touch-down through touch-up/cancel. Its initial surface
+ * remains the target while the finger moves. */
 struct shale_touch_point {
 	struct wl_list link; /* server->touch_points */
 	int32_t touch_id;
-	struct wlr_surface *surface; /* NULL if the contact started outside any
-					surface; kept to make later motion/up
-					events for this touch_id inert */
-	double origin_lx, origin_ly; /* layout coords of surface-local (0,0),
-					cached at touch-down so motion can
-					derive sx/sy without re-hit-testing */
-	double down_lx, down_ly;     /* layout coords at touch-down, to measure
-					drag-threshold displacement */
-	double last_lx, last_ly; /* most recent layout coords; touch-up events
-				    carry no position, so this is what a
-				    pending tap resolves at */
+	struct wlr_surface *surface; /* NULL when contact began off-surface */
+	double origin_lx, origin_ly; /* surface origin in layout coordinates */
+	double down_lx, down_ly;     /* initial layout coordinates */
+	double last_lx, last_ly;     /* latest layout coordinates */
 	enum shale_touch_contact_mode mode;
 	struct wl_listener surface_destroy;
 };
 
-/* Tracks a WLR_INPUT_DEVICE_TABLET and its wlr_tablet_v2 counterpart. One
- * created per new_input event of type WLR_INPUT_DEVICE_TABLET. */
+/* One tablet-v2 bridge per WLR_INPUT_DEVICE_TABLET input device. */
 struct shale_tablet {
 	struct wl_list link; /* server->tablets */
 	struct shale_server *server;
 	struct wlr_tablet *wlr_tablet;
-	struct wlr_tablet_v2_tablet *tablet_v2; /* NULL if tablet_manager is
-						    unavailable */
+	struct wlr_tablet_v2_tablet *tablet_v2;
 	struct wl_listener destroy;
 };
 
-/* Tracks one physical stylus/eraser tool, lazily created the first time a
- * shale_tablet observes an axis/proximity event referencing an unseen
- * wlr_tablet_tool. Cached in wlr_tablet_tool->data for lookup on subsequent
- * events, mirroring the wlr_scene_node->data convention used elsewhere. */
+/* Lazily-created tablet tool, cached in wlr_tablet_tool->data. */
 struct shale_tablet_tool {
 	struct wlr_tablet_tool *wlr_tool;
 	struct wlr_tablet_v2_tablet_tool *tool_v2;
@@ -897,6 +845,7 @@ struct shale_child {
 
 void shale_output_init(struct shale_server *server);
 void shale_output_finish(struct shale_server *server);
+void shale_output_reconcile_session_resume(struct shale_server *server);
 void shale_output_update_monitor_rect(struct shale_server *server,
 				      struct shale_output *output);
 void shale_output_schedule_all_frames(struct shale_server *server);
@@ -1112,12 +1061,8 @@ void shale_toplevel_start_geometry_animation(struct shale_toplevel *toplevel,
 					     struct wlr_box to,
 					     uint32_t duration_ms,
 					     struct shale_curve curve);
-/* Returns the box the toplevel is visually at *right now*: the current
- * point along an in-flight scale-track animation, or `fallback` if no such
- * animation is active. Callers retargeting a move/resize animation must
- * sample this as the new `from`, never the previous animation's final
- * target -- otherwise the window snaps to the stale target before easing
- * on toward the new one. */
+/* Returns current animated geometry, or fallback when no geometry track is
+ * active. Use it as the origin when retargeting an animation. */
 struct wlr_box
 shale_toplevel_current_animated_box(struct shale_toplevel *toplevel,
 				    struct wlr_box fallback);
@@ -1244,6 +1189,9 @@ bool shale_tree_detach_toplevel(struct shale_server *server,
 				struct shale_toplevel *toplevel);
 bool shale_tree_reattach_toplevel(struct shale_server *server,
 				  struct shale_toplevel *toplevel);
+bool shale_tree_reattach_toplevel_on_desktop(
+    struct shale_server *server, struct shale_toplevel *toplevel,
+    struct shale_desktop *desktop);
 struct shale_desktop *shale_node_owning_desktop(struct shale_server *server,
 						struct shale_node *n);
 bool shale_tree_move_toplevel_to_desktop(struct shale_server *server,
@@ -1274,16 +1222,27 @@ void shale_tree_set_flag(struct shale_toplevel *toplevel, unsigned int bit,
 			 bool value);
 struct shale_node *shale_tree_find_fence(struct shale_node *n,
 					 enum shale_dir dir);
+bool shale_tree_resize_tiled(struct shale_server *server,
+			     struct shale_node *n, enum shale_dir dir,
+			     int delta);
 void shale_tree_swap_clients(struct shale_server *server, struct shale_node *a,
 			     struct shale_node *b);
 bool shale_tree_move_toplevel_to_edge(
     struct shale_server *server, struct shale_toplevel *toplevel,
     struct shale_node *target, enum shale_tiled_drop_zone zone);
+bool shale_tree_can_move_toplevel_to_edge(
+    struct shale_server *server, struct shale_toplevel *toplevel,
+    struct shale_node *target, enum shale_tiled_drop_zone zone);
 enum shale_tiled_drop_zone shale_tiled_drop_box(struct wlr_box target,
 						double lx, double ly,
 						struct wlr_box *preview);
+bool shale_tiled_move_preview_tick(struct shale_server *server, uint32_t now);
+struct wlr_box shale_tiled_empty_drop_box(struct wlr_box box, double scale);
 void shale_toplevel_apply_outer_box(struct shale_toplevel *toplevel,
 				    struct wlr_box box);
+void shale_toplevel_apply_outer_box_immediate(struct shale_toplevel *toplevel,
+					      struct wlr_box box);
+void shale_floating_update_desktop(struct shale_toplevel *toplevel);
 
 void shale_history_add(struct shale_node *n);
 void shale_history_remove(struct shale_node *n);
