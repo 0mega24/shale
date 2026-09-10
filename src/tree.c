@@ -2295,8 +2295,8 @@ void shale_border_update_box(struct shale_toplevel *toplevel, struct wlr_box r,
 		radius = r.height / 2;
 	}
 
-	/* Shadows and decorations are kept below client content; the blur-free
-	 * baseline deliberately has no backdrop sampling node. */
+	/* The wrapper stack is blur, shadow, decorations, then client content.
+	 * restack_toplevel_effects() enforces that order after lazy creation. */
 	if (toplevel->shadow == NULL) {
 		float shadow_color[4] = {0.0f, 0.0f, 0.0f, 0.0f};
 		toplevel->shadow = wlr_scene_shadow_create(

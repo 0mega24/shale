@@ -267,6 +267,7 @@ static void animation_apply_box(struct shale_toplevel *toplevel,
 	sync_toplevel_content_crop(toplevel, width, height);
 	bool focused = shale_toplevel_is_focused(toplevel->server, toplevel);
 	shale_border_update_box(toplevel, box, focused, false, bw == 0);
+	shale_fx_blur_toplevel_update_box(toplevel, box);
 	schedule_effect_frame(toplevel->server);
 }
 
@@ -312,6 +313,7 @@ static void animation_apply_one(struct shale_toplevel *toplevel, uint32_t now,
 		};
 		wlr_scene_node_for_each_buffer(&toplevel->scene_tree->node,
 					       set_buffer_opacity, &ctx);
+		shale_fx_blur_toplevel_update(toplevel);
 		if (toplevel->node != NULL) {
 			shale_border_update(toplevel,
 					    shale_toplevel_is_focused(
@@ -922,8 +924,16 @@ static struct wlr_box effect_outer_box(struct shale_toplevel *toplevel) {
  * wrong sampling point. */
 static void restack_toplevel_effects(struct shale_toplevel *toplevel) {
 	struct wlr_scene_node *anchor = NULL;
+	if (toplevel->blur != NULL) {
+		wlr_scene_node_lower_to_bottom(&toplevel->blur->node);
+		anchor = &toplevel->blur->node;
+	}
 	if (toplevel->shadow != NULL) {
-		wlr_scene_node_lower_to_bottom(&toplevel->shadow->node);
+		if (anchor != NULL) {
+			wlr_scene_node_place_above(&toplevel->shadow->node, anchor);
+		} else {
+			wlr_scene_node_lower_to_bottom(&toplevel->shadow->node);
+		}
 		anchor = &toplevel->shadow->node;
 	}
 	for (int i = 0; i < 4; i++) {
@@ -943,6 +953,14 @@ static void restack_toplevel_effects(struct shale_toplevel *toplevel) {
 				wlr_scene_node_lower_to_bottom(nodes[j]);
 			}
 			anchor = nodes[j];
+		}
+	}
+	if (toplevel->content_tree != NULL) {
+		if (anchor != NULL) {
+			wlr_scene_node_place_above(&toplevel->content_tree->node,
+						   anchor);
+		} else {
+			wlr_scene_node_lower_to_bottom(&toplevel->content_tree->node);
 		}
 	}
 	if (toplevel->dim_overlay != NULL) {
@@ -1001,6 +1019,7 @@ void shale_effects_apply_toplevel(struct shale_toplevel *toplevel) {
 	};
 	wlr_scene_node_for_each_buffer(&toplevel->scene_tree->node,
 				       set_buffer_opacity, &ctx);
+	shale_fx_blur_toplevel_update(toplevel);
 	struct wlr_box outer = effect_outer_box(toplevel);
 	int crop_bw = effect_border_width(toplevel);
 	int crop_w = outer.width > crop_bw * 2 ? outer.width - crop_bw * 2 : 1;
@@ -2177,22 +2196,10 @@ static void xdg_toplevel_destroy(struct wl_listener *listener, void *data) {
 	    wl_container_of(listener, toplevel, destroy);
 	unmanage_toplevel(toplevel);
 
-	for (int i = 0; i < 4; i++) {
-		if (toplevel->border[i] != NULL) {
-			wlr_scene_node_destroy(&toplevel->border[i]->node);
-		}
-		if (toplevel->border_corner[i] != NULL) {
-			wlr_scene_node_destroy(
-			    &toplevel->border_corner[i]->node);
-		}
-	}
-	if (toplevel->shadow != NULL) {
-		wlr_scene_node_destroy(&toplevel->shadow->node);
-	}
-	if (toplevel->dim_overlay != NULL) {
-		wlr_scene_node_destroy(&toplevel->dim_overlay->node);
-	}
 	corner_masks_clear(toplevel);
+	if (toplevel->scene_tree != NULL) {
+		wlr_scene_node_destroy(&toplevel->scene_tree->node);
+	}
 
 	wl_list_remove(&toplevel->map.link);
 	wl_list_remove(&toplevel->unmap.link);
@@ -2250,11 +2257,26 @@ static void server_new_xdg_toplevel(struct wl_listener *listener, void *data) {
 	struct shale_toplevel *toplevel = shale_xcalloc(1, sizeof(*toplevel));
 	toplevel->server = server;
 	toplevel->xdg_toplevel = xdg_toplevel;
-	toplevel->scene_tree = wlr_scene_xdg_surface_create(
-	    shale_fx_layer(toplevel->server, SHALE_FX_TILED_NORMAL),
-	    xdg_toplevel->base);
+	toplevel->scene_tree = wlr_scene_tree_create(
+	    shale_fx_layer(toplevel->server, SHALE_FX_TILED_NORMAL));
+	if (toplevel->scene_tree == NULL ||
+	    !shale_fx_blur_toplevel_create(toplevel)) {
+		if (toplevel->scene_tree != NULL) {
+			wlr_scene_node_destroy(&toplevel->scene_tree->node);
+		}
+		free(toplevel);
+		return;
+	}
+	toplevel->content_tree = wlr_scene_xdg_surface_create(
+	    toplevel->scene_tree, xdg_toplevel->base);
+	if (toplevel->content_tree == NULL) {
+		wlr_scene_node_destroy(&toplevel->scene_tree->node);
+		free(toplevel);
+		return;
+	}
 	toplevel->scene_tree->node.data = toplevel;
-	xdg_toplevel->base->data = toplevel->scene_tree;
+	toplevel->content_tree->node.data = toplevel;
+	xdg_toplevel->base->data = toplevel->content_tree;
 	wl_list_init(&toplevel->corner_masks);
 	toplevel->corner_masks_initialized = true;
 

@@ -328,6 +328,7 @@ int main(int argc, char *argv[]) {
 	    wlr_scene_attach_output_layout(server.scene, server.output_layout);
 
 	shale_config_init(&server);
+	shale_fx_blur_configure(&server);
 	shale_anim_profile_store_init(&server);
 	shale_monitor_profile_store_init(&server);
 	shale_workspace_group_store_init(&server);

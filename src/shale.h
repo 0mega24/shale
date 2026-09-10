@@ -59,6 +59,7 @@ struct wlr_tablet_manager_v2;
 enum shale_fx_layer {
 	SHALE_FX_BACKGROUND,
 	SHALE_FX_BOTTOM,
+	SHALE_FX_BLUR_CACHE,
 	SHALE_FX_TILED_BELOW,
 	SHALE_FX_TILED_NORMAL,
 	SHALE_FX_TILED_ABOVE,
@@ -661,6 +662,7 @@ struct shale_layer_surface {
 	struct shale_server *server;
 	struct wlr_layer_surface_v1 *layer_surface;
 	struct wlr_scene_layer_surface_v1 *scene_layer_surface;
+	struct wlr_scene_blur *blur;
 	struct shale_toplevel *restore_focus;
 	struct shale_animation_state anim;
 	char animation_profile_override
@@ -691,6 +693,7 @@ struct shale_output {
 	struct shale_server *server;
 	struct wlr_output *wlr_output;
 	struct wlr_scene_output *scene_output;
+	struct wlr_scene_optimized_blur *optimized_blur;
 	struct shale_monitor *monitor;
 	struct wl_listener frame;
 	struct wl_listener request_state;
@@ -712,6 +715,8 @@ struct shale_toplevel {
 	struct wlr_ext_foreign_toplevel_handle_v1 *ext_foreign_handle;
 	struct wlr_output *foreign_output;
 	struct wlr_scene_tree *scene_tree;
+	struct wlr_scene_tree *content_tree;
+	struct wlr_scene_blur *blur;
 	struct wlr_scene_shadow *shadow;
 	struct wlr_scene_rect *border[4];	 /* north, south, west, east */
 	struct wlr_scene_rect *border_corner[4]; /* nw, ne, se, sw */
@@ -867,6 +872,16 @@ void shale_output_schedule_all_frames(struct shale_server *server);
 bool shale_fx_scene_init(struct shale_server *server);
 struct wlr_scene_tree *shale_fx_layer(struct shale_server *server,
 				      enum shale_fx_layer layer);
+void shale_fx_blur_configure(struct shale_server *server);
+bool shale_fx_blur_toplevel_create(struct shale_toplevel *toplevel);
+void shale_fx_blur_toplevel_update(struct shale_toplevel *toplevel);
+void shale_fx_blur_toplevel_update_box(struct shale_toplevel *toplevel,
+				       struct wlr_box outer);
+void shale_fx_blur_layer_update(struct shale_layer_surface *surface);
+void shale_fx_blur_output_create(struct shale_output *output);
+void shale_fx_blur_output_update(struct shale_output *output);
+void shale_fx_blur_output_destroy(struct shale_output *output);
+void shale_fx_blur_output_dirty(struct shale_output *output);
 
 void shale_output_management_init(struct shale_server *server);
 void shale_output_management_update(struct shale_server *server);

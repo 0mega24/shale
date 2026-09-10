@@ -172,7 +172,13 @@ static bool layer_shell_ready(struct shale_server *server) {
  * quickshell that was already blurred (or not) before the reload should
  * pick up a changed rule immediately, not just on its next commit. */
 void shale_layer_effects_reapply_all(struct shale_server *server) {
-	(void)server;
+	if (!layer_shell_ready(server)) {
+		return;
+	}
+	struct shale_layer_surface *surface;
+	wl_list_for_each(surface, &server->layer_surfaces, link) {
+		shale_fx_blur_layer_update(surface);
+	}
 }
 
 void shale_layer_forget_toplevel(struct shale_server *server,
@@ -291,6 +297,15 @@ static void layer_surface_commit(struct wl_listener *listener, void *data) {
 		    layer_scene_parent(surface->server,
 				       surface->layer_surface->current.layer));
 	}
+	shale_fx_blur_layer_update(surface);
+	if (surface->layer_surface->current.layer ==
+		ZWLR_LAYER_SHELL_V1_LAYER_BACKGROUND ||
+	    surface->layer_surface->current.layer ==
+		ZWLR_LAYER_SHELL_V1_LAYER_BOTTOM) {
+		struct shale_output *output = output_for_layer_surface(
+		    surface->server, surface->layer_surface);
+		shale_fx_blur_output_dirty(output);
+	}
 	if (!surface->layer_surface->initial_commit &&
 	    !layer_arrangement_changed(surface)) {
 		return;
@@ -306,6 +321,7 @@ static void layer_surface_map(struct wl_listener *listener, void *data) {
 	    wl_container_of(listener, surface, map);
 	(void)data;
 	shale_layer_configure_all(surface->server);
+	shale_fx_blur_layer_update(surface);
 	struct shale_output *output =
 	    output_for_layer_surface(surface->server, surface->layer_surface);
 	if (output != NULL) {
@@ -372,6 +388,15 @@ static void layer_surface_unmap(struct wl_listener *listener, void *data) {
 	    wl_container_of(listener, surface, unmap);
 	(void)data;
 	layer_surface_start_close_snapshot(surface);
+	shale_fx_blur_layer_update(surface);
+	struct shale_output *output =
+	    output_for_layer_surface(surface->server, surface->layer_surface);
+	if (surface->layer_surface->current.layer ==
+		ZWLR_LAYER_SHELL_V1_LAYER_BACKGROUND ||
+	    surface->layer_surface->current.layer ==
+		ZWLR_LAYER_SHELL_V1_LAYER_BOTTOM) {
+		shale_fx_blur_output_dirty(output);
+	}
 	restore_layer_focus(surface);
 	shale_layer_configure_all(surface->server);
 }

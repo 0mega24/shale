@@ -138,6 +138,31 @@ static void test_fx_scene_layer_order(void) {
 	wlr_scene_node_destroy(&server.scene->tree.node);
 }
 
+static void test_fx_blur_precedes_window_content(void) {
+	struct shale_server server = {0};
+	server.scene = wlr_scene_create();
+	CHECK(server.scene != NULL);
+	CHECK(shale_fx_scene_init(&server));
+
+	struct shale_toplevel toplevel = {.server = &server};
+	toplevel.scene_tree = wlr_scene_tree_create(
+	    shale_fx_layer(&server, SHALE_FX_TILED_NORMAL));
+	CHECK(toplevel.scene_tree != NULL);
+	CHECK(shale_fx_blur_toplevel_create(&toplevel));
+	toplevel.content_tree = wlr_scene_tree_create(toplevel.scene_tree);
+	CHECK(toplevel.content_tree != NULL);
+
+	struct wlr_scene_node *first = wl_container_of(
+	    toplevel.scene_tree->children.next, first, link);
+	struct wlr_scene_node *second = wl_container_of(first->link.next, second,
+							 link);
+	CHECK(first == &toplevel.blur->node);
+	CHECK(second == &toplevel.content_tree->node);
+	CHECK(second->link.next == &toplevel.scene_tree->children);
+
+	wlr_scene_node_destroy(&server.scene->tree.node);
+}
+
 static void test_automatic_insertion_policy(void) {
 	struct shale_server server;
 	setup_server(&server, 200, 100);
@@ -823,6 +848,7 @@ static void test_move_toplevel_clears_presel_receptacle(void) {
 
 int main(void) {
 	test_fx_scene_layer_order();
+	test_fx_blur_precedes_window_content();
 	test_leaf_order();
 	test_rotate_and_flip();
 	test_equalize_and_balance();

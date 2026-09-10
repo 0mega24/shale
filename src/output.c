@@ -86,6 +86,7 @@ void shale_output_update_monitor_rect(struct shale_server *server,
 	}
 	wlr_output_layout_get_box(server->output_layout, output->wlr_output,
 				  &output->monitor->rectangle);
+	shale_fx_blur_output_update(output);
 	output->monitor->usable_rectangle = output->monitor->rectangle;
 	shale_layer_configure_all(server);
 	shale_tree_relayout_monitor(server, output->monitor);
@@ -217,6 +218,7 @@ static void output_destroy(struct wl_listener *listener, void *data) {
 	struct shale_output *output =
 	    wl_container_of(listener, output, destroy);
 	(void)data;
+	shale_fx_blur_output_destroy(output);
 
 	if (output->monitor != NULL && output->monitor->output == output) {
 		uint32_t monitor_id = output->monitor->id;
@@ -285,6 +287,7 @@ static void server_new_output(struct wl_listener *listener, void *data) {
 	wlr_output_layout_get_box(server->output_layout, wlr_output, &rect);
 	shale_monitor_bind_output(server, output, wlr_output->name, rect);
 	shale_monitor_profile_apply(server, output->monitor);
+	shale_fx_blur_output_create(output);
 
 	if (output->monitor != NULL) {
 		char identity[128];

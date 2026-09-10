@@ -4,6 +4,7 @@ shale_lib_sources = files(
   'animation.c',
   'animation_profile.c',
   'easymotion.c',
+  'fx.c',
   'output.c',
   'output_management.c',
   'surface.c',

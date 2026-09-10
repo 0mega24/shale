@@ -77,6 +77,8 @@ static void xwayland_surface_dissociate(struct wl_listener *listener,
 		shale_corner_update(toplevel);
 		wlr_scene_node_destroy(&toplevel->scene_tree->node);
 		toplevel->scene_tree = NULL;
+		toplevel->content_tree = NULL;
+		toplevel->blur = NULL;
 		for (int i = 0; i < 4; i++) {
 			toplevel->border[i] = NULL;
 			toplevel->border_corner[i] = NULL;
@@ -96,13 +98,26 @@ static void xwayland_surface_associate(struct wl_listener *listener,
 	    toplevel->xwayland_surface->surface == NULL) {
 		return;
 	}
-	toplevel->scene_tree = wlr_scene_subsurface_tree_create(
-	    shale_fx_layer(toplevel->server, SHALE_FX_TILED_NORMAL),
-	    toplevel->xwayland_surface->surface);
+	toplevel->scene_tree = wlr_scene_tree_create(
+	    shale_fx_layer(toplevel->server, SHALE_FX_TILED_NORMAL));
 	if (toplevel->scene_tree == NULL) {
 		return;
 	}
+	if (!shale_fx_blur_toplevel_create(toplevel)) {
+		wlr_scene_node_destroy(&toplevel->scene_tree->node);
+		toplevel->scene_tree = NULL;
+		return;
+	}
+	toplevel->content_tree = wlr_scene_subsurface_tree_create(
+	    toplevel->scene_tree, toplevel->xwayland_surface->surface);
+	if (toplevel->content_tree == NULL) {
+		wlr_scene_node_destroy(&toplevel->scene_tree->node);
+		toplevel->scene_tree = NULL;
+		toplevel->blur = NULL;
+		return;
+	}
 	toplevel->scene_tree->node.data = toplevel;
+	toplevel->content_tree->node.data = toplevel;
 	wlr_scene_node_set_enabled(&toplevel->scene_tree->node, false);
 
 	toplevel->map.notify = xwayland_surface_map;
@@ -182,6 +197,8 @@ static void xwayland_surface_destroy(struct wl_listener *listener, void *data) {
 		shale_corner_update(toplevel);
 		wlr_scene_node_destroy(&toplevel->scene_tree->node);
 		toplevel->scene_tree = NULL;
+		toplevel->content_tree = NULL;
+		toplevel->blur = NULL;
 		for (int i = 0; i < 4; i++) {
 			toplevel->border[i] = NULL;
 			toplevel->border_corner[i] = NULL;
