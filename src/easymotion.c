@@ -544,8 +544,13 @@ void shale_easymotion_ensure_on_top(struct shale_server *server) {
 
 bool shale_easymotion_begin(struct shale_server *server, const char *action,
 			    char *err, size_t errlen) {
+	shale_bindings_stop_repeat(server);
 	if (server->scene == NULL) {
 		snprintf(err, errlen, "scene is not initialized");
+		return false;
+	}
+	if (server->overview.active) {
+		snprintf(err, errlen, "overview is active");
 		return false;
 	}
 	easymotion_clear(server);

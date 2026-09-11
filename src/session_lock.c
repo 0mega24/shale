@@ -157,6 +157,7 @@ static void new_session_lock(struct wl_listener *listener, void *data) {
 		wlr_session_lock_v1_destroy(lock);
 		return;
 	}
+	shale_overview_abort(server);
 	server->session_lock = lock;
 	server->session_lock_new_surface.notify = session_lock_new_surface;
 	wl_signal_add(&lock->events.new_surface,

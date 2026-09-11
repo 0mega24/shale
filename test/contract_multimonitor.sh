@@ -357,6 +357,27 @@ case "$out" in
 	*) fail "query -T on original monitor expected $nid after node -m prev, got '$out'" ;;
 esac
 
+"$SHALEC_BIN" monitor "$second_identity" --pos 222,111 \
+	|| fail "targeted monitor position failed"
+out=$("$SHALEC_BIN" query -m "$second_identity" -M --json)
+case "$out" in
+	*'"rectangle":{"x":222,"y":111'*) ;;
+	*) fail "targeted output configuration hit the wrong monitor: '$out'" ;;
+esac
+
+"$SHALEC_BIN" monitor "$second_identity" --enabled false \
+	|| fail "disabling non-final output by identity failed"
+out=$("$SHALEC_BIN" query -M)
+[ "$(printf '%s\n' "$out" | grep -c .)" -eq 1 ] \
+	|| fail "expected one live monitor after disable, got '$out'"
+"$SHALEC_BIN" monitor "$second_identity" --enabled true --transform 180 \
+	|| fail "re-enabling disabled output by identity failed"
+out=$("$SHALEC_BIN" query -m "$second_identity" -M --json)
+case "$out" in
+	*'"transform":"180"'*'"enabled":true'*) ;;
+	*) fail "re-enabled output did not report configured state: '$out'" ;;
+esac
+
 "$SHALEC_BIN" wm -q || fail "wm -q failed"
 
 if [ "$FAILURES" -gt 0 ]; then

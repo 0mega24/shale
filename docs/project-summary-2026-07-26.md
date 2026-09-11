@@ -57,7 +57,7 @@ config-language layer and shippable packaging still ahead.
   wlroots `wl_output` lifecycle issue (not fixable from shale) and a
   transient/dialog auto-float gap (fixed, contract-tested).
 - Two other feature drafts exist as planning-only:
-  `prd-overview-mission-control.md` (compositor-native "mission control"
+  `docs/prd-overview-mission-control.md` (compositor-native "mission control"
   overview mode) and `prd-native-zoom.md` (native cursor magnifier) -
   neither implemented, neither promoted into `SCOPE.md` yet.
 - Easymotion (a compositor-native window-jump-to-label feature) landed

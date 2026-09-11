@@ -113,7 +113,7 @@ EDID-derived identity selector — see §11.
 ```
 request      ::= subject SP verb-or-flags
 subject      ::= "node" | "desktop" | "workspace" | "monitor" | "query"
-              | "config" | "rule" | "wm" | "easymotion" | "scratchpad"
+              | "config" | "rule" | "wm" | "easymotion" | "overview" | "scratchpad"
               | "subscribe"
 flag         ::= "-" letter | "--" word
 selector     ::= see §4
@@ -204,6 +204,17 @@ consume them in tree order before normal insertion splits another window.
 | `--mode` | `WxH@RATEHz` | set output mode (shale extension) |
 | `--scale` | `FACTOR` | set output scale (shale extension) |
 | `--pos` | `X,Y` | set output position in the layout (shale extension) |
+| `--transform` | `VALUE` | set `normal`/`0`, `90`, `180`, `270`, `flipped`, `flipped-90`, `flipped-180`, or `flipped-270` |
+| `--enabled` | `true\|false` | enable or disable the physical output |
+
+Mode, scale, transform, enabled state, and position flags in one command are
+validated and committed together. Scale remains restricted to whole numbers
+greater than or equal to 1 for `0.1.0`. Disabling the last enabled output is
+rejected. A disabled physical output can be targeted for re-enabling by its
+connector or `<MAKE>:<MODEL>:<SERIAL>` identity; relative selectors name only
+enabled logical monitors. `--enabled false` must be issued alone; it cannot be
+combined with other output settings or logical monitor operations such as
+desktop mutation, focus, rename, or swap.
 
 ### `group` — hybrid workspace groups & dynamic monitor policy
 
@@ -254,6 +265,8 @@ Options (space-separated `key=value` after the pattern): `desktop=<SEL>`,
 `layer=<below\|normal\|above>`, `follow=<on\|off>`, `sticky=<on\|off>`,
 `hidden=<on\|off>`, `border=<on\|off>`, `center=<on\|off>`, plus shale
 effect extensions `opacity=<0.0-1.0>`, `corner=<0\|PX>`, `blur=<on\|off>`,
+`blur_xray=<on\|off>`, `blur_ignore_transparent=<on\|off>`,
+`dim_inactive=<0.0-1.0>`,
 `animation=<default\|appear\|slide-right\|slide-up\|skippy\|none>`,
 `animation_curve=<linear\|ease-out\|cubic-bezier(x1,y1,x2,y2)>`.
 Effect options apply at map time and live on rule add/remove for
@@ -301,18 +314,28 @@ Shale-extension namespaces:
 | Namespace | Keys |
 |---|---|
 | `opacity.*` | `enabled`, `default` |
-| `blur.*` | `enabled`, `strength`, `exclude` |
-| `corner.*` | `radius`, `mask_color` |
+| `blur.*` | `enabled`, `strength`, `exclude`, `xray`, `ignore_transparent`, `passes`, `radius`, `noise`, `brightness`, `contrast`, `saturation` |
+| `shadow.*` | `enabled`, `blur_sigma`, `offset_x`, `offset_y`, `color` |
+| `dim_inactive.*` | `default`, `unfocused_color`, `urgent_color` |
+| `corner.*` | `radius`, `sdf.enabled`, `mask_color` |
 | `floating.*` | `width_ratio`, `height_ratio` |
 | `animation.*` | `window_open`, `window_close`, `move`, `resize`, `workspace` (legacy flat durations; extend a profile's duration when it's otherwise 0, never introduce a track the profile omits), `profile` (`default\|appear\|slide-right\|slide-up\|skippy\|none`, default `default`), `curve` (global curve override, same syntax as the `animation_curve=` rule option, default unset), `layer.<namespace-glob>` (per-namespace profile override for layer-shell surfaces, e.g. `animation.layer.waybar appear` — see §12) |
 | `bindings.*` | `chain_timeout_ms`, `repeat_delay_ms`, `repeat_interval_ms` |
+| `scratchpad.*`, `scratch.*` | `spawn_command`, `default`, `profile_<NAME>`; `width_ratio`, `height_ratio` |
 | `easymotion.*` | `keys`, `font`, `font_file`, `font_size`, `padding_x`, `padding_y`, `min_width`, `min_height`, `corner_radius`, `border_width`, `background_color`, `border_color`, `text_color` |
+| `overview.*` | `mode`, `filter`, `layout`, `action`, `animation`, `blur`, `focus_follows_mouse`, `switch_release_key`, `outer_gap`, `inner_gap`, `section_gap`, `section_label_height`, `min_preview_short_edge`, `max_preview_scale`, `dim_color`, `selection_color`, `selection_width` |
 | `layout.*` | `min_window_width`, `min_window_height`, `min_window_width_ratio`, `min_window_height_ratio` |
+| `navigation.*` | `cross_monitor` |
+| `bsp.*` | `overflow_policy` (only `float` is implemented) |
 | `session.*` | `vt_switching` |
 | `xwayland.*` | `enabled` |
+| `idle.*` | `dim_color` |
 
 `opacity.*`/`blur.*`/`corner.*` set the defaults consumed by scenefx
 setters (§10); they are not shale's own render passes.
+The complete key-by-key defaults, types, effective ranges, scoping behavior,
+Lua API, and dynamic-key families are catalogued in
+`docs/configuration-and-features.md`.
 
 ### Staged and modal bindings
 
@@ -334,7 +357,9 @@ bind("super+w:l", "shalec node -f east")
 Before the second chord is entered, a one-shot chain expires after
 `bindings.chain_timeout_ms` (1000 ms by default). Locked tables do not expire;
 press Escape to leave them. Prefix a chord with `@` to match key release or
-`~` to replay the event to the focused client.
+`~` to replay the event to the focused client. Bindings fire once by default;
+set `bindings.repeat_delay_ms` to a positive value to opt into compositor-side
+repeat globally.
 
 ### `wm` — compositor-level control
 
@@ -443,6 +468,43 @@ name is used in place of `easymotion.font`. An invalid or unreadable path
 logs an error and falls back to `easymotion.font`/`"Sans Bold"` rather
 than failing the command.
 
+### `overview` — focused-monitor Exposé
+
+```
+shalec overview [toggle|open|close]
+    [--mode expose|switch]
+    [--filter all-desktops|current-desktop|current-app]
+    [--layout natural|grid] [--reverse]
+    [--action "node -f {}"]
+```
+
+With no verb, `toggle` is implied. Exposé mode creates a compositor-owned,
+sectioned mosaic of retained window previews on the focused monitor. Natural
+layout preserves source-window spatial relationships and falls back to the
+deterministic common-scale packed grid when overlap removal cannot fit. Switch
+mode is a separate centered filmstrip; repeated invocations cycle and releasing
+`overview.switch_release_key` commits. Opening and closing interpolate retained
+multi-buffer cards between source and target boxes using
+`overview.animation` (default `skippy`) without resizing clients. Source commits
+are coalesced to one retained-preview refresh per output frame.
+
+Arrow keys or `h/j/k/l` move the selection, `Tab` advances, `Enter`, `Space`,
+or left click focuses the selected window, middle click requests a graceful
+close, and `Escape` cancels without changing focus. Opening, closing, and
+transition interruption are idempotent.
+
+`overview.mode` is `expose` (default) or `switch`; `overview.layout` is
+`natural` (default) or `grid`. `overview.filter` is `all-desktops` (default), `current-desktop`, or
+`current-app`. `overview.action` defaults to `node -f {}` and uses the same
+internal IPC substitution convention as EasyMotion. Geometry and appearance
+are controlled by `overview.outer_gap`, `overview.inner_gap`,
+`overview.section_gap`, `overview.section_label_height`,
+`overview.min_preview_short_edge`, `overview.max_preview_scale`,
+`overview.dim_color`, `overview.selection_color`, and
+`overview.selection_width`. `overview.blur` optionally enables the SceneFX
+backdrop blur and `overview.focus_follows_mouse` controls hover selection. The
+built-in default binding is `Super+Tab`.
+
 ### `subscribe` — event stream
 
 ```
@@ -524,10 +586,13 @@ instrumentation of a pipeline shale no longer owns. If per-effect
 introspection deeper than this is needed later, it's a scenefx feature
 request (see `SCOPE.md`), not a reason to reintroduce shale-side counters.
 
-### `query -M --json` monitor object (excerpt, v2 adds `identity`)
+### `query -M --json` monitor object
 
 Plain `query -M` (no `--json`) stays terse: monitor names, one per line,
 bspwm-compatible. `--json` returns a JSON array of these objects instead.
+Live monitor objects include their current transform, scale, and enabled state;
+disabled physical outputs are absent until re-enabled because they have no
+live logical monitor.
 
 ```json
 {
@@ -537,6 +602,9 @@ bspwm-compatible. `--json` returns a JSON array of these objects instead.
   "name": "desk-left",
   "connector": "DP-1",
   "identity": {"make": "DEL", "model": "U2720Q", "serial": "ABC123"},
+  "transform": "normal",
+  "scale": 1.0000,
+  "enabled": true,
   "rectangle": {"x": 0, "y": 0, "width": 3840, "height": 2160}
 }
 ```
@@ -762,6 +830,27 @@ Wallpaper rendering itself stays out of shale's scope (`SCOPE.md`'s
 "Never" list — no compositor-side asset rendering); what shale owns is
 making sure the *name* an external tool targets is stable across replugs,
 which is the actual reusability problem.
+
+The persistent Lua form supports the complete output surface:
+
+```lua
+monitor("DEL:U2720Q:ABC123", {
+    pos = {0, 0},
+    mode = "2560x1440@144",
+    scale = 1,
+    transform = "90",
+    enabled = true,
+    desktop = {"1", "2", "3", "4"},
+    name = "desk-left",
+})
+```
+
+`scale` is an integer number, `transform` uses the values documented for the
+IPC flag, and `enabled` is a Lua boolean. Invalid values reject the whole Lua
+evaluation. A backend-rejected live output state fails reload and retains the
+previous profile store. Output fields omitted by a later reload are not reset;
+set the desired replacement explicitly. A live IPC or output-management change
+overrides a persistent profile until the next reload or reconnect.
 
 **What "resets to default" on a genuinely new monitor.** An identity never
 seen before gets shale's existing bootstrap behavior: default desktop

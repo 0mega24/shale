@@ -6,6 +6,14 @@
 
 #include "shale.h"
 
+static void xwayland_surface_commit(struct wl_listener *listener, void *data) {
+	(void)data;
+	struct shale_toplevel *toplevel =
+	    wl_container_of(listener, toplevel, commit);
+	if (toplevel->node != NULL)
+		shale_overview_mark_dirty(toplevel->server, toplevel->node->id);
+}
+
 static void xwayland_surface_unmap(struct wl_listener *listener, void *data) {
 	struct shale_toplevel *toplevel =
 	    wl_container_of(listener, toplevel, unmap);
@@ -38,6 +46,7 @@ static void xwayland_surface_unmap(struct wl_listener *listener, void *data) {
 	} else {
 		shale_tree_remove_toplevel(toplevel->server, toplevel);
 	}
+	shale_overview_request_rebuild(toplevel->server);
 	shale_corner_update(toplevel);
 }
 
@@ -75,6 +84,7 @@ static void xwayland_surface_dissociate(struct wl_listener *listener,
 	    toplevel->xwayland_surface->surface != NULL) {
 		wl_list_remove(&toplevel->map.link);
 		wl_list_remove(&toplevel->unmap.link);
+		wl_list_remove(&toplevel->commit.link);
 	}
 	if (toplevel->scene_tree != NULL) {
 		shale_corner_update(toplevel);
@@ -130,6 +140,9 @@ static void xwayland_surface_associate(struct wl_listener *listener,
 	toplevel->map.notify = xwayland_surface_map;
 	wl_signal_add(&toplevel->xwayland_surface->surface->events.map,
 		      &toplevel->map);
+	toplevel->commit.notify = xwayland_surface_commit;
+	wl_signal_add(&toplevel->xwayland_surface->surface->events.commit,
+		      &toplevel->commit);
 }
 
 static void xwayland_surface_request_configure(struct wl_listener *listener,
@@ -198,6 +211,7 @@ static void xwayland_surface_destroy(struct wl_listener *listener, void *data) {
 
 	if (toplevel->scene_tree != NULL) {
 		xwayland_surface_unmap(&toplevel->unmap, NULL);
+		wl_list_remove(&toplevel->commit.link);
 		shale_corner_update(toplevel);
 		wlr_scene_node_destroy(&toplevel->scene_tree->node);
 		toplevel->scene_tree = NULL;

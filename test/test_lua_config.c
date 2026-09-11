@@ -55,6 +55,7 @@ static void remove_init_lua(void) {
 static void setup_server(struct shale_server *server) {
 	memset(server, 0, sizeof(*server));
 	wl_list_init(&server->children);
+	wl_list_init(&server->outputs);
 	wl_list_init(&server->floating.entries);
 	wl_list_init(&server->ipc.connections);
 	server->wl_display = wl_display_create();
@@ -343,6 +344,35 @@ static void test_role_invalid_policy_rejects_whole_reload(void) {
 	teardown_server(&server);
 }
 
+static void test_monitor_output_fields_validate_atomically(void) {
+	struct shale_server server;
+	setup_server(&server);
+
+	write_init_lua(
+	    "bind(\"super+m\", \"true\")\n"
+	    "monitor(\"DEL:U2720Q:ABC123\", {scale=2, "
+	    "transform=\"flipped-90\", enabled=false})\n");
+	CHECK(shale_lua_reload(&server));
+
+	write_init_lua(
+	    "bind(\"super+n\", \"true\")\n"
+	    "monitor(\"DEL:U2720Q:ABC123\", {scale=1.5})\n");
+	CHECK(!shale_lua_reload(&server));
+	char *list = shale_bindings_list(&server);
+	CHECK(list != NULL && strstr(list, "super+m") != NULL);
+	CHECK(list != NULL && strstr(list, "super+n") == NULL);
+	free(list);
+
+	write_init_lua(
+	    "monitor(\"DEL:U2720Q:ABC123\", {transform=\"45\"})\n");
+	CHECK(!shale_lua_reload(&server));
+	write_init_lua(
+	    "monitor(\"DEL:U2720Q:ABC123\", {enabled=\"false\"})\n");
+	CHECK(!shale_lua_reload(&server));
+
+	teardown_server(&server);
+}
+
 int main(void) {
 	make_tmpdir();
 
@@ -356,6 +386,7 @@ int main(void) {
 	test_role_group_staged_and_applied();
 	test_role_syntax_error_rejects_atomically();
 	test_role_invalid_policy_rejects_whole_reload();
+	test_monitor_output_fields_validate_atomically();
 
 	if (failures > 0) {
 		fprintf(stderr, "%d failure(s)\n", failures);

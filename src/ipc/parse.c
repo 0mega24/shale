@@ -1,3 +1,4 @@
+#include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -728,9 +729,11 @@ static bool parse_monitor(int argc, char **argv,
 				return false;
 			}
 			act->kind = MACT_SCALE;
-			act->scale = atof(argv[i]);
-			if (act->scale < 1.0 ||
-			    act->scale != (double)(long)act->scale) {
+			char *end = NULL;
+			act->scale = strtod(argv[i], &end);
+			if (!isfinite(act->scale) || act->scale < 1.0 ||
+			    act->scale != (double)(long)act->scale || end == argv[i] ||
+			    *end != '\0') {
 				snprintf(
 				    err, errlen,
 				    "--scale requires a whole number >= 1 "
@@ -755,6 +758,33 @@ static bool parse_monitor(int argc, char **argv,
 			act->kind = MACT_POS;
 			act->x = x;
 			act->y = y;
+			i++;
+		} else if (strcmp(a, "--transform") == 0) {
+			i++;
+			if (i >= argc) {
+				snprintf(err, errlen,
+					 "--transform requires a value");
+				return false;
+			}
+			enum wl_output_transform transform;
+			if (!shale_output_transform_parse(argv[i], &transform)) {
+				snprintf(err, errlen, "invalid transform '%s'",
+					 argv[i]);
+				return false;
+			}
+			act->kind = MACT_TRANSFORM;
+			act->transform = transform;
+			i++;
+		} else if (strcmp(a, "--enabled") == 0) {
+			i++;
+			if (i >= argc || (strcmp(argv[i], "true") != 0 &&
+					  strcmp(argv[i], "false") != 0)) {
+				snprintf(err, errlen,
+					 "--enabled requires true or false");
+				return false;
+			}
+			act->kind = MACT_ENABLED;
+			act->enabled = strcmp(argv[i], "true") == 0;
 			i++;
 		} else {
 			snprintf(err, errlen, "unknown monitor flag '%s'", a);
@@ -1234,6 +1264,54 @@ static bool parse_easymotion(int argc, char **argv,
 	return true;
 }
 
+static bool parse_overview(int argc, char **argv,
+			   struct ipc_overview_command *out, char *err,
+			   size_t errlen) {
+	memset(out, 0, sizeof(*out));
+	int i = 0;
+	if (argc == 0 || argv[0][0] == '-') {
+		out->verb = OVERVIEW_TOGGLE;
+	} else if (strcmp(argv[0], "toggle") == 0) {
+		out->verb = OVERVIEW_TOGGLE;
+		i++;
+	} else if (strcmp(argv[0], "open") == 0) {
+		out->verb = OVERVIEW_OPEN;
+		i++;
+	} else if (strcmp(argv[0], "close") == 0) {
+		out->verb = OVERVIEW_CLOSE;
+		i++;
+	} else {
+		snprintf(err, errlen, "unknown overview verb '%s'", argv[0]);
+		return false;
+	}
+	while (i < argc) {
+		const char *flag = argv[i++];
+		char *dest = NULL;
+		size_t destlen = 0;
+		if (strcmp(flag, "--mode") == 0) {
+			dest = out->mode; destlen = sizeof(out->mode);
+		} else if (strcmp(flag, "--filter") == 0) {
+			dest = out->filter; destlen = sizeof(out->filter);
+		} else if (strcmp(flag, "--layout") == 0) {
+			dest = out->layout; destlen = sizeof(out->layout);
+		} else if (strcmp(flag, "--action") == 0) {
+			dest = out->action; destlen = sizeof(out->action);
+		} else if (strcmp(flag, "--reverse") == 0) {
+			out->reverse = true;
+			continue;
+		} else {
+			snprintf(err, errlen, "unknown overview flag '%s'", flag);
+			return false;
+		}
+		if (i >= argc) {
+			snprintf(err, errlen, "%s requires a value", flag);
+			return false;
+		}
+		snprintf(dest, destlen, "%s", argv[i++]);
+	}
+	return true;
+}
+
 static bool parse_scratchpad(int argc, char **argv,
 			     struct ipc_scratchpad_command *out, char *err,
 			     size_t errlen) {
@@ -1370,6 +1448,11 @@ bool ipc_parse(int argc, char **argv, struct ipc_command *out, char *errbuf,
 		out->subject = SUBJ_EASYMOTION;
 		return parse_easymotion(rargc, rargv, &out->u.easymotion,
 					errbuf, errbuf_len);
+	}
+	if (strcmp(subj, "overview") == 0) {
+		out->subject = SUBJ_OVERVIEW;
+		return parse_overview(rargc, rargv, &out->u.overview, errbuf,
+				      errbuf_len);
 	}
 	if (strcmp(subj, "scratchpad") == 0) {
 		out->subject = SUBJ_SCRATCHPAD;

@@ -58,34 +58,11 @@ static void apply_layout_head(struct shale_server *server,
 		return;
 	}
 
-	if (!head->state.enabled) {
-		if (output->monitor != NULL) {
-			shale_monitor_unbind_output(server, output->monitor);
-			output->monitor = NULL;
-		}
-		wlr_output_layout_remove(server->output_layout,
-					 output->wlr_output);
-		return;
-	}
-
-	if (wlr_output_layout_add(server->output_layout, output->wlr_output,
-				  head->state.x, head->state.y) == NULL) {
-		shale_log_error("failed to place output %s in output layout",
-				output->wlr_output->name);
-		return;
-	}
-
-	struct wlr_box rect;
-	wlr_output_layout_get_box(server->output_layout, output->wlr_output,
-				  &rect);
-	if (output->monitor == NULL) {
-		shale_monitor_bind_output(server, output,
-					  output->wlr_output->name, rect);
-	} else {
-		output->monitor->rectangle = rect;
-	}
-	if (output->monitor != NULL) {
-		shale_tree_relayout_monitor(server, output->monitor);
+	bool was_unbound = output->monitor == NULL;
+	shale_output_sync_configuration(server, output, head->state.enabled,
+					true, head->state.x, head->state.y);
+	if (was_unbound && output->monitor != NULL) {
+		shale_monitor_profile_apply_logical(server, output);
 	}
 }
 
@@ -93,6 +70,26 @@ static bool commit_configuration(struct shale_server *server,
 				 struct wlr_output_configuration_v1 *config,
 				 bool test_only) {
 	if (server->backend == NULL) {
+		return false;
+	}
+	int enabled_count = 0;
+	struct shale_output *projected_output;
+	wl_list_for_each(projected_output, &server->outputs, link) {
+		bool enabled = projected_output->wlr_output->enabled;
+		struct wlr_output_configuration_head_v1 *projected_head;
+		wl_list_for_each(projected_head, &config->heads, link) {
+			if (projected_head->state.output ==
+			    projected_output->wlr_output) {
+				enabled = projected_head->state.enabled;
+				break;
+			}
+		}
+		if (enabled) {
+			enabled_count++;
+		}
+	}
+	if (enabled_count == 0) {
+		shale_log_warn("output-management rejected configuration with no enabled outputs");
 		return false;
 	}
 	size_t states_len = 0;
@@ -113,9 +110,16 @@ static bool commit_configuration(struct shale_server *server,
 		return ok;
 	}
 
-	struct wlr_output_configuration_head_v1 *head;
-	wl_list_for_each(head, &config->heads, link) {
-		apply_layout_head(server, head);
+	/* Make newly-enabled outputs available as workspace migration targets
+	 * before applying disables from the same client transaction. */
+	for (int enabled_pass = 1; enabled_pass >= 0; enabled_pass--) {
+		struct wlr_output_configuration_head_v1 *head;
+		wl_list_for_each(head, &config->heads, link) {
+			if (head->state.enabled != (enabled_pass != 0)) {
+				continue;
+			}
+			apply_layout_head(server, head);
+		}
 	}
 	return true;
 }

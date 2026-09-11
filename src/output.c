@@ -1,4 +1,5 @@
 #include <stdlib.h>
+#include <string.h>
 #include <time.h>
 #include <wlr/backend.h>
 #include <wlr/backend/session.h>
@@ -10,6 +11,7 @@
 #include <scenefx/types/wlr_scene.h>
 
 #include "shale.h"
+#include "ipc.h"
 
 bool shale_fx_scene_init(struct shale_server *server) {
 	if (server == NULL || server->scene == NULL) {
@@ -59,6 +61,11 @@ static void build_monitor_identity(struct wlr_output *wlr_output, char *out,
 	snprintf(out, outlen, "%s:%s:%s", make, model, serial);
 }
 
+void shale_output_identity_string(struct shale_output *output, char *out,
+				  size_t outlen) {
+	build_monitor_identity(output->wlr_output, out, outlen);
+}
+
 static void emit_monitor_hotplug(struct shale_server *server,
 				 enum shale_event_type type,
 				 uint32_t monitor_id,
@@ -77,6 +84,75 @@ static void emit_cached_monitor_disconnect(struct shale_server *server,
 	e.monitor_id = monitor->id;
 	shale_monitor_identity_string(monitor, e.str_val, sizeof(e.str_val));
 	shale_ipc_emit(server, &e);
+}
+
+bool shale_output_transform_parse(const char *value,
+				  enum wl_output_transform *transform) {
+	static const struct {
+		const char *name;
+		enum wl_output_transform transform;
+	} values[] = {
+	    {"normal", WL_OUTPUT_TRANSFORM_NORMAL},
+	    {"0", WL_OUTPUT_TRANSFORM_NORMAL},
+	    {"90", WL_OUTPUT_TRANSFORM_90},
+	    {"180", WL_OUTPUT_TRANSFORM_180},
+	    {"270", WL_OUTPUT_TRANSFORM_270},
+	    {"flipped", WL_OUTPUT_TRANSFORM_FLIPPED},
+	    {"flipped-90", WL_OUTPUT_TRANSFORM_FLIPPED_90},
+	    {"flipped-180", WL_OUTPUT_TRANSFORM_FLIPPED_180},
+	    {"flipped-270", WL_OUTPUT_TRANSFORM_FLIPPED_270},
+	};
+	for (size_t i = 0; i < sizeof(values) / sizeof(values[0]); i++) {
+		if (strcmp(value, values[i].name) == 0) {
+			*transform = values[i].transform;
+			return true;
+		}
+	}
+	return false;
+}
+
+const char *shale_output_transform_name(enum wl_output_transform transform) {
+	switch (transform) {
+	case WL_OUTPUT_TRANSFORM_NORMAL: return "normal";
+	case WL_OUTPUT_TRANSFORM_90: return "90";
+	case WL_OUTPUT_TRANSFORM_180: return "180";
+	case WL_OUTPUT_TRANSFORM_270: return "270";
+	case WL_OUTPUT_TRANSFORM_FLIPPED: return "flipped";
+	case WL_OUTPUT_TRANSFORM_FLIPPED_90: return "flipped-90";
+	case WL_OUTPUT_TRANSFORM_FLIPPED_180: return "flipped-180";
+	case WL_OUTPUT_TRANSFORM_FLIPPED_270: return "flipped-270";
+	}
+	return "normal";
+}
+
+static bool output_matches_name(struct shale_output *output,
+				const char *name) {
+	if (output->monitor != NULL && strcmp(output->monitor->name, name) == 0) {
+		return true;
+	}
+	if (output->wlr_output->name != NULL &&
+	    strcmp(output->wlr_output->name, name) == 0) {
+		return true;
+	}
+	char identity[128];
+	build_monitor_identity(output->wlr_output, identity, sizeof(identity));
+	return strcmp(identity, name) == 0;
+}
+
+struct shale_output *shale_output_resolve(struct shale_server *server,
+					  const struct ipc_selector *sel) {
+	if (sel->ref == SEL_NAME) {
+		struct shale_output *output;
+		wl_list_for_each(output, &server->outputs, link) {
+			if (output_matches_name(output, sel->name)) {
+				return output;
+			}
+		}
+		return NULL;
+	}
+	struct shale_monitor *monitor =
+	    ipc_selector_resolve_monitor_ptr(server, sel);
+	return monitor != NULL ? monitor->output : NULL;
 }
 
 void shale_output_reconcile_session_resume(struct shale_server *server) {
@@ -151,6 +227,172 @@ void shale_output_update_monitor_rect(struct shale_server *server,
 	shale_output_management_update(server);
 }
 
+static void bind_enabled_output(struct shale_server *server,
+				struct shale_output *output, bool has_position,
+				int x, int y) {
+	struct wlr_output_layout_output *layout_output =
+	    wlr_output_layout_get(server->output_layout, output->wlr_output);
+	if (has_position) {
+		layout_output = wlr_output_layout_add(server->output_layout,
+						     output->wlr_output, x, y);
+	} else if (layout_output == NULL) {
+		layout_output = wlr_output_layout_add_auto(server->output_layout,
+							  output->wlr_output);
+	}
+	if (layout_output == NULL) {
+		return;
+	}
+	wlr_scene_output_layout_add_output(server->scene_layout, layout_output,
+					   output->scene_output);
+	struct wlr_box rect;
+	wlr_output_layout_get_box(server->output_layout, output->wlr_output,
+				  &rect);
+	if (output->monitor == NULL) {
+		shale_monitor_bind_output(server, output, output->wlr_output->name,
+					  rect);
+	}
+	if (output->monitor == NULL) {
+		return;
+	}
+	char identity[128];
+	shale_monitor_identity_string(output->monitor, identity,
+				      sizeof(identity));
+	struct shale_monitor_role *role =
+	    shale_monitor_role_find_by_identity(server, identity);
+	if (role != NULL) {
+		snprintf(output->monitor->role, sizeof(output->monitor->role), "%s",
+			 shale_monitor_role_get_name(role));
+		if (shale_monitor_role_is_collapsed(role) &&
+		    shale_monitor_role_get_policy(role) == ROLE_POLICY_COLLAPSE) {
+			shale_workspace_role_restore(server, role, output->monitor);
+		}
+	}
+	shale_output_update_monitor_rect(server, output);
+}
+
+void shale_output_sync_configuration(struct shale_server *server,
+				     struct shale_output *output, bool enabled,
+				     bool has_position, int x, int y) {
+	if (!enabled) {
+		if (output->monitor != NULL) {
+			struct shale_monitor *monitor = output->monitor;
+			shale_monitor_unbind_output(server, monitor);
+			output->monitor = NULL;
+		}
+		wlr_output_layout_remove(server->output_layout,
+					 output->wlr_output);
+		shale_output_management_update(server);
+		return;
+	}
+	bind_enabled_output(server, output, has_position, x, y);
+}
+
+bool shale_output_configure(struct shale_server *server,
+			    struct shale_output *output,
+			    const struct shale_output_config *config, char *err,
+			    size_t errlen) {
+	struct shale_output *outputs[] = {output};
+	return shale_output_configure_many(server, outputs, config, 1, err,
+					   errlen);
+}
+
+bool shale_output_configure_many(struct shale_server *server,
+				 struct shale_output **outputs,
+				 const struct shale_output_config *configs,
+				 size_t count, char *err, size_t errlen) {
+	if (count == 0) {
+		return true;
+	}
+	for (size_t i = 0; i < count; i++) {
+		if (outputs[i] == NULL) {
+			snprintf(err, errlen, "no such output");
+			return false;
+		}
+	}
+	int enabled_count = 0;
+	struct shale_output *candidate;
+	wl_list_for_each(candidate, &server->outputs, link) {
+		bool enabled = candidate->wlr_output->enabled;
+		for (size_t i = 0; i < count; i++) {
+			if (outputs[i] == candidate && configs[i].has_enabled) {
+				enabled = configs[i].enabled;
+				break;
+			}
+		}
+		if (enabled) {
+			enabled_count++;
+		}
+	}
+	if (enabled_count == 0) {
+		snprintf(err, errlen, "cannot disable the last enabled output");
+		return false;
+	}
+
+	struct wlr_backend_output_state *states =
+	    shale_xcalloc(count, sizeof(*states));
+	size_t state_count = 0;
+	for (size_t i = 0; i < count; i++) {
+		const struct shale_output_config *config = &configs[i];
+		bool has_hardware_state = config->has_enabled || config->has_mode ||
+					  config->has_scale ||
+					  config->has_transform;
+		if (!has_hardware_state) {
+			continue;
+		}
+		bool enabled = config->has_enabled
+				   ? config->enabled
+				   : outputs[i]->wlr_output->enabled;
+		struct wlr_backend_output_state *state = &states[state_count++];
+		state->output = outputs[i]->wlr_output;
+		wlr_output_state_init(&state->base);
+		if (config->has_enabled) {
+			wlr_output_state_set_enabled(&state->base, config->enabled);
+		}
+		if (enabled && config->has_mode) {
+			wlr_output_state_set_custom_mode(
+			    &state->base, config->width, config->height,
+			    config->refresh_mhz);
+		}
+		if (enabled && config->has_scale) {
+			wlr_output_state_set_scale(&state->base, config->scale);
+		}
+		if (enabled && config->has_transform) {
+			wlr_output_state_set_transform(&state->base,
+						       config->transform);
+		}
+	}
+	bool ok = true;
+	if (state_count > 0) {
+		ok = server->backend != NULL &&
+		     wlr_backend_test(server->backend, states, state_count) &&
+		     wlr_backend_commit(server->backend, states, state_count);
+	}
+	for (size_t i = 0; i < state_count; i++) {
+		wlr_output_state_finish(&states[i].base);
+	}
+	free(states);
+	if (!ok) {
+		snprintf(err, errlen, "backend rejected output configuration");
+		return false;
+	}
+	/* Bind newly-enabled destinations before disconnect-policy migration runs
+	 * for outputs disabled by the same transaction. */
+	for (int enabled_pass = 1; enabled_pass >= 0; enabled_pass--) {
+		for (size_t i = 0; i < count; i++) {
+			bool enabled = configs[i].has_enabled
+					   ? configs[i].enabled
+					   : outputs[i]->wlr_output->enabled;
+			if (enabled != (enabled_pass != 0)) {
+				continue;
+			}
+			shale_output_sync_configuration(
+			    server, outputs[i], enabled, configs[i].has_position,
+			    configs[i].x, configs[i].y);
+		}
+	}
+	return true;
+}
+
 static uint64_t timespec_to_ns(struct timespec *ts) {
 	return (uint64_t)ts->tv_sec * 1000000000ull + (uint64_t)ts->tv_nsec;
 }
@@ -212,6 +454,7 @@ static void output_frame(struct wl_listener *listener, void *data) {
 					 output->server->wl_display);
 	}
 	shale_easymotion_ensure_on_top(output->server);
+	shale_overview_ensure_on_top(output->server);
 	bool animation_active = shale_animation_tick(output->server);
 	shale_animation_defer_watchdog(output->server, animation_active);
 	struct timespec commit_start;
@@ -272,6 +515,7 @@ static void output_destroy(struct wl_listener *listener, void *data) {
 	struct shale_output *output =
 	    wl_container_of(listener, output, destroy);
 	(void)data;
+	shale_overview_abort(output->server);
 	shale_fx_blur_output_destroy(output);
 
 	if (output->monitor != NULL && output->monitor->output == output) {
@@ -352,10 +596,18 @@ static void server_new_output(struct wl_listener *listener, void *data) {
 	struct wlr_box rect;
 	wlr_output_layout_get_box(server->output_layout, wlr_output, &rect);
 	shale_monitor_bind_output(server, output, wlr_output->name, rect);
+	char profile_err[256];
 	if (output->monitor_resumed) {
-		shale_monitor_profile_apply_resume(server, output->monitor);
+		if (!shale_monitor_profile_apply_resume(
+			server, output->monitor, profile_err, sizeof(profile_err))) {
+			shale_log_error("monitor profile: %s", profile_err);
+		}
 	} else {
-		shale_monitor_profile_apply(server, output->monitor);
+		if (!shale_monitor_profile_apply(server, output->monitor,
+						 profile_err,
+						 sizeof(profile_err))) {
+			shale_log_error("monitor profile: %s", profile_err);
+		}
 	}
 	shale_fx_blur_output_create(output);
 

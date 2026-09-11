@@ -88,8 +88,10 @@ The no-config path is real but not release-complete:
   numbers 1 through 9; missing-desktop behavior needs explicit first-run
   verification or the default needs to create the intended ring.
 - Unknown or misspelled configuration keys are accepted silently.
-- Many compiled defaults exist but are not completely documented in one
-  discoverable configuration reference.
+- The compiled defaults now have a consolidated reference in
+  `docs/configuration-and-features.md`, guarded by
+  `scripts/check-user-surface-coverage.sh`; semantic type/range validation is
+  still handled loosely by individual consumers.
 - There is no package-level test that hides the developer's user config and
   proves that the installed/embedded defaults alone create a usable session.
 
@@ -112,10 +114,11 @@ Current state:
 
 - Position/alignment through absolute coordinates: IPC and Lua supported.
 - Output mode: IPC and Lua supported.
-- Output scale: IPC supported, but missing from persistent Lua monitor
-  profiles.
-- Rotation/transform: missing from Shale IPC and Lua monitor profiles.
-- Enable/disable: not exposed through Shale's own IPC or Lua monitor profile.
+- Output scale: IPC and persistent Lua monitor profiles supported (integer
+  scaling for `0.1.0`).
+- Rotation/transform: IPC and Lua support all eight Wayland output transforms.
+- Enable/disable: exposed through Shale IPC and Lua profiles, with the final
+  enabled output protected from disable.
 - `wlr-output-management` accepts client-supplied output state structurally,
   but kanshi/wlr-randr behavior has not been verified on a real session.
 
@@ -243,4 +246,3 @@ coordination because updating `origin/main` would require a force-push.
 8. Release and daily-drive `v0.1.0-alpha.1`.
 9. Complete the real-hardware validation matrix.
 10. Tag stable `v0.1.0`.
-

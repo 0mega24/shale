@@ -101,3 +101,19 @@ expect_fail "monitor --scale 1.5 (fractional per-output scaling not implemented,
 	"$SHALEC_BIN" monitor --scale 1.5
 "$SHALEC_BIN" monitor --scale 2 || fail "monitor --scale 2 failed"
 "$SHALEC_BIN" monitor --pos 0,0 || fail "monitor --pos 0,0 failed"
+out=$("$SHALEC_BIN" query -M --json)
+case "$out" in
+	*'"scale":2.0000'*'"enabled":true'*) ;;
+	*) fail "monitor JSON should expose scale/enabled state, got '$out'" ;;
+esac
+"$SHALEC_BIN" monitor --transform 90 || fail "monitor --transform 90 failed"
+out=$("$SHALEC_BIN" query -M --json)
+case "$out" in
+	*'"transform":"90"'*) ;;
+	*) fail "monitor JSON should expose transform 90, got '$out'" ;;
+esac
+"$SHALEC_BIN" monitor --transform normal --scale 1 \
+	|| fail "monitor transform/scale restore failed"
+EXPECT_FAIL_CONTAINS="last enabled output"
+expect_fail "monitor must reject disabling the final output" \
+	"$SHALEC_BIN" monitor --enabled false

@@ -713,6 +713,9 @@ static void process_cursor_motion(struct shale_server *server, uint32_t time) {
 						     server->seat);
 	}
 	shale_idle_notify_activity(server);
+	if (shale_overview_handle_motion(server)) {
+		return;
+	}
 	if (server->cursor_mode == SHALE_CURSOR_MOVE) {
 		process_cursor_move(server, time);
 		return;
@@ -838,6 +841,11 @@ static void server_cursor_button(struct wl_listener *listener, void *data) {
 						     server->seat);
 	}
 	shale_idle_notify_activity(server);
+	if (shale_overview_handle_button(
+		server, event->button,
+		event->state == WL_POINTER_BUTTON_STATE_PRESSED)) {
+		return;
+	}
 
 	if (event->state == WL_POINTER_BUTTON_STATE_RELEASED) {
 		wlr_seat_pointer_notify_button(server->seat, event->time_msec,

@@ -56,6 +56,7 @@ while [ ! -S "$SOCKET" ]; do
 	sleep 0.1
 done
 
+. "$SCRIPT_DIR/contract/overview.sh"
 . "$SCRIPT_DIR/contract/query.sh"
 . "$SCRIPT_DIR/contract/desktop.sh"
 . "$SCRIPT_DIR/contract/config.sh"

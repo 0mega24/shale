@@ -70,7 +70,7 @@ core is solid, not a separate release someday.
   direct `shalec` and shell scripting remain the live/runtime control
   surface.
 - Overview / Mission Control (added 2026-07-27 by explicit project
-  decision; full requirements in `prd-overview-mission-control.md`): a
+  decision; full requirements in `docs/prd-overview-mission-control.md`): a
   compositor-native modal overlay that scales every eligible window on the
   focused monitor into non-overlapping live previews grouped per desktop,
   over a dimmed/blurred backdrop, and lets the user pick one by jump-key,
@@ -115,7 +115,7 @@ core is solid, not a separate release someday.
   record in `prd-screenshot-clipboard-wrappers.md`).
 - Touchpad gestures. Unlock condition sharpened 2026-07-27: the concrete
   first consumer is the overview's 4-finger-swipe toggle and 3-finger
-  section scroll (`prd-overview-mission-control.md` P2-1); planning
+  section scroll (`docs/prd-overview-mission-control.md` P2-1); planning
   record in `prd-touchpad-gestures.md`. This moves up after overview v1
   and workspace groups agree on cross-monitor/section semantics, not
   before.

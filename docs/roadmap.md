@@ -56,9 +56,11 @@ terms:
   idle paths need real hardware/manual evidence.
 - Phase 4d: `planned`. Hybrid workspace groups/dynamic monitor collapse
   policy is now Core scope, but no code exists yet.
-- Overview v1: `planned`. The focused-monitor Mission Control/expose tool
-  is Core scope and has a PRD, but no `overview` IPC subject, renderer,
-  input grab, config keys, or tests exist yet.
+- Overview v1: `implemented, manual visual validation pending`. The focused
+  monitor now renders retained previews for eligible windows across its
+  desktop ring, with modal keyboard/pointer selection, IPC and Lua-configurable
+  behavior, source-to-target animation, natural and packed layouts, a distinct
+  switch filmstrip, and coalesced live refresh. Jump/desktop labels remain.
 - Phase 5: `implemented, unverified`. Multi-monitor, rules, scratchpad,
   Xwayland, scoped config, and most command surfaces exist and are
   contract-tested. `wlr-output-management` and presel overlay rendering
@@ -831,16 +833,26 @@ Core planned work:
   `entry->desktop == NULL` meaning "shown on whichever desktop is
   focused on its monitor") rather than reusing the accidental behavior
   the bug fix just removed.
-- **Focused-monitor overview v1:** not implemented. Captured in
-  `prd-overview-mission-control.md` and admitted to Core by `SCOPE.md`.
-  Missing pieces include the `overview` IPC subject, `overview.*` config
-  keys, default bind, modal input grab, scaled live-preview renderer,
-  natural/grid layout solver, desktop sections, selection action template,
-  switch mode, close/move operations, tests, and documentation.
-- **Overview rendering spike:** not implemented. The PRD's main open
-  technical question is multi-surface proportional scaling: whether Shale
-  can scale a window subtree cleanly or must compute per-buffer scale and
-  offsets itself. This spike also feeds native cursor zoom.
+- **Focused-monitor overview v1:** core implementation completed 2026-09-11. The
+  missing PRD was restored at `docs/prd-overview-mission-control.md`, the rendering
+  questions were resolved in `docs/overview-spike.md`, and the pure sectioned
+  grid/switch-filmstrip layout core is implemented and unit-tested in
+  `src/overview_layout.c`. `src/overview.c` now supplies retained multi-buffer
+  previews, all-desktop collection on the focused monitor, modal keyboard and
+  pointer input, selection actions, a dimmed SceneFX UI overlay, `overview`
+  IPC, `overview.*` config, and a default binding. Source-to-target open/close
+  animation, a real transition state machine, natural layout with packed-grid
+  fallback, a separate switch filmstrip, stable rebuild selection, and
+  frame-coalesced preview refresh are implemented. Remaining work is limited to
+  jump/desktop labels and real GPU visual/performance validation. Captured in
+  `docs/prd-overview-mission-control.md` and admitted to Core by `SCOPE.md`.
+- **Overview rendering spike:** complete at the source-analysis level in
+  `docs/overview-spike.md`. SceneFX has no subtree-scale primitive; Shale will
+  generalize its existing retained close-snapshot transform, which already
+  scales every buffer and relative offset. Modifier release is available in
+  the current input path, modal routing does not suppress frame callbacks, and
+  fullscreen scene trees can be captured without changing fullscreen state.
+  Multi-surface and visible-refresh visual smokes remain implementation gates.
 - **Daily-driver rule audit:** planned in Phase 5. The rule engine exists,
   but Shale still needs real app-id/class/title evidence and example Lua
   rules for Electron splash/loading windows, launchers, file pickers,
@@ -856,11 +868,11 @@ Overview follow-on work:
   semantics. First target is four-finger overview toggle and three-finger
   section/workspace movement.
 - **Scratchpad previews inside overview:** explicitly deferred by
-  `prd-overview-mission-control.md` P2-3.
+  `docs/prd-overview-mission-control.md` P2-3.
 - **Create/remove desktops from overview:** explicitly deferred by
-  `prd-overview-mission-control.md` P2-4.
+  `docs/prd-overview-mission-control.md` P2-4.
 - **Force-live hidden-desktop previews:** explicitly deferred by
-  `prd-overview-mission-control.md` P2-5. v1 uses last committed buffers
+  `docs/prd-overview-mission-control.md` P2-5. v1 uses last committed buffers
   for hidden-desktop windows and must not force clients to repaint.
 
 Later-stage UX / compositor features:

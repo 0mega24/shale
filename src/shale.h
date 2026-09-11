@@ -25,6 +25,7 @@ struct shale_toplevel;
 struct wlr_buffer;
 struct wlr_output;
 struct wlr_output_manager_v1;
+struct ipc_selector;
 struct wlr_alpha_modifier_v1;
 struct wlr_cursor_shape_manager_v1;
 struct wlr_data_control_manager_v1;
@@ -479,6 +480,53 @@ struct shale_easymotion {
 	struct wl_list labels; /* shale_easymotion_label.link */
 };
 
+struct shale_overview_card;
+
+struct shale_overview_options {
+	const char *mode;
+	const char *filter;
+	const char *layout;
+	const char *action;
+	bool reverse;
+};
+
+enum shale_overview_phase {
+	SHALE_OVERVIEW_HIDDEN,
+	SHALE_OVERVIEW_OPENING,
+	SHALE_OVERVIEW_ACTIVE,
+	SHALE_OVERVIEW_CLOSING,
+};
+
+struct shale_overview {
+	bool active;
+	enum shale_overview_phase phase;
+	char action[512];
+	char mode[16];
+	char filter[32];
+	char layout[16];
+	char app_id[256];
+	struct wlr_scene_tree *scene_tree;
+	struct wlr_scene_blur *blur;
+	struct wlr_scene_rect *dim;
+	struct wl_list cards; /* shale_overview_card.link */
+	struct shale_overview_card *selected;
+	uint32_t monitor_id;
+	uint32_t transition_start_ms;
+	uint32_t transition_duration_ms;
+	struct shale_curve transition_curve;
+	bool layout_animating;
+	bool rebuild_pending;
+	uint32_t layout_start_ms;
+	uint32_t layout_duration_ms;
+	float dim_alpha;
+	bool reverse;
+	bool action_pending;
+	uint32_t pending_node_id;
+	xkb_keysym_t release_key;
+	xkb_keysym_t suppress_release;
+	uint32_t suppress_button_release;
+};
+
 #define SHALE_MAX_IDLE_ENTRIES 16
 
 struct shale_idle_entry {
@@ -580,6 +628,7 @@ struct shale_server {
 	struct shale_ipc ipc;
 	struct shale_hkd_state hkd;
 	struct shale_easymotion easymotion;
+	struct shale_overview overview;
 	struct wl_event_source *animation_timer;
 	struct wl_list close_snapshots;
 	bool animation_tick_valid;
@@ -701,6 +750,19 @@ struct shale_output {
 	struct wl_listener destroy;
 	bool corner_sdf_had_draws;
 	bool monitor_resumed;
+};
+
+struct shale_output_config {
+	bool has_mode;
+	int width, height, refresh_mhz;
+	bool has_scale;
+	double scale;
+	bool has_transform;
+	enum wl_output_transform transform;
+	bool has_enabled;
+	bool enabled;
+	bool has_position;
+	int x, y;
 };
 
 struct shale_toplevel {
@@ -849,6 +911,24 @@ void shale_output_reconcile_session_resume(struct shale_server *server);
 void shale_output_update_monitor_rect(struct shale_server *server,
 				      struct shale_output *output);
 void shale_output_schedule_all_frames(struct shale_server *server);
+bool shale_output_configure(struct shale_server *server,
+			    struct shale_output *output,
+			    const struct shale_output_config *config, char *err,
+			    size_t errlen);
+bool shale_output_configure_many(struct shale_server *server,
+				 struct shale_output **outputs,
+				 const struct shale_output_config *configs,
+				 size_t count, char *err, size_t errlen);
+void shale_output_sync_configuration(struct shale_server *server,
+				     struct shale_output *output, bool enabled,
+				     bool has_position, int x, int y);
+struct shale_output *shale_output_resolve(struct shale_server *server,
+					  const struct ipc_selector *sel);
+bool shale_output_transform_parse(const char *value,
+				  enum wl_output_transform *transform);
+const char *shale_output_transform_name(enum wl_output_transform transform);
+void shale_output_identity_string(struct shale_output *output, char *out,
+				  size_t outlen);
 bool shale_fx_scene_init(struct shale_server *server);
 struct wlr_scene_tree *shale_fx_layer(struct shale_server *server,
 				      enum shale_fx_layer layer);
@@ -930,6 +1010,13 @@ void shale_monitor_profile_add_pos(struct shale_server *server,
 void shale_monitor_profile_add_mode(struct shale_server *server,
 				    const char *identity, int width, int height,
 				    double refresh_hz);
+void shale_monitor_profile_add_scale(struct shale_server *server,
+				     const char *identity, double scale);
+void shale_monitor_profile_add_transform(
+	struct shale_server *server, const char *identity,
+	enum wl_output_transform transform);
+void shale_monitor_profile_add_enabled(struct shale_server *server,
+				       const char *identity, bool enabled);
 void shale_monitor_profile_add_desktops(struct shale_server *server,
 					const char *identity,
 					const char names[][64], int name_count);
@@ -938,10 +1025,21 @@ void shale_monitor_profile_add_name(struct shale_server *server,
 void shale_monitor_profile_add_config(struct shale_server *server,
 				      const char *identity, const char *key,
 				      const char *value);
-void shale_monitor_profile_apply(struct shale_server *server,
-				 struct shale_monitor *m);
-void shale_monitor_profile_apply_resume(struct shale_server *server,
-					struct shale_monitor *m);
+bool shale_monitor_profile_apply(struct shale_server *server,
+				 struct shale_monitor *m, char *err,
+				 size_t errlen);
+bool shale_monitor_profile_apply_resume(struct shale_server *server,
+					struct shale_monitor *m, char *err,
+					size_t errlen);
+bool shale_monitor_profile_apply_output(struct shale_server *server,
+					struct shale_output *output,
+					bool preserve_desktops, char *err,
+					size_t errlen);
+void shale_monitor_profile_apply_logical(struct shale_server *server,
+					 struct shale_output *output);
+bool shale_monitor_profile_output_config(
+	struct shale_server *server, struct shale_output *output,
+	struct shale_output_config *config);
 
 enum shale_monitor_role_policy {
 	ROLE_POLICY_PARK,
@@ -1292,6 +1390,7 @@ char *shale_bindings_list(struct shale_server *server);
 bool shale_bindings_handle_key(struct shale_server *server, uint32_t modifiers,
 			       xkb_keysym_t keysym, bool released,
 			       bool *out_replay);
+void shale_bindings_stop_repeat(struct shale_server *server);
 
 void shale_easymotion_init(struct shale_server *server);
 void shale_easymotion_finish(struct shale_server *server);
@@ -1300,6 +1399,25 @@ bool shale_easymotion_begin(struct shale_server *server, const char *action,
 bool shale_easymotion_handle_key(struct shale_server *server,
 				 xkb_keysym_t keysym, bool released);
 void shale_easymotion_ensure_on_top(struct shale_server *server);
+
+void shale_overview_init(struct shale_server *server);
+void shale_overview_finish(struct shale_server *server);
+bool shale_overview_open(struct shale_server *server, char *err,
+			 size_t errlen);
+bool shale_overview_open_with_options(
+	struct shale_server *server, const struct shale_overview_options *options,
+	char *err, size_t errlen);
+void shale_overview_close(struct shale_server *server);
+void shale_overview_abort(struct shale_server *server);
+bool shale_overview_handle_key(struct shale_server *server,
+			       xkb_keysym_t keysym, bool released);
+bool shale_overview_handle_motion(struct shale_server *server);
+bool shale_overview_handle_button(struct shale_server *server,
+				  uint32_t button, bool pressed);
+void shale_overview_ensure_on_top(struct shale_server *server);
+bool shale_overview_tick(struct shale_server *server, uint32_t now);
+void shale_overview_mark_dirty(struct shale_server *server, uint32_t node_id);
+void shale_overview_request_rebuild(struct shale_server *server);
 
 void shale_child_watch(struct shale_server *server, pid_t pid);
 void shale_child_reap(struct shale_server *server);

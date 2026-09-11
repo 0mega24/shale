@@ -174,6 +174,12 @@ static void stop_repeat(struct shale_hkd_state *hkd) {
 	}
 }
 
+void shale_bindings_stop_repeat(struct shale_server *server) {
+	if (server != NULL) {
+		stop_repeat(&server->hkd);
+	}
+}
+
 static int repeat_timer_cb(void *data) {
 	struct shale_server *server = data;
 	struct shale_hkd_state *hkd = &server->hkd;
@@ -193,7 +199,7 @@ static int repeat_timer_cb(void *data) {
 
 static void start_repeat(struct shale_server *server, struct shale_binding *b) {
 	int delay =
-	    shale_config_get_int(server, "bindings.repeat_delay_ms", 600);
+	    shale_config_get_int(server, "bindings.repeat_delay_ms", 0);
 	int interval =
 	    shale_config_get_int(server, "bindings.repeat_interval_ms", 40);
 	if (delay <= 0 || interval <= 0) {
@@ -256,6 +262,12 @@ void shale_bindings_add_defaults(struct shale_server *server) {
 				sizeof(err))) {
 		fprintf(stderr,
 			"failed to add default easymotion binding: %s\n", err);
+	}
+	char *overview[] = {"shalec", "overview", "toggle"};
+	if (!shale_bindings_add(server, "super+Tab", overview, 3, err,
+				sizeof(err))) {
+		fprintf(stderr, "failed to add default overview binding: %s\n",
+			err);
 	}
 }
 
@@ -384,6 +396,34 @@ bool shale_bindings_handle_key(struct shale_server *server, uint32_t modifiers,
 		bool had_repeat = hkd->repeat_binding != NULL;
 		stop_repeat(hkd);
 		if (had_repeat) {
+			return true;
+		}
+	}
+
+	/* Releasing keys from a completed prefix must not abort the chain. Real
+	 * input necessarily delivers (for example) W and Super releases between
+	 * `super+w` and a plain `e`; unit callers used to skip those events and
+	 * hid this bug. Only process a release while a chain is active when the
+	 * next chord explicitly uses the @ release form. */
+	if (released && hkd->depth > 0) {
+		struct shale_binding **base = hkd->candidates;
+		int base_count = hkd->candidate_count;
+		int check_depth = hkd->depth;
+		if (hkd->lock_depth >= 0) {
+			base = hkd->lock_candidates;
+			base_count = hkd->lock_candidate_count;
+			check_depth = hkd->lock_depth;
+		}
+		bool expects_release = false;
+		for (int i = 0; i < base_count; i++) {
+			if ((base[i]->chords[check_depth].flags & CHORD_RELEASE) &&
+			    chord_matches(&base[i]->chords[check_depth], modifiers,
+					  keysym, true)) {
+				expects_release = true;
+				break;
+			}
+		}
+		if (!expects_release) {
 			return true;
 		}
 	}

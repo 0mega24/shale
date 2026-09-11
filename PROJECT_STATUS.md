@@ -554,11 +554,22 @@ IPC contract test work above.
 
 ### Overview / Mission Control
 
-- Planning exists:
-  - `prd-overview-mission-control.md`
-- Current direction: compositor-native overview mode using render-time
-  transforms, not client resize/tree mutation.
-- This is planning only. Overview implementation is not present yet.
+- Design and implementation references:
+  - `docs/prd-overview-mission-control.md`
+- `src/overview.c` implements the focused-monitor expose view with retained,
+  proportionally scaled multi-buffer previews grouped by desktop. It includes
+  an explicit opening/active/closing state machine, source-to-target card
+  animation, frame-coalesced Wayland/Xwayland preview refresh, stable selection
+  across window-set rebuilds, optional SceneFX backdrop blur, selection/shadow
+  treatment, modal keyboard/pointer handling, and internal IPC action dispatch
+  without client resize or tree mutation.
+- Exposé supports spatially stable natural placement with deterministic packed
+  fallback; switch mode uses its own centered filmstrip and release-to-commit
+  interaction. Packed rows use one common scale and are recentered.
+- `shalec overview [toggle|open|close]` and `overview.*` configuration are live;
+  `Super+Tab` is the built-in default binding.
+- Jump/desktop labels, real-GPU visual/performance validation, and all-monitor
+  composition remain follow-up work.
 - All-monitor overview is no longer an isolated deferred checkbox: it now
   depends on the workspace-group model from `prd-hybrid-workspace-groups.md`
   so it can render Shale's actual hybrid topology rather than raw
@@ -707,7 +718,7 @@ Known new files:
 - `test/test_animation.c`
 - `prd-lua-config-core.md`
 - `plan-lua-config-core.md`
-- `prd-overview-mission-control.md`
+- `docs/prd-overview-mission-control.md`
 - `PROJECT_STATUS.md`
 - `contrib/` (`shalerc.example`)
 - `scripts/` (`check-ipc-verb-coverage.sh`)

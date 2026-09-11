@@ -604,6 +604,9 @@ bool shale_animation_tick(struct shale_server *server) {
 	if (shale_tiled_move_preview_tick(server, ctx.now)) {
 		ctx.any_active = true;
 	}
+	if (shale_overview_tick(server, ctx.now)) {
+		ctx.any_active = true;
+	}
 	server->animation_tick_valid = true;
 	server->animation_tick_ms = now;
 	server->animation_tick_any_active = ctx.any_active;
@@ -1969,6 +1972,7 @@ void shale_toplevel_map(struct shale_toplevel *toplevel) {
 		shale_focus_toplevel(toplevel,
 				     shale_toplevel_surface(toplevel));
 	}
+	shale_overview_request_rebuild(toplevel->server);
 }
 
 static void toplevel_map(struct wl_listener *listener, void *data) {
@@ -2005,6 +2009,7 @@ static void unmanage_toplevel(struct shale_toplevel *toplevel) {
 	} else {
 		shale_tree_remove_toplevel(toplevel->server, toplevel);
 	}
+	shale_overview_request_rebuild(toplevel->server);
 	corner_masks_clear(toplevel);
 }
 
@@ -2130,6 +2135,8 @@ static void xdg_toplevel_commit(struct wl_listener *listener, void *data) {
 	(void)data;
 	struct shale_toplevel *toplevel =
 	    wl_container_of(listener, toplevel, commit);
+	if (toplevel->node != NULL)
+		shale_overview_mark_dirty(toplevel->server, toplevel->node->id);
 
 	if (toplevel->xdg_toplevel->base->initial_commit) {
 		wlr_xdg_toplevel_set_size(toplevel->xdg_toplevel, 0, 0);

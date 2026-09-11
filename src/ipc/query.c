@@ -229,9 +229,19 @@ char *ipc_json_monitors(struct shale_server *server,
 		json_escape_append(&sb, model);
 		sb_append(&sb, ",\"serial\":");
 		json_escape_append(&sb, serial);
+		sb_append(&sb, "},\"transform\":");
+		json_escape_append(
+		    &sb, shale_output_transform_name(m->output != NULL
+							? m->output->wlr_output->transform
+							: WL_OUTPUT_TRANSFORM_NORMAL));
 		sb_appendf(&sb,
-			   "},\"rectangle\":{\"x\":%d,\"y\":%d,\"width\":%d,"
+			   ",\"scale\":%.4f,\"enabled\":%s,"
+			   "\"rectangle\":{\"x\":%d,\"y\":%d,\"width\":%d,"
 			   "\"height\":%d}}",
+			   m->output != NULL ? m->output->wlr_output->scale : 1.0,
+			   m->output != NULL && m->output->wlr_output->enabled
+			       ? "true"
+			       : "false",
 			   m->rectangle.x, m->rectangle.y, m->rectangle.width,
 			   m->rectangle.height);
 	}

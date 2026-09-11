@@ -12,6 +12,35 @@ checks. In the current development environment, `alacritty` is available at
 `test/headless_client.c` remains the automated Layer 2 client, not a
 replacement for a real terminal in manual QA.
 
+## Focused-monitor overview smoke
+
+1. Build and launch Shale on a real/nested output, then open windows on at
+   least two desktops, including one floating and one fullscreen window.
+2. Press `Super+Tab` (or run `shalec overview open`). Confirm a dimmed mosaic
+   shows every eligible window on the focused monitor, grouped by desktop,
+   including the non-visible desktop's last committed previews. Confirm visible
+   cards travel continuously from their source boxes, hidden-desktop cards fade
+   in, and the backdrop fades without a one-frame flash.
+3. Move selection with arrows and `h/j/k/l`; use `Tab` to advance. Press
+   `Escape` and confirm focus, desktop, geometry, and fullscreen state did not
+   change.
+4. Open again and press `Enter` or left-click a preview. Confirm the overlay
+   closes and the selected window's desktop and window become focused.
+5. While open, run `shalec overview close`; repeat open/close/toggle and confirm
+   the operations are idempotent, reverse smoothly when interrupted, and leave
+   no overlay behind.
+6. Run `shalec overview open --layout grid` and confirm rows use a consistent
+   scale and are centered. Run with `--layout natural` and confirm left/right and
+   above/below relationships remain recognizable.
+7. Run `shalec overview open --mode switch`, invoke it repeatedly in both
+   directions, and confirm the filmstrip cycles and commits on Super release.
+8. Animate a visible client and open/close a popup. Confirm its retained card
+   refreshes no more than once per output frame without flashing stale geometry.
+
+The controller/parser/layout paths are automated by the unit and contract
+tests. Multi-buffer visual fidelity and GPU timing still require this manual
+renderer-backed pass.
+
 ## 2026-07-06 audit run
 
 Automated evidence:
@@ -162,6 +191,13 @@ Phase 3 nested IPC smoke:
   - `monitor -f focused`, `monitor -n qa-mon` (confirmed via `query -M`
     returning `qa-mon`), `monitor --scale 1.0`, `monitor --pos 0,0` all
     succeeded against the real single monitor.
+  - Monitor-surface follow-up still required on a real DRM multi-output
+    session: exercise `monitor ID --transform` for all rotations, disable
+    and re-enable a non-final output by identity, confirm the final-output
+    safeguard, reload an equivalent Lua `monitor()` profile, and repeat the
+    mode/position/scale/transform/enable cycle with both `wlr-randr` and
+    kanshi. Confirm workspace migration follows the configured role policy
+    and `query -M --json` reports the resulting live state.
   - `rule -a Firefox state=floating desktop=focused opacity=0.9` round-
     tripped through `rule -l` and `rule -r all` correctly against the
     real rule store.

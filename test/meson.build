@@ -26,6 +26,13 @@ test_animation_exe = executable(
 )
 test('animation', test_animation_exe, suite: 'unit')
 
+test_overview_layout_exe = executable(
+  'test_overview_layout',
+  files('test_overview_layout.c'),
+  dependencies: shale_lib_dep,
+)
+test('overview_layout', test_overview_layout_exe, suite: 'unit')
+
 test_bindings_exe = executable(
   'test_bindings',
   files('test_bindings.c') + [xdg_shell_protocol_h],

@@ -222,6 +222,33 @@ static void test_monitor_pos_and_mode(void) {
 	CHECK(cmd2.u.monitor.actions[0].kind == MACT_MODE);
 }
 
+static void test_monitor_transform_and_enabled(void) {
+	const char *names[] = {"normal", "0", "90", "180", "270", "flipped",
+			       "flipped-90", "flipped-180", "flipped-270"};
+	for (size_t i = 0; i < sizeof(names) / sizeof(names[0]); i++) {
+		char *argv[] = {"monitor", "--transform", (char *)names[i]};
+		struct ipc_command cmd;
+		CHECK(parse(argv, 3, &cmd));
+		CHECK(cmd.u.monitor.actions[0].kind == MACT_TRANSFORM);
+	}
+
+	char *enabled[] = {"monitor", "--enabled", "false"};
+	struct ipc_command enabled_cmd;
+	CHECK(parse(enabled, 3, &enabled_cmd));
+	CHECK(enabled_cmd.u.monitor.actions[0].kind == MACT_ENABLED);
+	CHECK(!enabled_cmd.u.monitor.actions[0].enabled);
+
+	char *bad_transform[] = {"monitor", "--transform", "45"};
+	struct ipc_command bad_transform_cmd;
+	CHECK(!parse(bad_transform, 3, &bad_transform_cmd));
+	char *bad_enabled[] = {"monitor", "--enabled", "yes"};
+	struct ipc_command bad_enabled_cmd;
+	CHECK(!parse(bad_enabled, 3, &bad_enabled_cmd));
+	char *bad_scale[] = {"monitor", "--scale", "2junk"};
+	struct ipc_command bad_scale_cmd;
+	CHECK(!parse(bad_scale, 3, &bad_scale_cmd));
+}
+
 static void test_monitor_add_desktops(void) {
 	char *argv[] = {"monitor", "-a", "web", "chat", "-n", "eDP-1"};
 	struct ipc_command cmd;
@@ -476,6 +503,37 @@ static void test_easymotion_rejects_long_action(void) {
 	CHECK(!parse(argv, 2, &cmd));
 }
 
+static void test_overview_verbs(void) {
+	char *toggle[] = {"overview"};
+	struct ipc_command cmd;
+	CHECK(parse(toggle, 1, &cmd));
+	CHECK(cmd.subject == SUBJ_OVERVIEW);
+	CHECK(cmd.u.overview.verb == OVERVIEW_TOGGLE);
+
+	char *open[] = {"overview", "open"};
+	CHECK(parse(open, 2, &cmd));
+	CHECK(cmd.u.overview.verb == OVERVIEW_OPEN);
+
+	char *close[] = {"overview", "close"};
+	CHECK(parse(close, 2, &cmd));
+	CHECK(cmd.u.overview.verb == OVERVIEW_CLOSE);
+
+	char *options[] = {"overview", "open", "--mode", "switch",
+		"--filter", "current-desktop", "--layout", "grid",
+		"--reverse", "--action", "node -f {}"};
+	CHECK(parse(options, 11, &cmd));
+	CHECK(strcmp(cmd.u.overview.mode, "switch") == 0);
+	CHECK(strcmp(cmd.u.overview.filter, "current-desktop") == 0);
+	CHECK(strcmp(cmd.u.overview.layout, "grid") == 0);
+	CHECK(cmd.u.overview.reverse);
+	CHECK(strcmp(cmd.u.overview.action, "node -f {}") == 0);
+
+	char *bad[] = {"overview", "explode"};
+	CHECK(!parse(bad, 2, &cmd));
+	char *extra[] = {"overview", "open", "extra"};
+	CHECK(!parse(extra, 3, &cmd));
+}
+
 static void test_subscribe_json_and_types(void) {
 	char *argv[] = {"subscribe", "node_focus", "node_add", "--json"};
 	struct ipc_command cmd;
@@ -551,6 +609,7 @@ int main(void) {
 	test_desktop_add_void();
 	test_desktop_invalid_layout();
 	test_monitor_pos_and_mode();
+	test_monitor_transform_and_enabled();
 	test_monitor_add_desktops();
 	test_monitor_bspwm_desktop_ring();
 	test_group_define_role();
@@ -575,6 +634,7 @@ int main(void) {
 	test_scratchpad_promote();
 	test_easymotion_default_and_action_template();
 	test_easymotion_rejects_long_action();
+	test_overview_verbs();
 	test_subscribe_json_and_types();
 	test_malformed_inputs();
 

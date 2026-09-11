@@ -276,6 +276,14 @@ static void test_one_shot_chain(void) {
 	CHECK(server.hkd.depth == 1);
 	CHECK(!wait_for_marker("chain", 100));
 
+	/* Physical input releases the prefix key and modifier before the plain
+	 * second chord. Those releases must leave the pending chain intact. */
+	CHECK(shale_bindings_handle_key(&server, WLR_MODIFIER_LOGO, w, true,
+					&replay));
+	CHECK(shale_bindings_handle_key(&server, 0, XKB_KEY_Super_L, true,
+					&replay));
+	CHECK(server.hkd.depth == 1);
+
 	CHECK(shale_bindings_handle_key(&server, 0, h, false, &replay));
 	CHECK(wait_for_marker("chain", 1000));
 	CHECK(server.hkd.depth == 0);
@@ -431,6 +439,40 @@ static void test_binding_repeat_until_release(void) {
 	}
 	CHECK(marker_size("repeat") == after_release);
 
+	/* Modal input routing may consume the physical release before the binding
+	 * matcher sees it. The input layer uses this explicit cleanup hook. */
+	CHECK(shale_bindings_handle_key(&server, WLR_MODIFIER_LOGO, left, false,
+					&replay));
+	CHECK(server.hkd.repeat_binding != NULL);
+	shale_bindings_stop_repeat(&server);
+	CHECK(server.hkd.repeat_binding == NULL);
+
+	teardown_server(&server);
+}
+
+static void test_binding_does_not_repeat_by_default(void) {
+	struct shale_server server;
+	setup_server(&server);
+	char err[256];
+	char *argv[4];
+	bool replay = false;
+	xkb_keysym_t left =
+	    xkb_keysym_from_name("Left", XKB_KEYSYM_CASE_INSENSITIVE);
+
+	append_argv(argv, "no-repeat");
+	CHECK(shale_bindings_add(&server, "super+Left", argv, 3, err,
+				 sizeof(err)));
+	CHECK(shale_bindings_handle_key(&server, WLR_MODIFIER_LOGO, left, false,
+					&replay));
+	CHECK(wait_for_marker("no-repeat", 1000));
+
+	struct wl_event_loop *loop = wl_display_get_event_loop(server.wl_display);
+	for (int i = 0; i < 8; i++) {
+		wl_event_loop_dispatch(loop, 30);
+	}
+	CHECK(marker_size("no-repeat") == 1);
+	CHECK(server.hkd.repeat_binding == NULL);
+
 	teardown_server(&server);
 }
 
@@ -449,6 +491,7 @@ int main(void) {
 	test_release_binding();
 	test_replay_flag();
 	test_binding_repeat_until_release();
+	test_binding_does_not_repeat_by_default();
 
 	if (failures > 0) {
 		fprintf(stderr, "%d failure(s)\n", failures);

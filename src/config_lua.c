@@ -1,6 +1,8 @@
 #include <lauxlib.h>
 #include <lua.h>
 #include <lualib.h>
+#include <limits.h>
+#include <math.h>
 #include <stddef.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -48,6 +50,9 @@ struct lua_pending_profile {
 enum lua_pending_monitor_action_kind {
 	PENDING_MON_POS,
 	PENDING_MON_MODE,
+	PENDING_MON_SCALE,
+	PENDING_MON_TRANSFORM,
+	PENDING_MON_ENABLED,
 	PENDING_MON_DESKTOPS,
 	PENDING_MON_NAME,
 };
@@ -58,6 +63,9 @@ struct lua_pending_monitor {
 	int x, y;
 	int width, height;
 	double refresh_hz;
+	double scale;
+	enum wl_output_transform transform;
+	bool enabled;
 	char names[32][64];
 	int name_count;
 	char str[128];
@@ -506,10 +514,25 @@ static int l_monitor(lua_State *L) {
 	if (lua_field_string(L, 2, "mode", mode_str, sizeof(mode_str))) {
 		int w = 0, h = 0;
 		double rate = 0;
-		if (sscanf(mode_str, "%dx%d@%lf", &w, &h, &rate) < 2) {
+		int consumed = 0;
+		if (sscanf(mode_str, "%dx%d%n", &w, &h, &consumed) != 2 ||
+		    w <= 0 || h <= 0 ||
+		    (mode_str[consumed] != '\0' && mode_str[consumed] != '@')) {
 			return luaL_error(
 			    L, "monitor('%s', ...): invalid mode '%s'",
 			    identity, mode_str);
+		}
+		if (mode_str[consumed] == '@') {
+			int rate_consumed = 0;
+			if (sscanf(mode_str + consumed + 1, "%lf%n", &rate,
+				   &rate_consumed) != 1 || !isfinite(rate) ||
+			    rate <= 0 ||
+			    rate > INT_MAX / 1000.0 ||
+			    mode_str[consumed + 1 + rate_consumed] != '\0') {
+				return luaL_error(
+				    L, "monitor('%s', ...): invalid mode '%s'",
+				    identity, mode_str);
+			}
 		}
 		struct lua_pending_monitor *a =
 		    stage_monitor_action(pending, identity, PENDING_MON_MODE);
@@ -538,6 +561,52 @@ static int l_monitor(lua_State *L) {
 		    stage_monitor_action(pending, identity, PENDING_MON_NAME);
 		SHALE_STR_COPY(a->str, name_str);
 	}
+
+	lua_getfield(L, 2, "scale");
+	if (!lua_isnil(L, -1)) {
+		double scale = luaL_checknumber(L, -1);
+		if (scale < 1.0 || !isfinite(scale) || scale != floor(scale)) {
+			return luaL_error(L, "monitor('%s', ...): scale must be a whole number >= 1",
+					  identity);
+		}
+		struct lua_pending_monitor *a =
+		    stage_monitor_action(pending, identity, PENDING_MON_SCALE);
+		a->scale = scale;
+	}
+	lua_pop(L, 1);
+
+	char transform_str[32];
+	lua_getfield(L, 2, "transform");
+	if (!lua_isnil(L, -1)) {
+		if (lua_type(L, -1) != LUA_TSTRING) {
+			return luaL_error(
+			    L, "monitor('%s', ...): transform must be a string",
+			    identity);
+		}
+		snprintf(transform_str, sizeof(transform_str), "%s",
+			 lua_tostring(L, -1));
+		enum wl_output_transform transform;
+		if (!shale_output_transform_parse(transform_str, &transform)) {
+			return luaL_error(L, "monitor('%s', ...): invalid transform '%s'",
+					  identity, transform_str);
+		}
+		struct lua_pending_monitor *a = stage_monitor_action(
+		    pending, identity, PENDING_MON_TRANSFORM);
+		a->transform = transform;
+	}
+	lua_pop(L, 1);
+
+	lua_getfield(L, 2, "enabled");
+	if (!lua_isnil(L, -1)) {
+		if (!lua_isboolean(L, -1)) {
+			return luaL_error(L, "monitor('%s', ...): enabled must be boolean",
+					  identity);
+		}
+		struct lua_pending_monitor *a = stage_monitor_action(
+		    pending, identity, PENDING_MON_ENABLED);
+		a->enabled = lua_toboolean(L, -1);
+	}
+	lua_pop(L, 1);
 
 	return 0;
 }
@@ -851,6 +920,63 @@ static bool resolve_config_for_scope(struct shale_server *server,
 	return false;
 }
 
+static void move_all_links(struct wl_list *dest, struct wl_list *src) {
+	wl_list_init(dest);
+	while (!wl_list_empty(src)) {
+		struct wl_list *link = src->next;
+		wl_list_remove(link);
+		wl_list_insert(dest->prev, link);
+	}
+}
+
+static void stage_monitor_profiles(struct shale_lua_pending *pending) {
+	struct shale_server *server = pending->server;
+	struct lua_pending_config *c;
+	wl_list_for_each(c, &pending->configs, link) {
+		if (c->scope_kind == PENDING_CONFIG_MONITOR_OR_DESKTOP &&
+		    shale_string_is_monitor_identity(c->scope_name)) {
+			shale_monitor_profile_add_config(server, c->scope_name,
+						 c->key, c->value);
+		}
+	}
+
+	struct lua_pending_monitor *mp;
+	wl_list_for_each(mp, &pending->monitors, link) {
+		switch (mp->kind) {
+		case PENDING_MON_POS:
+			shale_monitor_profile_add_pos(server, mp->identity, mp->x,
+						      mp->y);
+			break;
+		case PENDING_MON_MODE:
+			shale_monitor_profile_add_mode(server, mp->identity,
+						       mp->width, mp->height,
+						       mp->refresh_hz);
+			break;
+		case PENDING_MON_SCALE:
+			shale_monitor_profile_add_scale(server, mp->identity,
+							mp->scale);
+			break;
+		case PENDING_MON_TRANSFORM:
+			shale_monitor_profile_add_transform(
+			    server, mp->identity, mp->transform);
+			break;
+		case PENDING_MON_ENABLED:
+			shale_monitor_profile_add_enabled(server, mp->identity,
+							  mp->enabled);
+			break;
+		case PENDING_MON_DESKTOPS:
+			shale_monitor_profile_add_desktops(
+			    server, mp->identity,
+			    (const char (*)[64])mp->names, mp->name_count);
+			break;
+		case PENDING_MON_NAME:
+			shale_monitor_profile_add_name(server, mp->identity,
+						       mp->str);
+			break;
+		}
+	}
+}
+
 static bool apply_pending(struct shale_lua_pending *pending, char *err,
 			  size_t errlen) {
 	struct shale_server *server = pending->server;
@@ -874,11 +1000,53 @@ static bool apply_pending(struct shale_lua_pending *pending, char *err,
 		}
 	}
 
+	/* Build the replacement monitor profile store separately. If a live
+	 * backend rejects it, restore the previous store before touching any
+	 * other Lua-owned state. */
+	struct wl_list old_monitor_profiles;
+	move_all_links(&old_monitor_profiles, &server->monitor_profiles);
+	stage_monitor_profiles(pending);
+	size_t output_count = wl_list_length(&server->outputs);
+	struct shale_output **profile_outputs =
+	    shale_xcalloc(output_count, sizeof(*profile_outputs));
+	struct shale_output_config *profile_configs =
+	    shale_xcalloc(output_count, sizeof(*profile_configs));
+	size_t configured_count = 0;
+	struct shale_output *profile_output;
+	wl_list_for_each(profile_output, &server->outputs, link) {
+		struct shale_output_config config;
+		if (!shale_monitor_profile_output_config(server, profile_output,
+							 &config) ||
+		    !(config.has_position || config.has_mode || config.has_scale ||
+		      config.has_transform || config.has_enabled)) {
+			continue;
+		}
+		profile_outputs[configured_count] = profile_output;
+		profile_configs[configured_count++] = config;
+	}
+	bool outputs_ok = shale_output_configure_many(
+	    server, profile_outputs, profile_configs, configured_count, err,
+	    errlen);
+	free(profile_configs);
+	free(profile_outputs);
+	if (!outputs_ok) {
+		shale_monitor_profile_store_clear(server);
+		move_all_links(&server->monitor_profiles, &old_monitor_profiles);
+		return false;
+	}
+	wl_list_for_each(profile_output, &server->outputs, link) {
+		shale_monitor_profile_apply_logical(server, profile_output);
+	}
+	struct wl_list new_monitor_profiles;
+	move_all_links(&new_monitor_profiles, &server->monitor_profiles);
+	move_all_links(&server->monitor_profiles, &old_monitor_profiles);
+	shale_monitor_profile_store_clear(server);
+	move_all_links(&server->monitor_profiles, &new_monitor_profiles);
+
 	shale_config_clear_lua_owned(server);
 	shale_bindings_remove_lua_owned(server);
 	shale_rule_remove_lua_owned(server);
 	shale_anim_profile_store_reset(server);
-	shale_monitor_profile_store_clear(server);
 	shale_workspace_group_store_clear(server);
 
 	struct lua_pending_bind *b;
@@ -913,10 +1081,6 @@ static bool apply_pending(struct shale_lua_pending *pending, char *err,
 		}
 		bool is_identity =
 		    shale_string_is_monitor_identity(c->scope_name);
-		if (is_identity) {
-			shale_monitor_profile_add_config(server, c->scope_name,
-							 c->key, c->value);
-		}
 		struct shale_monitor *m;
 		struct shale_desktop *d;
 		if (resolve_config_for_scope(server, c->scope_name, &m, &d)) {
@@ -931,35 +1095,6 @@ static bool apply_pending(struct shale_lua_pending *pending, char *err,
 			shale_config_set_for_role_lua(server, c->scope_name,
 						      c->key, c->value);
 		}
-	}
-
-	struct lua_pending_monitor *mp;
-	wl_list_for_each(mp, &pending->monitors, link) {
-		switch (mp->kind) {
-		case PENDING_MON_POS:
-			shale_monitor_profile_add_pos(server, mp->identity,
-						      mp->x, mp->y);
-			break;
-		case PENDING_MON_MODE:
-			shale_monitor_profile_add_mode(server, mp->identity,
-						       mp->width, mp->height,
-						       mp->refresh_hz);
-			break;
-		case PENDING_MON_DESKTOPS:
-			shale_monitor_profile_add_desktops(
-			    server, mp->identity,
-			    (const char (*)[64])mp->names, mp->name_count);
-			break;
-		case PENDING_MON_NAME:
-			shale_monitor_profile_add_name(server, mp->identity,
-						       mp->str);
-			break;
-		}
-	}
-
-	for (struct shale_monitor *m = server->mon_head; m != NULL;
-	     m = m->next) {
-		shale_monitor_profile_apply(server, m);
 	}
 
 	struct lua_pending_role *rp;

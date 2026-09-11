@@ -8,6 +8,9 @@
 enum shale_monitor_profile_action_kind {
 	MON_PROFILE_POS,
 	MON_PROFILE_MODE,
+	MON_PROFILE_SCALE,
+	MON_PROFILE_TRANSFORM,
+	MON_PROFILE_ENABLED,
 	MON_PROFILE_DESKTOPS,
 	MON_PROFILE_NAME,
 	MON_PROFILE_CONFIG,
@@ -18,6 +21,9 @@ struct shale_monitor_profile_action {
 	int x, y;
 	int width, height;
 	double refresh_hz;
+	double scale;
+	enum wl_output_transform transform;
+	bool enabled;
 	char names[32][64];
 	int name_count;
 	char str[128];
@@ -93,6 +99,28 @@ void shale_monitor_profile_add_mode(struct shale_server *server,
 	a->refresh_hz = refresh_hz;
 }
 
+void shale_monitor_profile_add_scale(struct shale_server *server,
+				     const char *identity, double scale) {
+	struct shale_monitor_profile_action *a =
+	    add_action(server, identity, MON_PROFILE_SCALE);
+	a->scale = scale;
+}
+
+void shale_monitor_profile_add_transform(
+	struct shale_server *server, const char *identity,
+	enum wl_output_transform transform) {
+	struct shale_monitor_profile_action *a =
+	    add_action(server, identity, MON_PROFILE_TRANSFORM);
+	a->transform = transform;
+}
+
+void shale_monitor_profile_add_enabled(struct shale_server *server,
+				       const char *identity, bool enabled) {
+	struct shale_monitor_profile_action *a =
+	    add_action(server, identity, MON_PROFILE_ENABLED);
+	a->enabled = enabled;
+}
+
 void shale_monitor_profile_add_desktops(struct shale_server *server,
 					const char *identity,
 					const char names[][64],
@@ -124,14 +152,62 @@ void shale_monitor_profile_add_config(struct shale_server *server,
 	snprintf(a->value, sizeof(a->value), "%s", value);
 }
 
-static void monitor_profile_apply(struct shale_server *server,
-				  struct shale_monitor *m,
-				  bool preserve_desktops) {
-	if (m == NULL || m->output == NULL) {
-		return;
+bool shale_monitor_profile_output_config(
+	struct shale_server *server, struct shale_output *output,
+	struct shale_output_config *config) {
+	memset(config, 0, sizeof(*config));
+	char identity[128];
+	shale_output_identity_string(output, identity, sizeof(identity));
+	struct shale_monitor_profile *p;
+	wl_list_for_each(p, &server->monitor_profiles, link) {
+		if (strcmp(p->identity, identity) != 0) {
+			continue;
+		}
+		struct shale_monitor_profile_action *a;
+		wl_list_for_each(a, &p->actions, link) {
+			switch (a->kind) {
+			case MON_PROFILE_POS:
+				config->has_position = true;
+				config->x = a->x;
+				config->y = a->y;
+				break;
+			case MON_PROFILE_MODE:
+				config->has_mode = true;
+				config->width = a->width;
+				config->height = a->height;
+				config->refresh_mhz =
+				    (int)(a->refresh_hz * 1000);
+				break;
+			case MON_PROFILE_SCALE:
+				config->has_scale = true;
+				config->scale = a->scale;
+				break;
+			case MON_PROFILE_TRANSFORM:
+				config->has_transform = true;
+				config->transform = a->transform;
+				break;
+			case MON_PROFILE_ENABLED:
+				config->has_enabled = true;
+				config->enabled = a->enabled;
+				break;
+			default: break;
+			}
+		}
+		return true;
+	}
+	return false;
+}
+
+static bool monitor_profile_apply(struct shale_server *server,
+				  struct shale_output *output,
+				  bool preserve_desktops, bool apply_output_state,
+				  char *err,
+				  size_t errlen) {
+	if (output == NULL) {
+		return true;
 	}
 	char identity[128];
-	shale_monitor_identity_string(m, identity, sizeof(identity));
+	shale_output_identity_string(output, identity, sizeof(identity));
 
 	struct shale_monitor_profile *p;
 	wl_list_for_each(p, &server->monitor_profiles, link) {
@@ -139,39 +215,62 @@ static void monitor_profile_apply(struct shale_server *server,
 			goto found;
 		}
 	}
-	return;
+	return true;
 
 found:;
+	struct shale_output_config config = {0};
 	struct shale_monitor_profile_action *a;
 	wl_list_for_each(a, &p->actions, link) {
 		switch (a->kind) {
 		case MON_PROFILE_POS:
-			wlr_output_layout_add(server->output_layout,
-					      m->output->wlr_output, a->x,
-					      a->y);
-			shale_output_update_monitor_rect(server, m->output);
+			config.has_position = true;
+			config.x = a->x;
+			config.y = a->y;
 			break;
-		case MON_PROFILE_MODE: {
-			struct wlr_output_state state;
-			wlr_output_state_init(&state);
-			wlr_output_state_set_custom_mode(
-			    &state, a->width, a->height,
-			    (int)(a->refresh_hz * 1000));
-			wlr_output_commit_state(m->output->wlr_output, &state);
-			wlr_output_state_finish(&state);
-			shale_output_update_monitor_rect(server, m->output);
+		case MON_PROFILE_MODE:
+			config.has_mode = true;
+			config.width = a->width;
+			config.height = a->height;
+			config.refresh_mhz = (int)(a->refresh_hz * 1000);
 			break;
+		case MON_PROFILE_SCALE:
+			config.has_scale = true;
+			config.scale = a->scale;
+			break;
+		case MON_PROFILE_TRANSFORM:
+			config.has_transform = true;
+			config.transform = a->transform;
+			break;
+		case MON_PROFILE_ENABLED:
+			config.has_enabled = true;
+			config.enabled = a->enabled;
+			break;
+		default: break;
 		}
+	}
+	if (apply_output_state &&
+	    (config.has_position || config.has_mode || config.has_scale ||
+	     config.has_transform || config.has_enabled) &&
+	    !shale_output_configure(server, output, &config, err, errlen)) {
+		return false;
+	}
+	if (!output->wlr_output->enabled || output->monitor == NULL) {
+		return true;
+	}
+	struct shale_monitor *m = output->monitor;
+	wl_list_for_each(a, &p->actions, link) {
+		switch (a->kind) {
 		case MON_PROFILE_DESKTOPS: {
 			if (preserve_desktops) {
 				break;
 			}
-			char err[256];
+			char desktop_err[256];
 			if (!shale_monitor_reset_desktops(
 				server, m, (const char (*)[64])a->names,
-				a->name_count, err, sizeof(err))) {
+				a->name_count, desktop_err,
+				sizeof(desktop_err))) {
 				shale_log_error("monitor_profile: %s: %s",
-						identity, err);
+						identity, desktop_err);
 			}
 			break;
 		}
@@ -182,18 +281,43 @@ found:;
 			shale_config_set_for_monitor_lua(server, m, a->key,
 							 a->value);
 			break;
+		case MON_PROFILE_POS:
+		case MON_PROFILE_MODE:
+		case MON_PROFILE_SCALE:
+		case MON_PROFILE_TRANSFORM:
+		case MON_PROFILE_ENABLED:
+			break;
 		}
 	}
+	return true;
 }
 
-void shale_monitor_profile_apply(struct shale_server *server,
-				 struct shale_monitor *m) {
-	monitor_profile_apply(server, m, false);
+bool shale_monitor_profile_apply(struct shale_server *server,
+				 struct shale_monitor *m, char *err,
+				 size_t errlen) {
+	return monitor_profile_apply(server, m != NULL ? m->output : NULL, false,
+				     true, err, errlen);
 }
 
-void shale_monitor_profile_apply_resume(struct shale_server *server,
-					struct shale_monitor *m) {
+bool shale_monitor_profile_apply_resume(struct shale_server *server,
+					struct shale_monitor *m, char *err,
+					size_t errlen) {
 	/* Reapply KMS placement/mode and scoped settings, but do not rename,
 	 * remove, or refocus entries in the preserved desktop ring. */
-	monitor_profile_apply(server, m, true);
+	return monitor_profile_apply(server, m != NULL ? m->output : NULL, true,
+				     true, err, errlen);
+}
+
+bool shale_monitor_profile_apply_output(struct shale_server *server,
+					struct shale_output *output,
+					bool preserve_desktops, char *err,
+					size_t errlen) {
+	return monitor_profile_apply(server, output, preserve_desktops, true, err,
+				     errlen);
+}
+
+void shale_monitor_profile_apply_logical(struct shale_server *server,
+					 struct shale_output *output) {
+	char err[1];
+	monitor_profile_apply(server, output, false, false, err, sizeof(err));
 }

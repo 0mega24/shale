@@ -9,10 +9,8 @@
 # is the bspwm-shaped default surface documented in docs/ipc.md; adjust
 # freely, it's a starting point, not policy shale enforces.
 #
-# shale ships exactly one compiled-in default binding, super+j -- shalec
-# easymotion (src/keybind.c), which `wm -r` always restores regardless of
-# what shalerc adds. shalerc does not rebind super+j so that default stays
-# intact; every other binding below is this file's own choice.
+# shale ships compiled defaults for super+j EasyMotion and super+Tab Exposé
+# (src/keybind.c), which `wm -r` restores. This file leaves both intact.
 
 set -e
 
@@ -24,6 +22,9 @@ shalec config split_ratio 0.5
 shalec config focused_border_color "#89b4faff"
 shalec config normal_border_color "#45475aff"
 shalec config urgent_border_color "#f38ba8ff"
+shalec config overview.mode expose
+shalec config overview.layout natural
+shalec config overview.animation skippy
 
 # --- desktops -------------------------------------------------------------
 
@@ -34,6 +35,7 @@ shalec monitor -d "1 2 3 4 5 6 7 8 9"
 shalec wm --bind "super+Return" -- foot
 shalec wm --bind "super+q" -- shalec node -c
 shalec wm --bind "super+shift+q" -- shalec node -k
+shalec wm --bind "super+alt+Tab" -- shalec overview open --mode switch
 
 # super+j is left alone: it's shale's one compiled-in default
 # (super+j -- shalec easymotion, src/keybind.c), so directional focus uses
@@ -92,7 +94,7 @@ shalec wm --bind "super+shift+e" -- shalec wm -q
 # automatically whenever a matching physical monitor connects, regardless
 # of which port it's plugged into — see docs/ipc.md §11.
 
-# shalec monitor "DEL:U2720Q:ABC123" --pos 0,0 --mode 3840x2160@60
+# shalec monitor "DEL:U2720Q:ABC123" --pos 0,0 --mode 3840x2160@60 --scale 1 --transform normal --enabled true
 # shalec monitor "DEL:U2720Q:ABC123" -d "1 2 3 4"
 # shalec monitor "DEL:U2720Q:ABC123" -n desk-left
 # shalec config -m "DEL:U2720Q:ABC123" window_gap 12

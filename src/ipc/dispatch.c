@@ -1,3 +1,5 @@
+#include <limits.h>
+#include <math.h>
 #include <stdarg.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -831,24 +833,129 @@ static struct ipc_response exec_desktop(struct shale_server *server,
 	return resp_ok(NULL);
 }
 
-static struct shale_output *first_output(struct shale_server *server) {
-	if (wl_list_empty(&server->outputs)) {
-		return NULL;
-	}
-	struct shale_output *output;
-	wl_list_for_each(output, &server->outputs, link) { return output; }
-	return NULL;
-}
-
 static struct ipc_response exec_monitor(struct shale_server *server,
 					const struct ipc_monitor_command *cmd) {
-	struct shale_monitor *m = shale_focused_monitor(server);
+	struct shale_monitor *m =
+	    ipc_selector_resolve_monitor_ptr(server, &cmd->target);
+	struct shale_output *output = shale_output_resolve(server, &cmd->target);
+	struct shale_output_config config = {0};
+	bool has_output_action = false;
+	bool has_logical_action = false;
+	for (int i = 0; i < cmd->action_count; i++) {
+		const struct ipc_monitor_action *act = &cmd->actions[i];
+		switch (act->kind) {
+		case MACT_MODE: {
+			int consumed = 0;
+			double rate = 0;
+			int matched = sscanf(act->str, "%dx%d%n", &config.width,
+					     &config.height, &consumed);
+			if (matched != 2 || config.width <= 0 || config.height <= 0) {
+				return resp_err("invalid mode '%s'", act->str);
+			}
+			if (act->str[consumed] == '@') {
+				int rate_consumed = 0;
+				if (sscanf(act->str + consumed + 1, "%lf%n", &rate,
+					   &rate_consumed) != 1 || !isfinite(rate) ||
+				    rate <= 0 ||
+				    rate > INT_MAX / 1000.0 ||
+				    act->str[consumed + 1 + rate_consumed] != '\0') {
+					return resp_err("invalid mode '%s'", act->str);
+				}
+			} else if (act->str[consumed] != '\0') {
+				return resp_err("invalid mode '%s'", act->str);
+			}
+			config.refresh_mhz = (int)(rate * 1000);
+			config.has_mode = true;
+			has_output_action = true;
+			break;
+		}
+		case MACT_SCALE:
+			config.has_scale = true;
+			config.scale = act->scale;
+			has_output_action = true;
+			break;
+		case MACT_POS:
+			config.has_position = true;
+			config.x = act->x;
+			config.y = act->y;
+			has_output_action = true;
+			break;
+		case MACT_TRANSFORM:
+			config.has_transform = true;
+			config.transform = act->transform;
+			has_output_action = true;
+			break;
+		case MACT_ENABLED:
+			config.has_enabled = true;
+			config.enabled = act->enabled;
+			has_output_action = true;
+			break;
+		default:
+			has_logical_action = true;
+			break;
+		}
+	}
+	if (config.has_enabled && !config.enabled && has_logical_action) {
+		return resp_err("--enabled false cannot be combined with logical monitor actions");
+	}
+	if (config.has_enabled && !config.enabled &&
+	    (config.has_mode || config.has_scale || config.has_transform ||
+	     config.has_position)) {
+		return resp_err("--enabled false cannot be combined with other output settings");
+	}
+	if (has_output_action) {
+		char err[256];
+		bool was_unbound = output != NULL && output->monitor == NULL;
+		if (was_unbound && config.has_enabled && config.enabled) {
+			struct shale_output_config profile_config;
+			if (shale_monitor_profile_output_config(
+				server, output, &profile_config)) {
+				if (!config.has_mode && profile_config.has_mode) {
+					config.has_mode = true;
+					config.width = profile_config.width;
+					config.height = profile_config.height;
+					config.refresh_mhz =
+					    profile_config.refresh_mhz;
+				}
+				if (!config.has_scale && profile_config.has_scale) {
+					config.has_scale = true;
+					config.scale = profile_config.scale;
+				}
+				if (!config.has_transform &&
+				    profile_config.has_transform) {
+					config.has_transform = true;
+					config.transform =
+					    profile_config.transform;
+				}
+				if (!config.has_position &&
+				    profile_config.has_position) {
+					config.has_position = true;
+					config.x = profile_config.x;
+					config.y = profile_config.y;
+				}
+			}
+		}
+		if (!shale_output_configure(server, output, &config, err,
+					    sizeof(err))) {
+			return resp_err("%s", err);
+		}
+		if (was_unbound && output->monitor != NULL) {
+			shale_monitor_profile_apply_logical(server, output);
+		}
+		m = output->monitor;
+	}
+	if (m == NULL && has_logical_action) {
+		return resp_err("no such monitor");
+	}
 	for (int i = 0; i < cmd->action_count; i++) {
 		const struct ipc_monitor_action *act = &cmd->actions[i];
 		switch (act->kind) {
 		case MACT_FOCUS: {
-			struct shale_monitor *target =
-			    ipc_selector_resolve_monitor_ptr(server, &act->sel);
+			struct shale_monitor *target = m;
+			if (act->sel.present) {
+				target = ipc_selector_resolve_monitor_ptr(server,
+								  &act->sel);
+			}
 			if (target == NULL) {
 				return resp_err("no such monitor");
 			}
@@ -896,55 +1003,12 @@ static struct ipc_response exec_monitor(struct shale_server *server,
 		case MACT_RENAME:
 			snprintf(m->name, sizeof(m->name), "%s", act->str);
 			break;
-		case MACT_MODE: {
-			struct shale_output *output = first_output(server);
-			if (m->output != NULL) {
-				output = m->output;
-			}
-			if (output == NULL)
-				return resp_err("no monitor available");
-			int w = 0, h = 0;
-			double rate = 0;
-			if (sscanf(act->str, "%dx%d@%lf", &w, &h, &rate) < 2) {
-				return resp_err("invalid mode '%s'", act->str);
-			}
-			struct wlr_output_state state;
-			wlr_output_state_init(&state);
-			wlr_output_state_set_custom_mode(&state, w, h,
-							 (int)(rate * 1000));
-			wlr_output_commit_state(output->wlr_output, &state);
-			wlr_output_state_finish(&state);
-			shale_output_update_monitor_rect(server, output);
-			break;
-		}
-		case MACT_SCALE: {
-			struct shale_output *output = first_output(server);
-			if (m->output != NULL) {
-				output = m->output;
-			}
-			if (output == NULL)
-				return resp_err("no monitor available");
-			struct wlr_output_state state;
-			wlr_output_state_init(&state);
-			wlr_output_state_set_scale(&state, act->scale);
-			wlr_output_commit_state(output->wlr_output, &state);
-			wlr_output_state_finish(&state);
-			shale_output_update_monitor_rect(server, output);
-			break;
-		}
-		case MACT_POS: {
-			struct shale_output *output = first_output(server);
-			if (m->output != NULL) {
-				output = m->output;
-			}
-			if (output == NULL)
-				return resp_err("no monitor available");
-			wlr_output_layout_add(server->output_layout,
-					      output->wlr_output, act->x,
-					      act->y);
-			shale_output_update_monitor_rect(server, output);
-			break;
-		}
+		case MACT_MODE:
+		case MACT_SCALE:
+		case MACT_POS:
+		case MACT_TRANSFORM:
+		case MACT_ENABLED:
+			break; /* committed atomically above */
 		}
 	}
 	return resp_ok(NULL);
@@ -1688,6 +1752,31 @@ exec_easymotion(struct shale_server *server,
 }
 
 static struct ipc_response
+exec_overview(struct shale_server *server,
+	      const struct ipc_overview_command *cmd) {
+	if (cmd->verb == OVERVIEW_CLOSE) {
+		shale_overview_close(server);
+		return resp_ok(NULL);
+	}
+	if (cmd->verb == OVERVIEW_TOGGLE && server->overview.active &&
+	    server->overview.phase != SHALE_OVERVIEW_CLOSING) {
+		shale_overview_close(server);
+		return resp_ok(NULL);
+	}
+	struct shale_overview_options options = {
+	    .mode = cmd->mode[0] != '\0' ? cmd->mode : NULL,
+	    .filter = cmd->filter[0] != '\0' ? cmd->filter : NULL,
+	    .layout = cmd->layout[0] != '\0' ? cmd->layout : NULL,
+	    .action = cmd->action[0] != '\0' ? cmd->action : NULL,
+	    .reverse = cmd->reverse,
+	};
+	char err[256];
+	if (!shale_overview_open_with_options(server, &options, err, sizeof(err)))
+		return resp_err("%s", err);
+	return resp_ok(NULL);
+}
+
+static struct ipc_response
 exec_subscribe(struct shale_server *server,
 	       const struct ipc_subscribe_command *cmd,
 	       struct shale_ipc_connection *conn) {
@@ -1730,6 +1819,8 @@ struct ipc_response ipc_exec(struct shale_server *server,
 		return exec_wm(server, &cmd->u.wm);
 	case SUBJ_EASYMOTION:
 		return exec_easymotion(server, &cmd->u.easymotion);
+	case SUBJ_OVERVIEW:
+		return exec_overview(server, &cmd->u.overview);
 	case SUBJ_SCRATCHPAD:
 		return exec_scratchpad(server, &cmd->u.scratchpad);
 	case SUBJ_SUBSCRIBE:

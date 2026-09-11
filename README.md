@@ -15,6 +15,10 @@ The compositor owns the tree, input grabs, effect state, and IPC socket.
 External programs configure it through `shalec`, following the
 `bspc`-shaped command surface in `docs/ipc.md`.
 
+For one consolidated inventory of the Lua API, runtime configuration
+defaults, rules, IPC subjects and events, and implemented/planned feature
+status, see `docs/configuration-and-features.md`.
+
 ## Status
 
 The v2 scenefx rebuild builds, links, and passes its test suite

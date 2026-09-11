@@ -217,7 +217,7 @@ still the guardrail for every feature in this repo. Features may be
 planned as PRDs, but code does not enter `src/` until `SCOPE.md` admits
 the idea and records the sequencing decision.
 
-**Docs:** `SCOPE.md`, `prd-overview-mission-control.md`,
+**Docs:** `SCOPE.md`, `docs/prd-overview-mission-control.md`,
 `prd-native-zoom.md`, `prd-hybrid-workspace-groups.md`,
 `prd-portal-obs-polish.md`, `prd-touchpad-gestures.md`,
 `prd-non-bsp-layouts.md`, `prd-screenshot-clipboard-wrappers.md`
@@ -632,14 +632,14 @@ before writing the feature, not during. It's also after Step 7 because
 Stage 4a rewrites `keybind.c`'s ownership, and FR-I3's switch mode needs
 modifier-release detection in exactly that file.
 
-**Docs:** `prd-overview-mission-control.md` (all of it, especially Open
+**Docs:** `docs/prd-overview-mission-control.md` (all of it, especially Open
 Questions), `src/animation.c`, `src/animation_profile.c`,
 `src/surface.c`'s `animation_apply_box`, `src/easymotion.c`
 
 **Prompt:**
 ```text
 Rendering spike for the Overview (Mission Control) feature. Read
-prd-overview-mission-control.md in full first. Do NOT implement the
+docs/prd-overview-mission-control.md in full first. Do NOT implement the
 feature in this step — the PRD flags four open questions that must be
 answered with real code experiments before its MUSTs can be locked in.
 Produce answers and a short spike report, plus throwaway or minimal
@@ -678,7 +678,7 @@ should implicitly drop fullscreen state.
 Deliverable: a spike report at docs/overview-spike.md with a concrete
 answer to each, and a recommendation on whether each affected PRD
 requirement stays a MUST, softens to a SHOULD, or moves to the PRD's
-Phase 2 list. Then amend prd-overview-mission-control.md's Open Questions
+Phase 2 list. Then amend docs/prd-overview-mission-control.md's Open Questions
 section with the resolutions. Do not start implementation.
 ```
 
@@ -729,7 +729,7 @@ animation profile literally named `skippy`** — "scale+fade (0.8→1.0,
 consumer. The overview is what it was named for, and it should be the
 default for `overview.animation`.
 
-**Docs:** `prd-overview-mission-control.md`, `docs/overview-spike.md`,
+**Docs:** `docs/prd-overview-mission-control.md`, `docs/overview-spike.md`,
 `docs/ipc.md` §12, `SCOPE.md` (the Step 2 entry), `src/easymotion.c`
 
 **Prompt:**
@@ -737,7 +737,7 @@ default for `overview.animation`.
 Amend the Overview PRD with skippy-xd's design contributions, then
 implement Overview v1.
 
-PART A — PRD amendment. prd-overview-mission-control.md is derived from
+PART A — PRD amendment. docs/prd-overview-mission-control.md is derived from
 gfhdhytghd/hymission. richardgv/skippy-xd is a second, meaningfully
 different reference (X11 expose + alt-tab switcher). Add a "skippy-xd
 derived requirements" section covering four things the current PRD

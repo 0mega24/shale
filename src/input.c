@@ -95,6 +95,12 @@ static void keyboard_handle_key(struct wl_listener *listener, void *data) {
 
 	uint32_t modifiers = wlr_keyboard_get_modifiers(keyboard->wlr_keyboard);
 	bool released = event->state == WL_KEYBOARD_KEY_STATE_RELEASED;
+	/* Modal handlers run before the binding matcher and intentionally consume
+	 * releases. Stop repeat here so entering a modal command can never leave
+	 * its launcher repeating indefinitely. */
+	if (released) {
+		shale_bindings_stop_repeat(server);
+	}
 
 	/* Both press and release: @-release chords and the mid-chain Escape
 	 * abort need release events too. */
@@ -104,8 +110,11 @@ static void keyboard_handle_key(struct wl_listener *listener, void *data) {
 		bool replay = false;
 		if (handle_vt_switch(server, modifiers, syms[i], released)) {
 			handled = true;
+		} else if (shale_overview_handle_key(server, syms[i],
+					      released)) {
+			handled = true;
 		} else if (shale_easymotion_handle_key(server, syms[i],
-						       released)) {
+					       released)) {
 			handled = true;
 		} else if (shale_bindings_handle_key(server, modifiers, syms[i],
 						     released, &replay)) {

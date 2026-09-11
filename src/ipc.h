@@ -24,6 +24,7 @@ enum ipc_subject {
 	SUBJ_CONFIG,
 	SUBJ_WM,
 	SUBJ_EASYMOTION,
+	SUBJ_OVERVIEW,
 	SUBJ_SCRATCHPAD,
 	SUBJ_SUBSCRIBE,
 };
@@ -145,6 +146,8 @@ enum ipc_monitor_action_kind {
 	MACT_MODE,
 	MACT_SCALE,
 	MACT_POS,
+	MACT_TRANSFORM,
+	MACT_ENABLED,
 };
 
 #define IPC_MAX_NAMES 32
@@ -157,6 +160,8 @@ struct ipc_monitor_action {
 	char str[64];
 	double scale;
 	int x, y;
+	int transform;
+	bool enabled;
 };
 
 struct ipc_monitor_command {
@@ -247,6 +252,21 @@ struct ipc_easymotion_command {
 	char action[512];
 };
 
+enum ipc_overview_verb {
+	OVERVIEW_OPEN,
+	OVERVIEW_CLOSE,
+	OVERVIEW_TOGGLE,
+};
+
+struct ipc_overview_command {
+	enum ipc_overview_verb verb;
+	char mode[16];
+	char filter[32];
+	char layout[16];
+	char action[512];
+	bool reverse;
+};
+
 enum ipc_scratchpad_verb {
 	SCRATCH_TOGGLE,
 	SCRATCH_HIDE,
@@ -284,6 +304,7 @@ struct ipc_command {
 		struct ipc_config_command config;
 		struct ipc_wm_command wm;
 		struct ipc_easymotion_command easymotion;
+		struct ipc_overview_command overview;
 		struct ipc_scratchpad_command scratchpad;
 		struct ipc_subscribe_command subscribe;
 	} u;
