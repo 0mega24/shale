@@ -12,12 +12,13 @@ checks. In the current development environment, `alacritty` is available at
 `test/headless_client.c` remains the automated Layer 2 client, not a
 replacement for a real terminal in manual QA.
 
-## Focused-monitor overview smoke
+## Global overview and workspace-carousel smoke
 
 1. Build and launch Shale on a real/nested output, then open windows on at
    least two desktops, including one floating and one fullscreen window.
 2. Press `Super+Tab` (or run `shalec overview open`). Confirm a dimmed mosaic
-   shows every eligible window on the focused monitor, grouped by desktop,
+   spans every connected monitor and shows every eligible window from every
+   desktop ring on its owning monitor, grouped by desktop,
    including the non-visible desktop's last committed previews. Confirm visible
    cards travel continuously from their source boxes, hidden-desktop cards fade
    in, and the backdrop fades without a one-frame flash.
@@ -36,6 +37,14 @@ replacement for a real terminal in manual QA.
    directions, and confirm the filmstrip cycles and commits on Super release.
 8. Animate a visible client and open/close a popup. Confirm its retained card
    refreshes no more than once per output frame without flashing stale geometry.
+9. Give a window a non-zero `corner.radius`. Confirm its preview, shadow, and
+   selection highlight share the same scaled radius throughout animation.
+10. Run `shalec overview open --mode workspaces`. Confirm every desktop,
+    including empty ones, appears on its owning monitor. Navigate with arrows
+    or Tab, then use Enter or click a miniature to jump to that desktop.
+11. Begin a tiled pointer move and press Escape. Confirm the preview and grab
+    cursor disappear. Repeat while closing the grabbed client and confirm the
+    invalid grab self-cancels on the next pointer motion.
 
 The controller/parser/layout paths are automated by the unit and contract
 tests. Multi-buffer visual fidelity and GPU timing still require this manual

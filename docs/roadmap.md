@@ -833,18 +833,19 @@ Core planned work:
   `entry->desktop == NULL` meaning "shown on whichever desktop is
   focused on its monitor") rather than reusing the accidental behavior
   the bug fix just removed.
-- **Focused-monitor overview v1:** core implementation completed 2026-09-11. The
+- **Connected-monitor overview:** core implementation completed 2026-09-11. The
   missing PRD was restored at `docs/prd-overview-mission-control.md`, the rendering
   questions were resolved in `docs/overview-spike.md`, and the pure sectioned
   grid/switch-filmstrip layout core is implemented and unit-tested in
   `src/overview_layout.c`. `src/overview.c` now supplies retained multi-buffer
-  previews, all-desktop collection on the focused monitor, modal keyboard and
-  pointer input, selection actions, a dimmed SceneFX UI overlay, `overview`
+  previews, all-desktop collection across connected monitors, modal keyboard
+  and pointer input, selection actions, a global dimmed SceneFX UI overlay, `overview`
   IPC, `overview.*` config, and a default binding. Source-to-target open/close
   animation, a real transition state machine, natural layout with packed-grid
   fallback, a separate switch filmstrip, stable rebuild selection, and
-  frame-coalesced preview refresh are implemented. Remaining work is limited to
-  jump/desktop labels and real GPU visual/performance validation. Captured in
+  frame-coalesced preview refresh, radius-matched selection chrome, and an
+  empty-desktop-aware workspace carousel are implemented. Remaining work is
+  limited to jump/desktop text labels and physical-GPU visual/performance validation. Captured in
   `docs/prd-overview-mission-control.md` and admitted to Core by `SCOPE.md`.
 - **Overview rendering spike:** complete at the source-analysis level in
   `docs/overview-spike.md`. SceneFX has no subtree-scale primitive; Shale will
@@ -860,9 +861,9 @@ Core planned work:
   rather than enter the BSP tree.
 
 Overview follow-on work:
-- **All-monitor overview:** not implemented. Depends on Phase 4d workspace
-  groups so it sees group topology, parked members, collapsed roles, and
-  missing-role policy rather than raw per-monitor rings.
+- **Parked workspace-group overview:** not implemented. Connected-output rings
+  are composed now; a later extension may place parked members, collapsed
+  roles, and missing-role policy into the carousel.
 - **Touchpad gestures for overview/workspaces:** not implemented. Captured
   in `prd-touchpad-gestures.md`; waits on overview v1 and workspace-group
   semantics. First target is four-finger overview toggle and three-finger
@@ -950,9 +951,8 @@ ideas. Items with PRDs should update their PRD, `SCOPE.md`, this roadmap,
 and `docs/phase-audit.md` together when status changes.
 
 Important sequencing decisions:
-- Workspace groups (Phase 4d) precede all-monitor overview because
-  overview must present Shale's real workspace topology, not raw
-  per-monitor rings.
+- Workspace groups (Phase 4d) precede showing parked/collapsed roles in the
+  overview; connected per-monitor rings no longer depend on that extension.
 - Overview v1 precedes touchpad gestures because gestures need a target
   interaction to drive.
 - Overview's multi-surface/per-subtree scaling spike precedes native

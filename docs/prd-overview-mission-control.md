@@ -1,6 +1,6 @@
 # Overview / Mission Control product requirements
 
-Status: focused-monitor animated Exposé and switch core implemented; GPU visual validation pending  
+Status: connected-monitor Exposé, switcher, and workspace carousel implemented; physical-GPU visual validation pending
 Restored and amended: 2026-09-11
 
 This document restores the Overview PRD referenced by `SCOPE.md`, the roadmap,
@@ -12,10 +12,12 @@ results in `docs/overview-spike.md`.
 
 Shale provides a compositor-native modal view for finding and acting on open
 windows without destroying the BSP layout. Expose mode shows every eligible
-window on the focused monitor, grouped by desktop, as non-overlapping previews.
-Switch mode provides a separate compact filmstrip for hold-modifier window
-cycling. Both modes are instant, keyboard- and pointer-operable, and leave the
-underlying tree and client geometry untouched.
+window across connected monitors and their desktop rings as non-overlapping
+previews on the owning monitor. Switch mode provides a separate compact
+filmstrip for hold-modifier window cycling. Workspace mode provides an
+aspect-correct carousel of every connected desktop, including empty desktops.
+All modes are keyboard- and pointer-operable and leave the underlying tree and
+client geometry untouched.
 
 The feature is built into Shale. It is not a plugin, external screenshot tool,
 or compositor-side application launcher.
@@ -37,8 +39,7 @@ or compositor-side application launcher.
 - Creating or removing desktops in the overview.
 - Scratchpad previews.
 - Touchpad gestures.
-- All-monitor composition. V1 targets the focused monitor; a later version
-  consumes workspace-group topology rather than flattening raw outputs.
+- Parked or collapsed workspace-group roles without a connected output.
 - Forcing hidden-workspace clients to render new frames.
 - A new shader, Wayland protocol, or extension/plugin ABI.
 - Drag-and-drop window movement. The IPC action exists in v1; direct dragging
@@ -48,7 +49,7 @@ or compositor-side application launcher.
 
 - **Preview:** compositor-owned retained scene buffers representing one
   toplevel, including its subsurfaces and committed popups.
-- **Section:** the previews belonging to one desktop on the focused monitor.
+- **Section:** the previews belonging to one desktop on its owning monitor.
 - **Expose mode:** a non-overlapping, sectioned mosaic of eligible windows.
 - **Switch mode:** a centered horizontal filmstrip ordered for rapid cycling.
 - **Selected preview:** the keyboard/switch target. Hover may optionally track
@@ -67,20 +68,21 @@ or compositor-side application launcher.
   floating geometry, fullscreen state, or stacking.
 - FR-S4: Selecting a window closes the overlay, then dispatches its action
   through `ipc_parse()` and `ipc_exec()`.
-- FR-S5: An empty eligible set returns an execution error and creates no scene
-  nodes.
+- FR-S5: An empty eligible set returns an execution error for window modes;
+  workspace mode remains valid because empty desktops are selectable objects.
 - FR-S6: Opening while EasyMotion or an interactive move/resize is active is
   rejected. Session lock always wins and tears down overview.
 
 ### Window collection and scope
 
-- FR-C1: V1 collects normal tiled, pseudo-tiled, floating, and fullscreen
-  toplevels owned by desktops on the focused monitor.
+- FR-C1: Exposé collects normal tiled, pseudo-tiled, floating, and fullscreen
+  toplevels owned by every desktop on every connected monitor.
 - FR-C2: Hidden flags exclude a window. Scratchpad, layer-shell, session-lock,
   unmanaged override-redirect, and popup-only surfaces are excluded as cards.
 - FR-C3: `all-desktops` is the expose default and groups cards by desktop ring
   order. Empty desktops are omitted.
-- FR-C4: `current-desktop` limits collection to the focused desktop.
+- FR-C4: `current-desktop` limits collection to the active desktop of each
+  connected monitor.
 - FR-C5: `current-app` limits collection to the focused toplevel's app ID/class.
 - FR-C6: The initial selection is the focused toplevel when eligible; otherwise
   it is the first card in visual order.
@@ -166,7 +168,7 @@ belongs behind solver evidence rather than being exposed speculatively.
 
 | Key | Type | Default | Values / meaning |
 | --- | --- | --- | --- |
-| `overview.mode` | enum | `expose` | `expose`, `switch` |
+| `overview.mode` | enum | `expose` | `expose`, `switch`, `workspaces` |
 | `overview.filter` | enum | `all-desktops` | `all-desktops`, `current-desktop`, `current-app` |
 | `overview.layout` | enum | `natural` | `grid`, `natural` |
 | `overview.action` | string | `node -f {}` | Internal IPC action template |
@@ -192,7 +194,7 @@ The exact flag table belongs in `docs/ipc.md`. Required semantic operations:
 
 ```text
 shalec overview [toggle|open|close]
-    [--mode expose|switch]
+    [--mode expose|switch|workspaces]
     [--filter all-desktops|current-desktop|current-app]
     [--layout grid|natural]
     [--reverse]
@@ -242,8 +244,8 @@ JSON events contain the same fields with normal protocol versioning rules.
 
 ## Acceptance criteria
 
-- AC-1: Expose opens on the focused monitor and shows all eligible desktops as
-  ordered, non-overlapping sections.
+- AC-1: Expose spans connected monitors and shows every eligible desktop ring
+  as ordered, non-overlapping sections on its owning monitor.
 - AC-2: Grid output satisfies every FR-L7 invariant for fixtures and randomized
   inputs.
 - AC-3: Natural output satisfies invariants or explicitly falls back to grid.
@@ -264,11 +266,15 @@ JSON events contain the same fields with normal protocol versioning rules.
 - AC-14: Existing test suites pass unchanged when overview is not entered.
 - AC-15: Empty input fails without allocating an overlay.
 - AC-16: The 1,000-cycle teardown test and performance target pass.
+- AC-17: Workspace mode renders every connected desktop, including empty ones,
+  and keyboard or pointer activation switches the owning monitor to it.
+- AC-18: Preview content, shadow, and selection chrome retain matching scaled
+  corner radii for the complete transition.
 
 ## Follow-on phases
 
-- All-monitor overview based on workspace roles/groups, including parked and
-  collapsed members.
+- Optional inclusion of parked and collapsed workspace-group roles on a
+  connected monitor.
 - Four-finger open/close and three-finger section navigation.
 - Drag/drop between existing desktops, then create/remove desktop affordances.
 - Scratchpad previews.

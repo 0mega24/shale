@@ -23,6 +23,10 @@ if [ -x "${HEADLESS_CLIENT_BIN:-}" ]; then
 	"$SHALEC_BIN" overview open --mode switch --layout grid --reverse ||
 		fail "reverse switch open failed"
 	"$SHALEC_BIN" overview close || fail "switch close failed"
+	sleep 0.3
+	"$SHALEC_BIN" overview open --mode workspaces ||
+		fail "workspace carousel open failed"
+	"$SHALEC_BIN" overview close || fail "workspace carousel close failed"
 
 	kill "$CLIENT_PID" 2>/dev/null
 	wait "$CLIENT_PID" 2>/dev/null || true

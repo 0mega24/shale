@@ -526,6 +526,11 @@ void shale_reset_cursor_mode(struct shale_server *server) {
 static void process_cursor_move(struct shale_server *server, uint32_t time) {
 	(void)time;
 	struct shale_toplevel *toplevel = server->grabbed_toplevel;
+	if (toplevel == NULL || toplevel->node == NULL ||
+	    toplevel->scene_tree == NULL) {
+		shale_reset_cursor_mode(server);
+		return;
+	}
 	int x = server->cursor->x - server->grab_x;
 	int y = server->cursor->y - server->grab_y;
 	if (toplevel->node != NULL) {
@@ -624,6 +629,7 @@ static void process_tiled_move(struct shale_server *server) {
 		current = dragged->node;
 	}
 	if (current == NULL) {
+		shale_reset_cursor_mode(server);
 		return;
 	}
 

@@ -527,6 +527,10 @@ static void test_overview_verbs(void) {
 	CHECK(strcmp(cmd.u.overview.layout, "grid") == 0);
 	CHECK(cmd.u.overview.reverse);
 	CHECK(strcmp(cmd.u.overview.action, "node -f {}") == 0);
+	char *workspaces[] = {"overview", "open", "--mode", "workspaces"};
+	CHECK(parse(workspaces, 4, &cmd));
+	CHECK(cmd.u.overview.verb == OVERVIEW_OPEN);
+	CHECK(strcmp(cmd.u.overview.mode, "workspaces") == 0);
 
 	char *bad[] = {"overview", "explode"};
 	CHECK(!parse(bad, 2, &cmd));

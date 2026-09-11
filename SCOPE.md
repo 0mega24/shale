@@ -71,8 +71,9 @@ core is solid, not a separate release someday.
   surface.
 - Overview / Mission Control (added 2026-07-27 by explicit project
   decision; full requirements in `docs/prd-overview-mission-control.md`): a
-  compositor-native modal overlay that scales every eligible window on the
-  focused monitor into non-overlapping live previews grouped per desktop,
+  compositor-native modal overlay that scales every eligible window across
+  connected monitors and their desktop rings into non-overlapping retained
+  previews grouped per desktop on the owning monitor,
   over a dimmed/blurred backdrop, and lets the user pick one by jump-key,
   mouse, or hold-and-cycle switch mode. **Built in, not a plugin.**
   scenefx-native — the backdrop blur and preview corners are existing
@@ -80,8 +81,9 @@ core is solid, not a separate release someday.
   the modal pattern `src/easymotion.c` already established (input grab,
   reassert-on-top, `{}`-substituted action template through the internal
   IPC path) and reuses `src/animation.c`'s tween loop rather than adding a
-  second one. **v1 is the focused monitor only**; an all-monitors overview
-  is deferred. **Touchpad gestures are explicitly deferred** and stay a
+  second one. A separate workspace-carousel mode shows every connected
+  desktop, including empty ones, and activates it directly. Parked/collapsed
+  workspace-group roles remain deferred. **Touchpad gestures are explicitly deferred** and stay a
   later-stage item below — they do not enter scope with this entry.
   Two references worth reading before designing shale's own, same spirit
   as checking `0mega24/bspwm` before the scratchpad: `gfhdhytghd/hymission`

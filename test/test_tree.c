@@ -363,6 +363,11 @@ static void test_tiled_move_preview_fades_and_moves_independently(void) {
 	CHECK(server.tiled_move_preview->node.x == 100);
 	CHECK(server.tiled_move_preview->color[3] > 0.79f &&
 	      server.tiled_move_preview->color[3] < 0.81f);
+	server.grabbed_toplevel = (struct shale_toplevel *)(uintptr_t)1;
+	server.cursor_mode = SHALE_CURSOR_PASSTHROUGH;
+	shale_reset_cursor_mode(&server);
+	CHECK(server.grabbed_toplevel == NULL);
+	CHECK(server.tiled_move_preview == NULL);
 	wlr_scene_node_destroy(&server.scene->tree.node);
 }
 

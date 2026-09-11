@@ -126,6 +126,10 @@ out=$("$SHALEC_BIN" query -m focused -D)
 move" ] || fail "query -m focused -D expected left/move, got '$out'"
 out=$("$SHALEC_BIN" query -m next -D)
 [ "$out" = "right" ] || fail "query -m next -D expected right, got '$out'"
+"$SHALEC_BIN" overview open --mode workspaces ||
+	fail "workspace carousel should span both headless monitors"
+"$SHALEC_BIN" overview close || fail "multi-monitor workspace carousel close failed"
+sleep 0.3
 out=$("$SHALEC_BIN" query -d right -D)
 [ "$out" = "right" ] || fail "query -d right -D expected right, got '$out'"
 out=$("$SHALEC_BIN" query -m focused -M)
@@ -190,6 +194,13 @@ while ! grep -q mapped "$CLIENT_LOG" 2>/dev/null; do
 	fi
 	sleep 0.1
 done
+# Focus remains on the source monitor while MonProbe is routed to the other
+# monitor. A successful open therefore proves collection is global rather than
+# accidentally following only the focused monitor.
+"$SHALEC_BIN" overview open --mode expose ||
+	fail "global expose should collect a window from the non-focused monitor"
+"$SHALEC_BIN" overview close || fail "global expose close failed"
+sleep 0.3
 out=$("$SHALEC_BIN" query -T)
 case "$out" in
 	*'"app_id":"MonProbe"'*) fail "monitor=next rule should keep MonProbe off source monitor, got '$out'" ;;

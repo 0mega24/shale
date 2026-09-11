@@ -25,6 +25,7 @@ shalec config urgent_border_color "#f38ba8ff"
 shalec config overview.mode expose
 shalec config overview.layout natural
 shalec config overview.animation skippy
+shalec config overview.workspace_strip_height 0.30
 
 # --- desktops -------------------------------------------------------------
 
@@ -36,6 +37,7 @@ shalec wm --bind "super+Return" -- foot
 shalec wm --bind "super+q" -- shalec node -c
 shalec wm --bind "super+shift+q" -- shalec node -k
 shalec wm --bind "super+alt+Tab" -- shalec overview open --mode switch
+shalec wm --bind "super+grave" -- shalec overview toggle --mode workspaces
 
 # super+j is left alone: it's shale's one compiled-in default
 # (super+j -- shalec easymotion, src/keybind.c), so directional focus uses

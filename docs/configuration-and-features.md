@@ -255,7 +255,7 @@ and animation selection are desktop/monitor/role scope-aware.
 | `easymotion.background_color` | color | `#0A0D0FE0` | Label background |
 | `easymotion.border_color` | color | `#D9EBFFFF` | Label border |
 | `easymotion.text_color` | color | `#FFFFFFFF` | Label text |
-| `overview.mode` | enum | `expose` | Spatial mosaic or centered `switch` filmstrip |
+| `overview.mode` | enum | `expose` | Global per-monitor mosaic, centered `switch` filmstrip, or `workspaces` carousel |
 | `overview.filter` | enum | `all-desktops` | `all-desktops`, `current-desktop`, or `current-app` |
 | `overview.layout` | enum | `natural` | Spatially stable `natural` placement or common-scale packed `grid` |
 | `overview.animation` | profile | `skippy` | Open, close, and geometry animation profile |
@@ -269,9 +269,12 @@ and animation selection are desktop/monitor/role scope-aware.
 | `overview.section_label_height` | integer px | `0` | Reserved section-label space |
 | `overview.min_preview_short_edge` | integer px | `48` | Preferred readability floor; falls back to 1px to keep every window visible |
 | `overview.max_preview_scale` | number | `1.0` | Maximum preview scale; positive values cap upscaling |
-| `overview.dim_color` | color | `#000000A0` | Focused-monitor backdrop |
+| `overview.dim_color` | color | `#000000A0` | Backdrop spanning all connected monitors |
 | `overview.selection_color` | color | `#5CC4C4FF` | Selected-card outline |
 | `overview.selection_width` | integer px | `4` | Selected-card outline width, clamped to 1–32 |
+| `overview.workspace_gap` | integer px | `20` | Gap between workspace miniatures |
+| `overview.workspace_strip_height` | number | `0.30` | Fraction of each monitor reserved for its workspace strip |
+| `overview.workspace_background_color` | color | `#20242bd9` | Workspace miniature background |
 | `session.vt_switching` | boolean | `true` | Permit compositor-handled VT switching |
 | `xwayland.enabled` | boolean | `true` | Start/stop Xwayland; global-only |
 | `idle.dim_color` | color | `#00000090` | Internal full-scene idle dim overlay |
@@ -326,7 +329,7 @@ connection open. The protocol version is 2 and messages are capped at 1 MiB.
 | `wm` | dump/load state; soft/hard restart; quit; status; bind/unbind/list bindings |
 | `scratchpad` | toggle, hide, hide focused, close, cycle, list profiles, promote |
 | `easymotion` | show labels and dispatch default or `{}`-substituted custom action |
-| `overview` | open, close, or toggle the retained all-desktop Exposé view on the focused monitor |
+| `overview` | open, close, or toggle global Exposé, window-switcher, or workspace-carousel modes |
 | `subscribe` | all or filtered events, terse or newline-delimited JSON |
 
 For exact argument grammar and response schemas, use `docs/ipc.md` §5–§6.

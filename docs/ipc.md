@@ -323,7 +323,7 @@ Shale-extension namespaces:
 | `bindings.*` | `chain_timeout_ms`, `repeat_delay_ms`, `repeat_interval_ms` |
 | `scratchpad.*`, `scratch.*` | `spawn_command`, `default`, `profile_<NAME>`; `width_ratio`, `height_ratio` |
 | `easymotion.*` | `keys`, `font`, `font_file`, `font_size`, `padding_x`, `padding_y`, `min_width`, `min_height`, `corner_radius`, `border_width`, `background_color`, `border_color`, `text_color` |
-| `overview.*` | `mode`, `filter`, `layout`, `action`, `animation`, `blur`, `focus_follows_mouse`, `switch_release_key`, `outer_gap`, `inner_gap`, `section_gap`, `section_label_height`, `min_preview_short_edge`, `max_preview_scale`, `dim_color`, `selection_color`, `selection_width` |
+| `overview.*` | `mode`, `filter`, `layout`, `action`, `animation`, `blur`, `focus_follows_mouse`, `switch_release_key`, `outer_gap`, `inner_gap`, `section_gap`, `section_label_height`, `min_preview_short_edge`, `max_preview_scale`, `dim_color`, `selection_color`, `selection_width`, `workspace_gap`, `workspace_strip_height`, `workspace_background_color` |
 | `layout.*` | `min_window_width`, `min_window_height`, `min_window_width_ratio`, `min_window_height_ratio` |
 | `navigation.*` | `cross_monitor` |
 | `bsp.*` | `overflow_policy` (only `float` is implemented) |
@@ -468,32 +468,39 @@ name is used in place of `easymotion.font`. An invalid or unreadable path
 logs an error and falls back to `easymotion.font`/`"Sans Bold"` rather
 than failing the command.
 
-### `overview` — focused-monitor Exposé
+### `overview` — global Exposé, window switcher, and workspace carousel
 
 ```
 shalec overview [toggle|open|close]
-    [--mode expose|switch]
+    [--mode expose|switch|workspaces]
     [--filter all-desktops|current-desktop|current-app]
     [--layout natural|grid] [--reverse]
     [--action "node -f {}"]
 ```
 
 With no verb, `toggle` is implied. Exposé mode creates a compositor-owned,
-sectioned mosaic of retained window previews on the focused monitor. Natural
-layout preserves source-window spatial relationships and falls back to the
-deterministic common-scale packed grid when overlap removal cannot fit. Switch
-mode is a separate centered filmstrip; repeated invocations cycle and releasing
+sectioned mosaic for every connected monitor and includes the complete desktop
+ring on each monitor. Natural layout preserves source-window spatial
+relationships and falls back to the deterministic common-scale packed grid
+when overlap removal cannot fit. Switch mode is a separate centered filmstrip
+across the complete output layout; repeated invocations cycle and releasing
 `overview.switch_release_key` commits. Opening and closing interpolate retained
 multi-buffer cards between source and target boxes using
 `overview.animation` (default `skippy`) without resizing clients. Source commits
 are coalesced to one retained-preview refresh per output frame.
+
+`workspaces` mode is the workspace carousel. It renders every desktop,
+including empty desktops, as an aspect-correct miniature on its owning monitor.
+The active desktop starts selected. Arrow keys, `h/j/k/l`, or Tab move through
+the global monitor/desktop order; Enter, Space, or clicking a miniature jumps to
+it. Clicking a window inside a miniature jumps to and focuses that window.
 
 Arrow keys or `h/j/k/l` move the selection, `Tab` advances, `Enter`, `Space`,
 or left click focuses the selected window, middle click requests a graceful
 close, and `Escape` cancels without changing focus. Opening, closing, and
 transition interruption are idempotent.
 
-`overview.mode` is `expose` (default) or `switch`; `overview.layout` is
+`overview.mode` is `expose` (default), `switch`, or `workspaces`; `overview.layout` is
 `natural` (default) or `grid`. `overview.filter` is `all-desktops` (default), `current-desktop`, or
 `current-app`. `overview.action` defaults to `node -f {}` and uses the same
 internal IPC substitution convention as EasyMotion. Geometry and appearance
@@ -503,7 +510,9 @@ are controlled by `overview.outer_gap`, `overview.inner_gap`,
 `overview.dim_color`, `overview.selection_color`, and
 `overview.selection_width`. `overview.blur` optionally enables the SceneFX
 backdrop blur and `overview.focus_follows_mouse` controls hover selection. The
-built-in default binding is `Super+Tab`.
+built-in default binding is `Super+Tab`. Workspace-strip geometry and styling
+use `overview.workspace_gap`, `overview.workspace_strip_height`, and
+`overview.workspace_background_color`.
 
 ### `subscribe` — event stream
 

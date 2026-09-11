@@ -108,7 +108,15 @@ static void keyboard_handle_key(struct wl_listener *listener, void *data) {
 	bool forward = false;
 	for (int i = 0; i < nsyms; i++) {
 		bool replay = false;
-		if (handle_vt_switch(server, modifiers, syms[i], released)) {
+		if (released && syms[i] == server->suppress_grab_release) {
+			server->suppress_grab_release = XKB_KEY_NoSymbol;
+			handled = true;
+		} else if (!released && syms[i] == XKB_KEY_Escape &&
+			   server->cursor_mode != SHALE_CURSOR_PASSTHROUGH) {
+			server->suppress_grab_release = syms[i];
+			shale_reset_cursor_mode(server);
+			handled = true;
+		} else if (handle_vt_switch(server, modifiers, syms[i], released)) {
 			handled = true;
 		} else if (shale_overview_handle_key(server, syms[i],
 					      released)) {

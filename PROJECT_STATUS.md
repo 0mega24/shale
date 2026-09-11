@@ -556,8 +556,9 @@ IPC contract test work above.
 
 - Design and implementation references:
   - `docs/prd-overview-mission-control.md`
-- `src/overview.c` implements the focused-monitor expose view with retained,
-  proportionally scaled multi-buffer previews grouped by desktop. It includes
+- `src/overview.c` implements a connected-monitor expose view with retained,
+  proportionally scaled multi-buffer previews from every desktop ring, grouped
+  and laid out on their owning monitor. It includes
   an explicit opening/active/closing state machine, source-to-target card
   animation, frame-coalesced Wayland/Xwayland preview refresh, stable selection
   across window-set rebuilds, optional SceneFX backdrop blur, selection/shadow
@@ -565,15 +566,14 @@ IPC contract test work above.
   without client resize or tree mutation.
 - Exposé supports spatially stable natural placement with deterministic packed
   fallback; switch mode uses its own centered filmstrip and release-to-commit
-  interaction. Packed rows use one common scale and are recentered.
+  interaction. A separate workspace carousel includes empty desktops and
+  supports direct keyboard/pointer activation. Preview, shadow, and selection
+  radii scale together. Packed rows use one common scale and are recentered.
 - `shalec overview [toggle|open|close]` and `overview.*` configuration are live;
   `Super+Tab` is the built-in default binding.
-- Jump/desktop labels, real-GPU visual/performance validation, and all-monitor
-  composition remain follow-up work.
-- All-monitor overview is no longer an isolated deferred checkbox: it now
-  depends on the workspace-group model from `prd-hybrid-workspace-groups.md`
-  so it can render Shale's actual hybrid topology rather than raw
-  per-monitor desktop rings.
+- Jump/desktop text labels and physical-GPU visual/performance validation remain
+  follow-up work. Connected per-monitor desktop rings are composed now; parked
+  workspace-group roles remain outside the connected-output view.
 
 ### Native cursor zoom (magnifier)
 
