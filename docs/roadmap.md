@@ -691,7 +691,10 @@ Tested / verified:
 Not done / caveats:
 - No real `swaylock`/`hyprlock` session-lock client has been tested.
 - No real OBS/PipeWire/portal screen-share path has been tested.
-- `ext-image-copy-capture-v1` is advertised but unexercised.
+- `ext-image-copy-capture-v1` has an automated foreign-toplevel SHM smoke.
+  Window sources render from a dedicated per-toplevel scene, are reused across
+  sessions, and capture globals are filtered from security-context clients.
+  DMA-BUF and real portal/PipeWire clients remain manual validation items.
 - `xdg-decoration-v1` is wired but untested with a real decoration client.
 - `shalec screenshot` and `shalec clipboard` commands do not exist.
 - Portal/OBS polish is now tracked in `prd-portal-obs-polish.md`; wrappers

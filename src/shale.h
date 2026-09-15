@@ -48,6 +48,7 @@ struct wlr_session_lock_surface_v1;
 struct wlr_linux_dmabuf_v1;
 struct wlr_presentation;
 struct wlr_screencopy_manager_v1;
+struct wlr_security_context_manager_v1;
 struct wlr_single_pixel_buffer_manager_v1;
 struct wlr_viewporter;
 struct wlr_xdg_activation_v1;
@@ -573,6 +574,7 @@ struct shale_server {
 	struct wlr_alpha_modifier_v1 *alpha_modifier;
 	struct wlr_linux_dmabuf_v1 *linux_dmabuf;
 	struct wlr_screencopy_manager_v1 *screencopy_manager;
+	struct wlr_security_context_manager_v1 *security_context_manager;
 	struct wlr_foreign_toplevel_manager_v1 *foreign_toplevel_manager;
 	struct wlr_ext_foreign_toplevel_list_v1 *ext_foreign_toplevel_list;
 	struct wlr_ext_image_copy_capture_manager_v1
@@ -784,6 +786,12 @@ struct shale_toplevel {
 	struct wlr_output *foreign_output;
 	struct wlr_scene_tree *scene_tree;
 	struct wlr_scene_tree *content_tree;
+	/* A compositor-decoration-free scene used exclusively for portal window
+	 * capture. Keeping it separate from scene_tree prevents overlapping
+	 * windows and shell surfaces from leaking into a toplevel capture. */
+	struct wlr_scene *image_capture_scene;
+	struct wlr_scene_tree *image_capture_tree;
+	struct wlr_ext_image_capture_source_v1 *image_capture_source;
 	struct wlr_scene_blur *blur;
 	struct wlr_scene_shadow *shadow;
 	struct wlr_scene_rect *border[4]; /* north, south, west, east */

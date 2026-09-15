@@ -383,7 +383,7 @@ hardware validation.
 | EasyMotion | Configurable labels, modal key grab, arbitrary IPC action template | Implemented and unit/contract covered |
 | Idle | Ordered Lua stages, internal dim, shell actions, active recovery/events | Implemented; protocol-driven automated coverage is limited |
 | Xwayland | Runtime toggle and shared toplevel/rule/tree paths | Contract tested |
-| Session/ecosystem | Session lock, screencopy, image-copy-capture, data control, decorations, activation, cursor shape/theme, xdg-output, linux-dmabuf | Protocols wired; only screencopy has strong smoke evidence |
+| Session/ecosystem | Session lock, screencopy, image-copy-capture, data control, decorations, activation, cursor shape/theme, xdg-output, linux-dmabuf | Capture protocols are wired; legacy output and modern isolated-window SHM smokes exist, while real portal/PipeWire and DMA-BUF validation remains manual |
 | Introspection | Tree/history/stack/window/effect/perf/monitor/state JSON plus event stream | IPC contract tested |
 | Overview / Mission Control | Animated retained previews, natural/common-scale packed Exposé, switch filmstrip, stable rebuilds, coalesced live refresh, modal input | Implemented; real-GPU visual/performance validation remains |
 

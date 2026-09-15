@@ -99,6 +99,55 @@ if wayland_client.found()
     link_args: ['-lm'],
   )
 
+  ext_capture_protocols = [
+    'ext-foreign-toplevel-list-v1',
+    'ext-image-capture-source-v1',
+    'ext-image-copy-capture-v1',
+  ]
+  ext_capture_client_generated = []
+  foreach protocol : ext_capture_protocols
+    protocol_xml = 'protocol/' + protocol + '.xml'
+    ext_capture_client_generated += custom_target(
+      protocol + '-client-protocol.h',
+      input: protocol_xml,
+      output: protocol + '-client-protocol.h',
+      command: [wayland_scanner, 'client-header', '@INPUT@', '@OUTPUT@'],
+    )
+    ext_capture_client_generated += custom_target(
+      protocol + '-protocol-client.c',
+      input: protocol_xml,
+      output: protocol + '-protocol-client.c',
+      command: [wayland_scanner, 'private-code', '@INPUT@', '@OUTPUT@'],
+    )
+  endforeach
+  ext_image_copy_client_exe = executable(
+    'ext_image_copy_client',
+    files('ext_image_copy_client.c') + ext_capture_client_generated,
+    dependencies: [wayland_client],
+  )
+
+  security_context_xml = 'protocol/security-context-v1.xml'
+  security_context_client_h = custom_target(
+    'security-context-v1-client-protocol.h',
+    input: security_context_xml,
+    output: 'security-context-v1-client-protocol.h',
+    command: [wayland_scanner, 'client-header', '@INPUT@', '@OUTPUT@'],
+  )
+  security_context_client_c = custom_target(
+    'security-context-v1-protocol-client.c',
+    input: security_context_xml,
+    output: 'security-context-v1-protocol-client.c',
+    command: [wayland_scanner, 'private-code', '@INPUT@', '@OUTPUT@'],
+  )
+  security_context_client_exe = executable(
+    'security_context_client',
+    files('security_context_client.c') + [
+      security_context_client_h,
+      security_context_client_c,
+    ],
+    dependencies: [wayland_client],
+  )
+
   contract_test = find_program('contract_test.sh')
   contract_multimonitor_test = find_program('contract_multimonitor.sh')
   contract_three_monitor_test = find_program('contract_three_monitor.sh')
@@ -168,6 +217,32 @@ if wayland_client.found()
       'SHALE_BIN': shale_exe.full_path(),
       'SHALEC_BIN': shalec_exe.full_path(),
       'SCREENCOPY_CLIENT_BIN': screencopy_client_exe.full_path(),
+    },
+    timeout: 60,
+    suite: 'contract',
+  )
+
+  ext_image_copy_smoke_test = find_program('ext_image_copy_smoke.sh')
+  test(
+    'ext_image_copy_smoke',
+    ext_image_copy_smoke_test,
+    env: {
+      'SHALE_BIN': shale_exe.full_path(),
+      'SHALEC_BIN': shalec_exe.full_path(),
+      'HEADLESS_CLIENT_BIN': headless_client_exe.full_path(),
+      'EXT_IMAGE_COPY_CLIENT_BIN': ext_image_copy_client_exe.full_path(),
+    },
+    timeout: 60,
+    suite: 'contract',
+  )
+
+  security_context_smoke_test = find_program('security_context_smoke.sh')
+  test(
+    'security_context_smoke',
+    security_context_smoke_test,
+    env: {
+      'SHALE_BIN': shale_exe.full_path(),
+      'SECURITY_CONTEXT_CLIENT_BIN': security_context_client_exe.full_path(),
     },
     timeout: 60,
     suite: 'contract',

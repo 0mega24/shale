@@ -2181,6 +2181,12 @@ static void xdg_toplevel_destroy(struct wl_listener *listener, void *data) {
 	if (toplevel->scene_tree != NULL) {
 		wlr_scene_node_destroy(&toplevel->scene_tree->node);
 	}
+	if (toplevel->image_capture_scene != NULL) {
+		wlr_scene_node_destroy(&toplevel->image_capture_scene->tree.node);
+		toplevel->image_capture_scene = NULL;
+		toplevel->image_capture_tree = NULL;
+		toplevel->image_capture_source = NULL;
+	}
 
 	wl_list_remove(&toplevel->map.link);
 	wl_list_remove(&toplevel->unmap.link);
@@ -2255,6 +2261,22 @@ static void server_new_xdg_toplevel(struct wl_listener *listener, void *data) {
 	    toplevel->scene_tree, xdg_toplevel->base);
 	if (toplevel->content_tree == NULL) {
 		wl_list_remove(&toplevel->unmap.link);
+		wlr_scene_node_destroy(&toplevel->scene_tree->node);
+		free(toplevel);
+		return;
+	}
+	toplevel->image_capture_scene = wlr_scene_create();
+	if (toplevel->image_capture_scene == NULL) {
+		wl_list_remove(&toplevel->unmap.link);
+		wlr_scene_node_destroy(&toplevel->scene_tree->node);
+		free(toplevel);
+		return;
+	}
+	toplevel->image_capture_tree = wlr_scene_xdg_surface_create(
+	    &toplevel->image_capture_scene->tree, xdg_toplevel->base);
+	if (toplevel->image_capture_tree == NULL) {
+		wl_list_remove(&toplevel->unmap.link);
+		wlr_scene_node_destroy(&toplevel->image_capture_scene->tree.node);
 		wlr_scene_node_destroy(&toplevel->scene_tree->node);
 		free(toplevel);
 		return;

@@ -1129,8 +1129,8 @@ Exit evidence:
 Status: `partial` (backfilled 2026-07-27, see
 `docs/execution-plan-2026-07-27.md` Step 6 — like Phase 5, this section
 previously did not exist. Session lock and screencopy are real,
-source-level implementations; the newer `ext-image-copy-capture-v1` is
-advertised but unexercised; `shalec screenshot`/`shalec clipboard`
+source-level implementations; the newer `ext-image-copy-capture-v1` now has
+an isolated foreign-toplevel SHM capture smoke; `shalec screenshot`/`shalec clipboard`
 convenience commands were never built at all; and a real scope-boundary
 bug was found and fixed during this pass — `monitor --scale` accepted
 fractional factors with zero validation, silently reachable past
@@ -1155,10 +1155,15 @@ Implemented:
   `shale:phase2_geometry_visual_smoke`), which is stronger evidence than
   the roadmap asked for at this stage (those tests predate this Phase 6
   backfill and weren't written for it, but they are real coverage of this
-  deliverable). `ext-image-copy-capture-v1` (the newer replacement
-  protocol) is advertised but has no client ever exercising it — OBS and
-  other real capture clients still speak `wlr-screencopy-v1` as of this
-  writing, so this gap is low-risk, but it is unexercised.
+  deliverable). `ext-image-copy-capture-v1` (the newer replacement protocol)
+  is exercised by `test/ext_image_copy_client.c` and
+  `test/ext_image_copy_smoke.sh`. The smoke discovers a foreign toplevel,
+  captures it through SHM, and asserts that the returned dimensions exclude
+  compositor decorations. Each window has a separate capture-only scene and
+  a reusable source, so overlapping desktop content cannot enter the stream.
+  A security-context smoke also confirms sandboxed clients cannot bind capture
+  globals directly. Real portal/PipeWire, DMA-BUF, cursor, and hardware
+  validation remains required.
 
   **Real bug found and fixed (2026-08-14)**, prompted by a "Google Meet /
   screen capture freezes sometimes" report: `test/screencopy_client.c`
@@ -1256,12 +1261,10 @@ Exit evidence:
 - swaylock locks/unlocks: not run — no `swaylock` (or any session-lock
   client) available in this environment; `src/session_lock.c` is
   source-real per "Implemented" above but this exit item is unverified.
-- OBS captures a specific window via screencopy: not run with real OBS;
-  the closest evidence is `shale:effects_visual_screencopy_smoke` and
-  `shale:phase2_geometry_visual_smoke`, which drive the same
-  `wlr-screencopy-v1` protocol with a purpose-built test client and
-  confirm real, varied pixel output — protocol-level evidence, not an
-  OBS-specific integration test.
+- OBS captures a specific window: the modern foreign-toplevel image-copy path
+  now has a purpose-built protocol smoke, in addition to the legacy output
+  screencopy visual smokes. Real OBS/portal/PipeWire execution is still a
+  separate manual integration gate.
 - Idle policy coexisting with session lock and screencopy clients: idle
   policy now exists (Stage 4c, `complete` 2026-07-29) and its dim overlay
   explicitly re-stacks below session-lock surfaces on every entry

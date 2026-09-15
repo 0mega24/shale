@@ -29,6 +29,7 @@
 #include <wlr/types/wlr_output_layout.h>
 #include <wlr/types/wlr_presentation_time.h>
 #include <wlr/types/wlr_screencopy_v1.h>
+#include <wlr/types/wlr_security_context_v1.h>
 #include <wlr/types/wlr_session_lock_v1.h>
 #include <scenefx/types/wlr_scene.h>
 #include <wlr/types/wlr_single_pixel_buffer_v1.h>
@@ -151,6 +152,38 @@ static void handle_wlr_log(enum wlr_log_importance importance,
 	shale_log_vlog(level, fmt, args);
 }
 
+static bool shale_capture_global_is_privileged(struct shale_server *server,
+					       const struct wl_global *global) {
+	return (server->screencopy_manager != NULL &&
+		global == server->screencopy_manager->global) ||
+	       (server->ext_image_copy_capture_manager != NULL &&
+		global == server->ext_image_copy_capture_manager->global) ||
+	       (server->ext_output_image_capture_source_manager != NULL &&
+		global ==
+		    server->ext_output_image_capture_source_manager->global) ||
+	       (server->ext_foreign_toplevel_image_capture_source_manager != NULL &&
+		global == server->ext_foreign_toplevel_image_capture_source_manager
+			      ->global) ||
+	       (server->security_context_manager != NULL &&
+		global == server->security_context_manager->global);
+}
+
+/* Sandboxed applications must obtain capture through the desktop portal,
+ * which remains an unsandboxed Wayland client. Without this filter they can
+ * bind the compositor capture globals directly and bypass user consent. */
+static bool shale_filter_global(const struct wl_client *client,
+				const struct wl_global *global, void *data) {
+	struct shale_server *server = data;
+	if (!shale_capture_global_is_privileged(server, global)) {
+		return true;
+	}
+	if (server->security_context_manager == NULL) {
+		return true;
+	}
+	return wlr_security_context_manager_v1_lookup_client(
+		   server->security_context_manager, client) == NULL;
+}
+
 static void handle_ext_foreign_toplevel_image_capture_source_request(
     struct wl_listener *listener, void *data) {
 	struct shale_server *server =
@@ -163,11 +196,15 @@ static void handle_ext_foreign_toplevel_image_capture_source_request(
 		toplevel = request->toplevel_handle->data;
 	}
 	struct wlr_ext_image_capture_source_v1 *source = NULL;
-	if (toplevel != NULL && toplevel->scene_tree != NULL) {
-		source = wlr_ext_image_capture_source_v1_create_with_scene_node(
-		    &toplevel->scene_tree->node,
-		    wl_display_get_event_loop(server->wl_display),
-		    server->allocator, server->renderer);
+	if (toplevel != NULL && toplevel->image_capture_scene != NULL) {
+		if (toplevel->image_capture_source == NULL) {
+			toplevel->image_capture_source =
+			    wlr_ext_image_capture_source_v1_create_with_scene_node(
+				&toplevel->image_capture_scene->tree.node,
+				wl_display_get_event_loop(server->wl_display),
+				server->allocator, server->renderer);
+		}
+		source = toplevel->image_capture_source;
 	}
 	wlr_ext_foreign_toplevel_image_capture_source_manager_v1_request_accept(
 	    request, source);
@@ -294,6 +331,14 @@ int main(int argc, char *argv[]) {
 			 ->events.new_request,
 		    &server.ext_foreign_toplevel_image_capture_source_request);
 	}
+	server.security_context_manager =
+	    wlr_security_context_manager_v1_create(server.wl_display);
+	if (server.security_context_manager == NULL) {
+		shale_log_error("failed to create security context manager");
+		return 1;
+	}
+	wl_display_set_global_filter(server.wl_display, shale_filter_global,
+				     &server);
 	server.single_pixel_buffer_manager =
 	    wlr_single_pixel_buffer_manager_v1_create(server.wl_display);
 	server.gamma_control_manager =

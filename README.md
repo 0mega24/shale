@@ -19,6 +19,9 @@ For one consolidated inventory of the Lua API, runtime configuration
 defaults, rules, IPC subjects and events, and implemented/planned feature
 status, see `docs/configuration-and-features.md`.
 
+OBS, Zoom, browser screen sharing, portal routing, and the capture validation
+matrix are documented in `docs/screen-capture.md`.
+
 ## Status
 
 The v2 scenefx rebuild builds, links, and passes its test suite

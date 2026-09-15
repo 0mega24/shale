@@ -99,6 +99,10 @@ static void xwayland_surface_dissociate(struct wl_listener *listener,
 		toplevel->dim_overlay = NULL;
 		toplevel->shadow = NULL;
 	}
+	if (toplevel->image_capture_tree != NULL) {
+		wlr_scene_node_destroy(&toplevel->image_capture_tree->node);
+		toplevel->image_capture_tree = NULL;
+	}
 }
 
 static void xwayland_surface_associate(struct wl_listener *listener,
@@ -130,6 +134,17 @@ static void xwayland_surface_associate(struct wl_listener *listener,
 		wl_list_remove(&toplevel->unmap.link);
 		wlr_scene_node_destroy(&toplevel->scene_tree->node);
 		toplevel->scene_tree = NULL;
+		toplevel->blur = NULL;
+		return;
+	}
+	toplevel->image_capture_tree = wlr_scene_subsurface_tree_create(
+	    &toplevel->image_capture_scene->tree,
+	    toplevel->xwayland_surface->surface);
+	if (toplevel->image_capture_tree == NULL) {
+		wl_list_remove(&toplevel->unmap.link);
+		wlr_scene_node_destroy(&toplevel->scene_tree->node);
+		toplevel->scene_tree = NULL;
+		toplevel->content_tree = NULL;
 		toplevel->blur = NULL;
 		return;
 	}
@@ -233,6 +248,12 @@ static void xwayland_surface_destroy(struct wl_listener *listener, void *data) {
 			    &toplevel->border_corner[i]->node);
 		}
 	}
+	if (toplevel->image_capture_scene != NULL) {
+		wlr_scene_node_destroy(&toplevel->image_capture_scene->tree.node);
+		toplevel->image_capture_scene = NULL;
+		toplevel->image_capture_tree = NULL;
+		toplevel->image_capture_source = NULL;
+	}
 	wl_list_remove(&toplevel->destroy.link);
 	wl_list_remove(&toplevel->associate.link);
 	wl_list_remove(&toplevel->dissociate.link);
@@ -259,6 +280,11 @@ static void new_xwayland_surface(struct wl_listener *listener, void *data) {
 	struct shale_toplevel *toplevel = shale_xcalloc(1, sizeof(*toplevel));
 	toplevel->server = server;
 	toplevel->xwayland_surface = surface;
+	toplevel->image_capture_scene = wlr_scene_create();
+	if (toplevel->image_capture_scene == NULL) {
+		free(toplevel);
+		return;
+	}
 	wl_list_init(&toplevel->corner_masks);
 	toplevel->corner_masks_initialized = true;
 	surface->data = toplevel;

@@ -67,19 +67,29 @@ function M.setup()
 	-- Portals for OBS / PipeWire screen capture. Seed D-Bus activation with
 	-- the Wayland session identity and ensure both the broker and wlroots
 	-- backend are alive. Ubuntu installs portal executables in /usr/libexec.
-	autostart("dbus-update-activation-environment XDG_CURRENT_DESKTOP=wlroots:shale XDG_SESSION_DESKTOP=shale XDG_SESSION_TYPE=wayland WAYLAND_DISPLAY")
-	-- pgrep -x matches against the truncated 15-char comm name, and
-	-- "xdg-desktop-portal" and "xdg-desktop-portal-wlr" both truncate to
-	-- the same "xdg-desktop-por" -- an -x guard on one would false-match
-	-- the other. Use -f (full cmdline) against each binary's own path
-	-- instead so the two guards can't collide.
-	autostart("pgrep -f /usr/libexec/xdg-desktop-portal$ >/dev/null || XDG_CURRENT_DESKTOP=wlroots:shale XDG_SESSION_DESKTOP=shale XDG_SESSION_TYPE=wayland /usr/libexec/xdg-desktop-portal")
+	autostart("dbus-update-activation-environment XDG_CURRENT_DESKTOP=shale:wlroots XDG_SESSION_DESKTOP=shale XDG_SESSION_TYPE=wayland WAYLAND_DISPLAY")
+	-- Prefer PATH, then the two common distro libexec locations. The full
+	-- command-line guards avoid the 15-character comm-name collision between
+	-- the broker and wlr backend.
+	autostart([=[
+		pgrep -f '[/]xdg-desktop-portal$' >/dev/null && exit 0
+		portal="$(command -v xdg-desktop-portal 2>/dev/null || true)"
+		for candidate in "$portal" /usr/libexec/xdg-desktop-portal /usr/lib/xdg-desktop-portal; do
+			[ -x "$candidate" ] && exec env XDG_CURRENT_DESKTOP=shale:wlroots XDG_SESSION_DESKTOP=shale XDG_SESSION_TYPE=wayland "$candidate"
+		done
+	]=])
 	-- the broker above only routes requests -- ScreenCast (what OBS's
 	-- "Screen Capture (PipeWire)" source needs) is implemented by this
 	-- backend, not by xdg-desktop-portal-gtk. Without it running,
 	-- wlr-portals.conf's `default=wlr` has nothing to resolve to and OBS
 	-- shows no screen/window capture option at all.
-	autostart("pgrep -f /usr/libexec/xdg-desktop-portal-wlr >/dev/null || XDG_CURRENT_DESKTOP=wlroots:shale XDG_SESSION_DESKTOP=shale XDG_SESSION_TYPE=wayland /usr/libexec/xdg-desktop-portal-wlr")
+	autostart([=[
+		pgrep -f '[/]xdg-desktop-portal-wlr$' >/dev/null && exit 0
+		portal="$(command -v xdg-desktop-portal-wlr 2>/dev/null || true)"
+		for candidate in "$portal" /usr/libexec/xdg-desktop-portal-wlr /usr/lib/xdg-desktop-portal-wlr; do
+			[ -x "$candidate" ] && exec env XDG_CURRENT_DESKTOP=shale:wlroots XDG_SESSION_DESKTOP=shale XDG_SESSION_TYPE=wayland "$candidate"
+		done
+	]=])
 
 	-- wallpaper
 	autostart("swaybg -i $HOME/Pictures/Wallpapers/composite.webp -m fill")

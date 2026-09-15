@@ -125,7 +125,9 @@ failed, `1` skipped (the pre-existing Xephyr visual smoke, unrelated).
   Phase 6). Session lock and `xdg-decoration-v1` are real, substantive
   implementations with zero test coverage. `wlr-screencopy-v1` is real and
   exercised (via Phase 1/2's visual-evidence tests); `ext-image-copy-
-  capture-v1` is advertised but unexercised. `shalec screenshot`/`shalec
+  capture-v1` now has a foreign-toplevel SHM capture smoke, with an isolated
+  per-window scene and reusable source. Sandboxed clients are denied direct
+  capture-global access through `security-context-v1`. `shalec screenshot`/`shalec
   clipboard` convenience commands were never built at all — the underlying
   protocols exist, the CLI wrapper layer doesn't. `xdg-desktop-portal-wlr`
   and swaylock/OBS-specific integration can't be verified in this
