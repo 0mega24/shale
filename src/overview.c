@@ -238,7 +238,12 @@ static void copy_scene_buffer(struct shale_overview_card *card,
 	int h = source->dst_height > 0 ? source->dst_height : source->buffer->height;
 	wlr_scene_buffer_set_dest_size(copy, w, h);
 	wlr_scene_buffer_set_opaque_region(copy, &source->opaque_region);
-	wlr_scene_buffer_set_opacity(copy, source->opacity);
+	/* Ignore the source's live opacity: hidden-desktop toplevels have it
+	 * permanently baked to 0 by their hide animation, and the overview has
+	 * its own opacity animation (source_visible fade, open/close transitions)
+	 * layered on top in apply_card_box(). Capturing at full opacity keeps
+	 * those independent. */
+	wlr_scene_buffer_set_opacity(copy, 1.0f);
 	wlr_scene_buffer_set_filter_mode(copy, source->filter_mode);
 	wlr_scene_buffer_set_transfer_function(copy, source->transfer_function);
 	wlr_scene_buffer_set_primaries(copy, source->primaries);
@@ -248,7 +253,7 @@ static void copy_scene_buffer(struct shale_overview_card *card,
 	wlr_scene_buffer_set_corner_radii(copy, source->corners);
 	record->scene_buffer = copy;
 	record->x = x; record->y = y; record->width = w; record->height = h;
-	record->opacity = source->opacity;
+	record->opacity = 1.0f;
 	record->corners = source->corners;
 	wl_list_insert(card->buffers.prev, &record->link);
 	if (!card->have_bounds) {
@@ -417,7 +422,8 @@ static struct shale_overview_workspace *workspace_by_id(
 }
 
 static bool create_workspaces(struct shale_server *server) {
-	if (strcmp(server->overview.mode, "workspaces") != 0) return true;
+	if (strcmp(server->overview.mode, "workspaces") != 0 &&
+	    strcmp(server->overview.mode, "activities") != 0) return true;
 	for (struct shale_monitor *monitor = server->mon_head; monitor != NULL;
 	     monitor = monitor->next) {
 		if (!monitor_available(monitor)) continue;
@@ -499,11 +505,16 @@ static void card_set_target(struct shale_overview_card *card,
 	}
 }
 
-static bool layout_workspace_strip(struct shale_server *server, bool animate) {
-	int gap = clamp_int(shale_config_get_int(server,
+/* Positions the per-desktop workspace boxes along the top of each monitor,
+ * reserving a band of roughly height_ratio * monitor height. Degrades the
+ * gap (and, in extremis, allows boxes to shrink to 1px) rather than failing
+ * outright when a monitor is too narrow for the workspace count, so a
+ * pathological width/count combination doesn't abort the whole overview. */
+static void position_workspace_strip(struct shale_server *server, bool animate,
+				     double height_ratio, int *out_band_height) {
+	int configured_gap = clamp_int(shale_config_get_int(server,
 		"overview.workspace_gap", 20), 0, 4096);
-	double height_ratio = clamp_double(shale_config_get_double(server,
-		"overview.workspace_strip_height", 0.30), 0.12, 0.90);
+	int band_height = 0;
 	for (struct shale_monitor *monitor = server->mon_head; monitor != NULL;
 	     monitor = monitor->next) {
 		if (!monitor_available(monitor)) continue;
@@ -512,10 +523,16 @@ static bool layout_workspace_strip(struct shale_server *server, bool animate) {
 		wl_list_for_each(workspace, &server->overview.workspaces, link)
 			if (workspace->monitor_id == monitor->id) count++;
 		if (count == 0) continue;
+		int gap = configured_gap;
 		int available_w = monitor->rectangle.width - gap * (count + 1);
+		if (available_w < count) {
+			gap = 0;
+			available_w = monitor->rectangle.width < count ?
+				count : monitor->rectangle.width;
+		}
 		int available_h = (int)lround(monitor->rectangle.height * height_ratio) -
 			gap * 2;
-		if (available_w < count || available_h < 1) return false;
+		if (available_h < 1) available_h = 1;
 		double scale_w = available_w /
 			((double)count * monitor->rectangle.width);
 		double scale_h = available_h / (double)monitor->rectangle.height;
@@ -538,7 +555,18 @@ static bool layout_workspace_strip(struct shale_server *server, bool animate) {
 			workspace->current = workspace->transition_from;
 			x += width + gap;
 		}
+		int band = height + gap * 2;
+		if (band > band_height) band_height = band;
 	}
+	if (out_band_height != NULL) *out_band_height = band_height;
+}
+
+static bool layout_workspace_strip(struct shale_server *server, bool animate) {
+	int gap = clamp_int(shale_config_get_int(server,
+		"overview.workspace_gap", 20), 0, 4096);
+	double height_ratio = clamp_double(shale_config_get_double(server,
+		"overview.workspace_strip_height", 0.30), 0.12, 0.90);
+	position_workspace_strip(server, animate, height_ratio, NULL);
 	struct shale_overview_card *card;
 	wl_list_for_each(card, &server->overview.cards, link) {
 		struct shale_overview_workspace *workspace =
@@ -565,6 +593,18 @@ static bool layout_workspace_strip(struct shale_server *server, bool animate) {
 		card_set_target(card, target, animate);
 	}
 	return true;
+}
+
+/* GNOME-Activities-style hybrid: a slim workspace switcher strip along the
+ * top of each monitor (no per-window mini previews, unlike "workspaces"
+ * mode), with the main window grid reflowed into the remaining area below
+ * it. Reports the tallest reserved band across monitors via out_band_height
+ * so the caller can shrink the grid bounds accordingly. */
+static void layout_activities_strip(struct shale_server *server, bool animate,
+				    int *out_band_height) {
+	double height_ratio = clamp_double(shale_config_get_double(server,
+		"overview.activities_strip_height", 0.16), 0.08, 0.40);
+	position_workspace_strip(server, animate, height_ratio, out_band_height);
 }
 
 static bool layout_items(struct shale_server *server,
@@ -609,7 +649,13 @@ static bool build_layout(struct shale_server *server,
 		if (!layout_workspace_strip(server, animate)) return false;
 		goto animation;
 	}
-	if (count == 0) return false;
+	int activities_band = 0;
+	if (strcmp(server->overview.mode, "activities") == 0)
+		layout_activities_strip(server, animate, &activities_band);
+	if (count == 0) {
+		if (strcmp(server->overview.mode, "activities") == 0) goto animation;
+		return false;
+	}
 	struct shale_overview_layout_item *items =
 		shale_xcalloc((size_t)count, sizeof(*items));
 	if (items == NULL) return false;
@@ -644,7 +690,13 @@ static bool build_layout(struct shale_server *server,
 						card->source.width, card->source.height}};
 			}
 			if (i == 0) continue;
-			ok = layout_items(server, items, (size_t)i, m->rectangle);
+			struct wlr_box bounds = m->rectangle;
+			if (activities_band > 0) {
+				int band = clamp_int(activities_band, 0, bounds.height - 1);
+				bounds.y += band;
+				bounds.height -= band;
+			}
+			ok = layout_items(server, items, (size_t)i, bounds);
 			if (!ok) break;
 			int j = 0;
 			wl_list_for_each(card, &server->overview.cards, link)
@@ -746,7 +798,7 @@ static bool options_valid(const char *mode, const char *filter,
 			  const char *layout, const char *action,
 			  char *err, size_t errlen) {
 	if (strcmp(mode, "expose") != 0 && strcmp(mode, "switch") != 0 &&
-	    strcmp(mode, "workspaces") != 0) {
+	    strcmp(mode, "workspaces") != 0 && strcmp(mode, "activities") != 0) {
 		snprintf(err, errlen, "invalid overview mode '%s'", mode); return false;
 	}
 	if (strcmp(filter, "all-desktops") != 0 &&
@@ -915,10 +967,12 @@ bool shale_overview_open_with_options(
 					ctx.failed = true;
 		}
 	}
-	if (ctx.failed || (ctx.count == 0 && strcmp(mode, "workspaces") != 0) ||
+	bool needs_windows = strcmp(mode, "workspaces") != 0 &&
+		strcmp(mode, "activities") != 0;
+	if (ctx.failed || (ctx.count == 0 && needs_windows) ||
 	    !build_layout(server, monitor, false)) {
-		snprintf(err, errlen, ctx.count == 0 &&
-			strcmp(mode, "workspaces") != 0 ? "no eligible windows for overview" :
+		snprintf(err, errlen, ctx.count == 0 && needs_windows ?
+			"no eligible windows for overview" :
 			"failed to build overview previews");
 		overview_destroy(server); return false;
 	}
@@ -936,7 +990,7 @@ bool shale_overview_open_with_options(
 			card->source_visible ? 1.0 : 0.0);
 	}
 	select_card(server, initial);
-	if (strcmp(mode, "workspaces") == 0) {
+	if (strcmp(mode, "workspaces") == 0 || strcmp(mode, "activities") == 0) {
 		select_workspace(server, workspace_by_id(server, monitor->desk->id));
 	}
 	if (strcmp(mode, "switch") == 0) {
@@ -1051,12 +1105,18 @@ bool shale_overview_handle_motion(struct shale_server *server) {
 	if (!server->overview.active) return false;
 	if (server->overview.phase != SHALE_OVERVIEW_CLOSING &&
 	    shale_config_get_bool(server, "overview.focus_follows_mouse", true)) {
-		if (strcmp(server->overview.mode, "workspaces") == 0)
+		if (strcmp(server->overview.mode, "workspaces") == 0) {
 			select_workspace(server, workspace_at(server,
 				server->cursor->x, server->cursor->y));
-		else
+		} else {
 			select_card(server, card_at(server,
 				server->cursor->x, server->cursor->y));
+			if (strcmp(server->overview.mode, "activities") == 0) {
+				struct shale_overview_workspace *workspace = workspace_at(
+					server, server->cursor->x, server->cursor->y);
+				if (workspace != NULL) select_workspace(server, workspace);
+			}
+		}
 	}
 	wlr_seat_pointer_clear_focus(server->seat);
 	wlr_cursor_set_xcursor(server->cursor, server->cursor_mgr, "default");
@@ -1076,12 +1136,11 @@ bool shale_overview_handle_button(struct shale_server *server,
 			card_at(server, server->cursor->x, server->cursor->y);
 		struct shale_overview_workspace *workspace =
 			workspace_at(server, server->cursor->x, server->cursor->y);
-		if (strcmp(server->overview.mode, "workspaces") == 0 &&
-		    workspace != NULL) select_workspace(server, workspace);
+		bool has_strip = strcmp(server->overview.mode, "workspaces") == 0 ||
+			strcmp(server->overview.mode, "activities") == 0;
+		if (has_strip && workspace != NULL) select_workspace(server, workspace);
 		if (card != NULL) select_card(server, card);
-		if (button == BTN_LEFT &&
-		    strcmp(server->overview.mode, "workspaces") == 0 &&
-		    workspace != NULL) {
+		if (button == BTN_LEFT && has_strip && workspace != NULL) {
 			server->overview.suppress_button_release = button;
 			if (card != NULL) commit_selected(server);
 			else commit_workspace(server);
@@ -1145,12 +1204,14 @@ static bool reconcile_cards(struct shale_server *server) {
 		wl_list_remove(&card->link);
 		card_free(card);
 	}
-	if (ctx.failed || (card_count(server) == 0 &&
-	    strcmp(server->overview.mode, "workspaces") != 0) ||
+	bool needs_windows = strcmp(server->overview.mode, "workspaces") != 0 &&
+		strcmp(server->overview.mode, "activities") != 0;
+	if (ctx.failed || (card_count(server) == 0 && needs_windows) ||
 	    !build_layout(server, monitor, true)) return false;
 	wl_list_for_each(card, &server->overview.cards, link)
 		if (card->node_id == selected_id) select_card(server, card);
-	if (server->overview.selected == NULL) {
+	if (server->overview.selected == NULL &&
+	    !wl_list_empty(&server->overview.cards)) {
 		card = wl_container_of(server->overview.cards.next, card, link);
 		select_card(server, card);
 	}

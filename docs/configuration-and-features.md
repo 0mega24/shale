@@ -255,7 +255,7 @@ and animation selection are desktop/monitor/role scope-aware.
 | `easymotion.background_color` | color | `#0A0D0FE0` | Label background |
 | `easymotion.border_color` | color | `#D9EBFFFF` | Label border |
 | `easymotion.text_color` | color | `#FFFFFFFF` | Label text |
-| `overview.mode` | enum | `expose` | Global per-monitor mosaic, centered `switch` filmstrip, or `workspaces` carousel |
+| `overview.mode` | enum | `expose` | Global per-monitor mosaic, centered `switch` filmstrip, `workspaces` carousel, or `activities` hybrid (workspace strip + mosaic) |
 | `overview.filter` | enum | `all-desktops` | `all-desktops`, `current-desktop`, or `current-app` |
 | `overview.layout` | enum | `natural` | Spatially stable `natural` placement or common-scale packed `grid` |
 | `overview.animation` | profile | `skippy` | Open, close, and geometry animation profile |
@@ -275,6 +275,7 @@ and animation selection are desktop/monitor/role scope-aware.
 | `overview.workspace_gap` | integer px | `20` | Gap between workspace miniatures |
 | `overview.workspace_strip_height` | number | `0.30` | Fraction of each monitor reserved for its workspace strip |
 | `overview.workspace_background_color` | color | `#20242bd9` | Workspace miniature background |
+| `overview.activities_strip_height` | number | `0.16` | Fraction of each monitor reserved for the `activities` mode's workspace strip |
 | `session.vt_switching` | boolean | `true` | Permit compositor-handled VT switching |
 | `xwayland.enabled` | boolean | `true` | Start/stop Xwayland; global-only |
 | `idle.dim_color` | color | `#00000090` | Internal full-scene idle dim overlay |

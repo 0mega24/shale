@@ -95,6 +95,7 @@ static const struct default_kv defaults[] = {
 	{"overview.selection_width", "4"},
 	{"overview.workspace_gap", "20"},
 	{"overview.workspace_strip_height", "0.30"},
+	{"overview.activities_strip_height", "0.16"},
 	{"overview.workspace_background_color", "#20242bd9"},
     {"layout.min_window_width", "80"},
     {"layout.min_window_height", "60"},
