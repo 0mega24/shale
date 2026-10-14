@@ -66,7 +66,7 @@ Structured source: vault-owned wayland-protocols.json, mirrored here for standal
 | WL-43 | ext-workspace-v1 | Desktop | missing |
 | WL-44 | wlr-data-control | Desktop | source-audited |
 | WL-45 | ext-data-control-v1 | Desktop | implemented; clipboard payload tested, lifecycle acceptance open |
-| WL-46 | security-context-v1 | Desktop | implemented policy; sandbox registry and direct bind denial tested |
+| WL-46 | security-context-v1 | Desktop | implemented policy; rebuilt sandbox registry and direct bind denial tested |
 | WL-47 | wlr-output-management | Output | source-audited |
 | WL-48 | wlr-output-power-mgmt | Output | implemented; power feedback and monitor ownership tested |
 | WL-49 | wlr-gamma-control | Output | source-audited |
@@ -517,6 +517,7 @@ Structured source: vault-owned wayland-protocols.json, mirrored here for standal
 **Evidence:** partial; plain X11 startup tested, menu and scaling acceptance open.
 - test/contract_xwayland.sh: test-source; execution pending for this catalogue
 - .wiki/evidence/wayland/WL-20.txt: PASS: meson test -C build contract_xwayland; automated headless behavior only, see remaining acceptance
+- .wiki/evidence/wayland/WL-20-startup.txt: PASS: rebuilt security_context_smoke and contract_xwayland_startup; complements the plain-start X11 contract
 
 **Remaining acceptance:** Launch with/without startup command, X11 parent/menu/dialog handling, urgency and output scaling.
 
@@ -1088,14 +1089,14 @@ Structured source: vault-owned wayland-protocols.json, mirrored here for standal
 
 **Code surface:**
 
-- [src/main.c](../../src/main.c) — shale_capture_global_is_privileged
+- [src/main.c](../../src/main.c) — shale_global_is_privileged
 - [src/main.c](../../src/main.c) — shale_filter_global
 
-**Evidence:** implemented policy; sandbox registry and direct bind denial tested.
+**Evidence:** implemented policy; rebuilt sandbox registry and direct bind denial tested.
 - test/security_context_client.c: test-source; execution pending for this catalogue
 - .wiki/evidence/wayland/WL-46.txt: PASS: meson test -C build security_context_smoke; automated headless behavior only, see remaining acceptance
 
-**Remaining acceptance:** Sandbox discovery and direct bind denial; unsandboxed session services remain usable; capture and broader privilege tests.
+**Remaining acceptance:** Rebuilt client/compositor pass sandbox registry filtering and guessed ext-data-control direct-bind rejection. Unsandboxed services retain access. Audit privileged APIs and denial behavior as each new global is added.
 
 **Original audit observation:** Only the capture globals are hidden from sandboxed (Flatpak) clients. Clipboard data-control, output management, gamma, layer-shell and session-lock stay visible.
 

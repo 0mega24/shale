@@ -568,6 +568,10 @@
         {
           "path": ".wiki/evidence/wayland/WL-20.txt",
           "level": "PASS: meson test -C build contract_xwayland; automated headless behavior only, see remaining acceptance"
+        },
+        {
+          "path": ".wiki/evidence/wayland/WL-20-startup.txt",
+          "level": "PASS: rebuilt security_context_smoke and contract_xwayland_startup; complements the plain-start X11 contract"
         }
       ],
       "acceptance": "Launch with/without startup command, X11 parent/menu/dialog handling, urgency and output scaling.",
@@ -1297,14 +1301,14 @@
       "name": "security-context-v1",
       "area": "Desktop",
       "baseline": "partial",
-      "implementation_state": "implemented policy; sandbox registry and direct bind denial tested",
+      "implementation_state": "implemented policy; rebuilt sandbox registry and direct bind denial tested",
       "what": "Security-context sandbox identity",
       "why": "Portals launch identified sandboxed connections whose desktop capabilities must be restricted.",
       "implementation": "wlroots assigns context identity; filter hides capture, clipboard controllers, output/gamma/layer/lock controllers and injection/service APIs.",
       "code_surface": [
         {
           "path": "src/main.c",
-          "symbol": "shale_capture_global_is_privileged"
+          "symbol": "shale_global_is_privileged"
         },
         {
           "path": "src/main.c",
@@ -1321,7 +1325,7 @@
           "level": "PASS: meson test -C build security_context_smoke; automated headless behavior only, see remaining acceptance"
         }
       ],
-      "acceptance": "Sandbox discovery and direct bind denial; unsandboxed session services remain usable; capture and broader privilege tests.",
+      "acceptance": "Rebuilt client/compositor pass sandbox registry filtering and guessed ext-data-control direct-bind rejection. Unsandboxed services retain access. Audit privileged APIs and denial behavior as each new global is added.",
       "original_audit": "Only the capture globals are hidden from sandboxed (Flatpak) clients. Clipboard data-control, output management, gamma, layer-shell and session-lock stay visible.",
       "specifications": [
         "subprojects/wayland-protocols/staging/security-context/security-context-v1.xml \u2014 https://gitlab.freedesktop.org/wayland/wayland-protocols/-/blob/main/staging/security-context/security-context-v1.xml"
