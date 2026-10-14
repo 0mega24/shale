@@ -19,7 +19,7 @@ Structured source: vault-owned wayland-protocols.json, mirrored here for standal
 
 ## Implementation progress
 
-20 entries have new implementation/fix evidence in this batch. 13 entries remain unimplemented. This is not a count of fully conformant protocols.
+21 entries have new implementation/fix evidence in this batch. 12 entries remain unimplemented. This is not a count of fully conformant protocols.
 
 Per-protocol logs live in .wiki/evidence/wayland/. Each implementation slice has its own Conventional Commit. The shared lifecycle and client harness have separate infrastructure commits. No production session was replaced or restarted.
 
@@ -56,7 +56,7 @@ Per-protocol logs live in .wiki/evidence/wayland/. Each implementation slice has
 | WL-27 | cursor-shape-v1 | Input | source-audited |
 | WL-28 | tablet-v2 | Input | source-audited |
 | WL-29 | pointer-gestures-v1 | Input | implemented; swipe pinch hold payload and focus cancellation wire-tested |
-| WL-30 | pointer-constraints-v1 | Input | missing |
+| WL-30 | pointer-constraints-v1 | Input | implemented; focused pointer lock and confinement; automated wire evidence, physical acceptance pending |
 | WL-31 | relative-pointer-v1 | Input | implemented; relative motion wire payload and routing tested |
 | WL-32 | primary-selection-v1 | Input | implemented; byte-exact primary transfer tested |
 | WL-33 | text-input-v3 | Input | missing |
@@ -735,17 +735,18 @@ Per-protocol logs live in .wiki/evidence/wayland/. Each implementation slice has
 
 **Why:** Games, VMs and 3D editors need bounded or locked pointer motion.
 
-**Implementation and policy:** Not implemented; activate on permitted focused surface, clip against effective region, honor cursor hints and one-shot/persistent lifetime.
+**Implementation and policy:** wlroots owns protocol validation and committed regions; constraints.c activates only for the focused seat surface within its input region. Locked motion preserves relative events while suppressing cursor movement; relative and absolute input share segment clipping for confinement. Focus changes, modal grabs, lock policy, destruction and Ctrl+Alt+Escape release constraints; escape suppresses persistent reactivation until focus changes. Committed valid cursor hints restore the pointer on explicit release.
 
 **Code surface:**
 
-- [src/seat.c](../../src/seat.c) — planned constrained motion
-- [src/protocols.c](../../src/protocols.c) — planned constraint ownership
+- [src/constraints.c](../../src/constraints.c) — refresh, shale_constraints_motion, shale_constraints_release
+- [src/seat.c](../../src/seat.c) — server_cursor_motion, server_cursor_motion_absolute
+- [src/input.c](../../src/input.c) — Ctrl+Alt+Escape emergency release
 
-**Evidence:** missing.
-- No dedicated execution evidence recorded.
+**Evidence:** implemented; focused pointer lock and confinement; automated wire evidence, physical acceptance pending.
+- .wiki/evidence/wayland/WL-30.txt: PASS: meson test -C build pointer_constraints; automated headless behavior only, see remaining acceptance
 
-**Remaining acceptance:** Locked/confined relative/absolute motion, region commits, focus loss, output changes, destroy and escape/lock.
+**Remaining acceptance:** Wire test covers locked activation, blocked movement, emergency release, confinement clipping, focus cancellation and one-shot lifetime. Remaining physical acceptance: games/Blender, absolute devices, output reconfiguration and repeated committed cursor hints/region changes.
 
 **Original audit observation:** Games, Blender, VMs.
 

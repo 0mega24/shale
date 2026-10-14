@@ -815,8 +815,10 @@ static void server_cursor_motion(struct wl_listener *listener, void *data) {
 	shale_protocols_relative_motion(server, event->time_msec,
 					event->delta_x, event->delta_y,
 					event->unaccel_dx, event->unaccel_dy);
-	wlr_cursor_move(server->cursor, &event->pointer->base, event->delta_x,
-			event->delta_y);
+	double dx = event->delta_x, dy = event->delta_y;
+	if (!shale_constraints_motion(server, &dx, &dy))
+		return;
+	wlr_cursor_move(server->cursor, &event->pointer->base, dx, dy);
 	process_cursor_motion(server, event->time_msec);
 }
 
@@ -825,8 +827,14 @@ static void server_cursor_motion_absolute(struct wl_listener *listener,
 	struct shale_server *server =
 	    wl_container_of(listener, server, cursor_motion_absolute);
 	struct wlr_pointer_motion_absolute_event *event = data;
-	wlr_cursor_warp_absolute(server->cursor, &event->pointer->base,
-				 event->x, event->y);
+	double x, y;
+	wlr_cursor_absolute_to_layout_coords(
+	    server->cursor, &event->pointer->base, event->x, event->y, &x, &y);
+	double dx = x - server->cursor->x, dy = y - server->cursor->y;
+	if (!shale_constraints_motion(server, &dx, &dy))
+		return;
+	wlr_cursor_warp_closest(server->cursor, &event->pointer->base,
+				server->cursor->x + dx, server->cursor->y + dy);
 	process_cursor_motion(server, event->time_msec);
 }
 
@@ -1067,6 +1075,7 @@ void shale_begin_interactive(struct shale_toplevel *toplevel,
 	server->grabbed_toplevel = toplevel;
 	server->cursor_mode = mode;
 	shale_gestures_cancel(server);
+	shale_constraints_release(server);
 	const char *action = "resize_begin";
 	if (mode == SHALE_CURSOR_MOVE) {
 		action = "move_begin";
@@ -1117,6 +1126,7 @@ void shale_begin_tiled_resize(struct shale_server *server, struct shale_node *n,
 	}
 	server->cursor_mode = SHALE_CURSOR_RESIZE_TILED;
 	shale_gestures_cancel(server);
+	shale_constraints_release(server);
 	struct shale_node *fence = server->resize_fence_h;
 	if (server->resize_fence_v != NULL) {
 		fence = server->resize_fence_v;

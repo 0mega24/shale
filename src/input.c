@@ -139,6 +139,7 @@ static void keyboard_handle_key(struct wl_listener *listener, void *data) {
 			    ~(WLR_MODIFIER_CAPS | WLR_MODIFIER_MOD2)) ==
 			       (WLR_MODIFIER_CTRL | WLR_MODIFIER_ALT)) {
 			shale_protocols_release_shortcuts(server);
+			shale_constraints_release(server);
 			shale_reset_cursor_mode(server);
 			handled = true;
 		} else if (!released && syms[i] == XKB_KEY_Escape &&

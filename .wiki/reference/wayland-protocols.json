@@ -849,22 +849,31 @@
       "name": "pointer-constraints-v1",
       "area": "Input",
       "baseline": "missing",
-      "implementation_state": "missing",
+      "implementation_state": "implemented; focused pointer lock and confinement; automated wire evidence, physical acceptance pending",
       "what": "Pointer confinement and locking",
       "why": "Games, VMs and 3D editors need bounded or locked pointer motion.",
-      "implementation": "Not implemented; activate on permitted focused surface, clip against effective region, honor cursor hints and one-shot/persistent lifetime.",
+      "implementation": "wlroots owns protocol validation and committed regions; constraints.c activates only for the focused seat surface within its input region. Locked motion preserves relative events while suppressing cursor movement; relative and absolute input share segment clipping for confinement. Focus changes, modal grabs, lock policy, destruction and Ctrl+Alt+Escape release constraints; escape suppresses persistent reactivation until focus changes. Committed valid cursor hints restore the pointer on explicit release.",
       "code_surface": [
         {
-          "path": "src/seat.c",
-          "symbol": "planned constrained motion"
+          "path": "src/constraints.c",
+          "symbol": "refresh, shale_constraints_motion, shale_constraints_release"
         },
         {
-          "path": "src/protocols.c",
-          "symbol": "planned constraint ownership"
+          "path": "src/seat.c",
+          "symbol": "server_cursor_motion, server_cursor_motion_absolute"
+        },
+        {
+          "path": "src/input.c",
+          "symbol": "Ctrl+Alt+Escape emergency release"
         }
       ],
-      "evidence": [],
-      "acceptance": "Locked/confined relative/absolute motion, region commits, focus loss, output changes, destroy and escape/lock.",
+      "evidence": [
+        {
+          "path": ".wiki/evidence/wayland/WL-30.txt",
+          "level": "PASS: meson test -C build pointer_constraints; automated headless behavior only, see remaining acceptance"
+        }
+      ],
+      "acceptance": "Wire test covers locked activation, blocked movement, emergency release, confinement clipping, focus cancellation and one-shot lifetime. Remaining physical acceptance: games/Blender, absolute devices, output reconfiguration and repeated committed cursor hints/region changes.",
       "original_audit": "Games, Blender, VMs.",
       "specifications": [
         "subprojects/wayland-protocols/unstable/pointer-constraints/pointer-constraints-unstable-v1.xml \u2014 https://gitlab.freedesktop.org/wayland/wayland-protocols/-/blob/main/unstable/pointer-constraints/pointer-constraints-unstable-v1.xml"

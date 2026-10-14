@@ -134,6 +134,19 @@ if wayland_client.found()
     output: 'pointer-gestures-unstable-v1-protocol-client.c',
     command: [wayland_scanner, 'private-code', '@INPUT@', '@OUTPUT@'],
   )
+  constraint_client_h = custom_target('pointer-constraints-unstable-v1-client-protocol.h',
+    input: wl_protocol_dir / 'unstable/pointer-constraints/pointer-constraints-unstable-v1.xml',
+    output: 'pointer-constraints-unstable-v1-client-protocol.h',
+    command: [wayland_scanner, 'client-header', '@INPUT@', '@OUTPUT@'])
+  constraint_client_c = custom_target('pointer-constraints-unstable-v1-protocol-client.c',
+    input: wl_protocol_dir / 'unstable/pointer-constraints/pointer-constraints-unstable-v1.xml',
+    output: 'pointer-constraints-unstable-v1-protocol-client.c',
+    command: [wayland_scanner, 'private-code', '@INPUT@', '@OUTPUT@'])
+  constraint_unit = executable('test_pointer_constraints',
+    files('test_pointer_constraints.c') + [constraint_client_h, constraint_client_c, xdg_shell_protocol_h],
+    dependencies: [shale_lib_dep, wayland_client])
+  test('pointer_constraints', constraint_unit, suite: 'unit', timeout: 15)
+
   gesture_unit = executable('test_pointer_gestures',
     files('test_pointer_gestures.c') + [gesture_client_h, gesture_client_c, xdg_shell_protocol_h],
     dependencies: [shale_lib_dep, wayland_client],

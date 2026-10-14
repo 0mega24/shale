@@ -28,6 +28,7 @@ shale_lib_sources = files(
   'idle.c',
   'protocols.c',
   'gestures.c',
+  'constraints.c',
   'child.c',
   'rule.c',
   'xwayland.c',

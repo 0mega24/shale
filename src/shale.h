@@ -562,6 +562,7 @@ struct shale_perf_stats {
 
 struct shale_server {
 	struct shale_gestures *gestures;
+	struct shale_constraints *constraints;
 	struct shale_protocols *protocols;
 	char **restart_argv; /* retained for wm --restart-hard */
 	struct wl_display *wl_display;
@@ -1572,5 +1573,11 @@ const char *ipc_event_type_name(enum shale_event_type type);
 bool shale_ipc_init(struct shale_server *server);
 void shale_ipc_finish(struct shale_server *server);
 void ipc_server_close_connection(struct shale_ipc_connection *conn);
+
+bool shale_constraints_init(struct shale_server *server);
+void shale_constraints_finish(struct shale_server *server);
+void shale_constraints_release(struct shale_server *server);
+bool shale_constraints_motion(struct shale_server *server, double *dx,
+			      double *dy);
 
 #endif /* SHALE_H */
