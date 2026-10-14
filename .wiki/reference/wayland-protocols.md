@@ -19,7 +19,7 @@ Structured source: vault-owned wayland-protocols.json, mirrored here for standal
 
 ## Implementation progress
 
-35 entries have new implementation/fix evidence in this batch. 0 entries remain unimplemented. This is not a count of fully conformant protocols.
+36 entries have new implementation/fix evidence in this batch. 0 entries remain unimplemented. This is not a count of fully conformant protocols.
 
 Per-protocol logs live in .wiki/evidence/wayland/. Each implementation slice has its own Conventional Commit. The shared lifecycle and client harness have separate infrastructure commits. No production session was replaced or restarted.
 
@@ -44,7 +44,7 @@ Per-protocol logs live in .wiki/evidence/wayland/. Each implementation slice has
 | WL-15 | xdg-shell | Shell | partial; repeated fullscreen and cancellable close lifecycle tested |
 | WL-16 | xdg-decoration | Shell | source-audited |
 | WL-17 | KDE server-decoration | Shell | source-audited |
-| WL-18 | xdg-activation-v1 | Shell | source-audited |
+| WL-18 | xdg-activation-v1 | Shell | implemented; recent-input token policy with visible desktop activation, replay protection and urgency fallback |
 | WL-19 | wlr-layer-shell v5 | Shell | source-audited |
 | WL-20 | Xwayland | Shell | partial; plain X11 startup tested, menu and scaling acceptance open |
 | WL-21 | ext-session-lock-v1 | Shell | source-audited |
@@ -479,16 +479,19 @@ Per-protocol logs live in .wiki/evidence/wayland/. Each implementation slice has
 
 **Why:** Launchers and portals request attention/focus without arbitrary focus stealing.
 
-**Implementation and policy:** Token manager exists, but request handler currently focuses without visible-desktop switch or sufficient policy.
+**Implementation and policy:** Record whether each client token was minted from a currently focused seat0 client with a valid serial and recent user input; expire tokens after five seconds. wlroots rejects unknown, expired and consumed tokens. Allowed activation reveals the target desktop (including floating ownership), focuses its monitor and window, and clears urgency; requests before map defer this action until the target maps. Serial-less/background or modal/locked activation does not steal focus and marks an existing target urgent. Compositor-issued tokens remain trusted.
 
 **Code surface:**
 
-- [src/surface.c](../../src/surface.c) — xdg_activation_request_activate
+- [src/surface.c](../../src/surface.c) — activation_new_token, xdg_activation_request_activate, shale_toplevel_activate_visible
+- [src/input.c](../../src/input.c) — shale_input_note_user_action
+- [src/seat.c](../../src/seat.c) — pointer user-action tracking
+- [src/touch.c](../../src/touch.c) — touch user-action tracking
 
-**Evidence:** source-audited.
-- No dedicated execution evidence recorded.
+**Evidence:** implemented; recent-input token policy with visible desktop activation, replay protection and urgency fallback.
+- .wiki/evidence/wayland/WL-18.txt: PASS: meson test -C build wayland_activation; automated headless behavior only, see remaining acceptance
 
-**Remaining acceptance:** Valid, expired, foreign and serial-less tokens; hidden target becomes visible only when permitted; urgency fallback.
+**Remaining acceptance:** Wire test mints a valid token from a real pointer serial, hides the source workspace and verifies activation reveals it. Replay does not activate again; serial-less activation leaves the other desktop focused. Remaining: before-map launcher tokens, actual timeout, foreign-client tokens and modal/lock urgency assertions.
 
 **Original audit observation:** Focuses unconditionally: no focus-steal policy or urgency fallback, and it doesn't switch to the window's desktop, so an invisible window can take focus. xdg windows only.
 

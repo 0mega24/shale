@@ -64,7 +64,7 @@ with tempfile.TemporaryDirectory(prefix='shale-desktop-protocols-') as runtime:
         case = sys.argv[1] if len(sys.argv) > 1 else 'all'
         assert case in {'all', 'shell-map', 'clipboard', 'primary', 'foreign',
                         'xdg-shell', 'power', 'idle', 'bell', 'registry',
-                        'dmabuf', 'content-type', 'output-scale', 'virtual-pointer', 'virtual-keyboard', 'shortcuts', 'dialog', 'icon', 'legacy-drm', 'export-dmabuf', 'color-management', 'text-input', 'input-method', 'tearing', 'workspace', 'pacing', 'drag-drop', 'drag-invalid', 'toplevel-drag', 'transient-seat'}, case
+                        'dmabuf', 'content-type', 'output-scale', 'virtual-pointer', 'virtual-keyboard', 'shortcuts', 'dialog', 'icon', 'legacy-drm', 'export-dmabuf', 'color-management', 'text-input', 'input-method', 'tearing', 'workspace', 'pacing', 'drag-drop', 'drag-invalid', 'toplevel-drag', 'transient-seat', 'activation'}, case
         if case in ('all', 'clipboard'):
             command('clipboard')
         if case in ('all', 'primary'):
@@ -136,6 +136,21 @@ with tempfile.TemporaryDirectory(prefix='shale-desktop-protocols-') as runtime:
             other.wait(timeout=3)
         if case in ('all', 'registry'):
             command('registry')
+        if case in ('all', 'activation'):
+            owner = ipc('query', '-d', 'focused', '-D').strip()
+            command('virtual-pointer')
+            command('activation-token')
+            ipc('monitor', 'HEADLESS-1', '-a', 'activation-other')
+            ipc('desktop', '-f', 'activation-other')
+            command('activate')
+            assert ipc('query', '-d', 'focused', '-D').strip() == owner
+            ipc('desktop', '-f', 'activation-other')
+            command('activate')
+            assert ipc('query', '-d', 'focused', '-D').strip() == 'activation-other'
+            command('activation-no-serial')
+            command('activate')
+            assert ipc('query', '-d', 'focused', '-D').strip() == 'activation-other'
+            ipc('desktop', '-f', owner)
         if case in ('all', 'transient-seat'):
             before = ipc('query', '-M', '--json')
             command('transient-seat')

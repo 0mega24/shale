@@ -75,6 +75,7 @@ xcb = dependency('xcb', required: false)
 if wayland_client.found()
   desktop_protocol_generated = []
   desktop_protocol_xmls = [
+    ['xdg-activation-v1', wl_protocol_dir / 'staging/xdg-activation/xdg-activation-v1.xml'],
     ['ext-transient-seat-v1', wl_protocol_dir / 'staging/ext-transient-seat/ext-transient-seat-v1.xml'],
     ['xdg-toplevel-drag-v1', wl_protocol_dir / 'staging/xdg-toplevel-drag/xdg-toplevel-drag-v1.xml'],
     ['fifo-v1', wl_protocol_dir / 'staging/fifo/fifo-v1.xml'],
@@ -186,7 +187,7 @@ if wayland_client.found()
     dependencies: [wayland_client, xkbcommon],
     link_args: ['-lm'],
   )
-  desktop_protocol_cases = ['shell-map', 'xdg-shell', 'clipboard', 'primary', 'idle', 'power', 'foreign', 'bell', 'registry', 'content-type', 'dmabuf', 'output-scale', 'virtual-pointer', 'virtual-keyboard', 'shortcuts', 'dialog', 'icon', 'legacy-drm', 'export-dmabuf', 'color-management', 'text-input', 'input-method', 'tearing', 'workspace', 'pacing', 'drag-drop', 'drag-invalid', 'toplevel-drag', 'transient-seat']
+  desktop_protocol_cases = ['shell-map', 'xdg-shell', 'clipboard', 'primary', 'idle', 'power', 'foreign', 'bell', 'registry', 'content-type', 'dmabuf', 'output-scale', 'virtual-pointer', 'virtual-keyboard', 'shortcuts', 'dialog', 'icon', 'legacy-drm', 'export-dmabuf', 'color-management', 'text-input', 'input-method', 'tearing', 'workspace', 'pacing', 'drag-drop', 'drag-invalid', 'toplevel-drag', 'transient-seat', 'activation']
   foreach protocol_case : desktop_protocol_cases
     test('wayland_' + protocol_case, find_program('desktop_protocol_contract.py'),
       args: [protocol_case],

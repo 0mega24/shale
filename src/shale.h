@@ -625,6 +625,9 @@ struct shale_server {
 
 	struct wlr_xdg_activation_v1 *xdg_activation;
 	struct wl_listener xdg_activation_request_activate;
+	struct wl_listener xdg_activation_new_token;
+	uint32_t last_user_action_msec;
+	bool has_user_action;
 
 	struct wlr_layer_shell_v1 *layer_shell;
 	struct wl_listener new_layer_surface;
@@ -805,6 +808,7 @@ struct shale_output_config {
 
 struct shale_toplevel {
 	struct wlr_xdg_toplevel_icon_v1 *icon;
+	bool activation_pending, activation_urgent;
 	struct wl_list capture_link;
 	struct shale_server *server;
 	struct shale_node *node;
@@ -1692,5 +1696,8 @@ void shale_text_input_refresh(struct shale_server *server);
 
 bool shale_input_reconfigure(struct shale_server *server);
 void shale_input_update_capabilities(struct shale_server *server);
+
+void shale_input_note_user_action(struct shale_server *server);
+bool shale_toplevel_activate_visible(struct shale_toplevel *toplevel);
 
 #endif /* SHALE_H */

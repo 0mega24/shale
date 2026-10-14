@@ -915,6 +915,8 @@ static void server_cursor_button(struct wl_listener *listener, void *data) {
 	struct shale_server *server =
 	    wl_container_of(listener, server, cursor_button);
 	struct wlr_pointer_button_event *event = data;
+	if (event->state == WL_POINTER_BUTTON_STATE_PRESSED)
+		shale_input_note_user_action(server);
 
 	if (server->idle_notifier != NULL) {
 		wlr_idle_notifier_v1_notify_activity(server->idle_notifier,

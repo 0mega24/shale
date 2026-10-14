@@ -549,18 +549,35 @@
       "name": "xdg-activation-v1",
       "area": "Shell",
       "baseline": "partial",
-      "implementation_state": "source-audited",
+      "implementation_state": "implemented; recent-input token policy with visible desktop activation, replay protection and urgency fallback",
       "what": "Activation tokens",
       "why": "Launchers and portals request attention/focus without arbitrary focus stealing.",
-      "implementation": "Token manager exists, but request handler currently focuses without visible-desktop switch or sufficient policy.",
+      "implementation": "Record whether each client token was minted from a currently focused seat0 client with a valid serial and recent user input; expire tokens after five seconds. wlroots rejects unknown, expired and consumed tokens. Allowed activation reveals the target desktop (including floating ownership), focuses its monitor and window, and clears urgency; requests before map defer this action until the target maps. Serial-less/background or modal/locked activation does not steal focus and marks an existing target urgent. Compositor-issued tokens remain trusted.",
       "code_surface": [
         {
           "path": "src/surface.c",
-          "symbol": "xdg_activation_request_activate"
+          "symbol": "activation_new_token, xdg_activation_request_activate, shale_toplevel_activate_visible"
+        },
+        {
+          "path": "src/input.c",
+          "symbol": "shale_input_note_user_action"
+        },
+        {
+          "path": "src/seat.c",
+          "symbol": "pointer user-action tracking"
+        },
+        {
+          "path": "src/touch.c",
+          "symbol": "touch user-action tracking"
         }
       ],
-      "evidence": [],
-      "acceptance": "Valid, expired, foreign and serial-less tokens; hidden target becomes visible only when permitted; urgency fallback.",
+      "evidence": [
+        {
+          "path": ".wiki/evidence/wayland/WL-18.txt",
+          "level": "PASS: meson test -C build wayland_activation; automated headless behavior only, see remaining acceptance"
+        }
+      ],
+      "acceptance": "Wire test mints a valid token from a real pointer serial, hides the source workspace and verifies activation reveals it. Replay does not activate again; serial-less activation leaves the other desktop focused. Remaining: before-map launcher tokens, actual timeout, foreign-client tokens and modal/lock urgency assertions.",
       "original_audit": "Focuses unconditionally: no focus-steal policy or urgency fallback, and it doesn't switch to the window's desktop, so an invisible window can take focus. xdg windows only.",
       "specifications": [
         "subprojects/wayland-protocols/staging/xdg-activation/xdg-activation-v1.xml \u2014 https://gitlab.freedesktop.org/wayland/wayland-protocols/-/blob/main/staging/xdg-activation/xdg-activation-v1.xml"

@@ -76,6 +76,7 @@ static void cursor_touch_down(struct wl_listener *listener, void *data) {
 	struct shale_server *server =
 	    wl_container_of(listener, server, cursor_touch_down);
 	struct wlr_touch_down_event *event = data;
+	shale_input_note_user_action(server);
 
 	if (server->idle_notifier != NULL) {
 		wlr_idle_notifier_v1_notify_activity(server->idle_notifier,

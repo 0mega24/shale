@@ -18,6 +18,10 @@
 
 #include "shale.h"
 
+void shale_input_note_user_action(struct shale_server *s) {
+	s->last_user_action_msec = shale_now_msec();
+	s->has_user_action = true;
+}
 struct input_record {
 	struct shale_server *server;
 	struct wlr_input_device *device;
@@ -267,6 +271,8 @@ static void keyboard_handle_key(struct wl_listener *listener, void *data) {
 
 	uint32_t modifiers = wlr_keyboard_get_modifiers(keyboard->wlr_keyboard);
 	bool released = event->state == WL_KEYBOARD_KEY_STATE_RELEASED;
+	if (!released)
+		shale_input_note_user_action(server);
 	/* Modal handlers run before the binding matcher and intentionally
 	 * consume releases. Stop repeat here so entering a modal command can
 	 * never leave its launcher repeating indefinitely. */

@@ -14,6 +14,7 @@
 
 #include "xdg-shell-client-protocol.h"
 #include "drm-client-protocol.h"
+#include "xdg-activation-v1-client-protocol.h"
 #include "ext-transient-seat-v1-client-protocol.h"
 #include "xdg-toplevel-drag-v1-client-protocol.h"
 #include "fifo-v1-client-protocol.h"
@@ -615,6 +616,16 @@ static void transient_deny(void *d, struct ext_transient_seat_v1 *t) {
 }
 static const struct ext_transient_seat_v1_listener transient_listener = {
     .ready = transient_ready, .denied = transient_deny};
+static struct xdg_activation_v1 *activation_manager;
+static char activation_token[256];
+static void activation_done(void *d, struct xdg_activation_token_v1 *token,
+			    const char *value) {
+	(void)d;
+	(void)token;
+	snprintf(activation_token, sizeof(activation_token), "%s", value);
+}
+static const struct xdg_activation_token_v1_listener activation_listener = {
+    .done = activation_done};
 static struct wl_drm *legacy_drm;
 static bool drm_device_seen, drm_prime, drm_authenticated;
 static unsigned drm_formats;
@@ -1080,6 +1091,7 @@ static void registry_global(void *data, struct wl_registry *registry,
 	BIND(wl_data_device_manager, data_manager, 3)
 	BIND(xdg_toplevel_drag_manager_v1, toplevel_drag_manager, 1)
 	BIND(ext_transient_seat_manager_v1, transient_manager, 1)
+	BIND(xdg_activation_v1, activation_manager, 1)
 	BIND(zwp_text_input_manager_v3, text_manager, 1)
 	BIND(zwlr_export_dmabuf_manager_v1, export_dmabuf, 1)
 	if (!strcmp(interface, "wp_color_manager_v1")) {
@@ -2169,6 +2181,30 @@ int main(void) {
 			printf("transient seat: independent pointer/keyboard "
 			       "focus, capabilities and destruction; seat0 "
 			       "untouched\n");
+		} else if (!strcmp(command, "activation-token\n") ||
+			   !strcmp(command, "activation-no-serial\n")) {
+			REQUIRE(activation_manager);
+			activation_token[0] = 0;
+			struct xdg_activation_token_v1 *token =
+			    xdg_activation_v1_get_activation_token(
+				activation_manager);
+			xdg_activation_token_v1_add_listener(
+			    token, &activation_listener, NULL);
+			if (!strcmp(command, "activation-token\n")) {
+				REQUIRE(pointer_press_serial);
+				xdg_activation_token_v1_set_serial(
+				    token, pointer_press_serial, seat);
+				xdg_activation_token_v1_set_surface(token,
+								    surface);
+			}
+			xdg_activation_token_v1_commit(token);
+			REQUIRE(wl_display_roundtrip(display) >= 0 &&
+				activation_token[0]);
+			xdg_activation_token_v1_destroy(token);
+		} else if (!strcmp(command, "activate\n")) {
+			REQUIRE(activation_manager && activation_token[0]);
+			xdg_activation_v1_activate(activation_manager,
+						   activation_token, surface);
 		} else if (!strcmp(command, "legacy-drm\n")) {
 			REQUIRE(legacy_drm && drm_device_seen && drm_prime &&
 				drm_formats);

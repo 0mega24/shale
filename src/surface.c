@@ -1885,6 +1885,27 @@ static void apply_requested_fullscreen(struct shale_toplevel *toplevel) {
 				  xdg->requested.fullscreen);
 }
 
+bool shale_toplevel_activate_visible(struct shale_toplevel *top) {
+	struct shale_server *s = top->server;
+	if (s->session_locked || !top->node ||
+	    !shale_toplevel_surface(top)->mapped)
+		return false;
+	struct shale_desktop *d = top->floating_entry
+				      ? top->floating_entry->desktop
+				      : shale_node_owning_desktop(s, top->node);
+	if (d && d->monitor) {
+		if (d->monitor->desk != d)
+			shale_desktop_focus(s, d);
+		else
+			shale_monitor_focus(s, d->monitor);
+	}
+	if (top->scene_tree)
+		wlr_scene_node_set_enabled(&top->scene_tree->node, true);
+	shale_focus_toplevel(top, shale_toplevel_surface(top));
+	shale_tree_set_flag(top, NODE_FLAG_URGENT, false);
+	return true;
+}
+
 void shale_toplevel_map(struct shale_toplevel *toplevel) {
 	if (shale_rule_match_state(toplevel->server, toplevel, "scratch")) {
 		shale_scratchpad_add(toplevel->server, toplevel);
@@ -1981,6 +2002,15 @@ void shale_toplevel_map(struct shale_toplevel *toplevel) {
 			    owner->monitor->desk == owner)) {
 		shale_focus_toplevel(toplevel,
 				     shale_toplevel_surface(toplevel));
+	}
+	if (toplevel->activation_pending) {
+		toplevel->activation_pending = false;
+		if (!shale_toplevel_activate_visible(toplevel))
+			toplevel->activation_urgent = true;
+	}
+	if (toplevel->activation_urgent && toplevel->node) {
+		toplevel->activation_urgent = false;
+		shale_tree_set_flag(toplevel, NODE_FLAG_URGENT, true);
 	}
 	shale_overview_request_rebuild(toplevel->server);
 }
@@ -2474,22 +2504,74 @@ static void server_new_toplevel_decoration(struct wl_listener *listener,
 	wl_signal_add(&deco->events.destroy, &decoration->destroy);
 }
 
+struct activation_evidence {
+	struct wl_listener destroy;
+	bool allowed;
+};
+static void activation_token_destroyed(struct wl_listener *listener,
+				       void *data) {
+	(void)data;
+	struct activation_evidence *evidence =
+	    wl_container_of(listener, evidence, destroy);
+	wl_list_remove(&evidence->destroy.link);
+	free(evidence);
+}
+static void activation_new_token(struct wl_listener *listener, void *data) {
+	struct shale_server *s =
+	    wl_container_of(listener, s, xdg_activation_new_token);
+	struct wlr_xdg_activation_token_v1 *token = data;
+	struct activation_evidence *evidence =
+	    shale_xcalloc(1, sizeof(*evidence));
+	bool recent =
+	    s->has_user_action &&
+	    (uint32_t)(shale_now_msec() - s->last_user_action_msec) <= 5000;
+	if (!s->session_locked && recent && token->seat == s->seat &&
+	    s->overview.phase == SHALE_OVERVIEW_HIDDEN &&
+	    !s->easymotion.active &&
+	    s->cursor_mode == SHALE_CURSOR_PASSTHROUGH) {
+		struct wlr_seat_client *keyboard =
+		    s->seat->keyboard_state.focused_client;
+		struct wlr_seat_client *pointer =
+		    s->seat->pointer_state.focused_client;
+		evidence->allowed =
+		    (keyboard && wlr_seat_client_validate_event_serial(
+				     keyboard, token->serial)) ||
+		    (pointer && wlr_seat_client_validate_event_serial(
+				    pointer, token->serial));
+	}
+	token->data = evidence;
+	evidence->destroy.notify = activation_token_destroyed;
+	wl_signal_add(&token->events.destroy, &evidence->destroy);
+}
 static void xdg_activation_request_activate(struct wl_listener *listener,
 					    void *data) {
-	struct shale_server *server =
-	    wl_container_of(listener, server, xdg_activation_request_activate);
+	struct shale_server *s =
+	    wl_container_of(listener, s, xdg_activation_request_activate);
 	struct wlr_xdg_activation_v1_request_activate_event *event = data;
-
-	struct wlr_xdg_toplevel *xdg_toplevel =
+	struct wlr_xdg_toplevel *xdg =
 	    wlr_xdg_toplevel_try_from_wlr_surface(event->surface);
-	if (xdg_toplevel == NULL || xdg_toplevel->base->data == NULL) {
+	if (!xdg || !xdg->base->data)
 		return;
-	}
-	struct wlr_scene_tree *tree = xdg_toplevel->base->data;
-	struct shale_toplevel *toplevel = tree->node.data;
-	if (toplevel != NULL) {
-		shale_focus_toplevel(toplevel, event->surface);
-	}
+	struct wlr_scene_tree *tree = xdg->base->data;
+	struct shale_toplevel *top = tree->node.data;
+	if (!top)
+		return;
+	struct activation_evidence *evidence = event->token->data;
+	/* Tokens created through the compositor-side API have no client
+	 * evidence. Client tokens always pass through activation_new_token
+	 * above. */
+	bool allowed = !s->session_locked &&
+		       s->overview.phase == SHALE_OVERVIEW_HIDDEN &&
+		       !s->easymotion.active &&
+		       s->cursor_mode == SHALE_CURSOR_PASSTHROUGH &&
+		       (!evidence || evidence->allowed);
+	if (!event->surface->mapped || !top->node) {
+		top->activation_pending = allowed;
+		top->activation_urgent = !allowed;
+	} else if (allowed)
+		shale_toplevel_activate_visible(top);
+	else
+		shale_tree_set_flag(top, NODE_FLAG_URGENT, true);
 }
 
 void shale_surface_init(struct shale_server *server) {
@@ -2521,6 +2603,10 @@ void shale_surface_init(struct shale_server *server) {
 
 	server->xdg_activation =
 	    wlr_xdg_activation_v1_create(server->wl_display);
+	server->xdg_activation->token_timeout_msec = 5000;
+	server->xdg_activation_new_token.notify = activation_new_token;
+	wl_signal_add(&server->xdg_activation->events.new_token,
+		      &server->xdg_activation_new_token);
 	server->xdg_activation_request_activate.notify =
 	    xdg_activation_request_activate;
 	wl_signal_add(&server->xdg_activation->events.request_activate,
@@ -2532,4 +2618,5 @@ void shale_surface_finish(struct shale_server *server) {
 	wl_list_remove(&server->new_xdg_popup.link);
 	wl_list_remove(&server->new_toplevel_decoration.link);
 	wl_list_remove(&server->xdg_activation_request_activate.link);
+	wl_list_remove(&server->xdg_activation_new_token.link);
 }
