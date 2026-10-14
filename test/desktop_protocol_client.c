@@ -430,6 +430,7 @@ int main(void) {
             wl_surface_commit(surface);
         } else if (!strcmp(command, "dmabuf\n")) {
             REQUIRE(dmabuf_count <= 1);
+            printf("dmabuf-globals=%d\n", dmabuf_count);
         } else if (!strcmp(command, "status\n")) {
             printf("state fullscreen=%d close=%d\n", fullscreen, close_seen);
         } else if (!strcmp(command, "quit\n")) {

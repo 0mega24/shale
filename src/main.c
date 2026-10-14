@@ -307,7 +307,12 @@ int main(int argc, char *argv[]) {
 		shale_log_error("failed to create wlr_renderer");
 		return 1;
 	}
-	wlr_renderer_init_wl_display(server.renderer, server.wl_display);
+	/* The v5 dmabuf global below owns advertisement; the combined helper
+	 * would additionally create a renderer-backed v4 global. */
+	if (!wlr_renderer_init_wl_shm(server.renderer, server.wl_display)) {
+		shale_log_error("failed to initialize shared-memory buffers");
+		return 1;
+	}
 
 	server.allocator =
 	    wlr_allocator_autocreate(server.backend, server.renderer);

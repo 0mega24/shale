@@ -23,7 +23,7 @@ Structured source: vault-owned wayland-protocols.json, mirrored here for standal
 | --- | --- | --- | --- |
 | WL-01 | wl_compositor / wl_subcompositor | Core | source-audited |
 | WL-02 | wl_shm | Core | source-audited |
-| WL-03 | linux-dmabuf-v1 | Core | source-audited |
+| WL-03 | linux-dmabuf-v1 | Core | wired; duplicate global fixed and registry tested, GPU acceptance open |
 | WL-04 | linux-drm-syncobj-v1 | Core | missing |
 | WL-05 | wl_drm | Core | missing |
 | WL-06 | wl_data_device_manager | Core | source-audited |
@@ -135,8 +135,9 @@ Structured source: vault-owned wayland-protocols.json, mirrored here for standal
 
 - [src/main.c](../../src/main.c) — wlr_linux_dmabuf_v1_create_with_renderer
 
-**Evidence:** source-audited.
+**Evidence:** wired; duplicate global fixed and registry tested, GPU acceptance open.
 - test/desktop_protocol_client.c: test-source; execution pending for this catalogue
+- .wiki/evidence/wayland/WL-03.txt: PASS: meson test -C build wayland_dmabuf; automated headless behavior only, see remaining acceptance
 
 **Remaining acceptance:** DRM registry must expose exactly one global; import modifier/format buffers and verify release/feedback on real GPU.
 

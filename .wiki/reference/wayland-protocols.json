@@ -67,7 +67,7 @@
       "name": "linux-dmabuf-v1",
       "area": "Core",
       "baseline": "full",
-      "implementation_state": "source-audited",
+      "implementation_state": "wired; duplicate global fixed and registry tested, GPU acceptance open",
       "what": "DMA-BUF buffer import and feedback",
       "why": "GPU clients share images without copying through CPU memory.",
       "implementation": "One renderer-backed v5 global plus scene feedback; combined initialization no longer creates a duplicate.",
@@ -81,6 +81,10 @@
         {
           "path": "test/desktop_protocol_client.c",
           "level": "test-source; execution pending for this catalogue"
+        },
+        {
+          "path": ".wiki/evidence/wayland/WL-03.txt",
+          "level": "PASS: meson test -C build wayland_dmabuf; automated headless behavior only, see remaining acceptance"
         }
       ],
       "acceptance": "DRM registry must expose exactly one global; import modifier/format buffers and verify release/feedback on real GPU.",
