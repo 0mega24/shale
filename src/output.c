@@ -471,6 +471,7 @@ static void output_frame(struct wl_listener *listener, void *data) {
 	}
 	shale_session_lock_output_update(output);
 	shale_session_lock_restack(output->server);
+	shale_protocols_update_idle(output->server);
 	shale_easymotion_ensure_on_top(output->server);
 	shale_overview_ensure_on_top(output->server);
 	bool animation_active = shale_animation_tick(output->server);

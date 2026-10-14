@@ -657,6 +657,7 @@ bool shale_desktop_focus(struct shale_server *server, struct shale_desktop *d) {
 	}
 	m->desk = d;
 	set_desktop_visible(server, d, true);
+	shale_protocols_update_idle(server);
 	server->mon = m;
 	shale_tree_relayout(server);
 	return true;

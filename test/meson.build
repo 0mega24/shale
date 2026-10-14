@@ -103,7 +103,7 @@ if wayland_client.found()
       [xdg_shell_client_h, xdg_shell_client_c],
     dependencies: [wayland_client],
   )
-  desktop_protocol_cases = ['shell-map', 'xdg-shell', 'clipboard', 'primary']
+  desktop_protocol_cases = ['shell-map', 'xdg-shell', 'clipboard', 'primary', 'idle']
   foreach protocol_case : desktop_protocol_cases
     test('wayland_' + protocol_case, find_program('desktop_protocol_contract.py'),
       args: [protocol_case],

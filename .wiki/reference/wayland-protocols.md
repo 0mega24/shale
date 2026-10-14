@@ -58,7 +58,7 @@ Structured source: vault-owned wayland-protocols.json, mirrored here for standal
 | WL-35 | virtual-keyboard-v1 | Input | missing |
 | WL-36 | wlr-virtual-pointer | Input | missing |
 | WL-37 | keyboard-shortcuts-inhibit-v1 | Input | missing |
-| WL-38 | idle-inhibit-v1 | Input | implemented; verification pending |
+| WL-38 | idle-inhibit-v1 | Input | implemented; visibility and inhibitor lifetime tested |
 | WL-39 | ext-idle-notify-v1 | Input | source-audited |
 | WL-40 | ext-transient-seat-v1 | Input | missing |
 | WL-41 | wlr-foreign-toplevel-mgmt | Desktop | source-audited |
@@ -908,8 +908,9 @@ Structured source: vault-owned wayland-protocols.json, mirrored here for standal
 - [src/idle.c](../../src/idle.c) — idle_timer_cb
 - [src/monitor.c](../../src/monitor.c) — shale_desktop_focus
 
-**Evidence:** implemented; verification pending.
+**Evidence:** implemented; visibility and inhibitor lifetime tested.
 - test/desktop_protocol_contract.py: test-source; execution pending for this catalogue
+- .wiki/evidence/wayland/WL-38.txt: PASS: meson test -C build wayland_idle; automated headless behavior only, see remaining acceptance
 
 **Remaining acceptance:** Visible/hidden/restored surface, inhibitor destruction and fresh timer restart; physical playback/lock/DPMS still require acceptance.
 

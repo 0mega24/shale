@@ -3,12 +3,108 @@
 #include <wlr/types/wlr_ext_data_control_v1.h>
 #include <wlr/types/wlr_primary_selection.h>
 #include <wlr/types/wlr_primary_selection_v1.h>
+#include <wlr/types/wlr_compositor.h>
+#include <wlr/types/wlr_idle_inhibit_v1.h>
+#include <wlr/types/wlr_idle_notify_v1.h>
+#include <wlr/types/wlr_output.h>
 #include "shale.h"
+
+struct idle_inhibitor {
+	struct shale_server *server;
+	struct wlr_idle_inhibitor_v1 *inhibitor;
+	struct wl_list link;
+	struct wl_listener destroy;
+};
 
 struct shale_protocols {
 	struct shale_server *server;
+	struct wlr_idle_inhibit_manager_v1 *idle_manager;
+	struct wl_list inhibitors;
+	bool idle_inhibited;
+	struct wl_listener new_inhibitor;
 	struct wl_listener primary_selection;
 };
+
+/* Logical visibility, including parent-enabled state, rather than mere
+ * surface mapping: hidden workspace video must not keep the session awake. */
+static bool surface_visible(struct shale_server *server,
+			    struct wlr_surface *surface) {
+	struct wlr_surface *root = wlr_surface_get_root_surface(surface);
+	struct shale_toplevel *toplevel;
+	wl_list_for_each(toplevel, &server->capture_toplevels, capture_link) {
+		if (shale_toplevel_surface(toplevel) != root ||
+		    toplevel->scene_tree == NULL || !surface->mapped)
+			continue;
+		struct shale_desktop *desktop = toplevel->node ?
+		    shale_node_owning_desktop(server, toplevel->node) : NULL;
+		if (desktop != NULL &&
+		    (desktop->monitor == NULL || desktop->monitor->desk != desktop ||
+		     desktop->monitor->output == NULL ||
+		     !desktop->monitor->output->wlr_output->enabled))
+			return false;
+		struct wlr_scene_node *node = &toplevel->scene_tree->node;
+		while (node != NULL) {
+			if (!node->enabled)
+				return false;
+			node = node->parent ? &node->parent->node : NULL;
+		}
+		return true;
+	}
+	/* Layer clients may also inhibit while their mapped output is live. */
+	struct wlr_layer_surface_v1 *layer =
+	    wlr_layer_surface_v1_try_from_wlr_surface(root);
+	return layer != NULL && surface->mapped && layer->output != NULL &&
+	       layer->output->enabled;
+}
+
+bool shale_protocols_update_idle(struct shale_server *server) {
+	struct shale_protocols *p = server->protocols;
+	if (p == NULL)
+		return false;
+	bool inhibited = false;
+	struct idle_inhibitor *entry;
+	if (!server->session_locked) {
+		wl_list_for_each(entry, &p->inhibitors, link) {
+			if (surface_visible(server, entry->inhibitor->surface)) {
+				inhibited = true;
+				break;
+			}
+		}
+	}
+	if (p->idle_inhibited != inhibited) {
+		shale_log_debug("idle inhibition: %s", inhibited ? "active" : "inactive");
+		p->idle_inhibited = inhibited;
+		wlr_idle_notifier_v1_set_inhibited(server->idle_notifier,
+						   inhibited);
+		/* Inhibition cancels dim/idle stages. Releasing starts a fresh
+		 * timeout instead of immediately executing overdue stages. */
+		shale_idle_notify_activity(server);
+	}
+	return inhibited;
+}
+
+static void inhibitor_destroy(struct wl_listener *listener, void *data) {
+	(void)data;
+	struct idle_inhibitor *entry =
+	    wl_container_of(listener, entry, destroy);
+	struct shale_server *server = entry->server;
+	wl_list_remove(&entry->destroy.link);
+	wl_list_remove(&entry->link);
+	free(entry);
+	shale_protocols_update_idle(server);
+}
+
+static void new_inhibitor(struct wl_listener *listener, void *data) {
+	struct shale_protocols *p = wl_container_of(listener, p, new_inhibitor);
+	struct wlr_idle_inhibitor_v1 *inhibitor = data;
+	struct idle_inhibitor *entry = shale_xcalloc(1, sizeof(*entry));
+	entry->server = p->server;
+	entry->inhibitor = inhibitor;
+	entry->destroy.notify = inhibitor_destroy;
+	wl_signal_add(&inhibitor->events.destroy, &entry->destroy);
+	wl_list_insert(&p->inhibitors, &entry->link);
+	shale_protocols_update_idle(entry->server);
+}
 
 static void primary_selection(struct wl_listener *listener, void *data) {
 	struct shale_protocols *p = wl_container_of(listener, p, primary_selection);
@@ -22,12 +118,18 @@ static void primary_selection(struct wl_listener *listener, void *data) {
 bool shale_protocols_init(struct shale_server *server) {
 	server->protocols = shale_xcalloc(1, sizeof(*server->protocols));
 	server->protocols->server = server;
-	if (wlr_ext_data_control_manager_v1_create(server->wl_display, 1) == NULL ||
+	wl_list_init(&server->protocols->inhibitors);
+	server->protocols->idle_manager = wlr_idle_inhibit_v1_create(server->wl_display);
+	if (server->protocols->idle_manager == NULL ||
+	    wlr_ext_data_control_manager_v1_create(server->wl_display, 1) == NULL ||
 	    wlr_primary_selection_v1_device_manager_create(server->wl_display) == NULL) {
 		free(server->protocols);
 		server->protocols = NULL;
 		return false;
 	}
+	server->protocols->new_inhibitor.notify = new_inhibitor;
+	wl_signal_add(&server->protocols->idle_manager->events.new_inhibitor,
+		      &server->protocols->new_inhibitor);
 	server->protocols->primary_selection.notify = primary_selection;
 	wl_signal_add(&server->seat->events.request_set_primary_selection,
 		      &server->protocols->primary_selection);
@@ -35,8 +137,16 @@ bool shale_protocols_init(struct shale_server *server) {
 }
 
 void shale_protocols_finish(struct shale_server *server) {
-	if (server->protocols != NULL)
+	if (server->protocols != NULL) {
+		struct idle_inhibitor *entry, *tmp;
+		wl_list_for_each_safe(entry, tmp, &server->protocols->inhibitors, link) {
+			wl_list_remove(&entry->destroy.link);
+			wl_list_remove(&entry->link);
+			free(entry);
+		}
+		wl_list_remove(&server->protocols->new_inhibitor.link);
 		wl_list_remove(&server->protocols->primary_selection.link);
+	}
 	free(server->protocols);
 	server->protocols = NULL;
 }

@@ -1549,6 +1549,7 @@ void shale_idle_set_entries(struct shale_server *server,
 			    const struct shale_idle_entry *entries,
 			    int entry_count);
 void shale_idle_notify_activity(struct shale_server *server);
+bool shale_protocols_update_idle(struct shale_server *server);
 bool shale_protocols_init(struct shale_server *server);
 void shale_protocols_finish(struct shale_server *server);
 
