@@ -563,6 +563,7 @@ struct shale_perf_stats {
 struct shale_server {
 	struct shale_gestures *gestures;
 	struct shale_constraints *constraints;
+	struct shale_text_inputs *text_inputs;
 	struct wlr_drm_lease_v1_manager *drm_lease_manager;
 	struct wl_listener drm_lease_request;
 	struct shale_protocols *protocols;
@@ -1590,5 +1591,11 @@ bool shale_drm_lease_offer(struct shale_server *server,
 			   struct wlr_output *output);
 bool shale_drm_lease_allowed(struct shale_server *server,
 			     struct wlr_drm_lease_request_v1 *request);
+
+struct wlr_text_input_v3;
+bool shale_text_input_init(struct shale_server *server);
+void shale_text_input_finish(struct shale_server *server);
+struct wlr_text_input_v3 *shale_text_input_active(struct shale_server *server);
+struct wl_signal *shale_text_input_signal(struct shale_server *server);
 
 #endif /* SHALE_H */

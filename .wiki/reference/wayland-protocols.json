@@ -967,22 +967,27 @@
       "name": "text-input-v3",
       "area": "Input",
       "baseline": "missing",
-      "implementation_state": "missing",
+      "implementation_state": "implemented; focused text-input lifecycle and committed editor context; IME relay tracked separately",
       "what": "Text input fields",
       "why": "Toolkits expose surrounding text, selection and cursor rectangles to IMEs.",
-      "implementation": "Not implemented; bridge focused text-input enable/commit/state and IME preedit/commit/delete events.",
+      "implementation": "Own text-input-v3 objects per seat/client; send enter only to the keyboard-focused client surface and leave on focus loss or lock. wlroots commits enable/disable, UTF-8 surrounding text, content hints/purpose and cursor rectangle atomically. Select the most recently committed enabled object and expose a change signal for the input-method relay. Unfocused and locked objects cannot become the relay target.",
       "code_surface": [
         {
-          "path": "src/input_method.c",
-          "symbol": "planned text-input bridge"
+          "path": "src/text_input.c",
+          "symbol": "synchronize, shale_text_input_active, changed"
         },
         {
-          "path": "src/seat.c",
-          "symbol": "planned focus integration"
+          "path": "src/protocols.c",
+          "symbol": "text-input manager lifecycle"
         }
       ],
-      "evidence": [],
-      "acceptance": "CJK preedit/commit/delete, cursor rectangle, surrounding text, focus switching, disable/destroy and lock.",
+      "evidence": [
+        {
+          "path": ".wiki/evidence/wayland/WL-33.txt",
+          "level": "PASS: meson test -C build wayland_text-input; automated headless behavior only, see remaining acceptance"
+        }
+      ],
+      "acceptance": "Headless wire test covers focused enter, enable with Unicode surrounding text/content/cursor rectangle, leave when another application gains focus, disable and destruction. Bidirectional composing is covered by the input-method-v2 relay acceptance, not merely by this manager.",
       "original_audit": "IME text fields (fcitx5/ibus).",
       "specifications": [
         "subprojects/wayland-protocols/unstable/text-input/text-input-unstable-v3.xml \u2014 https://gitlab.freedesktop.org/wayland/wayland-protocols/-/blob/main/unstable/text-input/text-input-unstable-v3.xml"

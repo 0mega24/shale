@@ -14,6 +14,7 @@
 
 #include "xdg-shell-client-protocol.h"
 #include "drm-client-protocol.h"
+#include "text-input-unstable-v3-client-protocol.h"
 #include "color-management-v1-client-protocol.h"
 #include "wlr-export-dmabuf-unstable-v1-client-protocol.h"
 #include "ext-data-control-v1-client-protocol.h"
@@ -140,6 +141,56 @@ static void color_failed(void *d, struct wp_image_description_v1 *m,
 }
 static const struct wp_image_description_v1_listener
     color_description_listener = {.ready = color_ready, .failed = color_failed};
+static struct zwp_text_input_manager_v3 *text_manager;
+static struct zwp_text_input_v3 *text_input;
+static unsigned text_enters, text_leaves;
+static void text_enter(void *d, struct zwp_text_input_v3 *t,
+		       struct wl_surface *s) {
+	(void)d;
+	(void)t;
+	(void)s;
+	text_enters++;
+}
+static void text_leave(void *d, struct zwp_text_input_v3 *t,
+		       struct wl_surface *s) {
+	(void)d;
+	(void)t;
+	(void)s;
+	text_leaves++;
+}
+static void text_preedit(void *d, struct zwp_text_input_v3 *t, const char *s,
+			 int32_t begin, int32_t end) {
+	(void)d;
+	(void)t;
+	(void)s;
+	(void)begin;
+	(void)end;
+}
+static void text_commit_string(void *d, struct zwp_text_input_v3 *t,
+			       const char *s) {
+	(void)d;
+	(void)t;
+	(void)s;
+}
+static void text_delete(void *d, struct zwp_text_input_v3 *t, uint32_t before,
+			uint32_t after) {
+	(void)d;
+	(void)t;
+	(void)before;
+	(void)after;
+}
+static void text_done(void *d, struct zwp_text_input_v3 *t, uint32_t serial) {
+	(void)d;
+	(void)t;
+	(void)serial;
+}
+static const struct zwp_text_input_v3_listener text_listener = {
+    .enter = text_enter,
+    .leave = text_leave,
+    .preedit_string = text_preedit,
+    .commit_string = text_commit_string,
+    .delete_surrounding_text = text_delete,
+    .done = text_done};
 static struct wl_drm *legacy_drm;
 static bool drm_device_seen, drm_prime, drm_authenticated;
 static unsigned drm_formats;
@@ -570,6 +621,7 @@ static void registry_global(void *data, struct wl_registry *registry,
 		obj = wl_registry_bind(registry, name, &n##_interface, ver);   \
 		return;                                                        \
 	}
+	BIND(zwp_text_input_manager_v3, text_manager, 1)
 	BIND(zwlr_export_dmabuf_manager_v1, export_dmabuf, 1)
 	if (!strcmp(interface, "wp_color_manager_v1")) {
 		color_manager = wl_registry_bind(
@@ -1247,6 +1299,32 @@ int main(void) {
 			wl_surface_commit(surface);
 			wp_color_management_surface_v1_destroy(cs);
 			wp_image_description_v1_destroy(desc);
+		} else if (!strcmp(command, "text-input\n")) {
+			REQUIRE(text_manager && seat);
+			text_input = zwp_text_input_manager_v3_get_text_input(
+			    text_manager, seat);
+			zwp_text_input_v3_add_listener(text_input,
+						       &text_listener, NULL);
+			REQUIRE(wl_display_roundtrip(display) >= 0);
+			REQUIRE(text_enters == 1);
+			zwp_text_input_v3_enable(text_input);
+			zwp_text_input_v3_set_surrounding_text(
+			    text_input, "hello 世界", 6, 6);
+			zwp_text_input_v3_set_content_type(
+			    text_input,
+			    ZWP_TEXT_INPUT_V3_CONTENT_HINT_COMPLETION,
+			    ZWP_TEXT_INPUT_V3_CONTENT_PURPOSE_NORMAL);
+			zwp_text_input_v3_set_cursor_rectangle(text_input, 10,
+							       20, 1, 20);
+			zwp_text_input_v3_commit(text_input);
+		} else if (!strcmp(command, "text-focus\n")) {
+			printf("text-focus enters=%u leaves=%u\n", text_enters,
+			       text_leaves);
+		} else if (!strcmp(command, "untext-input\n")) {
+			zwp_text_input_v3_disable(text_input);
+			zwp_text_input_v3_commit(text_input);
+			zwp_text_input_v3_destroy(text_input);
+			text_input = NULL;
 		} else if (!strcmp(command, "legacy-drm\n")) {
 			REQUIRE(legacy_drm && drm_device_seen && drm_prime &&
 				drm_formats);

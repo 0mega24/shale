@@ -19,7 +19,7 @@ Structured source: vault-owned wayland-protocols.json, mirrored here for standal
 
 ## Implementation progress
 
-25 entries have new implementation/fix evidence in this batch. 8 entries remain unimplemented. This is not a count of fully conformant protocols.
+26 entries have new implementation/fix evidence in this batch. 7 entries remain unimplemented. This is not a count of fully conformant protocols.
 
 Per-protocol logs live in .wiki/evidence/wayland/. Each implementation slice has its own Conventional Commit. The shared lifecycle and client harness have separate infrastructure commits. No production session was replaced or restarted.
 
@@ -59,7 +59,7 @@ Per-protocol logs live in .wiki/evidence/wayland/. Each implementation slice has
 | WL-30 | pointer-constraints-v1 | Input | implemented; focused pointer lock and confinement; automated wire evidence, physical acceptance pending |
 | WL-31 | relative-pointer-v1 | Input | implemented; relative motion wire payload and routing tested |
 | WL-32 | primary-selection-v1 | Input | implemented; byte-exact primary transfer tested |
-| WL-33 | text-input-v3 | Input | missing |
+| WL-33 | text-input-v3 | Input | implemented; focused text-input lifecycle and committed editor context; IME relay tracked separately |
 | WL-34 | input-method-v2 | Input | missing |
 | WL-35 | virtual-keyboard-v1 | Input | implemented; client keymap and focused key delivery wire-tested |
 | WL-36 | wlr-virtual-pointer | Input | implemented; trusted pointer injection wire events tested |
@@ -806,17 +806,17 @@ Per-protocol logs live in .wiki/evidence/wayland/. Each implementation slice has
 
 **Why:** Toolkits expose surrounding text, selection and cursor rectangles to IMEs.
 
-**Implementation and policy:** Not implemented; bridge focused text-input enable/commit/state and IME preedit/commit/delete events.
+**Implementation and policy:** Own text-input-v3 objects per seat/client; send enter only to the keyboard-focused client surface and leave on focus loss or lock. wlroots commits enable/disable, UTF-8 surrounding text, content hints/purpose and cursor rectangle atomically. Select the most recently committed enabled object and expose a change signal for the input-method relay. Unfocused and locked objects cannot become the relay target.
 
 **Code surface:**
 
-- src/input_method.c — planned text-input bridge (proposed, no implementation claimed)
-- [src/seat.c](../../src/seat.c) — planned focus integration
+- [src/text_input.c](../../src/text_input.c) — synchronize, shale_text_input_active, changed
+- [src/protocols.c](../../src/protocols.c) — text-input manager lifecycle
 
-**Evidence:** missing.
-- No dedicated execution evidence recorded.
+**Evidence:** implemented; focused text-input lifecycle and committed editor context; IME relay tracked separately.
+- .wiki/evidence/wayland/WL-33.txt: PASS: meson test -C build wayland_text-input; automated headless behavior only, see remaining acceptance
 
-**Remaining acceptance:** CJK preedit/commit/delete, cursor rectangle, surrounding text, focus switching, disable/destroy and lock.
+**Remaining acceptance:** Headless wire test covers focused enter, enable with Unicode surrounding text/content/cursor rectangle, leave when another application gains focus, disable and destruction. Bidirectional composing is covered by the input-method-v2 relay acceptance, not merely by this manager.
 
 **Original audit observation:** IME text fields (fcitx5/ibus).
 

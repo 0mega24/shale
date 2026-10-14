@@ -64,7 +64,7 @@ with tempfile.TemporaryDirectory(prefix='shale-desktop-protocols-') as runtime:
         case = sys.argv[1] if len(sys.argv) > 1 else 'all'
         assert case in {'all', 'shell-map', 'clipboard', 'primary', 'foreign',
                         'xdg-shell', 'power', 'idle', 'bell', 'registry',
-                        'dmabuf', 'content-type', 'output-scale', 'virtual-pointer', 'virtual-keyboard', 'shortcuts', 'dialog', 'icon', 'legacy-drm', 'export-dmabuf', 'color-management'}, case
+                        'dmabuf', 'content-type', 'output-scale', 'virtual-pointer', 'virtual-keyboard', 'shortcuts', 'dialog', 'icon', 'legacy-drm', 'export-dmabuf', 'color-management', 'text-input'}, case
         if case in ('all', 'clipboard'):
             command('clipboard')
         if case in ('all', 'primary'):
@@ -136,7 +136,17 @@ with tempfile.TemporaryDirectory(prefix='shale-desktop-protocols-') as runtime:
             other.wait(timeout=3)
         if case in ('all', 'registry'):
             command('registry')
+        if case in ('all', 'text-input'):
+            command('text-input')
+            other, other_log = start('HEADLESS_CLIENT_BIN', 'text-focus', {'SHALE_HEADLESS_APP_ID': 'text-focus'})
+            wait_for(other, other_log, 'mapped')
+            command('text-focus')
+            assert 'text-focus enters=1 leaves=1' in client_log.read_text()
+            other.terminate()
+            other.wait(timeout=3)
+            command('untext-input')
         if case in ('all', 'color-management'):
+
             command('color-management')
         if case in ('all', 'export-dmabuf'):
             command('export-dmabuf')
