@@ -294,7 +294,7 @@
       "name": "viewporter",
       "area": "Core",
       "baseline": "full",
-      "implementation_state": "source-audited",
+      "implementation_state": "implemented via wlroots and SceneFX; viewport automated wire lifecycle passed",
       "what": "Viewport source/destination mapping",
       "why": "Video and toolkits crop and scale surface content independently of buffer size.",
       "implementation": "wlroots validates viewport state; SceneFX applies source/destination geometry.",
@@ -312,6 +312,10 @@
         {
           "path": "test/ext_image_copy_client.c",
           "level": "test source; execution evidence, when available, is recorded separately"
+        },
+        {
+          "path": ".wiki/evidence/wayland/WL-09.txt",
+          "level": "PASS: meson test -C build wayland_viewport; automated headless behavior only, see remaining acceptance"
         }
       ],
       "acceptance": "Pixel assertions for crops, transforms, invalid dimensions and scale interactions.",
