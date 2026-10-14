@@ -13,6 +13,9 @@
 #include <wayland-client.h>
 
 #include "xdg-shell-client-protocol.h"
+#include "cursor-shape-v1-client-protocol.h"
+static struct wp_cursor_shape_manager_v1 *shape_manager;
+static uint32_t pointer_enter_serial;
 #include "drm-client-protocol.h"
 #include "wlr-layer-shell-unstable-v1-client-protocol.h"
 #include "xdg-activation-v1-client-protocol.h"
@@ -903,6 +906,8 @@ static void pointer_enter(void *d, struct wl_pointer *p, uint32_t serial,
 	(void)y;
 	if (!d)
 		pointer_focused_surface = surface;
+	if (!d)
+		pointer_enter_serial = serial;
 	if (d)
 		((struct seat_probe *)d)->enters++;
 	else
@@ -1226,6 +1231,7 @@ static void registry_global(void *data, struct wl_registry *registry,
 		    foreign_manager, &foreign_manager_listener, NULL);
 		return;
 	}
+	BIND(wp_cursor_shape_manager_v1, shape_manager, 1)
 	BIND(zwp_input_method_manager_v2, ime_manager, 1)
 	BIND(wp_tearing_control_manager_v1, tearing_manager, 1)
 	if (!strcmp(interface, "ext_workspace_manager_v1")) {
@@ -1778,6 +1784,7 @@ int main(void) {
 			REQUIRE(bell);
 			xdg_system_bell_v1_ring(bell, surface);
 		} else if (!strcmp(command, "virtual-pointer\n") ||
+			   !strcmp(command, "cursor-shape\n") ||
 			   !strcmp(command, "drag-drop\n") ||
 			   !strcmp(command, "drag-invalid\n") ||
 			   !strcmp(command, "toplevel-drag\n")) {
@@ -1806,8 +1813,19 @@ int main(void) {
 						0);
 				}
 			}
-			bool is_drag =
-			    strcmp(command, "virtual-pointer\n") != 0;
+			if (!strcmp(command, "cursor-shape\n")) {
+				REQUIRE(shape_manager && pointer_enter_serial);
+				struct wp_cursor_shape_device_v1 *shape_device =
+				    wp_cursor_shape_manager_v1_get_pointer(
+					shape_manager, pointer);
+				wp_cursor_shape_device_v1_set_shape(
+				    shape_device, pointer_enter_serial,
+				    WP_CURSOR_SHAPE_DEVICE_V1_SHAPE_CROSSHAIR);
+				REQUIRE(wl_display_roundtrip(display) >= 0);
+				wp_cursor_shape_device_v1_destroy(shape_device);
+			}
+			bool is_drag = strcmp(command, "virtual-pointer\n") &&
+				       strcmp(command, "cursor-shape\n");
 			struct wl_data_source *source = NULL;
 			struct xdg_toplevel_drag_v1 *top_drag = NULL;
 			struct wl_surface *target_surface = NULL;

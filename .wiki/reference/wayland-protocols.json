@@ -868,7 +868,7 @@
       "name": "cursor-shape-v1",
       "area": "Input",
       "baseline": "full",
-      "implementation_state": "source-audited",
+      "implementation_state": "implemented; pointer and tablet-tool focus-aware cursor shape requests with modal and serial guards",
       "what": "Named cursor shapes",
       "why": "Clients ask for standard text, resize and pointer cursors.",
       "implementation": "Seat focus validates requests and maps names through xcursor; theme/size are currently fixed.",
@@ -878,7 +878,12 @@
           "symbol": "seat_request_set_shape"
         }
       ],
-      "evidence": [],
+      "evidence": [
+        {
+          "path": ".wiki/evidence/wayland/WL-27.txt",
+          "level": "PASS: meson test -C build wayland_cursor-shape; automated headless behavior only, see remaining acceptance"
+        }
+      ],
       "acceptance": "Focused/unfocused requests, serial validation, all advertised shapes and output scaling.",
       "original_audit": "Named cursors work. The theme and size are fixed (NULL, 24).",
       "specifications": [

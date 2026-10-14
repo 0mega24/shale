@@ -9,6 +9,7 @@
 #include <wlr/types/wlr_output_layout.h>
 #include <scenefx/types/wlr_scene.h>
 #include <wlr/types/wlr_seat.h>
+#include <wlr/types/wlr_tablet_v2.h>
 #include <wlr/types/wlr_xcursor_manager.h>
 
 #include <wlr/types/wlr_xdg_dialog_v1.h>
@@ -1183,13 +1184,30 @@ static void seat_request_set_shape(struct wl_listener *listener, void *data) {
 	    wl_container_of(listener, server, request_set_shape);
 	struct wlr_cursor_shape_manager_v1_request_set_shape_event *event =
 	    data;
-	struct wlr_seat_client *focused_client =
-	    server->seat->pointer_state.focused_client;
-	if (focused_client == event->seat_client) {
-		const char *name = wlr_cursor_shape_v1_name(event->shape);
-		wlr_cursor_set_xcursor(server->cursor, server->cursor_mgr,
-				       name);
+	if (server->session_locked || server->easymotion.active ||
+	    server->overview.phase != SHALE_OVERVIEW_HIDDEN ||
+	    server->cursor_mode != SHALE_CURSOR_PASSTHROUGH ||
+	    event->seat_client->seat != server->seat)
+		return;
+	bool focused = false;
+	if (event->device_type ==
+	    WLR_CURSOR_SHAPE_MANAGER_V1_DEVICE_TYPE_POINTER)
+		focused = server->seat->pointer_state.focused_client ==
+			      event->seat_client &&
+			  wlr_seat_client_validate_event_serial(
+			      event->seat_client, event->serial);
+	else if (event->device_type ==
+		 WLR_CURSOR_SHAPE_MANAGER_V1_DEVICE_TYPE_TABLET_TOOL) {
+		struct wlr_tablet_v2_tablet_tool *tool = event->tablet_tool;
+		focused =
+		    tool && tool->focused_surface &&
+		    tool->proximity_serial == event->serial &&
+		    wl_resource_get_client(tool->focused_surface->resource) ==
+			event->seat_client->client;
 	}
+	if (focused)
+		wlr_cursor_set_xcursor(server->cursor, server->cursor_mgr,
+				       wlr_cursor_shape_v1_name(event->shape));
 }
 
 void shale_seat_init(struct shale_server *server) {

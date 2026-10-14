@@ -19,7 +19,7 @@ Structured source: vault-owned wayland-protocols.json, mirrored here for standal
 
 ## Implementation progress
 
-41 entries have new implementation/fix evidence in this batch. 0 entries remain unimplemented. This is not a count of fully conformant protocols.
+42 entries have new implementation/fix evidence in this batch. 0 entries remain unimplemented. This is not a count of fully conformant protocols.
 
 Per-protocol logs live in .wiki/evidence/wayland/. Each implementation slice has its own Conventional Commit. The shared lifecycle and client harness have separate infrastructure commits. No production session was replaced or restarted.
 
@@ -53,7 +53,7 @@ Per-protocol logs live in .wiki/evidence/wayland/. Each implementation slice has
 | WL-24 | xdg-toplevel-icon-v1 | Shell | implemented; icon lifetime, replacement and overview consumption tested |
 | WL-25 | xdg-system-bell-v1 | Shell | implemented; unfocused bell sets urgency in wire contract |
 | WL-26 | xdg-toplevel-drag-v1 | Shell | implemented; source-owned toplevel movement integrated with data-device drag lifecycle; wire drop evidence |
-| WL-27 | cursor-shape-v1 | Input | source-audited |
+| WL-27 | cursor-shape-v1 | Input | implemented; pointer and tablet-tool focus-aware cursor shape requests with modal and serial guards |
 | WL-28 | tablet-v2 | Input | implemented; pen axes, cursor/focus, pointer fallback and tablet pad routing; synthetic backend tests passed |
 | WL-29 | pointer-gestures-v1 | Input | implemented; swipe pinch hold payload and focus cancellation wire-tested |
 | WL-30 | pointer-constraints-v1 | Input | implemented; focused pointer lock and confinement; automated wire evidence, physical acceptance pending |
@@ -693,8 +693,8 @@ Per-protocol logs live in .wiki/evidence/wayland/. Each implementation slice has
 
 - [src/seat.c](../../src/seat.c) — seat_request_set_shape
 
-**Evidence:** source-audited.
-- No dedicated execution evidence recorded.
+**Evidence:** implemented; pointer and tablet-tool focus-aware cursor shape requests with modal and serial guards.
+- .wiki/evidence/wayland/WL-27.txt: PASS: meson test -C build wayland_cursor-shape; automated headless behavior only, see remaining acceptance
 
 **Remaining acceptance:** Focused/unfocused requests, serial validation, all advertised shapes and output scaling.
 
