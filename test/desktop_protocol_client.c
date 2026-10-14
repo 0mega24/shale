@@ -13,6 +13,9 @@
 #include <wayland-client.h>
 
 #include "xdg-shell-client-protocol.h"
+#include "wlr-data-control-unstable-v1-client-protocol.h"
+static struct zwlr_data_control_manager_v1 *wlr_control;
+static struct zwlr_data_control_offer_v1 *wlr_offer;
 #include "cursor-shape-v1-client-protocol.h"
 static struct wp_cursor_shape_manager_v1 *shape_manager;
 static uint32_t pointer_enter_serial;
@@ -1384,6 +1387,7 @@ static void registry_global(void *data, struct wl_registry *registry,
 		wl_output_add_listener(output, &output_listener, NULL);
 		return;
 	}
+	BIND(zwlr_data_control_manager_v1, wlr_control, 2)
 	BIND(ext_data_control_manager_v1, control, 1)
 	BIND(zwp_primary_selection_device_manager_v1, primary, 1)
 	BIND(zwp_idle_inhibit_manager_v1, idle_manager, 1)
@@ -1531,6 +1535,58 @@ static const struct ext_data_control_device_v1_listener device_listener = {
     .finished = finished,
     .primary_selection = primary_selection,
 };
+static void wlr_source_send(void *d, struct zwlr_data_control_source_v1 *source,
+			    const char *mime, int fd) {
+	(void)source;
+	source_send(d, NULL, mime, fd);
+}
+static void wlr_source_cancel(void *d,
+			      struct zwlr_data_control_source_v1 *source) {
+	(void)d;
+	(void)source;
+}
+static const struct zwlr_data_control_source_v1_listener wlr_source_listener = {
+    .send = wlr_source_send, .cancelled = wlr_source_cancel};
+static void wlr_mime(void *d, struct zwlr_data_control_offer_v1 *offer,
+		     const char *mime) {
+	(void)d;
+	(void)offer;
+	(void)mime;
+}
+static const struct zwlr_data_control_offer_v1_listener wlr_offer_listener = {
+    .offer = wlr_mime};
+static void wlr_offer_new(void *d, struct zwlr_data_control_device_v1 *dev,
+			  struct zwlr_data_control_offer_v1 *offer) {
+	(void)d;
+	(void)dev;
+	zwlr_data_control_offer_v1_add_listener(offer, &wlr_offer_listener,
+						NULL);
+}
+static void wlr_selection(void *d, struct zwlr_data_control_device_v1 *dev,
+			  struct zwlr_data_control_offer_v1 *offer) {
+	(void)d;
+	(void)dev;
+	if (wlr_offer)
+		zwlr_data_control_offer_v1_destroy(wlr_offer);
+	wlr_offer = offer;
+}
+static void wlr_primary(void *d, struct zwlr_data_control_device_v1 *dev,
+			struct zwlr_data_control_offer_v1 *offer) {
+	(void)d;
+	(void)dev;
+	if (offer)
+		zwlr_data_control_offer_v1_destroy(offer);
+}
+static void wlr_finished(void *d, struct zwlr_data_control_device_v1 *dev) {
+	(void)d;
+	(void)dev;
+	abort();
+}
+static const struct zwlr_data_control_device_v1_listener wlr_device_listener = {
+    .data_offer = wlr_offer_new,
+    .selection = wlr_selection,
+    .finished = wlr_finished,
+    .primary_selection = wlr_primary};
 static void primary_mime(void *d, struct zwp_primary_selection_offer_v1 *o,
 			 const char *m) {
 	(void)d;
@@ -1740,11 +1796,16 @@ int main(void) {
 	struct xdg_toplevel *toplevel = xdg_surface_get_toplevel(xdg_surface);
 	xdg_toplevel_add_listener(toplevel, &xdg_toplevel_listener, NULL);
 	struct zxdg_toplevel_decoration_v1 *initial_decoration = NULL;
-	if(getenv("SHALE_TEST_DECORATION")) {
-	 REQUIRE(decoration_manager);
-	 initial_decoration=zxdg_decoration_manager_v1_get_toplevel_decoration(decoration_manager,toplevel);
-	 zxdg_toplevel_decoration_v1_add_listener(initial_decoration,&decoration_listener,NULL);
-	 zxdg_toplevel_decoration_v1_set_mode(initial_decoration,ZXDG_TOPLEVEL_DECORATION_V1_MODE_CLIENT_SIDE);
+	if (getenv("SHALE_TEST_DECORATION")) {
+		REQUIRE(decoration_manager);
+		initial_decoration =
+		    zxdg_decoration_manager_v1_get_toplevel_decoration(
+			decoration_manager, toplevel);
+		zxdg_toplevel_decoration_v1_add_listener(
+		    initial_decoration, &decoration_listener, NULL);
+		zxdg_toplevel_decoration_v1_set_mode(
+		    initial_decoration,
+		    ZXDG_TOPLEVEL_DECORATION_V1_MODE_CLIENT_SIDE);
 	}
 	xdg_toplevel_set_app_id(toplevel, "desktop-protocol-test");
 	if (getenv("SHALE_INITIAL_FULLSCREEN"))
@@ -1780,8 +1841,42 @@ int main(void) {
 			continue;
 		if (!fgets(command, sizeof(command), stdin))
 			break;
-		if (!strcmp(command, "clipboard\n") ||
-		    !strcmp(command, "primary\n")) {
+		if (!strcmp(command, "wlr-clipboard\n")) {
+			REQUIRE(wlr_control);
+			struct zwlr_data_control_device_v1 *wlr_device =
+			    zwlr_data_control_manager_v1_get_data_device(
+				wlr_control, seat);
+			zwlr_data_control_device_v1_add_listener(
+			    wlr_device, &wlr_device_listener, NULL);
+			struct zwlr_data_control_source_v1 *wlr_source =
+			    zwlr_data_control_manager_v1_create_data_source(
+				wlr_control);
+			zwlr_data_control_source_v1_add_listener(
+			    wlr_source, &wlr_source_listener, NULL);
+			zwlr_data_control_source_v1_offer(wlr_source,
+							  "text/plain");
+			zwlr_data_control_device_v1_set_selection(wlr_device,
+								  wlr_source);
+			REQUIRE(wl_display_roundtrip(display) >= 0);
+			REQUIRE(wlr_offer);
+			int pipe_fds[2];
+			REQUIRE(pipe2(pipe_fds, O_CLOEXEC | O_NONBLOCK) == 0);
+			zwlr_data_control_offer_v1_receive(
+			    wlr_offer, "text/plain", pipe_fds[1]);
+			close(pipe_fds[1]);
+			REQUIRE(wl_display_roundtrip(display) >= 0);
+			REQUIRE(wl_display_roundtrip(display) >= 0);
+			char bytes[sizeof(payload)];
+			REQUIRE(read(pipe_fds[0], bytes, sizeof(bytes)) ==
+				sizeof(bytes));
+			close(pipe_fds[0]);
+			REQUIRE(!memcmp(bytes, payload, sizeof(bytes)));
+			zwlr_data_control_source_v1_destroy(wlr_source);
+			REQUIRE(wl_display_roundtrip(display) >= 0);
+			REQUIRE(wlr_offer == NULL);
+			zwlr_data_control_device_v1_destroy(wlr_device);
+		} else if (!strcmp(command, "clipboard\n") ||
+			   !strcmp(command, "primary\n")) {
 			REQUIRE(control && device);
 			bool test_primary = !strcmp(command, "primary\n");
 			if (test_primary)
@@ -1931,13 +2026,17 @@ int main(void) {
 			wp_presentation_feedback_destroy(feedback);
 		} else if (!strcmp(command, "decoration\n")) {
 			REQUIRE(initial_decoration);
-			REQUIRE(decoration_mode==ZXDG_TOPLEVEL_DECORATION_V1_MODE_SERVER_SIDE);
-			zxdg_toplevel_decoration_v1_set_mode(initial_decoration,ZXDG_TOPLEVEL_DECORATION_V1_MODE_CLIENT_SIDE);
-			REQUIRE(wl_display_roundtrip(display)>=0);
-			REQUIRE(wl_display_roundtrip(display)>=0);
-			REQUIRE(decoration_mode==ZXDG_TOPLEVEL_DECORATION_V1_MODE_SERVER_SIDE);
+			REQUIRE(decoration_mode ==
+				ZXDG_TOPLEVEL_DECORATION_V1_MODE_SERVER_SIDE);
+			zxdg_toplevel_decoration_v1_set_mode(
+			    initial_decoration,
+			    ZXDG_TOPLEVEL_DECORATION_V1_MODE_CLIENT_SIDE);
+			REQUIRE(wl_display_roundtrip(display) >= 0);
+			REQUIRE(wl_display_roundtrip(display) >= 0);
+			REQUIRE(decoration_mode ==
+				ZXDG_TOPLEVEL_DECORATION_V1_MODE_SERVER_SIDE);
 			zxdg_toplevel_decoration_v1_destroy(initial_decoration);
-			initial_decoration=NULL;
+			initial_decoration = NULL;
 		} else if (!strcmp(command, "kde-decoration\n")) {
 			REQUIRE(kde_manager);
 			REQUIRE(

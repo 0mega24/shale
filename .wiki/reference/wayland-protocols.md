@@ -19,7 +19,7 @@ Structured source: vault-owned wayland-protocols.json, mirrored here for standal
 
 ## Implementation progress
 
-50 entries have new implementation/fix evidence in this batch. 0 entries remain unimplemented. This is not a count of fully conformant protocols.
+51 entries have new implementation/fix evidence in this batch. 0 entries remain unimplemented. This is not a count of fully conformant protocols.
 
 Per-protocol logs live in .wiki/evidence/wayland/. Each implementation slice has its own Conventional Commit. The shared lifecycle and client harness have separate infrastructure commits. No production session was replaced or restarted.
 
@@ -70,7 +70,7 @@ Per-protocol logs live in .wiki/evidence/wayland/. Each implementation slice has
 | WL-41 | wlr-foreign-toplevel-mgmt | Desktop | implemented; taskbar window controls and visible output membership with headless wire evidence |
 | WL-42 | ext-foreign-toplevel-list | Desktop | source-audited |
 | WL-43 | ext-workspace-v1 | Desktop | implemented; transactional workspace publication and desktop create/activate/assign/remove requests |
-| WL-44 | wlr-data-control | Desktop | source-audited |
+| WL-44 | wlr-data-control | Desktop | implemented via wlroots; legacy data-control clipboard transfer and source destruction wire-tested |
 | WL-45 | ext-data-control-v1 | Desktop | implemented; clipboard payload tested, lifecycle acceptance open |
 | WL-46 | security-context-v1 | Desktop | implemented policy; all privileged desktop globals filtered from security-context clients, direct bind denial tested |
 | WL-47 | wlr-output-management | Output | implemented; startup heads and integer scale transactions tested |
@@ -1079,8 +1079,9 @@ Per-protocol logs live in .wiki/evidence/wayland/. Each implementation slice has
 - [src/main.c](../../src/main.c) — wlr_data_control_manager_v1_create
 - [src/seat.c](../../src/seat.c) — seat_request_set_selection
 
-**Evidence:** source-audited.
+**Evidence:** implemented via wlroots; legacy data-control clipboard transfer and source destruction wire-tested.
 - test/security_context_client.c: test source; execution evidence, when available, is recorded separately
+- .wiki/evidence/wayland/WL-44.txt: PASS: meson test -C build wayland_wlr-clipboard; automated headless behavior only, see remaining acceptance
 
 **Remaining acceptance:** Focused-independent clipboard/primary ownership, history replacement and sandbox registry plus bind denial.
 

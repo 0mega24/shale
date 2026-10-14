@@ -1464,7 +1464,7 @@
       "name": "wlr-data-control",
       "area": "Desktop",
       "baseline": "full",
-      "implementation_state": "source-audited",
+      "implementation_state": "implemented via wlroots; legacy data-control clipboard transfer and source destruction wire-tested",
       "what": "wlroots data control",
       "why": "Clipboard history and clipboard CLI tools need selection access without focus.",
       "implementation": "Existing privileged manager uses seat selection requests. Security-context filtering now hides this global from sandboxed connections.",
@@ -1482,6 +1482,10 @@
         {
           "path": "test/security_context_client.c",
           "level": "test source; execution evidence, when available, is recorded separately"
+        },
+        {
+          "path": ".wiki/evidence/wayland/WL-44.txt",
+          "level": "PASS: meson test -C build wayland_wlr-clipboard; automated headless behavior only, see remaining acceptance"
         }
       ],
       "acceptance": "Focused-independent clipboard/primary ownership, history replacement and sandbox registry plus bind denial.",
