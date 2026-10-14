@@ -19,7 +19,7 @@ Structured source: vault-owned wayland-protocols.json, mirrored here for standal
 
 ## Implementation progress
 
-56 entries have new implementation/fix evidence in this batch. 0 entries remain unimplemented. This is not a count of fully conformant protocols.
+57 entries have new implementation/fix evidence in this batch. 0 entries remain unimplemented. This is not a count of fully conformant protocols.
 
 Per-protocol logs live in .wiki/evidence/wayland/. Each implementation slice has its own Conventional Commit. The shared lifecycle and client harness have separate infrastructure commits. No production session was replaced or restarted.
 
@@ -80,7 +80,7 @@ Per-protocol logs live in .wiki/evidence/wayland/. Each implementation slice has
 | WL-51 | tearing-control-v1 | Output | implemented; opt-in fullscreen asynchronous DRM commits with synchronized fallback; physical evidence pending |
 | WL-52 | content-type-v1 | Output | implemented; advisory content hint lifecycle tested |
 | WL-53 | drm-lease-v1 | Output | implemented; DRM-backend non-desktop lease policy and lock revocation; hardware acceptance pending |
-| WL-54 | wlr-screencopy | Capture | source-audited |
+| WL-54 | wlr-screencopy | Capture | implemented; sustained composed frame capture through idle gaps wire-tested |
 | WL-55 | ext-image-copy-capture (output) | Capture | implemented via wlroots and SceneFX; composed output source and SHM frame capture wire-tested |
 | WL-56 | ext-image-copy-capture (toplevel) | Capture | source-audited |
 | WL-57 | wlr-export-dmabuf | Capture | implemented; trusted output DMA-BUF export with backend cancellation and FD lifecycle evidence |
@@ -1310,9 +1310,10 @@ Per-protocol logs live in .wiki/evidence/wayland/. Each implementation slice has
 - [src/main.c](../../src/main.c) — wlr_screencopy_manager_v1_create
 - [src/session_lock.c](../../src/session_lock.c) — lock covers
 
-**Evidence:** source-audited.
+**Evidence:** implemented; sustained composed frame capture through idle gaps wire-tested.
 - test/screencopy_smoke.sh: test source; execution evidence, when available, is recorded separately
 - test/session_lock_contract.py: test source; execution evidence, when available, is recorded separately
+- .wiki/evidence/wayland/WL-54.txt: PASS: meson test -C build screencopy_smoke; automated headless behavior only, see remaining acceptance
 
 **Remaining acceptance:** SHM/DMA-BUF, damage/cursor/scale/transform and real recording; capture stays protected through lock/hotplug.
 

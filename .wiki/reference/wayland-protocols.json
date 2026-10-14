@@ -1818,7 +1818,7 @@
       "name": "wlr-screencopy",
       "area": "Capture",
       "baseline": "full",
-      "implementation_state": "source-audited",
+      "implementation_state": "implemented; sustained composed frame capture through idle gaps wire-tested",
       "what": "Legacy screencopy",
       "why": "grim, recording tools and older portals capture outputs.",
       "implementation": "wlroots manager captures composed outputs; lock covers provide black output frames.",
@@ -1840,6 +1840,10 @@
         {
           "path": "test/session_lock_contract.py",
           "level": "test source; execution evidence, when available, is recorded separately"
+        },
+        {
+          "path": ".wiki/evidence/wayland/WL-54.txt",
+          "level": "PASS: meson test -C build screencopy_smoke; automated headless behavior only, see remaining acceptance"
         }
       ],
       "acceptance": "SHM/DMA-BUF, damage/cursor/scale/transform and real recording; capture stays protected through lock/hotplug.",
