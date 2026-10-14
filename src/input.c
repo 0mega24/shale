@@ -70,6 +70,9 @@ static void keyboard_handle_modifiers(struct wl_listener *listener,
 		return;
 	}
 	wlr_seat_set_keyboard(keyboard->server->seat, keyboard->wlr_keyboard);
+	if (shale_input_method_modifiers(keyboard->server,
+					 keyboard->wlr_keyboard))
+		return;
 	wlr_seat_keyboard_notify_modifiers(keyboard->server->seat,
 					   &keyboard->wlr_keyboard->modifiers);
 }
@@ -175,6 +178,11 @@ static void keyboard_handle_key(struct wl_listener *listener, void *data) {
 		send = true;
 	}
 
+	if (send && !(released && was_forwarded) &&
+	    shale_input_method_key(server, keyboard, event)) {
+		*byte &= ~bit;
+		return;
+	}
 	if (released) {
 		*byte &= ~bit;
 	} else if (send) {

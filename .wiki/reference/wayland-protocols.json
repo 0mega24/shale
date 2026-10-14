@@ -998,22 +998,35 @@
       "name": "input-method-v2",
       "area": "Input",
       "baseline": "missing",
-      "implementation_state": "missing",
+      "implementation_state": "implemented; bidirectional focused IME relay, keyboard grabs and candidate popups; automated separate-client evidence",
       "what": "Input method service",
       "why": "fcitx5/ibus need a privileged server-side connection to text fields and keyboard grabs.",
-      "implementation": "Not implemented; pair with text-input-v3, limit seat ownership, reject second service, manage popup/grab lifecycle and isolate locked sessions.",
+      "implementation": "One trusted input-method-v2 per seat relays the focused enabled text-input-v3 context (surrounding UTF-8, content type, cause) with activate/deactivate and done serials. wlroots rejects stale serials; the compositor rejects inactive/unfocused edits and forwards preedit, commit, delete and text-input done as one batch. Keyboard grabs receive unhandled keys/modifiers/keymaps/repeat information; compositor emergency/VT/modal handling runs first, own virtual-keyboard events bypass the grab, and grabbed releases do not leak after focus loss. Candidate popup scene trees track the editor cursor rectangle, clamp/flip within the output, update on output frames and hide under lock/overview. Duplicate methods receive unavailable and sandbox clients cannot bind the manager.",
       "code_surface": [
         {
           "path": "src/input_method.c",
-          "symbol": "planned input-method bridge"
+          "symbol": "synchronize, committed, keyboard_grab, shale_input_method_update_popups"
         },
         {
-          "path": "src/main.c",
-          "symbol": "shale_filter_global"
+          "path": "src/text_input.c",
+          "symbol": "enabled_for_focus, shale_text_input_active"
+        },
+        {
+          "path": "src/input.c",
+          "symbol": "keyboard_handle_key, keyboard_handle_modifiers"
+        },
+        {
+          "path": "src/output.c",
+          "symbol": "output_frame candidate popup positioning"
         }
       ],
-      "evidence": [],
-      "acceptance": "Real fcitx5/ibus, popup placement, keyboard grab/release, service crash/restart and lock.",
+      "evidence": [
+        {
+          "path": ".wiki/evidence/wayland/WL-34.txt",
+          "level": "PASS: meson test -C build wayland_input-method; automated headless behavior only, see remaining acceptance"
+        }
+      ],
+      "acceptance": "Separate application/IME wire clients verify Unicode surrounding context, preedit/commit/delete, stale serial rejection, duplicate unavailability, popup rectangle feedback, grabbed press/release without application duplication, focus deactivation, inactive edit rejection and clean client/compositor teardown. Remaining: interactive fcitx5/ibus toolkit sessions, popup edge/output movement visual checks, physical keyboards and IME self-injection/lock stress.",
       "original_audit": "IME server side.",
       "specifications": [
         "subprojects/wlroots/protocol/input-method-unstable-v2.xml \u2014 https://gitlab.freedesktop.org/wlroots/wlr-protocols"

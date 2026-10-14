@@ -413,7 +413,8 @@ bool shale_protocols_init(struct shale_server *server) {
 	wl_signal_add(&server->seat->events.request_set_primary_selection,
 		      &server->protocols->primary_selection);
 	if (!shale_gestures_init(server) || !shale_constraints_init(server) ||
-	    !shale_text_input_init(server)) {
+	    !shale_text_input_init(server) ||
+	    !shale_input_method_init(server)) {
 		shale_protocols_finish(server);
 		return false;
 	}
@@ -422,6 +423,7 @@ bool shale_protocols_init(struct shale_server *server) {
 }
 
 void shale_protocols_finish(struct shale_server *server) {
+	shale_input_method_finish(server);
 	shale_text_input_finish(server);
 	shale_drm_lease_finish(server);
 	shale_constraints_finish(server);

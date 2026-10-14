@@ -19,7 +19,7 @@ Structured source: vault-owned wayland-protocols.json, mirrored here for standal
 
 ## Implementation progress
 
-26 entries have new implementation/fix evidence in this batch. 7 entries remain unimplemented. This is not a count of fully conformant protocols.
+27 entries have new implementation/fix evidence in this batch. 6 entries remain unimplemented. This is not a count of fully conformant protocols.
 
 Per-protocol logs live in .wiki/evidence/wayland/. Each implementation slice has its own Conventional Commit. The shared lifecycle and client harness have separate infrastructure commits. No production session was replaced or restarted.
 
@@ -60,7 +60,7 @@ Per-protocol logs live in .wiki/evidence/wayland/. Each implementation slice has
 | WL-31 | relative-pointer-v1 | Input | implemented; relative motion wire payload and routing tested |
 | WL-32 | primary-selection-v1 | Input | implemented; byte-exact primary transfer tested |
 | WL-33 | text-input-v3 | Input | implemented; focused text-input lifecycle and committed editor context; IME relay tracked separately |
-| WL-34 | input-method-v2 | Input | missing |
+| WL-34 | input-method-v2 | Input | implemented; bidirectional focused IME relay, keyboard grabs and candidate popups; automated separate-client evidence |
 | WL-35 | virtual-keyboard-v1 | Input | implemented; client keymap and focused key delivery wire-tested |
 | WL-36 | wlr-virtual-pointer | Input | implemented; trusted pointer injection wire events tested |
 | WL-37 | keyboard-shortcuts-inhibit-v1 | Input | implemented; shortcut forwarding and emergency escape wire-tested |
@@ -828,17 +828,19 @@ Per-protocol logs live in .wiki/evidence/wayland/. Each implementation slice has
 
 **Why:** fcitx5/ibus need a privileged server-side connection to text fields and keyboard grabs.
 
-**Implementation and policy:** Not implemented; pair with text-input-v3, limit seat ownership, reject second service, manage popup/grab lifecycle and isolate locked sessions.
+**Implementation and policy:** One trusted input-method-v2 per seat relays the focused enabled text-input-v3 context (surrounding UTF-8, content type, cause) with activate/deactivate and done serials. wlroots rejects stale serials; the compositor rejects inactive/unfocused edits and forwards preedit, commit, delete and text-input done as one batch. Keyboard grabs receive unhandled keys/modifiers/keymaps/repeat information; compositor emergency/VT/modal handling runs first, own virtual-keyboard events bypass the grab, and grabbed releases do not leak after focus loss. Candidate popup scene trees track the editor cursor rectangle, clamp/flip within the output, update on output frames and hide under lock/overview. Duplicate methods receive unavailable and sandbox clients cannot bind the manager.
 
 **Code surface:**
 
-- src/input_method.c — planned input-method bridge (proposed, no implementation claimed)
-- [src/main.c](../../src/main.c) — shale_filter_global
+- [src/input_method.c](../../src/input_method.c) — synchronize, committed, keyboard_grab, shale_input_method_update_popups
+- [src/text_input.c](../../src/text_input.c) — enabled_for_focus, shale_text_input_active
+- [src/input.c](../../src/input.c) — keyboard_handle_key, keyboard_handle_modifiers
+- [src/output.c](../../src/output.c) — output_frame candidate popup positioning
 
-**Evidence:** missing.
-- No dedicated execution evidence recorded.
+**Evidence:** implemented; bidirectional focused IME relay, keyboard grabs and candidate popups; automated separate-client evidence.
+- .wiki/evidence/wayland/WL-34.txt: PASS: meson test -C build wayland_input-method; automated headless behavior only, see remaining acceptance
 
-**Remaining acceptance:** Real fcitx5/ibus, popup placement, keyboard grab/release, service crash/restart and lock.
+**Remaining acceptance:** Separate application/IME wire clients verify Unicode surrounding context, preedit/commit/delete, stale serial rejection, duplicate unavailability, popup rectangle feedback, grabbed press/release without application duplication, focus deactivation, inactive edit rejection and clean client/compositor teardown. Remaining: interactive fcitx5/ibus toolkit sessions, popup edge/output movement visual checks, physical keyboards and IME self-injection/lock stress.
 
 **Original audit observation:** IME server side.
 

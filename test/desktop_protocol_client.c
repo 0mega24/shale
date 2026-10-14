@@ -14,6 +14,7 @@
 
 #include "xdg-shell-client-protocol.h"
 #include "drm-client-protocol.h"
+#include "input-method-unstable-v2-client-protocol.h"
 #include "text-input-unstable-v3-client-protocol.h"
 #include "color-management-v1-client-protocol.h"
 #include "wlr-export-dmabuf-unstable-v1-client-protocol.h"
@@ -165,24 +166,28 @@ static void text_preedit(void *d, struct zwp_text_input_v3 *t, const char *s,
 	(void)s;
 	(void)begin;
 	(void)end;
+	if (s && !strcmp(s, "候補"))
+		puts("text-preedit-ok");
 }
 static void text_commit_string(void *d, struct zwp_text_input_v3 *t,
 			       const char *s) {
 	(void)d;
 	(void)t;
-	(void)s;
+	printf("text-commit=%s\n", s ? s : "");
+	fflush(stdout);
 }
 static void text_delete(void *d, struct zwp_text_input_v3 *t, uint32_t before,
 			uint32_t after) {
 	(void)d;
 	(void)t;
-	(void)before;
-	(void)after;
+	if (before == 1 && after == 0)
+		puts("text-delete-ok");
 }
 static void text_done(void *d, struct zwp_text_input_v3 *t, uint32_t serial) {
 	(void)d;
 	(void)t;
 	(void)serial;
+	fflush(stdout);
 }
 static const struct zwp_text_input_v3_listener text_listener = {
     .enter = text_enter,
@@ -191,6 +196,132 @@ static const struct zwp_text_input_v3_listener text_listener = {
     .commit_string = text_commit_string,
     .delete_surrounding_text = text_delete,
     .done = text_done};
+static struct zwp_input_method_manager_v2 *ime_manager;
+static bool ime_active, ime_context, ime_sent, ime_duplicate_denied;
+static unsigned ime_serial, ime_keys;
+static void ime_activate(void *d, struct zwp_input_method_v2 *m) {
+	(void)d;
+	(void)m;
+	ime_active = true;
+	ime_context = ime_sent = false;
+	puts("ime-active");
+}
+static void ime_deactivate(void *d, struct zwp_input_method_v2 *m) {
+	(void)d;
+	(void)m;
+	ime_active = false;
+	puts("ime-inactive");
+	fflush(stdout);
+}
+static void ime_surrounding(void *d, struct zwp_input_method_v2 *m,
+			    const char *text, uint32_t cursor,
+			    uint32_t anchor) {
+	(void)d;
+	(void)m;
+	ime_context = !strcmp(text, "hello 世界") && cursor == 6 && anchor == 6;
+}
+static void ime_cause(void *d, struct zwp_input_method_v2 *m, uint32_t cause) {
+	(void)d;
+	(void)m;
+	(void)cause;
+}
+static void ime_content(void *d, struct zwp_input_method_v2 *m, uint32_t hint,
+			uint32_t purpose) {
+	(void)d;
+	(void)m;
+	(void)hint;
+	(void)purpose;
+}
+static void ime_done(void *d, struct zwp_input_method_v2 *m) {
+	(void)d;
+	ime_serial++;
+	if (!ime_active) {
+		zwp_input_method_v2_commit_string(m, "unfocused");
+		zwp_input_method_v2_commit(m, ime_serial);
+	}
+	if (ime_active && ime_context && !ime_sent) {
+		zwp_input_method_v2_commit_string(m, "stale");
+		zwp_input_method_v2_commit(m, ime_serial - 1);
+		zwp_input_method_v2_set_preedit_string(m, "候補", 0, 6);
+		zwp_input_method_v2_commit_string(m, "世界");
+		zwp_input_method_v2_delete_surrounding_text(m, 1, 0);
+		zwp_input_method_v2_commit(m, ime_serial);
+		ime_sent = true;
+		puts("ime-context-relayed");
+		fflush(stdout);
+	}
+}
+static void ime_unavailable(void *d, struct zwp_input_method_v2 *m) {
+	(void)d;
+	(void)m;
+	ime_duplicate_denied = true;
+}
+static const struct zwp_input_method_v2_listener ime_listener = {
+    .activate = ime_activate,
+    .deactivate = ime_deactivate,
+    .surrounding_text = ime_surrounding,
+    .text_change_cause = ime_cause,
+    .content_type = ime_content,
+    .done = ime_done,
+    .unavailable = ime_unavailable};
+static void ime_keymap(void *d, struct zwp_input_method_keyboard_grab_v2 *g,
+		       uint32_t format, int fd, uint32_t size) {
+	(void)d;
+	(void)g;
+	(void)format;
+	(void)size;
+	close(fd);
+}
+static void ime_key(void *d, struct zwp_input_method_keyboard_grab_v2 *g,
+		    uint32_t serial, uint32_t time, uint32_t key,
+		    uint32_t state) {
+	(void)d;
+	(void)g;
+	(void)serial;
+	(void)time;
+	(void)state;
+	if (key == 30) {
+		ime_keys++;
+		printf("ime-keys=%u\n", ime_keys);
+		fflush(stdout);
+	}
+}
+static void ime_modifiers(void *d, struct zwp_input_method_keyboard_grab_v2 *g,
+			  uint32_t serial, uint32_t depressed, uint32_t latched,
+			  uint32_t locked, uint32_t group) {
+	(void)d;
+	(void)g;
+	(void)serial;
+	(void)depressed;
+	(void)latched;
+	(void)locked;
+	(void)group;
+}
+static void ime_repeat(void *d, struct zwp_input_method_keyboard_grab_v2 *g,
+		       int32_t rate, int32_t delay) {
+	(void)d;
+	(void)g;
+	(void)rate;
+	(void)delay;
+}
+static const struct zwp_input_method_keyboard_grab_v2_listener
+    ime_grab_listener = {.keymap = ime_keymap,
+			 .key = ime_key,
+			 .modifiers = ime_modifiers,
+			 .repeat_info = ime_repeat};
+static void ime_rectangle(void *d, struct zwp_input_popup_surface_v2 *p,
+			  int32_t x, int32_t y, int32_t w, int32_t h) {
+	(void)d;
+	(void)p;
+	(void)x;
+	(void)y;
+	if (w == 1 && h == 20) {
+		puts("ime-popup-rectangle");
+		fflush(stdout);
+	}
+}
+static const struct zwp_input_popup_surface_v2_listener ime_popup_listener = {
+    .text_input_rectangle = ime_rectangle};
 static struct wl_drm *legacy_drm;
 static bool drm_device_seen, drm_prime, drm_authenticated;
 static unsigned drm_formats;
@@ -621,6 +752,7 @@ static void registry_global(void *data, struct wl_registry *registry,
 		obj = wl_registry_bind(registry, name, &n##_interface, ver);   \
 		return;                                                        \
 	}
+	BIND(zwp_input_method_manager_v2, ime_manager, 1)
 	BIND(zwp_text_input_manager_v3, text_manager, 1)
 	BIND(zwlr_export_dmabuf_manager_v1, export_dmabuf, 1)
 	if (!strcmp(interface, "wp_color_manager_v1")) {
@@ -944,6 +1076,35 @@ static int configure_scale(struct wl_display *display, double scale, bool apply,
 	zwlr_output_configuration_v1_destroy(config);
 	return 0;
 }
+static int run_ime(struct wl_display *display) {
+	REQUIRE(ime_manager);
+	struct zwp_input_method_v2 *method =
+	    zwp_input_method_manager_v2_get_input_method(ime_manager, seat);
+	zwp_input_method_v2_add_listener(method, &ime_listener, NULL);
+	struct zwp_input_method_v2 *duplicate =
+	    zwp_input_method_manager_v2_get_input_method(ime_manager, seat);
+	zwp_input_method_v2_add_listener(duplicate, &ime_listener, NULL);
+	struct zwp_input_method_keyboard_grab_v2 *grab =
+	    zwp_input_method_v2_grab_keyboard(method);
+	zwp_input_method_keyboard_grab_v2_add_listener(grab, &ime_grab_listener,
+						       NULL);
+	struct wl_surface *popup_surface =
+	    wl_compositor_create_surface(compositor);
+	struct zwp_input_popup_surface_v2 *popup =
+	    zwp_input_method_v2_get_input_popup_surface(method, popup_surface);
+	zwp_input_popup_surface_v2_add_listener(popup, &ime_popup_listener,
+						NULL);
+	struct wl_buffer *buffer = make_buffer(100, 100);
+	wl_surface_attach(popup_surface, buffer, 0, 0);
+	wl_surface_commit(popup_surface);
+	REQUIRE(wl_display_roundtrip(display) >= 0 && ime_duplicate_denied);
+	zwp_input_method_v2_destroy(duplicate);
+	puts("ime-ready");
+	fflush(stdout);
+	while (wl_display_dispatch(display) >= 0) {
+	}
+	return 0;
+}
 int main(void) {
 	struct wl_display *display = wl_display_connect(NULL);
 	REQUIRE(display != NULL);
@@ -951,6 +1112,8 @@ int main(void) {
 	wl_registry_add_listener(registry, &registry_listener, NULL);
 	REQUIRE(wl_display_roundtrip(display) >= 0);
 	REQUIRE(compositor && wm_base && shm && seat && output);
+	if (getenv("SHALE_IME_TEST"))
+		return run_ime(display);
 	struct ext_data_control_device_v1 *device = NULL;
 	if (control) {
 		device =
@@ -1120,6 +1283,7 @@ int main(void) {
 				pointer_buttons == buttons + 2);
 			zwlr_virtual_pointer_v1_destroy(virtual);
 		} else if (!strcmp(command, "virtual-keyboard\n") ||
+			   !strcmp(command, "ime-keyboard\n") ||
 			   !strcmp(command, "shortcuts\n")) {
 			REQUIRE(virtual_keyboard_manager);
 			struct zwp_keyboard_shortcuts_inhibitor_v1
@@ -1177,7 +1341,11 @@ int main(void) {
 			zwp_virtual_keyboard_v1_key(
 			    virtual, 101, 30, WL_KEYBOARD_KEY_STATE_RELEASED);
 			REQUIRE(wl_display_roundtrip(display) >= 0);
-			REQUIRE(keyboard_maps > 0 && keyboard_keys == keys + 2);
+			REQUIRE(keyboard_maps > 0 &&
+				keyboard_keys ==
+				    keys + (!strcmp(command, "ime-keyboard\n")
+						? 0
+						: 2));
 			if (shortcut_inhibitor) {
 				unsigned inactive = shortcuts_inactive;
 				zwp_virtual_keyboard_v1_modifiers(

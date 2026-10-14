@@ -564,6 +564,7 @@ struct shale_server {
 	struct shale_gestures *gestures;
 	struct shale_constraints *constraints;
 	struct shale_text_inputs *text_inputs;
+	struct shale_input_method *input_method;
 	struct wlr_drm_lease_v1_manager *drm_lease_manager;
 	struct wl_listener drm_lease_request;
 	struct shale_protocols *protocols;
@@ -890,6 +891,7 @@ struct shale_keyboard {
 	struct wlr_keyboard *wlr_keyboard;
 
 	uint8_t forwarded_keycodes[32];
+	struct wlr_input_method_keyboard_grab_v2 *ime_key_grabs[256];
 
 	struct wl_listener modifiers;
 	struct wl_listener key;
@@ -1597,5 +1599,14 @@ bool shale_text_input_init(struct shale_server *server);
 void shale_text_input_finish(struct shale_server *server);
 struct wlr_text_input_v3 *shale_text_input_active(struct shale_server *server);
 struct wl_signal *shale_text_input_signal(struct shale_server *server);
+
+bool shale_input_method_init(struct shale_server *server);
+void shale_input_method_finish(struct shale_server *server);
+void shale_input_method_update_popups(struct shale_server *server);
+bool shale_input_method_key(struct shale_server *server,
+			    struct shale_keyboard *keyboard,
+			    struct wlr_keyboard_key_event *event);
+bool shale_input_method_modifiers(struct shale_server *server,
+				  struct wlr_keyboard *keyboard);
 
 #endif /* SHALE_H */

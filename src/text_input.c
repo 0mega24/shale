@@ -5,6 +5,7 @@
 struct text_input_entry {
 	struct shale_text_inputs *owner;
 	struct wlr_text_input_v3 *input;
+	bool enabled_for_focus;
 	struct wl_list link;
 	struct wl_listener enable, disable, commit, destroy;
 };
@@ -18,6 +19,10 @@ struct shale_text_inputs {
 static void changed(struct text_input_entry *entry) {
 	/* Prefer the most recently committed enabled text input on a client
 	 * with multiple text-input objects for its focused surface. */
+	entry->enabled_for_focus =
+	    entry->input->current_enabled && entry->input->focused_surface &&
+	    entry->input->focused_surface ==
+		entry->owner->server->seat->keyboard_state.focused_surface;
 	wl_list_remove(&entry->link);
 	wl_list_insert(&entry->owner->entries, &entry->link);
 	wl_signal_emit_mutable(&entry->owner->changed, NULL);
@@ -68,6 +73,7 @@ static void synchronize(struct shale_text_inputs *owner) {
 			: NULL;
 		if (input->focused_surface == target)
 			continue;
+		entry->enabled_for_focus = false;
 		if (input->focused_surface)
 			wlr_text_input_v3_send_leave(input);
 		if (target)
@@ -104,7 +110,8 @@ struct wlr_text_input_v3 *shale_text_input_active(struct shale_server *s) {
 	struct text_input_entry *entry;
 	wl_list_for_each(entry, &s->text_inputs->entries, link) {
 		struct wlr_text_input_v3 *input = entry->input;
-		if (input->current_enabled && input->focused_surface &&
+		if (entry->enabled_for_focus && input->current_enabled &&
+		    input->focused_surface &&
 		    input->focused_surface ==
 			s->seat->keyboard_state.focused_surface)
 			return input;
