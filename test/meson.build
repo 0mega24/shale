@@ -1,3 +1,6 @@
+input_unit = executable('test_input_config', files('test_input_config.c') + [xdg_shell_protocol_h], dependencies: shale_lib_dep)
+test('input_config', input_unit, suite: 'unit')
+
 syncobj_unit = executable('test_syncobj', files('test_syncobj.c') + [xdg_shell_protocol_h], dependencies: shale_lib_dep)
 test('syncobj', syncobj_unit, suite: 'unit')
 

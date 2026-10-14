@@ -11,6 +11,18 @@ struct default_kv {
 
 static const struct default_kv defaults[] = {
     {"border_width", "2"},
+    {"keyboard.rules", ""},
+    {"keyboard.model", ""},
+    {"keyboard.layout", ""},
+    {"keyboard.variant", ""},
+    {"keyboard.options", ""},
+    {"keyboard.repeat_rate", "25"},
+    {"keyboard.repeat_delay_ms", "600"},
+    {"input.tap_to_click", "true"},
+    {"input.natural_scroll", "false"},
+    {"input.left_handed", "false"},
+    {"input.accel_speed", "0"},
+    {"input.accel_profile", "adaptive"},
     {"render.allow_tearing", "false"},
     {"window_gap", "0"},
     {"window_gap_inner", "0"},
@@ -172,8 +184,17 @@ static bool config_set(struct shale_server *server, const char *key,
 		snprintf(e->key, sizeof(e->key), "%s", key);
 		wl_list_insert(&server->config.entries, &e->link);
 	}
+	char previous[sizeof(e->value)];
+	snprintf(previous, sizeof(previous), "%s", e->value);
+	bool previous_lua = e->from_lua;
 	snprintf(e->value, sizeof(e->value), "%s", value);
 	e->from_lua = from_lua;
+	if ((!strncmp(key, "keyboard.", 9) || !strncmp(key, "input.", 6)) &&
+	    !shale_input_reconfigure(server)) {
+		snprintf(e->value, sizeof(e->value), "%s", previous);
+		e->from_lua = previous_lua;
+		return false;
+	}
 	return true;
 }
 

@@ -1,4 +1,10 @@
 #include <stdbool.h>
+#include <errno.h>
+#include <math.h>
+#include <stdio.h>
+#include <string.h>
+#include <wlr/backend/libinput.h>
+#include <wlr/types/wlr_virtual_keyboard_v1.h>
 #include <stdlib.h>
 #include <wlr/backend.h>
 #include <wlr/backend/session.h>
@@ -11,6 +17,162 @@
 #include <xkbcommon/xkbcommon.h>
 
 #include "shale.h"
+
+struct input_record {
+	struct shale_server *server;
+	struct wlr_input_device *device;
+	struct wl_listener destroy;
+	struct wl_list link;
+};
+struct shale_input_state {
+	struct wl_list devices;
+};
+static const char *xkb_option(struct shale_server *s, const char *key) {
+	const char *value = shale_config_get(s, key);
+	return value && value[0] ? value : NULL;
+}
+static struct xkb_keymap *configured_keymap(struct shale_server *s) {
+	struct xkb_rule_names names = {
+	    .rules = xkb_option(s, "keyboard.rules"),
+	    .model = xkb_option(s, "keyboard.model"),
+	    .layout = xkb_option(s, "keyboard.layout"),
+	    .variant = xkb_option(s, "keyboard.variant"),
+	    .options = xkb_option(s, "keyboard.options")};
+	struct xkb_context *context = xkb_context_new(XKB_CONTEXT_NO_FLAGS);
+	if (!context)
+		return NULL;
+	struct xkb_keymap *keymap = xkb_keymap_new_from_names(
+	    context, &names, XKB_KEYMAP_COMPILE_NO_FLAGS);
+	xkb_context_unref(context);
+	return keymap;
+}
+static bool repeat_value(struct shale_server *s, const char *key, int fallback,
+			 int max, int *out) {
+	const char *text = shale_config_get(s, key);
+	if (!text || !text[0]) {
+		*out = fallback;
+		return true;
+	}
+	errno = 0;
+	char *end;
+	long value = strtol(text, &end, 10);
+	if (errno || *end || end == text || value < 0 || value > max)
+		return false;
+	*out = value;
+	return true;
+}
+static void configure_libinput(struct shale_server *s,
+			       struct wlr_input_device *input) {
+	if (!wlr_input_device_is_libinput(input))
+		return;
+	struct libinput_device *device = wlr_libinput_get_device_handle(input);
+	if (libinput_device_config_tap_get_finger_count(device))
+		libinput_device_config_tap_set_enabled(
+		    device, shale_config_get_bool(s, "input.tap_to_click", true)
+				? LIBINPUT_CONFIG_TAP_ENABLED
+				: LIBINPUT_CONFIG_TAP_DISABLED);
+	if (libinput_device_config_scroll_has_natural_scroll(device))
+		libinput_device_config_scroll_set_natural_scroll_enabled(
+		    device,
+		    shale_config_get_bool(s, "input.natural_scroll", false));
+	if (libinput_device_config_left_handed_is_available(device))
+		libinput_device_config_left_handed_set(
+		    device,
+		    shale_config_get_bool(s, "input.left_handed", false));
+	if (libinput_device_config_accel_is_available(device)) {
+		double speed =
+		    shale_config_get_double(s, "input.accel_speed", 0);
+		if (speed >= -1 && speed <= 1)
+			libinput_device_config_accel_set_speed(device, speed);
+		const char *profile =
+		    shale_config_get(s, "input.accel_profile");
+		enum libinput_config_accel_profile value =
+		    profile && !strcmp(profile, "flat")
+			? LIBINPUT_CONFIG_ACCEL_PROFILE_FLAT
+			: LIBINPUT_CONFIG_ACCEL_PROFILE_ADAPTIVE;
+		if (libinput_device_config_accel_get_profiles(device) & value)
+			libinput_device_config_accel_set_profile(device, value);
+	}
+}
+void shale_input_update_capabilities(struct shale_server *s) {
+	if (!s->input_state)
+		return;
+	uint32_t caps = 0;
+	struct wlr_keyboard *fallback = NULL;
+	struct shale_keyboard *keyboard;
+	wl_list_for_each(keyboard, &s->keyboards, link) {
+		caps |= WL_SEAT_CAPABILITY_KEYBOARD;
+		if (!fallback)
+			fallback = keyboard->wlr_keyboard;
+	}
+	struct input_record *record;
+	wl_list_for_each(record, &s->input_state->devices, link) {
+		if (record->device->type == WLR_INPUT_DEVICE_POINTER ||
+		    record->device->type == WLR_INPUT_DEVICE_TOUCH ||
+		    record->device->type == WLR_INPUT_DEVICE_TABLET)
+			caps |= WL_SEAT_CAPABILITY_POINTER;
+		if (record->device->type == WLR_INPUT_DEVICE_TOUCH)
+			caps |= WL_SEAT_CAPABILITY_TOUCH;
+	}
+	struct wlr_keyboard *current = wlr_seat_get_keyboard(s->seat);
+	bool current_present = false;
+	wl_list_for_each(keyboard, &s->keyboards,
+			 link) if (current == keyboard->wlr_keyboard)
+	    current_present = true;
+	if (!current_present)
+		wlr_seat_set_keyboard(s->seat, fallback);
+	wlr_seat_set_capabilities(s->seat, caps);
+	if (!(caps & WL_SEAT_CAPABILITY_POINTER))
+		wlr_seat_pointer_clear_focus(s->seat);
+}
+static void record_destroyed(struct wl_listener *listener, void *data) {
+	(void)data;
+	struct input_record *record =
+	    wl_container_of(listener, record, destroy);
+	struct shale_server *s = record->server;
+	wl_list_remove(&record->destroy.link);
+	wl_list_remove(&record->link);
+	free(record);
+	shale_input_update_capabilities(s);
+}
+bool shale_input_reconfigure(struct shale_server *s) {
+	if (!s->input_state)
+		return true;
+	const char *speed_text = shale_config_get(s, "input.accel_speed");
+	if (speed_text && speed_text[0]) {
+		char *end;
+		errno = 0;
+		double speed = strtod(speed_text, &end);
+		if (errno || *end || end == speed_text || !isfinite(speed) ||
+		    speed < -1 || speed > 1)
+			return false;
+	}
+	const char *profile = shale_config_get(s, "input.accel_profile");
+	if (profile && profile[0] && strcmp(profile, "adaptive") &&
+	    strcmp(profile, "flat"))
+		return false;
+	int rate, delay;
+	if (!repeat_value(s, "keyboard.repeat_rate", 25, 1000, &rate) ||
+	    !repeat_value(s, "keyboard.repeat_delay_ms", 600, 60000, &delay))
+		return false;
+	struct xkb_keymap *keymap = configured_keymap(s);
+	if (!keymap)
+		return false;
+	struct shale_keyboard *keyboard;
+	wl_list_for_each(keyboard, &s->keyboards, link) {
+		if (!wlr_input_device_get_virtual_keyboard(
+			&keyboard->wlr_keyboard->base))
+			wlr_keyboard_set_keymap(keyboard->wlr_keyboard, keymap);
+		wlr_keyboard_set_repeat_info(keyboard->wlr_keyboard, rate,
+					     delay);
+	}
+	xkb_keymap_unref(keymap);
+	shale_transient_seats_reconfigure(s);
+	struct input_record *record;
+	wl_list_for_each(record, &s->input_state->devices, link)
+	    configure_libinput(s, record->device);
+	return true;
+}
 
 #ifndef XKB_KEY_Switch_VT_1
 #define XKB_KEY_Switch_VT_1 0x1008fe01
@@ -81,6 +243,8 @@ static void keyboard_handle_key(struct wl_listener *listener, void *data) {
 	struct shale_keyboard *keyboard =
 	    wl_container_of(listener, keyboard, key);
 	struct shale_server *server = keyboard->server;
+	if (!keyboard->wlr_keyboard->xkb_state)
+		return;
 	struct wlr_keyboard_key_event *event = data;
 	struct wlr_seat *seat = server->seat;
 
@@ -218,14 +382,17 @@ static void server_new_keyboard(struct shale_server *server,
 	keyboard->server = server;
 	keyboard->wlr_keyboard = wlr_keyboard;
 
-	struct xkb_context *context = xkb_context_new(XKB_CONTEXT_NO_FLAGS);
-	struct xkb_keymap *keymap = xkb_keymap_new_from_names(
-	    context, NULL, XKB_KEYMAP_COMPILE_NO_FLAGS);
-
-	wlr_keyboard_set_keymap(wlr_keyboard, keymap);
-	xkb_keymap_unref(keymap);
-	xkb_context_unref(context);
-	wlr_keyboard_set_repeat_info(wlr_keyboard, 25, 600);
+	if (!wlr_input_device_get_virtual_keyboard(device)) {
+		struct xkb_keymap *keymap = configured_keymap(server);
+		if (keymap) {
+			wlr_keyboard_set_keymap(wlr_keyboard, keymap);
+			xkb_keymap_unref(keymap);
+		}
+	}
+	int rate = 25, delay = 600;
+	repeat_value(server, "keyboard.repeat_rate", 25, 1000, &rate);
+	repeat_value(server, "keyboard.repeat_delay_ms", 600, 60000, &delay);
+	wlr_keyboard_set_repeat_info(wlr_keyboard, rate, delay);
 
 	keyboard->modifiers.notify = keyboard_handle_modifiers;
 	wl_signal_add(&wlr_keyboard->events.modifiers, &keyboard->modifiers);
@@ -262,14 +429,14 @@ void shale_input_add_device(struct shale_server *server,
 	default:
 		break;
 	}
-	uint32_t caps = WL_SEAT_CAPABILITY_POINTER;
-	if (!wl_list_empty(&server->keyboards)) {
-		caps |= WL_SEAT_CAPABILITY_KEYBOARD;
-	}
-	if (server->touch_device_count > 0) {
-		caps |= WL_SEAT_CAPABILITY_TOUCH;
-	}
-	wlr_seat_set_capabilities(server->seat, caps);
+	configure_libinput(server, device);
+	struct input_record *record = shale_xcalloc(1, sizeof(*record));
+	record->server = server;
+	record->device = device;
+	record->destroy.notify = record_destroyed;
+	wl_signal_add(&device->events.destroy, &record->destroy);
+	wl_list_insert(&server->input_state->devices, &record->link);
+	shale_input_update_capabilities(server);
 }
 
 static void server_new_input(struct wl_listener *listener, void *data) {
@@ -279,6 +446,8 @@ static void server_new_input(struct wl_listener *listener, void *data) {
 }
 
 void shale_input_init(struct shale_server *server) {
+	server->input_state = shale_xcalloc(1, sizeof(*server->input_state));
+	wl_list_init(&server->input_state->devices);
 	wl_list_init(&server->keyboards);
 	server->new_input.notify = server_new_input;
 	wl_signal_add(&server->backend->events.new_input, &server->new_input);
@@ -286,4 +455,15 @@ void shale_input_init(struct shale_server *server) {
 
 void shale_input_finish(struct shale_server *server) {
 	wl_list_remove(&server->new_input.link);
+	if (server->input_state) {
+		struct input_record *record, *tmp;
+		wl_list_for_each_safe(record, tmp,
+				      &server->input_state->devices, link) {
+			wl_list_remove(&record->destroy.link);
+			wl_list_remove(&record->link);
+			free(record);
+		}
+		free(server->input_state);
+		server->input_state = NULL;
+	}
 }

@@ -1572,7 +1572,8 @@ static struct ipc_response exec_config(struct shale_server *server,
 			shale_effects_apply_all(server);
 			return resp_ok(NULL);
 		}
-		shale_config_set(server, cmd->key, cmd->value);
+		if (!shale_config_set(server, cmd->key, cmd->value))
+			return resp_err("invalid input configuration");
 		if (strcmp(cmd->key, "xwayland.enabled") == 0 &&
 		    !shale_xwayland_update(server)) {
 			return resp_err("failed to update xwayland");

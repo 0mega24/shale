@@ -285,7 +285,11 @@ bool shale_transient_seats_add_device(struct shale_server *s,
 			wl_signal_add(&keyboard->events.key, &device->key);
 			wl_signal_add(&keyboard->events.modifiers,
 				      &device->modifiers);
-			wlr_keyboard_set_repeat_info(keyboard, 25, 600);
+			wlr_keyboard_set_repeat_info(
+			    keyboard,
+			    shale_config_get_int(s, "keyboard.repeat_rate", 25),
+			    shale_config_get_int(s, "keyboard.repeat_delay_ms",
+						 600));
 		} else {
 			wlr_cursor_attach_input_device(seat->cursor, input);
 			if (output)
@@ -298,6 +302,22 @@ bool shale_transient_seats_add_device(struct shale_server *s,
 		return true;
 	}
 	return false;
+}
+void shale_transient_seats_reconfigure(struct shale_server *s) {
+	if (!s->transient_seats)
+		return;
+	struct transient_seat *seat;
+	wl_list_for_each(seat, &s->transient_seats->seats, link) {
+		struct transient_device *device;
+		wl_list_for_each(device, &seat->devices,
+				 link) if (device->device->type ==
+					   WLR_INPUT_DEVICE_KEYBOARD)
+		    wlr_keyboard_set_repeat_info(
+			wlr_keyboard_from_input_device(device->device),
+			shale_config_get_int(s, "keyboard.repeat_rate", 25),
+			shale_config_get_int(s, "keyboard.repeat_delay_ms",
+					     600));
+	}
 }
 void shale_transient_seats_update(struct shale_server *s) {
 	if (!s->transient_seats)

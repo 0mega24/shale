@@ -570,6 +570,7 @@ struct shale_server {
 	struct shale_dnd *dnd_seats;
 	struct shale_toplevel_drags *toplevel_drags;
 	struct shale_transient_seats *transient_seats;
+	struct shale_input_state *input_state;
 	struct wlr_scene_tree *dnd_toplevel_tree;
 	struct shale_syncobj *syncobj;
 	struct shale_input_method *input_method;
@@ -1673,6 +1674,7 @@ struct shale_toplevel *shale_desktop_toplevel_at_for_seat(
 
 bool shale_transient_seats_init(struct shale_server *server);
 void shale_transient_seats_finish(struct shale_server *server);
+void shale_transient_seats_reconfigure(struct shale_server *server);
 void shale_transient_seats_update(struct shale_server *server);
 bool shale_transient_seats_focuses(struct shale_server *server,
 				   struct shale_toplevel *toplevel);
@@ -1687,5 +1689,8 @@ void shale_protocols_relative_motion_for_seat(struct shale_server *server,
 					      double dy, double raw_dx,
 					      double raw_dy);
 void shale_text_input_refresh(struct shale_server *server);
+
+bool shale_input_reconfigure(struct shale_server *server);
+void shale_input_update_capabilities(struct shale_server *server);
 
 #endif /* SHALE_H */

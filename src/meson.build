@@ -66,6 +66,7 @@ shale_deps = [
   wlroots,
   wayland_server,
   xkbcommon,
+  libinput,
   luajit,
   pixman,
   glesv2,

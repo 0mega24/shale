@@ -276,14 +276,7 @@ static void touch_device_destroy(struct wl_listener *listener, void *data) {
 	struct shale_touch_device *dev =
 	    wl_container_of(listener, dev, destroy);
 	dev->server->touch_device_count--;
-	uint32_t caps = WL_SEAT_CAPABILITY_POINTER;
-	if (!wl_list_empty(&dev->server->keyboards)) {
-		caps |= WL_SEAT_CAPABILITY_KEYBOARD;
-	}
-	if (dev->server->touch_device_count > 0) {
-		caps |= WL_SEAT_CAPABILITY_TOUCH;
-	}
-	wlr_seat_set_capabilities(dev->server->seat, caps);
+	shale_input_update_capabilities(dev->server);
 	wl_list_remove(&dev->destroy.link);
 	free(dev);
 }

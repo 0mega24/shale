@@ -19,7 +19,7 @@ Structured source: vault-owned wayland-protocols.json, mirrored here for standal
 
 ## Implementation progress
 
-34 entries have new implementation/fix evidence in this batch. 0 entries remain unimplemented. This is not a count of fully conformant protocols.
+35 entries have new implementation/fix evidence in this batch. 0 entries remain unimplemented. This is not a count of fully conformant protocols.
 
 Per-protocol logs live in .wiki/evidence/wayland/. Each implementation slice has its own Conventional Commit. The shared lifecycle and client harness have separate infrastructure commits. No production session was replaced or restarted.
 
@@ -33,7 +33,7 @@ Per-protocol logs live in .wiki/evidence/wayland/. Each implementation slice has
 | WL-04 | linux-drm-syncobj-v1 | Core | implemented; DRM timeline gated synchronization, snapshot acquire and GPU release ownership; hardware acceptance pending |
 | WL-05 | wl_drm | Core | implemented; renderer-gated legacy DRM PRIME compatibility; flink explicitly rejected |
 | WL-06 | wl_data_device_manager | Core | implemented; serial-validated pointer/touch data-device drags and composed icons; pointer payload evidence |
-| WL-07 | wl_seat | Core | source-audited |
+| WL-07 | wl_seat | Core | implemented; configurable XKB/client repeat and libinput settings with accurate device capability lifecycle |
 | WL-08 | wl_output / xdg-output | Core | wired; advertised mode preparation tested, physical output acceptance open |
 | WL-09 | viewporter | Core | source-audited |
 | WL-10 | fractional-scale-v1 | Core | source-audited |
@@ -228,18 +228,20 @@ Per-protocol logs live in .wiki/evidence/wayland/. Each implementation slice has
 
 **Why:** Toolkits discover keyboards, pointers and touch and receive input on focused surfaces.
 
-**Implementation and policy:** seat0 and modal/lock routing exist. Pointer capability and hot-removal updates require completion.
+**Implementation and policy:** Track main-seat devices and recompute keyboard/pointer/touch capabilities on addition and destruction. Hot-removing the active keyboard selects a remaining keyboard, and the last device removes its capability. Configure native XKB rules/model/layout/variant/options through keyboard.* settings; blank values inherit XKB environment defaults. keyboard.repeat_rate and keyboard.repeat_delay_ms update existing main/transient keyboards, while virtual keyboards retain client-provided keymaps. Invalid layouts/repeat/acceleration settings preserve the previous setting. Configure available libinput tap-to-click (default on), natural scrolling (default off), left-handed mode, acceleration speed/profile; virtual devices bypass libinput. Keyboard input with no keymap is safely ignored. Lua reload reapplies input settings.
 
 **Code surface:**
 
-- [src/input.c](../../src/input.c) — server_new_input
-- [src/seat.c](../../src/seat.c) — shale_seat_init
-- [src/touch.c](../../src/touch.c) — shale_touch_new_input
+- [src/input.c](../../src/input.c) — shale_input_update_capabilities, shale_input_reconfigure, configure_libinput
+- [src/config.c](../../src/config.c) — keyboard.* and input.* settings, rollback on invalid input configuration
+- [src/transient_seat.c](../../src/transient_seat.c) — shale_transient_seats_reconfigure
+- [src/touch.c](../../src/touch.c) — touch capability removal
 
-**Evidence:** source-audited.
+**Evidence:** implemented; configurable XKB/client repeat and libinput settings with accurate device capability lifecycle.
 - test/test_session_lock.c: test source; execution evidence, when available, is recorded separately
+- .wiki/evidence/wayland/WL-07.txt: PASS: meson test -C build input_config; automated headless behavior only, see remaining acceptance
 
-**Remaining acceptance:** Device add/remove updates capabilities; no keys/buttons leak across focus/lock/modal transitions.
+**Remaining acceptance:** Unit test verifies live German layout, configurable repeat, invalid-setting rollback, fallback keyboard selection and pointer/keyboard capability removal down to zero. Separate transient wire test verifies independent capabilities and key/button routing. Remaining physical acceptance: libinput touchpads, hotplug under held keys/buttons, hardware layout groups and VT/lock transitions. Binding-repeat local overrides are tracked separately from wl_keyboard client repeat.
 
 **Original audit observation:** Single seat0. Pointer capability always advertised; keyboard removal doesn't update capabilities.
 

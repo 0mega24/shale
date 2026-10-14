@@ -211,31 +211,39 @@
       "name": "wl_seat",
       "area": "Core",
       "baseline": "partial",
-      "implementation_state": "source-audited",
+      "implementation_state": "implemented; configurable XKB/client repeat and libinput settings with accurate device capability lifecycle",
       "what": "Seat input capabilities and focus",
       "why": "Toolkits discover keyboards, pointers and touch and receive input on focused surfaces.",
-      "implementation": "seat0 and modal/lock routing exist. Pointer capability and hot-removal updates require completion.",
+      "implementation": "Track main-seat devices and recompute keyboard/pointer/touch capabilities on addition and destruction. Hot-removing the active keyboard selects a remaining keyboard, and the last device removes its capability. Configure native XKB rules/model/layout/variant/options through keyboard.* settings; blank values inherit XKB environment defaults. keyboard.repeat_rate and keyboard.repeat_delay_ms update existing main/transient keyboards, while virtual keyboards retain client-provided keymaps. Invalid layouts/repeat/acceleration settings preserve the previous setting. Configure available libinput tap-to-click (default on), natural scrolling (default off), left-handed mode, acceleration speed/profile; virtual devices bypass libinput. Keyboard input with no keymap is safely ignored. Lua reload reapplies input settings.",
       "code_surface": [
         {
           "path": "src/input.c",
-          "symbol": "server_new_input"
+          "symbol": "shale_input_update_capabilities, shale_input_reconfigure, configure_libinput"
         },
         {
-          "path": "src/seat.c",
-          "symbol": "shale_seat_init"
+          "path": "src/config.c",
+          "symbol": "keyboard.* and input.* settings, rollback on invalid input configuration"
+        },
+        {
+          "path": "src/transient_seat.c",
+          "symbol": "shale_transient_seats_reconfigure"
         },
         {
           "path": "src/touch.c",
-          "symbol": "shale_touch_new_input"
+          "symbol": "touch capability removal"
         }
       ],
       "evidence": [
         {
           "path": "test/test_session_lock.c",
           "level": "test source; execution evidence, when available, is recorded separately"
+        },
+        {
+          "path": ".wiki/evidence/wayland/WL-07.txt",
+          "level": "PASS: meson test -C build input_config; automated headless behavior only, see remaining acceptance"
         }
       ],
-      "acceptance": "Device add/remove updates capabilities; no keys/buttons leak across focus/lock/modal transitions.",
+      "acceptance": "Unit test verifies live German layout, configurable repeat, invalid-setting rollback, fallback keyboard selection and pointer/keyboard capability removal down to zero. Separate transient wire test verifies independent capabilities and key/button routing. Remaining physical acceptance: libinput touchpads, hotplug under held keys/buttons, hardware layout groups and VT/lock transitions. Binding-repeat local overrides are tracked separately from wl_keyboard client repeat.",
       "original_audit": "Single seat0. Pointer capability always advertised; keyboard removal doesn't update capabilities.",
       "specifications": [
         "subprojects/wayland/protocol/wayland.xml \u2014 https://gitlab.freedesktop.org/wayland/wayland"
