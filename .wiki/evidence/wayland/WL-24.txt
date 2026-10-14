@@ -1,0 +1,18 @@
+Protocol WL-24 automated headless evidence; physical outputs were not exercised.
+
+Log of Meson test suite run on 2026-10-14T15:43:27.836566
+
+
+==================================== 1/1 =====================================
+test:         contract - shale:wayland_icon
+start time:   19:43:27
+duration:     0.31s
+result:       exit status 0
+command:      HEADLESS_CLIENT_BIN=/home/slidy/rand/shale-research/shale/build/test/headless_client UBSAN_OPTIONS=halt_on_error=1:abort_on_error=1:print_summary=1:print_stacktrace=1 MALLOC_PERTURB_=177 LD_LIBRARY_PATH=/home/slidy/rand/shale-research/shale/build/subprojects/wlroots:/home/slidy/rand/shale-research/shale/build/subprojects/libliftoff:/home/slidy/rand/shale-research/shale/build/subprojects/libdisplay-info:/home/slidy/rand/shale-research/shale/build/subprojects/scenefx:/home/slidy/rand/shale-research/shale/build/subprojects/wayland/src:/home/slidy/rand/shale-research/shale/build/subprojects/seatd MSAN_OPTIONS=halt_on_error=1:abort_on_error=1:print_summary=1:print_stacktrace=1 SHALE_BIN=/home/slidy/rand/shale-research/shale/build/src/shale DESKTOP_PROTOCOL_CLIENT_BIN=/home/slidy/rand/shale-research/shale/build/test/desktop_protocol_client ASAN_OPTIONS=halt_on_error=1:abort_on_error=1:print_summary=1 SHALEC_BIN=/home/slidy/rand/shale-research/shale/build/shalec/shalec MESON_TEST_ITERATION=1 /home/slidy/rand/shale-research/shale/test/desktop_protocol_contract.py icon
+----------------------------------- stdout -----------------------------------
+desktop protocol case icon: PASS (including clean compositor exit)
+==============================================================================
+
+
+Ok:                1   
+Fail:              0   

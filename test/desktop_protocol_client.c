@@ -21,6 +21,7 @@
 #include "xdg-system-bell-v1-client-protocol.h"
 #include "ext-idle-notify-v1-client-protocol.h"
 #include "content-type-v1-client-protocol.h"
+#include "xdg-toplevel-icon-v1-client-protocol.h"
 #include "xdg-dialog-v1-client-protocol.h"
 #include "keyboard-shortcuts-inhibit-unstable-v1-client-protocol.h"
 #include "virtual-keyboard-unstable-v1-client-protocol.h"
@@ -45,6 +46,24 @@ static struct zxdg_importer_v2 *importer;
 static struct xdg_system_bell_v1 *bell;
 static int dmabuf_count;
 static int relative_count;
+static struct xdg_toplevel_icon_manager_v1 *icon_manager;
+static unsigned icon_sizes;
+static void icon_size(void *d, struct xdg_toplevel_icon_manager_v1 *m,
+		      int32_t size) {
+	(void)d;
+	(void)m;
+	if (size > 0)
+		icon_sizes++;
+}
+static void icon_done(void *d, struct xdg_toplevel_icon_manager_v1 *m) {
+	(void)d;
+	(void)m;
+}
+static const struct xdg_toplevel_icon_manager_v1_listener
+    icon_manager_listener = {
+	.icon_size = icon_size,
+	.done = icon_done,
+};
 static struct xdg_wm_dialog_v1 *dialog_manager;
 static struct xdg_dialog_v1 *test_dialog;
 static struct zwp_virtual_keyboard_manager_v1 *virtual_keyboard_manager;
@@ -437,6 +456,13 @@ static void registry_global(void *data, struct wl_registry *registry,
 		return;
 	}
 	BIND(ext_idle_notifier_v1, idle_notifier, 1)
+	if (!strcmp(interface, "xdg_toplevel_icon_manager_v1")) {
+		icon_manager = wl_registry_bind(
+		    registry, name, &xdg_toplevel_icon_manager_v1_interface, 1);
+		xdg_toplevel_icon_manager_v1_add_listener(
+		    icon_manager, &icon_manager_listener, NULL);
+		return;
+	}
 	BIND(wp_content_type_manager_v1, content_manager, 1)
 	BIND(xdg_wm_dialog_v1, dialog_manager, 1)
 	BIND(zwp_keyboard_shortcuts_inhibit_manager_v1, shortcuts_manager, 1)
@@ -975,6 +1001,22 @@ int main(void) {
 			xdg_dialog_v1_unset_modal(test_dialog);
 			xdg_dialog_v1_destroy(test_dialog);
 			test_dialog = NULL;
+		} else if (!strcmp(command, "icon\n")) {
+			REQUIRE(icon_manager && icon_sizes);
+			struct xdg_toplevel_icon_v1 *icon =
+			    xdg_toplevel_icon_manager_v1_create_icon(
+				icon_manager);
+			struct wl_buffer *icon_buffer = make_buffer(32, 32);
+			xdg_toplevel_icon_v1_set_name(icon,
+						      "utilities-terminal");
+			xdg_toplevel_icon_v1_add_buffer(icon, icon_buffer, 1);
+			xdg_toplevel_icon_manager_v1_set_icon(icon_manager,
+							      toplevel, icon);
+			xdg_toplevel_icon_v1_destroy(icon);
+			wl_buffer_destroy(icon_buffer);
+		} else if (!strcmp(command, "unicon\n")) {
+			xdg_toplevel_icon_manager_v1_set_icon(icon_manager,
+							      toplevel, NULL);
 		} else if (!strcmp(command, "registry\n")) {
 			REQUIRE(relative_count == 1);
 		} else if (!strcmp(command, "output-scale\n")) {

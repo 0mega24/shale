@@ -788,6 +788,7 @@ struct shale_output_config {
 };
 
 struct shale_toplevel {
+	struct wlr_xdg_toplevel_icon_v1 *icon;
 	struct wl_list capture_link;
 	struct shale_server *server;
 	struct shale_node *node;

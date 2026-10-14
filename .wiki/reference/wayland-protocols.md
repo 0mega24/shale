@@ -19,7 +19,7 @@ Structured source: vault-owned wayland-protocols.json, mirrored here for standal
 
 ## Implementation progress
 
-18 entries have new implementation/fix evidence in this batch. 15 entries remain unimplemented. This is not a count of fully conformant protocols.
+19 entries have new implementation/fix evidence in this batch. 14 entries remain unimplemented. This is not a count of fully conformant protocols.
 
 Per-protocol logs live in .wiki/evidence/wayland/. Each implementation slice has its own Conventional Commit. The shared lifecycle and client harness have separate infrastructure commits. No production session was replaced or restarted.
 
@@ -50,7 +50,7 @@ Per-protocol logs live in .wiki/evidence/wayland/. Each implementation slice has
 | WL-21 | ext-session-lock-v1 | Shell | source-audited |
 | WL-22 | xdg-dialog-v1 | Shell | implemented; modal hint, floating policy and teardown wire-tested |
 | WL-23 | xdg-foreign-v2 | Shell | implemented; export/import revocation tested, parenting acceptance open |
-| WL-24 | xdg-toplevel-icon-v1 | Shell | missing |
+| WL-24 | xdg-toplevel-icon-v1 | Shell | implemented; icon lifetime, replacement and overview consumption tested |
 | WL-25 | xdg-system-bell-v1 | Shell | implemented; unfocused bell sets urgency in wire contract |
 | WL-26 | xdg-toplevel-drag-v1 | Shell | missing |
 | WL-27 | cursor-shape-v1 | Input | source-audited |
@@ -612,8 +612,8 @@ Per-protocol logs live in .wiki/evidence/wayland/. Each implementation slice has
 - [src/surface.c](../../src/surface.c) — planned per-toplevel icon ownership
 - [src/overview.c](../../src/overview.c) — planned icon consumer
 
-**Evidence:** missing.
-- No dedicated execution evidence recorded.
+**Evidence:** implemented; icon lifetime, replacement and overview consumption tested.
+- .wiki/evidence/wayland/WL-24.txt: PASS: meson test -C build wayland_icon; automated headless behavior only, see remaining acceptance
 
 **Remaining acceptance:** Name/buffer icons, sizes, replacement/clear and refcount teardown; render a real icon consumer.
 

@@ -686,7 +686,7 @@
       "name": "xdg-toplevel-icon-v1",
       "area": "Shell",
       "baseline": "missing",
-      "implementation_state": "missing",
+      "implementation_state": "implemented; icon lifetime, replacement and overview consumption tested",
       "what": "Toplevel icon metadata",
       "why": "Apps supply icons for window lists and switchers.",
       "implementation": "Not implemented; reference icons on set_icon and release them on replacement/destruction; define consumers and size preferences.",
@@ -700,7 +700,12 @@
           "symbol": "planned icon consumer"
         }
       ],
-      "evidence": [],
+      "evidence": [
+        {
+          "path": ".wiki/evidence/wayland/WL-24.txt",
+          "level": "PASS: meson test -C build wayland_icon; automated headless behavior only, see remaining acceptance"
+        }
+      ],
       "acceptance": "Name/buffer icons, sizes, replacement/clear and refcount teardown; render a real icon consumer.",
       "original_audit": "Window icons for taskbars.",
       "specifications": [

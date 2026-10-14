@@ -19,6 +19,7 @@
 #include <wlr/types/wlr_xdg_shell.h>
 
 #include <wlr/types/wlr_xdg_dialog_v1.h>
+#include <wlr/types/wlr_xdg_toplevel_icon_v1.h>
 #include "shale.h"
 
 struct opacity_ctx {
@@ -2183,6 +2184,8 @@ static void xdg_toplevel_destroy(struct wl_listener *listener, void *data) {
 	struct shale_toplevel *toplevel =
 	    wl_container_of(listener, toplevel, destroy);
 	unmanage_toplevel(toplevel);
+	wlr_xdg_toplevel_icon_v1_unref(toplevel->icon);
+	toplevel->icon = NULL;
 
 	wl_list_remove(&toplevel->capture_link);
 	corner_masks_clear(toplevel);

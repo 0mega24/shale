@@ -16,6 +16,7 @@
 #include <wlr/types/wlr_virtual_keyboard_v1.h>
 #include <wlr/types/wlr_keyboard_shortcuts_inhibit_v1.h>
 #include <wlr/types/wlr_xdg_dialog_v1.h>
+#include <wlr/types/wlr_xdg_toplevel_icon_v1.h>
 #include "shale.h"
 
 struct idle_inhibitor {
@@ -39,6 +40,8 @@ struct shale_protocols {
 	struct wl_listener primary_selection;
 	struct wlr_xdg_wm_dialog_v1 *dialog_manager;
 	struct wl_listener new_dialog;
+	struct wlr_xdg_toplevel_icon_manager_v1 *icon_manager;
+	struct wl_listener set_icon;
 	struct wlr_virtual_pointer_manager_v1 *virtual_pointer_manager;
 	struct wl_listener new_virtual_pointer;
 	struct wlr_virtual_keyboard_manager_v1 *virtual_keyboard_manager;
@@ -306,6 +309,21 @@ static void new_dialog(struct wl_listener *listener, void *data) {
 	dialog_modal(&policy->modal, NULL);
 }
 
+static void set_icon(struct wl_listener *listener, void *data) {
+	struct shale_protocols *p = wl_container_of(listener, p, set_icon);
+	struct wlr_xdg_toplevel_icon_manager_v1_set_icon_event *event = data;
+	struct wlr_scene_tree *tree = event->toplevel->base->data;
+	struct shale_toplevel *toplevel = tree ? tree->node.data : NULL;
+	if (toplevel == NULL)
+		return;
+	struct wlr_xdg_toplevel_icon_v1 *icon =
+	    event->icon ? wlr_xdg_toplevel_icon_v1_ref(event->icon) : NULL;
+	wlr_xdg_toplevel_icon_v1_unref(toplevel->icon);
+	toplevel->icon = icon;
+	shale_overview_request_rebuild(p->server);
+	shale_output_schedule_all_frames(p->server);
+}
+
 static void new_virtual_keyboard(struct wl_listener *listener, void *data) {
 	struct shale_protocols *p =
 	    wl_container_of(listener, p, new_virtual_keyboard);
@@ -317,6 +335,8 @@ static void new_virtual_keyboard(struct wl_listener *listener, void *data) {
 bool shale_protocols_init(struct shale_server *server) {
 	server->protocols = shale_xcalloc(1, sizeof(*server->protocols));
 	server->protocols->server = server;
+	server->protocols->icon_manager =
+	    wlr_xdg_toplevel_icon_manager_v1_create(server->wl_display, 1);
 	server->protocols->dialog_manager =
 	    wlr_xdg_wm_dialog_v1_create(server->wl_display, 1);
 	server->protocols->shortcuts_manager =
@@ -337,7 +357,8 @@ bool shale_protocols_init(struct shale_server *server) {
 	server->protocols->idle_manager =
 	    wlr_idle_inhibit_v1_create(server->wl_display);
 	/* Advisory metadata only: accepting hints does not promise VRR/HDR. */
-	if (server->protocols->dialog_manager == NULL ||
+	if (server->protocols->icon_manager == NULL ||
+	    server->protocols->dialog_manager == NULL ||
 	    server->protocols->shortcuts_manager == NULL ||
 	    server->protocols->virtual_keyboard_manager == NULL ||
 	    server->protocols->virtual_pointer_manager == NULL ||
@@ -355,6 +376,12 @@ bool shale_protocols_init(struct shale_server *server) {
 		server->protocols = NULL;
 		return false;
 	}
+	int sizes[] = {24, 32, 48};
+	wlr_xdg_toplevel_icon_manager_v1_set_sizes(
+	    server->protocols->icon_manager, sizes, 3);
+	server->protocols->set_icon.notify = set_icon;
+	wl_signal_add(&server->protocols->icon_manager->events.set_icon,
+		      &server->protocols->set_icon);
 	server->protocols->new_dialog.notify = new_dialog;
 	wl_signal_add(&server->protocols->dialog_manager->events.new_dialog,
 		      &server->protocols->new_dialog);
@@ -397,6 +424,7 @@ void shale_protocols_finish(struct shale_server *server) {
 			wl_list_remove(&entry->link);
 			free(entry);
 		}
+		wl_list_remove(&server->protocols->set_icon.link);
 		wl_list_remove(&server->protocols->new_dialog.link);
 		wl_list_remove(&server->protocols->keyboard_focus.link);
 		wl_list_remove(

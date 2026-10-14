@@ -11,6 +11,7 @@
 #include <wlr/util/log.h>
 #include <xkbcommon/xkbcommon.h>
 
+#include <wlr/types/wlr_xdg_toplevel_icon_v1.h>
 #include "ipc.h"
 #include "overview_layout.h"
 
@@ -30,6 +31,7 @@ struct shale_overview_card {
 	struct wlr_scene_tree *tree, *preview;
 	struct wlr_scene_rect *highlight;
 	struct wlr_scene_shadow *shadow;
+	struct wlr_scene_buffer *icon;
 	struct wl_list buffers;
 	struct wlr_box source, target, current, transition_from;
 	bool source_visible, dirty, seen, have_bounds, capture_failed;
@@ -398,6 +400,7 @@ static bool add_card(struct collect_ctx *ctx, struct shale_node *node) {
 		card_free(card);
 		return false;
 	}
+	card->icon = wlr_scene_buffer_create(card->tree, NULL);
 	wlr_scene_node_set_enabled(&card->highlight->node, false);
 	wl_list_insert(ctx->server->overview.cards.prev, &card->link);
 	ctx->count++;
@@ -418,6 +421,25 @@ static void apply_card_box(struct shale_server *server,
 	if (box.height < 1)
 		box.height = 1;
 	card->current = box;
+	struct shale_node *node = shale_tree_find_node(server, card->node_id);
+	struct wlr_buffer *icon_buffer = NULL;
+	if (node && node->client && node->client->icon &&
+	    !wl_list_empty(&node->client->icon->buffers)) {
+		struct wlr_xdg_toplevel_icon_v1_buffer *icon = wl_container_of(
+		    node->client->icon->buffers.next, icon, link);
+		icon_buffer = icon->buffer;
+	}
+	if (card->icon) {
+		if (card->icon->buffer != icon_buffer)
+			wlr_scene_buffer_set_buffer(card->icon, icon_buffer);
+		int size = clamp_int(
+		    box.width < box.height ? box.width : box.height, 1, 32);
+		wlr_scene_buffer_set_dest_size(card->icon, size, size);
+		wlr_scene_node_set_position(&card->icon->node, box.x,
+					    box.y + box.height - size);
+		wlr_scene_buffer_set_opacity(card->icon, opacity);
+		wlr_scene_node_raise_to_top(&card->icon->node);
+	}
 	double sx = (double)box.width / card->source.width;
 	double sy = (double)box.height / card->source.height;
 	struct shale_overview_buffer *buffer;
