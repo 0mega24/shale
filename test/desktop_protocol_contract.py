@@ -15,11 +15,11 @@ with tempfile.TemporaryDirectory(prefix='shale-desktop-protocols-') as runtime:
                WAYLAND_DISPLAY='wayland-0', WLR_BACKENDS='headless',
                WLR_HEADLESS_OUTPUTS='2', WLR_RENDERER='gles2', WLR_LIBINPUT_NO_DEVICES='1')
 
-    def start(binary, label):
+    def start(binary, label, extra=None):
         path = Path(runtime) / (label + '.log')
         stream = path.open('w')
         streams.append(stream)
-        proc = subprocess.Popen([env[binary]], env=env, stdin=subprocess.PIPE,
+        proc = subprocess.Popen([env[binary]], env=env | (extra or {}), stdin=subprocess.PIPE,
                                 stdout=stream, stderr=subprocess.STDOUT, text=True)
         processes.append(proc)
         return proc, path
@@ -110,7 +110,23 @@ with tempfile.TemporaryDirectory(prefix='shale-desktop-protocols-') as runtime:
                 assert time.monotonic() < deadline, client_log.read_text()
                 time.sleep(.02)
         if case in ('all', 'bell'):
+            other, other_log = start('HEADLESS_CLIENT_BIN', 'bell-focus',
+                                    {'SHALE_HEADLESS_APP_ID': 'bell-focus'})
+            wait_for(other, other_log, 'mapped')
             command('bell')
+            def target_nodes(value):
+                if isinstance(value, dict):
+                    if (value.get('client') or {}).get('app_id') == 'desktop-protocol-test':
+                        yield value
+                    for child in value.values():
+                        yield from target_nodes(child)
+                elif isinstance(value, list):
+                    for child in value:
+                        yield from target_nodes(child)
+            targets = list(target_nodes(json.loads(ipc('query', '-T'))))
+            assert targets and any('urgent' in target['flags'] for target in targets), targets
+            other.terminate()
+            other.wait(timeout=3)
         if case in ('all', 'registry'):
             command('registry')
         if case in ('all', 'dmabuf'):

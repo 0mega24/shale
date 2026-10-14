@@ -9,6 +9,7 @@
 #include <wlr/types/wlr_output.h>
 #include <wlr/types/wlr_output_power_management_v1.h>
 #include <wlr/types/wlr_xdg_foreign_v2.h>
+#include <wlr/types/wlr_xdg_system_bell_v1.h>
 #include "shale.h"
 
 struct idle_inhibitor {
@@ -23,6 +24,8 @@ struct shale_protocols {
 	struct wlr_idle_inhibit_manager_v1 *idle_manager;
 	struct wlr_output_power_manager_v1 *power_manager;
 	struct wl_listener power_mode;
+	struct wlr_xdg_system_bell_v1 *bell;
+	struct wl_listener ring;
 	struct wl_list inhibitors;
 	bool idle_inhibited;
 	struct wl_listener new_inhibitor;
@@ -135,6 +138,24 @@ static void power_mode(struct wl_listener *listener, void *data) {
 	shale_protocols_update_idle(server);
 }
 
+static void ring(struct wl_listener *listener, void *data) {
+	struct shale_protocols *p = wl_container_of(listener, p, ring);
+	struct shale_server *server = p->server;
+	struct wlr_xdg_system_bell_v1_ring_event *event = data;
+	if (server->session_locked || event->surface == NULL)
+		return;
+	struct wlr_surface *root = wlr_surface_get_root_surface(event->surface);
+	struct shale_toplevel *toplevel;
+	wl_list_for_each(toplevel, &server->capture_toplevels, capture_link) {
+		if (shale_toplevel_surface(toplevel) == root &&
+		    toplevel->node != NULL &&
+		    !shale_toplevel_is_focused(server, toplevel)) {
+			shale_tree_set_flag(toplevel, NODE_FLAG_URGENT, true);
+			return;
+		}
+	}
+}
+
 static void primary_selection(struct wl_listener *listener, void *data) {
 	struct shale_protocols *p = wl_container_of(listener, p, primary_selection);
 	struct wlr_seat_request_set_primary_selection_event *event = data;
@@ -150,9 +171,10 @@ bool shale_protocols_init(struct shale_server *server) {
 	struct wlr_xdg_foreign_registry *foreign =
 	    wlr_xdg_foreign_registry_create(server->wl_display);
 	wl_list_init(&server->protocols->inhibitors);
+	server->protocols->bell = wlr_xdg_system_bell_v1_create(server->wl_display, 1);
 	server->protocols->power_manager = wlr_output_power_manager_v1_create(server->wl_display);
 	server->protocols->idle_manager = wlr_idle_inhibit_v1_create(server->wl_display);
-	if (foreign == NULL ||
+	if (server->protocols->bell == NULL || foreign == NULL ||
 	    wlr_xdg_foreign_v2_create(server->wl_display, foreign) == NULL ||
 	    server->protocols->idle_manager == NULL ||
 	    server->protocols->power_manager == NULL ||
@@ -162,6 +184,8 @@ bool shale_protocols_init(struct shale_server *server) {
 		server->protocols = NULL;
 		return false;
 	}
+	server->protocols->ring.notify = ring;
+	wl_signal_add(&server->protocols->bell->events.ring, &server->protocols->ring);
 	server->protocols->power_mode.notify = power_mode;
 	wl_signal_add(&server->protocols->power_manager->events.set_mode,
 		      &server->protocols->power_mode);
@@ -182,6 +206,7 @@ void shale_protocols_finish(struct shale_server *server) {
 			wl_list_remove(&entry->link);
 			free(entry);
 		}
+		wl_list_remove(&server->protocols->ring.link);
 		wl_list_remove(&server->protocols->power_mode.link);
 		wl_list_remove(&server->protocols->new_inhibitor.link);
 		wl_list_remove(&server->protocols->primary_selection.link);

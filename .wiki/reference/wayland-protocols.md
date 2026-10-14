@@ -45,7 +45,7 @@ Structured source: vault-owned wayland-protocols.json, mirrored here for standal
 | WL-22 | xdg-dialog-v1 | Shell | missing |
 | WL-23 | xdg-foreign-v2 | Shell | implemented; export/import revocation tested, parenting acceptance open |
 | WL-24 | xdg-toplevel-icon-v1 | Shell | missing |
-| WL-25 | xdg-system-bell-v1 | Shell | implemented; verification pending |
+| WL-25 | xdg-system-bell-v1 | Shell | implemented; unfocused bell sets urgency in wire contract |
 | WL-26 | xdg-toplevel-drag-v1 | Shell | missing |
 | WL-27 | cursor-shape-v1 | Input | source-audited |
 | WL-28 | tablet-v2 | Input | source-audited |
@@ -624,8 +624,9 @@ Structured source: vault-owned wayland-protocols.json, mirrored here for standal
 - [src/protocols.c](../../src/protocols.c) — ring
 - [src/tree.c](../../src/tree.c) — shale_tree_set_flag
 
-**Evidence:** implemented; verification pending.
+**Evidence:** implemented; unfocused bell sets urgency in wire contract.
 - test/desktop_protocol_client.c: test-source; execution pending for this catalogue
+- .wiki/evidence/wayland/WL-25.txt: PASS: meson test -C build wayland_bell; automated headless behavior only, see remaining acceptance
 
 **Remaining acceptance:** Request roundtrip tested; background urgency, focused/null-surface behavior and cleanup need behavioral assertions.
 

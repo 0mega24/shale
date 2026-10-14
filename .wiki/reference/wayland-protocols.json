@@ -691,7 +691,7 @@
       "name": "xdg-system-bell-v1",
       "area": "Shell",
       "baseline": "missing",
-      "implementation_state": "implemented; verification pending",
+      "implementation_state": "implemented; unfocused bell sets urgency in wire contract",
       "what": "System bell attention requests",
       "why": "A background terminal needs a visible attention signal.",
       "implementation": "Map a surface bell to the existing urgent flag for an unfocused managed toplevel; focused/null-surface bells have no audible policy.",
@@ -709,6 +709,10 @@
         {
           "path": "test/desktop_protocol_client.c",
           "level": "test-source; execution pending for this catalogue"
+        },
+        {
+          "path": ".wiki/evidence/wayland/WL-25.txt",
+          "level": "PASS: meson test -C build wayland_bell; automated headless behavior only, see remaining acceptance"
         }
       ],
       "acceptance": "Request roundtrip tested; background urgency, focused/null-surface behavior and cleanup need behavioral assertions.",

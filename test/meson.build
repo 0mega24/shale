@@ -103,15 +103,16 @@ if wayland_client.found()
       [xdg_shell_client_h, xdg_shell_client_c],
     dependencies: [wayland_client],
   )
-  desktop_protocol_cases = ['shell-map', 'xdg-shell', 'clipboard', 'primary', 'idle', 'power', 'foreign']
+  desktop_protocol_cases = ['shell-map', 'xdg-shell', 'clipboard', 'primary', 'idle', 'power', 'foreign', 'bell']
   foreach protocol_case : desktop_protocol_cases
     test('wayland_' + protocol_case, find_program('desktop_protocol_contract.py'),
       args: [protocol_case],
-      depends: [shale_exe, shalec_exe, desktop_protocol_client_exe],
+      depends: [shale_exe, shalec_exe, desktop_protocol_client_exe, headless_client_exe],
       env: {
         'SHALE_BIN': shale_exe.full_path(),
         'SHALEC_BIN': shalec_exe.full_path(),
         'DESKTOP_PROTOCOL_CLIENT_BIN': desktop_protocol_client_exe.full_path(),
+        'HEADLESS_CLIENT_BIN': headless_client_exe.full_path(),
       },
       timeout: 30, suite: 'contract',
     )
