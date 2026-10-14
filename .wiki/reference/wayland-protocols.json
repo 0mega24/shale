@@ -1301,7 +1301,7 @@
       "name": "ext-idle-notify-v1",
       "area": "Input",
       "baseline": "full",
-      "implementation_state": "source-audited",
+      "implementation_state": "implemented; notification timeout and inhibition transitions wire-tested",
       "what": "Idle notifications",
       "why": "External idle daemons need idle/resume events for a seat.",
       "implementation": "wlroots notifier receives activity; new inhibition bridge governs notifications that obey inhibitors.",
@@ -1319,6 +1319,10 @@
         {
           "path": "test/desktop_protocol_contract.py",
           "level": "test source; execution evidence, when available, is recorded separately"
+        },
+        {
+          "path": ".wiki/evidence/wayland/WL-39.txt",
+          "level": "PASS: meson test -C build wayland_idle; automated headless behavior only, see remaining acceptance"
         }
       ],
       "acceptance": "Idle/resumed wire transitions with visibility/inhibitor lifecycle; input activity and input-idle variant remain.",

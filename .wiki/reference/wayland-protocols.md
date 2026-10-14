@@ -19,7 +19,7 @@ Structured source: vault-owned wayland-protocols.json, mirrored here for standal
 
 ## Implementation progress
 
-54 entries have new implementation/fix evidence in this batch. 0 entries remain unimplemented. This is not a count of fully conformant protocols.
+55 entries have new implementation/fix evidence in this batch. 0 entries remain unimplemented. This is not a count of fully conformant protocols.
 
 Per-protocol logs live in .wiki/evidence/wayland/. Each implementation slice has its own Conventional Commit. The shared lifecycle and client harness have separate infrastructure commits. No production session was replaced or restarted.
 
@@ -65,7 +65,7 @@ Per-protocol logs live in .wiki/evidence/wayland/. Each implementation slice has
 | WL-36 | wlr-virtual-pointer | Input | implemented; trusted pointer injection wire events tested |
 | WL-37 | keyboard-shortcuts-inhibit-v1 | Input | implemented; shortcut forwarding and emergency escape wire-tested |
 | WL-38 | idle-inhibit-v1 | Input | implemented; fullscreen workspace visibility and inhibitor lifetime tested |
-| WL-39 | ext-idle-notify-v1 | Input | source-audited |
+| WL-39 | ext-idle-notify-v1 | Input | implemented; notification timeout and inhibition transitions wire-tested |
 | WL-40 | ext-transient-seat-v1 | Input | implemented; independent trusted transient seats with virtual input, focus, capabilities and lifecycle evidence |
 | WL-41 | wlr-foreign-toplevel-mgmt | Desktop | implemented; taskbar window controls and visible output membership with headless wire evidence |
 | WL-42 | ext-foreign-toplevel-list | Desktop | source-audited |
@@ -967,8 +967,9 @@ Per-protocol logs live in .wiki/evidence/wayland/. Each implementation slice has
 - [src/main.c](../../src/main.c) — wlr_idle_notifier_v1_create
 - [src/protocols.c](../../src/protocols.c) — shale_protocols_update_idle
 
-**Evidence:** source-audited.
+**Evidence:** implemented; notification timeout and inhibition transitions wire-tested.
 - test/desktop_protocol_contract.py: test source; execution evidence, when available, is recorded separately
+- .wiki/evidence/wayland/WL-39.txt: PASS: meson test -C build wayland_idle; automated headless behavior only, see remaining acceptance
 
 **Remaining acceptance:** Idle/resumed wire transitions with visibility/inhibitor lifecycle; input activity and input-idle variant remain.
 
