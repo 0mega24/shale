@@ -20,6 +20,7 @@
 #include "xdg-system-bell-v1-client-protocol.h"
 #include "ext-idle-notify-v1-client-protocol.h"
 #include "content-type-v1-client-protocol.h"
+#include "wlr-output-management-unstable-v1-client-protocol.h"
 
 
 static struct wl_compositor *compositor;
@@ -40,6 +41,17 @@ static struct zxdg_importer_v2 *importer;
 static struct xdg_system_bell_v1 *bell;
 static int dmabuf_count;
 static int relative_count;
+static struct zwlr_output_manager_v1 *output_manager;
+static uint32_t output_serial;
+struct head_info {
+    struct zwlr_output_head_v1 *head;
+    struct zwlr_output_mode_v1 *mode;
+    int enabled, x, y, transform;
+    wl_fixed_t scale;
+};
+static struct head_info heads[8];
+static size_t head_count;
+
 static struct ext_idle_notifier_v1 *idle_notifier;
 static struct ext_idle_notification_v1 *notification;
 static struct wp_content_type_manager_v1 *content_manager;
@@ -117,6 +129,51 @@ static void capabilities(void *d, struct wl_seat *s, uint32_t caps) {
     (void)d; (void)s; (void)caps;
 }
 static const struct wl_seat_listener seat_listener = {.capabilities = capabilities};
+
+static void head_name(void *d, struct zwlr_output_head_v1 *h, const char *n) {(void)d;(void)h;(void)n;}
+static void head_description(void *d, struct zwlr_output_head_v1 *h, const char *n) {(void)d;(void)h;(void)n;}
+static void head_physical(void *d, struct zwlr_output_head_v1 *h, int32_t w, int32_t t) {(void)d;(void)h;(void)w;(void)t;}
+static void mode_size(void *d, struct zwlr_output_mode_v1 *m, int32_t w, int32_t h) {(void)d;(void)m;(void)w;(void)h;}
+static void mode_refresh(void *d, struct zwlr_output_mode_v1 *m, int32_t r) {(void)d;(void)m;(void)r;}
+static void mode_preferred(void *d, struct zwlr_output_mode_v1 *m) {(void)d;(void)m;}
+static void mode_finished(void *d, struct zwlr_output_mode_v1 *m) {(void)d;(void)m;}
+static const struct zwlr_output_mode_v1_listener mode_listener = {
+    .size=mode_size,.refresh=mode_refresh,.preferred=mode_preferred,.finished=mode_finished};
+static void head_mode(void *d, struct zwlr_output_head_v1 *h, struct zwlr_output_mode_v1 *m) {
+    (void)d;(void)h; zwlr_output_mode_v1_add_listener(m,&mode_listener,NULL);
+}
+static void head_enabled(void *d, struct zwlr_output_head_v1 *h, int32_t e) {
+    (void)h; ((struct head_info *)d)->enabled=e;
+}
+static void head_current(void *d, struct zwlr_output_head_v1 *h, struct zwlr_output_mode_v1 *m) {
+    (void)h; ((struct head_info *)d)->mode=m;
+}
+static void head_position(void *d, struct zwlr_output_head_v1 *h, int32_t x, int32_t y) {
+    (void)h; struct head_info *info=d; info->x=x; info->y=y;
+}
+static void head_transform(void *d, struct zwlr_output_head_v1 *h, int32_t t) {
+    (void)h; ((struct head_info *)d)->transform=t;
+}
+static void head_scale(void *d, struct zwlr_output_head_v1 *h, wl_fixed_t scale) {
+    (void)h; ((struct head_info *)d)->scale=scale;
+}
+static void head_finished(void *d, struct zwlr_output_head_v1 *h) {(void)d;(void)h;}
+static const struct zwlr_output_head_v1_listener head_listener = {
+    .name=head_name,.description=head_description,.physical_size=head_physical,
+    .mode=head_mode,.enabled=head_enabled,.current_mode=head_current,
+    .position=head_position,.transform=head_transform,.scale=head_scale,.finished=head_finished};
+static void manager_head(void *d, struct zwlr_output_manager_v1 *m, struct zwlr_output_head_v1 *head) {
+    (void)d;(void)m;
+    if (head_count>=8) abort();
+    heads[head_count].head=head;
+    zwlr_output_head_v1_add_listener(head,&head_listener,&heads[head_count++]);
+}
+static void manager_done(void *d, struct zwlr_output_manager_v1 *m, uint32_t serial) {
+    (void)d;(void)m; output_serial=serial;
+}
+static void manager_finished(void *d, struct zwlr_output_manager_v1 *m) {(void)d;(void)m;}
+static const struct zwlr_output_manager_v1_listener output_manager_listener = {
+    .head=manager_head,.done=manager_done,.finished=manager_finished};
 static void registry_global(void *data, struct wl_registry *registry,
 			    uint32_t name, const char *interface,
 			    uint32_t version) {
@@ -145,6 +202,11 @@ static void registry_global(void *data, struct wl_registry *registry,
     BIND(zxdg_exporter_v2, exporter, 1)
     BIND(zxdg_importer_v2, importer, 1)
     BIND(xdg_system_bell_v1, bell, 1)
+    if (!strcmp(interface, "zwlr_output_manager_v1")) {
+        output_manager=wl_registry_bind(registry,name,&zwlr_output_manager_v1_interface,1);
+        zwlr_output_manager_v1_add_listener(output_manager,&output_manager_listener,NULL);
+        return;
+    }
     BIND(ext_idle_notifier_v1, idle_notifier, 1)
     BIND(wp_content_type_manager_v1, content_manager, 1)
 #undef BIND
@@ -310,6 +372,37 @@ static int transfer(struct wl_display *display, bool use_primary) {
     REQUIRE(memcmp(data, payload, sizeof(payload)) == 0);
     return 0;
 }
+
+static int configuration_result;
+static void config_succeeded(void *d, struct zwlr_output_configuration_v1 *c) {(void)d;(void)c;configuration_result=1;}
+static void config_failed(void *d, struct zwlr_output_configuration_v1 *c) {(void)d;(void)c;configuration_result=-1;}
+static void config_cancelled(void *d, struct zwlr_output_configuration_v1 *c) {(void)d;(void)c;configuration_result=-2;}
+static const struct zwlr_output_configuration_v1_listener config_listener = {
+    .succeeded=config_succeeded,.failed=config_failed,.cancelled=config_cancelled};
+static int configure_scale(struct wl_display *display, double scale, bool apply, int expected) {
+    REQUIRE(output_manager && head_count);
+    REQUIRE(wl_display_roundtrip(display)>=0);
+    struct zwlr_output_configuration_v1 *config=
+        zwlr_output_manager_v1_create_configuration(output_manager,output_serial);
+    zwlr_output_configuration_v1_add_listener(config,&config_listener,NULL);
+    for(size_t i=0;i<head_count;i++) {
+        struct head_info *h=&heads[i];
+        if (!h->enabled) {zwlr_output_configuration_v1_disable_head(config,h->head); continue;}
+        struct zwlr_output_configuration_head_v1 *ch=zwlr_output_configuration_v1_enable_head(config,h->head);
+        REQUIRE(h->mode);
+        zwlr_output_configuration_head_v1_set_mode(ch,h->mode);
+        zwlr_output_configuration_head_v1_set_position(ch,h->x,h->y);
+        zwlr_output_configuration_head_v1_set_transform(ch,h->transform);
+        zwlr_output_configuration_head_v1_set_scale(ch,i==0?wl_fixed_from_double(scale):h->scale);
+    }
+    configuration_result=0;
+    if(apply) zwlr_output_configuration_v1_apply(config);
+    else zwlr_output_configuration_v1_test(config);
+    while (!configuration_result) REQUIRE(wl_display_roundtrip(display)>=0);
+    REQUIRE(configuration_result==expected);
+    zwlr_output_configuration_v1_destroy(config);
+    return 0;
+}
 int main(void) {
     struct wl_display *display = wl_display_connect(NULL);
     REQUIRE(display != NULL);
@@ -414,6 +507,14 @@ int main(void) {
             xdg_system_bell_v1_ring(bell, surface);
         } else if (!strcmp(command, "registry\n")) {
             REQUIRE(relative_count == 1);
+        } else if (!strcmp(command, "output-scale\n")) {
+            REQUIRE(configure_scale(display,1.5,false,-1)==0);
+            REQUIRE(configure_scale(display,1.5,true,-1)==0);
+            REQUIRE(configure_scale(display,2,false,1)==0);
+            REQUIRE(configure_scale(display,2,true,1)==0);
+            REQUIRE(wl_display_roundtrip(display)>=0);
+            REQUIRE(heads[0].scale==wl_fixed_from_int(2));
+            REQUIRE(configure_scale(display,1,true,1)==0);
         } else if (!strcmp(command, "content-type\n")) {
             REQUIRE(content_manager);
             struct wp_content_type_v1 *content =

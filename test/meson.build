@@ -66,6 +66,7 @@ xcb = dependency('xcb', required: false)
 if wayland_client.found()
   desktop_protocol_generated = []
   desktop_protocol_xmls = [
+    ['wlr-output-management-unstable-v1', 'protocol/wlr-output-management-unstable-v1.xml'],
     ['content-type-v1', wl_protocol_dir / 'staging/content-type/content-type-v1.xml'],
     ['ext-data-control-v1', wl_protocol_dir / 'staging/ext-data-control/ext-data-control-v1.xml'],
     ['primary-selection-unstable-v1', wl_protocol_dir / 'unstable/primary-selection/primary-selection-unstable-v1.xml'],
@@ -127,8 +128,9 @@ if wayland_client.found()
     files('desktop_protocol_client.c') + desktop_protocol_generated +
       [xdg_shell_client_h, xdg_shell_client_c],
     dependencies: [wayland_client],
+    link_args: ['-lm'],
   )
-  desktop_protocol_cases = ['shell-map', 'xdg-shell', 'clipboard', 'primary', 'idle', 'power', 'foreign', 'bell', 'registry', 'content-type', 'dmabuf']
+  desktop_protocol_cases = ['shell-map', 'xdg-shell', 'clipboard', 'primary', 'idle', 'power', 'foreign', 'bell', 'registry', 'content-type', 'dmabuf', 'output-scale']
   foreach protocol_case : desktop_protocol_cases
     test('wayland_' + protocol_case, find_program('desktop_protocol_contract.py'),
       args: [protocol_case],

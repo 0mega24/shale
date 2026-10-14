@@ -1,4 +1,5 @@
 #include <stdlib.h>
+#include <math.h>
 #include <wlr/backend.h>
 #include <wlr/types/wlr_output_layout.h>
 #include <wlr/types/wlr_output_management_v1.h>
@@ -71,6 +72,15 @@ static bool commit_configuration(struct shale_server *server,
 				 bool test_only) {
 	if (server->backend == NULL) {
 		return false;
+	}
+	struct wlr_output_configuration_head_v1 *validation_head;
+	wl_list_for_each(validation_head, &config->heads, link) {
+		double scale = validation_head->state.scale;
+		if (validation_head->state.enabled &&
+		    (!isfinite(scale) || scale < 1 || floor(scale) != scale)) {
+			shale_log_warn("output-management requires integer scale >= 1");
+			return false;
+		}
 	}
 	int enabled_count = 0;
 	struct shale_output *projected_output;

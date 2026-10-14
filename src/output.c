@@ -691,6 +691,9 @@ static void server_new_output(struct wl_listener *listener, void *data) {
 		shale_log_debug("output %s resumed on preserved monitor %s",
 				wlr_output->name, output->monitor->identity);
 	}
+	/* A default-profile output may never call the reconfiguration path.
+	 * Publish it immediately so newly bound output managers see heads. */
+	shale_output_management_update(server);
 }
 
 void shale_output_init(struct shale_server *server) {

@@ -67,7 +67,7 @@ Structured source: vault-owned wayland-protocols.json, mirrored here for standal
 | WL-44 | wlr-data-control | Desktop | source-audited |
 | WL-45 | ext-data-control-v1 | Desktop | implemented; clipboard payload tested, lifecycle acceptance open |
 | WL-46 | security-context-v1 | Desktop | implemented policy; rebuilt sandbox registry and direct bind denial tested |
-| WL-47 | wlr-output-management | Output | source-audited |
+| WL-47 | wlr-output-management | Output | implemented; startup heads and integer scale transactions tested |
 | WL-48 | wlr-output-power-mgmt | Output | implemented; power feedback and monitor ownership tested |
 | WL-49 | wlr-gamma-control | Output | source-audited |
 | WL-50 | color-management-v1 | Output | missing |
@@ -1116,8 +1116,9 @@ Structured source: vault-owned wayland-protocols.json, mirrored here for standal
 - [src/output_management.c](../../src/output_management.c) — commit_configuration
 - [src/output.c](../../src/output.c) — shale_output_configure_many
 
-**Evidence:** source-audited.
+**Evidence:** implemented; startup heads and integer scale transactions tested.
 - test/contract_multimonitor.sh: test-source; execution pending for this catalogue
+- .wiki/evidence/wayland/WL-47.txt: PASS: meson test -C build wayland_output-scale; automated headless behavior only, see remaining acceptance
 
 **Remaining acceptance:** Real output-management test/apply scale rejection, advertised EDID selection, transactional failures and physical reconnect.
 

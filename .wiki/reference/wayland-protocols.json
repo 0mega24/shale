@@ -1340,7 +1340,7 @@
       "name": "wlr-output-management",
       "area": "Output",
       "baseline": "full",
-      "implementation_state": "source-audited",
+      "implementation_state": "implemented; startup heads and integer scale transactions tested",
       "what": "Output configuration transactions",
       "why": "kanshi/wlr-randr need test/apply of mode, position, scale and enablement.",
       "implementation": "Backend test/commit applies batches; scale validation now rejects fractional/nonfinite/below-one scales to match Shale policy.",
@@ -1358,6 +1358,10 @@
         {
           "path": "test/contract_multimonitor.sh",
           "level": "test-source; execution pending for this catalogue"
+        },
+        {
+          "path": ".wiki/evidence/wayland/WL-47.txt",
+          "level": "PASS: meson test -C build wayland_output-scale; automated headless behavior only, see remaining acceptance"
         }
       ],
       "acceptance": "Real output-management test/apply scale rejection, advertised EDID selection, transactional failures and physical reconnect.",
