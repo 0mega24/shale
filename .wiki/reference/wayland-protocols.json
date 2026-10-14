@@ -414,7 +414,7 @@
       "name": "xdg-shell",
       "area": "Shell",
       "baseline": "partial",
-      "implementation_state": "partial; fullscreen and close lifecycle tested",
+      "implementation_state": "partial; repeated fullscreen and cancellable close lifecycle tested",
       "what": "Desktop window and popup roles",
       "why": "Normal apps need size/state negotiation, fullscreen, interaction and correctly positioned menus.",
       "implementation": "Shale maps roles and configures tiling. This slice handles fullscreen and validated floating move/resize, and removes close-timeout unmanagement. Other v3 limitations, bounds, minimize/maximize policy and popup unconstraining remain.",

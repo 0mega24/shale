@@ -2324,6 +2324,12 @@ void shale_tree_set_fullscreen(struct shale_server *server,
 	if (n == NULL) {
 		return;
 	}
+	if ((n->state == NODE_FULLSCREEN) == enable) {
+		/* Repeated client requests must not overwrite the tiled
+		 * restoration flag or convert a normal tiled window to float. */
+		shale_toplevel_set_fullscreen(toplevel, enable);
+		return;
+	}
 
 	shale_toplevel_set_fullscreen(toplevel, enable);
 

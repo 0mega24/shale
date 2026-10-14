@@ -70,13 +70,16 @@ with tempfile.TemporaryDirectory(prefix='shale-desktop-protocols-') as runtime:
             command('foreign')
         if case in ('all', 'xdg-shell'):
             command('fullscreen')
+            command('fullscreen')
             time.sleep(.1)
             command('status')
             assert 'state fullscreen=1' in client_log.read_text()
             command('unfullscreen')
+            command('unfullscreen')
             time.sleep(.1)
             command('status')
             assert 'state fullscreen=0' in client_log.read_text()
+            assert json.loads(ipc('query', '-T'))['root']['state'] == 'tiled'
             ipc('node', '-c')
             wait_for(client, client_log, 'close-request')
             time.sleep(2.2)
