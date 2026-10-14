@@ -14,6 +14,7 @@
 
 #include "xdg-shell-client-protocol.h"
 #include "drm-client-protocol.h"
+#include "wlr-layer-shell-unstable-v1-client-protocol.h"
 #include "xdg-activation-v1-client-protocol.h"
 #include "ext-transient-seat-v1-client-protocol.h"
 #include "xdg-toplevel-drag-v1-client-protocol.h"
@@ -655,6 +656,27 @@ static const struct xdg_popup_listener popup_listener = {
     .configure = popup_configure,
     .popup_done = popup_done,
     .repositioned = popup_repositioned};
+static struct zwlr_layer_shell_v1 *layer_manager;
+static struct wl_surface *test_layer_surface, *keyboard_focused_surface,
+    *pointer_focused_surface;
+static struct zwlr_layer_surface_v1 *test_layer;
+static struct wl_buffer *layer_buffer;
+static bool layer_configured;
+static uint32_t layer_width, layer_height;
+static void layer_configure(void *d, struct zwlr_layer_surface_v1 *l,
+			    uint32_t serial, uint32_t w, uint32_t h) {
+	(void)d;
+	layer_configured = true;
+	layer_width = w;
+	layer_height = h;
+	zwlr_layer_surface_v1_ack_configure(l, serial);
+}
+static void layer_closed(void *d, struct zwlr_layer_surface_v1 *l) {
+	(void)d;
+	(void)l;
+}
+static const struct zwlr_layer_surface_v1_listener layer_listener = {
+    .configure = layer_configure, .closed = layer_closed};
 static struct wl_drm *legacy_drm;
 static bool drm_device_seen, drm_prime, drm_authenticated;
 static unsigned drm_formats;
@@ -722,6 +744,7 @@ static const struct xdg_toplevel_icon_manager_v1_listener
 static struct xdg_wm_dialog_v1 *dialog_manager;
 static struct xdg_dialog_v1 *test_dialog;
 static struct zwp_virtual_keyboard_manager_v1 *virtual_keyboard_manager;
+static struct zwp_virtual_keyboard_v1 *kept_keyboard;
 static unsigned keyboard_keys, keyboard_maps;
 static struct zwp_keyboard_shortcuts_inhibit_manager_v1 *shortcuts_manager;
 static bool shortcuts_active;
@@ -763,6 +786,8 @@ static void keyboard_enter(void *d, struct wl_keyboard *k, uint32_t serial,
 	(void)serial;
 	(void)s;
 	(void)keys;
+	if (!d)
+		keyboard_focused_surface = s;
 }
 static void keyboard_leave(void *d, struct wl_keyboard *k, uint32_t serial,
 			   struct wl_surface *s) {
@@ -770,6 +795,8 @@ static void keyboard_leave(void *d, struct wl_keyboard *k, uint32_t serial,
 	(void)k;
 	(void)serial;
 	(void)s;
+	if (!d && keyboard_focused_surface == s)
+		keyboard_focused_surface = NULL;
 }
 static void keyboard_key(void *d, struct wl_keyboard *k, uint32_t serial,
 			 uint32_t time, uint32_t key, uint32_t state) {
@@ -815,6 +842,8 @@ static void pointer_enter(void *d, struct wl_pointer *p, uint32_t serial,
 	(void)surface;
 	(void)x;
 	(void)y;
+	if (!d)
+		pointer_focused_surface = surface;
 	if (d)
 		((struct seat_probe *)d)->enters++;
 	else
@@ -826,6 +855,8 @@ static void pointer_leave(void *d, struct wl_pointer *p, uint32_t serial,
 	(void)p;
 	(void)serial;
 	(void)s;
+	if (!d && pointer_focused_surface == s)
+		pointer_focused_surface = NULL;
 }
 static void pointer_motion(void *d, struct wl_pointer *p, uint32_t time,
 			   wl_fixed_t x, wl_fixed_t y) {
@@ -1143,6 +1174,7 @@ static void registry_global(void *data, struct wl_registry *registry,
 	BIND(xdg_toplevel_drag_manager_v1, toplevel_drag_manager, 1)
 	BIND(ext_transient_seat_manager_v1, transient_manager, 1)
 	BIND(xdg_activation_v1, activation_manager, 1)
+	BIND(zwlr_layer_shell_v1, layer_manager, 5)
 	BIND(zwp_text_input_manager_v3, text_manager, 1)
 	BIND(zwlr_export_dmabuf_manager_v1, export_dmabuf, 1)
 	if (!strcmp(interface, "wp_color_manager_v1")) {
@@ -1808,6 +1840,7 @@ int main(void) {
 				REQUIRE(pointer_buttons == buttons + 2);
 			zwlr_virtual_pointer_v1_destroy(virtual);
 		} else if (!strcmp(command, "virtual-keyboard\n") ||
+			   !strcmp(command, "keyboard-keepalive\n") ||
 			   !strcmp(command, "ime-keyboard\n") ||
 			   !strcmp(command, "shortcuts\n")) {
 			REQUIRE(virtual_keyboard_manager);
@@ -1889,7 +1922,10 @@ int main(void) {
 				zwp_keyboard_shortcuts_inhibitor_v1_destroy(
 				    shortcut_inhibitor);
 			}
-			zwp_virtual_keyboard_v1_destroy(virtual);
+			if (!strcmp(command, "keyboard-keepalive\n")) kept_keyboard = virtual;
+			else zwp_virtual_keyboard_v1_destroy(virtual);
+		} else if (!strcmp(command, "keyboard-release\n")) {
+			REQUIRE(kept_keyboard); zwp_virtual_keyboard_v1_destroy(kept_keyboard); kept_keyboard = NULL;
 		} else if (!strcmp(command, "dialog\n")) {
 			REQUIRE(dialog_manager && test_dialog == NULL);
 			test_dialog = xdg_wm_dialog_v1_get_xdg_dialog(
@@ -2339,6 +2375,82 @@ int main(void) {
 			wl_surface_commit(surface);
 			wl_buffer_destroy(large_buffer);
 			xdg_toplevel_unset_fullscreen(toplevel);
+		} else if (!strcmp(command, "layer-demand\n")) {
+			REQUIRE(layer_manager &&
+				keyboard_focused_surface == surface);
+			test_layer_surface =
+			    wl_compositor_create_surface(compositor);
+			test_layer = zwlr_layer_shell_v1_get_layer_surface(
+			    layer_manager, test_layer_surface, NULL,
+			    ZWLR_LAYER_SHELL_V1_LAYER_TOP,
+			    "protocol-layer-test");
+			zwlr_layer_surface_v1_add_listener(
+			    test_layer, &layer_listener, NULL);
+			zwlr_layer_surface_v1_set_size(test_layer, 0, 40);
+			zwlr_layer_surface_v1_set_anchor(
+			    test_layer, ZWLR_LAYER_SURFACE_V1_ANCHOR_TOP |
+					    ZWLR_LAYER_SURFACE_V1_ANCHOR_LEFT |
+					    ZWLR_LAYER_SURFACE_V1_ANCHOR_RIGHT);
+			zwlr_layer_surface_v1_set_exclusive_zone(test_layer,
+								 40);
+			zwlr_layer_surface_v1_set_keyboard_interactivity(
+			    test_layer,
+			    ZWLR_LAYER_SURFACE_V1_KEYBOARD_INTERACTIVITY_ON_DEMAND);
+			wl_surface_commit(test_layer_surface);
+			while (!layer_configured)
+				REQUIRE(wl_display_dispatch(display) >= 0);
+			layer_buffer = make_buffer(layer_width, layer_height);
+			wl_surface_attach(test_layer_surface, layer_buffer, 0,
+					  0);
+			wl_surface_commit(test_layer_surface);
+			REQUIRE(wl_display_roundtrip(display) >= 0 &&
+				keyboard_focused_surface == surface);
+			struct zwlr_virtual_pointer_v1 *vp =
+			    zwlr_virtual_pointer_manager_v1_create_virtual_pointer(
+				virtual_pointer_manager, seat);
+			REQUIRE(wl_display_roundtrip(display) >= 0);
+			struct wl_pointer *pointer = wl_seat_get_pointer(seat);
+			wl_pointer_add_listener(pointer, &pointer_listener,
+						NULL);
+			for (uint32_t x = 20;
+			     x < 2560 &&
+			     pointer_focused_surface != test_layer_surface;
+			     x += 64) {
+				zwlr_virtual_pointer_v1_motion_absolute(
+				    vp, 1, x, 20, 2560, 720);
+				zwlr_virtual_pointer_v1_frame(vp);
+				REQUIRE(wl_display_roundtrip(display) >= 0);
+			}
+			REQUIRE(pointer_focused_surface == test_layer_surface);
+			zwlr_virtual_pointer_v1_button(
+			    vp, 2, 272, WL_POINTER_BUTTON_STATE_PRESSED);
+			zwlr_virtual_pointer_v1_button(
+			    vp, 3, 272, WL_POINTER_BUTTON_STATE_RELEASED);
+			zwlr_virtual_pointer_v1_frame(vp);
+			REQUIRE(wl_display_roundtrip(display) >= 0 &&
+				keyboard_focused_surface == test_layer_surface);
+			zwlr_virtual_pointer_v1_destroy(vp);
+		} else if (!strcmp(command, "layer-exclusive\n")) {
+			zwlr_layer_surface_v1_set_keyboard_interactivity(
+			    test_layer,
+			    ZWLR_LAYER_SURFACE_V1_KEYBOARD_INTERACTIVITY_EXCLUSIVE);
+			wl_surface_commit(test_layer_surface);
+			REQUIRE(wl_display_roundtrip(display) >= 0 &&
+				keyboard_focused_surface == test_layer_surface);
+		} else if (!strcmp(command, "layer-assert-self\n")) {
+			REQUIRE(keyboard_focused_surface == test_layer_surface);
+		} else if (!strcmp(command, "layer-assert-main\n")) {
+			REQUIRE(keyboard_focused_surface == surface);
+		} else if (!strcmp(command, "layer-none\n")) {
+			zwlr_layer_surface_v1_set_keyboard_interactivity(
+			    test_layer,
+			    ZWLR_LAYER_SURFACE_V1_KEYBOARD_INTERACTIVITY_NONE);
+			wl_surface_commit(test_layer_surface);
+			REQUIRE(wl_display_roundtrip(display) >= 0 &&
+				keyboard_focused_surface == surface);
+			zwlr_layer_surface_v1_destroy(test_layer);
+			wl_surface_destroy(test_layer_surface);
+			wl_buffer_destroy(layer_buffer);
 		} else if (!strcmp(command, "legacy-drm\n")) {
 			REQUIRE(legacy_drm && drm_device_seen && drm_prime &&
 				drm_formats);

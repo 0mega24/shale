@@ -370,6 +370,8 @@ void shale_focus_toplevel(struct shale_toplevel *toplevel,
 	if (server->session_locked) {
 		return;
 	}
+	if (shale_layer_focus_exclusive(server))
+		return;
 	shale_toplevel_set_minimized(toplevel, false);
 	/* A modal xdg child receives attempts to focus its parent. Nesting is
 	 * bounded even though wlroots rejects parent cycles. */
@@ -1057,7 +1059,8 @@ static void server_cursor_button(struct wl_listener *listener, void *data) {
 
 	wlr_seat_pointer_notify_button(server->seat, event->time_msec,
 				       event->button, event->state);
-	shale_focus_toplevel(toplevel, surface);
+	if (!shale_layer_focus_surface(server, surface))
+		shale_focus_toplevel(toplevel, surface);
 }
 
 static void server_cursor_axis(struct wl_listener *listener, void *data) {

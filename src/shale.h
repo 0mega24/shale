@@ -69,8 +69,8 @@ enum shale_fx_layer {
 	SHALE_FX_FLOATING_NORMAL,
 	SHALE_FX_FLOATING_ABOVE,
 	SHALE_FX_SCRATCHPAD,
-	SHALE_FX_FULLSCREEN,
 	SHALE_FX_TOP,
+	SHALE_FX_FULLSCREEN,
 	SHALE_FX_FADE,
 	SHALE_FX_OVERLAY,
 	SHALE_FX_UI,
@@ -1723,5 +1723,9 @@ void shale_toplevel_request_fullscreen(struct shale_toplevel *toplevel,
 void shale_shell_update(struct shale_server *server);
 void shale_popup_unconstrain(struct shale_server *server,
 			     struct wlr_xdg_popup *popup);
+
+bool shale_layer_focus_exclusive(struct shale_server *server);
+bool shale_layer_focus_surface(struct shale_server *server,
+			       struct wlr_surface *surface);
 
 #endif /* SHALE_H */

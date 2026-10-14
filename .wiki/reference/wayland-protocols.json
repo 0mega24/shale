@@ -596,7 +596,7 @@
       "name": "wlr-layer-shell v5",
       "area": "Shell",
       "baseline": "partial",
-      "implementation_state": "source-audited",
+      "implementation_state": "implemented; exclusive/on-demand layer focus, reserved layout and fullscreen stacking policy",
       "what": "Layer-shell surfaces",
       "why": "Bars, wallpapers, launchers and notifications need anchored desktop layers.",
       "implementation": "Layer arrangement/reserved zones exist; exclusive/on-demand focus, popup ordering and fullscreen layering remain incomplete.",
@@ -610,7 +610,12 @@
           "symbol": "shale_fx_layer"
         }
       ],
-      "evidence": [],
+      "evidence": [
+        {
+          "path": ".wiki/evidence/wayland/WL-19.txt",
+          "level": "PASS: meson test -C build wayland_layer-focus; automated headless behavior only, see remaining acceptance"
+        }
+      ],
       "acceptance": "Exclusive zones and keyboard interactivity; edge popups; bars versus fullscreen; output destruction and lock.",
       "original_audit": "Zones, anchors and layer changes work. The top layer stacks above fullscreen (bars over video). On-demand surfaces never get focus on click. Exclusive keyboard focus isn't enforced. Layer popups render under windows.",
       "specifications": [

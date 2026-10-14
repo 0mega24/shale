@@ -185,6 +185,85 @@ void shale_layer_forget_toplevel(struct shale_server *server,
 	}
 }
 
+static struct shale_layer_surface *
+layer_for_surface(struct shale_server *s, struct wlr_surface *surface) {
+	if (!surface || !layer_shell_ready(s))
+		return NULL;
+	struct wlr_surface *root = wlr_surface_get_root_surface(surface);
+	struct wlr_xdg_surface *xdg;
+	while ((xdg = wlr_xdg_surface_try_from_wlr_surface(root)) &&
+	       xdg->role == WLR_XDG_SURFACE_ROLE_POPUP && xdg->popup &&
+	       xdg->popup->parent)
+		root = wlr_surface_get_root_surface(xdg->popup->parent);
+	struct shale_layer_surface *entry;
+	wl_list_for_each(entry, &s->layer_surfaces,
+			 link) if (entry->layer_surface->surface ==
+				   root) return entry;
+	return NULL;
+}
+static struct shale_layer_surface *exclusive(struct shale_server *s) {
+	if (!layer_shell_ready(s) || s->session_locked)
+		return NULL;
+	struct shale_layer_surface *entry, *best = NULL;
+	wl_list_for_each(entry, &s->layer_surfaces, link) {
+		if (!entry->layer_surface->surface->mapped ||
+		    entry->layer_surface->current.keyboard_interactive !=
+			ZWLR_LAYER_SURFACE_V1_KEYBOARD_INTERACTIVITY_EXCLUSIVE ||
+		    entry->layer_surface->current.layer <
+			ZWLR_LAYER_SHELL_V1_LAYER_TOP)
+			continue;
+		if (!best || entry->layer_surface->current.layer >
+				 best->layer_surface->current.layer)
+			best = entry;
+	}
+	return best;
+}
+static void focus_layer(struct shale_layer_surface *entry) {
+	struct shale_server *s = entry->server;
+	if (layer_for_surface(s, s->seat->keyboard_state.focused_surface) ==
+	    entry)
+		return;
+	struct wlr_surface *prev = s->seat->keyboard_state.focused_surface;
+	if (s->focused_toplevel) {
+		entry->restore_focus = s->focused_toplevel;
+		shale_toplevel_set_activated(s->focused_toplevel, false);
+		shale_border_update(s->focused_toplevel, false);
+	}
+	struct wlr_keyboard *keyboard = wlr_seat_get_keyboard(s->seat);
+	wlr_seat_keyboard_notify_enter(s->seat, entry->layer_surface->surface,
+				       keyboard ? keyboard->keycodes : NULL,
+				       keyboard ? keyboard->num_keycodes : 0,
+				       keyboard ? &keyboard->modifiers : NULL);
+	s->focused_toplevel = NULL;
+	shale_scratchpad_blur(s, prev, entry->layer_surface->surface);
+}
+bool shale_layer_focus_exclusive(struct shale_server *s) {
+	struct shale_layer_surface *entry = exclusive(s);
+	if (!entry)
+		return false;
+	/* A focused launcher must remain visible over fullscreen windows. */
+	if (entry->layer_surface->current.layer ==
+	    ZWLR_LAYER_SHELL_V1_LAYER_TOP)
+		wlr_scene_node_reparent(&entry->scene_layer_surface->tree->node,
+					shale_fx_layer(s, SHALE_FX_OVERLAY));
+	focus_layer(entry);
+	return true;
+}
+bool shale_layer_focus_surface(struct shale_server *s,
+			       struct wlr_surface *surface) {
+	struct shale_layer_surface *entry = layer_for_surface(s, surface);
+	if (!entry || !entry->layer_surface->surface->mapped ||
+	    s->session_locked ||
+	    entry->layer_surface->current.keyboard_interactive ==
+		ZWLR_LAYER_SURFACE_V1_KEYBOARD_INTERACTIVITY_NONE)
+		return false;
+	if (shale_layer_focus_exclusive(s))
+		return true;
+	focus_layer(entry);
+	return true;
+}
+static void restore_layer_focus(struct shale_layer_surface *surface);
+
 static struct shale_output *
 output_for_layer_surface(struct shale_server *server,
 			 struct wlr_layer_surface_v1 *layer_surface) {
@@ -210,10 +289,10 @@ static void configure_layer_for_output(struct shale_server *server,
 				       struct shale_output *output,
 				       enum zwlr_layer_shell_v1_layer layer,
 				       const struct wlr_box *full_area,
-				       struct wlr_box *usable_area) {
+				       struct wlr_box *usable_area, bool reserving) {
 	struct shale_layer_surface *surface;
 	wl_list_for_each(surface, &server->layer_surfaces, link) {
-		if (!layer_matches(surface, layer) ||
+		if ((surface->layer_surface->current.exclusive_zone > 0) != reserving || !layer_matches(surface, layer) ||
 		    !surface->layer_surface->initialized ||
 		    output_for_layer_surface(server, surface->layer_surface) !=
 			output) {
@@ -235,18 +314,10 @@ void shale_layer_configure_all(struct shale_server *server) {
 		}
 		struct wlr_box full_area = output->monitor->rectangle;
 		struct wlr_box usable_area = full_area;
-		configure_layer_for_output(server, output,
-					   ZWLR_LAYER_SHELL_V1_LAYER_BACKGROUND,
-					   &full_area, &usable_area);
-		configure_layer_for_output(server, output,
-					   ZWLR_LAYER_SHELL_V1_LAYER_BOTTOM,
-					   &full_area, &usable_area);
-		configure_layer_for_output(server, output,
-					   ZWLR_LAYER_SHELL_V1_LAYER_TOP,
-					   &full_area, &usable_area);
-		configure_layer_for_output(server, output,
-					   ZWLR_LAYER_SHELL_V1_LAYER_OVERLAY,
-					   &full_area, &usable_area);
+		const enum zwlr_layer_shell_v1_layer layers[] = {ZWLR_LAYER_SHELL_V1_LAYER_OVERLAY, ZWLR_LAYER_SHELL_V1_LAYER_TOP, ZWLR_LAYER_SHELL_V1_LAYER_BOTTOM, ZWLR_LAYER_SHELL_V1_LAYER_BACKGROUND};
+		for (int pass = 0; pass < 2; pass++)
+			for (size_t i = 0; i < sizeof(layers) / sizeof(layers[0]); i++)
+				configure_layer_for_output(server, output, layers[i], &full_area, &usable_area, pass == 0);
 		output->monitor->usable_rectangle = usable_area;
 		shale_tree_relayout_monitor(server, output->monitor);
 	}
@@ -281,6 +352,14 @@ static void layer_surface_commit(struct wl_listener *listener, void *data) {
 	struct shale_layer_surface *surface =
 	    wl_container_of(listener, surface, commit);
 	(void)data;
+	if (surface->layer_surface->current.keyboard_interactive ==
+		ZWLR_LAYER_SURFACE_V1_KEYBOARD_INTERACTIVITY_NONE &&
+	    layer_for_surface(
+		surface->server,
+		surface->server->seat->keyboard_state.focused_surface) ==
+		surface)
+		restore_layer_focus(surface);
+
 	if (surface->scene_layer_surface != NULL &&
 	    surface->scene_layer_surface->tree != NULL) {
 		wlr_scene_node_reparent(
@@ -297,6 +376,7 @@ static void layer_surface_commit(struct wl_listener *listener, void *data) {
 		    surface->server, surface->layer_surface);
 		shale_fx_blur_output_dirty(output);
 	}
+	shale_layer_focus_exclusive(surface->server);
 	if (!surface->layer_surface->initial_commit &&
 	    !layer_arrangement_changed(surface)) {
 		return;
@@ -319,36 +399,14 @@ static void layer_surface_map(struct wl_listener *listener, void *data) {
 		wlr_output_schedule_frame(output->wlr_output);
 	}
 	layer_surface_start_open_animation(surface);
-	if (!surface->server->session_locked &&
-	    surface->layer_surface->current.keyboard_interactive !=
-		ZWLR_LAYER_SURFACE_V1_KEYBOARD_INTERACTIVITY_NONE) {
-		struct shale_server *server = surface->server;
-		struct wlr_surface *wlr_surface =
-		    surface->layer_surface->surface;
-		struct wlr_surface *prev_surface =
-		    server->seat->keyboard_state.focused_surface;
-		struct shale_toplevel *prev_toplevel = server->focused_toplevel;
-		surface->restore_focus = prev_toplevel;
-		if (prev_toplevel != NULL) {
-			shale_toplevel_set_activated(prev_toplevel, false);
-			shale_border_update(prev_toplevel, false);
-		}
-		struct wlr_keyboard *keyboard =
-		    wlr_seat_get_keyboard(server->seat);
-		if (keyboard != NULL) {
-			wlr_seat_keyboard_notify_enter(
-			    server->seat, wlr_surface, keyboard->keycodes,
-			    keyboard->num_keycodes, &keyboard->modifiers);
-		} else {
-			wlr_seat_keyboard_notify_enter(
-			    server->seat, wlr_surface, NULL, 0, NULL);
-		}
-		server->focused_toplevel = NULL;
-		shale_scratchpad_blur(server, prev_surface, wlr_surface);
-	}
+	shale_layer_focus_exclusive(surface->server);
 }
 
 static void restore_layer_focus(struct shale_layer_surface *surface) {
+	if (shale_layer_focus_exclusive(surface->server)) {
+		surface->restore_focus = NULL;
+		return;
+	}
 	struct shale_server *server = surface->server;
 	struct wlr_surface *layer_wlr_surface = surface->layer_surface->surface;
 	struct wlr_surface *focused =
@@ -362,16 +420,22 @@ static void restore_layer_focus(struct shale_layer_surface *surface) {
 	struct shale_toplevel *restore = surface->restore_focus;
 	surface->restore_focus = NULL;
 	if (restore == NULL || restore->node == NULL ||
-	    restore->scene_tree == NULL) {
+	    restore->scene_tree == NULL || !restore->scene_tree->node.enabled ||
+	    (restore->node->flags & NODE_FLAG_HIDDEN)) {
 		struct shale_desktop *d = shale_focused_desktop(server);
 		restore = NULL;
-		if (d != NULL && d->focus != NULL) {
+		if (d != NULL && d->focus != NULL &&
+		    !(d->focus->flags & NODE_FLAG_HIDDEN)) {
 			restore = d->focus->client;
 		}
 	}
 	if (restore != NULL && restore->node != NULL &&
-	    restore->scene_tree != NULL) {
+	    restore->scene_tree != NULL &&
+	    !(restore->node->flags & NODE_FLAG_HIDDEN)) {
 		shale_focus_toplevel(restore, shale_toplevel_surface(restore));
+	} else {
+		wlr_seat_keyboard_clear_focus(server->seat);
+		server->focused_toplevel = NULL;
 	}
 }
 

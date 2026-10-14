@@ -19,7 +19,7 @@ Structured source: vault-owned wayland-protocols.json, mirrored here for standal
 
 ## Implementation progress
 
-37 entries have new implementation/fix evidence in this batch. 0 entries remain unimplemented. This is not a count of fully conformant protocols.
+38 entries have new implementation/fix evidence in this batch. 0 entries remain unimplemented. This is not a count of fully conformant protocols.
 
 Per-protocol logs live in .wiki/evidence/wayland/. Each implementation slice has its own Conventional Commit. The shared lifecycle and client harness have separate infrastructure commits. No production session was replaced or restarted.
 
@@ -45,7 +45,7 @@ Per-protocol logs live in .wiki/evidence/wayland/. Each implementation slice has
 | WL-16 | xdg-decoration | Shell | source-audited |
 | WL-17 | KDE server-decoration | Shell | source-audited |
 | WL-18 | xdg-activation-v1 | Shell | implemented; recent-input token policy with visible desktop activation, replay protection and urgency fallback |
-| WL-19 | wlr-layer-shell v5 | Shell | source-audited |
+| WL-19 | wlr-layer-shell v5 | Shell | implemented; exclusive/on-demand layer focus, reserved layout and fullscreen stacking policy |
 | WL-20 | Xwayland | Shell | partial; plain X11 startup tested, menu and scaling acceptance open |
 | WL-21 | ext-session-lock-v1 | Shell | source-audited |
 | WL-22 | xdg-dialog-v1 | Shell | implemented; modal hint, floating policy and teardown wire-tested |
@@ -512,8 +512,8 @@ Per-protocol logs live in .wiki/evidence/wayland/. Each implementation slice has
 - [src/layer.c](../../src/layer.c) — shale_layer_shell_init
 - [src/shale.h](../../src/shale.h) — shale_fx_layer
 
-**Evidence:** source-audited.
-- No dedicated execution evidence recorded.
+**Evidence:** implemented; exclusive/on-demand layer focus, reserved layout and fullscreen stacking policy.
+- .wiki/evidence/wayland/WL-19.txt: PASS: meson test -C build wayland_layer-focus; automated headless behavior only, see remaining acceptance
 
 **Remaining acceptance:** Exclusive zones and keyboard interactivity; edge popups; bars versus fullscreen; output destruction and lock.
 

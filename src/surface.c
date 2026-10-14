@@ -1880,6 +1880,8 @@ bool shale_toplevel_activate_visible(struct shale_toplevel *top) {
 	if (s->session_locked || !top->node ||
 	    !shale_toplevel_surface(top)->mapped)
 		return false;
+	if (shale_layer_focus_exclusive(s))
+		return false;
 	shale_toplevel_set_minimized(top, false);
 	struct shale_desktop *d = top->floating_entry
 				      ? top->floating_entry->desktop
@@ -2664,9 +2666,10 @@ static void xdg_activation_request_activate(struct wl_listener *listener,
 	if (!event->surface->mapped || !top->node) {
 		top->activation_pending = allowed;
 		top->activation_urgent = !allowed;
-	} else if (allowed)
-		shale_toplevel_activate_visible(top);
-	else
+	} else if (allowed) {
+		if (!shale_toplevel_activate_visible(top))
+			shale_tree_set_flag(top, NODE_FLAG_URGENT, true);
+	} else
 		shale_tree_set_flag(top, NODE_FLAG_URGENT, true);
 }
 
