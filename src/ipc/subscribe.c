@@ -340,6 +340,7 @@ static bool filter_matches(struct shale_ipc_connection *conn,
 }
 
 void shale_ipc_emit(struct shale_server *server, struct shale_event *event) {
+	shale_workspaces_schedule(server);
 	struct shale_ipc_connection *conn, *tmp;
 	wl_list_for_each_safe(conn, tmp, &server->ipc.connections, link) {
 		if (!conn->subscribed || !filter_matches(conn, event->type)) {

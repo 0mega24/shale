@@ -14,6 +14,7 @@
 
 #include "xdg-shell-client-protocol.h"
 #include "drm-client-protocol.h"
+#include "ext-workspace-v1-client-protocol.h"
 #include "tearing-control-v1-client-protocol.h"
 #include "input-method-unstable-v2-client-protocol.h"
 #include "text-input-unstable-v3-client-protocol.h"
@@ -324,6 +325,135 @@ static void ime_rectangle(void *d, struct zwp_input_popup_surface_v2 *p,
 static const struct zwp_input_popup_surface_v2_listener ime_popup_listener = {
     .text_input_rectangle = ime_rectangle};
 static struct wp_tearing_control_manager_v1 *tearing_manager;
+static struct ext_workspace_manager_v1 *workspace_manager;
+struct test_workspace {
+	struct ext_workspace_handle_v1 *handle;
+	struct ext_workspace_group_handle_v1 *group;
+	char name[64];
+	uint32_t state;
+	bool removed;
+};
+static struct test_workspace workspaces[64];
+static struct ext_workspace_group_handle_v1 *workspace_groups[16];
+static unsigned workspace_count, workspace_group_count, workspace_done_count;
+static struct test_workspace *workspace_target;
+static void workspace_id(void *d, struct ext_workspace_handle_v1 *w,
+			 const char *id) {
+	(void)d;
+	(void)w;
+	(void)id;
+}
+static void workspace_name(void *d, struct ext_workspace_handle_v1 *w,
+			   const char *name) {
+	(void)w;
+	struct test_workspace *entry = d;
+	snprintf(entry->name, sizeof(entry->name), "%s", name);
+}
+static void workspace_coordinates(void *d, struct ext_workspace_handle_v1 *w,
+				  struct wl_array *coords) {
+	(void)d;
+	(void)w;
+	(void)coords;
+}
+static void workspace_state(void *d, struct ext_workspace_handle_v1 *w,
+			    uint32_t state) {
+	(void)w;
+	((struct test_workspace *)d)->state = state;
+}
+static void workspace_caps(void *d, struct ext_workspace_handle_v1 *w,
+			   uint32_t caps) {
+	(void)d;
+	(void)w;
+	(void)caps;
+}
+static void workspace_removed(void *d, struct ext_workspace_handle_v1 *w) {
+	(void)w;
+	((struct test_workspace *)d)->removed = true;
+}
+static const struct ext_workspace_handle_v1_listener workspace_listener = {
+    .id = workspace_id,
+    .name = workspace_name,
+    .coordinates = workspace_coordinates,
+    .state = workspace_state,
+    .capabilities = workspace_caps,
+    .removed = workspace_removed};
+static void workspace_group_caps(void *d,
+				 struct ext_workspace_group_handle_v1 *g,
+				 uint32_t caps) {
+	(void)d;
+	(void)g;
+	(void)caps;
+}
+static void workspace_group_output(void *d,
+				   struct ext_workspace_group_handle_v1 *g,
+				   struct wl_output *o) {
+	(void)d;
+	(void)g;
+	(void)o;
+}
+static void workspace_group_enter(void *d,
+				  struct ext_workspace_group_handle_v1 *g,
+				  struct ext_workspace_handle_v1 *w) {
+	(void)d;
+	for (unsigned i = 0; i < workspace_count; i++)
+		if (workspaces[i].handle == w)
+			workspaces[i].group = g;
+}
+static void workspace_group_leave(void *d,
+				  struct ext_workspace_group_handle_v1 *g,
+				  struct ext_workspace_handle_v1 *w) {
+	(void)d;
+	(void)g;
+	for (unsigned i = 0; i < workspace_count; i++)
+		if (workspaces[i].handle == w)
+			workspaces[i].group = NULL;
+}
+static void workspace_group_removed(void *d,
+				    struct ext_workspace_group_handle_v1 *g) {
+	(void)d;
+	(void)g;
+}
+static const struct ext_workspace_group_handle_v1_listener
+    workspace_group_listener = {.capabilities = workspace_group_caps,
+				.output_enter = workspace_group_output,
+				.output_leave = workspace_group_output,
+				.workspace_enter = workspace_group_enter,
+				.workspace_leave = workspace_group_leave,
+				.removed = workspace_group_removed};
+static void workspace_new_group(void *d, struct ext_workspace_manager_v1 *m,
+				struct ext_workspace_group_handle_v1 *g) {
+	(void)d;
+	(void)m;
+	if (workspace_group_count >= 16)
+		abort();
+	workspace_groups[workspace_group_count++] = g;
+	ext_workspace_group_handle_v1_add_listener(g, &workspace_group_listener,
+						   NULL);
+}
+static void workspace_new(void *d, struct ext_workspace_manager_v1 *m,
+			  struct ext_workspace_handle_v1 *w) {
+	(void)d;
+	(void)m;
+	if (workspace_count >= 64)
+		abort();
+	struct test_workspace *entry = &workspaces[workspace_count++];
+	entry->handle = w;
+	ext_workspace_handle_v1_add_listener(w, &workspace_listener, entry);
+}
+static void workspace_done(void *d, struct ext_workspace_manager_v1 *m) {
+	(void)d;
+	(void)m;
+	workspace_done_count++;
+}
+static void workspace_finished(void *d, struct ext_workspace_manager_v1 *m) {
+	(void)d;
+	(void)m;
+}
+static const struct ext_workspace_manager_v1_listener
+    workspace_manager_listener = {.workspace_group = workspace_new_group,
+				  .workspace = workspace_new,
+				  .done = workspace_done,
+				  .finished = workspace_finished};
 static struct wl_drm *legacy_drm;
 static bool drm_device_seen, drm_prime, drm_authenticated;
 static unsigned drm_formats;
@@ -756,6 +886,13 @@ static void registry_global(void *data, struct wl_registry *registry,
 	}
 	BIND(zwp_input_method_manager_v2, ime_manager, 1)
 	BIND(wp_tearing_control_manager_v1, tearing_manager, 1)
+	if (!strcmp(interface, "ext_workspace_manager_v1")) {
+		workspace_manager = wl_registry_bind(
+		    registry, name, &ext_workspace_manager_v1_interface, 1);
+		ext_workspace_manager_v1_add_listener(
+		    workspace_manager, &workspace_manager_listener, NULL);
+		return;
+	}
 	BIND(zwp_text_input_manager_v3, text_manager, 1)
 	BIND(zwlr_export_dmabuf_manager_v1, export_dmabuf, 1)
 	if (!strcmp(interface, "wp_color_manager_v1")) {
@@ -1513,6 +1650,49 @@ int main(void) {
 			REQUIRE(wl_display_roundtrip(display) >= 0);
 			wp_tearing_control_v1_destroy(hint);
 			wl_surface_commit(surface);
+		} else if (!strcmp(command, "workspace-create\n")) {
+			REQUIRE(workspace_manager &&
+				workspace_group_count == 2 &&
+				workspace_count >= 2 && workspace_done_count);
+			unsigned before = workspace_count;
+			ext_workspace_group_handle_v1_create_workspace(
+			    workspace_groups[0], "protocol-workspace");
+			REQUIRE(wl_display_roundtrip(display) >= 0 &&
+				workspace_count == before);
+			ext_workspace_manager_v1_commit(workspace_manager);
+			REQUIRE(wl_display_roundtrip(display) >= 0);
+			REQUIRE(wl_display_roundtrip(display) >= 0);
+			for (unsigned i = 0; i < workspace_count; i++)
+				if (!strcmp(workspaces[i].name,
+					    "protocol-workspace"))
+					workspace_target = &workspaces[i];
+			REQUIRE(workspace_target &&
+				workspace_target->group == workspace_groups[0]);
+		} else if (!strcmp(command, "workspace-activate\n")) {
+			REQUIRE(workspace_target);
+			ext_workspace_handle_v1_activate(
+			    workspace_target->handle);
+			ext_workspace_manager_v1_commit(workspace_manager);
+			REQUIRE(wl_display_roundtrip(display) >= 0);
+			REQUIRE(wl_display_roundtrip(display) >= 0);
+			REQUIRE(workspace_target->state &
+				EXT_WORKSPACE_HANDLE_V1_STATE_ACTIVE);
+		} else if (!strcmp(command, "workspace-assign\n")) {
+			ext_workspace_handle_v1_assign(workspace_target->handle,
+						       workspace_groups[1]);
+			ext_workspace_manager_v1_commit(workspace_manager);
+			REQUIRE(wl_display_roundtrip(display) >= 0);
+			REQUIRE(wl_display_roundtrip(display) >= 0);
+			REQUIRE(workspace_target->group == workspace_groups[1]);
+		} else if (!strcmp(command, "workspace-remove\n")) {
+			ext_workspace_handle_v1_remove(
+			    workspace_target->handle);
+			ext_workspace_manager_v1_commit(workspace_manager);
+			REQUIRE(wl_display_roundtrip(display) >= 0);
+			REQUIRE(wl_display_roundtrip(display) >= 0);
+			REQUIRE(workspace_target->removed);
+			ext_workspace_handle_v1_destroy(
+			    workspace_target->handle);
 		} else if (!strcmp(command, "legacy-drm\n")) {
 			REQUIRE(legacy_drm && drm_device_seen && drm_prime &&
 				drm_formats);

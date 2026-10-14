@@ -64,7 +64,7 @@ with tempfile.TemporaryDirectory(prefix='shale-desktop-protocols-') as runtime:
         case = sys.argv[1] if len(sys.argv) > 1 else 'all'
         assert case in {'all', 'shell-map', 'clipboard', 'primary', 'foreign',
                         'xdg-shell', 'power', 'idle', 'bell', 'registry',
-                        'dmabuf', 'content-type', 'output-scale', 'virtual-pointer', 'virtual-keyboard', 'shortcuts', 'dialog', 'icon', 'legacy-drm', 'export-dmabuf', 'color-management', 'text-input', 'input-method', 'tearing'}, case
+                        'dmabuf', 'content-type', 'output-scale', 'virtual-pointer', 'virtual-keyboard', 'shortcuts', 'dialog', 'icon', 'legacy-drm', 'export-dmabuf', 'color-management', 'text-input', 'input-method', 'tearing', 'workspace'}, case
         if case in ('all', 'clipboard'):
             command('clipboard')
         if case in ('all', 'primary'):
@@ -136,6 +136,14 @@ with tempfile.TemporaryDirectory(prefix='shale-desktop-protocols-') as runtime:
             other.wait(timeout=3)
         if case in ('all', 'registry'):
             command('registry')
+        if case in ('all', 'workspace'):
+            command('workspace-create')
+            assert 'protocol-workspace' in ipc('query', '-D')
+            command('workspace-activate')
+            assert ipc('query', '-d', 'focused', '-D').strip() == 'protocol-workspace'
+            command('workspace-assign')
+            command('workspace-remove')
+            assert 'protocol-workspace' not in ipc('query', '-D')
         if case in ('all', 'tearing'):
             assert ipc('config', 'render.allow_tearing').strip() == 'false'
             ipc('config', 'render.allow_tearing', 'true')

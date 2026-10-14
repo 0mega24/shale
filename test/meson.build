@@ -69,6 +69,7 @@ xcb = dependency('xcb', required: false)
 if wayland_client.found()
   desktop_protocol_generated = []
   desktop_protocol_xmls = [
+    ['ext-workspace-v1', wl_protocol_dir / 'staging/ext-workspace/ext-workspace-v1.xml'],
     ['tearing-control-v1', wl_protocol_dir / 'staging/tearing-control/tearing-control-v1.xml'],
     ['input-method-unstable-v2', 'protocol/input-method-unstable-v2.xml'],
     ['text-input-unstable-v3', wl_protocol_dir / 'unstable/text-input/text-input-unstable-v3.xml'],
@@ -175,7 +176,7 @@ if wayland_client.found()
     dependencies: [wayland_client, xkbcommon],
     link_args: ['-lm'],
   )
-  desktop_protocol_cases = ['shell-map', 'xdg-shell', 'clipboard', 'primary', 'idle', 'power', 'foreign', 'bell', 'registry', 'content-type', 'dmabuf', 'output-scale', 'virtual-pointer', 'virtual-keyboard', 'shortcuts', 'dialog', 'icon', 'legacy-drm', 'export-dmabuf', 'color-management', 'text-input', 'input-method', 'tearing']
+  desktop_protocol_cases = ['shell-map', 'xdg-shell', 'clipboard', 'primary', 'idle', 'power', 'foreign', 'bell', 'registry', 'content-type', 'dmabuf', 'output-scale', 'virtual-pointer', 'virtual-keyboard', 'shortcuts', 'dialog', 'icon', 'legacy-drm', 'export-dmabuf', 'color-management', 'text-input', 'input-method', 'tearing', 'workspace']
   foreach protocol_case : desktop_protocol_cases
     test('wayland_' + protocol_case, find_program('desktop_protocol_contract.py'),
       args: [protocol_case],

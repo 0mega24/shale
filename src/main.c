@@ -174,6 +174,7 @@ static bool shale_global_is_privileged(struct shale_server *server,
 	    "ext_transient_seat_manager_v1",
 	    "zwlr_export_dmabuf_manager_v1",
 	    "wp_drm_lease_device_v1",
+	    "ext_workspace_manager_v1",
 	};
 	for (size_t i = 0; i < sizeof(privileged) / sizeof(privileged[0]);
 	     i++) {
@@ -536,9 +537,11 @@ int main(int argc, char *argv[]) {
 	shale_output_finish(&server);
 	wlr_backend_destroy(server.backend);
 	/* Pinned SceneFX omits this listener from its scene destructor. Detach
-	 * before freeing the scene so display teardown cannot call freed memory. */
+	 * before freeing the scene so display teardown cannot call freed
+	 * memory. */
 	if (server.scene->color_manager_v1) {
-		wl_list_remove(&server.scene->WLR_PRIVATE.color_manager_v1_destroy.link);
+		wl_list_remove(
+		    &server.scene->WLR_PRIVATE.color_manager_v1_destroy.link);
 		server.scene->color_manager_v1 = NULL;
 	}
 	wlr_scene_node_destroy(&server.scene->tree.node);

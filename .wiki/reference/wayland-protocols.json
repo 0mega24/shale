@@ -1279,22 +1279,31 @@
       "name": "ext-workspace-v1",
       "area": "Desktop",
       "baseline": "missing",
-      "implementation_state": "missing",
+      "implementation_state": "implemented; transactional workspace publication and desktop create/activate/assign/remove requests",
       "what": "Standard workspace enumeration/control",
       "why": "Panels need portable desktop names, groups and activation instead of Shale-specific IPC.",
-      "implementation": "Not implemented; mirror monitor desktop rings/groups to protocol objects and validate activation/deactivation/assignment batches.",
+      "implementation": "Publish one protocol workspace group per logical monitor, bind it to its live output, and expose desktop IDs, names, one-dimensional coordinates, active state and urgency. Defer synchronization to event-loop idle after IPC changes/output frames so clients receive coherent done batches. Commit requests create bounded unique desktop names, activate through normal desktop focus, assign through desktop migration, and remove only empty non-singleton desktops; floating windows prevent removal. Resolve queued requests by stable IDs so removed desktops cannot become stale pointers. Ignore changes while locked and deny sandbox access to this desktop controller.",
       "code_surface": [
         {
-          "path": "src/workspace_group.c",
-          "symbol": "planned ext workspace bridge"
+          "path": "src/workspace_protocol.c",
+          "symbol": "update, committed, shale_workspaces_schedule"
         },
         {
-          "path": "src/monitor.c",
-          "symbol": "planned desktop lifecycle publication"
+          "path": "src/ipc/subscribe.c",
+          "symbol": "shale_ipc_emit workspace synchronization"
+        },
+        {
+          "path": "src/main.c",
+          "symbol": "shale_global_is_privileged"
         }
       ],
-      "evidence": [],
-      "acceptance": "Empty desktops, active/urgent states, atomic commit, cross-output move, group/hotplug and untrusted requests.",
+      "evidence": [
+        {
+          "path": ".wiki/evidence/wayland/WL-43.txt",
+          "level": "PASS: meson test -C build wayland_workspace; automated headless behavior only, see remaining acceptance"
+        }
+      ],
+      "acceptance": "Wire test verifies initial groups/desktops, create request buffered until manager commit, published group membership, activation observed in IPC and protocol state, assignment across groups, removal event and clean teardown. Remaining: urgency/name/reorder updates, lock denial and physical hotplug/parked monitor transitions.",
       "original_audit": "Standard workspaces for waybar, ironbar and others. Shale has its own IPC/waybar path instead.",
       "specifications": [
         "subprojects/wayland-protocols/staging/ext-workspace/ext-workspace-v1.xml \u2014 https://gitlab.freedesktop.org/wayland/wayland-protocols/-/blob/main/staging/ext-workspace/ext-workspace-v1.xml"

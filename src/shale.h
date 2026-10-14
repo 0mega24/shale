@@ -564,6 +564,7 @@ struct shale_server {
 	struct shale_gestures *gestures;
 	struct shale_constraints *constraints;
 	struct shale_text_inputs *text_inputs;
+	struct shale_workspaces *workspaces;
 	struct shale_input_method *input_method;
 	struct wlr_tearing_control_manager_v1 *tearing_manager;
 	struct wlr_drm_lease_v1_manager *drm_lease_manager;
@@ -1609,5 +1610,9 @@ bool shale_input_method_key(struct shale_server *server,
 			    struct wlr_keyboard_key_event *event);
 bool shale_input_method_modifiers(struct shale_server *server,
 				  struct wlr_keyboard *keyboard);
+
+bool shale_workspaces_init(struct shale_server *server);
+void shale_workspaces_finish(struct shale_server *server);
+void shale_workspaces_schedule(struct shale_server *server);
 
 #endif /* SHALE_H */

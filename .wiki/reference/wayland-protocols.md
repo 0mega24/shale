@@ -19,7 +19,7 @@ Structured source: vault-owned wayland-protocols.json, mirrored here for standal
 
 ## Implementation progress
 
-28 entries have new implementation/fix evidence in this batch. 5 entries remain unimplemented. This is not a count of fully conformant protocols.
+29 entries have new implementation/fix evidence in this batch. 4 entries remain unimplemented. This is not a count of fully conformant protocols.
 
 Per-protocol logs live in .wiki/evidence/wayland/. Each implementation slice has its own Conventional Commit. The shared lifecycle and client harness have separate infrastructure commits. No production session was replaced or restarted.
 
@@ -69,7 +69,7 @@ Per-protocol logs live in .wiki/evidence/wayland/. Each implementation slice has
 | WL-40 | ext-transient-seat-v1 | Input | missing |
 | WL-41 | wlr-foreign-toplevel-mgmt | Desktop | source-audited |
 | WL-42 | ext-foreign-toplevel-list | Desktop | source-audited |
-| WL-43 | ext-workspace-v1 | Desktop | missing |
+| WL-43 | ext-workspace-v1 | Desktop | implemented; transactional workspace publication and desktop create/activate/assign/remove requests |
 | WL-44 | wlr-data-control | Desktop | source-audited |
 | WL-45 | ext-data-control-v1 | Desktop | implemented; clipboard payload tested, lifecycle acceptance open |
 | WL-46 | security-context-v1 | Desktop | implemented policy; rebuilt sandbox registry and direct bind denial tested |
@@ -1029,17 +1029,18 @@ Per-protocol logs live in .wiki/evidence/wayland/. Each implementation slice has
 
 **Why:** Panels need portable desktop names, groups and activation instead of Shale-specific IPC.
 
-**Implementation and policy:** Not implemented; mirror monitor desktop rings/groups to protocol objects and validate activation/deactivation/assignment batches.
+**Implementation and policy:** Publish one protocol workspace group per logical monitor, bind it to its live output, and expose desktop IDs, names, one-dimensional coordinates, active state and urgency. Defer synchronization to event-loop idle after IPC changes/output frames so clients receive coherent done batches. Commit requests create bounded unique desktop names, activate through normal desktop focus, assign through desktop migration, and remove only empty non-singleton desktops; floating windows prevent removal. Resolve queued requests by stable IDs so removed desktops cannot become stale pointers. Ignore changes while locked and deny sandbox access to this desktop controller.
 
 **Code surface:**
 
-- [src/workspace_group.c](../../src/workspace_group.c) — planned ext workspace bridge
-- [src/monitor.c](../../src/monitor.c) — planned desktop lifecycle publication
+- [src/workspace_protocol.c](../../src/workspace_protocol.c) — update, committed, shale_workspaces_schedule
+- [src/ipc/subscribe.c](../../src/ipc/subscribe.c) — shale_ipc_emit workspace synchronization
+- [src/main.c](../../src/main.c) — shale_global_is_privileged
 
-**Evidence:** missing.
-- No dedicated execution evidence recorded.
+**Evidence:** implemented; transactional workspace publication and desktop create/activate/assign/remove requests.
+- .wiki/evidence/wayland/WL-43.txt: PASS: meson test -C build wayland_workspace; automated headless behavior only, see remaining acceptance
 
-**Remaining acceptance:** Empty desktops, active/urgent states, atomic commit, cross-output move, group/hotplug and untrusted requests.
+**Remaining acceptance:** Wire test verifies initial groups/desktops, create request buffered until manager commit, published group membership, activation observed in IPC and protocol state, assignment across groups, removal event and clean teardown. Remaining: urgency/name/reorder updates, lock denial and physical hotplug/parked monitor transitions.
 
 **Original audit observation:** Standard workspaces for waybar, ironbar and others. Shale has its own IPC/waybar path instead.
 
