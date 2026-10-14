@@ -422,7 +422,7 @@
       "name": "presentation-time",
       "area": "Core",
       "baseline": "full",
-      "implementation_state": "source-audited",
+      "implementation_state": "implemented via wlroots and SceneFX; presentation automated wire lifecycle passed",
       "what": "Presentation feedback",
       "why": "Media clients need actual presentation timing rather than frame callback guesses.",
       "implementation": "Presentation manager is bound to the backend and scene outputs.",
@@ -436,7 +436,12 @@
           "symbol": "output_frame"
         }
       ],
-      "evidence": [],
+      "evidence": [
+        {
+          "path": ".wiki/evidence/wayland/WL-13.txt",
+          "level": "PASS: meson test -C build wayland_presentation; automated headless behavior only, see remaining acceptance"
+        }
+      ],
       "acceptance": "Presented/discarded feedback, sequence/timestamps and output changes on real display.",
       "original_audit": "Present feedback for video players.",
       "specifications": [

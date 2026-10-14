@@ -19,7 +19,7 @@ Structured source: vault-owned wayland-protocols.json, mirrored here for standal
 
 ## Implementation progress
 
-48 entries have new implementation/fix evidence in this batch. 0 entries remain unimplemented. This is not a count of fully conformant protocols.
+49 entries have new implementation/fix evidence in this batch. 0 entries remain unimplemented. This is not a count of fully conformant protocols.
 
 Per-protocol logs live in .wiki/evidence/wayland/. Each implementation slice has its own Conventional Commit. The shared lifecycle and client harness have separate infrastructure commits. No production session was replaced or restarted.
 
@@ -39,7 +39,7 @@ Per-protocol logs live in .wiki/evidence/wayland/. Each implementation slice has
 | WL-10 | fractional-scale-v1 | Core | implemented via wlroots and SceneFX; fractional-scale automated wire lifecycle passed |
 | WL-11 | single-pixel-buffer-v1 | Core | implemented via wlroots and SceneFX; single-pixel automated wire lifecycle passed |
 | WL-12 | alpha-modifier-v1 | Core | implemented via wlroots and SceneFX; alpha automated wire lifecycle passed |
-| WL-13 | presentation-time | Core | source-audited |
+| WL-13 | presentation-time | Core | implemented via wlroots and SceneFX; presentation automated wire lifecycle passed |
 | WL-14 | fifo-v1 / commit-timing-v1 | Core | implemented; ordered refresh-barrier and presentation-clock timestamp constraints |
 | WL-15 | xdg-shell | Shell | implemented; xdg-shell state, bounds, suspension, fullscreen targets and popup constraint policy; targeted evidence |
 | WL-16 | xdg-decoration | Shell | source-audited |
@@ -375,8 +375,8 @@ Per-protocol logs live in .wiki/evidence/wayland/. Each implementation slice has
 - [src/main.c](../../src/main.c) — wlr_presentation_create
 - [src/output.c](../../src/output.c) — output_frame
 
-**Evidence:** source-audited.
-- No dedicated execution evidence recorded.
+**Evidence:** implemented via wlroots and SceneFX; presentation automated wire lifecycle passed.
+- .wiki/evidence/wayland/WL-13.txt: PASS: meson test -C build wayland_presentation; automated headless behavior only, see remaining acceptance
 
 **Remaining acceptance:** Presented/discarded feedback, sequence/timestamps and output changes on real display.
 
