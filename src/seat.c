@@ -483,7 +483,7 @@ struct shale_toplevel *shale_desktop_toplevel_at(struct shale_server *server,
 		return NULL;
 	}
 	struct wlr_scene_node *node =
-	    wlr_scene_node_at(&server->scene->tree.node, lx, ly, sx, sy);
+	    shale_dnd_scene_at(server, lx, ly, sx, sy);
 	if (node == NULL) {
 		return NULL;
 	}
@@ -769,6 +769,7 @@ static void finish_tiled_move(struct shale_server *server) {
 }
 
 static void process_cursor_motion(struct shale_server *server, uint32_t time) {
+	shale_dnd_update(server);
 	if (server->idle_notifier != NULL) {
 		wlr_idle_notifier_v1_notify_activity(server->idle_notifier,
 						     server->seat);
@@ -928,6 +929,11 @@ static void server_cursor_button(struct wl_listener *listener, void *data) {
 		} else {
 			wlr_seat_pointer_clear_focus(server->seat);
 		}
+		return;
+	}
+	if (server->seat->drag) {
+		wlr_seat_pointer_notify_button(server->seat, event->time_msec,
+					       event->button, event->state);
 		return;
 	}
 	if (shale_overview_handle_button(server, event->button,
@@ -1153,7 +1159,9 @@ static void seat_request_set_selection(struct wl_listener *listener,
 	struct shale_server *server =
 	    wl_container_of(listener, server, request_set_selection);
 	struct wlr_seat_request_set_selection_event *event = data;
-	wlr_seat_set_selection(server->seat, event->source, event->serial);
+	if (!server->session_locked)
+		wlr_seat_set_selection(server->seat, event->source,
+				       event->serial);
 }
 
 static void seat_request_set_shape(struct wl_listener *listener, void *data) {

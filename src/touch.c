@@ -143,6 +143,9 @@ static void cursor_touch_motion(struct wl_listener *listener, void *data) {
 	double lx, ly;
 	wlr_cursor_absolute_to_layout_coords(
 	    server->cursor, &event->touch->base, event->x, event->y, &lx, &ly);
+	if (shale_dnd_touch_motion(server, event->time_msec, event->touch_id,
+				   lx, ly))
+		return;
 	double sx = lx - point->origin_lx;
 	double sy = ly - point->origin_ly;
 

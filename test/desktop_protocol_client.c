@@ -473,6 +473,125 @@ static void pacing_frame_done(void *d, struct wl_callback *callback,
 }
 static const struct wl_callback_listener pacing_frame_listener = {
     .done = pacing_frame_done};
+static struct wl_data_device_manager *data_manager;
+static struct wl_data_device *data_device;
+static struct wl_data_offer *drag_offer;
+static uint32_t pointer_press_serial;
+static bool drag_dropped, drag_cancelled, drag_finished, drag_drop_performed;
+static unsigned drag_enters;
+static void drag_offer_mime(void *d, struct wl_data_offer *o,
+			    const char *mime) {
+	(void)d;
+	(void)o;
+	(void)mime;
+}
+static void drag_offer_actions(void *d, struct wl_data_offer *o,
+			       uint32_t actions) {
+	(void)d;
+	(void)o;
+	(void)actions;
+}
+static const struct wl_data_offer_listener drag_offer_listener = {
+    .offer = drag_offer_mime,
+    .source_actions = drag_offer_actions,
+    .action = drag_offer_actions};
+static void drag_data_offer(void *d, struct wl_data_device *device,
+			    struct wl_data_offer *offer) {
+	(void)d;
+	(void)device;
+	wl_data_offer_add_listener(offer, &drag_offer_listener, NULL);
+}
+static void drag_enter(void *d, struct wl_data_device *device, uint32_t serial,
+		       struct wl_surface *surface, wl_fixed_t x, wl_fixed_t y,
+		       struct wl_data_offer *offer) {
+	(void)d;
+	(void)device;
+	(void)surface;
+	(void)x;
+	(void)y;
+	drag_enters++;
+	drag_offer = offer;
+	if (offer) {
+		wl_data_offer_accept(offer, serial, "text/plain");
+		wl_data_offer_set_actions(
+		    offer, WL_DATA_DEVICE_MANAGER_DND_ACTION_COPY,
+		    WL_DATA_DEVICE_MANAGER_DND_ACTION_COPY);
+	}
+}
+static void drag_leave(void *d, struct wl_data_device *device) {
+	(void)d;
+	(void)device;
+}
+static void drag_motion(void *d, struct wl_data_device *device, uint32_t time,
+			wl_fixed_t x, wl_fixed_t y) {
+	(void)d;
+	(void)device;
+	(void)time;
+	(void)x;
+	(void)y;
+}
+static void drag_drop(void *d, struct wl_data_device *device) {
+	(void)d;
+	(void)device;
+	drag_dropped = true;
+}
+static void drag_selection(void *d, struct wl_data_device *device,
+			   struct wl_data_offer *offer) {
+	(void)d;
+	(void)device;
+	(void)offer;
+}
+static const struct wl_data_device_listener drag_device_listener = {
+    .data_offer = drag_data_offer,
+    .enter = drag_enter,
+    .leave = drag_leave,
+    .motion = drag_motion,
+    .drop = drag_drop,
+    .selection = drag_selection};
+static void drag_source_target(void *d, struct wl_data_source *source,
+			       const char *mime) {
+	(void)d;
+	(void)source;
+	(void)mime;
+}
+static void drag_source_send(void *d, struct wl_data_source *source,
+			     const char *mime, int fd) {
+	(void)d;
+	(void)source;
+	(void)mime;
+	const char text[] = "shale drag payload";
+	if (write(fd, text, sizeof(text)) < 0) {
+	}
+	close(fd);
+}
+static void drag_source_cancelled(void *d, struct wl_data_source *source) {
+	(void)d;
+	(void)source;
+	drag_cancelled = true;
+}
+static void drag_source_drop(void *d, struct wl_data_source *source) {
+	(void)d;
+	(void)source;
+	drag_drop_performed = true;
+}
+static void drag_source_finished(void *d, struct wl_data_source *source) {
+	(void)d;
+	(void)source;
+	drag_finished = true;
+}
+static void drag_source_action(void *d, struct wl_data_source *source,
+			       uint32_t action) {
+	(void)d;
+	(void)source;
+	(void)action;
+}
+static const struct wl_data_source_listener drag_source_listener = {
+    .target = drag_source_target,
+    .send = drag_source_send,
+    .cancelled = drag_source_cancelled,
+    .dnd_drop_performed = drag_source_drop,
+    .dnd_finished = drag_source_finished,
+    .action = drag_source_action};
 static struct wl_drm *legacy_drm;
 static bool drm_device_seen, drm_prime, drm_authenticated;
 static unsigned drm_formats;
@@ -652,6 +771,8 @@ static void pointer_button(void *d, struct wl_pointer *p, uint32_t serial,
 	if (button == 272 && (state == WL_POINTER_BUTTON_STATE_PRESSED ||
 			      state == WL_POINTER_BUTTON_STATE_RELEASED))
 		pointer_buttons++;
+	if (state == WL_POINTER_BUTTON_STATE_PRESSED)
+		pointer_press_serial = serial;
 }
 static void pointer_axis(void *d, struct wl_pointer *p, uint32_t time,
 			 uint32_t axis, wl_fixed_t value) {
@@ -914,6 +1035,7 @@ static void registry_global(void *data, struct wl_registry *registry,
 	}
 	BIND(wp_fifo_manager_v1, fifo_manager, 1)
 	BIND(wp_commit_timing_manager_v1, timing_manager, 1)
+	BIND(wl_data_device_manager, data_manager, 3)
 	BIND(zwp_text_input_manager_v3, text_manager, 1)
 	BIND(zwlr_export_dmabuf_manager_v1, export_dmabuf, 1)
 	if (!strcmp(interface, "wp_color_manager_v1")) {
@@ -1404,7 +1526,9 @@ int main(void) {
 		} else if (!strcmp(command, "bell\n")) {
 			REQUIRE(bell);
 			xdg_system_bell_v1_ring(bell, surface);
-		} else if (!strcmp(command, "virtual-pointer\n")) {
+		} else if (!strcmp(command, "virtual-pointer\n") ||
+			   !strcmp(command, "drag-drop\n") ||
+			   !strcmp(command, "drag-invalid\n")) {
 			REQUIRE(virtual_pointer_manager);
 			unsigned enters = pointer_enters,
 				 buttons = pointer_buttons;
@@ -1430,18 +1554,78 @@ int main(void) {
 						0);
 				}
 			}
+			bool is_drag =
+			    strcmp(command, "virtual-pointer\n") != 0;
+			struct wl_data_source *source = NULL;
 			zwlr_virtual_pointer_v1_button(
 			    virtual, 2, 272, WL_POINTER_BUTTON_STATE_PRESSED);
-			zwlr_virtual_pointer_v1_button(
-			    virtual, 3, 272, WL_POINTER_BUTTON_STATE_RELEASED);
 			zwlr_virtual_pointer_v1_frame(virtual);
 			REQUIRE(wl_display_roundtrip(display) >= 0);
-			printf("pointer enters=%u buttons=%u prior=%u/%u\n",
-			       pointer_enters, pointer_buttons, enters,
-			       buttons);
-			fflush(stdout);
+			if (is_drag) {
+				REQUIRE(data_manager && pointer_press_serial);
+				data_device =
+				    wl_data_device_manager_get_data_device(
+					data_manager, seat);
+				wl_data_device_add_listener(
+				    data_device, &drag_device_listener, NULL);
+				source =
+				    wl_data_device_manager_create_data_source(
+					data_manager);
+				wl_data_source_add_listener(
+				    source, &drag_source_listener, NULL);
+				wl_data_source_offer(source, "text/plain");
+				wl_data_source_set_actions(
+				    source,
+				    WL_DATA_DEVICE_MANAGER_DND_ACTION_COPY);
+				wl_data_device_start_drag(
+				    data_device, source, surface, NULL,
+				    !strcmp(command, "drag-invalid\n")
+					? 0
+					: pointer_press_serial);
+				REQUIRE(wl_display_roundtrip(display) >= 0);
+				zwlr_virtual_pointer_v1_motion(
+				    virtual, 3, wl_fixed_from_int(1), 0);
+				zwlr_virtual_pointer_v1_frame(virtual);
+				REQUIRE(wl_display_roundtrip(display) >= 0);
+				REQUIRE(wl_display_roundtrip(display) >= 0);
+			}
+			zwlr_virtual_pointer_v1_button(
+			    virtual, 4, 272, WL_POINTER_BUTTON_STATE_RELEASED);
+			zwlr_virtual_pointer_v1_frame(virtual);
+			REQUIRE(wl_display_roundtrip(display) >= 0);
+			if (is_drag && !strcmp(command, "drag-invalid\n")) {
+				REQUIRE(drag_cancelled && !drag_enters &&
+					!drag_dropped);
+			} else if (is_drag) {
+				REQUIRE(drag_enters && drag_dropped &&
+					drag_drop_performed &&
+					!drag_cancelled && drag_offer);
+				int drag_fds[2];
+				REQUIRE(pipe2(drag_fds, O_CLOEXEC | O_NONBLOCK) ==
+					0);
+				wl_data_offer_receive(drag_offer, "text/plain",
+						      drag_fds[1]);
+				close(drag_fds[1]);
+				REQUIRE(wl_display_roundtrip(display) >= 0);
+				REQUIRE(wl_display_roundtrip(display) >= 0);
+				char bytes[64] = {0};
+				REQUIRE(read(drag_fds[0], bytes, sizeof(bytes)) ==
+					sizeof("shale drag payload"));
+				close(drag_fds[0]);
+				REQUIRE(!strcmp(bytes, "shale drag payload"));
+				wl_data_offer_finish(drag_offer);
+				REQUIRE(wl_display_roundtrip(display) >= 0 &&
+					drag_finished);
+				wl_data_offer_destroy(drag_offer);
+			}
+			if (source) {
+				wl_data_source_destroy(source);
+				wl_data_device_release(data_device);
+			}
 			REQUIRE(pointer_enters > enters &&
-				pointer_buttons == buttons + 2);
+				pointer_buttons >= buttons + 1);
+			if (!is_drag)
+				REQUIRE(pointer_buttons == buttons + 2);
 			zwlr_virtual_pointer_v1_destroy(virtual);
 		} else if (!strcmp(command, "virtual-keyboard\n") ||
 			   !strcmp(command, "ime-keyboard\n") ||

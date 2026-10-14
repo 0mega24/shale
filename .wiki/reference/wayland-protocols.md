@@ -19,7 +19,7 @@ Structured source: vault-owned wayland-protocols.json, mirrored here for standal
 
 ## Implementation progress
 
-31 entries have new implementation/fix evidence in this batch. 2 entries remain unimplemented. This is not a count of fully conformant protocols.
+32 entries have new implementation/fix evidence in this batch. 2 entries remain unimplemented. This is not a count of fully conformant protocols.
 
 Per-protocol logs live in .wiki/evidence/wayland/. Each implementation slice has its own Conventional Commit. The shared lifecycle and client harness have separate infrastructure commits. No production session was replaced or restarted.
 
@@ -32,7 +32,7 @@ Per-protocol logs live in .wiki/evidence/wayland/. Each implementation slice has
 | WL-03 | linux-dmabuf-v1 | Core | wired; duplicate global fixed and registry tested, GPU acceptance open |
 | WL-04 | linux-drm-syncobj-v1 | Core | implemented; DRM timeline gated synchronization, snapshot acquire and GPU release ownership; hardware acceptance pending |
 | WL-05 | wl_drm | Core | implemented; renderer-gated legacy DRM PRIME compatibility; flink explicitly rejected |
-| WL-06 | wl_data_device_manager | Core | source-audited |
+| WL-06 | wl_data_device_manager | Core | implemented; serial-validated pointer/touch data-device drags and composed icons; pointer payload evidence |
 | WL-07 | wl_seat | Core | source-audited |
 | WL-08 | wl_output / xdg-output | Core | wired; advertised mode preparation tested, physical output acceptance open |
 | WL-09 | viewporter | Core | source-audited |
@@ -203,17 +203,20 @@ Per-protocol logs live in .wiki/evidence/wayland/. Each implementation slice has
 
 **Why:** Applications exchange copied text, images and dragged files.
 
-**Implementation and policy:** wlroots owns sources/offers; Shale accepts selection requests while unlocked. Drag startup/icons remain missing.
+**Implementation and policy:** Core clipboard requests use wlroots serial checks and are blocked while locked. Data-device drag requests validate an active pointer or touch grab serial and reject invalid/modal/locked requests. wlroots manages offers, actions, data FDs and drop/finish lifecycle; the compositor forwards target motion, renders a composed drag icon, omits drag visuals from target selection, and cancels on lock/modal entry. Touch drags retarget through the touch grab API rather than retaining the original contact target.
 
 **Code surface:**
 
-- [src/main.c](../../src/main.c) — wlr_data_device_manager_create
-- [src/seat.c](../../src/seat.c) — seat_request_set_selection
+- [src/dnd.c](../../src/dnd.c) — requested, shale_dnd_update, shale_dnd_touch_motion, shale_dnd_scene_at
+- [src/seat.c](../../src/seat.c) — seat_request_set_selection, server_cursor_button, process_cursor_motion
+- [src/touch.c](../../src/touch.c) — touch drag target routing
+- [src/session_lock.c](../../src/session_lock.c) — clear_lock_input drag cancellation
 
-**Evidence:** source-audited.
+**Evidence:** implemented; serial-validated pointer/touch data-device drags and composed icons; pointer payload evidence.
 - test/desktop_protocol_client.c: test source; execution evidence, when available, is recorded separately
+- .wiki/evidence/wayland/WL-06.txt: PASS: meson test -C build wayland_drag-drop; automated headless behavior only, see remaining acceptance
 
-**Remaining acceptance:** Cross-client clipboard payload; validated pointer/touch drags, icon position, cancellation, lock and client destruction.
+**Remaining acceptance:** Pointer wire test starts from a real virtual-pointer button serial, negotiates a copy action, drops, transfers MIME payload over an FD and finishes; invalid serial case must cancel without an offer/drop. Remaining: separate-application payloads, physical/emulated touch drags, source/target death, icon rendering and lock cancellation stress.
 
 **Original audit observation:** Copy/paste works. Drag-and-drop never starts (no start_drag handler), and there's no drag icon.
 

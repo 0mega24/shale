@@ -39,6 +39,7 @@ shale_lib_sources = files(
   'gestures.c',
   'constraints.c',
   'text_input.c',
+  'dnd.c',
   'pacing.c',
   'syncobj.c',
   'workspace_protocol.c',

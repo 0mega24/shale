@@ -168,27 +168,39 @@
       "name": "wl_data_device_manager",
       "area": "Core",
       "baseline": "partial",
-      "implementation_state": "source-audited",
+      "implementation_state": "implemented; serial-validated pointer/touch data-device drags and composed icons; pointer payload evidence",
       "what": "Clipboard and drag-and-drop",
       "why": "Applications exchange copied text, images and dragged files.",
-      "implementation": "wlroots owns sources/offers; Shale accepts selection requests while unlocked. Drag startup/icons remain missing.",
+      "implementation": "Core clipboard requests use wlroots serial checks and are blocked while locked. Data-device drag requests validate an active pointer or touch grab serial and reject invalid/modal/locked requests. wlroots manages offers, actions, data FDs and drop/finish lifecycle; the compositor forwards target motion, renders a composed drag icon, omits drag visuals from target selection, and cancels on lock/modal entry. Touch drags retarget through the touch grab API rather than retaining the original contact target.",
       "code_surface": [
         {
-          "path": "src/main.c",
-          "symbol": "wlr_data_device_manager_create"
+          "path": "src/dnd.c",
+          "symbol": "requested, shale_dnd_update, shale_dnd_touch_motion, shale_dnd_scene_at"
         },
         {
           "path": "src/seat.c",
-          "symbol": "seat_request_set_selection"
+          "symbol": "seat_request_set_selection, server_cursor_button, process_cursor_motion"
+        },
+        {
+          "path": "src/touch.c",
+          "symbol": "touch drag target routing"
+        },
+        {
+          "path": "src/session_lock.c",
+          "symbol": "clear_lock_input drag cancellation"
         }
       ],
       "evidence": [
         {
           "path": "test/desktop_protocol_client.c",
           "level": "test source; execution evidence, when available, is recorded separately"
+        },
+        {
+          "path": ".wiki/evidence/wayland/WL-06.txt",
+          "level": "PASS: meson test -C build wayland_drag-drop; automated headless behavior only, see remaining acceptance"
         }
       ],
-      "acceptance": "Cross-client clipboard payload; validated pointer/touch drags, icon position, cancellation, lock and client destruction.",
+      "acceptance": "Pointer wire test starts from a real virtual-pointer button serial, negotiates a copy action, drops, transfers MIME payload over an FD and finishes; invalid serial case must cancel without an offer/drop. Remaining: separate-application payloads, physical/emulated touch drags, source/target death, icon rendering and lock cancellation stress.",
       "original_audit": "Copy/paste works. Drag-and-drop never starts (no start_drag handler), and there's no drag icon.",
       "specifications": [
         "subprojects/wayland/protocol/wayland.xml \u2014 https://gitlab.freedesktop.org/wayland/wayland"

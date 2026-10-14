@@ -566,6 +566,8 @@ struct shale_server {
 	struct shale_text_inputs *text_inputs;
 	struct shale_workspaces *workspaces;
 	struct shale_pacing *pacing;
+	struct shale_dnd *dnd;
+	struct wlr_scene_tree *dnd_toplevel_tree;
 	struct shale_syncobj *syncobj;
 	struct shale_input_method *input_method;
 	struct wlr_tearing_control_manager_v1 *tearing_manager;
@@ -1629,5 +1631,16 @@ bool shale_pacing_init(struct shale_server *server);
 void shale_pacing_finish(struct shale_server *server);
 void shale_pacing_latched(struct shale_server *server,
 			  struct wlr_output *output);
+
+bool shale_dnd_init(struct shale_server *server);
+void shale_dnd_finish(struct shale_server *server);
+void shale_dnd_update(struct shale_server *server);
+void shale_dnd_cancel(struct shale_server *server);
+void shale_dnd_position(struct shale_server *server, double *x, double *y);
+bool shale_dnd_touch_motion(struct shale_server *server, uint32_t time,
+			    int32_t id, double lx, double ly);
+struct wlr_scene_node *shale_dnd_scene_at(struct shale_server *server,
+					  double lx, double ly, double *sx,
+					  double *sy);
 
 #endif /* SHALE_H */
