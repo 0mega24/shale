@@ -62,6 +62,7 @@ int main(void) {
 	wl_list_init(&server.capture_toplevels);
 	wl_list_init(&server.touch_points);
 	wl_list_init(&server.tablet_tools);
+	wl_list_init(&server.tablet_pads);
 	wl_list_init(&server.children);
 	wl_list_init(&server.ipc.connections);
 	shale_config_init(&server);

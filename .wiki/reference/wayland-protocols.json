@@ -666,7 +666,7 @@
       "name": "ext-session-lock-v1",
       "area": "Shell",
       "baseline": "full",
-      "implementation_state": "source-audited",
+      "implementation_state": "implemented; presentation-gated lock boundary with unit and isolated client evidence",
       "what": "Session locking",
       "why": "A locker must establish an opaque fail-closed security boundary.",
       "implementation": "TD-01 implements presentation-gated lock acknowledgement, cover, lock-only input and capture revocation.",
@@ -684,6 +684,10 @@
         {
           "path": "test/test_session_lock.c",
           "level": "test source; execution evidence, when available, is recorded separately"
+        },
+        {
+          "path": ".wiki/evidence/wayland/WL-21.txt",
+          "level": "PASS: meson test -C build session_lock; automated headless behavior only, see remaining acceptance"
         }
       ],
       "acceptance": "Physical GPU lock/crash/recovery, hotplug, VT and protected capture; headless evidence is not hardware acceptance.",

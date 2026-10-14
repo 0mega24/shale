@@ -19,7 +19,7 @@ Structured source: vault-owned wayland-protocols.json, mirrored here for standal
 
 ## Implementation progress
 
-40 entries have new implementation/fix evidence in this batch. 0 entries remain unimplemented. This is not a count of fully conformant protocols.
+41 entries have new implementation/fix evidence in this batch. 0 entries remain unimplemented. This is not a count of fully conformant protocols.
 
 Per-protocol logs live in .wiki/evidence/wayland/. Each implementation slice has its own Conventional Commit. The shared lifecycle and client harness have separate infrastructure commits. No production session was replaced or restarted.
 
@@ -47,7 +47,7 @@ Per-protocol logs live in .wiki/evidence/wayland/. Each implementation slice has
 | WL-18 | xdg-activation-v1 | Shell | implemented; recent-input token policy with visible desktop activation, replay protection and urgency fallback |
 | WL-19 | wlr-layer-shell v5 | Shell | implemented; exclusive/on-demand layer focus, reserved layout and fullscreen stacking policy |
 | WL-20 | Xwayland | Shell | implemented; plain startup, X11 window states, interactive requests and override-redirect geometry |
-| WL-21 | ext-session-lock-v1 | Shell | source-audited |
+| WL-21 | ext-session-lock-v1 | Shell | implemented; presentation-gated lock boundary with unit and isolated client evidence |
 | WL-22 | xdg-dialog-v1 | Shell | implemented; modal hint, floating policy and teardown wire-tested |
 | WL-23 | xdg-foreign-v2 | Shell | implemented; export/import revocation tested, parenting acceptance open |
 | WL-24 | xdg-toplevel-icon-v1 | Shell | implemented; icon lifetime, replacement and overview consumption tested |
@@ -557,9 +557,10 @@ Per-protocol logs live in .wiki/evidence/wayland/. Each implementation slice has
 
 - [src/session_lock.c](../../src/session_lock.c) — shale_session_lock_init
 
-**Evidence:** source-audited.
+**Evidence:** implemented; presentation-gated lock boundary with unit and isolated client evidence.
 - test/session_lock_contract.py: test source; execution evidence, when available, is recorded separately
 - test/test_session_lock.c: test source; execution evidence, when available, is recorded separately
+- .wiki/evidence/wayland/WL-21.txt: PASS: meson test -C build session_lock; automated headless behavior only, see remaining acceptance
 
 **Remaining acceptance:** Physical GPU lock/crash/recovery, hotplug, VT and protected capture; headless evidence is not hardware acceptance.
 
