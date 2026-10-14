@@ -32,6 +32,7 @@
 #include <wlr/types/wlr_screencopy_v1.h>
 #include <wlr/types/wlr_security_context_v1.h>
 #include <wlr/types/wlr_drm.h>
+#include <wlr/types/wlr_export_dmabuf_v1.h>
 #include <wlr/types/wlr_session_lock_v1.h>
 #include <scenefx/types/wlr_scene.h>
 #include <wlr/types/wlr_single_pixel_buffer_v1.h>
@@ -350,6 +351,12 @@ int main(int argc, char *argv[]) {
 	server.alpha_modifier = wlr_alpha_modifier_v1_create(server.wl_display);
 	server.linux_dmabuf = wlr_linux_dmabuf_v1_create_with_renderer(
 	    server.wl_display, 5, server.renderer);
+	/* Export only the next newly composed output buffer. The session lock
+	 * layer therefore covers this path just as it covers screencopy. */
+	if (!wlr_export_dmabuf_manager_v1_create(server.wl_display)) {
+		shale_log_error("failed to initialize DMA-BUF output export");
+		return 1;
+	}
 	server.screencopy_manager =
 	    wlr_screencopy_manager_v1_create(server.wl_display);
 	server.foreign_toplevel_manager =

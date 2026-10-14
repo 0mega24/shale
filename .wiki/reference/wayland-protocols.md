@@ -19,7 +19,7 @@ Structured source: vault-owned wayland-protocols.json, mirrored here for standal
 
 ## Implementation progress
 
-22 entries have new implementation/fix evidence in this batch. 11 entries remain unimplemented. This is not a count of fully conformant protocols.
+23 entries have new implementation/fix evidence in this batch. 10 entries remain unimplemented. This is not a count of fully conformant protocols.
 
 Per-protocol logs live in .wiki/evidence/wayland/. Each implementation slice has its own Conventional Commit. The shared lifecycle and client harness have separate infrastructure commits. No production session was replaced or restarted.
 
@@ -83,7 +83,7 @@ Per-protocol logs live in .wiki/evidence/wayland/. Each implementation slice has
 | WL-54 | wlr-screencopy | Capture | source-audited |
 | WL-55 | ext-image-copy-capture (output) | Capture | source-audited |
 | WL-56 | ext-image-copy-capture (toplevel) | Capture | source-audited |
-| WL-57 | wlr-export-dmabuf | Capture | missing |
+| WL-57 | wlr-export-dmabuf | Capture | implemented; trusted output DMA-BUF export with backend cancellation and FD lifecycle evidence |
 | WL-58 | xdg-desktop-portal (config) | Capture | source-audited |
 
 ## WL-01 — wl_compositor / wl_subcompositor
@@ -1343,17 +1343,18 @@ Per-protocol logs live in .wiki/evidence/wayland/. Each implementation slice has
 
 **Why:** Older wlrobs clients consume exported output DMA-BUF frames.
 
-**Implementation and policy:** Not implemented; only advertise with an audited lock/capture permission boundary and supported allocator/backend export.
+**Implementation and policy:** Trusted-session wlroots output export locks composition and optionally software cursors, schedules a new frame, exports actual committed DMA-BUF plane FDs and timestamps, and returns protocol cancellation if a backend cannot export. It never reuses an old front buffer. The security-context global filter denies sandbox access, and session-lock composition covers the newly exported output.
 
 **Code surface:**
 
-- [src/protocols.c](../../src/protocols.c) — planned export manager
-- [src/main.c](../../src/main.c) — shale_filter_global
+- [src/main.c](../../src/main.c) — wlr_export_dmabuf_manager_v1_create, shale_global_is_privileged
+- [src/session_lock.c](../../src/session_lock.c) — shale_session_lock_restack
+- [subprojects/wlroots/types/wlr_export_dmabuf_v1.c](../../subprojects/wlroots/types/wlr_export_dmabuf_v1.c) — manager_handle_capture_output, frame_output_handle_commit
 
-**Evidence:** missing.
-- No dedicated execution evidence recorded.
+**Evidence:** implemented; trusted output DMA-BUF export with backend cancellation and FD lifecycle evidence.
+- .wiki/evidence/wayland/WL-57.txt: PASS: meson test -C build wayland_export-dmabuf; automated headless behavior only, see remaining acceptance
 
-**Remaining acceptance:** Real export frame FD/stride/modifier, cancellation/destroy, DMA-BUF lifetime and lock/no-content-leak.
+**Remaining acceptance:** Wire test checks frame termination, valid dimensions/format/plane indices/FDs/timestamp when ready, valid backend cancellation otherwise, and closes every received FD. Remaining: physical capture pixels, hot-unplug and capture across lock acknowledgement; unsupported backend cancellation is not evidence of successful DMA-BUF export.
 
 **Original audit observation:** Only older OBS wlrobs needs it.
 

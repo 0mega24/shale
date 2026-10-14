@@ -1688,22 +1688,31 @@
       "name": "wlr-export-dmabuf",
       "area": "Capture",
       "baseline": "missing",
-      "implementation_state": "missing",
+      "implementation_state": "implemented; trusted output DMA-BUF export with backend cancellation and FD lifecycle evidence",
       "what": "Legacy DMA-BUF export capture",
       "why": "Older wlrobs clients consume exported output DMA-BUF frames.",
-      "implementation": "Not implemented; only advertise with an audited lock/capture permission boundary and supported allocator/backend export.",
+      "implementation": "Trusted-session wlroots output export locks composition and optionally software cursors, schedules a new frame, exports actual committed DMA-BUF plane FDs and timestamps, and returns protocol cancellation if a backend cannot export. It never reuses an old front buffer. The security-context global filter denies sandbox access, and session-lock composition covers the newly exported output.",
       "code_surface": [
         {
-          "path": "src/protocols.c",
-          "symbol": "planned export manager"
+          "path": "src/main.c",
+          "symbol": "wlr_export_dmabuf_manager_v1_create, shale_global_is_privileged"
         },
         {
-          "path": "src/main.c",
-          "symbol": "shale_filter_global"
+          "path": "src/session_lock.c",
+          "symbol": "shale_session_lock_restack"
+        },
+        {
+          "path": "subprojects/wlroots/types/wlr_export_dmabuf_v1.c",
+          "symbol": "manager_handle_capture_output, frame_output_handle_commit"
         }
       ],
-      "evidence": [],
-      "acceptance": "Real export frame FD/stride/modifier, cancellation/destroy, DMA-BUF lifetime and lock/no-content-leak.",
+      "evidence": [
+        {
+          "path": ".wiki/evidence/wayland/WL-57.txt",
+          "level": "PASS: meson test -C build wayland_export-dmabuf; automated headless behavior only, see remaining acceptance"
+        }
+      ],
+      "acceptance": "Wire test checks frame termination, valid dimensions/format/plane indices/FDs/timestamp when ready, valid backend cancellation otherwise, and closes every received FD. Remaining: physical capture pixels, hot-unplug and capture across lock acknowledgement; unsupported backend cancellation is not evidence of successful DMA-BUF export.",
       "original_audit": "Only older OBS wlrobs needs it.",
       "specifications": [
         "subprojects/wlroots/protocol/wlr-export-dmabuf-unstable-v1.xml \u2014 https://gitlab.freedesktop.org/wlroots/wlr-protocols"

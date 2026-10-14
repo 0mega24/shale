@@ -14,6 +14,7 @@
 
 #include "xdg-shell-client-protocol.h"
 #include "drm-client-protocol.h"
+#include "wlr-export-dmabuf-unstable-v1-client-protocol.h"
 #include "ext-data-control-v1-client-protocol.h"
 #include "primary-selection-unstable-v1-client-protocol.h"
 #include "idle-inhibit-unstable-v1-client-protocol.h"
@@ -29,6 +30,60 @@
 #include "wlr-virtual-pointer-unstable-v1-client-protocol.h"
 #include "wlr-output-management-unstable-v1-client-protocol.h"
 
+static struct zwlr_export_dmabuf_manager_v1 *export_dmabuf;
+static unsigned export_objects, export_expected;
+static bool export_done, export_ready, export_valid;
+static void export_frame(void *d, struct zwlr_export_dmabuf_frame_v1 *f,
+			 uint32_t width, uint32_t height, uint32_t ox,
+			 uint32_t oy, uint32_t bf, uint32_t flags,
+			 uint32_t format, uint32_t hi, uint32_t lo,
+			 uint32_t count) {
+	(void)d;
+	(void)f;
+	(void)ox;
+	(void)oy;
+	(void)bf;
+	(void)flags;
+	(void)hi;
+	(void)lo;
+	export_valid =
+	    width > 0 && height > 0 && format && count > 0 && count <= 4;
+	export_expected = count;
+}
+static void export_object(void *d, struct zwlr_export_dmabuf_frame_v1 *f,
+			  uint32_t index, int fd, uint32_t size,
+			  uint32_t offset, uint32_t stride, uint32_t plane) {
+	(void)d;
+	(void)f;
+	(void)size;
+	(void)offset;
+	(void)plane;
+	export_valid &= index < export_expected && fd >= 0 && stride > 0;
+	export_objects++;
+	close(fd);
+}
+static void export_ready_event(void *d, struct zwlr_export_dmabuf_frame_v1 *f,
+			       uint32_t hi, uint32_t lo, uint32_t ns) {
+	(void)d;
+	(void)f;
+	(void)hi;
+	(void)lo;
+	export_valid &= ns < 1000000000 && export_objects == export_expected;
+	export_done = export_ready = true;
+}
+static void export_cancel(void *d, struct zwlr_export_dmabuf_frame_v1 *f,
+			  uint32_t reason) {
+	(void)d;
+	(void)f;
+	export_valid =
+	    reason <= ZWLR_EXPORT_DMABUF_FRAME_V1_CANCEL_REASON_RESIZING;
+	export_done = true;
+}
+static const struct zwlr_export_dmabuf_frame_v1_listener dmabuf_export_listener = {
+    .frame = export_frame,
+    .object = export_object,
+    .ready = export_ready_event,
+    .cancel = export_cancel};
 static struct wl_drm *legacy_drm;
 static bool drm_device_seen, drm_prime, drm_authenticated;
 static unsigned drm_formats;
@@ -459,6 +514,7 @@ static void registry_global(void *data, struct wl_registry *registry,
 		obj = wl_registry_bind(registry, name, &n##_interface, ver);   \
 		return;                                                        \
 	}
+	BIND(zwlr_export_dmabuf_manager_v1, export_dmabuf, 1)
 	if (!strcmp(interface, "wl_drm")) {
 		legacy_drm =
 		    wl_registry_bind(registry, name, &wl_drm_interface, 2);
@@ -1080,6 +1136,21 @@ int main(void) {
 			}
 			wp_content_type_v1_destroy(content);
 			wl_surface_commit(surface);
+		} else if (!strcmp(command, "export-dmabuf\n")) {
+			REQUIRE(export_dmabuf && output);
+			struct zwlr_export_dmabuf_frame_v1 *frame =
+			    zwlr_export_dmabuf_manager_v1_capture_output(
+				export_dmabuf, 1, output);
+			zwlr_export_dmabuf_frame_v1_add_listener(
+			    frame, &dmabuf_export_listener, NULL);
+			while (!export_done)
+				REQUIRE(wl_display_dispatch(display) >= 0);
+			REQUIRE(export_valid);
+			printf(
+			    "DMA-BUF export: %s, %u valid plane FDs closed\n",
+			    export_ready ? "ready" : "backend cancellation",
+			    export_objects);
+			zwlr_export_dmabuf_frame_v1_destroy(frame);
 		} else if (!strcmp(command, "legacy-drm\n")) {
 			REQUIRE(legacy_drm && drm_device_seen && drm_prime &&
 				drm_formats);
