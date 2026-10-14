@@ -72,7 +72,7 @@ Per-protocol logs live in .wiki/evidence/wayland/. Each implementation slice has
 | WL-43 | ext-workspace-v1 | Desktop | implemented; transactional workspace publication and desktop create/activate/assign/remove requests |
 | WL-44 | wlr-data-control | Desktop | source-audited |
 | WL-45 | ext-data-control-v1 | Desktop | implemented; clipboard payload tested, lifecycle acceptance open |
-| WL-46 | security-context-v1 | Desktop | implemented policy; rebuilt sandbox registry and direct bind denial tested |
+| WL-46 | security-context-v1 | Desktop | implemented policy; all privileged desktop globals filtered from security-context clients, direct bind denial tested |
 | WL-47 | wlr-output-management | Output | implemented; startup heads and integer scale transactions tested |
 | WL-48 | wlr-output-power-mgmt | Output | implemented; power feedback and monitor ownership tested |
 | WL-49 | wlr-gamma-control | Output | source-audited |
@@ -1120,7 +1120,7 @@ Per-protocol logs live in .wiki/evidence/wayland/. Each implementation slice has
 - [src/main.c](../../src/main.c) — shale_global_is_privileged
 - [src/main.c](../../src/main.c) — shale_filter_global
 
-**Evidence:** implemented policy; rebuilt sandbox registry and direct bind denial tested.
+**Evidence:** implemented policy; all privileged desktop globals filtered from security-context clients, direct bind denial tested.
 - test/security_context_client.c: test source; execution evidence, when available, is recorded separately
 - .wiki/evidence/wayland/WL-46.txt: PASS: meson test -C build security_context_smoke; automated headless behavior only, see remaining acceptance
 

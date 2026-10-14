@@ -1484,7 +1484,7 @@
       "name": "security-context-v1",
       "area": "Desktop",
       "baseline": "partial",
-      "implementation_state": "implemented policy; rebuilt sandbox registry and direct bind denial tested",
+      "implementation_state": "implemented policy; all privileged desktop globals filtered from security-context clients, direct bind denial tested",
       "what": "Security-context sandbox identity",
       "why": "Portals launch identified sandboxed connections whose desktop capabilities must be restricted.",
       "implementation": "wlroots assigns context identity; filter hides capture, clipboard controllers, output/gamma/layer/lock controllers and injection/service APIs.",
