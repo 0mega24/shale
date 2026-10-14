@@ -19,7 +19,7 @@ Structured source: vault-owned wayland-protocols.json, mirrored here for standal
 
 ## Implementation progress
 
-42 entries have new implementation/fix evidence in this batch. 0 entries remain unimplemented. This is not a count of fully conformant protocols.
+43 entries have new implementation/fix evidence in this batch. 0 entries remain unimplemented. This is not a count of fully conformant protocols.
 
 Per-protocol logs live in .wiki/evidence/wayland/. Each implementation slice has its own Conventional Commit. The shared lifecycle and client harness have separate infrastructure commits. No production session was replaced or restarted.
 
@@ -27,7 +27,7 @@ Per-protocol logs live in .wiki/evidence/wayland/. Each implementation slice has
 
 | ID | Entry | Area | Current evidence/state |
 | --- | --- | --- | --- |
-| WL-01 | wl_compositor / wl_subcompositor | Core | source-audited |
+| WL-01 | wl_compositor / wl_subcompositor | Core | implemented via wlroots and SceneFX; synchronized and desynchronized subsurface lifecycle wire-tested |
 | WL-02 | wl_shm | Core | source-audited |
 | WL-03 | linux-dmabuf-v1 | Core | wired; duplicate global fixed and registry tested, GPU acceptance open |
 | WL-04 | linux-drm-syncobj-v1 | Core | implemented; DRM timeline gated synchronization, snapshot acquire and GPU release ownership; hardware acceptance pending |
@@ -99,8 +99,9 @@ Per-protocol logs live in .wiki/evidence/wayland/. Each implementation slice has
 - [src/main.c](../../src/main.c) — wlr_compositor_create
 - [src/surface.c](../../src/surface.c) — server_new_xdg_toplevel
 
-**Evidence:** source-audited.
+**Evidence:** implemented via wlroots and SceneFX; synchronized and desynchronized subsurface lifecycle wire-tested.
 - test/headless_client.c: test source; execution evidence, when available, is recorded separately
+- .wiki/evidence/wayland/WL-01.txt: PASS: meson test -C build wayland_subsurface; automated headless behavior only, see remaining acceptance
 
 **Remaining acceptance:** Map/destroy nested synchronized and desynchronized surfaces; verify ordering and pixels.
 

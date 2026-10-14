@@ -9,7 +9,7 @@
       "name": "wl_compositor / wl_subcompositor",
       "area": "Core",
       "baseline": "full",
-      "implementation_state": "source-audited",
+      "implementation_state": "implemented via wlroots and SceneFX; synchronized and desynchronized subsurface lifecycle wire-tested",
       "what": "Surface trees and subsurfaces",
       "why": "Every toolkit needs windows composed from buffers and child surfaces.",
       "implementation": "wlroots owns surface commit/lifetime validation; SceneFX builds subsurface trees.",
@@ -27,6 +27,10 @@
         {
           "path": "test/headless_client.c",
           "level": "test source; execution evidence, when available, is recorded separately"
+        },
+        {
+          "path": ".wiki/evidence/wayland/WL-01.txt",
+          "level": "PASS: meson test -C build wayland_subsurface; automated headless behavior only, see remaining acceptance"
         }
       ],
       "acceptance": "Map/destroy nested synchronized and desynchronized surfaces; verify ordering and pixels.",
