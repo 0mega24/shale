@@ -686,6 +686,7 @@ Per-protocol logs live in .wiki/evidence/wayland/. Each implementation slice has
 
 **Protocol commits:**
 
+- 2136435 fix(shell): keep nonmodal dialog windows in the bsp tree
 - c2d0d49 feat(shell): apply xdg dialog placement and modal focus policy
 
 **Specification:** subprojects/wayland-protocols/staging/xdg-dialog/xdg-dialog-v1.xml — https://gitlab.freedesktop.org/wayland/wayland-protocols/-/blob/main/staging/xdg-dialog/xdg-dialog-v1.xml

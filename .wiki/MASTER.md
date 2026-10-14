@@ -1,6 +1,6 @@
 > Repository snapshot of the authoritative Obsidian note `~/Vault/Projects/Shale research/Master record.md`. Edit the vault note, then run `python3 scripts/sync-wiki-master.py`; do not maintain a second plan here.
 
-<!-- vault-source-sha256: d920f6bdcd1f645b2916415a895f7318d54a9938d1178f1a34109d2cd8e6d8a9 -->
+<!-- vault-source-sha256: f328d005011f1df98f2bc87731d0547175304fc06e4780eccd0d9001f3c23e02 -->
 
 # Shale master record
 
@@ -54,7 +54,7 @@ The table below preserves the **initial audit baseline**. Current post-remediati
 | `clang-format` / `shellcheck`                                                             | Unavailable locally. Format conformity and shell lint are unverified.                                                                                                                                                      |
 | Hardware, fresh dependency build, package installation, external applications, sanitizers | Not performed. Existing-build passes are not fresh-build or release evidence.                                                                                                                                              |
 
-Current all-58 verification: **78 Shale tests pass: 17 unit + 61 contract**; see .wiki/evidence/wayland/completion.txt. Historical counts below describe their dated stages.
+Current all-58 verification: **79 Shale tests pass: 17 unit + 62 contract**; see .wiki/evidence/wayland/completion.txt. Historical counts below describe their dated stages.
 
 The audit baseline registered **17 Shale tests: 8 unit + 9 contract**. After TD-01 remediation, registration is **19 Shale tests: 9 unit + 10 contract**; dependency tests are separate. `test/layer_shell_smoke.sh` and its client exist but are not registered in `test/meson.build`. Numerous old audit test names no longer exist. Do not reuse historical counts such as 20/20, 27/28, or “seven unit suites.”
 
@@ -430,7 +430,7 @@ Updated **2026-10-14**. This section incorporates the user's observations and th
 
 [[Wayland protocol catalogue]] is the technical reference for all 58 purposes, needs, implementation policies, code surfaces, specifications, commits, evidence and remaining acceptance. Its structured source is wayland-protocols.json; scripts/sync-wayland-catalogue.py generates the repository and vault views. Repository .wiki/evidence/wayland/WL-01.txt through WL-58.txt hold dedicated execution records. The original HTML matrix remains the dated 2b19119 audit baseline and carries an updated status banner.
 
-**Validation: 78 passed, 0 failed — 17 unit and 61 contract tests.** The final suite, dependency identities and SHA-256 hashes of the code/tests are recorded in .wiki/evidence/wayland/completion.txt against source/test commit 4f1e2a2. Tests use isolated headless outputs and an Intel GLES2 render node; the explicit-sync unit exercises real DRM timeline signaling without physical scanout. Tests include wire payloads, clipboard/DnD FD transfers, independent transient seats, IME context/composition/grabs, constraints/gestures, activation/workspace controls, window/layer states, surface lifecycle and actual output/window captures. Tablet and lease tests are synthetic policy/backend tests. Dedicated logs do not all provide the same depth of proof.
+**Validation: 79 passed, 0 failed — 17 unit and 62 contract tests.** The final suite, dependency identities and SHA-256 hashes of the code/tests are recorded in .wiki/evidence/wayland/completion.txt against source/test commit 2136435. Tests use isolated headless outputs and an Intel GLES2 render node; the explicit-sync unit exercises real DRM timeline signaling without physical scanout. Tests include wire payloads, clipboard/DnD FD transfers, independent transient seats, IME context/composition/grabs, constraints/gestures, activation/workspace controls, window/layer states, surface lifecycle and actual output/window captures. Tablet and lease tests are synthetic policy/backend tests. Dedicated logs do not all provide the same depth of proof.
 
 **Release acceptance remains open.** No physical display, NVIDIA/Vulkan/game, real touchpad/tablet, VR headset, fresh login or portal/PipeWire application acceptance was performed. Gamma on a headless backend correctly reports unsupported; explicit sync, lease, tearing and export capabilities are gated by their backend. SDR color support does not advertise HDR/ICC capabilities. The catalogue lists exact unrun lifecycle/pixel/hardware cases rather than treating global advertisement as conformance. This implementation work does not certify Shale as a daily driver or close the unrelated IPC/config/render-freeze debts. No production session was replaced or restarted.
 
