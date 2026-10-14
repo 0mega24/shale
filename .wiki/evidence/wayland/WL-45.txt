@@ -1,0 +1,18 @@
+Protocol WL-45 automated headless evidence; physical outputs were not exercised.
+
+Log of Meson test suite run on 2026-10-14T15:17:50.324951
+
+
+==================================== 1/1 =====================================
+test:         contract - shale:wayland_clipboard
+start time:   19:17:50
+duration:     0.15s
+result:       exit status 0
+command:      MALLOC_PERTURB_=62 MSAN_OPTIONS=halt_on_error=1:abort_on_error=1:print_summary=1:print_stacktrace=1 LD_LIBRARY_PATH=/home/slidy/rand/shale-research/shale/build/subprojects/libliftoff:/home/slidy/rand/shale-research/shale/build/subprojects/libdisplay-info:/home/slidy/rand/shale-research/shale/build/subprojects/seatd:/home/slidy/rand/shale-research/shale/build/subprojects/wayland/src:/home/slidy/rand/shale-research/shale/build/subprojects/wlroots:/home/slidy/rand/shale-research/shale/build/subprojects/scenefx DESKTOP_PROTOCOL_CLIENT_BIN=/home/slidy/rand/shale-research/shale/build/test/desktop_protocol_client UBSAN_OPTIONS=halt_on_error=1:abort_on_error=1:print_summary=1:print_stacktrace=1 MESON_TEST_ITERATION=1 SHALEC_BIN=/home/slidy/rand/shale-research/shale/build/shalec/shalec SHALE_BIN=/home/slidy/rand/shale-research/shale/build/src/shale ASAN_OPTIONS=halt_on_error=1:abort_on_error=1:print_summary=1 /home/slidy/rand/shale-research/shale/test/desktop_protocol_contract.py clipboard
+----------------------------------- stdout -----------------------------------
+desktop protocol case clipboard: PASS (including clean compositor exit)
+==============================================================================
+
+
+Ok:                1   
+Fail:              0   

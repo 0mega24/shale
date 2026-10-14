@@ -1230,7 +1230,7 @@
       "name": "ext-data-control-v1",
       "area": "Desktop",
       "baseline": "missing",
-      "implementation_state": "implemented; verification pending",
+      "implementation_state": "implemented; clipboard payload tested, lifecycle acceptance open",
       "what": "Standard data control",
       "why": "New clipboard tools use the standardized successor to wlr-data-control.",
       "implementation": "Create wlroots ext manager, route Clipboard and Primary via existing seat selection handlers; hide from security-context clients.",
@@ -1248,6 +1248,10 @@
         {
           "path": "test/desktop_protocol_client.c",
           "level": "test-source; execution pending for this catalogue"
+        },
+        {
+          "path": ".wiki/evidence/wayland/WL-45.txt",
+          "level": "PASS: meson test -C build wayland_clipboard; automated headless behavior only, see remaining acceptance"
         }
       ],
       "acceptance": "Byte-exact Clipboard/Primary payload through actual offers; sandbox denial and owner destruction.",
