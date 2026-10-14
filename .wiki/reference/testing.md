@@ -113,3 +113,7 @@ portal/PipeWire/OBS/DMA-BUF, effect fidelity and full-workday soak are tracked i
 the single hardware matrix in [MASTER.md](../MASTER.md). NVIDIA was explicitly
 re-scoped to a stable-release gate; do not revive a contradictory per-phase
 hardware requirement from an old methodology page.
+
+## Wayland implementation verification — 2026-10-14
+
+The all-58 pass registers 17 unit and 60 contract tests; all 77 pass. [Completion evidence](../evidence/wayland/completion.txt) records the exact command, source/test hashes and dependency identities. The [protocol catalogue](wayland-protocols.md) maps every entry to its code, protocol-specific log and commits, with remaining acceptance separated from executed checks. The suite includes actual clients and composed captures, synthetic tablet/lease tests and a render-node DRM timeline test; it does not provide physical KMS, NVIDIA, tablet/touchpad, VR or portal/PipeWire acceptance.

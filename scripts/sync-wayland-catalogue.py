@@ -2,6 +2,7 @@
 """Render the 58-entry protocol catalogue from vault-owned structured records."""
 import argparse
 import json
+import subprocess
 from pathlib import Path
 
 parser = argparse.ArgumentParser(description=__doc__)
@@ -21,6 +22,14 @@ for row in entries:
     for key in ('id', 'name', 'area', 'what', 'why', 'implementation',
                 'implementation_state', 'code_surface', 'acceptance'):
         assert row.get(key), (row['id'], key)
+    assert row.get('specifications'), (row['id'], 'missing specification')
+    assert row.get('commits'), (row['id'], 'missing protocol commit')
+    assert any(e['path'] == '.wiki/evidence/wayland/' + row['id'] + '.txt'
+               for e in row['evidence']), (row['id'], 'missing dedicated evidence')
+    for commit in row['commits']:
+        subprocess.run(['git', '-C', str(repo), 'cat-file', '-e',
+                        commit.split()[0] + '^{commit}'], check=True,
+                       stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
     for evidence in row['evidence']:
         assert (repo / evidence['path']).is_file(), evidence
     for surface in row['code_surface']:
@@ -43,7 +52,7 @@ def render(vault):
         ' Regenerate with python3 scripts/sync-wayland-catalogue.py; --check verifies both snapshots.', '',
         '## Implementation progress', '',
         str(sum(bool([e for e in row['evidence'] if e['path'].startswith('.wiki/evidence/wayland/')]) for row in entries)) +
-        ' entries have new implementation/fix evidence in this batch. ' +
+        ' entries have dedicated implementation, fix or verification records. ' +
         str(sum(row['implementation_state'] == 'missing' for row in entries)) +
         ' entries remain unimplemented. This is not a count of fully conformant protocols.', '',
         'Per-protocol logs live in .wiki/evidence/wayland/. Each implementation slice has its own Conventional Commit. '
@@ -76,6 +85,8 @@ def render(vault):
             text += ['- No dedicated execution evidence recorded.']
         text += ['', '**Remaining acceptance:** ' + row['acceptance'], '',
                  '**Original audit observation:** ' + row['original_audit']]
+        text += ['', '**Protocol commits:**', '']
+        text += ['- ' + commit for commit in row.get('commits', [])]
         for spec in row.get('specifications', []):
             text += ['', '**Specification:** ' + spec]
     return '\n'.join(text) + '\n'

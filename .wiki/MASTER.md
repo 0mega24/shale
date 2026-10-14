@@ -1,6 +1,6 @@
 > Repository snapshot of the authoritative Obsidian note `~/Vault/Projects/Shale research/Master record.md`. Edit the vault note, then run `python3 scripts/sync-wiki-master.py`; do not maintain a second plan here.
 
-<!-- vault-source-sha256: 5fb8339eaa1c53b8fbde132f8e7570b749cda7ed08f8dddc8897ebc738ff5b91 -->
+<!-- vault-source-sha256: 565395fbcad9493f7bd1f8742cd80afbacc020c935611cddb5f8922111a77a05 -->
 
 # Shale master record
 
@@ -8,7 +8,7 @@ Reviewed: **2026-10-05**. Source baseline: **`4da24f3`** (`fix(overview): captur
 
 **Recommendation:** pause expansion of the feature surface while fixing the session-lock boundary, IPC reliability, configuration/reload validation, workspace migration, and the failing contract. Then establish reliable automated and visual regression gates before extending rendering or workspace behavior. Naming cleanup belongs after correctness; a blanket rewrite would add risk without closing these gaps.
 
-The initial audit consolidated documentation and relocated evidence. The first remediation now implements TD-01’s lock boundary with automated regressions; hardware acceptance remains open. The repeat-delay default and remaining debt policies are unchanged.
+The initial audit consolidated documentation and relocated evidence. TD-01’s lock boundary and the all-58 Wayland implementation stage now have automated regressions and protocol-specific records. Hardware/application release acceptance and unrelated debt remain open; the binding-repeat default is unchanged.
 
 ## Navigation and evidence rules
 
@@ -53,6 +53,8 @@ The table below preserves the **initial audit baseline**. Current post-remediati
 | Extra isolated runtime probe                                                              | Not usable as evidence: the Meson development environment's SceneFX renderer failed with `no DRM FD available`. No results from its proposed config/reload/JSON checks are claimed.                                        |
 | `clang-format` / `shellcheck`                                                             | Unavailable locally. Format conformity and shell lint are unverified.                                                                                                                                                      |
 | Hardware, fresh dependency build, package installation, external applications, sanitizers | Not performed. Existing-build passes are not fresh-build or release evidence.                                                                                                                                              |
+
+Current all-58 verification: **77 Shale tests pass: 17 unit + 60 contract**; see .wiki/evidence/wayland/completion.txt. Historical counts below describe their dated stages.
 
 The audit baseline registered **17 Shale tests: 8 unit + 9 contract**. After TD-01 remediation, registration is **19 Shale tests: 9 unit + 10 contract**; dependency tests are separate. `test/layer_shell_smoke.sh` and its client exist but are not registered in `test/meson.build`. Numerous old audit test names no longer exist. Do not reuse historical counts such as 20/20, 27/28, or “seven unit suites.”
 
@@ -420,21 +422,19 @@ Acceptance: implemented core acceptance items are either demonstrated or explici
 > [!important] 2026-10-14 implementation authorization
 > The user has now requested implementation of **all 58 audit entries**, each with purpose, rationale, implementation/code surface, documentation and evidence, with a separate Conventional Commit for each protocol. This supersedes the earlier limitation that the plan did not promise all missing protocols and reopens the earlier virtual-pointer exclusion. Missing dependency/hardware capabilities remain explicit blockers, not fake implementations. [[Wayland protocol catalogue]] holds the per-entry technical reference; this master remains authoritative for scope, sequence and completion.
 
-Updated **2026-10-14**. This section incorporates the user's observations and the source-only Wayland completeness audit at commit **2b19119**. It is the authoritative execution plan. Earlier review/test results retain their original dates; this update claims no compositor fixes or new runtime passes.
+Updated **2026-10-14**. This section incorporates the user's observations and the source-only Wayland completeness audit at commit **2b19119**. It is the authoritative execution plan. Earlier review/test results retain their original dates; the implementation progress section records the subsequent fixes and new runtime results.
 
 ### Implementation progress — 2026-10-14
 
-The first batch advances **14 audit entries**, including **eight newly implemented protocol surfaces**: primary selection, ext-data-control, idle inhibition, output power, xdg-foreign-v2, system bell, relative pointer and advisory content type. The other six entries receive corrections: xdg-shell lifecycle/fullscreen, Xwayland startup, security-context filtering, dmabuf advertisement, advertised output modes and output-management discovery/scale policy. Each protocol slice has a separate Conventional Commit; shared documentation, harness, formatting and test dependencies have their own commits. Follow-up fixes remain scoped to the same protocol.
+**Implementation coverage: 58/58 audit entries; 0 missing implementations.** The 19 entries left unimplemented after the first batch now have code, policy and dedicated evidence. The originally partial shell, input, Xwayland and controller paths were also completed or corrected. Every entry has an individual Conventional Commit for its implementation, fix or verification; shared lifecycle/client infrastructure has separate commits. The catalogue records the commit titles and IDs. Existing fully wired protocols received targeted verification rather than redundant manager creation.
 
-[[Wayland protocol catalogue]] contains all 58 purposes, rationales, implementation policies, exact or explicitly proposed code surfaces, specification references, evidence and remaining acceptance. Structured source is the adjacent wayland-protocols.json; repository snapshots are generated by scripts/sync-wayland-catalogue.py. Per-entry raw evidence is in repository .wiki/evidence/wayland/. The original TV matrix is retained as the dated source-audit baseline, not the live completion tracker.
+[[Wayland protocol catalogue]] is the technical reference for all 58 purposes, needs, implementation policies, code surfaces, specifications, commits, evidence and remaining acceptance. Its structured source is wayland-protocols.json; scripts/sync-wayland-catalogue.py generates the repository and vault views. Repository .wiki/evidence/wayland/WL-01.txt through WL-58.txt hold dedicated execution records. The original HTML matrix remains the dated 2b19119 audit baseline and carries an updated status banner.
 
-Implemented evidence includes byte-exact clipboard/primary transfer through actual offers; export/import revocation; fullscreen enter/exit/repetition with tiled restoration; a client staying managed beyond the previous close timeout; output off/on without monitor migration; idle inhibition following fullscreen workspace visibility and inhibitor destruction; background bell urgency; relative-pointer wire payload/time and focus/modal/lock suppression; content-hint lifecycle; sandbox registry filtering plus guessed direct-bind rejection; X11 startup with and without a startup command; advertised-mode preparation; and output-management fractional test/apply rejection with successful integer transactions.
+**Validation: 77 passed, 0 failed — 17 unit and 60 contract tests.** The final suite, dependency identities and SHA-256 hashes of the code/tests are recorded in .wiki/evidence/wayland/completion.txt against source/test commit 27ad1ce. Tests use isolated headless outputs and an Intel GLES2 render node; the explicit-sync unit exercises real DRM timeline signaling without physical scanout. Tests include wire payloads, clipboard/DnD FD transfers, independent transient seats, IME context/composition/grabs, constraints/gestures, activation/workspace controls, window/layer states, surface lifecycle and actual output/window captures. Tablet and lease tests are synthetic policy/backend tests. Dedicated logs do not all provide the same depth of proof.
 
-**Validation:** final first-batch unit/contract results and build identity are recorded in .wiki/evidence/wayland/first-batch.txt. No physical display, real touchpad, NVIDIA, IME, game, portal/PipeWire application or fresh-package acceptance is inferred from headless tests. Protocol object creation and source inspection remain distinct from behavioral proof. No production session was deployed or restarted.
+**Release acceptance remains open.** No physical display, NVIDIA/Vulkan/game, real touchpad/tablet, VR headset, fresh login or portal/PipeWire application acceptance was performed. Gamma on a headless backend correctly reports unsupported; explicit sync, lease, tearing and export capabilities are gated by their backend. SDR color support does not advertise HDR/ICC capabilities. The catalogue lists exact unrun lifecycle/pixel/hardware cases rather than treating global advertisement as conformance. This implementation work does not certify Shale as a daily driver or close the unrelated IPC/config/render-freeze debts. No production session was replaced or restarted.
 
-**Still open:** 19 inventory entries remain unimplemented, and existing partial/source-audited entries need further protocol-specific evidence. DnD, pointer constraints/gestures, IME, virtual input, workspace publication and other catalogue entries remain work, not implicit passes. FIFO/commit-timing and toplevel-drag lack public helpers in the pinned dependency surface; transient seats require ownership beyond the current single-seat architecture. Color/explicit-sync/lease/export work needs explicit backend/renderer/capture lifetime validation and relevant hardware evidence. The all-58 target is not complete.
-
-TD-09's contract mismatch is resolved by retaining the documented/source default of zero (repeat disabled) and fixing the stale 600 ms assertion. Global/local repeat overrides remain open. TD-30/31's Overview and monitor-focus observations also remain open; this batch concentrates on protocol integration.
+The all-58 implementation stage is complete; the remaining protocol work is the documented acceptance and application/hardware validation stage. TD-09's per-binding repeat overrides and TD-30/31's Overview/workspace/monitor-focus observations remain separate product work in the plan below. Application keyboard repeat and configurable XKB/libinput settings are now implemented under WL-07.
 
 ### User observations and required behavior
 
@@ -452,7 +452,7 @@ Acceptance for TD-09: global inheritance, partial/full local overrides, explicit
 
 ### Additional debt from observations and audit
 
-The following items are **open**, not implemented. Audit claims are source-level findings, not hardware reproductions. They supplement TD-01–30 rather than replacing existing priorities.
+The following items preserve the requested scope and acceptance gates. TD-32–36 now have compositor protocol implementations and headless evidence linked from the catalogue; physical/application acceptance and broader configuration requirements remain open. TD-31 and TD-37, together with TD-09/30, retain their independent work and release gates. They supplement TD-01–30 rather than replacing existing priorities.
 
 | ID / responsibility | Required change | Acceptance |
 | --- | --- | --- |

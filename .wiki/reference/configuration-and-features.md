@@ -41,6 +41,14 @@ IPC exposes global, live-monitor, and live-desktop config. Lua additionally
 supports role names and disconnected monitor identities through `config_for()`.
 `xwayland.enabled` is global-only.
 
+## Keyboard and input devices
+
+Global `keyboard.rules`, `keyboard.model`, `keyboard.layout`, `keyboard.variant` and `keyboard.options` configure native keyboards. Empty strings inherit the corresponding XKB environment defaults. `keyboard.repeat_rate` defaults to 25 characters/second (0 disables client repeat), and `keyboard.repeat_delay_ms` defaults to 600 ms. Changes apply to connected devices and future hotplug; invalid XKB/repeat settings reject and preserve the prior value. Virtual keyboards retain their supplied keymaps. These settings control application repeat; compositor bindings retain their separate `bindings.repeat_*` settings.
+
+Libinput settings are applied only where the device supports them: `input.tap_to_click=true`, `input.natural_scroll=false`, `input.left_handed=false`, `input.accel_speed=0` (range -1 to 1), and `input.accel_profile="adaptive"` (`"flat"` is also valid). `input.tablet_output=""` uses the full layout; a connected output name maps tablet coordinates there. An unavailable name falls back to the layout and is resolved again on movement. These implementations have synthetic/headless checks; physical touchpad/tablet acceptance remains open.
+
+`render.allow_tearing=false` is opt-in: when enabled, fullscreen application tearing hints may request an asynchronous DRM commit; unsupported attempts fall back to synchronized presentation. Fractional-scale protocol hints are supported, while output configuration accepts integer scales only. See the [protocol catalogue](wayland-protocols.md) for capability gates and exact validation limits, and [session integration](session-integration.md) for installed login/portal files.
+
 ## Lua configuration
 
 ### Load and reload behavior
