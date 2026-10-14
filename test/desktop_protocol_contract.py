@@ -60,7 +60,7 @@ with tempfile.TemporaryDirectory(prefix='shale-desktop-protocols-') as runtime:
             assert time.monotonic() < deadline
             time.sleep(.02)
         ipc('monitor', '-f', 'HEADLESS-1')
-        client, client_log = start('DESKTOP_PROTOCOL_CLIENT_BIN', 'client', {'SHALE_INITIAL_FULLSCREEN': '1'} if case == 'initial-fullscreen' else None)
+        client, client_log = start('DESKTOP_PROTOCOL_CLIENT_BIN', 'client', {'SHALE_INITIAL_FULLSCREEN': '1'} if case == 'initial-fullscreen' else {'SHALE_TEST_DECORATION': '1'} if case == 'decoration' else None)
         wait_for(client, client_log, 'ready')
         assert case in {'all', 'shell-map', 'clipboard', 'primary', 'foreign',
                         'xdg-shell', 'power', 'idle', 'bell', 'registry',

@@ -536,7 +536,7 @@
       "name": "xdg-decoration",
       "area": "Shell",
       "baseline": "full",
-      "implementation_state": "source-audited",
+      "implementation_state": "implemented; initial and repeated xdg decoration negotiation wire-tested",
       "what": "xdg decoration negotiation",
       "why": "GTK/Qt clients and tiler agree who draws decorations.",
       "implementation": "Always select server decoration; Shale intentionally draws borders/effects without titlebars.",
@@ -550,6 +550,10 @@
         {
           "path": "test/headless_client.c",
           "level": "test source; execution evidence, when available, is recorded separately"
+        },
+        {
+          "path": ".wiki/evidence/wayland/WL-16.txt",
+          "level": "PASS: meson test -C build wayland_decoration; automated headless behavior only, see remaining acceptance"
         }
       ],
       "acceptance": "Real GTK/Qt decoration negotiation and mode changes; no duplicate client/server borders.",

@@ -19,7 +19,7 @@ Structured source: vault-owned wayland-protocols.json, mirrored here for standal
 
 ## Implementation progress
 
-49 entries have new implementation/fix evidence in this batch. 0 entries remain unimplemented. This is not a count of fully conformant protocols.
+50 entries have new implementation/fix evidence in this batch. 0 entries remain unimplemented. This is not a count of fully conformant protocols.
 
 Per-protocol logs live in .wiki/evidence/wayland/. Each implementation slice has its own Conventional Commit. The shared lifecycle and client harness have separate infrastructure commits. No production session was replaced or restarted.
 
@@ -42,7 +42,7 @@ Per-protocol logs live in .wiki/evidence/wayland/. Each implementation slice has
 | WL-13 | presentation-time | Core | implemented via wlroots and SceneFX; presentation automated wire lifecycle passed |
 | WL-14 | fifo-v1 / commit-timing-v1 | Core | implemented; ordered refresh-barrier and presentation-clock timestamp constraints |
 | WL-15 | xdg-shell | Shell | implemented; xdg-shell state, bounds, suspension, fullscreen targets and popup constraint policy; targeted evidence |
-| WL-16 | xdg-decoration | Shell | source-audited |
+| WL-16 | xdg-decoration | Shell | implemented; initial and repeated xdg decoration negotiation wire-tested |
 | WL-17 | KDE server-decoration | Shell | implemented; legacy decoration negotiation enforces the documented server-side border policy |
 | WL-18 | xdg-activation-v1 | Shell | implemented; recent-input token policy with visible desktop activation, replay protection and urgency fallback |
 | WL-19 | wlr-layer-shell v5 | Shell | implemented; exclusive/on-demand layer focus, reserved layout and fullscreen stacking policy |
@@ -447,8 +447,9 @@ Per-protocol logs live in .wiki/evidence/wayland/. Each implementation slice has
 
 - [src/surface.c](../../src/surface.c) — decoration_request_mode
 
-**Evidence:** source-audited.
+**Evidence:** implemented; initial and repeated xdg decoration negotiation wire-tested.
 - test/headless_client.c: test source; execution evidence, when available, is recorded separately
+- .wiki/evidence/wayland/WL-16.txt: PASS: meson test -C build wayland_decoration; automated headless behavior only, see remaining acceptance
 
 **Remaining acceptance:** Real GTK/Qt decoration negotiation and mode changes; no duplicate client/server borders.
 

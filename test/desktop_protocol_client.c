@@ -1739,6 +1739,13 @@ int main(void) {
 	xdg_surface_add_listener(xdg_surface, &xdg_surface_listener, NULL);
 	struct xdg_toplevel *toplevel = xdg_surface_get_toplevel(xdg_surface);
 	xdg_toplevel_add_listener(toplevel, &xdg_toplevel_listener, NULL);
+	struct zxdg_toplevel_decoration_v1 *initial_decoration = NULL;
+	if(getenv("SHALE_TEST_DECORATION")) {
+	 REQUIRE(decoration_manager);
+	 initial_decoration=zxdg_decoration_manager_v1_get_toplevel_decoration(decoration_manager,toplevel);
+	 zxdg_toplevel_decoration_v1_add_listener(initial_decoration,&decoration_listener,NULL);
+	 zxdg_toplevel_decoration_v1_set_mode(initial_decoration,ZXDG_TOPLEVEL_DECORATION_V1_MODE_CLIENT_SIDE);
+	}
 	xdg_toplevel_set_app_id(toplevel, "desktop-protocol-test");
 	if (getenv("SHALE_INITIAL_FULLSCREEN"))
 		xdg_toplevel_set_fullscreen(toplevel, output);
@@ -1923,20 +1930,14 @@ int main(void) {
 			REQUIRE(feedback_done && feedback_presented);
 			wp_presentation_feedback_destroy(feedback);
 		} else if (!strcmp(command, "decoration\n")) {
-			REQUIRE(decoration_manager);
-			struct zxdg_toplevel_decoration_v1 *decoration =
-			    zxdg_decoration_manager_v1_get_toplevel_decoration(
-				decoration_manager, toplevel);
-			zxdg_toplevel_decoration_v1_add_listener(
-			    decoration, &decoration_listener, NULL);
-			zxdg_toplevel_decoration_v1_set_mode(
-			    decoration,
-			    ZXDG_TOPLEVEL_DECORATION_V1_MODE_CLIENT_SIDE);
-			REQUIRE(wl_display_roundtrip(display) >= 0);
-			REQUIRE(wl_display_roundtrip(display) >= 0);
-			REQUIRE(decoration_mode ==
-				ZXDG_TOPLEVEL_DECORATION_V1_MODE_SERVER_SIDE);
-			zxdg_toplevel_decoration_v1_destroy(decoration);
+			REQUIRE(initial_decoration);
+			REQUIRE(decoration_mode==ZXDG_TOPLEVEL_DECORATION_V1_MODE_SERVER_SIDE);
+			zxdg_toplevel_decoration_v1_set_mode(initial_decoration,ZXDG_TOPLEVEL_DECORATION_V1_MODE_CLIENT_SIDE);
+			REQUIRE(wl_display_roundtrip(display)>=0);
+			REQUIRE(wl_display_roundtrip(display)>=0);
+			REQUIRE(decoration_mode==ZXDG_TOPLEVEL_DECORATION_V1_MODE_SERVER_SIDE);
+			zxdg_toplevel_decoration_v1_destroy(initial_decoration);
+			initial_decoration=NULL;
 		} else if (!strcmp(command, "kde-decoration\n")) {
 			REQUIRE(kde_manager);
 			REQUIRE(
