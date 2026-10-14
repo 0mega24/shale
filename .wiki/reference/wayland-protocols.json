@@ -1555,7 +1555,7 @@
       "name": "wlr-foreign-toplevel-mgmt",
       "area": "Desktop",
       "baseline": "partial",
-      "implementation_state": "implemented; taskbar window controls and visible output membership with headless wire evidence",
+      "implementation_state": "implemented; taskbar state controls, parent relationships and visible output membership with headless wire evidence",
       "what": "Foreign toplevel control",
       "why": "Taskbars and window controllers list and activate/close/fullscreen windows.",
       "implementation": "Taskbar requests use shared maximize/minimize/fullscreen state and visible-desktop activation. Fullscreen honors a requested connected output. Publish title/app_id, activation, maximize/minimize/fullscreen and all intersecting visible outputs, refreshing on scene frames so window moves update membership. Close remains a client request, preserving unsaved-change prompts. Lock blocks state changes and exclusive layers retain focus. Rectangle requests are validated advisory hints; Shale does not animate toward taskbar rectangles. The controller global is privileged for security-context clients.",
@@ -1576,7 +1576,7 @@
       "evidence": [
         {
           "path": ".wiki/evidence/wayland/WL-41.txt",
-          "level": "PASS: meson test -C build wayland_foreign-controls; automated headless behavior only, see remaining acceptance"
+          "level": "PASS: meson test -C build wayland_foreign-parent; automated headless behavior only, see remaining acceptance"
         }
       ],
       "acceptance": "Wire controller test verifies maximize state/configure, minimize, activation restoration and requested-output fullscreen/exit. Security-context registry denies the controller. Remaining: multi-window metadata/parent lifecycle, cross-output intersection pixels and taskbar application integration.",

@@ -67,7 +67,7 @@ Per-protocol logs live in .wiki/evidence/wayland/. Each implementation slice has
 | WL-38 | idle-inhibit-v1 | Input | implemented; fullscreen workspace visibility and inhibitor lifetime tested |
 | WL-39 | ext-idle-notify-v1 | Input | implemented; notification timeout and inhibition transitions wire-tested |
 | WL-40 | ext-transient-seat-v1 | Input | implemented; independent trusted transient seats with virtual input, focus, capabilities and lifecycle evidence |
-| WL-41 | wlr-foreign-toplevel-mgmt | Desktop | implemented; taskbar window controls and visible output membership with headless wire evidence |
+| WL-41 | wlr-foreign-toplevel-mgmt | Desktop | implemented; taskbar state controls, parent relationships and visible output membership with headless wire evidence |
 | WL-42 | ext-foreign-toplevel-list | Desktop | implemented; foreign list identification and capture source lookup wire-tested |
 | WL-43 | ext-workspace-v1 | Desktop | implemented; transactional workspace publication and desktop create/activate/assign/remove requests |
 | WL-44 | wlr-data-control | Desktop | implemented via wlroots; legacy data-control clipboard transfer and source destruction wire-tested |
@@ -1193,8 +1193,8 @@ Per-protocol logs live in .wiki/evidence/wayland/. Each implementation slice has
 - [src/window_state.c](../../src/window_state.c) — shared window state helpers
 - [src/main.c](../../src/main.c) — shale_global_is_privileged
 
-**Evidence:** implemented; taskbar window controls and visible output membership with headless wire evidence.
-- .wiki/evidence/wayland/WL-41.txt: PASS: meson test -C build wayland_foreign-controls; automated headless behavior only, see remaining acceptance
+**Evidence:** implemented; taskbar state controls, parent relationships and visible output membership with headless wire evidence.
+- .wiki/evidence/wayland/WL-41.txt: PASS: meson test -C build wayland_foreign-parent; automated headless behavior only, see remaining acceptance
 
 **Remaining acceptance:** Wire controller test verifies maximize state/configure, minimize, activation restoration and requested-output fullscreen/exit. Security-context registry denies the controller. Remaining: multi-window metadata/parent lifecycle, cross-output intersection pixels and taskbar application integration.
 

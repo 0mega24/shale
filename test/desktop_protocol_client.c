@@ -68,6 +68,8 @@ static uint32_t pointer_enter_serial;
 static struct zwlr_foreign_toplevel_manager_v1 *foreign_manager;
 static struct zwlr_foreign_toplevel_handle_v1 *foreign_handle;
 static uint32_t foreign_states;
+static unsigned foreign_parent_events;
+static bool foreign_has_parent;
 static void foreign_string(void *d, struct zwlr_foreign_toplevel_handle_v1 *h,
 			   const char *s) {
 	(void)d;
@@ -97,6 +99,8 @@ static void foreign_parent(void *d, struct zwlr_foreign_toplevel_handle_v1 *h,
 	(void)d;
 	(void)h;
 	(void)p;
+	foreign_parent_events++;
+	foreign_has_parent = p != NULL;
 }
 static const struct zwlr_foreign_toplevel_handle_v1_listener foreign_listener =
     {.title = foreign_string,
@@ -2084,6 +2088,41 @@ int main(void) {
 			REQUIRE(kde_mode ==
 				ORG_KDE_KWIN_SERVER_DECORATION_MODE_SERVER);
 			org_kde_kwin_server_decoration_release(decoration);
+		} else if (!strcmp(command, "foreign-parent\n")) {
+			REQUIRE(foreign_manager);
+			struct wl_surface *child_surface =
+			    wl_compositor_create_surface(compositor);
+			struct xdg_surface *child_xdg =
+			    xdg_wm_base_get_xdg_surface(wm_base, child_surface);
+			xdg_surface_add_listener(child_xdg,
+						 &xdg_surface_listener, NULL);
+			struct xdg_toplevel *child_top =
+			    xdg_surface_get_toplevel(child_xdg);
+			xdg_toplevel_add_listener(child_top,
+						  &xdg_toplevel_listener, NULL);
+			xdg_toplevel_set_parent(child_top, toplevel);
+			configured = false;
+			wl_surface_commit(child_surface);
+			while (!configured)
+				REQUIRE(wl_display_dispatch(display) >= 0);
+			struct wl_buffer *child_buffer = make_buffer(100, 100);
+			wl_surface_attach(child_surface, child_buffer, 0, 0);
+			wl_surface_commit(child_surface);
+			for (int i = 0; i < 100 && !foreign_has_parent; i++) {
+				REQUIRE(wl_display_roundtrip(display) >= 0);
+				usleep(1000);
+			}
+			REQUIRE(foreign_has_parent);
+			unsigned parent_events = foreign_parent_events;
+			xdg_toplevel_set_parent(child_top, NULL);
+			REQUIRE(wl_display_roundtrip(display) >= 0);
+			REQUIRE(wl_display_roundtrip(display) >= 0);
+			REQUIRE(!foreign_has_parent &&
+				foreign_parent_events > parent_events);
+			xdg_toplevel_destroy(child_top);
+			xdg_surface_destroy(child_xdg);
+			wl_surface_destroy(child_surface);
+			wl_buffer_destroy(child_buffer);
 		} else if (!strcmp(command, "foreign-controls\n")) {
 			REQUIRE(foreign_manager && foreign_handle);
 			zwlr_foreign_toplevel_handle_v1_set_maximized(

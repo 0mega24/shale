@@ -262,6 +262,12 @@ static void xwayland_surface_set_class(struct wl_listener *listener,
 	shale_foreign_toplevel_update(toplevel);
 }
 
+static void xwayland_surface_set_parent(struct wl_listener *listener,
+					void *data) {
+	(void)data;
+	struct shale_toplevel *top = wl_container_of(listener, top, set_parent);
+	shale_foreign_toplevel_update(top);
+}
 static void xwayland_surface_destroy(struct wl_listener *listener, void *data) {
 	struct shale_toplevel *toplevel =
 	    wl_container_of(listener, toplevel, destroy);
@@ -312,6 +318,7 @@ static void xwayland_surface_destroy(struct wl_listener *listener, void *data) {
 	wl_list_remove(&toplevel->request_activate.link);
 	wl_list_remove(&toplevel->set_title.link);
 	wl_list_remove(&toplevel->set_class.link);
+	wl_list_remove(&toplevel->set_parent.link);
 	free(toplevel);
 }
 
@@ -411,6 +418,8 @@ static void new_xwayland_surface(struct wl_listener *listener, void *data) {
 		      &toplevel->request_activate);
 	toplevel->set_title.notify = xwayland_surface_set_title;
 	wl_signal_add(&surface->events.set_title, &toplevel->set_title);
+	toplevel->set_parent.notify = xwayland_surface_set_parent;
+	wl_signal_add(&surface->events.set_parent, &toplevel->set_parent);
 	toplevel->set_class.notify = xwayland_surface_set_class;
 	wl_signal_add(&surface->events.set_class, &toplevel->set_class);
 }

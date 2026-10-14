@@ -1219,6 +1219,18 @@ void shale_foreign_toplevel_update(struct shale_toplevel *toplevel) {
 		    toplevel->foreign_handle, toplevel->maximized);
 		wlr_foreign_toplevel_handle_v1_set_minimized(
 		    toplevel->foreign_handle, toplevel->minimized);
+		struct shale_toplevel *parent = NULL;
+		if (toplevel->xdg_toplevel && toplevel->xdg_toplevel->parent) {
+			struct wlr_scene_tree *tree =
+			    toplevel->xdg_toplevel->parent->base->data;
+			if (tree)
+				parent = tree->node.data;
+		} else if (toplevel->xwayland_surface &&
+			   toplevel->xwayland_surface->parent)
+			parent = toplevel->xwayland_surface->parent->data;
+		wlr_foreign_toplevel_handle_v1_set_parent(
+		    toplevel->foreign_handle,
+		    parent ? parent->foreign_handle : NULL);
 		foreign_toplevel_update_output(toplevel);
 	}
 	if (toplevel->ext_foreign_handle != NULL) {
@@ -2221,6 +2233,12 @@ static void xdg_toplevel_set_app_id(struct wl_listener *listener, void *data) {
 	shale_foreign_toplevel_update(toplevel);
 }
 
+static void xdg_toplevel_set_parent(struct wl_listener *listener, void *data) {
+	(void)data;
+	struct shale_toplevel *top = wl_container_of(listener, top, set_parent);
+	shale_foreign_toplevel_update(top);
+}
+
 static void xdg_toplevel_destroy(struct wl_listener *listener, void *data) {
 	(void)data;
 	struct shale_toplevel *toplevel =
@@ -2248,6 +2266,7 @@ static void xdg_toplevel_destroy(struct wl_listener *listener, void *data) {
 	wl_list_remove(&toplevel->destroy.link);
 	wl_list_remove(&toplevel->set_title.link);
 	wl_list_remove(&toplevel->set_app_id.link);
+	wl_list_remove(&toplevel->set_parent.link);
 	wl_list_remove(&toplevel->request_move.link);
 	wl_list_remove(&toplevel->request_resize.link);
 	wl_list_remove(&toplevel->request_maximize.link);
@@ -2410,6 +2429,8 @@ static void server_new_xdg_toplevel(struct wl_listener *listener, void *data) {
 	wl_signal_add(&xdg_toplevel->events.destroy, &toplevel->destroy);
 	toplevel->set_title.notify = xdg_toplevel_set_title;
 	wl_signal_add(&xdg_toplevel->events.set_title, &toplevel->set_title);
+	toplevel->set_parent.notify = xdg_toplevel_set_parent;
+	wl_signal_add(&xdg_toplevel->events.set_parent, &toplevel->set_parent);
 	toplevel->set_app_id.notify = xdg_toplevel_set_app_id;
 	wl_signal_add(&xdg_toplevel->events.set_app_id, &toplevel->set_app_id);
 
