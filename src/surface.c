@@ -439,7 +439,7 @@ static void close_snapshot_capture_buffer(struct wlr_scene_buffer *buffer,
 	int relative_y = sy - ctx->origin_y;
 	wlr_scene_node_set_position(&copy->node, relative_x, relative_y);
 	wlr_scene_buffer_set_transform(copy, buffer->transform);
-	wlr_scene_buffer_set_buffer(copy, buffer->buffer);
+	shale_scene_buffer_copy_buffer(copy, buffer);
 	wlr_scene_buffer_set_corner_radii(copy, buffer->corners);
 
 	struct shale_close_snapshot_buffer *rec =

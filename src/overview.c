@@ -276,7 +276,7 @@ static void copy_scene_buffer(struct shale_overview_card *card,
 	wlr_scene_buffer_set_primaries(copy, source->primaries);
 	wlr_scene_buffer_set_source_box(copy, &source->src_box);
 	wlr_scene_buffer_set_transform(copy, source->transform);
-	wlr_scene_buffer_set_buffer(copy, source->buffer);
+	shale_scene_buffer_copy_buffer(copy, source);
 	wlr_scene_buffer_set_corner_radii(copy, source->corners);
 	record->scene_buffer = copy;
 	record->x = x;

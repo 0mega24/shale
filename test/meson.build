@@ -1,3 +1,6 @@
+syncobj_unit = executable('test_syncobj', files('test_syncobj.c') + [xdg_shell_protocol_h], dependencies: shale_lib_dep)
+test('syncobj', syncobj_unit, suite: 'unit')
+
 drm_lease_unit = executable('test_drm_lease', files('test_drm_lease.c') + [xdg_shell_protocol_h], dependencies: shale_lib_dep)
 test('drm_lease', drm_lease_unit, suite: 'unit')
 

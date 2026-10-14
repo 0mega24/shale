@@ -561,6 +561,7 @@ static void output_frame(struct wl_listener *listener, void *data) {
 		output->lock_frame_pending = true;
 		output->lock_commit_seq = output->wlr_output->commit_seq + 1;
 	}
+	shale_syncobj_track_scene(output->server);
 	bool committed = commit_scene(output);
 	if (!committed && lock_attempt) {
 		output->lock_frame_pending = false;
@@ -663,6 +664,12 @@ static void server_new_output(struct wl_listener *listener, void *data) {
 	struct wlr_output *wlr_output = data;
 	if (shale_drm_lease_offer(server, wlr_output))
 		return;
+	if (!shale_syncobj_output_allowed(server, wlr_output)) {
+		shale_log_error("output %s lacks timelines required by active "
+				"explicit synchronization",
+				wlr_output->name);
+		return;
+	}
 
 	wlr_output_init_render(wlr_output, server->allocator, server->renderer);
 

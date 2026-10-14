@@ -98,26 +98,35 @@
       "name": "linux-drm-syncobj-v1",
       "area": "Core",
       "baseline": "missing",
-      "implementation_state": "missing",
+      "implementation_state": "implemented; DRM timeline gated synchronization, snapshot acquire and GPU release ownership; hardware acceptance pending",
       "what": "DRM syncobj explicit synchronization",
       "why": "GPU producers and consumers need acquire/release ordering, especially on explicit-sync driver paths.",
-      "implementation": "Not implemented. Gate advertisement on backend/renderer timeline support; audit preview/capture buffer ownership before enabling.",
+      "implementation": "Advertise syncobj-v1 only when both renderer/backend support timelines and have DRM FDs. wlroots synchronizes surface commits and SceneFX consumes acquire/release fences. Overview and close snapshot copies preserve acquire timelines/points. Committed buffer state retains its release merger until all scene/snapshot buffer ownership ends; per-sample GPU waiters retain buffers until every output consumer signals completion, covering copies and secondary outputs. Failed waiter allocation retains rather than prematurely releases a buffer. While explicit synchronization is active, reject newly attached outputs lacking DRM timelines instead of rendering explicit buffers unsafely.",
       "code_surface": [
         {
-          "path": "src/protocols.c",
-          "symbol": "planned syncobj initialization"
+          "path": "src/syncobj.c",
+          "symbol": "shale_syncobj_init, surface_committed, sampled, shale_scene_buffer_copy_buffer"
+        },
+        {
+          "path": "src/output.c",
+          "symbol": "server_new_output capability admission, output_frame sample tracking"
         },
         {
           "path": "src/overview.c",
-          "symbol": "planned fence-aware retained buffers"
+          "symbol": "copy_scene_buffer acquire dependency copying"
         },
         {
           "path": "src/surface.c",
-          "symbol": "planned capture fence handling"
+          "symbol": "close_snapshot_capture_buffer acquire dependency copying"
         }
       ],
-      "evidence": [],
-      "acceptance": "Timeline wait/release, failed acquire, client teardown and NVIDIA Wayland/Xwayland workloads.",
+      "evidence": [
+        {
+          "path": ".wiki/evidence/wayland/WL-04.txt",
+          "level": "PASS: meson test -C build syncobj; automated headless behavior only, see remaining acceptance"
+        }
+      ],
+      "acceptance": "Real render-node DRM timeline test (not KMS rendering) verifies capability gating, copied acquire timeline/point, a snapshot buffer retained after both scene nodes are destroyed, and release only after the real DRM timeline point is signalled. Remaining: full Wayland DMA-BUF acquire/release wire cycle, NVIDIA/Vulkan applications, DRM scanout and multi-GPU/output stress. Headless-only sessions do not advertise the global because their SceneFX outputs lack timelines.",
       "original_audit": "Explicit sync. Needed for a good NVIDIA experience; SceneFX already supports it.",
       "specifications": [
         "subprojects/wayland-protocols/staging/linux-drm-syncobj/linux-drm-syncobj-v1.xml \u2014 https://gitlab.freedesktop.org/wayland/wayland-protocols/-/blob/main/staging/linux-drm-syncobj/linux-drm-syncobj-v1.xml"

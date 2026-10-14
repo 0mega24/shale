@@ -565,6 +565,7 @@ struct shale_server {
 	struct shale_constraints *constraints;
 	struct shale_text_inputs *text_inputs;
 	struct shale_workspaces *workspaces;
+	struct shale_syncobj *syncobj;
 	struct shale_input_method *input_method;
 	struct wlr_tearing_control_manager_v1 *tearing_manager;
 	struct wlr_drm_lease_v1_manager *drm_lease_manager;
@@ -1614,5 +1615,13 @@ bool shale_input_method_modifiers(struct shale_server *server,
 bool shale_workspaces_init(struct shale_server *server);
 void shale_workspaces_finish(struct shale_server *server);
 void shale_workspaces_schedule(struct shale_server *server);
+
+bool shale_syncobj_output_allowed(struct shale_server *server,
+				  struct wlr_output *output);
+bool shale_syncobj_init(struct shale_server *server);
+void shale_syncobj_finish(struct shale_server *server);
+void shale_syncobj_track_scene(struct shale_server *server);
+void shale_scene_buffer_copy_buffer(struct wlr_scene_buffer *copy,
+				    struct wlr_scene_buffer *source);
 
 #endif /* SHALE_H */

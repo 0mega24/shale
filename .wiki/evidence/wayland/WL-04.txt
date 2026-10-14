@@ -1,0 +1,18 @@
+Protocol WL-04 automated headless evidence; physical outputs were not exercised.
+
+Log of Meson test suite run on 2026-10-14T16:11:31.576721
+
+
+==================================== 1/1 =====================================
+test:         unit - shale:syncobj
+start time:   20:11:31
+duration:     0.01s
+result:       exit status 0
+command:      MESON_TEST_ITERATION=1 MALLOC_PERTURB_=122 UBSAN_OPTIONS=halt_on_error=1:abort_on_error=1:print_summary=1:print_stacktrace=1 LD_LIBRARY_PATH=/home/slidy/rand/shale-research/shale/build/subprojects/scenefx:/home/slidy/rand/shale-research/shale/build/subprojects/wayland/src:/home/slidy/rand/shale-research/shale/build/subprojects/wlroots:/home/slidy/rand/shale-research/shale/build/subprojects/libdisplay-info:/home/slidy/rand/shale-research/shale/build/subprojects/libliftoff:/home/slidy/rand/shale-research/shale/build/subprojects/seatd ASAN_OPTIONS=halt_on_error=1:abort_on_error=1:print_summary=1 MSAN_OPTIONS=halt_on_error=1:abort_on_error=1:print_summary=1:print_stacktrace=1 /home/slidy/rand/shale-research/shale/build/test/test_syncobj
+----------------------------------- stdout -----------------------------------
+syncobj: capability gate, copied acquire point, real DRM timeline delayed snapshot release PASS; no KMS/NVIDIA rendering exercised
+==============================================================================
+
+
+Ok:                1   
+Fail:              0   

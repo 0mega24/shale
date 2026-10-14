@@ -19,7 +19,7 @@ Structured source: vault-owned wayland-protocols.json, mirrored here for standal
 
 ## Implementation progress
 
-29 entries have new implementation/fix evidence in this batch. 4 entries remain unimplemented. This is not a count of fully conformant protocols.
+30 entries have new implementation/fix evidence in this batch. 3 entries remain unimplemented. This is not a count of fully conformant protocols.
 
 Per-protocol logs live in .wiki/evidence/wayland/. Each implementation slice has its own Conventional Commit. The shared lifecycle and client harness have separate infrastructure commits. No production session was replaced or restarted.
 
@@ -30,7 +30,7 @@ Per-protocol logs live in .wiki/evidence/wayland/. Each implementation slice has
 | WL-01 | wl_compositor / wl_subcompositor | Core | source-audited |
 | WL-02 | wl_shm | Core | source-audited |
 | WL-03 | linux-dmabuf-v1 | Core | wired; duplicate global fixed and registry tested, GPU acceptance open |
-| WL-04 | linux-drm-syncobj-v1 | Core | missing |
+| WL-04 | linux-drm-syncobj-v1 | Core | implemented; DRM timeline gated synchronization, snapshot acquire and GPU release ownership; hardware acceptance pending |
 | WL-05 | wl_drm | Core | implemented; renderer-gated legacy DRM PRIME compatibility; flink explicitly rejected |
 | WL-06 | wl_data_device_manager | Core | source-audited |
 | WL-07 | wl_seat | Core | source-audited |
@@ -157,18 +157,19 @@ Per-protocol logs live in .wiki/evidence/wayland/. Each implementation slice has
 
 **Why:** GPU producers and consumers need acquire/release ordering, especially on explicit-sync driver paths.
 
-**Implementation and policy:** Not implemented. Gate advertisement on backend/renderer timeline support; audit preview/capture buffer ownership before enabling.
+**Implementation and policy:** Advertise syncobj-v1 only when both renderer/backend support timelines and have DRM FDs. wlroots synchronizes surface commits and SceneFX consumes acquire/release fences. Overview and close snapshot copies preserve acquire timelines/points. Committed buffer state retains its release merger until all scene/snapshot buffer ownership ends; per-sample GPU waiters retain buffers until every output consumer signals completion, covering copies and secondary outputs. Failed waiter allocation retains rather than prematurely releases a buffer. While explicit synchronization is active, reject newly attached outputs lacking DRM timelines instead of rendering explicit buffers unsafely.
 
 **Code surface:**
 
-- [src/protocols.c](../../src/protocols.c) — planned syncobj initialization
-- [src/overview.c](../../src/overview.c) — planned fence-aware retained buffers
-- [src/surface.c](../../src/surface.c) — planned capture fence handling
+- [src/syncobj.c](../../src/syncobj.c) — shale_syncobj_init, surface_committed, sampled, shale_scene_buffer_copy_buffer
+- [src/output.c](../../src/output.c) — server_new_output capability admission, output_frame sample tracking
+- [src/overview.c](../../src/overview.c) — copy_scene_buffer acquire dependency copying
+- [src/surface.c](../../src/surface.c) — close_snapshot_capture_buffer acquire dependency copying
 
-**Evidence:** missing.
-- No dedicated execution evidence recorded.
+**Evidence:** implemented; DRM timeline gated synchronization, snapshot acquire and GPU release ownership; hardware acceptance pending.
+- .wiki/evidence/wayland/WL-04.txt: PASS: meson test -C build syncobj; automated headless behavior only, see remaining acceptance
 
-**Remaining acceptance:** Timeline wait/release, failed acquire, client teardown and NVIDIA Wayland/Xwayland workloads.
+**Remaining acceptance:** Real render-node DRM timeline test (not KMS rendering) verifies capability gating, copied acquire timeline/point, a snapshot buffer retained after both scene nodes are destroyed, and release only after the real DRM timeline point is signalled. Remaining: full Wayland DMA-BUF acquire/release wire cycle, NVIDIA/Vulkan applications, DRM scanout and multi-GPU/output stress. Headless-only sessions do not advertise the global because their SceneFX outputs lack timelines.
 
 **Original audit observation:** Explicit sync. Needed for a good NVIDIA experience; SceneFX already supports it.
 
