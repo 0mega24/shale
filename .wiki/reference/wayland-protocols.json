@@ -844,7 +844,7 @@
       "name": "relative-pointer-v1",
       "area": "Input",
       "baseline": "missing",
-      "implementation_state": "implemented; verification pending",
+      "implementation_state": "implemented; relative motion wire payload and routing tested",
       "what": "Relative pointer motion",
       "why": "Games and 3D applications need accelerated and raw motion beyond output edges.",
       "implementation": "Send cursor relative events in microseconds to seat-focused relative-pointer objects; suppress during lock, Overview and compositor grabs.",
@@ -862,9 +862,17 @@
         {
           "path": "test/desktop_protocol_client.c",
           "level": "test-source; execution pending for this catalogue"
+        },
+        {
+          "path": ".wiki/evidence/wayland/WL-31-input.txt",
+          "level": "PASS: relative_pointer client/server wire test: payload, timestamp, focus, lock, Overview and grab suppression"
+        },
+        {
+          "path": ".wiki/evidence/wayland/WL-31.txt",
+          "level": "PASS: meson test -C build wayland_registry; automated headless behavior only, see remaining acceptance"
         }
       ],
-      "acceptance": "Global existence tested; raw/accelerated payload and timestamp, focus routing and modal/lock suppression need input injection.",
+      "acceptance": "Wire payload/time and focus/modal suppression are tested. Physical mouse/game integration and long-session device churn remain.",
       "original_audit": "Raw mouse motion for games and 3D apps.",
       "specifications": [
         "subprojects/wayland-protocols/unstable/relative-pointer/relative-pointer-unstable-v1.xml \u2014 https://gitlab.freedesktop.org/wayland/wayland-protocols/-/blob/main/unstable/relative-pointer/relative-pointer-unstable-v1.xml"

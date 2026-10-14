@@ -51,7 +51,7 @@ Structured source: vault-owned wayland-protocols.json, mirrored here for standal
 | WL-28 | tablet-v2 | Input | source-audited |
 | WL-29 | pointer-gestures-v1 | Input | missing |
 | WL-30 | pointer-constraints-v1 | Input | missing |
-| WL-31 | relative-pointer-v1 | Input | implemented; verification pending |
+| WL-31 | relative-pointer-v1 | Input | implemented; relative motion wire payload and routing tested |
 | WL-32 | primary-selection-v1 | Input | implemented; byte-exact primary transfer tested |
 | WL-33 | text-input-v3 | Input | missing |
 | WL-34 | input-method-v2 | Input | missing |
@@ -754,10 +754,12 @@ Structured source: vault-owned wayland-protocols.json, mirrored here for standal
 - [src/protocols.c](../../src/protocols.c) — shale_protocols_relative_motion
 - [src/seat.c](../../src/seat.c) — server_cursor_motion
 
-**Evidence:** implemented; verification pending.
+**Evidence:** implemented; relative motion wire payload and routing tested.
 - test/desktop_protocol_client.c: test-source; execution pending for this catalogue
+- .wiki/evidence/wayland/WL-31-input.txt: PASS: relative_pointer client/server wire test: payload, timestamp, focus, lock, Overview and grab suppression
+- .wiki/evidence/wayland/WL-31.txt: PASS: meson test -C build wayland_registry; automated headless behavior only, see remaining acceptance
 
-**Remaining acceptance:** Global existence tested; raw/accelerated payload and timestamp, focus routing and modal/lock suppression need input injection.
+**Remaining acceptance:** Wire payload/time and focus/modal suppression are tested. Physical mouse/game integration and long-session device churn remain.
 
 **Original audit observation:** Raw mouse motion for games and 3D apps.
 

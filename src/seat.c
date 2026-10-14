@@ -786,6 +786,8 @@ static void server_cursor_motion(struct wl_listener *listener, void *data) {
 	struct shale_server *server =
 	    wl_container_of(listener, server, cursor_motion);
 	struct wlr_pointer_motion_event *event = data;
+	shale_protocols_relative_motion(server, event->time_msec,
+	    event->delta_x, event->delta_y, event->unaccel_dx, event->unaccel_dy);
 	wlr_cursor_move(server->cursor, &event->pointer->base, event->delta_x,
 			event->delta_y);
 	process_cursor_motion(server, event->time_msec);

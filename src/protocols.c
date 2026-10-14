@@ -10,6 +10,7 @@
 #include <wlr/types/wlr_output_power_management_v1.h>
 #include <wlr/types/wlr_xdg_foreign_v2.h>
 #include <wlr/types/wlr_xdg_system_bell_v1.h>
+#include <wlr/types/wlr_relative_pointer_v1.h>
 #include "shale.h"
 
 struct idle_inhibitor {
@@ -26,6 +27,7 @@ struct shale_protocols {
 	struct wl_listener power_mode;
 	struct wlr_xdg_system_bell_v1 *bell;
 	struct wl_listener ring;
+	struct wlr_relative_pointer_manager_v1 *relative_manager;
 	struct wl_list inhibitors;
 	bool idle_inhibited;
 	struct wl_listener new_inhibitor;
@@ -156,6 +158,17 @@ static void ring(struct wl_listener *listener, void *data) {
 	}
 }
 
+void shale_protocols_relative_motion(struct shale_server *server,
+	uint32_t time_msec, double dx, double dy, double raw_dx, double raw_dy) {
+	if (server->protocols == NULL || server->session_locked ||
+	    server->cursor_mode != SHALE_CURSOR_PASSTHROUGH ||
+	    server->overview.phase != SHALE_OVERVIEW_HIDDEN)
+		return;
+	wlr_relative_pointer_manager_v1_send_relative_motion(
+	    server->protocols->relative_manager, server->seat,
+	    (uint64_t)time_msec * 1000, dx, dy, raw_dx, raw_dy);
+}
+
 static void primary_selection(struct wl_listener *listener, void *data) {
 	struct shale_protocols *p = wl_container_of(listener, p, primary_selection);
 	struct wlr_seat_request_set_primary_selection_event *event = data;
@@ -171,10 +184,13 @@ bool shale_protocols_init(struct shale_server *server) {
 	struct wlr_xdg_foreign_registry *foreign =
 	    wlr_xdg_foreign_registry_create(server->wl_display);
 	wl_list_init(&server->protocols->inhibitors);
+	server->protocols->relative_manager =
+	    wlr_relative_pointer_manager_v1_create(server->wl_display);
 	server->protocols->bell = wlr_xdg_system_bell_v1_create(server->wl_display, 1);
 	server->protocols->power_manager = wlr_output_power_manager_v1_create(server->wl_display);
 	server->protocols->idle_manager = wlr_idle_inhibit_v1_create(server->wl_display);
-	if (server->protocols->bell == NULL || foreign == NULL ||
+	if (server->protocols->relative_manager == NULL ||
+	    server->protocols->bell == NULL || foreign == NULL ||
 	    wlr_xdg_foreign_v2_create(server->wl_display, foreign) == NULL ||
 	    server->protocols->idle_manager == NULL ||
 	    server->protocols->power_manager == NULL ||

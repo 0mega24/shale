@@ -97,13 +97,31 @@ if wayland_client.found()
     files('headless_client.c') + [xdg_shell_client_h, xdg_shell_client_c],
     dependencies: [wayland_client],
   )
+  relative_client_h = custom_target(
+    'relative-pointer-unstable-v1-client-protocol.h',
+    input: wl_protocol_dir / 'unstable/relative-pointer/relative-pointer-unstable-v1.xml',
+    output: 'relative-pointer-unstable-v1-client-protocol.h',
+    command: [wayland_scanner, 'client-header', '@INPUT@', '@OUTPUT@'],
+  )
+  relative_client_c = custom_target(
+    'relative-pointer-unstable-v1-protocol-client.c',
+    input: wl_protocol_dir / 'unstable/relative-pointer/relative-pointer-unstable-v1.xml',
+    output: 'relative-pointer-unstable-v1-protocol-client.c',
+    command: [wayland_scanner, 'private-code', '@INPUT@', '@OUTPUT@'],
+  )
+  relative_pointer_unit = executable('test_relative_pointer',
+    files('test_relative_pointer.c') + [relative_client_h, relative_client_c, xdg_shell_protocol_h],
+    dependencies: [shale_lib_dep, wayland_client],
+  )
+  test('relative_pointer', relative_pointer_unit, suite: 'unit', timeout: 15)
+
   desktop_protocol_client_exe = executable(
     'desktop_protocol_client',
     files('desktop_protocol_client.c') + desktop_protocol_generated +
       [xdg_shell_client_h, xdg_shell_client_c],
     dependencies: [wayland_client],
   )
-  desktop_protocol_cases = ['shell-map', 'xdg-shell', 'clipboard', 'primary', 'idle', 'power', 'foreign', 'bell']
+  desktop_protocol_cases = ['shell-map', 'xdg-shell', 'clipboard', 'primary', 'idle', 'power', 'foreign', 'bell', 'registry']
   foreach protocol_case : desktop_protocol_cases
     test('wayland_' + protocol_case, find_program('desktop_protocol_contract.py'),
       args: [protocol_case],
