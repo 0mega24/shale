@@ -668,7 +668,7 @@ Per-protocol logs live in .wiki/evidence/wayland/. Each implementation slice has
 
 **Why:** Toolkits identify dialogs that should block interaction with their parent.
 
-**Implementation and policy:** Create the dialog manager, track modal changes and dialog destruction, and integrate dialogs into transient floating placement. Focusing a parent resolves a mapped modal xdg child; client ownership and parent-cycle validation remain in wlroots. Modal focus policy obeys the lock and exclusive-layer boundary.
+**Implementation and policy:** Create the dialog manager, track modal changes and dialog destruction, and integrate modal dialogs into transient floating placement. Creating a nonmodal dialog object, unsetting its modal flag or destroying that object does not move an ordinary window out of the BSP tree. Focusing a parent resolves a mapped modal xdg child; client ownership and parent-cycle validation remain in wlroots. Modal focus policy obeys the lock and exclusive-layer boundary.
 
 **Code surface:**
 
@@ -677,9 +677,10 @@ Per-protocol logs live in .wiki/evidence/wayland/. Each implementation slice has
 - [src/seat.c](../../src/seat.c) — shale_focus_toplevel modal-child resolution
 
 **Evidence:** implemented; modal hint, floating policy and teardown wire-tested.
-- .wiki/evidence/wayland/WL-22.txt: PASS: meson test -C build wayland_dialog; automated headless behavior only, see remaining acceptance
+- .wiki/evidence/wayland/WL-22.txt: PASS: dialog-default, dialog, shell-map and window-state (4/4); nonmodal object before/after map stays tiled, modal hint still floats
+- .wiki/evidence/wayland/dialog-default-apps.txt: PASS: actual Nautilus, Ghostty and Alacritty all BSP tiled together in an isolated headless session with empty configuration
 
-**Remaining acceptance:** Set/unset modal before/after map, parent focus blocking, destruction and lock transitions.
+**Remaining acceptance:** Regression reproduced on the pre-fix code: merely constructing xdg-dialog before map yielded an empty BSP root. The new test covers construction before/after map, unset/destruction without a modal hint, and genuine modal floating. Real Nautilus/Ghostty/Alacritty windows are also verified as tiled in an isolated session. Remaining: parent focus blocking and dialog destruction/lock stress with real application workflows.
 
 **Original audit observation:** Modal-dialog hints. Dialogs are currently detected by parent or fixed size at map.
 

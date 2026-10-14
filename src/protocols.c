@@ -295,7 +295,7 @@ static void dialog_modal(struct wl_listener *listener, void *data) {
 	struct shale_toplevel *toplevel = tree ? tree->node.data : NULL;
 	if (toplevel == NULL || toplevel->node == NULL)
 		return;
-	if (toplevel->node->state == NODE_TILED)
+	if (policy->dialog->modal && toplevel->node->state == NODE_TILED)
 		shale_tree_float_toplevel(policy->server, toplevel);
 	if (policy->dialog->modal &&
 	    toplevel->xdg_toplevel->base->surface->mapped)

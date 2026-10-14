@@ -1829,6 +1829,11 @@ int main(void) {
 		    initial_decoration,
 		    ZXDG_TOPLEVEL_DECORATION_V1_MODE_CLIENT_SIDE);
 	}
+	if (getenv("SHALE_NONMODAL_DIALOG")) {
+		REQUIRE(dialog_manager);
+		test_dialog =
+		    xdg_wm_dialog_v1_get_xdg_dialog(dialog_manager, toplevel);
+	}
 	xdg_toplevel_set_app_id(toplevel, "desktop-protocol-test");
 	if (getenv("SHALE_INITIAL_FULLSCREEN"))
 		xdg_toplevel_set_fullscreen(toplevel, output);
@@ -2463,6 +2468,10 @@ int main(void) {
 			REQUIRE(kept_keyboard);
 			zwp_virtual_keyboard_v1_destroy(kept_keyboard);
 			kept_keyboard = NULL;
+		} else if (!strcmp(command, "bare-dialog\n")) {
+			REQUIRE(dialog_manager && test_dialog == NULL);
+			test_dialog = xdg_wm_dialog_v1_get_xdg_dialog(
+			    dialog_manager, toplevel);
 		} else if (!strcmp(command, "dialog\n")) {
 			REQUIRE(dialog_manager && test_dialog == NULL);
 			test_dialog = xdg_wm_dialog_v1_get_xdg_dialog(

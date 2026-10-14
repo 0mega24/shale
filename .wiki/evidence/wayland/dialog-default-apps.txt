@@ -1,0 +1,32 @@
+BSP default regression — actual application probe, 2026-10-14
+
+Isolated dbus-run-session, one headless output, Intel GLES2, temporary XDG config/state/data/cache directories. No production compositor was restarted.
+Applications: Alacritty --config-file /dev/null -e /usr/bin/sleep 60; Ghostty --config-default-files=false -e /usr/bin/sleep 60; Nautilus --new-window <temporary-directory>.
+Assertion: query -T enumerates all three client nodes and every node has state=tiled.
+
+[
+  {
+    "app_id": "Alacritty",
+    "state": "tiled",
+    "title": "Alacritty"
+  },
+  {
+    "app_id": "com.mitchellh.ghostty",
+    "state": "tiled",
+    "title": "/usr/bin/sleep"
+  },
+  {
+    "app_id": "org.gnome.Nautilus",
+    "state": "tiled",
+    "title": "shale-default-apps-26gka9za"
+  }
+]
+PASS: real Alacritty, Ghostty and Nautilus windows are all BSP tiled in the same isolated session
+
+Replay the deterministic protocol regression with:
+meson test -C build wayland_dialog-default --print-errorlogs
+
+Pre-fix regression excerpt:
+1/1 contract - shale:wayland_dialog-default FAIL            0.21s   exit status 1
+TypeError: 'NoneType' object is not subscriptable
+1/1 contract - shale:wayland_dialog-default FAIL            0.21s   exit status 1

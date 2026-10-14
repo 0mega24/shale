@@ -1762,12 +1762,15 @@ static struct shale_desktop *rule_desktop(struct shale_server *server,
 }
 
 static bool toplevel_is_transient(struct shale_toplevel *toplevel) {
-	if (toplevel->xdg_toplevel != NULL &&
-	    wlr_xdg_dialog_v1_try_from_wlr_xdg_toplevel(
-		toplevel->xdg_toplevel) != NULL)
-		return true;
 	if (toplevel->xdg_toplevel != NULL) {
-		return toplevel->xdg_toplevel->parent != NULL;
+		struct wlr_xdg_dialog_v1 *dialog =
+		    wlr_xdg_dialog_v1_try_from_wlr_xdg_toplevel(
+			toplevel->xdg_toplevel);
+		/* Toolkits can construct this optional object for ordinary
+		 * windows. Its existence is not a request to leave the BSP
+		 * tree. */
+		return toplevel->xdg_toplevel->parent != NULL ||
+		       (dialog != NULL && dialog->modal);
 	}
 	if (toplevel->xwayland_surface != NULL) {
 		struct wlr_xwayland_surface *xsurface =

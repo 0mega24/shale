@@ -60,11 +60,11 @@ with tempfile.TemporaryDirectory(prefix='shale-desktop-protocols-') as runtime:
             assert time.monotonic() < deadline
             time.sleep(.02)
         ipc('monitor', '-f', 'HEADLESS-1')
-        client, client_log = start('DESKTOP_PROTOCOL_CLIENT_BIN', 'client', {'SHALE_INITIAL_FULLSCREEN': '1'} if case == 'initial-fullscreen' else {'SHALE_TEST_DECORATION': '1'} if case == 'decoration' else None)
+        client, client_log = start('DESKTOP_PROTOCOL_CLIENT_BIN', 'client', {'SHALE_INITIAL_FULLSCREEN': '1'} if case == 'initial-fullscreen' else {'SHALE_TEST_DECORATION': '1'} if case == 'decoration' else {'SHALE_NONMODAL_DIALOG': '1'} if case == 'dialog-default' else None)
         wait_for(client, client_log, 'ready')
         assert case in {'all', 'shell-map', 'clipboard', 'primary', 'foreign',
                         'xdg-shell', 'power', 'idle', 'bell', 'registry',
-                        'dmabuf', 'content-type', 'output-scale', 'virtual-pointer', 'virtual-keyboard', 'shortcuts', 'dialog', 'icon', 'legacy-drm', 'export-dmabuf', 'color-management', 'text-input', 'input-method', 'tearing', 'workspace', 'pacing', 'drag-drop', 'drag-invalid', 'toplevel-drag', 'transient-seat', 'activation', 'window-state', 'popup', 'fullscreen-output', 'initial-fullscreen', 'layer-focus', 'foreign-controls', 'cursor-shape', 'subsurface', 'viewport', 'fractional-scale', 'single-pixel', 'alpha', 'presentation', 'decoration', 'kde-decoration', 'wlr-clipboard', 'gamma', 'foreign-parent'}, case
+                        'dmabuf', 'content-type', 'output-scale', 'virtual-pointer', 'virtual-keyboard', 'shortcuts', 'dialog', 'icon', 'legacy-drm', 'export-dmabuf', 'color-management', 'text-input', 'input-method', 'tearing', 'workspace', 'pacing', 'drag-drop', 'drag-invalid', 'toplevel-drag', 'transient-seat', 'activation', 'window-state', 'popup', 'fullscreen-output', 'initial-fullscreen', 'layer-focus', 'foreign-controls', 'cursor-shape', 'subsurface', 'viewport', 'fractional-scale', 'single-pixel', 'alpha', 'presentation', 'decoration', 'kde-decoration', 'wlr-clipboard', 'gamma', 'foreign-parent', 'dialog-default'}, case
         if case == 'foreign-parent':
             command('foreign-parent')
         if case == 'gamma':
@@ -299,6 +299,19 @@ with tempfile.TemporaryDirectory(prefix='shale-desktop-protocols-') as runtime:
             time.sleep(.15)
             command('unicon')
             ipc('overview')
+        if case == 'dialog-default':
+            # Toolkits can create xdg-dialog for every toplevel without
+            # setting modal. Neither construction nor unset should float it.
+            assert json.loads(ipc('query', '-T'))['root']['state'] == 'tiled'
+            command('undialog')
+            assert json.loads(ipc('query', '-T'))['root']['state'] == 'tiled'
+            command('bare-dialog')
+            assert json.loads(ipc('query', '-T'))['root']['state'] == 'tiled'
+            command('undialog')
+            assert json.loads(ipc('query', '-T'))['root']['state'] == 'tiled'
+            command('dialog')
+            assert json.loads(ipc('query', '-T'))['root'] is None
+            command('undialog')
         if case in ('all', 'dialog'):
             command('dialog')
             assert json.loads(ipc('query', '-T'))['root'] is None
