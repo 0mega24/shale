@@ -268,6 +268,7 @@ if wayland_client.found()
   test(
     'contract',
     contract_test,
+    depends: [shale_exe, shalec_exe, headless_client_exe],
     env: {
       'SHALE_BIN': shale_exe.full_path(),
       'SHALEC_BIN': shalec_exe.full_path(),
@@ -279,6 +280,7 @@ if wayland_client.found()
   test(
     'contract_multimonitor',
     contract_multimonitor_test,
+    depends: [shale_exe, shalec_exe, headless_client_exe],
     env: {
       'SHALE_BIN': shale_exe.full_path(),
       'SHALEC_BIN': shalec_exe.full_path(),
@@ -290,6 +292,7 @@ if wayland_client.found()
   test(
     'contract_three_monitor',
     contract_three_monitor_test,
+    depends: [shale_exe, shalec_exe, headless_client_exe],
     env: {
       'SHALE_BIN': shale_exe.full_path(),
       'SHALEC_BIN': shalec_exe.full_path(),
@@ -301,6 +304,7 @@ if wayland_client.found()
   test(
     'contract_restart_cleanup',
     contract_restart_cleanup_test,
+    depends: [shale_exe, shalec_exe],
     env: {
       'SHALE_BIN': shale_exe.full_path(),
       'SHALEC_BIN': shalec_exe.full_path(),
@@ -311,6 +315,7 @@ if wayland_client.found()
   test(
     'contract_floating_close',
     contract_floating_close_test,
+    depends: [shale_exe, shalec_exe, headless_client_exe],
     env: {
       'SHALE_BIN': shale_exe.full_path(),
       'SHALEC_BIN': shalec_exe.full_path(),
@@ -324,6 +329,7 @@ if wayland_client.found()
   test(
     'screencopy_smoke',
     screencopy_smoke_test,
+    depends: [shale_exe, shalec_exe, screencopy_client_exe],
     env: {
       'SHALE_BIN': shale_exe.full_path(),
       'SHALEC_BIN': shalec_exe.full_path(),
@@ -337,6 +343,7 @@ if wayland_client.found()
   test(
     'ext_image_copy_smoke',
     ext_image_copy_smoke_test,
+    depends: [shale_exe, shalec_exe, headless_client_exe, ext_image_copy_client_exe],
     env: {
       'SHALE_BIN': shale_exe.full_path(),
       'SHALEC_BIN': shalec_exe.full_path(),

@@ -62,6 +62,9 @@ with tempfile.TemporaryDirectory(prefix='shale-desktop-protocols-') as runtime:
         client, client_log = start('DESKTOP_PROTOCOL_CLIENT_BIN', 'client')
         wait_for(client, client_log, 'ready')
         case = sys.argv[1] if len(sys.argv) > 1 else 'all'
+        assert case in {'all', 'shell-map', 'clipboard', 'primary', 'foreign',
+                        'xdg-shell', 'power', 'idle', 'bell', 'registry',
+                        'dmabuf', 'content-type', 'output-scale'}, case
         if case in ('all', 'clipboard'):
             command('clipboard')
         if case in ('all', 'primary'):
