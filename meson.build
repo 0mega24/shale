@@ -47,7 +47,7 @@ wlroots        = dependency('wlroots-0.20', version: wlroots_version,
 scenefx        = dependency('scenefx-0.5', version: ['>=0.5.0', '<0.6.0'],
                   fallback: ['scenefx', 'scenefx'])
 wayland_server = dependency('wayland-server')
-wayland_protos = dependency('wayland-protocols', version: '>=1.32')
+wayland_protos = dependency('wayland-protocols', version: '>=1.49')
 wayland_scanner = find_program('wayland-scanner', native: true)
 xkbcommon      = dependency('xkbcommon')
 # LuaJIT has no maintained Meson wrap upstream, so this stays a plain

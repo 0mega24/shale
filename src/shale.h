@@ -565,6 +565,7 @@ struct shale_server {
 	struct shale_constraints *constraints;
 	struct shale_text_inputs *text_inputs;
 	struct shale_workspaces *workspaces;
+	struct shale_pacing *pacing;
 	struct shale_syncobj *syncobj;
 	struct shale_input_method *input_method;
 	struct wlr_tearing_control_manager_v1 *tearing_manager;
@@ -1623,5 +1624,10 @@ void shale_syncobj_finish(struct shale_server *server);
 void shale_syncobj_track_scene(struct shale_server *server);
 void shale_scene_buffer_copy_buffer(struct wlr_scene_buffer *copy,
 				    struct wlr_scene_buffer *source);
+
+bool shale_pacing_init(struct shale_server *server);
+void shale_pacing_finish(struct shale_server *server);
+void shale_pacing_latched(struct shale_server *server,
+			  struct wlr_output *output);
 
 #endif /* SHALE_H */

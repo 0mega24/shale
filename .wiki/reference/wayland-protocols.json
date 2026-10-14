@@ -405,22 +405,31 @@
       "name": "fifo-v1 / commit-timing-v1",
       "area": "Core",
       "baseline": "missing",
-      "implementation_state": "missing",
+      "implementation_state": "implemented; ordered refresh-barrier and presentation-clock timestamp constraints",
       "what": "FIFO and timed commit readiness",
       "why": "Vulkan FIFO clients need refresh barriers and scheduled content latching.",
-      "implementation": "Missing from pinned wlroots public helper surface; requires dependency capability work or a separately reviewed implementation, including scene scheduling.",
+      "implementation": "Implement both factories using wlroots pending-state locks and sequence-numbered per-surface commit records. FIFO set-barrier becomes active when its commit applies; wait-barrier holds later commits until a composed output latches the earlier state. Synchronized subsurface FIFO waits are ignored and offscreen/unmapped surfaces can progress. Commit timestamps use the same CLOCK_MONOTONIC domain as presentation, validate nanoseconds/duplicate pending timestamps, and release cached commits no earlier than the deadline while preserving order. Pending and committed constraints survive protocol-object destruction; surface destruction makes resources inert and cancels their queued records.",
       "code_surface": [
         {
-          "path": "src/output.c",
-          "symbol": "planned latch scheduling"
+          "path": "src/pacing.c",
+          "symbol": "client_committed, applied, wake, shale_pacing_latched"
         },
         {
-          "path": "src/surface.c",
-          "symbol": "planned commit constraints"
+          "path": "src/output.c",
+          "symbol": "output_frame latch notification after scene commit"
+        },
+        {
+          "path": "src/meson.build",
+          "symbol": "generated FIFO and commit-timing server interfaces"
         }
       ],
-      "evidence": [],
-      "acceptance": "Barrier forward progress, target timestamp, hidden surfaces, output changes and destruction; no no-op advertisement.",
+      "evidence": [
+        {
+          "path": ".wiki/evidence/wayland/WL-14.txt",
+          "level": "PASS: meson test -C build wayland_pacing; automated headless behavior only, see remaining acceptance"
+        }
+      ],
+      "acceptance": "Headless wire test observes FIFO callbacks on separate refreshes (17 ms in recorded run), then verifies a future timestamp is honored after destroying the timer; FIFO destruction also preserves its committed wait. Remaining: duplicate/invalid request protocol errors, synchronized subsurface and external-fence ordering stress, occlusion, multi-output cadence and physical presentation timing. Applies no earlier than target, with event-loop millisecond scheduling precision.",
       "original_audit": "Newer frame-pacing protocols (Mesa/Vulkan FIFO present mode). Nice to have.",
       "specifications": [
         "subprojects/wayland-protocols/staging/fifo/fifo-v1.xml \u2014 https://gitlab.freedesktop.org/wayland/wayland-protocols/-/blob/main/staging/fifo/fifo-v1.xml",

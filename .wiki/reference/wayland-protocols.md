@@ -19,7 +19,7 @@ Structured source: vault-owned wayland-protocols.json, mirrored here for standal
 
 ## Implementation progress
 
-30 entries have new implementation/fix evidence in this batch. 3 entries remain unimplemented. This is not a count of fully conformant protocols.
+31 entries have new implementation/fix evidence in this batch. 2 entries remain unimplemented. This is not a count of fully conformant protocols.
 
 Per-protocol logs live in .wiki/evidence/wayland/. Each implementation slice has its own Conventional Commit. The shared lifecycle and client harness have separate infrastructure commits. No production session was replaced or restarted.
 
@@ -40,7 +40,7 @@ Per-protocol logs live in .wiki/evidence/wayland/. Each implementation slice has
 | WL-11 | single-pixel-buffer-v1 | Core | source-audited |
 | WL-12 | alpha-modifier-v1 | Core | source-audited |
 | WL-13 | presentation-time | Core | source-audited |
-| WL-14 | fifo-v1 / commit-timing-v1 | Core | missing |
+| WL-14 | fifo-v1 / commit-timing-v1 | Core | implemented; ordered refresh-barrier and presentation-clock timestamp constraints |
 | WL-15 | xdg-shell | Shell | partial; repeated fullscreen and cancellable close lifecycle tested |
 | WL-16 | xdg-decoration | Shell | source-audited |
 | WL-17 | KDE server-decoration | Shell | source-audited |
@@ -383,17 +383,18 @@ Per-protocol logs live in .wiki/evidence/wayland/. Each implementation slice has
 
 **Why:** Vulkan FIFO clients need refresh barriers and scheduled content latching.
 
-**Implementation and policy:** Missing from pinned wlroots public helper surface; requires dependency capability work or a separately reviewed implementation, including scene scheduling.
+**Implementation and policy:** Implement both factories using wlroots pending-state locks and sequence-numbered per-surface commit records. FIFO set-barrier becomes active when its commit applies; wait-barrier holds later commits until a composed output latches the earlier state. Synchronized subsurface FIFO waits are ignored and offscreen/unmapped surfaces can progress. Commit timestamps use the same CLOCK_MONOTONIC domain as presentation, validate nanoseconds/duplicate pending timestamps, and release cached commits no earlier than the deadline while preserving order. Pending and committed constraints survive protocol-object destruction; surface destruction makes resources inert and cancels their queued records.
 
 **Code surface:**
 
-- [src/output.c](../../src/output.c) — planned latch scheduling
-- [src/surface.c](../../src/surface.c) — planned commit constraints
+- [src/pacing.c](../../src/pacing.c) — client_committed, applied, wake, shale_pacing_latched
+- [src/output.c](../../src/output.c) — output_frame latch notification after scene commit
+- [src/meson.build](../../src/meson.build) — generated FIFO and commit-timing server interfaces
 
-**Evidence:** missing.
-- No dedicated execution evidence recorded.
+**Evidence:** implemented; ordered refresh-barrier and presentation-clock timestamp constraints.
+- .wiki/evidence/wayland/WL-14.txt: PASS: meson test -C build wayland_pacing; automated headless behavior only, see remaining acceptance
 
-**Remaining acceptance:** Barrier forward progress, target timestamp, hidden surfaces, output changes and destruction; no no-op advertisement.
+**Remaining acceptance:** Headless wire test observes FIFO callbacks on separate refreshes (17 ms in recorded run), then verifies a future timestamp is honored after destroying the timer; FIFO destruction also preserves its committed wait. Remaining: duplicate/invalid request protocol errors, synchronized subsurface and external-fence ordering stress, occlusion, multi-output cadence and physical presentation timing. Applies no earlier than target, with event-loop millisecond scheduling precision.
 
 **Original audit observation:** Newer frame-pacing protocols (Mesa/Vulkan FIFO present mode). Nice to have.
 

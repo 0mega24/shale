@@ -1,5 +1,14 @@
 # src/render.c and src/shaders/ are dropped (.wiki/archive/docs/audit.md): scenefx owns
 # damage tracking, blur, and per-window SDF corners now.
+pacing_generated = []
+foreach protocol : [['fifo-v1', 'fifo/fifo-v1.xml'], ['commit-timing-v1', 'commit-timing/commit-timing-v1.xml']]
+  pacing_generated += custom_target(protocol[0] + '-server-protocol.h',
+    input: wl_protocol_dir / 'staging' / protocol[1], output: protocol[0] + '-server-protocol.h',
+    command: [wayland_scanner, 'server-header', '@INPUT@', '@OUTPUT@'])
+  pacing_generated += custom_target(protocol[0] + '-server-protocol.c',
+    input: wl_protocol_dir / 'staging' / protocol[1], output: protocol[0] + '-server-protocol.c',
+    command: [wayland_scanner, 'private-code', '@INPUT@', '@OUTPUT@'])
+endforeach
 shale_lib_sources = files(
   'animation.c',
   'animation_profile.c',
@@ -30,6 +39,7 @@ shale_lib_sources = files(
   'gestures.c',
   'constraints.c',
   'text_input.c',
+  'pacing.c',
   'syncobj.c',
   'workspace_protocol.c',
   'input_method.c',
@@ -46,7 +56,7 @@ shale_lib_sources = files(
   'ipc/json_parse.c',
   'ipc/state.c',
   'keybind.c',
-) + [xdg_shell_protocol_h]
+) + [xdg_shell_protocol_h] + pacing_generated
 
 shale_deps = [
   scenefx,
@@ -81,7 +91,7 @@ shale_lib_dep = declare_dependency(
 
 shale_exe = executable(
   'shale',
-  files('main.c') + [xdg_shell_protocol_h],
+  files('main.c') + [xdg_shell_protocol_h] + pacing_generated,
   dependencies: shale_lib_dep,
   install: true,
 )

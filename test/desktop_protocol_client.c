@@ -14,6 +14,8 @@
 
 #include "xdg-shell-client-protocol.h"
 #include "drm-client-protocol.h"
+#include "fifo-v1-client-protocol.h"
+#include "commit-timing-v1-client-protocol.h"
 #include "ext-workspace-v1-client-protocol.h"
 #include "tearing-control-v1-client-protocol.h"
 #include "input-method-unstable-v2-client-protocol.h"
@@ -454,6 +456,23 @@ static const struct ext_workspace_manager_v1_listener
 				  .workspace = workspace_new,
 				  .done = workspace_done,
 				  .finished = workspace_finished};
+static struct wp_fifo_manager_v1 *fifo_manager;
+static struct wp_commit_timing_manager_v1 *timing_manager;
+struct pacing_frame {
+	bool done;
+	uint32_t time;
+	struct timespec received;
+};
+static void pacing_frame_done(void *d, struct wl_callback *callback,
+			      uint32_t time) {
+	struct pacing_frame *frame = d;
+	frame->done = true;
+	frame->time = time;
+	clock_gettime(CLOCK_MONOTONIC, &frame->received);
+	wl_callback_destroy(callback);
+}
+static const struct wl_callback_listener pacing_frame_listener = {
+    .done = pacing_frame_done};
 static struct wl_drm *legacy_drm;
 static bool drm_device_seen, drm_prime, drm_authenticated;
 static unsigned drm_formats;
@@ -893,6 +912,8 @@ static void registry_global(void *data, struct wl_registry *registry,
 		    workspace_manager, &workspace_manager_listener, NULL);
 		return;
 	}
+	BIND(wp_fifo_manager_v1, fifo_manager, 1)
+	BIND(wp_commit_timing_manager_v1, timing_manager, 1)
 	BIND(zwp_text_input_manager_v3, text_manager, 1)
 	BIND(zwlr_export_dmabuf_manager_v1, export_dmabuf, 1)
 	if (!strcmp(interface, "wp_color_manager_v1")) {
@@ -1693,6 +1714,56 @@ int main(void) {
 			REQUIRE(workspace_target->removed);
 			ext_workspace_handle_v1_destroy(
 			    workspace_target->handle);
+		} else if (!strcmp(command, "pacing\n")) {
+			REQUIRE(fifo_manager && timing_manager);
+			struct wp_fifo_v1 *fifo =
+			    wp_fifo_manager_v1_get_fifo(fifo_manager, surface);
+			struct pacing_frame first = {0}, second = {0},
+					    timed = {0};
+			struct wl_callback *cb = wl_surface_frame(surface);
+			wl_callback_add_listener(cb, &pacing_frame_listener,
+						 &first);
+			wp_fifo_v1_set_barrier(fifo);
+			wl_surface_commit(surface);
+			wp_fifo_v1_wait_barrier(fifo);
+			cb = wl_surface_frame(surface);
+			wl_callback_add_listener(cb, &pacing_frame_listener,
+						 &second);
+			wl_surface_commit(surface);
+			/* Destroying an object must not erase committed
+			 * constraints. */
+			wp_fifo_v1_destroy(fifo);
+			while (!second.done)
+				REQUIRE(wl_display_dispatch(display) >= 0);
+			REQUIRE(first.done &&
+				(uint32_t)(second.time - first.time) >= 8);
+			struct wp_commit_timer_v1 *timer =
+			    wp_commit_timing_manager_v1_get_timer(
+				timing_manager, surface);
+			struct timespec target;
+			clock_gettime(CLOCK_MONOTONIC, &target);
+			target.tv_nsec += 120000000;
+			if (target.tv_nsec >= 1000000000) {
+				target.tv_sec++;
+				target.tv_nsec -= 1000000000;
+			}
+			wp_commit_timer_v1_set_timestamp(
+			    timer, (uint64_t)target.tv_sec >> 32, target.tv_sec,
+			    target.tv_nsec);
+			cb = wl_surface_frame(surface);
+			wl_callback_add_listener(cb, &pacing_frame_listener,
+						 &timed);
+			wl_surface_commit(surface);
+			wp_commit_timer_v1_destroy(timer);
+			while (!timed.done)
+				REQUIRE(wl_display_dispatch(display) >= 0);
+			REQUIRE(timed.received.tv_sec > target.tv_sec ||
+				(timed.received.tv_sec == target.tv_sec &&
+				 timed.received.tv_nsec >= target.tv_nsec));
+			printf(
+			    "pacing: FIFO callbacks separated by %u ms; future "
+			    "timestamp honored after object destruction\n",
+			    second.time - first.time);
 		} else if (!strcmp(command, "legacy-drm\n")) {
 			REQUIRE(legacy_drm && drm_device_seen && drm_prime &&
 				drm_formats);

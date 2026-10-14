@@ -573,6 +573,7 @@ static void output_frame(struct wl_listener *listener, void *data) {
 			       timespec_to_ns(&commit_start),
 			   output->wlr_output->attach_render_locks);
 	if (committed) {
+		shale_pacing_latched(output->server, output->wlr_output);
 		struct timespec now;
 		clock_gettime(CLOCK_MONOTONIC, &now);
 		wlr_scene_output_send_frame_done(output->scene_output, &now);
