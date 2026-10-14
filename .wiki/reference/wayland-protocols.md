@@ -35,7 +35,7 @@ Structured source: vault-owned wayland-protocols.json, mirrored here for standal
 | WL-12 | alpha-modifier-v1 | Core | source-audited |
 | WL-13 | presentation-time | Core | source-audited |
 | WL-14 | fifo-v1 / commit-timing-v1 | Core | missing |
-| WL-15 | xdg-shell | Shell | source-audited |
+| WL-15 | xdg-shell | Shell | partial; fullscreen and close lifecycle tested |
 | WL-16 | xdg-decoration | Shell | source-audited |
 | WL-17 | KDE server-decoration | Shell | source-audited |
 | WL-18 | xdg-activation-v1 | Shell | source-audited |
@@ -405,8 +405,9 @@ Structured source: vault-owned wayland-protocols.json, mirrored here for standal
 - [src/surface.c](../../src/surface.c) — xdg_toplevel_request_move
 - [src/surface.c](../../src/surface.c) — shale_toplevel_close
 
-**Evidence:** source-audited.
+**Evidence:** partial; fullscreen and close lifecycle tested.
 - test/desktop_protocol_contract.py: test-source; execution pending for this catalogue
+- .wiki/evidence/wayland/WL-15.txt: PASS: meson test -C build wayland_xdg-shell; automated headless behavior only, see remaining acceptance
 
 **Remaining acceptance:** Initial/mapped fullscreen including requested output; save/cancel lifecycle; edge popups; negotiated capabilities and ping/pong.
 

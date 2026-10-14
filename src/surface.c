@@ -1424,25 +1424,6 @@ static void cancel_close_timeout(struct shale_toplevel *toplevel) {
 	}
 }
 
-static int close_safety_timeout_cb(void *data) {
-	struct shale_toplevel *toplevel = data;
-	toplevel->close_timeout_timer = NULL;
-	unmanage_toplevel(toplevel);
-	return 0;
-}
-
-#define SHALE_CLOSE_SAFETY_TIMEOUT_MS 2000
-
-/* Bound how long an unresponsive client may ignore close or kill. */
-static void arm_close_safety_timeout(struct shale_toplevel *toplevel) {
-	struct wl_event_loop *loop =
-	    wl_display_get_event_loop(toplevel->server->wl_display);
-	toplevel->close_timeout_timer =
-	    wl_event_loop_add_timer(loop, close_safety_timeout_cb, toplevel);
-	wl_event_source_timer_update(toplevel->close_timeout_timer,
-				     SHALE_CLOSE_SAFETY_TIMEOUT_MS);
-}
-
 void shale_toplevel_start_hide_animation(
     struct shale_toplevel *toplevel,
     void (*on_complete)(struct shale_toplevel *toplevel, void *user_data),
@@ -1487,17 +1468,9 @@ void shale_toplevel_start_hide_animation(
 
 /* Send close immediately; retained animation begins when unmap occurs. */
 void shale_toplevel_close(struct shale_toplevel *toplevel) {
-	if (toplevel->close_pending) {
-		return;
-	}
-	toplevel->close_pending = true;
-	toplevel->close_snapshot_started =
-	    shale_toplevel_start_close_snapshot(toplevel);
-	if (toplevel->close_snapshot_started && toplevel->scene_tree != NULL) {
-		wlr_scene_node_set_enabled(&toplevel->scene_tree->node, false);
-	}
+	/* A close request may open a save dialog or be cancelled. Keep the
+	 * live window visible and managed; unmap owns the closing snapshot. */
 	shale_toplevel_send_close_now(toplevel);
-	arm_close_safety_timeout(toplevel);
 }
 
 void shale_toplevel_kill(struct shale_toplevel *toplevel) {
@@ -1886,6 +1859,23 @@ static struct shale_monitor *rule_monitor(struct shale_server *server,
 	return NULL;
 }
 
+static void apply_requested_fullscreen(struct shale_toplevel *toplevel) {
+	struct wlr_xdg_toplevel *xdg = toplevel->xdg_toplevel;
+	if (xdg == NULL || toplevel->node == NULL)
+		return;
+	for (struct shale_monitor *monitor = toplevel->server->mon_head;
+	     monitor != NULL; monitor = monitor->next) {
+		if (xdg->requested.fullscreen && monitor->output != NULL &&
+		    monitor->output->wlr_output == xdg->requested.fullscreen_output) {
+			shale_tree_move_toplevel_to_desktop(
+			    toplevel->server, toplevel, monitor->desk);
+			break;
+		}
+	}
+	shale_tree_set_fullscreen(toplevel->server, toplevel,
+				  xdg->requested.fullscreen);
+}
+
 void shale_toplevel_map(struct shale_toplevel *toplevel) {
 	if (shale_rule_match_state(toplevel->server, toplevel, "scratch")) {
 		shale_scratchpad_add(toplevel->server, toplevel);
@@ -1945,6 +1935,9 @@ void shale_toplevel_map(struct shale_toplevel *toplevel) {
 					  "fullscreen")) {
 		shale_tree_set_fullscreen(toplevel->server, toplevel, true);
 	}
+	if (toplevel->xdg_toplevel != NULL &&
+	    toplevel->xdg_toplevel->requested.fullscreen)
+		apply_requested_fullscreen(toplevel);
 	char layer[32];
 	if (shale_rule_match_option(toplevel->server, toplevel, "layer", layer,
 				    sizeof(layer))) {
@@ -2214,14 +2207,26 @@ static void xdg_toplevel_destroy(struct wl_listener *listener, void *data) {
 
 static void xdg_toplevel_request_move(struct wl_listener *listener,
 				      void *data) {
-	(void)listener;
-	(void)data;
+	struct shale_toplevel *toplevel =
+	    wl_container_of(listener, toplevel, request_move);
+	struct wlr_xdg_toplevel_move_event *event = data;
+	if (event->seat->seat == toplevel->server->seat &&
+	    toplevel->node != NULL && toplevel->node->state == NODE_FLOATING &&
+	    wlr_seat_validate_pointer_grab_serial(toplevel->server->seat,
+		shale_toplevel_surface(toplevel), event->serial))
+		shale_begin_interactive(toplevel, SHALE_CURSOR_MOVE, 0);
 }
 
 static void xdg_toplevel_request_resize(struct wl_listener *listener,
 					void *data) {
-	(void)listener;
-	(void)data;
+	struct shale_toplevel *toplevel =
+	    wl_container_of(listener, toplevel, request_resize);
+	struct wlr_xdg_toplevel_resize_event *event = data;
+	if (event->seat->seat == toplevel->server->seat &&
+	    toplevel->node != NULL && toplevel->node->state == NODE_FLOATING &&
+	    wlr_seat_validate_pointer_grab_serial(toplevel->server->seat,
+		shale_toplevel_surface(toplevel), event->serial))
+		shale_begin_interactive(toplevel, SHALE_CURSOR_RESIZE, event->edges);
 }
 
 static void xdg_toplevel_request_maximize(struct wl_listener *listener,
@@ -2240,6 +2245,7 @@ static void xdg_toplevel_request_fullscreen(struct wl_listener *listener,
 	(void)data;
 	struct shale_toplevel *toplevel =
 	    wl_container_of(listener, toplevel, request_fullscreen);
+	apply_requested_fullscreen(toplevel);
 	if (toplevel->xdg_toplevel->base->initialized) {
 		wlr_xdg_surface_schedule_configure(
 		    toplevel->xdg_toplevel->base);

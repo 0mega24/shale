@@ -1,0 +1,18 @@
+Protocol WL-15 automated headless evidence; physical outputs were not exercised.
+
+Log of Meson test suite run on 2026-10-14T15:17:37.331046
+
+
+==================================== 1/1 =====================================
+test:         contract - shale:wayland_xdg-shell
+start time:   19:17:37
+duration:     2.61s
+result:       exit status 0
+command:      UBSAN_OPTIONS=halt_on_error=1:abort_on_error=1:print_summary=1:print_stacktrace=1 SHALEC_BIN=/home/slidy/rand/shale-research/shale/build/shalec/shalec LD_LIBRARY_PATH=/home/slidy/rand/shale-research/shale/build/subprojects/seatd:/home/slidy/rand/shale-research/shale/build/subprojects/libdisplay-info:/home/slidy/rand/shale-research/shale/build/subprojects/wayland/src:/home/slidy/rand/shale-research/shale/build/subprojects/wlroots:/home/slidy/rand/shale-research/shale/build/subprojects/libliftoff:/home/slidy/rand/shale-research/shale/build/subprojects/scenefx ASAN_OPTIONS=halt_on_error=1:abort_on_error=1:print_summary=1 MSAN_OPTIONS=halt_on_error=1:abort_on_error=1:print_summary=1:print_stacktrace=1 DESKTOP_PROTOCOL_CLIENT_BIN=/home/slidy/rand/shale-research/shale/build/test/desktop_protocol_client MESON_TEST_ITERATION=1 SHALE_BIN=/home/slidy/rand/shale-research/shale/build/src/shale MALLOC_PERTURB_=80 /home/slidy/rand/shale-research/shale/test/desktop_protocol_contract.py xdg-shell
+----------------------------------- stdout -----------------------------------
+desktop protocol case xdg-shell: PASS (including clean compositor exit)
+==============================================================================
+
+
+Ok:                1   
+Fail:              0   
