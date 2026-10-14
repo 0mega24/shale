@@ -1263,6 +1263,8 @@ void shale_toplevel_apply_rule_effects(struct shale_toplevel *toplevel);
 void shale_rule_effects_reapply_all(struct shale_server *server);
 
 void shale_input_init(struct shale_server *server);
+void shale_input_add_device(struct shale_server *server,
+			    struct wlr_input_device *device);
 void shale_input_finish(struct shale_server *server);
 void shale_touch_new_input(struct shale_server *server,
 			   struct wlr_input_device *device);

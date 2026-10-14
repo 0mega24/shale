@@ -20,6 +20,7 @@
 #include "xdg-system-bell-v1-client-protocol.h"
 #include "ext-idle-notify-v1-client-protocol.h"
 #include "content-type-v1-client-protocol.h"
+#include "wlr-virtual-pointer-unstable-v1-client-protocol.h"
 #include "wlr-output-management-unstable-v1-client-protocol.h"
 
 static struct wl_compositor *compositor;
@@ -40,6 +41,60 @@ static struct zxdg_importer_v2 *importer;
 static struct xdg_system_bell_v1 *bell;
 static int dmabuf_count;
 static int relative_count;
+static struct zwlr_virtual_pointer_manager_v1 *virtual_pointer_manager;
+static unsigned pointer_enters, pointer_buttons;
+static void pointer_enter(void *d, struct wl_pointer *p, uint32_t serial,
+			  struct wl_surface *surface, wl_fixed_t x,
+			  wl_fixed_t y) {
+	(void)d;
+	(void)p;
+	(void)serial;
+	(void)surface;
+	(void)x;
+	(void)y;
+	pointer_enters++;
+}
+static void pointer_leave(void *d, struct wl_pointer *p, uint32_t serial,
+			  struct wl_surface *s) {
+	(void)d;
+	(void)p;
+	(void)serial;
+	(void)s;
+}
+static void pointer_motion(void *d, struct wl_pointer *p, uint32_t time,
+			   wl_fixed_t x, wl_fixed_t y) {
+	(void)d;
+	(void)p;
+	(void)time;
+	(void)x;
+	(void)y;
+}
+static void pointer_button(void *d, struct wl_pointer *p, uint32_t serial,
+			   uint32_t time, uint32_t button, uint32_t state) {
+	(void)d;
+	(void)p;
+	(void)serial;
+	(void)time;
+	if (button == 272 && (state == WL_POINTER_BUTTON_STATE_PRESSED ||
+			      state == WL_POINTER_BUTTON_STATE_RELEASED))
+		pointer_buttons++;
+}
+static void pointer_axis(void *d, struct wl_pointer *p, uint32_t time,
+			 uint32_t axis, wl_fixed_t value) {
+	(void)d;
+	(void)p;
+	(void)time;
+	(void)axis;
+	(void)value;
+}
+static const struct wl_pointer_listener pointer_listener = {
+    .enter = pointer_enter,
+    .leave = pointer_leave,
+    .motion = pointer_motion,
+    .button = pointer_button,
+    .axis = pointer_axis,
+};
+
 static struct zwlr_output_manager_v1 *output_manager;
 static uint32_t output_serial;
 struct head_info {
@@ -301,6 +356,7 @@ static void registry_global(void *data, struct wl_registry *registry,
 	}
 	BIND(ext_idle_notifier_v1, idle_notifier, 1)
 	BIND(wp_content_type_manager_v1, content_manager, 1)
+	BIND(zwlr_virtual_pointer_manager_v1, virtual_pointer_manager, 2)
 #undef BIND
 	if (strcmp(interface, wl_compositor_interface.name) == 0) {
 		compositor = wl_registry_bind(registry, name,
@@ -707,6 +763,45 @@ int main(void) {
 		} else if (!strcmp(command, "bell\n")) {
 			REQUIRE(bell);
 			xdg_system_bell_v1_ring(bell, surface);
+		} else if (!strcmp(command, "virtual-pointer\n")) {
+			REQUIRE(virtual_pointer_manager);
+			unsigned enters = pointer_enters,
+				 buttons = pointer_buttons;
+			struct zwlr_virtual_pointer_v1 *virtual =
+			    zwlr_virtual_pointer_manager_v1_create_virtual_pointer(
+				virtual_pointer_manager, seat);
+			REQUIRE(wl_display_roundtrip(display) >= 0);
+			struct wl_pointer *pointer = wl_seat_get_pointer(seat);
+			wl_pointer_add_listener(pointer, &pointer_listener,
+						NULL);
+			/* HEADLESS-1 occupies the right half of the test
+			 * layout. The test client's small committed surface
+			 * sits at its origin. */
+			for (uint32_t y = 20;
+			     y < 720 && pointer_enters == enters; y += 64) {
+				for (uint32_t x = 20;
+				     x < 2560 && pointer_enters == enters;
+				     x += 64) {
+					zwlr_virtual_pointer_v1_motion_absolute(
+					    virtual, 1, x, y, 2560, 720);
+					zwlr_virtual_pointer_v1_frame(virtual);
+					REQUIRE(wl_display_roundtrip(display) >=
+						0);
+				}
+			}
+			zwlr_virtual_pointer_v1_button(
+			    virtual, 2, 272, WL_POINTER_BUTTON_STATE_PRESSED);
+			zwlr_virtual_pointer_v1_button(
+			    virtual, 3, 272, WL_POINTER_BUTTON_STATE_RELEASED);
+			zwlr_virtual_pointer_v1_frame(virtual);
+			REQUIRE(wl_display_roundtrip(display) >= 0);
+			printf("pointer enters=%u buttons=%u prior=%u/%u\n",
+			       pointer_enters, pointer_buttons, enters,
+			       buttons);
+			fflush(stdout);
+			REQUIRE(pointer_enters > enters &&
+				pointer_buttons == buttons + 2);
+			zwlr_virtual_pointer_v1_destroy(virtual);
 		} else if (!strcmp(command, "registry\n")) {
 			REQUIRE(relative_count == 1);
 		} else if (!strcmp(command, "output-scale\n")) {

@@ -12,6 +12,7 @@
 #include <wlr/types/wlr_xdg_system_bell_v1.h>
 #include <wlr/types/wlr_relative_pointer_v1.h>
 #include <wlr/types/wlr_content_type_v1.h>
+#include <wlr/types/wlr_virtual_pointer_v1.h>
 #include "shale.h"
 
 struct idle_inhibitor {
@@ -33,6 +34,8 @@ struct shale_protocols {
 	bool idle_inhibited;
 	struct wl_listener new_inhibitor;
 	struct wl_listener primary_selection;
+	struct wlr_virtual_pointer_manager_v1 *virtual_pointer_manager;
+	struct wl_listener new_virtual_pointer;
 };
 
 /* Logical visibility, including parent-enabled state, rather than mere
@@ -188,9 +191,25 @@ static void primary_selection(struct wl_listener *listener, void *data) {
 					       event->serial);
 }
 
+static void new_virtual_pointer(struct wl_listener *listener, void *data) {
+	struct shale_protocols *p =
+	    wl_container_of(listener, p, new_virtual_pointer);
+	struct wlr_virtual_pointer_v1_new_pointer_event *event = data;
+	if (event->suggested_seat != NULL &&
+	    event->suggested_seat != p->server->seat)
+		return;
+	struct wlr_input_device *device = &event->new_pointer->pointer.base;
+	shale_input_add_device(p->server, device);
+	if (event->suggested_output != NULL)
+		wlr_cursor_map_input_to_output(p->server->cursor, device,
+					       event->suggested_output);
+}
+
 bool shale_protocols_init(struct shale_server *server) {
 	server->protocols = shale_xcalloc(1, sizeof(*server->protocols));
 	server->protocols->server = server;
+	server->protocols->virtual_pointer_manager =
+	    wlr_virtual_pointer_manager_v1_create(server->wl_display);
 	struct wlr_xdg_foreign_registry *foreign =
 	    wlr_xdg_foreign_registry_create(server->wl_display);
 	wl_list_init(&server->protocols->inhibitors);
@@ -203,7 +222,8 @@ bool shale_protocols_init(struct shale_server *server) {
 	server->protocols->idle_manager =
 	    wlr_idle_inhibit_v1_create(server->wl_display);
 	/* Advisory metadata only: accepting hints does not promise VRR/HDR. */
-	if (wlr_content_type_manager_v1_create(server->wl_display, 1) == NULL ||
+	if (server->protocols->virtual_pointer_manager == NULL ||
+	    wlr_content_type_manager_v1_create(server->wl_display, 1) == NULL ||
 	    server->protocols->relative_manager == NULL ||
 	    server->protocols->bell == NULL || foreign == NULL ||
 	    wlr_xdg_foreign_v2_create(server->wl_display, foreign) == NULL ||
@@ -217,6 +237,10 @@ bool shale_protocols_init(struct shale_server *server) {
 		server->protocols = NULL;
 		return false;
 	}
+	server->protocols->new_virtual_pointer.notify = new_virtual_pointer;
+	wl_signal_add(&server->protocols->virtual_pointer_manager->events
+			   .new_virtual_pointer,
+		      &server->protocols->new_virtual_pointer);
 	server->protocols->ring.notify = ring;
 	wl_signal_add(&server->protocols->bell->events.ring,
 		      &server->protocols->ring);
@@ -241,6 +265,7 @@ void shale_protocols_finish(struct shale_server *server) {
 			wl_list_remove(&entry->link);
 			free(entry);
 		}
+		wl_list_remove(&server->protocols->new_virtual_pointer.link);
 		wl_list_remove(&server->protocols->ring.link);
 		wl_list_remove(&server->protocols->power_mode.link);
 		wl_list_remove(&server->protocols->new_inhibitor.link);

@@ -19,7 +19,7 @@ Structured source: vault-owned wayland-protocols.json, mirrored here for standal
 
 ## Implementation progress
 
-14 entries have new implementation/fix evidence in this batch. 19 entries remain unimplemented. This is not a count of fully conformant protocols.
+15 entries have new implementation/fix evidence in this batch. 18 entries remain unimplemented. This is not a count of fully conformant protocols.
 
 Per-protocol logs live in .wiki/evidence/wayland/. Each implementation slice has its own Conventional Commit. The shared lifecycle and client harness have separate infrastructure commits. No production session was replaced or restarted.
 
@@ -62,7 +62,7 @@ Per-protocol logs live in .wiki/evidence/wayland/. Each implementation slice has
 | WL-33 | text-input-v3 | Input | missing |
 | WL-34 | input-method-v2 | Input | missing |
 | WL-35 | virtual-keyboard-v1 | Input | missing |
-| WL-36 | wlr-virtual-pointer | Input | missing |
+| WL-36 | wlr-virtual-pointer | Input | implemented; trusted pointer injection wire events tested |
 | WL-37 | keyboard-shortcuts-inhibit-v1 | Input | missing |
 | WL-38 | idle-inhibit-v1 | Input | implemented; fullscreen workspace visibility and inhibitor lifetime tested |
 | WL-39 | ext-idle-notify-v1 | Input | source-audited |
@@ -877,8 +877,8 @@ Per-protocol logs live in .wiki/evidence/wayland/. Each implementation slice has
 - [src/input.c](../../src/input.c) — planned virtual pointer admission
 - [src/main.c](../../src/main.c) — shale_filter_global
 
-**Evidence:** missing.
-- No dedicated execution evidence recorded.
+**Evidence:** implemented; trusted pointer injection wire events tested.
+- .wiki/evidence/wayland/WL-36.txt: PASS: meson test -C build wayland_virtual-pointer; automated headless behavior only, see remaining acceptance
 
 **Remaining acceptance:** Motion/absolute/buttons/axis, output mapping, teardown, sandbox denial and lock behavior.
 

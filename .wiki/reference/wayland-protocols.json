@@ -1012,7 +1012,7 @@
       "name": "wlr-virtual-pointer",
       "area": "Input",
       "baseline": "missing",
-      "implementation_state": "missing",
+      "implementation_state": "implemented; trusted pointer injection wire events tested",
       "what": "Virtual pointer injection",
       "why": "Permitted remote desktop and accessibility tools synthesize pointer input.",
       "implementation": "Not implemented; previous exclusion is reopened by the all-58 request. Admit trusted devices and map requested seat/output consistently.",
@@ -1026,7 +1026,12 @@
           "symbol": "shale_filter_global"
         }
       ],
-      "evidence": [],
+      "evidence": [
+        {
+          "path": ".wiki/evidence/wayland/WL-36.txt",
+          "level": "PASS: meson test -C build wayland_virtual-pointer; automated headless behavior only, see remaining acceptance"
+        }
+      ],
       "acceptance": "Motion/absolute/buttons/axis, output mapping, teardown, sandbox denial and lock behavior.",
       "original_audit": "wayvnc, KDE Connect remote mouse, ydotool-like tools. Leaving it out was a recorded earlier decision.",
       "specifications": [

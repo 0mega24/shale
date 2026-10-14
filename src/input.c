@@ -226,10 +226,8 @@ static void server_new_pointer(struct shale_server *server,
 	wlr_cursor_attach_input_device(server->cursor, device);
 }
 
-static void server_new_input(struct wl_listener *listener, void *data) {
-	struct shale_server *server =
-	    wl_container_of(listener, server, new_input);
-	struct wlr_input_device *device = data;
+void shale_input_add_device(struct shale_server *server,
+			    struct wlr_input_device *device) {
 	switch (device->type) {
 	case WLR_INPUT_DEVICE_KEYBOARD:
 		server_new_keyboard(server, device);
@@ -254,6 +252,12 @@ static void server_new_input(struct wl_listener *listener, void *data) {
 		caps |= WL_SEAT_CAPABILITY_TOUCH;
 	}
 	wlr_seat_set_capabilities(server->seat, caps);
+}
+
+static void server_new_input(struct wl_listener *listener, void *data) {
+	struct shale_server *server =
+	    wl_container_of(listener, server, new_input);
+	shale_input_add_device(server, data);
 }
 
 void shale_input_init(struct shale_server *server) {

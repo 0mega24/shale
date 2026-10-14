@@ -64,7 +64,7 @@ with tempfile.TemporaryDirectory(prefix='shale-desktop-protocols-') as runtime:
         case = sys.argv[1] if len(sys.argv) > 1 else 'all'
         assert case in {'all', 'shell-map', 'clipboard', 'primary', 'foreign',
                         'xdg-shell', 'power', 'idle', 'bell', 'registry',
-                        'dmabuf', 'content-type', 'output-scale'}, case
+                        'dmabuf', 'content-type', 'output-scale', 'virtual-pointer'}, case
         if case in ('all', 'clipboard'):
             command('clipboard')
         if case in ('all', 'primary'):
@@ -144,6 +144,10 @@ with tempfile.TemporaryDirectory(prefix='shale-desktop-protocols-') as runtime:
             before = json.loads(ipc('query', '-M', '--json'))
             command('output-scale')
             assert json.loads(ipc('query', '-M', '--json')) == before
+        if case in ('all'):
+            command('virtual-keyboard')
+        if case in ('all', 'virtual-pointer'):
+            command('virtual-pointer')
         if case in ('all', 'content-type'):
             command('content-type')
         client.stdin.write('quit\n')
