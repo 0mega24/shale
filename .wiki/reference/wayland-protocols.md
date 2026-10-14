@@ -17,6 +17,12 @@ Target: handle all 58 original audit entries with implementation, policy, tests 
 
 Structured source: vault-owned wayland-protocols.json, mirrored here for standalone clones. Regenerate with python3 scripts/sync-wayland-catalogue.py; --check verifies both snapshots.
 
+## Implementation progress
+
+14 entries have new implementation/fix evidence in this batch. 19 entries remain unimplemented. This is not a count of fully conformant protocols.
+
+Per-protocol logs live in .wiki/evidence/wayland/. Each implementation slice has its own Conventional Commit. The shared lifecycle and client harness have separate infrastructure commits. No production session was replaced or restarted.
+
 ## Inventory
 
 | ID | Entry | Area | Current evidence/state |
@@ -94,7 +100,7 @@ Structured source: vault-owned wayland-protocols.json, mirrored here for standal
 - [src/surface.c](../../src/surface.c) — server_new_xdg_toplevel
 
 **Evidence:** source-audited.
-- test/headless_client.c: test-source; execution pending for this catalogue
+- test/headless_client.c: test source; execution evidence, when available, is recorded separately
 
 **Remaining acceptance:** Map/destroy nested synchronized and desynchronized surfaces; verify ordering and pixels.
 
@@ -115,7 +121,7 @@ Structured source: vault-owned wayland-protocols.json, mirrored here for standal
 - [src/main.c](../../src/main.c) — wlr_renderer_init_wl_shm
 
 **Evidence:** source-audited.
-- test/headless_client.c: test-source; execution pending for this catalogue
+- test/headless_client.c: test source; execution evidence, when available, is recorded separately
 
 **Remaining acceptance:** Map SHM formats, damage and release; reject malformed buffers.
 
@@ -136,7 +142,7 @@ Structured source: vault-owned wayland-protocols.json, mirrored here for standal
 - [src/main.c](../../src/main.c) — wlr_linux_dmabuf_v1_create_with_renderer
 
 **Evidence:** wired; duplicate global fixed and registry tested, GPU acceptance open.
-- test/desktop_protocol_client.c: test-source; execution pending for this catalogue
+- test/desktop_protocol_client.c: test source; execution evidence, when available, is recorded separately
 - .wiki/evidence/wayland/WL-03.txt: PASS: meson test -C build wayland_dmabuf; automated headless behavior only, see remaining acceptance
 
 **Remaining acceptance:** DRM registry must expose exactly one global; import modifier/format buffers and verify release/feedback on real GPU.
@@ -203,7 +209,7 @@ Structured source: vault-owned wayland-protocols.json, mirrored here for standal
 - [src/seat.c](../../src/seat.c) — seat_request_set_selection
 
 **Evidence:** source-audited.
-- test/desktop_protocol_client.c: test-source; execution pending for this catalogue
+- test/desktop_protocol_client.c: test source; execution evidence, when available, is recorded separately
 
 **Remaining acceptance:** Cross-client clipboard payload; validated pointer/touch drags, icon position, cancellation, lock and client destruction.
 
@@ -226,7 +232,7 @@ Structured source: vault-owned wayland-protocols.json, mirrored here for standal
 - [src/touch.c](../../src/touch.c) — shale_touch_new_input
 
 **Evidence:** source-audited.
-- test/test_session_lock.c: test-source; execution pending for this catalogue
+- test/test_session_lock.c: test source; execution evidence, when available, is recorded separately
 
 **Remaining acceptance:** Device add/remove updates capabilities; no keys/buttons leak across focus/lock/modal transitions.
 
@@ -248,7 +254,7 @@ Structured source: vault-owned wayland-protocols.json, mirrored here for standal
 - [src/output.c](../../src/output.c) — server_new_output
 
 **Evidence:** wired; advertised mode preparation tested, physical output acceptance open.
-- test/contract_multimonitor.sh: test-source; execution pending for this catalogue
+- test/contract_multimonitor.sh: test source; execution evidence, when available, is recorded separately
 - .wiki/evidence/wayland/WL-08.txt: PASS: meson test -C build output_modes; automated headless behavior only, see remaining acceptance
 
 **Remaining acceptance:** Enter/leave, geometry and global removal/reappearance under disable/reconnect/scale/rotation.
@@ -273,7 +279,7 @@ Structured source: vault-owned wayland-protocols.json, mirrored here for standal
 - [subprojects/scenefx/types/scene/wlr_scene.c](../../subprojects/scenefx/types/scene/wlr_scene.c) — scene buffer rendering
 
 **Evidence:** source-audited.
-- test/ext_image_copy_client.c: test-source; execution pending for this catalogue
+- test/ext_image_copy_client.c: test source; execution evidence, when available, is recorded separately
 
 **Remaining acceptance:** Pixel assertions for crops, transforms, invalid dimensions and scale interactions.
 
@@ -399,7 +405,7 @@ Structured source: vault-owned wayland-protocols.json, mirrored here for standal
 
 **Why:** Normal apps need size/state negotiation, fullscreen, interaction and correctly positioned menus.
 
-**Implementation and policy:** Shale maps roles and configures tiling. This slice handles fullscreen and validated floating move/resize, and removes close-timeout unmanagement. Other v3 limitations, bounds, minimize/maximize policy and popup unconstraining remain.
+**Implementation and policy:** Shale maps xdg v3 roles and configures tiling. This slice handles initial/mapped fullscreen, preserves tiled restoration under repeated requests, validates floating move/resize serials and retains live windows through close/save/cancel. Bounds/capabilities/suspend, maximize/minimize policy, popup unconstraining, requested-output changes while already floating/fullscreen and activation policy remain open.
 
 **Code surface:**
 
@@ -408,10 +414,10 @@ Structured source: vault-owned wayland-protocols.json, mirrored here for standal
 - [src/surface.c](../../src/surface.c) — shale_toplevel_close
 
 **Evidence:** partial; repeated fullscreen and cancellable close lifecycle tested.
-- test/desktop_protocol_contract.py: test-source; execution pending for this catalogue
+- test/desktop_protocol_contract.py: test source; execution evidence, when available, is recorded separately
 - .wiki/evidence/wayland/WL-15.txt: PASS: meson test -C build wayland_xdg-shell; automated headless behavior only, see remaining acceptance
 
-**Remaining acceptance:** Initial/mapped fullscreen including requested output; save/cancel lifecycle; edge popups; negotiated capabilities and ping/pong.
+**Remaining acceptance:** Repeated enter/exit fullscreen and ignored close beyond two seconds are wire-tested. Add initial fullscreen and requested-output/floating-target coverage; popup positioning, negotiated capabilities, ping/pong and real save/cancel dialogs remain.
 
 **Original audit observation:** v3 only (no bounds, wm_capabilities, suspended). Fullscreen, minimize, move, resize and window-menu requests are ignored; maximize is acknowledged only. Popups aren't unconstrained. No ping/pong.
 
@@ -430,7 +436,7 @@ Structured source: vault-owned wayland-protocols.json, mirrored here for standal
 - [src/surface.c](../../src/surface.c) — decoration_request_mode
 
 **Evidence:** source-audited.
-- test/headless_client.c: test-source; execution pending for this catalogue
+- test/headless_client.c: test source; execution evidence, when available, is recorded separately
 
 **Remaining acceptance:** Real GTK/Qt decoration negotiation and mode changes; no duplicate client/server borders.
 
@@ -516,7 +522,7 @@ Structured source: vault-owned wayland-protocols.json, mirrored here for standal
 - [src/xwayland.c](../../src/xwayland.c) — shale_xwayland_update
 
 **Evidence:** partial; plain X11 startup tested, menu and scaling acceptance open.
-- test/contract_xwayland.sh: test-source; execution pending for this catalogue
+- test/contract_xwayland.sh: test source; execution evidence, when available, is recorded separately
 - .wiki/evidence/wayland/WL-20.txt: PASS: meson test -C build contract_xwayland; automated headless behavior only, see remaining acceptance
 - .wiki/evidence/wayland/WL-20-startup.txt: PASS: rebuilt security_context_smoke and contract_xwayland_startup; complements the plain-start X11 contract
 
@@ -539,8 +545,8 @@ Structured source: vault-owned wayland-protocols.json, mirrored here for standal
 - [src/session_lock.c](../../src/session_lock.c) — shale_session_lock_init
 
 **Evidence:** source-audited.
-- test/session_lock_contract.py: test-source; execution pending for this catalogue
-- test/test_session_lock.c: test-source; execution pending for this catalogue
+- test/session_lock_contract.py: test source; execution evidence, when available, is recorded separately
+- test/test_session_lock.c: test source; execution evidence, when available, is recorded separately
 
 **Remaining acceptance:** Physical GPU lock/crash/recovery, hotplug, VT and protected capture; headless evidence is not hardware acceptance.
 
@@ -584,7 +590,7 @@ Structured source: vault-owned wayland-protocols.json, mirrored here for standal
 - [src/surface.c](../../src/surface.c) — toplevel_is_transient
 
 **Evidence:** implemented; export/import revocation tested, parenting acceptance open.
-- test/desktop_protocol_client.c: test-source; execution pending for this catalogue
+- test/desktop_protocol_client.c: test source; execution evidence, when available, is recorded separately
 - .wiki/evidence/wayland/WL-23.txt: PASS: meson test -C build wayland_foreign; automated headless behavior only, see remaining acceptance
 
 **Remaining acceptance:** Export/import revocation is tested; cross-process parent placement and invalid/cyclic parent requests still need tests.
@@ -629,10 +635,10 @@ Structured source: vault-owned wayland-protocols.json, mirrored here for standal
 - [src/tree.c](../../src/tree.c) — shale_tree_set_flag
 
 **Evidence:** implemented; unfocused bell sets urgency in wire contract.
-- test/desktop_protocol_client.c: test-source; execution pending for this catalogue
+- test/desktop_protocol_client.c: test source; execution evidence, when available, is recorded separately
 - .wiki/evidence/wayland/WL-25.txt: PASS: meson test -C build wayland_bell; automated headless behavior only, see remaining acceptance
 
-**Remaining acceptance:** Request roundtrip tested; background urgency, focused/null-surface behavior and cleanup need behavioral assertions.
+**Remaining acceptance:** The wire contract verifies an unfocused managed toplevel becomes urgent. Focused/null-surface no-op policy and application integration remain for broader acceptance.
 
 **Original audit observation:** Terminal bell to urgency.
 
@@ -759,7 +765,7 @@ Structured source: vault-owned wayland-protocols.json, mirrored here for standal
 - [src/seat.c](../../src/seat.c) — server_cursor_motion
 
 **Evidence:** implemented; relative motion wire payload and routing tested.
-- test/desktop_protocol_client.c: test-source; execution pending for this catalogue
+- test/desktop_protocol_client.c: test source; execution evidence, when available, is recorded separately
 - .wiki/evidence/wayland/WL-31-input.txt: PASS: relative_pointer client/server wire test: payload, timestamp, focus, lock, Overview and grab suppression
 - .wiki/evidence/wayland/WL-31.txt: PASS: meson test -C build wayland_registry; automated headless behavior only, see remaining acceptance
 
@@ -783,7 +789,7 @@ Structured source: vault-owned wayland-protocols.json, mirrored here for standal
 - [src/protocols.c](../../src/protocols.c) — shale_protocols_init
 
 **Evidence:** implemented; byte-exact primary transfer tested.
-- test/desktop_protocol_client.c: test-source; execution pending for this catalogue
+- test/desktop_protocol_client.c: test source; execution evidence, when available, is recorded separately
 - .wiki/evidence/wayland/WL-32.txt: PASS: meson test -C build wayland_primary; automated headless behavior only, see remaining acceptance
 
 **Remaining acceptance:** Byte-exact transfer from ext data-control source to ordinary primary-selection offer tested; cross-process replacement/destroy and serial rejection remain.
@@ -917,7 +923,7 @@ Structured source: vault-owned wayland-protocols.json, mirrored here for standal
 - [src/monitor.c](../../src/monitor.c) — shale_desktop_focus
 
 **Evidence:** implemented; fullscreen workspace visibility and inhibitor lifetime tested.
-- test/desktop_protocol_contract.py: test-source; execution pending for this catalogue
+- test/desktop_protocol_contract.py: test source; execution evidence, when available, is recorded separately
 - .wiki/evidence/wayland/WL-38.txt: PASS: meson test -C build wayland_idle; automated headless behavior only, see remaining acceptance
 
 **Remaining acceptance:** Visible/hidden/restored surface, inhibitor destruction and fresh timer restart; physical playback/lock/DPMS still require acceptance.
@@ -940,7 +946,7 @@ Structured source: vault-owned wayland-protocols.json, mirrored here for standal
 - [src/protocols.c](../../src/protocols.c) — shale_protocols_update_idle
 
 **Evidence:** source-audited.
-- test/desktop_protocol_contract.py: test-source; execution pending for this catalogue
+- test/desktop_protocol_contract.py: test source; execution evidence, when available, is recorded separately
 
 **Remaining acceptance:** Idle/resumed wire transitions with visibility/inhibitor lifecycle; input activity and input-idle variant remain.
 
@@ -1005,7 +1011,7 @@ Structured source: vault-owned wayland-protocols.json, mirrored here for standal
 - [src/surface.c](../../src/surface.c) — shale_foreign_toplevel_update
 
 **Evidence:** source-audited.
-- test/ext_image_copy_client.c: test-source; execution pending for this catalogue
+- test/ext_image_copy_client.c: test source; execution evidence, when available, is recorded separately
 
 **Remaining acceptance:** Title/app_id changes, stable identity and closed/destroyed lifecycle independently of capture.
 
@@ -1049,7 +1055,7 @@ Structured source: vault-owned wayland-protocols.json, mirrored here for standal
 - [src/seat.c](../../src/seat.c) — seat_request_set_selection
 
 **Evidence:** source-audited.
-- test/security_context_client.c: test-source; execution pending for this catalogue
+- test/security_context_client.c: test source; execution evidence, when available, is recorded separately
 
 **Remaining acceptance:** Focused-independent clipboard/primary ownership, history replacement and sandbox registry plus bind denial.
 
@@ -1071,7 +1077,7 @@ Structured source: vault-owned wayland-protocols.json, mirrored here for standal
 - [src/main.c](../../src/main.c) — shale_filter_global
 
 **Evidence:** implemented; clipboard payload tested, lifecycle acceptance open.
-- test/desktop_protocol_client.c: test-source; execution pending for this catalogue
+- test/desktop_protocol_client.c: test source; execution evidence, when available, is recorded separately
 - .wiki/evidence/wayland/WL-45.txt: PASS: meson test -C build wayland_clipboard; automated headless behavior only, see remaining acceptance
 
 **Remaining acceptance:** Byte-exact Clipboard/Primary payload through actual offers; sandbox denial and owner destruction.
@@ -1094,7 +1100,7 @@ Structured source: vault-owned wayland-protocols.json, mirrored here for standal
 - [src/main.c](../../src/main.c) — shale_filter_global
 
 **Evidence:** implemented policy; rebuilt sandbox registry and direct bind denial tested.
-- test/security_context_client.c: test-source; execution pending for this catalogue
+- test/security_context_client.c: test source; execution evidence, when available, is recorded separately
 - .wiki/evidence/wayland/WL-46.txt: PASS: meson test -C build security_context_smoke; automated headless behavior only, see remaining acceptance
 
 **Remaining acceptance:** Rebuilt client/compositor pass sandbox registry filtering and guessed ext-data-control direct-bind rejection. Unsandboxed services retain access. Audit privileged APIs and denial behavior as each new global is added.
@@ -1109,7 +1115,7 @@ Structured source: vault-owned wayland-protocols.json, mirrored here for standal
 
 **Why:** kanshi/wlr-randr need test/apply of mode, position, scale and enablement.
 
-**Implementation and policy:** Backend test/commit applies batches; scale validation now rejects fractional/nonfinite/below-one scales to match Shale policy.
+**Implementation and policy:** Backend test/commit applies batches; startup now publishes default-profile outputs as heads. The shared test/apply policy rejects fractional/nonfinite/below-one scale. Wire tests cover discovery, fractional failure and integer test/apply/restoration.
 
 **Code surface:**
 
@@ -1117,7 +1123,7 @@ Structured source: vault-owned wayland-protocols.json, mirrored here for standal
 - [src/output.c](../../src/output.c) — shale_output_configure_many
 
 **Evidence:** implemented; startup heads and integer scale transactions tested.
-- test/contract_multimonitor.sh: test-source; execution pending for this catalogue
+- test/contract_multimonitor.sh: test source; execution evidence, when available, is recorded separately
 - .wiki/evidence/wayland/WL-47.txt: PASS: meson test -C build wayland_output-scale; automated headless behavior only, see remaining acceptance
 
 **Remaining acceptance:** Real output-management test/apply scale rejection, advertised EDID selection, transactional failures and physical reconnect.
@@ -1139,7 +1145,7 @@ Structured source: vault-owned wayland-protocols.json, mirrored here for standal
 - [src/protocols.c](../../src/protocols.c) — power_mode
 
 **Evidence:** implemented; power feedback and monitor ownership tested.
-- test/desktop_protocol_contract.py: test-source; execution pending for this catalogue
+- test/desktop_protocol_contract.py: test source; execution evidence, when available, is recorded separately
 - .wiki/evidence/wayland/WL-48.txt: PASS: meson test -C build wayland_power; automated headless behavior only, see remaining acceptance
 
 **Remaining acceptance:** Wire off/on mode feedback and clean exit tested; verify no workspace migration, failure recovery, lock and physical DPMS.
@@ -1272,8 +1278,8 @@ Structured source: vault-owned wayland-protocols.json, mirrored here for standal
 - [src/session_lock.c](../../src/session_lock.c) — lock covers
 
 **Evidence:** source-audited.
-- test/screencopy_smoke.sh: test-source; execution pending for this catalogue
-- test/session_lock_contract.py: test-source; execution pending for this catalogue
+- test/screencopy_smoke.sh: test source; execution evidence, when available, is recorded separately
+- test/session_lock_contract.py: test source; execution evidence, when available, is recorded separately
 
 **Remaining acceptance:** SHM/DMA-BUF, damage/cursor/scale/transform and real recording; capture stays protected through lock/hotplug.
 
@@ -1294,7 +1300,7 @@ Structured source: vault-owned wayland-protocols.json, mirrored here for standal
 - [src/main.c](../../src/main.c) — wlr_ext_output_image_capture_source_manager_v1_create
 
 **Evidence:** source-audited.
-- test/ext_image_copy_smoke.sh: test-source; execution pending for this catalogue
+- test/ext_image_copy_smoke.sh: test source; execution evidence, when available, is recorded separately
 
 **Remaining acceptance:** Multi-frame output capture, cursor, damage, resize/teardown, SHM/DMA-BUF and lock.
 
@@ -1318,8 +1324,8 @@ Structured source: vault-owned wayland-protocols.json, mirrored here for standal
 - [src/surface.c](../../src/surface.c) — toplevel_capture_create
 
 **Evidence:** source-audited.
-- test/ext_image_copy_client.c: test-source; execution pending for this catalogue
-- test/session_lock_contract.py: test-source; execution pending for this catalogue
+- test/ext_image_copy_client.c: test source; execution evidence, when available, is recorded separately
+- test/session_lock_contract.py: test source; execution evidence, when available, is recorded separately
 
 **Remaining acceptance:** Pixel isolation, hidden/obscured window, resize/close, fences and capture revocation; real PipeWire/OBS remains.
 

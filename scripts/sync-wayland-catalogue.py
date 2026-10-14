@@ -41,6 +41,14 @@ def render(vault):
         'Structured source: ' + ('wayland-protocols.json in this vault folder.' if vault else
         'vault-owned wayland-protocols.json, mirrored here for standalone clones.') +
         ' Regenerate with python3 scripts/sync-wayland-catalogue.py; --check verifies both snapshots.', '',
+        '## Implementation progress', '',
+        str(sum(bool([e for e in row['evidence'] if e['path'].startswith('.wiki/evidence/wayland/')]) for row in entries)) +
+        ' entries have new implementation/fix evidence in this batch. ' +
+        str(sum(row['implementation_state'] == 'missing' for row in entries)) +
+        ' entries remain unimplemented. This is not a count of fully conformant protocols.', '',
+        'Per-protocol logs live in .wiki/evidence/wayland/. Each implementation slice has its own Conventional Commit. '
+        'The shared lifecycle and client harness have separate infrastructure commits. '
+        'No production session was replaced or restarted.', '',
         '## Inventory', '',
         '| ID | Entry | Area | Current evidence/state |',
         '| --- | --- | --- | --- |',

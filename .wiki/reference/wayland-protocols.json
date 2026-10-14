@@ -26,7 +26,7 @@
       "evidence": [
         {
           "path": "test/headless_client.c",
-          "level": "test-source; execution pending for this catalogue"
+          "level": "test source; execution evidence, when available, is recorded separately"
         }
       ],
       "acceptance": "Map/destroy nested synchronized and desynchronized surfaces; verify ordering and pixels.",
@@ -53,7 +53,7 @@
       "evidence": [
         {
           "path": "test/headless_client.c",
-          "level": "test-source; execution pending for this catalogue"
+          "level": "test source; execution evidence, when available, is recorded separately"
         }
       ],
       "acceptance": "Map SHM formats, damage and release; reject malformed buffers.",
@@ -80,7 +80,7 @@
       "evidence": [
         {
           "path": "test/desktop_protocol_client.c",
-          "level": "test-source; execution pending for this catalogue"
+          "level": "test source; execution evidence, when available, is recorded separately"
         },
         {
           "path": ".wiki/evidence/wayland/WL-03.txt",
@@ -167,7 +167,7 @@
       "evidence": [
         {
           "path": "test/desktop_protocol_client.c",
-          "level": "test-source; execution pending for this catalogue"
+          "level": "test source; execution evidence, when available, is recorded separately"
         }
       ],
       "acceptance": "Cross-client clipboard payload; validated pointer/touch drags, icon position, cancellation, lock and client destruction.",
@@ -202,7 +202,7 @@
       "evidence": [
         {
           "path": "test/test_session_lock.c",
-          "level": "test-source; execution pending for this catalogue"
+          "level": "test source; execution evidence, when available, is recorded separately"
         }
       ],
       "acceptance": "Device add/remove updates capabilities; no keys/buttons leak across focus/lock/modal transitions.",
@@ -233,7 +233,7 @@
       "evidence": [
         {
           "path": "test/contract_multimonitor.sh",
-          "level": "test-source; execution pending for this catalogue"
+          "level": "test source; execution evidence, when available, is recorded separately"
         },
         {
           "path": ".wiki/evidence/wayland/WL-08.txt",
@@ -269,7 +269,7 @@
       "evidence": [
         {
           "path": "test/ext_image_copy_client.c",
-          "level": "test-source; execution pending for this catalogue"
+          "level": "test source; execution evidence, when available, is recorded separately"
         }
       ],
       "acceptance": "Pixel assertions for crops, transforms, invalid dimensions and scale interactions.",
@@ -417,7 +417,7 @@
       "implementation_state": "partial; repeated fullscreen and cancellable close lifecycle tested",
       "what": "Desktop window and popup roles",
       "why": "Normal apps need size/state negotiation, fullscreen, interaction and correctly positioned menus.",
-      "implementation": "Shale maps roles and configures tiling. This slice handles fullscreen and validated floating move/resize, and removes close-timeout unmanagement. Other v3 limitations, bounds, minimize/maximize policy and popup unconstraining remain.",
+      "implementation": "Shale maps xdg v3 roles and configures tiling. This slice handles initial/mapped fullscreen, preserves tiled restoration under repeated requests, validates floating move/resize serials and retains live windows through close/save/cancel. Bounds/capabilities/suspend, maximize/minimize policy, popup unconstraining, requested-output changes while already floating/fullscreen and activation policy remain open.",
       "code_surface": [
         {
           "path": "src/surface.c",
@@ -435,14 +435,14 @@
       "evidence": [
         {
           "path": "test/desktop_protocol_contract.py",
-          "level": "test-source; execution pending for this catalogue"
+          "level": "test source; execution evidence, when available, is recorded separately"
         },
         {
           "path": ".wiki/evidence/wayland/WL-15.txt",
           "level": "PASS: meson test -C build wayland_xdg-shell; automated headless behavior only, see remaining acceptance"
         }
       ],
-      "acceptance": "Initial/mapped fullscreen including requested output; save/cancel lifecycle; edge popups; negotiated capabilities and ping/pong.",
+      "acceptance": "Repeated enter/exit fullscreen and ignored close beyond two seconds are wire-tested. Add initial fullscreen and requested-output/floating-target coverage; popup positioning, negotiated capabilities, ping/pong and real save/cancel dialogs remain.",
       "original_audit": "v3 only (no bounds, wm_capabilities, suspended). Fullscreen, minimize, move, resize and window-menu requests are ignored; maximize is acknowledged only. Popups aren't unconstrained. No ping/pong.",
       "specifications": [
         "subprojects/wayland-protocols/stable/xdg-shell/xdg-shell.xml \u2014 https://gitlab.freedesktop.org/wayland/wayland-protocols/-/blob/main/stable/xdg-shell/xdg-shell.xml"
@@ -466,7 +466,7 @@
       "evidence": [
         {
           "path": "test/headless_client.c",
-          "level": "test-source; execution pending for this catalogue"
+          "level": "test source; execution evidence, when available, is recorded separately"
         }
       ],
       "acceptance": "Real GTK/Qt decoration negotiation and mode changes; no duplicate client/server borders.",
@@ -567,7 +567,7 @@
       "evidence": [
         {
           "path": "test/contract_xwayland.sh",
-          "level": "test-source; execution pending for this catalogue"
+          "level": "test source; execution evidence, when available, is recorded separately"
         },
         {
           "path": ".wiki/evidence/wayland/WL-20.txt",
@@ -602,11 +602,11 @@
       "evidence": [
         {
           "path": "test/session_lock_contract.py",
-          "level": "test-source; execution pending for this catalogue"
+          "level": "test source; execution evidence, when available, is recorded separately"
         },
         {
           "path": "test/test_session_lock.c",
-          "level": "test-source; execution pending for this catalogue"
+          "level": "test source; execution evidence, when available, is recorded separately"
         }
       ],
       "acceptance": "Physical GPU lock/crash/recovery, hotplug, VT and protected capture; headless evidence is not hardware acceptance.",
@@ -663,7 +663,7 @@
       "evidence": [
         {
           "path": "test/desktop_protocol_client.c",
-          "level": "test-source; execution pending for this catalogue"
+          "level": "test source; execution evidence, when available, is recorded separately"
         },
         {
           "path": ".wiki/evidence/wayland/WL-23.txt",
@@ -724,14 +724,14 @@
       "evidence": [
         {
           "path": "test/desktop_protocol_client.c",
-          "level": "test-source; execution pending for this catalogue"
+          "level": "test source; execution evidence, when available, is recorded separately"
         },
         {
           "path": ".wiki/evidence/wayland/WL-25.txt",
           "level": "PASS: meson test -C build wayland_bell; automated headless behavior only, see remaining acceptance"
         }
       ],
-      "acceptance": "Request roundtrip tested; background urgency, focused/null-surface behavior and cleanup need behavioral assertions.",
+      "acceptance": "The wire contract verifies an unfocused managed toplevel becomes urgent. Focused/null-surface no-op policy and application integration remain for broader acceptance.",
       "original_audit": "Terminal bell to urgency.",
       "specifications": [
         "subprojects/wayland-protocols/staging/xdg-system-bell/xdg-system-bell-v1.xml \u2014 https://gitlab.freedesktop.org/wayland/wayland-protocols/-/blob/main/staging/xdg-system-bell/xdg-system-bell-v1.xml"
@@ -877,7 +877,7 @@
       "evidence": [
         {
           "path": "test/desktop_protocol_client.c",
-          "level": "test-source; execution pending for this catalogue"
+          "level": "test source; execution evidence, when available, is recorded separately"
         },
         {
           "path": ".wiki/evidence/wayland/WL-31-input.txt",
@@ -916,7 +916,7 @@
       "evidence": [
         {
           "path": "test/desktop_protocol_client.c",
-          "level": "test-source; execution pending for this catalogue"
+          "level": "test source; execution evidence, when available, is recorded separately"
         },
         {
           "path": ".wiki/evidence/wayland/WL-32.txt",
@@ -1085,7 +1085,7 @@
       "evidence": [
         {
           "path": "test/desktop_protocol_contract.py",
-          "level": "test-source; execution pending for this catalogue"
+          "level": "test source; execution evidence, when available, is recorded separately"
         },
         {
           "path": ".wiki/evidence/wayland/WL-38.txt",
@@ -1120,7 +1120,7 @@
       "evidence": [
         {
           "path": "test/desktop_protocol_contract.py",
-          "level": "test-source; execution pending for this catalogue"
+          "level": "test source; execution evidence, when available, is recorded separately"
         }
       ],
       "acceptance": "Idle/resumed wire transitions with visibility/inhibitor lifecycle; input activity and input-idle variant remain.",
@@ -1199,7 +1199,7 @@
       "evidence": [
         {
           "path": "test/ext_image_copy_client.c",
-          "level": "test-source; execution pending for this catalogue"
+          "level": "test source; execution evidence, when available, is recorded separately"
         }
       ],
       "acceptance": "Title/app_id changes, stable identity and closed/destroyed lifecycle independently of capture.",
@@ -1256,7 +1256,7 @@
       "evidence": [
         {
           "path": "test/security_context_client.c",
-          "level": "test-source; execution pending for this catalogue"
+          "level": "test source; execution evidence, when available, is recorded separately"
         }
       ],
       "acceptance": "Focused-independent clipboard/primary ownership, history replacement and sandbox registry plus bind denial.",
@@ -1287,7 +1287,7 @@
       "evidence": [
         {
           "path": "test/desktop_protocol_client.c",
-          "level": "test-source; execution pending for this catalogue"
+          "level": "test source; execution evidence, when available, is recorded separately"
         },
         {
           "path": ".wiki/evidence/wayland/WL-45.txt",
@@ -1322,7 +1322,7 @@
       "evidence": [
         {
           "path": "test/security_context_client.c",
-          "level": "test-source; execution pending for this catalogue"
+          "level": "test source; execution evidence, when available, is recorded separately"
         },
         {
           "path": ".wiki/evidence/wayland/WL-46.txt",
@@ -1343,7 +1343,7 @@
       "implementation_state": "implemented; startup heads and integer scale transactions tested",
       "what": "Output configuration transactions",
       "why": "kanshi/wlr-randr need test/apply of mode, position, scale and enablement.",
-      "implementation": "Backend test/commit applies batches; scale validation now rejects fractional/nonfinite/below-one scales to match Shale policy.",
+      "implementation": "Backend test/commit applies batches; startup now publishes default-profile outputs as heads. The shared test/apply policy rejects fractional/nonfinite/below-one scale. Wire tests cover discovery, fractional failure and integer test/apply/restoration.",
       "code_surface": [
         {
           "path": "src/output_management.c",
@@ -1357,7 +1357,7 @@
       "evidence": [
         {
           "path": "test/contract_multimonitor.sh",
-          "level": "test-source; execution pending for this catalogue"
+          "level": "test source; execution evidence, when available, is recorded separately"
         },
         {
           "path": ".wiki/evidence/wayland/WL-47.txt",
@@ -1388,7 +1388,7 @@
       "evidence": [
         {
           "path": "test/desktop_protocol_contract.py",
-          "level": "test-source; execution pending for this catalogue"
+          "level": "test source; execution evidence, when available, is recorded separately"
         },
         {
           "path": ".wiki/evidence/wayland/WL-48.txt",
@@ -1558,11 +1558,11 @@
       "evidence": [
         {
           "path": "test/screencopy_smoke.sh",
-          "level": "test-source; execution pending for this catalogue"
+          "level": "test source; execution evidence, when available, is recorded separately"
         },
         {
           "path": "test/session_lock_contract.py",
-          "level": "test-source; execution pending for this catalogue"
+          "level": "test source; execution evidence, when available, is recorded separately"
         }
       ],
       "acceptance": "SHM/DMA-BUF, damage/cursor/scale/transform and real recording; capture stays protected through lock/hotplug.",
@@ -1589,7 +1589,7 @@
       "evidence": [
         {
           "path": "test/ext_image_copy_smoke.sh",
-          "level": "test-source; execution pending for this catalogue"
+          "level": "test source; execution evidence, when available, is recorded separately"
         }
       ],
       "acceptance": "Multi-frame output capture, cursor, damage, resize/teardown, SHM/DMA-BUF and lock.",
@@ -1621,11 +1621,11 @@
       "evidence": [
         {
           "path": "test/ext_image_copy_client.c",
-          "level": "test-source; execution pending for this catalogue"
+          "level": "test source; execution evidence, when available, is recorded separately"
         },
         {
           "path": "test/session_lock_contract.py",
-          "level": "test-source; execution pending for this catalogue"
+          "level": "test source; execution evidence, when available, is recorded separately"
         }
       ],
       "acceptance": "Pixel isolation, hidden/obscured window, resize/close, fences and capture revocation; real PipeWire/OBS remains.",
