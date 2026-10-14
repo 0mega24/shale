@@ -467,7 +467,7 @@ struct shale_toplevel *shale_desktop_toplevel_at(struct shale_server *server,
 	}
 
 	/* Cropped CSD content needs its geometry offset restored for input-space
-	 * hit-testing. See "CSD geometry" in docs/design-notes.md. */
+	 * hit-testing. See "CSD geometry" in .wiki/reference/design-notes.md. */
 	if (toplevel != NULL && toplevel->xdg_toplevel != NULL &&
 	    *surface == shale_toplevel_surface(toplevel)) {
 		struct wlr_box geo = toplevel->xdg_toplevel->base->geometry;

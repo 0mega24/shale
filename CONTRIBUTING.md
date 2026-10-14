@@ -22,7 +22,7 @@ This repo uses [Conventional Commits](https://www.conventionalcommits.org/):
 | `init` | first commit of a new component or the repo itself |
 | `feat` | new behavior |
 | `fix` | bug fix |
-| `docs` | documentation only (`docs/`, `README.md`, comments) |
+| `docs` | documentation only (`.wiki/`, `README.md`, comments) |
 | `refactor` | code change with no behavior change |
 | `test` | adding or fixing tests only |
 | `chore` | build config, tooling, dependency pins, `.gitignore` |

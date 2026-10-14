@@ -1,4 +1,4 @@
-# No-unknown-subject/flag sweep (docs/ipc.md §5): every subject must reject
+# No-unknown-subject/flag sweep (.wiki/reference/ipc.md §5): every subject must reject
 # a garbage flag/verb with a clean parse error, never a crash or hang, and
 # an entirely unrecognized subject name must be rejected the same way.
 # framing.sh already covers malformed-frame handling; this covers

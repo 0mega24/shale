@@ -738,7 +738,7 @@ static bool parse_monitor(int argc, char **argv,
 				    err, errlen,
 				    "--scale requires a whole number >= 1 "
 				    "(fractional per-output scaling is not "
-				    "implemented, see SCOPE.md), got '%s'",
+				    "implemented, see .wiki/MASTER.md), got '%s'",
 				    argv[i]);
 				return false;
 			}

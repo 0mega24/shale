@@ -875,7 +875,7 @@ struct shale_keyboard {
 };
 
 /* A lone contact emulates pointer input; concurrent contacts use wl_touch.
- * See docs/design-notes.md for the toolkit compatibility rationale. */
+ * See .wiki/reference/design-notes.md for the toolkit compatibility rationale. */
 enum shale_touch_contact_mode {
 	SHALE_TOUCH_CONTACT_PENDING,  /* sole contact, tap-vs-drag undecided */
 	SHALE_TOUCH_CONTACT_DRAGGING, /* sole contact, pointer button held */

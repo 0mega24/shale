@@ -1,6 +1,6 @@
 #!/bin/sh
 # Wraps phase4_tty_daily_drive_release.sh with the actual instrumentation
-# docs/perf-plan-2026-07-29.md Open Item 2 asked for and never captured:
+# .wiki/archive/docs/perf-plan-2026-07-29.md Open Item 2 asked for and never captured:
 # a `perf record -g` CPU profile, an optional `valgrind --tool=massif` heap
 # profile, `intel_gpu_top` GPU-busy sampling, and periodic `shalec query
 # --perf` frame-timing snapshots (avg/max wlr_scene_output_commit us, live

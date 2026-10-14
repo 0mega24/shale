@@ -5,7 +5,7 @@
 set -euo pipefail
 
 root=${1:-.}
-doc="$root/docs/configuration-and-features.md"
+doc="$root/.wiki/reference/configuration-and-features.md"
 config_src="$root/src/config.c"
 lua_src="$root/src/config_lua.c"
 parse_src="$root/src/ipc/parse.c"

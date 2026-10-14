@@ -1,5 +1,5 @@
 # wm -R (--restart-hard) disconnects every client and execv's a fresh
-# compositor process (docs/ipc.md's note on -r/-R). This MUST be the very
+# compositor process (.wiki/reference/ipc.md's note on -r/-R). This MUST be the very
 # last thing the contract suite does: everything after it talks to a brand
 # new process with reset state, sharing the same $SHALE_PID (execv keeps
 # the pid) and the same socket path (the new process unlinks/rebinds it).

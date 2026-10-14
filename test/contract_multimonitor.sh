@@ -45,14 +45,14 @@ out=$("$SHALEC_BIN" query -M)
 mon_count=$(printf '%s\n' "$out" | grep -c .)
 [ "$mon_count" -eq 2 ] || fail "expected 2 headless monitors, got $mon_count: $out"
 
-# docs/ipc.md §11's "<MAKE>:<MODEL>:<SERIAL>" identity selector form
-# (docs/execution-plan-2026-07-27.md Step 5). Headless outputs have no real
+# .wiki/reference/ipc.md §11's "<MAKE>:<MODEL>:<SERIAL>" identity selector form
+# (.wiki/archive/docs/execution-plan-2026-07-27.md Step 5). Headless outputs have no real
 # EDID, so each falls back to "unknown:unknown:<connector>" -- still two
 # distinct, real identity strings since the two headless connectors differ,
-# which is exactly the fallback case docs/ipc.md §11 documents ("stable
+# which is exactly the fallback case .wiki/reference/ipc.md §11 documents ("stable
 # within one boot"). This only tests the SELECTOR form against a currently-
 # connected monitor; the pending-profile store for a not-yet-connected
-# identity is Stage 4b work (docs/roadmap.md), not implemented yet.
+# identity is Stage 4b work (.wiki/archive/docs/roadmap.md), not implemented yet.
 mon_json=$("$SHALEC_BIN" query -M --json)
 identities=$(printf '%s' "$mon_json" | python3 -c '
 import json, sys

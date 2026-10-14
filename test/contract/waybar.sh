@@ -2,13 +2,13 @@
 # module would actually use -- an identity-bearing monitor query at
 # startup, a live --json event subscription for incremental redraws, and
 # terse one-shot queries for workspace/window text -- and checks the JSON
-# shapes stay stable together, not just in isolation (docs/ipc.md §6/§9).
+# shapes stay stable together, not just in isolation (.wiki/reference/ipc.md §6/§9).
 # Gated on HEADLESS_CLIENT_BIN like contract/node.sh, since a window needs
 # to map before there's a real node to focus/query.
 #
 # Subscribes to node_add/node_remove alongside node_focus/desktop_focus:
 # these two were found unemitted anywhere in the codebase while first
-# writing this test (see PROJECT_STATUS.md's "Event catalogue gap" note)
+# writing this test (see .wiki/archive/PROJECT_STATUS.md's "Event catalogue gap" note)
 # and are now wired from the actual tree insert/remove sites in
 # src/tree.c, so a bar module can redraw its window list on window
 # map/unmap without polling. node_stack/node_geometry/pointer_action/

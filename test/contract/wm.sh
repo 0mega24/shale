@@ -3,7 +3,7 @@
 out=$("$SHALEC_BIN" wm -g)
 case "$out" in
 	WM*) ;;
-	*) fail "wm -g expected a report-shaped string starting with 'WM' (docs/ipc.md's bspwm-style report grammar), got '$out'" ;;
+	*) fail "wm -g expected a report-shaped string starting with 'WM' (.wiki/reference/ipc.md's bspwm-style report grammar), got '$out'" ;;
 esac
 
 EXPECT_FAIL_CONTAINS="could not open"
@@ -74,7 +74,7 @@ case "$out" in
 esac
 
 # wm -r resets the runtime config/rule/bind stores in place without
-# touching the tree or any client connection (docs/ipc.md's note on -r/-R).
+# touching the tree or any client connection (.wiki/reference/ipc.md's note on -r/-R).
 # The compiled-in default is "2" (config.sh depends on the same constant);
 # don't re-read the live value here since test/contract/config.sh already
 # left border_width at "7" by this point in the run.

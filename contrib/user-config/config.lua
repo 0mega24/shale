@@ -1,6 +1,6 @@
 -- config.lua: runtime settings, ported from ~/.config/bspwm/bspwmrc and the
 -- effect-relevant bits of ~/.config/picom/picom.conf (shale replaces picom
--- entirely -- see docs/ipc.md §9/§12 in the shale tree -- so picom itself
+-- entirely -- see .wiki/reference/ipc.md §9/§12 in the shale tree -- so picom itself
 -- should NOT be started from autostart.lua once this is in place).
 --
 -- Deliberately NOT set here: animation.window_open/_close/_move/_resize
@@ -10,7 +10,7 @@
 -- cubic-bezier(0.75,1.5,0.25,1.0) open / (0.5,1.25,0.75,0.9) close) were
 -- themselves derived from this exact picom.conf's top-level `animations =`
 -- block -- setting the legacy keys here would be redundant, and per
--- docs/ipc.md §12 they can only ever *extend* a duration the profile
+-- .wiki/reference/ipc.md §12 they can only ever *extend* a duration the profile
 -- already drives, never add a track it omits.
 
 local M = {}

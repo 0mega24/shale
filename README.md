@@ -1,67 +1,62 @@
 # shale
 
-a bspwm-shaped compositor for wayland
+A BSP tiling Wayland compositor built on wlroots and SceneFX. Shale owns the
+window tree, input, scene policy and IPC; `shalec` is its command-line client.
+Lua configuration supplies native bindings, rules, monitor profiles, workspace
+groups, autostart and idle policy.
 
-Shale is a tiling Wayland compositor that collapses the design DNA of
-**bspwm** and **picom** into one process. A BSP tree window layout,
-socket-driven IPC, a tiny CLI client, and scenefx-backed blur/corner
-effects live in one readable C codebase. Built on
-[wlroots](https://gitlab.freedesktop.org/wlroots/wlroots) and
-[scenefx](https://github.com/wlrfx/scenefx). Hotkeys are moving from a
-bundled sxhkdrc-parsing shim (`shale-hkd`, removed in Phase 4a) to a
-built-in Lua config core — see `docs/roadmap.md` Stage 4a.
+The [master record](.wiki/MASTER.md) is the single source for scope, implementation
+status, technical debt, fix order and release gates. Read it before adding features.
+All project documentation lives in [`.wiki`](.wiki/README.md); previous plans and
+audits are preserved as explicitly superseded history.
 
-The compositor owns the tree, input grabs, effect state, and IPC socket.
-External programs configure it through `shalec`, following the
-`bspc`-shaped command surface in `docs/ipc.md`.
+## Build and check
 
-For one consolidated inventory of the Lua API, runtime configuration
-defaults, rules, IPC subjects and events, and implemented/planned feature
-status, see `docs/configuration-and-features.md`.
-
-OBS, Zoom, browser screen sharing, portal routing, and the capture validation
-matrix are documented in `docs/screen-capture.md`.
-
-## Status
-
-The v2 scenefx rebuild builds, links, and passes its test suite
-(`meson test -C build`). Phases 0-3 are implemented with contract-test
-coverage; Phases 5-6 (multi-monitor/hotplug, scratchpad, Xwayland, rules,
-session-lock, screencopy, xdg-decoration) are also substantially
-implemented. See `docs/phase-audit.md` for the authoritative per-phase
-gate status, `docs/roadmap.md` for phase definitions, and `SCOPE.md` for
-what's in/later/never.
-
-## Components
-
-| Binary | Role |
-|---|---|
-| `shale` | the compositor, session leader, BSP tree, render pipeline, IPC server |
-| `shalec` | CLI client, mirrors `bspc` (`shalec node -f west`, `shalec query -T`, ...) |
-| `shale-hkd` | hotkey shim, parses an existing `sxhkdrc` and replays bindings via IPC — removed in Phase 4a, superseded by the Lua config core's `bind()` |
-| `shalerc` | startup script, `~/.config/shale/shalerc`, a sequence of `shalec` calls — superseded by `~/.config/shale/init.lua` after Phase 4a, kept as a shell-scripting example |
-
-## Building
-
-The build system is meson/ninja, matching wlroots and sway:
+Required development dependencies are declared in `meson.build`: a C toolchain,
+Meson/Ninja, compatible wlroots 0.20 and SceneFX 0.5, Wayland/protocols/scanner,
+LuaJIT, xkbcommon, Pixman, GLES2, Cairo/Pango, Fontconfig and FreeType. Meson wraps
+provide wlroots/SceneFX fallbacks; the SceneFX wrap pins the artifact-fix revision.
+System dependency builds must follow the provenance notes in the master record.
 
 ```sh
 meson setup build
-ninja -C build
-meson test -C build
+meson compile -C build
+meson test -C build --suite shale:unit --print-errorlogs
+meson test -C build --suite shale:contract --print-errorlogs
+bash scripts/check-ipc-verb-coverage.sh
+bash scripts/check-user-surface-coverage.sh
+python3 scripts/check-wiki.py
 ```
 
-During the Phase 0/1 transition, configure or compile failures may indicate
-the expected scenefx/wlroots migration work rather than a regression in the
-tree or IPC logic. Check `docs/phase-audit.md` before treating a failure as
-unexpected.
+Headless contracts require a working SceneFX GLES renderer environment, Python
+and the test-client dependencies. See the [testing reference](.wiki/reference/testing.md)
+for what is registered and what requires manual hardware validation. Current test
+results and unresolved failures belong only in the master record.
 
-## Design constraint
+## Configure and use
 
-If a subsystem can't be understood in a weekend of reading, it doesn't
-belong.
+Startup looks for `$XDG_CONFIG_HOME/shale/init.lua` (otherwise
+`~/.config/shale/init.lua`), then `/etc/xdg/shale/init.lua`, then embedded defaults.
+The repository includes optional examples in `contrib/user-config/`; review their
+machine-specific monitor, terminal and autostart assumptions before using them.
+The installed first-run/package path is still tracked as debt in the master record.
 
-## License
+```sh
+shalec query -T
+shalec node -f west
+shalec config border_width 2
+```
 
-BSD-2-Clause. See `LICENSE`. picom is cited as design inspiration only; no
-MPL-2.0 source is included anywhere in this repository.
+See the [configuration reference](.wiki/reference/configuration-and-features.md),
+[IPC specification](.wiki/reference/ipc.md) and [screen-capture setup](.wiki/reference/screen-capture.md).
+`shale-hkd` was removed; hotkeys are implemented by the built-in Lua/native binding core.
+`contrib/shalerc.example` is a legacy shell-scripting example.
+
+## Design and license
+
+Keep subsystem ownership understandable and preserve SceneFX-owned damage and
+rendering mechanisms. See [architecture](.wiki/reference/architecture.md),
+[design rationale](.wiki/reference/design-notes.md) and [style](.wiki/reference/STYLE_GUIDE.md).
+
+BSD-2-Clause; see [LICENSE](LICENSE). picom is design inspiration; no MPL-2.0 source
+is included in Shale.

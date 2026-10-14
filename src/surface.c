@@ -100,12 +100,12 @@ static void apply_content_crop(struct wlr_scene_buffer *buffer, int sx,
 		wlr_scene_buffer_set_source_box(buffer, NULL);
 	}
 	/* Cropped buffers require an explicit destination size to remain 1:1.
-	 * See "CSD geometry" in docs/design-notes.md. */
+	 * See "CSD geometry" in .wiki/reference/design-notes.md. */
 	wlr_scene_buffer_set_dest_size(buffer, ctx->dest_w, ctx->dest_h);
 }
 
 /* Crop invisible CSD margins and size the visible root content as one unit.
- * This must run after every client commit; see docs/design-notes.md. */
+ * This must run after every client commit; see .wiki/reference/design-notes.md. */
 static void sync_toplevel_content_crop(struct shale_toplevel *toplevel,
 				       int dest_w, int dest_h) {
 	if (toplevel == NULL || toplevel->scene_tree == NULL) {

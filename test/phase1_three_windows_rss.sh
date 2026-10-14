@@ -1,8 +1,8 @@
 #!/bin/sh
-# Phase 1 exit-test evidence (docs/roadmap.md): "Compositor stays under
+# Phase 1 exit-test evidence (.wiki/archive/docs/roadmap.md): "Compositor stays under
 # 200 MB RSS with three windows open" (a regression guard against the v1
 # baseline of ~91 MB RSS under GLES2/Mesa, recorded in
-# docs/archive/phase-audit-v1.md, not a new target).
+# .wiki/archive/docs/archive/phase-audit-v1.md, not a new target).
 #
 # Boots a real headless shale, maps three real xdg-shell clients
 # concurrently and leaves them mapped (unlike

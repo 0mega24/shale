@@ -1,6 +1,6 @@
 -- autostart.lua: ported from ~/.config/scripts/startup/startup.sh (run
 -- once by autostart{} at session startup, never again on a SIGUSR1
--- reload -- docs/roadmap.md Stage 4b), with every X11-specific piece
+-- reload -- .wiki/archive/docs/roadmap.md Stage 4b), with every X11-specific piece
 -- dropped rather than carried over as an Xwayland client:
 --   - picom: shale IS the compositor and owns effects/animation itself
 --     now (config.lua/rules.lua); running picom alongside it would fight
@@ -9,7 +9,7 @@
 --     current layout to picom via an X property. shale's monocle mode is
 --     native (desktop -l monocle, borderless_monocle/gapless_monocle in
 --     config.lua), nothing external needs to observe it.
---   - xss-lock: idle.lua's idle{} is the native replacement (docs/ipc.md's
+--   - xss-lock: idle.lua's idle{} is the native replacement (.wiki/reference/ipc.md's
 --     `idle_state` event / Stage 4c).
 --   - polybar: replaced with quickshell below (a native Wayland shell, not
 --     an Xwayland client) rather than left running as one.

@@ -37,12 +37,12 @@ end
 -- send the focused node to that desktop on its own monitor -- sxhkdrc's
 -- `super + {_,shift + }{1-9,0}` -> `bspc {desktop -f, node -d}
 -- '^{1-9,10}'`. shale has no bspwm-style `^N` ordinal desktop selector
--- (docs/ipc.md §4), so this targets desktops by NAME instead -- same
+-- (.wiki/reference/ipc.md §4), so this targets desktops by NAME instead -- same
 -- "1".."9","0" numbering as the sxhkdrc ring (0 is the tenth desktop),
 -- now declared per-monitor in monitors.lua.
 --
 -- Now that monitors.lua pairs desktop N across every live monitor into
--- group N (docs/ipc.md §13), super+N activates the whole group rather
+-- group N (.wiki/reference/ipc.md §13), super+N activates the whole group rather
 -- than just focusing desktop N on the currently-focused monitor -- so
 -- "workspace 3" switches the laptop panel and both dock externals
 -- together instead of leaving the other outputs on whatever they were

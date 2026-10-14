@@ -1,10 +1,10 @@
 # monitor subject: runtime headless output hotplug
-# (docs/execution-plan-2026-07-27.md Step 5). Contract-tests
+# (.wiki/archive/docs/execution-plan-2026-07-27.md Step 5). Contract-tests
 # monitor_connect/monitor_disconnect over `subscribe` for the first time --
-# previously build-verified/manually verified only (see docs/phase-audit.md
+# previously build-verified/manually verified only (see .wiki/archive/docs/phase-audit.md
 # Phase 3), since there was no way to add or remove a headless output after
 # boot. src/main.c's SIGUSR2/SIGHUP handlers are test-only scaffolding (not
-# in docs/ipc.md, no man page): they find the headless backend at runtime
+# in .wiki/reference/ipc.md, no man page): they find the headless backend at runtime
 # via wlr_multi_for_each_backend and add/destroy a wlr_headless output,
 # which drives the real server_new_output()/output_destroy() emit sites in
 # src/output.c exactly like a real hotplug would.
@@ -84,7 +84,7 @@ kill "$SUB_PID" 2>/dev/null
 wait "$SUB_PID" 2>/dev/null || true
 SUB_PID=""
 
-# Terse mode too, per docs/ipc.md's catalogue shape ("monitor_connect 0x02
+# Terse mode too, per .wiki/reference/ipc.md's catalogue shape ("monitor_connect 0x02
 # DEL:U2720Q:ABC123").
 >"$SUB_OUT"
 "$SHALEC_BIN" subscribe monitor_connect monitor_disconnect >"$SUB_OUT" 2>&1 &

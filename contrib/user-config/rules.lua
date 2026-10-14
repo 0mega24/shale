@@ -2,7 +2,7 @@
 -- rule -a` lines and the per-app-id `rules:` blocks in
 -- ~/.config/picom/picom.conf (shale owns effects/animation directly now,
 -- so those picom rules become shale rule() effect options instead of
--- picom config -- see docs/ipc.md §9/§12 in the shale tree).
+-- picom config -- see .wiki/reference/ipc.md §9/§12 in the shale tree).
 
 local M = {}
 
@@ -44,7 +44,7 @@ function M.setup()
 		-- No `locked=on` here (bspwmrc set it to stop the window from being
 		-- accidentally tiled): unlike the bspwm scratchpad fork, shale's
 		-- scratchpad windows are never inserted into the BSP tree at all
-		-- (docs/ipc.md §10), so there's nothing for a lock flag to guard
+		-- (.wiki/reference/ipc.md §10), so there's nothing for a lock flag to guard
 		-- against in the first place.
 		rule(profile.pattern, {state = "scratch"})
 	end
@@ -70,7 +70,7 @@ function M.setup()
 	-- picom.conf's Dunst rule: slide-in/out from the right, 0.07s.
 	rule("Dunst", {animation = "slide-right"})
 	-- Covers a Dunst build with native wlr-layer-shell support too (no
-	-- app-id/class on a layer surface, only a namespace -- docs/ipc.md §12).
+	-- app-id/class on a layer surface, only a namespace -- .wiki/reference/ipc.md §12).
 	config("animation.layer.dunst", "slide-right")
 	rule("*rofi*", {animation = "appear"})
 	config("animation.layer.*rofi*", "appear")

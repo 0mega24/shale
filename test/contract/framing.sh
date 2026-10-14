@@ -1,4 +1,4 @@
-# Wire-framing subject (docs/ipc.md §2): oversized length prefix and
+# Wire-framing subject (.wiki/reference/ipc.md §2): oversized length prefix and
 # non-UTF-8 payloads must close the connection without a status byte, per
 # "Malformed frames ... close the connection rather than returning a status
 # byte." Talks to the raw socket with python3 since shalec always frames

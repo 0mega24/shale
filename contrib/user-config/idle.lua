@@ -1,5 +1,5 @@
 -- idle.lua: native replacement for startup.sh's `xss-lock -- ~/.config/
--- i3lock/lock.sh` (docs/ipc.md's `idle_state` event / Stage 4c). xss-lock
+-- i3lock/lock.sh` (.wiki/reference/ipc.md's `idle_state` event / Stage 4c). xss-lock
 -- had no explicit timeout of its own -- it locked whenever the X server's
 -- own screensaver-idle signal fired, which was configured (if at all)
 -- somewhere else (xset s, a DE setting) that isn't in this tree. The

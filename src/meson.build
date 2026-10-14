@@ -1,4 +1,4 @@
-# src/render.c and src/shaders/ are dropped (docs/audit.md): scenefx owns
+# src/render.c and src/shaders/ are dropped (.wiki/archive/docs/audit.md): scenefx owns
 # damage tracking, blur, and per-window SDF corners now.
 shale_lib_sources = files(
   'animation.c',

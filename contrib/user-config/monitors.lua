@@ -6,8 +6,8 @@
 -- `shalec monitor focused -d 1 2 3 4 5 6 7 8 9 0`, which only ever
 -- reached whichever monitor happened to be focused at startup and left
 -- the two external panels with no ring of their own -- just the single
--- default "Desktop". See docs/ipc.md §13 for the role/group model used
--- here, and docs/configuration-and-features.md's "Structured Lua values"
+-- default "Desktop". See .wiki/reference/ipc.md §13 for the role/group model used
+-- here, and .wiki/reference/configuration-and-features.md's "Structured Lua values"
 -- table for the monitor() field reference.
 
 local M = {}
@@ -45,7 +45,7 @@ function M.setup()
 	-- (default policy) if it's ever briefly lost. Both dock monitors
 	-- collapse their desktop ring onto the laptop role the instant the
 	-- dock disconnects, and auto-restore onto their own identity the
-	-- instant it reconnects (docs/ipc.md §13 `collapse` policy) --
+	-- instant it reconnects (.wiki/reference/ipc.md §13 `collapse` policy) --
 	-- undocking stays a one-cable event instead of leaving desktops
 	-- stranded on a dead output.
 	role("laptop", {identity = LAPTOP, policy = "park"})
@@ -56,7 +56,7 @@ function M.setup()
 	-- currently-live monitor at once, so "workspace 3" means the same
 	-- thing everywhere instead of only ever existing on whichever output
 	-- happens to be focused. Members whose role has no live monitor are
-	-- silently skipped (docs/ipc.md §13), so this degrades cleanly to a
+	-- silently skipped (.wiki/reference/ipc.md §13), so this degrades cleanly to a
 	-- single laptop-only ring when undocked.
 	for _, name in ipairs(M.WORKSPACES) do
 		group(name, {laptop = name, primary = name, secondary = name})

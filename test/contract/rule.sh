@@ -347,7 +347,7 @@ fi
 
 # Option combinations: rule storage round-trips whatever option string it's
 # given, since option validation/application is Phase 5 work
-# (docs/phase-audit.md). Exercise the full documented option set at once.
+# (.wiki/archive/docs/phase-audit.md). Exercise the full documented option set at once.
 "$SHALEC_BIN" rule -a "Alacritty:main:Term" desktop=web monitor=DP-1 \
 	state=floating layer=above follow=on sticky=off hidden=off border=on \
 	center=on opacity=0.8 corner=6 blur=on \
