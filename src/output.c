@@ -1,3 +1,5 @@
+#include <wlr/backend/drm.h>
+#include <wlr/types/wlr_tearing_control_v1.h>
 #include <stdlib.h>
 #include <string.h>
 #include <time.h>
@@ -473,6 +475,60 @@ static void perf_record_commit(struct shale_server *server, uint64_t commit_ns,
 	}
 }
 
+static bool wants_tearing(struct shale_output *output) {
+	struct shale_server *s = output->server;
+	struct shale_desktop *desktop =
+	    output->monitor ? output->monitor->desk : NULL;
+	if (!s->tearing_manager || !desktop || s->session_locked ||
+	    s->easymotion.active ||
+	    s->overview.phase != SHALE_OVERVIEW_HIDDEN ||
+	    s->cursor_mode != SHALE_CURSOR_PASSTHROUGH ||
+	    !shale_config_get_bool_for_desktop(s, desktop,
+					       "render.allow_tearing", false))
+		return false;
+	struct shale_toplevel *toplevel;
+	wl_list_for_each(toplevel, &s->capture_toplevels, capture_link) {
+		if (!toplevel->node ||
+		    toplevel->node->state != NODE_FULLSCREEN ||
+		    (toplevel->floating_entry
+			 ? toplevel->floating_entry->desktop
+			 : shale_node_owning_desktop(s, toplevel->node)) !=
+			desktop)
+			continue;
+		struct wlr_surface *surface = shale_toplevel_surface(toplevel);
+		if (surface && surface->mapped &&
+		    wlr_tearing_control_manager_v1_surface_hint_from_surface(
+			s->tearing_manager, surface) ==
+			WP_TEARING_CONTROL_V1_PRESENTATION_HINT_ASYNC)
+			return true;
+	}
+	return false;
+}
+static bool commit_scene(struct shale_output *output) {
+	if (!wants_tearing(output) ||
+	    !wlr_backend_is_drm(output->wlr_output->backend))
+		return wlr_scene_output_commit(output->scene_output, NULL);
+	if (!wlr_scene_output_needs_frame(output->scene_output))
+		return true;
+	struct wlr_output_state state;
+	wlr_output_state_init(&state);
+	bool ok =
+	    wlr_scene_output_build_state(output->scene_output, &state, NULL);
+	if (ok) {
+		state.tearing_page_flip = true;
+		if (!wlr_output_test_state(output->wlr_output, &state))
+			state.tearing_page_flip = false;
+		ok = wlr_output_commit_state(output->wlr_output, &state);
+		if (!ok && state.tearing_page_flip) {
+			state.tearing_page_flip = false;
+			ok =
+			    wlr_output_commit_state(output->wlr_output, &state);
+		}
+	}
+	wlr_output_state_finish(&state);
+	return ok;
+}
+
 static void output_frame(struct wl_listener *listener, void *data) {
 	struct shale_output *output = wl_container_of(listener, output, frame);
 	(void)data;
@@ -504,7 +560,7 @@ static void output_frame(struct wl_listener *listener, void *data) {
 		output->lock_frame_pending = true;
 		output->lock_commit_seq = output->wlr_output->commit_seq + 1;
 	}
-	bool committed = wlr_scene_output_commit(output->scene_output, NULL);
+	bool committed = commit_scene(output);
 	if (!committed && lock_attempt) {
 		output->lock_frame_pending = false;
 	}

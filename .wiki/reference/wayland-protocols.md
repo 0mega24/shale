@@ -19,7 +19,7 @@ Structured source: vault-owned wayland-protocols.json, mirrored here for standal
 
 ## Implementation progress
 
-27 entries have new implementation/fix evidence in this batch. 6 entries remain unimplemented. This is not a count of fully conformant protocols.
+28 entries have new implementation/fix evidence in this batch. 5 entries remain unimplemented. This is not a count of fully conformant protocols.
 
 Per-protocol logs live in .wiki/evidence/wayland/. Each implementation slice has its own Conventional Commit. The shared lifecycle and client harness have separate infrastructure commits. No production session was replaced or restarted.
 
@@ -77,7 +77,7 @@ Per-protocol logs live in .wiki/evidence/wayland/. Each implementation slice has
 | WL-48 | wlr-output-power-mgmt | Output | implemented; power feedback and monitor ownership tested |
 | WL-49 | wlr-gamma-control | Output | source-audited |
 | WL-50 | color-management-v1 | Output | implemented; explicit SDR color description support; HDR and ICC capabilities not advertised |
-| WL-51 | tearing-control-v1 | Output | missing |
+| WL-51 | tearing-control-v1 | Output | implemented; opt-in fullscreen asynchronous DRM commits with synchronized fallback; physical evidence pending |
 | WL-52 | content-type-v1 | Output | implemented; advisory content hint lifecycle tested |
 | WL-53 | drm-lease-v1 | Output | implemented; DRM-backend non-desktop lease policy and lock revocation; hardware acceptance pending |
 | WL-54 | wlr-screencopy | Capture | source-audited |
@@ -1209,17 +1209,18 @@ Per-protocol logs live in .wiki/evidence/wayland/. Each implementation slice has
 
 **Why:** Low-latency games can request asynchronous presentation where supported.
 
-**Implementation and policy:** Not implemented. Honor double-buffered hints only under explicit output policy, backend support and appropriate fullscreen/scanout conditions.
+**Implementation and policy:** wlroots double-buffers per-surface async/vsync hints. A visible fullscreen surface requesting async can use tearing when render.allow_tearing is explicitly enabled globally or through existing desktop/monitor configuration scopes. Lock and compositor modal modes force synchronized composition. DRM commits test the tearing state first and retry synchronously on rejection; nested/headless backends retain synchronized commits. Destroying the hint restores default behavior.
 
 **Code surface:**
 
-- [src/output.c](../../src/output.c) — planned tearing policy
-- [src/protocols.c](../../src/protocols.c) — planned tearing manager
+- [src/protocols.c](../../src/protocols.c) — tearing manager lifecycle
+- [src/output.c](../../src/output.c) — wants_tearing, commit_scene
+- [src/config.c](../../src/config.c) — render.allow_tearing default
 
-**Evidence:** missing.
-- No dedicated execution evidence recorded.
+**Evidence:** implemented; opt-in fullscreen asynchronous DRM commits with synchronized fallback; physical evidence pending.
+- .wiki/evidence/wayland/WL-51.txt: PASS: meson test -C build wayland_tearing; automated headless behavior only, see remaining acceptance
 
-**Remaining acceptance:** Sync/async switching, unsupported output fallback, fullscreen/windowed and lock transitions; physical tearing acceptance.
+**Remaining acceptance:** Headless client commits async then vsync, destroys the control while fullscreen with opt-in enabled and verifies clean teardown; confirms default opt-out. Remaining physical evidence: async page-flip on capable DRM, rejection fallback, VRR interaction, latency/tearing observations. Headless success does not prove a tearing flip occurred.
 
 **Original audit observation:** Tearing page flips for games.
 

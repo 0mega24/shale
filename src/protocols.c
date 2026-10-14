@@ -1,5 +1,6 @@
 /* Desktop protocol policy. Wire objects belong to wlroots; policy to Shale. */
 #include <stdlib.h>
+#include <wlr/types/wlr_tearing_control_v1.h>
 #include <wlr/types/wlr_ext_data_control_v1.h>
 #include <wlr/types/wlr_primary_selection.h>
 #include <wlr/types/wlr_primary_selection_v1.h>
@@ -418,11 +419,18 @@ bool shale_protocols_init(struct shale_server *server) {
 		shale_protocols_finish(server);
 		return false;
 	}
+	server->tearing_manager =
+	    wlr_tearing_control_manager_v1_create(server->wl_display, 1);
+	if (!server->tearing_manager) {
+		shale_protocols_finish(server);
+		return false;
+	}
 	shale_drm_lease_init(server);
 	return true;
 }
 
 void shale_protocols_finish(struct shale_server *server) {
+	server->tearing_manager = NULL;
 	shale_input_method_finish(server);
 	shale_text_input_finish(server);
 	shale_drm_lease_finish(server);

@@ -64,7 +64,7 @@ with tempfile.TemporaryDirectory(prefix='shale-desktop-protocols-') as runtime:
         case = sys.argv[1] if len(sys.argv) > 1 else 'all'
         assert case in {'all', 'shell-map', 'clipboard', 'primary', 'foreign',
                         'xdg-shell', 'power', 'idle', 'bell', 'registry',
-                        'dmabuf', 'content-type', 'output-scale', 'virtual-pointer', 'virtual-keyboard', 'shortcuts', 'dialog', 'icon', 'legacy-drm', 'export-dmabuf', 'color-management', 'text-input', 'input-method'}, case
+                        'dmabuf', 'content-type', 'output-scale', 'virtual-pointer', 'virtual-keyboard', 'shortcuts', 'dialog', 'icon', 'legacy-drm', 'export-dmabuf', 'color-management', 'text-input', 'input-method', 'tearing'}, case
         if case in ('all', 'clipboard'):
             command('clipboard')
         if case in ('all', 'primary'):
@@ -136,6 +136,13 @@ with tempfile.TemporaryDirectory(prefix='shale-desktop-protocols-') as runtime:
             other.wait(timeout=3)
         if case in ('all', 'registry'):
             command('registry')
+        if case in ('all', 'tearing'):
+            assert ipc('config', 'render.allow_tearing').strip() == 'false'
+            ipc('config', 'render.allow_tearing', 'true')
+            command('fullscreen')
+            command('tearing')
+            command('unfullscreen')
+            ipc('config', 'render.allow_tearing', 'false')
         if case in ('all', 'input-method'):
             ime, ime_log = start('DESKTOP_PROTOCOL_CLIENT_BIN', 'ime', {'SHALE_IME_TEST': '1'})
             wait_for(ime, ime_log, 'ime-ready')

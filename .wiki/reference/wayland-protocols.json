@@ -1533,22 +1533,31 @@
       "name": "tearing-control-v1",
       "area": "Output",
       "baseline": "missing",
-      "implementation_state": "missing",
+      "implementation_state": "implemented; opt-in fullscreen asynchronous DRM commits with synchronized fallback; physical evidence pending",
       "what": "Tearing presentation hints",
       "why": "Low-latency games can request asynchronous presentation where supported.",
-      "implementation": "Not implemented. Honor double-buffered hints only under explicit output policy, backend support and appropriate fullscreen/scanout conditions.",
+      "implementation": "wlroots double-buffers per-surface async/vsync hints. A visible fullscreen surface requesting async can use tearing when render.allow_tearing is explicitly enabled globally or through existing desktop/monitor configuration scopes. Lock and compositor modal modes force synchronized composition. DRM commits test the tearing state first and retry synchronously on rejection; nested/headless backends retain synchronized commits. Destroying the hint restores default behavior.",
       "code_surface": [
         {
-          "path": "src/output.c",
-          "symbol": "planned tearing policy"
+          "path": "src/protocols.c",
+          "symbol": "tearing manager lifecycle"
         },
         {
-          "path": "src/protocols.c",
-          "symbol": "planned tearing manager"
+          "path": "src/output.c",
+          "symbol": "wants_tearing, commit_scene"
+        },
+        {
+          "path": "src/config.c",
+          "symbol": "render.allow_tearing default"
         }
       ],
-      "evidence": [],
-      "acceptance": "Sync/async switching, unsupported output fallback, fullscreen/windowed and lock transitions; physical tearing acceptance.",
+      "evidence": [
+        {
+          "path": ".wiki/evidence/wayland/WL-51.txt",
+          "level": "PASS: meson test -C build wayland_tearing; automated headless behavior only, see remaining acceptance"
+        }
+      ],
+      "acceptance": "Headless client commits async then vsync, destroys the control while fullscreen with opt-in enabled and verifies clean teardown; confirms default opt-out. Remaining physical evidence: async page-flip on capable DRM, rejection fallback, VRR interaction, latency/tearing observations. Headless success does not prove a tearing flip occurred.",
       "original_audit": "Tearing page flips for games.",
       "specifications": [
         "subprojects/wayland-protocols/staging/tearing-control/tearing-control-v1.xml \u2014 https://gitlab.freedesktop.org/wayland/wayland-protocols/-/blob/main/staging/tearing-control/tearing-control-v1.xml"

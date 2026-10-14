@@ -11,6 +11,7 @@ struct default_kv {
 
 static const struct default_kv defaults[] = {
     {"border_width", "2"},
+    {"render.allow_tearing", "false"},
     {"window_gap", "0"},
     {"window_gap_inner", "0"},
     {"split_ratio", "0.5"},

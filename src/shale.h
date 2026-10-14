@@ -565,6 +565,7 @@ struct shale_server {
 	struct shale_constraints *constraints;
 	struct shale_text_inputs *text_inputs;
 	struct shale_input_method *input_method;
+	struct wlr_tearing_control_manager_v1 *tearing_manager;
 	struct wlr_drm_lease_v1_manager *drm_lease_manager;
 	struct wl_listener drm_lease_request;
 	struct shale_protocols *protocols;

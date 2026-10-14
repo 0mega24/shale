@@ -14,6 +14,7 @@
 
 #include "xdg-shell-client-protocol.h"
 #include "drm-client-protocol.h"
+#include "tearing-control-v1-client-protocol.h"
 #include "input-method-unstable-v2-client-protocol.h"
 #include "text-input-unstable-v3-client-protocol.h"
 #include "color-management-v1-client-protocol.h"
@@ -322,6 +323,7 @@ static void ime_rectangle(void *d, struct zwp_input_popup_surface_v2 *p,
 }
 static const struct zwp_input_popup_surface_v2_listener ime_popup_listener = {
     .text_input_rectangle = ime_rectangle};
+static struct wp_tearing_control_manager_v1 *tearing_manager;
 static struct wl_drm *legacy_drm;
 static bool drm_device_seen, drm_prime, drm_authenticated;
 static unsigned drm_formats;
@@ -753,6 +755,7 @@ static void registry_global(void *data, struct wl_registry *registry,
 		return;                                                        \
 	}
 	BIND(zwp_input_method_manager_v2, ime_manager, 1)
+	BIND(wp_tearing_control_manager_v1, tearing_manager, 1)
 	BIND(zwp_text_input_manager_v3, text_manager, 1)
 	BIND(zwlr_export_dmabuf_manager_v1, export_dmabuf, 1)
 	if (!strcmp(interface, "wp_color_manager_v1")) {
@@ -1493,6 +1496,23 @@ int main(void) {
 			zwp_text_input_v3_commit(text_input);
 			zwp_text_input_v3_destroy(text_input);
 			text_input = NULL;
+		} else if (!strcmp(command, "tearing\n")) {
+			REQUIRE(tearing_manager);
+			struct wp_tearing_control_v1 *hint =
+			    wp_tearing_control_manager_v1_get_tearing_control(
+				tearing_manager, surface);
+			wp_tearing_control_v1_set_presentation_hint(
+			    hint,
+			    WP_TEARING_CONTROL_V1_PRESENTATION_HINT_ASYNC);
+			wl_surface_commit(surface);
+			REQUIRE(wl_display_roundtrip(display) >= 0);
+			wp_tearing_control_v1_set_presentation_hint(
+			    hint,
+			    WP_TEARING_CONTROL_V1_PRESENTATION_HINT_VSYNC);
+			wl_surface_commit(surface);
+			REQUIRE(wl_display_roundtrip(display) >= 0);
+			wp_tearing_control_v1_destroy(hint);
+			wl_surface_commit(surface);
 		} else if (!strcmp(command, "legacy-drm\n")) {
 			REQUIRE(legacy_drm && drm_device_seen && drm_prime &&
 				drm_formats);
