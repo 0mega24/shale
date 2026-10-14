@@ -391,7 +391,7 @@
       "name": "alpha-modifier-v1",
       "area": "Core",
       "baseline": "full",
-      "implementation_state": "source-audited",
+      "implementation_state": "implemented via wlroots and SceneFX; alpha automated wire lifecycle passed",
       "what": "Surface alpha multipliers",
       "why": "Clients apply opacity without rewriting buffer pixels.",
       "implementation": "wlroots synchronized alpha state is consumed by the scene graph.",
@@ -405,7 +405,12 @@
           "symbol": "scene opacity"
         }
       ],
-      "evidence": [],
+      "evidence": [
+        {
+          "path": ".wiki/evidence/wayland/WL-12.txt",
+          "level": "PASS: meson test -C build wayland_alpha; automated headless behavior only, see remaining acceptance"
+        }
+      ],
       "acceptance": "Double-buffered alpha, parent/subsurface combination and capture/overview fidelity.",
       "original_audit": "Scene graph handles it.",
       "specifications": [
