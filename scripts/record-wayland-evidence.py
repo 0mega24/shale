@@ -13,7 +13,8 @@ target = root / '.wiki/evidence/wayland' / (args.protocol_id + '.txt')
 lines = args.log.read_text().splitlines()
 # Meson prints every inherited variable, including credentials unrelated to the
 # test. Keep commands, assertions and results; never preserve that header.
-lines = [line for line in lines if not line.startswith('Inherited environment:')]
+lines = [line.rstrip() for line in lines
+         if not line.startswith('Inherited environment:')]
 target.write_text('Protocol ' + args.protocol_id +
                   ' automated headless evidence; physical outputs were not exercised.\n\n' +
                   '\n'.join(lines) + '\n')

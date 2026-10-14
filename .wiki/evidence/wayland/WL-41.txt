@@ -24,5 +24,5 @@ desktop protocol case foreign-parent: PASS (including clean compositor exit)
 ==============================================================================
 
 
-Ok:                2   
-Fail:              0   
+Ok:                2
+Fail:              0
