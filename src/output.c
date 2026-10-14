@@ -371,9 +371,10 @@ bool shale_output_configure_many(struct shale_server *server,
 				    (config->refresh_mhz > 0 &&
 				     mode->refresh != config->refresh_mhz))
 					continue;
-				/* Without refresh, prefer the preferred mode, then
-				 * the highest advertised refresh. */
-				if (match == NULL || (mode->preferred && !match->preferred) ||
+				/* Without refresh, prefer the preferred mode,
+				 * then the highest advertised refresh. */
+				if (match == NULL ||
+				    (mode->preferred && !match->preferred) ||
 				    (mode->preferred == match->preferred &&
 				     mode->refresh > match->refresh))
 					match = mode;

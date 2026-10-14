@@ -78,7 +78,8 @@ static bool commit_configuration(struct shale_server *server,
 		double scale = validation_head->state.scale;
 		if (validation_head->state.enabled &&
 		    (!isfinite(scale) || scale < 1 || floor(scale) != scale)) {
-			shale_log_warn("output-management requires integer scale >= 1");
+			shale_log_warn(
+			    "output-management requires integer scale >= 1");
 			return false;
 		}
 	}

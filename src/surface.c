@@ -1866,7 +1866,8 @@ static void apply_requested_fullscreen(struct shale_toplevel *toplevel) {
 	for (struct shale_monitor *monitor = toplevel->server->mon_head;
 	     monitor != NULL; monitor = monitor->next) {
 		if (xdg->requested.fullscreen && monitor->output != NULL &&
-		    monitor->output->wlr_output == xdg->requested.fullscreen_output) {
+		    monitor->output->wlr_output ==
+			xdg->requested.fullscreen_output) {
 			shale_tree_move_toplevel_to_desktop(
 			    toplevel->server, toplevel, monitor->desk);
 			break;
@@ -2212,8 +2213,9 @@ static void xdg_toplevel_request_move(struct wl_listener *listener,
 	struct wlr_xdg_toplevel_move_event *event = data;
 	if (event->seat->seat == toplevel->server->seat &&
 	    toplevel->node != NULL && toplevel->node->state == NODE_FLOATING &&
-	    wlr_seat_validate_pointer_grab_serial(toplevel->server->seat,
-		shale_toplevel_surface(toplevel), event->serial))
+	    wlr_seat_validate_pointer_grab_serial(
+		toplevel->server->seat, shale_toplevel_surface(toplevel),
+		event->serial))
 		shale_begin_interactive(toplevel, SHALE_CURSOR_MOVE, 0);
 }
 
@@ -2224,9 +2226,11 @@ static void xdg_toplevel_request_resize(struct wl_listener *listener,
 	struct wlr_xdg_toplevel_resize_event *event = data;
 	if (event->seat->seat == toplevel->server->seat &&
 	    toplevel->node != NULL && toplevel->node->state == NODE_FLOATING &&
-	    wlr_seat_validate_pointer_grab_serial(toplevel->server->seat,
-		shale_toplevel_surface(toplevel), event->serial))
-		shale_begin_interactive(toplevel, SHALE_CURSOR_RESIZE, event->edges);
+	    wlr_seat_validate_pointer_grab_serial(
+		toplevel->server->seat, shale_toplevel_surface(toplevel),
+		event->serial))
+		shale_begin_interactive(toplevel, SHALE_CURSOR_RESIZE,
+					event->edges);
 }
 
 static void xdg_toplevel_request_maximize(struct wl_listener *listener,

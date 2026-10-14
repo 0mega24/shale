@@ -22,7 +22,6 @@
 #include "content-type-v1-client-protocol.h"
 #include "wlr-output-management-unstable-v1-client-protocol.h"
 
-
 static struct wl_compositor *compositor;
 static struct xdg_wm_base *wm_base;
 static struct wl_shm *shm;
@@ -44,10 +43,10 @@ static int relative_count;
 static struct zwlr_output_manager_v1 *output_manager;
 static uint32_t output_serial;
 struct head_info {
-    struct zwlr_output_head_v1 *head;
-    struct zwlr_output_mode_v1 *mode;
-    int enabled, x, y, transform;
-    wl_fixed_t scale;
+	struct zwlr_output_head_v1 *head;
+	struct zwlr_output_mode_v1 *mode;
+	int enabled, x, y, transform;
+	wl_fixed_t scale;
 };
 static struct head_info heads[8];
 static size_t head_count;
@@ -55,7 +54,6 @@ static size_t head_count;
 static struct ext_idle_notifier_v1 *idle_notifier;
 static struct ext_idle_notification_v1 *notification;
 static struct wp_content_type_manager_v1 *content_manager;
-
 
 static void registry_global_remove(void *data, struct wl_registry *registry,
 				   uint32_t name) {
@@ -86,8 +84,8 @@ static void xdg_toplevel_handle_configure(void *data,
 	(void)height;
 	fullscreen = false;
 	uint32_t *state;
-	wl_array_for_each(state, states)
-		fullscreen |= *state == XDG_TOPLEVEL_STATE_FULLSCREEN;
+	wl_array_for_each(state, states) fullscreen |=
+	    *state == XDG_TOPLEVEL_STATE_FULLSCREEN;
 }
 
 static void xdg_toplevel_handle_close(void *data,
@@ -95,7 +93,8 @@ static void xdg_toplevel_handle_close(void *data,
 	(void)data;
 	(void)xdg_toplevel;
 	close_seen = true;
-	printf("close-request\n"); fflush(stdout);
+	printf("close-request\n");
+	fflush(stdout);
 }
 
 static const struct xdg_toplevel_listener xdg_toplevel_listener = {
@@ -114,103 +113,196 @@ static const struct xdg_wm_base_listener wm_base_listener = {
 };
 
 static void output_geometry(void *d, struct wl_output *o, int32_t x, int32_t y,
-    int32_t pw, int32_t ph, int32_t sub, const char *make, const char *model, int32_t t) {
-    (void)d; (void)o; (void)x; (void)y; (void)pw; (void)ph; (void)sub;
-    (void)make; (void)model; (void)t;
+			    int32_t pw, int32_t ph, int32_t sub,
+			    const char *make, const char *model, int32_t t) {
+	(void)d;
+	(void)o;
+	(void)x;
+	(void)y;
+	(void)pw;
+	(void)ph;
+	(void)sub;
+	(void)make;
+	(void)model;
+	(void)t;
 }
-static void output_mode(void *d, struct wl_output *o, uint32_t flags,
-    int32_t w, int32_t h, int32_t refresh) {
-    (void)d; (void)o; (void)flags; (void)w; (void)h; (void)refresh;
+static void output_mode(void *d, struct wl_output *o, uint32_t flags, int32_t w,
+			int32_t h, int32_t refresh) {
+	(void)d;
+	(void)o;
+	(void)flags;
+	(void)w;
+	(void)h;
+	(void)refresh;
 }
 static const struct wl_output_listener output_listener = {
-    .geometry = output_geometry, .mode = output_mode,
+    .geometry = output_geometry,
+    .mode = output_mode,
 };
 static void capabilities(void *d, struct wl_seat *s, uint32_t caps) {
-    (void)d; (void)s; (void)caps;
+	(void)d;
+	(void)s;
+	(void)caps;
 }
-static const struct wl_seat_listener seat_listener = {.capabilities = capabilities};
+static const struct wl_seat_listener seat_listener = {.capabilities =
+							  capabilities};
 
-static void head_name(void *d, struct zwlr_output_head_v1 *h, const char *n) {(void)d;(void)h;(void)n;}
-static void head_description(void *d, struct zwlr_output_head_v1 *h, const char *n) {(void)d;(void)h;(void)n;}
-static void head_physical(void *d, struct zwlr_output_head_v1 *h, int32_t w, int32_t t) {(void)d;(void)h;(void)w;(void)t;}
-static void mode_size(void *d, struct zwlr_output_mode_v1 *m, int32_t w, int32_t h) {(void)d;(void)m;(void)w;(void)h;}
-static void mode_refresh(void *d, struct zwlr_output_mode_v1 *m, int32_t r) {(void)d;(void)m;(void)r;}
-static void mode_preferred(void *d, struct zwlr_output_mode_v1 *m) {(void)d;(void)m;}
-static void mode_finished(void *d, struct zwlr_output_mode_v1 *m) {(void)d;(void)m;}
+static void head_name(void *d, struct zwlr_output_head_v1 *h, const char *n) {
+	(void)d;
+	(void)h;
+	(void)n;
+}
+static void head_description(void *d, struct zwlr_output_head_v1 *h,
+			     const char *n) {
+	(void)d;
+	(void)h;
+	(void)n;
+}
+static void head_physical(void *d, struct zwlr_output_head_v1 *h, int32_t w,
+			  int32_t t) {
+	(void)d;
+	(void)h;
+	(void)w;
+	(void)t;
+}
+static void mode_size(void *d, struct zwlr_output_mode_v1 *m, int32_t w,
+		      int32_t h) {
+	(void)d;
+	(void)m;
+	(void)w;
+	(void)h;
+}
+static void mode_refresh(void *d, struct zwlr_output_mode_v1 *m, int32_t r) {
+	(void)d;
+	(void)m;
+	(void)r;
+}
+static void mode_preferred(void *d, struct zwlr_output_mode_v1 *m) {
+	(void)d;
+	(void)m;
+}
+static void mode_finished(void *d, struct zwlr_output_mode_v1 *m) {
+	(void)d;
+	(void)m;
+}
 static const struct zwlr_output_mode_v1_listener mode_listener = {
-    .size=mode_size,.refresh=mode_refresh,.preferred=mode_preferred,.finished=mode_finished};
-static void head_mode(void *d, struct zwlr_output_head_v1 *h, struct zwlr_output_mode_v1 *m) {
-    (void)d;(void)h; zwlr_output_mode_v1_add_listener(m,&mode_listener,NULL);
+    .size = mode_size,
+    .refresh = mode_refresh,
+    .preferred = mode_preferred,
+    .finished = mode_finished};
+static void head_mode(void *d, struct zwlr_output_head_v1 *h,
+		      struct zwlr_output_mode_v1 *m) {
+	(void)d;
+	(void)h;
+	zwlr_output_mode_v1_add_listener(m, &mode_listener, NULL);
 }
 static void head_enabled(void *d, struct zwlr_output_head_v1 *h, int32_t e) {
-    (void)h; ((struct head_info *)d)->enabled=e;
+	(void)h;
+	((struct head_info *)d)->enabled = e;
 }
-static void head_current(void *d, struct zwlr_output_head_v1 *h, struct zwlr_output_mode_v1 *m) {
-    (void)h; ((struct head_info *)d)->mode=m;
+static void head_current(void *d, struct zwlr_output_head_v1 *h,
+			 struct zwlr_output_mode_v1 *m) {
+	(void)h;
+	((struct head_info *)d)->mode = m;
 }
-static void head_position(void *d, struct zwlr_output_head_v1 *h, int32_t x, int32_t y) {
-    (void)h; struct head_info *info=d; info->x=x; info->y=y;
+static void head_position(void *d, struct zwlr_output_head_v1 *h, int32_t x,
+			  int32_t y) {
+	(void)h;
+	struct head_info *info = d;
+	info->x = x;
+	info->y = y;
 }
 static void head_transform(void *d, struct zwlr_output_head_v1 *h, int32_t t) {
-    (void)h; ((struct head_info *)d)->transform=t;
+	(void)h;
+	((struct head_info *)d)->transform = t;
 }
-static void head_scale(void *d, struct zwlr_output_head_v1 *h, wl_fixed_t scale) {
-    (void)h; ((struct head_info *)d)->scale=scale;
+static void head_scale(void *d, struct zwlr_output_head_v1 *h,
+		       wl_fixed_t scale) {
+	(void)h;
+	((struct head_info *)d)->scale = scale;
 }
-static void head_finished(void *d, struct zwlr_output_head_v1 *h) {(void)d;(void)h;}
+static void head_finished(void *d, struct zwlr_output_head_v1 *h) {
+	(void)d;
+	(void)h;
+}
 static const struct zwlr_output_head_v1_listener head_listener = {
-    .name=head_name,.description=head_description,.physical_size=head_physical,
-    .mode=head_mode,.enabled=head_enabled,.current_mode=head_current,
-    .position=head_position,.transform=head_transform,.scale=head_scale,.finished=head_finished};
-static void manager_head(void *d, struct zwlr_output_manager_v1 *m, struct zwlr_output_head_v1 *head) {
-    (void)d;(void)m;
-    if (head_count>=8) abort();
-    heads[head_count].head=head;
-    zwlr_output_head_v1_add_listener(head,&head_listener,&heads[head_count++]);
+    .name = head_name,
+    .description = head_description,
+    .physical_size = head_physical,
+    .mode = head_mode,
+    .enabled = head_enabled,
+    .current_mode = head_current,
+    .position = head_position,
+    .transform = head_transform,
+    .scale = head_scale,
+    .finished = head_finished};
+static void manager_head(void *d, struct zwlr_output_manager_v1 *m,
+			 struct zwlr_output_head_v1 *head) {
+	(void)d;
+	(void)m;
+	if (head_count >= 8)
+		abort();
+	heads[head_count].head = head;
+	zwlr_output_head_v1_add_listener(head, &head_listener,
+					 &heads[head_count++]);
 }
-static void manager_done(void *d, struct zwlr_output_manager_v1 *m, uint32_t serial) {
-    (void)d;(void)m; output_serial=serial;
+static void manager_done(void *d, struct zwlr_output_manager_v1 *m,
+			 uint32_t serial) {
+	(void)d;
+	(void)m;
+	output_serial = serial;
 }
-static void manager_finished(void *d, struct zwlr_output_manager_v1 *m) {(void)d;(void)m;}
+static void manager_finished(void *d, struct zwlr_output_manager_v1 *m) {
+	(void)d;
+	(void)m;
+}
 static const struct zwlr_output_manager_v1_listener output_manager_listener = {
-    .head=manager_head,.done=manager_done,.finished=manager_finished};
+    .head = manager_head, .done = manager_done, .finished = manager_finished};
 static void registry_global(void *data, struct wl_registry *registry,
 			    uint32_t name, const char *interface,
 			    uint32_t version) {
 	(void)data;
 	(void)version;
-	
-    printf("global %s %u\n", interface, version);
-    if (strcmp(interface, "zwp_linux_dmabuf_v1") == 0) dmabuf_count++;
-    if (strcmp(interface, "zwp_relative_pointer_manager_v1") == 0) relative_count++;
-#define BIND(n, obj, ver) if (strcmp(interface, n##_interface.name) == 0) { \
-    obj = wl_registry_bind(registry, name, &n##_interface, ver); return; }
-    if (strcmp(interface, "wl_seat") == 0) {
-        seat = wl_registry_bind(registry, name, &wl_seat_interface, 1);
-        wl_seat_add_listener(seat, &seat_listener, NULL);
-        return;
-    }
-    if (strcmp(interface, "wl_output") == 0 && output == NULL) {
-        output = wl_registry_bind(registry, name, &wl_output_interface, 1);
-        wl_output_add_listener(output, &output_listener, NULL);
-        return;
-    }
-    BIND(ext_data_control_manager_v1, control, 1)
-    BIND(zwp_primary_selection_device_manager_v1, primary, 1)
-    BIND(zwp_idle_inhibit_manager_v1, idle_manager, 1)
-    BIND(zwlr_output_power_manager_v1, power_manager, 1)
-    BIND(zxdg_exporter_v2, exporter, 1)
-    BIND(zxdg_importer_v2, importer, 1)
-    BIND(xdg_system_bell_v1, bell, 1)
-    if (!strcmp(interface, "zwlr_output_manager_v1")) {
-        output_manager=wl_registry_bind(registry,name,&zwlr_output_manager_v1_interface,1);
-        zwlr_output_manager_v1_add_listener(output_manager,&output_manager_listener,NULL);
-        return;
-    }
-    BIND(ext_idle_notifier_v1, idle_notifier, 1)
-    BIND(wp_content_type_manager_v1, content_manager, 1)
+
+	printf("global %s %u\n", interface, version);
+	if (strcmp(interface, "zwp_linux_dmabuf_v1") == 0)
+		dmabuf_count++;
+	if (strcmp(interface, "zwp_relative_pointer_manager_v1") == 0)
+		relative_count++;
+#define BIND(n, obj, ver)                                                      \
+	if (strcmp(interface, n##_interface.name) == 0) {                      \
+		obj = wl_registry_bind(registry, name, &n##_interface, ver);   \
+		return;                                                        \
+	}
+	if (strcmp(interface, "wl_seat") == 0) {
+		seat = wl_registry_bind(registry, name, &wl_seat_interface, 1);
+		wl_seat_add_listener(seat, &seat_listener, NULL);
+		return;
+	}
+	if (strcmp(interface, "wl_output") == 0 && output == NULL) {
+		output =
+		    wl_registry_bind(registry, name, &wl_output_interface, 1);
+		wl_output_add_listener(output, &output_listener, NULL);
+		return;
+	}
+	BIND(ext_data_control_manager_v1, control, 1)
+	BIND(zwp_primary_selection_device_manager_v1, primary, 1)
+	BIND(zwp_idle_inhibit_manager_v1, idle_manager, 1)
+	BIND(zwlr_output_power_manager_v1, power_manager, 1)
+	BIND(zxdg_exporter_v2, exporter, 1)
+	BIND(zxdg_importer_v2, importer, 1)
+	BIND(xdg_system_bell_v1, bell, 1)
+	if (!strcmp(interface, "zwlr_output_manager_v1")) {
+		output_manager = wl_registry_bind(
+		    registry, name, &zwlr_output_manager_v1_interface, 1);
+		zwlr_output_manager_v1_add_listener(
+		    output_manager, &output_manager_listener, NULL);
+		return;
+	}
+	BIND(ext_idle_notifier_v1, idle_notifier, 1)
+	BIND(wp_content_type_manager_v1, content_manager, 1)
 #undef BIND
-    if (strcmp(interface, wl_compositor_interface.name) == 0) {
+	if (strcmp(interface, wl_compositor_interface.name) == 0) {
 		compositor = wl_registry_bind(registry, name,
 					      &wl_compositor_interface, 4);
 	} else if (strcmp(interface, xdg_wm_base_interface.name) == 0) {
@@ -246,302 +338,418 @@ static struct wl_buffer *make_buffer(int w, int h) {
 	return buffer;
 }
 
-
-static struct ext_data_control_offer_v1 *clipboard_offer, *control_primary_offer;
+static struct ext_data_control_offer_v1 *clipboard_offer,
+    *control_primary_offer;
 static struct zwp_primary_selection_offer_v1 *primary_offer;
 static int power_state = -1;
 static bool power_failed;
 static char exported_handle[128];
 static const char payload[] = "shale-wire-selection-payload";
 static void idled(void *d, struct ext_idle_notification_v1 *n) {
-    (void)d; (void)n; printf("idle-idled\n"); fflush(stdout);
+	(void)d;
+	(void)n;
+	printf("idle-idled\n");
+	fflush(stdout);
 }
 static void resumed(void *d, struct ext_idle_notification_v1 *n) {
-    (void)d; (void)n; printf("idle-resumed\n"); fflush(stdout);
+	(void)d;
+	(void)n;
+	printf("idle-resumed\n");
+	fflush(stdout);
 }
 static const struct ext_idle_notification_v1_listener idle_listener = {
-    .idled = idled, .resumed = resumed,
+    .idled = idled,
+    .resumed = resumed,
 };
 
 static void source_send(void *d, struct ext_data_control_source_v1 *s,
-                        const char *mime, int32_t fd) {
-    (void)d; (void)s;
-    if (strcmp(mime, "text/plain") != 0 ||
-        write(fd, payload, sizeof(payload)) != (ssize_t)sizeof(payload))
-        abort();
-    close(fd);
+			const char *mime, int32_t fd) {
+	(void)d;
+	(void)s;
+	if (strcmp(mime, "text/plain") != 0 ||
+	    write(fd, payload, sizeof(payload)) != (ssize_t)sizeof(payload))
+		abort();
+	close(fd);
 }
 static void source_cancel(void *d, struct ext_data_control_source_v1 *s) {
-    (void)d; (void)s;
+	(void)d;
+	(void)s;
 }
 static const struct ext_data_control_source_v1_listener source_listener = {
-    .send = source_send, .cancelled = source_cancel,
+    .send = source_send,
+    .cancelled = source_cancel,
 };
-static void offer_mime(void *d, struct ext_data_control_offer_v1 *o, const char *m) {
-    (void)d; (void)o; (void)m;
+static void offer_mime(void *d, struct ext_data_control_offer_v1 *o,
+		       const char *m) {
+	(void)d;
+	(void)o;
+	(void)m;
 }
 static const struct ext_data_control_offer_v1_listener offer_listener = {
     .offer = offer_mime,
 };
 static void offer_new(void *d, struct ext_data_control_device_v1 *dev,
-                      struct ext_data_control_offer_v1 *offer) {
-    (void)d; (void)dev;
-    ext_data_control_offer_v1_add_listener(offer, &offer_listener, NULL);
+		      struct ext_data_control_offer_v1 *offer) {
+	(void)d;
+	(void)dev;
+	ext_data_control_offer_v1_add_listener(offer, &offer_listener, NULL);
 }
 static void selection(void *d, struct ext_data_control_device_v1 *dev,
-                      struct ext_data_control_offer_v1 *offer) {
-    (void)d; (void)dev;
-    if (clipboard_offer) ext_data_control_offer_v1_destroy(clipboard_offer);
-    clipboard_offer = offer;
+		      struct ext_data_control_offer_v1 *offer) {
+	(void)d;
+	(void)dev;
+	if (clipboard_offer)
+		ext_data_control_offer_v1_destroy(clipboard_offer);
+	clipboard_offer = offer;
 }
 static void primary_selection(void *d, struct ext_data_control_device_v1 *dev,
-                              struct ext_data_control_offer_v1 *offer) {
-    (void)d; (void)dev;
-    if (control_primary_offer) ext_data_control_offer_v1_destroy(control_primary_offer);
-    control_primary_offer = offer;
+			      struct ext_data_control_offer_v1 *offer) {
+	(void)d;
+	(void)dev;
+	if (control_primary_offer)
+		ext_data_control_offer_v1_destroy(control_primary_offer);
+	control_primary_offer = offer;
 }
 static void finished(void *d, struct ext_data_control_device_v1 *dev) {
-    (void)d; (void)dev; abort();
+	(void)d;
+	(void)dev;
+	abort();
 }
 static const struct ext_data_control_device_v1_listener device_listener = {
-    .data_offer = offer_new, .selection = selection, .finished = finished,
+    .data_offer = offer_new,
+    .selection = selection,
+    .finished = finished,
     .primary_selection = primary_selection,
 };
-static void primary_mime(void *d, struct zwp_primary_selection_offer_v1 *o, const char *m) {
-    (void)d; (void)o; (void)m;
+static void primary_mime(void *d, struct zwp_primary_selection_offer_v1 *o,
+			 const char *m) {
+	(void)d;
+	(void)o;
+	(void)m;
 }
-static const struct zwp_primary_selection_offer_v1_listener primary_offer_listener = {
-    .offer = primary_mime,
+static const struct zwp_primary_selection_offer_v1_listener
+    primary_offer_listener = {
+	.offer = primary_mime,
 };
 static void primary_new(void *d, struct zwp_primary_selection_device_v1 *dev,
-                        struct zwp_primary_selection_offer_v1 *offer) {
-    (void)d; (void)dev;
-    zwp_primary_selection_offer_v1_add_listener(offer, &primary_offer_listener, NULL);
+			struct zwp_primary_selection_offer_v1 *offer) {
+	(void)d;
+	(void)dev;
+	zwp_primary_selection_offer_v1_add_listener(
+	    offer, &primary_offer_listener, NULL);
 }
-static void primary_changed(void *d, struct zwp_primary_selection_device_v1 *dev,
-                            struct zwp_primary_selection_offer_v1 *offer) {
-    (void)d; (void)dev;
-    if (primary_offer) zwp_primary_selection_offer_v1_destroy(primary_offer);
-    primary_offer = offer;
+static void primary_changed(void *d,
+			    struct zwp_primary_selection_device_v1 *dev,
+			    struct zwp_primary_selection_offer_v1 *offer) {
+	(void)d;
+	(void)dev;
+	if (primary_offer)
+		zwp_primary_selection_offer_v1_destroy(primary_offer);
+	primary_offer = offer;
 }
-static const struct zwp_primary_selection_device_v1_listener primary_device_listener = {
-    .data_offer = primary_new, .selection = primary_changed,
+static const struct zwp_primary_selection_device_v1_listener
+    primary_device_listener = {
+	.data_offer = primary_new,
+	.selection = primary_changed,
 };
 static void power_mode(void *d, struct zwlr_output_power_v1 *p, uint32_t mode) {
-    (void)d; (void)p; power_state = (int)mode;
+	(void)d;
+	(void)p;
+	power_state = (int)mode;
 }
 static void power_fail(void *d, struct zwlr_output_power_v1 *p) {
-    (void)d; (void)p; power_failed = true;
+	(void)d;
+	(void)p;
+	power_failed = true;
 }
 static const struct zwlr_output_power_v1_listener power_listener = {
-    .mode = power_mode, .failed = power_fail,
+    .mode = power_mode,
+    .failed = power_fail,
 };
-static void handle_exported(void *d, struct zxdg_exported_v2 *e, const char *handle) {
-    (void)d; (void)e;
-    snprintf(exported_handle, sizeof(exported_handle), "%s", handle);
+static void handle_exported(void *d, struct zxdg_exported_v2 *e,
+			    const char *handle) {
+	(void)d;
+	(void)e;
+	snprintf(exported_handle, sizeof(exported_handle), "%s", handle);
 }
 static const struct zxdg_exported_v2_listener export_listener = {
     .handle = handle_exported,
 };
 static bool import_destroyed;
 static void handle_import_destroyed(void *d, struct zxdg_imported_v2 *i) {
-    (void)d; (void)i; import_destroyed = true;
+	(void)d;
+	(void)i;
+	import_destroyed = true;
 }
 static const struct zxdg_imported_v2_listener import_listener = {
     .destroyed = handle_import_destroyed,
 };
-#define REQUIRE(c) do { if (!(c)) { \
-    fprintf(stderr, "desktop protocols: %s at %d\n", #c, __LINE__); return 1; \
-} } while (0)
+#define REQUIRE(c)                                                             \
+	do {                                                                   \
+		if (!(c)) {                                                    \
+			fprintf(stderr, "desktop protocols: %s at %d\n", #c,   \
+				__LINE__);                                     \
+			return 1;                                              \
+		}                                                              \
+	} while (0)
 static int transfer(struct wl_display *display, bool use_primary) {
-    int fds[2];
-    REQUIRE(pipe2(fds, O_CLOEXEC | O_NONBLOCK) == 0);
-    if (use_primary) {
-        REQUIRE(primary_offer != NULL);
-        zwp_primary_selection_offer_v1_receive(primary_offer, "text/plain", fds[1]);
-    } else {
-        REQUIRE(clipboard_offer != NULL);
-        ext_data_control_offer_v1_receive(clipboard_offer, "text/plain", fds[1]);
-    }
-    close(fds[1]);
-    REQUIRE(wl_display_roundtrip(display) >= 0);
-    REQUIRE(wl_display_roundtrip(display) >= 0);
-    char data[sizeof(payload)] = {0};
-    REQUIRE(read(fds[0], data, sizeof(data)) == sizeof(payload));
-    close(fds[0]);
-    REQUIRE(memcmp(data, payload, sizeof(payload)) == 0);
-    return 0;
+	int fds[2];
+	REQUIRE(pipe2(fds, O_CLOEXEC | O_NONBLOCK) == 0);
+	if (use_primary) {
+		REQUIRE(primary_offer != NULL);
+		zwp_primary_selection_offer_v1_receive(primary_offer,
+						       "text/plain", fds[1]);
+	} else {
+		REQUIRE(clipboard_offer != NULL);
+		ext_data_control_offer_v1_receive(clipboard_offer, "text/plain",
+						  fds[1]);
+	}
+	close(fds[1]);
+	REQUIRE(wl_display_roundtrip(display) >= 0);
+	REQUIRE(wl_display_roundtrip(display) >= 0);
+	char data[sizeof(payload)] = {0};
+	REQUIRE(read(fds[0], data, sizeof(data)) == sizeof(payload));
+	close(fds[0]);
+	REQUIRE(memcmp(data, payload, sizeof(payload)) == 0);
+	return 0;
 }
 
 static int configuration_result;
-static void config_succeeded(void *d, struct zwlr_output_configuration_v1 *c) {(void)d;(void)c;configuration_result=1;}
-static void config_failed(void *d, struct zwlr_output_configuration_v1 *c) {(void)d;(void)c;configuration_result=-1;}
-static void config_cancelled(void *d, struct zwlr_output_configuration_v1 *c) {(void)d;(void)c;configuration_result=-2;}
+static void config_succeeded(void *d, struct zwlr_output_configuration_v1 *c) {
+	(void)d;
+	(void)c;
+	configuration_result = 1;
+}
+static void config_failed(void *d, struct zwlr_output_configuration_v1 *c) {
+	(void)d;
+	(void)c;
+	configuration_result = -1;
+}
+static void config_cancelled(void *d, struct zwlr_output_configuration_v1 *c) {
+	(void)d;
+	(void)c;
+	configuration_result = -2;
+}
 static const struct zwlr_output_configuration_v1_listener config_listener = {
-    .succeeded=config_succeeded,.failed=config_failed,.cancelled=config_cancelled};
-static int configure_scale(struct wl_display *display, double scale, bool apply, int expected) {
-    REQUIRE(output_manager && head_count);
-    REQUIRE(wl_display_roundtrip(display)>=0);
-    struct zwlr_output_configuration_v1 *config=
-        zwlr_output_manager_v1_create_configuration(output_manager,output_serial);
-    zwlr_output_configuration_v1_add_listener(config,&config_listener,NULL);
-    for(size_t i=0;i<head_count;i++) {
-        struct head_info *h=&heads[i];
-        if (!h->enabled) {zwlr_output_configuration_v1_disable_head(config,h->head); continue;}
-        struct zwlr_output_configuration_head_v1 *ch=zwlr_output_configuration_v1_enable_head(config,h->head);
-        REQUIRE(h->mode);
-        zwlr_output_configuration_head_v1_set_mode(ch,h->mode);
-        zwlr_output_configuration_head_v1_set_position(ch,h->x,h->y);
-        zwlr_output_configuration_head_v1_set_transform(ch,h->transform);
-        zwlr_output_configuration_head_v1_set_scale(ch,i==0?wl_fixed_from_double(scale):h->scale);
-    }
-    configuration_result=0;
-    if(apply) zwlr_output_configuration_v1_apply(config);
-    else zwlr_output_configuration_v1_test(config);
-    while (!configuration_result) REQUIRE(wl_display_roundtrip(display)>=0);
-    REQUIRE(configuration_result==expected);
-    zwlr_output_configuration_v1_destroy(config);
-    return 0;
+    .succeeded = config_succeeded,
+    .failed = config_failed,
+    .cancelled = config_cancelled};
+static int configure_scale(struct wl_display *display, double scale, bool apply,
+			   int expected) {
+	REQUIRE(output_manager && head_count);
+	REQUIRE(wl_display_roundtrip(display) >= 0);
+	struct zwlr_output_configuration_v1 *config =
+	    zwlr_output_manager_v1_create_configuration(output_manager,
+							output_serial);
+	zwlr_output_configuration_v1_add_listener(config, &config_listener,
+						  NULL);
+	for (size_t i = 0; i < head_count; i++) {
+		struct head_info *h = &heads[i];
+		if (!h->enabled) {
+			zwlr_output_configuration_v1_disable_head(config,
+								  h->head);
+			continue;
+		}
+		struct zwlr_output_configuration_head_v1 *ch =
+		    zwlr_output_configuration_v1_enable_head(config, h->head);
+		REQUIRE(h->mode);
+		zwlr_output_configuration_head_v1_set_mode(ch, h->mode);
+		zwlr_output_configuration_head_v1_set_position(ch, h->x, h->y);
+		zwlr_output_configuration_head_v1_set_transform(ch,
+								h->transform);
+		zwlr_output_configuration_head_v1_set_scale(
+		    ch, i == 0 ? wl_fixed_from_double(scale) : h->scale);
+	}
+	configuration_result = 0;
+	if (apply)
+		zwlr_output_configuration_v1_apply(config);
+	else
+		zwlr_output_configuration_v1_test(config);
+	while (!configuration_result)
+		REQUIRE(wl_display_roundtrip(display) >= 0);
+	REQUIRE(configuration_result == expected);
+	zwlr_output_configuration_v1_destroy(config);
+	return 0;
 }
 int main(void) {
-    struct wl_display *display = wl_display_connect(NULL);
-    REQUIRE(display != NULL);
-    struct wl_registry *registry = wl_display_get_registry(display);
-    wl_registry_add_listener(registry, &registry_listener, NULL);
-    REQUIRE(wl_display_roundtrip(display) >= 0);
-    REQUIRE(compositor && wm_base && shm && seat && output);
-    struct ext_data_control_device_v1 *device = NULL;
-    if (control) {
-        device = ext_data_control_manager_v1_get_data_device(control, seat);
-        ext_data_control_device_v1_add_listener(device, &device_listener, NULL);
-    }
-    if (primary) {
-        struct zwp_primary_selection_device_v1 *primary_device =
-            zwp_primary_selection_device_manager_v1_get_device(primary, seat);
-        zwp_primary_selection_device_v1_add_listener(primary_device, &primary_device_listener, NULL);
-    }
-    struct wl_surface *surface = wl_compositor_create_surface(compositor);
-    struct xdg_surface *xdg_surface = xdg_wm_base_get_xdg_surface(wm_base, surface);
-    xdg_surface_add_listener(xdg_surface, &xdg_surface_listener, NULL);
-    struct xdg_toplevel *toplevel = xdg_surface_get_toplevel(xdg_surface);
-    xdg_toplevel_add_listener(toplevel, &xdg_toplevel_listener, NULL);
-    xdg_toplevel_set_app_id(toplevel, "desktop-protocol-test");
-    wl_surface_commit(surface);
-    while (!configured) REQUIRE(wl_display_dispatch(display) >= 0);
-    struct wl_buffer *buffer = make_buffer(100, 100);
-    wl_surface_attach(surface, buffer, 0, 0);
-    wl_surface_damage(surface, 0, 0, 100, 100);
-    wl_surface_commit(surface);
-    REQUIRE(wl_display_roundtrip(display) >= 0);
-    struct zwlr_output_power_v1 *power = NULL;
-    if (power_manager) {
-        power = zwlr_output_power_manager_v1_get_output_power(power_manager, output);
-        zwlr_output_power_v1_add_listener(power, &power_listener, NULL);
-    }
-    struct zwp_idle_inhibitor_v1 *inhibitor = NULL;
-    printf("ready\n"); fflush(stdout);
-    char command[128];
-    while (running) {
-        struct pollfd fds[] = {{.fd=0, .events=POLLIN},
-            {.fd=wl_display_get_fd(display), .events=POLLIN}};
-        REQUIRE(wl_display_dispatch_pending(display) >= 0);
-        REQUIRE(wl_display_flush(display) >= 0);
-        REQUIRE(poll(fds, 2, -1) >= 0);
-        if (fds[1].revents & POLLIN) REQUIRE(wl_display_dispatch(display) >= 0);
-        if (!(fds[0].revents & POLLIN)) continue;
-        if (!fgets(command, sizeof(command), stdin)) break;
-        if (!strcmp(command, "clipboard\n") || !strcmp(command, "primary\n")) {
-            REQUIRE(control && device);
-            bool test_primary = !strcmp(command, "primary\n");
-            if (test_primary) REQUIRE(primary);
-            struct ext_data_control_source_v1 *clip =
-                ext_data_control_manager_v1_create_data_source(control);
-            struct ext_data_control_source_v1 *prim =
-                ext_data_control_manager_v1_create_data_source(control);
-            ext_data_control_source_v1_add_listener(clip, &source_listener, NULL);
-            ext_data_control_source_v1_add_listener(prim, &source_listener, NULL);
-            ext_data_control_source_v1_offer(clip, "text/plain");
-            ext_data_control_source_v1_offer(prim, "text/plain");
-            ext_data_control_device_v1_set_selection(device, clip);
-            if (test_primary) ext_data_control_device_v1_set_primary_selection(device, prim);
-            REQUIRE(wl_display_roundtrip(display) >= 0);
-            REQUIRE(transfer(display, false) == 0);
-            if (test_primary) REQUIRE(transfer(display, true) == 0);
-        } else if (!strcmp(command, "inhibit\n")) {
-            REQUIRE(idle_manager && inhibitor == NULL);
-            inhibitor = zwp_idle_inhibit_manager_v1_create_inhibitor(idle_manager, surface);
-        } else if (!strcmp(command, "watchidle\n")) {
-            REQUIRE(idle_notifier && notification == NULL);
-            notification = ext_idle_notifier_v1_get_idle_notification(idle_notifier, 300, seat);
-            ext_idle_notification_v1_add_listener(notification, &idle_listener, NULL);
-        } else if (!strcmp(command, "uninhibit\n")) {
-            REQUIRE(inhibitor != NULL);
-            zwp_idle_inhibitor_v1_destroy(inhibitor); inhibitor = NULL;
-        } else if (!strcmp(command, "fullscreen\n")) {
-            xdg_toplevel_set_fullscreen(toplevel, NULL);
-        } else if (!strcmp(command, "unfullscreen\n")) {
-            xdg_toplevel_unset_fullscreen(toplevel);
-        } else if (!strcmp(command, "off\n") || !strcmp(command, "on\n")) {
-            REQUIRE(power);
-            bool on = command[1] == 'n';
-            zwlr_output_power_v1_set_mode(power, on ?
-                ZWLR_OUTPUT_POWER_V1_MODE_ON : ZWLR_OUTPUT_POWER_V1_MODE_OFF);
-            REQUIRE(wl_display_roundtrip(display) >= 0);
-            REQUIRE(!power_failed && power_state == (int)on);
-        } else if (!strcmp(command, "foreign\n")) {
-            REQUIRE(exporter && importer);
-            struct zxdg_exported_v2 *e = zxdg_exporter_v2_export_toplevel(exporter, surface);
-            zxdg_exported_v2_add_listener(e, &export_listener, NULL);
-            REQUIRE(wl_display_roundtrip(display) >= 0);
-            REQUIRE(exported_handle[0]);
-            struct zxdg_imported_v2 *i = zxdg_importer_v2_import_toplevel(importer, exported_handle);
-            zxdg_imported_v2_add_listener(i, &import_listener, NULL);
-            REQUIRE(wl_display_roundtrip(display) >= 0);
-            REQUIRE(!import_destroyed);
-            zxdg_exported_v2_destroy(e);
-            REQUIRE(wl_display_roundtrip(display) >= 0);
-            REQUIRE(import_destroyed);
-            zxdg_imported_v2_destroy(i);
-        } else if (!strcmp(command, "bell\n")) {
-            REQUIRE(bell);
-            xdg_system_bell_v1_ring(bell, surface);
-        } else if (!strcmp(command, "registry\n")) {
-            REQUIRE(relative_count == 1);
-        } else if (!strcmp(command, "output-scale\n")) {
-            REQUIRE(configure_scale(display,1.5,false,-1)==0);
-            REQUIRE(configure_scale(display,1.5,true,-1)==0);
-            REQUIRE(configure_scale(display,2,false,1)==0);
-            REQUIRE(configure_scale(display,2,true,1)==0);
-            REQUIRE(wl_display_roundtrip(display)>=0);
-            REQUIRE(heads[0].scale==wl_fixed_from_int(2));
-            REQUIRE(configure_scale(display,1,true,1)==0);
-        } else if (!strcmp(command, "content-type\n")) {
-            REQUIRE(content_manager);
-            struct wp_content_type_v1 *content =
-                wp_content_type_manager_v1_get_surface_content_type(content_manager, surface);
-            const uint32_t types[] = {WP_CONTENT_TYPE_V1_TYPE_PHOTO,
-                WP_CONTENT_TYPE_V1_TYPE_VIDEO, WP_CONTENT_TYPE_V1_TYPE_GAME,
-                WP_CONTENT_TYPE_V1_TYPE_NONE};
-            for (size_t i=0; i<sizeof(types)/sizeof(types[0]); i++) {
-                wp_content_type_v1_set_content_type(content, types[i]);
-                wl_surface_commit(surface);
-                REQUIRE(wl_display_roundtrip(display) >= 0);
-            }
-            wp_content_type_v1_destroy(content);
-            wl_surface_commit(surface);
-        } else if (!strcmp(command, "dmabuf\n")) {
-            REQUIRE(dmabuf_count <= 1);
-            printf("dmabuf-globals=%d\n", dmabuf_count);
-        } else if (!strcmp(command, "status\n")) {
-            printf("state fullscreen=%d close=%d\n", fullscreen, close_seen);
-        } else if (!strcmp(command, "quit\n")) {
-            break;
-        } else {
-            REQUIRE(false);
-        }
-        REQUIRE(wl_display_roundtrip(display) >= 0);
-        printf("done %s", command); fflush(stdout);
-    }
-    wl_display_disconnect(display);
-    return 0;
+	struct wl_display *display = wl_display_connect(NULL);
+	REQUIRE(display != NULL);
+	struct wl_registry *registry = wl_display_get_registry(display);
+	wl_registry_add_listener(registry, &registry_listener, NULL);
+	REQUIRE(wl_display_roundtrip(display) >= 0);
+	REQUIRE(compositor && wm_base && shm && seat && output);
+	struct ext_data_control_device_v1 *device = NULL;
+	if (control) {
+		device =
+		    ext_data_control_manager_v1_get_data_device(control, seat);
+		ext_data_control_device_v1_add_listener(device,
+							&device_listener, NULL);
+	}
+	if (primary) {
+		struct zwp_primary_selection_device_v1 *primary_device =
+		    zwp_primary_selection_device_manager_v1_get_device(primary,
+								       seat);
+		zwp_primary_selection_device_v1_add_listener(
+		    primary_device, &primary_device_listener, NULL);
+	}
+	struct wl_surface *surface = wl_compositor_create_surface(compositor);
+	struct xdg_surface *xdg_surface =
+	    xdg_wm_base_get_xdg_surface(wm_base, surface);
+	xdg_surface_add_listener(xdg_surface, &xdg_surface_listener, NULL);
+	struct xdg_toplevel *toplevel = xdg_surface_get_toplevel(xdg_surface);
+	xdg_toplevel_add_listener(toplevel, &xdg_toplevel_listener, NULL);
+	xdg_toplevel_set_app_id(toplevel, "desktop-protocol-test");
+	wl_surface_commit(surface);
+	while (!configured)
+		REQUIRE(wl_display_dispatch(display) >= 0);
+	struct wl_buffer *buffer = make_buffer(100, 100);
+	wl_surface_attach(surface, buffer, 0, 0);
+	wl_surface_damage(surface, 0, 0, 100, 100);
+	wl_surface_commit(surface);
+	REQUIRE(wl_display_roundtrip(display) >= 0);
+	struct zwlr_output_power_v1 *power = NULL;
+	if (power_manager) {
+		power = zwlr_output_power_manager_v1_get_output_power(
+		    power_manager, output);
+		zwlr_output_power_v1_add_listener(power, &power_listener, NULL);
+	}
+	struct zwp_idle_inhibitor_v1 *inhibitor = NULL;
+	printf("ready\n");
+	fflush(stdout);
+	char command[128];
+	while (running) {
+		struct pollfd fds[] = {
+		    {.fd = 0, .events = POLLIN},
+		    {.fd = wl_display_get_fd(display), .events = POLLIN}};
+		REQUIRE(wl_display_dispatch_pending(display) >= 0);
+		REQUIRE(wl_display_flush(display) >= 0);
+		REQUIRE(poll(fds, 2, -1) >= 0);
+		if (fds[1].revents & POLLIN)
+			REQUIRE(wl_display_dispatch(display) >= 0);
+		if (!(fds[0].revents & POLLIN))
+			continue;
+		if (!fgets(command, sizeof(command), stdin))
+			break;
+		if (!strcmp(command, "clipboard\n") ||
+		    !strcmp(command, "primary\n")) {
+			REQUIRE(control && device);
+			bool test_primary = !strcmp(command, "primary\n");
+			if (test_primary)
+				REQUIRE(primary);
+			struct ext_data_control_source_v1 *clip =
+			    ext_data_control_manager_v1_create_data_source(
+				control);
+			struct ext_data_control_source_v1 *prim =
+			    ext_data_control_manager_v1_create_data_source(
+				control);
+			ext_data_control_source_v1_add_listener(
+			    clip, &source_listener, NULL);
+			ext_data_control_source_v1_add_listener(
+			    prim, &source_listener, NULL);
+			ext_data_control_source_v1_offer(clip, "text/plain");
+			ext_data_control_source_v1_offer(prim, "text/plain");
+			ext_data_control_device_v1_set_selection(device, clip);
+			if (test_primary)
+				ext_data_control_device_v1_set_primary_selection(
+				    device, prim);
+			REQUIRE(wl_display_roundtrip(display) >= 0);
+			REQUIRE(transfer(display, false) == 0);
+			if (test_primary)
+				REQUIRE(transfer(display, true) == 0);
+		} else if (!strcmp(command, "inhibit\n")) {
+			REQUIRE(idle_manager && inhibitor == NULL);
+			inhibitor =
+			    zwp_idle_inhibit_manager_v1_create_inhibitor(
+				idle_manager, surface);
+		} else if (!strcmp(command, "watchidle\n")) {
+			REQUIRE(idle_notifier && notification == NULL);
+			notification =
+			    ext_idle_notifier_v1_get_idle_notification(
+				idle_notifier, 300, seat);
+			ext_idle_notification_v1_add_listener(
+			    notification, &idle_listener, NULL);
+		} else if (!strcmp(command, "uninhibit\n")) {
+			REQUIRE(inhibitor != NULL);
+			zwp_idle_inhibitor_v1_destroy(inhibitor);
+			inhibitor = NULL;
+		} else if (!strcmp(command, "fullscreen\n")) {
+			xdg_toplevel_set_fullscreen(toplevel, NULL);
+		} else if (!strcmp(command, "unfullscreen\n")) {
+			xdg_toplevel_unset_fullscreen(toplevel);
+		} else if (!strcmp(command, "off\n") ||
+			   !strcmp(command, "on\n")) {
+			REQUIRE(power);
+			bool on = command[1] == 'n';
+			zwlr_output_power_v1_set_mode(
+			    power, on ? ZWLR_OUTPUT_POWER_V1_MODE_ON
+				      : ZWLR_OUTPUT_POWER_V1_MODE_OFF);
+			REQUIRE(wl_display_roundtrip(display) >= 0);
+			REQUIRE(!power_failed && power_state == (int)on);
+		} else if (!strcmp(command, "foreign\n")) {
+			REQUIRE(exporter && importer);
+			struct zxdg_exported_v2 *e =
+			    zxdg_exporter_v2_export_toplevel(exporter, surface);
+			zxdg_exported_v2_add_listener(e, &export_listener,
+						      NULL);
+			REQUIRE(wl_display_roundtrip(display) >= 0);
+			REQUIRE(exported_handle[0]);
+			struct zxdg_imported_v2 *i =
+			    zxdg_importer_v2_import_toplevel(importer,
+							     exported_handle);
+			zxdg_imported_v2_add_listener(i, &import_listener,
+						      NULL);
+			REQUIRE(wl_display_roundtrip(display) >= 0);
+			REQUIRE(!import_destroyed);
+			zxdg_exported_v2_destroy(e);
+			REQUIRE(wl_display_roundtrip(display) >= 0);
+			REQUIRE(import_destroyed);
+			zxdg_imported_v2_destroy(i);
+		} else if (!strcmp(command, "bell\n")) {
+			REQUIRE(bell);
+			xdg_system_bell_v1_ring(bell, surface);
+		} else if (!strcmp(command, "registry\n")) {
+			REQUIRE(relative_count == 1);
+		} else if (!strcmp(command, "output-scale\n")) {
+			REQUIRE(configure_scale(display, 1.5, false, -1) == 0);
+			REQUIRE(configure_scale(display, 1.5, true, -1) == 0);
+			REQUIRE(configure_scale(display, 2, false, 1) == 0);
+			REQUIRE(configure_scale(display, 2, true, 1) == 0);
+			REQUIRE(wl_display_roundtrip(display) >= 0);
+			REQUIRE(heads[0].scale == wl_fixed_from_int(2));
+			REQUIRE(configure_scale(display, 1, true, 1) == 0);
+		} else if (!strcmp(command, "content-type\n")) {
+			REQUIRE(content_manager);
+			struct wp_content_type_v1 *content =
+			    wp_content_type_manager_v1_get_surface_content_type(
+				content_manager, surface);
+			const uint32_t types[] = {WP_CONTENT_TYPE_V1_TYPE_PHOTO,
+						  WP_CONTENT_TYPE_V1_TYPE_VIDEO,
+						  WP_CONTENT_TYPE_V1_TYPE_GAME,
+						  WP_CONTENT_TYPE_V1_TYPE_NONE};
+			for (size_t i = 0; i < sizeof(types) / sizeof(types[0]);
+			     i++) {
+				wp_content_type_v1_set_content_type(content,
+								    types[i]);
+				wl_surface_commit(surface);
+				REQUIRE(wl_display_roundtrip(display) >= 0);
+			}
+			wp_content_type_v1_destroy(content);
+			wl_surface_commit(surface);
+		} else if (!strcmp(command, "dmabuf\n")) {
+			REQUIRE(dmabuf_count <= 1);
+			printf("dmabuf-globals=%d\n", dmabuf_count);
+		} else if (!strcmp(command, "status\n")) {
+			printf("state fullscreen=%d close=%d\n", fullscreen,
+			       close_seen);
+		} else if (!strcmp(command, "quit\n")) {
+			break;
+		} else {
+			REQUIRE(false);
+		}
+		REQUIRE(wl_display_roundtrip(display) >= 0);
+		printf("done %s", command);
+		fflush(stdout);
+	}
+	wl_display_disconnect(display);
+	return 0;
 }
