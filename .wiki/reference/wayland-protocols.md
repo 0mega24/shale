@@ -19,7 +19,7 @@ Structured source: vault-owned wayland-protocols.json, mirrored here for standal
 
 ## Implementation progress
 
-57 entries have new implementation/fix evidence in this batch. 0 entries remain unimplemented. This is not a count of fully conformant protocols.
+58 entries have new implementation/fix evidence in this batch. 0 entries remain unimplemented. This is not a count of fully conformant protocols.
 
 Per-protocol logs live in .wiki/evidence/wayland/. Each implementation slice has its own Conventional Commit. The shared lifecycle and client harness have separate infrastructure commits. No production session was replaced or restarted.
 
@@ -82,7 +82,7 @@ Per-protocol logs live in .wiki/evidence/wayland/. Each implementation slice has
 | WL-53 | drm-lease-v1 | Output | implemented; DRM-backend non-desktop lease policy and lock revocation; hardware acceptance pending |
 | WL-54 | wlr-screencopy | Capture | implemented; sustained composed frame capture through idle gaps wire-tested |
 | WL-55 | ext-image-copy-capture (output) | Capture | implemented via wlroots and SceneFX; composed output source and SHM frame capture wire-tested |
-| WL-56 | ext-image-copy-capture (toplevel) | Capture | source-audited |
+| WL-56 | ext-image-copy-capture (toplevel) | Capture | implemented; isolated toplevel SHM capture with exact content dimensions wire-tested |
 | WL-57 | wlr-export-dmabuf | Capture | implemented; trusted output DMA-BUF export with backend cancellation and FD lifecycle evidence |
 | WL-58 | xdg-desktop-portal (config) | Capture | implemented; installed session/portal integration with isolated package and environment-import evidence |
 
@@ -1358,9 +1358,10 @@ Per-protocol logs live in .wiki/evidence/wayland/. Each implementation slice has
 - [src/main.c](../../src/main.c) — handle_ext_foreign_toplevel_image_capture_source_request
 - [src/surface.c](../../src/surface.c) — toplevel_capture_create
 
-**Evidence:** source-audited.
+**Evidence:** implemented; isolated toplevel SHM capture with exact content dimensions wire-tested.
 - test/ext_image_copy_client.c: test source; execution evidence, when available, is recorded separately
 - test/session_lock_contract.py: test source; execution evidence, when available, is recorded separately
+- .wiki/evidence/wayland/WL-56.txt: PASS: meson test -C build ext_image_copy_smoke; automated headless behavior only, see remaining acceptance
 
 **Remaining acceptance:** Pixel isolation, hidden/obscured window, resize/close, fences and capture revocation; real PipeWire/OBS remains.
 

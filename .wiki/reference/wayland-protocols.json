@@ -1889,7 +1889,7 @@
       "name": "ext-image-copy-capture (toplevel)",
       "area": "Capture",
       "baseline": "full",
-      "implementation_state": "source-audited",
+      "implementation_state": "implemented; isolated toplevel SHM capture with exact content dimensions wire-tested",
       "what": "Modern window capture",
       "why": "Screen sharing needs isolated selected-window capture without exposing neighbors.",
       "implementation": "Private scene per toplevel; source requests bind to list handles; lock revokes sessions and unlock recreates sources.",
@@ -1911,6 +1911,10 @@
         {
           "path": "test/session_lock_contract.py",
           "level": "test source; execution evidence, when available, is recorded separately"
+        },
+        {
+          "path": ".wiki/evidence/wayland/WL-56.txt",
+          "level": "PASS: meson test -C build ext_image_copy_smoke; automated headless behavior only, see remaining acceptance"
         }
       ],
       "acceptance": "Pixel isolation, hidden/obscured window, resize/close, fences and capture revocation; real PipeWire/OBS remains.",
