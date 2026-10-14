@@ -78,6 +78,13 @@ xcb = dependency('xcb', required: false)
 if wayland_client.found()
   desktop_protocol_generated = []
   desktop_protocol_xmls = [
+    ['viewporter', wl_protocol_dir / 'stable/viewporter/viewporter.xml'],
+    ['fractional-scale-v1', wl_protocol_dir / 'staging/fractional-scale/fractional-scale-v1.xml'],
+    ['single-pixel-buffer-v1', wl_protocol_dir / 'staging/single-pixel-buffer/single-pixel-buffer-v1.xml'],
+    ['alpha-modifier-v1', wl_protocol_dir / 'staging/alpha-modifier/alpha-modifier-v1.xml'],
+    ['presentation-time', wl_protocol_dir / 'stable/presentation-time/presentation-time.xml'],
+    ['xdg-decoration-unstable-v1', wl_protocol_dir / 'unstable/xdg-decoration/xdg-decoration-unstable-v1.xml'],
+    ['server-decoration', 'protocol/server-decoration.xml'],
     ['cursor-shape-v1', wl_protocol_dir / 'staging/cursor-shape/cursor-shape-v1.xml'],
     ['tablet-v2', wl_protocol_dir / 'stable/tablet/tablet-v2.xml'],
     ['wlr-foreign-toplevel-management-unstable-v1', 'protocol/wlr-foreign-toplevel-management-unstable-v1.xml'],

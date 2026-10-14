@@ -103,6 +103,95 @@ static void foreign_finished(void *d,
 static const struct zwlr_foreign_toplevel_manager_v1_listener
     foreign_manager_listener = {.toplevel = foreign_new,
 				.finished = foreign_finished};
+
+#include "viewporter-client-protocol.h"
+#include "fractional-scale-v1-client-protocol.h"
+#include "single-pixel-buffer-v1-client-protocol.h"
+#include "alpha-modifier-v1-client-protocol.h"
+#include "presentation-time-client-protocol.h"
+#include "xdg-decoration-unstable-v1-client-protocol.h"
+#include "server-decoration-client-protocol.h"
+static struct wl_subcompositor *subcompositor;
+static struct wp_viewporter *viewporter;
+static struct wp_fractional_scale_manager_v1 *fractional_manager;
+static struct wp_single_pixel_buffer_manager_v1 *pixel_manager;
+static struct wp_alpha_modifier_v1 *alpha_manager;
+static struct wp_presentation *presentation;
+static struct zxdg_decoration_manager_v1 *decoration_manager;
+static struct org_kde_kwin_server_decoration_manager *kde_manager;
+static uint32_t preferred_scale, decoration_mode, kde_mode;
+static bool feedback_done, feedback_presented;
+static void scale_preferred(void *d, struct wp_fractional_scale_v1 *o,
+			    uint32_t value) {
+	(void)d;
+	(void)o;
+	preferred_scale = value;
+}
+static const struct wp_fractional_scale_v1_listener scale_listener = {
+    .preferred_scale = scale_preferred};
+static void decoration_configure(void *d, struct zxdg_toplevel_decoration_v1 *o,
+				 uint32_t mode) {
+	(void)d;
+	(void)o;
+	decoration_mode = mode;
+}
+static const struct zxdg_toplevel_decoration_v1_listener decoration_listener = {
+    .configure = decoration_configure};
+static void kde_default(void *d,
+			struct org_kde_kwin_server_decoration_manager *o,
+			uint32_t mode) {
+	(void)d;
+	(void)o;
+	kde_mode = mode;
+}
+static const struct org_kde_kwin_server_decoration_manager_listener
+    kde_manager_listener = {.default_mode = kde_default};
+static void kde_configure(void *d, struct org_kde_kwin_server_decoration *o,
+			  uint32_t mode) {
+	(void)d;
+	(void)o;
+	kde_mode = mode;
+}
+static const struct org_kde_kwin_server_decoration_listener kde_listener = {
+    .mode = kde_configure};
+static void feedback_output(void *d, struct wp_presentation_feedback *f,
+			    struct wl_output *o) {
+	(void)d;
+	(void)f;
+	(void)o;
+}
+static void feedback_present(void *d, struct wp_presentation_feedback *f,
+			     uint32_t hi, uint32_t lo, uint32_t ns,
+			     uint32_t refresh, uint32_t shi, uint32_t slo,
+			     uint32_t flags) {
+	(void)d;
+	(void)f;
+	(void)hi;
+	(void)lo;
+	(void)refresh;
+	(void)shi;
+	(void)slo;
+	(void)flags;
+	feedback_done = true;
+	feedback_presented = ns < 1000000000;
+}
+static void feedback_discard(void *d, struct wp_presentation_feedback *f) {
+	(void)d;
+	(void)f;
+	feedback_done = true;
+}
+static const struct wp_presentation_feedback_listener feedback_listener = {
+    .sync_output = feedback_output,
+    .presented = feedback_present,
+    .discarded = feedback_discard};
+static void presentation_clock(void *d, struct wp_presentation *p,
+			       uint32_t clock_id) {
+	(void)d;
+	(void)p;
+	(void)clock_id;
+}
+static const struct wp_presentation_listener presentation_listener = {
+    .clock_id = presentation_clock};
 static struct zwlr_export_dmabuf_manager_v1 *export_dmabuf;
 static unsigned export_objects, export_expected;
 static bool export_done, export_ready, export_valid;
@@ -1231,6 +1320,27 @@ static void registry_global(void *data, struct wl_registry *registry,
 		    foreign_manager, &foreign_manager_listener, NULL);
 		return;
 	}
+	BIND(wl_subcompositor, subcompositor, 1)
+	BIND(wp_viewporter, viewporter, 1)
+	BIND(wp_fractional_scale_manager_v1, fractional_manager, 1)
+	BIND(wp_single_pixel_buffer_manager_v1, pixel_manager, 1)
+	BIND(wp_alpha_modifier_v1, alpha_manager, 1)
+	BIND(zxdg_decoration_manager_v1, decoration_manager, 1)
+	if (!strcmp(interface, "wp_presentation")) {
+		presentation = wl_registry_bind(registry, name,
+						&wp_presentation_interface, 1);
+		wp_presentation_add_listener(presentation,
+					     &presentation_listener, NULL);
+		return;
+	}
+	if (!strcmp(interface, "org_kde_kwin_server_decoration_manager")) {
+		kde_manager = wl_registry_bind(
+		    registry, name,
+		    &org_kde_kwin_server_decoration_manager_interface, 1);
+		org_kde_kwin_server_decoration_manager_add_listener(
+		    kde_manager, &kde_manager_listener, NULL);
+		return;
+	}
 	BIND(wp_cursor_shape_manager_v1, shape_manager, 1)
 	BIND(zwp_input_method_manager_v2, ime_manager, 1)
 	BIND(wp_tearing_control_manager_v1, tearing_manager, 1)
@@ -1718,6 +1828,132 @@ int main(void) {
 				      : ZWLR_OUTPUT_POWER_V1_MODE_OFF);
 			REQUIRE(wl_display_roundtrip(display) >= 0);
 			REQUIRE(!power_failed && power_state == (int)on);
+
+		} else if (!strcmp(command, "subsurface\n")) {
+			REQUIRE(subcompositor);
+			struct wl_surface *child_surface =
+			    wl_compositor_create_surface(compositor);
+			struct wl_subsurface *sub =
+			    wl_subcompositor_get_subsurface(
+				subcompositor, child_surface, surface);
+			struct wl_buffer *child_buffer = make_buffer(20, 20);
+			wl_subsurface_set_position(sub, 10, 10);
+			wl_surface_attach(child_surface, child_buffer, 0, 0);
+			wl_surface_commit(child_surface);
+			wl_surface_commit(surface);
+			REQUIRE(wl_display_roundtrip(display) >= 0);
+			wl_subsurface_set_desync(sub);
+			wl_subsurface_place_above(sub, surface);
+			wl_surface_commit(child_surface);
+			wl_surface_commit(surface);
+			REQUIRE(wl_display_roundtrip(display) >= 0);
+			wl_subsurface_destroy(sub);
+			wl_surface_destroy(child_surface);
+			wl_buffer_destroy(child_buffer);
+		} else if (!strcmp(command, "viewport\n")) {
+			REQUIRE(viewporter);
+			struct wp_viewport *viewport =
+			    wp_viewporter_get_viewport(viewporter, surface);
+			wp_viewport_set_source(viewport, wl_fixed_from_int(10),
+					       wl_fixed_from_int(10),
+					       wl_fixed_from_int(80),
+					       wl_fixed_from_int(80));
+			wp_viewport_set_destination(viewport, 100, 100);
+			wl_surface_commit(surface);
+			REQUIRE(wl_display_roundtrip(display) >= 0);
+			wp_viewport_destroy(viewport);
+			wl_surface_commit(surface);
+		} else if (!strcmp(command, "fractional-scale\n")) {
+			REQUIRE(fractional_manager);
+			struct wp_fractional_scale_v1 *scale =
+			    wp_fractional_scale_manager_v1_get_fractional_scale(
+				fractional_manager, surface);
+			wp_fractional_scale_v1_add_listener(
+			    scale, &scale_listener, NULL);
+			wl_surface_damage(surface, 0, 0, 100, 100);
+			wl_surface_commit(surface);
+			for (int i = 0; i < 100 && !preferred_scale; i++) {
+				REQUIRE(wl_display_roundtrip(display) >= 0);
+				usleep(10000);
+			}
+			REQUIRE(preferred_scale >= 120 &&
+				preferred_scale % 120 == 0);
+			wp_fractional_scale_v1_destroy(scale);
+		} else if (!strcmp(command, "single-pixel\n")) {
+			REQUIRE(pixel_manager && viewporter);
+			struct wl_buffer *pixel =
+			    wp_single_pixel_buffer_manager_v1_create_u32_rgba_buffer(
+				pixel_manager, UINT32_MAX, 0, 0, UINT32_MAX);
+			struct wp_viewport *viewport =
+			    wp_viewporter_get_viewport(viewporter, surface);
+			wp_viewport_set_destination(viewport, 100, 100);
+			wl_surface_attach(surface, pixel, 0, 0);
+			wl_surface_damage(surface, 0, 0, 100, 100);
+			wl_surface_commit(surface);
+			REQUIRE(wl_display_roundtrip(display) >= 0);
+			wl_surface_attach(surface, buffer, 0, 0);
+			wp_viewport_destroy(viewport);
+			wl_surface_commit(surface);
+			REQUIRE(wl_display_roundtrip(display) >= 0);
+			wl_buffer_destroy(pixel);
+		} else if (!strcmp(command, "alpha\n")) {
+			REQUIRE(alpha_manager);
+			struct wp_alpha_modifier_surface_v1 *alpha =
+			    wp_alpha_modifier_v1_get_surface(alpha_manager,
+							     surface);
+			wp_alpha_modifier_surface_v1_set_multiplier(
+			    alpha, UINT32_MAX / 2);
+			wl_surface_commit(surface);
+			REQUIRE(wl_display_roundtrip(display) >= 0);
+			wp_alpha_modifier_surface_v1_destroy(alpha);
+			wl_surface_commit(surface);
+			REQUIRE(wl_display_roundtrip(display) >= 0);
+		} else if (!strcmp(command, "presentation\n")) {
+			REQUIRE(presentation);
+			struct wp_presentation_feedback *feedback =
+			    wp_presentation_feedback(presentation, surface);
+			wp_presentation_feedback_add_listener(
+			    feedback, &feedback_listener, NULL);
+			wl_surface_damage(surface, 0, 0, 100, 100);
+			wl_surface_commit(surface);
+			for (int i = 0; i < 100 && !feedback_done; i++) {
+				REQUIRE(wl_display_roundtrip(display) >= 0);
+				usleep(10000);
+			}
+			REQUIRE(feedback_done && feedback_presented);
+			wp_presentation_feedback_destroy(feedback);
+		} else if (!strcmp(command, "decoration\n")) {
+			REQUIRE(decoration_manager);
+			struct zxdg_toplevel_decoration_v1 *decoration =
+			    zxdg_decoration_manager_v1_get_toplevel_decoration(
+				decoration_manager, toplevel);
+			zxdg_toplevel_decoration_v1_add_listener(
+			    decoration, &decoration_listener, NULL);
+			zxdg_toplevel_decoration_v1_set_mode(
+			    decoration,
+			    ZXDG_TOPLEVEL_DECORATION_V1_MODE_CLIENT_SIDE);
+			REQUIRE(wl_display_roundtrip(display) >= 0);
+			REQUIRE(wl_display_roundtrip(display) >= 0);
+			REQUIRE(decoration_mode ==
+				ZXDG_TOPLEVEL_DECORATION_V1_MODE_SERVER_SIDE);
+			zxdg_toplevel_decoration_v1_destroy(decoration);
+		} else if (!strcmp(command, "kde-decoration\n")) {
+			REQUIRE(kde_manager);
+			REQUIRE(
+			    kde_mode ==
+			    ORG_KDE_KWIN_SERVER_DECORATION_MANAGER_MODE_SERVER);
+			struct org_kde_kwin_server_decoration *decoration =
+			    org_kde_kwin_server_decoration_manager_create(
+				kde_manager, surface);
+			org_kde_kwin_server_decoration_add_listener(
+			    decoration, &kde_listener, NULL);
+			org_kde_kwin_server_decoration_request_mode(
+			    decoration,
+			    ORG_KDE_KWIN_SERVER_DECORATION_MODE_CLIENT);
+			REQUIRE(wl_display_roundtrip(display) >= 0);
+			REQUIRE(kde_mode ==
+				ORG_KDE_KWIN_SERVER_DECORATION_MODE_SERVER);
+			org_kde_kwin_server_decoration_release(decoration);
 		} else if (!strcmp(command, "foreign-controls\n")) {
 			REQUIRE(foreign_manager && foreign_handle);
 			zwlr_foreign_toplevel_handle_v1_set_maximized(
