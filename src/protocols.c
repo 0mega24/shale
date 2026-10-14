@@ -11,6 +11,7 @@
 #include <wlr/types/wlr_xdg_foreign_v2.h>
 #include <wlr/types/wlr_xdg_system_bell_v1.h>
 #include <wlr/types/wlr_relative_pointer_v1.h>
+#include <wlr/types/wlr_content_type_v1.h>
 #include "shale.h"
 
 struct idle_inhibitor {
@@ -189,7 +190,9 @@ bool shale_protocols_init(struct shale_server *server) {
 	server->protocols->bell = wlr_xdg_system_bell_v1_create(server->wl_display, 1);
 	server->protocols->power_manager = wlr_output_power_manager_v1_create(server->wl_display);
 	server->protocols->idle_manager = wlr_idle_inhibit_v1_create(server->wl_display);
-	if (server->protocols->relative_manager == NULL ||
+	/* Advisory metadata only: accepting hints does not promise VRR/HDR. */
+	if (wlr_content_type_manager_v1_create(server->wl_display, 1) == NULL ||
+	    server->protocols->relative_manager == NULL ||
 	    server->protocols->bell == NULL || foreign == NULL ||
 	    wlr_xdg_foreign_v2_create(server->wl_display, foreign) == NULL ||
 	    server->protocols->idle_manager == NULL ||

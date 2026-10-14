@@ -72,7 +72,7 @@ Structured source: vault-owned wayland-protocols.json, mirrored here for standal
 | WL-49 | wlr-gamma-control | Output | source-audited |
 | WL-50 | color-management-v1 | Output | missing |
 | WL-51 | tearing-control-v1 | Output | missing |
-| WL-52 | content-type-v1 | Output | implemented; verification pending |
+| WL-52 | content-type-v1 | Output | implemented; advisory content hint lifecycle tested |
 | WL-53 | drm-lease-v1 | Output | missing |
 | WL-54 | wlr-screencopy | Capture | source-audited |
 | WL-55 | ext-image-copy-capture (output) | Capture | source-audited |
@@ -1222,8 +1222,8 @@ Structured source: vault-owned wayland-protocols.json, mirrored here for standal
 - [src/protocols.c](../../src/protocols.c) — shale_protocols_init
 - [subprojects/wlroots/types/wlr_content_type_v1.c](../../subprojects/wlroots/types/wlr_content_type_v1.c) — surface hint state
 
-**Evidence:** implemented; verification pending.
-- No dedicated execution evidence recorded.
+**Evidence:** implemented; advisory content hint lifecycle tested.
+- .wiki/evidence/wayland/WL-52.txt: PASS: meson test -C build wayland_content-type; automated headless behavior only, see remaining acceptance
 
 **Remaining acceptance:** Set/replace/destroy hints and invalid enum rejection; do not claim VRR policy that is not implemented.
 

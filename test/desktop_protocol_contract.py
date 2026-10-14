@@ -131,6 +131,8 @@ with tempfile.TemporaryDirectory(prefix='shale-desktop-protocols-') as runtime:
             command('registry')
         if case in ('all', 'dmabuf'):
             command('dmabuf')
+        if case in ('all', 'content-type'):
+            command('content-type')
         client.stdin.write('quit\n')
         client.stdin.flush()
         assert client.wait(timeout=5) == 0, client_log.read_text()[-4000:]

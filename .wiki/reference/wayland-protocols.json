@@ -1464,7 +1464,7 @@
       "name": "content-type-v1",
       "area": "Output",
       "baseline": "missing",
-      "implementation_state": "implemented; verification pending",
+      "implementation_state": "implemented; advisory content hint lifecycle tested",
       "what": "Surface content-type hints",
       "why": "Apps identify video, photo and game content for presentation policy.",
       "implementation": "Create wlroots manager; it validates/stores double-buffered hints. Current Shale policy treats them as advisory and does not enable VRR/HDR based on them.",
@@ -1478,7 +1478,12 @@
           "symbol": "surface hint state"
         }
       ],
-      "evidence": [],
+      "evidence": [
+        {
+          "path": ".wiki/evidence/wayland/WL-52.txt",
+          "level": "PASS: meson test -C build wayland_content-type; automated headless behavior only, see remaining acceptance"
+        }
+      ],
       "acceptance": "Set/replace/destroy hints and invalid enum rejection; do not claim VRR policy that is not implemented.",
       "original_audit": "Video/game hints for VRR and other policy.",
       "specifications": [

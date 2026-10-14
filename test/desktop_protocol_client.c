@@ -19,6 +19,7 @@
 #include "xdg-foreign-unstable-v2-client-protocol.h"
 #include "xdg-system-bell-v1-client-protocol.h"
 #include "ext-idle-notify-v1-client-protocol.h"
+#include "content-type-v1-client-protocol.h"
 
 
 static struct wl_compositor *compositor;
@@ -41,6 +42,7 @@ static int dmabuf_count;
 static int relative_count;
 static struct ext_idle_notifier_v1 *idle_notifier;
 static struct ext_idle_notification_v1 *notification;
+static struct wp_content_type_manager_v1 *content_manager;
 
 
 static void registry_global_remove(void *data, struct wl_registry *registry,
@@ -144,6 +146,7 @@ static void registry_global(void *data, struct wl_registry *registry,
     BIND(zxdg_importer_v2, importer, 1)
     BIND(xdg_system_bell_v1, bell, 1)
     BIND(ext_idle_notifier_v1, idle_notifier, 1)
+    BIND(wp_content_type_manager_v1, content_manager, 1)
 #undef BIND
     if (strcmp(interface, wl_compositor_interface.name) == 0) {
 		compositor = wl_registry_bind(registry, name,
@@ -411,6 +414,20 @@ int main(void) {
             xdg_system_bell_v1_ring(bell, surface);
         } else if (!strcmp(command, "registry\n")) {
             REQUIRE(relative_count == 1);
+        } else if (!strcmp(command, "content-type\n")) {
+            REQUIRE(content_manager);
+            struct wp_content_type_v1 *content =
+                wp_content_type_manager_v1_get_surface_content_type(content_manager, surface);
+            const uint32_t types[] = {WP_CONTENT_TYPE_V1_TYPE_PHOTO,
+                WP_CONTENT_TYPE_V1_TYPE_VIDEO, WP_CONTENT_TYPE_V1_TYPE_GAME,
+                WP_CONTENT_TYPE_V1_TYPE_NONE};
+            for (size_t i=0; i<sizeof(types)/sizeof(types[0]); i++) {
+                wp_content_type_v1_set_content_type(content, types[i]);
+                wl_surface_commit(surface);
+                REQUIRE(wl_display_roundtrip(display) >= 0);
+            }
+            wp_content_type_v1_destroy(content);
+            wl_surface_commit(surface);
         } else if (!strcmp(command, "dmabuf\n")) {
             REQUIRE(dmabuf_count <= 1);
         } else if (!strcmp(command, "status\n")) {
