@@ -1,0 +1,18 @@
+Protocol WL-41 automated headless evidence; physical outputs were not exercised.
+
+Log of Meson test suite run on 2026-10-14T16:58:03.657812
+
+
+==================================== 1/1 =====================================
+test:         contract - shale:wayland_foreign-controls
+start time:   20:58:03
+duration:     0.15s
+result:       exit status 0
+command:      SHALEC_BIN=/home/slidy/rand/shale-research/shale/build/shalec/shalec MSAN_OPTIONS=halt_on_error=1:abort_on_error=1:print_summary=1:print_stacktrace=1 MESON_TEST_ITERATION=1 DESKTOP_PROTOCOL_CLIENT_BIN=/home/slidy/rand/shale-research/shale/build/test/desktop_protocol_client HEADLESS_CLIENT_BIN=/home/slidy/rand/shale-research/shale/build/test/headless_client MALLOC_PERTURB_=13 LD_LIBRARY_PATH=/home/slidy/rand/shale-research/shale/build/subprojects/libliftoff:/home/slidy/rand/shale-research/shale/build/subprojects/wlroots:/home/slidy/rand/shale-research/shale/build/subprojects/wayland/src:/home/slidy/rand/shale-research/shale/build/subprojects/seatd:/home/slidy/rand/shale-research/shale/build/subprojects/scenefx:/home/slidy/rand/shale-research/shale/build/subprojects/libdisplay-info SHALE_BIN=/home/slidy/rand/shale-research/shale/build/src/shale ASAN_OPTIONS=halt_on_error=1:abort_on_error=1:print_summary=1 UBSAN_OPTIONS=halt_on_error=1:abort_on_error=1:print_summary=1:print_stacktrace=1 /home/slidy/rand/shale-research/shale/test/desktop_protocol_contract.py foreign-controls
+----------------------------------- stdout -----------------------------------
+desktop protocol case foreign-controls: PASS (including clean compositor exit)
+==============================================================================
+
+
+Ok:                1   
+Fail:              0   

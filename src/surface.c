@@ -1164,23 +1164,28 @@ static void foreign_toplevel_update_output(struct shale_toplevel *toplevel) {
 	if (toplevel == NULL || toplevel->foreign_handle == NULL) {
 		return;
 	}
-	struct shale_monitor *m =
-	    shale_toplevel_monitor(toplevel->server, toplevel);
-	struct wlr_output *output = NULL;
-	if (m != NULL && m->output != NULL) {
-		output = m->output->wlr_output;
+	struct wlr_foreign_toplevel_handle_v1 *handle =
+	    toplevel->foreign_handle;
+	struct wlr_foreign_toplevel_handle_v1_output *entry, *tmp;
+	struct wlr_box box =
+	    toplevel->node ? toplevel->node->rectangle : (struct wlr_box){0};
+	bool visible =
+	    toplevel->scene_tree && toplevel->scene_tree->node.enabled;
+	wl_list_for_each_safe(entry, tmp, &handle->outputs, link) {
+		struct wlr_box ob, intersection;
+		wlr_output_layout_get_box(toplevel->server->output_layout,
+					  entry->output, &ob);
+		if (!visible || !wlr_box_intersection(&intersection, &box, &ob))
+			wlr_foreign_toplevel_handle_v1_output_leave(
+			    handle, entry->output);
 	}
-	if (output == toplevel->foreign_output) {
-		return;
-	}
-	if (toplevel->foreign_output != NULL) {
-		wlr_foreign_toplevel_handle_v1_output_leave(
-		    toplevel->foreign_handle, toplevel->foreign_output);
-	}
-	toplevel->foreign_output = output;
-	if (output != NULL) {
-		wlr_foreign_toplevel_handle_v1_output_enter(
-		    toplevel->foreign_handle, output);
+	for (struct shale_monitor *m = toplevel->server->mon_head; visible && m;
+	     m = m->next) {
+		struct wlr_box intersection;
+		if (m->output &&
+		    wlr_box_intersection(&intersection, &box, &m->rectangle))
+			wlr_foreign_toplevel_handle_v1_output_enter(
+			    handle, m->output->wlr_output);
 	}
 }
 
@@ -1210,6 +1215,10 @@ void shale_foreign_toplevel_update(struct shale_toplevel *toplevel) {
 		    toplevel->foreign_handle,
 		    toplevel->node != NULL &&
 			toplevel->node->state == NODE_FULLSCREEN);
+		wlr_foreign_toplevel_handle_v1_set_maximized(
+		    toplevel->foreign_handle, toplevel->maximized);
+		wlr_foreign_toplevel_handle_v1_set_minimized(
+		    toplevel->foreign_handle, toplevel->minimized);
 		foreign_toplevel_update_output(toplevel);
 	}
 	if (toplevel->ext_foreign_handle != NULL) {
@@ -1276,17 +1285,9 @@ static void foreign_request_activate(struct wl_listener *listener, void *data) {
 	(void)data;
 	struct shale_toplevel *toplevel =
 	    wl_container_of(listener, toplevel, foreign_request_activate);
-	if (toplevel->node != NULL && toplevel->floating_entry == NULL) {
-		struct shale_desktop *d =
-		    shale_node_owning_desktop(toplevel->server, toplevel->node);
-		if (d != NULL && d->monitor != NULL && d->monitor->desk != d) {
-			shale_desktop_focus(toplevel->server, d);
-		}
-	}
-	if (toplevel->scene_tree != NULL) {
-		wlr_scene_node_set_enabled(&toplevel->scene_tree->node, true);
-	}
-	shale_focus_toplevel(toplevel, shale_toplevel_surface(toplevel));
+	struct wlr_foreign_toplevel_handle_v1_activated_event *event = data;
+	if (event->seat == toplevel->server->seat)
+		shale_toplevel_activate_visible(toplevel);
 	shale_foreign_toplevel_update(toplevel);
 }
 
@@ -1294,7 +1295,8 @@ static void foreign_request_close(struct wl_listener *listener, void *data) {
 	(void)data;
 	struct shale_toplevel *toplevel =
 	    wl_container_of(listener, toplevel, foreign_request_close);
-	shale_toplevel_close(toplevel);
+	if (!toplevel->server->session_locked)
+		shale_toplevel_close(toplevel);
 }
 
 static void foreign_request_fullscreen(struct wl_listener *listener,
@@ -1302,29 +1304,26 @@ static void foreign_request_fullscreen(struct wl_listener *listener,
 	struct shale_toplevel *toplevel =
 	    wl_container_of(listener, toplevel, foreign_request_fullscreen);
 	struct wlr_foreign_toplevel_handle_v1_fullscreen_event *event = data;
-	shale_tree_set_fullscreen(toplevel->server, toplevel,
-				  event->fullscreen);
+	if (!toplevel->server->session_locked)
+		shale_toplevel_request_fullscreen(toplevel, event->fullscreen,
+						  event->output);
 	shale_foreign_toplevel_update(toplevel);
 }
 
 static void foreign_request_maximize(struct wl_listener *listener, void *data) {
-	(void)data;
 	struct shale_toplevel *toplevel =
 	    wl_container_of(listener, toplevel, foreign_request_maximize);
-	if (toplevel->foreign_handle != NULL) {
-		wlr_foreign_toplevel_handle_v1_set_maximized(
-		    toplevel->foreign_handle, false);
-	}
+	struct wlr_foreign_toplevel_handle_v1_maximized_event *event = data;
+	if (!toplevel->server->session_locked)
+		shale_toplevel_set_maximized(toplevel, event->maximized);
 }
 
 static void foreign_request_minimize(struct wl_listener *listener, void *data) {
-	(void)data;
 	struct shale_toplevel *toplevel =
 	    wl_container_of(listener, toplevel, foreign_request_minimize);
-	if (toplevel->foreign_handle != NULL) {
-		wlr_foreign_toplevel_handle_v1_set_minimized(
-		    toplevel->foreign_handle, false);
-	}
+	struct wlr_foreign_toplevel_handle_v1_minimized_event *event = data;
+	if (!toplevel->server->session_locked)
+		shale_toplevel_set_minimized(toplevel, event->minimized);
 }
 
 void shale_foreign_toplevel_create(struct shale_toplevel *toplevel) {
@@ -2474,8 +2473,10 @@ void shale_popup_unconstrain(struct shale_server *s,
 }
 void shale_shell_update(struct shale_server *s) {
 	struct shale_toplevel *top;
-	wl_list_for_each(top, &s->capture_toplevels, capture_link)
-	    shale_toplevel_update_window_state(top);
+	wl_list_for_each(top, &s->capture_toplevels, capture_link) {
+		shale_toplevel_update_window_state(top);
+		shale_foreign_toplevel_update(top);
+	}
 	struct shale_popup *popup;
 	wl_list_for_each(popup, &s->popups, link) {
 		struct wlr_box box;

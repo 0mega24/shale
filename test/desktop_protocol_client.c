@@ -41,6 +41,65 @@
 #include "wlr-virtual-pointer-unstable-v1-client-protocol.h"
 #include "wlr-output-management-unstable-v1-client-protocol.h"
 
+#include "wlr-foreign-toplevel-management-unstable-v1-client-protocol.h"
+static struct zwlr_foreign_toplevel_manager_v1 *foreign_manager;
+static struct zwlr_foreign_toplevel_handle_v1 *foreign_handle;
+static uint32_t foreign_states;
+static void foreign_string(void *d, struct zwlr_foreign_toplevel_handle_v1 *h,
+			   const char *s) {
+	(void)d;
+	(void)h;
+	(void)s;
+}
+static void foreign_output(void *d, struct zwlr_foreign_toplevel_handle_v1 *h,
+			   struct wl_output *o) {
+	(void)d;
+	(void)h;
+	(void)o;
+}
+static void foreign_state(void *d, struct zwlr_foreign_toplevel_handle_v1 *h,
+			  struct wl_array *a) {
+	(void)d;
+	(void)h;
+	foreign_states = 0;
+	uint32_t *v;
+	wl_array_for_each(v, a) foreign_states |= 1u << *v;
+}
+static void foreign_done(void *d, struct zwlr_foreign_toplevel_handle_v1 *h) {
+	(void)d;
+	(void)h;
+}
+static void foreign_parent(void *d, struct zwlr_foreign_toplevel_handle_v1 *h,
+			   struct zwlr_foreign_toplevel_handle_v1 *p) {
+	(void)d;
+	(void)h;
+	(void)p;
+}
+static const struct zwlr_foreign_toplevel_handle_v1_listener foreign_listener =
+    {.title = foreign_string,
+     .app_id = foreign_string,
+     .output_enter = foreign_output,
+     .output_leave = foreign_output,
+     .state = foreign_state,
+     .done = foreign_done,
+     .closed = foreign_done,
+     .parent = foreign_parent};
+static void foreign_new(void *d, struct zwlr_foreign_toplevel_manager_v1 *m,
+			struct zwlr_foreign_toplevel_handle_v1 *h) {
+	(void)d;
+	(void)m;
+	foreign_handle = h;
+	zwlr_foreign_toplevel_handle_v1_add_listener(h, &foreign_listener,
+						     NULL);
+}
+static void foreign_finished(void *d,
+			     struct zwlr_foreign_toplevel_manager_v1 *m) {
+	(void)d;
+	(void)m;
+}
+static const struct zwlr_foreign_toplevel_manager_v1_listener
+    foreign_manager_listener = {.toplevel = foreign_new,
+				.finished = foreign_finished};
 static struct zwlr_export_dmabuf_manager_v1 *export_dmabuf;
 static unsigned export_objects, export_expected;
 static bool export_done, export_ready, export_valid;
@@ -1159,6 +1218,14 @@ static void registry_global(void *data, struct wl_registry *registry,
 		obj = wl_registry_bind(registry, name, &n##_interface, ver);   \
 		return;                                                        \
 	}
+	if (!strcmp(interface, "zwlr_foreign_toplevel_manager_v1")) {
+		foreign_manager = wl_registry_bind(
+		    registry, name, &zwlr_foreign_toplevel_manager_v1_interface,
+		    3);
+		zwlr_foreign_toplevel_manager_v1_add_listener(
+		    foreign_manager, &foreign_manager_listener, NULL);
+		return;
+	}
 	BIND(zwp_input_method_manager_v2, ime_manager, 1)
 	BIND(wp_tearing_control_manager_v1, tearing_manager, 1)
 	if (!strcmp(interface, "ext_workspace_manager_v1")) {
@@ -1645,6 +1712,49 @@ int main(void) {
 				      : ZWLR_OUTPUT_POWER_V1_MODE_OFF);
 			REQUIRE(wl_display_roundtrip(display) >= 0);
 			REQUIRE(!power_failed && power_state == (int)on);
+		} else if (!strcmp(command, "foreign-controls\n")) {
+			REQUIRE(foreign_manager && foreign_handle);
+			zwlr_foreign_toplevel_handle_v1_set_maximized(
+			    foreign_handle);
+			REQUIRE(wl_display_roundtrip(display) >= 0);
+			REQUIRE(wl_display_roundtrip(display) >= 0);
+			REQUIRE(
+			    foreign_states &
+			    (1u
+			     << ZWLR_FOREIGN_TOPLEVEL_HANDLE_V1_STATE_MAXIMIZED));
+			REQUIRE(window_maximized);
+			zwlr_foreign_toplevel_handle_v1_unset_maximized(
+			    foreign_handle);
+			zwlr_foreign_toplevel_handle_v1_set_minimized(
+			    foreign_handle);
+			REQUIRE(wl_display_roundtrip(display) >= 0);
+			REQUIRE(wl_display_roundtrip(display) >= 0);
+			REQUIRE(
+			    foreign_states &
+			    (1u
+			     << ZWLR_FOREIGN_TOPLEVEL_HANDLE_V1_STATE_MINIMIZED));
+			zwlr_foreign_toplevel_handle_v1_activate(foreign_handle,
+								 seat);
+			REQUIRE(wl_display_roundtrip(display) >= 0);
+			REQUIRE(wl_display_roundtrip(display) >= 0);
+			REQUIRE(!(
+			    foreign_states &
+			    (1u
+			     << ZWLR_FOREIGN_TOPLEVEL_HANDLE_V1_STATE_MINIMIZED)));
+			zwlr_foreign_toplevel_handle_v1_set_fullscreen(
+			    foreign_handle, output);
+			REQUIRE(wl_display_roundtrip(display) >= 0);
+			REQUIRE(wl_display_roundtrip(display) >= 0);
+			REQUIRE(
+			    fullscreen &&
+			    (foreign_states &
+			     (1u
+			      << ZWLR_FOREIGN_TOPLEVEL_HANDLE_V1_STATE_FULLSCREEN)));
+			zwlr_foreign_toplevel_handle_v1_unset_fullscreen(
+			    foreign_handle);
+			REQUIRE(wl_display_roundtrip(display) >= 0);
+			REQUIRE(wl_display_roundtrip(display) >= 0);
+			REQUIRE(!fullscreen);
 		} else if (!strcmp(command, "foreign\n")) {
 			REQUIRE(exporter && importer);
 			struct zxdg_exported_v2 *e =
@@ -1922,10 +2032,14 @@ int main(void) {
 				zwp_keyboard_shortcuts_inhibitor_v1_destroy(
 				    shortcut_inhibitor);
 			}
-			if (!strcmp(command, "keyboard-keepalive\n")) kept_keyboard = virtual;
-			else zwp_virtual_keyboard_v1_destroy(virtual);
+			if (!strcmp(command, "keyboard-keepalive\n"))
+				kept_keyboard = virtual;
+			else
+				zwp_virtual_keyboard_v1_destroy(virtual);
 		} else if (!strcmp(command, "keyboard-release\n")) {
-			REQUIRE(kept_keyboard); zwp_virtual_keyboard_v1_destroy(kept_keyboard); kept_keyboard = NULL;
+			REQUIRE(kept_keyboard);
+			zwp_virtual_keyboard_v1_destroy(kept_keyboard);
+			kept_keyboard = NULL;
 		} else if (!strcmp(command, "dialog\n")) {
 			REQUIRE(dialog_manager && test_dialog == NULL);
 			test_dialog = xdg_wm_dialog_v1_get_xdg_dialog(

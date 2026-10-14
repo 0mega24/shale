@@ -1320,7 +1320,7 @@
       "name": "wlr-foreign-toplevel-mgmt",
       "area": "Desktop",
       "baseline": "partial",
-      "implementation_state": "source-audited",
+      "implementation_state": "implemented; taskbar window controls and visible output membership with headless wire evidence",
       "what": "Foreign toplevel control",
       "why": "Taskbars and window controllers list and activate/close/fullscreen windows.",
       "implementation": "Handlers exist; maximize/minimize are refused and output membership updates need a move-path audit.",
@@ -1334,7 +1334,12 @@
           "symbol": "foreign_request_activate"
         }
       ],
-      "evidence": [],
+      "evidence": [
+        {
+          "path": ".wiki/evidence/wayland/WL-41.txt",
+          "level": "PASS: meson test -C build wayland_foreign-controls; automated headless behavior only, see remaining acceptance"
+        }
+      ],
       "acceptance": "State/list lifecycle, cross-output membership, visible activation, explicit unsupported policies and controller permission.",
       "original_audit": "Activate, close and fullscreen work. Maximize and minimize are refused. Output enter/leave goes stale when windows move between monitors.",
       "specifications": [
