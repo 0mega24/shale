@@ -329,7 +329,7 @@
       "name": "fractional-scale-v1",
       "area": "Core",
       "baseline": "full",
-      "implementation_state": "source-audited",
+      "implementation_state": "implemented via wlroots and SceneFX; fractional-scale automated wire lifecycle passed",
       "what": "Fractional surface scale hints",
       "why": "Clients choose buffer resolution for logical output scaling.",
       "implementation": "Global exists; Shale currently accepts integer output scales only. Do not claim fractional output support.",
@@ -343,7 +343,12 @@
           "symbol": "surface rendering"
         }
       ],
-      "evidence": [],
+      "evidence": [
+        {
+          "path": ".wiki/evidence/wayland/WL-10.txt",
+          "level": "PASS: meson test -C build wayland_fractional-scale; automated headless behavior only, see remaining acceptance"
+        }
+      ],
       "acceptance": "Observe preferred_scale on output moves; distinguish valid hint support from deferred fractional output policy.",
       "original_audit": "Global exists, but output scale is integer-only (see Outputs), so clients only ever see whole numbers.",
       "specifications": [

@@ -19,7 +19,7 @@ Structured source: vault-owned wayland-protocols.json, mirrored here for standal
 
 ## Implementation progress
 
-45 entries have new implementation/fix evidence in this batch. 0 entries remain unimplemented. This is not a count of fully conformant protocols.
+46 entries have new implementation/fix evidence in this batch. 0 entries remain unimplemented. This is not a count of fully conformant protocols.
 
 Per-protocol logs live in .wiki/evidence/wayland/. Each implementation slice has its own Conventional Commit. The shared lifecycle and client harness have separate infrastructure commits. No production session was replaced or restarted.
 
@@ -36,7 +36,7 @@ Per-protocol logs live in .wiki/evidence/wayland/. Each implementation slice has
 | WL-07 | wl_seat | Core | implemented; configurable XKB/client repeat and libinput settings with accurate device capability lifecycle |
 | WL-08 | wl_output / xdg-output | Core | wired; advertised mode preparation tested, physical output acceptance open |
 | WL-09 | viewporter | Core | implemented via wlroots and SceneFX; viewport automated wire lifecycle passed |
-| WL-10 | fractional-scale-v1 | Core | source-audited |
+| WL-10 | fractional-scale-v1 | Core | implemented via wlroots and SceneFX; fractional-scale automated wire lifecycle passed |
 | WL-11 | single-pixel-buffer-v1 | Core | source-audited |
 | WL-12 | alpha-modifier-v1 | Core | source-audited |
 | WL-13 | presentation-time | Core | source-audited |
@@ -309,8 +309,8 @@ Per-protocol logs live in .wiki/evidence/wayland/. Each implementation slice has
 - [src/main.c](../../src/main.c) — wlr_fractional_scale_manager_v1_create
 - [src/surface.c](../../src/surface.c) — surface rendering
 
-**Evidence:** source-audited.
-- No dedicated execution evidence recorded.
+**Evidence:** implemented via wlroots and SceneFX; fractional-scale automated wire lifecycle passed.
+- .wiki/evidence/wayland/WL-10.txt: PASS: meson test -C build wayland_fractional-scale; automated headless behavior only, see remaining acceptance
 
 **Remaining acceptance:** Observe preferred_scale on output moves; distinguish valid hint support from deferred fractional output policy.
 
