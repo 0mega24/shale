@@ -1,6 +1,7 @@
 #define _GNU_SOURCE
 #include <fcntl.h>
 #include <poll.h>
+#include <xkbcommon/xkbcommon.h>
 #include <stdbool.h>
 #include <stdint.h>
 #include <stdio.h>
@@ -20,6 +21,7 @@
 #include "xdg-system-bell-v1-client-protocol.h"
 #include "ext-idle-notify-v1-client-protocol.h"
 #include "content-type-v1-client-protocol.h"
+#include "virtual-keyboard-unstable-v1-client-protocol.h"
 #include "wlr-virtual-pointer-unstable-v1-client-protocol.h"
 #include "wlr-output-management-unstable-v1-client-protocol.h"
 
@@ -41,6 +43,61 @@ static struct zxdg_importer_v2 *importer;
 static struct xdg_system_bell_v1 *bell;
 static int dmabuf_count;
 static int relative_count;
+static struct zwp_virtual_keyboard_manager_v1 *virtual_keyboard_manager;
+static unsigned keyboard_keys, keyboard_maps;
+static void keyboard_keymap(void *d, struct wl_keyboard *k, uint32_t f, int fd,
+			    uint32_t size) {
+	(void)d;
+	(void)k;
+	(void)f;
+	(void)size;
+	keyboard_maps++;
+	close(fd);
+}
+static void keyboard_enter(void *d, struct wl_keyboard *k, uint32_t serial,
+			   struct wl_surface *s, struct wl_array *keys) {
+	(void)d;
+	(void)k;
+	(void)serial;
+	(void)s;
+	(void)keys;
+}
+static void keyboard_leave(void *d, struct wl_keyboard *k, uint32_t serial,
+			   struct wl_surface *s) {
+	(void)d;
+	(void)k;
+	(void)serial;
+	(void)s;
+}
+static void keyboard_key(void *d, struct wl_keyboard *k, uint32_t serial,
+			 uint32_t time, uint32_t key, uint32_t state) {
+	(void)d;
+	(void)k;
+	(void)serial;
+	(void)time;
+	if (key == 30 && (state == WL_KEYBOARD_KEY_STATE_PRESSED ||
+			  state == WL_KEYBOARD_KEY_STATE_RELEASED))
+		keyboard_keys++;
+}
+static void keyboard_mods(void *d, struct wl_keyboard *k, uint32_t serial,
+			  uint32_t dep, uint32_t lat, uint32_t lock,
+			  uint32_t group) {
+	(void)d;
+	(void)k;
+	(void)serial;
+	(void)dep;
+	(void)lat;
+	(void)lock;
+	(void)group;
+}
+static const struct wl_keyboard_listener keyboard_listener = {
+    .keymap = keyboard_keymap,
+    .enter = keyboard_enter,
+    .leave = keyboard_leave,
+    .key = keyboard_key,
+    .modifiers = keyboard_mods,
+};
+
 static struct zwlr_virtual_pointer_manager_v1 *virtual_pointer_manager;
 static unsigned pointer_enters, pointer_buttons;
 static void pointer_enter(void *d, struct wl_pointer *p, uint32_t serial,
@@ -356,6 +413,7 @@ static void registry_global(void *data, struct wl_registry *registry,
 	}
 	BIND(ext_idle_notifier_v1, idle_notifier, 1)
 	BIND(wp_content_type_manager_v1, content_manager, 1)
+	BIND(zwp_virtual_keyboard_manager_v1, virtual_keyboard_manager, 1)
 	BIND(zwlr_virtual_pointer_manager_v1, virtual_pointer_manager, 2)
 #undef BIND
 	if (strcmp(interface, wl_compositor_interface.name) == 0) {
@@ -802,6 +860,47 @@ int main(void) {
 			REQUIRE(pointer_enters > enters &&
 				pointer_buttons == buttons + 2);
 			zwlr_virtual_pointer_v1_destroy(virtual);
+		} else if (!strcmp(command, "virtual-keyboard\n")) {
+			REQUIRE(virtual_keyboard_manager);
+			struct zwp_virtual_keyboard_v1 *virtual =
+			    zwp_virtual_keyboard_manager_v1_create_virtual_keyboard(
+				virtual_keyboard_manager, seat);
+			struct xkb_context *context =
+			    xkb_context_new(XKB_CONTEXT_NO_FLAGS);
+			REQUIRE(context);
+			struct xkb_rule_names names = {.layout = "us"};
+			struct xkb_keymap *keymap = xkb_keymap_new_from_names(
+			    context, &names, XKB_KEYMAP_COMPILE_NO_FLAGS);
+			REQUIRE(keymap);
+			char *text = xkb_keymap_get_as_string(
+			    keymap, XKB_KEYMAP_FORMAT_TEXT_V1);
+			REQUIRE(text);
+			size_t size = strlen(text) + 1;
+			int fd = memfd_create("virtual-keymap", MFD_CLOEXEC);
+			REQUIRE(fd >= 0 &&
+				write(fd, text, size) == (ssize_t)size);
+			zwp_virtual_keyboard_v1_keymap(
+			    virtual, WL_KEYBOARD_KEYMAP_FORMAT_XKB_V1, fd,
+			    size);
+			close(fd);
+			free(text);
+			xkb_keymap_unref(keymap);
+			xkb_context_unref(context);
+			REQUIRE(wl_display_roundtrip(display) >= 0);
+			struct wl_keyboard *keyboard =
+			    wl_seat_get_keyboard(seat);
+			wl_keyboard_add_listener(keyboard, &keyboard_listener,
+						 NULL);
+			REQUIRE(wl_display_roundtrip(display) >= 0);
+			unsigned keys = keyboard_keys;
+			zwp_virtual_keyboard_v1_modifiers(virtual, 0, 0, 0, 0);
+			zwp_virtual_keyboard_v1_key(
+			    virtual, 100, 30, WL_KEYBOARD_KEY_STATE_PRESSED);
+			zwp_virtual_keyboard_v1_key(
+			    virtual, 101, 30, WL_KEYBOARD_KEY_STATE_RELEASED);
+			REQUIRE(wl_display_roundtrip(display) >= 0);
+			REQUIRE(keyboard_maps > 0 && keyboard_keys == keys + 2);
+			zwp_virtual_keyboard_v1_destroy(virtual);
 		} else if (!strcmp(command, "registry\n")) {
 			REQUIRE(relative_count == 1);
 		} else if (!strcmp(command, "output-scale\n")) {

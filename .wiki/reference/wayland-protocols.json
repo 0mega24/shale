@@ -986,7 +986,7 @@
       "name": "virtual-keyboard-v1",
       "area": "Input",
       "baseline": "missing",
-      "implementation_state": "missing",
+      "implementation_state": "implemented; client keymap and focused key delivery wire-tested",
       "what": "Virtual keyboard injection",
       "why": "On-screen keyboards and permitted remote control synthesize keyboard events.",
       "implementation": "Not implemented. Create manager, integrate accepted virtual devices with input routing and security-context filtering; keymaps remain per-device.",
@@ -1000,7 +1000,12 @@
           "symbol": "shale_filter_global"
         }
       ],
-      "evidence": [],
+      "evidence": [
+        {
+          "path": ".wiki/evidence/wayland/WL-35.txt",
+          "level": "PASS: meson test -C build wayland_virtual-keyboard; automated headless behavior only, see remaining acceptance"
+        }
+      ],
       "acceptance": "Trusted injection/keymap/modifiers, sandbox denial, removal and lock routing; no ordinary-client bypass.",
       "original_audit": "wtype, on-screen keyboards, wayvnc keyboard input.",
       "specifications": [

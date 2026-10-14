@@ -19,7 +19,7 @@ Structured source: vault-owned wayland-protocols.json, mirrored here for standal
 
 ## Implementation progress
 
-15 entries have new implementation/fix evidence in this batch. 18 entries remain unimplemented. This is not a count of fully conformant protocols.
+16 entries have new implementation/fix evidence in this batch. 17 entries remain unimplemented. This is not a count of fully conformant protocols.
 
 Per-protocol logs live in .wiki/evidence/wayland/. Each implementation slice has its own Conventional Commit. The shared lifecycle and client harness have separate infrastructure commits. No production session was replaced or restarted.
 
@@ -61,7 +61,7 @@ Per-protocol logs live in .wiki/evidence/wayland/. Each implementation slice has
 | WL-32 | primary-selection-v1 | Input | implemented; byte-exact primary transfer tested |
 | WL-33 | text-input-v3 | Input | missing |
 | WL-34 | input-method-v2 | Input | missing |
-| WL-35 | virtual-keyboard-v1 | Input | missing |
+| WL-35 | virtual-keyboard-v1 | Input | implemented; client keymap and focused key delivery wire-tested |
 | WL-36 | wlr-virtual-pointer | Input | implemented; trusted pointer injection wire events tested |
 | WL-37 | keyboard-shortcuts-inhibit-v1 | Input | missing |
 | WL-38 | idle-inhibit-v1 | Input | implemented; fullscreen workspace visibility and inhibitor lifetime tested |
@@ -855,8 +855,8 @@ Per-protocol logs live in .wiki/evidence/wayland/. Each implementation slice has
 - [src/input.c](../../src/input.c) — planned virtual keyboard admission
 - [src/main.c](../../src/main.c) — shale_filter_global
 
-**Evidence:** missing.
-- No dedicated execution evidence recorded.
+**Evidence:** implemented; client keymap and focused key delivery wire-tested.
+- .wiki/evidence/wayland/WL-35.txt: PASS: meson test -C build wayland_virtual-keyboard; automated headless behavior only, see remaining acceptance
 
 **Remaining acceptance:** Trusted injection/keymap/modifiers, sandbox denial, removal and lock routing; no ordinary-client bypass.
 

@@ -66,6 +66,7 @@ xcb = dependency('xcb', required: false)
 if wayland_client.found()
   desktop_protocol_generated = []
   desktop_protocol_xmls = [
+    ['virtual-keyboard-unstable-v1', 'protocol/virtual-keyboard-unstable-v1.xml'],
     ['wlr-virtual-pointer-unstable-v1', 'protocol/wlr-virtual-pointer-unstable-v1.xml'],
     ['wlr-output-management-unstable-v1', 'protocol/wlr-output-management-unstable-v1.xml'],
     ['content-type-v1', wl_protocol_dir / 'staging/content-type/content-type-v1.xml'],
@@ -128,7 +129,7 @@ if wayland_client.found()
     'desktop_protocol_client',
     files('desktop_protocol_client.c') + desktop_protocol_generated +
       [xdg_shell_client_h, xdg_shell_client_c],
-    dependencies: [wayland_client],
+    dependencies: [wayland_client, xkbcommon],
     link_args: ['-lm'],
   )
   desktop_protocol_cases = ['shell-map', 'xdg-shell', 'clipboard', 'primary', 'idle', 'power', 'foreign', 'bell', 'registry', 'content-type', 'dmabuf', 'output-scale', 'virtual-pointer', 'virtual-keyboard']
