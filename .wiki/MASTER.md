@@ -1,6 +1,6 @@
 > Repository snapshot of the authoritative Obsidian note `~/Vault/Projects/Shale research/Master record.md`. Edit the vault note, then run `python3 scripts/sync-wiki-master.py`; do not maintain a second plan here.
 
-<!-- vault-source-sha256: 3a991f818317f72554029bdb19bb3cdeae5e18d68be5efccb3e0b49205628e42 -->
+<!-- vault-source-sha256: 793285542786637cf7350cb64fd4535ab93b2a79f099a152de3bcca447cdaca5 -->
 
 # Shale master record
 
@@ -414,6 +414,58 @@ The old phase audit records two prior GPFs in `libwayland-server.so` at the same
 The archived PRD expects jump labels/desktop labels; current implementation handles keys/selections but does not render that text. Connected-output modes including activities exist. Parked/collapsed-role previews, scratchpad previews and desktop creation/removal from the overlay remain follow-on features, not silently complete. Validate multi-surface fidelity, selection across churn, modifier-release handling, blank/missing buffers, empty desktops, hotplug during transitions and GPU/perf cost before adding more modes.
 
 Acceptance: implemented core acceptance items are either demonstrated or explicitly revised here, and deferred interactions retain clear scope/dependencies. Share primitives through TD-18, preserve the no-client-resize preview contract.
+
+## Daily-driver remediation plan
+
+> [!important] 2026-10-14 implementation authorization
+> The user has now requested implementation of **all 58 audit entries**, each with purpose, rationale, implementation/code surface, documentation and evidence, with a separate Conventional Commit for each protocol. This supersedes the earlier limitation that the plan did not promise all missing protocols and reopens the earlier virtual-pointer exclusion. Missing dependency/hardware capabilities remain explicit blockers, not fake implementations. [[Wayland protocol catalogue]] holds the per-entry technical reference; this master remains authoritative for scope, sequence and completion.
+
+Updated **2026-10-14**. This section incorporates the user's observations and the source-only Wayland completeness audit at commit **2b19119**. It is the authoritative execution plan. Earlier review/test results retain their original dates; this update claims no compositor fixes or new runtime passes.
+
+### User observations and required behavior
+
+Extend **TD-30** with these reported failures and acceptance requirements:
+
+- **Activities previews are static**, including the current workspace. Current/visible clients must refresh their previews on new commits while the overlay stays open. Check window cards and the workspace strip separately; the strip currently has no individual thumbnails. Hidden desktops may retain last-committed buffers. Forcing hidden clients to repaint remains deferred under F-11.
+- **Workspaces selection does not switch workspace.** Enter, Space and click must activate the chosen desktop, including empty ones. Choosing a window also focuses it. Escape cancels.
+- **Switch selection does not take you to the target.** Enter/click or the configured modifier release must reveal the selected window's desktop and focus it. Escape restores prior focus. Verify the actual invoking binding and release modifier.
+
+These are user observations pending reproduction. Source has dirty-buffer reconciliation and pending selection dispatch after the closing animation; investigate those paths rather than assuming they are absent. Preserve the no-client-resize preview contract and TD-01 lock/capture isolation.
+
+Extend **TD-09**: keybind repeat must have global delay/interval settings and per-binding overrides. Omitted fields inherit independently; explicit disable wins. Keep enable/disable separate from numeric timing in the proposed schema so immediate start is unambiguous. Validate timing values and reject invalid reloads atomically (TD-06/07). Resolve effective settings at repeat start and stop repeat on key release, modal entry, focus loss, lock and successful reload. Preserve current defaults until the existing default mismatch is deliberately resolved; then update reference, examples and contract together. Application keyboard repeat is a separate setting, covered by TD-32.
+
+Acceptance for TD-09: global inheritance, partial/full local overrides, explicit disable, invalid values, rejected reload preserving old settings, and release/modal/lock/reload cancellation. Replace the old fixed test-count expectation with actual current unit/contract counts and evidence.
+
+### Additional debt from observations and audit
+
+The following items are **open**, not implemented. Audit claims are source-level findings, not hardware reproductions. They supplement TD-01–30 rather than replacing existing priorities.
+
+| ID / responsibility | Required change | Acceptance |
+| --- | --- | --- |
+| **TD-31 · P1 · workspace/focus** | Preserve the initiating live monitor across numbered workspace-group changes, including empty destinations. New windows and subsequent moves use that monitor unless rules or an explicit destination say otherwise. Overview selection on another monitor intentionally activates that target. Investigate the group activation loop: it focuses each member desktop in sequence, a possible source of last-member focus stealing. | From every output in two/three-monitor setups, switch populated/empty groups, launch a terminal and move a window; assert visible desktop, active monitor and destination. Repeat single-desktop changes and role collapse/reconnect (TD-08); use deterministic fallback on unplug. |
+| **TD-32 · P1 · input/config** | Add validated libinput settings for tap, natural scrolling, acceleration and disable-while-typing, with capability checks. Add XKB layout/variant/options, initial numlock and configurable application repeat; combine keyboard modifier state coherently. Apply settings on hotplug/reload through TD-06/07. | Real touchpad and two-keyboard checks; app-observed layouts/repeat; unsupported capability handling; hotplug and invalid reload rollback. Keep application repeat separate from compositor keybind repeat. |
+| **TD-33 · P1 · shell/focus** | Honor fullscreen requests and requested outputs. Keep clients managed until actual unmap/destroy, rather than unmanaging after the close timeout. Unconstrain edge/nested popups. Correct fullscreen/layer and X11 menu stacking; layer-shell on-demand/exclusive focus and popup ordering. Route activation to visible desktops under deliberate activation policy. | Browser/mpv fullscreen; unsaved prompt after more than two seconds, Cancel/Save/Discard; nested menus on scaled/rotated outputs; X11 menus; hidden-desktop activation; layer keyboard focus. Use TD-12's tested geometry boundary. |
+| **TD-34 · P1 · seat/security** | Add primary selection and validated seat drag requests, drag icons and full cancel/destruction teardown. Investigate data-control exposure to security-context clients: define intended clipboard permissions before changing filtering. Treat this finding as an immediate security-policy review. | Real middle-click paste and file/text DnD; source/target close mid-drag; transfer interrupted by lock; permitted/denied clients see the intended globals and cannot bypass policy. |
+| **TD-35 · P1 · session/output** | Implement idle-inhibit and output-power management. Define visibility/mapping/hidden-desktop and locked-session policies. Coordinate built-in idle and external notifier consumers, release destroyed inhibitors and restore output/focus on wake. An inhibitor must not defeat explicit user lock. | Playback inhibits according to policy; stopping/closing releases it; hidden playback follows documented policy; manual lock, physical multi-output power-off/wake and suspend/resume work. |
+| **TD-36 · P1 · output/startup/packaging** | Remove duplicate dmabuf advertisement while preserving required renderer/SHM setup and feedback. Match advertised monitor modes before custom fallback; define omitted-refresh selection. Apply integer-scale validation consistently through Lua/IPC/output-management. Start enabled Xwayland independently of the startup-command option. Through TD-27 ship a session entry and safe XDG/dbus/systemd activation environment for portals. | Intended globals once; capture regression passes; EDID/refresh selection; invalid scale rejected atomically; X11 app launch with/without startup command; package-only session launch, portal file picker and screen sharing. |
+| **TD-37 · P1 for affected users · input/rendering** | Add relative pointer/constraints with lifecycle and lock handling; text-input-v3/input-method-v2 with focus/popups; a restricted virtual-keyboard policy. Implement explicit sync after checking pinned wlroots/SceneFX support, synchronization ownership and fallback. Missing advertisement alone does not prove a particular NVIDIA failure. | Real pointer-lock/Blender escape/unlock; IME preedit/commit across focus changes; permitted/denied virtual keyboard; Wayland/Xwayland Vulkan on target NVIDIA driver, with recorded hardware/build evidence. |
+
+### Implementation order and exit gates
+
+1. **Baseline and trustworthy checks.** Reproduce the five user observations with actual config, commit, output layout, commands and modifier. Resolve TD-09's default mismatch and TD-10/11 exit/CI gates; add focused regressions for reproduced failures. Investigate TD-34's isolation policy immediately. Record headless and physical evidence separately.
+2. **Selection and monitor focus (TD-30/31).** Trace selected IDs through closing, teardown and dispatch. Share visible-target activation where appropriate across Overview and shell activation. Preserve initiating monitor on group changes. Gate: Enter/click/release/Escape, empty desktops, target destruction and hotplug work on two/three outputs. Check actual focused client and visible desktop, not just successful IPC replies.
+3. **Live previews and repeat (TD-30/09).** Trace source commits → dirty marking → frame scheduling → retained-buffer replacement in Activities. Add global/local repeat inheritance through validated config boundaries. Gate: clock/video preview changes over multiple captured frames without reopening; hidden clients are not forced to repaint; repeat inheritance and cancellation cases pass. Preserve lock isolation.
+4. **Window and session correctness (TD-33/36).** Prioritize unsaved-window lifecycle, fullscreen, popups, Xwayland startup, output globals/modes and consistent scale validation. Package session/environment work through TD-27. Gate: focused behavioral regressions and real-client checks; geometry changes depend on a defined TD-12 boundary.
+5. **Everyday input and data flow (TD-32/34/35).** Touchpad/keyboard settings and grouping, primary selection, DnD, idle inhibition and power. Gate: real devices and clients, transfer/lock/wake lifecycle and reload behavior. Protocol object creation is insufficient evidence.
+6. **Affected-user compatibility and release (TD-37/27/25).** Move IME, pointer lock or explicit sync earlier if required by the intended daily driver. Preserve the existing NVIDIA pre-stable gate. Gate: exact packaged candidate on a fresh install, real portals, hardware acceptance and a full-workday soak.
+
+Existing security, IPC, configuration and geometry gates remain in force. Correctness work may proceed within a resolved subsystem boundary; unrelated feature expansion remains gated. Estimates await reproduction and a first implementation slice: helpers, listeners, permissions, teardown and hardware validation all contribute to the work.
+
+### Completion and report maintenance
+
+For each fix, update its debt ID here with commit, regression command/result and remaining hardware checks; update normative references and the Wayland matrix after verification. The audit's **58 protocols: 21 full, 10 partial, 27 missing** remain a dated source-wiring baseline, not a conformance score. Sweep all matrix rows after remediation; lower-priority missing protocols remain deferred candidates until their use case, policy and acceptance are adopted here. This plan does not promise implementation of every missing protocol.
+
+A daily-driver candidate requires the existing release matrix plus working Overview selection/live current previews, stable monitor focus, global/local keybind repeat, unsaved-window safety, fullscreen/menus, physical input, selection/DnD, idle/wake, X11 startup and portals. Record unsupported IME/gaming/NVIDIA configurations explicitly until their respective gates pass.
 
 ## Unified scope and deferred feature ledger
 

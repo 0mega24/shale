@@ -1,0 +1,1359 @@
+---
+type: reference
+title: Wayland protocol catalogue
+updated: 2026-10-14
+tags:
+  - shale
+  - wayland
+---
+
+# Wayland protocol catalogue
+
+[Master scope and gates](../MASTER.md#daily-driver-remediation-plan)
+
+Target: handle all 58 original audit entries with implementation, policy, tests and explicit evidence. The inventory includes protocol families, Xwayland and portal/session configuration; it is not 58 independent globals.
+
+> Source baseline: 2b19119. Advertisement, source wiring, automated behavior and hardware acceptance are different evidence levels. Missing or partial entries remain open. A test file is not a test pass.
+
+Structured source: vault-owned wayland-protocols.json, mirrored here for standalone clones. Regenerate with python3 scripts/sync-wayland-catalogue.py; --check verifies both snapshots.
+
+## Inventory
+
+| ID | Entry | Area | Current evidence/state |
+| --- | --- | --- | --- |
+| WL-01 | wl_compositor / wl_subcompositor | Core | source-audited |
+| WL-02 | wl_shm | Core | source-audited |
+| WL-03 | linux-dmabuf-v1 | Core | source-audited |
+| WL-04 | linux-drm-syncobj-v1 | Core | missing |
+| WL-05 | wl_drm | Core | missing |
+| WL-06 | wl_data_device_manager | Core | source-audited |
+| WL-07 | wl_seat | Core | source-audited |
+| WL-08 | wl_output / xdg-output | Core | source-audited |
+| WL-09 | viewporter | Core | source-audited |
+| WL-10 | fractional-scale-v1 | Core | source-audited |
+| WL-11 | single-pixel-buffer-v1 | Core | source-audited |
+| WL-12 | alpha-modifier-v1 | Core | source-audited |
+| WL-13 | presentation-time | Core | source-audited |
+| WL-14 | fifo-v1 / commit-timing-v1 | Core | missing |
+| WL-15 | xdg-shell | Shell | source-audited |
+| WL-16 | xdg-decoration | Shell | source-audited |
+| WL-17 | KDE server-decoration | Shell | source-audited |
+| WL-18 | xdg-activation-v1 | Shell | source-audited |
+| WL-19 | wlr-layer-shell v5 | Shell | source-audited |
+| WL-20 | Xwayland | Shell | source-audited |
+| WL-21 | ext-session-lock-v1 | Shell | source-audited |
+| WL-22 | xdg-dialog-v1 | Shell | missing |
+| WL-23 | xdg-foreign-v2 | Shell | implemented; verification pending |
+| WL-24 | xdg-toplevel-icon-v1 | Shell | missing |
+| WL-25 | xdg-system-bell-v1 | Shell | implemented; verification pending |
+| WL-26 | xdg-toplevel-drag-v1 | Shell | missing |
+| WL-27 | cursor-shape-v1 | Input | source-audited |
+| WL-28 | tablet-v2 | Input | source-audited |
+| WL-29 | pointer-gestures-v1 | Input | missing |
+| WL-30 | pointer-constraints-v1 | Input | missing |
+| WL-31 | relative-pointer-v1 | Input | implemented; verification pending |
+| WL-32 | primary-selection-v1 | Input | implemented; verification pending |
+| WL-33 | text-input-v3 | Input | missing |
+| WL-34 | input-method-v2 | Input | missing |
+| WL-35 | virtual-keyboard-v1 | Input | missing |
+| WL-36 | wlr-virtual-pointer | Input | missing |
+| WL-37 | keyboard-shortcuts-inhibit-v1 | Input | missing |
+| WL-38 | idle-inhibit-v1 | Input | implemented; verification pending |
+| WL-39 | ext-idle-notify-v1 | Input | source-audited |
+| WL-40 | ext-transient-seat-v1 | Input | missing |
+| WL-41 | wlr-foreign-toplevel-mgmt | Desktop | source-audited |
+| WL-42 | ext-foreign-toplevel-list | Desktop | source-audited |
+| WL-43 | ext-workspace-v1 | Desktop | missing |
+| WL-44 | wlr-data-control | Desktop | source-audited |
+| WL-45 | ext-data-control-v1 | Desktop | implemented; verification pending |
+| WL-46 | security-context-v1 | Desktop | source-audited |
+| WL-47 | wlr-output-management | Output | source-audited |
+| WL-48 | wlr-output-power-mgmt | Output | implemented; verification pending |
+| WL-49 | wlr-gamma-control | Output | source-audited |
+| WL-50 | color-management-v1 | Output | missing |
+| WL-51 | tearing-control-v1 | Output | missing |
+| WL-52 | content-type-v1 | Output | implemented; verification pending |
+| WL-53 | drm-lease-v1 | Output | missing |
+| WL-54 | wlr-screencopy | Capture | source-audited |
+| WL-55 | ext-image-copy-capture (output) | Capture | source-audited |
+| WL-56 | ext-image-copy-capture (toplevel) | Capture | source-audited |
+| WL-57 | wlr-export-dmabuf | Capture | missing |
+| WL-58 | xdg-desktop-portal (config) | Capture | source-audited |
+
+## WL-01 — wl_compositor / wl_subcompositor
+
+**What:** Surface trees and subsurfaces.
+
+**Why:** Every toolkit needs windows composed from buffers and child surfaces.
+
+**Implementation and policy:** wlroots owns surface commit/lifetime validation; SceneFX builds subsurface trees.
+
+**Code surface:**
+
+- [src/main.c](../../src/main.c) — wlr_compositor_create
+- [src/surface.c](../../src/surface.c) — server_new_xdg_toplevel
+
+**Evidence:** source-audited.
+- test/headless_client.c: test-source; execution pending for this catalogue
+
+**Remaining acceptance:** Map/destroy nested synchronized and desynchronized surfaces; verify ordering and pixels.
+
+**Original audit observation:** Surfaces and subsurfaces work via the scene graph.
+
+**Specification:** subprojects/wayland/protocol/wayland.xml — https://gitlab.freedesktop.org/wayland/wayland
+
+## WL-02 — wl_shm
+
+**What:** Shared-memory buffer transport.
+
+**Why:** Software clients and fallback rendering need a common CPU buffer path.
+
+**Implementation and policy:** Initialize only SHM through renderer helper; scene consumes supported buffer formats.
+
+**Code surface:**
+
+- [src/main.c](../../src/main.c) — wlr_renderer_init_wl_shm
+
+**Evidence:** source-audited.
+- test/headless_client.c: test-source; execution pending for this catalogue
+
+**Remaining acceptance:** Map SHM formats, damage and release; reject malformed buffers.
+
+**Original audit observation:** Shared-memory buffers with renderer formats.
+
+**Specification:** subprojects/wayland/protocol/wayland.xml — https://gitlab.freedesktop.org/wayland/wayland
+
+## WL-03 — linux-dmabuf-v1
+
+**What:** DMA-BUF buffer import and feedback.
+
+**Why:** GPU clients share images without copying through CPU memory.
+
+**Implementation and policy:** One renderer-backed v5 global plus scene feedback; combined initialization no longer creates a duplicate.
+
+**Code surface:**
+
+- [src/main.c](../../src/main.c) — wlr_linux_dmabuf_v1_create_with_renderer
+
+**Evidence:** source-audited.
+- test/desktop_protocol_client.c: test-source; execution pending for this catalogue
+
+**Remaining acceptance:** DRM registry must expose exactly one global; import modifier/format buffers and verify release/feedback on real GPU.
+
+**Original audit observation:** v5 with scanout feedback. Bug: wlr_renderer_init_wl_display also creates a v4 global, so clients see two.
+
+**Specification:** subprojects/wayland-protocols/stable/linux-dmabuf/linux-dmabuf-v1.xml — https://gitlab.freedesktop.org/wayland/wayland-protocols/-/blob/main/stable/linux-dmabuf/linux-dmabuf-v1.xml
+
+## WL-04 — linux-drm-syncobj-v1
+
+**What:** DRM syncobj explicit synchronization.
+
+**Why:** GPU producers and consumers need acquire/release ordering, especially on explicit-sync driver paths.
+
+**Implementation and policy:** Not implemented. Gate advertisement on backend/renderer timeline support; audit preview/capture buffer ownership before enabling.
+
+**Code surface:**
+
+- [src/protocols.c](../../src/protocols.c) — planned syncobj initialization
+- [src/overview.c](../../src/overview.c) — planned fence-aware retained buffers
+- [src/surface.c](../../src/surface.c) — planned capture fence handling
+
+**Evidence:** missing.
+- No dedicated execution evidence recorded.
+
+**Remaining acceptance:** Timeline wait/release, failed acquire, client teardown and NVIDIA Wayland/Xwayland workloads.
+
+**Original audit observation:** Explicit sync. Needed for a good NVIDIA experience; SceneFX already supports it.
+
+**Specification:** subprojects/wayland-protocols/staging/linux-drm-syncobj/linux-drm-syncobj-v1.xml — https://gitlab.freedesktop.org/wayland/wayland-protocols/-/blob/main/staging/linux-drm-syncobj/linux-drm-syncobj-v1.xml
+
+## WL-05 — wl_drm
+
+**What:** Legacy wl_drm transport.
+
+**Why:** Older EGL clients may require the deprecated negotiation path.
+
+**Implementation and policy:** Not implemented. wlroots supplies a modern-client stub, not full legacy flink support; decide compatibility requirements explicitly.
+
+**Code surface:**
+
+- [src/protocols.c](../../src/protocols.c) — planned wlr_drm_create
+
+**Evidence:** missing.
+- No dedicated execution evidence recorded.
+
+**Remaining acceptance:** Legacy client auth/capabilities/PRIME import on DRM; document intentionally unsupported flink requests.
+
+**Original audit observation:** Legacy EGL path; only very old clients care.
+
+**Specification:** subprojects/wlroots/protocol/drm.xml — https://gitlab.freedesktop.org/wlroots/wlr-protocols
+
+## WL-06 — wl_data_device_manager
+
+**What:** Clipboard and drag-and-drop.
+
+**Why:** Applications exchange copied text, images and dragged files.
+
+**Implementation and policy:** wlroots owns sources/offers; Shale accepts selection requests while unlocked. Drag startup/icons remain missing.
+
+**Code surface:**
+
+- [src/main.c](../../src/main.c) — wlr_data_device_manager_create
+- [src/seat.c](../../src/seat.c) — seat_request_set_selection
+
+**Evidence:** source-audited.
+- test/desktop_protocol_client.c: test-source; execution pending for this catalogue
+
+**Remaining acceptance:** Cross-client clipboard payload; validated pointer/touch drags, icon position, cancellation, lock and client destruction.
+
+**Original audit observation:** Copy/paste works. Drag-and-drop never starts (no start_drag handler), and there's no drag icon.
+
+**Specification:** subprojects/wayland/protocol/wayland.xml — https://gitlab.freedesktop.org/wayland/wayland
+
+## WL-07 — wl_seat
+
+**What:** Seat input capabilities and focus.
+
+**Why:** Toolkits discover keyboards, pointers and touch and receive input on focused surfaces.
+
+**Implementation and policy:** seat0 and modal/lock routing exist. Pointer capability and hot-removal updates require completion.
+
+**Code surface:**
+
+- [src/input.c](../../src/input.c) — server_new_input
+- [src/seat.c](../../src/seat.c) — shale_seat_init
+- [src/touch.c](../../src/touch.c) — shale_touch_new_input
+
+**Evidence:** source-audited.
+- test/test_session_lock.c: test-source; execution pending for this catalogue
+
+**Remaining acceptance:** Device add/remove updates capabilities; no keys/buttons leak across focus/lock/modal transitions.
+
+**Original audit observation:** Single seat0. Pointer capability always advertised; keyboard removal doesn't update capabilities.
+
+**Specification:** subprojects/wayland/protocol/wayland.xml — https://gitlab.freedesktop.org/wayland/wayland
+
+## WL-08 — wl_output / xdg-output
+
+**What:** Output identity and logical geometry.
+
+**Why:** Panels and apps need monitor names, dimensions, scale and logical placement.
+
+**Implementation and policy:** Output layout and xdg-output describe the monitor topology; disabled-output global lifecycle still needs review.
+
+**Code surface:**
+
+- [src/main.c](../../src/main.c) — wlr_xdg_output_manager_v1_create
+- [src/output.c](../../src/output.c) — server_new_output
+
+**Evidence:** source-audited.
+- test/contract_multimonitor.sh: test-source; execution pending for this catalogue
+
+**Remaining acceptance:** Enter/leave, geometry and global removal/reappearance under disable/reconnect/scale/rotation.
+
+**Original audit observation:** Works. Minor: output globals are never destroyed, so disabled outputs stay advertised.
+
+**Specification:** subprojects/wayland/protocol/wayland.xml — https://gitlab.freedesktop.org/wayland/wayland
+
+**Specification:** subprojects/wayland-protocols/unstable/xdg-output/xdg-output-unstable-v1.xml — https://gitlab.freedesktop.org/wayland/wayland-protocols/-/blob/main/unstable/xdg-output/xdg-output-unstable-v1.xml
+
+## WL-09 — viewporter
+
+**What:** Viewport source/destination mapping.
+
+**Why:** Video and toolkits crop and scale surface content independently of buffer size.
+
+**Implementation and policy:** wlroots validates viewport state; SceneFX applies source/destination geometry.
+
+**Code surface:**
+
+- [src/main.c](../../src/main.c) — wlr_viewporter_create
+- [subprojects/scenefx/types/scene/wlr_scene.c](../../subprojects/scenefx/types/scene/wlr_scene.c) — scene buffer rendering
+
+**Evidence:** source-audited.
+- test/ext_image_copy_client.c: test-source; execution pending for this catalogue
+
+**Remaining acceptance:** Pixel assertions for crops, transforms, invalid dimensions and scale interactions.
+
+**Original audit observation:** Scene graph handles it.
+
+**Specification:** subprojects/wayland-protocols/stable/viewporter/viewporter.xml — https://gitlab.freedesktop.org/wayland/wayland-protocols/-/blob/main/stable/viewporter/viewporter.xml
+
+## WL-10 — fractional-scale-v1
+
+**What:** Fractional surface scale hints.
+
+**Why:** Clients choose buffer resolution for logical output scaling.
+
+**Implementation and policy:** Global exists; Shale currently accepts integer output scales only. Do not claim fractional output support.
+
+**Code surface:**
+
+- [src/main.c](../../src/main.c) — wlr_fractional_scale_manager_v1_create
+- [src/surface.c](../../src/surface.c) — surface rendering
+
+**Evidence:** source-audited.
+- No dedicated execution evidence recorded.
+
+**Remaining acceptance:** Observe preferred_scale on output moves; distinguish valid hint support from deferred fractional output policy.
+
+**Original audit observation:** Global exists, but output scale is integer-only (see Outputs), so clients only ever see whole numbers.
+
+**Specification:** subprojects/wayland-protocols/staging/fractional-scale/fractional-scale-v1.xml — https://gitlab.freedesktop.org/wayland/wayland-protocols/-/blob/main/staging/fractional-scale/fractional-scale-v1.xml
+
+## WL-11 — single-pixel-buffer-v1
+
+**What:** Single-pixel solid buffers.
+
+**Why:** Toolkits create solid backgrounds without allocating large SHM images.
+
+**Implementation and policy:** wlroots validates immutable pixel buffers and SceneFX renders them.
+
+**Code surface:**
+
+- [src/main.c](../../src/main.c) — wlr_single_pixel_buffer_manager_v1_create
+- [subprojects/scenefx/types/scene/wlr_scene.c](../../subprojects/scenefx/types/scene/wlr_scene.c) — single pixel rendering
+
+**Evidence:** source-audited.
+- No dedicated execution evidence recorded.
+
+**Remaining acceptance:** One-pixel buffer color/alpha and viewport expansion with image assertions.
+
+**Original audit observation:** Scene graph handles it.
+
+**Specification:** subprojects/wayland-protocols/staging/single-pixel-buffer/single-pixel-buffer-v1.xml — https://gitlab.freedesktop.org/wayland/wayland-protocols/-/blob/main/staging/single-pixel-buffer/single-pixel-buffer-v1.xml
+
+## WL-12 — alpha-modifier-v1
+
+**What:** Surface alpha multipliers.
+
+**Why:** Clients apply opacity without rewriting buffer pixels.
+
+**Implementation and policy:** wlroots synchronized alpha state is consumed by the scene graph.
+
+**Code surface:**
+
+- [src/main.c](../../src/main.c) — wlr_alpha_modifier_v1_create
+- [src/surface.c](../../src/surface.c) — scene opacity
+
+**Evidence:** source-audited.
+- No dedicated execution evidence recorded.
+
+**Remaining acceptance:** Double-buffered alpha, parent/subsurface combination and capture/overview fidelity.
+
+**Original audit observation:** Scene graph handles it.
+
+**Specification:** subprojects/wayland-protocols/staging/alpha-modifier/alpha-modifier-v1.xml — https://gitlab.freedesktop.org/wayland/wayland-protocols/-/blob/main/staging/alpha-modifier/alpha-modifier-v1.xml
+
+## WL-13 — presentation-time
+
+**What:** Presentation feedback.
+
+**Why:** Media clients need actual presentation timing rather than frame callback guesses.
+
+**Implementation and policy:** Presentation manager is bound to the backend and scene outputs.
+
+**Code surface:**
+
+- [src/main.c](../../src/main.c) — wlr_presentation_create
+- [src/output.c](../../src/output.c) — output_frame
+
+**Evidence:** source-audited.
+- No dedicated execution evidence recorded.
+
+**Remaining acceptance:** Presented/discarded feedback, sequence/timestamps and output changes on real display.
+
+**Original audit observation:** Present feedback for video players.
+
+**Specification:** subprojects/wayland-protocols/stable/presentation-time/presentation-time.xml — https://gitlab.freedesktop.org/wayland/wayland-protocols/-/blob/main/stable/presentation-time/presentation-time.xml
+
+## WL-14 — fifo-v1 / commit-timing-v1
+
+**What:** FIFO and timed commit readiness.
+
+**Why:** Vulkan FIFO clients need refresh barriers and scheduled content latching.
+
+**Implementation and policy:** Missing from pinned wlroots public helper surface; requires dependency capability work or a separately reviewed implementation, including scene scheduling.
+
+**Code surface:**
+
+- [src/output.c](../../src/output.c) — planned latch scheduling
+- [src/surface.c](../../src/surface.c) — planned commit constraints
+
+**Evidence:** missing.
+- No dedicated execution evidence recorded.
+
+**Remaining acceptance:** Barrier forward progress, target timestamp, hidden surfaces, output changes and destruction; no no-op advertisement.
+
+**Original audit observation:** Newer frame-pacing protocols (Mesa/Vulkan FIFO present mode). Nice to have.
+
+**Specification:** subprojects/wayland-protocols/staging/fifo/fifo-v1.xml — https://gitlab.freedesktop.org/wayland/wayland-protocols/-/blob/main/staging/fifo/fifo-v1.xml
+
+**Specification:** subprojects/wayland-protocols/staging/commit-timing/commit-timing-v1.xml — https://gitlab.freedesktop.org/wayland/wayland-protocols/-/blob/main/staging/commit-timing/commit-timing-v1.xml
+
+## WL-15 — xdg-shell
+
+**What:** Desktop window and popup roles.
+
+**Why:** Normal apps need size/state negotiation, fullscreen, interaction and correctly positioned menus.
+
+**Implementation and policy:** Shale maps roles and configures tiling. This slice handles fullscreen and validated floating move/resize, and removes close-timeout unmanagement. Other v3 limitations, bounds, minimize/maximize policy and popup unconstraining remain.
+
+**Code surface:**
+
+- [src/surface.c](../../src/surface.c) — apply_requested_fullscreen
+- [src/surface.c](../../src/surface.c) — xdg_toplevel_request_move
+- [src/surface.c](../../src/surface.c) — shale_toplevel_close
+
+**Evidence:** source-audited.
+- test/desktop_protocol_contract.py: test-source; execution pending for this catalogue
+
+**Remaining acceptance:** Initial/mapped fullscreen including requested output; save/cancel lifecycle; edge popups; negotiated capabilities and ping/pong.
+
+**Original audit observation:** v3 only (no bounds, wm_capabilities, suspended). Fullscreen, minimize, move, resize and window-menu requests are ignored; maximize is acknowledged only. Popups aren't unconstrained. No ping/pong.
+
+**Specification:** subprojects/wayland-protocols/stable/xdg-shell/xdg-shell.xml — https://gitlab.freedesktop.org/wayland/wayland-protocols/-/blob/main/stable/xdg-shell/xdg-shell.xml
+
+## WL-16 — xdg-decoration
+
+**What:** xdg decoration negotiation.
+
+**Why:** GTK/Qt clients and tiler agree who draws decorations.
+
+**Implementation and policy:** Always select server decoration; Shale intentionally draws borders/effects without titlebars.
+
+**Code surface:**
+
+- [src/surface.c](../../src/surface.c) — decoration_request_mode
+
+**Evidence:** source-audited.
+- test/headless_client.c: test-source; execution pending for this catalogue
+
+**Remaining acceptance:** Real GTK/Qt decoration negotiation and mode changes; no duplicate client/server borders.
+
+**Original audit observation:** Always forces server-side. Shale draws borders, corners and shadows only, with no titlebars, which is intended for a tiler.
+
+**Specification:** subprojects/wayland-protocols/unstable/xdg-decoration/xdg-decoration-unstable-v1.xml — https://gitlab.freedesktop.org/wayland/wayland-protocols/-/blob/main/unstable/xdg-decoration/xdg-decoration-unstable-v1.xml
+
+## WL-17 — KDE server-decoration
+
+**What:** Legacy KDE decoration negotiation.
+
+**Why:** Older GTK/Qt applications need the previous server-decoration protocol.
+
+**Implementation and policy:** wlroots manager defaults to server decoration; same border-only tiler policy.
+
+**Code surface:**
+
+- [src/surface.c](../../src/surface.c) — shale_surface_init
+
+**Evidence:** source-audited.
+- No dedicated execution evidence recorded.
+
+**Remaining acceptance:** Bind legacy decoration client and verify server-mode events and usable rendering.
+
+**Original audit observation:** Default mode SERVER, for older GTK/Qt clients.
+
+**Specification:** subprojects/wlroots/protocol/server-decoration.xml — https://gitlab.freedesktop.org/wlroots/wlr-protocols
+
+## WL-18 — xdg-activation-v1
+
+**What:** Activation tokens.
+
+**Why:** Launchers and portals request attention/focus without arbitrary focus stealing.
+
+**Implementation and policy:** Token manager exists, but request handler currently focuses without visible-desktop switch or sufficient policy.
+
+**Code surface:**
+
+- [src/surface.c](../../src/surface.c) — xdg_activation_request_activate
+
+**Evidence:** source-audited.
+- No dedicated execution evidence recorded.
+
+**Remaining acceptance:** Valid, expired, foreign and serial-less tokens; hidden target becomes visible only when permitted; urgency fallback.
+
+**Original audit observation:** Focuses unconditionally: no focus-steal policy or urgency fallback, and it doesn't switch to the window's desktop, so an invisible window can take focus. xdg windows only.
+
+**Specification:** subprojects/wayland-protocols/staging/xdg-activation/xdg-activation-v1.xml — https://gitlab.freedesktop.org/wayland/wayland-protocols/-/blob/main/staging/xdg-activation/xdg-activation-v1.xml
+
+## WL-19 — wlr-layer-shell v5
+
+**What:** Layer-shell surfaces.
+
+**Why:** Bars, wallpapers, launchers and notifications need anchored desktop layers.
+
+**Implementation and policy:** Layer arrangement/reserved zones exist; exclusive/on-demand focus, popup ordering and fullscreen layering remain incomplete.
+
+**Code surface:**
+
+- [src/layer.c](../../src/layer.c) — shale_layer_shell_init
+- [src/shale.h](../../src/shale.h) — shale_fx_layer
+
+**Evidence:** source-audited.
+- No dedicated execution evidence recorded.
+
+**Remaining acceptance:** Exclusive zones and keyboard interactivity; edge popups; bars versus fullscreen; output destruction and lock.
+
+**Original audit observation:** Zones, anchors and layer changes work. The top layer stacks above fullscreen (bars over video). On-demand surfaces never get focus on click. Exclusive keyboard focus isn't enforced. Layer popups render under windows.
+
+**Specification:** subprojects/wlroots/protocol/wlr-layer-shell-unstable-v1.xml — https://gitlab.freedesktop.org/wlroots/wlr-protocols
+
+## WL-20 — Xwayland
+
+**What:** X11 compatibility server.
+
+**Why:** Steam, Wine and older apps still use X11 rather than native Wayland.
+
+**Implementation and policy:** Xwayland initialization now runs without a startup command. Override-redirect menus, hints, geometry/restacking and scaled-output quality remain incomplete.
+
+**Code surface:**
+
+- [src/main.c](../../src/main.c) — shale_xwayland_update
+- [src/xwayland.c](../../src/xwayland.c) — shale_xwayland_update
+
+**Evidence:** source-audited.
+- test/contract_xwayland.sh: test-source; execution pending for this catalogue
+
+**Remaining acceptance:** Launch with/without startup command, X11 parent/menu/dialog handling, urgency and output scaling.
+
+**Original audit observation:** Starts only with -s. Override-redirect menus are placed in the tiled layer and can open behind their window. No set_geometry, X restacking, urgency or X cursor. POPUP_MENU and TOOLTIP windows get tiled. Blurry on scaled outputs.
+
+**Specification:** subprojects/wayland-protocols/staging/xwayland-shell/xwayland-shell-v1.xml — https://gitlab.freedesktop.org/wayland/wayland-protocols/-/blob/main/staging/xwayland-shell/xwayland-shell-v1.xml
+
+## WL-21 — ext-session-lock-v1
+
+**What:** Session locking.
+
+**Why:** A locker must establish an opaque fail-closed security boundary.
+
+**Implementation and policy:** TD-01 implements presentation-gated lock acknowledgement, cover, lock-only input and capture revocation.
+
+**Code surface:**
+
+- [src/session_lock.c](../../src/session_lock.c) — shale_session_lock_init
+
+**Evidence:** source-audited.
+- test/session_lock_contract.py: test-source; execution pending for this catalogue
+- test/test_session_lock.c: test-source; execution pending for this catalogue
+
+**Remaining acceptance:** Physical GPU lock/crash/recovery, hotplug, VT and protected capture; headless evidence is not hardware acceptance.
+
+**Original audit observation:** Fail-closed after TD-01. Hardware acceptance still pending.
+
+**Specification:** subprojects/wayland-protocols/staging/ext-session-lock/ext-session-lock-v1.xml — https://gitlab.freedesktop.org/wayland/wayland-protocols/-/blob/main/staging/ext-session-lock/ext-session-lock-v1.xml
+
+## WL-22 — xdg-dialog-v1
+
+**What:** Modal dialog hints.
+
+**Why:** Toolkits identify dialogs that should block interaction with their parent.
+
+**Implementation and policy:** Not implemented; add manager and per-dialog set_modal/destroy tracking integrated with transient placement/focus.
+
+**Code surface:**
+
+- [src/surface.c](../../src/surface.c) — planned modal dialog ownership
+- [src/protocols.c](../../src/protocols.c) — planned dialog manager
+
+**Evidence:** missing.
+- No dedicated execution evidence recorded.
+
+**Remaining acceptance:** Set/unset modal before/after map, parent focus blocking, destruction and lock transitions.
+
+**Original audit observation:** Modal-dialog hints. Dialogs are currently detected by parent or fixed size at map.
+
+**Specification:** subprojects/wayland-protocols/staging/xdg-dialog/xdg-dialog-v1.xml — https://gitlab.freedesktop.org/wayland/wayland-protocols/-/blob/main/staging/xdg-dialog/xdg-dialog-v1.xml
+
+## WL-23 — xdg-foreign-v2
+
+**What:** Cross-client window parenting.
+
+**Why:** Portal file pickers need to be transient children of another process's window.
+
+**Implementation and policy:** wlroots foreign registry and v2 importer/exporter validate handles, maintain xdg parent relationships and revoke on destruction.
+
+**Code surface:**
+
+- [src/protocols.c](../../src/protocols.c) — shale_protocols_init
+- [src/surface.c](../../src/surface.c) — toplevel_is_transient
+
+**Evidence:** implemented; verification pending.
+- test/desktop_protocol_client.c: test-source; execution pending for this catalogue
+
+**Remaining acceptance:** Export/import revocation is tested; cross-process parent placement and invalid/cyclic parent requests still need tests.
+
+**Original audit observation:** Portals use it to parent file pickers over the calling app; without it, those dialogs open as unrelated windows.
+
+**Specification:** subprojects/wayland-protocols/unstable/xdg-foreign/xdg-foreign-unstable-v2.xml — https://gitlab.freedesktop.org/wayland/wayland-protocols/-/blob/main/unstable/xdg-foreign/xdg-foreign-unstable-v2.xml
+
+## WL-24 — xdg-toplevel-icon-v1
+
+**What:** Toplevel icon metadata.
+
+**Why:** Apps supply icons for window lists and switchers.
+
+**Implementation and policy:** Not implemented; reference icons on set_icon and release them on replacement/destruction; define consumers and size preferences.
+
+**Code surface:**
+
+- [src/surface.c](../../src/surface.c) — planned per-toplevel icon ownership
+- [src/overview.c](../../src/overview.c) — planned icon consumer
+
+**Evidence:** missing.
+- No dedicated execution evidence recorded.
+
+**Remaining acceptance:** Name/buffer icons, sizes, replacement/clear and refcount teardown; render a real icon consumer.
+
+**Original audit observation:** Window icons for taskbars.
+
+**Specification:** subprojects/wayland-protocols/staging/xdg-toplevel-icon/xdg-toplevel-icon-v1.xml — https://gitlab.freedesktop.org/wayland/wayland-protocols/-/blob/main/staging/xdg-toplevel-icon/xdg-toplevel-icon-v1.xml
+
+## WL-25 — xdg-system-bell-v1
+
+**What:** System bell attention requests.
+
+**Why:** A background terminal needs a visible attention signal.
+
+**Implementation and policy:** Map a surface bell to the existing urgent flag for an unfocused managed toplevel; focused/null-surface bells have no audible policy.
+
+**Code surface:**
+
+- [src/protocols.c](../../src/protocols.c) — ring
+- [src/tree.c](../../src/tree.c) — shale_tree_set_flag
+
+**Evidence:** implemented; verification pending.
+- test/desktop_protocol_client.c: test-source; execution pending for this catalogue
+
+**Remaining acceptance:** Request roundtrip tested; background urgency, focused/null-surface behavior and cleanup need behavioral assertions.
+
+**Original audit observation:** Terminal bell to urgency.
+
+**Specification:** subprojects/wayland-protocols/staging/xdg-system-bell/xdg-system-bell-v1.xml — https://gitlab.freedesktop.org/wayland/wayland-protocols/-/blob/main/staging/xdg-system-bell/xdg-system-bell-v1.xml
+
+## WL-26 — xdg-toplevel-drag-v1
+
+**What:** Dragging a toplevel with a data drag.
+
+**Why:** Browser tab tear-off should move the new window with the ongoing drag.
+
+**Implementation and policy:** Not implemented; pinned wlroots lacks a public helper. Complete validated DnD first, then specify role/drag linkage and geometry lifecycle.
+
+**Code surface:**
+
+- [src/seat.c](../../src/seat.c) — planned toplevel drag integration
+- [src/surface.c](../../src/surface.c) — planned dragged toplevel state
+
+**Evidence:** missing.
+- No dedicated execution evidence recorded.
+
+**Remaining acceptance:** Real browser tear-off, target destruction, cross-output scaling, drop/cancel and lock.
+
+**Original audit observation:** Browser tab tear-off as a live window.
+
+**Specification:** subprojects/wayland-protocols/staging/xdg-toplevel-drag/xdg-toplevel-drag-v1.xml — https://gitlab.freedesktop.org/wayland/wayland-protocols/-/blob/main/staging/xdg-toplevel-drag/xdg-toplevel-drag-v1.xml
+
+## WL-27 — cursor-shape-v1
+
+**What:** Named cursor shapes.
+
+**Why:** Clients ask for standard text, resize and pointer cursors.
+
+**Implementation and policy:** Seat focus validates requests and maps names through xcursor; theme/size are currently fixed.
+
+**Code surface:**
+
+- [src/seat.c](../../src/seat.c) — seat_request_set_shape
+
+**Evidence:** source-audited.
+- No dedicated execution evidence recorded.
+
+**Remaining acceptance:** Focused/unfocused requests, serial validation, all advertised shapes and output scaling.
+
+**Original audit observation:** Named cursors work. The theme and size are fixed (NULL, 24).
+
+**Specification:** subprojects/wayland-protocols/staging/cursor-shape/cursor-shape-v1.xml — https://gitlab.freedesktop.org/wayland/wayland-protocols/-/blob/main/staging/cursor-shape/cursor-shape-v1.xml
+
+## WL-28 — tablet-v2
+
+**What:** Tablet tool and pad input.
+
+**Why:** Drawing apps need pressure, tilt, proximity and tablet buttons.
+
+**Implementation and policy:** Pen tool forwarding exists; cursor movement/fallback, tip focus, pads and output mapping require completion.
+
+**Code surface:**
+
+- [src/tablet.c](../../src/tablet.c) — shale_tablet_new_input
+
+**Evidence:** source-audited.
+- No dedicated execution evidence recorded.
+
+**Remaining acceptance:** Physical tool proximity/axes/tip/buttons, pointer fallback, pad ring/strip/buttons and output mapping/hotplug.
+
+**Original audit observation:** Pen axes, tip and buttons forwarded. The pen doesn't move the cursor, has no pointer fallback and no focus on tip. No pad support or output mapping.
+
+**Specification:** subprojects/wayland-protocols/stable/tablet/tablet-v2.xml — https://gitlab.freedesktop.org/wayland/wayland-protocols/-/blob/main/stable/tablet/tablet-v2.xml
+
+## WL-29 — pointer-gestures-v1
+
+**What:** Touchpad gesture forwarding.
+
+**Why:** Browsers and document viewers use pinch, swipe and hold events.
+
+**Implementation and policy:** Not implemented; forward cursor gesture begin/update/end to the focused client and cancel cleanly under modal/focus/lock changes. Compositor workspace gestures are separate.
+
+**Code surface:**
+
+- [src/seat.c](../../src/seat.c) — planned cursor gesture bridge
+
+**Evidence:** missing.
+- No dedicated execution evidence recorded.
+
+**Remaining acceptance:** Swipe/pinch/hold wire events and physical gesture clients, cancellation and no duplicate compositor actions.
+
+**Original audit observation:** No swipe/pinch/hold, either as compositor gestures (planned F-03) or forwarded to apps (browser pinch-zoom, Evince).
+
+**Specification:** subprojects/wayland-protocols/unstable/pointer-gestures/pointer-gestures-unstable-v1.xml — https://gitlab.freedesktop.org/wayland/wayland-protocols/-/blob/main/unstable/pointer-gestures/pointer-gestures-unstable-v1.xml
+
+## WL-30 — pointer-constraints-v1
+
+**What:** Pointer confinement and locking.
+
+**Why:** Games, VMs and 3D editors need bounded or locked pointer motion.
+
+**Implementation and policy:** Not implemented; activate on permitted focused surface, clip against effective region, honor cursor hints and one-shot/persistent lifetime.
+
+**Code surface:**
+
+- [src/seat.c](../../src/seat.c) — planned constrained motion
+- [src/protocols.c](../../src/protocols.c) — planned constraint ownership
+
+**Evidence:** missing.
+- No dedicated execution evidence recorded.
+
+**Remaining acceptance:** Locked/confined relative/absolute motion, region commits, focus loss, output changes, destroy and escape/lock.
+
+**Original audit observation:** Games, Blender, VMs.
+
+**Specification:** subprojects/wayland-protocols/unstable/pointer-constraints/pointer-constraints-unstable-v1.xml — https://gitlab.freedesktop.org/wayland/wayland-protocols/-/blob/main/unstable/pointer-constraints/pointer-constraints-unstable-v1.xml
+
+## WL-31 — relative-pointer-v1
+
+**What:** Relative pointer motion.
+
+**Why:** Games and 3D applications need accelerated and raw motion beyond output edges.
+
+**Implementation and policy:** Send cursor relative events in microseconds to seat-focused relative-pointer objects; suppress during lock, Overview and compositor grabs.
+
+**Code surface:**
+
+- [src/protocols.c](../../src/protocols.c) — shale_protocols_relative_motion
+- [src/seat.c](../../src/seat.c) — server_cursor_motion
+
+**Evidence:** implemented; verification pending.
+- test/desktop_protocol_client.c: test-source; execution pending for this catalogue
+
+**Remaining acceptance:** Global existence tested; raw/accelerated payload and timestamp, focus routing and modal/lock suppression need input injection.
+
+**Original audit observation:** Raw mouse motion for games and 3D apps.
+
+**Specification:** subprojects/wayland-protocols/unstable/relative-pointer/relative-pointer-unstable-v1.xml — https://gitlab.freedesktop.org/wayland/wayland-protocols/-/blob/main/unstable/relative-pointer/relative-pointer-unstable-v1.xml
+
+## WL-32 — primary-selection-v1
+
+**What:** Primary text selection.
+
+**Why:** Selecting text and middle-click paste use a selection separate from Clipboard.
+
+**Implementation and policy:** Create primary manager; accept wlroots-validated selection requests while unlocked and let wlroots deliver focused offers.
+
+**Code surface:**
+
+- [src/protocols.c](../../src/protocols.c) — primary_selection
+- [src/protocols.c](../../src/protocols.c) — shale_protocols_init
+
+**Evidence:** implemented; verification pending.
+- test/desktop_protocol_client.c: test-source; execution pending for this catalogue
+
+**Remaining acceptance:** Byte-exact transfer from ext data-control source to ordinary primary-selection offer tested; cross-process replacement/destroy and serial rejection remain.
+
+**Original audit observation:** Middle-click paste.
+
+**Specification:** subprojects/wayland-protocols/unstable/primary-selection/primary-selection-unstable-v1.xml — https://gitlab.freedesktop.org/wayland/wayland-protocols/-/blob/main/unstable/primary-selection/primary-selection-unstable-v1.xml
+
+## WL-33 — text-input-v3
+
+**What:** Text input fields.
+
+**Why:** Toolkits expose surrounding text, selection and cursor rectangles to IMEs.
+
+**Implementation and policy:** Not implemented; bridge focused text-input enable/commit/state and IME preedit/commit/delete events.
+
+**Code surface:**
+
+- src/input_method.c — planned text-input bridge (proposed, no implementation claimed)
+- [src/seat.c](../../src/seat.c) — planned focus integration
+
+**Evidence:** missing.
+- No dedicated execution evidence recorded.
+
+**Remaining acceptance:** CJK preedit/commit/delete, cursor rectangle, surrounding text, focus switching, disable/destroy and lock.
+
+**Original audit observation:** IME text fields (fcitx5/ibus).
+
+**Specification:** subprojects/wayland-protocols/unstable/text-input/text-input-unstable-v3.xml — https://gitlab.freedesktop.org/wayland/wayland-protocols/-/blob/main/unstable/text-input/text-input-unstable-v3.xml
+
+## WL-34 — input-method-v2
+
+**What:** Input method service.
+
+**Why:** fcitx5/ibus need a privileged server-side connection to text fields and keyboard grabs.
+
+**Implementation and policy:** Not implemented; pair with text-input-v3, limit seat ownership, reject second service, manage popup/grab lifecycle and isolate locked sessions.
+
+**Code surface:**
+
+- src/input_method.c — planned input-method bridge (proposed, no implementation claimed)
+- [src/main.c](../../src/main.c) — shale_filter_global
+
+**Evidence:** missing.
+- No dedicated execution evidence recorded.
+
+**Remaining acceptance:** Real fcitx5/ibus, popup placement, keyboard grab/release, service crash/restart and lock.
+
+**Original audit observation:** IME server side.
+
+**Specification:** subprojects/wlroots/protocol/input-method-unstable-v2.xml — https://gitlab.freedesktop.org/wlroots/wlr-protocols
+
+## WL-35 — virtual-keyboard-v1
+
+**What:** Virtual keyboard injection.
+
+**Why:** On-screen keyboards and permitted remote control synthesize keyboard events.
+
+**Implementation and policy:** Not implemented. Create manager, integrate accepted virtual devices with input routing and security-context filtering; keymaps remain per-device.
+
+**Code surface:**
+
+- [src/input.c](../../src/input.c) — planned virtual keyboard admission
+- [src/main.c](../../src/main.c) — shale_filter_global
+
+**Evidence:** missing.
+- No dedicated execution evidence recorded.
+
+**Remaining acceptance:** Trusted injection/keymap/modifiers, sandbox denial, removal and lock routing; no ordinary-client bypass.
+
+**Original audit observation:** wtype, on-screen keyboards, wayvnc keyboard input.
+
+**Specification:** subprojects/wlroots/protocol/virtual-keyboard-unstable-v1.xml — https://gitlab.freedesktop.org/wlroots/wlr-protocols
+
+## WL-36 — wlr-virtual-pointer
+
+**What:** Virtual pointer injection.
+
+**Why:** Permitted remote desktop and accessibility tools synthesize pointer input.
+
+**Implementation and policy:** Not implemented; previous exclusion is reopened by the all-58 request. Admit trusted devices and map requested seat/output consistently.
+
+**Code surface:**
+
+- [src/input.c](../../src/input.c) — planned virtual pointer admission
+- [src/main.c](../../src/main.c) — shale_filter_global
+
+**Evidence:** missing.
+- No dedicated execution evidence recorded.
+
+**Remaining acceptance:** Motion/absolute/buttons/axis, output mapping, teardown, sandbox denial and lock behavior.
+
+**Original audit observation:** wayvnc, KDE Connect remote mouse, ydotool-like tools. Leaving it out was a recorded earlier decision.
+
+**Specification:** subprojects/wlroots/protocol/wlr-virtual-pointer-unstable-v1.xml — https://gitlab.freedesktop.org/wlroots/wlr-protocols
+
+## WL-37 — keyboard-shortcuts-inhibit-v1
+
+**What:** Keyboard shortcuts inhibition.
+
+**Why:** VMs and remote desktops need combinations otherwise consumed by compositor bindings.
+
+**Implementation and policy:** Not implemented; activate only for focused permitted surface, deactivate on focus/modal/lock transitions and retain a documented emergency escape.
+
+**Code surface:**
+
+- [src/input.c](../../src/input.c) — planned inhibited dispatch
+- [src/protocols.c](../../src/protocols.c) — planned inhibitor lifecycle
+
+**Evidence:** missing.
+- No dedicated execution evidence recorded.
+
+**Remaining acceptance:** Active/inactive wire events, real shortcut forwarding, emergency escape, focus and destruction.
+
+**Original audit observation:** VMs and remote desktop can't receive Super combos.
+
+**Specification:** subprojects/wayland-protocols/unstable/keyboard-shortcuts-inhibit/keyboard-shortcuts-inhibit-unstable-v1.xml — https://gitlab.freedesktop.org/wayland/wayland-protocols/-/blob/main/unstable/keyboard-shortcuts-inhibit/keyboard-shortcuts-inhibit-unstable-v1.xml
+
+## WL-38 — idle-inhibit-v1
+
+**What:** Idle inhibition.
+
+**Why:** Visible video or a presentation should prevent automatic idle actions.
+
+**Implementation and policy:** Track inhibitor destruction and logical surface/workspace visibility; update notifier and built-in idle timers together. Explicit lock overrides inhibition.
+
+**Code surface:**
+
+- [src/protocols.c](../../src/protocols.c) — shale_protocols_update_idle
+- [src/idle.c](../../src/idle.c) — idle_timer_cb
+- [src/monitor.c](../../src/monitor.c) — shale_desktop_focus
+
+**Evidence:** implemented; verification pending.
+- test/desktop_protocol_contract.py: test-source; execution pending for this catalogue
+
+**Remaining acceptance:** Visible/hidden/restored surface, inhibitor destruction and fresh timer restart; physical playback/lock/DPMS still require acceptance.
+
+**Original audit observation:** Video players can't keep the screen on.
+
+**Specification:** subprojects/wayland-protocols/unstable/idle-inhibit/idle-inhibit-unstable-v1.xml — https://gitlab.freedesktop.org/wayland/wayland-protocols/-/blob/main/unstable/idle-inhibit/idle-inhibit-unstable-v1.xml
+
+## WL-39 — ext-idle-notify-v1
+
+**What:** Idle notifications.
+
+**Why:** External idle daemons need idle/resume events for a seat.
+
+**Implementation and policy:** wlroots notifier receives activity; new inhibition bridge governs notifications that obey inhibitors.
+
+**Code surface:**
+
+- [src/main.c](../../src/main.c) — wlr_idle_notifier_v1_create
+- [src/protocols.c](../../src/protocols.c) — shale_protocols_update_idle
+
+**Evidence:** source-audited.
+- test/desktop_protocol_contract.py: test-source; execution pending for this catalogue
+
+**Remaining acceptance:** Idle/resumed wire transitions with visibility/inhibitor lifecycle; input activity and input-idle variant remain.
+
+**Original audit observation:** swayidle and hypridle work.
+
+**Specification:** subprojects/wayland-protocols/staging/ext-idle-notify/ext-idle-notify-v1.xml — https://gitlab.freedesktop.org/wayland/wayland-protocols/-/blob/main/staging/ext-idle-notify/ext-idle-notify-v1.xml
+
+## WL-40 — ext-transient-seat-v1
+
+**What:** Temporary remote seats.
+
+**Why:** Remote sessions may request independent temporary seats.
+
+**Implementation and policy:** Not implemented. Requires multi-seat architecture: current Shale owns one seat/cursor/focus/lock routing. Do not grant a fake seat backed by seat0.
+
+**Code surface:**
+
+- [src/shale.h](../../src/shale.h) — planned per-seat ownership
+- [src/input.c](../../src/input.c) — planned transient seat admission
+
+**Evidence:** missing.
+- No dedicated execution evidence recorded.
+
+**Remaining acceptance:** Independent focus/cursor/devices, permitted creation, last-device teardown and all-seat lock isolation.
+
+**Original audit observation:** Remote-desktop extra seats.
+
+**Specification:** subprojects/wayland-protocols/staging/ext-transient-seat/ext-transient-seat-v1.xml — https://gitlab.freedesktop.org/wayland/wayland-protocols/-/blob/main/staging/ext-transient-seat/ext-transient-seat-v1.xml
+
+## WL-41 — wlr-foreign-toplevel-mgmt
+
+**What:** Foreign toplevel control.
+
+**Why:** Taskbars and window controllers list and activate/close/fullscreen windows.
+
+**Implementation and policy:** Handlers exist; maximize/minimize are refused and output membership updates need a move-path audit.
+
+**Code surface:**
+
+- [src/surface.c](../../src/surface.c) — shale_foreign_toplevel_update
+- [src/surface.c](../../src/surface.c) — foreign_request_activate
+
+**Evidence:** source-audited.
+- No dedicated execution evidence recorded.
+
+**Remaining acceptance:** State/list lifecycle, cross-output membership, visible activation, explicit unsupported policies and controller permission.
+
+**Original audit observation:** Activate, close and fullscreen work. Maximize and minimize are refused. Output enter/leave goes stale when windows move between monitors.
+
+**Specification:** subprojects/wlroots/protocol/wlr-foreign-toplevel-management-unstable-v1.xml — https://gitlab.freedesktop.org/wlroots/wlr-protocols
+
+## WL-42 — ext-foreign-toplevel-list
+
+**What:** Read-only foreign toplevel list.
+
+**Why:** Portals enumerate stable handles, titles and app IDs.
+
+**Implementation and policy:** wlroots handles are maintained per managed toplevel and consumed by isolated window capture.
+
+**Code surface:**
+
+- [src/surface.c](../../src/surface.c) — shale_foreign_toplevel_update
+
+**Evidence:** source-audited.
+- test/ext_image_copy_client.c: test-source; execution pending for this catalogue
+
+**Remaining acceptance:** Title/app_id changes, stable identity and closed/destroyed lifecycle independently of capture.
+
+**Original audit observation:** Title and app_id, which is everything the protocol carries.
+
+**Specification:** subprojects/wayland-protocols/staging/ext-foreign-toplevel-list/ext-foreign-toplevel-list-v1.xml — https://gitlab.freedesktop.org/wayland/wayland-protocols/-/blob/main/staging/ext-foreign-toplevel-list/ext-foreign-toplevel-list-v1.xml
+
+## WL-43 — ext-workspace-v1
+
+**What:** Standard workspace enumeration/control.
+
+**Why:** Panels need portable desktop names, groups and activation instead of Shale-specific IPC.
+
+**Implementation and policy:** Not implemented; mirror monitor desktop rings/groups to protocol objects and validate activation/deactivation/assignment batches.
+
+**Code surface:**
+
+- [src/workspace_group.c](../../src/workspace_group.c) — planned ext workspace bridge
+- [src/monitor.c](../../src/monitor.c) — planned desktop lifecycle publication
+
+**Evidence:** missing.
+- No dedicated execution evidence recorded.
+
+**Remaining acceptance:** Empty desktops, active/urgent states, atomic commit, cross-output move, group/hotplug and untrusted requests.
+
+**Original audit observation:** Standard workspaces for waybar, ironbar and others. Shale has its own IPC/waybar path instead.
+
+**Specification:** subprojects/wayland-protocols/staging/ext-workspace/ext-workspace-v1.xml — https://gitlab.freedesktop.org/wayland/wayland-protocols/-/blob/main/staging/ext-workspace/ext-workspace-v1.xml
+
+## WL-44 — wlr-data-control
+
+**What:** wlroots data control.
+
+**Why:** Clipboard history and clipboard CLI tools need selection access without focus.
+
+**Implementation and policy:** Existing privileged manager uses seat selection requests. Security-context filtering now hides this global from sandboxed connections.
+
+**Code surface:**
+
+- [src/main.c](../../src/main.c) — wlr_data_control_manager_v1_create
+- [src/seat.c](../../src/seat.c) — seat_request_set_selection
+
+**Evidence:** source-audited.
+- test/security_context_client.c: test-source; execution pending for this catalogue
+
+**Remaining acceptance:** Focused-independent clipboard/primary ownership, history replacement and sandbox registry plus bind denial.
+
+**Original audit observation:** cliphist, wl-clipboard. Exposed to sandboxed clients.
+
+**Specification:** subprojects/wlroots/protocol/wlr-data-control-unstable-v1.xml — https://gitlab.freedesktop.org/wlroots/wlr-protocols
+
+## WL-45 — ext-data-control-v1
+
+**What:** Standard data control.
+
+**Why:** New clipboard tools use the standardized successor to wlr-data-control.
+
+**Implementation and policy:** Create wlroots ext manager, route Clipboard and Primary via existing seat selection handlers; hide from security-context clients.
+
+**Code surface:**
+
+- [src/protocols.c](../../src/protocols.c) — shale_protocols_init
+- [src/main.c](../../src/main.c) — shale_filter_global
+
+**Evidence:** implemented; verification pending.
+- test/desktop_protocol_client.c: test-source; execution pending for this catalogue
+
+**Remaining acceptance:** Byte-exact Clipboard/Primary payload through actual offers; sandbox denial and owner destruction.
+
+**Original audit observation:** Newer standard version of data-control.
+
+**Specification:** subprojects/wayland-protocols/staging/ext-data-control/ext-data-control-v1.xml — https://gitlab.freedesktop.org/wayland/wayland-protocols/-/blob/main/staging/ext-data-control/ext-data-control-v1.xml
+
+## WL-46 — security-context-v1
+
+**What:** Security-context sandbox identity.
+
+**Why:** Portals launch identified sandboxed connections whose desktop capabilities must be restricted.
+
+**Implementation and policy:** wlroots assigns context identity; filter hides capture, clipboard controllers, output/gamma/layer/lock controllers and injection/service APIs.
+
+**Code surface:**
+
+- [src/main.c](../../src/main.c) — shale_capture_global_is_privileged
+- [src/main.c](../../src/main.c) — shale_filter_global
+
+**Evidence:** source-audited.
+- test/security_context_client.c: test-source; execution pending for this catalogue
+
+**Remaining acceptance:** Sandbox discovery and direct bind denial; unsandboxed session services remain usable; capture and broader privilege tests.
+
+**Original audit observation:** Only the capture globals are hidden from sandboxed (Flatpak) clients. Clipboard data-control, output management, gamma, layer-shell and session-lock stay visible.
+
+**Specification:** subprojects/wayland-protocols/staging/security-context/security-context-v1.xml — https://gitlab.freedesktop.org/wayland/wayland-protocols/-/blob/main/staging/security-context/security-context-v1.xml
+
+## WL-47 — wlr-output-management
+
+**What:** Output configuration transactions.
+
+**Why:** kanshi/wlr-randr need test/apply of mode, position, scale and enablement.
+
+**Implementation and policy:** Backend test/commit applies batches; scale validation now rejects fractional/nonfinite/below-one scales to match Shale policy.
+
+**Code surface:**
+
+- [src/output_management.c](../../src/output_management.c) — commit_configuration
+- [src/output.c](../../src/output.c) — shale_output_configure_many
+
+**Evidence:** source-audited.
+- test/contract_multimonitor.sh: test-source; execution pending for this catalogue
+
+**Remaining acceptance:** Real output-management test/apply scale rejection, advertised EDID selection, transactional failures and physical reconnect.
+
+**Original audit observation:** kanshi, wlr-randr, wdisplays apply and test. Bug: bypasses the integer-scale check, so --scale 1.5 gets through.
+
+**Specification:** subprojects/wlroots/protocol/wlr-output-management-unstable-v1.xml — https://gitlab.freedesktop.org/wlroots/wlr-protocols
+
+## WL-48 — wlr-output-power-mgmt
+
+**What:** Output power control.
+
+**Why:** Idle daemons turn displays off and back on without moving workspaces.
+
+**Implementation and policy:** Commit enabled state directly and retain logical monitor/desktop ownership; refresh lock cover and frames on wake.
+
+**Code surface:**
+
+- [src/protocols.c](../../src/protocols.c) — power_mode
+
+**Evidence:** implemented; verification pending.
+- test/desktop_protocol_contract.py: test-source; execution pending for this catalogue
+
+**Remaining acceptance:** Wire off/on mode feedback and clean exit tested; verify no workspace migration, failure recovery, lock and physical DPMS.
+
+**Original audit observation:** DPMS off via wlopm or swayidle. There is no built-in DPMS-off idle stage either.
+
+**Specification:** subprojects/wlroots/protocol/wlr-output-power-management-unstable-v1.xml — https://gitlab.freedesktop.org/wlroots/wlr-protocols
+
+## WL-49 — wlr-gamma-control
+
+**What:** Gamma ramps.
+
+**Why:** Night-light applications adjust display gamma.
+
+**Implementation and policy:** wlroots gamma manager and scene/output rendering path exist; restrict access for sandboxed clients.
+
+**Code surface:**
+
+- [src/main.c](../../src/main.c) — wlr_gamma_control_manager_v1_create
+- [src/output.c](../../src/output.c) — output_frame
+
+**Evidence:** source-audited.
+- No dedicated execution evidence recorded.
+
+**Remaining acceptance:** Ramp size/set/failure/restoration and real DRM gamma, screenshot behavior and permissions.
+
+**Original audit observation:** wlsunset, gammastep.
+
+**Specification:** subprojects/wlroots/protocol/wlr-gamma-control-unstable-v1.xml — https://gitlab.freedesktop.org/wlroots/wlr-protocols
+
+## WL-50 — color-management-v1
+
+**What:** Color management.
+
+**Why:** Wide-gamut/HDR clients describe image color and negotiate output intent.
+
+**Implementation and policy:** Missing. Inspect actual SceneFX color transform path before enabling supported features; audit report's blanket unsupported claim needs revalidation against pinned dependency.
+
+**Code surface:**
+
+- [src/output.c](../../src/output.c) — planned output color descriptions
+- [src/surface.c](../../src/surface.c) — planned image description feedback
+- [subprojects/scenefx/types/scene/wlr_scene.c](../../subprojects/scenefx/types/scene/wlr_scene.c) — color path
+
+**Evidence:** missing.
+- No dedicated execution evidence recorded.
+
+**Remaining acceptance:** SDR accuracy, supported description/intent negotiation, unsupported feature errors, HDR metadata and calibrated hardware output.
+
+**Original audit observation:** HDR / wide gamut. The SceneFX renderer has no color transform support yet.
+
+**Specification:** subprojects/wayland-protocols/staging/color-management/color-management-v1.xml — https://gitlab.freedesktop.org/wayland/wayland-protocols/-/blob/main/staging/color-management/color-management-v1.xml
+
+## WL-51 — tearing-control-v1
+
+**What:** Tearing presentation hints.
+
+**Why:** Low-latency games can request asynchronous presentation where supported.
+
+**Implementation and policy:** Not implemented. Honor double-buffered hints only under explicit output policy, backend support and appropriate fullscreen/scanout conditions.
+
+**Code surface:**
+
+- [src/output.c](../../src/output.c) — planned tearing policy
+- [src/protocols.c](../../src/protocols.c) — planned tearing manager
+
+**Evidence:** missing.
+- No dedicated execution evidence recorded.
+
+**Remaining acceptance:** Sync/async switching, unsupported output fallback, fullscreen/windowed and lock transitions; physical tearing acceptance.
+
+**Original audit observation:** Tearing page flips for games.
+
+**Specification:** subprojects/wayland-protocols/staging/tearing-control/tearing-control-v1.xml — https://gitlab.freedesktop.org/wayland/wayland-protocols/-/blob/main/staging/tearing-control/tearing-control-v1.xml
+
+## WL-52 — content-type-v1
+
+**What:** Surface content-type hints.
+
+**Why:** Apps identify video, photo and game content for presentation policy.
+
+**Implementation and policy:** Create wlroots manager; it validates/stores double-buffered hints. Current Shale policy treats them as advisory and does not enable VRR/HDR based on them.
+
+**Code surface:**
+
+- [src/protocols.c](../../src/protocols.c) — shale_protocols_init
+- [subprojects/wlroots/types/wlr_content_type_v1.c](../../subprojects/wlroots/types/wlr_content_type_v1.c) — surface hint state
+
+**Evidence:** implemented; verification pending.
+- No dedicated execution evidence recorded.
+
+**Remaining acceptance:** Set/replace/destroy hints and invalid enum rejection; do not claim VRR policy that is not implemented.
+
+**Original audit observation:** Video/game hints for VRR and other policy.
+
+**Specification:** subprojects/wayland-protocols/staging/content-type/content-type-v1.xml — https://gitlab.freedesktop.org/wayland/wayland-protocols/-/blob/main/staging/content-type/content-type-v1.xml
+
+## WL-53 — drm-lease-v1
+
+**What:** DRM connector leasing.
+
+**Why:** VR runtimes obtain a lease for non-desktop headset connectors.
+
+**Implementation and policy:** Not implemented; create per-DRM-backend lease device, offer only non-desktop eligible connectors and handle request/revoke/session lifecycle.
+
+**Code surface:**
+
+- [src/output.c](../../src/output.c) — planned DRM lease integration
+
+**Evidence:** missing.
+- No dedicated execution evidence recorded.
+
+**Remaining acceptance:** Real headset lease/FD, connector removal/revoke, backend/session destruction, permissions and ordinary-output protection.
+
+**Original audit observation:** VR headsets.
+
+**Specification:** subprojects/wayland-protocols/staging/drm-lease/drm-lease-v1.xml — https://gitlab.freedesktop.org/wayland/wayland-protocols/-/blob/main/staging/drm-lease/drm-lease-v1.xml
+
+## WL-54 — wlr-screencopy
+
+**What:** Legacy screencopy.
+
+**Why:** grim, recording tools and older portals capture outputs.
+
+**Implementation and policy:** wlroots manager captures composed outputs; lock covers provide black output frames.
+
+**Code surface:**
+
+- [src/main.c](../../src/main.c) — wlr_screencopy_manager_v1_create
+- [src/session_lock.c](../../src/session_lock.c) — lock covers
+
+**Evidence:** source-audited.
+- test/screencopy_smoke.sh: test-source; execution pending for this catalogue
+- test/session_lock_contract.py: test-source; execution pending for this catalogue
+
+**Remaining acceptance:** SHM/DMA-BUF, damage/cursor/scale/transform and real recording; capture stays protected through lock/hotplug.
+
+**Original audit observation:** grim, wf-recorder, older portal backends.
+
+**Specification:** subprojects/wlroots/protocol/wlr-screencopy-unstable-v1.xml — https://gitlab.freedesktop.org/wlroots/wlr-protocols
+
+## WL-55 — ext-image-copy-capture (output)
+
+**What:** Modern output capture.
+
+**Why:** New portals use image-copy sessions and output capture sources.
+
+**Implementation and policy:** wlroots output source manager plus image-copy manager, with security filtering.
+
+**Code surface:**
+
+- [src/main.c](../../src/main.c) — wlr_ext_output_image_capture_source_manager_v1_create
+
+**Evidence:** source-audited.
+- test/ext_image_copy_smoke.sh: test-source; execution pending for this catalogue
+
+**Remaining acceptance:** Multi-frame output capture, cursor, damage, resize/teardown, SHM/DMA-BUF and lock.
+
+**Original audit observation:** Modern capture path.
+
+**Specification:** subprojects/wayland-protocols/staging/ext-image-capture-source/ext-image-capture-source-v1.xml — https://gitlab.freedesktop.org/wayland/wayland-protocols/-/blob/main/staging/ext-image-capture-source/ext-image-capture-source-v1.xml
+
+**Specification:** subprojects/wayland-protocols/staging/ext-image-copy-capture/ext-image-copy-capture-v1.xml — https://gitlab.freedesktop.org/wayland/wayland-protocols/-/blob/main/staging/ext-image-copy-capture/ext-image-copy-capture-v1.xml
+
+## WL-56 — ext-image-copy-capture (toplevel)
+
+**What:** Modern window capture.
+
+**Why:** Screen sharing needs isolated selected-window capture without exposing neighbors.
+
+**Implementation and policy:** Private scene per toplevel; source requests bind to list handles; lock revokes sessions and unlock recreates sources.
+
+**Code surface:**
+
+- [src/main.c](../../src/main.c) — handle_ext_foreign_toplevel_image_capture_source_request
+- [src/surface.c](../../src/surface.c) — toplevel_capture_create
+
+**Evidence:** source-audited.
+- test/ext_image_copy_client.c: test-source; execution pending for this catalogue
+- test/session_lock_contract.py: test-source; execution pending for this catalogue
+
+**Remaining acceptance:** Pixel isolation, hidden/obscured window, resize/close, fences and capture revocation; real PipeWire/OBS remains.
+
+**Original audit observation:** Per-window capture via isolated scenes; revoked while locked.
+
+**Specification:** subprojects/wayland-protocols/staging/ext-image-capture-source/ext-image-capture-source-v1.xml — https://gitlab.freedesktop.org/wayland/wayland-protocols/-/blob/main/staging/ext-image-capture-source/ext-image-capture-source-v1.xml
+
+**Specification:** subprojects/wayland-protocols/staging/ext-image-copy-capture/ext-image-copy-capture-v1.xml — https://gitlab.freedesktop.org/wayland/wayland-protocols/-/blob/main/staging/ext-image-copy-capture/ext-image-copy-capture-v1.xml
+
+## WL-57 — wlr-export-dmabuf
+
+**What:** Legacy DMA-BUF export capture.
+
+**Why:** Older wlrobs clients consume exported output DMA-BUF frames.
+
+**Implementation and policy:** Not implemented; only advertise with an audited lock/capture permission boundary and supported allocator/backend export.
+
+**Code surface:**
+
+- [src/protocols.c](../../src/protocols.c) — planned export manager
+- [src/main.c](../../src/main.c) — shale_filter_global
+
+**Evidence:** missing.
+- No dedicated execution evidence recorded.
+
+**Remaining acceptance:** Real export frame FD/stride/modifier, cancellation/destroy, DMA-BUF lifetime and lock/no-content-leak.
+
+**Original audit observation:** Only older OBS wlrobs needs it.
+
+**Specification:** subprojects/wlroots/protocol/wlr-export-dmabuf-unstable-v1.xml — https://gitlab.freedesktop.org/wlroots/wlr-protocols
+
+## WL-58 — xdg-desktop-portal (config)
+
+**What:** Desktop portal session integration.
+
+**Why:** File pickers, screen sharing and other desktop services depend on session identity and activation environment.
+
+**Implementation and policy:** Example portal configs exist but are not installed; install backend selection/session files and activation env through packaging.
+
+**Code surface:**
+
+- [contrib/xdg-desktop-portal-wlr/config](../../contrib/xdg-desktop-portal-wlr/config) — configuration
+- [meson.build](../../meson.build) — planned session install targets
+
+**Evidence:** source-audited.
+- No dedicated execution evidence recorded.
+
+**Remaining acceptance:** Package-only fresh session: file picker parent, PipeWire/OBS/video-call sharing and no inherited development environment.
+
+**Original audit observation:** Portal configs are shipped in contrib/ but not installed. Real OBS, PipeWire and DMA-BUF use is unproven.
+
+**Specification:** https://github.com/flatpak/xdg-desktop-portal
