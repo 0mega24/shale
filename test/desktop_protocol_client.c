@@ -14,6 +14,7 @@
 
 #include "xdg-shell-client-protocol.h"
 #include "drm-client-protocol.h"
+#include "xdg-toplevel-drag-v1-client-protocol.h"
 #include "fifo-v1-client-protocol.h"
 #include "commit-timing-v1-client-protocol.h"
 #include "ext-workspace-v1-client-protocol.h"
@@ -473,6 +474,7 @@ static void pacing_frame_done(void *d, struct wl_callback *callback,
 }
 static const struct wl_callback_listener pacing_frame_listener = {
     .done = pacing_frame_done};
+static struct xdg_toplevel_drag_manager_v1 *toplevel_drag_manager;
 static struct wl_data_device_manager *data_manager;
 static struct wl_data_device *data_device;
 static struct wl_data_offer *drag_offer;
@@ -1036,6 +1038,7 @@ static void registry_global(void *data, struct wl_registry *registry,
 	BIND(wp_fifo_manager_v1, fifo_manager, 1)
 	BIND(wp_commit_timing_manager_v1, timing_manager, 1)
 	BIND(wl_data_device_manager, data_manager, 3)
+	BIND(xdg_toplevel_drag_manager_v1, toplevel_drag_manager, 1)
 	BIND(zwp_text_input_manager_v3, text_manager, 1)
 	BIND(zwlr_export_dmabuf_manager_v1, export_dmabuf, 1)
 	if (!strcmp(interface, "wp_color_manager_v1")) {
@@ -1528,7 +1531,8 @@ int main(void) {
 			xdg_system_bell_v1_ring(bell, surface);
 		} else if (!strcmp(command, "virtual-pointer\n") ||
 			   !strcmp(command, "drag-drop\n") ||
-			   !strcmp(command, "drag-invalid\n")) {
+			   !strcmp(command, "drag-invalid\n") ||
+			   !strcmp(command, "toplevel-drag\n")) {
 			REQUIRE(virtual_pointer_manager);
 			unsigned enters = pointer_enters,
 				 buttons = pointer_buttons;
@@ -1557,6 +1561,11 @@ int main(void) {
 			bool is_drag =
 			    strcmp(command, "virtual-pointer\n") != 0;
 			struct wl_data_source *source = NULL;
+			struct xdg_toplevel_drag_v1 *top_drag = NULL;
+			struct wl_surface *target_surface = NULL;
+			struct xdg_surface *target_xdg = NULL;
+			struct xdg_toplevel *target_top = NULL;
+			struct wl_buffer *target_buffer = NULL;
 			zwlr_virtual_pointer_v1_button(
 			    virtual, 2, 272, WL_POINTER_BUTTON_STATE_PRESSED);
 			zwlr_virtual_pointer_v1_frame(virtual);
@@ -1577,6 +1586,41 @@ int main(void) {
 				wl_data_source_set_actions(
 				    source,
 				    WL_DATA_DEVICE_MANAGER_DND_ACTION_COPY);
+				if (!strcmp(command, "toplevel-drag\n")) {
+					REQUIRE(toplevel_drag_manager);
+					top_drag =
+					    xdg_toplevel_drag_manager_v1_get_xdg_toplevel_drag(
+						toplevel_drag_manager, source);
+					xdg_toplevel_drag_v1_attach(
+					    top_drag, toplevel, 8, 8);
+					target_surface =
+					    wl_compositor_create_surface(
+						compositor);
+					target_xdg =
+					    xdg_wm_base_get_xdg_surface(
+						wm_base, target_surface);
+					xdg_surface_add_listener(
+					    target_xdg, &xdg_surface_listener,
+					    NULL);
+					target_top = xdg_surface_get_toplevel(
+					    target_xdg);
+					xdg_toplevel_add_listener(
+					    target_top, &xdg_toplevel_listener,
+					    NULL);
+					xdg_toplevel_set_app_id(target_top,
+								"drag-target");
+					configured = false;
+					wl_surface_commit(target_surface);
+					while (!configured)
+						REQUIRE(wl_display_dispatch(
+							    display) >= 0);
+					target_buffer = make_buffer(100, 100);
+					wl_surface_attach(target_surface,
+							  target_buffer, 0, 0);
+					wl_surface_commit(target_surface);
+					REQUIRE(wl_display_roundtrip(display) >=
+						0);
+				}
 				wl_data_device_start_drag(
 				    data_device, source, surface, NULL,
 				    !strcmp(command, "drag-invalid\n")
@@ -1589,6 +1633,23 @@ int main(void) {
 				REQUIRE(wl_display_roundtrip(display) >= 0);
 				REQUIRE(wl_display_roundtrip(display) >= 0);
 			}
+			if (top_drag) {
+				for (uint32_t y = 20; y < 720 && !drag_enters;
+				     y += 64) {
+					for (uint32_t x = 20;
+					     x < 2560 && !drag_enters;
+					     x += 64) {
+						zwlr_virtual_pointer_v1_motion_absolute(
+						    virtual, 3, x, y, 2560,
+						    720);
+						zwlr_virtual_pointer_v1_frame(
+						    virtual);
+						REQUIRE(wl_display_roundtrip(
+							    display) >= 0);
+					}
+				}
+				REQUIRE(wl_display_roundtrip(display) >= 0);
+			}
 			zwlr_virtual_pointer_v1_button(
 			    virtual, 4, 272, WL_POINTER_BUTTON_STATE_RELEASED);
 			zwlr_virtual_pointer_v1_frame(virtual);
@@ -1597,26 +1658,39 @@ int main(void) {
 				REQUIRE(drag_cancelled && !drag_enters &&
 					!drag_dropped);
 			} else if (is_drag) {
+				printf("drag: enters=%u drop=%d performed=%d "
+				       "cancelled=%d\n",
+				       drag_enters, drag_dropped,
+				       drag_drop_performed, drag_cancelled);
+				fflush(stdout);
 				REQUIRE(drag_enters && drag_dropped &&
 					drag_drop_performed &&
 					!drag_cancelled && drag_offer);
 				int drag_fds[2];
-				REQUIRE(pipe2(drag_fds, O_CLOEXEC | O_NONBLOCK) ==
-					0);
+				REQUIRE(pipe2(drag_fds,
+					      O_CLOEXEC | O_NONBLOCK) == 0);
 				wl_data_offer_receive(drag_offer, "text/plain",
 						      drag_fds[1]);
 				close(drag_fds[1]);
 				REQUIRE(wl_display_roundtrip(display) >= 0);
 				REQUIRE(wl_display_roundtrip(display) >= 0);
 				char bytes[64] = {0};
-				REQUIRE(read(drag_fds[0], bytes, sizeof(bytes)) ==
-					sizeof("shale drag payload"));
+				REQUIRE(
+				    read(drag_fds[0], bytes, sizeof(bytes)) ==
+				    sizeof("shale drag payload"));
 				close(drag_fds[0]);
 				REQUIRE(!strcmp(bytes, "shale drag payload"));
 				wl_data_offer_finish(drag_offer);
 				REQUIRE(wl_display_roundtrip(display) >= 0 &&
 					drag_finished);
 				wl_data_offer_destroy(drag_offer);
+			}
+			if (top_drag) {
+				xdg_toplevel_drag_v1_destroy(top_drag);
+				xdg_toplevel_destroy(target_top);
+				xdg_surface_destroy(target_xdg);
+				wl_surface_destroy(target_surface);
+				wl_buffer_destroy(target_buffer);
 			}
 			if (source) {
 				wl_data_source_destroy(source);

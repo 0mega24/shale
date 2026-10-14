@@ -417,7 +417,8 @@ bool shale_protocols_init(struct shale_server *server) {
 	    !shale_text_input_init(server) ||
 	    !shale_input_method_init(server) ||
 	    !shale_workspaces_init(server) || !shale_syncobj_init(server) ||
-	    !shale_pacing_init(server) || !shale_dnd_init(server)) {
+	    !shale_pacing_init(server) || !shale_dnd_init(server) ||
+	    !shale_toplevel_drag_init(server)) {
 		shale_protocols_finish(server);
 		return false;
 	}
@@ -433,6 +434,7 @@ bool shale_protocols_init(struct shale_server *server) {
 
 void shale_protocols_finish(struct shale_server *server) {
 	server->tearing_manager = NULL;
+	shale_toplevel_drag_finish(server);
 	shale_dnd_finish(server);
 	shale_pacing_finish(server);
 	shale_syncobj_finish(server);

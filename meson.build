@@ -71,6 +71,11 @@ xdg_shell_protocol_h = custom_target(
   command: [wayland_scanner, 'server-header', '@INPUT@', '@OUTPUT@'],
 )
 
+xdg_shell_protocol_c = custom_target('xdg-shell-server-protocol.c',
+  input: wl_protocol_dir / 'stable/xdg-shell/xdg-shell.xml',
+  output: 'xdg-shell-server-protocol.c',
+  command: [wayland_scanner, 'private-code', '@INPUT@', '@OUTPUT@'])
+
 subdir('src')
 subdir('shalec')
 subdir('test')

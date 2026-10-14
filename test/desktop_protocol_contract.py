@@ -64,7 +64,7 @@ with tempfile.TemporaryDirectory(prefix='shale-desktop-protocols-') as runtime:
         case = sys.argv[1] if len(sys.argv) > 1 else 'all'
         assert case in {'all', 'shell-map', 'clipboard', 'primary', 'foreign',
                         'xdg-shell', 'power', 'idle', 'bell', 'registry',
-                        'dmabuf', 'content-type', 'output-scale', 'virtual-pointer', 'virtual-keyboard', 'shortcuts', 'dialog', 'icon', 'legacy-drm', 'export-dmabuf', 'color-management', 'text-input', 'input-method', 'tearing', 'workspace', 'pacing', 'drag-drop', 'drag-invalid'}, case
+                        'dmabuf', 'content-type', 'output-scale', 'virtual-pointer', 'virtual-keyboard', 'shortcuts', 'dialog', 'icon', 'legacy-drm', 'export-dmabuf', 'color-management', 'text-input', 'input-method', 'tearing', 'workspace', 'pacing', 'drag-drop', 'drag-invalid', 'toplevel-drag'}, case
         if case in ('all', 'clipboard'):
             command('clipboard')
         if case in ('all', 'primary'):
@@ -136,6 +136,11 @@ with tempfile.TemporaryDirectory(prefix='shale-desktop-protocols-') as runtime:
             other.wait(timeout=3)
         if case in ('all', 'registry'):
             command('registry')
+        if case in ('all', 'toplevel-drag'):
+            command('toplevel-drag')
+            windows = json.loads(ipc('query', '--windows'))
+            target = next(w for w in windows if w['app_id'] == 'desktop-protocol-test')
+            assert target['state'] == 'floating', target
         if case in ('all', 'drag-drop'):
             command('drag-drop')
         if case == 'drag-invalid':

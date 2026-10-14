@@ -1159,7 +1159,8 @@ static void seat_request_set_selection(struct wl_listener *listener,
 	struct shale_server *server =
 	    wl_container_of(listener, server, request_set_selection);
 	struct wlr_seat_request_set_selection_event *event = data;
-	if (!server->session_locked)
+	if (!server->session_locked &&
+	    shale_toplevel_drag_selection_allowed(server, event->source))
 		wlr_seat_set_selection(server->seat, event->source,
 				       event->serial);
 }

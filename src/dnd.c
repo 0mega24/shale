@@ -49,6 +49,7 @@ void shale_dnd_update(struct shale_server *s) {
 		shale_dnd_cancel(s);
 		return;
 	}
+	shale_toplevel_drag_update(s);
 	double x, y;
 	shale_dnd_position(s, &x, &y);
 	if (dnd->icon)

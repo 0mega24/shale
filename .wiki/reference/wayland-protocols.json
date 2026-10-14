@@ -791,22 +791,31 @@
       "name": "xdg-toplevel-drag-v1",
       "area": "Shell",
       "baseline": "missing",
-      "implementation_state": "missing",
+      "implementation_state": "implemented; source-owned toplevel movement integrated with data-device drag lifecycle; wire drop evidence",
       "what": "Dragging a toplevel with a data drag",
       "why": "Browser tab tear-off should move the new window with the ongoing drag.",
-      "implementation": "Not implemented; pinned wlroots lacks a public helper. Complete validated DnD first, then specify role/drag linkage and geometry lifecycle.",
+      "implementation": "Implement the toplevel-drag factory and attachment lifecycle alongside normal serial-validated data-device drags. An attached mapped window floats and follows pointer/touch drag position, is omitted from drag target hit-testing, and keeps normal floating placement at drop; cancellation restores its original tiled/floating geometry when the window still exists. Attach-before-map is supported through map listeners, and unmap/destroy detaches automatically. Reject duplicate/finalized sources, duplicate attachments, ongoing destruction and using a reserved source as clipboard selection. The pinned wlroots 0.20 client-data-source ABI bridge is isolated in this module because that version provides no public source-resource accessor.",
       "code_surface": [
         {
-          "path": "src/seat.c",
-          "symbol": "planned toplevel drag integration"
+          "path": "src/toplevel_drag.c",
+          "symbol": "get_drag, attach, started, shale_toplevel_drag_update, stop_move"
         },
         {
-          "path": "src/surface.c",
-          "symbol": "planned dragged toplevel state"
+          "path": "src/dnd.c",
+          "symbol": "shale_dnd_scene_at drag visual exclusion"
+        },
+        {
+          "path": "src/seat.c",
+          "symbol": "reserved drag source selection rejection"
         }
       ],
-      "evidence": [],
-      "acceptance": "Real browser tear-off, target destruction, cross-output scaling, drop/cancel and lock.",
+      "evidence": [
+        {
+          "path": ".wiki/evidence/wayland/WL-26.txt",
+          "level": "PASS: meson test -C build wayland_toplevel-drag; automated headless behavior only, see remaining acceptance"
+        }
+      ],
+      "acceptance": "Wire test attaches an existing toplevel, maps an underlying target, starts from a real button serial, negotiates/transfers/finishes a drop on the target (requiring exclusion of the attached window), then checks the dragged window remains floating through IPC. Remaining: attach-before-map, detach/reattach/unmap, cancellation restoration, invalid request errors and real browser tab-detach workflows; transient-seat drag movement is not yet wired.",
       "original_audit": "Browser tab tear-off as a live window.",
       "specifications": [
         "subprojects/wayland-protocols/staging/xdg-toplevel-drag/xdg-toplevel-drag-v1.xml \u2014 https://gitlab.freedesktop.org/wayland/wayland-protocols/-/blob/main/staging/xdg-toplevel-drag/xdg-toplevel-drag-v1.xml"

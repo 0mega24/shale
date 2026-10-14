@@ -19,7 +19,7 @@ Structured source: vault-owned wayland-protocols.json, mirrored here for standal
 
 ## Implementation progress
 
-32 entries have new implementation/fix evidence in this batch. 2 entries remain unimplemented. This is not a count of fully conformant protocols.
+33 entries have new implementation/fix evidence in this batch. 1 entries remain unimplemented. This is not a count of fully conformant protocols.
 
 Per-protocol logs live in .wiki/evidence/wayland/. Each implementation slice has its own Conventional Commit. The shared lifecycle and client harness have separate infrastructure commits. No production session was replaced or restarted.
 
@@ -52,7 +52,7 @@ Per-protocol logs live in .wiki/evidence/wayland/. Each implementation slice has
 | WL-23 | xdg-foreign-v2 | Shell | implemented; export/import revocation tested, parenting acceptance open |
 | WL-24 | xdg-toplevel-icon-v1 | Shell | implemented; icon lifetime, replacement and overview consumption tested |
 | WL-25 | xdg-system-bell-v1 | Shell | implemented; unfocused bell sets urgency in wire contract |
-| WL-26 | xdg-toplevel-drag-v1 | Shell | missing |
+| WL-26 | xdg-toplevel-drag-v1 | Shell | implemented; source-owned toplevel movement integrated with data-device drag lifecycle; wire drop evidence |
 | WL-27 | cursor-shape-v1 | Input | source-audited |
 | WL-28 | tablet-v2 | Input | source-audited |
 | WL-29 | pointer-gestures-v1 | Input | implemented; swipe pinch hold payload and focus cancellation wire-tested |
@@ -656,17 +656,18 @@ Per-protocol logs live in .wiki/evidence/wayland/. Each implementation slice has
 
 **Why:** Browser tab tear-off should move the new window with the ongoing drag.
 
-**Implementation and policy:** Not implemented; pinned wlroots lacks a public helper. Complete validated DnD first, then specify role/drag linkage and geometry lifecycle.
+**Implementation and policy:** Implement the toplevel-drag factory and attachment lifecycle alongside normal serial-validated data-device drags. An attached mapped window floats and follows pointer/touch drag position, is omitted from drag target hit-testing, and keeps normal floating placement at drop; cancellation restores its original tiled/floating geometry when the window still exists. Attach-before-map is supported through map listeners, and unmap/destroy detaches automatically. Reject duplicate/finalized sources, duplicate attachments, ongoing destruction and using a reserved source as clipboard selection. The pinned wlroots 0.20 client-data-source ABI bridge is isolated in this module because that version provides no public source-resource accessor.
 
 **Code surface:**
 
-- [src/seat.c](../../src/seat.c) — planned toplevel drag integration
-- [src/surface.c](../../src/surface.c) — planned dragged toplevel state
+- [src/toplevel_drag.c](../../src/toplevel_drag.c) — get_drag, attach, started, shale_toplevel_drag_update, stop_move
+- [src/dnd.c](../../src/dnd.c) — shale_dnd_scene_at drag visual exclusion
+- [src/seat.c](../../src/seat.c) — reserved drag source selection rejection
 
-**Evidence:** missing.
-- No dedicated execution evidence recorded.
+**Evidence:** implemented; source-owned toplevel movement integrated with data-device drag lifecycle; wire drop evidence.
+- .wiki/evidence/wayland/WL-26.txt: PASS: meson test -C build wayland_toplevel-drag; automated headless behavior only, see remaining acceptance
 
-**Remaining acceptance:** Real browser tear-off, target destruction, cross-output scaling, drop/cancel and lock.
+**Remaining acceptance:** Wire test attaches an existing toplevel, maps an underlying target, starts from a real button serial, negotiates/transfers/finishes a drop on the target (requiring exclusion of the attached window), then checks the dragged window remains floating through IPC. Remaining: attach-before-map, detach/reattach/unmap, cancellation restoration, invalid request errors and real browser tab-detach workflows; transient-seat drag movement is not yet wired.
 
 **Original audit observation:** Browser tab tear-off as a live window.
 

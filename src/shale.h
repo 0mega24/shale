@@ -567,6 +567,7 @@ struct shale_server {
 	struct shale_workspaces *workspaces;
 	struct shale_pacing *pacing;
 	struct shale_dnd *dnd;
+	struct shale_toplevel_drags *toplevel_drags;
 	struct wlr_scene_tree *dnd_toplevel_tree;
 	struct shale_syncobj *syncobj;
 	struct shale_input_method *input_method;
@@ -1642,5 +1643,12 @@ bool shale_dnd_touch_motion(struct shale_server *server, uint32_t time,
 struct wlr_scene_node *shale_dnd_scene_at(struct shale_server *server,
 					  double lx, double ly, double *sx,
 					  double *sy);
+
+struct wlr_data_source;
+bool shale_toplevel_drag_init(struct shale_server *server);
+void shale_toplevel_drag_finish(struct shale_server *server);
+void shale_toplevel_drag_update(struct shale_server *server);
+bool shale_toplevel_drag_selection_allowed(struct shale_server *server,
+					   struct wlr_data_source *source);
 
 #endif /* SHALE_H */
