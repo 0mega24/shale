@@ -8,6 +8,7 @@
 #include <wlr/types/wlr_idle_notify_v1.h>
 #include <wlr/types/wlr_output.h>
 #include <wlr/types/wlr_output_power_management_v1.h>
+#include <wlr/types/wlr_xdg_foreign_v2.h>
 #include "shale.h"
 
 struct idle_inhibitor {
@@ -146,10 +147,14 @@ static void primary_selection(struct wl_listener *listener, void *data) {
 bool shale_protocols_init(struct shale_server *server) {
 	server->protocols = shale_xcalloc(1, sizeof(*server->protocols));
 	server->protocols->server = server;
+	struct wlr_xdg_foreign_registry *foreign =
+	    wlr_xdg_foreign_registry_create(server->wl_display);
 	wl_list_init(&server->protocols->inhibitors);
 	server->protocols->power_manager = wlr_output_power_manager_v1_create(server->wl_display);
 	server->protocols->idle_manager = wlr_idle_inhibit_v1_create(server->wl_display);
-	if (server->protocols->idle_manager == NULL ||
+	if (foreign == NULL ||
+	    wlr_xdg_foreign_v2_create(server->wl_display, foreign) == NULL ||
+	    server->protocols->idle_manager == NULL ||
 	    server->protocols->power_manager == NULL ||
 	    wlr_ext_data_control_manager_v1_create(server->wl_display, 1) == NULL ||
 	    wlr_primary_selection_v1_device_manager_create(server->wl_display) == NULL) {

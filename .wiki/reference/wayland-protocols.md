@@ -43,7 +43,7 @@ Structured source: vault-owned wayland-protocols.json, mirrored here for standal
 | WL-20 | Xwayland | Shell | source-audited |
 | WL-21 | ext-session-lock-v1 | Shell | source-audited |
 | WL-22 | xdg-dialog-v1 | Shell | missing |
-| WL-23 | xdg-foreign-v2 | Shell | implemented; verification pending |
+| WL-23 | xdg-foreign-v2 | Shell | implemented; export/import revocation tested, parenting acceptance open |
 | WL-24 | xdg-toplevel-icon-v1 | Shell | missing |
 | WL-25 | xdg-system-bell-v1 | Shell | implemented; verification pending |
 | WL-26 | xdg-toplevel-drag-v1 | Shell | missing |
@@ -579,8 +579,9 @@ Structured source: vault-owned wayland-protocols.json, mirrored here for standal
 - [src/protocols.c](../../src/protocols.c) — shale_protocols_init
 - [src/surface.c](../../src/surface.c) — toplevel_is_transient
 
-**Evidence:** implemented; verification pending.
+**Evidence:** implemented; export/import revocation tested, parenting acceptance open.
 - test/desktop_protocol_client.c: test-source; execution pending for this catalogue
+- .wiki/evidence/wayland/WL-23.txt: PASS: meson test -C build wayland_foreign; automated headless behavior only, see remaining acceptance
 
 **Remaining acceptance:** Export/import revocation is tested; cross-process parent placement and invalid/cyclic parent requests still need tests.
 

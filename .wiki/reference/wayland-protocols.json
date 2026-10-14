@@ -630,7 +630,7 @@
       "name": "xdg-foreign-v2",
       "area": "Shell",
       "baseline": "missing",
-      "implementation_state": "implemented; verification pending",
+      "implementation_state": "implemented; export/import revocation tested, parenting acceptance open",
       "what": "Cross-client window parenting",
       "why": "Portal file pickers need to be transient children of another process's window.",
       "implementation": "wlroots foreign registry and v2 importer/exporter validate handles, maintain xdg parent relationships and revoke on destruction.",
@@ -648,6 +648,10 @@
         {
           "path": "test/desktop_protocol_client.c",
           "level": "test-source; execution pending for this catalogue"
+        },
+        {
+          "path": ".wiki/evidence/wayland/WL-23.txt",
+          "level": "PASS: meson test -C build wayland_foreign; automated headless behavior only, see remaining acceptance"
         }
       ],
       "acceptance": "Export/import revocation is tested; cross-process parent placement and invalid/cyclic parent requests still need tests.",
