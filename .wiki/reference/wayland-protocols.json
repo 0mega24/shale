@@ -539,7 +539,7 @@
       "name": "KDE server-decoration",
       "area": "Shell",
       "baseline": "full",
-      "implementation_state": "source-audited",
+      "implementation_state": "implemented; legacy decoration negotiation enforces the documented server-side border policy",
       "what": "Legacy KDE decoration negotiation",
       "why": "Older GTK/Qt applications need the previous server-decoration protocol.",
       "implementation": "wlroots manager defaults to server decoration; same border-only tiler policy.",
@@ -549,7 +549,12 @@
           "symbol": "shale_surface_init"
         }
       ],
-      "evidence": [],
+      "evidence": [
+        {
+          "path": ".wiki/evidence/wayland/WL-17.txt",
+          "level": "PASS: meson test -C build wayland_kde-decoration; automated headless behavior only, see remaining acceptance"
+        }
+      ],
       "acceptance": "Bind legacy decoration client and verify server-mode events and usable rendering.",
       "original_audit": "Default mode SERVER, for older GTK/Qt clients.",
       "specifications": [

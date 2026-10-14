@@ -19,7 +19,7 @@ Structured source: vault-owned wayland-protocols.json, mirrored here for standal
 
 ## Implementation progress
 
-43 entries have new implementation/fix evidence in this batch. 0 entries remain unimplemented. This is not a count of fully conformant protocols.
+44 entries have new implementation/fix evidence in this batch. 0 entries remain unimplemented. This is not a count of fully conformant protocols.
 
 Per-protocol logs live in .wiki/evidence/wayland/. Each implementation slice has its own Conventional Commit. The shared lifecycle and client harness have separate infrastructure commits. No production session was replaced or restarted.
 
@@ -43,7 +43,7 @@ Per-protocol logs live in .wiki/evidence/wayland/. Each implementation slice has
 | WL-14 | fifo-v1 / commit-timing-v1 | Core | implemented; ordered refresh-barrier and presentation-clock timestamp constraints |
 | WL-15 | xdg-shell | Shell | implemented; xdg-shell state, bounds, suspension, fullscreen targets and popup constraint policy; targeted evidence |
 | WL-16 | xdg-decoration | Shell | source-audited |
-| WL-17 | KDE server-decoration | Shell | source-audited |
+| WL-17 | KDE server-decoration | Shell | implemented; legacy decoration negotiation enforces the documented server-side border policy |
 | WL-18 | xdg-activation-v1 | Shell | implemented; recent-input token policy with visible desktop activation, replay protection and urgency fallback |
 | WL-19 | wlr-layer-shell v5 | Shell | implemented; exclusive/on-demand layer focus, reserved layout and fullscreen stacking policy |
 | WL-20 | Xwayland | Shell | implemented; plain startup, X11 window states, interactive requests and override-redirect geometry |
@@ -467,8 +467,8 @@ Per-protocol logs live in .wiki/evidence/wayland/. Each implementation slice has
 
 - [src/surface.c](../../src/surface.c) — shale_surface_init
 
-**Evidence:** source-audited.
-- No dedicated execution evidence recorded.
+**Evidence:** implemented; legacy decoration negotiation enforces the documented server-side border policy.
+- .wiki/evidence/wayland/WL-17.txt: PASS: meson test -C build wayland_kde-decoration; automated headless behavior only, see remaining acceptance
 
 **Remaining acceptance:** Bind legacy decoration client and verify server-mode events and usable rendering.
 
