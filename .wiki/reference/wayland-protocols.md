@@ -19,7 +19,7 @@ Structured source: vault-owned wayland-protocols.json, mirrored here for standal
 
 ## Implementation progress
 
-46 entries have new implementation/fix evidence in this batch. 0 entries remain unimplemented. This is not a count of fully conformant protocols.
+47 entries have new implementation/fix evidence in this batch. 0 entries remain unimplemented. This is not a count of fully conformant protocols.
 
 Per-protocol logs live in .wiki/evidence/wayland/. Each implementation slice has its own Conventional Commit. The shared lifecycle and client harness have separate infrastructure commits. No production session was replaced or restarted.
 
@@ -37,7 +37,7 @@ Per-protocol logs live in .wiki/evidence/wayland/. Each implementation slice has
 | WL-08 | wl_output / xdg-output | Core | wired; advertised mode preparation tested, physical output acceptance open |
 | WL-09 | viewporter | Core | implemented via wlroots and SceneFX; viewport automated wire lifecycle passed |
 | WL-10 | fractional-scale-v1 | Core | implemented via wlroots and SceneFX; fractional-scale automated wire lifecycle passed |
-| WL-11 | single-pixel-buffer-v1 | Core | source-audited |
+| WL-11 | single-pixel-buffer-v1 | Core | implemented via wlroots and SceneFX; single-pixel automated wire lifecycle passed |
 | WL-12 | alpha-modifier-v1 | Core | source-audited |
 | WL-13 | presentation-time | Core | source-audited |
 | WL-14 | fifo-v1 / commit-timing-v1 | Core | implemented; ordered refresh-barrier and presentation-clock timestamp constraints |
@@ -331,8 +331,8 @@ Per-protocol logs live in .wiki/evidence/wayland/. Each implementation slice has
 - [src/main.c](../../src/main.c) — wlr_single_pixel_buffer_manager_v1_create
 - [subprojects/scenefx/types/scene/wlr_scene.c](../../subprojects/scenefx/types/scene/wlr_scene.c) — single pixel rendering
 
-**Evidence:** source-audited.
-- No dedicated execution evidence recorded.
+**Evidence:** implemented via wlroots and SceneFX; single-pixel automated wire lifecycle passed.
+- .wiki/evidence/wayland/WL-11.txt: PASS: meson test -C build wayland_single-pixel; automated headless behavior only, see remaining acceptance
 
 **Remaining acceptance:** One-pixel buffer color/alpha and viewport expansion with image assertions.
 

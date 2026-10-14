@@ -360,7 +360,7 @@
       "name": "single-pixel-buffer-v1",
       "area": "Core",
       "baseline": "full",
-      "implementation_state": "source-audited",
+      "implementation_state": "implemented via wlroots and SceneFX; single-pixel automated wire lifecycle passed",
       "what": "Single-pixel solid buffers",
       "why": "Toolkits create solid backgrounds without allocating large SHM images.",
       "implementation": "wlroots validates immutable pixel buffers and SceneFX renders them.",
@@ -374,7 +374,12 @@
           "symbol": "single pixel rendering"
         }
       ],
-      "evidence": [],
+      "evidence": [
+        {
+          "path": ".wiki/evidence/wayland/WL-11.txt",
+          "level": "PASS: meson test -C build wayland_single-pixel; automated headless behavior only, see remaining acceptance"
+        }
+      ],
       "acceptance": "One-pixel buffer color/alpha and viewport expansion with image assertions.",
       "original_audit": "Scene graph handles it.",
       "specifications": [
