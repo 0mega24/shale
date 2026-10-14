@@ -80,3 +80,18 @@ xdg_shell_protocol_c = custom_target('xdg-shell-server-protocol.c',
 subdir('src')
 subdir('shalec')
 subdir('test')
+
+# Session integration is installed alongside the compositor, not left as examples.
+session_conf = configuration_data()
+session_conf.set('SHALE_SESSION_EXEC', join_paths(get_option('prefix'), get_option('bindir'), 'shale-session'))
+session_conf.set('SHALE_XDG_CONFIG_DIR', join_paths(get_option('prefix'), get_option('sysconfdir'), 'xdg'))
+session_conf.set('SHALE_DATA_DIR', join_paths(get_option('prefix'), get_option('datadir')))
+configure_file(input: 'contrib/shale-session.in', output: 'shale-session', configuration: session_conf,
+  install: true, install_dir: get_option('bindir'), install_mode: 'rwxr-xr-x')
+configure_file(input: 'contrib/wayland-sessions/shale.desktop.in', output: 'shale.desktop',
+  configuration: session_conf, install: true,
+  install_dir: get_option('datadir') / 'wayland-sessions')
+install_data('contrib/xdg-desktop-portal/shale-portals.conf',
+  install_dir: get_option('datadir') / 'xdg-desktop-portal')
+install_data('contrib/xdg-desktop-portal-wlr/config', rename: 'shale',
+  install_dir: get_option('sysconfdir') / 'xdg/xdg-desktop-portal-wlr')

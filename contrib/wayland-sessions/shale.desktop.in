@@ -1,0 +1,7 @@
+[Desktop Entry]
+Name=Shale
+Comment=Keyboard-driven Wayland tiling compositor
+Exec="@SHALE_SESSION_EXEC@"
+TryExec=@SHALE_SESSION_EXEC@
+Type=Application
+DesktopNames=shale

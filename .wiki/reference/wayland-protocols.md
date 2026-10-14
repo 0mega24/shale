@@ -19,7 +19,7 @@ Structured source: vault-owned wayland-protocols.json, mirrored here for standal
 
 ## Implementation progress
 
-36 entries have new implementation/fix evidence in this batch. 0 entries remain unimplemented. This is not a count of fully conformant protocols.
+37 entries have new implementation/fix evidence in this batch. 0 entries remain unimplemented. This is not a count of fully conformant protocols.
 
 Per-protocol logs live in .wiki/evidence/wayland/. Each implementation slice has its own Conventional Commit. The shared lifecycle and client harness have separate infrastructure commits. No production session was replaced or restarted.
 
@@ -84,7 +84,7 @@ Per-protocol logs live in .wiki/evidence/wayland/. Each implementation slice has
 | WL-55 | ext-image-copy-capture (output) | Capture | source-audited |
 | WL-56 | ext-image-copy-capture (toplevel) | Capture | source-audited |
 | WL-57 | wlr-export-dmabuf | Capture | implemented; trusted output DMA-BUF export with backend cancellation and FD lifecycle evidence |
-| WL-58 | xdg-desktop-portal (config) | Capture | source-audited |
+| WL-58 | xdg-desktop-portal (config) | Capture | implemented; installed session/portal integration with isolated package and environment-import evidence |
 
 ## WL-01 — wl_compositor / wl_subcompositor
 
@@ -1387,18 +1387,25 @@ Per-protocol logs live in .wiki/evidence/wayland/. Each implementation slice has
 
 **Why:** File pickers, screen sharing and other desktop services depend on session identity and activation environment.
 
-**Implementation and policy:** Example portal configs exist but are not installed; install backend selection/session files and activation env through packaging.
+**Implementation and policy:** Install a Wayland session desktop entry, relocatable shale-session launcher, backend-selection portals.conf and per-desktop wlr capture configuration. The launcher sets Shale/Wayland identity, adds install-prefix XDG search paths, clears stale displays and creates a D-Bus session when absent. After creating its display socket, Shale imports display/session variables before autostart; Xwayland display creation also imports updates. Import is explicitly gated to the packaged session launcher, with a D-Bus-only fallback for non-systemd systems, so nested sessions do not overwrite their enclosing desktop environment. Runtime portal/PipeWire services remain distribution dependencies.
 
 **Code surface:**
 
-- [contrib/xdg-desktop-portal-wlr/config](../../contrib/xdg-desktop-portal-wlr/config) — configuration
-- [meson.build](../../meson.build) — planned session install targets
+- [contrib/shale-session.in](../../contrib/shale-session.in) — packaged Wayland session launcher
+- [contrib/wayland-sessions/shale.desktop.in](../../contrib/wayland-sessions/shale.desktop.in) — display-manager session entry
+- [src/session_environment.c](../../src/session_environment.c) — shale_session_import_environment
+- [meson.build](../../meson.build) — session and portal install rules
+- [.wiki/reference/session-integration.md](../../.wiki/reference/session-integration.md) — runtime services, behavior and acceptance instructions
 
-**Evidence:** source-audited.
-- No dedicated execution evidence recorded.
+**Evidence:** implemented; installed session/portal integration with isolated package and environment-import evidence.
+- .wiki/evidence/wayland/WL-58.txt: PASS: meson test -C build session_packaging; automated headless behavior only, see remaining acceptance
 
-**Remaining acceptance:** Package-only fresh session: file picker parent, PipeWire/OBS/video-call sharing and no inherited development environment.
+**Remaining acceptance:** Staged-package test verifies installed artifacts, launcher argument/environment handling, nested-session import gating, D-Bus/systemd import arguments and non-systemd fallback through a local stub. Remaining external-service acceptance: fresh packaged login, real portal parenting, PipeWire/OBS/browser screen sharing and chooser UI. No real session bus was changed by the automated test.
 
 **Original audit observation:** Portal configs are shipped in contrib/ but not installed. Real OBS, PipeWire and DMA-BUF use is unproven.
 
 **Specification:** https://github.com/flatpak/xdg-desktop-portal
+
+**Specification:** https://flatpak.github.io/xdg-desktop-portal/docs/system-integration.html
+
+**Specification:** https://github.com/emersion/xdg-desktop-portal-wlr

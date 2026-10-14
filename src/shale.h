@@ -1700,4 +1700,6 @@ void shale_input_update_capabilities(struct shale_server *server);
 void shale_input_note_user_action(struct shale_server *server);
 bool shale_toplevel_activate_visible(struct shale_toplevel *toplevel);
 
+bool shale_session_import_environment(void);
+
 #endif /* SHALE_H */

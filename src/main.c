@@ -514,6 +514,7 @@ int main(int argc, char *argv[]) {
 	}
 
 	shale_xwayland_update(&server);
+	shale_session_import_environment();
 	if (startup_cmd) {
 		shale_spawn_command(&server, startup_cmd);
 	}

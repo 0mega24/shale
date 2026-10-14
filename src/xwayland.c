@@ -337,6 +337,7 @@ static bool start_xwayland(struct shale_server *server) {
 		      &server->new_xwayland_surface);
 	if (server->xwayland->display_name != NULL) {
 		setenv("DISPLAY", server->xwayland->display_name, true);
+		shale_session_import_environment();
 		shale_log_info("xwayland: DISPLAY=%s",
 			       server->xwayland->display_name);
 	}

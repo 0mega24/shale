@@ -1862,25 +1862,44 @@
       "name": "xdg-desktop-portal (config)",
       "area": "Capture",
       "baseline": "partial",
-      "implementation_state": "source-audited",
+      "implementation_state": "implemented; installed session/portal integration with isolated package and environment-import evidence",
       "what": "Desktop portal session integration",
       "why": "File pickers, screen sharing and other desktop services depend on session identity and activation environment.",
-      "implementation": "Example portal configs exist but are not installed; install backend selection/session files and activation env through packaging.",
+      "implementation": "Install a Wayland session desktop entry, relocatable shale-session launcher, backend-selection portals.conf and per-desktop wlr capture configuration. The launcher sets Shale/Wayland identity, adds install-prefix XDG search paths, clears stale displays and creates a D-Bus session when absent. After creating its display socket, Shale imports display/session variables before autostart; Xwayland display creation also imports updates. Import is explicitly gated to the packaged session launcher, with a D-Bus-only fallback for non-systemd systems, so nested sessions do not overwrite their enclosing desktop environment. Runtime portal/PipeWire services remain distribution dependencies.",
       "code_surface": [
         {
-          "path": "contrib/xdg-desktop-portal-wlr/config",
-          "symbol": "configuration"
+          "path": "contrib/shale-session.in",
+          "symbol": "packaged Wayland session launcher"
+        },
+        {
+          "path": "contrib/wayland-sessions/shale.desktop.in",
+          "symbol": "display-manager session entry"
+        },
+        {
+          "path": "src/session_environment.c",
+          "symbol": "shale_session_import_environment"
         },
         {
           "path": "meson.build",
-          "symbol": "planned session install targets"
+          "symbol": "session and portal install rules"
+        },
+        {
+          "path": ".wiki/reference/session-integration.md",
+          "symbol": "runtime services, behavior and acceptance instructions"
         }
       ],
-      "evidence": [],
-      "acceptance": "Package-only fresh session: file picker parent, PipeWire/OBS/video-call sharing and no inherited development environment.",
+      "evidence": [
+        {
+          "path": ".wiki/evidence/wayland/WL-58.txt",
+          "level": "PASS: meson test -C build session_packaging; automated headless behavior only, see remaining acceptance"
+        }
+      ],
+      "acceptance": "Staged-package test verifies installed artifacts, launcher argument/environment handling, nested-session import gating, D-Bus/systemd import arguments and non-systemd fallback through a local stub. Remaining external-service acceptance: fresh packaged login, real portal parenting, PipeWire/OBS/browser screen sharing and chooser UI. No real session bus was changed by the automated test.",
       "original_audit": "Portal configs are shipped in contrib/ but not installed. Real OBS, PipeWire and DMA-BUF use is unproven.",
       "specifications": [
-        "https://github.com/flatpak/xdg-desktop-portal"
+        "https://github.com/flatpak/xdg-desktop-portal",
+        "https://flatpak.github.io/xdg-desktop-portal/docs/system-integration.html",
+        "https://github.com/emersion/xdg-desktop-portal-wlr"
       ]
     }
   ]
