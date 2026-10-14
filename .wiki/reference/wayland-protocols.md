@@ -19,7 +19,7 @@ Structured source: vault-owned wayland-protocols.json, mirrored here for standal
 
 ## Implementation progress
 
-21 entries have new implementation/fix evidence in this batch. 12 entries remain unimplemented. This is not a count of fully conformant protocols.
+22 entries have new implementation/fix evidence in this batch. 11 entries remain unimplemented. This is not a count of fully conformant protocols.
 
 Per-protocol logs live in .wiki/evidence/wayland/. Each implementation slice has its own Conventional Commit. The shared lifecycle and client harness have separate infrastructure commits. No production session was replaced or restarted.
 
@@ -31,7 +31,7 @@ Per-protocol logs live in .wiki/evidence/wayland/. Each implementation slice has
 | WL-02 | wl_shm | Core | source-audited |
 | WL-03 | linux-dmabuf-v1 | Core | wired; duplicate global fixed and registry tested, GPU acceptance open |
 | WL-04 | linux-drm-syncobj-v1 | Core | missing |
-| WL-05 | wl_drm | Core | missing |
+| WL-05 | wl_drm | Core | implemented; renderer-gated legacy DRM PRIME compatibility; flink explicitly rejected |
 | WL-06 | wl_data_device_manager | Core | source-audited |
 | WL-07 | wl_seat | Core | source-audited |
 | WL-08 | wl_output / xdg-output | Core | wired; advertised mode preparation tested, physical output acceptance open |
@@ -180,16 +180,17 @@ Per-protocol logs live in .wiki/evidence/wayland/. Each implementation slice has
 
 **Why:** Older EGL clients may require the deprecated negotiation path.
 
-**Implementation and policy:** Not implemented. wlroots supplies a modern-client stub, not full legacy flink support; decide compatibility requirements explicitly.
+**Implementation and policy:** Renderer-gated wlroots wl_drm v2 advertises the DRM render node, supported implicit-modifier formats and PRIME capability. Authentication succeeds for render nodes; PRIME buffers enter the regular wlr_buffer renderer path and release lifecycle. Deprecated global-name/flink requests explicitly fail, following the wlroots PRIME-only compatibility policy; linux-dmabuf remains the preferred modern interface.
 
 **Code surface:**
 
-- [src/protocols.c](../../src/protocols.c) — planned wlr_drm_create
+- [src/main.c](../../src/main.c) — wlr_drm_create after renderer initialization
+- [subprojects/wlroots/types/wlr_drm.c](../../subprojects/wlroots/types/wlr_drm.c) — drm_handle_create_prime_buffer, buffer_handle_release
 
-**Evidence:** missing.
-- No dedicated execution evidence recorded.
+**Evidence:** implemented; renderer-gated legacy DRM PRIME compatibility; flink explicitly rejected.
+- .wiki/evidence/wayland/WL-05.txt: PASS: meson test -C build wayland_legacy-drm; automated headless behavior only, see remaining acceptance
 
-**Remaining acceptance:** Legacy client auth/capabilities/PRIME import on DRM; document intentionally unsupported flink requests.
+**Remaining acceptance:** Automated headless/GLES2 wire check verifies render node, PRIME-only capabilities, formats and authentication. Remaining: a Mesa legacy client importing an actual PRIME buffer and buffer release under rendering; flink is intentionally unsupported legacy behavior.
 
 **Original audit observation:** Legacy EGL path; only very old clients care.
 

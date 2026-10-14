@@ -13,6 +13,7 @@
 #include <wayland-client.h>
 
 #include "xdg-shell-client-protocol.h"
+#include "drm-client-protocol.h"
 #include "ext-data-control-v1-client-protocol.h"
 #include "primary-selection-unstable-v1-client-protocol.h"
 #include "idle-inhibit-unstable-v1-client-protocol.h"
@@ -28,6 +29,34 @@
 #include "wlr-virtual-pointer-unstable-v1-client-protocol.h"
 #include "wlr-output-management-unstable-v1-client-protocol.h"
 
+static struct wl_drm *legacy_drm;
+static bool drm_device_seen, drm_prime, drm_authenticated;
+static unsigned drm_formats;
+static void drm_device(void *d, struct wl_drm *m, const char *name) {
+	(void)d;
+	(void)m;
+	drm_device_seen = name[0] == '/';
+}
+static void drm_format(void *d, struct wl_drm *m, uint32_t format) {
+	(void)d;
+	(void)m;
+	(void)format;
+	drm_formats++;
+}
+static void drm_auth(void *d, struct wl_drm *m) {
+	(void)d;
+	(void)m;
+	drm_authenticated = true;
+}
+static void drm_caps(void *d, struct wl_drm *m, uint32_t caps) {
+	(void)d;
+	(void)m;
+	drm_prime = caps == WL_DRM_CAPABILITY_PRIME;
+}
+static const struct wl_drm_listener drm_listener = {.device = drm_device,
+						    .format = drm_format,
+						    .authenticated = drm_auth,
+						    .capabilities = drm_caps};
 static struct wl_compositor *compositor;
 static struct xdg_wm_base *wm_base;
 static struct wl_shm *shm;
@@ -429,6 +458,12 @@ static void registry_global(void *data, struct wl_registry *registry,
 	if (strcmp(interface, n##_interface.name) == 0) {                      \
 		obj = wl_registry_bind(registry, name, &n##_interface, ver);   \
 		return;                                                        \
+	}
+	if (!strcmp(interface, "wl_drm")) {
+		legacy_drm =
+		    wl_registry_bind(registry, name, &wl_drm_interface, 2);
+		wl_drm_add_listener(legacy_drm, &drm_listener, NULL);
+		return;
 	}
 	if (strcmp(interface, "wl_seat") == 0) {
 		seat = wl_registry_bind(registry, name, &wl_seat_interface, 1);
@@ -1045,6 +1080,15 @@ int main(void) {
 			}
 			wp_content_type_v1_destroy(content);
 			wl_surface_commit(surface);
+		} else if (!strcmp(command, "legacy-drm\n")) {
+			REQUIRE(legacy_drm && drm_device_seen && drm_prime &&
+				drm_formats);
+			wl_drm_authenticate(legacy_drm, 0);
+			REQUIRE(wl_display_roundtrip(display) >= 0);
+			REQUIRE(drm_authenticated);
+			printf("legacy DRM: PRIME capability, render node, %u "
+			       "formats and authentication PASS\n",
+			       drm_formats);
 		} else if (!strcmp(command, "dmabuf\n")) {
 			REQUIRE(dmabuf_count <= 1);
 			printf("dmabuf-globals=%d\n", dmabuf_count);

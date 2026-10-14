@@ -128,18 +128,27 @@
       "name": "wl_drm",
       "area": "Core",
       "baseline": "missing",
-      "implementation_state": "missing",
+      "implementation_state": "implemented; renderer-gated legacy DRM PRIME compatibility; flink explicitly rejected",
       "what": "Legacy wl_drm transport",
       "why": "Older EGL clients may require the deprecated negotiation path.",
-      "implementation": "Not implemented. wlroots supplies a modern-client stub, not full legacy flink support; decide compatibility requirements explicitly.",
+      "implementation": "Renderer-gated wlroots wl_drm v2 advertises the DRM render node, supported implicit-modifier formats and PRIME capability. Authentication succeeds for render nodes; PRIME buffers enter the regular wlr_buffer renderer path and release lifecycle. Deprecated global-name/flink requests explicitly fail, following the wlroots PRIME-only compatibility policy; linux-dmabuf remains the preferred modern interface.",
       "code_surface": [
         {
-          "path": "src/protocols.c",
-          "symbol": "planned wlr_drm_create"
+          "path": "src/main.c",
+          "symbol": "wlr_drm_create after renderer initialization"
+        },
+        {
+          "path": "subprojects/wlroots/types/wlr_drm.c",
+          "symbol": "drm_handle_create_prime_buffer, buffer_handle_release"
         }
       ],
-      "evidence": [],
-      "acceptance": "Legacy client auth/capabilities/PRIME import on DRM; document intentionally unsupported flink requests.",
+      "evidence": [
+        {
+          "path": ".wiki/evidence/wayland/WL-05.txt",
+          "level": "PASS: meson test -C build wayland_legacy-drm; automated headless behavior only, see remaining acceptance"
+        }
+      ],
+      "acceptance": "Automated headless/GLES2 wire check verifies render node, PRIME-only capabilities, formats and authentication. Remaining: a Mesa legacy client importing an actual PRIME buffer and buffer release under rendering; flink is intentionally unsupported legacy behavior.",
       "original_audit": "Legacy EGL path; only very old clients care.",
       "specifications": [
         "subprojects/wlroots/protocol/drm.xml \u2014 https://gitlab.freedesktop.org/wlroots/wlr-protocols"

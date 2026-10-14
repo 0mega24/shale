@@ -31,6 +31,7 @@
 #include <wlr/types/wlr_presentation_time.h>
 #include <wlr/types/wlr_screencopy_v1.h>
 #include <wlr/types/wlr_security_context_v1.h>
+#include <wlr/types/wlr_drm.h>
 #include <wlr/types/wlr_session_lock_v1.h>
 #include <scenefx/types/wlr_scene.h>
 #include <wlr/types/wlr_single_pixel_buffer_v1.h>
@@ -318,6 +319,15 @@ int main(int argc, char *argv[]) {
 	 * would additionally create a renderer-backed v4 global. */
 	if (!wlr_renderer_init_wl_shm(server.renderer, server.wl_display)) {
 		shale_log_error("failed to initialize shared-memory buffers");
+		return 1;
+	}
+
+	/* Legacy Mesa clients use PRIME render-node buffers. Modern clients
+	 * continue to use the single linux-dmabuf global. */
+	if (wlr_renderer_get_drm_fd(server.renderer) >= 0 &&
+	    !wlr_drm_create(server.wl_display, server.renderer)) {
+		shale_log_error(
+		    "failed to initialize legacy DRM PRIME buffers");
 		return 1;
 	}
 
