@@ -78,6 +78,7 @@ xcb = dependency('xcb', required: false)
 if wayland_client.found()
   desktop_protocol_generated = []
   desktop_protocol_xmls = [
+    ['wlr-gamma-control-unstable-v1', 'protocol/wlr-gamma-control-unstable-v1.xml'],
     ['wlr-data-control-unstable-v1', 'protocol/wlr-data-control-unstable-v1.xml'],
     ['viewporter', wl_protocol_dir / 'stable/viewporter/viewporter.xml'],
     ['fractional-scale-v1', wl_protocol_dir / 'staging/fractional-scale/fractional-scale-v1.xml'],
@@ -202,7 +203,7 @@ if wayland_client.found()
     dependencies: [wayland_client, xkbcommon],
     link_args: ['-lm'],
   )
-  desktop_protocol_cases = ['shell-map', 'xdg-shell', 'clipboard', 'primary', 'idle', 'power', 'foreign', 'bell', 'registry', 'content-type', 'dmabuf', 'output-scale', 'virtual-pointer', 'virtual-keyboard', 'shortcuts', 'dialog', 'icon', 'legacy-drm', 'export-dmabuf', 'color-management', 'text-input', 'input-method', 'tearing', 'workspace', 'pacing', 'drag-drop', 'drag-invalid', 'toplevel-drag', 'transient-seat', 'activation', 'window-state', 'popup', 'fullscreen-output', 'initial-fullscreen', 'layer-focus', 'foreign-controls', 'cursor-shape', 'subsurface', 'kde-decoration', 'viewport', 'fractional-scale', 'single-pixel', 'alpha', 'presentation', 'decoration', 'wlr-clipboard']
+  desktop_protocol_cases = ['shell-map', 'xdg-shell', 'clipboard', 'primary', 'idle', 'power', 'foreign', 'bell', 'registry', 'content-type', 'dmabuf', 'output-scale', 'virtual-pointer', 'virtual-keyboard', 'shortcuts', 'dialog', 'icon', 'legacy-drm', 'export-dmabuf', 'color-management', 'text-input', 'input-method', 'tearing', 'workspace', 'pacing', 'drag-drop', 'drag-invalid', 'toplevel-drag', 'transient-seat', 'activation', 'window-state', 'popup', 'fullscreen-output', 'initial-fullscreen', 'layer-focus', 'foreign-controls', 'cursor-shape', 'subsurface', 'kde-decoration', 'viewport', 'fractional-scale', 'single-pixel', 'alpha', 'presentation', 'decoration', 'wlr-clipboard', 'gamma']
   foreach protocol_case : desktop_protocol_cases
     test('wayland_' + protocol_case, find_program('desktop_protocol_contract.py'),
       args: [protocol_case],

@@ -1,0 +1,18 @@
+Protocol WL-49 automated headless evidence; physical outputs were not exercised.
+
+Log of Meson test suite run on 2026-10-14T17:09:44.966708
+
+
+==================================== 1/1 =====================================
+test:         contract - shale:wayland_gamma
+start time:   21:09:44
+duration:     0.15s
+result:       exit status 0
+command:      HEADLESS_CLIENT_BIN=/home/slidy/rand/shale-research/shale/build/test/headless_client ASAN_OPTIONS=halt_on_error=1:abort_on_error=1:print_summary=1 SHALE_BIN=/home/slidy/rand/shale-research/shale/build/src/shale MSAN_OPTIONS=halt_on_error=1:abort_on_error=1:print_summary=1:print_stacktrace=1 DESKTOP_PROTOCOL_CLIENT_BIN=/home/slidy/rand/shale-research/shale/build/test/desktop_protocol_client LD_LIBRARY_PATH=/home/slidy/rand/shale-research/shale/build/subprojects/scenefx:/home/slidy/rand/shale-research/shale/build/subprojects/libdisplay-info:/home/slidy/rand/shale-research/shale/build/subprojects/wayland/src:/home/slidy/rand/shale-research/shale/build/subprojects/seatd:/home/slidy/rand/shale-research/shale/build/subprojects/libliftoff:/home/slidy/rand/shale-research/shale/build/subprojects/wlroots MESON_TEST_ITERATION=1 SHALEC_BIN=/home/slidy/rand/shale-research/shale/build/shalec/shalec MALLOC_PERTURB_=251 UBSAN_OPTIONS=halt_on_error=1:abort_on_error=1:print_summary=1:print_stacktrace=1 /home/slidy/rand/shale-research/shale/test/desktop_protocol_contract.py gamma
+----------------------------------- stdout -----------------------------------
+desktop protocol case gamma: PASS (including clean compositor exit)
+==============================================================================
+
+
+Ok:                1   
+Fail:              0   

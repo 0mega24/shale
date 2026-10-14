@@ -13,6 +13,23 @@
 #include <wayland-client.h>
 
 #include "xdg-shell-client-protocol.h"
+#include "wlr-gamma-control-unstable-v1-client-protocol.h"
+static struct zwlr_gamma_control_manager_v1 *gamma_manager;
+static uint32_t gamma_size;
+static bool gamma_failed;
+static void gamma_size_event(void *d, struct zwlr_gamma_control_v1 *c,
+			     uint32_t size) {
+	(void)d;
+	(void)c;
+	gamma_size = size;
+}
+static void gamma_failed_event(void *d, struct zwlr_gamma_control_v1 *c) {
+	(void)d;
+	(void)c;
+	gamma_failed = true;
+}
+static const struct zwlr_gamma_control_v1_listener gamma_listener = {
+    .gamma_size = gamma_size_event, .failed = gamma_failed_event};
 #include "wlr-data-control-unstable-v1-client-protocol.h"
 static struct zwlr_data_control_manager_v1 *wlr_control;
 static struct zwlr_data_control_offer_v1 *wlr_offer;
@@ -1344,6 +1361,7 @@ static void registry_global(void *data, struct wl_registry *registry,
 		    kde_manager, &kde_manager_listener, NULL);
 		return;
 	}
+	BIND(zwlr_gamma_control_manager_v1, gamma_manager, 1)
 	BIND(wp_cursor_shape_manager_v1, shape_manager, 1)
 	BIND(zwp_input_method_manager_v2, ime_manager, 1)
 	BIND(wp_tearing_control_manager_v1, tearing_manager, 1)
@@ -1841,7 +1859,19 @@ int main(void) {
 			continue;
 		if (!fgets(command, sizeof(command), stdin))
 			break;
-		if (!strcmp(command, "wlr-clipboard\n")) {
+		if (!strcmp(command, "gamma\n")) {
+			REQUIRE(gamma_manager);
+			struct zwlr_gamma_control_v1 *gamma =
+			    zwlr_gamma_control_manager_v1_get_gamma_control(
+				gamma_manager, output);
+			zwlr_gamma_control_v1_add_listener(
+			    gamma, &gamma_listener, NULL);
+			REQUIRE(wl_display_roundtrip(display) >= 0);
+			/* A backend without a gamma LUT must report failure,
+			 * not an inert object. */
+			REQUIRE(gamma_failed && gamma_size == 0);
+			zwlr_gamma_control_v1_destroy(gamma);
+		} else if (!strcmp(command, "wlr-clipboard\n")) {
 			REQUIRE(wlr_control);
 			struct zwlr_data_control_device_v1 *wlr_device =
 			    zwlr_data_control_manager_v1_get_data_device(

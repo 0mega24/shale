@@ -1635,7 +1635,7 @@
       "name": "wlr-gamma-control",
       "area": "Output",
       "baseline": "full",
-      "implementation_state": "source-audited",
+      "implementation_state": "implemented via wlroots and SceneFX; unsupported headless gamma LUT reports protocol failure, physical LUT acceptance pending",
       "what": "Gamma ramps",
       "why": "Night-light applications adjust display gamma.",
       "implementation": "wlroots gamma manager and scene/output rendering path exist; restrict access for sandboxed clients.",
@@ -1649,7 +1649,12 @@
           "symbol": "output_frame"
         }
       ],
-      "evidence": [],
+      "evidence": [
+        {
+          "path": ".wiki/evidence/wayland/WL-49.txt",
+          "level": "PASS: meson test -C build wayland_gamma; automated headless behavior only, see remaining acceptance"
+        }
+      ],
       "acceptance": "Ramp size/set/failure/restoration and real DRM gamma, screenshot behavior and permissions.",
       "original_audit": "wlsunset, gammastep.",
       "specifications": [

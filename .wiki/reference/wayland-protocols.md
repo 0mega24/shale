@@ -19,7 +19,7 @@ Structured source: vault-owned wayland-protocols.json, mirrored here for standal
 
 ## Implementation progress
 
-52 entries have new implementation/fix evidence in this batch. 0 entries remain unimplemented. This is not a count of fully conformant protocols.
+53 entries have new implementation/fix evidence in this batch. 0 entries remain unimplemented. This is not a count of fully conformant protocols.
 
 Per-protocol logs live in .wiki/evidence/wayland/. Each implementation slice has its own Conventional Commit. The shared lifecycle and client harness have separate infrastructure commits. No production session was replaced or restarted.
 
@@ -75,7 +75,7 @@ Per-protocol logs live in .wiki/evidence/wayland/. Each implementation slice has
 | WL-46 | security-context-v1 | Desktop | implemented policy; all privileged desktop globals filtered from security-context clients, direct bind denial tested |
 | WL-47 | wlr-output-management | Output | implemented; startup heads and integer scale transactions tested |
 | WL-48 | wlr-output-power-mgmt | Output | implemented; power feedback and monitor ownership tested |
-| WL-49 | wlr-gamma-control | Output | source-audited |
+| WL-49 | wlr-gamma-control | Output | implemented via wlroots and SceneFX; unsupported headless gamma LUT reports protocol failure, physical LUT acceptance pending |
 | WL-50 | color-management-v1 | Output | implemented; explicit SDR color description support; HDR and ICC capabilities not advertised |
 | WL-51 | tearing-control-v1 | Output | implemented; opt-in fullscreen asynchronous DRM commits with synchronized fallback; physical evidence pending |
 | WL-52 | content-type-v1 | Output | implemented; advisory content hint lifecycle tested |
@@ -1193,8 +1193,8 @@ Per-protocol logs live in .wiki/evidence/wayland/. Each implementation slice has
 - [src/main.c](../../src/main.c) — wlr_gamma_control_manager_v1_create
 - [src/output.c](../../src/output.c) — output_frame
 
-**Evidence:** source-audited.
-- No dedicated execution evidence recorded.
+**Evidence:** implemented via wlroots and SceneFX; unsupported headless gamma LUT reports protocol failure, physical LUT acceptance pending.
+- .wiki/evidence/wayland/WL-49.txt: PASS: meson test -C build wayland_gamma; automated headless behavior only, see remaining acceptance
 
 **Remaining acceptance:** Ramp size/set/failure/restoration and real DRM gamma, screenshot behavior and permissions.
 
