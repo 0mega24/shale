@@ -19,7 +19,7 @@ Structured source: vault-owned wayland-protocols.json, mirrored here for standal
 
 ## Implementation progress
 
-55 entries have new implementation/fix evidence in this batch. 0 entries remain unimplemented. This is not a count of fully conformant protocols.
+56 entries have new implementation/fix evidence in this batch. 0 entries remain unimplemented. This is not a count of fully conformant protocols.
 
 Per-protocol logs live in .wiki/evidence/wayland/. Each implementation slice has its own Conventional Commit. The shared lifecycle and client harness have separate infrastructure commits. No production session was replaced or restarted.
 
@@ -68,7 +68,7 @@ Per-protocol logs live in .wiki/evidence/wayland/. Each implementation slice has
 | WL-39 | ext-idle-notify-v1 | Input | implemented; notification timeout and inhibition transitions wire-tested |
 | WL-40 | ext-transient-seat-v1 | Input | implemented; independent trusted transient seats with virtual input, focus, capabilities and lifecycle evidence |
 | WL-41 | wlr-foreign-toplevel-mgmt | Desktop | implemented; taskbar window controls and visible output membership with headless wire evidence |
-| WL-42 | ext-foreign-toplevel-list | Desktop | source-audited |
+| WL-42 | ext-foreign-toplevel-list | Desktop | implemented; foreign list identification and capture source lookup wire-tested |
 | WL-43 | ext-workspace-v1 | Desktop | implemented; transactional workspace publication and desktop create/activate/assign/remove requests |
 | WL-44 | wlr-data-control | Desktop | implemented via wlroots; legacy data-control clipboard transfer and source destruction wire-tested |
 | WL-45 | ext-data-control-v1 | Desktop | implemented; clipboard payload tested, lifecycle acceptance open |
@@ -1036,8 +1036,9 @@ Per-protocol logs live in .wiki/evidence/wayland/. Each implementation slice has
 
 - [src/surface.c](../../src/surface.c) — shale_foreign_toplevel_update
 
-**Evidence:** source-audited.
+**Evidence:** implemented; foreign list identification and capture source lookup wire-tested.
 - test/ext_image_copy_client.c: test source; execution evidence, when available, is recorded separately
+- .wiki/evidence/wayland/WL-42.txt: PASS: meson test -C build ext_image_copy_smoke; automated headless behavior only, see remaining acceptance
 
 **Remaining acceptance:** Title/app_id changes, stable identity and closed/destroyed lifecycle independently of capture.
 

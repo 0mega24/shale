@@ -1410,7 +1410,7 @@
       "name": "ext-foreign-toplevel-list",
       "area": "Desktop",
       "baseline": "full",
-      "implementation_state": "source-audited",
+      "implementation_state": "implemented; foreign list identification and capture source lookup wire-tested",
       "what": "Read-only foreign toplevel list",
       "why": "Portals enumerate stable handles, titles and app IDs.",
       "implementation": "wlroots handles are maintained per managed toplevel and consumed by isolated window capture.",
@@ -1424,6 +1424,10 @@
         {
           "path": "test/ext_image_copy_client.c",
           "level": "test source; execution evidence, when available, is recorded separately"
+        },
+        {
+          "path": ".wiki/evidence/wayland/WL-42.txt",
+          "level": "PASS: meson test -C build ext_image_copy_smoke; automated headless behavior only, see remaining acceptance"
         }
       ],
       "acceptance": "Title/app_id changes, stable identity and closed/destroyed lifecycle independently of capture.",
