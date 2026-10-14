@@ -14,6 +14,7 @@
 
 #include "xdg-shell-client-protocol.h"
 #include "drm-client-protocol.h"
+#include "ext-transient-seat-v1-client-protocol.h"
 #include "xdg-toplevel-drag-v1-client-protocol.h"
 #include "fifo-v1-client-protocol.h"
 #include "commit-timing-v1-client-protocol.h"
@@ -594,6 +595,26 @@ static const struct wl_data_source_listener drag_source_listener = {
     .dnd_drop_performed = drag_source_drop,
     .dnd_finished = drag_source_finished,
     .action = drag_source_action};
+struct seat_probe {
+	unsigned enters, buttons, keys, maps;
+	uint32_t caps;
+};
+static struct ext_transient_seat_manager_v1 *transient_manager;
+static uint32_t transient_id, main_caps;
+static bool transient_denied, transient_removed;
+static void transient_ready(void *d, struct ext_transient_seat_v1 *t,
+			    uint32_t id) {
+	(void)d;
+	(void)t;
+	transient_id = id;
+}
+static void transient_deny(void *d, struct ext_transient_seat_v1 *t) {
+	(void)d;
+	(void)t;
+	transient_denied = true;
+}
+static const struct ext_transient_seat_v1_listener transient_listener = {
+    .ready = transient_ready, .denied = transient_deny};
 static struct wl_drm *legacy_drm;
 static bool drm_device_seen, drm_prime, drm_authenticated;
 static unsigned drm_formats;
@@ -689,7 +710,10 @@ static void keyboard_keymap(void *d, struct wl_keyboard *k, uint32_t f, int fd,
 	(void)k;
 	(void)f;
 	(void)size;
-	keyboard_maps++;
+	if (d)
+		((struct seat_probe *)d)->maps++;
+	else
+		keyboard_maps++;
 	close(fd);
 }
 static void keyboard_enter(void *d, struct wl_keyboard *k, uint32_t serial,
@@ -714,8 +738,12 @@ static void keyboard_key(void *d, struct wl_keyboard *k, uint32_t serial,
 	(void)serial;
 	(void)time;
 	if (key == 30 && (state == WL_KEYBOARD_KEY_STATE_PRESSED ||
-			  state == WL_KEYBOARD_KEY_STATE_RELEASED))
-		keyboard_keys++;
+			  state == WL_KEYBOARD_KEY_STATE_RELEASED)) {
+		if (d)
+			((struct seat_probe *)d)->keys++;
+		else
+			keyboard_keys++;
+	}
 }
 static void keyboard_mods(void *d, struct wl_keyboard *k, uint32_t serial,
 			  uint32_t dep, uint32_t lat, uint32_t lock,
@@ -747,7 +775,10 @@ static void pointer_enter(void *d, struct wl_pointer *p, uint32_t serial,
 	(void)surface;
 	(void)x;
 	(void)y;
-	pointer_enters++;
+	if (d)
+		((struct seat_probe *)d)->enters++;
+	else
+		pointer_enters++;
 }
 static void pointer_leave(void *d, struct wl_pointer *p, uint32_t serial,
 			  struct wl_surface *s) {
@@ -771,8 +802,12 @@ static void pointer_button(void *d, struct wl_pointer *p, uint32_t serial,
 	(void)serial;
 	(void)time;
 	if (button == 272 && (state == WL_POINTER_BUTTON_STATE_PRESSED ||
-			      state == WL_POINTER_BUTTON_STATE_RELEASED))
-		pointer_buttons++;
+			      state == WL_POINTER_BUTTON_STATE_RELEASED)) {
+		if (d)
+			((struct seat_probe *)d)->buttons++;
+		else
+			pointer_buttons++;
+	}
 	if (state == WL_POINTER_BUTTON_STATE_PRESSED)
 		pointer_press_serial = serial;
 }
@@ -812,6 +847,8 @@ static void registry_global_remove(void *data, struct wl_registry *registry,
 	(void)data;
 	(void)registry;
 	(void)name;
+	if (name == transient_id)
+		transient_removed = true;
 }
 
 static void xdg_surface_handle_configure(void *data,
@@ -894,7 +931,10 @@ static const struct wl_output_listener output_listener = {
 static void capabilities(void *d, struct wl_seat *s, uint32_t caps) {
 	(void)d;
 	(void)s;
-	(void)caps;
+	if (d)
+		((struct seat_probe *)d)->caps = caps;
+	else
+		main_caps = caps;
 }
 static const struct wl_seat_listener seat_listener = {.capabilities =
 							  capabilities};
@@ -1039,6 +1079,7 @@ static void registry_global(void *data, struct wl_registry *registry,
 	BIND(wp_commit_timing_manager_v1, timing_manager, 1)
 	BIND(wl_data_device_manager, data_manager, 3)
 	BIND(xdg_toplevel_drag_manager_v1, toplevel_drag_manager, 1)
+	BIND(ext_transient_seat_manager_v1, transient_manager, 1)
 	BIND(zwp_text_input_manager_v3, text_manager, 1)
 	BIND(zwlr_export_dmabuf_manager_v1, export_dmabuf, 1)
 	if (!strcmp(interface, "wp_color_manager_v1")) {
@@ -1054,7 +1095,7 @@ static void registry_global(void *data, struct wl_registry *registry,
 		wl_drm_add_listener(legacy_drm, &drm_listener, NULL);
 		return;
 	}
-	if (strcmp(interface, "wl_seat") == 0) {
+	if (strcmp(interface, "wl_seat") == 0 && seat == NULL) {
 		seat = wl_registry_bind(registry, name, &wl_seat_interface, 1);
 		wl_seat_add_listener(seat, &seat_listener, NULL);
 		return;
@@ -2022,6 +2063,112 @@ int main(void) {
 			    "pacing: FIFO callbacks separated by %u ms; future "
 			    "timestamp honored after object destruction\n",
 			    second.time - first.time);
+		} else if (!strcmp(command, "transient-seat\n")) {
+			REQUIRE(transient_manager && virtual_pointer_manager &&
+				virtual_keyboard_manager);
+			uint32_t original_caps = main_caps;
+			unsigned original_keys = keyboard_keys,
+				 original_enters = pointer_enters;
+			struct ext_transient_seat_v1 *handle =
+			    ext_transient_seat_manager_v1_create(
+				transient_manager);
+			ext_transient_seat_v1_add_listener(
+			    handle, &transient_listener, NULL);
+			REQUIRE(wl_display_roundtrip(display) >= 0 &&
+				transient_id && !transient_denied);
+			struct wl_seat *remote_seat = wl_registry_bind(
+			    registry, transient_id, &wl_seat_interface, 1);
+			struct seat_probe probe = {0};
+			wl_seat_add_listener(remote_seat, &seat_listener,
+					     &probe);
+			REQUIRE(wl_display_roundtrip(display) >= 0 &&
+				probe.caps == 0);
+			struct zwlr_virtual_pointer_v1 *remote_pointer =
+			    zwlr_virtual_pointer_manager_v1_create_virtual_pointer(
+				virtual_pointer_manager, remote_seat);
+			REQUIRE(wl_display_roundtrip(display) >= 0 &&
+				probe.caps == WL_SEAT_CAPABILITY_POINTER);
+			struct wl_pointer *pointer =
+			    wl_seat_get_pointer(remote_seat);
+			wl_pointer_add_listener(pointer, &pointer_listener,
+						&probe);
+			for (uint32_t y = 20; y < 720 && !probe.enters;
+			     y += 64) {
+				for (uint32_t x = 20; x < 2560 && !probe.enters;
+				     x += 64) {
+					zwlr_virtual_pointer_v1_motion_absolute(
+					    remote_pointer, 1, x, y, 2560, 720);
+					zwlr_virtual_pointer_v1_frame(
+					    remote_pointer);
+					REQUIRE(wl_display_roundtrip(display) >=
+						0);
+				}
+			}
+			zwlr_virtual_pointer_v1_button(
+			    remote_pointer, 2, 272,
+			    WL_POINTER_BUTTON_STATE_PRESSED);
+			zwlr_virtual_pointer_v1_button(
+			    remote_pointer, 3, 272,
+			    WL_POINTER_BUTTON_STATE_RELEASED);
+			zwlr_virtual_pointer_v1_frame(remote_pointer);
+			struct zwp_virtual_keyboard_v1 *remote_keyboard =
+			    zwp_virtual_keyboard_manager_v1_create_virtual_keyboard(
+				virtual_keyboard_manager, remote_seat);
+			struct xkb_context *context =
+			    xkb_context_new(XKB_CONTEXT_NO_FLAGS);
+			struct xkb_rule_names names = {.layout = "us"};
+			struct xkb_keymap *keymap = xkb_keymap_new_from_names(
+			    context, &names, XKB_KEYMAP_COMPILE_NO_FLAGS);
+			REQUIRE(keymap);
+			char *text = xkb_keymap_get_as_string(
+			    keymap, XKB_KEYMAP_FORMAT_TEXT_V1);
+			int map_fd =
+			    memfd_create("transient-keymap", MFD_CLOEXEC);
+			REQUIRE(map_fd >= 0 &&
+				write(map_fd, text, strlen(text) + 1) ==
+				    (ssize_t)strlen(text) + 1);
+			zwp_virtual_keyboard_v1_keymap(
+			    remote_keyboard, WL_KEYBOARD_KEYMAP_FORMAT_XKB_V1,
+			    map_fd, strlen(text) + 1);
+			close(map_fd);
+			free(text);
+			xkb_keymap_unref(keymap);
+			xkb_context_unref(context);
+			REQUIRE(wl_display_roundtrip(display) >= 0 &&
+				probe.caps == (WL_SEAT_CAPABILITY_POINTER |
+					       WL_SEAT_CAPABILITY_KEYBOARD));
+			struct wl_keyboard *keyboard =
+			    wl_seat_get_keyboard(remote_seat);
+			wl_keyboard_add_listener(keyboard, &keyboard_listener,
+						 &probe);
+			REQUIRE(wl_display_roundtrip(display) >= 0);
+			zwp_virtual_keyboard_v1_key(
+			    remote_keyboard, 4, 30,
+			    WL_KEYBOARD_KEY_STATE_PRESSED);
+			zwp_virtual_keyboard_v1_key(
+			    remote_keyboard, 5, 30,
+			    WL_KEYBOARD_KEY_STATE_RELEASED);
+			REQUIRE(wl_display_roundtrip(display) >= 0 &&
+				probe.enters && probe.buttons == 2 &&
+				probe.maps && probe.keys == 2);
+			REQUIRE(main_caps == original_caps &&
+				keyboard_keys == original_keys &&
+				pointer_enters == original_enters);
+			zwp_virtual_keyboard_v1_destroy(remote_keyboard);
+			REQUIRE(wl_display_roundtrip(display) >= 0 &&
+				probe.caps == WL_SEAT_CAPABILITY_POINTER);
+			zwlr_virtual_pointer_v1_destroy(remote_pointer);
+			REQUIRE(wl_display_roundtrip(display) >= 0 &&
+				probe.caps == 0);
+			ext_transient_seat_v1_destroy(handle);
+			REQUIRE(wl_display_roundtrip(display) >= 0 &&
+				transient_removed);
+			wl_keyboard_destroy(keyboard);
+			wl_pointer_destroy(pointer);
+			wl_seat_destroy(remote_seat);
+			printf("transient seat: independent pointer/keyboard "
+			       "focus, capabilities and destruction; seat0 "
+			       "untouched\n");
 		} else if (!strcmp(command, "legacy-drm\n")) {
 			REQUIRE(legacy_drm && drm_device_seen && drm_prime &&
 				drm_formats);

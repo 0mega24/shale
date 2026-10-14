@@ -183,16 +183,25 @@ static void ring(struct wl_listener *listener, void *data) {
 	}
 }
 
-void shale_protocols_relative_motion(struct shale_server *server,
-				     uint32_t time_msec, double dx, double dy,
-				     double raw_dx, double raw_dy) {
+void shale_protocols_relative_motion_for_seat(struct shale_server *server,
+					      struct wlr_seat *seat,
+					      uint32_t time_msec, double dx,
+					      double dy, double raw_dx,
+					      double raw_dy) {
 	if (server->protocols == NULL || server->session_locked ||
 	    server->cursor_mode != SHALE_CURSOR_PASSTHROUGH ||
 	    server->overview.phase != SHALE_OVERVIEW_HIDDEN)
 		return;
 	wlr_relative_pointer_manager_v1_send_relative_motion(
-	    server->protocols->relative_manager, server->seat,
+	    server->protocols->relative_manager, seat,
 	    (uint64_t)time_msec * 1000, dx, dy, raw_dx, raw_dy);
+}
+
+void shale_protocols_relative_motion(struct shale_server *server, uint32_t time,
+				     double dx, double dy, double raw_dx,
+				     double raw_dy) {
+	shale_protocols_relative_motion_for_seat(server, server->seat, time, dx,
+						 dy, raw_dx, raw_dy);
 }
 
 static void primary_selection(struct wl_listener *listener, void *data) {
@@ -210,8 +219,12 @@ static void new_virtual_pointer(struct wl_listener *listener, void *data) {
 	    wl_container_of(listener, p, new_virtual_pointer);
 	struct wlr_virtual_pointer_v1_new_pointer_event *event = data;
 	if (event->suggested_seat != NULL &&
-	    event->suggested_seat != p->server->seat)
+	    event->suggested_seat != p->server->seat) {
+		shale_transient_seats_add_device(
+		    p->server, event->suggested_seat,
+		    &event->new_pointer->pointer.base, event->suggested_output);
 		return;
+	}
 	struct wlr_input_device *device = &event->new_pointer->pointer.base;
 	shale_input_add_device(p->server, device);
 	if (event->suggested_output != NULL)
@@ -231,7 +244,8 @@ bool shale_protocols_shortcuts_inhibited(struct shale_server *server) {
 	bool inhibited = false;
 	struct wlr_keyboard_shortcuts_inhibitor_v1 *entry;
 	wl_list_for_each(entry, &p->shortcuts_manager->inhibitors, link) {
-		bool active = allowed && entry->seat == server->seat &&
+		bool active = entry->seat == server->seat && allowed &&
+			      entry->seat == server->seat &&
 			      entry->surface == focused &&
 			      focused != p->shortcuts_suspended_surface;
 		if (active && !entry->active) {
@@ -331,6 +345,9 @@ static void new_virtual_keyboard(struct wl_listener *listener, void *data) {
 	struct wlr_virtual_keyboard_v1 *keyboard = data;
 	if (keyboard->seat == p->server->seat)
 		shale_input_add_device(p->server, &keyboard->keyboard.base);
+	else
+		shale_transient_seats_add_device(
+		    p->server, keyboard->seat, &keyboard->keyboard.base, NULL);
 }
 
 bool shale_protocols_init(struct shale_server *server) {
@@ -418,7 +435,8 @@ bool shale_protocols_init(struct shale_server *server) {
 	    !shale_input_method_init(server) ||
 	    !shale_workspaces_init(server) || !shale_syncobj_init(server) ||
 	    !shale_pacing_init(server) || !shale_dnd_init(server) ||
-	    !shale_toplevel_drag_init(server)) {
+	    !shale_toplevel_drag_init(server) ||
+	    !shale_transient_seats_init(server)) {
 		shale_protocols_finish(server);
 		return false;
 	}
@@ -434,6 +452,7 @@ bool shale_protocols_init(struct shale_server *server) {
 
 void shale_protocols_finish(struct shale_server *server) {
 	server->tearing_manager = NULL;
+	shale_transient_seats_finish(server);
 	shale_toplevel_drag_finish(server);
 	shale_dnd_finish(server);
 	shale_pacing_finish(server);

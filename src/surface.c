@@ -1122,6 +1122,8 @@ void shale_toplevel_set_activated(struct shale_toplevel *toplevel,
 	if (toplevel == NULL) {
 		return;
 	}
+	activated = activated ||
+		    shale_transient_seats_focuses(toplevel->server, toplevel);
 	if (toplevel->xdg_toplevel != NULL) {
 		wlr_xdg_toplevel_set_activated(toplevel->xdg_toplevel,
 					       activated);

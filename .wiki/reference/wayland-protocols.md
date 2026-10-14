@@ -19,7 +19,7 @@ Structured source: vault-owned wayland-protocols.json, mirrored here for standal
 
 ## Implementation progress
 
-33 entries have new implementation/fix evidence in this batch. 1 entries remain unimplemented. This is not a count of fully conformant protocols.
+34 entries have new implementation/fix evidence in this batch. 0 entries remain unimplemented. This is not a count of fully conformant protocols.
 
 Per-protocol logs live in .wiki/evidence/wayland/. Each implementation slice has its own Conventional Commit. The shared lifecycle and client harness have separate infrastructure commits. No production session was replaced or restarted.
 
@@ -66,7 +66,7 @@ Per-protocol logs live in .wiki/evidence/wayland/. Each implementation slice has
 | WL-37 | keyboard-shortcuts-inhibit-v1 | Input | implemented; shortcut forwarding and emergency escape wire-tested |
 | WL-38 | idle-inhibit-v1 | Input | implemented; fullscreen workspace visibility and inhibitor lifetime tested |
 | WL-39 | ext-idle-notify-v1 | Input | source-audited |
-| WL-40 | ext-transient-seat-v1 | Input | missing |
+| WL-40 | ext-transient-seat-v1 | Input | implemented; independent trusted transient seats with virtual input, focus, capabilities and lifecycle evidence |
 | WL-41 | wlr-foreign-toplevel-mgmt | Desktop | source-audited |
 | WL-42 | ext-foreign-toplevel-list | Desktop | source-audited |
 | WL-43 | ext-workspace-v1 | Desktop | implemented; transactional workspace publication and desktop create/activate/assign/remove requests |
@@ -970,17 +970,20 @@ Per-protocol logs live in .wiki/evidence/wayland/. Each implementation slice has
 
 **Why:** Remote sessions may request independent temporary seats.
 
-**Implementation and policy:** Not implemented. Requires multi-seat architecture: current Shale owns one seat/cursor/focus/lock routing. Do not grant a fake seat backed by seat0.
+**Implementation and policy:** Create distinct trusted transient wlr_seat objects with independent cursors, keyboard/pointer focus, capabilities, cursor images, clipboard/primary selection and data-device drag contexts. Route virtual keyboard/pointer devices to the requested seat and output, update capabilities on hot removal, forward relative motion to that seat, and preserve seat0 monitor/window focus. Text-input enter/leave tracks each seat; shell bindings and IME service remain seat0 policy. Transient drag contexts also support attached toplevel movement using their own cursor. Lock/modal states suppress transient delivery and clear focus. Destroying the handle removes the seat, cursor, device listeners and grabs; cap concurrent trusted transient seats at 16 and deny creation while locked.
 
 **Code surface:**
 
-- [src/shale.h](../../src/shale.h) — planned per-seat ownership
-- [src/input.c](../../src/input.c) — planned transient seat admission
+- [src/transient_seat.c](../../src/transient_seat.c) — create, shale_transient_seats_add_device, focus_changed, seat_destroyed
+- [src/protocols.c](../../src/protocols.c) — virtual device seat routing, shale_protocols_relative_motion_for_seat
+- [src/dnd.c](../../src/dnd.c) — shale_dnd_attach_seat, shale_dnd_scene_at_for_seat
+- [src/toplevel_drag.c](../../src/toplevel_drag.c) — shale_toplevel_drag_started, per-seat drag positions
+- [src/text_input.c](../../src/text_input.c) — per-seat focus synchronization
 
-**Evidence:** missing.
-- No dedicated execution evidence recorded.
+**Evidence:** implemented; independent trusted transient seats with virtual input, focus, capabilities and lifecycle evidence.
+- .wiki/evidence/wayland/WL-40.txt: PASS: meson test -C build wayland_transient-seat; automated headless behavior only, see remaining acceptance
 
-**Remaining acceptance:** Independent focus/cursor/devices, permitted creation, last-device teardown and all-seat lock isolation.
+**Remaining acceptance:** Wire test creates a new seat, injects pointer and keyboard input, checks independent capability/focus delivery with unchanged seat0 event/capability state and monitor focus, removes devices with capabilities falling to zero, then destroys the seat and observes global removal. Remaining: concurrent multi-client seats, clipboard/drag transfers on transient seats, lock/limit denial, client crash and physical output hotplug. IME service/compositor shortcuts use seat0; transient seat constraints and gesture policy remain compositor controlled.
 
 **Original audit observation:** Remote-desktop extra seats.
 

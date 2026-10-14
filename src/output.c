@@ -547,6 +547,7 @@ static void output_frame(struct wl_listener *listener, void *data) {
 	shale_session_lock_restack(output->server);
 	shale_protocols_update_idle(output->server);
 	shale_dnd_update(output->server);
+	shale_transient_seats_update(output->server);
 	shale_workspaces_schedule(output->server);
 	shale_input_method_update_popups(output->server);
 	shale_easymotion_ensure_on_top(output->server);

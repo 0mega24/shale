@@ -567,7 +567,9 @@ struct shale_server {
 	struct shale_workspaces *workspaces;
 	struct shale_pacing *pacing;
 	struct shale_dnd *dnd;
+	struct shale_dnd *dnd_seats;
 	struct shale_toplevel_drags *toplevel_drags;
+	struct shale_transient_seats *transient_seats;
 	struct wlr_scene_tree *dnd_toplevel_tree;
 	struct shale_syncobj *syncobj;
 	struct shale_input_method *input_method;
@@ -1650,5 +1652,40 @@ void shale_toplevel_drag_finish(struct shale_server *server);
 void shale_toplevel_drag_update(struct shale_server *server);
 bool shale_toplevel_drag_selection_allowed(struct shale_server *server,
 					   struct wlr_data_source *source);
+
+bool shale_dnd_attach_seat(struct shale_server *server, struct wlr_seat *seat,
+			   struct wlr_cursor *cursor);
+void shale_dnd_detach_seat(struct shale_server *server, struct wlr_seat *seat);
+void shale_dnd_position_for_seat(struct shale_server *server,
+				 struct wlr_seat *seat, double *x, double *y);
+struct wlr_scene_node *shale_dnd_scene_at_for_seat(struct shale_server *server,
+						   struct wlr_seat *seat,
+						   double lx, double ly,
+						   double *sx, double *sy);
+struct wlr_drag;
+void shale_toplevel_drag_started(struct shale_server *server,
+				 struct wlr_drag *drag);
+struct wlr_scene_tree *shale_toplevel_drag_tree(struct shale_server *server,
+						struct wlr_seat *seat);
+struct shale_toplevel *shale_desktop_toplevel_at_for_seat(
+    struct shale_server *server, struct wlr_seat *seat, double lx, double ly,
+    struct wlr_surface **surface, double *sx, double *sy);
+
+bool shale_transient_seats_init(struct shale_server *server);
+void shale_transient_seats_finish(struct shale_server *server);
+void shale_transient_seats_update(struct shale_server *server);
+bool shale_transient_seats_focuses(struct shale_server *server,
+				   struct shale_toplevel *toplevel);
+struct wlr_input_device;
+bool shale_transient_seats_add_device(struct shale_server *server,
+				      struct wlr_seat *seat,
+				      struct wlr_input_device *device,
+				      struct wlr_output *output);
+void shale_protocols_relative_motion_for_seat(struct shale_server *server,
+					      struct wlr_seat *seat,
+					      uint32_t time, double dx,
+					      double dy, double raw_dx,
+					      double raw_dy);
+void shale_text_input_refresh(struct shale_server *server);
 
 #endif /* SHALE_H */

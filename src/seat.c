@@ -460,10 +460,9 @@ void shale_focus_toplevel(struct shale_toplevel *toplevel,
 	shale_scene_restack(server);
 }
 
-struct shale_toplevel *shale_desktop_toplevel_at(struct shale_server *server,
-						 double lx, double ly,
-						 struct wlr_surface **surface,
-						 double *sx, double *sy) {
+struct shale_toplevel *shale_desktop_toplevel_at_for_seat(
+    struct shale_server *server, struct wlr_seat *seat, double lx, double ly,
+    struct wlr_surface **surface, double *sx, double *sy) {
 	*sx = 0.0;
 	*sy = 0.0;
 	if (server->session_locked) {
@@ -483,7 +482,7 @@ struct shale_toplevel *shale_desktop_toplevel_at(struct shale_server *server,
 		return NULL;
 	}
 	struct wlr_scene_node *node =
-	    shale_dnd_scene_at(server, lx, ly, sx, sy);
+	    shale_dnd_scene_at_for_seat(server, seat, lx, ly, sx, sy);
 	if (node == NULL) {
 		return NULL;
 	}
@@ -530,6 +529,14 @@ struct shale_toplevel *shale_desktop_toplevel_at(struct shale_server *server,
 	}
 
 	return toplevel;
+}
+
+struct shale_toplevel *shale_desktop_toplevel_at(struct shale_server *server,
+						 double lx, double ly,
+						 struct wlr_surface **surface,
+						 double *sx, double *sy) {
+	return shale_desktop_toplevel_at_for_seat(server, server->seat, lx, ly,
+						  surface, sx, sy);
 }
 
 void shale_reset_cursor_mode(struct shale_server *server) {

@@ -32,7 +32,6 @@ struct shale_toplevel_drags {
 	struct shale_server *server;
 	struct wl_global *global;
 	struct wl_list drags, resources;
-	struct wl_listener started;
 };
 static struct shale_toplevel *managed(struct toplevel_drag *entry) {
 	struct wlr_scene_tree *tree =
@@ -108,7 +107,7 @@ void shale_toplevel_drag_update(struct shale_server *s) {
 			entry->moving = true;
 		}
 		double x, y;
-		shale_dnd_position(s, &x, &y);
+		shale_dnd_position_for_seat(s, entry->drag->seat, &x, &y);
 		struct wlr_box box = top->node->rectangle;
 		box.x = x - entry->x_offset;
 		box.y = y - entry->y_offset;
@@ -184,10 +183,11 @@ static void source_destroyed(struct wl_listener *listener, void *data) {
 	    wl_container_of(listener, entry, source_destroy);
 	free_entry(entry);
 }
-static void started(struct wl_listener *listener, void *data) {
-	struct shale_toplevel_drags *owner =
-	    wl_container_of(listener, owner, started);
-	struct wlr_drag *drag = data;
+void shale_toplevel_drag_started(struct shale_server *s,
+				 struct wlr_drag *drag) {
+	struct shale_toplevel_drags *owner = s->toplevel_drags;
+	if (!owner)
+		return;
 	struct toplevel_drag *entry;
 	wl_list_for_each(entry, &owner->drags, link) {
 		if (entry->source != drag->source)
@@ -203,6 +203,19 @@ static void started(struct wl_listener *listener, void *data) {
 		shale_toplevel_drag_update(owner->server);
 		break;
 	}
+}
+struct wlr_scene_tree *shale_toplevel_drag_tree(struct shale_server *s,
+						struct wlr_seat *seat) {
+	if (!s->toplevel_drags)
+		return NULL;
+	struct toplevel_drag *entry;
+	wl_list_for_each(entry, &s->toplevel_drags->drags, link) {
+		struct shale_toplevel *top = managed(entry);
+		if (entry->moving && entry->ongoing && entry->drag &&
+		    entry->drag->seat == seat && top)
+			return top->scene_tree;
+	}
+	return NULL;
 }
 bool shale_toplevel_drag_selection_allowed(struct shale_server *s,
 					   struct wlr_data_source *source) {
@@ -343,8 +356,7 @@ bool shale_toplevel_drag_init(struct shale_server *s) {
 		return false;
 	}
 	s->toplevel_drags = owner;
-	owner->started.notify = started;
-	wl_signal_add(&s->seat->events.start_drag, &owner->started);
+
 	return true;
 }
 void shale_toplevel_drag_finish(struct shale_server *s) {
@@ -354,7 +366,6 @@ void shale_toplevel_drag_finish(struct shale_server *s) {
 	struct toplevel_drag *entry, *tmp;
 	wl_list_for_each_safe(entry, tmp, &owner->drags, link)
 	    free_entry(entry);
-	wl_list_remove(&owner->started.link);
 	struct wl_resource *resource, *rtmp;
 	wl_resource_for_each_safe(resource, rtmp, &owner->resources) {
 		wl_resource_set_user_data(resource, NULL);

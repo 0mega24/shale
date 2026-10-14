@@ -1239,22 +1239,39 @@
       "name": "ext-transient-seat-v1",
       "area": "Input",
       "baseline": "missing",
-      "implementation_state": "missing",
+      "implementation_state": "implemented; independent trusted transient seats with virtual input, focus, capabilities and lifecycle evidence",
       "what": "Temporary remote seats",
       "why": "Remote sessions may request independent temporary seats.",
-      "implementation": "Not implemented. Requires multi-seat architecture: current Shale owns one seat/cursor/focus/lock routing. Do not grant a fake seat backed by seat0.",
+      "implementation": "Create distinct trusted transient wlr_seat objects with independent cursors, keyboard/pointer focus, capabilities, cursor images, clipboard/primary selection and data-device drag contexts. Route virtual keyboard/pointer devices to the requested seat and output, update capabilities on hot removal, forward relative motion to that seat, and preserve seat0 monitor/window focus. Text-input enter/leave tracks each seat; shell bindings and IME service remain seat0 policy. Transient drag contexts also support attached toplevel movement using their own cursor. Lock/modal states suppress transient delivery and clear focus. Destroying the handle removes the seat, cursor, device listeners and grabs; cap concurrent trusted transient seats at 16 and deny creation while locked.",
       "code_surface": [
         {
-          "path": "src/shale.h",
-          "symbol": "planned per-seat ownership"
+          "path": "src/transient_seat.c",
+          "symbol": "create, shale_transient_seats_add_device, focus_changed, seat_destroyed"
         },
         {
-          "path": "src/input.c",
-          "symbol": "planned transient seat admission"
+          "path": "src/protocols.c",
+          "symbol": "virtual device seat routing, shale_protocols_relative_motion_for_seat"
+        },
+        {
+          "path": "src/dnd.c",
+          "symbol": "shale_dnd_attach_seat, shale_dnd_scene_at_for_seat"
+        },
+        {
+          "path": "src/toplevel_drag.c",
+          "symbol": "shale_toplevel_drag_started, per-seat drag positions"
+        },
+        {
+          "path": "src/text_input.c",
+          "symbol": "per-seat focus synchronization"
         }
       ],
-      "evidence": [],
-      "acceptance": "Independent focus/cursor/devices, permitted creation, last-device teardown and all-seat lock isolation.",
+      "evidence": [
+        {
+          "path": ".wiki/evidence/wayland/WL-40.txt",
+          "level": "PASS: meson test -C build wayland_transient-seat; automated headless behavior only, see remaining acceptance"
+        }
+      ],
+      "acceptance": "Wire test creates a new seat, injects pointer and keyboard input, checks independent capability/focus delivery with unchanged seat0 event/capability state and monitor focus, removes devices with capabilities falling to zero, then destroys the seat and observes global removal. Remaining: concurrent multi-client seats, clipboard/drag transfers on transient seats, lock/limit denial, client crash and physical output hotplug. IME service/compositor shortcuts use seat0; transient seat constraints and gesture policy remain compositor controlled.",
       "original_audit": "Remote-desktop extra seats.",
       "specifications": [
         "subprojects/wayland-protocols/staging/ext-transient-seat/ext-transient-seat-v1.xml \u2014 https://gitlab.freedesktop.org/wayland/wayland-protocols/-/blob/main/staging/ext-transient-seat/ext-transient-seat-v1.xml"

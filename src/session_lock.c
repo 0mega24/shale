@@ -128,6 +128,7 @@ bool shale_session_lock_surface_allowed(struct shale_server *server,
 
 static void clear_lock_input(struct shale_server *server) {
 	shale_dnd_cancel(server);
+	shale_transient_seats_update(server);
 	shale_bindings_cancel(server);
 	shale_reset_cursor_mode(server);
 	server->suppress_grab_release = XKB_KEY_NoSymbol;

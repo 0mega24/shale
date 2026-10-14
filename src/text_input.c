@@ -20,9 +20,10 @@ static void changed(struct text_input_entry *entry) {
 	/* Prefer the most recently committed enabled text input on a client
 	 * with multiple text-input objects for its focused surface. */
 	entry->enabled_for_focus =
-	    entry->input->current_enabled && entry->input->focused_surface &&
+	    entry->input->current_enabled && entry->input->seat &&
+	    entry->input->focused_surface &&
 	    entry->input->focused_surface ==
-		entry->owner->server->seat->keyboard_state.focused_surface;
+		entry->input->seat->keyboard_state.focused_surface;
 	wl_list_remove(&entry->link);
 	wl_list_insert(&entry->owner->entries, &entry->link);
 	wl_signal_emit_mutable(&entry->owner->changed, NULL);
@@ -60,15 +61,16 @@ static void destroyed(struct wl_listener *listener, void *data) {
 }
 static void synchronize(struct shale_text_inputs *owner) {
 	struct shale_server *s = owner->server;
-	struct wlr_surface *focus =
-	    s->session_locked ? NULL : s->seat->keyboard_state.focused_surface;
 	struct text_input_entry *entry;
 	wl_list_for_each(entry, &owner->entries, link) {
 		struct wlr_text_input_v3 *input = entry->input;
+		struct wlr_surface *focus =
+		    !s->session_locked && input->seat
+			? input->seat->keyboard_state.focused_surface
+			: NULL;
 		struct wlr_surface *target =
-		    focus && input->seat == s->seat &&
-			    wl_resource_get_client(input->resource) ==
-				wl_resource_get_client(focus->resource)
+		    focus && wl_resource_get_client(input->resource) ==
+				 wl_resource_get_client(focus->resource)
 			? focus
 			: NULL;
 		if (input->focused_surface == target)
@@ -80,6 +82,10 @@ static void synchronize(struct shale_text_inputs *owner) {
 			wlr_text_input_v3_send_enter(input, target);
 	}
 	wl_signal_emit_mutable(&owner->changed, NULL);
+}
+void shale_text_input_refresh(struct shale_server *s) {
+	if (s->text_inputs)
+		synchronize(s->text_inputs);
 }
 static void focus_changed(struct wl_listener *listener, void *data) {
 	(void)data;
@@ -110,8 +116,8 @@ struct wlr_text_input_v3 *shale_text_input_active(struct shale_server *s) {
 	struct text_input_entry *entry;
 	wl_list_for_each(entry, &s->text_inputs->entries, link) {
 		struct wlr_text_input_v3 *input = entry->input;
-		if (entry->enabled_for_focus && input->current_enabled &&
-		    input->focused_surface &&
+		if (input->seat == s->seat && entry->enabled_for_focus &&
+		    input->current_enabled && input->focused_surface &&
 		    input->focused_surface ==
 			s->seat->keyboard_state.focused_surface)
 			return input;
