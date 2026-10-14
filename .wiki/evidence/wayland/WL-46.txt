@@ -1,0 +1,18 @@
+Protocol WL-46 automated headless evidence; physical outputs were not exercised.
+
+Log of Meson test suite run on 2026-10-14T15:22:33.813096
+
+
+==================================== 1/1 =====================================
+test:         contract - shale:security_context_smoke
+start time:   19:22:33
+duration:     0.12s
+result:       exit status 0
+command:      MALLOC_PERTURB_=2 MESON_TEST_ITERATION=1 SHALE_BIN=/home/slidy/rand/shale-research/shale/build/src/shale MSAN_OPTIONS=halt_on_error=1:abort_on_error=1:print_summary=1:print_stacktrace=1 SECURITY_CONTEXT_CLIENT_BIN=/home/slidy/rand/shale-research/shale/build/test/security_context_client UBSAN_OPTIONS=halt_on_error=1:abort_on_error=1:print_summary=1:print_stacktrace=1 ASAN_OPTIONS=halt_on_error=1:abort_on_error=1:print_summary=1 /home/slidy/rand/shale-research/shale/test/security_context_smoke.sh
+----------------------------------- stdout -----------------------------------
+security_context_smoke: all checks passed
+==============================================================================
+
+
+Ok:                1   
+Fail:              0   

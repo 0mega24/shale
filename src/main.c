@@ -2,6 +2,7 @@
 #include <signal.h>
 #include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
 #include <sys/wait.h>
 #include <unistd.h>
 #include <wayland-server-core.h>
@@ -151,8 +152,23 @@ static void handle_wlr_log(enum wlr_log_importance importance, const char *fmt,
 	shale_log_vlog(level, fmt, args);
 }
 
-static bool shale_capture_global_is_privileged(struct shale_server *server,
+static bool shale_global_is_privileged(struct shale_server *server,
 					       const struct wl_global *global) {
+	/* Desktop controllers and injection APIs are trusted session services.
+	 * Sandboxed applications use portals or their focused seat objects. */
+	const char *name = wl_global_get_interface(global)->name;
+	const char *privileged[] = {
+		"zwlr_data_control_manager_v1", "ext_data_control_manager_v1",
+		"zwlr_output_manager_v1", "zwlr_output_power_manager_v1",
+		"zwlr_gamma_control_manager_v1", "zwlr_layer_shell_v1",
+		"ext_session_lock_manager_v1", "zwp_virtual_keyboard_manager_v1",
+		"zwlr_virtual_pointer_manager_v1", "zwp_input_method_manager_v2",
+		"ext_transient_seat_manager_v1", "zwlr_export_dmabuf_manager_v1",
+	};
+	for (size_t i = 0; i < sizeof(privileged) / sizeof(privileged[0]); i++) {
+		if (strcmp(name, privileged[i]) == 0)
+			return true;
+	}
 	return (server->screencopy_manager != NULL &&
 		global == server->screencopy_manager->global) ||
 	       (server->ext_image_copy_capture_manager != NULL &&
@@ -169,13 +185,14 @@ static bool shale_capture_global_is_privileged(struct shale_server *server,
 		global == server->security_context_manager->global);
 }
 
-/* Sandboxed applications must obtain capture through the desktop portal,
+/* Sandboxed applications must obtain privileged desktop services through portals,
+ * including capture through the desktop portal,
  * which remains an unsandboxed Wayland client. Without this filter they can
  * bind the compositor capture globals directly and bypass user consent. */
 static bool shale_filter_global(const struct wl_client *client,
 				const struct wl_global *global, void *data) {
 	struct shale_server *server = data;
-	if (!shale_capture_global_is_privileged(server, global)) {
+	if (!shale_global_is_privileged(server, global)) {
 		return true;
 	}
 	if (server->security_context_manager == NULL) {

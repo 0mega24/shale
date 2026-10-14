@@ -66,7 +66,7 @@ Structured source: vault-owned wayland-protocols.json, mirrored here for standal
 | WL-43 | ext-workspace-v1 | Desktop | missing |
 | WL-44 | wlr-data-control | Desktop | source-audited |
 | WL-45 | ext-data-control-v1 | Desktop | implemented; clipboard payload tested, lifecycle acceptance open |
-| WL-46 | security-context-v1 | Desktop | source-audited |
+| WL-46 | security-context-v1 | Desktop | implemented policy; sandbox registry and direct bind denial tested |
 | WL-47 | wlr-output-management | Output | source-audited |
 | WL-48 | wlr-output-power-mgmt | Output | implemented; power feedback and monitor ownership tested |
 | WL-49 | wlr-gamma-control | Output | source-audited |
@@ -1089,8 +1089,9 @@ Structured source: vault-owned wayland-protocols.json, mirrored here for standal
 - [src/main.c](../../src/main.c) — shale_capture_global_is_privileged
 - [src/main.c](../../src/main.c) — shale_filter_global
 
-**Evidence:** source-audited.
+**Evidence:** implemented policy; sandbox registry and direct bind denial tested.
 - test/security_context_client.c: test-source; execution pending for this catalogue
+- .wiki/evidence/wayland/WL-46.txt: PASS: meson test -C build security_context_smoke; automated headless behavior only, see remaining acceptance
 
 **Remaining acceptance:** Sandbox discovery and direct bind denial; unsandboxed session services remain usable; capture and broader privilege tests.
 
