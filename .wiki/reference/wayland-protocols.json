@@ -867,7 +867,7 @@
       "name": "primary-selection-v1",
       "area": "Input",
       "baseline": "missing",
-      "implementation_state": "implemented; verification pending",
+      "implementation_state": "implemented; byte-exact primary transfer tested",
       "what": "Primary text selection",
       "why": "Selecting text and middle-click paste use a selection separate from Clipboard.",
       "implementation": "Create primary manager; accept wlroots-validated selection requests while unlocked and let wlroots deliver focused offers.",
@@ -885,6 +885,10 @@
         {
           "path": "test/desktop_protocol_client.c",
           "level": "test-source; execution pending for this catalogue"
+        },
+        {
+          "path": ".wiki/evidence/wayland/WL-32.txt",
+          "level": "PASS: meson test -C build wayland_primary; automated headless behavior only, see remaining acceptance"
         }
       ],
       "acceptance": "Byte-exact transfer from ext data-control source to ordinary primary-selection offer tested; cross-process replacement/destroy and serial rejection remain.",

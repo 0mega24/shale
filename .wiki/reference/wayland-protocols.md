@@ -52,7 +52,7 @@ Structured source: vault-owned wayland-protocols.json, mirrored here for standal
 | WL-29 | pointer-gestures-v1 | Input | missing |
 | WL-30 | pointer-constraints-v1 | Input | missing |
 | WL-31 | relative-pointer-v1 | Input | implemented; verification pending |
-| WL-32 | primary-selection-v1 | Input | implemented; verification pending |
+| WL-32 | primary-selection-v1 | Input | implemented; byte-exact primary transfer tested |
 | WL-33 | text-input-v3 | Input | missing |
 | WL-34 | input-method-v2 | Input | missing |
 | WL-35 | virtual-keyboard-v1 | Input | missing |
@@ -774,8 +774,9 @@ Structured source: vault-owned wayland-protocols.json, mirrored here for standal
 - [src/protocols.c](../../src/protocols.c) — primary_selection
 - [src/protocols.c](../../src/protocols.c) — shale_protocols_init
 
-**Evidence:** implemented; verification pending.
+**Evidence:** implemented; byte-exact primary transfer tested.
 - test/desktop_protocol_client.c: test-source; execution pending for this catalogue
+- .wiki/evidence/wayland/WL-32.txt: PASS: meson test -C build wayland_primary; automated headless behavior only, see remaining acceptance
 
 **Remaining acceptance:** Byte-exact transfer from ext data-control source to ordinary primary-selection offer tested; cross-process replacement/destroy and serial rejection remain.
 
