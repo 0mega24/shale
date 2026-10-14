@@ -28,7 +28,7 @@ Structured source: vault-owned wayland-protocols.json, mirrored here for standal
 | WL-05 | wl_drm | Core | missing |
 | WL-06 | wl_data_device_manager | Core | source-audited |
 | WL-07 | wl_seat | Core | source-audited |
-| WL-08 | wl_output / xdg-output | Core | source-audited |
+| WL-08 | wl_output / xdg-output | Core | wired; advertised mode preparation tested, physical output acceptance open |
 | WL-09 | viewporter | Core | source-audited |
 | WL-10 | fractional-scale-v1 | Core | source-audited |
 | WL-11 | single-pixel-buffer-v1 | Core | source-audited |
@@ -247,8 +247,9 @@ Structured source: vault-owned wayland-protocols.json, mirrored here for standal
 - [src/main.c](../../src/main.c) — wlr_xdg_output_manager_v1_create
 - [src/output.c](../../src/output.c) — server_new_output
 
-**Evidence:** source-audited.
+**Evidence:** wired; advertised mode preparation tested, physical output acceptance open.
 - test/contract_multimonitor.sh: test-source; execution pending for this catalogue
+- .wiki/evidence/wayland/WL-08.txt: PASS: meson test -C build output_modes; automated headless behavior only, see remaining acceptance
 
 **Remaining acceptance:** Enter/leave, geometry and global removal/reappearance under disable/reconnect/scale/rotation.
 

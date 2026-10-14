@@ -364,9 +364,26 @@ bool shale_output_configure_many(struct shale_server *server,
 						     config->enabled);
 		}
 		if (enabled && config->has_mode) {
-			wlr_output_state_set_custom_mode(
-			    &state->base, config->width, config->height,
-			    config->refresh_mhz);
+			struct wlr_output_mode *mode, *match = NULL;
+			wl_list_for_each(mode, &state->output->modes, link) {
+				if (mode->width != config->width ||
+				    mode->height != config->height ||
+				    (config->refresh_mhz > 0 &&
+				     mode->refresh != config->refresh_mhz))
+					continue;
+				/* Without refresh, prefer the preferred mode, then
+				 * the highest advertised refresh. */
+				if (match == NULL || (mode->preferred && !match->preferred) ||
+				    (mode->preferred == match->preferred &&
+				     mode->refresh > match->refresh))
+					match = mode;
+			}
+			if (match != NULL)
+				wlr_output_state_set_mode(&state->base, match);
+			else
+				wlr_output_state_set_custom_mode(
+				    &state->base, config->width, config->height,
+				    config->refresh_mhz);
 		}
 		if (enabled && config->has_scale) {
 			wlr_output_state_set_scale(&state->base, config->scale);

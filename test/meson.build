@@ -1,3 +1,9 @@
+output_modes_unit = executable('test_output_modes',
+  files('test_output_modes.c') + [xdg_shell_protocol_h],
+  dependencies: shale_lib_dep,
+)
+test('output_modes', output_modes_unit, suite: 'unit')
+
 test_parser_exe = executable(
   'test_parser',
   files('test_parser.c') + [xdg_shell_protocol_h],

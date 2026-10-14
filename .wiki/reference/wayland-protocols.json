@@ -216,7 +216,7 @@
       "name": "wl_output / xdg-output",
       "area": "Core",
       "baseline": "full",
-      "implementation_state": "source-audited",
+      "implementation_state": "wired; advertised mode preparation tested, physical output acceptance open",
       "what": "Output identity and logical geometry",
       "why": "Panels and apps need monitor names, dimensions, scale and logical placement.",
       "implementation": "Output layout and xdg-output describe the monitor topology; disabled-output global lifecycle still needs review.",
@@ -234,6 +234,10 @@
         {
           "path": "test/contract_multimonitor.sh",
           "level": "test-source; execution pending for this catalogue"
+        },
+        {
+          "path": ".wiki/evidence/wayland/WL-08.txt",
+          "level": "PASS: meson test -C build output_modes; automated headless behavior only, see remaining acceptance"
         }
       ],
       "acceptance": "Enter/leave, geometry and global removal/reappearance under disable/reconnect/scale/rotation.",
