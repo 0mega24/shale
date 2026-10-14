@@ -40,7 +40,7 @@ Structured source: vault-owned wayland-protocols.json, mirrored here for standal
 | WL-17 | KDE server-decoration | Shell | source-audited |
 | WL-18 | xdg-activation-v1 | Shell | source-audited |
 | WL-19 | wlr-layer-shell v5 | Shell | source-audited |
-| WL-20 | Xwayland | Shell | source-audited |
+| WL-20 | Xwayland | Shell | partial; plain X11 startup tested, menu and scaling acceptance open |
 | WL-21 | ext-session-lock-v1 | Shell | source-audited |
 | WL-22 | xdg-dialog-v1 | Shell | missing |
 | WL-23 | xdg-foreign-v2 | Shell | implemented; export/import revocation tested, parenting acceptance open |
@@ -514,8 +514,9 @@ Structured source: vault-owned wayland-protocols.json, mirrored here for standal
 - [src/main.c](../../src/main.c) — shale_xwayland_update
 - [src/xwayland.c](../../src/xwayland.c) — shale_xwayland_update
 
-**Evidence:** source-audited.
+**Evidence:** partial; plain X11 startup tested, menu and scaling acceptance open.
 - test/contract_xwayland.sh: test-source; execution pending for this catalogue
+- .wiki/evidence/wayland/WL-20.txt: PASS: meson test -C build contract_xwayland; automated headless behavior only, see remaining acceptance
 
 **Remaining acceptance:** Launch with/without startup command, X11 parent/menu/dialog handling, urgency and output scaling.
 

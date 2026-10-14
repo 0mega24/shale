@@ -343,6 +343,7 @@ if wayland_client.found()
   test(
     'security_context_smoke',
     security_context_smoke_test,
+    depends: [shale_exe, security_context_client_exe],
     env: {
       'SHALE_BIN': shale_exe.full_path(),
       'SECURITY_CONTEXT_CLIENT_BIN': security_context_client_exe.full_path(),
@@ -361,8 +362,21 @@ if xcb.found()
 
   contract_xwayland_test = find_program('contract_xwayland.sh')
   test(
+    'contract_xwayland_startup',
+    contract_xwayland_test,
+    depends: [shale_exe, shalec_exe, x11_client_exe],
+    env: {
+      'SHALE_BIN': shale_exe.full_path(),
+      'SHALEC_BIN': shalec_exe.full_path(),
+      'X11_CLIENT_BIN': x11_client_exe.full_path(),
+      'SHALE_XWAYLAND_USE_STARTUP': '1',
+    },
+    timeout: 60, suite: 'contract',
+  )
+  test(
     'contract_xwayland',
     contract_xwayland_test,
+    depends: [shale_exe, shalec_exe, x11_client_exe],
     env: {
       'SHALE_BIN': shale_exe.full_path(),
       'SHALEC_BIN': shalec_exe.full_path(),

@@ -22,8 +22,16 @@ cleanup() {
 trap cleanup EXIT INT TERM
 
 startup="$X11_CLIENT_BIN >'$X11_LOG' 2>&1"
-WLR_BACKENDS=headless WLR_RENDERER=gles2 WLR_LIBINPUT_NO_DEVICES=1 \
-	"$SHALE_BIN" -s "$startup" >"$SHALE_LOG" 2>&1 &
+if [ "${SHALE_XWAYLAND_USE_STARTUP:-0}" = 1 ]; then
+	WLR_BACKENDS=headless WLR_RENDERER=gles2 WLR_LIBINPUT_NO_DEVICES=1 \
+		"$SHALE_BIN" -s "$startup" >"$SHALE_LOG" 2>&1 &
+else
+	# Exercise plain startup, with X11 launch from Lua autostart instead of -s.
+	mkdir -p "$XDG_CONFIG_HOME/shale"
+	echo 'autostart(os.getenv("SHALE_X11_PROBE_COMMAND"))' >"$XDG_CONFIG_HOME/shale/init.lua"
+	SHALE_X11_PROBE_COMMAND="$startup" WLR_BACKENDS=headless WLR_RENDERER=gles2 WLR_LIBINPUT_NO_DEVICES=1 \
+		"$SHALE_BIN" >"$SHALE_LOG" 2>&1 &
+fi
 SHALE_PID=$!
 
 i=0
@@ -49,10 +57,21 @@ while ! grep -q mapped "$X11_LOG" 2>/dev/null; do
 	sleep 0.1
 done
 
-out=$("$SHALEC_BIN" query -T)
+# XCB's mapped log precedes compositor association/map processing.
+i=0
+while :; do
+	out=$("$SHALEC_BIN" query -T)
+	case "$out" in
+		*'"app_id":"XProbe"'*'"title":"xwayland-contract"'*) break ;;
+	esac
+	i=$((i + 1))
+	[ "$i" -gt 100 ] && break
+	sleep 0.05
+done
 case "$out" in
 	*'"app_id":"XProbe"'*'"title":"xwayland-contract"'*) ;;
-	*) fail "query -T expected managed Xwayland XProbe client, got '$out'" ;;
+	*) fail "query -T expected managed Xwayland XProbe client, got '$out'"
+	   cat "$SHALE_LOG" >&2 ;;
 esac
 
 "$SHALEC_BIN" rule -a XProbe state=floating || fail "rule -a XProbe state=floating failed"

@@ -461,8 +461,8 @@ int main(int argc, char *argv[]) {
 		return 1;
 	}
 
+	shale_xwayland_update(&server);
 	if (startup_cmd) {
-		shale_xwayland_update(&server);
 		shale_spawn_command(&server, startup_cmd);
 	}
 	shale_autostart_run(&server);
