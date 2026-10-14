@@ -44,7 +44,7 @@
       "name": "wl_shm",
       "area": "Core",
       "baseline": "full",
-      "implementation_state": "source-audited",
+      "implementation_state": "implemented via wlroots; SHM pool/buffer submission and mapped surface lifecycle wire-tested",
       "what": "Shared-memory buffer transport",
       "why": "Software clients and fallback rendering need a common CPU buffer path.",
       "implementation": "Initialize only SHM through renderer helper; scene consumes supported buffer formats.",
@@ -58,6 +58,10 @@
         {
           "path": "test/headless_client.c",
           "level": "test source; execution evidence, when available, is recorded separately"
+        },
+        {
+          "path": ".wiki/evidence/wayland/WL-02.txt",
+          "level": "PASS: meson test -C build wayland_shell-map; automated headless behavior only, see remaining acceptance"
         }
       ],
       "acceptance": "Map SHM formats, damage and release; reject malformed buffers.",

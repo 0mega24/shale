@@ -19,7 +19,7 @@ Structured source: vault-owned wayland-protocols.json, mirrored here for standal
 
 ## Implementation progress
 
-53 entries have new implementation/fix evidence in this batch. 0 entries remain unimplemented. This is not a count of fully conformant protocols.
+54 entries have new implementation/fix evidence in this batch. 0 entries remain unimplemented. This is not a count of fully conformant protocols.
 
 Per-protocol logs live in .wiki/evidence/wayland/. Each implementation slice has its own Conventional Commit. The shared lifecycle and client harness have separate infrastructure commits. No production session was replaced or restarted.
 
@@ -28,7 +28,7 @@ Per-protocol logs live in .wiki/evidence/wayland/. Each implementation slice has
 | ID | Entry | Area | Current evidence/state |
 | --- | --- | --- | --- |
 | WL-01 | wl_compositor / wl_subcompositor | Core | implemented via wlroots and SceneFX; synchronized and desynchronized subsurface lifecycle wire-tested |
-| WL-02 | wl_shm | Core | source-audited |
+| WL-02 | wl_shm | Core | implemented via wlroots; SHM pool/buffer submission and mapped surface lifecycle wire-tested |
 | WL-03 | linux-dmabuf-v1 | Core | wired; duplicate global fixed and registry tested, GPU acceptance open |
 | WL-04 | linux-drm-syncobj-v1 | Core | implemented; DRM timeline gated synchronization, snapshot acquire and GPU release ownership; hardware acceptance pending |
 | WL-05 | wl_drm | Core | implemented; renderer-gated legacy DRM PRIME compatibility; flink explicitly rejected |
@@ -121,8 +121,9 @@ Per-protocol logs live in .wiki/evidence/wayland/. Each implementation slice has
 
 - [src/main.c](../../src/main.c) — wlr_renderer_init_wl_shm
 
-**Evidence:** source-audited.
+**Evidence:** implemented via wlroots; SHM pool/buffer submission and mapped surface lifecycle wire-tested.
 - test/headless_client.c: test source; execution evidence, when available, is recorded separately
+- .wiki/evidence/wayland/WL-02.txt: PASS: meson test -C build wayland_shell-map; automated headless behavior only, see remaining acceptance
 
 **Remaining acceptance:** Map SHM formats, damage and release; reject malformed buffers.
 
