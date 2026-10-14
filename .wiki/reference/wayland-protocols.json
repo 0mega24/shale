@@ -1335,7 +1335,7 @@
       "name": "wlr-output-power-mgmt",
       "area": "Output",
       "baseline": "missing",
-      "implementation_state": "implemented; verification pending",
+      "implementation_state": "implemented; power feedback and monitor ownership tested",
       "what": "Output power control",
       "why": "Idle daemons turn displays off and back on without moving workspaces.",
       "implementation": "Commit enabled state directly and retain logical monitor/desktop ownership; refresh lock cover and frames on wake.",
@@ -1349,6 +1349,10 @@
         {
           "path": "test/desktop_protocol_contract.py",
           "level": "test-source; execution pending for this catalogue"
+        },
+        {
+          "path": ".wiki/evidence/wayland/WL-48.txt",
+          "level": "PASS: meson test -C build wayland_power; automated headless behavior only, see remaining acceptance"
         }
       ],
       "acceptance": "Wire off/on mode feedback and clean exit tested; verify no workspace migration, failure recovery, lock and physical DPMS.",

@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Wire-level desktop protocol tests against a real isolated compositor."""
+import json
 import os
 from pathlib import Path
 import subprocess
@@ -84,8 +85,13 @@ with tempfile.TemporaryDirectory(prefix='shale-desktop-protocols-') as runtime:
             command('fullscreen')
             command('unfullscreen')
         if case in ('all', 'power'):
+            monitors_before = json.loads(ipc('query', '-M', '--json'))
             command('off')
+            monitors_off = json.loads(ipc('query', '-M', '--json'))
+            assert len(monitors_off) == len(monitors_before)
+            assert {m['id'] for m in monitors_off} == {m['id'] for m in monitors_before}
             command('on')
+            assert json.loads(ipc('query', '-M', '--json')) == monitors_before
         if case in ('all', 'idle'):
             command('inhibit')
             command('watchidle')

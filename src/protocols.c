@@ -7,6 +7,7 @@
 #include <wlr/types/wlr_idle_inhibit_v1.h>
 #include <wlr/types/wlr_idle_notify_v1.h>
 #include <wlr/types/wlr_output.h>
+#include <wlr/types/wlr_output_power_management_v1.h>
 #include "shale.h"
 
 struct idle_inhibitor {
@@ -19,6 +20,8 @@ struct idle_inhibitor {
 struct shale_protocols {
 	struct shale_server *server;
 	struct wlr_idle_inhibit_manager_v1 *idle_manager;
+	struct wlr_output_power_manager_v1 *power_manager;
+	struct wl_listener power_mode;
 	struct wl_list inhibitors;
 	bool idle_inhibited;
 	struct wl_listener new_inhibitor;
@@ -106,6 +109,31 @@ static void new_inhibitor(struct wl_listener *listener, void *data) {
 	shale_protocols_update_idle(entry->server);
 }
 
+static void power_mode(struct wl_listener *listener, void *data) {
+	struct shale_protocols *p = wl_container_of(listener, p, power_mode);
+	struct shale_server *server = p->server;
+	struct wlr_output_power_v1_set_mode_event *event = data;
+	struct wlr_output_state state;
+	wlr_output_state_init(&state);
+	wlr_output_state_set_enabled(&state,
+	    event->mode == ZWLR_OUTPUT_POWER_V1_MODE_ON);
+	/* Power state deliberately leaves workspace ownership/layout intact.
+	 * Unlike output removal, DPMS must not migrate desktops. */
+	if (!wlr_output_commit_state(event->output, &state))
+		shale_log_error("output power change rejected for %s",
+				event->output->name);
+	wlr_output_state_finish(&state);
+	if (event->output->enabled) {
+		struct shale_output *output;
+		wl_list_for_each(output, &server->outputs, link) {
+			if (output->wlr_output == event->output)
+				shale_session_lock_output_update(output);
+		}
+		shale_output_schedule_all_frames(server);
+	}
+	shale_protocols_update_idle(server);
+}
+
 static void primary_selection(struct wl_listener *listener, void *data) {
 	struct shale_protocols *p = wl_container_of(listener, p, primary_selection);
 	struct wlr_seat_request_set_primary_selection_event *event = data;
@@ -119,14 +147,19 @@ bool shale_protocols_init(struct shale_server *server) {
 	server->protocols = shale_xcalloc(1, sizeof(*server->protocols));
 	server->protocols->server = server;
 	wl_list_init(&server->protocols->inhibitors);
+	server->protocols->power_manager = wlr_output_power_manager_v1_create(server->wl_display);
 	server->protocols->idle_manager = wlr_idle_inhibit_v1_create(server->wl_display);
 	if (server->protocols->idle_manager == NULL ||
+	    server->protocols->power_manager == NULL ||
 	    wlr_ext_data_control_manager_v1_create(server->wl_display, 1) == NULL ||
 	    wlr_primary_selection_v1_device_manager_create(server->wl_display) == NULL) {
 		free(server->protocols);
 		server->protocols = NULL;
 		return false;
 	}
+	server->protocols->power_mode.notify = power_mode;
+	wl_signal_add(&server->protocols->power_manager->events.set_mode,
+		      &server->protocols->power_mode);
 	server->protocols->new_inhibitor.notify = new_inhibitor;
 	wl_signal_add(&server->protocols->idle_manager->events.new_inhibitor,
 		      &server->protocols->new_inhibitor);
@@ -144,6 +177,7 @@ void shale_protocols_finish(struct shale_server *server) {
 			wl_list_remove(&entry->link);
 			free(entry);
 		}
+		wl_list_remove(&server->protocols->power_mode.link);
 		wl_list_remove(&server->protocols->new_inhibitor.link);
 		wl_list_remove(&server->protocols->primary_selection.link);
 	}

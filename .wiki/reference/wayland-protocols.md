@@ -68,7 +68,7 @@ Structured source: vault-owned wayland-protocols.json, mirrored here for standal
 | WL-45 | ext-data-control-v1 | Desktop | implemented; clipboard payload tested, lifecycle acceptance open |
 | WL-46 | security-context-v1 | Desktop | source-audited |
 | WL-47 | wlr-output-management | Output | source-audited |
-| WL-48 | wlr-output-power-mgmt | Output | implemented; verification pending |
+| WL-48 | wlr-output-power-mgmt | Output | implemented; power feedback and monitor ownership tested |
 | WL-49 | wlr-gamma-control | Output | source-audited |
 | WL-50 | color-management-v1 | Output | missing |
 | WL-51 | tearing-control-v1 | Output | missing |
@@ -1128,8 +1128,9 @@ Structured source: vault-owned wayland-protocols.json, mirrored here for standal
 
 - [src/protocols.c](../../src/protocols.c) — power_mode
 
-**Evidence:** implemented; verification pending.
+**Evidence:** implemented; power feedback and monitor ownership tested.
 - test/desktop_protocol_contract.py: test-source; execution pending for this catalogue
+- .wiki/evidence/wayland/WL-48.txt: PASS: meson test -C build wayland_power; automated headless behavior only, see remaining acceptance
 
 **Remaining acceptance:** Wire off/on mode feedback and clean exit tested; verify no workspace migration, failure recovery, lock and physical DPMS.
 
