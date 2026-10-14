@@ -1,0 +1,134 @@
+#!/usr/bin/env python3
+"""Wire-level desktop protocol tests against a real isolated compositor."""
+import os
+from pathlib import Path
+import subprocess
+import sys
+import tempfile
+import time
+
+processes = []
+streams = []
+with tempfile.TemporaryDirectory(prefix='shale-desktop-protocols-') as runtime:
+    env = dict(os.environ, XDG_RUNTIME_DIR=runtime, XDG_CONFIG_HOME=runtime + '/config',
+               WAYLAND_DISPLAY='wayland-0', WLR_BACKENDS='headless',
+               WLR_HEADLESS_OUTPUTS='2', WLR_RENDERER='gles2', WLR_LIBINPUT_NO_DEVICES='1')
+
+    def start(binary, label):
+        path = Path(runtime) / (label + '.log')
+        stream = path.open('w')
+        streams.append(stream)
+        proc = subprocess.Popen([env[binary]], env=env, stdin=subprocess.PIPE,
+                                stdout=stream, stderr=subprocess.STDOUT, text=True)
+        processes.append(proc)
+        return proc, path
+
+    def wait_for(proc, log, marker, timeout=8):
+        deadline = time.monotonic() + timeout
+        while time.monotonic() < deadline:
+            if marker in log.read_text():
+                return
+            assert proc.poll() is None, (proc.returncode, log.read_text()[-4000:])
+            time.sleep(.02)
+        raise AssertionError((marker, log.read_text()[-5000:]))
+
+    def ipc(*args):
+        result = subprocess.run([env['SHALEC_BIN'], *args], env=env,
+                                text=True, capture_output=True, timeout=5)
+        assert result.returncode == 0, (args, result.stdout, result.stderr)
+        return result.stdout
+
+    def command(text):
+        before = client_log.read_text().count('done ' + text + '\n')
+        client.stdin.write(text + '\n')
+        client.stdin.flush()
+        deadline = time.monotonic() + 5
+        while time.monotonic() < deadline:
+            if client_log.read_text().count('done ' + text + '\n') > before:
+                return
+            assert client.poll() is None, client_log.read_text()[-4000:]
+            time.sleep(.01)
+        raise AssertionError(client_log.read_text()[-4000:])
+
+    try:
+        compositor, log = start('SHALE_BIN', 'compositor')
+        deadline = time.monotonic() + 10
+        while not (Path(runtime) / 'shale-socket').exists():
+            assert compositor.poll() is None, log.read_text()[-4000:]
+            assert time.monotonic() < deadline
+            time.sleep(.02)
+        ipc('monitor', '-f', 'HEADLESS-1')
+        client, client_log = start('DESKTOP_PROTOCOL_CLIENT_BIN', 'client')
+        wait_for(client, client_log, 'ready')
+        case = sys.argv[1] if len(sys.argv) > 1 else 'all'
+        if case in ('all', 'clipboard'):
+            command('clipboard')
+        if case in ('all', 'primary'):
+            command('primary')
+        if case in ('all', 'foreign'):
+            command('foreign')
+        if case in ('all', 'xdg-shell'):
+            command('fullscreen')
+            time.sleep(.1)
+            command('status')
+            assert 'state fullscreen=1' in client_log.read_text()
+            command('unfullscreen')
+            time.sleep(.1)
+            command('status')
+            assert 'state fullscreen=0' in client_log.read_text()
+            ipc('node', '-c')
+            wait_for(client, client_log, 'close-request')
+            time.sleep(2.2)
+            assert client.poll() is None
+            assert 'desktop-protocol-test' in ipc('query', '-T')
+            command('fullscreen')
+            command('unfullscreen')
+        if case in ('all', 'power'):
+            command('off')
+            command('on')
+        if case in ('all', 'idle'):
+            command('inhibit')
+            command('watchidle')
+            time.sleep(.5)
+            assert 'idle-idled' not in client_log.read_text()
+            ipc('monitor', 'HEADLESS-1', '-a', 'idle-other')
+            ipc('desktop', '-f', 'idle-other')
+            wait_for(client, client_log, 'idle-idled')
+            ipc('desktop', '-f', '^1')
+            wait_for(client, client_log, 'idle-resumed')
+            before = client_log.read_text().count('idle-idled')
+            command('uninhibit')
+            deadline = time.monotonic() + 5
+            while client_log.read_text().count('idle-idled') == before:
+                assert client.poll() is None, client_log.read_text()[-4000:]
+                assert time.monotonic() < deadline, client_log.read_text()
+                time.sleep(.02)
+        if case in ('all', 'bell'):
+            command('bell')
+        if case in ('all', 'registry'):
+            command('registry')
+        if case in ('all', 'dmabuf'):
+            command('dmabuf')
+        client.stdin.write('quit\n')
+        client.stdin.flush()
+        assert client.wait(timeout=5) == 0, client_log.read_text()[-4000:]
+        ipc('wm', '-q')
+        assert compositor.wait(timeout=5) == 0, log.read_text()[-4000:]
+        print('desktop protocol case ' + case + ': PASS (including clean compositor exit)')
+    except BaseException:
+        for proc, path in [(p, Path(runtime) / n) for p, n in
+                           zip(processes, ['compositor.log', 'client.log'])]:
+            if path.exists():
+                print(path.name + ':\n' + path.read_text()[-6000:])
+        raise
+    finally:
+        for proc in reversed(processes):
+            if proc.poll() is None:
+                proc.terminate()
+                try:
+                    proc.wait(timeout=3)
+                except subprocess.TimeoutExpired:
+                    proc.kill()
+                    proc.wait(timeout=3)
+        for stream in streams:
+            stream.close()

@@ -21,6 +21,7 @@
 #include "log.h"
 
 struct wlr_session;
+struct shale_protocols;
 struct shale_toplevel;
 struct wlr_buffer;
 struct wlr_output;
@@ -560,6 +561,7 @@ struct shale_perf_stats {
 };
 
 struct shale_server {
+	struct shale_protocols *protocols;
 	char **restart_argv; /* retained for wm --restart-hard */
 	struct wl_display *wl_display;
 	struct wlr_backend *backend;
@@ -1547,6 +1549,8 @@ void shale_idle_set_entries(struct shale_server *server,
 			    const struct shale_idle_entry *entries,
 			    int entry_count);
 void shale_idle_notify_activity(struct shale_server *server);
+bool shale_protocols_init(struct shale_server *server);
+void shale_protocols_finish(struct shale_server *server);
 
 void shale_ipc_emit(struct shale_server *server, struct shale_event *event);
 char *shale_ipc_build_report(struct shale_server *server);

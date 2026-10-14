@@ -398,6 +398,11 @@ int main(int argc, char *argv[]) {
 	shale_idle_init(&server);
 	shale_seat_init(&server);
 	shale_input_init(&server);
+	if (!shale_protocols_init(&server)) {
+		shale_log_error("failed to initialize desktop protocols");
+		wl_display_destroy(server.wl_display);
+		return 1;
+	}
 
 	const char *socket = wl_display_add_socket_auto(server.wl_display);
 	if (!socket) {
@@ -453,6 +458,7 @@ int main(int argc, char *argv[]) {
 	shale_bindings_finish(&server);
 	shale_xwayland_finish(&server);
 	wl_display_destroy_clients(server.wl_display);
+	shale_protocols_finish(&server);
 	shale_input_finish(&server);
 	shale_output_finish(&server);
 	wlr_backend_destroy(server.backend);

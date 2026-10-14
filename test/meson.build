@@ -58,6 +58,28 @@ wayland_client = dependency('wayland-client', required: false)
 xcb = dependency('xcb', required: false)
 
 if wayland_client.found()
+  desktop_protocol_generated = []
+  desktop_protocol_xmls = [
+    ['ext-data-control-v1', wl_protocol_dir / 'staging/ext-data-control/ext-data-control-v1.xml'],
+    ['primary-selection-unstable-v1', wl_protocol_dir / 'unstable/primary-selection/primary-selection-unstable-v1.xml'],
+    ['idle-inhibit-unstable-v1', wl_protocol_dir / 'unstable/idle-inhibit/idle-inhibit-unstable-v1.xml'],
+    ['wlr-output-power-management-unstable-v1', 'protocol/wlr-output-power-management-unstable-v1.xml'],
+    ['xdg-foreign-unstable-v2', wl_protocol_dir / 'unstable/xdg-foreign/xdg-foreign-unstable-v2.xml'],
+    ['xdg-system-bell-v1', wl_protocol_dir / 'staging/xdg-system-bell/xdg-system-bell-v1.xml'],
+    ['ext-idle-notify-v1', wl_protocol_dir / 'staging/ext-idle-notify/ext-idle-notify-v1.xml'],
+  ]
+  foreach protocol : desktop_protocol_xmls
+    desktop_protocol_generated += custom_target(
+      protocol[0] + '-client-protocol.h',
+      input: protocol[1], output: protocol[0] + '-client-protocol.h',
+      command: [wayland_scanner, 'client-header', '@INPUT@', '@OUTPUT@'],
+    )
+    desktop_protocol_generated += custom_target(
+      protocol[0] + '-protocol-client.c',
+      input: protocol[1], output: protocol[0] + '-protocol-client.c',
+      command: [wayland_scanner, 'private-code', '@INPUT@', '@OUTPUT@'],
+    )
+  endforeach
   xdg_shell_client_h = custom_target(
     'xdg-shell-client-protocol.h',
     input: wl_protocol_dir / 'stable/xdg-shell/xdg-shell.xml',
@@ -75,6 +97,25 @@ if wayland_client.found()
     files('headless_client.c') + [xdg_shell_client_h, xdg_shell_client_c],
     dependencies: [wayland_client],
   )
+  desktop_protocol_client_exe = executable(
+    'desktop_protocol_client',
+    files('desktop_protocol_client.c') + desktop_protocol_generated +
+      [xdg_shell_client_h, xdg_shell_client_c],
+    dependencies: [wayland_client],
+  )
+  desktop_protocol_cases = ['shell-map']
+  foreach protocol_case : desktop_protocol_cases
+    test('wayland_' + protocol_case, find_program('desktop_protocol_contract.py'),
+      args: [protocol_case],
+      depends: [shale_exe, shalec_exe, desktop_protocol_client_exe],
+      env: {
+        'SHALE_BIN': shale_exe.full_path(),
+        'SHALEC_BIN': shalec_exe.full_path(),
+        'DESKTOP_PROTOCOL_CLIENT_BIN': desktop_protocol_client_exe.full_path(),
+      },
+      timeout: 30, suite: 'contract',
+    )
+  endforeach
 
   # Vendored copy of subprojects/wlroots/protocol/wlr-screencopy-unstable-v1.xml
   # (meson's sandbox forbids reaching into a nested subproject's files
