@@ -1048,7 +1048,7 @@
       "name": "keyboard-shortcuts-inhibit-v1",
       "area": "Input",
       "baseline": "missing",
-      "implementation_state": "missing",
+      "implementation_state": "implemented; shortcut forwarding and emergency escape wire-tested",
       "what": "Keyboard shortcuts inhibition",
       "why": "VMs and remote desktops need combinations otherwise consumed by compositor bindings.",
       "implementation": "Not implemented; activate only for focused permitted surface, deactivate on focus/modal/lock transitions and retain a documented emergency escape.",
@@ -1062,7 +1062,12 @@
           "symbol": "planned inhibitor lifecycle"
         }
       ],
-      "evidence": [],
+      "evidence": [
+        {
+          "path": ".wiki/evidence/wayland/WL-37.txt",
+          "level": "PASS: meson test -C build wayland_shortcuts; automated headless behavior only, see remaining acceptance"
+        }
+      ],
       "acceptance": "Active/inactive wire events, real shortcut forwarding, emergency escape, focus and destruction.",
       "original_audit": "VMs and remote desktop can't receive Super combos.",
       "specifications": [

@@ -64,7 +64,7 @@ with tempfile.TemporaryDirectory(prefix='shale-desktop-protocols-') as runtime:
         case = sys.argv[1] if len(sys.argv) > 1 else 'all'
         assert case in {'all', 'shell-map', 'clipboard', 'primary', 'foreign',
                         'xdg-shell', 'power', 'idle', 'bell', 'registry',
-                        'dmabuf', 'content-type', 'output-scale', 'virtual-pointer', 'virtual-keyboard'}, case
+                        'dmabuf', 'content-type', 'output-scale', 'virtual-pointer', 'virtual-keyboard', 'shortcuts'}, case
         if case in ('all', 'clipboard'):
             command('clipboard')
         if case in ('all', 'primary'):
@@ -146,6 +146,12 @@ with tempfile.TemporaryDirectory(prefix='shale-desktop-protocols-') as runtime:
             assert json.loads(ipc('query', '-M', '--json')) == before
         if case in ('all'):
             command('virtual-keyboard')
+        if case in ('all', 'shortcuts'):
+            ipc('wm', '--bind', 'a', '--', env['SHALEC_BIN'], 'config', 'border_width', '17')
+            command('shortcuts')
+            time.sleep(.1)
+            assert ipc('config', 'border_width').strip() == '2'
+            ipc('wm', '--unbind', 'a')
         if case in ('all', 'virtual-keyboard'):
             command('virtual-keyboard')
         if case in ('all', 'virtual-pointer'):

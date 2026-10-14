@@ -126,12 +126,20 @@ static void keyboard_handle_key(struct wl_listener *listener, void *data) {
 
 	/* Both press and release: @-release chords and the mid-chain Escape
 	 * abort need release events too. */
+	bool inhibited = shale_protocols_shortcuts_inhibited(server);
 	bool handled = false;
 	bool forward = false;
 	for (int i = 0; i < nsyms; i++) {
 		bool replay = false;
 		if (released && syms[i] == server->suppress_grab_release) {
 			server->suppress_grab_release = XKB_KEY_NoSymbol;
+			handled = true;
+		} else if (!released && syms[i] == XKB_KEY_Escape &&
+			   (modifiers &
+			    ~(WLR_MODIFIER_CAPS | WLR_MODIFIER_MOD2)) ==
+			       (WLR_MODIFIER_CTRL | WLR_MODIFIER_ALT)) {
+			shale_protocols_release_shortcuts(server);
+			shale_reset_cursor_mode(server);
 			handled = true;
 		} else if (!released && syms[i] == XKB_KEY_Escape &&
 			   server->cursor_mode != SHALE_CURSOR_PASSTHROUGH) {
@@ -147,7 +155,8 @@ static void keyboard_handle_key(struct wl_listener *listener, void *data) {
 		} else if (shale_easymotion_handle_key(server, syms[i],
 						       released)) {
 			handled = true;
-		} else if (shale_bindings_handle_key(server, modifiers, syms[i],
+		} else if (!inhibited &&
+			   shale_bindings_handle_key(server, modifiers, syms[i],
 						     released, &replay)) {
 			handled = true;
 			forward = forward || replay;

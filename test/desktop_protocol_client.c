@@ -21,6 +21,7 @@
 #include "xdg-system-bell-v1-client-protocol.h"
 #include "ext-idle-notify-v1-client-protocol.h"
 #include "content-type-v1-client-protocol.h"
+#include "keyboard-shortcuts-inhibit-unstable-v1-client-protocol.h"
 #include "virtual-keyboard-unstable-v1-client-protocol.h"
 #include "wlr-virtual-pointer-unstable-v1-client-protocol.h"
 #include "wlr-output-management-unstable-v1-client-protocol.h"
@@ -45,6 +46,27 @@ static int dmabuf_count;
 static int relative_count;
 static struct zwp_virtual_keyboard_manager_v1 *virtual_keyboard_manager;
 static unsigned keyboard_keys, keyboard_maps;
+static struct zwp_keyboard_shortcuts_inhibit_manager_v1 *shortcuts_manager;
+static bool shortcuts_active;
+static unsigned shortcuts_inactive;
+static void shortcuts_on(void *d,
+			 struct zwp_keyboard_shortcuts_inhibitor_v1 *i) {
+	(void)d;
+	(void)i;
+	shortcuts_active = true;
+}
+static void shortcuts_off(void *d,
+			  struct zwp_keyboard_shortcuts_inhibitor_v1 *i) {
+	(void)d;
+	(void)i;
+	shortcuts_active = false;
+	shortcuts_inactive++;
+}
+static const struct zwp_keyboard_shortcuts_inhibitor_v1_listener
+    shortcuts_listener = {
+	.active = shortcuts_on,
+	.inactive = shortcuts_off,
+};
 static void keyboard_keymap(void *d, struct wl_keyboard *k, uint32_t f, int fd,
 			    uint32_t size) {
 	(void)d;
@@ -413,6 +435,7 @@ static void registry_global(void *data, struct wl_registry *registry,
 	}
 	BIND(ext_idle_notifier_v1, idle_notifier, 1)
 	BIND(wp_content_type_manager_v1, content_manager, 1)
+	BIND(zwp_keyboard_shortcuts_inhibit_manager_v1, shortcuts_manager, 1)
 	BIND(zwp_virtual_keyboard_manager_v1, virtual_keyboard_manager, 1)
 	BIND(zwlr_virtual_pointer_manager_v1, virtual_pointer_manager, 2)
 #undef BIND
@@ -860,8 +883,21 @@ int main(void) {
 			REQUIRE(pointer_enters > enters &&
 				pointer_buttons == buttons + 2);
 			zwlr_virtual_pointer_v1_destroy(virtual);
-		} else if (!strcmp(command, "virtual-keyboard\n")) {
+		} else if (!strcmp(command, "virtual-keyboard\n") ||
+			   !strcmp(command, "shortcuts\n")) {
 			REQUIRE(virtual_keyboard_manager);
+			struct zwp_keyboard_shortcuts_inhibitor_v1 *shortcut_inhibitor =
+			    NULL;
+			if (!strcmp(command, "shortcuts\n")) {
+				REQUIRE(shortcuts_manager);
+				shortcut_inhibitor =
+				    zwp_keyboard_shortcuts_inhibit_manager_v1_inhibit_shortcuts(
+					shortcuts_manager, surface, seat);
+				zwp_keyboard_shortcuts_inhibitor_v1_add_listener(
+				    shortcut_inhibitor, &shortcuts_listener, NULL);
+				REQUIRE(wl_display_roundtrip(display) >= 0 &&
+					shortcuts_active);
+			}
 			struct zwp_virtual_keyboard_v1 *virtual =
 			    zwp_virtual_keyboard_manager_v1_create_virtual_keyboard(
 				virtual_keyboard_manager, seat);
@@ -872,6 +908,11 @@ int main(void) {
 			struct xkb_keymap *keymap = xkb_keymap_new_from_names(
 			    context, &names, XKB_KEYMAP_COMPILE_NO_FLAGS);
 			REQUIRE(keymap);
+			uint32_t escape_mods =
+			    (1u << xkb_keymap_mod_get_index(
+				 keymap, XKB_MOD_NAME_CTRL)) |
+			    (1u << xkb_keymap_mod_get_index(keymap,
+							    XKB_MOD_NAME_ALT));
 			char *text = xkb_keymap_get_as_string(
 			    keymap, XKB_KEYMAP_FORMAT_TEXT_V1);
 			REQUIRE(text);
@@ -900,6 +941,24 @@ int main(void) {
 			    virtual, 101, 30, WL_KEYBOARD_KEY_STATE_RELEASED);
 			REQUIRE(wl_display_roundtrip(display) >= 0);
 			REQUIRE(keyboard_maps > 0 && keyboard_keys == keys + 2);
+			if (shortcut_inhibitor) {
+				unsigned inactive = shortcuts_inactive;
+				zwp_virtual_keyboard_v1_modifiers(
+				    virtual, escape_mods, 0, 0, 0);
+				zwp_virtual_keyboard_v1_key(
+				    virtual, 102, 1,
+				    WL_KEYBOARD_KEY_STATE_PRESSED);
+				zwp_virtual_keyboard_v1_key(
+				    virtual, 103, 1,
+				    WL_KEYBOARD_KEY_STATE_RELEASED);
+				zwp_virtual_keyboard_v1_modifiers(virtual, 0, 0,
+								  0, 0);
+				REQUIRE(wl_display_roundtrip(display) >= 0);
+				REQUIRE(!shortcuts_active &&
+					shortcuts_inactive == inactive + 1);
+				zwp_keyboard_shortcuts_inhibitor_v1_destroy(
+				    shortcut_inhibitor);
+			}
 			zwp_virtual_keyboard_v1_destroy(virtual);
 		} else if (!strcmp(command, "registry\n")) {
 			REQUIRE(relative_count == 1);

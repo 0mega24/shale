@@ -14,6 +14,7 @@
 #include <wlr/types/wlr_content_type_v1.h>
 #include <wlr/types/wlr_virtual_pointer_v1.h>
 #include <wlr/types/wlr_virtual_keyboard_v1.h>
+#include <wlr/types/wlr_keyboard_shortcuts_inhibit_v1.h>
 #include "shale.h"
 
 struct idle_inhibitor {
@@ -39,6 +40,9 @@ struct shale_protocols {
 	struct wl_listener new_virtual_pointer;
 	struct wlr_virtual_keyboard_manager_v1 *virtual_keyboard_manager;
 	struct wl_listener new_virtual_keyboard;
+	struct wlr_keyboard_shortcuts_inhibit_manager_v1 *shortcuts_manager;
+	struct wl_listener new_shortcuts_inhibitor, keyboard_focus;
+	struct wlr_surface *shortcuts_suspended_surface;
 };
 
 /* Logical visibility, including parent-enabled state, rather than mere
@@ -208,6 +212,55 @@ static void new_virtual_pointer(struct wl_listener *listener, void *data) {
 					       event->suggested_output);
 }
 
+bool shale_protocols_shortcuts_inhibited(struct shale_server *server) {
+	struct shale_protocols *p = server->protocols;
+	if (p == NULL)
+		return false;
+	struct wlr_surface *focused =
+	    server->seat->keyboard_state.focused_surface;
+	bool allowed = !server->session_locked && !server->easymotion.active &&
+		       server->overview.phase == SHALE_OVERVIEW_HIDDEN &&
+		       server->cursor_mode == SHALE_CURSOR_PASSTHROUGH;
+	bool inhibited = false;
+	struct wlr_keyboard_shortcuts_inhibitor_v1 *entry;
+	wl_list_for_each(entry, &p->shortcuts_manager->inhibitors, link) {
+		bool active = allowed && entry->seat == server->seat &&
+			      entry->surface == focused &&
+			      focused != p->shortcuts_suspended_surface;
+		if (active && !entry->active) {
+			shale_bindings_stop_repeat(server);
+			wlr_keyboard_shortcuts_inhibitor_v1_activate(entry);
+		} else if (!active && entry->active) {
+			wlr_keyboard_shortcuts_inhibitor_v1_deactivate(entry);
+		}
+		inhibited |= active;
+	}
+	return inhibited;
+}
+
+void shale_protocols_release_shortcuts(struct shale_server *server) {
+	if (server->protocols == NULL)
+		return;
+	server->protocols->shortcuts_suspended_surface =
+	    server->seat->keyboard_state.focused_surface;
+	shale_protocols_shortcuts_inhibited(server);
+}
+
+static void shortcuts_changed(struct wl_listener *listener, void *data) {
+	(void)data;
+	struct shale_protocols *p =
+	    wl_container_of(listener, p, new_shortcuts_inhibitor);
+	shale_protocols_shortcuts_inhibited(p->server);
+}
+
+static void keyboard_focus_changed(struct wl_listener *listener, void *data) {
+	(void)data;
+	struct shale_protocols *p =
+	    wl_container_of(listener, p, keyboard_focus);
+	p->shortcuts_suspended_surface = NULL;
+	shale_protocols_shortcuts_inhibited(p->server);
+}
+
 static void new_virtual_keyboard(struct wl_listener *listener, void *data) {
 	struct shale_protocols *p =
 	    wl_container_of(listener, p, new_virtual_keyboard);
@@ -219,6 +272,8 @@ static void new_virtual_keyboard(struct wl_listener *listener, void *data) {
 bool shale_protocols_init(struct shale_server *server) {
 	server->protocols = shale_xcalloc(1, sizeof(*server->protocols));
 	server->protocols->server = server;
+	server->protocols->shortcuts_manager =
+	    wlr_keyboard_shortcuts_inhibit_v1_create(server->wl_display);
 	server->protocols->virtual_keyboard_manager =
 	    wlr_virtual_keyboard_manager_v1_create(server->wl_display);
 	server->protocols->virtual_pointer_manager =
@@ -235,7 +290,8 @@ bool shale_protocols_init(struct shale_server *server) {
 	server->protocols->idle_manager =
 	    wlr_idle_inhibit_v1_create(server->wl_display);
 	/* Advisory metadata only: accepting hints does not promise VRR/HDR. */
-	if (server->protocols->virtual_keyboard_manager == NULL ||
+	if (server->protocols->shortcuts_manager == NULL ||
+	    server->protocols->virtual_keyboard_manager == NULL ||
 	    server->protocols->virtual_pointer_manager == NULL ||
 	    wlr_content_type_manager_v1_create(server->wl_display, 1) == NULL ||
 	    server->protocols->relative_manager == NULL ||
@@ -251,6 +307,13 @@ bool shale_protocols_init(struct shale_server *server) {
 		server->protocols = NULL;
 		return false;
 	}
+	server->protocols->new_shortcuts_inhibitor.notify = shortcuts_changed;
+	wl_signal_add(
+	    &server->protocols->shortcuts_manager->events.new_inhibitor,
+	    &server->protocols->new_shortcuts_inhibitor);
+	server->protocols->keyboard_focus.notify = keyboard_focus_changed;
+	wl_signal_add(&server->seat->keyboard_state.events.focus_change,
+		      &server->protocols->keyboard_focus);
 	server->protocols->new_virtual_keyboard.notify = new_virtual_keyboard;
 	wl_signal_add(&server->protocols->virtual_keyboard_manager->events
 			   .new_virtual_keyboard,
@@ -283,6 +346,9 @@ void shale_protocols_finish(struct shale_server *server) {
 			wl_list_remove(&entry->link);
 			free(entry);
 		}
+		wl_list_remove(&server->protocols->keyboard_focus.link);
+		wl_list_remove(
+		    &server->protocols->new_shortcuts_inhibitor.link);
 		wl_list_remove(&server->protocols->new_virtual_keyboard.link);
 		wl_list_remove(&server->protocols->new_virtual_pointer.link);
 		wl_list_remove(&server->protocols->ring.link);

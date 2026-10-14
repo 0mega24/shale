@@ -1555,6 +1555,8 @@ bool shale_protocols_update_idle(struct shale_server *server);
 void shale_protocols_relative_motion(struct shale_server *server,
 				     uint32_t time_msec, double dx, double dy,
 				     double raw_dx, double raw_dy);
+bool shale_protocols_shortcuts_inhibited(struct shale_server *server);
+void shale_protocols_release_shortcuts(struct shale_server *server);
 bool shale_protocols_init(struct shale_server *server);
 void shale_protocols_finish(struct shale_server *server);
 
