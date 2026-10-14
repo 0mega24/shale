@@ -223,7 +223,8 @@ static void test_monitor_pos_and_mode(void) {
 }
 
 static void test_monitor_transform_and_enabled(void) {
-	const char *names[] = {"normal", "0", "90", "180", "270", "flipped",
+	const char *names[] = {"normal",     "0",	    "90",
+			       "180",	     "270",	    "flipped",
 			       "flipped-90", "flipped-180", "flipped-270"};
 	for (size_t i = 0; i < sizeof(names) / sizeof(names[0]); i++) {
 		char *argv[] = {"monitor", "--transform", (char *)names[i]};
@@ -518,9 +519,10 @@ static void test_overview_verbs(void) {
 	CHECK(parse(close, 2, &cmd));
 	CHECK(cmd.u.overview.verb == OVERVIEW_CLOSE);
 
-	char *options[] = {"overview", "open", "--mode", "switch",
-		"--filter", "current-desktop", "--layout", "grid",
-		"--reverse", "--action", "node -f {}"};
+	char *options[] = {"overview", "open",	    "--mode",
+			   "switch",   "--filter",  "current-desktop",
+			   "--layout", "grid",	    "--reverse",
+			   "--action", "node -f {}"};
 	CHECK(parse(options, 11, &cmd));
 	CHECK(strcmp(cmd.u.overview.mode, "switch") == 0);
 	CHECK(strcmp(cmd.u.overview.filter, "current-desktop") == 0);

@@ -100,8 +100,9 @@ static void test_directional_uses_actual_focused_window(void) {
 	struct shale_toplevel focused = {.node = northeast};
 	server.focused_toplevel = &focused;
 
-	/* A client swap moves the focused window to a different leaf. Directional
-	 * navigation must follow that window, not the desktop's stale leaf cache. */
+	/* A client swap moves the focused window to a different leaf.
+	 * Directional navigation must follow that window, not the desktop's
+	 * stale leaf cache. */
 	struct ipc_selector west = sel_dir(DIR_WEST);
 	struct shale_node *n = ipc_selector_resolve_node(&server, &west);
 	CHECK(n != NULL && n->id == 1);
@@ -290,15 +291,20 @@ static void test_monitor_qualified_desktop_selector(void) {
 	    .ref = SEL_NAME,
 	};
 	snprintf(qualified.name, sizeof(qualified.name), "desk-right/2");
-	CHECK(ipc_selector_resolve_desktop_ptr(&server, &qualified) == right_two);
+	CHECK(ipc_selector_resolve_desktop_ptr(&server, &qualified) ==
+	      right_two);
 	snprintf(qualified.name, sizeof(qualified.name), "next/2");
-	CHECK(ipc_selector_resolve_desktop_ptr(&server, &qualified) == right_two);
+	CHECK(ipc_selector_resolve_desktop_ptr(&server, &qualified) ==
+	      right_two);
 	snprintf(qualified.name, sizeof(qualified.name), "focused/3");
-	CHECK(ipc_selector_resolve_desktop_ptr(&server, &qualified) == left->desk);
+	CHECK(ipc_selector_resolve_desktop_ptr(&server, &qualified) ==
+	      left->desk);
 	snprintf(qualified.name, sizeof(qualified.name), "^2/2");
-	CHECK(ipc_selector_resolve_desktop_ptr(&server, &qualified) == right_two);
+	CHECK(ipc_selector_resolve_desktop_ptr(&server, &qualified) ==
+	      right_two);
 	snprintf(qualified.name, sizeof(qualified.name), "^1/3");
-	CHECK(ipc_selector_resolve_desktop_ptr(&server, &qualified) == left->desk);
+	CHECK(ipc_selector_resolve_desktop_ptr(&server, &qualified) ==
+	      left->desk);
 
 	/* .local must disambiguate duplicate names in favor of the focused
 	 * monitor rather than returning the first global match. */

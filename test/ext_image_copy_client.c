@@ -22,7 +22,7 @@ struct advertised_toplevel {
 static struct wl_shm *shm;
 static struct ext_foreign_toplevel_list_v1 *toplevel_list;
 static struct ext_foreign_toplevel_image_capture_source_manager_v1
-	*foreign_source_manager;
+    *foreign_source_manager;
 static struct ext_image_copy_capture_manager_v1 *capture_manager;
 static struct advertised_toplevel *toplevels;
 static uint32_t width, height, shm_format;
@@ -66,7 +66,8 @@ static void handle_closed(void *data,
 	toplevel->handle = NULL;
 }
 
-static const struct ext_foreign_toplevel_handle_v1_listener toplevel_listener = {
+static const struct ext_foreign_toplevel_handle_v1_listener toplevel_listener =
+    {
 	.closed = handle_closed,
 	.done = handle_done,
 	.title = handle_title,
@@ -74,9 +75,9 @@ static const struct ext_foreign_toplevel_handle_v1_listener toplevel_listener = 
 	.identifier = handle_identifier,
 };
 
-static void list_handle_toplevel(
-	void *data, struct ext_foreign_toplevel_list_v1 *list,
-	struct ext_foreign_toplevel_handle_v1 *handle) {
+static void
+list_handle_toplevel(void *data, struct ext_foreign_toplevel_list_v1 *list,
+		     struct ext_foreign_toplevel_handle_v1 *handle) {
 	(void)data;
 	(void)list;
 	struct advertised_toplevel *toplevel = calloc(1, sizeof(*toplevel));
@@ -87,7 +88,7 @@ static void list_handle_toplevel(
 	toplevel->next = toplevels;
 	toplevels = toplevel;
 	ext_foreign_toplevel_handle_v1_add_listener(handle, &toplevel_listener,
-						     toplevel);
+						    toplevel);
 }
 
 static void list_handle_finished(void *data,
@@ -97,8 +98,8 @@ static void list_handle_finished(void *data,
 }
 
 static const struct ext_foreign_toplevel_list_v1_listener list_listener = {
-	.toplevel = list_handle_toplevel,
-	.finished = list_handle_finished,
+    .toplevel = list_handle_toplevel,
+    .finished = list_handle_finished,
 };
 
 static void registry_global(void *data, struct wl_registry *registry,
@@ -112,20 +113,23 @@ static void registry_global(void *data, struct wl_registry *registry,
 			  ext_foreign_toplevel_list_v1_interface.name) == 0) {
 		toplevel_list = wl_registry_bind(
 		    registry, name, &ext_foreign_toplevel_list_v1_interface, 1);
-		ext_foreign_toplevel_list_v1_add_listener(
-		    toplevel_list, &list_listener, NULL);
-	} else if (strcmp(interface,
-			  ext_foreign_toplevel_image_capture_source_manager_v1_interface
-			      .name) == 0) {
+		ext_foreign_toplevel_list_v1_add_listener(toplevel_list,
+							  &list_listener, NULL);
+	} else if (
+	    strcmp(
+		interface,
+		ext_foreign_toplevel_image_capture_source_manager_v1_interface
+		    .name) == 0) {
 		foreign_source_manager = wl_registry_bind(
 		    registry, name,
 		    &ext_foreign_toplevel_image_capture_source_manager_v1_interface,
 		    1);
 	} else if (strcmp(interface,
-			  ext_image_copy_capture_manager_v1_interface.name) == 0) {
+			  ext_image_copy_capture_manager_v1_interface.name) ==
+		   0) {
 		capture_manager = wl_registry_bind(
-		    registry, name, &ext_image_copy_capture_manager_v1_interface,
-		    1);
+		    registry, name,
+		    &ext_image_copy_capture_manager_v1_interface, 1);
 	}
 }
 
@@ -137,22 +141,24 @@ static void registry_global_remove(void *data, struct wl_registry *registry,
 }
 
 static const struct wl_registry_listener registry_listener = {
-	.global = registry_global,
-	.global_remove = registry_global_remove,
+    .global = registry_global,
+    .global_remove = registry_global_remove,
 };
 
-static void session_buffer_size(void *data,
-				struct ext_image_copy_capture_session_v1 *session,
-				uint32_t new_width, uint32_t new_height) {
+static void
+session_buffer_size(void *data,
+		    struct ext_image_copy_capture_session_v1 *session,
+		    uint32_t new_width, uint32_t new_height) {
 	(void)data;
 	(void)session;
 	width = new_width;
 	height = new_height;
 }
 
-static void session_shm_format(void *data,
-			       struct ext_image_copy_capture_session_v1 *session,
-			       uint32_t format) {
+static void
+session_shm_format(void *data,
+		   struct ext_image_copy_capture_session_v1 *session,
+		   uint32_t format) {
 	(void)data;
 	(void)session;
 	if (!have_format) {
@@ -161,17 +167,19 @@ static void session_shm_format(void *data,
 	}
 }
 
-static void session_dmabuf_device(
-	void *data, struct ext_image_copy_capture_session_v1 *session,
-	struct wl_array *device) {
+static void
+session_dmabuf_device(void *data,
+		      struct ext_image_copy_capture_session_v1 *session,
+		      struct wl_array *device) {
 	(void)data;
 	(void)session;
 	(void)device;
 }
 
-static void session_dmabuf_format(
-	void *data, struct ext_image_copy_capture_session_v1 *session,
-	uint32_t format, struct wl_array *modifiers) {
+static void
+session_dmabuf_format(void *data,
+		      struct ext_image_copy_capture_session_v1 *session,
+		      uint32_t format, struct wl_array *modifiers) {
 	(void)data;
 	(void)session;
 	(void)format;
@@ -192,7 +200,8 @@ static void session_stopped(void *data,
 	frame_failed = true;
 }
 
-static const struct ext_image_copy_capture_session_v1_listener session_listener = {
+static const struct ext_image_copy_capture_session_v1_listener
+    session_listener = {
 	.buffer_size = session_buffer_size,
 	.shm_format = session_shm_format,
 	.dmabuf_device = session_dmabuf_device,
@@ -222,8 +231,8 @@ static void frame_damage(void *data,
 }
 
 static void frame_presentation_time(
-	void *data, struct ext_image_copy_capture_frame_v1 *frame,
-	uint32_t tv_sec_hi, uint32_t tv_sec_lo, uint32_t tv_nsec) {
+    void *data, struct ext_image_copy_capture_frame_v1 *frame,
+    uint32_t tv_sec_hi, uint32_t tv_sec_lo, uint32_t tv_nsec) {
 	(void)data;
 	(void)frame;
 	(void)tv_sec_hi;
@@ -248,11 +257,11 @@ static void frame_handle_failed(void *data,
 }
 
 static const struct ext_image_copy_capture_frame_v1_listener frame_listener = {
-	.transform = frame_transform,
-	.damage = frame_damage,
-	.presentation_time = frame_presentation_time,
-	.ready = frame_handle_ready,
-	.failed = frame_handle_failed,
+    .transform = frame_transform,
+    .damage = frame_damage,
+    .presentation_time = frame_presentation_time,
+    .ready = frame_handle_ready,
+    .failed = frame_handle_failed,
 };
 
 static struct wl_buffer *make_buffer(uint32_t stride, size_t size, int *fd_out,
@@ -261,17 +270,17 @@ static struct wl_buffer *make_buffer(uint32_t stride, size_t size, int *fd_out,
 	if (fd < 0 || ftruncate(fd, (off_t)size) != 0) {
 		return NULL;
 	}
-	uint8_t *pixels = mmap(NULL, size, PROT_READ | PROT_WRITE, MAP_SHARED,
-			       fd, 0);
+	uint8_t *pixels =
+	    mmap(NULL, size, PROT_READ | PROT_WRITE, MAP_SHARED, fd, 0);
 	if (pixels == MAP_FAILED) {
 		close(fd);
 		return NULL;
 	}
 	memset(pixels, 0, size);
 	struct wl_shm_pool *pool = wl_shm_create_pool(shm, fd, (int32_t)size);
-	struct wl_buffer *buffer = wl_shm_pool_create_buffer(
-	    pool, 0, (int32_t)width, (int32_t)height, (int32_t)stride,
-	    shm_format);
+	struct wl_buffer *buffer =
+	    wl_shm_pool_create_buffer(pool, 0, (int32_t)width, (int32_t)height,
+				      (int32_t)stride, shm_format);
 	wl_shm_pool_destroy(pool);
 	*fd_out = fd;
 	*pixels_out = pixels;
@@ -292,7 +301,8 @@ int main(int argc, char **argv) {
 
 	if (shm == NULL || toplevel_list == NULL ||
 	    foreign_source_manager == NULL || capture_manager == NULL) {
-		fprintf(stderr, "ext_image_copy_client: missing capture globals\n");
+		fprintf(stderr,
+			"ext_image_copy_client: missing capture globals\n");
 		return 1;
 	}
 
@@ -317,9 +327,9 @@ int main(int argc, char **argv) {
 		foreign_source_manager, target->handle);
 	struct ext_image_copy_capture_session_v1 *session =
 	    ext_image_copy_capture_manager_v1_create_session(capture_manager,
-						       source, 0);
-	ext_image_copy_capture_session_v1_add_listener(session, &session_listener,
-						       NULL);
+							     source, 0);
+	ext_image_copy_capture_session_v1_add_listener(session,
+						       &session_listener, NULL);
 	while (!constraints_done && !frame_failed) {
 		if (wl_display_dispatch(display) == -1) {
 			return 1;
@@ -357,11 +367,11 @@ int main(int argc, char **argv) {
 	}
 	struct ext_image_copy_capture_frame_v1 *frame =
 	    ext_image_copy_capture_session_v1_create_frame(session);
-	ext_image_copy_capture_frame_v1_add_listener(frame, &frame_listener, NULL);
+	ext_image_copy_capture_frame_v1_add_listener(frame, &frame_listener,
+						     NULL);
 	ext_image_copy_capture_frame_v1_attach_buffer(frame, buffer);
-	ext_image_copy_capture_frame_v1_damage_buffer(frame, 0, 0,
-						      (int32_t)width,
-						      (int32_t)height);
+	ext_image_copy_capture_frame_v1_damage_buffer(
+	    frame, 0, 0, (int32_t)width, (int32_t)height);
 	ext_image_copy_capture_frame_v1_capture(frame);
 	while (!frame_ready && !frame_failed) {
 		if (wl_display_dispatch(display) == -1) {

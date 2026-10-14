@@ -22,8 +22,7 @@ struct close_test_buffer {
 };
 
 static void close_test_buffer_destroy(struct wlr_buffer *buffer) {
-	struct close_test_buffer *test =
-	    wl_container_of(buffer, test, base);
+	struct close_test_buffer *test = wl_container_of(buffer, test, base);
 	wlr_buffer_finish(buffer);
 	free(test);
 }
@@ -147,7 +146,8 @@ static void test_swap_clients_animates_from_previous_locations(void) {
 	shale_tree_insert_receptacle(&server);
 	shale_tree_insert_receptacle(&server);
 	struct shale_node *left = shale_first_extrema(server.mon->desk->root);
-	struct shale_node *right = shale_next_leaf(left, server.mon->desk->root);
+	struct shale_node *right =
+	    shale_next_leaf(left, server.mon->desk->root);
 	struct shale_toplevel a = {.server = &server, .node = left};
 	struct shale_toplevel b = {.server = &server, .node = right};
 	a.scene_tree = wlr_scene_tree_create(
@@ -215,10 +215,8 @@ static void test_edge_drop_changes_split_orientation(void) {
 	struct shale_node *a = leaf(1);
 	struct shale_node *moving = leaf(2);
 	struct shale_node *target = leaf(3);
-	struct shale_node *stack =
-	    container(a, moving, TYPE_HORIZONTAL, 0.5);
-	server.mon->desk->root =
-	    container(stack, target, TYPE_VERTICAL, 0.5);
+	struct shale_node *stack = container(a, moving, TYPE_HORIZONTAL, 0.5);
+	server.mon->desk->root = container(stack, target, TYPE_VERTICAL, 0.5);
 	shale_apply_layout(&server, server.mon->desk->root,
 			   (struct wlr_box){0, 0, 400, 300});
 
@@ -234,8 +232,8 @@ static void test_edge_drop_changes_split_orientation(void) {
 	toplevel.last_outer_box = moving->rectangle;
 	toplevel.has_outer_box = true;
 	struct wlr_box moving_from = moving->rectangle;
-	CHECK(shale_tree_move_toplevel_to_edge(
-	    &server, &toplevel, target, SHALE_DROP_EAST));
+	CHECK(shale_tree_move_toplevel_to_edge(&server, &toplevel, target,
+					       SHALE_DROP_EAST));
 	CHECK(target->parent == moving->parent);
 	CHECK(target->parent->split_type == TYPE_VERTICAL);
 	CHECK(target->parent->first_child == target);
@@ -262,21 +260,21 @@ static void test_edge_drop_rejects_invalid_split_locations(void) {
 	    .node = moving,
 	};
 	moving->client = &toplevel;
-	target->client = &(struct shale_toplevel){.server = &server,
-						 .node = target};
+	target->client =
+	    &(struct shale_toplevel){.server = &server, .node = target};
 
 	/* Each half would be narrower than layout.min_window_width=80. */
-	CHECK(!shale_tree_can_move_toplevel_to_edge(
-	    &server, &toplevel, target, SHALE_DROP_EAST));
-	CHECK(!shale_tree_move_toplevel_to_edge(
-	    &server, &toplevel, target, SHALE_DROP_EAST));
+	CHECK(!shale_tree_can_move_toplevel_to_edge(&server, &toplevel, target,
+						    SHALE_DROP_EAST));
+	CHECK(!shale_tree_move_toplevel_to_edge(&server, &toplevel, target,
+						SHALE_DROP_EAST));
 	CHECK(server.mon->desk->root->first_child == moving);
 	CHECK(server.mon->desk->root->second_child == target);
 
 	/* Monocle has no visible edge insertion locations. */
 	server.mon->desk->layout = DESKTOP_MONOCLE;
-	CHECK(!shale_tree_can_move_toplevel_to_edge(
-	    &server, &toplevel, target, SHALE_DROP_SOUTH));
+	CHECK(!shale_tree_can_move_toplevel_to_edge(&server, &toplevel, target,
+						    SHALE_DROP_SOUTH));
 }
 
 static void test_edge_drop_rejects_existing_sibling_position(void) {
@@ -293,22 +291,22 @@ static void test_edge_drop_rejects_existing_sibling_position(void) {
 	    .node = moving,
 	};
 	moving->client = &toplevel;
-	target->client = &(struct shale_toplevel){.server = &server,
-						 .node = target};
+	target->client =
+	    &(struct shale_toplevel){.server = &server, .node = target};
 
 	/* The top window is already north of its lower sibling. */
-	CHECK(!shale_tree_can_move_toplevel_to_edge(
-	    &server, &toplevel, target, SHALE_DROP_NORTH));
-	CHECK(!shale_tree_move_toplevel_to_edge(
-	    &server, &toplevel, target, SHALE_DROP_NORTH));
+	CHECK(!shale_tree_can_move_toplevel_to_edge(&server, &toplevel, target,
+						    SHALE_DROP_NORTH));
+	CHECK(!shale_tree_move_toplevel_to_edge(&server, &toplevel, target,
+						SHALE_DROP_NORTH));
 	CHECK(server.mon->desk->root->first_child == moving);
 	CHECK(server.mon->desk->root->second_child == target);
 
 	/* South reverses their order; west changes the split axis. */
-	CHECK(shale_tree_can_move_toplevel_to_edge(
-	    &server, &toplevel, target, SHALE_DROP_SOUTH));
-	CHECK(shale_tree_can_move_toplevel_to_edge(
-	    &server, &toplevel, target, SHALE_DROP_WEST));
+	CHECK(shale_tree_can_move_toplevel_to_edge(&server, &toplevel, target,
+						   SHALE_DROP_SOUTH));
+	CHECK(shale_tree_can_move_toplevel_to_edge(&server, &toplevel, target,
+						   SHALE_DROP_WEST));
 }
 
 static void test_tiled_move_preview_fades_and_moves_independently(void) {
@@ -320,16 +318,15 @@ static void test_tiled_move_preview_fades_and_moves_independently(void) {
 	memcpy(server.tiled_move_preview_color,
 	       (float[4]){0.2f, 0.4f, 0.6f, 0.8f},
 	       sizeof(server.tiled_move_preview_color));
-	server.tiled_move_preview_fade_anim =
-	    (struct shale_animation_state){
-		.active = true,
-		.start_ms = 100,
-		.duration_ms = 100,
-		.curve = {.kind = SHALE_CURVE_EASE_OUT_SMOOTHSTEP},
-		.tracks = SHALE_ANIM_TRACK_OPACITY,
-		.opacity_from = 0.0,
-		.opacity_to = 1.0,
-	    };
+	server.tiled_move_preview_fade_anim = (struct shale_animation_state){
+	    .active = true,
+	    .start_ms = 100,
+	    .duration_ms = 100,
+	    .curve = {.kind = SHALE_CURVE_EASE_OUT_SMOOTHSTEP},
+	    .tracks = SHALE_ANIM_TRACK_OPACITY,
+	    .opacity_from = 0.0,
+	    .opacity_to = 1.0,
+	};
 	server.tiled_move_preview_box = (struct wlr_box){0, 10, 10, 20};
 
 	CHECK(shale_tiled_move_preview_tick(&server, 150));
@@ -379,8 +376,8 @@ static void test_empty_desktop_preview_is_centered_and_scaled(void) {
 	CHECK(preview.width == 720);
 	CHECK(preview.height == 360);
 
-	preview = shale_tiled_empty_drop_box(
-	    (struct wlr_box){0, 0, 100, 100}, 2.0);
+	preview =
+	    shale_tiled_empty_drop_box((struct wlr_box){0, 0, 100, 100}, 2.0);
 	CHECK(preview.x == 0 && preview.y == 0);
 	CHECK(preview.width == 100 && preview.height == 100);
 }
@@ -428,10 +425,10 @@ static void test_fx_blur_precedes_window_content(void) {
 	toplevel.content_tree = wlr_scene_tree_create(toplevel.scene_tree);
 	CHECK(toplevel.content_tree != NULL);
 
-	struct wlr_scene_node *first = wl_container_of(
-	    toplevel.scene_tree->children.next, first, link);
-	struct wlr_scene_node *second = wl_container_of(first->link.next, second,
-							 link);
+	struct wlr_scene_node *first =
+	    wl_container_of(toplevel.scene_tree->children.next, first, link);
+	struct wlr_scene_node *second =
+	    wl_container_of(first->link.next, second, link);
 	CHECK(first == &toplevel.blur->node);
 	CHECK(second == &toplevel.content_tree->node);
 	CHECK(second->link.next == &toplevel.scene_tree->children);
@@ -458,12 +455,12 @@ static void test_close_snapshot_uses_relative_buffer_coordinates(void) {
 
 	CHECK(shale_scene_start_close_snapshot(
 	    &server, shale_fx_layer(&server, SHALE_FX_FADE), &source->node,
-	    (struct wlr_box){100, 50, 20, 10},
-	    (struct wlr_box){100, 50, 10, 5}, SHALE_ANIM_TRACK_OPACITY, 1.0,
-	    0.0, 200, (struct shale_curve){.kind = SHALE_CURVE_LINEAR}));
+	    (struct wlr_box){100, 50, 20, 10}, (struct wlr_box){100, 50, 10, 5},
+	    SHALE_ANIM_TRACK_OPACITY, 1.0, 0.0, 200,
+	    (struct shale_curve){.kind = SHALE_CURVE_LINEAR}));
 	struct wlr_scene_tree *fade = shale_fx_layer(&server, SHALE_FX_FADE);
-	struct wlr_scene_node *snapshot_node = wl_container_of(
-	    fade->children.next, snapshot_node, link);
+	struct wlr_scene_node *snapshot_node =
+	    wl_container_of(fade->children.next, snapshot_node, link);
 	CHECK(snapshot_node->x == 100);
 	CHECK(snapshot_node->y == 50);
 	struct wlr_scene_tree *snapshot =
@@ -920,8 +917,7 @@ static void test_monitor_resume_rebinds_by_cached_identity(void) {
 	struct shale_monitor *laptop = shale_monitor_bind_output(
 	    &server, &old_laptop, "eDP-1", (struct wlr_box){0, 0, 300, 200});
 	struct shale_monitor *external = shale_monitor_bind_output(
-	    &server, &old_external, "DP-2",
-	    (struct wlr_box){300, 0, 300, 200});
+	    &server, &old_external, "DP-2", (struct wlr_box){300, 0, 300, 200});
 	struct shale_desktop *laptop_desktop = laptop->desk;
 	struct shale_desktop *external_desktop = external->desk;
 	uint32_t laptop_id = laptop->id;
@@ -942,8 +938,7 @@ static void test_monitor_resume_rebinds_by_cached_identity(void) {
 	struct shale_output new_external = {.wlr_output = &wlr_external};
 	struct shale_output new_laptop = {.wlr_output = &wlr_laptop};
 	struct shale_monitor *rebound_external = shale_monitor_bind_output(
-	    &server, &new_external, "DP-2",
-	    (struct wlr_box){300, 0, 300, 200});
+	    &server, &new_external, "DP-2", (struct wlr_box){300, 0, 300, 200});
 	struct shale_monitor *rebound_laptop = shale_monitor_bind_output(
 	    &server, &new_laptop, "eDP-1", (struct wlr_box){0, 0, 300, 200});
 
@@ -984,8 +979,7 @@ static void test_monitor_resume_applies_unplug_to_missing_identity(void) {
 	struct shale_monitor *laptop = shale_monitor_bind_output(
 	    &server, &old_laptop, "eDP-1", (struct wlr_box){0, 0, 300, 200});
 	struct shale_monitor *external = shale_monitor_bind_output(
-	    &server, &old_external, "DP-2",
-	    (struct wlr_box){300, 0, 300, 200});
+	    &server, &old_external, "DP-2", (struct wlr_box){300, 0, 300, 200});
 	laptop->output = NULL;
 	external->output = NULL;
 	laptop->session_suspended = true;
@@ -995,9 +989,9 @@ static void test_monitor_resume_applies_unplug_to_missing_identity(void) {
 
 	/* Only the laptop returns. The absent external is now a real unplug. */
 	struct shale_output new_laptop = {.wlr_output = &wlr_laptop};
-	CHECK(shale_monitor_bind_output(
-		  &server, &new_laptop, "eDP-1",
-		  (struct wlr_box){0, 0, 300, 200}) == laptop);
+	CHECK(shale_monitor_bind_output(&server, &new_laptop, "eDP-1",
+					(struct wlr_box){0, 0, 300, 200}) ==
+	      laptop);
 	shale_output_reconcile_session_resume(&server);
 	CHECK(server.mon_head == laptop && server.mon_tail == laptop);
 	CHECK(laptop->output == &new_laptop);
@@ -1208,8 +1202,7 @@ static void test_tiled_keyboard_resize_adjusts_nearest_fence(void) {
 	setup_server(&server, 400, 200);
 	struct shale_node *left = leaf(1);
 	struct shale_node *right = leaf(2);
-	struct shale_node *root =
-	    container(left, right, TYPE_VERTICAL, 0.5);
+	struct shale_node *root = container(left, right, TYPE_VERTICAL, 0.5);
 	server.mon->desk->root = root;
 	server.mon->desk->focus = left;
 	shale_apply_layout(&server, root, (struct wlr_box){0, 0, 400, 200});

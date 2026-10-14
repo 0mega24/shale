@@ -249,7 +249,8 @@ static void xwayland_surface_destroy(struct wl_listener *listener, void *data) {
 		}
 	}
 	if (toplevel->image_capture_scene != NULL) {
-		wlr_scene_node_destroy(&toplevel->image_capture_scene->tree.node);
+		wlr_scene_node_destroy(
+		    &toplevel->image_capture_scene->tree.node);
 		toplevel->image_capture_scene = NULL;
 		toplevel->image_capture_tree = NULL;
 		toplevel->image_capture_source = NULL;

@@ -89,7 +89,8 @@ static bool commit_configuration(struct shale_server *server,
 		}
 	}
 	if (enabled_count == 0) {
-		shale_log_warn("output-management rejected configuration with no enabled outputs");
+		shale_log_warn("output-management rejected configuration with "
+			       "no enabled outputs");
 		return false;
 	}
 	size_t states_len = 0;

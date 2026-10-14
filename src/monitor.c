@@ -80,7 +80,8 @@ static void insert_monitor_sorted(struct shale_server *server,
 static void cache_output_identity(struct shale_monitor *m,
 				  struct shale_output *output,
 				  const char *connector) {
-	struct wlr_output *wlr_output = output != NULL ? output->wlr_output : NULL;
+	struct wlr_output *wlr_output =
+	    output != NULL ? output->wlr_output : NULL;
 	const char *safe_connector = connector != NULL ? connector : "";
 	const char *make = "unknown";
 	const char *model = "unknown";
@@ -117,10 +118,11 @@ static void output_identity(struct shale_output *output, const char *connector,
 	snprintf(identity, identity_len, "%s", scratch.identity);
 }
 
-static struct shale_monitor *find_output_less_monitor(
-    struct shale_server *server, const char *identity) {
+static struct shale_monitor *
+find_output_less_monitor(struct shale_server *server, const char *identity) {
 	/* A suspended or parked monitor must reclaim only its own recreated
-	 * output. DRM connector enumeration order is not stable across resume. */
+	 * output. DRM connector enumeration order is not stable across resume.
+	 */
 	for (struct shale_monitor *m = server->mon_head; m != NULL;
 	     m = m->next) {
 		if (m->output == NULL && m->identity[0] != '\0' &&
@@ -128,7 +130,8 @@ static struct shale_monitor *find_output_less_monitor(
 			return m;
 		}
 	}
-	/* The single bootstrap monitor has no identity until the first output. */
+	/* The single bootstrap monitor has no identity until the first output.
+	 */
 	for (struct shale_monitor *m = server->mon_head; m != NULL;
 	     m = m->next) {
 		if (m->output == NULL && m->identity[0] == '\0') {

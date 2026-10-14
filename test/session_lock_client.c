@@ -34,7 +34,7 @@ static void buffer_release(void *data, struct wl_buffer *buffer) {
 }
 
 static const struct wl_buffer_listener buffer_listener = {
-	.release = buffer_release,
+    .release = buffer_release,
 };
 
 static void configure(void *data, struct ext_session_lock_surface_v1 *surface,
@@ -62,14 +62,15 @@ static void configure(void *data, struct ext_session_lock_surface_v1 *surface,
 	close(fd);
 	munmap(pixels, size);
 	wl_surface_attach(output->surface, buffer, 0, 0);
-	wl_surface_damage(output->surface, 0, 0, (int32_t)width, (int32_t)height);
+	wl_surface_damage(output->surface, 0, 0, (int32_t)width,
+			  (int32_t)height);
 	wl_surface_commit(output->surface);
 	printf("mapped %ux%u\n", width, height);
 	fflush(stdout);
 }
 
 static const struct ext_session_lock_surface_v1_listener surface_listener = {
-	.configure = configure,
+    .configure = configure,
 };
 
 static void create_surface(struct lock_output *output) {
@@ -77,7 +78,7 @@ static void create_surface(struct lock_output *output) {
 	output->lock_surface = ext_session_lock_v1_get_lock_surface(
 	    lock, output->surface, output->output);
 	ext_session_lock_surface_v1_add_listener(output->lock_surface,
-						&surface_listener, output);
+						 &surface_listener, output);
 }
 
 static void global(void *data, struct wl_registry *registry, uint32_t name,
@@ -85,36 +86,41 @@ static void global(void *data, struct wl_registry *registry, uint32_t name,
 	(void)data;
 	(void)version;
 	if (strcmp(interface, wl_compositor_interface.name) == 0) {
-		compositor = wl_registry_bind(registry, name, &wl_compositor_interface, 4);
+		compositor = wl_registry_bind(registry, name,
+					      &wl_compositor_interface, 4);
 	} else if (strcmp(interface, wl_shm_interface.name) == 0) {
 		shm = wl_registry_bind(registry, name, &wl_shm_interface, 1);
-	} else if (strcmp(interface, ext_session_lock_manager_v1_interface.name) == 0) {
-		manager = wl_registry_bind(registry, name,
-					  &ext_session_lock_manager_v1_interface, 1);
+	} else if (strcmp(interface,
+			  ext_session_lock_manager_v1_interface.name) == 0) {
+		manager = wl_registry_bind(
+		    registry, name, &ext_session_lock_manager_v1_interface, 1);
 	} else if (strcmp(interface, wl_output_interface.name) == 0) {
 		if (output_count == 16) {
 			exit(1);
 		}
 		struct lock_output *output = &outputs[output_count++];
-		output->output = wl_registry_bind(registry, name, &wl_output_interface, 1);
+		output->output =
+		    wl_registry_bind(registry, name, &wl_output_interface, 1);
 		if (lock != NULL && map_surfaces) {
 			create_surface(output);
 		}
 	}
 }
 
-static void global_remove(void *data, struct wl_registry *registry, uint32_t name) {
+static void global_remove(void *data, struct wl_registry *registry,
+			  uint32_t name) {
 	(void)data;
 	(void)registry;
 	(void)name;
 }
 
 static const struct wl_registry_listener registry_listener = {
-	.global = global,
-	.global_remove = global_remove,
+    .global = global,
+    .global_remove = global_remove,
 };
 
-static void handle_locked(void *data, struct ext_session_lock_v1 *session_lock) {
+static void handle_locked(void *data,
+			  struct ext_session_lock_v1 *session_lock) {
 	(void)data;
 	(void)session_lock;
 	locked = true;
@@ -122,7 +128,8 @@ static void handle_locked(void *data, struct ext_session_lock_v1 *session_lock) 
 	fflush(stdout);
 }
 
-static void handle_finished(void *data, struct ext_session_lock_v1 *session_lock) {
+static void handle_finished(void *data,
+			    struct ext_session_lock_v1 *session_lock) {
 	(void)data;
 	(void)session_lock;
 	finished = true;
@@ -131,8 +138,8 @@ static void handle_finished(void *data, struct ext_session_lock_v1 *session_lock
 }
 
 static const struct ext_session_lock_v1_listener lock_listener = {
-	.locked = handle_locked,
-	.finished = handle_finished,
+    .locked = handle_locked,
+    .finished = handle_finished,
 };
 
 int main(int argc, char **argv) {
@@ -143,8 +150,8 @@ int main(int argc, char **argv) {
 	}
 	struct wl_registry *registry = wl_display_get_registry(display);
 	wl_registry_add_listener(registry, &registry_listener, NULL);
-	if (wl_display_roundtrip(display) < 0 || manager == NULL || compositor == NULL ||
-	    shm == NULL || output_count == 0) {
+	if (wl_display_roundtrip(display) < 0 || manager == NULL ||
+	    compositor == NULL || shm == NULL || output_count == 0) {
 		return 1;
 	}
 	lock = ext_session_lock_manager_v1_lock(manager);

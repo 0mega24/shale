@@ -732,13 +732,14 @@ static bool parse_monitor(int argc, char **argv,
 			char *end = NULL;
 			act->scale = strtod(argv[i], &end);
 			if (!isfinite(act->scale) || act->scale < 1.0 ||
-			    act->scale != (double)(long)act->scale || end == argv[i] ||
-			    *end != '\0') {
+			    act->scale != (double)(long)act->scale ||
+			    end == argv[i] || *end != '\0') {
 				snprintf(
 				    err, errlen,
 				    "--scale requires a whole number >= 1 "
 				    "(fractional per-output scaling is not "
-				    "implemented, see .wiki/MASTER.md), got '%s'",
+				    "implemented, see .wiki/MASTER.md), got "
+				    "'%s'",
 				    argv[i]);
 				return false;
 			}
@@ -767,7 +768,8 @@ static bool parse_monitor(int argc, char **argv,
 				return false;
 			}
 			enum wl_output_transform transform;
-			if (!shale_output_transform_parse(argv[i], &transform)) {
+			if (!shale_output_transform_parse(argv[i],
+							  &transform)) {
 				snprintf(err, errlen, "invalid transform '%s'",
 					 argv[i]);
 				return false;
@@ -1289,18 +1291,23 @@ static bool parse_overview(int argc, char **argv,
 		char *dest = NULL;
 		size_t destlen = 0;
 		if (strcmp(flag, "--mode") == 0) {
-			dest = out->mode; destlen = sizeof(out->mode);
+			dest = out->mode;
+			destlen = sizeof(out->mode);
 		} else if (strcmp(flag, "--filter") == 0) {
-			dest = out->filter; destlen = sizeof(out->filter);
+			dest = out->filter;
+			destlen = sizeof(out->filter);
 		} else if (strcmp(flag, "--layout") == 0) {
-			dest = out->layout; destlen = sizeof(out->layout);
+			dest = out->layout;
+			destlen = sizeof(out->layout);
 		} else if (strcmp(flag, "--action") == 0) {
-			dest = out->action; destlen = sizeof(out->action);
+			dest = out->action;
+			destlen = sizeof(out->action);
 		} else if (strcmp(flag, "--reverse") == 0) {
 			out->reverse = true;
 			continue;
 		} else {
-			snprintf(err, errlen, "unknown overview flag '%s'", flag);
+			snprintf(err, errlen, "unknown overview flag '%s'",
+				 flag);
 			return false;
 		}
 		if (i >= argc) {

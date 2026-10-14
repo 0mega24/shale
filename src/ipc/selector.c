@@ -115,7 +115,8 @@ static struct shale_node *focused_node(struct shale_server *server,
 	if (focused != NULL) {
 		for (int i = 0; i < candidate_count; i++) {
 			if (candidates[i]->client != NULL &&
-			    shale_toplevel_surface(candidates[i]->client) == focused) {
+			    shale_toplevel_surface(candidates[i]->client) ==
+				focused) {
 				return candidates[i];
 			}
 		}
@@ -134,9 +135,10 @@ static int interval_gap(int a_start, int a_end, int b_start, int b_end) {
 	return 0;
 }
 
-static struct shale_node *resolve_direction(
-    struct shale_server *server, const struct ipc_selector *sel,
-    struct shale_node **candidates, int candidate_count) {
+static struct shale_node *resolve_direction(struct shale_server *server,
+					    const struct ipc_selector *sel,
+					    struct shale_node **candidates,
+					    int candidate_count) {
 	struct shale_node *focus =
 	    focused_node(server, candidates, candidate_count);
 	if (focus == NULL) {
@@ -160,7 +162,8 @@ static struct shale_node *resolve_direction(
 		    !node_matches_filters(candidate, sel)) {
 			continue;
 		}
-		if (sel->local && node_desktop(server, candidate) != focus_desktop) {
+		if (sel->local &&
+		    node_desktop(server, candidate) != focus_desktop) {
 			continue;
 		}
 		struct shale_desktop *candidate_desktop =
@@ -169,8 +172,10 @@ static struct shale_node *resolve_direction(
 		    candidate_desktop->monitor != focus_monitor) {
 			continue;
 		}
-		int cx = candidate->rectangle.x + candidate->rectangle.width / 2;
-		int cy = candidate->rectangle.y + candidate->rectangle.height / 2;
+		int cx =
+		    candidate->rectangle.x + candidate->rectangle.width / 2;
+		int cy =
+		    candidate->rectangle.y + candidate->rectangle.height / 2;
 		bool in_dir;
 		switch (sel->dir) {
 		case DIR_WEST:
@@ -192,23 +197,30 @@ static struct shale_node *resolve_direction(
 			continue;
 		}
 		bool horizontal = sel->dir == DIR_WEST || sel->dir == DIR_EAST;
-		long primary = horizontal ? labs((long)cx - fx) : labs((long)cy - fy);
-		long secondary = horizontal ? labs((long)cy - fy) : labs((long)cx - fx);
+		long primary =
+		    horizontal ? labs((long)cx - fx) : labs((long)cy - fy);
+		long secondary =
+		    horizontal ? labs((long)cy - fy) : labs((long)cx - fx);
 		int gap = horizontal
-			? interval_gap(focus->rectangle.y,
-				       focus->rectangle.y + focus->rectangle.height,
-				       candidate->rectangle.y,
-				       candidate->rectangle.y + candidate->rectangle.height)
-			: interval_gap(focus->rectangle.x,
-				       focus->rectangle.x + focus->rectangle.width,
-				       candidate->rectangle.x,
-				       candidate->rectangle.x + candidate->rectangle.width);
+			      ? interval_gap(focus->rectangle.y,
+					     focus->rectangle.y +
+						 focus->rectangle.height,
+					     candidate->rectangle.y,
+					     candidate->rectangle.y +
+						 candidate->rectangle.height)
+			      : interval_gap(focus->rectangle.x,
+					     focus->rectangle.x +
+						 focus->rectangle.width,
+					     candidate->rectangle.x,
+					     candidate->rectangle.x +
+						 candidate->rectangle.width);
 		bool better = best == NULL;
 		if (!better && (gap == 0) != (best_gap == 0)) {
 			better = gap == 0;
 		} else if (!better && gap == best_gap &&
 			   (primary < best_primary ||
-			    (primary == best_primary && secondary < best_secondary))) {
+			    (primary == best_primary &&
+			     secondary < best_secondary))) {
 			better = true;
 		} else if (!better && gap != 0 && best_gap != 0 &&
 			   (gap < best_gap ||
@@ -323,14 +335,16 @@ ipc_selector_resolve_desktop_ptr(struct shale_server *server,
 		return m->desk_tail;
 	case SEL_NAME:
 		/* A desktop name is only globally unique by convention.  Accept
-		 * MONITOR/DESKTOP so duplicate names in per-monitor rings remain
-		 * addressable, including relative focused/next/prev monitors. */
+		 * MONITOR/DESKTOP so duplicate names in per-monitor rings
+		 * remain addressable, including relative focused/next/prev
+		 * monitors. */
 		const char *desktop_name = sel->name;
 		const char *slash = strrchr(sel->name, '/');
 		if (slash != NULL) {
 			char monitor_name[128];
 			size_t len = (size_t)(slash - sel->name);
-			if (len == 0 || len >= sizeof(monitor_name) || slash[1] == '\0') {
+			if (len == 0 || len >= sizeof(monitor_name) ||
+			    slash[1] == '\0') {
 				return NULL;
 			}
 			memcpy(monitor_name, sel->name, len);
@@ -365,15 +379,21 @@ ipc_selector_resolve_desktop_ptr(struct shale_server *server,
 				}
 			} else {
 				m = NULL;
-				for (struct shale_monitor *candidate = server->mon_head;
-				     candidate != NULL; candidate = candidate->next) {
+				for (struct shale_monitor *candidate =
+					 server->mon_head;
+				     candidate != NULL;
+				     candidate = candidate->next) {
 					char identity[128];
 					shale_monitor_identity_string(
-					    candidate, identity, sizeof(identity));
-					if (strcmp(candidate->name, monitor_name) == 0 ||
-					    strcmp(shale_monitor_connector(candidate),
+					    candidate, identity,
+					    sizeof(identity));
+					if (strcmp(candidate->name,
 						   monitor_name) == 0 ||
-					    strcmp(identity, monitor_name) == 0) {
+					    strcmp(shale_monitor_connector(
+						       candidate),
+						   monitor_name) == 0 ||
+					    strcmp(identity, monitor_name) ==
+						0) {
 						m = candidate;
 						break;
 					}
@@ -388,7 +408,8 @@ ipc_selector_resolve_desktop_ptr(struct shale_server *server,
 
 		if (desktop_name[0] == '^') {
 			char *end;
-			unsigned long index = strtoul(desktop_name + 1, &end, 10);
+			unsigned long index =
+			    strtoul(desktop_name + 1, &end, 10);
 			if (index == 0 || *end != '\0') {
 				return NULL;
 			}

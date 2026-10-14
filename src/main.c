@@ -130,12 +130,11 @@ static int handle_lua_reload(int signal_number, void *data) {
 
 /* Routes wlroots' own log output through shale_log so it shares stderr
  * formatting and, when configured, the same rotated on-disk file. */
-static void handle_wlr_log(enum wlr_log_importance importance,
-			   const char *fmt, va_list args)
-    __attribute__((format(printf, 2, 0)));
+static void handle_wlr_log(enum wlr_log_importance importance, const char *fmt,
+			   va_list args) __attribute__((format(printf, 2, 0)));
 
-static void handle_wlr_log(enum wlr_log_importance importance,
-			   const char *fmt, va_list args) {
+static void handle_wlr_log(enum wlr_log_importance importance, const char *fmt,
+			   va_list args) {
 	enum shale_log_level level;
 	switch (importance) {
 	case WLR_ERROR:
@@ -161,9 +160,11 @@ static bool shale_capture_global_is_privileged(struct shale_server *server,
 	       (server->ext_output_image_capture_source_manager != NULL &&
 		global ==
 		    server->ext_output_image_capture_source_manager->global) ||
-	       (server->ext_foreign_toplevel_image_capture_source_manager != NULL &&
-		global == server->ext_foreign_toplevel_image_capture_source_manager
-			      ->global) ||
+	       (server->ext_foreign_toplevel_image_capture_source_manager !=
+		    NULL &&
+		global ==
+		    server->ext_foreign_toplevel_image_capture_source_manager
+			->global) ||
 	       (server->security_context_manager != NULL &&
 		global == server->security_context_manager->global);
 }
@@ -243,7 +244,8 @@ int main(int argc, char *argv[]) {
 		}
 	}
 	if (optind < argc) {
-		printf("Usage: %s [-s startup command] [-l log file]\n", argv[0]);
+		printf("Usage: %s [-s startup command] [-l log file]\n",
+		       argv[0]);
 		return 0;
 	}
 

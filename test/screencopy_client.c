@@ -265,20 +265,27 @@ static int capture_one_frame(struct wl_display *display) {
 		    buf_format != WL_SHM_FORMAT_ARGB8888 &&
 		    buf_format != WL_SHM_FORMAT_XBGR8888 &&
 		    buf_format != WL_SHM_FORMAT_ABGR8888) {
-			fprintf(stderr, "unsupported format %u for pixel assertion\n", buf_format);
+			fprintf(stderr,
+				"unsupported format %u for pixel assertion\n",
+				buf_format);
 			return 1;
 		}
 		for (uint32_t y = 0; y < buf_height; y++) {
 			for (uint32_t x = 0; x < buf_width; x++) {
 				uint32_t pixel;
-				memcpy(&pixel, (uint8_t *)pixels + y * buf_stride + x * 4, 4);
+				memcpy(&pixel,
+				       (uint8_t *)pixels + y * buf_stride +
+					   x * 4,
+				       4);
 				if ((pixel & 0x00ffffff) != 0) {
 					black = false;
 				}
 			}
 		}
 		if ((expect_black && !black) || (expect_not_black && black)) {
-			fprintf(stderr, "capture pixel assertion failed: black=%d\n", black);
+			fprintf(stderr,
+				"capture pixel assertion failed: black=%d\n",
+				black);
 			return 1;
 		}
 	}

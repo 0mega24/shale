@@ -49,7 +49,7 @@ static bool section_seen_before(const struct shale_overview_layout_item *items,
 }
 
 static int compare_source_position(const void *left, const void *right,
-				    void *data) {
+				   void *data) {
 	const struct shale_overview_layout_item *items = data;
 	size_t a = *(const size_t *)left;
 	size_t b = *(const size_t *)right;
@@ -71,13 +71,13 @@ static int compare_source_position(const void *left, const void *right,
 
 static void stable_sort_indices(size_t *indices, size_t count,
 				struct shale_overview_layout_item *items) {
-	/* The card counts involved are small, and insertion sort is portable (no
-	 * qsort_r variants) and stable. */
+	/* The card counts involved are small, and insertion sort is portable
+	 * (no qsort_r variants) and stable. */
 	for (size_t i = 1; i < count; i++) {
 		size_t key = indices[i];
 		size_t j = i;
 		while (j > 0 && compare_source_position(&key, &indices[j - 1],
-						       items) < 0) {
+							items) < 0) {
 			indices[j] = indices[j - 1];
 			j--;
 		}
@@ -112,13 +112,16 @@ static bool layout_grid_section(struct shale_overview_layout_item *items,
 			long width_sum = 0;
 			int max_height = 0;
 			for (size_t i = begin; i < end; i++) {
-				struct shale_overview_rect *s = &items[indices[i]].source;
+				struct shale_overview_rect *s =
+				    &items[indices[i]].source;
 				width_sum += s->width;
 				if (s->height > max_height)
 					max_height = s->height;
 			}
-			int usable_w = bounds.width - (int)(end - begin - 1) * gap;
-			if (usable_w <= 0 || width_sum <= 0 || max_height <= 0) {
+			int usable_w =
+			    bounds.width - (int)(end - begin - 1) * gap;
+			if (usable_w <= 0 || width_sum <= 0 ||
+			    max_height <= 0) {
 				scale = 0.0;
 				break;
 			}
@@ -134,7 +137,8 @@ static bool layout_grid_section(struct shale_overview_layout_item *items,
 		}
 		bool readable = scale > 0.0;
 		for (size_t i = 0; readable && i < count; i++) {
-			struct shale_overview_rect *s = &items[indices[i]].source;
+			struct shale_overview_rect *s =
+			    &items[indices[i]].source;
 			readable = fmin(s->width, s->height) * scale + 0.5 >=
 				   min_short_edge;
 		}
@@ -155,7 +159,8 @@ static bool layout_grid_section(struct shale_overview_layout_item *items,
 		if (end > count)
 			end = count;
 		for (size_t i = row * cols; i < end; i++) {
-			int h = round_positive(items[indices[i]].source.height * best_scale);
+			int h = round_positive(items[indices[i]].source.height *
+					       best_scale);
 			if (h > row_h)
 				row_h = h;
 		}
@@ -170,19 +175,26 @@ static bool layout_grid_section(struct shale_overview_layout_item *items,
 		int row_w = (int)(end - begin - 1) * gap;
 		int row_h = 0;
 		for (size_t i = begin; i < end; i++) {
-			row_w += round_positive(items[indices[i]].source.width * best_scale);
-			int h = round_positive(items[indices[i]].source.height * best_scale);
+			row_w += round_positive(items[indices[i]].source.width *
+						best_scale);
+			int h = round_positive(items[indices[i]].source.height *
+					       best_scale);
 			if (h > row_h)
 				row_h = h;
 		}
 		int x = bounds.x + (bounds.width - row_w) / 2;
 		for (size_t i = begin; i < end; i++) {
-			struct shale_overview_layout_item *item = &items[indices[i]];
-			int width = round_positive(item->source.width * best_scale);
-			int height = round_positive(item->source.height * best_scale);
+			struct shale_overview_layout_item *item =
+			    &items[indices[i]];
+			int width =
+			    round_positive(item->source.width * best_scale);
+			int height =
+			    round_positive(item->source.height * best_scale);
 			item->target = (struct shale_overview_rect){
-			    .x = x, .y = y + (row_h - height) / 2,
-			    .width = width, .height = height,
+			    .x = x,
+			    .y = y + (row_h - height) / 2,
+			    .width = width,
+			    .height = height,
 			};
 			x += width + gap;
 		}
@@ -218,13 +230,19 @@ static bool layout_natural_section(struct shale_overview_layout_item *items,
 	for (size_t i = 0; i < count; i++) {
 		struct shale_overview_rect s = items[indices[i]].source;
 		if (i == 0) {
-			min_x = s.x; min_y = s.y;
-			max_x = s.x + s.width; max_y = s.y + s.height;
+			min_x = s.x;
+			min_y = s.y;
+			max_x = s.x + s.width;
+			max_y = s.y + s.height;
 		} else {
-			if (s.x < min_x) min_x = s.x;
-			if (s.y < min_y) min_y = s.y;
-			if (s.x + s.width > max_x) max_x = s.x + s.width;
-			if (s.y + s.height > max_y) max_y = s.y + s.height;
+			if (s.x < min_x)
+				min_x = s.x;
+			if (s.y < min_y)
+				min_y = s.y;
+			if (s.x + s.width > max_x)
+				max_x = s.x + s.width;
+			if (s.y + s.height > max_y)
+				max_y = s.y + s.height;
 		}
 		source_area += (long long)s.width * s.height;
 	}
@@ -236,8 +254,10 @@ static bool layout_natural_section(struct shale_overview_layout_item *items,
 		scale = max_scale;
 	for (size_t i = 0; i < count; i++) {
 		struct shale_overview_rect s = items[indices[i]].source;
-		double fit = fit_scale(&s, bounds.width, bounds.height, max_scale);
-		if (fit < scale) scale = fit;
+		double fit =
+		    fit_scale(&s, bounds.width, bounds.height, max_scale);
+		if (fit < scale)
+			scale = fit;
 	}
 	if (scale <= 0.0)
 		return false;
@@ -247,16 +267,22 @@ static bool layout_natural_section(struct shale_overview_layout_item *items,
 		int h = round_positive(item->source.height * scale);
 		if ((w < h ? w : h) < min_short_edge)
 			return false;
-		double nx = max_x == min_x ? 0.5 :
-			((item->source.x + item->source.width / 2.0) - min_x) /
-			(double)(max_x - min_x);
-		double ny = max_y == min_y ? 0.5 :
-			((item->source.y + item->source.height / 2.0) - min_y) /
-			(double)(max_y - min_y);
+		double nx = max_x == min_x
+				? 0.5
+				: ((item->source.x + item->source.width / 2.0) -
+				   min_x) /
+				      (double)(max_x - min_x);
+		double ny =
+		    max_y == min_y
+			? 0.5
+			: ((item->source.y + item->source.height / 2.0) -
+			   min_y) /
+			      (double)(max_y - min_y);
 		item->target = (struct shale_overview_rect){
 		    .x = bounds.x + (int)lround(nx * bounds.width) - w / 2,
 		    .y = bounds.y + (int)lround(ny * bounds.height) - h / 2,
-		    .width = w, .height = h,
+		    .width = w,
+		    .height = h,
 		};
 		clamp_rect(&item->target, bounds);
 	}
@@ -264,27 +290,42 @@ static bool layout_natural_section(struct shale_overview_layout_item *items,
 		bool moved = false;
 		for (size_t a = 0; a < count; a++) {
 			for (size_t b = a + 1; b < count; b++) {
-				struct shale_overview_rect *ra = &items[indices[a]].target;
-				struct shale_overview_rect *rb = &items[indices[b]].target;
-				if (!rects_overlap(*ra, *rb, gap)) continue;
+				struct shale_overview_rect *ra =
+				    &items[indices[a]].target;
+				struct shale_overview_rect *rb =
+				    &items[indices[b]].target;
+				if (!rects_overlap(*ra, *rb, gap))
+					continue;
 				int ox = (ra->x + ra->width + gap) - rb->x;
 				int oy = (ra->y + ra->height + gap) - rb->y;
 				if (ox <= oy) {
 					int push = ox / 2 + 1;
-					if (ra->x + ra->width / 2 <= rb->x + rb->width / 2) {
-						ra->x -= push; rb->x += push;
-					} else { ra->x += push; rb->x -= push; }
+					if (ra->x + ra->width / 2 <=
+					    rb->x + rb->width / 2) {
+						ra->x -= push;
+						rb->x += push;
+					} else {
+						ra->x += push;
+						rb->x -= push;
+					}
 				} else {
 					int push = oy / 2 + 1;
-					if (ra->y + ra->height / 2 <= rb->y + rb->height / 2) {
-						ra->y -= push; rb->y += push;
-					} else { ra->y += push; rb->y -= push; }
+					if (ra->y + ra->height / 2 <=
+					    rb->y + rb->height / 2) {
+						ra->y -= push;
+						rb->y += push;
+					} else {
+						ra->y += push;
+						rb->y -= push;
+					}
 				}
-				clamp_rect(ra, bounds); clamp_rect(rb, bounds);
+				clamp_rect(ra, bounds);
+				clamp_rect(rb, bounds);
 				moved = true;
 			}
 		}
-		if (!moved) return true;
+		if (!moved)
+			return true;
 	}
 	for (size_t a = 0; a < count; a++)
 		for (size_t b = a + 1; b < count; b++)
@@ -294,9 +335,9 @@ static bool layout_natural_section(struct shale_overview_layout_item *items,
 	return true;
 }
 
-bool shale_overview_layout_grid(struct shale_overview_layout_item *items,
-				size_t count,
-				const struct shale_overview_layout_options *options) {
+bool shale_overview_layout_grid(
+    struct shale_overview_layout_item *items, size_t count,
+    const struct shale_overview_layout_options *options) {
 	if (items == NULL || !valid_options(options, count)) {
 		return false;
 	}
@@ -335,16 +376,16 @@ bool shale_overview_layout_grid(struct shale_overview_layout_item *items,
 				indices[in_section++] = i;
 			}
 		}
-		int height = base_height +
-			     (section_index < (size_t)remainder ? 1 : 0);
+		int height =
+		    base_height + (section_index < (size_t)remainder ? 1 : 0);
 		struct shale_overview_rect section_bounds = {
 		    .x = content_x,
 		    .y = section_y + options->section_label_height,
 		    .width = content_w,
 		    .height = height,
 		};
-		if (!layout_grid_section(items, indices, in_section, section_bounds,
-					 options->inner_gap,
+		if (!layout_grid_section(items, indices, in_section,
+					 section_bounds, options->inner_gap,
 					 options->min_preview_short_edge,
 					 options->max_preview_scale)) {
 			free(indices);
@@ -359,13 +400,14 @@ bool shale_overview_layout_grid(struct shale_overview_layout_item *items,
 }
 
 bool shale_overview_layout_natural(
-	struct shale_overview_layout_item *items, size_t count,
-	const struct shale_overview_layout_options *options) {
+    struct shale_overview_layout_item *items, size_t count,
+    const struct shale_overview_layout_options *options) {
 	if (items == NULL || !valid_options(options, count))
 		return false;
 	size_t section_count = 0;
 	for (size_t i = 0; i < count; i++)
-		if (!section_seen_before(items, i)) section_count++;
+		if (!section_seen_before(items, i))
+			section_count++;
 	int content_x = options->bounds.x + options->outer_gap;
 	int content_y = options->bounds.y + options->outer_gap;
 	int content_w = options->bounds.width - options->outer_gap * 2;
@@ -384,21 +426,24 @@ bool shale_overview_layout_natural(
 	size_t section_index = 0;
 	bool ok = true;
 	for (size_t first = 0; first < count && ok; first++) {
-		if (section_seen_before(items, first)) continue;
+		if (section_seen_before(items, first))
+			continue;
 		size_t in_section = 0;
 		for (size_t i = first; i < count; i++)
 			if (items[i].section_id == items[first].section_id)
 				indices[in_section++] = i;
-		int height = base_h +
-			(section_index < (size_t)remainder ? 1 : 0);
+		int height =
+		    base_h + (section_index < (size_t)remainder ? 1 : 0);
 		struct shale_overview_rect bounds = {
 		    .x = content_x,
 		    .y = section_y + options->section_label_height,
-		    .width = content_w, .height = height,
+		    .width = content_w,
+		    .height = height,
 		};
 		ok = layout_natural_section(items, indices, in_section, bounds,
-			options->inner_gap, options->min_preview_short_edge,
-			options->max_preview_scale);
+					    options->inner_gap,
+					    options->min_preview_short_edge,
+					    options->max_preview_scale);
 		section_y += options->section_label_height + height +
 			     options->section_gap;
 		section_index++;
@@ -410,8 +455,8 @@ bool shale_overview_layout_natural(
 }
 
 bool shale_overview_layout_filmstrip(
-	struct shale_overview_layout_item *items, size_t count,
-	const struct shale_overview_layout_options *options) {
+    struct shale_overview_layout_item *items, size_t count,
+    const struct shale_overview_layout_options *options) {
 	if (items == NULL || !valid_options(options, count)) {
 		return false;
 	}
@@ -430,7 +475,8 @@ bool shale_overview_layout_filmstrip(
 	}
 	double scale = (double)content_w / width_sum;
 	for (size_t i = 0; i < count; i++) {
-		double height_scale = (double)content_h / items[i].source.height;
+		double height_scale =
+		    (double)content_h / items[i].source.height;
 		if (height_scale < scale) {
 			scale = height_scale;
 		}

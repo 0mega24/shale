@@ -16,17 +16,20 @@
 #include "ext-session-lock-v1-client-protocol.h"
 
 static int failures;
-#define CHECK(cond) do { \
-	if (!(cond)) { \
-		fprintf(stderr, "FAIL %s:%d: %s\n", __FILE__, __LINE__, #cond); \
-		failures++; \
-	} \
-} while (0)
+#define CHECK(cond)                                                            \
+	do {                                                                   \
+		if (!(cond)) {                                                 \
+			fprintf(stderr, "FAIL %s:%d: %s\n", __FILE__,          \
+				__LINE__, #cond);                              \
+			failures++;                                            \
+		}                                                              \
+	} while (0)
 
 static void prepare_lock(struct wlr_session_lock_v1 *lock,
 			 struct wl_client *client) {
 	memset(lock, 0, sizeof(*lock));
-	lock->resource = wl_resource_create(client, &ext_session_lock_v1_interface, 1, 0);
+	lock->resource =
+	    wl_resource_create(client, &ext_session_lock_v1_interface, 1, 0);
 	CHECK(lock->resource != NULL);
 	wl_list_init(&lock->surfaces);
 	wl_signal_init(&lock->events.new_surface);
@@ -34,11 +37,12 @@ static void prepare_lock(struct wlr_session_lock_v1 *lock,
 	wl_signal_init(&lock->events.destroy);
 }
 
-static void present(struct shale_output *output, uint32_t sequence, bool shown) {
+static void present(struct shale_output *output, uint32_t sequence,
+		    bool shown) {
 	struct wlr_output_event_present event = {
-		.output = output->wlr_output,
-		.commit_seq = sequence,
-		.presented = shown,
+	    .output = output->wlr_output,
+	    .commit_seq = sequence,
+	    .presented = shown,
 	};
 	wl_signal_emit_mutable(&output->wlr_output->events.present, &event);
 }
@@ -47,7 +51,8 @@ int main(void) {
 	struct shale_server server = {0};
 	server.wl_display = wl_display_create();
 	CHECK(server.wl_display != NULL);
-	struct wl_event_loop *loop = wl_display_get_event_loop(server.wl_display);
+	struct wl_event_loop *loop =
+	    wl_display_get_event_loop(server.wl_display);
 	server.backend = wlr_headless_backend_create(loop);
 	server.scene = wlr_scene_create();
 	CHECK(shale_fx_scene_init(&server));
@@ -64,20 +69,25 @@ int main(void) {
 	shale_easymotion_init(&server);
 	shale_overview_init(&server);
 	shale_input_init(&server);
-	server.session_lock_manager = wlr_session_lock_manager_v1_create(server.wl_display);
+	server.session_lock_manager =
+	    wlr_session_lock_manager_v1_create(server.wl_display);
 	shale_session_lock_init(&server);
 
 	struct shale_output outputs[3] = {0};
 	for (size_t i = 0; i < 2; i++) {
 		struct shale_output *output = &outputs[i];
 		output->server = &server;
-		output->wlr_output = wlr_headless_add_output(server.backend, 120, 80);
+		output->wlr_output =
+		    wlr_headless_add_output(server.backend, 120, 80);
 		CHECK(output->wlr_output != NULL);
 		/* No backend is started and no frame is rendered. Model enabled
-		 * outputs and deliver explicit presentation events to test ordering. */
+		 * outputs and deliver explicit presentation events to test
+		 * ordering. */
 		output->wlr_output->enabled = true;
-		wlr_output_layout_add(server.output_layout, output->wlr_output, i * 120, 0);
-		output->scene_output = wlr_scene_output_create(server.scene, output->wlr_output);
+		wlr_output_layout_add(server.output_layout, output->wlr_output,
+				      i * 120, 0);
+		output->scene_output =
+		    wlr_scene_output_create(server.scene, output->wlr_output);
 		wlr_scene_output_set_position(output->scene_output, i * 120, 0);
 		wl_list_insert(server.outputs.prev, &output->link);
 		shale_session_lock_output_init(output);
@@ -86,7 +96,8 @@ int main(void) {
 	struct wlr_keyboard keyboard;
 	const struct wlr_keyboard_impl keyboard_impl = {.name = "lock-unit"};
 	wlr_keyboard_init(&keyboard, &keyboard_impl, "lock-unit");
-	wl_signal_emit_mutable(&server.backend->events.new_input, &keyboard.base);
+	wl_signal_emit_mutable(&server.backend->events.new_input,
+			       &keyboard.base);
 	char marker[] = "/tmp/shale-lock-key-XXXXXX";
 	int marker_fd = mkstemp(marker);
 	CHECK(marker_fd >= 0);
@@ -105,7 +116,8 @@ int main(void) {
 	}
 	struct wlr_session_lock_v1 first;
 	prepare_lock(&first, client);
-	wl_signal_emit_mutable(&server.session_lock_manager->events.new_lock, &first);
+	wl_signal_emit_mutable(&server.session_lock_manager->events.new_lock,
+			       &first);
 	CHECK(server.session_locked);
 	CHECK(!server.session_lock_acknowledged);
 	CHECK(server.session_lock == &first);
@@ -118,7 +130,8 @@ int main(void) {
 		CHECK(outputs[i].lock_cover->color[0] == 0.0f);
 		CHECK(outputs[i].lock_cover->color[3] == 1.0f);
 	}
-	/* Stale and failed presentation notifications cannot acknowledge lock. */
+	/* Stale and failed presentation notifications cannot acknowledge lock.
+	 */
 	outputs[0].lock_frame_pending = true;
 	outputs[0].lock_commit_seq = 10;
 	present(&outputs[0], 9, true);
@@ -133,9 +146,9 @@ int main(void) {
 	CHECK(server.session_lock_acknowledged);
 
 	struct wlr_keyboard_key_event key = {
-		.keycode = 30, /* evdev KEY_A */
-		.state = WL_KEYBOARD_KEY_STATE_PRESSED,
-		.update_state = true,
+	    .keycode = 30, /* evdev KEY_A */
+	    .state = WL_KEYBOARD_KEY_STATE_PRESSED,
+	    .update_state = true,
 	};
 	wlr_keyboard_notify_key(&keyboard, &key);
 	wl_event_loop_dispatch(loop, 0);
@@ -148,10 +161,12 @@ int main(void) {
 	CHECK(!shale_easymotion_begin(&server, NULL, err, sizeof(err)));
 	CHECK(!shale_overview_open(&server, err, sizeof(err)));
 
-	/* Lock hit-testing must not interpret cover nodes as desktop clients. */
+	/* Lock hit-testing must not interpret cover nodes as desktop clients.
+	 */
 	struct wlr_surface *surface = NULL;
 	double sx, sy;
-	CHECK(shale_desktop_toplevel_at(&server, 5, 5, &surface, &sx, &sy) == NULL);
+	CHECK(shale_desktop_toplevel_at(&server, 5, 5, &surface, &sx, &sy) ==
+	      NULL);
 	CHECK(surface == NULL);
 
 	wl_signal_emit_mutable(&first.events.destroy, NULL);
@@ -169,10 +184,13 @@ int main(void) {
 
 	/* New outputs receive a cover even when the lock client is gone. */
 	outputs[2].server = &server;
-	outputs[2].wlr_output = wlr_headless_add_output(server.backend, 200, 150);
+	outputs[2].wlr_output =
+	    wlr_headless_add_output(server.backend, 200, 150);
 	outputs[2].wlr_output->enabled = true;
-	wlr_output_layout_add(server.output_layout, outputs[2].wlr_output, 240, 0);
-	outputs[2].scene_output = wlr_scene_output_create(server.scene, outputs[2].wlr_output);
+	wlr_output_layout_add(server.output_layout, outputs[2].wlr_output, 240,
+			      0);
+	outputs[2].scene_output =
+	    wlr_scene_output_create(server.scene, outputs[2].wlr_output);
 	wlr_scene_output_set_position(outputs[2].scene_output, 240, 0);
 	wl_list_insert(server.outputs.prev, &outputs[2].link);
 	shale_session_lock_output_init(&outputs[2]);
@@ -188,7 +206,8 @@ int main(void) {
 
 	struct wlr_session_lock_v1 recovery;
 	prepare_lock(&recovery, client);
-	wl_signal_emit_mutable(&server.session_lock_manager->events.new_lock, &recovery);
+	wl_signal_emit_mutable(&server.session_lock_manager->events.new_lock,
+			       &recovery);
 	CHECK(!server.session_lock_acknowledged);
 	outputs[2].lock_frame_pending = true;
 	outputs[2].lock_commit_seq = 30;
@@ -232,6 +251,7 @@ int main(void) {
 	if (failures != 0) {
 		return 1;
 	}
-	puts("test_session_lock: lifecycle, presentation, covers and keyboard isolation passed");
+	puts("test_session_lock: lifecycle, presentation, covers and keyboard "
+	     "isolation passed");
 	return 0;
 }

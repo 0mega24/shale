@@ -80,7 +80,8 @@ static void shale_log_rotate_if_needed(size_t next_line_len) {
 	}
 
 	long size = ftell(log_file);
-	if (size < 0 || (size_t)size + next_line_len <= SHALE_LOG_ROTATE_BYTES) {
+	if (size < 0 ||
+	    (size_t)size + next_line_len <= SHALE_LOG_ROTATE_BYTES) {
 		return;
 	}
 
@@ -101,13 +102,16 @@ void shale_log_vlog(enum shale_log_level level, const char *fmt, va_list args) {
 
 	const char *color = level_color(level);
 	const char *reset = color[0] != '\0' ? "\033[0m" : "";
-	fprintf(stderr, "%s%s%s %s\n", color, level_prefix(level), reset, message);
+	fprintf(stderr, "%s%s%s %s\n", color, level_prefix(level), reset,
+		message);
 
 	if (log_file != NULL) {
-		size_t line_len = strlen(level_prefix(level)) + strlen(message) + 2;
+		size_t line_len =
+		    strlen(level_prefix(level)) + strlen(message) + 2;
 		shale_log_rotate_if_needed(line_len);
 		if (log_file != NULL) {
-			fprintf(log_file, "%s %s\n", level_prefix(level), message);
+			fprintf(log_file, "%s %s\n", level_prefix(level),
+				message);
 			fflush(log_file);
 		}
 	}

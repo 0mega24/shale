@@ -34,11 +34,9 @@ static int clamp_int(int value, int minimum, int maximum) {
 
 static int blur_border_width(struct shale_toplevel *toplevel) {
 	struct shale_node *node = toplevel->node;
-	struct shale_desktop *desktop = node != NULL
-					    ? shale_node_owning_desktop(
-						  toplevel->server, node)
-					    : shale_focused_desktop(
-						  toplevel->server);
+	struct shale_desktop *desktop =
+	    node != NULL ? shale_node_owning_desktop(toplevel->server, node)
+			 : shale_focused_desktop(toplevel->server);
 	if (node != NULL &&
 	    ((desktop != NULL && desktop->layout == DESKTOP_MONOCLE &&
 	      shale_config_get_bool_for_desktop(toplevel->server, desktop,
@@ -47,8 +45,8 @@ static int blur_border_width(struct shale_toplevel *toplevel) {
 	     (node->flags & NODE_FLAG_BORDERLESS) != 0)) {
 		return 0;
 	}
-	int width = shale_config_get_int_for_desktop(
-	    toplevel->server, desktop, "border_width", 2);
+	int width = shale_config_get_int_for_desktop(toplevel->server, desktop,
+						     "border_width", 2);
 	return width > 0 ? width : 0;
 }
 
@@ -73,7 +71,8 @@ static void find_mask_buffer(struct wlr_scene_buffer *buffer, int sx, int sy,
 	}
 	struct wlr_scene_surface *scene_surface =
 	    wlr_scene_surface_try_from_buffer(buffer);
-	if (scene_surface != NULL && scene_surface->surface == search->surface) {
+	if (scene_surface != NULL &&
+	    scene_surface->surface == search->surface) {
 		search->buffer = buffer;
 	}
 }
@@ -142,14 +141,13 @@ static bool layer_blur_xray(struct shale_layer_surface *surface) {
 	return shale_config_get_bool(surface->server, "blur.xray", false);
 }
 
-static bool layer_blur_ignore_transparent(
-	struct shale_layer_surface *surface) {
+static bool layer_blur_ignore_transparent(struct shale_layer_surface *surface) {
 	bool ignore;
 	if (layer_rule_bool(surface, "blur_ignore_transparent", &ignore)) {
 		return ignore;
 	}
-	return shale_config_get_bool(surface->server,
-				     "blur.ignore_transparent", false);
+	return shale_config_get_bool(surface->server, "blur.ignore_transparent",
+				     false);
 }
 
 void shale_fx_blur_configure(struct shale_server *server) {
@@ -203,14 +201,12 @@ void shale_fx_blur_toplevel_update_box(struct shale_toplevel *toplevel,
 		wlr_scene_node_set_enabled(&toplevel->blur->node, false);
 		return;
 	}
-	struct shale_desktop *desktop = toplevel->node != NULL
-					    ? shale_node_owning_desktop(
-						  toplevel->server,
-						  toplevel->node)
-					    : shale_focused_desktop(
-						  toplevel->server);
-	float opacity = clamp_float(shale_toplevel_render_opacity(toplevel),
-				    0.0, 1.0);
+	struct shale_desktop *desktop =
+	    toplevel->node != NULL
+		? shale_node_owning_desktop(toplevel->server, toplevel->node)
+		: shale_focused_desktop(toplevel->server);
+	float opacity =
+	    clamp_float(shale_toplevel_render_opacity(toplevel), 0.0, 1.0);
 	wlr_scene_node_set_position(&toplevel->blur->node, 0, 0);
 	wlr_scene_blur_set_size(toplevel->blur, width, height);
 	wlr_scene_blur_set_corner_radius(
@@ -233,8 +229,8 @@ void shale_fx_blur_toplevel_update_box(struct shale_toplevel *toplevel,
 	if (old_mask != mask) {
 		clear_transparency_mask(toplevel->blur);
 		if (mask != NULL) {
-			wlr_scene_blur_set_transparency_mask_source(toplevel->blur,
-							    mask);
+			wlr_scene_blur_set_transparency_mask_source(
+			    toplevel->blur, mask);
 		}
 	}
 	wlr_scene_node_set_enabled(&toplevel->blur->node, true);
@@ -281,8 +277,8 @@ void shale_fx_blur_layer_update(struct shale_layer_surface *surface) {
 	wlr_scene_blur_set_corner_radius(surface->blur, 0);
 	wlr_scene_blur_set_should_only_blur_bottom_layer(
 	    surface->blur, layer_blur_xray(surface));
-	wlr_scene_blur_set_strength(
-	    surface->blur, configured_strength(surface->server, NULL));
+	wlr_scene_blur_set_strength(surface->blur,
+				    configured_strength(surface->server, NULL));
 	wlr_scene_blur_set_alpha(surface->blur, 1.0f);
 	struct wlr_scene_buffer *mask = NULL;
 	if (layer_blur_ignore_transparent(surface)) {
@@ -294,8 +290,8 @@ void shale_fx_blur_layer_update(struct shale_layer_surface *surface) {
 	if (old_mask != mask) {
 		clear_transparency_mask(surface->blur);
 		if (mask != NULL) {
-			wlr_scene_blur_set_transparency_mask_source(surface->blur,
-							    mask);
+			wlr_scene_blur_set_transparency_mask_source(
+			    surface->blur, mask);
 		}
 	}
 	wlr_scene_node_lower_to_bottom(&surface->blur->node);
@@ -318,12 +314,14 @@ void shale_fx_blur_output_update(struct shale_output *output) {
 	}
 	struct wlr_box box = output->monitor->rectangle;
 	if (box.width <= 0 || box.height <= 0) {
-		wlr_scene_node_set_enabled(&output->optimized_blur->node, false);
+		wlr_scene_node_set_enabled(&output->optimized_blur->node,
+					   false);
 		return;
 	}
 	bool was_enabled = output->optimized_blur->node.enabled;
 	wlr_scene_node_set_enabled(&output->optimized_blur->node, true);
-	wlr_scene_node_set_position(&output->optimized_blur->node, box.x, box.y);
+	wlr_scene_node_set_position(&output->optimized_blur->node, box.x,
+				    box.y);
 	wlr_scene_optimized_blur_set_size(output->optimized_blur, box.width,
 					  box.height);
 	if (!was_enabled) {

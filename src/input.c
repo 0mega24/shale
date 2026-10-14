@@ -100,9 +100,9 @@ static void keyboard_handle_key(struct wl_listener *listener, void *data) {
 
 	uint32_t modifiers = wlr_keyboard_get_modifiers(keyboard->wlr_keyboard);
 	bool released = event->state == WL_KEYBOARD_KEY_STATE_RELEASED;
-	/* Modal handlers run before the binding matcher and intentionally consume
-	 * releases. Stop repeat here so entering a modal command can never leave
-	 * its launcher repeating indefinitely. */
+	/* Modal handlers run before the binding matcher and intentionally
+	 * consume releases. Stop repeat here so entering a modal command can
+	 * never leave its launcher repeating indefinitely. */
 	if (released) {
 		shale_bindings_stop_repeat(server);
 	}
@@ -110,13 +110,16 @@ static void keyboard_handle_key(struct wl_listener *listener, void *data) {
 	if (server->session_locked) {
 		bool vt_handled = false;
 		for (int i = 0; i < nsyms; i++) {
-			vt_handled |= handle_vt_switch(server, modifiers, syms[i], released);
+			vt_handled |= handle_vt_switch(server, modifiers,
+						       syms[i], released);
 		}
-		if (!vt_handled && shale_session_lock_surface_allowed(
+		if (!vt_handled &&
+		    shale_session_lock_surface_allowed(
 			server, seat->keyboard_state.focused_surface)) {
 			wlr_seat_set_keyboard(seat, keyboard->wlr_keyboard);
 			wlr_seat_keyboard_notify_key(seat, event->time_msec,
-						     event->keycode, event->state);
+						     event->keycode,
+						     event->state);
 		}
 		return;
 	}
@@ -135,13 +138,14 @@ static void keyboard_handle_key(struct wl_listener *listener, void *data) {
 			server->suppress_grab_release = syms[i];
 			shale_reset_cursor_mode(server);
 			handled = true;
-		} else if (handle_vt_switch(server, modifiers, syms[i], released)) {
+		} else if (handle_vt_switch(server, modifiers, syms[i],
+					    released)) {
 			handled = true;
 		} else if (shale_overview_handle_key(server, syms[i],
-					      released)) {
+						     released)) {
 			handled = true;
 		} else if (shale_easymotion_handle_key(server, syms[i],
-					       released)) {
+						       released)) {
 			handled = true;
 		} else if (shale_bindings_handle_key(server, modifiers, syms[i],
 						     released, &replay)) {

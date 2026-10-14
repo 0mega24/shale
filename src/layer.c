@@ -76,11 +76,12 @@ layer_surface_start_open_animation(struct shale_layer_surface *surface) {
 	    shale_anim_profile_resolve_kind(surface->server, profile,
 					    SHALE_ANIM_KIND_OPEN);
 	if (spec->duration_ms == 0 ||
-	    !(spec->tracks & (SHALE_ANIM_TRACK_OPACITY | SHALE_ANIM_TRACK_SCALE))) {
+	    !(spec->tracks &
+	      (SHALE_ANIM_TRACK_OPACITY | SHALE_ANIM_TRACK_SCALE))) {
 		return;
 	}
-	uint32_t tracks = spec->tracks &
-			  (SHALE_ANIM_TRACK_OPACITY | SHALE_ANIM_TRACK_SCALE);
+	uint32_t tracks =
+	    spec->tracks & (SHALE_ANIM_TRACK_OPACITY | SHALE_ANIM_TRACK_SCALE);
 	surface->anim = (struct shale_animation_state){
 	    .active = true,
 	    .tracks = tracks,
@@ -139,18 +140,19 @@ layer_surface_start_close_snapshot(struct shale_layer_surface *surface) {
 	    shale_anim_profile_resolve_kind(surface->server, profile,
 					    SHALE_ANIM_KIND_CLOSE);
 	if (spec->duration_ms == 0 ||
-	    !(spec->tracks & (SHALE_ANIM_TRACK_OPACITY | SHALE_ANIM_TRACK_SCALE))) {
+	    !(spec->tracks &
+	      (SHALE_ANIM_TRACK_OPACITY | SHALE_ANIM_TRACK_SCALE))) {
 		return;
 	}
-	uint32_t tracks = spec->tracks &
-			  (SHALE_ANIM_TRACK_OPACITY | SHALE_ANIM_TRACK_SCALE);
+	uint32_t tracks =
+	    spec->tracks & (SHALE_ANIM_TRACK_OPACITY | SHALE_ANIM_TRACK_SCALE);
 	struct wlr_box box_from = layer_current_box(surface);
-	struct wlr_box box_to = (tracks & SHALE_ANIM_TRACK_SCALE)
-				     ? shale_anim_scaled_offset_box(box_from, spec)
-				     : box_from;
+	struct wlr_box box_to =
+	    (tracks & SHALE_ANIM_TRACK_SCALE)
+		? shale_anim_scaled_offset_box(box_from, spec)
+		: box_from;
 	shale_scene_start_close_snapshot(
-	    surface->server,
-	    shale_fx_layer(surface->server, SHALE_FX_FADE),
+	    surface->server, shale_fx_layer(surface->server, SHALE_FX_FADE),
 	    &surface->scene_layer_surface->tree->node, box_from, box_to, tracks,
 	    1.0, 0.0, spec->duration_ms, spec->curve);
 }
@@ -319,7 +321,7 @@ static void layer_surface_map(struct wl_listener *listener, void *data) {
 	layer_surface_start_open_animation(surface);
 	if (!surface->server->session_locked &&
 	    surface->layer_surface->current.keyboard_interactive !=
-	    ZWLR_LAYER_SURFACE_V1_KEYBOARD_INTERACTIVITY_NONE) {
+		ZWLR_LAYER_SURFACE_V1_KEYBOARD_INTERACTIVITY_NONE) {
 		struct shale_server *server = surface->server;
 		struct wlr_surface *wlr_surface =
 		    surface->layer_surface->surface;

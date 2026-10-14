@@ -32,19 +32,19 @@ struct shale_overview_layout_options {
 /* Section order is the order of each section_id's first appearance. Within a
  * section, grid placement follows source geometry (top-to-bottom, then
  * left-to-right) without reordering the caller's item array. */
-bool shale_overview_layout_grid(struct shale_overview_layout_item *items,
-				size_t count,
-				const struct shale_overview_layout_options *options);
+bool shale_overview_layout_grid(
+    struct shale_overview_layout_item *items, size_t count,
+    const struct shale_overview_layout_options *options);
 
 /* Preserve source-center relationships where possible. Falls back to the
  * deterministic packed grid when overlap removal cannot satisfy the bounds. */
 bool shale_overview_layout_natural(
-	struct shale_overview_layout_item *items, size_t count,
-	const struct shale_overview_layout_options *options);
+    struct shale_overview_layout_item *items, size_t count,
+    const struct shale_overview_layout_options *options);
 
 /* A centered, single-row switcher. Caller order is the switch order. */
 bool shale_overview_layout_filmstrip(
-	struct shale_overview_layout_item *items, size_t count,
-	const struct shale_overview_layout_options *options);
+    struct shale_overview_layout_item *items, size_t count,
+    const struct shale_overview_layout_options *options);
 
 #endif

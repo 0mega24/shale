@@ -439,8 +439,9 @@ static void test_binding_repeat_until_release(void) {
 	}
 	CHECK(marker_size("repeat") == after_release);
 
-	/* Modal input routing may consume the physical release before the binding
-	 * matcher sees it. The input layer uses this explicit cleanup hook. */
+	/* Modal input routing may consume the physical release before the
+	 * binding matcher sees it. The input layer uses this explicit cleanup
+	 * hook. */
 	CHECK(shale_bindings_handle_key(&server, WLR_MODIFIER_LOGO, left, false,
 					&replay));
 	CHECK(server.hkd.repeat_binding != NULL);
@@ -466,7 +467,8 @@ static void test_binding_does_not_repeat_by_default(void) {
 					&replay));
 	CHECK(wait_for_marker("no-repeat", 1000));
 
-	struct wl_event_loop *loop = wl_display_get_event_loop(server.wl_display);
+	struct wl_event_loop *loop =
+	    wl_display_get_event_loop(server.wl_display);
 	for (int i = 0; i < 8; i++) {
 		wl_event_loop_dispatch(loop, 30);
 	}
@@ -491,10 +493,12 @@ static void test_session_lock_cancels_bindings(void) {
 	CHECK(wait_for_marker("locked-repeat", 1000));
 	CHECK(server.hkd.repeat_binding != NULL);
 	/* Simulate the independent lock state after a client has disappeared.
-	 * The timer must not run another command even without explicit cancel. */
+	 * The timer must not run another command even without explicit cancel.
+	 */
 	server.session_locked = true;
 	server.session_lock = NULL;
-	struct wl_event_loop *loop = wl_display_get_event_loop(server.wl_display);
+	struct wl_event_loop *loop =
+	    wl_display_get_event_loop(server.wl_display);
 	for (int i = 0; i < 4; i++) {
 		wl_event_loop_dispatch(loop, 30);
 	}
@@ -503,18 +507,20 @@ static void test_session_lock_cancels_bindings(void) {
 	CHECK(!shale_bindings_handle_key(&server, WLR_MODIFIER_LOGO,
 					 XKB_KEY_Left, false, &replay));
 	CHECK(!replay);
-	/* A prefix must not survive locking and execute its suffix on unlock. */
+	/* A prefix must not survive locking and execute its suffix on unlock.
+	 */
 	server.session_locked = false;
 	touch_argv(argv, "locked-chain");
 	CHECK(shale_bindings_add(&server, "super+w:h", argv, 3, err,
 				 sizeof(err)));
-	CHECK(shale_bindings_handle_key(&server, WLR_MODIFIER_LOGO,
-					XKB_KEY_w, false, &replay));
+	CHECK(shale_bindings_handle_key(&server, WLR_MODIFIER_LOGO, XKB_KEY_w,
+					false, &replay));
 	CHECK(server.hkd.depth != 0);
 	shale_bindings_cancel(&server);
 	CHECK(server.hkd.depth == 0);
 	CHECK(server.hkd.lock_depth == -1);
-	CHECK(!shale_bindings_handle_key(&server, 0, XKB_KEY_h, false, &replay));
+	CHECK(
+	    !shale_bindings_handle_key(&server, 0, XKB_KEY_h, false, &replay));
 	CHECK(!wait_for_marker("locked-chain", 100));
 	teardown_server(&server);
 }

@@ -465,7 +465,8 @@ bool shale_workspace_role_reclaim(struct shale_server *server,
 		return false;
 	}
 
-	/* Reclaim an intact parked ring before scanning tagged collapsed entries. */
+	/* Reclaim an intact parked ring before scanning tagged collapsed
+	 * entries. */
 	for (struct shale_monitor *m = server->mon_head; m != NULL;
 	     m = m->next) {
 		if (m == dest || m->output != NULL ||

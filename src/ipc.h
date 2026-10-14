@@ -242,7 +242,7 @@ enum ipc_wm_verb {
 
 struct ipc_wm_command {
 	enum ipc_wm_verb verb;
-	char arg[256]; /* load-state file or unbind combo */
+	char arg[256];	 /* load-state file or unbind combo */
 	char combo[256]; /* bind's COMBO */
 	char command_argv[SHALE_MAX_BIND_ARGS][256];
 	int command_argc;

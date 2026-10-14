@@ -17,10 +17,10 @@ struct json_value {
 	enum json_type type;
 	bool boolean;
 	double number;
-	char *string; /* JSON_STRING */
+	char *string;		   /* JSON_STRING */
 	struct json_value **items; /* JSON_ARRAY */
-	size_t count; /* JSON_ARRAY or JSON_OBJECT */
-	char **keys; /* JSON_OBJECT, parallel to items */
+	size_t count;		   /* JSON_ARRAY or JSON_OBJECT */
+	char **keys;		   /* JSON_OBJECT, parallel to items */
 };
 
 struct json_value *json_parse(const char *text, char *err, size_t errlen);

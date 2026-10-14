@@ -16,12 +16,10 @@ static const struct shale_overview_layout_options base_options = {
     .max_preview_scale = 1.0,
 };
 
-static bool overlaps(struct shale_overview_rect a,
-		     struct shale_overview_rect b, int gap) {
-	return !(a.x + a.width + gap <= b.x ||
-		 a.x >= b.x + b.width + gap ||
-		 a.y + a.height + gap <= b.y ||
-		 a.y >= b.y + b.height + gap);
+static bool overlaps(struct shale_overview_rect a, struct shale_overview_rect b,
+		     int gap) {
+	return !(a.x + a.width + gap <= b.x || a.x >= b.x + b.width + gap ||
+		 a.y + a.height + gap <= b.y || a.y >= b.y + b.height + gap);
 }
 
 static void assert_valid(const struct shale_overview_layout_item *items,
@@ -61,9 +59,11 @@ static void test_grid_one_section(void) {
 	};
 	assert(shale_overview_layout_grid(items, 4, &base_options));
 	assert_valid(items, 4, &base_options, true);
-	double first_scale = (double)items[0].target.width / items[0].source.width;
+	double first_scale =
+	    (double)items[0].target.width / items[0].source.width;
 	for (size_t i = 1; i < 4; i++) {
-		double scale = (double)items[i].target.width / items[i].source.width;
+		double scale =
+		    (double)items[i].target.width / items[i].source.width;
 		assert(fabs(first_scale - scale) < 0.01);
 	}
 }
@@ -160,9 +160,9 @@ static void test_randomized_grid_invariants(void) {
 		struct shale_overview_layout_options options = base_options;
 		options.min_preview_short_edge = 1;
 		assert(shale_overview_layout_grid(items, count, &options));
-		/* A one-pixel readability floor intentionally permits targets where
-		 * integer rounding dominates aspect ratio. Bounds and non-overlap
-		 * remain unconditional solver invariants. */
+		/* A one-pixel readability floor intentionally permits targets
+		 * where integer rounding dominates aspect ratio. Bounds and
+		 * non-overlap remain unconditional solver invariants. */
 		assert_valid(items, count, &options, false);
 	}
 }

@@ -65,8 +65,8 @@ static void set_buffer_opacity(struct wlr_scene_buffer *buffer, int sx, int sy,
 	 * creates holes and dark rectangular seams at their own boundaries. */
 	if (scene_surface != NULL &&
 	    scene_surface->surface == ctx->root_surface) {
-		wlr_scene_buffer_set_corner_radii(buffer,
-					 corner_radii_all(ctx->corner_radius));
+		wlr_scene_buffer_set_corner_radii(
+		    buffer, corner_radii_all(ctx->corner_radius));
 	}
 }
 
@@ -80,15 +80,16 @@ struct content_crop_ctx {
 	int dest_h;
 };
 
-static void apply_content_crop(struct wlr_scene_buffer *buffer, int sx,
-				int sy, void *data) {
+static void apply_content_crop(struct wlr_scene_buffer *buffer, int sx, int sy,
+			       void *data) {
 	struct content_crop_ctx *ctx = data;
 	(void)sx;
 	(void)sy;
 	struct wlr_scene_surface *scene_surface =
 	    wlr_scene_surface_try_from_buffer(buffer);
 	if (scene_surface == NULL || scene_surface->surface != ctx->surface) {
-		/* Only the xdg-toplevel root follows animated destination sizing. */
+		/* Only the xdg-toplevel root follows animated destination
+		 * sizing. */
 		wlr_scene_buffer_set_dest_size(buffer, 0, 0);
 		return;
 	}
@@ -105,7 +106,8 @@ static void apply_content_crop(struct wlr_scene_buffer *buffer, int sx,
 }
 
 /* Crop invisible CSD margins and size the visible root content as one unit.
- * This must run after every client commit; see .wiki/reference/design-notes.md. */
+ * This must run after every client commit; see .wiki/reference/design-notes.md.
+ */
 static void sync_toplevel_content_crop(struct shale_toplevel *toplevel,
 				       int dest_w, int dest_h) {
 	if (toplevel == NULL || toplevel->scene_tree == NULL) {
@@ -168,8 +170,9 @@ static struct wlr_box lerp_box(struct wlr_box a, struct wlr_box b, double t) {
 	};
 }
 
-struct wlr_box shale_toplevel_current_animated_box(struct shale_toplevel *toplevel,
-						   struct wlr_box fallback) {
+struct wlr_box
+shale_toplevel_current_animated_box(struct shale_toplevel *toplevel,
+				    struct wlr_box fallback) {
 	if (toplevel == NULL || !toplevel->anim.active ||
 	    !(toplevel->anim.tracks & SHALE_ANIM_TRACK_SCALE)) {
 		return fallback;
@@ -277,9 +280,8 @@ static void animation_apply_one(struct shale_toplevel *toplevel, uint32_t now,
 		int corner_radius =
 		    shale_toplevel_effective_corner_radius(toplevel);
 		struct wlr_box outer_box = effect_outer_box(toplevel);
-		corner_radius = clamp_corner_radius(corner_radius,
-						    outer_box.width,
-						    outer_box.height);
+		corner_radius = clamp_corner_radius(
+		    corner_radius, outer_box.width, outer_box.height);
 		struct opacity_ctx ctx = {
 		    .opacity = (float)opacity,
 		    .corner_radius = corner_radius,
@@ -367,7 +369,8 @@ static void layer_animation_apply_one(struct shale_layer_surface *surface,
 		}
 		wlr_scene_node_set_position(
 		    &surface->scene_layer_surface->tree->node, box.x, box.y);
-		/* Restore natural sizing after the animation reaches its target. */
+		/* Restore natural sizing after the animation reaches its
+		 * target. */
 		struct wlr_box dest_box = done ? (struct wlr_box){0} : box;
 		wlr_scene_node_for_each_buffer(
 		    &surface->scene_layer_surface->tree->node,
@@ -392,9 +395,11 @@ struct shale_close_snapshot_buffer {
 struct shale_close_snapshot {
 	struct wl_list link; /* server->close_snapshots */
 	struct wlr_scene_tree *tree;
-	struct wlr_box orig_box; /* == anim.box_from; the box `orig` above is relative to */
+	struct wlr_box orig_box; /* == anim.box_from; the box `orig` above is
+				    relative to */
 	int buffer_count;
-	struct shale_close_snapshot_buffer buffers[SHALE_CLOSE_SNAPSHOT_MAX_BUFFERS];
+	struct shale_close_snapshot_buffer
+	    buffers[SHALE_CLOSE_SNAPSHOT_MAX_BUFFERS];
 	struct shale_animation_state anim;
 };
 
@@ -412,11 +417,13 @@ static void close_snapshot_capture_buffer(struct wlr_scene_buffer *buffer,
 	    snap->buffer_count >= SHALE_CLOSE_SNAPSHOT_MAX_BUFFERS) {
 		return;
 	}
-	struct wlr_scene_buffer *copy = wlr_scene_buffer_create(snap->tree, NULL);
+	struct wlr_scene_buffer *copy =
+	    wlr_scene_buffer_create(snap->tree, NULL);
 	if (copy == NULL) {
 		return;
 	}
-	int dst_w = buffer->dst_width > 0 ? buffer->dst_width : buffer->buffer->width;
+	int dst_w =
+	    buffer->dst_width > 0 ? buffer->dst_width : buffer->buffer->width;
 	int dst_h = buffer->dst_height > 0 ? buffer->dst_height
 					   : buffer->buffer->height;
 	wlr_scene_buffer_set_dest_size(copy, dst_w, dst_h);
@@ -451,14 +458,11 @@ static void close_snapshot_apply_opacity(struct wlr_scene_buffer *buffer,
 	wlr_scene_buffer_set_opacity(buffer, *(float *)data);
 }
 
-bool shale_scene_start_close_snapshot(struct shale_server *server,
-				      struct wlr_scene_tree *parent,
-				      struct wlr_scene_node *source_root,
-				      struct wlr_box box_from,
-				      struct wlr_box box_to, uint32_t tracks,
-				      double opacity_from, double opacity_to,
-				      uint32_t duration_ms,
-				      struct shale_curve curve) {
+bool shale_scene_start_close_snapshot(
+    struct shale_server *server, struct wlr_scene_tree *parent,
+    struct wlr_scene_node *source_root, struct wlr_box box_from,
+    struct wlr_box box_to, uint32_t tracks, double opacity_from,
+    double opacity_to, uint32_t duration_ms, struct shale_curve curve) {
 	if (server == NULL || parent == NULL || source_root == NULL ||
 	    tracks == 0 || duration_ms == 0) {
 		return false;
@@ -477,8 +481,8 @@ bool shale_scene_start_close_snapshot(struct shale_server *server,
 	    .origin_x = box_from.x,
 	    .origin_y = box_from.y,
 	};
-	wlr_scene_node_for_each_buffer(source_root, close_snapshot_capture_buffer,
-				       &capture_ctx);
+	wlr_scene_node_for_each_buffer(
+	    source_root, close_snapshot_capture_buffer, &capture_ctx);
 	if (snap->buffer_count == 0) {
 		/* A surface closed before its first commit has no snapshot. */
 		wlr_scene_node_destroy(&snap->tree->node);
@@ -500,9 +504,9 @@ bool shale_scene_start_close_snapshot(struct shale_server *server,
 	};
 	wl_list_insert(&server->close_snapshots, &snap->link);
 	shale_log_debug("close snapshot: captured %d buffer%s at %d,%d %dx%d",
-			snap->buffer_count,
-			snap->buffer_count == 1 ? "" : "s", box_from.x,
-			box_from.y, box_from.width, box_from.height);
+			snap->buffer_count, snap->buffer_count == 1 ? "" : "s",
+			box_from.x, box_from.y, box_from.width,
+			box_from.height);
 	animation_schedule(server);
 	return true;
 }
@@ -513,32 +517,33 @@ static void close_snapshot_destroy(struct shale_close_snapshot *snap) {
 	free(snap);
 }
 
-static void close_snapshot_tick(struct shale_close_snapshot *snap,
-				uint32_t now, bool *any_active) {
+static void close_snapshot_tick(struct shale_close_snapshot *snap, uint32_t now,
+				bool *any_active) {
 	struct shale_animation_state *anim = &snap->anim;
 	double raw_t = anim_state_progress(anim, now);
 	bool done = raw_t >= 1.0;
 	double eased = shale_curve_eval(anim->curve, raw_t);
 
 	if (anim->tracks & SHALE_ANIM_TRACK_OPACITY) {
-		float opacity =
-		    done ? (float)anim->opacity_to
-			 : (float)anim_opacity_at(anim, eased);
-		wlr_scene_node_for_each_buffer(&snap->tree->node,
-					       close_snapshot_apply_opacity,
-					       &opacity);
+		float opacity = done ? (float)anim->opacity_to
+				     : (float)anim_opacity_at(anim, eased);
+		wlr_scene_node_for_each_buffer(
+		    &snap->tree->node, close_snapshot_apply_opacity, &opacity);
 	}
 	if (anim->tracks & SHALE_ANIM_TRACK_SCALE) {
 		struct wlr_box box =
-		    done ? anim->box_to : lerp_box(anim->box_from, anim->box_to, eased);
+		    done ? anim->box_to
+			 : lerp_box(anim->box_from, anim->box_to, eased);
 		wlr_scene_node_set_position(&snap->tree->node, box.x, box.y);
-		/* Scale all captured buffers around the snapshot's original box. */
+		/* Scale all captured buffers around the snapshot's original
+		 * box. */
 		double scale_x = snap->orig_box.width > 0
 				     ? (double)box.width / snap->orig_box.width
 				     : 1.0;
-		double scale_y = snap->orig_box.height > 0
-				     ? (double)box.height / snap->orig_box.height
-				     : 1.0;
+		double scale_y =
+		    snap->orig_box.height > 0
+			? (double)box.height / snap->orig_box.height
+			: 1.0;
 		for (int i = 0; i < snap->buffer_count; i++) {
 			struct shale_close_snapshot_buffer *rec =
 			    &snap->buffers[i];
@@ -803,7 +808,8 @@ bool shale_toplevel_start_close_snapshot(struct shale_toplevel *toplevel) {
 	    .x = outer_from.x + bw,
 	    .y = outer_from.y + bw,
 	    .width = outer_from.width > bw * 2 ? outer_from.width - bw * 2 : 1,
-	    .height = outer_from.height > bw * 2 ? outer_from.height - bw * 2 : 1,
+	    .height =
+		outer_from.height > bw * 2 ? outer_from.height - bw * 2 : 1,
 	};
 	struct wlr_box content_to =
 	    (tracks & SHALE_ANIM_TRACK_SCALE)
@@ -811,8 +817,7 @@ bool shale_toplevel_start_close_snapshot(struct shale_toplevel *toplevel) {
 		: content_from;
 	double opacity_from = shale_toplevel_effective_opacity(toplevel);
 	return shale_scene_start_close_snapshot(
-	    toplevel->server,
-	    shale_fx_layer(toplevel->server, SHALE_FX_FADE),
+	    toplevel->server, shale_fx_layer(toplevel->server, SHALE_FX_FADE),
 	    &toplevel->scene_tree->node, content_from, content_to, tracks,
 	    opacity_from, spec.opacity_to, spec.duration_ms, spec.curve);
 }
@@ -903,7 +908,8 @@ static void restack_toplevel_effects(struct shale_toplevel *toplevel) {
 	}
 	if (toplevel->shadow != NULL) {
 		if (anchor != NULL) {
-			wlr_scene_node_place_above(&toplevel->shadow->node, anchor);
+			wlr_scene_node_place_above(&toplevel->shadow->node,
+						   anchor);
 		} else {
 			wlr_scene_node_lower_to_bottom(&toplevel->shadow->node);
 		}
@@ -911,7 +917,8 @@ static void restack_toplevel_effects(struct shale_toplevel *toplevel) {
 	}
 	for (int i = 0; i < 4; i++) {
 		struct wlr_scene_node *nodes[] = {
-		    toplevel->border[i] != NULL ? &toplevel->border[i]->node : NULL,
+		    toplevel->border[i] != NULL ? &toplevel->border[i]->node
+						: NULL,
 		    toplevel->border_corner[i] != NULL
 			? &toplevel->border_corner[i]->node
 			: NULL,
@@ -930,10 +937,11 @@ static void restack_toplevel_effects(struct shale_toplevel *toplevel) {
 	}
 	if (toplevel->content_tree != NULL) {
 		if (anchor != NULL) {
-			wlr_scene_node_place_above(&toplevel->content_tree->node,
-						   anchor);
+			wlr_scene_node_place_above(
+			    &toplevel->content_tree->node, anchor);
 		} else {
-			wlr_scene_node_lower_to_bottom(&toplevel->content_tree->node);
+			wlr_scene_node_lower_to_bottom(
+			    &toplevel->content_tree->node);
 		}
 	}
 	if (toplevel->dim_overlay != NULL) {
@@ -986,9 +994,8 @@ void shale_effects_apply_toplevel(struct shale_toplevel *toplevel) {
 	struct wlr_box outer_for_clamp = effect_outer_box(toplevel);
 	struct opacity_ctx ctx = {
 	    .opacity = (float)shale_toplevel_render_opacity(toplevel),
-	    .corner_radius = clamp_corner_radius(corner_radius,
-						 outer_for_clamp.width,
-						 outer_for_clamp.height),
+	    .corner_radius = clamp_corner_radius(
+		corner_radius, outer_for_clamp.width, outer_for_clamp.height),
 	    .root_surface = shale_toplevel_surface(toplevel),
 	};
 	wlr_scene_node_for_each_buffer(&toplevel->scene_tree->node,
@@ -997,7 +1004,8 @@ void shale_effects_apply_toplevel(struct shale_toplevel *toplevel) {
 	struct wlr_box outer = effect_outer_box(toplevel);
 	int crop_bw = effect_border_width(toplevel);
 	int crop_w = outer.width > crop_bw * 2 ? outer.width - crop_bw * 2 : 1;
-	int crop_h = outer.height > crop_bw * 2 ? outer.height - crop_bw * 2 : 1;
+	int crop_h =
+	    outer.height > crop_bw * 2 ? outer.height - crop_bw * 2 : 1;
 	sync_toplevel_content_crop(toplevel, crop_w, crop_h);
 	if (opacity_dirty || corner_dirty || blur_dirty || animation_dirty) {
 		schedule_effect_frame(toplevel->server);
@@ -1616,7 +1624,7 @@ void shale_toplevel_apply_rule_effects(struct shale_toplevel *toplevel) {
 	}
 	bool blur_ignore_transparent;
 	if (rule_bool(toplevel->server, toplevel, "blur_ignore_transparent",
-		     &blur_ignore_transparent)) {
+		      &blur_ignore_transparent)) {
 		if (n != NULL) {
 			n->blur_ignore_transparent = blur_ignore_transparent;
 			n->blur_ignore_transparent_override = true;
@@ -2183,7 +2191,8 @@ static void xdg_toplevel_destroy(struct wl_listener *listener, void *data) {
 		wlr_scene_node_destroy(&toplevel->scene_tree->node);
 	}
 	if (toplevel->image_capture_scene != NULL) {
-		wlr_scene_node_destroy(&toplevel->image_capture_scene->tree.node);
+		wlr_scene_node_destroy(
+		    &toplevel->image_capture_scene->tree.node);
 		toplevel->image_capture_scene = NULL;
 		toplevel->image_capture_tree = NULL;
 		toplevel->image_capture_source = NULL;
@@ -2248,24 +2257,28 @@ static bool toplevel_capture_create(struct shale_toplevel *toplevel) {
 	toplevel->image_capture_tree = wlr_scene_xdg_surface_create(
 	    &toplevel->image_capture_scene->tree, toplevel->xdg_toplevel->base);
 	if (toplevel->image_capture_tree == NULL) {
-		wlr_scene_node_destroy(&toplevel->image_capture_scene->tree.node);
+		wlr_scene_node_destroy(
+		    &toplevel->image_capture_scene->tree.node);
 		toplevel->image_capture_scene = NULL;
 		return false;
 	}
 	return true;
 }
 
-void shale_toplevel_capture_set_locked(struct shale_server *server, bool locked) {
+void shale_toplevel_capture_set_locked(struct shale_server *server,
+				       bool locked) {
 	struct shale_toplevel *toplevel;
 	wl_list_for_each(toplevel, &server->capture_toplevels, capture_link) {
 		if (locked && toplevel->image_capture_scene != NULL) {
-			wlr_scene_node_destroy(&toplevel->image_capture_scene->tree.node);
+			wlr_scene_node_destroy(
+			    &toplevel->image_capture_scene->tree.node);
 			toplevel->image_capture_scene = NULL;
 			toplevel->image_capture_tree = NULL;
 			toplevel->image_capture_source = NULL;
 		} else if (!locked && toplevel->image_capture_scene == NULL) {
 			if (!toplevel_capture_create(toplevel)) {
-				shale_log_error("failed to restore window capture scene");
+				shale_log_error(
+				    "failed to restore window capture scene");
 			}
 		}
 	}

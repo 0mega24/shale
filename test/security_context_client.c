@@ -23,7 +23,8 @@ static bool is_capture_global(const char *interface) {
 	       strcmp(interface,
 		      "ext_output_image_capture_source_manager_v1") == 0 ||
 	       strcmp(interface,
-		      "ext_foreign_toplevel_image_capture_source_manager_v1") == 0;
+		      "ext_foreign_toplevel_image_capture_source_manager_v1") ==
+		   0;
 }
 
 static void registry_global(void *data, struct wl_registry *registry,
@@ -38,7 +39,8 @@ static void registry_global(void *data, struct wl_registry *registry,
 	    0) {
 		state->saw_security_manager = true;
 		state->security_manager = wl_registry_bind(
-		    registry, name, &wp_security_context_manager_v1_interface, 1);
+		    registry, name, &wp_security_context_manager_v1_interface,
+		    1);
 	}
 }
 
@@ -50,8 +52,8 @@ static void registry_global_remove(void *data, struct wl_registry *registry,
 }
 
 static const struct wl_registry_listener registry_listener = {
-	.global = registry_global,
-	.global_remove = registry_global_remove,
+    .global = registry_global,
+    .global_remove = registry_global_remove,
 };
 
 static bool collect_globals(struct wl_display *display,
@@ -71,9 +73,10 @@ int main(void) {
 	if (!collect_globals(parent, &parent_state) ||
 	    parent_state.security_manager == NULL ||
 	    parent_state.capture_globals < 4) {
-		fprintf(stderr,
-			"security_context_client: parent globals incomplete (%d)\n",
-			parent_state.capture_globals);
+		fprintf(
+		    stderr,
+		    "security_context_client: parent globals incomplete (%d)\n",
+		    parent_state.capture_globals);
 		return 1;
 	}
 
@@ -82,9 +85,9 @@ int main(void) {
 		return 1;
 	}
 	struct sockaddr_un address = {.sun_family = AF_UNIX};
-	int written = snprintf(address.sun_path, sizeof(address.sun_path),
-			       "%s/shale-security-%ld.sock", runtime_dir,
-			       (long)getpid());
+	int written =
+	    snprintf(address.sun_path, sizeof(address.sun_path),
+		     "%s/shale-security-%ld.sock", runtime_dir, (long)getpid());
 	if (written < 0 || (size_t)written >= sizeof(address.sun_path)) {
 		return 1;
 	}
@@ -112,8 +115,8 @@ int main(void) {
 	}
 
 	int client_fd = socket(AF_UNIX, SOCK_STREAM | SOCK_CLOEXEC, 0);
-	if (client_fd < 0 ||
-	    connect(client_fd, (struct sockaddr *)&address, sizeof(address)) < 0) {
+	if (client_fd < 0 || connect(client_fd, (struct sockaddr *)&address,
+				     sizeof(address)) < 0) {
 		perror("security_context_client: sandbox connection");
 		return 1;
 	}

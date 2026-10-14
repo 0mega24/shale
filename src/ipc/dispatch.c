@@ -86,8 +86,8 @@ static int count_blur_excluded(struct shale_server *server) {
 
 static void count_active_blur_leaf(struct shale_node *node, void *data) {
 	int *count = data;
-	if (node != NULL && node->client != NULL && node->client->blur != NULL &&
-	    node->client->blur->node.enabled) {
+	if (node != NULL && node->client != NULL &&
+	    node->client->blur != NULL && node->client->blur->node.enabled) {
 		(*count)++;
 	}
 }
@@ -98,8 +98,8 @@ static int count_active_blur_nodes(struct shale_server *server) {
 	     m = m->next) {
 		for (struct shale_desktop *d = m->desk_head; d != NULL;
 		     d = d->next) {
-			shale_tree_for_each_leaf(d->root, count_active_blur_leaf,
-						 &count);
+			shale_tree_for_each_leaf(
+			    d->root, count_active_blur_leaf, &count);
 		}
 	}
 	struct shale_floating_entry *floating;
@@ -387,7 +387,8 @@ static struct ipc_response exec_node(struct shale_server *server,
 			}
 			shale_tree_detach_toplevel(server, tl);
 			dest->focus = other;
-			shale_tree_reattach_toplevel_on_desktop(server, tl, dest);
+			shale_tree_reattach_toplevel_on_desktop(server, tl,
+								dest);
 			break;
 		}
 		case NACT_SWAP: {
@@ -610,18 +611,18 @@ static struct ipc_response exec_node(struct shale_server *server,
 					dir = DIR_SOUTH;
 					delta = (int)act->d2;
 				}
-				if (!shale_tree_resize_tiled(server, target, dir,
-							     delta)) {
-					return resp_err(
-					    "no tiled split boundary on %s side",
-					    act->str);
+				if (!shale_tree_resize_tiled(server, target,
+							     dir, delta)) {
+					return resp_err("no tiled split "
+							"boundary on %s side",
+							act->str);
 				}
 				emit_node_geometry(server, target);
 				break;
 			}
 			if (target->state != NODE_FLOATING) {
-				return resp_err(
-				    "-z/--resize cannot resize this node state");
+				return resp_err("-z/--resize cannot resize "
+						"this node state");
 			}
 			struct wlr_box box = target->rectangle;
 			int dx = (int)act->d1, dy = (int)act->d2;
@@ -642,7 +643,7 @@ static struct ipc_response exec_node(struct shale_server *server,
 				box.height = 1;
 			target->rectangle = box;
 			shale_toplevel_apply_outer_box_immediate(target->client,
-							 box);
+								 box);
 			shale_floating_update_desktop(target->client);
 			shale_border_update(
 			    target->client,
@@ -837,7 +838,8 @@ static struct ipc_response exec_monitor(struct shale_server *server,
 					const struct ipc_monitor_command *cmd) {
 	struct shale_monitor *m =
 	    ipc_selector_resolve_monitor_ptr(server, &cmd->target);
-	struct shale_output *output = shale_output_resolve(server, &cmd->target);
+	struct shale_output *output =
+	    shale_output_resolve(server, &cmd->target);
 	struct shale_output_config config = {0};
 	bool has_output_action = false;
 	bool has_logical_action = false;
@@ -849,17 +851,20 @@ static struct ipc_response exec_monitor(struct shale_server *server,
 			double rate = 0;
 			int matched = sscanf(act->str, "%dx%d%n", &config.width,
 					     &config.height, &consumed);
-			if (matched != 2 || config.width <= 0 || config.height <= 0) {
+			if (matched != 2 || config.width <= 0 ||
+			    config.height <= 0) {
 				return resp_err("invalid mode '%s'", act->str);
 			}
 			if (act->str[consumed] == '@') {
 				int rate_consumed = 0;
-				if (sscanf(act->str + consumed + 1, "%lf%n", &rate,
-					   &rate_consumed) != 1 || !isfinite(rate) ||
-				    rate <= 0 ||
+				if (sscanf(act->str + consumed + 1, "%lf%n",
+					   &rate, &rate_consumed) != 1 ||
+				    !isfinite(rate) || rate <= 0 ||
 				    rate > INT_MAX / 1000.0 ||
-				    act->str[consumed + 1 + rate_consumed] != '\0') {
-					return resp_err("invalid mode '%s'", act->str);
+				    act->str[consumed + 1 + rate_consumed] !=
+					'\0') {
+					return resp_err("invalid mode '%s'",
+							act->str);
 				}
 			} else if (act->str[consumed] != '\0') {
 				return resp_err("invalid mode '%s'", act->str);
@@ -896,12 +901,14 @@ static struct ipc_response exec_monitor(struct shale_server *server,
 		}
 	}
 	if (config.has_enabled && !config.enabled && has_logical_action) {
-		return resp_err("--enabled false cannot be combined with logical monitor actions");
+		return resp_err("--enabled false cannot be combined with "
+				"logical monitor actions");
 	}
 	if (config.has_enabled && !config.enabled &&
 	    (config.has_mode || config.has_scale || config.has_transform ||
 	     config.has_position)) {
-		return resp_err("--enabled false cannot be combined with other output settings");
+		return resp_err("--enabled false cannot be combined with other "
+				"output settings");
 	}
 	if (has_output_action) {
 		char err[256];
@@ -910,14 +917,16 @@ static struct ipc_response exec_monitor(struct shale_server *server,
 			struct shale_output_config profile_config;
 			if (shale_monitor_profile_output_config(
 				server, output, &profile_config)) {
-				if (!config.has_mode && profile_config.has_mode) {
+				if (!config.has_mode &&
+				    profile_config.has_mode) {
 					config.has_mode = true;
 					config.width = profile_config.width;
 					config.height = profile_config.height;
 					config.refresh_mhz =
 					    profile_config.refresh_mhz;
 				}
-				if (!config.has_scale && profile_config.has_scale) {
+				if (!config.has_scale &&
+				    profile_config.has_scale) {
 					config.has_scale = true;
 					config.scale = profile_config.scale;
 				}
@@ -953,8 +962,8 @@ static struct ipc_response exec_monitor(struct shale_server *server,
 		case MACT_FOCUS: {
 			struct shale_monitor *target = m;
 			if (act->sel.present) {
-				target = ipc_selector_resolve_monitor_ptr(server,
-								  &act->sel);
+				target = ipc_selector_resolve_monitor_ptr(
+				    server, &act->sel);
 			}
 			if (target == NULL) {
 				return resp_err("no such monitor");
@@ -1771,7 +1780,8 @@ exec_overview(struct shale_server *server,
 	    .reverse = cmd->reverse,
 	};
 	char err[256];
-	if (!shale_overview_open_with_options(server, &options, err, sizeof(err)))
+	if (!shale_overview_open_with_options(server, &options, err,
+					      sizeof(err)))
 		return resp_err("%s", err);
 	return resp_ok(NULL);
 }

@@ -113,21 +113,29 @@ bool shale_output_transform_parse(const char *value,
 
 const char *shale_output_transform_name(enum wl_output_transform transform) {
 	switch (transform) {
-	case WL_OUTPUT_TRANSFORM_NORMAL: return "normal";
-	case WL_OUTPUT_TRANSFORM_90: return "90";
-	case WL_OUTPUT_TRANSFORM_180: return "180";
-	case WL_OUTPUT_TRANSFORM_270: return "270";
-	case WL_OUTPUT_TRANSFORM_FLIPPED: return "flipped";
-	case WL_OUTPUT_TRANSFORM_FLIPPED_90: return "flipped-90";
-	case WL_OUTPUT_TRANSFORM_FLIPPED_180: return "flipped-180";
-	case WL_OUTPUT_TRANSFORM_FLIPPED_270: return "flipped-270";
+	case WL_OUTPUT_TRANSFORM_NORMAL:
+		return "normal";
+	case WL_OUTPUT_TRANSFORM_90:
+		return "90";
+	case WL_OUTPUT_TRANSFORM_180:
+		return "180";
+	case WL_OUTPUT_TRANSFORM_270:
+		return "270";
+	case WL_OUTPUT_TRANSFORM_FLIPPED:
+		return "flipped";
+	case WL_OUTPUT_TRANSFORM_FLIPPED_90:
+		return "flipped-90";
+	case WL_OUTPUT_TRANSFORM_FLIPPED_180:
+		return "flipped-180";
+	case WL_OUTPUT_TRANSFORM_FLIPPED_270:
+		return "flipped-270";
 	}
 	return "normal";
 }
 
-static bool output_matches_name(struct shale_output *output,
-				const char *name) {
-	if (output->monitor != NULL && strcmp(output->monitor->name, name) == 0) {
+static bool output_matches_name(struct shale_output *output, const char *name) {
+	if (output->monitor != NULL &&
+	    strcmp(output->monitor->name, name) == 0) {
 		return true;
 	}
 	if (output->wlr_output->name != NULL &&
@@ -158,17 +166,18 @@ struct shale_output *shale_output_resolve(struct shale_server *server,
 void shale_output_reconcile_session_resume(struct shale_server *server) {
 	server->session_resume_idle = NULL;
 
-	/* Recreated outputs clear session_suspended; remaining entries represent
-	 * physical removals that occurred while the VT was inactive. */
+	/* Recreated outputs clear session_suspended; remaining entries
+	 * represent physical removals that occurred while the VT was inactive.
+	 */
 	struct shale_monitor *monitor = server->mon_head;
 	while (monitor != NULL) {
 		struct shale_monitor *next = monitor->next;
 		if (monitor->session_suspended && monitor->output == NULL) {
 			monitor->session_suspended = false;
-			shale_log_info(
-			    "session resume: monitor %s did not return; applying "
-			    "disconnect policy",
-			    monitor->identity);
+			shale_log_info("session resume: monitor %s did not "
+				       "return; applying "
+				       "disconnect policy",
+				       monitor->identity);
 			emit_cached_monitor_disconnect(server, monitor);
 			shale_monitor_unbind_output(server, monitor);
 		}
@@ -190,8 +199,8 @@ static void handle_session_active(struct wl_listener *listener, void *data) {
 			wl_event_source_remove(server->session_resume_idle);
 			server->session_resume_idle = NULL;
 		}
-		shale_log_info(
-		    "session inactive: preserving monitor desktop rings for VT switch");
+		shale_log_info("session inactive: preserving monitor desktop "
+			       "rings for VT switch");
 		return;
 	}
 
@@ -235,10 +244,10 @@ static void bind_enabled_output(struct shale_server *server,
 	    wlr_output_layout_get(server->output_layout, output->wlr_output);
 	if (has_position) {
 		layout_output = wlr_output_layout_add(server->output_layout,
-						     output->wlr_output, x, y);
+						      output->wlr_output, x, y);
 	} else if (layout_output == NULL) {
-		layout_output = wlr_output_layout_add_auto(server->output_layout,
-							  output->wlr_output);
+		layout_output = wlr_output_layout_add_auto(
+		    server->output_layout, output->wlr_output);
 	}
 	if (layout_output == NULL) {
 		return;
@@ -249,8 +258,8 @@ static void bind_enabled_output(struct shale_server *server,
 	wlr_output_layout_get_box(server->output_layout, output->wlr_output,
 				  &rect);
 	if (output->monitor == NULL) {
-		shale_monitor_bind_output(server, output, output->wlr_output->name,
-					  rect);
+		shale_monitor_bind_output(server, output,
+					  output->wlr_output->name, rect);
 	}
 	if (output->monitor == NULL) {
 		return;
@@ -261,11 +270,13 @@ static void bind_enabled_output(struct shale_server *server,
 	struct shale_monitor_role *role =
 	    shale_monitor_role_find_by_identity(server, identity);
 	if (role != NULL) {
-		snprintf(output->monitor->role, sizeof(output->monitor->role), "%s",
-			 shale_monitor_role_get_name(role));
+		snprintf(output->monitor->role, sizeof(output->monitor->role),
+			 "%s", shale_monitor_role_get_name(role));
 		if (shale_monitor_role_is_collapsed(role) &&
-		    shale_monitor_role_get_policy(role) == ROLE_POLICY_COLLAPSE) {
-			shale_workspace_role_restore(server, role, output->monitor);
+		    shale_monitor_role_get_policy(role) ==
+			ROLE_POLICY_COLLAPSE) {
+			shale_workspace_role_restore(server, role,
+						     output->monitor);
 		}
 	}
 	shale_output_update_monitor_rect(server, output);
@@ -336,9 +347,9 @@ bool shale_output_configure_many(struct shale_server *server,
 	size_t state_count = 0;
 	for (size_t i = 0; i < count; i++) {
 		const struct shale_output_config *config = &configs[i];
-		bool has_hardware_state = config->has_enabled || config->has_mode ||
-					  config->has_scale ||
-					  config->has_transform;
+		bool has_hardware_state =
+		    config->has_enabled || config->has_mode ||
+		    config->has_scale || config->has_transform;
 		if (!has_hardware_state) {
 			continue;
 		}
@@ -349,7 +360,8 @@ bool shale_output_configure_many(struct shale_server *server,
 		state->output = outputs[i]->wlr_output;
 		wlr_output_state_init(&state->base);
 		if (config->has_enabled) {
-			wlr_output_state_set_enabled(&state->base, config->enabled);
+			wlr_output_state_set_enabled(&state->base,
+						     config->enabled);
 		}
 		if (enabled && config->has_mode) {
 			wlr_output_state_set_custom_mode(
@@ -378,8 +390,8 @@ bool shale_output_configure_many(struct shale_server *server,
 		snprintf(err, errlen, "backend rejected output configuration");
 		return false;
 	}
-	/* Bind newly-enabled destinations before disconnect-policy migration runs
-	 * for outputs disabled by the same transaction. */
+	/* Bind newly-enabled destinations before disconnect-policy migration
+	 * runs for outputs disabled by the same transaction. */
 	for (int enabled_pass = 1; enabled_pass >= 0; enabled_pass--) {
 		for (size_t i = 0; i < count; i++) {
 			bool enabled = configs[i].has_enabled
@@ -389,8 +401,9 @@ bool shale_output_configure_many(struct shale_server *server,
 				continue;
 			}
 			shale_output_sync_configuration(
-			    server, outputs[i], enabled, configs[i].has_position,
-			    configs[i].x, configs[i].y);
+			    server, outputs[i], enabled,
+			    configs[i].has_position, configs[i].x,
+			    configs[i].y);
 		}
 	}
 	return true;
@@ -465,7 +478,8 @@ static void output_frame(struct wl_listener *listener, void *data) {
 	struct timespec commit_start;
 	clock_gettime(CLOCK_MONOTONIC, &commit_start);
 	bool lock_attempt = output->server->session_locked &&
-	    !output->lock_presented && !output->lock_frame_pending;
+			    !output->lock_presented &&
+			    !output->lock_frame_pending;
 	if (lock_attempt) {
 		output->lock_frame_pending = true;
 		output->lock_commit_seq = output->wlr_output->commit_seq + 1;
@@ -537,13 +551,14 @@ static void output_destroy(struct wl_listener *listener, void *data) {
 		struct shale_monitor *monitor = output->monitor;
 		if (output->server->session != NULL &&
 		    !output->server->session->active) {
-			/* VT suspension destroys wlr_output objects but not logical
-			 * monitors; resume reconciliation handles missing connectors. */
+			/* VT suspension destroys wlr_output objects but not
+			 * logical monitors; resume reconciliation handles
+			 * missing connectors. */
 			monitor->output = NULL;
 			monitor->session_suspended = true;
-			shale_log_debug("output %s suspended; preserving monitor %s",
-					output->wlr_output->name,
-					monitor->identity);
+			shale_log_debug(
+			    "output %s suspended; preserving monitor %s",
+			    output->wlr_output->name, monitor->identity);
 		} else {
 			emit_monitor_hotplug(output->server,
 					     EVENT_MONITOR_DISCONNECT,
@@ -615,8 +630,9 @@ static void server_new_output(struct wl_listener *listener, void *data) {
 	shale_monitor_bind_output(server, output, wlr_output->name, rect);
 	char profile_err[256];
 	if (output->monitor_resumed) {
-		if (!shale_monitor_profile_apply_resume(
-			server, output->monitor, profile_err, sizeof(profile_err))) {
+		if (!shale_monitor_profile_apply_resume(server, output->monitor,
+							profile_err,
+							sizeof(profile_err))) {
 			shale_log_error("monitor profile: %s", profile_err);
 		}
 	} else {

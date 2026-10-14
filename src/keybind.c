@@ -199,8 +199,7 @@ static int repeat_timer_cb(void *data) {
 }
 
 static void start_repeat(struct shale_server *server, struct shale_binding *b) {
-	int delay =
-	    shale_config_get_int(server, "bindings.repeat_delay_ms", 0);
+	int delay = shale_config_get_int(server, "bindings.repeat_delay_ms", 0);
 	int interval =
 	    shale_config_get_int(server, "bindings.repeat_interval_ms", 40);
 	if (delay <= 0 || interval <= 0) {
@@ -427,9 +426,10 @@ bool shale_bindings_handle_key(struct shale_server *server, uint32_t modifiers,
 		}
 		bool expects_release = false;
 		for (int i = 0; i < base_count; i++) {
-			if ((base[i]->chords[check_depth].flags & CHORD_RELEASE) &&
-			    chord_matches(&base[i]->chords[check_depth], modifiers,
-					  keysym, true)) {
+			if ((base[i]->chords[check_depth].flags &
+			     CHORD_RELEASE) &&
+			    chord_matches(&base[i]->chords[check_depth],
+					  modifiers, keysym, true)) {
 				expects_release = true;
 				break;
 			}
