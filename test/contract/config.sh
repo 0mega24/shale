@@ -17,7 +17,8 @@ out=$("$SHALEC_BIN" config bindings.chain_timeout_ms)
 "$SHALEC_BIN" config bindings.chain_timeout_ms 1000 || fail "config bindings.chain_timeout_ms restore failed"
 
 out=$("$SHALEC_BIN" config bindings.repeat_delay_ms)
-[ "$out" = "600" ] || fail "config bindings.repeat_delay_ms default expected '600', got '$out'"
+# Keep the documented/source default: compositor keybind repeat is disabled.
+[ "$out" = "0" ] || fail "config bindings.repeat_delay_ms default expected '0', got '$out'"
 "$SHALEC_BIN" config bindings.repeat_delay_ms 300 || fail "config bindings.repeat_delay_ms 300 failed"
 out=$("$SHALEC_BIN" config bindings.repeat_interval_ms)
 [ "$out" = "40" ] || fail "config bindings.repeat_interval_ms default expected '40', got '$out'"
