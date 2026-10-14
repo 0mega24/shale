@@ -64,6 +64,11 @@ static void keyboard_handle_modifiers(struct wl_listener *listener,
 	struct shale_keyboard *keyboard =
 	    wl_container_of(listener, keyboard, modifiers);
 
+	if (!shale_session_lock_surface_allowed(
+		keyboard->server,
+		keyboard->server->seat->keyboard_state.focused_surface)) {
+		return;
+	}
 	wlr_seat_set_keyboard(keyboard->server->seat, keyboard->wlr_keyboard);
 	wlr_seat_keyboard_notify_modifiers(keyboard->server->seat,
 					   &keyboard->wlr_keyboard->modifiers);
@@ -100,6 +105,20 @@ static void keyboard_handle_key(struct wl_listener *listener, void *data) {
 	 * its launcher repeating indefinitely. */
 	if (released) {
 		shale_bindings_stop_repeat(server);
+	}
+
+	if (server->session_locked) {
+		bool vt_handled = false;
+		for (int i = 0; i < nsyms; i++) {
+			vt_handled |= handle_vt_switch(server, modifiers, syms[i], released);
+		}
+		if (!vt_handled && shale_session_lock_surface_allowed(
+			server, seat->keyboard_state.focused_surface)) {
+			wlr_seat_set_keyboard(seat, keyboard->wlr_keyboard);
+			wlr_seat_keyboard_notify_key(seat, event->time_msec,
+						     event->keycode, event->state);
+		}
+		return;
 	}
 
 	/* Both press and release: @-release chords and the mid-chain Escape

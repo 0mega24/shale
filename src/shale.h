@@ -614,11 +614,15 @@ struct shale_server {
 
 	struct wlr_session_lock_manager_v1 *session_lock_manager;
 	struct wlr_session_lock_v1 *session_lock;
+	bool session_locked; /* independent of the lock client lifetime */
+	bool session_lock_acknowledged;
+	struct wlr_scene_tree *session_lock_tree;
 	struct wl_listener new_session_lock;
 	struct wl_listener session_lock_new_surface;
 	struct wl_listener session_lock_unlock;
 	struct wl_listener session_lock_destroy;
 	struct wl_list session_lock_surfaces;
+	struct wl_list capture_toplevels; /* all xdg toplevels, including unmapped */
 
 	struct shale_scratchpad scratchpad;
 	struct shale_floating floating;
@@ -678,6 +682,7 @@ struct shale_server {
 	struct wl_listener cursor_tablet_tool_tip;
 	struct wl_listener cursor_tablet_tool_button;
 	struct wl_list tablets;
+	struct wl_list tablet_tools;
 
 	enum shale_cursor_mode cursor_mode;
 	xkb_keysym_t suppress_grab_release;
@@ -738,6 +743,7 @@ struct shale_session_lock_surface {
 	struct shale_server *server;
 	struct wlr_session_lock_surface_v1 *lock_surface;
 	struct wlr_scene_tree *scene_tree;
+	int configured_width, configured_height;
 	struct wl_listener map;
 	struct wl_listener unmap;
 	struct wl_listener commit;
@@ -755,6 +761,12 @@ struct shale_output {
 	struct wl_listener request_state;
 	struct wl_listener needs_frame;
 	struct wl_listener destroy;
+	struct wl_listener lock_present;
+	struct wlr_scene_rect *lock_cover;
+	struct wlr_box lock_cover_box;
+	uint32_t lock_commit_seq;
+	bool lock_frame_pending;
+	bool lock_presented;
 	bool corner_sdf_had_draws;
 	bool monitor_resumed;
 };
@@ -773,6 +785,7 @@ struct shale_output_config {
 };
 
 struct shale_toplevel {
+	struct wl_list capture_link;
 	struct shale_server *server;
 	struct shale_node *node;
 	struct shale_scratchpad_entry *scratchpad_entry;
@@ -906,6 +919,7 @@ struct shale_tablet {
 
 /* Lazily-created tablet tool, cached in wlr_tablet_tool->data. */
 struct shale_tablet_tool {
+	struct wl_list link; /* server->tablet_tools */
 	struct wlr_tablet_tool *wlr_tool;
 	struct wlr_tablet_v2_tablet_tool *tool_v2;
 	struct wl_listener destroy;
@@ -969,6 +983,16 @@ void shale_layer_effects_reapply_all(struct shale_server *server);
 void shale_session_lock_init(struct shale_server *server);
 void shale_session_lock_finish(struct shale_server *server);
 void shale_session_lock_restack(struct shale_server *server);
+void shale_session_lock_output_update(struct shale_output *output);
+void shale_session_lock_output_init(struct shale_output *output);
+void shale_session_lock_output_finish(struct shale_output *output);
+void shale_session_lock_maybe_acknowledge(struct shale_server *server);
+bool shale_session_lock_surface_allowed(struct shale_server *server,
+					struct wlr_surface *surface);
+void shale_toplevel_capture_set_locked(struct shale_server *server, bool locked);
+void shale_bindings_cancel(struct shale_server *server);
+void shale_touch_cancel_all(struct shale_server *server);
+void shale_tablet_cancel_all(struct shale_server *server);
 
 void shale_monitor_init_single(struct shale_server *server);
 struct shale_monitor *shale_focused_monitor(struct shale_server *server);

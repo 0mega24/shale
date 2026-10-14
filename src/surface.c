@@ -2177,6 +2177,7 @@ static void xdg_toplevel_destroy(struct wl_listener *listener, void *data) {
 	    wl_container_of(listener, toplevel, destroy);
 	unmanage_toplevel(toplevel);
 
+	wl_list_remove(&toplevel->capture_link);
 	corner_masks_clear(toplevel);
 	if (toplevel->scene_tree != NULL) {
 		wlr_scene_node_destroy(&toplevel->scene_tree->node);
@@ -2236,6 +2237,40 @@ static void xdg_toplevel_request_fullscreen(struct wl_listener *listener,
 	}
 }
 
+static bool toplevel_capture_create(struct shale_toplevel *toplevel) {
+	if (toplevel->server->session_locked) {
+		return true;
+	}
+	toplevel->image_capture_scene = wlr_scene_create();
+	if (toplevel->image_capture_scene == NULL) {
+		return false;
+	}
+	toplevel->image_capture_tree = wlr_scene_xdg_surface_create(
+	    &toplevel->image_capture_scene->tree, toplevel->xdg_toplevel->base);
+	if (toplevel->image_capture_tree == NULL) {
+		wlr_scene_node_destroy(&toplevel->image_capture_scene->tree.node);
+		toplevel->image_capture_scene = NULL;
+		return false;
+	}
+	return true;
+}
+
+void shale_toplevel_capture_set_locked(struct shale_server *server, bool locked) {
+	struct shale_toplevel *toplevel;
+	wl_list_for_each(toplevel, &server->capture_toplevels, capture_link) {
+		if (locked && toplevel->image_capture_scene != NULL) {
+			wlr_scene_node_destroy(&toplevel->image_capture_scene->tree.node);
+			toplevel->image_capture_scene = NULL;
+			toplevel->image_capture_tree = NULL;
+			toplevel->image_capture_source = NULL;
+		} else if (!locked && toplevel->image_capture_scene == NULL) {
+			if (!toplevel_capture_create(toplevel)) {
+				shale_log_error("failed to restore window capture scene");
+			}
+		}
+	}
+}
+
 static void server_new_xdg_toplevel(struct wl_listener *listener, void *data) {
 	struct shale_server *server =
 	    wl_container_of(listener, server, new_xdg_toplevel);
@@ -2265,22 +2300,13 @@ static void server_new_xdg_toplevel(struct wl_listener *listener, void *data) {
 		free(toplevel);
 		return;
 	}
-	toplevel->image_capture_scene = wlr_scene_create();
-	if (toplevel->image_capture_scene == NULL) {
+	if (!toplevel_capture_create(toplevel)) {
 		wl_list_remove(&toplevel->unmap.link);
 		wlr_scene_node_destroy(&toplevel->scene_tree->node);
 		free(toplevel);
 		return;
 	}
-	toplevel->image_capture_tree = wlr_scene_xdg_surface_create(
-	    &toplevel->image_capture_scene->tree, xdg_toplevel->base);
-	if (toplevel->image_capture_tree == NULL) {
-		wl_list_remove(&toplevel->unmap.link);
-		wlr_scene_node_destroy(&toplevel->image_capture_scene->tree.node);
-		wlr_scene_node_destroy(&toplevel->scene_tree->node);
-		free(toplevel);
-		return;
-	}
+	wl_list_insert(&server->capture_toplevels, &toplevel->capture_link);
 	toplevel->scene_tree->node.data = toplevel;
 	toplevel->content_tree->node.data = toplevel;
 	xdg_toplevel->base->data = toplevel->content_tree;
@@ -2434,6 +2460,7 @@ static void xdg_activation_request_activate(struct wl_listener *listener,
 }
 
 void shale_surface_init(struct shale_server *server) {
+	wl_list_init(&server->capture_toplevels);
 	/* Advertise the legacy server-decoration protocol for GTK clients that
 	 * use it instead of xdg-decoration. */
 	server->server_decoration_manager =

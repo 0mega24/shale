@@ -313,6 +313,21 @@ void shale_touch_init(struct shale_server *server) {
 		      &server->cursor_touch_frame);
 }
 
+void shale_touch_cancel_all(struct shale_server *server) {
+	struct shale_touch_point *point, *tmp;
+	wl_list_for_each_safe(point, tmp, &server->touch_points, link) {
+		if (point->surface != NULL && point->mode == SHALE_TOUCH_CONTACT_REAL) {
+			struct wlr_seat_client *client =
+			    seat_client_for_surface(server, point->surface);
+			if (client != NULL) {
+				wlr_seat_touch_notify_cancel(server->seat, client);
+			}
+		}
+		touch_point_destroy(point);
+	}
+	wlr_seat_touch_end_grab(server->seat);
+}
+
 void shale_touch_finish(struct shale_server *server) {
 	wl_list_remove(&server->cursor_touch_down.link);
 	wl_list_remove(&server->cursor_touch_motion.link);

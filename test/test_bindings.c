@@ -476,6 +476,49 @@ static void test_binding_does_not_repeat_by_default(void) {
 	teardown_server(&server);
 }
 
+static void test_session_lock_cancels_bindings(void) {
+	struct shale_server server;
+	setup_server(&server);
+	char err[256];
+	char *argv[4];
+	bool replay = false;
+	append_argv(argv, "locked-repeat");
+	CHECK(shale_bindings_add(&server, "super+Left", argv, 3, err,
+				 sizeof(err)));
+	shale_config_set(&server, "bindings.repeat_delay_ms", "20");
+	CHECK(shale_bindings_handle_key(&server, WLR_MODIFIER_LOGO,
+					XKB_KEY_Left, false, &replay));
+	CHECK(wait_for_marker("locked-repeat", 1000));
+	CHECK(server.hkd.repeat_binding != NULL);
+	/* Simulate the independent lock state after a client has disappeared.
+	 * The timer must not run another command even without explicit cancel. */
+	server.session_locked = true;
+	server.session_lock = NULL;
+	struct wl_event_loop *loop = wl_display_get_event_loop(server.wl_display);
+	for (int i = 0; i < 4; i++) {
+		wl_event_loop_dispatch(loop, 30);
+	}
+	CHECK(marker_size("locked-repeat") == 1);
+	CHECK(server.hkd.repeat_binding == NULL);
+	CHECK(!shale_bindings_handle_key(&server, WLR_MODIFIER_LOGO,
+					 XKB_KEY_Left, false, &replay));
+	CHECK(!replay);
+	/* A prefix must not survive locking and execute its suffix on unlock. */
+	server.session_locked = false;
+	touch_argv(argv, "locked-chain");
+	CHECK(shale_bindings_add(&server, "super+w:h", argv, 3, err,
+				 sizeof(err)));
+	CHECK(shale_bindings_handle_key(&server, WLR_MODIFIER_LOGO,
+					XKB_KEY_w, false, &replay));
+	CHECK(server.hkd.depth != 0);
+	shale_bindings_cancel(&server);
+	CHECK(server.hkd.depth == 0);
+	CHECK(server.hkd.lock_depth == -1);
+	CHECK(!shale_bindings_handle_key(&server, 0, XKB_KEY_h, false, &replay));
+	CHECK(!wait_for_marker("locked-chain", 100));
+	teardown_server(&server);
+}
+
 int main(void) {
 	make_tmpdir();
 
@@ -492,6 +535,7 @@ int main(void) {
 	test_replay_flag();
 	test_binding_repeat_until_release();
 	test_binding_does_not_repeat_by_default();
+	test_session_lock_cancels_bindings();
 
 	if (failures > 0) {
 		fprintf(stderr, "%d failure(s)\n", failures);

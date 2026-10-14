@@ -362,6 +362,9 @@ void shale_focus_toplevel(struct shale_toplevel *toplevel,
 		return;
 	}
 	struct shale_server *server = toplevel->server;
+	if (server->session_locked) {
+		return;
+	}
 	struct wlr_seat *seat = server->seat;
 	struct wlr_surface *prev_surface = seat->keyboard_state.focused_surface;
 	struct wlr_surface *prev_root = NULL;
@@ -431,6 +434,24 @@ struct shale_toplevel *shale_desktop_toplevel_at(struct shale_server *server,
 						 double lx, double ly,
 						 struct wlr_surface **surface,
 						 double *sx, double *sy) {
+	*sx = 0.0;
+	*sy = 0.0;
+	if (server->session_locked) {
+		*surface = NULL;
+		struct wlr_scene_node *node = wlr_scene_node_at(
+		    &server->session_lock_tree->node, lx, ly, sx, sy);
+		if (node != NULL && node->type == WLR_SCENE_NODE_BUFFER) {
+			struct wlr_scene_surface *scene_surface =
+			    wlr_scene_surface_try_from_buffer(
+				wlr_scene_buffer_from_node(node));
+			if (scene_surface != NULL &&
+			    shale_session_lock_surface_allowed(server,
+							 scene_surface->surface)) {
+				*surface = scene_surface->surface;
+			}
+		}
+		return NULL;
+	}
 	struct wlr_scene_node *node =
 	    wlr_scene_node_at(&server->scene->tree.node, lx, ly, sx, sy);
 	if (node == NULL) {
@@ -847,6 +868,20 @@ static void server_cursor_button(struct wl_listener *listener, void *data) {
 						     server->seat);
 	}
 	shale_idle_notify_activity(server);
+	if (server->session_locked) {
+		double sx, sy;
+		struct wlr_surface *surface = NULL;
+		shale_desktop_toplevel_at(server, server->cursor->x,
+					server->cursor->y, &surface, &sx, &sy);
+		if (surface != NULL) {
+			wlr_seat_pointer_notify_enter(server->seat, surface, sx, sy);
+			wlr_seat_pointer_notify_button(server->seat, event->time_msec,
+						      event->button, event->state);
+		} else {
+			wlr_seat_pointer_clear_focus(server->seat);
+		}
+		return;
+	}
 	if (shale_overview_handle_button(
 		server, event->button,
 		event->state == WL_POINTER_BUTTON_STATE_PRESSED)) {
@@ -974,6 +1009,9 @@ static void server_cursor_frame(struct wl_listener *listener, void *data) {
 void shale_begin_interactive(struct shale_toplevel *toplevel,
 			     enum shale_cursor_mode mode, uint32_t edges) {
 	struct shale_server *server = toplevel->server;
+	if (server->session_locked) {
+		return;
+	}
 	struct wlr_surface *focused_surface =
 	    server->seat->pointer_state.focused_surface;
 	if (shale_toplevel_surface(toplevel) !=

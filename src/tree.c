@@ -2111,6 +2111,7 @@ void shale_scene_restack(struct shale_server *server) {
 	shale_scratchpad_keep_on_top(server);
 	raise_fullscreen_toplevels(server);
 	raise_all_feedback(server);
+	shale_session_lock_restack(server);
 }
 
 void shale_tree_relayout_monitor(struct shale_server *server,

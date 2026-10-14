@@ -221,6 +221,7 @@ void shale_output_update_monitor_rect(struct shale_server *server,
 	wlr_output_layout_get_box(server->output_layout, output->wlr_output,
 				  &output->monitor->rectangle);
 	shale_fx_blur_output_update(output);
+	shale_session_lock_output_update(output);
 	output->monitor->usable_rectangle = output->monitor->rectangle;
 	shale_layer_configure_all(server);
 	shale_tree_relayout_monitor(server, output->monitor);
@@ -282,6 +283,8 @@ void shale_output_sync_configuration(struct shale_server *server,
 		wlr_output_layout_remove(server->output_layout,
 					 output->wlr_output);
 		shale_output_management_update(server);
+		shale_session_lock_output_update(output);
+		shale_session_lock_maybe_acknowledge(server);
 		return;
 	}
 	bind_enabled_output(server, output, has_position, x, y);
@@ -453,13 +456,24 @@ static void output_frame(struct wl_listener *listener, void *data) {
 		wlr_output_create_global(output->wlr_output,
 					 output->server->wl_display);
 	}
+	shale_session_lock_output_update(output);
+	shale_session_lock_restack(output->server);
 	shale_easymotion_ensure_on_top(output->server);
 	shale_overview_ensure_on_top(output->server);
 	bool animation_active = shale_animation_tick(output->server);
 	shale_animation_defer_watchdog(output->server, animation_active);
 	struct timespec commit_start;
 	clock_gettime(CLOCK_MONOTONIC, &commit_start);
+	bool lock_attempt = output->server->session_locked &&
+	    !output->lock_presented && !output->lock_frame_pending;
+	if (lock_attempt) {
+		output->lock_frame_pending = true;
+		output->lock_commit_seq = output->wlr_output->commit_seq + 1;
+	}
 	bool committed = wlr_scene_output_commit(output->scene_output, NULL);
+	if (!committed && lock_attempt) {
+		output->lock_frame_pending = false;
+	}
 	struct timespec commit_end;
 	clock_gettime(CLOCK_MONOTONIC, &commit_end);
 	perf_record_commit(output->server,
@@ -517,6 +531,7 @@ static void output_destroy(struct wl_listener *listener, void *data) {
 	(void)data;
 	shale_overview_abort(output->server);
 	shale_fx_blur_output_destroy(output);
+	shale_session_lock_output_finish(output);
 
 	if (output->monitor != NULL && output->monitor->output == output) {
 		struct shale_monitor *monitor = output->monitor;
@@ -545,6 +560,7 @@ static void output_destroy(struct wl_listener *listener, void *data) {
 		wlr_scene_output_destroy(output->scene_output);
 	}
 	wl_list_remove(&output->link);
+	shale_session_lock_maybe_acknowledge(output->server);
 	shale_output_management_update(output->server);
 	free(output);
 }
@@ -586,6 +602,7 @@ static void server_new_output(struct wl_listener *listener, void *data) {
 	wl_signal_add(&wlr_output->events.destroy, &output->destroy);
 
 	wl_list_insert(&server->outputs, &output->link);
+	shale_session_lock_output_init(output);
 
 	struct wlr_output_layout_output *l_output =
 	    wlr_output_layout_add_auto(server->output_layout, wlr_output);
@@ -632,6 +649,7 @@ static void server_new_output(struct wl_listener *listener, void *data) {
 
 	shale_layer_configure_all(server);
 	shale_tree_relayout_monitor(server, output->monitor);
+	shale_session_lock_output_update(output);
 	if (output->monitor != NULL && !output->monitor_resumed) {
 		emit_monitor_hotplug(server, EVENT_MONITOR_CONNECT,
 				     output->monitor->id, wlr_output);

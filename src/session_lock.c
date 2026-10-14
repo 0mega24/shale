@@ -1,10 +1,147 @@
 #include <stdlib.h>
+#include <string.h>
+#include <wlr/types/wlr_output.h>
+#include <wlr/types/wlr_cursor.h>
 #include <wlr/types/wlr_output_layout.h>
 #include <wlr/types/wlr_seat.h>
 #include <wlr/types/wlr_session_lock_v1.h>
 #include <scenefx/types/wlr_scene.h>
 
 #include "shale.h"
+
+static void configure_lock_surface(struct shale_session_lock_surface *surface);
+
+void shale_session_lock_maybe_acknowledge(struct shale_server *server) {
+	if (!server->session_locked || server->session_lock == NULL ||
+	    server->session_lock_acknowledged) {
+		return;
+	}
+	struct shale_output *output;
+	wl_list_for_each(output, &server->outputs, link) {
+		if (output->wlr_output->enabled && !output->lock_presented) {
+			return;
+		}
+	}
+	server->session_lock_acknowledged = true;
+	wlr_session_lock_v1_send_locked(server->session_lock);
+}
+
+static void lock_output_present(struct wl_listener *listener, void *data) {
+	struct shale_output *output = wl_container_of(listener, output, lock_present);
+	struct wlr_output_event_present *event = data;
+	if (!output->server->session_locked || !output->lock_frame_pending ||
+	    !event->presented ||
+	    (int32_t)(event->commit_seq - output->lock_commit_seq) < 0) {
+		return;
+	}
+	output->lock_presented = true;
+	output->lock_frame_pending = false;
+	shale_session_lock_maybe_acknowledge(output->server);
+}
+
+void shale_session_lock_output_init(struct shale_output *output) {
+	output->lock_present.notify = lock_output_present;
+	wl_signal_add(&output->wlr_output->events.present, &output->lock_present);
+}
+
+void shale_session_lock_output_finish(struct shale_output *output) {
+	wl_list_remove(&output->lock_present.link);
+	if (output->lock_cover != NULL) {
+		wlr_scene_node_destroy(&output->lock_cover->node);
+		output->lock_cover = NULL;
+	}
+}
+
+void shale_session_lock_output_update(struct shale_output *output) {
+	struct shale_server *server = output->server;
+	if (!server->session_locked || !output->wlr_output->enabled) {
+		if (output->lock_cover != NULL) {
+			wlr_scene_node_set_enabled(&output->lock_cover->node, false);
+		}
+		output->lock_presented = false;
+		output->lock_frame_pending = false;
+		return;
+	}
+	struct wlr_box box;
+	wlr_output_layout_get_box(server->output_layout, output->wlr_output, &box);
+	wlr_output_effective_resolution(output->wlr_output, &box.width, &box.height);
+	if (output->scene_output != NULL) {
+		box.x = output->scene_output->x;
+		box.y = output->scene_output->y;
+	}
+	bool changed = output->lock_cover == NULL ||
+	    !output->lock_cover->node.enabled ||
+	    output->lock_cover_box.x != box.x || output->lock_cover_box.y != box.y ||
+	    output->lock_cover_box.width != box.width ||
+	    output->lock_cover_box.height != box.height;
+	if (output->lock_cover == NULL) {
+		const float black[4] = {0.0f, 0.0f, 0.0f, 1.0f};
+		output->lock_cover = wlr_scene_rect_create(server->session_lock_tree,
+							box.width, box.height, black);
+		if (output->lock_cover == NULL) {
+			shale_log_error("cannot allocate session-lock cover");
+			abort();
+		}
+		wlr_scene_node_lower_to_bottom(&output->lock_cover->node);
+	}
+	wlr_scene_rect_set_size(output->lock_cover, box.width, box.height);
+	wlr_scene_node_set_position(&output->lock_cover->node, box.x, box.y);
+	wlr_scene_node_set_enabled(&output->lock_cover->node, true);
+	if (changed) {
+		output->lock_cover_box = box;
+		output->lock_presented = false;
+		output->lock_frame_pending = false;
+		wlr_output_schedule_frame(output->wlr_output);
+	}
+	struct shale_session_lock_surface *surface;
+	wl_list_for_each(surface, &server->session_lock_surfaces, link) {
+		if (surface->lock_surface->output == output->wlr_output) {
+			configure_lock_surface(surface);
+		}
+	}
+}
+
+bool shale_session_lock_surface_allowed(struct shale_server *server,
+					struct wlr_surface *surface) {
+	if (!server->session_locked) {
+		return true;
+	}
+	if (surface == NULL) {
+		return false;
+	}
+	struct wlr_surface *root = wlr_surface_get_root_surface(surface);
+	struct shale_session_lock_surface *lock_surface;
+	wl_list_for_each(lock_surface, &server->session_lock_surfaces, link) {
+		if (lock_surface->lock_surface->surface == root && root->mapped) {
+			return true;
+		}
+	}
+	return false;
+}
+
+static void clear_lock_input(struct shale_server *server) {
+	shale_bindings_cancel(server);
+	shale_reset_cursor_mode(server);
+	server->suppress_grab_release = XKB_KEY_NoSymbol;
+	if (server->cursor != NULL && server->cursor_mgr != NULL) {
+		wlr_cursor_set_xcursor(server->cursor, server->cursor_mgr, "default");
+	}
+	shale_touch_cancel_all(server);
+	shale_tablet_cancel_all(server);
+	wlr_seat_pointer_end_grab(server->seat);
+	wlr_seat_keyboard_end_grab(server->seat);
+	wlr_seat_pointer_clear_focus(server->seat);
+	wlr_seat_keyboard_clear_focus(server->seat);
+	struct shale_keyboard *keyboard;
+	wl_list_for_each(keyboard, &server->keyboards, link) {
+		memset(keyboard->forwarded_keycodes, 0, sizeof(keyboard->forwarded_keycodes));
+	}
+	if (server->focused_toplevel != NULL) {
+		shale_toplevel_set_activated(server->focused_toplevel, false);
+		shale_border_update(server->focused_toplevel, false);
+		server->focused_toplevel = NULL;
+	}
+}
 
 static struct shale_output *
 output_for_lock_surface(struct shale_server *server,
@@ -19,9 +156,12 @@ output_for_lock_surface(struct shale_server *server,
 }
 
 void shale_session_lock_restack(struct shale_server *server) {
-	if (server == NULL || server->session_lock_surfaces.next == NULL) {
+	if (server == NULL || !server->session_locked ||
+	    server->session_lock_tree == NULL) {
 		return;
 	}
+	wlr_scene_node_raise_to_top(&shale_fx_layer(server, SHALE_FX_LOCK)->node);
+	wlr_scene_node_raise_to_top(&server->session_lock_tree->node);
 	struct shale_session_lock_surface *surface;
 	wl_list_for_each(surface, &server->session_lock_surfaces, link) {
 		if (surface->scene_tree != NULL) {
@@ -33,16 +173,25 @@ void shale_session_lock_restack(struct shale_server *server) {
 static void configure_lock_surface(struct shale_session_lock_surface *surface) {
 	struct shale_output *output =
 	    output_for_lock_surface(surface->server, surface->lock_surface);
-	if (output == NULL || output->monitor == NULL) {
+	if (output == NULL || !output->wlr_output->enabled ||
+	    output->scene_output == NULL) {
 		return;
 	}
-	struct wlr_box box = output->monitor->rectangle;
+	struct wlr_box box = {.x = output->scene_output->x,
+			      .y = output->scene_output->y};
+	wlr_output_effective_resolution(output->wlr_output, &box.width, &box.height);
 	if (surface->scene_tree != NULL) {
 		wlr_scene_node_set_position(&surface->scene_tree->node, box.x,
 					    box.y);
 	}
-	wlr_session_lock_surface_v1_configure(surface->lock_surface, box.width,
-					      box.height);
+	if (box.width > 0 && box.height > 0 &&
+	    (surface->configured_width != box.width ||
+	     surface->configured_height != box.height)) {
+		wlr_session_lock_surface_v1_configure(surface->lock_surface, box.width,
+						      box.height);
+		surface->configured_width = box.width;
+		surface->configured_height = box.height;
+	}
 }
 
 static void lock_surface_map(struct wl_listener *listener, void *data) {
@@ -50,6 +199,10 @@ static void lock_surface_map(struct wl_listener *listener, void *data) {
 	struct shale_session_lock_surface *surface =
 	    wl_container_of(listener, surface, map);
 	struct shale_server *server = surface->server;
+	if (!server->session_locked) {
+		return;
+	}
+	wlr_scene_node_set_enabled(&surface->scene_tree->node, true);
 	struct wlr_surface *wlr_surface = surface->lock_surface->surface;
 	struct shale_toplevel *prev_toplevel = server->focused_toplevel;
 	if (prev_toplevel != NULL) {
@@ -76,6 +229,10 @@ static void lock_surface_unmap(struct wl_listener *listener, void *data) {
 	if (surface->scene_tree != NULL) {
 		wlr_scene_node_set_enabled(&surface->scene_tree->node, false);
 	}
+	if (surface->server->seat->keyboard_state.focused_surface ==
+	    surface->lock_surface->surface) {
+		wlr_seat_keyboard_clear_focus(surface->server->seat);
+	}
 }
 
 static void lock_surface_commit(struct wl_listener *listener, void *data) {
@@ -97,6 +254,10 @@ static void lock_surface_destroy(struct wl_listener *listener, void *data) {
 	if (surface->scene_tree != NULL) {
 		wlr_scene_node_destroy(&surface->scene_tree->node);
 	}
+	if (surface->server->seat->keyboard_state.focused_surface ==
+	    surface->lock_surface->surface) {
+		wlr_seat_keyboard_clear_focus(surface->server->seat);
+	}
 	free(surface);
 }
 
@@ -112,11 +273,12 @@ static void session_lock_new_surface(struct wl_listener *listener, void *data) {
 	surface->server = server;
 	surface->lock_surface = lock_surface;
 	surface->scene_tree = wlr_scene_subsurface_tree_create(
-	    shale_fx_layer(server, SHALE_FX_LOCK), lock_surface->surface);
+	    server->session_lock_tree, lock_surface->surface);
 	if (surface->scene_tree == NULL) {
 		free(surface);
 		return;
 	}
+	wlr_scene_node_set_enabled(&surface->scene_tree->node, false);
 	wl_list_insert(&server->session_lock_surfaces, &surface->link);
 
 	surface->map.notify = lock_surface_map;
@@ -136,7 +298,23 @@ static void session_lock_unlock(struct wl_listener *listener, void *data) {
 	(void)data;
 	struct shale_server *server =
 	    wl_container_of(listener, server, session_lock_unlock);
-	server->session_lock = NULL;
+	clear_lock_input(server);
+	server->session_locked = false;
+	wlr_scene_node_set_enabled(&server->session_lock_tree->node, false);
+	struct shale_output *output;
+	wl_list_for_each(output, &server->outputs, link) {
+		shale_session_lock_output_update(output);
+	}
+	shale_toplevel_capture_set_locked(server, false);
+	struct shale_desktop *desktop = shale_focused_desktop(server);
+	if (desktop != NULL) {
+		shale_desktop_focus(server, desktop);
+		if (desktop->focus != NULL && desktop->focus->client != NULL) {
+			shale_focus_toplevel(desktop->focus->client,
+			    shale_toplevel_surface(desktop->focus->client));
+		}
+	}
+	shale_output_schedule_all_frames(server);
 }
 
 static void session_lock_destroy(struct wl_listener *listener, void *data) {
@@ -147,6 +325,11 @@ static void session_lock_destroy(struct wl_listener *listener, void *data) {
 	wl_list_remove(&server->session_lock_unlock.link);
 	wl_list_remove(&server->session_lock_destroy.link);
 	server->session_lock = NULL;
+	/* Client death is not an unlock. Covers and input policy stay active. */
+	if (server->session_locked) {
+		clear_lock_input(server);
+		shale_output_schedule_all_frames(server);
+	}
 }
 
 static void new_session_lock(struct wl_listener *listener, void *data) {
@@ -157,7 +340,13 @@ static void new_session_lock(struct wl_listener *listener, void *data) {
 		wlr_session_lock_v1_destroy(lock);
 		return;
 	}
+	server->session_locked = true;
+	server->session_lock_acknowledged = false;
 	shale_overview_abort(server);
+	shale_easymotion_finish(server);
+	clear_lock_input(server);
+	shale_toplevel_capture_set_locked(server, true);
+	wlr_scene_node_set_enabled(&server->session_lock_tree->node, true);
 	server->session_lock = lock;
 	server->session_lock_new_surface.notify = session_lock_new_surface;
 	wl_signal_add(&lock->events.new_surface,
@@ -166,11 +355,23 @@ static void new_session_lock(struct wl_listener *listener, void *data) {
 	wl_signal_add(&lock->events.unlock, &server->session_lock_unlock);
 	server->session_lock_destroy.notify = session_lock_destroy;
 	wl_signal_add(&lock->events.destroy, &server->session_lock_destroy);
-	wlr_session_lock_v1_send_locked(lock);
+	struct shale_output *output;
+	wl_list_for_each(output, &server->outputs, link) {
+		shale_session_lock_output_update(output);
+	}
+	shale_session_lock_restack(server);
+	shale_session_lock_maybe_acknowledge(server);
 }
 
 void shale_session_lock_init(struct shale_server *server) {
 	wl_list_init(&server->session_lock_surfaces);
+	server->session_lock_tree = wlr_scene_tree_create(
+	    shale_fx_layer(server, SHALE_FX_LOCK));
+	if (server->session_lock_tree == NULL) {
+		shale_log_error("cannot allocate session-lock scene");
+		abort();
+	}
+	wlr_scene_node_set_enabled(&server->session_lock_tree->node, false);
 	server->new_session_lock.notify = new_session_lock;
 	wl_signal_add(&server->session_lock_manager->events.new_lock,
 		      &server->new_session_lock);

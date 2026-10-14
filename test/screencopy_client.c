@@ -18,6 +18,7 @@ static struct zwlr_screencopy_manager_v1 *screencopy_manager;
 static struct wl_output *target_output;
 static char *want_output_name;
 static int output_count;
+static bool expect_black, expect_not_black;
 
 static bool have_buffer_info;
 static uint32_t buf_format, buf_width, buf_height, buf_stride;
@@ -258,6 +259,30 @@ static int capture_one_frame(struct wl_display *display) {
 		return 2;
 	}
 
+	bool black = true;
+	if (expect_black || expect_not_black) {
+		if (buf_format != WL_SHM_FORMAT_XRGB8888 &&
+		    buf_format != WL_SHM_FORMAT_ARGB8888 &&
+		    buf_format != WL_SHM_FORMAT_XBGR8888 &&
+		    buf_format != WL_SHM_FORMAT_ABGR8888) {
+			fprintf(stderr, "unsupported format %u for pixel assertion\n", buf_format);
+			return 1;
+		}
+		for (uint32_t y = 0; y < buf_height; y++) {
+			for (uint32_t x = 0; x < buf_width; x++) {
+				uint32_t pixel;
+				memcpy(&pixel, (uint8_t *)pixels + y * buf_stride + x * 4, 4);
+				if ((pixel & 0x00ffffff) != 0) {
+					black = false;
+				}
+			}
+		}
+		if ((expect_black && !black) || (expect_not_black && black)) {
+			fprintf(stderr, "capture pixel assertion failed: black=%d\n", black);
+			return 1;
+		}
+	}
+
 	double sum = 0, sumsq = 0;
 	uint8_t lo = 255, hi = 0;
 	size_t n = (size_t)buf_stride * buf_height;
@@ -294,6 +319,14 @@ int main(int argc, char **argv) {
 	int frame_count = 1;
 	int delay_ms = 0;
 	for (int i = 1; i < argc; i++) {
+		if (strcmp(argv[i], "--expect-black") == 0) {
+			expect_black = true;
+			continue;
+		}
+		if (strcmp(argv[i], "--expect-not-black") == 0) {
+			expect_not_black = true;
+			continue;
+		}
 		if (strcmp(argv[i], "--frames") == 0 && i + 1 < argc) {
 			frame_count = atoi(argv[i + 1]);
 			if (i + 2 < argc && argv[i + 2][0] != '-') {

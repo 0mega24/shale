@@ -317,7 +317,8 @@ static void layer_surface_map(struct wl_listener *listener, void *data) {
 		wlr_output_schedule_frame(output->wlr_output);
 	}
 	layer_surface_start_open_animation(surface);
-	if (surface->layer_surface->current.keyboard_interactive !=
+	if (!surface->server->session_locked &&
+	    surface->layer_surface->current.keyboard_interactive !=
 	    ZWLR_LAYER_SURFACE_V1_KEYBOARD_INTERACTIVITY_NONE) {
 		struct shale_server *server = surface->server;
 		struct wlr_surface *wlr_surface =

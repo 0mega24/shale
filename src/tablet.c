@@ -11,6 +11,8 @@ static void tablet_tool_destroy(struct wl_listener *listener, void *data) {
 	(void)data;
 	struct shale_tablet_tool *tool = wl_container_of(listener, tool, destroy);
 	wl_list_remove(&tool->destroy.link);
+	wl_list_remove(&tool->link);
+	tool->wlr_tool->data = NULL;
 	free(tool);
 }
 
@@ -24,6 +26,7 @@ static struct shale_tablet_tool *tablet_tool_for(struct shale_server *server,
 
 	struct shale_tablet_tool *tool = shale_xcalloc(1, sizeof(*tool));
 	tool->wlr_tool = wlr_tool;
+	wl_list_insert(&server->tablet_tools, &tool->link);
 	if (server->tablet_manager != NULL) {
 		tool->tool_v2 = wlr_tablet_tool_create(server->tablet_manager,
 						       server->seat, wlr_tool);
@@ -50,6 +53,9 @@ static void cursor_tablet_tool_proximity(struct wl_listener *listener,
 	struct shale_server *server =
 	    wl_container_of(listener, server, cursor_tablet_tool_proximity);
 	struct wlr_tablet_tool_proximity_event *event = data;
+	if (server->session_locked) {
+		return;
+	}
 
 	struct shale_tablet *tablet = tablet_find(server, event->tablet);
 	if (tablet == NULL || tablet->tablet_v2 == NULL) {
@@ -91,6 +97,9 @@ static void cursor_tablet_tool_axis(struct wl_listener *listener, void *data) {
 	struct shale_server *server =
 	    wl_container_of(listener, server, cursor_tablet_tool_axis);
 	struct wlr_tablet_tool_axis_event *event = data;
+	if (server->session_locked) {
+		return;
+	}
 
 	struct shale_tablet *tablet = tablet_find(server, event->tablet);
 	if (tablet == NULL || tablet->tablet_v2 == NULL) {
@@ -142,6 +151,9 @@ static void cursor_tablet_tool_tip(struct wl_listener *listener, void *data) {
 	struct shale_server *server =
 	    wl_container_of(listener, server, cursor_tablet_tool_tip);
 	struct wlr_tablet_tool_tip_event *event = data;
+	if (server->session_locked) {
+		return;
+	}
 
 	struct shale_tablet *tablet = tablet_find(server, event->tablet);
 	if (tablet == NULL || tablet->tablet_v2 == NULL) {
@@ -165,6 +177,9 @@ static void cursor_tablet_tool_button(struct wl_listener *listener,
 	struct shale_server *server =
 	    wl_container_of(listener, server, cursor_tablet_tool_button);
 	struct wlr_tablet_tool_button_event *event = data;
+	if (server->session_locked) {
+		return;
+	}
 
 	struct shale_tablet *tablet = tablet_find(server, event->tablet);
 	if (tablet == NULL || tablet->tablet_v2 == NULL) {
@@ -210,6 +225,7 @@ void shale_tablet_new_input(struct shale_server *server,
 
 void shale_tablet_init(struct shale_server *server) {
 	wl_list_init(&server->tablets);
+	wl_list_init(&server->tablet_tools);
 
 	server->cursor_tablet_tool_axis.notify = cursor_tablet_tool_axis;
 	wl_signal_add(&server->cursor->events.tablet_tool_axis,
@@ -223,6 +239,16 @@ void shale_tablet_init(struct shale_server *server) {
 	server->cursor_tablet_tool_button.notify = cursor_tablet_tool_button;
 	wl_signal_add(&server->cursor->events.tablet_tool_button,
 		      &server->cursor_tablet_tool_button);
+}
+
+void shale_tablet_cancel_all(struct shale_server *server) {
+	struct shale_tablet_tool *tool;
+	wl_list_for_each(tool, &server->tablet_tools, link) {
+		if (tool->tool_v2 != NULL) {
+			wlr_tablet_tool_v2_end_grab(tool->tool_v2);
+			wlr_tablet_v2_tablet_tool_notify_proximity_out(tool->tool_v2);
+		}
+	}
 }
 
 void shale_tablet_finish(struct shale_server *server) {

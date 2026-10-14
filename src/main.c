@@ -196,7 +196,8 @@ static void handle_ext_foreign_toplevel_image_capture_source_request(
 		toplevel = request->toplevel_handle->data;
 	}
 	struct wlr_ext_image_capture_source_v1 *source = NULL;
-	if (toplevel != NULL && toplevel->image_capture_scene != NULL) {
+	if (!server->session_locked && toplevel != NULL &&
+	    toplevel->image_capture_scene != NULL) {
 		if (toplevel->image_capture_source == NULL) {
 			toplevel->image_capture_source =
 			    wlr_ext_image_capture_source_v1_create_with_scene_node(

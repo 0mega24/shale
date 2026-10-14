@@ -148,6 +148,48 @@ if wayland_client.found()
     dependencies: [wayland_client],
   )
 
+  session_lock_xml = wl_protocol_dir / 'staging/ext-session-lock/ext-session-lock-v1.xml'
+  session_lock_client_h = custom_target(
+    'ext-session-lock-v1-client-protocol.h',
+    input: session_lock_xml,
+    output: 'ext-session-lock-v1-client-protocol.h',
+    command: [wayland_scanner, 'client-header', '@INPUT@', '@OUTPUT@'],
+  )
+  session_lock_client_c = custom_target(
+    'ext-session-lock-v1-protocol-client.c',
+    input: session_lock_xml,
+    output: 'ext-session-lock-v1-protocol-client.c',
+    command: [wayland_scanner, 'private-code', '@INPUT@', '@OUTPUT@'],
+  )
+  session_lock_unit_exe = executable(
+    'test_session_lock',
+    files('test_session_lock.c') + [session_lock_client_h, session_lock_client_c, xdg_shell_protocol_h],
+    dependencies: shale_lib_dep,
+  )
+  test('session_lock', session_lock_unit_exe, suite: 'unit')
+  session_lock_client_exe = executable(
+    'session_lock_client',
+    files('session_lock_client.c') + [session_lock_client_h, session_lock_client_c],
+    dependencies: [wayland_client],
+  )
+  session_lock_test = find_program('session_lock_contract.py')
+  test(
+    'session_lock_contract',
+    session_lock_test,
+    depends: [shale_exe, shalec_exe, headless_client_exe, session_lock_client_exe,
+      screencopy_client_exe, ext_image_copy_client_exe],
+    env: {
+      'SHALE_BIN': shale_exe.full_path(),
+      'SHALEC_BIN': shalec_exe.full_path(),
+      'HEADLESS_CLIENT_BIN': headless_client_exe.full_path(),
+      'LOCK_CLIENT_BIN': session_lock_client_exe.full_path(),
+      'SCREENCOPY_CLIENT_BIN': screencopy_client_exe.full_path(),
+      'EXT_IMAGE_COPY_CLIENT_BIN': ext_image_copy_client_exe.full_path(),
+    },
+    timeout: 60,
+    suite: 'contract',
+  )
+
   contract_test = find_program('contract_test.sh')
   contract_multimonitor_test = find_program('contract_multimonitor.sh')
   contract_three_monitor_test = find_program('contract_three_monitor.sh')

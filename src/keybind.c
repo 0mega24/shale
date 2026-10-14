@@ -183,7 +183,8 @@ void shale_bindings_stop_repeat(struct shale_server *server) {
 static int repeat_timer_cb(void *data) {
 	struct shale_server *server = data;
 	struct shale_hkd_state *hkd = &server->hkd;
-	if (hkd->repeat_binding == NULL) {
+	if (server->session_locked || hkd->repeat_binding == NULL) {
+		stop_repeat(hkd);
 		return 0;
 	}
 	run_command(server, hkd->repeat_binding);
@@ -237,6 +238,11 @@ static void reset_chain(struct shale_hkd_state *hkd) {
 	}
 }
 
+void shale_bindings_cancel(struct shale_server *server) {
+	stop_repeat(&server->hkd);
+	reset_chain(&server->hkd);
+}
+
 static int chain_timeout_cb(void *data) {
 	struct shale_server *server = data;
 	reset_chain(&server->hkd);
@@ -272,6 +278,7 @@ void shale_bindings_add_defaults(struct shale_server *server) {
 }
 
 void shale_bindings_finish(struct shale_server *server) {
+	shale_bindings_cancel(server);
 	if (server->hkd.repeat_timer != NULL) {
 		wl_event_source_remove(server->hkd.repeat_timer);
 		server->hkd.repeat_timer = NULL;
@@ -391,6 +398,10 @@ bool shale_bindings_handle_key(struct shale_server *server, uint32_t modifiers,
 			       bool *out_replay) {
 	struct shale_hkd_state *hkd = &server->hkd;
 	*out_replay = false;
+	if (server->session_locked) {
+		shale_bindings_cancel(server);
+		return false;
+	}
 
 	if (released) {
 		bool had_repeat = hkd->repeat_binding != NULL;
