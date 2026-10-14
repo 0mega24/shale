@@ -122,6 +122,24 @@ if wayland_client.found()
     output: 'relative-pointer-unstable-v1-protocol-client.c',
     command: [wayland_scanner, 'private-code', '@INPUT@', '@OUTPUT@'],
   )
+  gesture_client_h = custom_target(
+    'pointer-gestures-unstable-v1-client-protocol.h',
+    input: wl_protocol_dir / 'unstable/pointer-gestures/pointer-gestures-unstable-v1.xml',
+    output: 'pointer-gestures-unstable-v1-client-protocol.h',
+    command: [wayland_scanner, 'client-header', '@INPUT@', '@OUTPUT@'],
+  )
+  gesture_client_c = custom_target(
+    'pointer-gestures-unstable-v1-protocol-client.c',
+    input: wl_protocol_dir / 'unstable/pointer-gestures/pointer-gestures-unstable-v1.xml',
+    output: 'pointer-gestures-unstable-v1-protocol-client.c',
+    command: [wayland_scanner, 'private-code', '@INPUT@', '@OUTPUT@'],
+  )
+  gesture_unit = executable('test_pointer_gestures',
+    files('test_pointer_gestures.c') + [gesture_client_h, gesture_client_c, xdg_shell_protocol_h],
+    dependencies: [shale_lib_dep, wayland_client],
+  )
+  test('pointer_gestures', gesture_unit, suite: 'unit', timeout: 15)
+
   relative_pointer_unit = executable('test_relative_pointer',
     files('test_relative_pointer.c') + [relative_client_h, relative_client_c, xdg_shell_protocol_h],
     dependencies: [shale_lib_dep, wayland_client],

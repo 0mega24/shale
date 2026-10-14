@@ -1066,6 +1066,7 @@ void shale_begin_interactive(struct shale_toplevel *toplevel,
 	}
 	server->grabbed_toplevel = toplevel;
 	server->cursor_mode = mode;
+	shale_gestures_cancel(server);
 	const char *action = "resize_begin";
 	if (mode == SHALE_CURSOR_MOVE) {
 		action = "move_begin";
@@ -1115,6 +1116,7 @@ void shale_begin_tiled_resize(struct shale_server *server, struct shale_node *n,
 		return;
 	}
 	server->cursor_mode = SHALE_CURSOR_RESIZE_TILED;
+	shale_gestures_cancel(server);
 	struct shale_node *fence = server->resize_fence_h;
 	if (server->resize_fence_v != NULL) {
 		fence = server->resize_fence_v;

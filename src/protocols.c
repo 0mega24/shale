@@ -412,10 +412,15 @@ bool shale_protocols_init(struct shale_server *server) {
 	server->protocols->primary_selection.notify = primary_selection;
 	wl_signal_add(&server->seat->events.request_set_primary_selection,
 		      &server->protocols->primary_selection);
+	if (!shale_gestures_init(server)) {
+		shale_protocols_finish(server);
+		return false;
+	}
 	return true;
 }
 
 void shale_protocols_finish(struct shale_server *server) {
+	shale_gestures_finish(server);
 	if (server->protocols != NULL) {
 		struct idle_inhibitor *entry, *tmp;
 		wl_list_for_each_safe(entry, tmp,

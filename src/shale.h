@@ -561,6 +561,7 @@ struct shale_perf_stats {
 };
 
 struct shale_server {
+	struct shale_gestures *gestures;
 	struct shale_protocols *protocols;
 	char **restart_argv; /* retained for wm --restart-hard */
 	struct wl_display *wl_display;
@@ -1558,6 +1559,9 @@ void shale_protocols_relative_motion(struct shale_server *server,
 				     double raw_dx, double raw_dy);
 bool shale_protocols_shortcuts_inhibited(struct shale_server *server);
 void shale_protocols_release_shortcuts(struct shale_server *server);
+bool shale_gestures_init(struct shale_server *server);
+void shale_gestures_finish(struct shale_server *server);
+void shale_gestures_cancel(struct shale_server *server);
 bool shale_protocols_init(struct shale_server *server);
 void shale_protocols_finish(struct shale_server *server);
 

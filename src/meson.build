@@ -27,6 +27,7 @@ shale_lib_sources = files(
   'config_lua.c',
   'idle.c',
   'protocols.c',
+  'gestures.c',
   'child.c',
   'rule.c',
   'xwayland.c',

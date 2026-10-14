@@ -822,7 +822,7 @@
       "name": "pointer-gestures-v1",
       "area": "Input",
       "baseline": "missing",
-      "implementation_state": "missing",
+      "implementation_state": "implemented; swipe pinch hold payload and focus cancellation wire-tested",
       "what": "Touchpad gesture forwarding",
       "why": "Browsers and document viewers use pinch, swipe and hold events.",
       "implementation": "Not implemented; forward cursor gesture begin/update/end to the focused client and cancel cleanly under modal/focus/lock changes. Compositor workspace gestures are separate.",
@@ -832,7 +832,12 @@
           "symbol": "planned cursor gesture bridge"
         }
       ],
-      "evidence": [],
+      "evidence": [
+        {
+          "path": ".wiki/evidence/wayland/WL-29.txt",
+          "level": "PASS: meson test -C build pointer_gestures; automated headless behavior only, see remaining acceptance"
+        }
+      ],
       "acceptance": "Swipe/pinch/hold wire events and physical gesture clients, cancellation and no duplicate compositor actions.",
       "original_audit": "No swipe/pinch/hold, either as compositor gestures (planned F-03) or forwarded to apps (browser pinch-zoom, Evince).",
       "specifications": [
