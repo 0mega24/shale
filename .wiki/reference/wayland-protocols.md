@@ -629,6 +629,7 @@ Per-protocol logs live in .wiki/evidence/wayland/. Each implementation slice has
 
 **Protocol commits:**
 
+- 318c297 fix(xwayland): include x11 windows in shared seat and capture paths
 - ee82366 fix(xwayland): handle window requests and unmanaged popup geometry
 - 4908e48 fix(xwayland): start the server without a startup command
 
@@ -1185,7 +1186,7 @@ Per-protocol logs live in .wiki/evidence/wayland/. Each implementation slice has
 
 **Why:** Taskbars and window controllers list and activate/close/fullscreen windows.
 
-**Implementation and policy:** Taskbar requests use shared maximize/minimize/fullscreen state and visible-desktop activation. Fullscreen honors a requested connected output. Publish title/app_id, activation, maximize/minimize/fullscreen and all intersecting visible outputs, refreshing on scene frames so window moves update membership. Close remains a client request, preserving unsaved-change prompts. Lock blocks state changes and exclusive layers retain focus. Rectangle requests are validated advisory hints; Shale does not animate toward taskbar rectangles. The controller global is privileged for security-context clients.
+**Implementation and policy:** Taskbar requests use shared maximize/minimize/fullscreen state and visible-desktop activation. Fullscreen honors a requested connected output. Publish title/app_id, activation, maximize/minimize/fullscreen and all intersecting visible outputs, refreshing on scene frames so window moves update membership. Close remains a client request, preserving unsaved-change prompts. Lock blocks state changes and exclusive layers retain focus. Rectangle requests are validated advisory hints; Shale does not animate toward taskbar rectangles. The controller global is privileged for security-context clients. Publish native and X11 parent relationships, including immediate changes and clearing when a parent handle disappears.
 
 **Code surface:**
 
@@ -1194,14 +1195,15 @@ Per-protocol logs live in .wiki/evidence/wayland/. Each implementation slice has
 - [src/main.c](../../src/main.c) — shale_global_is_privileged
 
 **Evidence:** implemented; taskbar state controls, parent relationships and visible output membership with headless wire evidence.
-- .wiki/evidence/wayland/WL-41.txt: PASS: meson test -C build wayland_foreign-parent; automated headless behavior only, see remaining acceptance
+- .wiki/evidence/wayland/WL-41.txt: PASS: meson test -C build wayland_foreign-controls wayland_foreign-parent (2/2); controller state/configure and parent changes; headless wire behavior only
 
-**Remaining acceptance:** Wire controller test verifies maximize state/configure, minimize, activation restoration and requested-output fullscreen/exit. Security-context registry denies the controller. Remaining: multi-window metadata/parent lifecycle, cross-output intersection pixels and taskbar application integration.
+**Remaining acceptance:** Wire controller test verifies maximize state/configure, minimize, activation restoration and requested-output fullscreen/exit. Security-context registry denies the controller. A second wire case verifies a mapped child publishes its parent and clears that relation immediately when detached. Remaining: multi-window metadata/destruction lifecycle, cross-output intersection pixels and taskbar application integration.
 
 **Original audit observation:** Activate, close and fullscreen work. Maximize and minimize are refused. Output enter/leave goes stale when windows move between monitors.
 
 **Protocol commits:**
 
+- 4f1e2a2 fix(shell): publish foreign toplevel parent relationships
 - 883d428 fix(shell): honor foreign toplevel controls and publish state
 
 **Specification:** subprojects/wlroots/protocol/wlr-foreign-toplevel-management-unstable-v1.xml — https://gitlab.freedesktop.org/wlroots/wlr-protocols

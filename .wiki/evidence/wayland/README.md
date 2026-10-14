@@ -2,7 +2,7 @@
 
 The [58-entry catalogue](../../reference/wayland-protocols.md) describes each purpose, rationale, implementation policy, source surface and remaining acceptance. The [master record](../../MASTER.md#daily-driver-remediation-plan) owns scope and status.
 
-Each WL-NN.txt records the targeted test for that inventory entry. WL-31-input.txt adds actual client/server relative-pointer payload and routing evidence; WL-20-startup.txt covers the Xwayland startup-command path alongside the plain-start contract. [first-batch.txt](first-batch.txt) retains the earlier 34-test stage. [completion.txt](completion.txt) records the final **77/77** suite, source/test hashes and dependency identities. Every one of the 58 entries now has a dedicated WL-NN.txt file; some entries share a client workflow and do not constitute independent conformance tests.
+Each WL-NN.txt records the targeted test for that inventory entry. WL-31-input.txt adds actual client/server relative-pointer payload and routing evidence; WL-20-startup.txt covers the Xwayland startup-command path alongside the plain-start contract. [first-batch.txt](first-batch.txt) retains the earlier 34-test stage. [completion.txt](completion.txt) records the final **78/78** suite, source/test hashes and dependency identities. Every one of the 58 entries now has a dedicated WL-NN.txt file; some entries share a client workflow and do not constitute independent conformance tests.
 
 These are automated headless results, not protocol conformance certification or physical release acceptance. A global's appearance alone does not demonstrate implementation. Follow each catalogue entry's remaining acceptance, including lifecycle, permissions and actual application/hardware behavior.
 
