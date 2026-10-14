@@ -2335,6 +2335,7 @@ void shale_tree_set_fullscreen(struct shale_server *server,
 	shale_toplevel_set_fullscreen(toplevel, enable);
 
 	if (enable) {
+		n->saved_geometry = n->rectangle;
 		bool was_tiled = toplevel->floating_entry == NULL;
 		struct shale_desktop *d =
 		    was_tiled ? shale_node_owning_desktop(server, n)
@@ -2365,13 +2366,17 @@ void shale_tree_set_fullscreen(struct shale_server *server,
 
 	if (n->fullscreen_from_tiled) {
 		n->fullscreen_from_tiled = false;
+		struct shale_desktop *restore_desktop =
+		    toplevel->floating_entry ? toplevel->floating_entry->desktop
+					     : shale_focused_desktop(server);
 		if (toplevel->floating_entry != NULL) {
 			wl_list_remove(&toplevel->floating_entry->link);
 			free(toplevel->floating_entry);
 			toplevel->floating_entry = NULL;
 		}
 		n->state = NODE_TILED;
-		shale_tree_reattach_toplevel(server, toplevel);
+		shale_tree_reattach_toplevel_on_desktop(server, toplevel,
+							restore_desktop);
 		struct shale_desktop *d = shale_node_owning_desktop(server, n);
 		if (d != NULL) {
 			shale_tree_relayout_monitor(server, d->monitor);

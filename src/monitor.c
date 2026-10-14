@@ -379,7 +379,8 @@ bool shale_monitor_focus(struct shale_server *server, struct shale_monitor *m) {
 	}
 	server->mon = m;
 	if (m->desk != NULL && m->desk->focus != NULL &&
-	    m->desk->focus->client != NULL) {
+	    m->desk->focus->client != NULL &&
+	    !(m->desk->focus->flags & NODE_FLAG_HIDDEN)) {
 		shale_focus_toplevel(
 		    m->desk->focus->client,
 		    shale_toplevel_surface(m->desk->focus->client));
@@ -403,7 +404,7 @@ static void set_desktop_visible(struct shale_server *server,
 		if (n->client == NULL || n->client->scene_tree == NULL) {
 			continue;
 		}
-		if (visible) {
+		if (visible && !(n->flags & NODE_FLAG_HIDDEN)) {
 			wlr_scene_node_set_enabled(&n->client->scene_tree->node,
 						   true);
 			shale_toplevel_start_show_animation(n->client);
@@ -418,7 +419,9 @@ static void set_desktop_visible(struct shale_server *server,
 		    entry->toplevel->scene_tree == NULL) {
 			continue;
 		}
-		if (visible) {
+		if (visible &&
+		    (!entry->toplevel->node ||
+		     !(entry->toplevel->node->flags & NODE_FLAG_HIDDEN))) {
 			wlr_scene_node_set_enabled(
 			    &entry->toplevel->scene_tree->node, true);
 			shale_toplevel_start_show_animation(entry->toplevel);

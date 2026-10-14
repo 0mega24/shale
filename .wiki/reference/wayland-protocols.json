@@ -461,22 +461,30 @@
       "name": "xdg-shell",
       "area": "Shell",
       "baseline": "partial",
-      "implementation_state": "partial; repeated fullscreen and cancellable close lifecycle tested",
+      "implementation_state": "implemented; xdg-shell state, bounds, suspension, fullscreen targets and popup constraint policy; targeted evidence",
       "what": "Desktop window and popup roles",
       "why": "Normal apps need size/state negotiation, fullscreen, interaction and correctly positioned menus.",
-      "implementation": "Shale maps xdg v3 roles and configures tiling. This slice handles initial/mapped fullscreen, preserves tiled restoration under repeated requests, validates floating move/resize serials and retains live windows through close/save/cancel. Bounds/capabilities/suspend, maximize/minimize policy, popup unconstraining, requested-output changes while already floating/fullscreen and activation policy remain open.",
+      "implementation": "Advertise xdg-shell v6 with implemented maximize/fullscreen/minimize capabilities, configure bounds and suspension. Maximize fits the usable output area and restores tiled/floating state; minimize hides without closing, persists across workspace visibility changes and restores on explicit focus/activation. Fullscreen honors initial and repeated requests and requested output changes for tiled/floating/fullscreen windows, retains saved floating geometry and restores the owning desktop. Floating move/resize validates grab serials. Popups resolve root surface/CSD coordinates, constrain positioner geometry to their output at initial configure/reposition and update after root/output movement, including nested/layer parents. Ping/pong remains wlroots-managed, and close preserves a live save/cancel prompt.",
       "code_surface": [
         {
-          "path": "src/surface.c",
-          "symbol": "apply_requested_fullscreen"
+          "path": "src/window_state.c",
+          "symbol": "shale_toplevel_set_maximized, shale_toplevel_set_minimized, shale_toplevel_request_fullscreen"
         },
         {
           "path": "src/surface.c",
-          "symbol": "xdg_toplevel_request_move"
+          "symbol": "xdg state handlers, popup_constraint, shale_shell_update"
         },
         {
-          "path": "src/surface.c",
-          "symbol": "shale_toplevel_close"
+          "path": "src/tree.c",
+          "symbol": "shale_tree_set_fullscreen restoration"
+        },
+        {
+          "path": "src/monitor.c",
+          "symbol": "hidden-window workspace visibility"
+        },
+        {
+          "path": "src/output.c",
+          "symbol": "bounds/suspension/geometry updates"
         }
       ],
       "evidence": [
@@ -486,10 +494,10 @@
         },
         {
           "path": ".wiki/evidence/wayland/WL-15.txt",
-          "level": "PASS: meson test -C build wayland_xdg-shell; automated headless behavior only, see remaining acceptance"
+          "level": "PASS: meson test -C build wayland_window-state; automated headless behavior only, see remaining acceptance"
         }
       ],
-      "acceptance": "Repeated enter/exit fullscreen and ignored close beyond two seconds are wire-tested. Add initial fullscreen and requested-output/floating-target coverage; popup positioning, negotiated capabilities, ping/pong and real save/cancel dialogs remain.",
+      "acceptance": "Wire cases cover repeated fullscreen and ignored close beyond two seconds, repeated maximize with fullscreen nesting and tiled restoration, minimize visibility/persistence/explicit focus, initial fullscreen, requested output origin/repeated retarget and bottom-right popup flip/slide plus reposition acknowledgement. Remaining: full floating/fullscreen output-change matrix, CSD/nested/layer popup visuals, actual suspension observations, real save dialogs and physical output/scale changes.",
       "original_audit": "v3 only (no bounds, wm_capabilities, suspended). Fullscreen, minimize, move, resize and window-menu requests are ignored; maximize is acknowledged only. Popups aren't unconstrained. No ping/pong.",
       "specifications": [
         "subprojects/wayland-protocols/stable/xdg-shell/xdg-shell.xml \u2014 https://gitlab.freedesktop.org/wayland/wayland-protocols/-/blob/main/stable/xdg-shell/xdg-shell.xml"

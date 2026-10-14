@@ -643,6 +643,7 @@ struct shale_server {
 	struct wl_listener session_lock_unlock;
 	struct wl_listener session_lock_destroy;
 	struct wl_list session_lock_surfaces;
+	struct wl_list popups;
 	struct wl_list
 	    capture_toplevels; /* all xdg toplevels, including unmapped */
 
@@ -809,6 +810,10 @@ struct shale_output_config {
 struct shale_toplevel {
 	struct wlr_xdg_toplevel_icon_v1 *icon;
 	bool activation_pending, activation_urgent;
+	bool maximized, minimized, last_suspended;
+	int last_bounds_width, last_bounds_height;
+	enum shale_node_state maximize_restore_state;
+	struct wlr_box maximize_restore_box;
 	struct wl_list capture_link;
 	struct shale_server *server;
 	struct shale_node *node;
@@ -876,6 +881,7 @@ struct shale_toplevel {
 	struct wl_listener request_move;
 	struct wl_listener request_resize;
 	struct wl_listener request_maximize;
+	struct wl_listener request_minimize;
 	struct wl_listener request_fullscreen;
 	struct wl_listener request_activate;
 	struct wl_listener foreign_request_activate;
@@ -894,6 +900,11 @@ struct shale_toplevel {
 };
 
 struct shale_popup {
+	struct shale_server *server;
+	struct wl_list link;
+	struct wl_listener reposition;
+	struct wlr_box last_constraint;
+	bool have_constraint;
 	struct wlr_xdg_popup *xdg_popup;
 	struct wl_listener commit;
 	struct wl_listener destroy;
@@ -1701,5 +1712,16 @@ void shale_input_note_user_action(struct shale_server *server);
 bool shale_toplevel_activate_visible(struct shale_toplevel *toplevel);
 
 bool shale_session_import_environment(void);
+
+void shale_toplevel_set_maximized(struct shale_toplevel *toplevel,
+				  bool maximized);
+void shale_toplevel_set_minimized(struct shale_toplevel *toplevel,
+				  bool minimized);
+void shale_toplevel_update_window_state(struct shale_toplevel *toplevel);
+void shale_toplevel_request_fullscreen(struct shale_toplevel *toplevel,
+				       bool enabled, struct wlr_output *output);
+void shale_shell_update(struct shale_server *server);
+void shale_popup_unconstrain(struct shale_server *server,
+			     struct wlr_xdg_popup *popup);
 
 #endif /* SHALE_H */

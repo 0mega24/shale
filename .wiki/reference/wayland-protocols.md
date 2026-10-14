@@ -41,7 +41,7 @@ Per-protocol logs live in .wiki/evidence/wayland/. Each implementation slice has
 | WL-12 | alpha-modifier-v1 | Core | source-audited |
 | WL-13 | presentation-time | Core | source-audited |
 | WL-14 | fifo-v1 / commit-timing-v1 | Core | implemented; ordered refresh-barrier and presentation-clock timestamp constraints |
-| WL-15 | xdg-shell | Shell | partial; repeated fullscreen and cancellable close lifecycle tested |
+| WL-15 | xdg-shell | Shell | implemented; xdg-shell state, bounds, suspension, fullscreen targets and popup constraint policy; targeted evidence |
 | WL-16 | xdg-decoration | Shell | source-audited |
 | WL-17 | KDE server-decoration | Shell | source-audited |
 | WL-18 | xdg-activation-v1 | Shell | implemented; recent-input token policy with visible desktop activation, replay protection and urgency fallback |
@@ -413,19 +413,21 @@ Per-protocol logs live in .wiki/evidence/wayland/. Each implementation slice has
 
 **Why:** Normal apps need size/state negotiation, fullscreen, interaction and correctly positioned menus.
 
-**Implementation and policy:** Shale maps xdg v3 roles and configures tiling. This slice handles initial/mapped fullscreen, preserves tiled restoration under repeated requests, validates floating move/resize serials and retains live windows through close/save/cancel. Bounds/capabilities/suspend, maximize/minimize policy, popup unconstraining, requested-output changes while already floating/fullscreen and activation policy remain open.
+**Implementation and policy:** Advertise xdg-shell v6 with implemented maximize/fullscreen/minimize capabilities, configure bounds and suspension. Maximize fits the usable output area and restores tiled/floating state; minimize hides without closing, persists across workspace visibility changes and restores on explicit focus/activation. Fullscreen honors initial and repeated requests and requested output changes for tiled/floating/fullscreen windows, retains saved floating geometry and restores the owning desktop. Floating move/resize validates grab serials. Popups resolve root surface/CSD coordinates, constrain positioner geometry to their output at initial configure/reposition and update after root/output movement, including nested/layer parents. Ping/pong remains wlroots-managed, and close preserves a live save/cancel prompt.
 
 **Code surface:**
 
-- [src/surface.c](../../src/surface.c) — apply_requested_fullscreen
-- [src/surface.c](../../src/surface.c) — xdg_toplevel_request_move
-- [src/surface.c](../../src/surface.c) — shale_toplevel_close
+- [src/window_state.c](../../src/window_state.c) — shale_toplevel_set_maximized, shale_toplevel_set_minimized, shale_toplevel_request_fullscreen
+- [src/surface.c](../../src/surface.c) — xdg state handlers, popup_constraint, shale_shell_update
+- [src/tree.c](../../src/tree.c) — shale_tree_set_fullscreen restoration
+- [src/monitor.c](../../src/monitor.c) — hidden-window workspace visibility
+- [src/output.c](../../src/output.c) — bounds/suspension/geometry updates
 
-**Evidence:** partial; repeated fullscreen and cancellable close lifecycle tested.
+**Evidence:** implemented; xdg-shell state, bounds, suspension, fullscreen targets and popup constraint policy; targeted evidence.
 - test/desktop_protocol_contract.py: test source; execution evidence, when available, is recorded separately
-- .wiki/evidence/wayland/WL-15.txt: PASS: meson test -C build wayland_xdg-shell; automated headless behavior only, see remaining acceptance
+- .wiki/evidence/wayland/WL-15.txt: PASS: meson test -C build wayland_window-state; automated headless behavior only, see remaining acceptance
 
-**Remaining acceptance:** Repeated enter/exit fullscreen and ignored close beyond two seconds are wire-tested. Add initial fullscreen and requested-output/floating-target coverage; popup positioning, negotiated capabilities, ping/pong and real save/cancel dialogs remain.
+**Remaining acceptance:** Wire cases cover repeated fullscreen and ignored close beyond two seconds, repeated maximize with fullscreen nesting and tiled restoration, minimize visibility/persistence/explicit focus, initial fullscreen, requested output origin/repeated retarget and bottom-right popup flip/slide plus reposition acknowledgement. Remaining: full floating/fullscreen output-change matrix, CSD/nested/layer popup visuals, actual suspension observations, real save dialogs and physical output/scale changes.
 
 **Original audit observation:** v3 only (no bounds, wm_capabilities, suspended). Fullscreen, minimize, move, resize and window-menu requests are ignored; maximize is acknowledged only. Popups aren't unconstrained. No ping/pong.
 

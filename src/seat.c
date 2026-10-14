@@ -370,6 +370,7 @@ void shale_focus_toplevel(struct shale_toplevel *toplevel,
 	if (server->session_locked) {
 		return;
 	}
+	shale_toplevel_set_minimized(toplevel, false);
 	/* A modal xdg child receives attempts to focus its parent. Nesting is
 	 * bounded even though wlroots rejects parent cycles. */
 	for (unsigned depth = 0; depth < 64 && toplevel->xdg_toplevel != NULL;

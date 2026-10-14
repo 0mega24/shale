@@ -419,6 +419,7 @@ static void layer_surface_new_popup(struct wl_listener *listener, void *data) {
 	}
 	xdg_popup->base->data = wlr_scene_xdg_surface_create(
 	    surface->scene_layer_surface->tree, xdg_popup->base);
+	shale_popup_unconstrain(surface->server, xdg_popup);
 }
 
 static void server_new_layer_surface(struct wl_listener *listener, void *data) {

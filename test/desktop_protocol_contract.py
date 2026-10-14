@@ -8,6 +8,7 @@ import sys
 import tempfile
 import time
 
+case = sys.argv[1] if len(sys.argv) > 1 else 'all'
 processes = []
 streams = []
 with tempfile.TemporaryDirectory(prefix='shale-desktop-protocols-') as runtime:
@@ -59,12 +60,11 @@ with tempfile.TemporaryDirectory(prefix='shale-desktop-protocols-') as runtime:
             assert time.monotonic() < deadline
             time.sleep(.02)
         ipc('monitor', '-f', 'HEADLESS-1')
-        client, client_log = start('DESKTOP_PROTOCOL_CLIENT_BIN', 'client')
+        client, client_log = start('DESKTOP_PROTOCOL_CLIENT_BIN', 'client', {'SHALE_INITIAL_FULLSCREEN': '1'} if case == 'initial-fullscreen' else None)
         wait_for(client, client_log, 'ready')
-        case = sys.argv[1] if len(sys.argv) > 1 else 'all'
         assert case in {'all', 'shell-map', 'clipboard', 'primary', 'foreign',
                         'xdg-shell', 'power', 'idle', 'bell', 'registry',
-                        'dmabuf', 'content-type', 'output-scale', 'virtual-pointer', 'virtual-keyboard', 'shortcuts', 'dialog', 'icon', 'legacy-drm', 'export-dmabuf', 'color-management', 'text-input', 'input-method', 'tearing', 'workspace', 'pacing', 'drag-drop', 'drag-invalid', 'toplevel-drag', 'transient-seat', 'activation'}, case
+                        'dmabuf', 'content-type', 'output-scale', 'virtual-pointer', 'virtual-keyboard', 'shortcuts', 'dialog', 'icon', 'legacy-drm', 'export-dmabuf', 'color-management', 'text-input', 'input-method', 'tearing', 'workspace', 'pacing', 'drag-drop', 'drag-invalid', 'toplevel-drag', 'transient-seat', 'activation', 'window-state', 'popup', 'fullscreen-output', 'initial-fullscreen'}, case
         if case in ('all', 'clipboard'):
             command('clipboard')
         if case in ('all', 'primary'):
@@ -136,6 +136,43 @@ with tempfile.TemporaryDirectory(prefix='shale-desktop-protocols-') as runtime:
             other.wait(timeout=3)
         if case in ('all', 'registry'):
             command('registry')
+        if case == 'initial-fullscreen':
+            command('status')
+            assert 'state fullscreen=1' in client_log.read_text()
+            command('unfullscreen')
+            assert next(w for w in json.loads(ipc('query', '--windows')) if w['app_id'] == 'desktop-protocol-test')['state'] == 'tiled'
+        if case == 'fullscreen-output':
+            command('fullscreen-output')
+            expected = next(line.split('=', 1)[1] for line in client_log.read_text().splitlines() if line.startswith('fullscreen-output-origin='))
+            x, y = map(int, expected.split(','))
+            window = next(w for w in json.loads(ipc('query', '--windows')) if w['app_id'] == 'desktop-protocol-test')
+            assert (window['rectangle']['x'], window['rectangle']['y']) == (x, y), window
+            command('fullscreen-output')
+            command('unfullscreen')
+            assert next(w for w in json.loads(ipc('query', '--windows')) if w['app_id'] == 'desktop-protocol-test')['state'] == 'tiled'
+        if case in ('all', 'window-state'):
+            command('maximize')
+            command('maximize')
+            command('fullscreen')
+            command('unfullscreen')
+            command('unmaximize')
+            assert json.loads(ipc('query', '-T'))['root']['state'] == 'tiled'
+            windows = json.loads(ipc('query', '--windows'))
+            target = next(w for w in windows if w['app_id'] == 'desktop-protocol-test')
+            command('minimize')
+            windows = json.loads(ipc('query', '--windows'))
+            assert not next(w for w in windows if w['app_id'] == 'desktop-protocol-test')['visible']
+            owner = ipc('query', '-d', 'focused', '-D').strip()
+            ipc('monitor', 'HEADLESS-1', '-a', 'minimized-other')
+            ipc('desktop', '-f', 'minimized-other')
+            ipc('desktop', '-f', owner)
+            windows = json.loads(ipc('query', '--windows'))
+            assert not next(w for w in windows if w['app_id'] == 'desktop-protocol-test')['visible']
+            # Explicit focusing restores a minimized window.
+            ipc('node', '-f', target['id'])
+            assert next(w for w in json.loads(ipc('query', '--windows')) if w['app_id'] == 'desktop-protocol-test')['visible']
+        if case in ('all', 'popup'):
+            command('popup')
         if case in ('all', 'activation'):
             owner = ipc('query', '-d', 'focused', '-D').strip()
             command('virtual-pointer')

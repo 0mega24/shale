@@ -1871,18 +1871,8 @@ static void apply_requested_fullscreen(struct shale_toplevel *toplevel) {
 	struct wlr_xdg_toplevel *xdg = toplevel->xdg_toplevel;
 	if (xdg == NULL || toplevel->node == NULL)
 		return;
-	for (struct shale_monitor *monitor = toplevel->server->mon_head;
-	     monitor != NULL; monitor = monitor->next) {
-		if (xdg->requested.fullscreen && monitor->output != NULL &&
-		    monitor->output->wlr_output ==
-			xdg->requested.fullscreen_output) {
-			shale_tree_move_toplevel_to_desktop(
-			    toplevel->server, toplevel, monitor->desk);
-			break;
-		}
-	}
-	shale_tree_set_fullscreen(toplevel->server, toplevel,
-				  xdg->requested.fullscreen);
+	shale_toplevel_request_fullscreen(toplevel, xdg->requested.fullscreen,
+					  xdg->requested.fullscreen_output);
 }
 
 bool shale_toplevel_activate_visible(struct shale_toplevel *top) {
@@ -1890,6 +1880,7 @@ bool shale_toplevel_activate_visible(struct shale_toplevel *top) {
 	if (s->session_locked || !top->node ||
 	    !shale_toplevel_surface(top)->mapped)
 		return false;
+	shale_toplevel_set_minimized(top, false);
 	struct shale_desktop *d = top->floating_entry
 				      ? top->floating_entry->desktop
 				      : shale_node_owning_desktop(s, top->node);
@@ -1964,6 +1955,11 @@ void shale_toplevel_map(struct shale_toplevel *toplevel) {
 	} else if (shale_rule_match_state(toplevel->server, toplevel,
 					  "fullscreen")) {
 		shale_tree_set_fullscreen(toplevel->server, toplevel, true);
+	}
+	if (toplevel->xdg_toplevel &&
+	    toplevel->xdg_toplevel->requested.maximized) {
+		toplevel->maximized = false;
+		shale_toplevel_set_maximized(toplevel, true);
 	}
 	if (toplevel->xdg_toplevel != NULL &&
 	    toplevel->xdg_toplevel->requested.fullscreen)
@@ -2179,6 +2175,11 @@ static void xdg_toplevel_commit(struct wl_listener *listener, void *data) {
 		shale_overview_mark_dirty(toplevel->server, toplevel->node->id);
 
 	if (toplevel->xdg_toplevel->base->initial_commit) {
+		wlr_xdg_toplevel_set_wm_capabilities(
+		    toplevel->xdg_toplevel,
+		    WLR_XDG_TOPLEVEL_WM_CAPABILITIES_MAXIMIZE |
+			WLR_XDG_TOPLEVEL_WM_CAPABILITIES_FULLSCREEN |
+			WLR_XDG_TOPLEVEL_WM_CAPABILITIES_MINIMIZE);
 		wlr_xdg_toplevel_set_size(toplevel->xdg_toplevel, 0, 0);
 		if (toplevel->xdg_decoration != NULL) {
 			wlr_xdg_toplevel_decoration_v1_set_mode(
@@ -2186,7 +2187,8 @@ static void xdg_toplevel_commit(struct wl_listener *listener, void *data) {
 			    WLR_XDG_TOPLEVEL_DECORATION_V1_MODE_SERVER_SIDE);
 		}
 	} else if (toplevel->node != NULL) {
-		if (toplevel->node->state == NODE_FLOATING) {
+		if (toplevel->node->state == NODE_FLOATING &&
+		    !toplevel->maximized) {
 			resync_floating_box_to_surface_size(toplevel);
 		} else if (toplevel->node->state == NODE_TILED ||
 			   toplevel->node->state == NODE_PSEUDO_TILED ||
@@ -2241,6 +2243,7 @@ static void xdg_toplevel_destroy(struct wl_listener *listener, void *data) {
 	wl_list_remove(&toplevel->request_move.link);
 	wl_list_remove(&toplevel->request_resize.link);
 	wl_list_remove(&toplevel->request_maximize.link);
+	wl_list_remove(&toplevel->request_minimize.link);
 	wl_list_remove(&toplevel->request_fullscreen.link);
 
 	free(toplevel);
@@ -2276,12 +2279,19 @@ static void xdg_toplevel_request_resize(struct wl_listener *listener,
 static void xdg_toplevel_request_maximize(struct wl_listener *listener,
 					  void *data) {
 	(void)data;
-	struct shale_toplevel *toplevel =
-	    wl_container_of(listener, toplevel, request_maximize);
-	if (toplevel->xdg_toplevel->base->initialized) {
-		wlr_xdg_surface_schedule_configure(
-		    toplevel->xdg_toplevel->base);
-	}
+	struct shale_toplevel *top =
+	    wl_container_of(listener, top, request_maximize);
+	shale_toplevel_set_maximized(top,
+				     top->xdg_toplevel->requested.maximized);
+	if (top->xdg_toplevel->base->initialized)
+		wlr_xdg_surface_schedule_configure(top->xdg_toplevel->base);
+}
+static void xdg_toplevel_request_minimize(struct wl_listener *listener,
+					  void *data) {
+	(void)data;
+	struct shale_toplevel *top =
+	    wl_container_of(listener, top, request_minimize);
+	shale_toplevel_set_minimized(top, true);
 }
 
 static void xdg_toplevel_request_fullscreen(struct wl_listener *listener,
@@ -2398,9 +2408,87 @@ static void server_new_xdg_toplevel(struct wl_listener *listener, void *data) {
 	toplevel->request_maximize.notify = xdg_toplevel_request_maximize;
 	wl_signal_add(&xdg_toplevel->events.request_maximize,
 		      &toplevel->request_maximize);
+	toplevel->request_minimize.notify = xdg_toplevel_request_minimize;
+	wl_signal_add(&xdg_toplevel->events.request_minimize,
+		      &toplevel->request_minimize);
+	wlr_xdg_surface_ping(xdg_toplevel->base);
 	toplevel->request_fullscreen.notify = xdg_toplevel_request_fullscreen;
 	wl_signal_add(&xdg_toplevel->events.request_fullscreen,
 		      &toplevel->request_fullscreen);
+}
+
+static bool popup_constraint(struct shale_server *s,
+			     struct wlr_xdg_popup *popup, struct wlr_box *box) {
+	struct wlr_surface *root = popup->parent;
+	struct wlr_xdg_surface *xdg = NULL;
+	while (root && (xdg = wlr_xdg_surface_try_from_wlr_surface(root)) &&
+	       xdg->role == WLR_XDG_SURFACE_ROLE_POPUP) {
+		if (!xdg->popup)
+			return false;
+		root = xdg->popup->parent;
+	}
+	if (!root)
+		return false;
+	xdg = wlr_xdg_surface_try_from_wlr_surface(root);
+	struct wlr_scene_tree *tree = xdg ? xdg->data : root->data;
+	if (!tree)
+		return false;
+	int x, y;
+	wlr_scene_node_coords(&tree->node, &x, &y);
+	if (xdg) {
+		x -= xdg->geometry.x;
+		y -= xdg->geometry.y;
+	}
+	struct wlr_output *output = wlr_output_layout_output_at(
+	    s->output_layout, x + root->current.width / 2.0,
+	    y + root->current.height / 2.0);
+	if (!output) {
+		struct shale_monitor *m = shale_focused_monitor(s);
+		if (m && m->output)
+			output = m->output->wlr_output;
+	}
+	if (!output)
+		return false;
+	wlr_output_layout_get_box(s->output_layout, output, box);
+	box->x -= x;
+	box->y -= y;
+	return true;
+}
+void shale_popup_unconstrain(struct shale_server *s,
+			     struct wlr_xdg_popup *popup) {
+	if (!popup->base->initialized)
+		return;
+	struct wlr_box box;
+	if (!popup_constraint(s, popup, &box))
+		return;
+	wlr_xdg_popup_unconstrain_from_box(popup, &box);
+	struct shale_popup *entry;
+	wl_list_for_each(entry, &s->popups,
+			 link) if (entry->xdg_popup == popup) {
+		entry->last_constraint = box;
+		entry->have_constraint = true;
+		break;
+	}
+}
+void shale_shell_update(struct shale_server *s) {
+	struct shale_toplevel *top;
+	wl_list_for_each(top, &s->capture_toplevels, capture_link)
+	    shale_toplevel_update_window_state(top);
+	struct shale_popup *popup;
+	wl_list_for_each(popup, &s->popups, link) {
+		struct wlr_box box;
+		if (popup->xdg_popup->base->initialized &&
+		    popup_constraint(s, popup->xdg_popup, &box) &&
+		    (!popup->have_constraint ||
+		     memcmp(&box, &popup->last_constraint, sizeof(box))))
+			shale_popup_unconstrain(s, popup->xdg_popup);
+	}
+}
+static void popup_repositioned(struct wl_listener *listener, void *data) {
+	(void)data;
+	struct shale_popup *popup =
+	    wl_container_of(listener, popup, reposition);
+	shale_popup_unconstrain(popup->server, popup->xdg_popup);
 }
 
 static void xdg_popup_commit(struct wl_listener *listener, void *data) {
@@ -2408,6 +2496,7 @@ static void xdg_popup_commit(struct wl_listener *listener, void *data) {
 	struct shale_popup *popup = wl_container_of(listener, popup, commit);
 
 	if (popup->xdg_popup->base->initial_commit) {
+		shale_popup_unconstrain(popup->server, popup->xdg_popup);
 		wlr_xdg_surface_schedule_configure(popup->xdg_popup->base);
 	}
 }
@@ -2418,16 +2507,23 @@ static void xdg_popup_destroy(struct wl_listener *listener, void *data) {
 
 	wl_list_remove(&popup->commit.link);
 	wl_list_remove(&popup->destroy.link);
+	wl_list_remove(&popup->reposition.link);
+	wl_list_remove(&popup->link);
 
 	free(popup);
 }
 
 static void server_new_xdg_popup(struct wl_listener *listener, void *data) {
-	(void)listener;
+	struct shale_server *server =
+	    wl_container_of(listener, server, new_xdg_popup);
 	struct wlr_xdg_popup *xdg_popup = data;
 
 	struct shale_popup *popup = shale_xcalloc(1, sizeof(*popup));
 	popup->xdg_popup = xdg_popup;
+	popup->server = server;
+	wl_list_insert(&server->popups, &popup->link);
+	popup->reposition.notify = popup_repositioned;
+	wl_signal_add(&xdg_popup->events.reposition, &popup->reposition);
 
 	struct wlr_xdg_surface *parent =
 	    wlr_xdg_surface_try_from_wlr_surface(xdg_popup->parent);
@@ -2576,6 +2672,7 @@ static void xdg_activation_request_activate(struct wl_listener *listener,
 
 void shale_surface_init(struct shale_server *server) {
 	wl_list_init(&server->capture_toplevels);
+	wl_list_init(&server->popups);
 	/* Advertise the legacy server-decoration protocol for GTK clients that
 	 * use it instead of xdg-decoration. */
 	server->server_decoration_manager =
@@ -2586,7 +2683,7 @@ void shale_surface_init(struct shale_server *server) {
 		    WLR_SERVER_DECORATION_MANAGER_MODE_SERVER);
 	}
 
-	server->xdg_shell = wlr_xdg_shell_create(server->wl_display, 3);
+	server->xdg_shell = wlr_xdg_shell_create(server->wl_display, 6);
 	server->new_xdg_toplevel.notify = server_new_xdg_toplevel;
 	wl_signal_add(&server->xdg_shell->events.new_toplevel,
 		      &server->new_xdg_toplevel);

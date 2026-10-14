@@ -626,6 +626,35 @@ static void activation_done(void *d, struct xdg_activation_token_v1 *token,
 }
 static const struct xdg_activation_token_v1_listener activation_listener = {
     .done = activation_done};
+static bool window_maximized, window_suspended;
+static int configured_width, configured_height, bounds_width, bounds_height;
+static int first_output_x, first_output_y;
+static uint32_t window_capabilities;
+static bool popup_configured, popup_repositioned_seen;
+static int popup_x, popup_y, popup_width, popup_height;
+static void popup_configure(void *d, struct xdg_popup *p, int32_t x, int32_t y,
+			    int32_t w, int32_t h) {
+	(void)d;
+	(void)p;
+	popup_configured = true;
+	popup_x = x;
+	popup_y = y;
+	popup_width = w;
+	popup_height = h;
+}
+static void popup_done(void *d, struct xdg_popup *p) {
+	(void)d;
+	(void)p;
+}
+static void popup_repositioned(void *d, struct xdg_popup *p, uint32_t token) {
+	(void)d;
+	(void)p;
+	popup_repositioned_seen = token == 42;
+}
+static const struct xdg_popup_listener popup_listener = {
+    .configure = popup_configure,
+    .popup_done = popup_done,
+    .repositioned = popup_repositioned};
 static struct wl_drm *legacy_drm;
 static bool drm_device_seen, drm_prime, drm_authenticated;
 static unsigned drm_formats;
@@ -882,10 +911,15 @@ static void xdg_toplevel_handle_configure(void *data,
 	(void)xdg_toplevel;
 	(void)width;
 	(void)height;
-	fullscreen = false;
+	configured_width = width;
+	configured_height = height;
+	fullscreen = window_maximized = window_suspended = false;
 	uint32_t *state;
-	wl_array_for_each(state, states) fullscreen |=
-	    *state == XDG_TOPLEVEL_STATE_FULLSCREEN;
+	wl_array_for_each(state, states) {
+		fullscreen |= *state == XDG_TOPLEVEL_STATE_FULLSCREEN;
+		window_maximized |= *state == XDG_TOPLEVEL_STATE_MAXIMIZED;
+		window_suspended |= *state == XDG_TOPLEVEL_STATE_SUSPENDED;
+	}
 }
 
 static void xdg_toplevel_handle_close(void *data,
@@ -897,9 +931,26 @@ static void xdg_toplevel_handle_close(void *data,
 	fflush(stdout);
 }
 
+static void toplevel_bounds(void *d, struct xdg_toplevel *t, int32_t w,
+			    int32_t h) {
+	(void)d;
+	(void)t;
+	bounds_width = w;
+	bounds_height = h;
+}
+static void toplevel_capabilities(void *d, struct xdg_toplevel *t,
+				  struct wl_array *caps) {
+	(void)d;
+	(void)t;
+	window_capabilities = 0;
+	uint32_t *cap;
+	wl_array_for_each(cap, caps) window_capabilities |= 1u << *cap;
+}
 static const struct xdg_toplevel_listener xdg_toplevel_listener = {
     .configure = xdg_toplevel_handle_configure,
     .close = xdg_toplevel_handle_close,
+    .configure_bounds = toplevel_bounds,
+    .wm_capabilities = toplevel_capabilities,
 };
 
 static void wm_base_ping(void *data, struct xdg_wm_base *base,
@@ -917,8 +968,8 @@ static void output_geometry(void *d, struct wl_output *o, int32_t x, int32_t y,
 			    const char *make, const char *model, int32_t t) {
 	(void)d;
 	(void)o;
-	(void)x;
-	(void)y;
+	first_output_x = x;
+	first_output_y = y;
 	(void)pw;
 	(void)ph;
 	(void)sub;
@@ -1151,7 +1202,7 @@ static void registry_global(void *data, struct wl_registry *registry,
 					      &wl_compositor_interface, 4);
 	} else if (strcmp(interface, xdg_wm_base_interface.name) == 0) {
 		wm_base =
-		    wl_registry_bind(registry, name, &xdg_wm_base_interface, 1);
+		    wl_registry_bind(registry, name, &xdg_wm_base_interface, 6);
 		xdg_wm_base_add_listener(wm_base, &wm_base_listener, NULL);
 	} else if (strcmp(interface, wl_shm_interface.name) == 0) {
 		shm = wl_registry_bind(registry, name, &wl_shm_interface, 1);
@@ -1474,6 +1525,8 @@ int main(void) {
 	struct xdg_toplevel *toplevel = xdg_surface_get_toplevel(xdg_surface);
 	xdg_toplevel_add_listener(toplevel, &xdg_toplevel_listener, NULL);
 	xdg_toplevel_set_app_id(toplevel, "desktop-protocol-test");
+	if (getenv("SHALE_INITIAL_FULLSCREEN"))
+		xdg_toplevel_set_fullscreen(toplevel, output);
 	wl_surface_commit(surface);
 	while (!configured)
 		REQUIRE(wl_display_dispatch(display) >= 0);
@@ -2205,6 +2258,87 @@ int main(void) {
 			REQUIRE(activation_manager && activation_token[0]);
 			xdg_activation_v1_activate(activation_manager,
 						   activation_token, surface);
+		} else if (!strcmp(command, "fullscreen-output\n")) {
+			xdg_toplevel_set_fullscreen(toplevel, output);
+			REQUIRE(wl_display_roundtrip(display) >= 0);
+			REQUIRE(wl_display_roundtrip(display) >= 0 &&
+				fullscreen);
+			printf("fullscreen-output-origin=%d,%d\n",
+			       first_output_x, first_output_y);
+		} else if (!strcmp(command, "maximize\n")) {
+			xdg_toplevel_set_maximized(toplevel);
+			REQUIRE(wl_display_roundtrip(display) >= 0);
+			REQUIRE(wl_display_roundtrip(display) >= 0);
+			REQUIRE(
+			    window_maximized && bounds_width > 0 &&
+			    bounds_height > 0 &&
+			    (window_capabilities &
+			     (1u << XDG_TOPLEVEL_WM_CAPABILITIES_MAXIMIZE)));
+		} else if (!strcmp(command, "unmaximize\n")) {
+			xdg_toplevel_unset_maximized(toplevel);
+			REQUIRE(wl_display_roundtrip(display) >= 0);
+			REQUIRE(wl_display_roundtrip(display) >= 0 &&
+				!window_maximized);
+		} else if (!strcmp(command, "minimize\n")) {
+			xdg_toplevel_set_minimized(toplevel);
+		} else if (!strcmp(command, "popup\n")) {
+			xdg_toplevel_set_fullscreen(toplevel, NULL);
+			REQUIRE(wl_display_roundtrip(display) >= 0);
+			REQUIRE(wl_display_roundtrip(display) >= 0 &&
+				configured_width > 0 && configured_height > 0);
+			int parent_w = configured_width,
+			    parent_h = configured_height;
+			struct wl_buffer *large_buffer =
+			    make_buffer(parent_w, parent_h);
+			xdg_surface_set_window_geometry(xdg_surface, 0, 0,
+							parent_w, parent_h);
+			wl_surface_attach(surface, large_buffer, 0, 0);
+			wl_surface_commit(surface);
+			REQUIRE(wl_display_roundtrip(display) >= 0);
+			struct xdg_positioner *positioner =
+			    xdg_wm_base_create_positioner(wm_base);
+			xdg_positioner_set_size(positioner, 240, 160);
+			xdg_positioner_set_anchor_rect(
+			    positioner, parent_w - 12, parent_h - 12, 8, 8);
+			xdg_positioner_set_anchor(
+			    positioner, XDG_POSITIONER_ANCHOR_BOTTOM_RIGHT);
+			xdg_positioner_set_gravity(
+			    positioner, XDG_POSITIONER_GRAVITY_BOTTOM_RIGHT);
+			xdg_positioner_set_constraint_adjustment(
+			    positioner,
+			    XDG_POSITIONER_CONSTRAINT_ADJUSTMENT_FLIP_X |
+				XDG_POSITIONER_CONSTRAINT_ADJUSTMENT_FLIP_Y |
+				XDG_POSITIONER_CONSTRAINT_ADJUSTMENT_SLIDE_X |
+				XDG_POSITIONER_CONSTRAINT_ADJUSTMENT_SLIDE_Y);
+			struct wl_surface *ps =
+			    wl_compositor_create_surface(compositor);
+			struct xdg_surface *px =
+			    xdg_wm_base_get_xdg_surface(wm_base, ps);
+			xdg_surface_add_listener(px, &xdg_surface_listener,
+						 NULL);
+			struct xdg_popup *popup =
+			    xdg_surface_get_popup(px, xdg_surface, positioner);
+			xdg_popup_add_listener(popup, &popup_listener, NULL);
+			wl_surface_commit(ps);
+			while (!popup_configured)
+				REQUIRE(wl_display_dispatch(display) >= 0);
+			REQUIRE(popup_x >= 0 && popup_y >= 0 &&
+				popup_x + popup_width <= parent_w &&
+				popup_y + popup_height <= parent_h);
+			xdg_popup_reposition(popup, positioner, 42);
+			REQUIRE(wl_display_roundtrip(display) >= 0);
+			REQUIRE(wl_display_roundtrip(display) >= 0 &&
+				popup_repositioned_seen);
+			xdg_popup_destroy(popup);
+			xdg_surface_destroy(px);
+			wl_surface_destroy(ps);
+			xdg_positioner_destroy(positioner);
+			xdg_surface_set_window_geometry(xdg_surface, 0, 0, 100,
+							100);
+			wl_surface_attach(surface, buffer, 0, 0);
+			wl_surface_commit(surface);
+			wl_buffer_destroy(large_buffer);
+			xdg_toplevel_unset_fullscreen(toplevel);
 		} else if (!strcmp(command, "legacy-drm\n")) {
 			REQUIRE(legacy_drm && drm_device_seen && drm_prime &&
 				drm_formats);
