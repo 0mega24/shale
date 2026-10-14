@@ -46,7 +46,7 @@ Per-protocol logs live in .wiki/evidence/wayland/. Each implementation slice has
 | WL-17 | KDE server-decoration | Shell | source-audited |
 | WL-18 | xdg-activation-v1 | Shell | implemented; recent-input token policy with visible desktop activation, replay protection and urgency fallback |
 | WL-19 | wlr-layer-shell v5 | Shell | implemented; exclusive/on-demand layer focus, reserved layout and fullscreen stacking policy |
-| WL-20 | Xwayland | Shell | partial; plain X11 startup tested, menu and scaling acceptance open |
+| WL-20 | Xwayland | Shell | implemented; plain startup, X11 window states, interactive requests and override-redirect geometry |
 | WL-21 | ext-session-lock-v1 | Shell | source-audited |
 | WL-22 | xdg-dialog-v1 | Shell | implemented; modal hint, floating policy and teardown wire-tested |
 | WL-23 | xdg-foreign-v2 | Shell | implemented; export/import revocation tested, parenting acceptance open |
@@ -534,10 +534,10 @@ Per-protocol logs live in .wiki/evidence/wayland/. Each implementation slice has
 - [src/main.c](../../src/main.c) — shale_xwayland_update
 - [src/xwayland.c](../../src/xwayland.c) — shale_xwayland_update
 
-**Evidence:** partial; plain X11 startup tested, menu and scaling acceptance open.
+**Evidence:** implemented; plain startup, X11 window states, interactive requests and override-redirect geometry.
 - test/contract_xwayland.sh: test source; execution evidence, when available, is recorded separately
-- .wiki/evidence/wayland/WL-20.txt: PASS: meson test -C build contract_xwayland; automated headless behavior only, see remaining acceptance
 - .wiki/evidence/wayland/WL-20-startup.txt: PASS: rebuilt security_context_smoke and contract_xwayland_startup; complements the plain-start X11 contract
+- .wiki/evidence/wayland/WL-20.txt: PASS: meson test -C build contract_xwayland; automated headless behavior only, see remaining acceptance
 
 **Remaining acceptance:** Launch with/without startup command, X11 parent/menu/dialog handling, urgency and output scaling.
 

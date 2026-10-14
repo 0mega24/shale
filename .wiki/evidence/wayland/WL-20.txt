@@ -1,14 +1,14 @@
 Protocol WL-20 automated headless evidence; physical outputs were not exercised.
 
-Log of Meson test suite run on 2026-10-14T15:24:34.127597
+Log of Meson test suite run on 2026-10-14T17:00:22.664328
 
 
 ==================================== 1/1 =====================================
 test:         contract - shale:contract_xwayland
-start time:   19:24:34
-duration:     0.23s
+start time:   21:00:22
+duration:     0.64s
 result:       exit status 0
-command:      SHALEC_BIN=/home/slidy/rand/shale-research/shale/build/shalec/shalec MESON_TEST_ITERATION=1 ASAN_OPTIONS=halt_on_error=1:abort_on_error=1:print_summary=1 UBSAN_OPTIONS=halt_on_error=1:abort_on_error=1:print_summary=1:print_stacktrace=1 LD_LIBRARY_PATH=/home/slidy/rand/shale-research/shale/build/subprojects/wlroots:/home/slidy/rand/shale-research/shale/build/subprojects/seatd:/home/slidy/rand/shale-research/shale/build/subprojects/libdisplay-info:/home/slidy/rand/shale-research/shale/build/subprojects/wayland/src:/home/slidy/rand/shale-research/shale/build/subprojects/scenefx:/home/slidy/rand/shale-research/shale/build/subprojects/libliftoff SHALE_BIN=/home/slidy/rand/shale-research/shale/build/src/shale MALLOC_PERTURB_=113 MSAN_OPTIONS=halt_on_error=1:abort_on_error=1:print_summary=1:print_stacktrace=1 X11_CLIENT_BIN=/home/slidy/rand/shale-research/shale/build/test/x11_client /home/slidy/rand/shale-research/shale/test/contract_xwayland.sh
+command:      SHALEC_BIN=/home/slidy/rand/shale-research/shale/build/shalec/shalec UBSAN_OPTIONS=halt_on_error=1:abort_on_error=1:print_summary=1:print_stacktrace=1 MALLOC_PERTURB_=18 SHALE_BIN=/home/slidy/rand/shale-research/shale/build/src/shale ASAN_OPTIONS=halt_on_error=1:abort_on_error=1:print_summary=1 MESON_TEST_ITERATION=1 LD_LIBRARY_PATH=/home/slidy/rand/shale-research/shale/build/subprojects/libliftoff:/home/slidy/rand/shale-research/shale/build/subprojects/wlroots:/home/slidy/rand/shale-research/shale/build/subprojects/wayland/src:/home/slidy/rand/shale-research/shale/build/subprojects/seatd:/home/slidy/rand/shale-research/shale/build/subprojects/scenefx:/home/slidy/rand/shale-research/shale/build/subprojects/libdisplay-info X11_CLIENT_BIN=/home/slidy/rand/shale-research/shale/build/test/x11_client MSAN_OPTIONS=halt_on_error=1:abort_on_error=1:print_summary=1:print_stacktrace=1 /home/slidy/rand/shale-research/shale/test/contract_xwayland.sh
 ----------------------------------- stdout -----------------------------------
 contract_xwayland: all checks passed
 ==============================================================================

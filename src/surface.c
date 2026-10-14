@@ -1772,6 +1772,13 @@ static bool toplevel_is_transient(struct shale_toplevel *toplevel) {
 }
 
 static bool toplevel_has_fixed_size(struct shale_toplevel *toplevel) {
+	if (toplevel->xwayland_surface &&
+	    toplevel->xwayland_surface->size_hints) {
+		xcb_size_hints_t *h = toplevel->xwayland_surface->size_hints;
+		return h->min_width > 0 && h->min_height > 0 &&
+		       h->min_width == h->max_width &&
+		       h->min_height == h->max_height;
+	}
 	if (toplevel->xdg_toplevel == NULL) {
 		return false;
 	}

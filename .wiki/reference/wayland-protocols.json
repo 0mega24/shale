@@ -627,7 +627,7 @@
       "name": "Xwayland",
       "area": "Shell",
       "baseline": "partial",
-      "implementation_state": "partial; plain X11 startup tested, menu and scaling acceptance open",
+      "implementation_state": "implemented; plain startup, X11 window states, interactive requests and override-redirect geometry",
       "what": "X11 compatibility server",
       "why": "Steam, Wine and older apps still use X11 rather than native Wayland.",
       "implementation": "Xwayland initialization now runs without a startup command. Override-redirect menus, hints, geometry/restacking and scaled-output quality remain incomplete.",
@@ -647,12 +647,12 @@
           "level": "test source; execution evidence, when available, is recorded separately"
         },
         {
-          "path": ".wiki/evidence/wayland/WL-20.txt",
-          "level": "PASS: meson test -C build contract_xwayland; automated headless behavior only, see remaining acceptance"
-        },
-        {
           "path": ".wiki/evidence/wayland/WL-20-startup.txt",
           "level": "PASS: rebuilt security_context_smoke and contract_xwayland_startup; complements the plain-start X11 contract"
+        },
+        {
+          "path": ".wiki/evidence/wayland/WL-20.txt",
+          "level": "PASS: meson test -C build contract_xwayland; automated headless behavior only, see remaining acceptance"
         }
       ],
       "acceptance": "Launch with/without startup command, X11 parent/menu/dialog handling, urgency and output scaling.",

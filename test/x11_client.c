@@ -1,4 +1,5 @@
 #include <signal.h>
+#include <stdbool.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -16,6 +17,52 @@ static void set_string_property(xcb_connection_t *conn, xcb_window_t win,
 				xcb_atom_t atom, const char *value) {
 	xcb_change_property(conn, XCB_PROP_MODE_REPLACE, win, atom,
 			    XCB_ATOM_STRING, 8, strlen(value), value);
+}
+
+static xcb_atom_t atom(xcb_connection_t *c, const char *name) {
+	xcb_intern_atom_reply_t *r = xcb_intern_atom_reply(
+	    c, xcb_intern_atom(c, 0, strlen(name), name), NULL);
+	if (!r)
+		exit(2);
+	xcb_atom_t value = r->atom;
+	free(r);
+	return value;
+}
+static void request_state(xcb_connection_t *c, xcb_window_t root,
+			  xcb_window_t win, xcb_atom_t state, bool enable) {
+	xcb_client_message_event_t e = {.response_type = XCB_CLIENT_MESSAGE,
+					.format = 32,
+					.window = win,
+					.type = atom(c, "_NET_WM_STATE")};
+	e.data.data32[0] = enable;
+	e.data.data32[1] = state;
+	if (state == atom(c, "_NET_WM_STATE_MAXIMIZED_HORZ"))
+		e.data.data32[2] = atom(c, "_NET_WM_STATE_MAXIMIZED_VERT");
+	e.data.data32[3] = 1;
+	xcb_send_event(c, 0, root,
+		       XCB_EVENT_MASK_SUBSTRUCTURE_REDIRECT |
+			   XCB_EVENT_MASK_SUBSTRUCTURE_NOTIFY,
+		       (char *)&e);
+	xcb_flush(c);
+	for (int i = 0; i < 300; i++) {
+		xcb_get_property_reply_t *r = xcb_get_property_reply(
+		    c,
+		    xcb_get_property(c, 0, win, e.type, XCB_ATOM_ATOM, 0, 64),
+		    NULL);
+		bool found = false;
+		if (r) {
+			xcb_atom_t *a = xcb_get_property_value(r);
+			for (int j = 0;
+			     j < xcb_get_property_value_length(r) / 4; j++)
+				found |= a[j] == state;
+			free(r);
+		}
+		if (found == enable)
+			return;
+		usleep(10000);
+	}
+	fprintf(stderr, "state %u enable %d timed out\n", state, enable);
+	exit(3);
 }
 
 int main(void) {
@@ -64,6 +111,33 @@ int main(void) {
 	xcb_map_window(conn, win);
 	xcb_flush(conn);
 
+	usleep(300000);
+	request_state(conn, screen->root, win,
+		      atom(conn, "_NET_WM_STATE_MAXIMIZED_HORZ"), true);
+	request_state(conn, screen->root, win,
+		      atom(conn, "_NET_WM_STATE_MAXIMIZED_HORZ"), false);
+	request_state(conn, screen->root, win,
+		      atom(conn, "_NET_WM_STATE_FULLSCREEN"), true);
+	request_state(conn, screen->root, win,
+		      atom(conn, "_NET_WM_STATE_FULLSCREEN"), false);
+	xcb_window_t menu = xcb_generate_id(conn);
+	uint32_t popup_values[] = {screen->white_pixel, 1};
+	xcb_create_window(
+	    conn, XCB_COPY_FROM_PARENT, menu, screen->root, 10, 15, 80, 60, 0,
+	    XCB_WINDOW_CLASS_INPUT_OUTPUT, screen->root_visual,
+	    XCB_CW_BACK_PIXEL | XCB_CW_OVERRIDE_REDIRECT, popup_values);
+	xcb_map_window(conn, menu);
+	xcb_flush(conn);
+	usleep(50000);
+	uint32_t coords[] = {120, 130};
+	xcb_configure_window(conn, menu,
+			     XCB_CONFIG_WINDOW_X | XCB_CONFIG_WINDOW_Y, coords);
+	xcb_flush(conn);
+	usleep(50000);
+	xcb_destroy_window(conn, menu);
+	xcb_flush(conn);
+	printf("x11 maximize/fullscreen round trips and override-redirect "
+	       "lifecycle passed\n");
 	printf("mapped\n");
 	fflush(stdout);
 

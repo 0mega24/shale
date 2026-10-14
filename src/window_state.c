@@ -12,6 +12,9 @@ void shale_toplevel_set_minimized(struct shale_toplevel *top, bool minimized) {
 	if (!top || !top->node || top->minimized == minimized)
 		return;
 	top->minimized = minimized;
+	if (top->xwayland_surface)
+		wlr_xwayland_surface_set_minimized(top->xwayland_surface,
+						   minimized);
 	shale_tree_set_flag(top, NODE_FLAG_HIDDEN, minimized);
 	if (top->foreign_handle)
 		wlr_foreign_toplevel_handle_v1_set_minimized(
