@@ -416,10 +416,12 @@ bool shale_protocols_init(struct shale_server *server) {
 		shale_protocols_finish(server);
 		return false;
 	}
+	shale_drm_lease_init(server);
 	return true;
 }
 
 void shale_protocols_finish(struct shale_server *server) {
+	shale_drm_lease_finish(server);
 	shale_constraints_finish(server);
 	shale_gestures_finish(server);
 	if (server->protocols != NULL) {

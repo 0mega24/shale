@@ -29,6 +29,7 @@ shale_lib_sources = files(
   'protocols.c',
   'gestures.c',
   'constraints.c',
+  'drm_lease.c',
   'child.c',
   'rule.c',
   'xwayland.c',

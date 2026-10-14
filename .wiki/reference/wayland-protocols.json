@@ -1567,18 +1567,35 @@
       "name": "drm-lease-v1",
       "area": "Output",
       "baseline": "missing",
-      "implementation_state": "missing",
+      "implementation_state": "implemented; DRM-backend non-desktop lease policy and lock revocation; hardware acceptance pending",
       "what": "DRM connector leasing",
       "why": "VR runtimes obtain a lease for non-desktop headset connectors.",
-      "implementation": "Not implemented; create per-DRM-backend lease device, offer only non-desktop eligible connectors and handle request/revoke/session lifecycle.",
+      "implementation": "Create wlroots lease devices only for actual DRM backends before backend start. Reserve non-desktop connectors for leasing instead of desktop layout. Admit valid nonempty requests containing only non-desktop outputs while unlocked; wlroots transfers DRM FDs and reissues outputs on revoke. Session lock revokes existing leases and denies new requests. Security-context clients cannot bind lease devices.",
       "code_surface": [
         {
+          "path": "src/drm_lease.c",
+          "symbol": "shale_drm_lease_allowed, requested, shale_drm_lease_lock"
+        },
+        {
           "path": "src/output.c",
-          "symbol": "planned DRM lease integration"
+          "symbol": "server_new_output non-desktop routing"
+        },
+        {
+          "path": "src/session_lock.c",
+          "symbol": "new_session_lock lease revocation"
+        },
+        {
+          "path": "src/main.c",
+          "symbol": "shale_global_is_privileged"
         }
       ],
-      "evidence": [],
-      "acceptance": "Real headset lease/FD, connector removal/revoke, backend/session destruction, permissions and ordinary-output protection.",
+      "evidence": [
+        {
+          "path": ".wiki/evidence/wayland/WL-53.txt",
+          "level": "PASS: meson test -C build drm_lease; automated headless behavior only, see remaining acceptance"
+        }
+      ],
+      "acceptance": "Automated admission test covers headset, mixed desktop, locked, empty and invalid requests. Remaining required physical acceptance: VR headset lease FD, revocation, competing requests and hot-unplug; no claim of hardware certification.",
       "original_audit": "VR headsets.",
       "specifications": [
         "subprojects/wayland-protocols/staging/drm-lease/drm-lease-v1.xml \u2014 https://gitlab.freedesktop.org/wayland/wayland-protocols/-/blob/main/staging/drm-lease/drm-lease-v1.xml"

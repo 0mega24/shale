@@ -1,0 +1,18 @@
+Protocol WL-53 automated headless evidence; physical outputs were not exercised.
+
+Log of Meson test suite run on 2026-10-14T15:54:01.909039
+
+
+==================================== 1/1 =====================================
+test:         unit - shale:drm_lease
+start time:   19:54:01
+duration:     0.01s
+result:       exit status 0
+command:      ASAN_OPTIONS=halt_on_error=1:abort_on_error=1:print_summary=1 LD_LIBRARY_PATH=/home/slidy/rand/shale-research/shale/build/subprojects/wlroots:/home/slidy/rand/shale-research/shale/build/subprojects/libdisplay-info:/home/slidy/rand/shale-research/shale/build/subprojects/wayland/src:/home/slidy/rand/shale-research/shale/build/subprojects/seatd:/home/slidy/rand/shale-research/shale/build/subprojects/libliftoff:/home/slidy/rand/shale-research/shale/build/subprojects/scenefx MALLOC_PERTURB_=200 MESON_TEST_ITERATION=1 MSAN_OPTIONS=halt_on_error=1:abort_on_error=1:print_summary=1:print_stacktrace=1 UBSAN_OPTIONS=halt_on_error=1:abort_on_error=1:print_summary=1:print_stacktrace=1 /home/slidy/rand/shale-research/shale/build/test/test_drm_lease
+----------------------------------- stdout -----------------------------------
+DRM lease admission: headset accepted; lock, desktop, empty and invalid requests denied PASS; no hardware lease was exercised
+==============================================================================
+
+
+Ok:                1   
+Fail:              0   

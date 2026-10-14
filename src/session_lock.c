@@ -354,6 +354,7 @@ static void new_session_lock(struct wl_listener *listener, void *data) {
 		return;
 	}
 	server->session_locked = true;
+	shale_drm_lease_lock(server);
 	server->session_lock_acknowledged = false;
 	shale_overview_abort(server);
 	shale_easymotion_finish(server);

@@ -19,7 +19,7 @@ Structured source: vault-owned wayland-protocols.json, mirrored here for standal
 
 ## Implementation progress
 
-23 entries have new implementation/fix evidence in this batch. 10 entries remain unimplemented. This is not a count of fully conformant protocols.
+24 entries have new implementation/fix evidence in this batch. 9 entries remain unimplemented. This is not a count of fully conformant protocols.
 
 Per-protocol logs live in .wiki/evidence/wayland/. Each implementation slice has its own Conventional Commit. The shared lifecycle and client harness have separate infrastructure commits. No production session was replaced or restarted.
 
@@ -79,7 +79,7 @@ Per-protocol logs live in .wiki/evidence/wayland/. Each implementation slice has
 | WL-50 | color-management-v1 | Output | missing |
 | WL-51 | tearing-control-v1 | Output | missing |
 | WL-52 | content-type-v1 | Output | implemented; advisory content hint lifecycle tested |
-| WL-53 | drm-lease-v1 | Output | missing |
+| WL-53 | drm-lease-v1 | Output | implemented; DRM-backend non-desktop lease policy and lock revocation; hardware acceptance pending |
 | WL-54 | wlr-screencopy | Capture | source-audited |
 | WL-55 | ext-image-copy-capture (output) | Capture | source-audited |
 | WL-56 | ext-image-copy-capture (toplevel) | Capture | source-audited |
@@ -1251,16 +1251,19 @@ Per-protocol logs live in .wiki/evidence/wayland/. Each implementation slice has
 
 **Why:** VR runtimes obtain a lease for non-desktop headset connectors.
 
-**Implementation and policy:** Not implemented; create per-DRM-backend lease device, offer only non-desktop eligible connectors and handle request/revoke/session lifecycle.
+**Implementation and policy:** Create wlroots lease devices only for actual DRM backends before backend start. Reserve non-desktop connectors for leasing instead of desktop layout. Admit valid nonempty requests containing only non-desktop outputs while unlocked; wlroots transfers DRM FDs and reissues outputs on revoke. Session lock revokes existing leases and denies new requests. Security-context clients cannot bind lease devices.
 
 **Code surface:**
 
-- [src/output.c](../../src/output.c) — planned DRM lease integration
+- [src/drm_lease.c](../../src/drm_lease.c) — shale_drm_lease_allowed, requested, shale_drm_lease_lock
+- [src/output.c](../../src/output.c) — server_new_output non-desktop routing
+- [src/session_lock.c](../../src/session_lock.c) — new_session_lock lease revocation
+- [src/main.c](../../src/main.c) — shale_global_is_privileged
 
-**Evidence:** missing.
-- No dedicated execution evidence recorded.
+**Evidence:** implemented; DRM-backend non-desktop lease policy and lock revocation; hardware acceptance pending.
+- .wiki/evidence/wayland/WL-53.txt: PASS: meson test -C build drm_lease; automated headless behavior only, see remaining acceptance
 
-**Remaining acceptance:** Real headset lease/FD, connector removal/revoke, backend/session destruction, permissions and ordinary-output protection.
+**Remaining acceptance:** Automated admission test covers headset, mixed desktop, locked, empty and invalid requests. Remaining required physical acceptance: VR headset lease FD, revocation, competing requests and hot-unplug; no claim of hardware certification.
 
 **Original audit observation:** VR headsets.
 

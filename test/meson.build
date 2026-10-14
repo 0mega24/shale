@@ -1,3 +1,6 @@
+drm_lease_unit = executable('test_drm_lease', files('test_drm_lease.c') + [xdg_shell_protocol_h], dependencies: shale_lib_dep)
+test('drm_lease', drm_lease_unit, suite: 'unit')
+
 output_modes_unit = executable('test_output_modes',
   files('test_output_modes.c') + [xdg_shell_protocol_h],
   dependencies: shale_lib_dep,

@@ -172,6 +172,7 @@ static bool shale_global_is_privileged(struct shale_server *server,
 	    "zwp_input_method_manager_v2",
 	    "ext_transient_seat_manager_v1",
 	    "zwlr_export_dmabuf_manager_v1",
+	    "wp_drm_lease_device_v1",
 	};
 	for (size_t i = 0; i < sizeof(privileged) / sizeof(privileged[0]);
 	     i++) {

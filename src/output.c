@@ -603,6 +603,8 @@ static void server_new_output(struct wl_listener *listener, void *data) {
 	struct shale_server *server =
 	    wl_container_of(listener, server, new_output);
 	struct wlr_output *wlr_output = data;
+	if (shale_drm_lease_offer(server, wlr_output))
+		return;
 
 	wlr_output_init_render(wlr_output, server->allocator, server->renderer);
 

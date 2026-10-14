@@ -563,6 +563,8 @@ struct shale_perf_stats {
 struct shale_server {
 	struct shale_gestures *gestures;
 	struct shale_constraints *constraints;
+	struct wlr_drm_lease_v1_manager *drm_lease_manager;
+	struct wl_listener drm_lease_request;
 	struct shale_protocols *protocols;
 	char **restart_argv; /* retained for wm --restart-hard */
 	struct wl_display *wl_display;
@@ -1579,5 +1581,14 @@ void shale_constraints_finish(struct shale_server *server);
 void shale_constraints_release(struct shale_server *server);
 bool shale_constraints_motion(struct shale_server *server, double *dx,
 			      double *dy);
+
+struct wlr_drm_lease_request_v1;
+void shale_drm_lease_init(struct shale_server *server);
+void shale_drm_lease_finish(struct shale_server *server);
+void shale_drm_lease_lock(struct shale_server *server);
+bool shale_drm_lease_offer(struct shale_server *server,
+			   struct wlr_output *output);
+bool shale_drm_lease_allowed(struct shale_server *server,
+			     struct wlr_drm_lease_request_v1 *request);
 
 #endif /* SHALE_H */
