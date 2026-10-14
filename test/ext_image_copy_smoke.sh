@@ -45,6 +45,19 @@ SHALE_HEADLESS_APP_ID=capture-target WAYLAND_DISPLAY=wayland-0 \
 CLIENT_PID=$!
 wait_for_mapped_client "$CLIENT_LOG"
 
+
+if [ "${SHALE_CAPTURE_OUTPUT:-0}" = 1 ]; then
+ out=$(WAYLAND_DISPLAY=wayland-0 timeout 20 "$EXT_IMAGE_COPY_CLIENT_BIN" --output 2>&1)
+ status=$?
+ if [ "$status" -ne 0 ]; then fail "output image-copy failed $status: $out"; fi
+ case "$out" in
+  *"captured-output 1280x720"*) ;;
+  *) fail "expected full output frame: $out" ;;
+ esac
+ [ "$FAILURES" -eq 0 ] || exit 1
+ echo "ext output image-copy: all checks passed"
+ exit 0
+fi
 out=$(WAYLAND_DISPLAY=wayland-0 timeout 20 \
 	"$EXT_IMAGE_COPY_CLIENT_BIN" capture-target 2>&1)
 status=$?

@@ -1836,7 +1836,7 @@
       "name": "ext-image-copy-capture (output)",
       "area": "Capture",
       "baseline": "full",
-      "implementation_state": "source-audited",
+      "implementation_state": "implemented via wlroots and SceneFX; composed output source and SHM frame capture wire-tested",
       "what": "Modern output capture",
       "why": "New portals use image-copy sessions and output capture sources.",
       "implementation": "wlroots output source manager plus image-copy manager, with security filtering.",
@@ -1850,6 +1850,10 @@
         {
           "path": "test/ext_image_copy_smoke.sh",
           "level": "test source; execution evidence, when available, is recorded separately"
+        },
+        {
+          "path": ".wiki/evidence/wayland/WL-55.txt",
+          "level": "PASS: meson test -C build ext_output_image_copy_smoke; automated headless behavior only, see remaining acceptance"
         }
       ],
       "acceptance": "Multi-frame output capture, cursor, damage, resize/teardown, SHM/DMA-BUF and lock.",

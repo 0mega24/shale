@@ -19,7 +19,7 @@ Structured source: vault-owned wayland-protocols.json, mirrored here for standal
 
 ## Implementation progress
 
-51 entries have new implementation/fix evidence in this batch. 0 entries remain unimplemented. This is not a count of fully conformant protocols.
+52 entries have new implementation/fix evidence in this batch. 0 entries remain unimplemented. This is not a count of fully conformant protocols.
 
 Per-protocol logs live in .wiki/evidence/wayland/. Each implementation slice has its own Conventional Commit. The shared lifecycle and client harness have separate infrastructure commits. No production session was replaced or restarted.
 
@@ -81,7 +81,7 @@ Per-protocol logs live in .wiki/evidence/wayland/. Each implementation slice has
 | WL-52 | content-type-v1 | Output | implemented; advisory content hint lifecycle tested |
 | WL-53 | drm-lease-v1 | Output | implemented; DRM-backend non-desktop lease policy and lock revocation; hardware acceptance pending |
 | WL-54 | wlr-screencopy | Capture | source-audited |
-| WL-55 | ext-image-copy-capture (output) | Capture | source-audited |
+| WL-55 | ext-image-copy-capture (output) | Capture | implemented via wlroots and SceneFX; composed output source and SHM frame capture wire-tested |
 | WL-56 | ext-image-copy-capture (toplevel) | Capture | source-audited |
 | WL-57 | wlr-export-dmabuf | Capture | implemented; trusted output DMA-BUF export with backend cancellation and FD lifecycle evidence |
 | WL-58 | xdg-desktop-portal (config) | Capture | implemented; installed session/portal integration with isolated package and environment-import evidence |
@@ -1329,8 +1329,9 @@ Per-protocol logs live in .wiki/evidence/wayland/. Each implementation slice has
 
 - [src/main.c](../../src/main.c) — wlr_ext_output_image_capture_source_manager_v1_create
 
-**Evidence:** source-audited.
+**Evidence:** implemented via wlroots and SceneFX; composed output source and SHM frame capture wire-tested.
 - test/ext_image_copy_smoke.sh: test source; execution evidence, when available, is recorded separately
+- .wiki/evidence/wayland/WL-55.txt: PASS: meson test -C build ext_output_image_copy_smoke; automated headless behavior only, see remaining acceptance
 
 **Remaining acceptance:** Multi-frame output capture, cursor, damage, resize/teardown, SHM/DMA-BUF and lock.
 

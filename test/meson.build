@@ -426,6 +426,14 @@ if wayland_client.found()
     suite: 'contract',
   )
 
+  test('ext_output_image_copy_smoke', ext_image_copy_smoke_test,
+    suite: 'contract', timeout: 30,
+    depends: [shale_exe, shalec_exe, headless_client_exe, ext_image_copy_client_exe],
+    env: {'SHALE_BIN': shale_exe.full_path(), 'SHALEC_BIN': shalec_exe.full_path(),
+          'HEADLESS_CLIENT_BIN': headless_client_exe.full_path(),
+          'EXT_IMAGE_COPY_CLIENT_BIN': ext_image_copy_client_exe.full_path(),
+          'SHALE_CAPTURE_OUTPUT': '1'})
+
   security_context_smoke_test = find_program('security_context_smoke.sh')
   test(
     'security_context_smoke',

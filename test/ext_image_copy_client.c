@@ -20,6 +20,8 @@ struct advertised_toplevel {
 };
 
 static struct wl_shm *shm;
+static struct wl_output *output;
+static struct ext_output_image_capture_source_manager_v1 *output_source_manager;
 static struct ext_foreign_toplevel_list_v1 *toplevel_list;
 static struct ext_foreign_toplevel_image_capture_source_manager_v1
     *foreign_source_manager;
@@ -107,7 +109,15 @@ static void registry_global(void *data, struct wl_registry *registry,
 			    uint32_t version) {
 	(void)data;
 	(void)version;
-	if (strcmp(interface, wl_shm_interface.name) == 0) {
+	if (!strcmp(interface, "wl_output") && !output) {
+		output =
+		    wl_registry_bind(registry, name, &wl_output_interface, 1);
+	} else if (!strcmp(interface,
+			   "ext_output_image_capture_source_manager_v1")) {
+		output_source_manager = wl_registry_bind(
+		    registry, name,
+		    &ext_output_image_capture_source_manager_v1_interface, 1);
+	} else if (strcmp(interface, wl_shm_interface.name) == 0) {
 		shm = wl_registry_bind(registry, name, &wl_shm_interface, 1);
 	} else if (strcmp(interface,
 			  ext_foreign_toplevel_list_v1_interface.name) == 0) {
@@ -288,6 +298,7 @@ static struct wl_buffer *make_buffer(uint32_t stride, size_t size, int *fd_out,
 }
 
 int main(int argc, char **argv) {
+	bool capture_output = argc > 1 && !strcmp(argv[1], "--output");
 	const char *want_app_id = argc > 1 ? argv[1] : NULL;
 	struct wl_display *display = wl_display_connect(NULL);
 	if (display == NULL) {
@@ -317,14 +328,19 @@ int main(int argc, char **argv) {
 			break;
 		}
 	}
-	if (target == NULL) {
+	if (target == NULL && !capture_output) {
 		fprintf(stderr, "ext_image_copy_client: target not found\n");
 		return 1;
 	}
 
+	if (capture_output && (!output || !output_source_manager))
+		return 1;
 	struct ext_image_capture_source_v1 *source =
-	    ext_foreign_toplevel_image_capture_source_manager_v1_create_source(
-		foreign_source_manager, target->handle);
+	    capture_output
+		? ext_output_image_capture_source_manager_v1_create_source(
+		      output_source_manager, output)
+		: ext_foreign_toplevel_image_capture_source_manager_v1_create_source(
+		      foreign_source_manager, target->handle);
 	struct ext_image_copy_capture_session_v1 *session =
 	    ext_image_copy_capture_manager_v1_create_session(capture_manager,
 							     source, 0);
@@ -391,12 +407,14 @@ int main(int argc, char **argv) {
 			hi = pixels[i];
 		}
 	}
-	printf("captured-window %ux%u min=%u max=%u\n", width, height, lo, hi);
+	printf("captured-%s %ux%u min=%u max=%u\n",
+	       capture_output ? "output" : "window", width, height, lo, hi);
 	munmap(pixels, size);
 	close(fd);
 	wl_buffer_destroy(buffer);
 	ext_image_copy_capture_session_v1_destroy(session);
 	ext_image_capture_source_v1_destroy(source);
 	wl_display_disconnect(display);
-	return width == 100 && height == 100 ? 0 : 3;
+	return capture_output ? (width > 100 && height > 100 ? 0 : 3)
+			      : (width == 100 && height == 100 ? 0 : 3);
 }
