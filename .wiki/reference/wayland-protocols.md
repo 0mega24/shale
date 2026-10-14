@@ -19,7 +19,7 @@ Structured source: vault-owned wayland-protocols.json, mirrored here for standal
 
 ## Implementation progress
 
-24 entries have new implementation/fix evidence in this batch. 9 entries remain unimplemented. This is not a count of fully conformant protocols.
+25 entries have new implementation/fix evidence in this batch. 8 entries remain unimplemented. This is not a count of fully conformant protocols.
 
 Per-protocol logs live in .wiki/evidence/wayland/. Each implementation slice has its own Conventional Commit. The shared lifecycle and client harness have separate infrastructure commits. No production session was replaced or restarted.
 
@@ -76,7 +76,7 @@ Per-protocol logs live in .wiki/evidence/wayland/. Each implementation slice has
 | WL-47 | wlr-output-management | Output | implemented; startup heads and integer scale transactions tested |
 | WL-48 | wlr-output-power-mgmt | Output | implemented; power feedback and monitor ownership tested |
 | WL-49 | wlr-gamma-control | Output | source-audited |
-| WL-50 | color-management-v1 | Output | missing |
+| WL-50 | color-management-v1 | Output | implemented; explicit SDR color description support; HDR and ICC capabilities not advertised |
 | WL-51 | tearing-control-v1 | Output | missing |
 | WL-52 | content-type-v1 | Output | implemented; advisory content hint lifecycle tested |
 | WL-53 | drm-lease-v1 | Output | implemented; DRM-backend non-desktop lease policy and lock revocation; hardware acceptance pending |
@@ -1184,18 +1184,18 @@ Per-protocol logs live in .wiki/evidence/wayland/. Each implementation slice has
 
 **Why:** Wide-gamut/HDR clients describe image color and negotiate output intent.
 
-**Implementation and policy:** Missing. Inspect actual SceneFX color transform path before enabling supported features; audit report's blanket unsupported claim needs revalidation against pinned dependency.
+**Implementation and policy:** Advertise an explicit SDR capability set matching the pinned SceneFX renderer: parametric gamma-2.2 transfer, sRGB primaries and perceptual intent. wlroots validates descriptions and double-buffers surface state; the scene consumes that state and supplies preferred/output description feedback. Do not advertise ICC, arbitrary primaries, HDR transfer functions or extended target volumes: the current FX renderer does not implement input/output color transforms, despite its color-management build option being enabled.
 
 **Code surface:**
 
-- [src/output.c](../../src/output.c) — planned output color descriptions
-- [src/surface.c](../../src/surface.c) — planned image description feedback
-- [subprojects/scenefx/types/scene/wlr_scene.c](../../subprojects/scenefx/types/scene/wlr_scene.c) — color path
+- [src/main.c](../../src/main.c) — color_options, wlr_scene_set_color_manager_v1
+- [subprojects/wlroots/types/scene/surface.c](../../subprojects/wlroots/types/scene/surface.c) — surface description and preferred feedback integration
+- [subprojects/scenefx/types/scene/wlr_scene.c](../../subprojects/scenefx/types/scene/wlr_scene.c) — scene_entry_render SDR texture description
 
-**Evidence:** missing.
-- No dedicated execution evidence recorded.
+**Evidence:** implemented; explicit SDR color description support; HDR and ICC capabilities not advertised.
+- .wiki/evidence/wayland/WL-50.txt: PASS: meson test -C build wayland_color-management; automated headless behavior only, see remaining acceptance
 
-**Remaining acceptance:** SDR accuracy, supported description/intent negotiation, unsupported feature errors, HDR metadata and calibrated hardware output.
+**Remaining acceptance:** Wire test verifies advertised SDR capabilities, creates a ready parametric descriptor, commits it, resets it and destroys objects. Remaining: output/preferred feedback lifecycle, screenshot color comparison and explicit renderer work before enabling ICC/HDR/wide gamut. This is SDR protocol support, not HDR capability.
 
 **Original audit observation:** HDR / wide gamut. The SceneFX renderer has no color transform support yet.
 

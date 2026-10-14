@@ -14,6 +14,7 @@
 
 #include "xdg-shell-client-protocol.h"
 #include "drm-client-protocol.h"
+#include "color-management-v1-client-protocol.h"
 #include "wlr-export-dmabuf-unstable-v1-client-protocol.h"
 #include "ext-data-control-v1-client-protocol.h"
 #include "primary-selection-unstable-v1-client-protocol.h"
@@ -79,11 +80,66 @@ static void export_cancel(void *d, struct zwlr_export_dmabuf_frame_v1 *f,
 	    reason <= ZWLR_EXPORT_DMABUF_FRAME_V1_CANCEL_REASON_RESIZING;
 	export_done = true;
 }
-static const struct zwlr_export_dmabuf_frame_v1_listener dmabuf_export_listener = {
-    .frame = export_frame,
-    .object = export_object,
-    .ready = export_ready_event,
-    .cancel = export_cancel};
+static const struct zwlr_export_dmabuf_frame_v1_listener
+    dmabuf_export_listener = {.frame = export_frame,
+			      .object = export_object,
+			      .ready = export_ready_event,
+			      .cancel = export_cancel};
+static struct wp_color_manager_v1 *color_manager;
+static bool color_parametric, color_gamma22, color_srgb, color_perceptual,
+    color_done;
+static bool color_description_ready, color_description_failed;
+static void color_intent(void *d, struct wp_color_manager_v1 *m,
+			 uint32_t value) {
+	(void)d;
+	(void)m;
+	color_perceptual |=
+	    value == WP_COLOR_MANAGER_V1_RENDER_INTENT_PERCEPTUAL;
+}
+static void color_feature(void *d, struct wp_color_manager_v1 *m,
+			  uint32_t value) {
+	(void)d;
+	(void)m;
+	color_parametric |= value == WP_COLOR_MANAGER_V1_FEATURE_PARAMETRIC;
+}
+static void color_tf(void *d, struct wp_color_manager_v1 *m, uint32_t value) {
+	(void)d;
+	(void)m;
+	color_gamma22 |= value == WP_COLOR_MANAGER_V1_TRANSFER_FUNCTION_GAMMA22;
+}
+static void color_primaries(void *d, struct wp_color_manager_v1 *m,
+			    uint32_t value) {
+	(void)d;
+	(void)m;
+	color_srgb |= value == WP_COLOR_MANAGER_V1_PRIMARIES_SRGB;
+}
+static void color_done_event(void *d, struct wp_color_manager_v1 *m) {
+	(void)d;
+	(void)m;
+	color_done = true;
+}
+static const struct wp_color_manager_v1_listener color_listener = {
+    .supported_intent = color_intent,
+    .supported_feature = color_feature,
+    .supported_tf_named = color_tf,
+    .supported_primaries_named = color_primaries,
+    .done = color_done_event};
+static void color_ready(void *d, struct wp_image_description_v1 *m,
+			uint32_t id) {
+	(void)d;
+	(void)m;
+	color_description_ready = id != 0;
+}
+static void color_failed(void *d, struct wp_image_description_v1 *m,
+			 uint32_t cause, const char *message) {
+	(void)d;
+	(void)m;
+	(void)cause;
+	(void)message;
+	color_description_failed = true;
+}
+static const struct wp_image_description_v1_listener
+    color_description_listener = {.ready = color_ready, .failed = color_failed};
 static struct wl_drm *legacy_drm;
 static bool drm_device_seen, drm_prime, drm_authenticated;
 static unsigned drm_formats;
@@ -515,6 +571,13 @@ static void registry_global(void *data, struct wl_registry *registry,
 		return;                                                        \
 	}
 	BIND(zwlr_export_dmabuf_manager_v1, export_dmabuf, 1)
+	if (!strcmp(interface, "wp_color_manager_v1")) {
+		color_manager = wl_registry_bind(
+		    registry, name, &wp_color_manager_v1_interface, 1);
+		wp_color_manager_v1_add_listener(color_manager, &color_listener,
+						 NULL);
+		return;
+	}
 	if (!strcmp(interface, "wl_drm")) {
 		legacy_drm =
 		    wl_registry_bind(registry, name, &wl_drm_interface, 2);
@@ -1151,6 +1214,39 @@ int main(void) {
 			    export_ready ? "ready" : "backend cancellation",
 			    export_objects);
 			zwlr_export_dmabuf_frame_v1_destroy(frame);
+		} else if (!strcmp(command, "color-management\n")) {
+			REQUIRE(color_manager && color_done &&
+				color_parametric && color_gamma22 &&
+				color_srgb && color_perceptual);
+			struct wp_image_description_creator_params_v1 *params =
+			    wp_color_manager_v1_create_parametric_creator(
+				color_manager);
+			wp_image_description_creator_params_v1_set_tf_named(
+			    params,
+			    WP_COLOR_MANAGER_V1_TRANSFER_FUNCTION_GAMMA22);
+			wp_image_description_creator_params_v1_set_primaries_named(
+			    params, WP_COLOR_MANAGER_V1_PRIMARIES_SRGB);
+			struct wp_image_description_v1 *desc =
+			    wp_image_description_creator_params_v1_create(
+				params);
+			wp_image_description_v1_add_listener(
+			    desc, &color_description_listener, NULL);
+			REQUIRE(wl_display_roundtrip(display) >= 0);
+			REQUIRE(color_description_ready &&
+				!color_description_failed);
+			struct wp_color_management_surface_v1 *cs =
+			    wp_color_manager_v1_get_surface(color_manager,
+							    surface);
+			wp_color_management_surface_v1_set_image_description(
+			    cs, desc,
+			    WP_COLOR_MANAGER_V1_RENDER_INTENT_PERCEPTUAL);
+			wl_surface_commit(surface);
+			REQUIRE(wl_display_roundtrip(display) >= 0);
+			wp_color_management_surface_v1_unset_image_description(
+			    cs);
+			wl_surface_commit(surface);
+			wp_color_management_surface_v1_destroy(cs);
+			wp_image_description_v1_destroy(desc);
 		} else if (!strcmp(command, "legacy-drm\n")) {
 			REQUIRE(legacy_drm && drm_device_seen && drm_prime &&
 				drm_formats);

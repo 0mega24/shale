@@ -1480,26 +1480,31 @@
       "name": "color-management-v1",
       "area": "Output",
       "baseline": "missing",
-      "implementation_state": "missing",
+      "implementation_state": "implemented; explicit SDR color description support; HDR and ICC capabilities not advertised",
       "what": "Color management",
       "why": "Wide-gamut/HDR clients describe image color and negotiate output intent.",
-      "implementation": "Missing. Inspect actual SceneFX color transform path before enabling supported features; audit report's blanket unsupported claim needs revalidation against pinned dependency.",
+      "implementation": "Advertise an explicit SDR capability set matching the pinned SceneFX renderer: parametric gamma-2.2 transfer, sRGB primaries and perceptual intent. wlroots validates descriptions and double-buffers surface state; the scene consumes that state and supplies preferred/output description feedback. Do not advertise ICC, arbitrary primaries, HDR transfer functions or extended target volumes: the current FX renderer does not implement input/output color transforms, despite its color-management build option being enabled.",
       "code_surface": [
         {
-          "path": "src/output.c",
-          "symbol": "planned output color descriptions"
+          "path": "src/main.c",
+          "symbol": "color_options, wlr_scene_set_color_manager_v1"
         },
         {
-          "path": "src/surface.c",
-          "symbol": "planned image description feedback"
+          "path": "subprojects/wlroots/types/scene/surface.c",
+          "symbol": "surface description and preferred feedback integration"
         },
         {
           "path": "subprojects/scenefx/types/scene/wlr_scene.c",
-          "symbol": "color path"
+          "symbol": "scene_entry_render SDR texture description"
         }
       ],
-      "evidence": [],
-      "acceptance": "SDR accuracy, supported description/intent negotiation, unsupported feature errors, HDR metadata and calibrated hardware output.",
+      "evidence": [
+        {
+          "path": ".wiki/evidence/wayland/WL-50.txt",
+          "level": "PASS: meson test -C build wayland_color-management; automated headless behavior only, see remaining acceptance"
+        }
+      ],
+      "acceptance": "Wire test verifies advertised SDR capabilities, creates a ready parametric descriptor, commits it, resets it and destroys objects. Remaining: output/preferred feedback lifecycle, screenshot color comparison and explicit renderer work before enabling ICC/HDR/wide gamut. This is SDR protocol support, not HDR capability.",
       "original_audit": "HDR / wide gamut. The SceneFX renderer has no color transform support yet.",
       "specifications": [
         "subprojects/wayland-protocols/staging/color-management/color-management-v1.xml \u2014 https://gitlab.freedesktop.org/wayland/wayland-protocols/-/blob/main/staging/color-management/color-management-v1.xml"

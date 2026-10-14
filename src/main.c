@@ -32,6 +32,7 @@
 #include <wlr/types/wlr_screencopy_v1.h>
 #include <wlr/types/wlr_security_context_v1.h>
 #include <wlr/types/wlr_drm.h>
+#include <wlr/types/wlr_color_management_v1.h>
 #include <wlr/types/wlr_export_dmabuf_v1.h>
 #include <wlr/types/wlr_session_lock_v1.h>
 #include <scenefx/types/wlr_scene.h>
@@ -411,6 +412,31 @@ int main(int argc, char *argv[]) {
 		shale_log_error("failed to create SceneFX scene layers");
 		return 1;
 	}
+	/* SceneFX currently renders its default SDR gamma-2.2/sRGB-primary
+	 * space. Do not advertise HDR, ICC or transformations it cannot
+	 * perform. */
+	const enum wp_color_manager_v1_render_intent color_intents[] = {
+	    WP_COLOR_MANAGER_V1_RENDER_INTENT_PERCEPTUAL};
+	const enum wp_color_manager_v1_transfer_function color_tfs[] = {
+	    WP_COLOR_MANAGER_V1_TRANSFER_FUNCTION_GAMMA22};
+	const enum wp_color_manager_v1_primaries color_primaries[] = {
+	    WP_COLOR_MANAGER_V1_PRIMARIES_SRGB};
+	struct wlr_color_manager_v1_options color_options = {
+	    .features.parametric = true,
+	    .render_intents = color_intents,
+	    .render_intents_len = 1,
+	    .transfer_functions = color_tfs,
+	    .transfer_functions_len = 1,
+	    .primaries = color_primaries,
+	    .primaries_len = 1};
+	struct wlr_color_manager_v1 *color_manager =
+	    wlr_color_manager_v1_create(server.wl_display, 1, &color_options);
+	if (!color_manager) {
+		shale_log_error("failed to initialize SDR color management");
+		return 1;
+	}
+	wlr_scene_set_color_manager_v1(server.scene, color_manager);
+
 	if (server.linux_dmabuf != NULL) {
 		wlr_scene_set_linux_dmabuf_v1(server.scene,
 					      server.linux_dmabuf);
@@ -509,6 +535,12 @@ int main(int argc, char *argv[]) {
 	shale_input_finish(&server);
 	shale_output_finish(&server);
 	wlr_backend_destroy(server.backend);
+	/* Pinned SceneFX omits this listener from its scene destructor. Detach
+	 * before freeing the scene so display teardown cannot call freed memory. */
+	if (server.scene->color_manager_v1) {
+		wl_list_remove(&server.scene->WLR_PRIVATE.color_manager_v1_destroy.link);
+		server.scene->color_manager_v1 = NULL;
+	}
 	wlr_scene_node_destroy(&server.scene->tree.node);
 	wlr_xcursor_manager_destroy(server.cursor_mgr);
 	shale_seat_finish(&server);
