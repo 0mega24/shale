@@ -46,7 +46,9 @@ static bool surface_visible(struct shale_server *server,
 		    toplevel->scene_tree == NULL || !surface->mapped)
 			continue;
 		struct shale_desktop *desktop =
-		    toplevel->node
+		    toplevel->floating_entry != NULL
+			? toplevel->floating_entry->desktop
+		    : toplevel->node
 			? shale_node_owning_desktop(server, toplevel->node)
 			: NULL;
 		if (desktop != NULL &&

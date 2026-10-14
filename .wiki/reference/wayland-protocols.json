@@ -1064,7 +1064,7 @@
       "name": "idle-inhibit-v1",
       "area": "Input",
       "baseline": "missing",
-      "implementation_state": "implemented; visibility and inhibitor lifetime tested",
+      "implementation_state": "implemented; fullscreen workspace visibility and inhibitor lifetime tested",
       "what": "Idle inhibition",
       "why": "Visible video or a presentation should prevent automatic idle actions.",
       "implementation": "Track inhibitor destruction and logical surface/workspace visibility; update notifier and built-in idle timers together. Explicit lock overrides inhibition.",

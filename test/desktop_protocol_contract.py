@@ -99,6 +99,7 @@ with tempfile.TemporaryDirectory(prefix='shale-desktop-protocols-') as runtime:
             command('on')
             assert json.loads(ipc('query', '-M', '--json')) == monitors_before
         if case in ('all', 'idle'):
+            command('fullscreen')
             command('inhibit')
             command('watchidle')
             time.sleep(.5)
