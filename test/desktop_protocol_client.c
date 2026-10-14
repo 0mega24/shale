@@ -21,6 +21,7 @@
 #include "xdg-system-bell-v1-client-protocol.h"
 #include "ext-idle-notify-v1-client-protocol.h"
 #include "content-type-v1-client-protocol.h"
+#include "xdg-dialog-v1-client-protocol.h"
 #include "keyboard-shortcuts-inhibit-unstable-v1-client-protocol.h"
 #include "virtual-keyboard-unstable-v1-client-protocol.h"
 #include "wlr-virtual-pointer-unstable-v1-client-protocol.h"
@@ -44,6 +45,8 @@ static struct zxdg_importer_v2 *importer;
 static struct xdg_system_bell_v1 *bell;
 static int dmabuf_count;
 static int relative_count;
+static struct xdg_wm_dialog_v1 *dialog_manager;
+static struct xdg_dialog_v1 *test_dialog;
 static struct zwp_virtual_keyboard_manager_v1 *virtual_keyboard_manager;
 static unsigned keyboard_keys, keyboard_maps;
 static struct zwp_keyboard_shortcuts_inhibit_manager_v1 *shortcuts_manager;
@@ -435,6 +438,7 @@ static void registry_global(void *data, struct wl_registry *registry,
 	}
 	BIND(ext_idle_notifier_v1, idle_notifier, 1)
 	BIND(wp_content_type_manager_v1, content_manager, 1)
+	BIND(xdg_wm_dialog_v1, dialog_manager, 1)
 	BIND(zwp_keyboard_shortcuts_inhibit_manager_v1, shortcuts_manager, 1)
 	BIND(zwp_virtual_keyboard_manager_v1, virtual_keyboard_manager, 1)
 	BIND(zwlr_virtual_pointer_manager_v1, virtual_pointer_manager, 2)
@@ -886,15 +890,16 @@ int main(void) {
 		} else if (!strcmp(command, "virtual-keyboard\n") ||
 			   !strcmp(command, "shortcuts\n")) {
 			REQUIRE(virtual_keyboard_manager);
-			struct zwp_keyboard_shortcuts_inhibitor_v1 *shortcut_inhibitor =
-			    NULL;
+			struct zwp_keyboard_shortcuts_inhibitor_v1
+			    *shortcut_inhibitor = NULL;
 			if (!strcmp(command, "shortcuts\n")) {
 				REQUIRE(shortcuts_manager);
 				shortcut_inhibitor =
 				    zwp_keyboard_shortcuts_inhibit_manager_v1_inhibit_shortcuts(
 					shortcuts_manager, surface, seat);
 				zwp_keyboard_shortcuts_inhibitor_v1_add_listener(
-				    shortcut_inhibitor, &shortcuts_listener, NULL);
+				    shortcut_inhibitor, &shortcuts_listener,
+				    NULL);
 				REQUIRE(wl_display_roundtrip(display) >= 0 &&
 					shortcuts_active);
 			}
@@ -960,6 +965,16 @@ int main(void) {
 				    shortcut_inhibitor);
 			}
 			zwp_virtual_keyboard_v1_destroy(virtual);
+		} else if (!strcmp(command, "dialog\n")) {
+			REQUIRE(dialog_manager && test_dialog == NULL);
+			test_dialog = xdg_wm_dialog_v1_get_xdg_dialog(
+			    dialog_manager, toplevel);
+			xdg_dialog_v1_set_modal(test_dialog);
+		} else if (!strcmp(command, "undialog\n")) {
+			REQUIRE(test_dialog);
+			xdg_dialog_v1_unset_modal(test_dialog);
+			xdg_dialog_v1_destroy(test_dialog);
+			test_dialog = NULL;
 		} else if (!strcmp(command, "registry\n")) {
 			REQUIRE(relative_count == 1);
 		} else if (!strcmp(command, "output-scale\n")) {

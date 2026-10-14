@@ -18,6 +18,7 @@
 #include <wlr/types/wlr_xdg_activation_v1.h>
 #include <wlr/types/wlr_xdg_shell.h>
 
+#include <wlr/types/wlr_xdg_dialog_v1.h>
 #include "shale.h"
 
 struct opacity_ctx {
@@ -1747,6 +1748,10 @@ static struct shale_desktop *rule_desktop(struct shale_server *server,
 }
 
 static bool toplevel_is_transient(struct shale_toplevel *toplevel) {
+	if (toplevel->xdg_toplevel != NULL &&
+	    wlr_xdg_dialog_v1_try_from_wlr_xdg_toplevel(
+		toplevel->xdg_toplevel) != NULL)
+		return true;
 	if (toplevel->xdg_toplevel != NULL) {
 		return toplevel->xdg_toplevel->parent != NULL;
 	}

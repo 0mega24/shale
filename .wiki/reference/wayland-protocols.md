@@ -19,7 +19,7 @@ Structured source: vault-owned wayland-protocols.json, mirrored here for standal
 
 ## Implementation progress
 
-17 entries have new implementation/fix evidence in this batch. 16 entries remain unimplemented. This is not a count of fully conformant protocols.
+18 entries have new implementation/fix evidence in this batch. 15 entries remain unimplemented. This is not a count of fully conformant protocols.
 
 Per-protocol logs live in .wiki/evidence/wayland/. Each implementation slice has its own Conventional Commit. The shared lifecycle and client harness have separate infrastructure commits. No production session was replaced or restarted.
 
@@ -48,7 +48,7 @@ Per-protocol logs live in .wiki/evidence/wayland/. Each implementation slice has
 | WL-19 | wlr-layer-shell v5 | Shell | source-audited |
 | WL-20 | Xwayland | Shell | partial; plain X11 startup tested, menu and scaling acceptance open |
 | WL-21 | ext-session-lock-v1 | Shell | source-audited |
-| WL-22 | xdg-dialog-v1 | Shell | missing |
+| WL-22 | xdg-dialog-v1 | Shell | implemented; modal hint, floating policy and teardown wire-tested |
 | WL-23 | xdg-foreign-v2 | Shell | implemented; export/import revocation tested, parenting acceptance open |
 | WL-24 | xdg-toplevel-icon-v1 | Shell | missing |
 | WL-25 | xdg-system-bell-v1 | Shell | implemented; unfocused bell sets urgency in wire contract |
@@ -567,8 +567,8 @@ Per-protocol logs live in .wiki/evidence/wayland/. Each implementation slice has
 - [src/surface.c](../../src/surface.c) — planned modal dialog ownership
 - [src/protocols.c](../../src/protocols.c) — planned dialog manager
 
-**Evidence:** missing.
-- No dedicated execution evidence recorded.
+**Evidence:** implemented; modal hint, floating policy and teardown wire-tested.
+- .wiki/evidence/wayland/WL-22.txt: PASS: meson test -C build wayland_dialog; automated headless behavior only, see remaining acceptance
 
 **Remaining acceptance:** Set/unset modal before/after map, parent focus blocking, destruction and lock transitions.
 

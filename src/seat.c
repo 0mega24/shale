@@ -11,6 +11,7 @@
 #include <wlr/types/wlr_seat.h>
 #include <wlr/types/wlr_xcursor_manager.h>
 
+#include <wlr/types/wlr_xdg_dialog_v1.h>
 #include "shale.h"
 
 static void emit_pointer_action(struct shale_server *server,
@@ -368,6 +369,31 @@ void shale_focus_toplevel(struct shale_toplevel *toplevel,
 	struct shale_server *server = toplevel->server;
 	if (server->session_locked) {
 		return;
+	}
+	/* A modal xdg child receives attempts to focus its parent. Nesting is
+	 * bounded even though wlroots rejects parent cycles. */
+	for (unsigned depth = 0; depth < 64 && toplevel->xdg_toplevel != NULL;
+	     depth++) {
+		struct shale_toplevel *child, *modal = NULL;
+		wl_list_for_each(child, &server->capture_toplevels,
+				 capture_link) {
+			if (child->xdg_toplevel == NULL ||
+			    child->xdg_toplevel->parent !=
+				toplevel->xdg_toplevel ||
+			    !shale_toplevel_surface(child)->mapped)
+				continue;
+			struct wlr_xdg_dialog_v1 *dialog =
+			    wlr_xdg_dialog_v1_try_from_wlr_xdg_toplevel(
+				child->xdg_toplevel);
+			if (dialog != NULL && dialog->modal) {
+				modal = child;
+				break;
+			}
+		}
+		if (modal == NULL)
+			break;
+		toplevel = modal;
+		surface = shale_toplevel_surface(modal);
 	}
 	struct wlr_seat *seat = server->seat;
 	struct wlr_surface *prev_surface = seat->keyboard_state.focused_surface;

@@ -15,6 +15,7 @@
 #include <wlr/types/wlr_virtual_pointer_v1.h>
 #include <wlr/types/wlr_virtual_keyboard_v1.h>
 #include <wlr/types/wlr_keyboard_shortcuts_inhibit_v1.h>
+#include <wlr/types/wlr_xdg_dialog_v1.h>
 #include "shale.h"
 
 struct idle_inhibitor {
@@ -36,6 +37,8 @@ struct shale_protocols {
 	bool idle_inhibited;
 	struct wl_listener new_inhibitor;
 	struct wl_listener primary_selection;
+	struct wlr_xdg_wm_dialog_v1 *dialog_manager;
+	struct wl_listener new_dialog;
 	struct wlr_virtual_pointer_manager_v1 *virtual_pointer_manager;
 	struct wl_listener new_virtual_pointer;
 	struct wlr_virtual_keyboard_manager_v1 *virtual_keyboard_manager;
@@ -261,6 +264,48 @@ static void keyboard_focus_changed(struct wl_listener *listener, void *data) {
 	shale_protocols_shortcuts_inhibited(p->server);
 }
 
+struct dialog_policy {
+	struct shale_server *server;
+	struct wlr_xdg_dialog_v1 *dialog;
+	struct wl_listener modal, destroy;
+};
+
+static void dialog_modal(struct wl_listener *listener, void *data) {
+	(void)data;
+	struct dialog_policy *policy = wl_container_of(listener, policy, modal);
+	struct wlr_scene_tree *tree = policy->dialog->xdg_toplevel->base->data;
+	struct shale_toplevel *toplevel = tree ? tree->node.data : NULL;
+	if (toplevel == NULL || toplevel->node == NULL)
+		return;
+	if (toplevel->node->state == NODE_TILED)
+		shale_tree_float_toplevel(policy->server, toplevel);
+	if (policy->dialog->modal &&
+	    toplevel->xdg_toplevel->base->surface->mapped)
+		shale_focus_toplevel(toplevel,
+				     shale_toplevel_surface(toplevel));
+}
+
+static void dialog_destroy(struct wl_listener *listener, void *data) {
+	(void)data;
+	struct dialog_policy *policy =
+	    wl_container_of(listener, policy, destroy);
+	wl_list_remove(&policy->modal.link);
+	wl_list_remove(&policy->destroy.link);
+	free(policy);
+}
+
+static void new_dialog(struct wl_listener *listener, void *data) {
+	struct shale_protocols *p = wl_container_of(listener, p, new_dialog);
+	struct dialog_policy *policy = shale_xcalloc(1, sizeof(*policy));
+	policy->server = p->server;
+	policy->dialog = data;
+	policy->modal.notify = dialog_modal;
+	policy->destroy.notify = dialog_destroy;
+	wl_signal_add(&policy->dialog->events.set_modal, &policy->modal);
+	wl_signal_add(&policy->dialog->events.destroy, &policy->destroy);
+	dialog_modal(&policy->modal, NULL);
+}
+
 static void new_virtual_keyboard(struct wl_listener *listener, void *data) {
 	struct shale_protocols *p =
 	    wl_container_of(listener, p, new_virtual_keyboard);
@@ -272,6 +317,8 @@ static void new_virtual_keyboard(struct wl_listener *listener, void *data) {
 bool shale_protocols_init(struct shale_server *server) {
 	server->protocols = shale_xcalloc(1, sizeof(*server->protocols));
 	server->protocols->server = server;
+	server->protocols->dialog_manager =
+	    wlr_xdg_wm_dialog_v1_create(server->wl_display, 1);
 	server->protocols->shortcuts_manager =
 	    wlr_keyboard_shortcuts_inhibit_v1_create(server->wl_display);
 	server->protocols->virtual_keyboard_manager =
@@ -290,7 +337,8 @@ bool shale_protocols_init(struct shale_server *server) {
 	server->protocols->idle_manager =
 	    wlr_idle_inhibit_v1_create(server->wl_display);
 	/* Advisory metadata only: accepting hints does not promise VRR/HDR. */
-	if (server->protocols->shortcuts_manager == NULL ||
+	if (server->protocols->dialog_manager == NULL ||
+	    server->protocols->shortcuts_manager == NULL ||
 	    server->protocols->virtual_keyboard_manager == NULL ||
 	    server->protocols->virtual_pointer_manager == NULL ||
 	    wlr_content_type_manager_v1_create(server->wl_display, 1) == NULL ||
@@ -307,6 +355,9 @@ bool shale_protocols_init(struct shale_server *server) {
 		server->protocols = NULL;
 		return false;
 	}
+	server->protocols->new_dialog.notify = new_dialog;
+	wl_signal_add(&server->protocols->dialog_manager->events.new_dialog,
+		      &server->protocols->new_dialog);
 	server->protocols->new_shortcuts_inhibitor.notify = shortcuts_changed;
 	wl_signal_add(
 	    &server->protocols->shortcuts_manager->events.new_inhibitor,
@@ -346,6 +397,7 @@ void shale_protocols_finish(struct shale_server *server) {
 			wl_list_remove(&entry->link);
 			free(entry);
 		}
+		wl_list_remove(&server->protocols->new_dialog.link);
 		wl_list_remove(&server->protocols->keyboard_focus.link);
 		wl_list_remove(
 		    &server->protocols->new_shortcuts_inhibitor.link);

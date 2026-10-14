@@ -620,7 +620,7 @@
       "name": "xdg-dialog-v1",
       "area": "Shell",
       "baseline": "missing",
-      "implementation_state": "missing",
+      "implementation_state": "implemented; modal hint, floating policy and teardown wire-tested",
       "what": "Modal dialog hints",
       "why": "Toolkits identify dialogs that should block interaction with their parent.",
       "implementation": "Not implemented; add manager and per-dialog set_modal/destroy tracking integrated with transient placement/focus.",
@@ -634,7 +634,12 @@
           "symbol": "planned dialog manager"
         }
       ],
-      "evidence": [],
+      "evidence": [
+        {
+          "path": ".wiki/evidence/wayland/WL-22.txt",
+          "level": "PASS: meson test -C build wayland_dialog; automated headless behavior only, see remaining acceptance"
+        }
+      ],
       "acceptance": "Set/unset modal before/after map, parent focus blocking, destruction and lock transitions.",
       "original_audit": "Modal-dialog hints. Dialogs are currently detected by parent or fixed size at map.",
       "specifications": [
