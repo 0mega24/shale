@@ -415,6 +415,8 @@ int main(int argc, char **argv) {
 	ext_image_copy_capture_session_v1_destroy(session);
 	ext_image_capture_source_v1_destroy(source);
 	wl_display_disconnect(display);
-	return capture_output ? (width > 100 && height > 100 ? 0 : 3)
-			      : (width == 100 && height == 100 ? 0 : 3);
+	return (argc > 2 && !strcmp(argv[2], "--any-size"))
+		   ? (width && height ? 0 : 3)
+	       : capture_output ? (width > 100 && height > 100 ? 0 : 3)
+				: (width == 100 && height == 100 ? 0 : 3);
 }

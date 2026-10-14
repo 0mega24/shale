@@ -2322,8 +2322,14 @@ static bool toplevel_capture_create(struct shale_toplevel *toplevel) {
 	if (toplevel->image_capture_scene == NULL) {
 		return false;
 	}
-	toplevel->image_capture_tree = wlr_scene_xdg_surface_create(
-	    &toplevel->image_capture_scene->tree, toplevel->xdg_toplevel->base);
+	if (toplevel->xdg_toplevel)
+		toplevel->image_capture_tree = wlr_scene_xdg_surface_create(
+		    &toplevel->image_capture_scene->tree,
+		    toplevel->xdg_toplevel->base);
+	else
+		toplevel->image_capture_tree = wlr_scene_subsurface_tree_create(
+		    &toplevel->image_capture_scene->tree,
+		    shale_toplevel_surface(toplevel));
 	if (toplevel->image_capture_tree == NULL) {
 		wlr_scene_node_destroy(
 		    &toplevel->image_capture_scene->tree.node);

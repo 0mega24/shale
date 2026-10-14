@@ -74,6 +74,14 @@ case "$out" in
 	   cat "$SHALE_LOG" >&2 ;;
 esac
 
+out=$(WAYLAND_DISPLAY=wayland-0 timeout 20 "$EXT_IMAGE_COPY_CLIENT_BIN" XProbe --any-size 2>&1)
+status=$?
+[ "$status" -eq 0 ] || fail "X11 isolated image capture failed $status: $out"
+case "$out" in
+ *"captured-window "*) ;;
+ *) fail "X11 capture did not produce a window frame: $out" ;;
+esac
+
 "$SHALEC_BIN" rule -a XProbe state=floating || fail "rule -a XProbe state=floating failed"
 "$SHALEC_BIN" node -k || fail "node -k on Xwayland client failed"
 

@@ -610,7 +610,7 @@ Per-protocol logs live in .wiki/evidence/wayland/. Each implementation slice has
 
 **Why:** Steam, Wine and older apps still use X11 rather than native Wayland.
 
-**Implementation and policy:** Start the lazy Xwayland server independently of startup commands and publish DISPLAY. Managed X11 windows use shared maximize/minimize/fullscreen and visible-desktop activation. Floating configure requests respect requested fields and min/max size hints; fixed-size and transient windows float. Pointer-held move/resize requests use the focused-surface interactive path. Override-redirect surfaces remain outside the tiling tree, use an upper scene layer, follow X geometry, and restore parent focus on unmap. wlroots owns XWM, ICCCM/EWMH transport and X11 surface association. Logical coordinates follow the compositor layout; scaled X11 sharpness is a hardware/application acceptance item.
+**Implementation and policy:** Start the lazy Xwayland server independently of startup commands and publish DISPLAY. Managed X11 windows use shared maximize/minimize/fullscreen and visible-desktop activation. Floating configure requests respect requested fields and min/max size hints; fixed-size and transient windows float. Pointer-held move/resize requests use the focused-surface interactive path. Override-redirect surfaces remain outside the tiling tree, use an upper scene layer, follow X geometry, and restore parent focus on unmap. wlroots owns XWM, ICCCM/EWMH transport and X11 surface association. Logical coordinates follow the compositor layout; scaled X11 sharpness is a hardware/application acceptance item. X11 surfaces also participate in shared seat/window-state updates and isolated capture lifecycle, including lock revocation and recreation.
 
 **Code surface:**
 
@@ -621,9 +621,9 @@ Per-protocol logs live in .wiki/evidence/wayland/. Each implementation slice has
 **Evidence:** implemented; plain startup, X11 window states, interactive requests and override-redirect geometry.
 - test/contract_xwayland.sh: test source; execution evidence, when available, is recorded separately
 - .wiki/evidence/wayland/WL-20-startup.txt: PASS: rebuilt security_context_smoke and contract_xwayland_startup; complements the plain-start X11 contract
-- .wiki/evidence/wayland/WL-20.txt: PASS: meson test -C build contract_xwayland; automated headless behavior only, see remaining acceptance
+- .wiki/evidence/wayland/WL-20.txt: PASS: contract_xwayland, contract_xwayland_startup, session_lock, session_lock_contract and ext_image_copy_smoke (5/5); X11 window capture and shared lifecycle regression
 
-**Remaining acceptance:** Both plain and startup-command launch contracts pass; the XCB client verifies maximize/fullscreen EWMH round trips and exercises override-redirect map/move/destroy. Remaining: actual X11 menus/dialogs, mouse move/resize, ICCCM hint combinations, urgency, scaled-output quality and mixed-DPI applications.
+**Remaining acceptance:** Both plain and startup-command launch contracts pass; the XCB client verifies maximize/fullscreen EWMH round trips and exercises override-redirect map/move/destroy. Remaining: actual X11 menus/dialogs, mouse move/resize, ICCCM hint combinations, urgency, scaled-output quality and mixed-DPI applications. The expanded X11 contracts additionally copy an actual isolated X11 window frame; five X11/capture/lock regression cases pass.
 
 **Original audit observation:** Starts only with -s. Override-redirect menus are placed in the tiled layer and can open behind their window. No set_geometry, X restacking, urgency or X cursor. POPUP_MENU and TOOLTIP windows get tiled. Blurry on scaled outputs.
 

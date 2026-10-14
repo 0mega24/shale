@@ -153,10 +153,17 @@ static void xwayland_surface_associate(struct wl_listener *listener,
 		toplevel->blur = NULL;
 		return;
 	}
-	toplevel->image_capture_tree = wlr_scene_subsurface_tree_create(
-	    &toplevel->image_capture_scene->tree,
-	    toplevel->xwayland_surface->surface);
-	if (toplevel->image_capture_tree == NULL) {
+	if (!toplevel->server->session_locked) {
+		if (!toplevel->image_capture_scene)
+			toplevel->image_capture_scene = wlr_scene_create();
+		if (toplevel->image_capture_scene)
+			toplevel->image_capture_tree =
+			    wlr_scene_subsurface_tree_create(
+				&toplevel->image_capture_scene->tree,
+				toplevel->xwayland_surface->surface);
+	}
+	if (!toplevel->server->session_locked &&
+	    toplevel->image_capture_tree == NULL) {
 		wl_list_remove(&toplevel->unmap.link);
 		wlr_scene_node_destroy(&toplevel->scene_tree->node);
 		toplevel->scene_tree = NULL;
@@ -291,6 +298,7 @@ static void xwayland_surface_destroy(struct wl_listener *listener, void *data) {
 		toplevel->image_capture_tree = NULL;
 		toplevel->image_capture_source = NULL;
 	}
+	wl_list_remove(&toplevel->capture_link);
 	wl_list_remove(&toplevel->destroy.link);
 	wl_list_remove(&toplevel->associate.link);
 	wl_list_remove(&toplevel->dissociate.link);
@@ -366,6 +374,7 @@ static void new_xwayland_surface(struct wl_listener *listener, void *data) {
 		free(toplevel);
 		return;
 	}
+	wl_list_insert(&server->capture_toplevels, &toplevel->capture_link);
 	wl_list_init(&toplevel->corner_masks);
 	toplevel->corner_masks_initialized = true;
 	surface->data = toplevel;

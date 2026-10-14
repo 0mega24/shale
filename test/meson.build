@@ -460,11 +460,12 @@ if xcb.found()
   test(
     'contract_xwayland_startup',
     contract_xwayland_test,
-    depends: [shale_exe, shalec_exe, x11_client_exe],
+    depends: [shale_exe, shalec_exe, x11_client_exe, ext_image_copy_client_exe],
     env: {
       'SHALE_BIN': shale_exe.full_path(),
       'SHALEC_BIN': shalec_exe.full_path(),
       'X11_CLIENT_BIN': x11_client_exe.full_path(),
+      'EXT_IMAGE_COPY_CLIENT_BIN': ext_image_copy_client_exe.full_path(),
       'SHALE_XWAYLAND_USE_STARTUP': '1',
     },
     timeout: 60, suite: 'contract',
@@ -472,11 +473,12 @@ if xcb.found()
   test(
     'contract_xwayland',
     contract_xwayland_test,
-    depends: [shale_exe, shalec_exe, x11_client_exe],
+    depends: [shale_exe, shalec_exe, x11_client_exe, ext_image_copy_client_exe],
     env: {
       'SHALE_BIN': shale_exe.full_path(),
       'SHALEC_BIN': shalec_exe.full_path(),
       'X11_CLIENT_BIN': x11_client_exe.full_path(),
+      'EXT_IMAGE_COPY_CLIENT_BIN': ext_image_copy_client_exe.full_path(),
     },
     timeout: 60,
     suite: 'contract',
