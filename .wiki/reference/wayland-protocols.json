@@ -886,7 +886,7 @@
       "name": "tablet-v2",
       "area": "Input",
       "baseline": "partial",
-      "implementation_state": "source-audited",
+      "implementation_state": "implemented; pen axes, cursor/focus, pointer fallback and tablet pad routing; synthetic backend tests passed",
       "what": "Tablet tool and pad input",
       "why": "Drawing apps need pressure, tilt, proximity and tablet buttons.",
       "implementation": "Pen tool forwarding exists; cursor movement/fallback, tip focus, pads and output mapping require completion.",
@@ -896,7 +896,12 @@
           "symbol": "shale_tablet_new_input"
         }
       ],
-      "evidence": [],
+      "evidence": [
+        {
+          "path": ".wiki/evidence/wayland/WL-28.txt",
+          "level": "PASS: meson test -C build tablet; automated headless behavior only, see remaining acceptance"
+        }
+      ],
       "acceptance": "Physical tool proximity/axes/tip/buttons, pointer fallback, pad ring/strip/buttons and output mapping/hotplug.",
       "original_audit": "Pen axes, tip and buttons forwarded. The pen doesn't move the cursor, has no pointer fallback and no focus on tip. No pad support or output mapping.",
       "specifications": [

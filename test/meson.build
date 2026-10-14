@@ -1,3 +1,6 @@
+tablet_unit = executable('test_tablet', files('test_tablet.c') + [xdg_shell_protocol_h], dependencies: shale_lib_dep)
+test('tablet', tablet_unit, suite: 'unit')
+
 input_unit = executable('test_input_config', files('test_input_config.c') + [xdg_shell_protocol_h], dependencies: shale_lib_dep)
 test('input_config', input_unit, suite: 'unit')
 

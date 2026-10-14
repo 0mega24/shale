@@ -429,6 +429,9 @@ void shale_input_add_device(struct shale_server *server,
 	case WLR_INPUT_DEVICE_TOUCH:
 		shale_touch_new_input(server, device);
 		break;
+	case WLR_INPUT_DEVICE_TABLET_PAD:
+		shale_tablet_pad_new_input(server, device);
+		break;
 	case WLR_INPUT_DEVICE_TABLET:
 		shale_tablet_new_input(server, device);
 		break;

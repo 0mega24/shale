@@ -706,6 +706,7 @@ struct shale_server {
 	struct wl_listener cursor_tablet_tool_button;
 	struct wl_list tablets;
 	struct wl_list tablet_tools;
+	struct wl_list tablet_pads;
 
 	enum shale_cursor_mode cursor_mode;
 	xkb_keysym_t suppress_grab_release;
@@ -957,6 +958,11 @@ struct shale_tablet {
 
 /* Lazily-created tablet tool, cached in wlr_tablet_tool->data. */
 struct shale_tablet_tool {
+	struct shale_server *server;
+	struct shale_tablet *tablet;
+	bool fallback, fallback_down;
+	uint32_t fallback_buttons;
+	struct wl_listener set_cursor;
 	struct wl_list link; /* server->tablet_tools */
 	struct wlr_tablet_tool *wlr_tool;
 	struct wlr_tablet_v2_tablet_tool *tool_v2;
@@ -1309,6 +1315,8 @@ void shale_seat_init(struct shale_server *server);
 void shale_seat_finish(struct shale_server *server);
 void shale_touch_init(struct shale_server *server);
 void shale_touch_finish(struct shale_server *server);
+void shale_tablet_pad_new_input(struct shale_server *server,
+				struct wlr_input_device *device);
 void shale_tablet_init(struct shale_server *server);
 void shale_tablet_finish(struct shale_server *server);
 void shale_focus_toplevel(struct shale_toplevel *toplevel,

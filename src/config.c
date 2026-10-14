@@ -18,6 +18,7 @@ static const struct default_kv defaults[] = {
     {"keyboard.options", ""},
     {"keyboard.repeat_rate", "25"},
     {"keyboard.repeat_delay_ms", "600"},
+    {"input.tablet_output", ""},
     {"input.tap_to_click", "true"},
     {"input.natural_scroll", "false"},
     {"input.left_handed", "false"},
