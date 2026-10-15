@@ -968,6 +968,14 @@ void shale_effects_apply_toplevel(struct shale_toplevel *toplevel) {
 	if (toplevel == NULL || toplevel->scene_tree == NULL) {
 		return;
 	}
+	/* Override-redirect surfaces (menus and capture overlays) have no
+	 * managed node or scratchpad geometry. Applying managed effects on
+	 * focus would resize their root buffer to the empty fallback box,
+	 * collapsing it to 1x1. Leave their client-owned content untouched. */
+	if (toplevel->xwayland_surface != NULL &&
+	    toplevel->xwayland_surface->override_redirect) {
+		return;
+	}
 	struct shale_node *n = toplevel->node;
 	double opacity = shale_toplevel_effective_opacity(toplevel);
 	int corner_radius = shale_toplevel_effective_corner_radius(toplevel);

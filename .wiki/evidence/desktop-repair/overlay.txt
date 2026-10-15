@@ -1,0 +1,23 @@
+Log of Meson test suite run on 2026-10-15T10:10:43.748586
+
+
+==================================== 1/1 =====================================
+test:         contract - shale:x11_overlay_input_render
+start time:   14:10:43
+duration:     2.61s
+result:       exit status 0
+command:      SHALE_BIN=/home/slidy/rand/shale-research/shale/build/src/shale MSAN_OPTIONS=halt_on_error=1:abort_on_error=1:print_summary=1:print_stacktrace=1 OVERLAY_CLIENT_BIN=/home/slidy/rand/shale-research/shale/build/test/x11_overlay_client MESON_TEST_ITERATION=1 LD_LIBRARY_PATH=/home/slidy/rand/shale-research/shale/build/subprojects/seatd:/home/slidy/rand/shale-research/shale/build/subprojects/wlroots:/home/slidy/rand/shale-research/shale/build/subprojects/scenefx:/home/slidy/rand/shale-research/shale/build/subprojects/libliftoff:/home/slidy/rand/shale-research/shale/build/subprojects/libdisplay-info:/home/slidy/rand/shale-research/shale/build/subprojects/wayland/src ASAN_OPTIONS=halt_on_error=1:abort_on_error=1:print_summary=1 UBSAN_OPTIONS=halt_on_error=1:abort_on_error=1:print_summary=1:print_stacktrace=1 SHALEC_BIN=/home/slidy/rand/shale-research/shale/build/shalec/shalec INPUT_DRIVER_BIN=/home/slidy/rand/shale-research/shale/build/test/wayland_input_driver MALLOC_PERTURB_=125 /home/slidy/rand/shale-research/shale/test/x11_overlay_contract.py
+----------------------------------- stdout -----------------------------------
+PASS: 76800 exact green pixels before, during and after real pointer drag; client-local press/release and motion verified across an output boundary
+----------------------------------- stderr -----------------------------------
+/home/slidy/rand/shale-research/shale/test/x11_overlay_contract.py:50: DeprecationWarning: Image.Image.getdata is deprecated and will be removed in Pillow 14 (2027-10-15). Use get_flattened_data instead.
+  return sum(color == (0, 255, 0) for color in image.convert('RGB').getdata())
+/home/slidy/rand/shale-research/shale/test/x11_overlay_contract.py:50: DeprecationWarning: Image.Image.getdata is deprecated and will be removed in Pillow 14 (2027-10-15). Use get_flattened_data instead.
+  return sum(color == (0, 255, 0) for color in image.convert('RGB').getdata())
+/home/slidy/rand/shale-research/shale/test/x11_overlay_contract.py:50: DeprecationWarning: Image.Image.getdata is deprecated and will be removed in Pillow 14 (2027-10-15). Use get_flattened_data instead.
+  return sum(color == (0, 255, 0) for color in image.convert('RGB').getdata())
+==============================================================================
+
+
+Ok:                1
+Fail:              0
