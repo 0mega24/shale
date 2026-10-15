@@ -1,6 +1,6 @@
 > Repository snapshot of the authoritative Obsidian note `~/Vault/Projects/Shale research/Master record.md`. Edit the vault note, then run `python3 scripts/sync-wiki-master.py`; do not maintain a second plan here.
 
-<!-- vault-source-sha256: f328d005011f1df98f2bc87731d0547175304fc06e4780eccd0d9001f3c23e02 -->
+<!-- vault-source-sha256: 38174a0a5f79a6c42ab0f03dc8e67fb78bd2632433dc36d7f1ea7eaf9195381b -->
 
 # Shale master record
 
@@ -505,6 +505,7 @@ Existing scope decisions are preserved. The old release audit's recommendation t
 | F-12 | Daily-driver application rule catalogue                | Engine exists; collect real app IDs/classes/titles, especially Electron loading dialogs, launchers and file pickers; ship portable examples.                                                |
 | F-13 | Portal/OBS polish                                      | Protocols/config examples exist; basic real-client validation is mandatory release work. Rich troubleshooting/multi-GPU/fps UX follows measured evidence.                                   |
 | F-14 | Additional BSP overflow policies                       | Explicit decision: only `float` for now. A concrete case where float is wrong is the unlock condition; reject unsupported values.                                                           |
+| F-15 | Animated dimming transitions                           | Requested 2026-10-15. Idle screen dim (`src/idle.c`) creates/destroys its overlay instantly and inactive-window dim changes instantly on focus. Fade both by interpolating alpha between the old and new dim levels, as the Overview backdrop already does (`src/overview.c`). Retarget mid-fade from the current value rather than snapping; add configurable duration/curve via the animation profiles, with 0 meaning instant. Activity during the idle fade-in cancels it at once. Lock must never wait on a fade (TD-01). |
 
 **Excluded by existing scope:** compositor widgets/status bars, wlroots/SceneFX forks, custom Wayland protocols, Shale-owned custom shaders, third-party plugins/extension runtime. Built-in Lua config is admitted core and is not a reopened plugin decision. `shale-hkd`/sxhkdrc and `external_rules_command` were removed; keep legacy shell example clearly labeled.
 
@@ -552,3 +553,86 @@ For each fix: update its ID, state, date, responsibility and evidence; change re
 Edit this ledger in the Obsidian vault, then refresh the repository snapshot with `python3 scripts/sync-wiki-master.py`. Run its `--check` form to detect local divergence. The vault is authoritative; standalone clones carry a readable snapshot.
 
 Historical material stays under `.wiki/archive` with a supersession notice. Logs/screenshots from the outer research workspace live under `../research-artifacts/2026-09/`; its `.wiki` symlink points at this repository's wiki. Upstream research clones and generated Meson/subproject directories were inventoried as dependencies/artifacts, not edited or counted as Shale-owned debt.
+
+
+## Flameshot capture and disappearing overlay — 2026-10-15
+
+> [!success] Implemented and verified in isolation; physical acceptance pending
+> The final build preserves overlay rendering and input. Real Flameshot passes continuous drags across both output boundaries and across all three outputs, exact saved-pixel comparisons including native Wayland content, and Escape before the first click. The supported policy is app-specific Qt XCB plus grim capture. Native Qt multi-output fullscreen remains a client limitation.
+
+- Source: `src/surface.c` skips managed effects for override-redirect content. Durable `x11_overlay_input_render` checks 76,800 exact pixels before, during and after real input; the old binary produced one pixel after focus. The fixture also checks immediate keyboard delivery for an interactive X11 utility.
+- Keyboard: `focus=true` opts Flameshot into XWM keyboard focus while preserving unmanaged geometry/effects. Without it, a utility can draw and drag but miss Escape before its first click. Lock and exclusive layer checks remain in place.
+- Persistent personal launch: `~/.local/bin/flameshot` wraps `/usr/bin/flameshot` with XCB only in Shale; the personal `org.flameshot.Flameshot.desktop` entry points to it. `~/.config/flameshot/flameshot.ini` retains `useGrimAdapter=true`. No global Qt setting was changed. An existing native Flameshot daemon must be relaunched through the wrapper before it can adopt XCB; no working daemon was terminated here.
+- Native policy: one xdg-shell fullscreen surface belongs to one output. Shale does not stretch a desktop-wide screenshot into one monitor. Native multi-output support requires a suitable client overlay implementation.
+- Actual application check: installed Flameshot 13.3.0 saves exact 1300×200, 300×200 and 2700×200 regions across a 3840×720 isolated desktop. Its client-reported down/right selection starts one pixel inside the anchor; comparisons use that exact rectangle, with no resampling or tolerance.
+
+### Immediate region capture
+
+`~/.local/bin/shale-screenshot` uses slurp then grim and saves under `~/Pictures/Screenshots`. Super+Ctrl+S selects a region; Super+Shift+S captures the full desktop. The repository copy is `contrib/shale-screenshot`.
+
+- Preserve `rule("selection", {blur=false})` before the catch-all blur rule: matching is first-match per option. Slurp's namespace is `selection`.
+- The selection layer now has a zero-duration open/show/hide/close/geometry profile. Opening animation displaced real drag input; closing snapshots could leak into the immediate capture. Other layer animations are unchanged.
+- Actual slurp regression verifies sharp selected pixels under global blur, the exact saved 251×181 region (inclusive endpoints), and Escape without a PNG or hidden temporary file. The wrapper renames a hidden temporary capture only after grim succeeds.
+
+## Paint.NET tool windows and terminal urgency — 2026-10-15
+
+> [!success] Geometry, decoration, stacking and focus fixes built and tested
+> The four Paint.NET palettes are floating Xwayland transients. Orange Ghostty is still ordinary urgency (`NODE_FLAG_URGENT`, color `#E5533D`), not a tiling state. The original request that made it urgent remains unknown.
+
+| Area | Implementation and evidence | State |
+| --- | --- | --- |
+| Palette dimensions and placement | Apply min/max hints in client coordinates, add borders once, preserve partial ConfigureRequest fields and client offsets, and constrain initial/changed hints. The old observed 115×30 against 119×34 was a frame subtraction bug. In real Paint.NET the recovered Tools panel now advertises and renders 119×278 with its full icons. | Real copied-prefix app passes repeated requests; Tools input changes the main toolbar. |
+| Other palettes and stacking | History 188×207, Layers 188×207, Colors 215×242; all retain transient parent and geometry. Restacking keeps palettes above their parent after parent focus, while preserving explicit layers. | Actual app and pixel/input fixture pass. No reset of original Wine data/settings. |
+| Motif decorations | Respect no-border hints at map and after changes; explicit border rules override hints. Effective width also governs client offsets, clipping, input and `_NET_FRAME_EXTENTS`. Client decorations suppress default compositor corners/shadows. | Real palettes report 0/0/0/0; decorated fixture reports 2/2/2/2. Dynamic hints/rules and exact corner input pass. |
+| Urgency acknowledgement | Successful normal focus clears urgency for click, keyboard binding and user activation, including same-surface focus. Animation ticks retain the orange border until acknowledgement. | Real rendered border and input regressions pass. |
+| Activation requests | Check actual keyboard focus and visible desktop, rather than cached focus alone. Denied/background native or X11 requests demand attention without switching applications/desktops; requests within the already foreground Wine transient family remain usable. Already focused requests do not re-arm urgency. | Native and X11 contracts pass. Debug logs identify future attention reasons. |
+
+### Verification and built versus live state
+
+- Final unit/contract suite: **83/83**, including session lock, capture revocation and security context checks. Real Flameshot and real Paint.NET application scripts also pass in isolated three-output sessions.
+- Fresh inspection found GNOME running, not an active Shale session. No compositor or working application was restarted/closed. Application validation used private display sockets, private D-Bus and a copy of the existing Paint.NET data; historical process/window IDs were not reused.
+- Implementation commits: `1133f1c` (overlay regression) and `e65976e` (end-to-end desktop repair).
+- Final executable: `/home/slidy/rand/shale-research/shale/build/src/shale`. Start the next Shale session with this build; a config reload alone cannot load these source fixes. Personal launcher, desktop entry, selector profile and bindings are saved for that session.
+- **Physical validation remains pending**: the user's monitor arrangement, mixed scales and real session interaction have not been exercised. Native Flameshot multi-output fullscreen remains limited; the tested practical route is XCB + grim.
+- Reproduction/code/policy documentation: repository `.wiki/reference/desktop-repair.md`. Sanitized logs and actual captures: `.wiki/evidence/desktop-repair/`. Tests: `test/x11_overlay_contract.py`, `test/x11_tool_contract.py`, `test/screenshot_workflow.py`, `test/desktop_protocol_contract.py urgency`, optional `test/flameshot_workflow.py` and `test/paint_workflow.py`.
+- Visual evidence and check logs: [[Projects/Shale research/tv/desktop-repair/index.html|Desktop repair verification]] on the existing Shale research TV channel.
+
+The following copyable prompt is retained as the historical task specification; the implementation status above supersedes its original local-fix wording.
+
+## Copyable repair prompt — screenshots, Wine palettes and urgency
+
+Copy the following into a new coding-agent session:
+
+```text
+Fix Shale's screenshot, Xwayland tool-window, decoration and urgency issues end to end.
+
+Repository: /home/slidy/rand/shale-research/shale
+Project record: /home/slidy/Vault/Projects/Shale research/Master record.md
+Personal config: /home/slidy/.config/shale
+Paint.NET launch: nix run path:/home/slidy/rand/paint.nix
+
+Follow the project's AGENTS.md instructions. Use the existing Shale research vault folder and TV channel. Read the master record's October 15 screenshot and Paint.NET sections before changing anything. Inspect the worktree and running session afresh; process IDs, X11 window IDs and display sockets in previous observations are not stable. Preserve existing user changes.
+
+Existing uncommitted work to review and finish:
+- src/surface.c skips managed effects on override-redirect Xwayland surfaces. Previously, clicking a correctly positioned Flameshot overlay reduced it to 1x1 because it had neither managed-node nor scratchpad geometry. An isolated pointer-click/capture probe showed 1 visible pixel before versus 76,800 after for a 320x240 overlay. Make this a durable automated regression.
+- src/tree.c and src/shale.h expose shale_toplevel_border_width(); src/xwayland.c converts X11 client geometry to Shale's outer box before/after size hints. test/x11_client.c adds repeated fixed-size transient requests. Old binary returned 196x116 against 200x120 hints; patched binary preserves 200x120. Review position conversion, partial configure masks, frame offsets and borderless behavior too; the current test only asserts dimensions.
+- Both Xwayland contracts and 17 unit tests passed. These are local fixes, not evidence that the running session or physical applications are fixed.
+
+Complete all of the following:
+
+1. Screenshot workflow. Make Flameshot capture the actual desktop and support click-drag selection without displacement, disappearing content, blur or lost input across the user's three monitors. Its native Qt Wayland overlay tried to span the desktop while Shale placed it fullscreen on one output. QT_QPA_PLATFORM=xcb aligned the overlay, exposing the separate 1x1 bug. Diagnose the native placement issue and implement the correct compositor/client policy; do not stretch an ordinary screenshot into one monitor or declare success from a static image. If an Xwayland launch is the supported practical solution, make it app-specific, persistent and verified, and clearly record any remaining native limitation. Do not globally change Qt's platform.
+
+2. Region selector. ~/.local/bin/shale-screenshot uses slurp then grim and saves to ~/Pictures/Screenshots. Slurp's layer-shell namespace is "selection". The personal catch-all blur rule blurred its transparent overlay. A selection blur=false exception now precedes the catch-all in ~/.config/shale/rules.lua. Rule matching is first-match per option. Preserve and verify sharp selection, correct saved pixels and cancellation without producing a bogus file.
+
+3. Paint.NET palettes. Fix repeated sizing/placement loss for Tools, Colors, History and Layers under Wine/Xwayland. They are floating transients of the main Paint.NET window. Tools was 115x30 content despite a 119x34 fixed-size hint. Honor client size hints in client coordinates, maintain stable geometry across repeated requests, and preserve palette interactivity and parent relationships. Verify the actual Tools panel can display its tools again; do not merely clamp it at its already-collapsed size. Do not reset the Wine prefix or app settings to conceal a compositor bug.
+
+4. Decorations. Wine draws the Windows title bars and the palettes request no compositor decorations via _MOTIF_WM_HINTS; Shale currently ignores that request and adds its own border/corner treatment. Implement consistent Xwayland decoration handling, including hint changes after map, explicit rule precedence, actual border extents, input geometry, clipping, shadows and corner policy. Avoid double decoration and clipped controls. Cover decorated and undecorated clients without breaking ordinary tiled windows.
+
+5. Urgency. An orange Ghostty border corresponds to NODE_FLAG_URGENT and urgent_border_color=#E5533D; it is unrelated to tiling state. shale_toplevel_activate_visible() clears urgency, but ordinary shale_focus_toplevel() does not. Make successful user focus acknowledge urgency consistently for click, keyboard and activation paths, while denied/background activation still requests attention without stealing focus. Check focused-window activation requests as well. Do not simply disable urgency or recolor it. The original request that made the observed terminal urgent was not traced.
+
+Add focused behavioral regressions, demonstrate failure against old behavior where practical, and run the relevant existing checks. Use isolated/headless sessions for automated testing; test rendering and input, not only IPC-reported rectangles. Keep existing lock/capture security intact.
+
+Build the final code and validate real Flameshot and Paint.NET when possible. Do not terminate/restart my active compositor or close my working applications without coordinating with me; prepare and test everything independently first, then explain exactly what restart remains necessary. Report physical validation as pending when it has not happened.
+
+Update the existing vault master record and hub notes, and keep the result available on the Shale research TV channel. Finish with a concise report of changes, tests, live-versus-built state and any remaining limitation. Continue through all five items rather than stopping after diagnosis or the first passing fix.
+```

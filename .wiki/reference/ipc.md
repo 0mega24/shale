@@ -274,6 +274,12 @@ effect extensions `opacity=<0.0-1.0>`, `corner=<0\|PX>`, `blur=<on\|off>`,
 Effect options apply at map time and live on rule add/remove for
 already-managed clients — see §10 and §12.
 
+2026-10-15 amendment: Xwayland border rules override the client Motif border
+preference; frame extents and floating content geometry update together.
+`focus=<on\|off>` additionally controls keyboard focus at map/grab time for
+override-redirect Xwayland utilities (for example Flameshot). It does not
+make them managed layout nodes. See [desktop repair policy](desktop-repair.md).
+
 ### `config` — runtime settings
 
 ```

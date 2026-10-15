@@ -1,0 +1,37 @@
+Tools WM_NORMAL_HINTS(WM_SIZE_HINTS):
+		program specified location: 1740, 442
+		program specified minimum size: 119 by 278
+		program specified maximum size: 119 by 278
+		window gravity: Static
+WM_TRANSIENT_FOR(WINDOW): window id # 0xe00010
+_MOTIF_WM_HINTS(_MOTIF_WM_HINTS) = 0x3, 0x24, 0x0, 0x0, 0x0
+_NET_FRAME_EXTENTS(CARDINAL) = 0, 0, 0, 0
+
+PASS: Tools 119x278, stable repeated geometry and parent, no server frame
+History WM_NORMAL_HINTS(WM_SIZE_HINTS):
+		program specified location: 1571, 513
+		window gravity: Static
+WM_TRANSIENT_FOR(WINDOW): window id # 0xe00010
+_MOTIF_WM_HINTS(_MOTIF_WM_HINTS) = 0x3, 0x26, 0x0, 0x0, 0x0
+_NET_FRAME_EXTENTS(CARDINAL) = 0, 0, 0, 0
+
+PASS: History 188x207, stable repeated geometry and parent, no server frame
+Layers WM_NORMAL_HINTS(WM_SIZE_HINTS):
+		program specified location: 1474, 491
+		window gravity: Static
+WM_TRANSIENT_FOR(WINDOW): window id # 0xe00010
+_MOTIF_WM_HINTS(_MOTIF_WM_HINTS) = 0x3, 0x26, 0x0, 0x0, 0x0
+_NET_FRAME_EXTENTS(CARDINAL) = 0, 0, 0, 0
+
+PASS: Layers 188x207, stable repeated geometry and parent, no server frame
+Colors WM_NORMAL_HINTS(WM_SIZE_HINTS):
+		program specified location: 2074, 478
+		program specified minimum size: 215 by 242
+		program specified maximum size: 215 by 242
+		window gravity: Static
+WM_TRANSIENT_FOR(WINDOW): window id # 0xe00010
+_MOTIF_WM_HINTS(_MOTIF_WM_HINTS) = 0x3, 0x24, 0x0, 0x0, 0x0
+_NET_FRAME_EXTENTS(CARDINAL) = 0, 0, 0, 0
+
+PASS: Colors 215x242, stable repeated geometry and parent, no server frame
+PASS: real Tools input changed main toolbar; all palettes remain above focused parent

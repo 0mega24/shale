@@ -1,0 +1,886 @@
+Log of Meson test suite run on 2026-10-15T10:53:51.079470
+
+
+==================================== 1/83 ====================================
+test:         unit - shale:tablet
+start time:   14:53:51
+duration:     0.01s
+result:       exit status 0
+command:      MESON_TEST_ITERATION=1 ASAN_OPTIONS=halt_on_error=1:abort_on_error=1:print_summary=1 UBSAN_OPTIONS=halt_on_error=1:abort_on_error=1:print_summary=1:print_stacktrace=1 MALLOC_PERTURB_=185 MSAN_OPTIONS=halt_on_error=1:abort_on_error=1:print_summary=1:print_stacktrace=1 LD_LIBRARY_PATH=/home/slidy/rand/shale-research/shale/build/subprojects/libliftoff:/home/slidy/rand/shale-research/shale/build/subprojects/wayland/src:/home/slidy/rand/shale-research/shale/build/subprojects/libdisplay-info:/home/slidy/rand/shale-research/shale/build/subprojects/scenefx:/home/slidy/rand/shale-research/shale/build/subprojects/wlroots:/home/slidy/rand/shale-research/shale/build/subprojects/seatd /home/slidy/rand/shale-research/shale/build/test/test_tablet
+----------------------------------- stdout -----------------------------------
+tablet: six axis payloads, lock suppression, pad association and tool/tablet/pad hot-removal PASS; physical and application wire acceptance pending
+==============================================================================
+
+==================================== 2/83 ====================================
+test:         unit - shale:syncobj
+start time:   14:53:51
+duration:     0.01s
+result:       exit status 0
+command:      MESON_TEST_ITERATION=1 ASAN_OPTIONS=halt_on_error=1:abort_on_error=1:print_summary=1 MALLOC_PERTURB_=125 UBSAN_OPTIONS=halt_on_error=1:abort_on_error=1:print_summary=1:print_stacktrace=1 MSAN_OPTIONS=halt_on_error=1:abort_on_error=1:print_summary=1:print_stacktrace=1 LD_LIBRARY_PATH=/home/slidy/rand/shale-research/shale/build/subprojects/libliftoff:/home/slidy/rand/shale-research/shale/build/subprojects/wayland/src:/home/slidy/rand/shale-research/shale/build/subprojects/libdisplay-info:/home/slidy/rand/shale-research/shale/build/subprojects/scenefx:/home/slidy/rand/shale-research/shale/build/subprojects/wlroots:/home/slidy/rand/shale-research/shale/build/subprojects/seatd /home/slidy/rand/shale-research/shale/build/test/test_syncobj
+----------------------------------- stdout -----------------------------------
+syncobj: capability gate, copied acquire point, real DRM timeline delayed snapshot release PASS; no KMS/NVIDIA rendering exercised
+==============================================================================
+
+==================================== 3/83 ====================================
+test:         unit - shale:drm_lease
+start time:   14:53:51
+duration:     0.02s
+result:       exit status 0
+command:      MALLOC_PERTURB_=89 MESON_TEST_ITERATION=1 ASAN_OPTIONS=halt_on_error=1:abort_on_error=1:print_summary=1 UBSAN_OPTIONS=halt_on_error=1:abort_on_error=1:print_summary=1:print_stacktrace=1 MSAN_OPTIONS=halt_on_error=1:abort_on_error=1:print_summary=1:print_stacktrace=1 LD_LIBRARY_PATH=/home/slidy/rand/shale-research/shale/build/subprojects/libliftoff:/home/slidy/rand/shale-research/shale/build/subprojects/wayland/src:/home/slidy/rand/shale-research/shale/build/subprojects/libdisplay-info:/home/slidy/rand/shale-research/shale/build/subprojects/scenefx:/home/slidy/rand/shale-research/shale/build/subprojects/wlroots:/home/slidy/rand/shale-research/shale/build/subprojects/seatd /home/slidy/rand/shale-research/shale/build/test/test_drm_lease
+----------------------------------- stdout -----------------------------------
+DRM lease admission: headset accepted; lock, desktop, empty and invalid requests denied PASS; no hardware lease was exercised
+==============================================================================
+
+==================================== 4/83 ====================================
+test:         unit - shale:input_config
+start time:   14:53:51
+duration:     0.03s
+result:       exit status 0
+command:      MESON_TEST_ITERATION=1 MALLOC_PERTURB_=154 ASAN_OPTIONS=halt_on_error=1:abort_on_error=1:print_summary=1 UBSAN_OPTIONS=halt_on_error=1:abort_on_error=1:print_summary=1:print_stacktrace=1 MSAN_OPTIONS=halt_on_error=1:abort_on_error=1:print_summary=1:print_stacktrace=1 LD_LIBRARY_PATH=/home/slidy/rand/shale-research/shale/build/subprojects/libliftoff:/home/slidy/rand/shale-research/shale/build/subprojects/wayland/src:/home/slidy/rand/shale-research/shale/build/subprojects/libdisplay-info:/home/slidy/rand/shale-research/shale/build/subprojects/scenefx:/home/slidy/rand/shale-research/shale/build/subprojects/wlroots:/home/slidy/rand/shale-research/shale/build/subprojects/seatd /home/slidy/rand/shale-research/shale/build/test/test_input_config
+----------------------------------- stdout -----------------------------------
+input: live layout/repeat, invalid-setting rollback, keyboard fallback and capability hot-removal PASS; libinput hardware settings untested
+----------------------------------- stderr -----------------------------------
+xkbcommon: ERROR: [XKB-338] Couldn't find file "symbols/no-such-shale-layout" in include paths
+xkbcommon: ERROR: [XKB-338] 1 include paths searched:
+xkbcommon: ERROR: [XKB-338] 	/usr/share/X11/xkb
+xkbcommon: ERROR: [XKB-338] 3 include paths could not be added:
+xkbcommon: ERROR: [XKB-338] 	/home/slidy/.config/xkb
+xkbcommon: ERROR: [XKB-338] 	/home/slidy/.xkb
+xkbcommon: ERROR: [XKB-338] 	/etc/xkb
+xkbcommon: ERROR: [XKB-661] Couldn't process include statement for 'no-such-shale-layout'
+xkbcommon: ERROR: [XKB-769] Abandoning symbols file "(unnamed map)"
+xkbcommon: ERROR: Failed to compile xkb_symbols
+xkbcommon: ERROR: [XKB-822] Failed to compile keymap
+==============================================================================
+
+==================================== 5/83 ====================================
+test:         unit - shale:output_modes
+start time:   14:53:51
+duration:     0.02s
+result:       exit status 0
+command:      MESON_TEST_ITERATION=1 ASAN_OPTIONS=halt_on_error=1:abort_on_error=1:print_summary=1 UBSAN_OPTIONS=halt_on_error=1:abort_on_error=1:print_summary=1:print_stacktrace=1 MALLOC_PERTURB_=52 MSAN_OPTIONS=halt_on_error=1:abort_on_error=1:print_summary=1:print_stacktrace=1 LD_LIBRARY_PATH=/home/slidy/rand/shale-research/shale/build/subprojects/libliftoff:/home/slidy/rand/shale-research/shale/build/subprojects/wayland/src:/home/slidy/rand/shale-research/shale/build/subprojects/libdisplay-info:/home/slidy/rand/shale-research/shale/build/subprojects/scenefx:/home/slidy/rand/shale-research/shale/build/subprojects/wlroots:/home/slidy/rand/shale-research/shale/build/subprojects/seatd /home/slidy/rand/shale-research/shale/build/test/test_output_modes
+----------------------------------- stdout -----------------------------------
+output modes: advertised identity, preferred/highest refresh and custom fallback PASS
+==============================================================================
+
+==================================== 6/83 ====================================
+test:         unit - shale:parser
+start time:   14:53:51
+duration:     0.02s
+result:       exit status 0
+command:      MALLOC_PERTURB_=83 MESON_TEST_ITERATION=1 ASAN_OPTIONS=halt_on_error=1:abort_on_error=1:print_summary=1 UBSAN_OPTIONS=halt_on_error=1:abort_on_error=1:print_summary=1:print_stacktrace=1 MSAN_OPTIONS=halt_on_error=1:abort_on_error=1:print_summary=1:print_stacktrace=1 LD_LIBRARY_PATH=/home/slidy/rand/shale-research/shale/build/subprojects/libliftoff:/home/slidy/rand/shale-research/shale/build/subprojects/wayland/src:/home/slidy/rand/shale-research/shale/build/subprojects/libdisplay-info:/home/slidy/rand/shale-research/shale/build/subprojects/scenefx:/home/slidy/rand/shale-research/shale/build/subprojects/wlroots:/home/slidy/rand/shale-research/shale/build/subprojects/seatd /home/slidy/rand/shale-research/shale/build/test/test_parser
+----------------------------------- stdout -----------------------------------
+test_parser: all tests passed
+==============================================================================
+
+==================================== 7/83 ====================================
+test:         unit - shale:selector
+start time:   14:53:51
+duration:     0.02s
+result:       exit status 0
+command:      MESON_TEST_ITERATION=1 ASAN_OPTIONS=halt_on_error=1:abort_on_error=1:print_summary=1 UBSAN_OPTIONS=halt_on_error=1:abort_on_error=1:print_summary=1:print_stacktrace=1 MSAN_OPTIONS=halt_on_error=1:abort_on_error=1:print_summary=1:print_stacktrace=1 LD_LIBRARY_PATH=/home/slidy/rand/shale-research/shale/build/subprojects/libliftoff:/home/slidy/rand/shale-research/shale/build/subprojects/wayland/src:/home/slidy/rand/shale-research/shale/build/subprojects/libdisplay-info:/home/slidy/rand/shale-research/shale/build/subprojects/scenefx:/home/slidy/rand/shale-research/shale/build/subprojects/wlroots:/home/slidy/rand/shale-research/shale/build/subprojects/seatd MALLOC_PERTURB_=14 /home/slidy/rand/shale-research/shale/build/test/test_selector
+----------------------------------- stdout -----------------------------------
+test_selector: all tests passed
+==============================================================================
+
+==================================== 8/83 ====================================
+test:         unit - shale:animation
+start time:   14:53:51
+duration:     0.01s
+result:       exit status 0
+command:      MESON_TEST_ITERATION=1 ASAN_OPTIONS=halt_on_error=1:abort_on_error=1:print_summary=1 MALLOC_PERTURB_=26 UBSAN_OPTIONS=halt_on_error=1:abort_on_error=1:print_summary=1:print_stacktrace=1 MSAN_OPTIONS=halt_on_error=1:abort_on_error=1:print_summary=1:print_stacktrace=1 LD_LIBRARY_PATH=/home/slidy/rand/shale-research/shale/build/subprojects/libliftoff:/home/slidy/rand/shale-research/shale/build/subprojects/wayland/src:/home/slidy/rand/shale-research/shale/build/subprojects/libdisplay-info:/home/slidy/rand/shale-research/shale/build/subprojects/scenefx:/home/slidy/rand/shale-research/shale/build/subprojects/wlroots:/home/slidy/rand/shale-research/shale/build/subprojects/seatd /home/slidy/rand/shale-research/shale/build/test/test_animation
+----------------------------------- stdout -----------------------------------
+test_animation: all tests passed
+==============================================================================
+
+==================================== 9/83 ====================================
+test:         unit - shale:tree
+start time:   14:53:51
+duration:     0.02s
+result:       exit status 0
+command:      MESON_TEST_ITERATION=1 MALLOC_PERTURB_=115 ASAN_OPTIONS=halt_on_error=1:abort_on_error=1:print_summary=1 UBSAN_OPTIONS=halt_on_error=1:abort_on_error=1:print_summary=1:print_stacktrace=1 MSAN_OPTIONS=halt_on_error=1:abort_on_error=1:print_summary=1:print_stacktrace=1 LD_LIBRARY_PATH=/home/slidy/rand/shale-research/shale/build/subprojects/libliftoff:/home/slidy/rand/shale-research/shale/build/subprojects/wayland/src:/home/slidy/rand/shale-research/shale/build/subprojects/libdisplay-info:/home/slidy/rand/shale-research/shale/build/subprojects/scenefx:/home/slidy/rand/shale-research/shale/build/subprojects/wlroots:/home/slidy/rand/shale-research/shale/build/subprojects/seatd /home/slidy/rand/shale-research/shale/build/test/test_tree
+----------------------------------- stdout -----------------------------------
+test_tree: all tests passed
+----------------------------------- stderr -----------------------------------
+[INFO ] session resume: monitor DEL:U2720Q:EXTERNAL456 did not return; applying disconnect policy
+==============================================================================
+
+=================================== 10/83 ====================================
+test:         unit - shale:overview_layout
+start time:   14:53:51
+duration:     0.02s
+result:       exit status 0
+command:      MESON_TEST_ITERATION=1 MALLOC_PERTURB_=19 ASAN_OPTIONS=halt_on_error=1:abort_on_error=1:print_summary=1 UBSAN_OPTIONS=halt_on_error=1:abort_on_error=1:print_summary=1:print_stacktrace=1 MSAN_OPTIONS=halt_on_error=1:abort_on_error=1:print_summary=1:print_stacktrace=1 LD_LIBRARY_PATH=/home/slidy/rand/shale-research/shale/build/subprojects/libliftoff:/home/slidy/rand/shale-research/shale/build/subprojects/wayland/src:/home/slidy/rand/shale-research/shale/build/subprojects/libdisplay-info:/home/slidy/rand/shale-research/shale/build/subprojects/scenefx:/home/slidy/rand/shale-research/shale/build/subprojects/wlroots:/home/slidy/rand/shale-research/shale/build/subprojects/seatd /home/slidy/rand/shale-research/shale/build/test/test_overview_layout
+----------------------------------- stdout -----------------------------------
+overview layout tests passed
+==============================================================================
+
+=================================== 11/83 ====================================
+test:         unit - shale:lua_config
+start time:   14:53:51
+duration:     0.01s
+result:       exit status 0
+command:      MESON_TEST_ITERATION=1 ASAN_OPTIONS=halt_on_error=1:abort_on_error=1:print_summary=1 UBSAN_OPTIONS=halt_on_error=1:abort_on_error=1:print_summary=1:print_stacktrace=1 MALLOC_PERTURB_=40 MSAN_OPTIONS=halt_on_error=1:abort_on_error=1:print_summary=1:print_stacktrace=1 LD_LIBRARY_PATH=/home/slidy/rand/shale-research/shale/build/subprojects/libliftoff:/home/slidy/rand/shale-research/shale/build/subprojects/wayland/src:/home/slidy/rand/shale-research/shale/build/subprojects/libdisplay-info:/home/slidy/rand/shale-research/shale/build/subprojects/scenefx:/home/slidy/rand/shale-research/shale/build/subprojects/wlroots:/home/slidy/rand/shale-research/shale/build/subprojects/seatd /home/slidy/rand/shale-research/shale/build/test/test_lua_config
+----------------------------------- stdout -----------------------------------
+test_lua_config: all tests passed
+----------------------------------- stderr -----------------------------------
+[ERROR] config_lua: /tmp/shale-lua-config-test-ohrwqh/shale/init.lua:2: ')' expected (to close '(' at line 1) near '<eof>'
+[ERROR] config_lua: /tmp/shale-lua-config-test-ohrwqh/shale/init.lua:3: boom
+[ERROR] config_lua: config_for('no-such-monitor', ...): no such monitor, desktop, or role
+[ERROR] config_lua: /tmp/shale-lua-config-test-ohrwqh/shale/init.lua:2: '}' expected (to close '{' at line 1) near '<eof>'
+[ERROR] config_lua: /tmp/shale-lua-config-test-ohrwqh/shale/init.lua:2: role('laptop', ...): invalid policy 'bogus'
+[ERROR] config_lua: /tmp/shale-lua-config-test-ohrwqh/shale/init.lua:2: monitor('DEL:U2720Q:ABC123', ...): scale must be a whole number >= 1
+[ERROR] config_lua: /tmp/shale-lua-config-test-ohrwqh/shale/init.lua:1: monitor('DEL:U2720Q:ABC123', ...): invalid transform '45'
+[ERROR] config_lua: /tmp/shale-lua-config-test-ohrwqh/shale/init.lua:1: monitor('DEL:U2720Q:ABC123', ...): enabled must be boolean
+==============================================================================
+
+=================================== 12/83 ====================================
+test:         unit - shale:pointer_constraints
+start time:   14:53:51
+duration:     0.04s
+result:       exit status 0
+command:      MALLOC_PERTURB_=178 MESON_TEST_ITERATION=1 ASAN_OPTIONS=halt_on_error=1:abort_on_error=1:print_summary=1 UBSAN_OPTIONS=halt_on_error=1:abort_on_error=1:print_summary=1:print_stacktrace=1 MSAN_OPTIONS=halt_on_error=1:abort_on_error=1:print_summary=1:print_stacktrace=1 LD_LIBRARY_PATH=/home/slidy/rand/shale-research/shale/build/subprojects/libliftoff:/home/slidy/rand/shale-research/shale/build/subprojects/wayland/src:/home/slidy/rand/shale-research/shale/build/subprojects/libdisplay-info:/home/slidy/rand/shale-research/shale/build/subprojects/scenefx:/home/slidy/rand/shale-research/shale/build/subprojects/wlroots:/home/slidy/rand/shale-research/shale/build/subprojects/seatd /home/slidy/rand/shale-research/shale/build/test/test_pointer_constraints
+----------------------------------- stdout -----------------------------------
+constraints: lock, emergency release, confinement clipping and one-shot focus lifecycle PASS
+==============================================================================
+
+=================================== 13/83 ====================================
+test:         unit - shale:pointer_gestures
+start time:   14:53:51
+duration:     0.04s
+result:       exit status 0
+command:      MESON_TEST_ITERATION=1 ASAN_OPTIONS=halt_on_error=1:abort_on_error=1:print_summary=1 UBSAN_OPTIONS=halt_on_error=1:abort_on_error=1:print_summary=1:print_stacktrace=1 MSAN_OPTIONS=halt_on_error=1:abort_on_error=1:print_summary=1:print_stacktrace=1 LD_LIBRARY_PATH=/home/slidy/rand/shale-research/shale/build/subprojects/libliftoff:/home/slidy/rand/shale-research/shale/build/subprojects/wayland/src:/home/slidy/rand/shale-research/shale/build/subprojects/libdisplay-info:/home/slidy/rand/shale-research/shale/build/subprojects/scenefx:/home/slidy/rand/shale-research/shale/build/subprojects/wlroots:/home/slidy/rand/shale-research/shale/build/subprojects/seatd MALLOC_PERTURB_=210 /home/slidy/rand/shale-research/shale/build/test/test_pointer_gestures
+----------------------------------- stdout -----------------------------------
+gestures: swipe/pinch/hold payload, focus cancellation and lock suppression PASS
+==============================================================================
+
+=================================== 14/83 ====================================
+test:         unit - shale:child
+start time:   14:53:51
+duration:     0.07s
+result:       exit status 0
+command:      MESON_TEST_ITERATION=1 ASAN_OPTIONS=halt_on_error=1:abort_on_error=1:print_summary=1 UBSAN_OPTIONS=halt_on_error=1:abort_on_error=1:print_summary=1:print_stacktrace=1 MALLOC_PERTURB_=246 MSAN_OPTIONS=halt_on_error=1:abort_on_error=1:print_summary=1:print_stacktrace=1 LD_LIBRARY_PATH=/home/slidy/rand/shale-research/shale/build/subprojects/libliftoff:/home/slidy/rand/shale-research/shale/build/subprojects/wayland/src:/home/slidy/rand/shale-research/shale/build/subprojects/libdisplay-info:/home/slidy/rand/shale-research/shale/build/subprojects/scenefx:/home/slidy/rand/shale-research/shale/build/subprojects/wlroots:/home/slidy/rand/shale-research/shale/build/subprojects/seatd /home/slidy/rand/shale-research/shale/build/test/test_child
+==============================================================================
+
+=================================== 15/83 ====================================
+test:         unit - shale:relative_pointer
+start time:   14:53:51
+duration:     0.04s
+result:       exit status 0
+command:      MALLOC_PERTURB_=67 MESON_TEST_ITERATION=1 ASAN_OPTIONS=halt_on_error=1:abort_on_error=1:print_summary=1 UBSAN_OPTIONS=halt_on_error=1:abort_on_error=1:print_summary=1:print_stacktrace=1 MSAN_OPTIONS=halt_on_error=1:abort_on_error=1:print_summary=1:print_stacktrace=1 LD_LIBRARY_PATH=/home/slidy/rand/shale-research/shale/build/subprojects/libliftoff:/home/slidy/rand/shale-research/shale/build/subprojects/wayland/src:/home/slidy/rand/shale-research/shale/build/subprojects/libdisplay-info:/home/slidy/rand/shale-research/shale/build/subprojects/scenefx:/home/slidy/rand/shale-research/shale/build/subprojects/wlroots:/home/slidy/rand/shale-research/shale/build/subprojects/seatd /home/slidy/rand/shale-research/shale/build/test/test_relative_pointer
+----------------------------------- stdout -----------------------------------
+relative pointer: wire payload/time, focus, lock, overview and grab guards PASS
+==============================================================================
+
+=================================== 16/83 ====================================
+test:         contract - shale:wayland_shell-map
+start time:   14:53:51
+duration:     0.20s
+result:       exit status 0
+command:      DESKTOP_PROTOCOL_CLIENT_BIN=/home/slidy/rand/shale-research/shale/build/test/desktop_protocol_client HEADLESS_CLIENT_BIN=/home/slidy/rand/shale-research/shale/build/test/headless_client MESON_TEST_ITERATION=1 SHALE_BIN=/home/slidy/rand/shale-research/shale/build/src/shale INPUT_DRIVER_BIN=/home/slidy/rand/shale-research/shale/build/test/wayland_input_driver ASAN_OPTIONS=halt_on_error=1:abort_on_error=1:print_summary=1 MALLOC_PERTURB_=168 UBSAN_OPTIONS=halt_on_error=1:abort_on_error=1:print_summary=1:print_stacktrace=1 SHALEC_BIN=/home/slidy/rand/shale-research/shale/build/shalec/shalec MSAN_OPTIONS=halt_on_error=1:abort_on_error=1:print_summary=1:print_stacktrace=1 LD_LIBRARY_PATH=/home/slidy/rand/shale-research/shale/build/subprojects/libliftoff:/home/slidy/rand/shale-research/shale/build/subprojects/wayland/src:/home/slidy/rand/shale-research/shale/build/subprojects/libdisplay-info:/home/slidy/rand/shale-research/shale/build/subprojects/scenefx:/home/slidy/rand/shale-research/shale/build/subprojects/wlroots:/home/slidy/rand/shale-research/shale/build/subprojects/seatd /home/slidy/rand/shale-research/shale/test/desktop_protocol_contract.py shell-map
+----------------------------------- stdout -----------------------------------
+desktop protocol case shell-map: PASS (including clean compositor exit)
+==============================================================================
+
+=================================== 17/83 ====================================
+test:         unit - shale:bindings
+start time:   14:53:51
+duration:     1.16s
+result:       exit status 0
+command:      MESON_TEST_ITERATION=1 ASAN_OPTIONS=halt_on_error=1:abort_on_error=1:print_summary=1 MALLOC_PERTURB_=184 UBSAN_OPTIONS=halt_on_error=1:abort_on_error=1:print_summary=1:print_stacktrace=1 MSAN_OPTIONS=halt_on_error=1:abort_on_error=1:print_summary=1:print_stacktrace=1 LD_LIBRARY_PATH=/home/slidy/rand/shale-research/shale/build/subprojects/libliftoff:/home/slidy/rand/shale-research/shale/build/subprojects/wayland/src:/home/slidy/rand/shale-research/shale/build/subprojects/libdisplay-info:/home/slidy/rand/shale-research/shale/build/subprojects/scenefx:/home/slidy/rand/shale-research/shale/build/subprojects/wlroots:/home/slidy/rand/shale-research/shale/build/subprojects/seatd /home/slidy/rand/shale-research/shale/build/test/test_bindings
+----------------------------------- stdout -----------------------------------
+test_bindings: all tests passed
+==============================================================================
+
+=================================== 18/83 ====================================
+test:         contract - shale:wayland_clipboard
+start time:   14:53:52
+duration:     0.21s
+result:       exit status 0
+command:      DESKTOP_PROTOCOL_CLIENT_BIN=/home/slidy/rand/shale-research/shale/build/test/desktop_protocol_client HEADLESS_CLIENT_BIN=/home/slidy/rand/shale-research/shale/build/test/headless_client MESON_TEST_ITERATION=1 SHALE_BIN=/home/slidy/rand/shale-research/shale/build/src/shale INPUT_DRIVER_BIN=/home/slidy/rand/shale-research/shale/build/test/wayland_input_driver ASAN_OPTIONS=halt_on_error=1:abort_on_error=1:print_summary=1 UBSAN_OPTIONS=halt_on_error=1:abort_on_error=1:print_summary=1:print_stacktrace=1 MALLOC_PERTURB_=149 SHALEC_BIN=/home/slidy/rand/shale-research/shale/build/shalec/shalec MSAN_OPTIONS=halt_on_error=1:abort_on_error=1:print_summary=1:print_stacktrace=1 LD_LIBRARY_PATH=/home/slidy/rand/shale-research/shale/build/subprojects/libliftoff:/home/slidy/rand/shale-research/shale/build/subprojects/wayland/src:/home/slidy/rand/shale-research/shale/build/subprojects/libdisplay-info:/home/slidy/rand/shale-research/shale/build/subprojects/scenefx:/home/slidy/rand/shale-research/shale/build/subprojects/wlroots:/home/slidy/rand/shale-research/shale/build/subprojects/seatd /home/slidy/rand/shale-research/shale/test/desktop_protocol_contract.py clipboard
+----------------------------------- stdout -----------------------------------
+desktop protocol case clipboard: PASS (including clean compositor exit)
+==============================================================================
+
+=================================== 19/83 ====================================
+test:         contract - shale:wayland_primary
+start time:   14:53:52
+duration:     0.17s
+result:       exit status 0
+command:      DESKTOP_PROTOCOL_CLIENT_BIN=/home/slidy/rand/shale-research/shale/build/test/desktop_protocol_client HEADLESS_CLIENT_BIN=/home/slidy/rand/shale-research/shale/build/test/headless_client MESON_TEST_ITERATION=1 SHALE_BIN=/home/slidy/rand/shale-research/shale/build/src/shale INPUT_DRIVER_BIN=/home/slidy/rand/shale-research/shale/build/test/wayland_input_driver ASAN_OPTIONS=halt_on_error=1:abort_on_error=1:print_summary=1 MALLOC_PERTURB_=143 UBSAN_OPTIONS=halt_on_error=1:abort_on_error=1:print_summary=1:print_stacktrace=1 SHALEC_BIN=/home/slidy/rand/shale-research/shale/build/shalec/shalec MSAN_OPTIONS=halt_on_error=1:abort_on_error=1:print_summary=1:print_stacktrace=1 LD_LIBRARY_PATH=/home/slidy/rand/shale-research/shale/build/subprojects/libliftoff:/home/slidy/rand/shale-research/shale/build/subprojects/wayland/src:/home/slidy/rand/shale-research/shale/build/subprojects/libdisplay-info:/home/slidy/rand/shale-research/shale/build/subprojects/scenefx:/home/slidy/rand/shale-research/shale/build/subprojects/wlroots:/home/slidy/rand/shale-research/shale/build/subprojects/seatd /home/slidy/rand/shale-research/shale/test/desktop_protocol_contract.py primary
+----------------------------------- stdout -----------------------------------
+desktop protocol case primary: PASS (including clean compositor exit)
+==============================================================================
+
+=================================== 20/83 ====================================
+test:         contract - shale:wayland_idle
+start time:   14:53:52
+duration:     1.36s
+result:       exit status 0
+command:      DESKTOP_PROTOCOL_CLIENT_BIN=/home/slidy/rand/shale-research/shale/build/test/desktop_protocol_client HEADLESS_CLIENT_BIN=/home/slidy/rand/shale-research/shale/build/test/headless_client MESON_TEST_ITERATION=1 SHALE_BIN=/home/slidy/rand/shale-research/shale/build/src/shale INPUT_DRIVER_BIN=/home/slidy/rand/shale-research/shale/build/test/wayland_input_driver ASAN_OPTIONS=halt_on_error=1:abort_on_error=1:print_summary=1 UBSAN_OPTIONS=halt_on_error=1:abort_on_error=1:print_summary=1:print_stacktrace=1 SHALEC_BIN=/home/slidy/rand/shale-research/shale/build/shalec/shalec MSAN_OPTIONS=halt_on_error=1:abort_on_error=1:print_summary=1:print_stacktrace=1 MALLOC_PERTURB_=96 LD_LIBRARY_PATH=/home/slidy/rand/shale-research/shale/build/subprojects/libliftoff:/home/slidy/rand/shale-research/shale/build/subprojects/wayland/src:/home/slidy/rand/shale-research/shale/build/subprojects/libdisplay-info:/home/slidy/rand/shale-research/shale/build/subprojects/scenefx:/home/slidy/rand/shale-research/shale/build/subprojects/wlroots:/home/slidy/rand/shale-research/shale/build/subprojects/seatd /home/slidy/rand/shale-research/shale/test/desktop_protocol_contract.py idle
+----------------------------------- stdout -----------------------------------
+desktop protocol case idle: PASS (including clean compositor exit)
+==============================================================================
+
+=================================== 21/83 ====================================
+test:         contract - shale:x11_overlay_input_render
+start time:   14:53:51
+duration:     2.87s
+result:       exit status 0
+command:      MALLOC_PERTURB_=93 MESON_TEST_ITERATION=1 OVERLAY_CLIENT_BIN=/home/slidy/rand/shale-research/shale/build/test/x11_overlay_client SHALE_BIN=/home/slidy/rand/shale-research/shale/build/src/shale INPUT_DRIVER_BIN=/home/slidy/rand/shale-research/shale/build/test/wayland_input_driver ASAN_OPTIONS=halt_on_error=1:abort_on_error=1:print_summary=1 UBSAN_OPTIONS=halt_on_error=1:abort_on_error=1:print_summary=1:print_stacktrace=1 SHALEC_BIN=/home/slidy/rand/shale-research/shale/build/shalec/shalec MSAN_OPTIONS=halt_on_error=1:abort_on_error=1:print_summary=1:print_stacktrace=1 LD_LIBRARY_PATH=/home/slidy/rand/shale-research/shale/build/subprojects/libliftoff:/home/slidy/rand/shale-research/shale/build/subprojects/wayland/src:/home/slidy/rand/shale-research/shale/build/subprojects/libdisplay-info:/home/slidy/rand/shale-research/shale/build/subprojects/scenefx:/home/slidy/rand/shale-research/shale/build/subprojects/wlroots:/home/slidy/rand/shale-research/shale/build/subprojects/seatd /home/slidy/rand/shale-research/shale/test/x11_overlay_contract.py
+----------------------------------- stdout -----------------------------------
+PASS: 76800 exact green pixels before, during and after real pointer drag; client-local press/release and motion verified across an output boundary
+----------------------------------- stderr -----------------------------------
+/home/slidy/rand/shale-research/shale/test/x11_overlay_contract.py:50: DeprecationWarning: Image.Image.getdata is deprecated and will be removed in Pillow 14 (2027-10-15). Use get_flattened_data instead.
+  return sum(color == (0, 255, 0) for color in image.convert('RGB').getdata())
+/home/slidy/rand/shale-research/shale/test/x11_overlay_contract.py:50: DeprecationWarning: Image.Image.getdata is deprecated and will be removed in Pillow 14 (2027-10-15). Use get_flattened_data instead.
+  return sum(color == (0, 255, 0) for color in image.convert('RGB').getdata())
+/home/slidy/rand/shale-research/shale/test/x11_overlay_contract.py:50: DeprecationWarning: Image.Image.getdata is deprecated and will be removed in Pillow 14 (2027-10-15). Use get_flattened_data instead.
+  return sum(color == (0, 255, 0) for color in image.convert('RGB').getdata())
+==============================================================================
+
+=================================== 22/83 ====================================
+test:         contract - shale:wayland_xdg-shell
+start time:   14:53:51
+duration:     2.69s
+result:       exit status 0
+command:      DESKTOP_PROTOCOL_CLIENT_BIN=/home/slidy/rand/shale-research/shale/build/test/desktop_protocol_client HEADLESS_CLIENT_BIN=/home/slidy/rand/shale-research/shale/build/test/headless_client MESON_TEST_ITERATION=1 SHALE_BIN=/home/slidy/rand/shale-research/shale/build/src/shale INPUT_DRIVER_BIN=/home/slidy/rand/shale-research/shale/build/test/wayland_input_driver ASAN_OPTIONS=halt_on_error=1:abort_on_error=1:print_summary=1 UBSAN_OPTIONS=halt_on_error=1:abort_on_error=1:print_summary=1:print_stacktrace=1 SHALEC_BIN=/home/slidy/rand/shale-research/shale/build/shalec/shalec MSAN_OPTIONS=halt_on_error=1:abort_on_error=1:print_summary=1:print_stacktrace=1 MALLOC_PERTURB_=179 LD_LIBRARY_PATH=/home/slidy/rand/shale-research/shale/build/subprojects/libliftoff:/home/slidy/rand/shale-research/shale/build/subprojects/wayland/src:/home/slidy/rand/shale-research/shale/build/subprojects/libdisplay-info:/home/slidy/rand/shale-research/shale/build/subprojects/scenefx:/home/slidy/rand/shale-research/shale/build/subprojects/wlroots:/home/slidy/rand/shale-research/shale/build/subprojects/seatd /home/slidy/rand/shale-research/shale/test/desktop_protocol_contract.py xdg-shell
+----------------------------------- stdout -----------------------------------
+desktop protocol case xdg-shell: PASS (including clean compositor exit)
+==============================================================================
+
+=================================== 23/83 ====================================
+test:         contract - shale:screenshot_workflow
+start time:   14:53:51
+duration:     2.93s
+result:       exit status 0
+command:      PATTERN_CLIENT_BIN=/home/slidy/rand/shale-research/shale/build/test/x11_pattern_client MESON_TEST_ITERATION=1 SHALE_BIN=/home/slidy/rand/shale-research/shale/build/src/shale INPUT_DRIVER_BIN=/home/slidy/rand/shale-research/shale/build/test/wayland_input_driver ASAN_OPTIONS=halt_on_error=1:abort_on_error=1:print_summary=1 UBSAN_OPTIONS=halt_on_error=1:abort_on_error=1:print_summary=1:print_stacktrace=1 SHALEC_BIN=/home/slidy/rand/shale-research/shale/build/shalec/shalec MSAN_OPTIONS=halt_on_error=1:abort_on_error=1:print_summary=1:print_stacktrace=1 MALLOC_PERTURB_=96 LD_LIBRARY_PATH=/home/slidy/rand/shale-research/shale/build/subprojects/libliftoff:/home/slidy/rand/shale-research/shale/build/subprojects/wayland/src:/home/slidy/rand/shale-research/shale/build/subprojects/libdisplay-info:/home/slidy/rand/shale-research/shale/build/subprojects/scenefx:/home/slidy/rand/shale-research/shale/build/subprojects/wlroots:/home/slidy/rand/shale-research/shale/build/subprojects/seatd /home/slidy/rand/shale-research/shale/test/screenshot_workflow.py
+----------------------------------- stdout -----------------------------------
+pattern windows [{"id":"0x1","app_id":"DesktopPattern","title":"","state":"floating","layer":"normal","focused":true,"visible":true,"rectangle":{"x":0,"y":0,"width":3840,"height":720},"monitor":{"id":"0x1","name":"Monitor"},"desktop":{"id":"0x1","name":"Desktop"}}]
+PASS: real slurp pointer drag remains sharp under catch-all blur; grim saved exact 251x181 desktop pixels; Escape leaves no file
+==============================================================================
+
+=================================== 24/83 ====================================
+test:         contract - shale:wayland_foreign
+start time:   14:53:54
+duration:     0.18s
+result:       exit status 0
+command:      DESKTOP_PROTOCOL_CLIENT_BIN=/home/slidy/rand/shale-research/shale/build/test/desktop_protocol_client HEADLESS_CLIENT_BIN=/home/slidy/rand/shale-research/shale/build/test/headless_client MESON_TEST_ITERATION=1 SHALE_BIN=/home/slidy/rand/shale-research/shale/build/src/shale INPUT_DRIVER_BIN=/home/slidy/rand/shale-research/shale/build/test/wayland_input_driver ASAN_OPTIONS=halt_on_error=1:abort_on_error=1:print_summary=1 UBSAN_OPTIONS=halt_on_error=1:abort_on_error=1:print_summary=1:print_stacktrace=1 MALLOC_PERTURB_=82 SHALEC_BIN=/home/slidy/rand/shale-research/shale/build/shalec/shalec MSAN_OPTIONS=halt_on_error=1:abort_on_error=1:print_summary=1:print_stacktrace=1 LD_LIBRARY_PATH=/home/slidy/rand/shale-research/shale/build/subprojects/libliftoff:/home/slidy/rand/shale-research/shale/build/subprojects/wayland/src:/home/slidy/rand/shale-research/shale/build/subprojects/libdisplay-info:/home/slidy/rand/shale-research/shale/build/subprojects/scenefx:/home/slidy/rand/shale-research/shale/build/subprojects/wlroots:/home/slidy/rand/shale-research/shale/build/subprojects/seatd /home/slidy/rand/shale-research/shale/test/desktop_protocol_contract.py foreign
+----------------------------------- stdout -----------------------------------
+desktop protocol case foreign: PASS (including clean compositor exit)
+==============================================================================
+
+=================================== 25/83 ====================================
+test:         contract - shale:wayland_power
+start time:   14:53:54
+duration:     0.23s
+result:       exit status 0
+command:      DESKTOP_PROTOCOL_CLIENT_BIN=/home/slidy/rand/shale-research/shale/build/test/desktop_protocol_client HEADLESS_CLIENT_BIN=/home/slidy/rand/shale-research/shale/build/test/headless_client MESON_TEST_ITERATION=1 SHALE_BIN=/home/slidy/rand/shale-research/shale/build/src/shale INPUT_DRIVER_BIN=/home/slidy/rand/shale-research/shale/build/test/wayland_input_driver ASAN_OPTIONS=halt_on_error=1:abort_on_error=1:print_summary=1 MALLOC_PERTURB_=160 UBSAN_OPTIONS=halt_on_error=1:abort_on_error=1:print_summary=1:print_stacktrace=1 SHALEC_BIN=/home/slidy/rand/shale-research/shale/build/shalec/shalec MSAN_OPTIONS=halt_on_error=1:abort_on_error=1:print_summary=1:print_stacktrace=1 LD_LIBRARY_PATH=/home/slidy/rand/shale-research/shale/build/subprojects/libliftoff:/home/slidy/rand/shale-research/shale/build/subprojects/wayland/src:/home/slidy/rand/shale-research/shale/build/subprojects/libdisplay-info:/home/slidy/rand/shale-research/shale/build/subprojects/scenefx:/home/slidy/rand/shale-research/shale/build/subprojects/wlroots:/home/slidy/rand/shale-research/shale/build/subprojects/seatd /home/slidy/rand/shale-research/shale/test/desktop_protocol_contract.py power
+----------------------------------- stdout -----------------------------------
+desktop protocol case power: PASS (including clean compositor exit)
+==============================================================================
+
+=================================== 26/83 ====================================
+test:         contract - shale:wayland_registry
+start time:   14:53:54
+duration:     0.15s
+result:       exit status 0
+command:      DESKTOP_PROTOCOL_CLIENT_BIN=/home/slidy/rand/shale-research/shale/build/test/desktop_protocol_client HEADLESS_CLIENT_BIN=/home/slidy/rand/shale-research/shale/build/test/headless_client MESON_TEST_ITERATION=1 SHALE_BIN=/home/slidy/rand/shale-research/shale/build/src/shale INPUT_DRIVER_BIN=/home/slidy/rand/shale-research/shale/build/test/wayland_input_driver ASAN_OPTIONS=halt_on_error=1:abort_on_error=1:print_summary=1 UBSAN_OPTIONS=halt_on_error=1:abort_on_error=1:print_summary=1:print_stacktrace=1 MALLOC_PERTURB_=195 SHALEC_BIN=/home/slidy/rand/shale-research/shale/build/shalec/shalec MSAN_OPTIONS=halt_on_error=1:abort_on_error=1:print_summary=1:print_stacktrace=1 LD_LIBRARY_PATH=/home/slidy/rand/shale-research/shale/build/subprojects/libliftoff:/home/slidy/rand/shale-research/shale/build/subprojects/wayland/src:/home/slidy/rand/shale-research/shale/build/subprojects/libdisplay-info:/home/slidy/rand/shale-research/shale/build/subprojects/scenefx:/home/slidy/rand/shale-research/shale/build/subprojects/wlroots:/home/slidy/rand/shale-research/shale/build/subprojects/seatd /home/slidy/rand/shale-research/shale/test/desktop_protocol_contract.py registry
+----------------------------------- stdout -----------------------------------
+desktop protocol case registry: PASS (including clean compositor exit)
+==============================================================================
+
+=================================== 27/83 ====================================
+test:         contract - shale:wayland_bell
+start time:   14:53:54
+duration:     0.20s
+result:       exit status 0
+command:      DESKTOP_PROTOCOL_CLIENT_BIN=/home/slidy/rand/shale-research/shale/build/test/desktop_protocol_client HEADLESS_CLIENT_BIN=/home/slidy/rand/shale-research/shale/build/test/headless_client MESON_TEST_ITERATION=1 SHALE_BIN=/home/slidy/rand/shale-research/shale/build/src/shale INPUT_DRIVER_BIN=/home/slidy/rand/shale-research/shale/build/test/wayland_input_driver ASAN_OPTIONS=halt_on_error=1:abort_on_error=1:print_summary=1 UBSAN_OPTIONS=halt_on_error=1:abort_on_error=1:print_summary=1:print_stacktrace=1 MALLOC_PERTURB_=227 SHALEC_BIN=/home/slidy/rand/shale-research/shale/build/shalec/shalec MSAN_OPTIONS=halt_on_error=1:abort_on_error=1:print_summary=1:print_stacktrace=1 LD_LIBRARY_PATH=/home/slidy/rand/shale-research/shale/build/subprojects/libliftoff:/home/slidy/rand/shale-research/shale/build/subprojects/wayland/src:/home/slidy/rand/shale-research/shale/build/subprojects/libdisplay-info:/home/slidy/rand/shale-research/shale/build/subprojects/scenefx:/home/slidy/rand/shale-research/shale/build/subprojects/wlroots:/home/slidy/rand/shale-research/shale/build/subprojects/seatd /home/slidy/rand/shale-research/shale/test/desktop_protocol_contract.py bell
+----------------------------------- stdout -----------------------------------
+desktop protocol case bell: PASS (including clean compositor exit)
+==============================================================================
+
+=================================== 28/83 ====================================
+test:         contract - shale:wayland_dmabuf
+start time:   14:53:54
+duration:     0.17s
+result:       exit status 0
+command:      DESKTOP_PROTOCOL_CLIENT_BIN=/home/slidy/rand/shale-research/shale/build/test/desktop_protocol_client HEADLESS_CLIENT_BIN=/home/slidy/rand/shale-research/shale/build/test/headless_client MESON_TEST_ITERATION=1 SHALE_BIN=/home/slidy/rand/shale-research/shale/build/src/shale INPUT_DRIVER_BIN=/home/slidy/rand/shale-research/shale/build/test/wayland_input_driver ASAN_OPTIONS=halt_on_error=1:abort_on_error=1:print_summary=1 UBSAN_OPTIONS=halt_on_error=1:abort_on_error=1:print_summary=1:print_stacktrace=1 MALLOC_PERTURB_=24 SHALEC_BIN=/home/slidy/rand/shale-research/shale/build/shalec/shalec MSAN_OPTIONS=halt_on_error=1:abort_on_error=1:print_summary=1:print_stacktrace=1 LD_LIBRARY_PATH=/home/slidy/rand/shale-research/shale/build/subprojects/libliftoff:/home/slidy/rand/shale-research/shale/build/subprojects/wayland/src:/home/slidy/rand/shale-research/shale/build/subprojects/libdisplay-info:/home/slidy/rand/shale-research/shale/build/subprojects/scenefx:/home/slidy/rand/shale-research/shale/build/subprojects/wlroots:/home/slidy/rand/shale-research/shale/build/subprojects/seatd /home/slidy/rand/shale-research/shale/test/desktop_protocol_contract.py dmabuf
+----------------------------------- stdout -----------------------------------
+dmabuf-globals=1
+desktop protocol case dmabuf: PASS (including clean compositor exit)
+==============================================================================
+
+=================================== 29/83 ====================================
+test:         contract - shale:wayland_content-type
+start time:   14:53:54
+duration:     0.20s
+result:       exit status 0
+command:      DESKTOP_PROTOCOL_CLIENT_BIN=/home/slidy/rand/shale-research/shale/build/test/desktop_protocol_client HEADLESS_CLIENT_BIN=/home/slidy/rand/shale-research/shale/build/test/headless_client MALLOC_PERTURB_=1 MESON_TEST_ITERATION=1 SHALE_BIN=/home/slidy/rand/shale-research/shale/build/src/shale INPUT_DRIVER_BIN=/home/slidy/rand/shale-research/shale/build/test/wayland_input_driver ASAN_OPTIONS=halt_on_error=1:abort_on_error=1:print_summary=1 UBSAN_OPTIONS=halt_on_error=1:abort_on_error=1:print_summary=1:print_stacktrace=1 SHALEC_BIN=/home/slidy/rand/shale-research/shale/build/shalec/shalec MSAN_OPTIONS=halt_on_error=1:abort_on_error=1:print_summary=1:print_stacktrace=1 LD_LIBRARY_PATH=/home/slidy/rand/shale-research/shale/build/subprojects/libliftoff:/home/slidy/rand/shale-research/shale/build/subprojects/wayland/src:/home/slidy/rand/shale-research/shale/build/subprojects/libdisplay-info:/home/slidy/rand/shale-research/shale/build/subprojects/scenefx:/home/slidy/rand/shale-research/shale/build/subprojects/wlroots:/home/slidy/rand/shale-research/shale/build/subprojects/seatd /home/slidy/rand/shale-research/shale/test/desktop_protocol_contract.py content-type
+----------------------------------- stdout -----------------------------------
+desktop protocol case content-type: PASS (including clean compositor exit)
+==============================================================================
+
+=================================== 30/83 ====================================
+test:         contract - shale:wayland_virtual-pointer
+start time:   14:53:54
+duration:     0.18s
+result:       exit status 0
+command:      DESKTOP_PROTOCOL_CLIENT_BIN=/home/slidy/rand/shale-research/shale/build/test/desktop_protocol_client HEADLESS_CLIENT_BIN=/home/slidy/rand/shale-research/shale/build/test/headless_client MESON_TEST_ITERATION=1 SHALE_BIN=/home/slidy/rand/shale-research/shale/build/src/shale INPUT_DRIVER_BIN=/home/slidy/rand/shale-research/shale/build/test/wayland_input_driver ASAN_OPTIONS=halt_on_error=1:abort_on_error=1:print_summary=1 UBSAN_OPTIONS=halt_on_error=1:abort_on_error=1:print_summary=1:print_stacktrace=1 MALLOC_PERTURB_=124 SHALEC_BIN=/home/slidy/rand/shale-research/shale/build/shalec/shalec MSAN_OPTIONS=halt_on_error=1:abort_on_error=1:print_summary=1:print_stacktrace=1 LD_LIBRARY_PATH=/home/slidy/rand/shale-research/shale/build/subprojects/libliftoff:/home/slidy/rand/shale-research/shale/build/subprojects/wayland/src:/home/slidy/rand/shale-research/shale/build/subprojects/libdisplay-info:/home/slidy/rand/shale-research/shale/build/subprojects/scenefx:/home/slidy/rand/shale-research/shale/build/subprojects/wlroots:/home/slidy/rand/shale-research/shale/build/subprojects/seatd /home/slidy/rand/shale-research/shale/test/desktop_protocol_contract.py virtual-pointer
+----------------------------------- stdout -----------------------------------
+desktop protocol case virtual-pointer: PASS (including clean compositor exit)
+==============================================================================
+
+=================================== 31/83 ====================================
+test:         contract - shale:wayland_output-scale
+start time:   14:53:54
+duration:     0.22s
+result:       exit status 0
+command:      DESKTOP_PROTOCOL_CLIENT_BIN=/home/slidy/rand/shale-research/shale/build/test/desktop_protocol_client HEADLESS_CLIENT_BIN=/home/slidy/rand/shale-research/shale/build/test/headless_client MESON_TEST_ITERATION=1 SHALE_BIN=/home/slidy/rand/shale-research/shale/build/src/shale INPUT_DRIVER_BIN=/home/slidy/rand/shale-research/shale/build/test/wayland_input_driver ASAN_OPTIONS=halt_on_error=1:abort_on_error=1:print_summary=1 UBSAN_OPTIONS=halt_on_error=1:abort_on_error=1:print_summary=1:print_stacktrace=1 SHALEC_BIN=/home/slidy/rand/shale-research/shale/build/shalec/shalec MSAN_OPTIONS=halt_on_error=1:abort_on_error=1:print_summary=1:print_stacktrace=1 MALLOC_PERTURB_=41 LD_LIBRARY_PATH=/home/slidy/rand/shale-research/shale/build/subprojects/libliftoff:/home/slidy/rand/shale-research/shale/build/subprojects/wayland/src:/home/slidy/rand/shale-research/shale/build/subprojects/libdisplay-info:/home/slidy/rand/shale-research/shale/build/subprojects/scenefx:/home/slidy/rand/shale-research/shale/build/subprojects/wlroots:/home/slidy/rand/shale-research/shale/build/subprojects/seatd /home/slidy/rand/shale-research/shale/test/desktop_protocol_contract.py output-scale
+----------------------------------- stdout -----------------------------------
+desktop protocol case output-scale: PASS (including clean compositor exit)
+==============================================================================
+
+=================================== 32/83 ====================================
+test:         contract - shale:wayland_virtual-keyboard
+start time:   14:53:54
+duration:     0.16s
+result:       exit status 0
+command:      DESKTOP_PROTOCOL_CLIENT_BIN=/home/slidy/rand/shale-research/shale/build/test/desktop_protocol_client HEADLESS_CLIENT_BIN=/home/slidy/rand/shale-research/shale/build/test/headless_client MESON_TEST_ITERATION=1 SHALE_BIN=/home/slidy/rand/shale-research/shale/build/src/shale INPUT_DRIVER_BIN=/home/slidy/rand/shale-research/shale/build/test/wayland_input_driver ASAN_OPTIONS=halt_on_error=1:abort_on_error=1:print_summary=1 UBSAN_OPTIONS=halt_on_error=1:abort_on_error=1:print_summary=1:print_stacktrace=1 MALLOC_PERTURB_=250 SHALEC_BIN=/home/slidy/rand/shale-research/shale/build/shalec/shalec MSAN_OPTIONS=halt_on_error=1:abort_on_error=1:print_summary=1:print_stacktrace=1 LD_LIBRARY_PATH=/home/slidy/rand/shale-research/shale/build/subprojects/libliftoff:/home/slidy/rand/shale-research/shale/build/subprojects/wayland/src:/home/slidy/rand/shale-research/shale/build/subprojects/libdisplay-info:/home/slidy/rand/shale-research/shale/build/subprojects/scenefx:/home/slidy/rand/shale-research/shale/build/subprojects/wlroots:/home/slidy/rand/shale-research/shale/build/subprojects/seatd /home/slidy/rand/shale-research/shale/test/desktop_protocol_contract.py virtual-keyboard
+----------------------------------- stdout -----------------------------------
+desktop protocol case virtual-keyboard: PASS (including clean compositor exit)
+==============================================================================
+
+=================================== 33/83 ====================================
+test:         contract - shale:wayland_dialog
+start time:   14:53:54
+duration:     0.21s
+result:       exit status 0
+command:      DESKTOP_PROTOCOL_CLIENT_BIN=/home/slidy/rand/shale-research/shale/build/test/desktop_protocol_client HEADLESS_CLIENT_BIN=/home/slidy/rand/shale-research/shale/build/test/headless_client MESON_TEST_ITERATION=1 SHALE_BIN=/home/slidy/rand/shale-research/shale/build/src/shale INPUT_DRIVER_BIN=/home/slidy/rand/shale-research/shale/build/test/wayland_input_driver ASAN_OPTIONS=halt_on_error=1:abort_on_error=1:print_summary=1 MALLOC_PERTURB_=125 UBSAN_OPTIONS=halt_on_error=1:abort_on_error=1:print_summary=1:print_stacktrace=1 SHALEC_BIN=/home/slidy/rand/shale-research/shale/build/shalec/shalec MSAN_OPTIONS=halt_on_error=1:abort_on_error=1:print_summary=1:print_stacktrace=1 LD_LIBRARY_PATH=/home/slidy/rand/shale-research/shale/build/subprojects/libliftoff:/home/slidy/rand/shale-research/shale/build/subprojects/wayland/src:/home/slidy/rand/shale-research/shale/build/subprojects/libdisplay-info:/home/slidy/rand/shale-research/shale/build/subprojects/scenefx:/home/slidy/rand/shale-research/shale/build/subprojects/wlroots:/home/slidy/rand/shale-research/shale/build/subprojects/seatd /home/slidy/rand/shale-research/shale/test/desktop_protocol_contract.py dialog
+----------------------------------- stdout -----------------------------------
+desktop protocol case dialog: PASS (including clean compositor exit)
+==============================================================================
+
+=================================== 34/83 ====================================
+test:         contract - shale:wayland_shortcuts
+start time:   14:53:54
+duration:     0.30s
+result:       exit status 0
+command:      DESKTOP_PROTOCOL_CLIENT_BIN=/home/slidy/rand/shale-research/shale/build/test/desktop_protocol_client HEADLESS_CLIENT_BIN=/home/slidy/rand/shale-research/shale/build/test/headless_client MESON_TEST_ITERATION=1 SHALE_BIN=/home/slidy/rand/shale-research/shale/build/src/shale INPUT_DRIVER_BIN=/home/slidy/rand/shale-research/shale/build/test/wayland_input_driver ASAN_OPTIONS=halt_on_error=1:abort_on_error=1:print_summary=1 UBSAN_OPTIONS=halt_on_error=1:abort_on_error=1:print_summary=1:print_stacktrace=1 SHALEC_BIN=/home/slidy/rand/shale-research/shale/build/shalec/shalec MSAN_OPTIONS=halt_on_error=1:abort_on_error=1:print_summary=1:print_stacktrace=1 MALLOC_PERTURB_=175 LD_LIBRARY_PATH=/home/slidy/rand/shale-research/shale/build/subprojects/libliftoff:/home/slidy/rand/shale-research/shale/build/subprojects/wayland/src:/home/slidy/rand/shale-research/shale/build/subprojects/libdisplay-info:/home/slidy/rand/shale-research/shale/build/subprojects/scenefx:/home/slidy/rand/shale-research/shale/build/subprojects/wlroots:/home/slidy/rand/shale-research/shale/build/subprojects/seatd /home/slidy/rand/shale-research/shale/test/desktop_protocol_contract.py shortcuts
+----------------------------------- stdout -----------------------------------
+desktop protocol case shortcuts: PASS (including clean compositor exit)
+==============================================================================
+
+=================================== 35/83 ====================================
+test:         contract - shale:wayland_legacy-drm
+start time:   14:53:54
+duration:     0.20s
+result:       exit status 0
+command:      DESKTOP_PROTOCOL_CLIENT_BIN=/home/slidy/rand/shale-research/shale/build/test/desktop_protocol_client HEADLESS_CLIENT_BIN=/home/slidy/rand/shale-research/shale/build/test/headless_client MESON_TEST_ITERATION=1 SHALE_BIN=/home/slidy/rand/shale-research/shale/build/src/shale INPUT_DRIVER_BIN=/home/slidy/rand/shale-research/shale/build/test/wayland_input_driver ASAN_OPTIONS=halt_on_error=1:abort_on_error=1:print_summary=1 UBSAN_OPTIONS=halt_on_error=1:abort_on_error=1:print_summary=1:print_stacktrace=1 MALLOC_PERTURB_=118 SHALEC_BIN=/home/slidy/rand/shale-research/shale/build/shalec/shalec MSAN_OPTIONS=halt_on_error=1:abort_on_error=1:print_summary=1:print_stacktrace=1 LD_LIBRARY_PATH=/home/slidy/rand/shale-research/shale/build/subprojects/libliftoff:/home/slidy/rand/shale-research/shale/build/subprojects/wayland/src:/home/slidy/rand/shale-research/shale/build/subprojects/libdisplay-info:/home/slidy/rand/shale-research/shale/build/subprojects/scenefx:/home/slidy/rand/shale-research/shale/build/subprojects/wlroots:/home/slidy/rand/shale-research/shale/build/subprojects/seatd /home/slidy/rand/shale-research/shale/test/desktop_protocol_contract.py legacy-drm
+----------------------------------- stdout -----------------------------------
+desktop protocol case legacy-drm: PASS (including clean compositor exit)
+==============================================================================
+
+=================================== 36/83 ====================================
+test:         contract - shale:wayland_export-dmabuf
+start time:   14:53:54
+duration:     0.18s
+result:       exit status 0
+command:      DESKTOP_PROTOCOL_CLIENT_BIN=/home/slidy/rand/shale-research/shale/build/test/desktop_protocol_client HEADLESS_CLIENT_BIN=/home/slidy/rand/shale-research/shale/build/test/headless_client MESON_TEST_ITERATION=1 SHALE_BIN=/home/slidy/rand/shale-research/shale/build/src/shale INPUT_DRIVER_BIN=/home/slidy/rand/shale-research/shale/build/test/wayland_input_driver ASAN_OPTIONS=halt_on_error=1:abort_on_error=1:print_summary=1 MALLOC_PERTURB_=168 UBSAN_OPTIONS=halt_on_error=1:abort_on_error=1:print_summary=1:print_stacktrace=1 SHALEC_BIN=/home/slidy/rand/shale-research/shale/build/shalec/shalec MSAN_OPTIONS=halt_on_error=1:abort_on_error=1:print_summary=1:print_stacktrace=1 LD_LIBRARY_PATH=/home/slidy/rand/shale-research/shale/build/subprojects/libliftoff:/home/slidy/rand/shale-research/shale/build/subprojects/wayland/src:/home/slidy/rand/shale-research/shale/build/subprojects/libdisplay-info:/home/slidy/rand/shale-research/shale/build/subprojects/scenefx:/home/slidy/rand/shale-research/shale/build/subprojects/wlroots:/home/slidy/rand/shale-research/shale/build/subprojects/seatd /home/slidy/rand/shale-research/shale/test/desktop_protocol_contract.py export-dmabuf
+----------------------------------- stdout -----------------------------------
+DMA-BUF export: ready, 3 valid plane FDs closed
+desktop protocol case export-dmabuf: PASS (including clean compositor exit)
+==============================================================================
+
+=================================== 37/83 ====================================
+test:         contract - shale:wayland_icon
+start time:   14:53:54
+duration:     0.39s
+result:       exit status 0
+command:      DESKTOP_PROTOCOL_CLIENT_BIN=/home/slidy/rand/shale-research/shale/build/test/desktop_protocol_client MALLOC_PERTURB_=67 HEADLESS_CLIENT_BIN=/home/slidy/rand/shale-research/shale/build/test/headless_client MESON_TEST_ITERATION=1 SHALE_BIN=/home/slidy/rand/shale-research/shale/build/src/shale INPUT_DRIVER_BIN=/home/slidy/rand/shale-research/shale/build/test/wayland_input_driver ASAN_OPTIONS=halt_on_error=1:abort_on_error=1:print_summary=1 UBSAN_OPTIONS=halt_on_error=1:abort_on_error=1:print_summary=1:print_stacktrace=1 SHALEC_BIN=/home/slidy/rand/shale-research/shale/build/shalec/shalec MSAN_OPTIONS=halt_on_error=1:abort_on_error=1:print_summary=1:print_stacktrace=1 LD_LIBRARY_PATH=/home/slidy/rand/shale-research/shale/build/subprojects/libliftoff:/home/slidy/rand/shale-research/shale/build/subprojects/wayland/src:/home/slidy/rand/shale-research/shale/build/subprojects/libdisplay-info:/home/slidy/rand/shale-research/shale/build/subprojects/scenefx:/home/slidy/rand/shale-research/shale/build/subprojects/wlroots:/home/slidy/rand/shale-research/shale/build/subprojects/seatd /home/slidy/rand/shale-research/shale/test/desktop_protocol_contract.py icon
+----------------------------------- stdout -----------------------------------
+desktop protocol case icon: PASS (including clean compositor exit)
+==============================================================================
+
+=================================== 38/83 ====================================
+test:         contract - shale:wayland_color-management
+start time:   14:53:54
+duration:     0.24s
+result:       exit status 0
+command:      DESKTOP_PROTOCOL_CLIENT_BIN=/home/slidy/rand/shale-research/shale/build/test/desktop_protocol_client HEADLESS_CLIENT_BIN=/home/slidy/rand/shale-research/shale/build/test/headless_client MESON_TEST_ITERATION=1 SHALE_BIN=/home/slidy/rand/shale-research/shale/build/src/shale INPUT_DRIVER_BIN=/home/slidy/rand/shale-research/shale/build/test/wayland_input_driver ASAN_OPTIONS=halt_on_error=1:abort_on_error=1:print_summary=1 UBSAN_OPTIONS=halt_on_error=1:abort_on_error=1:print_summary=1:print_stacktrace=1 MALLOC_PERTURB_=13 SHALEC_BIN=/home/slidy/rand/shale-research/shale/build/shalec/shalec MSAN_OPTIONS=halt_on_error=1:abort_on_error=1:print_summary=1:print_stacktrace=1 LD_LIBRARY_PATH=/home/slidy/rand/shale-research/shale/build/subprojects/libliftoff:/home/slidy/rand/shale-research/shale/build/subprojects/wayland/src:/home/slidy/rand/shale-research/shale/build/subprojects/libdisplay-info:/home/slidy/rand/shale-research/shale/build/subprojects/scenefx:/home/slidy/rand/shale-research/shale/build/subprojects/wlroots:/home/slidy/rand/shale-research/shale/build/subprojects/seatd /home/slidy/rand/shale-research/shale/test/desktop_protocol_contract.py color-management
+----------------------------------- stdout -----------------------------------
+desktop protocol case color-management: PASS (including clean compositor exit)
+==============================================================================
+
+=================================== 39/83 ====================================
+test:         contract - shale:wayland_text-input
+start time:   14:53:54
+duration:     0.22s
+result:       exit status 0
+command:      DESKTOP_PROTOCOL_CLIENT_BIN=/home/slidy/rand/shale-research/shale/build/test/desktop_protocol_client HEADLESS_CLIENT_BIN=/home/slidy/rand/shale-research/shale/build/test/headless_client MESON_TEST_ITERATION=1 SHALE_BIN=/home/slidy/rand/shale-research/shale/build/src/shale MALLOC_PERTURB_=19 ASAN_OPTIONS=halt_on_error=1:abort_on_error=1:print_summary=1 INPUT_DRIVER_BIN=/home/slidy/rand/shale-research/shale/build/test/wayland_input_driver UBSAN_OPTIONS=halt_on_error=1:abort_on_error=1:print_summary=1:print_stacktrace=1 SHALEC_BIN=/home/slidy/rand/shale-research/shale/build/shalec/shalec MSAN_OPTIONS=halt_on_error=1:abort_on_error=1:print_summary=1:print_stacktrace=1 LD_LIBRARY_PATH=/home/slidy/rand/shale-research/shale/build/subprojects/libliftoff:/home/slidy/rand/shale-research/shale/build/subprojects/wayland/src:/home/slidy/rand/shale-research/shale/build/subprojects/libdisplay-info:/home/slidy/rand/shale-research/shale/build/subprojects/scenefx:/home/slidy/rand/shale-research/shale/build/subprojects/wlroots:/home/slidy/rand/shale-research/shale/build/subprojects/seatd /home/slidy/rand/shale-research/shale/test/desktop_protocol_contract.py text-input
+----------------------------------- stdout -----------------------------------
+desktop protocol case text-input: PASS (including clean compositor exit)
+==============================================================================
+
+=================================== 40/83 ====================================
+test:         contract - shale:wayland_tearing
+start time:   14:53:54
+duration:     0.22s
+result:       exit status 0
+command:      DESKTOP_PROTOCOL_CLIENT_BIN=/home/slidy/rand/shale-research/shale/build/test/desktop_protocol_client HEADLESS_CLIENT_BIN=/home/slidy/rand/shale-research/shale/build/test/headless_client MESON_TEST_ITERATION=1 SHALE_BIN=/home/slidy/rand/shale-research/shale/build/src/shale INPUT_DRIVER_BIN=/home/slidy/rand/shale-research/shale/build/test/wayland_input_driver ASAN_OPTIONS=halt_on_error=1:abort_on_error=1:print_summary=1 UBSAN_OPTIONS=halt_on_error=1:abort_on_error=1:print_summary=1:print_stacktrace=1 MALLOC_PERTURB_=236 SHALEC_BIN=/home/slidy/rand/shale-research/shale/build/shalec/shalec MSAN_OPTIONS=halt_on_error=1:abort_on_error=1:print_summary=1:print_stacktrace=1 LD_LIBRARY_PATH=/home/slidy/rand/shale-research/shale/build/subprojects/libliftoff:/home/slidy/rand/shale-research/shale/build/subprojects/wayland/src:/home/slidy/rand/shale-research/shale/build/subprojects/libdisplay-info:/home/slidy/rand/shale-research/shale/build/subprojects/scenefx:/home/slidy/rand/shale-research/shale/build/subprojects/wlroots:/home/slidy/rand/shale-research/shale/build/subprojects/seatd /home/slidy/rand/shale-research/shale/test/desktop_protocol_contract.py tearing
+----------------------------------- stdout -----------------------------------
+desktop protocol case tearing: PASS (including clean compositor exit)
+==============================================================================
+
+=================================== 41/83 ====================================
+test:         contract - shale:wayland_input-method
+start time:   14:53:54
+duration:     0.25s
+result:       exit status 0
+command:      DESKTOP_PROTOCOL_CLIENT_BIN=/home/slidy/rand/shale-research/shale/build/test/desktop_protocol_client HEADLESS_CLIENT_BIN=/home/slidy/rand/shale-research/shale/build/test/headless_client MESON_TEST_ITERATION=1 SHALE_BIN=/home/slidy/rand/shale-research/shale/build/src/shale MALLOC_PERTURB_=57 INPUT_DRIVER_BIN=/home/slidy/rand/shale-research/shale/build/test/wayland_input_driver ASAN_OPTIONS=halt_on_error=1:abort_on_error=1:print_summary=1 UBSAN_OPTIONS=halt_on_error=1:abort_on_error=1:print_summary=1:print_stacktrace=1 SHALEC_BIN=/home/slidy/rand/shale-research/shale/build/shalec/shalec MSAN_OPTIONS=halt_on_error=1:abort_on_error=1:print_summary=1:print_stacktrace=1 LD_LIBRARY_PATH=/home/slidy/rand/shale-research/shale/build/subprojects/libliftoff:/home/slidy/rand/shale-research/shale/build/subprojects/wayland/src:/home/slidy/rand/shale-research/shale/build/subprojects/libdisplay-info:/home/slidy/rand/shale-research/shale/build/subprojects/scenefx:/home/slidy/rand/shale-research/shale/build/subprojects/wlroots:/home/slidy/rand/shale-research/shale/build/subprojects/seatd /home/slidy/rand/shale-research/shale/test/desktop_protocol_contract.py input-method
+----------------------------------- stdout -----------------------------------
+desktop protocol case input-method: PASS (including clean compositor exit)
+==============================================================================
+
+=================================== 42/83 ====================================
+test:         contract - shale:wayland_workspace
+start time:   14:53:54
+duration:     0.27s
+result:       exit status 0
+command:      DESKTOP_PROTOCOL_CLIENT_BIN=/home/slidy/rand/shale-research/shale/build/test/desktop_protocol_client HEADLESS_CLIENT_BIN=/home/slidy/rand/shale-research/shale/build/test/headless_client MESON_TEST_ITERATION=1 SHALE_BIN=/home/slidy/rand/shale-research/shale/build/src/shale INPUT_DRIVER_BIN=/home/slidy/rand/shale-research/shale/build/test/wayland_input_driver ASAN_OPTIONS=halt_on_error=1:abort_on_error=1:print_summary=1 UBSAN_OPTIONS=halt_on_error=1:abort_on_error=1:print_summary=1:print_stacktrace=1 MALLOC_PERTURB_=92 SHALEC_BIN=/home/slidy/rand/shale-research/shale/build/shalec/shalec MSAN_OPTIONS=halt_on_error=1:abort_on_error=1:print_summary=1:print_stacktrace=1 LD_LIBRARY_PATH=/home/slidy/rand/shale-research/shale/build/subprojects/libliftoff:/home/slidy/rand/shale-research/shale/build/subprojects/wayland/src:/home/slidy/rand/shale-research/shale/build/subprojects/libdisplay-info:/home/slidy/rand/shale-research/shale/build/subprojects/scenefx:/home/slidy/rand/shale-research/shale/build/subprojects/wlroots:/home/slidy/rand/shale-research/shale/build/subprojects/seatd /home/slidy/rand/shale-research/shale/test/desktop_protocol_contract.py workspace
+----------------------------------- stdout -----------------------------------
+desktop protocol case workspace: PASS (including clean compositor exit)
+==============================================================================
+
+=================================== 43/83 ====================================
+test:         contract - shale:wayland_drag-drop
+start time:   14:53:55
+duration:     0.18s
+result:       exit status 0
+command:      DESKTOP_PROTOCOL_CLIENT_BIN=/home/slidy/rand/shale-research/shale/build/test/desktop_protocol_client HEADLESS_CLIENT_BIN=/home/slidy/rand/shale-research/shale/build/test/headless_client MESON_TEST_ITERATION=1 SHALE_BIN=/home/slidy/rand/shale-research/shale/build/src/shale INPUT_DRIVER_BIN=/home/slidy/rand/shale-research/shale/build/test/wayland_input_driver ASAN_OPTIONS=halt_on_error=1:abort_on_error=1:print_summary=1 UBSAN_OPTIONS=halt_on_error=1:abort_on_error=1:print_summary=1:print_stacktrace=1 SHALEC_BIN=/home/slidy/rand/shale-research/shale/build/shalec/shalec MSAN_OPTIONS=halt_on_error=1:abort_on_error=1:print_summary=1:print_stacktrace=1 MALLOC_PERTURB_=135 LD_LIBRARY_PATH=/home/slidy/rand/shale-research/shale/build/subprojects/libliftoff:/home/slidy/rand/shale-research/shale/build/subprojects/wayland/src:/home/slidy/rand/shale-research/shale/build/subprojects/libdisplay-info:/home/slidy/rand/shale-research/shale/build/subprojects/scenefx:/home/slidy/rand/shale-research/shale/build/subprojects/wlroots:/home/slidy/rand/shale-research/shale/build/subprojects/seatd /home/slidy/rand/shale-research/shale/test/desktop_protocol_contract.py drag-drop
+----------------------------------- stdout -----------------------------------
+desktop protocol case drag-drop: PASS (including clean compositor exit)
+==============================================================================
+
+=================================== 44/83 ====================================
+test:         contract - shale:wayland_drag-invalid
+start time:   14:53:55
+duration:     0.20s
+result:       exit status 0
+command:      DESKTOP_PROTOCOL_CLIENT_BIN=/home/slidy/rand/shale-research/shale/build/test/desktop_protocol_client HEADLESS_CLIENT_BIN=/home/slidy/rand/shale-research/shale/build/test/headless_client MESON_TEST_ITERATION=1 SHALE_BIN=/home/slidy/rand/shale-research/shale/build/src/shale INPUT_DRIVER_BIN=/home/slidy/rand/shale-research/shale/build/test/wayland_input_driver ASAN_OPTIONS=halt_on_error=1:abort_on_error=1:print_summary=1 UBSAN_OPTIONS=halt_on_error=1:abort_on_error=1:print_summary=1:print_stacktrace=1 MALLOC_PERTURB_=87 SHALEC_BIN=/home/slidy/rand/shale-research/shale/build/shalec/shalec MSAN_OPTIONS=halt_on_error=1:abort_on_error=1:print_summary=1:print_stacktrace=1 LD_LIBRARY_PATH=/home/slidy/rand/shale-research/shale/build/subprojects/libliftoff:/home/slidy/rand/shale-research/shale/build/subprojects/wayland/src:/home/slidy/rand/shale-research/shale/build/subprojects/libdisplay-info:/home/slidy/rand/shale-research/shale/build/subprojects/scenefx:/home/slidy/rand/shale-research/shale/build/subprojects/wlroots:/home/slidy/rand/shale-research/shale/build/subprojects/seatd /home/slidy/rand/shale-research/shale/test/desktop_protocol_contract.py drag-invalid
+----------------------------------- stdout -----------------------------------
+desktop protocol case drag-invalid: PASS (including clean compositor exit)
+==============================================================================
+
+=================================== 45/83 ====================================
+test:         contract - shale:wayland_pacing
+start time:   14:53:55
+duration:     0.34s
+result:       exit status 0
+command:      DESKTOP_PROTOCOL_CLIENT_BIN=/home/slidy/rand/shale-research/shale/build/test/desktop_protocol_client HEADLESS_CLIENT_BIN=/home/slidy/rand/shale-research/shale/build/test/headless_client MESON_TEST_ITERATION=1 SHALE_BIN=/home/slidy/rand/shale-research/shale/build/src/shale MALLOC_PERTURB_=38 INPUT_DRIVER_BIN=/home/slidy/rand/shale-research/shale/build/test/wayland_input_driver ASAN_OPTIONS=halt_on_error=1:abort_on_error=1:print_summary=1 UBSAN_OPTIONS=halt_on_error=1:abort_on_error=1:print_summary=1:print_stacktrace=1 SHALEC_BIN=/home/slidy/rand/shale-research/shale/build/shalec/shalec MSAN_OPTIONS=halt_on_error=1:abort_on_error=1:print_summary=1:print_stacktrace=1 LD_LIBRARY_PATH=/home/slidy/rand/shale-research/shale/build/subprojects/libliftoff:/home/slidy/rand/shale-research/shale/build/subprojects/wayland/src:/home/slidy/rand/shale-research/shale/build/subprojects/libdisplay-info:/home/slidy/rand/shale-research/shale/build/subprojects/scenefx:/home/slidy/rand/shale-research/shale/build/subprojects/wlroots:/home/slidy/rand/shale-research/shale/build/subprojects/seatd /home/slidy/rand/shale-research/shale/test/desktop_protocol_contract.py pacing
+----------------------------------- stdout -----------------------------------
+pacing: FIFO callbacks separated by 16 ms; future timestamp honored after object destruction
+desktop protocol case pacing: PASS (including clean compositor exit)
+==============================================================================
+
+=================================== 46/83 ====================================
+test:         contract - shale:wayland_toplevel-drag
+start time:   14:53:55
+duration:     0.17s
+result:       exit status 0
+command:      DESKTOP_PROTOCOL_CLIENT_BIN=/home/slidy/rand/shale-research/shale/build/test/desktop_protocol_client HEADLESS_CLIENT_BIN=/home/slidy/rand/shale-research/shale/build/test/headless_client MESON_TEST_ITERATION=1 SHALE_BIN=/home/slidy/rand/shale-research/shale/build/src/shale INPUT_DRIVER_BIN=/home/slidy/rand/shale-research/shale/build/test/wayland_input_driver ASAN_OPTIONS=halt_on_error=1:abort_on_error=1:print_summary=1 UBSAN_OPTIONS=halt_on_error=1:abort_on_error=1:print_summary=1:print_stacktrace=1 MALLOC_PERTURB_=30 SHALEC_BIN=/home/slidy/rand/shale-research/shale/build/shalec/shalec MSAN_OPTIONS=halt_on_error=1:abort_on_error=1:print_summary=1:print_stacktrace=1 LD_LIBRARY_PATH=/home/slidy/rand/shale-research/shale/build/subprojects/libliftoff:/home/slidy/rand/shale-research/shale/build/subprojects/wayland/src:/home/slidy/rand/shale-research/shale/build/subprojects/libdisplay-info:/home/slidy/rand/shale-research/shale/build/subprojects/scenefx:/home/slidy/rand/shale-research/shale/build/subprojects/wlroots:/home/slidy/rand/shale-research/shale/build/subprojects/seatd /home/slidy/rand/shale-research/shale/test/desktop_protocol_contract.py toplevel-drag
+----------------------------------- stdout -----------------------------------
+desktop protocol case toplevel-drag: PASS (including clean compositor exit)
+==============================================================================
+
+=================================== 47/83 ====================================
+test:         contract - shale:wayland_transient-seat
+start time:   14:53:55
+duration:     0.20s
+result:       exit status 0
+command:      DESKTOP_PROTOCOL_CLIENT_BIN=/home/slidy/rand/shale-research/shale/build/test/desktop_protocol_client HEADLESS_CLIENT_BIN=/home/slidy/rand/shale-research/shale/build/test/headless_client MESON_TEST_ITERATION=1 SHALE_BIN=/home/slidy/rand/shale-research/shale/build/src/shale MALLOC_PERTURB_=115 INPUT_DRIVER_BIN=/home/slidy/rand/shale-research/shale/build/test/wayland_input_driver ASAN_OPTIONS=halt_on_error=1:abort_on_error=1:print_summary=1 UBSAN_OPTIONS=halt_on_error=1:abort_on_error=1:print_summary=1:print_stacktrace=1 SHALEC_BIN=/home/slidy/rand/shale-research/shale/build/shalec/shalec MSAN_OPTIONS=halt_on_error=1:abort_on_error=1:print_summary=1:print_stacktrace=1 LD_LIBRARY_PATH=/home/slidy/rand/shale-research/shale/build/subprojects/libliftoff:/home/slidy/rand/shale-research/shale/build/subprojects/wayland/src:/home/slidy/rand/shale-research/shale/build/subprojects/libdisplay-info:/home/slidy/rand/shale-research/shale/build/subprojects/scenefx:/home/slidy/rand/shale-research/shale/build/subprojects/wlroots:/home/slidy/rand/shale-research/shale/build/subprojects/seatd /home/slidy/rand/shale-research/shale/test/desktop_protocol_contract.py transient-seat
+----------------------------------- stdout -----------------------------------
+desktop protocol case transient-seat: PASS (including clean compositor exit)
+==============================================================================
+
+=================================== 48/83 ====================================
+test:         contract - shale:wayland_activation
+start time:   14:53:55
+duration:     0.29s
+result:       exit status 0
+command:      DESKTOP_PROTOCOL_CLIENT_BIN=/home/slidy/rand/shale-research/shale/build/test/desktop_protocol_client HEADLESS_CLIENT_BIN=/home/slidy/rand/shale-research/shale/build/test/headless_client MESON_TEST_ITERATION=1 SHALE_BIN=/home/slidy/rand/shale-research/shale/build/src/shale MALLOC_PERTURB_=11 INPUT_DRIVER_BIN=/home/slidy/rand/shale-research/shale/build/test/wayland_input_driver ASAN_OPTIONS=halt_on_error=1:abort_on_error=1:print_summary=1 UBSAN_OPTIONS=halt_on_error=1:abort_on_error=1:print_summary=1:print_stacktrace=1 SHALEC_BIN=/home/slidy/rand/shale-research/shale/build/shalec/shalec MSAN_OPTIONS=halt_on_error=1:abort_on_error=1:print_summary=1:print_stacktrace=1 LD_LIBRARY_PATH=/home/slidy/rand/shale-research/shale/build/subprojects/libliftoff:/home/slidy/rand/shale-research/shale/build/subprojects/wayland/src:/home/slidy/rand/shale-research/shale/build/subprojects/libdisplay-info:/home/slidy/rand/shale-research/shale/build/subprojects/scenefx:/home/slidy/rand/shale-research/shale/build/subprojects/wlroots:/home/slidy/rand/shale-research/shale/build/subprojects/seatd /home/slidy/rand/shale-research/shale/test/desktop_protocol_contract.py activation
+----------------------------------- stdout -----------------------------------
+desktop protocol case activation: PASS (including clean compositor exit)
+==============================================================================
+
+=================================== 49/83 ====================================
+test:         contract - shale:wayland_window-state
+start time:   14:53:55
+duration:     0.28s
+result:       exit status 0
+command:      DESKTOP_PROTOCOL_CLIENT_BIN=/home/slidy/rand/shale-research/shale/build/test/desktop_protocol_client HEADLESS_CLIENT_BIN=/home/slidy/rand/shale-research/shale/build/test/headless_client MESON_TEST_ITERATION=1 SHALE_BIN=/home/slidy/rand/shale-research/shale/build/src/shale LD_LIBRARY_PATH=/home/slidy/rand/shale-research/shale/build/subprojects/libliftoff:/home/slidy/rand/shale-research/shale/build/subprojects/wayland/src:/home/slidy/rand/shale-research/shale/build/subprojects/libdisplay-info:/home/slidy/rand/shale-research/shale/build/subprojects/scenefx:/home/slidy/rand/shale-research/shale/build/subprojects/wlroots:/home/slidy/rand/shale-research/shale/build/subprojects/seatd INPUT_DRIVER_BIN=/home/slidy/rand/shale-research/shale/build/test/wayland_input_driver ASAN_OPTIONS=halt_on_error=1:abort_on_error=1:print_summary=1 UBSAN_OPTIONS=halt_on_error=1:abort_on_error=1:print_summary=1:print_stacktrace=1 SHALEC_BIN=/home/slidy/rand/shale-research/shale/build/shalec/shalec MSAN_OPTIONS=halt_on_error=1:abort_on_error=1:print_summary=1:print_stacktrace=1 MALLOC_PERTURB_=105 /home/slidy/rand/shale-research/shale/test/desktop_protocol_contract.py window-state
+----------------------------------- stdout -----------------------------------
+desktop protocol case window-state: PASS (including clean compositor exit)
+==============================================================================
+
+=================================== 50/83 ====================================
+test:         contract - shale:wayland_popup
+start time:   14:53:55
+duration:     0.22s
+result:       exit status 0
+command:      DESKTOP_PROTOCOL_CLIENT_BIN=/home/slidy/rand/shale-research/shale/build/test/desktop_protocol_client HEADLESS_CLIENT_BIN=/home/slidy/rand/shale-research/shale/build/test/headless_client MESON_TEST_ITERATION=1 SHALE_BIN=/home/slidy/rand/shale-research/shale/build/src/shale ASAN_OPTIONS=halt_on_error=1:abort_on_error=1:print_summary=1 INPUT_DRIVER_BIN=/home/slidy/rand/shale-research/shale/build/test/wayland_input_driver UBSAN_OPTIONS=halt_on_error=1:abort_on_error=1:print_summary=1:print_stacktrace=1 MALLOC_PERTURB_=20 SHALEC_BIN=/home/slidy/rand/shale-research/shale/build/shalec/shalec MSAN_OPTIONS=halt_on_error=1:abort_on_error=1:print_summary=1:print_stacktrace=1 LD_LIBRARY_PATH=/home/slidy/rand/shale-research/shale/build/subprojects/libliftoff:/home/slidy/rand/shale-research/shale/build/subprojects/wayland/src:/home/slidy/rand/shale-research/shale/build/subprojects/libdisplay-info:/home/slidy/rand/shale-research/shale/build/subprojects/scenefx:/home/slidy/rand/shale-research/shale/build/subprojects/wlroots:/home/slidy/rand/shale-research/shale/build/subprojects/seatd /home/slidy/rand/shale-research/shale/test/desktop_protocol_contract.py popup
+----------------------------------- stdout -----------------------------------
+desktop protocol case popup: PASS (including clean compositor exit)
+==============================================================================
+
+=================================== 51/83 ====================================
+test:         contract - shale:wayland_fullscreen-output
+start time:   14:53:55
+duration:     0.25s
+result:       exit status 0
+command:      DESKTOP_PROTOCOL_CLIENT_BIN=/home/slidy/rand/shale-research/shale/build/test/desktop_protocol_client HEADLESS_CLIENT_BIN=/home/slidy/rand/shale-research/shale/build/test/headless_client MESON_TEST_ITERATION=1 SHALE_BIN=/home/slidy/rand/shale-research/shale/build/src/shale INPUT_DRIVER_BIN=/home/slidy/rand/shale-research/shale/build/test/wayland_input_driver ASAN_OPTIONS=halt_on_error=1:abort_on_error=1:print_summary=1 MALLOC_PERTURB_=184 UBSAN_OPTIONS=halt_on_error=1:abort_on_error=1:print_summary=1:print_stacktrace=1 SHALEC_BIN=/home/slidy/rand/shale-research/shale/build/shalec/shalec MSAN_OPTIONS=halt_on_error=1:abort_on_error=1:print_summary=1:print_stacktrace=1 LD_LIBRARY_PATH=/home/slidy/rand/shale-research/shale/build/subprojects/libliftoff:/home/slidy/rand/shale-research/shale/build/subprojects/wayland/src:/home/slidy/rand/shale-research/shale/build/subprojects/libdisplay-info:/home/slidy/rand/shale-research/shale/build/subprojects/scenefx:/home/slidy/rand/shale-research/shale/build/subprojects/wlroots:/home/slidy/rand/shale-research/shale/build/subprojects/seatd /home/slidy/rand/shale-research/shale/test/desktop_protocol_contract.py fullscreen-output
+----------------------------------- stdout -----------------------------------
+desktop protocol case fullscreen-output: PASS (including clean compositor exit)
+==============================================================================
+
+=================================== 52/83 ====================================
+test:         contract - shale:wayland_initial-fullscreen
+start time:   14:53:55
+duration:     0.19s
+result:       exit status 0
+command:      DESKTOP_PROTOCOL_CLIENT_BIN=/home/slidy/rand/shale-research/shale/build/test/desktop_protocol_client HEADLESS_CLIENT_BIN=/home/slidy/rand/shale-research/shale/build/test/headless_client MESON_TEST_ITERATION=1 SHALE_BIN=/home/slidy/rand/shale-research/shale/build/src/shale INPUT_DRIVER_BIN=/home/slidy/rand/shale-research/shale/build/test/wayland_input_driver ASAN_OPTIONS=halt_on_error=1:abort_on_error=1:print_summary=1 MALLOC_PERTURB_=218 UBSAN_OPTIONS=halt_on_error=1:abort_on_error=1:print_summary=1:print_stacktrace=1 SHALEC_BIN=/home/slidy/rand/shale-research/shale/build/shalec/shalec MSAN_OPTIONS=halt_on_error=1:abort_on_error=1:print_summary=1:print_stacktrace=1 LD_LIBRARY_PATH=/home/slidy/rand/shale-research/shale/build/subprojects/libliftoff:/home/slidy/rand/shale-research/shale/build/subprojects/wayland/src:/home/slidy/rand/shale-research/shale/build/subprojects/libdisplay-info:/home/slidy/rand/shale-research/shale/build/subprojects/scenefx:/home/slidy/rand/shale-research/shale/build/subprojects/wlroots:/home/slidy/rand/shale-research/shale/build/subprojects/seatd /home/slidy/rand/shale-research/shale/test/desktop_protocol_contract.py initial-fullscreen
+----------------------------------- stdout -----------------------------------
+desktop protocol case initial-fullscreen: PASS (including clean compositor exit)
+==============================================================================
+
+=================================== 53/83 ====================================
+test:         contract - shale:wayland_layer-focus
+start time:   14:53:55
+duration:     0.24s
+result:       exit status 0
+command:      DESKTOP_PROTOCOL_CLIENT_BIN=/home/slidy/rand/shale-research/shale/build/test/desktop_protocol_client HEADLESS_CLIENT_BIN=/home/slidy/rand/shale-research/shale/build/test/headless_client MESON_TEST_ITERATION=1 SHALE_BIN=/home/slidy/rand/shale-research/shale/build/src/shale MALLOC_PERTURB_=115 INPUT_DRIVER_BIN=/home/slidy/rand/shale-research/shale/build/test/wayland_input_driver ASAN_OPTIONS=halt_on_error=1:abort_on_error=1:print_summary=1 UBSAN_OPTIONS=halt_on_error=1:abort_on_error=1:print_summary=1:print_stacktrace=1 SHALEC_BIN=/home/slidy/rand/shale-research/shale/build/shalec/shalec MSAN_OPTIONS=halt_on_error=1:abort_on_error=1:print_summary=1:print_stacktrace=1 LD_LIBRARY_PATH=/home/slidy/rand/shale-research/shale/build/subprojects/libliftoff:/home/slidy/rand/shale-research/shale/build/subprojects/wayland/src:/home/slidy/rand/shale-research/shale/build/subprojects/libdisplay-info:/home/slidy/rand/shale-research/shale/build/subprojects/scenefx:/home/slidy/rand/shale-research/shale/build/subprojects/wlroots:/home/slidy/rand/shale-research/shale/build/subprojects/seatd /home/slidy/rand/shale-research/shale/test/desktop_protocol_contract.py layer-focus
+----------------------------------- stdout -----------------------------------
+desktop protocol case layer-focus: PASS (including clean compositor exit)
+==============================================================================
+
+=================================== 54/83 ====================================
+test:         contract - shale:wayland_foreign-controls
+start time:   14:53:55
+duration:     0.23s
+result:       exit status 0
+command:      DESKTOP_PROTOCOL_CLIENT_BIN=/home/slidy/rand/shale-research/shale/build/test/desktop_protocol_client HEADLESS_CLIENT_BIN=/home/slidy/rand/shale-research/shale/build/test/headless_client MESON_TEST_ITERATION=1 SHALE_BIN=/home/slidy/rand/shale-research/shale/build/src/shale INPUT_DRIVER_BIN=/home/slidy/rand/shale-research/shale/build/test/wayland_input_driver ASAN_OPTIONS=halt_on_error=1:abort_on_error=1:print_summary=1 MALLOC_PERTURB_=203 UBSAN_OPTIONS=halt_on_error=1:abort_on_error=1:print_summary=1:print_stacktrace=1 SHALEC_BIN=/home/slidy/rand/shale-research/shale/build/shalec/shalec MSAN_OPTIONS=halt_on_error=1:abort_on_error=1:print_summary=1:print_stacktrace=1 LD_LIBRARY_PATH=/home/slidy/rand/shale-research/shale/build/subprojects/libliftoff:/home/slidy/rand/shale-research/shale/build/subprojects/wayland/src:/home/slidy/rand/shale-research/shale/build/subprojects/libdisplay-info:/home/slidy/rand/shale-research/shale/build/subprojects/scenefx:/home/slidy/rand/shale-research/shale/build/subprojects/wlroots:/home/slidy/rand/shale-research/shale/build/subprojects/seatd /home/slidy/rand/shale-research/shale/test/desktop_protocol_contract.py foreign-controls
+----------------------------------- stdout -----------------------------------
+desktop protocol case foreign-controls: PASS (including clean compositor exit)
+==============================================================================
+
+=================================== 55/83 ====================================
+test:         contract - shale:wayland_cursor-shape
+start time:   14:53:55
+duration:     0.17s
+result:       exit status 0
+command:      DESKTOP_PROTOCOL_CLIENT_BIN=/home/slidy/rand/shale-research/shale/build/test/desktop_protocol_client HEADLESS_CLIENT_BIN=/home/slidy/rand/shale-research/shale/build/test/headless_client MALLOC_PERTURB_=1 MESON_TEST_ITERATION=1 SHALE_BIN=/home/slidy/rand/shale-research/shale/build/src/shale INPUT_DRIVER_BIN=/home/slidy/rand/shale-research/shale/build/test/wayland_input_driver ASAN_OPTIONS=halt_on_error=1:abort_on_error=1:print_summary=1 UBSAN_OPTIONS=halt_on_error=1:abort_on_error=1:print_summary=1:print_stacktrace=1 SHALEC_BIN=/home/slidy/rand/shale-research/shale/build/shalec/shalec MSAN_OPTIONS=halt_on_error=1:abort_on_error=1:print_summary=1:print_stacktrace=1 LD_LIBRARY_PATH=/home/slidy/rand/shale-research/shale/build/subprojects/libliftoff:/home/slidy/rand/shale-research/shale/build/subprojects/wayland/src:/home/slidy/rand/shale-research/shale/build/subprojects/libdisplay-info:/home/slidy/rand/shale-research/shale/build/subprojects/scenefx:/home/slidy/rand/shale-research/shale/build/subprojects/wlroots:/home/slidy/rand/shale-research/shale/build/subprojects/seatd /home/slidy/rand/shale-research/shale/test/desktop_protocol_contract.py cursor-shape
+----------------------------------- stdout -----------------------------------
+desktop protocol case cursor-shape: PASS (including clean compositor exit)
+==============================================================================
+
+=================================== 56/83 ====================================
+test:         contract - shale:wayland_subsurface
+start time:   14:53:55
+duration:     0.17s
+result:       exit status 0
+command:      DESKTOP_PROTOCOL_CLIENT_BIN=/home/slidy/rand/shale-research/shale/build/test/desktop_protocol_client HEADLESS_CLIENT_BIN=/home/slidy/rand/shale-research/shale/build/test/headless_client MESON_TEST_ITERATION=1 SHALE_BIN=/home/slidy/rand/shale-research/shale/build/src/shale INPUT_DRIVER_BIN=/home/slidy/rand/shale-research/shale/build/test/wayland_input_driver ASAN_OPTIONS=halt_on_error=1:abort_on_error=1:print_summary=1 UBSAN_OPTIONS=halt_on_error=1:abort_on_error=1:print_summary=1:print_stacktrace=1 MALLOC_PERTURB_=250 SHALEC_BIN=/home/slidy/rand/shale-research/shale/build/shalec/shalec MSAN_OPTIONS=halt_on_error=1:abort_on_error=1:print_summary=1:print_stacktrace=1 LD_LIBRARY_PATH=/home/slidy/rand/shale-research/shale/build/subprojects/libliftoff:/home/slidy/rand/shale-research/shale/build/subprojects/wayland/src:/home/slidy/rand/shale-research/shale/build/subprojects/libdisplay-info:/home/slidy/rand/shale-research/shale/build/subprojects/scenefx:/home/slidy/rand/shale-research/shale/build/subprojects/wlroots:/home/slidy/rand/shale-research/shale/build/subprojects/seatd /home/slidy/rand/shale-research/shale/test/desktop_protocol_contract.py subsurface
+----------------------------------- stdout -----------------------------------
+desktop protocol case subsurface: PASS (including clean compositor exit)
+==============================================================================
+
+=================================== 57/83 ====================================
+test:         contract - shale:wayland_viewport
+start time:   14:53:55
+duration:     0.16s
+result:       exit status 0
+command:      DESKTOP_PROTOCOL_CLIENT_BIN=/home/slidy/rand/shale-research/shale/build/test/desktop_protocol_client HEADLESS_CLIENT_BIN=/home/slidy/rand/shale-research/shale/build/test/headless_client MESON_TEST_ITERATION=1 SHALE_BIN=/home/slidy/rand/shale-research/shale/build/src/shale INPUT_DRIVER_BIN=/home/slidy/rand/shale-research/shale/build/test/wayland_input_driver ASAN_OPTIONS=halt_on_error=1:abort_on_error=1:print_summary=1 UBSAN_OPTIONS=halt_on_error=1:abort_on_error=1:print_summary=1:print_stacktrace=1 MALLOC_PERTURB_=193 SHALEC_BIN=/home/slidy/rand/shale-research/shale/build/shalec/shalec MSAN_OPTIONS=halt_on_error=1:abort_on_error=1:print_summary=1:print_stacktrace=1 LD_LIBRARY_PATH=/home/slidy/rand/shale-research/shale/build/subprojects/libliftoff:/home/slidy/rand/shale-research/shale/build/subprojects/wayland/src:/home/slidy/rand/shale-research/shale/build/subprojects/libdisplay-info:/home/slidy/rand/shale-research/shale/build/subprojects/scenefx:/home/slidy/rand/shale-research/shale/build/subprojects/wlroots:/home/slidy/rand/shale-research/shale/build/subprojects/seatd /home/slidy/rand/shale-research/shale/test/desktop_protocol_contract.py viewport
+----------------------------------- stdout -----------------------------------
+desktop protocol case viewport: PASS (including clean compositor exit)
+==============================================================================
+
+=================================== 58/83 ====================================
+test:         contract - shale:wayland_kde-decoration
+start time:   14:53:55
+duration:     0.21s
+result:       exit status 0
+command:      DESKTOP_PROTOCOL_CLIENT_BIN=/home/slidy/rand/shale-research/shale/build/test/desktop_protocol_client HEADLESS_CLIENT_BIN=/home/slidy/rand/shale-research/shale/build/test/headless_client MESON_TEST_ITERATION=1 MALLOC_PERTURB_=204 SHALE_BIN=/home/slidy/rand/shale-research/shale/build/src/shale INPUT_DRIVER_BIN=/home/slidy/rand/shale-research/shale/build/test/wayland_input_driver ASAN_OPTIONS=halt_on_error=1:abort_on_error=1:print_summary=1 UBSAN_OPTIONS=halt_on_error=1:abort_on_error=1:print_summary=1:print_stacktrace=1 SHALEC_BIN=/home/slidy/rand/shale-research/shale/build/shalec/shalec MSAN_OPTIONS=halt_on_error=1:abort_on_error=1:print_summary=1:print_stacktrace=1 LD_LIBRARY_PATH=/home/slidy/rand/shale-research/shale/build/subprojects/libliftoff:/home/slidy/rand/shale-research/shale/build/subprojects/wayland/src:/home/slidy/rand/shale-research/shale/build/subprojects/libdisplay-info:/home/slidy/rand/shale-research/shale/build/subprojects/scenefx:/home/slidy/rand/shale-research/shale/build/subprojects/wlroots:/home/slidy/rand/shale-research/shale/build/subprojects/seatd /home/slidy/rand/shale-research/shale/test/desktop_protocol_contract.py kde-decoration
+----------------------------------- stdout -----------------------------------
+desktop protocol case kde-decoration: PASS (including clean compositor exit)
+==============================================================================
+
+=================================== 59/83 ====================================
+test:         contract - shale:wayland_single-pixel
+start time:   14:53:55
+duration:     0.16s
+result:       exit status 0
+command:      DESKTOP_PROTOCOL_CLIENT_BIN=/home/slidy/rand/shale-research/shale/build/test/desktop_protocol_client HEADLESS_CLIENT_BIN=/home/slidy/rand/shale-research/shale/build/test/headless_client MESON_TEST_ITERATION=1 SHALE_BIN=/home/slidy/rand/shale-research/shale/build/src/shale INPUT_DRIVER_BIN=/home/slidy/rand/shale-research/shale/build/test/wayland_input_driver ASAN_OPTIONS=halt_on_error=1:abort_on_error=1:print_summary=1 MALLOC_PERTURB_=125 UBSAN_OPTIONS=halt_on_error=1:abort_on_error=1:print_summary=1:print_stacktrace=1 SHALEC_BIN=/home/slidy/rand/shale-research/shale/build/shalec/shalec MSAN_OPTIONS=halt_on_error=1:abort_on_error=1:print_summary=1:print_stacktrace=1 LD_LIBRARY_PATH=/home/slidy/rand/shale-research/shale/build/subprojects/libliftoff:/home/slidy/rand/shale-research/shale/build/subprojects/wayland/src:/home/slidy/rand/shale-research/shale/build/subprojects/libdisplay-info:/home/slidy/rand/shale-research/shale/build/subprojects/scenefx:/home/slidy/rand/shale-research/shale/build/subprojects/wlroots:/home/slidy/rand/shale-research/shale/build/subprojects/seatd /home/slidy/rand/shale-research/shale/test/desktop_protocol_contract.py single-pixel
+----------------------------------- stdout -----------------------------------
+desktop protocol case single-pixel: PASS (including clean compositor exit)
+==============================================================================
+
+=================================== 60/83 ====================================
+test:         contract - shale:wayland_fractional-scale
+start time:   14:53:55
+duration:     0.23s
+result:       exit status 0
+command:      DESKTOP_PROTOCOL_CLIENT_BIN=/home/slidy/rand/shale-research/shale/build/test/desktop_protocol_client HEADLESS_CLIENT_BIN=/home/slidy/rand/shale-research/shale/build/test/headless_client MESON_TEST_ITERATION=1 SHALE_BIN=/home/slidy/rand/shale-research/shale/build/src/shale INPUT_DRIVER_BIN=/home/slidy/rand/shale-research/shale/build/test/wayland_input_driver ASAN_OPTIONS=halt_on_error=1:abort_on_error=1:print_summary=1 MALLOC_PERTURB_=6 UBSAN_OPTIONS=halt_on_error=1:abort_on_error=1:print_summary=1:print_stacktrace=1 SHALEC_BIN=/home/slidy/rand/shale-research/shale/build/shalec/shalec MSAN_OPTIONS=halt_on_error=1:abort_on_error=1:print_summary=1:print_stacktrace=1 LD_LIBRARY_PATH=/home/slidy/rand/shale-research/shale/build/subprojects/libliftoff:/home/slidy/rand/shale-research/shale/build/subprojects/wayland/src:/home/slidy/rand/shale-research/shale/build/subprojects/libdisplay-info:/home/slidy/rand/shale-research/shale/build/subprojects/scenefx:/home/slidy/rand/shale-research/shale/build/subprojects/wlroots:/home/slidy/rand/shale-research/shale/build/subprojects/seatd /home/slidy/rand/shale-research/shale/test/desktop_protocol_contract.py fractional-scale
+----------------------------------- stdout -----------------------------------
+desktop protocol case fractional-scale: PASS (including clean compositor exit)
+==============================================================================
+
+=================================== 61/83 ====================================
+test:         contract - shale:wayland_alpha
+start time:   14:53:56
+duration:     0.18s
+result:       exit status 0
+command:      DESKTOP_PROTOCOL_CLIENT_BIN=/home/slidy/rand/shale-research/shale/build/test/desktop_protocol_client HEADLESS_CLIENT_BIN=/home/slidy/rand/shale-research/shale/build/test/headless_client MESON_TEST_ITERATION=1 MALLOC_PERTURB_=47 SHALE_BIN=/home/slidy/rand/shale-research/shale/build/src/shale INPUT_DRIVER_BIN=/home/slidy/rand/shale-research/shale/build/test/wayland_input_driver ASAN_OPTIONS=halt_on_error=1:abort_on_error=1:print_summary=1 UBSAN_OPTIONS=halt_on_error=1:abort_on_error=1:print_summary=1:print_stacktrace=1 SHALEC_BIN=/home/slidy/rand/shale-research/shale/build/shalec/shalec MSAN_OPTIONS=halt_on_error=1:abort_on_error=1:print_summary=1:print_stacktrace=1 LD_LIBRARY_PATH=/home/slidy/rand/shale-research/shale/build/subprojects/libliftoff:/home/slidy/rand/shale-research/shale/build/subprojects/wayland/src:/home/slidy/rand/shale-research/shale/build/subprojects/libdisplay-info:/home/slidy/rand/shale-research/shale/build/subprojects/scenefx:/home/slidy/rand/shale-research/shale/build/subprojects/wlroots:/home/slidy/rand/shale-research/shale/build/subprojects/seatd /home/slidy/rand/shale-research/shale/test/desktop_protocol_contract.py alpha
+----------------------------------- stdout -----------------------------------
+desktop protocol case alpha: PASS (including clean compositor exit)
+==============================================================================
+
+=================================== 62/83 ====================================
+test:         contract - shale:wayland_presentation
+start time:   14:53:56
+duration:     0.21s
+result:       exit status 0
+command:      DESKTOP_PROTOCOL_CLIENT_BIN=/home/slidy/rand/shale-research/shale/build/test/desktop_protocol_client HEADLESS_CLIENT_BIN=/home/slidy/rand/shale-research/shale/build/test/headless_client MESON_TEST_ITERATION=1 SHALE_BIN=/home/slidy/rand/shale-research/shale/build/src/shale INPUT_DRIVER_BIN=/home/slidy/rand/shale-research/shale/build/test/wayland_input_driver ASAN_OPTIONS=halt_on_error=1:abort_on_error=1:print_summary=1 UBSAN_OPTIONS=halt_on_error=1:abort_on_error=1:print_summary=1:print_stacktrace=1 MSAN_OPTIONS=halt_on_error=1:abort_on_error=1:print_summary=1:print_stacktrace=1 SHALEC_BIN=/home/slidy/rand/shale-research/shale/build/shalec/shalec MALLOC_PERTURB_=45 LD_LIBRARY_PATH=/home/slidy/rand/shale-research/shale/build/subprojects/libliftoff:/home/slidy/rand/shale-research/shale/build/subprojects/wayland/src:/home/slidy/rand/shale-research/shale/build/subprojects/libdisplay-info:/home/slidy/rand/shale-research/shale/build/subprojects/scenefx:/home/slidy/rand/shale-research/shale/build/subprojects/wlroots:/home/slidy/rand/shale-research/shale/build/subprojects/seatd /home/slidy/rand/shale-research/shale/test/desktop_protocol_contract.py presentation
+----------------------------------- stdout -----------------------------------
+desktop protocol case presentation: PASS (including clean compositor exit)
+==============================================================================
+
+=================================== 63/83 ====================================
+test:         contract - shale:wayland_wlr-clipboard
+start time:   14:53:56
+duration:     0.16s
+result:       exit status 0
+command:      DESKTOP_PROTOCOL_CLIENT_BIN=/home/slidy/rand/shale-research/shale/build/test/desktop_protocol_client HEADLESS_CLIENT_BIN=/home/slidy/rand/shale-research/shale/build/test/headless_client MESON_TEST_ITERATION=1 SHALE_BIN=/home/slidy/rand/shale-research/shale/build/src/shale INPUT_DRIVER_BIN=/home/slidy/rand/shale-research/shale/build/test/wayland_input_driver ASAN_OPTIONS=halt_on_error=1:abort_on_error=1:print_summary=1 UBSAN_OPTIONS=halt_on_error=1:abort_on_error=1:print_summary=1:print_stacktrace=1 SHALEC_BIN=/home/slidy/rand/shale-research/shale/build/shalec/shalec MALLOC_PERTURB_=246 MSAN_OPTIONS=halt_on_error=1:abort_on_error=1:print_summary=1:print_stacktrace=1 LD_LIBRARY_PATH=/home/slidy/rand/shale-research/shale/build/subprojects/libliftoff:/home/slidy/rand/shale-research/shale/build/subprojects/wayland/src:/home/slidy/rand/shale-research/shale/build/subprojects/libdisplay-info:/home/slidy/rand/shale-research/shale/build/subprojects/scenefx:/home/slidy/rand/shale-research/shale/build/subprojects/wlroots:/home/slidy/rand/shale-research/shale/build/subprojects/seatd /home/slidy/rand/shale-research/shale/test/desktop_protocol_contract.py wlr-clipboard
+----------------------------------- stdout -----------------------------------
+desktop protocol case wlr-clipboard: PASS (including clean compositor exit)
+==============================================================================
+
+=================================== 64/83 ====================================
+test:         contract - shale:wayland_decoration
+start time:   14:53:56
+duration:     0.24s
+result:       exit status 0
+command:      DESKTOP_PROTOCOL_CLIENT_BIN=/home/slidy/rand/shale-research/shale/build/test/desktop_protocol_client HEADLESS_CLIENT_BIN=/home/slidy/rand/shale-research/shale/build/test/headless_client MESON_TEST_ITERATION=1 SHALE_BIN=/home/slidy/rand/shale-research/shale/build/src/shale INPUT_DRIVER_BIN=/home/slidy/rand/shale-research/shale/build/test/wayland_input_driver ASAN_OPTIONS=halt_on_error=1:abort_on_error=1:print_summary=1 UBSAN_OPTIONS=halt_on_error=1:abort_on_error=1:print_summary=1:print_stacktrace=1 MALLOC_PERTURB_=17 SHALEC_BIN=/home/slidy/rand/shale-research/shale/build/shalec/shalec MSAN_OPTIONS=halt_on_error=1:abort_on_error=1:print_summary=1:print_stacktrace=1 LD_LIBRARY_PATH=/home/slidy/rand/shale-research/shale/build/subprojects/libliftoff:/home/slidy/rand/shale-research/shale/build/subprojects/wayland/src:/home/slidy/rand/shale-research/shale/build/subprojects/libdisplay-info:/home/slidy/rand/shale-research/shale/build/subprojects/scenefx:/home/slidy/rand/shale-research/shale/build/subprojects/wlroots:/home/slidy/rand/shale-research/shale/build/subprojects/seatd /home/slidy/rand/shale-research/shale/test/desktop_protocol_contract.py decoration
+----------------------------------- stdout -----------------------------------
+desktop protocol case decoration: PASS (including clean compositor exit)
+==============================================================================
+
+=================================== 65/83 ====================================
+test:         contract - shale:wayland_gamma
+start time:   14:53:56
+duration:     0.21s
+result:       exit status 0
+command:      DESKTOP_PROTOCOL_CLIENT_BIN=/home/slidy/rand/shale-research/shale/build/test/desktop_protocol_client HEADLESS_CLIENT_BIN=/home/slidy/rand/shale-research/shale/build/test/headless_client MESON_TEST_ITERATION=1 SHALE_BIN=/home/slidy/rand/shale-research/shale/build/src/shale INPUT_DRIVER_BIN=/home/slidy/rand/shale-research/shale/build/test/wayland_input_driver ASAN_OPTIONS=halt_on_error=1:abort_on_error=1:print_summary=1 MALLOC_PERTURB_=163 UBSAN_OPTIONS=halt_on_error=1:abort_on_error=1:print_summary=1:print_stacktrace=1 SHALEC_BIN=/home/slidy/rand/shale-research/shale/build/shalec/shalec MSAN_OPTIONS=halt_on_error=1:abort_on_error=1:print_summary=1:print_stacktrace=1 LD_LIBRARY_PATH=/home/slidy/rand/shale-research/shale/build/subprojects/libliftoff:/home/slidy/rand/shale-research/shale/build/subprojects/wayland/src:/home/slidy/rand/shale-research/shale/build/subprojects/libdisplay-info:/home/slidy/rand/shale-research/shale/build/subprojects/scenefx:/home/slidy/rand/shale-research/shale/build/subprojects/wlroots:/home/slidy/rand/shale-research/shale/build/subprojects/seatd /home/slidy/rand/shale-research/shale/test/desktop_protocol_contract.py gamma
+----------------------------------- stdout -----------------------------------
+desktop protocol case gamma: PASS (including clean compositor exit)
+==============================================================================
+
+=================================== 66/83 ====================================
+test:         contract - shale:wayland_foreign-parent
+start time:   14:53:56
+duration:     0.17s
+result:       exit status 0
+command:      DESKTOP_PROTOCOL_CLIENT_BIN=/home/slidy/rand/shale-research/shale/build/test/desktop_protocol_client HEADLESS_CLIENT_BIN=/home/slidy/rand/shale-research/shale/build/test/headless_client MESON_TEST_ITERATION=1 SHALE_BIN=/home/slidy/rand/shale-research/shale/build/src/shale INPUT_DRIVER_BIN=/home/slidy/rand/shale-research/shale/build/test/wayland_input_driver ASAN_OPTIONS=halt_on_error=1:abort_on_error=1:print_summary=1 MALLOC_PERTURB_=131 UBSAN_OPTIONS=halt_on_error=1:abort_on_error=1:print_summary=1:print_stacktrace=1 SHALEC_BIN=/home/slidy/rand/shale-research/shale/build/shalec/shalec MSAN_OPTIONS=halt_on_error=1:abort_on_error=1:print_summary=1:print_stacktrace=1 LD_LIBRARY_PATH=/home/slidy/rand/shale-research/shale/build/subprojects/libliftoff:/home/slidy/rand/shale-research/shale/build/subprojects/wayland/src:/home/slidy/rand/shale-research/shale/build/subprojects/libdisplay-info:/home/slidy/rand/shale-research/shale/build/subprojects/scenefx:/home/slidy/rand/shale-research/shale/build/subprojects/wlroots:/home/slidy/rand/shale-research/shale/build/subprojects/seatd /home/slidy/rand/shale-research/shale/test/desktop_protocol_contract.py foreign-parent
+----------------------------------- stdout -----------------------------------
+desktop protocol case foreign-parent: PASS (including clean compositor exit)
+==============================================================================
+
+=================================== 67/83 ====================================
+test:         unit - shale:session_lock
+start time:   14:53:56
+duration:     0.09s
+result:       exit status 0
+command:      MESON_TEST_ITERATION=1 ASAN_OPTIONS=halt_on_error=1:abort_on_error=1:print_summary=1 UBSAN_OPTIONS=halt_on_error=1:abort_on_error=1:print_summary=1:print_stacktrace=1 MSAN_OPTIONS=halt_on_error=1:abort_on_error=1:print_summary=1:print_stacktrace=1 MALLOC_PERTURB_=113 LD_LIBRARY_PATH=/home/slidy/rand/shale-research/shale/build/subprojects/libliftoff:/home/slidy/rand/shale-research/shale/build/subprojects/wayland/src:/home/slidy/rand/shale-research/shale/build/subprojects/libdisplay-info:/home/slidy/rand/shale-research/shale/build/subprojects/scenefx:/home/slidy/rand/shale-research/shale/build/subprojects/wlroots:/home/slidy/rand/shale-research/shale/build/subprojects/seatd /home/slidy/rand/shale-research/shale/build/test/test_session_lock
+----------------------------------- stdout -----------------------------------
+test_session_lock: lifecycle, presentation, covers and keyboard isolation passed
+==============================================================================
+
+=================================== 68/83 ====================================
+test:         contract - shale:wayland_dialog-default
+start time:   14:53:56
+duration:     0.27s
+result:       exit status 0
+command:      DESKTOP_PROTOCOL_CLIENT_BIN=/home/slidy/rand/shale-research/shale/build/test/desktop_protocol_client HEADLESS_CLIENT_BIN=/home/slidy/rand/shale-research/shale/build/test/headless_client MESON_TEST_ITERATION=1 SHALE_BIN=/home/slidy/rand/shale-research/shale/build/src/shale INPUT_DRIVER_BIN=/home/slidy/rand/shale-research/shale/build/test/wayland_input_driver ASAN_OPTIONS=halt_on_error=1:abort_on_error=1:print_summary=1 MALLOC_PERTURB_=166 UBSAN_OPTIONS=halt_on_error=1:abort_on_error=1:print_summary=1:print_stacktrace=1 SHALEC_BIN=/home/slidy/rand/shale-research/shale/build/shalec/shalec MSAN_OPTIONS=halt_on_error=1:abort_on_error=1:print_summary=1:print_stacktrace=1 LD_LIBRARY_PATH=/home/slidy/rand/shale-research/shale/build/subprojects/libliftoff:/home/slidy/rand/shale-research/shale/build/subprojects/wayland/src:/home/slidy/rand/shale-research/shale/build/subprojects/libdisplay-info:/home/slidy/rand/shale-research/shale/build/subprojects/scenefx:/home/slidy/rand/shale-research/shale/build/subprojects/wlroots:/home/slidy/rand/shale-research/shale/build/subprojects/seatd /home/slidy/rand/shale-research/shale/test/desktop_protocol_contract.py dialog-default
+----------------------------------- stdout -----------------------------------
+desktop protocol case dialog-default: PASS (including clean compositor exit)
+==============================================================================
+
+=================================== 69/83 ====================================
+test:         contract - shale:wayland_urgency
+start time:   14:53:56
+duration:     1.02s
+result:       exit status 0
+command:      DESKTOP_PROTOCOL_CLIENT_BIN=/home/slidy/rand/shale-research/shale/build/test/desktop_protocol_client HEADLESS_CLIENT_BIN=/home/slidy/rand/shale-research/shale/build/test/headless_client MESON_TEST_ITERATION=1 SHALE_BIN=/home/slidy/rand/shale-research/shale/build/src/shale INPUT_DRIVER_BIN=/home/slidy/rand/shale-research/shale/build/test/wayland_input_driver ASAN_OPTIONS=halt_on_error=1:abort_on_error=1:print_summary=1 MALLOC_PERTURB_=160 UBSAN_OPTIONS=halt_on_error=1:abort_on_error=1:print_summary=1:print_stacktrace=1 SHALEC_BIN=/home/slidy/rand/shale-research/shale/build/shalec/shalec MSAN_OPTIONS=halt_on_error=1:abort_on_error=1:print_summary=1:print_stacktrace=1 LD_LIBRARY_PATH=/home/slidy/rand/shale-research/shale/build/subprojects/libliftoff:/home/slidy/rand/shale-research/shale/build/subprojects/wayland/src:/home/slidy/rand/shale-research/shale/build/subprojects/libdisplay-info:/home/slidy/rand/shale-research/shale/build/subprojects/scenefx:/home/slidy/rand/shale-research/shale/build/subprojects/wlroots:/home/slidy/rand/shale-research/shale/build/subprojects/seatd /home/slidy/rand/shale-research/shale/test/desktop_protocol_contract.py urgency
+----------------------------------- stdout -----------------------------------
+PASS: attention pixels, click/keyboard focus acknowledgement, focused and denied/background activation
+desktop protocol case urgency: PASS (including clean compositor exit)
+==============================================================================
+
+=================================== 70/83 ====================================
+test:         contract - shale:contract_three_monitor
+start time:   14:53:57
+duration:     0.23s
+result:       exit status 0
+command:      HEADLESS_CLIENT_BIN=/home/slidy/rand/shale-research/shale/build/test/headless_client MESON_TEST_ITERATION=1 SHALE_BIN=/home/slidy/rand/shale-research/shale/build/src/shale MALLOC_PERTURB_=115 ASAN_OPTIONS=halt_on_error=1:abort_on_error=1:print_summary=1 UBSAN_OPTIONS=halt_on_error=1:abort_on_error=1:print_summary=1:print_stacktrace=1 SHALEC_BIN=/home/slidy/rand/shale-research/shale/build/shalec/shalec MSAN_OPTIONS=halt_on_error=1:abort_on_error=1:print_summary=1:print_stacktrace=1 LD_LIBRARY_PATH=/home/slidy/rand/shale-research/shale/build/subprojects/libliftoff:/home/slidy/rand/shale-research/shale/build/subprojects/wayland/src:/home/slidy/rand/shale-research/shale/build/subprojects/libdisplay-info:/home/slidy/rand/shale-research/shale/build/subprojects/scenefx:/home/slidy/rand/shale-research/shale/build/subprojects/wlroots:/home/slidy/rand/shale-research/shale/build/subprojects/seatd /home/slidy/rand/shale-research/shale/test/contract_three_monitor.sh
+----------------------------------- stdout -----------------------------------
+contract_three_monitor: all checks passed
+==============================================================================
+
+=================================== 71/83 ====================================
+test:         contract - shale:contract_multimonitor
+start time:   14:53:56
+duration:     1.46s
+result:       exit status 0
+command:      MALLOC_PERTURB_=165 HEADLESS_CLIENT_BIN=/home/slidy/rand/shale-research/shale/build/test/headless_client MESON_TEST_ITERATION=1 SHALE_BIN=/home/slidy/rand/shale-research/shale/build/src/shale ASAN_OPTIONS=halt_on_error=1:abort_on_error=1:print_summary=1 UBSAN_OPTIONS=halt_on_error=1:abort_on_error=1:print_summary=1:print_stacktrace=1 SHALEC_BIN=/home/slidy/rand/shale-research/shale/build/shalec/shalec MSAN_OPTIONS=halt_on_error=1:abort_on_error=1:print_summary=1:print_stacktrace=1 LD_LIBRARY_PATH=/home/slidy/rand/shale-research/shale/build/subprojects/libliftoff:/home/slidy/rand/shale-research/shale/build/subprojects/wayland/src:/home/slidy/rand/shale-research/shale/build/subprojects/libdisplay-info:/home/slidy/rand/shale-research/shale/build/subprojects/scenefx:/home/slidy/rand/shale-research/shale/build/subprojects/wlroots:/home/slidy/rand/shale-research/shale/build/subprojects/seatd /home/slidy/rand/shale-research/shale/test/contract_multimonitor.sh
+----------------------------------- stdout -----------------------------------
+contract_multimonitor: all checks passed
+==============================================================================
+
+=================================== 72/83 ====================================
+test:         contract - shale:session_lock_contract
+start time:   14:53:56
+duration:     1.82s
+result:       exit status 0
+command:      SCREENCOPY_CLIENT_BIN=/home/slidy/rand/shale-research/shale/build/test/screencopy_client HEADLESS_CLIENT_BIN=/home/slidy/rand/shale-research/shale/build/test/headless_client MESON_TEST_ITERATION=1 SHALE_BIN=/home/slidy/rand/shale-research/shale/build/src/shale LD_LIBRARY_PATH=/home/slidy/rand/shale-research/shale/build/subprojects/libliftoff:/home/slidy/rand/shale-research/shale/build/subprojects/wayland/src:/home/slidy/rand/shale-research/shale/build/subprojects/libdisplay-info:/home/slidy/rand/shale-research/shale/build/subprojects/scenefx:/home/slidy/rand/shale-research/shale/build/subprojects/wlroots:/home/slidy/rand/shale-research/shale/build/subprojects/seatd LOCK_CLIENT_BIN=/home/slidy/rand/shale-research/shale/build/test/session_lock_client ASAN_OPTIONS=halt_on_error=1:abort_on_error=1:print_summary=1 EXT_IMAGE_COPY_CLIENT_BIN=/home/slidy/rand/shale-research/shale/build/test/ext_image_copy_client UBSAN_OPTIONS=halt_on_error=1:abort_on_error=1:print_summary=1:print_stacktrace=1 SHALEC_BIN=/home/slidy/rand/shale-research/shale/build/shalec/shalec MSAN_OPTIONS=halt_on_error=1:abort_on_error=1:print_summary=1:print_stacktrace=1 MALLOC_PERTURB_=78 /home/slidy/rand/shale-research/shale/test/session_lock_contract.py
+----------------------------------- stdout -----------------------------------
+session_lock_contract: blanking, crash, recovery, output changes, capture isolation and clean locked shutdown passed
+==============================================================================
+
+=================================== 73/83 ====================================
+test:         contract - shale:contract_restart_cleanup
+start time:   14:53:57
+duration:     0.78s
+result:       exit status 0
+command:      MESON_TEST_ITERATION=1 SHALE_BIN=/home/slidy/rand/shale-research/shale/build/src/shale ASAN_OPTIONS=halt_on_error=1:abort_on_error=1:print_summary=1 UBSAN_OPTIONS=halt_on_error=1:abort_on_error=1:print_summary=1:print_stacktrace=1 MALLOC_PERTURB_=91 SHALEC_BIN=/home/slidy/rand/shale-research/shale/build/shalec/shalec MSAN_OPTIONS=halt_on_error=1:abort_on_error=1:print_summary=1:print_stacktrace=1 LD_LIBRARY_PATH=/home/slidy/rand/shale-research/shale/build/subprojects/libliftoff:/home/slidy/rand/shale-research/shale/build/subprojects/wayland/src:/home/slidy/rand/shale-research/shale/build/subprojects/libdisplay-info:/home/slidy/rand/shale-research/shale/build/subprojects/scenefx:/home/slidy/rand/shale-research/shale/build/subprojects/wlroots:/home/slidy/rand/shale-research/shale/build/subprojects/seatd /home/slidy/rand/shale-research/shale/test/contract_restart_cleanup.sh
+----------------------------------- stdout -----------------------------------
+contract_restart_cleanup: all checks passed
+==============================================================================
+
+=================================== 74/83 ====================================
+test:         contract - shale:contract_floating_close
+start time:   14:53:58
+duration:     0.46s
+result:       exit status 0
+command:      HEADLESS_CLIENT_BIN=/home/slidy/rand/shale-research/shale/build/test/headless_client MESON_TEST_ITERATION=1 SHALE_BIN=/home/slidy/rand/shale-research/shale/build/src/shale ASAN_OPTIONS=halt_on_error=1:abort_on_error=1:print_summary=1 UBSAN_OPTIONS=halt_on_error=1:abort_on_error=1:print_summary=1:print_stacktrace=1 MALLOC_PERTURB_=248 SHALEC_BIN=/home/slidy/rand/shale-research/shale/build/shalec/shalec MSAN_OPTIONS=halt_on_error=1:abort_on_error=1:print_summary=1:print_stacktrace=1 LD_LIBRARY_PATH=/home/slidy/rand/shale-research/shale/build/subprojects/libliftoff:/home/slidy/rand/shale-research/shale/build/subprojects/wayland/src:/home/slidy/rand/shale-research/shale/build/subprojects/libdisplay-info:/home/slidy/rand/shale-research/shale/build/subprojects/scenefx:/home/slidy/rand/shale-research/shale/build/subprojects/wlroots:/home/slidy/rand/shale-research/shale/build/subprojects/seatd /home/slidy/rand/shale-research/shale/test/contract_floating_close.sh
+----------------------------------- stdout -----------------------------------
+contract_floating_close: all checks passed
+==============================================================================
+
+=================================== 75/83 ====================================
+test:         contract - shale:ext_image_copy_smoke
+start time:   14:53:58
+duration:     0.24s
+result:       exit status 0
+command:      HEADLESS_CLIENT_BIN=/home/slidy/rand/shale-research/shale/build/test/headless_client MESON_TEST_ITERATION=1 SHALE_BIN=/home/slidy/rand/shale-research/shale/build/src/shale ASAN_OPTIONS=halt_on_error=1:abort_on_error=1:print_summary=1 EXT_IMAGE_COPY_CLIENT_BIN=/home/slidy/rand/shale-research/shale/build/test/ext_image_copy_client UBSAN_OPTIONS=halt_on_error=1:abort_on_error=1:print_summary=1:print_stacktrace=1 MALLOC_PERTURB_=227 SHALEC_BIN=/home/slidy/rand/shale-research/shale/build/shalec/shalec MSAN_OPTIONS=halt_on_error=1:abort_on_error=1:print_summary=1:print_stacktrace=1 LD_LIBRARY_PATH=/home/slidy/rand/shale-research/shale/build/subprojects/libliftoff:/home/slidy/rand/shale-research/shale/build/subprojects/wayland/src:/home/slidy/rand/shale-research/shale/build/subprojects/libdisplay-info:/home/slidy/rand/shale-research/shale/build/subprojects/scenefx:/home/slidy/rand/shale-research/shale/build/subprojects/wlroots:/home/slidy/rand/shale-research/shale/build/subprojects/seatd /home/slidy/rand/shale-research/shale/test/ext_image_copy_smoke.sh
+----------------------------------- stdout -----------------------------------
+ext_image_copy_smoke: all checks passed
+==============================================================================
+
+=================================== 76/83 ====================================
+test:         contract - shale:ext_output_image_copy_smoke
+start time:   14:53:58
+duration:     0.25s
+result:       exit status 0
+command:      HEADLESS_CLIENT_BIN=/home/slidy/rand/shale-research/shale/build/test/headless_client MESON_TEST_ITERATION=1 SHALE_BIN=/home/slidy/rand/shale-research/shale/build/src/shale ASAN_OPTIONS=halt_on_error=1:abort_on_error=1:print_summary=1 EXT_IMAGE_COPY_CLIENT_BIN=/home/slidy/rand/shale-research/shale/build/test/ext_image_copy_client SHALE_CAPTURE_OUTPUT=1 UBSAN_OPTIONS=halt_on_error=1:abort_on_error=1:print_summary=1:print_stacktrace=1 MALLOC_PERTURB_=235 SHALEC_BIN=/home/slidy/rand/shale-research/shale/build/shalec/shalec MSAN_OPTIONS=halt_on_error=1:abort_on_error=1:print_summary=1:print_stacktrace=1 LD_LIBRARY_PATH=/home/slidy/rand/shale-research/shale/build/subprojects/libliftoff:/home/slidy/rand/shale-research/shale/build/subprojects/wayland/src:/home/slidy/rand/shale-research/shale/build/subprojects/libdisplay-info:/home/slidy/rand/shale-research/shale/build/subprojects/scenefx:/home/slidy/rand/shale-research/shale/build/subprojects/wlroots:/home/slidy/rand/shale-research/shale/build/subprojects/seatd /home/slidy/rand/shale-research/shale/test/ext_image_copy_smoke.sh
+----------------------------------- stdout -----------------------------------
+ext output image-copy: all checks passed
+==============================================================================
+
+=================================== 77/83 ====================================
+test:         contract - shale:security_context_smoke
+start time:   14:53:58
+duration:     0.12s
+result:       exit status 0
+command:      MESON_TEST_ITERATION=1 SHALE_BIN=/home/slidy/rand/shale-research/shale/build/src/shale ASAN_OPTIONS=halt_on_error=1:abort_on_error=1:print_summary=1 UBSAN_OPTIONS=halt_on_error=1:abort_on_error=1:print_summary=1:print_stacktrace=1 MALLOC_PERTURB_=91 MSAN_OPTIONS=halt_on_error=1:abort_on_error=1:print_summary=1:print_stacktrace=1 SECURITY_CONTEXT_CLIENT_BIN=/home/slidy/rand/shale-research/shale/build/test/security_context_client LD_LIBRARY_PATH=/home/slidy/rand/shale-research/shale/build/subprojects/libliftoff:/home/slidy/rand/shale-research/shale/build/subprojects/wayland/src:/home/slidy/rand/shale-research/shale/build/subprojects/libdisplay-info:/home/slidy/rand/shale-research/shale/build/subprojects/scenefx:/home/slidy/rand/shale-research/shale/build/subprojects/wlroots:/home/slidy/rand/shale-research/shale/build/subprojects/seatd /home/slidy/rand/shale-research/shale/test/security_context_smoke.sh
+----------------------------------- stdout -----------------------------------
+security_context_smoke: all checks passed
+==============================================================================
+
+=================================== 78/83 ====================================
+test:         contract - shale:screencopy_smoke
+start time:   14:53:58
+duration:     1.31s
+result:       exit status 0
+command:      SCREENCOPY_CLIENT_BIN=/home/slidy/rand/shale-research/shale/build/test/screencopy_client MESON_TEST_ITERATION=1 SHALE_BIN=/home/slidy/rand/shale-research/shale/build/src/shale ASAN_OPTIONS=halt_on_error=1:abort_on_error=1:print_summary=1 MALLOC_PERTURB_=240 UBSAN_OPTIONS=halt_on_error=1:abort_on_error=1:print_summary=1:print_stacktrace=1 SHALEC_BIN=/home/slidy/rand/shale-research/shale/build/shalec/shalec MSAN_OPTIONS=halt_on_error=1:abort_on_error=1:print_summary=1:print_stacktrace=1 LD_LIBRARY_PATH=/home/slidy/rand/shale-research/shale/build/subprojects/libliftoff:/home/slidy/rand/shale-research/shale/build/subprojects/wayland/src:/home/slidy/rand/shale-research/shale/build/subprojects/libdisplay-info:/home/slidy/rand/shale-research/shale/build/subprojects/scenefx:/home/slidy/rand/shale-research/shale/build/subprojects/wlroots:/home/slidy/rand/shale-research/shale/build/subprojects/seatd /home/slidy/rand/shale-research/shale/test/screencopy_smoke.sh
+----------------------------------- stdout -----------------------------------
+screencopy_smoke: all checks passed
+==============================================================================
+
+=================================== 79/83 ====================================
+test:         contract - shale:contract_xwayland_startup
+start time:   14:53:58
+duration:     3.49s
+result:       exit status 0
+command:      MESON_TEST_ITERATION=1 SHALE_BIN=/home/slidy/rand/shale-research/shale/build/src/shale MALLOC_PERTURB_=148 LD_LIBRARY_PATH=/home/slidy/rand/shale-research/shale/build/subprojects/libliftoff:/home/slidy/rand/shale-research/shale/build/subprojects/wayland/src:/home/slidy/rand/shale-research/shale/build/subprojects/libdisplay-info:/home/slidy/rand/shale-research/shale/build/subprojects/scenefx:/home/slidy/rand/shale-research/shale/build/subprojects/wlroots:/home/slidy/rand/shale-research/shale/build/subprojects/seatd ASAN_OPTIONS=halt_on_error=1:abort_on_error=1:print_summary=1 EXT_IMAGE_COPY_CLIENT_BIN=/home/slidy/rand/shale-research/shale/build/test/ext_image_copy_client UBSAN_OPTIONS=halt_on_error=1:abort_on_error=1:print_summary=1:print_stacktrace=1 SHALE_XWAYLAND_USE_STARTUP=1 SHALEC_BIN=/home/slidy/rand/shale-research/shale/build/shalec/shalec MSAN_OPTIONS=halt_on_error=1:abort_on_error=1:print_summary=1:print_stacktrace=1 X11_CLIENT_BIN=/home/slidy/rand/shale-research/shale/build/test/x11_client /home/slidy/rand/shale-research/shale/test/contract_xwayland.sh
+----------------------------------- stdout -----------------------------------
+contract_xwayland: all checks passed
+==============================================================================
+
+=================================== 80/83 ====================================
+test:         contract - shale:session_packaging
+start time:   14:54:02
+duration:     0.55s
+result:       exit status 0
+command:      MESON_TEST_ITERATION=1 MALLOC_PERTURB_=243 LD_LIBRARY_PATH=/home/slidy/rand/shale-research/shale/build/subprojects/libliftoff:/home/slidy/rand/shale-research/shale/build/subprojects/wayland/src:/home/slidy/rand/shale-research/shale/build/subprojects/libdisplay-info:/home/slidy/rand/shale-research/shale/build/subprojects/scenefx:/home/slidy/rand/shale-research/shale/build/subprojects/wlroots:/home/slidy/rand/shale-research/shale/build/subprojects/seatd ASAN_OPTIONS=halt_on_error=1:abort_on_error=1:print_summary=1 SESSION_ENVIRONMENT_PROBE_BIN=/home/slidy/rand/shale-research/shale/build/test/session_environment_probe UBSAN_OPTIONS=halt_on_error=1:abort_on_error=1:print_summary=1:print_stacktrace=1 MSAN_OPTIONS=halt_on_error=1:abort_on_error=1:print_summary=1:print_stacktrace=1 MESON_BUILD_ROOT=/home/slidy/rand/shale-research/shale/build /home/slidy/rand/shale-research/shale/test/session_packaging.py
+----------------------------------- stdout -----------------------------------
+staged session/portal files, launcher environment, gated D-Bus import and non-systemd fallback PASS; no real session bus or portal was changed
+==============================================================================
+
+=================================== 81/83 ====================================
+test:         contract - shale:contract_xwayland
+start time:   14:53:59
+duration:     3.39s
+result:       exit status 0
+command:      MESON_TEST_ITERATION=1 SHALE_BIN=/home/slidy/rand/shale-research/shale/build/src/shale LD_LIBRARY_PATH=/home/slidy/rand/shale-research/shale/build/subprojects/libliftoff:/home/slidy/rand/shale-research/shale/build/subprojects/wayland/src:/home/slidy/rand/shale-research/shale/build/subprojects/libdisplay-info:/home/slidy/rand/shale-research/shale/build/subprojects/scenefx:/home/slidy/rand/shale-research/shale/build/subprojects/wlroots:/home/slidy/rand/shale-research/shale/build/subprojects/seatd ASAN_OPTIONS=halt_on_error=1:abort_on_error=1:print_summary=1 EXT_IMAGE_COPY_CLIENT_BIN=/home/slidy/rand/shale-research/shale/build/test/ext_image_copy_client UBSAN_OPTIONS=halt_on_error=1:abort_on_error=1:print_summary=1:print_stacktrace=1 MSAN_OPTIONS=halt_on_error=1:abort_on_error=1:print_summary=1:print_stacktrace=1 SHALEC_BIN=/home/slidy/rand/shale-research/shale/build/shalec/shalec MALLOC_PERTURB_=72 X11_CLIENT_BIN=/home/slidy/rand/shale-research/shale/build/test/x11_client /home/slidy/rand/shale-research/shale/test/contract_xwayland.sh
+----------------------------------- stdout -----------------------------------
+contract_xwayland: all checks passed
+==============================================================================
+
+=================================== 82/83 ====================================
+test:         contract - shale:x11_tool_input_render
+start time:   14:53:58
+duration:     8.59s
+result:       exit status 0
+command:      MESON_TEST_ITERATION=1 SHALE_BIN=/home/slidy/rand/shale-research/shale/build/src/shale LD_LIBRARY_PATH=/home/slidy/rand/shale-research/shale/build/subprojects/libliftoff:/home/slidy/rand/shale-research/shale/build/subprojects/wayland/src:/home/slidy/rand/shale-research/shale/build/subprojects/libdisplay-info:/home/slidy/rand/shale-research/shale/build/subprojects/scenefx:/home/slidy/rand/shale-research/shale/build/subprojects/wlroots:/home/slidy/rand/shale-research/shale/build/subprojects/seatd INPUT_DRIVER_BIN=/home/slidy/rand/shale-research/shale/build/test/wayland_input_driver ASAN_OPTIONS=halt_on_error=1:abort_on_error=1:print_summary=1 UBSAN_OPTIONS=halt_on_error=1:abort_on_error=1:print_summary=1:print_stacktrace=1 MALLOC_PERTURB_=200 SHALEC_BIN=/home/slidy/rand/shale-research/shale/build/shalec/shalec MSAN_OPTIONS=halt_on_error=1:abort_on_error=1:print_summary=1:print_stacktrace=1 X11_CLIENT_BIN=/home/slidy/rand/shale-research/shale/build/test/x11_client /home/slidy/rand/shale-research/shale/test/x11_tool_contract.py
+----------------------------------- stdout -----------------------------------
+PASS: fixed client hints, partial configure positions, dynamic Motif/frame extents; 24000 unrounded content pixels and exact corner/interior pointer delivery; rule override/removal
+----------------------------------- stderr -----------------------------------
+/home/slidy/rand/shale-research/shale/test/x11_tool_contract.py:51: DeprecationWarning: Image.Image.getdata is deprecated and will be removed in Pillow 14 (2027-10-15). Use get_flattened_data instead.
+  return sum(color == (0, 255, 0) for color in image.convert('RGB').getdata())
+/home/slidy/rand/shale-research/shale/test/x11_tool_contract.py:51: DeprecationWarning: Image.Image.getdata is deprecated and will be removed in Pillow 14 (2027-10-15). Use get_flattened_data instead.
+  return sum(color == (0, 255, 0) for color in image.convert('RGB').getdata())
+/home/slidy/rand/shale-research/shale/test/x11_tool_contract.py:51: DeprecationWarning: Image.Image.getdata is deprecated and will be removed in Pillow 14 (2027-10-15). Use get_flattened_data instead.
+  return sum(color == (0, 255, 0) for color in image.convert('RGB').getdata())
+/home/slidy/rand/shale-research/shale/test/x11_tool_contract.py:51: DeprecationWarning: Image.Image.getdata is deprecated and will be removed in Pillow 14 (2027-10-15). Use get_flattened_data instead.
+  return sum(color == (0, 255, 0) for color in image.convert('RGB').getdata())
+/home/slidy/rand/shale-research/shale/test/x11_tool_contract.py:51: DeprecationWarning: Image.Image.getdata is deprecated and will be removed in Pillow 14 (2027-10-15). Use get_flattened_data instead.
+  return sum(color == (0, 255, 0) for color in image.convert('RGB').getdata())
+/home/slidy/rand/shale-research/shale/test/x11_tool_contract.py:51: DeprecationWarning: Image.Image.getdata is deprecated and will be removed in Pillow 14 (2027-10-15). Use get_flattened_data instead.
+  return sum(color == (0, 255, 0) for color in image.convert('RGB').getdata())
+==============================================================================
+
+=================================== 83/83 ====================================
+test:         contract - shale:contract
+start time:   14:53:56
+duration:     12.92s
+result:       exit status 0
+command:      HEADLESS_CLIENT_BIN=/home/slidy/rand/shale-research/shale/build/test/headless_client MESON_TEST_ITERATION=1 SHALE_BIN=/home/slidy/rand/shale-research/shale/build/src/shale ASAN_OPTIONS=halt_on_error=1:abort_on_error=1:print_summary=1 MALLOC_PERTURB_=238 UBSAN_OPTIONS=halt_on_error=1:abort_on_error=1:print_summary=1:print_stacktrace=1 SHALEC_BIN=/home/slidy/rand/shale-research/shale/build/shalec/shalec MSAN_OPTIONS=halt_on_error=1:abort_on_error=1:print_summary=1:print_stacktrace=1 LD_LIBRARY_PATH=/home/slidy/rand/shale-research/shale/build/subprojects/libliftoff:/home/slidy/rand/shale-research/shale/build/subprojects/wayland/src:/home/slidy/rand/shale-research/shale/build/subprojects/libdisplay-info:/home/slidy/rand/shale-research/shale/build/subprojects/scenefx:/home/slidy/rand/shale-research/shale/build/subprojects/wlroots:/home/slidy/rand/shale-research/shale/build/subprojects/seatd /home/slidy/rand/shale-research/shale/test/contract_test.sh
+----------------------------------- stdout -----------------------------------
+music=
+music=
+contract_test: all checks passed
+----------------------------------- stderr -----------------------------------
+no such binding 'super+q'
+==============================================================================
+
+
+Ok:                83
+Fail:              0

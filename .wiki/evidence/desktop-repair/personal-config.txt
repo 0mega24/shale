@@ -1,0 +1,21 @@
+Saved personal policy, 2026-10-15
+
+~/.config/shale/rules.lua (before catch-all):
+	profile("selection", {open={duration_ms=0}, show={duration_ms=0},
+	    hide={duration_ms=0}, close={duration_ms=0}, geometry={duration_ms=0}})
+	config("animation.layer.selection", "selection")
+	-- The Qt XCB screenshot overlay is an interactive utility window.
+	rule("flameshot", {focus = true})
+	rule("selection", {blur = false})
+	rule("*", {blur = true})
+
+~/.config/shale/keybinds.lua:
+Super+Ctrl+S: $HOME/.local/bin/shale-screenshot
+Super+Shift+S: $HOME/.local/bin/shale-screenshot --full
+
+~/.local/bin/flameshot == contrib/shale-flameshot
+~/.local/bin/shale-screenshot == contrib/shale-screenshot
+~/.config/flameshot/flameshot.ini: [General] useGrimAdapter=true
+~/.local/share/applications/org.flameshot.Flameshot.desktop: all Exec lines use /home/slidy/.local/bin/flameshot
+
+No global Qt platform setting changed. No active compositor/working app restarted.

@@ -1,0 +1,45 @@
+overlay.log initial client size did not recover to fixed hints
+
+compositor.log EADLESS-2: needs_frame fired, scheduling (render_locks=0)
+[DEBUG] output HEADLESS-3: needs_frame fired, scheduling (render_locks=0)
+[DEBUG] output HEADLESS-1: needs_frame fired, scheduling (render_locks=0)
+[DEBUG] output HEADLESS-2: needs_frame fired, scheduling (render_locks=0)
+[DEBUG] output HEADLESS-3: needs_frame fired, scheduling (render_locks=0)
+[DEBUG] output HEADLESS-1: needs_frame fired, scheduling (render_locks=0)
+[DEBUG] output HEADLESS-2: needs_frame fired, scheduling (render_locks=0)
+[DEBUG] output HEADLESS-3: needs_frame fired, scheduling (render_locks=0)
+[DEBUG] output HEADLESS-1: needs_frame fired, scheduling (render_locks=0)
+[DEBUG] output HEADLESS-2: needs_frame fired, scheduling (render_locks=0)
+[DEBUG] output HEADLESS-3: needs_frame fired, scheduling (render_locks=0)
+[DEBUG] output HEADLESS-1: needs_frame fired, scheduling (render_locks=0)
+[DEBUG] output HEADLESS-2: needs_frame fired, scheduling (render_locks=0)
+[DEBUG] output HEADLESS-3: needs_frame fired, scheduling (render_locks=0)
+[DEBUG] output HEADLESS-1: needs_frame fired, scheduling (render_locks=0)
+[DEBUG] output HEADLESS-2: needs_frame fired, scheduling (render_locks=0)
+[DEBUG] output HEADLESS-3: needs_frame fired, scheduling (render_locks=0)
+[DEBUG] output HEADLESS-1: needs_frame fired, scheduling (render_locks=0)
+[DEBUG] output HEADLESS-2: needs_frame fired, scheduling (render_locks=0)
+[DEBUG] output HEADLESS-3: needs_frame fired, scheduling (render_locks=0)
+[DEBUG] output HEADLESS-1: needs_frame fired, scheduling (render_locks=0)
+[DEBUG] output HEADLESS-2: needs_frame fired, scheduling (render_locks=0)
+[DEBUG] output HEADLESS-3: needs_frame fired, scheduling (render_locks=0)
+[DEBUG] output HEADLESS-1: needs_frame fired, scheduling (render_locks=0)
+[DEBUG] output HEADLESS-2: needs_frame fired, scheduling (render_locks=0)
+[DEBUG] output HEADLESS-3: needs_frame fired, scheduling (render_locks=0)
+[DEBUG] output HEADLESS-1: needs_frame fired, scheduling (render_locks=0)
+[DEBUG] output HEADLESS-2: needs_frame fired, scheduling (render_locks=0)
+[DEBUG] output HEADLESS-3: needs_frame fired, scheduling (render_locks=0)
+[DEBUG] output HEADLESS-1: needs_frame fired, scheduling (render_locks=0)
+[DEBUG] output HEADLESS-2: needs_frame fired, scheduling (render_locks=0)
+[DEBUG] output HEADLESS-3: needs_frame fired, scheduling (render_locks=0)
+[DEBUG] output HEADLESS-1: needs_frame fired, scheduling (render_locks=0)
+[DEBUG] output HEADLESS-2: needs_frame fired, scheduling (render_locks=0)
+
+Traceback (most recent call last):
+  File "/home/slidy/rand/shale-research/shale/test/x11_tool_contract.py", line 64, in <module>
+    wait(lambda: 'tool-ready' in overlay_log.read_text())
+    ~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/slidy/rand/shale-research/shale/test/x11_tool_contract.py", line 31, in wait
+    assert time.monotonic() < deadline
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError

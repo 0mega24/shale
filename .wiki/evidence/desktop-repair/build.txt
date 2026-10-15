@@ -1,0 +1,7 @@
+Implementation: e65976e (plus overlay fix 1133f1c)
+Executable: /home/slidy/rand/shale-research/shale/build/src/shale
+SHA256: 9e6b4188f5a2f90a47c45ea93f4aaf1779421a1d413eb600157463ff59329075
+Build: meson compile -C build; GCC warnings treated as errors
+Unit/contract: 83/83; meson test -C build --suite unit --suite contract -j 4 --print-errorlogs
+Real Flameshot 13.3.0 and Paint.NET 5.200.9775.2252: PASS in private three-output sessions
+Runtime: GNOME remained active; no production Shale instance was replaced
