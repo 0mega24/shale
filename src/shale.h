@@ -1432,6 +1432,7 @@ bool shale_tiled_move_preview_tick(struct shale_server *server, uint32_t now);
 struct wlr_box shale_tiled_empty_drop_box(struct wlr_box box, double scale);
 void shale_toplevel_request_attention(struct shale_toplevel *top,
 				      const char *reason);
+bool shale_xwayland_wants_focus(struct shale_toplevel *top);
 void shale_xwayland_set_activated(struct shale_toplevel *top, bool activated);
 void shale_xwayland_reconfigure_decorations(struct shale_toplevel *top);
 void shale_xwayland_constrain_size(struct shale_toplevel *top, int *width,

@@ -66,7 +66,9 @@ static void xwayland_surface_commit(struct wl_listener *listener, void *data) {
 		shale_overview_mark_dirty(toplevel->server, toplevel->node->id);
 }
 
-static bool override_redirect_focus(struct shale_toplevel *top) {
+bool shale_xwayland_wants_focus(struct shale_toplevel *top) {
+	if (!top->xwayland_surface || !top->xwayland_surface->override_redirect)
+		return true;
 	char value[32];
 	if (shale_rule_match_option(top->server, top, "focus", value,
 				    sizeof(value))) {
@@ -77,8 +79,11 @@ static bool override_redirect_focus(struct shale_toplevel *top) {
 		    !strcmp(value, "0"))
 			return false;
 	}
-	return wlr_xwayland_surface_override_redirect_wants_focus(
-	    top->xwayland_surface);
+	struct wlr_xwayland_surface *x = top->xwayland_surface;
+	if (x->hints && (x->hints->flags & XCB_ICCCM_WM_HINT_INPUT) &&
+	    !x->hints->input)
+		return false;
+	return wlr_xwayland_surface_override_redirect_wants_focus(x);
 }
 
 static void xwayland_surface_grab_focus(struct wl_listener *listener,
@@ -88,7 +93,7 @@ static void xwayland_surface_grab_focus(struct wl_listener *listener,
 	    wl_container_of(listener, top, xwayland_grab_focus);
 	if (top->scene_tree && top->scene_tree->node.enabled &&
 	    top->xwayland_surface->override_redirect &&
-	    override_redirect_focus(top))
+	    shale_xwayland_wants_focus(top))
 		shale_focus_toplevel(top, top->xwayland_surface->surface);
 }
 
@@ -166,11 +171,17 @@ static void xwayland_surface_map(struct wl_listener *listener, void *data) {
 		return;
 	}
 	if (toplevel->xwayland_surface->override_redirect) {
+		struct wlr_xwayland_surface *x = toplevel->xwayland_surface;
+		shale_log_debug(
+		    "xwayland popup: xid=%u hints=%u input=%d focus=%d",
+		    x->window_id, x->hints ? x->hints->flags : 0,
+		    x->hints ? (int)x->hints->input : -1,
+		    shale_xwayland_wants_focus(toplevel));
 		wlr_scene_node_set_position(&toplevel->scene_tree->node,
 					    toplevel->xwayland_surface->x,
 					    toplevel->xwayland_surface->y);
 		wlr_scene_node_set_enabled(&toplevel->scene_tree->node, true);
-		if (override_redirect_focus(toplevel)) {
+		if (shale_xwayland_wants_focus(toplevel)) {
 			shale_focus_toplevel(
 			    toplevel, toplevel->xwayland_surface->surface);
 		}
@@ -213,9 +224,16 @@ static void xwayland_surface_dissociate(struct wl_listener *listener,
 		toplevel->dim_overlay = NULL;
 		toplevel->shadow = NULL;
 	}
-	if (toplevel->image_capture_tree != NULL) {
-		wlr_scene_node_destroy(&toplevel->image_capture_tree->node);
+	/* The subsurface tree is a wl_surface addon and may already have
+	 * destroyed itself before Xwayland's dissociate listener runs (Wine
+	 * reuses menu XIDs with fresh wl_surfaces). Only the independent scene
+	 * root is owned here; destroying the cached child is a double free. */
+	if (toplevel->image_capture_scene != NULL) {
+		wlr_scene_node_destroy(
+		    &toplevel->image_capture_scene->tree.node);
+		toplevel->image_capture_scene = NULL;
 		toplevel->image_capture_tree = NULL;
+		toplevel->image_capture_source = NULL;
 	}
 }
 

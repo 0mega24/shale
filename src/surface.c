@@ -2054,7 +2054,8 @@ void shale_toplevel_map(struct shale_toplevel *toplevel) {
 	}
 	if (toplevel->activation_urgent && toplevel->node) {
 		toplevel->activation_urgent = false;
-		shale_toplevel_request_attention(toplevel, "xdg-initial-activation");
+		shale_toplevel_request_attention(toplevel,
+						 "xdg-initial-activation");
 	}
 	shale_overview_request_rebuild(toplevel->server);
 }
@@ -2362,7 +2363,10 @@ static void xdg_toplevel_request_fullscreen(struct wl_listener *listener,
 }
 
 static bool toplevel_capture_create(struct shale_toplevel *toplevel) {
-	if (toplevel->server->session_locked) {
+	/* A persistent X11 menu XID can be temporarily dissociated from its
+	 * wl_surface. Restore its capture scene on associate, not on unlock. */
+	if (toplevel->server->session_locked ||
+	    !shale_toplevel_surface(toplevel)) {
 		return true;
 	}
 	toplevel->image_capture_scene = wlr_scene_create();

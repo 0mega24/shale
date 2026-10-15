@@ -373,6 +373,11 @@ void shale_focus_toplevel(struct shale_toplevel *toplevel,
 	}
 	if (shale_layer_focus_exclusive(server))
 		return;
+	/* Menus/tooltips inherit their X11 owner's keyboard focus/grab. Moving
+	 * seat focus to an unfocusable OR popup deactivates the owner and makes
+	 * Wine dismiss the menu on the opening click's release. */
+	if (!shale_xwayland_wants_focus(toplevel))
+		return;
 	shale_toplevel_set_minimized(toplevel, false);
 	/* A modal xdg child receives attempts to focus its parent. Nesting is
 	 * bounded even though wlroots rejects parent cycles. */

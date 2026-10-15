@@ -1,3 +1,7 @@
+xwayland_lifecycle_unit = executable('test_xwayland_lifecycle',
+  files('test_xwayland_lifecycle.c') + [xdg_shell_protocol_h], dependencies: shale_lib_dep)
+test('xwayland_lifecycle', xwayland_lifecycle_unit, suite: 'unit')
+
 tablet_unit = executable('test_tablet', files('test_tablet.c') + [xdg_shell_protocol_h], dependencies: shale_lib_dep)
 test('tablet', tablet_unit, suite: 'unit')
 
@@ -219,6 +223,11 @@ if wayland_client.found()
       depends: [shale_exe, shalec_exe, input_driver_exe, overlay_client_exe],
       env: {'SHALE_BIN': shale_exe.full_path(), 'SHALEC_BIN': shalec_exe.full_path(),
             'INPUT_DRIVER_BIN': input_driver_exe.full_path(), 'OVERLAY_CLIENT_BIN': overlay_client_exe.full_path()})
+    test('x11_popup_lifecycle', find_program('x11_overlay_contract.py'),
+      suite: 'contract', timeout: 30,
+      depends: [shale_exe, shalec_exe, input_driver_exe, overlay_client_exe],
+      env: {'SHALE_BIN': shale_exe.full_path(), 'SHALEC_BIN': shalec_exe.full_path(),
+            'INPUT_DRIVER_BIN': input_driver_exe.full_path(), 'OVERLAY_CLIENT_BIN': overlay_client_exe.full_path(), 'SHALE_OVERLAY_MENU': '1'})
   endif
   desktop_protocol_cases = ['shell-map', 'xdg-shell', 'clipboard', 'primary', 'idle', 'power', 'foreign', 'bell', 'registry', 'content-type', 'dmabuf', 'output-scale', 'virtual-pointer', 'virtual-keyboard', 'shortcuts', 'dialog', 'icon', 'legacy-drm', 'export-dmabuf', 'color-management', 'text-input', 'input-method', 'tearing', 'workspace', 'pacing', 'drag-drop', 'drag-invalid', 'toplevel-drag', 'transient-seat', 'activation', 'window-state', 'popup', 'fullscreen-output', 'initial-fullscreen', 'layer-focus', 'foreign-controls', 'cursor-shape', 'subsurface', 'kde-decoration', 'viewport', 'fractional-scale', 'single-pixel', 'alpha', 'presentation', 'decoration', 'wlr-clipboard', 'gamma', 'foreign-parent', 'dialog-default', 'urgency']
   foreach protocol_case : desktop_protocol_cases

@@ -51,7 +51,7 @@ with tempfile.TemporaryDirectory(prefix='shale-overlay-regression-') as director
 
     try:
         Path(directory, 'shale').mkdir()
-        Path(directory, 'shale/init.lua').write_text('rule("OverlayProbe", {focus=true})\n')
+        Path(directory, 'shale/init.lua').write_text('' if env.get('SHALE_OVERLAY_MENU') else 'rule("OverlayProbe", {focus=true})\n')
         compositor = start([env.get('SHALE_COMPOSITOR_OVERRIDE', env['SHALE_BIN'])], 'compositor')
         log = Path(directory) / 'compositor.log'
         wait(lambda: (Path(directory) / 'shale-socket').exists() and
@@ -73,6 +73,15 @@ with tempfile.TemporaryDirectory(prefix='shale-overlay-regression-') as director
         command('button 0')
         wait(lambda: 'drag verified' in overlay_log.read_text())
         assert green_pixels('after') == 320 * 240
+        # Wine reuses menu XIDs while Xwayland replaces their wl_surfaces.
+        # Teardown may destroy the capture subtree before dissociate runs.
+        for attempt in range(1, 13):
+            command('key 57 1')
+            command('key 57 0')
+            wait(lambda: f'remapped {attempt}\n' in overlay_log.read_text())
+            assert green_pixels(f'remapped-{attempt}') == 320 * 240
+        command('key 30 1')
+        command('key 30 0')
         assert overlay.poll() is None
         print('PASS: 76800 exact green pixels before, during and after real pointer drag; '
               'client-local press/release and motion verified across an output boundary')

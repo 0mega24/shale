@@ -76,10 +76,61 @@ with tempfile.TemporaryDirectory(prefix='shale-paint-copy-') as copy:
         s.input('move 1396 360 3840 720')
         s.input('button 1')
         s.input('button 0')
+        time.sleep(.4)
         after = s.capture('paint-tools-interactive')
-        toolbar = (1290, 85, 1630, 112)
+        main_box = next(w for w in windows() if 'Untitled - Paint.NET' in w['title'])['rectangle']
+        toolbar = (main_box['x'] + 8, main_box['y'] + 57, main_box['x'] + 348, main_box['y'] + 84)
         assert ImageChops.difference(before.crop(toolbar), after.crop(toolbar)).getbbox(), 'Tools click did not change the main toolbar'
         s.ipc('node', '-f', main['id'])
         time.sleep(.3)
         s.capture('paint-parent-focused').crop((1280, 0, 2560, 720)).save(s.path / 'paint-palettes.png')
         print('PASS: real Tools input changed main toolbar; all palettes remain above focused parent', flush=True)
+
+        # Menus are Wine override-redirect windows with InputHint=false.
+        # The opening release must retain owner keyboard focus and menu pixels.
+        main = next(w for w in windows() if 'Untitled - Paint.NET' in w['title'])
+        box = main['rectangle']
+        def click_at(x, y):
+            s.input(f'move {x} {y} 3840 720')
+            s.input('button 1')
+            s.input('button 0')
+        for repeat in range(3):
+            for name, offset in [('File', 25), ('Edit', 60), ('View', 97), ('Image', 135),
+                                 ('Layers', 180), ('Adjustments', 237), ('Effects', 290)]:
+                before = s.capture('menu-before')
+                click_at(box['x'] + offset, box['y'] + 17)
+                time.sleep(.2)
+                after = s.capture(f'menu-{repeat}-{name}')
+                region = (box['x'] + offset, box['y'] + 35,
+                          box['x'] + offset + 90, box['y'] + 105)
+                difference = ImageChops.difference(before.crop(region), after.crop(region))
+                assert sum(count for count, color in difference.getcolors(90 * 70) if max(color) > 10) > 1000, name + ' menu did not stay visible'
+                assert next(w for w in windows() if w['focused'])['id'] == main['id'], name + ' stole owner focus'
+                s.input('key 1 1')
+                s.input('key 1 0')
+        print('PASS: 21 real top-bar menu open/Escape cycles retain popup pixels and owner focus', flush=True)
+        # Exercise an actual menu command, not only open/dismiss.
+        click_at(box['x'] + 25, box['y'] + 17)
+        click_at(box['x'] + 60, box['y'] + 44)
+        s.wait(lambda: any(w['title'] == 'New' for w in windows()))
+        s.capture('file-new-command')
+        s.input('key 1 1')
+        s.input('key 1 0')
+        s.wait(lambda: not any(w['title'] == 'New' for w in windows()))
+        print('PASS: File > New opens its real dialog and Escape dismisses it', flush=True)
+        click_at(box['x'] + box['width'] - 40, box['y'] + 17)
+        s.wait(lambda: any(w['title'] == 'Settings' for w in windows()))
+        time.sleep(.7)  # Wait for dialog presentation before coordinate input.
+        settings = next(w for w in windows() if w['title'] == 'Settings')
+        sb = settings['rectangle']
+        for label, row, dark in [('Dark', 227, True), ('Light', 209, False)]:
+            click_at(sb['x'] + 305, sb['y'] + 155)
+            time.sleep(.2)
+            popup = s.capture('theme-dropdown-' + label)
+            assert next(w for w in windows() if w['focused'])['id'] == settings['id']
+            click_at(sb['x'] + 305, sb['y'] + row)
+            time.sleep(.5)
+            image = s.capture('theme-selected-' + label)
+            color = image.getpixel((sb['x'] + 400, sb['y'] + 300))
+            assert (max(color) < 100) if dark else (min(color) > 180), (label, color)
+            print('PASS: actual Color Scheme dropdown selected', label, 'rendered background', color, flush=True)
