@@ -70,6 +70,18 @@ Real Flameshot passes exact comparisons at both monitor boundaries and across al
 
 All automated application checks use isolated three-output 1280×720 sessions. Physical monitor placement, mixed scales and the user's next real Shale session remain pending. No working application or active compositor was restarted. Existing lock/capture security tests remain mandatory.
 
+## October 15 physical menu failure and replacement fix
+
+The initial isolated checks did not cover Paint.NET top-bar menus or Color Scheme. The user's 11:03:45 physical session segfaulted in SceneFX `scene_node_get_root`; the same crash was reproduced on the first File-menu click under gdb. This was Shale's stale capture-child pointer, not proof of a SceneFX rendering fault.
+
+The Wayland subsurface scene is a surface addon and may auto-destroy before Xwayland emits dissociate. The compositor owns the independent capture scene root; destroying its cached child again is a use-after-free. Dissociate now destroys the root and clears tree/source references. Unlock does not construct a capture tree without an associated surface; a later associate recreates it. Capture/lock security contracts still pass.
+
+Wine popups explicitly advertise InputHint=false even when their window type is insufficient for wlroots' heuristic. Map, grab and ordinary click focus must share that policy. Such popups keep their owner's keyboard focus and X11 grab; pointer events still go to the popup. An explicit interactive OR focus rule still overrides this policy, so Flameshot retains immediate keyboard cancellation.
+
+`test_xwayland_lifecycle.c` directly exercises the dissociate callback in both addon destruction orders over 64 cycles, lock/unlock while dissociated and the no-input policy. Building the fixture with the previous b8d3def callback produces SIGSEGV; the current callback passes. `x11_popup_lifecycle` uses a real X11 parent and no-input popup, checks exact pixels and owner key delivery after a drag and 12 remaps. The installed-app `paint_workflow.py` now checks 21 top-bar open/dismiss cycles, File → New, and actual Dark/Light selection in addition to palettes. The complete suite is **85/85**; real Paint.NET passes in isolation. Physical retest is pending; the user's two other acceptance checks were not reached.
+
+Evidence: [physical crash and gdb reproduction](../evidence/desktop-repair/paint-menu-crash.txt), [old callback failure](../evidence/desktop-repair/paint-menu-unit-before.txt), [real application checks](../evidence/desktop-repair/paint-menus.txt), [current suite](../evidence/desktop-repair/checks.txt).
+
 ## Primary references
 
 - [Flameshot 13.3 capture widget](https://github.com/flameshot-org/flameshot/blob/v13.3.0/src/widgets/capture/capturewidget.cpp), [selection widget](https://github.com/flameshot-org/flameshot/blob/v13.3.0/src/widgets/capture/selectionwidget.cpp), [grim/portal backend](https://github.com/flameshot-org/flameshot/blob/v13.3.0/src/utils/screengrabber.cpp), [desktop detection](https://github.com/flameshot-org/flameshot/blob/v13.3.0/src/utils/desktopinfo.cpp).

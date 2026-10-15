@@ -1,0 +1,25 @@
+Physical session, preserved logs: /tmp/shale-user-crash-20261015/
+Oct 15 11:03:45 slide-pf5tm6b kernel: shale[4082364]: segfault at 99 ip 0000782e427e6865 sp 00007ffe66445120 error 4 in libscenefx-0.5.so[1c865,782e427d4000+20000] likely on CPU 7 (core 3, socket 0)
+
+Fault address resolves to scene_node_get_root, SceneFX wlr_scene.c:90.
+
+Independent copied-prefix Paint.NET reproduction under gdb: opening first File menu.
+Thread 1 (Thread 0x7ffff67f72c0 (LWP 4089542) "shale"):
+#0  0x00007ffff7f9a865 in scene_node_get_root (node=0x555556576030) at ../subprojects/scenefx/types/scene/wlr_scene.c:90
+#1  0x00007ffff7f9a99b in wlr_scene_node_destroy (node=0x555556576030) at ../subprojects/scenefx/types/scene/wlr_scene.c:141
+#2  0x00005555555afaa1 in xwayland_surface_dissociate (listener=0x5555561c0008, data=0x0) at ../src/xwayland.c:217
+#3  0x00007ffff7deb4dc in wl_signal_emit_mutable (signal=<optimized out>, data=0x0) at ../subprojects/wayland/src/wayland-server.c:2576
+#4  0x00007ffff7f07672 in xwayland_surface_dissociate (xsurface=0x5555561bf650) at ../subprojects/wlroots/xwayland/xwm.c:554
+#5  0x00007ffff7f09877 in xwayland_surface_handle_addon_destroy (addon=0x5555561bf6a8) at ../subprojects/wlroots/xwayland/xwm.c:1138
+#6  0x00007ffff7ef7a08 in wlr_addon_set_finish (set=0x555556044f38) at ../subprojects/wlroots/util/addon.c:18
+#7  0x00007ffff7eb9b88 in surface_handle_resource_destroy (resource=0x555556572490) at ../subprojects/wlroots/types/wlr_compositor.c:731
+#8  0x00007ffff7de9898 in remove_and_destroy_resource (element=0x555556572490, data=<optimized out>, flags=0) at ../subprojects/wayland/src/wayland-server.c:811
+#9  0x00007ffff7eb7d9c in surface_handle_destroy (client=0x55555613ab70, resource=0x555556572490) at ../subprojects/wlroots/types/wlr_compositor.c:65
+#10 0x00007ffff73bd056 in ??? () at /usr/lib/x86_64-linux-gnu/libffi.so.8
+#11 0x00007ffff73b8d16 in ??? () at /usr/lib/x86_64-linux-gnu/libffi.so.8
+#12 0x00007ffff73bb7ae in ffi_call () at /usr/lib/x86_64-linux-gnu/libffi.so.8
+#13 0x00007ffff7defe38 in wl_closure_invoke (closure=0x55555669a5c0, flags=2, target=<optimized out>, opcode=0, data=<optimized out>) at ../subprojects/wayland/src/connection.c:1243
+#14 0x00007ffff7dea4c7 in wl_client_connection_data (fd=<optimized out>, mask=<optimized out>, data=0x55555613ab70) at ../subprojects/wayland/src/wayland-server.c:498
+#15 0x00007ffff7ded7f2 in wl_event_loop_dispatch (loop=0x5555555f2b70, timeout=<optimized out>, timeout@entry=-1) at ../subprojects/wayland/src/event-loop.c:1059
+#16 0x00007ffff7deae15 in wl_display_run (display=0x5555555f2a80) at ../subprojects/wayland/src/wayland-server.c:1741
+#17 0x0000555555568e73 in main (argc=1, argv=0x7fffffffdbe8) at ../src/main.c:525

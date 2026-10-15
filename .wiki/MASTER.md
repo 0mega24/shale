@@ -1,6 +1,6 @@
 > Repository snapshot of the authoritative Obsidian note `~/Vault/Projects/Shale research/Master record.md`. Edit the vault note, then run `python3 scripts/sync-wiki-master.py`; do not maintain a second plan here.
 
-<!-- vault-source-sha256: 38174a0a5f79a6c42ab0f03dc8e67fb78bd2632433dc36d7f1ea7eaf9195381b -->
+<!-- vault-source-sha256: 5c47518752738eb35af955a82dcea5d516c9f3adde0d3eda35d379dc3bbf1884 -->
 
 # Shale master record
 
@@ -587,11 +587,25 @@ Historical material stays under `.wiki/archive` with a supersession notice. Logs
 | Urgency acknowledgement | Successful normal focus clears urgency for click, keyboard binding and user activation, including same-surface focus. Animation ticks retain the orange border until acknowledgement. | Real rendered border and input regressions pass. |
 | Activation requests | Check actual keyboard focus and visible desktop, rather than cached focus alone. Denied/background native or X11 requests demand attention without switching applications/desktops; requests within the already foreground Wine transient family remain usable. Already focused requests do not re-arm urgency. | Native and X11 contracts pass. Debug logs identify future attention reasons. |
 
+### Physical menu crash and theme dropdown follow-up — 2026-10-15 11:03
+
+> [!warning] Physical acceptance failed; replacement fix built, physical retest pending
+> The user's Shale session crashed while interacting with Paint.NET top-bar menus. The Color Scheme dropdown also failed. The two remaining user acceptance checks were not attempted after the crash. Earlier isolated palette/capture checks did not cover those menu paths and were insufficient evidence for them.
+
+- **Crash confirmed:** `/run/user/1000/shale-session.log` ends with lost Wayland connections; the kernel records Shale PID 4082364 segfaulting at **11:03:45**, inside `libscenefx-0.5.so`, offset `0x1c865`. That address resolves to `scene_node_get_root()`. This is evidence of the failed session, not an inference from a static screenshot. Original logs were preserved at `/tmp/shale-user-crash-20261015/`.
+- **Reproduced cause:** a copied-prefix Paint.NET run crashes on its first File-menu attempt under gdb. `xwayland_surface_dissociate()` destroys a cached `image_capture_tree` that the Wayland surface's addon teardown has already freed. The resulting use-after-free/double destruction reaches SceneFX with an invalid scene node. The same X11 menu XID can acquire fresh Wayland surfaces repeatedly.
+- **Lifetime fix:** destroy the independently owned capture scene root, then clear scene/tree/source references. Do not dereference the auto-destroyed child. Lock/unlock skips capture restoration for a temporarily dissociated X11 window; association recreates it when a real surface exists.
+- **Dropdown cause:** Wine's menus and combo lists advertise `WM_HINTS InputHint=false` (observed flags 103, input 0). Shale nevertheless focused those override-redirect windows, deactivated the owner and dismissed the popup. Normal focus now respects no-input popup policy; pointer input still reaches the menu, while the owner's X11 keyboard focus/grab is retained. Explicit interactive-overlay focus rules, including Flameshot's, remain effective.
+- **Replacement build:** commit `e396bad` (`fix(xwayland): repair Wine popup lifetime and owner focus`). The new lifecycle unit exercises 64 teardown/recreation cycles with both child-destruction orders and lock/unlock while dissociated. The previous `b8d3def` callback segfaults against that fixture; the fixed code passes. A real X11 popup contract verifies owner keyboard input and exact pixels through clicks/remaps.
+- **Actual Paint.NET acceptance in isolation:** all four earlier palette checks pass; **21** top-bar open/Escape cycles preserve menu pixels and owner focus; **File → New** opens the real dialog; **Dark** and **Light** selections change the rendered interface to `(40,40,40)` and `(240,240,240)` at the checked settings background. This used a copy of the existing Wine data, with no reset or modification of the original prefix/settings.
+- **Current checks:** **85/85** units/contracts pass, including session lock, capture revocation and security context. Evidence: repository `.wiki/evidence/desktop-repair/paint-menu-crash.txt`, `paint-menu-unit-before.txt`, `paint-menus.txt`, updated `checks.txt`, and menu/theme PNGs; the existing TV verification view is updated.
+- **Next physical session:** start the new `build/src/shale`; first retest a top-bar command and Settings → Color Scheme (Dark/Light), then continue the two checks interrupted by the crash. GNOME is currently running. No active compositor or working application was restarted for this fix. Physical success is not yet claimed.
+
 ### Verification and built versus live state
 
-- Final unit/contract suite: **83/83**, including session lock, capture revocation and security context checks. Real Flameshot and real Paint.NET application scripts also pass in isolated three-output sessions.
+- Final unit/contract suite: **85/85**, including session lock, capture revocation and security context checks. Real Flameshot and real Paint.NET application scripts also pass in isolated three-output sessions.
 - Fresh inspection found GNOME running, not an active Shale session. No compositor or working application was restarted/closed. Application validation used private display sockets, private D-Bus and a copy of the existing Paint.NET data; historical process/window IDs were not reused.
-- Implementation commits: `1133f1c` (overlay regression) and `e65976e` (end-to-end desktop repair).
+- Implementation commits: `1133f1c` (overlay regression) `e65976e` (initial desktop repair), and `e396bad` (menu lifetime/focus follow-up).
 - Final executable: `/home/slidy/rand/shale-research/shale/build/src/shale`. Start the next Shale session with this build; a config reload alone cannot load these source fixes. Personal launcher, desktop entry, selector profile and bindings are saved for that session.
 - **Physical validation remains pending**: the user's monitor arrangement, mixed scales and real session interaction have not been exercised. Native Flameshot multi-output fullscreen remains limited; the tested practical route is XCB + grim.
 - Reproduction/code/policy documentation: repository `.wiki/reference/desktop-repair.md`. Sanitized logs and actual captures: `.wiki/evidence/desktop-repair/`. Tests: `test/x11_overlay_contract.py`, `test/x11_tool_contract.py`, `test/screenshot_workflow.py`, `test/desktop_protocol_contract.py urgency`, optional `test/flameshot_workflow.py` and `test/paint_workflow.py`.
