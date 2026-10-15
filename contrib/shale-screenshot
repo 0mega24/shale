@@ -1,0 +1,19 @@
+#!/bin/sh
+# Keep selection cancellation and failed captures from creating visible files.
+set -eu
+case "${1:-}" in
+    '') region=$(slurp) || exit "$?"; [ -n "$region" ] || exit 1; set -- -g "$region" ;;
+    --full) set -- ;;
+    *) echo 'usage: shale-screenshot [--full]' >&2; exit 2 ;;
+esac
+directory="$HOME/Pictures/Screenshots"
+mkdir -p "$directory"
+temporary=$(mktemp "$directory/.screenshot-$(date +%Y%m%d-%H%M%S).XXXXXX.png")
+trap 'rm -f -- "$temporary"' EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM
+grim "$@" "$temporary"
+name=${temporary##*/}
+file="$directory/${name#.}"
+mv -- "$temporary" "$file"
+printf '%s\n' "$file"

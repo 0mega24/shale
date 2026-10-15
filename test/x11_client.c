@@ -7,6 +7,7 @@
 #include <xcb/xcb.h>
 
 static volatile sig_atomic_t running = 1;
+static xcb_window_t kept_tool;
 
 static void handle_signal(int signal_number) {
 	(void)signal_number;
@@ -63,6 +64,138 @@ static void request_state(xcb_connection_t *c, xcb_window_t root,
 	}
 	fprintf(stderr, "state %u enable %d timed out\n", state, enable);
 	exit(3);
+}
+
+static void assert_geometry(xcb_connection_t *c, xcb_window_t win, int x, int y,
+			    int width, int height, int border) {
+	usleep(150000);
+	xcb_get_geometry_reply_t *g =
+	    xcb_get_geometry_reply(c, xcb_get_geometry(c, win), NULL);
+	if (!g || g->x != x || g->y != y || g->width != width ||
+	    g->height != height || g->border_width != 0) {
+		fprintf(
+		    stderr,
+		    "client geometry expected %d,%d %dx%d; got %d,%d %dx%d\n",
+		    x, y, width, height, g ? g->x : 0, g ? g->y : 0,
+		    g ? g->width : 0, g ? g->height : 0);
+		exit(5);
+	}
+	free(g);
+	xcb_get_property_reply_t *r = xcb_get_property_reply(
+	    c,
+	    xcb_get_property(c, 0, win, atom(c, "_NET_FRAME_EXTENTS"),
+			     XCB_ATOM_CARDINAL, 0, 4),
+	    NULL);
+	if (!r || xcb_get_property_value_length(r) != 16) {
+		fprintf(stderr, "missing frame extents\n");
+		exit(6);
+	}
+	uint32_t *extents = xcb_get_property_value(r);
+	for (int i = 0; i < 4; i++)
+		if (extents[i] != (uint32_t)border) {
+			fprintf(stderr, "frame extents %u expected %d\n",
+				extents[i], border);
+			exit(7);
+		}
+	free(r);
+}
+static void set_motif(xcb_connection_t *c, xcb_window_t win, bool border) {
+	uint32_t hints[5] = {2, 0, border ? 1 : 0, 0, 0};
+	xcb_atom_t a = atom(c, "_MOTIF_WM_HINTS");
+	xcb_change_property(c, XCB_PROP_MODE_REPLACE, win, a, a, 32, 5, hints);
+	xcb_flush(c);
+}
+
+static void check_floating_geometry(xcb_connection_t *c, xcb_screen_t *screen,
+				    xcb_window_t parent) {
+	xcb_window_t tool = xcb_generate_id(c);
+	uint32_t background = 0x00ff00;
+	xcb_create_window(c, XCB_COPY_FROM_PARENT, tool, screen->root, 80, 90,
+			  196, 116, 0, XCB_WINDOW_CLASS_INPUT_OUTPUT,
+			  screen->root_visual, XCB_CW_BACK_PIXEL, &background);
+	xcb_change_property(c, XCB_PROP_MODE_REPLACE, tool,
+			    XCB_ATOM_WM_TRANSIENT_FOR, XCB_ATOM_WINDOW, 32, 1,
+			    &parent);
+	uint32_t hints[18] = {0};
+	hints[0] = (1u << 4) | (1u << 5); /* PMinSize | PMaxSize */
+	hints[5] = hints[7] = 200;
+	hints[6] = hints[8] = 120;
+	xcb_change_property(c, XCB_PROP_MODE_REPLACE, tool,
+			    XCB_ATOM_WM_NORMAL_HINTS, XCB_ATOM_WM_SIZE_HINTS,
+			    32, 18, hints);
+	xcb_map_window(c, tool);
+	xcb_flush(c);
+	usleep(700000);
+	xcb_get_geometry_reply_t *initial =
+	    xcb_get_geometry_reply(c, xcb_get_geometry(c, tool), NULL);
+	if (!initial || initial->width != 200 || initial->height != 120) {
+		fprintf(stderr,
+			"initial client size did not recover to fixed hints\n");
+		exit(8);
+	}
+	free(initial);
+	for (int i = 0; i < 4; i++) {
+		uint32_t geometry[] = {80, 90, 210, 130};
+		xcb_configure_window(c, tool,
+				     XCB_CONFIG_WINDOW_X | XCB_CONFIG_WINDOW_Y |
+					 XCB_CONFIG_WINDOW_WIDTH |
+					 XCB_CONFIG_WINDOW_HEIGHT,
+				     geometry);
+		xcb_flush(c);
+		usleep(100000);
+		xcb_get_geometry_reply_t *g =
+		    xcb_get_geometry_reply(c, xcb_get_geometry(c, tool), NULL);
+		if (!g || g->width != 200 || g->height != 120) {
+			fprintf(stderr,
+				"floating client size changed on "
+				"configure %d: %dx%d at %d,%d\n",
+				i, g ? g->width : 0, g ? g->height : 0,
+				g ? g->x : 0, g ? g->y : 0);
+			free(g);
+			exit(4);
+		}
+		free(g);
+		assert_geometry(c, tool, 80, 90, 200, 120, 2);
+	}
+	uint32_t move_x = 100;
+	xcb_configure_window(c, tool, XCB_CONFIG_WINDOW_X, &move_x);
+	xcb_flush(c);
+	assert_geometry(c, tool, 100, 90, 200, 120, 2);
+	uint32_t height = 130;
+	xcb_configure_window(c, tool, XCB_CONFIG_WINDOW_HEIGHT, &height);
+	xcb_flush(c);
+	assert_geometry(c, tool, 100, 90, 200, 120, 2);
+	uint32_t move_y = 110;
+	xcb_configure_window(c, tool, XCB_CONFIG_WINDOW_Y, &move_y);
+	xcb_flush(c);
+	assert_geometry(c, tool, 100, 110, 200, 120, 2);
+	set_motif(c, tool, false);
+	assert_geometry(c, tool, 100, 110, 200, 120, 0);
+	set_motif(c, tool, true);
+	assert_geometry(c, tool, 100, 110, 200, 120, 2);
+	set_motif(c, tool, false);
+	assert_geometry(c, tool, 100, 110, 200, 120, 0);
+	uint32_t final[] = {80, 90, 210, 130};
+	xcb_configure_window(c, tool,
+			     XCB_CONFIG_WINDOW_X | XCB_CONFIG_WINDOW_Y |
+				 XCB_CONFIG_WINDOW_WIDTH |
+				 XCB_CONFIG_WINDOW_HEIGHT,
+			     final);
+	xcb_flush(c);
+	assert_geometry(c, tool, 80, 90, 200, 120, 0);
+	if (getenv("SHALE_KEEP_TOOL")) {
+		kept_tool = tool;
+		uint32_t mask = XCB_EVENT_MASK_BUTTON_PRESS;
+		xcb_change_window_attributes(c, tool, XCB_CW_EVENT_MASK, &mask);
+		xcb_flush(c);
+		printf("tool-ready %u\n", tool);
+		fflush(stdout);
+		return;
+	}
+	xcb_destroy_window(c, tool);
+	xcb_flush(c);
+	printf("floating client content geometry preserved across four "
+	       "requests\n");
 }
 
 int main(void) {
@@ -136,6 +269,7 @@ int main(void) {
 	usleep(50000);
 	xcb_destroy_window(conn, menu);
 	xcb_flush(conn);
+	check_floating_geometry(conn, screen, win);
 	printf("x11 maximize/fullscreen round trips and override-redirect "
 	       "lifecycle passed\n");
 	printf("mapped\n");
@@ -143,6 +277,14 @@ int main(void) {
 
 	while (running) {
 		xcb_generic_event_t *event = xcb_poll_for_event(conn);
+		if (event && (event->response_type & 127) == XCB_BUTTON_PRESS) {
+			xcb_button_press_event_t *button = (void *)event;
+			if (button->event == kept_tool) {
+				printf("tool-click %d %d\n", button->event_x,
+				       button->event_y);
+				fflush(stdout);
+			}
+		}
 		free(event);
 		usleep(10000);
 	}

@@ -207,22 +207,29 @@ if wayland_client.found()
     files('wayland_input_driver.c') + desktop_protocol_generated + [xdg_shell_client_h, xdg_shell_client_c],
     dependencies: [wayland_client, xkbcommon])
   if xcb.found()
+    pattern_client_exe = executable('x11_pattern_client', files('x11_pattern_client.c'), dependencies: xcb)
     overlay_client_exe = executable('x11_overlay_client', files('x11_overlay_client.c'), dependencies: xcb)
+    test('screenshot_workflow', find_program('screenshot_workflow.py'),
+      suite: 'contract', timeout: 30,
+      depends: [shale_exe, shalec_exe, input_driver_exe, pattern_client_exe],
+      env: {'SHALE_BIN': shale_exe.full_path(), 'SHALEC_BIN': shalec_exe.full_path(),
+            'INPUT_DRIVER_BIN': input_driver_exe.full_path(), 'PATTERN_CLIENT_BIN': pattern_client_exe.full_path()})
     test('x11_overlay_input_render', find_program('x11_overlay_contract.py'),
       suite: 'contract', timeout: 30,
       depends: [shale_exe, shalec_exe, input_driver_exe, overlay_client_exe],
       env: {'SHALE_BIN': shale_exe.full_path(), 'SHALEC_BIN': shalec_exe.full_path(),
             'INPUT_DRIVER_BIN': input_driver_exe.full_path(), 'OVERLAY_CLIENT_BIN': overlay_client_exe.full_path()})
   endif
-  desktop_protocol_cases = ['shell-map', 'xdg-shell', 'clipboard', 'primary', 'idle', 'power', 'foreign', 'bell', 'registry', 'content-type', 'dmabuf', 'output-scale', 'virtual-pointer', 'virtual-keyboard', 'shortcuts', 'dialog', 'icon', 'legacy-drm', 'export-dmabuf', 'color-management', 'text-input', 'input-method', 'tearing', 'workspace', 'pacing', 'drag-drop', 'drag-invalid', 'toplevel-drag', 'transient-seat', 'activation', 'window-state', 'popup', 'fullscreen-output', 'initial-fullscreen', 'layer-focus', 'foreign-controls', 'cursor-shape', 'subsurface', 'kde-decoration', 'viewport', 'fractional-scale', 'single-pixel', 'alpha', 'presentation', 'decoration', 'wlr-clipboard', 'gamma', 'foreign-parent', 'dialog-default']
+  desktop_protocol_cases = ['shell-map', 'xdg-shell', 'clipboard', 'primary', 'idle', 'power', 'foreign', 'bell', 'registry', 'content-type', 'dmabuf', 'output-scale', 'virtual-pointer', 'virtual-keyboard', 'shortcuts', 'dialog', 'icon', 'legacy-drm', 'export-dmabuf', 'color-management', 'text-input', 'input-method', 'tearing', 'workspace', 'pacing', 'drag-drop', 'drag-invalid', 'toplevel-drag', 'transient-seat', 'activation', 'window-state', 'popup', 'fullscreen-output', 'initial-fullscreen', 'layer-focus', 'foreign-controls', 'cursor-shape', 'subsurface', 'kde-decoration', 'viewport', 'fractional-scale', 'single-pixel', 'alpha', 'presentation', 'decoration', 'wlr-clipboard', 'gamma', 'foreign-parent', 'dialog-default', 'urgency']
   foreach protocol_case : desktop_protocol_cases
     test('wayland_' + protocol_case, find_program('desktop_protocol_contract.py'),
       args: [protocol_case],
-      depends: [shale_exe, shalec_exe, desktop_protocol_client_exe, headless_client_exe],
+      depends: [shale_exe, shalec_exe, desktop_protocol_client_exe, headless_client_exe, input_driver_exe],
       env: {
         'SHALE_BIN': shale_exe.full_path(),
         'SHALEC_BIN': shalec_exe.full_path(),
         'DESKTOP_PROTOCOL_CLIENT_BIN': desktop_protocol_client_exe.full_path(),
+        'INPUT_DRIVER_BIN': input_driver_exe.full_path(),
         'HEADLESS_CLIENT_BIN': headless_client_exe.full_path(),
       },
       timeout: 30, suite: 'contract',
@@ -467,6 +474,11 @@ if xcb.found()
     dependencies: [xcb],
   )
 
+  test('x11_tool_input_render', find_program('x11_tool_contract.py'),
+    suite: 'contract', timeout: 30,
+    depends: [shale_exe, shalec_exe, input_driver_exe, x11_client_exe],
+    env: {'SHALE_BIN': shale_exe.full_path(), 'SHALEC_BIN': shalec_exe.full_path(),
+          'INPUT_DRIVER_BIN': input_driver_exe.full_path(), 'X11_CLIENT_BIN': x11_client_exe.full_path()})
   contract_xwayland_test = find_program('contract_xwayland.sh')
   test(
     'contract_xwayland_startup',

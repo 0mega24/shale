@@ -428,6 +428,11 @@ void shale_focus_toplevel(struct shale_toplevel *toplevel,
 		}
 	}
 	server->focused_toplevel = toplevel;
+	/* Successful user focus acknowledges attention, including a repeat
+	 * focus request for the already focused surface. Denied focus above
+	 * must leave attention untouched. */
+	if (toplevel->node && (toplevel->node->flags & NODE_FLAG_URGENT))
+		shale_tree_set_flag(toplevel, NODE_FLAG_URGENT, false);
 	if (prev_toplevel != NULL && prev_toplevel != toplevel) {
 		shale_border_update(prev_toplevel, false);
 		shale_effects_apply_toplevel(prev_toplevel);

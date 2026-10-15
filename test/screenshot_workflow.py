@@ -1,0 +1,58 @@
+#!/usr/bin/env python3
+"""Actual slurp/grim selection pixels and cancellation in an isolated desktop."""
+from pathlib import Path
+import os
+import subprocess
+import time
+from PIL import Image, ImageChops
+from desktop_session import DesktopSession
+
+config = '''
+config("corner.radius", 12)
+config("blur.enabled", true)
+config("blur.strength", 10)
+profile("selection", {open={duration_ms=0}, close={duration_ms=0}})
+config("animation.layer.selection", "selection")
+rule("selection", {blur=false})
+rule("*", {blur=true})
+rule("DesktopPattern", {state="floating", border=false, corner_radius=0})
+'''
+with DesktopSession(config, directory=os.environ.get("SHALE_CAPTURE_DEBUG")) as session:
+    root = Path(__file__).resolve().parents[1]
+    _, log = session.start([os.environ.get('PATTERN_CLIENT_BIN', str(root/'build/test/x11_pattern_client')), str(session.path/'pattern-go')], 'pattern')
+    session.wait(lambda: 'DesktopPattern' in session.ipc('query', '--windows'))
+    (session.path/'pattern-go').touch()
+    session.wait(lambda: 'pattern-ready' in log.read_text())
+    time.sleep(.6)
+    before = session.capture('desktop')
+    print('pattern windows', session.ipc('query', '--windows'))
+    assert before.size == (3840, 720)
+    env = {'HOME':str(session.path/'home'), 'WAYLAND_DEBUG':'client'}
+    process, log = session.start([str(root/'contrib/shale-screenshot')], 'selection', extra=env)
+    session.wait(lambda: 'ack_configure' in log.read_text() and '"selection"' in log.read_text())
+    time.sleep(.2)
+    session.input('move 100 100 3840 720')
+    session.input('button 1')
+    session.input('move 350 280 3840 720')
+    selected = session.capture('selection-active')
+    # Exclude slurp's selection border; the selected desktop must remain sharp.
+    box = (140,140,220,180)
+    assert ImageChops.difference(selected.crop(box), before.crop(box)).getbbox() is None, ('selection overlay changed pixels', before.getpixel((150,150)), selected.getpixel((150,150)), before.getpixel((154,150)), selected.getpixel((154,150)))
+    session.input('button 0')
+    session.wait(lambda: process.poll() is not None)
+    assert process.returncode == 0, log.read_text()[-1500:]
+    directory = session.path/'home/Pictures/Screenshots'
+    files = list(directory.glob('*.png'))
+    assert len(files)==1, files
+    with Image.open(files[0]) as result:
+        assert result.size==(251,181), result.size
+        assert ImageChops.difference(result.convert('RGB'), before.crop((100,100,351,281))).getbbox() is None, 'saved pixels differ from desktop region'
+    process, log = session.start([str(root/'contrib/shale-screenshot')], 'cancel', extra=env)
+    session.wait(lambda: 'ack_configure' in log.read_text())
+    session.input('key 1 1')
+    session.input('key 1 0')
+    session.wait(lambda: process.poll() is not None)
+    assert process.returncode != 0
+    assert list(directory.glob('*.png'))==files
+    assert not list(directory.glob('.*.png'))
+    print('PASS: real slurp pointer drag remains sharp under catch-all blur; grim saved exact 251x181 desktop pixels; Escape leaves no file')

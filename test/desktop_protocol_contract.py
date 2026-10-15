@@ -52,6 +52,11 @@ with tempfile.TemporaryDirectory(prefix='shale-desktop-protocols-') as runtime:
             time.sleep(.01)
         raise AssertionError(client_log.read_text()[-4000:])
 
+    if case == 'urgency':
+        config = Path(runtime) / 'config/shale/init.lua'
+        config.parent.mkdir(parents=True)
+        config.write_text('bind("a", "' + runtime + '/focus-target.sh")\n')
+
     try:
         compositor, log = start('SHALE_BIN', 'compositor')
         deadline = time.monotonic() + 10
@@ -64,7 +69,7 @@ with tempfile.TemporaryDirectory(prefix='shale-desktop-protocols-') as runtime:
         wait_for(client, client_log, 'ready')
         assert case in {'all', 'shell-map', 'clipboard', 'primary', 'foreign',
                         'xdg-shell', 'power', 'idle', 'bell', 'registry',
-                        'dmabuf', 'content-type', 'output-scale', 'virtual-pointer', 'virtual-keyboard', 'shortcuts', 'dialog', 'icon', 'legacy-drm', 'export-dmabuf', 'color-management', 'text-input', 'input-method', 'tearing', 'workspace', 'pacing', 'drag-drop', 'drag-invalid', 'toplevel-drag', 'transient-seat', 'activation', 'window-state', 'popup', 'fullscreen-output', 'initial-fullscreen', 'layer-focus', 'foreign-controls', 'cursor-shape', 'subsurface', 'viewport', 'fractional-scale', 'single-pixel', 'alpha', 'presentation', 'decoration', 'kde-decoration', 'wlr-clipboard', 'gamma', 'foreign-parent', 'dialog-default'}, case
+                        'dmabuf', 'content-type', 'output-scale', 'virtual-pointer', 'virtual-keyboard', 'shortcuts', 'dialog', 'icon', 'legacy-drm', 'export-dmabuf', 'color-management', 'text-input', 'input-method', 'tearing', 'workspace', 'pacing', 'drag-drop', 'drag-invalid', 'toplevel-drag', 'transient-seat', 'activation', 'window-state', 'popup', 'fullscreen-output', 'initial-fullscreen', 'layer-focus', 'foreign-controls', 'cursor-shape', 'subsurface', 'viewport', 'fractional-scale', 'single-pixel', 'alpha', 'presentation', 'decoration', 'kde-decoration', 'wlr-clipboard', 'gamma', 'foreign-parent', 'dialog-default', 'urgency'}, case
         if case == 'foreign-parent':
             command('foreign-parent')
         if case == 'gamma':
@@ -198,6 +203,88 @@ with tempfile.TemporaryDirectory(prefix='shale-desktop-protocols-') as runtime:
             assert next(w for w in json.loads(ipc('query', '--windows')) if w['app_id'] == 'desktop-protocol-test')['visible']
         if case in ('all', 'popup'):
             command('popup')
+        if case == 'urgency':
+            from PIL import Image
+            target = json.loads(ipc('query', '-T'))['root']['id']
+            def target_node():
+                def walk(value):
+                    if isinstance(value, dict):
+                        if value.get('id') == target and 'flags' in value:
+                            return value
+                        for child in value.values():
+                            found = walk(child)
+                            if found:
+                                return found
+                    elif isinstance(value, list):
+                        for child in value:
+                            found = walk(child)
+                            if found:
+                                return found
+                return walk(json.loads(ipc('query', '-n', target, '-T')))
+            other, other_log = start('HEADLESS_CLIENT_BIN', 'other')
+            wait_for(other, other_log, 'mapped')
+            deadline = time.monotonic() + 5
+            while not any(w['focused'] and w['app_id'] != 'desktop-protocol-test' for w in json.loads(ipc('query', '--windows'))):
+                assert time.monotonic() < deadline
+                time.sleep(.02)
+            ipc('config', 'urgent_border_color', '#E5533D')
+            ipc('config', 'focused_border_color', '#3366CC')
+            ipc('node', target, '-g', 'urgent=on')
+            assert 'urgent' in target_node()['flags']
+            box = target_node()['rectangle']
+            path = Path(runtime) / 'urgent.png'
+            time.sleep(.6)
+            subprocess.run(['grim', str(path)], env=env, check=True)
+            with Image.open(path) as image:
+                assert image.convert('RGB').getpixel((box['x']+1, box['y'] + box['height']//2)) == (229, 83, 61), (box, sorted(image.convert('RGB').getcolors(image.width*image.height), reverse=True)[:12])
+            # Click acknowledges urgency; the wire client verifies real input.
+            command('virtual-pointer')
+            assert 'urgent' not in target_node()['flags']
+            # Repeated focus of the already focused window also acknowledges it.
+            ipc('node', target, '-g', 'urgent=on')
+            ipc('node', '-f', target)
+            assert 'urgent' not in target_node()['flags']
+            # A real keyboard binding follows the same focus path.
+            focus_script = Path(runtime) / 'focus-target.sh'
+            focus_script.write_text('#!/bin/sh\nexec "' + env['SHALEC_BIN'] + '" node -f ' + target + '\n')
+            focus_script.chmod(0o700)
+            ipc('node', target, '-g', 'urgent=on')
+            subprocess.run([env['INPUT_DRIVER_BIN']], input='key 30 1\nkey 30 0\nquit\n',
+                           env=env, text=True, check=True, capture_output=True)
+            deadline = time.monotonic() + 5
+            while 'urgent' in target_node()['flags']:
+                assert time.monotonic() < deadline
+                time.sleep(.02)
+            # A denied activation while already focused must not re-arm urgency.
+            command('activation-no-serial')
+            command('activate')
+            assert 'urgent' not in target_node()['flags']
+            owner = ipc('query', '-d', 'focused', '-D').strip()
+            ipc('monitor', 'HEADLESS-1', '-a', 'urgency-other')
+            ipc('desktop', '-f', 'urgency-other')
+            command('activation-no-serial')
+            command('activate')
+            assert ipc('query', '-d', 'focused', '-D').strip() == 'urgency-other'
+            # Hidden node still belongs to the original desktop tree.
+            tree = json.loads(ipc('query', '-n', target, '-T'))
+            def flags_in(value):
+                if isinstance(value, dict):
+                    if value.get('id') == target and 'flags' in value:
+                        return value['flags']
+                    for child in value.values():
+                        result = flags_in(child)
+                        if result is not None:
+                            return result
+                if isinstance(value, list):
+                    for child in value:
+                        result = flags_in(child)
+                        if result is not None:
+                            return result
+            assert 'urgent' in flags_in(tree)
+            ipc('desktop', '-f', owner)
+            ipc('node', '-f', target)
+            assert 'urgent' not in target_node()['flags']
+            print('PASS: attention pixels, click/keyboard focus acknowledgement, focused and denied/background activation')
         if case in ('all', 'activation'):
             owner = ipc('query', '-d', 'focused', '-D').strip()
             command('virtual-pointer')

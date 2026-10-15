@@ -50,6 +50,8 @@ with tempfile.TemporaryDirectory(prefix='shale-overlay-regression-') as director
             return sum(color == (0, 255, 0) for color in image.convert('RGB').getdata())
 
     try:
+        Path(directory, 'shale').mkdir()
+        Path(directory, 'shale/init.lua').write_text('rule("OverlayProbe", {focus=true})\n')
         compositor = start([env.get('SHALE_COMPOSITOR_OVERRIDE', env['SHALE_BIN'])], 'compositor')
         log = Path(directory) / 'compositor.log'
         wait(lambda: (Path(directory) / 'shale-socket').exists() and
@@ -61,6 +63,9 @@ with tempfile.TemporaryDirectory(prefix='shale-overlay-regression-') as director
         driver = start([env['INPUT_DRIVER_BIN']], 'driver', pipe=True)
         assert driver_line() == 'ready'
         assert green_pixels('before') == 320 * 240
+        command('key 30 1')
+        command('key 30 0')
+        wait(lambda: 'keyboard verified' in overlay_log.read_text())
         command('move 1230 80 3840 720')
         command('button 1')
         assert green_pixels('pressed') == 320 * 240

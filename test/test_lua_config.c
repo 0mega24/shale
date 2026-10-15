@@ -55,6 +55,7 @@ static void remove_init_lua(void) {
 static void setup_server(struct shale_server *server) {
 	memset(server, 0, sizeof(*server));
 	wl_list_init(&server->children);
+	wl_list_init(&server->capture_toplevels);
 	wl_list_init(&server->outputs);
 	wl_list_init(&server->floating.entries);
 	wl_list_init(&server->ipc.connections);

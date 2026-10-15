@@ -1,0 +1,145 @@
+#!/usr/bin/env python3
+"""Render and click a Wine-style undecorated palette; test rule precedence."""
+import os
+import json
+from pathlib import Path
+import re
+import select
+import subprocess
+import tempfile
+import time
+from PIL import Image
+
+with tempfile.TemporaryDirectory(prefix='shale-overlay-regression-') as directory:
+    env = dict(os.environ, XDG_RUNTIME_DIR=directory, XDG_CONFIG_HOME=directory,
+               WAYLAND_DISPLAY='wayland-0', WLR_BACKENDS='headless',
+               WLR_HEADLESS_OUTPUTS='3', WLR_RENDERER='gles2', WLR_LIBINPUT_NO_DEVICES='1')
+    processes = []
+    streams = []
+
+    def start(args, name, pipe=False):
+        output = open(Path(directory) / (name + '.log'), 'w')
+        streams.append(output)
+        p = subprocess.Popen(args, env=env, stdin=subprocess.PIPE if pipe else subprocess.DEVNULL,
+                             stdout=subprocess.PIPE if pipe else output, stderr=output, text=True)
+        processes.append(p)
+        return p
+
+    def wait(predicate):
+        deadline = time.monotonic() + 10
+        while not predicate():
+            assert time.monotonic() < deadline
+            assert compositor.poll() is None
+            time.sleep(.02)
+
+    def driver_line():
+        assert select.select([driver.stdout], [], [], 5)[0]
+        return driver.stdout.readline().strip()
+
+    def command(text):
+        driver.stdin.write(text + '\n')
+        driver.stdin.flush()
+        assert driver_line() == 'done ' + text
+        time.sleep(.06)
+
+    def green_pixels(label):
+        time.sleep(.1)
+        path = Path(directory) / (label + '.png')
+        subprocess.run(['grim', str(path)], env=env, check=True, capture_output=True)
+        with Image.open(path) as image:
+            assert image.size == (3840, 720)
+            return sum(color == (0, 255, 0) for color in image.convert('RGB').getdata())
+
+    try:
+        Path(directory, 'shale').mkdir()
+        Path(directory, 'shale/init.lua').write_text('config("corner.radius", 12)\nconfig("shadow.enabled", true)\n')
+        compositor = start([env.get('SHALE_COMPOSITOR_OVERRIDE', env['SHALE_BIN'])], 'compositor')
+        log = Path(directory) / 'compositor.log'
+        wait(lambda: (Path(directory) / 'shale-socket').exists() and
+             re.search(r'xwayland: DISPLAY=(:\d+)', log.read_text()))
+        env['DISPLAY'] = re.search(r'xwayland: DISPLAY=(:\d+)', log.read_text())[1]
+        env['SHALE_KEEP_TOOL'] = '1'
+        overlay = start([env['X11_CLIENT_BIN']], 'overlay')
+        overlay_log = Path(directory) / 'overlay.log'
+        wait(lambda: 'tool-ready' in overlay_log.read_text())
+        driver = start([env['INPUT_DRIVER_BIN']], 'driver', pipe=True)
+        assert driver_line() == 'ready'
+        assert green_pixels('before') == 200 * 120
+        # Input at the top-left pixel catches an invisible rounded clip or
+        # stale frame/content offset that a rectangle-only assertion misses.
+        command('move 80 90 3840 720')
+        command('button 1')
+        command('button 0')
+        wait(lambda: 'tool-click 0 0' in overlay_log.read_text())
+        command('move 90 100 3840 720')
+        command('button 1')
+        command('button 0')
+        wait(lambda: 'tool-click 10 10' in overlay_log.read_text())
+        assert green_pixels('clicked') == 200 * 120
+        def ipc(*args):
+            return subprocess.check_output([env['SHALEC_BIN'], *args], env=env, text=True)
+        parent=next(w for w in json.loads(ipc('query','--windows')) if w['app_id']=='XProbe')
+        ipc('node',parent['id'],'-t','floating')
+        parent_xid=subprocess.check_output(['xdotool','search','--class','XProbe'],env=env,text=True).strip().splitlines()[0]
+        subprocess.run(['xdotool','windowmove',parent_xid,'0','0','windowsize',parent_xid,'1000','600'],env=env,check=True)
+        time.sleep(.3)
+        ipc('node','-f',parent['id'])
+        assert green_pixels('parent-focused')==200*120, 'parent obscured its tool palette'
+        tool_xid = re.search(r'tool-ready (\d+)', overlay_log.read_text())[1]
+        def assert_client_frame(border):
+            geometry = subprocess.check_output(['xdotool', 'getwindowgeometry', '--shell', tool_xid],
+                                               env=env, text=True)
+            values = dict(line.split('=') for line in geometry.splitlines())
+            assert tuple(int(values[k]) for k in ('X', 'Y', 'WIDTH', 'HEIGHT')) == (80, 90, 200, 120), values
+            extents = subprocess.check_output(['xprop', '-id', tool_xid, '_NET_FRAME_EXTENTS'],
+                                              env=env, text=True).split('=', 1)[1]
+            assert [int(v) for v in extents.split(',')] == [border] * 4, extents
+        assert_client_frame(0)
+        tool_window = next(w for w in json.loads(ipc('query', '--windows')) if w['id'] != parent['id'])
+        owner = tool_window['monitor']['name'] + '/' + tool_window['desktop']['name']
+        ipc('monitor', tool_window['monitor']['name'], '-a', 'background')
+        ipc('desktop', '-f', 'background')
+        assert ipc('query', '-d', 'focused', '-D').strip() == 'background', ipc('query', '--windows')
+        subprocess.run(['xdotool', 'windowactivate', tool_xid], env=env, check=True)
+        time.sleep(.15)
+        assert ipc('query', '-d', 'focused', '-D').strip() == 'background', ('background X11 activation stole focus', ipc('query', '--windows'))
+        assert 'urgent' in json.loads(ipc('query', '-n', tool_window['id'], '-T'))['root']['flags']
+        ipc('desktop', '-f', owner)
+        time.sleep(.5)
+        assert green_pixels('workspace-restored') == 200 * 120
+        ipc('node', tool_window['id'], '-g', 'urgent=on')
+        command('move 90 100 3840 720')
+        command('button 1')
+        command('button 0')
+        assert 'urgent' not in json.loads(ipc('query', '-n', tool_window['id'], '-T'))['root']['flags'], ipc('query', '--windows')
+        subprocess.run(['xdotool', 'windowactivate', tool_xid], env=env, check=True)
+        time.sleep(.1)
+        assert 'urgent' not in json.loads(ipc('query', '-n', tool_window['id'], '-T'))['root']['flags'], ipc('query', '--windows')
+        # Dynamic explicit rules override Motif and can be removed again.
+        ipc('rule', '-a', '*', 'border=on')
+        time.sleep(.2)
+        assert green_pixels('forced-border') > 0
+        assert_client_frame(2)
+        ipc('rule', '-r', 'all')
+        time.sleep(.2)
+        assert green_pixels('restored') == 200 * 120
+        assert_client_frame(0)
+        assert overlay.poll() is None
+        print('PASS: fixed client hints, partial configure positions, dynamic Motif/frame extents; '
+              '24000 unrounded content pixels and exact corner/interior pointer delivery; rule override/removal')
+    except BaseException:
+        for path in Path(directory).glob('*.log'):
+            print(path.name, path.read_text()[-2500:])
+        raise
+    finally:
+        for p in reversed(processes):
+            if p.poll() is None:
+                p.terminate()
+        for p in reversed(processes):
+            try:
+                p.wait(timeout=3)
+            except subprocess.TimeoutExpired:
+                p.kill()
+                p.wait()
+        for stream in streams:
+            stream.close()

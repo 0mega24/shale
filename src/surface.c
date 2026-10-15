@@ -244,7 +244,10 @@ static void animation_apply_box(struct shale_toplevel *toplevel,
 				    box.y + bw);
 	sync_toplevel_content_crop(toplevel, width, height);
 	bool focused = shale_toplevel_is_focused(toplevel->server, toplevel);
-	shale_border_update_box(toplevel, box, focused, false, bw == 0);
+	shale_border_update_box(toplevel, box, focused,
+				toplevel->node &&
+				    (toplevel->node->flags & NODE_FLAG_URGENT),
+				bw == 0);
 	shale_fx_blur_toplevel_update_box(toplevel, box);
 	schedule_effect_frame(toplevel->server);
 }
@@ -840,33 +843,14 @@ static int effect_border_width(struct shale_toplevel *toplevel) {
 	if (toplevel == NULL) {
 		return 0;
 	}
-	struct shale_node *n = toplevel->node;
-	if (n == NULL) {
-		struct shale_desktop *d =
-		    shale_focused_desktop(toplevel->server);
-		int bw = shale_config_get_int_for_desktop(toplevel->server, d,
-							  "border_width", 2);
-		if (bw > 0) {
-			return bw;
-		}
+	if (toplevel->node != NULL)
+		return shale_toplevel_border_width(toplevel);
+	if (!shale_toplevel_server_decorations(toplevel))
 		return 0;
-	}
-	struct shale_desktop *d =
-	    shale_node_owning_desktop(toplevel->server, n);
-	bool hide = (d != NULL && d->layout == DESKTOP_MONOCLE &&
-		     shale_config_get_bool_for_desktop(
-			 toplevel->server, d, "borderless_monocle", true)) ||
-		    n->state == NODE_FULLSCREEN ||
-		    (n->flags & NODE_FLAG_BORDERLESS) != 0;
-	if (hide) {
-		return 0;
-	}
+	struct shale_desktop *d = shale_focused_desktop(toplevel->server);
 	int bw = shale_config_get_int_for_desktop(toplevel->server, d,
 						  "border_width", 2);
-	if (bw > 0) {
-		return bw;
-	}
-	return 0;
+	return bw > 0 ? bw : 0;
 }
 
 static struct shale_desktop *
@@ -1119,9 +1103,13 @@ void shale_toplevel_set_size(struct shale_toplevel *toplevel, int width,
 		wlr_xdg_toplevel_set_size(toplevel->xdg_toplevel, width,
 					  height);
 	} else if (toplevel->xwayland_surface != NULL) {
-		wlr_xwayland_surface_configure(
-		    toplevel->xwayland_surface, toplevel->scene_tree->node.x,
-		    toplevel->scene_tree->node.y, width, height);
+		int bw = shale_toplevel_border_width(toplevel);
+		int x = toplevel->node ? toplevel->node->rectangle.x + bw
+				       : toplevel->scene_tree->node.x;
+		int y = toplevel->node ? toplevel->node->rectangle.y + bw
+				       : toplevel->scene_tree->node.y;
+		wlr_xwayland_surface_configure(toplevel->xwayland_surface, x, y,
+					       width, height);
 	}
 }
 
@@ -1136,8 +1124,7 @@ void shale_toplevel_set_activated(struct shale_toplevel *toplevel,
 		wlr_xdg_toplevel_set_activated(toplevel->xdg_toplevel,
 					       activated);
 	} else if (toplevel->xwayland_surface != NULL) {
-		wlr_xwayland_surface_activate(toplevel->xwayland_surface,
-					      activated);
+		shale_xwayland_set_activated(toplevel, activated);
 	}
 	if (toplevel->foreign_handle != NULL) {
 		wlr_foreign_toplevel_handle_v1_set_activated(
@@ -1736,6 +1723,9 @@ void shale_rule_effects_reapply_all(struct shale_server *server) {
 	wl_list_for_each(scratch, &server->scratchpad.entries, link) {
 		reapply_rule_effects_toplevel(scratch->toplevel);
 	}
+	struct shale_toplevel *top;
+	wl_list_for_each(top, &server->capture_toplevels, capture_link)
+	    shale_xwayland_reconfigure_decorations(top);
 }
 
 static struct shale_desktop *rule_desktop(struct shale_server *server,
@@ -1860,9 +1850,10 @@ static struct wlr_box transient_floating_box(struct shale_toplevel *toplevel,
 		box.width = bounds.width / 3;
 		box.height = bounds.height / 3;
 	}
+	shale_xwayland_constrain_size(toplevel, &box.width, &box.height);
 	int bw = shale_config_get_int_for_desktop(toplevel->server, d,
 						  "border_width", 2);
-	if (bw > 0) {
+	if (bw > 0 && shale_toplevel_server_decorations(toplevel)) {
 		box.width += bw * 2;
 		box.height += bw * 2;
 	}
@@ -1902,6 +1893,32 @@ static void apply_requested_fullscreen(struct shale_toplevel *toplevel) {
 		return;
 	shale_toplevel_request_fullscreen(toplevel, xdg->requested.fullscreen,
 					  xdg->requested.fullscreen_output);
+}
+
+void shale_toplevel_request_attention(struct shale_toplevel *top,
+				      const char *reason) {
+	if (!top || !top->node)
+		return;
+	struct wlr_surface *focused =
+	    top->server->seat
+		? top->server->seat->keyboard_state.focused_surface
+		: NULL;
+	struct shale_desktop *owner =
+	    top->floating_entry
+		? top->floating_entry->desktop
+		: shale_node_owning_desktop(top->server, top->node);
+	bool visible = owner && owner->monitor && owner->monitor->desk == owner;
+	bool acknowledged = visible && focused &&
+			    wlr_surface_get_root_surface(focused) ==
+				shale_toplevel_surface(top) &&
+			    top->scene_tree && top->scene_tree->node.enabled &&
+			    !top->server->session_locked;
+	bool urgent = !acknowledged;
+	shale_log_debug(
+	    "attention: node=0x%x app=%s reason=%s urgent=%s", top->node->id,
+	    shale_toplevel_app_id(top) ? shale_toplevel_app_id(top) : "",
+	    reason, urgent ? "true" : "false");
+	shale_tree_set_flag(top, NODE_FLAG_URGENT, urgent);
 }
 
 bool shale_toplevel_activate_visible(struct shale_toplevel *top) {
@@ -2037,7 +2054,7 @@ void shale_toplevel_map(struct shale_toplevel *toplevel) {
 	}
 	if (toplevel->activation_urgent && toplevel->node) {
 		toplevel->activation_urgent = false;
-		shale_tree_set_flag(toplevel, NODE_FLAG_URGENT, true);
+		shale_toplevel_request_attention(toplevel, "xdg-initial-activation");
 	}
 	shale_overview_request_rebuild(toplevel->server);
 }
@@ -2714,9 +2731,9 @@ static void xdg_activation_request_activate(struct wl_listener *listener,
 		top->activation_urgent = !allowed;
 	} else if (allowed) {
 		if (!shale_toplevel_activate_visible(top))
-			shale_tree_set_flag(top, NODE_FLAG_URGENT, true);
+			shale_toplevel_request_attention(top, "xdg-activation");
 	} else
-		shale_tree_set_flag(top, NODE_FLAG_URGENT, true);
+		shale_toplevel_request_attention(top, "xdg-activation");
 }
 
 struct kde_decoration_policy {

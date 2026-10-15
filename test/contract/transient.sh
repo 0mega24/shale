@@ -20,7 +20,18 @@ if [ -x "${HEADLESS_CLIENT_BIN:-}" ]; then
 		sleep 0.1
 	done
 
-	out=$("$SHALEC_BIN" query -T -n focused)
+	# Client roundtrip/log output can precede compositor map/focus completion.
+	# Wait for the actual child, retaining the focus and geometry assertions.
+	i=0
+	while :; do
+		out=$("$SHALEC_BIN" query -T -n focused)
+		case "$out" in
+			*'"title":"shale-contract-test-child"'*) break ;;
+		esac
+		i=$((i + 1))
+		[ "$i" -ge 100 ] && break
+		sleep 0.05
+	done
 	case "$out" in
 		*'"title":"shale-contract-test-child"'*'"state":"floating"'*) ;;
 		*'"state":"floating"'*'"title":"shale-contract-test-child"'*) ;;

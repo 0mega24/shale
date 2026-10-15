@@ -613,6 +613,7 @@ struct shale_server {
 	struct wlr_scene_output_layout *scene_layout;
 	struct wlr_scene_tree *fx_layers[SHALE_FX_LAYER_COUNT];
 	struct wlr_xwayland *xwayland;
+	uint32_t xwayland_frame_extents_atom;
 	struct wl_listener new_xwayland_surface;
 
 	struct wlr_xdg_shell *xdg_shell;
@@ -861,6 +862,8 @@ struct shale_toplevel {
 	struct shale_animation_state anim;
 	struct wlr_box last_outer_box;
 	bool has_outer_box;
+	int applied_border_width;
+	bool xwayland_frame_extents_set;
 	int last_synced_content_w;
 	int last_synced_content_h;
 	int last_requested_tiled_w;
@@ -883,6 +886,11 @@ struct shale_toplevel {
 	struct wl_listener request_move;
 	struct wl_listener request_resize;
 	struct wl_listener xwayland_geometry;
+	struct wl_listener xwayland_decorations;
+	struct wl_listener xwayland_size_hints;
+	struct wl_listener xwayland_hints;
+	struct wl_listener xwayland_grab_focus;
+	struct wl_listener xwayland_attention;
 	struct wl_listener request_maximize;
 	struct wl_listener request_minimize;
 	struct wl_listener request_fullscreen;
@@ -1422,6 +1430,15 @@ enum shale_tiled_drop_zone shale_tiled_drop_box(struct wlr_box target,
 						struct wlr_box *preview);
 bool shale_tiled_move_preview_tick(struct shale_server *server, uint32_t now);
 struct wlr_box shale_tiled_empty_drop_box(struct wlr_box box, double scale);
+void shale_toplevel_request_attention(struct shale_toplevel *top,
+				      const char *reason);
+void shale_xwayland_set_activated(struct shale_toplevel *top, bool activated);
+void shale_xwayland_reconfigure_decorations(struct shale_toplevel *top);
+void shale_xwayland_constrain_size(struct shale_toplevel *top, int *width,
+				   int *height);
+void shale_xwayland_frame_extents(struct shale_toplevel *top, int border);
+bool shale_toplevel_server_decorations(struct shale_toplevel *toplevel);
+int shale_toplevel_border_width(struct shale_toplevel *toplevel);
 void shale_toplevel_apply_outer_box(struct shale_toplevel *toplevel,
 				    struct wlr_box box);
 void shale_toplevel_apply_outer_box_immediate(struct shale_toplevel *toplevel,

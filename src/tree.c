@@ -1123,12 +1123,36 @@ static bool node_in_borderless_monocle(struct shale_server *server,
 						 "borderless_monocle", true);
 }
 
-static int visible_border_width(struct shale_toplevel *toplevel) {
+/* Explicit border rules take precedence over the client's Motif preference.
+ * Keep the preference separate from NODE_FLAG_BORDERLESS so an IPC borderless
+ * flag remains independently effective and hint changes cannot erase it. */
+bool shale_toplevel_server_decorations(struct shale_toplevel *top) {
+	if (!top)
+		return false;
+	if (!top->xwayland_surface)
+		return true;
+	char value[32];
+	if (shale_rule_match_option(top->server, top, "border", value,
+				    sizeof(value))) {
+		if (!strcmp(value, "true") || !strcmp(value, "on") ||
+		    !strcmp(value, "1"))
+			return true;
+		if (!strcmp(value, "false") || !strcmp(value, "off") ||
+		    !strcmp(value, "0"))
+			return false;
+	}
+	return !top->xwayland_surface ||
+	       !(top->xwayland_surface->decorations &
+		 WLR_XWAYLAND_SURFACE_DECORATIONS_NO_BORDER);
+}
+
+int shale_toplevel_border_width(struct shale_toplevel *toplevel) {
 	struct shale_node *n = NULL;
 	if (toplevel != NULL) {
 		n = toplevel->node;
 	}
-	if (n == NULL || node_in_borderless_monocle(toplevel->server, n) ||
+	if (n == NULL || !shale_toplevel_server_decorations(toplevel) ||
+	    node_in_borderless_monocle(toplevel->server, n) ||
 	    n->state == NODE_FULLSCREEN ||
 	    (n->flags & NODE_FLAG_BORDERLESS) != 0) {
 		return 0;
@@ -1257,6 +1281,8 @@ static void apply_outer_box_with_border(struct shale_toplevel *toplevel,
 		}
 	}
 
+	shale_xwayland_frame_extents(toplevel, bw);
+	toplevel->applied_border_width = bw;
 	toplevel->node->rectangle = box;
 	int width = positive_or_one(box.width - bw * 2);
 	int height = positive_or_one(box.height - bw * 2);
@@ -1303,7 +1329,7 @@ static void apply_outer_box_with_border(struct shale_toplevel *toplevel,
 void shale_toplevel_apply_outer_box(struct shale_toplevel *toplevel,
 				    struct wlr_box box) {
 	apply_outer_box_with_border(toplevel, box,
-				    visible_border_width(toplevel));
+				    shale_toplevel_border_width(toplevel));
 }
 
 void shale_toplevel_apply_outer_box_immediate(struct shale_toplevel *toplevel,
@@ -1363,6 +1389,8 @@ int shale_node_effective_corner_radius(struct shale_server *server,
 	if (n->corner_radius_override) {
 		return positive_or_zero(n->corner_radius);
 	}
+	if (n->client && !shale_toplevel_server_decorations(n->client))
+		return 0;
 	struct shale_desktop *d = config_desktop_for_node(server, n);
 	int radius =
 	    shale_config_get_int_for_desktop(server, d, "corner.radius", 0);
@@ -1592,6 +1620,8 @@ bool shale_toplevel_effective_shadow(struct shale_toplevel *toplevel) {
 	    toplevel->node->state == NODE_FULLSCREEN) {
 		return false;
 	}
+	if (!shale_toplevel_server_decorations(toplevel))
+		return false;
 	struct shale_desktop *d = config_desktop_for_toplevel(toplevel);
 	return shale_config_get_bool_for_desktop(toplevel->server, d,
 						 "shadow.enabled", false);
@@ -2068,6 +2098,38 @@ static void restack_tiled(struct shale_server *server, enum shale_layer layer) {
 	}
 }
 
+static bool transient_child_of(struct shale_toplevel *child,
+			       struct shale_toplevel *parent) {
+	if (child->xwayland_surface && parent->xwayland_surface)
+		return child->xwayland_surface->parent ==
+		       parent->xwayland_surface;
+	if (child->xdg_toplevel && parent->xdg_toplevel)
+		return child->xdg_toplevel->parent == parent->xdg_toplevel;
+	return false;
+}
+static void raise_transient_children(struct shale_server *server,
+				     struct shale_toplevel *parent,
+				     unsigned depth) {
+	if (depth >= 64)
+		return;
+	struct shale_floating_entry *entry;
+	wl_list_for_each(entry, &server->floating.entries, link) {
+		struct shale_toplevel *child = entry->toplevel;
+		if (child == parent || !child->node || !parent->node ||
+		    !child->scene_tree || !child->scene_tree->node.enabled ||
+		    child->node->layer != parent->node->layer ||
+		    !transient_child_of(child, parent))
+			continue;
+		/* Keep transient palettes above their parent, including a
+		 * fullscreen parent, while preserving the MRU order of
+		 * unrelated window families. */
+		wlr_scene_node_reparent(&child->scene_tree->node,
+					parent->scene_tree->node.parent);
+		wlr_scene_node_raise_to_top(&child->scene_tree->node);
+		raise_transient_children(server, child, depth + 1);
+	}
+}
+
 static void restack_floating(struct shale_server *server,
 			     enum shale_layer layer) {
 	struct shale_floating_entry *entry;
@@ -2077,6 +2139,7 @@ static void restack_floating(struct shale_server *server,
 		    toplevel->node->layer == layer &&
 		    toplevel->scene_tree->node.enabled) {
 			raise_toplevel(toplevel);
+			raise_transient_children(server, toplevel, 0);
 		}
 	}
 }
@@ -2090,6 +2153,7 @@ static void raise_fullscreen_toplevels(struct shale_server *server) {
 		    toplevel->scene_tree != NULL &&
 		    toplevel->scene_tree->node.enabled) {
 			raise_toplevel(toplevel);
+			raise_transient_children(server, toplevel, 0);
 		}
 	}
 }
@@ -2443,6 +2507,8 @@ void shale_border_update_box(struct shale_toplevel *toplevel, struct wlr_box r,
 				       shale_toplevel_render_opacity(toplevel));
 	int bw = shale_config_get_int_for_desktop(server, d, "border_width",
 						  BORDER_WIDTH);
+	if (toplevel->node)
+		bw = shale_toplevel_border_width(toplevel);
 	hide = hide || bw == 0;
 
 	int content_radius = shale_toplevel_effective_corner_radius(toplevel);
@@ -2688,7 +2754,8 @@ void shale_border_update(struct shale_toplevel *toplevel, bool focused) {
 	}
 	struct shale_server *server = toplevel->server;
 	struct shale_desktop *d = config_desktop_for_node(server, n);
-	bool hide = (d != NULL && d->layout == DESKTOP_MONOCLE &&
+	bool hide = !shale_toplevel_server_decorations(toplevel) ||
+		    (d != NULL && d->layout == DESKTOP_MONOCLE &&
 		     shale_config_get_bool_for_desktop(
 			 server, d, "borderless_monocle", true)) ||
 		    n->state == NODE_FULLSCREEN ||
