@@ -21,6 +21,14 @@ for every invalid input.
 The [JSON investigation](../evidence/json-parser-probe.c) is review evidence,
 not a registered regression suite. TD-05 calls for a direct JSON unit/fuzz target.
 
+## Blur rendering regression
+
+`meson test -C build blur_render --print-errorlogs` renders three tiled
+transparent windows with the SceneFX GLES renderer. It compares small updates
+and layout changes against a full repaint of the same scene, pixel for pixel.
+This test needs a working GLES/render-device environment and skips if the
+renderer cannot initialize. It is registered in the `render` suite.
+
 ## Headless contracts
 
 ```sh

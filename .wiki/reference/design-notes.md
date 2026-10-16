@@ -73,12 +73,35 @@ active desktop, focus stack, and window trees are authoritative session state.
 
 GTK and libadwaita buffers may include invisible client-side shadow margins;
 `xdg_surface.geometry` identifies the visible content within that allocation.
-wlroots offsets the scene subtree for unscaled rendering, but destination sizing
-and corner radii still operate on the complete buffer. Shale crops the root
-buffer to its declared geometry, pairs every crop with an explicit destination
-size, and reapplies both after every client commit. Subsurfaces retain their
-natural wlroots-managed size. Pointer hit-testing restores the same geometry
-offset so input and rendered content share a coordinate space.
+Firefox can draw the visible window in nested subsurfaces instead of the root.
+Shale preserves scene-helper source boxes (including buffer scale, transforms,
+and viewports), transforms all content positions and logical destination sizes
+around the geometry origin, and gives every content buffer the same rounded
+window boundary. Popups have their own surface roots and are excluded.
+
+The pinned SceneFX patch exposes a buffer-local rounding boundary independent
+of the buffer destination. Rendering, opaque-region calculation and direct
+scanout eligibility all honor it, including single-pixel buffers. Content
+listeners reapply the transform after independent subsurface commits. Input
+callbacks invert the destination scaling before invoking the surface helper;
+no extra root geometry offset is needed. Retained snapshots and overview
+previews copy and animate the shared boundary along with the buffers.
+
+## Live Blur Damage
+
+Live blur reads pixels below a window that ordinary opaque-region culling can
+hide (for example, the background behind a terminal's opaque glyphs). Visibility
+updates include the blur sampling margin and restore those dependencies before
+walking lower nodes. Each damaged frame repaints the complete sampling region
+of visible live blur nodes, including clearing its background. This costs more
+repainting than cursor-sized damage, but avoids feeding old composited window
+pixels back into the blur and avoids stale rectangular bands after layout
+changes. Other outputs and optimized background blur retain their normal paths.
+
+The renderer checks full damage by region coverage, not just bounding extents.
+The `blur_render` GLES pixel regression compares incremental frames with full
+repaints for three tiled transparent windows, cursor updates, resizing, moving,
+hiding/showing, strength changes, and wallpaper removal/restoration.
 
 ## Retained Close Animations
 

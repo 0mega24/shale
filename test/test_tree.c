@@ -3,6 +3,8 @@
 #include <string.h>
 #include <wlr/interfaces/wlr_buffer.h>
 #include <wlr/types/wlr_buffer.h>
+#include <wlr/types/wlr_compositor.h>
+#include <wlr/types/wlr_subcompositor.h>
 
 #include "shale.h"
 
@@ -452,6 +454,9 @@ static void test_close_snapshot_uses_relative_buffer_coordinates(void) {
 	    wlr_scene_buffer_create(source, buffer);
 	wlr_buffer_drop(buffer);
 	wlr_scene_node_set_position(&source_buffer->node, 5, 7);
+	wlr_scene_buffer_set_corner_clip(source_buffer,
+					 &(struct wlr_box){-5, -7, 20, 10});
+	wlr_scene_buffer_set_corner_radii(source_buffer, corner_radii_all(3));
 
 	CHECK(shale_scene_start_close_snapshot(
 	    &server, shale_fx_layer(&server, SHALE_FX_FADE), &source->node,
@@ -469,6 +474,146 @@ static void test_close_snapshot_uses_relative_buffer_coordinates(void) {
 	    wl_container_of(snapshot->children.next, copy_node, link);
 	CHECK(copy_node->x == 5);
 	CHECK(copy_node->y == 7);
+	struct wlr_scene_buffer *copy = wlr_scene_buffer_from_node(copy_node);
+	CHECK(copy->corner_clip.x == -5 && copy->corner_clip.y == -7);
+	CHECK(copy->corner_clip.width == 20 && copy->corner_clip.height == 10);
+	CHECK(copy->corners.top_left == 3);
+}
+
+/* A root with CSD margins and nested, independently committing HiDPI content.
+ * Scene helpers run for real, including their commit-time destination resets.
+ */
+static void init_content_test_surface(struct wlr_surface *surface, int width,
+				      int height) {
+	*surface = (struct wlr_surface){0};
+	surface->mapped = true;
+	surface->current.width = width;
+	surface->current.height = height;
+	surface->current.buffer_width = width * 2;
+	surface->current.buffer_height = height * 2;
+	surface->current.scale = 2;
+	wl_list_init(&surface->current.subsurfaces_above);
+	wl_list_init(&surface->current.subsurfaces_below);
+	wl_list_init(&surface->current.frame_callback_list);
+	wl_list_init(&surface->current_outputs);
+	wlr_addon_set_init(&surface->addons);
+	wl_signal_init(&surface->events.commit);
+	wl_signal_init(&surface->events.destroy);
+	pixman_region32_init(&surface->opaque_region);
+	pixman_region32_init_rect(&surface->input_region, 0, 0, width, height);
+}
+
+static void test_subsurface_content_transform(void) {
+	struct shale_server server;
+	setup_server(&server, 100, 100);
+	wl_list_init(&server.outputs);
+	server.scene = wlr_scene_create();
+	CHECK(shale_fx_scene_init(&server));
+	shale_config_set(&server, "border_width", "0");
+	shale_config_set(&server, "corner.radius", "12");
+	shale_tree_insert_receptacle(&server);
+	struct shale_node *node = server.mon->desk->root;
+	node->rectangle = (struct wlr_box){100, 50, 100, 100};
+	struct wlr_surface root, child, nested, popup;
+	init_content_test_surface(&root, 120, 140);
+	init_content_test_surface(&child, 100, 100);
+	child.current.viewport.has_src = true;
+	child.current.viewport.src = (struct wlr_fbox){5, 7, 80, 60};
+	init_content_test_surface(&nested, 40, 30);
+	init_content_test_surface(&popup, 20, 20);
+	struct wlr_subsurface sub = {.surface = &child};
+	sub.current.x = 10;
+	sub.current.y = 20;
+	wl_list_insert(&root.current.subsurfaces_above, &sub.current.link);
+	struct wlr_subsurface sub2 = {.surface = &nested};
+	sub2.current.x = 25;
+	sub2.current.y = 30;
+	wl_list_insert(&child.current.subsurfaces_above, &sub2.current.link);
+	struct wlr_xdg_surface xdg = {
+	    .surface = &root,
+	    .geometry = {10, 20, 100, 100},
+	};
+	struct wlr_xdg_toplevel xdg_top = {.base = &xdg};
+	struct shale_toplevel top = {
+	    .server = &server,
+	    .node = node,
+	    .xdg_toplevel = &xdg_top,
+	};
+	node->client = &top;
+	top.scene_tree = wlr_scene_tree_create(&server.scene->tree);
+	wlr_scene_node_set_position(&top.scene_tree->node, 100, 50);
+	struct wlr_scene_tree *root_tree =
+	    wlr_scene_tree_create(top.scene_tree);
+	wlr_scene_node_set_position(&root_tree->node, -10, -20);
+	struct wlr_scene_surface *rs =
+	    wlr_scene_surface_create(root_tree, &root);
+	struct wlr_scene_tree *child_tree = wlr_scene_tree_create(root_tree);
+	wlr_scene_node_set_position(&child_tree->node, 10, 20);
+	struct wlr_scene_surface *cs =
+	    wlr_scene_surface_create(child_tree, &child);
+	struct wlr_scene_tree *nested_tree = wlr_scene_tree_create(child_tree);
+	wlr_scene_node_set_position(&nested_tree->node, 25, 30);
+	struct wlr_scene_surface *ns =
+	    wlr_scene_surface_create(nested_tree, &nested);
+	struct wlr_scene_surface *ps =
+	    wlr_scene_surface_create(top.scene_tree, &popup);
+	shale_effects_apply_toplevel(&top);
+	CHECK(cs->buffer->dst_width == 100); /* not the 200 physical pixels */
+	CHECK(ns->buffer->dst_width == 40);
+	CHECK(cs->buffer->src_box.x == 10 && cs->buffer->src_box.y == 14);
+	CHECK(cs->buffer->src_box.width == 160 &&
+	      cs->buffer->src_box.height == 120);
+	CHECK(cs->buffer->corners.top_left == 12);
+	CHECK(ns->buffer->corner_clip.x == -25);
+	CHECK(ns->buffer->corner_clip.y == -30);
+	CHECK(ps->buffer->corners.top_left == 0); /* separate popup root */
+	CHECK(rs->buffer->src_box.width ==
+	      240); /* native source is untouched */
+	double x = 0, y = 0;
+	CHECK(!cs->buffer->point_accepts_input(cs->buffer, &x, &y));
+	x = 50;
+	y = 50;
+	CHECK(cs->buffer->point_accepts_input(cs->buffer, &x, &y));
+	CHECK(x == 50 && y == 50);
+
+	/* A visual resize scales descendants around the same geometry origin.
+	 */
+	node->rectangle.width = 50;
+	node->rectangle.height = 50;
+	shale_effects_apply_toplevel(&top);
+	CHECK(cs->buffer->dst_width == 50);
+	CHECK(ns->buffer->dst_width == 20);
+	int nx, ny;
+	wlr_scene_node_coords(&ns->buffer->node, &nx, &ny);
+	CHECK(nx == 113 && ny == 65);
+	x = 25;
+	y = 25;
+	CHECK(cs->buffer->point_accepts_input(cs->buffer, &x, &y));
+	CHECK(x == 50 && y == 50);
+	x = 30;
+	y = 35;
+	CHECK(rs->buffer->point_accepts_input(rs->buffer, &x, &y));
+	CHECK(x == 60 && y == 70); /* CSD offset is already in node position. */
+	/* A child commit must not undo the compositor's transform. */
+	wl_signal_emit_mutable(&child.events.commit, &child);
+	CHECK(cs->buffer->dst_width == 50);
+	CHECK(cs->buffer->src_box.width == 160);
+	wlr_scene_node_set_position(&ns->buffer->node, 0, 0);
+	wl_signal_emit_mutable(&nested.events.commit, &nested);
+	CHECK(ns->buffer->dst_width == 20);
+	wlr_scene_node_coords(&ns->buffer->node, &nx, &ny);
+	CHECK(nx == 113 && ny == 65);
+	node->rectangle.width = 100;
+	node->rectangle.height = 100;
+	shale_effects_apply_toplevel(&top);
+	CHECK(cs->buffer->dst_width == 100);
+	CHECK(ns->buffer->node.x == 0 && ns->buffer->node.y == 0);
+	wlr_scene_node_destroy(&server.scene->tree.node);
+	struct wlr_surface *surfaces[] = {&root, &child, &nested, &popup};
+	for (size_t i = 0; i < 4; i++) {
+		pixman_region32_fini(&surfaces[i]->opaque_region);
+		pixman_region32_fini(&surfaces[i]->input_region);
+	}
 }
 
 static void test_automatic_insertion_policy(void) {
@@ -1320,6 +1465,7 @@ static void test_move_toplevel_clears_presel_receptacle(void) {
 }
 
 int main(void) {
+	test_subsurface_content_transform();
 	test_fx_scene_layer_order();
 	test_fx_blur_precedes_window_content();
 	test_close_snapshot_uses_relative_buffer_coordinates();

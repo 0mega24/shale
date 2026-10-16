@@ -530,18 +530,6 @@ struct shale_toplevel *shale_desktop_toplevel_at_for_seat(
 		*surface = shale_toplevel_surface(toplevel);
 	}
 
-	/* Cropped CSD content needs its geometry offset restored for
-	 * input-space hit-testing. See "CSD geometry" in
-	 * .wiki/reference/design-notes.md. */
-	if (toplevel != NULL && toplevel->xdg_toplevel != NULL &&
-	    *surface == shale_toplevel_surface(toplevel)) {
-		struct wlr_box geo = toplevel->xdg_toplevel->base->geometry;
-		if (geo.width > 0 && geo.height > 0) {
-			*sx += geo.x;
-			*sy += geo.y;
-		}
-	}
-
 	return toplevel;
 }
 

@@ -3,6 +3,7 @@ project(
   'c',
   version: '0.1.0',
   license: 'BSD-2-Clause',
+  meson_version: '>=1.3',
   default_options: [
     'c_std=gnu11',
   ],
@@ -44,10 +45,12 @@ add_project_arguments(shale_strict_warning_args, language: 'c')
 wlroots_version = ['>=0.20.0', '<0.21.0']
 wlroots        = dependency('wlroots-0.20', version: wlroots_version,
                   fallback: ['wlroots', 'wlroots'])
-scenefx        = dependency('scenefx-0.5', version: ['>=0.5.0', '<0.6.0'],
-                  fallback: ['scenefx', 'scenefx'])
+# The pinned SceneFX carries the shared window clip API used by subsurfaces.
+# Use it even when an unpatched system SceneFX is installed.
+scenefx = subproject('scenefx').get_variable('scenefx')
 wayland_server = dependency('wayland-server')
-wayland_protos = dependency('wayland-protocols', version: '>=1.49')
+wayland_protos = dependency('wayland-protocols', version: '>=1.49',
+                  fallback: ['wayland-protocols', 'wayland_protocols'])
 wayland_scanner = find_program('wayland-scanner', native: true)
 xkbcommon      = dependency('xkbcommon')
 libinput       = dependency('libinput')
@@ -61,6 +64,7 @@ pango          = dependency('pango')
 pangocairo     = dependency('pangocairo')
 fontconfig     = dependency('fontconfig')
 freetype2      = dependency('freetype2')
+xcb_dep        = dependency('xcb')
 
 # --- generated protocol headers ---
 wl_protocol_dir = wayland_protos.get_variable('pkgdatadir')

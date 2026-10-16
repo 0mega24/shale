@@ -523,3 +523,7 @@ test('session_packaging', find_program('session_packaging.py'), suite: 'contract
   env: ['MESON_BUILD_ROOT=' + meson.project_build_root(),
         'SESSION_ENVIRONMENT_PROBE_BIN=' + session_environment_probe.full_path()],
   depends: [shale_exe, shalec_exe, session_environment_probe])
+
+blur_render_test = executable('test_blur_render', files('test_blur_render.c'),
+  dependencies: shale_lib_dep)
+test('blur_render', blur_render_test, suite: 'render')

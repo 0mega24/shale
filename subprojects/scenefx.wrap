@@ -1,14 +1,10 @@
 [wrap-git]
 url = https://github.com/wlrfx/scenefx.git
-# 12 commits past the 0.5 tag: pulls in three confirmed blur damage/artifact
-# fixes not present in 0.5 --
-#   1d5ce45 blur: use a normal transform when blurring offscreen buffers
-#   06fb6d8 blur: clip damage compensation to the output
-#   3606f3d fix(scene): detect full blur damage by region coverage
-# Public API (wlr_scene.h, blur_data.h) is unchanged between 0.5 and this
-# commit -- verified via `git diff 0.5..3606f3d -- include/`, empty diff.
-revision = 3606f3d3bb4bb97e13228adc5190bf57fc687c88
+# SceneFX 0.5 with wlroots 0.20 support. Keep the build/blur fixes and the
+# shared content boundary API reproducible for fresh checkouts.
+revision = 37ccd723bef49e6891156ffafce8f549f01446cc
 depth = 1
+diff_files = scenefx-build-and-blur.patch, scenefx-window-clip.patch, scenefx-live-blur-damage.patch
 
 [provide]
 dependency_names = scenefx-0.5

@@ -13,12 +13,17 @@ audits are preserved as explicitly superseded history.
 ## Build and check
 
 Required development dependencies are declared in `meson.build`: a C toolchain,
-Meson/Ninja, compatible wlroots 0.20 and SceneFX 0.5, Wayland/protocols/scanner,
+Meson 1.3+/Ninja, compatible wlroots 0.20 and SceneFX 0.5, Wayland/protocols/scanner,
 LuaJIT, xkbcommon, Pixman, GLES2, Cairo/Pango, Fontconfig and FreeType. Meson wraps
-provide wlroots/SceneFX fallbacks; the SceneFX wrap pins the artifact-fix revision.
+provide wlroots, SceneFX and wayland-protocols fallbacks; the SceneFX wrap pins
+the artifact-fix revision.
 System dependency builds must follow the provenance notes in the master record.
 
+`scripts/install-deps.sh` installs the dependencies with pacman (Arch) or apt
+(Debian/Ubuntu). Pass `--dry-run` to print the install commands.
+
 ```sh
+scripts/install-deps.sh
 meson setup build
 meson compile -C build
 meson test -C build --suite shale:unit --print-errorlogs

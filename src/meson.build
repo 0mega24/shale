@@ -9,6 +9,18 @@ foreach protocol : [['fifo-v1', 'fifo/fifo-v1.xml'], ['commit-timing-v1', 'commi
     input: wl_protocol_dir / 'staging' / protocol[1], output: protocol[0] + '-server-protocol.c',
     command: [wayland_scanner, 'private-code', '@INPUT@', '@OUTPUT@'])
 endforeach
+# wlroots public headers require these generated headers, including in system builds.
+wlroots_generated = []
+foreach protocol : [
+  ['wlr-layer-shell-unstable-v1', meson.project_source_root() / 'test/protocol/wlr-layer-shell-unstable-v1.xml'],
+  ['wlr-output-power-management-unstable-v1', meson.project_source_root() / 'test/protocol/wlr-output-power-management-unstable-v1.xml'],
+  ['pointer-gestures-unstable-v1', wl_protocol_dir / 'unstable/pointer-gestures/pointer-gestures-unstable-v1.xml'],
+]
+  wlroots_generated += custom_target(protocol[0] + '-protocol.h',
+    input: protocol[1], output: protocol[0] + '-protocol.h',
+    command: [wayland_scanner, 'server-header', '@INPUT@', '@OUTPUT@'])
+endforeach
+
 shale_lib_sources = files(
   'animation.c',
   'animation_profile.c',
@@ -61,7 +73,7 @@ shale_lib_sources = files(
   'ipc/json_parse.c',
   'ipc/state.c',
   'keybind.c',
-) + [xdg_shell_protocol_h, xdg_shell_protocol_c] + pacing_generated
+) + [xdg_shell_protocol_h, xdg_shell_protocol_c] + pacing_generated + wlroots_generated
 
 shale_deps = [
   scenefx,
@@ -77,22 +89,20 @@ shale_deps = [
   pangocairo,
   fontconfig,
   freetype2,
+  xcb_dep,
 ]
-
-wlroots_protocol_build_dir = meson.project_build_root() / 'subprojects/wlroots/protocol'
 
 shale_lib = static_library(
   'shale_lib',
   shale_lib_sources,
   dependencies: shale_deps,
-  c_args: ['-I' + wlroots_protocol_build_dir],
 )
 
 shale_lib_dep = declare_dependency(
   link_with: shale_lib,
   dependencies: shale_deps,
   include_directories: include_directories('.'),
-  compile_args: ['-I' + wlroots_protocol_build_dir],
+  sources: wlroots_generated,
 )
 
 shale_exe = executable(

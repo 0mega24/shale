@@ -17,6 +17,7 @@
 #include <wlr/types/wlr_output.h>
 #include <wlr/types/wlr_xdg_activation_v1.h>
 #include <wlr/types/wlr_xdg_shell.h>
+#include <wlr/util/region.h>
 
 #include <wlr/types/wlr_xdg_dialog_v1.h>
 #include <wlr/types/wlr_xdg_toplevel_icon_v1.h>
@@ -24,8 +25,6 @@
 
 struct opacity_ctx {
 	float opacity;
-	int corner_radius;
-	struct wlr_surface *root_surface;
 };
 
 struct animation_tick_ctx {
@@ -61,79 +60,184 @@ static void set_buffer_opacity(struct wlr_scene_buffer *buffer, int sx, int sy,
 		}
 	}
 	wlr_scene_buffer_set_opacity(buffer, opacity);
-
-	/* The radius describes the outer toplevel, not each independently
-	 * positioned subsurface or popup within it.  Rounding those children
-	 * creates holes and dark rectangular seams at their own boundaries. */
-	if (scene_surface != NULL &&
-	    scene_surface->surface == ctx->root_surface) {
-		wlr_scene_buffer_set_corner_radii(
-		    buffer, corner_radii_all(ctx->corner_radius));
-	}
 }
 
-struct content_crop_ctx {
-	struct wlr_surface *surface;
-	struct wlr_fbox src_box;
-	bool has_crop;
-	int offset_x;
-	int offset_y;
-	int dest_w;
-	int dest_h;
+/* Scene helpers own source boxes (viewport, buffer scale and transform). Keep
+ * those intact and clip all content against one window boundary instead. */
+struct content_surface {
+	struct wlr_addon addon;
+	struct wl_listener commit;
+	struct shale_toplevel *toplevel;
+	wlr_scene_buffer_point_accepts_input_func_t accepts_input;
+	double scale_x, scale_y;
 };
 
-static void apply_content_crop(struct wlr_scene_buffer *buffer, int sx, int sy,
-			       void *data) {
-	struct content_crop_ctx *ctx = data;
-	(void)sx;
-	(void)sy;
-	struct wlr_scene_surface *scene_surface =
-	    wlr_scene_surface_try_from_buffer(buffer);
-	if (scene_surface == NULL || scene_surface->surface != ctx->surface) {
-		/* Only the xdg-toplevel root follows animated destination
-		 * sizing. */
-		wlr_scene_buffer_set_dest_size(buffer, 0, 0);
-		return;
-	}
-	if (ctx->has_crop) {
-		wlr_scene_buffer_set_source_box(buffer, &ctx->src_box);
-		wlr_scene_node_set_position(&buffer->node, ctx->offset_x,
-					    ctx->offset_y);
-	} else {
-		wlr_scene_buffer_set_source_box(buffer, NULL);
-	}
-	/* Cropped buffers require an explicit destination size to remain 1:1.
-	 * See "CSD geometry" in .wiki/reference/design-notes.md. */
-	wlr_scene_buffer_set_dest_size(buffer, ctx->dest_w, ctx->dest_h);
+static void content_surface_destroy(struct wlr_addon *addon) {
+	struct content_surface *content =
+	    wl_container_of(addon, content, addon);
+	wl_list_remove(&content->commit.link);
+	wlr_addon_finish(addon);
+	free(content);
 }
 
-/* Crop invisible CSD margins and size the visible root content as one unit.
- * This must run after every client commit; see .wiki/reference/design-notes.md.
- */
-static void sync_toplevel_content_crop(struct shale_toplevel *toplevel,
-				       int dest_w, int dest_h) {
-	if (toplevel == NULL || toplevel->scene_tree == NULL) {
+static const struct wlr_addon_interface content_surface_impl = {
+    .name = "shale-content",
+    .destroy = content_surface_destroy,
+};
+
+static bool content_accepts_input(struct wlr_scene_buffer *buffer, double *sx,
+				  double *sy) {
+	struct wlr_addon *addon =
+	    wlr_addon_find(&buffer->node.addons, NULL, &content_surface_impl);
+	struct content_surface *content =
+	    wl_container_of(addon, content, addon);
+	struct wlr_box clip = buffer->corner_clip;
+	if (!wlr_box_contains_point(&clip, *sx, *sy)) {
+		return false;
+	}
+	/* Reject the transparent portions of the common rounded boundary. */
+	double radius = buffer->corners.top_left;
+	double x = *sx - clip.x, y = *sy - clip.y;
+	double dx = fmax(radius - x, fmax(x - (clip.width - radius), 0));
+	double dy = fmax(radius - y, fmax(y - (clip.height - radius), 0));
+	if (dx * dx + dy * dy > radius * radius) {
+		return false;
+	}
+	*sx /= content->scale_x;
+	*sy /= content->scale_y;
+	return content->accepts_input == NULL ||
+	       content->accepts_input(buffer, sx, sy);
+}
+
+static void content_committed(struct wl_listener *listener, void *data) {
+	(void)data;
+	struct content_surface *content =
+	    wl_container_of(listener, content, commit);
+	/* Registered after the scene helper: restore effects after it resets
+	 * the destination size and position, including on desynchronized
+	 * children. */
+	shale_effects_apply_toplevel(content->toplevel);
+}
+
+struct content_transform_ctx {
+	struct shale_toplevel *toplevel;
+	struct wlr_surface *surface;
+	struct wlr_scene_buffer *buffer;
+	int origin_x, origin_y;
+	int offset_x, offset_y;
+	int dest_w, dest_h;
+	double scale_x, scale_y;
+	int radius;
+};
+
+static void apply_content_surface(struct wlr_surface *surface, int sx, int sy,
+				  void *data) {
+	struct content_transform_ctx *ctx = data;
+	struct wlr_scene_buffer *buffer = ctx->buffer;
+	struct wlr_scene_surface *scene_surface =
+	    wlr_scene_surface_try_from_buffer(buffer);
+	if (scene_surface == NULL || scene_surface->surface != surface) {
 		return;
 	}
-	struct content_crop_ctx ctx = {
-	    .surface = shale_toplevel_surface(toplevel),
+	struct wlr_addon *addon =
+	    wlr_addon_find(&buffer->node.addons, NULL, &content_surface_impl);
+	struct content_surface *content;
+	if (addon == NULL) {
+		content = shale_xcalloc(1, sizeof(*content));
+		content->toplevel = ctx->toplevel;
+		content->accepts_input = buffer->point_accepts_input;
+		wlr_addon_init(&content->addon, &buffer->node.addons, NULL,
+			       &content_surface_impl);
+		content->commit.notify = content_committed;
+		wl_signal_add(&surface->events.commit, &content->commit);
+		buffer->point_accepts_input = content_accepts_input;
+	} else {
+		content = wl_container_of(addon, content, addon);
+	}
+	int x = (int)lround((sx - ctx->offset_x) * ctx->scale_x);
+	int y = (int)lround((sy - ctx->offset_y) * ctx->scale_y);
+	/* Round shared edges, so adjacent child surfaces cannot develop gaps.
+	 */
+	int width = (int)lround((sx - ctx->offset_x + surface->current.width) *
+				ctx->scale_x) -
+		    x;
+	int height =
+	    (int)lround((sy - ctx->offset_y + surface->current.height) *
+			ctx->scale_y) -
+	    y;
+	if (width < 1)
+		width = 1;
+	if (height < 1)
+		height = 1;
+	content->scale_x = surface->current.width > 0
+			       ? (double)width / surface->current.width
+			       : 1.0;
+	content->scale_y = surface->current.height > 0
+			       ? (double)height / surface->current.height
+			       : 1.0;
+	int parent_x, parent_y;
+	wlr_scene_node_coords(&buffer->node.parent->node, &parent_x, &parent_y);
+	wlr_scene_node_set_position(&buffer->node, ctx->origin_x + x - parent_x,
+				    ctx->origin_y + y - parent_y);
+	wlr_scene_buffer_set_dest_size(buffer, width, height);
+	pixman_region32_t opaque;
+	pixman_region32_init(&opaque);
+	wlr_region_scale_xy(&opaque, &surface->opaque_region, content->scale_x,
+			    content->scale_y);
+	wlr_scene_buffer_set_opaque_region(buffer, &opaque);
+	pixman_region32_fini(&opaque);
+	wlr_scene_buffer_set_corner_radii(buffer,
+					  corner_radii_all(ctx->radius));
+	wlr_scene_buffer_set_corner_clip(buffer, &(struct wlr_box){
+						     .x = -x,
+						     .y = -y,
+						     .width = ctx->dest_w,
+						     .height = ctx->dest_h,
+						 });
+}
+
+static void sync_content_buffer(struct wlr_scene_buffer *buffer, int sx, int sy,
+				void *data) {
+	(void)sx;
+	(void)sy;
+	struct content_transform_ctx *ctx = data;
+	ctx->buffer = buffer;
+	/* Popups have separate root surfaces and remain outside this transform.
+	 */
+	wlr_surface_for_each_surface(ctx->surface, apply_content_surface, ctx);
+}
+
+static void sync_toplevel_content(struct shale_toplevel *toplevel, int dest_w,
+				  int dest_h) {
+	if (toplevel == NULL || toplevel->scene_tree == NULL)
+		return;
+	struct wlr_surface *surface = shale_toplevel_surface(toplevel);
+	if (surface == NULL)
+		return;
+	struct wlr_box geo = {.width = surface->current.width,
+			      .height = surface->current.height};
+	if (toplevel->xdg_toplevel != NULL) {
+		geo = toplevel->xdg_toplevel->base->geometry;
+	}
+	if (geo.width <= 0 || geo.height <= 0)
+		return;
+	struct content_transform_ctx ctx = {
+	    .toplevel = toplevel,
+	    .surface = surface,
+	    .offset_x = geo.x,
+	    .offset_y = geo.y,
 	    .dest_w = dest_w,
 	    .dest_h = dest_h,
+	    .scale_x = (double)dest_w / geo.width,
+	    .scale_y = (double)dest_h / geo.height,
+	    .radius = clamp_corner_radius(
+		shale_toplevel_effective_corner_radius(toplevel), dest_w,
+		dest_h),
 	};
-	if (toplevel->xdg_toplevel != NULL) {
-		struct wlr_box geo = toplevel->xdg_toplevel->base->geometry;
-		if (geo.width > 0 && geo.height > 0) {
-			ctx.has_crop = true;
-			ctx.src_box = (struct wlr_fbox){.x = geo.x,
-							.y = geo.y,
-							.width = geo.width,
-							.height = geo.height};
-			ctx.offset_x = geo.x;
-			ctx.offset_y = geo.y;
-		}
-	}
+	wlr_scene_node_coords(&toplevel->scene_tree->node, &ctx.origin_x,
+			      &ctx.origin_y);
 	wlr_scene_node_for_each_buffer(&toplevel->scene_tree->node,
-				       apply_content_crop, &ctx);
+				       sync_content_buffer, &ctx);
 }
 
 static bool animation_equal(struct shale_animation_effect a,
@@ -242,7 +346,7 @@ static void animation_apply_box(struct shale_toplevel *toplevel,
 	}
 	wlr_scene_node_set_position(&toplevel->scene_tree->node, box.x + bw,
 				    box.y + bw);
-	sync_toplevel_content_crop(toplevel, width, height);
+	sync_toplevel_content(toplevel, width, height);
 	bool focused = shale_toplevel_is_focused(toplevel->server, toplevel);
 	shale_border_update_box(toplevel, box, focused,
 				toplevel->node &&
@@ -282,15 +386,8 @@ static void animation_apply_one(struct shale_toplevel *toplevel, uint32_t now,
 		if (done) {
 			opacity = anim->opacity_to;
 		}
-		int corner_radius =
-		    shale_toplevel_effective_corner_radius(toplevel);
-		struct wlr_box outer_box = effect_outer_box(toplevel);
-		corner_radius = clamp_corner_radius(
-		    corner_radius, outer_box.width, outer_box.height);
 		struct opacity_ctx ctx = {
 		    .opacity = (float)opacity,
-		    .corner_radius = corner_radius,
-		    .root_surface = shale_toplevel_surface(toplevel),
 		};
 		wlr_scene_node_for_each_buffer(&toplevel->scene_tree->node,
 					       set_buffer_opacity, &ctx);
@@ -395,6 +492,7 @@ static void layer_animation_apply_one(struct shale_layer_surface *surface,
 struct shale_close_snapshot_buffer {
 	struct wlr_scene_buffer *node;
 	struct wlr_box orig; /* snapshot-relative geometry */
+	struct wlr_box clip;
 };
 
 struct shale_close_snapshot {
@@ -444,10 +542,12 @@ static void close_snapshot_capture_buffer(struct wlr_scene_buffer *buffer,
 	wlr_scene_buffer_set_transform(copy, buffer->transform);
 	shale_scene_buffer_copy_buffer(copy, buffer);
 	wlr_scene_buffer_set_corner_radii(copy, buffer->corners);
+	wlr_scene_buffer_set_corner_clip(copy, &buffer->corner_clip);
 
 	struct shale_close_snapshot_buffer *rec =
 	    &snap->buffers[snap->buffer_count++];
 	rec->node = copy;
+	rec->clip = buffer->corner_clip;
 	rec->orig = (struct wlr_box){
 	    .x = relative_x,
 	    .y = relative_y,
@@ -564,6 +664,18 @@ static void close_snapshot_tick(struct shale_close_snapshot *snap, uint32_t now,
 			}
 			wlr_scene_node_set_position(&rec->node->node, x, y);
 			wlr_scene_buffer_set_dest_size(rec->node, w, h);
+			if (!wlr_box_empty(&rec->clip)) {
+				wlr_scene_buffer_set_corner_clip(
+				    rec->node,
+				    &(struct wlr_box){
+					.x = (int)lround(rec->clip.x * scale_x),
+					.y = (int)lround(rec->clip.y * scale_y),
+					.width = (int)lround(rec->clip.width *
+							     scale_x),
+					.height = (int)lround(rec->clip.height *
+							      scale_y),
+				    });
+			}
 		}
 	}
 	if (done) {
@@ -880,9 +992,11 @@ static int clamp_corner_radius(int radius, int width, int height) {
 
 static struct wlr_box effect_outer_box(struct shale_toplevel *toplevel) {
 	if (toplevel->node != NULL) {
-		return toplevel->node->rectangle;
+		return shale_toplevel_current_animated_box(
+		    toplevel, toplevel->node->rectangle);
 	}
-	return toplevel->scratchpad_box;
+	return shale_toplevel_current_animated_box(toplevel,
+						   toplevel->scratchpad_box);
 }
 
 /* Keep effect siblings in explicit bottom-to-top SceneFX order. */
@@ -985,12 +1099,8 @@ void shale_effects_apply_toplevel(struct shale_toplevel *toplevel) {
 	bool blur_dirty = !initialized || applied_blur != blur;
 	bool animation_dirty =
 	    !initialized || !animation_equal(applied_animation, animation);
-	struct wlr_box outer_for_clamp = effect_outer_box(toplevel);
 	struct opacity_ctx ctx = {
 	    .opacity = (float)shale_toplevel_render_opacity(toplevel),
-	    .corner_radius = clamp_corner_radius(
-		corner_radius, outer_for_clamp.width, outer_for_clamp.height),
-	    .root_surface = shale_toplevel_surface(toplevel),
 	};
 	wlr_scene_node_for_each_buffer(&toplevel->scene_tree->node,
 				       set_buffer_opacity, &ctx);
@@ -1000,7 +1110,7 @@ void shale_effects_apply_toplevel(struct shale_toplevel *toplevel) {
 	int crop_w = outer.width > crop_bw * 2 ? outer.width - crop_bw * 2 : 1;
 	int crop_h =
 	    outer.height > crop_bw * 2 ? outer.height - crop_bw * 2 : 1;
-	sync_toplevel_content_crop(toplevel, crop_w, crop_h);
+	sync_toplevel_content(toplevel, crop_w, crop_h);
 	if (opacity_dirty || corner_dirty || blur_dirty || animation_dirty) {
 		schedule_effect_frame(toplevel->server);
 	}

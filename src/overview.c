@@ -23,6 +23,7 @@ struct shale_overview_buffer {
 	int x, y, width, height;
 	float opacity;
 	struct fx_corner_radii corners;
+	struct wlr_box clip;
 };
 
 struct shale_overview_card {
@@ -278,6 +279,7 @@ static void copy_scene_buffer(struct shale_overview_card *card,
 	wlr_scene_buffer_set_transform(copy, source->transform);
 	shale_scene_buffer_copy_buffer(copy, source);
 	wlr_scene_buffer_set_corner_radii(copy, source->corners);
+	wlr_scene_buffer_set_corner_clip(copy, &source->corner_clip);
 	record->scene_buffer = copy;
 	record->x = x;
 	record->y = y;
@@ -285,6 +287,19 @@ static void copy_scene_buffer(struct shale_overview_card *card,
 	record->height = h;
 	record->opacity = 1.0f;
 	record->corners = source->corners;
+	record->clip = source->corner_clip;
+	struct wlr_box bounds = {.width = w, .height = h};
+	if (!wlr_box_empty(&record->clip) &&
+	    !wlr_box_intersection(&bounds, &bounds, &record->clip)) {
+		wlr_scene_node_destroy(&copy->node);
+		free(record);
+		return;
+	}
+	/* Invisible CSD margins must not enlarge the preview layout. */
+	x += bounds.x;
+	y += bounds.y;
+	w = bounds.width;
+	h = bounds.height;
 	wl_list_insert(card->buffers.prev, &record->link);
 	if (!card->have_bounds) {
 		card->min_x = x;
@@ -450,6 +465,24 @@ static void apply_card_box(struct shale_server *server,
 		int h = clamp_int((int)lround(buffer->height * sy), 1, INT_MAX);
 		wlr_scene_node_set_position(&buffer->scene_buffer->node, x, y);
 		wlr_scene_buffer_set_dest_size(buffer->scene_buffer, w, h);
+		if (!wlr_box_empty(&buffer->clip)) {
+			int left =
+			    (int)lround((buffer->x + buffer->clip.x) * sx);
+			int top =
+			    (int)lround((buffer->y + buffer->clip.y) * sy);
+			wlr_scene_buffer_set_corner_clip(
+			    buffer->scene_buffer,
+			    &(struct wlr_box){
+				.x = left - x,
+				.y = top - y,
+				.width = clamp_int(
+				    (int)lround(buffer->clip.width * sx), 1,
+				    INT_MAX),
+				.height = clamp_int(
+				    (int)lround(buffer->clip.height * sy), 1,
+				    INT_MAX),
+			    });
+		}
 		double corner_scale = sx < sy ? sx : sy;
 		wlr_scene_buffer_set_corner_radii(
 		    buffer->scene_buffer,
