@@ -1,0 +1,32 @@
+#!/bin/sh
+# Expose the shell's light/dark mode to applications.
+#   color-scheme dark|light
+# Sets GNOME's color-scheme, which xdg-desktop-portal-gtk serves as the
+# portal's org.freedesktop.appearance color-scheme (Chromium, Electron,
+# Firefox, libadwaita and Qt's xdgdesktopportal theme follow it live), the
+# GTK theme, and the GTK 3/4 settings.ini fallbacks.
+set -eu
+mode=${1:?dark or light}
+case "$mode" in
+    dark) scheme=prefer-dark; theme=Arc-Dark; prefer=1 ;;
+    light) scheme=prefer-light; theme=Arc; prefer=0 ;;
+    *) echo "usage: color-scheme dark|light" >&2; exit 2 ;;
+esac
+# Only write what changed, so apps aren't told to re-theme needlessly.
+[ "$(gsettings get org.gnome.desktop.interface color-scheme)" = "'$scheme'" ] ||
+    gsettings set org.gnome.desktop.interface color-scheme "$scheme"
+[ "$(gsettings get org.gnome.desktop.interface gtk-theme)" = "'$theme'" ] ||
+    gsettings set org.gnome.desktop.interface gtk-theme "$theme"
+for version in 3.0 4.0; do
+    ini="${XDG_CONFIG_HOME:-$HOME/.config}/gtk-$version/settings.ini"
+    mkdir -p "${ini%/*}"
+    [ -f "$ini" ] || printf '[Settings]\n' > "$ini"
+    for pair in "gtk-application-prefer-dark-theme=$prefer" "gtk-theme-name=$theme"; do
+        key=${pair%%=*}
+        if grep -q "^$key=" "$ini"; then
+            sed -i "s|^$key=.*|$pair|" "$ini"
+        else
+            printf '%s\n' "$pair" >> "$ini"
+        fi
+    done
+done

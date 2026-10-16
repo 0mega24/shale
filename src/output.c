@@ -224,6 +224,109 @@ void shale_output_schedule_all_frames(struct shale_server *server) {
 	}
 }
 
+static bool commit_power(struct shale_output *output, bool enabled) {
+	struct wlr_output_state state;
+	wlr_output_state_init(&state);
+	wlr_output_state_set_enabled(&state, enabled);
+	bool ok = wlr_output_commit_state(output->wlr_output, &state);
+	wlr_output_state_finish(&state);
+	if (!ok) {
+		shale_log_error("output power change rejected for %s",
+				output->wlr_output->name);
+	} else if (enabled) {
+		shale_session_lock_output_update(output);
+	}
+	shale_protocols_update_idle(output->server);
+	return ok;
+}
+
+bool shale_output_power_tick(struct shale_output *output, uint32_t now) {
+	if (output->power_overlay == NULL) {
+		return false;
+	}
+	/* The previous frame reached black. Switch off only on the following
+	 * frame, so the black scene has been committed before disabling. */
+	if (output->power_off_pending && output->power_black_committed) {
+		output->power_off_pending = false;
+		if (!commit_power(output, false)) {
+			shale_output_set_power(output, true);
+			return output->power_animation.active;
+		}
+		return output->power_animation.active;
+	}
+	float color[4] = {
+	    0, 0, 0, shale_animation_opacity_at(&output->power_animation, now)};
+	struct wlr_box box;
+	wlr_output_layout_get_box(output->server->output_layout,
+				  output->wlr_output, &box);
+	wlr_scene_node_set_position(&output->power_overlay->node, box.x, box.y);
+	wlr_scene_rect_set_size(output->power_overlay, box.width, box.height);
+	wlr_scene_rect_set_color(output->power_overlay, color);
+	/* Black may cover lock surfaces, but never reveals content below them.
+	 */
+	wlr_scene_node_raise_to_top(&output->power_overlay->node);
+	if (!output->power_animation.active &&
+	    output->power_animation.opacity_to == 0.0) {
+		wlr_scene_node_destroy(&output->power_overlay->node);
+		output->power_overlay = NULL;
+	}
+	return output->power_animation.active || output->power_off_pending;
+}
+
+void shale_output_set_power(struct shale_output *output, bool enabled) {
+	if ((!enabled &&
+	     (output->power_off_pending || !output->wlr_output->enabled)) ||
+	    (enabled && output->wlr_output->enabled &&
+	     !output->power_off_pending && output->power_overlay == NULL)) {
+		return;
+	}
+	uint32_t now = shale_now_msec();
+	double from =
+	    output->wlr_output->enabled
+		? shale_animation_opacity_at(&output->power_animation, now)
+		: 1.0;
+	int duration = shale_config_get_int(output->server,
+					    "idle.power_fade_duration_ms", 500);
+	if (duration < 0) {
+		duration = 0;
+	}
+	if (duration > 60000) {
+		duration = 60000;
+	}
+	if (output->power_overlay == NULL) {
+		float color[4] = {0, 0, 0, from};
+		output->power_overlay = wlr_scene_rect_create(
+		    &output->server->scene->tree, 0, 0, color);
+		if (output->power_overlay == NULL) {
+			commit_power(output, enabled);
+			return;
+		}
+		output->power_overlay->accepts_input = false;
+	}
+	output->power_off_pending = !enabled;
+	output->power_black_committed = false;
+	output->power_animation = (struct shale_animation_state){
+	    .active = duration > 0,
+	    .start_ms = now,
+	    .duration_ms = (uint32_t)duration,
+	    .curve = {.kind = SHALE_CURVE_EASE_OUT_SMOOTHSTEP},
+	    .opacity_from = from,
+	    .opacity_to = enabled ? 0.0 : 1.0,
+	};
+	/* Install the black cover before waking the output. */
+	shale_output_power_tick(output, now);
+	if (!enabled && duration == 0) {
+		output->power_black_committed = true;
+		shale_output_power_tick(output, now);
+	}
+	if (enabled && !output->wlr_output->enabled &&
+	    !commit_power(output, true)) {
+		output->power_animation.active = false;
+		return;
+	}
+	wlr_output_schedule_frame(output->wlr_output);
+}
+
 void shale_output_update_monitor_rect(struct shale_server *server,
 				      struct shale_output *output) {
 	if (output == NULL || output->monitor == NULL) {
@@ -554,6 +657,11 @@ static void output_frame(struct wl_listener *listener, void *data) {
 	shale_easymotion_ensure_on_top(output->server);
 	shale_overview_ensure_on_top(output->server);
 	bool animation_active = shale_animation_tick(output->server);
+	animation_active |= shale_idle_tick(output->server, shale_now_msec());
+	animation_active |= shale_output_power_tick(output, shale_now_msec());
+	if (!output->wlr_output->enabled) {
+		return;
+	}
 	shale_animation_defer_watchdog(output->server, animation_active);
 	struct timespec commit_start;
 	clock_gettime(CLOCK_MONOTONIC, &commit_start);
@@ -576,6 +684,10 @@ static void output_frame(struct wl_listener *listener, void *data) {
 			       timespec_to_ns(&commit_start),
 			   output->wlr_output->attach_render_locks);
 	if (committed) {
+		if (output->power_off_pending &&
+		    !output->power_animation.active) {
+			output->power_black_committed = true;
+		}
 		shale_pacing_latched(output->server, output->wlr_output);
 		struct timespec now;
 		clock_gettime(CLOCK_MONOTONIC, &now);
@@ -627,6 +739,9 @@ static void output_destroy(struct wl_listener *listener, void *data) {
 	(void)data;
 	shale_overview_abort(output->server);
 	shale_fx_blur_output_destroy(output);
+	if (output->power_overlay != NULL) {
+		wlr_scene_node_destroy(&output->power_overlay->node);
+	}
 	shale_session_lock_output_finish(output);
 
 	if (output->monitor != NULL && output->monitor->output == output) {

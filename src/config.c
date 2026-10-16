@@ -130,6 +130,8 @@ static const struct default_kv defaults[] = {
     {"pointer_move_preview_duration_ms", "120"},
     {"xwayland.enabled", "true"},
     {"idle.dim_color", "#00000090"},
+    {"idle.fade_duration_ms", "500"},
+    {"idle.power_fade_duration_ms", "500"},
 };
 
 static struct shale_config_entry *find_entry(struct shale_server *server,

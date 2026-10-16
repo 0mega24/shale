@@ -527,3 +527,6 @@ test('session_packaging', find_program('session_packaging.py'), suite: 'contract
 blur_render_test = executable('test_blur_render', files('test_blur_render.c'),
   dependencies: shale_lib_dep)
 test('blur_render', blur_render_test, suite: 'render')
+test('blur_render_large', blur_render_test, args: ['1920', '1080'], suite: 'render')
+idle_unit = executable('test_idle', files('test_idle.c') + [xdg_shell_protocol_h], dependencies: shale_lib_dep)
+test('idle', idle_unit, suite: 'unit')

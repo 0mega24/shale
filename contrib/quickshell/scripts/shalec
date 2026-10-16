@@ -1,0 +1,8 @@
+#!/bin/sh
+set -eu
+if command -v shalec >/dev/null 2>&1; then exec shalec "$@"; fi
+if [ -x "$HOME/projects/shale/build/shalec/shalec" ]; then
+    exec "$HOME/projects/shale/build/shalec/shalec" "$@"
+fi
+echo "shalec is unavailable; build or install Shale's IPC client" >&2
+exit 127

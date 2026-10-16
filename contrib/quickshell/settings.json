@@ -1,0 +1,39 @@
+{
+  "theme": "dynamic",
+  "wallpaper": "/home/omega24/.config/assets/skyline.jpg",
+  "wallpaperDirectory": "/home/omega24/.config/assets",
+  "terminal": "ghostty",
+  "showStats": true,
+  "idleLock": true,
+  "lockTimeout": 300,
+  "doNotDisturb": true,
+  "suspendCommand": "loginctl suspend",
+  "frame": false,
+  "shadows": true,
+  "frameThickness": 6,
+  "panelOpacity": 0.58,
+  "use24Hour": true,
+  "seedColor": "#2F427D",
+  "palette": {
+    "background": "#121419",
+    "surface": "#1c1e24",
+    "foreground": "#e8e9ed",
+    "muted": "#acafb9",
+    "accent": "#adbae0",
+    "onAccent": "#000000",
+    "border": "#383a43",
+    "red": "#ffa0b6"
+  },
+  "launchCounts": {
+    "vesktop": 6,
+    "google-chrome": 1,
+    "chromium": 4,
+    "Oaken Tower": 3,
+    "ocelot-desktop": 1,
+    "com.github.xournalpp.xournalpp": 5,
+    "discord": 1,
+    "slack": 3,
+    "btop": 2,
+    "org.prismlauncher.PrismLauncher": 1
+  }
+}

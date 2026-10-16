@@ -1,0 +1,39 @@
+--- a/types/scene/wlr_scene.c
++++ b/types/scene/wlr_scene.c
+@@ -3068,8 +3068,26 @@
+ 	state->committed |= WLR_OUTPUT_STATE_DAMAGE;
+ 	pixman_region32_union(&state->damage, &state->damage, final_damage);
+ 	for (int i = 0; i < count; i++) {
++		/* A dirty background cache consumes its entire backdrop even when
++		 * foreground content hides it in the final image. */
++		if (entries[i].node->type == WLR_SCENE_NODE_OPTIMIZED_BLUR &&
++				wlr_scene_optimized_blur_from_node(entries[i].node)->dirty) {
++			pixman_region32_union_rect(&data->damage, &data->damage,
++				0, 0, width, height);
++		}
+ 		pixman_region32_init(&entries[i].damage);
+ 		pixman_region32_copy(&entries[i].damage, &data->damage);
++		pixman_region32_union(padding, padding, &data->damage);
++		/* Once an opaque foreground entry has supplied these pixels, lower
++		 * entries need not repaint them. A lower blur adds back only the
++		 * sampling pixels needed for its exposed portion. */
++		pixman_region32_clear(&samples);
++		scene_node_opaque_region(entries[i].node,
++			entries[i].x, entries[i].y, &samples);
++		pixman_region32_intersect(&samples, &samples, &entries[i].node->visible);
++		pixman_region32_translate(&samples, -data->output->x, -data->output->y);
++		logical_to_buffer_coords(&samples, data, false);
++		pixman_region32_subtract(&data->damage, &data->damage, &samples);
+ 		int size = live_blur_region(entries[i].node, data, &visible);
+ 		if (!size) continue;
+ 		pixman_region32_intersect(&samples, &data->damage, &visible);
+@@ -3078,7 +3096,8 @@
+ 		pixman_region32_intersect_rect(&data->damage, &data->damage,
+ 			0, 0, width, height);
+ 	}
+-	pixman_region32_subtract(padding, &data->damage, final_damage);
++	pixman_region32_union(padding, padding, &data->damage);
++	pixman_region32_subtract(padding, padding, final_damage);
+ 	pixman_region32_fini(&samples);
+ 	pixman_region32_fini(&visible);
+ }

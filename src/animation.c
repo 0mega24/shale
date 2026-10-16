@@ -112,3 +112,17 @@ bool shale_curve_parse(const char *text, struct shale_curve *out) {
 	}
 	return false;
 }
+
+double shale_animation_opacity_at(struct shale_animation_state *animation,
+				  uint32_t now) {
+	uint32_t elapsed = now - animation->start_ms;
+	if (!animation->active || animation->duration_ms == 0 ||
+	    elapsed >= animation->duration_ms) {
+		animation->active = false;
+		return animation->opacity_to;
+	}
+	double progress = (double)elapsed / animation->duration_ms;
+	double eased = shale_curve_eval(animation->curve, progress);
+	return animation->opacity_from +
+	       (animation->opacity_to - animation->opacity_from) * eased;
+}

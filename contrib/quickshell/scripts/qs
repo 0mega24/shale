@@ -1,0 +1,10 @@
+#!/bin/sh
+# Use the matching cached runtime; fall back to the system installation.
+set -eu
+config_dir=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd -P)
+runtime="$config_dir/.runtime/quickshell-0.3.2/usr"
+if [ -x "$runtime/bin/quickshell" ]; then
+    export QML_IMPORT_PATH="$runtime/lib/qt6/qml${QML_IMPORT_PATH:+:$QML_IMPORT_PATH}"
+    exec "$runtime/bin/quickshell" "$@"
+fi
+exec /usr/bin/qs "$@"

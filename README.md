@@ -42,8 +42,9 @@ results and unresolved failures belong only in the master record.
 
 Startup looks for `$XDG_CONFIG_HOME/shale/init.lua` (otherwise
 `~/.config/shale/init.lua`), then `/etc/xdg/shale/init.lua`, then embedded defaults.
-The repository includes optional examples in `contrib/user-config/`; review their
-machine-specific monitor, terminal and autostart assumptions before using them.
+The repository includes the current desktop configs in `contrib/user-config/`
+and `contrib/quickshell/`. See [the setup notes](contrib/README.md) for copying
+them to another device and adapting monitor, wallpaper and application settings.
 The installed first-run/package path is still tracked as debt in the master record.
 
 ```sh

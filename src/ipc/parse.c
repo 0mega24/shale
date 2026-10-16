@@ -177,7 +177,7 @@ static bool parse_node(int argc, char **argv, struct ipc_node_command *out,
 					return false;
 				i++;
 			} else {
-				act->sel.ref = SEL_FOCUSED;
+				act->sel = out->target;
 			}
 		} else if (flag_is(a, "-a", "--activate")) {
 			act->kind = NACT_ACTIVATE;
@@ -188,7 +188,7 @@ static bool parse_node(int argc, char **argv, struct ipc_node_command *out,
 					return false;
 				i++;
 			} else {
-				act->sel.ref = SEL_FOCUSED;
+				act->sel = out->target;
 			}
 		} else if (flag_is(a, "-d", "--to-desktop")) {
 			i++;
@@ -526,7 +526,7 @@ static bool parse_desktop(int argc, char **argv,
 					return false;
 				i++;
 			} else {
-				act->sel.ref = SEL_FOCUSED;
+				act->sel = out->target;
 			}
 		} else if (flag_is(a, "-a", "--activate")) {
 			act->kind = DACT_ACTIVATE;
@@ -537,7 +537,7 @@ static bool parse_desktop(int argc, char **argv,
 					return false;
 				i++;
 			} else {
-				act->sel.ref = SEL_FOCUSED;
+				act->sel = out->target;
 			}
 		} else if (flag_is(a, "-m", "--to-monitor")) {
 			i++;

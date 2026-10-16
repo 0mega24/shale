@@ -84,7 +84,7 @@ survive. `autostart()` entries run only on initial startup.
 | `role` | `role(name, options)` | Binds a logical role to a monitor identity and disconnect policy. |
 | `group` | `group(name, {role=desktop, ...})` | Declares a multi-monitor workspace group. |
 | `autostart` | `autostart(command)` or `autostart({command, ...})` | Stages shell commands to run once after compositor startup. |
-| `idle` | `idle({{timeout_ms=N, action=STRING}, ...})` | Replaces ordered idle stages. `dim` is internal; other strings spawn shell commands. |
+| `idle` | `idle({{timeout_ms=N, action=STRING}, ...})` | Replaces ordered idle stages. `dim` fades to the dim color; `off` fades displays to black and powers them off until input resumes. Other strings spawn shell commands. |
 | `shale.monitors` | `shale.monitors()` | Returns an array of connected monitor identity strings. |
 
 ### Structured Lua values
@@ -143,6 +143,7 @@ autostart({"waybar", "swaybg -i ~/wallpaper.png"})
 idle({
     {timeout_ms = 300000, action = "dim"},
     {timeout_ms = 600000, action = "swaylock -f"},
+    {timeout_ms = 900000, action = "off"},
 })
 ```
 
@@ -289,6 +290,8 @@ and animation selection are desktop/monitor/role scope-aware.
 | `session.vt_switching` | boolean | `true` | Permit compositor-handled VT switching |
 | `xwayland.enabled` | boolean | `true` | Start/stop Xwayland; global-only |
 | `idle.dim_color` | color | `#00000090` | Internal full-scene idle dim overlay |
+| `idle.fade_duration_ms` | integer ms | `500` | Smooth dim and undim transition; `0` makes it immediate, maximum `60000` |
+| `idle.power_fade_duration_ms` | integer ms | `500` | Fade to black before output power-off and fade in after power-on, including output-power protocol requests; `0` makes it immediate, maximum `60000` |
 
 Dynamic key `scratchpad.profile_<NAME>` defines the spawn command for a named
 scratchpad profile. Up to 16 named profiles are listed/managed by the current

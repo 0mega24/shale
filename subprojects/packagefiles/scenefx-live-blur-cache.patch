@@ -1,0 +1,408 @@
+--- a/include/scenefx/types/wlr_scene.h
++++ b/include/scenefx/types/wlr_scene.h
+@@ -126,6 +126,8 @@
+ 		bool highlight_transparent_region;
+ 
+ 		struct blur_data blur_data;
++		uint64_t content_version;
++		bool cache_tracking_failed;
+ 	} WLR_PRIVATE;
+ };
+ 
+@@ -326,6 +328,10 @@
+ 		struct wlr_drm_syncobj_timeline *out_timeline;
+ 		uint64_t out_point;
+ 	} WLR_PRIVATE;
++	/* Append fields to preserve the layouts used by wlroots scene helpers. */
++	struct wl_list blur_caches;
++	bool blur_cache_disabled;
++	uint64_t blur_cache_hits, blur_cache_misses;
+ };
+ 
+ struct wlr_scene_timer {
+@@ -878,6 +884,8 @@
+ 	 * wlr_output_state or output size if not specified.
+ 	 */
+ 	struct wlr_swapchain *swapchain;
++	/* Bypass retained blur textures for reference rendering/profiling. */
++	bool disable_blur_cache;
+ };
+ 
+ /**
+--- a/include/scenefx/render/pass.h
++++ b/include/scenefx/render/pass.h
+@@ -82,7 +82,16 @@
+ 	struct wlr_render_color color;
+ };
+ 
++struct fx_render_blur_cache {
++	struct wlr_output *output;
++	struct fx_framebuffer *buffer;
++	bool valid;
++};
++
++void fx_render_blur_cache_finish(struct fx_render_blur_cache *cache);
++
+ struct fx_render_blur_pass_options {
++	struct fx_render_blur_cache *cache;
+ 	struct fx_render_texture_options tex_options;
+ 	struct fx_framebuffer *current_buffer;
+ 	struct blur_data *blur_data;
+--- a/types/scene/wlr_scene.c
++++ b/types/scene/wlr_scene.c
+@@ -865,6 +865,52 @@
+ #endif
+ }
+ 
++/* Keep revisions in addons: changing the embedded node's size would break
++ * the ABI of wlroots' scene-surface and output-layout helpers. */
++struct scene_node_revision {
++	struct wlr_addon addon;
++	uint64_t version;
++};
++
++static void revision_destroy(struct wlr_addon *addon) {
++	struct scene_node_revision *revision = wl_container_of(addon, revision, addon);
++	wlr_addon_finish(addon);
++	free(revision);
++}
++
++static const struct wlr_addon_interface revision_impl = {
++	.name = "scene_content_revision",
++	.destroy = revision_destroy,
++};
++
++static struct scene_node_revision *node_revision(struct wlr_scene_node *node) {
++	struct wlr_addon *addon = wlr_addon_find(&node->addons, node, &revision_impl);
++	if (addon == NULL) return NULL;
++	struct scene_node_revision *revision = wl_container_of(addon, revision, addon);
++	return revision;
++}
++
++static void scene_node_content_changed(struct wlr_scene_node *node) {
++	if (!node->enabled) return;
++	struct wlr_scene *scene = scene_node_get_root(node);
++	struct scene_node_revision *revision = node_revision(node);
++	if (revision == NULL) {
++		revision = calloc(1, sizeof(*revision));
++		if (revision == NULL) {
++			scene->cache_tracking_failed = true;
++			return;
++		}
++		wlr_addon_init(&revision->addon, &node->addons, node, &revision_impl);
++	}
++	revision->version = ++scene->content_version;
++	if (node->type == WLR_SCENE_NODE_TREE) {
++		struct wlr_scene_node *child;
++		wl_list_for_each(child, &wlr_scene_tree_from_node(node)->children, link) {
++			scene_node_content_changed(child);
++		}
++	}
++}
++
+ /**
+  * Updates the nodes visibility, xwayland restacking, send leave/enter events
+  * and damages the screen. The damage region is used to not only damage the
+@@ -881,6 +927,7 @@
+  */
+ static void scene_node_update(struct wlr_scene_node *node,
+ 		pixman_region32_t *damage) {
++	scene_node_content_changed(node);
+ 	struct wlr_scene *scene = scene_node_get_root(node);
+ 
+ 	int x, y;
+@@ -1422,6 +1469,9 @@
+ 	// coordinates.
+ 	assert(buffer || !options->damage);
+ 
++	if (options->damage == NULL || pixman_region32_not_empty(options->damage)) {
++		scene_node_content_changed(&scene_buffer->node);
++	}
+ 	bool mapped = buffer != NULL;
+ 	bool prev_mapped = scene_buffer->buffer != NULL || scene_buffer->texture != NULL;
+ 
+@@ -2017,6 +2067,79 @@
+ 	}
+ 
+ 	return NULL;
++}
++
++/* A cache belongs to one blur node and one output. Bound retained textures
++ * to 64 MiB per output; allocation failure keeps the uncached render path. */
++struct scene_blur_cache {
++	struct wl_list link;
++	struct wl_listener node_destroy, output_destroy;
++	struct wlr_scene_node *node;
++	struct fx_render_blur_cache fx;
++	uint64_t key;
++	uint64_t bytes;
++};
++
++static void blur_cache_destroy(struct scene_blur_cache *cache) {
++	fx_render_blur_cache_finish(&cache->fx);
++	wl_list_remove(&cache->node_destroy.link);
++	wl_list_remove(&cache->output_destroy.link);
++	wl_list_remove(&cache->link);
++	free(cache);
++}
++
++static void blur_cache_node_destroy(struct wl_listener *listener, void *data) {
++	(void)data;
++	struct scene_blur_cache *cache = wl_container_of(listener, cache, node_destroy);
++	blur_cache_destroy(cache);
++}
++
++static void blur_cache_output_destroy(struct wl_listener *listener, void *data) {
++	(void)data;
++	struct scene_blur_cache *cache = wl_container_of(listener, cache, output_destroy);
++	blur_cache_destroy(cache);
++}
++
++static struct scene_blur_cache *blur_cache_find(struct wlr_scene_output *output,
++		struct wlr_scene_node *node) {
++	if (output->blur_cache_disabled) return NULL;
++	struct scene_blur_cache *cache;
++	wl_list_for_each(cache, &output->blur_caches, link) {
++		if (cache->node == node) return cache;
++	}
++	return NULL;
++}
++
++static struct scene_blur_cache *blur_cache_get(struct wlr_scene_output *output,
++		struct wlr_scene_node *node, uint64_t bytes) {
++	struct scene_blur_cache *cache = blur_cache_find(output, node);
++	if (cache != NULL && cache->bytes != bytes) {
++		blur_cache_destroy(cache);
++		cache = NULL;
++	}
++	if (cache != NULL) return cache;
++	uint64_t used = bytes;
++	wl_list_for_each(cache, &output->blur_caches, link) used += cache->bytes;
++	if (used > 64 * 1024 * 1024) return NULL;
++	cache = calloc(1, sizeof(*cache));
++	if (cache == NULL) return NULL;
++	cache->node = node;
++	cache->bytes = bytes;
++	cache->fx.output = output->output;
++	cache->node_destroy.notify = blur_cache_node_destroy;
++	wl_signal_add(&node->events.destroy, &cache->node_destroy);
++	cache->output_destroy.notify = blur_cache_output_destroy;
++	wl_signal_add(&output->events.destroy, &cache->output_destroy);
++	wl_list_insert(&output->blur_caches, &cache->link);
++	return cache;
++}
++
++static uint64_t blur_cache_hash(uint64_t hash, const void *data, size_t size) {
++	const unsigned char *bytes = data;
++	for (size_t i = 0; i < size; i++) {
++		hash = (hash ^ bytes[i]) * 1099511628211ull;
++	}
++	return hash;
+ }
+ 
+ struct render_list_entry {
+@@ -2321,6 +2444,10 @@
+ 			.ignore_transparent = mask != NULL,
+ 			.blur_strength = blur->strength,
+ 		};
++		struct scene_blur_cache *cache = blur_cache_find(data->output, node);
++		if (cache != NULL && !blur->should_only_blur_bottom_layer) {
++			blur_options.cache = &cache->fx;
++		}
+ 		fx_render_pass_add_blur(fx_pass, &blur_options);
+ 		break;
+ 	}
+@@ -2527,6 +2654,7 @@
+ 	scene_output->scene = scene;
+ 	wlr_addon_init(&scene_output->addon, &output->addons, scene, &output_addon_impl);
+ 
++	wl_list_init(&scene_output->blur_caches);
+ 	wlr_damage_ring_init(&scene_output->damage_ring);
+ 	pixman_region32_init(&scene_output->pending_commit_damage);
+ 	wl_list_init(&scene_output->damage_highlight_regions);
+@@ -2957,9 +3085,15 @@
+ }
+ 
+ static bool should_blur_node_extend_damage(struct wlr_scene_node *node,
+-		struct fx_gles_render_pass *fx_pass, struct blur_data *blur_data) {
++		struct fx_gles_render_pass *fx_pass, struct blur_data *blur_data,
++		struct wlr_scene_output *output) {
+ 	switch (node->type) {
+ 	case WLR_SCENE_NODE_BLUR:;
++		struct scene_blur_cache *cache = blur_cache_find(output, node);
++		if (cache != NULL && cache->fx.valid) {
++			fx_pass->has_blur = true;
++			return false;
++		}
+ 		struct wlr_scene_blur *blur_node = wlr_scene_blur_from_node(node);
+ 		// No artifact prevention needed when the whole blur is already
+ 		// rendered
+@@ -3034,6 +3168,8 @@
+ static int live_blur_region(struct wlr_scene_node *node,
+ 		struct render_data *data, pixman_region32_t *visible) {
+ 	if (node->type != WLR_SCENE_NODE_BLUR) return 0;
++	struct scene_blur_cache *cache = blur_cache_find(data->output, node);
++	if (cache != NULL && cache->fx.valid) return 0;
+ 	struct wlr_scene_blur *blur = wlr_scene_blur_from_node(node);
+ 	if (blur->should_only_blur_bottom_layer) return 0;
+ 	struct blur_data parameters = blur_data_apply_strength(
+@@ -3043,6 +3179,57 @@
+ 	pixman_region32_translate(visible, -data->output->x, -data->output->y);
+ 	logical_to_buffer_coords(visible, data, true);
+ 	return blur_data_calc_sample_size(&parameters);
++}
++
++/* Hash only the backdrop: a surface's own commits must not invalidate its
++ * blur. Position, visibility, output mapping and effect changes do invalidate.
++ * Lower blur revisions are included transitively through lower scene entries. */
++static void prepare_blur_caches(struct render_list_entry *entries, int count,
++		struct render_data *data, int width, int height) {
++	if (data->output->blur_cache_disabled) return;
++	/* The legacy wallpaper-cache path has separate per-output state and a
++	 * shared dirty flag. Keep mixed wallpaper/live blur on its existing path. */
++	for (int i = 0; i < count; i++) {
++		if (entries[i].node->type == WLR_SCENE_NODE_BLUR &&
++				wlr_scene_blur_from_node(entries[i].node)->should_only_blur_bottom_layer) {
++			struct scene_blur_cache *cache;
++			wl_list_for_each(cache, &data->output->blur_caches, link) {
++				cache->fx.valid = false;
++			}
++			data->output->blur_cache_disabled = true;
++			return;
++		}
++	}
++	uint64_t backdrop = 14695981039346656037ull;
++	backdrop = blur_cache_hash(backdrop, &data->output->scene->blur_data,
++		sizeof(data->output->scene->blur_data));
++	backdrop = blur_cache_hash(backdrop, &data->transform, sizeof(data->transform));
++	backdrop = blur_cache_hash(backdrop, &data->scale, sizeof(data->scale));
++	backdrop = blur_cache_hash(backdrop, &data->logical, sizeof(data->logical));
++	backdrop = blur_cache_hash(backdrop, &width, sizeof(width));
++	backdrop = blur_cache_hash(backdrop, &height, sizeof(height));
++	for (int i = count - 1; i >= 0; i--) {
++		struct wlr_scene_node *node = entries[i].node;
++		backdrop = blur_cache_hash(backdrop, &node, sizeof(node));
++		struct scene_node_revision *revision = node_revision(node);
++		uint64_t version = revision != NULL ? revision->version : 0;
++		backdrop = blur_cache_hash(backdrop, &version, sizeof(version));
++		backdrop = blur_cache_hash(backdrop, &entries[i].x, sizeof(entries[i].x));
++		backdrop = blur_cache_hash(backdrop, &entries[i].y, sizeof(entries[i].y));
++		if (node->type != WLR_SCENE_NODE_BLUR) continue;
++		struct wlr_scene_blur *blur = wlr_scene_blur_from_node(node);
++		if (blur->should_only_blur_bottom_layer) continue;
++		struct scene_blur_cache *cache = blur_cache_get(data->output, node,
++			(uint64_t)width * height * 4);
++		if (cache == NULL) continue;
++		int rects_len;
++		pixman_box32_t *rects = pixman_region32_rectangles(&node->visible, &rects_len);
++		uint64_t key = blur_cache_hash(backdrop, rects, rects_len * sizeof(*rects));
++		if (key != cache->key) cache->fx.valid = false;
++		cache->key = key;
++		if (cache->fx.valid) data->output->blur_cache_hits++;
++		else data->output->blur_cache_misses++;
++	}
+ }
+ 
+ /* Propagate changed pixels upward through blur, then walk downward to find
+@@ -3055,6 +3242,13 @@
+ 	pixman_region32_t visible, samples;
+ 	pixman_region32_init(&visible);
+ 	pixman_region32_init(&samples);
++	for (int i = 0; i < count; i++) {
++		struct scene_blur_cache *cache = blur_cache_find(data->output, entries[i].node);
++		if (cache != NULL && !cache->fx.valid &&
++				live_blur_region(entries[i].node, data, &visible) > 0) {
++			pixman_region32_union(&data->damage, &data->damage, &visible);
++		}
++	}
+ 	for (int i = count - 1; i >= 0; i--) {
+ 		int size = live_blur_region(entries[i].node, data, &visible);
+ 		if (!size) continue;
+@@ -3232,6 +3426,8 @@
+ 	if (!options) {
+ 		options = &default_options;
+ 	}
++	scene_output->blur_cache_disabled = options->disable_blur_cache ||
++		scene_output->scene->cache_tracking_failed;
+ 	struct wlr_scene_timer *timer = options->timer;
+ 	struct timespec start_time;
+ 	if (timer) {
+@@ -3469,6 +3665,8 @@
+ 		pixman_region32_t visible;
+ 		pixman_region32_init(&visible);
+ 		bool dirty_cache = false;
++		prepare_blur_caches(list_data, list_len, &render_data,
++			resolution_width, resolution_height);
+ 		for (int i = 0; i < list_len; i++) {
+ 			struct wlr_scene_node *node = list_data[i].node;
+ 			live_blur |= live_blur_region(node, &render_data, &visible) > 0;
+@@ -3518,7 +3716,7 @@
+ 			struct render_list_entry *entry = &list_data[i];
+ 			struct wlr_scene_node *node = entry->node;
+ 			struct blur_data blur_data = scene_output->scene->blur_data;
+-			if (!should_blur_node_extend_damage(node, fx_pass, &blur_data)) {
++			if (!should_blur_node_extend_damage(node, fx_pass, &blur_data, scene_output)) {
+ 				continue;
+ 			}
+ 
+@@ -3710,6 +3908,10 @@
+ 	pixman_region32_fini(&render_data.damage);
+ 
+ 	if (!wlr_render_pass_submit(render_pass)) {
++		struct scene_blur_cache *cache;
++		wl_list_for_each(cache, &scene_output->blur_caches, link) {
++			cache->fx.valid = false;
++		}
+ 		wlr_buffer_unlock(buffer);
+ 
+ 		// if we failed to render the buffer, it will have undefined contents
+--- a/render/fx_renderer/fx_pass.c
++++ b/render/fx_renderer/fx_pass.c
+@@ -1121,6 +1121,14 @@
+ 	return fx_options->current_buffer;
+ }
+ 
++void fx_render_blur_cache_finish(struct fx_render_blur_cache *cache) {
++	if (cache->buffer != NULL) {
++		wlr_buffer_drop(cache->buffer->buffer);
++		cache->buffer = NULL;
++	}
++	cache->valid = false;
++}
++
+ void fx_render_pass_add_blur(struct fx_gles_render_pass *pass,
+ 		struct fx_render_blur_pass_options *fx_options) {
+ 	if (pass->fx_offscreen_buffers == NULL) {
+@@ -1139,7 +1147,10 @@
+ 	TRACY_ZONE_TEXT_f("Use Optimized Blur: %d", fx_options->use_optimized_blur);
+ 	TRACY_ZONE_TEXT_f("Optimized Blur Successfully Used: %d",
+ 			buffer && fx_options->use_optimized_blur);
+-	if (!fx_options->use_optimized_blur || has_strength) {
++	struct fx_render_blur_cache *cache = fx_options->cache;
++	if (cache != NULL && cache->valid) {
++		buffer = cache->buffer;
++	} else if (!fx_options->use_optimized_blur || has_strength) {
+ 		// Render the blur into its own buffer
+ 		struct fx_render_blur_pass_options blur_options = *fx_options;
+ 		if (fx_options->use_optimized_blur && has_strength) {
+@@ -1150,6 +1161,20 @@
+ 			blur_options.current_buffer = pass->buffer;
+ 		}
+ 		buffer = get_main_buffer_blur(pass, &blur_options);
++		if (buffer != NULL && cache != NULL) {
++			bool failed = false;
++			fx_framebuffer_get_or_create_custom(renderer, cache->output->allocator,
++				pass->buffer->buffer->width, pass->buffer->buffer->height,
++				false, &cache->buffer, &failed);
++			fx_framebuffer_bind(pass->buffer);
++			if (!failed) {
++				fx_render_pass_read_to_buffer(pass,
++					(pixman_region32_t *)fx_options->tex_options.base.clip,
++					cache->buffer, buffer);
++				cache->valid = true;
++				buffer = cache->buffer;
++			}
++		}
+ 	}
+ 	if (!buffer) {
+ 		goto finish;

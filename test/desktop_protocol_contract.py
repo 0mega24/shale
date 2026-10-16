@@ -86,6 +86,36 @@ with tempfile.TemporaryDirectory(prefix='shale-desktop-protocols-') as runtime:
             command('cursor-shape')
         if case in ('all', 'foreign-controls'):
             command('foreign-controls')
+            # A window picker still owns exclusive focus when its activation
+            # request arrives; its layer-state commit can follow that request.
+            command('keyboard-keepalive')
+            window = next(w for w in json.loads(ipc('query', '--windows'))
+                          if w['app_id'] == 'desktop-protocol-test')
+            origin = ipc('query', '-D', '-d', 'focused').strip()
+            ipc('monitor', '-a', 'picker-target')
+            command('layer-picker')
+            ipc('node', window['id'], '-d', 'focused/picker-target')
+            command('foreign-activate')
+            command('layer-assert-self')
+            assert ipc('query', '-D', '-d', 'focused').strip() == origin
+            command('layer-none')
+            assert ipc('query', '-D', '-d', 'focused').strip() == 'picker-target'
+            selected = next(w for w in json.loads(ipc('query', '--windows'))
+                            if w['id'] == window['id'])
+            assert selected['visible'] and selected['focused'], selected
+            # Repeat with a floating target, whose ownership is outside BSP.
+            ipc('node', window['id'], '-t', 'floating')
+            command('layer-picker')
+            ipc('node', window['id'], '-d', 'focused/' + origin)
+            command('foreign-activate')
+            command('layer-assert-self')
+            command('layer-none')
+            assert ipc('query', '-D', '-d', 'focused').strip() == origin
+            selected = next(w for w in json.loads(ipc('query', '--windows'))
+                            if w['id'] == window['id'])
+            assert selected['visible'] and selected['focused'], selected
+            assert selected['state'] == 'floating', selected
+            command('keyboard-release')
         if case in ('all', 'foreign'):
             command('foreign')
         if case in ('all', 'xdg-shell'):

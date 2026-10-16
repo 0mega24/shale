@@ -1,0 +1,82 @@
+#!/bin/sh
+# Screenshot helper for the shell's picker.
+#   screenshot freeze OUTPUT FILE          capture one output to FILE
+#   screenshot finish SRC X Y W H ACTION    crop SRC (pixel coords) and
+#                                           ACTION = save | copy | both
+#   screenshot full ACTION [OUTPUT]         capture immediately, no picker
+#   screenshot recorded FILE                notify about a finished recording
+set -eu
+directory="${SCREENSHOT_DIR:-$HOME/Pictures/Screenshots}"
+
+notify() {
+    file=$1 saved=$2
+    # Runs detached: notify-send -A waits for the user's choice.
+    (
+        if [ "$saved" = 1 ]; then
+            choice=$(notify-send -a Screenshot -i "$file" -A open=Open -A folder="Show folder" \
+                "Screenshot saved" "${file##*/}${3:+ · copied}") || exit 0
+            case "$choice" in
+                open) xdg-open "$file" ;;
+                folder) xdg-open "${file%/*}" ;;
+            esac
+        else
+            notify-send -a Screenshot -i "$file" "Screenshot copied" "Paste it anywhere"
+        fi
+    ) >/dev/null 2>&1 &
+}
+
+deliver() {
+    image=$1 action=$2
+    stamp=$(date +%Y-%m-%d_%H-%M-%S)
+    case "$action" in
+        copy)
+            keep="${XDG_RUNTIME_DIR:-/tmp}/shell-screenshot-last.png"
+            mv -- "$image" "$keep"
+            wl-copy --type image/png < "$keep"
+            notify "$keep" 0
+            ;;
+        save|both)
+            mkdir -p "$directory"
+            file="$directory/Screenshot_$stamp.png"
+            mv -- "$image" "$file"
+            copied=
+            if [ "$action" = both ]; then wl-copy --type image/png < "$file"; copied=1; fi
+            notify "$file" 1 "$copied"
+            printf '%s\n' "$file"
+            ;;
+        *) echo "unknown action: $action" >&2; exit 2 ;;
+    esac
+}
+
+case "${1:-}" in
+    freeze)
+        grim -o "$2" -l 1 "$3"
+        ;;
+    finish)
+        src=$2 x=$3 y=$4 w=$5 h=$6 action=$7
+        out=$(mktemp "${XDG_RUNTIME_DIR:-/tmp}/shell-screenshot.XXXXXX.png")
+        magick "$src" -crop "${w}x${h}+${x}+${y}" +repage "$out"
+        rm -f -- "$src"
+        deliver "$out" "$action"
+        ;;
+    full)
+        out=$(mktemp "${XDG_RUNTIME_DIR:-/tmp}/shell-screenshot.XXXXXX.png")
+        if [ -n "${3:-}" ]; then grim -o "$3" -l 1 "$out"; else grim -l 1 "$out"; fi
+        deliver "$out" "${2:-both}"
+        ;;
+    recorded)
+        file=$2
+        [ -s "$file" ] || { notify-send -a "Screen recorder" "Recording failed" "No video was written"; exit 1; }
+        thumb="${XDG_RUNTIME_DIR:-/tmp}/shell-recording-thumb.png"
+        ffmpeg -loglevel error -y -i "$file" -frames:v 1 -vf scale=320:-1 "$thumb" 2>/dev/null || thumb=video-x-generic
+        (
+            choice=$(notify-send -a "Screen recorder" -i "$thumb" -A open=Open -A folder="Show folder" \
+                "Recording saved" "${file##*/}") || exit 0
+            case "$choice" in
+                open) xdg-open "$file" ;;
+                folder) xdg-open "${file%/*}" ;;
+            esac
+        ) >/dev/null 2>&1 &
+        ;;
+    *) echo "usage: screenshot {freeze OUTPUT FILE|finish SRC X Y W H ACTION|full [ACTION] [OUTPUT]|recorded FILE}" >&2; exit 2 ;;
+esac

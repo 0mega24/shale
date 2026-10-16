@@ -144,23 +144,15 @@ static void power_mode(struct wl_listener *listener, void *data) {
 	struct shale_protocols *p = wl_container_of(listener, p, power_mode);
 	struct shale_server *server = p->server;
 	struct wlr_output_power_v1_set_mode_event *event = data;
-	struct wlr_output_state state;
-	wlr_output_state_init(&state);
-	wlr_output_state_set_enabled(&state, event->mode ==
-						 ZWLR_OUTPUT_POWER_V1_MODE_ON);
-	/* Power state deliberately leaves workspace ownership/layout intact.
-	 * Unlike output removal, DPMS must not migrate desktops. */
-	if (!wlr_output_commit_state(event->output, &state))
-		shale_log_error("output power change rejected for %s",
-				event->output->name);
-	wlr_output_state_finish(&state);
-	if (event->output->enabled) {
-		struct shale_output *output;
-		wl_list_for_each(output, &server->outputs, link) {
-			if (output->wlr_output == event->output)
-				shale_session_lock_output_update(output);
+	/* DPMS preserves workspace ownership and fades before disabling. */
+	struct shale_output *output;
+	wl_list_for_each(output, &server->outputs, link) {
+		if (output->wlr_output == event->output) {
+			output->idle_power_off = false;
+			shale_output_set_power(output, event->mode ==
+					 ZWLR_OUTPUT_POWER_V1_MODE_ON);
+			break;
 		}
-		shale_output_schedule_all_frames(server);
 	}
 	shale_protocols_update_idle(server);
 }

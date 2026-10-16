@@ -1,0 +1,110 @@
+ninja: Entering directory `/data/omega24/projects/shale/build'
+[1/2] Cleaning custom target directories
+[2/2] Cleaning
+Cleaning... 9 files.
+INFO: autodetecting backend as ninja
+INFO: calculating backend command to run: /usr/bin/ninja -C /data/omega24/projects/shale/build clean
+ninja: Entering directory `/data/omega24/projects/shale/build'
+[1/67] Generating test/wlr-screencopy-unstable-v1-protocol-client.c with a custom command
+[2/67] Generating test/wlr-screencopy-unstable-v1-client-protocol.h with a custom command
+[3/67] Generating test/xdg-shell-protocol-client.c with a custom command
+[4/67] Generating test/xdg-shell-client-protocol.h with a custom command
+[5/67] Generating xdg-shell-protocol.h with a custom command
+[6/67] Compiling C object test/headless_client.p/meson-generated_.._xdg-shell-protocol-client.c.o
+[7/67] Compiling C object test/screencopy_client.p/meson-generated_.._wlr-screencopy-unstable-v1-protocol-client.c.o
+[8/67] Compiling C object src/libshale_lib.a.p/fx.c.o
+FAILED: [code=1] src/libshale_lib.a.p/fx.c.o 
+cc -Isrc/libshale_lib.a.p -Isrc -I../src -I/data/omega24/projects/shale/build/subprojects/wlroots/protocol -I. -I/usr/include/scenefx-0.5 -I/usr/include/wlroots-0.20 -I/usr/include/elogind -I/usr/include/libdrm -I/usr/include/pixman-1 -I/usr/include/luajit-2.1 -I/usr/include/cairo -I/usr/include/freetype2 -I/usr/include/libpng16 -I/usr/include/pango-1.0 -I/usr/include/harfbuzz -I/usr/include/glib-2.0 -I/usr/lib/glib-2.0/include -I/usr/include/libmount -I/usr/include/blkid -I/usr/include/fribidi -I/usr/include/sysprof-6 -fdiagnostics-color=always -D_FILE_OFFSET_BITS=64 -Wall -Winvalid-pch -std=gnu11 -O0 -g -DWLR_USE_UNSTABLE -Wall -Wextra -Werror -Wformat=2 -Wformat-security -Wshadow -fPIC -pthread -DWITH_GZFILEOP -MD -MQ src/libshale_lib.a.p/fx.c.o -MF src/libshale_lib.a.p/fx.c.o.d -o src/libshale_lib.a.p/fx.c.o -c ../src/fx.c
+In file included from ../src/fx.c:5:
+/usr/include/wlroots-0.20/wlr/types/wlr_layer_shell_v1.h:17:10: fatal error: wlr-layer-shell-unstable-v1-protocol.h: No such file or directory
+   17 | #include "wlr-layer-shell-unstable-v1-protocol.h"
+      |          ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+compilation terminated.
+[9/67] Compiling C object src/libshale_lib.a.p/animation_profile.c.o
+FAILED: [code=1] src/libshale_lib.a.p/animation_profile.c.o 
+cc -Isrc/libshale_lib.a.p -Isrc -I../src -I/data/omega24/projects/shale/build/subprojects/wlroots/protocol -I. -I/usr/include/scenefx-0.5 -I/usr/include/wlroots-0.20 -I/usr/include/elogind -I/usr/include/libdrm -I/usr/include/pixman-1 -I/usr/include/luajit-2.1 -I/usr/include/cairo -I/usr/include/freetype2 -I/usr/include/libpng16 -I/usr/include/pango-1.0 -I/usr/include/harfbuzz -I/usr/include/glib-2.0 -I/usr/lib/glib-2.0/include -I/usr/include/libmount -I/usr/include/blkid -I/usr/include/fribidi -I/usr/include/sysprof-6 -fdiagnostics-color=always -D_FILE_OFFSET_BITS=64 -Wall -Winvalid-pch -std=gnu11 -O0 -g -DWLR_USE_UNSTABLE -Wall -Wextra -Werror -Wformat=2 -Wformat-security -Wshadow -fPIC -pthread -DWITH_GZFILEOP -MD -MQ src/libshale_lib.a.p/animation_profile.c.o -MF src/libshale_lib.a.p/animation_profile.c.o.d -o src/libshale_lib.a.p/animation_profile.c.o -c ../src/animation_profile.c
+In file included from ../src/shale.h:10,
+                 from ../src/animation_profile.c:4:
+/usr/include/wlroots-0.20/wlr/types/wlr_layer_shell_v1.h:17:10: fatal error: wlr-layer-shell-unstable-v1-protocol.h: No such file or directory
+   17 | #include "wlr-layer-shell-unstable-v1-protocol.h"
+      |          ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+compilation terminated.
+[10/67] Compiling C object src/libshale_lib.a.p/animation.c.o
+FAILED: [code=1] src/libshale_lib.a.p/animation.c.o 
+cc -Isrc/libshale_lib.a.p -Isrc -I../src -I/data/omega24/projects/shale/build/subprojects/wlroots/protocol -I. -I/usr/include/scenefx-0.5 -I/usr/include/wlroots-0.20 -I/usr/include/elogind -I/usr/include/libdrm -I/usr/include/pixman-1 -I/usr/include/luajit-2.1 -I/usr/include/cairo -I/usr/include/freetype2 -I/usr/include/libpng16 -I/usr/include/pango-1.0 -I/usr/include/harfbuzz -I/usr/include/glib-2.0 -I/usr/lib/glib-2.0/include -I/usr/include/libmount -I/usr/include/blkid -I/usr/include/fribidi -I/usr/include/sysprof-6 -fdiagnostics-color=always -D_FILE_OFFSET_BITS=64 -Wall -Winvalid-pch -std=gnu11 -O0 -g -DWLR_USE_UNSTABLE -Wall -Wextra -Werror -Wformat=2 -Wformat-security -Wshadow -fPIC -pthread -DWITH_GZFILEOP -MD -MQ src/libshale_lib.a.p/animation.c.o -MF src/libshale_lib.a.p/animation.c.o.d -o src/libshale_lib.a.p/animation.c.o -c ../src/animation.c
+In file included from ../src/shale.h:10,
+                 from ../src/animation.c:6:
+/usr/include/wlroots-0.20/wlr/types/wlr_layer_shell_v1.h:17:10: fatal error: wlr-layer-shell-unstable-v1-protocol.h: No such file or directory
+   17 | #include "wlr-layer-shell-unstable-v1-protocol.h"
+      |          ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+compilation terminated.
+[11/67] Compiling C object shalec/shalec.p/main.c.o
+[12/67] Compiling C object src/libshale_lib.a.p/output.c.o
+FAILED: [code=1] src/libshale_lib.a.p/output.c.o 
+cc -Isrc/libshale_lib.a.p -Isrc -I../src -I/data/omega24/projects/shale/build/subprojects/wlroots/protocol -I. -I/usr/include/scenefx-0.5 -I/usr/include/wlroots-0.20 -I/usr/include/elogind -I/usr/include/libdrm -I/usr/include/pixman-1 -I/usr/include/luajit-2.1 -I/usr/include/cairo -I/usr/include/freetype2 -I/usr/include/libpng16 -I/usr/include/pango-1.0 -I/usr/include/harfbuzz -I/usr/include/glib-2.0 -I/usr/lib/glib-2.0/include -I/usr/include/libmount -I/usr/include/blkid -I/usr/include/fribidi -I/usr/include/sysprof-6 -fdiagnostics-color=always -D_FILE_OFFSET_BITS=64 -Wall -Winvalid-pch -std=gnu11 -O0 -g -DWLR_USE_UNSTABLE -Wall -Wextra -Werror -Wformat=2 -Wformat-security -Wshadow -fPIC -pthread -DWITH_GZFILEOP -MD -MQ src/libshale_lib.a.p/output.c.o -MF src/libshale_lib.a.p/output.c.o.d -o src/libshale_lib.a.p/output.c.o -c ../src/output.c
+In file included from ../src/shale.h:10,
+                 from ../src/output.c:11:
+/usr/include/wlroots-0.20/wlr/types/wlr_layer_shell_v1.h:17:10: fatal error: wlr-layer-shell-unstable-v1-protocol.h: No such file or directory
+   17 | #include "wlr-layer-shell-unstable-v1-protocol.h"
+      |          ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+compilation terminated.
+[13/67] Compiling C object src/libshale_lib.a.p/output_management.c.o
+FAILED: [code=1] src/libshale_lib.a.p/output_management.c.o 
+cc -Isrc/libshale_lib.a.p -Isrc -I../src -I/data/omega24/projects/shale/build/subprojects/wlroots/protocol -I. -I/usr/include/scenefx-0.5 -I/usr/include/wlroots-0.20 -I/usr/include/elogind -I/usr/include/libdrm -I/usr/include/pixman-1 -I/usr/include/luajit-2.1 -I/usr/include/cairo -I/usr/include/freetype2 -I/usr/include/libpng16 -I/usr/include/pango-1.0 -I/usr/include/harfbuzz -I/usr/include/glib-2.0 -I/usr/lib/glib-2.0/include -I/usr/include/libmount -I/usr/include/blkid -I/usr/include/fribidi -I/usr/include/sysprof-6 -fdiagnostics-color=always -D_FILE_OFFSET_BITS=64 -Wall -Winvalid-pch -std=gnu11 -O0 -g -DWLR_USE_UNSTABLE -Wall -Wextra -Werror -Wformat=2 -Wformat-security -Wshadow -fPIC -pthread -DWITH_GZFILEOP -MD -MQ src/libshale_lib.a.p/output_management.c.o -MF src/libshale_lib.a.p/output_management.c.o.d -o src/libshale_lib.a.p/output_management.c.o -c ../src/output_management.c
+In file included from ../src/shale.h:10,
+                 from ../src/output_management.c:7:
+/usr/include/wlroots-0.20/wlr/types/wlr_layer_shell_v1.h:17:10: fatal error: wlr-layer-shell-unstable-v1-protocol.h: No such file or directory
+   17 | #include "wlr-layer-shell-unstable-v1-protocol.h"
+      |          ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+compilation terminated.
+[14/67] Compiling C object src/libshale_lib.a.p/surface.c.o
+FAILED: [code=1] src/libshale_lib.a.p/surface.c.o 
+cc -Isrc/libshale_lib.a.p -Isrc -I../src -I/data/omega24/projects/shale/build/subprojects/wlroots/protocol -I. -I/usr/include/scenefx-0.5 -I/usr/include/wlroots-0.20 -I/usr/include/elogind -I/usr/include/libdrm -I/usr/include/pixman-1 -I/usr/include/luajit-2.1 -I/usr/include/cairo -I/usr/include/freetype2 -I/usr/include/libpng16 -I/usr/include/pango-1.0 -I/usr/include/harfbuzz -I/usr/include/glib-2.0 -I/usr/lib/glib-2.0/include -I/usr/include/libmount -I/usr/include/blkid -I/usr/include/fribidi -I/usr/include/sysprof-6 -fdiagnostics-color=always -D_FILE_OFFSET_BITS=64 -Wall -Winvalid-pch -std=gnu11 -O0 -g -DWLR_USE_UNSTABLE -Wall -Wextra -Werror -Wformat=2 -Wformat-security -Wshadow -fPIC -pthread -DWITH_GZFILEOP -MD -MQ src/libshale_lib.a.p/surface.c.o -MF src/libshale_lib.a.p/surface.c.o.d -o src/libshale_lib.a.p/surface.c.o -c ../src/surface.c
+In file included from ../src/surface.c:16:
+/usr/include/wlroots-0.20/wlr/types/wlr_layer_shell_v1.h:17:10: fatal error: wlr-layer-shell-unstable-v1-protocol.h: No such file or directory
+   17 | #include "wlr-layer-shell-unstable-v1-protocol.h"
+      |          ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+compilation terminated.
+[15/67] Compiling C object test/screencopy_client.p/screencopy_client.c.o
+[16/67] Compiling C object src/libshale_lib.a.p/touch.c.o
+FAILED: [code=1] src/libshale_lib.a.p/touch.c.o 
+cc -Isrc/libshale_lib.a.p -Isrc -I../src -I/data/omega24/projects/shale/build/subprojects/wlroots/protocol -I. -I/usr/include/scenefx-0.5 -I/usr/include/wlroots-0.20 -I/usr/include/elogind -I/usr/include/libdrm -I/usr/include/pixman-1 -I/usr/include/luajit-2.1 -I/usr/include/cairo -I/usr/include/freetype2 -I/usr/include/libpng16 -I/usr/include/pango-1.0 -I/usr/include/harfbuzz -I/usr/include/glib-2.0 -I/usr/lib/glib-2.0/include -I/usr/include/libmount -I/usr/include/blkid -I/usr/include/fribidi -I/usr/include/sysprof-6 -fdiagnostics-color=always -D_FILE_OFFSET_BITS=64 -Wall -Winvalid-pch -std=gnu11 -O0 -g -DWLR_USE_UNSTABLE -Wall -Wextra -Werror -Wformat=2 -Wformat-security -Wshadow -fPIC -pthread -DWITH_GZFILEOP -MD -MQ src/libshale_lib.a.p/touch.c.o -MF src/libshale_lib.a.p/touch.c.o.d -o src/libshale_lib.a.p/touch.c.o -c ../src/touch.c
+In file included from ../src/shale.h:10,
+                 from ../src/touch.c:10:
+/usr/include/wlroots-0.20/wlr/types/wlr_layer_shell_v1.h:17:10: fatal error: wlr-layer-shell-unstable-v1-protocol.h: No such file or directory
+   17 | #include "wlr-layer-shell-unstable-v1-protocol.h"
+      |          ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+compilation terminated.
+[17/67] Compiling C object test/x11_client.p/x11_client.c.o
+[18/67] Compiling C object src/libshale_lib.a.p/input.c.o
+FAILED: [code=1] src/libshale_lib.a.p/input.c.o 
+cc -Isrc/libshale_lib.a.p -Isrc -I../src -I/data/omega24/projects/shale/build/subprojects/wlroots/protocol -I. -I/usr/include/scenefx-0.5 -I/usr/include/wlroots-0.20 -I/usr/include/elogind -I/usr/include/libdrm -I/usr/include/pixman-1 -I/usr/include/luajit-2.1 -I/usr/include/cairo -I/usr/include/freetype2 -I/usr/include/libpng16 -I/usr/include/pango-1.0 -I/usr/include/harfbuzz -I/usr/include/glib-2.0 -I/usr/lib/glib-2.0/include -I/usr/include/libmount -I/usr/include/blkid -I/usr/include/fribidi -I/usr/include/sysprof-6 -fdiagnostics-color=always -D_FILE_OFFSET_BITS=64 -Wall -Winvalid-pch -std=gnu11 -O0 -g -DWLR_USE_UNSTABLE -Wall -Wextra -Werror -Wformat=2 -Wformat-security -Wshadow -fPIC -pthread -DWITH_GZFILEOP -MD -MQ src/libshale_lib.a.p/input.c.o -MF src/libshale_lib.a.p/input.c.o.d -o src/libshale_lib.a.p/input.c.o -c ../src/input.c
+In file included from ../src/shale.h:10,
+                 from ../src/input.c:13:
+/usr/include/wlroots-0.20/wlr/types/wlr_layer_shell_v1.h:17:10: fatal error: wlr-layer-shell-unstable-v1-protocol.h: No such file or directory
+   17 | #include "wlr-layer-shell-unstable-v1-protocol.h"
+      |          ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+compilation terminated.
+[19/67] Compiling C object src/libshale_lib.a.p/seat.c.o
+FAILED: [code=1] src/libshale_lib.a.p/seat.c.o 
+cc -Isrc/libshale_lib.a.p -Isrc -I../src -I/data/omega24/projects/shale/build/subprojects/wlroots/protocol -I. -I/usr/include/scenefx-0.5 -I/usr/include/wlroots-0.20 -I/usr/include/elogind -I/usr/include/libdrm -I/usr/include/pixman-1 -I/usr/include/luajit-2.1 -I/usr/include/cairo -I/usr/include/freetype2 -I/usr/include/libpng16 -I/usr/include/pango-1.0 -I/usr/include/harfbuzz -I/usr/include/glib-2.0 -I/usr/lib/glib-2.0/include -I/usr/include/libmount -I/usr/include/blkid -I/usr/include/fribidi -I/usr/include/sysprof-6 -fdiagnostics-color=always -D_FILE_OFFSET_BITS=64 -Wall -Winvalid-pch -std=gnu11 -O0 -g -DWLR_USE_UNSTABLE -Wall -Wextra -Werror -Wformat=2 -Wformat-security -Wshadow -fPIC -pthread -DWITH_GZFILEOP -MD -MQ src/libshale_lib.a.p/seat.c.o -MF src/libshale_lib.a.p/seat.c.o.d -o src/libshale_lib.a.p/seat.c.o -c ../src/seat.c
+In file included from ../src/shale.h:10,
+                 from ../src/seat.c:14:
+/usr/include/wlroots-0.20/wlr/types/wlr_layer_shell_v1.h:17:10: fatal error: wlr-layer-shell-unstable-v1-protocol.h: No such file or directory
+   17 | #include "wlr-layer-shell-unstable-v1-protocol.h"
+      |          ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+compilation terminated.
+[20/67] Compiling C object src/libshale_lib.a.p/easymotion.c.o
+FAILED: [code=1] src/libshale_lib.a.p/easymotion.c.o 
+cc -Isrc/libshale_lib.a.p -Isrc -I../src -I/data/omega24/projects/shale/build/subprojects/wlroots/protocol -I. -I/usr/include/scenefx-0.5 -I/usr/include/wlroots-0.20 -I/usr/include/elogind -I/usr/include/libdrm -I/usr/include/pixman-1 -I/usr/include/luajit-2.1 -I/usr/include/cairo -I/usr/include/freetype2 -I/usr/include/libpng16 -I/usr/include/pango-1.0 -I/usr/include/harfbuzz -I/usr/include/glib-2.0 -I/usr/lib/glib-2.0/include -I/usr/include/libmount -I/usr/include/blkid -I/usr/include/fribidi -I/usr/include/sysprof-6 -fdiagnostics-color=always -D_FILE_OFFSET_BITS=64 -Wall -Winvalid-pch -std=gnu11 -O0 -g -DWLR_USE_UNSTABLE -Wall -Wextra -Werror -Wformat=2 -Wformat-security -Wshadow -fPIC -pthread -DWITH_GZFILEOP -MD -MQ src/libshale_lib.a.p/easymotion.c.o -MF src/libshale_lib.a.p/easymotion.c.o.d -o src/libshale_lib.a.p/easymotion.c.o -c ../src/easymotion.c
+In file included from ../src/shale.h:10,
+                 from ../src/ipc.h:4,
+                 from ../src/easymotion.c:17:
+/usr/include/wlroots-0.20/wlr/types/wlr_layer_shell_v1.h:17:10: fatal error: wlr-layer-shell-unstable-v1-protocol.h: No such file or directory
+   17 | #include "wlr-layer-shell-unstable-v1-protocol.h"
+      |          ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+compilation terminated.
+[21/67] Compiling C object test/headless_client.p/headless_client.c.o
+ninja: build stopped: subcommand failed.
+INFO: autodetecting backend as ninja
+INFO: calculating backend command to run: /usr/bin/ninja -C /data/omega24/projects/shale/build

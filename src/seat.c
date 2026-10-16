@@ -404,6 +404,16 @@ void shale_focus_toplevel(struct shale_toplevel *toplevel,
 		toplevel = modal;
 		surface = shale_toplevel_surface(modal);
 	}
+	struct shale_monitor *previous_monitor = shale_focused_monitor(server);
+	struct shale_desktop *previous_desktop = shale_focused_desktop(server);
+	struct shale_desktop *owner =
+	    toplevel->floating_entry != NULL
+		? toplevel->floating_entry->desktop
+		: shale_node_owning_desktop(server, toplevel->node);
+	/* Explicit focus may target an inactive workspace (IPC or a taskbar).
+	 * Make that workspace visible before delivering keyboard focus. */
+	if (owner != NULL)
+		shale_desktop_focus(server, owner);
 	struct wlr_seat *seat = server->seat;
 	struct wlr_surface *prev_surface = seat->keyboard_state.focused_surface;
 	struct wlr_surface *prev_root = NULL;
@@ -472,6 +482,29 @@ void shale_focus_toplevel(struct shale_toplevel *toplevel,
 	shale_scratchpad_blur(server, prev_surface, root_surface);
 
 	shale_scene_restack(server);
+	/* Pointer and protocol focus must notify workspace bars too, rather
+	 * than relying on the IPC command dispatcher to publish the change. */
+	struct shale_monitor *monitor = shale_focused_monitor(server);
+	struct shale_desktop *desktop = shale_focused_desktop(server);
+	if (monitor != previous_monitor && monitor != NULL) {
+		struct shale_event e = {.type = EVENT_MONITOR_FOCUS,
+					.monitor_id = monitor->id};
+		shale_ipc_emit(server, &e);
+	}
+	if (desktop != NULL &&
+	    (desktop != previous_desktop || monitor != previous_monitor)) {
+		struct shale_event e = {.type = EVENT_DESKTOP_FOCUS,
+					.monitor_id = monitor->id,
+					.desktop_id = desktop->id};
+		shale_ipc_emit(server, &e);
+	}
+	if (toplevel->node != NULL && desktop != NULL) {
+		struct shale_event e = {.type = EVENT_NODE_FOCUS,
+					.monitor_id = monitor->id,
+					.desktop_id = desktop->id,
+					.node_id = toplevel->node->id};
+		shale_ipc_emit(server, &e);
+	}
 }
 
 struct shale_toplevel *shale_desktop_toplevel_at_for_seat(

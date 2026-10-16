@@ -238,9 +238,15 @@ static void desktop_status_leaf(struct shale_node *n, void *data) {
 	}
 }
 
-static char desktop_letter(struct shale_desktop *d, bool is_current) {
+static char desktop_letter(struct shale_server *server, struct shale_desktop *d,
+			   bool is_current) {
 	struct desktop_status_ctx ctx = {0};
 	shale_tree_for_each_leaf(d->root, desktop_status_leaf, &ctx);
+	struct shale_floating_entry *entry;
+	wl_list_for_each(entry, &server->floating.entries, link) {
+		if (entry->desktop == d && entry->toplevel->node != NULL)
+			desktop_status_leaf(entry->toplevel->node, &ctx);
+	}
 	char letter;
 	if (ctx.urgent) {
 		letter = 'u';
@@ -288,7 +294,8 @@ char *shale_ipc_build_report(struct shale_server *server) {
 			if (d->name[0] != '\0') {
 				name = d->name;
 			}
-			sb_appendf(&sb, "%c%s", desktop_letter(d, d == m->desk),
+			sb_appendf(&sb, "%c%s",
+				   desktop_letter(server, d, d == m->desk),
 				   name);
 		}
 	}

@@ -1,0 +1,23 @@
+--- a/src/surface.c
++++ b/src/surface.c
+@@ -2594,13 +2594,18 @@
+ 	popup->reposition.notify = popup_repositioned;
+ 	wl_signal_add(&xdg_popup->events.reposition, &popup->reposition);
+ 
++	/* Layer-shell popups can have no parent until get_popup assigns it.
++	 * wlroots' try_from helpers require a non-NULL surface. The layer
++	 * new_popup handler attaches the scene once the parent is available. */
+ 	struct wlr_xdg_surface *parent =
+-	    wlr_xdg_surface_try_from_wlr_surface(xdg_popup->parent);
++	    xdg_popup->parent != NULL
++		? wlr_xdg_surface_try_from_wlr_surface(xdg_popup->parent)
++		: NULL;
+ 	struct wlr_scene_tree *parent_tree = NULL;
+ 	if (parent != NULL) {
+ 		parent_tree = parent->data;
+ 	}
+-	if (parent_tree == NULL) {
++	if (parent_tree == NULL && xdg_popup->parent != NULL) {
+ 		struct wlr_layer_surface_v1 *layer_surface =
+ 		    wlr_layer_surface_v1_try_from_wlr_surface(
+ 			xdg_popup->parent);

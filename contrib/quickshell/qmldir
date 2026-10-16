@@ -1,0 +1,5 @@
+module Shell
+singleton Colors 1.0 Colors.qml
+singleton Settings 1.0 Settings.qml
+singleton ShellState 1.0 ShellState.qml
+singleton Style 1.0 Style.qml

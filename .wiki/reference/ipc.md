@@ -337,7 +337,7 @@ Shale-extension namespaces:
 | `bsp.*` | `overflow_policy` (only `float` is implemented) |
 | `session.*` | `vt_switching` |
 | `xwayland.*` | `enabled` |
-| `idle.*` | `dim_color` |
+| `idle.*` | `dim_color`, `fade_duration_ms`, `power_fade_duration_ms` |
 
 `opacity.*`/`blur.*`/`corner.*` set the defaults consumed by scenefx
 setters (§10); they are not shale's own render passes.

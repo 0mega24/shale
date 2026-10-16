@@ -168,6 +168,24 @@ static void test_workspace_alias(void) {
 	CHECK(strcmp(cmd.u.desktop.actions[0].sel.name, "web") == 0);
 }
 
+static void test_focus_uses_command_target(void) {
+	struct ipc_command cmd;
+	char *desktop[] = {"desktop", "eDP-1/3", "-f"};
+	CHECK(parse(desktop, 3, &cmd));
+	CHECK(cmd.u.desktop.actions[0].sel.ref == SEL_NAME);
+	CHECK(strcmp(cmd.u.desktop.actions[0].sel.name, "eDP-1/3") == 0);
+	char *activate[] = {"desktop", "eDP-1/3", "-a"};
+	CHECK(parse(activate, 3, &cmd));
+	CHECK(strcmp(cmd.u.desktop.actions[0].sel.name, "eDP-1/3") == 0);
+	char *node[] = {"node", "0x123", "-f"};
+	CHECK(parse(node, 3, &cmd));
+	CHECK(cmd.u.node.actions[0].sel.ref == cmd.u.node.target.ref);
+	CHECK(strcmp(cmd.u.node.actions[0].sel.name, "0x123") == 0);
+	char *override[] = {"desktop", "eDP-1/3", "-f", "eDP-1/2"};
+	CHECK(parse(override, 4, &cmd));
+	CHECK(strcmp(cmd.u.desktop.actions[0].sel.name, "eDP-1/2") == 0);
+}
+
 static void test_desktop_monitor_qualified_swap(void) {
 	char *argv[] = {"desktop", "^2/2", "-s", "^1/3"};
 	struct ipc_command cmd;
@@ -598,6 +616,7 @@ static void test_malformed_inputs(void) {
 }
 
 int main(void) {
+	test_focus_uses_command_target();
 	test_node_focus();
 	test_node_selector_filters();
 	test_node_negated_filter();

@@ -26,8 +26,43 @@ not a registered regression suite. TD-05 calls for a direct JSON unit/fuzz targe
 `meson test -C build blur_render --print-errorlogs` renders three tiled
 transparent windows with the SceneFX GLES renderer. It compares small updates
 and layout changes against a full repaint of the same scene, pixel for pixel.
+The reference uses a separate output so full repaints cannot mask incremental
+swapchain damage bugs. Coverage includes cursor blinking, overlapping windows,
+stacking, blur strengths, cached background blur, output edges, fractional
+scaling and rotation. A cursor update must damage less than half the output
+(the three-window fixture currently reports 17.8%, versus 100% with whole blur
+footprints). This measures final repaint damage, not GPU utilization; backdrop
+sampling adds temporary work outside that region.
+
+The partial live-blur patch preserves clean lower-scene sampling per layer,
+restores temporary backdrop pixels outside the final damage, clamps pyramid
+samples to each active level, and keeps noise interpolation stable across
+partial/full repaints.
+The same fixture also simulates a full-size terminal with small buffer damage
+and independent client/window opacity. It compares composed alpha against a
+single equivalent alpha value, requires local commit damage, verifies that
+unchanged alpha does not request another frame, and checks that changing window
+opacity still repaints correctly.
 This test needs a working GLES/render-device environment and skips if the
-renderer cannot initialize. It is registered in the `render` suite.
+renderer cannot initialize. The `render` suite also runs `blur_render_large`
+at 1920×1080.
+
+The fixture also models a full-screen RGBA shell above a translucent terminal.
+It submits whole-buffer damage for changes inside an opaque card without
+declaring an opaque region, as Qt Wayland does for a transparent window. Twelve
+foreground updates must reuse both live-blur caches without rebuilding them.
+Backdrop changes, movement and strength changes must invalidate the cache.
+All pixel references explicitly disable blur caching.
+
+`meson test -C build blur_render --test-args '1920 1200 --benchmark' -v`
+compares cached and uncached whole-buffer redraws using the process's DRM render
+engine counters. It updates both the shell and the terminal backdrop, so it
+exercises cache invalidation as well as reuse. On the Iris Xe test machine this
+measured 2.11 versus 2.57 GPU ms/frame over 120 updates. This is a controlled
+fixture, not a measurement of the running desktop. `shalec query --perf` now includes cumulative
+`blur_cache.hits` and `blur_cache.misses` so live reuse can be checked across
+samples. Retained blur textures have a 64 MiB budget per output; allocation
+failure and mixed wallpaper/live-blur scenes use the uncached path.
 
 ## Headless contracts
 

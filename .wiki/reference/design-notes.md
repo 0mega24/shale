@@ -92,11 +92,17 @@ previews copy and animate the shared boundary along with the buffers.
 Live blur reads pixels below a window that ordinary opaque-region culling can
 hide (for example, the background behind a terminal's opaque glyphs). Visibility
 updates include the blur sampling margin and restore those dependencies before
-walking lower nodes. Each damaged frame repaints the complete sampling region
-of visible live blur nodes, including clearing its background. This costs more
-repainting than cursor-sized damage, but avoids feeding old composited window
-pixels back into the blur and avoids stale rectangular bands after layout
-changes. Other outputs and optimized background blur retain their normal paths.
+walking lower nodes. Partial repainting propagates damage upward through blur
+and collects the lower layers' sampling dependencies separately. Temporary
+backdrop pixels outside the final damage are restored after rendering, avoiding
+feedback from old composited windows without repainting every blur footprint.
+
+Window opacity uses a separate SceneFX buffer multiplier. The wlroots scene
+surface helper owns client opacity and restores it on every commit; sharing that
+field with window opacity made each commit toggle alpha and damage the entire
+window. Rendering, opaque culling and black-buffer optimizations use both alpha
+values, and close snapshots capture their product. Unchanged window opacity is
+now a no-op while client alpha-modifier changes remain effective.
 
 The renderer checks full damage by region coverage, not just bounding extents.
 The `blur_render` GLES pixel regression compares incremental frames with full
@@ -203,3 +209,27 @@ main.c's `-s` startup command, scratchpad spawns, autostart{}, and idle{}'s
 lock/suspend/arbitrary-command actions all use one fork/setsid/exec path.
 Centralizing that path ensures every spawned child is watched and reaped on
 every quit path by shale_child_terminate_all(), not just on `wm -R` hard restart.
+
+## Borderless X11 effects and workspace focus
+
+An X11 client's no-border decoration hint controls Shale's border width. Rounded
+content clipping and configured shadows remain independent, including for Steam.
+Fullscreen still suppresses both rounding and shadows; explicit corner overrides
+and the borderless monocle policy retain their existing behavior.
+
+Floating workspace transfers update the floating entry's desktop without
+reinserting its node into the BSP tree. Cross-monitor moves translate and fit
+the geometry to the destination. Transfer events include the source desktop,
+and workspace reports count floating windows as occupied or urgent.
+
+Successful window focus activates the owning desktop for tiled and floating
+windows before delivering keyboard focus. The common focus path publishes node
+and workspace/monitor changes so pointer and protocol focus also refresh bars.
+IPC `node TARGET -f` and `desktop MONITOR/WORKSPACE -f` use TARGET when the focus
+flag has no additional selector; a selector following the flag overrides it.
+
+A foreign-toplevel selection from an exclusive layer-shell window picker can
+arrive before the panel commits its keyboard-focus release. Remember that
+activation on the layer until release, then activate and focus the selected
+window instead of restoring the prior window. This also activates an inactive
+target workspace. Clear queued references when their toplevel unmaps.

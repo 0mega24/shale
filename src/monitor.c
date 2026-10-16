@@ -653,6 +653,7 @@ bool shale_desktop_focus(struct shale_server *server, struct shale_desktop *d) {
 	}
 	struct shale_monitor *m = d->monitor;
 	if (m->desk == d) {
+		server->mon = m;
 		return true;
 	}
 	if (m->desk != NULL) {

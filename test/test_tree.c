@@ -1464,7 +1464,102 @@ static void test_move_toplevel_clears_presel_receptacle(void) {
 	CHECK(shale_node_owning_desktop(&server, n) == dest);
 }
 
+static void test_borderless_x11_effects(void) {
+	struct shale_server server;
+	setup_server(&server, 400, 300);
+	shale_rule_init(&server);
+	wl_list_init(&server.outputs);
+	server.scene = wlr_scene_create();
+	CHECK(shale_fx_scene_init(&server));
+	struct wlr_surface surface;
+	init_content_test_surface(&surface, 400, 300);
+	shale_config_set(&server, "corner.radius", "12");
+	shale_config_set(&server, "shadow.enabled", "true");
+	struct wlr_xwayland_surface x11 = {
+	    .decorations = WLR_XWAYLAND_SURFACE_DECORATIONS_NO_BORDER,
+	    .class = "Steam",
+	    .surface = &surface,
+	};
+	struct shale_node node = {.state = NODE_TILED,
+				  .rectangle = {0, 0, 400, 300}};
+	struct shale_toplevel top = {
+	    .server = &server, .node = &node, .xwayland_surface = &x11};
+	node.client = &top;
+	top.scene_tree = wlr_scene_tree_create(&server.scene->tree);
+	top.content_tree = wlr_scene_tree_create(top.scene_tree);
+	struct wlr_scene_surface *content =
+	    wlr_scene_surface_create(top.content_tree, &surface);
+	server.mon->desk->root = &node;
+	CHECK(!shale_toplevel_server_decorations(&top));
+	CHECK(shale_toplevel_border_width(&top) == 0);
+	CHECK(shale_toplevel_effective_corner_radius(&top) == 12);
+	CHECK(shale_toplevel_effective_shadow(&top));
+	shale_border_update(&top, false);
+	shale_effects_apply_toplevel(&top);
+	CHECK(content->buffer->corners.top_left == 12);
+	CHECK(content->buffer->corner_clip.width == 400);
+	CHECK(content->buffer->corner_clip.height == 300);
+	CHECK(top.shadow != NULL && top.shadow->node.enabled);
+	node.state = NODE_FULLSCREEN;
+	CHECK(shale_toplevel_effective_corner_radius(&top) == 0);
+	CHECK(!shale_toplevel_effective_shadow(&top));
+	node.state = NODE_FLOATING;
+	node.corner_radius_override = true;
+	node.corner_radius = 0;
+	CHECK(shale_toplevel_effective_corner_radius(&top) == 0);
+	shale_rule_remove_all(&server);
+	wlr_scene_node_destroy(&server.scene->tree.node);
+	pixman_region32_fini(&surface.opaque_region);
+	pixman_region32_fini(&surface.input_region);
+}
+
+static void test_floating_workspace_transfer(void) {
+	struct shale_server server;
+	setup_server(&server, 400, 300);
+	server.scene = wlr_scene_create();
+	wl_list_init(&server.outputs);
+	shale_tree_insert_receptacle(&server);
+	struct shale_desktop *src = server.mon->desk;
+	struct shale_toplevel top = {.server = &server, .node = src->root};
+	top.node->client = &top;
+	top.scene_tree = wlr_scene_tree_create(&server.scene->tree);
+	CHECK(shale_tree_float_toplevel(&server, &top));
+	struct shale_node *node = top.node;
+	struct wlr_box box = node->rectangle;
+	struct shale_desktop *dest =
+	    shale_monitor_add_desktop(&server, server.mon, "other");
+	CHECK(shale_tree_move_toplevel_to_desktop(&server, &top, dest));
+	CHECK(top.floating_entry->desktop == dest);
+	CHECK(top.node == node && node->state == NODE_FLOATING);
+	CHECK(dest->root == NULL && src->root == NULL);
+	CHECK(node->rectangle.x == box.x && node->rectangle.y == box.y);
+	CHECK(node->rectangle.width == box.width &&
+	      node->rectangle.height == box.height);
+	CHECK(!top.scene_tree->node.enabled);
+	CHECK(shale_tree_move_toplevel_to_desktop(&server, &top, src));
+	CHECK(top.scene_tree->node.enabled);
+	struct shale_output output = {0};
+	struct shale_monitor *other = shale_monitor_bind_output(
+	    &server, &output, "A", (struct wlr_box){0, 0, 400, 300});
+	CHECK(other == server.mon);
+	struct shale_output output2 = {0};
+	other = shale_monitor_bind_output(&server, &output2, "B",
+					  (struct wlr_box){400, 0, 200, 150});
+	CHECK(shale_tree_move_toplevel_to_desktop(&server, &top, other->desk));
+	CHECK(top.floating_entry->desktop == other->desk);
+	CHECK(top.node->state == NODE_FLOATING && other->desk->root == NULL);
+	CHECK(node->rectangle.x >= 400 &&
+	      node->rectangle.x + node->rectangle.width <= 600);
+	CHECK(node->rectangle.y >= 0 &&
+	      node->rectangle.y + node->rectangle.height <= 150);
+	CHECK(top.scene_tree->node.enabled);
+	shale_tree_remove_floating_toplevel(&server, &top);
+	wlr_scene_node_destroy(&server.scene->tree.node);
+}
+
 int main(void) {
+	test_borderless_x11_effects();
+	test_floating_workspace_transfer();
 	test_subsurface_content_transform();
 	test_fx_scene_layer_order();
 	test_fx_blur_precedes_window_content();

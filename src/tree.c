@@ -1025,13 +1025,38 @@ bool shale_tree_move_toplevel_to_desktop(struct shale_server *server,
 		return false;
 	}
 
-	struct shale_desktop *src = shale_node_owning_desktop(server, n);
+	struct shale_floating_entry *floating = toplevel->floating_entry;
+	struct shale_desktop *src = floating != NULL
+					? floating->desktop
+					: shale_node_owning_desktop(server, n);
 	if (src == NULL) {
-		/* floating and receptacle-less nodes have no desktop membership
-		 * to transfer */
 		return false;
 	}
 	if (src == dest) {
+		return true;
+	}
+
+	if (floating != NULL) {
+		floating->desktop = dest;
+		struct wlr_box box = n->rectangle;
+		struct wlr_box src_box = shale_desktop_layout_rect(src);
+		struct wlr_box dest_box = shale_desktop_layout_rect(dest);
+		box.x += dest_box.x - src_box.x;
+		box.y += dest_box.y - src_box.y;
+		box = n->state == NODE_FULLSCREEN
+			  ? shale_desktop_full_rect(dest)
+			  : fit_box_to_bounds(box, dest_box);
+		shale_toplevel_apply_outer_box_immediate(toplevel, box);
+		shale_border_update(
+		    toplevel, shale_toplevel_is_focused(server, toplevel));
+		shale_effects_apply_toplevel(toplevel);
+		bool visible = dest->monitor != NULL &&
+			       dest->monitor->desk == dest &&
+			       !(n->flags & NODE_FLAG_HIDDEN);
+		if (toplevel->scene_tree != NULL)
+			wlr_scene_node_set_enabled(&toplevel->scene_tree->node,
+						   visible);
+		shale_scene_restack(server);
 		return true;
 	}
 
@@ -1389,8 +1414,6 @@ int shale_node_effective_corner_radius(struct shale_server *server,
 	if (n->corner_radius_override) {
 		return positive_or_zero(n->corner_radius);
 	}
-	if (n->client && !shale_toplevel_server_decorations(n->client))
-		return 0;
 	struct shale_desktop *d = config_desktop_for_node(server, n);
 	int radius =
 	    shale_config_get_int_for_desktop(server, d, "corner.radius", 0);
@@ -1620,8 +1643,6 @@ bool shale_toplevel_effective_shadow(struct shale_toplevel *toplevel) {
 	    toplevel->node->state == NODE_FULLSCREEN) {
 		return false;
 	}
-	if (!shale_toplevel_server_decorations(toplevel))
-		return false;
 	struct shale_desktop *d = config_desktop_for_toplevel(toplevel);
 	return shale_config_get_bool_for_desktop(toplevel->server, d,
 						 "shadow.enabled", false);

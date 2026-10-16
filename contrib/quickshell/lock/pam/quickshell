@@ -1,0 +1,4 @@
+#%PAM-1.0
+# Absolute includes are needed because this service uses pam_start_confdir.
+auth include /etc/pam.d/system-auth
+account include /etc/pam.d/system-auth

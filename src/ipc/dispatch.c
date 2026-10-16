@@ -260,13 +260,15 @@ static struct ipc_response exec_node(struct shale_server *server,
 				struct shale_desktop *d =
 				    shale_node_owning_desktop(server, n);
 				if (d != NULL) {
+					shale_desktop_focus(server, d);
 					d->focus = n;
 					n->accepts_next_client = true;
 				}
 			} else {
 				return resp_err("no matching node to focus");
 			}
-			emit_node_event(server, EVENT_NODE_FOCUS, n);
+			if (n->client == NULL)
+				emit_node_event(server, EVENT_NODE_FOCUS, n);
 			break;
 		}
 		case NACT_ACTIVATE: {
@@ -295,7 +297,9 @@ static struct ipc_response exec_node(struct shale_server *server,
 				return resp_err("target has no client");
 
 			struct shale_desktop *src_d =
-			    shale_node_owning_desktop(server, target);
+			    tl->floating_entry != NULL
+				? tl->floating_entry->desktop
+				: shale_node_owning_desktop(server, target);
 			struct shale_monitor *src_m = NULL;
 			if (src_d != NULL) {
 				src_m = src_d->monitor;
@@ -339,7 +343,9 @@ static struct ipc_response exec_node(struct shale_server *server,
 				return resp_err("target has no client");
 
 			struct shale_desktop *src_d =
-			    shale_node_owning_desktop(server, target);
+			    tl->floating_entry != NULL
+				? tl->floating_entry->desktop
+				: shale_node_owning_desktop(server, target);
 			struct shale_monitor *src_m = NULL;
 			if (src_d != NULL) {
 				src_m = src_d->monitor;
@@ -1463,14 +1469,25 @@ static struct ipc_response exec_query(struct shale_server *server,
 			fps = (double)server->perf.frames / uptime_s;
 		}
 		int blur_active = count_active_blur_nodes(server);
+		uint64_t cache_hits = 0, cache_misses = 0;
+		struct shale_output *output;
+		wl_list_for_each(output, &server->outputs, link) {
+			if (output->scene_output != NULL) {
+				cache_hits += output->scene_output->blur_cache_hits;
+				cache_misses += output->scene_output->blur_cache_misses;
+			}
+		}
 		char *buf = shale_xcalloc(1, 512);
 		snprintf(buf, 512,
 			 "{\"version\":2,\"type\":\"perf\","
 			 "\"uptime_s\":%.2f,\"frames\":%llu,\"fps\":%.2f,"
 			 "\"commit_us\":{\"avg\":%.3f,\"max\":%.3f},"
-			 "\"blur_nodes_active\":%d}",
+			 "\"blur_nodes_active\":%d,"
+			 "\"blur_cache\":{\"hits\":%llu,\"misses\":%llu}}",
 			 uptime_s, (unsigned long long)server->perf.frames, fps,
-			 avg_commit_us, max_commit_us, blur_active);
+			 avg_commit_us, max_commit_us, blur_active,
+			 (unsigned long long)cache_hits,
+			 (unsigned long long)cache_misses);
 		return resp_ok(buf);
 	}
 	return resp_err("query requires at least one output flag");

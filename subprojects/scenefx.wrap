@@ -4,7 +4,7 @@ url = https://github.com/wlrfx/scenefx.git
 # shared content boundary API reproducible for fresh checkouts.
 revision = 37ccd723bef49e6891156ffafce8f549f01446cc
 depth = 1
-diff_files = scenefx-build-and-blur.patch, scenefx-window-clip.patch, scenefx-live-blur-damage.patch
+diff_files = scenefx-build-and-blur.patch, scenefx-window-clip.patch, scenefx-live-blur-damage.patch, scenefx-partial-live-blur.patch, scenefx-opacity-multiplier.patch, scenefx-opaque-blur-damage.patch, scenefx-live-blur-cache.patch
 
 [provide]
 dependency_names = scenefx-0.5

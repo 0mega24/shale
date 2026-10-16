@@ -182,6 +182,9 @@ void shale_layer_forget_toplevel(struct shale_server *server,
 		if (surface->restore_focus == toplevel) {
 			surface->restore_focus = NULL;
 		}
+		if (surface->pending_activation == toplevel) {
+			surface->pending_activation = NULL;
+		}
 	}
 }
 
@@ -247,6 +250,21 @@ bool shale_layer_focus_exclusive(struct shale_server *s) {
 		wlr_scene_node_reparent(&entry->scene_layer_surface->tree->node,
 					shale_fx_layer(s, SHALE_FX_OVERLAY));
 	focus_layer(entry);
+	return true;
+}
+
+bool shale_layer_defer_activation(struct shale_toplevel *toplevel) {
+	struct shale_server *server = toplevel->server;
+	struct shale_layer_surface *layer = exclusive(server);
+	if (layer == NULL || server->session_locked ||
+	    layer_for_surface(
+		server, server->seat->keyboard_state.focused_surface) != layer)
+		return false;
+	/* A picker can send activation before its keyboard-interactivity
+	 * commit. Keep exclusive focus until that layer releases it, then honor
+	 * the last selection rather than restoring the window behind the
+	 * picker. */
+	layer->pending_activation = toplevel;
 	return true;
 }
 bool shale_layer_focus_surface(struct shale_server *s,
@@ -405,6 +423,7 @@ static void layer_surface_map(struct wl_listener *listener, void *data) {
 static void restore_layer_focus(struct shale_layer_surface *surface) {
 	if (shale_layer_focus_exclusive(surface->server)) {
 		surface->restore_focus = NULL;
+		surface->pending_activation = NULL;
 		return;
 	}
 	struct shale_server *server = surface->server;
@@ -413,6 +432,13 @@ static void restore_layer_focus(struct shale_layer_surface *surface) {
 	    server->seat->keyboard_state.focused_surface;
 	if (focused != NULL &&
 	    wlr_surface_get_root_surface(focused) != layer_wlr_surface) {
+		surface->restore_focus = NULL;
+		surface->pending_activation = NULL;
+		return;
+	}
+	struct shale_toplevel *pending = surface->pending_activation;
+	surface->pending_activation = NULL;
+	if (pending != NULL && shale_toplevel_activate_visible(pending)) {
 		surface->restore_focus = NULL;
 		return;
 	}

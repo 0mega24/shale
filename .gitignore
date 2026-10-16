@@ -12,6 +12,9 @@ compile_commands.json
 
 # --- tool caches ---
 .cache/
+contrib/quickshell/.runtime/
+contrib/quickshell/**/__pycache__/
+contrib/quickshell/**/*.pyc
 
 # --- meson subprojects (wrap-fetched sources, not vendored) ---
 subprojects/*/

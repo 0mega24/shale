@@ -4,16 +4,53 @@
 
 #include "shale.h"
 
+static void animate_dim(struct shale_server *server, double target) {
+	struct shale_idle_state *idle = &server->idle;
+	uint32_t now = shale_now_msec();
+	double from = shale_animation_opacity_at(&idle->dim_animation, now);
+	int duration =
+	    shale_config_get_int(server, "idle.fade_duration_ms", 500);
+	if (duration < 0) {
+		duration = 0;
+	}
+	if (duration > 60000) {
+		duration = 60000;
+	}
+	idle->dim_animation = (struct shale_animation_state){
+	    .active = true,
+	    .start_ms = now,
+	    .duration_ms = (uint32_t)duration,
+	    .curve = {.kind = SHALE_CURVE_EASE_OUT_SMOOTHSTEP},
+	    .opacity_from = from,
+	    .opacity_to = target,
+	};
+	shale_idle_tick(server, now);
+	shale_output_schedule_all_frames(server);
+}
+
 static void exit_dim(struct shale_server *server) {
 	struct shale_idle_state *idle = &server->idle;
 	if (!idle->dim_active) {
 		return;
 	}
 	idle->dim_active = false;
-	if (idle->dim_overlay != NULL) {
+	animate_dim(server, 0.0);
+}
+
+bool shale_idle_tick(struct shale_server *server, uint32_t now) {
+	struct shale_idle_state *idle = &server->idle;
+	if (idle->dim_overlay == NULL) {
+		return false;
+	}
+	float color[4];
+	memcpy(color, idle->dim_color, sizeof(color));
+	color[3] *= shale_animation_opacity_at(&idle->dim_animation, now);
+	wlr_scene_rect_set_color(idle->dim_overlay, color);
+	if (!idle->dim_animation.active && !idle->dim_active) {
 		wlr_scene_node_destroy(&idle->dim_overlay->node);
 		idle->dim_overlay = NULL;
 	}
+	return idle->dim_animation.active;
 }
 
 static void enter_dim(struct shale_server *server) {
@@ -56,12 +93,22 @@ static void enter_dim(struct shale_server *server) {
 	}
 	float color[4];
 	shale_config_get_color(server, "idle.dim_color", color);
-	idle->dim_overlay =
-	    wlr_scene_rect_create(shale_fx_layer(server, SHALE_FX_UI),
-				  bounds.width, bounds.height, color);
+	memcpy(idle->dim_color, color, sizeof(color));
+	color[3] = 0.0f;
+	if (idle->dim_overlay == NULL) {
+		idle->dim_overlay =
+		    wlr_scene_rect_create(shale_fx_layer(server, SHALE_FX_UI),
+					  bounds.width, bounds.height, color);
+	}
+	if (idle->dim_overlay == NULL) {
+		return;
+	}
+	idle->dim_overlay->accepts_input = false;
+	wlr_scene_rect_set_size(idle->dim_overlay, bounds.width, bounds.height);
 	wlr_scene_node_set_position(&idle->dim_overlay->node, bounds.x,
 				    bounds.y);
 	idle->dim_active = true;
+	animate_dim(server, 1.0);
 	shale_session_lock_restack(server);
 }
 
@@ -78,6 +125,15 @@ static void run_stage(struct shale_server *server, int stage) {
 	idle->current_stage = stage;
 	if (strcmp(entry->action, "dim") == 0) {
 		enter_dim(server);
+	} else if (strcmp(entry->action, "off") == 0) {
+		struct shale_output *output;
+		wl_list_for_each(output, &server->outputs, link) {
+			if (output->wlr_output->enabled &&
+			    !output->power_off_pending) {
+				output->idle_power_off = true;
+				shale_output_set_power(output, false);
+			}
+		}
 	} else {
 		shale_spawn_command(server, entry->action);
 	}
@@ -115,7 +171,19 @@ void shale_idle_init(struct shale_server *server) {
 }
 
 void shale_idle_finish(struct shale_server *server) {
-	exit_dim(server);
+	struct shale_output *output;
+	wl_list_for_each(output, &server->outputs, link) {
+		if (output->power_overlay != NULL) {
+			wlr_scene_node_destroy(&output->power_overlay->node);
+			output->power_overlay = NULL;
+		}
+	}
+	if (server->idle.dim_overlay != NULL) {
+		wlr_scene_node_destroy(&server->idle.dim_overlay->node);
+		server->idle.dim_overlay = NULL;
+	}
+	server->idle.dim_animation.active = false;
+	server->idle.dim_active = false;
 	if (server->idle.timer != NULL) {
 		wl_event_source_remove(server->idle.timer);
 		server->idle.timer = NULL;
@@ -137,8 +205,15 @@ void shale_idle_set_entries(struct shale_server *server,
 void shale_idle_notify_activity(struct shale_server *server) {
 	struct shale_idle_state *idle = &server->idle;
 	if (idle->current_stage >= 0) {
-		exit_dim(server);
 		idle->current_stage = -1;
+		exit_dim(server);
+		struct shale_output *output;
+		wl_list_for_each(output, &server->outputs, link) {
+			if (output->idle_power_off) {
+				output->idle_power_off = false;
+				shale_output_set_power(output, true);
+			}
+		}
 		emit_idle_state(server, "active");
 	}
 	if (idle->timer == NULL) {

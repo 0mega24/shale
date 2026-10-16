@@ -1968,6 +1968,12 @@ int main(void) {
 			    power, on ? ZWLR_OUTPUT_POWER_V1_MODE_ON
 				      : ZWLR_OUTPUT_POWER_V1_MODE_OFF);
 			REQUIRE(wl_display_roundtrip(display) >= 0);
+			/* Power-off completes after the compositor fades to black. */
+			for (int i = 0; i < 200 && !power_failed &&
+			     power_state != (int)on; i++) {
+				usleep(10000);
+				REQUIRE(wl_display_roundtrip(display) >= 0);
+			}
 			REQUIRE(!power_failed && power_state == (int)on);
 
 		} else if (!strcmp(command, "subsurface\n")) {
@@ -2128,6 +2134,11 @@ int main(void) {
 			xdg_surface_destroy(child_xdg);
 			wl_surface_destroy(child_surface);
 			wl_buffer_destroy(child_buffer);
+		} else if (!strcmp(command, "foreign-activate\n")) {
+			REQUIRE(foreign_manager && foreign_handle);
+			zwlr_foreign_toplevel_handle_v1_activate(foreign_handle,
+								 seat);
+			REQUIRE(wl_display_roundtrip(display) >= 0);
 		} else if (!strcmp(command, "foreign-controls\n")) {
 			REQUIRE(foreign_manager && foreign_handle);
 			zwlr_foreign_toplevel_handle_v1_set_maximized(
@@ -2921,7 +2932,10 @@ int main(void) {
 			wl_surface_commit(surface);
 			wl_buffer_destroy(large_buffer);
 			xdg_toplevel_unset_fullscreen(toplevel);
-		} else if (!strcmp(command, "layer-demand\n")) {
+		} else if (!strcmp(command, "layer-demand\n") ||
+			   !strcmp(command, "layer-picker\n")) {
+			bool picker = !strcmp(command, "layer-picker\n");
+			layer_configured = false;
 			REQUIRE(layer_manager &&
 				keyboard_focused_surface == surface);
 			test_layer_surface =
@@ -2941,7 +2955,9 @@ int main(void) {
 								 40);
 			zwlr_layer_surface_v1_set_keyboard_interactivity(
 			    test_layer,
-			    ZWLR_LAYER_SURFACE_V1_KEYBOARD_INTERACTIVITY_ON_DEMAND);
+			    picker
+				? ZWLR_LAYER_SURFACE_V1_KEYBOARD_INTERACTIVITY_EXCLUSIVE
+				: ZWLR_LAYER_SURFACE_V1_KEYBOARD_INTERACTIVITY_ON_DEMAND);
 			wl_surface_commit(test_layer_surface);
 			while (!layer_configured)
 				REQUIRE(wl_display_dispatch(display) >= 0);
@@ -2949,33 +2965,45 @@ int main(void) {
 			wl_surface_attach(test_layer_surface, layer_buffer, 0,
 					  0);
 			wl_surface_commit(test_layer_surface);
-			REQUIRE(wl_display_roundtrip(display) >= 0 &&
-				keyboard_focused_surface == surface);
-			struct zwlr_virtual_pointer_v1 *vp =
-			    zwlr_virtual_pointer_manager_v1_create_virtual_pointer(
-				virtual_pointer_manager, seat);
-			REQUIRE(wl_display_roundtrip(display) >= 0);
-			struct wl_pointer *pointer = wl_seat_get_pointer(seat);
-			wl_pointer_add_listener(pointer, &pointer_listener,
-						NULL);
-			for (uint32_t x = 20;
-			     x < 2560 &&
-			     pointer_focused_surface != test_layer_surface;
-			     x += 64) {
-				zwlr_virtual_pointer_v1_motion_absolute(
-				    vp, 1, x, 20, 2560, 720);
-				zwlr_virtual_pointer_v1_frame(vp);
+			if (picker) {
+				REQUIRE(wl_display_roundtrip(display) >= 0 &&
+					keyboard_focused_surface ==
+					    test_layer_surface);
+			} else {
+				REQUIRE(wl_display_roundtrip(display) >= 0 &&
+					keyboard_focused_surface == surface);
+				struct zwlr_virtual_pointer_v1 *vp =
+				    zwlr_virtual_pointer_manager_v1_create_virtual_pointer(
+					virtual_pointer_manager, seat);
 				REQUIRE(wl_display_roundtrip(display) >= 0);
+				struct wl_pointer *pointer =
+				    wl_seat_get_pointer(seat);
+				wl_pointer_add_listener(
+				    pointer, &pointer_listener, NULL);
+				for (uint32_t x = 20;
+				     x < 2560 && pointer_focused_surface !=
+						     test_layer_surface;
+				     x += 64) {
+					zwlr_virtual_pointer_v1_motion_absolute(
+					    vp, 1, x, 20, 2560, 720);
+					zwlr_virtual_pointer_v1_frame(vp);
+					REQUIRE(wl_display_roundtrip(display) >=
+						0);
+				}
+				REQUIRE(pointer_focused_surface ==
+					test_layer_surface);
+				zwlr_virtual_pointer_v1_button(
+				    vp, 2, 272,
+				    WL_POINTER_BUTTON_STATE_PRESSED);
+				zwlr_virtual_pointer_v1_button(
+				    vp, 3, 272,
+				    WL_POINTER_BUTTON_STATE_RELEASED);
+				zwlr_virtual_pointer_v1_frame(vp);
+				REQUIRE(wl_display_roundtrip(display) >= 0 &&
+					keyboard_focused_surface ==
+					    test_layer_surface);
+				zwlr_virtual_pointer_v1_destroy(vp);
 			}
-			REQUIRE(pointer_focused_surface == test_layer_surface);
-			zwlr_virtual_pointer_v1_button(
-			    vp, 2, 272, WL_POINTER_BUTTON_STATE_PRESSED);
-			zwlr_virtual_pointer_v1_button(
-			    vp, 3, 272, WL_POINTER_BUTTON_STATE_RELEASED);
-			zwlr_virtual_pointer_v1_frame(vp);
-			REQUIRE(wl_display_roundtrip(display) >= 0 &&
-				keyboard_focused_surface == test_layer_surface);
-			zwlr_virtual_pointer_v1_destroy(vp);
 		} else if (!strcmp(command, "layer-exclusive\n")) {
 			zwlr_layer_surface_v1_set_keyboard_interactivity(
 			    test_layer,

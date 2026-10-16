@@ -8,7 +8,6 @@
 #include <wayland-util.h>
 #include <scenefx/types/fx/clipped_region.h>
 #include <scenefx/types/wlr_scene.h>
-#include <wlr/types/wlr_alpha_modifier_v1.h>
 #include <wlr/types/wlr_buffer.h>
 #include <wlr/types/wlr_compositor.h>
 #include <wlr/types/wlr_ext_foreign_toplevel_list_v1.h>
@@ -47,19 +46,9 @@ static void set_buffer_opacity(struct wlr_scene_buffer *buffer, int sx, int sy,
 	(void)sx;
 	(void)sy;
 
-	struct wlr_scene_surface *scene_surface =
-	    wlr_scene_surface_try_from_buffer(buffer);
-
-	float opacity = ctx->opacity;
-	if (scene_surface != NULL) {
-		const struct wlr_alpha_modifier_surface_v1_state *alpha_state =
-		    wlr_alpha_modifier_v1_get_surface_state(
-			scene_surface->surface);
-		if (alpha_state != NULL) {
-			opacity *= (float)alpha_state->multiplier;
-		}
-	}
-	wlr_scene_buffer_set_opacity(buffer, opacity);
+	/* The scene surface helper owns client alpha. Keep window opacity
+	 * independent so each commit doesn't reset it and damage the whole window. */
+	wlr_scene_buffer_set_opacity_multiplier(buffer, ctx->opacity);
 }
 
 /* Scene helpers own source boxes (viewport, buffer scale and transform). Keep
@@ -531,7 +520,8 @@ static void close_snapshot_capture_buffer(struct wlr_scene_buffer *buffer,
 					   : buffer->buffer->height;
 	wlr_scene_buffer_set_dest_size(copy, dst_w, dst_h);
 	wlr_scene_buffer_set_opaque_region(copy, &buffer->opaque_region);
-	wlr_scene_buffer_set_opacity(copy, buffer->opacity);
+	wlr_scene_buffer_set_opacity(
+	    copy, buffer->opacity * buffer->opacity_multiplier);
 	wlr_scene_buffer_set_filter_mode(copy, buffer->filter_mode);
 	wlr_scene_buffer_set_transfer_function(copy, buffer->transfer_function);
 	wlr_scene_buffer_set_primaries(copy, buffer->primaries);
@@ -2037,7 +2027,7 @@ bool shale_toplevel_activate_visible(struct shale_toplevel *top) {
 	    !shale_toplevel_surface(top)->mapped)
 		return false;
 	if (shale_layer_focus_exclusive(s))
-		return false;
+		return shale_layer_defer_activation(top);
 	shale_toplevel_set_minimized(top, false);
 	struct shale_desktop *d = top->floating_entry
 				      ? top->floating_entry->desktop

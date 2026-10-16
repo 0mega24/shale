@@ -1,0 +1,92 @@
+--- a/types/scene/wlr_scene.c
++++ b/types/scene/wlr_scene.c
+@@ -358,7 +358,7 @@
+ 			return;
+ 		}
+ 
+-		if (scene_buffer->opacity != 1) {
++		if (scene_buffer->opacity != 1 || scene_buffer->opacity_multiplier != 1) {
+ 			return;
+ 		}
+ 
+@@ -1398,6 +1398,7 @@
+ 	wl_list_init(&scene_buffer->buffer_release.link);
+ 	wl_list_init(&scene_buffer->renderer_destroy.link);
+ 	scene_buffer->opacity = 1;
++	scene_buffer->opacity_multiplier = 1;
+ 
+ 	scene_buffer->corners = corner_radii_none();
+ 
+@@ -1661,6 +1662,16 @@
+ 	scene_node_update(&scene_buffer->node, NULL);
+ }
+ 
++void wlr_scene_buffer_set_opacity_multiplier(struct wlr_scene_buffer *scene_buffer,
++		float multiplier) {
++	assert(multiplier >= 0 && multiplier <= 1);
++	if (scene_buffer->opacity_multiplier == multiplier) {
++		return;
++	}
++	scene_buffer->opacity_multiplier = multiplier;
++	scene_node_update(&scene_buffer->node, NULL);
++}
++
+ void wlr_scene_buffer_set_filter_mode(struct wlr_scene_buffer *scene_buffer,
+ 		enum wlr_scale_filter_mode filter_mode) {
+ 	if (scene_buffer->filter_mode == filter_mode) {
+@@ -2129,7 +2140,7 @@
+ 						.r = (float)scene_buffer->single_pixel_buffer_color[0] / UINT32_MAX,
+ 						.g = (float)scene_buffer->single_pixel_buffer_color[1] / UINT32_MAX,
+ 						.b = (float)scene_buffer->single_pixel_buffer_color[2] / UINT32_MAX,
+-						.a = (float)scene_buffer->single_pixel_buffer_color[3] / UINT32_MAX * scene_buffer->opacity,
++						.a = (float)scene_buffer->single_pixel_buffer_color[3] / UINT32_MAX * scene_buffer->opacity * scene_buffer->opacity_multiplier,
+ 					},
+ 					.clip = &render_region,
+ 				},
+@@ -2163,6 +2174,7 @@
+ 			WLR_COLOR_TRANSFER_FUNCTION_SRGB, &srgb_lum);
+ 		float luminance_multiplier = get_luminance_multiplier(&src_lum, &srgb_lum);
+ 
++		float opacity = scene_buffer->opacity * scene_buffer->opacity_multiplier;
+ 		struct fx_render_texture_options tex_options = {
+ 			.base = (struct wlr_render_texture_options){
+ 				.texture = texture,
+@@ -2170,7 +2182,7 @@
+ 				.dst_box = dst_box,
+ 				.transform = transform,
+ 				.clip = &render_region, // Render with the smaller region, clipping CSD
+-				.alpha = &scene_buffer->opacity,
++				.alpha = &opacity,
+ 				.filter_mode = scene_buffer->filter_mode,
+ 				.blend_mode = !data->output->scene->calculate_visibility ||
+ 					!pixman_region32_empty(&opaque) ?
+@@ -2670,6 +2682,7 @@
+ 		scene_buffer->single_pixel_buffer_color[2] == 0 &&
+ 		scene_buffer->single_pixel_buffer_color[3] == UINT32_MAX &&
+ 		scene_buffer->opacity == 1.0 &&
++		scene_buffer->opacity_multiplier == 1.0 &&
+ 		fx_corner_radii_is_empty(&scene_buffer->corners);
+ }
+ 
+--- a/include/scenefx/types/wlr_scene.h
++++ b/include/scenefx/types/wlr_scene.h
+@@ -272,6 +272,8 @@
+ 	struct linked_node blur;
+ 	/* Shared window boundary, relative to this buffer; empty uses its bounds. */
+ 	struct wlr_box corner_clip;
++	/* Compositor alpha, independent of the scene surface helper's opacity. */
++	float opacity_multiplier;
+ };
+ 
+ /** A viewport for an output in the scene-graph */
+@@ -800,6 +802,10 @@
+ void wlr_scene_buffer_set_opacity(struct wlr_scene_buffer *scene_buffer,
+ 	float opacity);
+ 
++/* Set compositor alpha without replacing client alpha (e.g. alpha-modifier). */
++void wlr_scene_buffer_set_opacity_multiplier(struct wlr_scene_buffer *scene_buffer,
++	float multiplier);
++
+ /**
+ * Sets the filter mode to use when scaling the buffer
+ */

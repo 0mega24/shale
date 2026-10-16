@@ -76,6 +76,7 @@ done
 # Runs after every other subject fragment: declares/activates roles and
 # groups and creates its own desktops, which would otherwise disturb the
 # fixed desktop-ring/window assumptions baked into the fragments above.
+. "$SCRIPT_DIR/contract/daily_bugs.sh"
 . "$SCRIPT_DIR/contract/group.sh"
 
 # Must run last: wm -R disconnects clients and re-execs the process, so

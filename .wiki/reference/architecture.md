@@ -287,7 +287,7 @@ both funneling through the same `shale_bindings_add()`/`_add_lua()` pair.
   `apply_pending()`) — main() calls `shale_autostart_run()` once, after
   `WAYLAND_DISPLAY` is set and the IPC socket is up, which is always before
   any `SIGUSR1` reload can occur.
-- `idle{{timeout_ms = N, action = "dim" | "<command>"}, ...}`:
+- `idle{{timeout_ms = N, action = "dim" | "off" | "<command>"}, ...}`:
   `idle.c` re-arms a single `wl_event_source` timer sized to the gap
   between consecutive (ascending-sorted) entries, all measured from one
   shared last-activity instant. `shale_idle_notify_activity()` is called
@@ -297,7 +297,13 @@ both funneling through the same `shale_bindings_add()`/`_add_lua()` pair.
   activity plumbing already existed. `"dim"` renders as a scene-wide
   `wlr_scene_rect` overlay sized to the union of connected monitors'
   rectangles, re-stacked below session-lock surfaces on every entry so it
-  never fights `ext-session-lock-v1` for topmost. Every other action string
+  never fights `ext-session-lock-v1` for topmost. Its opacity interpolates
+  with smoothstep over `idle.fade_duration_ms`, reversing from the current
+  opacity on activity. `"off"` fades each enabled output to black before
+  disabling it, then wakes those outputs on activity. Output-power protocol
+  requests use the same per-output fade (`idle.power_fade_duration_ms`),
+  covering lock surfaces as well; they retain external wake ownership.
+  Every other action string
   spawns through the same `shale_spawn_command()` helper as `autostart{}`
   and scratchpad. `idle_state` (.wiki/reference/ipc.md §6) fires on every stage
   transition, including the return to `"active"`.

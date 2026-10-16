@@ -547,6 +547,8 @@ struct shale_idle_state {
 	struct wl_event_source *timer;
 	bool dim_active;
 	struct wlr_scene_rect *dim_overlay;
+	struct shale_animation_state dim_animation;
+	float dim_color[4];
 };
 
 struct shale_perf_stats {
@@ -752,6 +754,7 @@ struct shale_layer_surface {
 	struct wlr_scene_layer_surface_v1 *scene_layer_surface;
 	struct wlr_scene_blur *blur;
 	struct shale_toplevel *restore_focus;
+	struct shale_toplevel *pending_activation;
 	struct shale_animation_state anim;
 	char animation_profile_override[64];
 	bool arrangement_cached;
@@ -795,6 +798,11 @@ struct shale_output {
 	bool lock_presented;
 	bool corner_sdf_had_draws;
 	bool monitor_resumed;
+	struct wlr_scene_rect *power_overlay;
+	struct shale_animation_state power_animation;
+	bool power_off_pending;
+	bool power_black_committed;
+	bool idle_power_off;
 };
 
 struct shale_output_config {
@@ -992,6 +1000,8 @@ void shale_output_reconcile_session_resume(struct shale_server *server);
 void shale_output_update_monitor_rect(struct shale_server *server,
 				      struct shale_output *output);
 void shale_output_schedule_all_frames(struct shale_server *server);
+void shale_output_set_power(struct shale_output *output, bool enabled);
+bool shale_output_power_tick(struct shale_output *output, uint32_t now);
 bool shale_output_configure(struct shale_server *server,
 			    struct shale_output *output,
 			    const struct shale_output_config *config, char *err,
@@ -1264,6 +1274,8 @@ void shale_toplevel_start_hide_animation(
 struct shale_desktop *
 shale_toplevel_config_desktop(struct shale_toplevel *toplevel);
 uint32_t shale_now_msec(void);
+double shale_animation_opacity_at(struct shale_animation_state *animation,
+				  uint32_t now);
 void shale_animation_kick(struct shale_server *server);
 void shale_toplevel_map(struct shale_toplevel *toplevel);
 void shale_foreign_toplevel_create(struct shale_toplevel *toplevel);
@@ -1613,6 +1625,7 @@ void shale_idle_set_entries(struct shale_server *server,
 			    const struct shale_idle_entry *entries,
 			    int entry_count);
 void shale_idle_notify_activity(struct shale_server *server);
+bool shale_idle_tick(struct shale_server *server, uint32_t now);
 bool shale_protocols_update_idle(struct shale_server *server);
 void shale_protocols_relative_motion(struct shale_server *server,
 				     uint32_t time_msec, double dx, double dy,
@@ -1754,6 +1767,7 @@ void shale_popup_unconstrain(struct shale_server *server,
 			     struct wlr_xdg_popup *popup);
 
 bool shale_layer_focus_exclusive(struct shale_server *server);
+bool shale_layer_defer_activation(struct shale_toplevel *toplevel);
 bool shale_layer_focus_surface(struct shale_server *server,
 			       struct wlr_surface *surface);
 
