@@ -1,3 +1,5 @@
+#include <errno.h>
+#include <limits.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -8,6 +10,7 @@
 static struct shale_monitor *make_monitor(struct shale_server *server,
 					  const char *name) {
 	struct shale_monitor *m = shale_xcalloc(1, sizeof(*m));
+	m->server = server;
 	m->id = ++server->next_monitor_id;
 	const char *safe_name = "Monitor";
 	if (name != NULL) {
@@ -851,6 +854,51 @@ bool shale_desktop_remove(struct shale_server *server, struct shale_desktop *d,
 	server->mon = m;
 	shale_tree_relayout(server);
 	return true;
+}
+
+bool shale_monitor_matches_name(struct shale_monitor *m, const char *name) {
+	if (m == NULL || name == NULL || name[0] == '\0')
+		return false;
+	char identity[256];
+	shale_monitor_identity_string(m, identity, sizeof(identity));
+	return strcmp(name, m->name) == 0 ||
+	       strcmp(name, shale_monitor_connector(m)) == 0 ||
+	       strcmp(name, identity) == 0;
+}
+
+static bool monitor_usable(struct shale_monitor *m) {
+	return m->output != NULL && m->output->wlr_output->enabled &&
+	       m->output->mirror_source == NULL;
+}
+
+struct shale_monitor *shale_primary_monitor(struct shale_server *server) {
+	const char *want = shale_config_get(server, "monitor.primary");
+	struct shale_monitor *first = NULL;
+	for (struct shale_monitor *m = server->mon_head; m != NULL;
+	     m = m->next) {
+		if (!monitor_usable(m))
+			continue;
+		if (shale_monitor_matches_name(m, want))
+			return m;
+		if (first == NULL)
+			first = m;
+	}
+	return first;
+}
+
+void shale_primary_monitor_refresh(struct shale_server *server) {
+	struct shale_monitor *m = shale_primary_monitor(server);
+	uint32_t id = m != NULL ? m->id : 0;
+	if (id == server->primary_monitor_id)
+		return;
+	server->primary_monitor_id = id;
+	shale_session_lock_focus_primary(server);
+	if (m == NULL)
+		return;
+	struct shale_event e = {.type = EVENT_MONITOR_PRIMARY,
+				.monitor_id = m->id};
+	shale_monitor_identity_string(m, e.str_val, sizeof(e.str_val));
+	shale_ipc_emit(server, &e);
 }
 
 const char *shale_monitor_connector(struct shale_monitor *m) {

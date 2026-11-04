@@ -208,6 +208,16 @@ consume them in tree order before normal insertion splits another window.
 | `--pos` | `X,Y` | set output position in the layout (shale extension) |
 | `--transform` | `VALUE` | set `normal`/`0`, `90`, `180`, `270`, `flipped`, `flipped-90`, `flipped-180`, or `flipped-270` |
 | `--enabled` | `true\|false` | enable or disable the physical output |
+| `--primary` | | make this monitor primary: stored as `monitor.primary` by EDID identity, so it survives reconnects. The primary hosts the lock prompt and is what shells should treat as the main screen |
+| `--mirror` | `SRC_SEL\|off` | clone `SRC_SEL` onto this output. The mirror leaves the logical layout (its desktops migrate as on disconnect, its layer surfaces are closed and its `wl_output` is withdrawn, so clients see one screen) and shows the source's frames letterboxed to its own mode. `off` restores it as a normal monitor. While locked a mirror stays black until the source has presented its lock-covered frame |
+
+Monitor selectors also accept a connector name (`HDMI-A-1`) when the monitor
+has been renamed. `query -M --json` marks the primary with `"primary":true`
+and lists active mirrors as extra entries with `"id":null`, `"mirror_of"` set
+to the source connector, and `mirror_frames`/`mirror_showing` render stats.
+An output positioned overlapping a larger one becomes a region mirror of it
+(`"mirror_region":true`); its `rectangle` is where it was placed, and
+`--pos` moves it like any monitor.
 
 Mode, scale, transform, enabled state, and position flags in one command are
 validated and committed together. Scale remains restricted to whole numbers
@@ -655,6 +665,7 @@ Terse mode (default, bspwm-compatible), space-separated fields, IDs in hex:
 monitor_connect 0x02 DEL:U2720Q:ABC123
 monitor_disconnect 0x02 DEL:U2720Q:ABC123
 monitor_focus 0x02
+monitor_primary 0x02 DEL:U2720Q:ABC123
 desktop_focus 0x02 0x0a
 desktop_layout 0x02 0x0a tiled
 node_add 0x02 0x0a 0x1c 0x1d

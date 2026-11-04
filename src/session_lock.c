@@ -214,21 +214,8 @@ static void configure_lock_surface(struct shale_session_lock_surface *surface) {
 	}
 }
 
-static void lock_surface_map(struct wl_listener *listener, void *data) {
-	(void)data;
-	struct shale_session_lock_surface *surface =
-	    wl_container_of(listener, surface, map);
-	struct shale_server *server = surface->server;
-	if (!server->session_locked) {
-		return;
-	}
-	wlr_scene_node_set_enabled(&surface->scene_tree->node, true);
-	struct wlr_surface *wlr_surface = surface->lock_surface->surface;
-	struct shale_toplevel *prev_toplevel = server->focused_toplevel;
-	if (prev_toplevel != NULL) {
-		shale_toplevel_set_activated(prev_toplevel, false);
-		shale_border_update(prev_toplevel, false);
-	}
+static void lock_focus_surface(struct shale_server *server,
+			       struct wlr_surface *wlr_surface) {
 	struct wlr_keyboard *keyboard = wlr_seat_get_keyboard(server->seat);
 	if (keyboard != NULL) {
 		wlr_seat_keyboard_notify_enter(
@@ -238,7 +225,49 @@ static void lock_surface_map(struct wl_listener *listener, void *data) {
 		wlr_seat_keyboard_notify_enter(server->seat, wlr_surface, NULL,
 					       0, NULL);
 	}
+}
+
+/* The password prompt belongs on the primary monitor. Mapping order would
+ * otherwise hand focus to whichever lock surface mapped last. */
+void shale_session_lock_focus_primary(struct shale_server *server) {
+	if (!server->session_locked)
+		return;
+	struct shale_monitor *primary = shale_primary_monitor(server);
+	struct wlr_output *want = primary != NULL && primary->output != NULL
+				      ? primary->output->wlr_output
+				      : NULL;
+	struct shale_session_lock_surface *surface, *best = NULL;
+	wl_list_for_each(surface, &server->session_lock_surfaces, link) {
+		if (!surface->lock_surface->surface->mapped)
+			continue;
+		if (best == NULL || surface->lock_surface->output == want)
+			best = surface;
+	}
+	if (best == NULL) {
+		wlr_seat_keyboard_clear_focus(server->seat);
+		return;
+	}
+	if (server->seat->keyboard_state.focused_surface !=
+	    best->lock_surface->surface)
+		lock_focus_surface(server, best->lock_surface->surface);
+}
+
+static void lock_surface_map(struct wl_listener *listener, void *data) {
+	(void)data;
+	struct shale_session_lock_surface *surface =
+	    wl_container_of(listener, surface, map);
+	struct shale_server *server = surface->server;
+	if (!server->session_locked) {
+		return;
+	}
+	wlr_scene_node_set_enabled(&surface->scene_tree->node, true);
+	struct shale_toplevel *prev_toplevel = server->focused_toplevel;
+	if (prev_toplevel != NULL) {
+		shale_toplevel_set_activated(prev_toplevel, false);
+		shale_border_update(prev_toplevel, false);
+	}
 	server->focused_toplevel = NULL;
+	shale_session_lock_focus_primary(server);
 	shale_session_lock_restack(server);
 }
 
@@ -252,6 +281,7 @@ static void lock_surface_unmap(struct wl_listener *listener, void *data) {
 	if (surface->server->seat->keyboard_state.focused_surface ==
 	    surface->lock_surface->surface) {
 		wlr_seat_keyboard_clear_focus(surface->server->seat);
+		shale_session_lock_focus_primary(surface->server);
 	}
 }
 
@@ -274,11 +304,14 @@ static void lock_surface_destroy(struct wl_listener *listener, void *data) {
 	if (surface->scene_tree != NULL) {
 		wlr_scene_node_destroy(&surface->scene_tree->node);
 	}
-	if (surface->server->seat->keyboard_state.focused_surface ==
-	    surface->lock_surface->surface) {
-		wlr_seat_keyboard_clear_focus(surface->server->seat);
-	}
+	struct shale_server *server = surface->server;
+	bool had_focus = server->seat->keyboard_state.focused_surface ==
+			 surface->lock_surface->surface;
 	free(surface);
+	if (had_focus) {
+		wlr_seat_keyboard_clear_focus(server->seat);
+		shale_session_lock_focus_primary(server);
+	}
 }
 
 static void session_lock_new_surface(struct wl_listener *listener, void *data) {

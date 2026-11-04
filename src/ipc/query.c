@@ -205,6 +205,7 @@ char *ipc_json_monitors(struct shale_server *server,
 	sb_init(&sb);
 	sb_append(&sb, "[");
 	bool first = true;
+	struct shale_monitor *primary = shale_primary_monitor(server);
 	for (struct shale_monitor *m = server->mon_head; m != NULL;
 	     m = m->next) {
 		if (scope_m != NULL && m != scope_m) {
@@ -240,6 +241,8 @@ char *ipc_json_monitors(struct shale_server *server,
 				       m->output != NULL
 					   ? m->output->wlr_output->transform
 					   : WL_OUTPUT_TRANSFORM_NORMAL));
+		sb_appendf(&sb, ",\"primary\":%s,\"mirror_of\":null",
+			   m == primary ? "true" : "false");
 		sb_appendf(&sb,
 			   ",\"scale\":%.4f,\"enabled\":%s,"
 			   "\"rectangle\":{\"x\":%d,\"y\":%d,\"width\":%d,"
@@ -250,7 +253,56 @@ char *ipc_json_monitors(struct shale_server *server,
 			       ? "true"
 			       : "false",
 			   m->rectangle.x, m->rectangle.y, m->rectangle.width,
-			   m->rectangle.height);
+			   m->rectangle.height, content.x, content.y,
+			   content.width, content.height);
+	}
+	/* Mirrors have no logical monitor; list them so shells can tell which
+	 * wl_output only clones another (`mirror_of` is the source connector).
+	 */
+	struct shale_output *output;
+	wl_list_for_each(output, &server->outputs, link) {
+		if (output->mirror_source == NULL || scope_m != NULL)
+			continue;
+		struct wlr_output *o = output->wlr_output;
+		if (!first)
+			sb_append(&sb, ",");
+		first = false;
+		sb_append(&sb,
+			  "{\"version\":2,\"type\":\"monitor\",\"id\":null,"
+			  "\"name\":");
+		json_escape_append(&sb, o->name);
+		sb_append(&sb, ",\"connector\":");
+		json_escape_append(&sb, o->name);
+		sb_append(&sb, ",\"identity\":{\"make\":");
+		json_escape_append(&sb, o->make != NULL ? o->make : "unknown");
+		sb_append(&sb, ",\"model\":");
+		json_escape_append(&sb,
+				   o->model != NULL ? o->model : "unknown");
+		sb_append(&sb, ",\"serial\":");
+		json_escape_append(&sb,
+				   o->serial != NULL ? o->serial : o->name);
+		sb_append(&sb, "},\"transform\":");
+		json_escape_append(&sb,
+				   shale_output_transform_name(o->transform));
+		sb_append(&sb, ",\"primary\":false,\"mirror_of\":");
+		json_escape_append(&sb,
+				   output->mirror_source->wlr_output->name);
+		/* A region mirror reports where it was placed. */
+		int x = 0, y = 0, width = o->width, height = o->height;
+		if (output->mirror_region) {
+			x = output->mirror_x;
+			y = output->mirror_y;
+			wlr_output_effective_resolution(o, &width, &height);
+		}
+		sb_appendf(&sb,
+			   ",\"mirror_frames\":%u,\"mirror_showing\":%s,"
+			   "\"mirror_region\":%s,\"scale\":%.4f,"
+			   "\"enabled\":true,\"rectangle\":"
+			   "{\"x\":%d,\"y\":%d,\"width\":%d,\"height\":%d}}",
+			   output->mirror_frames,
+			   output->mirror_showing ? "true" : "false",
+			   output->mirror_region ? "true" : "false", o->scale, x,
+			   y, width, height);
 	}
 	sb_append(&sb, "]");
 	return sb.data;
@@ -638,6 +690,7 @@ char *ipc_json_event(const struct shale_event *e) {
 	switch (e->type) {
 	case EVENT_MONITOR_CONNECT:
 	case EVENT_MONITOR_DISCONNECT:
+	case EVENT_MONITOR_PRIMARY:
 		sb_appendf(
 		    &sb, ",\"monitor\":\"0x%x\",\"identity\":", e->monitor_id);
 		json_escape_append(&sb, e->str_val);

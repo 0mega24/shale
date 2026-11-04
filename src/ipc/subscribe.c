@@ -56,6 +56,8 @@ const char *ipc_event_type_name(enum shale_event_type type) {
 		return "monitor_disconnect";
 	case EVENT_MONITOR_FOCUS:
 		return "monitor_focus";
+	case EVENT_MONITOR_PRIMARY:
+		return "monitor_primary";
 	case EVENT_DESKTOP_FOCUS:
 		return "desktop_focus";
 	case EVENT_DESKTOP_LAYOUT:
@@ -115,6 +117,10 @@ static void build_terse(const struct shale_event *e, char *out, size_t outlen) {
 		break;
 	case EVENT_MONITOR_FOCUS:
 		snprintf(out, outlen, "monitor_focus 0x%x", e->monitor_id);
+		break;
+	case EVENT_MONITOR_PRIMARY:
+		snprintf(out, outlen, "monitor_primary 0x%x %s", e->monitor_id,
+			 e->str_val);
 		break;
 	case EVENT_DESKTOP_FOCUS:
 		snprintf(out, outlen, "desktop_focus 0x%x 0x%x", e->monitor_id,

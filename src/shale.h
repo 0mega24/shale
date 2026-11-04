@@ -333,6 +333,7 @@ struct shale_desktop {
 };
 
 struct shale_monitor {
+	struct shale_server *server;
 	uint32_t id;
 	char name[64];
 	char connector[64];
@@ -425,6 +426,7 @@ enum shale_event_type {
 	EVENT_ROLE_COLLAPSE,
 	EVENT_ROLE_MOVE_TO_FALLBACK,
 	EVENT_ROLE_RESTORE,
+	EVENT_MONITOR_PRIMARY,
 	SHALE_EVENT_TYPE_COUNT,
 };
 
@@ -703,6 +705,7 @@ struct shale_server {
 	struct shale_scratchpad scratchpad;
 	struct shale_floating floating;
 	struct shale_monitor *mon;
+	uint32_t primary_monitor_id; /* last published primary, 0 = none */
 	struct shale_monitor *mon_head;
 	struct shale_monitor *mon_tail;
 	uint32_t next_node_id;
@@ -1212,6 +1215,13 @@ bool shale_monitor_swap_desktops(struct shale_server *server,
 void shale_monitor_unbind_output(struct shale_server *server,
 				 struct shale_monitor *m);
 const char *shale_monitor_connector(struct shale_monitor *m);
+/* The primary monitor: `monitor.primary` names it by name, connector or
+ * EDID identity; otherwise the first connected, enabled monitor. */
+struct shale_monitor *shale_primary_monitor(struct shale_server *server);
+/* Re-resolves the primary after hotplug or config changes and publishes a
+ * monitor_primary event when it moved. */
+void shale_primary_monitor_refresh(struct shale_server *server);
+bool shale_monitor_matches_name(struct shale_monitor *m, const char *name);
 void shale_monitor_identity_parts(struct shale_monitor *m, const char **make,
 				  const char **model, const char **serial);
 void shale_monitor_identity_string(struct shale_monitor *m, char *out,

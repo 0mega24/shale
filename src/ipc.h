@@ -148,6 +148,8 @@ enum ipc_monitor_action_kind {
 	MACT_POS,
 	MACT_TRANSFORM,
 	MACT_ENABLED,
+	MACT_PRIMARY,
+	MACT_MIRROR,
 };
 
 #define IPC_MAX_NAMES 32

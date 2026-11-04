@@ -26,6 +26,7 @@ static bool is_event_type_word(const char *w) {
 	return strcmp(w, "monitor_connect") == 0 ||
 	       strcmp(w, "monitor_disconnect") == 0 ||
 	       strcmp(w, "monitor_focus") == 0 ||
+	       strcmp(w, "monitor_primary") == 0 ||
 	       strcmp(w, "desktop_focus") == 0 ||
 	       strcmp(w, "desktop_layout") == 0 || strcmp(w, "node_add") == 0 ||
 	       strcmp(w, "node_remove") == 0 || strcmp(w, "node_swap") == 0 ||
@@ -787,6 +788,23 @@ static bool parse_monitor(int argc, char **argv,
 			}
 			act->kind = MACT_ENABLED;
 			act->enabled = strcmp(argv[i], "true") == 0;
+			i++;
+		} else if (strcmp(a, "--primary") == 0) {
+			act->kind = MACT_PRIMARY;
+			i++;
+		} else if (strcmp(a, "--mirror") == 0) {
+			i++;
+			if (i >= argc) {
+				snprintf(err, errlen,
+					 "--mirror requires a source monitor "
+					 "selector or off");
+				return false;
+			}
+			act->kind = MACT_MIRROR;
+			act->enabled = strcmp(argv[i], "off") != 0;
+			if (act->enabled &&
+			    !parse_selector(argv[i], &act->sel, err, errlen))
+				return false;
 			i++;
 		} else {
 			snprintf(err, errlen, "unknown monitor flag '%s'", a);

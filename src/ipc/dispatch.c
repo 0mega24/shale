@@ -908,6 +908,9 @@ static struct ipc_response exec_monitor(struct shale_server *server,
 			config.enabled = act->enabled;
 			has_output_action = true;
 			break;
+		case MACT_PRIMARY:
+		case MACT_MIRROR:
+			break; /* applied after output changes, below */
 		default:
 			has_logical_action = true;
 			break;
@@ -965,6 +968,32 @@ static struct ipc_response exec_monitor(struct shale_server *server,
 			shale_monitor_profile_apply_logical(server, output);
 		}
 		m = output->monitor;
+	}
+	for (int i = 0; i < cmd->action_count; i++) {
+		const struct ipc_monitor_action *act = &cmd->actions[i];
+		if (act->kind == MACT_MIRROR) {
+			char err[256];
+			if (!act->enabled) {
+				if (output == NULL)
+					return resp_err("no such output");
+				shale_output_unmirror(server, output);
+			} else if (!shale_output_mirror(
+				       server, output,
+				       shale_output_resolve(server, &act->sel),
+				       err, sizeof(err))) {
+				return resp_err("%s", err);
+			}
+			m = output != NULL ? output->monitor : NULL;
+		} else if (act->kind == MACT_PRIMARY) {
+			if (m == NULL || m->output == NULL ||
+			    m->output->mirror_source != NULL)
+				return resp_err("only a connected, unmirrored "
+						"monitor can be primary");
+			char identity[256];
+			shale_monitor_identity_string(m, identity,
+						      sizeof(identity));
+			shale_config_set(server, "monitor.primary", identity);
+		}
 	}
 	if (m == NULL && has_logical_action) {
 		return resp_err("no such monitor");
@@ -1030,7 +1059,9 @@ static struct ipc_response exec_monitor(struct shale_server *server,
 		case MACT_POS:
 		case MACT_TRANSFORM:
 		case MACT_ENABLED:
-			break; /* committed atomically above */
+		case MACT_PRIMARY:
+		case MACT_MIRROR:
+			break; /* committed above */
 		}
 	}
 	return resp_ok(NULL);

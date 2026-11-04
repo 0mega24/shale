@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Run the locker with private, temporary, pre-blurred desktop snapshots."""
+import json
 import os
 from pathlib import Path
 import subprocess
@@ -24,6 +25,16 @@ def capture(output, destination):
         return 1
 
 
+def primary_screen(config):
+    """Connector of Shale's primary monitor; empty shows the prompt everywhere."""
+    try:
+        out = subprocess.run([str(config / 'scripts/shalec'), 'query', '-M', '--json'],
+                             capture_output=True, text=True, timeout=1, check=True).stdout
+        return next((m['connector'] for m in json.loads(out) if m.get('primary')), '')
+    except (OSError, subprocess.SubprocessError, ValueError, KeyError):
+        return ''
+
+
 def main():
     if len(sys.argv) == 4 and sys.argv[1] == '--capture':
         return capture(sys.argv[2], sys.argv[3])
@@ -33,7 +44,8 @@ def main():
     runtime = os.environ.get('XDG_RUNTIME_DIR') or None
     with tempfile.TemporaryDirectory(prefix='quickshell-lock-', dir=runtime) as directory:
         env = dict(os.environ, QS_LOCK_CAPTURE_DIR=directory,
-                   QS_LOCK_CAPTURE_HELPER=str(config / 'scripts/lock-session'))
+                   QS_LOCK_CAPTURE_HELPER=str(config / 'scripts/lock-session'),
+                   QS_LOCK_PRIMARY=primary_screen(config))
         return subprocess.call([str(config / 'scripts/qs'), '-n', '-p', str(entry)], env=env)
 
 

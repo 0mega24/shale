@@ -333,7 +333,7 @@ ipc_selector_resolve_desktop_ptr(struct shale_server *server,
 			return m->desk->prev;
 		}
 		return m->desk_tail;
-	case SEL_NAME:
+	case SEL_NAME: {
 		/* A desktop name is only globally unique by convention.  Accept
 		 * MONITOR/DESKTOP so duplicate names in per-monitor rings
 		 * remain addressable, including relative focused/next/prev
@@ -440,6 +440,7 @@ ipc_selector_resolve_desktop_ptr(struct shale_server *server,
 			}
 		}
 		return NULL;
+	}
 	default:
 		return NULL;
 	}
@@ -464,24 +465,24 @@ ipc_selector_resolve_monitor_ptr(struct shale_server *server,
 		}
 		return server->mon_tail;
 	case SEL_NAME:
+		/* Names win over connectors, so a monitor renamed to another
+		 * output's connector stays addressable by its name. */
 		for (struct shale_monitor *m = server->mon_head; m != NULL;
 		     m = m->next) {
 			if (strcmp(sel->name, m->name) == 0) {
 				return m;
 			}
 		}
-		if (strchr(sel->name, ':') != NULL) {
-			for (struct shale_monitor *m = server->mon_head;
-			     m != NULL; m = m->next) {
-				char identity[128];
-				shale_monitor_identity_string(m, identity,
-							      sizeof(identity));
-				if (strcmp(sel->name, identity) == 0) {
-					return m;
-				}
+		for (struct shale_monitor *m = server->mon_head; m != NULL;
+		     m = m->next) {
+			if (shale_monitor_matches_name(m, sel->name)) {
+				return m;
 			}
 		}
 		return NULL;
+	case SEL_DIR:
+		return shale_monitor_in_direction(
+		    server, shale_focused_monitor(server), sel->dir);
 	default:
 		return NULL;
 	}
