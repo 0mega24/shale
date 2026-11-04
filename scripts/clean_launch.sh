@@ -3,7 +3,7 @@
 # per-run session log for output inherited by autostarted programs.
 set -eu
 
-BUILD_DIR=build
+BUILD_DIR=build-release
 RENDERER=${WLR_RENDERER:-gles2}
 
 usage() {
@@ -50,6 +50,12 @@ cd "$ROOT"
 if [ ! -d "$BUILD_DIR" ]; then
 	echo "$BUILD_DIR does not exist; run: meson setup $BUILD_DIR --buildtype=debugoptimized" >&2
 	exit 1
+fi
+
+if meson introspect "$BUILD_DIR" --buildoptions 2>/dev/null |
+	grep -q '"name": "optimization", "value": "0"'; then
+	echo "warning: $BUILD_DIR is unoptimized (-O0); blur and animations will be slow." >&2
+	echo "         run: meson configure $BUILD_DIR --buildtype=debugoptimized" >&2
 fi
 
 meson compile -C "$BUILD_DIR" --clean
