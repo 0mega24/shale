@@ -20,8 +20,9 @@ local DIRECTIONS = {h = "west", j = "south", k = "north", l = "east"}
 local function directional_binds()
     for key, dir in pairs(DIRECTIONS) do
         bind("super+" .. key, SHALEC .. " node -f " .. dir)
-        bind("super+shift+" .. key,
-             SHALEC .. " node -s " .. dir .. ".tiled")
+        -- Moves like a pointer drag: onto the neighbour's facing edge,
+        -- swapping when that order already holds, then across monitors.
+        bind("super+shift+" .. key, SHALEC .. " node -v " .. dir)
     end
 end
 
@@ -34,11 +35,12 @@ local function workspace_binds()
     end
 end
 
+-- move: tiled windows drop like a drag, floating ones step by move_step.
 local EDGES = {
-    Left = {expand = "left -20 0", contract = "right -20 0", move = "-20 0"},
-    Down = {expand = "bottom 0 20", contract = "top 0 20", move = "0 20"},
-    Up = {expand = "top 0 -20", contract = "bottom 0 -20", move = "0 -20"},
-    Right = {expand = "right 20 0", contract = "left 20 0", move = "20 0"},
+    Left = {expand = "left -20 0", contract = "right -20 0", move = "west"},
+    Down = {expand = "bottom 0 20", contract = "top 0 20", move = "south"},
+    Up = {expand = "top 0 -20", contract = "bottom 0 -20", move = "north"},
+    Right = {expand = "right 20 0", contract = "left 20 0", move = "east"},
 }
 
 local function resize_and_move_binds()
@@ -90,6 +92,9 @@ local function scratchpad_binds()
     bind("super+alt+space", SHALEC .. " scratchpad toggle last")
     bind("super+alt+BackSpace", SHALEC .. " scratchpad hide")
     bind("super+alt+Tab", SHALEC .. " scratchpad cycle")
+    -- Pull the focused scratchpad into the BSP tree, or push a tiled window
+    -- back to the scratchpad under its original profile.
+    bind("super+alt+m", SHALEC .. " scratchpad move")
 end
 
 function M.setup()
@@ -132,8 +137,7 @@ function M.setup()
 
     for key, dir in pairs(DIRECTIONS) do
         mode_bind(key, SHALEC .. " node -f " .. dir)
-        mode_bind("shift+" .. key,
-              SHALEC .. " node -s " .. dir .. ".tiled")
+        mode_bind("shift+" .. key, SHALEC .. " node -v " .. dir)
     end
 
     -- Window states

@@ -400,6 +400,7 @@ static void new_session_lock(struct wl_listener *listener, void *data) {
 	server->session_lock_acknowledged = false;
 	shale_overview_abort(server);
 	shale_easymotion_finish(server);
+	shale_move_chord_cancel(server);
 	clear_lock_input(server);
 	shale_toplevel_capture_set_locked(server, true);
 	wlr_scene_node_set_enabled(&server->session_lock_tree->node, true);

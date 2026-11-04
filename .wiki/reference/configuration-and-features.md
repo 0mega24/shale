@@ -198,6 +198,7 @@ gray rather than rejecting the assignment.
 | `pointer_move_preview_empty_scale` | number | `0.72` | Empty target size, clamped to 0.1–1 |
 | `pointer_move_preview_fade_duration_ms` | integer ms | `100` | Initial preview fade, clamped to 0–500 |
 | `pointer_move_preview_duration_ms` | integer ms | `120` | Preview geometry transition, clamped to 0–500 |
+| `move_step` | integer px | `20` | Distance `node -v DIR` moves a floating window |
 
 Pointer actions other than `move`, `resize_side`, and `resize_corner` resolve
 to no action.

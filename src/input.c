@@ -326,6 +326,9 @@ static void keyboard_handle_key(struct wl_listener *listener, void *data) {
 		} else if (shale_overview_handle_key(server, syms[i],
 						     released)) {
 			handled = true;
+		} else if (shale_move_chord_handle_key(server, syms[i],
+						       released)) {
+			handled = true;
 		} else if (shale_easymotion_handle_key(server, syms[i],
 						       released)) {
 			handled = true;

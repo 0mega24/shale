@@ -9,6 +9,23 @@ static bool flag_is(const char *a, const char *shortf, const char *longf) {
 	return strcmp(a, shortf) == 0 || strcmp(a, longf) == 0;
 }
 
+static bool dir_word(const char *w, int *out) {
+	static const struct {
+		const char *name;
+		enum shale_dir dir;
+	} dirs[] = {{"west", DIR_WEST},
+		    {"east", DIR_EAST},
+		    {"north", DIR_NORTH},
+		    {"south", DIR_SOUTH}};
+	for (size_t i = 0; i < sizeof(dirs) / sizeof(dirs[0]); i++) {
+		if (strcmp(w, dirs[i].name) == 0) {
+			*out = dirs[i].dir;
+			return true;
+		}
+	}
+	return false;
+}
+
 static bool is_filter_word(const char *w) {
 	const char *s = w;
 	if (w[0] == '~' || w[0] == '!') {
@@ -366,14 +383,58 @@ static bool parse_node(int argc, char **argv, struct ipc_node_command *out,
 			i++;
 		} else if (flag_is(a, "-v", "--move")) {
 			i++;
-			if (i + 1 >= argc) {
-				snprintf(err, errlen, "-v requires DX DY");
+			if (i < argc && dir_word(argv[i], &act->ivalue)) {
+				act->kind = NACT_MOVE_DIR;
+				i++;
+			} else if (i + 1 >= argc) {
+				snprintf(err, errlen,
+					 "-v requires DX DY or west|east|"
+					 "north|south");
+				return false;
+			} else {
+				act->kind = NACT_MOVE;
+				act->d1 = atof(argv[i]);
+				act->d2 = atof(argv[i + 1]);
+				i += 2;
+			}
+		} else if (strcmp(a, "--chord") == 0) {
+			i++;
+			act->kind = NACT_CHORD;
+			act->ivalue = -1;
+			if (i < argc && dir_word(argv[i], &act->ivalue))
+				i++;
+		} else if (flag_is(a, "-D", "--drop")) {
+			i++;
+			if (i >= argc) {
+				snprintf(err, errlen,
+					 "-D requires SEL [north|south|east|"
+					 "west|center]");
 				return false;
 			}
-			act->kind = NACT_MOVE;
-			act->d1 = atof(argv[i]);
-			act->d2 = atof(argv[i + 1]);
-			i += 2;
+			act->kind = NACT_DROP;
+			if (!parse_selector(argv[i], &act->sel, err, errlen))
+				return false;
+			i++;
+			act->ivalue = SHALE_DROP_CENTER;
+			if (i < argc && argv[i][0] != '-') {
+				if (strcmp(argv[i], "center") == 0)
+					act->ivalue = SHALE_DROP_CENTER;
+				else if (strcmp(argv[i], "north") == 0)
+					act->ivalue = SHALE_DROP_NORTH;
+				else if (strcmp(argv[i], "south") == 0)
+					act->ivalue = SHALE_DROP_SOUTH;
+				else if (strcmp(argv[i], "east") == 0)
+					act->ivalue = SHALE_DROP_EAST;
+				else if (strcmp(argv[i], "west") == 0)
+					act->ivalue = SHALE_DROP_WEST;
+				else {
+					snprintf(err, errlen,
+						 "invalid drop zone '%s'",
+						 argv[i]);
+					return false;
+				}
+				i++;
+			}
 		} else if (flag_is(a, "-z", "--resize")) {
 			i++;
 			if (i + 2 >= argc) {

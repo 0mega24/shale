@@ -516,6 +516,14 @@ struct shale_easymotion_label {
 	struct wl_list link;
 };
 
+struct shale_move_chord {
+	bool active;
+	uint32_t node_id;	    /* window being moved */
+	uint32_t target_id;	    /* chosen drop target, 0 before the first key */
+	uint32_t target_desktop_id; /* chosen empty desktop on another monitor */
+	struct wlr_scene_tree *hints; /* key badges for the possible motions */
+};
+
 struct shale_easymotion {
 	bool active;
 	char action[512];
@@ -718,6 +726,7 @@ struct shale_server {
 	struct shale_ipc ipc;
 	struct shale_hkd_state hkd;
 	struct shale_easymotion easymotion;
+	struct shale_move_chord move_chord;
 	struct shale_overview overview;
 	struct wl_event_source *animation_timer;
 	struct wl_list close_snapshots;
@@ -1188,6 +1197,9 @@ void shale_tablet_cancel_all(struct shale_server *server);
 void shale_monitor_init_single(struct shale_server *server);
 struct shale_monitor *shale_focused_monitor(struct shale_server *server);
 struct shale_desktop *shale_focused_desktop(struct shale_server *server);
+struct shale_monitor *shale_monitor_in_direction(struct shale_server *server,
+						 struct shale_monitor *from,
+						 enum shale_dir dir);
 struct shale_monitor *shale_monitor_at(struct shale_server *server, double lx,
 				       double ly);
 struct shale_monitor *shale_toplevel_monitor(struct shale_server *server,
@@ -1571,10 +1583,40 @@ bool shale_tree_can_move_toplevel_to_edge(struct shale_server *server,
 					  struct shale_toplevel *toplevel,
 					  struct shale_node *target,
 					  enum shale_tiled_drop_zone zone);
+/* Pointer-drop semantics shared by drags and IPC: CENTER swaps with the
+ * target, an edge zone reinserts beside it on that side. */
+bool shale_tree_drop_toplevel(struct shale_server *server,
+			      struct shale_toplevel *toplevel,
+			      struct shale_node *target,
+			      enum shale_tiled_drop_zone zone);
+/* Keyboard move: drop onto the neighbour's facing edge (swap when that order
+ * already holds), else cross to the adjacent monitor's desktop. */
+bool shale_tree_move_toplevel_dir(struct shale_server *server,
+				  struct shale_toplevel *toplevel,
+				  enum shale_dir dir);
+/* Where pointer travel in `dir` would land: the nearest tiled window on this
+ * desktop, else on the adjacent monitor's desktop. An empty adjacent desktop
+ * is returned through `empty` with a NULL result. */
+struct shale_node *shale_tree_drop_target_toward(
+    struct shale_server *server, struct shale_toplevel *toplevel,
+    enum shale_dir dir, struct shale_desktop **empty);
 enum shale_tiled_drop_zone shale_tiled_drop_box(struct wlr_box target,
 						double lx, double ly,
 						struct wlr_box *preview);
 bool shale_tiled_move_preview_tick(struct shale_server *server, uint32_t now);
+/* The drop-preview rectangle shared by pointer drags and keyboard chords. */
+void shale_tiled_move_preview_begin(struct shale_server *server);
+void shale_tiled_move_preview_show(struct shale_server *server,
+				   struct shale_desktop *d, struct wlr_box box,
+				   bool empty_target);
+void shale_tiled_move_preview_hide(struct shale_server *server);
+void shale_tiled_move_preview_end(struct shale_server *server);
+/* Ends a move like a pointer drop: the moved window keeps focus and its
+ * monitor becomes the focused one. */
+void shale_focus_moved_toplevel(struct shale_server *server,
+				struct shale_toplevel *moved);
+struct shale_desktop *shale_desktop_find_by_id(struct shale_server *server,
+					       uint32_t id);
 struct wlr_box shale_tiled_empty_drop_box(struct wlr_box box, double scale);
 void shale_toplevel_request_attention(struct shale_toplevel *top,
 				      const char *reason);
@@ -1646,6 +1688,17 @@ void shale_easymotion_init(struct shale_server *server);
 void shale_easymotion_finish(struct shale_server *server);
 bool shale_easymotion_begin(struct shale_server *server, const char *action,
 			    char *err, size_t errlen);
+/* An EasyMotion-styled text badge (font/colours from easymotion.*). */
+struct wlr_buffer *shale_easymotion_render_label(struct shale_server *server,
+						const char *text,
+						int *out_width,
+						int *out_height);
+bool shale_move_chord_begin(struct shale_server *server,
+			    struct shale_toplevel *toplevel, int first_dir,
+			    char *err, size_t errlen);
+bool shale_move_chord_handle_key(struct shale_server *server,
+				 xkb_keysym_t sym, bool released);
+void shale_move_chord_cancel(struct shale_server *server);
 bool shale_easymotion_handle_key(struct shale_server *server,
 				 xkb_keysym_t keysym, bool released);
 void shale_easymotion_ensure_on_top(struct shale_server *server);

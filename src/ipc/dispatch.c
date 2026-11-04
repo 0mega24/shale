@@ -245,6 +245,18 @@ static void emit_node_event(struct shale_server *server,
 	shale_ipc_emit(server, &e);
 }
 
+static void nudge_floating(struct shale_server *server, struct shale_node *n,
+			   int dx, int dy) {
+	n->rectangle.x += dx;
+	n->rectangle.y += dy;
+	shale_toplevel_apply_outer_box_immediate(n->client, n->rectangle);
+	shale_floating_update_desktop(n->client);
+	shale_border_update(n->client,
+			    shale_toplevel_is_focused(server, n->client));
+	emit_node_geometry(server, n);
+}
+
+
 static struct ipc_response exec_node(struct shale_server *server,
 				     const struct ipc_node_command *cmd) {
 	struct shale_node *target =
@@ -595,18 +607,74 @@ static struct ipc_response exec_node(struct shale_server *server,
 		case NACT_MOVE:
 			if (target == NULL || target->state != NODE_FLOATING) {
 				return resp_err(
-				    "-v/--move only applies to floating nodes");
+				    "-v DX DY only applies to floating nodes; "
+				    "use -v west|east|north|south for tiled");
 			}
-			target->rectangle.x += (int)act->d1;
-			target->rectangle.y += (int)act->d2;
-			shale_toplevel_apply_outer_box_immediate(
-			    target->client, target->rectangle);
-			shale_floating_update_desktop(target->client);
-			shale_border_update(
-			    target->client,
-			    shale_toplevel_is_focused(server, target->client));
+			nudge_floating(server, target, (int)act->d1,
+				       (int)act->d2);
+			break;
+		case NACT_MOVE_DIR: {
+			if (target == NULL || target->client == NULL)
+				return resp_err("no matching node");
+			enum shale_dir dir = (enum shale_dir)act->ivalue;
+			if (target->state == NODE_FLOATING) {
+				int step = shale_config_get_int_for_desktop(
+				    server,
+				    target->client->floating_entry
+					? target->client->floating_entry
+					      ->desktop
+					: NULL,
+				    "move_step", 20);
+				int dx = dir == DIR_WEST   ? -step
+					 : dir == DIR_EAST ? step
+							   : 0;
+				int dy = dir == DIR_NORTH   ? -step
+					 : dir == DIR_SOUTH ? step
+							    : 0;
+				nudge_floating(server, target, dx, dy);
+				break;
+			}
+			struct shale_toplevel *moved = target->client;
+			if (!shale_tree_move_toplevel_dir(server, moved, dir))
+				return resp_err(
+				    "nothing to move toward in that direction");
+			shale_focus_moved_toplevel(server, moved);
+			target = moved->node;
 			emit_node_geometry(server, target);
 			break;
+		}
+		case NACT_CHORD: {
+			char err[128];
+			if (target == NULL)
+				return resp_err("no matching node");
+			if (!shale_move_chord_begin(server, target->client,
+						    act->ivalue, err,
+						    sizeof(err)))
+				return resp_err("%s", err);
+			break;
+		}
+		case NACT_DROP: {
+			if (target == NULL || target->client == NULL)
+				return resp_err("no matching node");
+			struct shale_node *other =
+			    ipc_selector_resolve_node(server, &act->sel);
+			if (other == NULL || other == target)
+				return resp_err("no matching node to drop on");
+			if (target->state != NODE_TILED &&
+			    target->state != NODE_PSEUDO_TILED)
+				return resp_err("-D/--drop moves tiled nodes");
+			struct shale_toplevel *moved = target->client;
+			if (!shale_tree_drop_toplevel(
+				server, moved, other,
+				(enum shale_tiled_drop_zone)act->ivalue))
+				return resp_err(
+				    "cannot drop there: target is not tiled, "
+				    "the order already holds, or no room");
+			shale_focus_moved_toplevel(server, moved);
+			target = moved->node;
+			emit_node_geometry(server, target);
+			break;
+		}
 		case NACT_RESIZE: {
 			if (target == NULL) {
 				return resp_err("no matching node");

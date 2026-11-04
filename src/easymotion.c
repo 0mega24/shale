@@ -170,9 +170,10 @@ static bool resolve_font_file(const char *font_file, char *out_family,
 	return true;
 }
 
-static struct wlr_buffer *render_label_buffer(struct shale_server *server,
-					      const char *text, int *out_width,
-					      int *out_height) {
+struct wlr_buffer *shale_easymotion_render_label(struct shale_server *server,
+						const char *text,
+						int *out_width,
+						int *out_height) {
 	char file_family[256];
 	const char *font_file =
 	    shale_config_get(server, "easymotion.font_file");
@@ -295,7 +296,7 @@ static bool add_label(struct shale_server *server, struct shale_node *node,
 	char text[2] = {key, '\0'};
 	int width = 0, height = 0;
 	struct wlr_buffer *buffer =
-	    render_label_buffer(server, text, &width, &height);
+	    shale_easymotion_render_label(server, text, &width, &height);
 	if (buffer == NULL) {
 		snprintf(err, errlen, "failed to render easymotion label");
 		return false;

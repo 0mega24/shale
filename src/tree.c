@@ -2403,6 +2403,149 @@ bool shale_tree_move_toplevel_to_edge(struct shale_server *server,
 	return true;
 }
 
+bool shale_tree_drop_toplevel(struct shale_server *server,
+			      struct shale_toplevel *toplevel,
+			      struct shale_node *target,
+			      enum shale_tiled_drop_zone zone) {
+	if (toplevel == NULL || toplevel->node == NULL || target == NULL ||
+	    target == toplevel->node || target->client == NULL ||
+	    (target->state != NODE_TILED &&
+	     target->state != NODE_PSEUDO_TILED)) {
+		return false;
+	}
+	if (zone == SHALE_DROP_CENTER) {
+		shale_tree_swap_clients(server, toplevel->node, target);
+		return true;
+	}
+	return shale_tree_move_toplevel_to_edge(server, toplevel, target, zone);
+}
+
+static enum shale_tiled_drop_zone facing_zone(enum shale_dir dir) {
+	switch (dir) {
+	case DIR_WEST:
+		return SHALE_DROP_EAST;
+	case DIR_EAST:
+		return SHALE_DROP_WEST;
+	case DIR_NORTH:
+		return SHALE_DROP_SOUTH;
+	case DIR_SOUTH:
+	default:
+		return SHALE_DROP_NORTH;
+	}
+}
+
+static int span_gap(int a0, int a1, int b0, int b1) {
+	if (a1 <= b0)
+		return b0 - a1;
+	if (b1 <= a0)
+		return a0 - b1;
+	return 0;
+}
+
+/* Nearest tiled window on `d` lying in `dir` from `from`: windows that share
+ * an edge span win, then the closest centre along the travel axis. */
+static struct shale_node *tiled_leaf_toward(struct shale_desktop *d,
+					    struct shale_node *exclude,
+					    struct wlr_box from,
+					    enum shale_dir dir,
+					    bool require_in_dir) {
+	if (d == NULL || d->root == NULL)
+		return NULL;
+	bool horizontal = dir == DIR_WEST || dir == DIR_EAST;
+	int fx = from.x + from.width / 2, fy = from.y + from.height / 2;
+	struct shale_node *best = NULL;
+	long best_key[3] = {0};
+	for (struct shale_node *n = shale_first_extrema(d->root); n != NULL;
+	     n = shale_next_leaf(n, d->root)) {
+		if (n == exclude || n->client == NULL ||
+		    (n->flags & NODE_FLAG_HIDDEN) ||
+		    (n->state != NODE_TILED && n->state != NODE_PSEUDO_TILED))
+			continue;
+		struct wlr_box r = n->rectangle;
+		int cx = r.x + r.width / 2, cy = r.y + r.height / 2;
+		if (require_in_dir && !((dir == DIR_WEST && cx < fx) ||
+					(dir == DIR_EAST && cx > fx) ||
+					(dir == DIR_NORTH && cy < fy) ||
+					(dir == DIR_SOUTH && cy > fy)))
+			continue;
+		long key[3] = {
+		    horizontal ? span_gap(from.y, from.y + from.height, r.y,
+					  r.y + r.height)
+			       : span_gap(from.x, from.x + from.width, r.x,
+					  r.x + r.width),
+		    horizontal ? labs((long)cx - fx) : labs((long)cy - fy),
+		    horizontal ? labs((long)cy - fy) : labs((long)cx - fx),
+		};
+		bool better = best == NULL;
+		for (int i = 0; !better && i < 3; i++) {
+			if (key[i] != best_key[i]) {
+				better = key[i] < best_key[i];
+				break;
+			}
+		}
+		if (better) {
+			best = n;
+			memcpy(best_key, key, sizeof(key));
+		}
+	}
+	return best;
+}
+
+struct shale_node *shale_tree_drop_target_toward(
+    struct shale_server *server, struct shale_toplevel *toplevel,
+    enum shale_dir dir, struct shale_desktop **empty) {
+	*empty = NULL;
+	struct shale_node *n = toplevel != NULL ? toplevel->node : NULL;
+	struct shale_desktop *d =
+	    n != NULL ? shale_node_owning_desktop(server, n) : NULL;
+	if (d == NULL)
+		return NULL;
+	struct shale_node *neighbor =
+	    tiled_leaf_toward(d, n, n->rectangle, dir, true);
+	if (neighbor != NULL)
+		return neighbor;
+	struct shale_monitor *m =
+	    shale_monitor_in_direction(server, d->monitor, dir);
+	if (m == NULL || m->desk == NULL || m->desk == d)
+		return NULL;
+	if (m->desk->root == NULL) {
+		*empty = m->desk;
+		return NULL;
+	}
+	return tiled_leaf_toward(m->desk, n, n->rectangle, dir, false);
+}
+
+bool shale_tree_move_toplevel_dir(struct shale_server *server,
+				  struct shale_toplevel *toplevel,
+				  enum shale_dir dir) {
+	struct shale_node *n = toplevel != NULL ? toplevel->node : NULL;
+	if (n == NULL ||
+	    (n->state != NODE_TILED && n->state != NODE_PSEUDO_TILED))
+		return false;
+	struct shale_desktop *d = shale_node_owning_desktop(server, n);
+	struct shale_desktop *empty = NULL;
+	struct shale_node *target =
+	    shale_tree_drop_target_toward(server, toplevel, dir, &empty);
+	if (empty != NULL)
+		return shale_tree_move_toplevel_to_desktop(server, toplevel,
+							   empty);
+	if (target == NULL)
+		return false;
+	/* The target's near edge, as a short drag would hit it. Within one
+	 * desktop an order that already holds swaps like a centre drop; on
+	 * another monitor the window joins that desktop instead. */
+	enum shale_tiled_drop_zone zone = facing_zone(dir);
+	if (shale_tree_can_move_toplevel_to_edge(server, toplevel, target,
+						 zone))
+		return shale_tree_move_toplevel_to_edge(server, toplevel,
+							target, zone);
+	if (shale_node_owning_desktop(server, target) == d)
+		return shale_tree_drop_toplevel(server, toplevel, target,
+						SHALE_DROP_CENTER);
+	return shale_tree_move_toplevel_to_desktop(
+	    server, toplevel, shale_node_owning_desktop(server, target));
+}
+
 void shale_tree_set_fullscreen(struct shale_server *server,
 			       struct shale_toplevel *toplevel, bool enable) {
 	struct shale_node *n = toplevel->node;

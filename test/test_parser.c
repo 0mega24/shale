@@ -512,6 +512,54 @@ static void test_scratchpad_promote(void) {
 	CHECK(strcmp(cmd2.u.scratchpad.profile, "music") == 0);
 }
 
+static void test_node_move_dir_and_drop(void) {
+	char *argv[] = {"node", "-v", "west"};
+	struct ipc_command cmd;
+	CHECK(parse(argv, 3, &cmd));
+	CHECK(cmd.u.node.action_count == 1);
+	CHECK(cmd.u.node.actions[0].kind == NACT_MOVE_DIR);
+	CHECK(cmd.u.node.actions[0].ivalue == DIR_WEST);
+
+	char *argv2[] = {"node", "-v", "-20", "5"};
+	struct ipc_command cmd2;
+	CHECK(parse(argv2, 4, &cmd2));
+	CHECK(cmd2.u.node.actions[0].kind == NACT_MOVE);
+	CHECK(cmd2.u.node.actions[0].d1 == -20 &&
+	      cmd2.u.node.actions[0].d2 == 5);
+
+	char *argv3[] = {"node", "--drop", "east", "north", "-f"};
+	struct ipc_command cmd3;
+	CHECK(parse(argv3, 5, &cmd3));
+	CHECK(cmd3.u.node.action_count == 2);
+	CHECK(cmd3.u.node.actions[0].kind == NACT_DROP);
+	CHECK(cmd3.u.node.actions[0].ivalue == SHALE_DROP_NORTH);
+	CHECK(cmd3.u.node.actions[0].sel.ref == SEL_DIR);
+
+	char *argv4[] = {"node", "-D", "0x2"};
+	struct ipc_command cmd4;
+	CHECK(parse(argv4, 3, &cmd4));
+	CHECK(cmd4.u.node.actions[0].ivalue == SHALE_DROP_CENTER);
+
+	char *argv5[] = {"node", "-D", "0x2", "diagonal"};
+	struct ipc_command cmd5;
+	CHECK(!parse(argv5, 4, &cmd5));
+}
+
+static void test_scratchpad_demote_move(void) {
+	char *argv[] = {"scratchpad", "demote", "music"};
+	struct ipc_command cmd;
+	CHECK(parse(argv, 3, &cmd));
+	CHECK(cmd.u.scratchpad.verb == SCRATCH_DEMOTE);
+	CHECK(cmd.u.scratchpad.has_profile == true);
+	CHECK(strcmp(cmd.u.scratchpad.profile, "music") == 0);
+
+	char *argv2[] = {"scratchpad", "move"};
+	struct ipc_command cmd2;
+	CHECK(parse(argv2, 2, &cmd2));
+	CHECK(cmd2.u.scratchpad.verb == SCRATCH_MOVE);
+	CHECK(cmd2.u.scratchpad.has_profile == false);
+}
+
 static void test_easymotion_default_and_action_template(void) {
 	char *argv[] = {"easymotion"};
 	struct ipc_command cmd;
@@ -671,6 +719,8 @@ int main(void) {
 	test_scratchpad_toggle_last();
 	test_scratchpad_toggle_profile();
 	test_scratchpad_promote();
+	test_scratchpad_demote_move();
+	test_node_move_dir_and_drop();
 	test_easymotion_default_and_action_template();
 	test_easymotion_rejects_long_action();
 	test_overview_verbs();

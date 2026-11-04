@@ -142,7 +142,8 @@ relevant table here, not a parser change.
 | `-p`, `--presel-dir` | `[~]DIR` | set/cancel preselection direction on a leaf |
 | `-o`, `--presel-ratio` | `RATIO` | set preselection split ratio (0.0-1.0) |
 | `-r`, `--ratio` | `RATIO` | set the split ratio of the node's parent |
-| `-v`, `--move` | `DX DY` | nudge a floating node |
+| `-v`, `--move` | `DX DY\|DIR` | `DX DY` nudges a floating node. `DIR` (`west`/`east`/`north`/`south`) moves like a pointer drag: a tiled node drops onto the neighbour's facing edge, swaps when that order already holds, and at the monitor edge crosses to the adjacent monitor (an empty desktop takes it whole); a floating node moves `move_step` pixels |
+| `-D`, `--drop` | `SEL [ZONE]` | drop a tiled node on a tiled target exactly as a drag does: `center` (default) swaps, `north`/`south`/`east`/`west` reinserts beside the target on that side; rejected when the order already holds or no split fits |
 | `-z`, `--resize` | `SIDE DX DY` | resize a floating side or the nearest tiled split boundary |
 | `-F`, `--flip` | `horizontal\|vertical` | mirror children of a container |
 | `-E`, `--equalize` | | reset all split ratios under the node to 0.5 |
@@ -166,6 +167,7 @@ window center enters another output, ownership follows that output's active
 desktop. Direct manipulation is applied immediately rather than interpolated,
 so the window remains under the pointer or advances by the exact IPC delta.
 | `-i`, `--insert-receptacle` | | insert an empty placeholder leaf at the selected position |
+| `--chord` | `[DIR]` | keyboard drag-and-drop for a tiled node: the next direction key (`h/j/k/l` or arrows) picks the drop target exactly as pointer travel would (the nearest tiled window that way, else the adjacent monitor), and the drag preview highlights it; the following key picks the zone — a direction for that edge, `Space`/`Enter` for the centre swap. `BackSpace` re-picks the target, `Escape` cancels. With `DIR` the target is preselected and one key commits |
 | `--split` | `DIR COUNT` | split the selected leaf into `COUNT` equal slots along `DIR`, preserving the selected leaf and filling the other slots with queued void leaves for upcoming clients |
 
 ### `desktop` — per-monitor desktop operations
