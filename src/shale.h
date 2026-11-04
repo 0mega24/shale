@@ -818,6 +818,9 @@ struct shale_layer_surface {
 	struct wlr_scene_layer_surface_v1 *scene_layer_surface;
 	struct wlr_scene_blur *blur;
 	struct shale_blur_stats blur_stats;
+	/* blur_xray = "auto": xray while only the background lies under the
+	 * surface's bounds, live blur once another client's content does. */
+	bool blur_xray_auto;
 	struct shale_toplevel *restore_focus;
 	struct shale_toplevel *pending_activation;
 	struct shale_animation_state anim;

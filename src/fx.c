@@ -195,6 +195,16 @@ static bool layer_blur_enabled(struct shale_layer_surface *surface) {
 }
 
 static bool layer_blur_xray(struct shale_layer_surface *surface) {
+	surface->blur_xray_auto = false;
+	char text[32];
+	if (shale_rule_match_layer_option(surface->server,
+					  surface->layer_surface->namespace,
+					  "blur_xray", text, sizeof(text)) &&
+	    strcmp(text, "auto") == 0) {
+		surface->blur_xray_auto = true;
+		/* shale_fx_blur_prepare_output() picks the path every frame. */
+		return true;
+	}
 	bool xray;
 	if (layer_rule_bool(surface, "blur_xray", &xray)) {
 		return xray;
@@ -527,6 +537,59 @@ static enum shale_blur_path backdrop_path(struct shale_toplevel *top,
 	return SHALE_BLUR_PATH_LIVE_NO_CACHE;
 }
 
+static struct shale_layer_surface *layer_for_node(struct shale_server *server,
+						  struct wlr_scene_node *node) {
+	struct shale_layer_surface *layer;
+	wl_list_for_each(layer, &server->layer_surfaces, link) {
+		if (layer->scene_layer_surface &&
+		    node == &layer->scene_layer_surface->tree->node)
+			return layer;
+	}
+	return NULL;
+}
+
+/* Auto xray for a layer surface: the cached background blur is exact while
+ * nothing between the cache and this surface overlaps its bounds. The
+ * surface's own client is ignored, so a shell's input catcher, shadow or
+ * spacer surfaces don't force live blur behind its panels. Bounds are not
+ * padded by the kernel reach: a bar flush against tiled windows stays
+ * cached, like blur.tiled_backdrop = "wallpaper". */
+static enum shale_blur_path layer_backdrop_path(
+    struct shale_layer_surface *self, struct shale_output *output,
+    const struct wlr_box *box, struct shale_blur_stats *stats) {
+	stats->blocker = NULL;
+	if (!output->optimized_blur || !output->optimized_blur->node.enabled)
+		return SHALE_BLUR_PATH_LIVE_NO_CACHE;
+	struct wlr_scene_node *own = &self->scene_layer_surface->tree->node;
+	struct wl_client *client =
+	    wl_resource_get_client(self->layer_surface->resource);
+	for (int i = SHALE_FX_BLUR_CACHE + 1; i < SHALE_FX_LAYER_COUNT; i++) {
+		struct wlr_scene_tree *layer = output->server->fx_layers[i];
+		if (!layer)
+			return SHALE_BLUR_PATH_LIVE_NO_CACHE;
+		if (!layer->node.enabled)
+			continue;
+		struct wlr_scene_node *node;
+		wl_list_for_each(node, &layer->children, link) {
+			if (node == own)
+				return SHALE_BLUR_PATH_XRAY;
+			struct shale_layer_surface *other =
+			    layer_for_node(output->server, node);
+			if (other && wl_resource_get_client(
+					 other->layer_surface->resource) == client)
+				continue;
+			if (backdrop_intersects(node, layer->node.x,
+						layer->node.y, box)) {
+				stats->blocker = node;
+				stats->blocker_layer = i;
+				return SHALE_BLUR_PATH_LIVE_BACKDROP;
+			}
+		}
+	}
+	/* Not found above the cache (a background/bottom surface). */
+	return SHALE_BLUR_PATH_XRAY;
+}
+
 /* Whether damage pending for this frame reaches @box (layout coordinates).
  * The pending region is in buffer coordinates; output transforms are not
  * applied, so counts on rotated outputs are approximate. */
@@ -672,14 +735,25 @@ void shale_fx_blur_prepare_output(struct shale_output *output) {
 		if (!wlr_box_intersection(&intersection, &box,
 					 &output->monitor->rectangle))
 			continue;
-		enum shale_blur_path path =
-		    !layer->blur->should_only_blur_bottom_layer
-			? SHALE_BLUR_PATH_LIVE_LAYER
-		    : layer->blur->strength < 1.0f ? SHALE_BLUR_PATH_LIVE_STRENGTH
-						   : SHALE_BLUR_PATH_XRAY;
+		const void *old_blocker = layer->blur_stats.blocker;
+		enum shale_blur_path path;
+		if (layer->blur_xray_auto) {
+			path = layer_backdrop_path(layer, output, &box,
+						   &layer->blur_stats);
+			wlr_scene_blur_set_should_only_blur_bottom_layer(
+			    layer->blur, path == SHALE_BLUR_PATH_XRAY);
+		} else {
+			layer->blur_stats.blocker = NULL;
+			path = layer->blur->should_only_blur_bottom_layer
+				   ? SHALE_BLUR_PATH_XRAY
+				   : SHALE_BLUR_PATH_LIVE_LAYER;
+		}
+		if (path == SHALE_BLUR_PATH_XRAY && layer->blur->strength < 1.0f)
+			path = SHALE_BLUR_PATH_LIVE_STRENGTH;
 		note_blur_path(output->server, "layer",
 			       layer->layer_surface->namespace, 0,
-			       &layer->blur_stats, path, false);
+			       &layer->blur_stats, path,
+			       old_blocker != layer->blur_stats.blocker);
 		account_blur_frame(output, layer->blur, x, y, &layer->blur_stats);
 	}
 }

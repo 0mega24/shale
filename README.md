@@ -103,7 +103,10 @@ Static tiled windows blur only the cached, preblurred background by default
 re-blur them. `"exact"` also samples neighbouring tiles within the blur's reach,
 which keeps those windows on the per-frame live path. Floating, scratchpad,
 animating and output-spanning windows always use the live path unless xray is
-set. `shalec query --blur` reports each blur node's path and why.
+set. A layer-surface rule `blur_xray = "auto"` uses xray while nothing from
+another client lies under the surface's bounds and live blur once something
+does, so a shell bar stays cached while its drawers blur the windows they
+cover. `shalec query --blur` reports each blur node's path and why.
 
 See [the effects and desktop integration audit](docs/performance-and-polish.md)
 for remaining commit-path overhead and shell preview limitations.
