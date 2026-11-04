@@ -1715,6 +1715,25 @@ static void test_move_toplevel_clears_presel_receptacle(void) {
 	CHECK(shale_node_owning_desktop(&server, n) == dest);
 }
 
+static void test_new_scratchpad_starts_hidden(void) {
+	struct shale_server server;
+	setup_server(&server, 400, 300);
+	shale_rule_init(&server);
+	wl_list_init(&server.outputs);
+	server.scene = wlr_scene_create();
+	CHECK(shale_fx_scene_init(&server));
+	struct shale_toplevel top = {.server = &server};
+	top.scene_tree = wlr_scene_tree_create(&server.scene->tree);
+	top.content_tree = wlr_scene_tree_create(top.scene_tree);
+	shale_scratchpad_add(&server, &top);
+	CHECK(top.scratchpad_entry != NULL);
+	CHECK(!top.scene_tree->node.enabled);
+	CHECK(!top.anim.active);
+	shale_scratchpad_remove(&top);
+	shale_rule_remove_all(&server);
+	wlr_scene_node_destroy(&server.scene->tree.node);
+}
+
 static void test_borderless_x11_effects(void) {
 	struct shale_server server;
 	setup_server(&server, 400, 300);

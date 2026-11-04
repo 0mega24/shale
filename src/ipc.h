@@ -280,6 +280,8 @@ enum ipc_scratchpad_verb {
 	SCRATCH_CYCLE,
 	SCRATCH_LIST_PROFILES,
 	SCRATCH_PROMOTE,
+	SCRATCH_DEMOTE,
+	SCRATCH_MOVE,
 };
 
 struct ipc_scratchpad_command {

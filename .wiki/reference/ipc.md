@@ -461,6 +461,8 @@ shalec scratchpad close [PROFILE]
 shalec scratchpad cycle
 shalec scratchpad list-profiles
 shalec scratchpad promote [PROFILE|last]
+shalec scratchpad demote [PROFILE]
+shalec scratchpad move [PROFILE]
 ```
 
 See §10 for the architecture. Config keys: `scratchpad.spawn_command`,
@@ -793,6 +795,19 @@ debounced, opt-in setting):
 `promote` removes a visible scratchpad window from the scratchpad list,
 inserts it into the focused workspace as a managed node, and sets its
 `locked` flag.
+
+`demote` is the inverse: it takes the focused managed window (tiled,
+floating, fullscreen or maximized) out of its workspace, returns it to the
+scratchpad and hides it. The profile defaults to the one the window had
+before promotion, else its app_id, so `scratchpad toggle <profile>` finds it
+again. `move` toggles: it promotes a focused visible scratchpad window and
+demotes anything else. While promoted, `scratchpad toggle <profile>` focuses
+the tiled window instead of spawning a second instance. Profile names match
+case-insensitively, so an app_id of `Spotify` answers `toggle spotify`.
+
+Hiding a focused scratchpad window (toggle, hide, demote, close) returns
+keyboard focus to the most recently focused visible window on the focused
+workspace, or clears it when the workspace is empty.
 
 ## 11. Monitor identity & profiles
 

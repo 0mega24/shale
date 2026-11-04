@@ -925,6 +925,8 @@ struct shale_toplevel {
 	struct shale_server *server;
 	struct shale_node *node;
 	struct shale_scratchpad_entry *scratchpad_entry;
+	/* Profile kept across promote/demote so the window keeps its key. */
+	char scratchpad_profile[64];
 	struct shale_floating_entry *floating_entry;
 	struct wlr_box scratchpad_box;
 	struct wlr_xdg_toplevel *xdg_toplevel;
@@ -1666,6 +1668,10 @@ void shale_scratchpad_blur(struct shale_server *server,
 			   struct wlr_surface *next_surface);
 bool shale_scratchpad_promote(struct shale_server *server, const char *profile,
 			      bool last, char *err, size_t errlen);
+bool shale_scratchpad_demote(struct shale_server *server, const char *profile,
+			     char *err, size_t errlen);
+bool shale_scratchpad_move(struct shale_server *server, const char *profile,
+			   char *err, size_t errlen);
 
 bool shale_modifier_from_name(const char *name, uint32_t *out);
 void shale_bindings_init(struct shale_server *server);

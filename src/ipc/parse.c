@@ -1449,6 +1449,13 @@ static bool parse_scratchpad(int argc, char **argv,
 					 "%s", argv[1]);
 			}
 		}
+	} else if (strcmp(v, "demote") == 0 || strcmp(v, "move") == 0) {
+		out->verb = v[0] == 'd' ? SCRATCH_DEMOTE : SCRATCH_MOVE;
+		if (argc >= 2) {
+			out->has_profile = true;
+			snprintf(out->profile, sizeof(out->profile), "%s",
+				 argv[1]);
+		}
 	} else {
 		snprintf(err, errlen, "unknown scratchpad verb '%s'", v);
 		return false;

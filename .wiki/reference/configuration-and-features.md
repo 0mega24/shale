@@ -361,7 +361,7 @@ connection open. The protocol version is 2 and messages are capped at 1 MiB.
 | `rule` | add, remove one/all, list |
 | `config` | global get/set/reset; monitor- or desktop-scoped get/set |
 | `wm` | dump/load state; soft/hard restart; quit; status; bind/unbind/list bindings |
-| `scratchpad` | toggle, hide, hide focused, close, cycle, list profiles, promote |
+| `scratchpad` | toggle, hide, hide focused, close, cycle, list profiles, promote, demote, move |
 | `easymotion` | show labels and dispatch default or `{}`-substituted custom action |
 | `overview` | open, close, or toggle global Exposé, window-switcher, or workspace-carousel modes |
 | `subscribe` | all or filtered events, terse or newline-delimited JSON |

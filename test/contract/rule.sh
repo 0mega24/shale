@@ -231,7 +231,7 @@ if [ -x "${HEADLESS_CLIENT_BIN:-}" ]; then
 	esac
 	out=$("$SHALEC_BIN" query --effects)
 	case "$out" in
-		*'"blur":{"enabled":true,"strength":0,"exclude":"app_id=NoBlur","excluded":1}'*) ;;
+		*'"blur":{"enabled":true,"strength":10,"exclude":"app_id=NoBlur","excluded":1}'*) ;;
 		*) fail "query --effects should report one currently blur-excluded window, got '$out'" ;;
 	esac
 	stop_rule_client
@@ -381,6 +381,13 @@ if [ -x "${HEADLESS_CLIENT_BIN:-}" ]; then
 		*'"flags":['*'"locked"'*'"app_id":"Firefox"'*) ;;
 		*) fail "promoted scratchpad should be a locked managed Firefox node, got '$out'" ;;
 	esac
+	"$SHALEC_BIN" scratchpad demote || fail "scratchpad demote should return focused Firefox to the scratchpad"
+	wait_for_node_count "$base_nodes"
+	"$SHALEC_BIN" scratchpad toggle firefox || fail "scratchpad toggle should match the Firefox profile case-insensitively"
+	"$SHALEC_BIN" scratchpad move || fail "scratchpad move should promote the visible Firefox scratchpad"
+	wait_for_node_count $((base_nodes + 1))
+	"$SHALEC_BIN" scratchpad move || fail "scratchpad move should demote the tiled Firefox window"
+	wait_for_node_count "$base_nodes"
 	stop_rule_client
 	wait_for_node_count "$base_nodes"
 fi

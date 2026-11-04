@@ -1,5 +1,6 @@
 #include <stdlib.h>
 #include <string.h>
+#include <strings.h>
 #include <unistd.h>
 #include <wlr/types/wlr_compositor.h>
 #include <scenefx/types/wlr_scene.h>
@@ -15,6 +16,9 @@ struct shale_scratchpad_pending {
 };
 
 #define SCRATCHPAD_PENDING_TIMEOUT_MS 10000
+
+static void show_and_focus(struct shale_server *server,
+			   struct shale_toplevel *toplevel);
 
 static void purge_stale_pending(struct shale_server *server) {
 	struct shale_scratchpad_pending *p, *tmp;
@@ -114,8 +118,15 @@ static void disable_entry_scene(struct shale_toplevel *toplevel, void *data) {
 	shale_effects_apply_toplevel(toplevel);
 }
 
+static bool entry_hiding(struct shale_toplevel *toplevel) {
+	return toplevel->anim.active &&
+	       toplevel->anim.on_complete == disable_entry_scene;
+}
+
 static void set_entry_visible(struct shale_toplevel *toplevel, bool visible) {
 	if (visible) {
+		bool entering = !toplevel->scene_tree->node.enabled ||
+				entry_hiding(toplevel);
 		wlr_scene_node_set_enabled(&toplevel->scene_tree->node, true);
 		for (int i = 0; i < 4; i++) {
 			if (toplevel->border[i] != NULL) {
@@ -128,36 +139,64 @@ static void set_entry_visible(struct shale_toplevel *toplevel, bool visible) {
 			}
 		}
 		shale_effects_apply_toplevel(toplevel);
-		shale_toplevel_start_show_animation(toplevel);
+		if (entering)
+			shale_toplevel_start_show_animation(toplevel);
+		return;
+	}
+	/* Hiding twice would restart the fade from full opacity. */
+	if (!toplevel->scene_tree->node.enabled || entry_hiding(toplevel)) {
 		return;
 	}
 	shale_toplevel_start_hide_animation(toplevel, disable_entry_scene,
 					    NULL);
 }
 
-void shale_scratchpad_add(struct shale_server *server,
-			  struct shale_toplevel *toplevel) {
+static void hide_entry(struct shale_server *server,
+		       struct shale_toplevel *toplevel) {
+	shale_focus_fallback(server, toplevel);
+	set_entry_visible(toplevel, false);
+}
+
+static const char *default_profile(struct shale_toplevel *toplevel) {
+	if (toplevel->scratchpad_profile[0] != '\0') {
+		return toplevel->scratchpad_profile;
+	}
+	const char *app_id = shale_toplevel_app_id(toplevel);
+	return app_id != NULL ? app_id : "";
+}
+
+static void add_entry(struct shale_server *server,
+		      struct shale_toplevel *toplevel, const char *profile) {
 	struct shale_scratchpad_entry *entry = shale_xcalloc(1, sizeof(*entry));
 	entry->toplevel = toplevel;
-
-	char pending_profile[64] = "";
-	if (pop_oldest_pending(server, pending_profile,
-			       sizeof(pending_profile))) {
-		snprintf(entry->profile, sizeof(entry->profile), "%s",
-			 pending_profile);
-	} else {
-		const char *app_id = shale_toplevel_app_id(toplevel);
-		if (app_id == NULL) {
-			app_id = "";
-		}
-		snprintf(entry->profile, sizeof(entry->profile), "%s", app_id);
-	}
+	snprintf(entry->profile, sizeof(entry->profile), "%s", profile);
+	snprintf(toplevel->scratchpad_profile,
+		 sizeof(toplevel->scratchpad_profile), "%s", profile);
 	toplevel->scratchpad_entry = entry;
 
 	wl_list_insert(&server->scratchpad.entries, &entry->link);
 	position_entry(server, toplevel, false);
 	shale_toplevel_apply_rule_effects(toplevel);
-	set_entry_visible(toplevel, false);
+}
+
+void shale_scratchpad_add(struct shale_server *server,
+			  struct shale_toplevel *toplevel) {
+	char pending_profile[64] = "";
+	const char *profile = default_profile(toplevel);
+	bool requested = pop_oldest_pending(server, pending_profile,
+				    sizeof(pending_profile));
+	if (requested) {
+		profile = pending_profile;
+	}
+	/* A newly mapped scratchpad has never been shown. Hiding it with a
+	 * fade exposes its initial client geometry for the duration of the fade. */
+	wlr_scene_node_set_enabled(&toplevel->scene_tree->node, false);
+	add_entry(server, toplevel, profile);
+	if (requested) {
+		show_and_focus(server, toplevel);
+	} else {
+		disable_entry_scene(toplevel, NULL);
+	}
 }
 
 void shale_scratchpad_remove(struct shale_toplevel *toplevel) {
@@ -178,7 +217,7 @@ find_for_profile(struct shale_server *server, const char *profile) {
 	struct shale_scratchpad_entry *entry;
 	wl_list_for_each(entry, &server->scratchpad.entries, link) {
 		if (profile == NULL || profile[0] == '\0' ||
-		    strcmp(entry->profile, profile) == 0) {
+		    strcasecmp(entry->profile, profile) == 0) {
 			return entry;
 		}
 	}
@@ -222,9 +261,10 @@ void shale_scratchpad_blur(struct shale_server *server,
 static void show_and_focus(struct shale_server *server,
 			   struct shale_toplevel *toplevel) {
 	hide_all_except(server, toplevel);
+	/* Resolve the target before the show animation captures its box. */
+	position_entry(server, toplevel, true);
 	set_entry_visible(toplevel, true);
 	shale_focus_toplevel(toplevel, shale_toplevel_surface(toplevel));
-	position_entry(server, toplevel, true);
 	wlr_scene_node_raise_to_top(&toplevel->scene_tree->node);
 	server->scratchpad.last_shown = toplevel;
 }
@@ -252,8 +292,7 @@ void shale_scratchpad_toggle(struct shale_server *server, const char *profile) {
 		wl_list_for_each(focused_entry, &server->scratchpad.entries,
 				 link) {
 			if (is_focused_visible_scratch(server, focused_entry)) {
-				set_entry_visible(focused_entry->toplevel,
-						  false);
+				hide_entry(server, focused_entry->toplevel);
 				return;
 			}
 		}
@@ -264,11 +303,26 @@ void shale_scratchpad_toggle(struct shale_server *server, const char *profile) {
 	if (entry != NULL) {
 		if (profile != NULL &&
 		    is_focused_visible_scratch(server, entry)) {
-			set_entry_visible(entry->toplevel, false);
+			hide_entry(server, entry->toplevel);
 			return;
 		}
 		show_and_focus(server, entry->toplevel);
 		return;
+	}
+
+	/* A promoted window still answers its profile: focus it in the tree
+	 * rather than spawning a second instance. */
+	if (effective_profile != NULL && effective_profile[0] != '\0') {
+		struct shale_toplevel *top;
+		wl_list_for_each(top, &server->capture_toplevels,
+				 capture_link) {
+			if (top->node != NULL &&
+			    strcasecmp(top->scratchpad_profile,
+				       effective_profile) == 0 &&
+			    shale_toplevel_activate_visible(top)) {
+				return;
+			}
+		}
 	}
 
 	if (find_pending_by_profile(server, effective_profile) != NULL) {
@@ -332,8 +386,8 @@ void shale_scratchpad_toggle_last(struct shale_server *server) {
 		server->scratchpad.last_shown = NULL;
 		return;
 	}
-	if (toplevel->scene_tree->node.enabled) {
-		set_entry_visible(toplevel, false);
+	if (toplevel->scene_tree->node.enabled && !entry_hiding(toplevel)) {
+		hide_entry(server, toplevel);
 	} else {
 		show_and_focus(server, toplevel);
 	}
@@ -344,10 +398,10 @@ void shale_scratchpad_hide_all(struct shale_server *server,
 	struct shale_scratchpad_entry *entry;
 	wl_list_for_each(entry, &server->scratchpad.entries, link) {
 		if (profile != NULL && profile[0] != '\0' &&
-		    strcmp(entry->profile, profile) != 0) {
+		    strcasecmp(entry->profile, profile) != 0) {
 			continue;
 		}
-		set_entry_visible(entry->toplevel, false);
+		hide_entry(server, entry->toplevel);
 	}
 }
 
@@ -355,14 +409,15 @@ void shale_scratchpad_hide_focused(struct shale_server *server) {
 	struct shale_scratchpad_entry *entry;
 	wl_list_for_each(entry, &server->scratchpad.entries, link) {
 		if (is_focused_visible_scratch(server, entry)) {
-			set_entry_visible(entry->toplevel, false);
+			hide_entry(server, entry->toplevel);
 			return;
 		}
 	}
 }
 
 static bool entry_visible(struct shale_scratchpad_entry *entry) {
-	return entry->toplevel->scene_tree->node.enabled;
+	return entry->toplevel->scene_tree->node.enabled &&
+	       !entry_hiding(entry->toplevel);
 }
 
 static struct shale_scratchpad_entry *
@@ -386,7 +441,7 @@ find_promote_target(struct shale_server *server, const char *profile, bool last,
 	struct shale_scratchpad_entry *entry;
 	if (profile != NULL && profile[0] != '\0') {
 		wl_list_for_each(entry, &server->scratchpad.entries, link) {
-			if (strcmp(entry->profile, profile) == 0 &&
+			if (strcasecmp(entry->profile, profile) == 0 &&
 			    entry_visible(entry)) {
 				return entry;
 			}
@@ -427,7 +482,49 @@ bool shale_scratchpad_promote(struct shale_server *server, const char *profile,
 	toplevel->node->flags |= NODE_FLAG_LOCKED;
 	shale_focus_toplevel(toplevel, shale_toplevel_surface(toplevel));
 	shale_border_update(toplevel, true);
+	shale_overview_request_rebuild(server);
 	return true;
+}
+
+bool shale_scratchpad_demote(struct shale_server *server, const char *profile,
+			     char *err, size_t errlen) {
+	struct shale_toplevel *toplevel = server->focused_toplevel;
+	if (toplevel == NULL || toplevel->node == NULL) {
+		snprintf(err, errlen, "no focused managed window to demote");
+		return false;
+	}
+	if (toplevel->node->state == NODE_FULLSCREEN) {
+		shale_toplevel_set_fullscreen(toplevel, false);
+	}
+	if (toplevel->maximized) {
+		shale_toplevel_set_maximized(toplevel, false);
+	}
+	if (toplevel->floating_entry != NULL) {
+		shale_tree_remove_floating_toplevel(server, toplevel);
+	} else {
+		shale_tree_remove_toplevel(server, toplevel);
+	}
+	if (profile == NULL || profile[0] == '\0') {
+		profile = default_profile(toplevel);
+	}
+	char key[64];
+	snprintf(key, sizeof(key), "%s", profile);
+	add_entry(server, toplevel, key);
+	hide_entry(server, toplevel);
+	server->scratchpad.last_shown = toplevel;
+	shale_overview_request_rebuild(server);
+	return true;
+}
+
+bool shale_scratchpad_move(struct shale_server *server, const char *profile,
+			   char *err, size_t errlen) {
+	struct shale_toplevel *focused = server->focused_toplevel;
+	if (focused != NULL && focused->scratchpad_entry != NULL &&
+	    entry_visible(focused->scratchpad_entry)) {
+		return shale_scratchpad_promote(server, NULL, false, err,
+						errlen);
+	}
+	return shale_scratchpad_demote(server, profile, err, errlen);
 }
 
 void shale_scratchpad_cycle(struct shale_server *server) {

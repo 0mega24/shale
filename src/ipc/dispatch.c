@@ -1877,6 +1877,20 @@ exec_scratchpad(struct shale_server *server,
 		}
 		return resp_ok(NULL);
 	}
+	case SCRATCH_DEMOTE:
+	case SCRATCH_MOVE: {
+		char err[256];
+		const char *profile = cmd->has_profile ? cmd->profile : NULL;
+		bool ok = cmd->verb == SCRATCH_DEMOTE
+			      ? shale_scratchpad_demote(server, profile, err,
+							sizeof(err))
+			      : shale_scratchpad_move(server, profile, err,
+						      sizeof(err));
+		if (!ok) {
+			return resp_err("%s", err);
+		}
+		return resp_ok(NULL);
+	}
 	}
 	return resp_err("unknown scratchpad verb");
 }
