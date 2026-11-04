@@ -93,7 +93,7 @@ def mounts():
 def zfs_adjust(entries):
     """ZFS: use `zfs list` usage (includes children and snapshots), label the
     pool's health, and hide parent datasets whose space is almost entirely one
-    mounted child (e.g. tank and tank/data above tank/data/omega24)."""
+    mounted child (e.g. tank and tank/data above tank/home/omega24)."""
     if not any(m["fs"] == "zfs" for m in entries):
         return entries
     try:

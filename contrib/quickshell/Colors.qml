@@ -8,11 +8,14 @@ QtObject {
     readonly property bool light: theme === "dawn" || theme === "dynamic-light"
 
     readonly property color seed: Settings.seedColor
+    // A grey seed has no hue (hslHue is -1), so tinting it would invent one:
+    // keep the whole palette neutral instead.
+    readonly property bool neutral: seed.hslHue < 0 || seed.hslSaturation < 0.08
     readonly property real hue: Math.max(0, seed.hslHue)
     readonly property real sat: Math.min(0.9, Math.max(0.12, seed.hslSaturation))
 
     function tone(s, l) {
-        return Qt.hsla(hue, Math.min(1, s), l, 1);
+        return Qt.hsla(hue, neutral ? 0 : Math.min(1, s), l, 1);
     }
 
     readonly property var palettes: ({
