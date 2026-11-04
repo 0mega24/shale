@@ -64,6 +64,10 @@ int main(void) {
 	assert(copy->WLR_PRIVATE.wait_timeline == timeline &&
 	       copy->WLR_PRIVATE.wait_point == 12);
 	shale_syncobj_track_scene(&server);
+	for (unsigned i = 0; i < 100; i++)
+		shale_syncobj_track_scene(&server);
+	assert(wl_list_length(&source->events.output_sample.listener_list) == 1);
+	assert(wl_list_length(&copy->events.output_sample.listener_list) == 1);
 	struct wlr_scene_output_sample_event sample = {
 	    .release_timeline = timeline, .release_point = 20};
 	wl_signal_emit_mutable(&copy->events.output_sample, &sample);
@@ -81,7 +85,19 @@ int main(void) {
 	assert(buffer.n_locks == 0 && !destroyed);
 	wlr_buffer_drop(&buffer);
 	assert(destroyed);
+	/* Finishing with live nodes must detach the node-local registrations,
+	 * and a new owner must be able to track the same node again. */
+	struct wlr_scene_buffer *live =
+	    wlr_scene_buffer_create(&server.scene->tree, NULL);
+	shale_syncobj_track_scene(&server);
+	assert(wl_list_length(&live->events.output_sample.listener_list) == 1);
 	shale_syncobj_finish(&server);
+	assert(wl_list_empty(&live->events.output_sample.listener_list));
+	assert(shale_syncobj_init(&server) && server.syncobj);
+	shale_syncobj_track_scene(&server);
+	assert(wl_list_length(&live->events.output_sample.listener_list) == 1);
+	shale_syncobj_finish(&server);
+	assert(wl_list_empty(&live->events.output_sample.listener_list));
 	wlr_scene_node_destroy(&server.scene->tree.node);
 	wl_display_destroy(server.wl_display);
 	wlr_backend_finish(&backend);
