@@ -12,6 +12,9 @@ compile_commands.json
 
 # --- tool caches ---
 .cache/
+/.runtime/
+__pycache__/
+*.pyc
 contrib/quickshell/.runtime/
 contrib/quickshell/**/__pycache__/
 contrib/quickshell/**/*.pyc
