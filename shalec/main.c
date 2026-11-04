@@ -53,6 +53,23 @@ int main(int argc, char **argv) {
 		fprintf(stderr, "usage: %s SUBJECT [ARGS...]\n", argv[0]);
 		return 2;
 	}
+	if (strcmp(argv[1], "-h") == 0 || strcmp(argv[1], "--help") == 0) {
+		printf("usage: %s SUBJECT [ARGS...]\n"
+		       "Send a command to the running shale compositor.\n"
+		       "Subjects: node desktop workspace monitor query config "
+		       "rule wm\n"
+		       "          easymotion overview scratchpad subscribe\n"
+		       "See the shale IPC reference for each subject's "
+		       "flags.\n"
+		       "  -h, --help     show this help\n"
+		       "  -v, --version  show the version\n",
+		       argv[0]);
+		return 0;
+	}
+	if (strcmp(argv[1], "-v") == 0 || strcmp(argv[1], "--version") == 0) {
+		printf("shalec %s\n", SHALE_VERSION);
+		return 0;
+	}
 
 	const char *runtime_dir = getenv("XDG_RUNTIME_DIR");
 	if (runtime_dir == NULL) {

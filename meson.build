@@ -38,6 +38,8 @@ shale_strict_warning_args = cc.get_supported_arguments(
 
 # wlroots gates its compositor-facing APIs behind this project-wide define.
 add_project_arguments('-DWLR_USE_UNSTABLE', language: 'c')
+add_project_arguments('-DSHALE_VERSION="@0@"'.format(meson.project_version()),
+                      language: 'c')
 add_project_arguments(shale_strict_warning_args, language: 'c')
 
 # --- external dependencies ---

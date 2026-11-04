@@ -377,7 +377,9 @@ Acceptance: register or explicitly classify every helper, add focused regression
 
 ### TD-26 — Normalize CLI help, error status and version reporting
 
-**P2 · open · owner: CLI.** Confirmed behavior from source.
+**P2 · closed 2026-11-04 for help/version/exit status; subscription read handling open · owner: CLI.** Confirmed behavior from source.
+
+**Resolution 2026-11-04:** `shale -h/--help` and `-v/--version` (version from Meson's `SHALE_VERSION`, plus the wlroots version) exit 0. Unknown options and stray arguments print usage to stderr and exit 2. `shalec -h/--help/-v/--version` work without a running compositor; a missing subject exits 2. `test/cli_contract.sh` asserts all of these. Still open: `EINTR`/read-error handling on subscription reads and a documented exit-status policy for wire versus exec errors.
 
 Evidence: [`main.c`](../src/main.c) `getopt()` default/extra-argument handling; [`shalec/main.c`](../shalec/main.c).
 

@@ -6,6 +6,7 @@
 #include <sys/wait.h>
 #include <unistd.h>
 #include <wayland-server-core.h>
+#include <wlr/version.h>
 #include <wlr/backend.h>
 #include <wlr/backend/headless.h>
 #include <wlr/backend/multi.h>
@@ -288,16 +289,23 @@ int main(int argc, char *argv[]) {
 		case 'l':
 			log_path = optarg;
 			break;
-		default:
-			printf("Usage: %s [-s startup command] [-l log file]\n",
-			       argv[0]);
+		case 'h':
+			print_usage(stdout, argv[0]);
 			return 0;
+		case 'v':
+			printf("shale %s (wlroots %s)\n", SHALE_VERSION,
+			       WLR_VERSION_STR);
+			return 0;
+		default:
+			print_usage(stderr, argv[0]);
+			return 2;
 		}
 	}
 	if (optind < argc) {
-		printf("Usage: %s [-s startup command] [-l log file]\n",
-		       argv[0]);
-		return 0;
+		fprintf(stderr, "%s: unexpected argument '%s'\n", argv[0],
+			argv[optind]);
+		print_usage(stderr, argv[0]);
+		return 2;
 	}
 
 	/* -l/SHALE_LOG_FILE mirrors all log output (shale's own plus
