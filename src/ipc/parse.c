@@ -732,16 +732,13 @@ static bool parse_monitor(int argc, char **argv,
 			act->kind = MACT_SCALE;
 			char *end = NULL;
 			act->scale = strtod(argv[i], &end);
-			if (!isfinite(act->scale) || act->scale < 1.0 ||
-			    act->scale != (double)(long)act->scale ||
-			    end == argv[i] || *end != '\0') {
-				snprintf(
-				    err, errlen,
-				    "--scale requires a whole number >= 1 "
-				    "(fractional per-output scaling is not "
-				    "implemented, see .wiki/MASTER.md), got "
-				    "'%s'",
-				    argv[i]);
+			if (end == argv[i] || *end != '\0' ||
+			    !shale_output_scale_valid(act->scale)) {
+				snprintf(err, errlen,
+					 "--scale requires a factor from %.1f "
+					 "to %.1f, got '%s'",
+					 SHALE_OUTPUT_SCALE_MIN,
+					 SHALE_OUTPUT_SCALE_MAX, argv[i]);
 				return false;
 			}
 			i++;

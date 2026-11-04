@@ -1,6 +1,7 @@
 #ifndef SHALE_H
 #define SHALE_H
 
+#include <math.h>
 #include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>

@@ -78,13 +78,16 @@ static bool commit_configuration(struct shale_server *server,
 	}
 	struct wlr_output_configuration_head_v1 *validation_head;
 	wl_list_for_each(validation_head, &config->heads, link) {
-		double scale = validation_head->state.scale;
 		if (validation_head->state.enabled &&
-		    (!isfinite(scale) || scale < 1 || floor(scale) != scale)) {
-			shale_log_warn(
-			    "output-management requires integer scale >= 1");
+		    !shale_output_scale_valid(validation_head->state.scale)) {
+			shale_log_warn("output-management scale must be from "
+				       "%.1f to %.1f",
+				       SHALE_OUTPUT_SCALE_MIN,
+				       SHALE_OUTPUT_SCALE_MAX);
 			return false;
 		}
+		validation_head->state.scale = (float)shale_output_scale_round(
+		    validation_head->state.scale);
 	}
 	int enabled_count = 0;
 	struct shale_output *projected_output;

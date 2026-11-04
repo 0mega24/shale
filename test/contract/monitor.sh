@@ -96,9 +96,15 @@ case "$out" in
 	*) fail "query -T after monitor --mode 1280x720 expected to grow back to 1280x720, got '$out'" ;;
 esac
 
-EXPECT_FAIL_CONTAINS="whole number"
-expect_fail "monitor --scale 1.5 (fractional per-output scaling not implemented, .wiki/MASTER.md)" \
-	"$SHALEC_BIN" monitor --scale 1.5
+EXPECT_FAIL_CONTAINS="from 0.5 to 8.0"
+expect_fail "monitor --scale 0.25 (below the supported range)" \
+	"$SHALEC_BIN" monitor --scale 0.25
+"$SHALEC_BIN" monitor --scale 1.5 || fail "monitor --scale 1.5 failed"
+out=$("$SHALEC_BIN" query -M --json)
+case "$out" in
+	*'"scale":1.5000'*'"width":853,"height":480'*) ;;
+	*) fail "monitor --scale 1.5 should give a 853x480 logical output, got '$out'" ;;
+esac
 "$SHALEC_BIN" monitor --scale 2 || fail "monitor --scale 2 failed"
 "$SHALEC_BIN" monitor --pos 0,0 || fail "monitor --pos 0,0 failed"
 out=$("$SHALEC_BIN" query -M --json)

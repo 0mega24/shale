@@ -565,11 +565,12 @@ static int l_monitor(lua_State *L) {
 	lua_getfield(L, 2, "scale");
 	if (!lua_isnil(L, -1)) {
 		double scale = luaL_checknumber(L, -1);
-		if (scale < 1.0 || !isfinite(scale) || scale != floor(scale)) {
+		if (!shale_output_scale_valid(scale)) {
 			return luaL_error(L,
-					  "monitor('%s', ...): scale must be a "
-					  "whole number >= 1",
-					  identity);
+					  "monitor('%s', ...): scale must be "
+					  "from %.1f to %.1f",
+					  identity, SHALE_OUTPUT_SCALE_MIN,
+					  SHALE_OUTPUT_SCALE_MAX);
 		}
 		struct lua_pending_monitor *a =
 		    stage_monitor_action(pending, identity, PENDING_MON_SCALE);

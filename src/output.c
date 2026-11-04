@@ -506,7 +506,8 @@ bool shale_output_configure_many(struct shale_server *server,
 				    config->refresh_mhz);
 		}
 		if (enabled && config->has_scale) {
-			wlr_output_state_set_scale(&state->base, config->scale);
+			wlr_output_state_set_scale(
+			    &state->base, shale_output_scale_round(config->scale));
 		}
 		if (enabled && config->has_transform) {
 			wlr_output_state_set_transform(&state->base,

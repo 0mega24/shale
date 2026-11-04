@@ -355,13 +355,17 @@ static void test_monitor_output_fields_validate_atomically(void) {
 	CHECK(shale_lua_reload(&server));
 
 	write_init_lua("bind(\"super+n\", \"true\")\n"
-		       "monitor(\"DEL:U2720Q:ABC123\", {scale=1.5})\n");
+		       "monitor(\"DEL:U2720Q:ABC123\", {scale=9})\n");
 	CHECK(!shale_lua_reload(&server));
 	char *list = shale_bindings_list(&server);
 	CHECK(list != NULL && strstr(list, "super+m") != NULL);
 	CHECK(list != NULL && strstr(list, "super+n") == NULL);
 	free(list);
 
+	write_init_lua("monitor(\"DEL:U2720Q:ABC123\", {scale=1.25})\n");
+	CHECK(shale_lua_reload(&server));
+	write_init_lua("monitor(\"DEL:U2720Q:ABC123\", {scale=0.25})\n");
+	CHECK(!shale_lua_reload(&server));
 	write_init_lua("monitor(\"DEL:U2720Q:ABC123\", {transform=\"45\"})\n");
 	CHECK(!shale_lua_reload(&server));
 	write_init_lua("monitor(\"DEL:U2720Q:ABC123\", {enabled=\"false\"})\n");

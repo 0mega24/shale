@@ -266,6 +266,20 @@ static void test_monitor_transform_and_enabled(void) {
 	char *bad_scale[] = {"monitor", "--scale", "2junk"};
 	struct ipc_command bad_scale_cmd;
 	CHECK(!parse(bad_scale, 3, &bad_scale_cmd));
+	char *fractional_scale[] = {"monitor", "--scale", "1.25"};
+	struct ipc_command fractional_scale_cmd;
+	CHECK(parse(fractional_scale, 3, &fractional_scale_cmd));
+	CHECK(fractional_scale_cmd.u.monitor.actions[0].kind == MACT_SCALE);
+	CHECK(fractional_scale_cmd.u.monitor.actions[0].scale == 1.25);
+	char *small_scale[] = {"monitor", "--scale", "0.25"};
+	struct ipc_command small_scale_cmd;
+	CHECK(!parse(small_scale, 3, &small_scale_cmd));
+	char *large_scale[] = {"monitor", "--scale", "9"};
+	struct ipc_command large_scale_cmd;
+	CHECK(!parse(large_scale, 3, &large_scale_cmd));
+	char *nan_scale[] = {"monitor", "--scale", "nan"};
+	struct ipc_command nan_scale_cmd;
+	CHECK(!parse(nan_scale, 3, &nan_scale_cmd));
 }
 
 static void test_monitor_add_desktops(void) {
