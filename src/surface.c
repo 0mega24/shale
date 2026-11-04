@@ -46,9 +46,10 @@ static void set_buffer_opacity(struct wlr_scene_buffer *buffer, int sx, int sy,
 	(void)sx;
 	(void)sy;
 
-	/* The scene surface helper owns client alpha. Keep window opacity
-	 * independent so each commit doesn't reset it and damage the whole window. */
-	wlr_scene_buffer_set_opacity_multiplier(buffer, ctx->opacity);
+	/* Keep compositor opacity separate from client alpha in our state. The
+	 * scene helper still resets the public buffer opacity on commits; see
+	 * docs/performance-and-polish.md for the remaining damage overhead. */
+	shale_scene_buffer_set_opacity(buffer, ctx->opacity);
 }
 
 /* Scene helpers own source boxes (viewport, buffer scale and transform). Keep
@@ -59,6 +60,11 @@ struct content_surface {
 	struct shale_toplevel *toplevel;
 	wlr_scene_buffer_point_accepts_input_func_t accepts_input;
 	double scale_x, scale_y;
+	int radius;
+	bool transform_valid;
+	struct wlr_box transform_box, clip;
+	struct wlr_fbox source;
+	enum wl_output_transform transform;
 };
 
 static void content_surface_destroy(struct wlr_addon *addon) {
@@ -80,7 +86,8 @@ static bool content_accepts_input(struct wlr_scene_buffer *buffer, double *sx,
 	    wlr_addon_find(&buffer->node.addons, NULL, &content_surface_impl);
 	struct content_surface *content =
 	    wl_container_of(addon, content, addon);
-	struct wlr_box clip = buffer->corner_clip;
+	shale_scene_buffer_unclip_point(buffer, sx, sy);
+	struct wlr_box clip = shale_scene_buffer_get_corner_clip(buffer);
 	if (!wlr_box_contains_point(&clip, *sx, *sy)) {
 		return false;
 	}
@@ -105,6 +112,7 @@ static void content_committed(struct wl_listener *listener, void *data) {
 	/* Registered after the scene helper: restore effects after it resets
 	 * the destination size and position, including on desynchronized
 	 * children. */
+	content->transform_valid = false;
 	shale_effects_apply_toplevel(content->toplevel);
 }
 
@@ -132,6 +140,8 @@ static void apply_content_surface(struct wlr_surface *surface, int sx, int sy,
 	    wlr_addon_find(&buffer->node.addons, NULL, &content_surface_impl);
 	struct content_surface *content;
 	if (addon == NULL) {
+		/* Crop state must reset before the content commit listener runs. */
+		shale_scene_buffer_restore_clip(buffer);
 		content = shale_xcalloc(1, sizeof(*content));
 		content->toplevel = ctx->toplevel;
 		content->accepts_input = buffer->point_accepts_input;
@@ -166,8 +176,33 @@ static void apply_content_surface(struct wlr_surface *surface, int sx, int sy,
 			       : 1.0;
 	int parent_x, parent_y;
 	wlr_scene_node_coords(&buffer->node.parent->node, &parent_x, &parent_y);
-	wlr_scene_node_set_position(&buffer->node, ctx->origin_x + x - parent_x,
-				    ctx->origin_y + y - parent_y);
+	struct wlr_box box = {ctx->origin_x + x - parent_x,
+			      ctx->origin_y + y - parent_y, width, height};
+	struct wlr_box clip = {-x, -y, ctx->dest_w, ctx->dest_h};
+	struct wlr_fbox source;
+	wlr_surface_get_buffer_source_box(surface, &source);
+	/* Focus and animation updates also visit unchanged siblings. Restoring
+	 * and reapplying a crop damages the entire buffer even when its final
+	 * state is identical. A client commit invalidates this cache because
+	 * the scene helper restores native geometry before our listener runs. */
+	if (content->transform_valid &&
+	    wlr_box_equal(&content->transform_box, &box) &&
+	    wlr_box_equal(&content->clip, &clip) &&
+	    wlr_fbox_equal(&content->source, &source) &&
+	    content->transform == surface->current.transform &&
+	    content->radius == ctx->radius) {
+		return;
+	}
+	shale_scene_buffer_restore_clip(buffer);
+	content->transform_valid = true;
+	content->transform_box = box;
+	content->clip = clip;
+	content->source = source;
+	content->transform = surface->current.transform;
+	content->radius = ctx->radius;
+	wlr_scene_buffer_set_source_box(buffer, &source);
+	wlr_scene_buffer_set_transform(buffer, surface->current.transform);
+	wlr_scene_node_set_position(&buffer->node, box.x, box.y);
 	wlr_scene_buffer_set_dest_size(buffer, width, height);
 	pixman_region32_t opaque;
 	pixman_region32_init(&opaque);
@@ -177,12 +212,7 @@ static void apply_content_surface(struct wlr_surface *surface, int sx, int sy,
 	pixman_region32_fini(&opaque);
 	wlr_scene_buffer_set_corner_radii(buffer,
 					  corner_radii_all(ctx->radius));
-	wlr_scene_buffer_set_corner_clip(buffer, &(struct wlr_box){
-						     .x = -x,
-						     .y = -y,
-						     .width = ctx->dest_w,
-						     .height = ctx->dest_h,
-						 });
+	shale_scene_buffer_set_corner_clip(buffer, &clip);
 }
 
 static void sync_content_buffer(struct wlr_scene_buffer *buffer, int sx, int sy,
@@ -520,8 +550,7 @@ static void close_snapshot_capture_buffer(struct wlr_scene_buffer *buffer,
 					   : buffer->buffer->height;
 	wlr_scene_buffer_set_dest_size(copy, dst_w, dst_h);
 	wlr_scene_buffer_set_opaque_region(copy, &buffer->opaque_region);
-	wlr_scene_buffer_set_opacity(
-	    copy, buffer->opacity * buffer->opacity_multiplier);
+	wlr_scene_buffer_set_opacity(copy, buffer->opacity);
 	wlr_scene_buffer_set_filter_mode(copy, buffer->filter_mode);
 	wlr_scene_buffer_set_transfer_function(copy, buffer->transfer_function);
 	wlr_scene_buffer_set_primaries(copy, buffer->primaries);
@@ -532,12 +561,11 @@ static void close_snapshot_capture_buffer(struct wlr_scene_buffer *buffer,
 	wlr_scene_buffer_set_transform(copy, buffer->transform);
 	shale_scene_buffer_copy_buffer(copy, buffer);
 	wlr_scene_buffer_set_corner_radii(copy, buffer->corners);
-	wlr_scene_buffer_set_corner_clip(copy, &buffer->corner_clip);
 
 	struct shale_close_snapshot_buffer *rec =
 	    &snap->buffers[snap->buffer_count++];
 	rec->node = copy;
-	rec->clip = buffer->corner_clip;
+	rec->clip = (struct wlr_box){0}; /* Captured buffer is already cropped. */
 	rec->orig = (struct wlr_box){
 	    .x = relative_x,
 	    .y = relative_y,
@@ -652,10 +680,11 @@ static void close_snapshot_tick(struct shale_close_snapshot *snap, uint32_t now,
 			if (h < 1) {
 				h = 1;
 			}
+			shale_scene_buffer_restore_clip(rec->node);
 			wlr_scene_node_set_position(&rec->node->node, x, y);
 			wlr_scene_buffer_set_dest_size(rec->node, w, h);
 			if (!wlr_box_empty(&rec->clip)) {
-				wlr_scene_buffer_set_corner_clip(
+				shale_scene_buffer_set_corner_clip(
 				    rec->node,
 				    &(struct wlr_box){
 					.x = (int)lround(rec->clip.x * scale_x),

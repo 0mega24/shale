@@ -1,10 +1,8 @@
 [wrap-git]
 url = https://github.com/wlrfx/scenefx.git
-# SceneFX 0.5 with wlroots 0.20 support. Keep the build/blur fixes and the
-# shared content boundary API reproducible for fresh checkouts.
-revision = 37ccd723bef49e6891156ffafce8f549f01446cc
+# Latest upstream main verified 2026-10-18. Pin for reproducible builds.
+revision = b96cb6c923b8bf721ad11fa2136fe070d9adc2dd
 depth = 1
-diff_files = scenefx-build-and-blur.patch, scenefx-window-clip.patch, scenefx-live-blur-damage.patch, scenefx-partial-live-blur.patch, scenefx-opacity-multiplier.patch, scenefx-opaque-blur-damage.patch, scenefx-live-blur-cache.patch
 
 [provide]
 dependency_names = scenefx-0.5

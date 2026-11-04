@@ -31,7 +31,7 @@ esac
 
 out=$("$SHALEC_BIN" query --effects)
 case "$out" in
-	*'"version":2'*'"type":"effects"'*'"renderer":"gles2"'*'"scenefx_version":"0.5.0"'*'"opacity":{"enabled":true,"default":1.0000}'*'"blur":{"enabled":false,"strength":0,"exclude":"","excluded":0}'*'"corner":{"configured_radius":0,'*'"animation":{"enabled":false,"window_open":0,"window_close":0,"move":0,"resize":0,"workspace":0,"profile":"default"}'*) ;;
+	*'"version":2'*'"type":"effects"'*'"renderer":"gles2"'*'"scenefx_version":"0.5.0"'*'"opacity":{"enabled":true,"default":1.0000}'*'"blur":{"enabled":false,"strength":10,"exclude":"","excluded":0}'*'"corner":{"configured_radius":0,'*'"animation":{"enabled":false,"window_open":0,"window_close":0,"move":0,"resize":0,"workspace":0,"profile":"default"}'*) ;;
 	*) fail "query --effects expected v2 scenefx state, got '$out'" ;;
 esac
 

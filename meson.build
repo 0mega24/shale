@@ -45,9 +45,25 @@ add_project_arguments(shale_strict_warning_args, language: 'c')
 wlroots_version = ['>=0.20.0', '<0.21.0']
 wlroots        = dependency('wlroots-0.20', version: wlroots_version,
                   fallback: ['wlroots', 'wlroots'])
-# The pinned SceneFX carries the shared window clip API used by subsurfaces.
-# Use it even when an unpatched system SceneFX is installed.
-scenefx = subproject('scenefx').get_variable('scenefx')
+# SceneFX snapshots share version 0.5.0. Probe the required upstream API
+# before resolving a dependency: rejecting it afterwards would prevent the
+# fallback subproject from registering its dependency override.
+pkg_config = find_program('pkg-config')
+scenefx_flags = run_command(pkg_config, '--cflags', '--libs', 'scenefx-0.5', check: false)
+scenefx_current = false
+if scenefx_flags.returncode() == 0
+  scenefx_current = cc.has_function('wlr_scene_blur_set_ignore_alpha_threshold',
+    prefix: '#include <scenefx/types/wlr_scene.h>',
+    args: ['-DWLR_USE_UNSTABLE'] + scenefx_flags.stdout().strip().split())
+endif
+if scenefx_current
+  scenefx = dependency('scenefx-0.5', version: '>=0.5.0', method: 'pkg-config')
+else
+  message('Using pinned, unpatched upstream SceneFX fallback')
+  scenefx = subproject('scenefx', default_options: ['examples=false']).get_variable('scenefx')
+endif
+# Upstream headers are not -Wpedantic clean; keep strict warnings for Shale only.
+scenefx = scenefx.as_system('system')
 wayland_server = dependency('wayland-server')
 wayland_protos = dependency('wayland-protocols', version: '>=1.49',
                   fallback: ['wayland-protocols', 'wayland_protocols'])

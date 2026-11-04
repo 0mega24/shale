@@ -454,9 +454,9 @@ static void test_close_snapshot_uses_relative_buffer_coordinates(void) {
 	    wlr_scene_buffer_create(source, buffer);
 	wlr_buffer_drop(buffer);
 	wlr_scene_node_set_position(&source_buffer->node, 5, 7);
-	wlr_scene_buffer_set_corner_clip(source_buffer,
-					 &(struct wlr_box){-5, -7, 20, 10});
 	wlr_scene_buffer_set_corner_radii(source_buffer, corner_radii_all(3));
+	shale_scene_buffer_set_corner_clip(source_buffer,
+					 &(struct wlr_box){-5, -7, 20, 10});
 
 	CHECK(shale_scene_start_close_snapshot(
 	    &server, shale_fx_layer(&server, SHALE_FX_FADE), &source->node,
@@ -475,9 +475,11 @@ static void test_close_snapshot_uses_relative_buffer_coordinates(void) {
 	CHECK(copy_node->x == 5);
 	CHECK(copy_node->y == 7);
 	struct wlr_scene_buffer *copy = wlr_scene_buffer_from_node(copy_node);
-	CHECK(copy->corner_clip.x == -5 && copy->corner_clip.y == -7);
-	CHECK(copy->corner_clip.width == 20 && copy->corner_clip.height == 10);
-	CHECK(copy->corners.top_left == 3);
+	/* Snapshots capture the already-cropped buffer, not a renderer clip. */
+	CHECK(copy->dst_width == 15 && copy->dst_height == 3);
+	CHECK(wlr_box_empty(&(struct wlr_box){shale_scene_buffer_get_corner_clip(copy).x, shale_scene_buffer_get_corner_clip(copy).y, shale_scene_buffer_get_corner_clip(copy).width, shale_scene_buffer_get_corner_clip(copy).height}));
+	/* A partial shared corner stays square with upstream SceneFX. */
+	CHECK(copy->corners.top_left == 0);
 }
 
 /* A root with CSD margins and nested, independently committing HiDPI content.
@@ -501,6 +503,13 @@ static void init_content_test_surface(struct wlr_surface *surface, int width,
 	wl_signal_init(&surface->events.destroy);
 	pixman_region32_init(&surface->opaque_region);
 	pixman_region32_init_rect(&surface->input_region, 0, 0, width, height);
+}
+
+static void content_test_toplevel_committed(struct wl_listener *listener,
+					    void *data) {
+	(void)data;
+	struct shale_toplevel *top = wl_container_of(listener, top, commit);
+	shale_effects_apply_toplevel(top);
 }
 
 static void test_subsurface_content_transform(void) {
@@ -557,6 +566,21 @@ static void test_subsurface_content_transform(void) {
 	    wlr_scene_surface_create(nested_tree, &nested);
 	struct wlr_scene_surface *ps =
 	    wlr_scene_surface_create(top.scene_tree, &popup);
+	/* Match the real compositor listener: it applies effects after scene
+	 * helpers, before the per-buffer effect/content commit listeners. */
+	top.commit.notify = content_test_toplevel_committed;
+	wl_signal_add(&root.events.commit, &top.commit);
+	/* A scale animation can initialize content before opacity effects. */
+	top.anim = (struct shale_animation_state){
+	    .active = true,
+	    .tracks = SHALE_ANIM_TRACK_SCALE,
+	    .duration_ms = 1,
+	    .box_from = node->rectangle,
+	    .box_to = node->rectangle,
+	};
+	wl_list_init(&server.layer_surfaces);
+	wl_list_init(&server.close_snapshots);
+	shale_animation_tick(&server);
 	shale_effects_apply_toplevel(&top);
 	CHECK(cs->buffer->dst_width == 100); /* not the 200 physical pixels */
 	CHECK(ns->buffer->dst_width == 40);
@@ -564,11 +588,53 @@ static void test_subsurface_content_transform(void) {
 	CHECK(cs->buffer->src_box.width == 160 &&
 	      cs->buffer->src_box.height == 120);
 	CHECK(cs->buffer->corners.top_left == 12);
-	CHECK(ns->buffer->corner_clip.x == -25);
-	CHECK(ns->buffer->corner_clip.y == -30);
+	CHECK(shale_scene_buffer_get_corner_clip(ns->buffer).x == -25);
+	CHECK(shale_scene_buffer_get_corner_clip(ns->buffer).y == -30);
 	CHECK(ps->buffer->corners.top_left == 0); /* separate popup root */
 	CHECK(rs->buffer->src_box.width ==
 	      240); /* native source is untouched */
+	/* An unchanged effects refresh must not damage cropped CSD content.
+	 * Observe actual scene damage without requiring a renderer. */
+	/* These synthetic surfaces have no Wayland resources for enter/leave
+	 * notifications. Keep the real commit helpers, omit output notices. */
+	struct wlr_scene_surface *helpers[] = {rs, cs, ns, ps};
+	for (size_t i = 0; i < 4; i++) {
+		struct wl_list *listeners =
+		    &helpers[i]->buffer->events.outputs_update.listener_list;
+		while (!wl_list_empty(listeners)) {
+			struct wl_list *link = listeners->next;
+			wl_list_remove(link);
+			wl_list_init(link);
+		}
+	}
+	struct wl_display *display = wl_display_create();
+	struct wlr_backend *backend = wlr_headless_backend_create(
+	    wl_display_get_event_loop(display));
+	struct wlr_output *output = wlr_headless_add_output(backend, 400, 300);
+	output->enabled = true;
+	struct wlr_scene_output *scene_output =
+	    wlr_scene_output_create(server.scene, output);
+	/* Repeated client commits and focus/effect updates must not compound
+	 * the crop and enlarge a progressively smaller part of the buffer. */
+	root.buffer = calloc(1, sizeof(*root.buffer));
+	wlr_buffer_init(&root.buffer->base, &close_test_buffer_impl, 240, 280);
+	for (int repeat = 0; repeat < 3; repeat++) {
+		wl_signal_emit_mutable(&root.events.commit, &root);
+		shale_effects_apply_toplevel(&top);
+		CHECK(rs->buffer->src_box.x == 20 &&
+		      rs->buffer->src_box.y == 40);
+		CHECK(rs->buffer->src_box.width == 200 &&
+		      rs->buffer->src_box.height == 200);
+		pixman_region32_clear(&scene_output->damage_ring.current);
+		shale_effects_apply_toplevel(&top);
+		CHECK(!pixman_region32_not_empty(&scene_output->damage_ring.current));
+	}
+	wlr_backend_destroy(backend);
+	wl_display_destroy(display);
+	wlr_scene_buffer_set_buffer(rs->buffer, NULL);
+	wlr_buffer_drop(&root.buffer->base);
+	root.buffer = NULL;
+	shale_scene_buffer_restore_clip(rs->buffer);
 	double x = 0, y = 0;
 	CHECK(!cs->buffer->point_accepts_input(cs->buffer, &x, &y));
 	x = 50;
@@ -1497,8 +1563,8 @@ static void test_borderless_x11_effects(void) {
 	shale_border_update(&top, false);
 	shale_effects_apply_toplevel(&top);
 	CHECK(content->buffer->corners.top_left == 12);
-	CHECK(content->buffer->corner_clip.width == 400);
-	CHECK(content->buffer->corner_clip.height == 300);
+	CHECK(shale_scene_buffer_get_corner_clip(content->buffer).width == 400);
+	CHECK(shale_scene_buffer_get_corner_clip(content->buffer).height == 300);
 	CHECK(top.shadow != NULL && top.shadow->node.enabled);
 	node.state = NODE_FULLSCREEN;
 	CHECK(shale_toplevel_effective_corner_radius(&top) == 0);
@@ -1557,8 +1623,62 @@ static void test_floating_workspace_transfer(void) {
 	wlr_scene_node_destroy(&server.scene->tree.node);
 }
 
+/* Public API crop math must work for rotated client buffers and repeated
+ * animation updates, without accumulating source-box crops. */
+static void test_upstream_buffer_effects(void) {
+	struct wlr_scene *scene = wlr_scene_create();
+	struct wlr_buffer *pixels = close_test_buffer_create(100, 80);
+	struct wlr_scene_buffer *buffer = wlr_scene_buffer_create(&scene->tree, pixels);
+	wlr_buffer_drop(pixels);
+	const double expected[8][4] = {
+	    {10, 10, 60, 40}, {12.5, 24, 50, 48},
+	    {30, 30, 60, 40}, {37.5, 8, 50, 48},
+	    {30, 10, 60, 40}, {12.5, 8, 50, 48},
+	    {10, 30, 60, 40}, {37.5, 24, 50, 48},
+	};
+	for (int transform = 0; transform < 8; transform++) {
+		for (int repeat = 0; repeat < 3; repeat++) {
+			shale_scene_buffer_restore_clip(buffer);
+			wlr_scene_node_set_position(&buffer->node, 100, 200);
+			wlr_scene_buffer_set_dest_size(buffer, 100, 80);
+			wlr_scene_buffer_set_transform(buffer, transform);
+			shale_scene_buffer_set_corner_clip(buffer,
+			    &(struct wlr_box){10, 10, 60, 40});
+			CHECK(buffer->node.x == 110 && buffer->node.y == 210);
+			CHECK(buffer->dst_width == 60 && buffer->dst_height == 40);
+			CHECK(fabs(buffer->src_box.x - expected[transform][0]) < 1e-6);
+			CHECK(fabs(buffer->src_box.y - expected[transform][1]) < 1e-6);
+			CHECK(fabs(buffer->src_box.width - expected[transform][2]) < 1e-6);
+			CHECK(fabs(buffer->src_box.height - expected[transform][3]) < 1e-6);
+			double x = 5, y = 6;
+			shale_scene_buffer_unclip_point(buffer, &x, &y);
+			CHECK(x == 15 && y == 16);
+		}
+	}
+	shale_scene_buffer_restore_clip(buffer);
+	CHECK(buffer->node.x == 100 && buffer->node.y == 200);
+	CHECK(buffer->dst_width == 100 && buffer->dst_height == 80);
+	CHECK(wlr_fbox_empty(&buffer->src_box));
+	wlr_scene_buffer_set_transform(buffer, WL_OUTPUT_TRANSFORM_NORMAL);
+	shale_scene_buffer_set_corner_clip(buffer, &(struct wlr_box){0, 0, 100, 80});
+	CHECK(wlr_fbox_empty(&buffer->src_box));
+	shale_scene_buffer_restore_clip(buffer);
+	CHECK(wlr_fbox_empty(&buffer->src_box));
+	shale_scene_buffer_set_opacity(buffer, .5f);
+	CHECK(buffer->opacity == .5f);
+	shale_scene_buffer_set_opacity(buffer, .8f);
+	CHECK(buffer->opacity == .8f);
+	shale_scene_buffer_set_corner_clip(buffer, &(struct wlr_box){200, 200, 10, 10});
+	CHECK(!buffer->node.enabled);
+	shale_scene_buffer_restore_clip(buffer);
+	CHECK(buffer->node.enabled);
+	wlr_scene_node_destroy(&scene->tree.node);
+}
+
 int main(void) {
+	test_upstream_buffer_effects();
 	test_borderless_x11_effects();
+	test_new_scratchpad_starts_hidden();
 	test_floating_workspace_transfer();
 	test_subsurface_content_transform();
 	test_fx_scene_layer_order();

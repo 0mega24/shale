@@ -528,5 +528,15 @@ blur_render_test = executable('test_blur_render', files('test_blur_render.c'),
   dependencies: shale_lib_dep)
 test('blur_render', blur_render_test, suite: 'render')
 test('blur_render_large', blur_render_test, args: ['1920', '1080'], suite: 'render')
+effects_damage_test = executable('test_effects_damage', files('test_effects_damage.c') + [xdg_shell_protocol_h],
+  dependencies: shale_lib_dep)
+test('effects_damage', effects_damage_test, suite: 'unit')
 idle_unit = executable('test_idle', files('test_idle.c') + [xdg_shell_protocol_h], dependencies: shale_lib_dep)
 test('idle', idle_unit, suite: 'unit')
+
+log_unit = executable('test_log', files('test_log.c'), dependencies: shale_lib_dep)
+test('log', log_unit, suite: 'unit')
+
+test('cli_contract', find_program('cli_contract.sh'), suite: 'contract', timeout: 30,
+  env: ['SHALE_BIN=' + shale_exe.full_path(), 'SHALEC_BIN=' + shalec_exe.full_path()],
+  depends: [shale_exe, shalec_exe])

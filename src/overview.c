@@ -279,7 +279,6 @@ static void copy_scene_buffer(struct shale_overview_card *card,
 	wlr_scene_buffer_set_transform(copy, source->transform);
 	shale_scene_buffer_copy_buffer(copy, source);
 	wlr_scene_buffer_set_corner_radii(copy, source->corners);
-	wlr_scene_buffer_set_corner_clip(copy, &source->corner_clip);
 	record->scene_buffer = copy;
 	record->x = x;
 	record->y = y;
@@ -287,7 +286,7 @@ static void copy_scene_buffer(struct shale_overview_card *card,
 	record->height = h;
 	record->opacity = 1.0f;
 	record->corners = source->corners;
-	record->clip = source->corner_clip;
+	record->clip = (struct wlr_box){0}; /* Captured buffer is already cropped. */
 	struct wlr_box bounds = {.width = w, .height = h};
 	if (!wlr_box_empty(&record->clip) &&
 	    !wlr_box_intersection(&bounds, &bounds, &record->clip)) {
@@ -463,14 +462,26 @@ static void apply_card_box(struct shale_server *server,
 		int y = (int)lround(buffer->y * sy);
 		int w = clamp_int((int)lround(buffer->width * sx), 1, INT_MAX);
 		int h = clamp_int((int)lround(buffer->height * sy), 1, INT_MAX);
+		shale_scene_buffer_restore_clip(buffer->scene_buffer);
 		wlr_scene_node_set_position(&buffer->scene_buffer->node, x, y);
 		wlr_scene_buffer_set_dest_size(buffer->scene_buffer, w, h);
+
+		double corner_scale = sx < sy ? sx : sy;
+		wlr_scene_buffer_set_corner_radii(
+		    buffer->scene_buffer,
+		    corner_radii_new(
+			(int)lround(buffer->corners.top_left * corner_scale),
+			(int)lround(buffer->corners.top_right * corner_scale),
+			(int)lround(buffer->corners.bottom_right *
+				    corner_scale),
+			(int)lround(buffer->corners.bottom_left *
+				    corner_scale)));
 		if (!wlr_box_empty(&buffer->clip)) {
 			int left =
 			    (int)lround((buffer->x + buffer->clip.x) * sx);
 			int top =
 			    (int)lround((buffer->y + buffer->clip.y) * sy);
-			wlr_scene_buffer_set_corner_clip(
+			shale_scene_buffer_set_corner_clip(
 			    buffer->scene_buffer,
 			    &(struct wlr_box){
 				.x = left - x,
@@ -483,16 +494,6 @@ static void apply_card_box(struct shale_server *server,
 				    INT_MAX),
 			    });
 		}
-		double corner_scale = sx < sy ? sx : sy;
-		wlr_scene_buffer_set_corner_radii(
-		    buffer->scene_buffer,
-		    corner_radii_new(
-			(int)lround(buffer->corners.top_left * corner_scale),
-			(int)lround(buffer->corners.top_right * corner_scale),
-			(int)lround(buffer->corners.bottom_right *
-				    corner_scale),
-			(int)lround(buffer->corners.bottom_left *
-				    corner_scale)));
 		wlr_scene_buffer_set_opacity(
 		    buffer->scene_buffer,
 		    (float)clamp_double(buffer->opacity * opacity, 0.0, 1.0));
