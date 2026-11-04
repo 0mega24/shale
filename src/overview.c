@@ -1142,13 +1142,9 @@ bool shale_overview_open_with_options(
 		if (server->overview.blur != NULL) {
 			wlr_scene_node_set_position(
 			    &server->overview.blur->node, bounds.x, bounds.y);
-			double strength = shale_config_get_double(
-			    server, "blur.strength", -1.0);
 			wlr_scene_blur_set_strength(
 			    server->overview.blur,
-			    strength < 0.0 ? 1.0f
-					   : (float)clamp_double(
-						 strength / 10.0, 0.0, 1.0));
+			    shale_fx_blur_node_strength(server, NULL));
 			wlr_scene_blur_set_alpha(server->overview.blur, 0.0f);
 		}
 	}

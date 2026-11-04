@@ -2,6 +2,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <wlr/interfaces/wlr_buffer.h>
+#include <wlr/backend/headless.h>
 #include <wlr/types/wlr_buffer.h>
 #include <wlr/types/wlr_compositor.h>
 #include <wlr/types/wlr_subcompositor.h>
@@ -435,7 +436,190 @@ static void test_fx_blur_precedes_window_content(void) {
 	CHECK(second == &toplevel.content_tree->node);
 	CHECK(second->link.next == &toplevel.scene_tree->children);
 
+	shale_config_init(&server);
+	shale_config_set(&server, "blur.enabled", "true");
+	shale_config_set(&server, "blur.xray", "true");
+	toplevel.blur_override = true;
+	toplevel.opacity_override = true;
+	toplevel.opacity = .5;
+	toplevel.scratchpad_box = (struct wlr_box){0, 0, 100, 100};
+	shale_fx_blur_toplevel_update(&toplevel);
+	CHECK(toplevel.blur->node.enabled);
+	CHECK(toplevel.blur->should_only_blur_bottom_layer);
+	CHECK(toplevel.blur->strength == 1.0f);
+	CHECK(toplevel.blur->alpha == .5f);
+	shale_config_set(&server, "blur.strength", "7");
+	shale_fx_blur_configure(&server);
+	shale_fx_blur_toplevel_update(&toplevel);
+	/* Strength is folded into the global kernel (SceneFX's own reduction
+	 * of 3 passes x radius 5 at 0.7) so the node stays on the cached
+	 * full-strength path. */
+	CHECK(toplevel.blur->strength == 1.0f);
+	CHECK(toplevel.blur->alpha == .5f);
+	struct blur_data *kernel = &server.scene->WLR_PRIVATE.blur_data;
+	CHECK(kernel->num_passes == 3);
+	CHECK(fabs(kernel->radius - 3.5f) < 1e-6);
+	CHECK(fabs(kernel->brightness - .93f) < 1e-5);
+	CHECK(fabs(kernel->saturation - 1.07f) < 1e-5);
+	CHECK(fabs(kernel->noise - .014f) < 1e-5);
+	shale_config_set(&server, "blur.strength", "-1");
+	shale_fx_blur_configure(&server);
+	CHECK(kernel->num_passes == 3);
+	CHECK(kernel->radius == 5.0f);
+	CHECK(fabs(kernel->brightness - .9f) < 1e-5);
 	wlr_scene_node_destroy(&server.scene->tree.node);
+}
+
+static void test_blur_cache_preserves_live_backdrops(void) {
+	struct shale_server server = {0};
+	wl_list_init(&server.capture_toplevels);
+	wl_list_init(&server.layer_surfaces);
+	wl_list_init(&server.outputs);
+	wl_list_init(&server.ipc.connections);
+	shale_config_init(&server);
+	shale_config_set(&server, "blur.enabled", "true");
+	shale_config_set(&server, "border_width", "0");
+	/* These checks cover the exact neighbour-aware mode. */
+	shale_config_set(&server, "blur.tiled_backdrop", "exact");
+	server.scene = wlr_scene_create();
+	CHECK(shale_fx_scene_init(&server));
+	shale_fx_blur_configure(&server);
+	struct wl_display *display = wl_display_create();
+	struct wlr_backend *backend = wlr_headless_backend_create(
+	    wl_display_get_event_loop(display));
+	struct wlr_output *wo = wlr_headless_add_output(backend, 1280, 800);
+	wo->enabled = true;
+	struct shale_monitor monitor = {.rectangle = {0, 0, 1280, 800}};
+	struct shale_output output = {
+	    .server = &server, .monitor = &monitor, .wlr_output = wo};
+	shale_fx_blur_output_create(&output);
+	struct wlr_scene_output *scene_output = wlr_scene_output_create(server.scene, wo);
+	struct shale_node node = {.state = NODE_TILED, .blur = true,
+		.rectangle = {40, 40, 200, 160}};
+	struct shale_toplevel top = {.server = &server, .node = &node,
+		.blur_override = true, .opacity_override = true, .opacity = 1};
+	top.scene_tree = wlr_scene_tree_create(shale_fx_layer(&server, SHALE_FX_TILED_NORMAL));
+	wlr_scene_node_set_position(&top.scene_tree->node, 40, 40);
+	CHECK(shale_fx_blur_toplevel_create(&top));
+	wl_list_insert(&server.capture_toplevels, &top.capture_link);
+	shale_fx_blur_toplevel_update(&top);
+	shale_fx_blur_prepare_output(&output);
+	CHECK(top.blur_automatic_cache);
+	CHECK(top.blur->should_only_blur_bottom_layer);
+	CHECK(top.blur_stats.path == SHALE_BLUR_PATH_CACHED);
+	CHECK(top.blur_stats.blocker == NULL);
+	CHECK(output.blur_frames == 1);
+	/* Commits must not toggle the cache off and back on, damaging a window. */
+	pixman_region32_clear(&scene_output->damage_ring.current);
+	shale_fx_blur_toplevel_update(&top);
+	shale_fx_blur_prepare_output(&output);
+	CHECK(!pixman_region32_not_empty(&scene_output->damage_ring.current));
+	const float color[] = {1, 0, 0, 1};
+	struct wlr_scene_rect *back = wlr_scene_rect_create(
+	    shale_fx_layer(&server, SHALE_FX_TILED_BELOW), 20, 20, color);
+	wlr_scene_node_set_position(&back->node, 60, 60);
+	shale_fx_blur_prepare_output(&output);
+	CHECK(!top.blur_automatic_cache);
+	CHECK(!top.blur->should_only_blur_bottom_layer);
+	/* The report names the reason and the node that kept it live. */
+	CHECK(top.blur_stats.path == SHALE_BLUR_PATH_LIVE_BACKDROP);
+	CHECK(shale_blur_path_is_live(top.blur_stats.path));
+	CHECK(top.blur_stats.blocker == &back->node);
+	CHECK(top.blur_stats.blocker_layer == SHALE_FX_TILED_BELOW);
+	CHECK(strcmp(shale_blur_path_name(top.blur_stats.path),
+		     "live:backdrop-in-reach") == 0);
+	char *report = ipc_json_blur(&server);
+	CHECK(strstr(report, "\"path\":\"live:backdrop-in-reach\"") != NULL);
+	CHECK(strstr(report, "\"blocked_by\":\"tiled-below node\"") != NULL);
+	CHECK(strstr(report, "\"radius\":5.000") != NULL);
+	free(report);
+	/* The default wallpaper mode ignores the neighbour within reach. */
+	shale_config_set(&server, "blur.tiled_backdrop", "wallpaper");
+	shale_fx_blur_prepare_output(&output);
+	CHECK(top.blur_automatic_cache);
+	CHECK(top.blur->should_only_blur_bottom_layer);
+	CHECK(top.blur_stats.path == SHALE_BLUR_PATH_CACHED);
+	CHECK(top.blur_stats.blocker == NULL);
+	shale_config_set(&server, "blur.tiled_backdrop", "exact");
+	shale_fx_blur_prepare_output(&output);
+	CHECK(!top.blur_automatic_cache);
+	CHECK(top.blur_stats.path == SHALE_BLUR_PATH_LIVE_BACKDROP);
+	/* Disjoint pixels inside the kernel's sampling margin still need live blur. */
+	wlr_scene_node_set_position(&back->node, 250, 60);
+	shale_fx_blur_prepare_output(&output);
+	CHECK(!top.blur_automatic_cache);
+	wlr_scene_node_set_position(&back->node, 700, 60);
+	shale_fx_blur_prepare_output(&output);
+	CHECK(top.blur_automatic_cache);
+	/* Sample padding is measured in output pixels, not logical units. */
+	wlr_scene_node_set_position(&back->node, 350, 60);
+	shale_fx_blur_prepare_output(&output);
+	CHECK(top.blur_automatic_cache);
+	wo->scale = .5;
+	shale_fx_blur_prepare_output(&output);
+	CHECK(!top.blur_automatic_cache);
+	wo->scale = 1;
+	wlr_scene_node_set_position(&back->node, 60, 60);
+	wlr_scene_node_set_enabled(&back->node, false);
+	shale_fx_blur_prepare_output(&output);
+	CHECK(top.blur_automatic_cache);
+	/* Native buffers and shadows below the window also invalidate eligibility. */
+	struct wlr_buffer *pixels = close_test_buffer_create(20, 20);
+	struct wlr_scene_buffer *buffer = wlr_scene_buffer_create(
+	    shale_fx_layer(&server, SHALE_FX_TILED_BELOW), pixels);
+	wlr_buffer_drop(pixels);
+	wlr_scene_node_set_position(&buffer->node, 60, 60);
+	shale_fx_blur_prepare_output(&output);
+	CHECK(!top.blur_automatic_cache);
+	wlr_scene_buffer_set_opacity(buffer, 0);
+	shale_fx_blur_prepare_output(&output);
+	CHECK(top.blur_automatic_cache);
+	struct wlr_scene_shadow *shadow = wlr_scene_shadow_create(
+	    shale_fx_layer(&server, SHALE_FX_TILED_BELOW), 20, 20, 0, 4, color);
+	wlr_scene_node_set_position(&shadow->node, 250, 60);
+	shale_fx_blur_prepare_output(&output);
+	CHECK(!top.blur_automatic_cache);
+	wlr_scene_node_set_enabled(&shadow->node, false);
+	shale_fx_blur_prepare_output(&output);
+	CHECK(top.blur_automatic_cache);
+	/* A window's own preceding shadow is part of its live backdrop too. */
+	wlr_scene_node_reparent(&shadow->node, top.scene_tree);
+	wlr_scene_node_set_position(&shadow->node, -10, -10);
+	wlr_scene_node_place_below(&shadow->node, &top.blur->node);
+	wlr_scene_node_set_enabled(&shadow->node, true);
+	shale_fx_blur_prepare_output(&output);
+	CHECK(!top.blur_automatic_cache);
+	wlr_scene_node_set_enabled(&shadow->node, false);
+	/* Content above this window is not part of its backdrop. */
+	wlr_scene_node_set_enabled(&back->node, true);
+	wlr_scene_node_reparent(&back->node, shale_fx_layer(&server, SHALE_FX_FLOATING_NORMAL));
+	shale_fx_blur_prepare_output(&output);
+	CHECK(top.blur_automatic_cache);
+	top.anim.active = true;
+	shale_fx_blur_prepare_output(&output);
+	CHECK(!top.blur->should_only_blur_bottom_layer);
+	top.anim.active = false;
+	node.state = NODE_FLOATING;
+	shale_fx_blur_prepare_output(&output);
+	CHECK(!top.blur->should_only_blur_bottom_layer);
+	node.blur_xray_override = true;
+	node.blur_xray = true;
+	shale_fx_blur_prepare_output(&output);
+	CHECK(top.blur->should_only_blur_bottom_layer);
+	CHECK(!top.blur_automatic_cache);
+	node.blur_xray = false;
+	node.state = NODE_TILED;
+	wlr_scene_node_set_position(&top.scene_tree->node, 1200, 40);
+	shale_fx_blur_prepare_output(&output);
+	CHECK(!top.blur->should_only_blur_bottom_layer);
+	wlr_scene_node_destroy(&server.scene->tree.node);
+	wlr_backend_destroy(backend);
+	wl_display_destroy(display);
+	struct shale_config_entry *entry, *tmp;
+	wl_list_for_each_safe(entry, tmp, &server.config.entries, link) {
+		wl_list_remove(&entry->link);
+		free(entry);
+	}
 }
 
 static void test_close_snapshot_uses_relative_buffer_coordinates(void) {
@@ -1683,6 +1867,7 @@ int main(void) {
 	test_subsurface_content_transform();
 	test_fx_scene_layer_order();
 	test_fx_blur_precedes_window_content();
+	test_blur_cache_preserves_live_backdrops();
 	test_close_snapshot_uses_relative_buffer_coordinates();
 	test_leaf_order();
 	test_rotate_and_flip();

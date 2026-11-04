@@ -1377,9 +1377,10 @@ static struct ipc_response exec_query(struct shale_server *server,
 		bool blur_enabled = shale_config_get_bool_for_desktop(
 		    server, d, "blur.enabled", false);
 		int blur_strength = shale_config_get_int_for_desktop(
-		    server, d, "blur.strength", 0);
-		if (blur_strength < 0) {
-			blur_strength = 0;
+		    server, d, "blur.strength", -1);
+		/* -1 (the default) renders at full strength. */
+		if (blur_strength < 0 || blur_strength > 10) {
+			blur_strength = 10;
 		}
 		char *blur_exclude = json_escape_string(
 		    shale_config_get_for_desktop(server, d, "blur.exclude"));
@@ -1586,6 +1587,10 @@ static struct ipc_response exec_config(struct shale_server *server,
 				shale_tree_relayout_monitor(server,
 							    scope_d->monitor);
 			}
+			if (strncmp(cmd->key, "underscan.", 10) == 0)
+				shale_layer_configure_all(server);
+			if (strncmp(cmd->key, "blur.", 5) == 0)
+				shale_fx_blur_configure(server);
 			shale_effects_apply_all(server);
 			return resp_ok(NULL);
 		}
@@ -1595,6 +1600,10 @@ static struct ipc_response exec_config(struct shale_server *server,
 		    !shale_xwayland_update(server)) {
 			return resp_err("failed to update xwayland");
 		}
+		if (strncmp(cmd->key, "underscan.", 10) == 0)
+			shale_layer_configure_all(server);
+		if (strncmp(cmd->key, "blur.", 5) == 0)
+			shale_fx_blur_configure(server);
 		shale_tree_relayout(server);
 		shale_effects_apply_all(server);
 		return resp_ok(NULL);

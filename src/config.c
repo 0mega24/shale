@@ -43,6 +43,10 @@ static const struct default_kv defaults[] = {
      "-1"}, /* -1 = unset, use full strength; 0-10 = explicit level */
     {"blur.exclude", ""},
     {"blur.xray", "false"},
+    /* "wallpaper": tiled windows sample only the cached, preblurred
+     * background (as SwayFX does), so neighbouring tiles never force a
+     * per-frame re-blur.  "exact": also blur neighbours within reach. */
+    {"blur.tiled_backdrop", "wallpaper"},
     {"blur.ignore_transparent", "false"},
     {"blur.passes", "3"},
     {"blur.radius", "5"},

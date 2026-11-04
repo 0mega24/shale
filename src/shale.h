@@ -58,6 +58,22 @@ struct wlr_tablet_manager_v2;
 
 /* Stable SceneFX strata in bottom-to-top order. Parentage defines effect
  * ordering because backdrop blur samples at its scene position. */
+/* How a blur node gets its backdrop on the most recent frame.  Cached paths
+ * sample SceneFX's preblurred background; live paths re-blur the framebuffer
+ * whenever damage lands within the kernel's reach. */
+enum shale_blur_path {
+	SHALE_BLUR_PATH_OFF,
+	SHALE_BLUR_PATH_CACHED,
+	SHALE_BLUR_PATH_XRAY,
+	SHALE_BLUR_PATH_LIVE_NOT_TILED,
+	SHALE_BLUR_PATH_LIVE_ANIMATING,
+	SHALE_BLUR_PATH_LIVE_NO_CACHE,
+	SHALE_BLUR_PATH_LIVE_CROSS_OUTPUT,
+	SHALE_BLUR_PATH_LIVE_BACKDROP,
+	SHALE_BLUR_PATH_LIVE_STRENGTH,
+	SHALE_BLUR_PATH_LIVE_LAYER,
+};
+
 enum shale_fx_layer {
 	SHALE_FX_BACKGROUND,
 	SHALE_FX_BOTTOM,
@@ -71,11 +87,24 @@ enum shale_fx_layer {
 	SHALE_FX_SCRATCHPAD,
 	SHALE_FX_TOP,
 	SHALE_FX_FULLSCREEN,
+	SHALE_FX_POPUP,
 	SHALE_FX_FADE,
 	SHALE_FX_OVERLAY,
 	SHALE_FX_UI,
 	SHALE_FX_LOCK,
 	SHALE_FX_LAYER_COUNT,
+};
+
+/* Per-node blur render accounting, refreshed before each output frame. */
+struct shale_blur_stats {
+	enum shale_blur_path path;
+	/* Scene node that kept the backdrop live (compared, never
+	 * dereferenced: it may be gone by the time it is reported). */
+	const void *blocker;
+	enum shale_fx_layer blocker_layer;
+	/* Frames where damage reached the node: re-blurred vs served from the
+	 * background cache. */
+	uint64_t live_frames, cached_frames;
 };
 
 enum shale_cursor_mode {
@@ -624,6 +653,9 @@ struct shale_server {
 	struct wlr_scene *scene;
 	struct wlr_scene_output_layout *scene_layout;
 	struct wlr_scene_tree *fx_layers[SHALE_FX_LAYER_COUNT];
+	/* Strongest configured blur.strength (0..1), folded into the scene's
+	 * global kernel so blur nodes can run at node strength 1.0. */
+	float blur_kernel_strength;
 	struct wlr_xwayland *xwayland;
 	uint32_t xwayland_frame_extents_atom;
 	struct wl_listener new_xwayland_surface;
@@ -763,6 +795,7 @@ struct shale_layer_surface {
 	struct wlr_layer_surface_v1 *layer_surface;
 	struct wlr_scene_layer_surface_v1 *scene_layer_surface;
 	struct wlr_scene_blur *blur;
+	struct shale_blur_stats blur_stats;
 	struct shale_toplevel *restore_focus;
 	struct shale_toplevel *pending_activation;
 	struct shale_animation_state anim;
@@ -795,7 +828,25 @@ struct shale_output {
 	struct wlr_output *wlr_output;
 	struct wlr_scene_output *scene_output;
 	struct wlr_scene_optimized_blur *optimized_blur;
+	/* Frames rendered, and those that rebuilt the blurred background. */
+	uint64_t blur_frames, blur_cache_rebuilds;
 	struct shale_monitor *monitor;
+	/* Mirroring: a mirror copies mirror_source's frames; a source keeps
+	 * its latest committed buffer while anything mirrors it. */
+	struct shale_output *mirror_source;
+	bool mirror_from_config; /* started by a mirror.<name> key */
+	uint32_t mirror_frames;	 /* frames committed as a mirror */
+	bool mirror_showing;	 /* last mirror frame showed the source */
+	/* A region mirror was placed overlapping its source and shows only
+	 * that part of it; mirror_x/y keep its layout position. */
+	bool mirror_region;
+	int mirror_x, mirror_y;
+	/* Failed-commit backoff: retry on a timer instead of immediately. */
+	struct wl_event_source *retry_timer;
+	uint32_t commit_failures;
+	struct wlr_buffer *mirror_frame;
+	uint32_t mirror_frame_seq;
+	struct wl_listener mirror_commit;
 	struct wl_listener frame;
 	struct wl_listener request_state;
 	struct wl_listener needs_frame;
@@ -828,7 +879,22 @@ struct shale_output_config {
 	int x, y;
 };
 
+/* wp_fractional_scale_v1 tells clients the scale in 1/120 steps, so
+ * output scales are rounded to that precision before they are applied. */
+#define SHALE_OUTPUT_SCALE_MIN 0.5
+#define SHALE_OUTPUT_SCALE_MAX 8.0
+static inline bool shale_output_scale_valid(double scale) {
+	return isfinite(scale) && scale >= SHALE_OUTPUT_SCALE_MIN &&
+	       scale <= SHALE_OUTPUT_SCALE_MAX;
+}
+
+static inline double shale_output_scale_round(double scale) {
+	return round(scale * 120.0) / 120.0;
+}
+
 struct shale_toplevel {
+	bool blur_automatic_cache; /* Reconciled from the backdrop before rendering. */
+	struct shale_blur_stats blur_stats;
 	struct wlr_xdg_toplevel_icon_v1 *icon;
 	bool activation_pending, activation_urgent;
 	bool maximized, minimized, last_suspended;
@@ -936,6 +1002,11 @@ struct shale_popup {
 	struct wlr_box last_constraint;
 	bool have_constraint;
 	struct wlr_xdg_popup *xdg_popup;
+	/* Toplevel popups live in SHALE_FX_POPUP so sibling windows cannot
+	 * cover them; tree follows the parent's content tree. */
+	struct wlr_scene_tree *tree;
+	struct wlr_scene_tree *relative;
+	struct wl_listener relative_destroy;
 	struct wl_listener commit;
 	struct wl_listener destroy;
 };
@@ -1034,8 +1105,17 @@ bool shale_fx_scene_init(struct shale_server *server);
 struct wlr_scene_tree *shale_fx_layer(struct shale_server *server,
 				      enum shale_fx_layer layer);
 void shale_fx_blur_configure(struct shale_server *server);
+float shale_fx_blur_node_strength(struct shale_server *server,
+				  struct shale_desktop *desktop);
+const char *shale_blur_path_name(enum shale_blur_path path);
+bool shale_blur_path_is_live(enum shale_blur_path path);
+const char *shale_fx_layer_name(enum shale_fx_layer layer);
+void shale_fx_blur_describe_blocker(struct shale_server *server,
+				    const struct shale_blur_stats *stats,
+				    char *out, size_t len);
 bool shale_fx_blur_toplevel_create(struct shale_toplevel *toplevel);
 void shale_fx_blur_toplevel_update(struct shale_toplevel *toplevel);
+void shale_fx_blur_prepare_output(struct shale_output *output);
 void shale_fx_blur_toplevel_update_box(struct shale_toplevel *toplevel,
 				       struct wlr_box outer);
 void shale_fx_blur_layer_update(struct shale_layer_surface *surface);

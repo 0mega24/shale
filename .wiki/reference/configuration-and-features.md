@@ -208,6 +208,7 @@ to no action.
 | `blur.strength` | number | `-1` | `-1` means full/default; otherwise 0–10 mapped to 0–1 |
 | `blur.exclude` | pattern list | empty | Comma/space separated `app_id=`, `class=`, `instance=`, or `title=` globs |
 | `blur.xray` | boolean | `false` | Use optimized bottom-layer blur sampling |
+| `blur.tiled_backdrop` | string | `wallpaper` | `wallpaper`: tiled windows blur only the cached background, like SwayFX, so content changes never re-blur (neighbouring tiles no longer tint the outer edge of a window's blur). `exact`: also sample neighbours within the kernel's reach, which keeps those windows on the per-frame live blur path |
 | `blur.ignore_transparent` | boolean | `false` | Mask transparent client pixels out of blur |
 | `blur.passes` | integer | `3` | Global SceneFX pass count, clamped to 0–10 |
 | `blur.radius` | integer | `5` | Global SceneFX blur radius, clamped to 0–10 |

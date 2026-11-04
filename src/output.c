@@ -396,6 +396,7 @@ void shale_output_sync_configuration(struct shale_server *server,
 			shale_monitor_unbind_output(server, monitor);
 			output->monitor = NULL;
 		}
+		shale_fx_blur_output_update(output);
 		wlr_output_layout_remove(server->output_layout,
 					 output->wlr_output);
 		shale_output_management_update(server);
@@ -673,7 +674,24 @@ static void output_frame(struct wl_listener *listener, void *data) {
 		output->lock_commit_seq = output->wlr_output->commit_seq + 1;
 	}
 	shale_syncobj_track_scene(output->server);
+	shale_fx_blur_prepare_output(output);
+	bool needs_render = output->scene_output != NULL &&
+			    wlr_scene_output_needs_frame(output->scene_output);
+	uint64_t damage_px = 0;
+	if (needs_render) {
+		int n = 0;
+		const pixman_box32_t *rects = pixman_region32_rectangles(
+		    &output->scene_output->WLR_PRIVATE.pending_commit_damage,
+		    &n);
+		for (int i = 0; i < n; i++)
+			damage_px += (uint64_t)(rects[i].x2 - rects[i].x1) *
+				     (uint64_t)(rects[i].y2 - rects[i].y1);
+	}
 	bool committed = commit_scene(output);
+	if (committed && needs_render) {
+		output->server->perf.frames_rendered++;
+		output->server->perf.damage_px += damage_px;
+	}
 	if (!committed && lock_attempt) {
 		output->lock_frame_pending = false;
 	}
