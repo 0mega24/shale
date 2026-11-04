@@ -252,15 +252,36 @@ static void shale_ext_foreign_toplevel_image_capture_source_finish(
 	server->ext_foreign_toplevel_image_capture_source_manager = NULL;
 }
 
+static void print_usage(FILE *out, const char *argv0) {
+	fprintf(out,
+		"Usage: %s [options]\n"
+		"  -d                 enable debug logging\n"
+		"  -s <command>       run a command once the session starts\n"
+		"  -l <file>          also log to <file> (rotated at 5 MiB)\n"
+		"  -h, --help         show this help\n"
+		"  -v, --version      show the version\n",
+		argv0);
+}
+
 int main(int argc, char *argv[]) {
-	shale_log_init(SHALE_LOG_DEBUG);
-	wlr_log_init(WLR_DEBUG, handle_wlr_log);
+	shale_log_init(SHALE_LOG_INFO);
+	wlr_log_init(WLR_INFO, handle_wlr_log);
 	char *startup_cmd = NULL;
 	const char *log_path = getenv("SHALE_LOG_FILE");
 
+	static const struct option long_options[] = {
+	    {"help", no_argument, NULL, 'h'},
+	    {"version", no_argument, NULL, 'v'},
+	    {0, 0, 0, 0},
+	};
 	int c;
-	while ((c = getopt(argc, argv, "s:l:h")) != -1) {
+	while ((c = getopt_long(argc, argv, "ds:l:hv", long_options, NULL)) !=
+	       -1) {
 		switch (c) {
+		case 'd':
+			shale_log_init(SHALE_LOG_DEBUG);
+			wlr_log_init(WLR_DEBUG, handle_wlr_log);
+			break;
 		case 's':
 			startup_cmd = optarg;
 			break;

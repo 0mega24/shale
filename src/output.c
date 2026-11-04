@@ -590,7 +590,7 @@ static void perf_record_commit(struct shale_server *server, uint64_t commit_ns,
 		double max_us = (double)server->perf.window_commit_ns_max / 1e3;
 		double fps = (double)server->perf.window_frames /
 			     ((double)window_elapsed / 1e9);
-		shale_log_info("perf: %.1f fps, commit avg=%.1fus max=%.1fus "
+		shale_log_debug("perf: %.1f fps, commit avg=%.1fus max=%.1fus "
 			       "over %llu frames, render_locks=%d",
 			       fps, avg_us, max_us,
 			       (unsigned long long)server->perf.window_frames,

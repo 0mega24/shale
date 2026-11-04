@@ -345,7 +345,9 @@ Acceptance: matching init/finish responsibilities, partial-startup cleanup, idem
 
 ### TD-23 — Make logging levels and rotation predictable
 
-**P2 · open · owner: observability.** Source-level rough edges.
+**P2 · closed 2026-11-04 · owner: observability.** Source-level rough edges.
+
+**Resolution 2026-11-04:** normal startup logs at INFO; `-d` enables Shale and wlroots debug. Every line is `[LEVEL] YYYY-MM-DD HH:MM:SS.mmm message` on stderr and in the file (level first, so existing prefix parsers keep working). `shale_log_set_file()` rejects a path too long to rotate instead of storing a truncated one. Rotation reports a failed rename on stderr and truncates in place to keep the size bound, and reports a failed reopen before disabling the file sink. `test/test_log.c` covers line format, over-long paths and one rotation. File writes still flush per line, which is acceptable at INFO; debug runs are not performance baselines.
 
 Evidence: [`main.c`](../src/main.c) hardcoded debug initialization; [`log.c`](../src/log.c) rotation/path handling; [`output.c`](../src/output.c) frame diagnostics.
 

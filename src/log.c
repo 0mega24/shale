@@ -7,6 +7,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <time.h>
 #include <unistd.h>
 
 /* Two rotated files of this size cap total on-disk log usage at ~10MB. */
@@ -59,17 +60,19 @@ void shale_log_set_file(const char *path) {
 		return;
 	}
 
+	/* Rotation reuses the path with ".old" appended; refuse a path that
+	 * cannot be stored whole rather than rotating a truncated name. */
+	if (strlen(path) + strlen(".old") >= sizeof(log_file_path)) {
+		shale_log_error("log file path too long: %s", path);
+		return;
+	}
 	log_file = fopen(path, "a");
 	if (log_file == NULL) {
 		shale_log_error("failed to open log file %s: %s", path,
 				strerror(errno));
 		return;
 	}
-
-	/* Leave room to always append ".old" without truncation. */
-	size_t len = strnlen(path, sizeof(log_file_path) - strlen(".old") - 1);
-	memcpy(log_file_path, path, len);
-	log_file_path[len] = '\0';
+	snprintf(log_file_path, sizeof(log_file_path), "%s", path);
 }
 
 /* Rotates before writing if the incoming line would push the active file
@@ -86,10 +89,32 @@ static void shale_log_rotate_if_needed(size_t next_line_len) {
 	}
 
 	fclose(log_file);
+	log_file = NULL;
 	char old_path[PATH_MAX + sizeof(".old")];
 	snprintf(old_path, sizeof(old_path), "%s.old", log_file_path);
-	rename(log_file_path, old_path);
+	if (rename(log_file_path, old_path) != 0) {
+		/* Truncating in place keeps the size bound when the old copy
+		 * cannot be kept. */
+		fprintf(stderr, "[WARN ] log rotation: rename %s failed: %s; "
+				"truncating\n",
+			log_file_path, strerror(errno));
+	}
 	log_file = fopen(log_file_path, "w");
+	if (log_file == NULL) {
+		fprintf(stderr, "[ERROR] log rotation: reopen %s failed: %s; "
+				"file logging disabled\n",
+			log_file_path, strerror(errno));
+	}
+}
+
+/* Local wall-clock time with milliseconds, e.g. 2026-11-04 13:45:01.123. */
+static void format_timestamp(char *out, size_t len) {
+	struct timespec ts;
+	struct tm tm;
+	clock_gettime(CLOCK_REALTIME, &ts);
+	localtime_r(&ts.tv_sec, &tm);
+	size_t n = strftime(out, len, "%Y-%m-%d %H:%M:%S", &tm);
+	snprintf(out + n, len - n, ".%03ld", ts.tv_nsec / 1000000);
 }
 
 void shale_log_vlog(enum shale_log_level level, const char *fmt, va_list args) {
@@ -100,18 +125,21 @@ void shale_log_vlog(enum shale_log_level level, const char *fmt, va_list args) {
 	char message[4096];
 	vsnprintf(message, sizeof(message), fmt, args);
 
+	/* The level stays first: tools split lines on the "[LEVEL]" prefix. */
+	char stamp[32];
+	format_timestamp(stamp, sizeof(stamp));
 	const char *color = level_color(level);
 	const char *reset = color[0] != '\0' ? "\033[0m" : "";
-	fprintf(stderr, "%s%s%s %s\n", color, level_prefix(level), reset,
-		message);
+	fprintf(stderr, "%s%s%s %s %s\n", color, level_prefix(level), reset,
+		stamp, message);
 
 	if (log_file != NULL) {
-		size_t line_len =
-		    strlen(level_prefix(level)) + strlen(message) + 2;
+		size_t line_len = strlen(level_prefix(level)) + strlen(stamp) +
+				  strlen(message) + 3;
 		shale_log_rotate_if_needed(line_len);
 		if (log_file != NULL) {
-			fprintf(log_file, "%s %s\n", level_prefix(level),
-				message);
+			fprintf(log_file, "%s %s %s\n", level_prefix(level),
+				stamp, message);
 			fflush(log_file);
 		}
 	}
