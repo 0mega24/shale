@@ -591,7 +591,7 @@ static void apply_workspace_box(struct shale_server *server,
 	int border = clamp_int(
 	    shale_config_get_int(server, "overview.selection_width", 4), 1, 32);
 	int radius =
-	    clamp_int(shale_config_get_int(server, "corner.radius", 12), 0,
+	    clamp_int(shale_config_get_int(server, "corner.radius", 0), 0,
 		      (box.width < box.height ? box.width : box.height) / 2);
 	wlr_scene_rect_set_size(workspace->highlight, box.width + border * 2,
 				box.height + border * 2);
