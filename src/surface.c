@@ -92,7 +92,7 @@ static bool content_accepts_input(struct wlr_scene_buffer *buffer, double *sx,
 		return false;
 	}
 	/* Reject the transparent portions of the common rounded boundary. */
-	double radius = buffer->corners.top_left;
+	double radius = content->radius;
 	double x = *sx - clip.x, y = *sy - clip.y;
 	double dx = fmax(radius - x, fmax(x - (clip.width - radius), 0));
 	double dy = fmax(radius - y, fmax(y - (clip.height - radius), 0));
@@ -1313,6 +1313,15 @@ static void foreign_toplevel_update_output(struct shale_toplevel *toplevel) {
 	}
 }
 
+static bool foreign_str_changed(const char *current, const char *next) {
+	return current == NULL || strcmp(current, next) != 0;
+}
+
+/* Called from every output frame (shale_shell_update). wlroots re-sends
+ * title/app_id events whenever they are set, even if unchanged, so set them
+ * only on a real change; otherwise every frame floods each foreign-toplevel
+ * client (bars, docks) with title+app_id+done for every window. The other
+ * setters below already ignore unchanged state inside wlroots. */
 void shale_foreign_toplevel_update(struct shale_toplevel *toplevel) {
 	if (toplevel == NULL) {
 		return;
@@ -1328,10 +1337,14 @@ void shale_foreign_toplevel_update(struct shale_toplevel *toplevel) {
 		safe_app_id = app_id;
 	}
 	if (toplevel->foreign_handle != NULL) {
-		wlr_foreign_toplevel_handle_v1_set_title(
-		    toplevel->foreign_handle, safe_title);
-		wlr_foreign_toplevel_handle_v1_set_app_id(
-		    toplevel->foreign_handle, safe_app_id);
+		if (foreign_str_changed(toplevel->foreign_handle->title,
+					safe_title))
+			wlr_foreign_toplevel_handle_v1_set_title(
+			    toplevel->foreign_handle, safe_title);
+		if (foreign_str_changed(toplevel->foreign_handle->app_id,
+					safe_app_id))
+			wlr_foreign_toplevel_handle_v1_set_app_id(
+			    toplevel->foreign_handle, safe_app_id);
 		wlr_foreign_toplevel_handle_v1_set_activated(
 		    toplevel->foreign_handle,
 		    shale_toplevel_is_focused(toplevel->server, toplevel));
@@ -1357,7 +1370,11 @@ void shale_foreign_toplevel_update(struct shale_toplevel *toplevel) {
 		    parent ? parent->foreign_handle : NULL);
 		foreign_toplevel_update_output(toplevel);
 	}
-	if (toplevel->ext_foreign_handle != NULL) {
+	if (toplevel->ext_foreign_handle != NULL &&
+	    (foreign_str_changed(toplevel->ext_foreign_handle->title,
+				 safe_title) ||
+	     foreign_str_changed(toplevel->ext_foreign_handle->app_id,
+				 safe_app_id))) {
 		struct wlr_ext_foreign_toplevel_handle_v1_state state = {
 		    .title = safe_title,
 		    .app_id = safe_app_id,
@@ -2212,6 +2229,15 @@ static void unmanage_toplevel(struct shale_toplevel *toplevel) {
 		shale_reset_cursor_mode(toplevel->server);
 	}
 	shale_layer_forget_toplevel(toplevel->server, toplevel);
+	if (toplevel->node != NULL &&
+	    toplevel->server->move_chord.node_id == toplevel->node->id)
+		shale_move_chord_cancel(toplevel->server);
+	/* Tiled removal refocuses through the tree; floating, fullscreen and
+	 * scratchpad windows have no sibling to inherit focus. */
+	if (toplevel->scratchpad_entry != NULL ||
+	    toplevel->floating_entry != NULL) {
+		shale_focus_fallback(toplevel->server, toplevel);
+	}
 	if (toplevel == toplevel->server->focused_toplevel) {
 		toplevel->server->focused_toplevel = NULL;
 	}
@@ -2666,6 +2692,16 @@ void shale_popup_unconstrain(struct shale_server *s,
 		break;
 	}
 }
+static void popup_sync_tree(struct shale_popup *popup) {
+	if (popup->tree == NULL)
+		return;
+	int x = 0, y = 0;
+	bool visible = popup->relative != NULL &&
+		       wlr_scene_node_coords(&popup->relative->node, &x, &y);
+	wlr_scene_node_set_enabled(&popup->tree->node, visible);
+	if (visible)
+		wlr_scene_node_set_position(&popup->tree->node, x, y);
+}
 void shale_shell_update(struct shale_server *s) {
 	struct shale_toplevel *top;
 	wl_list_for_each(top, &s->capture_toplevels, capture_link) {
@@ -2674,6 +2710,7 @@ void shale_shell_update(struct shale_server *s) {
 	}
 	struct shale_popup *popup;
 	wl_list_for_each(popup, &s->popups, link) {
+		popup_sync_tree(popup);
 		struct wlr_box box;
 		if (popup->xdg_popup->base->initialized &&
 		    popup_constraint(s, popup->xdg_popup, &box) &&
@@ -2693,10 +2730,21 @@ static void xdg_popup_commit(struct wl_listener *listener, void *data) {
 	(void)data;
 	struct shale_popup *popup = wl_container_of(listener, popup, commit);
 
+	popup_sync_tree(popup);
 	if (popup->xdg_popup->base->initial_commit) {
 		shale_popup_unconstrain(popup->server, popup->xdg_popup);
 		wlr_xdg_surface_schedule_configure(popup->xdg_popup->base);
 	}
+}
+
+static void popup_relative_destroy(struct wl_listener *listener, void *data) {
+	(void)data;
+	struct shale_popup *popup =
+	    wl_container_of(listener, popup, relative_destroy);
+	wl_list_remove(&popup->relative_destroy.link);
+	wl_list_init(&popup->relative_destroy.link);
+	popup->relative = NULL;
+	popup_sync_tree(popup);
 }
 
 static void xdg_popup_destroy(struct wl_listener *listener, void *data) {
@@ -2706,7 +2754,10 @@ static void xdg_popup_destroy(struct wl_listener *listener, void *data) {
 	wl_list_remove(&popup->commit.link);
 	wl_list_remove(&popup->destroy.link);
 	wl_list_remove(&popup->reposition.link);
+	wl_list_remove(&popup->relative_destroy.link);
 	wl_list_remove(&popup->link);
+	if (popup->tree != NULL)
+		wlr_scene_node_destroy(&popup->tree->node);
 
 	free(popup);
 }
@@ -2722,12 +2773,29 @@ static void server_new_xdg_popup(struct wl_listener *listener, void *data) {
 	wl_list_insert(&server->popups, &popup->link);
 	popup->reposition.notify = popup_repositioned;
 	wl_signal_add(&xdg_popup->events.reposition, &popup->reposition);
+	wl_list_init(&popup->relative_destroy.link);
 
 	struct wlr_xdg_surface *parent =
 	    wlr_xdg_surface_try_from_wlr_surface(xdg_popup->parent);
 	struct wlr_scene_tree *parent_tree = NULL;
 	if (parent != NULL) {
 		parent_tree = parent->data;
+	}
+	/* Nested popups already sit inside their parent's popup tree. A tree
+	 * tagged with a toplevel keeps pointer lookup resolving to it. */
+	if (parent_tree != NULL &&
+	    parent->role == WLR_XDG_SURFACE_ROLE_TOPLEVEL) {
+		popup->tree = wlr_scene_tree_create(
+		    shale_fx_layer(server, SHALE_FX_POPUP));
+		if (popup->tree != NULL) {
+			popup->tree->node.data = parent_tree->node.data;
+			popup->relative = parent_tree;
+			popup->relative_destroy.notify = popup_relative_destroy;
+			wl_signal_add(&parent_tree->node.events.destroy,
+				      &popup->relative_destroy);
+			parent_tree = popup->tree;
+			popup_sync_tree(popup);
+		}
 	}
 	if (parent_tree == NULL) {
 		struct wlr_layer_surface_v1 *layer_surface =

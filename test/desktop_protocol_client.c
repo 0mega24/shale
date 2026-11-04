@@ -1,4 +1,5 @@
 #define _GNU_SOURCE
+#include <assert.h>
 #include <fcntl.h>
 #include <poll.h>
 #include <xkbcommon/xkbcommon.h>
@@ -70,11 +71,21 @@ static struct zwlr_foreign_toplevel_handle_v1 *foreign_handle;
 static uint32_t foreign_states;
 static unsigned foreign_parent_events;
 static bool foreign_has_parent;
-static void foreign_string(void *d, struct zwlr_foreign_toplevel_handle_v1 *h,
+static unsigned foreign_title_events, foreign_app_id_events,
+    foreign_done_events;
+static void foreign_title(void *d, struct zwlr_foreign_toplevel_handle_v1 *h,
+			  const char *s) {
+	(void)d;
+	(void)h;
+	(void)s;
+	foreign_title_events++;
+}
+static void foreign_app_id(void *d, struct zwlr_foreign_toplevel_handle_v1 *h,
 			   const char *s) {
 	(void)d;
 	(void)h;
 	(void)s;
+	foreign_app_id_events++;
 }
 static void foreign_output(void *d, struct zwlr_foreign_toplevel_handle_v1 *h,
 			   struct wl_output *o) {
@@ -93,6 +104,12 @@ static void foreign_state(void *d, struct zwlr_foreign_toplevel_handle_v1 *h,
 static void foreign_done(void *d, struct zwlr_foreign_toplevel_handle_v1 *h) {
 	(void)d;
 	(void)h;
+	foreign_done_events++;
+}
+static void foreign_closed(void *d,
+			   struct zwlr_foreign_toplevel_handle_v1 *h) {
+	(void)d;
+	(void)h;
 }
 static void foreign_parent(void *d, struct zwlr_foreign_toplevel_handle_v1 *h,
 			   struct zwlr_foreign_toplevel_handle_v1 *p) {
@@ -103,13 +120,13 @@ static void foreign_parent(void *d, struct zwlr_foreign_toplevel_handle_v1 *h,
 	foreign_has_parent = p != NULL;
 }
 static const struct zwlr_foreign_toplevel_handle_v1_listener foreign_listener =
-    {.title = foreign_string,
-     .app_id = foreign_string,
+    {.title = foreign_title,
+     .app_id = foreign_app_id,
      .output_enter = foreign_output,
      .output_leave = foreign_output,
      .state = foreign_state,
      .done = foreign_done,
-     .closed = foreign_done,
+     .closed = foreign_closed,
      .parent = foreign_parent};
 static void foreign_new(void *d, struct zwlr_foreign_toplevel_manager_v1 *m,
 			struct zwlr_foreign_toplevel_handle_v1 *h) {
@@ -1104,9 +1121,12 @@ static void registry_global_remove(void *data, struct wl_registry *registry,
 static void xdg_surface_handle_configure(void *data,
 					 struct xdg_surface *xdg_surface,
 					 uint32_t serial) {
-	(void)data;
 	xdg_surface_ack_configure(xdg_surface, serial);
 	configured = true;
+	/* Surfaces that need their own first configure pass a flag; the shared
+	 * one can be set by an unrelated surface's configure. */
+	if (data != NULL)
+		*(bool *)data = true;
 }
 
 static const struct xdg_surface_listener xdg_surface_listener = {
@@ -1474,6 +1494,33 @@ static struct wl_buffer *make_buffer(int w, int h) {
 	wl_shm_pool_destroy(pool);
 	close(fd);
 	return buffer;
+}
+
+static struct wl_buffer *make_geometry_pattern(void) {
+	const int width = 360, height = 240;
+	int fd = memfd_create("shale-geometry-pattern", 0);
+	assert(fd >= 0);
+	int result_code = ftruncate(fd, width * height * 4);
+	assert(result_code == 0);
+	uint32_t *pixels = mmap(NULL, width * height * 4,
+		PROT_READ | PROT_WRITE, MAP_SHARED, fd, 0);
+	assert(pixels != MAP_FAILED);
+	for (int y = 0; y < height; y++) {
+		for (int x = 0; x < width; x++) {
+			/* Red and blue halves inside a green CSD margin. */
+			pixels[y * width + x] =
+			    x < 20 || x >= 340 || y < 20 || y >= 220
+				? 0xff00ff00
+				: x < 180 ? 0xffff0000 : 0xff0000ff;
+		}
+	}
+	munmap(pixels, width * height * 4);
+	struct wl_shm_pool *pool = wl_shm_create_pool(shm, fd, width * height * 4);
+	struct wl_buffer *result = wl_shm_pool_create_buffer(pool, 0, width,
+		height, width * 4, WL_SHM_FORMAT_ARGB8888);
+	wl_shm_pool_destroy(pool);
+	close(fd);
+	return result;
 }
 
 static struct ext_data_control_offer_v1 *clipboard_offer,
@@ -2025,8 +2072,9 @@ int main(void) {
 				REQUIRE(wl_display_roundtrip(display) >= 0);
 				usleep(10000);
 			}
-			REQUIRE(preferred_scale >= 120 &&
-				preferred_scale % 120 == 0);
+			REQUIRE(preferred_scale >= 60);
+			printf("preferred-scale=%u\n", preferred_scale);
+			fflush(stdout);
 			wp_fractional_scale_v1_destroy(scale);
 		} else if (!strcmp(command, "single-pixel\n")) {
 			REQUIRE(pixel_manager && viewporter);
@@ -2107,16 +2155,17 @@ int main(void) {
 			    wl_compositor_create_surface(compositor);
 			struct xdg_surface *child_xdg =
 			    xdg_wm_base_get_xdg_surface(wm_base, child_surface);
+			bool child_configured = false;
 			xdg_surface_add_listener(child_xdg,
-						 &xdg_surface_listener, NULL);
+						 &xdg_surface_listener,
+						 &child_configured);
 			struct xdg_toplevel *child_top =
 			    xdg_surface_get_toplevel(child_xdg);
 			xdg_toplevel_add_listener(child_top,
 						  &xdg_toplevel_listener, NULL);
 			xdg_toplevel_set_parent(child_top, toplevel);
-			configured = false;
 			wl_surface_commit(child_surface);
-			while (!configured)
+			while (!child_configured)
 				REQUIRE(wl_display_dispatch(display) >= 0);
 			struct wl_buffer *child_buffer = make_buffer(100, 100);
 			wl_surface_attach(child_surface, child_buffer, 0, 0);
@@ -2136,6 +2185,55 @@ int main(void) {
 			xdg_surface_destroy(child_xdg);
 			wl_surface_destroy(child_surface);
 			wl_buffer_destroy(child_buffer);
+		} else if (!strcmp(command, "foreign-idle\n")) {
+			/* Rendering frames with no window changes must not
+			 * re-send foreign-toplevel title/app_id/done. */
+			REQUIRE(foreign_manager && foreign_handle);
+			REQUIRE(wl_display_roundtrip(display) >= 0);
+			REQUIRE(wl_display_roundtrip(display) >= 0);
+			unsigned titles = foreign_title_events,
+				 app_ids = foreign_app_id_events,
+				 dones = foreign_done_events;
+			for (int round = 0; round < 2; round++) {
+				for (int i = 0; i < 30; i++) {
+					struct pacing_frame frame = {0};
+					struct wl_callback *cb =
+					    wl_surface_frame(surface);
+					wl_callback_add_listener(
+					    cb, &pacing_frame_listener, &frame);
+					wl_surface_attach(surface, buffer, 0,
+							  0);
+					wl_surface_damage(surface, 0, 0, 100,
+							  100);
+					wl_surface_commit(surface);
+					while (!frame.done)
+						REQUIRE(wl_display_dispatch(
+							    display) >= 0);
+				}
+				REQUIRE(wl_display_roundtrip(display) >= 0);
+				printf("foreign-idle: round %d title=%u "
+				       "app_id=%u done=%u over 30 frames\n",
+				       round, foreign_title_events - titles,
+				       foreign_app_id_events - app_ids,
+				       foreign_done_events - dones);
+				REQUIRE(foreign_title_events == titles &&
+					foreign_app_id_events == app_ids &&
+					foreign_done_events == dones);
+				if (round > 0)
+					break;
+				/* A real title change is still reported,
+				 * exactly once. */
+				xdg_toplevel_set_title(toplevel,
+						       "foreign-idle-title");
+				wl_surface_commit(surface);
+				REQUIRE(wl_display_roundtrip(display) >= 0);
+				REQUIRE(wl_display_roundtrip(display) >= 0);
+				REQUIRE(foreign_title_events == titles + 1 &&
+					foreign_app_id_events == app_ids &&
+					foreign_done_events > dones);
+				titles = foreign_title_events;
+				dones = foreign_done_events;
+			}
 		} else if (!strcmp(command, "foreign-activate\n")) {
 			REQUIRE(foreign_manager && foreign_handle);
 			zwlr_foreign_toplevel_handle_v1_activate(foreign_handle,
@@ -2514,8 +2612,11 @@ int main(void) {
 		} else if (!strcmp(command, "registry\n")) {
 			REQUIRE(relative_count == 1);
 		} else if (!strcmp(command, "output-scale\n")) {
-			REQUIRE(configure_scale(display, 1.5, false, -1) == 0);
-			REQUIRE(configure_scale(display, 1.5, true, -1) == 0);
+			REQUIRE(configure_scale(display, 0.25, false, -1) == 0);
+			REQUIRE(configure_scale(display, 1.5, false, 1) == 0);
+			REQUIRE(configure_scale(display, 1.5, true, 1) == 0);
+			REQUIRE(wl_display_roundtrip(display) >= 0);
+			REQUIRE(heads[0].scale == wl_fixed_from_double(1.5));
 			REQUIRE(configure_scale(display, 2, false, 1) == 0);
 			REQUIRE(configure_scale(display, 2, true, 1) == 0);
 			REQUIRE(wl_display_roundtrip(display) >= 0);
@@ -2673,6 +2774,17 @@ int main(void) {
 			REQUIRE(workspace_target->removed);
 			ext_workspace_handle_v1_destroy(
 			    workspace_target->handle);
+		} else if (!strcmp(command, "workspace-assert-urgent\n") ||
+			   !strcmp(command, "workspace-assert-not-urgent\n")) {
+			REQUIRE(wl_display_roundtrip(display) >= 0);
+			REQUIRE(wl_display_roundtrip(display) >= 0);
+			bool found = false;
+			for (unsigned i = 0; i < workspace_count; i++) {
+				if (!workspaces[i].removed &&
+				    (workspaces[i].state & EXT_WORKSPACE_HANDLE_V1_STATE_URGENT))
+					found = true;
+			}
+			REQUIRE(found == !strcmp(command, "workspace-assert-urgent\n"));
 		} else if (!strcmp(command, "pacing\n")) {
 			REQUIRE(fifo_manager && timing_manager);
 			struct wp_fifo_v1 *fifo =
@@ -2723,6 +2835,18 @@ int main(void) {
 			    "pacing: FIFO callbacks separated by %u ms; future "
 			    "timestamp honored after object destruction\n",
 			    second.time - first.time);
+			/* Protocol state stays registered until surface destruction.
+			 * Ordinary commits after destroying the objects must still
+			 * receive callbacks without acquiring a pacing constraint. */
+			for (unsigned i = 0; i < 30; i++) {
+				struct pacing_frame plain = {0};
+				cb = wl_surface_frame(surface);
+				wl_callback_add_listener(cb, &pacing_frame_listener,
+							 &plain);
+				wl_surface_commit(surface);
+				while (!plain.done)
+					REQUIRE(wl_display_dispatch(display) >= 0);
+			}
 		} else if (!strcmp(command, "transient-seat\n")) {
 			REQUIRE(transient_manager && virtual_pointer_manager &&
 				virtual_keyboard_manager);
@@ -3016,7 +3140,11 @@ int main(void) {
 		} else if (!strcmp(command, "layer-assert-self\n")) {
 			REQUIRE(keyboard_focused_surface == test_layer_surface);
 		} else if (!strcmp(command, "layer-assert-main\n")) {
+			REQUIRE(wl_display_roundtrip(display) >= 0);
 			REQUIRE(keyboard_focused_surface == surface);
+		} else if (!strcmp(command, "keyboard-assert-none\n")) {
+			REQUIRE(wl_display_roundtrip(display) >= 0);
+			REQUIRE(keyboard_focused_surface == NULL);
 		} else if (!strcmp(command, "layer-none\n")) {
 			zwlr_layer_surface_v1_set_keyboard_interactivity(
 			    test_layer,
@@ -3039,6 +3167,16 @@ int main(void) {
 		} else if (!strcmp(command, "dmabuf\n")) {
 			REQUIRE(dmabuf_count <= 1);
 			printf("dmabuf-globals=%d\n", dmabuf_count);
+		} else if (!strcmp(command, "geometry-pattern\n")) {
+			struct wl_buffer *pattern = make_geometry_pattern();
+			xdg_surface_set_window_geometry(xdg_surface, 20, 20, 320, 200);
+			wl_surface_attach(surface, pattern, 0, 0);
+			wl_surface_damage_buffer(surface, 0, 0, 360, 240);
+			wl_surface_commit(surface);
+			wl_buffer_destroy(pattern);
+		} else if (!strcmp(command, "geometry-redraw\n")) {
+			wl_surface_damage_buffer(surface, 0, 0, 360, 240);
+			wl_surface_commit(surface);
 		} else if (!strcmp(command, "status\n")) {
 			printf("state fullscreen=%d close=%d\n", fullscreen,
 			       close_seen);

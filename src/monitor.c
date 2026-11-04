@@ -743,13 +743,55 @@ bool shale_monitor_swap_desktops(struct shale_server *server,
 	return true;
 }
 
+static void focus_desktop_window(struct shale_server *server,
+				 struct shale_desktop *d) {
+	struct shale_node *n = d->focus;
+	if (n == NULL || n->client == NULL || (n->flags & NODE_FLAG_HIDDEN)) {
+		for (n = shale_first_extrema(d->root); n != NULL;
+		     n = shale_next_leaf(n, d->root)) {
+			if (n->client != NULL && !(n->flags & NODE_FLAG_HIDDEN))
+				break;
+		}
+	}
+	if (n != NULL && n->client != NULL) {
+		shale_focus_toplevel(n->client, shale_toplevel_surface(n->client));
+		return;
+	}
+	struct shale_floating_entry *entry;
+	wl_list_for_each_reverse(entry, &server->floating.entries, link) {
+		if (entry->desktop == d && entry->toplevel != NULL &&
+		    entry->toplevel->node != NULL &&
+		    !(entry->toplevel->node->flags & NODE_FLAG_HIDDEN)) {
+			shale_focus_toplevel(entry->toplevel,
+					     shale_toplevel_surface(entry->toplevel));
+			return;
+		}
+	}
+	if (server->seat == NULL || server->session_locked ||
+	    shale_layer_focus_exclusive(server))
+		return;
+	struct shale_toplevel *previous = server->focused_toplevel;
+	struct wlr_surface *surface = server->seat->keyboard_state.focused_surface;
+	server->focused_toplevel = NULL;
+	wlr_seat_keyboard_notify_clear_focus(server->seat);
+	if (previous != NULL) {
+		shale_toplevel_set_activated(previous, false);
+		shale_border_update(previous, false);
+		shale_effects_apply_toplevel(previous);
+	}
+	shale_scratchpad_blur(server, surface, NULL);
+}
+
 bool shale_desktop_focus(struct shale_server *server, struct shale_desktop *d) {
 	if (d == NULL || d->monitor == NULL) {
 		return false;
 	}
 	struct shale_monitor *m = d->monitor;
 	if (m->desk == d) {
+		bool changed_monitor = server->mon != m;
 		server->mon = m;
+		if (changed_monitor)
+			focus_desktop_window(server, d);
 		return true;
 	}
 	if (m->desk != NULL) {
@@ -760,6 +802,9 @@ bool shale_desktop_focus(struct shale_server *server, struct shale_desktop *d) {
 	shale_protocols_update_idle(server);
 	server->mon = m;
 	shale_tree_relayout(server);
+	/* Set the active desktop first: focusing a client also activates its
+	 * desktop, and must take the unchanged-desktop path above. */
+	focus_desktop_window(server, d);
 	return true;
 }
 
@@ -928,10 +973,11 @@ bool shale_desktop_remove(struct shale_server *server, struct shale_desktop *d,
 		return false;
 	}
 	if (m->desk == d) {
-		m->desk = d->next;
+		struct shale_desktop *fallback = d->next;
 		if (d->prev != NULL) {
-			m->desk = d->prev;
+			fallback = d->prev;
 		}
+		shale_desktop_focus(server, fallback);
 	}
 	if (d->prev != NULL) {
 		d->prev->next = d->next;

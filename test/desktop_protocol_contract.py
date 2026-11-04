@@ -2,6 +2,7 @@
 """Wire-level desktop protocol tests against a real isolated compositor."""
 import json
 import os
+import signal
 from pathlib import Path
 import subprocess
 import sys
@@ -56,6 +57,14 @@ with tempfile.TemporaryDirectory(prefix='shale-desktop-protocols-') as runtime:
         config = Path(runtime) / 'config/shale/init.lua'
         config.parent.mkdir(parents=True)
         config.write_text('bind("a", "' + runtime + '/focus-target.sh")\n')
+
+    if case == 'content-crop':
+        config = Path(runtime) / 'config/shale/init.lua'
+        config.parent.mkdir(parents=True)
+        config.write_text('config("border_width", 0)\n'
+                          'config("corner.radius", 0)\n'
+                          'config("opacity.enabled", false)\n'
+                          'config("blur.enabled", false)\n')
 
     try:
         compositor, log = start('SHALE_BIN', 'compositor')
@@ -197,8 +206,17 @@ with tempfile.TemporaryDirectory(prefix='shale-desktop-protocols-') as runtime:
             command('clipboard')
         if case in ('all', 'primary'):
             command('primary')
+        if case == 'fractional-scale':
+            # 1.5 is sent as 180/120; the logical size follows the scale.
+            ipc('monitor', 'HEADLESS-1', '--scale', '1.5')
+            monitor = next(m for m in json.loads(ipc('query', '-M', '--json'))
+                           if m['name'] == 'HEADLESS-1' or m.get('connector') == 'HEADLESS-1')
+            print('monitor', monitor)
+            assert abs(monitor['scale'] - 1.5) < 1e-6, monitor
         if case in ('subsurface', 'viewport', 'fractional-scale', 'single-pixel', 'alpha', 'presentation', 'decoration', 'kde-decoration'):
             command(case)
+        if case == 'fractional-scale':
+            assert 'preferred-scale=180\n' in client_log.read_text(), client_log.read_text()[-2000:]
         if case in ('all', 'cursor-shape'):
             command('cursor-shape')
         if case in ('all', 'foreign-controls'):
@@ -351,7 +369,11 @@ with tempfile.TemporaryDirectory(prefix='shale-desktop-protocols-') as runtime:
         if case in ('all', 'popup'):
             command('popup')
         if case == 'urgency':
-            from PIL import Image
+            try:
+                from PIL import Image
+            except ImportError:
+                print('SKIP: Pillow (python-pillow) is not installed')
+                raise SystemExit(77)
             target = json.loads(ipc('query', '-T'))['root']['id']
             def target_node():
                 def walk(value):
@@ -428,9 +450,11 @@ with tempfile.TemporaryDirectory(prefix='shale-desktop-protocols-') as runtime:
                         if result is not None:
                             return result
             assert 'urgent' in flags_in(tree)
+            command('workspace-assert-urgent')
             ipc('desktop', '-f', owner)
             ipc('node', '-f', target)
             assert 'urgent' not in target_node()['flags']
+            command('workspace-assert-not-urgent')
             print('PASS: attention pixels, click/keyboard focus acknowledgement, focused and denied/background activation')
         if case in ('all', 'activation'):
             owner = ipc('query', '-d', 'focused', '-D').strip()

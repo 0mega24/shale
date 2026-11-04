@@ -103,6 +103,11 @@ static void client_committed(struct wl_listener *listener, void *data) {
 	(void)data;
 	struct pacing_surface *entry =
 	    wl_container_of(listener, entry, client_commit);
+	/* Ordinary commits carry no pacing state to retain, including after
+	 * a client destroys its FIFO/timing protocol object. */
+	if (!entry->pending_set && !entry->pending_wait &&
+	    !entry->pending_timestamp)
+		return;
 	struct pacing_commit *commit = shale_xcalloc(1, sizeof(*commit));
 	commit->seq = entry->surface->pending.seq;
 	commit->set_barrier = entry->pending_set;
@@ -125,6 +130,7 @@ static void applied(struct wl_listener *listener, void *data) {
 	struct pacing_surface *entry =
 	    wl_container_of(listener, entry, applied);
 	struct pacing_commit *commit, *tmp;
+	bool changed = false;
 	wl_list_for_each_safe(commit, tmp, &entry->commits, link) {
 		if (commit->seq != entry->surface->current.seq)
 			continue;
@@ -134,9 +140,11 @@ static void applied(struct wl_listener *listener, void *data) {
 		}
 		wl_list_remove(&commit->link);
 		free(commit);
+		changed = true;
 		break;
 	}
-	schedule(entry->owner);
+	if (changed && !wl_list_empty(&entry->commits))
+		schedule(entry->owner);
 }
 void shale_pacing_latched(struct shale_server *s, struct wlr_output *output) {
 	if (!s->pacing)
@@ -150,7 +158,8 @@ void shale_pacing_latched(struct shale_server *s, struct wlr_output *output) {
 				 &entry->surface->current_outputs, link) {
 			if (surface_output->output == output) {
 				entry->barrier = false;
-				schedule(s->pacing);
+				if (!wl_list_empty(&entry->commits))
+					schedule(s->pacing);
 				break;
 			}
 		}

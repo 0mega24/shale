@@ -108,7 +108,25 @@ id_c=$(printf '%s\n' "$ids" | sed -n '3p')
 "$SHALEC_BIN" node "$id_c" -t fullscreen \
 	|| fail "node -t fullscreen on last client failed"
 
-for id in "$id_a" "$id_b" "$id_c"; do
+# Closing a focused floating window must hand keyboard focus to a remaining
+# window instead of leaving the seat unfocused.
+"$SHALEC_BIN" node "$id_b" -f || fail "node -f on floating client failed"
+"$SHALEC_BIN" node "$id_b" -c || fail "node -c on focused floating client failed"
+i=0
+while "$SHALEC_BIN" query -T -n "$id_b" >/dev/null 2>&1; do
+	i=$((i + 1))
+	if [ "$i" -gt 50 ]; then
+		fail "$id_b remained after node -c"
+		break
+	fi
+	sleep 0.1
+done
+case "$("$SHALEC_BIN" query --windows)" in
+	*'"focused":true'*) ;;
+	*) fail "closing the focused floating window left no window keyboard-focused" ;;
+esac
+
+for id in "$id_a" "$id_c"; do
 	"$SHALEC_BIN" node "$id" -c || fail "node -c $id failed"
 	i=0
 	while "$SHALEC_BIN" query -T -n "$id" >/dev/null 2>&1; do

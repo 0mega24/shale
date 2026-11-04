@@ -590,6 +590,82 @@ struct shale_toplevel *shale_desktop_toplevel_at(struct shale_server *server,
 						  surface, sx, sy);
 }
 
+struct fallback_search {
+	struct shale_server *server;
+	struct shale_toplevel *leaving;
+	struct shale_desktop *desktop;
+	struct shale_toplevel *found;
+};
+
+static bool fallback_candidate(struct fallback_search *search,
+			       struct shale_toplevel *top) {
+	return top != NULL && top != search->leaving && top->node != NULL &&
+	       !top->minimized && top->scene_tree->node.enabled &&
+	       shale_toplevel_surface(top) != NULL &&
+	       shale_toplevel_surface(top)->mapped;
+}
+
+static void fallback_visit(struct shale_node *n, void *data) {
+	struct fallback_search *search = data;
+	if (search->found != NULL || !fallback_candidate(search, n->client))
+		return;
+	if (shale_node_owning_desktop(search->server, n) == search->desktop)
+		search->found = n->client;
+}
+
+void shale_focus_fallback(struct shale_server *server,
+			  struct shale_toplevel *leaving) {
+	if (server->focused_toplevel != leaving)
+		return;
+	struct fallback_search search = {
+	    .server = server,
+	    .leaving = leaving,
+	    .desktop = shale_focused_desktop(server),
+	};
+	/* A closing dialog hands focus back to the window that owns it. */
+	struct shale_toplevel *parent = NULL;
+	if (leaving->xwayland_surface != NULL &&
+	    leaving->xwayland_surface->parent != NULL) {
+		parent = leaving->xwayland_surface->parent->data;
+	} else if (leaving->xdg_toplevel != NULL &&
+		   leaving->xdg_toplevel->parent != NULL) {
+		struct shale_toplevel *top;
+		wl_list_for_each(top, &server->capture_toplevels,
+				 capture_link) {
+			if (top->xdg_toplevel ==
+			    leaving->xdg_toplevel->parent) {
+				parent = top;
+				break;
+			}
+		}
+	}
+	if (fallback_candidate(&search, parent))
+		search.found = parent;
+	if (search.found == NULL && search.desktop != NULL) {
+		shale_history_for_each(fallback_visit, &search);
+		/* Focus moves floating entries to the tail: newest last. */
+		struct shale_floating_entry *entry;
+		wl_list_for_each_reverse(entry, &server->floating.entries,
+					 link) {
+			if (search.found != NULL)
+				break;
+			if (entry->desktop == search.desktop &&
+			    fallback_candidate(&search, entry->toplevel))
+				search.found = entry->toplevel;
+		}
+	}
+	if (search.found != NULL) {
+		shale_focus_toplevel(search.found,
+				     shale_toplevel_surface(search.found));
+		if (server->focused_toplevel != leaving)
+			return;
+	}
+	server->focused_toplevel = NULL;
+	shale_toplevel_set_activated(leaving, false);
+	shale_border_update(leaving, false);
+	wlr_seat_keyboard_clear_focus(server->seat);
+}
+
 void shale_reset_cursor_mode(struct shale_server *server) {
 	bool reset_drag_cursor = server->cursor_mode == SHALE_CURSOR_MOVE_TILED;
 	switch (server->cursor_mode) {

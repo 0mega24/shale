@@ -1489,6 +1489,10 @@ void shale_tablet_pad_new_input(struct shale_server *server,
 				struct wlr_input_device *device);
 void shale_tablet_init(struct shale_server *server);
 void shale_tablet_finish(struct shale_server *server);
+/* Moves focus off a window that is leaving view to the most recently focused
+ * visible window on the focused workspace, or clears keyboard focus. */
+void shale_focus_fallback(struct shale_server *server,
+			  struct shale_toplevel *leaving);
 void shale_focus_toplevel(struct shale_toplevel *toplevel,
 			  struct wlr_surface *surface);
 void shale_reset_cursor_mode(struct shale_server *server);

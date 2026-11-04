@@ -357,6 +357,14 @@ static void bind_enabled_output(struct shale_server *server,
 	if (layout_output == NULL) {
 		return;
 	}
+	if (output->scene_output == NULL) {
+		output->scene_output =
+		    wlr_scene_output_create(server->scene, output->wlr_output);
+		if (output->scene_output == NULL) {
+			shale_log_error("cannot allocate scene output");
+			abort();
+		}
+	}
 	wlr_scene_output_layout_add_output(server->scene_layout, layout_output,
 					   output->scene_output);
 	struct wlr_box rect;
@@ -669,7 +677,6 @@ static void output_frame(struct wl_listener *listener, void *data) {
 	shale_protocols_update_idle(output->server);
 	shale_dnd_update(output->server);
 	shale_transient_seats_update(output->server);
-	shale_workspaces_schedule(output->server);
 	shale_input_method_update_popups(output->server);
 	shale_easymotion_ensure_on_top(output->server);
 	shale_overview_ensure_on_top(output->server);

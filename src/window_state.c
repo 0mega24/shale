@@ -20,21 +20,8 @@ void shale_toplevel_set_minimized(struct shale_toplevel *top, bool minimized) {
 		wlr_foreign_toplevel_handle_v1_set_minimized(
 		    top->foreign_handle, minimized);
 	struct shale_server *s = top->server;
-	if (minimized && s->focused_toplevel == top) {
-		s->focused_toplevel = NULL;
-		wlr_seat_keyboard_clear_focus(s->seat);
-		shale_toplevel_set_activated(top, false);
-		struct shale_toplevel *other;
-		wl_list_for_each(other, &s->capture_toplevels, capture_link) {
-			if (other != top && other->node && !other->minimized &&
-			    other->scene_tree &&
-			    other->scene_tree->node.enabled) {
-				shale_focus_toplevel(
-				    other, shale_toplevel_surface(other));
-				break;
-			}
-		}
-	}
+	if (minimized)
+		shale_focus_fallback(s, top);
 	shale_overview_request_rebuild(s);
 	shale_output_schedule_all_frames(s);
 }

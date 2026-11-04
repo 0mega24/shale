@@ -42,7 +42,7 @@ static void find_origin(struct wlr_scene_buffer *buffer, int x, int y,
 }
 void shale_input_method_update_popups(struct shale_server *s) {
 	struct shale_input_method *ime = s->input_method;
-	if (!ime)
+	if (!ime || wl_list_empty(&ime->popups))
 		return;
 	struct wlr_text_input_v3 *text = shale_text_input_active(s);
 	struct surface_origin origin = {.surface = text ? text->focused_surface

@@ -1862,7 +1862,7 @@ static void update_queued_feedback(struct shale_server *server,
 	double feedback_opacity = desktop_effective_opacity(server, d);
 	scene_rect_color_apply_opacity(outline_color, feedback_opacity);
 	double fill_alpha = shale_config_get_double_for_desktop(
-	    server, d, "presel_feedback_fill_alpha", 0.35);
+	    server, d, "presel_feedback_fill_alpha", 0.12);
 	float fill_color[4] = {
 	    outline_color[0] * (float)fill_alpha,
 	    outline_color[1] * (float)fill_alpha,
@@ -2638,6 +2638,7 @@ void shale_tree_set_flag(struct shale_toplevel *toplevel, unsigned int bit,
 	if (toplevel == NULL || toplevel->node == NULL) {
 		return;
 	}
+	bool changed = ((toplevel->node->flags & bit) != 0) != value;
 	if (value) {
 		toplevel->node->flags |= bit;
 	} else {
@@ -2647,9 +2648,10 @@ void shale_tree_set_flag(struct shale_toplevel *toplevel, unsigned int bit,
 		wlr_scene_node_set_enabled(&toplevel->scene_tree->node, !value);
 		shale_effects_apply_toplevel(toplevel);
 	}
-	if (bit == NODE_FLAG_URGENT) {
+	if (bit == NODE_FLAG_URGENT && changed) {
 		shale_border_update(toplevel, shale_toplevel_is_focused(
 						  toplevel->server, toplevel));
+		shale_workspaces_schedule(toplevel->server);
 	}
 }
 
@@ -3092,7 +3094,7 @@ void shale_presel_update(struct shale_server *server, struct shale_node *n) {
 	double feedback_opacity = desktop_effective_opacity(server, d);
 	scene_rect_color_apply_opacity(outline_color, feedback_opacity);
 	double fill_alpha = shale_config_get_double_for_desktop(
-	    server, d, "presel_feedback_fill_alpha", 0.35);
+	    server, d, "presel_feedback_fill_alpha", 0.12);
 	float fill_color[4] = {
 	    outline_color[0] * (float)fill_alpha,
 	    outline_color[1] * (float)fill_alpha,

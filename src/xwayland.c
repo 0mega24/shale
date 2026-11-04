@@ -148,6 +148,13 @@ static void xwayland_surface_unmap(struct wl_listener *listener, void *data) {
 		shale_reset_cursor_mode(toplevel->server);
 	}
 	shale_layer_forget_toplevel(toplevel->server, toplevel);
+	if (toplevel->node != NULL &&
+	    toplevel->server->move_chord.node_id == toplevel->node->id)
+		shale_move_chord_cancel(toplevel->server);
+	if (toplevel->scratchpad_entry != NULL ||
+	    toplevel->floating_entry != NULL) {
+		shale_focus_fallback(toplevel->server, toplevel);
+	}
 	if (toplevel == toplevel->server->focused_toplevel) {
 		toplevel->server->focused_toplevel = NULL;
 	}
