@@ -126,7 +126,8 @@ case "$out" in
 	*"super+q"*) fail "wm --binds still shows 'super+q' after --unbind" ;;
 	*) ;;
 esac
-"$SHALEC_BIN" wm --unbind "super+q" \
-	&& fail "wm --unbind on a non-existent combo should fail"
+# Expected failure: capture the error so it is not mistaken for a real one.
+EXPECT_FAIL_CONTAINS="no such binding 'super+q'"
+expect_fail "wm --unbind on a non-existent combo" "$SHALEC_BIN" wm --unbind "super+q"
 EXPECT_FAIL_CONTAINS="unknown modifier"
 expect_fail "wm --bind invalid combo" "$SHALEC_BIN" wm --bind "notamod+q" -- sh -c 'echo bad'

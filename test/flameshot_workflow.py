@@ -7,7 +7,11 @@ import re
 import subprocess
 import time
 
-from PIL import Image, ImageChops
+try:
+    from PIL import Image, ImageChops
+except ImportError:
+    print('SKIP: Pillow (python-pillow) is not installed')
+    raise SystemExit(77)
 from desktop_session import DesktopSession
 
 root = Path(__file__).resolve().parents[1]

@@ -7,7 +7,11 @@ import signal
 import subprocess
 import tempfile
 import time
-from PIL import Image
+try:
+    from PIL import Image
+except ImportError:
+    print('SKIP: Pillow (python-pillow) is not installed')
+    raise SystemExit(77)
 
 
 class DesktopSession:

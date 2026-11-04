@@ -8,7 +8,11 @@ import select
 import subprocess
 import tempfile
 import time
-from PIL import Image
+try:
+    from PIL import Image
+except ImportError:
+    print('SKIP: Pillow (python-pillow) is not installed')
+    raise SystemExit(77)
 
 with tempfile.TemporaryDirectory(prefix='shale-overlay-regression-') as directory:
     env = dict(os.environ, XDG_RUNTIME_DIR=directory, XDG_CONFIG_HOME=directory,
@@ -52,7 +56,9 @@ with tempfile.TemporaryDirectory(prefix='shale-overlay-regression-') as director
 
     try:
         Path(directory, 'shale').mkdir()
-        Path(directory, 'shale/init.lua').write_text('config("corner.radius", 12)\nconfig("shadow.enabled", true)\n')
+        # This fixture asks for square content and tests Motif border geometry.
+        # Rounded styling is independent of Motif and covered by test_tree.
+        Path(directory, 'shale/init.lua').write_text('config("corner.radius", 0)\nconfig("shadow.enabled", true)\n')
         compositor = start([env.get('SHALE_COMPOSITOR_OVERRIDE', env['SHALE_BIN'])], 'compositor')
         log = Path(directory) / 'compositor.log'
         wait(lambda: (Path(directory) / 'shale-socket').exists() and

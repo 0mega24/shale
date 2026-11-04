@@ -7,7 +7,11 @@ import select
 import subprocess
 import tempfile
 import time
-from PIL import Image
+try:
+    from PIL import Image
+except ImportError:
+    print('SKIP: Pillow (python-pillow) is not installed')
+    raise SystemExit(77)
 
 with tempfile.TemporaryDirectory(prefix='shale-overlay-regression-') as directory:
     env = dict(os.environ, XDG_RUNTIME_DIR=directory, XDG_CONFIG_HOME=directory,

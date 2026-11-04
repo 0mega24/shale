@@ -2,9 +2,14 @@
 """Actual slurp/grim selection pixels and cancellation in an isolated desktop."""
 from pathlib import Path
 import os
+import re
 import subprocess
 import time
-from PIL import Image, ImageChops
+try:
+    from PIL import Image, ImageChops
+except ImportError:
+    print('SKIP: Pillow (python-pillow) is not installed')
+    raise SystemExit(77)
 from desktop_session import DesktopSession
 
 config = '''
@@ -48,7 +53,11 @@ with DesktopSession(config, directory=os.environ.get("SHALE_CAPTURE_DEBUG")) as 
         assert result.size==(251,181), result.size
         assert ImageChops.difference(result.convert('RGB'), before.crop((100,100,351,281))).getbbox() is None, 'saved pixels differ from desktop region'
     process, log = session.start([str(root/'contrib/shale-screenshot')], 'cancel', extra=env)
-    session.wait(lambda: 'ack_configure' in log.read_text())
+    # Each output maps a layer surface. Sending Escape before all three
+    # configure and keyboard-enter events can lose its press during focus
+    # handover and deliver only the release to slurp.
+    session.wait(lambda: log.read_text().count('.ack_configure(') >= 3 and
+                 re.search(r'wl_keyboard#\d+\.enter', log.read_text()))
     session.input('key 1 1')
     session.input('key 1 0')
     session.wait(lambda: process.poll() is not None)

@@ -77,7 +77,7 @@ out=$("$SHALEC_BIN" config xwayland.enabled)
 "$SHALEC_BIN" config xwayland.enabled false || fail "config xwayland.enabled false failed"
 out=$("$SHALEC_BIN" config xwayland.enabled)
 [ "$out" = "false" ] || fail "config xwayland.enabled after set expected 'false', got '$out'"
-"$SHALEC_BIN" config bindings.repeat_delay_ms 600 || fail "config bindings.repeat_delay_ms restore failed"
+"$SHALEC_BIN" config bindings.repeat_delay_ms 0 || fail "config bindings.repeat_delay_ms restore failed"
 "$SHALEC_BIN" config bindings.repeat_interval_ms 40 || fail "config bindings.repeat_interval_ms restore failed"
 "$SHALEC_BIN" config easymotion.keys "abcdefghijklmnopqrstuvwxyz" || fail "config easymotion.keys restore failed"
 "$SHALEC_BIN" config easymotion.font "Sans Bold" || fail "config easymotion.font restore failed"
