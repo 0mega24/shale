@@ -27,6 +27,12 @@ test_parser_exe = executable(
 )
 test('parser', test_parser_exe, suite: 'unit')
 
+ipc_emit_unit = executable('test_ipc_emit',
+  files('test_ipc_emit.c') + [xdg_shell_protocol_h],
+  dependencies: shale_lib_dep,
+  link_args: ['-Wl,--wrap=shale_xmalloc'])
+test('ipc_emit', ipc_emit_unit, suite: 'unit')
+
 test_selector_exe = executable(
   'test_selector',
   files('test_selector.c') + [xdg_shell_protocol_h],

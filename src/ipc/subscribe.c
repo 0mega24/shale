@@ -355,27 +355,45 @@ static bool filter_matches(struct shale_ipc_connection *conn,
 void shale_ipc_emit(struct shale_server *server, struct shale_event *event) {
 	shale_workspaces_schedule(server);
 	struct shale_ipc_connection *conn, *tmp;
+	char lines[2][512];
+	size_t lengths[2] = {0};
 	wl_list_for_each_safe(conn, tmp, &server->ipc.connections, link) {
 		if (!conn->subscribed || !filter_matches(conn, event->type)) {
 			continue;
 		}
-		char line[512];
-		if (conn->json) {
-			char *j = ipc_json_event(event);
-			snprintf(line, sizeof(line), "%s\n", j);
-			free(j);
-		} else {
-			char terse[400];
-			build_terse(event, terse, sizeof(terse));
-			snprintf(line, sizeof(line), "%s\n", terse);
+		int format = conn->json ? 1 : 0;
+		if (lengths[format] == 0) {
+			if (conn->json) {
+				char *j = ipc_json_event(event);
+				snprintf(lines[format], sizeof(lines[format]),
+					 "%s\n", j);
+				free(j);
+			} else {
+				char terse[400];
+				build_terse(event, terse, sizeof(terse));
+				snprintf(lines[format], sizeof(lines[format]),
+					 "%s\n", terse);
+			}
+			lengths[format] = strlen(lines[format]);
 		}
-		ssize_t n = write(conn->fd, line, strlen(line));
+		ssize_t n = write(conn->fd, lines[format], lengths[format]);
 		if (n < 0) {
 			ipc_server_close_connection(conn);
 		}
 	}
 
 	if (event->type != EVENT_REPORT) {
+		/* Reports walk every desktop and allocate a string. Build one
+		 * only when a surviving subscriber can actually receive it. */
+		bool wanted = false;
+		wl_list_for_each(conn, &server->ipc.connections, link) {
+			if (conn->subscribed && filter_matches(conn, EVENT_REPORT)) {
+				wanted = true;
+				break;
+			}
+		}
+		if (!wanted)
+			return;
 		char *report = shale_ipc_build_report(server);
 		struct shale_event rep = {0};
 		rep.type = EVENT_REPORT;
