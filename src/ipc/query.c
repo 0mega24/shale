@@ -3,6 +3,11 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include <scenefx/types/wlr_scene.h>
+#include <wlr/types/wlr_layer_shell_v1.h>
+#include <wlr/types/wlr_output.h>
+#include <wlr/types/wlr_xdg_shell.h>
+
 #include "ipc.h"
 
 struct strbuf {
@@ -381,6 +386,21 @@ static void append_window(struct strbuf *sb, struct shale_server *server,
 	    sb, "\"rectangle\":{\"x\":%d,\"y\":%d,\"width\":%d,\"height\":%d},",
 	    n->rectangle.x, n->rectangle.y, n->rectangle.width,
 	    n->rectangle.height);
+	/* The client's last committed window geometry.  Shale scales it to fit
+	 * the box (less borders), so a mismatch here is visible distortion. */
+	int content_w = 0, content_h = 0;
+	if (toplevel->xdg_toplevel != NULL) {
+		content_w = toplevel->xdg_toplevel->base->geometry.width;
+		content_h = toplevel->xdg_toplevel->base->geometry.height;
+	} else {
+		struct wlr_surface *surface = shale_toplevel_surface(toplevel);
+		if (surface != NULL) {
+			content_w = surface->current.width;
+			content_h = surface->current.height;
+		}
+	}
+	sb_appendf(sb, "\"content_size\":{\"width\":%d,\"height\":%d},",
+		   content_w, content_h);
 	sb_append(sb, "\"monitor\":");
 	if (m != NULL) {
 		sb_appendf(sb, "{\"id\":\"0x%x\",\"name\":", m->id);
@@ -745,5 +765,90 @@ char *ipc_json_event(const struct shale_event *e) {
 	}
 
 	sb_append(&sb, "}");
+	return sb.data;
+}
+
+static void append_blur_stats(struct strbuf *sb, struct shale_server *server,
+			      struct wlr_scene_blur *blur,
+			      const struct shale_blur_stats *stats) {
+	char blocker[160];
+	shale_fx_blur_describe_blocker(server, stats, blocker, sizeof(blocker));
+	sb_appendf(sb, "\"path\":\"%s\",\"live\":%s,\"blocked_by\":",
+		   shale_blur_path_name(stats->path),
+		   shale_blur_path_is_live(stats->path) ? "true" : "false");
+	if (stats->blocker)
+		json_escape_append(sb, blocker);
+	else
+		sb_append(sb, "null");
+	sb_appendf(sb,
+		   ",\"strength\":%.3f,\"alpha\":%.3f,\"bottom_layer_only\":%s,"
+		   "\"size\":[%d,%d],\"frames\":{\"live\":%llu,\"cached\":%llu}}",
+		   blur->strength, blur->alpha,
+		   blur->should_only_blur_bottom_layer ? "true" : "false",
+		   blur->width, blur->height,
+		   (unsigned long long)stats->live_frames,
+		   (unsigned long long)stats->cached_frames);
+}
+
+char *ipc_json_blur(struct shale_server *server) {
+	struct strbuf sb;
+	sb_init(&sb);
+	const struct blur_data *k = &server->scene->WLR_PRIVATE.blur_data;
+	sb_appendf(&sb,
+		   "{\"version\":2,\"type\":\"blur\",\"kernel\":{"
+		   "\"folded_strength\":%.3f,\"passes\":%d,\"radius\":%.3f,"
+		   "\"reach_px\":%d,\"noise\":%.4f,\"brightness\":%.4f,"
+		   "\"contrast\":%.4f,\"saturation\":%.4f},\"outputs\":[",
+		   server->blur_kernel_strength, k->num_passes, k->radius,
+		   blur_data_calc_size((struct blur_data *)k), k->noise,
+		   k->brightness, k->contrast, k->saturation);
+	bool first = true;
+	struct shale_output *output;
+	wl_list_for_each(output, &server->outputs, link) {
+		sb_append(&sb, first ? "{" : ",{");
+		first = false;
+		sb_append(&sb, "\"name\":");
+		json_escape_append(&sb, output->wlr_output->name);
+		bool cache = output->optimized_blur &&
+			     output->optimized_blur->node.enabled;
+		sb_appendf(&sb,
+			   ",\"background_cache\":%s,\"background_dirty\":%s,"
+			   "\"frames\":%llu,\"background_rebuilds\":%llu}",
+			   cache ? "true" : "false",
+			   cache && output->optimized_blur->dirty ? "true" : "false",
+			   (unsigned long long)output->blur_frames,
+			   (unsigned long long)output->blur_cache_rebuilds);
+	}
+	sb_append(&sb, "],\"nodes\":[");
+	first = true;
+	struct shale_toplevel *top;
+	wl_list_for_each(top, &server->capture_toplevels, capture_link) {
+		if (!top->blur || !top->blur->node.enabled)
+			continue;
+		sb_append(&sb, first ? "{" : ",{");
+		first = false;
+		sb_append(&sb, "\"kind\":\"window\",\"id\":");
+		if (top->node)
+			sb_appendf(&sb, "\"0x%x\"", top->node->id);
+		else
+			sb_append(&sb, "null");
+		const char *app_id = shale_toplevel_app_id(top);
+		sb_append(&sb, ",\"app_id\":");
+		json_escape_append(&sb, app_id ? app_id : "");
+		sb_append(&sb, ",");
+		append_blur_stats(&sb, server, top->blur, &top->blur_stats);
+	}
+	struct shale_layer_surface *layer;
+	wl_list_for_each(layer, &server->layer_surfaces, link) {
+		if (!layer->blur || !layer->blur->node.enabled)
+			continue;
+		sb_append(&sb, first ? "{" : ",{");
+		first = false;
+		sb_append(&sb, "\"kind\":\"layer\",\"namespace\":");
+		json_escape_append(&sb, layer->layer_surface->namespace);
+		sb_append(&sb, ",");
+		append_blur_stats(&sb, server, layer->blur, &layer->blur_stats);
+	}
+	sb_append(&sb, "]}");
 	return sb.data;
 }

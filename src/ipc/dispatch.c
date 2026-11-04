@@ -84,45 +84,52 @@ static int count_blur_excluded(struct shale_server *server) {
 	return ctx.count;
 }
 
-static void count_active_blur_leaf(struct shale_node *node, void *data) {
-	int *count = data;
-	if (node != NULL && node->client != NULL &&
-	    node->client->blur != NULL && node->client->blur->node.enabled) {
-		(*count)++;
+struct blur_tally {
+	int active;
+	/* Sampling SceneFX's preblurred background cache instead of
+	 * re-blurring the live framebuffer every damaged frame. */
+	int cached;
+};
+
+static void tally_blur(struct wlr_scene_blur *blur, struct blur_tally *t) {
+	if (blur == NULL || !blur->node.enabled) {
+		return;
+	}
+	t->active++;
+	if (blur->should_only_blur_bottom_layer && blur->strength >= 1.0f) {
+		t->cached++;
 	}
 }
 
-static int count_active_blur_nodes(struct shale_server *server) {
-	int count = 0;
+static void count_active_blur_leaf(struct shale_node *node, void *data) {
+	if (node != NULL && node->client != NULL) {
+		tally_blur(node->client->blur, data);
+	}
+}
+
+static struct blur_tally count_active_blur_nodes(struct shale_server *server) {
+	struct blur_tally t = {0};
 	for (struct shale_monitor *m = server->mon_head; m != NULL;
 	     m = m->next) {
 		for (struct shale_desktop *d = m->desk_head; d != NULL;
 		     d = d->next) {
 			shale_tree_for_each_leaf(
-			    d->root, count_active_blur_leaf, &count);
+			    d->root, count_active_blur_leaf, &t);
 		}
 	}
 	struct shale_floating_entry *floating;
 	wl_list_for_each(floating, &server->floating.entries, link) {
-		if (floating->toplevel->blur != NULL &&
-		    floating->toplevel->blur->node.enabled) {
-			count++;
-		}
+		tally_blur(floating->toplevel->blur, &t);
 	}
 	struct shale_scratchpad_entry *scratch;
 	wl_list_for_each(scratch, &server->scratchpad.entries, link) {
-		if (scratch->toplevel->blur != NULL &&
-		    scratch->toplevel->blur->node.enabled) {
-			count++;
-		}
+		tally_blur(scratch->toplevel->blur, &t);
 	}
 	struct shale_layer_surface *layer;
 	wl_list_for_each(layer, &server->layer_surfaces, link) {
-		if (layer->blur != NULL && layer->blur->node.enabled) {
-			count++;
-		}
+		tally_blur(layer->blur, &t);
 	}
-	return count;
+	return t;
 }
 
 static char *json_escape_string(const char *s) {
@@ -1336,6 +1343,9 @@ static struct ipc_response exec_query(struct shale_server *server,
 	if (cmd->groups) {
 		return resp_ok(ipc_json_groups(server));
 	}
+	if (cmd->blur) {
+		return resp_ok(ipc_json_blur(server));
+	}
 	if (cmd->history) {
 		return resp_ok(ipc_json_history(server));
 	}
@@ -1469,26 +1479,19 @@ static struct ipc_response exec_query(struct shale_server *server,
 		if (uptime_s > 0.0) {
 			fps = (double)server->perf.frames / uptime_s;
 		}
-		int blur_active = count_active_blur_nodes(server);
-		uint64_t cache_hits = 0, cache_misses = 0;
-		struct shale_output *output;
-		wl_list_for_each(output, &server->outputs, link) {
-			if (output->scene_output != NULL) {
-				cache_hits += output->scene_output->blur_cache_hits;
-				cache_misses += output->scene_output->blur_cache_misses;
-			}
-		}
+		struct blur_tally blur = count_active_blur_nodes(server);
 		char *buf = shale_xcalloc(1, 512);
 		snprintf(buf, 512,
 			 "{\"version\":2,\"type\":\"perf\","
 			 "\"uptime_s\":%.2f,\"frames\":%llu,\"fps\":%.2f,"
+			 "\"frames_rendered\":%llu,\"damage_px\":%llu,"
 			 "\"commit_us\":{\"avg\":%.3f,\"max\":%.3f},"
-			 "\"blur_nodes_active\":%d,"
-			 "\"blur_cache\":{\"hits\":%llu,\"misses\":%llu}}",
+			 "\"blur_nodes_active\":%d,\"blur_nodes_cached\":%d,"
+			 "\"blur_renderer\":\"upstream-scenefx\"}",
 			 uptime_s, (unsigned long long)server->perf.frames, fps,
-			 avg_commit_us, max_commit_us, blur_active,
-			 (unsigned long long)cache_hits,
-			 (unsigned long long)cache_misses);
+			 (unsigned long long)server->perf.frames_rendered,
+			 (unsigned long long)server->perf.damage_px,
+			 avg_commit_us, max_commit_us, blur.active, blur.cached);
 		return resp_ok(buf);
 	}
 	return resp_err("query requires at least one output flag");

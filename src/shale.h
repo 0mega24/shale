@@ -593,6 +593,12 @@ struct shale_idle_state {
 struct shale_perf_stats {
 	uint64_t start_ns;
 	uint64_t frames;
+	/* Frame events that had damage to render (frames counts every
+	 * frame event, including the idle one after each commit). */
+	uint64_t frames_rendered;
+	/* Damaged buffer pixels submitted by those frames, before blur
+	 * padding is added by the renderer. */
+	uint64_t damage_px;
 	uint64_t commit_ns_total;
 	uint64_t commit_ns_max;
 	uint64_t window_start_ns;

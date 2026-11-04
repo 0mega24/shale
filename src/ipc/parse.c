@@ -1015,6 +1015,8 @@ static bool parse_query(int argc, char **argv, struct ipc_query_command *out,
 			out->effects = true;
 		} else if (strcmp(a, "--perf") == 0) {
 			out->perf = true;
+		} else if (strcmp(a, "--blur") == 0) {
+			out->blur = true;
 		} else if (flag_is(a, "-R", "--roles")) {
 			out->roles = true;
 		} else if (flag_is(a, "-G", "--groups")) {
@@ -1058,10 +1060,11 @@ static bool parse_query(int argc, char **argv, struct ipc_query_command *out,
 	}
 	if (!out->nodes && !out->desktops && !out->monitors && !out->tree &&
 	    !out->history && !out->stack && !out->windows && !out->effects &&
-	    !out->perf && !out->roles && !out->groups) {
+	    !out->perf && !out->blur && !out->roles && !out->groups) {
 		snprintf(err, errlen,
 			 "query requires at least one of "
-			 "-N/-D/-M/-T/-H/-S/-R/-G/--windows/--effects/--perf");
+			 "-N/-D/-M/-T/-H/-S/-R/-G/--windows/--effects/--perf/"
+			 "--blur");
 		return false;
 	}
 	return true;

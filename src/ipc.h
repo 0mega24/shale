@@ -197,7 +197,7 @@ struct ipc_group_command {
 
 struct ipc_query_command {
 	bool nodes, desktops, monitors, tree, history, stack, windows, names,
-	    effects, perf;
+	    effects, perf, blur;
 	bool roles, groups;
 	bool json;
 	bool has_m_sel, has_d_sel, has_n_sel;
@@ -342,6 +342,7 @@ char *ipc_json_monitors(struct shale_server *server,
 			struct shale_desktop *scope_d);
 char *ipc_json_roles(struct shale_server *server);
 char *ipc_json_groups(struct shale_server *server);
+char *ipc_json_blur(struct shale_server *server);
 
 char *shale_wm_dump_state(struct shale_server *server);
 bool shale_wm_load_state(struct shale_server *server, const char *path,

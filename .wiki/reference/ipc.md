@@ -239,12 +239,15 @@ desktop mutation, focus, rename, or swap.
 | `-T`, `--tree` | | dump the selected subtree as JSON |
 | `-H`, `--history` | | dump focus history as JSON |
 | `-S`, `--stack` | | dump stacking order as JSON |
+| `-R`, `--roles` | | dump monitor roles, their bound identities and disconnect policies as JSON (§13) |
+| `-G`, `--groups` | | dump workspace groups and their role→desktop members as JSON (§13) |
 | `-m`, `-d`, `-n` | `SEL` | scope the query to a monitor/desktop/node selector |
 | `--names` | | print names instead of IDs where applicable |
-| `--windows` | | dump all switchable windows as JSON objects with node ID, app_id, title, state, layer, focus/visibility, geometry, monitor, and desktop (shale extension; useful for rofi script-mode switchers) |
+| `--windows` | | dump all switchable windows as JSON objects with node ID, app_id, title, state, layer, focus/visibility, geometry, the client's committed `content_size` (Shale scales it to fill the box less borders, so a mismatch means stretched or squished content), monitor, and desktop (shale extension; useful for rofi script-mode switchers) |
 | `--effects` | | dump scenefx-backed effect state as JSON (shale extension) |
-| `--perf` | | dump live frame-commit timing as JSON: uptime, frame count, fps, avg/max `wlr_scene_output_commit` time in µs, and the number of currently-enabled per-window blur nodes (shale extension; see `output_frame()` in src/output.c for how these are sampled) |
-| `--json` | | with `-M`, emit the identity-bearing monitor object array from §6 instead of the terse name list; no effect on `-N`/`-D` (still terse) or `-T`/`-H`/`-S`/`--windows`/`--effects`/`--perf` (already JSON) |
+| `--perf` | | dump live frame-commit timing as JSON: uptime, frame count, fps, avg/max `wlr_scene_output_commit` time in µs, the number of currently-enabled blur nodes (`blur_nodes_active`) and how many of them sample the preblurred background cache (`blur_nodes_cached`) (shale extension; see `output_frame()` in src/output.c for how these are sampled) |
+| `--blur` | | dump blur render state as JSON (shale extension): the folded global kernel (`folded_strength`, `passes`, fractional `radius`, `reach_px` sample reach), per-output background cache state and counters (`frames`, `background_rebuilds`), and one entry per enabled blur node (window or layer surface) with its `path` (`cached`, `cached:xray`, or `live:<reason>` — `not-tiled`, `animating`, `no-background-cache`, `cross-output`, `backdrop-in-reach`, `reduced-strength`, `layer-surface`), `blocked_by` for `backdrop-in-reach`, and `frames.live`/`frames.cached` counting frames whose damage reached the node and were re-blurred vs served from the cache. Path transitions are also logged at debug level (`shale -d`) as `blur: window 0x… (app) old -> new`. |
+| `--json` | | with `-M`, emit the identity-bearing monitor object array from §6 instead of the terse name list; no effect on `-N`/`-D` (still terse) or `-T`/`-H`/`-S`/`--windows`/`--effects`/`--perf`/`--blur` (already JSON) |
 
 > **Deliberate bspc divergence:** `-T`/`--tree` with no `-n` selector dumps
 > only the tiled BSP tree. Floating nodes are detached from that tree
