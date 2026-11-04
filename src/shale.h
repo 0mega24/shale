@@ -342,10 +342,20 @@ struct shale_config_entry {
 	char value[256];
 	bool from_lua;
 	struct wl_list link;
+	uint32_t hash;
+	struct shale_config_entry *hash_next;
 };
+
+#define SHALE_CONFIG_BUCKETS 512
 
 struct shale_config {
 	struct wl_list entries; /* shale_config_entry.link */
+	/* Hashed index over entries: effects code reads config on every
+	 * client commit, so lookups must not scan the list. */
+	struct shale_config_entry *buckets[SHALE_CONFIG_BUCKETS];
+	/* Scoped keys ("desktop:", "monitor:", "role:") present, so scoped
+	 * reads can skip building and probing keys that cannot exist. */
+	unsigned scoped_desktop, scoped_monitor, scoped_role;
 };
 
 struct shale_rule {

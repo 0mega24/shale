@@ -134,15 +134,67 @@ static const struct default_kv defaults[] = {
     {"idle.power_fade_duration_ms", "500"},
 };
 
+static uint32_t key_hash(const char *key) {
+	uint32_t h = 2166136261u; /* FNV-1a */
+	for (const unsigned char *p = (const unsigned char *)key; *p; p++) {
+		h ^= *p;
+		h *= 16777619u;
+	}
+	return h;
+}
+
+static unsigned *scope_counter(struct shale_config *config, const char *key) {
+	if (strncmp(key, "desktop:", 8) == 0)
+		return &config->scoped_desktop;
+	if (strncmp(key, "monitor:", 8) == 0)
+		return &config->scoped_monitor;
+	if (strncmp(key, "role:", 5) == 0)
+		return &config->scoped_role;
+	return NULL;
+}
+
 static struct shale_config_entry *find_entry(struct shale_server *server,
 					     const char *key) {
-	struct shale_config_entry *e;
-	wl_list_for_each(e, &server->config.entries, link) {
-		if (strcmp(e->key, key) == 0) {
+	uint32_t h = key_hash(key);
+	for (struct shale_config_entry *e =
+		 server->config.buckets[h % SHALE_CONFIG_BUCKETS];
+	     e != NULL; e = e->hash_next) {
+		if (e->hash == h && strcmp(e->key, key) == 0) {
 			return e;
 		}
 	}
 	return NULL;
+}
+
+static struct shale_config_entry *entry_create(struct shale_server *server,
+					       const char *key) {
+	struct shale_config_entry *e = shale_xcalloc(1, sizeof(*e));
+	snprintf(e->key, sizeof(e->key), "%s", key);
+	e->hash = key_hash(e->key);
+	struct shale_config_entry **bucket =
+	    &server->config.buckets[e->hash % SHALE_CONFIG_BUCKETS];
+	e->hash_next = *bucket;
+	*bucket = e;
+	unsigned *count = scope_counter(&server->config, e->key);
+	if (count != NULL)
+		(*count)++;
+	wl_list_insert(&server->config.entries, &e->link);
+	return e;
+}
+
+static void entry_destroy(struct shale_server *server,
+			  struct shale_config_entry *e) {
+	struct shale_config_entry **p =
+	    &server->config.buckets[e->hash % SHALE_CONFIG_BUCKETS];
+	while (*p != NULL && *p != e)
+		p = &(*p)->hash_next;
+	if (*p == e)
+		*p = e->hash_next;
+	unsigned *count = scope_counter(&server->config, e->key);
+	if (count != NULL && *count > 0)
+		(*count)--;
+	wl_list_remove(&e->link);
+	free(e);
 }
 
 static void scoped_key(char *out, size_t out_len, const char *scope,
@@ -156,6 +208,7 @@ static void scoped_key_name(char *out, size_t out_len, const char *scope,
 }
 
 void shale_config_init(struct shale_server *server) {
+	memset(&server->config, 0, sizeof(server->config));
 	wl_list_init(&server->config.entries);
 	shale_config_reset(server);
 }
@@ -163,8 +216,7 @@ void shale_config_init(struct shale_server *server) {
 void shale_config_reset(struct shale_server *server) {
 	struct shale_config_entry *e, *tmp;
 	wl_list_for_each_safe(e, tmp, &server->config.entries, link) {
-		wl_list_remove(&e->link);
-		free(e);
+		entry_destroy(server, e);
 	}
 	for (size_t i = 0; i < sizeof(defaults) / sizeof(defaults[0]); i++) {
 		shale_config_set(server, defaults[i].key, defaults[i].value);
@@ -183,9 +235,7 @@ static bool config_set(struct shale_server *server, const char *key,
 		       const char *value, bool from_lua) {
 	struct shale_config_entry *e = find_entry(server, key);
 	if (e == NULL) {
-		e = shale_xcalloc(1, sizeof(*e));
-		snprintf(e->key, sizeof(e->key), "%s", key);
-		wl_list_insert(&server->config.entries, &e->link);
+		e = entry_create(server, key);
 	}
 	char previous[sizeof(e->value)];
 	snprintf(previous, sizeof(previous), "%s", e->value);
@@ -215,15 +265,15 @@ void shale_config_clear_lua_owned(struct shale_server *server) {
 	struct shale_config_entry *e, *tmp;
 	wl_list_for_each_safe(e, tmp, &server->config.entries, link) {
 		if (e->from_lua) {
-			wl_list_remove(&e->link);
-			free(e);
+			entry_destroy(server, e);
 		}
 	}
 }
 
 const char *shale_config_get_for_role(struct shale_server *server,
 				      const char *role_name, const char *key) {
-	if (role_name != NULL && role_name[0] != '\0') {
+	if (role_name != NULL && role_name[0] != '\0' &&
+	    server->config.scoped_role > 0) {
 		char scoped[256];
 		scoped_key_name(scoped, sizeof(scoped), "role", role_name, key);
 		const char *v = shale_config_get(server, scoped);
@@ -239,8 +289,11 @@ const char *shale_config_get_for_monitor(struct shale_server *server,
 					 const char *key) {
 	if (m != NULL) {
 		char scoped[256];
-		scoped_key(scoped, sizeof(scoped), "monitor", m->id, key);
-		const char *v = shale_config_get(server, scoped);
+		const char *v = NULL;
+		if (server->config.scoped_monitor > 0) {
+			scoped_key(scoped, sizeof(scoped), "monitor", m->id, key);
+			v = shale_config_get(server, scoped);
+		}
 		if (v != NULL) {
 			return v;
 		}
@@ -256,8 +309,11 @@ const char *shale_config_get_for_desktop(struct shale_server *server,
 					 const char *key) {
 	if (d != NULL) {
 		char scoped[256];
-		scoped_key(scoped, sizeof(scoped), "desktop", d->id, key);
-		const char *v = shale_config_get(server, scoped);
+		const char *v = NULL;
+		if (server->config.scoped_desktop > 0) {
+			scoped_key(scoped, sizeof(scoped), "desktop", d->id, key);
+			v = shale_config_get(server, scoped);
+		}
 		if (v != NULL) {
 			return v;
 		}
