@@ -103,6 +103,21 @@ subdir('src')
 subdir('shalec')
 subdir('test')
 
+# IPC/config reference generated from the parser, compiled defaults and the
+# wiki on every build: build/reference.html. `ninja reference` also refreshes
+# contrib/reference-config.lua; `meson test reference_drift` fails on drift.
+python3 = find_program('python3')
+gen_reference = files('scripts/gen-reference.py')
+custom_target('reference-html',
+  output: 'reference.html',
+  command: [python3, gen_reference, '--html', '@OUTPUT@'],
+  build_always_stale: true,
+  build_by_default: true)
+run_target('reference',
+  command: [python3, gen_reference, '--lua', '--html',
+            meson.current_build_dir() / 'reference.html'])
+test('reference_drift', python3, args: [gen_reference, '--check'], suite: 'unit')
+
 # Session integration is installed alongside the compositor, not left as examples.
 session_conf = configuration_data()
 session_conf.set('SHALE_SESSION_EXEC', join_paths(get_option('prefix'), get_option('bindir'), 'shale-session'))

@@ -49,6 +49,23 @@ Libinput settings are applied only where the device supports them: `input.tap_to
 
 `render.allow_tearing=false` is opt-in: when enabled, fullscreen application tearing hints may request an asynchronous DRM commit; unsupported attempts fall back to synchronized presentation. Fractional-scale protocol hints are supported, while output configuration accepts integer scales only. See the [protocol catalogue](wayland-protocols.md) for capability gates and exact validation limits, and [session integration](session-integration.md) for installed login/portal files.
 
+| Key | Type | Default | Meaning / effective constraints |
+| --- | --- | --- | --- |
+| `keyboard.rules` | XKB string | empty | XKB rules; empty inherits `XKB_DEFAULT_RULES` |
+| `keyboard.model` | XKB string | empty | XKB model; empty inherits the environment |
+| `keyboard.layout` | XKB string | empty | Comma-separated layouts, e.g. `us,de` |
+| `keyboard.variant` | XKB string | empty | Per-layout variants |
+| `keyboard.options` | XKB string | empty | XKB options, e.g. `caps:escape` |
+| `keyboard.repeat_rate` | integer Hz | `25` | Application key repeat rate; `0` disables client repeat |
+| `keyboard.repeat_delay_ms` | integer ms | `600` | Application key repeat delay |
+| `input.tap_to_click` | boolean | `true` | Touchpad tap-to-click where supported |
+| `input.natural_scroll` | boolean | `false` | Reverse scroll direction where supported |
+| `input.left_handed` | boolean | `false` | Swap primary/secondary buttons where supported |
+| `input.accel_speed` | number | `0` | Pointer acceleration, -1 to 1 |
+| `input.accel_profile` | enum | `adaptive` | `adaptive` or `flat` |
+| `input.tablet_output` | output name | empty | Map tablets to one output; empty uses the whole layout |
+| `render.allow_tearing` | boolean | `false` | Let fullscreen tearing hints request asynchronous commits |
+
 ## Lua configuration
 
 ### Load and reload behavior

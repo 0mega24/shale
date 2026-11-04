@@ -1,0 +1,286 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Shale Reference</title>
+<style>
+:root {
+  --bg: #f6f7f9; --panel: #ffffff; --ink: #1b2129; --muted: #5d6875;
+  --line: #dde2e8; --accent: #1f8a8a; --accent-ink: #ffffff; --chip: #eef2f5;
+  --warn: #b25b00; --warn-bg: #fff4e5; --bad: #b3261e; --bad-bg: #fdecea;
+  --ok: #1e7d3c; --code: #f0f3f6; --edited: #fff7d6;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #12161b; --panel: #1a1f26; --ink: #e3e8ee; --muted: #93a0ad;
+    --line: #2b333d; --accent: #5cc4c4; --accent-ink: #0d1114; --chip: #232a33;
+    --warn: #f0a24a; --warn-bg: #2d2214; --bad: #f2827a; --bad-bg: #2f1a19;
+    --ok: #6fd18e; --code: #222a33; --edited: #3a3417;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #12161b; --panel: #1a1f26; --ink: #e3e8ee; --muted: #93a0ad;
+  --line: #2b333d; --accent: #5cc4c4; --accent-ink: #0d1114; --chip: #232a33;
+  --warn: #f0a24a; --warn-bg: #2d2214; --bad: #f2827a; --bad-bg: #2f1a19;
+  --ok: #6fd18e; --code: #222a33; --edited: #3a3417;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--ink);
+  font: 15px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; }
+code, kbd, .mono { font-family: ui-monospace, "JetBrains Mono", Menlo, monospace; font-size: .9em; }
+header { position: sticky; top: 0; z-index: 2; background: var(--panel);
+  border-bottom: 1px solid var(--line); padding: 12px 16px; display: flex;
+  flex-wrap: wrap; gap: 10px; align-items: center; }
+header h1 { font-size: 17px; margin: 0 8px 0 0; letter-spacing: .01em; }
+header h1 span { color: var(--muted); font-weight: 400; }
+nav { display: flex; gap: 4px; flex-wrap: wrap; }
+nav button, .btn { border: 1px solid var(--line); background: var(--panel); color: var(--ink);
+  border-radius: 7px; padding: 5px 11px; font: inherit; font-size: 14px; cursor: pointer; }
+nav button[aria-selected="true"] { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+nav .count { opacity: .7; font-size: 12px; margin-left: 4px; }
+#search { flex: 1 1 220px; min-width: 0; padding: 7px 10px; border-radius: 7px;
+  border: 1px solid var(--line); background: var(--bg); color: var(--ink); font: inherit; }
+main { max-width: 1180px; margin: 0 auto; padding: 18px 16px 60px; }
+.layout { display: grid; grid-template-columns: 190px 1fr; gap: 22px; }
+aside { position: sticky; top: 76px; align-self: start; display: flex; flex-direction: column; gap: 2px; }
+aside a { color: var(--muted); text-decoration: none; padding: 3px 8px; border-radius: 6px; font-size: 14px; }
+aside a:hover { background: var(--chip); color: var(--ink); }
+section.subject { background: var(--panel); border: 1px solid var(--line); border-radius: 10px;
+  padding: 14px 16px; margin-bottom: 16px; scroll-margin-top: 80px; }
+section.subject h2 { margin: 0 0 2px; font-size: 18px; }
+section.subject h2 .alias { color: var(--muted); font-weight: 400; font-size: 14px; }
+.summary { color: var(--muted); margin: 0 0 10px; font-size: 14px; }
+.entry { border-top: 1px solid var(--line); padding: 9px 0; display: grid;
+  grid-template-columns: minmax(150px, 230px) 1fr; gap: 4px 16px; }
+.entry .names code { background: var(--code); padding: 1px 5px; border-radius: 4px; margin-right: 4px; }
+.entry .args { color: var(--muted); font-size: 13px; display: block; margin-top: 2px; word-break: break-word; }
+.entry .desc { font-size: 14px; }
+.chips { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
+.chip { background: var(--chip); border-radius: 999px; padding: 0 8px; font-size: 12px; }
+.badge { display: inline-block; font-size: 11px; font-weight: 600; letter-spacing: .03em;
+  text-transform: uppercase; border-radius: 4px; padding: 1px 6px; margin-left: 6px; vertical-align: 1px; }
+.badge.warn { color: var(--warn); background: var(--warn-bg); }
+.badge.bad { color: var(--bad); background: var(--bad-bg); }
+.badge.kind { color: var(--muted); background: var(--chip); }
+.copy { float: right; font-size: 12px; padding: 2px 8px; }
+table { width: 100%; border-collapse: collapse; background: var(--panel);
+  border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
+th, td { text-align: left; padding: 7px 10px; border-bottom: 1px solid var(--line); vertical-align: top; font-size: 14px; }
+th { font-size: 12px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); background: var(--bg); }
+td.key code { font-weight: 600; }
+td input { width: 100%; min-width: 90px; font: inherit; font-size: 13px; padding: 3px 6px;
+  border: 1px solid var(--line); border-radius: 5px; background: var(--bg); color: var(--ink); }
+tr.edited td { background: var(--edited); }
+.sites { color: var(--muted); font-size: 12px; }
+.toolbar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 12px; }
+.toolbar select { font: inherit; padding: 5px 8px; border-radius: 7px; border: 1px solid var(--line);
+  background: var(--panel); color: var(--ink); }
+pre.out { background: var(--code); border: 1px solid var(--line); border-radius: 10px; padding: 12px;
+  overflow: auto; max-height: 420px; font-size: 13px; }
+.grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+.card { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; }
+.card h3 { margin: 0 0 8px; font-size: 15px; }
+.empty { color: var(--ok); font-weight: 600; }
+.hidden { display: none !important; }
+.note { color: var(--muted); font-size: 13px; }
+.tablewrap { overflow-x: auto; }
+@media (max-width: 760px) {
+  .layout, .grid2 { grid-template-columns: 1fr; }
+  aside { position: static; flex-direction: row; flex-wrap: wrap; }
+  .entry { grid-template-columns: 1fr; }
+  td.sitescol, th.sitescol { display: none; }
+}
+</style>
+</head>
+<body>
+<header>
+  <h1>shale <span>reference</span></h1>
+  <nav id="tabs" role="tablist"></nav>
+  <input id="search" type="search" placeholder="Search commands, flags, keys…" aria-label="Search">
+  <button class="btn" id="theme" title="Toggle theme">◐</button>
+</header>
+<main id="main"></main>
+<script id="data" type="application/json">/*DATA*/null</script>
+<script>
+const model = JSON.parse(document.getElementById('data').textContent);
+const $ = (tag, attrs = {}, ...kids) => {
+  const el = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs)) {
+    if (k === 'class') el.className = v;
+    else if (k.startsWith('on')) el.addEventListener(k.slice(2), v);
+    else el.setAttribute(k, v);
+  }
+  for (const kid of kids.flat()) if (kid != null) el.append(kid.nodeType ? kid : document.createTextNode(kid));
+  return el;
+};
+const store = {
+  get(k, d) { try { return JSON.parse(localStorage.getItem('shale-ref:' + k)) ?? d; } catch { return d; } },
+  set(k, v) { try { localStorage.setItem('shale-ref:' + k, JSON.stringify(v)); } catch {} },
+};
+// Inline `code` from markdown descriptions.
+const rich = text => {
+  const span = $('span');
+  String(text || '').split(/(`[^`]+`)/).forEach(part => span.append(
+    part.startsWith('`') ? $('code', {}, part.slice(1, -1)) : part.replace(/\*\*/g, '')));
+  return span;
+};
+const copy = (text, button) => {
+  navigator.clipboard?.writeText(text).then(() => {
+    const old = button.textContent; button.textContent = 'copied'; setTimeout(() => button.textContent = old, 900);
+  });
+};
+
+const theme = store.get('theme', null);
+if (theme) document.documentElement.dataset.theme = theme;
+document.getElementById('theme').onclick = () => {
+  const dark = matchMedia('(prefers-color-scheme: dark)').matches;
+  const cur = document.documentElement.dataset.theme || (dark ? 'dark' : 'light');
+  const next = cur === 'dark' ? 'light' : 'dark';
+  document.documentElement.dataset.theme = next; store.set('theme', next);
+};
+
+const ipcCount = model.subjects.reduce((n, s) => n + s.entries.length, 0);
+const tabs = [
+  ['ipc', 'IPC', ipcCount],
+  ['config', 'Config', model.config.length],
+  ['selectors', 'Selectors & events', model.lists.selector_refs.length + model.lists.event_types.length],
+  ['lua', 'Lua API', model.lua_globals.length],
+  ['problems', 'Drift', model.problems.length],
+];
+let current = store.get('tab', 'ipc');
+const search = document.getElementById('search');
+search.value = store.get('q', '');
+
+function renderTabs() {
+  const nav = document.getElementById('tabs');
+  nav.replaceChildren(...tabs.map(([id, label, n]) => $('button', {
+    role: 'tab', 'aria-selected': String(id === current),
+    onclick: () => { current = id; store.set('tab', id); render(); },
+  }, label, $('span', { class: 'count' }, String(n)))));
+}
+
+const matches = (q, ...fields) => !q || fields.join(' ').toLowerCase().includes(q);
+
+function renderIpc(q) {
+  const sideLinks = [], sections = [];
+  for (const s of model.subjects) {
+    const entries = s.entries.filter(e => matches(q, s.name, e.names.join(' '), e.args, e.desc, e.values.join(' ')));
+    if (!entries.length && !matches(q, s.name, s.summary)) continue;
+    sideLinks.push($('a', { href: '#ipc-' + s.name }, s.name));
+    const section = $('section', { class: 'subject', id: 'ipc-' + s.name },
+      $('h2', {}, $('code', {}, 'shalec ' + s.name),
+        s.aliases.length ? $('span', { class: 'alias' }, '  alias: ' + s.aliases.join(', ')) : null),
+      $('p', { class: 'summary' }, rich(s.summary || ''), s.line ? $('span', { class: 'note' }, `  · ${s.parser}() src/ipc/parse.c:${s.line}`) : null));
+    if (!s.entries.length) section.append($('p', { class: 'note' }, 'Takes a free-form action template: shalec ' + s.name + ' [IPC command with {}]'));
+    for (const e of (entries.length ? entries : s.entries)) {
+      const btn = $('button', { class: 'btn copy', onclick: ev => copy(`shalec ${s.name} ${e.names[0]}`, ev.target) }, 'copy');
+      section.append($('div', { class: 'entry' },
+        $('div', { class: 'names' }, e.names.map(n => $('code', {}, n)),
+          $('span', { class: 'badge kind' }, e.kind),
+          e.documented ? null : $('span', { class: 'badge bad' }, 'undocumented'),
+          e.args ? $('span', { class: 'args mono' }, e.args) : null),
+        $('div', { class: 'desc' }, btn, rich(e.desc || (e.documented ? '' : 'No description in .wiki/reference/ipc.md')),
+          e.values.length ? $('div', { class: 'chips' }, e.values.map(v => $('span', { class: 'chip mono' }, v))) : null)));
+    }
+    sections.push(section);
+  }
+  return $('div', { class: 'layout' }, $('aside', {}, sideLinks), $('div', {}, sections.length ? sections : $('p', {}, 'No matches.')));
+}
+
+// Config: edits are kept per viewer and turned into a config.lua of overrides.
+let edits = store.get('edits', {});
+const luaValue = (entry, v) => {
+  const kinds = entry.types || [];
+  if (v === 'true' || v === 'false') return v;
+  if ((kinds.includes('int') || kinds.includes('double')) && /^-?\d+(\.\d+)?$/.test(v)) return v;
+  return JSON.stringify(v);
+};
+function overridesLua() {
+  const keys = Object.keys(edits).sort();
+  if (!keys.length) return '-- Edit values in the table to build your overrides.';
+  const byKey = Object.fromEntries(model.config.map(c => [c.key, c]));
+  return 'config({\n' + keys.map(k => `    [${JSON.stringify(k)}] = ${luaValue(byKey[k] || {}, edits[k])},`).join('\n') + '\n})\n';
+}
+function renderConfig(q) {
+  const groups = [...new Set(model.config.map(c => c.key.includes('.') ? c.key.split('.')[0] : 'general'))].sort();
+  let group = store.get('group', 'all');
+  const out = $('pre', { class: 'out' }, overridesLua());
+  const tbody = $('tbody');
+  const fill = () => {
+    tbody.replaceChildren();
+    for (const c of model.config) {
+      const g = c.key.includes('.') ? c.key.split('.')[0] : 'general';
+      if (group !== 'all' && g !== group) continue;
+      const doc = c.doc || {};
+      if (!matches(q, c.key, doc.desc, doc.type, c.default)) continue;
+      const input = $('input', { value: edits[c.key] ?? c.default ?? '', 'aria-label': c.key, class: 'mono' });
+      const row = $('tr', { class: c.key in edits ? 'edited' : '' },
+        $('td', { class: 'key' }, $('code', {}, c.key),
+          c.reserved ? $('span', { class: 'badge warn', title: c.reserved }, 'reserved') : null,
+          c.default == null ? $('span', { class: 'badge bad' }, 'no default') : null,
+          c.doc ? null : $('span', { class: 'badge bad' }, 'undocumented'),
+          c.scopes.length ? $('div', { class: 'note' }, 'scoped: ' + c.scopes.join(', ')) : null),
+        $('td', {}, $('span', { class: 'note' }, doc.type || c.types.join('/') || 'string')),
+        $('td', {}, input, $('div', { class: 'note' }, 'default: ', $('code', {}, c.default === '' ? '(empty)' : String(c.default)))),
+        $('td', {}, rich(doc.desc || c.reserved || '')),
+        $('td', { class: 'sitescol sites mono' }, c.sites.slice(0, 3).join('\n'), c.sites.length > 3 ? ` +${c.sites.length - 3}` : ''));
+      input.addEventListener('input', () => {
+        if (input.value === (c.default ?? '')) delete edits[c.key]; else edits[c.key] = input.value;
+        row.className = c.key in edits ? 'edited' : '';
+        store.set('edits', edits); out.textContent = overridesLua();
+      });
+      tbody.append(row);
+    }
+  };
+  const select = $('select', { 'aria-label': 'Group', onchange: e => { group = e.target.value; store.set('group', group); fill(); } },
+    $('option', { value: 'all' }, 'all groups'), groups.map(g => $('option', { value: g }, g)));
+  select.value = group;
+  fill();
+  const copyBtn = $('button', { class: 'btn', onclick: e => copy(out.textContent, e.target) }, 'copy config.lua');
+  const reset = $('button', { class: 'btn', onclick: () => { edits = {}; store.set('edits', edits); render(); } }, 'reset edits');
+  return $('div', {},
+    $('div', { class: 'toolbar' }, select, $('span', { class: 'note' },
+      'Edit any value to build a config of your overrides. The full file with every default is contrib/reference-config.lua.')),
+    $('div', { class: 'tablewrap' }, $('table', {}, $('thead', {}, $('tr', {},
+      $('th', {}, 'Key'), $('th', {}, 'Type'), $('th', {}, 'Value'), $('th', {}, 'Meaning'), $('th', { class: 'sitescol' }, 'Read at'))), tbody)),
+    $('h3', {}, 'Your overrides'), $('div', { class: 'toolbar' }, copyBtn, reset), out,
+    model.patterns.length ? $('p', { class: 'note' }, 'Dynamic keys: ', model.patterns.map(p => $('code', {}, p + ' '))) : null);
+}
+
+function renderSelectors(q) {
+  const list = (title, items, note) => $('div', { class: 'card' }, $('h3', {}, title), note ? $('p', { class: 'note' }, note) : null,
+    $('div', { class: 'chips' }, items.filter(i => matches(q, i)).map(i => $('span', { class: 'chip mono' }, i))));
+  return $('div', { class: 'grid2' },
+    list('Selector references', model.lists.selector_refs, 'focused, last, … and directions; monitors resolve directions geometrically.'),
+    list('Selector filters', model.lists.selector_filters, 'Chain with dots, negate with ! or ~: next.local.!hidden'),
+    list('Event types', model.lists.event_types, 'shalec subscribe [TYPE...] [--json]'));
+}
+
+function renderLua(q) {
+  return $('div', { class: 'card' }, $('h3', {}, 'Lua globals'),
+    $('p', { class: 'note' }, 'Registered in src/config_lua.c. See .wiki/reference/configuration-and-features.md for signatures.'),
+    $('div', { class: 'chips' }, model.lua_globals.filter(g => matches(q, g)).map(g => $('span', { class: 'chip mono' }, g + '()'))));
+}
+
+function renderProblems(q) {
+  if (!model.problems.length) return $('div', { class: 'card' }, $('p', { class: 'empty' },
+    'No drift: every parser flag and verb is documented, and every config key has a compiled default, matching fallbacks and documentation.'),
+    $('p', { class: 'note' }, 'meson test reference_drift enforces this.'));
+  return $('div', { class: 'tablewrap' }, $('table', {}, $('thead', {}, $('tr', {}, $('th', {}, 'Kind'), $('th', {}, 'Item'), $('th', {}, 'Detail'))),
+    $('tbody', {}, model.problems.filter(p => matches(q, p.kind, p.item, p.detail)).map(p => $('tr', {},
+      $('td', {}, $('span', { class: 'badge bad' }, p.kind)), $('td', {}, $('code', {}, p.item), ' ', $('span', { class: 'note' }, p.where)), $('td', {}, p.detail))))));
+}
+
+function render() {
+  renderTabs();
+  const q = search.value.trim().toLowerCase();
+  const view = { ipc: renderIpc, config: renderConfig, selectors: renderSelectors, lua: renderLua, problems: renderProblems }[current] || renderIpc;
+  document.getElementById('main').replaceChildren(view(q));
+}
+let timer;
+search.addEventListener('input', () => { clearTimeout(timer); timer = setTimeout(() => { store.set('q', search.value); render(); }, 120); });
+render();
+</script>
+</body>
+</html>

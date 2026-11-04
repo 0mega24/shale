@@ -68,6 +68,7 @@ static const struct default_kv defaults[] = {
     {"dim_inactive.urgent_color", "#900000FF"},
     {"corner.radius", "0"},
     {"corner.sdf.enabled", "false"},
+    /* reserved: inert since the SDF pass replaced scene masks */
     {"corner.mask_color", "#00000000"},
     {"floating.width_ratio", "0.5"},
     {"floating.height_ratio", "0.6"},
@@ -124,6 +125,7 @@ static const struct default_kv defaults[] = {
     {"layout.min_window_height", "60"},
     {"layout.min_window_width_ratio", "0.10"},
     {"layout.min_window_height_ratio", "0.10"},
+    /* reserved: float is the only overflow behavior (F-14) */
     {"bsp.overflow_policy", "float"},
     {"session.vt_switching", "true"},
     {"pointer_modifier", "super"},

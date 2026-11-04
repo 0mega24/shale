@@ -419,6 +419,43 @@ if wayland_client.found()
     suite: 'contract',
   )
   test(
+    'reference_config_contract',
+    find_program('reference_config_contract.py'),
+    depends: [shale_exe, shalec_exe],
+    env: {
+      'SHALE_BIN': shale_exe.full_path(),
+      'SHALEC_BIN': shalec_exe.full_path(),
+    },
+    timeout: 60,
+    suite: 'contract',
+  )
+  test(
+    'monitor_mirror_contract',
+    find_program('monitor_mirror_contract.py'),
+    depends: [shale_exe, shalec_exe, headless_client_exe, session_lock_client_exe],
+    env: {
+      'SHALE_BIN': shale_exe.full_path(),
+      'SHALEC_BIN': shalec_exe.full_path(),
+      'HEADLESS_CLIENT_BIN': headless_client_exe.full_path(),
+      'LOCK_CLIENT_BIN': session_lock_client_exe.full_path(),
+    },
+    timeout: 60,
+    suite: 'contract',
+  )
+  test(
+    'keyboard_move_contract',
+    find_program('keyboard_move_contract.py'),
+    depends: [shale_exe, shalec_exe, headless_client_exe, input_driver_exe],
+    env: {
+      'SHALE_BIN': shale_exe.full_path(),
+      'SHALEC_BIN': shalec_exe.full_path(),
+      'HEADLESS_CLIENT_BIN': headless_client_exe.full_path(),
+      'INPUT_DRIVER_BIN': input_driver_exe.full_path(),
+    },
+    timeout: 60,
+    suite: 'contract',
+  )
+  test(
     'contract_floating_close',
     contract_floating_close_test,
     depends: [shale_exe, shalec_exe, headless_client_exe],
