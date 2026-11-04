@@ -1600,6 +1600,8 @@ static struct ipc_response exec_config(struct shale_server *server,
 			}
 			shale_config_set_for_role(server, cmd->scope_role_name,
 						  cmd->key, cmd->value);
+			if (strncmp(cmd->key, "underscan.", 10) == 0)
+				shale_layer_configure_all(server);
 			return resp_ok(NULL);
 		}
 		if (cmd->has_scope) {

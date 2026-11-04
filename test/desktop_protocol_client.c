@@ -844,6 +844,8 @@ static void layer_configure(void *d, struct zwlr_layer_surface_v1 *l,
 	layer_configured = true;
 	layer_width = w;
 	layer_height = h;
+	printf("layer-size=%u,%u\n", w, h);
+	fflush(stdout);
 	zwlr_layer_surface_v1_ack_configure(l, serial);
 }
 static void layer_closed(void *d, struct zwlr_layer_surface_v1 *l) {

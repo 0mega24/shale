@@ -213,6 +213,43 @@ struct shale_monitor *shale_toplevel_monitor(struct shale_server *server,
 				r.y + r.height / 2.0);
 }
 
+/* Insets use transformed, logical output coordinates. Invalid values are
+ * ignored and oversized pairs are clamped to leave at least one pixel. */
+static int underscan_margin(struct shale_monitor *m, const char *key) {
+	if (m->server == NULL)
+		return 0;
+	const char *value = shale_config_get_for_monitor(m->server, m, key);
+	if (value == NULL || value[0] == '\0')
+		return 0;
+	char *end;
+	errno = 0;
+	long n = strtol(value, &end, 10);
+	if (errno || *end || n < 0 || n > INT_MAX)
+		return 0;
+	return (int)n;
+}
+
+struct wlr_box shale_monitor_content_rect(struct shale_monitor *m) {
+	if (m == NULL)
+		return (struct wlr_box){0};
+	struct wlr_box box = m->rectangle;
+	if (box.width <= 0 || box.height <= 0)
+		return box;
+	int left = underscan_margin(m, "underscan.left");
+	int right = underscan_margin(m, "underscan.right");
+	int top = underscan_margin(m, "underscan.top");
+	int bottom = underscan_margin(m, "underscan.bottom");
+	left = left < box.width ? left : box.width - 1;
+	right = right < box.width - left ? right : box.width - left - 1;
+	top = top < box.height ? top : box.height - 1;
+	bottom = bottom < box.height - top ? bottom : box.height - top - 1;
+	box.x += left;
+	box.y += top;
+	box.width -= left + right;
+	box.height -= top + bottom;
+	return box;
+}
+
 struct wlr_box shale_desktop_layout_rect(struct shale_desktop *d) {
 	if (d == NULL || d->monitor == NULL) {
 		return (struct wlr_box){0};
@@ -221,14 +258,14 @@ struct wlr_box shale_desktop_layout_rect(struct shale_desktop *d) {
 	    d->monitor->usable_rectangle.height > 0) {
 		return d->monitor->usable_rectangle;
 	}
-	return d->monitor->rectangle;
+	return shale_monitor_content_rect(d->monitor);
 }
 
 struct wlr_box shale_desktop_full_rect(struct shale_desktop *d) {
 	if (d == NULL || d->monitor == NULL) {
 		return (struct wlr_box){0};
 	}
-	return d->monitor->rectangle;
+	return shale_monitor_content_rect(d->monitor);
 }
 
 struct shale_desktop *shale_monitor_add_desktop(struct shale_server *server,

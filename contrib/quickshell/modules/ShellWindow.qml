@@ -12,6 +12,7 @@ Scope {
     id: scope
     required property var modelData
     readonly property var screen: modelData
+    readonly property var content: Shale.contentFor(screen)
 
     component Spacer: PanelWindow {
         screen: scope.screen
@@ -113,7 +114,7 @@ Scope {
         readonly property int originX: Math.max(0, Math.floor(popout.x - Style.rounding))
         margins.left: originX
         margins.top: Math.round(popout.y)
-        implicitWidth: Math.max(1, Math.min(scope.screen.width - originX,
+        implicitWidth: Math.max(1, Math.min(scope.content.width - originX,
             Math.ceil(popout.x + popout.width + Style.rounding - originX)))
         implicitHeight: Math.max(1, Math.ceil(popout.height))
         visible: Style.frame === 0 && stack.detachedDashboard && stack.shown === "dashboard" && popout.visible
@@ -126,8 +127,8 @@ Scope {
         Background {
             x: -dashboardBackgroundWindow.originX
             y: -popout.y
-            width: scope.screen.width
-            height: scope.screen.height
+            width: scope.content.width
+            height: scope.content.height
             drawers: [popout]
         }
     }
@@ -175,7 +176,7 @@ Scope {
         // to the lowest visible panel. Transparent desktop space needs no blur.
         implicitHeight: {
             if (Style.frame > 0)
-                return scope.screen.height;
+                return scope.content.height;
             let bottom = Style.barHeight;
             for (const drawer of [popout, launcher, osd, toasts]) {
                 if (drawer === popout && stack.detachedDashboard && stack.shown === "dashboard")
@@ -183,7 +184,7 @@ Scope {
                 if (drawer.visible)
                     bottom = Math.max(bottom, drawer.y + drawer.height);
             }
-            return Math.min(scope.screen.height, Math.max(1, Math.ceil(bottom)));
+            return Math.min(scope.content.height, Math.max(1, Math.ceil(bottom)));
         }
         color: "transparent"
         exclusionMode: ExclusionMode.Ignore
@@ -215,7 +216,7 @@ Scope {
         Item {
             id: everything
             width: win.width
-            height: scope.screen.height
+            height: scope.content.height
             focus: true
             Keys.onEscapePressed: {
                 if (win.polkitHere)
@@ -311,7 +312,7 @@ Scope {
             Drawer {
                 id: launcher
                 edge: "bottom"
-                edgePosition: scope.screen.height - Style.frame
+                edgePosition: scope.content.height - Style.frame
                 minPosition: Style.frame
                 maxPosition: win.width - Style.frame
                 shown: win.here && ShellState.launcher !== ""
@@ -334,7 +335,7 @@ Scope {
                 edge: "right"
                 edgePosition: win.width - Style.frame
                 minPosition: Style.barHeight
-                maxPosition: scope.screen.height - Style.frame
+                maxPosition: scope.content.height - Style.frame
                 shown: osdTimer.running && win.primary && !win.interactive
                 contentLength: osdContent.implicitHeight
                 contentDepth: osdContent.implicitWidth

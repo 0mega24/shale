@@ -1136,6 +1136,7 @@ static bool apply_pending(struct shale_lua_pending *pending, char *err,
 			       pending->idle_entry_count);
 
 	shale_fx_blur_configure(server);
+	shale_layer_configure_all(server);
 	shale_tree_relayout(server);
 	shale_input_reconfigure(server);
 	shale_effects_apply_all(server);

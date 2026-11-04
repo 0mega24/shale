@@ -96,7 +96,7 @@ static bool overview_bounds(struct shale_server *server,
 	     monitor = monitor->next) {
 		if (!monitor_available(monitor))
 			continue;
-		struct wlr_box box = monitor->rectangle;
+		struct wlr_box box = shale_monitor_content_rect(monitor);
 		if (!have) {
 			*bounds = box;
 			have = true;
@@ -652,34 +652,35 @@ static void position_workspace_strip(struct shale_server *server, bool animate,
 		    count++;
 		if (count == 0)
 			continue;
+		struct wlr_box content = shale_monitor_content_rect(monitor);
 		int gap = configured_gap;
-		int available_w = monitor->rectangle.width - gap * (count + 1);
+		int available_w = content.width - gap * (count + 1);
 		if (available_w < count) {
 			gap = 0;
-			available_w = monitor->rectangle.width < count
+			available_w = content.width < count
 					  ? count
-					  : monitor->rectangle.width;
+					  : content.width;
 		}
 		int available_h =
-		    (int)lround(monitor->rectangle.height * height_ratio) -
+		    (int)lround(content.height * height_ratio) -
 		    gap * 2;
 		if (available_h < 1)
 			available_h = 1;
 		double scale_w =
-		    available_w / ((double)count * monitor->rectangle.width);
+		    available_w / ((double)count * content.width);
 		double scale_h =
-		    available_h / (double)monitor->rectangle.height;
+		    available_h / (double)content.height;
 		double scale = scale_w < scale_h ? scale_w : scale_h;
 		int width =
-		    clamp_int((int)lround(monitor->rectangle.width * scale), 1,
-			      monitor->rectangle.width);
+		    clamp_int((int)lround(content.width * scale), 1,
+			      content.width);
 		int height =
-		    clamp_int((int)lround(monitor->rectangle.height * scale), 1,
-			      monitor->rectangle.height);
+		    clamp_int((int)lround(content.height * scale), 1,
+			      content.height);
 		int row_width = width * count + gap * (count - 1);
-		int x = monitor->rectangle.x +
-			(monitor->rectangle.width - row_width) / 2;
-		int y = monitor->rectangle.y + gap;
+		int x = content.x +
+			(content.width - row_width) / 2;
+		int y = content.y + gap;
 		wl_list_for_each(workspace, &server->overview.workspaces,
 				 link) {
 			if (workspace->monitor_id != monitor->id)
@@ -690,7 +691,7 @@ static void position_workspace_strip(struct shale_server *server, bool animate,
 			    animate && workspace->current.width > 0
 				? workspace->current
 				: (struct wlr_box){
-				      x, monitor->rectangle.y - height, width,
+				      x, content.y - height, width,
 				      height};
 			workspace->current = workspace->transition_from;
 			x += width + gap;
@@ -721,7 +722,7 @@ static bool layout_workspace_strip(struct shale_server *server, bool animate) {
 		if (workspace == NULL || desktop == NULL ||
 		    desktop->monitor == NULL)
 			return false;
-		struct wlr_box monitor = desktop->monitor->rectangle;
+		struct wlr_box monitor = shale_monitor_content_rect(desktop->monitor);
 		int inset = clamp_int(gap / 3, 2, 16);
 		struct wlr_box inner = workspace->target;
 		inner.x += inset;
@@ -862,7 +863,7 @@ static bool build_layout(struct shale_server *server,
 			}
 			if (i == 0)
 				continue;
-			struct wlr_box bounds = m->rectangle;
+			struct wlr_box bounds = shale_monitor_content_rect(m);
 			if (activities_band > 0) {
 				int band = clamp_int(activities_band, 0,
 						     bounds.height - 1);

@@ -1193,6 +1193,7 @@ struct shale_monitor *shale_monitor_at(struct shale_server *server, double lx,
 struct shale_monitor *shale_toplevel_monitor(struct shale_server *server,
 					     struct shale_toplevel *toplevel);
 struct wlr_box shale_desktop_layout_rect(struct shale_desktop *d);
+struct wlr_box shale_monitor_content_rect(struct shale_monitor *m);
 struct wlr_box shale_desktop_full_rect(struct shale_desktop *d);
 struct shale_desktop *shale_monitor_add_desktop(struct shale_server *server,
 						struct shale_monitor *m,

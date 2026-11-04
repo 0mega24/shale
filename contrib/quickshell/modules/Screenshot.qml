@@ -23,6 +23,7 @@ Scope {
     property string file: ""
     property var screen: null
     property var windows: []
+    readonly property var content: Shale.contentFor(screen)
     readonly property bool active: file !== "" && screen !== null
     property bool recordMode: false
     property var recordRect: null
@@ -93,8 +94,8 @@ Scope {
                     root.windows = JSON.parse(text).filter(w => w.visible && (!output || w.monitor?.id === output.id)).map(w => ({
                                 title: w.title,
                                 appId: w.app_id,
-                                x: w.rectangle.x - (root.screen?.x ?? 0),
-                                y: w.rectangle.y - (root.screen?.y ?? 0),
+                                x: w.rectangle.x - (root.screen?.x ?? 0) - root.content.x,
+                                y: w.rectangle.y - (root.screen?.y ?? 0) - root.content.y,
                                 width: w.rectangle.width,
                                 height: w.rectangle.height
                             }));
@@ -146,8 +147,8 @@ Scope {
                 const r = sel || hover;
                 if (!r)
                     return;
-                const scale = frozen.implicitWidth / width;
-                const x = Math.max(0, Math.round(r.x * scale)), y = Math.max(0, Math.round(r.y * scale));
+                const scale = frozen.implicitWidth / root.screen.width;
+                const x = Math.max(0, Math.round((r.x + root.content.x) * scale)), y = Math.max(0, Math.round((r.y + root.content.y) * scale));
                 const w = Math.min(frozen.implicitWidth - x, Math.round(r.width * scale));
                 const h = Math.min(frozen.implicitHeight - y, Math.round(r.height * scale));
                 if (w < 2 || h < 2)
@@ -161,8 +162,8 @@ Scope {
                 if (!r || r.width < 8 || r.height < 8)
                     return;
                 root.recordRect = {
-                    x: (root.screen?.x ?? 0) + r.x,
-                    y: (root.screen?.y ?? 0) + r.y,
+                    x: (root.screen?.x ?? 0) + root.content.x + r.x,
+                    y: (root.screen?.y ?? 0) + root.content.y + r.y,
                     width: r.width,
                     height: r.height
                 };
@@ -176,7 +177,10 @@ Scope {
 
             Image {
                 id: frozen
-                anchors.fill: parent
+                x: -root.content.x
+                y: -root.content.y
+                width: root.screen?.width ?? 1
+                height: root.screen?.height ?? 1
                 source: root.file ? "file://" + root.file : ""
                 cache: false
                 smooth: true

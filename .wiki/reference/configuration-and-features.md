@@ -165,6 +165,10 @@ gray rather than rejecting the assignment.
 | Key | Type | Default | Meaning / effective constraints |
 | --- | --- | --- | --- |
 | `border_width` | integer px | `2` | Window and feedback border width; non-positive hides the border |
+| `underscan.top` | integer px | `0` | Top output inset, before panel reservations |
+| `underscan.right` | integer px | `0` | Right output inset |
+| `underscan.bottom` | integer px | `0` | Bottom output inset |
+| `underscan.left` | integer px | `0` | Left output inset |
 | `window_gap` | integer px | `0` | Outer edge gap |
 | `window_gap_inner` | integer px | `0` | Total gap across a sibling split fence |
 | `split_ratio` | number | `0.5` | Initial split ratio for newly created nodes |
@@ -399,3 +403,34 @@ name coverage is checked by `scripts/check-user-surface-coverage.sh`.
 Unknown keys and semantic value validation remain TD-06. Staging protects
 syntax/runtime evaluation errors, but invalid binding application is not fully
 atomic (TD-07). Read those items before relying on complete reload rollback.
+
+## CRT underscan
+
+`underscan.top`, `underscan.right`, `underscan.bottom`, and `underscan.left`
+reserve space inside an output's edges. Values are logical pixels after output
+scale and transform. They default to zero and resolve monitor → role → global;
+desktop overrides do not apply. Invalid or negative values act as zero, and
+oversized pairs clamp to leave at least one pixel.
+
+For a CRT, use its identity from `shalec query -M --json`:
+
+```lua
+local CRT = "Sanyo Electric Co.,Ltd.:SANYO HDTV:0x00010000"
+for _, edge in ipairs({"top", "right", "bottom", "left"}) do
+    config_for(CRT, "underscan." .. edge, 40)
+end
+```
+
+Tune a single edge live with `shalec config -m crt underscan.left 48`.
+Set all four to zero to disable. Tiled and monocle layouts, maximized and
+fullscreen windows, and layer-shell surfaces use the inset area. Existing
+floating windows are fitted into it on reconfiguration; manually moving or
+resizing a floating window remains possible. Fullscreen ignores panel
+reservations but respects underscan. The physical output mode, cursor bounds,
+and session-lock surface coverage remain unchanged. This reserves layout space;
+it does not rescale the final framebuffer or implement driver underscan.
+
+Monitor JSON includes `content_rectangle` in global logical coordinates, before
+panel reservations. Quickshell uses its dimensions for drawers and its origin
+for screenshot and recording coordinates. Session-lock surfaces still cover
+the physical output for security.

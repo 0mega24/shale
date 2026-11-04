@@ -67,9 +67,126 @@ with tempfile.TemporaryDirectory(prefix='shale-desktop-protocols-') as runtime:
         ipc('monitor', '-f', 'HEADLESS-1')
         client, client_log = start('DESKTOP_PROTOCOL_CLIENT_BIN', 'client', {'SHALE_INITIAL_FULLSCREEN': '1'} if case == 'initial-fullscreen' else {'SHALE_TEST_DECORATION': '1'} if case == 'decoration' else {'SHALE_NONMODAL_DIALOG': '1'} if case == 'dialog-default' else None)
         wait_for(client, client_log, 'ready')
-        assert case in {'all', 'shell-map', 'clipboard', 'primary', 'foreign',
+        assert case in {'all', 'underscan', 'content-crop', 'workspace-focus', 'shell-map', 'clipboard', 'primary', 'foreign',
                         'xdg-shell', 'power', 'idle', 'bell', 'registry',
-                        'dmabuf', 'content-type', 'output-scale', 'virtual-pointer', 'virtual-keyboard', 'shortcuts', 'dialog', 'icon', 'legacy-drm', 'export-dmabuf', 'color-management', 'text-input', 'input-method', 'tearing', 'workspace', 'pacing', 'drag-drop', 'drag-invalid', 'toplevel-drag', 'transient-seat', 'activation', 'window-state', 'popup', 'fullscreen-output', 'initial-fullscreen', 'layer-focus', 'foreign-controls', 'cursor-shape', 'subsurface', 'viewport', 'fractional-scale', 'single-pixel', 'alpha', 'presentation', 'decoration', 'kde-decoration', 'wlr-clipboard', 'gamma', 'foreign-parent', 'dialog-default', 'urgency'}, case
+                        'dmabuf', 'content-type', 'output-scale', 'virtual-pointer', 'virtual-keyboard', 'shortcuts', 'dialog', 'icon', 'legacy-drm', 'export-dmabuf', 'color-management', 'text-input', 'input-method', 'tearing', 'workspace', 'pacing', 'drag-drop', 'drag-invalid', 'toplevel-drag', 'transient-seat', 'activation', 'window-state', 'popup', 'fullscreen-output', 'initial-fullscreen', 'layer-focus', 'foreign-controls', 'cursor-shape', 'subsurface', 'viewport', 'fractional-scale', 'single-pixel', 'alpha', 'presentation', 'decoration', 'kde-decoration', 'wlr-clipboard', 'gamma', 'foreign-parent', 'foreign-idle', 'dialog-default', 'urgency'}, case
+        if case == 'underscan':
+            command('keyboard-keepalive')
+            def window():
+                return next(w for w in json.loads(ipc('query', '--windows'))
+                            if w['app_id'] == 'desktop-protocol-test')
+
+            def monitor():
+                return next(m for m in json.loads(ipc('query', '-M', '--json'))
+                            if m['connector'] == 'HEADLESS-1')
+
+            physical = monitor()['rectangle']
+            config = Path(runtime) / 'config/shale/init.lua'
+            config.parent.mkdir(parents=True, exist_ok=True)
+            identity = ':'.join(monitor()['identity'][key] for key in ['make', 'model', 'serial'])
+            config.write_text(f'config_for({json.dumps(identity)}, "underscan.top", 17)\n')
+            compositor.send_signal(signal.SIGUSR1)
+            deadline = time.monotonic() + 3
+            while monitor()['content_rectangle']['y'] != physical['y'] + 17:
+                assert time.monotonic() < deadline, log.read_text()[-4000:]
+                time.sleep(.02)
+            assert window()['rectangle']['y'] == physical['y'] + 17, window()
+            config.write_text('')
+            compositor.send_signal(signal.SIGUSR1)
+            deadline = time.monotonic() + 3
+            while monitor()['content_rectangle'] != physical:
+                assert time.monotonic() < deadline, log.read_text()[-4000:]
+                time.sleep(.02)
+            for edge, value in [('top', 30), ('right', 45), ('bottom', 50), ('left', 40)]:
+                ipc('config', '-m', 'HEADLESS-1', 'underscan.' + edge, str(value))
+            safe = dict(x=physical['x'] + 40, y=physical['y'] + 30,
+                        width=physical['width'] - 85, height=physical['height'] - 80)
+            assert monitor()['content_rectangle'] == safe, monitor()
+            other = next(m for m in json.loads(ipc('query', '-M', '--json'))
+                         if m['connector'] != 'HEADLESS-1')
+            assert other['content_rectangle'] == other['rectangle'], other
+            assert window()['rectangle'] == safe, window()
+            command('layer-picker')
+            assert f"layer-size={safe['width']},40" in client_log.read_text()
+            tiled = window()['rectangle']
+            assert tiled['y'] == safe['y'] + 40 and tiled['height'] == safe['height'] - 40, tiled
+            command('layer-none')
+            ipc('node', window()['id'], '-t', 'fullscreen')
+            assert window()['rectangle'] == safe, window()
+            ipc('config', '-m', 'HEADLESS-1', 'underscan.left', '60')
+            safe['x'] += 20
+            safe['width'] -= 20
+            assert window()['rectangle'] == safe, window()
+            for edge in ['top', 'right', 'bottom', 'left']:
+                ipc('config', '-m', 'HEADLESS-1', 'underscan.' + edge, '0')
+            assert window()['rectangle'] == physical, window()
+            command('unfullscreen')
+            command('keyboard-release')
+            for value in ['-5', 'junk', '2147483648']:
+                ipc('config', '-m', 'HEADLESS-1', 'underscan.left', value)
+                assert monitor()['content_rectangle'] == physical, monitor()
+            ipc('config', '-m', 'HEADLESS-1', 'underscan.left', '2147483647')
+            ipc('config', '-m', 'HEADLESS-1', 'underscan.right', '2147483647')
+            assert monitor()['content_rectangle']['width'] == 1, monitor()
+        if case == 'content-crop':
+            command('geometry-pattern')
+            for state in ('tiled', 'floating', 'tiled'):
+                ipc('node', '-t', state)
+                time.sleep(.4)
+                for redraw in range(5):
+                    command('geometry-redraw')
+                    window = next(w for w in json.loads(ipc('query', '--windows'))
+                                  if w['app_id'] == 'desktop-protocol-test')
+                    box = window['rectangle']
+                    path = Path(runtime) / 'geometry.ppm'
+                    subprocess.run(['grim', '-t', 'ppm', str(path)], env=env, check=True,
+                                   capture_output=True, timeout=5)
+                    magic, size, maximum, pixels = path.read_bytes().split(b'\n', 3)
+                    assert magic == b'P6' and maximum == b'255'
+                    width, height = map(int, size.split())
+                    assert len(pixels) == width * height * 3
+                    for fraction, expected in ((.1, (255, 0, 0)),
+                                               (.9, (0, 0, 255))):
+                        point = (box['x'] + int(box['width'] * fraction),
+                                 box['y'] + box['height'] // 2)
+                        offset = (point[1] * width + point[0]) * 3
+                        actual = tuple(pixels[offset:offset + 3])
+                        assert actual == expected, (state, redraw, box, point, actual)
+        if case == 'workspace-focus':
+            command('keyboard-keepalive')
+            window = next(w for w in json.loads(ipc('query', '--windows'))
+                          if w['app_id'] == 'desktop-protocol-test')
+            origin = window['monitor']['name'] + '/' + window['desktop']['name']
+            ipc('node', '-f', window['id'])
+            ipc('monitor', '-a', 'focus-empty')
+            # A container with an empty focused leaf must still find a window.
+            ipc('desktop', '--add-void', 'focused')
+            ipc('node', '-f', 'biggest.~window')
+            for floating in (False, True):
+                if floating:
+                    window = next(w for w in json.loads(ipc('query', '--windows'))
+                                  if w['app_id'] == 'desktop-protocol-test')
+                    ipc('node', window['id'], '-t', 'floating')
+                ipc('desktop', '-f', 'focus-empty')
+                command('keyboard-assert-none')
+                assert not any(w['focused'] for w in json.loads(ipc('query', '--windows')))
+                ipc('desktop', '-f', origin)
+                command('layer-assert-main')
+                window = next(w for w in json.loads(ipc('query', '--windows'))
+                              if w['app_id'] == 'desktop-protocol-test')
+                assert window['visible'] and window['focused'], window
+            # Selecting an already visible workspace on another monitor also
+            # transfers keyboard focus.
+            ipc('desktop', '-f', 'focus-empty')
+            ipc('desktop', '-r')
+            command('layer-assert-main')
+            ipc('monitor', '-f', 'next')
+            ipc('desktop', '-f', origin)
+            command('layer-assert-main')
+            command('keyboard-release')
+        if case == 'foreign-idle':
+            command('foreign-idle')
+            assert 'foreign-idle: round 1 title=0 app_id=0 done=0' in client_log.read_text()
         if case == 'foreign-parent':
             command('foreign-parent')
         if case == 'gamma':

@@ -339,13 +339,42 @@ void shale_layer_configure_all(struct shale_server *server) {
 		if (output->monitor == NULL) {
 			continue;
 		}
-		struct wlr_box full_area = output->monitor->rectangle;
+		struct wlr_box full_area = shale_monitor_content_rect(output->monitor);
 		struct wlr_box usable_area = full_area;
 		const enum zwlr_layer_shell_v1_layer layers[] = {ZWLR_LAYER_SHELL_V1_LAYER_OVERLAY, ZWLR_LAYER_SHELL_V1_LAYER_TOP, ZWLR_LAYER_SHELL_V1_LAYER_BOTTOM, ZWLR_LAYER_SHELL_V1_LAYER_BACKGROUND};
 		for (int pass = 0; pass < 2; pass++)
 			for (size_t i = 0; i < sizeof(layers) / sizeof(layers[0]); i++)
 				configure_layer_for_output(server, output, layers[i], &full_area, &usable_area, pass == 0);
 		output->monitor->usable_rectangle = usable_area;
+		struct shale_floating_entry *entry;
+		wl_list_for_each(entry, &server->floating.entries, link) {
+			if (entry->desktop == NULL ||
+			    entry->desktop->monitor != output->monitor ||
+			    entry->toplevel == NULL || entry->toplevel->node == NULL)
+				continue;
+			struct shale_toplevel *top = entry->toplevel;
+			struct wlr_box box = top->node->rectangle;
+			if (top->node->state == NODE_FULLSCREEN) {
+				box = full_area;
+			} else if (memcmp(&full_area, &output->monitor->rectangle,
+					  sizeof(full_area)) != 0) {
+				if (box.width > usable_area.width)
+					box.width = usable_area.width;
+				if (box.height > usable_area.height)
+					box.height = usable_area.height;
+				if (box.x + box.width > usable_area.x + usable_area.width)
+					box.x = usable_area.x + usable_area.width - box.width;
+				if (box.y + box.height > usable_area.y + usable_area.height)
+					box.y = usable_area.y + usable_area.height - box.height;
+				if (box.x < usable_area.x)
+					box.x = usable_area.x;
+				if (box.y < usable_area.y)
+					box.y = usable_area.y;
+			}
+			if (memcmp(&box, &top->node->rectangle, sizeof(box)) != 0)
+				shale_toplevel_apply_outer_box_immediate(top, box);
+			shale_toplevel_update_window_state(top);
+		}
 		shale_tree_relayout_monitor(server, output->monitor);
 	}
 	shale_scene_restack(server);
@@ -429,6 +458,16 @@ static void layer_surface_map(struct wl_listener *listener, void *data) {
 	shale_layer_focus_exclusive(surface->server);
 }
 
+/* A desktop switch can still be animating the old windows out, so they are
+ * enabled and not HIDDEN yet; check the owning desktop is actually shown. */
+static bool toplevel_on_shown_desktop(struct shale_toplevel *top) {
+	struct shale_desktop *d =
+	    top->floating_entry
+		? top->floating_entry->desktop
+		: shale_node_owning_desktop(top->server, top->node);
+	return d != NULL && d->monitor != NULL && d->monitor->desk == d;
+}
+
 static void restore_layer_focus(struct shale_layer_surface *surface) {
 	if (shale_layer_focus_exclusive(surface->server)) {
 		surface->restore_focus = NULL;
@@ -456,7 +495,8 @@ static void restore_layer_focus(struct shale_layer_surface *surface) {
 	surface->restore_focus = NULL;
 	if (restore == NULL || restore->node == NULL ||
 	    restore->scene_tree == NULL || !restore->scene_tree->node.enabled ||
-	    (restore->node->flags & NODE_FLAG_HIDDEN)) {
+	    (restore->node->flags & NODE_FLAG_HIDDEN) ||
+	    !toplevel_on_shown_desktop(restore)) {
 		struct shale_desktop *d = shale_focused_desktop(server);
 		restore = NULL;
 		if (d != NULL && d->focus != NULL &&
@@ -529,6 +569,11 @@ static void server_new_layer_surface(struct wl_listener *listener, void *data) {
 	    output_for_layer_surface(server, layer_surface);
 	if (layer_surface->output == NULL && output != NULL) {
 		layer_surface->output = output->wlr_output;
+	}
+	/* A mirror only shows its source's pixels; it hosts no shell. */
+	if (output != NULL && output->mirror_source != NULL) {
+		wlr_layer_surface_v1_destroy(layer_surface);
+		return;
 	}
 
 	struct shale_layer_surface *surface =

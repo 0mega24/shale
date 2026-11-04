@@ -215,6 +215,7 @@ char *ipc_json_monitors(struct shale_server *server,
 			sb_append(&sb, ",");
 		}
 		first = false;
+		struct wlr_box content = shale_monitor_content_rect(m);
 		const char *connector = shale_monitor_connector(m);
 		const char *make, *model, *serial;
 		shale_monitor_identity_parts(m, &make, &model, &serial);
@@ -246,7 +247,8 @@ char *ipc_json_monitors(struct shale_server *server,
 		sb_appendf(&sb,
 			   ",\"scale\":%.4f,\"enabled\":%s,"
 			   "\"rectangle\":{\"x\":%d,\"y\":%d,\"width\":%d,"
-			   "\"height\":%d}}",
+			   "\"height\":%d},\"content_rectangle\":{\"x\":%d,\"y\":%d,"
+			   "\"width\":%d,\"height\":%d}}",
 			   m->output != NULL ? m->output->wlr_output->scale
 					     : 1.0,
 			   m->output != NULL && m->output->wlr_output->enabled

@@ -50,6 +50,29 @@ The wallpaper themes use colors from the current wallpaper. Dusk, Dawn and Ocean
 
 Panel opacity affects the bar and panel background; controls inside stay solid. Shale supplies background blur behind the visible panel area. Drop shadows (Appearance → Shadows) are drawn on a separate `quickshell-shadow` surface on the Overlay layer that Shale doesn't blur. It only draws outside the panel shapes, so it never covers panel content, and the shell surface's blur stays exactly the panel shape.
 
+## CRT underscan
+
+Configure Shale's `underscan.top`, `underscan.right`, `underscan.bottom`, and
+`underscan.left` for the CRT identity in `monitors.lua` (40 logical pixels per
+edge is a starting point). Tune live with
+`shalec config -m crt underscan.left 48`. The compositor moves panels inside
+these margins; the shell reads `content_rectangle` from monitor JSON to size
+drawers and keep screenshot/recording coordinates aligned. No duplicate shell
+margins are needed. Set all four Shale values to zero to disable.
+
+## Overview integration
+
+Shell components can call `Shale.overview("expose")`,
+`Shale.overview("workspaces")`, `Shale.overview("activities")` or
+`Shale.overview("switch")` to toggle Shale's native views. Optional filter and
+layout arguments select, for example,
+`Shale.overview("expose", "current-desktop", "grid")`.
+`Shale.closeOverview()`, `Shale.focusWindow(id)` and `Shale.closeWindow(id)`
+provide actions for custom controls. These helpers launch IPC commands on
+interaction and do not poll for thumbnails. Workspace capture and custom
+thumbnail limitations are recorded in
+[the desktop integration audit](../../docs/performance-and-polish.md).
+
 ## Finding the code
 
 | File or folder | What it controls |
