@@ -78,11 +78,7 @@ static void cursor_touch_down(struct wl_listener *listener, void *data) {
 	struct wlr_touch_down_event *event = data;
 	shale_input_note_user_action(server);
 
-	if (server->idle_notifier != NULL) {
-		wlr_idle_notifier_v1_notify_activity(server->idle_notifier,
-						     server->seat);
-	}
-	shale_idle_notify_activity(server);
+	shale_input_activity(server, server->seat);
 
 	bool other_contact_active = !wl_list_empty(&server->touch_points);
 

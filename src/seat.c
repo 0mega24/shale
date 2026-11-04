@@ -825,11 +825,7 @@ void shale_focus_moved_toplevel(struct shale_server *server,
 
 static void process_cursor_motion(struct shale_server *server, uint32_t time) {
 	shale_dnd_update(server);
-	if (server->idle_notifier != NULL) {
-		wlr_idle_notifier_v1_notify_activity(server->idle_notifier,
-						     server->seat);
-	}
-	shale_idle_notify_activity(server);
+	shale_input_activity(server, server->seat);
 	if (shale_overview_handle_motion(server)) {
 		return;
 	}
@@ -868,6 +864,9 @@ static void server_cursor_motion(struct wl_listener *listener, void *data) {
 	struct shale_server *server =
 	    wl_container_of(listener, server, cursor_motion);
 	struct wlr_pointer_motion_event *event = data;
+	/* Physical motion is activity even when a lock or confinement
+	 * swallows it before the cursor moves. */
+	shale_input_activity(server, server->seat);
 	shale_protocols_relative_motion(server, event->time_msec,
 					event->delta_x, event->delta_y,
 					event->unaccel_dx, event->unaccel_dy);
@@ -883,6 +882,7 @@ static void server_cursor_motion_absolute(struct wl_listener *listener,
 	struct shale_server *server =
 	    wl_container_of(listener, server, cursor_motion_absolute);
 	struct wlr_pointer_motion_absolute_event *event = data;
+	shale_input_activity(server, server->seat);
 	double x, y;
 	wlr_cursor_absolute_to_layout_coords(
 	    server->cursor, &event->pointer->base, event->x, event->y, &x, &y);
@@ -966,11 +966,7 @@ static void server_cursor_button(struct wl_listener *listener, void *data) {
 	if (event->state == WL_POINTER_BUTTON_STATE_PRESSED)
 		shale_input_note_user_action(server);
 
-	if (server->idle_notifier != NULL) {
-		wlr_idle_notifier_v1_notify_activity(server->idle_notifier,
-						     server->seat);
-	}
-	shale_idle_notify_activity(server);
+	shale_input_activity(server, server->seat);
 	if (server->session_locked) {
 		double sx, sy;
 		struct wlr_surface *surface = NULL;
@@ -1098,6 +1094,7 @@ static void server_cursor_axis(struct wl_listener *listener, void *data) {
 	struct shale_server *server =
 	    wl_container_of(listener, server, cursor_axis);
 	struct wlr_pointer_axis_event *event = data;
+	shale_input_activity(server, server->seat);
 	wlr_seat_pointer_notify_axis(
 	    server->seat, event->time_msec, event->orientation, event->delta,
 	    event->delta_discrete, event->source, event->relative_direction);

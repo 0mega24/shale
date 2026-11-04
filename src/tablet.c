@@ -28,9 +28,7 @@ static bool allowed(struct shale_server *s) {
 	       s->cursor_mode == SHALE_CURSOR_PASSTHROUGH;
 }
 static void activity(struct shale_server *s) {
-	if (s->idle_notifier)
-		wlr_idle_notifier_v1_notify_activity(s->idle_notifier, s->seat);
-	shale_idle_notify_activity(s);
+	shale_input_activity(s, s->seat);
 }
 static void pad_leave(struct shale_tablet_pad *p) {
 	if (!p->surface)

@@ -75,10 +75,7 @@ static void focus_changed(struct wl_listener *listener, void *data) {
 }
 static void activity(struct transient_seat *seat) {
 	struct shale_server *s = seat->owner->server;
-	if (s->idle_notifier)
-		wlr_idle_notifier_v1_notify_activity(s->idle_notifier,
-						     seat->seat);
-	shale_idle_notify_activity(s);
+	shale_input_activity(s, seat->seat);
 }
 static void pointer_motion(struct transient_seat *seat, uint32_t time) {
 	if (!allowed(seat)) {

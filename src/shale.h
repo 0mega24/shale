@@ -1954,6 +1954,8 @@ bool shale_input_reconfigure(struct shale_server *server);
 void shale_input_update_capabilities(struct shale_server *server);
 
 void shale_input_note_user_action(struct shale_server *server);
+/* Report seat input to idle-notify clients and shale's idle stages. */
+void shale_input_activity(struct shale_server *server, struct wlr_seat *seat);
 bool shale_toplevel_activate_visible(struct shale_toplevel *toplevel);
 
 bool shale_session_import_environment(void);

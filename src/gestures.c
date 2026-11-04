@@ -108,6 +108,7 @@ static void event(struct wl_listener *listener, void *data) {
 	struct gesture_listener *bridge =
 	    wl_container_of(listener, bridge, listener);
 	struct shale_gestures *g = bridge->owner;
+	shale_input_activity(g->server, g->server->seat);
 	if (!allowed(g->server)) {
 		shale_gestures_cancel(g->server);
 		return;

@@ -154,7 +154,10 @@ static int idle_timer_cb(void *data) {
 	if (next + 1 < idle->entry_count) {
 		uint32_t delay = idle->entries[next + 1].timeout_ms -
 				 idle->entries[next].timeout_ms;
-		wl_event_source_timer_update(idle->timer, delay);
+		/* A zero delay disarms the timer; equal timeouts run back to
+		 * back instead of stalling the remaining stages. */
+		wl_event_source_timer_update(idle->timer,
+					     delay > 0 ? (int)delay : 1);
 	}
 	return 0;
 }
@@ -220,8 +223,9 @@ void shale_idle_notify_activity(struct shale_server *server) {
 		return;
 	}
 	if (idle->entry_count > 0) {
+		uint32_t first = idle->entries[0].timeout_ms;
 		wl_event_source_timer_update(idle->timer,
-					     idle->entries[0].timeout_ms);
+					     first > 0 ? (int)first : 1);
 	} else {
 		wl_event_source_timer_update(idle->timer, 0);
 	}

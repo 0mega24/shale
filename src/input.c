@@ -22,6 +22,12 @@ void shale_input_note_user_action(struct shale_server *s) {
 	s->last_user_action_msec = shale_now_msec();
 	s->has_user_action = true;
 }
+
+void shale_input_activity(struct shale_server *s, struct wlr_seat *seat) {
+	if (s->idle_notifier != NULL)
+		wlr_idle_notifier_v1_notify_activity(s->idle_notifier, seat);
+	shale_idle_notify_activity(s);
+}
 struct input_record {
 	struct shale_server *server;
 	struct wlr_input_device *device;
@@ -252,11 +258,7 @@ static void keyboard_handle_key(struct wl_listener *listener, void *data) {
 	struct wlr_keyboard_key_event *event = data;
 	struct wlr_seat *seat = server->seat;
 
-	if (server->idle_notifier != NULL) {
-		wlr_idle_notifier_v1_notify_activity(server->idle_notifier,
-						     seat);
-	}
-	shale_idle_notify_activity(server);
+	shale_input_activity(server, seat);
 
 	/* sxhkd matches keycode + modifier mask, not the shift-applied keysym;
 	 * use level 0. */

@@ -117,6 +117,22 @@ int main(void) {
 	CHECK(output.wlr_output->enabled);
 	CHECK(output.power_overlay == NULL);
 
+	/* Stages sharing a timeout must all run; a zero timer delay would
+	 * disarm the timer and strand the later stage. */
+	struct shale_idle_entry pair[2] = {{.timeout_ms = 1},
+					   {.timeout_ms = 1}};
+	snprintf(pair[0].action, sizeof(pair[0].action), "dim");
+	snprintf(pair[1].action, sizeof(pair[1].action), "off");
+	shale_idle_set_entries(&server, pair, 2);
+	for (int i = 0; i < 20 && server.idle.current_stage < 1; i++) {
+		wl_event_loop_dispatch(
+		    wl_display_get_event_loop(server.wl_display), 10);
+	}
+	CHECK(server.idle.current_stage == 1);
+	CHECK(output.idle_power_off);
+	shale_idle_notify_activity(&server);
+	CHECK(!output.idle_power_off);
+
 	shale_idle_finish(&server);
 	wl_list_remove(&output.link);
 	wlr_output_layout_destroy(server.output_layout);
