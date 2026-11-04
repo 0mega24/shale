@@ -688,6 +688,7 @@ struct shale_server {
 	struct wlr_session_lock_manager_v1 *session_lock_manager;
 	struct wlr_session_lock_v1 *session_lock;
 	bool session_locked; /* independent of the lock client lifetime */
+	bool mirror_overlap_reconciling;
 	bool session_lock_acknowledged;
 	struct wlr_scene_tree *session_lock_tree;
 	struct wl_listener new_session_lock;
@@ -1144,6 +1145,31 @@ void shale_session_lock_init(struct shale_server *server);
 void shale_session_lock_finish(struct shale_server *server);
 void shale_session_lock_restack(struct shale_server *server);
 void shale_session_lock_output_update(struct shale_output *output);
+/* Gives lock keyboard focus to the primary output's lock surface, else any
+ * mapped lock surface. */
+void shale_session_lock_focus_primary(struct shale_server *server);
+void shale_mirror_output_init(struct shale_output *output);
+void shale_mirror_output_finish(struct shale_output *output);
+bool shale_output_mirror(struct shale_server *server,
+			 struct shale_output *output,
+			 struct shale_output *source, char *err,
+			 size_t errlen);
+void shale_output_unmirror(struct shale_server *server,
+			   struct shale_output *output);
+void shale_mirror_render(struct shale_output *output);
+/* Applies `mirror.<connector|identity>` = `primary` or a source monitor
+ * name/connector/identity to every connected output. */
+void shale_mirror_reconcile(struct shale_server *server);
+/* Turns each enabled output that overlaps a larger one into a region mirror
+ * of it, and restores region mirrors that no longer overlap. */
+void shale_mirror_overlap_reconcile(struct shale_server *server);
+/* Reschedules a frame after a rejected commit, backing off up to 1s so a
+ * lost DRM master or a rejected state cannot spin the compositor. */
+void shale_output_retry_frame(struct shale_output *output);
+void shale_output_commit_succeeded(struct shale_output *output);
+/* Sends `closed` to every layer surface on `output`. */
+void shale_layer_close_output(struct shale_server *server,
+			      struct wlr_output *output);
 void shale_session_lock_output_init(struct shale_output *output);
 void shale_session_lock_output_finish(struct shale_output *output);
 void shale_session_lock_maybe_acknowledge(struct shale_server *server);

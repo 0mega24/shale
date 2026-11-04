@@ -1,0 +1,206 @@
+#!/usr/bin/env python3
+"""Primary monitor and output mirroring on two headless outputs.
+
+A mirror leaves the logical layout but keeps showing its source's pixels;
+the primary never lands on a mirror; mirrors survive as config
+(`mirror.<connector>`); an output placed overlapping another mirrors that
+region; and locking with a mirror attached both completes
+and never shows the unlocked desktop on the mirror.
+"""
+import json
+import os
+import subprocess
+import sys
+import tempfile
+import time
+
+
+SHALE = os.environ['SHALE_BIN']
+SHALEC = os.environ['SHALEC_BIN']
+CLIENT = os.environ['HEADLESS_CLIENT_BIN']
+LOCKER = os.environ['LOCK_CLIENT_BIN']
+
+failures = []
+processes = []
+
+
+def check(cond, message):
+    if not cond:
+        failures.append(message)
+        print('FAIL:', message, file=sys.stderr)
+
+
+def shalec(*args, ok=True):
+    p = subprocess.run([SHALEC, *args], env=env, capture_output=True, text=True, timeout=10)
+    if ok and p.returncode != 0:
+        raise AssertionError(f'shalec {args}: {p.stdout}{p.stderr}')
+    return p
+
+
+def monitors():
+    return {m['connector']: m for m in json.loads(shalec('query', '-M', '--json').stdout)}
+
+
+def wait_for(predicate, what, timeout=5):
+    until = time.monotonic() + timeout
+    while time.monotonic() < until:
+        if predicate():
+            return True
+        time.sleep(0.05)
+    check(False, f'timed out waiting for {what}: {monitors()}')
+    return False
+
+
+def capture(output, name):
+    """Raw RGB bytes of one output, via grim's binary PPM."""
+    data = subprocess.run(['grim', '-t', 'ppm', '-o', output, '-'], env=env, check=True,
+                          capture_output=True, timeout=10).stdout
+    fields, pos = [], 0
+    while len(fields) < 4:
+        while data[pos:pos + 1].isspace():
+            pos += 1
+        end = pos
+        while not data[end:end + 1].isspace():
+            end += 1
+        fields.append(data[pos:end])
+        pos = end
+    return data[pos + 1:]
+
+
+def difference(a, b):
+    """Mean absolute channel difference, sampled every 97th byte."""
+    if len(a) != len(b):
+        return 255
+    idx = range(0, len(a), 97)
+    return sum(abs(a[i] - b[i]) for i in idx) / len(idx)
+
+
+runtime = tempfile.mkdtemp(prefix='shale-mirror-')
+env = dict(os.environ, XDG_RUNTIME_DIR=runtime, XDG_CONFIG_HOME=os.path.join(runtime, 'none'),
+           WLR_BACKENDS='headless', WLR_RENDERER='gles2', WLR_LIBINPUT_NO_DEVICES='1',
+           SHALE_HEADLESS_EXTRA_OUTPUTS='1')
+env.pop('WAYLAND_DISPLAY', None)
+env.pop('DISPLAY', None)
+log = open(os.path.join(runtime, 'shale.log'), 'w')
+server = subprocess.Popen([SHALE], env=env, stdout=log, stderr=log)
+try:
+    until = time.monotonic() + 10
+    while not os.path.exists(os.path.join(runtime, 'shale-socket')):
+        assert time.monotonic() < until, 'no socket'
+        time.sleep(0.05)
+    env['WAYLAND_DISPLAY'] = 'wayland-0'
+    events = subprocess.Popen([SHALEC, 'subscribe', 'monitor_primary'], env=env,
+                              stdout=subprocess.PIPE, text=True)
+    processes.append(events)
+
+    m = monitors()
+    check(m['HEADLESS-1']['primary'] and not m['HEADLESS-2']['primary'],
+          'the first connected monitor is primary by default')
+
+    shalec('monitor', 'HEADLESS-2', '--primary')
+    check(monitors()['HEADLESS-2']['primary'], 'monitor --primary moves the primary')
+    check(shalec('config', 'monitor.primary').stdout.strip().endswith('HEADLESS-2'),
+          'the primary persists as config by identity')
+    line = events.stdout.readline()
+    check(line.startswith('monitor_primary ') and 'HEADLESS-2' in line,
+          f'monitor_primary event announces the new primary, got {line!r}')
+    shalec('monitor', 'HEADLESS-1', '--primary')
+    events.stdout.readline()
+
+    client = subprocess.Popen([CLIENT], env=env, stdout=subprocess.PIPE, text=True)
+    processes.append(client)
+    assert 'mapped' in client.stdout.readline()
+    time.sleep(0.3)
+    source, target = capture('HEADLESS-1', 'src0'), capture('HEADLESS-2', 'dst0')
+    check(difference(source, target) > 1, 'before mirroring the outputs show different content')
+
+    # The current primary cannot become a mirror's target of itself, and the
+    # primary falls back off a mirrored output.
+    shalec('monitor', 'HEADLESS-2', '--primary')
+    events.stdout.readline()
+    shalec('monitor', 'HEADLESS-2', '--mirror', 'HEADLESS-1')
+    m = monitors()
+    check(m['HEADLESS-2']['mirror_of'] == 'HEADLESS-1' and m['HEADLESS-2']['id'] is None,
+          f'HEADLESS-2 is listed as a mirror of HEADLESS-1: {m}')
+    check(m['HEADLESS-1']['primary'], 'the primary falls back off the mirrored output')
+    check(shalec('query', '-M').stdout.split() == [m['HEADLESS-1']['name']],
+          'a mirror has no logical monitor')
+    wait_for(lambda: monitors()['HEADLESS-2'].get('mirror_frames', 0) > 0 and
+             monitors()['HEADLESS-2']['mirror_showing'], 'the mirror to render source frames')
+    # Regression: capture clients bind xdg-output for every wl_output; a
+    # mirror must not be advertised (wlroots asserts on non-layout outputs).
+    whole = subprocess.run(['grim', '-t', 'ppm', '-'], env=env, capture_output=True, timeout=10)
+    check(whole.returncode == 0 and server.poll() is None,
+          'screen capture while mirroring works and shale stays up')
+    gone = subprocess.run(['grim', '-o', 'HEADLESS-2', '-'], env=env, capture_output=True, timeout=10)
+    check(gone.returncode != 0, 'the mirror is not advertised as a separate wl_output')
+
+    # Locking with a mirror attached completes, and the mirror keeps
+    # presenting (lock-covered) frames.
+    locker = subprocess.Popen([LOCKER, '--map'], env=env, stdin=subprocess.PIPE,
+                              stdout=subprocess.PIPE, text=True)
+    processes.append(locker)
+    lines = []
+    deadline = time.monotonic() + 8
+    while time.monotonic() < deadline and 'locked' not in lines:
+        line = locker.stdout.readline()
+        if not line:
+            break
+        lines.append(line.strip())
+    check('locked' in lines, f'lock is acknowledged with a mirror attached: {lines}')
+    frames = monitors()['HEADLESS-2']['mirror_frames']
+    wait_for(lambda: monitors()['HEADLESS-2']['mirror_frames'] > frames,
+             'the mirror to keep presenting while locked')
+    locker.stdin.write('unlock\n')
+    locker.stdin.flush()
+    locker.wait(timeout=5)
+
+    shalec('monitor', 'HEADLESS-2', '--mirror', 'off')
+    m = monitors()
+    check(m['HEADLESS-2']['mirror_of'] is None and m['HEADLESS-2']['id'] is not None,
+          'unmirroring restores the logical monitor')
+    check(m['HEADLESS-2']['primary'], 'the configured primary returns once unmirrored')
+    shalec('monitor', 'HEADLESS-1', '--primary')
+
+    # Config-driven mirrors (what a Lua config or hotplug profile uses).
+    shalec('config', 'mirror.HEADLESS-2', 'primary')
+    check(monitors()['HEADLESS-2']['mirror_of'] == 'HEADLESS-1', 'mirror.<connector>=primary mirrors')
+    shalec('config', 'mirror.HEADLESS-2', '')
+    check(monitors()['HEADLESS-2']['mirror_of'] is None, 'clearing the key unmirrors')
+
+    # Placing an output so it overlaps another makes it a region mirror of
+    # that output; moving it clear restores it where it was put.
+    # Pin HEADLESS-1: wlroots shifts auto-placed outputs out of the way.
+    width = monitors()['HEADLESS-1']['rectangle']['width']
+    shalec('monitor', 'HEADLESS-1', '--pos', '0,0')
+    shalec('monitor', 'HEADLESS-2', '--pos', '100,50')
+    m = monitors()['HEADLESS-2']
+    check(m['mirror_of'] == 'HEADLESS-1' and m.get('mirror_region') and m['id'] is None,
+          f'an overlapping output becomes a region mirror: {m}')
+    check((m['rectangle']['x'], m['rectangle']['y']) == (100, 50),
+          f'a region mirror reports where it was placed: {m}')
+    check(shalec('query', '-M').stdout.split() == [monitors()['HEADLESS-1']['name']],
+          'a region mirror has no logical monitor')
+    wait_for(lambda: monitors()['HEADLESS-2']['mirror_showing'],
+             'the region mirror to render its source')
+    shalec('monitor', 'HEADLESS-2', '--pos', f'{width},0')
+    m = monitors()['HEADLESS-2']
+    check(m['mirror_of'] is None and m['id'] is not None and m['rectangle']['x'] == width,
+          f'moving a region mirror clear restores it at its new position: {m}')
+
+    p = shalec('monitor', 'HEADLESS-1', '--mirror', 'HEADLESS-1', ok=False)
+    check(p.returncode != 0, 'an output cannot mirror itself')
+finally:
+    for proc in processes:
+        proc.kill()
+    server.terminate()
+    try:
+        server.wait(timeout=5)
+    except subprocess.TimeoutExpired:
+        server.kill()
+    log.close()
+
+if failures:
+    print(open(os.path.join(runtime, 'shale.log')).read()[-2000:], file=sys.stderr)
+    sys.exit(1)
+print('monitor_mirror_contract: all checks passed')

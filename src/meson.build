@@ -27,6 +27,8 @@ shale_lib_sources = files(
   'overview_layout.c',
 	'overview.c',
   'easymotion.c',
+  'move_chord.c',
+  'mirror.c',
   'fx.c',
   'output.c',
   'output_management.c',

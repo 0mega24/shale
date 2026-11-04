@@ -321,6 +321,15 @@ static void configure_layer_for_output(struct shale_server *server,
 	}
 }
 
+void shale_layer_close_output(struct shale_server *server,
+			      struct wlr_output *output) {
+	struct shale_layer_surface *surface, *tmp;
+	wl_list_for_each_safe(surface, tmp, &server->layer_surfaces, link) {
+		if (surface->layer_surface->output == output)
+			wlr_layer_surface_v1_destroy(surface->layer_surface);
+	}
+}
+
 void shale_layer_configure_all(struct shale_server *server) {
 	if (!layer_shell_ready(server)) {
 		return;

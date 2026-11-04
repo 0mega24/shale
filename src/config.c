@@ -252,6 +252,10 @@ static bool config_set(struct shale_server *server, const char *key,
 		e->from_lua = previous_lua;
 		return false;
 	}
+	if (strcmp(key, "monitor.primary") == 0)
+		shale_primary_monitor_refresh(server);
+	if (strncmp(key, "mirror.", 7) == 0)
+		shale_mirror_reconcile(server);
 	return true;
 }
 

@@ -294,6 +294,19 @@ and animation selection are desktop/monitor/role scope-aware.
 | `idle.fade_duration_ms` | integer ms | `500` | Smooth dim and undim transition; `0` makes it immediate, maximum `60000` |
 | `idle.power_fade_duration_ms` | integer ms | `500` | Fade to black before output power-off and fade in after power-on, including output-power protocol requests; `0` makes it immediate, maximum `60000` |
 
+Dynamic key `mirror.<CONNECTOR|MAKE:MODEL:SERIAL>` clones a source onto that
+output whenever both are connected: `primary` or a monitor name, connector or
+identity. Clearing the key restores the output; mirrors started with
+`monitor --mirror` are not affected by these keys. Example:
+`config("mirror.HDMI-A-1", "primary")` for a projector.
+
+Placing an output so it overlaps another (with `monitor(... {pos = ...})`,
+`monitor --pos` or output-management) makes it a region mirror: it leaves the
+logical layout like any mirror and shows only the part of the larger output
+it covers, black where it hangs past the edge. Equal sizes keep the primary,
+then the earlier-connected output, as the source. Moving it clear restores
+it as a normal monitor at the new position.
+
 Dynamic key `scratchpad.profile_<NAME>` defines the spawn command for a named
 scratchpad profile. Up to 16 named profiles are listed/managed by the current
 scratchpad implementation.

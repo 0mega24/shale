@@ -45,6 +45,9 @@ void shale_output_management_update(struct shale_server *server) {
 		if (output->monitor != NULL) {
 			head->state.x = output->monitor->rectangle.x;
 			head->state.y = output->monitor->rectangle.y;
+		} else if (output->mirror_region) {
+			head->state.x = output->mirror_x;
+			head->state.y = output->mirror_y;
 		}
 	}
 
@@ -133,6 +136,7 @@ static bool commit_configuration(struct shale_server *server,
 			apply_layout_head(server, head);
 		}
 	}
+	shale_mirror_overlap_reconcile(server);
 	return true;
 }
 

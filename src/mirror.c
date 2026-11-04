@@ -1,0 +1,472 @@
+/* Output mirroring. A mirror leaves the logical layout (no monitor, desktops
+ * or layer surfaces) but stays powered, and each of its frames copies the
+ * source output's latest committed buffer, letterboxed to the mirror's mode.
+ * An output positioned overlapping a larger one becomes a region mirror: it
+ * shows just the part of the source under its rectangle, black elsewhere.
+ * While the session is locked a mirror shows black until its source has
+ * presented a lock-covered frame, so cloning never leaks the desktop. */
+#include <math.h>
+#include <stdlib.h>
+#include <string.h>
+#include <wlr/render/pass.h>
+#include <wlr/render/swapchain.h>
+#include <wlr/render/wlr_renderer.h>
+#include <wlr/render/wlr_texture.h>
+#include <wlr/types/wlr_output.h>
+#include <wlr/types/wlr_output_layout.h>
+#include <wlr/util/box.h>
+#include <wlr/util/transform.h>
+
+#include "shale.h"
+
+static bool has_mirrors(struct shale_server *server,
+			struct shale_output *source) {
+	struct shale_output *output;
+	wl_list_for_each(output, &server->outputs, link) {
+		if (output->mirror_source == source)
+			return true;
+	}
+	return false;
+}
+
+static void release_frame(struct shale_output *source) {
+	if (source->mirror_frame != NULL) {
+		wlr_buffer_unlock(source->mirror_frame);
+		source->mirror_frame = NULL;
+	}
+}
+
+static void schedule_mirrors(struct shale_server *server,
+			     struct shale_output *source) {
+	struct shale_output *output;
+	wl_list_for_each(output, &server->outputs, link) {
+		if (output->mirror_source == source)
+			wlr_output_schedule_frame(output->wlr_output);
+	}
+}
+
+static void source_commit(struct wl_listener *listener, void *data) {
+	struct shale_output *source =
+	    wl_container_of(listener, source, mirror_commit);
+	const struct wlr_output_event_commit *event = data;
+	if (!has_mirrors(source->server, source)) {
+		release_frame(source);
+		return;
+	}
+	if ((event->state->committed & WLR_OUTPUT_STATE_BUFFER) &&
+	    event->state->buffer != NULL) {
+		release_frame(source);
+		source->mirror_frame = wlr_buffer_lock(event->state->buffer);
+		source->mirror_frame_seq = source->wlr_output->commit_seq;
+	}
+	schedule_mirrors(source->server, source);
+}
+
+void shale_mirror_output_init(struct shale_output *output) {
+	output->mirror_commit.notify = source_commit;
+	wl_signal_add(&output->wlr_output->events.commit,
+		      &output->mirror_commit);
+}
+
+void shale_mirror_output_finish(struct shale_output *output) {
+	struct shale_server *server = output->server;
+	struct shale_output *other;
+	wl_list_for_each(other, &server->outputs, link) {
+		if (other != output && other->mirror_source == output)
+			shale_output_unmirror(server, other);
+	}
+	output->mirror_source = NULL;
+	wl_list_remove(&output->mirror_commit.link);
+	release_frame(output);
+}
+
+bool shale_output_mirror(struct shale_server *server,
+			 struct shale_output *output,
+			 struct shale_output *source, char *err,
+			 size_t errlen) {
+	if (output == NULL || source == NULL) {
+		snprintf(err, errlen, "no such output");
+		return false;
+	}
+	/* Mirroring a mirror clones its source rather than chaining copies. */
+	if (source->mirror_source != NULL)
+		source = source->mirror_source;
+	if (source == output) {
+		snprintf(err, errlen, "an output cannot mirror itself");
+		return false;
+	}
+	if (!output->wlr_output->enabled || !source->wlr_output->enabled ||
+	    source->monitor == NULL) {
+		snprintf(err, errlen, "both outputs must be enabled");
+		return false;
+	}
+	if (has_mirrors(server, output)) {
+		snprintf(err, errlen, "%s is mirrored by another output",
+			 output->wlr_output->name);
+		return false;
+	}
+	if (output->mirror_source == source)
+		return true;
+	output->mirror_source = source;
+	output->mirror_region = false;
+	/* Layout removal alone leaves a live scene output behind. Surfaces
+	 * can pick it for frame pacing even though mirror frames never send
+	 * scene frame callbacks, starving their next commits. */
+	if (output->scene_output != NULL) {
+		wlr_scene_output_destroy(output->scene_output);
+		output->scene_output = NULL;
+	}
+	/* Leave the logical layout exactly as a disabled output does; the
+	 * hardware stays on to show the copies. */
+	shale_output_sync_configuration(server, output, false, false, 0, 0);
+	shale_layer_close_output(server, output->wlr_output);
+	/* Clients see one logical screen. A wl_output outside the layout
+	 * would also trip wlroots' xdg-output, which requires layout
+	 * membership for every advertised output. */
+	wlr_output_destroy_global(output->wlr_output);
+	output->mirror_frames = 0;
+	wlr_output_schedule_frame(source->wlr_output);
+	wlr_output_schedule_frame(output->wlr_output);
+	shale_primary_monitor_refresh(server);
+	shale_output_management_update(server);
+	return true;
+}
+
+void shale_output_unmirror(struct shale_server *server,
+			   struct shale_output *output) {
+	if (output == NULL || output->mirror_source == NULL)
+		return;
+	struct shale_output *source = output->mirror_source;
+	bool region = output->mirror_region;
+	output->mirror_source = NULL;
+	output->mirror_region = false;
+	output->mirror_showing = false;
+	if (!has_mirrors(server, source))
+		release_frame(source);
+	if (output->wlr_output->enabled) {
+		wlr_output_create_global(output->wlr_output,
+					 server->wl_display);
+		bool was_unbound = output->monitor == NULL;
+		shale_output_sync_configuration(server, output, true, region,
+						output->mirror_x,
+						output->mirror_y);
+		if (was_unbound && output->monitor != NULL)
+			shale_monitor_profile_apply_logical(server, output);
+	}
+	wlr_output_schedule_frame(output->wlr_output);
+	shale_primary_monitor_refresh(server);
+	shale_output_management_update(server);
+}
+
+/* Maps the overlap of a region mirror and its source to a box in the source
+ * texture and a box in the mirror's buffer. Both buffers are stored before
+ * their output transform, so the boxes are worked out upright and then
+ * carried back through each transform. */
+static bool region_boxes(struct shale_output *output,
+			 struct wlr_texture *texture, struct wlr_buffer *buffer,
+			 struct wlr_fbox *src, struct wlr_box *dst) {
+	struct shale_output *source = output->mirror_source;
+	struct wlr_box from, to = {.x = output->mirror_x, .y = output->mirror_y};
+	struct wlr_box overlap;
+	wlr_output_layout_get_box(output->server->output_layout,
+				  source->wlr_output, &from);
+	wlr_output_effective_resolution(output->wlr_output, &to.width,
+					&to.height);
+	if (wlr_box_empty(&from) || wlr_box_empty(&to) ||
+	    !wlr_box_intersection(&overlap, &from, &to))
+		return false;
+	enum wl_output_transform st = source->wlr_output->transform;
+	enum wl_output_transform mt = output->wlr_output->transform;
+	int sw = texture->width, sh = texture->height;
+	int mw = buffer->width, mh = buffer->height;
+	if (st & WL_OUTPUT_TRANSFORM_90) {
+		sw = texture->height;
+		sh = texture->width;
+	}
+	if (mt & WL_OUTPUT_TRANSFORM_90) {
+		mw = buffer->height;
+		mh = buffer->width;
+	}
+	double sx = (double)sw / from.width, sy = (double)sh / from.height;
+	double mx = (double)mw / to.width, my = (double)mh / to.height;
+	struct wlr_fbox upright_src = {
+	    .x = (overlap.x - from.x) * sx,
+	    .y = (overlap.y - from.y) * sy,
+	    .width = overlap.width * sx,
+	    .height = overlap.height * sy,
+	};
+	int x0 = (int)lround((overlap.x - to.x) * mx);
+	int y0 = (int)lround((overlap.y - to.y) * my);
+	struct wlr_box upright_dst = {
+	    .x = x0,
+	    .y = y0,
+	    .width = (int)lround((overlap.x - to.x + overlap.width) * mx) - x0,
+	    .height =
+		(int)lround((overlap.y - to.y + overlap.height) * my) - y0,
+	};
+	wlr_fbox_transform(src, &upright_src, wlr_output_transform_invert(st),
+			   sw, sh);
+	wlr_box_transform(dst, &upright_dst, wlr_output_transform_invert(mt),
+			  mw, mh);
+	return true;
+}
+
+void shale_mirror_render(struct shale_output *output) {
+	struct shale_server *server = output->server;
+	struct shale_output *source = output->mirror_source;
+	struct wlr_output *wo = output->wlr_output;
+	bool lock_attempt = server->session_locked && !output->lock_presented &&
+			    !output->lock_frame_pending;
+	bool show = source->wlr_output->enabled &&
+		    source->mirror_frame != NULL && !output->power_off_pending;
+	if (server->session_locked &&
+	    (!source->lock_presented ||
+	     (int32_t)(source->mirror_frame_seq - source->lock_commit_seq) < 0))
+		show = false;
+
+	struct wlr_output_state state;
+	wlr_output_state_init(&state);
+	struct wlr_buffer *buffer = NULL;
+	struct wlr_texture *texture = NULL;
+	bool ok = wlr_output_configure_primary_swapchain(wo, &state,
+							 &wo->swapchain) &&
+		  (buffer = wlr_swapchain_acquire(wo->swapchain)) != NULL;
+	struct wlr_render_pass *pass =
+	    ok ? wlr_renderer_begin_buffer_pass(wo->renderer, buffer, NULL)
+	       : NULL;
+	ok = ok && pass != NULL;
+	if (ok) {
+		wlr_render_pass_add_rect(
+		    pass, &(struct wlr_render_rect_options){
+			      .box = {0, 0, buffer->width, buffer->height},
+			      .color = {0, 0, 0, 1},
+			  });
+		if (show)
+			texture = wlr_texture_from_buffer(wo->renderer,
+							  source->mirror_frame);
+	}
+	struct wlr_fbox src_box = {0};
+	struct wlr_box dst_box = {0};
+	if (texture != NULL && output->mirror_region &&
+	    !region_boxes(output, texture, buffer, &src_box, &dst_box)) {
+		wlr_texture_destroy(texture);
+		texture = NULL;
+	}
+	bool texture_shown = texture != NULL;
+	if (texture != NULL) {
+		/* Undo the source's transform, then apply the mirror's own. */
+		enum wl_output_transform transform =
+		    wlr_output_transform_compose(
+			wlr_output_transform_invert(
+			    source->wlr_output->transform),
+			wo->transform);
+		if (!output->mirror_region) {
+			int tw = texture->width, th = texture->height;
+			if (transform & WL_OUTPUT_TRANSFORM_90) {
+				int swap = tw;
+				tw = th;
+				th = swap;
+			}
+			double scale = (double)buffer->width / tw;
+			if ((double)buffer->height / th < scale)
+				scale = (double)buffer->height / th;
+			int w = (int)(tw * scale), h = (int)(th * scale);
+			dst_box = (struct wlr_box){(buffer->width - w) / 2,
+						   (buffer->height - h) / 2, w,
+						   h};
+		}
+		wlr_render_pass_add_texture(
+		    pass, &(struct wlr_render_texture_options){
+			      .texture = texture,
+			      .src_box = src_box,
+			      .dst_box = dst_box,
+			      .transform = transform,
+			      .filter_mode = WLR_SCALE_FILTER_BILINEAR,
+			  });
+	}
+	if (pass != NULL)
+		ok = wlr_render_pass_submit(pass) && ok;
+	if (texture != NULL)
+		wlr_texture_destroy(texture);
+	if (buffer != NULL) {
+		if (ok)
+			wlr_output_state_set_buffer(&state, buffer);
+		wlr_buffer_unlock(buffer);
+	}
+	if (ok && lock_attempt) {
+		output->lock_frame_pending = true;
+		output->lock_commit_seq = wo->commit_seq + 1;
+	}
+	ok = ok && wlr_output_commit_state(wo, &state);
+	wlr_output_state_finish(&state);
+	if (!ok) {
+		if (lock_attempt)
+			output->lock_frame_pending = false;
+		shale_output_retry_frame(output);
+		return;
+	}
+	shale_output_commit_succeeded(output);
+	output->mirror_frames++;
+	output->mirror_showing = texture_shown;
+	if (output->power_off_pending && !output->power_animation.active)
+		output->power_black_committed = true;
+	/* Keep refreshing until a lock-covered source frame is on screen. */
+	if (server->session_locked && !show && source->wlr_output->enabled)
+		wlr_output_schedule_frame(wo);
+}
+
+static void output_identity(struct wlr_output *o, char *out, size_t len) {
+	const char *make =
+	    o->make != NULL && o->make[0] != '\0' ? o->make : "unknown";
+	const char *model =
+	    o->model != NULL && o->model[0] != '\0' ? o->model : "unknown";
+	const char *serial =
+	    o->serial != NULL && o->serial[0] != '\0' ? o->serial : o->name;
+	snprintf(out, len, "%s:%s:%s", make, model, serial);
+}
+
+static const char *mirror_setting(struct shale_server *server,
+				  struct shale_output *output) {
+	char key[320], identity[256];
+	snprintf(key, sizeof(key), "mirror.%s", output->wlr_output->name);
+	const char *value = shale_config_get(server, key);
+	if (value != NULL && value[0] != '\0')
+		return value;
+	output_identity(output->wlr_output, identity, sizeof(identity));
+	snprintf(key, sizeof(key), "mirror.%s", identity);
+	value = shale_config_get(server, key);
+	return value != NULL && value[0] != '\0' ? value : NULL;
+}
+
+static struct shale_output *find_source(struct shale_server *server,
+					struct shale_output *mirror,
+					const char *name) {
+	if (strcmp(name, "primary") == 0) {
+		struct shale_monitor *m = shale_primary_monitor(server);
+		return m != NULL ? m->output : NULL;
+	}
+	struct shale_output *output;
+	wl_list_for_each(output, &server->outputs, link) {
+		if (output == mirror)
+			continue;
+		char identity[256];
+		output_identity(output->wlr_output, identity, sizeof(identity));
+		if (strcmp(name, output->wlr_output->name) == 0 ||
+		    strcmp(name, identity) == 0 ||
+		    (output->monitor != NULL &&
+		     shale_monitor_matches_name(output->monitor, name)))
+			return output;
+	}
+	return NULL;
+}
+
+void shale_mirror_reconcile(struct shale_server *server) {
+	struct shale_output *output;
+	wl_list_for_each(output, &server->outputs, link) {
+		if (!output->wlr_output->enabled)
+			continue;
+		const char *want = mirror_setting(server, output);
+		if (want == NULL) {
+			if (output->mirror_from_config) {
+				output->mirror_from_config = false;
+				shale_output_unmirror(server, output);
+			}
+			continue;
+		}
+		struct shale_output *source = find_source(server, output, want);
+		if (source == NULL || source == output->mirror_source)
+			continue;
+		char err[128];
+		if (shale_output_mirror(server, output, source, err,
+					sizeof(err)))
+			output->mirror_from_config = true;
+		else
+			shale_log_error("mirror.%s: %s",
+					output->wlr_output->name, err);
+	}
+}
+
+static void overlap_box(struct shale_output *output, struct wlr_box *box) {
+	if (output->mirror_region) {
+		box->x = output->mirror_x;
+		box->y = output->mirror_y;
+		wlr_output_effective_resolution(output->wlr_output, &box->width,
+						&box->height);
+		return;
+	}
+	wlr_output_layout_get_box(output->server->output_layout,
+				  output->wlr_output, box);
+}
+
+void shale_mirror_overlap_reconcile(struct shale_server *server) {
+	if (server->mirror_overlap_reconciling)
+		return;
+	server->mirror_overlap_reconciling = true;
+	int length = wl_list_length(&server->outputs);
+	struct shale_output **order =
+	    shale_xcalloc(length > 0 ? length : 1, sizeof(*order));
+	struct shale_output **hosts =
+	    shale_xcalloc(length > 0 ? length : 1, sizeof(*hosts));
+	int count = 0, host_count = 0;
+	struct shale_monitor *primary = shale_primary_monitor(server);
+	struct shale_output *output;
+	/* Oldest first: the list keeps new outputs at its head. */
+	wl_list_for_each_reverse(output, &server->outputs, link) {
+		struct wlr_box box;
+		overlap_box(output, &box);
+		/* Explicit mirrors keep their source wherever they sit. */
+		if (!output->wlr_output->enabled || wlr_box_empty(&box) ||
+		    (output->mirror_source != NULL && !output->mirror_region))
+			continue;
+		/* Largest first, so a smaller output placed on a larger one
+		 * mirrors it; equal sizes favour the primary, then the
+		 * earlier-connected output. */
+		int area = box.width * box.height, i = count++;
+		bool is_primary =
+		    primary != NULL && output->monitor == primary;
+		for (; i > 0; i--) {
+			struct wlr_box prev;
+			overlap_box(order[i - 1], &prev);
+			int prev_area = prev.width * prev.height;
+			if (prev_area > area ||
+			    (prev_area == area && !is_primary))
+				break;
+			order[i] = order[i - 1];
+		}
+		order[i] = output;
+	}
+	for (int i = 0; i < count; i++) {
+		output = order[i];
+		struct wlr_box box, host_box, overlap;
+		overlap_box(output, &box);
+		struct shale_output *host = NULL;
+		for (int j = 0; j < host_count && host == NULL; j++) {
+			overlap_box(hosts[j], &host_box);
+			if (wlr_box_intersection(&overlap, &box, &host_box))
+				host = hosts[j];
+		}
+		if (host != NULL && output->mirror_region &&
+		    output->mirror_source == host)
+			continue;
+		char err[128];
+		if (host != NULL && shale_output_mirror(server, output, host,
+							err, sizeof(err))) {
+			output->mirror_region = true;
+			output->mirror_x = box.x;
+			output->mirror_y = box.y;
+			wlr_output_schedule_frame(output->wlr_output);
+			shale_output_management_update(server);
+			continue;
+		}
+		if (host != NULL)
+			shale_log_error("%s overlaps %s: %s",
+					output->wlr_output->name,
+					host->wlr_output->name, err);
+		if (output->mirror_region)
+			shale_output_unmirror(server, output);
+		hosts[host_count++] = output;
+	}
+	free(hosts);
+	free(order);
+	server->mirror_overlap_reconciling = false;
+}

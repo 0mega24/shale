@@ -390,6 +390,19 @@ static void bind_enabled_output(struct shale_server *server,
 void shale_output_sync_configuration(struct shale_server *server,
 				     struct shale_output *output, bool enabled,
 				     bool has_position, int x, int y) {
+	if (output->mirror_region) {
+		/* A region mirror stays out of the layout; only remember where
+		 * it was moved so the overlap reconcile can re-evaluate it. */
+		if (!output->wlr_output->enabled) {
+			shale_output_unmirror(server, output);
+		} else if (enabled) {
+			if (has_position) {
+				output->mirror_x = x;
+				output->mirror_y = y;
+			}
+			return;
+		}
+	}
 	if (!enabled) {
 		if (output->monitor != NULL) {
 			struct shale_monitor *monitor = output->monitor;
@@ -530,6 +543,7 @@ bool shale_output_configure_many(struct shale_server *server,
 			    configs[i].y);
 		}
 	}
+	shale_mirror_overlap_reconcile(server);
 	return true;
 }
 
@@ -636,14 +650,15 @@ static bool commit_scene(struct shale_output *output) {
 static void output_frame(struct wl_listener *listener, void *data) {
 	struct shale_output *output = wl_container_of(listener, output, frame);
 	(void)data;
-	if (output->scene_output == NULL) {
+	if (output->scene_output == NULL && output->mirror_source == NULL) {
 		return;
 	}
 	if (output->server->session != NULL &&
 	    !output->server->session->active) {
 		return;
 	}
-	if (output->wlr_output->width > 0 && output->wlr_output->height > 0) {
+	if (output->wlr_output->width > 0 && output->wlr_output->height > 0 &&
+	    output->mirror_source == NULL) {
 		wlr_output_create_global(output->wlr_output,
 					 output->server->wl_display);
 	}
@@ -664,6 +679,10 @@ static void output_frame(struct wl_listener *listener, void *data) {
 		return;
 	}
 	shale_animation_defer_watchdog(output->server, animation_active);
+	if (output->mirror_source != NULL) {
+		shale_mirror_render(output);
+		return;
+	}
 	struct timespec commit_start;
 	clock_gettime(CLOCK_MONOTONIC, &commit_start);
 	bool lock_attempt = output->server->session_locked &&
@@ -702,6 +721,7 @@ static void output_frame(struct wl_listener *listener, void *data) {
 			       timespec_to_ns(&commit_start),
 			   output->wlr_output->attach_render_locks);
 	if (committed) {
+		shale_output_commit_succeeded(output);
 		if (output->power_off_pending &&
 		    !output->power_animation.active) {
 			output->power_black_committed = true;
@@ -716,15 +736,51 @@ static void output_frame(struct wl_listener *listener, void *data) {
 		return;
 	}
 
-	/* A rejected scene commit needs an explicit retry to keep the output's
-	 * frame loop alive. Do not retry after the session became inactive. */
-	shale_log_debug(
-	    "output %s: commit failed, retrying next frame (render_locks=%d)",
-	    output->wlr_output->name, output->wlr_output->attach_render_locks);
-	if (output->server->session == NULL ||
-	    output->server->session->active) {
+	shale_output_retry_frame(output);
+}
+
+static int retry_timer_cb(void *data) {
+	struct shale_output *output = data;
+	if (output->server->session == NULL || output->server->session->active)
 		wlr_output_schedule_frame(output->wlr_output);
-	}
+	return 0;
+}
+
+void shale_output_retry_frame(struct shale_output *output) {
+	/* A rejected commit needs an explicit retry to keep the frame loop
+	 * alive, but an immediate one spins when the failure persists (e.g.
+	 * DRM master lost after a VT switch). Back off 16ms .. 1s and log
+	 * only at powers of two. */
+	uint32_t n = ++output->commit_failures;
+	if ((n & (n - 1)) == 0)
+		shale_log_error("output %s: commit failed %u time%s, retrying "
+				"(render_locks=%d)",
+				output->wlr_output->name, n, n == 1 ? "" : "s",
+				output->wlr_output->attach_render_locks);
+	if (output->server->session != NULL && !output->server->session->active)
+		return;
+	if (output->retry_timer == NULL)
+		output->retry_timer = wl_event_loop_add_timer(
+		    wl_display_get_event_loop(output->server->wl_display),
+		    retry_timer_cb, output);
+	int shift = n < 7 ? (int)n - 1 : 6;
+	int delay = 16 << shift;
+	if (output->retry_timer != NULL)
+		wl_event_source_timer_update(output->retry_timer,
+					     delay > 1000 ? 1000 : delay);
+	else
+		wlr_output_schedule_frame(output->wlr_output);
+}
+
+void shale_output_commit_succeeded(struct shale_output *output) {
+	if (output->commit_failures == 0)
+		return;
+	shale_log_info("output %s: commits recovered after %u failure%s",
+		       output->wlr_output->name, output->commit_failures,
+		       output->commit_failures == 1 ? "" : "s");
+	output->commit_failures = 0;
+	if (output->retry_timer != NULL)
+		wl_event_source_timer_update(output->retry_timer, 0);
 }
 
 static void output_handle_needs_frame(struct wl_listener *listener,
@@ -736,10 +792,6 @@ static void output_handle_needs_frame(struct wl_listener *listener,
 	    !output->server->session->active) {
 		return;
 	}
-	shale_log_debug("output %s: needs_frame fired, scheduling "
-			"(render_locks=%d)",
-			output->wlr_output->name,
-			output->wlr_output->attach_render_locks);
 	wlr_output_schedule_frame(output->wlr_output);
 }
 
@@ -761,6 +813,9 @@ static void output_destroy(struct wl_listener *listener, void *data) {
 		wlr_scene_node_destroy(&output->power_overlay->node);
 	}
 	shale_session_lock_output_finish(output);
+	shale_mirror_output_finish(output);
+	if (output->retry_timer != NULL)
+		wl_event_source_remove(output->retry_timer);
 
 	if (output->monitor != NULL && output->monitor->output == output) {
 		struct shale_monitor *monitor = output->monitor;
@@ -790,9 +845,12 @@ static void output_destroy(struct wl_listener *listener, void *data) {
 		wlr_scene_output_destroy(output->scene_output);
 	}
 	wl_list_remove(&output->link);
-	shale_session_lock_maybe_acknowledge(output->server);
-	shale_output_management_update(output->server);
+	struct shale_server *server = output->server;
 	free(output);
+	shale_mirror_overlap_reconcile(server);
+	shale_primary_monitor_refresh(server);
+	shale_session_lock_maybe_acknowledge(server);
+	shale_output_management_update(server);
 }
 
 static void server_new_output(struct wl_listener *listener, void *data) {
@@ -841,6 +899,7 @@ static void server_new_output(struct wl_listener *listener, void *data) {
 
 	wl_list_insert(&server->outputs, &output->link);
 	shale_session_lock_output_init(output);
+	shale_mirror_output_init(output);
 
 	struct wlr_output_layout_output *l_output =
 	    wlr_output_layout_add_auto(server->output_layout, wlr_output);
@@ -896,6 +955,8 @@ static void server_new_output(struct wl_listener *listener, void *data) {
 		shale_log_debug("output %s resumed on preserved monitor %s",
 				wlr_output->name, output->monitor->identity);
 	}
+	shale_mirror_reconcile(server);
+	shale_primary_monitor_refresh(server);
 	/* A default-profile output may never call the reconfiguration path.
 	 * Publish it immediately so newly bound output managers see heads. */
 	shale_output_management_update(server);

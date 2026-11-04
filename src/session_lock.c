@@ -65,6 +65,13 @@ void shale_session_lock_output_update(struct shale_output *output) {
 		output->lock_frame_pending = false;
 		return;
 	}
+	/* Mirrors have no logical scene output. Their render path presents
+	 * black until the source has presented a lock-covered frame. */
+	if (output->mirror_source != NULL) {
+		if (output->lock_cover != NULL)
+			wlr_scene_node_set_enabled(&output->lock_cover->node, false);
+		return;
+	}
 	struct wlr_box box;
 	wlr_output_layout_get_box(server->output_layout, output->wlr_output,
 				  &box);
