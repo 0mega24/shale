@@ -302,6 +302,7 @@ shalec config <KEY>                 # get current value (global)
 shalec config <KEY> <VALUE>         # set value, effective immediately
 shalec config -m <SEL> <KEY> [VALUE]  # monitor-scoped get/set
 shalec config -d <SEL> <KEY> [VALUE]  # desktop-scoped get/set
+shalec config -r <ROLE> <KEY> [VALUE] # role-scoped get/set (§13)
 ```
 
 Lookup order where a desktop context is known: desktop → monitor →

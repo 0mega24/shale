@@ -66,3 +66,60 @@ rendering mechanisms. See [architecture](.wiki/reference/architecture.md),
 
 BSD-2-Clause; see [LICENSE](LICENSE). picom is design inspiration; no MPL-2.0 source
 is included in Shale.
+
+## SceneFX dependency
+
+Shale uses unmodified upstream SceneFX. Meson prefers an installed
+`scenefx-0.5` with `wlr_scene_blur_set_ignore_alpha_threshold`; older snapshots
+also report 0.5.0, so the public API is checked before selecting the library.
+When no compatible installed library is available, Meson downloads the exact
+upstream commit in `subprojects/scenefx.wrap` (b96cb6c923b8bf721ad11fa2136fe070d9adc2dd,
+latest main verified 2026-10-18). The fallback applies no local patches.
+The dependency uses wlroots 0.20. To install SceneFX independently, build that
+commit with Meson and install it into a prefix on `PKG_CONFIG_PATH`; Shale
+then uses the external pkg-config dependency rather than its fallback source.
+A system package meeting this API floor may be newer than the fallback.
+
+Shale owns its opacity and content cropping in `src/scene_effects.c`, using
+public wlroots/SceneFX APIs. Client alpha is multiplied by compositor opacity,
+including after surface commits. Rectangular content boundaries are enforced
+by cropping the source and destination rectangles, and input coordinates are
+translated back before surface hit testing. Snapshots capture cropped buffers.
+Upstream can round buffer corners but does not expose Shale's old shared
+rounded boundary: a child surface covering only part of a window corner may
+remain square there. Internal subsurface seams are not independently rounded.
+
+The custom live-blur cache, shader edits, opacity multiplier field and shared
+clip extension are removed. `query --perf` reports `blur_renderer` rather than
+inventing counters for a cache that upstream does not provide. The blur render
+fixture compares incremental damage with a full redraw through upstream.
+The current scene uses upstream visibility and partial damage; Shale does not
+force full redraws on outputs with blur. Live blur expands damage by its kernel
+footprint. Xray blur can reuse the preblurred backdrop at full strength; a
+configured strength below 10 (other than the default -1) recomputes the kernel.
+Window opacity fades blur alpha independently of strength.
+Static tiled windows blur only the cached, preblurred background by default
+(`blur.tiled_backdrop = "wallpaper"`, as SwayFX does), so content changes never
+re-blur them. `"exact"` also samples neighbouring tiles within the blur's reach,
+which keeps those windows on the per-frame live path. Floating, scratchpad,
+animating and output-spanning windows always use the live path unless xray is
+set. `shalec query --blur` reports each blur node's path and why.
+
+See [the effects and desktop integration audit](docs/performance-and-polish.md)
+for remaining commit-path overhead and shell preview limitations.
+
+Normal startup logs information, warnings and errors, each line as
+`[LEVEL] YYYY-MM-DD HH:MM:SS.mmm message`. Run `shale -d` to enable verbose
+Shale/wlroots logging and periodic frame-commit diagnostics; `query --perf`
+remains available without debug logging. `shale -l FILE` also writes the log to
+FILE, rotated to `FILE.old` at 5 MiB. `shale --help` and `--version` (also on
+`shalec`) print usage and the version; unknown options exit with status 2. See the
+[CPU, allocation and logging audit](docs/performance-cpu-memory-audit.md).
+
+After migrating an existing checkout, preserve the old patched
+`subprojects/scenefx` outside that path before building, so Meson can fetch the
+new fallback. The regular `scripts/clean_launch.sh` continues to build and
+launch Shale; no special rotation launcher or LD_LIBRARY_PATH override is
+needed. Screen rotation's blur correction is part of upstream SceneFX. Touch
+coordinates are mapped by Shale to the associated display's current transform,
+position and logical size.

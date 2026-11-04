@@ -203,7 +203,7 @@ gray rather than rejecting the assignment.
 | `layout.min_window_height` | integer px | `60` | Absolute minimum used by split feasibility |
 | `layout.min_window_width_ratio` | number | `0.10` | Output-relative width floor |
 | `layout.min_window_height_ratio` | number | `0.10` | Output-relative height floor |
-| `bsp.overflow_policy` | enum | `float` | Behavior when no legal split remains; only `float` is implemented |
+| `bsp.overflow_policy` | enum | `float` | Reserved: no legal split always floats the window today; the key is not read yet |
 | `navigation.cross_monitor` | boolean | `false` | Allow unqualified directional focus to cross outputs |
 | `pointer_modifier` | modifier | `super` | `super`, `alt`/`mod1`, `ctrl`/`control`, `shift`, `mod2`–`mod5`, or `hyper` |
 | `pointer_action1` | enum | `move` | Modifier + button 1 action |
@@ -248,7 +248,7 @@ to no action.
 | `dim_inactive.urgent_color` | color | `#900000FF` | Urgent inactive overlay color |
 | `corner.radius` | integer px | `0` | Rounded-corner radius; negative becomes zero |
 | `corner.sdf.enabled` | boolean | `false` | Prefer the GLES2 SDF corner visual path |
-| `corner.mask_color` | color | `#00000000` | Corner mask color used by the SDF path |
+| `corner.mask_color` | color | `#00000000` | Reserved: inert since the SDF pass replaced scene masks; kept so existing configs load |
 | `animation.window_open` | integer ms | `0` | Legacy open duration extension |
 | `animation.window_close` | integer ms | `0` | Legacy close duration extension |
 | `animation.move` | integer ms | `0` | Legacy move duration extension |
@@ -370,9 +370,9 @@ connection open. The protocol version is 2 and messages are capped at 1 MiB.
 
 | Subject | Commands / flags |
 | --- | --- |
-| `node` | focus/activate; move to desktop/monitor/node; swap; flags; layer/state; preselection direction/ratio; split ratio; floating move/resize; flip/equalize/balance/circulate; close/kill; insert receptacle; count-split |
+| `node` | focus/activate; move to desktop/monitor/node; swap; flags; layer/state; preselection direction/ratio; split ratio; directional, drop-zone and chorded moves; floating move/resize; flip/equalize/balance/circulate; close/kill; insert receptacle; count-split |
 | `desktop`, `workspace` | focus/activate; move to monitor; swap; layout; rename/remove/reset; add persistent void |
-| `monitor` | focus; reset/add/reorder desktops; swap; rename; mode; integer scale; position; transform; enable/disable |
+| `monitor` | focus; reset/add/reorder desktops; swap; rename; mode; integer scale; position; transform; enable/disable; primary; mirror |
 | `group` | declare role; set missing-monitor policy/fallback; declare/activate group; reclaim/move role |
 | `query` | nodes, desktops, monitors, tree, history, stack, windows, effects, performance; monitor/desktop/node scope; names and JSON modifiers |
 | `rule` | add, remove one/all, list |
@@ -405,7 +405,7 @@ all events.
 
 | Area | Events |
 | --- | --- |
-| Monitor | `monitor_connect`, `monitor_disconnect`, `monitor_focus` |
+| Monitor | `monitor_connect`, `monitor_disconnect`, `monitor_focus`, `monitor_primary` |
 | Desktop | `desktop_focus`, `desktop_layout` |
 | Node | `node_add`, `node_remove`, `node_swap`, `node_transfer`, `node_focus`, `node_activate`, `node_presel`, `node_stack`, `node_geometry`, `node_state`, `node_flag` |
 | Input/status | `pointer_action`, `report` |
