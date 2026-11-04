@@ -1,0 +1,6 @@
+audio/
+media/
+qa/
+__pycache__/
+*.mp4
+*.srt
