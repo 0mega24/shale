@@ -16,7 +16,19 @@ static struct wl_compositor *compositor;
 static struct xdg_wm_base *wm_base;
 static struct wl_shm *shm;
 static bool configured;
+static bool child_configured;
 static bool running = true;
+
+static void benchmark_frame_done(void *data, struct wl_callback *callback,
+				 uint32_t time) {
+	(void)time;
+	*(bool *)data = true;
+	wl_callback_destroy(callback);
+}
+
+static const struct wl_callback_listener benchmark_frame_listener = {
+    .done = benchmark_frame_done,
+};
 
 static void registry_global_remove(void *data, struct wl_registry *registry,
 				   uint32_t name) {
@@ -28,9 +40,8 @@ static void registry_global_remove(void *data, struct wl_registry *registry,
 static void xdg_surface_handle_configure(void *data,
 					 struct xdg_surface *xdg_surface,
 					 uint32_t serial) {
-	(void)data;
 	xdg_surface_ack_configure(xdg_surface, serial);
-	configured = true;
+	*(bool *)data = true;
 }
 
 static const struct xdg_surface_listener xdg_surface_listener = {
@@ -92,6 +103,42 @@ static const struct wl_registry_listener registry_listener = {
     .global_remove = registry_global_remove,
 };
 
+struct benchmark_buffer {
+	struct wl_buffer *buffer;
+	uint32_t *pixels;
+	size_t size;
+	bool released;
+};
+
+static void benchmark_buffer_released(void *data, struct wl_buffer *buffer) {
+	(void)buffer;
+	((struct benchmark_buffer *)data)->released = true;
+}
+
+static const struct wl_buffer_listener benchmark_buffer_listener = {
+	.release = benchmark_buffer_released,
+};
+
+static void benchmark_buffer_init(struct benchmark_buffer *buffer, int w, int h) {
+	buffer->size = (size_t)w * h * sizeof(uint32_t);
+	int fd = memfd_create("shale-benchmark-buffer", 0);
+	if (fd < 0 || ftruncate(fd, buffer->size) < 0)
+		exit(1);
+	buffer->pixels = mmap(NULL, buffer->size, PROT_READ | PROT_WRITE,
+			      MAP_SHARED, fd, 0);
+	if (buffer->pixels == MAP_FAILED)
+		exit(1);
+	for (int i = 0; i < w * h; i++)
+		buffer->pixels[i] = 0xff204060;
+	struct wl_shm_pool *pool = wl_shm_create_pool(shm, fd, buffer->size);
+	buffer->buffer = wl_shm_pool_create_buffer(pool, 0, w, h, w * 4,
+						 WL_SHM_FORMAT_ARGB8888);
+	wl_shm_pool_destroy(pool);
+	close(fd);
+	buffer->released = true;
+	wl_buffer_add_listener(buffer->buffer, &benchmark_buffer_listener, buffer);
+}
+
 static struct wl_buffer *make_buffer(int w, int h) {
 	int stride = w * 4;
 	int size = stride * h;
@@ -100,7 +147,16 @@ static struct wl_buffer *make_buffer(int w, int h) {
 	ftruncate(fd, size);
 	uint8_t *data =
 	    mmap(NULL, size, PROT_READ | PROT_WRITE, MAP_SHARED, fd, 0);
-	memset(data, 0x80, size);
+	/* SHALE_HEADLESS_COLOR=RRGGBB tells windows apart in captures. */
+	const char *color = getenv("SHALE_HEADLESS_COLOR");
+	if (color != NULL && strlen(color) == 6) {
+		uint32_t rgb = (uint32_t)strtoul(color, NULL, 16);
+		uint32_t *px = (uint32_t *)data;
+		for (int i = 0; i < w * h; i++)
+			px[i] = 0xff000000u | rgb;
+	} else {
+		memset(data, 0x80, size);
+	}
 	munmap(data, size);
 
 	struct wl_shm_pool *pool = wl_shm_create_pool(shm, fd, size);
@@ -134,7 +190,7 @@ int main(void) {
 	struct wl_surface *surface = wl_compositor_create_surface(compositor);
 	struct xdg_surface *xdg_surface =
 	    xdg_wm_base_get_xdg_surface(wm_base, surface);
-	xdg_surface_add_listener(xdg_surface, &xdg_surface_listener, NULL);
+	xdg_surface_add_listener(xdg_surface, &xdg_surface_listener, &configured);
 	struct xdg_toplevel *toplevel = xdg_surface_get_toplevel(xdg_surface);
 	xdg_toplevel_add_listener(toplevel, &xdg_toplevel_listener, NULL);
 	const char *title = getenv("SHALE_HEADLESS_TITLE");
@@ -150,7 +206,19 @@ int main(void) {
 		wl_display_dispatch(display);
 	}
 
-	struct wl_buffer *buffer = make_buffer(100, 100);
+	int buffer_width = 100, buffer_height = 100;
+	bool benchmark = getenv("SHALE_HEADLESS_BENCHMARK") != NULL;
+	if (benchmark) {
+		buffer_width = 1920;
+		buffer_height = 1080;
+		const char *size = getenv("SHALE_HEADLESS_BENCH_SIZE");
+		if (size != NULL &&
+		    (sscanf(size, "%dx%d", &buffer_width, &buffer_height) != 2 ||
+		     buffer_width < 128 || buffer_height < 128 ||
+		     buffer_width > 4096 || buffer_height > 4096))
+			return 1;
+	}
+	struct wl_buffer *buffer = make_buffer(buffer_width, buffer_height);
 	wl_surface_attach(surface, buffer, 0, 0);
 	wl_surface_damage(surface, 0, 0, 100, 100);
 	wl_surface_commit(surface);
@@ -158,6 +226,73 @@ int main(void) {
 
 	printf("mapped\n");
 	fflush(stdout);
+
+	/* Opt-in workloads for test/performance_compare.py. "frames" reuses
+	 * unchanged pixels; "animate" alternates release-synchronized buffers.
+	 * Frame callbacks keep both workloads paced by the compositor. */
+	if (benchmark) {
+		struct benchmark_buffer dynamic[2] = {0};
+		unsigned animation_frame = 0;
+		char command[64];
+		while (fgets(command, sizeof(command), stdin) != NULL) {
+			int frames, full;
+			bool animate = strncmp(command, "animate ", 8) == 0;
+			if (sscanf(command, animate ? "animate %d %d" : "frames %d %d", &frames, &full) != 2 ||
+			    frames < 1 || frames > 10000)
+				break;
+			if (animate && dynamic[0].buffer == NULL) {
+				for (int i = 0; i < 2; i++)
+					benchmark_buffer_init(&dynamic[i], buffer_width, buffer_height);
+			}
+			for (int i = 0; i < frames; i++) {
+				int x = full ? 0 : animate ? buffer_width / 2 - 64 : 100;
+				int y = full ? 0 : animate ? buffer_height / 2 - 64 : 80;
+				int w = full ? buffer_width : animate ? 128 : 8;
+				int h = full ? buffer_height : animate ? 128 : 16;
+				struct wl_buffer *next_buffer = buffer;
+				if (animate) {
+					struct benchmark_buffer *next = &dynamic[animation_frame % 2];
+					while (!next->released) {
+						if (wl_display_dispatch(display) < 0)
+							return 1;
+					}
+					for (int py = y; py < y + h; py++) {
+						for (int px = x; px < x + w; px++) {
+							bool checker = (px / 8 + py / 8) & 1;
+							next->pixels[py * buffer_width + px] = animation_frame & 1
+							    ? (checker ? 0xffe0a060 : 0xffc08040)
+							    : (checker ? 0xff204060 : 0xff406080);
+						}
+					}
+					next->released = false;
+					next_buffer = next->buffer;
+					animation_frame++;
+				}
+				bool done = false;
+				struct wl_callback *callback = wl_surface_frame(surface);
+				wl_callback_add_listener(callback, &benchmark_frame_listener, &done);
+				wl_surface_attach(surface, next_buffer, 0, 0);
+				wl_surface_damage_buffer(surface, x, y, w, h);
+				wl_surface_commit(surface);
+				while (!done) {
+					if (wl_display_dispatch(display) < 0)
+						return 1;
+				}
+			}
+			printf("%s done %d\n", animate ? "animate" : "frames", frames);
+			fflush(stdout);
+		}
+		wl_surface_attach(surface, NULL, 0, 0);
+		wl_surface_commit(surface);
+		wl_display_roundtrip(display);
+		for (int i = 0; i < 2; i++) {
+			if (dynamic[i].buffer != NULL) {
+				wl_buffer_destroy(dynamic[i].buffer);
+				munmap(dynamic[i].pixels, dynamic[i].size);
+			}
+		}
+		running = false;
+	}
 
 	const char *recommit_after = getenv("SHALE_HEADLESS_RECOMMIT_AFTER_MS");
 	if (recommit_after != NULL) {
@@ -205,7 +340,7 @@ int main(void) {
 		child_xdg_surface =
 		    xdg_wm_base_get_xdg_surface(wm_base, child_surface);
 		xdg_surface_add_listener(child_xdg_surface,
-					 &xdg_surface_listener, NULL);
+					 &xdg_surface_listener, &child_configured);
 		child_toplevel = xdg_surface_get_toplevel(child_xdg_surface);
 		xdg_toplevel_add_listener(child_toplevel,
 					  &xdg_toplevel_listener, NULL);
@@ -213,9 +348,9 @@ int main(void) {
 				       "shale-contract-test-child");
 		xdg_toplevel_set_parent(child_toplevel, toplevel);
 
-		configured = false;
+		child_configured = false;
 		wl_surface_commit(child_surface);
-		while (!configured) {
+		while (!child_configured) {
 			wl_display_dispatch(display);
 		}
 
