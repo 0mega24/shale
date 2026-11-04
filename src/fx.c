@@ -492,9 +492,14 @@ static enum shale_blur_path backdrop_path(struct shale_toplevel *top,
 		return SHALE_BLUR_PATH_LIVE_CROSS_OUTPUT;
 	/* Tiles never overlap, so what sits behind a tiled window is the
 	 * background; only the kernel's margin reaches into neighbours.
-	 * Dropping that edge bleed lets every tile reuse the cached blur. */
+	 * Dropping that edge bleed lets every tile reuse the cached blur.
+	 * Monocle stacks full-size tiles, so there the windows beneath are
+	 * real backdrop and the exact check below decides. */
 	const char *mode = shale_config_get(output->server, "blur.tiled_backdrop");
-	if (mode == NULL || strcmp(mode, "exact") != 0)
+	struct shale_desktop *desktop =
+	    shale_node_owning_desktop(output->server, top->node);
+	bool stacked = desktop != NULL && desktop->layout == DESKTOP_MONOCLE;
+	if (!stacked && (mode == NULL || strcmp(mode, "exact") != 0))
 		return SHALE_BLUR_PATH_CACHED;
 	int padding = blur_reach(output);
 	box.x -= padding;

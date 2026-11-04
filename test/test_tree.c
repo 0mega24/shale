@@ -540,6 +540,21 @@ static void test_blur_cache_preserves_live_backdrops(void) {
 	CHECK(top.blur->should_only_blur_bottom_layer);
 	CHECK(top.blur_stats.path == SHALE_BLUR_PATH_CACHED);
 	CHECK(top.blur_stats.blocker == NULL);
+	/* Monocle stacks full-size tiles: content beneath is real backdrop,
+	 * so even wallpaper mode takes the exact path there. */
+	struct shale_desktop monocle_desktop = {.layout = DESKTOP_MONOCLE,
+						.root = &node};
+	monitor.desk_head = &monocle_desktop;
+	server.mon_head = &monitor;
+	shale_fx_blur_prepare_output(&output);
+	CHECK(!top.blur_automatic_cache);
+	CHECK(top.blur_stats.path == SHALE_BLUR_PATH_LIVE_BACKDROP);
+	CHECK(top.blur_stats.blocker == &back->node);
+	monocle_desktop.layout = DESKTOP_TILED;
+	shale_fx_blur_prepare_output(&output);
+	CHECK(top.blur_stats.path == SHALE_BLUR_PATH_CACHED);
+	server.mon_head = NULL;
+	monitor.desk_head = NULL;
 	shale_config_set(&server, "blur.tiled_backdrop", "exact");
 	shale_fx_blur_prepare_output(&output);
 	CHECK(!top.blur_automatic_cache);
