@@ -42,6 +42,13 @@ function M.setup()
     rule("quickshell-screenshot", {blur = false})
     rule("quickshell-dashboard-content", {blur = false})
     rule("quickshell-input-catcher", {blur = false})
+    -- The 2px edge trigger strip has nothing worth blurring, and live blur
+    -- re-renders it whenever nearby windows redraw.
+    rule("quickshell-edge", {blur = false})
+    -- The bar sits over the wallpaper only, so sampling the cached wallpaper
+    -- blur looks the same and never re-blurs. Drawers in this layer that
+    -- open over windows show blurred wallpaper rather than those windows.
+    rule("quickshell-shell", {blur_xray = true})
     rule("*quickshell*", {blur = true, blur_ignore_transparent = true})
     config("animation.layer.quickshell*", "none")
 
