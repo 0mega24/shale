@@ -2076,15 +2076,28 @@ bool shale_toplevel_activate_visible(struct shale_toplevel *top) {
 		return false;
 	if (shale_layer_focus_exclusive(s))
 		return shale_layer_defer_activation(top);
-	shale_toplevel_set_minimized(top, false);
 	struct shale_desktop *d = top->floating_entry
 				      ? top->floating_entry->desktop
 				      : shale_node_owning_desktop(s, top->node);
+	/* Re-activating the window that already holds keyboard focus is a
+	 * no-op. Qt's X11 modal dialogs re-send _NET_ACTIVE_WINDOW whenever
+	 * focus events arrive; acting on each repeat livelocks the compositor. */
+	struct wlr_surface *kb = s->seat->keyboard_state.focused_surface;
+	if (s->focused_toplevel == top && kb &&
+	    wlr_surface_get_root_surface(kb) == shale_toplevel_surface(top) &&
+	    top->scene_tree && top->scene_tree->node.enabled &&
+	    (!d || !d->monitor || d->monitor->desk == d))
+		return true;
+	shale_toplevel_set_minimized(top, false);
 	if (d && d->monitor) {
 		if (d->monitor->desk != d)
 			shale_desktop_focus(s, d);
 		else
-			shale_monitor_focus(s, d->monitor);
+			/* Not shale_monitor_focus(): it refocuses the desktop's
+			 * remembered tiled window first. For a floating X11
+			 * modal that bounces focus to its parent, which makes
+			 * Qt request the modal again, forever. */
+			s->mon = d->monitor;
 	}
 	if (top->scene_tree)
 		wlr_scene_node_set_enabled(&top->scene_tree->node, true);
