@@ -401,6 +401,8 @@ static void add_leaf_candidate(struct shale_node *node, void *data) {
 
 static bool collect_labels(struct shale_server *server, char *err,
 			   size_t errlen) {
+	/* ctx.err doubles as the abort flag; callers pass stack buffers. */
+	err[0] = '\0';
 	struct collect_ctx ctx = {
 	    .server = server,
 	    .max = (int)strlen(server->easymotion.keys),
