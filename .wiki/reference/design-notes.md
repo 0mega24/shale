@@ -120,12 +120,16 @@ an early unmap listener while the scene buffer is still available.
 
 ## Touch Compatibility
 
-GTK and Qt commonly bind `wl_touch` whenever the seat advertises it, even when
-an application expects ordinary tap-and-drag pointer behavior. A lone contact
-therefore begins as pending pointer input and crosses a movement threshold into
-a held left-button drag. Concurrent contacts are the reliable signal for real
-multi-touch delivery. Each contact remains bound to its original surface until
-touch-up or cancellation, even after moving outside that surface.
+Touch delivery mirrors X11/XI2. A client that bound `wl_touch` receives every
+contact as `wl_touch` from the first finger, so touch-aware apps (Krita,
+Xournal++) get one-finger pan and multi-finger pinch/rotate, and toolkits apply
+their own pointer emulation where a widget wants it. A client without
+`wl_touch` gets pointer emulation from one contact only: it begins as pending
+pointer input and crosses a movement threshold into a held left-button drag;
+further contacts on such clients are ignored. Each contact remains bound to its
+original surface until touch-up or cancellation, even after moving outside that
+surface. Pen and finger are separate devices; libinput's touch arbitration
+suppresses finger input while a paired pen is in proximity.
 
 ## Output Commit Retry
 

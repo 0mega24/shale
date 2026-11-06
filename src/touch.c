@@ -25,6 +25,36 @@ seat_client_for_surface(struct shale_server *server,
 	return wlr_seat_client_for_wl_client(server->seat, client);
 }
 
+/* A client that bound wl_touch handles touch itself, toolkit pointer
+ * emulation included, exactly like an XI2 client selecting touch events. */
+static bool client_wants_touch(struct shale_server *server,
+			       struct wlr_surface *surface) {
+	struct wlr_seat_client *client = seat_client_for_surface(server, surface);
+	return client != NULL && !wl_list_empty(&client->touches);
+}
+
+static bool other_contact_active(struct shale_server *server,
+				 struct shale_touch_point *self) {
+	struct shale_touch_point *point;
+	wl_list_for_each(point, &server->touch_points, link) {
+		if (point != self && point->mode != SHALE_TOUCH_CONTACT_IGNORED)
+			return true;
+	}
+	return false;
+}
+
+static bool emulating_contact_active(struct shale_server *server,
+				     struct shale_touch_point *self) {
+	struct shale_touch_point *point;
+	wl_list_for_each(point, &server->touch_points, link) {
+		if (point != self &&
+		    (point->mode == SHALE_TOUCH_CONTACT_PENDING ||
+		     point->mode == SHALE_TOUCH_CONTACT_DRAGGING))
+			return true;
+	}
+	return false;
+}
+
 static struct shale_touch_point *touch_point_find(struct shale_server *server,
 						  int32_t touch_id) {
 	struct shale_touch_point *point;
@@ -128,15 +158,14 @@ static void cursor_touch_down(struct wl_listener *listener, void *data) {
 
 	shale_input_activity(server, server->seat);
 
-	bool other_contact_active = !wl_list_empty(&server->touch_points);
-
 	double lx, ly;
 	if (!touch_layout_coords(server, event->touch, event->x, event->y, &lx, &ly))
 		return;
 
 	double sx, sy;
 	struct wlr_surface *surface = NULL;
-	shale_desktop_toplevel_at(server, lx, ly, &surface, &sx, &sy);
+	struct shale_toplevel *toplevel =
+	    shale_desktop_toplevel_at(server, lx, ly, &surface, &sx, &sy);
 
 	struct shale_touch_point *point = shale_xcalloc(1, sizeof(*point));
 	point->touch_id = event->touch_id;
@@ -150,6 +179,7 @@ static void cursor_touch_down(struct wl_listener *listener, void *data) {
 	wl_list_insert(&server->touch_points, &point->link);
 
 	if (surface == NULL) {
+		point->mode = SHALE_TOUCH_CONTACT_IGNORED;
 		wl_list_init(&point->surface_destroy.link);
 		return;
 	}
@@ -157,14 +187,26 @@ static void cursor_touch_down(struct wl_listener *listener, void *data) {
 	point->surface_destroy.notify = touch_point_handle_surface_destroy;
 	wl_signal_add(&surface->events.destroy, &point->surface_destroy);
 
-	wlr_cursor_warp_closest(server->cursor, NULL, lx, ly);
-
-	if (other_contact_active) {
+	if (client_wants_touch(server, surface)) {
 		point->mode = SHALE_TOUCH_CONTACT_REAL;
+		if (!other_contact_active(server, point)) {
+			if (toplevel != NULL) {
+				shale_focus_toplevel(toplevel, surface);
+			} else {
+				struct shale_monitor *m =
+				    shale_monitor_at(server, lx, ly);
+				if (m != NULL)
+					shale_monitor_focus(server, m);
+			}
+		}
 		wlr_seat_touch_notify_down(server->seat, surface,
 					   event->time_msec, event->touch_id,
 					   sx, sy);
+	} else if (emulating_contact_active(server, point)) {
+		/* X11 emulates the pointer from one touch sequence only. */
+		point->mode = SHALE_TOUCH_CONTACT_IGNORED;
 	} else {
+		wlr_cursor_warp_closest(server->cursor, NULL, lx, ly);
 		point->mode = SHALE_TOUCH_CONTACT_PENDING;
 		wlr_seat_pointer_notify_enter(server->seat, surface, sx, sy);
 		wlr_seat_pointer_notify_motion(server->seat, event->time_msec,
@@ -199,6 +241,8 @@ static void cursor_touch_motion(struct wl_listener *listener, void *data) {
 	}
 
 	switch (point->mode) {
+	case SHALE_TOUCH_CONTACT_IGNORED:
+		return;
 	case SHALE_TOUCH_CONTACT_REAL:
 		wlr_seat_touch_notify_motion(server->seat, event->time_msec,
 					     event->touch_id, sx, sy);
@@ -263,6 +307,8 @@ static void cursor_touch_up(struct wl_listener *listener, void *data) {
 			wlr_seat_pointer_clear_focus(server->seat);
 		}
 		break;
+	case SHALE_TOUCH_CONTACT_IGNORED:
+		break;
 	}
 	touch_point_destroy(point);
 }
@@ -296,6 +342,7 @@ static void cursor_touch_cancel(struct wl_listener *listener, void *data) {
 		wlr_seat_pointer_clear_focus(server->seat);
 		break;
 	case SHALE_TOUCH_CONTACT_PENDING:
+	case SHALE_TOUCH_CONTACT_IGNORED:
 		break;
 	}
 	touch_point_destroy(point);

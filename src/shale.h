@@ -1052,13 +1052,15 @@ struct shale_keyboard {
 	struct wl_listener destroy;
 };
 
-/* A lone contact emulates pointer input; concurrent contacts use wl_touch.
- * See .wiki/reference/design-notes.md for the toolkit compatibility rationale.
+/* Mirrors X11 touch delivery: clients that bound wl_touch receive every
+ * contact as wl_touch; clients without it get one pointer-emulating contact.
+ * See .wiki/reference/design-notes.md.
  */
 enum shale_touch_contact_mode {
-	SHALE_TOUCH_CONTACT_PENDING,  /* sole contact, tap-vs-drag undecided */
-	SHALE_TOUCH_CONTACT_DRAGGING, /* sole contact, pointer button held */
-	SHALE_TOUCH_CONTACT_REAL,     /* concurrent with another contact */
+	SHALE_TOUCH_CONTACT_PENDING,  /* emulating, tap-vs-drag undecided */
+	SHALE_TOUCH_CONTACT_DRAGGING, /* emulating, pointer button held */
+	SHALE_TOUCH_CONTACT_REAL,     /* delivered as wl_touch */
+	SHALE_TOUCH_CONTACT_IGNORED,  /* extra contact on a non-touch client */
 };
 
 /* One contact from touch-down through touch-up/cancel. Its initial surface
