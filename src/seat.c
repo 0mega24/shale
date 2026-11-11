@@ -437,7 +437,11 @@ void shale_focus_toplevel(struct shale_toplevel *toplevel,
 		prev_root = wlr_surface_get_root_surface(prev_surface);
 	}
 	struct wlr_surface *root_surface = shale_toplevel_surface(toplevel);
-	if (surface != NULL) {
+	/* A click on an xdg popup keeps keyboard focus on its toplevel.
+	 * Chrome menus take no grab and close on wl_keyboard.leave. */
+	if (surface != NULL &&
+	    wlr_xdg_popup_try_from_wlr_surface(
+		wlr_surface_get_root_surface(surface)) == NULL) {
 		root_surface = wlr_surface_get_root_surface(surface);
 	}
 	struct shale_toplevel *prev_toplevel = server->focused_toplevel;
