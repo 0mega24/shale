@@ -17,8 +17,6 @@ struct shale_tablet_pad {
 	struct shale_server *server;
 	struct wlr_tablet_pad *pad;
 	struct wlr_tablet_v2_tablet_pad *v2;
-	/* wlroots 0.20 leaks v2->groups when no client is bound. */
-	uint32_t *v2_groups;
 	struct shale_tablet *tablet;
 	struct wlr_surface *surface;
 	struct wl_listener destroy, button, ring, strip, attach,
@@ -381,7 +379,6 @@ static void pad_destroy(struct wl_listener *l, void *data) {
 	wl_list_remove(&p->attach.link);
 	wl_list_remove(&p->destroy.link);
 	wl_list_remove(&p->link);
-	free(p->v2_groups);
 	free(p);
 }
 static void pad_button(struct wl_listener *l, void *data) {
@@ -435,7 +432,6 @@ void shale_tablet_pad_new_input(struct shale_server *s,
 	p->server = s;
 	p->pad = wlr_tablet_pad_from_input_device(device);
 	p->v2 = wlr_tablet_pad_create(s->tablet_manager, s->seat, device);
-	p->v2_groups = p->v2->groups;
 	p->button.notify = pad_button;
 	wl_signal_add(&p->pad->events.button, &p->button);
 	p->ring.notify = pad_ring;
