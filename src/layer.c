@@ -201,9 +201,11 @@ layer_for_surface(struct shale_server *s, struct wlr_surface *surface) {
 		root = wlr_surface_get_root_surface(xdg->popup->parent);
 	}
 	struct shale_layer_surface *entry;
-	wl_list_for_each(entry, &s->layer_surfaces,
-			 link) if (entry->layer_surface->surface ==
-				   root) return entry;
+	wl_list_for_each(entry, &s->layer_surfaces, link) {
+		if (entry->layer_surface->surface == root) {
+			return entry;
+		}
+	}
 	return NULL;
 }
 static struct shale_layer_surface *exclusive(struct shale_server *s) {

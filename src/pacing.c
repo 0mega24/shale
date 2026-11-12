@@ -52,8 +52,11 @@ static bool can_ignore_barrier(struct pacing_surface *entry) {
 		return true;
 	}
 	struct wlr_surface_output *output;
-	wl_list_for_each(output, &entry->surface->current_outputs,
-			 link) if (output->output->enabled) return false;
+	wl_list_for_each(output, &entry->surface->current_outputs, link) {
+		if (output->output->enabled) {
+			return false;
+		}
+	}
 	return true;
 }
 static int remaining_ms(struct pacing_commit *commit, struct timespec now) {
@@ -205,8 +208,11 @@ static void surface_destroyed(struct wl_listener *listener, void *data) {
 static struct pacing_surface *get_surface(struct shale_pacing *owner,
 					  struct wlr_surface *surface) {
 	struct pacing_surface *entry;
-	wl_list_for_each(entry, &owner->surfaces,
-			 link) if (entry->surface == surface) return entry;
+	wl_list_for_each(entry, &owner->surfaces, link) {
+		if (entry->surface == surface) {
+			return entry;
+		}
+	}
 	entry = shale_xcalloc(1, sizeof(*entry));
 	entry->owner = owner;
 	entry->surface = surface;
@@ -403,8 +409,9 @@ void shale_pacing_finish(struct shale_server *s) {
 	}
 	wl_event_source_remove(owner->wake);
 	struct pacing_surface *entry, *tmp;
-	wl_list_for_each_safe(entry, tmp, &owner->surfaces, link)
-	    surface_destroyed(&entry->destroy, NULL);
+	wl_list_for_each_safe(entry, tmp, &owner->surfaces, link) {
+		surface_destroyed(&entry->destroy, NULL);
+	}
 	struct wl_resource *resource, *rtmp;
 	/* Make surviving resources inert before freeing their owner. */
 	wl_resource_for_each_safe(resource, rtmp, &owner->resources) {

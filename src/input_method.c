@@ -322,8 +322,9 @@ void shale_input_method_finish(struct shale_server *s) {
 		destroyed(&ime->destroy, NULL);
 	}
 	struct ime_popup *entry, *tmp;
-	wl_list_for_each_safe(entry, tmp, &ime->popups, link)
-	    popup_destroyed(&entry->destroy, NULL);
+	wl_list_for_each_safe(entry, tmp, &ime->popups, link) {
+		popup_destroyed(&entry->destroy, NULL);
+	}
 	wl_list_remove(&ime->new_method.link);
 	wl_list_remove(&ime->text_changed.link);
 	free(ime);

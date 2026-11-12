@@ -54,8 +54,11 @@ static void output_destroyed(struct wl_listener *listener, void *data) {
 static struct workspace_group *get_group(struct shale_workspaces *state,
 					 uint32_t id) {
 	struct workspace_group *group;
-	wl_list_for_each(group, &state->groups,
-			 link) if (group->id == id) return group;
+	wl_list_for_each(group, &state->groups, link) {
+		if (group->id == id) {
+			return group;
+		}
+	}
 	group = shale_xcalloc(1, sizeof(*group));
 	group->id = id;
 	group->handle = wlr_ext_workspace_group_handle_v1_create(
@@ -74,8 +77,11 @@ static struct workspace_group *get_group(struct shale_workspaces *state,
 static struct workspace *get_workspace(struct shale_workspaces *state,
 				       uint32_t id) {
 	struct workspace *entry;
-	wl_list_for_each(entry, &state->workspaces,
-			 link) if (entry->id == id) return entry;
+	wl_list_for_each(entry, &state->workspaces, link) {
+		if (entry->id == id) {
+			return entry;
+		}
+	}
 	entry = shale_xcalloc(1, sizeof(*entry));
 	entry->id = id;
 	char stable_id[64];
@@ -101,11 +107,12 @@ static bool urgent(struct shale_server *s, struct shale_desktop *d) {
 		}
 	}
 	struct shale_floating_entry *entry;
-	wl_list_for_each(entry, &s->floating.entries,
-			 link) if (entry->desktop == d &&
-				   entry->toplevel->node &&
-				   (entry->toplevel->node->flags &
-				    NODE_FLAG_URGENT)) return true;
+	wl_list_for_each(entry, &s->floating.entries, link) {
+		if (entry->desktop == d && entry->toplevel->node &&
+		    (entry->toplevel->node->flags & NODE_FLAG_URGENT)) {
+			return true;
+		}
+	}
 	return false;
 }
 static void update(void *data) {
@@ -113,8 +120,12 @@ static void update(void *data) {
 	state->idle = NULL;
 	struct workspace_group *group, *gtmp;
 	struct workspace *entry, *tmp;
-	wl_list_for_each(group, &state->groups, link) group->seen = false;
-	wl_list_for_each(entry, &state->workspaces, link) entry->seen = false;
+	wl_list_for_each(group, &state->groups, link) {
+		group->seen = false;
+	}
+	wl_list_for_each(entry, &state->workspaces, link) {
+		entry->seen = false;
+	}
 	for (struct shale_monitor *m = state->server->mon_head; m;
 	     m = m->next) {
 		group = get_group(state, m->id);
@@ -198,8 +209,11 @@ from_group(struct shale_server *s,
 }
 static bool has_floating(struct shale_server *s, struct shale_desktop *d) {
 	struct shale_floating_entry *entry;
-	wl_list_for_each(entry, &s->floating.entries,
-			 link) if (entry->desktop == d) return true;
+	wl_list_for_each(entry, &s->floating.entries, link) {
+		if (entry->desktop == d) {
+			return true;
+		}
+	}
 	return false;
 }
 static void committed(struct wl_listener *listener, void *data) {

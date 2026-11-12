@@ -190,8 +190,9 @@ void shale_constraints_finish(struct shale_server *s) {
 	}
 	deactivate(c, false);
 	struct constraint_entry *entry, *tmp;
-	wl_list_for_each_safe(entry, tmp, &c->entries, link)
-	    destroyed(&entry->destroy, NULL);
+	wl_list_for_each_safe(entry, tmp, &c->entries, link) {
+		destroyed(&entry->destroy, NULL);
+	}
 	wl_list_remove(&c->new_constraint.link);
 	wl_list_remove(&c->focus.link);
 	free(c);

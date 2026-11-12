@@ -128,7 +128,11 @@ static void tablet_tool_destroy(struct wl_listener *l, void *data) {
 static struct shale_tablet *tablet_find(struct shale_server *s,
 					struct wlr_tablet *w) {
 	struct shale_tablet *t;
-	wl_list_for_each(t, &s->tablets, link) if (t->wlr_tablet == w) return t;
+	wl_list_for_each(t, &s->tablets, link) {
+		if (t->wlr_tablet == w) {
+			return t;
+		}
+	}
 	return NULL;
 }
 static struct shale_tablet_tool *tool_for(struct shale_server *s,
@@ -184,18 +188,18 @@ static struct shale_toplevel *tool_position(struct shale_tablet_tool *t,
 		struct wlr_surface *focused = t->tool_v2->focused_surface;
 		if (focused && focused != surface) {
 			struct shale_toplevel *entry;
-			wl_list_for_each(
-			    entry, &s->capture_toplevels,
-			    capture_link) if (shale_toplevel_surface(entry) ==
-						  wlr_surface_get_root_surface(
-						      focused) &&
-					      entry->scene_tree) {
-				int ox, oy;
-				wlr_scene_node_coords(&entry->scene_tree->node,
-						      &ox, &oy);
-				sx = s->cursor->x - ox;
-				sy = s->cursor->y - oy;
-				break;
+			wl_list_for_each(entry, &s->capture_toplevels,
+					 capture_link) {
+				if (shale_toplevel_surface(entry) ==
+					wlr_surface_get_root_surface(focused) &&
+				    entry->scene_tree) {
+					int ox, oy;
+					wlr_scene_node_coords(
+					    &entry->scene_tree->node, &ox, &oy);
+					sx = s->cursor->x - ox;
+					sy = s->cursor->y - oy;
+					break;
+				}
 			}
 		}
 		wlr_tablet_v2_tablet_tool_notify_motion(t->tool_v2, sx, sy);
@@ -381,16 +385,18 @@ static void tablet_destroy(struct wl_listener *l, void *data) {
 	(void)data;
 	struct shale_tablet *t = wl_container_of(l, t, destroy);
 	struct shale_tablet_tool *tool;
-	wl_list_for_each(tool, &t->server->tablet_tools,
-			 link) if (tool->tablet == t) {
-		tool_out(tool);
-		tool->tablet = NULL;
+	wl_list_for_each(tool, &t->server->tablet_tools, link) {
+		if (tool->tablet == t) {
+			tool_out(tool);
+			tool->tablet = NULL;
+		}
 	}
 	struct shale_tablet_pad *pad;
-	wl_list_for_each(pad, &t->server->tablet_pads,
-			 link) if (pad->tablet == t) {
-		pad_leave(pad);
-		pad->tablet = NULL;
+	wl_list_for_each(pad, &t->server->tablet_pads, link) {
+		if (pad->tablet == t) {
+			pad_leave(pad);
+			pad->tablet = NULL;
+		}
 	}
 	wl_list_remove(&t->destroy.link);
 	wl_list_remove(&t->link);
@@ -515,9 +521,13 @@ void shale_tablet_init(struct shale_server *s) {
 }
 void shale_tablet_cancel_all(struct shale_server *s) {
 	struct shale_tablet_tool *t;
-	wl_list_for_each(t, &s->tablet_tools, link) tool_out(t);
+	wl_list_for_each(t, &s->tablet_tools, link) {
+		tool_out(t);
+	}
 	struct shale_tablet_pad *p;
-	wl_list_for_each(p, &s->tablet_pads, link) pad_leave(p);
+	wl_list_for_each(p, &s->tablet_pads, link) {
+		pad_leave(p);
+	}
 }
 void shale_tablet_finish(struct shale_server *s) {
 	shale_tablet_cancel_all(s);

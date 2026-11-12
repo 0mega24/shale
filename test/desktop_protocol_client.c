@@ -99,7 +99,9 @@ static void foreign_state(void *d, struct zwlr_foreign_toplevel_handle_v1 *h,
 	(void)h;
 	foreign_states = 0;
 	uint32_t *v;
-	wl_array_for_each(v, a) foreign_states |= 1u << *v;
+	wl_array_for_each(v, a) {
+		foreign_states |= 1u << *v;
+	}
 }
 static void foreign_done(void *d, struct zwlr_foreign_toplevel_handle_v1 *h) {
 	(void)d;
@@ -1194,7 +1196,9 @@ static void toplevel_capabilities(void *d, struct xdg_toplevel *t,
 	(void)t;
 	window_capabilities = 0;
 	uint32_t *cap;
-	wl_array_for_each(cap, caps) window_capabilities |= 1u << *cap;
+	wl_array_for_each(cap, caps) {
+		window_capabilities |= 1u << *cap;
+	}
 }
 static const struct xdg_toplevel_listener xdg_toplevel_listener = {
     .configure = xdg_toplevel_handle_configure,

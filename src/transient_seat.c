@@ -44,9 +44,11 @@ static struct shale_toplevel *toplevel(struct shale_server *s,
 	}
 	struct wlr_surface *root = wlr_surface_get_root_surface(surface);
 	struct shale_toplevel *top;
-	wl_list_for_each(top, &s->capture_toplevels,
-			 capture_link) if (shale_toplevel_surface(top) ==
-					   root) return top;
+	wl_list_for_each(top, &s->capture_toplevels, capture_link) {
+		if (shale_toplevel_surface(top) == root) {
+			return top;
+		}
+	}
 	return NULL;
 }
 bool shale_transient_seats_focuses(struct shale_server *s,
@@ -55,10 +57,12 @@ bool shale_transient_seats_focuses(struct shale_server *s,
 		return false;
 	}
 	struct transient_seat *seat;
-	wl_list_for_each(
-	    seat, &s->transient_seats->seats,
-	    link) if (toplevel(s, seat->seat->keyboard_state.focused_surface) ==
-		      top) return true;
+	wl_list_for_each(seat, &s->transient_seats->seats, link) {
+		if (toplevel(s, seat->seat->keyboard_state.focused_surface) ==
+		    top) {
+			return true;
+		}
+	}
 	return false;
 }
 static void focus_changed(struct wl_listener *listener, void *data) {
@@ -330,14 +334,17 @@ void shale_transient_seats_reconfigure(struct shale_server *s) {
 	struct transient_seat *seat;
 	wl_list_for_each(seat, &s->transient_seats->seats, link) {
 		struct transient_device *device;
-		wl_list_for_each(device, &seat->devices,
-				 link) if (device->device->type ==
-					   WLR_INPUT_DEVICE_KEYBOARD)
-		    wlr_keyboard_set_repeat_info(
-			wlr_keyboard_from_input_device(device->device),
-			shale_config_get_int(s, "keyboard.repeat_rate", 25),
-			shale_config_get_int(s, "keyboard.repeat_delay_ms",
-					     600));
+		wl_list_for_each(device, &seat->devices, link) {
+			if (device->device->type == WLR_INPUT_DEVICE_KEYBOARD) {
+				wlr_keyboard_set_repeat_info(
+				    wlr_keyboard_from_input_device(
+					device->device),
+				    shale_config_get_int(
+					s, "keyboard.repeat_rate", 25),
+				    shale_config_get_int(
+					s, "keyboard.repeat_delay_ms", 600));
+			}
+		}
 	}
 }
 void shale_transient_seats_update(struct shale_server *s) {
@@ -366,8 +373,9 @@ static void seat_destroyed(struct wl_listener *listener, void *data) {
 	/* Cancel DND before removing listeners or destroying the cursor. */
 	shale_dnd_detach_seat(s, seat->seat);
 	struct transient_device *device, *tmp;
-	wl_list_for_each_safe(device, tmp, &seat->devices, link)
-	    remove_device(device);
+	wl_list_for_each_safe(device, tmp, &seat->devices, link) {
+		remove_device(device);
+	}
 	wl_list_remove(&seat->motion.link);
 	wl_list_remove(&seat->absolute.link);
 	wl_list_remove(&seat->button.link);
@@ -468,8 +476,9 @@ void shale_transient_seats_finish(struct shale_server *s) {
 		return;
 	}
 	struct transient_seat *seat, *tmp;
-	wl_list_for_each_safe(seat, tmp, &owner->seats, link)
-	    wlr_seat_destroy(seat->seat);
+	wl_list_for_each_safe(seat, tmp, &owner->seats, link) {
+		wlr_seat_destroy(seat->seat);
+	}
 	wl_list_remove(&owner->create.link);
 	free(owner);
 	s->transient_seats = NULL;

@@ -1908,8 +1908,9 @@ void shale_rule_effects_reapply_all(struct shale_server *server) {
 		reapply_rule_effects_toplevel(scratch->toplevel);
 	}
 	struct shale_toplevel *top;
-	wl_list_for_each(top, &server->capture_toplevels, capture_link)
-	    shale_xwayland_reconfigure_decorations(top);
+	wl_list_for_each(top, &server->capture_toplevels, capture_link) {
+		shale_xwayland_reconfigure_decorations(top);
+	}
 }
 
 static struct shale_desktop *rule_desktop(struct shale_server *server,
@@ -2760,11 +2761,12 @@ void shale_popup_unconstrain(struct shale_server *s,
 	}
 	wlr_xdg_popup_unconstrain_from_box(popup, &box);
 	struct shale_popup *entry;
-	wl_list_for_each(entry, &s->popups,
-			 link) if (entry->xdg_popup == popup) {
-		entry->last_constraint = box;
-		entry->have_constraint = true;
-		break;
+	wl_list_for_each(entry, &s->popups, link) {
+		if (entry->xdg_popup == popup) {
+			entry->last_constraint = box;
+			entry->have_constraint = true;
+			break;
+		}
 	}
 }
 static void popup_sync_tree(struct shale_popup *popup) {

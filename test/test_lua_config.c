@@ -86,7 +86,9 @@ static void teardown_server(struct shale_server *server) {
 static int rule_count(struct shale_server *server) {
 	int n = 0;
 	struct shale_rule *r;
-	wl_list_for_each(r, &server->rules.rules, link) { n++; }
+	wl_list_for_each(r, &server->rules.rules, link) {
+		n++;
+	}
 	return n;
 }
 

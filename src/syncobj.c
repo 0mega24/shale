@@ -185,14 +185,17 @@ void shale_syncobj_finish(struct shale_server *s) {
 		return;
 	}
 	struct sync_surface *surface, *stmp;
-	wl_list_for_each_safe(surface, stmp, &owner->surfaces, link)
-	    surface_destroyed(&surface->destroy, NULL);
+	wl_list_for_each_safe(surface, stmp, &owner->surfaces, link) {
+		surface_destroyed(&surface->destroy, NULL);
+	}
 	struct sync_buffer *buffer, *btmp;
-	wl_list_for_each_safe(buffer, btmp, &owner->buffers, link)
-	    buffer_destroyed(&buffer->addon);
+	wl_list_for_each_safe(buffer, btmp, &owner->buffers, link) {
+		buffer_destroyed(&buffer->addon);
+	}
 	struct sync_wait *wait, *wtmp;
-	wl_list_for_each_safe(wait, wtmp, &owner->waits, link)
-	    wait_destroy(wait);
+	wl_list_for_each_safe(wait, wtmp, &owner->waits, link) {
+		wait_destroy(wait);
+	}
 	wl_list_remove(&owner->new_surface.link);
 	free(owner);
 	s->syncobj = NULL;

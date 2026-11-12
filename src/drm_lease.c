@@ -65,8 +65,9 @@ void shale_drm_lease_lock(struct shale_server *server) {
 	struct wlr_drm_lease_device_v1 *device;
 	wl_list_for_each(device, &server->drm_lease_manager->devices, link) {
 		struct wlr_drm_lease_v1 *lease, *tmp;
-		wl_list_for_each_safe(lease, tmp, &device->leases, link)
-		    wlr_drm_lease_v1_revoke(lease);
+		wl_list_for_each_safe(lease, tmp, &device->leases, link) {
+			wlr_drm_lease_v1_revoke(lease);
+		}
 	}
 }
 void shale_drm_lease_finish(struct shale_server *server) {

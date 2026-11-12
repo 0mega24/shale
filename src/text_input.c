@@ -158,8 +158,9 @@ void shale_text_input_finish(struct shale_server *s) {
 		return;
 	}
 	struct text_input_entry *entry, *tmp;
-	wl_list_for_each_safe(entry, tmp, &owner->entries, link)
-	    destroyed(&entry->destroy, NULL);
+	wl_list_for_each_safe(entry, tmp, &owner->entries, link) {
+		destroyed(&entry->destroy, NULL);
+	}
 	wl_list_remove(&owner->new_input.link);
 	wl_list_remove(&owner->focus.link);
 	free(owner);

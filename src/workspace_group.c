@@ -152,7 +152,9 @@ void shale_monitor_role_for_each(struct shale_server *server,
 		return;
 	}
 	struct shale_monitor_role *r;
-	wl_list_for_each(r, &server->monitor_roles, link) { fn(r, data); }
+	wl_list_for_each(r, &server->monitor_roles, link) {
+		fn(r, data);
+	}
 }
 
 bool shale_monitor_role_set_policy(struct shale_server *server,
@@ -232,7 +234,9 @@ void shale_workspace_group_for_each(
 		return;
 	}
 	struct shale_workspace_group *g;
-	wl_list_for_each(g, &server->workspace_groups, link) { fn(g, data); }
+	wl_list_for_each(g, &server->workspace_groups, link) {
+		fn(g, data);
+	}
 }
 
 void shale_workspace_group_member_for_each(struct shale_workspace_group *group,

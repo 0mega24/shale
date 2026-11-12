@@ -139,9 +139,11 @@ void shale_input_update_capabilities(struct shale_server *s) {
 	}
 	struct wlr_keyboard *current = wlr_seat_get_keyboard(s->seat);
 	bool current_present = false;
-	wl_list_for_each(keyboard, &s->keyboards,
-			 link) if (current == keyboard->wlr_keyboard)
-	    current_present = true;
+	wl_list_for_each(keyboard, &s->keyboards, link) {
+		if (current == keyboard->wlr_keyboard) {
+			current_present = true;
+		}
+	}
 	if (!current_present) {
 		wlr_seat_set_keyboard(s->seat, fallback);
 	}
@@ -200,8 +202,9 @@ bool shale_input_reconfigure(struct shale_server *s) {
 	xkb_keymap_unref(keymap);
 	shale_transient_seats_reconfigure(s);
 	struct input_record *record;
-	wl_list_for_each(record, &s->input_state->devices, link)
-	    configure_libinput(s, record->device);
+	wl_list_for_each(record, &s->input_state->devices, link) {
+		configure_libinput(s, record->device);
+	}
 	return true;
 }
 

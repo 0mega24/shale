@@ -324,10 +324,11 @@ static void get_drag(struct wl_client *client, struct wl_resource *resource,
 	    wl_resource_get_user_data(source_resource);
 	struct toplevel_drag *entry;
 	bool duplicate = false;
-	wl_list_for_each(entry, &owner->drags,
-			 link) if (entry->source ==
-				   (struct wlr_data_source *)source) duplicate =
-	    true;
+	wl_list_for_each(entry, &owner->drags, link) {
+		if (entry->source == (struct wlr_data_source *)source) {
+			duplicate = true;
+		}
+	}
 	if (!source || source->resource != source_resource ||
 	    source->finalized || duplicate) {
 		wl_resource_post_error(
@@ -392,8 +393,9 @@ void shale_toplevel_drag_finish(struct shale_server *s) {
 		return;
 	}
 	struct toplevel_drag *entry, *tmp;
-	wl_list_for_each_safe(entry, tmp, &owner->drags, link)
-	    free_entry(entry);
+	wl_list_for_each_safe(entry, tmp, &owner->drags, link) {
+		free_entry(entry);
+	}
 	struct wl_resource *resource, *rtmp;
 	wl_resource_for_each_safe(resource, rtmp, &owner->resources) {
 		wl_resource_set_user_data(resource, NULL);

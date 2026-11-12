@@ -357,8 +357,9 @@ static void capture_node(struct shale_overview_card *card,
 	}
 	struct wlr_scene_tree *tree = wlr_scene_tree_from_node(node);
 	struct wlr_scene_node *child;
-	wl_list_for_each(child, &tree->children, link)
-	    capture_node(card, child, x, y, false);
+	wl_list_for_each(child, &tree->children, link) {
+		capture_node(card, child, x, y, false);
+	}
 }
 
 static bool capture_card(struct shale_overview_card *card,
@@ -558,16 +559,20 @@ static void apply_card_box(struct shale_server *server,
 static int card_count(struct shale_server *server) {
 	int count = 0;
 	struct shale_overview_card *card;
-	wl_list_for_each(card, &server->overview.cards, link) count++;
+	wl_list_for_each(card, &server->overview.cards, link) {
+		count++;
+	}
 	return count;
 }
 
 static struct shale_overview_workspace *
 workspace_by_id(struct shale_server *server, uint32_t desktop_id) {
 	struct shale_overview_workspace *workspace;
-	wl_list_for_each(workspace, &server->overview.workspaces,
-			 link) if (workspace->desktop_id ==
-				   desktop_id) return workspace;
+	wl_list_for_each(workspace, &server->overview.workspaces, link) {
+		if (workspace->desktop_id == desktop_id) {
+			return workspace;
+		}
+	}
 	return NULL;
 }
 
@@ -689,8 +694,11 @@ static void position_workspace_strip(struct shale_server *server, bool animate,
 		int count = 0;
 		struct shale_overview_workspace *workspace;
 		wl_list_for_each(workspace, &server->overview.workspaces,
-				 link) if (workspace->monitor_id == monitor->id)
-		    count++;
+				 link) {
+			if (workspace->monitor_id == monitor->id) {
+				count++;
+			}
+		}
 		if (count == 0) {
 			continue;
 		}
@@ -875,19 +883,23 @@ static bool build_layout(struct shale_server *server,
 		if (!overview_bounds(server, &bounds)) {
 			ok = false;
 		}
-		wl_list_for_each(card, &server->overview.cards, link)
-		    items[i++] = (struct shale_overview_layout_item){
-			.id = card->node_id,
-			.section_id = 0,
-			.source = {card->source.x, card->source.y,
-				   card->source.width, card->source.height}};
+		wl_list_for_each(card, &server->overview.cards, link) {
+			items[i++] = (struct shale_overview_layout_item){
+			    .id = card->node_id,
+			    .section_id = 0,
+			    .source = {card->source.x, card->source.y,
+				       card->source.width,
+				       card->source.height}};
+		}
 		if (ok) {
 			ok = layout_items(server, items, (size_t)count, bounds);
 		}
 		if (ok) {
 			i = 0;
-			wl_list_for_each(card, &server->overview.cards, link)
-			    card_set_target(card, items[i++].target, animate);
+			wl_list_for_each(card, &server->overview.cards, link) {
+				card_set_target(card, items[i++].target,
+						animate);
+			}
 		}
 	} else {
 		for (struct shale_monitor *m = server->mon_head;
@@ -924,9 +936,12 @@ static bool build_layout(struct shale_server *server,
 				break;
 			}
 			int j = 0;
-			wl_list_for_each(card, &server->overview.cards,
-					 link) if (card->monitor_id == m->id)
-			    card_set_target(card, items[j++].target, animate);
+			wl_list_for_each(card, &server->overview.cards, link) {
+				if (card->monitor_id == m->id) {
+					card_set_target(card, items[j++].target,
+							animate);
+				}
+			}
 		}
 	}
 	free(items);
@@ -1019,12 +1034,13 @@ static void select_workspace_next(struct shale_server *server, int direction) {
 static struct shale_overview_workspace *
 workspace_at(struct shale_server *server, double x, double y) {
 	struct shale_overview_workspace *workspace;
-	wl_list_for_each(
-	    workspace, &server->overview.workspaces,
-	    link) if (x >= workspace->current.x && y >= workspace->current.y &&
-		      x < workspace->current.x + workspace->current.width &&
-		      y < workspace->current.y +
-			      workspace->current.height) return workspace;
+	wl_list_for_each(workspace, &server->overview.workspaces, link) {
+		if (x >= workspace->current.x && y >= workspace->current.y &&
+		    x < workspace->current.x + workspace->current.width &&
+		    y < workspace->current.y + workspace->current.height) {
+			return workspace;
+		}
+	}
 	return NULL;
 }
 
@@ -1088,11 +1104,13 @@ static void start_transition(struct shale_server *server,
 		? spec->curve
 		: (struct shale_curve){.kind = SHALE_CURVE_EASE_OUT_SMOOTHSTEP};
 	struct shale_overview_card *card;
-	wl_list_for_each(card, &server->overview.cards, link)
-	    card->transition_from = card->current;
+	wl_list_for_each(card, &server->overview.cards, link) {
+		card->transition_from = card->current;
+	}
 	struct shale_overview_workspace *workspace;
-	wl_list_for_each(workspace, &server->overview.workspaces, link)
-	    workspace->transition_from = workspace->current;
+	wl_list_for_each(workspace, &server->overview.workspaces, link) {
+		workspace->transition_from = workspace->current;
+	}
 	shale_animation_kick(server);
 }
 
@@ -1270,12 +1288,14 @@ bool shale_overview_open_with_options(
 			shale_tree_for_each_leaf(desktop->root, collect_leaf,
 						 &ctx);
 			struct shale_floating_entry *floating;
-			wl_list_for_each(
-			    floating, &server->floating.entries,
-			    link) if (floating->desktop == desktop &&
-				      floating->toplevel != NULL &&
-				      !add_card(&ctx, floating->toplevel->node))
-			    ctx.failed = true;
+			wl_list_for_each(floating, &server->floating.entries,
+					 link) {
+				if (floating->desktop == desktop &&
+				    floating->toplevel != NULL &&
+				    !add_card(&ctx, floating->toplevel->node)) {
+					ctx.failed = true;
+				}
+			}
 		}
 	}
 	bool needs_windows =
@@ -1292,8 +1312,9 @@ bool shale_overview_open_with_options(
 	server->overview.active = true;
 	server->overview.monitor_id = monitor->id;
 	struct shale_overview_workspace *workspace;
-	wl_list_for_each(workspace, &server->overview.workspaces, link)
-	    apply_workspace_box(server, workspace, workspace->current, 0.0);
+	wl_list_for_each(workspace, &server->overview.workspaces, link) {
+		apply_workspace_box(server, workspace, workspace->current, 0.0);
+	}
 	struct shale_overview_card *initial = NULL, *card;
 	wl_list_for_each(card, &server->overview.cards, link) {
 		if (initial == NULL) {
@@ -1465,11 +1486,13 @@ bool shale_overview_handle_key(struct shale_server *server, xkb_keysym_t keysym,
 static struct shale_overview_card *card_at(struct shale_server *server,
 					   double x, double y) {
 	struct shale_overview_card *card;
-	wl_list_for_each_reverse(
-	    card, &server->overview.cards,
-	    link) if (x >= card->current.x && y >= card->current.y &&
-		      x < card->current.x + card->current.width &&
-		      y < card->current.y + card->current.height) return card;
+	wl_list_for_each_reverse(card, &server->overview.cards, link) {
+		if (x >= card->current.x && y >= card->current.y &&
+		    x < card->current.x + card->current.width &&
+		    y < card->current.y + card->current.height) {
+			return card;
+		}
+	}
 	return NULL;
 }
 
@@ -1549,10 +1572,11 @@ void shale_overview_mark_dirty(struct shale_server *server, uint32_t node_id) {
 		return;
 	}
 	struct shale_overview_card *card;
-	wl_list_for_each(card, &server->overview.cards,
-			 link) if (card->node_id == node_id) {
-		card->dirty = true;
-		break;
+	wl_list_for_each(card, &server->overview.cards, link) {
+		if (card->node_id == node_id) {
+			card->dirty = true;
+			break;
+		}
 	}
 	shale_animation_kick(server);
 }
@@ -1574,8 +1598,9 @@ static bool reconcile_cards(struct shale_server *server) {
 				   ? server->overview.selected->node_id
 				   : 0;
 	struct shale_overview_card *card, *tmp;
-	wl_list_for_each(card, &server->overview.cards, link) card->seen =
-	    false;
+	wl_list_for_each(card, &server->overview.cards, link) {
+		card->seen = false;
+	}
 	struct collect_ctx ctx = {
 	    .server = server,
 	    .app_id = server->overview.app_id[0] != '\0'
@@ -1598,12 +1623,14 @@ static bool reconcile_cards(struct shale_server *server) {
 			shale_tree_for_each_leaf(desktop->root, collect_leaf,
 						 &ctx);
 			struct shale_floating_entry *floating;
-			wl_list_for_each(
-			    floating, &server->floating.entries,
-			    link) if (floating->desktop == desktop &&
-				      floating->toplevel != NULL &&
-				      !add_card(&ctx, floating->toplevel->node))
-			    ctx.failed = true;
+			wl_list_for_each(floating, &server->floating.entries,
+					 link) {
+				if (floating->desktop == desktop &&
+				    floating->toplevel != NULL &&
+				    !add_card(&ctx, floating->toplevel->node)) {
+					ctx.failed = true;
+				}
+			}
 		}
 	}
 	wl_list_for_each_safe(card, tmp, &server->overview.cards, link) {
@@ -1622,9 +1649,11 @@ static bool reconcile_cards(struct shale_server *server) {
 	    !build_layout(server, monitor, true)) {
 		return false;
 	}
-	wl_list_for_each(card, &server->overview.cards,
-			 link) if (card->node_id == selected_id)
-	    select_card(server, card);
+	wl_list_for_each(card, &server->overview.cards, link) {
+		if (card->node_id == selected_id) {
+			select_card(server, card);
+		}
+	}
 	if (server->overview.selected == NULL &&
 	    !wl_list_empty(&server->overview.cards)) {
 		card = wl_container_of(server->overview.cards.next, card, link);
