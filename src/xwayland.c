@@ -7,29 +7,29 @@
 
 #include "shale.h"
 
-void shale_xwayland_constrain_size(struct shale_toplevel *top, int *width,
-				   int *height) {
+void shale_xwayland_constrain_size(struct shale_toplevel *top,
+				   struct wlr_box *box) {
 	struct wlr_xwayland_surface *x = top->xwayland_surface;
 	if (!x || !x->size_hints) {
 		return;
 	}
 	xcb_size_hints_t *h = x->size_hints;
 	if (h->flags & XCB_ICCCM_SIZE_HINT_P_MIN_SIZE) {
-		if (h->min_width > 0 && *width < h->min_width) {
-			*width = h->min_width;
+		if (h->min_width > 0 && box->width < h->min_width) {
+			box->width = h->min_width;
 		}
-		if (h->min_height > 0 && *height < h->min_height) {
-			*height = h->min_height;
+		if (h->min_height > 0 && box->height < h->min_height) {
+			box->height = h->min_height;
 		}
 	}
 	if (h->flags & XCB_ICCCM_SIZE_HINT_P_MAX_SIZE) {
 		if (h->max_width > 0 && h->max_width >= h->min_width &&
-		    *width > h->max_width) {
-			*width = h->max_width;
+		    box->width > h->max_width) {
+			box->width = h->max_width;
 		}
 		if (h->max_height > 0 && h->max_height >= h->min_height &&
-		    *height > h->max_height) {
-			*height = h->max_height;
+		    box->height > h->max_height) {
+			box->height = h->max_height;
 		}
 	}
 }
@@ -133,11 +133,7 @@ void shale_xwayland_set_activated(struct shale_toplevel *top, bool activated) {
 	x->override_redirect = unmanaged;
 }
 
-static void xwayland_surface_unmap(struct wl_listener *listener, void *data) {
-	struct shale_toplevel *toplevel =
-	    wl_container_of(listener, toplevel, unmap);
-	(void)data;
-
+static void xwayland_toplevel_unmap(struct shale_toplevel *toplevel) {
 	if (toplevel->xwayland_surface == NULL) {
 		return;
 	}
@@ -185,6 +181,13 @@ static void xwayland_surface_unmap(struct wl_listener *listener, void *data) {
 	}
 	shale_overview_request_rebuild(toplevel->server);
 	shale_corner_update(toplevel);
+}
+
+static void xwayland_surface_unmap(struct wl_listener *listener, void *data) {
+	struct shale_toplevel *toplevel =
+	    wl_container_of(listener, toplevel, unmap);
+	(void)data;
+	xwayland_toplevel_unmap(toplevel);
 }
 
 static void xwayland_surface_map(struct wl_listener *listener, void *data) {
@@ -370,7 +373,7 @@ static void xwayland_surface_request_configure(struct wl_listener *listener,
 	if (event->mask & XCB_CONFIG_WINDOW_HEIGHT) {
 		box.height = event->height;
 	}
-	shale_xwayland_constrain_size(toplevel, &box.width, &box.height);
+	shale_xwayland_constrain_size(toplevel, &box);
 	box.width += 2 * bw;
 	box.height += 2 * bw;
 	shale_toplevel_apply_outer_box(toplevel, box);
@@ -463,7 +466,7 @@ static void xwayland_surface_size_hints(struct wl_listener *listener,
 	struct wlr_box box = top->node->rectangle;
 	box.width -= 2 * bw;
 	box.height -= 2 * bw;
-	shale_xwayland_constrain_size(top, &box.width, &box.height);
+	shale_xwayland_constrain_size(top, &box);
 	box.width += 2 * bw;
 	box.height += 2 * bw;
 	shale_toplevel_apply_outer_box(top, box);
@@ -537,7 +540,7 @@ static void xwayland_surface_destroy(struct wl_listener *listener, void *data) {
 	(void)data;
 
 	if (toplevel->scene_tree != NULL) {
-		xwayland_surface_unmap(&toplevel->unmap, NULL);
+		xwayland_toplevel_unmap(toplevel);
 		wl_list_remove(&toplevel->commit.link);
 		shale_corner_update(toplevel);
 		wlr_scene_node_destroy(&toplevel->scene_tree->node);
@@ -607,7 +610,7 @@ static void xwayland_surface_move(struct wl_listener *listener, void *data) {
 	    wl_container_of(listener, top, request_move);
 	if (top->node && top->node->state == NODE_FLOATING &&
 	    top->server->seat->pointer_state.button_count) {
-		shale_begin_interactive(top, SHALE_CURSOR_MOVE, 0);
+		shale_begin_interactive(SHALE_CURSOR_MOVE, top, 0);
 	}
 }
 static void xwayland_surface_resize(struct wl_listener *listener, void *data) {
@@ -616,7 +619,7 @@ static void xwayland_surface_resize(struct wl_listener *listener, void *data) {
 	struct wlr_xwayland_resize_event *event = data;
 	if (top->node && top->node->state == NODE_FLOATING &&
 	    top->server->seat->pointer_state.button_count) {
-		shale_begin_interactive(top, SHALE_CURSOR_RESIZE, event->edges);
+		shale_begin_interactive(SHALE_CURSOR_RESIZE, top, event->edges);
 	}
 }
 static void xwayland_surface_maximize(struct wl_listener *listener,

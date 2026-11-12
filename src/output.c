@@ -70,8 +70,8 @@ void shale_output_identity_string(struct shale_output *output, char *out,
 
 static void emit_monitor_hotplug(struct shale_server *server,
 				 enum shale_event_type type,
-				 uint32_t monitor_id,
-				 struct wlr_output *wlr_output) {
+				 struct wlr_output *wlr_output,
+				 uint32_t monitor_id) {
 	struct shale_event e = {0};
 	e.type = type;
 	e.monitor_id = monitor_id;
@@ -255,7 +255,8 @@ bool shale_output_power_tick(struct shale_output *output, uint32_t now) {
 		return output->power_animation.active;
 	}
 	float color[4] = {
-	    0, 0, 0, shale_animation_opacity_at(&output->power_animation, now)};
+	    0, 0, 0,
+	    (float)shale_animation_opacity_at(&output->power_animation, now)};
 	struct wlr_box box;
 	wlr_output_layout_get_box(output->server->output_layout,
 				  output->wlr_output, &box);
@@ -294,7 +295,7 @@ void shale_output_set_power(struct shale_output *output, bool enabled) {
 		duration = 60000;
 	}
 	if (output->power_overlay == NULL) {
-		float color[4] = {0, 0, 0, from};
+		float color[4] = {0, 0, 0, (float)from};
 		output->power_overlay = wlr_scene_rect_create(
 		    &output->server->scene->tree, 0, 0, color);
 		if (output->power_overlay == NULL) {
@@ -519,7 +520,7 @@ bool shale_output_configure_many(struct shale_server *server,
 		if (enabled && config->has_scale) {
 			wlr_output_state_set_scale(
 			    &state->base,
-			    shale_output_scale_round(config->scale));
+			    (float)shale_output_scale_round(config->scale));
 		}
 		if (enabled && config->has_transform) {
 			wlr_output_state_set_transform(&state->base,
@@ -566,7 +567,7 @@ static uint64_t timespec_to_ns(struct timespec *ts) {
 
 #define SHALE_PERF_LOG_INTERVAL_NS (5000000000ull)
 
-static void perf_record_commit(struct shale_server *server, uint64_t commit_ns,
+static void perf_record_commit(uint64_t commit_ns, struct shale_server *server,
 			       int render_locks) {
 	struct timespec now;
 	clock_gettime(CLOCK_MONOTONIC, &now);
@@ -735,10 +736,9 @@ static void output_frame(struct wl_listener *listener, void *data) {
 	}
 	struct timespec commit_end;
 	clock_gettime(CLOCK_MONOTONIC, &commit_end);
-	perf_record_commit(output->server,
-			   timespec_to_ns(&commit_end) -
-			       timespec_to_ns(&commit_start),
-			   output->wlr_output->attach_render_locks);
+	perf_record_commit(
+	    timespec_to_ns(&commit_end) - timespec_to_ns(&commit_start),
+	    output->server, output->wlr_output->attach_render_locks);
 	if (committed) {
 		shale_output_commit_succeeded(output);
 		if (output->power_off_pending &&
@@ -861,7 +861,7 @@ static void output_destroy(struct wl_listener *listener, void *data) {
 		} else {
 			emit_monitor_hotplug(output->server,
 					     EVENT_MONITOR_DISCONNECT,
-					     monitor->id, output->wlr_output);
+					     output->wlr_output, monitor->id);
 			shale_monitor_unbind_output(output->server, monitor);
 		}
 		output->monitor = NULL;
@@ -979,8 +979,8 @@ static void server_new_output(struct wl_listener *listener, void *data) {
 	shale_tree_relayout_monitor(server, output->monitor);
 	shale_session_lock_output_update(output);
 	if (output->monitor != NULL && !output->monitor_resumed) {
-		emit_monitor_hotplug(server, EVENT_MONITOR_CONNECT,
-				     output->monitor->id, wlr_output);
+		emit_monitor_hotplug(server, EVENT_MONITOR_CONNECT, wlr_output,
+				     output->monitor->id);
 	} else if (output->monitor != NULL) {
 		shale_log_debug("output %s resumed on preserved monitor %s",
 				wlr_output->name, output->monitor->identity);

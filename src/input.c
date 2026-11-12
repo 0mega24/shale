@@ -59,7 +59,7 @@ static struct xkb_keymap *configured_keymap(struct shale_server *s) {
 	return keymap;
 }
 static bool repeat_value(struct shale_server *s, const char *key, int fallback,
-			 int max, int *out) {
+			 int *out, int max) {
 	const char *text = shale_config_get(s, key);
 	if (!text || !text[0]) {
 		*out = fallback;
@@ -71,7 +71,7 @@ static bool repeat_value(struct shale_server *s, const char *key, int fallback,
 	if (errno || *end || end == text || value < 0 || value > max) {
 		return false;
 	}
-	*out = value;
+	*out = (int)value;
 	return true;
 }
 static void configure_libinput(struct shale_server *s,
@@ -177,13 +177,13 @@ bool shale_input_reconfigure(struct shale_server *s) {
 		}
 	}
 	const char *profile = shale_config_get(s, "input.accel_profile");
-	if (profile && profile[0] && strcmp(profile, "adaptive") &&
-	    strcmp(profile, "flat")) {
+	if (profile && profile[0] && strcmp(profile, "adaptive") != 0 &&
+	    strcmp(profile, "flat") != 0) {
 		return false;
 	}
 	int rate, delay;
-	if (!repeat_value(s, "keyboard.repeat_rate", 25, 1000, &rate) ||
-	    !repeat_value(s, "keyboard.repeat_delay_ms", 600, 60000, &delay)) {
+	if (!repeat_value(s, "keyboard.repeat_rate", 25, &rate, 1000) ||
+	    !repeat_value(s, "keyboard.repeat_delay_ms", 600, &delay, 60000)) {
 		return false;
 	}
 	struct xkb_keymap *keymap = configured_keymap(s);
@@ -226,7 +226,7 @@ static unsigned vt_from_keysym(xkb_keysym_t keysym) {
 }
 
 static bool handle_vt_switch(struct shale_server *server, uint32_t modifiers,
-			     xkb_keysym_t keysym, bool released) {
+			     bool released, xkb_keysym_t keysym) {
 	if (released ||
 	    !shale_config_get_bool(server, "session.vt_switching", true)) {
 		return false;
@@ -314,7 +314,7 @@ static void keyboard_handle_key(struct wl_listener *listener, void *data) {
 		bool vt_handled = false;
 		for (int i = 0; i < nsyms; i++) {
 			vt_handled |= handle_vt_switch(server, modifiers,
-						       syms[i], released);
+						       released, syms[i]);
 		}
 		if (!vt_handled &&
 		    shale_session_lock_surface_allowed(
@@ -350,16 +350,13 @@ static void keyboard_handle_key(struct wl_listener *listener, void *data) {
 			server->suppress_grab_release = syms[i];
 			shale_reset_cursor_mode(server);
 			handled = true;
-		} else if (handle_vt_switch(server, modifiers, syms[i],
-					    released)) {
-			handled = true;
-		} else if (shale_overview_handle_key(server, syms[i],
-						     released)) {
-			handled = true;
-		} else if (shale_move_chord_handle_key(server, syms[i],
-						       released)) {
-			handled = true;
-		} else if (shale_easymotion_handle_key(server, syms[i],
+		} else if (handle_vt_switch(server, modifiers, released,
+					    syms[i]) ||
+			   shale_overview_handle_key(server, syms[i],
+						     released) ||
+			   shale_move_chord_handle_key(server, syms[i],
+						       released) ||
+			   shale_easymotion_handle_key(server, syms[i],
 						       released)) {
 			handled = true;
 		} else if (!inhibited &&
@@ -386,9 +383,7 @@ static void keyboard_handle_key(struct wl_listener *listener, void *data) {
 		*byte &= ~bit;
 		return;
 	}
-	if (released) {
-		*byte &= ~bit;
-	} else if (send) {
+	if (!released && send) {
 		*byte |= bit;
 	} else {
 		*byte &= ~bit;
@@ -429,8 +424,8 @@ static void server_new_keyboard(struct shale_server *server,
 		}
 	}
 	int rate = 25, delay = 600;
-	repeat_value(server, "keyboard.repeat_rate", 25, 1000, &rate);
-	repeat_value(server, "keyboard.repeat_delay_ms", 600, 60000, &delay);
+	repeat_value(server, "keyboard.repeat_rate", 25, &rate, 1000);
+	repeat_value(server, "keyboard.repeat_delay_ms", 600, &delay, 60000);
 	wlr_keyboard_set_repeat_info(wlr_keyboard, rate, delay);
 
 	keyboard->modifiers.notify = keyboard_handle_modifiers;

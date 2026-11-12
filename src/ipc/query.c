@@ -217,8 +217,10 @@ char *ipc_json_monitors(struct shale_server *server,
 		first = false;
 		struct wlr_box content = shale_monitor_content_rect(m);
 		const char *connector = shale_monitor_connector(m);
-		const char *make, *model, *serial;
-		shale_monitor_identity_parts(m, &make, &model, &serial);
+		struct shale_monitor_identity identity =
+		    shale_monitor_identity_parts(m);
+		const char *make = identity.make, *model = identity.model,
+			   *serial = identity.serial;
 		sb_appendf(&sb,
 			   "{\"version\":2,\"type\":\"monitor\",\"id\":\"0x%"
 			   "x\",\"name\":",
@@ -626,8 +628,10 @@ struct group_member_ctx {
 	bool first;
 };
 
-static void append_group_member(const char *role_name, const char *desktop_name,
+static void append_group_member(struct shale_group_member_ref member,
 				void *data) {
+	const char *role_name = member.role_name;
+	const char *desktop_name = member.desktop_name;
 	struct group_member_ctx *ctx = data;
 	if (!ctx->first) {
 		sb_append(ctx->sb, ",");

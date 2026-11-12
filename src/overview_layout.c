@@ -14,14 +14,14 @@ static int short_edge(const struct shale_overview_rect *rect) {
 	return rect->width < rect->height ? rect->width : rect->height;
 }
 
-static double fit_scale(const struct shale_overview_rect *source, int width,
-			int height, double maximum) {
-	if (source->width <= 0 || source->height <= 0 || width <= 0 ||
-	    height <= 0) {
+static double fit_scale(const struct shale_overview_rect *source,
+			struct shale_overview_rect bounds, double maximum) {
+	if (source->width <= 0 || source->height <= 0 || bounds.width <= 0 ||
+	    bounds.height <= 0) {
 		return 0.0;
 	}
-	double sx = (double)width / source->width;
-	double sy = (double)height / source->height;
+	double sx = (double)bounds.width / source->width;
+	double sy = (double)bounds.height / source->height;
 	double scale = sx < sy ? sx : sy;
 	if (maximum > 0.0 && scale > maximum) {
 		scale = maximum;
@@ -48,11 +48,8 @@ static bool section_seen_before(const struct shale_overview_layout_item *items,
 	return false;
 }
 
-static int compare_source_position(const void *left, const void *right,
-				   void *data) {
-	const struct shale_overview_layout_item *items = data;
-	size_t a = *(const size_t *)left;
-	size_t b = *(const size_t *)right;
+static int compare_source_position(
+    size_t a, const struct shale_overview_layout_item *items, size_t b) {
 	long ay = (long)items[a].source.y * 2 + items[a].source.height;
 	long by = (long)items[b].source.y * 2 + items[b].source.height;
 	if (ay != by) {
@@ -76,8 +73,8 @@ static void stable_sort_indices(size_t *indices, size_t count,
 	for (size_t i = 1; i < count; i++) {
 		size_t key = indices[i];
 		size_t j = i;
-		while (j > 0 && compare_source_position(&key, &indices[j - 1],
-							items) < 0) {
+		while (j > 0 && compare_source_position(key, items,
+							indices[j - 1]) < 0) {
 			indices[j] = indices[j - 1];
 			j--;
 		}
@@ -85,10 +82,13 @@ static void stable_sort_indices(size_t *indices, size_t count,
 	}
 }
 
-static bool layout_grid_section(struct shale_overview_layout_item *items,
-				size_t *indices, size_t count,
-				struct shale_overview_rect bounds, int gap,
-				int min_short_edge, double max_scale) {
+static bool
+layout_grid_section(struct shale_overview_layout_item *items, size_t *indices,
+		    size_t count, struct shale_overview_rect bounds,
+		    const struct shale_overview_layout_options *options) {
+	int gap = options->inner_gap;
+	int min_short_edge = options->min_preview_short_edge;
+	double max_scale = options->max_preview_scale;
 	if (count == 0 || bounds.width <= 0 || bounds.height <= 0) {
 		return false;
 	}
@@ -233,10 +233,14 @@ static void clamp_rect(struct shale_overview_rect *r,
 	}
 }
 
-static bool layout_natural_section(struct shale_overview_layout_item *items,
-				   size_t *indices, size_t count,
-				   struct shale_overview_rect bounds, int gap,
-				   int min_short_edge, double max_scale) {
+static bool
+layout_natural_section(struct shale_overview_layout_item *items,
+		       size_t *indices, size_t count,
+		       struct shale_overview_rect bounds,
+		       const struct shale_overview_layout_options *options) {
+	int gap = options->inner_gap;
+	int min_short_edge = options->min_preview_short_edge;
+	double max_scale = options->max_preview_scale;
 	long long source_area = 0;
 	int min_x = 0, min_y = 0, max_x = 0, max_y = 0;
 	for (size_t i = 0; i < count; i++) {
@@ -272,8 +276,7 @@ static bool layout_natural_section(struct shale_overview_layout_item *items,
 	}
 	for (size_t i = 0; i < count; i++) {
 		struct shale_overview_rect s = items[indices[i]].source;
-		double fit =
-		    fit_scale(&s, bounds.width, bounds.height, max_scale);
+		double fit = fit_scale(&s, bounds, max_scale);
 		if (fit < scale) {
 			scale = fit;
 		}
@@ -411,9 +414,7 @@ bool shale_overview_layout_grid(
 		    .height = height,
 		};
 		if (!layout_grid_section(items, indices, in_section,
-					 section_bounds, options->inner_gap,
-					 options->min_preview_short_edge,
-					 options->max_preview_scale)) {
+					 section_bounds, options)) {
 			free(indices);
 			return false;
 		}
@@ -475,9 +476,7 @@ bool shale_overview_layout_natural(
 		    .height = height,
 		};
 		ok = layout_natural_section(items, indices, in_section, bounds,
-					    options->inner_gap,
-					    options->min_preview_short_edge,
-					    options->max_preview_scale);
+					    options);
 		section_y += options->section_label_height + height +
 			     options->section_gap;
 		section_index++;

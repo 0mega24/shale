@@ -206,11 +206,11 @@ static void test_geometry_kind_exempt_from_fullscreen_scale_guard(
 	struct shale_toplevel toplevel = {.server = server, .node = &node};
 
 	struct shale_anim_kind_spec geometry =
-	    shale_animation_resolve(&toplevel, SHALE_ANIM_KIND_GEOMETRY, 0);
+	    shale_animation_resolve(SHALE_ANIM_KIND_GEOMETRY, &toplevel, 0);
 	CHECK(geometry.tracks & SHALE_ANIM_TRACK_SCALE);
 
 	struct shale_anim_kind_spec open =
-	    shale_animation_resolve(&toplevel, SHALE_ANIM_KIND_OPEN, 0);
+	    shale_animation_resolve(SHALE_ANIM_KIND_OPEN, &toplevel, 0);
 	CHECK(!(open.tracks & SHALE_ANIM_TRACK_SCALE));
 }
 

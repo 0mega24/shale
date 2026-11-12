@@ -40,7 +40,7 @@ static void update_opacity(struct buffer_effects *effects) {
 		const struct wlr_alpha_modifier_surface_v1_state *alpha =
 		    wlr_alpha_modifier_v1_get_surface_state(surface->surface);
 		if (alpha != NULL) {
-			client_alpha = alpha->multiplier;
+			client_alpha = (float)alpha->multiplier;
 		}
 	}
 	wlr_scene_buffer_set_opacity(effects->buffer,
@@ -99,12 +99,12 @@ shale_scene_buffer_get_corner_clip(struct wlr_scene_buffer *buffer) {
 	return get_effects(buffer)->clip;
 }
 
-void shale_scene_buffer_unclip_point(struct wlr_scene_buffer *buffer, double *x,
-				     double *y) {
+void shale_scene_buffer_unclip_point(struct wlr_scene_buffer *buffer,
+				     struct shale_dpoint *point) {
 	struct buffer_effects *effects = get_effects(buffer);
 	if (effects->cropped) {
-		*x += effects->crop.x;
-		*y += effects->crop.y;
+		point->x += effects->crop.x;
+		point->y += effects->crop.y;
 	}
 }
 
@@ -194,9 +194,11 @@ void shale_scene_buffer_set_corner_clip(struct wlr_scene_buffer *buffer,
 	 * a corner when the buffer contains the complete window corner; partial
 	 * corner intersections stay square rather than rounding internal seams.
 	 */
-	bool left = crop.x == clip->x, top = crop.y == clip->y;
-	bool right = crop.x + crop.width == clip->x + clip->width;
-	bool bottom = crop.y + crop.height == clip->y + clip->height;
+	const struct wlr_box *bounds_clip = &effects->clip;
+	bool left = crop.x == bounds_clip->x, top = crop.y == bounds_clip->y;
+	bool right = crop.x + crop.width == bounds_clip->x + bounds_clip->width;
+	bool bottom =
+	    crop.y + crop.height == bounds_clip->y + bounds_clip->height;
 	wlr_scene_buffer_set_corner_radii(
 	    buffer,
 	    corner_radii_new(

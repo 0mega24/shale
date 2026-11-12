@@ -1239,10 +1239,10 @@ static void test_split_leaf_even_builds_nested_slots(void) {
 
 	shale_tree_insert_receptacle(&server);
 	struct shale_node *left = server.mon->desk->root;
-	CHECK(shale_tree_split_leaf_even(&server, left, DIR_EAST, 2));
+	CHECK(shale_tree_split_leaf_even(&server, DIR_EAST, left, 2));
 	struct shale_node *right = shale_second_extrema(server.mon->desk->root);
 	CHECK(right != NULL && right != left);
-	CHECK(shale_tree_split_leaf_even(&server, right, DIR_SOUTH, 3));
+	CHECK(shale_tree_split_leaf_even(&server, DIR_SOUTH, right, 3));
 
 	int count = 0;
 	struct shale_node *leaves[4] = {0};
@@ -1293,7 +1293,7 @@ static void test_split_leaf_even_builds_nested_slots(void) {
 		count++;
 	}
 	CHECK(count == 4);
-	CHECK(!shale_tree_split_leaf_even(&server, left, DIR_SOUTH, 20));
+	CHECK(!shale_tree_split_leaf_even(&server, DIR_SOUTH, left, 20));
 	wlr_scene_node_destroy(&server.scene->tree.node);
 	teardown_server(&server);
 }
@@ -1307,13 +1307,15 @@ static void test_scoped_config_drives_layout(void) {
 	CHECK(n->rectangle.x == 0);
 	CHECK(n->rectangle.width == 200);
 
-	shale_config_set_for_monitor(&server, server.mon, "window_gap", "10");
+	shale_config_set_for_monitor(
+	    &server, server.mon, (struct shale_config_kv){"window_gap", "10"});
 	shale_tree_relayout(&server);
 	CHECK(n->rectangle.x == 10);
 	CHECK(n->rectangle.width == 180);
 
-	shale_config_set_for_desktop(&server, server.mon->desk, "window_gap",
-				     "20");
+	shale_config_set_for_desktop(
+	    &server, server.mon->desk,
+	    (struct shale_config_kv){"window_gap", "20"});
 	shale_tree_relayout(&server);
 	CHECK(n->rectangle.x == 20);
 	CHECK(n->rectangle.width == 160);
@@ -1712,11 +1714,11 @@ static void test_tiled_keyboard_resize_adjusts_nearest_fence(void) {
 	server.mon->desk->focus = left;
 	shale_apply_layout(&server, root, (struct wlr_box){0, 0, 400, 200});
 
-	CHECK(shale_tree_resize_tiled(&server, left, DIR_EAST, 20));
+	CHECK(shale_tree_resize_tiled(&server, DIR_EAST, left, 20));
 	CHECK(root->split_ratio > 0.549 && root->split_ratio < 0.551);
-	CHECK(shale_tree_resize_tiled(&server, right, DIR_WEST, -20));
+	CHECK(shale_tree_resize_tiled(&server, DIR_WEST, right, -20));
 	CHECK(root->split_ratio > 0.499 && root->split_ratio < 0.501);
-	CHECK(!shale_tree_resize_tiled(&server, left, DIR_WEST, -20));
+	CHECK(!shale_tree_resize_tiled(&server, DIR_WEST, left, -20));
 	teardown_server(&server);
 }
 
@@ -1980,9 +1982,9 @@ static void test_upstream_buffer_effects(void) {
 				   expected[transform][2]) < 1e-6);
 			CHECK(fabs(buffer->src_box.height -
 				   expected[transform][3]) < 1e-6);
-			double x = 5, y = 6;
-			shale_scene_buffer_unclip_point(buffer, &x, &y);
-			CHECK(x == 15 && y == 16);
+			struct shale_dpoint point = {5, 6};
+			shale_scene_buffer_unclip_point(buffer, &point);
+			CHECK(point.x == 15 && point.y == 16);
 		}
 	}
 	shale_scene_buffer_restore_clip(buffer);

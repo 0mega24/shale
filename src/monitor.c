@@ -443,19 +443,20 @@ bool shale_monitor_reorder_desktops(struct shale_monitor *m,
 		return false;
 	}
 
-	struct shale_desktop **ordered = shale_xcalloc(count, sizeof(*ordered));
+	struct shale_desktop **ordered =
+	    (struct shale_desktop **)shale_xcalloc(count, sizeof(*ordered));
 	for (int i = 0; i < name_count; i++) {
 		struct shale_desktop *d = find_desktop_by_name(m, names[i]);
 		if (d == NULL) {
 			snprintf(err, errlen, "no such desktop '%s'", names[i]);
-			free(ordered);
+			free((void *)ordered);
 			return false;
 		}
 		for (int j = 0; j < i; j++) {
 			if (ordered[j] == d) {
 				snprintf(err, errlen, "duplicate desktop '%s'",
 					 names[i]);
-				free(ordered);
+				free((void *)ordered);
 				return false;
 			}
 		}
@@ -474,7 +475,7 @@ bool shale_monitor_reorder_desktops(struct shale_monitor *m,
 			ordered[i]->next = ordered[i + 1];
 		}
 	}
-	free(ordered);
+	free((void *)ordered);
 	return true;
 }
 
@@ -613,7 +614,7 @@ static int clamp_axis(int pos, int size, int min, int max) {
 }
 
 static void migrate_floating_toplevels(struct shale_server *server,
-				       struct shale_monitor *removed,
+				       const struct shale_monitor *removed,
 				       struct shale_monitor *dest) {
 	struct shale_floating_entry *entry;
 	struct wlr_box dest_box = dest->rectangle;
@@ -1084,33 +1085,34 @@ const char *shale_monitor_connector(struct shale_monitor *m) {
 	return m != NULL ? m->connector : "";
 }
 
-void shale_monitor_identity_parts(struct shale_monitor *m, const char **make,
-				  const char **model, const char **serial) {
+struct shale_monitor_identity
+shale_monitor_identity_parts(struct shale_monitor *m) {
+	struct shale_monitor_identity id;
 	struct wlr_output *o = NULL;
 	if (m != NULL && m->output != NULL) {
 		o = m->output->wlr_output;
 	}
-	*make = m != NULL && m->make[0] != '\0' ? m->make : "unknown";
+	id.make = m != NULL && m->make[0] != '\0' ? m->make : "unknown";
 	if (o != NULL && o->make != NULL && o->make[0] != '\0') {
-		*make = o->make;
+		id.make = o->make;
 	}
-	*model = m != NULL && m->model[0] != '\0' ? m->model : "unknown";
+	id.model = m != NULL && m->model[0] != '\0' ? m->model : "unknown";
 	if (o != NULL && o->model != NULL && o->model[0] != '\0') {
-		*model = o->model;
+		id.model = o->model;
 	}
-	*serial = m != NULL && m->serial[0] != '\0'
-		      ? m->serial
-		      : shale_monitor_connector(m);
+	id.serial = m != NULL && m->serial[0] != '\0'
+			? m->serial
+			: shale_monitor_connector(m);
 	if (o != NULL && o->serial != NULL && o->serial[0] != '\0') {
-		*serial = o->serial;
+		id.serial = o->serial;
 	}
+	return id;
 }
 
 void shale_monitor_identity_string(struct shale_monitor *m, char *out,
 				   size_t outlen) {
-	const char *make, *model, *serial;
-	shale_monitor_identity_parts(m, &make, &model, &serial);
-	snprintf(out, outlen, "%s:%s:%s", make, model, serial);
+	struct shale_monitor_identity id = shale_monitor_identity_parts(m);
+	snprintf(out, outlen, "%s:%s:%s", id.make, id.model, id.serial);
 }
 
 bool shale_string_is_monitor_identity(const char *s) {

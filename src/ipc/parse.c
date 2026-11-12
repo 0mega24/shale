@@ -555,7 +555,7 @@ static bool parse_node(int argc, char **argv, struct ipc_node_command *out,
 					 "--split count must be at most 256");
 				return false;
 			}
-			act->d1 = count;
+			act->d1 = (double)count;
 			i += 2;
 		} else {
 			snprintf(err, errlen, "unknown node flag '%s'", a);

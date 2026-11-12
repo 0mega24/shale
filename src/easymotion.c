@@ -172,8 +172,7 @@ static bool resolve_font_file(const char *font_file, char *out_family,
 
 struct wlr_buffer *shale_easymotion_render_label(struct shale_server *server,
 						 const char *text,
-						 int *out_width,
-						 int *out_height) {
+						 struct shale_isize *out_size) {
 	char file_family[256];
 	const char *font_file =
 	    shale_config_get(server, "easymotion.font_file");
@@ -288,17 +287,18 @@ struct wlr_buffer *shale_easymotion_render_label(struct shale_server *server,
 	cairo_destroy(cr);
 	cairo_surface_flush(buffer->surface);
 
-	*out_width = width;
-	*out_height = height;
+	out_size->width = width;
+	out_size->height = height;
 	return &buffer->base;
 }
 
 static bool add_label(struct shale_server *server, struct shale_node *node,
 		      struct wlr_box box, char key, char *err, size_t errlen) {
 	char text[2] = {key, '\0'};
-	int width = 0, height = 0;
+	struct shale_isize label_size = {0};
 	struct wlr_buffer *buffer =
-	    shale_easymotion_render_label(server, text, &width, &height);
+	    shale_easymotion_render_label(server, text, &label_size);
+	int width = label_size.width, height = label_size.height;
 	if (buffer == NULL) {
 		snprintf(err, errlen, "failed to render easymotion label");
 		return false;
@@ -358,7 +358,7 @@ static bool add_node_candidate(struct collect_ctx *ctx, struct shale_node *node,
 	return true;
 }
 
-static struct wlr_box monocle_slot_box(struct wlr_box area, int index,
+static struct wlr_box monocle_slot_box(int index, struct wlr_box area,
 				       int count) {
 	int cols = (int)ceil(sqrt((double)count));
 	if (cols < 1) {
@@ -392,7 +392,7 @@ static void add_leaf_candidate(struct shale_node *node, void *data) {
 	struct wlr_box box = node->rectangle;
 	if (ctx->monocle && node->client != NULL &&
 	    toplevel_visible(node->client)) {
-		box = monocle_slot_box(ctx->monocle_area, ctx->monocle_index,
+		box = monocle_slot_box(ctx->monocle_index, ctx->monocle_area,
 				       ctx->monocle_count);
 		ctx->monocle_index++;
 	}
@@ -469,9 +469,7 @@ static bool build_action(const char *tmpl, uint32_t node_id, char *out,
 		return false;
 	}
 	memcpy(out, tmpl, pre);
-	out[pre] = '\0';
-	strcat(out, node);
-	strcat(out, needle + 2);
+	snprintf(out + pre, outlen - pre, "%s%s", node, needle + 2);
 	return true;
 }
 

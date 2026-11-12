@@ -98,12 +98,14 @@ void shale_dnd_update(struct shale_server *s) {
 		double x, y;
 		shale_dnd_position_for_seat(s, d->seat, &x, &y);
 		if (d->icon) {
-			wlr_scene_node_set_position(&d->icon->node, x, y);
+			wlr_scene_node_set_position(&d->icon->node, (int)x,
+						    (int)y);
 		}
 	}
 }
-bool shale_dnd_touch_motion(struct shale_server *s, uint32_t time, int32_t id,
-			    double lx, double ly) {
+bool shale_dnd_touch_motion(struct shale_server *s, uint32_t time,
+			    struct shale_dpoint pos, int32_t id) {
+	double lx = pos.x, ly = pos.y;
 	if (!s->dnd || !s->dnd->drag) {
 		return false;
 	}

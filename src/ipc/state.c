@@ -329,13 +329,17 @@ static char *read_file(const char *path, char *err, size_t errlen) {
 		return NULL;
 	}
 	long size = ftell(f);
-	if (size < 0 || size > 1024 * 1024) {
+	if (size < 0 || size > 1024L * 1024) {
 		snprintf(err, errlen, "'%s' exceeds the 1 MiB state file limit",
 			 path);
 		fclose(f);
 		return NULL;
 	}
-	rewind(f);
+	if (fseek(f, 0, SEEK_SET) != 0) {
+		snprintf(err, errlen, "could not seek '%s'", path);
+		fclose(f);
+		return NULL;
+	}
 	char *buf = shale_xmalloc((size_t)size + 1);
 	size_t n = fread(buf, 1, (size_t)size, f);
 	fclose(f);
@@ -344,6 +348,8 @@ static char *read_file(const char *path, char *err, size_t errlen) {
 		free(buf);
 		return NULL;
 	}
+	/* Buffer has size + 1 bytes. */
+	/* NOLINTNEXTLINE(clang-analyzer-security.ArrayBound) */
 	buf[size] = '\0';
 	return buf;
 }
@@ -467,8 +473,10 @@ bool shale_wm_load_state(struct shale_server *server, const char *path,
 				for (size_t j = 0; j < kv->count; j++) {
 					if (kv->items[j]->type == JSON_STRING) {
 						shale_config_set_for_monitor(
-						    server, m, kv->keys[j],
-						    kv->items[j]->string);
+						    server, m,
+						    (struct shale_config_kv){
+							kv->keys[j],
+							kv->items[j]->string});
 					}
 				}
 			}
@@ -488,8 +496,10 @@ bool shale_wm_load_state(struct shale_server *server, const char *path,
 				for (size_t j = 0; j < kv->count; j++) {
 					if (kv->items[j]->type == JSON_STRING) {
 						shale_config_set_for_desktop(
-						    server, d, kv->keys[j],
-						    kv->items[j]->string);
+						    server, d,
+						    (struct shale_config_kv){
+							kv->keys[j],
+							kv->items[j]->string});
 					}
 				}
 			}

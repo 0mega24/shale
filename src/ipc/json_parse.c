@@ -160,8 +160,9 @@ static struct json_value *parse_object(struct parser *ps) {
 		return v;
 	}
 	size_t cap = 4;
-	v->keys = shale_xcalloc(cap, sizeof(char *));
-	v->items = shale_xcalloc(cap, sizeof(struct json_value *));
+	v->keys = (char **)shale_xcalloc(cap, sizeof(char *));
+	v->items = (struct json_value **)shale_xcalloc(
+	    cap, sizeof(struct json_value *));
 	while (true) {
 		skip_ws(ps);
 		char *key = parse_string_raw(ps);
@@ -180,9 +181,11 @@ static struct json_value *parse_object(struct parser *ps) {
 		struct json_value *val = parse_value(ps);
 		if (v->count == cap) {
 			cap *= 2;
-			v->keys = shale_xrealloc(v->keys, cap * sizeof(char *));
-			v->items = shale_xrealloc(
-			    v->items, cap * sizeof(struct json_value *));
+			v->keys = (char **)shale_xrealloc((void *)v->keys,
+							  cap * sizeof(char *));
+			v->items = (struct json_value **)shale_xrealloc(
+			    (void *)v->items,
+			    cap * sizeof(struct json_value *));
 		}
 		v->keys[v->count] = key;
 		v->items[v->count] = val;
@@ -213,14 +216,16 @@ static struct json_value *parse_array(struct parser *ps) {
 		return v;
 	}
 	size_t cap = 4;
-	v->items = shale_xcalloc(cap, sizeof(struct json_value *));
+	v->items = (struct json_value **)shale_xcalloc(
+	    cap, sizeof(struct json_value *));
 	while (true) {
 		skip_ws(ps);
 		struct json_value *val = parse_value(ps);
 		if (v->count == cap) {
 			cap *= 2;
-			v->items = shale_xrealloc(
-			    v->items, cap * sizeof(struct json_value *));
+			v->items = (struct json_value **)shale_xrealloc(
+			    (void *)v->items,
+			    cap * sizeof(struct json_value *));
 		}
 		v->items[v->count++] = val;
 		if (ps->failed) {
@@ -318,15 +323,15 @@ void json_free(struct json_value *v) {
 		for (size_t i = 0; i < v->count; i++) {
 			json_free(v->items[i]);
 		}
-		free(v->items);
+		free((void *)v->items);
 		break;
 	case JSON_OBJECT:
 		for (size_t i = 0; i < v->count; i++) {
 			free(v->keys[i]);
 			json_free(v->items[i]);
 		}
-		free(v->keys);
-		free(v->items);
+		free((void *)v->keys);
+		free((void *)v->items);
 		break;
 	default:
 		break;

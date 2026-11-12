@@ -519,14 +519,14 @@ void shale_focus_toplevel(struct shale_toplevel *toplevel,
 					.monitor_id = monitor->id};
 		shale_ipc_emit(server, &e);
 	}
-	if (desktop != NULL &&
+	if (desktop != NULL && monitor != NULL &&
 	    (desktop != previous_desktop || monitor != previous_monitor)) {
 		struct shale_event e = {.type = EVENT_DESKTOP_FOCUS,
 					.monitor_id = monitor->id,
 					.desktop_id = desktop->id};
 		shale_ipc_emit(server, &e);
 	}
-	if (toplevel->node != NULL && desktop != NULL) {
+	if (toplevel->node != NULL && desktop != NULL && monitor != NULL) {
 		struct shale_event e = {.type = EVENT_NODE_FOCUS,
 					.monitor_id = monitor->id,
 					.desktop_id = desktop->id,
@@ -735,8 +735,8 @@ static void process_cursor_move(struct shale_server *server, uint32_t time) {
 		shale_reset_cursor_mode(server);
 		return;
 	}
-	int x = server->cursor->x - server->grab_x;
-	int y = server->cursor->y - server->grab_y;
+	int x = (int)(server->cursor->x - server->grab_x);
+	int y = (int)(server->cursor->y - server->grab_y);
 	if (toplevel->node != NULL) {
 		toplevel->node->rectangle.x = x;
 		toplevel->node->rectangle.y = y;
@@ -759,23 +759,23 @@ static void process_cursor_resize(struct shale_server *server, uint32_t time) {
 	int new_bottom = server->grab_geobox.y + server->grab_geobox.height;
 
 	if (server->resize_edges & WLR_EDGE_TOP) {
-		new_top = border_y;
+		new_top = (int)border_y;
 		if (new_top >= new_bottom) {
 			new_top = new_bottom - 1;
 		}
 	} else if (server->resize_edges & WLR_EDGE_BOTTOM) {
-		new_bottom = border_y;
+		new_bottom = (int)border_y;
 		if (new_bottom <= new_top) {
 			new_bottom = new_top + 1;
 		}
 	}
 	if (server->resize_edges & WLR_EDGE_LEFT) {
-		new_left = border_x;
+		new_left = (int)border_x;
 		if (new_left >= new_right) {
 			new_left = new_right - 1;
 		}
 	} else if (server->resize_edges & WLR_EDGE_RIGHT) {
-		new_right = border_x;
+		new_right = (int)border_x;
 		if (new_right <= new_left) {
 			new_right = new_left + 1;
 		}
@@ -1153,7 +1153,7 @@ static void server_cursor_button(struct wl_listener *listener, void *data) {
 			if (action == POINTER_ACTION_MOVE) {
 				if (n->state == NODE_FLOATING) {
 					shale_begin_interactive(
-					    toplevel, SHALE_CURSOR_MOVE, 0);
+					    SHALE_CURSOR_MOVE, toplevel, 0);
 				} else {
 					server->cursor_mode =
 					    SHALE_CURSOR_MOVE_TILED;
@@ -1175,7 +1175,7 @@ static void server_cursor_button(struct wl_listener *listener, void *data) {
 						     server->cursor->y, corner);
 				if (n->state == NODE_FLOATING) {
 					shale_begin_interactive(
-					    toplevel, SHALE_CURSOR_RESIZE,
+					    SHALE_CURSOR_RESIZE, toplevel,
 					    edges);
 				} else {
 					shale_begin_tiled_resize(server, n,
@@ -1212,8 +1212,8 @@ static void server_cursor_frame(struct wl_listener *listener, void *data) {
 	wlr_seat_pointer_notify_frame(server->seat);
 }
 
-void shale_begin_interactive(struct shale_toplevel *toplevel,
-			     enum shale_cursor_mode mode, uint32_t edges) {
+void shale_begin_interactive(enum shale_cursor_mode mode,
+			     struct shale_toplevel *toplevel, uint32_t edges) {
 	struct shale_server *server = toplevel->server;
 	if (server->session_locked) {
 		return;

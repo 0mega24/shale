@@ -161,7 +161,9 @@ static struct shale_tablet_tool *tool_for(struct shale_server *s,
 	return t;
 }
 static struct shale_toplevel *tool_position(struct shale_tablet_tool *t,
-					    uint32_t time, double x, double y) {
+					    uint32_t time,
+					    struct shale_dpoint pos) {
+	double x = pos.x, y = pos.y;
 	struct shale_server *s = t->server;
 	const char *name = shale_config_get(s, "input.tablet_output");
 	struct wlr_output *mapped = NULL;
@@ -247,7 +249,7 @@ static void cursor_tablet_tool_proximity(struct wl_listener *l, void *data) {
 		return;
 	}
 	activity(s);
-	tool_position(t, e->time_msec, e->x, e->y);
+	tool_position(t, e->time_msec, (struct shale_dpoint){e->x, e->y});
 }
 static void cursor_tablet_tool_axis(struct wl_listener *l, void *data) {
 	struct shale_server *s = wl_container_of(l, s, cursor_tablet_tool_axis);
@@ -266,8 +268,10 @@ static void cursor_tablet_tool_axis(struct wl_listener *l, void *data) {
 	    (WLR_TABLET_TOOL_AXIS_X | WLR_TABLET_TOOL_AXIS_Y)) {
 		tool_position(
 		    t, e->time_msec,
-		    (e->updated_axes & WLR_TABLET_TOOL_AXIS_X) ? e->x : NAN,
-		    (e->updated_axes & WLR_TABLET_TOOL_AXIS_Y) ? e->y : NAN);
+		    (struct shale_dpoint){
+			(e->updated_axes & WLR_TABLET_TOOL_AXIS_X) ? e->x : NAN,
+			(e->updated_axes & WLR_TABLET_TOOL_AXIS_Y) ? e->y
+								   : NAN});
 	}
 	if (!t->tool_v2 || t->fallback) {
 		return;
@@ -310,7 +314,8 @@ static void cursor_tablet_tool_tip(struct wl_listener *l, void *data) {
 		return;
 	}
 	activity(s);
-	struct shale_toplevel *top = tool_position(t, e->time_msec, e->x, e->y);
+	struct shale_toplevel *top =
+	    tool_position(t, e->time_msec, (struct shale_dpoint){e->x, e->y});
 	if (e->state == WLR_TABLET_TOOL_TIP_DOWN) {
 		shale_input_note_user_action(s);
 		if (top) {

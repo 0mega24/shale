@@ -125,12 +125,17 @@ static struct shale_node *focused_node(struct shale_server *server,
 	return desktop != NULL ? desktop->focus : NULL;
 }
 
-static int interval_gap(int a_start, int a_end, int b_start, int b_end) {
-	if (a_end < b_start) {
-		return b_start - a_end;
+struct interval {
+	int start;
+	int end;
+};
+
+static int interval_gap(struct interval a, struct interval b) {
+	if (a.end < b.start) {
+		return b.start - a.end;
 	}
-	if (b_end < a_start) {
-		return a_start - b_end;
+	if (b.end < a.start) {
+		return a.start - b.end;
 	}
 	return 0;
 }
@@ -201,30 +206,35 @@ static struct shale_node *resolve_direction(struct shale_server *server,
 		    horizontal ? labs((long)cx - fx) : labs((long)cy - fy);
 		long secondary =
 		    horizontal ? labs((long)cy - fy) : labs((long)cx - fx);
-		int gap = horizontal
-			      ? interval_gap(focus->rectangle.y,
-					     focus->rectangle.y +
-						 focus->rectangle.height,
-					     candidate->rectangle.y,
-					     candidate->rectangle.y +
-						 candidate->rectangle.height)
-			      : interval_gap(focus->rectangle.x,
-					     focus->rectangle.x +
-						 focus->rectangle.width,
-					     candidate->rectangle.x,
-					     candidate->rectangle.x +
-						 candidate->rectangle.width);
+		int gap =
+		    horizontal
+			? interval_gap(
+			      (struct interval){focus->rectangle.y,
+						focus->rectangle.y +
+						    focus->rectangle.height},
+			      (struct interval){
+				  candidate->rectangle.y,
+				  candidate->rectangle.y +
+				      candidate->rectangle.height})
+			: interval_gap(
+			      (struct interval){focus->rectangle.x,
+						focus->rectangle.x +
+						    focus->rectangle.width},
+			      (struct interval){
+				  candidate->rectangle.x,
+				  candidate->rectangle.x +
+				      candidate->rectangle.width});
 		bool better = best == NULL;
 		if (!better && (gap == 0) != (best_gap == 0)) {
 			better = gap == 0;
-		} else if (!better && gap == best_gap &&
-			   (primary < best_primary ||
-			    (primary == best_primary &&
-			     secondary < best_secondary))) {
-			better = true;
-		} else if (!better && gap != 0 && best_gap != 0 &&
-			   (gap < best_gap ||
-			    (gap == best_gap && primary < best_primary))) {
+		} else if (!better &&
+			   ((gap == best_gap &&
+			     (primary < best_primary ||
+			      (primary == best_primary &&
+			       secondary < best_secondary))) ||
+			    (gap != 0 && best_gap != 0 &&
+			     (gap < best_gap ||
+			      (gap == best_gap && primary < best_primary))))) {
 			better = true;
 		}
 		if (better) {

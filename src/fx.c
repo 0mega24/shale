@@ -13,12 +13,17 @@ struct blur_mask_search {
 	struct wlr_scene_buffer *buffer;
 };
 
-static float clamp_float(double value, double minimum, double maximum) {
-	if (value < minimum) {
-		return (float)minimum;
+struct float_range {
+	double min;
+	double max;
+};
+
+static float clamp_float(double value, struct float_range range) {
+	if (value < range.min) {
+		return (float)range.min;
 	}
-	if (value > maximum) {
-		return (float)maximum;
+	if (value > range.max) {
+		return (float)range.max;
 	}
 	return (float)value;
 }
@@ -92,7 +97,9 @@ static float configured_strength(struct shale_server *server,
 				 struct shale_desktop *desktop) {
 	double strength = shale_config_get_double_for_desktop(
 	    server, desktop, "blur.strength", -1.0);
-	return strength < 0.0 ? 1.0f : clamp_float(strength / 10.0, 0.0, 1.0);
+	return strength < 0.0 ? 1.0f
+			      : clamp_float(strength / 10.0,
+					    (struct float_range){0.0, 1.0});
 }
 
 /* The global kernel already carries server->blur_kernel_strength, so a node
@@ -109,7 +116,7 @@ float shale_fx_blur_node_strength(struct shale_server *server,
 	if (kernel <= 0.0f || wanted >= kernel) {
 		return 1.0f;
 	}
-	return clamp_float(wanted / kernel, 0.0, 1.0);
+	return clamp_float(wanted / kernel, (struct float_range){0.0, 1.0});
 }
 
 static float strongest_configured_strength(struct shale_server *server) {
@@ -141,9 +148,10 @@ static struct blur_data fold_blur_strength(struct blur_data base,
 		out.num_passes = 0;
 		out.radius = 0.0f;
 	} else if (strength < 1.0f && base.radius > 0.0f) {
-		int size = (int)(blur_data_calc_size(&base) * strength);
+		int size = (int)((float)blur_data_calc_size(&base) * strength);
 		out.num_passes = (int)fmax(
-		    0, fmin(base.num_passes, ceilf(log2(size / base.radius))));
+		    0, fmin(base.num_passes,
+			    ceilf((float)log2((float)size / base.radius))));
 		out.radius = (float)fmax(
 		    0, fmin(base.radius, size / pow(2, out.num_passes + 1)));
 	}
@@ -230,17 +238,18 @@ void shale_fx_blur_configure(struct shale_server *server) {
 		shale_config_get_int(server, "blur.passes", 3), 0, 10),
 	    .radius = (float)clamp_int(
 		shale_config_get_int(server, "blur.radius", 5), 0, 10),
-	    .noise = clamp_float(
-		shale_config_get_double(server, "blur.noise", 0.02), 0.0, 1.0),
+	    .noise =
+		clamp_float(shale_config_get_double(server, "blur.noise", 0.02),
+			    (struct float_range){0.0, 1.0}),
 	    .brightness = clamp_float(
-		shale_config_get_double(server, "blur.brightness", 0.9), 0.0,
-		2.0),
+		shale_config_get_double(server, "blur.brightness", 0.9),
+		(struct float_range){0.0, 2.0}),
 	    .contrast = clamp_float(
-		shale_config_get_double(server, "blur.contrast", 0.9), 0.0,
-		2.0),
+		shale_config_get_double(server, "blur.contrast", 0.9),
+		(struct float_range){0.0, 2.0}),
 	    .saturation = clamp_float(
-		shale_config_get_double(server, "blur.saturation", 1.1), 0.0,
-		2.0),
+		shale_config_get_double(server, "blur.saturation", 1.1),
+		(struct float_range){0.0, 2.0}),
 	};
 	server->blur_kernel_strength = strongest_configured_strength(server);
 	struct blur_data k =
@@ -301,8 +310,8 @@ void shale_fx_blur_toplevel_update_box(struct shale_toplevel *toplevel,
 	    toplevel->node != NULL
 		? shale_node_owning_desktop(toplevel->server, toplevel->node)
 		: shale_focused_desktop(toplevel->server);
-	float opacity =
-	    clamp_float(shale_toplevel_render_opacity(toplevel), 0.0, 1.0);
+	float opacity = clamp_float(shale_toplevel_render_opacity(toplevel),
+				    (struct float_range){0.0, 1.0});
 	wlr_scene_node_set_position(&toplevel->blur->node, 0, 0);
 	wlr_scene_blur_set_size(toplevel->blur, width, height);
 	wlr_scene_blur_set_corner_radius(
@@ -478,7 +487,7 @@ const char *shale_fx_layer_name(enum shale_fx_layer layer) {
 
 static int blur_reach(struct shale_output *output) {
 	struct blur_data data = output->server->scene->WLR_PRIVATE.blur_data;
-	return (int)ceil(blur_data_calc_size(&data) /
+	return (int)ceil((float)blur_data_calc_size(&data) /
 			 output->wlr_output->scale);
 }
 

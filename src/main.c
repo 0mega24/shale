@@ -67,7 +67,7 @@ static void shale_add_headless_outputs(struct wlr_backend *backend, int count) {
 }
 
 static void find_headless_backend(struct wlr_backend *backend, void *data) {
-	struct wlr_backend **out = data;
+	struct wlr_backend **out = (struct wlr_backend **)data;
 	if (wlr_backend_is_headless(backend)) {
 		*out = backend;
 	}
@@ -85,7 +85,7 @@ static int handle_headless_output_add(int signal_number, void *data) {
 	struct shale_server *server = data;
 	struct wlr_backend *headless = NULL;
 	wlr_multi_for_each_backend(server->backend, find_headless_backend,
-				   &headless);
+				   (void *)&headless);
 	if (headless == NULL) {
 		return 0;
 	}

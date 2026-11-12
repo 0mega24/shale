@@ -199,9 +199,7 @@ static bool build_action(const char *tmpl, uint32_t id, char *out, size_t len) {
 		return false;
 	}
 	memcpy(out, tmpl, prefix);
-	out[prefix] = '\0';
-	strcat(out, node);
-	strcat(out, needle + 2);
+	snprintf(out + prefix, len - prefix, "%s%s", node, needle + 2);
 	return true;
 }
 
@@ -261,7 +259,9 @@ static void overview_destroy(struct shale_server *server) {
 }
 
 static void copy_scene_buffer(struct shale_overview_card *card,
-			      struct wlr_scene_buffer *source, int x, int y) {
+			      struct wlr_scene_buffer *source,
+			      struct shale_ipoint pos) {
+	int x = pos.x, y = pos.y;
 	if (source->buffer == NULL) {
 		return;
 	}
@@ -349,7 +349,8 @@ static void capture_node(struct shale_overview_card *card,
 	x += node->x;
 	y += node->y;
 	if (node->type == WLR_SCENE_NODE_BUFFER) {
-		copy_scene_buffer(card, wlr_scene_buffer_from_node(node), x, y);
+		copy_scene_buffer(card, wlr_scene_buffer_from_node(node),
+				  (struct shale_ipoint){x, y});
 		return;
 	}
 	if (node->type != WLR_SCENE_NODE_TREE) {
@@ -486,7 +487,7 @@ static void apply_card_box(struct shale_server *server,
 		wlr_scene_buffer_set_dest_size(card->icon, size, size);
 		wlr_scene_node_set_position(&card->icon->node, box.x,
 					    box.y + box.height - size);
-		wlr_scene_buffer_set_opacity(card->icon, opacity);
+		wlr_scene_buffer_set_opacity(card->icon, (float)opacity);
 		wlr_scene_node_raise_to_top(&card->icon->node);
 	}
 	double sx = (double)box.width / card->source.width;
@@ -1058,9 +1059,10 @@ static void select_next(struct shale_server *server, int direction) {
 	select_card(server, wl_container_of(link, selected, link));
 }
 
-static bool options_valid(const char *mode, const char *filter,
-			  const char *layout, const char *action, char *err,
-			  size_t errlen) {
+static bool options_valid(const struct shale_overview_options *options,
+			  char *err, size_t errlen) {
+	const char *mode = options->mode, *filter = options->filter;
+	const char *layout = options->layout, *action = options->action;
 	if (strcmp(mode, "expose") != 0 && strcmp(mode, "switch") != 0 &&
 	    strcmp(mode, "workspaces") != 0 &&
 	    strcmp(mode, "activities") != 0) {
@@ -1172,7 +1174,9 @@ bool shale_overview_open_with_options(
 	if (action == NULL || action[0] == '\0') {
 		action = DEFAULT_ACTION;
 	}
-	if (!options_valid(mode, filter, layout, action, err, errlen)) {
+	const struct shale_overview_options resolved = {
+	    .mode = mode, .filter = filter, .layout = layout, .action = action};
+	if (!options_valid(&resolved, err, errlen)) {
 		return false;
 	}
 	if (server->overview.active) {

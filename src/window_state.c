@@ -42,7 +42,7 @@ void shale_toplevel_update_window_state(struct shale_toplevel *top) {
 		if (!top->floating_entry) {
 			shale_tree_float_toplevel(top->server, top);
 		}
-		if (memcmp(&top->node->rectangle, &box, sizeof(box))) {
+		if (memcmp(&top->node->rectangle, &box, sizeof(box)) != 0) {
 			shale_toplevel_apply_outer_box_immediate(top, box);
 		}
 	}

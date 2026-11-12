@@ -256,7 +256,7 @@ const char *shale_config_get(struct shale_server *server, const char *key) {
 }
 
 static bool config_set(struct shale_server *server, const char *key,
-		       const char *value, bool from_lua) {
+		       bool from_lua, const char *value) {
 	struct shale_config_entry *e = find_entry(server, key);
 	if (e == NULL) {
 		e = entry_create(server, key);
@@ -283,12 +283,12 @@ static bool config_set(struct shale_server *server, const char *key,
 
 bool shale_config_set(struct shale_server *server, const char *key,
 		      const char *value) {
-	return config_set(server, key, value, false);
+	return config_set(server, key, false, value);
 }
 
 bool shale_config_set_lua(struct shale_server *server, const char *key,
 			  const char *value) {
-	return config_set(server, key, value, true);
+	return config_set(server, key, true, value);
 }
 
 void shale_config_clear_lua_owned(struct shale_server *server) {
@@ -355,69 +355,69 @@ const char *shale_config_get_for_desktop(struct shale_server *server,
 }
 
 bool shale_config_set_for_monitor(struct shale_server *server,
-				  struct shale_monitor *m, const char *key,
-				  const char *value) {
+				  struct shale_monitor *m,
+				  struct shale_config_kv kv) {
 	if (m == NULL) {
 		return false;
 	}
 	char scoped[256];
-	scoped_key(scoped, sizeof(scoped), "monitor", m->id, key);
-	return shale_config_set(server, scoped, value);
+	scoped_key(scoped, sizeof(scoped), "monitor", m->id, kv.key);
+	return shale_config_set(server, scoped, kv.value);
 }
 
 bool shale_config_set_for_desktop(struct shale_server *server,
-				  struct shale_desktop *d, const char *key,
-				  const char *value) {
+				  struct shale_desktop *d,
+				  struct shale_config_kv kv) {
 	if (d == NULL) {
 		return false;
 	}
 	char scoped[256];
-	scoped_key(scoped, sizeof(scoped), "desktop", d->id, key);
-	return shale_config_set(server, scoped, value);
+	scoped_key(scoped, sizeof(scoped), "desktop", d->id, kv.key);
+	return shale_config_set(server, scoped, kv.value);
 }
 
 bool shale_config_set_for_monitor_lua(struct shale_server *server,
-				      struct shale_monitor *m, const char *key,
-				      const char *value) {
+				      struct shale_monitor *m,
+				      struct shale_config_kv kv) {
 	if (m == NULL) {
 		return false;
 	}
 	char scoped[256];
-	scoped_key(scoped, sizeof(scoped), "monitor", m->id, key);
-	return shale_config_set_lua(server, scoped, value);
+	scoped_key(scoped, sizeof(scoped), "monitor", m->id, kv.key);
+	return shale_config_set_lua(server, scoped, kv.value);
 }
 
 bool shale_config_set_for_role(struct shale_server *server,
-			       const char *role_name, const char *key,
-			       const char *value) {
+			       const char *role_name,
+			       struct shale_config_kv kv) {
 	if (role_name == NULL || role_name[0] == '\0') {
 		return false;
 	}
 	char scoped[256];
-	scoped_key_name(scoped, sizeof(scoped), "role", role_name, key);
-	return shale_config_set(server, scoped, value);
+	scoped_key_name(scoped, sizeof(scoped), "role", role_name, kv.key);
+	return shale_config_set(server, scoped, kv.value);
 }
 
 bool shale_config_set_for_role_lua(struct shale_server *server,
-				   const char *role_name, const char *key,
-				   const char *value) {
+				   const char *role_name,
+				   struct shale_config_kv kv) {
 	if (role_name == NULL || role_name[0] == '\0') {
 		return false;
 	}
 	char scoped[256];
-	scoped_key_name(scoped, sizeof(scoped), "role", role_name, key);
-	return shale_config_set_lua(server, scoped, value);
+	scoped_key_name(scoped, sizeof(scoped), "role", role_name, kv.key);
+	return shale_config_set_lua(server, scoped, kv.value);
 }
 
 bool shale_config_set_for_desktop_lua(struct shale_server *server,
-				      struct shale_desktop *d, const char *key,
-				      const char *value) {
+				      struct shale_desktop *d,
+				      struct shale_config_kv kv) {
 	if (d == NULL) {
 		return false;
 	}
 	char scoped[256];
-	scoped_key(scoped, sizeof(scoped), "desktop", d->id, key);
-	return shale_config_set_lua(server, scoped, value);
+	scoped_key(scoped, sizeof(scoped), "desktop", d->id, kv.key);
+	return shale_config_set_lua(server, scoped, kv.value);
 }
 
 double shale_config_get_double(struct shale_server *server, const char *key,
@@ -456,10 +456,10 @@ static void parse_color_value(const char *value, float out[4]) {
 	}
 	unsigned int r = 0, g = 0, b = 0, a = 255;
 	sscanf(value + 1, "%2x%2x%2x%2x", &r, &g, &b, &a);
-	out[0] = r / 255.0f;
-	out[1] = g / 255.0f;
-	out[2] = b / 255.0f;
-	out[3] = a / 255.0f;
+	out[0] = (float)r / 255.0f;
+	out[1] = (float)g / 255.0f;
+	out[2] = (float)b / 255.0f;
+	out[3] = (float)a / 255.0f;
 }
 
 void shale_config_get_color(struct shale_server *server, const char *key,

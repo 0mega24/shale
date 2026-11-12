@@ -82,20 +82,22 @@ add_action(struct shale_server *server, const char *identity,
 }
 
 void shale_monitor_profile_add_pos(struct shale_server *server,
-				   const char *identity, int x, int y) {
+				   const char *identity,
+				   struct shale_ipoint pos) {
 	struct shale_monitor_profile_action *a =
 	    add_action(server, identity, MON_PROFILE_POS);
-	a->x = x;
-	a->y = y;
+	a->x = pos.x;
+	a->y = pos.y;
 }
 
 void shale_monitor_profile_add_mode(struct shale_server *server,
-				    const char *identity, int width, int height,
+				    const char *identity,
+				    struct shale_isize size,
 				    double refresh_hz) {
 	struct shale_monitor_profile_action *a =
 	    add_action(server, identity, MON_PROFILE_MODE);
-	a->width = width;
-	a->height = height;
+	a->width = size.width;
+	a->height = size.height;
 	a->refresh_hz = refresh_hz;
 }
 
@@ -136,20 +138,21 @@ void shale_monitor_profile_add_desktops(struct shale_server *server,
 	}
 }
 
-void shale_monitor_profile_add_name(struct shale_server *server,
-				    const char *identity, const char *name) {
+void shale_monitor_profile_add_name(const char *identity,
+				    struct shale_server *server,
+				    const char *name) {
 	struct shale_monitor_profile_action *a =
 	    add_action(server, identity, MON_PROFILE_NAME);
 	snprintf(a->str, sizeof(a->str), "%s", name);
 }
 
 void shale_monitor_profile_add_config(struct shale_server *server,
-				      const char *identity, const char *key,
-				      const char *value) {
+				      const char *identity,
+				      struct shale_config_kv kv) {
 	struct shale_monitor_profile_action *a =
 	    add_action(server, identity, MON_PROFILE_CONFIG);
-	snprintf(a->key, sizeof(a->key), "%s", key);
-	snprintf(a->value, sizeof(a->value), "%s", value);
+	snprintf(a->key, sizeof(a->key), "%s", kv.key);
+	snprintf(a->value, sizeof(a->value), "%s", kv.value);
 }
 
 bool shale_monitor_profile_output_config(struct shale_server *server,
@@ -280,8 +283,9 @@ found:;
 			snprintf(m->name, sizeof(m->name), "%.63s", a->str);
 			break;
 		case MON_PROFILE_CONFIG:
-			shale_config_set_for_monitor_lua(server, m, a->key,
-							 a->value);
+			shale_config_set_for_monitor_lua(
+			    server, m,
+			    (struct shale_config_kv){a->key, a->value});
 			break;
 		case MON_PROFILE_POS:
 		case MON_PROFILE_MODE:

@@ -86,7 +86,7 @@ static struct wlr_scene_tree *hints_tree(struct shale_server *server) {
 
 /* A rounded patch in the drag-preview colour, matching the preview itself. */
 static void hint_fill(struct shale_server *server, struct shale_desktop *d,
-		      struct wlr_box box, float alpha, int radius) {
+		      int radius, struct wlr_box box, float alpha) {
 	struct wlr_scene_tree *tree = server->move_chord.hints;
 	if (tree == NULL || box.width < 1 || box.height < 1 || alpha <= 0) {
 		return;
@@ -131,9 +131,10 @@ static void badge(struct shale_server *server, int cx, int cy, const char *key,
 	if (tree == NULL) {
 		return;
 	}
-	int w = 0, h = 0;
+	struct shale_isize label_size = {0};
 	struct wlr_buffer *buffer =
-	    shale_easymotion_render_label(server, key, &w, &h);
+	    shale_easymotion_render_label(server, key, &label_size);
+	int w = label_size.width, h = label_size.height;
 	if (buffer == NULL) {
 		return;
 	}
@@ -214,7 +215,7 @@ static void show_targets(struct shale_server *server,
 		} else {
 			continue;
 		}
-		hint_fill(server, d, box, alpha, desktop_radius(server, d));
+		hint_fill(server, d, desktop_radius(server, d), box, alpha);
 		badge(server, box.x + box.width / 2, box.y + box.height / 2,
 		      dir_key(all_dirs[i]), NULL);
 	}
@@ -245,8 +246,9 @@ static void show_zones(struct shale_server *server,
 			continue;
 		}
 		struct wlr_box bar = edge_bar(target->rectangle, zone);
-		hint_fill(server, d, bar, 0.9f,
-			  bar.width < bar.height ? bar.width : bar.height);
+		hint_fill(server, d,
+			  bar.width < bar.height ? bar.width : bar.height, bar,
+			  0.9f);
 		badge(server, bar.x + bar.width / 2, bar.y + bar.height / 2,
 		      dir_key(all_dirs[i]), &inner);
 	}

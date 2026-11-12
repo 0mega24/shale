@@ -219,8 +219,6 @@ static const char *lua_value_to_string(lua_State *L, int idx, char *buf,
 	int type = lua_type(L, idx);
 	switch (type) {
 	case LUA_TSTRING:
-		snprintf(buf, buflen, "%s", lua_tostring(L, idx));
-		return buf;
 	case LUA_TNUMBER:
 		snprintf(buf, buflen, "%s", lua_tostring(L, idx));
 		return buf;
@@ -296,14 +294,14 @@ static int l_rule(lua_State *L) {
 	return 0;
 }
 
-static void stage_config_kv(struct shale_lua_pending *pending, const char *key,
-			    const char *value,
+static void stage_config_kv(struct shale_lua_pending *pending,
+			    struct shale_config_kv kv,
 			    enum lua_pending_config_scope scope_kind,
 			    const char *scope_name) {
 	struct lua_pending_config *c =
 	    stage_alloc(&pending->configs, sizeof(*c));
-	SHALE_STR_COPY(c->key, key);
-	SHALE_STR_COPY(c->value, value);
+	SHALE_STR_COPY(c->key, kv.key);
+	SHALE_STR_COPY(c->value, kv.value);
 	c->scope_kind = scope_kind;
 	if (scope_name != NULL) {
 		SHALE_STR_COPY(c->scope_name, scope_name);
@@ -330,7 +328,8 @@ static int l_config(lua_State *L) {
 				    "config.%s has an unsupported value type",
 				    key);
 			}
-			stage_config_kv(pending, key, val,
+			stage_config_kv(pending,
+					(struct shale_config_kv){key, val},
 					PENDING_CONFIG_GLOBAL, NULL);
 			lua_pop(L, 1);
 		}
@@ -344,7 +343,8 @@ static int l_config(lua_State *L) {
 		return luaL_error(
 		    L, "config('%s', value): unsupported value type", key);
 	}
-	stage_config_kv(pending, key, val, PENDING_CONFIG_GLOBAL, NULL);
+	stage_config_kv(pending, (struct shale_config_kv){key, val},
+			PENDING_CONFIG_GLOBAL, NULL);
 	return 0;
 }
 
@@ -362,8 +362,8 @@ static int l_config_for(lua_State *L) {
 	if (strcmp(key, "xwayland.enabled") == 0) {
 		return luaL_error(L, "xwayland.enabled cannot be scoped");
 	}
-	stage_config_kv(pending, key, val, PENDING_CONFIG_MONITOR_OR_DESKTOP,
-			scope);
+	stage_config_kv(pending, (struct shale_config_kv){key, val},
+			PENDING_CONFIG_MONITOR_OR_DESKTOP, scope);
 	return 0;
 }
 
@@ -854,9 +854,9 @@ static void add_require_path(lua_State *L, const char *script_path) {
 
 static enum lua_load_result load_and_run(struct shale_server *server,
 					 const char *path,
-					 const char *inline_source,
 					 struct shale_lua_pending *pending,
-					 char *err, size_t errlen) {
+					 char *err, size_t errlen,
+					 const char *inline_source) {
 	if (path != NULL) {
 		FILE *f = fopen(path, "r");
 		if (f == NULL) {
@@ -932,7 +932,13 @@ static bool resolve_config_for_scope(struct shale_server *server,
 	return false;
 }
 
-static void move_all_links(struct wl_list *dest, struct wl_list *src) {
+struct link_move {
+	struct wl_list *dest;
+	struct wl_list *src;
+};
+
+static void move_all_links(struct link_move move) {
+	struct wl_list *dest = move.dest, *src = move.src;
 	wl_list_init(dest);
 	while (!wl_list_empty(src)) {
 		struct wl_list *link = src->next;
@@ -947,8 +953,9 @@ static void stage_monitor_profiles(struct shale_lua_pending *pending) {
 	wl_list_for_each(c, &pending->configs, link) {
 		if (c->scope_kind == PENDING_CONFIG_MONITOR_OR_DESKTOP &&
 		    shale_string_is_monitor_identity(c->scope_name)) {
-			shale_monitor_profile_add_config(server, c->scope_name,
-							 c->key, c->value);
+			shale_monitor_profile_add_config(
+			    server, c->scope_name,
+			    (struct shale_config_kv){c->key, c->value});
 		}
 	}
 
@@ -956,13 +963,15 @@ static void stage_monitor_profiles(struct shale_lua_pending *pending) {
 	wl_list_for_each(mp, &pending->monitors, link) {
 		switch (mp->kind) {
 		case PENDING_MON_POS:
-			shale_monitor_profile_add_pos(server, mp->identity,
-						      mp->x, mp->y);
+			shale_monitor_profile_add_pos(
+			    server, mp->identity,
+			    (struct shale_ipoint){mp->x, mp->y});
 			break;
 		case PENDING_MON_MODE:
-			shale_monitor_profile_add_mode(server, mp->identity,
-						       mp->width, mp->height,
-						       mp->refresh_hz);
+			shale_monitor_profile_add_mode(
+			    server, mp->identity,
+			    (struct shale_isize){mp->width, mp->height},
+			    mp->refresh_hz);
 			break;
 		case PENDING_MON_SCALE:
 			shale_monitor_profile_add_scale(server, mp->identity,
@@ -982,7 +991,7 @@ static void stage_monitor_profiles(struct shale_lua_pending *pending) {
 			    mp->name_count);
 			break;
 		case PENDING_MON_NAME:
-			shale_monitor_profile_add_name(server, mp->identity,
+			shale_monitor_profile_add_name(mp->identity, server,
 						       mp->str);
 			break;
 		}
@@ -1016,11 +1025,13 @@ static bool apply_pending(struct shale_lua_pending *pending, char *err,
 	 * backend rejects it, restore the previous store before touching any
 	 * other Lua-owned state. */
 	struct wl_list old_monitor_profiles;
-	move_all_links(&old_monitor_profiles, &server->monitor_profiles);
+	move_all_links((struct link_move){&old_monitor_profiles,
+					  &server->monitor_profiles});
 	stage_monitor_profiles(pending);
 	size_t output_count = wl_list_length(&server->outputs);
 	struct shale_output **profile_outputs =
-	    shale_xcalloc(output_count, sizeof(*profile_outputs));
+	    (struct shale_output **)shale_xcalloc(output_count,
+						  sizeof(*profile_outputs));
 	struct shale_output_config *profile_configs =
 	    shale_xcalloc(output_count, sizeof(*profile_configs));
 	size_t configured_count = 0;
@@ -1041,21 +1052,24 @@ static bool apply_pending(struct shale_lua_pending *pending, char *err,
 	    server, profile_outputs, profile_configs, configured_count, err,
 	    errlen);
 	free(profile_configs);
-	free(profile_outputs);
+	free((void *)profile_outputs);
 	if (!outputs_ok) {
 		shale_monitor_profile_store_clear(server);
-		move_all_links(&server->monitor_profiles,
-			       &old_monitor_profiles);
+		move_all_links((struct link_move){&server->monitor_profiles,
+						  &old_monitor_profiles});
 		return false;
 	}
 	wl_list_for_each(profile_output, &server->outputs, link) {
 		shale_monitor_profile_apply_logical(server, profile_output);
 	}
 	struct wl_list new_monitor_profiles;
-	move_all_links(&new_monitor_profiles, &server->monitor_profiles);
-	move_all_links(&server->monitor_profiles, &old_monitor_profiles);
+	move_all_links((struct link_move){&new_monitor_profiles,
+					  &server->monitor_profiles});
+	move_all_links((struct link_move){&server->monitor_profiles,
+					  &old_monitor_profiles});
 	shale_monitor_profile_store_clear(server);
-	move_all_links(&server->monitor_profiles, &new_monitor_profiles);
+	move_all_links((struct link_move){&server->monitor_profiles,
+					  &new_monitor_profiles});
 
 	shale_config_clear_lua_owned(server);
 	shale_bindings_remove_lua_owned(server);
@@ -1100,14 +1114,17 @@ static bool apply_pending(struct shale_lua_pending *pending, char *err,
 		if (resolve_config_for_scope(server, c->scope_name, &m, &d)) {
 			if (m != NULL) {
 				shale_config_set_for_monitor_lua(
-				    server, m, c->key, c->value);
+				    server, m,
+				    (struct shale_config_kv){c->key, c->value});
 			} else {
 				shale_config_set_for_desktop_lua(
-				    server, d, c->key, c->value);
+				    server, d,
+				    (struct shale_config_kv){c->key, c->value});
 			}
 		} else if (!is_identity) {
-			shale_config_set_for_role_lua(server, c->scope_name,
-						      c->key, c->value);
+			shale_config_set_for_role_lua(
+			    server, c->scope_name,
+			    (struct shale_config_kv){c->key, c->value});
 		}
 	}
 
@@ -1119,7 +1136,7 @@ static bool apply_pending(struct shale_lua_pending *pending, char *err,
 		} else if (strcmp(rp->policy_str, "move_to_fallback") == 0) {
 			policy = ROLE_POLICY_MOVE_TO_FALLBACK;
 		}
-		shale_monitor_role_declare(server, rp->identity, rp->name,
+		shale_monitor_role_declare(rp->identity, server, rp->name,
 					   policy, rp->fallback_role);
 	}
 
@@ -1127,7 +1144,7 @@ static bool apply_pending(struct shale_lua_pending *pending, char *err,
 	wl_list_for_each(gp, &pending->groups, link) {
 		shale_workspace_group_declare(
 		    server, gp->name, (const char (*)[64])gp->member_roles,
-		    (const char (*)[64])gp->member_desktops, gp->member_count);
+		    gp->member_count, (const char (*)[64])gp->member_desktops);
 	}
 
 	if (!server->autostart_ran) {
@@ -1190,9 +1207,9 @@ void shale_lua_init(struct shale_server *server) {
 		struct shale_lua_pending pending;
 		pending_init(&pending, server);
 		char err[512];
-		enum lua_load_result result = load_and_run(
-		    server, candidates[i].path, candidates[i].inline_source,
-		    &pending, err, sizeof(err));
+		enum lua_load_result result =
+		    load_and_run(server, candidates[i].path, &pending, err,
+				 sizeof(err), candidates[i].inline_source);
 
 		if (result == LUA_LOAD_MISSING) {
 			pending_free(&pending);
@@ -1231,7 +1248,7 @@ bool shale_lua_reload(struct shale_server *server) {
 	pending_init(&pending, server);
 	char err[512];
 	enum lua_load_result result =
-	    load_and_run(server, path, NULL, &pending, err, sizeof(err));
+	    load_and_run(server, path, &pending, err, sizeof(err), NULL);
 
 	if (result == LUA_LOAD_MISSING) {
 		pending_free(&pending);

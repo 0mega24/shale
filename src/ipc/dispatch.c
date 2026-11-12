@@ -720,8 +720,8 @@ static struct ipc_response exec_node(struct shale_server *server,
 					dir = DIR_SOUTH;
 					delta = (int)act->d2;
 				}
-				if (!shale_tree_resize_tiled(server, target,
-							     dir, delta)) {
+				if (!shale_tree_resize_tiled(server, dir,
+							     target, delta)) {
 					return resp_err("no tiled split "
 							"boundary on %s side",
 							act->str);
@@ -804,7 +804,7 @@ static struct ipc_response exec_node(struct shale_server *server,
 				return resp_err("no matching node");
 			}
 			if (!shale_tree_split_leaf_even(
-				server, target, (enum shale_dir)act->ivalue,
+				server, (enum shale_dir)act->ivalue, target,
 				(int)act->d1)) {
 				return resp_err("cannot split node");
 			}
@@ -1025,8 +1025,11 @@ static struct ipc_response exec_monitor(struct shale_server *server,
 				"output settings");
 	}
 	if (has_output_action) {
+		if (output == NULL) {
+			return resp_err("no such output");
+		}
 		char err[256];
-		bool was_unbound = output != NULL && output->monitor == NULL;
+		bool was_unbound = output->monitor == NULL;
 		if (was_unbound && config.has_enabled && config.enabled) {
 			struct shale_output_config profile_config;
 			if (shale_monitor_profile_output_config(
@@ -1188,14 +1191,13 @@ static struct shale_monitor *role_live_monitor(struct shale_server *server,
 	return NULL;
 }
 
-static void emit_group_member_focus(const char *role_name,
-				    const char *desktop_name, void *data) {
+static void emit_group_member_focus(struct shale_group_member_ref member,
+				    void *data) {
 	struct shale_server *server = data;
-	struct shale_monitor *m = role_live_monitor(server, role_name);
+	struct shale_monitor *m = role_live_monitor(server, member.role_name);
 	if (m == NULL || m->desk == NULL) {
 		return;
 	}
-	(void)desktop_name;
 	struct shale_event e = {0};
 	e.type = EVENT_DESKTOP_FOCUS;
 	e.monitor_id = m->id;
@@ -1209,9 +1211,9 @@ static struct ipc_response exec_group(struct shale_server *server,
 		const struct ipc_group_action *act = &cmd->actions[i];
 		switch (act->kind) {
 		case GACT_DEFINE_ROLE:
-			shale_monitor_role_declare(
-			    server, act->identity_or_policy, act->role_name,
-			    ROLE_POLICY_PARK, "");
+			shale_monitor_role_declare(act->identity_or_policy,
+						   server, act->role_name,
+						   ROLE_POLICY_PARK, "");
 			break;
 		case GACT_ROLE_POLICY: {
 			struct shale_monitor_role *role =
@@ -1234,7 +1236,7 @@ static struct ipc_response exec_group(struct shale_server *server,
 		case GACT_DEFINE_GROUP:
 			shale_workspace_group_declare(
 			    server, act->group_name, act->member_roles,
-			    act->member_desktops, act->member_count);
+			    act->member_count, act->member_desktops);
 			break;
 		case GACT_ACTIVATE: {
 			struct shale_workspace_group *group =
@@ -1279,8 +1281,11 @@ static void append_line(char **buf, size_t *cap, const char *value) {
 		}
 		*buf = shale_xrealloc(*buf, *cap);
 	}
-	strcat(*buf, value);
-	strcat(*buf, "\n");
+	size_t used = strlen(*buf);
+	size_t value_len = strlen(value);
+	memcpy(*buf + used, value, value_len);
+	(*buf)[used + value_len] = '\n';
+	(*buf)[used + value_len + 1] = '\0';
 }
 
 static char *list_desktops(struct shale_server *server,
@@ -1699,8 +1704,9 @@ static struct ipc_response exec_config(struct shale_server *server,
 				return resp_err(
 				    "xwayland.enabled cannot be scoped");
 			}
-			shale_config_set_for_role(server, cmd->scope_role_name,
-						  cmd->key, cmd->value);
+			shale_config_set_for_role(
+			    server, cmd->scope_role_name,
+			    (struct shale_config_kv){cmd->key, cmd->value});
 			if (strncmp(cmd->key, "underscan.", 10) == 0) {
 				shale_layer_configure_all(server);
 			}
@@ -1713,10 +1719,14 @@ static struct ipc_response exec_config(struct shale_server *server,
 			}
 			if (scope_m != NULL) {
 				shale_config_set_for_monitor(
-				    server, scope_m, cmd->key, cmd->value);
+				    server, scope_m,
+				    (struct shale_config_kv){cmd->key,
+							     cmd->value});
 			} else {
 				shale_config_set_for_desktop(
-				    server, scope_d, cmd->key, cmd->value);
+				    server, scope_d,
+				    (struct shale_config_kv){cmd->key,
+							     cmd->value});
 			}
 			if (scope_m != NULL) {
 				shale_tree_relayout_monitor(server, scope_m);

@@ -1,3 +1,4 @@
+#include <assert.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -136,7 +137,7 @@ static bool parse_combo(const char *combo, struct shale_binding *out, char *err,
 }
 
 static bool chord_matches(const struct shale_chord *c, uint32_t modifiers,
-			  xkb_keysym_t keysym, bool released) {
+			  bool released, xkb_keysym_t keysym) {
 	bool want_release = (c->flags & CHORD_RELEASE) != 0;
 	if (want_release != released) {
 		return false;
@@ -217,7 +218,8 @@ static void append_candidate(struct shale_binding ***arr, int *count, int *cap,
 		} else {
 			*cap *= 2;
 		}
-		*arr = shale_xrealloc(*arr, (size_t)*cap * sizeof(**arr));
+		*arr = (struct shale_binding **)shale_xrealloc(
+		    (void *)*arr, (size_t)*cap * sizeof(**arr));
 	}
 	(*arr)[(*count)++] = b;
 }
@@ -225,10 +227,10 @@ static void append_candidate(struct shale_binding ***arr, int *count, int *cap,
 static void reset_chain(struct shale_hkd_state *hkd) {
 	hkd->depth = 0;
 	hkd->lock_depth = -1;
-	free(hkd->candidates);
+	free((void *)hkd->candidates);
 	hkd->candidates = NULL;
 	hkd->candidate_count = 0;
-	free(hkd->lock_candidates);
+	free((void *)hkd->lock_candidates);
 	hkd->lock_candidates = NULL;
 	hkd->lock_candidate_count = 0;
 	if (hkd->chain_timeout != NULL) {
@@ -285,8 +287,8 @@ void shale_bindings_finish(struct shale_server *server) {
 		wl_event_source_remove(server->hkd.chain_timeout);
 		server->hkd.chain_timeout = NULL;
 	}
-	free(server->hkd.candidates);
-	free(server->hkd.lock_candidates);
+	free((void *)server->hkd.candidates);
+	free((void *)server->hkd.lock_candidates);
 	struct shale_binding *b, *tmp;
 	wl_list_for_each_safe(b, tmp, &server->hkd.bindings, link) {
 		wl_list_remove(&b->link);
@@ -428,7 +430,7 @@ bool shale_bindings_handle_key(struct shale_server *server, uint32_t modifiers,
 			if ((base[i]->chords[check_depth].flags &
 			     CHORD_RELEASE) &&
 			    chord_matches(&base[i]->chords[check_depth],
-					  modifiers, keysym, true)) {
+					  modifiers, true, keysym)) {
 				expects_release = true;
 				break;
 			}
@@ -443,13 +445,13 @@ bool shale_bindings_handle_key(struct shale_server *server, uint32_t modifiers,
 		int count = 0, cap = 0;
 		struct shale_binding *b;
 		wl_list_for_each(b, &hkd->bindings, link) {
-			if (chord_matches(&b->chords[0], modifiers, keysym,
-					  released)) {
+			if (chord_matches(&b->chords[0], modifiers, released,
+					  keysym)) {
 				append_candidate(&cands, &count, &cap, b);
 			}
 		}
 		if (count == 0) {
-			free(cands);
+			free((void *)cands);
 			return false;
 		}
 
@@ -468,7 +470,7 @@ bool shale_bindings_handle_key(struct shale_server *server, uint32_t modifiers,
 			    (fire->chords[0].flags & CHORD_RELEASE) == 0) {
 				start_repeat(server, fire);
 			}
-			free(cands);
+			free((void *)cands);
 			return true;
 		}
 
@@ -497,18 +499,19 @@ bool shale_bindings_handle_key(struct shale_server *server, uint32_t modifiers,
 		check_depth = hkd->lock_depth;
 	}
 
+	assert(check_depth >= 0);
 	struct shale_binding **next = NULL;
 	int next_count = 0, next_cap = 0;
 	for (int i = 0; i < base_count; i++) {
 		if (chord_matches(&base[i]->chords[check_depth], modifiers,
-				  keysym, released)) {
+				  released, keysym)) {
 			append_candidate(&next, &next_count, &next_cap,
 					 base[i]);
 		}
 	}
 
 	if (next_count == 0) {
-		free(next);
+		free((void *)next);
 		if (was_locked) {
 			return true;
 		}
@@ -533,7 +536,7 @@ bool shale_bindings_handle_key(struct shale_server *server, uint32_t modifiers,
 		    (fire->chords[check_depth].flags & CHORD_RELEASE) == 0) {
 			start_repeat(server, fire);
 		}
-		free(next);
+		free((void *)next);
 
 		/* locked_after[check_depth - 1]: the separator before
 		 * chords[check_depth] */
@@ -549,7 +552,7 @@ bool shale_bindings_handle_key(struct shale_server *server, uint32_t modifiers,
 			hkd->depth = check_depth + 1;
 			wl_event_source_timer_update(hkd->chain_timeout, 0);
 		} else {
-			free(base);
+			free((void *)base);
 			if (was_locked) {
 				hkd->lock_candidates = NULL;
 			} else {
@@ -560,7 +563,7 @@ bool shale_bindings_handle_key(struct shale_server *server, uint32_t modifiers,
 		return true;
 	}
 
-	free(base);
+	free((void *)base);
 	if (was_locked) {
 		hkd->lock_candidates = next;
 		hkd->lock_candidate_count = next_count;

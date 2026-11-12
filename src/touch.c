@@ -250,8 +250,9 @@ static void cursor_touch_motion(struct wl_listener *listener, void *data) {
 				 &ly)) {
 		return;
 	}
-	if (shale_dnd_touch_motion(server, event->time_msec, event->touch_id,
-				   lx, ly)) {
+	if (shale_dnd_touch_motion(server, event->time_msec,
+				   (struct shale_dpoint){lx, ly},
+				   event->touch_id)) {
 		return;
 	}
 	double sx = lx - point->origin_lx;

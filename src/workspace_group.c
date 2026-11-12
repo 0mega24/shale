@@ -55,7 +55,7 @@ void shale_workspace_group_store_clear(struct shale_server *server) {
 }
 
 struct shale_monitor_role *shale_monitor_role_declare(
-    struct shale_server *server, const char *identity, const char *name,
+    const char *identity, struct shale_server *server, const char *name,
     enum shale_monitor_role_policy policy, const char *fallback_role) {
 	struct shale_monitor_role *r;
 	wl_list_for_each(r, &server->monitor_roles, link) {
@@ -177,9 +177,8 @@ bool shale_monitor_role_set_policy(struct shale_server *server,
 
 struct shale_workspace_group *
 shale_workspace_group_declare(struct shale_server *server, const char *name,
-			      const char (*member_roles)[64],
-			      const char (*member_desktops)[64],
-			      int member_count) {
+			      const char (*member_roles)[64], int member_count,
+			      const char (*member_desktops)[64]) {
 	struct shale_workspace_group *g;
 	wl_list_for_each(g, &server->workspace_groups, link) {
 		if (strcmp(g->name, name) == 0) {
@@ -239,17 +238,17 @@ void shale_workspace_group_for_each(
 	}
 }
 
-void shale_workspace_group_member_for_each(struct shale_workspace_group *group,
-					   void (*fn)(const char *role_name,
-						      const char *desktop_name,
-						      void *data),
-					   void *data) {
+void shale_workspace_group_member_for_each(
+    struct shale_workspace_group *group,
+    void (*fn)(struct shale_group_member_ref member, void *data), void *data) {
 	if (fn == NULL) {
 		return;
 	}
 	struct shale_workspace_group_member *mem;
 	wl_list_for_each(mem, &group->members, link) {
-		fn(mem->role_name, mem->desktop_name, data);
+		fn((struct shale_group_member_ref){mem->role_name,
+						   mem->desktop_name},
+		   data);
 	}
 }
 

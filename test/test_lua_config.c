@@ -125,12 +125,8 @@ static int group_count(struct shale_server *server) {
 	return n;
 }
 
-/* NOLINTBEGIN(bugprone-easily-swappable-parameters): fixed by src callback */
-static void count_member_cb(const char *role_name, const char *desktop_name,
-			    void *data) {
-	/* NOLINTEND(bugprone-easily-swappable-parameters) */
-	(void)role_name;
-	(void)desktop_name;
+static void count_member_cb(struct shale_group_member_ref member, void *data) {
+	(void)member;
 	int *n = data;
 	(*n)++;
 }
