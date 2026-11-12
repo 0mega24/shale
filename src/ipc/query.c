@@ -244,19 +244,19 @@ char *ipc_json_monitors(struct shale_server *server,
 					   : WL_OUTPUT_TRANSFORM_NORMAL));
 		sb_appendf(&sb, ",\"primary\":%s,\"mirror_of\":null",
 			   m == primary ? "true" : "false");
-		sb_appendf(&sb,
-			   ",\"scale\":%.4f,\"enabled\":%s,"
-			   "\"rectangle\":{\"x\":%d,\"y\":%d,\"width\":%d,"
-			   "\"height\":%d},\"content_rectangle\":{\"x\":%d,\"y\":%d,"
-			   "\"width\":%d,\"height\":%d}}",
-			   m->output != NULL ? m->output->wlr_output->scale
-					     : 1.0,
-			   m->output != NULL && m->output->wlr_output->enabled
-			       ? "true"
-			       : "false",
-			   m->rectangle.x, m->rectangle.y, m->rectangle.width,
-			   m->rectangle.height, content.x, content.y,
-			   content.width, content.height);
+		sb_appendf(
+		    &sb,
+		    ",\"scale\":%.4f,\"enabled\":%s,"
+		    "\"rectangle\":{\"x\":%d,\"y\":%d,\"width\":%d,"
+		    "\"height\":%d},\"content_rectangle\":{\"x\":%d,\"y\":%d,"
+		    "\"width\":%d,\"height\":%d}}",
+		    m->output != NULL ? m->output->wlr_output->scale : 1.0,
+		    m->output != NULL && m->output->wlr_output->enabled
+			? "true"
+			: "false",
+		    m->rectangle.x, m->rectangle.y, m->rectangle.width,
+		    m->rectangle.height, content.x, content.y, content.width,
+		    content.height);
 	}
 	/* Mirrors have no logical monitor; list them so shells can tell which
 	 * wl_output only clones another (`mirror_of` is the source connector).
@@ -303,8 +303,8 @@ char *ipc_json_monitors(struct shale_server *server,
 			   "{\"x\":%d,\"y\":%d,\"width\":%d,\"height\":%d}}",
 			   output->mirror_frames,
 			   output->mirror_showing ? "true" : "false",
-			   output->mirror_region ? "true" : "false", o->scale, x,
-			   y, width, height);
+			   output->mirror_region ? "true" : "false", o->scale,
+			   x, y, width, height);
 	}
 	sb_append(&sb, "]");
 	return sb.data;
@@ -835,14 +835,14 @@ static void append_blur_stats(struct strbuf *sb, struct shale_server *server,
 		json_escape_append(sb, blocker);
 	else
 		sb_append(sb, "null");
-	sb_appendf(sb,
-		   ",\"strength\":%.3f,\"alpha\":%.3f,\"bottom_layer_only\":%s,"
-		   "\"size\":[%d,%d],\"frames\":{\"live\":%llu,\"cached\":%llu}}",
-		   blur->strength, blur->alpha,
-		   blur->should_only_blur_bottom_layer ? "true" : "false",
-		   blur->width, blur->height,
-		   (unsigned long long)stats->live_frames,
-		   (unsigned long long)stats->cached_frames);
+	sb_appendf(
+	    sb,
+	    ",\"strength\":%.3f,\"alpha\":%.3f,\"bottom_layer_only\":%s,"
+	    "\"size\":[%d,%d],\"frames\":{\"live\":%llu,\"cached\":%llu}}",
+	    blur->strength, blur->alpha,
+	    blur->should_only_blur_bottom_layer ? "true" : "false", blur->width,
+	    blur->height, (unsigned long long)stats->live_frames,
+	    (unsigned long long)stats->cached_frames);
 }
 
 char *ipc_json_blur(struct shale_server *server) {
@@ -870,7 +870,8 @@ char *ipc_json_blur(struct shale_server *server) {
 			   ",\"background_cache\":%s,\"background_dirty\":%s,"
 			   "\"frames\":%llu,\"background_rebuilds\":%llu}",
 			   cache ? "true" : "false",
-			   cache && output->optimized_blur->dirty ? "true" : "false",
+			   cache && output->optimized_blur->dirty ? "true"
+								  : "false",
 			   (unsigned long long)output->blur_frames,
 			   (unsigned long long)output->blur_cache_rebuilds);
 	}

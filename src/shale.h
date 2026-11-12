@@ -146,8 +146,8 @@ struct shale_curve {
 enum shale_anim_track {
 	SHALE_ANIM_TRACK_OPACITY = 1 << 0,
 	SHALE_ANIM_TRACK_SCALE = 1 << 1,
-	SHALE_ANIM_TRACK_OFFSET = 1
-	    << 2, /* reserved; no independent offset track is implemented */
+	SHALE_ANIM_TRACK_OFFSET =
+	    1 << 2, /* reserved; no independent offset track is implemented */
 };
 
 struct shale_animation_state {
@@ -518,7 +518,7 @@ struct shale_easymotion_label {
 
 struct shale_move_chord {
 	bool active;
-	uint32_t node_id;	    /* window being moved */
+	uint32_t node_id; /* window being moved */
 	/* chosen drop target, 0 before the first key */
 	uint32_t target_id;
 	/* chosen empty desktop on another monitor */
@@ -1175,8 +1175,7 @@ void shale_mirror_output_init(struct shale_output *output);
 void shale_mirror_output_finish(struct shale_output *output);
 bool shale_output_mirror(struct shale_server *server,
 			 struct shale_output *output,
-			 struct shale_output *source, char *err,
-			 size_t errlen);
+			 struct shale_output *source, char *err, size_t errlen);
 void shale_output_unmirror(struct shale_server *server,
 			   struct shale_output *output);
 void shale_mirror_render(struct shale_output *output);
@@ -1611,9 +1610,10 @@ bool shale_tree_move_toplevel_dir(struct shale_server *server,
 /* Where pointer travel in `dir` would land: the nearest tiled window on this
  * desktop, else on the adjacent monitor's desktop. An empty adjacent desktop
  * is returned through `empty` with a NULL result. */
-struct shale_node *shale_tree_drop_target_toward(
-    struct shale_server *server, struct shale_toplevel *toplevel,
-    enum shale_dir dir, struct shale_desktop **empty);
+struct shale_node *
+shale_tree_drop_target_toward(struct shale_server *server,
+			      struct shale_toplevel *toplevel,
+			      enum shale_dir dir, struct shale_desktop **empty);
 enum shale_tiled_drop_zone shale_tiled_drop_box(struct wlr_box target,
 						double lx, double ly,
 						struct wlr_box *preview);
@@ -1708,14 +1708,14 @@ bool shale_easymotion_begin(struct shale_server *server, const char *action,
 			    char *err, size_t errlen);
 /* An EasyMotion-styled text badge (font/colours from easymotion.*). */
 struct wlr_buffer *shale_easymotion_render_label(struct shale_server *server,
-						const char *text,
-						int *out_width,
-						int *out_height);
+						 const char *text,
+						 int *out_width,
+						 int *out_height);
 bool shale_move_chord_begin(struct shale_server *server,
 			    struct shale_toplevel *toplevel, int first_dir,
 			    char *err, size_t errlen);
-bool shale_move_chord_handle_key(struct shale_server *server,
-				 xkb_keysym_t sym, bool released);
+bool shale_move_chord_handle_key(struct shale_server *server, xkb_keysym_t sym,
+				 bool released);
 void shale_move_chord_cancel(struct shale_server *server);
 bool shale_easymotion_handle_key(struct shale_server *server,
 				 xkb_keysym_t keysym, bool released);
@@ -1896,10 +1896,10 @@ void shale_scene_buffer_set_opacity(struct wlr_scene_buffer *buffer,
 struct wlr_box
 shale_scene_buffer_get_corner_clip(struct wlr_scene_buffer *buffer);
 void shale_scene_buffer_set_corner_clip(struct wlr_scene_buffer *buffer,
-				       const struct wlr_box *clip);
+					const struct wlr_box *clip);
 void shale_scene_buffer_restore_clip(struct wlr_scene_buffer *buffer);
-void shale_scene_buffer_unclip_point(struct wlr_scene_buffer *buffer,
-				    double *x, double *y);
+void shale_scene_buffer_unclip_point(struct wlr_scene_buffer *buffer, double *x,
+				     double *y);
 void shale_scene_buffer_copy_buffer(struct wlr_scene_buffer *copy,
 				    struct wlr_scene_buffer *source);
 

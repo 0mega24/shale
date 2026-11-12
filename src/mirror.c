@@ -166,7 +166,8 @@ static bool region_boxes(struct shale_output *output,
 			 struct wlr_texture *texture, struct wlr_buffer *buffer,
 			 struct wlr_fbox *src, struct wlr_box *dst) {
 	struct shale_output *source = output->mirror_source;
-	struct wlr_box from, to = {.x = output->mirror_x, .y = output->mirror_y};
+	struct wlr_box from,
+	    to = {.x = output->mirror_x, .y = output->mirror_y};
 	struct wlr_box overlap;
 	wlr_output_layout_get_box(output->server->output_layout,
 				  source->wlr_output, &from);
@@ -271,9 +272,9 @@ void shale_mirror_render(struct shale_output *output) {
 			if ((double)buffer->height / th < scale)
 				scale = (double)buffer->height / th;
 			int w = (int)(tw * scale), h = (int)(th * scale);
-			dst_box = (struct wlr_box){(buffer->width - w) / 2,
-						   (buffer->height - h) / 2, w,
-						   h};
+			dst_box =
+			    (struct wlr_box){(buffer->width - w) / 2,
+					     (buffer->height - h) / 2, w, h};
 		}
 		wlr_render_pass_add_texture(
 		    pass, &(struct wlr_render_texture_options){
@@ -422,8 +423,7 @@ void shale_mirror_overlap_reconcile(struct shale_server *server) {
 		 * mirrors it; equal sizes favour the primary, then the
 		 * earlier-connected output. */
 		int area = box.width * box.height, i = count++;
-		bool is_primary =
-		    primary != NULL && output->monitor == primary;
+		bool is_primary = primary != NULL && output->monitor == primary;
 		for (; i > 0; i--) {
 			struct wlr_box prev;
 			overlap_box(order[i - 1], &prev);

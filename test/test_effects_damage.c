@@ -12,7 +12,8 @@
 #include "shale.h"
 
 static void buffer_destroy(struct wlr_buffer *buffer) {
-	struct wlr_client_buffer *client = wl_container_of(buffer, client, base);
+	struct wlr_client_buffer *client =
+	    wl_container_of(buffer, client, base);
 	wlr_buffer_finish(buffer);
 	free(client);
 }
@@ -57,8 +58,10 @@ static void run_case(int margin, double opacity) {
 
 	struct wlr_surface surface = {0};
 	surface.mapped = true;
-	surface.current.width = surface.current.buffer_width = width + 2 * margin;
-	surface.current.height = surface.current.buffer_height = height + 2 * margin;
+	surface.current.width = surface.current.buffer_width =
+	    width + 2 * margin;
+	surface.current.height = surface.current.buffer_height =
+	    height + 2 * margin;
 	surface.current.scale = 1;
 	wl_list_init(&surface.current.subsurfaces_above);
 	wl_list_init(&surface.current.subsurfaces_below);
@@ -69,16 +72,17 @@ static void run_case(int margin, double opacity) {
 	wl_signal_init(&surface.events.destroy);
 	pixman_region32_init(&surface.opaque_region);
 	pixman_region32_init_rect(&surface.input_region, 0, 0,
-				 width + 2 * margin, height + 2 * margin);
+				  width + 2 * margin, height + 2 * margin);
 	pixman_region32_init_rect(&surface.buffer_damage, 100, 80, 8, 16);
 
 	struct wlr_xdg_surface xdg = {
 	    .surface = &surface, .geometry = {margin, margin, width, height}};
 	struct wlr_xdg_toplevel xdg_top = {.base = &xdg};
-	struct shale_toplevel top = {
-	    .server = &server, .xdg_toplevel = &xdg_top,
-	    .scratchpad_box = {40, 40, width, height},
-	    .opacity_override = true, .opacity = opacity};
+	struct shale_toplevel top = {.server = &server,
+				     .xdg_toplevel = &xdg_top,
+				     .scratchpad_box = {40, 40, width, height},
+				     .opacity_override = true,
+				     .opacity = opacity};
 	top.scene_tree = wlr_scene_tree_create(&server.scene->tree);
 	wlr_scene_node_set_position(&top.scene_tree->node, 40, 40);
 	top.content_tree = wlr_scene_tree_create(top.scene_tree);
@@ -87,10 +91,12 @@ static void run_case(int margin, double opacity) {
 	    wlr_scene_surface_create(top.content_tree, &surface);
 	assert(helper);
 	/* Match the compositor's root-listener ordering: scene helper,
-	 * toplevel effects, then Shale's per-buffer effects/content listeners. */
+	 * toplevel effects, then Shale's per-buffer effects/content listeners.
+	 */
 	top.commit.notify = toplevel_committed;
 	wl_signal_add(&surface.events.commit, &top.commit);
-	struct wl_list *listeners = &helper->buffer->events.outputs_update.listener_list;
+	struct wl_list *listeners =
+	    &helper->buffer->events.outputs_update.listener_list;
 	while (!wl_list_empty(listeners)) {
 		struct wl_list *link = listeners->next;
 		wl_list_remove(link);
@@ -98,8 +104,8 @@ static void run_case(int margin, double opacity) {
 	}
 
 	struct wl_display *display = wl_display_create();
-	struct wlr_backend *backend = wlr_headless_backend_create(
-	    wl_display_get_event_loop(display));
+	struct wlr_backend *backend =
+	    wlr_headless_backend_create(wl_display_get_event_loop(display));
 	struct wlr_output *output = wlr_headless_add_output(backend, 1280, 800);
 	assert(output);
 	output->enabled = true;
@@ -108,8 +114,8 @@ static void run_case(int margin, double opacity) {
 	assert(scene_output);
 	surface.buffer = calloc(1, sizeof(*surface.buffer));
 	assert(surface.buffer);
-	wlr_buffer_init(&surface.buffer->base, &buffer_impl,
-			width + 2 * margin, height + 2 * margin);
+	wlr_buffer_init(&surface.buffer->base, &buffer_impl, width + 2 * margin,
+			height + 2 * margin);
 	/* Installs Shale's crop and content listeners after the real helper. */
 	shale_effects_apply_toplevel(&top);
 	wl_signal_emit_mutable(&surface.events.commit, &surface);
@@ -136,8 +142,8 @@ static void run_case(int margin, double opacity) {
 	       "commit=%.1fpx (%.2f%% of window) commit_cpu=%.2fus "
 	       "unchanged_refresh_cpu=%.2fus refresh_damage=0px\n",
 	       margin, opacity, (double)total / iterations,
-	       100.0 * total / ((double)iterations * width * height),
-	       commit_us, refresh_us);
+	       100.0 * total / ((double)iterations * width * height), commit_us,
+	       refresh_us);
 
 	wlr_scene_node_destroy(&server.scene->tree.node);
 	wl_list_remove(&top.commit.link);

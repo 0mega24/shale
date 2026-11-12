@@ -222,7 +222,7 @@ void shale_tiled_move_preview_show(struct shale_server *server,
 			.curve = {.kind = SHALE_CURVE_EASE_OUT_SMOOTHSTEP},
 			.opacity_from = 0.0,
 			.opacity_to = 1.0,
-		};
+		    };
 		tiled_move_preview_apply(server, box,
 					 fade_duration > 0 ? 0.0f : 1.0f);
 	} else if (!boxes_equal(current_target, box)) {
@@ -242,7 +242,7 @@ void shale_tiled_move_preview_show(struct shale_server *server,
 			.curve = {.kind = SHALE_CURVE_EASE_OUT_SMOOTHSTEP},
 			.box_from = server->tiled_move_preview_box,
 			.box_to = box,
-		};
+		    };
 		if (duration == 0) {
 			server->tiled_move_preview_box = box;
 			if (server->tiled_move_preview_fade_anim.active) {
@@ -863,7 +863,8 @@ static void process_tiled_move(struct shale_server *server) {
 		    0.72);
 		struct wlr_box preview = shale_tiled_empty_drop_box(
 		    shale_desktop_layout_rect(dest_m->desk), scale);
-		shale_tiled_move_preview_show(server, dest_m->desk, preview, true);
+		shale_tiled_move_preview_show(server, dest_m->desk, preview,
+					      true);
 		return;
 	}
 
@@ -882,8 +883,8 @@ static void finish_tiled_move(struct shale_server *server) {
 		shale_tree_drop_toplevel(server, dragged, target,
 					 server->tiled_move_target_zone);
 	} else {
-		struct shale_desktop *dest =
-		    shale_desktop_find_by_id(server, server->tiled_move_target_desktop_id);
+		struct shale_desktop *dest = shale_desktop_find_by_id(
+		    server, server->tiled_move_target_desktop_id);
 		if (dest != NULL && dest->root == NULL) {
 			shale_tree_move_toplevel_to_desktop(server, dragged,
 							    dest);

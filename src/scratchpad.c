@@ -184,12 +184,13 @@ void shale_scratchpad_add(struct shale_server *server,
 	char pending_profile[64] = "";
 	const char *profile = default_profile(toplevel);
 	bool requested = pop_oldest_pending(server, pending_profile,
-				    sizeof(pending_profile));
+					    sizeof(pending_profile));
 	if (requested) {
 		profile = pending_profile;
 	}
 	/* A newly mapped scratchpad has never been shown. Hiding it with a
-	 * fade exposes its initial client geometry for the duration of the fade. */
+	 * fade exposes its initial client geometry for the duration of the
+	 * fade. */
 	wlr_scene_node_set_enabled(&toplevel->scene_tree->node, false);
 	add_entry(server, toplevel, profile);
 	if (requested) {

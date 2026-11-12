@@ -301,6 +301,7 @@ int main(void) {
 		fprintf(stderr, "gestures client status %d\n", status);
 		return 4;
 	}
-	puts("gestures: swipe/pinch/hold payload, focus cancellation and lock suppression PASS");
+	puts("gestures: swipe/pinch/hold payload, focus cancellation and lock "
+	     "suppression PASS");
 	return 0;
 }

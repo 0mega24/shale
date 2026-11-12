@@ -29,7 +29,8 @@ seat_client_for_surface(struct shale_server *server,
  * emulation included, exactly like an XI2 client selecting touch events. */
 static bool client_wants_touch(struct shale_server *server,
 			       struct wlr_surface *surface) {
-	struct wlr_seat_client *client = seat_client_for_surface(server, surface);
+	struct wlr_seat_client *client =
+	    seat_client_for_surface(server, surface);
 	return client != NULL && !wl_list_empty(&client->touches);
 }
 
@@ -109,14 +110,17 @@ static void touch_point_press(struct shale_server *server,
 /* Resolve on every event so hotplug, position, scale and transform changes
  * take effect together. An explicit backend association always wins. */
 static struct wlr_output *touch_output(struct shale_server *server,
-                                      struct wlr_touch *touch) {
+				       struct wlr_touch *touch) {
 	struct wlr_output *single = NULL, *internal = NULL;
 	unsigned count = 0, internal_count = 0;
 	for (struct shale_monitor *m = server->mon_head; m; m = m->next) {
-		struct wlr_output *output = m->output ? m->output->wlr_output : NULL;
-		if (!output || !output->enabled) continue;
+		struct wlr_output *output =
+		    m->output ? m->output->wlr_output : NULL;
+		if (!output || !output->enabled)
+			continue;
 		if (touch->output_name && touch->output_name[0]) {
-			if (strcmp(output->name, touch->output_name) == 0) return output;
+			if (strcmp(output->name, touch->output_name) == 0)
+				return output;
 			continue;
 		}
 		single = output;
@@ -128,22 +132,26 @@ static struct wlr_output *touch_output(struct shale_server *server,
 			internal_count++;
 		}
 	}
-	if (touch->output_name && touch->output_name[0]) return NULL;
+	if (touch->output_name && touch->output_name[0])
+		return NULL;
 	return count == 1 ? single : internal_count == 1 ? internal : NULL;
 }
 
 static bool touch_layout_coords(struct shale_server *server,
-                               struct wlr_touch *touch, double x, double y,
-                               double *lx, double *ly) {
+				struct wlr_touch *touch, double x, double y,
+				double *lx, double *ly) {
 	struct wlr_output *output = touch_output(server, touch);
-	if (!output) return false;
+	if (!output)
+		return false;
 	struct wlr_box box;
 	wlr_output_layout_get_box(server->output_layout, output, &box);
-	if (box.width <= 0 || box.height <= 0) return false;
-	/* Native panel coordinates are output-buffer coordinates. Scene rendering
-	 * uses the inverse output transform to get from logical to buffer space;
-	 * touch takes the forward transform to get back to logical space. */
-	struct wlr_fbox point = { .x = x, .y = y };
+	if (box.width <= 0 || box.height <= 0)
+		return false;
+	/* Native panel coordinates are output-buffer coordinates. Scene
+	 * rendering uses the inverse output transform to get from logical to
+	 * buffer space; touch takes the forward transform to get back to
+	 * logical space. */
+	struct wlr_fbox point = {.x = x, .y = y};
 	wlr_fbox_transform(&point, &point, output->transform, 1, 1);
 	*lx = box.x + point.x * box.width;
 	*ly = box.y + point.y * box.height;
@@ -159,7 +167,8 @@ static void cursor_touch_down(struct wl_listener *listener, void *data) {
 	shale_input_activity(server, server->seat);
 
 	double lx, ly;
-	if (!touch_layout_coords(server, event->touch, event->x, event->y, &lx, &ly))
+	if (!touch_layout_coords(server, event->touch, event->x, event->y, &lx,
+				 &ly))
 		return;
 
 	double sx, sy;
@@ -227,7 +236,8 @@ static void cursor_touch_motion(struct wl_listener *listener, void *data) {
 	}
 
 	double lx, ly;
-	if (!touch_layout_coords(server, event->touch, event->x, event->y, &lx, &ly))
+	if (!touch_layout_coords(server, event->touch, event->x, event->y, &lx,
+				 &ly))
 		return;
 	if (shale_dnd_touch_motion(server, event->time_msec, event->touch_id,
 				   lx, ly))

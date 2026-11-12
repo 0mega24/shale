@@ -25,29 +25,29 @@ struct terminal_buffer {
 };
 
 static void terminal_destroy(struct wlr_buffer *buffer) {
-	struct terminal_buffer *terminal = wl_container_of(buffer, terminal, base);
+	struct terminal_buffer *terminal =
+	    wl_container_of(buffer, terminal, base);
 	wlr_buffer_finish(buffer);
 	free(terminal);
 }
 
 static bool terminal_access(struct wlr_buffer *buffer, uint32_t flags,
-		void **data, uint32_t *format, size_t *stride) {
+			    void **data, uint32_t *format, size_t *stride) {
 	(void)flags;
-	struct terminal_buffer *terminal = wl_container_of(buffer, terminal, base);
+	struct terminal_buffer *terminal =
+	    wl_container_of(buffer, terminal, base);
 	*data = terminal->pixels;
 	*format = DRM_FORMAT_ARGB8888;
 	*stride = buffer->width * sizeof(uint32_t);
 	return true;
 }
 
-static void terminal_access_end(struct wlr_buffer *buffer) {
-	(void)buffer;
-}
+static void terminal_access_end(struct wlr_buffer *buffer) { (void)buffer; }
 
 static const struct wlr_buffer_impl terminal_impl = {
-	.destroy = terminal_destroy,
-	.begin_data_ptr_access = terminal_access,
-	.end_data_ptr_access = terminal_access_end,
+    .destroy = terminal_destroy,
+    .begin_data_ptr_access = terminal_access,
+    .end_data_ptr_access = terminal_access_end,
 };
 
 /* Upstream SceneFX culls pixels under opaque nodes and blur near those
@@ -125,18 +125,24 @@ static struct wlr_output *create_output(struct wlr_backend *backend,
  * descriptors by taking the maximum. This fixture owns one renderer context. */
 static uint64_t gpu_render_time(void) {
 	DIR *directory = opendir("/proc/self/fdinfo");
-	if (directory == NULL) return 0;
+	if (directory == NULL)
+		return 0;
 	uint64_t maximum = 0;
 	struct dirent *entry;
 	while ((entry = readdir(directory)) != NULL) {
-		if (entry->d_name[0] == '.') continue;
+		if (entry->d_name[0] == '.')
+			continue;
 		char path[512], line[256];
-		snprintf(path, sizeof(path), "/proc/self/fdinfo/%s", entry->d_name);
+		snprintf(path, sizeof(path), "/proc/self/fdinfo/%s",
+			 entry->d_name);
 		FILE *file = fopen(path, "r");
-		if (file == NULL) continue;
+		if (file == NULL)
+			continue;
 		while (fgets(line, sizeof(line), file) != NULL) {
 			uint64_t value;
-			if (sscanf(line, "drm-engine-render: %" SCNu64, &value) == 1 && value > maximum)
+			if (sscanf(line, "drm-engine-render: %" SCNu64,
+				   &value) == 1 &&
+			    value > maximum)
 				maximum = value;
 		}
 		fclose(file);
@@ -250,7 +256,8 @@ int main(int argc, char **argv) {
 	/* Check stable opacity-wrapper updates in isolation. This fixture does
 	 * not emit real surface commits: the scene helper still resets opacity
 	 * there, causing whole-window damage below compositor opacity one. */
-	struct terminal_buffer *terminal = calloc(1, sizeof(*terminal) + pixels_size);
+	struct terminal_buffer *terminal =
+	    calloc(1, sizeof(*terminal) + pixels_size);
 	assert(terminal);
 	wlr_buffer_init(&terminal->base, &terminal_impl, width, height);
 	for (size_t p = 0; p < (size_t)width * height; p++)
@@ -258,7 +265,8 @@ int main(int argc, char **argv) {
 	struct wlr_scene_buffer *terminal_node =
 	    wlr_scene_buffer_create(&scene->tree, &terminal->base);
 	assert(terminal_node);
-	/* The previous helper/compositor sequence invalidated the whole window. */
+	/* The previous helper/compositor sequence invalidated the whole window.
+	 */
 	wlr_scene_buffer_set_opacity(terminal_node, .5f);
 	wlr_scene_buffer_set_opacity(terminal_node, .4f);
 	assert(render(scene_output, reference) == (uint64_t)width * height);
@@ -268,12 +276,15 @@ int main(int argc, char **argv) {
 	uint64_t terminal_area = 0;
 	for (int i = 0; i < 8; i++) {
 		wl_event_loop_dispatch(loop, 20);
-		/* The compositor applies the same combined opacity on each commit. */
+		/* The compositor applies the same combined opacity on each
+		 * commit. */
 		shale_scene_buffer_set_opacity(terminal_node, .4f);
 		pixman_region32_t damage;
 		pixman_region32_init_rect(&damage, 100, 80, 8, 16);
-		terminal->pixels[80 * width + 100] = i % 2 ? 0xffffffff : 0xff000000;
-		wlr_scene_buffer_set_buffer_with_damage(terminal_node, &terminal->base, &damage);
+		terminal->pixels[80 * width + 100] =
+		    i % 2 ? 0xffffffff : 0xff000000;
+		wlr_scene_buffer_set_buffer_with_damage(
+		    terminal_node, &terminal->base, &damage);
 		pixman_region32_fini(&damage);
 		uint64_t area = render(scene_output, incremental);
 		if (i >= 4) {
@@ -303,16 +314,16 @@ int main(int argc, char **argv) {
 	 * deep inside the card must stay local while live blur remains exposed
 	 * around it. Sampling near the rounded edge must still match a full
 	 * repaint when the graph moves toward the edge. */
-	struct wlr_scene_rect *card = wlr_scene_rect_create(&scene->tree,
-		400, 320, (float[4]){.08f, .08f, .1f, 1});
+	struct wlr_scene_rect *card = wlr_scene_rect_create(
+	    &scene->tree, 400, 320, (float[4]){.08f, .08f, .1f, 1});
 	wlr_scene_node_set_position(&card->node, 100, 40);
-	struct wlr_scene_rect *graph = wlr_scene_rect_create(&scene->tree,
-		8, 16, (float[4]){1, 1, 1, 1});
+	struct wlr_scene_rect *graph =
+	    wlr_scene_rect_create(&scene->tree, 8, 16, (float[4]){1, 1, 1, 1});
 	wlr_scene_node_set_position(&graph->node, 300, 200);
 	for (int i = 0; i < 12; i++) {
 		wl_event_loop_dispatch(loop, 20);
 		wlr_scene_rect_set_color(graph,
-			(float[4]){i % 2, i % 2, i % 2, 1});
+					 (float[4]){i % 2, i % 2, i % 2, 1});
 		if (i == 8)
 			wlr_scene_node_set_position(&graph->node, 98, 200);
 		uint64_t area = render(scene_output, incremental);
@@ -432,8 +443,8 @@ int main(int argc, char **argv) {
 		wlr_scene_node_destroy(&windows[i].tree->node);
 	wlr_scene_node_set_enabled(&cache->node, false);
 	/* Partial redraws continue after the blurred windows disappear. */
-	struct wlr_scene_rect *marker = wlr_scene_rect_create(&scene->tree,
-		8, 16, (float[4]){1, 1, 1, 1});
+	struct wlr_scene_rect *marker =
+	    wlr_scene_rect_create(&scene->tree, 8, 16, (float[4]){1, 1, 1, 1});
 	for (int i = 0; i < 6; i++) {
 		wl_event_loop_dispatch(loop, 20);
 		wlr_scene_rect_set_color(marker, (float[4]){i % 2, 0, 0, 1});
@@ -445,21 +456,26 @@ int main(int argc, char **argv) {
 		assert(pixels_match(incremental, reference));
 	}
 	wlr_scene_node_destroy(&marker->node);
-	struct wlr_scene_tree *terminal_tree = wlr_scene_tree_create(&scene->tree);
+	struct wlr_scene_tree *terminal_tree =
+	    wlr_scene_tree_create(&scene->tree);
 	wlr_scene_blur_create(terminal_tree, width, height);
 	wlr_scene_rect_create(terminal_tree, width, height,
-		(float[4]){.04f, .04f, .08f, .4f});
+			      (float[4]){.04f, .04f, .08f, .4f});
 	struct wlr_scene_tree *shell = wlr_scene_tree_create(&scene->tree);
-	struct wlr_scene_blur *shell_blur = wlr_scene_blur_create(shell, width, height);
+	struct wlr_scene_blur *shell_blur =
+	    wlr_scene_blur_create(shell, width, height);
 	wlr_scene_blur_set_should_only_blur_bottom_layer(shell_blur, false);
 	wlr_scene_blur_set_strength(shell_blur, .7f);
-	struct terminal_buffer *shell_pixels = calloc(1, sizeof(*shell_pixels) + pixels_size);
+	struct terminal_buffer *shell_pixels =
+	    calloc(1, sizeof(*shell_pixels) + pixels_size);
 	assert(shell_pixels);
 	wlr_buffer_init(&shell_pixels->base, &terminal_impl, width, height);
 	for (int y = 0; y < height; y++) {
 		for (int x = 0; x < width; x++) {
-			if (x < 4 || x >= width - 4 || y < 40 || y >= height - 4)
-				shell_pixels->pixels[y * width + x] = 0xcc101018;
+			if (x < 4 || x >= width - 4 || y < 40 ||
+			    y >= height - 4)
+				shell_pixels->pixels[y * width + x] =
+				    0xcc101018;
 		}
 	}
 	/* Alpha reduction must preserve even one barely visible pixel. */
@@ -469,12 +485,14 @@ int main(int argc, char **argv) {
 		for (int x = 100; x < 500; x++)
 			shell_pixels->pixels[y * width + x] = 0xff202030;
 	}
-	struct wlr_scene_buffer *shell_buffer = wlr_scene_buffer_create(shell, &shell_pixels->base);
+	struct wlr_scene_buffer *shell_buffer =
+	    wlr_scene_buffer_create(shell, &shell_pixels->base);
 	wlr_scene_blur_set_transparency_mask_source(shell_blur, shell_buffer);
 	render(scene_output, incremental);
 	for (int i = 0; i < 12; i++) {
 		wl_event_loop_dispatch(loop, 20);
-		shell_pixels->pixels[100 * width + 200] = i % 2 ? 0xffffffff : 0xff000000;
+		shell_pixels->pixels[100 * width + 200] =
+		    i % 2 ? 0xffffffff : 0xff000000;
 		wlr_scene_buffer_set_buffer(shell_buffer, &shell_pixels->base);
 		render(scene_output, incremental);
 		wlr_damage_ring_add_whole(&reference_scene_output->damage_ring);
@@ -483,8 +501,9 @@ int main(int argc, char **argv) {
 	}
 	printf("full-screen shell updates match full redraw\n");
 	if (benchmark) {
-		/* Isolate one shell blur over a static backdrop. Compare modes and
-		 * damage separately; xray and live blur have different visuals. */
+		/* Isolate one shell blur over a static backdrop. Compare modes
+		 * and damage separately; xray and live blur have different
+		 * visuals. */
 		struct wlr_scene_node *terminal_blur_node = wl_container_of(
 		    terminal_tree->children.next, terminal_blur_node, link);
 		wlr_scene_node_set_enabled(terminal_blur_node, false);
@@ -502,15 +521,21 @@ int main(int argc, char **argv) {
 		    {"xray-local", true, true, true, 1},
 		};
 		for (size_t c = 0; c < sizeof(cases) / sizeof(cases[0]); c++) {
-			wlr_scene_node_set_enabled(&shell_blur->node, cases[c].enabled);
+			wlr_scene_node_set_enabled(&shell_blur->node,
+						   cases[c].enabled);
 			wlr_scene_node_set_enabled(&cache->node, cases[c].xray);
-			wlr_scene_blur_set_should_only_blur_bottom_layer(shell_blur, cases[c].xray);
-			wlr_scene_blur_set_strength(shell_blur, cases[c].strength);
+			wlr_scene_blur_set_should_only_blur_bottom_layer(
+			    shell_blur, cases[c].xray);
+			wlr_scene_blur_set_strength(shell_blur,
+						    cases[c].strength);
 			wlr_scene_optimized_blur_mark_dirty(cache);
-			/* Prime shaders, cache and swapchain history outside measurement. */
+			/* Prime shaders, cache and swapchain history outside
+			 * measurement. */
 			for (int i = 0; i < 8; i++) {
-				wlr_scene_buffer_set_buffer(shell_buffer, &shell_pixels->base);
-				render(scene_output, i == 7 ? incremental : NULL);
+				wlr_scene_buffer_set_buffer(
+				    shell_buffer, &shell_pixels->base);
+				render(scene_output,
+				       i == 7 ? incremental : NULL);
 			}
 			struct wlr_scene_timer timers[120] = {0};
 			uint64_t gpu_start = gpu_render_time(), damaged = 0;
@@ -518,43 +543,60 @@ int main(int argc, char **argv) {
 			clock_gettime(CLOCK_THREAD_CPUTIME_ID, &cpu_start);
 			for (int frame = 0; frame < 120; frame++) {
 				wl_event_loop_dispatch(loop, 0);
-				shell_pixels->pixels[100 * width + 200] = frame % 2 ? 0xffffffff : 0xff000000;
+				shell_pixels->pixels[100 * width + 200] =
+				    frame % 2 ? 0xffffffff : 0xff000000;
 				pixman_region32_t damage;
-				pixman_region32_init_rect(&damage, 200, 100, 8, 16);
-				wlr_scene_buffer_set_buffer_with_damage(shell_buffer, &shell_pixels->base,
+				pixman_region32_init_rect(&damage, 200, 100, 8,
+							  16);
+				wlr_scene_buffer_set_buffer_with_damage(
+				    shell_buffer, &shell_pixels->base,
 				    cases[c].local ? &damage : NULL);
 				pixman_region32_fini(&damage);
 				sample_timer = &timers[frame];
-				damaged += render(scene_output, frame == 119 ? incremental : NULL);
+				damaged +=
+				    render(scene_output,
+					   frame == 119 ? incremental : NULL);
 			}
 			clock_gettime(CLOCK_THREAD_CPUTIME_ID, &cpu_end);
 			sample_timer = NULL;
 			uint64_t gpu_end = gpu_render_time(), latency_ns = 0;
 			int valid = 0;
 			for (int frame = 0; frame < 120; frame++) {
-				int64_t duration = wlr_scene_timer_get_duration_ns(&timers[frame]);
-				if (duration >= 0) { latency_ns += duration; valid++; }
+				int64_t duration =
+				    wlr_scene_timer_get_duration_ns(
+					&timers[frame]);
+				if (duration >= 0) {
+					latency_ns += duration;
+					valid++;
+				}
 				wlr_scene_timer_finish(&timers[frame]);
 			}
-			double cpu_ms = ((cpu_end.tv_sec - cpu_start.tv_sec) * 1e9 +
-				(cpu_end.tv_nsec - cpu_start.tv_nsec)) / 120e6;
-			printf("benchmark %dx%d %s: cpu=%.3fms/frame damage=%.3f%% ",
+			double cpu_ms =
+			    ((cpu_end.tv_sec - cpu_start.tv_sec) * 1e9 +
+			     (cpu_end.tv_nsec - cpu_start.tv_nsec)) /
+			    120e6;
+			printf("benchmark %dx%d %s: cpu=%.3fms/frame "
+			       "damage=%.3f%% ",
 			       width, height, cases[c].name, cpu_ms,
 			       100.0 * damaged / (120.0 * width * height));
 			if (gpu_start && gpu_end >= gpu_start)
-				printf("gpu_busy=%.3fms/frame ", (gpu_end - gpu_start) / 120e6);
+				printf("gpu_busy=%.3fms/frame ",
+				       (gpu_end - gpu_start) / 120e6);
 			else
 				printf("gpu_busy=unavailable ");
 			if (valid)
-				printf("scene_latency=%.3fms (%d/120 timers)\n", latency_ns / (valid * 1e6), valid);
+				printf("scene_latency=%.3fms (%d/120 timers)\n",
+				       latency_ns / (valid * 1e6), valid);
 			else
 				printf("scene_latency=unavailable\n");
 		}
-		/* Restore the original live scene for the correctness cases below. */
+		/* Restore the original live scene for the correctness cases
+		 * below. */
 		wlr_scene_node_set_enabled(terminal_blur_node, true);
 		wlr_scene_node_set_enabled(&shell_blur->node, true);
 		wlr_scene_node_set_enabled(&cache->node, false);
-		wlr_scene_blur_set_should_only_blur_bottom_layer(shell_blur, false);
+		wlr_scene_blur_set_should_only_blur_bottom_layer(shell_blur,
+								 false);
 		wlr_scene_blur_set_strength(shell_blur, .7f);
 	}
 
@@ -564,7 +606,7 @@ int main(int argc, char **argv) {
 		wl_event_loop_dispatch(loop, 20);
 		if (i == 0)
 			wlr_scene_rect_create(wallpaper, width / 2, height / 2,
-				(float[4]){.2f, .4f, .6f, 1});
+					      (float[4]){.2f, .4f, .6f, 1});
 		if (i == 1)
 			wlr_scene_node_set_position(&shell->node, 4, 6);
 		if (i == 2)

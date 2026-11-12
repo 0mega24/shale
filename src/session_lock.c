@@ -69,7 +69,8 @@ void shale_session_lock_output_update(struct shale_output *output) {
 	 * black until the source has presented a lock-covered frame. */
 	if (output->mirror_source != NULL) {
 		if (output->lock_cover != NULL)
-			wlr_scene_node_set_enabled(&output->lock_cover->node, false);
+			wlr_scene_node_set_enabled(&output->lock_cover->node,
+						   false);
 		return;
 	}
 	struct wlr_box box;

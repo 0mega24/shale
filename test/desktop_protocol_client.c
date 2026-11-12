@@ -106,8 +106,7 @@ static void foreign_done(void *d, struct zwlr_foreign_toplevel_handle_v1 *h) {
 	(void)h;
 	foreign_done_events++;
 }
-static void foreign_closed(void *d,
-			   struct zwlr_foreign_toplevel_handle_v1 *h) {
+static void foreign_closed(void *d, struct zwlr_foreign_toplevel_handle_v1 *h) {
 	(void)d;
 	(void)h;
 }
@@ -1503,7 +1502,7 @@ static struct wl_buffer *make_geometry_pattern(void) {
 	int result_code = ftruncate(fd, width * height * 4);
 	assert(result_code == 0);
 	uint32_t *pixels = mmap(NULL, width * height * 4,
-		PROT_READ | PROT_WRITE, MAP_SHARED, fd, 0);
+				PROT_READ | PROT_WRITE, MAP_SHARED, fd, 0);
 	assert(pixels != MAP_FAILED);
 	for (int y = 0; y < height; y++) {
 		for (int x = 0; x < width; x++) {
@@ -1511,13 +1510,15 @@ static struct wl_buffer *make_geometry_pattern(void) {
 			pixels[y * width + x] =
 			    x < 20 || x >= 340 || y < 20 || y >= 220
 				? 0xff00ff00
-				: x < 180 ? 0xffff0000 : 0xff0000ff;
+			    : x < 180 ? 0xffff0000
+				      : 0xff0000ff;
 		}
 	}
 	munmap(pixels, width * height * 4);
-	struct wl_shm_pool *pool = wl_shm_create_pool(shm, fd, width * height * 4);
-	struct wl_buffer *result = wl_shm_pool_create_buffer(pool, 0, width,
-		height, width * 4, WL_SHM_FORMAT_ARGB8888);
+	struct wl_shm_pool *pool =
+	    wl_shm_create_pool(shm, fd, width * height * 4);
+	struct wl_buffer *result = wl_shm_pool_create_buffer(
+	    pool, 0, width, height, width * 4, WL_SHM_FORMAT_ARGB8888);
 	wl_shm_pool_destroy(pool);
 	close(fd);
 	return result;
@@ -2017,9 +2018,11 @@ int main(void) {
 			    power, on ? ZWLR_OUTPUT_POWER_V1_MODE_ON
 				      : ZWLR_OUTPUT_POWER_V1_MODE_OFF);
 			REQUIRE(wl_display_roundtrip(display) >= 0);
-			/* Power-off completes after the compositor fades to black. */
-			for (int i = 0; i < 200 && !power_failed &&
-			     power_state != (int)on; i++) {
+			/* Power-off completes after the compositor fades to
+			 * black. */
+			for (int i = 0;
+			     i < 200 && !power_failed && power_state != (int)on;
+			     i++) {
 				usleep(10000);
 				REQUIRE(wl_display_roundtrip(display) >= 0);
 			}
@@ -2781,10 +2784,12 @@ int main(void) {
 			bool found = false;
 			for (unsigned i = 0; i < workspace_count; i++) {
 				if (!workspaces[i].removed &&
-				    (workspaces[i].state & EXT_WORKSPACE_HANDLE_V1_STATE_URGENT))
+				    (workspaces[i].state &
+				     EXT_WORKSPACE_HANDLE_V1_STATE_URGENT))
 					found = true;
 			}
-			REQUIRE(found == !strcmp(command, "workspace-assert-urgent\n"));
+			REQUIRE(found ==
+				!strcmp(command, "workspace-assert-urgent\n"));
 		} else if (!strcmp(command, "pacing\n")) {
 			REQUIRE(fifo_manager && timing_manager);
 			struct wp_fifo_v1 *fifo =
@@ -2835,17 +2840,19 @@ int main(void) {
 			    "pacing: FIFO callbacks separated by %u ms; future "
 			    "timestamp honored after object destruction\n",
 			    second.time - first.time);
-			/* Protocol state stays registered until surface destruction.
-			 * Ordinary commits after destroying the objects must still
-			 * receive callbacks without acquiring a pacing constraint. */
+			/* Protocol state stays registered until surface
+			 * destruction. Ordinary commits after destroying the
+			 * objects must still receive callbacks without
+			 * acquiring a pacing constraint. */
 			for (unsigned i = 0; i < 30; i++) {
 				struct pacing_frame plain = {0};
 				cb = wl_surface_frame(surface);
-				wl_callback_add_listener(cb, &pacing_frame_listener,
-							 &plain);
+				wl_callback_add_listener(
+				    cb, &pacing_frame_listener, &plain);
 				wl_surface_commit(surface);
 				while (!plain.done)
-					REQUIRE(wl_display_dispatch(display) >= 0);
+					REQUIRE(wl_display_dispatch(display) >=
+						0);
 			}
 		} else if (!strcmp(command, "transient-seat\n")) {
 			REQUIRE(transient_manager && virtual_pointer_manager &&
@@ -3169,7 +3176,8 @@ int main(void) {
 			printf("dmabuf-globals=%d\n", dmabuf_count);
 		} else if (!strcmp(command, "geometry-pattern\n")) {
 			struct wl_buffer *pattern = make_geometry_pattern();
-			xdg_surface_set_window_geometry(xdg_surface, 20, 20, 320, 200);
+			xdg_surface_set_window_geometry(xdg_surface, 20, 20,
+							320, 200);
 			wl_surface_attach(surface, pattern, 0, 0);
 			wl_surface_damage_buffer(surface, 0, 0, 360, 240);
 			wl_surface_commit(surface);

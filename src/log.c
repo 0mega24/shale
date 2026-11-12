@@ -95,14 +95,16 @@ static void shale_log_rotate_if_needed(size_t next_line_len) {
 	if (rename(log_file_path, old_path) != 0) {
 		/* Truncating in place keeps the size bound when the old copy
 		 * cannot be kept. */
-		fprintf(stderr, "[WARN ] log rotation: rename %s failed: %s; "
-				"truncating\n",
+		fprintf(stderr,
+			"[WARN ] log rotation: rename %s failed: %s; "
+			"truncating\n",
 			log_file_path, strerror(errno));
 	}
 	log_file = fopen(log_file_path, "w");
 	if (log_file == NULL) {
-		fprintf(stderr, "[ERROR] log rotation: reopen %s failed: %s; "
-				"file logging disabled\n",
+		fprintf(stderr,
+			"[ERROR] log rotation: reopen %s failed: %s; "
+			"file logging disabled\n",
 			log_file_path, strerror(errno));
 	}
 }

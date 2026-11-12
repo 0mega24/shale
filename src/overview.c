@@ -658,29 +658,22 @@ static void position_workspace_strip(struct shale_server *server, bool animate,
 		int available_w = content.width - gap * (count + 1);
 		if (available_w < count) {
 			gap = 0;
-			available_w = content.width < count
-					  ? count
-					  : content.width;
+			available_w =
+			    content.width < count ? count : content.width;
 		}
 		int available_h =
-		    (int)lround(content.height * height_ratio) -
-		    gap * 2;
+		    (int)lround(content.height * height_ratio) - gap * 2;
 		if (available_h < 1)
 			available_h = 1;
-		double scale_w =
-		    available_w / ((double)count * content.width);
-		double scale_h =
-		    available_h / (double)content.height;
+		double scale_w = available_w / ((double)count * content.width);
+		double scale_h = available_h / (double)content.height;
 		double scale = scale_w < scale_h ? scale_w : scale_h;
-		int width =
-		    clamp_int((int)lround(content.width * scale), 1,
-			      content.width);
-		int height =
-		    clamp_int((int)lround(content.height * scale), 1,
-			      content.height);
+		int width = clamp_int((int)lround(content.width * scale), 1,
+				      content.width);
+		int height = clamp_int((int)lround(content.height * scale), 1,
+				       content.height);
 		int row_width = width * count + gap * (count - 1);
-		int x = content.x +
-			(content.width - row_width) / 2;
+		int x = content.x + (content.width - row_width) / 2;
 		int y = content.y + gap;
 		wl_list_for_each(workspace, &server->overview.workspaces,
 				 link) {
@@ -691,9 +684,8 @@ static void position_workspace_strip(struct shale_server *server, bool animate,
 			workspace->transition_from =
 			    animate && workspace->current.width > 0
 				? workspace->current
-				: (struct wlr_box){
-				      x, content.y - height, width,
-				      height};
+				: (struct wlr_box){x, content.y - height, width,
+						   height};
 			workspace->current = workspace->transition_from;
 			x += width + gap;
 		}
@@ -723,7 +715,8 @@ static bool layout_workspace_strip(struct shale_server *server, bool animate) {
 		if (workspace == NULL || desktop == NULL ||
 		    desktop->monitor == NULL)
 			return false;
-		struct wlr_box monitor = shale_monitor_content_rect(desktop->monitor);
+		struct wlr_box monitor =
+		    shale_monitor_content_rect(desktop->monitor);
 		int inset = clamp_int(gap / 3, 2, 16);
 		struct wlr_box inner = workspace->target;
 		inner.x += inset;

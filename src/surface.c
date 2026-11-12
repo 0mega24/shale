@@ -140,7 +140,8 @@ static void apply_content_surface(struct wlr_surface *surface, int sx, int sy,
 	    wlr_addon_find(&buffer->node.addons, NULL, &content_surface_impl);
 	struct content_surface *content;
 	if (addon == NULL) {
-		/* Crop state must reset before the content commit listener runs. */
+		/* Crop state must reset before the content commit listener
+		 * runs. */
 		shale_scene_buffer_restore_clip(buffer);
 		content = shale_xcalloc(1, sizeof(*content));
 		content->toplevel = ctx->toplevel;
@@ -184,7 +185,8 @@ static void apply_content_surface(struct wlr_surface *surface, int sx, int sy,
 	/* Focus and animation updates also visit unchanged siblings. Restoring
 	 * and reapplying a crop damages the entire buffer even when its final
 	 * state is identical. A client commit invalidates this cache because
-	 * the scene helper restores native geometry before our listener runs. */
+	 * the scene helper restores native geometry before our listener runs.
+	 */
 	if (content->transform_valid &&
 	    wlr_box_equal(&content->transform_box, &box) &&
 	    wlr_box_equal(&content->clip, &clip) &&
@@ -2081,7 +2083,8 @@ bool shale_toplevel_activate_visible(struct shale_toplevel *top) {
 				      : shale_node_owning_desktop(s, top->node);
 	/* Re-activating the window that already holds keyboard focus is a
 	 * no-op. Qt's X11 modal dialogs re-send _NET_ACTIVE_WINDOW whenever
-	 * focus events arrive; acting on each repeat livelocks the compositor. */
+	 * focus events arrive; acting on each repeat livelocks the compositor.
+	 */
 	struct wlr_surface *kb = s->seat->keyboard_state.focused_surface;
 	if (s->focused_toplevel == top && kb &&
 	    wlr_surface_get_root_surface(kb) == shale_toplevel_surface(top) &&

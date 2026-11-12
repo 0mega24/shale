@@ -754,7 +754,8 @@ static void focus_desktop_window(struct shale_server *server,
 		}
 	}
 	if (n != NULL && n->client != NULL) {
-		shale_focus_toplevel(n->client, shale_toplevel_surface(n->client));
+		shale_focus_toplevel(n->client,
+				     shale_toplevel_surface(n->client));
 		return;
 	}
 	struct shale_floating_entry *entry;
@@ -762,8 +763,9 @@ static void focus_desktop_window(struct shale_server *server,
 		if (entry->desktop == d && entry->toplevel != NULL &&
 		    entry->toplevel->node != NULL &&
 		    !(entry->toplevel->node->flags & NODE_FLAG_HIDDEN)) {
-			shale_focus_toplevel(entry->toplevel,
-					     shale_toplevel_surface(entry->toplevel));
+			shale_focus_toplevel(
+			    entry->toplevel,
+			    shale_toplevel_surface(entry->toplevel));
 			return;
 		}
 	}
@@ -771,7 +773,8 @@ static void focus_desktop_window(struct shale_server *server,
 	    shale_layer_focus_exclusive(server))
 		return;
 	struct shale_toplevel *previous = server->focused_toplevel;
-	struct wlr_surface *surface = server->seat->keyboard_state.focused_surface;
+	struct wlr_surface *surface =
+	    server->seat->keyboard_state.focused_surface;
 	server->focused_toplevel = NULL;
 	wlr_seat_keyboard_notify_clear_focus(server->seat);
 	if (previous != NULL) {

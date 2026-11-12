@@ -116,27 +116,29 @@ static void benchmark_buffer_released(void *data, struct wl_buffer *buffer) {
 }
 
 static const struct wl_buffer_listener benchmark_buffer_listener = {
-	.release = benchmark_buffer_released,
+    .release = benchmark_buffer_released,
 };
 
-static void benchmark_buffer_init(struct benchmark_buffer *buffer, int w, int h) {
+static void benchmark_buffer_init(struct benchmark_buffer *buffer, int w,
+				  int h) {
 	buffer->size = (size_t)w * h * sizeof(uint32_t);
 	int fd = memfd_create("shale-benchmark-buffer", 0);
 	if (fd < 0 || ftruncate(fd, buffer->size) < 0)
 		exit(1);
-	buffer->pixels = mmap(NULL, buffer->size, PROT_READ | PROT_WRITE,
-			      MAP_SHARED, fd, 0);
+	buffer->pixels =
+	    mmap(NULL, buffer->size, PROT_READ | PROT_WRITE, MAP_SHARED, fd, 0);
 	if (buffer->pixels == MAP_FAILED)
 		exit(1);
 	for (int i = 0; i < w * h; i++)
 		buffer->pixels[i] = 0xff204060;
 	struct wl_shm_pool *pool = wl_shm_create_pool(shm, fd, buffer->size);
 	buffer->buffer = wl_shm_pool_create_buffer(pool, 0, w, h, w * 4,
-						 WL_SHM_FORMAT_ARGB8888);
+						   WL_SHM_FORMAT_ARGB8888);
 	wl_shm_pool_destroy(pool);
 	close(fd);
 	buffer->released = true;
-	wl_buffer_add_listener(buffer->buffer, &benchmark_buffer_listener, buffer);
+	wl_buffer_add_listener(buffer->buffer, &benchmark_buffer_listener,
+			       buffer);
 }
 
 static struct wl_buffer *make_buffer(int w, int h) {
@@ -190,7 +192,8 @@ int main(void) {
 	struct wl_surface *surface = wl_compositor_create_surface(compositor);
 	struct xdg_surface *xdg_surface =
 	    xdg_wm_base_get_xdg_surface(wm_base, surface);
-	xdg_surface_add_listener(xdg_surface, &xdg_surface_listener, &configured);
+	xdg_surface_add_listener(xdg_surface, &xdg_surface_listener,
+				 &configured);
 	struct xdg_toplevel *toplevel = xdg_surface_get_toplevel(xdg_surface);
 	xdg_toplevel_add_listener(toplevel, &xdg_toplevel_listener, NULL);
 	const char *title = getenv("SHALE_HEADLESS_TITLE");
@@ -213,7 +216,8 @@ int main(void) {
 		buffer_height = 1080;
 		const char *size = getenv("SHALE_HEADLESS_BENCH_SIZE");
 		if (size != NULL &&
-		    (sscanf(size, "%dx%d", &buffer_width, &buffer_height) != 2 ||
+		    (sscanf(size, "%dx%d", &buffer_width, &buffer_height) !=
+			 2 ||
 		     buffer_width < 128 || buffer_height < 128 ||
 		     buffer_width > 4096 || buffer_height > 4096))
 			return 1;
@@ -237,31 +241,53 @@ int main(void) {
 		while (fgets(command, sizeof(command), stdin) != NULL) {
 			int frames, full;
 			bool animate = strncmp(command, "animate ", 8) == 0;
-			if (sscanf(command, animate ? "animate %d %d" : "frames %d %d", &frames, &full) != 2 ||
+			if (sscanf(command,
+				   animate ? "animate %d %d" : "frames %d %d",
+				   &frames, &full) != 2 ||
 			    frames < 1 || frames > 10000)
 				break;
 			if (animate && dynamic[0].buffer == NULL) {
 				for (int i = 0; i < 2; i++)
-					benchmark_buffer_init(&dynamic[i], buffer_width, buffer_height);
+					benchmark_buffer_init(&dynamic[i],
+							      buffer_width,
+							      buffer_height);
 			}
 			for (int i = 0; i < frames; i++) {
-				int x = full ? 0 : animate ? buffer_width / 2 - 64 : 100;
-				int y = full ? 0 : animate ? buffer_height / 2 - 64 : 80;
+				int x = full	  ? 0
+					: animate ? buffer_width / 2 - 64
+						  : 100;
+				int y = full	  ? 0
+					: animate ? buffer_height / 2 - 64
+						  : 80;
 				int w = full ? buffer_width : animate ? 128 : 8;
-				int h = full ? buffer_height : animate ? 128 : 16;
+				int h = full	  ? buffer_height
+					: animate ? 128
+						  : 16;
 				struct wl_buffer *next_buffer = buffer;
 				if (animate) {
-					struct benchmark_buffer *next = &dynamic[animation_frame % 2];
+					struct benchmark_buffer *next =
+					    &dynamic[animation_frame % 2];
 					while (!next->released) {
-						if (wl_display_dispatch(display) < 0)
+						if (wl_display_dispatch(
+							display) < 0)
 							return 1;
 					}
 					for (int py = y; py < y + h; py++) {
-						for (int px = x; px < x + w; px++) {
-							bool checker = (px / 8 + py / 8) & 1;
-							next->pixels[py * buffer_width + px] = animation_frame & 1
-							    ? (checker ? 0xffe0a060 : 0xffc08040)
-							    : (checker ? 0xff204060 : 0xff406080);
+						for (int px = x; px < x + w;
+						     px++) {
+							bool checker =
+							    (px / 8 + py / 8) &
+							    1;
+							next->pixels
+							    [py * buffer_width +
+							     px] =
+							    animation_frame & 1
+								? (checker
+								       ? 0xffe0a060
+								       : 0xffc08040)
+								: (checker
+								       ? 0xff204060
+								       : 0xff406080);
 						}
 					}
 					next->released = false;
@@ -269,8 +295,10 @@ int main(void) {
 					animation_frame++;
 				}
 				bool done = false;
-				struct wl_callback *callback = wl_surface_frame(surface);
-				wl_callback_add_listener(callback, &benchmark_frame_listener, &done);
+				struct wl_callback *callback =
+				    wl_surface_frame(surface);
+				wl_callback_add_listener(
+				    callback, &benchmark_frame_listener, &done);
 				wl_surface_attach(surface, next_buffer, 0, 0);
 				wl_surface_damage_buffer(surface, x, y, w, h);
 				wl_surface_commit(surface);
@@ -279,7 +307,8 @@ int main(void) {
 						return 1;
 				}
 			}
-			printf("%s done %d\n", animate ? "animate" : "frames", frames);
+			printf("%s done %d\n", animate ? "animate" : "frames",
+			       frames);
 			fflush(stdout);
 		}
 		wl_surface_attach(surface, NULL, 0, 0);
@@ -340,7 +369,8 @@ int main(void) {
 		child_xdg_surface =
 		    xdg_wm_base_get_xdg_surface(wm_base, child_surface);
 		xdg_surface_add_listener(child_xdg_surface,
-					 &xdg_surface_listener, &child_configured);
+					 &xdg_surface_listener,
+					 &child_configured);
 		child_toplevel = xdg_surface_get_toplevel(child_xdg_surface);
 		xdg_toplevel_add_listener(child_toplevel,
 					  &xdg_toplevel_listener, NULL);

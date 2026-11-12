@@ -387,7 +387,8 @@ void shale_ipc_emit(struct shale_server *server, struct shale_event *event) {
 		 * only when a surviving subscriber can actually receive it. */
 		bool wanted = false;
 		wl_list_for_each(conn, &server->ipc.connections, link) {
-			if (conn->subscribed && filter_matches(conn, EVENT_REPORT)) {
+			if (conn->subscribed &&
+			    filter_matches(conn, EVENT_REPORT)) {
 				wanted = true;
 				break;
 			}

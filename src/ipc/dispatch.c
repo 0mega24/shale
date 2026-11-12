@@ -113,8 +113,8 @@ static struct blur_tally count_active_blur_nodes(struct shale_server *server) {
 	     m = m->next) {
 		for (struct shale_desktop *d = m->desk_head; d != NULL;
 		     d = d->next) {
-			shale_tree_for_each_leaf(
-			    d->root, count_active_blur_leaf, &t);
+			shale_tree_for_each_leaf(d->root,
+						 count_active_blur_leaf, &t);
 		}
 	}
 	struct shale_floating_entry *floating;
@@ -255,7 +255,6 @@ static void nudge_floating(struct shale_server *server, struct shale_node *n,
 			    shale_toplevel_is_focused(server, n->client));
 	emit_node_geometry(server, n);
 }
-
 
 static struct ipc_response exec_node(struct shale_server *server,
 				     const struct ipc_node_command *cmd) {
@@ -1590,7 +1589,8 @@ static struct ipc_response exec_query(struct shale_server *server,
 			 uptime_s, (unsigned long long)server->perf.frames, fps,
 			 (unsigned long long)server->perf.frames_rendered,
 			 (unsigned long long)server->perf.damage_px,
-			 avg_commit_us, max_commit_us, blur.active, blur.cached);
+			 avg_commit_us, max_commit_us, blur.active,
+			 blur.cached);
 		return resp_ok(buf);
 	}
 	return resp_err("query requires at least one output flag");

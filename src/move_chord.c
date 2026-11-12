@@ -79,8 +79,7 @@ static struct wlr_scene_tree *hints_tree(struct shale_server *server) {
 	server->move_chord.hints =
 	    wlr_scene_tree_create(shale_fx_layer(server, SHALE_FX_UI));
 	if (server->move_chord.hints != NULL)
-		wlr_scene_node_raise_to_top(
-		    &server->move_chord.hints->node);
+		wlr_scene_node_raise_to_top(&server->move_chord.hints->node);
 	return server->move_chord.hints;
 }
 
@@ -102,9 +101,8 @@ static void hint_fill(struct shale_server *server, struct shale_desktop *d,
 		return;
 	rect->accepts_input = false;
 	int shorter = box.width < box.height ? box.width : box.height;
-	wlr_scene_rect_set_corner_radius(rect, radius < shorter / 2
-						   ? radius
-						   : shorter / 2);
+	wlr_scene_rect_set_corner_radius(
+	    rect, radius < shorter / 2 ? radius : shorter / 2);
 	wlr_scene_node_set_position(&rect->node, box.x, box.y);
 }
 
@@ -120,8 +118,8 @@ static int keep_inside(int pos, int size, int lo, int room) {
 }
 
 /* The key badge, centred on (cx, cy) but kept inside `within` if given. */
-static void badge(struct shale_server *server, int cx, int cy,
-		  const char *key, const struct wlr_box *within) {
+static void badge(struct shale_server *server, int cx, int cy, const char *key,
+		  const struct wlr_box *within) {
 	struct wlr_scene_tree *tree = server->move_chord.hints;
 	if (tree == NULL)
 		return;
@@ -233,9 +231,8 @@ static void show_zones(struct shale_server *server,
 							  target, zone))
 			continue;
 		struct wlr_box bar = edge_bar(target->rectangle, zone);
-		hint_fill(server, d, bar, 0.9f, bar.width < bar.height
-						    ? bar.width
-						    : bar.height);
+		hint_fill(server, d, bar, 0.9f,
+			  bar.width < bar.height ? bar.width : bar.height);
 		badge(server, bar.x + bar.width / 2, bar.y + bar.height / 2,
 		      dir_key(all_dirs[i]), &inner);
 	}

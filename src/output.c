@@ -515,7 +515,8 @@ bool shale_output_configure_many(struct shale_server *server,
 		}
 		if (enabled && config->has_scale) {
 			wlr_output_state_set_scale(
-			    &state->base, shale_output_scale_round(config->scale));
+			    &state->base,
+			    shale_output_scale_round(config->scale));
 		}
 		if (enabled && config->has_transform) {
 			wlr_output_state_set_transform(&state->base,
@@ -591,10 +592,10 @@ static void perf_record_commit(struct shale_server *server, uint64_t commit_ns,
 		double fps = (double)server->perf.window_frames /
 			     ((double)window_elapsed / 1e9);
 		shale_log_debug("perf: %.1f fps, commit avg=%.1fus max=%.1fus "
-			       "over %llu frames, render_locks=%d",
-			       fps, avg_us, max_us,
-			       (unsigned long long)server->perf.window_frames,
-			       render_locks);
+				"over %llu frames, render_locks=%d",
+				fps, avg_us, max_us,
+				(unsigned long long)server->perf.window_frames,
+				render_locks);
 		server->perf.window_start_ns = now_ns;
 		server->perf.window_frames = 0;
 		server->perf.window_commit_ns_total = 0;

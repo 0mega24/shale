@@ -66,7 +66,8 @@ int main(void) {
 	shale_syncobj_track_scene(&server);
 	for (unsigned i = 0; i < 100; i++)
 		shale_syncobj_track_scene(&server);
-	assert(wl_list_length(&source->events.output_sample.listener_list) == 1);
+	assert(wl_list_length(&source->events.output_sample.listener_list) ==
+	       1);
 	assert(wl_list_length(&copy->events.output_sample.listener_list) == 1);
 	struct wlr_scene_output_sample_event sample = {
 	    .release_timeline = timeline, .release_point = 20};

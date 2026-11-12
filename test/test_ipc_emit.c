@@ -23,7 +23,9 @@ int main(void) {
 	struct shale_server server = {0};
 	wl_list_init(&server.ipc.connections);
 	struct shale_event event = {.type = EVENT_DESKTOP_LAYOUT,
-		.monitor_id = 1, .desktop_id = 2, .str_val = "monocle"};
+				    .monitor_id = 1,
+				    .desktop_id = 2,
+				    .str_val = "monocle"};
 	/* No listeners: don't allocate an unused full desktop report. */
 	allocations = 0;
 	shale_ipc_emit(&server, &event);
@@ -31,18 +33,21 @@ int main(void) {
 	struct shale_ipc_connection connections[4] = {0};
 	int sockets[4][2];
 	for (int i = 0; i < 4; i++) {
-		assert(socketpair(AF_UNIX, SOCK_STREAM | SOCK_CLOEXEC, 0, sockets[i]) == 0);
+		assert(socketpair(AF_UNIX, SOCK_STREAM | SOCK_CLOEXEC, 0,
+				  sockets[i]) == 0);
 		connections[i].fd = sockets[i][0];
 		connections[i].subscribed = true;
 		connections[i].json = i < 2;
 		connections[i].event_filter_count = 1;
 		strcpy(connections[i].event_filter[0], "desktop_layout");
-		wl_list_insert(server.ipc.connections.prev, &connections[i].link);
+		wl_list_insert(server.ipc.connections.prev,
+			       &connections[i].link);
 	}
 	char lines[4][512];
 	allocations = 0;
 	shale_ipc_emit(&server, &event);
-	/* JSON is allocated once for both listeners, and no report is wanted. */
+	/* JSON is allocated once for both listeners, and no report is wanted.
+	 */
 	assert(allocations == 1);
 	for (int i = 0; i < 4; i++)
 		receive_line(sockets[i][1], lines[i], sizeof(lines[i]));
@@ -66,6 +71,7 @@ int main(void) {
 		close(sockets[i][0]);
 		close(sockets[i][1]);
 	}
-	puts("IPC: allocation budgets, mixed-format fanout, filtered reports PASS");
+	puts("IPC: allocation budgets, mixed-format fanout, filtered reports "
+	     "PASS");
 	return 0;
 }

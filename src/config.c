@@ -308,7 +308,8 @@ const char *shale_config_get_for_monitor(struct shale_server *server,
 		char scoped[256];
 		const char *v = NULL;
 		if (server->config.scoped_monitor > 0) {
-			scoped_key(scoped, sizeof(scoped), "monitor", m->id, key);
+			scoped_key(scoped, sizeof(scoped), "monitor", m->id,
+				   key);
 			v = shale_config_get(server, scoped);
 		}
 		if (v != NULL) {
@@ -328,7 +329,8 @@ const char *shale_config_get_for_desktop(struct shale_server *server,
 		char scoped[256];
 		const char *v = NULL;
 		if (server->config.scoped_desktop > 0) {
-			scoped_key(scoped, sizeof(scoped), "desktop", d->id, key);
+			scoped_key(scoped, sizeof(scoped), "desktop", d->id,
+				   key);
 			v = shale_config_get(server, scoped);
 		}
 		if (v != NULL) {

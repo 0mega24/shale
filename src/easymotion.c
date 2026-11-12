@@ -171,9 +171,9 @@ static bool resolve_font_file(const char *font_file, char *out_family,
 }
 
 struct wlr_buffer *shale_easymotion_render_label(struct shale_server *server,
-						const char *text,
-						int *out_width,
-						int *out_height) {
+						 const char *text,
+						 int *out_width,
+						 int *out_height) {
 	char file_family[256];
 	const char *font_file =
 	    shale_config_get(server, "easymotion.font_file");

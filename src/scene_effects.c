@@ -150,7 +150,8 @@ void shale_scene_buffer_set_corner_clip(struct wlr_scene_buffer *buffer,
 	}
 	/* A fully contained buffer needs only corner radii, not a source crop.
 	 * Preserve the helper's native source/destination state so ordinary
-	 * commits and effect refreshes don't toggle it and damage the buffer. */
+	 * commits and effect refreshes don't toggle it and damage the buffer.
+	 */
 	bool needs_crop = !wlr_box_equal(&crop, &bounds);
 	effects->original_box =
 	    (struct wlr_box){buffer->node.x, buffer->node.y, width, height};
