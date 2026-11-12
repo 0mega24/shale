@@ -13,3 +13,6 @@ Checks: >
 HeaderFilterRegex: '(^|/)(src|src/ipc|shalec|test)/[^/]+\.h$'
 ExcludeHeaderFilterRegex: '-protocol\.h$'
 WarningsAsErrors: '*'
+CheckOptions:
+  # Feature-test macro and ld --wrap symbol names: the toolchain sets these names.
+  bugprone-reserved-identifier.AllowedIdentifiers: '_GNU_SOURCE;__wrap_shale_xmalloc;__real_shale_xmalloc'
