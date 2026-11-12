@@ -506,7 +506,8 @@ static void test_fx_blur_precedes_window_content(void) {
 	CHECK(kernel->num_passes == 3);
 	CHECK(kernel->radius == 5.0f);
 	CHECK(fabs(kernel->brightness - .9f) < 1e-5);
-	wlr_scene_node_destroy(&server.scene->tree.node);	shale_config_finish(&server);
+	wlr_scene_node_destroy(&server.scene->tree.node);
+	shale_config_finish(&server);
 }
 
 static void test_blur_cache_preserves_live_backdrops(void) {

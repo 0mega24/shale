@@ -17,7 +17,8 @@ struct shale_tablet_pad {
 	struct shale_server *server;
 	struct wlr_tablet_pad *pad;
 	struct wlr_tablet_v2_tablet_pad *v2;
-	uint32_t *v2_groups; /* wlroots 0.20 leaks this when no client is bound */
+	/* wlroots 0.20 leaks v2->groups when no client is bound. */
+	uint32_t *v2_groups;
 	struct shale_tablet *tablet;
 	struct wlr_surface *surface;
 	struct wl_listener destroy, button, ring, strip, attach,
