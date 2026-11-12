@@ -137,11 +137,14 @@
               meson
               ninja
               pkg-config
+              python3
               wayland-scanner
             ];
 
             buildInputs = with pkgs; [
               cairo
+              fontconfig
+              freetype
               glib
               hwdata
               libdisplay-info
@@ -153,6 +156,7 @@
               libliftoff
               lcms2
               libxkbcommon
+              luajit
               mesa
               pango
               pixman
