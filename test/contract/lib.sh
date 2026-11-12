@@ -54,3 +54,47 @@ window_ids_of() {
 		grep '"type":"leaf"' | grep -v '"client":null' |
 		sed -n 's/^{"id":"\(0x[0-9a-f]*\)".*/\1/p'
 }
+
+# Stops the compositor with `shalec wm -q` and checks how it ended. Fails on
+# a timeout (the process is killed), death by signal (status > 128) or a
+# non-zero status. On failure the last 50 log lines go to stderr. The caller
+# must have started shale as a child of this shell (so `wait` can read the
+# status) and should set SHALE_PID="" afterwards. wm -R keeps the pid, so a
+# re-exec'd shale is checked the same way.
+#   shale_stop_and_check <pid> <log>
+# SHALE_EXIT_TIMEOUT (seconds, default 10) bounds the wait.
+shale_stop_and_check() {
+	_ssc_pid=$1
+	_ssc_log=$2
+	_ssc_flag="$_ssc_log.timeout"
+	_ssc_ok=1
+
+	"$SHALEC_BIN" wm -q >/dev/null 2>&1 || fail "wm -q failed"
+
+	(
+		sleep "${SHALE_EXIT_TIMEOUT:-10}"
+		: >"$_ssc_flag"
+		kill -9 "$_ssc_pid" 2>/dev/null
+	) >/dev/null 2>&1 &
+	_ssc_wd=$!
+	wait "$_ssc_pid"
+	_ssc_status=$?
+	kill "$_ssc_wd" 2>/dev/null
+	wait "$_ssc_wd" 2>/dev/null
+
+	if [ -e "$_ssc_flag" ]; then
+		fail "shale did not exit within ${SHALE_EXIT_TIMEOUT:-10}s after wm -q"
+		_ssc_ok=0
+	elif [ "$_ssc_status" -gt 128 ]; then
+		fail "shale was killed by signal $((_ssc_status - 128))"
+		_ssc_ok=0
+	elif [ "$_ssc_status" -ne 0 ]; then
+		fail "shale exited with status $_ssc_status"
+		_ssc_ok=0
+	fi
+	if [ "$_ssc_ok" -eq 0 ]; then
+		echo "--- last 50 lines of $_ssc_log" >&2
+		tail -n 50 "$_ssc_log" >&2
+	fi
+	[ "$_ssc_ok" -eq 1 ]
+}
