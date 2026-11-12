@@ -390,6 +390,17 @@ if wayland_client.found()
     suite: 'contract',
   )
   test(
+    'exit_check_contract',
+    find_program('exit_check_contract.sh'),
+    depends: [shale_exe, shalec_exe],
+    env: {
+      'SHALE_BIN': shale_exe.full_path(),
+      'SHALEC_BIN': shalec_exe.full_path(),
+    },
+    timeout: 60,
+    suite: 'contract',
+  )
+  test(
     'contract_multimonitor',
     contract_multimonitor_test,
     depends: [shale_exe, shalec_exe, headless_client_exe],
@@ -529,9 +540,10 @@ if wayland_client.found()
   test(
     'security_context_smoke',
     security_context_smoke_test,
-    depends: [shale_exe, security_context_client_exe],
+    depends: [shale_exe, shalec_exe, security_context_client_exe],
     env: {
       'SHALE_BIN': shale_exe.full_path(),
+      'SHALEC_BIN': shalec_exe.full_path(),
       'SECURITY_CONTEXT_CLIENT_BIN': security_context_client_exe.full_path(),
     },
     timeout: 60,

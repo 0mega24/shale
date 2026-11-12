@@ -46,6 +46,9 @@ case "$out" in
 	*) fail "capture globals were exposed to a sandboxed client: $out" ;;
 esac
 
+shale_stop_and_check "$SHALE_PID" "$SHALE_LOG"
+SHALE_PID=""
+
 if [ "$FAILURES" -gt 0 ]; then
 	echo "$FAILURES failure(s)" >&2
 	exit 1

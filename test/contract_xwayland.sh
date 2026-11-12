@@ -96,7 +96,8 @@ while [ "$("$SHALEC_BIN" query -N 2>/dev/null)" != "" ]; do
 	sleep 0.1
 done
 
-"$SHALEC_BIN" wm -q || fail "wm -q failed"
+shale_stop_and_check "$SHALE_PID" "$SHALE_LOG"
+SHALE_PID=""
 
 if [ "$FAILURES" -gt 0 ]; then
 	echo "$FAILURES failure(s)" >&2

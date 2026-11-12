@@ -54,16 +54,7 @@ out=$("$SHALEC_BIN" query -m prev -D)
 out=$("$SHALEC_BIN" query -m next -D)
 [ "$out" = "alpha" ] || fail "wrapped first monitor desktop ring expected alpha, got '$out'"
 
-"$SHALEC_BIN" wm -q || fail "wm -q failed in three-monitor smoke"
-i=0
-while kill -0 "$SHALE_PID" 2>/dev/null; do
-	i=$((i + 1))
-	if [ "$i" -gt 50 ]; then
-		fail "three-monitor shale did not exit after wm -q"
-		break
-	fi
-	sleep 0.1
-done
+shale_stop_and_check "$SHALE_PID" "$SHALE_LOG"
 SHALE_PID=""
 
 if [ "$FAILURES" -gt 0 ]; then
