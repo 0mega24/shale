@@ -46,13 +46,13 @@ jobs:
         run: meson test -C build --suite shale:unit --print-errorlogs
 
       - name: IPC verb-coverage gate
-        run: bash scripts/check-ipc-verb-coverage.sh .wiki/reference/ipc.md src/ipc/parse.c
+        run: bash scripts/check-ipc-verb-coverage.sh docs/ipc.md src/ipc/parse.c
 
       - name: User surface documentation gate
         run: bash scripts/check-user-surface-coverage.sh
 
-      - name: Wiki integrity gate
-        run: python3 scripts/check-wiki.py
+      - name: Documentation link gate
+        run: python3 scripts/check-docs.py
 
   contract:
     name: headless IPC contract

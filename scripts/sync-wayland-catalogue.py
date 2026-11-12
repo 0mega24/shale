@@ -12,7 +12,7 @@ parser.add_argument('--vault', type=Path,
 args = parser.parse_args()
 repo = Path(__file__).resolve().parents[1]
 canonical = args.vault / 'wayland-protocols.json'
-snapshot = repo / '.wiki/reference/wayland-protocols.json'
+snapshot = repo / 'docs/wayland-protocols.json'
 source = canonical if canonical.exists() else snapshot
 data = json.loads(source.read_text())
 entries = data['entries']
@@ -24,7 +24,7 @@ for row in entries:
         assert row.get(key), (row['id'], key)
     assert row.get('specifications'), (row['id'], 'missing specification')
     assert row.get('commits'), (row['id'], 'missing protocol commit')
-    assert any(e['path'] == '.wiki/evidence/wayland/' + row['id'] + '.txt'
+    assert any(e['path'] == 'evidence/wayland/' + row['id'] + '.txt'
                for e in row['evidence']), (row['id'], 'missing dedicated evidence')
     for commit in row['commits']:
         subprocess.run(['git', '-C', str(repo), 'cat-file', '-e',
@@ -51,11 +51,11 @@ def render(vault):
         'vault-owned wayland-protocols.json, mirrored here for standalone clones.') +
         ' Regenerate with python3 scripts/sync-wayland-catalogue.py; --check verifies both snapshots.', '',
         '## Implementation progress', '',
-        str(sum(bool([e for e in row['evidence'] if e['path'].startswith('.wiki/evidence/wayland/')]) for row in entries)) +
+        str(sum(bool([e for e in row['evidence'] if e['path'].startswith('evidence/wayland/')]) for row in entries)) +
         ' entries have dedicated implementation, fix or verification records. ' +
         str(sum(row['implementation_state'] == 'missing' for row in entries)) +
         ' entries remain unimplemented. This is not a count of fully conformant protocols.', '',
-        'Per-protocol logs live in .wiki/evidence/wayland/. Each implementation slice has its own Conventional Commit. '
+        'Per-protocol logs live in evidence/wayland/ of the private shale-wiki repo. Each implementation slice has its own Conventional Commit. '
         'The shared lifecycle and client harness have separate infrastructure commits. '
         'No production session was replaced or restarted.', '',
         '## Inventory', '',
@@ -92,7 +92,7 @@ def render(vault):
     return '\n'.join(text) + '\n'
 
 targets = [(snapshot, json.dumps(data, indent=2) + '\n'),
-           (repo / '.wiki/reference/wayland-protocols.md', render(False))]
+           (repo / 'docs/wayland-protocols.md', render(False))]
 if canonical.exists():
     targets += [(args.vault / 'Wayland protocol catalogue.md', render(True))]
 for path, content in targets:

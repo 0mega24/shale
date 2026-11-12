@@ -89,9 +89,8 @@
 # Contrib
 /contrib/ @0mega24
 
-# Docs/wiki
+# Docs
 /docs/ @0mega24
-/.wiki/ @0mega24
 /README.md @0mega24
 /CONTRIBUTING.md @0mega24
 /LICENSE @0mega24

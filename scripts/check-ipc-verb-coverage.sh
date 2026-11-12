@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# CI gate: every flag in .wiki/reference/ipc.md's per-subject flag tables must have a
+# CI gate: every flag in docs/ipc.md's per-subject flag tables must have a
 # matching literal in the corresponding parse_<subject>() in src/ipc/parse.c.
-# Phase 3 deliverable (.wiki/archive/docs/roadmap.md): "CI script that parses .wiki/reference/ipc.md's
+# Phase 3 deliverable (the archived project notes): "CI script that parses docs/ipc.md's
 # subject/verb tables and fails the build if the parser doesn't cover every
 # declared row." Scope is the six subjects documented as markdown flag
 # tables (node/desktop/monitor/query/rule/wm); config/scratchpad/easymotion/
@@ -9,7 +9,7 @@
 # row shape to check.
 set -euo pipefail
 
-DOC="${1:-.wiki/reference/ipc.md}"
+DOC="${1:-docs/ipc.md}"
 SRC="${2:-src/ipc/parse.c}"
 
 if [ ! -f "$DOC" ]; then
@@ -77,7 +77,7 @@ for subject in $subjects; do
 	while IFS= read -r flag; do
 		[ -z "$flag" ] && continue
 		if ! printf '%s' "$body" | grep -qF "\"$flag\""; then
-			echo "verb-coverage: ${subject} flag '${flag}' (.wiki/reference/ipc.md) has no matching literal in ${func}() in $SRC" >&2
+			echo "verb-coverage: ${subject} flag '${flag}' (docs/ipc.md) has no matching literal in ${func}() in $SRC" >&2
 			fail=1
 		fi
 	done <<< "$flags"
@@ -88,4 +88,4 @@ if [ "$fail" -ne 0 ]; then
 	exit 1
 fi
 
-echo "verb-coverage: OK - every .wiki/reference/ipc.md node/desktop/monitor/query/rule/wm flag row has a parser match"
+echo "verb-coverage: OK - every docs/ipc.md node/desktop/monitor/query/rule/wm flag row has a parser match"

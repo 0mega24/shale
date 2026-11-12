@@ -3,7 +3,7 @@
 
 The parser (`src/ipc/parse.c`), the compiled defaults (`src/config.c`) and
 every `shale_config_get*` call site are the source of truth; the reference
-pages under `.wiki/reference/` supply descriptions. Adding a flag, verb or key
+pages under `docs/` supply descriptions. Adding a flag, verb or key
 in C makes it appear here on the next build; anything without documentation,
 a default, or with disagreeing defaults is reported as a problem.
 
@@ -21,8 +21,8 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 SRC = ROOT / 'src'
-IPC_DOC = ROOT / '.wiki/reference/ipc.md'
-CONFIG_DOC = ROOT / '.wiki/reference/configuration-and-features.md'
+IPC_DOC = ROOT / 'docs/ipc.md'
+CONFIG_DOC = ROOT / 'docs/configuration-and-features.md'
 LUA_CONFIG = ROOT / 'contrib/reference-config.lua'
 
 
@@ -339,7 +339,7 @@ def problems(subjects, ipcdocs, keys, cfgdocs):
             if not any(n in doc for n in entry['names']):
                 found.append(('ipc-undocumented', subject['name'],
                               '/'.join(entry['names']),
-                              f'not described in .wiki/reference/ipc.md under `{subject["name"]}`'))
+                              f'not described in docs/ipc.md under `{subject["name"]}`'))
     for key, entry in sorted(keys.items()):
         if entry['default'] is None:
             found.append(('config-no-default', key, '', 'read in code but missing from the defaults table in src/config.c'))

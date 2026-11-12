@@ -180,7 +180,7 @@ function renderIpc(q) {
           $('span', { class: 'badge kind' }, e.kind),
           e.documented ? null : $('span', { class: 'badge bad' }, 'undocumented'),
           e.args ? $('span', { class: 'args mono' }, e.args) : null),
-        $('div', { class: 'desc' }, btn, rich(e.desc || (e.documented ? '' : 'No description in .wiki/reference/ipc.md')),
+        $('div', { class: 'desc' }, btn, rich(e.desc || (e.documented ? '' : 'No description in docs/ipc.md')),
           e.values.length ? $('div', { class: 'chips' }, e.values.map(v => $('span', { class: 'chip mono' }, v))) : null)));
     }
     sections.push(section);
@@ -259,7 +259,7 @@ function renderSelectors(q) {
 
 function renderLua(q) {
   return $('div', { class: 'card' }, $('h3', {}, 'Lua globals'),
-    $('p', { class: 'note' }, 'Registered in src/config_lua.c. See .wiki/reference/configuration-and-features.md for signatures.'),
+    $('p', { class: 'note' }, 'Registered in src/config_lua.c. See docs/configuration-and-features.md for signatures.'),
     $('div', { class: 'chips' }, model.lua_globals.filter(g => matches(q, g)).map(g => $('span', { class: 'chip mono' }, g + '()'))));
 }
 
