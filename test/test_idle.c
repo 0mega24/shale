@@ -134,6 +134,7 @@ int main(void) {
 	CHECK(!output.idle_power_off);
 
 	shale_idle_finish(&server);
+	shale_config_finish(&server);
 	wl_list_remove(&output.link);
 	wlr_output_layout_destroy(server.output_layout);
 	wlr_backend_destroy(server.backend);
