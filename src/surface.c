@@ -2794,8 +2794,11 @@ static void server_new_xdg_popup(struct wl_listener *listener, void *data) {
 	wl_signal_add(&xdg_popup->events.reposition, &popup->reposition);
 	wl_list_init(&popup->relative_destroy.link);
 
+	/* A layer-shell popup has no parent until get_popup assigns one. */
 	struct wlr_xdg_surface *parent =
-	    wlr_xdg_surface_try_from_wlr_surface(xdg_popup->parent);
+	    xdg_popup->parent != NULL
+		? wlr_xdg_surface_try_from_wlr_surface(xdg_popup->parent)
+		: NULL;
 	struct wlr_scene_tree *parent_tree = NULL;
 	if (parent != NULL) {
 		parent_tree = parent->data;
@@ -2816,7 +2819,7 @@ static void server_new_xdg_popup(struct wl_listener *listener, void *data) {
 			popup_sync_tree(popup);
 		}
 	}
-	if (parent_tree == NULL) {
+	if (parent_tree == NULL && xdg_popup->parent != NULL) {
 		struct wlr_layer_surface_v1 *layer_surface =
 		    wlr_layer_surface_v1_try_from_wlr_surface(
 			xdg_popup->parent);
