@@ -26,6 +26,10 @@ struct shale_config_kv {
 	const char *key;
 	const char *value;
 };
+struct shale_identity_name {
+	const char *identity;
+	const char *name;
+};
 struct shale_ipoint {
 	int x;
 	int y;
@@ -1301,9 +1305,8 @@ void shale_monitor_profile_add_enabled(struct shale_server *server,
 void shale_monitor_profile_add_desktops(struct shale_server *server,
 					const char *identity,
 					const char names[][64], int name_count);
-void shale_monitor_profile_add_name(const char *identity,
-				    struct shale_server *server,
-				    const char *name);
+void shale_monitor_profile_add_name(struct shale_server *server,
+				    struct shale_identity_name id);
 void shale_monitor_profile_add_config(struct shale_server *server,
 				      const char *identity,
 				      struct shale_config_kv kv);
@@ -1336,7 +1339,7 @@ void shale_workspace_group_store_init(struct shale_server *server);
 void shale_workspace_group_store_clear(struct shale_server *server);
 
 struct shale_monitor_role *shale_monitor_role_declare(
-    const char *identity, struct shale_server *server, const char *name,
+    struct shale_server *server, struct shale_identity_name id,
     enum shale_monitor_role_policy policy, const char *fallback_role);
 struct shale_monitor_role *
 shale_monitor_role_find_by_identity(struct shale_server *server,

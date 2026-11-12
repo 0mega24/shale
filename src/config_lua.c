@@ -991,8 +991,10 @@ static void stage_monitor_profiles(struct shale_lua_pending *pending) {
 			    mp->name_count);
 			break;
 		case PENDING_MON_NAME:
-			shale_monitor_profile_add_name(mp->identity, server,
-						       mp->str);
+			shale_monitor_profile_add_name(
+			    server,
+			    (struct shale_identity_name){mp->identity,
+							 mp->str});
 			break;
 		}
 	}
@@ -1136,8 +1138,9 @@ static bool apply_pending(struct shale_lua_pending *pending, char *err,
 		} else if (strcmp(rp->policy_str, "move_to_fallback") == 0) {
 			policy = ROLE_POLICY_MOVE_TO_FALLBACK;
 		}
-		shale_monitor_role_declare(rp->identity, server, rp->name,
-					   policy, rp->fallback_role);
+		shale_monitor_role_declare(
+		    server, (struct shale_identity_name){rp->identity, rp->name},
+		    policy, rp->fallback_role);
 	}
 
 	struct lua_pending_group *gp;

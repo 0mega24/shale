@@ -55,8 +55,9 @@ void shale_workspace_group_store_clear(struct shale_server *server) {
 }
 
 struct shale_monitor_role *shale_monitor_role_declare(
-    const char *identity, struct shale_server *server, const char *name,
+    struct shale_server *server, struct shale_identity_name id,
     enum shale_monitor_role_policy policy, const char *fallback_role) {
+	const char *identity = id.identity, *name = id.name;
 	struct shale_monitor_role *r;
 	wl_list_for_each(r, &server->monitor_roles, link) {
 		if (strcmp(r->identity, identity) == 0) {

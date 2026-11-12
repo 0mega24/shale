@@ -1211,9 +1211,11 @@ static struct ipc_response exec_group(struct shale_server *server,
 		const struct ipc_group_action *act = &cmd->actions[i];
 		switch (act->kind) {
 		case GACT_DEFINE_ROLE:
-			shale_monitor_role_declare(act->identity_or_policy,
-						   server, act->role_name,
-						   ROLE_POLICY_PARK, "");
+			shale_monitor_role_declare(
+			    server,
+			    (struct shale_identity_name){act->identity_or_policy,
+							 act->role_name},
+			    ROLE_POLICY_PARK, "");
 			break;
 		case GACT_ROLE_POLICY: {
 			struct shale_monitor_role *role =

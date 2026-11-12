@@ -567,8 +567,15 @@ static uint64_t timespec_to_ns(struct timespec *ts) {
 
 #define SHALE_PERF_LOG_INTERVAL_NS (5000000000ull)
 
-static void perf_record_commit(uint64_t commit_ns, struct shale_server *server,
-			       int render_locks) {
+struct commit_sample {
+	uint64_t commit_ns;
+	int render_locks;
+};
+
+static void perf_record_commit(struct shale_server *server,
+			       struct commit_sample sample) {
+	uint64_t commit_ns = sample.commit_ns;
+	int render_locks = sample.render_locks;
 	struct timespec now;
 	clock_gettime(CLOCK_MONOTONIC, &now);
 	uint64_t now_ns = timespec_to_ns(&now);
@@ -737,8 +744,10 @@ static void output_frame(struct wl_listener *listener, void *data) {
 	struct timespec commit_end;
 	clock_gettime(CLOCK_MONOTONIC, &commit_end);
 	perf_record_commit(
-	    timespec_to_ns(&commit_end) - timespec_to_ns(&commit_start),
-	    output->server, output->wlr_output->attach_render_locks);
+	    output->server,
+	    (struct commit_sample){timespec_to_ns(&commit_end) -
+				       timespec_to_ns(&commit_start),
+				   output->wlr_output->attach_render_locks});
 	if (committed) {
 		shale_output_commit_succeeded(output);
 		if (output->power_off_pending &&
