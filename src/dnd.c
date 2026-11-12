@@ -15,9 +15,11 @@ struct shale_dnd {
 };
 static struct shale_dnd *for_seat(struct shale_server *s,
 				  struct wlr_seat *seat) {
-	for (struct shale_dnd *d = s->dnd_seats; d; d = d->next)
-		if (d->seat == seat)
+	for (struct shale_dnd *d = s->dnd_seats; d; d = d->next) {
+		if (d->seat == seat) {
 			return d;
+		}
+	}
 	return NULL;
 }
 struct wlr_scene_node *shale_dnd_scene_at_for_seat(struct shale_server *s,
@@ -27,20 +29,25 @@ struct wlr_scene_node *shale_dnd_scene_at_for_seat(struct shale_server *s,
 	struct wlr_scene_tree *window = shale_toplevel_drag_tree(s, seat);
 	bool window_enabled = window && window->node.enabled;
 	/* Exclude drag visuals from hit testing, then restore their state. */
-	if (window)
+	if (window) {
 		window->node.enabled = false;
+	}
 	for (struct shale_dnd *d = s->dnd_seats; d; d = d->next) {
 		d->hit_enabled = d->icon && d->icon->node.enabled;
-		if (d->icon)
+		if (d->icon) {
 			d->icon->node.enabled = false;
+		}
 	}
 	struct wlr_scene_node *node =
 	    wlr_scene_node_at(&s->scene->tree.node, lx, ly, sx, sy);
-	for (struct shale_dnd *d = s->dnd_seats; d; d = d->next)
-		if (d->icon)
+	for (struct shale_dnd *d = s->dnd_seats; d; d = d->next) {
+		if (d->icon) {
 			d->icon->node.enabled = d->hit_enabled;
-	if (window)
+		}
+	}
+	if (window) {
 		window->node.enabled = window_enabled;
+	}
 	return node;
 }
 struct wlr_scene_node *shale_dnd_scene_at(struct shale_server *s, double lx,
@@ -65,17 +72,20 @@ void shale_dnd_position(struct shale_server *s, double *x, double *y) {
 	shale_dnd_position_for_seat(s, s->seat, x, y);
 }
 static void cancel_one(struct shale_dnd *d) {
-	if (!d->drag)
+	if (!d->drag) {
 		return;
+	}
 	struct wlr_drag *drag = d->drag;
-	if (drag->source)
+	if (drag->source) {
 		wlr_data_source_destroy(drag->source);
-	else
+	} else {
 		drag->keyboard_grab.interface->cancel(&drag->keyboard_grab);
+	}
 }
 void shale_dnd_cancel(struct shale_server *s) {
-	for (struct shale_dnd *d = s->dnd_seats; d; d = d->next)
+	for (struct shale_dnd *d = s->dnd_seats; d; d = d->next) {
 		cancel_one(d);
+	}
 }
 void shale_dnd_update(struct shale_server *s) {
 	if (s->session_locked || s->overview.phase != SHALE_OVERVIEW_HIDDEN ||
@@ -87,14 +97,16 @@ void shale_dnd_update(struct shale_server *s) {
 	for (struct shale_dnd *d = s->dnd_seats; d; d = d->next) {
 		double x, y;
 		shale_dnd_position_for_seat(s, d->seat, &x, &y);
-		if (d->icon)
+		if (d->icon) {
 			wlr_scene_node_set_position(&d->icon->node, x, y);
+		}
 	}
 }
 bool shale_dnd_touch_motion(struct shale_server *s, uint32_t time, int32_t id,
 			    double lx, double ly) {
-	if (!s->dnd || !s->dnd->drag)
+	if (!s->dnd || !s->dnd->drag) {
 		return false;
+	}
 	struct wlr_drag *drag = s->dnd->drag;
 	double sx, sy;
 	struct wlr_surface *surface = NULL;
@@ -103,21 +115,24 @@ bool shale_dnd_touch_motion(struct shale_server *s, uint32_t time, int32_t id,
 	    drag->grab_touch_id == id) {
 		s->dnd->x = lx;
 		s->dnd->y = ly;
-		if (surface)
+		if (surface) {
 			wlr_seat_touch_point_focus(s->seat, surface, time, id,
 						   sx, sy);
-		else
+		} else {
 			wlr_seat_touch_point_clear_focus(s->seat, time, id);
+		}
 		wlr_seat_touch_notify_motion(s->seat, time, id, sx, sy);
 	} else if (drag->grab_type == WLR_DRAG_GRAB_KEYBOARD_POINTER) {
 		wlr_cursor_warp_closest(s->cursor, NULL, lx, ly);
-		if (surface)
+		if (surface) {
 			wlr_seat_pointer_notify_enter(s->seat, surface, sx, sy);
-		else
+		} else {
 			wlr_seat_pointer_notify_clear_focus(s->seat);
+		}
 		wlr_seat_pointer_notify_motion(s->seat, time, sx, sy);
-	} else
+	} else {
 		return false;
+	}
 	shale_dnd_update(s);
 	return true;
 }
@@ -132,8 +147,9 @@ static void destroyed(struct wl_listener *listener, void *data) {
 	struct shale_dnd *dnd = wl_container_of(listener, dnd, destroy);
 	wl_list_remove(&dnd->destroy.link);
 	dnd->drag = NULL;
-	if (dnd->icon)
+	if (dnd->icon) {
 		wlr_scene_node_destroy(&dnd->icon->node);
+	}
 }
 static void requested(struct wl_listener *listener, void *data) {
 	struct shale_dnd *dnd = wl_container_of(listener, dnd, request);
@@ -149,11 +165,12 @@ static void requested(struct wl_listener *listener, void *data) {
 		     wlr_seat_validate_touch_grab_serial(
 			 dnd->seat, event->origin, event->serial, &point);
 	if (!pointer && !touch) {
-		if (event->drag->source)
+		if (event->drag->source) {
 			wlr_data_source_destroy(event->drag->source);
-		else
+		} else {
 			event->drag->keyboard_grab.interface->cancel(
 			    &event->drag->keyboard_grab);
+		}
 		return;
 	}
 	if (dnd->seat == s->seat) {
@@ -173,12 +190,13 @@ static void requested(struct wl_listener *listener, void *data) {
 				      &dnd->icon_destroy);
 		}
 	}
-	if (pointer)
+	if (pointer) {
 		wlr_seat_start_pointer_drag(dnd->seat, dnd->drag,
 					    event->serial);
-	else
+	} else {
 		wlr_seat_start_touch_drag(dnd->seat, dnd->drag, event->serial,
 					  point);
+	}
 	shale_dnd_update(s);
 }
 static void started(struct wl_listener *listener, void *data) {
@@ -197,30 +215,35 @@ bool shale_dnd_attach_seat(struct shale_server *s, struct wlr_seat *seat,
 	wl_signal_add(&seat->events.start_drag, &d->started);
 	d->next = s->dnd_seats;
 	s->dnd_seats = d;
-	if (seat == s->seat)
+	if (seat == s->seat) {
 		s->dnd = d;
+	}
 	return true;
 }
 void shale_dnd_detach_seat(struct shale_server *s, struct wlr_seat *seat) {
 	struct shale_dnd **link = &s->dnd_seats;
-	while (*link && (*link)->seat != seat)
+	while (*link && (*link)->seat != seat) {
 		link = &(*link)->next;
-	if (!*link)
+	}
+	if (!*link) {
 		return;
+	}
 	struct shale_dnd *d = *link;
 	/* Cancel while callbacks can still access this record. */
 	cancel_one(d);
 	*link = d->next;
 	wl_list_remove(&d->request.link);
 	wl_list_remove(&d->started.link);
-	if (s->dnd == d)
+	if (s->dnd == d) {
 		s->dnd = NULL;
+	}
 	free(d);
 }
 bool shale_dnd_init(struct shale_server *s) {
 	return shale_dnd_attach_seat(s, s->seat, s->cursor);
 }
 void shale_dnd_finish(struct shale_server *s) {
-	while (s->dnd_seats)
+	while (s->dnd_seats) {
 		shale_dnd_detach_seat(s, s->dnd_seats->seat);
+	}
 }

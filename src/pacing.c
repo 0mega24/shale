@@ -36,17 +36,21 @@ static void schedule(struct shale_pacing *owner) {
 static bool synchronized_subsurface(struct wlr_surface *surface) {
 	struct wlr_subsurface *sub;
 	while ((sub = wlr_subsurface_try_from_wlr_surface(surface))) {
-		if (sub->synchronized)
+		if (sub->synchronized) {
 			return true;
-		if (!sub->parent)
+		}
+		if (!sub->parent) {
 			break;
+		}
 		surface = sub->parent;
 	}
 	return false;
 }
 static bool can_ignore_barrier(struct pacing_surface *entry) {
-	if (!entry->surface->mapped || synchronized_subsurface(entry->surface))
+	if (!entry->surface->mapped ||
+	    synchronized_subsurface(entry->surface)) {
 		return true;
+	}
 	struct wlr_surface_output *output;
 	wl_list_for_each(output, &entry->surface->current_outputs,
 			 link) if (output->output->enabled) return false;
@@ -55,11 +59,13 @@ static bool can_ignore_barrier(struct pacing_surface *entry) {
 static int remaining_ms(struct pacing_commit *commit, struct timespec now) {
 	if (!commit->timestamp || commit->seconds < (uint64_t)now.tv_sec ||
 	    (commit->seconds == (uint64_t)now.tv_sec &&
-	     commit->nsec <= (uint32_t)now.tv_nsec))
+	     commit->nsec <= (uint32_t)now.tv_nsec)) {
 		return 0;
+	}
 	uint64_t seconds = commit->seconds - (uint64_t)now.tv_sec;
-	if (seconds > (uint64_t)INT_MAX / 1000)
+	if (seconds > (uint64_t)INT_MAX / 1000) {
 		return INT_MAX;
+	}
 	int64_t ns = (int64_t)seconds * 1000000000 + commit->nsec - now.tv_nsec;
 	int64_t ms = (ns + 999999) / 1000000;
 	return ms > INT_MAX ? INT_MAX : (int)ms;
@@ -71,24 +77,28 @@ static int wake(void *data) {
 	clock_gettime(CLOCK_MONOTONIC, &now);
 	struct pacing_surface *entry;
 	wl_list_for_each(entry, &owner->surfaces, link) {
-		if (can_ignore_barrier(entry))
+		if (can_ignore_barrier(entry)) {
 			entry->barrier = false;
+		}
 		while (!wl_list_empty(&entry->commits)) {
 			struct pacing_commit *commit =
 			    wl_container_of(entry->commits.next, commit, link);
 			/* An unlocked head still awaits another readiness
 			 * constraint. Its applied event will wake us,
 			 * preserving commit order. */
-			if (!commit->locked)
-				break;
-			int delay = remaining_ms(commit, now);
-			if (delay) {
-				if (!next || delay < next)
-					next = delay;
+			if (!commit->locked) {
 				break;
 			}
-			if (commit->wait_barrier && entry->barrier)
+			int delay = remaining_ms(commit, now);
+			if (delay) {
+				if (!next || delay < next) {
+					next = delay;
+				}
 				break;
+			}
+			if (commit->wait_barrier && entry->barrier) {
+				break;
+			}
 			commit->locked = false;
 			uint32_t seq = commit->seq;
 			/* May synchronously apply and free several queued
@@ -106,8 +116,9 @@ static void client_committed(struct wl_listener *listener, void *data) {
 	/* Ordinary commits carry no pacing state to retain, including after
 	 * a client destroys its FIFO/timing protocol object. */
 	if (!entry->pending_set && !entry->pending_wait &&
-	    !entry->pending_timestamp)
+	    !entry->pending_timestamp) {
 		return;
+	}
 	struct pacing_commit *commit = shale_xcalloc(1, sizeof(*commit));
 	commit->seq = entry->surface->pending.seq;
 	commit->set_barrier = entry->pending_set;
@@ -132,8 +143,9 @@ static void applied(struct wl_listener *listener, void *data) {
 	struct pacing_commit *commit, *tmp;
 	bool changed = false;
 	wl_list_for_each_safe(commit, tmp, &entry->commits, link) {
-		if (commit->seq != entry->surface->current.seq)
+		if (commit->seq != entry->surface->current.seq) {
 			continue;
+		}
 		if (commit->set_barrier) {
 			entry->barrier = !can_ignore_barrier(entry);
 			shale_output_schedule_all_frames(entry->owner->server);
@@ -143,23 +155,27 @@ static void applied(struct wl_listener *listener, void *data) {
 		changed = true;
 		break;
 	}
-	if (changed && !wl_list_empty(&entry->commits))
+	if (changed && !wl_list_empty(&entry->commits)) {
 		schedule(entry->owner);
+	}
 }
 void shale_pacing_latched(struct shale_server *s, struct wlr_output *output) {
-	if (!s->pacing)
+	if (!s->pacing) {
 		return;
+	}
 	struct pacing_surface *entry;
 	wl_list_for_each(entry, &s->pacing->surfaces, link) {
-		if (!entry->barrier)
+		if (!entry->barrier) {
 			continue;
+		}
 		struct wlr_surface_output *surface_output;
 		wl_list_for_each(surface_output,
 				 &entry->surface->current_outputs, link) {
 			if (surface_output->output == output) {
 				entry->barrier = false;
-				if (!wl_list_empty(&entry->commits))
+				if (!wl_list_empty(&entry->commits)) {
 					schedule(s->pacing);
+				}
 				break;
 			}
 		}
@@ -169,10 +185,12 @@ static void surface_destroyed(struct wl_listener *listener, void *data) {
 	(void)data;
 	struct pacing_surface *entry =
 	    wl_container_of(listener, entry, destroy);
-	if (entry->fifo)
+	if (entry->fifo) {
 		wl_resource_set_user_data(entry->fifo, NULL);
-	if (entry->timer)
+	}
+	if (entry->timer) {
 		wl_resource_set_user_data(entry->timer, NULL);
+	}
 	wl_list_remove(&entry->client_commit.link);
 	wl_list_remove(&entry->applied.link);
 	wl_list_remove(&entry->destroy.link);
@@ -209,13 +227,15 @@ static void destroy_resource(struct wl_client *client,
 }
 static void fifo_destroyed(struct wl_resource *resource) {
 	struct pacing_surface *entry = wl_resource_get_user_data(resource);
-	if (entry)
+	if (entry) {
 		entry->fifo = NULL;
+	}
 }
 static void timer_destroyed(struct wl_resource *resource) {
 	struct pacing_surface *entry = wl_resource_get_user_data(resource);
-	if (entry)
+	if (entry) {
 		entry->timer = NULL;
+	}
 }
 static void set_barrier(struct wl_client *client,
 			struct wl_resource *resource) {
@@ -277,8 +297,9 @@ static const struct wp_commit_timer_v1_interface timer_impl = {
 static void get_fifo(struct wl_client *client, struct wl_resource *resource,
 		     uint32_t id, struct wl_resource *surface_resource) {
 	struct shale_pacing *owner = wl_resource_get_user_data(resource);
-	if (!owner)
+	if (!owner) {
 		return;
+	}
 	struct pacing_surface *entry =
 	    get_surface(owner, wlr_surface_from_resource(surface_resource));
 	if (entry->fifo) {
@@ -298,8 +319,9 @@ static void get_fifo(struct wl_client *client, struct wl_resource *resource,
 static void get_timer(struct wl_client *client, struct wl_resource *resource,
 		      uint32_t id, struct wl_resource *surface_resource) {
 	struct shale_pacing *owner = wl_resource_get_user_data(resource);
-	if (!owner)
+	if (!owner) {
 		return;
+	}
 	struct pacing_surface *entry =
 	    get_surface(owner, wlr_surface_from_resource(surface_resource));
 	if (entry->timer) {
@@ -376,8 +398,9 @@ bool shale_pacing_init(struct shale_server *s) {
 }
 void shale_pacing_finish(struct shale_server *s) {
 	struct shale_pacing *owner = s->pacing;
-	if (!owner)
+	if (!owner) {
 		return;
+	}
 	wl_event_source_remove(owner->wake);
 	struct pacing_surface *entry, *tmp;
 	wl_list_for_each_safe(entry, tmp, &owner->surfaces, link)
@@ -389,10 +412,12 @@ void shale_pacing_finish(struct shale_server *s) {
 		wl_list_remove(wl_resource_get_link(resource));
 		wl_list_init(wl_resource_get_link(resource));
 	}
-	if (owner->fifo)
+	if (owner->fifo) {
 		wl_global_destroy(owner->fifo);
-	if (owner->timing)
+	}
+	if (owner->timing) {
 		wl_global_destroy(owner->timing);
+	}
 	free(owner);
 	s->pacing = NULL;
 }

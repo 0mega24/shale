@@ -19,8 +19,9 @@ int main(void) {
 		/* wl_surface addons can disappear before Xwayland's dissociate
 		 * callback; alternate with dissociate owning the intact
 		 * subtree. */
-		if (cycle % 2)
+		if (cycle % 2) {
 			wlr_scene_node_destroy(&top.image_capture_tree->node);
+		}
 		xwayland_surface_dissociate(&top.dissociate, NULL);
 		assert(!top.image_capture_scene && !top.image_capture_tree &&
 		       !top.image_capture_source);

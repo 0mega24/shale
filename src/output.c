@@ -496,22 +496,25 @@ bool shale_output_configure_many(struct shale_server *server,
 				if (mode->width != config->width ||
 				    mode->height != config->height ||
 				    (config->refresh_mhz > 0 &&
-				     mode->refresh != config->refresh_mhz))
+				     mode->refresh != config->refresh_mhz)) {
 					continue;
+				}
 				/* Without refresh, prefer the preferred mode,
 				 * then the highest advertised refresh. */
 				if (match == NULL ||
 				    (mode->preferred && !match->preferred) ||
 				    (mode->preferred == match->preferred &&
-				     mode->refresh > match->refresh))
+				     mode->refresh > match->refresh)) {
 					match = mode;
+				}
 			}
-			if (match != NULL)
+			if (match != NULL) {
 				wlr_output_state_set_mode(&state->base, match);
-			else
+			} else {
 				wlr_output_state_set_custom_mode(
 				    &state->base, config->width, config->height,
 				    config->refresh_mhz);
+			}
 		}
 		if (enabled && config->has_scale) {
 			wlr_output_state_set_scale(
@@ -612,8 +615,9 @@ static bool wants_tearing(struct shale_output *output) {
 	    s->overview.phase != SHALE_OVERVIEW_HIDDEN ||
 	    s->cursor_mode != SHALE_CURSOR_PASSTHROUGH ||
 	    !shale_config_get_bool_for_desktop(s, desktop,
-					       "render.allow_tearing", false))
+					       "render.allow_tearing", false)) {
 		return false;
+	}
 	struct shale_toplevel *toplevel;
 	wl_list_for_each(toplevel, &s->capture_toplevels, capture_link) {
 		if (!toplevel->node ||
@@ -621,31 +625,36 @@ static bool wants_tearing(struct shale_output *output) {
 		    (toplevel->floating_entry
 			 ? toplevel->floating_entry->desktop
 			 : shale_node_owning_desktop(s, toplevel->node)) !=
-			desktop)
+			desktop) {
 			continue;
+		}
 		struct wlr_surface *surface = shale_toplevel_surface(toplevel);
 		if (surface && surface->mapped &&
 		    wlr_tearing_control_manager_v1_surface_hint_from_surface(
 			s->tearing_manager, surface) ==
-			WP_TEARING_CONTROL_V1_PRESENTATION_HINT_ASYNC)
+			WP_TEARING_CONTROL_V1_PRESENTATION_HINT_ASYNC) {
 			return true;
+		}
 	}
 	return false;
 }
 static bool commit_scene(struct shale_output *output) {
 	if (!wants_tearing(output) ||
-	    !wlr_backend_is_drm(output->wlr_output->backend))
+	    !wlr_backend_is_drm(output->wlr_output->backend)) {
 		return wlr_scene_output_commit(output->scene_output, NULL);
-	if (!wlr_scene_output_needs_frame(output->scene_output))
+	}
+	if (!wlr_scene_output_needs_frame(output->scene_output)) {
 		return true;
+	}
 	struct wlr_output_state state;
 	wlr_output_state_init(&state);
 	bool ok =
 	    wlr_scene_output_build_state(output->scene_output, &state, NULL);
 	if (ok) {
 		state.tearing_page_flip = true;
-		if (!wlr_output_test_state(output->wlr_output, &state))
+		if (!wlr_output_test_state(output->wlr_output, &state)) {
 			state.tearing_page_flip = false;
+		}
 		ok = wlr_output_commit_state(output->wlr_output, &state);
 		if (!ok && state.tearing_page_flip) {
 			state.tearing_page_flip = false;
@@ -711,9 +720,10 @@ static void output_frame(struct wl_listener *listener, void *data) {
 		const pixman_box32_t *rects = pixman_region32_rectangles(
 		    &output->scene_output->WLR_PRIVATE.pending_commit_damage,
 		    &n);
-		for (int i = 0; i < n; i++)
+		for (int i = 0; i < n; i++) {
 			damage_px += (uint64_t)(rects[i].x2 - rects[i].x1) *
 				     (uint64_t)(rects[i].y2 - rects[i].y1);
+		}
 	}
 	bool committed = commit_scene(output);
 	if (committed && needs_render) {
@@ -750,8 +760,10 @@ static void output_frame(struct wl_listener *listener, void *data) {
 
 static int retry_timer_cb(void *data) {
 	struct shale_output *output = data;
-	if (output->server->session == NULL || output->server->session->active)
+	if (output->server->session == NULL ||
+	    output->server->session->active) {
 		wlr_output_schedule_frame(output->wlr_output);
+	}
 	return 0;
 }
 
@@ -761,35 +773,42 @@ void shale_output_retry_frame(struct shale_output *output) {
 	 * DRM master lost after a VT switch). Back off 16ms .. 1s and log
 	 * only at powers of two. */
 	uint32_t n = ++output->commit_failures;
-	if ((n & (n - 1)) == 0)
+	if ((n & (n - 1)) == 0) {
 		shale_log_error("output %s: commit failed %u time%s, retrying "
 				"(render_locks=%d)",
 				output->wlr_output->name, n, n == 1 ? "" : "s",
 				output->wlr_output->attach_render_locks);
-	if (output->server->session != NULL && !output->server->session->active)
+	}
+	if (output->server->session != NULL &&
+	    !output->server->session->active) {
 		return;
-	if (output->retry_timer == NULL)
+	}
+	if (output->retry_timer == NULL) {
 		output->retry_timer = wl_event_loop_add_timer(
 		    wl_display_get_event_loop(output->server->wl_display),
 		    retry_timer_cb, output);
+	}
 	int shift = n < 7 ? (int)n - 1 : 6;
 	int delay = 16 << shift;
-	if (output->retry_timer != NULL)
+	if (output->retry_timer != NULL) {
 		wl_event_source_timer_update(output->retry_timer,
 					     delay > 1000 ? 1000 : delay);
-	else
+	} else {
 		wlr_output_schedule_frame(output->wlr_output);
+	}
 }
 
 void shale_output_commit_succeeded(struct shale_output *output) {
-	if (output->commit_failures == 0)
+	if (output->commit_failures == 0) {
 		return;
+	}
 	shale_log_info("output %s: commits recovered after %u failure%s",
 		       output->wlr_output->name, output->commit_failures,
 		       output->commit_failures == 1 ? "" : "s");
 	output->commit_failures = 0;
-	if (output->retry_timer != NULL)
+	if (output->retry_timer != NULL) {
 		wl_event_source_timer_update(output->retry_timer, 0);
+	}
 }
 
 static void output_handle_needs_frame(struct wl_listener *listener,
@@ -823,8 +842,9 @@ static void output_destroy(struct wl_listener *listener, void *data) {
 	}
 	shale_session_lock_output_finish(output);
 	shale_mirror_output_finish(output);
-	if (output->retry_timer != NULL)
+	if (output->retry_timer != NULL) {
 		wl_event_source_remove(output->retry_timer);
+	}
 
 	if (output->monitor != NULL && output->monitor->output == output) {
 		struct shale_monitor *monitor = output->monitor;
@@ -866,8 +886,9 @@ static void server_new_output(struct wl_listener *listener, void *data) {
 	struct shale_server *server =
 	    wl_container_of(listener, server, new_output);
 	struct wlr_output *wlr_output = data;
-	if (shale_drm_lease_offer(server, wlr_output))
+	if (shale_drm_lease_offer(server, wlr_output)) {
 		return;
+	}
 	if (!shale_syncobj_output_allowed(server, wlr_output)) {
 		shale_log_error("output %s lacks timelines required by active "
 				"explicit synchronization",

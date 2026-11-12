@@ -397,12 +397,13 @@ static void parse_track_list(lua_State *L, int table_idx, uint32_t *tracks) {
 		while (lua_next(L, -2) != 0) {
 			if (lua_type(L, -1) == LUA_TSTRING) {
 				const char *t = lua_tostring(L, -1);
-				if (strcmp(t, "opacity") == 0)
+				if (strcmp(t, "opacity") == 0) {
 					parsed |= SHALE_ANIM_TRACK_OPACITY;
-				else if (strcmp(t, "scale") == 0)
+				} else if (strcmp(t, "scale") == 0) {
 					parsed |= SHALE_ANIM_TRACK_SCALE;
-				else if (strcmp(t, "offset") == 0)
+				} else if (strcmp(t, "offset") == 0) {
 					parsed |= SHALE_ANIM_TRACK_OFFSET;
+				}
 			}
 			lua_pop(L, 1);
 		}
@@ -414,18 +415,24 @@ static void parse_track_list(lua_State *L, int table_idx, uint32_t *tracks) {
 static void parse_kind_spec(lua_State *L, int table_idx,
 			    struct shale_anim_kind_spec *spec) {
 	double num;
-	if (lua_field_number(L, table_idx, "duration_ms", &num))
+	if (lua_field_number(L, table_idx, "duration_ms", &num)) {
 		spec->duration_ms = (uint32_t)num;
-	if (lua_field_number(L, table_idx, "opacity_from", &num))
+	}
+	if (lua_field_number(L, table_idx, "opacity_from", &num)) {
 		spec->opacity_from = num;
-	if (lua_field_number(L, table_idx, "opacity_to", &num))
+	}
+	if (lua_field_number(L, table_idx, "opacity_to", &num)) {
 		spec->opacity_to = num;
-	if (lua_field_number(L, table_idx, "scale_from", &num))
+	}
+	if (lua_field_number(L, table_idx, "scale_from", &num)) {
 		spec->scale_from = num;
-	if (lua_field_number(L, table_idx, "offset_dx", &num))
+	}
+	if (lua_field_number(L, table_idx, "offset_dx", &num)) {
 		spec->offset_dx = (int)num;
-	if (lua_field_number(L, table_idx, "offset_dy", &num))
+	}
+	if (lua_field_number(L, table_idx, "offset_dy", &num)) {
 		spec->offset_dy = (int)num;
+	}
 	char curve_str[128];
 	if (lua_field_string(L, table_idx, "curve", curve_str,
 			     sizeof(curve_str))) {

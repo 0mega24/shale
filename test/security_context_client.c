@@ -46,9 +46,11 @@ static bool is_privileged_global(const char *name) {
 			       "wp_drm_lease_device_v1",
 			       "ext_workspace_manager_v1",
 			       "zwlr_foreign_toplevel_manager_v1"};
-	for (size_t i = 0; i < sizeof(names) / sizeof(names[0]); i++)
-		if (!strcmp(name, names[i]))
+	for (size_t i = 0; i < sizeof(names) / sizeof(names[0]); i++) {
+		if (!strcmp(name, names[i])) {
 			return true;
+		}
+	}
 	return false;
 }
 
@@ -57,10 +59,12 @@ static void registry_global(void *data, struct wl_registry *registry,
 			    uint32_t version) {
 	struct registry_state *state = data;
 	(void)version;
-	if (is_privileged_global(interface))
+	if (is_privileged_global(interface)) {
 		state->privileged_globals++;
-	if (!strcmp(interface, "ext_data_control_manager_v1"))
+	}
+	if (!strcmp(interface, "ext_data_control_manager_v1")) {
 		state->ext_control_id = name;
+	}
 	if (is_capture_global(interface)) {
 		state->capture_globals++;
 	}
@@ -174,8 +178,9 @@ int main(void) {
 	    .name = "ext_data_control_manager_v1",
 	    .version = 1,
 	};
-	if (parent_state.ext_control_id == 0)
+	if (parent_state.ext_control_id == 0) {
 		return 1;
+	}
 	wl_registry_bind(sandbox_state.registry, parent_state.ext_control_id,
 			 &ext_control_interface, 1);
 	if (wl_display_roundtrip(sandboxed) >= 0) {

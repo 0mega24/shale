@@ -220,10 +220,12 @@ struct wlr_buffer *shale_easymotion_render_label(struct shale_server *server,
 	pango_layout_get_pixel_size(layout, &text_w, &text_h);
 	int width = text_w + pad_x * 2;
 	int height = text_h + pad_y * 2;
-	if (width < min_width)
+	if (width < min_width) {
 		width = min_width;
-	if (height < min_height)
+	}
+	if (height < min_height) {
 		height = min_height;
+	}
 
 	struct label_buffer *buffer = shale_xcalloc(1, sizeof(*buffer));
 	if (buffer == NULL) {

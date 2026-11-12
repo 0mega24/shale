@@ -263,11 +263,13 @@ char *ipc_json_monitors(struct shale_server *server,
 	 */
 	struct shale_output *output;
 	wl_list_for_each(output, &server->outputs, link) {
-		if (output->mirror_source == NULL || scope_m != NULL)
+		if (output->mirror_source == NULL || scope_m != NULL) {
 			continue;
+		}
 		struct wlr_output *o = output->wlr_output;
-		if (!first)
+		if (!first) {
 			sb_append(&sb, ",");
+		}
 		first = false;
 		sb_append(&sb,
 			  "{\"version\":2,\"type\":\"monitor\",\"id\":null,"
@@ -831,10 +833,11 @@ static void append_blur_stats(struct strbuf *sb, struct shale_server *server,
 	sb_appendf(sb, "\"path\":\"%s\",\"live\":%s,\"blocked_by\":",
 		   shale_blur_path_name(stats->path),
 		   shale_blur_path_is_live(stats->path) ? "true" : "false");
-	if (stats->blocker)
+	if (stats->blocker) {
 		json_escape_append(sb, blocker);
-	else
+	} else {
 		sb_append(sb, "null");
+	}
 	sb_appendf(
 	    sb,
 	    ",\"strength\":%.3f,\"alpha\":%.3f,\"bottom_layer_only\":%s,"
@@ -879,15 +882,17 @@ char *ipc_json_blur(struct shale_server *server) {
 	first = true;
 	struct shale_toplevel *top;
 	wl_list_for_each(top, &server->capture_toplevels, capture_link) {
-		if (!top->blur || !top->blur->node.enabled)
+		if (!top->blur || !top->blur->node.enabled) {
 			continue;
+		}
 		sb_append(&sb, first ? "{" : ",{");
 		first = false;
 		sb_append(&sb, "\"kind\":\"window\",\"id\":");
-		if (top->node)
+		if (top->node) {
 			sb_appendf(&sb, "\"0x%x\"", top->node->id);
-		else
+		} else {
 			sb_append(&sb, "null");
+		}
 		const char *app_id = shale_toplevel_app_id(top);
 		sb_append(&sb, ",\"app_id\":");
 		json_escape_append(&sb, app_id ? app_id : "");
@@ -896,8 +901,9 @@ char *ipc_json_blur(struct shale_server *server) {
 	}
 	struct shale_layer_surface *layer;
 	wl_list_for_each(layer, &server->layer_surfaces, link) {
-		if (!layer->blur || !layer->blur->node.enabled)
+		if (!layer->blur || !layer->blur->node.enabled) {
 			continue;
+		}
 		sb_append(&sb, first ? "{" : ",{");
 		first = false;
 		sb_append(&sb, "\"kind\":\"layer\",\"namespace\":");

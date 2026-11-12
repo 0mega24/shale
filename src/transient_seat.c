@@ -39,8 +39,9 @@ static bool allowed(struct transient_seat *seat) {
 }
 static struct shale_toplevel *toplevel(struct shale_server *s,
 				       struct wlr_surface *surface) {
-	if (!surface)
+	if (!surface) {
 		return NULL;
+	}
 	struct wlr_surface *root = wlr_surface_get_root_surface(surface);
 	struct shale_toplevel *top;
 	wl_list_for_each(top, &s->capture_toplevels,
@@ -50,8 +51,9 @@ static struct shale_toplevel *toplevel(struct shale_server *s,
 }
 bool shale_transient_seats_focuses(struct shale_server *s,
 				   struct shale_toplevel *top) {
-	if (!s->transient_seats)
+	if (!s->transient_seats) {
 		return false;
+	}
 	struct transient_seat *seat;
 	wl_list_for_each(
 	    seat, &s->transient_seats->seats,
@@ -65,12 +67,14 @@ static void focus_changed(struct wl_listener *listener, void *data) {
 	struct wlr_seat_keyboard_focus_change_event *event = data;
 	struct shale_toplevel *old = toplevel(s, event->old_surface),
 			      *next = toplevel(s, event->new_surface);
-	if (old)
+	if (old) {
 		shale_toplevel_set_activated(
 		    old, s->focused_toplevel == old ||
 			     shale_transient_seats_focuses(s, old));
-	if (next)
+	}
+	if (next) {
 		shale_toplevel_set_activated(next, true);
+	}
 	shale_text_input_refresh(s);
 }
 static void activity(struct transient_seat *seat) {
@@ -91,15 +95,17 @@ static void pointer_motion(struct transient_seat *seat, uint32_t time) {
 	if (surface) {
 		wlr_seat_pointer_notify_enter(seat->seat, surface, sx, sy);
 		wlr_seat_pointer_notify_motion(seat->seat, time, sx, sy);
-	} else
+	} else {
 		wlr_seat_pointer_notify_clear_focus(seat->seat);
+	}
 	activity(seat);
 }
 static void motion(struct wl_listener *listener, void *data) {
 	struct transient_seat *seat = wl_container_of(listener, seat, motion);
 	struct wlr_pointer_motion_event *event = data;
-	if (!allowed(seat))
+	if (!allowed(seat)) {
 		return;
+	}
 	shale_protocols_relative_motion_for_seat(
 	    seat->owner->server, seat->seat, event->time_msec, event->delta_x,
 	    event->delta_y, event->unaccel_dx, event->unaccel_dy);
@@ -110,8 +116,9 @@ static void motion(struct wl_listener *listener, void *data) {
 static void absolute(struct wl_listener *listener, void *data) {
 	struct transient_seat *seat = wl_container_of(listener, seat, absolute);
 	struct wlr_pointer_motion_absolute_event *event = data;
-	if (!allowed(seat))
+	if (!allowed(seat)) {
 		return;
+	}
 	wlr_cursor_warp_absolute(seat->cursor, &event->pointer->base, event->x,
 				 event->y);
 	pointer_motion(seat, event->time_msec);
@@ -119,8 +126,9 @@ static void absolute(struct wl_listener *listener, void *data) {
 static void button(struct wl_listener *listener, void *data) {
 	struct transient_seat *seat = wl_container_of(listener, seat, button);
 	struct wlr_pointer_button_event *event = data;
-	if (!allowed(seat))
+	if (!allowed(seat)) {
 		return;
+	}
 	pointer_motion(seat, event->time_msec);
 	if (event->state == WL_POINTER_BUTTON_STATE_PRESSED &&
 	    !seat->seat->drag) {
@@ -129,12 +137,13 @@ static void button(struct wl_listener *listener, void *data) {
 		struct wlr_keyboard *keyboard =
 		    wlr_seat_get_keyboard(seat->seat);
 		struct wlr_keyboard_modifiers empty = {0};
-		if (surface)
+		if (surface) {
 			wlr_seat_keyboard_notify_enter(
 			    seat->seat, surface,
 			    keyboard ? keyboard->keycodes : NULL,
 			    keyboard ? keyboard->num_keycodes : 0,
 			    keyboard ? &keyboard->modifiers : &empty);
+		}
 	}
 	wlr_seat_pointer_notify_button(seat->seat, event->time_msec,
 				       event->button, event->state);
@@ -143,8 +152,9 @@ static void button(struct wl_listener *listener, void *data) {
 static void axis(struct wl_listener *listener, void *data) {
 	struct transient_seat *seat = wl_container_of(listener, seat, axis);
 	struct wlr_pointer_axis_event *event = data;
-	if (!allowed(seat))
+	if (!allowed(seat)) {
 		return;
+	}
 	wlr_seat_pointer_notify_axis(
 	    seat->seat, event->time_msec, event->orientation, event->delta,
 	    event->delta_discrete, event->source, event->relative_direction);
@@ -153,17 +163,19 @@ static void axis(struct wl_listener *listener, void *data) {
 static void frame(struct wl_listener *listener, void *data) {
 	(void)data;
 	struct transient_seat *seat = wl_container_of(listener, seat, frame);
-	if (allowed(seat))
+	if (allowed(seat)) {
 		wlr_seat_pointer_notify_frame(seat->seat);
+	}
 }
 static void cursor_requested(struct wl_listener *listener, void *data) {
 	struct transient_seat *seat =
 	    wl_container_of(listener, seat, cursor_request);
 	struct wlr_seat_pointer_request_set_cursor_event *event = data;
 	if (allowed(seat) &&
-	    event->seat_client == seat->seat->pointer_state.focused_client)
+	    event->seat_client == seat->seat->pointer_state.focused_client) {
 		wlr_cursor_set_surface(seat->cursor, event->surface,
 				       event->hotspot_x, event->hotspot_y);
+	}
 }
 static void shape_requested(struct wl_listener *listener, void *data) {
 	struct transient_seat *seat = wl_container_of(listener, seat, shape);
@@ -172,25 +184,28 @@ static void shape_requested(struct wl_listener *listener, void *data) {
 	if (allowed(seat) &&
 	    event->device_type ==
 		WLR_CURSOR_SHAPE_MANAGER_V1_DEVICE_TYPE_POINTER &&
-	    event->seat_client == seat->seat->pointer_state.focused_client)
+	    event->seat_client == seat->seat->pointer_state.focused_client) {
 		wlr_cursor_set_xcursor(seat->cursor, seat->cursor_mgr,
 				       wlr_cursor_shape_v1_name(event->shape));
+	}
 }
 static void selection_requested(struct wl_listener *listener, void *data) {
 	struct transient_seat *seat =
 	    wl_container_of(listener, seat, selection);
 	struct wlr_seat_request_set_selection_event *event = data;
 	if (allowed(seat) && shale_toplevel_drag_selection_allowed(
-				 seat->owner->server, event->source))
+				 seat->owner->server, event->source)) {
 		wlr_seat_set_selection(seat->seat, event->source,
 				       event->serial);
+	}
 }
 static void primary_requested(struct wl_listener *listener, void *data) {
 	struct transient_seat *seat = wl_container_of(listener, seat, primary);
 	struct wlr_seat_request_set_primary_selection_event *event = data;
-	if (allowed(seat))
+	if (allowed(seat)) {
 		wlr_seat_set_primary_selection(seat->seat, event->source,
 					       event->serial);
+	}
 }
 static void capabilities(struct transient_seat *seat) {
 	uint32_t caps = 0;
@@ -199,11 +214,13 @@ static void capabilities(struct transient_seat *seat) {
 	wl_list_for_each(device, &seat->devices, link) {
 		if (device->device->type == WLR_INPUT_DEVICE_KEYBOARD) {
 			caps |= WL_SEAT_CAPABILITY_KEYBOARD;
-			if (!keyboard)
+			if (!keyboard) {
 				keyboard = wlr_keyboard_from_input_device(
 				    device->device);
-		} else if (device->device->type == WLR_INPUT_DEVICE_POINTER)
+			}
+		} else if (device->device->type == WLR_INPUT_DEVICE_POINTER) {
 			caps |= WL_SEAT_CAPABILITY_POINTER;
+		}
 	}
 	wlr_seat_set_keyboard(seat->seat, keyboard);
 	wlr_seat_set_capabilities(seat->seat, caps);
@@ -234,8 +251,9 @@ static void key(struct wl_listener *listener, void *data) {
 	    wl_container_of(listener, device, key);
 	struct transient_seat *seat = device->owner;
 	struct wlr_keyboard_key_event *event = data;
-	if (!allowed(seat))
+	if (!allowed(seat)) {
 		return;
+	}
 	wlr_seat_set_keyboard(seat->seat,
 			      wlr_keyboard_from_input_device(device->device));
 	wlr_seat_keyboard_notify_key(seat->seat, event->time_msec,
@@ -247,8 +265,9 @@ static void modifiers(struct wl_listener *listener, void *data) {
 	struct transient_device *device =
 	    wl_container_of(listener, device, modifiers);
 	struct transient_seat *seat = device->owner;
-	if (!allowed(seat))
+	if (!allowed(seat)) {
 		return;
+	}
 	struct wlr_keyboard *keyboard =
 	    wlr_keyboard_from_input_device(device->device);
 	wlr_seat_set_keyboard(seat->seat, keyboard);
@@ -258,15 +277,18 @@ bool shale_transient_seats_add_device(struct shale_server *s,
 				      struct wlr_seat *target,
 				      struct wlr_input_device *input,
 				      struct wlr_output *output) {
-	if (!s->transient_seats)
+	if (!s->transient_seats) {
 		return false;
+	}
 	struct transient_seat *seat;
 	wl_list_for_each(seat, &s->transient_seats->seats, link) {
-		if (seat->seat != target)
+		if (seat->seat != target) {
 			continue;
+		}
 		if (input->type != WLR_INPUT_DEVICE_KEYBOARD &&
-		    input->type != WLR_INPUT_DEVICE_POINTER)
+		    input->type != WLR_INPUT_DEVICE_POINTER) {
 			return false;
+		}
 		struct transient_device *device =
 		    shale_xcalloc(1, sizeof(*device));
 		device->owner = seat;
@@ -289,9 +311,10 @@ bool shale_transient_seats_add_device(struct shale_server *s,
 						 600));
 		} else {
 			wlr_cursor_attach_input_device(seat->cursor, input);
-			if (output)
+			if (output) {
 				wlr_cursor_map_input_to_output(seat->cursor,
 							       input, output);
+			}
 			wlr_cursor_set_xcursor(seat->cursor, seat->cursor_mgr,
 					       "default");
 		}
@@ -301,8 +324,9 @@ bool shale_transient_seats_add_device(struct shale_server *s,
 	return false;
 }
 void shale_transient_seats_reconfigure(struct shale_server *s) {
-	if (!s->transient_seats)
+	if (!s->transient_seats) {
 		return;
+	}
 	struct transient_seat *seat;
 	wl_list_for_each(seat, &s->transient_seats->seats, link) {
 		struct transient_device *device;
@@ -317,8 +341,9 @@ void shale_transient_seats_reconfigure(struct shale_server *s) {
 	}
 }
 void shale_transient_seats_update(struct shale_server *s) {
-	if (!s->transient_seats)
+	if (!s->transient_seats) {
 		return;
+	}
 	struct transient_seat *seat;
 	wl_list_for_each(seat, &s->transient_seats->seats, link) {
 		struct wlr_surface *focus =
@@ -353,8 +378,9 @@ static void seat_destroyed(struct wl_listener *listener, void *data) {
 	wl_list_remove(&seat->primary.link);
 	wl_list_remove(&seat->focus.link);
 	wl_list_remove(&seat->destroy.link);
-	if (s->cursor_shape_manager)
+	if (s->cursor_shape_manager) {
 		wl_list_remove(&seat->shape.link);
+	}
 	wl_list_remove(&seat->link);
 	wlr_cursor_destroy(seat->cursor);
 	wlr_xcursor_manager_destroy(seat->cursor_mgr);
@@ -380,12 +406,15 @@ static void create(struct wl_listener *listener, void *data) {
 	seat->cursor = wlr_cursor_create();
 	seat->cursor_mgr = wlr_xcursor_manager_create(NULL, 24);
 	if (!seat->seat || !seat->cursor || !seat->cursor_mgr) {
-		if (seat->seat)
+		if (seat->seat) {
 			wlr_seat_destroy(seat->seat);
-		if (seat->cursor)
+		}
+		if (seat->cursor) {
 			wlr_cursor_destroy(seat->cursor);
-		if (seat->cursor_mgr)
+		}
+		if (seat->cursor_mgr) {
 			wlr_xcursor_manager_destroy(seat->cursor_mgr);
+		}
 		free(seat);
 		wlr_transient_seat_v1_deny(request);
 		return;
@@ -410,9 +439,10 @@ static void create(struct wl_listener *listener, void *data) {
 	       primary_requested);
 	LISTEN(&seat->seat->keyboard_state.events.focus_change, focus,
 	       focus_changed);
-	if (s->cursor_shape_manager)
+	if (s->cursor_shape_manager) {
 		LISTEN(&s->cursor_shape_manager->events.request_set_shape,
 		       shape, shape_requested);
+	}
 #undef LISTEN
 	wl_list_insert(&owner->seats, &seat->link);
 	shale_dnd_attach_seat(s, seat->seat, seat->cursor);
@@ -434,8 +464,9 @@ bool shale_transient_seats_init(struct shale_server *s) {
 }
 void shale_transient_seats_finish(struct shale_server *s) {
 	struct shale_transient_seats *owner = s->transient_seats;
-	if (!owner)
+	if (!owner) {
 		return;
+	}
 	struct transient_seat *seat, *tmp;
 	wl_list_for_each_safe(seat, tmp, &owner->seats, link)
 	    wlr_seat_destroy(seat->seat);

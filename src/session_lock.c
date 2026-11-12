@@ -68,9 +68,10 @@ void shale_session_lock_output_update(struct shale_output *output) {
 	/* Mirrors have no logical scene output. Their render path presents
 	 * black until the source has presented a lock-covered frame. */
 	if (output->mirror_source != NULL) {
-		if (output->lock_cover != NULL)
+		if (output->lock_cover != NULL) {
 			wlr_scene_node_set_enabled(&output->lock_cover->node,
 						   false);
+		}
 		return;
 	}
 	struct wlr_box box;
@@ -231,26 +232,30 @@ static void lock_focus_surface(struct shale_server *server,
 /* The password prompt belongs on the primary monitor. Mapping order would
  * otherwise hand focus to whichever lock surface mapped last. */
 void shale_session_lock_focus_primary(struct shale_server *server) {
-	if (!server->session_locked)
+	if (!server->session_locked) {
 		return;
+	}
 	struct shale_monitor *primary = shale_primary_monitor(server);
 	struct wlr_output *want = primary != NULL && primary->output != NULL
 				      ? primary->output->wlr_output
 				      : NULL;
 	struct shale_session_lock_surface *surface, *best = NULL;
 	wl_list_for_each(surface, &server->session_lock_surfaces, link) {
-		if (!surface->lock_surface->surface->mapped)
+		if (!surface->lock_surface->surface->mapped) {
 			continue;
-		if (best == NULL || surface->lock_surface->output == want)
+		}
+		if (best == NULL || surface->lock_surface->output == want) {
 			best = surface;
+		}
 	}
 	if (best == NULL) {
 		wlr_seat_keyboard_clear_focus(server->seat);
 		return;
 	}
 	if (server->seat->keyboard_state.focused_surface !=
-	    best->lock_surface->surface)
+	    best->lock_surface->surface) {
 		lock_focus_surface(server, best->lock_surface->surface);
+	}
 }
 
 static void lock_surface_map(struct wl_listener *listener, void *data) {

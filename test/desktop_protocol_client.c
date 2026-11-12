@@ -365,8 +365,9 @@ static void text_preedit(void *d, struct zwp_text_input_v3 *t, const char *s,
 	(void)s;
 	(void)begin;
 	(void)end;
-	if (s && !strcmp(s, "候補"))
+	if (s && !strcmp(s, "候補")) {
 		puts("text-preedit-ok");
+	}
 }
 static void text_commit_string(void *d, struct zwp_text_input_v3 *t,
 			       const char *s) {
@@ -379,8 +380,9 @@ static void text_delete(void *d, struct zwp_text_input_v3 *t, uint32_t before,
 			uint32_t after) {
 	(void)d;
 	(void)t;
-	if (before == 1 && after == 0)
+	if (before == 1 && after == 0) {
 		puts("text-delete-ok");
+	}
 }
 static void text_done(void *d, struct zwp_text_input_v3 *t, uint32_t serial) {
 	(void)d;
@@ -592,18 +594,22 @@ static void workspace_group_enter(void *d,
 				  struct ext_workspace_group_handle_v1 *g,
 				  struct ext_workspace_handle_v1 *w) {
 	(void)d;
-	for (unsigned i = 0; i < workspace_count; i++)
-		if (workspaces[i].handle == w)
+	for (unsigned i = 0; i < workspace_count; i++) {
+		if (workspaces[i].handle == w) {
 			workspaces[i].group = g;
+		}
+	}
 }
 static void workspace_group_leave(void *d,
 				  struct ext_workspace_group_handle_v1 *g,
 				  struct ext_workspace_handle_v1 *w) {
 	(void)d;
 	(void)g;
-	for (unsigned i = 0; i < workspace_count; i++)
-		if (workspaces[i].handle == w)
+	for (unsigned i = 0; i < workspace_count; i++) {
+		if (workspaces[i].handle == w) {
 			workspaces[i].group = NULL;
+		}
+	}
 }
 static void workspace_group_removed(void *d,
 				    struct ext_workspace_group_handle_v1 *g) {
@@ -621,8 +627,9 @@ static void workspace_new_group(void *d, struct ext_workspace_manager_v1 *m,
 				struct ext_workspace_group_handle_v1 *g) {
 	(void)d;
 	(void)m;
-	if (workspace_group_count >= 16)
+	if (workspace_group_count >= 16) {
 		abort();
+	}
 	workspace_groups[workspace_group_count++] = g;
 	ext_workspace_group_handle_v1_add_listener(g, &workspace_group_listener,
 						   NULL);
@@ -631,8 +638,9 @@ static void workspace_new(void *d, struct ext_workspace_manager_v1 *m,
 			  struct ext_workspace_handle_v1 *w) {
 	(void)d;
 	(void)m;
-	if (workspace_count >= 64)
+	if (workspace_count >= 64) {
 		abort();
+	}
 	struct test_workspace *entry = &workspaces[workspace_count++];
 	entry->handle = w;
 	ext_workspace_handle_v1_add_listener(w, &workspace_listener, entry);
@@ -922,8 +930,9 @@ static void icon_size(void *d, struct xdg_toplevel_icon_manager_v1 *m,
 		      int32_t size) {
 	(void)d;
 	(void)m;
-	if (size > 0)
+	if (size > 0) {
 		icon_sizes++;
+	}
 }
 static void icon_done(void *d, struct xdg_toplevel_icon_manager_v1 *m) {
 	(void)d;
@@ -966,10 +975,11 @@ static void keyboard_keymap(void *d, struct wl_keyboard *k, uint32_t f, int fd,
 	(void)k;
 	(void)f;
 	(void)size;
-	if (d)
+	if (d) {
 		((struct seat_probe *)d)->maps++;
-	else
+	} else {
 		keyboard_maps++;
+	}
 	close(fd);
 }
 static void keyboard_enter(void *d, struct wl_keyboard *k, uint32_t serial,
@@ -979,8 +989,9 @@ static void keyboard_enter(void *d, struct wl_keyboard *k, uint32_t serial,
 	(void)serial;
 	(void)s;
 	(void)keys;
-	if (!d)
+	if (!d) {
 		keyboard_focused_surface = s;
+	}
 }
 static void keyboard_leave(void *d, struct wl_keyboard *k, uint32_t serial,
 			   struct wl_surface *s) {
@@ -988,8 +999,9 @@ static void keyboard_leave(void *d, struct wl_keyboard *k, uint32_t serial,
 	(void)k;
 	(void)serial;
 	(void)s;
-	if (!d && keyboard_focused_surface == s)
+	if (!d && keyboard_focused_surface == s) {
 		keyboard_focused_surface = NULL;
+	}
 }
 static void keyboard_key(void *d, struct wl_keyboard *k, uint32_t serial,
 			 uint32_t time, uint32_t key, uint32_t state) {
@@ -999,10 +1011,11 @@ static void keyboard_key(void *d, struct wl_keyboard *k, uint32_t serial,
 	(void)time;
 	if (key == 30 && (state == WL_KEYBOARD_KEY_STATE_PRESSED ||
 			  state == WL_KEYBOARD_KEY_STATE_RELEASED)) {
-		if (d)
+		if (d) {
 			((struct seat_probe *)d)->keys++;
-		else
+		} else {
 			keyboard_keys++;
+		}
 	}
 }
 static void keyboard_mods(void *d, struct wl_keyboard *k, uint32_t serial,
@@ -1035,14 +1048,17 @@ static void pointer_enter(void *d, struct wl_pointer *p, uint32_t serial,
 	(void)surface;
 	(void)x;
 	(void)y;
-	if (!d)
+	if (!d) {
 		pointer_focused_surface = surface;
-	if (!d)
+	}
+	if (!d) {
 		pointer_enter_serial = serial;
-	if (d)
+	}
+	if (d) {
 		((struct seat_probe *)d)->enters++;
-	else
+	} else {
 		pointer_enters++;
+	}
 }
 static void pointer_leave(void *d, struct wl_pointer *p, uint32_t serial,
 			  struct wl_surface *s) {
@@ -1050,8 +1066,9 @@ static void pointer_leave(void *d, struct wl_pointer *p, uint32_t serial,
 	(void)p;
 	(void)serial;
 	(void)s;
-	if (!d && pointer_focused_surface == s)
+	if (!d && pointer_focused_surface == s) {
 		pointer_focused_surface = NULL;
+	}
 }
 static void pointer_motion(void *d, struct wl_pointer *p, uint32_t time,
 			   wl_fixed_t x, wl_fixed_t y) {
@@ -1069,13 +1086,15 @@ static void pointer_button(void *d, struct wl_pointer *p, uint32_t serial,
 	(void)time;
 	if (button == 272 && (state == WL_POINTER_BUTTON_STATE_PRESSED ||
 			      state == WL_POINTER_BUTTON_STATE_RELEASED)) {
-		if (d)
+		if (d) {
 			((struct seat_probe *)d)->buttons++;
-		else
+		} else {
 			pointer_buttons++;
+		}
 	}
-	if (state == WL_POINTER_BUTTON_STATE_PRESSED)
+	if (state == WL_POINTER_BUTTON_STATE_PRESSED) {
 		pointer_press_serial = serial;
+	}
 }
 static void pointer_axis(void *d, struct wl_pointer *p, uint32_t time,
 			 uint32_t axis, wl_fixed_t value) {
@@ -1113,8 +1132,9 @@ static void registry_global_remove(void *data, struct wl_registry *registry,
 	(void)data;
 	(void)registry;
 	(void)name;
-	if (name == transient_id)
+	if (name == transient_id) {
 		transient_removed = true;
+	}
 }
 
 static void xdg_surface_handle_configure(void *data,
@@ -1124,8 +1144,9 @@ static void xdg_surface_handle_configure(void *data,
 	configured = true;
 	/* Surfaces that need their own first configure pass a flag; the shared
 	 * one can be set by an unrelated surface's configure. */
-	if (data != NULL)
+	if (data != NULL) {
 		*(bool *)data = true;
+	}
 }
 
 static const struct xdg_surface_listener xdg_surface_listener = {
@@ -1222,10 +1243,11 @@ static const struct wl_output_listener output_listener = {
 static void capabilities(void *d, struct wl_seat *s, uint32_t caps) {
 	(void)d;
 	(void)s;
-	if (d)
+	if (d) {
 		((struct seat_probe *)d)->caps = caps;
-	else
+	} else {
 		main_caps = caps;
+	}
 }
 static const struct wl_seat_listener seat_listener = {.capabilities =
 							  capabilities};
@@ -1323,8 +1345,9 @@ static void manager_head(void *d, struct zwlr_output_manager_v1 *m,
 			 struct zwlr_output_head_v1 *head) {
 	(void)d;
 	(void)m;
-	if (head_count >= 8)
+	if (head_count >= 8) {
 		abort();
+	}
 	heads[head_count].head = head;
 	zwlr_output_head_v1_add_listener(head, &head_listener,
 					 &heads[head_count++]);
@@ -1348,10 +1371,12 @@ static void registry_global(void *data, struct wl_registry *registry,
 	(void)version;
 
 	printf("global %s %u\n", interface, version);
-	if (strcmp(interface, "zwp_linux_dmabuf_v1") == 0)
+	if (strcmp(interface, "zwp_linux_dmabuf_v1") == 0) {
 		dmabuf_count++;
-	if (strcmp(interface, "zwp_relative_pointer_manager_v1") == 0)
+	}
+	if (strcmp(interface, "zwp_relative_pointer_manager_v1") == 0) {
 		relative_count++;
+	}
 #define BIND(n, obj, ver)                                                      \
 	if (strcmp(interface, n##_interface.name) == 0) {                      \
 		obj = wl_registry_bind(registry, name, &n##_interface, ver);   \
@@ -1553,8 +1578,9 @@ static void source_send(void *d, struct ext_data_control_source_v1 *s,
 	(void)d;
 	(void)s;
 	if (strcmp(mime, "text/plain") != 0 ||
-	    write(fd, payload, sizeof(payload)) != (ssize_t)sizeof(payload))
+	    write(fd, payload, sizeof(payload)) != (ssize_t)sizeof(payload)) {
 		abort();
+	}
 	close(fd);
 }
 static void source_cancel(void *d, struct ext_data_control_source_v1 *s) {
@@ -1584,16 +1610,18 @@ static void selection(void *d, struct ext_data_control_device_v1 *dev,
 		      struct ext_data_control_offer_v1 *offer) {
 	(void)d;
 	(void)dev;
-	if (clipboard_offer)
+	if (clipboard_offer) {
 		ext_data_control_offer_v1_destroy(clipboard_offer);
+	}
 	clipboard_offer = offer;
 }
 static void primary_selection(void *d, struct ext_data_control_device_v1 *dev,
 			      struct ext_data_control_offer_v1 *offer) {
 	(void)d;
 	(void)dev;
-	if (control_primary_offer)
+	if (control_primary_offer) {
 		ext_data_control_offer_v1_destroy(control_primary_offer);
+	}
 	control_primary_offer = offer;
 }
 static void finished(void *d, struct ext_data_control_device_v1 *dev) {
@@ -1638,16 +1666,18 @@ static void wlr_selection(void *d, struct zwlr_data_control_device_v1 *dev,
 			  struct zwlr_data_control_offer_v1 *offer) {
 	(void)d;
 	(void)dev;
-	if (wlr_offer)
+	if (wlr_offer) {
 		zwlr_data_control_offer_v1_destroy(wlr_offer);
+	}
 	wlr_offer = offer;
 }
 static void wlr_primary(void *d, struct zwlr_data_control_device_v1 *dev,
 			struct zwlr_data_control_offer_v1 *offer) {
 	(void)d;
 	(void)dev;
-	if (offer)
+	if (offer) {
 		zwlr_data_control_offer_v1_destroy(offer);
+	}
 }
 static void wlr_finished(void *d, struct zwlr_data_control_device_v1 *dev) {
 	(void)d;
@@ -1681,8 +1711,9 @@ static void primary_changed(void *d,
 			    struct zwp_primary_selection_offer_v1 *offer) {
 	(void)d;
 	(void)dev;
-	if (primary_offer)
+	if (primary_offer) {
 		zwp_primary_selection_offer_v1_destroy(primary_offer);
+	}
 	primary_offer = offer;
 }
 static const struct zwp_primary_selection_device_v1_listener
@@ -1799,12 +1830,14 @@ static int configure_scale(struct wl_display *display, double scale, bool apply,
 		    ch, i == 0 ? wl_fixed_from_double(scale) : h->scale);
 	}
 	configuration_result = 0;
-	if (apply)
+	if (apply) {
 		zwlr_output_configuration_v1_apply(config);
-	else
+	} else {
 		zwlr_output_configuration_v1_test(config);
-	while (!configuration_result)
+	}
+	while (!configuration_result) {
 		REQUIRE(wl_display_roundtrip(display) >= 0);
+	}
 	REQUIRE(configuration_result == expected);
 	zwlr_output_configuration_v1_destroy(config);
 	return 0;
@@ -1845,8 +1878,9 @@ int main(void) {
 	wl_registry_add_listener(registry, &registry_listener, NULL);
 	REQUIRE(wl_display_roundtrip(display) >= 0);
 	REQUIRE(compositor && wm_base && shm && seat && output);
-	if (getenv("SHALE_IME_TEST"))
+	if (getenv("SHALE_IME_TEST")) {
 		return run_ime(display);
+	}
 	struct ext_data_control_device_v1 *device = NULL;
 	if (control) {
 		device =
@@ -1885,11 +1919,13 @@ int main(void) {
 		    xdg_wm_dialog_v1_get_xdg_dialog(dialog_manager, toplevel);
 	}
 	xdg_toplevel_set_app_id(toplevel, "desktop-protocol-test");
-	if (getenv("SHALE_INITIAL_FULLSCREEN"))
+	if (getenv("SHALE_INITIAL_FULLSCREEN")) {
 		xdg_toplevel_set_fullscreen(toplevel, output);
+	}
 	wl_surface_commit(surface);
-	while (!configured)
+	while (!configured) {
 		REQUIRE(wl_display_dispatch(display) >= 0);
+	}
 	struct wl_buffer *buffer = make_buffer(100, 100);
 	wl_surface_attach(surface, buffer, 0, 0);
 	wl_surface_damage(surface, 0, 0, 100, 100);
@@ -1912,12 +1948,15 @@ int main(void) {
 		REQUIRE(wl_display_dispatch_pending(display) >= 0);
 		REQUIRE(wl_display_flush(display) >= 0);
 		REQUIRE(poll(fds, 2, -1) >= 0);
-		if (fds[1].revents & POLLIN)
+		if (fds[1].revents & POLLIN) {
 			REQUIRE(wl_display_dispatch(display) >= 0);
-		if (!(fds[0].revents & POLLIN))
+		}
+		if (!(fds[0].revents & POLLIN)) {
 			continue;
-		if (!fgets(command, sizeof(command), stdin))
+		}
+		if (!fgets(command, sizeof(command), stdin)) {
 			break;
+		}
 		if (!strcmp(command, "gamma\n")) {
 			REQUIRE(gamma_manager);
 			struct zwlr_gamma_control_v1 *gamma =
@@ -1968,8 +2007,9 @@ int main(void) {
 			   !strcmp(command, "primary\n")) {
 			REQUIRE(control && device);
 			bool test_primary = !strcmp(command, "primary\n");
-			if (test_primary)
+			if (test_primary) {
 				REQUIRE(primary);
+			}
 			struct ext_data_control_source_v1 *clip =
 			    ext_data_control_manager_v1_create_data_source(
 				control);
@@ -1983,13 +2023,15 @@ int main(void) {
 			ext_data_control_source_v1_offer(clip, "text/plain");
 			ext_data_control_source_v1_offer(prim, "text/plain");
 			ext_data_control_device_v1_set_selection(device, clip);
-			if (test_primary)
+			if (test_primary) {
 				ext_data_control_device_v1_set_primary_selection(
 				    device, prim);
+			}
 			REQUIRE(wl_display_roundtrip(display) >= 0);
 			REQUIRE(transfer(display, false) == 0);
-			if (test_primary)
+			if (test_primary) {
 				REQUIRE(transfer(display, true) == 0);
+			}
 		} else if (!strcmp(command, "inhibit\n")) {
 			REQUIRE(idle_manager && inhibitor == NULL);
 			inhibitor =
@@ -2168,8 +2210,9 @@ int main(void) {
 						  &xdg_toplevel_listener, NULL);
 			xdg_toplevel_set_parent(child_top, toplevel);
 			wl_surface_commit(child_surface);
-			while (!child_configured)
+			while (!child_configured) {
 				REQUIRE(wl_display_dispatch(display) >= 0);
+			}
 			struct wl_buffer *child_buffer = make_buffer(100, 100);
 			wl_surface_attach(child_surface, child_buffer, 0, 0);
 			wl_surface_commit(child_surface);
@@ -2209,9 +2252,10 @@ int main(void) {
 					wl_surface_damage(surface, 0, 0, 100,
 							  100);
 					wl_surface_commit(surface);
-					while (!frame.done)
+					while (!frame.done) {
 						REQUIRE(wl_display_dispatch(
 							    display) >= 0);
+					}
 				}
 				REQUIRE(wl_display_roundtrip(display) >= 0);
 				printf("foreign-idle: round %d title=%u "
@@ -2222,8 +2266,9 @@ int main(void) {
 				REQUIRE(foreign_title_events == titles &&
 					foreign_app_id_events == app_ids &&
 					foreign_done_events == dones);
-				if (round > 0)
+				if (round > 0) {
 					break;
+				}
 				/* A real title change is still reported,
 				 * exactly once. */
 				xdg_toplevel_set_title(toplevel,
@@ -2401,9 +2446,10 @@ int main(void) {
 								"drag-target");
 					configured = false;
 					wl_surface_commit(target_surface);
-					while (!configured)
+					while (!configured) {
 						REQUIRE(wl_display_dispatch(
 							    display) >= 0);
+					}
 					target_buffer = make_buffer(100, 100);
 					wl_surface_attach(target_surface,
 							  target_buffer, 0, 0);
@@ -2488,8 +2534,9 @@ int main(void) {
 			}
 			REQUIRE(pointer_enters > enters &&
 				pointer_buttons >= buttons + 1);
-			if (!is_drag)
+			if (!is_drag) {
 				REQUIRE(pointer_buttons == buttons + 2);
+			}
 			zwlr_virtual_pointer_v1_destroy(virtual);
 		} else if (!strcmp(command, "virtual-keyboard\n") ||
 			   !strcmp(command, "keyboard-keepalive\n") ||
@@ -2574,10 +2621,11 @@ int main(void) {
 				zwp_keyboard_shortcuts_inhibitor_v1_destroy(
 				    shortcut_inhibitor);
 			}
-			if (!strcmp(command, "keyboard-keepalive\n"))
+			if (!strcmp(command, "keyboard-keepalive\n")) {
 				kept_keyboard = virtual;
-			else
+			} else {
 				zwp_virtual_keyboard_v1_destroy(virtual);
+			}
 		} else if (!strcmp(command, "keyboard-release\n")) {
 			REQUIRE(kept_keyboard);
 			zwp_virtual_keyboard_v1_destroy(kept_keyboard);
@@ -2650,8 +2698,9 @@ int main(void) {
 				export_dmabuf, 1, output);
 			zwlr_export_dmabuf_frame_v1_add_listener(
 			    frame, &dmabuf_export_listener, NULL);
-			while (!export_done)
+			while (!export_done) {
 				REQUIRE(wl_display_dispatch(display) >= 0);
+			}
 			REQUIRE(export_valid);
 			printf(
 			    "DMA-BUF export: %s, %u valid plane FDs closed\n",
@@ -2746,10 +2795,12 @@ int main(void) {
 			ext_workspace_manager_v1_commit(workspace_manager);
 			REQUIRE(wl_display_roundtrip(display) >= 0);
 			REQUIRE(wl_display_roundtrip(display) >= 0);
-			for (unsigned i = 0; i < workspace_count; i++)
+			for (unsigned i = 0; i < workspace_count; i++) {
 				if (!strcmp(workspaces[i].name,
-					    "protocol-workspace"))
+					    "protocol-workspace")) {
 					workspace_target = &workspaces[i];
+				}
+			}
 			REQUIRE(workspace_target &&
 				workspace_target->group == workspace_groups[0]);
 		} else if (!strcmp(command, "workspace-activate\n")) {
@@ -2785,8 +2836,9 @@ int main(void) {
 			for (unsigned i = 0; i < workspace_count; i++) {
 				if (!workspaces[i].removed &&
 				    (workspaces[i].state &
-				     EXT_WORKSPACE_HANDLE_V1_STATE_URGENT))
+				     EXT_WORKSPACE_HANDLE_V1_STATE_URGENT)) {
 					found = true;
+				}
 			}
 			REQUIRE(found ==
 				!strcmp(command, "workspace-assert-urgent\n"));
@@ -2809,8 +2861,9 @@ int main(void) {
 			/* Destroying an object must not erase committed
 			 * constraints. */
 			wp_fifo_v1_destroy(fifo);
-			while (!second.done)
+			while (!second.done) {
 				REQUIRE(wl_display_dispatch(display) >= 0);
+			}
 			REQUIRE(first.done &&
 				(uint32_t)(second.time - first.time) >= 8);
 			struct wp_commit_timer_v1 *timer =
@@ -2831,8 +2884,9 @@ int main(void) {
 						 &timed);
 			wl_surface_commit(surface);
 			wp_commit_timer_v1_destroy(timer);
-			while (!timed.done)
+			while (!timed.done) {
 				REQUIRE(wl_display_dispatch(display) >= 0);
+			}
 			REQUIRE(timed.received.tv_sec > target.tv_sec ||
 				(timed.received.tv_sec == target.tv_sec &&
 				 timed.received.tv_nsec >= target.tv_nsec));
@@ -2850,9 +2904,10 @@ int main(void) {
 				wl_callback_add_listener(
 				    cb, &pacing_frame_listener, &plain);
 				wl_surface_commit(surface);
-				while (!plain.done)
+				while (!plain.done) {
 					REQUIRE(wl_display_dispatch(display) >=
 						0);
+				}
 			}
 		} else if (!strcmp(command, "transient-seat\n")) {
 			REQUIRE(transient_manager && virtual_pointer_manager &&
@@ -3046,8 +3101,9 @@ int main(void) {
 			    xdg_surface_get_popup(px, xdg_surface, positioner);
 			xdg_popup_add_listener(popup, &popup_listener, NULL);
 			wl_surface_commit(ps);
-			while (!popup_configured)
+			while (!popup_configured) {
 				REQUIRE(wl_display_dispatch(display) >= 0);
+			}
 			REQUIRE(popup_x >= 0 && popup_y >= 0 &&
 				popup_x + popup_width <= parent_w &&
 				popup_y + popup_height <= parent_h);
@@ -3092,8 +3148,9 @@ int main(void) {
 				? ZWLR_LAYER_SURFACE_V1_KEYBOARD_INTERACTIVITY_EXCLUSIVE
 				: ZWLR_LAYER_SURFACE_V1_KEYBOARD_INTERACTIVITY_ON_DEMAND);
 			wl_surface_commit(test_layer_surface);
-			while (!layer_configured)
+			while (!layer_configured) {
 				REQUIRE(wl_display_dispatch(display) >= 0);
+			}
 			layer_buffer = make_buffer(layer_width, layer_height);
 			wl_surface_attach(test_layer_surface, layer_buffer, 0,
 					  0);

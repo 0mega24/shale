@@ -94,8 +94,9 @@ static bool overview_bounds(struct shale_server *server,
 	bool have = false;
 	for (struct shale_monitor *monitor = server->mon_head; monitor != NULL;
 	     monitor = monitor->next) {
-		if (!monitor_available(monitor))
+		if (!monitor_available(monitor)) {
 			continue;
+		}
 		struct wlr_box box = shale_monitor_content_rect(monitor);
 		if (!have) {
 			*bounds = box;
@@ -106,14 +107,18 @@ static bool overview_bounds(struct shale_server *server,
 		int bottom = bounds->y + bounds->height;
 		int box_right = box.x + box.width;
 		int box_bottom = box.y + box.height;
-		if (box.x < bounds->x)
+		if (box.x < bounds->x) {
 			bounds->x = box.x;
-		if (box.y < bounds->y)
+		}
+		if (box.y < bounds->y) {
 			bounds->y = box.y;
-		if (box_right > right)
+		}
+		if (box_right > right) {
 			right = box_right;
-		if (box_bottom > bottom)
+		}
+		if (box_bottom > bottom) {
 			bottom = box_bottom;
+		}
 		bounds->width = right - bounds->x;
 		bounds->height = bottom - bounds->y;
 	}
@@ -123,11 +128,14 @@ static bool overview_bounds(struct shale_server *server,
 static struct shale_desktop *desktop_by_id(struct shale_server *server,
 					   uint32_t id) {
 	for (struct shale_monitor *monitor = server->mon_head; monitor != NULL;
-	     monitor = monitor->next)
+	     monitor = monitor->next) {
 		for (struct shale_desktop *desktop = monitor->desk_head;
-		     desktop != NULL; desktop = desktop->next)
-			if (desktop->id == id)
+		     desktop != NULL; desktop = desktop->next) {
+			if (desktop->id == id) {
 				return desktop;
+			}
+		}
+	}
 	return NULL;
 }
 
@@ -145,14 +153,16 @@ static void card_buffers_clear(struct shale_overview_card *card) {
 
 static void card_free(struct shale_overview_card *card) {
 	card_buffers_clear(card);
-	if (card->tree != NULL)
+	if (card->tree != NULL) {
 		wlr_scene_node_destroy(&card->tree->node);
+	}
 	free(card);
 }
 
 static void workspace_free(struct shale_overview_workspace *workspace) {
-	if (workspace->tree != NULL)
+	if (workspace->tree != NULL) {
 		wlr_scene_node_destroy(&workspace->tree->node);
+	}
 	free(workspace);
 }
 
@@ -160,28 +170,34 @@ static int split_words(char *buffer, char **argv, int max) {
 	int argc = 0;
 	char *p = buffer;
 	while (*p != '\0' && argc < max) {
-		while (isspace((unsigned char)*p))
+		while (isspace((unsigned char)*p)) {
 			p++;
-		if (*p == '\0')
+		}
+		if (*p == '\0') {
 			break;
+		}
 		argv[argc++] = p;
-		while (*p != '\0' && !isspace((unsigned char)*p))
+		while (*p != '\0' && !isspace((unsigned char)*p)) {
 			p++;
-		if (*p != '\0')
+		}
+		if (*p != '\0') {
 			*p++ = '\0';
+		}
 	}
 	return argc;
 }
 
 static bool build_action(const char *tmpl, uint32_t id, char *out, size_t len) {
 	const char *needle = strstr(tmpl, "{}");
-	if (needle == NULL)
+	if (needle == NULL) {
 		return false;
+	}
 	char node[32];
 	snprintf(node, sizeof(node), "0x%x", id);
 	size_t prefix = (size_t)(needle - tmpl);
-	if (prefix + strlen(node) + strlen(needle + 2) + 1 > len)
+	if (prefix + strlen(node) + strlen(needle + 2) + 1 > len) {
 		return false;
+	}
 	memcpy(out, tmpl, prefix);
 	out[prefix] = '\0';
 	strcat(out, node);
@@ -205,10 +221,11 @@ static void dispatch_action(struct shale_server *server, const char *tmpl,
 		return;
 	}
 	struct ipc_response response = ipc_exec(server, &command, NULL);
-	if (response.status != IPC_OK)
+	if (response.status != IPC_OK) {
 		shale_log_error("overview action failed: %s",
 				response.payload != NULL ? response.payload
 							 : "error");
+	}
 	free(response.payload);
 }
 
@@ -245,8 +262,9 @@ static void overview_destroy(struct shale_server *server) {
 
 static void copy_scene_buffer(struct shale_overview_card *card,
 			      struct wlr_scene_buffer *source, int x, int y) {
-	if (source->buffer == NULL)
+	if (source->buffer == NULL) {
 		return;
+	}
 	struct shale_overview_buffer *record =
 	    shale_xcalloc(1, sizeof(*record));
 	if (record == NULL) {
@@ -308,29 +326,35 @@ static void copy_scene_buffer(struct shale_overview_card *card,
 		card->max_y = y + h;
 		card->have_bounds = true;
 	} else {
-		if (x < card->min_x)
+		if (x < card->min_x) {
 			card->min_x = x;
-		if (y < card->min_y)
+		}
+		if (y < card->min_y) {
 			card->min_y = y;
-		if (x + w > card->max_x)
+		}
+		if (x + w > card->max_x) {
 			card->max_x = x + w;
-		if (y + h > card->max_y)
+		}
+		if (y + h > card->max_y) {
 			card->max_y = y + h;
+		}
 	}
 }
 
 static void capture_node(struct shale_overview_card *card,
 			 struct wlr_scene_node *node, int x, int y, bool root) {
-	if (!root && !node->enabled)
+	if (!root && !node->enabled) {
 		return;
+	}
 	x += node->x;
 	y += node->y;
 	if (node->type == WLR_SCENE_NODE_BUFFER) {
 		copy_scene_buffer(card, wlr_scene_buffer_from_node(node), x, y);
 		return;
 	}
-	if (node->type != WLR_SCENE_NODE_TREE)
+	if (node->type != WLR_SCENE_NODE_TREE) {
 		return;
+	}
 	struct wlr_scene_tree *tree = wlr_scene_tree_from_node(node);
 	struct wlr_scene_node *child;
 	wl_list_for_each(child, &tree->children, link)
@@ -342,13 +366,15 @@ static bool capture_card(struct shale_overview_card *card,
 	card_buffers_clear(card);
 	wl_list_init(&card->buffers);
 	card->preview = wlr_scene_tree_create(card->tree);
-	if (card->preview == NULL)
+	if (card->preview == NULL) {
 		return false;
+	}
 	card->have_bounds = false;
 	card->capture_failed = false;
 	capture_node(card, &toplevel->scene_tree->node, 0, 0, true);
-	if (card->capture_failed || !card->have_bounds)
+	if (card->capture_failed || !card->have_bounds) {
 		return false;
+	}
 	card->source = (struct wlr_box){card->min_x, card->min_y,
 					card->max_x - card->min_x,
 					card->max_y - card->min_y};
@@ -362,8 +388,9 @@ static bool capture_card(struct shale_overview_card *card,
 }
 
 static bool app_matches(struct shale_toplevel *toplevel, const char *app_id) {
-	if (app_id == NULL)
+	if (app_id == NULL) {
 		return true;
+	}
 	const char *candidate = shale_toplevel_app_id(toplevel);
 	return candidate != NULL && strcmp(candidate, app_id) == 0;
 }
@@ -373,8 +400,9 @@ static bool add_card(struct collect_ctx *ctx, struct shale_node *node) {
 	    node->client->scene_tree == NULL ||
 	    (node->flags & NODE_FLAG_HIDDEN) ||
 	    node->client->scratchpad_entry != NULL ||
-	    !app_matches(node->client, ctx->app_id))
+	    !app_matches(node->client, ctx->app_id)) {
 		return true;
+	}
 	struct shale_overview_card *card;
 	wl_list_for_each(card, &ctx->server->overview.cards, link) {
 		if (card->node_id == node->id) {
@@ -388,8 +416,9 @@ static bool add_card(struct collect_ctx *ctx, struct shale_node *node) {
 		}
 	}
 	card = shale_xcalloc(1, sizeof(*card));
-	if (card == NULL)
+	if (card == NULL) {
 		return false;
+	}
 	wl_list_init(&card->buffers);
 	card->node_id = node->id;
 	card->desktop_id = ctx->desktop->id;
@@ -424,17 +453,20 @@ static bool add_card(struct collect_ctx *ctx, struct shale_node *node) {
 
 static void collect_leaf(struct shale_node *node, void *data) {
 	struct collect_ctx *ctx = data;
-	if (!ctx->failed && !add_card(ctx, node))
+	if (!ctx->failed && !add_card(ctx, node)) {
 		ctx->failed = true;
+	}
 }
 
 static void apply_card_box(struct shale_server *server,
 			   struct shale_overview_card *card, struct wlr_box box,
 			   double opacity) {
-	if (box.width < 1)
+	if (box.width < 1) {
 		box.width = 1;
-	if (box.height < 1)
+	}
+	if (box.height < 1) {
 		box.height = 1;
+	}
 	card->current = box;
 	struct shale_node *node = shale_tree_find_node(server, card->node_id);
 	struct wlr_buffer *icon_buffer = NULL;
@@ -445,8 +477,9 @@ static void apply_card_box(struct shale_server *server,
 		icon_buffer = icon->buffer;
 	}
 	if (card->icon) {
-		if (card->icon->buffer != icon_buffer)
+		if (card->icon->buffer != icon_buffer) {
 			wlr_scene_buffer_set_buffer(card->icon, icon_buffer);
+		}
 		int size = clamp_int(
 		    box.width < box.height ? box.width : box.height, 1, 32);
 		wlr_scene_buffer_set_dest_size(card->icon, size, size);
@@ -540,18 +573,21 @@ workspace_by_id(struct shale_server *server, uint32_t desktop_id) {
 
 static bool create_workspaces(struct shale_server *server) {
 	if (strcmp(server->overview.mode, "workspaces") != 0 &&
-	    strcmp(server->overview.mode, "activities") != 0)
+	    strcmp(server->overview.mode, "activities") != 0) {
 		return true;
+	}
 	for (struct shale_monitor *monitor = server->mon_head; monitor != NULL;
 	     monitor = monitor->next) {
-		if (!monitor_available(monitor))
+		if (!monitor_available(monitor)) {
 			continue;
+		}
 		for (struct shale_desktop *desktop = monitor->desk_head;
 		     desktop != NULL; desktop = desktop->next) {
 			struct shale_overview_workspace *workspace =
 			    shale_xcalloc(1, sizeof(*workspace));
-			if (workspace == NULL)
+			if (workspace == NULL) {
 				return false;
+			}
 			workspace->desktop_id = desktop->id;
 			workspace->monitor_id = monitor->id;
 			workspace->tree =
@@ -562,12 +598,14 @@ static bool create_workspaces(struct shale_server *server) {
 			shale_config_get_color(
 			    server, "overview.workspace_background_color",
 			    background);
-			if (workspace->tree != NULL)
+			if (workspace->tree != NULL) {
 				workspace->highlight = wlr_scene_rect_create(
 				    workspace->tree, 1, 1, selection);
-			if (workspace->tree != NULL)
+			}
+			if (workspace->tree != NULL) {
 				workspace->background = wlr_scene_rect_create(
 				    workspace->tree, 1, 1, background);
+			}
 			if (workspace->tree == NULL ||
 			    workspace->highlight == NULL ||
 			    workspace->background == NULL) {
@@ -617,10 +655,11 @@ static void card_set_target(struct shale_overview_card *card,
 	card->target =
 	    (struct wlr_box){target.x, target.y, target.width, target.height};
 	if (animate) {
-		if (card->current.width <= 0 || card->current.height <= 0)
+		if (card->current.width <= 0 || card->current.height <= 0) {
 			card->current = card->source_visible
 					    ? card->source
 					    : centered_scale(card->target, 0.8);
+		}
 		card->transition_from = card->current;
 	} else {
 		card->transition_from = card->source_visible
@@ -644,15 +683,17 @@ static void position_workspace_strip(struct shale_server *server, bool animate,
 	int band_height = 0;
 	for (struct shale_monitor *monitor = server->mon_head; monitor != NULL;
 	     monitor = monitor->next) {
-		if (!monitor_available(monitor))
+		if (!monitor_available(monitor)) {
 			continue;
+		}
 		int count = 0;
 		struct shale_overview_workspace *workspace;
 		wl_list_for_each(workspace, &server->overview.workspaces,
 				 link) if (workspace->monitor_id == monitor->id)
 		    count++;
-		if (count == 0)
+		if (count == 0) {
 			continue;
+		}
 		struct wlr_box content = shale_monitor_content_rect(monitor);
 		int gap = configured_gap;
 		int available_w = content.width - gap * (count + 1);
@@ -663,8 +704,9 @@ static void position_workspace_strip(struct shale_server *server, bool animate,
 		}
 		int available_h =
 		    (int)lround(content.height * height_ratio) - gap * 2;
-		if (available_h < 1)
+		if (available_h < 1) {
 			available_h = 1;
+		}
 		double scale_w = available_w / ((double)count * content.width);
 		double scale_h = available_h / (double)content.height;
 		double scale = scale_w < scale_h ? scale_w : scale_h;
@@ -677,8 +719,9 @@ static void position_workspace_strip(struct shale_server *server, bool animate,
 		int y = content.y + gap;
 		wl_list_for_each(workspace, &server->overview.workspaces,
 				 link) {
-			if (workspace->monitor_id != monitor->id)
+			if (workspace->monitor_id != monitor->id) {
 				continue;
+			}
 			workspace->target =
 			    (struct wlr_box){x, y, width, height};
 			workspace->transition_from =
@@ -690,11 +733,13 @@ static void position_workspace_strip(struct shale_server *server, bool animate,
 			x += width + gap;
 		}
 		int band = height + gap * 2;
-		if (band > band_height)
+		if (band > band_height) {
 			band_height = band;
+		}
 	}
-	if (out_band_height != NULL)
+	if (out_band_height != NULL) {
 		*out_band_height = band_height;
+	}
 }
 
 static bool layout_workspace_strip(struct shale_server *server, bool animate) {
@@ -713,8 +758,9 @@ static bool layout_workspace_strip(struct shale_server *server, bool animate) {
 		struct shale_desktop *desktop =
 		    desktop_by_id(server, card->desktop_id);
 		if (workspace == NULL || desktop == NULL ||
-		    desktop->monitor == NULL)
+		    desktop->monitor == NULL) {
 			return false;
+		}
 		struct wlr_box monitor =
 		    shale_monitor_content_rect(desktop->monitor);
 		int inset = clamp_int(gap / 3, 2, 16);
@@ -801,37 +847,43 @@ static bool build_layout(struct shale_server *server,
 	(void)monitor;
 	int count = card_count(server);
 	if (strcmp(server->overview.mode, "workspaces") == 0) {
-		if (!layout_workspace_strip(server, animate))
+		if (!layout_workspace_strip(server, animate)) {
 			return false;
+		}
 		goto animation;
 	}
 	int activities_band = 0;
-	if (strcmp(server->overview.mode, "activities") == 0)
+	if (strcmp(server->overview.mode, "activities") == 0) {
 		layout_activities_strip(server, animate, &activities_band);
+	}
 	if (count == 0) {
-		if (strcmp(server->overview.mode, "activities") == 0)
+		if (strcmp(server->overview.mode, "activities") == 0) {
 			goto animation;
+		}
 		return false;
 	}
 	struct shale_overview_layout_item *items =
 	    shale_xcalloc((size_t)count, sizeof(*items));
-	if (items == NULL)
+	if (items == NULL) {
 		return false;
+	}
 	int i = 0;
 	struct shale_overview_card *card;
 	bool ok = true;
 	if (strcmp(server->overview.mode, "switch") == 0) {
 		struct wlr_box bounds;
-		if (!overview_bounds(server, &bounds))
+		if (!overview_bounds(server, &bounds)) {
 			ok = false;
+		}
 		wl_list_for_each(card, &server->overview.cards, link)
 		    items[i++] = (struct shale_overview_layout_item){
 			.id = card->node_id,
 			.section_id = 0,
 			.source = {card->source.x, card->source.y,
 				   card->source.width, card->source.height}};
-		if (ok)
+		if (ok) {
 			ok = layout_items(server, items, (size_t)count, bounds);
+		}
 		if (ok) {
 			i = 0;
 			wl_list_for_each(card, &server->overview.cards, link)
@@ -840,12 +892,14 @@ static bool build_layout(struct shale_server *server,
 	} else {
 		for (struct shale_monitor *m = server->mon_head;
 		     m != NULL && ok; m = m->next) {
-			if (!monitor_available(m))
+			if (!monitor_available(m)) {
 				continue;
+			}
 			i = 0;
 			wl_list_for_each(card, &server->overview.cards, link) {
-				if (card->monitor_id != m->id)
+				if (card->monitor_id != m->id) {
 					continue;
+				}
 				items[i++] =
 				    (struct shale_overview_layout_item){
 					.id = card->node_id,
@@ -855,8 +909,9 @@ static bool build_layout(struct shale_server *server,
 						   card->source.width,
 						   card->source.height}};
 			}
-			if (i == 0)
+			if (i == 0) {
 				continue;
+			}
 			struct wlr_box bounds = shale_monitor_content_rect(m);
 			if (activities_band > 0) {
 				int band = clamp_int(activities_band, 0,
@@ -865,8 +920,9 @@ static bool build_layout(struct shale_server *server,
 				bounds.height -= band;
 			}
 			ok = layout_items(server, items, (size_t)i, bounds);
-			if (!ok)
+			if (!ok) {
 				break;
+			}
 			int j = 0;
 			wl_list_for_each(card, &server->overview.cards,
 					 link) if (card->monitor_id == m->id)
@@ -874,15 +930,17 @@ static bool build_layout(struct shale_server *server,
 		}
 	}
 	free(items);
-	if (!ok)
+	if (!ok) {
 		return false;
+	}
 
 animation:
 	if (animate) {
 		const char *profile =
 		    shale_config_get(server, "overview.animation");
-		if (profile == NULL || profile[0] == '\0')
+		if (profile == NULL || profile[0] == '\0') {
 			profile = "skippy";
+		}
 		const struct shale_anim_kind_spec *spec =
 		    shale_anim_profile_resolve_kind(server, profile,
 						    SHALE_ANIM_KIND_GEOMETRY);
@@ -901,30 +959,36 @@ static void select_workspace(struct shale_server *server,
 
 static void select_card(struct shale_server *server,
 			struct shale_overview_card *selected) {
-	if (selected == NULL || selected == server->overview.selected)
+	if (selected == NULL || selected == server->overview.selected) {
 		return;
-	if (server->overview.selected != NULL)
+	}
+	if (server->overview.selected != NULL) {
 		wlr_scene_node_set_enabled(
 		    &server->overview.selected->highlight->node, false);
+	}
 	server->overview.selected = selected;
 	wlr_scene_node_set_enabled(
 	    &selected->highlight->node,
 	    strcmp(server->overview.mode, "workspaces") != 0);
-	if (strcmp(server->overview.mode, "workspaces") == 0)
+	if (strcmp(server->overview.mode, "workspaces") == 0) {
 		select_workspace(server,
 				 workspace_by_id(server, selected->desktop_id));
+	}
 	wlr_scene_node_raise_to_top(&selected->tree->node);
 	shale_output_schedule_all_frames(server);
 }
 
 static void select_workspace(struct shale_server *server,
 			     struct shale_overview_workspace *selected) {
-	if (selected == NULL || selected == server->overview.selected_workspace)
+	if (selected == NULL ||
+	    selected == server->overview.selected_workspace) {
 		return;
-	if (server->overview.selected_workspace != NULL)
+	}
+	if (server->overview.selected_workspace != NULL) {
 		wlr_scene_node_set_enabled(
 		    &server->overview.selected_workspace->highlight->node,
 		    false);
+	}
 	server->overview.selected_workspace = selected;
 	wlr_scene_node_set_enabled(&selected->highlight->node, true);
 	shale_output_schedule_all_frames(server);
@@ -939,15 +1003,17 @@ static void select_workspace_next(struct shale_server *server, int direction) {
 		link = direction > 0
 			   ? server->overview.selected_workspace->link.next
 			   : server->overview.selected_workspace->link.prev;
-		if (link == &server->overview.workspaces)
+		if (link == &server->overview.workspaces) {
 			link = direction > 0 ? server->overview.workspaces.next
 					     : server->overview.workspaces.prev;
+		}
 	}
-	if (link != &server->overview.workspaces)
+	if (link != &server->overview.workspaces) {
 		select_workspace(
 		    server,
 		    wl_container_of(link, server->overview.selected_workspace,
 				    link));
+	}
 }
 
 static struct shale_overview_workspace *
@@ -964,13 +1030,15 @@ workspace_at(struct shale_server *server, double x, double y) {
 
 static void select_next(struct shale_server *server, int direction) {
 	struct shale_overview_card *selected = server->overview.selected;
-	if (selected == NULL)
+	if (selected == NULL) {
 		return;
+	}
 	struct wl_list *link =
 	    direction > 0 ? selected->link.next : selected->link.prev;
-	if (link == &server->overview.cards)
+	if (link == &server->overview.cards) {
 		link = direction > 0 ? server->overview.cards.next
 				     : server->overview.cards.prev;
+	}
 	select_card(server, wl_container_of(link, selected, link));
 }
 
@@ -1003,8 +1071,9 @@ static bool options_valid(const char *mode, const char *filter,
 static void start_transition(struct shale_server *server,
 			     enum shale_overview_phase phase) {
 	const char *profile = shale_config_get(server, "overview.animation");
-	if (profile == NULL || profile[0] == '\0')
+	if (profile == NULL || profile[0] == '\0') {
 		profile = "skippy";
+	}
 	enum shale_anim_kind kind = phase == SHALE_OVERVIEW_OPENING
 					? SHALE_ANIM_KIND_OPEN
 					: SHALE_ANIM_KIND_CLOSE;
@@ -1039,14 +1108,16 @@ void shale_overview_finish(struct shale_server *server) {
 
 void shale_overview_close(struct shale_server *server) {
 	if (server == NULL || !server->overview.active ||
-	    server->overview.phase == SHALE_OVERVIEW_CLOSING)
+	    server->overview.phase == SHALE_OVERVIEW_CLOSING) {
 		return;
+	}
 	start_transition(server, SHALE_OVERVIEW_CLOSING);
 }
 
 void shale_overview_abort(struct shale_server *server) {
-	if (server != NULL && server->overview.active)
+	if (server != NULL && server->overview.active) {
 		overview_destroy(server);
+	}
 }
 
 bool shale_overview_open(struct shale_server *server, char *err,
@@ -1071,16 +1142,21 @@ bool shale_overview_open_with_options(
 	const char *action = requested != NULL && requested->action != NULL
 				 ? requested->action
 				 : shale_config_get(server, "overview.action");
-	if (mode == NULL || mode[0] == '\0')
+	if (mode == NULL || mode[0] == '\0') {
 		mode = "expose";
-	if (filter == NULL || filter[0] == '\0')
+	}
+	if (filter == NULL || filter[0] == '\0') {
 		filter = "all-desktops";
-	if (layout == NULL || layout[0] == '\0')
+	}
+	if (layout == NULL || layout[0] == '\0') {
 		layout = "natural";
-	if (action == NULL || action[0] == '\0')
+	}
+	if (action == NULL || action[0] == '\0') {
 		action = DEFAULT_ACTION;
-	if (!options_valid(mode, filter, layout, action, err, errlen))
+	}
+	if (!options_valid(mode, filter, layout, action, err, errlen)) {
 		return false;
+	}
 	if (server->overview.active) {
 		if (strcmp(server->overview.mode, "switch") == 0 &&
 		    strcmp(mode, "switch") == 0) {
@@ -1089,8 +1165,9 @@ bool shale_overview_open_with_options(
 			    requested != NULL && requested->reverse ? -1 : 1);
 			return true;
 		}
-		if (server->overview.phase == SHALE_OVERVIEW_CLOSING)
+		if (server->overview.phase == SHALE_OVERVIEW_CLOSING) {
 			start_transition(server, SHALE_OVERVIEW_OPENING);
+		}
 		return true;
 	}
 	if (server->scene == NULL) {
@@ -1164,27 +1241,31 @@ bool shale_overview_open_with_options(
 	}
 	const char *app_id = NULL;
 	if (strcmp(filter, "current-app") == 0 &&
-	    server->focused_toplevel != NULL)
+	    server->focused_toplevel != NULL) {
 		app_id = shale_toplevel_app_id(server->focused_toplevel);
+	}
 	if (strcmp(filter, "current-app") == 0 &&
 	    (app_id == NULL || app_id[0] == '\0')) {
 		snprintf(err, errlen, "current-app requires a focused app id");
 		overview_destroy(server);
 		return false;
 	}
-	if (app_id != NULL)
+	if (app_id != NULL) {
 		snprintf(server->overview.app_id,
 			 sizeof(server->overview.app_id), "%s", app_id);
+	}
 	struct collect_ctx ctx = {.server = server, .app_id = app_id};
 	for (struct shale_monitor *candidate = server->mon_head;
 	     candidate != NULL; candidate = candidate->next) {
-		if (!monitor_available(candidate))
+		if (!monitor_available(candidate)) {
 			continue;
+		}
 		for (struct shale_desktop *desktop = candidate->desk_head;
 		     desktop != NULL; desktop = desktop->next) {
 			if (strcmp(filter, "current-desktop") == 0 &&
-			    desktop != candidate->desk)
+			    desktop != candidate->desk) {
 				continue;
+			}
 			ctx.desktop = desktop;
 			shale_tree_for_each_leaf(desktop->root, collect_leaf,
 						 &ctx);
@@ -1215,12 +1296,14 @@ bool shale_overview_open_with_options(
 	    apply_workspace_box(server, workspace, workspace->current, 0.0);
 	struct shale_overview_card *initial = NULL, *card;
 	wl_list_for_each(card, &server->overview.cards, link) {
-		if (initial == NULL)
+		if (initial == NULL) {
 			initial = card;
+		}
 		if (server->focused_toplevel != NULL &&
 		    server->focused_toplevel->node != NULL &&
-		    card->node_id == server->focused_toplevel->node->id)
+		    card->node_id == server->focused_toplevel->node->id) {
 			initial = card;
+		}
 		apply_card_box(server, card, card->current,
 			       card->source_visible ? 1.0 : 0.0);
 	}
@@ -1234,8 +1317,9 @@ bool shale_overview_open_with_options(
 		select_next(server, server->overview.reverse ? -1 : 1);
 		const char *release =
 		    shale_config_get(server, "overview.switch_release_key");
-		if (release == NULL || release[0] == '\0')
+		if (release == NULL || release[0] == '\0') {
 			release = "Super_L";
+		}
 		server->overview.release_key =
 		    xkb_keysym_from_name(release, XKB_KEYSYM_CASE_INSENSITIVE);
 	}
@@ -1246,16 +1330,18 @@ bool shale_overview_open_with_options(
 }
 
 static void commit_selected(struct shale_server *server) {
-	if (server->overview.selected == NULL)
+	if (server->overview.selected == NULL) {
 		return;
+	}
 	server->overview.action_pending = true;
 	server->overview.pending_node_id = server->overview.selected->node_id;
 	shale_overview_close(server);
 }
 
 static void commit_workspace(struct shale_server *server) {
-	if (server->overview.selected_workspace == NULL)
+	if (server->overview.selected_workspace == NULL) {
 		return;
+	}
 	server->overview.pending_desktop_id =
 	    server->overview.selected_workspace->desktop_id;
 	shale_overview_close(server);
@@ -1263,20 +1349,23 @@ static void commit_workspace(struct shale_server *server) {
 
 static void select_direction(struct shale_server *server, int dx, int dy) {
 	struct shale_overview_card *from = server->overview.selected;
-	if (from == NULL)
+	if (from == NULL) {
 		return;
+	}
 	double fx = from->target.x + from->target.width / 2.0;
 	double fy = from->target.y + from->target.height / 2.0;
 	double best_score = HUGE_VAL;
 	struct shale_overview_card *best = NULL, *card;
 	wl_list_for_each(card, &server->overview.cards, link) {
-		if (card == from)
+		if (card == from) {
 			continue;
+		}
 		double cx = card->target.x + card->target.width / 2.0;
 		double cy = card->target.y + card->target.height / 2.0;
 		double primary = dx != 0 ? (cx - fx) * dx : (cy - fy) * dy;
-		if (primary <= 0)
+		if (primary <= 0) {
 			continue;
+		}
 		double secondary = dx != 0 ? fabs(cy - fy) : fabs(cx - fx);
 		double score = primary + secondary * 2.0;
 		if (score < best_score) {
@@ -1299,12 +1388,14 @@ bool shale_overview_handle_key(struct shale_server *server, xkb_keysym_t keysym,
 	if (released) {
 		if (strcmp(server->overview.mode, "switch") == 0 &&
 		    keysym == server->overview.release_key &&
-		    server->overview.phase != SHALE_OVERVIEW_CLOSING)
+		    server->overview.phase != SHALE_OVERVIEW_CLOSING) {
 			commit_selected(server);
+		}
 		return true;
 	}
-	if (server->overview.phase == SHALE_OVERVIEW_CLOSING)
+	if (server->overview.phase == SHALE_OVERVIEW_CLOSING) {
 		return true;
+	}
 	if (strcmp(server->overview.mode, "workspaces") == 0) {
 		switch (keysym) {
 		case XKB_KEY_Escape:
@@ -1383,8 +1474,9 @@ static struct shale_overview_card *card_at(struct shale_server *server,
 }
 
 bool shale_overview_handle_motion(struct shale_server *server) {
-	if (!server->overview.active)
+	if (!server->overview.active) {
 		return false;
+	}
 	if (server->overview.phase != SHALE_OVERVIEW_CLOSING &&
 	    shale_config_get_bool(server, "overview.focus_follows_mouse",
 				  true)) {
@@ -1399,8 +1491,9 @@ bool shale_overview_handle_motion(struct shale_server *server) {
 				struct shale_overview_workspace *workspace =
 				    workspace_at(server, server->cursor->x,
 						 server->cursor->y);
-				if (workspace != NULL)
+				if (workspace != NULL) {
 					select_workspace(server, workspace);
+				}
 			}
 		}
 	}
@@ -1427,16 +1520,19 @@ bool shale_overview_handle_button(struct shale_server *server, uint32_t button,
 		bool has_strip =
 		    strcmp(server->overview.mode, "workspaces") == 0 ||
 		    strcmp(server->overview.mode, "activities") == 0;
-		if (has_strip && workspace != NULL)
+		if (has_strip && workspace != NULL) {
 			select_workspace(server, workspace);
-		if (card != NULL)
+		}
+		if (card != NULL) {
 			select_card(server, card);
+		}
 		if (button == BTN_LEFT && has_strip && workspace != NULL) {
 			server->overview.suppress_button_release = button;
-			if (card != NULL)
+			if (card != NULL) {
 				commit_selected(server);
-			else
+			} else {
 				commit_workspace(server);
+			}
 		} else if (button == BTN_LEFT && card != NULL) {
 			server->overview.suppress_button_release = button;
 			commit_selected(server);
@@ -1449,8 +1545,9 @@ bool shale_overview_handle_button(struct shale_server *server, uint32_t button,
 }
 
 void shale_overview_mark_dirty(struct shale_server *server, uint32_t node_id) {
-	if (server == NULL || !server->overview.active)
+	if (server == NULL || !server->overview.active) {
 		return;
+	}
 	struct shale_overview_card *card;
 	wl_list_for_each(card, &server->overview.cards,
 			 link) if (card->node_id == node_id) {
@@ -1461,16 +1558,18 @@ void shale_overview_mark_dirty(struct shale_server *server, uint32_t node_id) {
 }
 
 void shale_overview_request_rebuild(struct shale_server *server) {
-	if (server == NULL || !server->overview.active)
+	if (server == NULL || !server->overview.active) {
 		return;
+	}
 	server->overview.rebuild_pending = true;
 	shale_animation_kick(server);
 }
 
 static bool reconcile_cards(struct shale_server *server) {
 	struct shale_monitor *monitor = shale_focused_monitor(server);
-	if (monitor == NULL)
+	if (monitor == NULL) {
 		return false;
+	}
 	uint32_t selected_id = server->overview.selected != NULL
 				   ? server->overview.selected->node_id
 				   : 0;
@@ -1485,14 +1584,16 @@ static bool reconcile_cards(struct shale_server *server) {
 	};
 	for (struct shale_monitor *candidate = server->mon_head;
 	     candidate != NULL; candidate = candidate->next) {
-		if (!monitor_available(candidate))
+		if (!monitor_available(candidate)) {
 			continue;
+		}
 		for (struct shale_desktop *desktop = candidate->desk_head;
 		     desktop != NULL; desktop = desktop->next) {
 			if (strcmp(server->overview.filter,
 				   "current-desktop") == 0 &&
-			    desktop != candidate->desk)
+			    desktop != candidate->desk) {
 				continue;
+			}
 			ctx.desktop = desktop;
 			shale_tree_for_each_leaf(desktop->root, collect_leaf,
 						 &ctx);
@@ -1506,18 +1607,21 @@ static bool reconcile_cards(struct shale_server *server) {
 		}
 	}
 	wl_list_for_each_safe(card, tmp, &server->overview.cards, link) {
-		if (card->seen)
+		if (card->seen) {
 			continue;
-		if (server->overview.selected == card)
+		}
+		if (server->overview.selected == card) {
 			server->overview.selected = NULL;
+		}
 		wl_list_remove(&card->link);
 		card_free(card);
 	}
 	bool needs_windows = strcmp(server->overview.mode, "workspaces") != 0 &&
 			     strcmp(server->overview.mode, "activities") != 0;
 	if (ctx.failed || (card_count(server) == 0 && needs_windows) ||
-	    !build_layout(server, monitor, true))
+	    !build_layout(server, monitor, true)) {
 		return false;
+	}
 	wl_list_for_each(card, &server->overview.cards,
 			 link) if (card->node_id == selected_id)
 	    select_card(server, card);
@@ -1531,8 +1635,9 @@ static bool reconcile_cards(struct shale_server *server) {
 }
 
 bool shale_overview_tick(struct shale_server *server, uint32_t now) {
-	if (server == NULL || !server->overview.active)
+	if (server == NULL || !server->overview.active) {
 		return false;
+	}
 	if (server->overview.rebuild_pending &&
 	    server->overview.phase == SHALE_OVERVIEW_ACTIVE &&
 	    !reconcile_cards(server)) {
@@ -1550,17 +1655,19 @@ bool shale_overview_tick(struct shale_server *server, uint32_t now) {
 	double eased = shale_curve_eval(server->overview.transition_curve, raw);
 	float dim[4];
 	shale_config_get_color(server, "overview.dim_color", dim);
-	if (server->overview.phase == SHALE_OVERVIEW_OPENING)
+	if (server->overview.phase == SHALE_OVERVIEW_OPENING) {
 		dim[3] = (float)(server->overview.dim_alpha * eased);
-	else if (server->overview.phase == SHALE_OVERVIEW_CLOSING)
+	} else if (server->overview.phase == SHALE_OVERVIEW_CLOSING) {
 		dim[3] = (float)(server->overview.dim_alpha * (1.0 - eased));
+	}
 	wlr_scene_rect_set_color(server->overview.dim, dim);
 	if (server->overview.blur != NULL) {
 		float alpha = 1.0f;
-		if (server->overview.phase == SHALE_OVERVIEW_OPENING)
+		if (server->overview.phase == SHALE_OVERVIEW_OPENING) {
 			alpha = (float)eased;
-		else if (server->overview.phase == SHALE_OVERVIEW_CLOSING)
+		} else if (server->overview.phase == SHALE_OVERVIEW_CLOSING) {
 			alpha = (float)(1.0 - eased);
+		}
 		wlr_scene_blur_set_alpha(server->overview.blur, alpha);
 	}
 	struct shale_overview_card *card;
@@ -1608,8 +1715,9 @@ bool shale_overview_tick(struct shale_server *server, uint32_t now) {
 		if (server->overview.phase == SHALE_OVERVIEW_OPENING) {
 			box = lerp_box(card->transition_from, card->target,
 				       eased);
-			if (!card->source_visible)
+			if (!card->source_visible) {
 				opacity = eased;
+			}
 		} else if (server->overview.phase == SHALE_OVERVIEW_CLOSING) {
 			struct wlr_box dest =
 			    card->source_visible
@@ -1623,8 +1731,9 @@ bool shale_overview_tick(struct shale_server *server, uint32_t now) {
 		}
 		apply_card_box(server, card, box, opacity);
 	}
-	if (raw < 1.0)
+	if (raw < 1.0) {
 		return true;
+	}
 	if (server->overview.phase == SHALE_OVERVIEW_OPENING) {
 		server->overview.phase = SHALE_OVERVIEW_ACTIVE;
 		/* One settled frame also services commits/topology changes that
@@ -1644,27 +1753,31 @@ bool shale_overview_tick(struct shale_server *server, uint32_t now) {
 			if (desktop != NULL) {
 				shale_desktop_focus(server, desktop);
 				if (desktop->focus != NULL &&
-				    desktop->focus->client != NULL)
+				    desktop->focus->client != NULL) {
 					shale_focus_toplevel(
 					    desktop->focus->client,
 					    shale_toplevel_surface(
 						desktop->focus->client));
+				}
 			}
-		} else if (pending)
+		} else if (pending) {
 			dispatch_action(server, action, node_id);
+		}
 		return false;
 	}
 	if (server->overview.layout_animating) {
-		if (layout_t < 1.0)
+		if (layout_t < 1.0) {
 			return true;
+		}
 		server->overview.layout_animating = false;
 	}
 	/* Source commits only set dirty. Reconciliation here coalesces any
 	 * number of commits into one retained-buffer replacement per output
 	 * frame. */
 	wl_list_for_each(card, &server->overview.cards, link) {
-		if (!card->dirty)
+		if (!card->dirty) {
 			continue;
+		}
 		struct shale_node *node =
 		    shale_tree_find_node(server, card->node_id);
 		if (node != NULL && node->client != NULL &&
@@ -1677,9 +1790,10 @@ bool shale_overview_tick(struct shale_server *server, uint32_t now) {
 				    old.height != card->source.height) {
 					struct shale_monitor *monitor =
 					    shale_focused_monitor(server);
-					if (monitor != NULL)
+					if (monitor != NULL) {
 						build_layout(server, monitor,
 							     true);
+					}
 				}
 			}
 		}
@@ -1688,6 +1802,7 @@ bool shale_overview_tick(struct shale_server *server, uint32_t now) {
 }
 
 void shale_overview_ensure_on_top(struct shale_server *server) {
-	if (server->overview.active && server->overview.scene_tree != NULL)
+	if (server->overview.active && server->overview.scene_tree != NULL) {
 		wlr_scene_node_raise_to_top(&server->overview.scene_tree->node);
+	}
 }

@@ -59,8 +59,9 @@ static void build_grid(struct shale_server *server) {
 }
 
 static void free_tree(struct shale_node *n) {
-	if (n == NULL)
+	if (n == NULL) {
 		return;
+	}
 	free_tree(n->first_child);
 	free_tree(n->second_child);
 	free(n);

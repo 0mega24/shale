@@ -11,13 +11,15 @@ static bool inspect_state(struct wlr_backend *backend,
 			  const struct wlr_backend_output_state *states,
 			  size_t len) {
 	(void)backend;
-	if (len != 1 || !(states[0].base.committed & WLR_OUTPUT_STATE_MODE))
+	if (len != 1 || !(states[0].base.committed & WLR_OUTPUT_STATE_MODE)) {
 		return false;
+	}
 	const struct wlr_output_state *state = &states[0].base;
 	if (expected_mode) {
 		if (state->mode_type == WLR_OUTPUT_STATE_MODE_FIXED &&
-		    state->mode == expected_mode)
+		    state->mode == expected_mode) {
 			observed++;
+		}
 	} else if (state->mode_type == WLR_OUTPUT_STATE_MODE_CUSTOM &&
 		   state->custom_mode.width == expected_width &&
 		   state->custom_mode.height == expected_height &&
@@ -49,26 +51,30 @@ int main(void) {
 	char err[128];
 	expected_mode = &preferred;
 	if (shale_output_configure(&server, &wrapper, &config, err,
-				   sizeof(err)))
+				   sizeof(err))) {
 		return 1;
+	}
 	expected_mode = &fast;
 	config.refresh_mhz = 144000;
 	if (shale_output_configure(&server, &wrapper, &config, err,
-				   sizeof(err)))
+				   sizeof(err))) {
 		return 1;
+	}
 	preferred.preferred = false;
 	config.refresh_mhz = 0;
 	if (shale_output_configure(&server, &wrapper, &config, err,
-				   sizeof(err)))
+				   sizeof(err))) {
 		return 1;
+	}
 	expected_mode = NULL;
 	expected_width = 2560;
 	expected_height = 1440;
 	expected_refresh = 75000;
 	config.refresh_mhz = 75000;
 	if (shale_output_configure(&server, &wrapper, &config, err,
-				   sizeof(err)))
+				   sizeof(err))) {
 		return 1;
+	}
 	expected_width = 1920;
 	expected_height = 1080;
 	expected_refresh = 0;
@@ -76,8 +82,9 @@ int main(void) {
 	config.height = 1080;
 	config.refresh_mhz = 0;
 	if (shale_output_configure(&server, &wrapper, &config, err,
-				   sizeof(err)))
+				   sizeof(err))) {
 		return 1;
+	}
 	wl_list_remove(&wrapper.link);
 	wl_list_remove(&preferred.link);
 	wl_list_remove(&fast.link);

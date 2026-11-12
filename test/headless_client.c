@@ -123,14 +123,17 @@ static void benchmark_buffer_init(struct benchmark_buffer *buffer, int w,
 				  int h) {
 	buffer->size = (size_t)w * h * sizeof(uint32_t);
 	int fd = memfd_create("shale-benchmark-buffer", 0);
-	if (fd < 0 || ftruncate(fd, buffer->size) < 0)
+	if (fd < 0 || ftruncate(fd, buffer->size) < 0) {
 		exit(1);
+	}
 	buffer->pixels =
 	    mmap(NULL, buffer->size, PROT_READ | PROT_WRITE, MAP_SHARED, fd, 0);
-	if (buffer->pixels == MAP_FAILED)
+	if (buffer->pixels == MAP_FAILED) {
 		exit(1);
-	for (int i = 0; i < w * h; i++)
+	}
+	for (int i = 0; i < w * h; i++) {
 		buffer->pixels[i] = 0xff204060;
+	}
 	struct wl_shm_pool *pool = wl_shm_create_pool(shm, fd, buffer->size);
 	buffer->buffer = wl_shm_pool_create_buffer(pool, 0, w, h, w * 4,
 						   WL_SHM_FORMAT_ARGB8888);
@@ -154,8 +157,9 @@ static struct wl_buffer *make_buffer(int w, int h) {
 	if (color != NULL && strlen(color) == 6) {
 		uint32_t rgb = (uint32_t)strtoul(color, NULL, 16);
 		uint32_t *px = (uint32_t *)data;
-		for (int i = 0; i < w * h; i++)
+		for (int i = 0; i < w * h; i++) {
 			px[i] = 0xff000000u | rgb;
+		}
 	} else {
 		memset(data, 0x80, size);
 	}
@@ -219,8 +223,9 @@ int main(void) {
 		    (sscanf(size, "%dx%d", &buffer_width, &buffer_height) !=
 			 2 ||
 		     buffer_width < 128 || buffer_height < 128 ||
-		     buffer_width > 4096 || buffer_height > 4096))
+		     buffer_width > 4096 || buffer_height > 4096)) {
 			return 1;
+		}
 	}
 	struct wl_buffer *buffer = make_buffer(buffer_width, buffer_height);
 	wl_surface_attach(surface, buffer, 0, 0);
@@ -244,13 +249,15 @@ int main(void) {
 			if (sscanf(command,
 				   animate ? "animate %d %d" : "frames %d %d",
 				   &frames, &full) != 2 ||
-			    frames < 1 || frames > 10000)
+			    frames < 1 || frames > 10000) {
 				break;
+			}
 			if (animate && dynamic[0].buffer == NULL) {
-				for (int i = 0; i < 2; i++)
+				for (int i = 0; i < 2; i++) {
 					benchmark_buffer_init(&dynamic[i],
 							      buffer_width,
 							      buffer_height);
+				}
 			}
 			for (int i = 0; i < frames; i++) {
 				int x = full	  ? 0
@@ -269,8 +276,9 @@ int main(void) {
 					    &dynamic[animation_frame % 2];
 					while (!next->released) {
 						if (wl_display_dispatch(
-							display) < 0)
+							display) < 0) {
 							return 1;
+						}
 					}
 					for (int py = y; py < y + h; py++) {
 						for (int px = x; px < x + w;
@@ -303,8 +311,9 @@ int main(void) {
 				wl_surface_damage_buffer(surface, x, y, w, h);
 				wl_surface_commit(surface);
 				while (!done) {
-					if (wl_display_dispatch(display) < 0)
+					if (wl_display_dispatch(display) < 0) {
 						return 1;
+					}
 				}
 			}
 			printf("%s done %d\n", animate ? "animate" : "frames",

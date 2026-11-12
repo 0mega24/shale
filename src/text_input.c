@@ -73,19 +73,23 @@ static void synchronize(struct shale_text_inputs *owner) {
 				 wl_resource_get_client(focus->resource)
 			? focus
 			: NULL;
-		if (input->focused_surface == target)
+		if (input->focused_surface == target) {
 			continue;
+		}
 		entry->enabled_for_focus = false;
-		if (input->focused_surface)
+		if (input->focused_surface) {
 			wlr_text_input_v3_send_leave(input);
-		if (target)
+		}
+		if (target) {
 			wlr_text_input_v3_send_enter(input, target);
+		}
 	}
 	wl_signal_emit_mutable(&owner->changed, NULL);
 }
 void shale_text_input_refresh(struct shale_server *s) {
-	if (s->text_inputs)
+	if (s->text_inputs) {
 		synchronize(s->text_inputs);
+	}
 }
 static void focus_changed(struct wl_listener *listener, void *data) {
 	(void)data;
@@ -111,16 +115,18 @@ static void new_input(struct wl_listener *listener, void *data) {
 	synchronize(owner);
 }
 struct wlr_text_input_v3 *shale_text_input_active(struct shale_server *s) {
-	if (!s->text_inputs || s->session_locked)
+	if (!s->text_inputs || s->session_locked) {
 		return NULL;
+	}
 	struct text_input_entry *entry;
 	wl_list_for_each(entry, &s->text_inputs->entries, link) {
 		struct wlr_text_input_v3 *input = entry->input;
 		if (input->seat == s->seat && entry->enabled_for_focus &&
 		    input->current_enabled && input->focused_surface &&
 		    input->focused_surface ==
-			s->seat->keyboard_state.focused_surface)
+			s->seat->keyboard_state.focused_surface) {
 			return input;
+		}
 	}
 	return NULL;
 }
@@ -148,8 +154,9 @@ bool shale_text_input_init(struct shale_server *s) {
 }
 void shale_text_input_finish(struct shale_server *s) {
 	struct shale_text_inputs *owner = s->text_inputs;
-	if (!owner)
+	if (!owner) {
 		return;
+	}
 	struct text_input_entry *entry, *tmp;
 	wl_list_for_each_safe(entry, tmp, &owner->entries, link)
 	    destroyed(&entry->destroy, NULL);

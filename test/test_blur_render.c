@@ -125,25 +125,29 @@ static struct wlr_output *create_output(struct wlr_backend *backend,
  * descriptors by taking the maximum. This fixture owns one renderer context. */
 static uint64_t gpu_render_time(void) {
 	DIR *directory = opendir("/proc/self/fdinfo");
-	if (directory == NULL)
+	if (directory == NULL) {
 		return 0;
+	}
 	uint64_t maximum = 0;
 	struct dirent *entry;
 	while ((entry = readdir(directory)) != NULL) {
-		if (entry->d_name[0] == '.')
+		if (entry->d_name[0] == '.') {
 			continue;
+		}
 		char path[512], line[256];
 		snprintf(path, sizeof(path), "/proc/self/fdinfo/%s",
 			 entry->d_name);
 		FILE *file = fopen(path, "r");
-		if (file == NULL)
+		if (file == NULL) {
 			continue;
+		}
 		while (fgets(line, sizeof(line), file) != NULL) {
 			uint64_t value;
 			if (sscanf(line, "drm-engine-render: %" SCNu64,
 				   &value) == 1 &&
-			    value > maximum)
+			    value > maximum) {
 				maximum = value;
+			}
 		}
 		fclose(file);
 	}
@@ -244,8 +248,9 @@ int main(int argc, char **argv) {
 		wlr_scene_rect_set_color(windows[0].cursor,
 					 (float[4]){i % 2, i % 2, i % 2, 1});
 		uint64_t area = render(scene_output, incremental);
-		if (i >= 4)
+		if (i >= 4) {
 			local_area += area;
+		}
 		wlr_damage_ring_add_whole(&reference_scene_output->damage_ring);
 		render(reference_scene_output, reference);
 		assert(pixels_match(incremental, reference));
@@ -260,8 +265,9 @@ int main(int argc, char **argv) {
 	    calloc(1, sizeof(*terminal) + pixels_size);
 	assert(terminal);
 	wlr_buffer_init(&terminal->base, &terminal_impl, width, height);
-	for (size_t p = 0; p < (size_t)width * height; p++)
+	for (size_t p = 0; p < (size_t)width * height; p++) {
 		terminal->pixels[p] = 0xff204060;
+	}
 	struct wlr_scene_buffer *terminal_node =
 	    wlr_scene_buffer_create(&scene->tree, &terminal->base);
 	assert(terminal_node);
@@ -324,11 +330,13 @@ int main(int argc, char **argv) {
 		wl_event_loop_dispatch(loop, 20);
 		wlr_scene_rect_set_color(graph,
 					 (float[4]){i % 2, i % 2, i % 2, 1});
-		if (i == 8)
+		if (i == 8) {
 			wlr_scene_node_set_position(&graph->node, 98, 200);
+		}
 		uint64_t area = render(scene_output, incremental);
-		if (i >= 4 && i < 8)
+		if (i >= 4 && i < 8) {
 			assert(area < (uint64_t)width * height / 8);
+		}
 		wlr_damage_ring_add_whole(&reference_scene_output->damage_ring);
 		render(reference_scene_output, reference);
 		assert(pixels_match(incremental, reference));
@@ -343,24 +351,31 @@ int main(int argc, char **argv) {
 			wlr_scene_blur_set_size(windows[0].blur, 500, 180);
 			wlr_scene_rect_set_size(windows[0].tint, 500, 180);
 		}
-		if (i == 6)
+		if (i == 6) {
 			wlr_scene_node_set_position(&windows[1].tree->node, 40,
 						    220);
-		if (i == 10)
+		}
+		if (i == 10) {
 			wlr_scene_node_set_enabled(&windows[2].tree->node,
 						   false);
-		if (i == 12)
+		}
+		if (i == 12) {
 			wlr_scene_node_set_enabled(&windows[2].tree->node,
 						   true);
-		if (i == 16)
+		}
+		if (i == 16) {
 			wlr_scene_blur_set_strength(windows[1].blur, .6f);
-		if (i == 20)
+		}
+		if (i == 20) {
 			wlr_scene_node_set_enabled(&wallpaper->node, false);
-		if (i == 24)
+		}
+		if (i == 24) {
 			wlr_scene_node_set_enabled(&wallpaper->node, true);
-		if (i == 26)
+		}
+		if (i == 26) {
 			wlr_scene_rect_set_color(windows[0].cursor,
 						 (float[4]){0, 0, 0, 1});
+		}
 		/* Exercise overlapping sampling dependencies and stacking
 		 * changes. */
 		if (i == 30) {
@@ -371,14 +386,18 @@ int main(int argc, char **argv) {
 			wlr_scene_node_set_position(&windows[2].tree->node, 200,
 						    150);
 		}
-		if (i == 32)
+		if (i == 32) {
 			wlr_scene_node_raise_to_top(&windows[0].tree->node);
-		if (i == 34)
+		}
+		if (i == 34) {
 			wlr_scene_blur_set_strength(windows[0].blur, 0);
-		if (i == 36)
+		}
+		if (i == 36) {
 			wlr_scene_blur_set_strength(windows[0].blur, .4f);
-		if (i == 38)
+		}
+		if (i == 38) {
 			wlr_scene_blur_set_strength(windows[0].blur, 1);
+		}
 		if (i == 40) {
 			wlr_scene_node_set_position(&windows[2].tree->node, 400,
 						    300);
@@ -402,13 +421,16 @@ int main(int argc, char **argv) {
 			wlr_scene_blur_set_should_only_blur_bottom_layer(
 			    windows[2].blur, true);
 		}
-		if (i == 62 || i == 68)
+		if (i == 62 || i == 68) {
 			wlr_scene_blur_set_strength(windows[2].blur, .6f);
-		if (i == 64)
+		}
+		if (i == 64) {
 			wlr_scene_blur_set_strength(windows[2].blur, 1);
-		if (i == 66)
+		}
+		if (i == 66) {
 			wlr_scene_blur_set_should_only_blur_bottom_layer(
 			    windows[2].blur, false);
+		}
 		if (i == 68) {
 			wlr_scene_blur_set_should_only_blur_bottom_layer(
 			    windows[2].blur, true);
@@ -423,8 +445,9 @@ int main(int argc, char **argv) {
 		}
 		/* The cache textures belong to each output, while dirty is
 		 * shared. */
-		if (i == 60 || i == 68)
+		if (i == 60 || i == 68) {
 			wlr_scene_optimized_blur_mark_dirty(cache);
+		}
 		wlr_damage_ring_add_whole(&reference_scene_output->damage_ring);
 		render(reference_scene_output, reference);
 		int changed = pixels_differing(incremental, reference);
@@ -439,8 +462,9 @@ int main(int argc, char **argv) {
 	/* A Qt-style full-screen RGBA shell: the client does not declare an
 	 * opaque region, and can damage the entire buffer for an opaque graph
 	 * update. Its own pixels do not change the backdrop being blurred. */
-	for (int i = 0; i < 3; i++)
+	for (int i = 0; i < 3; i++) {
 		wlr_scene_node_destroy(&windows[i].tree->node);
+	}
 	wlr_scene_node_set_enabled(&cache->node, false);
 	/* Partial redraws continue after the blurred windows disappear. */
 	struct wlr_scene_rect *marker =
@@ -449,8 +473,9 @@ int main(int argc, char **argv) {
 		wl_event_loop_dispatch(loop, 20);
 		wlr_scene_rect_set_color(marker, (float[4]){i % 2, 0, 0, 1});
 		uint64_t area = render(scene_output, incremental);
-		if (i >= 4)
+		if (i >= 4) {
 			assert(area < (uint64_t)width * height / 8);
+		}
 		wlr_damage_ring_add_whole(&reference_scene_output->damage_ring);
 		render(reference_scene_output, reference);
 		assert(pixels_match(incremental, reference));
@@ -473,17 +498,19 @@ int main(int argc, char **argv) {
 	for (int y = 0; y < height; y++) {
 		for (int x = 0; x < width; x++) {
 			if (x < 4 || x >= width - 4 || y < 40 ||
-			    y >= height - 4)
+			    y >= height - 4) {
 				shell_pixels->pixels[y * width + x] =
 				    0xcc101018;
+			}
 		}
 	}
 	/* Alpha reduction must preserve even one barely visible pixel. */
 	shell_pixels->pixels[(height / 2) * width + width / 2] = 0x01000000;
 
 	for (int y = 40; y < 360; y++) {
-		for (int x = 100; x < 500; x++)
+		for (int x = 100; x < 500; x++) {
 			shell_pixels->pixels[y * width + x] = 0xff202030;
+		}
 	}
 	struct wlr_scene_buffer *shell_buffer =
 	    wlr_scene_buffer_create(shell, &shell_pixels->base);
@@ -579,16 +606,18 @@ int main(int argc, char **argv) {
 			       "damage=%.3f%% ",
 			       width, height, cases[c].name, cpu_ms,
 			       100.0 * damaged / (120.0 * width * height));
-			if (gpu_start && gpu_end >= gpu_start)
+			if (gpu_start && gpu_end >= gpu_start) {
 				printf("gpu_busy=%.3fms/frame ",
 				       (gpu_end - gpu_start) / 120e6);
-			else
+			} else {
 				printf("gpu_busy=unavailable ");
-			if (valid)
+			}
+			if (valid) {
 				printf("scene_latency=%.3fms (%d/120 timers)\n",
 				       latency_ns / (valid * 1e6), valid);
-			else
+			} else {
 				printf("scene_latency=unavailable\n");
+			}
 		}
 		/* Restore the original live scene for the correctness cases
 		 * below. */
@@ -604,15 +633,19 @@ int main(int argc, char **argv) {
 	 * update the pixels. Compare each with a full redraw. */
 	for (int i = 0; i < 4; i++) {
 		wl_event_loop_dispatch(loop, 20);
-		if (i == 0)
+		if (i == 0) {
 			wlr_scene_rect_create(wallpaper, width / 2, height / 2,
 					      (float[4]){.2f, .4f, .6f, 1});
-		if (i == 1)
+		}
+		if (i == 1) {
 			wlr_scene_node_set_position(&shell->node, 4, 6);
-		if (i == 2)
+		}
+		if (i == 2) {
 			wlr_scene_blur_set_strength(shell_blur, .5f);
-		if (i == 3)
+		}
+		if (i == 3) {
 			wlr_scene_node_set_enabled(&wallpaper->node, false);
+		}
 		render(scene_output, incremental);
 		wlr_damage_ring_add_whole(&reference_scene_output->damage_ring);
 		render(reference_scene_output, reference);

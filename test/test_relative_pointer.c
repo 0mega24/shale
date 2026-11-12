@@ -61,17 +61,18 @@ static void global(void *data, struct wl_registry *registry, uint32_t id,
 		   const char *name, uint32_t version) {
 	(void)data;
 	(void)version;
-	if (!strcmp(name, "wl_compositor"))
+	if (!strcmp(name, "wl_compositor")) {
 		client_compositor =
 		    wl_registry_bind(registry, id, &wl_compositor_interface, 1);
-	else if (!strcmp(name, "wl_seat")) {
+	} else if (!strcmp(name, "wl_seat")) {
 		client_seat =
 		    wl_registry_bind(registry, id, &wl_seat_interface, 1);
 		wl_seat_add_listener(client_seat, &seat_listener, NULL);
-	} else if (!strcmp(name, "zwp_relative_pointer_manager_v1"))
+	} else if (!strcmp(name, "zwp_relative_pointer_manager_v1")) {
 		manager = wl_registry_bind(
 		    registry, id, &zwp_relative_pointer_manager_v1_interface,
 		    1);
+	}
 }
 static void remove_global(void *d, struct wl_registry *r, uint32_t id) {
 	(void)d;
@@ -86,13 +87,15 @@ static void new_surface(struct wl_listener *listener, void *data) {
 }
 static int child(int fd, int ready, int go) {
 	struct wl_display *display = wl_display_connect_to_fd(fd);
-	if (!display)
+	if (!display) {
 		return 1;
+	}
 	struct wl_registry *registry = wl_display_get_registry(display);
 	wl_registry_add_listener(registry, &registry_listener, NULL);
 	if (wl_display_roundtrip(display) < 0 || !client_compositor ||
-	    !client_seat || !manager)
+	    !client_seat || !manager) {
 		return 2;
+	}
 	struct wl_surface *surface =
 	    wl_compositor_create_surface(client_compositor);
 	(void)surface;
@@ -103,13 +106,16 @@ static int child(int fd, int ready, int go) {
 								 pointer);
 	zwp_relative_pointer_v1_add_listener(relative, &relative_listener,
 					     NULL);
-	if (wl_display_roundtrip(display) < 0 || write(ready, "r", 1) != 1)
+	if (wl_display_roundtrip(display) < 0 || write(ready, "r", 1) != 1) {
 		return 3;
+	}
 	char c;
-	if (read(go, &c, 1) != 1)
+	if (read(go, &c, 1) != 1) {
 		return 4;
-	if (wl_display_roundtrip(display) < 0)
+	}
+	if (wl_display_roundtrip(display) < 0) {
 		return 5;
+	}
 	wl_display_disconnect(display);
 	return events == 1 && valid ? 0 : 6;
 }
@@ -126,15 +132,18 @@ int main(void) {
 	struct wl_listener surface_listener = {.notify = new_surface};
 	wl_signal_add(&server.compositor->events.new_surface,
 		      &surface_listener);
-	if (!shale_protocols_init(&server))
+	if (!shale_protocols_init(&server)) {
 		return 1;
+	}
 	int sockets[2], ready[2], go[2];
 	if (socketpair(AF_UNIX, SOCK_STREAM | SOCK_CLOEXEC, 0, sockets) ||
-	    pipe2(ready, O_CLOEXEC) || pipe2(go, O_CLOEXEC))
+	    pipe2(ready, O_CLOEXEC) || pipe2(go, O_CLOEXEC)) {
 		return 1;
+	}
 	pid_t pid = fork();
-	if (pid < 0)
+	if (pid < 0) {
 		return 1;
+	}
 	if (pid == 0) {
 		close(sockets[0]);
 		close(ready[0]);
@@ -146,8 +155,9 @@ int main(void) {
 	close(go[0]);
 	struct wl_client *client =
 	    wl_client_create(server.wl_display, sockets[0]);
-	if (!client)
+	if (!client) {
 		return 1;
+	}
 	struct wl_event_loop *loop =
 	    wl_display_get_event_loop(server.wl_display);
 	struct pollfd pollfd = {.fd = ready[0], .events = POLLIN};
@@ -176,8 +186,9 @@ int main(void) {
 	server.cursor_mode = SHALE_CURSOR_PASSTHROUGH;
 	shale_protocols_relative_motion(&server, 123, 2.5, -1, 5, -2);
 	wl_display_flush_clients(server.wl_display);
-	if (write(go[1], "g", 1) != 1)
+	if (write(go[1], "g", 1) != 1) {
 		return 3;
+	}
 	int status = 0;
 	bool exited = false;
 	for (unsigned i = 0; i < 500; i++) {

@@ -180,8 +180,9 @@ static bool shale_global_is_privileged(struct shale_server *server,
 	};
 	for (size_t i = 0; i < sizeof(privileged) / sizeof(privileged[0]);
 	     i++) {
-		if (strcmp(name, privileged[i]) == 0)
+		if (strcmp(name, privileged[i]) == 0) {
 			return true;
+		}
 	}
 	return (server->screencopy_manager != NULL &&
 		global == server->screencopy_manager->global) ||

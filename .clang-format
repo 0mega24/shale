@@ -6,3 +6,4 @@ ColumnLimit: 80
 BreakBeforeBraces: Attach
 PointerAlignment: Right
 SortIncludes: false
+InsertBraces: true

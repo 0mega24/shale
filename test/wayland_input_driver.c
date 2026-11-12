@@ -18,14 +18,15 @@ static void global(void *data, struct wl_registry *r, uint32_t id,
 		   const char *name, uint32_t version) {
 	(void)data;
 	(void)version;
-	if (!strcmp(name, "zwlr_virtual_pointer_manager_v1"))
+	if (!strcmp(name, "zwlr_virtual_pointer_manager_v1")) {
 		pointer_manager = wl_registry_bind(
 		    r, id, &zwlr_virtual_pointer_manager_v1_interface, 1);
-	else if (!strcmp(name, "zwp_virtual_keyboard_manager_v1"))
+	} else if (!strcmp(name, "zwp_virtual_keyboard_manager_v1")) {
 		keyboard_manager = wl_registry_bind(
 		    r, id, &zwp_virtual_keyboard_manager_v1_interface, 1);
-	else if (!strcmp(name, "wl_seat") && !seat)
+	} else if (!strcmp(name, "wl_seat") && !seat) {
 		seat = wl_registry_bind(r, id, &wl_seat_interface, 1);
+	}
 }
 static void removed(void *d, struct wl_registry *r, uint32_t id) {
 	(void)d;
@@ -76,13 +77,14 @@ int main(void) {
 			zwlr_virtual_pointer_v1_button(pointer, time++, 272,
 						       state);
 			zwlr_virtual_pointer_v1_frame(pointer);
-		} else if (sscanf(line, "key %u %u", &key, &state) == 2)
+		} else if (sscanf(line, "key %u %u", &key, &state) == 2) {
 			zwp_virtual_keyboard_v1_key(keyboard, time++, key,
 						    state);
-		else if (!strcmp(line, "quit\n"))
+		} else if (!strcmp(line, "quit\n")) {
 			break;
-		else
+		} else {
 			return 2;
+		}
 		assert(wl_display_roundtrip(display) >= 0);
 		printf("done %s", line);
 		fflush(stdout);

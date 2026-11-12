@@ -297,10 +297,12 @@ static int capture_one_frame(struct wl_display *display) {
 		uint8_t v = pixels[i];
 		sum += v;
 		sumsq += (double)v * v;
-		if (v < lo)
+		if (v < lo) {
 			lo = v;
-		if (v > hi)
+		}
+		if (v > hi) {
 			hi = v;
+		}
 	}
 	double mean = sum / (double)n;
 	double variance = sumsq / (double)n - mean * mean;

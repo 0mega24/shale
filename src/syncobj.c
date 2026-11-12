@@ -43,8 +43,9 @@ void shale_scene_buffer_copy_buffer(struct wlr_scene_buffer *copy,
 						 &options);
 }
 static void wait_destroy(struct sync_wait *wait) {
-	if (wait->initialized)
+	if (wait->initialized) {
 		wlr_drm_syncobj_timeline_waiter_finish(&wait->waiter);
+	}
 	wl_list_remove(&wait->link);
 	wlr_buffer_unlock(wait->buffer);
 	wlr_drm_syncobj_timeline_unref(wait->timeline);
@@ -57,8 +58,9 @@ static void ready(struct wlr_drm_syncobj_timeline_waiter *waiter) {
 static void sampled(struct wl_listener *listener, void *data) {
 	struct sync_buffer *entry = wl_container_of(listener, entry, sample);
 	struct wlr_scene_output_sample_event *event = data;
-	if (!event->release_timeline || !entry->buffer->buffer)
+	if (!event->release_timeline || !entry->buffer->buffer) {
 		return;
+	}
 	/* Keep the producer buffer locked until this consumer's GPU read has
 	 * completed. This also covers copied snapshots and secondary outputs,
 	 * whose samples aren't covered by wlroots' primary-surface pacing. */
@@ -91,8 +93,9 @@ static void track_buffer(struct wlr_scene_buffer *buffer, int x, int y,
 	(void)x;
 	(void)y;
 	struct shale_syncobj *owner = data;
-	if (wlr_addon_find(&buffer->node.addons, owner, &sync_buffer_impl))
+	if (wlr_addon_find(&buffer->node.addons, owner, &sync_buffer_impl)) {
 		return;
+	}
 	struct sync_buffer *entry = shale_xcalloc(1, sizeof(*entry));
 	entry->owner = owner;
 	entry->buffer = buffer;
@@ -103,9 +106,10 @@ static void track_buffer(struct wlr_scene_buffer *buffer, int x, int y,
 	wl_list_insert(&owner->buffers, &entry->link);
 }
 void shale_syncobj_track_scene(struct shale_server *s) {
-	if (s->syncobj && s->syncobj->manager && s->scene)
+	if (s->syncobj && s->syncobj->manager && s->scene) {
 		wlr_scene_node_for_each_buffer(&s->scene->tree.node,
 					       track_buffer, s->syncobj);
+	}
 }
 static void surface_committed(struct wl_listener *listener, void *data) {
 	(void)data;
@@ -152,11 +156,13 @@ bool shale_syncobj_init(struct shale_server *s) {
 	 */
 	if (!s->backend || !s->renderer || !s->backend->features.timeline ||
 	    !s->renderer->features.timeline ||
-	    wlr_backend_get_drm_fd(s->backend) < 0)
+	    wlr_backend_get_drm_fd(s->backend) < 0) {
 		return true;
+	}
 	int fd = wlr_renderer_get_drm_fd(s->renderer);
-	if (fd < 0)
+	if (fd < 0) {
 		return true;
+	}
 	struct shale_syncobj *owner = shale_xcalloc(1, sizeof(*owner));
 	owner->server = s;
 	wl_list_init(&owner->surfaces);
@@ -175,8 +181,9 @@ bool shale_syncobj_init(struct shale_server *s) {
 }
 void shale_syncobj_finish(struct shale_server *s) {
 	struct shale_syncobj *owner = s->syncobj;
-	if (!owner)
+	if (!owner) {
 		return;
+	}
 	struct sync_surface *surface, *stmp;
 	wl_list_for_each_safe(surface, stmp, &owner->surfaces, link)
 	    surface_destroyed(&surface->destroy, NULL);

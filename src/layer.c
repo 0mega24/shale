@@ -190,14 +190,16 @@ void shale_layer_forget_toplevel(struct shale_server *server,
 
 static struct shale_layer_surface *
 layer_for_surface(struct shale_server *s, struct wlr_surface *surface) {
-	if (!surface || !layer_shell_ready(s))
+	if (!surface || !layer_shell_ready(s)) {
 		return NULL;
+	}
 	struct wlr_surface *root = wlr_surface_get_root_surface(surface);
 	struct wlr_xdg_surface *xdg;
 	while ((xdg = wlr_xdg_surface_try_from_wlr_surface(root)) &&
 	       xdg->role == WLR_XDG_SURFACE_ROLE_POPUP && xdg->popup &&
-	       xdg->popup->parent)
+	       xdg->popup->parent) {
 		root = wlr_surface_get_root_surface(xdg->popup->parent);
+	}
 	struct shale_layer_surface *entry;
 	wl_list_for_each(entry, &s->layer_surfaces,
 			 link) if (entry->layer_surface->surface ==
@@ -205,27 +207,31 @@ layer_for_surface(struct shale_server *s, struct wlr_surface *surface) {
 	return NULL;
 }
 static struct shale_layer_surface *exclusive(struct shale_server *s) {
-	if (!layer_shell_ready(s) || s->session_locked)
+	if (!layer_shell_ready(s) || s->session_locked) {
 		return NULL;
+	}
 	struct shale_layer_surface *entry, *best = NULL;
 	wl_list_for_each(entry, &s->layer_surfaces, link) {
 		if (!entry->layer_surface->surface->mapped ||
 		    entry->layer_surface->current.keyboard_interactive !=
 			ZWLR_LAYER_SURFACE_V1_KEYBOARD_INTERACTIVITY_EXCLUSIVE ||
 		    entry->layer_surface->current.layer <
-			ZWLR_LAYER_SHELL_V1_LAYER_TOP)
+			ZWLR_LAYER_SHELL_V1_LAYER_TOP) {
 			continue;
+		}
 		if (!best || entry->layer_surface->current.layer >
-				 best->layer_surface->current.layer)
+				 best->layer_surface->current.layer) {
 			best = entry;
+		}
 	}
 	return best;
 }
 static void focus_layer(struct shale_layer_surface *entry) {
 	struct shale_server *s = entry->server;
 	if (layer_for_surface(s, s->seat->keyboard_state.focused_surface) ==
-	    entry)
+	    entry) {
 		return;
+	}
 	struct wlr_surface *prev = s->seat->keyboard_state.focused_surface;
 	if (s->focused_toplevel) {
 		entry->restore_focus = s->focused_toplevel;
@@ -242,13 +248,15 @@ static void focus_layer(struct shale_layer_surface *entry) {
 }
 bool shale_layer_focus_exclusive(struct shale_server *s) {
 	struct shale_layer_surface *entry = exclusive(s);
-	if (!entry)
+	if (!entry) {
 		return false;
+	}
 	/* A focused launcher must remain visible over fullscreen windows. */
 	if (entry->layer_surface->current.layer ==
-	    ZWLR_LAYER_SHELL_V1_LAYER_TOP)
+	    ZWLR_LAYER_SHELL_V1_LAYER_TOP) {
 		wlr_scene_node_reparent(&entry->scene_layer_surface->tree->node,
 					shale_fx_layer(s, SHALE_FX_OVERLAY));
+	}
 	focus_layer(entry);
 	return true;
 }
@@ -257,9 +265,11 @@ bool shale_layer_defer_activation(struct shale_toplevel *toplevel) {
 	struct shale_server *server = toplevel->server;
 	struct shale_layer_surface *layer = exclusive(server);
 	if (layer == NULL || server->session_locked ||
-	    layer_for_surface(
-		server, server->seat->keyboard_state.focused_surface) != layer)
+	    layer_for_surface(server,
+			      server->seat->keyboard_state.focused_surface) !=
+		layer) {
 		return false;
+	}
 	/* A picker can send activation before its keyboard-interactivity
 	 * commit. Keep exclusive focus until that layer releases it, then honor
 	 * the last selection rather than restoring the window behind the
@@ -273,10 +283,12 @@ bool shale_layer_focus_surface(struct shale_server *s,
 	if (!entry || !entry->layer_surface->surface->mapped ||
 	    s->session_locked ||
 	    entry->layer_surface->current.keyboard_interactive ==
-		ZWLR_LAYER_SURFACE_V1_KEYBOARD_INTERACTIVITY_NONE)
+		ZWLR_LAYER_SURFACE_V1_KEYBOARD_INTERACTIVITY_NONE) {
 		return false;
-	if (shale_layer_focus_exclusive(s))
+	}
+	if (shale_layer_focus_exclusive(s)) {
 		return true;
+	}
 	focus_layer(entry);
 	return true;
 }
@@ -328,8 +340,9 @@ void shale_layer_close_output(struct shale_server *server,
 			      struct wlr_output *output) {
 	struct shale_layer_surface *surface, *tmp;
 	wl_list_for_each_safe(surface, tmp, &server->layer_surfaces, link) {
-		if (surface->layer_surface->output == output)
+		if (surface->layer_surface->output == output) {
 			wlr_layer_surface_v1_destroy(surface->layer_surface);
+		}
 	}
 }
 
@@ -350,20 +363,23 @@ void shale_layer_configure_all(struct shale_server *server) {
 		    ZWLR_LAYER_SHELL_V1_LAYER_TOP,
 		    ZWLR_LAYER_SHELL_V1_LAYER_BOTTOM,
 		    ZWLR_LAYER_SHELL_V1_LAYER_BACKGROUND};
-		for (int pass = 0; pass < 2; pass++)
+		for (int pass = 0; pass < 2; pass++) {
 			for (size_t i = 0;
-			     i < sizeof(layers) / sizeof(layers[0]); i++)
+			     i < sizeof(layers) / sizeof(layers[0]); i++) {
 				configure_layer_for_output(
 				    server, output, layers[i], &full_area,
 				    &usable_area, pass == 0);
+			}
+		}
 		output->monitor->usable_rectangle = usable_area;
 		struct shale_floating_entry *entry;
 		wl_list_for_each(entry, &server->floating.entries, link) {
 			if (entry->desktop == NULL ||
 			    entry->desktop->monitor != output->monitor ||
 			    entry->toplevel == NULL ||
-			    entry->toplevel->node == NULL)
+			    entry->toplevel->node == NULL) {
 				continue;
+			}
 			struct shale_toplevel *top = entry->toplevel;
 			struct wlr_box box = top->node->rectangle;
 			if (top->node->state == NODE_FULLSCREEN) {
@@ -371,27 +387,34 @@ void shale_layer_configure_all(struct shale_server *server) {
 			} else if (memcmp(&full_area,
 					  &output->monitor->rectangle,
 					  sizeof(full_area)) != 0) {
-				if (box.width > usable_area.width)
+				if (box.width > usable_area.width) {
 					box.width = usable_area.width;
-				if (box.height > usable_area.height)
+				}
+				if (box.height > usable_area.height) {
 					box.height = usable_area.height;
+				}
 				if (box.x + box.width >
-				    usable_area.x + usable_area.width)
+				    usable_area.x + usable_area.width) {
 					box.x = usable_area.x +
 						usable_area.width - box.width;
+				}
 				if (box.y + box.height >
-				    usable_area.y + usable_area.height)
+				    usable_area.y + usable_area.height) {
 					box.y = usable_area.y +
 						usable_area.height - box.height;
-				if (box.x < usable_area.x)
+				}
+				if (box.x < usable_area.x) {
 					box.x = usable_area.x;
-				if (box.y < usable_area.y)
+				}
+				if (box.y < usable_area.y) {
 					box.y = usable_area.y;
+				}
 			}
 			if (memcmp(&box, &top->node->rectangle, sizeof(box)) !=
-			    0)
+			    0) {
 				shale_toplevel_apply_outer_box_immediate(top,
 									 box);
+			}
 			shale_toplevel_update_window_state(top);
 		}
 		shale_tree_relayout_monitor(server, output->monitor);
@@ -432,8 +455,9 @@ static void layer_surface_commit(struct wl_listener *listener, void *data) {
 	    layer_for_surface(
 		surface->server,
 		surface->server->seat->keyboard_state.focused_surface) ==
-		surface)
+		surface) {
 		restore_layer_focus(surface);
+	}
 
 	if (surface->scene_layer_surface != NULL &&
 	    surface->scene_layer_surface->tree != NULL) {

@@ -20,8 +20,9 @@ static int failures;
 
 static char *read_file(const char *path) {
 	FILE *f = fopen(path, "r");
-	if (f == NULL)
+	if (f == NULL) {
 		return NULL;
+	}
 	static char buf[8192];
 	size_t n = fread(buf, 1, sizeof(buf) - 1, f);
 	buf[n] = '\0';
@@ -66,8 +67,9 @@ static void test_rotation(const char *dir) {
 	memset(chunk, 'y', sizeof(chunk) - 1);
 	chunk[sizeof(chunk) - 1] = '\0';
 	/* ~6 MiB of lines crosses the 5 MiB rotation threshold once. */
-	for (int i = 0; i < 2100; i++)
+	for (int i = 0; i < 2100; i++) {
 		shale_log_info("%s", chunk);
+	}
 	shale_log_set_file(NULL);
 	struct stat st_old, st_cur;
 	CHECK(stat(old, &st_old) == 0);
@@ -83,8 +85,9 @@ int main(void) {
 		return 1;
 	}
 	/* Keep stderr quiet: the rotation test writes thousands of lines. */
-	if (freopen("/dev/null", "w", stderr) == NULL)
+	if (freopen("/dev/null", "w", stderr) == NULL) {
 		return 1;
+	}
 	test_line_format(dir);
 	test_rejects_overlong_path(dir);
 	test_rotation(dir);
@@ -93,7 +96,8 @@ int main(void) {
 	if (system(cmd) != 0) {
 		/* Best-effort cleanup. */
 	}
-	if (failures != 0)
+	if (failures != 0) {
 		printf("%d failure(s)\n", failures);
+	}
 	return failures == 0 ? 0 : 1;
 }

@@ -23,8 +23,9 @@ static bool allowed(struct shale_server *s) {
 	       s->cursor_mode == SHALE_CURSOR_PASSTHROUGH;
 }
 static void deactivate(struct shale_constraints *c, bool hint) {
-	if (!c->active)
+	if (!c->active) {
 		return;
+	}
 	struct wlr_pointer_constraint_v1 *constraint = c->active->constraint;
 	c->active =
 	    NULL; /* One-shot deactivation can synchronously free the entry. */
@@ -51,30 +52,35 @@ static void refresh(struct shale_constraints *c) {
 	struct shale_server *s = c->server;
 	struct wlr_surface *surface = s->seat->pointer_state.focused_surface;
 	if (c->active &&
-	    (!allowed(s) || c->active->constraint->surface != surface))
+	    (!allowed(s) || c->active->constraint->surface != surface)) {
 		deactivate(c, false);
-	if (c->active || !allowed(s) || !surface || c->suspended == surface)
+	}
+	if (c->active || !allowed(s) || !surface || c->suspended == surface) {
 		return;
+	}
 	struct constraint_entry *entry;
 	wl_list_for_each(entry, &c->entries, link) {
 		struct wlr_pointer_constraint_v1 *constraint =
 		    entry->constraint;
 		if (constraint->seat != s->seat ||
-		    constraint->surface != surface)
+		    constraint->surface != surface) {
 			continue;
+		}
 		/* The effective region includes the surface input region, even
 		 * when the constraint was created after the last surface
 		 * commit. */
 		pixman_region32_copy(&constraint->region,
 				     &surface->input_region);
-		if (pixman_region32_not_empty(&constraint->current.region))
+		if (pixman_region32_not_empty(&constraint->current.region)) {
 			pixman_region32_intersect(&constraint->region,
 						  &constraint->region,
 						  &constraint->current.region);
+		}
 		if (!pixman_region32_contains_point(
 			&constraint->region, s->seat->pointer_state.sx,
-			s->seat->pointer_state.sy, NULL))
+			s->seat->pointer_state.sy, NULL)) {
 			continue;
+		}
 		c->active = entry;
 		wlr_pointer_constraint_v1_send_activated(constraint);
 		break;
@@ -84,8 +90,9 @@ static void destroyed(struct wl_listener *listener, void *data) {
 	(void)data;
 	struct constraint_entry *entry =
 	    wl_container_of(listener, entry, destroy);
-	if (entry->owner->active == entry)
+	if (entry->owner->active == entry) {
 		entry->owner->active = NULL;
+	}
 	wl_list_remove(&entry->destroy.link);
 	wl_list_remove(&entry->region.link);
 	wl_list_remove(&entry->link);
@@ -125,31 +132,37 @@ static void new_constraint(struct wl_listener *listener, void *data) {
 static void focus_changed(struct wl_listener *listener, void *data) {
 	struct shale_constraints *c = wl_container_of(listener, c, focus);
 	struct wlr_seat_pointer_focus_change_event *event = data;
-	if (event->old_surface != event->new_surface)
+	if (event->old_surface != event->new_surface) {
 		c->suspended = NULL;
+	}
 	refresh(c);
 }
 void shale_constraints_release(struct shale_server *s) {
-	if (!s->constraints)
+	if (!s->constraints) {
 		return;
+	}
 	s->constraints->suspended = s->seat->pointer_state.focused_surface;
 	deactivate(s->constraints, true);
 }
 bool shale_constraints_motion(struct shale_server *s, double *dx, double *dy) {
 	struct shale_constraints *c = s->constraints;
-	if (!c)
+	if (!c) {
 		return true;
+	}
 	refresh(c);
-	if (!c->active)
+	if (!c->active) {
 		return true;
+	}
 	struct wlr_pointer_constraint_v1 *constraint = c->active->constraint;
-	if (constraint->type == WLR_POINTER_CONSTRAINT_V1_LOCKED)
+	if (constraint->type == WLR_POINTER_CONSTRAINT_V1_LOCKED) {
 		return false;
+	}
 	double sx = s->seat->pointer_state.sx, sy = s->seat->pointer_state.sy;
 	double x, y;
 	if (!wlr_region_confine(&constraint->region, sx, sy, sx + *dx, sy + *dy,
-				&x, &y))
+				&x, &y)) {
 		return false;
+	}
 	*dx = x - sx;
 	*dy = y - sy;
 	return true;
@@ -172,8 +185,9 @@ bool shale_constraints_init(struct shale_server *s) {
 }
 void shale_constraints_finish(struct shale_server *s) {
 	struct shale_constraints *c = s->constraints;
-	if (!c)
+	if (!c) {
 		return;
+	}
 	deactivate(c, false);
 	struct constraint_entry *entry, *tmp;
 	wl_list_for_each_safe(entry, tmp, &c->entries, link)

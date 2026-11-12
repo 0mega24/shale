@@ -39,8 +39,9 @@ static void update_opacity(struct buffer_effects *effects) {
 	if (surface != NULL) {
 		const struct wlr_alpha_modifier_surface_v1_state *alpha =
 		    wlr_alpha_modifier_v1_get_surface_state(surface->surface);
-		if (alpha != NULL)
+		if (alpha != NULL) {
 			client_alpha = alpha->multiplier;
+		}
 	}
 	wlr_scene_buffer_set_opacity(effects->buffer,
 				     effects->opacity * client_alpha);
@@ -113,8 +114,9 @@ void shale_scene_buffer_restore_clip(struct wlr_scene_buffer *buffer) {
 		wlr_scene_node_set_enabled(&buffer->node, true);
 		effects->hidden = false;
 	}
-	if (!effects->cropped)
+	if (!effects->cropped) {
 		return;
+	}
 	wlr_scene_node_set_position(&buffer->node, effects->original_box.x,
 				    effects->original_box.y);
 	wlr_scene_buffer_set_dest_size(buffer, effects->original_box.width,
@@ -130,8 +132,9 @@ void shale_scene_buffer_set_corner_clip(struct wlr_scene_buffer *buffer,
 	struct buffer_effects *effects = get_effects(buffer);
 	shale_scene_buffer_restore_clip(buffer);
 	effects->clip = clip ? *clip : (struct wlr_box){0};
-	if (wlr_box_empty(&effects->clip) || buffer->buffer == NULL)
+	if (wlr_box_empty(&effects->clip) || buffer->buffer == NULL) {
 		return;
+	}
 	int width = buffer->dst_width, height = buffer->dst_height;
 	if (width == 0 || height == 0) {
 		width = buffer->buffer->width;
@@ -160,9 +163,10 @@ void shale_scene_buffer_set_corner_clip(struct wlr_scene_buffer *buffer,
 	effects->crop = crop;
 	pixman_region32_copy(&effects->opaque, &buffer->opaque_region);
 	struct wlr_fbox source = buffer->src_box;
-	if (wlr_fbox_empty(&source))
+	if (wlr_fbox_empty(&source)) {
 		source = (struct wlr_fbox){0, 0, buffer->buffer->width,
 					   buffer->buffer->height};
+	}
 	struct wlr_fbox normalized = {
 	    (double)crop.x / width, (double)crop.y / height,
 	    (double)crop.width / width, (double)crop.height / height};
@@ -176,8 +180,9 @@ void shale_scene_buffer_set_corner_clip(struct wlr_scene_buffer *buffer,
 	wlr_scene_node_set_position(&buffer->node, buffer->node.x + crop.x,
 				    buffer->node.y + crop.y);
 	wlr_scene_buffer_set_dest_size(buffer, crop.width, crop.height);
-	if (needs_crop)
+	if (needs_crop) {
 		wlr_scene_buffer_set_source_box(buffer, &cropped_source);
+	}
 	pixman_region32_t opaque;
 	pixman_region32_init(&opaque);
 	pixman_region32_intersect_rect(&opaque, &effects->opaque, crop.x,

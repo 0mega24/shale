@@ -20,11 +20,13 @@ int main(int argc, char **argv) {
 			    XCB_ATOM_STRING, 8, sizeof(name), name);
 	xcb_map_window(c, w);
 	xcb_flush(c);
-	if (argc > 1)
-		while (access(argv[1], F_OK))
+	if (argc > 1) {
+		while (access(argv[1], F_OK)) {
 			usleep(10000);
-	else
+		}
+	} else {
 		usleep(1000000);
+	}
 	uint32_t geometry[] = {0, 0, 3840, 720};
 	xcb_configure_window(c, w,
 			     XCB_CONFIG_WINDOW_X | XCB_CONFIG_WINDOW_Y |
@@ -38,7 +40,7 @@ int main(int argc, char **argv) {
 	uint32_t pixels[3840 * 32];
 	for (unsigned y = 0; y < 720; y += 16) {
 		unsigned rows = 720 - y < 16 ? 720 - y : 16;
-		for (unsigned j = 0; j < rows; j++)
+		for (unsigned j = 0; j < rows; j++) {
 			for (unsigned x = 0; x < 3840; x++) {
 				unsigned r = (x / 1280) * 70 +
 					     ((x / 4 + (y + j) / 4) % 2) * 30 +
@@ -47,6 +49,7 @@ int main(int argc, char **argv) {
 						       (((y + j) % 256) << 8) |
 						       (x % 256);
 			}
+		}
 		xcb_put_image(c, XCB_IMAGE_FORMAT_Z_PIXMAP, w, gc, 3840, rows,
 			      0, y, 0, s->root_depth, 3840 * rows * 4,
 			      (uint8_t *)pixels);
@@ -56,8 +59,9 @@ int main(int argc, char **argv) {
 	fflush(stdout);
 	for (;;) {
 		xcb_generic_event_t *e = xcb_wait_for_event(c);
-		if (!e)
+		if (!e) {
 			break;
+		}
 		free(e);
 	}
 	xcb_disconnect(c);

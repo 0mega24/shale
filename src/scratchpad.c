@@ -139,8 +139,9 @@ static void set_entry_visible(struct shale_toplevel *toplevel, bool visible) {
 			}
 		}
 		shale_effects_apply_toplevel(toplevel);
-		if (entering)
+		if (entering) {
 			shale_toplevel_start_show_animation(toplevel);
+		}
 		return;
 	}
 	/* Hiding twice would restart the fade from full opacity. */

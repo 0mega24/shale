@@ -333,8 +333,9 @@ int main(int argc, char **argv) {
 		return 1;
 	}
 
-	if (capture_output && (!output || !output_source_manager))
+	if (capture_output && (!output || !output_source_manager)) {
 		return 1;
+	}
 	struct ext_image_capture_source_v1 *source =
 	    capture_output
 		? ext_output_image_capture_source_manager_v1_create_source(

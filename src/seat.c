@@ -82,8 +82,9 @@ static void tiled_move_preview_apply(struct shale_server *server,
 	memcpy(color, server->tiled_move_preview_color, sizeof(color));
 	color[3] *= opacity;
 	/* Scene rect colours are premultiplied. */
-	for (int i = 0; i < 3; i++)
+	for (int i = 0; i < 3; i++) {
 		color[i] *= color[3];
+	}
 	wlr_scene_rect_set_color(server->tiled_move_preview, color);
 	wlr_scene_rect_set_size(server->tiled_move_preview, box.width,
 				box.height);
@@ -93,8 +94,9 @@ static void tiled_move_preview_apply(struct shale_server *server,
 }
 
 void shale_tiled_move_preview_begin(struct shale_server *server) {
-	if (server->tiled_move_preview != NULL)
+	if (server->tiled_move_preview != NULL) {
 		return;
+	}
 	float transparent[4] = {0};
 	server->tiled_move_preview = wlr_scene_rect_create(
 	    shale_fx_layer(server, SHALE_FX_UI), 0, 0, transparent);
@@ -387,13 +389,15 @@ void shale_focus_toplevel(struct shale_toplevel *toplevel,
 	if (server->session_locked) {
 		return;
 	}
-	if (shale_layer_focus_exclusive(server))
+	if (shale_layer_focus_exclusive(server)) {
 		return;
+	}
 	/* Menus/tooltips inherit their X11 owner's keyboard focus/grab. Moving
 	 * seat focus to an unfocusable OR popup deactivates the owner and makes
 	 * Wine dismiss the menu on the opening click's release. */
-	if (!shale_xwayland_wants_focus(toplevel))
+	if (!shale_xwayland_wants_focus(toplevel)) {
 		return;
+	}
 	shale_toplevel_set_minimized(toplevel, false);
 	/* A modal xdg child receives attempts to focus its parent. Nesting is
 	 * bounded even though wlroots rejects parent cycles. */
@@ -405,8 +409,9 @@ void shale_focus_toplevel(struct shale_toplevel *toplevel,
 			if (child->xdg_toplevel == NULL ||
 			    child->xdg_toplevel->parent !=
 				toplevel->xdg_toplevel ||
-			    !shale_toplevel_surface(child)->mapped)
+			    !shale_toplevel_surface(child)->mapped) {
 				continue;
+			}
 			struct wlr_xdg_dialog_v1 *dialog =
 			    wlr_xdg_dialog_v1_try_from_wlr_xdg_toplevel(
 				child->xdg_toplevel);
@@ -415,8 +420,9 @@ void shale_focus_toplevel(struct shale_toplevel *toplevel,
 				break;
 			}
 		}
-		if (modal == NULL)
+		if (modal == NULL) {
 			break;
+		}
 		toplevel = modal;
 		surface = shale_toplevel_surface(modal);
 	}
@@ -428,8 +434,9 @@ void shale_focus_toplevel(struct shale_toplevel *toplevel,
 		: shale_node_owning_desktop(server, toplevel->node);
 	/* Explicit focus may target an inactive workspace (IPC or a taskbar).
 	 * Make that workspace visible before delivering keyboard focus. */
-	if (owner != NULL)
+	if (owner != NULL) {
 		shale_desktop_focus(server, owner);
+	}
 	struct wlr_seat *seat = server->seat;
 	struct wlr_surface *prev_surface = seat->keyboard_state.focused_surface;
 	struct wlr_surface *prev_root = NULL;
@@ -466,8 +473,9 @@ void shale_focus_toplevel(struct shale_toplevel *toplevel,
 	/* Successful user focus acknowledges attention, including a repeat
 	 * focus request for the already focused surface. Denied focus above
 	 * must leave attention untouched. */
-	if (toplevel->node && (toplevel->node->flags & NODE_FLAG_URGENT))
+	if (toplevel->node && (toplevel->node->flags & NODE_FLAG_URGENT)) {
 		shale_tree_set_flag(toplevel, NODE_FLAG_URGENT, false);
+	}
 	if (prev_toplevel != NULL && prev_toplevel != toplevel) {
 		shale_border_update(prev_toplevel, false);
 		shale_effects_apply_toplevel(prev_toplevel);
@@ -611,16 +619,19 @@ static bool fallback_candidate(struct fallback_search *search,
 
 static void fallback_visit(struct shale_node *n, void *data) {
 	struct fallback_search *search = data;
-	if (search->found != NULL || !fallback_candidate(search, n->client))
+	if (search->found != NULL || !fallback_candidate(search, n->client)) {
 		return;
-	if (shale_node_owning_desktop(search->server, n) == search->desktop)
+	}
+	if (shale_node_owning_desktop(search->server, n) == search->desktop) {
 		search->found = n->client;
+	}
 }
 
 void shale_focus_fallback(struct shale_server *server,
 			  struct shale_toplevel *leaving) {
-	if (server->focused_toplevel != leaving)
+	if (server->focused_toplevel != leaving) {
 		return;
+	}
 	struct fallback_search search = {
 	    .server = server,
 	    .leaving = leaving,
@@ -643,26 +654,30 @@ void shale_focus_fallback(struct shale_server *server,
 			}
 		}
 	}
-	if (fallback_candidate(&search, parent))
+	if (fallback_candidate(&search, parent)) {
 		search.found = parent;
+	}
 	if (search.found == NULL && search.desktop != NULL) {
 		shale_history_for_each(fallback_visit, &search);
 		/* Focus moves floating entries to the tail: newest last. */
 		struct shale_floating_entry *entry;
 		wl_list_for_each_reverse(entry, &server->floating.entries,
 					 link) {
-			if (search.found != NULL)
+			if (search.found != NULL) {
 				break;
+			}
 			if (entry->desktop == search.desktop &&
-			    fallback_candidate(&search, entry->toplevel))
+			    fallback_candidate(&search, entry->toplevel)) {
 				search.found = entry->toplevel;
+			}
 		}
 	}
 	if (search.found != NULL) {
 		shale_focus_toplevel(search.found,
 				     shale_toplevel_surface(search.found));
-		if (server->focused_toplevel != leaving)
+		if (server->focused_toplevel != leaving) {
 			return;
+		}
 	}
 	server->focused_toplevel = NULL;
 	shale_toplevel_set_activated(leaving, false);
@@ -952,8 +967,9 @@ static void server_cursor_motion(struct wl_listener *listener, void *data) {
 					event->delta_x, event->delta_y,
 					event->unaccel_dx, event->unaccel_dy);
 	double dx = event->delta_x, dy = event->delta_y;
-	if (!shale_constraints_motion(server, &dx, &dy))
+	if (!shale_constraints_motion(server, &dx, &dy)) {
 		return;
+	}
 	wlr_cursor_move(server->cursor, &event->pointer->base, dx, dy);
 	process_cursor_motion(server, event->time_msec);
 }
@@ -968,8 +984,9 @@ static void server_cursor_motion_absolute(struct wl_listener *listener,
 	wlr_cursor_absolute_to_layout_coords(
 	    server->cursor, &event->pointer->base, event->x, event->y, &x, &y);
 	double dx = x - server->cursor->x, dy = y - server->cursor->y;
-	if (!shale_constraints_motion(server, &dx, &dy))
+	if (!shale_constraints_motion(server, &dx, &dy)) {
 		return;
+	}
 	wlr_cursor_warp_closest(server->cursor, &event->pointer->base,
 				server->cursor->x + dx, server->cursor->y + dy);
 	process_cursor_motion(server, event->time_msec);
@@ -993,16 +1010,21 @@ pointer_action_for_button(struct shale_server *server, uint32_t button) {
 		return POINTER_ACTION_NONE;
 	}
 	const char *val = shale_config_get(server, key);
-	if (val == NULL)
+	if (val == NULL) {
 		return POINTER_ACTION_NONE;
-	if (strcmp(val, "move") == 0)
+	}
+	if (strcmp(val, "move") == 0) {
 		return POINTER_ACTION_MOVE;
-	if (strcmp(val, "resize_side") == 0)
+	}
+	if (strcmp(val, "resize_side") == 0) {
 		return POINTER_ACTION_RESIZE_SIDE;
-	if (strcmp(val, "resize_corner") == 0)
+	}
+	if (strcmp(val, "resize_corner") == 0) {
 		return POINTER_ACTION_RESIZE_CORNER;
-	if (strcmp(val, "focus") == 0)
+	}
+	if (strcmp(val, "focus") == 0) {
 		return POINTER_ACTION_FOCUS;
+	}
 	return POINTER_ACTION_NONE;
 }
 
@@ -1044,8 +1066,9 @@ static void server_cursor_button(struct wl_listener *listener, void *data) {
 	struct shale_server *server =
 	    wl_container_of(listener, server, cursor_button);
 	struct wlr_pointer_button_event *event = data;
-	if (event->state == WL_POINTER_BUTTON_STATE_PRESSED)
+	if (event->state == WL_POINTER_BUTTON_STATE_PRESSED) {
 		shale_input_note_user_action(server);
+	}
 
 	shale_input_activity(server, server->seat);
 	if (server->session_locked) {
@@ -1167,8 +1190,9 @@ static void server_cursor_button(struct wl_listener *listener, void *data) {
 
 	wlr_seat_pointer_notify_button(server->seat, event->time_msec,
 				       event->button, event->state);
-	if (!shale_layer_focus_surface(server, surface))
+	if (!shale_layer_focus_surface(server, surface)) {
 		shale_focus_toplevel(toplevel, surface);
+	}
 }
 
 static void server_cursor_axis(struct wl_listener *listener, void *data) {
@@ -1282,9 +1306,10 @@ static void seat_request_set_selection(struct wl_listener *listener,
 	    wl_container_of(listener, server, request_set_selection);
 	struct wlr_seat_request_set_selection_event *event = data;
 	if (!server->session_locked &&
-	    shale_toplevel_drag_selection_allowed(server, event->source))
+	    shale_toplevel_drag_selection_allowed(server, event->source)) {
 		wlr_seat_set_selection(server->seat, event->source,
 				       event->serial);
+	}
 }
 
 static void seat_request_set_shape(struct wl_listener *listener, void *data) {
@@ -1295,17 +1320,18 @@ static void seat_request_set_shape(struct wl_listener *listener, void *data) {
 	if (server->session_locked || server->easymotion.active ||
 	    server->overview.phase != SHALE_OVERVIEW_HIDDEN ||
 	    server->cursor_mode != SHALE_CURSOR_PASSTHROUGH ||
-	    event->seat_client->seat != server->seat)
+	    event->seat_client->seat != server->seat) {
 		return;
+	}
 	bool focused = false;
 	if (event->device_type ==
-	    WLR_CURSOR_SHAPE_MANAGER_V1_DEVICE_TYPE_POINTER)
+	    WLR_CURSOR_SHAPE_MANAGER_V1_DEVICE_TYPE_POINTER) {
 		focused = server->seat->pointer_state.focused_client ==
 			      event->seat_client &&
 			  wlr_seat_client_validate_event_serial(
 			      event->seat_client, event->serial);
-	else if (event->device_type ==
-		 WLR_CURSOR_SHAPE_MANAGER_V1_DEVICE_TYPE_TABLET_TOOL) {
+	} else if (event->device_type ==
+		   WLR_CURSOR_SHAPE_MANAGER_V1_DEVICE_TYPE_TABLET_TOOL) {
 		struct wlr_tablet_v2_tablet_tool *tool = event->tablet_tool;
 		focused =
 		    tool && tool->focused_surface &&
@@ -1313,9 +1339,10 @@ static void seat_request_set_shape(struct wl_listener *listener, void *data) {
 		    wl_resource_get_client(tool->focused_surface->resource) ==
 			event->seat_client->client;
 	}
-	if (focused)
+	if (focused) {
 		wlr_cursor_set_xcursor(server->cursor, server->cursor_mgr,
 				       wlr_cursor_shape_v1_name(event->shape));
+	}
 }
 
 void shale_seat_init(struct shale_server *server) {

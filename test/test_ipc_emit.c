@@ -49,20 +49,23 @@ int main(void) {
 	/* JSON is allocated once for both listeners, and no report is wanted.
 	 */
 	assert(allocations == 1);
-	for (int i = 0; i < 4; i++)
+	for (int i = 0; i < 4; i++) {
 		receive_line(sockets[i][1], lines[i], sizeof(lines[i]));
+	}
 	assert(strcmp(lines[0], lines[1]) == 0);
 	assert(strcmp(lines[2], lines[3]) == 0);
 	assert(strstr(lines[0], "\"layout\":\"monocle\""));
 	assert(strstr(lines[2], "desktop_layout 0x1 0x2 monocle"));
 	/* Report subscribers still receive reports after ordinary events. */
-	for (int i = 0; i < 4; i++)
+	for (int i = 0; i < 4; i++) {
 		strcpy(connections[i].event_filter[0], "report");
+	}
 	allocations = 0;
 	shale_ipc_emit(&server, &event);
 	assert(allocations == 2); /* one report, one JSON representation */
-	for (int i = 0; i < 4; i++)
+	for (int i = 0; i < 4; i++) {
 		receive_line(sockets[i][1], lines[i], sizeof(lines[i]));
+	}
 	assert(strcmp(lines[0], lines[1]) == 0);
 	assert(strcmp(lines[2], "report W\n") == 0);
 	assert(strcmp(lines[2], lines[3]) == 0);

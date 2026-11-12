@@ -250,8 +250,9 @@ static char desktop_letter(struct shale_server *server, struct shale_desktop *d,
 	shale_tree_for_each_leaf(d->root, desktop_status_leaf, &ctx);
 	struct shale_floating_entry *entry;
 	wl_list_for_each(entry, &server->floating.entries, link) {
-		if (entry->desktop == d && entry->toplevel->node != NULL)
+		if (entry->desktop == d && entry->toplevel->node != NULL) {
 			desktop_status_leaf(entry->toplevel->node, &ctx);
+		}
 	}
 	char letter;
 	if (ctx.urgent) {
@@ -393,8 +394,9 @@ void shale_ipc_emit(struct shale_server *server, struct shale_event *event) {
 				break;
 			}
 		}
-		if (!wanted)
+		if (!wanted) {
 			return;
+		}
 		char *report = shale_ipc_build_report(server);
 		struct shale_event rep = {0};
 		rep.type = EVENT_REPORT;

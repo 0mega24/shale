@@ -23,8 +23,9 @@ static bool has_mirrors(struct shale_server *server,
 			struct shale_output *source) {
 	struct shale_output *output;
 	wl_list_for_each(output, &server->outputs, link) {
-		if (output->mirror_source == source)
+		if (output->mirror_source == source) {
 			return true;
+		}
 	}
 	return false;
 }
@@ -40,8 +41,9 @@ static void schedule_mirrors(struct shale_server *server,
 			     struct shale_output *source) {
 	struct shale_output *output;
 	wl_list_for_each(output, &server->outputs, link) {
-		if (output->mirror_source == source)
+		if (output->mirror_source == source) {
 			wlr_output_schedule_frame(output->wlr_output);
+		}
 	}
 }
 
@@ -72,8 +74,9 @@ void shale_mirror_output_finish(struct shale_output *output) {
 	struct shale_server *server = output->server;
 	struct shale_output *other;
 	wl_list_for_each(other, &server->outputs, link) {
-		if (other != output && other->mirror_source == output)
+		if (other != output && other->mirror_source == output) {
 			shale_output_unmirror(server, other);
+		}
 	}
 	output->mirror_source = NULL;
 	wl_list_remove(&output->mirror_commit.link);
@@ -89,8 +92,9 @@ bool shale_output_mirror(struct shale_server *server,
 		return false;
 	}
 	/* Mirroring a mirror clones its source rather than chaining copies. */
-	if (source->mirror_source != NULL)
+	if (source->mirror_source != NULL) {
 		source = source->mirror_source;
+	}
 	if (source == output) {
 		snprintf(err, errlen, "an output cannot mirror itself");
 		return false;
@@ -105,8 +109,9 @@ bool shale_output_mirror(struct shale_server *server,
 			 output->wlr_output->name);
 		return false;
 	}
-	if (output->mirror_source == source)
+	if (output->mirror_source == source) {
 		return true;
+	}
 	output->mirror_source = source;
 	output->mirror_region = false;
 	/* Layout removal alone leaves a live scene output behind. Surfaces
@@ -134,15 +139,17 @@ bool shale_output_mirror(struct shale_server *server,
 
 void shale_output_unmirror(struct shale_server *server,
 			   struct shale_output *output) {
-	if (output == NULL || output->mirror_source == NULL)
+	if (output == NULL || output->mirror_source == NULL) {
 		return;
+	}
 	struct shale_output *source = output->mirror_source;
 	bool region = output->mirror_region;
 	output->mirror_source = NULL;
 	output->mirror_region = false;
 	output->mirror_showing = false;
-	if (!has_mirrors(server, source))
+	if (!has_mirrors(server, source)) {
 		release_frame(source);
+	}
 	if (output->wlr_output->enabled) {
 		wlr_output_create_global(output->wlr_output,
 					 server->wl_display);
@@ -150,8 +157,9 @@ void shale_output_unmirror(struct shale_server *server,
 		shale_output_sync_configuration(server, output, true, region,
 						output->mirror_x,
 						output->mirror_y);
-		if (was_unbound && output->monitor != NULL)
+		if (was_unbound && output->monitor != NULL) {
 			shale_monitor_profile_apply_logical(server, output);
+		}
 	}
 	wlr_output_schedule_frame(output->wlr_output);
 	shale_primary_monitor_refresh(server);
@@ -174,8 +182,9 @@ static bool region_boxes(struct shale_output *output,
 	wlr_output_effective_resolution(output->wlr_output, &to.width,
 					&to.height);
 	if (wlr_box_empty(&from) || wlr_box_empty(&to) ||
-	    !wlr_box_intersection(&overlap, &from, &to))
+	    !wlr_box_intersection(&overlap, &from, &to)) {
 		return false;
+	}
 	enum wl_output_transform st = source->wlr_output->transform;
 	enum wl_output_transform mt = output->wlr_output->transform;
 	int sw = texture->width, sh = texture->height;
@@ -222,8 +231,10 @@ void shale_mirror_render(struct shale_output *output) {
 		    source->mirror_frame != NULL && !output->power_off_pending;
 	if (server->session_locked &&
 	    (!source->lock_presented ||
-	     (int32_t)(source->mirror_frame_seq - source->lock_commit_seq) < 0))
+	     (int32_t)(source->mirror_frame_seq - source->lock_commit_seq) <
+		 0)) {
 		show = false;
+	}
 
 	struct wlr_output_state state;
 	wlr_output_state_init(&state);
@@ -242,9 +253,10 @@ void shale_mirror_render(struct shale_output *output) {
 			      .box = {0, 0, buffer->width, buffer->height},
 			      .color = {0, 0, 0, 1},
 			  });
-		if (show)
+		if (show) {
 			texture = wlr_texture_from_buffer(wo->renderer,
 							  source->mirror_frame);
+		}
 	}
 	struct wlr_fbox src_box = {0};
 	struct wlr_box dst_box = {0};
@@ -269,8 +281,9 @@ void shale_mirror_render(struct shale_output *output) {
 				th = swap;
 			}
 			double scale = (double)buffer->width / tw;
-			if ((double)buffer->height / th < scale)
+			if ((double)buffer->height / th < scale) {
 				scale = (double)buffer->height / th;
+			}
 			int w = (int)(tw * scale), h = (int)(th * scale);
 			dst_box =
 			    (struct wlr_box){(buffer->width - w) / 2,
@@ -285,13 +298,16 @@ void shale_mirror_render(struct shale_output *output) {
 			      .filter_mode = WLR_SCALE_FILTER_BILINEAR,
 			  });
 	}
-	if (pass != NULL)
+	if (pass != NULL) {
 		ok = wlr_render_pass_submit(pass) && ok;
-	if (texture != NULL)
+	}
+	if (texture != NULL) {
 		wlr_texture_destroy(texture);
+	}
 	if (buffer != NULL) {
-		if (ok)
+		if (ok) {
 			wlr_output_state_set_buffer(&state, buffer);
+		}
 		wlr_buffer_unlock(buffer);
 	}
 	if (ok && lock_attempt) {
@@ -301,19 +317,22 @@ void shale_mirror_render(struct shale_output *output) {
 	ok = ok && wlr_output_commit_state(wo, &state);
 	wlr_output_state_finish(&state);
 	if (!ok) {
-		if (lock_attempt)
+		if (lock_attempt) {
 			output->lock_frame_pending = false;
+		}
 		shale_output_retry_frame(output);
 		return;
 	}
 	shale_output_commit_succeeded(output);
 	output->mirror_frames++;
 	output->mirror_showing = texture_shown;
-	if (output->power_off_pending && !output->power_animation.active)
+	if (output->power_off_pending && !output->power_animation.active) {
 		output->power_black_committed = true;
+	}
 	/* Keep refreshing until a lock-covered source frame is on screen. */
-	if (server->session_locked && !show && source->wlr_output->enabled)
+	if (server->session_locked && !show && source->wlr_output->enabled) {
 		wlr_output_schedule_frame(wo);
+	}
 }
 
 static void output_identity(struct wlr_output *o, char *out, size_t len) {
@@ -331,8 +350,9 @@ static const char *mirror_setting(struct shale_server *server,
 	char key[320], identity[256];
 	snprintf(key, sizeof(key), "mirror.%s", output->wlr_output->name);
 	const char *value = shale_config_get(server, key);
-	if (value != NULL && value[0] != '\0')
+	if (value != NULL && value[0] != '\0') {
 		return value;
+	}
 	output_identity(output->wlr_output, identity, sizeof(identity));
 	snprintf(key, sizeof(key), "mirror.%s", identity);
 	value = shale_config_get(server, key);
@@ -348,15 +368,17 @@ static struct shale_output *find_source(struct shale_server *server,
 	}
 	struct shale_output *output;
 	wl_list_for_each(output, &server->outputs, link) {
-		if (output == mirror)
+		if (output == mirror) {
 			continue;
+		}
 		char identity[256];
 		output_identity(output->wlr_output, identity, sizeof(identity));
 		if (strcmp(name, output->wlr_output->name) == 0 ||
 		    strcmp(name, identity) == 0 ||
 		    (output->monitor != NULL &&
-		     shale_monitor_matches_name(output->monitor, name)))
+		     shale_monitor_matches_name(output->monitor, name))) {
 			return output;
+		}
 	}
 	return NULL;
 }
@@ -364,8 +386,9 @@ static struct shale_output *find_source(struct shale_server *server,
 void shale_mirror_reconcile(struct shale_server *server) {
 	struct shale_output *output;
 	wl_list_for_each(output, &server->outputs, link) {
-		if (!output->wlr_output->enabled)
+		if (!output->wlr_output->enabled) {
 			continue;
+		}
 		const char *want = mirror_setting(server, output);
 		if (want == NULL) {
 			if (output->mirror_from_config) {
@@ -375,15 +398,17 @@ void shale_mirror_reconcile(struct shale_server *server) {
 			continue;
 		}
 		struct shale_output *source = find_source(server, output, want);
-		if (source == NULL || source == output->mirror_source)
+		if (source == NULL || source == output->mirror_source) {
 			continue;
+		}
 		char err[128];
 		if (shale_output_mirror(server, output, source, err,
-					sizeof(err)))
+					sizeof(err))) {
 			output->mirror_from_config = true;
-		else
+		} else {
 			shale_log_error("mirror.%s: %s",
 					output->wlr_output->name, err);
+		}
 	}
 }
 
@@ -400,8 +425,9 @@ static void overlap_box(struct shale_output *output, struct wlr_box *box) {
 }
 
 void shale_mirror_overlap_reconcile(struct shale_server *server) {
-	if (server->mirror_overlap_reconciling)
+	if (server->mirror_overlap_reconciling) {
 		return;
+	}
 	server->mirror_overlap_reconciling = true;
 	int length = wl_list_length(&server->outputs);
 	struct shale_output **order =
@@ -417,8 +443,9 @@ void shale_mirror_overlap_reconcile(struct shale_server *server) {
 		overlap_box(output, &box);
 		/* Explicit mirrors keep their source wherever they sit. */
 		if (!output->wlr_output->enabled || wlr_box_empty(&box) ||
-		    (output->mirror_source != NULL && !output->mirror_region))
+		    (output->mirror_source != NULL && !output->mirror_region)) {
 			continue;
+		}
 		/* Largest first, so a smaller output placed on a larger one
 		 * mirrors it; equal sizes favour the primary, then the
 		 * earlier-connected output. */
@@ -429,8 +456,9 @@ void shale_mirror_overlap_reconcile(struct shale_server *server) {
 			overlap_box(order[i - 1], &prev);
 			int prev_area = prev.width * prev.height;
 			if (prev_area > area ||
-			    (prev_area == area && !is_primary))
+			    (prev_area == area && !is_primary)) {
 				break;
+			}
 			order[i] = order[i - 1];
 		}
 		order[i] = output;
@@ -442,12 +470,14 @@ void shale_mirror_overlap_reconcile(struct shale_server *server) {
 		struct shale_output *host = NULL;
 		for (int j = 0; j < host_count && host == NULL; j++) {
 			overlap_box(hosts[j], &host_box);
-			if (wlr_box_intersection(&overlap, &box, &host_box))
+			if (wlr_box_intersection(&overlap, &box, &host_box)) {
 				host = hosts[j];
+			}
 		}
 		if (host != NULL && output->mirror_region &&
-		    output->mirror_source == host)
+		    output->mirror_source == host) {
 			continue;
+		}
 		char err[128];
 		if (host != NULL && shale_output_mirror(server, output, host,
 							err, sizeof(err))) {
@@ -458,12 +488,14 @@ void shale_mirror_overlap_reconcile(struct shale_server *server) {
 			shale_output_management_update(server);
 			continue;
 		}
-		if (host != NULL)
+		if (host != NULL) {
 			shale_log_error("%s overlaps %s: %s",
 					output->wlr_output->name,
 					host->wlr_output->name, err);
-		if (output->mirror_region)
+		}
+		if (output->mirror_region) {
 			shale_output_unmirror(server, output);
+		}
 		hosts[host_count++] = output;
 	}
 	free(hosts);

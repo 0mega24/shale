@@ -38,8 +38,10 @@ static bool other_contact_active(struct shale_server *server,
 				 struct shale_touch_point *self) {
 	struct shale_touch_point *point;
 	wl_list_for_each(point, &server->touch_points, link) {
-		if (point != self && point->mode != SHALE_TOUCH_CONTACT_IGNORED)
+		if (point != self &&
+		    point->mode != SHALE_TOUCH_CONTACT_IGNORED) {
 			return true;
+		}
 	}
 	return false;
 }
@@ -50,8 +52,9 @@ static bool emulating_contact_active(struct shale_server *server,
 	wl_list_for_each(point, &server->touch_points, link) {
 		if (point != self &&
 		    (point->mode == SHALE_TOUCH_CONTACT_PENDING ||
-		     point->mode == SHALE_TOUCH_CONTACT_DRAGGING))
+		     point->mode == SHALE_TOUCH_CONTACT_DRAGGING)) {
 			return true;
+		}
 	}
 	return false;
 }
@@ -116,11 +119,13 @@ static struct wlr_output *touch_output(struct shale_server *server,
 	for (struct shale_monitor *m = server->mon_head; m; m = m->next) {
 		struct wlr_output *output =
 		    m->output ? m->output->wlr_output : NULL;
-		if (!output || !output->enabled)
+		if (!output || !output->enabled) {
 			continue;
+		}
 		if (touch->output_name && touch->output_name[0]) {
-			if (strcmp(output->name, touch->output_name) == 0)
+			if (strcmp(output->name, touch->output_name) == 0) {
 				return output;
+			}
 			continue;
 		}
 		single = output;
@@ -132,8 +137,9 @@ static struct wlr_output *touch_output(struct shale_server *server,
 			internal_count++;
 		}
 	}
-	if (touch->output_name && touch->output_name[0])
+	if (touch->output_name && touch->output_name[0]) {
 		return NULL;
+	}
 	return count == 1 ? single : internal_count == 1 ? internal : NULL;
 }
 
@@ -141,12 +147,14 @@ static bool touch_layout_coords(struct shale_server *server,
 				struct wlr_touch *touch, double x, double y,
 				double *lx, double *ly) {
 	struct wlr_output *output = touch_output(server, touch);
-	if (!output)
+	if (!output) {
 		return false;
+	}
 	struct wlr_box box;
 	wlr_output_layout_get_box(server->output_layout, output, &box);
-	if (box.width <= 0 || box.height <= 0)
+	if (box.width <= 0 || box.height <= 0) {
 		return false;
+	}
 	/* Native panel coordinates are output-buffer coordinates. Scene
 	 * rendering uses the inverse output transform to get from logical to
 	 * buffer space; touch takes the forward transform to get back to
@@ -168,8 +176,9 @@ static void cursor_touch_down(struct wl_listener *listener, void *data) {
 
 	double lx, ly;
 	if (!touch_layout_coords(server, event->touch, event->x, event->y, &lx,
-				 &ly))
+				 &ly)) {
 		return;
+	}
 
 	double sx, sy;
 	struct wlr_surface *surface = NULL;
@@ -204,8 +213,9 @@ static void cursor_touch_down(struct wl_listener *listener, void *data) {
 			} else {
 				struct shale_monitor *m =
 				    shale_monitor_at(server, lx, ly);
-				if (m != NULL)
+				if (m != NULL) {
 					shale_monitor_focus(server, m);
+				}
 			}
 		}
 		wlr_seat_touch_notify_down(server->seat, surface,
@@ -237,11 +247,13 @@ static void cursor_touch_motion(struct wl_listener *listener, void *data) {
 
 	double lx, ly;
 	if (!touch_layout_coords(server, event->touch, event->x, event->y, &lx,
-				 &ly))
+				 &ly)) {
 		return;
+	}
 	if (shale_dnd_touch_motion(server, event->time_msec, event->touch_id,
-				   lx, ly))
+				   lx, ly)) {
 		return;
+	}
 	double sx = lx - point->origin_lx;
 	double sy = ly - point->origin_ly;
 

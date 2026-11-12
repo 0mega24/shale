@@ -399,8 +399,9 @@ static void test_empty_desktop_preview_is_centered_and_scaled(void) {
 }
 
 static void free_tree(struct shale_node *n) {
-	if (n == NULL)
+	if (n == NULL) {
 		return;
+	}
 	free_tree(n->first_child);
 	free_tree(n->second_child);
 	free(n->presel);

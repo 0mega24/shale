@@ -30,9 +30,10 @@ static uint64_t area(pixman_region32_t *region) {
 	int count;
 	pixman_box32_t *rects = pixman_region32_rectangles(region, &count);
 	uint64_t total = 0;
-	for (int i = 0; i < count; i++)
+	for (int i = 0; i < count; i++) {
 		total += (uint64_t)(rects[i].x2 - rects[i].x1) *
 			 (rects[i].y2 - rects[i].y1);
+	}
 	return total;
 }
 
@@ -134,8 +135,9 @@ static void run_case(int margin, double opacity) {
 	double commit_us = (cpu_time() - start) / (1000.0 * iterations);
 	pixman_region32_clear(&scene_output->damage_ring.current);
 	start = cpu_time();
-	for (int i = 0; i < iterations; i++)
+	for (int i = 0; i < iterations; i++) {
 		shale_effects_apply_toplevel(&top);
+	}
 	double refresh_us = (cpu_time() - start) / (1000.0 * iterations);
 	assert(area(&scene_output->damage_ring.current) == 0);
 	printf("surface damage: margin=%d opacity=%.1f cursor=128px "

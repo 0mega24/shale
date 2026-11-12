@@ -156,12 +156,15 @@ static uint32_t key_hash(const char *key) {
 }
 
 static unsigned *scope_counter(struct shale_config *config, const char *key) {
-	if (strncmp(key, "desktop:", 8) == 0)
+	if (strncmp(key, "desktop:", 8) == 0) {
 		return &config->scoped_desktop;
-	if (strncmp(key, "monitor:", 8) == 0)
+	}
+	if (strncmp(key, "monitor:", 8) == 0) {
 		return &config->scoped_monitor;
-	if (strncmp(key, "role:", 5) == 0)
+	}
+	if (strncmp(key, "role:", 5) == 0) {
 		return &config->scoped_role;
+	}
 	return NULL;
 }
 
@@ -188,8 +191,9 @@ static struct shale_config_entry *entry_create(struct shale_server *server,
 	e->hash_next = *bucket;
 	*bucket = e;
 	unsigned *count = scope_counter(&server->config, e->key);
-	if (count != NULL)
+	if (count != NULL) {
 		(*count)++;
+	}
 	wl_list_insert(&server->config.entries, &e->link);
 	return e;
 }
@@ -198,13 +202,16 @@ static void entry_destroy(struct shale_server *server,
 			  struct shale_config_entry *e) {
 	struct shale_config_entry **p =
 	    &server->config.buckets[e->hash % SHALE_CONFIG_BUCKETS];
-	while (*p != NULL && *p != e)
+	while (*p != NULL && *p != e) {
 		p = &(*p)->hash_next;
-	if (*p == e)
+	}
+	if (*p == e) {
 		*p = e->hash_next;
+	}
 	unsigned *count = scope_counter(&server->config, e->key);
-	if (count != NULL && *count > 0)
+	if (count != NULL && *count > 0) {
 		(*count)--;
+	}
 	wl_list_remove(&e->link);
 	free(e);
 }
@@ -265,10 +272,12 @@ static bool config_set(struct shale_server *server, const char *key,
 		e->from_lua = previous_lua;
 		return false;
 	}
-	if (strcmp(key, "monitor.primary") == 0)
+	if (strcmp(key, "monitor.primary") == 0) {
 		shale_primary_monitor_refresh(server);
-	if (strncmp(key, "mirror.", 7) == 0)
+	}
+	if (strncmp(key, "mirror.", 7) == 0) {
 		shale_mirror_reconcile(server);
+	}
 	return true;
 }
 

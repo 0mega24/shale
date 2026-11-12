@@ -23,8 +23,9 @@ static void set_string_property(xcb_connection_t *conn, xcb_window_t win,
 static xcb_atom_t atom(xcb_connection_t *c, const char *name) {
 	xcb_intern_atom_reply_t *r = xcb_intern_atom_reply(
 	    c, xcb_intern_atom(c, 0, strlen(name), name), NULL);
-	if (!r)
+	if (!r) {
 		exit(2);
+	}
 	xcb_atom_t value = r->atom;
 	free(r);
 	return value;
@@ -37,8 +38,9 @@ static void request_state(xcb_connection_t *c, xcb_window_t root,
 					.type = atom(c, "_NET_WM_STATE")};
 	e.data.data32[0] = enable;
 	e.data.data32[1] = state;
-	if (state == atom(c, "_NET_WM_STATE_MAXIMIZED_HORZ"))
+	if (state == atom(c, "_NET_WM_STATE_MAXIMIZED_HORZ")) {
 		e.data.data32[2] = atom(c, "_NET_WM_STATE_MAXIMIZED_VERT");
+	}
 	e.data.data32[3] = 1;
 	xcb_send_event(c, 0, root,
 		       XCB_EVENT_MASK_SUBSTRUCTURE_REDIRECT |
@@ -54,12 +56,14 @@ static void request_state(xcb_connection_t *c, xcb_window_t root,
 		if (r) {
 			xcb_atom_t *a = xcb_get_property_value(r);
 			for (int j = 0;
-			     j < xcb_get_property_value_length(r) / 4; j++)
+			     j < xcb_get_property_value_length(r) / 4; j++) {
 				found |= a[j] == state;
+			}
 			free(r);
 		}
-		if (found == enable)
+		if (found == enable) {
 			return;
+		}
 		usleep(10000);
 	}
 	fprintf(stderr, "state %u enable %d timed out\n", state, enable);
@@ -91,12 +95,13 @@ static void assert_geometry(xcb_connection_t *c, xcb_window_t win, int x, int y,
 		exit(6);
 	}
 	uint32_t *extents = xcb_get_property_value(r);
-	for (int i = 0; i < 4; i++)
+	for (int i = 0; i < 4; i++) {
 		if (extents[i] != (uint32_t)border) {
 			fprintf(stderr, "frame extents %u expected %d\n",
 				extents[i], border);
 			exit(7);
 		}
+	}
 	free(r);
 }
 static void set_motif(xcb_connection_t *c, xcb_window_t win, bool border) {

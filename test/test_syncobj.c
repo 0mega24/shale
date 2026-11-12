@@ -64,8 +64,9 @@ int main(void) {
 	assert(copy->WLR_PRIVATE.wait_timeline == timeline &&
 	       copy->WLR_PRIVATE.wait_point == 12);
 	shale_syncobj_track_scene(&server);
-	for (unsigned i = 0; i < 100; i++)
+	for (unsigned i = 0; i < 100; i++) {
 		shale_syncobj_track_scene(&server);
+	}
 	assert(wl_list_length(&source->events.output_sample.listener_list) ==
 	       1);
 	assert(wl_list_length(&copy->events.output_sample.listener_list) == 1);
@@ -81,8 +82,9 @@ int main(void) {
 	wl_event_loop_dispatch(loop, 0);
 	assert(buffer.n_locks == 1);
 	assert(wlr_drm_syncobj_timeline_signal(timeline, 20));
-	for (unsigned i = 0; i < 20 && buffer.n_locks; i++)
+	for (unsigned i = 0; i < 20 && buffer.n_locks; i++) {
 		wl_event_loop_dispatch(loop, 20);
+	}
 	assert(buffer.n_locks == 0 && !destroyed);
 	wlr_buffer_drop(&buffer);
 	assert(destroyed);

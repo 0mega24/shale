@@ -105,8 +105,9 @@ int main(void) {
 				down = true;
 				presses++;
 			}
-			if (event_type == XCB_MOTION_NOTIFY && down)
+			if (event_type == XCB_MOTION_NOTIFY && down) {
 				motions++;
+			}
 			if (event_type == XCB_BUTTON_RELEASE) {
 				xcb_button_release_event_t *b = (void *)e;
 				assert(presses == 1 && motions > 0 &&

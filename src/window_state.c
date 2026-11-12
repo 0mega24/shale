@@ -9,34 +9,42 @@ static struct shale_desktop *desktop(struct shale_toplevel *top) {
 		   : shale_node_owning_desktop(top->server, top->node);
 }
 void shale_toplevel_set_minimized(struct shale_toplevel *top, bool minimized) {
-	if (!top || !top->node || top->minimized == minimized)
+	if (!top || !top->node || top->minimized == minimized) {
 		return;
+	}
 	top->minimized = minimized;
-	if (top->xwayland_surface)
+	if (top->xwayland_surface) {
 		wlr_xwayland_surface_set_minimized(top->xwayland_surface,
 						   minimized);
+	}
 	shale_tree_set_flag(top, NODE_FLAG_HIDDEN, minimized);
-	if (top->foreign_handle)
+	if (top->foreign_handle) {
 		wlr_foreign_toplevel_handle_v1_set_minimized(
 		    top->foreign_handle, minimized);
+	}
 	struct shale_server *s = top->server;
-	if (minimized)
+	if (minimized) {
 		shale_focus_fallback(s, top);
+	}
 	shale_overview_request_rebuild(s);
 	shale_output_schedule_all_frames(s);
 }
 void shale_toplevel_update_window_state(struct shale_toplevel *top) {
-	if (!top->node)
+	if (!top->node) {
 		return;
+	}
 	struct shale_desktop *d = desktop(top);
-	if (!d || !d->monitor)
+	if (!d || !d->monitor) {
 		return;
+	}
 	struct wlr_box box = shale_desktop_layout_rect(d);
 	if (top->maximized && top->node->state != NODE_FULLSCREEN) {
-		if (!top->floating_entry)
+		if (!top->floating_entry) {
 			shale_tree_float_toplevel(top->server, top);
-		if (memcmp(&top->node->rectangle, &box, sizeof(box)))
+		}
+		if (memcmp(&top->node->rectangle, &box, sizeof(box))) {
 			shale_toplevel_apply_outer_box_immediate(top, box);
+		}
 	}
 	if (top->xdg_toplevel) {
 		if (top->last_bounds_width != box.width ||
@@ -57,8 +65,9 @@ void shale_toplevel_update_window_state(struct shale_toplevel *top) {
 	}
 }
 void shale_toplevel_set_maximized(struct shale_toplevel *top, bool maximized) {
-	if (!top)
+	if (!top) {
 		return;
+	}
 	if (!top->node) {
 		top->maximized = maximized;
 		return;
@@ -93,32 +102,38 @@ void shale_toplevel_set_maximized(struct shale_toplevel *top, bool maximized) {
 			shale_tree_reattach_toplevel_on_desktop(top->server,
 								top, d);
 			shale_tree_relayout_monitor(top->server, d->monitor);
-		} else
+		} else {
 			shale_toplevel_apply_outer_box_immediate(
 			    top, top->maximize_restore_box);
+		}
 		top->maximized = maximized;
 	}
-	if (top->xdg_toplevel)
+	if (top->xdg_toplevel) {
 		wlr_xdg_toplevel_set_maximized(top->xdg_toplevel, maximized);
-	if (top->xwayland_surface)
+	}
+	if (top->xwayland_surface) {
 		wlr_xwayland_surface_set_maximized(top->xwayland_surface,
 						   maximized, maximized);
-	if (top->foreign_handle)
+	}
+	if (top->foreign_handle) {
 		wlr_foreign_toplevel_handle_v1_set_maximized(
 		    top->foreign_handle, maximized);
+	}
 	shale_toplevel_update_window_state(top);
 	shale_scene_restack(top->server);
 }
 void shale_toplevel_request_fullscreen(struct shale_toplevel *top, bool enabled,
 				       struct wlr_output *output) {
-	if (!top || !top->node)
+	if (!top || !top->node) {
 		return;
+	}
 	struct shale_server *s = top->server;
-	if (enabled && output)
+	if (enabled && output) {
 		for (struct shale_monitor *m = s->mon_head; m; m = m->next) {
 			if (!m->output || m->output->wlr_output != output ||
-			    !m->desk)
+			    !m->desk) {
 				continue;
+			}
 			if (top->floating_entry) {
 				struct shale_desktop *old =
 				    top->floating_entry->desktop;
@@ -142,14 +157,17 @@ void shale_toplevel_request_fullscreen(struct shale_toplevel *top, bool enabled,
 					shale_toplevel_apply_outer_box_immediate(
 					    top, box);
 				}
-			} else
+			} else {
 				shale_tree_move_toplevel_to_desktop(s, top,
 								    m->desk);
-			if (top->node->state == NODE_FULLSCREEN)
+			}
+			if (top->node->state == NODE_FULLSCREEN) {
 				shale_toplevel_apply_outer_box_immediate(
 				    top, shale_desktop_full_rect(m->desk));
+			}
 			break;
 		}
+	}
 	shale_tree_set_fullscreen(s, top, enabled);
 	shale_toplevel_update_window_state(top);
 	shale_foreign_toplevel_update(top);
