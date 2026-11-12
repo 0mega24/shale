@@ -28,3 +28,7 @@
 | 2026-11-12 | fix-0015 contract exit check (bf9.1) | claude sonnet medium | accepted after 1 rework (watchdog sleep leak, pid reuse) | 1 |
 | 2026-11-12 | review-0015 | codex gpt-6-luna medium | REJECT with 2 valid shell findings; both fixed | 0 |
 | 2026-11-12 | docs-0016 named acceptance tests (19 tasks) | claude haiku | accepted; old text kept as prefix (checked by script) | 0 |
+| 2026-11-12 | test-0017 test harness (tah.4) | claude sonnet medium | accepted; check, test all (73 ok, 5 Pillow skips) rerun; sanitize leaks split to tah.5 | 0 |
+| 2026-11-12 | build-0018 CI gates (bf9.2) | codex gpt-6.1-terra high | accepted after orchestrator fixes (force-push range, DRM allow-list); not yet run on GitHub | 0 |
+| 2026-11-12 | review-0018 | codex sol medium | REJECT, 1 valid (missing xorg-xwayland), 1 overruled (DRM skip allow-list is deliberate) | 0 |
+| 2026-11-12 | fix-0019 ASan leaks (tah.5) | claude sonnet low | accepted; orchestrator replaced the wlroots-internal free with test/lsan.supp | 0 |

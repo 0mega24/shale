@@ -6,3 +6,4 @@ Gotchas for agents: build, test, tooling. Product bugs and debt go in bd.
 - `.gitignore` hides `.claude/`, `/prd-*.md`, `/plan-*.md`, `docs/whats-next-plan-*.md` and `/temper.txt`. `git status` does not show them.
 - SceneFX `main` after `b96cb6c` (commit `248f696`, gradients) moves `wlr_scene_rect.color` into `fill.solid_color`. Bumping the pin past it needs `src/fx.c` and the idle/session-lock tests ported first.
 - The pre-push hook runs ./dev check (inside nix develop when clang-format is missing). Skip once with SHALE_SKIP_PREPUSH=1. Host and Nix use separate build dirs (build*/ vs build-nix*/).
+- LeakSanitizer: `test/lsan.supp` holds upstream-library leaks only (wlroots 0.20.2 tablet pad groups). `./dev sanitize` sets LSAN_OPTIONS. Remove an entry after the upstream fix; never suppress a shale function.
