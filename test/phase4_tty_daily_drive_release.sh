@@ -12,7 +12,7 @@ usage() {
 usage: $0 [--pixman] [--no-build] [--build-dir DIR]
           [--timeout SECONDS|--no-timeout] [--status-interval SECONDS]
 
-Same as phase4_tty_daily_drive.sh, but launches an optimized build for a
+Launches an optimized build for a
 real perf/memory comparison against sway/swayfx instead of the -O0 debug
 dev build. Defaults to ./build-release (buildtype=debugoptimized: -O2 -g,
 asserts still on -- see \`meson setup build-release --buildtype=debugoptimized\`
@@ -20,9 +20,7 @@ if that directory doesn't exist yet). Pass --build-dir to point at a
 different build (e.g. a true \`release\` buildtype with -Db_ndebug=true,
 if you set one up separately).
 
-Everything else -- observability streams, quit bindings, companion
-commands -- is identical to phase4_tty_daily_drive.sh; see that script's
---help for details.
+For a plain debug session use ./dev run --timeout SECONDS instead.
 
 Defaults:
   build dir: $BUILD_DIR

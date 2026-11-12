@@ -23,12 +23,16 @@ usage: ./dev <command> [options]
 
   setup                 configure build dirs (build, build-release); set core.hooksPath
   build                 compile the build dir
-  run [--release] [--pixman] [--build-dir DIR]
+  run [--release] [--pixman] [--build-dir DIR] [--timeout SECONDS]
                         build, then start shale. Inside a Wayland or X11 session
                         it runs nested. On a TTY it uses the DRM backend and
-                        writes \$XDG_RUNTIME_DIR/shale.log and shale-session.log
-  test [unit|contract|all]
-                        run a test suite (default: unit)
+                        writes \$XDG_RUNTIME_DIR/shale.log and shale-session.log.
+                        --timeout ends the session after SECONDS (TTY soak runs)
+  test [unit|contract|sanitize|all]
+                        unit: C unit tests. contract: headless IPC and protocol
+                        contracts (software renderer when no DRM render node is
+                        usable). sanitize: same as ./dev sanitize. all: unit + contract.
+                        Default: unit. See docs/testing.md
   check [--full]        every CI stage; --full adds the contract suite
   sanitize              ASan+UBSan build dir (address,undefined) and run the unit suite
   clean                 remove all build dirs (host and nix sets)
@@ -83,11 +87,14 @@ cmd_build() {
 }
 
 cmd_run() {
-	local build_dir=$B renderer=${WLR_RENDERER:-gles2} release=0
+	local build_dir=$B renderer=${WLR_RENDERER:-gles2} release=0 timeout_s=""
 	while [ "$#" -gt 0 ]; do
 		case "$1" in
 			--release) release=1; build_dir=$B_REL; shift ;;
 			--pixman) renderer=pixman; shift ;;
+			--timeout)
+				[ "$#" -ge 2 ] || { echo "dev: --timeout needs seconds" >&2; exit 2; }
+				timeout_s=$2; shift 2 ;;
 			--build-dir)
 				[ "$#" -ge 2 ] || { echo "dev: --build-dir needs a path" >&2; exit 2; }
 				build_dir=$2; shift 2 ;;
@@ -127,23 +134,52 @@ cmd_run() {
 	: >"$session_log"
 	echo "shale log:   $log"
 	echo "session log: $session_log"
-	exec dbus-run-session -- "$ROOT/$build_dir/src/shale" -l "$log" >>"$session_log" 2>&1
+	local wrap=()
+	if [ -n "$timeout_s" ]; then
+		need timeout coreutils
+		wrap=(timeout "$timeout_s")
+	fi
+	exec dbus-run-session -- "${wrap[@]}" "$ROOT/$build_dir/src/shale" -l "$log" >>"$session_log" 2>&1
 }
 
 run_suite() { # run_suite <suite>
 	meson test -C $B --suite "shale:$1" --print-errorlogs
 }
 
+# Prints the renderer override for contracts: software when no DRM render node is usable.
+contract_renderer() {
+	local n
+	if [ -n "${WLR_RENDERER_FORCE_SOFTWARE:-}" ]; then
+		echo "$WLR_RENDERER_FORCE_SOFTWARE"
+		return
+	fi
+	for n in /dev/dri/renderD*; do
+		if [ -r "$n" ] && [ -w "$n" ]; then
+			echo 0
+			return
+		fi
+	done
+	echo "dev: no usable DRM render node, contracts use the software renderer" >&2
+	echo 1
+}
+
+run_contracts() {
+	WLR_RENDERER_FORCE_SOFTWARE=$(contract_renderer) run_suite contract
+}
+
 cmd_test() {
+	local layer=${1:-unit}
+	case "$layer" in
+		unit|contract|all) ;;
+		sanitize) cmd_sanitize; return ;;
+		*) usage >&2; exit 2 ;;
+	esac
 	ensure_setup $B
 	meson compile -C $B
-	case "${1:-unit}" in
+	case "$layer" in
 		unit) run_suite unit ;;
-		contract) WLR_RENDERER_FORCE_SOFTWARE=${WLR_RENDERER_FORCE_SOFTWARE:-1} run_suite contract ;;
-		all)
-			run_suite unit
-			WLR_RENDERER_FORCE_SOFTWARE=${WLR_RENDERER_FORCE_SOFTWARE:-1} run_suite contract ;;
-		*) usage >&2; exit 2 ;;
+		contract) run_contracts ;;
+		all) run_suite unit; run_contracts ;;
 	esac
 }
 

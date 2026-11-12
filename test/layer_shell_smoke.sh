@@ -26,7 +26,7 @@ cleanup() {
 }
 trap cleanup EXIT INT TERM
 
-WLR_BACKENDS=headless WLR_RENDERER=gles2 WLR_LIBINPUT_NO_DEVICES=1 \
+WLR_BACKENDS=headless WLR_RENDERER_FORCE_SOFTWARE=1 WLR_LIBINPUT_NO_DEVICES=1 \
 	"$SHALE_BIN" >"$SHALE_LOG" 2>&1 &
 SHALE_PID=$!
 
@@ -102,8 +102,7 @@ esac
 
 kill "$CLIENT_PID" 2>/dev/null
 CLIENT_PID=""
-"$SHALEC_BIN" wm -q || fail "wm -q failed"
-wait "$SHALE_PID" 2>/dev/null || true
+shale_stop_and_check "$SHALE_PID" "$SHALE_LOG"
 SHALE_PID=""
 
 rm -rf "$XDG_RUNTIME_DIR"
@@ -114,7 +113,7 @@ SHALE_LOG="$XDG_RUNTIME_DIR/shale-multi.log"
 LAYER_LOG="$XDG_RUNTIME_DIR/layer-multi.log"
 CLIENT_LOG="$XDG_RUNTIME_DIR/client-multi.log"
 
-SHALE_HEADLESS_EXTRA_OUTPUTS=1 WLR_BACKENDS=headless WLR_RENDERER=gles2 WLR_LIBINPUT_NO_DEVICES=1 \
+SHALE_HEADLESS_EXTRA_OUTPUTS=1 WLR_BACKENDS=headless WLR_RENDERER_FORCE_SOFTWARE=1 WLR_LIBINPUT_NO_DEVICES=1 \
 	"$SHALE_BIN" >"$SHALE_LOG" 2>&1 &
 SHALE_PID=$!
 
@@ -158,7 +157,8 @@ case "$tree" in
 	*) fail "layer exclusive zone should apply to second output only, got '$tree'" ;;
 esac
 
-"$SHALEC_BIN" wm -q || fail "wm -q failed"
+shale_stop_and_check "$SHALE_PID" "$SHALE_LOG"
+SHALE_PID=""
 
 if [ "$FAILURES" -gt 0 ]; then
 	echo "$FAILURES failure(s)" >&2

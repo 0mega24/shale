@@ -499,6 +499,16 @@ if wayland_client.found()
     suite: 'contract',
   )
 
+  test('layer_shell_smoke', find_program('layer_shell_smoke.sh'),
+    depends: [shale_exe, shalec_exe, layer_shell_client_exe, headless_client_exe],
+    env: {
+      'SHALE_BIN': shale_exe.full_path(),
+      'SHALEC_BIN': shalec_exe.full_path(),
+      'LAYER_SHELL_CLIENT_BIN': layer_shell_client_exe.full_path(),
+      'HEADLESS_CLIENT_BIN': headless_client_exe.full_path(),
+    },
+    timeout: 60, suite: 'contract')
+
   screencopy_smoke_test = find_program('screencopy_smoke.sh')
   test(
     'screencopy_smoke',
@@ -615,3 +625,5 @@ test('log', log_unit, suite: 'unit')
 test('cli_contract', find_program('cli_contract.sh'), suite: 'contract', timeout: 30,
   env: ['SHALE_BIN=' + shale_exe.full_path(), 'SHALEC_BIN=' + shalec_exe.full_path()],
   depends: [shale_exe, shalec_exe])
+
+test('inventory', find_program('inventory.sh'), suite: 'unit', timeout: 10)

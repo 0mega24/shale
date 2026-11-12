@@ -10,6 +10,25 @@ import tempfile
 import time
 
 case = sys.argv[1] if len(sys.argv) > 1 else 'all'
+
+
+def drm_render_node_usable():
+    """wl_drm needs a hardware renderer with a DRM FD: not the forced software one."""
+    if os.environ.get('WLR_RENDERER_FORCE_SOFTWARE', '0') not in ('', '0'):
+        return False, 'WLR_RENDERER_FORCE_SOFTWARE is set'
+    import glob
+    nodes = glob.glob('/dev/dri/renderD*')
+    if not any(os.access(n, os.R_OK | os.W_OK) for n in nodes):
+        return False, 'no usable /dev/dri/renderD* node'
+    return True, ''
+
+
+if case == 'legacy-drm':
+    usable, why = drm_render_node_usable()
+    if not usable:
+        print('SKIP: no usable DRM render node')
+        print('legacy-drm skipped: %s' % why, file=sys.stderr)
+        sys.exit(77)
 processes = []
 streams = []
 with tempfile.TemporaryDirectory(prefix='shale-desktop-protocols-') as runtime:

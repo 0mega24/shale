@@ -1,8 +1,30 @@
-# Testing reference
+# Testing
 
-The project roadmap (`docs/roadmap.md`) records results, open failures and required gates. This
-page describes the current harness. Use `meson test -C build --list` to inventory
-an actual configured build; optional libraries change registration.
+This page is the one entry point for tests. Status and open failures are in
+`docs/roadmap.md`. Use `./dev` for every layer; it works with system packages
+or inside `nix develop` (a missing tool prints its package name and `nix develop`).
+
+| Layer | Command | Needs | Run time | In CI |
+|---|---|---|---|---|
+| Format, build, unit, doc and syntax gates | `./dev check` | none (no renderer, no display) | about 1 min | yes (every push) |
+| Unit | `./dev test unit` | none | 5 s | yes (inside `check`) |
+| Contract (headless IPC and protocol) | `./dev test contract` | Software renderer is chosen when no DRM render node is usable; no display | 20 s | manual dispatch (`check --full`) |
+| Unit + contract | `./dev test all` | as contract | 25 s | no |
+| Sanitizers (ASan, UBSan, unit) | `./dev sanitize` or `./dev test sanitize` | none | 1 min | no |
+| Render (blur pixel tests) | `meson test -C build --suite shale:render` | working GLES render device | 1 min | no |
+| Manual hardware pass | see [release checklist](release-checklist.md) | real TTY, DRM, input | hours | no |
+
+Set `WLR_RENDERER_FORCE_SOFTWARE=1` yourself to force the software renderer.
+A test that cannot run exits 77 and meson reports SKIP with a printed reason.
+`wayland_legacy-drm` prints `SKIP: no usable DRM render node` in that case.
+Run one test with `meson test -C build shale:<name> --print-errorlogs`.
+
+Every file in `test/` has a class: registered in `test/meson.build`, helper, or
+manual (benchmarks and TTY tools run by hand: `phase1_*`, `phase2_*`, `tty_smoke*`,
+`perf_*`, `performance_*`, `memory_baseline.sh`, `baseline_sample.sh`,
+`phase4_*`, `paint_workflow.py`). `test/inventory.sh` prints the classes and
+fails on a file with none; it runs as the `inventory` unit test.
+`./dev run --timeout SECONDS` starts a real session that ends by itself.
 
 ## Pure logic and unit tests
 
@@ -83,7 +105,8 @@ When `wayland-client` is available, Meson registers:
 - `contract_multimonitor`, `contract_three_monitor`;
 - `contract_restart_cleanup`, `contract_floating_close`, `exit_check_contract`;
 - `screencopy_smoke`, `ext_image_copy_smoke`, `security_context_smoke`;
-- `session_lock_contract`, a two-output real lock-protocol/capture regression.
+- `session_lock_contract`, a two-output real lock-protocol/capture regression;
+- `layer_popup_parent`, `layer_shell_smoke`, `cli_contract`.
 
 Every registered contract script that starts `shale` ends with
 `shale_stop_and_check` (`test/contract/lib.sh`). It sends `shalec wm -q`, waits
@@ -115,17 +138,13 @@ Current scripts primarily assert IPC replies; TD-10 requires asserting the
 compositor's own clean exit. Do not infer teardown correctness from `wm -q`
 success alone.
 
-## Manual helpers and unregistered sources
+## Manual helpers
 
-`test/layer_shell_smoke.sh` and `test/layer_shell_client.c` exist but are not
-registered/built by current `test/meson.build`. They need an explicit registration
-or documented standalone build procedure before claiming automated coverage.
-
-The RSS, memory, perf, TTY and Xephyr scripts under `test/` are opt-in helpers.
-The debug/release daily-drive variants and `./dev run` can start
-real sessions and should be run from the intended TTY/seat. Syntax checking
-these scripts is not a hardware smoke pass. Several still offer misleading
-Pixman options; see TD-24 before choosing a renderer.
+The RSS, memory, perf, TTY and Xephyr scripts under `test/` are opt-in helpers
+(see the class list above). They can start real sessions and should be run from
+the intended TTY/seat. Syntax checking these scripts is not a hardware smoke
+pass. Several still offer misleading Pixman options; see TD-24 before choosing
+a renderer.
 
 Historical effect/image/Lua smoke names appear in archived records but no longer
 exist as current registered tests. Preserve their old evidence without claiming
