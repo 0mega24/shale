@@ -7,8 +7,9 @@ pacman -Syu --noconfirm --needed \
 	pkgconf python python-pillow wayland wayland-protocols wlroots0.20 \
 	xorg-xwayland
 # Same clang-format as the flake (nix develop); Arch ships a newer one.
+# PyPI has no clang-tidy 21.1.8 wheel; 21.1.6 is the nearest 21.1 release.
 python -m venv /opt/fmt
-/opt/fmt/bin/pip install --quiet clang-format==21.1.8
+/opt/fmt/bin/pip install --quiet clang-format==21.1.8 clang-tidy==21.1.6
 export PATH="/opt/fmt/bin:$PATH"
 # The checkout belongs to the runner user, not to root in the container.
 git config --global --add safe.directory "$PWD"

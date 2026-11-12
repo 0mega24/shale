@@ -6,7 +6,14 @@
 
 Use `.clang-format` as the source of truth. The house style is tabs at width
 8, K&R braces, right-aligned pointers, and include order preserved by author.
-Run `clang-format --dry-run --Werror` before sending changes.
+`./dev fmt` formats the sources. `clang-format` also inserts braces around
+every control statement body.
+
+`./dev lint` runs clang-tidy with `.clang-tidy`. Every warning is an error, and
+`./dev check` runs it. Fix the code. A `NOLINTNEXTLINE(<check>)` comment is
+permitted only for a confirmed false positive or a signature that the code does
+not own (Wayland listener callbacks, for example). The comment must give the
+reason.
 
 ## Naming
 

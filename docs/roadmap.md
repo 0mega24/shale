@@ -100,6 +100,15 @@ A change with a narrower gate can start when its prerequisite ids are closed.
 
 Each scope or gate change has a dated entry here. Design rationale is in [design notes](design-notes.md).
 
+### 2026-11-12: clang-tidy lint gate
+
+`./dev check` (so CI and the pre-push hook) runs `./dev lint`: clang-tidy with
+`.clang-tidy`, zero warnings, for src/, shalec/ and test/ (task shale-mux.15).
+clang-format inserts braces, so braces are a format rule, not a lint rule.
+One check is off: `DeprecatedOrUnsafeBufferHandling` wants C11 Annex K, which
+glibc does not have. Other findings are fixed in the code. NOLINT is only for
+confirmed false positives and for callback signatures that shale does not own.
+
 ### 2026-11-12: MASTER.md retired
 
 The old master record moved out of the repository into the private wiki (task shale-tah.1, closed).

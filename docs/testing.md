@@ -6,7 +6,7 @@ or inside `nix develop` (a missing tool prints its package name and `nix develop
 
 | Layer | Command | Needs | Run time | In CI |
 |---|---|---|---|---|
-| Format, build, unit, doc and syntax gates | `./dev check` | none (no renderer, no display) | about 1 min | yes (every push) |
+| Format, lint, build, unit, doc and syntax gates | `./dev check` | none (no renderer, no display) | about 1 min | yes (every push) |
 | Unit | `./dev test unit` | none | 5 s | yes (inside `check`) |
 | Contract (headless IPC and protocol) | `./dev test contract` | Software renderer is chosen when no DRM render node is usable; no display | 20 s | manual dispatch (`check --full`) |
 | Unit + contract | `./dev test all` | as contract | 25 s | no |
@@ -164,8 +164,9 @@ The first two check documented names and parser literals. The docs check
 verifies that every relative link in `README.md`, `CONTRIBUTING.md`, `AGENTS.md`
 and `docs/` resolves. None proves behavior or semantic correctness.
 
-Use `clang-format --dry-run --Werror` with the CI file set for C formatting,
-`sh -n`/`bash -n` for shell syntax, and ShellCheck when available. Formatting and
+`./dev check` runs `clang-format --dry-run --Werror` and `./dev lint`
+(clang-tidy, zero warnings) on the C sources, and `bash -n` on the shell
+scripts. Use ShellCheck when it is available. Formatting and
 lint results must be recorded honestly when tools are missing.
 
 ## CI and hardware
