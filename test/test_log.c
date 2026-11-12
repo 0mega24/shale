@@ -74,7 +74,7 @@ static void test_rotation(const char *dir) {
 	struct stat st_old, st_cur;
 	CHECK(stat(old, &st_old) == 0);
 	CHECK(stat(path, &st_cur) == 0);
-	CHECK(st_old.st_size <= 5 * 1024 * 1024);
+	CHECK(st_old.st_size <= (off_t)5 * 1024 * 1024);
 	CHECK(st_cur.st_size > 0 && st_cur.st_size < st_old.st_size);
 }
 

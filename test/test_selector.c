@@ -15,10 +15,10 @@ static int failures = 0;
 		}                                                              \
 	} while (0)
 
-static struct shale_node *make_leaf(uint32_t id, int x, int y, int w, int h) {
+static struct shale_node *make_leaf(uint32_t id, struct wlr_box box) {
 	struct shale_node *n = calloc(1, sizeof(*n));
 	n->id = id;
-	n->rectangle = (struct wlr_box){x, y, w, h};
+	n->rectangle = box;
 	n->state = NODE_TILED;
 	n->layer = LAYER_NORMAL;
 	return n;
@@ -38,10 +38,13 @@ static struct shale_node *make_container(struct shale_node *a,
 }
 
 static void build_grid(struct shale_server *server) {
-	struct shale_node *nw = make_leaf(1, 0, 0, 100, 100);
-	struct shale_node *ne = make_leaf(2, 100, 0, 100, 100);
-	struct shale_node *sw = make_leaf(3, 0, 100, 100, 100);
-	struct shale_node *se = make_leaf(4, 100, 100, 100, 100);
+	struct shale_node *nw = make_leaf(1, (struct wlr_box){0, 0, 100, 100});
+	struct shale_node *ne =
+	    make_leaf(2, (struct wlr_box){100, 0, 100, 100});
+	struct shale_node *sw =
+	    make_leaf(3, (struct wlr_box){0, 100, 100, 100});
+	struct shale_node *se =
+	    make_leaf(4, (struct wlr_box){100, 100, 100, 100});
 
 	struct shale_node *west = make_container(nw, sw, TYPE_HORIZONTAL);
 	struct shale_node *east = make_container(ne, se, TYPE_HORIZONTAL);
@@ -178,7 +181,8 @@ static void test_directional_crosses_active_monitors(void) {
 	    &server, &output_a, "A", (struct wlr_box){0, 0, 200, 200});
 	struct shale_monitor *monitor_b = shale_monitor_bind_output(
 	    &server, &output_b, "B", (struct wlr_box){200, 0, 200, 200});
-	struct shale_node *east = make_leaf(5, 200, 0, 200, 200);
+	struct shale_node *east =
+	    make_leaf(5, (struct wlr_box){200, 0, 200, 200});
 	monitor_b->desk->root = east;
 	monitor_b->desk->focus = east;
 	server.mon = monitor_a;

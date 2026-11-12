@@ -33,8 +33,10 @@ static void motion(void *data, struct zwp_relative_pointer_v1 *relative,
 }
 static const struct zwp_relative_pointer_v1_listener relative_listener = {
     .relative_motion = motion};
+/* NOLINTBEGIN(bugprone-easily-swappable-parameters): fixed by libwayland */
 static void pointer_enter(void *d, struct wl_pointer *p, uint32_t serial,
 			  struct wl_surface *s, wl_fixed_t x, wl_fixed_t y) {
+	/* NOLINTEND(bugprone-easily-swappable-parameters) */
 	(void)d;
 	(void)p;
 	(void)serial;
@@ -85,7 +87,14 @@ static void new_surface(struct wl_listener *listener, void *data) {
 	(void)listener;
 	server_surface = data;
 }
-static int child(int fd, int ready, int go) {
+struct child_fds {
+	int display;
+	int ready;
+	int go;
+};
+
+static int child(struct child_fds fds) {
+	int fd = fds.display, ready = fds.ready, go = fds.go;
 	struct wl_display *display = wl_display_connect_to_fd(fd);
 	if (!display) {
 		return 1;
@@ -148,7 +157,7 @@ int main(void) {
 		close(sockets[0]);
 		close(ready[0]);
 		close(go[1]);
-		_exit(child(sockets[1], ready[1], go[0]));
+		_exit(child((struct child_fds){sockets[1], ready[1], go[0]}));
 	}
 	close(sockets[1]);
 	close(ready[1]);

@@ -21,9 +21,11 @@ static struct zwp_pointer_gestures_v1 *manager;
 static struct wlr_surface *server_surface;
 static unsigned begins, updates, ends, cancellations;
 static bool valid = true;
+/* NOLINTBEGIN(bugprone-easily-swappable-parameters): fixed by libwayland */
 static void swipe_begin(void *d, struct zwp_pointer_gesture_swipe_v1 *g,
 			uint32_t serial, uint32_t time,
 			struct wl_surface *surface, uint32_t fingers) {
+	/* NOLINTEND(bugprone-easily-swappable-parameters) */
 	(void)d;
 	(void)g;
 	(void)serial;
@@ -32,16 +34,20 @@ static void swipe_begin(void *d, struct zwp_pointer_gesture_swipe_v1 *g,
 	begins++;
 	valid &= fingers == 3;
 }
+/* NOLINTBEGIN(bugprone-easily-swappable-parameters): fixed by libwayland */
 static void swipe_update(void *d, struct zwp_pointer_gesture_swipe_v1 *g,
 			 uint32_t time, wl_fixed_t dx, wl_fixed_t dy) {
+	/* NOLINTEND(bugprone-easily-swappable-parameters) */
 	(void)d;
 	(void)g;
 	(void)time;
 	updates++;
 	valid &= wl_fixed_to_double(dx) == 2.5 && wl_fixed_to_double(dy) == -1;
 }
+/* NOLINTBEGIN(bugprone-easily-swappable-parameters): fixed by libwayland */
 static void swipe_end(void *d, struct zwp_pointer_gesture_swipe_v1 *g,
 		      uint32_t serial, uint32_t time, int32_t cancel) {
+	/* NOLINTEND(bugprone-easily-swappable-parameters) */
 	(void)d;
 	(void)g;
 	(void)serial;
@@ -49,9 +55,11 @@ static void swipe_end(void *d, struct zwp_pointer_gesture_swipe_v1 *g,
 	ends++;
 	cancellations += cancel;
 }
+/* NOLINTBEGIN(bugprone-easily-swappable-parameters): fixed by libwayland */
 static void pinch_begin(void *d, struct zwp_pointer_gesture_pinch_v1 *g,
 			uint32_t serial, uint32_t time,
 			struct wl_surface *surface, uint32_t fingers) {
+	/* NOLINTEND(bugprone-easily-swappable-parameters) */
 	(void)d;
 	(void)g;
 	(void)serial;
@@ -60,9 +68,11 @@ static void pinch_begin(void *d, struct zwp_pointer_gesture_pinch_v1 *g,
 	begins++;
 	valid &= fingers == 2;
 }
+/* NOLINTBEGIN(bugprone-easily-swappable-parameters): fixed by libwayland */
 static void pinch_update(void *d, struct zwp_pointer_gesture_pinch_v1 *g,
 			 uint32_t time, wl_fixed_t dx, wl_fixed_t dy,
 			 wl_fixed_t scale, wl_fixed_t rotation) {
+	/* NOLINTEND(bugprone-easily-swappable-parameters) */
 	(void)d;
 	(void)g;
 	(void)time;
@@ -72,8 +82,10 @@ static void pinch_update(void *d, struct zwp_pointer_gesture_pinch_v1 *g,
 		 wl_fixed_to_double(scale) == 1.5 &&
 		 wl_fixed_to_double(rotation) == 30;
 }
+/* NOLINTBEGIN(bugprone-easily-swappable-parameters): fixed by libwayland */
 static void pinch_end(void *d, struct zwp_pointer_gesture_pinch_v1 *g,
 		      uint32_t serial, uint32_t time, int32_t cancel) {
+	/* NOLINTEND(bugprone-easily-swappable-parameters) */
 	(void)d;
 	(void)g;
 	(void)serial;
@@ -81,9 +93,11 @@ static void pinch_end(void *d, struct zwp_pointer_gesture_pinch_v1 *g,
 	ends++;
 	cancellations += cancel;
 }
+/* NOLINTBEGIN(bugprone-easily-swappable-parameters): fixed by libwayland */
 static void hold_begin(void *d, struct zwp_pointer_gesture_hold_v1 *g,
 		       uint32_t serial, uint32_t time,
 		       struct wl_surface *surface, uint32_t fingers) {
+	/* NOLINTEND(bugprone-easily-swappable-parameters) */
 	(void)d;
 	(void)g;
 	(void)serial;
@@ -92,8 +106,10 @@ static void hold_begin(void *d, struct zwp_pointer_gesture_hold_v1 *g,
 	begins++;
 	valid &= fingers == 2;
 }
+/* NOLINTBEGIN(bugprone-easily-swappable-parameters): fixed by libwayland */
 static void hold_end(void *d, struct zwp_pointer_gesture_hold_v1 *g,
 		     uint32_t serial, uint32_t time, int32_t cancel) {
+	/* NOLINTEND(bugprone-easily-swappable-parameters) */
 	(void)d;
 	(void)g;
 	(void)serial;
@@ -107,8 +123,10 @@ static const struct zwp_pointer_gesture_pinch_v1_listener pinch_listener = {
     .begin = pinch_begin, .update = pinch_update, .end = pinch_end};
 static const struct zwp_pointer_gesture_hold_v1_listener hold_listener = {
     .begin = hold_begin, .end = hold_end};
+/* NOLINTBEGIN(bugprone-easily-swappable-parameters): fixed by libwayland */
 static void pointer_enter(void *d, struct wl_pointer *p, uint32_t serial,
 			  struct wl_surface *s, wl_fixed_t x, wl_fixed_t y) {
+	/* NOLINTEND(bugprone-easily-swappable-parameters) */
 	(void)d;
 	(void)p;
 	(void)serial;
@@ -158,7 +176,14 @@ static void new_surface(struct wl_listener *listener, void *data) {
 	(void)listener;
 	server_surface = data;
 }
-static int child(int fd, int ready, int go) {
+struct child_fds {
+	int display;
+	int ready;
+	int go;
+};
+
+static int child(struct child_fds fds) {
+	int fd = fds.display, ready = fds.ready, go = fds.go;
 	struct wl_display *display = wl_display_connect_to_fd(fd);
 	if (!display) {
 		return 1;
@@ -229,7 +254,7 @@ int main(void) {
 		close(sockets[0]);
 		close(ready[0]);
 		close(go[1]);
-		_exit(child(sockets[1], ready[1], go[0]));
+		_exit(child((struct child_fds){sockets[1], ready[1], go[0]}));
 	}
 	close(sockets[1]);
 	close(ready[1]);

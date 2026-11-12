@@ -132,20 +132,21 @@ static void run_case(int margin, double opacity) {
 		assert(helper->buffer->src_box.x == margin);
 		assert(helper->buffer->src_box.width == width);
 	}
-	double commit_us = (cpu_time() - start) / (1000.0 * iterations);
+	double commit_us = (double)(cpu_time() - start) / (1000.0 * iterations);
 	pixman_region32_clear(&scene_output->damage_ring.current);
 	start = cpu_time();
 	for (int i = 0; i < iterations; i++) {
 		shale_effects_apply_toplevel(&top);
 	}
-	double refresh_us = (cpu_time() - start) / (1000.0 * iterations);
+	double refresh_us =
+	    (double)(cpu_time() - start) / (1000.0 * iterations);
 	assert(area(&scene_output->damage_ring.current) == 0);
 	printf("surface damage: margin=%d opacity=%.1f cursor=128px "
 	       "commit=%.1fpx (%.2f%% of window) commit_cpu=%.2fus "
 	       "unchanged_refresh_cpu=%.2fus refresh_damage=0px\n",
 	       margin, opacity, (double)total / iterations,
-	       100.0 * total / ((double)iterations * width * height), commit_us,
-	       refresh_us);
+	       100.0 * (double)total / ((double)iterations * width * height),
+	       commit_us, refresh_us);
 
 	wlr_scene_node_destroy(&server.scene->tree.node);
 	wl_list_remove(&top.commit.link);

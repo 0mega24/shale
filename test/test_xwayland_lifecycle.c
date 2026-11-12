@@ -3,6 +3,7 @@
 
 /* Exercise the event callback itself, including the addon-destruction order
  * observed in the real Wine crash. No X server or display session is needed. */
+/* NOLINTNEXTLINE(bugprone-suspicious-include): includes unit under test */
 #include "../src/xwayland.c"
 
 int main(void) {

@@ -16,6 +16,15 @@ static int failures = 0;
 			failures++;                                            \
 		}                                                              \
 	} while (0)
+#define REQUIRE(cond)                                                          \
+	do {                                                                   \
+		if (!(cond)) {                                                 \
+			fprintf(stderr, "FAIL %s:%d: %s\n", __FILE__,          \
+				__LINE__, #cond);                              \
+			failures++;                                            \
+			return;                                                \
+		}                                                              \
+	} while (0)
 
 static char tmpdir[256];
 
@@ -116,8 +125,10 @@ static int group_count(struct shale_server *server) {
 	return n;
 }
 
+/* NOLINTBEGIN(bugprone-easily-swappable-parameters): fixed by src callback */
 static void count_member_cb(const char *role_name, const char *desktop_name,
 			    void *data) {
+	/* NOLINTEND(bugprone-easily-swappable-parameters) */
 	(void)role_name;
 	(void)desktop_name;
 	int *n = data;
@@ -175,7 +186,7 @@ static void test_reload_clears_removed_binds_preserves_shalec(void) {
 	CHECK(shale_lua_reload(&server));
 
 	char *list = shale_bindings_list(&server);
-	CHECK(list != NULL);
+	REQUIRE(list != NULL);
 	CHECK(strstr(list, "super+z") != NULL);
 	CHECK(strstr(list, "super+a") != NULL);
 	CHECK(strstr(list, "super+b") != NULL);
@@ -185,7 +196,7 @@ static void test_reload_clears_removed_binds_preserves_shalec(void) {
 	CHECK(shale_lua_reload(&server));
 
 	list = shale_bindings_list(&server);
-	CHECK(list != NULL);
+	REQUIRE(list != NULL);
 	CHECK(strstr(list, "super+z") != NULL); /* shalec-owned bind survives */
 	CHECK(strstr(list, "super+a") != NULL);
 	CHECK(strstr(list, "super+b") ==
@@ -202,13 +213,13 @@ static void test_syntax_error_rejects_atomically(void) {
 	write_init_lua("bind(\"super+a\", \"true\")\n");
 	CHECK(shale_lua_reload(&server));
 	char *before = shale_bindings_list(&server);
-	CHECK(before != NULL);
+	REQUIRE(before != NULL);
 
 	write_init_lua("bind(\"super+a\" -- unbalanced paren, syntax error\n");
 	CHECK(!shale_lua_reload(&server));
 
 	char *after = shale_bindings_list(&server);
-	CHECK(after != NULL);
+	REQUIRE(after != NULL);
 	CHECK(strcmp(before, after) == 0);
 
 	free(before);

@@ -20,6 +20,15 @@ static int failures = 0;
 			failures++;                                            \
 		}                                                              \
 	} while (0)
+#define REQUIRE(cond)                                                          \
+	do {                                                                   \
+		if (!(cond)) {                                                 \
+			fprintf(stderr, "FAIL %s:%d: %s\n", __FILE__,          \
+				__LINE__, #cond);                              \
+			failures++;                                            \
+			return;                                                \
+		}                                                              \
+	} while (0)
 
 struct close_test_buffer {
 	struct wlr_buffer base;
@@ -49,8 +58,9 @@ static struct shale_node *leaf(uint32_t id) {
 	return n;
 }
 
-static struct shale_node *container(struct shale_node *a, struct shale_node *b,
-				    enum shale_split_type type, double ratio) {
+static struct shale_node *container(enum shale_split_type type,
+				    struct shale_node *a, struct shale_node *b,
+				    double ratio) {
 	struct shale_node *n = calloc(1, sizeof(*n));
 	n->first_child = a;
 	n->second_child = b;
@@ -66,9 +76,9 @@ static struct shale_node *fixture(void) {
 	struct shale_node *b = leaf(2);
 	struct shale_node *c = leaf(3);
 	struct shale_node *d = leaf(4);
-	struct shale_node *left = container(a, b, TYPE_HORIZONTAL, 0.25);
-	struct shale_node *right = container(c, d, TYPE_HORIZONTAL, 0.75);
-	return container(left, right, TYPE_VERTICAL, 0.60);
+	struct shale_node *left = container(TYPE_HORIZONTAL, a, b, 0.25);
+	struct shale_node *right = container(TYPE_HORIZONTAL, c, d, 0.75);
+	return container(TYPE_VERTICAL, left, right, 0.60);
 }
 
 static void setup_server(struct shale_server *server, int w, int h);
@@ -227,8 +237,8 @@ static void test_edge_drop_changes_split_orientation(void) {
 	struct shale_node *a = leaf(1);
 	struct shale_node *moving = leaf(2);
 	struct shale_node *target = leaf(3);
-	struct shale_node *stack = container(a, moving, TYPE_HORIZONTAL, 0.5);
-	server.mon->desk->root = container(stack, target, TYPE_VERTICAL, 0.5);
+	struct shale_node *stack = container(TYPE_HORIZONTAL, a, moving, 0.5);
+	server.mon->desk->root = container(TYPE_VERTICAL, stack, target, 0.5);
 	shale_apply_layout(&server, server.mon->desk->root,
 			   (struct wlr_box){0, 0, 400, 300});
 
@@ -266,7 +276,7 @@ static void test_edge_drop_rejects_invalid_split_locations(void) {
 	setup_server(&server, 150, 100);
 	struct shale_node *moving = leaf(1);
 	struct shale_node *target = leaf(2);
-	server.mon->desk->root = container(moving, target, TYPE_VERTICAL, 0.5);
+	server.mon->desk->root = container(TYPE_VERTICAL, moving, target, 0.5);
 	shale_apply_layout(&server, server.mon->desk->root,
 			   (struct wlr_box){0, 0, 150, 100});
 	struct shale_toplevel toplevel = {
@@ -298,7 +308,7 @@ static void test_edge_drop_rejects_existing_sibling_position(void) {
 	struct shale_node *moving = leaf(1);
 	struct shale_node *target = leaf(2);
 	server.mon->desk->root =
-	    container(moving, target, TYPE_HORIZONTAL, 0.5);
+	    container(TYPE_HORIZONTAL, moving, target, 0.5);
 	shale_apply_layout(&server, server.mon->desk->root,
 			   (struct wlr_box){0, 0, 400, 300});
 	struct shale_toplevel toplevel = {
@@ -617,7 +627,7 @@ static void test_blur_cache_preserves_live_backdrops(void) {
 	wlr_scene_node_set_position(&back->node, 350, 60);
 	shale_fx_blur_prepare_output(&output);
 	CHECK(top.blur_automatic_cache);
-	wo->scale = .5;
+	wo->scale = .5F;
 	shale_fx_blur_prepare_output(&output);
 	CHECK(!top.blur_automatic_cache);
 	wo->scale = 1;
@@ -1193,7 +1203,7 @@ static void test_layout_minimum_size_clamps_split(void) {
 
 	struct shale_node *a = leaf(1);
 	struct shale_node *b = leaf(2);
-	server.mon->desk->root = container(a, b, TYPE_VERTICAL, 0.01);
+	server.mon->desk->root = container(TYPE_VERTICAL, a, b, 0.01);
 	shale_tree_relayout(&server);
 	CHECK(a->rectangle.width == 100);
 	CHECK(b->rectangle.width == 200);
@@ -1240,13 +1250,15 @@ static void test_split_leaf_even_builds_nested_slots(void) {
 	     n != NULL; n = shale_next_leaf(n, server.mon->desk->root)) {
 		leaves[count++] = n;
 	}
-	CHECK(count == 4);
+	REQUIRE(count == 4);
+	REQUIRE(leaves[0] != NULL);
 	CHECK(leaves[0] == left);
 	CHECK(leaves[0]->rectangle.x == 0);
 	CHECK(leaves[0]->rectangle.y == 0);
 	CHECK(leaves[0]->rectangle.width == 200);
 	CHECK(leaves[0]->rectangle.height == 300);
 	for (int i = 1; i < 4; i++) {
+		REQUIRE(leaves[i] != NULL);
 		CHECK(leaves[i]->accepts_next_client);
 		CHECK(leaves[i]->queued_fill != NULL);
 		for (int j = 0; j < 4; j++) {
@@ -1677,9 +1689,9 @@ static void test_tree_find_fence(void) {
 	b->rectangle = (struct wlr_box){0, 50, 100, 50};
 	c->rectangle = (struct wlr_box){100, 0, 100, 100};
 
-	struct shale_node *left = container(a, b, TYPE_HORIZONTAL, 0.5);
+	struct shale_node *left = container(TYPE_HORIZONTAL, a, b, 0.5);
 	left->rectangle = (struct wlr_box){0, 0, 100, 100};
-	struct shale_node *root = container(left, c, TYPE_VERTICAL, 0.5);
+	struct shale_node *root = container(TYPE_VERTICAL, left, c, 0.5);
 	root->rectangle = (struct wlr_box){0, 0, 200, 100};
 
 	CHECK(shale_tree_find_fence(a, DIR_EAST) == root);
@@ -1695,7 +1707,7 @@ static void test_tiled_keyboard_resize_adjusts_nearest_fence(void) {
 	setup_server(&server, 400, 200);
 	struct shale_node *left = leaf(1);
 	struct shale_node *right = leaf(2);
-	struct shale_node *root = container(left, right, TYPE_VERTICAL, 0.5);
+	struct shale_node *root = container(TYPE_VERTICAL, left, right, 0.5);
 	server.mon->desk->root = root;
 	server.mon->desk->focus = left;
 	shale_apply_layout(&server, root, (struct wlr_box){0, 0, 400, 200});
@@ -1808,8 +1820,8 @@ static void test_move_toplevel_clears_presel_receptacle(void) {
 	fake.node = n;
 	fake.scene_tree = wlr_scene_tree_create(&server.scene->tree);
 
-	CHECK(n->presel != NULL);
-	CHECK(n->presel->receptacle != NULL);
+	REQUIRE(n->presel != NULL);
+	REQUIRE(n->presel->receptacle != NULL);
 	CHECK(shale_tree_move_toplevel_to_desktop(&server, &fake, dest));
 	CHECK(n->presel == NULL);
 	CHECK(a->desk->root == NULL);

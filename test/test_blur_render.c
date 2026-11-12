@@ -56,8 +56,14 @@ static const struct wlr_buffer_impl terminal_impl = {
  * more. */
 #define BLUR_TOLERANCE 24
 
-static int pixels_differing(const uint32_t *a, const uint32_t *b) {
-	const uint8_t *x = (const uint8_t *)a, *y = (const uint8_t *)b;
+struct frame_pair {
+	const uint32_t *a;
+	const uint32_t *b;
+};
+
+static int pixels_differing(struct frame_pair pair) {
+	const uint8_t *x = (const uint8_t *)pair.a,
+		      *y = (const uint8_t *)pair.b;
 	int count = 0;
 	for (size_t p = 0; p < (size_t)width * height; p++) {
 		for (int c = 0; c < 4; c++) {
@@ -72,7 +78,7 @@ static int pixels_differing(const uint32_t *a, const uint32_t *b) {
 }
 
 static bool pixels_match(const uint32_t *a, const uint32_t *b) {
-	return pixels_differing(a, b) == 0;
+	return pixels_differing((struct frame_pair){a, b}) == 0;
 }
 
 static uint64_t render(struct wlr_scene_output *scene_output,
@@ -246,7 +252,9 @@ int main(int argc, char **argv) {
 	for (int i = 0; i < 12; i++) {
 		wl_event_loop_dispatch(loop, 20);
 		wlr_scene_rect_set_color(windows[0].cursor,
-					 (float[4]){i % 2, i % 2, i % 2, 1});
+					 (float[4]){(float)(i % 2),
+						    (float)(i % 2),
+						    (float)(i % 2), 1});
 		uint64_t area = render(scene_output, incremental);
 		if (i >= 4) {
 			local_area += area;
@@ -256,7 +264,7 @@ int main(int argc, char **argv) {
 		assert(pixels_match(incremental, reference));
 	}
 	printf("cursor repaint: %.1f%% of output\n",
-	       100.0 * local_area / (8.0 * width * height));
+	       100.0 * (double)local_area / (8.0 * width * height));
 	assert(local_area < (uint64_t)8 * width * height / 2);
 	/* Check stable opacity-wrapper updates in isolation. This fixture does
 	 * not emit real surface commits: the scene helper still resets opacity
@@ -302,7 +310,7 @@ int main(int argc, char **argv) {
 		assert(pixels_match(incremental, reference));
 	}
 	printf("terminal commit repaint: %.1f%% of output\n",
-	       100.0 * terminal_area / (4.0 * width * height));
+	       100.0 * (double)terminal_area / (4.0 * width * height));
 	wl_event_loop_dispatch(loop, 20);
 	assert(!wlr_scene_output_needs_frame(scene_output));
 	shale_scene_buffer_set_opacity(terminal_node, .4f);
@@ -328,8 +336,9 @@ int main(int argc, char **argv) {
 	wlr_scene_node_set_position(&graph->node, 300, 200);
 	for (int i = 0; i < 12; i++) {
 		wl_event_loop_dispatch(loop, 20);
-		wlr_scene_rect_set_color(graph,
-					 (float[4]){i % 2, i % 2, i % 2, 1});
+		wlr_scene_rect_set_color(graph, (float[4]){(float)(i % 2),
+							   (float)(i % 2),
+							   (float)(i % 2), 1});
 		if (i == 8) {
 			wlr_scene_node_set_position(&graph->node, 98, 200);
 		}
@@ -450,7 +459,8 @@ int main(int argc, char **argv) {
 		}
 		wlr_damage_ring_add_whole(&reference_scene_output->damage_ring);
 		render(reference_scene_output, reference);
-		int changed = pixels_differing(incremental, reference);
+		int changed = pixels_differing(
+		    (struct frame_pair){incremental, reference});
 		if (changed) {
 			fprintf(stderr,
 				"blur update %d differs from full repaint at "
@@ -471,7 +481,8 @@ int main(int argc, char **argv) {
 	    wlr_scene_rect_create(&scene->tree, 8, 16, (float[4]){1, 1, 1, 1});
 	for (int i = 0; i < 6; i++) {
 		wl_event_loop_dispatch(loop, 20);
-		wlr_scene_rect_set_color(marker, (float[4]){i % 2, 0, 0, 1});
+		wlr_scene_rect_set_color(marker,
+					 (float[4]){(float)(i % 2), 0, 0, 1});
 		uint64_t area = render(scene_output, incremental);
 		if (i >= 4) {
 			assert(area < (uint64_t)width * height / 8);
@@ -599,22 +610,24 @@ int main(int argc, char **argv) {
 				wlr_scene_timer_finish(&timers[frame]);
 			}
 			double cpu_ms =
-			    ((cpu_end.tv_sec - cpu_start.tv_sec) * 1e9 +
-			     (cpu_end.tv_nsec - cpu_start.tv_nsec)) /
+			    ((double)(cpu_end.tv_sec - cpu_start.tv_sec) * 1e9 +
+			     (double)(cpu_end.tv_nsec - cpu_start.tv_nsec)) /
 			    120e6;
 			printf("benchmark %dx%d %s: cpu=%.3fms/frame "
 			       "damage=%.3f%% ",
 			       width, height, cases[c].name, cpu_ms,
-			       100.0 * damaged / (120.0 * width * height));
+			       100.0 * (double)damaged /
+				   (120.0 * width * height));
 			if (gpu_start && gpu_end >= gpu_start) {
 				printf("gpu_busy=%.3fms/frame ",
-				       (gpu_end - gpu_start) / 120e6);
+				       (double)(gpu_end - gpu_start) / 120e6);
 			} else {
 				printf("gpu_busy=unavailable ");
 			}
 			if (valid) {
 				printf("scene_latency=%.3fms (%d/120 timers)\n",
-				       latency_ns / (valid * 1e6), valid);
+				       (double)latency_ns / (valid * 1e6),
+				       valid);
 			} else {
 				printf("scene_latency=unavailable\n");
 			}

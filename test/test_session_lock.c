@@ -24,6 +24,15 @@ static int failures;
 			failures++;                                            \
 		}                                                              \
 	} while (0)
+#define REQUIRE(cond)                                                          \
+	do {                                                                   \
+		if (!(cond)) {                                                 \
+			fprintf(stderr, "FAIL %s:%d: %s\n", __FILE__,          \
+				__LINE__, #cond);                              \
+			failures++;                                            \
+			return 1;                                              \
+		}                                                              \
+	} while (0)
 
 static void prepare_lock(struct wlr_session_lock_v1 *lock,
 			 struct wl_client *client) {
@@ -75,7 +84,7 @@ int main(void) {
 	shale_session_lock_init(&server);
 
 	struct shale_output outputs[3] = {0};
-	for (size_t i = 0; i < 2; i++) {
+	for (int i = 0; i < 2; i++) {
 		struct shale_output *output = &outputs[i];
 		output->server = &server;
 		output->wlr_output =
@@ -124,7 +133,7 @@ int main(void) {
 	CHECK(server.session_lock == &first);
 	CHECK(server.seat->keyboard_state.focused_surface == NULL);
 	for (size_t i = 0; i < 2; i++) {
-		CHECK(outputs[i].lock_cover != NULL);
+		REQUIRE(outputs[i].lock_cover != NULL);
 		CHECK(outputs[i].lock_cover->node.enabled);
 		CHECK(outputs[i].lock_cover->width == 120);
 		CHECK(outputs[i].lock_cover->height == 80);

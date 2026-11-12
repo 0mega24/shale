@@ -16,6 +16,15 @@ static int failures;
 			failures++;                                            \
 		}                                                              \
 	} while (0)
+#define REQUIRE(cond)                                                          \
+	do {                                                                   \
+		if (!(cond)) {                                                 \
+			fprintf(stderr, "FAIL %s:%d: %s\n", __FILE__,          \
+				__LINE__, #cond);                              \
+			failures++;                                            \
+			return 1;                                              \
+		}                                                              \
+	} while (0)
 #define NEAR(a, b) CHECK(fabs((a) - (b)) < .002)
 
 static void stage(struct shale_server *server, const char *action) {
@@ -52,7 +61,7 @@ int main(void) {
 	server.mon_head = &monitor;
 
 	stage(&server, "dim");
-	CHECK(server.idle.dim_overlay != NULL);
+	REQUIRE(server.idle.dim_overlay != NULL);
 	NEAR(server.idle.dim_overlay->color[3], 0);
 	uint32_t start = server.idle.dim_animation.start_ms;
 	CHECK(shale_idle_tick(&server, start + 250));
