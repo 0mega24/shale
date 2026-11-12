@@ -232,6 +232,7 @@ int main(void) {
 	test_profile_appear_has_no_geometry_track(&server);
 	test_profile_store_set_overrides_and_resets(&server);
 	test_geometry_kind_exempt_from_fullscreen_scale_guard(&server);
+	shale_anim_profile_store_finish(&server);
 
 	if (failures > 0) {
 		fprintf(stderr, "%d failure(s)\n", failures);

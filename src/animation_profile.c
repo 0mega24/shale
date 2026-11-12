@@ -287,12 +287,16 @@ static struct shale_anim_profile_entry *find_entry(struct shale_server *server,
 	return NULL;
 }
 
-void shale_anim_profile_store_reset(struct shale_server *server) {
+void shale_anim_profile_store_finish(struct shale_server *server) {
 	struct shale_anim_profile_entry *e, *tmp;
 	wl_list_for_each_safe(e, tmp, &server->anim_profiles, link) {
 		wl_list_remove(&e->link);
 		free(e);
 	}
+}
+
+void shale_anim_profile_store_reset(struct shale_server *server) {
+	shale_anim_profile_store_finish(server);
 	for (size_t i = 0; i < sizeof(builtin_names) / sizeof(builtin_names[0]);
 	     i++) {
 		struct shale_anim_profile_entry *entry =
