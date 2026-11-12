@@ -72,6 +72,8 @@ static struct shale_node *fixture(void) {
 }
 
 static void setup_server(struct shale_server *server, int w, int h);
+static void teardown_server(struct shale_server *server);
+static void free_tree(struct shale_node *n);
 
 static void test_leaf_order(void) {
 	struct shale_node *root = fixture();
@@ -87,6 +89,7 @@ static void test_leaf_order(void) {
 	CHECK(shale_next_leaf(d, root) == NULL);
 	CHECK(shale_prev_leaf(a, root) == NULL);
 	CHECK(shale_prev_leaf(d, root)->id == 3);
+	free_tree(root);
 }
 
 static void test_rotate_and_flip(void) {
@@ -98,6 +101,7 @@ static void test_rotate_and_flip(void) {
 
 	shale_flip_tree(root, FLIP_HORIZONTAL);
 	CHECK(shale_first_extrema(root)->id == 4);
+	free_tree(root);
 }
 
 static void test_equalize_and_balance(void) {
@@ -114,6 +118,7 @@ static void test_equalize_and_balance(void) {
 	CHECK(root->split_ratio == 0.5);
 	CHECK(root->first_child->split_ratio == 0.5);
 	CHECK(root->second_child->split_ratio == 0.5);
+	free_tree(root);
 }
 
 static void test_circulate(void) {
@@ -136,6 +141,7 @@ static void test_circulate(void) {
 	shale_circulate_leaves(&desktop, CIRCULATE_BACKWARD);
 	CHECK(shale_first_extrema(root)->client == &clients[0]);
 	CHECK(clients[0].node == shale_first_extrema(root));
+	free_tree(root);
 }
 
 static void test_swap_clients_animates_from_previous_locations(void) {
@@ -181,6 +187,8 @@ static void test_swap_clients_animates_from_previous_locations(void) {
 	CHECK(b.anim.box_from.x == b_from.x);
 	CHECK(b.anim.box_to.x == left->rectangle.x);
 	wlr_scene_node_destroy(&server.scene->tree.node);
+	shale_anim_profile_store_finish(&server);
+	teardown_server(&server);
 }
 
 static void test_tiled_drop_box_uses_five_sway_zones(void) {
@@ -249,6 +257,8 @@ static void test_edge_drop_changes_split_orientation(void) {
 	CHECK(toplevel.anim.box_to.x == moving->rectangle.x);
 	CHECK(toplevel.anim.box_to.y == moving->rectangle.y);
 	wlr_scene_node_destroy(&server.scene->tree.node);
+	shale_anim_profile_store_finish(&server);
+	teardown_server(&server);
 }
 
 static void test_edge_drop_rejects_invalid_split_locations(void) {
@@ -279,6 +289,7 @@ static void test_edge_drop_rejects_invalid_split_locations(void) {
 	server.mon->desk->layout = DESKTOP_MONOCLE;
 	CHECK(!shale_tree_can_move_toplevel_to_edge(&server, &toplevel, target,
 						    SHALE_DROP_SOUTH));
+	teardown_server(&server);
 }
 
 static void test_edge_drop_rejects_existing_sibling_position(void) {
@@ -311,6 +322,7 @@ static void test_edge_drop_rejects_existing_sibling_position(void) {
 						   SHALE_DROP_SOUTH));
 	CHECK(shale_tree_can_move_toplevel_to_edge(&server, &toplevel, target,
 						   SHALE_DROP_WEST));
+	teardown_server(&server);
 }
 
 static void test_tiled_move_preview_fades_and_moves_independently(void) {
@@ -384,6 +396,32 @@ static void test_empty_desktop_preview_is_centered_and_scaled(void) {
 	    shale_tiled_empty_drop_box((struct wlr_box){0, 0, 100, 100}, 2.0);
 	CHECK(preview.x == 0 && preview.y == 0);
 	CHECK(preview.width == 100 && preview.height == 100);
+}
+
+static void free_tree(struct shale_node *n) {
+	if (n == NULL)
+		return;
+	free_tree(n->first_child);
+	free_tree(n->second_child);
+	free(n->presel);
+	free(n);
+}
+
+static void teardown_server(struct shale_server *server) {
+	struct shale_monitor *m = server->mon_head;
+	while (m != NULL) {
+		struct shale_monitor *next = m->next;
+		struct shale_desktop *d = m->desk_head;
+		while (d != NULL) {
+			struct shale_desktop *dnext = d->next;
+			free_tree(d->root);
+			free(d);
+			d = dnext;
+		}
+		free(m);
+		m = next;
+	}
+	shale_config_finish(server);
 }
 
 static void setup_server(struct shale_server *server, int w, int h) {
@@ -468,7 +506,7 @@ static void test_fx_blur_precedes_window_content(void) {
 	CHECK(kernel->num_passes == 3);
 	CHECK(kernel->radius == 5.0f);
 	CHECK(fabs(kernel->brightness - .9f) < 1e-5);
-	wlr_scene_node_destroy(&server.scene->tree.node);
+	wlr_scene_node_destroy(&server.scene->tree.node);	shale_config_finish(&server);
 }
 
 static void test_blur_cache_preserves_live_backdrops(void) {
@@ -692,6 +730,8 @@ static void test_close_snapshot_uses_relative_buffer_coordinates(void) {
 	    shale_scene_buffer_get_corner_clip(copy).height}));
 	/* A partial shared corner stays square with upstream SceneFX. */
 	CHECK(copy->corners.top_left == 0);
+	shale_scene_close_snapshots_finish(&server);
+	wlr_scene_node_destroy(&server.scene->tree.node);
 }
 
 /* A root with CSD margins and nested, independently committing HiDPI content.
@@ -893,6 +933,7 @@ static void test_subsurface_content_transform(void) {
 		pixman_region32_fini(&surfaces[i]->opaque_region);
 		pixman_region32_fini(&surfaces[i]->input_region);
 	}
+	teardown_server(&server);
 }
 
 static void test_automatic_insertion_policy(void) {
@@ -909,6 +950,7 @@ static void test_automatic_insertion_policy(void) {
 	CHECK(server.mon->desk->root->split_type == TYPE_VERTICAL);
 	CHECK(server.mon->desk->root->first_child == first);
 	CHECK(server.mon->desk->focus == server.mon->desk->root->second_child);
+	teardown_server(&server);
 }
 
 static void test_preselection_insertion(void) {
@@ -927,6 +969,7 @@ static void test_preselection_insertion(void) {
 	CHECK(server.mon->desk->root->second_child == first);
 	CHECK(server.mon->desk->focus == server.mon->desk->root->first_child);
 	CHECK(first->presel == NULL);
+	teardown_server(&server);
 }
 
 static void test_third_insert_keeps_grandparent_intact(void) {
@@ -951,6 +994,7 @@ static void test_third_insert_keeps_grandparent_intact(void) {
 		n = shale_next_leaf(n, server.mon->desk->root);
 	}
 	CHECK(leaves == 3);
+	teardown_server(&server);
 }
 
 static void test_receptacle_insertion(void) {
@@ -967,6 +1011,7 @@ static void test_receptacle_insertion(void) {
 		leaves++;
 	}
 	CHECK(leaves == 2);
+	teardown_server(&server);
 }
 
 static void test_remove_prefers_sibling_before_focus_history(void) {
@@ -994,6 +1039,7 @@ static void test_remove_prefers_sibling_before_focus_history(void) {
 	shale_history_remove(a);
 	shale_history_remove(b);
 	shale_history_remove(c);
+	teardown_server(&server);
 }
 
 static void test_detach_and_reattach_receptacle(void) {
@@ -1016,6 +1062,7 @@ static void test_detach_and_reattach_receptacle(void) {
 	      !shale_is_leaf(server.mon->desk->root));
 	CHECK(fake.node == b);
 	CHECK(server.mon->desk->focus == b);
+	teardown_server(&server);
 }
 
 static void test_reattach_targets_explicit_desktop(void) {
@@ -1033,6 +1080,7 @@ static void test_reattach_targets_explicit_desktop(void) {
 	CHECK(source->root == NULL);
 	CHECK(dest->root == node);
 	CHECK(shale_node_owning_desktop(&server, node) == dest);
+	teardown_server(&server);
 }
 
 static void test_detach_toplevel_keeps_history_entry(void) {
@@ -1053,6 +1101,8 @@ static void test_detach_toplevel_keeps_history_entry(void) {
 
 	shale_history_remove(a);
 	shale_history_remove(b);
+	free(b);
+	teardown_server(&server);
 }
 
 static void test_remove_floating_toplevel_purges_history(void) {
@@ -1086,6 +1136,7 @@ static void test_remove_floating_toplevel_purges_history(void) {
 	struct shale_toplevel close_a = {.node = a};
 	shale_tree_remove_toplevel(&server, &close_a);
 	CHECK(server.mon->desk->root == NULL);
+	teardown_server(&server);
 }
 
 static void test_monocle_layout_receptacles(void) {
@@ -1108,6 +1159,7 @@ static void test_monocle_layout_receptacles(void) {
 	CHECK(b->rectangle.y == 0);
 	CHECK(b->rectangle.width == 200);
 	CHECK(b->rectangle.height == 100);
+	teardown_server(&server);
 }
 
 static void test_monocle_borderless_suppresses_corner_radius(void) {
@@ -1128,6 +1180,7 @@ static void test_monocle_borderless_suppresses_corner_radius(void) {
 
 	n->corner_radius_override = false;
 	CHECK(shale_node_effective_corner_radius(&server, n) == 11);
+	teardown_server(&server);
 }
 
 static void test_layout_minimum_size_clamps_split(void) {
@@ -1164,6 +1217,7 @@ static void test_layout_minimum_size_clamps_split(void) {
 	shale_tree_relayout(&server);
 	CHECK(a->rectangle.height == 180);
 	CHECK(b->rectangle.height == 20);
+	teardown_server(&server);
 }
 
 static void test_split_leaf_even_builds_nested_slots(void) {
@@ -1226,6 +1280,8 @@ static void test_split_leaf_even_builds_nested_slots(void) {
 	}
 	CHECK(count == 4);
 	CHECK(!shale_tree_split_leaf_even(&server, left, DIR_SOUTH, 20));
+	wlr_scene_node_destroy(&server.scene->tree.node);
+	teardown_server(&server);
 }
 
 static void test_scoped_config_drives_layout(void) {
@@ -1247,6 +1303,7 @@ static void test_scoped_config_drives_layout(void) {
 	shale_tree_relayout(&server);
 	CHECK(n->rectangle.x == 20);
 	CHECK(n->rectangle.width == 160);
+	teardown_server(&server);
 }
 
 static void test_monitor_rect_independence(void) {
@@ -1289,6 +1346,7 @@ static void test_monitor_rect_independence(void) {
 	CHECK(a_leaf->rectangle.height == 100);
 	CHECK(b_leaf->rectangle.width == 400);
 	CHECK(b_leaf->rectangle.height == 100);
+	teardown_server(&server);
 }
 
 static void test_monitor_bind_output_ordering(void) {
@@ -1319,6 +1377,7 @@ static void test_monitor_bind_output_ordering(void) {
 	CHECK(a->prev == c);
 	CHECK(server.mon_tail == b);
 	CHECK(out_a.monitor == a && out_b.monitor == b && out_c.monitor == c);
+	teardown_server(&server);
 }
 
 static void test_monitor_resume_rebinds_by_cached_identity(void) {
@@ -1381,6 +1440,7 @@ static void test_monitor_resume_rebinds_by_cached_identity(void) {
 	CHECK(server.mon_tail == external);
 	CHECK(laptop->desk == laptop_desktop);
 	CHECK(external->desk == external_desktop);
+	teardown_server(&server);
 }
 
 static void test_monitor_resume_applies_unplug_to_missing_identity(void) {
@@ -1419,6 +1479,7 @@ static void test_monitor_resume_applies_unplug_to_missing_identity(void) {
 	shale_output_reconcile_session_resume(&server);
 	CHECK(server.mon_head == laptop && server.mon_tail == laptop);
 	CHECK(laptop->output == &new_laptop);
+	teardown_server(&server);
 }
 
 static void test_monitor_at_uses_global_rectangles(void) {
@@ -1440,6 +1501,7 @@ static void test_monitor_at_uses_global_rectangles(void) {
 	CHECK(shale_monitor_at(&server, 299, 199) == a);
 	CHECK(shale_monitor_at(&server, 10, 200) == c);
 	CHECK(shale_monitor_at(&server, 700, 10) == NULL);
+	teardown_server(&server);
 }
 
 static void test_unplug_focused_monitor_merges_desktops(void) {
@@ -1476,6 +1538,7 @@ static void test_unplug_focused_monitor_merges_desktops(void) {
 	CHECK(b_leaf->parent != NULL);
 	CHECK(shale_node_owning_desktop(&server, a_leaf) == a_desk);
 	CHECK(shale_node_owning_desktop(&server, b_leaf) == a_desk);
+	teardown_server(&server);
 }
 
 static void test_unplug_background_monitor_keeps_focus(void) {
@@ -1508,6 +1571,7 @@ static void test_unplug_background_monitor_keeps_focus(void) {
 	CHECK(b_leaf->parent != NULL);
 	CHECK(shale_node_owning_desktop(&server, a_leaf) == a_desk);
 	CHECK(shale_node_owning_desktop(&server, b_leaf) == a_desk);
+	teardown_server(&server);
 }
 
 static void test_floating_toplevel_monitor_uses_geometry(void) {
@@ -1532,6 +1596,7 @@ static void test_floating_toplevel_monitor_uses_geometry(void) {
 	CHECK(shale_toplevel_monitor(&server, &toplevel) == b);
 	n.rectangle = (struct wlr_box){40, 40, 100, 100};
 	CHECK(shale_toplevel_monitor(&server, &toplevel) == a);
+	teardown_server(&server);
 }
 
 static void test_floating_move_changes_desktop_at_monitor_center(void) {
@@ -1563,6 +1628,7 @@ static void test_floating_move_changes_desktop_at_monitor_center(void) {
 	shale_floating_update_desktop(&toplevel);
 	CHECK(entry.desktop == b->desk);
 	CHECK(server.mon == b);
+	teardown_server(&server);
 }
 
 static void test_unplug_monitor_migrates_floating_toplevel(void) {
@@ -1598,6 +1664,7 @@ static void test_unplug_monitor_migrates_floating_toplevel(void) {
 	      a->rectangle.y + a->rectangle.height);
 
 	wl_list_remove(&entry.link);
+	teardown_server(&server);
 }
 
 static void test_tree_find_fence(void) {
@@ -1636,6 +1703,7 @@ static void test_tiled_keyboard_resize_adjusts_nearest_fence(void) {
 	CHECK(shale_tree_resize_tiled(&server, right, DIR_WEST, -20));
 	CHECK(root->split_ratio > 0.499 && root->split_ratio < 0.501);
 	CHECK(!shale_tree_resize_tiled(&server, left, DIR_WEST, -20));
+	teardown_server(&server);
 }
 
 static void test_presel_live_retile(void) {
@@ -1681,6 +1749,8 @@ static void test_presel_live_retile(void) {
 	CHECK(a->presel == NULL);
 	CHECK(a->rectangle.width == a_width_before);
 	CHECK(a->parent == outer);
+	wlr_scene_node_destroy(&server.scene->tree.node);
+	teardown_server(&server);
 }
 
 static void test_presel_overlay_mode_skips_retile(void) {
@@ -1707,6 +1777,8 @@ static void test_presel_overlay_mode_skips_retile(void) {
 
 	shale_presel_free(&server, a);
 	CHECK(a->presel == NULL);
+	wlr_scene_node_destroy(&server.scene->tree.node);
+	teardown_server(&server);
 }
 
 static void test_move_toplevel_clears_presel_receptacle(void) {
@@ -1741,6 +1813,8 @@ static void test_move_toplevel_clears_presel_receptacle(void) {
 	CHECK(a->desk->root == NULL);
 	CHECK(dest->root == n);
 	CHECK(shale_node_owning_desktop(&server, n) == dest);
+	wlr_scene_node_destroy(&server.scene->tree.node);
+	teardown_server(&server);
 }
 
 static void test_new_scratchpad_starts_hidden(void) {
@@ -1760,6 +1834,7 @@ static void test_new_scratchpad_starts_hidden(void) {
 	shale_scratchpad_remove(&top);
 	shale_rule_remove_all(&server);
 	wlr_scene_node_destroy(&server.scene->tree.node);
+	teardown_server(&server);
 }
 
 static void test_borderless_x11_effects(void) {
@@ -1810,6 +1885,8 @@ static void test_borderless_x11_effects(void) {
 	wlr_scene_node_destroy(&server.scene->tree.node);
 	pixman_region32_fini(&surface.opaque_region);
 	pixman_region32_fini(&surface.input_region);
+	server.mon->desk->root = NULL;
+	teardown_server(&server);
 }
 
 static void test_floating_workspace_transfer(void) {
@@ -1854,6 +1931,7 @@ static void test_floating_workspace_transfer(void) {
 	CHECK(top.scene_tree->node.enabled);
 	shale_tree_remove_floating_toplevel(&server, &top);
 	wlr_scene_node_destroy(&server.scene->tree.node);
+	teardown_server(&server);
 }
 
 /* Public API crop math must work for rotated client buffers and repeated
