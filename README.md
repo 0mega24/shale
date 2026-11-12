@@ -36,7 +36,7 @@ See [building](docs/building.md) for details.
 Headless contracts require a working SceneFX GLES renderer environment, Python
 and the test-client dependencies. See the [testing reference](docs/testing.md)
 for what is registered and what requires manual hardware validation. Current test
-results and open bugs are tracked in bd and in `docs/roadmap.md` (planned).
+results and open bugs are tracked in bd and in [`docs/roadmap.md`](docs/roadmap.md).
 
 ## Configure and use
 
