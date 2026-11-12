@@ -1,0 +1,87 @@
+# Changelog
+
+All notable changes to shale are in this file.
+The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
+Versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html); before 1.0,
+a minor version can change the IPC and config contracts.
+
+Groups come from the Conventional Commit types: `feat` is Added, `fix` is Fixed,
+`perf`, `refactor`, `build`, `ci` and `test` are Changed, removals are Removed,
+and fixes to a security boundary are Security.
+
+## [Unreleased]
+
+First release line. History from 2026-07-05 to 2026-11-12 (414 commits, no earlier tag).
+
+### Added
+
+- BSP window tree from a tinywl base: split, rotate, flip, equalize, balance, circulate,
+  preselection with visual feedback, receptacles, void spaces, count split and monocle.
+- Floating windows with pointer-modifier move and resize, live swap during tiled drag,
+  and keyboard move chords with drag-and-drop semantics.
+- Per-monitor desktop rings: create, remove, focus, reorder, move and swap desktops across monitors.
+- Multi-monitor support: one monitor per output, output management protocol, fractional scale,
+  eight transforms, mirroring and region mirroring, underscan insets and a primary monitor.
+- Monitor identity profiles keyed by EDID, and hybrid workspace groups with monitor roles.
+- Named scratchpad windows outside the tree, with rule capture, promotion and demotion.
+- Window rules for floating, fullscreen, layer, flags, desktop, monitor, center, borders and effects.
+- `shalec` IPC client with bspwm-style commands, selectors, JSON queries, state dump and load,
+  and an event stream.
+- LuaJIT configuration (`init.lua`) with native bindings, chords, chains and modal bindings,
+  rules, profiles, autostart and idle policy. Reload with SIGUSR1.
+- SceneFX effects: blur with a background cache, rounded corners, shadows, opacity and
+  inactive dim. Automatic blur behind layer surfaces.
+- Window and layer animations with easing profiles; idle dim and power-off fades.
+- Overview: Exposé, window switcher, workspace carousel and Activities view with retained previews.
+- EasyMotion window labels with font selection.
+- Wayland protocols: all 58 catalogue entries, including session lock, screencopy,
+  image-copy capture, DMA-BUF export, security context, xdg-activation, foreign toplevel,
+  ext-workspace, tablet, pointer constraints, input methods, DRM lease, tearing control,
+  explicit sync and color management. See `docs/features.md`.
+- Xwayland support, including popups, override-redirect windows and window requests.
+- Screen capture portal support, a `shale-session` launcher and a wayland-sessions entry.
+- `--help` and `--version` for `shale` and `shalec`; logging at info level with
+  timestamps and a rotated log file (`-l FILE`).
+- Generated configuration and IPC reference.
+- `./dev` command for setup, build, test, check and sanitizer runs; a pre-push hook;
+  a Nix flake with package, app and checks.
+
+### Changed
+
+- Rendering moved to unpatched upstream SceneFX 0.5 and wlroots 0.20 (pinned to 0.20.2).
+- The blur pipeline was rebuilt on SceneFX and the old pipeline was removed.
+- Performance: cached background blur for tiled windows, exact backdrop sampling under monocle,
+  hashed config store, and one subscription write per event batch.
+- IPC and state reads go through the monitor graph; monitors and desktops are heap-allocated.
+- Test coverage: unit suites, headless contracts for IPC, multi-monitor, Xwayland, lock and
+  capture, wire tests for each Wayland protocol, and a pixel test for blur damage.
+- CI runs `./dev check`. The source tree is formatted with clang-format.
+- Project history and the desktop setup moved to separate repositories.
+
+### Removed
+
+- `shale-hkd` and sxhkdrc support. The built-in Lua binding core replaces them.
+- The external rules command.
+- Patched SceneFX and the legacy blur pipeline.
+
+### Fixed
+
+- Focus: focus after close, popup clicks, border clicks, pointer hits on monitors,
+  floating focus and Qt X11 modal dialog activation loops.
+- Rendering: window frames, borders and clipping, rounded corner order, live blur damage,
+  floating geometry during resize and drag.
+- Monitors: desktop and floating-window migration on unplug, and desktops kept across VT switches.
+- Xwayland: child ownership, Wine popup lifetime and palettes, overlay pixels and input,
+  startup without a startup command.
+- xdg-shell: fullscreen requests, pending close, nonmodal dialogs in the tree and popup constraints.
+- Input: unshifted keysym matching, Num Lock in chords, touch mapping and delivery, cursor shapes,
+  idle activity from all seat input.
+- IPC: event emission from the real tree sites, bspwm flag letters and `!` negation,
+  a 1 MiB frame cap and UTF-8 validation.
+- Child processes are reaped on every quit path.
+
+### Security
+
+- Session lock keeps outputs covered and input confined until unlock, also when the locker dies.
+- Privileged globals are hidden from sandboxed clients through security-context.
+- Activation tokens need recent input; capture is revoked while locked.
