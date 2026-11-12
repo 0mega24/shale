@@ -21,12 +21,14 @@ Checks: eight unit suites, nine headless contract suites, a targeted main-contra
 
 ### .config
 
-- [.config/autostart.lua](../../.config/autostart.lua)
-- [.config/config.lua](../../.config/config.lua)
-- [.config/idle.lua](../../.config/idle.lua)
-- [.config/init.lua](../../.config/init.lua)
-- [.config/keybinds.lua](../../.config/keybinds.lua)
-- [.config/rules.lua](../../.config/rules.lua)
+Removed 2026-11-12; the current desktop config is in `contrib/user-config/`.
+
+- `.config/autostart.lua`
+- `.config/config.lua`
+- `.config/idle.lua`
+- `.config/init.lua`
+- `.config/keybinds.lua`
+- `.config/rules.lua`
 
 ### .github
 

@@ -264,7 +264,7 @@ Acceptance: fresh system-dependency and pinned-fallback builds succeed or unsupp
 
 **P1 · open · owner: config/packaging.** Confirmed source/sample mismatch.
 
-Evidence: [`config_lua.c`](../src/config_lua.c) embedded fallback/load order; [`config.c`](../src/config.c); [`.config`](../.config/init.lua) and [`contrib/user-config`](../contrib/user-config/init.lua).
+Evidence: [`config_lua.c`](../src/config_lua.c) embedded fallback/load order; [`config.c`](../src/config.c); [`contrib/user-config`](../contrib/user-config/init.lua).
 
 Embedded bindings assume `foot`, scratchpad assumes `alacritty`, and desktop 1–9 bindings exist before a matching desktop ring is guaranteed. There are two tracked Lua example trees that already differ; only `idle.lua` is byte-identical. Machine-specific autostart/monitor examples are mixed with general examples. `/etc/xdg/shale/init.lua` is searched but not installed.
 
