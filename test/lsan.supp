@@ -1,0 +1,6 @@
+# LeakSanitizer suppressions for leaks inside upstream libraries only.
+# Never add a shale function here: fix shale leaks at their owner.
+
+# wlroots 0.20.2: handle_wlr_tablet_pad_destroy (types/tablet_v2/wlr_tablet_v2_pad.c)
+# frees the pad but not pad->groups. Remove after a wlroots bump frees it.
+leak:wlr_tablet_pad_create

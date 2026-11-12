@@ -9,6 +9,7 @@ DIR=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 
 declare -A CLASS=(
 	[meson.build]="helper:build file"
+	[lsan.supp]="helper:LeakSanitizer suppressions for ./dev sanitize (upstream leaks only)"
 	[inventory.sh]="helper:this script (registered as test 'inventory')"
 	[desktop_session.py]="helper:imported by screenshot_workflow.py and paint_workflow.py"
 	[phase4_bspc_path.sh]="manual:makes a bspc shim for init.lua binds (docs/ipc.md)"

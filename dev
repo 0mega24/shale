@@ -230,7 +230,8 @@ cmd_sanitize() {
 		meson setup $B_ASAN -Db_sanitize=address,undefined -Db_lundef=false
 	fi
 	meson compile -C $B_ASAN
-	meson test -C $B_ASAN --suite shale:unit --print-errorlogs
+	LSAN_OPTIONS="suppressions=$ROOT/test/lsan.supp${LSAN_OPTIONS:+:$LSAN_OPTIONS}" \
+		meson test -C $B_ASAN --suite shale:unit --print-errorlogs
 }
 
 cmd_clean() {
