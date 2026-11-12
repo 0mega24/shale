@@ -23,27 +23,13 @@ trap cleanup EXIT INT TERM
 
 startup="$X11_CLIENT_BIN >'$X11_LOG' 2>&1"
 if [ "${SHALE_XWAYLAND_USE_STARTUP:-0}" = 1 ]; then
-	WLR_BACKENDS=headless WLR_RENDERER=gles2 WLR_LIBINPUT_NO_DEVICES=1 \
-		"$SHALE_BIN" -s "$startup" >"$SHALE_LOG" 2>&1 &
+	shale_start "$SHALE_BIN" -s "$startup"
 else
 	# Exercise plain startup, with X11 launch from Lua autostart instead of -s.
 	mkdir -p "$XDG_CONFIG_HOME/shale"
 	echo 'autostart(os.getenv("SHALE_X11_PROBE_COMMAND"))' >"$XDG_CONFIG_HOME/shale/init.lua"
-	SHALE_X11_PROBE_COMMAND="$startup" WLR_BACKENDS=headless WLR_RENDERER=gles2 WLR_LIBINPUT_NO_DEVICES=1 \
-		"$SHALE_BIN" >"$SHALE_LOG" 2>&1 &
+	shale_start SHALE_X11_PROBE_COMMAND="$startup" "$SHALE_BIN"
 fi
-SHALE_PID=$!
-
-i=0
-while [ ! -S "$SOCKET" ]; do
-	i=$((i + 1))
-	if [ "$i" -gt 100 ]; then
-		fail "shale never created $SOCKET"
-		cat "$SHALE_LOG" >&2
-		exit 1
-	fi
-	sleep 0.1
-done
 
 i=0
 while ! grep -q mapped "$X11_LOG" 2>/dev/null; do

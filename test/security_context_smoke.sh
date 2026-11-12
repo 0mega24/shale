@@ -21,20 +21,7 @@ cleanup() {
 }
 trap cleanup EXIT INT TERM
 
-WLR_BACKENDS=headless WLR_RENDERER=gles2 WLR_LIBINPUT_NO_DEVICES=1 \
-	"$SHALE_BIN" >"$SHALE_LOG" 2>&1 &
-SHALE_PID=$!
-
-i=0
-while [ ! -S "$SOCKET" ]; do
-	i=$((i + 1))
-	if [ "$i" -gt 100 ]; then
-		fail "shale never created $SOCKET"
-		cat "$SHALE_LOG" >&2
-		exit 1
-	fi
-	sleep 0.1
-done
+shale_start "$SHALE_BIN"
 
 out=$(WAYLAND_DISPLAY=wayland-0 timeout 20 "$SECURITY_CONTEXT_CLIENT_BIN" 2>&1)
 status=$?

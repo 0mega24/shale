@@ -22,20 +22,7 @@ cleanup() {
 }
 trap cleanup EXIT INT TERM
 
-WLR_BACKENDS=headless WLR_RENDERER_FORCE_SOFTWARE=1 WLR_LIBINPUT_NO_DEVICES=1 \
-	"$SHALE_BIN" >"$SHALE_LOG" 2>&1 &
-SHALE_PID=$!
-
-i=0
-while [ ! -S "$SOCKET" ]; do
-	i=$((i + 1))
-	if [ "$i" -gt 100 ]; then
-		echo "shale never created $SOCKET" >&2
-		cat "$SHALE_LOG" >&2
-		exit 1
-	fi
-	sleep 0.1
-done
+shale_start WLR_RENDERER_FORCE_SOFTWARE=1 "$SHALE_BIN"
 
 SHALE_LAYER_NULL_PARENT_POPUP=1 "$LAYER_SHELL_CLIENT_BIN" >"$LAYER_LOG" 2>&1 &
 LAYER_PID=$!

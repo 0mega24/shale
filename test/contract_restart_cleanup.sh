@@ -30,16 +30,7 @@ cleanup() {
 trap cleanup EXIT INT TERM
 
 startup="sleep 30 & echo \$! > '$CHILD_PID_FILE'; exit 0"
-WLR_BACKENDS=headless WLR_RENDERER=gles2 WLR_LIBINPUT_NO_DEVICES=1 \
-	"$SHALE_BIN" -s "$startup" >"$SHALE_LOG" 2>&1 &
-SHALE_PID=$!
-
-i=0
-while [ ! -S "$SOCKET" ]; do
-	i=$((i + 1))
-	[ "$i" -le 100 ] || fail "shale never created $SOCKET"
-	sleep 0.1
-done
+shale_start "$SHALE_BIN" -s "$startup"
 
 i=0
 while [ ! -s "$CHILD_PID_FILE" ]; do

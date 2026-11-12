@@ -20,20 +20,7 @@ cleanup() {
 }
 trap cleanup EXIT INT TERM
 
-SHALE_HEADLESS_EXTRA_OUTPUTS=2 WLR_BACKENDS=headless WLR_RENDERER=gles2 WLR_LIBINPUT_NO_DEVICES=1 \
-	"$SHALE_BIN" >"$SHALE_LOG" 2>&1 &
-SHALE_PID=$!
-
-i=0
-while [ ! -S "$SOCKET" ]; do
-	i=$((i + 1))
-	if [ "$i" -gt 100 ]; then
-		fail "shale never created $SOCKET"
-		cat "$SHALE_LOG" >&2
-		exit 1
-	fi
-	sleep 0.1
-done
+shale_start SHALE_HEADLESS_EXTRA_OUTPUTS=2 "$SHALE_BIN"
 
 out=$("$SHALEC_BIN" query -M)
 mon_count=$(printf '%s\n' "$out" | grep -c .)

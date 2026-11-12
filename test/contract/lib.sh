@@ -55,6 +55,28 @@ window_ids_of() {
 		sed -n 's/^{"id":"\(0x[0-9a-f]*\)".*/\1/p'
 }
 
+# Starts a headless shale as a child of this shell and waits for $SOCKET.
+# The log goes to $SHALE_LOG. Sets SHALE_PID. Arguments go to env(1), so
+# extra variables come first, then the binary and its arguments:
+#   shale_start [VAR=value ...] "$SHALE_BIN" [shale arguments ...]
+# If the socket does not appear in 10 s, or shale exits first, it prints the
+# log and exits 1.
+shale_start() {
+	env WLR_BACKENDS=headless WLR_RENDERER=gles2 WLR_LIBINPUT_NO_DEVICES=1 \
+		"$@" >"$SHALE_LOG" 2>&1 &
+	SHALE_PID=$!
+	_ss_i=0
+	while [ ! -S "$SOCKET" ]; do
+		_ss_i=$((_ss_i + 1))
+		if [ "$_ss_i" -gt 100 ] || ! kill -0 "$SHALE_PID" 2>/dev/null; then
+			fail "shale never created $SOCKET"
+			cat "$SHALE_LOG" >&2
+			exit 1
+		fi
+		sleep 0.1
+	done
+}
+
 # Stops the compositor with `shalec wm -q` and checks how it ended. Fails on
 # a timeout (the process is killed), death by signal (status > 128) or a
 # non-zero status. On failure the last 50 log lines go to stderr. The caller

@@ -26,20 +26,7 @@ cleanup() {
 }
 trap cleanup EXIT INT TERM
 
-WLR_BACKENDS=headless WLR_RENDERER_FORCE_SOFTWARE=1 WLR_LIBINPUT_NO_DEVICES=1 \
-	"$SHALE_BIN" >"$SHALE_LOG" 2>&1 &
-SHALE_PID=$!
-
-i=0
-while [ ! -S "$SOCKET" ]; do
-	i=$((i + 1))
-	if [ "$i" -gt 100 ]; then
-		fail "shale never created $SOCKET"
-		cat "$SHALE_LOG" >&2
-		exit 1
-	fi
-	sleep 0.1
-done
+shale_start WLR_RENDERER_FORCE_SOFTWARE=1 "$SHALE_BIN"
 
 "$LAYER_SHELL_CLIENT_BIN" >"$LAYER_LOG" 2>&1 &
 LAYER_PID=$!
@@ -113,20 +100,7 @@ SHALE_LOG="$XDG_RUNTIME_DIR/shale-multi.log"
 LAYER_LOG="$XDG_RUNTIME_DIR/layer-multi.log"
 CLIENT_LOG="$XDG_RUNTIME_DIR/client-multi.log"
 
-SHALE_HEADLESS_EXTRA_OUTPUTS=1 WLR_BACKENDS=headless WLR_RENDERER_FORCE_SOFTWARE=1 WLR_LIBINPUT_NO_DEVICES=1 \
-	"$SHALE_BIN" >"$SHALE_LOG" 2>&1 &
-SHALE_PID=$!
-
-i=0
-while [ ! -S "$SOCKET" ]; do
-	i=$((i + 1))
-	if [ "$i" -gt 100 ]; then
-		fail "multi-output shale never created $SOCKET"
-		cat "$SHALE_LOG" >&2
-		exit 1
-	fi
-	sleep 0.1
-done
+shale_start SHALE_HEADLESS_EXTRA_OUTPUTS=1 WLR_RENDERER_FORCE_SOFTWARE=1 "$SHALE_BIN"
 
 out=$("$SHALEC_BIN" query -M)
 mon_count=$(printf '%s\n' "$out" | grep -c .)
