@@ -225,11 +225,15 @@ void shale_config_init(struct shale_server *server) {
 	shale_config_reset(server);
 }
 
-void shale_config_reset(struct shale_server *server) {
+void shale_config_finish(struct shale_server *server) {
 	struct shale_config_entry *e, *tmp;
 	wl_list_for_each_safe(e, tmp, &server->config.entries, link) {
 		entry_destroy(server, e);
 	}
+}
+
+void shale_config_reset(struct shale_server *server) {
+	shale_config_finish(server);
 	for (size_t i = 0; i < sizeof(defaults) / sizeof(defaults[0]); i++) {
 		shale_config_set(server, defaults[i].key, defaults[i].value);
 	}

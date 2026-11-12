@@ -1747,6 +1747,7 @@ pid_t shale_spawn_command(struct shale_server *server, const char *cmd);
 
 void shale_config_init(struct shale_server *server);
 void shale_config_reset(struct shale_server *server);
+void shale_config_finish(struct shale_server *server);
 const char *shale_config_get(struct shale_server *server, const char *key);
 bool shale_config_set(struct shale_server *server, const char *key,
 		      const char *value);
