@@ -1,0 +1,13 @@
+#!/usr/bin/env bash
+# Runs ./dev check before every push. Skip with SHALE_SKIP_PREPUSH=1.
+set -euo pipefail
+if [ "${SHALE_SKIP_PREPUSH:-}" = 1 ]; then
+	echo "pre-push: skipped (SHALE_SKIP_PREPUSH=1)"
+	exit 0
+fi
+cd "$(git rev-parse --show-toplevel)"
+echo "pre-push: running ./dev check (set SHALE_SKIP_PREPUSH=1 to skip)"
+./dev check || {
+	echo "pre-push: ./dev check failed; push blocked (SHALE_SKIP_PREPUSH=1 to skip)" >&2
+	exit 1
+}

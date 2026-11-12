@@ -1,0 +1,212 @@
+#!/usr/bin/env bash
+# One entry point for build, run, test and local CI. Works with system
+# packages or inside `nix develop`.
+set -euo pipefail
+
+ROOT=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
+cd "$ROOT"
+
+FORMAT_FILES=(src/*.c src/*.h src/ipc/*.c src/ipc/*.h shalec/*.c test/*.c)
+
+usage() {
+	cat <<USAGE
+usage: ./dev <command> [options]
+
+  setup                 meson setup build and build-release; set core.hooksPath
+  build                 compile build/
+  run [--release] [--pixman] [--build-dir DIR]
+                        build, then start shale. Inside a Wayland or X11 session
+                        it runs nested. On a TTY it uses the DRM backend and
+                        writes \$XDG_RUNTIME_DIR/shale.log and shale-session.log
+  test [unit|contract|all]
+                        run a test suite (default: unit)
+  check [--full]        every CI stage; --full adds the contract suite
+  sanitize              build-asan (address,undefined) and run the unit suite
+  clean                 remove build, build-release and build-asan
+  help                  show this text
+
+Missing tools: install the package named in the error, or run \`nix develop\`.
+USAGE
+}
+
+need() { # need <command> <package>
+	command -v "$1" >/dev/null 2>&1 || {
+		echo "dev: '$1' not found. Install package '$2' or run: nix develop" >&2
+		exit 1
+	}
+}
+
+need_build_tools() {
+	need meson meson
+	need ninja ninja
+	need pkg-config pkgconf
+}
+
+setup_dir() { # setup_dir <dir> [meson args...]
+	local dir=$1
+	shift
+	need_build_tools
+	if [ -d "$dir" ]; then
+		meson setup --reconfigure "$dir" "$@"
+	else
+		meson setup "$dir" "$@"
+	fi
+}
+
+ensure_setup() {
+	need_build_tools
+	[ -d "$1" ] || meson setup "$1" "${@:2}"
+}
+
+cmd_setup() {
+	setup_dir build
+	setup_dir build-release --buildtype=release
+	if git rev-parse --git-dir >/dev/null 2>&1; then
+		git config core.hooksPath .githooks
+		echo "dev: core.hooksPath set to .githooks"
+	fi
+}
+
+cmd_build() {
+	ensure_setup build
+	meson compile -C build
+}
+
+cmd_run() {
+	local build_dir=build renderer=${WLR_RENDERER:-gles2} release=0
+	while [ "$#" -gt 0 ]; do
+		case "$1" in
+			--release) release=1; build_dir=build-release; shift ;;
+			--pixman) renderer=pixman; shift ;;
+			--build-dir)
+				[ "$#" -ge 2 ] || { echo "dev: --build-dir needs a path" >&2; exit 2; }
+				build_dir=$2; shift 2 ;;
+			*) usage >&2; exit 2 ;;
+		esac
+	done
+	if ((release)); then
+		ensure_setup "$build_dir" --buildtype=release
+	else
+		ensure_setup "$build_dir"
+	fi
+	meson compile -C "$build_dir"
+
+	export PATH="$ROOT/$build_dir/shalec:$PATH"
+	export WLR_RENDERER=$renderer
+
+	if [ -n "${WAYLAND_DISPLAY:-}" ] || [ -n "${DISPLAY:-}" ]; then
+		echo "dev: nested session (WAYLAND_DISPLAY=${WAYLAND_DISPLAY:-} DISPLAY=${DISPLAY:-})"
+		exec "$ROOT/$build_dir/src/shale"
+	fi
+
+	need dbus-run-session dbus
+	if [ -z "${XDG_RUNTIME_DIR:-}" ]; then
+		if [ -d "/run/user/$(id -u)" ]; then
+			XDG_RUNTIME_DIR=/run/user/$(id -u)
+		else
+			XDG_RUNTIME_DIR=/tmp/shale-runtime-$(id -u)
+		fi
+	fi
+	mkdir -p "$XDG_RUNTIME_DIR"
+	chmod 700 "$XDG_RUNTIME_DIR"
+	export XDG_RUNTIME_DIR
+	export WLR_BACKENDS=${WLR_BACKENDS:-drm,libinput}
+	export LIBSEAT_BACKEND=${LIBSEAT_BACKEND:-logind}
+	local log=${SHALE_LOG_FILE:-"$XDG_RUNTIME_DIR/shale.log"}
+	local session_log=${SHALE_SESSION_LOG:-"$XDG_RUNTIME_DIR/shale-session.log"}
+	: >"$session_log"
+	echo "shale log:   $log"
+	echo "session log: $session_log"
+	exec dbus-run-session -- "$ROOT/$build_dir/src/shale" -l "$log" >>"$session_log" 2>&1
+}
+
+run_suite() { # run_suite <suite>
+	meson test -C build --suite "shale:$1" --print-errorlogs
+}
+
+cmd_test() {
+	ensure_setup build
+	meson compile -C build
+	case "${1:-unit}" in
+		unit) run_suite unit ;;
+		contract) WLR_RENDERER_FORCE_SOFTWARE=${WLR_RENDERER_FORCE_SOFTWARE:-1} run_suite contract ;;
+		all)
+			run_suite unit
+			WLR_RENDERER_FORCE_SOFTWARE=${WLR_RENDERER_FORCE_SOFTWARE:-1} run_suite contract ;;
+		*) usage >&2; exit 2 ;;
+	esac
+}
+
+stage() { printf '\n== %s ==\n' "$1"; }
+
+cmd_check() {
+	local full=0
+	case "${1:-}" in
+		"") ;;
+		--full) full=1 ;;
+		*) usage >&2; exit 2 ;;
+	esac
+	need clang-format clang
+	need bash bash
+	need python3 python
+	need git git
+	ensure_setup build
+
+	stage "format"
+	clang-format --dry-run --Werror "${FORMAT_FILES[@]}"
+	stage "compile"
+	meson compile -C build
+	stage "unit tests"
+	run_suite unit
+	stage "ipc verb gate"
+	bash scripts/check-ipc-verb-coverage.sh .wiki/reference/ipc.md src/ipc/parse.c
+	stage "user surface gate"
+	bash scripts/check-user-surface-coverage.sh
+	stage "docs check"
+	if [ -f scripts/check-docs.py ]; then
+		python3 scripts/check-docs.py
+	elif [ -f scripts/check-wiki.py ]; then
+		python3 scripts/check-wiki.py
+	else
+		echo "no docs check script; skipped"
+	fi
+	stage "shell syntax"
+	local f
+	while IFS= read -r f; do
+		bash -n "$f"
+	done < <(git ls-files '*.sh' dev .githooks)
+	if ((full)); then
+		stage "contract tests"
+		WLR_RENDERER_FORCE_SOFTWARE=1 run_suite contract
+	fi
+	printf '\ndev: check passed\n'
+}
+
+cmd_sanitize() {
+	need_build_tools
+	if [ -d build-asan ]; then
+		meson setup --reconfigure build-asan -Db_sanitize=address,undefined -Db_lundef=false
+	else
+		meson setup build-asan -Db_sanitize=address,undefined -Db_lundef=false
+	fi
+	meson compile -C build-asan
+	meson test -C build-asan --suite shale:unit --print-errorlogs
+}
+
+cmd_clean() {
+	rm -rf build build-release build-asan
+}
+
+cmd=${1:-help}
+[ "$#" -gt 0 ] && shift
+case "$cmd" in
+	setup) cmd_setup "$@" ;;
+	build) cmd_build "$@" ;;
+	run) cmd_run "$@" ;;
+	test) cmd_test "$@" ;;
+	check) cmd_check "$@" ;;
+	sanitize) cmd_sanitize "$@" ;;
+	clean) cmd_clean "$@" ;;
+	help|-h|--help) usage ;;
+	*) usage >&2; exit 2 ;;
+esac
