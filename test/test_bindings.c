@@ -85,8 +85,9 @@ static void setup_server(struct shale_server *server) {
 }
 
 static void teardown_server(struct shale_server *server) {
-	shale_child_reap(server);
+	shale_child_terminate_all(server);
 	shale_bindings_finish(server);
+	shale_config_finish(server);
 	wl_display_destroy(server->wl_display);
 }
 
