@@ -38,6 +38,9 @@ A different mapping needs a note in the task.
 
 ## From a report to a bd task
 
+For 0.1, users report bugs to the maintainer directly (in person or by message). There is no public tracker.
+The maintainer copies each accepted report into bd.
+
 1. Ask for the required data. Do not create the task until the report has it:
    - `shale --version` output, and the distribution and package or commit.
    - GPU, driver, and the number and type of outputs.

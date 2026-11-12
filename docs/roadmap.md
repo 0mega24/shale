@@ -67,9 +67,8 @@ Goal: the desktop works on real hardware with real clients.
 - Exit test: each task's hardware matrix row has a dated record (hardware, driver, build,
   workload, result, limits). Freeze reports have a reproduction or a disposition.
   Performance limits are adopted as numbers.
-- NVIDIA: shale-y41.5 includes the proprietary NVIDIA pass. The earlier decision makes NVIDIA a
-  gate for a stable release only. The bd script for brief 0012 splits it into its own task
-  with the label `milestone:later`; 0.1 release notes then name NVIDIA as not validated.
+- NVIDIA: the proprietary NVIDIA pass is a separate task with the label `milestone:later`.
+  The 0.1 release notes name NVIDIA as not validated.
 
 ### M6: Package and release candidate
 
@@ -111,3 +110,11 @@ MASTER.md is history only. Do not add status or plans to it.
 Earlier scope decisions stay in force: Lua config is core scope, only the `float`
 overflow policy is accepted, NVIDIA is a gate for a stable release (not for each feature),
 and Overview stays in the 0.1 line.
+
+### 2026-11-12: 0.1 scope decisions
+
+- NVIDIA is not a 0.1 gate. Its hardware pass moved to a `milestone:later` child of shale-y41.5.
+- shale-bf9.14 closed as obsolete (MASTER.md retired). shale-y41.11 now covers the public docs and a migration guide.
+- The open P0 and P1 tasks outside the old closure (shale-bf9.2, shale-tah.4, shale-bf9.13,
+  shale-bf9.16, shale-mux.1, shale-9nc.10) block shale-y41.10 in bd.
+- Bug intake for 0.1 is direct report to the maintainer. No public tracker.

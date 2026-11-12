@@ -118,9 +118,9 @@ slice shale-y9w.4 "$B_Y9W_4" "Emit one event per group transition" \
 # 3. DECIDE: obsolete or stale tasks after MASTER.md retired.
 # ---------------------------------------------------------------------------
 # DECIDE: bf9.14 names scripts that no longer exist (sync-wiki-master.py, check-wiki.py).
-# bd close shale-bf9.14 --reason "MASTER.md retired in 0012; current status is in docs/roadmap.md and docs/features.md"
+bd close shale-bf9.14 --reason "MASTER.md retired in 0012; current status is in docs/roadmap.md and docs/features.md"
 # DECIDE: y41.11 asks to update MASTER.md groups and wiki pages. Re-scope it to the public docs:
-# bd update shale-y41.11 --acceptance "A clean-account migration guide covers reload, groups and OBS; manuals and CHANGELOG.md link it; docs/configuration-and-features.md and docs/ipc.md match the code for Lua/IPC/events, ownership, groups and Overview; python3 scripts/check-docs.py passes."
+bd update shale-y41.11 --acceptance "A clean-account migration guide covers reload, groups and OBS; manuals and CHANGELOG.md link it; docs/configuration-and-features.md and docs/ipc.md match the code for Lua/IPC/events, ownership, groups and Overview; python3 scripts/check-docs.py passes."
 
 # ---------------------------------------------------------------------------
 # 4. Open tasks with no named test in their acceptance criteria (before step 2).
@@ -207,3 +207,10 @@ slice shale-y9w.4 "$B_Y9W_4" "Emit one event per group transition" \
 # shale-7v6.4  Animate inactive-window dim transitions
 # shale-7v6.1  Add non-BSP layouts through the geometry seam
 # shale-2cc.12 Decide and implement opt-in force-live previews
+
+# ---------------------------------------------------------------------------
+# 5. User decision 2026-11-12: open P0/P1 tasks outside the closure block the 0.1 gate.
+# ---------------------------------------------------------------------------
+for d in shale-bf9.2 shale-tah.4 shale-bf9.13 shale-bf9.16 shale-mux.1 shale-9nc.10; do
+	bd dep add shale-y41.10 "$d"
+done
