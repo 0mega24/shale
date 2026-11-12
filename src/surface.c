@@ -643,6 +643,13 @@ static void close_snapshot_destroy(struct shale_close_snapshot *snap) {
 	free(snap);
 }
 
+void shale_scene_close_snapshots_finish(struct shale_server *server) {
+	struct shale_close_snapshot *snap, *tmp;
+	wl_list_for_each_safe(snap, tmp, &server->close_snapshots, link) {
+		close_snapshot_destroy(snap);
+	}
+}
+
 static void close_snapshot_tick(struct shale_close_snapshot *snap, uint32_t now,
 				bool *any_active) {
 	struct shale_animation_state *anim = &snap->anim;

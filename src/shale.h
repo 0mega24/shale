@@ -1474,6 +1474,7 @@ bool shale_scene_start_close_snapshot(
     struct wlr_scene_node *source_root, struct wlr_box box_from,
     struct wlr_box box_to, uint32_t tracks, double opacity_from,
     double opacity_to, uint32_t duration_ms, struct shale_curve curve);
+void shale_scene_close_snapshots_finish(struct shale_server *server);
 void shale_animation_defer_watchdog(struct shale_server *server,
 				    bool any_active);
 void shale_corner_update(struct shale_toplevel *toplevel);
