@@ -327,10 +327,10 @@ static void xwayland_surface_request_configure(struct wl_listener *listener,
 		shale_tree_relayout(toplevel->server);
 		return;
 	}
-	struct wlr_box box = toplevel->node->rectangle;
 	/* X11 geometry and size hints describe client content; Shale stores
 	 * an outer box including its border. Convert before applying hints,
 	 * then restore the outer dimensions exactly once. */
+	struct wlr_box box = toplevel->node->rectangle;
 	int bw = shale_toplevel_border_width(toplevel);
 	box.width -= 2 * bw;
 	box.height -= 2 * bw;

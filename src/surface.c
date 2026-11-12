@@ -153,10 +153,10 @@ static void apply_content_surface(struct wlr_surface *surface, int sx, int sy,
 	} else {
 		content = wl_container_of(addon, content, addon);
 	}
-	int x = (int)lround((sx - ctx->offset_x) * ctx->scale_x);
-	int y = (int)lround((sy - ctx->offset_y) * ctx->scale_y);
 	/* Round shared edges, so adjacent child surfaces cannot develop gaps.
 	 */
+	int x = (int)lround((sx - ctx->offset_x) * ctx->scale_x);
+	int y = (int)lround((sy - ctx->offset_y) * ctx->scale_y);
 	int width = (int)lround((sx - ctx->offset_x + surface->current.width) *
 				ctx->scale_x) -
 		    x;
@@ -565,7 +565,8 @@ static void close_snapshot_capture_buffer(struct wlr_scene_buffer *buffer,
 	struct shale_close_snapshot_buffer *rec =
 	    &snap->buffers[snap->buffer_count++];
 	rec->node = copy;
-	rec->clip = (struct wlr_box){0}; /* Captured buffer is already cropped. */
+	/* Captured buffer is already cropped. */
+	rec->clip = (struct wlr_box){0};
 	rec->orig = (struct wlr_box){
 	    .x = relative_x,
 	    .y = relative_y,
@@ -2918,10 +2919,10 @@ static void xdg_activation_request_activate(struct wl_listener *listener,
 	struct shale_toplevel *top = tree->node.data;
 	if (!top)
 		return;
-	struct activation_evidence *evidence = event->token->data;
 	/* Tokens created through the compositor-side API have no client
 	 * evidence. Client tokens always pass through activation_new_token
 	 * above. */
+	struct activation_evidence *evidence = event->token->data;
 	bool allowed = !s->session_locked &&
 		       s->overview.phase == SHALE_OVERVIEW_HIDDEN &&
 		       !s->easymotion.active &&

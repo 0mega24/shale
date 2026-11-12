@@ -519,8 +519,10 @@ struct shale_easymotion_label {
 struct shale_move_chord {
 	bool active;
 	uint32_t node_id;	    /* window being moved */
-	uint32_t target_id;	    /* chosen drop target, 0 before the first key */
-	uint32_t target_desktop_id; /* chosen empty desktop on another monitor */
+	/* chosen drop target, 0 before the first key */
+	uint32_t target_id;
+	/* chosen empty desktop on another monitor */
+	uint32_t target_desktop_id;
 	struct wlr_scene_tree *hints; /* key badges for the possible motions */
 };
 
@@ -913,7 +915,8 @@ static inline double shale_output_scale_round(double scale) {
 }
 
 struct shale_toplevel {
-	bool blur_automatic_cache; /* Reconciled from the backdrop before rendering. */
+	/* Reconciled from the backdrop before rendering. */
+	bool blur_automatic_cache;
 	struct shale_blur_stats blur_stats;
 	struct wlr_xdg_toplevel_icon_v1 *icon;
 	bool activation_pending, activation_urgent;

@@ -286,7 +286,8 @@ static void copy_scene_buffer(struct shale_overview_card *card,
 	record->height = h;
 	record->opacity = 1.0f;
 	record->corners = source->corners;
-	record->clip = (struct wlr_box){0}; /* Captured buffer is already cropped. */
+	/* Captured buffer is already cropped. */
+	record->clip = (struct wlr_box){0};
 	struct wlr_box bounds = {.width = w, .height = h};
 	if (!wlr_box_empty(&record->clip) &&
 	    !wlr_box_intersection(&bounds, &bounds, &record->clip)) {

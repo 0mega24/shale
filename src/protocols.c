@@ -144,8 +144,8 @@ static void power_mode(struct wl_listener *listener, void *data) {
 	struct shale_protocols *p = wl_container_of(listener, p, power_mode);
 	struct shale_server *server = p->server;
 	struct wlr_output_power_v1_set_mode_event *event = data;
-	/* DPMS preserves workspace ownership and fades before disabling. */
 	struct shale_output *output;
+	/* DPMS preserves workspace ownership and fades before disabling. */
 	wl_list_for_each(output, &server->outputs, link) {
 		if (output->wlr_output == event->output) {
 			output->idle_power_off = false;

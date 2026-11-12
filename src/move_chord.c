@@ -218,9 +218,9 @@ static void show_zones(struct shale_server *server,
 		       struct shale_node *target) {
 	if (hints_tree(server) == NULL)
 		return;
-	struct shale_desktop *d = shale_node_owning_desktop(server, target);
 	/* Edge badges straddle their bar; keep them clear of the border so
 	 * none pokes past the window. */
+	struct shale_desktop *d = shale_node_owning_desktop(server, target);
 	struct wlr_box r = target->rectangle;
 	int bw = shale_config_get_int_for_desktop(server, d, "border_width", 2);
 	if (bw < 0)
