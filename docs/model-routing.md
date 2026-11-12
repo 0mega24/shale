@@ -32,3 +32,5 @@
 | 2026-11-12 | build-0018 CI gates (bf9.2) | codex gpt-6.1-terra high | accepted after orchestrator fixes (force-push range, DRM allow-list); not yet run on GitHub | 0 |
 | 2026-11-12 | review-0018 | codex sol medium | REJECT, 1 valid (missing xorg-xwayland), 1 overruled (DRM skip allow-list is deliberate) | 0 |
 | 2026-11-12 | fix-0019 ASan leaks (tah.5) | claude sonnet low | accepted; orchestrator replaced the wlroots-internal free with test/lsan.supp | 0 |
+| 2026-11-12 | fix-0021 lint baseline test/ (mux.15) | claude sonnet medium | accepted; lint test/ 0, unit 24/24, contract 73 ok/5 skip rerun; NOLINTBEGIN/END for listener signatures (clang-format wraps NEXTLINE) | 0 |
+| 2026-11-12 | fix-0020 lint baseline src/ shalec/ (mux.15) | claude sonnet medium | accepted after 1 rework (server-first signatures, rebase); ./dev check, sanitize 24/24, contract 73 ok/5 skip rerun | 1 |
