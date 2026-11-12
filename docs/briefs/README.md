@@ -17,3 +17,6 @@ Done when: exact commands that must pass, e.g.
 ## Report (NNNN.report.md)
 - Each command run, exactly, and its output (trimmed to the result lines).
 - Files changed. Open questions. The MASTER.md update the orchestrator must make in the vault.
+
+A bd script from a brief (`NNNN-bd.sh`) is history after the orchestrator runs it.
+Move it to shale-wiki `archive/briefs/`; the report keeps its name.
