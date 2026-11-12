@@ -266,6 +266,7 @@ static void xwayland_surface_associate(struct wl_listener *listener,
 		toplevel->scene_tree = NULL;
 		return;
 	}
+	/* Capture snapshots on unmap before scene helper teardown. */
 	toplevel->unmap.notify = xwayland_surface_unmap;
 	wl_signal_add(&toplevel->xwayland_surface->surface->events.unmap,
 		      &toplevel->unmap);

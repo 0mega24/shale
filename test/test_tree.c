@@ -480,7 +480,6 @@ static void test_blur_cache_preserves_live_backdrops(void) {
 	shale_config_init(&server);
 	shale_config_set(&server, "blur.enabled", "true");
 	shale_config_set(&server, "border_width", "0");
-	/* These checks cover the exact neighbour-aware mode. */
 	shale_config_set(&server, "blur.tiled_backdrop", "exact");
 	server.scene = wlr_scene_create();
 	CHECK(shale_fx_scene_init(&server));

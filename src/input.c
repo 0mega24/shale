@@ -262,6 +262,7 @@ static void keyboard_handle_key(struct wl_listener *listener, void *data) {
 
 	/* sxhkd matches keycode + modifier mask, not the shift-applied keysym;
 	 * use level 0. */
+	/* Add 8 to convert an evdev keycode to an XKB keycode. */
 	uint32_t keycode = event->keycode + 8;
 	struct xkb_keymap *keymap =
 	    xkb_state_get_keymap(keyboard->wlr_keyboard->xkb_state);

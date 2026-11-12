@@ -147,7 +147,7 @@ enum shale_anim_track {
 	SHALE_ANIM_TRACK_OPACITY = 1 << 0,
 	SHALE_ANIM_TRACK_SCALE = 1 << 1,
 	SHALE_ANIM_TRACK_OFFSET = 1
-	    << 2, /* reserved; unused until slide profiles */
+	    << 2, /* reserved; no independent offset track is implemented */
 };
 
 struct shale_animation_state {
@@ -711,7 +711,7 @@ struct shale_server {
 	struct wl_list session_lock_surfaces;
 	struct wl_list popups;
 	struct wl_list
-	    capture_toplevels; /* all xdg toplevels, including unmapped */
+	    capture_toplevels; /* XDG and Xwayland, including unmapped */
 
 	struct shale_scratchpad scratchpad;
 	struct shale_floating floating;

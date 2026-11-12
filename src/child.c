@@ -64,6 +64,7 @@ void shale_child_terminate_all(struct shale_server *server) {
 		}
 	}
 
+	/* Reap every 25 ms for up to 500 ms after each signal. */
 	for (int i = 0; i < 20 && !wl_list_empty(&server->children); i++) {
 		shale_child_reap(server);
 		usleep(25000);

@@ -16,6 +16,7 @@ struct gesture_listener {
 	struct shale_gestures *owner;
 	unsigned kind;
 };
+/* Targets map to swipe, pinch and hold; listeners follow signal order. */
 struct shale_gestures {
 	struct shale_server *server;
 	struct wlr_pointer_gestures_v1 *manager;

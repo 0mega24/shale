@@ -26,6 +26,7 @@ struct wlr_scene_node *shale_dnd_scene_at_for_seat(struct shale_server *s,
 						   double *sx, double *sy) {
 	struct wlr_scene_tree *window = shale_toplevel_drag_tree(s, seat);
 	bool window_enabled = window && window->node.enabled;
+	/* Exclude drag visuals from hit testing, then restore their state. */
 	if (window)
 		window->node.enabled = false;
 	for (struct shale_dnd *d = s->dnd_seats; d; d = d->next) {
@@ -207,6 +208,7 @@ void shale_dnd_detach_seat(struct shale_server *s, struct wlr_seat *seat) {
 	if (!*link)
 		return;
 	struct shale_dnd *d = *link;
+	/* Cancel while callbacks can still access this record. */
 	cancel_one(d);
 	*link = d->next;
 	wl_list_remove(&d->request.link);

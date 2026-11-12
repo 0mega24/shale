@@ -143,7 +143,7 @@ static char *parse_string_raw(struct parser *ps) {
 			ps->p++;
 		}
 	}
-	ps->p++; /* closing quote */
+	ps->p++;
 	if (len + 1 > cap) {
 		buf = shale_xrealloc(buf, len + 1);
 	}
@@ -153,7 +153,7 @@ static char *parse_string_raw(struct parser *ps) {
 
 static struct json_value *parse_object(struct parser *ps) {
 	struct json_value *v = new_value(JSON_OBJECT);
-	ps->p++; /* '{' */
+	ps->p++;
 	skip_ws(ps);
 	if (*ps->p == '}') {
 		ps->p++;
@@ -206,7 +206,7 @@ static struct json_value *parse_object(struct parser *ps) {
 
 static struct json_value *parse_array(struct parser *ps) {
 	struct json_value *v = new_value(JSON_ARRAY);
-	ps->p++; /* '[' */
+	ps->p++;
 	skip_ws(ps);
 	if (*ps->p == ']') {
 		ps->p++;

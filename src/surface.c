@@ -924,7 +924,7 @@ void shale_toplevel_start_geometry_animation(struct shale_toplevel *toplevel,
 	animation_schedule(toplevel->server);
 }
 
-/* Capture retained content before a close request or unmap tears it down. */
+/* Capture retained content before unmap tears down the live scene. */
 bool shale_toplevel_start_close_snapshot(struct shale_toplevel *toplevel) {
 	if (toplevel->scene_tree == NULL) {
 		return false;
@@ -1402,6 +1402,7 @@ void shale_foreign_toplevel_destroy(struct shale_toplevel *toplevel) {
 	if (toplevel == NULL) {
 		return;
 	}
+	/* Detach listeners before handle destruction emits a signal. */
 	if (toplevel->foreign_handle != NULL) {
 		foreign_unlink_listeners(toplevel);
 		toplevel->foreign_output = NULL;
@@ -2583,6 +2584,7 @@ static void server_new_xdg_toplevel(struct wl_listener *listener, void *data) {
 		free(toplevel);
 		return;
 	}
+	/* Capture snapshots on unmap before scene helper teardown. */
 	toplevel->unmap.notify = xdg_toplevel_unmap;
 	wl_signal_add(&xdg_toplevel->base->surface->events.unmap,
 		      &toplevel->unmap);

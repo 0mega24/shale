@@ -444,6 +444,8 @@ bool shale_protocols_init(struct shale_server *server) {
 
 void shale_protocols_finish(struct shale_server *server) {
 	server->tearing_manager = NULL;
+	/* Finish transient seats before DND, and input methods before text
+	 * inputs, while their dependencies are live. */
 	shale_transient_seats_finish(server);
 	shale_toplevel_drag_finish(server);
 	shale_dnd_finish(server);

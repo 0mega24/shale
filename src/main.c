@@ -562,6 +562,8 @@ int main(int argc, char *argv[]) {
 	shale_overview_finish(&server);
 	shale_bindings_finish(&server);
 	shale_xwayland_finish(&server);
+	/* Destroy clients while protocol state is live; detach listeners before
+	 * destroying their protocol and backend owners. */
 	wl_display_destroy_clients(server.wl_display);
 	shale_protocols_finish(&server);
 	shale_input_finish(&server);

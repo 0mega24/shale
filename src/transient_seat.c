@@ -338,6 +338,7 @@ static void seat_destroyed(struct wl_listener *listener, void *data) {
 	(void)data;
 	struct transient_seat *seat = wl_container_of(listener, seat, destroy);
 	struct shale_server *s = seat->owner->server;
+	/* Cancel DND before removing listeners or destroying the cursor. */
 	shale_dnd_detach_seat(s, seat->seat);
 	struct transient_device *device, *tmp;
 	wl_list_for_each_safe(device, tmp, &seat->devices, link)

@@ -333,6 +333,7 @@ void shale_anim_profile_store_set(struct shale_server *server, const char *name,
 	e->from_lua = from_lua;
 }
 
+/* The result borrows profile storage; copy it before profile changes. */
 const struct shale_anim_kind_spec *
 shale_anim_profile_resolve_kind(struct shale_server *server, const char *name,
 				enum shale_anim_kind kind) {

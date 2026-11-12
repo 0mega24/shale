@@ -144,8 +144,7 @@ static bool chord_matches(const struct shale_chord *c, uint32_t modifiers,
 	if (c->keysym != keysym) {
 		return false;
 	}
-	/* Caps/Num Lock are latch modifiers, not chord modifiers; ignore them
-	 * so bindings still fire regardless of lock state. */
+	/* Ignore Caps Lock and Num Lock modifier bits when matching chords. */
 	uint32_t mask =
 	    modifiers & ~(uint32_t)(WLR_MODIFIER_CAPS | WLR_MODIFIER_MOD2);
 	return mask == c->modifiers;
@@ -540,6 +539,7 @@ bool shale_bindings_handle_key(struct shale_server *server, uint32_t modifiers,
 		 * chords[check_depth] */
 		if (fire->locked_after[check_depth - 1]) {
 			if (!was_locked) {
+				/* Move ownership to the locked chain. */
 				hkd->lock_candidates = base;
 				hkd->lock_candidate_count = base_count;
 				hkd->lock_depth = check_depth;

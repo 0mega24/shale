@@ -73,6 +73,7 @@ static struct buffer_effects *get_effects(struct wlr_scene_buffer *buffer) {
 	effects->opacity = 1.0f;
 	pixman_region32_init(&effects->opaque);
 	wl_list_init(&effects->commit.link);
+	/* The buffer addon owns this state and removes its surface listener. */
 	wlr_addon_init(&effects->addon, &buffer->node.addons, NULL,
 		       &effects_impl);
 	struct wlr_scene_surface *surface =

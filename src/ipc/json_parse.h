@@ -18,11 +18,12 @@ struct json_value {
 	bool boolean;
 	double number;
 	char *string;		   /* JSON_STRING */
-	struct json_value **items; /* JSON_ARRAY */
+	struct json_value **items; /* JSON_ARRAY or JSON_OBJECT */
 	size_t count;		   /* JSON_ARRAY or JSON_OBJECT */
 	char **keys;		   /* JSON_OBJECT, parallel to items */
 };
 
+/* The caller frees the parsed root with json_free(); getters borrow it. */
 struct json_value *json_parse(const char *text, char *err, size_t errlen);
 void json_free(struct json_value *v);
 

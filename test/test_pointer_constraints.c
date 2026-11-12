@@ -1,6 +1,6 @@
 #define _GNU_SOURCE
 #include <string.h>
-/* Actual client/server wire test: gesture payload, focus and modal guards. */
+/* Test pointer constraints, focus and modal guards over client connections. */
 #include <fcntl.h>
 #include <poll.h>
 #include <stdio.h>

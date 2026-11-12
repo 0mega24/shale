@@ -383,6 +383,7 @@ void shale_pacing_finish(struct shale_server *s) {
 	wl_list_for_each_safe(entry, tmp, &owner->surfaces, link)
 	    surface_destroyed(&entry->destroy, NULL);
 	struct wl_resource *resource, *rtmp;
+	/* Make surviving resources inert before freeing their owner. */
 	wl_resource_for_each_safe(resource, rtmp, &owner->resources) {
 		wl_resource_set_user_data(resource, NULL);
 		wl_list_remove(wl_resource_get_link(resource));

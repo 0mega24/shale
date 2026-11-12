@@ -235,6 +235,7 @@ void shale_config_reset(struct shale_server *server) {
 	}
 }
 
+/* The result borrows config storage; copy it before changes or reset. */
 const char *shale_config_get(struct shale_server *server, const char *key) {
 	struct shale_config_entry *e = find_entry(server, key);
 	if (e == NULL) {
