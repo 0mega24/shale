@@ -112,7 +112,7 @@ export WLR_BACKENDS=${WLR_BACKENDS:-drm,libinput}
 export WLR_RENDERER=$RENDERER
 export WLR_LIBINPUT_NO_DEVICES=${WLR_LIBINPUT_NO_DEVICES:-0}
 export LIBSEAT_BACKEND=${LIBSEAT_BACKEND:-logind}
-# No meson install() target exists yet (.wiki/archive/docs/phase-audit.md Phase 4), so
+# No meson install() target exists yet (the archived project notes Phase 4), so
 # `shalec` isn't on PATH anywhere by default -- and unlike the old
 # phase4_bspc_path.sh wrapper this script used to set up, ~/.config/shale's
 # keybinds.lua/autostart.lua/rules.lua call `shalec` directly, not `bspc`,

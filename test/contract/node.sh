@@ -225,7 +225,7 @@ if [ -x "${HEADLESS_CLIENT_BIN:-}" ]; then
 		*) ;;
 	esac
 
-	# report (.wiki/reference/ipc.md's bspwm-style status line): the focused node's
+	# report (docs/ipc.md's bspwm-style status line): the focused node's
 	# state/flag segments should reflect 'node -g marked=on' on a tiled
 	# node -- "TT" (tiled) then "G" with an "M" (marked) letter.
 	"$SHALEC_BIN" node -g marked=on || fail "node -g marked=on (report check) failed"

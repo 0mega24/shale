@@ -1054,7 +1054,7 @@ struct shale_keyboard {
 
 /* Mirrors X11 touch delivery: clients that bound wl_touch receive every
  * contact as wl_touch; clients without it get one pointer-emulating contact.
- * See .wiki/reference/design-notes.md.
+ * See docs/design-notes.md.
  */
 enum shale_touch_contact_mode {
 	SHALE_TOUCH_CONTACT_PENDING,  /* emulating, tap-vs-drag undecided */

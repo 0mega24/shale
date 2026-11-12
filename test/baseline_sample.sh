@@ -1,5 +1,5 @@
 #!/bin/sh
-# Generic RSS/CPU sampler for .wiki/archive/docs/perf-plan-2026-07-29.md Open Item 3
+# Generic RSS/CPU sampler for the archived project notes Open Item 3
 # (sway / swayfx / bspwm+picom / shale numeric baseline). Deliberately
 # compositor-agnostic -- it samples a PID by name, not by IPC, so the same
 # script works unmodified across all four targets instead of needing a

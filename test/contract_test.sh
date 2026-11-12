@@ -1,8 +1,8 @@
 #!/bin/sh
-# Layer 2 contract test (.wiki/reference/testing.md): drives a real headless `shale`
+# Layer 2 contract test (docs/testing.md): drives a real headless `shale`
 # over the real IPC socket with the real `shalec` client, proving the
 # transport/parser/exec/event-bus pipeline works end to end. Not every
-# subject/verb pair is scripted here -- see .wiki/archive/docs/roadmap.md Phase 3 scope
+# subject/verb pair is scripted here -- see the archived project notes Phase 3 scope
 # notes for what's covered.
 #
 # Split by subject under test/contract/ so a failure points at one command

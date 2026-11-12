@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # Geometry assertions for shale `query -T --json`... actually `query -T`
-# output (already JSON, no --json flag needed per .wiki/reference/ipc.md), used by
+# output (already JSON, no --json flag needed per docs/ipc.md), used by
 # test/phase2_geometry_visual_smoke.sh (Phase 2 exit-test evidence: spiral
 # BSP tiling, tree rebalance after a kill, and a flip's one-call layout
 # change). Not a meson test target itself -- invoked as a subprocess.
