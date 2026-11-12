@@ -18,3 +18,5 @@
 | 2026-11-12 | review-0005 comment fix review | codex gpt-6-luna medium | ACCEPT, all hunks ok | 0 |
 | 2026-11-12 | audit-0007 style and reviewability | codex sol low | accepted; 3 dead-export claims verified | 0 |
 | 2026-11-12 | audit-0006-sol comment quality | codex sol medium | accepted; 161 findings over 96 files, 1 stale claim verified | 0 |
+| 2026-11-12 | fix-0009 28 comment fixes | codex terra medium | comment-only verified; luna ACCEPT; merged 1094b40 | 0 |
+| 2026-11-12 | review-0009 | codex gpt-6-luna medium | ACCEPT 28/28 | 0 |
