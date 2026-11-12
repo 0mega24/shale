@@ -33,7 +33,7 @@ with DesktopSession(config, directory=os.environ.get("SHALE_CAPTURE_DEBUG")) as 
     print('pattern windows', session.ipc('query', '--windows'))
     assert before.size == (3840, 720)
     env = {'HOME':str(session.path/'home'), 'WAYLAND_DEBUG':'client'}
-    process, log = session.start([str(root/'contrib/shale-screenshot')], 'selection', extra=env)
+    process, log = session.start([str(root/'test/fixtures/shale-screenshot')], 'selection', extra=env)
     session.wait(lambda: 'ack_configure' in log.read_text() and '"selection"' in log.read_text())
     time.sleep(.2)
     session.input('move 100 100 3840 720')
@@ -52,7 +52,7 @@ with DesktopSession(config, directory=os.environ.get("SHALE_CAPTURE_DEBUG")) as 
     with Image.open(files[0]) as result:
         assert result.size==(251,181), result.size
         assert ImageChops.difference(result.convert('RGB'), before.crop((100,100,351,281))).getbbox() is None, 'saved pixels differ from desktop region'
-    process, log = session.start([str(root/'contrib/shale-screenshot')], 'cancel', extra=env)
+    process, log = session.start([str(root/'test/fixtures/shale-screenshot')], 'cancel', extra=env)
     # Each output maps a layer surface. Sending Escape before all three
     # configure and keyboard-enter events can lose its press during focus
     # handover and deliver only the release to slurp.

@@ -15,10 +15,6 @@ compile_commands.json
 /.runtime/
 __pycache__/
 *.pyc
-contrib/quickshell/.runtime/
-contrib/quickshell/**/__pycache__/
-contrib/quickshell/**/*.pyc
-contrib/quickshell/integration/backups/
 
 # --- meson subprojects (wrap-fetched sources, not vendored) ---
 subprojects/*/
