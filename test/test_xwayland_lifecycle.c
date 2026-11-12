@@ -23,7 +23,7 @@ int main(void) {
 		if (cycle % 2) {
 			wlr_scene_node_destroy(&top.image_capture_tree->node);
 		}
-		xwayland_surface_dissociate(&top.dissociate, NULL);
+		xwayland_toplevel_dissociate(&top);
 		assert(!top.image_capture_scene && !top.image_capture_tree &&
 		       !top.image_capture_source);
 	}

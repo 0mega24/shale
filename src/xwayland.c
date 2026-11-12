@@ -230,12 +230,7 @@ static void xwayland_surface_map(struct wl_listener *listener, void *data) {
 	}
 }
 
-static void xwayland_surface_dissociate(struct wl_listener *listener,
-					void *data) {
-	struct shale_toplevel *toplevel =
-	    wl_container_of(listener, toplevel, dissociate);
-	(void)data;
-
+static void xwayland_toplevel_dissociate(struct shale_toplevel *toplevel) {
 	if (toplevel->xwayland_surface != NULL &&
 	    toplevel->xwayland_surface->surface != NULL) {
 		wl_list_remove(&toplevel->map.link);
@@ -266,6 +261,14 @@ static void xwayland_surface_dissociate(struct wl_listener *listener,
 		toplevel->image_capture_tree = NULL;
 		toplevel->image_capture_source = NULL;
 	}
+}
+
+static void xwayland_surface_dissociate(struct wl_listener *listener,
+					void *data) {
+	struct shale_toplevel *toplevel =
+	    wl_container_of(listener, toplevel, dissociate);
+	(void)data;
+	xwayland_toplevel_dissociate(toplevel);
 }
 
 static void xwayland_surface_associate(struct wl_listener *listener,

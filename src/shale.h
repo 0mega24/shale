@@ -881,18 +881,18 @@ struct shale_output {
 	/* Mirroring: a mirror copies mirror_source's frames; a source keeps
 	 * its latest committed buffer while anything mirrors it. */
 	struct shale_output *mirror_source;
-	bool mirror_from_config; /* started by a mirror.<name> key */
-	uint32_t mirror_frames;	 /* frames committed as a mirror */
-	bool mirror_showing;	 /* last mirror frame showed the source */
-	/* A region mirror was placed overlapping its source and shows only
-	 * that part of it; mirror_x/y keep its layout position. */
-	bool mirror_region;
-	int mirror_x, mirror_y;
 	/* Failed-commit backoff: retry on a timer instead of immediately. */
 	struct wl_event_source *retry_timer;
-	uint32_t commit_failures;
 	struct wlr_buffer *mirror_frame;
+	uint32_t mirror_frames; /* frames committed as a mirror */
+	uint32_t commit_failures;
 	uint32_t mirror_frame_seq;
+	/* A region mirror was placed overlapping its source and shows only
+	 * that part of it; mirror_x/y keep its layout position. */
+	int mirror_x, mirror_y;
+	bool mirror_from_config; /* started by a mirror.<name> key */
+	bool mirror_showing;	 /* last mirror frame showed the source */
+	bool mirror_region;
 	struct wl_listener mirror_commit;
 	struct wl_listener frame;
 	struct wl_listener request_state;
@@ -969,12 +969,12 @@ struct shale_toplevel {
 	struct wl_event_source *close_timeout_timer;
 	/* Reconciled from the backdrop before rendering. */
 	struct shale_blur_stats blur_stats;
-	struct shale_animation_effect applied_animation;
 	struct shale_animation_state anim;
 	struct shale_curve animation_curve_override;
 	double opacity;
 	double dim_inactive;
 	double applied_opacity;
+	struct shale_animation_effect applied_animation;
 	/* Profile kept across promote/demote so the window keeps its key. */
 	char scratchpad_profile[64];
 	char animation_profile_override[64];

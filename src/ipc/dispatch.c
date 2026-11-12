@@ -1213,8 +1213,8 @@ static struct ipc_response exec_group(struct shale_server *server,
 		case GACT_DEFINE_ROLE:
 			shale_monitor_role_declare(
 			    server,
-			    (struct shale_identity_name){act->identity_or_policy,
-							 act->role_name},
+			    (struct shale_identity_name){
+				act->identity_or_policy, act->role_name},
 			    ROLE_POLICY_PARK, "");
 			break;
 		case GACT_ROLE_POLICY: {
