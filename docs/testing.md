@@ -20,7 +20,7 @@ A test that cannot run exits 77 and meson reports SKIP with a printed reason.
 Run one test with `meson test -C build shale:<name> --print-errorlogs`.
 
 Every file in `test/` has a class: registered in `test/meson.build`, helper, or
-manual (benchmarks and TTY tools run by hand: `phase1_*`, `phase2_*`, `tty_smoke*`,
+manual (benchmarks and TTY tools run by hand: `phase2_*`,
 `perf_*`, `performance_*`, `memory_baseline.sh`, `baseline_sample.sh`,
 `phase4_*`, `paint_workflow.py`). `test/inventory.sh` prints the classes and
 fails on a file with none; it runs as the `inventory` unit test.
