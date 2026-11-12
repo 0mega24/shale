@@ -182,8 +182,8 @@ static void registry_global(void *data, struct wl_registry *registry,
 		compositor = wl_registry_bind(registry, name,
 					      &wl_compositor_interface, 4);
 	} else if (strcmp(interface, xdg_wm_base_interface.name) == 0) {
-		wm_base = wl_registry_bind(registry, name,
-					   &xdg_wm_base_interface, 1);
+		wm_base =
+		    wl_registry_bind(registry, name, &xdg_wm_base_interface, 1);
 	} else if (strcmp(interface, wl_shm_interface.name) == 0) {
 		shm = wl_registry_bind(registry, name, &wl_shm_interface, 1);
 	} else if (strcmp(interface, wl_output_interface.name) == 0) {
