@@ -2,11 +2,16 @@
 """Render the 58-entry protocol catalogue from vault-owned structured records."""
 import argparse
 import json
+import re
 import subprocess
+import sys
 from pathlib import Path
 
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument('--check', action='store_true')
+parser.add_argument('--features', action='store_true',
+                    help='only rewrite the protocol table in docs/features.md '
+                         '(with --check: only verify it)')
 parser.add_argument('--vault', type=Path,
                     default=Path.home() / 'Vault/Projects/Shale research')
 args = parser.parse_args()
@@ -16,6 +21,56 @@ snapshot = repo / 'docs/wayland-protocols.json'
 source = canonical if canonical.exists() else snapshot
 data = json.loads(source.read_text())
 entries = data['entries']
+
+# Entries that work only with a build option, a backend or a hardware feature.
+OPTIONAL = {
+    'WL-04': 'Needs DRM timeline support in the driver.',
+    'WL-05': 'Legacy; only when the renderer has a DRM device.',
+    'WL-20': 'Needs XCB at build time and Xwayland at run time.',
+    'WL-49': 'Needs a gamma LUT on the output.',
+    'WL-53': 'DRM backend only.',
+}
+# Entries that Shale will not implement (scope rule). Give the reason.
+NOT_PLANNED = {}
+OPEN = re.compile(r'\b(open|pending|tracked separately|not advertised)\b')
+
+
+def protocol_status(row):
+    if row['id'] in NOT_PLANNED:
+        return 'not planned'
+    if row['id'] in OPTIONAL:
+        return 'optional'
+    assert row['implementation_state'] != 'missing', \
+        (row['id'], 'unimplemented entry: add it to NOT_PLANNED or implement it')
+    return 'partial' if OPEN.search(row['implementation_state']) else 'supported'
+
+
+def features_table():
+    lines = ['| Protocol | Status | Notes |', '| --- | --- | --- |']
+    for row in entries:
+        note = row['implementation_state'].replace('|', '/')
+        reason = NOT_PLANNED.get(row['id']) or OPTIONAL.get(row['id'])
+        if reason:
+            note = reason + ' ' + note
+        lines.append('| ' + row['name'] + ' | ' + protocol_status(row) +
+                     ' | ' + note + ' |')
+    return '\n'.join(lines) + '\n'
+
+
+if args.features:
+    page = repo / 'docs/features.md'
+    begin, end = '<!-- protocols:begin -->\n', '<!-- protocols:end -->'
+    text = page.read_text()
+    head, rest = text.split(begin, 1)
+    _, tail = rest.split(end, 1)
+    new = head + begin + features_table() + end + tail
+    if args.check:
+        assert new == text, f'Stale protocol table: {page}'
+    else:
+        page.write_text(new)
+    print('Wayland features table: ' + str(len(entries)) + ' entries ' +
+          ('match' if args.check else 'written'))
+    sys.exit(0)
 assert len(entries) == 58, 'The audit has exactly 58 entries'
 assert len({row['id'] for row in entries}) == 58
 for row in entries:
