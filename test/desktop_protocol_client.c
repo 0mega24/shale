@@ -112,8 +112,10 @@ static void foreign_closed(void *d, struct zwlr_foreign_toplevel_handle_v1 *h) {
 	(void)d;
 	(void)h;
 }
+/* NOLINTBEGIN(bugprone-easily-swappable-parameters): fixed by libwayland */
 static void foreign_parent(void *d, struct zwlr_foreign_toplevel_handle_v1 *h,
 			   struct zwlr_foreign_toplevel_handle_v1 *p) {
+	/* NOLINTEND(bugprone-easily-swappable-parameters) */
 	(void)d;
 	(void)h;
 	(void)p;
@@ -202,10 +204,12 @@ static void feedback_output(void *d, struct wp_presentation_feedback *f,
 	(void)f;
 	(void)o;
 }
+/* NOLINTBEGIN(bugprone-easily-swappable-parameters): fixed by libwayland */
 static void feedback_present(void *d, struct wp_presentation_feedback *f,
 			     uint32_t hi, uint32_t lo, uint32_t ns,
 			     uint32_t refresh, uint32_t shi, uint32_t slo,
 			     uint32_t flags) {
+	/* NOLINTEND(bugprone-easily-swappable-parameters) */
 	(void)d;
 	(void)f;
 	(void)hi;
@@ -237,11 +241,13 @@ static const struct wp_presentation_listener presentation_listener = {
 static struct zwlr_export_dmabuf_manager_v1 *export_dmabuf;
 static unsigned export_objects, export_expected;
 static bool export_done, export_ready, export_valid;
+/* NOLINTBEGIN(bugprone-easily-swappable-parameters): fixed by libwayland */
 static void export_frame(void *d, struct zwlr_export_dmabuf_frame_v1 *f,
 			 uint32_t width, uint32_t height, uint32_t ox,
 			 uint32_t oy, uint32_t bf, uint32_t flags,
 			 uint32_t format, uint32_t hi, uint32_t lo,
 			 uint32_t count) {
+	/* NOLINTEND(bugprone-easily-swappable-parameters) */
 	(void)d;
 	(void)f;
 	(void)ox;
@@ -254,9 +260,11 @@ static void export_frame(void *d, struct zwlr_export_dmabuf_frame_v1 *f,
 	    width > 0 && height > 0 && format && count > 0 && count <= 4;
 	export_expected = count;
 }
+/* NOLINTBEGIN(bugprone-easily-swappable-parameters): fixed by libwayland */
 static void export_object(void *d, struct zwlr_export_dmabuf_frame_v1 *f,
 			  uint32_t index, int fd, uint32_t size,
 			  uint32_t offset, uint32_t stride, uint32_t plane) {
+	/* NOLINTEND(bugprone-easily-swappable-parameters) */
 	(void)d;
 	(void)f;
 	(void)size;
@@ -266,8 +274,10 @@ static void export_object(void *d, struct zwlr_export_dmabuf_frame_v1 *f,
 	export_objects++;
 	close(fd);
 }
+/* NOLINTBEGIN(bugprone-easily-swappable-parameters): fixed by libwayland */
 static void export_ready_event(void *d, struct zwlr_export_dmabuf_frame_v1 *f,
 			       uint32_t hi, uint32_t lo, uint32_t ns) {
+	/* NOLINTEND(bugprone-easily-swappable-parameters) */
 	(void)d;
 	(void)f;
 	(void)hi;
@@ -428,8 +438,10 @@ static void ime_cause(void *d, struct zwp_input_method_v2 *m, uint32_t cause) {
 	(void)m;
 	(void)cause;
 }
+/* NOLINTBEGIN(bugprone-easily-swappable-parameters): fixed by libwayland */
 static void ime_content(void *d, struct zwp_input_method_v2 *m, uint32_t hint,
 			uint32_t purpose) {
+	/* NOLINTEND(bugprone-easily-swappable-parameters) */
 	(void)d;
 	(void)m;
 	(void)hint;
@@ -467,17 +479,21 @@ static const struct zwp_input_method_v2_listener ime_listener = {
     .content_type = ime_content,
     .done = ime_done,
     .unavailable = ime_unavailable};
+/* NOLINTBEGIN(bugprone-easily-swappable-parameters): fixed by libwayland */
 static void ime_keymap(void *d, struct zwp_input_method_keyboard_grab_v2 *g,
 		       uint32_t format, int fd, uint32_t size) {
+	/* NOLINTEND(bugprone-easily-swappable-parameters) */
 	(void)d;
 	(void)g;
 	(void)format;
 	(void)size;
 	close(fd);
 }
+/* NOLINTBEGIN(bugprone-easily-swappable-parameters): fixed by libwayland */
 static void ime_key(void *d, struct zwp_input_method_keyboard_grab_v2 *g,
 		    uint32_t serial, uint32_t time, uint32_t key,
 		    uint32_t state) {
+	/* NOLINTEND(bugprone-easily-swappable-parameters) */
 	(void)d;
 	(void)g;
 	(void)serial;
@@ -489,9 +505,11 @@ static void ime_key(void *d, struct zwp_input_method_keyboard_grab_v2 *g,
 		fflush(stdout);
 	}
 }
+/* NOLINTBEGIN(bugprone-easily-swappable-parameters): fixed by libwayland */
 static void ime_modifiers(void *d, struct zwp_input_method_keyboard_grab_v2 *g,
 			  uint32_t serial, uint32_t depressed, uint32_t latched,
 			  uint32_t locked, uint32_t group) {
+	/* NOLINTEND(bugprone-easily-swappable-parameters) */
 	(void)d;
 	(void)g;
 	(void)serial;
@@ -500,8 +518,10 @@ static void ime_modifiers(void *d, struct zwp_input_method_keyboard_grab_v2 *g,
 	(void)locked;
 	(void)group;
 }
+/* NOLINTBEGIN(bugprone-easily-swappable-parameters): fixed by libwayland */
 static void ime_repeat(void *d, struct zwp_input_method_keyboard_grab_v2 *g,
 		       int32_t rate, int32_t delay) {
+	/* NOLINTEND(bugprone-easily-swappable-parameters) */
 	(void)d;
 	(void)g;
 	(void)rate;
@@ -512,8 +532,10 @@ static const struct zwp_input_method_keyboard_grab_v2_listener
 			 .key = ime_key,
 			 .modifiers = ime_modifiers,
 			 .repeat_info = ime_repeat};
+/* NOLINTBEGIN(bugprone-easily-swappable-parameters): fixed by libwayland */
 static void ime_rectangle(void *d, struct zwp_input_popup_surface_v2 *p,
 			  int32_t x, int32_t y, int32_t w, int32_t h) {
+	/* NOLINTEND(bugprone-easily-swappable-parameters) */
 	(void)d;
 	(void)p;
 	(void)x;
@@ -707,9 +729,11 @@ static void drag_data_offer(void *d, struct wl_data_device *device,
 	(void)device;
 	wl_data_offer_add_listener(offer, &drag_offer_listener, NULL);
 }
+/* NOLINTBEGIN(bugprone-easily-swappable-parameters): fixed by libwayland */
 static void drag_enter(void *d, struct wl_data_device *device, uint32_t serial,
 		       struct wl_surface *surface, wl_fixed_t x, wl_fixed_t y,
 		       struct wl_data_offer *offer) {
+	/* NOLINTEND(bugprone-easily-swappable-parameters) */
 	(void)d;
 	(void)device;
 	(void)surface;
@@ -728,8 +752,10 @@ static void drag_leave(void *d, struct wl_data_device *device) {
 	(void)d;
 	(void)device;
 }
+/* NOLINTBEGIN(bugprone-easily-swappable-parameters): fixed by libwayland */
 static void drag_motion(void *d, struct wl_data_device *device, uint32_t time,
 			wl_fixed_t x, wl_fixed_t y) {
+	/* NOLINTEND(bugprone-easily-swappable-parameters) */
 	(void)d;
 	(void)device;
 	(void)time;
@@ -834,8 +860,10 @@ static int first_output_x, first_output_y;
 static uint32_t window_capabilities;
 static bool popup_configured, popup_repositioned_seen;
 static int popup_x, popup_y, popup_width, popup_height;
+/* NOLINTBEGIN(bugprone-easily-swappable-parameters): fixed by libwayland */
 static void popup_configure(void *d, struct xdg_popup *p, int32_t x, int32_t y,
 			    int32_t w, int32_t h) {
+	/* NOLINTEND(bugprone-easily-swappable-parameters) */
 	(void)d;
 	(void)p;
 	popup_configured = true;
@@ -864,8 +892,10 @@ static struct zwlr_layer_surface_v1 *test_layer;
 static struct wl_buffer *layer_buffer;
 static bool layer_configured;
 static uint32_t layer_width, layer_height;
+/* NOLINTBEGIN(bugprone-easily-swappable-parameters): fixed by libwayland */
 static void layer_configure(void *d, struct zwlr_layer_surface_v1 *l,
 			    uint32_t serial, uint32_t w, uint32_t h) {
+	/* NOLINTEND(bugprone-easily-swappable-parameters) */
 	(void)d;
 	layer_configured = true;
 	layer_width = w;
@@ -971,8 +1001,10 @@ static const struct zwp_keyboard_shortcuts_inhibitor_v1_listener
 	.active = shortcuts_on,
 	.inactive = shortcuts_off,
 };
+/* NOLINTBEGIN(bugprone-easily-swappable-parameters): fixed by libwayland */
 static void keyboard_keymap(void *d, struct wl_keyboard *k, uint32_t f, int fd,
 			    uint32_t size) {
+	/* NOLINTEND(bugprone-easily-swappable-parameters) */
 	(void)d;
 	(void)k;
 	(void)f;
@@ -1005,8 +1037,10 @@ static void keyboard_leave(void *d, struct wl_keyboard *k, uint32_t serial,
 		keyboard_focused_surface = NULL;
 	}
 }
+/* NOLINTBEGIN(bugprone-easily-swappable-parameters): fixed by libwayland */
 static void keyboard_key(void *d, struct wl_keyboard *k, uint32_t serial,
 			 uint32_t time, uint32_t key, uint32_t state) {
+	/* NOLINTEND(bugprone-easily-swappable-parameters) */
 	(void)d;
 	(void)k;
 	(void)serial;
@@ -1020,9 +1054,11 @@ static void keyboard_key(void *d, struct wl_keyboard *k, uint32_t serial,
 		}
 	}
 }
+/* NOLINTBEGIN(bugprone-easily-swappable-parameters): fixed by libwayland */
 static void keyboard_mods(void *d, struct wl_keyboard *k, uint32_t serial,
 			  uint32_t dep, uint32_t lat, uint32_t lock,
 			  uint32_t group) {
+	/* NOLINTEND(bugprone-easily-swappable-parameters) */
 	(void)d;
 	(void)k;
 	(void)serial;
@@ -1041,9 +1077,11 @@ static const struct wl_keyboard_listener keyboard_listener = {
 
 static struct zwlr_virtual_pointer_manager_v1 *virtual_pointer_manager;
 static unsigned pointer_enters, pointer_buttons;
+/* NOLINTBEGIN(bugprone-easily-swappable-parameters): fixed by libwayland */
 static void pointer_enter(void *d, struct wl_pointer *p, uint32_t serial,
 			  struct wl_surface *surface, wl_fixed_t x,
 			  wl_fixed_t y) {
+	/* NOLINTEND(bugprone-easily-swappable-parameters) */
 	(void)d;
 	(void)p;
 	(void)serial;
@@ -1072,16 +1110,20 @@ static void pointer_leave(void *d, struct wl_pointer *p, uint32_t serial,
 		pointer_focused_surface = NULL;
 	}
 }
+/* NOLINTBEGIN(bugprone-easily-swappable-parameters): fixed by libwayland */
 static void pointer_motion(void *d, struct wl_pointer *p, uint32_t time,
 			   wl_fixed_t x, wl_fixed_t y) {
+	/* NOLINTEND(bugprone-easily-swappable-parameters) */
 	(void)d;
 	(void)p;
 	(void)time;
 	(void)x;
 	(void)y;
 }
+/* NOLINTBEGIN(bugprone-easily-swappable-parameters): fixed by libwayland */
 static void pointer_button(void *d, struct wl_pointer *p, uint32_t serial,
 			   uint32_t time, uint32_t button, uint32_t state) {
+	/* NOLINTEND(bugprone-easily-swappable-parameters) */
 	(void)d;
 	(void)p;
 	(void)serial;
@@ -1098,8 +1140,10 @@ static void pointer_button(void *d, struct wl_pointer *p, uint32_t serial,
 		pointer_press_serial = serial;
 	}
 }
+/* NOLINTBEGIN(bugprone-easily-swappable-parameters): fixed by libwayland */
 static void pointer_axis(void *d, struct wl_pointer *p, uint32_t time,
 			 uint32_t axis, wl_fixed_t value) {
+	/* NOLINTEND(bugprone-easily-swappable-parameters) */
 	(void)d;
 	(void)p;
 	(void)time;
@@ -1155,10 +1199,12 @@ static const struct xdg_surface_listener xdg_surface_listener = {
     .configure = xdg_surface_handle_configure,
 };
 
+/* NOLINTBEGIN(bugprone-easily-swappable-parameters): fixed by libwayland */
 static void xdg_toplevel_handle_configure(void *data,
 					  struct xdg_toplevel *xdg_toplevel,
 					  int32_t width, int32_t height,
 					  struct wl_array *states) {
+	/* NOLINTEND(bugprone-easily-swappable-parameters) */
 	(void)data;
 	(void)xdg_toplevel;
 	(void)width;
@@ -1183,8 +1229,10 @@ static void xdg_toplevel_handle_close(void *data,
 	fflush(stdout);
 }
 
+/* NOLINTBEGIN(bugprone-easily-swappable-parameters): fixed by libwayland */
 static void toplevel_bounds(void *d, struct xdg_toplevel *t, int32_t w,
 			    int32_t h) {
+	/* NOLINTEND(bugprone-easily-swappable-parameters) */
 	(void)d;
 	(void)t;
 	bounds_width = w;
@@ -1217,9 +1265,11 @@ static const struct xdg_wm_base_listener wm_base_listener = {
     .ping = wm_base_ping,
 };
 
+/* NOLINTBEGIN(bugprone-easily-swappable-parameters): fixed by libwayland */
 static void output_geometry(void *d, struct wl_output *o, int32_t x, int32_t y,
 			    int32_t pw, int32_t ph, int32_t sub,
 			    const char *make, const char *model, int32_t t) {
+	/* NOLINTEND(bugprone-easily-swappable-parameters) */
 	(void)d;
 	(void)o;
 	first_output_x = x;
@@ -1231,8 +1281,10 @@ static void output_geometry(void *d, struct wl_output *o, int32_t x, int32_t y,
 	(void)model;
 	(void)t;
 }
+/* NOLINTBEGIN(bugprone-easily-swappable-parameters): fixed by libwayland */
 static void output_mode(void *d, struct wl_output *o, uint32_t flags, int32_t w,
 			int32_t h, int32_t refresh) {
+	/* NOLINTEND(bugprone-easily-swappable-parameters) */
 	(void)d;
 	(void)o;
 	(void)flags;
@@ -1267,15 +1319,19 @@ static void head_description(void *d, struct zwlr_output_head_v1 *h,
 	(void)h;
 	(void)n;
 }
+/* NOLINTBEGIN(bugprone-easily-swappable-parameters): fixed by libwayland */
 static void head_physical(void *d, struct zwlr_output_head_v1 *h, int32_t w,
 			  int32_t t) {
+	/* NOLINTEND(bugprone-easily-swappable-parameters) */
 	(void)d;
 	(void)h;
 	(void)w;
 	(void)t;
 }
+/* NOLINTBEGIN(bugprone-easily-swappable-parameters): fixed by libwayland */
 static void mode_size(void *d, struct zwlr_output_mode_v1 *m, int32_t w,
 		      int32_t h) {
+	/* NOLINTEND(bugprone-easily-swappable-parameters) */
 	(void)d;
 	(void)m;
 	(void)w;
@@ -1314,8 +1370,10 @@ static void head_current(void *d, struct zwlr_output_head_v1 *h,
 	(void)h;
 	((struct head_info *)d)->mode = m;
 }
+/* NOLINTBEGIN(bugprone-easily-swappable-parameters): fixed by libwayland */
 static void head_position(void *d, struct zwlr_output_head_v1 *h, int32_t x,
 			  int32_t y) {
+	/* NOLINTEND(bugprone-easily-swappable-parameters) */
 	(void)h;
 	struct head_info *info = d;
 	info->x = x;
@@ -1383,7 +1441,8 @@ static void registry_global(void *data, struct wl_registry *registry,
 	}
 #define BIND(n, obj, ver)                                                      \
 	if (strcmp(interface, n##_interface.name) == 0) {                      \
-		obj = wl_registry_bind(registry, name, &n##_interface, ver);   \
+		(obj) =                                                        \
+		    wl_registry_bind(registry, name, &n##_interface, (ver));   \
 		return;                                                        \
 	}
 	if (!strcmp(interface, "zwlr_foreign_toplevel_manager_v1")) {
@@ -1526,12 +1585,13 @@ static struct wl_buffer *make_buffer(int w, int h) {
 
 static struct wl_buffer *make_geometry_pattern(void) {
 	const int width = 360, height = 240;
+	const size_t bytes = (size_t)width * height * 4;
 	int fd = memfd_create("shale-geometry-pattern", 0);
 	assert(fd >= 0);
-	int result_code = ftruncate(fd, width * height * 4);
+	int result_code = ftruncate(fd, (off_t)bytes);
 	assert(result_code == 0);
-	uint32_t *pixels = mmap(NULL, width * height * 4,
-				PROT_READ | PROT_WRITE, MAP_SHARED, fd, 0);
+	uint32_t *pixels =
+	    mmap(NULL, bytes, PROT_READ | PROT_WRITE, MAP_SHARED, fd, 0);
 	assert(pixels != MAP_FAILED);
 	for (int y = 0; y < height; y++) {
 		for (int x = 0; x < width; x++) {
@@ -1543,9 +1603,8 @@ static struct wl_buffer *make_geometry_pattern(void) {
 				      : 0xff0000ff;
 		}
 	}
-	munmap(pixels, width * height * 4);
-	struct wl_shm_pool *pool =
-	    wl_shm_create_pool(shm, fd, width * height * 4);
+	munmap(pixels, bytes);
+	struct wl_shm_pool *pool = wl_shm_create_pool(shm, fd, (int32_t)bytes);
 	struct wl_buffer *result = wl_shm_pool_create_buffer(
 	    pool, 0, width, height, width * 4, WL_SHM_FORMAT_ARGB8888);
 	wl_shm_pool_destroy(pool);
@@ -2397,8 +2456,9 @@ int main(void) {
 				REQUIRE(wl_display_roundtrip(display) >= 0);
 				wp_cursor_shape_device_v1_destroy(shape_device);
 			}
-			bool is_drag = strcmp(command, "virtual-pointer\n") &&
-				       strcmp(command, "cursor-shape\n");
+			bool is_drag =
+			    strcmp(command, "virtual-pointer\n") != 0 &&
+			    strcmp(command, "cursor-shape\n") != 0;
 			struct wl_data_source *source = NULL;
 			struct xdg_toplevel_drag_v1 *top_drag = NULL;
 			struct wl_surface *target_surface = NULL;
@@ -3155,7 +3215,8 @@ int main(void) {
 			while (!layer_configured) {
 				REQUIRE(wl_display_dispatch(display) >= 0);
 			}
-			layer_buffer = make_buffer(layer_width, layer_height);
+			layer_buffer =
+			    make_buffer((int)layer_width, (int)layer_height);
 			wl_surface_attach(test_layer_surface, layer_buffer, 0,
 					  0);
 			wl_surface_commit(test_layer_surface);

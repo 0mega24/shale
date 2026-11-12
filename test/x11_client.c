@@ -30,8 +30,17 @@ static xcb_atom_t atom(xcb_connection_t *c, const char *name) {
 	free(r);
 	return value;
 }
-static void request_state(xcb_connection_t *c, xcb_window_t root,
-			  xcb_window_t win, xcb_atom_t state, bool enable) {
+struct state_request {
+	xcb_window_t root;
+	xcb_window_t win;
+	xcb_atom_t state;
+	bool enable;
+};
+
+static void request_state(xcb_connection_t *c, struct state_request req) {
+	xcb_window_t root = req.root, win = req.win;
+	xcb_atom_t state = req.state;
+	bool enable = req.enable;
 	xcb_client_message_event_t e = {.response_type = XCB_CLIENT_MESSAGE,
 					.format = 32,
 					.window = win,
@@ -70,8 +79,18 @@ static void request_state(xcb_connection_t *c, xcb_window_t root,
 	exit(3);
 }
 
-static void assert_geometry(xcb_connection_t *c, xcb_window_t win, int x, int y,
-			    int width, int height, int border) {
+struct geometry {
+	int x;
+	int y;
+	int width;
+	int height;
+	int border;
+};
+
+static void assert_geometry(xcb_connection_t *c, xcb_window_t win,
+			    struct geometry want) {
+	int x = want.x, y = want.y, width = want.width, height = want.height;
+	int border = want.border;
 	usleep(150000);
 	xcb_get_geometry_reply_t *g =
 	    xcb_get_geometry_reply(c, xcb_get_geometry(c, win), NULL);
@@ -160,26 +179,27 @@ static void check_floating_geometry(xcb_connection_t *c, xcb_screen_t *screen,
 			exit(4);
 		}
 		free(g);
-		assert_geometry(c, tool, 80, 90, 200, 120, 2);
+		assert_geometry(c, tool,
+				(struct geometry){80, 90, 200, 120, 2});
 	}
 	uint32_t move_x = 100;
 	xcb_configure_window(c, tool, XCB_CONFIG_WINDOW_X, &move_x);
 	xcb_flush(c);
-	assert_geometry(c, tool, 100, 90, 200, 120, 2);
+	assert_geometry(c, tool, (struct geometry){100, 90, 200, 120, 2});
 	uint32_t height = 130;
 	xcb_configure_window(c, tool, XCB_CONFIG_WINDOW_HEIGHT, &height);
 	xcb_flush(c);
-	assert_geometry(c, tool, 100, 90, 200, 120, 2);
+	assert_geometry(c, tool, (struct geometry){100, 90, 200, 120, 2});
 	uint32_t move_y = 110;
 	xcb_configure_window(c, tool, XCB_CONFIG_WINDOW_Y, &move_y);
 	xcb_flush(c);
-	assert_geometry(c, tool, 100, 110, 200, 120, 2);
+	assert_geometry(c, tool, (struct geometry){100, 110, 200, 120, 2});
 	set_motif(c, tool, false);
-	assert_geometry(c, tool, 100, 110, 200, 120, 0);
+	assert_geometry(c, tool, (struct geometry){100, 110, 200, 120, 0});
 	set_motif(c, tool, true);
-	assert_geometry(c, tool, 100, 110, 200, 120, 2);
+	assert_geometry(c, tool, (struct geometry){100, 110, 200, 120, 2});
 	set_motif(c, tool, false);
-	assert_geometry(c, tool, 100, 110, 200, 120, 0);
+	assert_geometry(c, tool, (struct geometry){100, 110, 200, 120, 0});
 	uint32_t final[] = {80, 90, 210, 130};
 	xcb_configure_window(c, tool,
 			     XCB_CONFIG_WINDOW_X | XCB_CONFIG_WINDOW_Y |
@@ -187,7 +207,7 @@ static void check_floating_geometry(xcb_connection_t *c, xcb_screen_t *screen,
 				 XCB_CONFIG_WINDOW_HEIGHT,
 			     final);
 	xcb_flush(c);
-	assert_geometry(c, tool, 80, 90, 200, 120, 0);
+	assert_geometry(c, tool, (struct geometry){80, 90, 200, 120, 0});
 	if (getenv("SHALE_KEEP_TOOL")) {
 		kept_tool = tool;
 		uint32_t mask = XCB_EVENT_MASK_BUTTON_PRESS;
@@ -250,14 +270,20 @@ int main(void) {
 	xcb_flush(conn);
 
 	usleep(300000);
-	request_state(conn, screen->root, win,
-		      atom(conn, "_NET_WM_STATE_MAXIMIZED_HORZ"), true);
-	request_state(conn, screen->root, win,
-		      atom(conn, "_NET_WM_STATE_MAXIMIZED_HORZ"), false);
-	request_state(conn, screen->root, win,
-		      atom(conn, "_NET_WM_STATE_FULLSCREEN"), true);
-	request_state(conn, screen->root, win,
-		      atom(conn, "_NET_WM_STATE_FULLSCREEN"), false);
+	request_state(conn,
+		      (struct state_request){
+			  screen->root, win,
+			  atom(conn, "_NET_WM_STATE_MAXIMIZED_HORZ"), true});
+	request_state(conn,
+		      (struct state_request){
+			  screen->root, win,
+			  atom(conn, "_NET_WM_STATE_MAXIMIZED_HORZ"), false});
+	request_state(conn, (struct state_request){
+				screen->root, win,
+				atom(conn, "_NET_WM_STATE_FULLSCREEN"), true});
+	request_state(conn, (struct state_request){
+				screen->root, win,
+				atom(conn, "_NET_WM_STATE_FULLSCREEN"), false});
 	xcb_window_t menu = xcb_generate_id(conn);
 	uint32_t popup_values[] = {screen->white_pixel, 1};
 	xcb_create_window(

@@ -37,8 +37,10 @@ static const struct wl_buffer_listener buffer_listener = {
     .release = buffer_release,
 };
 
+/* NOLINTBEGIN(bugprone-easily-swappable-parameters): fixed by libwayland */
 static void configure(void *data, struct ext_session_lock_surface_v1 *surface,
 		      uint32_t serial, uint32_t width, uint32_t height) {
+	/* NOLINTEND(bugprone-easily-swappable-parameters) */
 	struct lock_output *output = data;
 	ext_session_lock_surface_v1_ack_configure(surface, serial);
 	size_t size = (size_t)width * height * 4;

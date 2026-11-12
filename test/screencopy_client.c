@@ -25,11 +25,13 @@ static uint32_t buf_format, buf_width, buf_height, buf_stride;
 static bool frame_ready;
 static bool frame_failed;
 
+/* NOLINTBEGIN(bugprone-easily-swappable-parameters): fixed by libwayland */
 static void output_handle_geometry(void *data, struct wl_output *wl_output,
 				   int32_t x, int32_t y, int32_t phys_w,
 				   int32_t phys_h, int32_t subpixel,
 				   const char *make, const char *model,
 				   int32_t transform) {
+	/* NOLINTEND(bugprone-easily-swappable-parameters) */
 	(void)data;
 	(void)wl_output;
 	(void)x;
@@ -41,9 +43,11 @@ static void output_handle_geometry(void *data, struct wl_output *wl_output,
 	(void)model;
 	(void)transform;
 }
+/* NOLINTBEGIN(bugprone-easily-swappable-parameters): fixed by libwayland */
 static void output_handle_mode(void *data, struct wl_output *wl_output,
 			       uint32_t flags, int32_t w, int32_t h,
 			       int32_t refresh) {
+	/* NOLINTEND(bugprone-easily-swappable-parameters) */
 	(void)data;
 	(void)wl_output;
 	(void)flags;
@@ -117,10 +121,12 @@ static const struct wl_registry_listener registry_listener = {
     .global_remove = registry_global_remove,
 };
 
+/* NOLINTBEGIN(bugprone-easily-swappable-parameters): fixed by libwayland */
 static void frame_handle_buffer(void *data,
 				struct zwlr_screencopy_frame_v1 *frame,
 				uint32_t format, uint32_t width,
 				uint32_t height, uint32_t stride) {
+	/* NOLINTEND(bugprone-easily-swappable-parameters) */
 	(void)data;
 	(void)frame;
 	buf_format = format;
@@ -136,10 +142,12 @@ static void frame_handle_flags(void *data,
 	(void)frame;
 	(void)flags;
 }
+/* NOLINTBEGIN(bugprone-easily-swappable-parameters): fixed by libwayland */
 static void frame_handle_ready(void *data,
 			       struct zwlr_screencopy_frame_v1 *frame,
 			       uint32_t tv_sec_hi, uint32_t tv_sec_lo,
 			       uint32_t tv_nsec) {
+	/* NOLINTEND(bugprone-easily-swappable-parameters) */
 	(void)data;
 	(void)frame;
 	(void)tv_sec_hi;
@@ -153,10 +161,12 @@ static void frame_handle_failed(void *data,
 	(void)frame;
 	frame_failed = true;
 }
+/* NOLINTBEGIN(bugprone-easily-swappable-parameters): fixed by libwayland */
 static void frame_handle_damage(void *data,
 				struct zwlr_screencopy_frame_v1 *frame,
 				uint32_t x, uint32_t y, uint32_t w,
 				uint32_t h) {
+	/* NOLINTEND(bugprone-easily-swappable-parameters) */
 	(void)data;
 	(void)frame;
 	(void)x;
@@ -164,10 +174,12 @@ static void frame_handle_damage(void *data,
 	(void)w;
 	(void)h;
 }
+/* NOLINTBEGIN(bugprone-easily-swappable-parameters): fixed by libwayland */
 static void frame_handle_linux_dmabuf(void *data,
 				      struct zwlr_screencopy_frame_v1 *frame,
 				      uint32_t format, uint32_t width,
 				      uint32_t height) {
+	/* NOLINTEND(bugprone-easily-swappable-parameters) */
 	(void)data;
 	(void)frame;
 	(void)format;
@@ -274,8 +286,9 @@ static int capture_one_frame(struct wl_display *display) {
 			for (uint32_t x = 0; x < buf_width; x++) {
 				uint32_t pixel;
 				memcpy(&pixel,
-				       (uint8_t *)pixels + y * buf_stride +
-					   x * 4,
+				       (uint8_t *)pixels +
+					   (size_t)y * buf_stride +
+					   (size_t)x * 4,
 				       4);
 				if ((pixel & 0x00ffffff) != 0) {
 					black = false;

@@ -151,10 +151,12 @@ static void registry_global_remove(void *data, struct wl_registry *registry,
 	(void)name;
 }
 
+/* NOLINTBEGIN(bugprone-easily-swappable-parameters): fixed by libwayland */
 static void layer_surface_configure(void *data,
 				    struct zwlr_layer_surface_v1 *layer_surface,
 				    uint32_t serial, uint32_t width,
 				    uint32_t height) {
+	/* NOLINTEND(bugprone-easily-swappable-parameters) */
 	(void)data;
 	layer_surface_ack_configure(layer_surface, serial);
 	configured_width = width > 0 ? width : configured_width;
@@ -252,12 +254,21 @@ int main(void) {
 	}
 
 	const char *output_index_env = getenv("SHALE_LAYER_OUTPUT_INDEX");
-	int output_index =
-	    output_index_env != NULL ? atoi(output_index_env) : -1;
+	long output_index = -1;
+	if (output_index_env != NULL) {
+		char *end = NULL;
+		output_index = strtol(output_index_env, &end, 10);
+		if (end == output_index_env || *end != '\0' ||
+		    output_index < 0 || output_index >= output_count ||
+		    output_index >=
+			(long)(sizeof(outputs) / sizeof(outputs[0]))) {
+			fprintf(stderr, "layer_shell_client: bad "
+					"SHALE_LAYER_OUTPUT_INDEX\n");
+			return 1;
+		}
+	}
 	struct wl_output *output =
-	    output_index >= 0 && output_index < output_count
-		? outputs[output_index]
-		: NULL;
+	    output_index >= 0 ? outputs[output_index] : NULL;
 
 	struct wl_surface *surface = wl_compositor_create_surface(compositor);
 	if (surface == NULL) {

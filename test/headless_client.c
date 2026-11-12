@@ -48,10 +48,12 @@ static const struct xdg_surface_listener xdg_surface_listener = {
     .configure = xdg_surface_handle_configure,
 };
 
+/* NOLINTBEGIN(bugprone-easily-swappable-parameters): fixed by libwayland */
 static void xdg_toplevel_handle_configure(void *data,
 					  struct xdg_toplevel *xdg_toplevel,
 					  int32_t width, int32_t height,
 					  struct wl_array *states) {
+	/* NOLINTEND(bugprone-easily-swappable-parameters) */
 	(void)data;
 	(void)xdg_toplevel;
 	(void)width;
@@ -123,7 +125,7 @@ static void benchmark_buffer_init(struct benchmark_buffer *buffer, int w,
 				  int h) {
 	buffer->size = (size_t)w * h * sizeof(uint32_t);
 	int fd = memfd_create("shale-benchmark-buffer", 0);
-	if (fd < 0 || ftruncate(fd, buffer->size) < 0) {
+	if (fd < 0 || ftruncate(fd, (off_t)buffer->size) < 0) {
 		exit(1);
 	}
 	buffer->pixels =
@@ -134,7 +136,8 @@ static void benchmark_buffer_init(struct benchmark_buffer *buffer, int w,
 	for (int i = 0; i < w * h; i++) {
 		buffer->pixels[i] = 0xff204060;
 	}
-	struct wl_shm_pool *pool = wl_shm_create_pool(shm, fd, buffer->size);
+	struct wl_shm_pool *pool =
+	    wl_shm_create_pool(shm, fd, (int32_t)buffer->size);
 	buffer->buffer = wl_shm_pool_create_buffer(pool, 0, w, h, w * 4,
 						   WL_SHM_FORMAT_ARGB8888);
 	wl_shm_pool_destroy(pool);

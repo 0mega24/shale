@@ -156,9 +156,11 @@ static const struct wl_registry_listener registry_listener = {
 };
 
 static void
+/* NOLINTBEGIN(bugprone-easily-swappable-parameters): fixed by libwayland */
 session_buffer_size(void *data,
 		    struct ext_image_copy_capture_session_v1 *session,
 		    uint32_t new_width, uint32_t new_height) {
+	/* NOLINTEND(bugprone-easily-swappable-parameters) */
 	(void)data;
 	(void)session;
 	width = new_width;
@@ -228,10 +230,12 @@ static void frame_transform(void *data,
 	(void)transform;
 }
 
+/* NOLINTBEGIN(bugprone-easily-swappable-parameters): fixed by libwayland */
 static void frame_damage(void *data,
 			 struct ext_image_copy_capture_frame_v1 *frame,
 			 int32_t x, int32_t y, int32_t damage_width,
 			 int32_t damage_height) {
+	/* NOLINTEND(bugprone-easily-swappable-parameters) */
 	(void)data;
 	(void)frame;
 	(void)x;
@@ -240,9 +244,11 @@ static void frame_damage(void *data,
 	(void)damage_height;
 }
 
+/* NOLINTBEGIN(bugprone-easily-swappable-parameters): fixed by libwayland */
 static void frame_presentation_time(
     void *data, struct ext_image_copy_capture_frame_v1 *frame,
     uint32_t tv_sec_hi, uint32_t tv_sec_lo, uint32_t tv_nsec) {
+	/* NOLINTEND(bugprone-easily-swappable-parameters) */
 	(void)data;
 	(void)frame;
 	(void)tv_sec_hi;
@@ -274,7 +280,7 @@ static const struct ext_image_copy_capture_frame_v1_listener frame_listener = {
     .failed = frame_handle_failed,
 };
 
-static struct wl_buffer *make_buffer(uint32_t stride, size_t size, int *fd_out,
+static struct wl_buffer *make_buffer(size_t size, int *fd_out, uint32_t stride,
 				     uint8_t **pixels_out) {
 	int fd = memfd_create("shale-ext-capture", 0);
 	if (fd < 0 || ftruncate(fd, (off_t)size) != 0) {
@@ -378,7 +384,7 @@ int main(int argc, char **argv) {
 	size_t size = (size_t)stride * height;
 	int fd = -1;
 	uint8_t *pixels = NULL;
-	struct wl_buffer *buffer = make_buffer(stride, size, &fd, &pixels);
+	struct wl_buffer *buffer = make_buffer(size, &fd, stride, &pixels);
 	if (buffer == NULL) {
 		return 1;
 	}

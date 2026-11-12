@@ -51,7 +51,7 @@ int main(int argc, char **argv) {
 			}
 		}
 		xcb_put_image(c, XCB_IMAGE_FORMAT_Z_PIXMAP, w, gc, 3840, rows,
-			      0, y, 0, s->root_depth, 3840 * rows * 4,
+			      0, (int16_t)y, 0, s->root_depth, 3840 * rows * 4,
 			      (uint8_t *)pixels);
 	}
 	xcb_flush(c);
