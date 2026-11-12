@@ -18,6 +18,7 @@ __pycache__/
 contrib/quickshell/.runtime/
 contrib/quickshell/**/__pycache__/
 contrib/quickshell/**/*.pyc
+contrib/quickshell/integration/backups/
 
 # --- meson subprojects (wrap-fetched sources, not vendored) ---
 subprojects/*/
