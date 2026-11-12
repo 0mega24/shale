@@ -63,3 +63,7 @@ test.sh
 /plan-*.md
 /docs/status.html
 /docs/whats-next-plan-*.md
+
+# nix build output
+/result
+/result-*

@@ -115,7 +115,7 @@ registered/built by current `test/meson.build`. They need an explicit registrati
 or documented standalone build procedure before claiming automated coverage.
 
 The RSS, memory, perf, TTY and Xephyr scripts under `test/` are opt-in helpers.
-The debug/release daily-drive variants and `scripts/clean_launch.sh` can start
+The debug/release daily-drive variants and `./dev run` can start
 real sessions and should be run from the intended TTY/seat. Syntax checking
 these scripts is not a hardware smoke pass. Several still offer misleading
 Pixman options; see TD-24 before choosing a renderer.

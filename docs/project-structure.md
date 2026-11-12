@@ -10,6 +10,9 @@ than one subsystem; its group identifies its main responsibility.
 
 | Path | Contents |
 |---|---|
+| `dev` | One command for setup, build, run, test, check (CI parity) and sanitize. |
+| `.githooks/` | `pre-push` runs `./dev check`; `./dev setup` enables it. |
+| `flake.nix` | Nix dev shell, package (`nix build`), app (`nix run`) and checks (`nix flake check`). |
 | `src/` | Compositor implementation, shared declarations and library build rules. |
 | `shalec/` | Command-line IPC client and its Meson target. |
 | `test/` | C fixtures, protocol clients, shell/Python drivers and Meson test registration. `contract/` holds shared-session fragments; `protocol/` holds client protocol XML. |
@@ -140,7 +143,6 @@ select the render suite.
 | `scripts/gen-reference.py` | Generate `build/reference.html` and `contrib/reference-config.lua`; check reference drift. |
 | `scripts/reference-page.html` | HTML template for reference generation. |
 | `scripts/install-deps.sh` | Install development dependencies or print commands with `--dry-run`. |
-| `scripts/clean_launch.sh` | Build and launch a compositor session. |
 | `scripts/sync-wayland-catalogue.py` | Update the protocol catalogue from its JSON records. |
 
 `contrib/shale-session.in` and `contrib/wayland-sessions/shale.desktop.in`

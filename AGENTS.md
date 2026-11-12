@@ -16,18 +16,16 @@ Lua (LuaJIT) supplies bindings, rules, monitor profiles, workspace groups, autos
 ## Build and test
 Use the system wlroots/SceneFX (pkg-config) or the Meson wrap fallbacks. `nix develop` gives a dev shell.
 ```sh
-meson setup build                    # once per checkout or worktree
-meson compile -C build
-meson test -C build --suite shale:unit --print-errorlogs
-meson test -C build --suite shale:contract --print-errorlogs   # headless; needs a SceneFX GLES env
-bash scripts/check-ipc-verb-coverage.sh docs/ipc.md src/ipc/parse.c
-bash scripts/check-user-surface-coverage.sh
-python3 scripts/check-docs.py
-clang-format --dry-run --Werror src/*.c src/*.h src/ipc/*.c src/ipc/*.h shalec/*.c test/*.c
+./dev setup              # once per checkout or worktree (also sets the pre-push hook)
+./dev build
+./dev test [unit|contract|all]
+./dev check [--full]     # every CI stage; CI runs the same command
+./dev sanitize           # ASan/UBSan unit run
+nix develop -c ./dev check   # same, with the pinned Nix toolchain (has clang-format)
 ```
 - Contracts and long runs: `hc run --bg --rm --name test-<id> -- meson test -C build --suite shale:contract`, then `hc wait test-<id>`.
 - If the renderer reports `no DRM FD available`, set `WLR_RENDERER_FORCE_SOFTWARE=1`.
-- `scripts/clean_launch.sh` launches the release build on a real session. Workers do not launch it.
+- `./dev run --release` launches a real session. Workers do not launch it.
 - Keep build dirs inside the checkout (`build/`, `build-release/`; both git-ignored).
 - The system `scenefx0.5` package lacks the API floor, so `meson setup` fetches the pinned SceneFX
   wrap. A new worktree needs network for this; sandboxed Codex workers cannot build there.

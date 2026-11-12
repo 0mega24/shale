@@ -17,26 +17,26 @@ Meson 1.3+/Ninja, compatible wlroots 0.20 and SceneFX 0.5, Wayland/protocols/sca
 LuaJIT, xkbcommon, Pixman, GLES2, Cairo/Pango, Fontconfig and FreeType. Meson wraps
 provide wlroots, SceneFX and wayland-protocols fallbacks; the SceneFX wrap pins
 the artifact-fix revision.
-System dependency builds must follow the provenance notes in the master record.
 
-`scripts/install-deps.sh` installs the dependencies with pacman (Arch) or apt
-(Debian/Ubuntu). Pass `--dry-run` to print the install commands.
+With Nix: `nix develop` gives every tool, `nix build` builds the package and
+`nix run` starts it. Without Nix: `scripts/install-deps.sh` installs the
+dependencies with pacman (Arch) or apt (Debian/Ubuntu); `--dry-run` prints the
+commands. Then use `./dev` for everything:
 
 ```sh
-scripts/install-deps.sh
-meson setup build
-meson compile -C build
-meson test -C build --suite shale:unit --print-errorlogs
-meson test -C build --suite shale:contract --print-errorlogs
-bash scripts/check-ipc-verb-coverage.sh
-bash scripts/check-user-surface-coverage.sh
-python3 scripts/check-docs.py
+./dev setup          # configure build/ and build-release/, enable the pre-push hook
+./dev run            # build and start shale (nested in a session, or on a TTY)
+./dev test           # unit suite; `./dev test all` adds the headless contracts
+./dev check          # every CI stage locally; the pre-push hook runs this
+./dev sanitize       # ASan/UBSan build and unit suite
 ```
+
+See [building](docs/building.md) for details.
 
 Headless contracts require a working SceneFX GLES renderer environment, Python
 and the test-client dependencies. See the [testing reference](docs/testing.md)
 for what is registered and what requires manual hardware validation. Current test
-results and unresolved failures belong only in the master record.
+results and open bugs are tracked in bd and in `docs/roadmap.md` (planned).
 
 ## Configure and use
 
@@ -116,8 +116,8 @@ FILE, rotated to `FILE.old` at 5 MiB. `shale --help` and `--version` (also on
 
 After migrating an existing checkout, preserve the old patched
 `subprojects/scenefx` outside that path before building, so Meson can fetch the
-new fallback. The regular `scripts/clean_launch.sh` continues to build and
-launch Shale; no special rotation launcher or LD_LIBRARY_PATH override is
+new fallback. `./dev run --release` builds and
+launches Shale; no special rotation launcher or LD_LIBRARY_PATH override is
 needed. Screen rotation's blur correction is part of upstream SceneFX. Touch
 coordinates are mapped by Shale to the associated display's current transform,
 position and logical size.
