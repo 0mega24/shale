@@ -1,2 +1,0 @@
-Source: b8d3def:src/xwayland.c; current lifecycle fixture; separate temporary object/binary
-Exit status: -11

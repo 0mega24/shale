@@ -1,8 +1,0 @@
-Implementation: e396bad; follows e65976e/1133f1c
-Executable: /home/slidy/rand/shale-research/shale/build/src/shale
-SHA256: da5ed0c5b3e4667c1502ca8b37254285e36e9bbc9c012e8fa8e234b6dd3ea18e
-Unit/contract: 85/85, including lock/capture security
-Real copied-prefix Paint.NET: 21 menu cycles, File > New, Dark and Light selection; all earlier palette/input checks PASS
-Old b8d3def teardown callback: SIGSEGV in the new lifecycle fixture; first File menu also reproduces crash under gdb
-Physical follow-up: original session crashed at 11:03:45; replacement build awaits physical retest. Two other user acceptance checks were not attempted.
-No working compositor/application was restarted by this repair.

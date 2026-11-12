@@ -1,4 +1,0 @@
-PASS: actual Flameshot drag and exact desktop pixels 1300x200+101+101
-PASS: actual Flameshot drag and exact desktop pixels 300x200+2501+101
-PASS: actual Flameshot drag and exact desktop pixels 2700x200+101+101
-PASS: Flameshot Escape cancellation; all three outputs; native Wayland content included
