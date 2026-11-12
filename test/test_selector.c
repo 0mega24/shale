@@ -58,6 +58,31 @@ static void build_grid(struct shale_server *server) {
 	snprintf(server->mon->name, sizeof(server->mon->name), "eDP-1");
 }
 
+static void free_tree(struct shale_node *n) {
+	if (n == NULL)
+		return;
+	free_tree(n->first_child);
+	free_tree(n->second_child);
+	free(n);
+}
+
+static void teardown(struct shale_server *server) {
+	struct shale_monitor *m = server->mon_head;
+	while (m != NULL) {
+		struct shale_monitor *next = m->next;
+		struct shale_desktop *d = m->desk_head;
+		while (d != NULL) {
+			struct shale_desktop *dnext = d->next;
+			free_tree(d->root);
+			free(d);
+			d = dnext;
+		}
+		free(m);
+		m = next;
+	}
+	shale_config_finish(server);
+}
+
 static struct ipc_selector sel_ref(enum ipc_sel_ref ref) {
 	struct ipc_selector s = {0};
 	s.present = true;
@@ -79,6 +104,7 @@ static void test_focused(void) {
 	struct ipc_selector s = sel_ref(SEL_FOCUSED);
 	struct shale_node *n = ipc_selector_resolve_node(&server, &s);
 	CHECK(n != NULL && n->id == 1);
+	teardown(&server);
 }
 
 static void test_directional(void) {
@@ -91,6 +117,7 @@ static void test_directional(void) {
 	struct ipc_selector south = sel_dir(DIR_SOUTH);
 	n = ipc_selector_resolve_node(&server, &south);
 	CHECK(n != NULL && n->id == 3);
+	teardown(&server);
 }
 
 static void test_directional_uses_actual_focused_window(void) {
@@ -110,6 +137,7 @@ static void test_directional_uses_actual_focused_window(void) {
 	struct ipc_selector south = sel_dir(DIR_SOUTH);
 	n = ipc_selector_resolve_node(&server, &south);
 	CHECK(n != NULL && n->id == 4);
+	teardown(&server);
 }
 
 static void test_directional_filter_is_applied_during_search(void) {
@@ -137,6 +165,7 @@ static void test_directional_filter_is_applied_during_search(void) {
 	struct shale_node *n = ipc_selector_resolve_node(&server, &east);
 	CHECK(n != NULL && n->id == 2);
 	wl_list_remove(&entry.link);
+	teardown(&server);
 }
 
 static void test_directional_crosses_active_monitors(void) {
@@ -160,6 +189,7 @@ static void test_directional_crosses_active_monitors(void) {
 	shale_config_set(&server, "navigation.cross_monitor", "true");
 	n = ipc_selector_resolve_node(&server, &selector);
 	CHECK(n == east);
+	teardown(&server);
 }
 
 static void test_next_prev(void) {
@@ -172,6 +202,7 @@ static void test_next_prev(void) {
 	struct ipc_selector prev = sel_ref(SEL_PREV);
 	n = ipc_selector_resolve_node(&server, &prev);
 	CHECK(n != NULL && n->id == 4);
+	teardown(&server);
 }
 
 static void test_biggest_with_filter(void) {
@@ -191,6 +222,7 @@ static void test_biggest_with_filter(void) {
 	big_tiled.filters[0].filt = FILT_TILED;
 	n = ipc_selector_resolve_node(&server, &big_tiled);
 	CHECK(n != NULL && n->id != 4);
+	teardown(&server);
 }
 
 static void test_negated_filter(void) {
@@ -205,6 +237,7 @@ static void test_negated_filter(void) {
 	s.filters[0].negate = true;
 	struct shale_node *n = ipc_selector_resolve_node(&server, &s);
 	CHECK(n != NULL && n->id == 1);
+	teardown(&server);
 }
 
 static void test_name_lookup_by_id(void) {
@@ -216,6 +249,7 @@ static void test_name_lookup_by_id(void) {
 	snprintf(s.name, sizeof(s.name), "0x3");
 	struct shale_node *n = ipc_selector_resolve_node(&server, &s);
 	CHECK(n != NULL && n->id == 3);
+	teardown(&server);
 }
 
 static void test_desktop_monitor_selectors(void) {
@@ -240,6 +274,7 @@ static void test_desktop_monitor_selectors(void) {
 	wrong_name.ref = SEL_NAME;
 	snprintf(wrong_name.name, sizeof(wrong_name.name), "nonexistent");
 	CHECK(!ipc_selector_resolve_desktop(&server, &wrong_name));
+	teardown(&server);
 }
 
 static void test_desktop_index_selector(void) {
@@ -266,6 +301,7 @@ static void test_desktop_index_selector(void) {
 	missing.ref = SEL_NAME;
 	snprintf(missing.name, sizeof(missing.name), "^3");
 	CHECK(ipc_selector_resolve_desktop_ptr(&server, &missing) == NULL);
+	teardown(&server);
 }
 
 static void test_monitor_qualified_desktop_selector(void) {
@@ -317,6 +353,7 @@ static void test_monitor_qualified_desktop_selector(void) {
 	};
 	snprintf(local.name, sizeof(local.name), "2");
 	CHECK(ipc_selector_resolve_desktop_ptr(&server, &local) == right_two);
+	teardown(&server);
 }
 
 int main(void) {
