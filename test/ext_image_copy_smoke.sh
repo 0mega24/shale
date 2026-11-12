@@ -54,6 +54,8 @@ if [ "${SHALE_CAPTURE_OUTPUT:-0}" = 1 ]; then
   *"captured-output 1280x720"*) ;;
   *) fail "expected full output frame: $out" ;;
  esac
+ shale_stop_and_check "$SHALE_PID" "$SHALE_LOG"
+ SHALE_PID=""
  [ "$FAILURES" -eq 0 ] || exit 1
  echo "ext output image-copy: all checks passed"
  exit 0
@@ -68,6 +70,9 @@ case "$out" in
 	*"captured-window 100x100"*) ;;
 	*) fail "expected an isolated 100x100 window frame, got: $out" ;;
 esac
+
+shale_stop_and_check "$SHALE_PID" "$SHALE_LOG"
+SHALE_PID=""
 
 if [ "$FAILURES" -gt 0 ]; then
 	echo "$FAILURES failure(s)" >&2

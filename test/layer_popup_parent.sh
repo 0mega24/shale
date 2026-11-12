@@ -3,6 +3,10 @@
 # zwlr_layer_surface_v1.get_popup must not crash shale (bd shale-bf9.15).
 set -u
 
+SCRIPT_DIR="$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)"
+FAILURES=0
+. "$SCRIPT_DIR/contract/lib.sh"
+
 export XDG_RUNTIME_DIR="$(mktemp -d)"
 export XDG_CONFIG_HOME="$XDG_RUNTIME_DIR/no-user-config"
 SOCKET="$XDG_RUNTIME_DIR/shale-socket"
@@ -56,7 +60,7 @@ fi
 	echo "shale IPC dead after layer popup" >&2
 	exit 1
 }
-"$SHALEC_BIN" wm -q
-wait "$SHALE_PID" 2>/dev/null
+shale_stop_and_check "$SHALE_PID" "$SHALE_LOG"
 SHALE_PID=""
+[ "$FAILURES" -eq 0 ] || exit 1
 echo "layer_popup_parent: ok"

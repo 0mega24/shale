@@ -81,9 +81,16 @@ When `wayland-client` is available, Meson registers:
 
 - `contract`, the shared-session subject fragments;
 - `contract_multimonitor`, `contract_three_monitor`;
-- `contract_restart_cleanup`, `contract_floating_close`;
+- `contract_restart_cleanup`, `contract_floating_close`, `exit_check_contract`;
 - `screencopy_smoke`, `ext_image_copy_smoke`, `security_context_smoke`;
 - `session_lock_contract`, a two-output real lock-protocol/capture regression.
+
+Every registered contract script that starts `shale` ends with
+`shale_stop_and_check` (`test/contract/lib.sh`). It sends `shalec wm -q`, waits
+a bounded time (`SHALE_EXIT_TIMEOUT`, default 10 s) and fails on a timeout, a
+death by signal or a non-zero exit status, then prints the last 50 log lines.
+`exit_check_contract` proves this with `test/fixtures/exit_fixture.sh`, which
+aborts or hangs after a real shale exits.
 
 The lock unit models presentation events without rendering. The lock contract
 asserts pixels, locker crash/recovery, capture revocation, output configuration

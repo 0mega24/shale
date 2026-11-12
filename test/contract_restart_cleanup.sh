@@ -1,6 +1,10 @@
 #!/bin/sh
 set -u
 
+SCRIPT_DIR="$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)"
+FAILURES=0
+. "$SCRIPT_DIR/contract/lib.sh"
+
 fail() {
 	echo "FAIL: $1" >&2
 	[ -n "${SHALE_LOG:-}" ] && [ -f "$SHALE_LOG" ] && cat "$SHALE_LOG" >&2
@@ -68,5 +72,6 @@ while kill -0 "$child_pid" 2>/dev/null; do
 	sleep 0.1
 done
 
-"$SHALEC_BIN" wm -q || fail "wm -q failed"
+shale_stop_and_check "$SHALE_PID" "$SHALE_LOG"
+SHALE_PID=""
 echo "contract_restart_cleanup: all checks passed"
