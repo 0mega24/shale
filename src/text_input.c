@@ -46,10 +46,7 @@ static void committed(struct wl_listener *listener, void *data) {
 	    wl_container_of(listener, entry, commit);
 	changed(entry);
 }
-static void destroyed(struct wl_listener *listener, void *data) {
-	(void)data;
-	struct text_input_entry *entry =
-	    wl_container_of(listener, entry, destroy);
+static void entry_destroy(struct text_input_entry *entry) {
 	struct shale_text_inputs *owner = entry->owner;
 	wl_list_remove(&entry->link);
 	wl_list_remove(&entry->enable.link);
@@ -58,6 +55,12 @@ static void destroyed(struct wl_listener *listener, void *data) {
 	wl_list_remove(&entry->destroy.link);
 	free(entry);
 	wl_signal_emit_mutable(&owner->changed, NULL);
+}
+static void destroyed(struct wl_listener *listener, void *data) {
+	(void)data;
+	struct text_input_entry *entry =
+	    wl_container_of(listener, entry, destroy);
+	entry_destroy(entry);
 }
 static void synchronize(struct shale_text_inputs *owner) {
 	struct shale_server *s = owner->server;
@@ -159,7 +162,7 @@ void shale_text_input_finish(struct shale_server *s) {
 	}
 	struct text_input_entry *entry, *tmp;
 	wl_list_for_each_safe(entry, tmp, &owner->entries, link) {
-		destroyed(&entry->destroy, NULL);
+		entry_destroy(entry);
 	}
 	wl_list_remove(&owner->new_input.link);
 	wl_list_remove(&owner->focus.link);

@@ -29,6 +29,8 @@ struct surface_origin {
 	int x, y;
 	bool found;
 };
+/* Signature fixed by wlr_scene_buffer_iterator_func_t. */
+/* NOLINTNEXTLINE(bugprone-easily-swappable-parameters) */
 static void find_origin(struct wlr_scene_buffer *buffer, int x, int y,
 			void *data) {
 	struct surface_origin *origin = data;
@@ -92,7 +94,8 @@ void shale_input_method_update_popups(struct shale_server *s) {
 		cursor.x += origin.x - x;
 		cursor.y += origin.y - y;
 		if (!entry->has_rectangle ||
-		    memcmp(&entry->last_rectangle, &cursor, sizeof(cursor))) {
+		    memcmp(&entry->last_rectangle, &cursor, sizeof(cursor)) !=
+			0) {
 			wlr_input_popup_surface_v2_send_text_input_rectangle(
 			    entry->popup, &cursor);
 			entry->last_rectangle = cursor;
@@ -162,14 +165,17 @@ static void committed(struct wl_listener *listener, void *data) {
 	}
 	wlr_text_input_v3_send_done(text);
 }
-static void popup_destroyed(struct wl_listener *listener, void *data) {
-	(void)data;
-	struct ime_popup *entry = wl_container_of(listener, entry, destroy);
+static void popup_destroy(struct ime_popup *entry) {
 	wl_list_remove(&entry->commit.link);
 	wl_list_remove(&entry->destroy.link);
 	wl_list_remove(&entry->link);
 	wlr_scene_node_destroy(&entry->tree->node);
 	free(entry);
+}
+static void popup_destroyed(struct wl_listener *listener, void *data) {
+	(void)data;
+	struct ime_popup *entry = wl_container_of(listener, entry, destroy);
+	popup_destroy(entry);
 }
 static void popup_committed(struct wl_listener *listener, void *data) {
 	(void)data;
@@ -205,16 +211,19 @@ static void grabbed(struct wl_listener *listener, void *data) {
 		wlr_input_method_keyboard_grab_v2_set_keyboard(grab, keyboard);
 	}
 }
-static void destroyed(struct wl_listener *listener, void *data) {
-	(void)data;
-	struct shale_input_method *ime =
-	    wl_container_of(listener, ime, destroy);
+static void method_destroy(struct shale_input_method *ime) {
 	wl_list_remove(&ime->commit.link);
 	wl_list_remove(&ime->destroy.link);
 	wl_list_remove(&ime->popup.link);
 	wl_list_remove(&ime->grab.link);
 	ime->method = NULL;
 	ime->active = NULL;
+}
+static void destroyed(struct wl_listener *listener, void *data) {
+	(void)data;
+	struct shale_input_method *ime =
+	    wl_container_of(listener, ime, destroy);
+	method_destroy(ime);
 }
 static void new_method(struct wl_listener *listener, void *data) {
 	struct shale_input_method *ime =
@@ -319,11 +328,11 @@ void shale_input_method_finish(struct shale_server *s) {
 		return;
 	}
 	if (ime->method) {
-		destroyed(&ime->destroy, NULL);
+		method_destroy(ime);
 	}
 	struct ime_popup *entry, *tmp;
 	wl_list_for_each_safe(entry, tmp, &ime->popups, link) {
-		popup_destroyed(&entry->destroy, NULL);
+		popup_destroy(entry);
 	}
 	wl_list_remove(&ime->new_method.link);
 	wl_list_remove(&ime->text_changed.link);

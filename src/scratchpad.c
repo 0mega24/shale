@@ -39,8 +39,13 @@ find_pending_by_profile(struct shale_server *server, const char *profile) {
 	}
 	purge_stale_pending(server);
 	struct shale_scratchpad_pending *p;
+	/* The list unlink in the loop body is invisible to the analyzer. */
+	/* NOLINTNEXTLINE(clang-analyzer-unix.Malloc) */
 	wl_list_for_each(p, &server->scratchpad.pending, link) {
 		if (strcmp(p->profile, key) == 0) {
+			/* The list unlink in the loop body is invisible to the
+			 * analyzer. */
+			/* NOLINTNEXTLINE(clang-analyzer-unix.Malloc) */
 			return p;
 		}
 	}
@@ -74,8 +79,8 @@ static struct wlr_box scratchpad_box(struct shale_server *server) {
 	    server, d, "scratch.width_ratio", 0.5);
 	double height_ratio = shale_config_get_double_for_desktop(
 	    server, d, "scratch.height_ratio", 0.5);
-	int w = box.width * width_ratio;
-	int h = box.height * height_ratio;
+	int w = (int)(box.width * width_ratio);
+	int h = (int)(box.height * height_ratio);
 	int x = box.x + (box.width - w) / 2;
 	int y = box.y + (box.height - h) / 2;
 	return (struct wlr_box){x, y, w, h};

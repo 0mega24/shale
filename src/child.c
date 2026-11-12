@@ -40,6 +40,8 @@ static bool child_group_alive(struct shale_child *child) {
 
 void shale_child_reap(struct shale_server *server) {
 	struct shale_child *child, *tmp;
+	/* The list unlink in the loop body is invisible to the analyzer. */
+	/* NOLINTNEXTLINE(clang-analyzer-unix.Malloc) */
 	wl_list_for_each_safe(child, tmp, &server->children, link) {
 		int status;
 		pid_t rv = -1;
@@ -71,6 +73,9 @@ void shale_child_terminate_all(struct shale_server *server) {
 	}
 
 	wl_list_for_each(child, &server->children, link) {
+		/* The list unlink in the loop body is invisible to the
+		 * analyzer. */
+		/* NOLINTNEXTLINE(clang-analyzer-unix.Malloc) */
 		if (child->pgid > 0) {
 			kill(-child->pgid, SIGKILL);
 		}

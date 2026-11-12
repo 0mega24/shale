@@ -172,6 +172,8 @@ static void event(struct wl_listener *listener, void *data) {
 		end(&g->targets[2], e->time_msec, e->cancelled);
 		break;
 	}
+	default:
+		break;
 	}
 }
 bool shale_gestures_init(struct shale_server *server) {

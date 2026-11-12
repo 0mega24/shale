@@ -169,6 +169,8 @@ int main(int argc, char **argv) {
 			close(fd);
 			return 1;
 		}
+		/* Buffer has size + 1 bytes. */
+		/* NOLINTNEXTLINE(clang-analyzer-security.ArrayBound) */
 		resp_payload[resp_len] = '\0';
 	}
 

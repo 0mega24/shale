@@ -79,15 +79,20 @@ static void sampled(struct wl_listener *listener, void *data) {
 		    "cannot watch explicit GPU release; retaining buffer");
 	}
 }
-static void buffer_destroyed(struct wlr_addon *addon) {
-	struct sync_buffer *entry = wl_container_of(addon, entry, addon);
+static void buffer_destroy(struct sync_buffer *entry) {
 	wl_list_remove(&entry->sample.link);
 	wlr_addon_finish(&entry->addon);
 	wl_list_remove(&entry->link);
 	free(entry);
 }
+static void buffer_destroyed(struct wlr_addon *addon) {
+	struct sync_buffer *entry = wl_container_of(addon, entry, addon);
+	buffer_destroy(entry);
+}
 static const struct wlr_addon_interface sync_buffer_impl = {
     .name = "shale-sync-buffer", .destroy = buffer_destroyed};
+/* Signature fixed by wlr_scene_buffer_iterator_func_t. */
+/* NOLINTNEXTLINE(bugprone-easily-swappable-parameters) */
 static void track_buffer(struct wlr_scene_buffer *buffer, int x, int y,
 			 void *data) {
 	(void)x;
@@ -125,13 +130,16 @@ static void surface_committed(struct wl_listener *listener, void *data) {
 		abort();
 	}
 }
-static void surface_destroyed(struct wl_listener *listener, void *data) {
-	(void)data;
-	struct sync_surface *entry = wl_container_of(listener, entry, destroy);
+static void surface_destroy(struct sync_surface *entry) {
 	wl_list_remove(&entry->commit.link);
 	wl_list_remove(&entry->destroy.link);
 	wl_list_remove(&entry->link);
 	free(entry);
+}
+static void surface_destroyed(struct wl_listener *listener, void *data) {
+	(void)data;
+	struct sync_surface *entry = wl_container_of(listener, entry, destroy);
+	surface_destroy(entry);
 }
 static void new_surface(struct wl_listener *listener, void *data) {
 	struct shale_syncobj *owner =
@@ -186,11 +194,11 @@ void shale_syncobj_finish(struct shale_server *s) {
 	}
 	struct sync_surface *surface, *stmp;
 	wl_list_for_each_safe(surface, stmp, &owner->surfaces, link) {
-		surface_destroyed(&surface->destroy, NULL);
+		surface_destroy(surface);
 	}
 	struct sync_buffer *buffer, *btmp;
 	wl_list_for_each_safe(buffer, btmp, &owner->buffers, link) {
-		buffer_destroyed(&buffer->addon);
+		buffer_destroy(buffer);
 	}
 	struct sync_wait *wait, *wtmp;
 	wl_list_for_each_safe(wait, wtmp, &owner->waits, link) {

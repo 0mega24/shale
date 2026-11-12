@@ -187,11 +187,11 @@ static bool region_boxes(struct shale_output *output,
 	}
 	enum wl_output_transform st = source->wlr_output->transform;
 	enum wl_output_transform mt = output->wlr_output->transform;
-	int sw = texture->width, sh = texture->height;
+	int sw = (int)texture->width, sh = (int)texture->height;
 	int mw = buffer->width, mh = buffer->height;
 	if (st & WL_OUTPUT_TRANSFORM_90) {
-		sw = texture->height;
-		sh = texture->width;
+		sw = (int)texture->height;
+		sh = (int)texture->width;
 	}
 	if (mt & WL_OUTPUT_TRANSFORM_90) {
 		mw = buffer->height;
@@ -274,7 +274,7 @@ void shale_mirror_render(struct shale_output *output) {
 			    source->wlr_output->transform),
 			wo->transform);
 		if (!output->mirror_region) {
-			int tw = texture->width, th = texture->height;
+			int tw = (int)texture->width, th = (int)texture->height;
 			if (transform & WL_OUTPUT_TRANSFORM_90) {
 				int swap = tw;
 				tw = th;
@@ -430,10 +430,10 @@ void shale_mirror_overlap_reconcile(struct shale_server *server) {
 	}
 	server->mirror_overlap_reconciling = true;
 	int length = wl_list_length(&server->outputs);
-	struct shale_output **order =
-	    shale_xcalloc(length > 0 ? length : 1, sizeof(*order));
-	struct shale_output **hosts =
-	    shale_xcalloc(length > 0 ? length : 1, sizeof(*hosts));
+	struct shale_output **order = (struct shale_output **)shale_xcalloc(
+	    length > 0 ? length : 1, sizeof(*order));
+	struct shale_output **hosts = (struct shale_output **)shale_xcalloc(
+	    length > 0 ? length : 1, sizeof(*hosts));
 	int count = 0, host_count = 0;
 	struct shale_monitor *primary = shale_primary_monitor(server);
 	struct shale_output *output;
@@ -498,7 +498,7 @@ void shale_mirror_overlap_reconcile(struct shale_server *server) {
 		}
 		hosts[host_count++] = output;
 	}
-	free(hosts);
-	free(order);
+	free((void *)hosts);
+	free((void *)order);
 	server->mirror_overlap_reconciling = false;
 }

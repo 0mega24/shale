@@ -42,17 +42,18 @@ static const char *layer_resolve_profile(struct shale_layer_surface *surface) {
 }
 
 static struct wlr_box layer_current_box(struct shale_layer_surface *surface) {
-	struct wlr_surface *wl_surface = surface->layer_surface->surface;
+	struct wlr_layer_surface_v1 *layer = surface->layer_surface;
+	struct wlr_surface *wl_surface = layer != NULL ? layer->surface : NULL;
 	int width = 1;
 	if (wl_surface != NULL && wl_surface->current.width > 0) {
 		width = wl_surface->current.width;
-	} else if (surface->layer_surface->current.actual_width > 0) {
+	} else if (layer != NULL && layer->current.actual_width > 0) {
 		width = (int)surface->layer_surface->current.actual_width;
 	}
 	int height = 1;
 	if (wl_surface != NULL && wl_surface->current.height > 0) {
 		height = wl_surface->current.height;
-	} else if (surface->layer_surface->current.actual_height > 0) {
+	} else if (layer != NULL && layer->current.actual_height > 0) {
 		height = (int)surface->layer_surface->current.actual_height;
 	}
 	return (struct wlr_box){

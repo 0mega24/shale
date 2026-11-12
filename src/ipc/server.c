@@ -101,6 +101,8 @@ static bool send_response(int fd, struct ipc_response *resp) {
 	return len == 0 || write_all(fd, resp->payload, len);
 }
 
+/* Signature fixed by wl_event_loop_fd_func_t. */
+/* NOLINTNEXTLINE(bugprone-easily-swappable-parameters) */
 static int handle_connection_data(int fd, uint32_t mask, void *data) {
 	struct shale_ipc_connection *conn = data;
 
@@ -188,6 +190,8 @@ static int handle_connection_data(int fd, uint32_t mask, void *data) {
 	return 0;
 }
 
+/* Signature fixed by wl_event_loop_fd_func_t. */
+/* NOLINTNEXTLINE(bugprone-easily-swappable-parameters) */
 static int handle_accept(int fd, uint32_t mask, void *data) {
 	struct shale_server *server = data;
 	(void)mask;

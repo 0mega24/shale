@@ -37,7 +37,8 @@ static void deactivate(struct shale_constraints *c, bool hint) {
 		double x = constraint->current.cursor_hint.x;
 		double y = constraint->current.cursor_hint.y;
 		if (pixman_region32_contains_point(
-			&constraint->surface->input_region, x, y, NULL)) {
+			&constraint->surface->input_region, (int)x, (int)y,
+			NULL)) {
 			wlr_cursor_warp_closest(
 			    s->cursor, NULL,
 			    s->cursor->x - s->seat->pointer_state.sx + x,
@@ -77,8 +78,8 @@ static void refresh(struct shale_constraints *c) {
 						  &constraint->current.region);
 		}
 		if (!pixman_region32_contains_point(
-			&constraint->region, s->seat->pointer_state.sx,
-			s->seat->pointer_state.sy, NULL)) {
+			&constraint->region, (int)s->seat->pointer_state.sx,
+			(int)s->seat->pointer_state.sy, NULL)) {
 			continue;
 		}
 		c->active = entry;
@@ -86,10 +87,7 @@ static void refresh(struct shale_constraints *c) {
 		break;
 	}
 }
-static void destroyed(struct wl_listener *listener, void *data) {
-	(void)data;
-	struct constraint_entry *entry =
-	    wl_container_of(listener, entry, destroy);
+static void entry_destroy(struct constraint_entry *entry) {
 	if (entry->owner->active == entry) {
 		entry->owner->active = NULL;
 	}
@@ -97,6 +95,12 @@ static void destroyed(struct wl_listener *listener, void *data) {
 	wl_list_remove(&entry->region.link);
 	wl_list_remove(&entry->link);
 	free(entry);
+}
+static void destroyed(struct wl_listener *listener, void *data) {
+	(void)data;
+	struct constraint_entry *entry =
+	    wl_container_of(listener, entry, destroy);
+	entry_destroy(entry);
 }
 static void region_changed(struct wl_listener *listener, void *data) {
 	(void)data;
@@ -108,8 +112,9 @@ static void region_changed(struct wl_listener *listener, void *data) {
 	 * re-entry. */
 	if (c->active == entry &&
 	    !pixman_region32_contains_point(
-		&entry->constraint->region, c->server->seat->pointer_state.sx,
-		c->server->seat->pointer_state.sy, NULL)) {
+		&entry->constraint->region,
+		(int)c->server->seat->pointer_state.sx,
+		(int)c->server->seat->pointer_state.sy, NULL)) {
 		deactivate(c, false);
 		return;
 	}
@@ -191,7 +196,7 @@ void shale_constraints_finish(struct shale_server *s) {
 	deactivate(c, false);
 	struct constraint_entry *entry, *tmp;
 	wl_list_for_each_safe(entry, tmp, &c->entries, link) {
-		destroyed(&entry->destroy, NULL);
+		entry_destroy(entry);
 	}
 	wl_list_remove(&c->new_constraint.link);
 	wl_list_remove(&c->focus.link);

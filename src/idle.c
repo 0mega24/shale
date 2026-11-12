@@ -44,7 +44,8 @@ bool shale_idle_tick(struct shale_server *server, uint32_t now) {
 	}
 	float color[4];
 	memcpy(color, idle->dim_color, sizeof(color));
-	color[3] *= shale_animation_opacity_at(&idle->dim_animation, now);
+	color[3] = (float)(color[3] * shale_animation_opacity_at(
+					  &idle->dim_animation, now));
 	wlr_scene_rect_set_color(idle->dim_overlay, color);
 	if (!idle->dim_animation.active && !idle->dim_active) {
 		wlr_scene_node_destroy(&idle->dim_overlay->node);

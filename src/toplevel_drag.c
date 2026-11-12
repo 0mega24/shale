@@ -122,8 +122,8 @@ void shale_toplevel_drag_update(struct shale_server *s) {
 		double x, y;
 		shale_dnd_position_for_seat(s, entry->drag->seat, &x, &y);
 		struct wlr_box box = top->node->rectangle;
-		box.x = x - entry->x_offset;
-		box.y = y - entry->y_offset;
+		box.x = (int)(x - entry->x_offset);
+		box.y = (int)(y - entry->y_offset);
 		shale_toplevel_apply_outer_box_immediate(top, box);
 		shale_floating_update_desktop(top);
 		s->dnd_toplevel_tree = top->scene_tree;
@@ -276,6 +276,8 @@ static void destroy_drag(struct wl_client *client,
 	}
 	wl_resource_destroy(resource);
 }
+/* Signature fixed by xdg_toplevel_drag_v1. */
+/* NOLINTBEGIN(bugprone-easily-swappable-parameters) */
 static void attach(struct wl_client *client, struct wl_resource *resource,
 		   struct wl_resource *toplevel_resource, int32_t x,
 		   int32_t y) {
@@ -306,6 +308,7 @@ static void attach(struct wl_client *client, struct wl_resource *resource,
 		      &entry->toplevel_destroy);
 	shale_toplevel_drag_update(entry->owner->server);
 }
+/* NOLINTEND(bugprone-easily-swappable-parameters) */
 static const struct xdg_toplevel_drag_v1_interface drag_impl = {
     .destroy = destroy_drag, .attach = attach};
 static void destroy_manager(struct wl_client *client,
@@ -361,8 +364,9 @@ static void manager_destroyed(struct wl_resource *resource) {
 static void bind_manager(struct wl_client *client, void *data, uint32_t version,
 			 uint32_t id) {
 	struct shale_toplevel_drags *owner = data;
-	struct wl_resource *resource = wl_resource_create(
-	    client, &xdg_toplevel_drag_manager_v1_interface, version, id);
+	struct wl_resource *resource =
+	    wl_resource_create(client, &xdg_toplevel_drag_manager_v1_interface,
+			       (int)version, (int)id);
 	if (!resource) {
 		wl_client_post_no_memory(client);
 		return;

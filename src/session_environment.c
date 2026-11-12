@@ -41,7 +41,7 @@ static bool import_environment(bool systemd) {
 }
 bool shale_session_import_environment(void) {
 	const char *session = getenv("SHALE_SESSION");
-	if (!session || strcmp(session, "1")) {
+	if (!session || strcmp(session, "1") != 0) {
 		return true;
 	}
 	/* Complete the import before launching startup clients. A non-systemd

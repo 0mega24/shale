@@ -291,9 +291,7 @@ struct dialog_policy {
 	struct wl_listener modal, destroy;
 };
 
-static void dialog_modal(struct wl_listener *listener, void *data) {
-	(void)data;
-	struct dialog_policy *policy = wl_container_of(listener, policy, modal);
+static void dialog_apply_modal(struct dialog_policy *policy) {
 	struct wlr_scene_tree *tree = policy->dialog->xdg_toplevel->base->data;
 	struct shale_toplevel *toplevel = tree ? tree->node.data : NULL;
 	if (toplevel == NULL || toplevel->node == NULL) {
@@ -307,6 +305,12 @@ static void dialog_modal(struct wl_listener *listener, void *data) {
 		shale_focus_toplevel(toplevel,
 				     shale_toplevel_surface(toplevel));
 	}
+}
+
+static void dialog_modal(struct wl_listener *listener, void *data) {
+	(void)data;
+	struct dialog_policy *policy = wl_container_of(listener, policy, modal);
+	dialog_apply_modal(policy);
 }
 
 static void dialog_destroy(struct wl_listener *listener, void *data) {
@@ -327,7 +331,7 @@ static void new_dialog(struct wl_listener *listener, void *data) {
 	policy->destroy.notify = dialog_destroy;
 	wl_signal_add(&policy->dialog->events.set_modal, &policy->modal);
 	wl_signal_add(&policy->dialog->events.destroy, &policy->destroy);
-	dialog_modal(&policy->modal, NULL);
+	dialog_apply_modal(policy);
 }
 
 static void set_icon(struct wl_listener *listener, void *data) {
