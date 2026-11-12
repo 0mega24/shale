@@ -18,7 +18,12 @@ With Nix, run `nix develop`. The dev shell has every tool and library.
 | `./dev test [unit\|contract\|all]` | Run a test suite. Default: `unit`. |
 | `./dev check [--full]` | Run every CI stage. `--full` adds the contract suite. |
 | `./dev sanitize` | Build `build-asan/` with ASan and UBSan. Run the unit suite. |
-| `./dev clean` | Remove `build/`, `build-release/` and `build-asan/`. |
+| `./dev clean` | Remove all build directories (host and Nix sets). |
+
+Build directories depend on the environment, so host and Nix builds never share one.
+On the host `./dev` uses `build/`, `build-release/` and `build-asan/`. Inside
+`nix develop` (`IN_NIX_SHELL` set) it uses `build-nix/`, `build-nix-release/` and
+`build-nix-asan/`.
 
 `./dev check` runs: clang-format, compile, unit suite, IPC verb gate,
 user-surface gate, docs check and `bash -n` on tracked shell scripts.

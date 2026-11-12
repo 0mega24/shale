@@ -6,14 +6,23 @@ set -euo pipefail
 ROOT=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 cd "$ROOT"
 
+# Never share a build dir between the host toolchain and the Nix shell.
+if [ -n "${IN_NIX_SHELL:-}" ]; then
+	B=build-nix
+else
+	B=build
+fi
+B_REL=$B-release
+B_ASAN=$B-asan
+
 FORMAT_FILES=(src/*.c src/*.h src/ipc/*.c src/ipc/*.h shalec/*.c test/*.c)
 
 usage() {
 	cat <<USAGE
 usage: ./dev <command> [options]
 
-  setup                 meson setup build and build-release; set core.hooksPath
-  build                 compile build/
+  setup                 configure build dirs (build, build-release); set core.hooksPath
+  build                 compile the build dir
   run [--release] [--pixman] [--build-dir DIR]
                         build, then start shale. Inside a Wayland or X11 session
                         it runs nested. On a TTY it uses the DRM backend and
@@ -21,10 +30,11 @@ usage: ./dev <command> [options]
   test [unit|contract|all]
                         run a test suite (default: unit)
   check [--full]        every CI stage; --full adds the contract suite
-  sanitize              build-asan (address,undefined) and run the unit suite
-  clean                 remove build, build-release and build-asan
+  sanitize              ASan+UBSan build dir (address,undefined) and run the unit suite
+  clean                 remove all build dirs (host and nix sets)
   help                  show this text
 
+Inside nix develop the dirs are build-nix, build-nix-release, build-nix-asan.
 Missing tools: install the package named in the error, or run \`nix develop\`.
 USAGE
 }
@@ -59,8 +69,8 @@ ensure_setup() {
 }
 
 cmd_setup() {
-	setup_dir build
-	setup_dir build-release --buildtype=release
+	setup_dir $B
+	setup_dir $B_REL --buildtype=release
 	if git rev-parse --git-dir >/dev/null 2>&1; then
 		git config core.hooksPath .githooks
 		echo "dev: core.hooksPath set to .githooks"
@@ -68,15 +78,15 @@ cmd_setup() {
 }
 
 cmd_build() {
-	ensure_setup build
-	meson compile -C build
+	ensure_setup $B
+	meson compile -C $B
 }
 
 cmd_run() {
-	local build_dir=build renderer=${WLR_RENDERER:-gles2} release=0
+	local build_dir=$B renderer=${WLR_RENDERER:-gles2} release=0
 	while [ "$#" -gt 0 ]; do
 		case "$1" in
-			--release) release=1; build_dir=build-release; shift ;;
+			--release) release=1; build_dir=$B_REL; shift ;;
 			--pixman) renderer=pixman; shift ;;
 			--build-dir)
 				[ "$#" -ge 2 ] || { echo "dev: --build-dir needs a path" >&2; exit 2; }
@@ -121,12 +131,12 @@ cmd_run() {
 }
 
 run_suite() { # run_suite <suite>
-	meson test -C build --suite "shale:$1" --print-errorlogs
+	meson test -C $B --suite "shale:$1" --print-errorlogs
 }
 
 cmd_test() {
-	ensure_setup build
-	meson compile -C build
+	ensure_setup $B
+	meson compile -C $B
 	case "${1:-unit}" in
 		unit) run_suite unit ;;
 		contract) WLR_RENDERER_FORCE_SOFTWARE=${WLR_RENDERER_FORCE_SOFTWARE:-1} run_suite contract ;;
@@ -150,12 +160,12 @@ cmd_check() {
 	need bash bash
 	need python3 python
 	need git git
-	ensure_setup build
+	ensure_setup $B
 
 	stage "format"
 	clang-format --dry-run --Werror "${FORMAT_FILES[@]}"
 	stage "compile"
-	meson compile -C build
+	meson compile -C $B
 	stage "unit tests"
 	run_suite unit
 	stage "ipc verb gate"
@@ -178,17 +188,17 @@ cmd_check() {
 
 cmd_sanitize() {
 	need_build_tools
-	if [ -d build-asan ]; then
-		meson setup --reconfigure build-asan -Db_sanitize=address,undefined -Db_lundef=false
+	if [ -d $B_ASAN ]; then
+		meson setup --reconfigure $B_ASAN -Db_sanitize=address,undefined -Db_lundef=false
 	else
-		meson setup build-asan -Db_sanitize=address,undefined -Db_lundef=false
+		meson setup $B_ASAN -Db_sanitize=address,undefined -Db_lundef=false
 	fi
-	meson compile -C build-asan
-	meson test -C build-asan --suite shale:unit --print-errorlogs
+	meson compile -C $B_ASAN
+	meson test -C $B_ASAN --suite shale:unit --print-errorlogs
 }
 
 cmd_clean() {
-	rm -rf build build-release build-asan
+	rm -rf build build-release build-asan build-nix build-nix-release build-nix-asan
 }
 
 cmd=${1:-help}

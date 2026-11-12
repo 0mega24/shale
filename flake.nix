@@ -131,6 +131,9 @@
             strictDeps = true;
             hardeningDisable = [ "fortify" ];
 
+            # Same SceneFX probe workaround as packages.default.
+            env.NIX_CFLAGS_COMPILE = "-I${pkgs.wlroots_0_20}/include/wlroots-0.20 -I${pkgs.libdrm.dev}/include/libdrm";
+
             nativeBuildInputs = with pkgs; [
               clang-tools
               git
@@ -164,6 +167,8 @@
               udev
               wayland
               wayland-protocols
+              wlroots_0_20
+              (scenefxFor pkgs)
               libxcb
               libxcb-errors
               libxcb-wm
@@ -179,7 +184,7 @@
               export LIBGL_DRIVERS_PATH="${pkgs.mesa}/lib/dri"
               export GBM_BACKENDS_PATH="${pkgs.mesa}/lib/gbm"
               export __EGL_VENDOR_LIBRARY_FILENAMES="${pkgs.mesa}/share/glvnd/egl_vendor.d/50_mesa.json"
-              echo "shale dev shell: meson setup build-nix && meson compile -C build-nix"
+              echo "shale dev shell: ./dev build (uses build-nix/)"
             '';
           };
         });
