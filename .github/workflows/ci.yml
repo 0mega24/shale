@@ -63,24 +63,8 @@ jobs:
     if: github.event.pull_request.draft != true
     needs: detect
     runs-on: ubuntu-latest
-    container:
-      image: archlinux:base-devel
-      # tini as PID 1 reaps orphaned processes (test_child needs it).
-      options: --init
     timeout-minutes: 30
     steps:
-      - &dependencies
-        name: Install dependencies
-        if: needs.detect.outputs.docs_only != 'true'
-        run: |
-          pacman -Syu --noconfirm --needed \
-            cairo clang gcc git libxkbcommon luajit meson ninja pango pixman \
-            pkgconf python python-pillow wayland wayland-protocols wlroots0.20 \
-            xorg-xwayland zstd
-          # Same clang-format as the flake (nix develop); Arch ships a newer one.
-          python -m venv /opt/fmt
-          /opt/fmt/bin/pip install --quiet clang-format==21.1.8
-          echo /opt/fmt/bin >> "$GITHUB_PATH"
       - &checkout
         name: Check out repository
         if: needs.detect.outputs.docs_only != 'true'
@@ -94,45 +78,44 @@ jobs:
           key: meson-packagecache-${{ hashFiles('subprojects/*.wrap') }}
       - name: Local CI
         if: needs.detect.outputs.docs_only != 'true'
-        run: ./dev check
+        # --init: tini as PID 1 reaps orphaned processes (test_child needs it).
+        run: >-
+          docker run --rm --init -v "$PWD:/w" -w /w archlinux:base-devel
+          sh scripts/ci-container.sh ./dev check
 
   contract:
     name: headless IPC contract
     if: github.event.pull_request.draft != true
     needs: detect
     runs-on: ubuntu-latest
-    container:
-      image: archlinux:base-devel
-      # tini as PID 1 reaps orphaned processes (test_child needs it).
-      options: --init
     timeout-minutes: 45
     steps:
-      - *dependencies
       - *checkout
       - *cache
+      - name: Load udmabuf
+        if: needs.detect.outputs.docs_only != 'true'
+        # wlroots allocates software-renderer buffers from /dev/udmabuf when
+        # there is no GPU. A missing module fails this step, not a test.
+        run: sudo modprobe udmabuf && ls -l /dev/udmabuf
       - name: Local CI with contract suite
         if: needs.detect.outputs.docs_only != 'true'
-        env:
-          WLR_RENDERER_FORCE_SOFTWARE: '1'
-        run: ./dev check --full
-      - name: Reject unexpected skips
-        if: needs.detect.outputs.docs_only != 'true'
-        run: python3 scripts/ci-skip-gate.py build/meson-logs/testlog.json
+        run: >-
+          docker run --rm --init --device /dev/udmabuf
+          -e WLR_RENDERER_FORCE_SOFTWARE=1 -v "$PWD:/w" -w /w archlinux:base-devel
+          sh scripts/ci-container.sh sh -c
+          './dev check --full && python3 scripts/ci-skip-gate.py build/meson-logs/testlog.json'
 
   sanitize:
     name: address and undefined behavior sanitizers
     if: github.event.pull_request.draft != true
     needs: detect
     runs-on: ubuntu-latest
-    container:
-      image: archlinux:base-devel
-      # tini as PID 1 reaps orphaned processes (test_child needs it).
-      options: --init
     timeout-minutes: 30
     steps:
-      - *dependencies
       - *checkout
       - *cache
       - name: Sanitizer tests
         if: needs.detect.outputs.docs_only != 'true'
-        run: ./dev sanitize
+        run: >-
+          docker run --rm --init -v "$PWD:/w" -w /w archlinux:base-devel
+          sh scripts/ci-container.sh ./dev sanitize
