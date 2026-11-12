@@ -72,9 +72,15 @@ shale_stop_and_check() {
 	"$SHALEC_BIN" wm -q >/dev/null 2>&1 || fail "wm -q failed"
 
 	(
-		sleep "${SHALE_EXIT_TIMEOUT:-10}"
-		: >"$_ssc_flag"
-		kill -9 "$_ssc_pid" 2>/dev/null
+		trap 'kill "$s" 2>/dev/null; exit 0' TERM
+		sleep "${SHALE_EXIT_TIMEOUT:-10}" &
+		s=$!
+		wait "$s"
+		# Only flag and kill if shale is still alive at the deadline.
+		if kill -0 "$_ssc_pid" 2>/dev/null; then
+			: >"$_ssc_flag"
+			kill -9 "$_ssc_pid" 2>/dev/null
+		fi
 	) >/dev/null 2>&1 &
 	_ssc_wd=$!
 	wait "$_ssc_pid"
