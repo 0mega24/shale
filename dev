@@ -159,17 +159,11 @@ cmd_check() {
 	stage "unit tests"
 	run_suite unit
 	stage "ipc verb gate"
-	bash scripts/check-ipc-verb-coverage.sh .wiki/reference/ipc.md src/ipc/parse.c
+	bash scripts/check-ipc-verb-coverage.sh docs/ipc.md src/ipc/parse.c
 	stage "user surface gate"
 	bash scripts/check-user-surface-coverage.sh
 	stage "docs check"
-	if [ -f scripts/check-docs.py ]; then
-		python3 scripts/check-docs.py
-	elif [ -f scripts/check-wiki.py ]; then
-		python3 scripts/check-wiki.py
-	else
-		echo "no docs check script; skipped"
-	fi
+	python3 scripts/check-docs.py
 	stage "shell syntax"
 	local f
 	while IFS= read -r f; do
