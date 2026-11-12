@@ -1,0 +1,20 @@
+# Model routing
+
+## Project overrides
+- Whole-codebase audits: Codex sol (low or medium). Terra low stopped early and reported itself incomplete (audit-0006).
+- gpt-6-luna: good for diff review; weak for discovery (audit-0005 missed every target case on the first pass).
+
+## Log
+| Date | Job | Model | Result | Rework |
+|---|---|---|---|---|
+| 2026-11-08 | audit-0001 MASTER.md vs code | codex sol low | accepted; 4 spot-checks matched | 1 resume after user interrupt |
+| 2026-11-08 | audit-0002 PRDs/plans vs code | codex sol low | accepted; coverage and verdicts checked, report 208 KB (too long) | 1 resume after user interrupt |
+| 2026-11-08 | audit-0003 performance, maintainability, source map | codex sol low | accepted; 3 spot-checks matched | 1 resume after user interrupt |
+| 2026-11-09 | build-0004 bd plan draft (80 tasks, dry-run import) | codex sol medium | accepted for review; deps over-serialized (2 ready tasks) | 0 |
+| 2026-11-12 | audit-0005 comment placement | codex gpt-6-luna medium | accepted after rework; first pass missed all 5 split-declaration cases, rework added only the 5 given | 1 |
+| 2026-11-12 | audit-0006 comment quality | codex terra low | rejected: self-reported incomplete after 58s, 6 rows | rerun on sol medium |
+| 2026-11-12 | fix-0005 comment placement fix | codex terra medium | comment-only verified (gcc -fpreprocessed), 80 col ok; correctly skipped 3 false-positive rows | 0 |
+| 2026-11-12 | docs-0008 CODEOWNERS + project-structure.md | codex sol medium | accepted; 685/685 files matched, all src files listed, check-wiki clean except pre-existing .config links | 0 |
+| 2026-11-12 | review-0005 comment fix review | codex gpt-6-luna medium | ACCEPT, all hunks ok | 0 |
+| 2026-11-12 | audit-0007 style and reviewability | codex sol low | accepted; 3 dead-export claims verified | 0 |
+| 2026-11-12 | audit-0006-sol comment quality | codex sol medium | accepted; 161 findings over 96 files, 1 stale claim verified | 0 |

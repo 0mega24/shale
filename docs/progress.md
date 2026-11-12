@@ -1,0 +1,6 @@
+# Progress log
+
+Session log only, newest last. Status, debt and plans live in `.wiki/MASTER.md`.
+
+- 2026-11-08: omega setup (AGENTS.md, docs/briefs, model-routing, beads). Audits 0001-0003 of MASTER.md, PRDs and performance docs against the code.
+- 2026-11-12: cleanup of stale files and folders; wiki links fixed; CODEOWNERS and project-structure page; comment placement fix; wlroots 0.20.2 and wayland-protocols 1.50 pins; SceneFX pin kept (API break upstream). Audits 0005-0007.

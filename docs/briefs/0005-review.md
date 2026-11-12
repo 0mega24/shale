@@ -1,0 +1,5 @@
+# 0005 review-0005: review the comment-placement fix
+Goal: decide if the uncommitted diff in /home/omega24/projects/shale-0005 (git diff) fixes the comment rows in /tmp/claude-1000/-home-omega24-projects-shale/52103d40-1c90-4c6a-bb50-e192291273b9/scratchpad/briefs/0005.report.md correctly.
+Check each hunk: (1) no comment sits between declarations of one group any more; (2) each comment sits directly above the code it describes and its words are still true there; (3) only comments moved: no code change (the orchestrator verified this with gcc -fpreprocessed); (4) no line over 80 columns, tab indent; (5) struct field comments in src/shale.h stay consistent with the other fields in the same struct; (6) rows that were not changed (src/config.c) are really fine as they are.
+Also scan the six changed files once more for any other comment that splits a declaration group.
+Output (last message, read-only): verdict ACCEPT or CHANGES; then one line per hunk (file:line, ok or the problem and exact fix).
