@@ -157,6 +157,11 @@ if wayland_client.found()
     files('headless_client.c') + [xdg_shell_client_h, xdg_shell_client_c],
     dependencies: [wayland_client],
   )
+  layer_shell_client_exe = executable(
+    'layer_shell_client',
+    files('layer_shell_client.c') + [xdg_shell_client_h, xdg_shell_client_c],
+    dependencies: [wayland_client],
+  )
   relative_client_h = custom_target(
     'relative-pointer-unstable-v1-client-protocol.h',
     input: wl_protocol_dir / 'unstable/relative-pointer/relative-pointer-unstable-v1.xml',
@@ -464,6 +469,20 @@ if wayland_client.found()
       'SHALE_BIN': shale_exe.full_path(),
       'SHALEC_BIN': shalec_exe.full_path(),
       'HEADLESS_CLIENT_BIN': headless_client_exe.full_path(),
+    },
+    timeout: 60,
+    suite: 'contract',
+  )
+
+  layer_popup_parent_test = find_program('layer_popup_parent.sh')
+  test(
+    'layer_popup_parent',
+    layer_popup_parent_test,
+    depends: [shale_exe, shalec_exe, layer_shell_client_exe],
+    env: {
+      'SHALE_BIN': shale_exe.full_path(),
+      'SHALEC_BIN': shalec_exe.full_path(),
+      'LAYER_SHELL_CLIENT_BIN': layer_shell_client_exe.full_path(),
     },
     timeout: 60,
     suite: 'contract',

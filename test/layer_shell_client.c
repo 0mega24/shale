@@ -9,11 +9,14 @@
 #include <unistd.h>
 #include <wayland-client.h>
 
+#include "xdg-shell-client-protocol.h"
+
 struct zwlr_layer_shell_v1;
 struct zwlr_layer_surface_v1;
 
 static struct wl_compositor *compositor;
 static struct wl_shm *shm;
+static struct xdg_wm_base *wm_base;
 static struct zwlr_layer_shell_v1 *layer_shell;
 static struct wl_output *outputs[8];
 static int output_count;
@@ -128,6 +131,13 @@ layer_surface_set_exclusive_zone(struct zwlr_layer_surface_v1 *surface,
 			       0, zone);
 }
 
+static void layer_surface_get_popup(struct zwlr_layer_surface_v1 *surface,
+				    struct xdg_popup *popup) {
+	wl_proxy_marshal_flags((struct wl_proxy *)surface, 5, NULL,
+			       wl_proxy_get_version((struct wl_proxy *)surface),
+			       0, popup);
+}
+
 static void layer_surface_destroy(struct zwlr_layer_surface_v1 *surface) {
 	wl_proxy_marshal_flags((struct wl_proxy *)surface, 7, NULL,
 			       wl_proxy_get_version((struct wl_proxy *)surface),
@@ -171,6 +181,9 @@ static void registry_global(void *data, struct wl_registry *registry,
 	if (strcmp(interface, wl_compositor_interface.name) == 0) {
 		compositor = wl_registry_bind(registry, name,
 					      &wl_compositor_interface, 4);
+	} else if (strcmp(interface, xdg_wm_base_interface.name) == 0) {
+		wm_base =
+		    wl_registry_bind(registry, name, &xdg_wm_base_interface, 1);
 	} else if (strcmp(interface, wl_shm_interface.name) == 0) {
 		shm = wl_registry_bind(registry, name, &wl_shm_interface, 1);
 	} else if (strcmp(interface, wl_output_interface.name) == 0) {
@@ -280,6 +293,26 @@ int main(void) {
 			"layer_shell_client: failed to create buffer\n");
 		return 1;
 	}
+	if (getenv("SHALE_LAYER_NULL_PARENT_POPUP") != NULL) {
+		/* The popup has no parent until get_popup assigns one. */
+		if (wm_base == NULL) {
+			fprintf(stderr, "layer_shell_client: no xdg_wm_base\n");
+			return 1;
+		}
+		struct wl_surface *popup_surface =
+		    wl_compositor_create_surface(compositor);
+		struct xdg_surface *xdg =
+		    xdg_wm_base_get_xdg_surface(wm_base, popup_surface);
+		struct xdg_positioner *positioner =
+		    xdg_wm_base_create_positioner(wm_base);
+		xdg_positioner_set_size(positioner, 16, 16);
+		xdg_positioner_set_anchor_rect(positioner, 0, 0, 1, 1);
+		struct xdg_popup *popup =
+		    xdg_surface_get_popup(xdg, NULL, positioner);
+		layer_surface_get_popup(layer_surface, popup);
+		wl_surface_commit(popup_surface);
+	}
+
 	wl_surface_attach(surface, buffer, 0, 0);
 	wl_surface_damage(surface, 0, 0, (int)configured_width,
 			  (int)configured_height);
