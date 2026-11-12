@@ -248,6 +248,7 @@ int main(void) {
 	close(fds[1]);
 	wlr_backend_destroy(server.backend);
 	wlr_scene_node_destroy(&server.scene->tree.node);
+	shale_config_finish(&server);
 	wl_display_destroy(server.wl_display);
 	if (failures != 0) {
 		return 1;
