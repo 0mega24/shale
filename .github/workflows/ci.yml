@@ -63,7 +63,10 @@ jobs:
     if: github.event.pull_request.draft != true
     needs: detect
     runs-on: ubuntu-latest
-    container: archlinux:base-devel
+    container:
+      image: archlinux:base-devel
+      # tini as PID 1 reaps orphaned processes (test_child needs it).
+      options: --init
     timeout-minutes: 30
     steps:
       - &dependencies
@@ -74,6 +77,10 @@ jobs:
             cairo clang gcc git libxkbcommon luajit meson ninja pango pixman \
             pkgconf python python-pillow wayland wayland-protocols wlroots0.20 \
             xorg-xwayland zstd
+          # Same clang-format as the flake (nix develop); Arch ships a newer one.
+          python -m venv /opt/fmt
+          /opt/fmt/bin/pip install --quiet clang-format==21.1.8
+          echo /opt/fmt/bin >> "$GITHUB_PATH"
       - &checkout
         name: Check out repository
         if: needs.detect.outputs.docs_only != 'true'
@@ -94,7 +101,10 @@ jobs:
     if: github.event.pull_request.draft != true
     needs: detect
     runs-on: ubuntu-latest
-    container: archlinux:base-devel
+    container:
+      image: archlinux:base-devel
+      # tini as PID 1 reaps orphaned processes (test_child needs it).
+      options: --init
     timeout-minutes: 45
     steps:
       - *dependencies
@@ -114,7 +124,10 @@ jobs:
     if: github.event.pull_request.draft != true
     needs: detect
     runs-on: ubuntu-latest
-    container: archlinux:base-devel
+    container:
+      image: archlinux:base-devel
+      # tini as PID 1 reaps orphaned processes (test_child needs it).
+      options: --init
     timeout-minutes: 30
     steps:
       - *dependencies
