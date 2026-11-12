@@ -7,6 +7,7 @@ independent roadmaps.
 - [IPC specification](ipc.md)
 - [Lua and configuration reference](configuration-and-features.md)
 - [Architecture](architecture.md)
+- [Project structure and ownership](project-structure.md)
 - [Design rationale and teardown constraints](design-notes.md)
 - [Style guide](STYLE_GUIDE.md)
 - [Testing](testing.md)

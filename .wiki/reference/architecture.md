@@ -164,61 +164,75 @@ them.
 
 ```
 src/
-├── main.c              # wl_display, event loop, arg parsing, SIGCHLD reaping,
-│                        # session/seat/backend startup (no separate server.c)
-├── output.c             # monitor lifecycle, fx_scene output binding
-├── output_management.c  # wlr-output-management protocol
-├── input.c               # keyboard/pointer/touch/tablet device registration
-│                          # (dispatch only)
-├── seat.c                # focus, cursor, pointer_modifier drag move/resize
-├── touch.c                # multi-touch wl_touch wiring (touch_id -> surface)
-├── tablet.c                # tablet-v2 stylus wiring (pressure/tilt/proximity)
-├── keybind.c              # bind table, chord state
-├── tree.c                 # BSP nodes, splits, ratios, ops, receptacles, void,
-│                          # monocle, and scene-sync relayout (no tree_scene.c)
-├── monitor.c               # per-monitor/per-desktop graph, hot-plug
-├── rule.c                   # pattern matching, placement + effect application
-├── surface.c                 # xdg-shell surface handling, shale_toplevel_apply_outer_box()
-├── xwayland.c                 # Xwayland toplevel abstraction
-├── layer.c                     # wlr-layer-shell handling
-├── scratchpad.c                # separate-list scratchpad
-├── history.c                    # focus history
-├── child.c                       # process-group tracking, SIGCHLD reaping
-├── config.c                       # key/value store, monitor/desktop scoping
-├── config_lua.c                   # Phase 4: LuaJIT VM lifecycle, bind()/rule()/
-│                                   # config()/config_for()/profile()/monitor()/
-│                                   # autostart()/idle(), pending-staging reload
-├── monitor_profile.c                # Stage 4b: identity-keyed pending monitor
-│                                     # profile store (monitor()/config_for())
-├── workspace_group.c                # Stage 4d: hybrid workspace group / dynamic
-│                                     # monitor policy store (role()/group())
-├── idle.c                            # Stage 4c: idle{} timeout/action chain
-├── animation.c                     # tween/animation state machine
-├── animation_profile.c              # runtime named animation profile store
-├── overview.c                        # retained modal previews and activities
-├── overview_layout.c                 # pure overview placement algorithms
-├── fx.c                              # effect resolution and SceneFX setters
-├── log.c                             # logging/allocation helpers
-├── easymotion.c                      # modal jump-label overlay (Cairo/Pango)
-├── session_lock.c                     # ext-session-lock-v1
-├── shale.h
-├── ipc.h
+├── animation.c              # Animation interpolation math
+├── animation_profile.c      # Runtime animation profile store
+├── child.c                  # Child process spawn and reap helpers
+├── config.c                 # Scoped config values and defaults
+├── config_lua.c             # Lua parsing, staging, validation and apply
+├── constraints.c            # Pointer constraint lifetime and activation
+├── dnd.c                    # Drag icon and data-device drag state
+├── drm_lease.c              # DRM lease protocol wiring
+├── easymotion.c             # Node labels and modal action dispatch
+├── fx.c                     # blur policy, scene geometry and blur telemetry
+├── gestures.c               # Pointer gesture forwarding
+├── history.c                # Process-global focus history
+├── idle.c                   # Idle action timers and dim transitions
+├── input.c                  # Input registration and keyboard policy
+├── input_method.c           # IME grabs and popup placement
+├── ipc.h                    # IPC wire commands, events and shared declarations
+├── keybind.c                # Native bindings, chord and repeat state
+├── layer.c                  # layer protocol lifetime, focus, layout and effects
+├── log.c                    # Log sinks and rotation
+├── log.h                    # Log sinks and rotation
+├── main.c                   # process startup, signals and teardown
+├── meson.build              # Shared library and compositor executable targets
+├── mirror.c                 # Output mirror rendering and lifetime
+├── monitor.c                # Monitor/desktop graph and migration
+├── monitor_profile.c        # Pending monitor identity profiles
+├── move_chord.c             # Keyboard window move/resize mode
+├── output.c                 # output lifetime, mode transactions, power, frame rendering and telemetry
+├── output_management.c      # Output-management protocol adapter
+├── overview.c               # modal UI, capture, actions, layout placement and animations
+├── overview_layout.c        # Pure overview placement algorithms
+├── overview_layout.h        # Pure overview placement algorithms
+├── pacing.c                 # FIFO and commit-timing protocol queues
+├── protocols.c              # protocol globals and assorted state refresh
+├── rule.c                   # Rule storage and match options
+├── scene_effects.c          # Scene-buffer crop, corner and opacity adapter
+├── scratchpad.c             # Scratchpad membership, launch queue and visibility
+├── seat.c                   # keyboard focus, pointer dispatch and interactive grabs
+├── session_environment.c    # Session environment import
+├── session_lock.c           # Session lock lifetime and secure output scenes
+├── shale.h                  # global server, all subsystem structs and APIs
+├── surface.c                # xdg lifetime, effects, snapshots, animation, capture and shell state
+├── syncobj.c                # Explicit-sync buffer lifetime tracking
+├── tablet.c                 # Tablet-v2 input tools and pads
+├── text_input.c             # Text-input focus and IME bridge
+├── toplevel_drag.c          # Native toplevel drag state
+├── touch.c                  # Touch point routing and pointer fallback
+├── transient_seat.c         # Transient seat devices, focus and cursor state
+├── tree.c                   # BSP model, geometry, borders, focus and scene translation
+├── window_state.c           # Window minimized/maximized/fullscreen state requests
+├── workspace_group.c        # Role and workspace group state plus migration
+├── workspace_protocol.c     # Workspace protocol publication
+├── xwayland.c               # X11 toplevel adapter and Xwayland lifetime
 └── ipc/
-    ├── server.c        # socket server, framing
-    ├── parse.c         # subject/verb/args parser
-    ├── dispatch.c       # route to handler by subject
-    ├── query.c          # tree/monitor/effects JSON output
-    ├── selector.c        # selector resolution
-    ├── subscribe.c       # event fan-out, terse + JSON
-    ├── state.c           # wm --load-state / --save-state
-    └── json_parse.c      # JSON parsing for state load and query args
+    ├── dispatch.c           # Command execution by subject
+    ├── json_parse.c         # Private JSON parser declarations/implementation
+    ├── json_parse.h         # Private JSON parser declarations/implementation
+    ├── parse.c              # CLI token parsing by subject
+    ├── query.c              # JSON queries and event serialization
+    ├── selector.c           # Node/desktop/monitor selectors
+    ├── server.c             # IPC socket transport
+    ├── state.c              # State dump and restore
+    └── subscribe.c          # Subscriptions, event fanout and reports
 
 shalec/
-└── main.c              # command-line IPC client
+├── main.c                   # Command-line IPC client
+└── meson.build              # Client build and install target
 
-.wiki/                   # master record, references, research, history
-contrib/
-└── shalerc.example
+.wiki/                       # Master record, references, research, evidence, archive
+contrib/                     # Session/portal integration, configs, shell, capture helpers
 ```
 
 **Removed in Phase 4a:** `contrib/sxhkdrc.example` and `shale-hkd/` (the
