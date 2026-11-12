@@ -22,3 +22,9 @@
 | 2026-11-12 | review-0009 | codex gpt-6-luna medium | ACCEPT 28/28 | 0 |
 | 2026-11-12 | build-0010 repo split (wiki, desktop out) | claude sonnet medium | accepted; all Done-when rerun, unit 23/23 | 0 |
 | 2026-11-12 | build-0011 ./dev, flake, pre-push hook | claude sonnet medium | accepted after 1 rework (shared build dir across host/nix); orchestrator added hook nix fallback and docs | 1 |
+| 2026-11-12 | docs-0012 release plan (roadmap, features, triage, checklist, changelog, bd script) | claude opus medium | accepted; 3 Done-when rerun; bd script ran clean (22 slices) | 0 |
+| 2026-11-12 | fix-0013 popup NULL parent (bf9.15) | claude sonnet low | accepted; fail-before (exit 1) and pass-after rerun | 0 |
+| 2026-11-12 | audit-0014 Minecraft cursor (bf9.16) | codex sol high | accepted as leads only; cause not confirmed; user deferred | 0 |
+| 2026-11-12 | fix-0015 contract exit check (bf9.1) | claude sonnet medium | accepted after 1 rework (watchdog sleep leak, pid reuse) | 1 |
+| 2026-11-12 | review-0015 | codex gpt-6-luna medium | REJECT with 2 valid shell findings; both fixed | 0 |
+| 2026-11-12 | docs-0016 named acceptance tests (19 tasks) | claude haiku | accepted; old text kept as prefix (checked by script) | 0 |
