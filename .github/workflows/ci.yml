@@ -26,6 +26,7 @@ jobs:
             pango \
             pixman \
             pkgconf \
+            python \
             wayland \
             wayland-protocols \
             wlroots0.20
@@ -33,26 +34,8 @@ jobs:
       - name: Check out repository
         uses: actions/checkout@v4
 
-      - name: Configure
-        run: meson setup build
-
-      - name: Format check
-        run: clang-format --dry-run --Werror src/*.c src/*.h src/ipc/*.c src/ipc/*.h shalec/*.c test/*.c
-
-      - name: Compile
-        run: meson compile -C build
-
-      - name: Unit tests
-        run: meson test -C build --suite shale:unit --print-errorlogs
-
-      - name: IPC verb-coverage gate
-        run: bash scripts/check-ipc-verb-coverage.sh docs/ipc.md src/ipc/parse.c
-
-      - name: User surface documentation gate
-        run: bash scripts/check-user-surface-coverage.sh
-
-      - name: Documentation link gate
-        run: python3 scripts/check-docs.py
+      - name: Local CI (format, build, unit, gates)
+        run: ./dev check
 
   contract:
     name: headless IPC contract
@@ -65,6 +48,7 @@ jobs:
         run: |
           pacman -Syu --noconfirm --needed \
             cairo \
+            clang \
             gcc \
             git \
             libxkbcommon \
@@ -74,6 +58,7 @@ jobs:
             pango \
             pixman \
             pkgconf \
+            python \
             wayland \
             wayland-protocols \
             wlroots0.20
@@ -81,11 +66,5 @@ jobs:
       - name: Check out repository
         uses: actions/checkout@v4
 
-      - name: Configure
-        run: meson setup build
-
-      - name: Compile
-        run: meson compile -C build
-
-      - name: Contract tests
-        run: meson test -C build --suite shale:contract --print-errorlogs
+      - name: Local CI with contract suite
+        run: ./dev check --full
