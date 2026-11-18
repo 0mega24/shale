@@ -43,7 +43,7 @@ First release line. History from 2026-07-05 to 2026-11-12 (414 commits, no earli
 - `--help` and `--version` for `shale` and `shalec`; logging at info level with
   timestamps and a rotated log file (`-l FILE`).
 - Generated configuration and IPC reference.
-- `./dev` command for setup, build, test, check and sanitizer runs; a pre-push hook;
+- `make` targets for build, run, test, lint, check and sanitizer runs; a pre-push hook;
   a Nix flake with package, app and checks.
 
 ### Changed
@@ -55,7 +55,7 @@ First release line. History from 2026-07-05 to 2026-11-12 (414 commits, no earli
 - IPC and state reads go through the monitor graph; monitors and desktops are heap-allocated.
 - Test coverage: unit suites, headless contracts for IPC, multi-monitor, Xwayland, lock and
   capture, wire tests for each Wayland protocol, and a pixel test for blur damage.
-- CI runs `./dev check`. The source tree is formatted with clang-format.
+- CI runs the `make` gates. The source tree is formatted with clang-format.
 - Project history and the desktop setup moved to separate repositories.
 
 ### Removed

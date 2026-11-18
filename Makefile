@@ -1,0 +1,175 @@
+# shale — Makefile. Run `make` or `make help` to see the targets.
+
+SHELL         := bash
+.SHELLFLAGS   := -euo pipefail -c
+.DELETE_ON_ERROR:
+.DEFAULT_GOAL := help
+MAKEFLAGS     += --warn-undefined-variables --no-builtin-rules --no-print-directory
+.SUFFIXES:
+
+# Every build and test runs at low CPU and IO priority, so the desktop stays usable while
+# worktrees build. LOWPRIO=0 turns it off (benchmarks).
+LOWPRIO ?= 1
+ifeq ($(LOWPRIO),1)
+$(shell renice -n 19 -p $$PPID >/dev/null 2>&1; ionice -c 3 -p $$PPID >/dev/null 2>&1)
+endif
+# Use the dev shell when not in it already. CI runs on the host toolchain with DEV=.
+IN_NIX_SHELL ?=
+ifeq ($(IN_NIX_SHELL),)
+DEV ?= nix develop -c
+else
+DEV ?=
+endif
+
+# The host toolchain and the Nix shell never share a build dir.
+ifeq ($(IN_NIX_SHELL)$(DEV),)
+B ?= build
+else
+B ?= build-nix
+endif
+# A real session needs the host GPU drivers, so run does not enter the Nix shell.
+ifeq ($(IN_NIX_SHELL),)
+RUN_B ?= build
+else
+RUN_B ?= build-nix
+endif
+
+ARGS ?=
+# Contracts use the software renderer, here and in CI, so results do not depend on the GPU.
+export WLR_RENDERER_FORCE_SOFTWARE ?= 1
+
+C_FILES     = git ls-files -z -- 'src/*.[ch]' 'shalec/*.[ch]' 'test/*.[ch]'
+MESON_TEST  = meson test -C $(B) --print-errorlogs
+LSAN_SUPP   = suppressions=$(CURDIR)/test/lsan.supp
+
+# Fail early with a clear message if a tool is missing. Skipped when DEV enters the shell.
+need = $(if $(DEV),,@command -v $(1) >/dev/null 2>&1 || { echo "error: '$(1)' not found. Run 'nix develop'."; exit 1; })
+
+.PHONY: help
+help: ## Show this help
+	@awk 'BEGIN {FS = ":.*?## "; printf "Usage: make <target> [VAR=value]\n\n"} \
+	  /^##@/ {printf "\n\033[1m%s\033[0m\n", substr($$0, 5)} \
+	  /^[a-zA-Z0-9_.-]+:.*?## / {printf "  \033[36m%-16s\033[0m %s\n", $$1, $$2}' $(MAKEFILE_LIST)
+
+##@ Build
+%/build.ninja:
+	$(DEV) meson setup $* $(if $(findstring release,$*),--buildtype=release)
+
+.PHONY: build build-release run run-release clean
+build: $(B)/build.ninja ## Debug build (build-nix/, or build/ with DEV=)
+	$(DEV) meson compile -C $(B)
+
+build-release: $(B)-release/build.ninja ## Release build (build-nix-release/, or build-release/)
+	$(DEV) meson compile -C $(B)-release
+
+run: ## Build and start shale: nested in a session, or a DRM session on a TTY (ARGS="--timeout 60")
+	$(MAKE) build DEV= B=$(RUN_B)
+	scripts/run-session.sh $(RUN_B) $(ARGS)
+
+run-release: ## Same as run, with the release build
+	$(MAKE) build-release DEV= B=$(RUN_B)
+	scripts/run-session.sh $(RUN_B)-release $(ARGS)
+
+clean: ## Remove every build dir (host and Nix sets)
+	rm -rf build build-release build-asan build-nix build-nix-release build-nix-asan
+
+##@ Quality
+.PHONY: fmt fmt-check comments lint lint-nix lint-actions typos analyze docs-check shell-check
+fmt: ## Format C and Nix files
+	$(C_FILES) | xargs -0 $(DEV) clang-format -i
+	$(DEV) nixfmt flake.nix
+
+fmt-check: ## Fail if a C file needs formatting (lint-nix checks the Nix format)
+	$(call need,clang-format)
+	$(C_FILES) | xargs -0 $(DEV) clang-format --dry-run --Werror
+
+comments: ## Definition-block comment rules (docs/STYLE_GUIDE.md)
+	$(C_FILES) | xargs -0 $(DEV) python3 scripts/check-comment-blocks.py
+
+lint: build lint-nix lint-actions ## clang-tidy without the analyzer, and the Nix and workflow linters
+	$(call need,clang-tidy)
+	$(DEV) scripts/clang-tidy.sh $(B) --checks=-clang-analyzer-*
+
+analyze: build ## clang-tidy with the Clang static analyzer (slow: about 1 min)
+	$(call need,clang-tidy)
+	$(DEV) scripts/clang-tidy.sh $(B)
+
+# The CI container has no Nix tools; flake.nix changes are checked where Nix is.
+lint-nix: ## nixfmt, statix (anti-patterns) and deadnix (unused code)
+	@$(DEV) bash -euc 'command -v statix >/dev/null || { echo "skip lint-nix: no Nix tools here"; exit 0; }; \
+	  nixfmt --check flake.nix; statix check .; deadnix --fail flake.nix'
+
+lint-actions: ## actionlint (syntax) and zizmor (security) on the workflows
+	$(DEV) actionlint
+	$(DEV) zizmor --offline --quiet .github/workflows
+
+typos: ## Spelling in code and docs
+	$(DEV) typos
+
+docs-check: ## Doc links, IPC verb coverage and the user-surface reference
+	$(DEV) python3 scripts/check-docs.py
+	$(DEV) bash scripts/check-ipc-verb-coverage.sh docs/ipc.md src/ipc/parse.c
+	$(DEV) bash scripts/check-user-surface-coverage.sh
+
+shell-check: ## bash -n on every shell script
+	git ls-files -z -- '*.sh' .githooks/pre-push | xargs -0 -n1 $(DEV) bash -n
+
+##@ Tests
+.PHONY: test test-unit test-contract test-render sanitize
+test: build ## Unit and headless contract suites (about 25 s)
+	$(DEV) $(MESON_TEST) --suite shale:unit --suite shale:contract
+
+test-unit: build ## Unit suite only
+	$(DEV) $(MESON_TEST) --suite shale:unit
+
+test-contract: build ## Headless IPC and protocol contracts only
+	$(DEV) $(MESON_TEST) --suite shale:contract
+
+test-render: build ## Blur render tests (needs a GPU render node)
+	$(DEV) $(MESON_TEST) --suite shale:render
+
+sanitize: $(B)-asan/build.ninja ## ASan and UBSan build, then the unit suite
+	$(DEV) meson configure $(B)-asan -Db_sanitize=address,undefined -Db_lundef=false
+	$(DEV) meson compile -C $(B)-asan
+	LSAN_OPTIONS=$(LSAN_SUPP) $(DEV) meson test -C $(B)-asan --print-errorlogs --suite shale:unit
+
+##@ Aggregate
+.PHONY: quick check check-full fix
+# Aggregates enter the dev shell once: each `nix develop` costs about a second.
+quick: ## No-compile checks: format, comments, docs, shell syntax, spelling (seconds)
+	$(DEV) $(MAKE) -j --output-sync=target fmt-check comments docs-check shell-check typos
+
+# Contracts are in check-full until the X11 render contracts pass in the full suite (shale-bf9.20).
+check: ## Merge gate: quick, then build, lint and unit tests in parallel (the pre-push hook runs it)
+	$(DEV) $(MAKE) quick
+	$(DEV) $(MAKE) -j2 --output-sync=target lint test-unit
+
+check-full: check ## check, plus the contracts, the analyzer and the sanitizer run
+	$(DEV) $(MAKE) test-contract
+	$(DEV) $(MAKE) -j2 --output-sync=target analyze sanitize
+
+fix: ## Apply every automatic fix: format, Nix lint fixes
+	$(DEV) $(MAKE) fmt
+	$(DEV) statix fix .
+	$(DEV) deadnix --edit flake.nix
+	@echo "Review the changes with 'git diff' before you commit."
+
+##@ Nix
+.PHONY: nix-build nix-check nix-update
+nix-build: ## Build the Nix package (result/bin/shale)
+	nix build .#default -L
+
+nix-check: ## nix flake check: package build and unit suite in the sandbox
+	nix flake check -L
+
+nix-update: ## Update flake.lock (then run make check)
+	nix flake update
+
+##@ Housekeeping
+.PHONY: hooks prune
+hooks: ## Use .githooks (the pre-push hook runs make check)
+	git config core.hooksPath .githooks
+
+prune: ## Prune worktrees, then delete branches merged into main
+	git worktree prune
+	git branch --merged main --format='%(refname:short)' | grep -vx main | xargs -r git branch -d

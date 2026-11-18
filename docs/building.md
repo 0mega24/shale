@@ -2,53 +2,59 @@
 
 ## Install dependencies
 
+With Nix, run `nix develop`. The dev shell has every tool and library, and
+`make` enters it by itself when you are not in it.
+
 Without Nix, run `scripts/install-deps.sh` (`--dry-run` prints the commands).
-It supports pacman and apt. You also need `clang-format` (package `clang`)
-for `./dev check`.
+It supports pacman and apt. Then run make with `DEV=` so it uses the host
+tools: `make check DEV=`. You also need `clang-format` and `clang-tidy`
+(package `clang`).
 
-With Nix, run `nix develop`. The dev shell has every tool and library.
+## Make targets
 
-## The `./dev` command
+`make` or `make help` lists every target. The main ones:
 
-| Command | Effect |
+| Target | Effect |
 | --- | --- |
-| `./dev setup` | Configure `build/` and `build-release/`. Set `core.hooksPath` to `.githooks`. |
-| `./dev build` | Compile `build/`. |
-| `./dev run [--release] [--pixman]` | Build, then start shale. |
-| `./dev test [unit\|contract\|all]` | Run a test suite. Default: `unit`. |
-| `./dev check [--full]` | Run every CI stage. `--full` adds the contract suite. |
-| `./dev sanitize` | Build `build-asan/` with ASan and UBSan. Run the unit suite. |
-| `./dev clean` | Remove all build directories (host and Nix sets). |
+| `make build` | Debug build. |
+| `make run` / `make run-release` | Build, then start shale (`ARGS="--timeout 60"`, `ARGS=--pixman`). |
+| `make test` | Unit and headless contract suites. `test-unit` and `test-contract` run one. |
+| `make quick` | No-compile checks: format, comment blocks, docs gates, shell syntax, spelling. |
+| `make lint` | clang-tidy without the analyzer, plus the Nix and workflow linters. |
+| `make check` | The merge gate: `quick`, then `lint` and the unit suite in parallel. |
+| `make check-full` | `check`, plus the contracts, `analyze` (Clang static analyzer) and `sanitize`. |
+| `make fix` | Format and apply automatic lint fixes. |
+| `make hooks` | Set `core.hooksPath` to `.githooks`. |
+| `make clean` | Remove all build directories (host and Nix sets). |
 
-Build directories depend on the environment, so host and Nix builds never share one.
-On the host `./dev` uses `build/`, `build-release/` and `build-asan/`. Inside
-`nix develop` (`IN_NIX_SHELL` set) it uses `build-nix/`, `build-nix-release/` and
-`build-nix-asan/`.
+Host and Nix builds never share a build directory. With the Nix toolchain make
+uses `build-nix/`, `build-nix-release/` and `build-nix-asan/`. With `DEV=` on the
+host it uses `build/`, `build-release/` and `build-asan/`.
 
-`./dev check` runs: clang-format, compile, unit suite, IPC verb gate,
-user-surface gate, docs check and `bash -n` on tracked shell scripts.
-`--full` runs the contract suite with `WLR_RENDERER_FORCE_SOFTWARE=1`.
-
-A missing tool stops the command with the package name. `nix develop`
-provides all tools.
+Contracts always use the software renderer (`WLR_RENDERER_FORCE_SOFTWARE=1`), so
+the result does not depend on the GPU.
 
 ## Run nested or on a TTY
 
-- Inside a running Wayland or X11 session, `./dev run` starts shale as a
+`make run` uses the host toolchain and `build/`, because a real session needs the
+host GPU drivers. Inside `nix develop` it uses `build-nix/`.
+
+- Inside a running Wayland or X11 session, `make run` starts shale as a
   nested window. wlroots chooses the backend.
-- On a TTY (no `WAYLAND_DISPLAY` or `DISPLAY`), `./dev run` uses the DRM and
-  libinput backends under `dbus-run-session`. Logs go to
-  `$XDG_RUNTIME_DIR/shale.log` (shale) and
-  `$XDG_RUNTIME_DIR/shale-session.log` (autostarted programs).
+- On a TTY (no `WAYLAND_DISPLAY` or `DISPLAY`), it uses the DRM and libinput
+  backends under `dbus-run-session`. Logs go to `$XDG_RUNTIME_DIR/shale.log`
+  (shale) and `$XDG_RUNTIME_DIR/shale-session.log` (autostarted programs).
   Set `SHALE_LOG_FILE` or `SHALE_SESSION_LOG` to change them.
-- `--release` uses `build-release/`. `--pixman` selects the pixman renderer.
+- `make run-release` uses the release build. `ARGS=--pixman` selects the pixman
+  renderer.
 
 ## Nix
 
 ```sh
-nix build                 # result/bin/shale
+make nix-build            # result/bin/shale
 nix run . -- --version
-nix flake check           # package build, unit suite, format check
+make nix-check            # package build and unit suite in the sandbox
+make nix-update           # update flake.lock
 ```
 
 The flake builds SceneFX at the revision in `subprojects/scenefx.wrap`.
@@ -56,6 +62,6 @@ Change both pins together.
 
 ## Pre-push hook
 
-`./dev setup` sets `core.hooksPath` to `.githooks`. The `pre-push` hook runs
-`./dev check` and blocks the push when it fails. To skip it for one push, set
+`make hooks` sets `core.hooksPath` to `.githooks`. The `pre-push` hook runs
+`make check` and blocks the push when it fails. To skip it for one push, set
 `SHALE_SKIP_PREPUSH=1`.

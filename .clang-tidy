@@ -1,4 +1,4 @@
-# ./dev lint runs this config. Every warning is an error.
+# make lint (without the analyzer) and make analyze run this config. Every warning is an error.
 # DeprecatedOrUnsafeBufferHandling asks for C11 Annex K (snprintf_s, memcpy_s).
 # glibc does not have Annex K, so the check has no fix on this platform.
 Checks: >

@@ -16,16 +16,16 @@ Lua (LuaJIT) supplies bindings, rules, monitor profiles, workspace groups, autos
 ## Build and test
 Use the system wlroots/SceneFX (pkg-config) or the Meson wrap fallbacks. `nix develop` gives a dev shell.
 ```sh
-./dev setup              # once per checkout or worktree (also sets the pre-push hook)
-./dev build
-./dev test [unit|contract|all]
-./dev check [--full]     # every CI stage; CI runs the same command
-./dev sanitize           # ASan/UBSan unit run
-nix develop -c ./dev check   # same, with the pinned Nix toolchain (has clang-format)
+make help                # every target; make enters nix develop when needed
+make hooks               # once per checkout (pre-push hook runs make check)
+make build
+make test                # unit + headless contracts (about 25 s)
+make check               # merge gate: quick, lint, unit
+make check-full          # + contracts, static analyzer and ASan/UBSan
 ```
 - The contract suite (`meson test -C build --suite shale:contract`) is slow: run it through hc (herdr skill).
 - If the renderer reports `no DRM FD available`, set `WLR_RENDERER_FORCE_SOFTWARE=1`.
-- `./dev run --release` launches a real session. Workers do not launch it.
+- `make run-release` launches a real session (host toolchain). Workers do not launch it.
 - Keep build dirs inside the checkout (`build/`, `build-release/`; both git-ignored).
 - The system `scenefx0.5` package lacks the API floor, so `meson setup` fetches the pinned SceneFX
   wrap. A new worktree needs network for this; sandboxed Codex workers cannot build there.

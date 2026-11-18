@@ -6,11 +6,12 @@
 
 Use `.clang-format` as the source of truth. The house style is tabs at width
 8, K&R braces, right-aligned pointers, and include order preserved by author.
-`./dev fmt` formats the sources. `clang-format` also inserts braces around
+`make fmt` formats the sources. `clang-format` also inserts braces around
 every control statement body.
 
-`./dev lint` runs clang-tidy with `.clang-tidy`. Every warning is an error, and
-`./dev check` runs it. Fix the code. A `NOLINTNEXTLINE(<check>)` comment is
+`make lint` runs clang-tidy with `.clang-tidy`, without the slow Clang static
+analyzer; `make analyze` adds it. Every warning is an error, and `make check`
+runs lint. Fix the code. A `NOLINTNEXTLINE(<check>)` comment is
 permitted only for a confirmed false positive or a signature that the code does
 not own (Wayland listener callbacks, for example). The comment must give the
 reason.
@@ -44,7 +45,7 @@ objects.
 - Function bodies and initializers are not checked. Comments between
   statements are permitted there.
 
-`scripts/check-comment-blocks.py` checks these rules, and `./dev check` runs it.
+`scripts/check-comment-blocks.py` checks these rules, and `make check` runs it.
 `NOLINT` and `clang-format on/off` comments are not doc comments.
 
 Do not delete safety rationale. Preserve teardown ordering notes, protocol

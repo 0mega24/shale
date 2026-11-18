@@ -1,0 +1,6 @@
+# Upstream protocol files and the old briefs are copies and history, not text we edit.
+[files]
+extend-exclude = ["test/protocol/", "docs/briefs/", "docs/wayland-protocols.*"]
+
+[default.extend-words]
+mis = "mis" # "mis-assign"

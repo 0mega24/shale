@@ -22,10 +22,10 @@ Blocking bugs are defined in [triage](triage.md).
 
 Record each command, the commit and the result.
 
-- [ ] `./dev setup` in a fresh clone (no build dirs, network for the SceneFX wrap).
-- [ ] `./dev check --full` passes (build, format, unit, contracts, IPC and docs gates).
-- [ ] `nix develop -c ./dev check --full` passes.
-- [ ] `./dev sanitize` passes with no ASan or UBSan report.
+- [ ] `make build` in a fresh clone (no build dirs, network for the SceneFX wrap).
+- [ ] `make check-full` passes (format, lint, analyzer, unit, contracts, sanitizers, docs gates).
+- [ ] `make check-full DEV=` passes on the host toolchain.
+- [ ] `make nix-check` passes.
 - [ ] `nix build` and `nix flake check` pass.
 - [ ] CI is green on the candidate commit.
 

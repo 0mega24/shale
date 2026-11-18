@@ -10,8 +10,8 @@ than one subsystem; its group identifies its main responsibility.
 
 | Path | Contents |
 |---|---|
-| `dev` | One command for setup, build, run, test, check (CI parity) and sanitize. |
-| `.githooks/` | `pre-push` runs `./dev check`; `./dev setup` enables it. |
+| `Makefile` | Every build, test, lint and check target (`make help`). |
+| `.githooks/` | `pre-push` runs `make check`; `make hooks` enables it. |
 | `flake.nix` | Nix dev shell, package (`nix build`), app (`nix run`) and checks (`nix flake check`). |
 | `src/` | Compositor implementation, shared declarations and library build rules. |
 | `shalec/` | Command-line IPC client and its Meson target. |

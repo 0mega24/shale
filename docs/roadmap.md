@@ -9,7 +9,7 @@ The release steps are in the [release checklist](release-checklist.md).
 1. Version 0.1.0 is set in `meson.build` and `flake.nix`. There is no tag and no release yet.
 2. The core is implemented: BSP tree, monitors, Lua config, IPC, Overview, effects and all 58 Wayland catalogue entries.
 3. Correctness debt is open in IPC bounds, JSON, config validation and reload atomicity (shale-bf9, shale-43k).
-4. `./dev check` is the CI gate. Contracts run only with `--full` and do not yet block a pull request (shale-bf9.2).
+4. `make check` is the merge gate (pre-push hook). CI runs it in three jobs; the contract job cannot run on hosted runners yet and does not block a pull request (shale-bf9.17, shale-bf9.2).
 5. No hardware pass, package validation or fresh-install test has been done for a release candidate.
 
 ## Target: 0.1 (semi-public)
@@ -27,15 +27,15 @@ In each milestone, start with the tasks that `bd ready` shows.
 Goal: a red test blocks a merge, and a test fails when the compositor exits badly.
 
 - Tasks: shale-bf9.1, shale-bf9.2, shale-tah.4, shale-bf9.14, shale-bf9.15
-- Exit test: `./dev check --full` passes on `main`. A pull request with a failing contract
-  is blocked. An abort-on-quit fixture fails the harness. `./dev sanitize` passes.
+- Exit test: `make check-full` passes on `main`. A pull request with a failing contract
+  is blocked. An abort-on-quit fixture fails the harness. `make sanitize` passes.
 
 ### M2: IPC, JSON and config input boundaries
 
 Goal: no client can block, crash or corrupt the compositor through IPC, JSON or config values.
 
 - Tasks: shale-bf9.3, shale-bf9.4, shale-bf9.5, shale-bf9.6, shale-bf9.7, shale-bf9.9, shale-mux.8
-- Exit test: the unit tests in each task's acceptance criteria pass under `./dev sanitize`.
+- Exit test: the unit tests in each task's acceptance criteria pass under `make sanitize`.
   A stalled reader cannot stop frames. Oversized and malformed frames are rejected before mutation.
 
 ### M3: Config, reload and model correctness
@@ -99,6 +99,20 @@ A change with a narrower gate can start when its prerequisite ids are closed.
 ## Decision record
 
 Each scope or gate change has a dated entry here. Design rationale is in [design notes](design-notes.md).
+
+### 2026-11-18: make replaces ./dev
+
+The `Makefile` is the one entry point (`make help`), in the same shape as the other
+projects. `./dev` is deleted; its session launch and clang-tidy logic moved to
+`scripts/run-session.sh` and `scripts/clang-tidy.sh`. `make check` (the pre-push
+hook) runs `quick`, then `lint` and the unit suite in parallel. Contracts run in
+`make check-full` until the X11 render contracts pass inside the full suite
+(shale-bf9.20); with Pillow in the dev shell they run locally for the first time.
+The Clang static analyzer takes about 120 of the 130 lint seconds, so it moved
+to `make analyze`, which runs in CI and in `make check-full`. CI runs
+`make quick lint analyze test-unit`, `make test-contract` and `make sanitize` on
+the host toolchain (`DEV=`). New gates: typos, actionlint, zizmor, nixfmt,
+statix and deadnix. Reason: one command set for every repo, and a fast merge gate.
 
 ### 2026-11-13: comment-block gate
 

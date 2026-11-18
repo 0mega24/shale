@@ -1,20 +1,23 @@
 # Testing
 
 This page is the one entry point for tests. Status and open failures are in
-`docs/roadmap.md`. Use `./dev` for every layer; it works with system packages
-or inside `nix develop` (a missing tool prints its package name and `nix develop`).
+`docs/roadmap.md`. Use `make` for every layer (`make help` lists the targets).
+It enters `nix develop` when needed; `DEV=` uses the host tools.
 
 | Layer | Command | Needs | Run time | In CI |
 |---|---|---|---|---|
-| Format, lint, build, unit, doc and syntax gates | `./dev check` | none (no renderer, no display) | about 1 min | yes (every push) |
-| Unit | `./dev test unit` | none | 5 s | yes (inside `check`) |
-| Contract (headless IPC and protocol) | `./dev test contract` | Software renderer is chosen when no DRM render node is usable; no display | 20 s | manual dispatch (`check --full`) |
-| Unit + contract | `./dev test all` | as contract | 25 s | no |
-| Sanitizers (ASan, UBSan, unit) | `./dev sanitize` or `./dev test sanitize` | none | 1 min | no |
-| Render (blur pixel tests) | `meson test -C build --suite shale:render` | working GLES render device | 1 min | no |
+| Format, comments, docs and syntax gates | `make quick` | none | seconds | yes (every push) |
+| Lint (clang-tidy, Nix, workflows) | `make lint` | a build | 10 s | yes |
+| Static analyzer | `make analyze` | a build | 1 min | yes |
+| Unit | `make test-unit` | none | 5 s | yes |
+| Contract (headless IPC and protocol) | `make test-contract` | software renderer, no display | 20 s | blocked (shale-bf9.17: no udmabuf on hosted runners) |
+| Merge gate: quick, lint, unit | `make check` | none | about 30 s | pre-push hook |
+| Everything above, plus contract, analyzer, sanitizers | `make check-full` | as contract | about 3 min | no |
+| Sanitizers (ASan, UBSan, unit) | `make sanitize` | none | 1 min | yes |
+| Render (blur pixel tests) | `make test-render` | working GLES render device | 1 min | no |
 | Manual hardware pass | see [release checklist](release-checklist.md) | real TTY, DRM, input | hours | no |
 
-Set `WLR_RENDERER_FORCE_SOFTWARE=1` yourself to force the software renderer.
+Contracts run with `WLR_RENDERER_FORCE_SOFTWARE=1`; set it to 0 to use the GPU.
 A test that cannot run exits 77 and meson reports SKIP with a printed reason.
 `wayland_legacy-drm` prints `SKIP: no usable DRM render node` in that case.
 Run one test with `meson test -C build shale:<name> --print-errorlogs`.
@@ -24,7 +27,7 @@ manual (benchmarks and TTY tools run by hand: `phase2_*`,
 `perf_*`, `performance_*`, `memory_baseline.sh`, `baseline_sample.sh`,
 `phase4_*`, `paint_workflow.py`). `test/inventory.sh` prints the classes and
 fails on a file with none; it runs as the `inventory` unit test.
-`./dev run --timeout SECONDS` starts a real session that ends by itself.
+`make run ARGS="--timeout SECONDS"` starts a real session that ends by itself.
 
 ## Pure logic and unit tests
 
@@ -164,17 +167,16 @@ The first two check documented names and parser literals. The docs check
 verifies that every relative link in `README.md`, `CONTRIBUTING.md`, `AGENTS.md`
 and `docs/` resolves. None proves behavior or semantic correctness.
 
-`./dev check` runs `clang-format --dry-run --Werror` and `./dev lint`
+`make check` runs `clang-format --dry-run --Werror` and `make lint`
 (clang-tidy, zero warnings) on the C sources, and `bash -n` on the shell
 scripts. Use ShellCheck when it is available. Formatting and
 lint results must be recorded honestly when tools are missing.
 
 ## CI and hardware
 
-The existing workflow builds, formats, runs units and checks IPC verb presence
-on normal pushes/PRs; contracts currently run on manual dispatch. The docs link
-gate (`scripts/check-docs.py`) also runs there. Automatic renderer-capable contract
-CI remains TD-11.
+CI runs three jobs on the host toolchain (`DEV=`): `make quick lint analyze
+test-unit`, `make test-contract` and `make sanitize`. The contract job cannot run
+on hosted runners yet: their kernel has no `udmabuf` (shale-bf9.17).
 
 Real lock clients, physical input, monitor identities/reconnect, VT resume,
 portal/PipeWire/OBS/DMA-BUF, effect fidelity and full-workday soak are tracked in

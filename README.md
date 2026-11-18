@@ -21,14 +21,14 @@ the artifact-fix revision.
 With Nix: `nix develop` gives every tool, `nix build` builds the package and
 `nix run` starts it. Without Nix: `scripts/install-deps.sh` installs the
 dependencies with pacman (Arch) or apt (Debian/Ubuntu); `--dry-run` prints the
-commands. Then use `./dev` for everything:
+commands. Then use `make` for everything (`make help` lists the targets):
 
 ```sh
-./dev setup          # configure build/ and build-release/, enable the pre-push hook
-./dev run            # build and start shale (nested in a session, or on a TTY)
-./dev test           # unit suite; `./dev test all` adds the headless contracts
-./dev check          # every CI stage locally; the pre-push hook runs this
-./dev sanitize       # ASan/UBSan build and unit suite
+make hooks           # enable the pre-push hook
+make run             # build and start shale (nested in a session, or on a TTY)
+make test            # unit and headless contract suites
+make check           # the merge gate; the pre-push hook runs this
+make sanitize        # ASan/UBSan build and unit suite
 ```
 
 See [building](docs/building.md) for details.
@@ -116,7 +116,7 @@ FILE, rotated to `FILE.old` at 5 MiB. `shale --help` and `--version` (also on
 
 After migrating an existing checkout, preserve the old patched
 `subprojects/scenefx` outside that path before building, so Meson can fetch the
-new fallback. `./dev run --release` builds and
+new fallback. `make run-release` builds and
 launches Shale; no special rotation launcher or LD_LIBRARY_PATH override is
 needed. Screen rotation's blur correction is part of upstream SceneFX. Touch
 coordinates are mapped by Shale to the associated display's current transform,

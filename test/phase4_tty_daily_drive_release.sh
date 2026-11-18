@@ -20,7 +20,7 @@ if that directory doesn't exist yet). Pass --build-dir to point at a
 different build (e.g. a true \`release\` buildtype with -Db_ndebug=true,
 if you set one up separately).
 
-For a plain debug session use ./dev run --timeout SECONDS instead.
+For a plain debug session use make run ARGS="--timeout SECONDS" instead.
 
 Defaults:
   build dir: $BUILD_DIR
