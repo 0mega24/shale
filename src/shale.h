@@ -121,10 +121,13 @@ enum shale_fx_layer {
 /* Per-node blur render accounting, refreshed before each output frame. */
 struct shale_blur_stats {
 	enum shale_blur_path path;
+
 	/* Scene node that kept the backdrop live (compared, never
 	 * dereferenced: it may be gone by the time it is reported). */
 	const void *blocker;
+
 	enum shale_fx_layer blocker_layer;
+
 	/* Frames where damage reached the node: re-blurred vs served from the
 	 * background cache. */
 	uint64_t live_frames, cached_frames;
@@ -203,8 +206,7 @@ struct shale_anim_kind_spec {
 	double opacity_from, opacity_to;
 	double scale_from; /* box-center-anchored; scale_to is always 1.0 */
 	int offset_dx, offset_dy;    /* pixels, for slide profiles */
-	bool allow_scale_fullscreen; /* explicit opt-in; no built-in profile
-					sets this */
+	bool allow_scale_fullscreen; /* explicit opt-in; no profile sets it */
 };
 
 struct shale_anim_profile_def {
@@ -403,9 +405,11 @@ struct shale_config_entry {
 
 struct shale_config {
 	struct wl_list entries; /* shale_config_entry.link */
+
 	/* Hashed index over entries: effects code reads config on every
 	 * client commit, so lookups must not scan the list. */
 	struct shale_config_entry *buckets[SHALE_CONFIG_BUCKETS];
+
 	/* Scoped keys ("desktop:", "monitor:", "role:") present, so scoped
 	 * reads can skip building and probing keys that cannot exist. */
 	unsigned scoped_desktop, scoped_monitor, scoped_role;
@@ -541,10 +545,13 @@ struct shale_easymotion_label {
 struct shale_move_chord {
 	bool active;
 	uint32_t node_id; /* window being moved */
+
 	/* chosen drop target, 0 before the first key */
 	uint32_t target_id;
+
 	/* chosen empty desktop on another monitor */
 	uint32_t target_desktop_id;
+
 	struct wlr_scene_tree *hints; /* key badges for the possible motions */
 };
 
@@ -628,12 +635,15 @@ struct shale_idle_state {
 struct shale_perf_stats {
 	uint64_t start_ns;
 	uint64_t frames;
+
 	/* Frame events that had damage to render (frames counts every
 	 * frame event, including the idle one after each commit). */
 	uint64_t frames_rendered;
+
 	/* Damaged buffer pixels submitted by those frames, before blur
 	 * padding is added by the renderer. */
 	uint64_t damage_px;
+
 	uint64_t commit_ns_total;
 	uint64_t commit_ns_max;
 	uint64_t window_start_ns;
@@ -694,9 +704,11 @@ struct shale_server {
 	struct wlr_scene *scene;
 	struct wlr_scene_output_layout *scene_layout;
 	struct wlr_scene_tree *fx_layers[SHALE_FX_LAYER_COUNT];
+
 	/* Strongest configured blur.strength (0..1), folded into the scene's
 	 * global kernel so blur nodes can run at node strength 1.0. */
 	float blur_kernel_strength;
+
 	uint32_t xwayland_frame_extents_atom;
 	struct wlr_xwayland *xwayland;
 	struct wl_listener new_xwayland_surface;
@@ -840,9 +852,11 @@ struct shale_layer_surface {
 	struct wlr_scene_layer_surface_v1 *scene_layer_surface;
 	struct wlr_scene_blur *blur;
 	struct shale_blur_stats blur_stats;
+
 	/* blur_xray = "auto": xray while only the background lies under the
 	 * surface's bounds, live blur once another client's content does. */
 	bool blur_xray_auto;
+
 	struct shale_toplevel *restore_focus;
 	struct shale_toplevel *pending_activation;
 	struct shale_animation_state anim;
@@ -875,21 +889,28 @@ struct shale_output {
 	struct wlr_output *wlr_output;
 	struct wlr_scene_output *scene_output;
 	struct wlr_scene_optimized_blur *optimized_blur;
+
 	/* Frames rendered, and those that rebuilt the blurred background. */
 	uint64_t blur_frames, blur_cache_rebuilds;
+
 	struct shale_monitor *monitor;
+
 	/* Mirroring: a mirror copies mirror_source's frames; a source keeps
 	 * its latest committed buffer while anything mirrors it. */
 	struct shale_output *mirror_source;
+
 	/* Failed-commit backoff: retry on a timer instead of immediately. */
 	struct wl_event_source *retry_timer;
+
 	struct wlr_buffer *mirror_frame;
 	uint32_t mirror_frames; /* frames committed as a mirror */
 	uint32_t commit_failures;
 	uint32_t mirror_frame_seq;
+
 	/* A region mirror was placed overlapping its source and shows only
 	 * that part of it; mirror_x/y keep its layout position. */
 	int mirror_x, mirror_y;
+
 	bool mirror_from_config; /* started by a mirror.<name> key */
 	bool mirror_showing;	 /* last mirror frame showed the source */
 	bool mirror_region;
@@ -954,10 +975,12 @@ struct shale_toplevel {
 	struct wlr_output *foreign_output;
 	struct wlr_scene_tree *scene_tree;
 	struct wlr_scene_tree *content_tree;
+
 	/* A compositor-decoration-free scene used exclusively for portal window
 	 * capture. Keeping it separate from scene_tree prevents overlapping
 	 * windows and shell surfaces from leaking into a toplevel capture. */
 	struct wlr_scene *image_capture_scene;
+
 	struct wlr_scene_tree *image_capture_tree;
 	struct wlr_ext_image_capture_source_v1 *image_capture_source;
 	struct wlr_scene_blur *blur;
@@ -967,16 +990,20 @@ struct shale_toplevel {
 	struct wlr_scene_rect *dim_overlay;
 	struct wl_list corner_masks;
 	struct wl_event_source *close_timeout_timer;
+
 	/* Reconciled from the backdrop before rendering. */
 	struct shale_blur_stats blur_stats;
+
 	struct shale_animation_state anim;
 	struct shale_curve animation_curve_override;
 	double opacity;
 	double dim_inactive;
 	double applied_opacity;
 	struct shale_animation_effect applied_animation;
+
 	/* Profile kept across promote/demote so the window keeps its key. */
 	char scratchpad_profile[64];
+
 	char animation_profile_override[64];
 	struct wlr_box maximize_restore_box;
 	struct wlr_box scratchpad_box;
@@ -1052,9 +1079,11 @@ struct shale_popup {
 	struct wlr_box last_constraint;
 	bool have_constraint;
 	struct wlr_xdg_popup *xdg_popup;
+
 	/* Toplevel popups live in SHALE_FX_POPUP so sibling windows cannot
 	 * cover them; tree follows the parent's content tree. */
 	struct wlr_scene_tree *tree;
+
 	struct wlr_scene_tree *relative;
 	struct wl_listener relative_destroy;
 	struct wl_listener commit;

@@ -86,6 +86,7 @@ static int count_blur_excluded(struct shale_server *server) {
 
 struct blur_tally {
 	int active;
+
 	/* Sampling SceneFX's preblurred background cache instead of
 	 * re-blurring the live framebuffer every damaged frame. */
 	int cached;

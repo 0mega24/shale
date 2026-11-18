@@ -531,8 +531,7 @@ struct shale_close_snapshot_buffer {
 struct shale_close_snapshot {
 	struct wl_list link; /* server->close_snapshots */
 	struct wlr_scene_tree *tree;
-	struct wlr_box orig_box; /* == anim.box_from; the box `orig` above is
-				    relative to */
+	struct wlr_box orig_box; /* == anim.box_from; buffers' orig base */
 	int buffer_count;
 	struct shale_close_snapshot_buffer
 	    buffers[SHALE_CLOSE_SNAPSHOT_MAX_BUFFERS];
