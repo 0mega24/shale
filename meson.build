@@ -99,6 +99,8 @@ xdg_shell_protocol_c = custom_target('xdg-shell-server-protocol.c',
   output: 'xdg-shell-server-protocol.c',
   command: [wayland_scanner, 'private-code', '@INPUT@', '@OUTPUT@'])
 
+python3 = find_program('python3')
+
 subdir('src')
 subdir('shalec')
 subdir('test')
@@ -106,7 +108,6 @@ subdir('test')
 # IPC/config reference generated from the parser, compiled defaults and the
 # wiki on every build: build/reference.html. `ninja reference` also refreshes
 # contrib/reference-config.lua; `meson test reference_drift` fails on drift.
-python3 = find_program('python3')
 gen_reference = files('scripts/gen-reference.py')
 custom_target('reference-html',
   output: 'reference.html',
