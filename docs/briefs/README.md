@@ -1,6 +1,6 @@
 # Briefs
 
-One brief per worker job: `NNNN-slug.md`. The worker writes `NNNN.report.md`.
+One brief per worker job: `NNNN-slug.md`. The result goes in the worker's final message and bd notes.
 
 ## Template
 ```
@@ -14,9 +14,9 @@ Done when: exact commands that must pass, e.g.
   plus the focused regression test by name.
 ```
 
-## Report (NNNN.report.md)
+## Result (final message)
 - Each command run, exactly, and its output (trimmed to the result lines).
 - Files changed. Open questions. The MASTER.md update the orchestrator must make in the vault.
 
 A bd script from a brief (`NNNN-bd.sh`) is history after the orchestrator runs it.
-Move it to shale-wiki `archive/briefs/`; the report keeps its name.
+Move it to shale-wiki `archive/briefs/`. Old `NNNN.report.md` files are history.

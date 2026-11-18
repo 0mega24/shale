@@ -23,7 +23,7 @@ Use the system wlroots/SceneFX (pkg-config) or the Meson wrap fallbacks. `nix de
 ./dev sanitize           # ASan/UBSan unit run
 nix develop -c ./dev check   # same, with the pinned Nix toolchain (has clang-format)
 ```
-- Contracts and long runs: `hc run --bg --rm --name test-<id> -- meson test -C build --suite shale:contract`, then `hc wait test-<id>`.
+- The contract suite (`meson test -C build --suite shale:contract`) is slow: run it through hc (herdr skill).
 - If the renderer reports `no DRM FD available`, set `WLR_RENDERER_FORCE_SOFTWARE=1`.
 - `./dev run --release` launches a real session. Workers do not launch it.
 - Keep build dirs inside the checkout (`build/`, `build-release/`; both git-ignored).
@@ -49,20 +49,16 @@ nix develop -c ./dev check   # same, with the pinned Nix toolchain (has clang-fo
 - Scope or gate changes need a dated rationale in `docs/roadmap.md` (this is the decision record).
   Design rationale goes in `docs/design-notes.md`.
 - Every fix adds a focused regression test, registered in `test/meson.build`.
-- Style: `docs/STYLE_GUIDE.md` and `.clang-format`. Commits: CONTRIBUTING.md, subject line only, no AI trailers.
+- Style: `docs/STYLE_GUIDE.md` and `.clang-format`. Commits: CONTRIBUTING.md, subject line only.
 
 ## Orchestration (project part)
 - Worktrees: `git worktree add ../shale-<id> -b <id>`; run `meson setup build` inside it.
 - Before merge the orchestrator reruns: compile, `shale:unit`, the three CI gate scripts, clang-format,
   and `shale:contract` when the change touches compositor behavior. Plus the brief's own "Done when:".
-- Codex workers cannot build in a new worktree or run headless contracts. For comment-only
-  changes, prove "no code change" with `gcc -fpreprocessed -dD -E -P` on HEAD and the new file.
-  Give build- or contract-bound work to a Claude worker, or rerun the checks as orchestrator.
-- The user's uncommitted edits may overlap a worker branch. Back up `git diff`, stash only the
-  overlapping files, fast-forward, pop, and compare the changed lines before you push.
-- Briefs: docs/briefs/NNNN-slug.md, reports NNNN.report.md (template in docs/briefs/README.md).
+- Codex workers cannot build here (SceneFX wrap needs network). For comment-only changes, prove
+  "no code change" with `gcc -fpreprocessed -dD -E -P` on HEAD and the new file.
+- Brief template: docs/briefs/README.md.
 
 ## Session start and end
-- Start: read AGENTS.md, `docs/roadmap.md` (status and fix order), docs/progress.md, docs/known-issues.md, `bd ready`.
-- End: one dated line in docs/progress.md; tool gotchas in docs/known-issues.md; status, debt and
-  decisions in bd and `docs/roadmap.md`; run the reflect skill.
+Default, plus: read `docs/roadmap.md` (status and fix order) at the start; at the end, status, debt and
+decisions go in bd and `docs/roadmap.md`.
