@@ -611,7 +611,6 @@ struct shale_overview {
 	uint32_t pending_desktop_id;
 	xkb_keysym_t release_key;
 	xkb_keysym_t suppress_release;
-	uint32_t suppress_button_release;
 };
 
 #define SHALE_MAX_IDLE_ENTRIES 16

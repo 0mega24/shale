@@ -1529,17 +1529,15 @@ bool shale_overview_handle_motion(struct shale_server *server) {
 	return true;
 }
 
+/* Only presses are consumed. A release always goes to the seat: wlr_seat
+ * drops a release whose press it did not get, and a lost release leaves the
+ * button held there, which drops every later press of it. */
 bool shale_overview_handle_button(struct shale_server *server, uint32_t button,
 				  bool pressed) {
-	if (!server->overview.active) {
-		if (!pressed &&
-		    server->overview.suppress_button_release == button) {
-			server->overview.suppress_button_release = 0;
-			return true;
-		}
+	if (!server->overview.active || !pressed) {
 		return false;
 	}
-	if (pressed && server->overview.phase != SHALE_OVERVIEW_CLOSING) {
+	if (server->overview.phase != SHALE_OVERVIEW_CLOSING) {
 		struct shale_overview_card *card =
 		    card_at(server, server->cursor->x, server->cursor->y);
 		struct shale_overview_workspace *workspace =
@@ -1554,14 +1552,12 @@ bool shale_overview_handle_button(struct shale_server *server, uint32_t button,
 			select_card(server, card);
 		}
 		if (button == BTN_LEFT && has_strip && workspace != NULL) {
-			server->overview.suppress_button_release = button;
 			if (card != NULL) {
 				commit_selected(server);
 			} else {
 				commit_workspace(server);
 			}
 		} else if (button == BTN_LEFT && card != NULL) {
-			server->overview.suppress_button_release = button;
 			commit_selected(server);
 		} else if (button == BTN_MIDDLE && card != NULL) {
 			dispatch_action(server, "node -c {}", card->node_id);
