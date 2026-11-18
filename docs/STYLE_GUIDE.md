@@ -25,10 +25,27 @@ when they are project-scoped. File-local helpers stay unprefixed and `static`.
 Keep code comments to one or two lines. If a rationale needs more space, move it
 to `docs/design-notes.md` and leave a short pointer comment in code.
 
-Use complete sentences for standalone comments. Struct fields may use short
-trailing annotations when the type and name do not fully express the invariant;
-do not interrupt a field group with implementation-history commentary. Comments
-explain current behavior or constraints, not the sequence of past fixes.
+Use complete sentences for standalone comments. Comments explain current
+behavior or constraints, not the sequence of past fixes.
+
+### Definition blocks
+
+A definition block is a run of members with no blank line between them: struct
+or union fields, enum variants, or a run of file-scope `static` or `const`
+objects.
+
+- In one block, every member has a comment above it, or no member does.
+- A member with a comment above it gets a blank line before and after it. A
+  fully documented block is spaced out, not stacked.
+- A note on one member goes at the end of its line, within 100 columns (the
+  80-column clang-format limit applies first). Do not wrap it to a second line.
+- A longer note goes in the doc comment of the enclosing struct or enum, or
+  above a const run with a blank line after it. Otherwise, delete it.
+- Function bodies and initializers are not checked. Comments between
+  statements are permitted there.
+
+`scripts/check-comment-blocks.py` checks these rules, and `./dev check` runs it.
+`NOLINT` and `clang-format on/off` comments are not doc comments.
 
 Do not delete safety rationale. Preserve teardown ordering notes, protocol
 workarounds, and unconfirmed-root-cause notes in design docs before trimming.

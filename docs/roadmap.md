@@ -100,6 +100,15 @@ A change with a narrower gate can start when its prerequisite ids are closed.
 
 Each scope or gate change has a dated entry here. Design rationale is in [design notes](design-notes.md).
 
+### 2026-11-13: comment-block gate
+
+`./dev check` (so CI and the pre-push hook) runs
+`scripts/check-comment-blocks.py` on the formatted C sources. It applies the
+definition-block rules in the [style guide](STYLE_GUIDE.md#definition-blocks):
+documented members are spaced out, blocks are not mixed, and trailing notes do
+not wrap. Reason: stacked doc comments between fields hide which field a note is
+for. The baseline fix only adds blank lines and shortens two trailing notes.
+
 ### 2026-11-12: clang-tidy lint gate
 
 `./dev check` (so CI and the pre-push hook) runs `./dev lint`: clang-tidy with

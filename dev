@@ -227,6 +227,8 @@ cmd_check() {
 
 	stage "format"
 	clang-format --dry-run --Werror "${FORMAT_FILES[@]}"
+	stage "comment blocks"
+	python3 scripts/check-comment-blocks.py "${FORMAT_FILES[@]}"
 	stage "compile"
 	meson compile -C $B
 	stage "lint"
