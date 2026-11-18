@@ -711,6 +711,7 @@ struct shale_server {
 	uint32_t xwayland_frame_extents_atom;
 	struct wlr_xwayland *xwayland;
 	struct wl_listener new_xwayland_surface;
+	struct wl_listener xwayland_ready;
 
 	struct wlr_xdg_shell *xdg_shell;
 	struct wl_listener new_xdg_toplevel;

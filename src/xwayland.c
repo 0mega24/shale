@@ -716,6 +716,17 @@ static void new_xwayland_surface(struct wl_listener *listener, void *data) {
 	wl_signal_add(&surface->events.set_class, &toplevel->set_class);
 }
 
+/* Each lazy start is a new X server. wlroots drops the seat when an idle
+ * server exits (no clipboard sync after a restart), and atoms from the old
+ * server are invalid. */
+static void xwayland_ready(struct wl_listener *listener, void *data) {
+	(void)data;
+	struct shale_server *server =
+	    wl_container_of(listener, server, xwayland_ready);
+	wlr_xwayland_set_seat(server->xwayland, server->seat);
+	server->xwayland_frame_extents_atom = 0;
+}
+
 static bool start_xwayland(struct shale_server *server) {
 	if (server->xwayland != NULL) {
 		return true;
@@ -734,6 +745,8 @@ static bool start_xwayland(struct shale_server *server) {
 	server->new_xwayland_surface.notify = new_xwayland_surface;
 	wl_signal_add(&server->xwayland->events.new_surface,
 		      &server->new_xwayland_surface);
+	server->xwayland_ready.notify = xwayland_ready;
+	wl_signal_add(&server->xwayland->events.ready, &server->xwayland_ready);
 	if (server->xwayland->display_name != NULL) {
 		setenv("DISPLAY", server->xwayland->display_name, true);
 		shale_session_import_environment();
@@ -761,6 +774,7 @@ void shale_xwayland_finish(struct shale_server *server) {
 	}
 	unset_xwayland_display(server);
 	wl_list_remove(&server->new_xwayland_surface.link);
+	wl_list_remove(&server->xwayland_ready.link);
 	wlr_xwayland_destroy(server->xwayland);
 	server->xwayland = NULL;
 }
