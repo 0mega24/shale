@@ -25,6 +25,7 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
         with:
           fetch-depth: 0
+          persist-credentials: false
       - id: changes
         env:
           EVENT_NAME: ${{ github.event_name }}
@@ -69,6 +70,8 @@ jobs:
         name: Check out repository
         if: needs.detect.outputs.docs_only != 'true'
         uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
       - &cache
         name: Cache Meson downloads
         if: needs.detect.outputs.docs_only != 'true'
@@ -81,7 +84,7 @@ jobs:
         # --init: tini as PID 1 reaps orphaned processes (test_child needs it).
         run: >-
           docker run --rm --init -v "$PWD:/w" -w /w archlinux:base-devel
-          sh scripts/ci-container.sh ./dev check
+          sh scripts/ci-container.sh make quick lint analyze test-unit DEV=
 
   contract:
     name: headless IPC contract
@@ -103,7 +106,7 @@ jobs:
           docker run --rm --init --device /dev/udmabuf
           -e WLR_RENDERER_FORCE_SOFTWARE=1 -v "$PWD:/w" -w /w archlinux:base-devel
           sh scripts/ci-container.sh sh -c
-          './dev check --full && python3 scripts/ci-skip-gate.py build/meson-logs/testlog.json'
+          'make test-contract DEV= && python3 scripts/ci-skip-gate.py build/meson-logs/testlog.json'
 
   sanitize:
     name: address and undefined behavior sanitizers
@@ -118,4 +121,4 @@ jobs:
         if: needs.detect.outputs.docs_only != 'true'
         run: >-
           docker run --rm --init -v "$PWD:/w" -w /w archlinux:base-devel
-          sh scripts/ci-container.sh ./dev sanitize
+          sh scripts/ci-container.sh make sanitize DEV=
