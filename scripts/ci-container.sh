@@ -3,7 +3,7 @@
 # Installs the build dependencies, then runs the arguments in the checkout.
 set -eu
 pacman -Syu --noconfirm --needed \
-	cairo clang gcc git libxkbcommon luajit meson ninja pango pixman \
+	cairo clang gcc git grim libxkbcommon luajit meson ninja pango pixman \
 	pkgconf python python-pillow wayland wayland-protocols wlroots0.20 \
 	xorg-xwayland typos actionlint zizmor
 # Same clang-format as the flake (nix develop); Arch ships a newer one.
