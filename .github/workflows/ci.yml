@@ -17,7 +17,7 @@ concurrency:
 jobs:
   detect:
     if: github.event.pull_request.draft != true
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, nixmox, fast]
     timeout-minutes: 5
     outputs:
       docs_only: ${{ steps.changes.outputs.docs_only }}
@@ -63,7 +63,7 @@ jobs:
     name: build and unprivileged tests
     if: github.event.pull_request.draft != true
     needs: detect
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, nixmox, big]
     timeout-minutes: 30
     steps:
       - &checkout
@@ -90,7 +90,7 @@ jobs:
     name: headless IPC contract
     if: github.event.pull_request.draft != true
     needs: detect
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, nixmox, big]
     timeout-minutes: 45
     steps:
       - *checkout
@@ -99,7 +99,8 @@ jobs:
         if: needs.detect.outputs.docs_only != 'true'
         # wlroots allocates software-renderer buffers from /dev/udmabuf when
         # there is no GPU. A missing module fails this step, not a test.
-        run: sudo modprobe udmabuf && ls -l /dev/udmabuf
+        # Self-hosted runners have udmabuf built into the kernel, where modprobe fails.
+        run: (test -e /dev/udmabuf || sudo modprobe udmabuf) && ls -l /dev/udmabuf
       - name: Local CI with contract suite
         if: needs.detect.outputs.docs_only != 'true'
         run: >-
@@ -112,7 +113,7 @@ jobs:
     name: address and undefined behavior sanitizers
     if: github.event.pull_request.draft != true
     needs: detect
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, nixmox, big]
     timeout-minutes: 30
     steps:
       - *checkout
