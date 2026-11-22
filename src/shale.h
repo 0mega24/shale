@@ -1665,6 +1665,7 @@ bool shale_overview_tick(struct shale_server *server, uint32_t now);
 void shale_overview_mark_dirty(struct shale_server *server, uint32_t node_id);
 void shale_overview_request_rebuild(struct shale_server *server);
 
+void shale_child_reset_signals(void);
 void shale_child_watch(struct shale_server *server, pid_t pid);
 void shale_child_reap(struct shale_server *server);
 void shale_child_terminate_all(struct shale_server *server);

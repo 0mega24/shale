@@ -6,10 +6,20 @@
 
 #include "shale.h"
 
+/* Runs in a forked child: exec keeps the signal mask and ignored signals, and shale blocks its
+ * event-loop signals and ignores SIGPIPE. */
+void shale_child_reset_signals(void) {
+	sigset_t none;
+	sigemptyset(&none);
+	sigprocmask(SIG_SETMASK, &none, NULL);
+	signal(SIGPIPE, SIG_DFL);
+}
+
 pid_t shale_spawn_command(struct shale_server *server, const char *cmd) {
 	pid_t pid = fork();
 	if (pid == 0) {
 		setsid();
+		shale_child_reset_signals();
 		execl("/bin/sh", "sh", "-c", cmd, (void *)NULL);
 		_exit(1);
 	} else if (pid > 0) {
