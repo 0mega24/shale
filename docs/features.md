@@ -22,7 +22,7 @@ Status values:
 | Keyboard move chords | done | Move a window with keys, with the same result as drag and drop. | |
 | Committed and pending geometry | partial | Resize and fullscreen show correct frames while a client is slow to commit. | shale-bf9.10 |
 | BSP overflow policy | done | When a split is too small, the new window floats. Only `float` is accepted. | |
-| Scrolling layout | later | A niri-style desktop: an endless strip of columns that scrolls to the focused window. Needs a line budget first. | shale-7v6.1 |
+| Scrolling layout | later | A niri-style desktop: an endless strip of columns that scrolls to the focused window. Needs a size estimate and a roadmap entry first. | shale-7v6.1 |
 | Scratchpad | done | Named windows outside the tree that show and hide on command. | shale-9nc.4, shale-9nc.6 |
 | Sticky windows | partial | The flag, selectors and rules exist. The cross-desktop visibility policy is not defined. | shale-7v6.3 |
 | Window rules | done | Match app id, class or title, then set floating, desktop, monitor, effects and other properties. | |
