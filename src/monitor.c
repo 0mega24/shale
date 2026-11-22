@@ -331,14 +331,27 @@ struct shale_desktop *shale_monitor_add_desktop(struct shale_server *server,
 	return d;
 }
 
-static bool remove_empty_desktop(struct shale_monitor *m, struct shale_desktop *d, char *err,
-				 size_t errlen) {
-	if (d->root != NULL) {
-		const char *name = "0";
-		if (d->name[0] != '\0') {
-			name = d->name;
+/* Floating windows are outside the tree, so an empty tree alone is not an empty desktop. */
+static bool require_empty_desktop(struct shale_server *server, const struct shale_desktop *d,
+				  char *err, size_t errlen) {
+	bool empty = d->root == NULL;
+	struct shale_floating_entry *entry;
+	wl_list_for_each(entry, &server->floating.entries, link) {
+		if (entry->desktop == d) {
+			empty = false;
+			break;
 		}
-		snprintf(err, errlen, "desktop '%s' is not empty, cannot remove", name);
+	}
+	if (!empty) {
+		snprintf(err, errlen, "desktop '%s' is not empty, cannot remove",
+			 d->name[0] != '\0' ? d->name : "0");
+	}
+	return empty;
+}
+
+static bool remove_empty_desktop(struct shale_server *server, struct shale_monitor *m,
+				 struct shale_desktop *d, char *err, size_t errlen) {
+	if (!require_empty_desktop(server, d, err, errlen)) {
 		return false;
 	}
 	if (d == m->desk) {
@@ -381,7 +394,7 @@ bool shale_monitor_reset_desktops(struct shale_server *server, struct shale_moni
 
 	while (d != NULL) {
 		struct shale_desktop *next = d->next;
-		if (!remove_empty_desktop(m, d, err, errlen)) {
+		if (!remove_empty_desktop(server, m, d, err, errlen)) {
 			return false;
 		}
 		d = next;
@@ -932,12 +945,7 @@ bool shale_desktop_remove(struct shale_server *server, struct shale_desktop *d, 
 		return false;
 	}
 	struct shale_monitor *m = d->monitor;
-	if (d->root != NULL) {
-		const char *name = "0";
-		if (d->name[0] != '\0') {
-			name = d->name;
-		}
-		snprintf(err, errlen, "desktop '%s' is not empty, cannot remove", name);
+	if (!require_empty_desktop(server, d, err, errlen)) {
 		return false;
 	}
 	if (d->prev == NULL && d->next == NULL) {

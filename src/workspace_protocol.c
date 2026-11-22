@@ -192,15 +192,6 @@ static struct shale_monitor *from_group(struct shale_server *s,
 	struct workspace_group *entry = handle ? handle->data : NULL;
 	return entry ? monitor(s, entry->id) : NULL;
 }
-static bool has_floating(struct shale_server *s, struct shale_desktop *d) {
-	struct shale_floating_entry *entry;
-	wl_list_for_each(entry, &s->floating.entries, link) {
-		if (entry->desktop == d) {
-			return true;
-		}
-	}
-	return false;
-}
 static void committed(struct wl_listener *listener, void *data) {
 	struct shale_workspaces *state = wl_container_of(listener, state, commit);
 	struct shale_server *s = state->server;
@@ -244,7 +235,7 @@ static void committed(struct wl_listener *listener, void *data) {
 			break;
 		case WLR_EXT_WORKSPACE_V1_REQUEST_REMOVE:
 			d = from_handle(s, request->remove.workspace);
-			if (d && !has_floating(s, d)) {
+			if (d) {
 				shale_desktop_remove(s, d, err, sizeof(err));
 			}
 			break;
