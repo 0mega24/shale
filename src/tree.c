@@ -920,7 +920,17 @@ bool shale_tree_split_leaf_even(struct shale_server *server, enum shale_dir dir,
 
 void shale_tree_merge_desktops(struct shale_server *server, struct shale_desktop *dest,
 			       struct shale_desktop *src) {
-	if (dest == NULL || src == NULL || src->root == NULL) {
+	if (dest == NULL || src == NULL) {
+		return;
+	}
+	/* The caller frees src, so floating windows move with it even when src has no tiles. */
+	struct shale_floating_entry *entry;
+	wl_list_for_each(entry, &server->floating.entries, link) {
+		if (entry->desktop == src) {
+			entry->desktop = dest;
+		}
+	}
+	if (src->root == NULL) {
 		return;
 	}
 	if (dest->root == NULL) {
