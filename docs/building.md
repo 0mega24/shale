@@ -34,6 +34,16 @@ host it uses `build/`, `build-release/` and `build-asan/`.
 Contracts always use the software renderer (`WLR_RENDERER_FORCE_SOFTWARE=1`), so
 the result does not depend on the GPU.
 
+Analysis targets write reports. They are not gates and always exit 0 on findings:
+
+| Target | Tool | Report |
+| --- | --- | --- |
+| `make complexity` | lizard | Functions over 100 lines or cyclomatic complexity 20. |
+| `make dupes` | lizard | Duplicated code blocks. |
+| `make cppcheck` | cppcheck | Warnings and unused functions. |
+| `make coverage` | gcovr | Line coverage of the unit and contract suites, HTML in `build-nix-cov/coverage/`. |
+| `make iwyu` | include-what-you-use | Includes to add or remove (`FILES="src/tree.c"` for some files). |
+
 ## Run nested or on a TTY
 
 `make run` uses the host toolchain and `build/`, because a real session needs the

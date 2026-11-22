@@ -130,14 +130,21 @@
           packages = with pkgs; [
             actionlint
             clang-tools
+            cppcheck
             deadnix
+            gcovr
             git
+            include-what-you-use
             nixfmt
             statix
             typos
             zizmor
             # Pillow: the screenshot and X11 render contracts compare pixels.
-            (python3.withPackages (ps: [ ps.pillow ]))
+            # lizard: function complexity and copies (make complexity, make dupes).
+            (python3.withPackages (ps: [
+              ps.lizard
+              ps.pillow
+            ]))
             # Headless contracts: the software renderer and the X11 server.
             mesa
             xwayland
