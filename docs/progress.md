@@ -19,3 +19,4 @@ Session log only, newest last. Status and plans live in bd and `docs/roadmap.md`
 - 2026-11-20: size plan: new line targets (src+shalec 30k then 27k, test 20k, after the reformat), 6 lean beads (shale-tzy.5.7, .5.8, .1.23, .2.12, .4.8, .7.23), shale-tzy.5.6 rewritten as a shared test client library.
 - 2026-11-22: make run and run-release use the GPU again (WLR_RENDERER_FORCE_SOFTWARE=0 for those targets). Since ce9cc47 (2026-11-18) the global export put real sessions on llvmpipe: slow frames and screen artifacts.
 - 2026-11-22: lean dig with 12 Haiku workers filed (shale-bf9.37 to .41, shale-tzy.6.17 to .6.23, .9.7, .9.8, .1.24 to .1.28); pull request workflow; PR #2 (tooling, GPU fix, docs) and PR #3 (shale-tzy.2.1 reformat, C 51,253 -> 47,141 lines) open.
+- 2026-11-22: PR #4 merged (shale-tzy.1.16): the contract job reaches the suite on the nixmox runners; 61 pass, 11 fail (shale-bf9.17).
