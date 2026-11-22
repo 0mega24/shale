@@ -635,3 +635,4 @@ test('cli_contract', find_program('cli_contract.sh'), suite: 'contract', timeout
 
 test('inventory', find_program('inventory.sh'), suite: 'unit', timeout: 10)
 test('comment_blocks_check', python3, args: [files('comment_blocks_check.py')], suite: 'unit', timeout: 10)
+test('line_budget_check', python3, args: [files('line_budget_check.py')], suite: 'unit', timeout: 10)

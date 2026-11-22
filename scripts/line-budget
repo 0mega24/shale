@@ -1,0 +1,6 @@
+# Line budgets for tracked files (make budget). Lower a budget when cleanup lands; a raise needs a
+# dated entry in docs/roadmap.md. Targets: code 30,000 then 27,000; test 20,000.
+# scope  budget  git pathspecs
+code     34773   src shalec
+test     24569   test
+docs     11290   docs *.md

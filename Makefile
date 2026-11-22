@@ -76,7 +76,7 @@ clean: ## Remove every build dir (host and Nix sets)
 	rm -rf build build-release build-asan build-cov build-nix build-nix-release build-nix-asan build-nix-cov
 
 ##@ Quality
-.PHONY: fmt fmt-check comments lint lint-nix lint-actions typos analyze docs-check shell-check
+.PHONY: fmt fmt-check comments lint lint-nix lint-actions typos analyze docs-check shell-check budget
 fmt: ## Format C and Nix files
 	$(C_FILES) | xargs -0 $(DEV) clang-format -i
 	$(DEV) nixfmt flake.nix
@@ -116,6 +116,9 @@ docs-check: ## Doc links, IPC verb coverage and the user-surface reference
 shell-check: ## bash -n on every shell script
 	git ls-files -z -- '*.sh' .githooks/pre-push | xargs -0 -n1 $(DEV) bash -n
 
+budget: ## Line budgets for code, tests and docs (scripts/line-budget)
+	$(DEV) python3 scripts/check-line-budget.py
+
 ##@ Tests
 .PHONY: test test-unit test-contract test-render sanitize
 test: build ## Unit and headless contract suites (about 25 s)
@@ -138,8 +141,8 @@ sanitize: $(B)-asan/build.ninja ## ASan and UBSan build, then the unit suite
 ##@ Aggregate
 .PHONY: quick check check-full fix
 # Aggregates enter the dev shell once: each `nix develop` costs about a second.
-quick: ## No-compile checks: format, comments, docs, shell syntax, spelling (seconds)
-	$(DEV) $(MAKE) -j --output-sync=target fmt-check comments docs-check shell-check typos
+quick: ## No-compile checks: format, comments, docs, shell syntax, spelling, line budgets (seconds)
+	$(DEV) $(MAKE) -j --output-sync=target fmt-check comments docs-check shell-check typos budget
 
 # Contracts are in check-full until the X11 render contracts pass in the full suite (shale-bf9.20).
 check: ## Merge gate: quick, then build, lint and unit tests in parallel (the pre-push hook runs it)
