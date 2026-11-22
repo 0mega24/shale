@@ -102,6 +102,24 @@ A change with a narrower gate can start when its prerequisite ids are closed.
 
 Each scope or gate change has a dated entry here. Design rationale is in [design notes](design-notes.md).
 
+### 2026-11-22: native responsibility
+
+A feature is native only when it transforms real client surfaces in the scene, owns input or
+focus atomically, must stay safe while the shell is dead, or needs state only the compositor
+has. Other UI goes in the shell (shale-desktop Quickshell) on top of `shalec` and standard
+protocols. No plugin runtime. Results: the Overview core stays native and is frozen at its
+current modes; its UI extensions are closed (shale-2cc.4, .5, .8, .9, .10, .11). EasyMotion moves
+to Quickshell, which also drops cairo and pango (shale-mux.17). The screenshot and clipboard
+IPC wrappers are dropped (shale-7v6.6). The application rule catalogue goes to the user config
+in shale-desktop (shale-7v6.5).
+Also closed as YAGNI: Overview transition logging (shale-2cc.7) and richer events as a feature
+of their own (shale-7v6.2). Hidden-window previews need no setting: a window is not suspended
+while a capture session holds it (shale-2cc.13), so OBS window sources and shell previews stay
+live across desktop switches. Tests: a test exists because a user-visible behavior or a promise
+breaks without it; unit tests are for the mission-critical parts; no coverage target
+(shale-tzy.1.29 to .1.31). Line budgets and a copied-code cap become gates (shale-tzy.2.12,
+shale-tzy.2.13); the user approved the build change.
+
 ### 2026-11-22: pull request workflow
 
 All changes go through pull requests: one bd task, one tdm space, one branch and one pull request,
