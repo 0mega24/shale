@@ -102,6 +102,17 @@ A change with a narrower gate can start when its prerequisite ids are closed.
 
 Each scope or gate change has a dated entry here. Design rationale is in [design notes](design-notes.md).
 
+### 2026-11-22: native responsibility
+
+A feature is native only when it transforms real client surfaces in the scene, owns input or
+focus atomically, must stay safe while the shell is dead, or needs state only the compositor
+has. Other UI goes in the shell (shale-desktop Quickshell) on top of `shalec` and standard
+protocols. No plugin runtime. Results: the Overview core stays native and is frozen at its
+current modes; its UI extensions are closed (shale-2cc.4, .5, .8, .9, .10, .11). EasyMotion moves
+to Quickshell, which also drops cairo and pango (shale-mux.17). The screenshot and clipboard
+IPC wrappers are dropped (shale-7v6.6). The application rule catalogue goes to the user config
+in shale-desktop (shale-7v6.5).
+
 ### 2026-11-22: pull request workflow
 
 All changes go through pull requests: one bd task, one tdm space, one branch and one pull request,

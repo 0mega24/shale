@@ -27,8 +27,7 @@ Status values:
 | Scratchpad | done | Named windows outside the tree that show and hide on command. | shale-9nc.4, shale-9nc.6 |
 | Sticky windows | partial | The flag, selectors and rules exist. The cross-desktop visibility policy is not defined. | shale-7v6.3 |
 | Window rules | done | Match app id, class or title, then set floating, desktop, monitor, effects and other properties. | |
-| Application rule catalogue | planned | Tested rules for common applications (Electron dialogs, launchers, file pickers). | shale-7v6.5 |
-| EasyMotion | done | Labels on each window; type a label to focus that window. | shale-mux.8 |
+| EasyMotion | done | Labels on each window; type a label to focus that window. Moves to the Quickshell shell (shale-desktop). | shale-mux.17 |
 
 ## Desktops and monitors
 
@@ -47,14 +46,8 @@ Status values:
 
 | Feature | Status | Definition | bd |
 | --- | --- | --- | --- |
-| Overview modes | partial | Exposé, window switcher, workspace carousel and Activities view on the connected monitors. | shale-2cc.1, shale-2cc.2 |
+| Overview modes | partial | Exposé, window switcher, workspace carousel and Activities view on the connected monitors. The native core is frozen at these modes. | shale-2cc.1, shale-2cc.2 |
 | Live previews | partial | Visible previews update while Overview is open. Hidden clients are not forced to repaint. | shale-2cc.3 |
-| Labels and jump keys | planned | Each card has a label and a key that focuses it. | shale-2cc.4 |
-| Drag cards to desktops | planned | Drag a card to another desktop section to move the window. | shale-2cc.5 |
-| Gesture navigation | planned | Four-finger toggle and three-finger section navigation on a touchpad. | shale-2cc.8 |
-| Parked and collapsed role previews | planned | Overview shows windows of parked or collapsed roles. | shale-2cc.9 |
-| Scratchpad previews | planned | Overview shows scratchpad windows. | shale-2cc.10 |
-| Create and remove desktops in Overview | planned | Desktop ring changes from inside Overview. | shale-2cc.11 |
 | Force-live hidden previews | deferred | Opt-in repaint of hidden clients for previews. Needs a user decision. | shale-2cc.12 |
 
 ## Effects and animation
@@ -95,13 +88,15 @@ Status values:
 | Input methods | partial | IME relay for text input. | shale-y41.5 |
 | Xwayland | partial | X11 applications, including popups and override-redirect windows. | shale-y41.3 |
 | Screen capture | partial | Output and window capture for grim, OBS and portals. Real-client validation is open. | shale-y41.7 |
-| Screenshot and clipboard IPC | planned | `shalec` commands that wrap capture and clipboard. | shale-7v6.6 |
 | Session files | partial | `shale-session`, a wayland-sessions entry and portal configuration. | shale-y41.6 |
 
 ## Out of scope
 
 Shale does not include status bars or widgets, a plugin runtime, third-party
 extensions, custom Wayland protocols, custom shaders, or patched wlroots or SceneFX.
+UI that a shell can build from `shalec` and standard protocols (Overview extensions,
+window labels, screenshot wrappers, application rule sets) belongs in the shell or the user
+config, not in the compositor.
 
 ## Wayland protocols
 
