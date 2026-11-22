@@ -670,7 +670,44 @@ static void test_malformed_inputs(void) {
 	}
 }
 
+/* shale-bf9.29: number arguments are checked; atof() took 'banana' as 0. */
+static void test_node_number_arguments(void) {
+	static const struct {
+		char *argv[5];
+		int argc;
+		bool ok;
+		const char *flag;
+	} cases[] = {
+	    {{"node", "-r", "0.3"}, 3, true, NULL},
+	    {{"node", "-r", "banana"}, 3, false, "-r"},
+	    {{"node", "-r", "5"}, 3, false, "-r"},
+	    {{"node", "-r", "nan"}, 3, false, "-r"},
+	    {{"node", "-r", "0"}, 3, false, "-r"},
+	    {{"node", "-o", "0.7"}, 3, true, NULL},
+	    {{"node", "-o", "1"}, 3, false, "-o"},
+	    {{"node", "-o", "0.5x"}, 3, false, "-o"},
+	    {{"node", "-v", "10", "-20"}, 4, true, NULL},
+	    {{"node", "-v", "10", "y"}, 4, false, "-v"},
+	    {{"node", "-v", "1e30", "0"}, 4, false, "-v"},
+	    {{"node", "-z", "left", "5", "6"}, 5, true, NULL},
+	    {{"node", "-z", "left", "", "6"}, 5, false, "-z"},
+	    {{"node", "-z", "top", "5", "inf"}, 5, false, "-z"},
+	};
+	for (size_t i = 0; i < sizeof(cases) / sizeof(cases[0]); i++) {
+		struct ipc_command cmd;
+		char err[256] = "";
+		bool ok = ipc_parse(cases[i].argc, (char **)cases[i].argv, &cmd, err, sizeof(err));
+		CHECK(ok == cases[i].ok);
+		if (!ok && cases[i].flag != NULL && strstr(err, cases[i].flag) == NULL) {
+			fprintf(stderr, "FAIL case %zu: error '%s' does not name %s\n", i, err,
+				cases[i].flag);
+			failures++;
+		}
+	}
+}
+
 int main(void) {
+	test_node_number_arguments();
 	test_focus_uses_command_target();
 	test_node_focus();
 	test_node_selector_filters();
