@@ -1606,11 +1606,14 @@ static void test_unplug_monitor_migrates_floating_toplevel(void) {
 	toplevel.node = &n;
 	toplevel.floating_entry = &entry;
 	entry.toplevel = &toplevel;
+	entry.desktop = b->desk;
 	wl_list_insert(&server.floating.entries, &entry.link);
 
 	CHECK(shale_toplevel_monitor(&server, &toplevel) == b);
 	shale_monitor_unbind_output(&server, b);
 	CHECK(server.mon_head == a && server.mon_tail == a);
+	/* shale-bf9.22: b's visible desktop is merged and freed; the entry must not keep it. */
+	CHECK(entry.desktop == a->desk);
 	CHECK(shale_toplevel_monitor(&server, &toplevel) == a);
 	CHECK(n.rectangle.x >= a->rectangle.x);
 	CHECK(n.rectangle.x + n.rectangle.width <= a->rectangle.x + a->rectangle.width);
