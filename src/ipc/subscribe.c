@@ -3,6 +3,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/uio.h>
 #include <unistd.h>
 
 #include "ipc.h"
@@ -185,10 +186,10 @@ static void build_terse(const struct shale_event *e, char *out, size_t outlen) {
 			 e->desktop_id, e->node_id, e->str_val);
 		break;
 	case EVENT_REPORT:
-		snprintf(out, outlen, "report %s", e->str_val);
+		snprintf(out, outlen, "report "); /* the caller appends e->text */
 		break;
 	case EVENT_CONFIG_RELOAD_ERROR:
-		snprintf(out, outlen, "config_reload_error %.379s", e->lua_error);
+		snprintf(out, outlen, "config_reload_error ");
 		break;
 	case EVENT_IDLE_STATE:
 		snprintf(out, outlen, "idle_state %s", e->str_val);
@@ -331,30 +332,33 @@ static bool filter_matches(struct shale_ipc_connection *conn, enum shale_event_t
 void shale_ipc_emit(struct shale_server *server, struct shale_event *event) {
 	shale_workspaces_schedule(server);
 	struct shale_ipc_connection *conn, *tmp;
-	char lines[2][512];
-	size_t lengths[2] = {0};
+	/* Each format is built once per event. A line is written in one writev, with no fixed
+	 * line buffer, so a long report or error is never cut. */
+	char *json = NULL;
+	char terse[400] = "";
+	char *text = (char *)(event->text != NULL ? event->text : "");
 	wl_list_for_each_safe(conn, tmp, &server->ipc.connections, link) {
 		if (!conn->subscribed || !filter_matches(conn, event->type)) {
 			continue;
 		}
-		int format = conn->json ? 1 : 0;
-		if (lengths[format] == 0) {
-			if (conn->json) {
-				char *j = ipc_json_event(event);
-				snprintf(lines[format], sizeof(lines[format]), "%s\n", j);
-				free(j);
-			} else {
-				char terse[400];
-				build_terse(event, terse, sizeof(terse));
-				snprintf(lines[format], sizeof(lines[format]), "%s\n", terse);
+		struct iovec iov[3] = {{0}, {0}, {"\n", 1}};
+		if (conn->json) {
+			if (json == NULL) {
+				json = ipc_json_event(event);
 			}
-			lengths[format] = strlen(lines[format]);
+			iov[0] = (struct iovec){json, strlen(json)};
+		} else {
+			if (terse[0] == '\0') {
+				build_terse(event, terse, sizeof(terse));
+			}
+			iov[0] = (struct iovec){terse, strlen(terse)};
+			iov[1] = (struct iovec){text, strlen(text)};
 		}
-		ssize_t n = write(conn->fd, lines[format], lengths[format]);
-		if (n < 0) {
+		if (writev(conn->fd, iov, 3) < 0) {
 			ipc_server_close_connection(conn);
 		}
 	}
+	free(json);
 
 	if (event->type != EVENT_REPORT) {
 		/* Reports walk every desktop and allocate a string. Build one
@@ -372,8 +376,8 @@ void shale_ipc_emit(struct shale_server *server, struct shale_event *event) {
 		char *report = shale_ipc_build_report(server);
 		struct shale_event rep = {0};
 		rep.type = EVENT_REPORT;
-		snprintf(rep.str_val, sizeof(rep.str_val), "%s", report);
-		free(report);
+		rep.text = report;
 		shale_ipc_emit(server, &rep);
+		free(report);
 	}
 }
