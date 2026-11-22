@@ -19,6 +19,7 @@ tools: `make check DEV=`. You also need `clang-format` and `clang-tidy`
 | `make build` | Debug build. |
 | `make run` / `make run-release` | Build, then start shale (`ARGS="--timeout 60"`, `ARGS=--pixman`). |
 | `make test` | Unit and headless contract suites. `test-unit` and `test-contract` run one. |
+| `make test-contract-container` | Contracts in a container that can open `/dev/udmabuf`, for hosts where your user cannot (`ARGS=` takes `meson test` arguments). Needs docker. |
 | `make quick` | No-compile checks: format, comment blocks, docs gates, shell syntax, spelling. |
 | `make lint` | clang-tidy without the analyzer, plus the Nix and workflow linters. |
 | `make check` | The merge gate: `quick`, then `lint` and the unit suite in parallel. |

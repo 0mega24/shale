@@ -178,6 +178,12 @@ CI runs three jobs on the host toolchain (`DEV=`): `make quick lint analyze
 test-unit`, `make test-contract` and `make sanitize`. The contract job cannot run
 on hosted runners yet: their kernel has no `udmabuf` (shale-bf9.17).
 
+The software renderer needs `/dev/udmabuf`. Where your user cannot open it (the dev
+VMs: `root:kvm` 0660), `make test-contract-container` runs the same `meson test` in a
+docker container that gets the device, the host `/nix` and the dev shell environment.
+`ARGS=` takes test names or `meson test` options, for example
+`make test-contract-container ARGS=wayland_virtual-pointer`.
+
 Real lock clients, physical input, monitor identities/reconnect, VT resume,
 portal/PipeWire/OBS/DMA-BUF, effect fidelity and full-workday soak are tracked in
 the single hardware matrix in the project roadmap (`docs/roadmap.md`). NVIDIA was explicitly

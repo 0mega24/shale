@@ -117,7 +117,7 @@ shell-check: ## bash -n on every shell script
 	git ls-files -z -- '*.sh' .githooks/pre-push | xargs -0 -n1 $(DEV) bash -n
 
 ##@ Tests
-.PHONY: test test-unit test-contract test-render sanitize
+.PHONY: test test-unit test-contract test-contract-container test-render sanitize
 test: build ## Unit and headless contract suites (about 25 s)
 	$(DEV) $(MESON_TEST) --suite shale:unit --suite shale:contract
 
@@ -126,6 +126,10 @@ test-unit: build ## Unit suite only
 
 test-contract: build ## Headless IPC and protocol contracts only
 	$(DEV) $(MESON_TEST) --suite shale:contract
+
+# For hosts where the user cannot open /dev/udmabuf (the dev VMs).
+test-contract-container: build ## Contracts in a container with /dev/udmabuf (ARGS= meson test args)
+	$(DEV) scripts/test-contract-container.sh $(B) $(or $(ARGS),--suite shale:contract)
 
 test-render: build ## Blur render tests (needs a GPU render node)
 	$(DEV) $(MESON_TEST) --suite shale:render
