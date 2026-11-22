@@ -102,6 +102,16 @@ A change with a narrower gate can start when its prerequisite ids are closed.
 
 Each scope or gate change has a dated entry here. Design rationale is in [design notes](design-notes.md).
 
+### 2026-11-22: pull request workflow
+
+All changes go through pull requests: one bd task, one tdm space, one branch and one pull request,
+with CI on the self-hosted runners as the merge gate. The user merges. Reason: each change gets
+its CI run and one revert point. The 100-column reformat (shale-tzy.2.1) merges first, before
+any other code branch opens. A lean dig on the same day (12 read-only workers) estimated about
+-3,400 lines in src/ and shalec/ and -730 in test/ from edits; its tasks have the label `lean`.
+Neither tree.c nor surface.c needs a rewrite. Five bugs from the dig are shale-bf9.37 to
+shale-bf9.41.
+
 ### 2026-11-20: line targets and lean rules (label lean)
 
 The 32,000-line target of 2026-11-18 is too weak: the 100-column reformat
