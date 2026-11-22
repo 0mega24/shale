@@ -14,15 +14,15 @@ static void handle_signal(int signal_number) {
 	running = 0;
 }
 
-static void set_string_property(xcb_connection_t *conn, xcb_window_t win,
-				xcb_atom_t atom, const char *value) {
-	xcb_change_property(conn, XCB_PROP_MODE_REPLACE, win, atom,
-			    XCB_ATOM_STRING, 8, strlen(value), value);
+static void set_string_property(xcb_connection_t *conn, xcb_window_t win, xcb_atom_t atom,
+				const char *value) {
+	xcb_change_property(conn, XCB_PROP_MODE_REPLACE, win, atom, XCB_ATOM_STRING, 8,
+			    strlen(value), value);
 }
 
 static xcb_atom_t atom(xcb_connection_t *c, const char *name) {
-	xcb_intern_atom_reply_t *r = xcb_intern_atom_reply(
-	    c, xcb_intern_atom(c, 0, strlen(name), name), NULL);
+	xcb_intern_atom_reply_t *r =
+	    xcb_intern_atom_reply(c, xcb_intern_atom(c, 0, strlen(name), name), NULL);
 	if (!r) {
 		exit(2);
 	}
@@ -52,20 +52,16 @@ static void request_state(xcb_connection_t *c, struct state_request req) {
 	}
 	e.data.data32[3] = 1;
 	xcb_send_event(c, 0, root,
-		       XCB_EVENT_MASK_SUBSTRUCTURE_REDIRECT |
-			   XCB_EVENT_MASK_SUBSTRUCTURE_NOTIFY,
+		       XCB_EVENT_MASK_SUBSTRUCTURE_REDIRECT | XCB_EVENT_MASK_SUBSTRUCTURE_NOTIFY,
 		       (char *)&e);
 	xcb_flush(c);
 	for (int i = 0; i < 300; i++) {
 		xcb_get_property_reply_t *r = xcb_get_property_reply(
-		    c,
-		    xcb_get_property(c, 0, win, e.type, XCB_ATOM_ATOM, 0, 64),
-		    NULL);
+		    c, xcb_get_property(c, 0, win, e.type, XCB_ATOM_ATOM, 0, 64), NULL);
 		bool found = false;
 		if (r) {
 			xcb_atom_t *a = xcb_get_property_value(r);
-			for (int j = 0;
-			     j < xcb_get_property_value_length(r) / 4; j++) {
+			for (int j = 0; j < xcb_get_property_value_length(r) / 4; j++) {
 				found |= a[j] == state;
 			}
 			free(r);
@@ -87,27 +83,21 @@ struct geometry {
 	int border;
 };
 
-static void assert_geometry(xcb_connection_t *c, xcb_window_t win,
-			    struct geometry want) {
+static void assert_geometry(xcb_connection_t *c, xcb_window_t win, struct geometry want) {
 	int x = want.x, y = want.y, width = want.width, height = want.height;
 	int border = want.border;
 	usleep(150000);
-	xcb_get_geometry_reply_t *g =
-	    xcb_get_geometry_reply(c, xcb_get_geometry(c, win), NULL);
-	if (!g || g->x != x || g->y != y || g->width != width ||
-	    g->height != height || g->border_width != 0) {
-		fprintf(
-		    stderr,
-		    "client geometry expected %d,%d %dx%d; got %d,%d %dx%d\n",
-		    x, y, width, height, g ? g->x : 0, g ? g->y : 0,
-		    g ? g->width : 0, g ? g->height : 0);
+	xcb_get_geometry_reply_t *g = xcb_get_geometry_reply(c, xcb_get_geometry(c, win), NULL);
+	if (!g || g->x != x || g->y != y || g->width != width || g->height != height ||
+	    g->border_width != 0) {
+		fprintf(stderr, "client geometry expected %d,%d %dx%d; got %d,%d %dx%d\n", x, y,
+			width, height, g ? g->x : 0, g ? g->y : 0, g ? g->width : 0,
+			g ? g->height : 0);
 		exit(5);
 	}
 	free(g);
 	xcb_get_property_reply_t *r = xcb_get_property_reply(
-	    c,
-	    xcb_get_property(c, 0, win, atom(c, "_NET_FRAME_EXTENTS"),
-			     XCB_ATOM_CARDINAL, 0, 4),
+	    c, xcb_get_property(c, 0, win, atom(c, "_NET_FRAME_EXTENTS"), XCB_ATOM_CARDINAL, 0, 4),
 	    NULL);
 	if (!r || xcb_get_property_value_length(r) != 16) {
 		fprintf(stderr, "missing frame extents\n");
@@ -116,8 +106,7 @@ static void assert_geometry(xcb_connection_t *c, xcb_window_t win,
 	uint32_t *extents = xcb_get_property_value(r);
 	for (int i = 0; i < 4; i++) {
 		if (extents[i] != (uint32_t)border) {
-			fprintf(stderr, "frame extents %u expected %d\n",
-				extents[i], border);
+			fprintf(stderr, "frame extents %u expected %d\n", extents[i], border);
 			exit(7);
 		}
 	}
@@ -134,27 +123,24 @@ static void check_floating_geometry(xcb_connection_t *c, xcb_screen_t *screen,
 				    xcb_window_t parent) {
 	xcb_window_t tool = xcb_generate_id(c);
 	uint32_t background = 0x00ff00;
-	xcb_create_window(c, XCB_COPY_FROM_PARENT, tool, screen->root, 80, 90,
-			  196, 116, 0, XCB_WINDOW_CLASS_INPUT_OUTPUT,
-			  screen->root_visual, XCB_CW_BACK_PIXEL, &background);
-	xcb_change_property(c, XCB_PROP_MODE_REPLACE, tool,
-			    XCB_ATOM_WM_TRANSIENT_FOR, XCB_ATOM_WINDOW, 32, 1,
-			    &parent);
+	xcb_create_window(c, XCB_COPY_FROM_PARENT, tool, screen->root, 80, 90, 196, 116, 0,
+			  XCB_WINDOW_CLASS_INPUT_OUTPUT, screen->root_visual, XCB_CW_BACK_PIXEL,
+			  &background);
+	xcb_change_property(c, XCB_PROP_MODE_REPLACE, tool, XCB_ATOM_WM_TRANSIENT_FOR,
+			    XCB_ATOM_WINDOW, 32, 1, &parent);
 	uint32_t hints[18] = {0};
 	hints[0] = (1u << 4) | (1u << 5); /* PMinSize | PMaxSize */
 	hints[5] = hints[7] = 200;
 	hints[6] = hints[8] = 120;
-	xcb_change_property(c, XCB_PROP_MODE_REPLACE, tool,
-			    XCB_ATOM_WM_NORMAL_HINTS, XCB_ATOM_WM_SIZE_HINTS,
-			    32, 18, hints);
+	xcb_change_property(c, XCB_PROP_MODE_REPLACE, tool, XCB_ATOM_WM_NORMAL_HINTS,
+			    XCB_ATOM_WM_SIZE_HINTS, 32, 18, hints);
 	xcb_map_window(c, tool);
 	xcb_flush(c);
 	usleep(700000);
 	xcb_get_geometry_reply_t *initial =
 	    xcb_get_geometry_reply(c, xcb_get_geometry(c, tool), NULL);
 	if (!initial || initial->width != 200 || initial->height != 120) {
-		fprintf(stderr,
-			"initial client size did not recover to fixed hints\n");
+		fprintf(stderr, "initial client size did not recover to fixed hints\n");
 		exit(8);
 	}
 	free(initial);
@@ -162,8 +148,7 @@ static void check_floating_geometry(xcb_connection_t *c, xcb_screen_t *screen,
 		uint32_t geometry[] = {80, 90, 210, 130};
 		xcb_configure_window(c, tool,
 				     XCB_CONFIG_WINDOW_X | XCB_CONFIG_WINDOW_Y |
-					 XCB_CONFIG_WINDOW_WIDTH |
-					 XCB_CONFIG_WINDOW_HEIGHT,
+					 XCB_CONFIG_WINDOW_WIDTH | XCB_CONFIG_WINDOW_HEIGHT,
 				     geometry);
 		xcb_flush(c);
 		usleep(100000);
@@ -173,14 +158,12 @@ static void check_floating_geometry(xcb_connection_t *c, xcb_screen_t *screen,
 			fprintf(stderr,
 				"floating client size changed on "
 				"configure %d: %dx%d at %d,%d\n",
-				i, g ? g->width : 0, g ? g->height : 0,
-				g ? g->x : 0, g ? g->y : 0);
+				i, g ? g->width : 0, g ? g->height : 0, g ? g->x : 0, g ? g->y : 0);
 			free(g);
 			exit(4);
 		}
 		free(g);
-		assert_geometry(c, tool,
-				(struct geometry){80, 90, 200, 120, 2});
+		assert_geometry(c, tool, (struct geometry){80, 90, 200, 120, 2});
 	}
 	uint32_t move_x = 100;
 	xcb_configure_window(c, tool, XCB_CONFIG_WINDOW_X, &move_x);
@@ -202,8 +185,7 @@ static void check_floating_geometry(xcb_connection_t *c, xcb_screen_t *screen,
 	assert_geometry(c, tool, (struct geometry){100, 110, 200, 120, 0});
 	uint32_t final[] = {80, 90, 210, 130};
 	xcb_configure_window(c, tool,
-			     XCB_CONFIG_WINDOW_X | XCB_CONFIG_WINDOW_Y |
-				 XCB_CONFIG_WINDOW_WIDTH |
+			     XCB_CONFIG_WINDOW_X | XCB_CONFIG_WINDOW_Y | XCB_CONFIG_WINDOW_WIDTH |
 				 XCB_CONFIG_WINDOW_HEIGHT,
 			     final);
 	xcb_flush(c);
@@ -256,46 +238,39 @@ int main(void) {
 	    screen->black_pixel,
 	    XCB_EVENT_MASK_EXPOSURE | XCB_EVENT_MASK_STRUCTURE_NOTIFY,
 	};
-	xcb_create_window(conn, XCB_COPY_FROM_PARENT, win, screen->root, 40, 50,
-			  200, 120, 0, XCB_WINDOW_CLASS_INPUT_OUTPUT,
-			  screen->root_visual,
+	xcb_create_window(conn, XCB_COPY_FROM_PARENT, win, screen->root, 40, 50, 200, 120, 0,
+			  XCB_WINDOW_CLASS_INPUT_OUTPUT, screen->root_visual,
 			  XCB_CW_BACK_PIXEL | XCB_CW_EVENT_MASK, values);
 
 	set_string_property(conn, win, XCB_ATOM_WM_NAME, "xwayland-contract");
 	const char wm_class[] = "XProbe\0XProbe";
-	xcb_change_property(conn, XCB_PROP_MODE_REPLACE, win, XCB_ATOM_WM_CLASS,
-			    XCB_ATOM_STRING, 8, sizeof(wm_class), wm_class);
+	xcb_change_property(conn, XCB_PROP_MODE_REPLACE, win, XCB_ATOM_WM_CLASS, XCB_ATOM_STRING, 8,
+			    sizeof(wm_class), wm_class);
 
 	xcb_map_window(conn, win);
 	xcb_flush(conn);
 
 	usleep(300000);
 	request_state(conn,
-		      (struct state_request){
-			  screen->root, win,
-			  atom(conn, "_NET_WM_STATE_MAXIMIZED_HORZ"), true});
+		      (struct state_request){screen->root, win,
+					     atom(conn, "_NET_WM_STATE_MAXIMIZED_HORZ"), true});
 	request_state(conn,
-		      (struct state_request){
-			  screen->root, win,
-			  atom(conn, "_NET_WM_STATE_MAXIMIZED_HORZ"), false});
-	request_state(conn, (struct state_request){
-				screen->root, win,
-				atom(conn, "_NET_WM_STATE_FULLSCREEN"), true});
-	request_state(conn, (struct state_request){
-				screen->root, win,
-				atom(conn, "_NET_WM_STATE_FULLSCREEN"), false});
+		      (struct state_request){screen->root, win,
+					     atom(conn, "_NET_WM_STATE_MAXIMIZED_HORZ"), false});
+	request_state(conn, (struct state_request){screen->root, win,
+						   atom(conn, "_NET_WM_STATE_FULLSCREEN"), true});
+	request_state(conn, (struct state_request){screen->root, win,
+						   atom(conn, "_NET_WM_STATE_FULLSCREEN"), false});
 	xcb_window_t menu = xcb_generate_id(conn);
 	uint32_t popup_values[] = {screen->white_pixel, 1};
-	xcb_create_window(
-	    conn, XCB_COPY_FROM_PARENT, menu, screen->root, 10, 15, 80, 60, 0,
-	    XCB_WINDOW_CLASS_INPUT_OUTPUT, screen->root_visual,
-	    XCB_CW_BACK_PIXEL | XCB_CW_OVERRIDE_REDIRECT, popup_values);
+	xcb_create_window(conn, XCB_COPY_FROM_PARENT, menu, screen->root, 10, 15, 80, 60, 0,
+			  XCB_WINDOW_CLASS_INPUT_OUTPUT, screen->root_visual,
+			  XCB_CW_BACK_PIXEL | XCB_CW_OVERRIDE_REDIRECT, popup_values);
 	xcb_map_window(conn, menu);
 	xcb_flush(conn);
 	usleep(50000);
 	uint32_t coords[] = {120, 130};
-	xcb_configure_window(conn, menu,
-			     XCB_CONFIG_WINDOW_X | XCB_CONFIG_WINDOW_Y, coords);
+	xcb_configure_window(conn, menu, XCB_CONFIG_WINDOW_X | XCB_CONFIG_WINDOW_Y, coords);
 	xcb_flush(conn);
 	usleep(50000);
 	xcb_destroy_window(conn, menu);
@@ -311,8 +286,7 @@ int main(void) {
 		if (event && (event->response_type & 127) == XCB_BUTTON_PRESS) {
 			xcb_button_press_event_t *button = (void *)event;
 			if (button->event == kept_tool) {
-				printf("tool-click %d %d\n", button->event_x,
-				       button->event_y);
+				printf("tool-click %d %d\n", button->event_x, button->event_y);
 				fflush(stdout);
 			}
 		}

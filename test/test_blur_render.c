@@ -25,17 +25,15 @@ struct terminal_buffer {
 };
 
 static void terminal_destroy(struct wlr_buffer *buffer) {
-	struct terminal_buffer *terminal =
-	    wl_container_of(buffer, terminal, base);
+	struct terminal_buffer *terminal = wl_container_of(buffer, terminal, base);
 	wlr_buffer_finish(buffer);
 	free(terminal);
 }
 
-static bool terminal_access(struct wlr_buffer *buffer, uint32_t flags,
-			    void **data, uint32_t *format, size_t *stride) {
+static bool terminal_access(struct wlr_buffer *buffer, uint32_t flags, void **data,
+			    uint32_t *format, size_t *stride) {
 	(void)flags;
-	struct terminal_buffer *terminal =
-	    wl_container_of(buffer, terminal, base);
+	struct terminal_buffer *terminal = wl_container_of(buffer, terminal, base);
 	*data = terminal->pixels;
 	*format = DRM_FORMAT_ARGB8888;
 	*stride = buffer->width * sizeof(uint32_t);
@@ -62,13 +60,11 @@ struct frame_pair {
 };
 
 static int pixels_differing(struct frame_pair pair) {
-	const uint8_t *x = (const uint8_t *)pair.a,
-		      *y = (const uint8_t *)pair.b;
+	const uint8_t *x = (const uint8_t *)pair.a, *y = (const uint8_t *)pair.b;
 	int count = 0;
 	for (size_t p = 0; p < (size_t)width * height; p++) {
 		for (int c = 0; c < 4; c++) {
-			if (abs((int)x[p * 4 + c] - (int)y[p * 4 + c]) >
-			    BLUR_TOLERANCE) {
+			if (abs((int)x[p * 4 + c] - (int)y[p * 4 + c]) > BLUR_TOLERANCE) {
 				count++;
 				break;
 			}
@@ -81,32 +77,28 @@ static bool pixels_match(const uint32_t *a, const uint32_t *b) {
 	return pixels_differing((struct frame_pair){a, b}) == 0;
 }
 
-static uint64_t render(struct wlr_scene_output *scene_output,
-		       uint32_t *pixels) {
+static uint64_t render(struct wlr_scene_output *scene_output, uint32_t *pixels) {
 	struct wlr_output_state state;
 	wlr_output_state_init(&state);
 	struct wlr_scene_output_state_options options = {.timer = sample_timer};
 	assert(wlr_scene_output_build_state(scene_output, &state, &options));
 	if (pixels != NULL) {
-		struct wlr_texture *texture = wlr_texture_from_buffer(
-		    scene_output->output->renderer, state.buffer);
+		struct wlr_texture *texture =
+		    wlr_texture_from_buffer(scene_output->output->renderer, state.buffer);
 		assert(texture);
-		assert(wlr_texture_read_pixels(
-		    texture, &(struct wlr_texture_read_pixels_options){
-				 .data = pixels,
-				 .format = DRM_FORMAT_ARGB8888,
-				 .stride = width * sizeof(uint32_t),
-			     }));
+		assert(wlr_texture_read_pixels(texture, &(struct wlr_texture_read_pixels_options){
+							    .data = pixels,
+							    .format = DRM_FORMAT_ARGB8888,
+							    .stride = width * sizeof(uint32_t),
+							}));
 		wlr_texture_destroy(texture);
 	}
 	assert(wlr_output_commit_state(scene_output->output, &state));
 	uint64_t area = 0;
 	int count;
-	const pixman_box32_t *rects =
-	    pixman_region32_rectangles(&state.damage, &count);
+	const pixman_box32_t *rects = pixman_region32_rectangles(&state.damage, &count);
 	for (int i = 0; i < count; i++) {
-		area += (uint64_t)(rects[i].x2 - rects[i].x1) *
-			(rects[i].y2 - rects[i].y1);
+		area += (uint64_t)(rects[i].x2 - rects[i].x1) * (rects[i].y2 - rects[i].y1);
 	}
 	wlr_output_state_finish(&state);
 	return area;
@@ -115,8 +107,7 @@ static uint64_t render(struct wlr_scene_output *scene_output,
 static struct wlr_output *create_output(struct wlr_backend *backend,
 					struct wlr_allocator *allocator,
 					struct wlr_renderer *renderer) {
-	struct wlr_output *output =
-	    wlr_headless_add_output(backend, width, height);
+	struct wlr_output *output = wlr_headless_add_output(backend, width, height);
 	assert(output && wlr_output_init_render(output, allocator, renderer));
 	struct wlr_output_state initial;
 	wlr_output_state_init(&initial);
@@ -141,16 +132,14 @@ static uint64_t gpu_render_time(void) {
 			continue;
 		}
 		char path[512], line[256];
-		snprintf(path, sizeof(path), "/proc/self/fdinfo/%s",
-			 entry->d_name);
+		snprintf(path, sizeof(path), "/proc/self/fdinfo/%s", entry->d_name);
 		FILE *file = fopen(path, "r");
 		if (file == NULL) {
 			continue;
 		}
 		while (fgets(line, sizeof(line), file) != NULL) {
 			uint64_t value;
-			if (sscanf(line, "drm-engine-render: %" SCNu64,
-				   &value) == 1 &&
+			if (sscanf(line, "drm-engine-render: %" SCNu64, &value) == 1 &&
 			    value > maximum) {
 				maximum = value;
 			}
@@ -184,20 +173,17 @@ int main(int argc, char **argv) {
 		puts("SKIP: blur pixel test requires a GLES renderer");
 		return 77;
 	}
-	struct wlr_allocator *allocator =
-	    wlr_allocator_autocreate(backend, renderer);
+	struct wlr_allocator *allocator = wlr_allocator_autocreate(backend, renderer);
 	assert(allocator);
 	struct wlr_output *output = create_output(backend, allocator, renderer);
-	struct wlr_output *reference_output =
-	    create_output(backend, allocator, renderer);
+	struct wlr_output *reference_output = create_output(backend, allocator, renderer);
 	assert(wlr_backend_start(backend));
 	struct wlr_scene *scene = wlr_scene_create();
 	assert(scene);
 	/* Upstream grain differs between otherwise identical output renders.
 	 * Disable it so byte equality measures blur reconstruction itself. */
 	wlr_scene_set_blur_noise(scene, 0.0f);
-	struct wlr_scene_output *scene_output =
-	    wlr_scene_output_create(scene, output);
+	struct wlr_scene_output *scene_output = wlr_scene_output_create(scene, output);
 	assert(scene_output);
 	struct wlr_scene_output *reference_scene_output =
 	    wlr_scene_output_create(scene, reference_output);
@@ -206,11 +192,10 @@ int main(int argc, char **argv) {
 	 * terminal layout. Opaque cursor/text rectangles must not contaminate
 	 * the lower-scene pixels sampled by their own or neighboring blur. */
 	struct wlr_scene_tree *wallpaper = wlr_scene_tree_create(&scene->tree);
-	wlr_scene_rect_create(wallpaper, width, height,
-			      (float[4]){.1f, .2f, .3f, 1});
+	wlr_scene_rect_create(wallpaper, width, height, (float[4]){.1f, .2f, .3f, 1});
 	for (int i = 0; i < 20; i++) {
-		struct wlr_scene_rect *stripe = wlr_scene_rect_create(
-		    wallpaper, 16, height, (float[4]){.8f, .3f, .1f, 1});
+		struct wlr_scene_rect *stripe =
+		    wlr_scene_rect_create(wallpaper, 16, height, (float[4]){.8f, .3f, .1f, 1});
 		wlr_scene_node_set_position(&stripe->node, i * 32, 0);
 	}
 	struct wlr_scene_optimized_blur *cache =
@@ -222,27 +207,23 @@ int main(int argc, char **argv) {
 		struct wlr_scene_blur *blur;
 		struct wlr_scene_rect *tint, *cursor;
 	} windows[3];
-	struct wlr_box boxes[] = {
-	    {20, 20, 600, 200}, {20, 240, 290, 220}, {330, 240, 290, 220}};
+	struct wlr_box boxes[] = {{20, 20, 600, 200}, {20, 240, 290, 220}, {330, 240, 290, 220}};
 	for (int i = 0; i < 3; i++) {
 		windows[i].tree = wlr_scene_tree_create(&scene->tree);
-		wlr_scene_node_set_position(&windows[i].tree->node, boxes[i].x,
-					    boxes[i].y);
-		windows[i].blur = wlr_scene_blur_create(
-		    windows[i].tree, boxes[i].width, boxes[i].height);
+		wlr_scene_node_set_position(&windows[i].tree->node, boxes[i].x, boxes[i].y);
+		windows[i].blur =
+		    wlr_scene_blur_create(windows[i].tree, boxes[i].width, boxes[i].height);
 		wlr_scene_blur_set_corner_radius(windows[i].blur, 12);
-		wlr_scene_blur_set_should_only_blur_bottom_layer(
-		    windows[i].blur, false);
-		windows[i].tint = wlr_scene_rect_create(
-		    windows[i].tree, boxes[i].width, boxes[i].height,
-		    (float[4]){.04f, .04f, .08f, .4f});
-		windows[i].cursor = wlr_scene_rect_create(
-		    windows[i].tree, 8, 16, (float[4]){1, 1, 1, 1});
+		wlr_scene_blur_set_should_only_blur_bottom_layer(windows[i].blur, false);
+		windows[i].tint =
+		    wlr_scene_rect_create(windows[i].tree, boxes[i].width, boxes[i].height,
+					  (float[4]){.04f, .04f, .08f, .4f});
+		windows[i].cursor =
+		    wlr_scene_rect_create(windows[i].tree, 8, 16, (float[4]){1, 1, 1, 1});
 		wlr_scene_node_set_position(&windows[i].cursor->node, 80, 60);
 	}
 	size_t pixels_size = (size_t)width * height * sizeof(uint32_t);
-	uint32_t *incremental = malloc(pixels_size),
-		 *reference = malloc(pixels_size);
+	uint32_t *incremental = malloc(pixels_size), *reference = malloc(pixels_size);
 	assert(incremental && reference);
 	render(scene_output, reference);
 	int failures = 0;
@@ -251,10 +232,9 @@ int main(int argc, char **argv) {
 	 * incremental output would pollute its swapchain damage history. */
 	for (int i = 0; i < 12; i++) {
 		wl_event_loop_dispatch(loop, 20);
-		wlr_scene_rect_set_color(windows[0].cursor,
-					 (float[4]){(float)(i % 2),
-						    (float)(i % 2),
-						    (float)(i % 2), 1});
+		wlr_scene_rect_set_color(
+		    windows[0].cursor,
+		    (float[4]){(float)(i % 2), (float)(i % 2), (float)(i % 2), 1});
 		uint64_t area = render(scene_output, incremental);
 		if (i >= 4) {
 			local_area += area;
@@ -269,8 +249,7 @@ int main(int argc, char **argv) {
 	/* Check stable opacity-wrapper updates in isolation. This fixture does
 	 * not emit real surface commits: the scene helper still resets opacity
 	 * there, causing whole-window damage below compositor opacity one. */
-	struct terminal_buffer *terminal =
-	    calloc(1, sizeof(*terminal) + pixels_size);
+	struct terminal_buffer *terminal = calloc(1, sizeof(*terminal) + pixels_size);
 	assert(terminal);
 	wlr_buffer_init(&terminal->base, &terminal_impl, width, height);
 	for (size_t p = 0; p < (size_t)width * height; p++) {
@@ -295,10 +274,8 @@ int main(int argc, char **argv) {
 		shale_scene_buffer_set_opacity(terminal_node, .4f);
 		pixman_region32_t damage;
 		pixman_region32_init_rect(&damage, 100, 80, 8, 16);
-		terminal->pixels[80 * width + 100] =
-		    i % 2 ? 0xffffffff : 0xff000000;
-		wlr_scene_buffer_set_buffer_with_damage(
-		    terminal_node, &terminal->base, &damage);
+		terminal->pixels[80 * width + 100] = i % 2 ? 0xffffffff : 0xff000000;
+		wlr_scene_buffer_set_buffer_with_damage(terminal_node, &terminal->base, &damage);
 		pixman_region32_fini(&damage);
 		uint64_t area = render(scene_output, incremental);
 		if (i >= 4) {
@@ -328,17 +305,16 @@ int main(int argc, char **argv) {
 	 * deep inside the card must stay local while live blur remains exposed
 	 * around it. Sampling near the rounded edge must still match a full
 	 * repaint when the graph moves toward the edge. */
-	struct wlr_scene_rect *card = wlr_scene_rect_create(
-	    &scene->tree, 400, 320, (float[4]){.08f, .08f, .1f, 1});
+	struct wlr_scene_rect *card =
+	    wlr_scene_rect_create(&scene->tree, 400, 320, (float[4]){.08f, .08f, .1f, 1});
 	wlr_scene_node_set_position(&card->node, 100, 40);
 	struct wlr_scene_rect *graph =
 	    wlr_scene_rect_create(&scene->tree, 8, 16, (float[4]){1, 1, 1, 1});
 	wlr_scene_node_set_position(&graph->node, 300, 200);
 	for (int i = 0; i < 12; i++) {
 		wl_event_loop_dispatch(loop, 20);
-		wlr_scene_rect_set_color(graph, (float[4]){(float)(i % 2),
-							   (float)(i % 2),
-							   (float)(i % 2), 1});
+		wlr_scene_rect_set_color(
+		    graph, (float[4]){(float)(i % 2), (float)(i % 2), (float)(i % 2), 1});
 		if (i == 8) {
 			wlr_scene_node_set_position(&graph->node, 98, 200);
 		}
@@ -354,23 +330,20 @@ int main(int argc, char **argv) {
 	wlr_scene_node_destroy(&card->node);
 	for (int i = 0; i < 80; i++) {
 		wl_event_loop_dispatch(loop, 20);
-		wlr_scene_node_set_position(&windows[i % 3].cursor->node,
-					    80 + (i + 1) * 3, 60 + (i + 1) * 2);
+		wlr_scene_node_set_position(&windows[i % 3].cursor->node, 80 + (i + 1) * 3,
+					    60 + (i + 1) * 2);
 		if (i == 4) {
 			wlr_scene_blur_set_size(windows[0].blur, 500, 180);
 			wlr_scene_rect_set_size(windows[0].tint, 500, 180);
 		}
 		if (i == 6) {
-			wlr_scene_node_set_position(&windows[1].tree->node, 40,
-						    220);
+			wlr_scene_node_set_position(&windows[1].tree->node, 40, 220);
 		}
 		if (i == 10) {
-			wlr_scene_node_set_enabled(&windows[2].tree->node,
-						   false);
+			wlr_scene_node_set_enabled(&windows[2].tree->node, false);
 		}
 		if (i == 12) {
-			wlr_scene_node_set_enabled(&windows[2].tree->node,
-						   true);
+			wlr_scene_node_set_enabled(&windows[2].tree->node, true);
 		}
 		if (i == 16) {
 			wlr_scene_blur_set_strength(windows[1].blur, .6f);
@@ -382,18 +355,14 @@ int main(int argc, char **argv) {
 			wlr_scene_node_set_enabled(&wallpaper->node, true);
 		}
 		if (i == 26) {
-			wlr_scene_rect_set_color(windows[0].cursor,
-						 (float[4]){0, 0, 0, 1});
+			wlr_scene_rect_set_color(windows[0].cursor, (float[4]){0, 0, 0, 1});
 		}
 		/* Exercise overlapping sampling dependencies and stacking
 		 * changes. */
 		if (i == 30) {
-			wlr_scene_node_set_position(&windows[0].tree->node, 0,
-						    0);
-			wlr_scene_node_set_position(&windows[1].tree->node, 80,
-						    90);
-			wlr_scene_node_set_position(&windows[2].tree->node, 200,
-						    150);
+			wlr_scene_node_set_position(&windows[0].tree->node, 0, 0);
+			wlr_scene_node_set_position(&windows[1].tree->node, 80, 90);
+			wlr_scene_node_set_position(&windows[2].tree->node, 200, 150);
 		}
 		if (i == 32) {
 			wlr_scene_node_raise_to_top(&windows[0].tree->node);
@@ -408,27 +377,24 @@ int main(int argc, char **argv) {
 			wlr_scene_blur_set_strength(windows[0].blur, 1);
 		}
 		if (i == 40) {
-			wlr_scene_node_set_position(&windows[2].tree->node, 400,
-						    300);
+			wlr_scene_node_set_position(&windows[2].tree->node, 400, 300);
 		}
 		if (i == 42 || i == 44 || i == 46) {
 			struct wlr_output_state state;
 			wlr_output_state_init(&state);
 			wlr_output_state_set_scale(&state, i == 46 ? 1 : 1.25f);
-			wlr_output_state_set_transform(
-			    &state, i == 42   ? WL_OUTPUT_TRANSFORM_90
-				    : i == 44 ? WL_OUTPUT_TRANSFORM_FLIPPED
-					      : WL_OUTPUT_TRANSFORM_NORMAL);
+			wlr_output_state_set_transform(&state, i == 42 ? WL_OUTPUT_TRANSFORM_90
+							       : i == 44
+								   ? WL_OUTPUT_TRANSFORM_FLIPPED
+								   : WL_OUTPUT_TRANSFORM_NORMAL);
 			assert(wlr_output_commit_state(output, &state));
-			assert(
-			    wlr_output_commit_state(reference_output, &state));
+			assert(wlr_output_commit_state(reference_output, &state));
 			wlr_output_state_finish(&state);
 		}
 		if (i == 60) {
 			wlr_scene_node_set_enabled(&cache->node, true);
 			wlr_scene_optimized_blur_mark_dirty(cache);
-			wlr_scene_blur_set_should_only_blur_bottom_layer(
-			    windows[2].blur, true);
+			wlr_scene_blur_set_should_only_blur_bottom_layer(windows[2].blur, true);
 		}
 		if (i == 62 || i == 68) {
 			wlr_scene_blur_set_strength(windows[2].blur, .6f);
@@ -437,20 +403,17 @@ int main(int argc, char **argv) {
 			wlr_scene_blur_set_strength(windows[2].blur, 1);
 		}
 		if (i == 66) {
-			wlr_scene_blur_set_should_only_blur_bottom_layer(
-			    windows[2].blur, false);
+			wlr_scene_blur_set_should_only_blur_bottom_layer(windows[2].blur, false);
 		}
 		if (i == 68) {
-			wlr_scene_blur_set_should_only_blur_bottom_layer(
-			    windows[2].blur, true);
+			wlr_scene_blur_set_should_only_blur_bottom_layer(windows[2].blur, true);
 			wlr_scene_optimized_blur_mark_dirty(cache);
 		}
 		render(scene_output, incremental);
 		if (i >= 26 && i < 30) {
 			int x, y;
 			wlr_scene_node_coords(&windows[0].cursor->node, &x, &y);
-			assert((incremental[(y + 2) * width + x + 2] &
-				0xffffff) == 0);
+			assert((incremental[(y + 2) * width + x + 2] & 0xffffff) == 0);
 		}
 		/* The cache textures belong to each output, while dirty is
 		 * shared. */
@@ -459,8 +422,7 @@ int main(int argc, char **argv) {
 		}
 		wlr_damage_ring_add_whole(&reference_scene_output->damage_ring);
 		render(reference_scene_output, reference);
-		int changed = pixels_differing(
-		    (struct frame_pair){incremental, reference});
+		int changed = pixels_differing((struct frame_pair){incremental, reference});
 		if (changed) {
 			fprintf(stderr,
 				"blur update %d differs from full repaint at "
@@ -481,8 +443,7 @@ int main(int argc, char **argv) {
 	    wlr_scene_rect_create(&scene->tree, 8, 16, (float[4]){1, 1, 1, 1});
 	for (int i = 0; i < 6; i++) {
 		wl_event_loop_dispatch(loop, 20);
-		wlr_scene_rect_set_color(marker,
-					 (float[4]){(float)(i % 2), 0, 0, 1});
+		wlr_scene_rect_set_color(marker, (float[4]){(float)(i % 2), 0, 0, 1});
 		uint64_t area = render(scene_output, incremental);
 		if (i >= 4) {
 			assert(area < (uint64_t)width * height / 8);
@@ -492,26 +453,20 @@ int main(int argc, char **argv) {
 		assert(pixels_match(incremental, reference));
 	}
 	wlr_scene_node_destroy(&marker->node);
-	struct wlr_scene_tree *terminal_tree =
-	    wlr_scene_tree_create(&scene->tree);
+	struct wlr_scene_tree *terminal_tree = wlr_scene_tree_create(&scene->tree);
 	wlr_scene_blur_create(terminal_tree, width, height);
-	wlr_scene_rect_create(terminal_tree, width, height,
-			      (float[4]){.04f, .04f, .08f, .4f});
+	wlr_scene_rect_create(terminal_tree, width, height, (float[4]){.04f, .04f, .08f, .4f});
 	struct wlr_scene_tree *shell = wlr_scene_tree_create(&scene->tree);
-	struct wlr_scene_blur *shell_blur =
-	    wlr_scene_blur_create(shell, width, height);
+	struct wlr_scene_blur *shell_blur = wlr_scene_blur_create(shell, width, height);
 	wlr_scene_blur_set_should_only_blur_bottom_layer(shell_blur, false);
 	wlr_scene_blur_set_strength(shell_blur, .7f);
-	struct terminal_buffer *shell_pixels =
-	    calloc(1, sizeof(*shell_pixels) + pixels_size);
+	struct terminal_buffer *shell_pixels = calloc(1, sizeof(*shell_pixels) + pixels_size);
 	assert(shell_pixels);
 	wlr_buffer_init(&shell_pixels->base, &terminal_impl, width, height);
 	for (int y = 0; y < height; y++) {
 		for (int x = 0; x < width; x++) {
-			if (x < 4 || x >= width - 4 || y < 40 ||
-			    y >= height - 4) {
-				shell_pixels->pixels[y * width + x] =
-				    0xcc101018;
+			if (x < 4 || x >= width - 4 || y < 40 || y >= height - 4) {
+				shell_pixels->pixels[y * width + x] = 0xcc101018;
 			}
 		}
 	}
@@ -523,14 +478,12 @@ int main(int argc, char **argv) {
 			shell_pixels->pixels[y * width + x] = 0xff202030;
 		}
 	}
-	struct wlr_scene_buffer *shell_buffer =
-	    wlr_scene_buffer_create(shell, &shell_pixels->base);
+	struct wlr_scene_buffer *shell_buffer = wlr_scene_buffer_create(shell, &shell_pixels->base);
 	wlr_scene_blur_set_transparency_mask_source(shell_blur, shell_buffer);
 	render(scene_output, incremental);
 	for (int i = 0; i < 12; i++) {
 		wl_event_loop_dispatch(loop, 20);
-		shell_pixels->pixels[100 * width + 200] =
-		    i % 2 ? 0xffffffff : 0xff000000;
+		shell_pixels->pixels[100 * width + 200] = i % 2 ? 0xffffffff : 0xff000000;
 		wlr_scene_buffer_set_buffer(shell_buffer, &shell_pixels->base);
 		render(scene_output, incremental);
 		wlr_damage_ring_add_whole(&reference_scene_output->damage_ring);
@@ -542,8 +495,8 @@ int main(int argc, char **argv) {
 		/* Isolate one shell blur over a static backdrop. Compare modes
 		 * and damage separately; xray and live blur have different
 		 * visuals. */
-		struct wlr_scene_node *terminal_blur_node = wl_container_of(
-		    terminal_tree->children.next, terminal_blur_node, link);
+		struct wlr_scene_node *terminal_blur_node =
+		    wl_container_of(terminal_tree->children.next, terminal_blur_node, link);
 		wlr_scene_node_set_enabled(terminal_blur_node, false);
 		const struct {
 			const char *name;
@@ -559,21 +512,16 @@ int main(int argc, char **argv) {
 		    {"xray-local", true, true, true, 1},
 		};
 		for (size_t c = 0; c < sizeof(cases) / sizeof(cases[0]); c++) {
-			wlr_scene_node_set_enabled(&shell_blur->node,
-						   cases[c].enabled);
+			wlr_scene_node_set_enabled(&shell_blur->node, cases[c].enabled);
 			wlr_scene_node_set_enabled(&cache->node, cases[c].xray);
-			wlr_scene_blur_set_should_only_blur_bottom_layer(
-			    shell_blur, cases[c].xray);
-			wlr_scene_blur_set_strength(shell_blur,
-						    cases[c].strength);
+			wlr_scene_blur_set_should_only_blur_bottom_layer(shell_blur, cases[c].xray);
+			wlr_scene_blur_set_strength(shell_blur, cases[c].strength);
 			wlr_scene_optimized_blur_mark_dirty(cache);
 			/* Prime shaders, cache and swapchain history outside
 			 * measurement. */
 			for (int i = 0; i < 8; i++) {
-				wlr_scene_buffer_set_buffer(
-				    shell_buffer, &shell_pixels->base);
-				render(scene_output,
-				       i == 7 ? incremental : NULL);
+				wlr_scene_buffer_set_buffer(shell_buffer, &shell_pixels->base);
+				render(scene_output, i == 7 ? incremental : NULL);
 			}
 			struct wlr_scene_timer timers[120] = {0};
 			uint64_t gpu_start = gpu_render_time(), damaged = 0;
@@ -584,40 +532,33 @@ int main(int argc, char **argv) {
 				shell_pixels->pixels[100 * width + 200] =
 				    frame % 2 ? 0xffffffff : 0xff000000;
 				pixman_region32_t damage;
-				pixman_region32_init_rect(&damage, 200, 100, 8,
-							  16);
+				pixman_region32_init_rect(&damage, 200, 100, 8, 16);
 				wlr_scene_buffer_set_buffer_with_damage(
 				    shell_buffer, &shell_pixels->base,
 				    cases[c].local ? &damage : NULL);
 				pixman_region32_fini(&damage);
 				sample_timer = &timers[frame];
-				damaged +=
-				    render(scene_output,
-					   frame == 119 ? incremental : NULL);
+				damaged += render(scene_output, frame == 119 ? incremental : NULL);
 			}
 			clock_gettime(CLOCK_THREAD_CPUTIME_ID, &cpu_end);
 			sample_timer = NULL;
 			uint64_t gpu_end = gpu_render_time(), latency_ns = 0;
 			int valid = 0;
 			for (int frame = 0; frame < 120; frame++) {
-				int64_t duration =
-				    wlr_scene_timer_get_duration_ns(
-					&timers[frame]);
+				int64_t duration = wlr_scene_timer_get_duration_ns(&timers[frame]);
 				if (duration >= 0) {
 					latency_ns += duration;
 					valid++;
 				}
 				wlr_scene_timer_finish(&timers[frame]);
 			}
-			double cpu_ms =
-			    ((double)(cpu_end.tv_sec - cpu_start.tv_sec) * 1e9 +
-			     (double)(cpu_end.tv_nsec - cpu_start.tv_nsec)) /
-			    120e6;
+			double cpu_ms = ((double)(cpu_end.tv_sec - cpu_start.tv_sec) * 1e9 +
+					 (double)(cpu_end.tv_nsec - cpu_start.tv_nsec)) /
+					120e6;
 			printf("benchmark %dx%d %s: cpu=%.3fms/frame "
 			       "damage=%.3f%% ",
 			       width, height, cases[c].name, cpu_ms,
-			       100.0 * (double)damaged /
-				   (120.0 * width * height));
+			       100.0 * (double)damaged / (120.0 * width * height));
 			if (gpu_start && gpu_end >= gpu_start) {
 				printf("gpu_busy=%.3fms/frame ",
 				       (double)(gpu_end - gpu_start) / 120e6);
@@ -626,8 +567,7 @@ int main(int argc, char **argv) {
 			}
 			if (valid) {
 				printf("scene_latency=%.3fms (%d/120 timers)\n",
-				       (double)latency_ns / (valid * 1e6),
-				       valid);
+				       (double)latency_ns / (valid * 1e6), valid);
 			} else {
 				printf("scene_latency=unavailable\n");
 			}
@@ -637,8 +577,7 @@ int main(int argc, char **argv) {
 		wlr_scene_node_set_enabled(terminal_blur_node, true);
 		wlr_scene_node_set_enabled(&shell_blur->node, true);
 		wlr_scene_node_set_enabled(&cache->node, false);
-		wlr_scene_blur_set_should_only_blur_bottom_layer(shell_blur,
-								 false);
+		wlr_scene_blur_set_should_only_blur_bottom_layer(shell_blur, false);
 		wlr_scene_blur_set_strength(shell_blur, .7f);
 	}
 

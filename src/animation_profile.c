@@ -14,18 +14,8 @@ enum shale_anim_profile {
 
 #define CURVE_LINEAR {.kind = SHALE_CURVE_LINEAR}
 #define CURVE_EASE_OUT {.kind = SHALE_CURVE_EASE_OUT_SMOOTHSTEP}
-#define CURVE_OPEN                                                             \
-	{.kind = SHALE_CURVE_CUBIC_BEZIER,                                     \
-	 .x1 = 0.75,                                                           \
-	 .y1 = 1.5,                                                            \
-	 .x2 = 0.25,                                                           \
-	 .y2 = 1.0}
-#define CURVE_CLOSE                                                            \
-	{.kind = SHALE_CURVE_CUBIC_BEZIER,                                     \
-	 .x1 = 0.5,                                                            \
-	 .y1 = 1.25,                                                           \
-	 .x2 = 0.75,                                                           \
-	 .y2 = 0.9}
+#define CURVE_OPEN {.kind = SHALE_CURVE_CUBIC_BEZIER, .x1 = 0.75, .y1 = 1.5, .x2 = 0.25, .y2 = 1.0}
+#define CURVE_CLOSE {.kind = SHALE_CURVE_CUBIC_BEZIER, .x1 = 0.5, .y1 = 1.25, .x2 = 0.75, .y2 = 0.9}
 
 static const struct shale_anim_profile_def profiles[] = {
     [ANIM_PROFILE_DEFAULT] =
@@ -268,16 +258,12 @@ struct shale_anim_profile_entry {
 };
 
 static const char *builtin_names[] = {
-    [ANIM_PROFILE_DEFAULT] = "default",
-    [ANIM_PROFILE_APPEAR] = "appear",
-    [ANIM_PROFILE_SLIDE_RIGHT] = "slide-right",
-    [ANIM_PROFILE_SLIDE_UP] = "slide-up",
-    [ANIM_PROFILE_SKIPPY] = "skippy",
-    [ANIM_PROFILE_NONE] = "none",
+    [ANIM_PROFILE_DEFAULT] = "default",		[ANIM_PROFILE_APPEAR] = "appear",
+    [ANIM_PROFILE_SLIDE_RIGHT] = "slide-right", [ANIM_PROFILE_SLIDE_UP] = "slide-up",
+    [ANIM_PROFILE_SKIPPY] = "skippy",		[ANIM_PROFILE_NONE] = "none",
 };
 
-static struct shale_anim_profile_entry *find_entry(struct shale_server *server,
-						   const char *name) {
+static struct shale_anim_profile_entry *find_entry(struct shale_server *server, const char *name) {
 	struct shale_anim_profile_entry *e;
 	wl_list_for_each(e, &server->anim_profiles, link) {
 		if (strcmp(e->name, name) == 0) {
@@ -297,12 +283,9 @@ void shale_anim_profile_store_finish(struct shale_server *server) {
 
 void shale_anim_profile_store_reset(struct shale_server *server) {
 	shale_anim_profile_store_finish(server);
-	for (size_t i = 0; i < sizeof(builtin_names) / sizeof(builtin_names[0]);
-	     i++) {
-		struct shale_anim_profile_entry *entry =
-		    shale_xcalloc(1, sizeof(*entry));
-		snprintf(entry->name, sizeof(entry->name), "%s",
-			 builtin_names[i]);
+	for (size_t i = 0; i < sizeof(builtin_names) / sizeof(builtin_names[0]); i++) {
+		struct shale_anim_profile_entry *entry = shale_xcalloc(1, sizeof(*entry));
+		snprintf(entry->name, sizeof(entry->name), "%s", builtin_names[i]);
 		entry->def = profiles[i];
 		entry->from_lua = false;
 		wl_list_insert(server->anim_profiles.prev, &entry->link);
@@ -325,8 +308,7 @@ bool shale_anim_profile_store_get(struct shale_server *server, const char *name,
 }
 
 void shale_anim_profile_store_set(struct shale_server *server, const char *name,
-				  const struct shale_anim_profile_def *def,
-				  bool from_lua) {
+				  const struct shale_anim_profile_def *def, bool from_lua) {
 	struct shale_anim_profile_entry *e = find_entry(server, name);
 	if (e == NULL) {
 		e = shale_xcalloc(1, sizeof(*e));
@@ -338,9 +320,9 @@ void shale_anim_profile_store_set(struct shale_server *server, const char *name,
 }
 
 /* The result borrows profile storage; copy it before profile changes. */
-const struct shale_anim_kind_spec *
-shale_anim_profile_resolve_kind(struct shale_server *server, const char *name,
-				enum shale_anim_kind kind) {
+const struct shale_anim_kind_spec *shale_anim_profile_resolve_kind(struct shale_server *server,
+								   const char *name,
+								   enum shale_anim_kind kind) {
 	struct shale_anim_profile_entry *e = find_entry(server, name);
 	if (e == NULL) {
 		e = find_entry(server, "default");
@@ -369,18 +351,16 @@ const char *shale_toplevel_resolved_profile(struct shale_toplevel *toplevel) {
 		return toplevel->animation_profile_override;
 	}
 	struct shale_desktop *d = shale_toplevel_config_desktop(toplevel);
-	const char *name = shale_config_get_for_desktop(toplevel->server, d,
-							"animation.profile");
+	const char *name = shale_config_get_for_desktop(toplevel->server, d, "animation.profile");
 	if (name != NULL && name[0] != '\0') {
 		return name;
 	}
 	return "default";
 }
 
-struct shale_anim_kind_spec
-shale_animation_resolve(enum shale_anim_kind kind,
-			struct shale_toplevel *toplevel,
-			int legacy_duration_ms) {
+struct shale_anim_kind_spec shale_animation_resolve(enum shale_anim_kind kind,
+						    struct shale_toplevel *toplevel,
+						    int legacy_duration_ms) {
 	if (toplevel == NULL) {
 		return (struct shale_anim_kind_spec){0};
 	}
@@ -394,10 +374,9 @@ shale_animation_resolve(enum shale_anim_kind kind,
 	if (toplevel->animation_curve_override_set) {
 		spec.curve = toplevel->animation_curve_override;
 	} else {
-		struct shale_desktop *d =
-		    shale_toplevel_config_desktop(toplevel);
-		const char *curve_text = shale_config_get_for_desktop(
-		    toplevel->server, d, "animation.curve");
+		struct shale_desktop *d = shale_toplevel_config_desktop(toplevel);
+		const char *curve_text =
+		    shale_config_get_for_desktop(toplevel->server, d, "animation.curve");
 		struct shale_curve parsed;
 		if (curve_text != NULL && curve_text[0] != '\0' &&
 		    shale_curve_parse(curve_text, &parsed)) {
@@ -406,8 +385,7 @@ shale_animation_resolve(enum shale_anim_kind kind,
 	}
 
 	if (!spec.allow_scale_fullscreen && kind != SHALE_ANIM_KIND_GEOMETRY &&
-	    toplevel->node != NULL &&
-	    toplevel->node->state == NODE_FULLSCREEN) {
+	    toplevel->node != NULL && toplevel->node->state == NODE_FULLSCREEN) {
 		spec.tracks &= ~SHALE_ANIM_TRACK_SCALE;
 	}
 	return spec;

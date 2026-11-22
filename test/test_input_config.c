@@ -28,14 +28,11 @@ int main(void) {
 	assert(shale_config_set(&server, "keyboard.repeat_delay_ms", "240"));
 	assert(first.repeat_info.rate == 37 && second.repeat_info.delay == 240);
 	assert(shale_config_set(&server, "keyboard.layout", "de"));
-	assert(xkb_state_key_get_one_sym(first.xkb_state, KEY_Y + 8) ==
-	       XKB_KEY_z);
+	assert(xkb_state_key_get_one_sym(first.xkb_state, KEY_Y + 8) == XKB_KEY_z);
 	assert(!shale_config_set(&server, "keyboard.repeat_rate", "-1"));
 	assert(first.repeat_info.rate == 37);
-	assert(!shale_config_set(&server, "keyboard.layout",
-				 "no-such-shale-layout"));
-	assert(xkb_state_key_get_one_sym(first.xkb_state, KEY_Y + 8) ==
-	       XKB_KEY_z);
+	assert(!shale_config_set(&server, "keyboard.layout", "no-such-shale-layout"));
+	assert(xkb_state_key_get_one_sym(first.xkb_state, KEY_Y + 8) == XKB_KEY_z);
 	assert(!shale_config_set(&server, "input.accel_speed", "nan"));
 	assert(shale_config_set(&server, "input.tap_to_click", "true"));
 	assert(shale_config_set(&server, "input.natural_scroll", "true"));
@@ -50,8 +47,7 @@ int main(void) {
 	wlr_pointer_finish(&pointer);
 	assert(server.seat->capabilities == WL_SEAT_CAPABILITY_KEYBOARD);
 	wlr_keyboard_finish(&first);
-	assert(server.seat->capabilities == 0 &&
-	       !wlr_seat_get_keyboard(server.seat));
+	assert(server.seat->capabilities == 0 && !wlr_seat_get_keyboard(server.seat));
 	shale_input_finish(&server);
 	wlr_cursor_destroy(server.cursor);
 	wl_display_destroy(server.wl_display);

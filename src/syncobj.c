@@ -39,8 +39,7 @@ void shale_scene_buffer_copy_buffer(struct wlr_scene_buffer *copy,
 	struct wlr_scene_buffer_set_buffer_options options = {
 	    .wait_timeline = source->WLR_PRIVATE.wait_timeline,
 	    .wait_point = source->WLR_PRIVATE.wait_point};
-	wlr_scene_buffer_set_buffer_with_options(copy, source->buffer,
-						 &options);
+	wlr_scene_buffer_set_buffer_with_options(copy, source->buffer, &options);
 }
 static void wait_destroy(struct sync_wait *wait) {
 	if (wait->initialized) {
@@ -75,8 +74,7 @@ static void sampled(struct wl_listener *listener, void *data) {
 		/* Retain the buffer until shutdown on waiter allocation
 		 * failure. Releasing early would allow the producer to
 		 * overwrite a GPU read. */
-		shale_log_error(
-		    "cannot watch explicit GPU release; retaining buffer");
+		shale_log_error("cannot watch explicit GPU release; retaining buffer");
 	}
 }
 static void buffer_destroy(struct sync_buffer *entry) {
@@ -89,12 +87,11 @@ static void buffer_destroyed(struct wlr_addon *addon) {
 	struct sync_buffer *entry = wl_container_of(addon, entry, addon);
 	buffer_destroy(entry);
 }
-static const struct wlr_addon_interface sync_buffer_impl = {
-    .name = "shale-sync-buffer", .destroy = buffer_destroyed};
+static const struct wlr_addon_interface sync_buffer_impl = {.name = "shale-sync-buffer",
+							    .destroy = buffer_destroyed};
 /* Signature fixed by wlr_scene_buffer_iterator_func_t. */
 /* NOLINTNEXTLINE(bugprone-easily-swappable-parameters) */
-static void track_buffer(struct wlr_scene_buffer *buffer, int x, int y,
-			 void *data) {
+static void track_buffer(struct wlr_scene_buffer *buffer, int x, int y, void *data) {
 	(void)x;
 	(void)y;
 	struct shale_syncobj *owner = data;
@@ -105,15 +102,13 @@ static void track_buffer(struct wlr_scene_buffer *buffer, int x, int y,
 	entry->owner = owner;
 	entry->buffer = buffer;
 	entry->sample.notify = sampled;
-	wlr_addon_init(&entry->addon, &buffer->node.addons, owner,
-		       &sync_buffer_impl);
+	wlr_addon_init(&entry->addon, &buffer->node.addons, owner, &sync_buffer_impl);
 	wl_signal_add(&buffer->events.output_sample, &entry->sample);
 	wl_list_insert(&owner->buffers, &entry->link);
 }
 void shale_syncobj_track_scene(struct shale_server *s) {
 	if (s->syncobj && s->syncobj->manager && s->scene) {
-		wlr_scene_node_for_each_buffer(&s->scene->tree.node,
-					       track_buffer, s->syncobj);
+		wlr_scene_node_for_each_buffer(&s->scene->tree.node, track_buffer, s->syncobj);
 	}
 }
 static void surface_committed(struct wl_listener *listener, void *data) {
@@ -122,10 +117,9 @@ static void surface_committed(struct wl_listener *listener, void *data) {
 	struct wlr_surface *surface = entry->surface;
 	struct wlr_linux_drm_syncobj_surface_v1_state *state =
 	    wlr_linux_drm_syncobj_v1_get_surface_state(surface);
-	if (state && surface->buffer &&
-	    (surface->current.committed & WLR_SURFACE_STATE_BUFFER) &&
-	    !wlr_linux_drm_syncobj_v1_state_signal_release_with_buffer(
-		state, &surface->buffer->base)) {
+	if (state && surface->buffer && (surface->current.committed & WLR_SURFACE_STATE_BUFFER) &&
+	    !wlr_linux_drm_syncobj_v1_state_signal_release_with_buffer(state,
+								       &surface->buffer->base)) {
 		shale_log_error("cannot retain explicit buffer release state");
 		abort();
 	}
@@ -142,8 +136,7 @@ static void surface_destroyed(struct wl_listener *listener, void *data) {
 	surface_destroy(entry);
 }
 static void new_surface(struct wl_listener *listener, void *data) {
-	struct shale_syncobj *owner =
-	    wl_container_of(listener, owner, new_surface);
+	struct shale_syncobj *owner = wl_container_of(listener, owner, new_surface);
 	struct sync_surface *entry = shale_xcalloc(1, sizeof(*entry));
 	entry->owner = owner;
 	entry->surface = data;
@@ -153,18 +146,16 @@ static void new_surface(struct wl_listener *listener, void *data) {
 	wl_signal_add(&entry->surface->events.destroy, &entry->destroy);
 	wl_list_insert(&owner->surfaces, &entry->link);
 }
-bool shale_syncobj_output_allowed(struct shale_server *s,
-				  struct wlr_output *output) {
-	return !s->syncobj || (output->backend->features.timeline &&
-			       wlr_backend_get_drm_fd(output->backend) >= 0);
+bool shale_syncobj_output_allowed(struct shale_server *s, struct wlr_output *output) {
+	return !s->syncobj ||
+	       (output->backend->features.timeline && wlr_backend_get_drm_fd(output->backend) >= 0);
 }
 bool shale_syncobj_init(struct shale_server *s) {
 	/* SceneFX needs backend-created output timelines as well as renderer
 	 * timelines. Nested/headless outputs without a DRM FD don't provide it.
 	 */
 	if (!s->backend || !s->renderer || !s->backend->features.timeline ||
-	    !s->renderer->features.timeline ||
-	    wlr_backend_get_drm_fd(s->backend) < 0) {
+	    !s->renderer->features.timeline || wlr_backend_get_drm_fd(s->backend) < 0) {
 		return true;
 	}
 	int fd = wlr_renderer_get_drm_fd(s->renderer);
@@ -176,8 +167,7 @@ bool shale_syncobj_init(struct shale_server *s) {
 	wl_list_init(&owner->surfaces);
 	wl_list_init(&owner->buffers);
 	wl_list_init(&owner->waits);
-	owner->manager =
-	    wlr_linux_drm_syncobj_manager_v1_create(s->wl_display, 1, fd);
+	owner->manager = wlr_linux_drm_syncobj_manager_v1_create(s->wl_display, 1, fd);
 	if (!owner->manager) {
 		free(owner);
 		return false;

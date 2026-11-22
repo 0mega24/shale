@@ -40,13 +40,13 @@ static void unconfined(void *d, struct zwp_confined_pointer_v1 *p) {
 	(void)p;
 	unconfines++;
 }
-static const struct zwp_locked_pointer_v1_listener lock_listener = {
-    .locked = locked, .unlocked = unlocked};
-static const struct zwp_confined_pointer_v1_listener confine_listener = {
-    .confined = confined, .unconfined = unconfined};
+static const struct zwp_locked_pointer_v1_listener lock_listener = {.locked = locked,
+								    .unlocked = unlocked};
+static const struct zwp_confined_pointer_v1_listener confine_listener = {.confined = confined,
+									 .unconfined = unconfined};
 /* NOLINTBEGIN(bugprone-easily-swappable-parameters): fixed by libwayland */
-static void pointer_enter(void *d, struct wl_pointer *p, uint32_t serial,
-			  struct wl_surface *s, wl_fixed_t x, wl_fixed_t y) {
+static void pointer_enter(void *d, struct wl_pointer *p, uint32_t serial, struct wl_surface *s,
+			  wl_fixed_t x, wl_fixed_t y) {
 	/* NOLINTEND(bugprone-easily-swappable-parameters) */
 	(void)d;
 	(void)p;
@@ -55,35 +55,31 @@ static void pointer_enter(void *d, struct wl_pointer *p, uint32_t serial,
 	(void)x;
 	(void)y;
 }
-static void pointer_leave(void *d, struct wl_pointer *p, uint32_t serial,
-			  struct wl_surface *s) {
+static void pointer_leave(void *d, struct wl_pointer *p, uint32_t serial, struct wl_surface *s) {
 	(void)d;
 	(void)p;
 	(void)serial;
 	(void)s;
 }
-static const struct wl_pointer_listener pointer_listener = {
-    .enter = pointer_enter, .leave = pointer_leave};
+static const struct wl_pointer_listener pointer_listener = {.enter = pointer_enter,
+							    .leave = pointer_leave};
 static void caps(void *d, struct wl_seat *s, uint32_t c) {
 	(void)d;
 	(void)s;
 	(void)c;
 }
 static const struct wl_seat_listener seat_listener = {.capabilities = caps};
-static void global(void *data, struct wl_registry *registry, uint32_t id,
-		   const char *name, uint32_t version) {
+static void global(void *data, struct wl_registry *registry, uint32_t id, const char *name,
+		   uint32_t version) {
 	(void)data;
 	(void)version;
 	if (!strcmp(name, "wl_compositor")) {
-		client_compositor =
-		    wl_registry_bind(registry, id, &wl_compositor_interface, 1);
+		client_compositor = wl_registry_bind(registry, id, &wl_compositor_interface, 1);
 	} else if (!strcmp(name, "wl_seat")) {
-		client_seat =
-		    wl_registry_bind(registry, id, &wl_seat_interface, 1);
+		client_seat = wl_registry_bind(registry, id, &wl_seat_interface, 1);
 		wl_seat_add_listener(client_seat, &seat_listener, NULL);
 	} else if (!strcmp(name, "zwp_pointer_constraints_v1")) {
-		manager = wl_registry_bind(
-		    registry, id, &zwp_pointer_constraints_v1_interface, 1);
+		manager = wl_registry_bind(registry, id, &zwp_pointer_constraints_v1_interface, 1);
 	}
 }
 static void remove_global(void *d, struct wl_registry *r, uint32_t id) {
@@ -91,8 +87,8 @@ static void remove_global(void *d, struct wl_registry *r, uint32_t id) {
 	(void)r;
 	(void)id;
 }
-static const struct wl_registry_listener registry_listener = {
-    .global = global, .global_remove = remove_global};
+static const struct wl_registry_listener registry_listener = {.global = global,
+							      .global_remove = remove_global};
 static void new_surface(struct wl_listener *listener, void *data) {
 	(void)listener;
 	server_surface = data;
@@ -111,22 +107,17 @@ static int child(struct child_fds fds) {
 	}
 	struct wl_registry *registry = wl_display_get_registry(display);
 	wl_registry_add_listener(registry, &registry_listener, NULL);
-	if (wl_display_roundtrip(display) < 0 || !client_compositor ||
-	    !client_seat || !manager) {
+	if (wl_display_roundtrip(display) < 0 || !client_compositor || !client_seat || !manager) {
 		return 2;
 	}
-	struct wl_surface *surface =
-	    wl_compositor_create_surface(client_compositor);
+	struct wl_surface *surface = wl_compositor_create_surface(client_compositor);
 	(void)surface;
 	struct wl_pointer *pointer = wl_seat_get_pointer(client_seat);
 	wl_pointer_add_listener(pointer, &pointer_listener, NULL);
-	struct wl_region *region =
-	    wl_compositor_create_region(client_compositor);
+	struct wl_region *region = wl_compositor_create_region(client_compositor);
 	wl_region_add(region, 20, 20, 20, 20);
-	struct zwp_locked_pointer_v1 *lock =
-	    zwp_pointer_constraints_v1_lock_pointer(
-		manager, surface, pointer, region,
-		ZWP_POINTER_CONSTRAINTS_V1_LIFETIME_PERSISTENT);
+	struct zwp_locked_pointer_v1 *lock = zwp_pointer_constraints_v1_lock_pointer(
+	    manager, surface, pointer, region, ZWP_POINTER_CONSTRAINTS_V1_LIFETIME_PERSISTENT);
 	zwp_locked_pointer_v1_add_listener(lock, &lock_listener, NULL);
 	if (wl_display_roundtrip(display) < 0 || write(ready, "r", 1) != 1) {
 		return 3;
@@ -139,10 +130,8 @@ static int child(struct child_fds fds) {
 		return 5;
 	}
 	zwp_locked_pointer_v1_destroy(lock);
-	struct zwp_confined_pointer_v1 *confine =
-	    zwp_pointer_constraints_v1_confine_pointer(
-		manager, surface, pointer, region,
-		ZWP_POINTER_CONSTRAINTS_V1_LIFETIME_ONESHOT);
+	struct zwp_confined_pointer_v1 *confine = zwp_pointer_constraints_v1_confine_pointer(
+	    manager, surface, pointer, region, ZWP_POINTER_CONSTRAINTS_V1_LIFETIME_ONESHOT);
 	zwp_confined_pointer_v1_add_listener(confine, &confine_listener, NULL);
 	if (wl_display_roundtrip(display) < 0 || write(ready, "r", 1) != 1) {
 		return 6;
@@ -170,8 +159,7 @@ int main(void) {
 	wl_list_init(&server.outputs);
 	wl_list_init(&server.ipc.connections);
 	struct wl_listener surface_listener = {.notify = new_surface};
-	wl_signal_add(&server.compositor->events.new_surface,
-		      &surface_listener);
+	wl_signal_add(&server.compositor->events.new_surface, &surface_listener);
 	if (!shale_protocols_init(&server)) {
 		return 1;
 	}
@@ -193,28 +181,24 @@ int main(void) {
 	close(sockets[1]);
 	close(ready[1]);
 	close(go[0]);
-	struct wl_client *client =
-	    wl_client_create(server.wl_display, sockets[0]);
+	struct wl_client *client = wl_client_create(server.wl_display, sockets[0]);
 	if (!client) {
 		return 1;
 	}
-	struct wl_event_loop *loop =
-	    wl_display_get_event_loop(server.wl_display);
+	struct wl_event_loop *loop = wl_display_get_event_loop(server.wl_display);
 	struct pollfd pollfd = {.fd = ready[0], .events = POLLIN};
 	for (unsigned i = 0; i < 500 && poll(&pollfd, 1, 0) == 0; i++) {
 		wl_event_loop_dispatch(loop, 10);
 		wl_display_flush_clients(server.wl_display);
 	}
 	char c;
-	if (!server_surface || poll(&pollfd, 1, 0) != 1 ||
-	    read(ready[0], &c, 1) != 1) {
+	if (!server_surface || poll(&pollfd, 1, 0) != 1 || read(ready[0], &c, 1) != 1) {
 		kill(pid, SIGKILL);
 		waitpid(pid, NULL, 0);
 		return 2;
 	}
-	pixman_region32_union_rect(&server_surface->input_region,
-				   &server_surface->input_region, 0, 0, 100,
-				   100);
+	pixman_region32_union_rect(&server_surface->input_region, &server_surface->input_region, 0,
+				   0, 100, 100);
 	wlr_seat_pointer_notify_enter(server.seat, server_surface, 30, 30);
 	double dx = 100, dy = 0;
 	if (shale_constraints_motion(&server, &dx, &dy)) {
@@ -239,8 +223,7 @@ int main(void) {
 	wlr_seat_pointer_clear_focus(server.seat);
 	wlr_seat_pointer_notify_enter(server.seat, server_surface, 30, 30);
 	dx = 100;
-	if (!shale_constraints_motion(&server, &dx, &dy) || dx <= 0 ||
-	    dx >= 10) {
+	if (!shale_constraints_motion(&server, &dx, &dy) || dx <= 0 || dx >= 10) {
 		return 13;
 	}
 	wlr_seat_pointer_clear_focus(server.seat);

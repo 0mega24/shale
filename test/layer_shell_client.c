@@ -75,67 +75,56 @@ static const struct wl_message zwlr_layer_surface_v1_events[] = {
     {"closed", "", layer_shell_types + 0},
 };
 static const struct wl_interface zwlr_layer_surface_v1_interface = {
-    "zwlr_layer_surface_v1",	    5, 10,
-    zwlr_layer_surface_v1_requests, 2, zwlr_layer_surface_v1_events,
+    "zwlr_layer_surface_v1", 5, 10, zwlr_layer_surface_v1_requests, 2, zwlr_layer_surface_v1_events,
 };
 
 struct zwlr_layer_surface_v1_listener {
-	void (*configure)(void *data, struct zwlr_layer_surface_v1 *surface,
-			  uint32_t serial, uint32_t width, uint32_t height);
+	void (*configure)(void *data, struct zwlr_layer_surface_v1 *surface, uint32_t serial,
+			  uint32_t width, uint32_t height);
 	void (*closed)(void *data, struct zwlr_layer_surface_v1 *surface);
 };
 
-static struct zwlr_layer_surface_v1 *layer_shell_get_layer_surface(
-    struct zwlr_layer_shell_v1 *shell, struct wl_surface *surface,
-    struct wl_output *output, uint32_t layer, const char *namespace) {
+static struct zwlr_layer_surface_v1 *
+layer_shell_get_layer_surface(struct zwlr_layer_shell_v1 *shell, struct wl_surface *surface,
+			      struct wl_output *output, uint32_t layer, const char *namespace) {
 	struct wl_proxy *proxy = wl_proxy_marshal_constructor_versioned(
 	    (struct wl_proxy *)shell, 0, &zwlr_layer_surface_v1_interface,
-	    wl_proxy_get_version((struct wl_proxy *)shell), NULL, surface,
-	    output, layer, namespace);
+	    wl_proxy_get_version((struct wl_proxy *)shell), NULL, surface, output, layer,
+	    namespace);
 	return (struct zwlr_layer_surface_v1 *)proxy;
 }
 
-static void layer_surface_add_listener(
-    struct zwlr_layer_surface_v1 *surface,
-    const struct zwlr_layer_surface_v1_listener *listener, void *data) {
-	wl_proxy_add_listener((struct wl_proxy *)surface,
-			      (void (**)(void))listener, data);
+static void layer_surface_add_listener(struct zwlr_layer_surface_v1 *surface,
+				       const struct zwlr_layer_surface_v1_listener *listener,
+				       void *data) {
+	wl_proxy_add_listener((struct wl_proxy *)surface, (void (**)(void))listener, data);
 }
 
-static void layer_surface_ack_configure(struct zwlr_layer_surface_v1 *surface,
-					uint32_t serial) {
+static void layer_surface_ack_configure(struct zwlr_layer_surface_v1 *surface, uint32_t serial) {
 	wl_proxy_marshal_flags((struct wl_proxy *)surface, 6, NULL,
-			       wl_proxy_get_version((struct wl_proxy *)surface),
-			       0, serial);
+			       wl_proxy_get_version((struct wl_proxy *)surface), 0, serial);
 }
 
-static void layer_surface_set_size(struct zwlr_layer_surface_v1 *surface,
-				   uint32_t width, uint32_t height) {
+static void layer_surface_set_size(struct zwlr_layer_surface_v1 *surface, uint32_t width,
+				   uint32_t height) {
 	wl_proxy_marshal_flags((struct wl_proxy *)surface, 0, NULL,
-			       wl_proxy_get_version((struct wl_proxy *)surface),
-			       0, width, height);
+			       wl_proxy_get_version((struct wl_proxy *)surface), 0, width, height);
 }
 
-static void layer_surface_set_anchor(struct zwlr_layer_surface_v1 *surface,
-				     uint32_t anchor) {
+static void layer_surface_set_anchor(struct zwlr_layer_surface_v1 *surface, uint32_t anchor) {
 	wl_proxy_marshal_flags((struct wl_proxy *)surface, 1, NULL,
-			       wl_proxy_get_version((struct wl_proxy *)surface),
-			       0, anchor);
+			       wl_proxy_get_version((struct wl_proxy *)surface), 0, anchor);
 }
 
-static void
-layer_surface_set_exclusive_zone(struct zwlr_layer_surface_v1 *surface,
-				 int32_t zone) {
+static void layer_surface_set_exclusive_zone(struct zwlr_layer_surface_v1 *surface, int32_t zone) {
 	wl_proxy_marshal_flags((struct wl_proxy *)surface, 2, NULL,
-			       wl_proxy_get_version((struct wl_proxy *)surface),
-			       0, zone);
+			       wl_proxy_get_version((struct wl_proxy *)surface), 0, zone);
 }
 
 static void layer_surface_get_popup(struct zwlr_layer_surface_v1 *surface,
 				    struct xdg_popup *popup) {
 	wl_proxy_marshal_flags((struct wl_proxy *)surface, 5, NULL,
-			       wl_proxy_get_version((struct wl_proxy *)surface),
-			       0, popup);
+			       wl_proxy_get_version((struct wl_proxy *)surface), 0, popup);
 }
 
 static void layer_surface_destroy(struct zwlr_layer_surface_v1 *surface) {
@@ -144,18 +133,15 @@ static void layer_surface_destroy(struct zwlr_layer_surface_v1 *surface) {
 			       WL_MARSHAL_FLAG_DESTROY);
 }
 
-static void registry_global_remove(void *data, struct wl_registry *registry,
-				   uint32_t name) {
+static void registry_global_remove(void *data, struct wl_registry *registry, uint32_t name) {
 	(void)data;
 	(void)registry;
 	(void)name;
 }
 
 /* NOLINTBEGIN(bugprone-easily-swappable-parameters): fixed by libwayland */
-static void layer_surface_configure(void *data,
-				    struct zwlr_layer_surface_v1 *layer_surface,
-				    uint32_t serial, uint32_t width,
-				    uint32_t height) {
+static void layer_surface_configure(void *data, struct zwlr_layer_surface_v1 *layer_surface,
+				    uint32_t serial, uint32_t width, uint32_t height) {
 	/* NOLINTEND(bugprone-easily-swappable-parameters) */
 	(void)data;
 	layer_surface_ack_configure(layer_surface, serial);
@@ -164,8 +150,7 @@ static void layer_surface_configure(void *data,
 	configured = true;
 }
 
-static void layer_surface_closed(void *data,
-				 struct zwlr_layer_surface_v1 *layer_surface) {
+static void layer_surface_closed(void *data, struct zwlr_layer_surface_v1 *layer_surface) {
 	(void)data;
 	(void)layer_surface;
 	running = false;
@@ -176,29 +161,24 @@ static const struct zwlr_layer_surface_v1_listener layer_surface_listener = {
     .closed = layer_surface_closed,
 };
 
-static void registry_global(void *data, struct wl_registry *registry,
-			    uint32_t name, const char *interface,
-			    uint32_t version) {
+static void registry_global(void *data, struct wl_registry *registry, uint32_t name,
+			    const char *interface, uint32_t version) {
 	(void)data;
 	if (strcmp(interface, wl_compositor_interface.name) == 0) {
-		compositor = wl_registry_bind(registry, name,
-					      &wl_compositor_interface, 4);
+		compositor = wl_registry_bind(registry, name, &wl_compositor_interface, 4);
 	} else if (strcmp(interface, xdg_wm_base_interface.name) == 0) {
-		wm_base =
-		    wl_registry_bind(registry, name, &xdg_wm_base_interface, 1);
+		wm_base = wl_registry_bind(registry, name, &xdg_wm_base_interface, 1);
 	} else if (strcmp(interface, wl_shm_interface.name) == 0) {
 		shm = wl_registry_bind(registry, name, &wl_shm_interface, 1);
 	} else if (strcmp(interface, wl_output_interface.name) == 0) {
-		if (output_count <
-		    (int)(sizeof(outputs) / sizeof(outputs[0]))) {
-			outputs[output_count++] = wl_registry_bind(
-			    registry, name, &wl_output_interface, 4);
+		if (output_count < (int)(sizeof(outputs) / sizeof(outputs[0]))) {
+			outputs[output_count++] =
+			    wl_registry_bind(registry, name, &wl_output_interface, 4);
 		}
 	} else if (strcmp(interface, zwlr_layer_shell_v1_interface.name) == 0) {
 		uint32_t bind_version = version < 4 ? version : 4;
-		layer_shell = wl_registry_bind(registry, name,
-					       &zwlr_layer_shell_v1_interface,
-					       bind_version);
+		layer_shell =
+		    wl_registry_bind(registry, name, &zwlr_layer_shell_v1_interface, bind_version);
 	}
 }
 
@@ -217,8 +197,7 @@ static struct wl_buffer *make_buffer(int w, int h) {
 		}
 		return NULL;
 	}
-	uint32_t *data =
-	    mmap(NULL, size, PROT_READ | PROT_WRITE, MAP_SHARED, fd, 0);
+	uint32_t *data = mmap(NULL, size, PROT_READ | PROT_WRITE, MAP_SHARED, fd, 0);
 	if (data == MAP_FAILED) {
 		close(fd);
 		return NULL;
@@ -229,8 +208,8 @@ static struct wl_buffer *make_buffer(int w, int h) {
 	munmap(data, size);
 
 	struct wl_shm_pool *pool = wl_shm_create_pool(shm, fd, size);
-	struct wl_buffer *buffer = wl_shm_pool_create_buffer(
-	    pool, 0, w, h, stride, WL_SHM_FORMAT_ARGB8888);
+	struct wl_buffer *buffer =
+	    wl_shm_pool_create_buffer(pool, 0, w, h, stride, WL_SHM_FORMAT_ARGB8888);
 	wl_shm_pool_destroy(pool);
 	close(fd);
 	return buffer;
@@ -258,35 +237,28 @@ int main(void) {
 	if (output_index_env != NULL) {
 		char *end = NULL;
 		output_index = strtol(output_index_env, &end, 10);
-		if (end == output_index_env || *end != '\0' ||
-		    output_index < 0 || output_index >= output_count ||
-		    output_index >=
-			(long)(sizeof(outputs) / sizeof(outputs[0]))) {
+		if (end == output_index_env || *end != '\0' || output_index < 0 ||
+		    output_index >= output_count ||
+		    output_index >= (long)(sizeof(outputs) / sizeof(outputs[0]))) {
 			fprintf(stderr, "layer_shell_client: bad "
 					"SHALE_LAYER_OUTPUT_INDEX\n");
 			return 1;
 		}
 	}
-	struct wl_output *output =
-	    output_index >= 0 ? outputs[output_index] : NULL;
+	struct wl_output *output = output_index >= 0 ? outputs[output_index] : NULL;
 
 	struct wl_surface *surface = wl_compositor_create_surface(compositor);
 	if (surface == NULL) {
-		fprintf(stderr,
-			"layer_shell_client: failed to create surface\n");
+		fprintf(stderr, "layer_shell_client: failed to create surface\n");
 		return 1;
 	}
-	struct zwlr_layer_surface_v1 *layer_surface =
-	    layer_shell_get_layer_surface(layer_shell, surface, output,
-					  ZWLR_LAYER_SHELL_V1_LAYER_TOP,
-					  "shale-layer-smoke");
-	layer_surface_add_listener(layer_surface, &layer_surface_listener,
-				   NULL);
+	struct zwlr_layer_surface_v1 *layer_surface = layer_shell_get_layer_surface(
+	    layer_shell, surface, output, ZWLR_LAYER_SHELL_V1_LAYER_TOP, "shale-layer-smoke");
+	layer_surface_add_listener(layer_surface, &layer_surface_listener, NULL);
 	layer_surface_set_size(layer_surface, 0, 32);
-	layer_surface_set_anchor(layer_surface,
-				 ZWLR_LAYER_SURFACE_V1_ANCHOR_TOP |
-				     ZWLR_LAYER_SURFACE_V1_ANCHOR_LEFT |
-				     ZWLR_LAYER_SURFACE_V1_ANCHOR_RIGHT);
+	layer_surface_set_anchor(layer_surface, ZWLR_LAYER_SURFACE_V1_ANCHOR_TOP |
+						    ZWLR_LAYER_SURFACE_V1_ANCHOR_LEFT |
+						    ZWLR_LAYER_SURFACE_V1_ANCHOR_RIGHT);
 	layer_surface_set_exclusive_zone(layer_surface, 32);
 	wl_surface_commit(surface);
 
@@ -297,11 +269,9 @@ int main(void) {
 		return 1;
 	}
 
-	struct wl_buffer *buffer =
-	    make_buffer((int)configured_width, (int)configured_height);
+	struct wl_buffer *buffer = make_buffer((int)configured_width, (int)configured_height);
 	if (buffer == NULL) {
-		fprintf(stderr,
-			"layer_shell_client: failed to create buffer\n");
+		fprintf(stderr, "layer_shell_client: failed to create buffer\n");
 		return 1;
 	}
 	if (getenv("SHALE_LAYER_NULL_PARENT_POPUP") != NULL) {
@@ -310,23 +280,18 @@ int main(void) {
 			fprintf(stderr, "layer_shell_client: no xdg_wm_base\n");
 			return 1;
 		}
-		struct wl_surface *popup_surface =
-		    wl_compositor_create_surface(compositor);
-		struct xdg_surface *xdg =
-		    xdg_wm_base_get_xdg_surface(wm_base, popup_surface);
-		struct xdg_positioner *positioner =
-		    xdg_wm_base_create_positioner(wm_base);
+		struct wl_surface *popup_surface = wl_compositor_create_surface(compositor);
+		struct xdg_surface *xdg = xdg_wm_base_get_xdg_surface(wm_base, popup_surface);
+		struct xdg_positioner *positioner = xdg_wm_base_create_positioner(wm_base);
 		xdg_positioner_set_size(positioner, 16, 16);
 		xdg_positioner_set_anchor_rect(positioner, 0, 0, 1, 1);
-		struct xdg_popup *popup =
-		    xdg_surface_get_popup(xdg, NULL, positioner);
+		struct xdg_popup *popup = xdg_surface_get_popup(xdg, NULL, positioner);
 		layer_surface_get_popup(layer_surface, popup);
 		wl_surface_commit(popup_surface);
 	}
 
 	wl_surface_attach(surface, buffer, 0, 0);
-	wl_surface_damage(surface, 0, 0, (int)configured_width,
-			  (int)configured_height);
+	wl_surface_damage(surface, 0, 0, (int)configured_width, (int)configured_height);
 	wl_surface_commit(surface);
 	wl_display_roundtrip(display);
 	printf("mapped\n");

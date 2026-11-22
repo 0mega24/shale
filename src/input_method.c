@@ -20,8 +20,7 @@ struct shale_input_method {
 	struct wlr_input_method_manager_v2 *manager;
 	struct wlr_input_method_v2 *method;
 	struct wlr_text_input_v3 *active;
-	struct wl_listener new_method, text_changed, commit, destroy, popup,
-	    grab;
+	struct wl_listener new_method, text_changed, commit, destroy, popup, grab;
 	struct wl_list popups;
 };
 struct surface_origin {
@@ -31,11 +30,9 @@ struct surface_origin {
 };
 /* Signature fixed by wlr_scene_buffer_iterator_func_t. */
 /* NOLINTNEXTLINE(bugprone-easily-swappable-parameters) */
-static void find_origin(struct wlr_scene_buffer *buffer, int x, int y,
-			void *data) {
+static void find_origin(struct wlr_scene_buffer *buffer, int x, int y, void *data) {
 	struct surface_origin *origin = data;
-	struct wlr_scene_surface *surface =
-	    wlr_scene_surface_try_from_buffer(buffer);
+	struct wlr_scene_surface *surface = wlr_scene_surface_try_from_buffer(buffer);
 	if (surface && surface->surface == origin->surface) {
 		origin->x = x;
 		origin->y = y;
@@ -48,31 +45,26 @@ void shale_input_method_update_popups(struct shale_server *s) {
 		return;
 	}
 	struct wlr_text_input_v3 *text = shale_text_input_active(s);
-	struct surface_origin origin = {.surface = text ? text->focused_surface
-							: NULL};
+	struct surface_origin origin = {.surface = text ? text->focused_surface : NULL};
 	if (origin.surface && s->scene) {
-		wlr_scene_node_for_each_buffer(&s->scene->tree.node,
-					       find_origin, &origin);
+		wlr_scene_node_for_each_buffer(&s->scene->tree.node, find_origin, &origin);
 	}
 	struct ime_popup *entry;
 	wl_list_for_each(entry, &ime->popups, link) {
 		bool visible = text && origin.found && !s->session_locked &&
 			       s->overview.phase == SHALE_OVERVIEW_HIDDEN &&
-			       !s->easymotion.active &&
-			       entry->popup->surface->mapped;
+			       !s->easymotion.active && entry->popup->surface->mapped;
 		wlr_scene_node_set_enabled(&entry->tree->node, visible);
 		if (!visible) {
 			continue;
 		}
 		struct wlr_box cursor = text->current.cursor_rectangle;
-		int x = origin.x + cursor.x,
-		    y = origin.y + cursor.y + cursor.height;
+		int x = origin.x + cursor.x, y = origin.y + cursor.y + cursor.height;
 		struct wlr_output *output = wlr_output_layout_output_at(
 		    s->output_layout, origin.x + cursor.x, origin.y + cursor.y);
 		struct wlr_box box;
 		if (output) {
-			wlr_output_layout_get_box(s->output_layout, output,
-						  &box);
+			wlr_output_layout_get_box(s->output_layout, output, &box);
 			int width = entry->popup->surface->current.width;
 			int height = entry->popup->surface->current.height;
 			if (y + height > box.y + box.height) {
@@ -94,10 +86,8 @@ void shale_input_method_update_popups(struct shale_server *s) {
 		cursor.x += origin.x - x;
 		cursor.y += origin.y - y;
 		if (!entry->has_rectangle ||
-		    memcmp(&entry->last_rectangle, &cursor, sizeof(cursor)) !=
-			0) {
-			wlr_input_popup_surface_v2_send_text_input_rectangle(
-			    entry->popup, &cursor);
+		    memcmp(&entry->last_rectangle, &cursor, sizeof(cursor)) != 0) {
+			wlr_input_popup_surface_v2_send_text_input_rectangle(entry->popup, &cursor);
 			entry->last_rectangle = cursor;
 			entry->has_rectangle = true;
 		}
@@ -119,20 +109,17 @@ static void synchronize(struct shale_input_method *ime) {
 		}
 	}
 	if (text) {
-		if (text->active_features &
-		    WLR_TEXT_INPUT_V3_FEATURE_SURROUNDING_TEXT) {
+		if (text->active_features & WLR_TEXT_INPUT_V3_FEATURE_SURROUNDING_TEXT) {
 			wlr_input_method_v2_send_surrounding_text(
 			    ime->method, text->current.surrounding.text,
-			    text->current.surrounding.cursor,
-			    text->current.surrounding.anchor);
+			    text->current.surrounding.cursor, text->current.surrounding.anchor);
 		}
-		wlr_input_method_v2_send_text_change_cause(
-		    ime->method, text->current.text_change_cause);
-		if (text->active_features &
-		    WLR_TEXT_INPUT_V3_FEATURE_CONTENT_TYPE) {
-			wlr_input_method_v2_send_content_type(
-			    ime->method, text->current.content_type.hint,
-			    text->current.content_type.purpose);
+		wlr_input_method_v2_send_text_change_cause(ime->method,
+							   text->current.text_change_cause);
+		if (text->active_features & WLR_TEXT_INPUT_V3_FEATURE_CONTENT_TYPE) {
+			wlr_input_method_v2_send_content_type(ime->method,
+							      text->current.content_type.hint,
+							      text->current.content_type.purpose);
 		}
 		wlr_input_method_v2_send_done(ime->method);
 	}
@@ -140,8 +127,7 @@ static void synchronize(struct shale_input_method *ime) {
 }
 static void text_changed(struct wl_listener *listener, void *data) {
 	(void)data;
-	struct shale_input_method *ime =
-	    wl_container_of(listener, ime, text_changed);
+	struct shale_input_method *ime = wl_container_of(listener, ime, text_changed);
 	synchronize(ime);
 }
 static void committed(struct wl_listener *listener, void *data) {
@@ -152,16 +138,14 @@ static void committed(struct wl_listener *listener, void *data) {
 		return;
 	}
 	struct wlr_input_method_v2_state *state = &ime->method->current;
-	wlr_text_input_v3_send_preedit_string(text, state->preedit.text,
-					      state->preedit.cursor_begin,
-					      state->preedit.cursor_end);
+	wlr_text_input_v3_send_preedit_string(
+	    text, state->preedit.text, state->preedit.cursor_begin, state->preedit.cursor_end);
 	if (state->commit_text) {
 		wlr_text_input_v3_send_commit_string(text, state->commit_text);
 	}
 	if (state->delete.before_length || state->delete.after_length) {
-		wlr_text_input_v3_send_delete_surrounding_text(
-		    text, state->delete.before_length,
-		    state->delete.after_length);
+		wlr_text_input_v3_send_delete_surrounding_text(text, state->delete.before_length,
+							       state->delete.after_length);
 	}
 	wlr_text_input_v3_send_done(text);
 }
@@ -188,8 +172,8 @@ static void popup_created(struct wl_listener *listener, void *data) {
 	struct ime_popup *entry = shale_xcalloc(1, sizeof(*entry));
 	entry->owner = ime;
 	entry->popup = popup;
-	entry->tree = wlr_scene_subsurface_tree_create(
-	    shale_fx_layer(ime->server, SHALE_FX_UI), popup->surface);
+	entry->tree = wlr_scene_subsurface_tree_create(shale_fx_layer(ime->server, SHALE_FX_UI),
+						       popup->surface);
 	if (!entry->tree) {
 		free(entry);
 		wl_resource_post_no_memory(popup->resource);
@@ -205,8 +189,7 @@ static void popup_created(struct wl_listener *listener, void *data) {
 static void grabbed(struct wl_listener *listener, void *data) {
 	struct shale_input_method *ime = wl_container_of(listener, ime, grab);
 	struct wlr_input_method_keyboard_grab_v2 *grab = data;
-	struct wlr_keyboard *keyboard =
-	    wlr_seat_get_keyboard(ime->server->seat);
+	struct wlr_keyboard *keyboard = wlr_seat_get_keyboard(ime->server->seat);
 	if (keyboard) {
 		wlr_input_method_keyboard_grab_v2_set_keyboard(grab, keyboard);
 	}
@@ -221,13 +204,11 @@ static void method_destroy(struct shale_input_method *ime) {
 }
 static void destroyed(struct wl_listener *listener, void *data) {
 	(void)data;
-	struct shale_input_method *ime =
-	    wl_container_of(listener, ime, destroy);
+	struct shale_input_method *ime = wl_container_of(listener, ime, destroy);
 	method_destroy(ime);
 }
 static void new_method(struct wl_listener *listener, void *data) {
-	struct shale_input_method *ime =
-	    wl_container_of(listener, ime, new_method);
+	struct shale_input_method *ime = wl_container_of(listener, ime, new_method);
 	struct wlr_input_method_v2 *method = data;
 	if (ime->method || method->seat != ime->server->seat) {
 		wlr_input_method_v2_send_unavailable(method);
@@ -244,14 +225,12 @@ static void new_method(struct wl_listener *listener, void *data) {
 	wl_signal_add(&method->events.grab_keyboard, &ime->grab);
 	synchronize(ime);
 }
-static struct wlr_input_method_keyboard_grab_v2 *
-keyboard_grab(struct shale_server *s, struct wlr_keyboard *keyboard) {
+static struct wlr_input_method_keyboard_grab_v2 *keyboard_grab(struct shale_server *s,
+							       struct wlr_keyboard *keyboard) {
 	struct shale_input_method *ime = s->input_method;
 	if (!ime || !ime->method || !ime->active || s->session_locked ||
-	    !shale_text_input_active(s) ||
-	    s->overview.phase != SHALE_OVERVIEW_HIDDEN ||
-	    s->easymotion.active ||
-	    s->cursor_mode != SHALE_CURSOR_PASSTHROUGH) {
+	    !shale_text_input_active(s) || s->overview.phase != SHALE_OVERVIEW_HIDDEN ||
+	    s->easymotion.active || s->cursor_mode != SHALE_CURSOR_PASSTHROUGH) {
 		return NULL;
 	}
 	/* Keys injected by this IME must reach the application, not loop back.
@@ -264,15 +243,12 @@ keyboard_grab(struct shale_server *s, struct wlr_keyboard *keyboard) {
 	}
 	return ime->method->keyboard_grab;
 }
-bool shale_input_method_key(struct shale_server *s,
-			    struct shale_keyboard *keyboard,
+bool shale_input_method_key(struct shale_server *s, struct shale_keyboard *keyboard,
 			    struct wlr_keyboard_key_event *event) {
-	struct wlr_input_method_keyboard_grab_v2 *grab =
-	    keyboard_grab(s, keyboard->wlr_keyboard);
+	struct wlr_input_method_keyboard_grab_v2 *grab = keyboard_grab(s, keyboard->wlr_keyboard);
 	unsigned key = event->keycode % 256;
 	if (event->state == WL_KEYBOARD_KEY_STATE_RELEASED) {
-		struct wlr_input_method_keyboard_grab_v2 *previous =
-		    keyboard->ime_key_grabs[key];
+		struct wlr_input_method_keyboard_grab_v2 *previous = keyboard->ime_key_grabs[key];
 		keyboard->ime_key_grabs[key] = NULL;
 		if (!previous) {
 			return false;
@@ -288,22 +264,18 @@ bool shale_input_method_key(struct shale_server *s,
 		}
 		keyboard->ime_key_grabs[key] = grab;
 	}
-	wlr_input_method_keyboard_grab_v2_set_keyboard(grab,
-						       keyboard->wlr_keyboard);
-	wlr_input_method_keyboard_grab_v2_send_key(
-	    grab, event->time_msec, event->keycode, event->state);
+	wlr_input_method_keyboard_grab_v2_set_keyboard(grab, keyboard->wlr_keyboard);
+	wlr_input_method_keyboard_grab_v2_send_key(grab, event->time_msec, event->keycode,
+						   event->state);
 	return true;
 }
-bool shale_input_method_modifiers(struct shale_server *s,
-				  struct wlr_keyboard *keyboard) {
-	struct wlr_input_method_keyboard_grab_v2 *grab =
-	    keyboard_grab(s, keyboard);
+bool shale_input_method_modifiers(struct shale_server *s, struct wlr_keyboard *keyboard) {
+	struct wlr_input_method_keyboard_grab_v2 *grab = keyboard_grab(s, keyboard);
 	if (!grab) {
 		return false;
 	}
 	wlr_input_method_keyboard_grab_v2_set_keyboard(grab, keyboard);
-	wlr_input_method_keyboard_grab_v2_send_modifiers(grab,
-							 &keyboard->modifiers);
+	wlr_input_method_keyboard_grab_v2_send_modifiers(grab, &keyboard->modifiers);
 	return true;
 }
 bool shale_input_method_init(struct shale_server *s) {

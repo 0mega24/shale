@@ -6,13 +6,12 @@
 
 static int failures = 0;
 
-#define CHECK(cond)                                                            \
-	do {                                                                   \
-		if (!(cond)) {                                                 \
-			fprintf(stderr, "FAIL %s:%d: %s\n", __FILE__,          \
-				__LINE__, #cond);                              \
-			failures++;                                            \
-		}                                                              \
+#define CHECK(cond)                                                                                \
+	do {                                                                                       \
+		if (!(cond)) {                                                                     \
+			fprintf(stderr, "FAIL %s:%d: %s\n", __FILE__, __LINE__, #cond);            \
+			failures++;                                                                \
+		}                                                                                  \
 	} while (0)
 
 static bool parse(char **argv, int argc, struct ipc_command *out) {
@@ -20,7 +19,7 @@ static bool parse(char **argv, int argc, struct ipc_command *out) {
 	return ipc_parse(argc, argv, out, err, sizeof(err));
 }
 
-#define ARGV(...)                                                              \
+#define ARGV(...)                                                                                  \
 	(char *[]) { __VA_ARGS__ }
 #define NARGS(...) (sizeof((char *[]){__VA_ARGS__}) / sizeof(char *))
 
@@ -241,9 +240,8 @@ static void test_monitor_pos_and_mode(void) {
 }
 
 static void test_monitor_transform_and_enabled(void) {
-	const char *names[] = {"normal",     "0",	    "90",
-			       "180",	     "270",	    "flipped",
-			       "flipped-90", "flipped-180", "flipped-270"};
+	const char *names[] = {"normal",  "0",		"90",	       "180",	     "270",
+			       "flipped", "flipped-90", "flipped-180", "flipped-270"};
 	for (size_t i = 0; i < sizeof(names) / sizeof(names[0]); i++) {
 		char *argv[] = {"monitor", "--transform", (char *)names[i]};
 		struct ipc_command cmd;
@@ -294,8 +292,7 @@ static void test_monitor_add_desktops(void) {
 }
 
 static void test_monitor_bspwm_desktop_ring(void) {
-	char *argv[] = {"monitor", "eDP-1", "-d", "1", "2", "3", "4",
-			"5",	   "6",	    "7",  "8", "9", "0"};
+	char *argv[] = {"monitor", "eDP-1", "-d", "1", "2", "3", "4", "5", "6", "7", "8", "9", "0"};
 	struct ipc_command cmd;
 	CHECK(parse(argv, 13, &cmd));
 	CHECK(cmd.subject == SUBJ_MONITOR);
@@ -315,8 +312,7 @@ static void test_group_define_role(void) {
 	CHECK(cmd.u.group.action_count == 1);
 	CHECK(cmd.u.group.actions[0].kind == GACT_DEFINE_ROLE);
 	CHECK(strcmp(cmd.u.group.actions[0].role_name, "laptop") == 0);
-	CHECK(strcmp(cmd.u.group.actions[0].identity_or_policy,
-		     "DEL:U2720Q:ABC123") == 0);
+	CHECK(strcmp(cmd.u.group.actions[0].identity_or_policy, "DEL:U2720Q:ABC123") == 0);
 }
 
 static void test_group_policy_with_fallback(void) {
@@ -327,8 +323,7 @@ static void test_group_policy_with_fallback(void) {
 	CHECK(cmd.u.group.action_count == 1);
 	CHECK(cmd.u.group.actions[0].kind == GACT_ROLE_POLICY);
 	CHECK(strcmp(cmd.u.group.actions[0].role_name, "laptop") == 0);
-	CHECK(strcmp(cmd.u.group.actions[0].identity_or_policy, "collapse") ==
-	      0);
+	CHECK(strcmp(cmd.u.group.actions[0].identity_or_policy, "collapse") == 0);
 	CHECK(strcmp(cmd.u.group.actions[0].fallback_role, "remote") == 0);
 }
 
@@ -524,8 +519,7 @@ static void test_node_move_dir_and_drop(void) {
 	struct ipc_command cmd2;
 	CHECK(parse(argv2, 4, &cmd2));
 	CHECK(cmd2.u.node.actions[0].kind == NACT_MOVE);
-	CHECK(cmd2.u.node.actions[0].d1 == -20 &&
-	      cmd2.u.node.actions[0].d2 == 5);
+	CHECK(cmd2.u.node.actions[0].d1 == -20 && cmd2.u.node.actions[0].d2 == 5);
 
 	char *argv3[] = {"node", "--drop", "east", "north", "-f"};
 	struct ipc_command cmd3;
@@ -599,10 +593,9 @@ static void test_overview_verbs(void) {
 	CHECK(parse(close, 2, &cmd));
 	CHECK(cmd.u.overview.verb == OVERVIEW_CLOSE);
 
-	char *options[] = {"overview", "open",	    "--mode",
-			   "switch",   "--filter",  "current-desktop",
-			   "--layout", "grid",	    "--reverse",
-			   "--action", "node -f {}"};
+	char *options[] = {"overview",	      "open",	  "--mode", "switch",	 "--filter",
+			   "current-desktop", "--layout", "grid",   "--reverse", "--action",
+			   "node -f {}"};
 	CHECK(parse(options, 11, &cmd));
 	CHECK(strcmp(cmd.u.overview.mode, "switch") == 0);
 	CHECK(strcmp(cmd.u.overview.filter, "current-desktop") == 0);

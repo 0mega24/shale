@@ -54,24 +54,20 @@ struct shale_protocols {
 
 /* Logical visibility, including parent-enabled state, rather than mere
  * surface mapping: hidden workspace video must not keep the session awake. */
-static bool surface_visible(struct shale_server *server,
-			    struct wlr_surface *surface) {
+static bool surface_visible(struct shale_server *server, struct wlr_surface *surface) {
 	struct wlr_surface *root = wlr_surface_get_root_surface(surface);
 	struct shale_toplevel *toplevel;
 	wl_list_for_each(toplevel, &server->capture_toplevels, capture_link) {
-		if (shale_toplevel_surface(toplevel) != root ||
-		    toplevel->scene_tree == NULL || !surface->mapped) {
+		if (shale_toplevel_surface(toplevel) != root || toplevel->scene_tree == NULL ||
+		    !surface->mapped) {
 			continue;
 		}
 		struct shale_desktop *desktop =
-		    toplevel->floating_entry != NULL
-			? toplevel->floating_entry->desktop
-		    : toplevel->node
-			? shale_node_owning_desktop(server, toplevel->node)
-			: NULL;
+		    toplevel->floating_entry != NULL ? toplevel->floating_entry->desktop
+		    : toplevel->node ? shale_node_owning_desktop(server, toplevel->node)
+				     : NULL;
 		if (desktop != NULL &&
-		    (desktop->monitor == NULL ||
-		     desktop->monitor->desk != desktop ||
+		    (desktop->monitor == NULL || desktop->monitor->desk != desktop ||
 		     desktop->monitor->output == NULL ||
 		     !desktop->monitor->output->wlr_output->enabled)) {
 			return false;
@@ -86,10 +82,8 @@ static bool surface_visible(struct shale_server *server,
 		return true;
 	}
 	/* Layer clients may also inhibit while their mapped output is live. */
-	struct wlr_layer_surface_v1 *layer =
-	    wlr_layer_surface_v1_try_from_wlr_surface(root);
-	return layer != NULL && surface->mapped && layer->output != NULL &&
-	       layer->output->enabled;
+	struct wlr_layer_surface_v1 *layer = wlr_layer_surface_v1_try_from_wlr_surface(root);
+	return layer != NULL && surface->mapped && layer->output != NULL && layer->output->enabled;
 }
 
 bool shale_protocols_update_idle(struct shale_server *server) {
@@ -101,19 +95,16 @@ bool shale_protocols_update_idle(struct shale_server *server) {
 	struct idle_inhibitor *entry;
 	if (!server->session_locked) {
 		wl_list_for_each(entry, &p->inhibitors, link) {
-			if (surface_visible(server,
-					    entry->inhibitor->surface)) {
+			if (surface_visible(server, entry->inhibitor->surface)) {
 				inhibited = true;
 				break;
 			}
 		}
 	}
 	if (p->idle_inhibited != inhibited) {
-		shale_log_debug("idle inhibition: %s",
-				inhibited ? "active" : "inactive");
+		shale_log_debug("idle inhibition: %s", inhibited ? "active" : "inactive");
 		p->idle_inhibited = inhibited;
-		wlr_idle_notifier_v1_set_inhibited(server->idle_notifier,
-						   inhibited);
+		wlr_idle_notifier_v1_set_inhibited(server->idle_notifier, inhibited);
 		/* Inhibition cancels dim/idle stages. Releasing starts a fresh
 		 * timeout instead of immediately executing overdue stages. */
 		shale_idle_notify_activity(server);
@@ -123,8 +114,7 @@ bool shale_protocols_update_idle(struct shale_server *server) {
 
 static void inhibitor_destroy(struct wl_listener *listener, void *data) {
 	(void)data;
-	struct idle_inhibitor *entry =
-	    wl_container_of(listener, entry, destroy);
+	struct idle_inhibitor *entry = wl_container_of(listener, entry, destroy);
 	struct shale_server *server = entry->server;
 	wl_list_remove(&entry->destroy.link);
 	wl_list_remove(&entry->link);
@@ -153,9 +143,7 @@ static void power_mode(struct wl_listener *listener, void *data) {
 	wl_list_for_each(output, &server->outputs, link) {
 		if (output->wlr_output == event->output) {
 			output->idle_power_off = false;
-			shale_output_set_power(
-			    output,
-			    event->mode == ZWLR_OUTPUT_POWER_V1_MODE_ON);
+			shale_output_set_power(output, event->mode == ZWLR_OUTPUT_POWER_V1_MODE_ON);
 			break;
 		}
 	}
@@ -172,8 +160,7 @@ static void ring(struct wl_listener *listener, void *data) {
 	struct wlr_surface *root = wlr_surface_get_root_surface(event->surface);
 	struct shale_toplevel *toplevel;
 	wl_list_for_each(toplevel, &server->capture_toplevels, capture_link) {
-		if (shale_toplevel_surface(toplevel) == root &&
-		    toplevel->node != NULL &&
+		if (shale_toplevel_surface(toplevel) == root && toplevel->node != NULL &&
 		    !shale_toplevel_is_focused(server, toplevel)) {
 			shale_tree_set_flag(toplevel, NODE_FLAG_URGENT, true);
 			return;
@@ -181,55 +168,47 @@ static void ring(struct wl_listener *listener, void *data) {
 	}
 }
 
-void shale_protocols_relative_motion_for_seat(struct shale_server *server,
-					      struct wlr_seat *seat,
-					      uint32_t time_msec, double dx,
-					      double dy, double raw_dx,
-					      double raw_dy) {
+void shale_protocols_relative_motion_for_seat(struct shale_server *server, struct wlr_seat *seat,
+					      uint32_t time_msec, double dx, double dy,
+					      double raw_dx, double raw_dy) {
 	if (server->protocols == NULL || server->session_locked ||
 	    server->cursor_mode != SHALE_CURSOR_PASSTHROUGH ||
 	    server->overview.phase != SHALE_OVERVIEW_HIDDEN) {
 		return;
 	}
-	wlr_relative_pointer_manager_v1_send_relative_motion(
-	    server->protocols->relative_manager, seat,
-	    (uint64_t)time_msec * 1000, dx, dy, raw_dx, raw_dy);
+	wlr_relative_pointer_manager_v1_send_relative_motion(server->protocols->relative_manager,
+							     seat, (uint64_t)time_msec * 1000, dx,
+							     dy, raw_dx, raw_dy);
 }
 
-void shale_protocols_relative_motion(struct shale_server *server, uint32_t time,
-				     double dx, double dy, double raw_dx,
-				     double raw_dy) {
-	shale_protocols_relative_motion_for_seat(server, server->seat, time, dx,
-						 dy, raw_dx, raw_dy);
+void shale_protocols_relative_motion(struct shale_server *server, uint32_t time, double dx,
+				     double dy, double raw_dx, double raw_dy) {
+	shale_protocols_relative_motion_for_seat(server, server->seat, time, dx, dy, raw_dx,
+						 raw_dy);
 }
 
 static void primary_selection(struct wl_listener *listener, void *data) {
-	struct shale_protocols *p =
-	    wl_container_of(listener, p, primary_selection);
+	struct shale_protocols *p = wl_container_of(listener, p, primary_selection);
 	struct wlr_seat_request_set_primary_selection_event *event = data;
 	/* wlroots validates the originating seat client's serial. */
 	if (!p->server->session_locked) {
-		wlr_seat_set_primary_selection(p->server->seat, event->source,
-					       event->serial);
+		wlr_seat_set_primary_selection(p->server->seat, event->source, event->serial);
 	}
 }
 
 static void new_virtual_pointer(struct wl_listener *listener, void *data) {
-	struct shale_protocols *p =
-	    wl_container_of(listener, p, new_virtual_pointer);
+	struct shale_protocols *p = wl_container_of(listener, p, new_virtual_pointer);
 	struct wlr_virtual_pointer_v1_new_pointer_event *event = data;
-	if (event->suggested_seat != NULL &&
-	    event->suggested_seat != p->server->seat) {
-		shale_transient_seats_add_device(
-		    p->server, event->suggested_seat,
-		    &event->new_pointer->pointer.base, event->suggested_output);
+	if (event->suggested_seat != NULL && event->suggested_seat != p->server->seat) {
+		shale_transient_seats_add_device(p->server, event->suggested_seat,
+						 &event->new_pointer->pointer.base,
+						 event->suggested_output);
 		return;
 	}
 	struct wlr_input_device *device = &event->new_pointer->pointer.base;
 	shale_input_add_device(p->server, device);
 	if (event->suggested_output != NULL) {
-		wlr_cursor_map_input_to_output(p->server->cursor, device,
-					       event->suggested_output);
+		wlr_cursor_map_input_to_output(p->server->cursor, device, event->suggested_output);
 	}
 }
 
@@ -238,8 +217,7 @@ bool shale_protocols_shortcuts_inhibited(struct shale_server *server) {
 	if (p == NULL) {
 		return false;
 	}
-	struct wlr_surface *focused =
-	    server->seat->keyboard_state.focused_surface;
+	struct wlr_surface *focused = server->seat->keyboard_state.focused_surface;
 	bool allowed = !server->session_locked && !server->easymotion.active &&
 		       server->overview.phase == SHALE_OVERVIEW_HIDDEN &&
 		       server->cursor_mode == SHALE_CURSOR_PASSTHROUGH;
@@ -247,8 +225,7 @@ bool shale_protocols_shortcuts_inhibited(struct shale_server *server) {
 	struct wlr_keyboard_shortcuts_inhibitor_v1 *entry;
 	wl_list_for_each(entry, &p->shortcuts_manager->inhibitors, link) {
 		bool active = entry->seat == server->seat && allowed &&
-			      entry->seat == server->seat &&
-			      entry->surface == focused &&
+			      entry->seat == server->seat && entry->surface == focused &&
 			      focused != p->shortcuts_suspended_surface;
 		if (active && !entry->active) {
 			shale_bindings_stop_repeat(server);
@@ -272,15 +249,13 @@ void shale_protocols_release_shortcuts(struct shale_server *server) {
 
 static void shortcuts_changed(struct wl_listener *listener, void *data) {
 	(void)data;
-	struct shale_protocols *p =
-	    wl_container_of(listener, p, new_shortcuts_inhibitor);
+	struct shale_protocols *p = wl_container_of(listener, p, new_shortcuts_inhibitor);
 	shale_protocols_shortcuts_inhibited(p->server);
 }
 
 static void keyboard_focus_changed(struct wl_listener *listener, void *data) {
 	(void)data;
-	struct shale_protocols *p =
-	    wl_container_of(listener, p, keyboard_focus);
+	struct shale_protocols *p = wl_container_of(listener, p, keyboard_focus);
 	p->shortcuts_suspended_surface = NULL;
 	shale_protocols_shortcuts_inhibited(p->server);
 }
@@ -300,10 +275,8 @@ static void dialog_apply_modal(struct dialog_policy *policy) {
 	if (policy->dialog->modal && toplevel->node->state == NODE_TILED) {
 		shale_tree_float_toplevel(policy->server, toplevel);
 	}
-	if (policy->dialog->modal &&
-	    toplevel->xdg_toplevel->base->surface->mapped) {
-		shale_focus_toplevel(toplevel,
-				     shale_toplevel_surface(toplevel));
+	if (policy->dialog->modal && toplevel->xdg_toplevel->base->surface->mapped) {
+		shale_focus_toplevel(toplevel, shale_toplevel_surface(toplevel));
 	}
 }
 
@@ -315,8 +288,7 @@ static void dialog_modal(struct wl_listener *listener, void *data) {
 
 static void dialog_destroy(struct wl_listener *listener, void *data) {
 	(void)data;
-	struct dialog_policy *policy =
-	    wl_container_of(listener, policy, destroy);
+	struct dialog_policy *policy = wl_container_of(listener, policy, destroy);
 	wl_list_remove(&policy->modal.link);
 	wl_list_remove(&policy->destroy.link);
 	free(policy);
@@ -351,14 +323,13 @@ static void set_icon(struct wl_listener *listener, void *data) {
 }
 
 static void new_virtual_keyboard(struct wl_listener *listener, void *data) {
-	struct shale_protocols *p =
-	    wl_container_of(listener, p, new_virtual_keyboard);
+	struct shale_protocols *p = wl_container_of(listener, p, new_virtual_keyboard);
 	struct wlr_virtual_keyboard_v1 *keyboard = data;
 	if (keyboard->seat == p->server->seat) {
 		shale_input_add_device(p->server, &keyboard->keyboard.base);
 	} else {
-		shale_transient_seats_add_device(
-		    p->server, keyboard->seat, &keyboard->keyboard.base, NULL);
+		shale_transient_seats_add_device(p->server, keyboard->seat,
+						 &keyboard->keyboard.base, NULL);
 	}
 }
 
@@ -367,8 +338,7 @@ bool shale_protocols_init(struct shale_server *server) {
 	server->protocols->server = server;
 	server->protocols->icon_manager =
 	    wlr_xdg_toplevel_icon_manager_v1_create(server->wl_display, 1);
-	server->protocols->dialog_manager =
-	    wlr_xdg_wm_dialog_v1_create(server->wl_display, 1);
+	server->protocols->dialog_manager = wlr_xdg_wm_dialog_v1_create(server->wl_display, 1);
 	server->protocols->shortcuts_manager =
 	    wlr_keyboard_shortcuts_inhibit_v1_create(server->wl_display);
 	server->protocols->virtual_keyboard_manager =
@@ -380,35 +350,26 @@ bool shale_protocols_init(struct shale_server *server) {
 	wl_list_init(&server->protocols->inhibitors);
 	server->protocols->relative_manager =
 	    wlr_relative_pointer_manager_v1_create(server->wl_display);
-	server->protocols->bell =
-	    wlr_xdg_system_bell_v1_create(server->wl_display, 1);
-	server->protocols->power_manager =
-	    wlr_output_power_manager_v1_create(server->wl_display);
-	server->protocols->idle_manager =
-	    wlr_idle_inhibit_v1_create(server->wl_display);
+	server->protocols->bell = wlr_xdg_system_bell_v1_create(server->wl_display, 1);
+	server->protocols->power_manager = wlr_output_power_manager_v1_create(server->wl_display);
+	server->protocols->idle_manager = wlr_idle_inhibit_v1_create(server->wl_display);
 	/* Advisory metadata only: accepting hints does not promise VRR/HDR. */
-	if (server->protocols->icon_manager == NULL ||
-	    server->protocols->dialog_manager == NULL ||
+	if (server->protocols->icon_manager == NULL || server->protocols->dialog_manager == NULL ||
 	    server->protocols->shortcuts_manager == NULL ||
 	    server->protocols->virtual_keyboard_manager == NULL ||
 	    server->protocols->virtual_pointer_manager == NULL ||
 	    wlr_content_type_manager_v1_create(server->wl_display, 1) == NULL ||
-	    server->protocols->relative_manager == NULL ||
-	    server->protocols->bell == NULL || foreign == NULL ||
-	    wlr_xdg_foreign_v2_create(server->wl_display, foreign) == NULL ||
-	    server->protocols->idle_manager == NULL ||
-	    server->protocols->power_manager == NULL ||
-	    wlr_ext_data_control_manager_v1_create(server->wl_display, 1) ==
-		NULL ||
-	    wlr_primary_selection_v1_device_manager_create(
-		server->wl_display) == NULL) {
+	    server->protocols->relative_manager == NULL || server->protocols->bell == NULL ||
+	    foreign == NULL || wlr_xdg_foreign_v2_create(server->wl_display, foreign) == NULL ||
+	    server->protocols->idle_manager == NULL || server->protocols->power_manager == NULL ||
+	    wlr_ext_data_control_manager_v1_create(server->wl_display, 1) == NULL ||
+	    wlr_primary_selection_v1_device_manager_create(server->wl_display) == NULL) {
 		free(server->protocols);
 		server->protocols = NULL;
 		return false;
 	}
 	int sizes[] = {24, 32, 48};
-	wlr_xdg_toplevel_icon_manager_v1_set_sizes(
-	    server->protocols->icon_manager, sizes, 3);
+	wlr_xdg_toplevel_icon_manager_v1_set_sizes(server->protocols->icon_manager, sizes, 3);
 	server->protocols->set_icon.notify = set_icon;
 	wl_signal_add(&server->protocols->icon_manager->events.set_icon,
 		      &server->protocols->set_icon);
@@ -416,23 +377,19 @@ bool shale_protocols_init(struct shale_server *server) {
 	wl_signal_add(&server->protocols->dialog_manager->events.new_dialog,
 		      &server->protocols->new_dialog);
 	server->protocols->new_shortcuts_inhibitor.notify = shortcuts_changed;
-	wl_signal_add(
-	    &server->protocols->shortcuts_manager->events.new_inhibitor,
-	    &server->protocols->new_shortcuts_inhibitor);
+	wl_signal_add(&server->protocols->shortcuts_manager->events.new_inhibitor,
+		      &server->protocols->new_shortcuts_inhibitor);
 	server->protocols->keyboard_focus.notify = keyboard_focus_changed;
 	wl_signal_add(&server->seat->keyboard_state.events.focus_change,
 		      &server->protocols->keyboard_focus);
 	server->protocols->new_virtual_keyboard.notify = new_virtual_keyboard;
-	wl_signal_add(&server->protocols->virtual_keyboard_manager->events
-			   .new_virtual_keyboard,
+	wl_signal_add(&server->protocols->virtual_keyboard_manager->events.new_virtual_keyboard,
 		      &server->protocols->new_virtual_keyboard);
 	server->protocols->new_virtual_pointer.notify = new_virtual_pointer;
-	wl_signal_add(&server->protocols->virtual_pointer_manager->events
-			   .new_virtual_pointer,
+	wl_signal_add(&server->protocols->virtual_pointer_manager->events.new_virtual_pointer,
 		      &server->protocols->new_virtual_pointer);
 	server->protocols->ring.notify = ring;
-	wl_signal_add(&server->protocols->bell->events.ring,
-		      &server->protocols->ring);
+	wl_signal_add(&server->protocols->bell->events.ring, &server->protocols->ring);
 	server->protocols->power_mode.notify = power_mode;
 	wl_signal_add(&server->protocols->power_manager->events.set_mode,
 		      &server->protocols->power_mode);
@@ -443,17 +400,14 @@ bool shale_protocols_init(struct shale_server *server) {
 	wl_signal_add(&server->seat->events.request_set_primary_selection,
 		      &server->protocols->primary_selection);
 	if (!shale_gestures_init(server) || !shale_constraints_init(server) ||
-	    !shale_text_input_init(server) ||
-	    !shale_input_method_init(server) ||
+	    !shale_text_input_init(server) || !shale_input_method_init(server) ||
 	    !shale_workspaces_init(server) || !shale_syncobj_init(server) ||
 	    !shale_pacing_init(server) || !shale_dnd_init(server) ||
-	    !shale_toplevel_drag_init(server) ||
-	    !shale_transient_seats_init(server)) {
+	    !shale_toplevel_drag_init(server) || !shale_transient_seats_init(server)) {
 		shale_protocols_finish(server);
 		return false;
 	}
-	server->tearing_manager =
-	    wlr_tearing_control_manager_v1_create(server->wl_display, 1);
+	server->tearing_manager = wlr_tearing_control_manager_v1_create(server->wl_display, 1);
 	if (!server->tearing_manager) {
 		shale_protocols_finish(server);
 		return false;
@@ -479,8 +433,7 @@ void shale_protocols_finish(struct shale_server *server) {
 	shale_gestures_finish(server);
 	if (server->protocols != NULL) {
 		struct idle_inhibitor *entry, *tmp;
-		wl_list_for_each_safe(entry, tmp,
-				      &server->protocols->inhibitors, link) {
+		wl_list_for_each_safe(entry, tmp, &server->protocols->inhibitors, link) {
 			wl_list_remove(&entry->destroy.link);
 			wl_list_remove(&entry->link);
 			free(entry);
@@ -488,8 +441,7 @@ void shale_protocols_finish(struct shale_server *server) {
 		wl_list_remove(&server->protocols->set_icon.link);
 		wl_list_remove(&server->protocols->new_dialog.link);
 		wl_list_remove(&server->protocols->keyboard_focus.link);
-		wl_list_remove(
-		    &server->protocols->new_shortcuts_inhibitor.link);
+		wl_list_remove(&server->protocols->new_shortcuts_inhibitor.link);
 		wl_list_remove(&server->protocols->new_virtual_keyboard.link);
 		wl_list_remove(&server->protocols->new_virtual_pointer.link);
 		wl_list_remove(&server->protocols->ring.link);

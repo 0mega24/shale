@@ -61,33 +61,27 @@ int main(void) {
 	wlr_tablet_pad_init(&pad, &pi, "pad");
 	shale_tablet_pad_new_input(&s, &pad.base);
 	assert(wl_list_length(&s.tablet_pads) == 1);
-	struct wlr_tablet_tool w = {.type = WLR_TABLET_TOOL_TYPE_PEN,
-				    .pressure = true,
-				    .slider = true,
-				    .wheel = true};
+	struct wlr_tablet_tool w = {
+	    .type = WLR_TABLET_TOOL_TYPE_PEN, .pressure = true, .slider = true, .wheel = true};
 	wl_signal_init(&w.events.destroy);
-	struct wlr_tablet_tool_axis_event a = {
-	    .tablet = &tablet,
-	    .tool = &w,
-	    .updated_axes = WLR_TABLET_TOOL_AXIS_PRESSURE,
-	    .pressure = .75};
+	struct wlr_tablet_tool_axis_event a = {.tablet = &tablet,
+					       .tool = &w,
+					       .updated_axes = WLR_TABLET_TOOL_AXIS_PRESSURE,
+					       .pressure = .75};
 	wl_signal_emit_mutable(&s.cursor->events.tablet_tool_axis, &a);
 	struct shale_tablet_tool *t = w.data;
 	assert(t && t->tool_v2);
-	const struct wlr_tablet_tool_v2_grab_interface gi = {
-	    .pressure = pressure,
-	    .distance = distance,
-	    .tilt = tilt,
-	    .rotation = rotation,
-	    .slider = slider,
-	    .wheel = wheel};
-	struct wlr_tablet_tool_v2_grab grab = {.interface = &gi,
-					       .tool = t->tool_v2};
+	const struct wlr_tablet_tool_v2_grab_interface gi = {.pressure = pressure,
+							     .distance = distance,
+							     .tilt = tilt,
+							     .rotation = rotation,
+							     .slider = slider,
+							     .wheel = wheel};
+	struct wlr_tablet_tool_v2_grab grab = {.interface = &gi, .tool = t->tool_v2};
 	wlr_tablet_tool_v2_start_grab(t->tool_v2, &grab);
-	a.updated_axes =
-	    WLR_TABLET_TOOL_AXIS_PRESSURE | WLR_TABLET_TOOL_AXIS_DISTANCE |
-	    WLR_TABLET_TOOL_AXIS_TILT_X | WLR_TABLET_TOOL_AXIS_ROTATION |
-	    WLR_TABLET_TOOL_AXIS_SLIDER | WLR_TABLET_TOOL_AXIS_WHEEL;
+	a.updated_axes = WLR_TABLET_TOOL_AXIS_PRESSURE | WLR_TABLET_TOOL_AXIS_DISTANCE |
+			 WLR_TABLET_TOOL_AXIS_TILT_X | WLR_TABLET_TOOL_AXIS_ROTATION |
+			 WLR_TABLET_TOOL_AXIS_SLIDER | WLR_TABLET_TOOL_AXIS_WHEEL;
 	a.distance = .25;
 	a.tilt_x = 12;
 	a.tilt_y = -3;
@@ -101,8 +95,8 @@ int main(void) {
 	assert(axes == 6);
 	s.session_locked = false;
 	wl_signal_emit_mutable(&pad.events.attach_tablet, &w);
-	struct wlr_tablet_pad_ring_event re = {
-	    .position = 45, .source = WLR_TABLET_PAD_RING_SOURCE_FINGER};
+	struct wlr_tablet_pad_ring_event re = {.position = 45,
+					       .source = WLR_TABLET_PAD_RING_SOURCE_FINGER};
 	wl_signal_emit_mutable(&pad.events.ring, &re);
 	wlr_tablet_finish(&tablet);
 	assert(t->tablet == NULL && wl_list_empty(&s.tablets));

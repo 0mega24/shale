@@ -16,36 +16,28 @@ static const struct shale_overview_layout_options base_options = {
     .max_preview_scale = 1.0,
 };
 
-static bool overlaps(struct shale_overview_rect a, struct shale_overview_rect b,
-		     int gap) {
+static bool overlaps(struct shale_overview_rect a, struct shale_overview_rect b, int gap) {
 	return !(a.x + a.width + gap <= b.x || a.x >= b.x + b.width + gap ||
 		 a.y + a.height + gap <= b.y || a.y >= b.y + b.height + gap);
 }
 
-static void assert_valid(const struct shale_overview_layout_item *items,
-			 size_t count,
-			 const struct shale_overview_layout_options *options,
-			 bool check_aspect) {
+static void assert_valid(const struct shale_overview_layout_item *items, size_t count,
+			 const struct shale_overview_layout_options *options, bool check_aspect) {
 	for (size_t i = 0; i < count; i++) {
 		const struct shale_overview_rect *source = &items[i].source;
 		const struct shale_overview_rect *target = &items[i].target;
 		assert(target->width > 0 && target->height > 0);
 		assert(target->x >= options->bounds.x);
 		assert(target->y >= options->bounds.y);
-		assert(target->x + target->width <=
-		       options->bounds.x + options->bounds.width);
-		assert(target->y + target->height <=
-		       options->bounds.y + options->bounds.height);
+		assert(target->x + target->width <= options->bounds.x + options->bounds.width);
+		assert(target->y + target->height <= options->bounds.y + options->bounds.height);
 		if (check_aspect) {
-			double source_aspect =
-			    (double)source->width / source->height;
-			double target_aspect =
-			    (double)target->width / target->height;
+			double source_aspect = (double)source->width / source->height;
+			double target_aspect = (double)target->width / target->height;
 			assert(fabs(source_aspect - target_aspect) < 0.03);
 		}
 		for (size_t j = i + 1; j < count; j++) {
-			assert(!overlaps(*target, items[j].target,
-					 options->inner_gap));
+			assert(!overlaps(*target, items[j].target, options->inner_gap));
 		}
 	}
 }
@@ -59,11 +51,9 @@ static void test_grid_one_section(void) {
 	};
 	assert(shale_overview_layout_grid(items, 4, &base_options));
 	assert_valid(items, 4, &base_options, true);
-	double first_scale =
-	    (double)items[0].target.width / items[0].source.width;
+	double first_scale = (double)items[0].target.width / items[0].source.width;
 	for (size_t i = 1; i < 4; i++) {
-		double scale =
-		    (double)items[i].target.width / items[i].source.width;
+		double scale = (double)items[i].target.width / items[i].source.width;
 		assert(fabs(first_scale - scale) < 0.01);
 	}
 }
@@ -106,8 +96,7 @@ static void test_grid_deterministic(void) {
 	assert(shale_overview_layout_grid(first, 3, &base_options));
 	assert(shale_overview_layout_grid(second, 3, &base_options));
 	for (size_t i = 0; i < 3; i++) {
-		assert(memcmp(&first[i].target, &second[i].target,
-			      sizeof(first[i].target)) == 0);
+		assert(memcmp(&first[i].target, &second[i].target, sizeof(first[i].target)) == 0);
 	}
 }
 

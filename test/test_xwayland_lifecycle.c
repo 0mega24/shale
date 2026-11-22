@@ -9,13 +9,11 @@
 int main(void) {
 	struct shale_server server = {0};
 	struct wlr_xwayland_surface surface = {0};
-	struct shale_toplevel top = {.server = &server,
-				     .xwayland_surface = &surface};
+	struct shale_toplevel top = {.server = &server, .xwayland_surface = &surface};
 	for (unsigned cycle = 1; cycle <= 64; cycle++) {
 		top.image_capture_scene = wlr_scene_create();
 		assert(top.image_capture_scene);
-		top.image_capture_tree =
-		    wlr_scene_tree_create(&top.image_capture_scene->tree);
+		top.image_capture_tree = wlr_scene_tree_create(&top.image_capture_scene->tree);
 		assert(top.image_capture_tree);
 		/* wl_surface addons can disappear before Xwayland's dissociate
 		 * callback; alternate with dissociate owning the intact
@@ -35,8 +33,7 @@ int main(void) {
 	wl_list_remove(&top.capture_link);
 	shale_rule_init(&server);
 	surface.override_redirect = true;
-	xcb_icccm_wm_hints_t hints = {.flags = XCB_ICCCM_WM_HINT_INPUT,
-				      .input = false};
+	xcb_icccm_wm_hints_t hints = {.flags = XCB_ICCCM_WM_HINT_INPUT, .input = false};
 	surface.hints = &hints;
 	assert(!shale_xwayland_wants_focus(&top));
 	/* Managed palettes keep their ordinary focus path. */

@@ -16,8 +16,8 @@ int main(int argc, char **argv) {
 			  XCB_WINDOW_CLASS_INPUT_OUTPUT, s->root_visual,
 			  XCB_CW_BACK_PIXEL | XCB_CW_EVENT_MASK, attributes);
 	const char name[] = "DesktopPattern\0DesktopPattern";
-	xcb_change_property(c, XCB_PROP_MODE_REPLACE, w, XCB_ATOM_WM_CLASS,
-			    XCB_ATOM_STRING, 8, sizeof(name), name);
+	xcb_change_property(c, XCB_PROP_MODE_REPLACE, w, XCB_ATOM_WM_CLASS, XCB_ATOM_STRING, 8,
+			    sizeof(name), name);
 	xcb_map_window(c, w);
 	xcb_flush(c);
 	if (argc > 1) {
@@ -29,8 +29,7 @@ int main(int argc, char **argv) {
 	}
 	uint32_t geometry[] = {0, 0, 3840, 720};
 	xcb_configure_window(c, w,
-			     XCB_CONFIG_WINDOW_X | XCB_CONFIG_WINDOW_Y |
-				 XCB_CONFIG_WINDOW_WIDTH |
+			     XCB_CONFIG_WINDOW_X | XCB_CONFIG_WINDOW_Y | XCB_CONFIG_WINDOW_WIDTH |
 				 XCB_CONFIG_WINDOW_HEIGHT,
 			     geometry);
 	xcb_flush(c);
@@ -42,17 +41,14 @@ int main(int argc, char **argv) {
 		unsigned rows = 720 - y < 16 ? 720 - y : 16;
 		for (unsigned j = 0; j < rows; j++) {
 			for (unsigned x = 0; x < 3840; x++) {
-				unsigned r = (x / 1280) * 70 +
-					     ((x / 4 + (y + j) / 4) % 2) * 30 +
-					     20;
-				pixels[j * 3840 + x] = (r << 16) |
-						       (((y + j) % 256) << 8) |
-						       (x % 256);
+				unsigned r =
+				    (x / 1280) * 70 + ((x / 4 + (y + j) / 4) % 2) * 30 + 20;
+				pixels[j * 3840 + x] =
+				    (r << 16) | (((y + j) % 256) << 8) | (x % 256);
 			}
 		}
-		xcb_put_image(c, XCB_IMAGE_FORMAT_Z_PIXMAP, w, gc, 3840, rows,
-			      0, (int16_t)y, 0, s->root_depth, 3840 * rows * 4,
-			      (uint8_t *)pixels);
+		xcb_put_image(c, XCB_IMAGE_FORMAT_Z_PIXMAP, w, gc, 3840, rows, 0, (int16_t)y, 0,
+			      s->root_depth, 3840 * rows * 4, (uint8_t *)pixels);
 	}
 	xcb_flush(c);
 	puts("pattern-ready");

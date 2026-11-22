@@ -56,8 +56,7 @@ struct shale_node *shale_history_last_node(struct shale_node *exclude) {
 	return NULL;
 }
 
-void shale_history_for_each(void (*fn)(struct shale_node *n, void *data),
-			    void *data) {
+void shale_history_for_each(void (*fn)(struct shale_node *n, void *data), void *data) {
 	if (fn == NULL) {
 		return;
 	}

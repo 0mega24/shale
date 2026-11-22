@@ -39,7 +39,7 @@ objects.
 - A member with a comment above it gets a blank line before and after it. A
   fully documented block is spaced out, not stacked.
 - A note on one member goes at the end of its line, within 100 columns (the
-  80-column clang-format limit applies first). Do not wrap it to a second line.
+  clang-format limit). Do not wrap it to a second line.
 - A longer note goes in the doc comment of the enclosing struct or enum, or
   above a const run with a blank line after it. Otherwise, delete it.
 - Function bodies and initializers are not checked. Comments between

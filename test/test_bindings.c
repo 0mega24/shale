@@ -10,13 +10,12 @@
 
 static int failures = 0;
 
-#define CHECK(cond)                                                            \
-	do {                                                                   \
-		if (!(cond)) {                                                 \
-			fprintf(stderr, "FAIL %s:%d: %s\n", __FILE__,          \
-				__LINE__, #cond);                              \
-			failures++;                                            \
-		}                                                              \
+#define CHECK(cond)                                                                                \
+	do {                                                                                       \
+		if (!(cond)) {                                                                     \
+			fprintf(stderr, "FAIL %s:%d: %s\n", __FILE__, __LINE__, #cond);            \
+			failures++;                                                                \
+		}                                                                                  \
 	} while (0)
 
 static char tmpdir[256];
@@ -98,33 +97,25 @@ static void test_combo_parse_forms(void) {
 	char *argv[4];
 
 	touch_argv(argv, "m1");
-	CHECK(shale_bindings_add(&server, "super+shift+q", argv, 3, err,
-				 sizeof(err)));
+	CHECK(shale_bindings_add(&server, "super+shift+q", argv, 3, err, sizeof(err)));
 	touch_argv(argv, "m2");
-	CHECK(shale_bindings_add(&server, "super+w:h", argv, 3, err,
-				 sizeof(err)));
+	CHECK(shale_bindings_add(&server, "super+w:h", argv, 3, err, sizeof(err)));
 	touch_argv(argv, "m3");
-	CHECK(shale_bindings_add(&server, "super+apostrophe;r", argv, 3, err,
-				 sizeof(err)));
+	CHECK(shale_bindings_add(&server, "super+apostrophe;r", argv, 3, err, sizeof(err)));
 	touch_argv(argv, "m4");
-	CHECK(shale_bindings_add(&server, "~super+space", argv, 3, err,
-				 sizeof(err)));
+	CHECK(shale_bindings_add(&server, "~super+space", argv, 3, err, sizeof(err)));
 	touch_argv(argv, "m5");
-	CHECK(shale_bindings_add(&server, "super+@space", argv, 3, err,
-				 sizeof(err)));
+	CHECK(shale_bindings_add(&server, "super+@space", argv, 3, err, sizeof(err)));
 	touch_argv(argv, "m6");
-	CHECK(shale_bindings_add(&server, "mod1+ctrl+lock+a", argv, 3, err,
-				 sizeof(err)));
+	CHECK(shale_bindings_add(&server, "mod1+ctrl+lock+a", argv, 3, err, sizeof(err)));
 
 	touch_argv(argv, "bad1");
-	CHECK(
-	    !shale_bindings_add(&server, "super+", argv, 3, err, sizeof(err)));
+	CHECK(!shale_bindings_add(&server, "super+", argv, 3, err, sizeof(err)));
 	touch_argv(argv, "bad2");
-	CHECK(!shale_bindings_add(&server, "notamod+q", argv, 3, err,
-				  sizeof(err)));
+	CHECK(!shale_bindings_add(&server, "notamod+q", argv, 3, err, sizeof(err)));
 	touch_argv(argv, "bad3");
-	CHECK(!shale_bindings_add(&server, "super+not_a_real_keysym_xyz", argv,
-				  3, err, sizeof(err)));
+	CHECK(
+	    !shale_bindings_add(&server, "super+not_a_real_keysym_xyz", argv, 3, err, sizeof(err)));
 
 	teardown_server(&server);
 }
@@ -136,8 +127,7 @@ static void test_list_and_remove(void) {
 	char *argv[4];
 
 	touch_argv(argv, "m1");
-	CHECK(
-	    shale_bindings_add(&server, "super+q", argv, 3, err, sizeof(err)));
+	CHECK(shale_bindings_add(&server, "super+q", argv, 3, err, sizeof(err)));
 
 	char *list = shale_bindings_list(&server);
 	CHECK(list != NULL && strstr(list, "super+q") != NULL);
@@ -159,14 +149,12 @@ static void test_single_chord_fires(void) {
 	char err[256];
 	char *argv[4];
 	touch_argv(argv, "single");
-	CHECK(
-	    shale_bindings_add(&server, "super+q", argv, 3, err, sizeof(err)));
+	CHECK(shale_bindings_add(&server, "super+q", argv, 3, err, sizeof(err)));
 
 	bool replay = true;
 	bool handled = shale_bindings_handle_key(
-	    &server, WLR_MODIFIER_LOGO,
-	    xkb_keysym_from_name("q", XKB_KEYSYM_CASE_INSENSITIVE), false,
-	    &replay);
+	    &server, WLR_MODIFIER_LOGO, xkb_keysym_from_name("q", XKB_KEYSYM_CASE_INSENSITIVE),
+	    false, &replay);
 	CHECK(handled);
 	CHECK(!replay);
 	CHECK(wait_for_marker("single", 1000));
@@ -181,14 +169,12 @@ static void test_lock_modifiers_ignored(void) {
 	char err[256];
 	char *argv[4];
 	touch_argv(argv, "locked_mods");
-	CHECK(
-	    shale_bindings_add(&server, "super+q", argv, 3, err, sizeof(err)));
+	CHECK(shale_bindings_add(&server, "super+q", argv, 3, err, sizeof(err)));
 
 	bool replay = true;
 	bool handled = shale_bindings_handle_key(
 	    &server, WLR_MODIFIER_LOGO | WLR_MODIFIER_CAPS | WLR_MODIFIER_MOD2,
-	    xkb_keysym_from_name("q", XKB_KEYSYM_CASE_INSENSITIVE), false,
-	    &replay);
+	    xkb_keysym_from_name("q", XKB_KEYSYM_CASE_INSENSITIVE), false, &replay);
 	CHECK(handled);
 	CHECK(!replay);
 	CHECK(wait_for_marker("locked_mods", 1000));
@@ -211,11 +197,9 @@ static void test_shift_level0_keysym_stable(void) {
 	}
 
 	xkb_keycode_t h_keycode = XKB_KEYCODE_INVALID;
-	for (xkb_keycode_t kc = 8; kc < 256 && h_keycode == XKB_KEYCODE_INVALID;
-	     kc++) {
+	for (xkb_keycode_t kc = 8; kc < 256 && h_keycode == XKB_KEYCODE_INVALID; kc++) {
 		const xkb_keysym_t *syms;
-		int n =
-		    xkb_keymap_key_get_syms_by_level(keymap, kc, 0, 0, &syms);
+		int n = xkb_keymap_key_get_syms_by_level(keymap, kc, 0, 0, &syms);
 		if (n == 1 && syms[0] == XKB_KEY_h) {
 			h_keycode = kc;
 		}
@@ -223,8 +207,7 @@ static void test_shift_level0_keysym_stable(void) {
 	CHECK(h_keycode != XKB_KEYCODE_INVALID);
 
 	struct xkb_state *state = xkb_state_new(keymap);
-	xkb_mod_index_t shift_idx =
-	    xkb_keymap_mod_get_index(keymap, XKB_MOD_NAME_SHIFT);
+	xkb_mod_index_t shift_idx = xkb_keymap_mod_get_index(keymap, XKB_MOD_NAME_SHIFT);
 	xkb_state_update_mask(state, 1 << shift_idx, 0, 0, 0, 0, 0);
 
 	const xkb_keysym_t *syms;
@@ -232,8 +215,7 @@ static void test_shift_level0_keysym_stable(void) {
 	CHECK(n == 1 && syms[0] == XKB_KEY_H);
 
 	xkb_layout_index_t layout = xkb_state_key_get_layout(state, h_keycode);
-	n = xkb_keymap_key_get_syms_by_level(keymap, h_keycode, layout, 0,
-					     &syms);
+	n = xkb_keymap_key_get_syms_by_level(keymap, h_keycode, layout, 0, &syms);
 	CHECK(n == 1 && syms[0] == XKB_KEY_h);
 
 	xkb_state_unref(state);
@@ -247,13 +229,11 @@ static void test_unrelated_key_not_handled(void) {
 	char err[256];
 	char *argv[4];
 	touch_argv(argv, "unused");
-	CHECK(
-	    shale_bindings_add(&server, "super+q", argv, 3, err, sizeof(err)));
+	CHECK(shale_bindings_add(&server, "super+q", argv, 3, err, sizeof(err)));
 
 	bool replay = false;
 	bool handled = shale_bindings_handle_key(
-	    &server, 0, xkb_keysym_from_name("z", XKB_KEYSYM_CASE_INSENSITIVE),
-	    false, &replay);
+	    &server, 0, xkb_keysym_from_name("z", XKB_KEYSYM_CASE_INSENSITIVE), false, &replay);
 	CHECK(!handled);
 
 	teardown_server(&server);
@@ -265,24 +245,20 @@ static void test_one_shot_chain(void) {
 	char err[256];
 	char *argv[4];
 	touch_argv(argv, "chain");
-	CHECK(shale_bindings_add(&server, "super+w;h", argv, 3, err,
-				 sizeof(err)));
+	CHECK(shale_bindings_add(&server, "super+w;h", argv, 3, err, sizeof(err)));
 
 	bool replay = false;
 	xkb_keysym_t w = xkb_keysym_from_name("w", XKB_KEYSYM_CASE_INSENSITIVE);
 	xkb_keysym_t h = xkb_keysym_from_name("h", XKB_KEYSYM_CASE_INSENSITIVE);
 
-	CHECK(shale_bindings_handle_key(&server, WLR_MODIFIER_LOGO, w, false,
-					&replay));
+	CHECK(shale_bindings_handle_key(&server, WLR_MODIFIER_LOGO, w, false, &replay));
 	CHECK(server.hkd.depth == 1);
 	CHECK(!wait_for_marker("chain", 100));
 
 	/* Physical input releases the prefix key and modifier before the plain
 	 * second chord. Those releases must leave the pending chain intact. */
-	CHECK(shale_bindings_handle_key(&server, WLR_MODIFIER_LOGO, w, true,
-					&replay));
-	CHECK(shale_bindings_handle_key(&server, 0, XKB_KEY_Super_L, true,
-					&replay));
+	CHECK(shale_bindings_handle_key(&server, WLR_MODIFIER_LOGO, w, true, &replay));
+	CHECK(shale_bindings_handle_key(&server, 0, XKB_KEY_Super_L, true, &replay));
 	CHECK(server.hkd.depth == 1);
 
 	CHECK(shale_bindings_handle_key(&server, 0, h, false, &replay));
@@ -304,8 +280,7 @@ static void test_one_shot_chain_abort_and_retry(void) {
 	char err[256];
 	char *argv[4];
 	touch_argv(argv, "chain2");
-	CHECK(shale_bindings_add(&server, "super+w;h", argv, 3, err,
-				 sizeof(err)));
+	CHECK(shale_bindings_add(&server, "super+w;h", argv, 3, err, sizeof(err)));
 	touch_argv(argv, "solo");
 	CHECK(shale_bindings_add(&server, "z", argv, 3, err, sizeof(err)));
 
@@ -313,8 +288,7 @@ static void test_one_shot_chain_abort_and_retry(void) {
 	xkb_keysym_t w = xkb_keysym_from_name("w", XKB_KEYSYM_CASE_INSENSITIVE);
 	xkb_keysym_t z = xkb_keysym_from_name("z", XKB_KEYSYM_CASE_INSENSITIVE);
 
-	CHECK(shale_bindings_handle_key(&server, WLR_MODIFIER_LOGO, w, false,
-					&replay));
+	CHECK(shale_bindings_handle_key(&server, WLR_MODIFIER_LOGO, w, false, &replay));
 	CHECK(server.hkd.depth == 1);
 
 	/* stray key that doesn't continue the chain: abort, then retry as a
@@ -333,11 +307,9 @@ static void test_locked_chain(void) {
 	char err[256];
 	char *argv[4];
 	touch_argv(argv, "locked_h");
-	CHECK(shale_bindings_add(&server, "super+r:h", argv, 3, err,
-				 sizeof(err)));
+	CHECK(shale_bindings_add(&server, "super+r:h", argv, 3, err, sizeof(err)));
 	touch_argv(argv, "locked_j");
-	CHECK(shale_bindings_add(&server, "super+r:j", argv, 3, err,
-				 sizeof(err)));
+	CHECK(shale_bindings_add(&server, "super+r:j", argv, 3, err, sizeof(err)));
 
 	bool replay = false;
 	xkb_keysym_t r = xkb_keysym_from_name("r", XKB_KEYSYM_CASE_INSENSITIVE);
@@ -345,8 +317,7 @@ static void test_locked_chain(void) {
 	xkb_keysym_t j = xkb_keysym_from_name("j", XKB_KEYSYM_CASE_INSENSITIVE);
 	xkb_keysym_t escape = XKB_KEY_Escape;
 
-	CHECK(shale_bindings_handle_key(&server, WLR_MODIFIER_LOGO, r, false,
-					&replay));
+	CHECK(shale_bindings_handle_key(&server, WLR_MODIFIER_LOGO, r, false, &replay));
 	CHECK(shale_bindings_handle_key(&server, 0, h, false, &replay));
 	CHECK(wait_for_marker("locked_h", 1000));
 	CHECK(server.hkd.lock_depth >= 0);
@@ -374,11 +345,9 @@ static void test_release_binding(void) {
 	CHECK(shale_bindings_add(&server, "@space", argv, 3, err, sizeof(err)));
 
 	bool replay = false;
-	xkb_keysym_t space =
-	    xkb_keysym_from_name("space", XKB_KEYSYM_CASE_INSENSITIVE);
+	xkb_keysym_t space = xkb_keysym_from_name("space", XKB_KEYSYM_CASE_INSENSITIVE);
 
-	bool handled_press =
-	    shale_bindings_handle_key(&server, 0, space, false, &replay);
+	bool handled_press = shale_bindings_handle_key(&server, 0, space, false, &replay);
 	CHECK(!handled_press);
 	CHECK(!wait_for_marker("released", 100));
 
@@ -394,14 +363,11 @@ static void test_replay_flag(void) {
 	char err[256];
 	char *argv[4];
 	touch_argv(argv, "replayed");
-	CHECK(shale_bindings_add(&server, "~super+space", argv, 3, err,
-				 sizeof(err)));
+	CHECK(shale_bindings_add(&server, "~super+space", argv, 3, err, sizeof(err)));
 
 	bool replay = false;
-	xkb_keysym_t space =
-	    xkb_keysym_from_name("space", XKB_KEYSYM_CASE_INSENSITIVE);
-	CHECK(shale_bindings_handle_key(&server, WLR_MODIFIER_LOGO, space,
-					false, &replay));
+	xkb_keysym_t space = xkb_keysym_from_name("space", XKB_KEYSYM_CASE_INSENSITIVE);
+	CHECK(shale_bindings_handle_key(&server, WLR_MODIFIER_LOGO, space, false, &replay));
 	CHECK(replay);
 	CHECK(wait_for_marker("replayed", 1000));
 
@@ -416,23 +382,18 @@ static void test_binding_repeat_until_release(void) {
 	char err[256];
 	char *argv[4];
 	append_argv(argv, "repeat");
-	CHECK(shale_bindings_add(&server, "super+Left", argv, 3, err,
-				 sizeof(err)));
+	CHECK(shale_bindings_add(&server, "super+Left", argv, 3, err, sizeof(err)));
 
 	bool replay = false;
-	xkb_keysym_t left =
-	    xkb_keysym_from_name("Left", XKB_KEYSYM_CASE_INSENSITIVE);
-	CHECK(shale_bindings_handle_key(&server, WLR_MODIFIER_LOGO, left, false,
-					&replay));
-	struct wl_event_loop *loop =
-	    wl_display_get_event_loop(server.wl_display);
+	xkb_keysym_t left = xkb_keysym_from_name("Left", XKB_KEYSYM_CASE_INSENSITIVE);
+	CHECK(shale_bindings_handle_key(&server, WLR_MODIFIER_LOGO, left, false, &replay));
+	struct wl_event_loop *loop = wl_display_get_event_loop(server.wl_display);
 	for (int i = 0; i < 5; i++) {
 		wl_event_loop_dispatch(loop, 30);
 	}
 	CHECK(marker_size("repeat") >= 2);
 
-	CHECK(shale_bindings_handle_key(&server, WLR_MODIFIER_LOGO, left, true,
-					&replay));
+	CHECK(shale_bindings_handle_key(&server, WLR_MODIFIER_LOGO, left, true, &replay));
 	usleep(100000);
 	int after_release = marker_size("repeat");
 	for (int i = 0; i < 3; i++) {
@@ -443,8 +404,7 @@ static void test_binding_repeat_until_release(void) {
 	/* Modal input routing may consume the physical release before the
 	 * binding matcher sees it. The input layer uses this explicit cleanup
 	 * hook. */
-	CHECK(shale_bindings_handle_key(&server, WLR_MODIFIER_LOGO, left, false,
-					&replay));
+	CHECK(shale_bindings_handle_key(&server, WLR_MODIFIER_LOGO, left, false, &replay));
 	CHECK(server.hkd.repeat_binding != NULL);
 	shale_bindings_stop_repeat(&server);
 	CHECK(server.hkd.repeat_binding == NULL);
@@ -458,18 +418,14 @@ static void test_binding_does_not_repeat_by_default(void) {
 	char err[256];
 	char *argv[4];
 	bool replay = false;
-	xkb_keysym_t left =
-	    xkb_keysym_from_name("Left", XKB_KEYSYM_CASE_INSENSITIVE);
+	xkb_keysym_t left = xkb_keysym_from_name("Left", XKB_KEYSYM_CASE_INSENSITIVE);
 
 	append_argv(argv, "no-repeat");
-	CHECK(shale_bindings_add(&server, "super+Left", argv, 3, err,
-				 sizeof(err)));
-	CHECK(shale_bindings_handle_key(&server, WLR_MODIFIER_LOGO, left, false,
-					&replay));
+	CHECK(shale_bindings_add(&server, "super+Left", argv, 3, err, sizeof(err)));
+	CHECK(shale_bindings_handle_key(&server, WLR_MODIFIER_LOGO, left, false, &replay));
 	CHECK(wait_for_marker("no-repeat", 1000));
 
-	struct wl_event_loop *loop =
-	    wl_display_get_event_loop(server.wl_display);
+	struct wl_event_loop *loop = wl_display_get_event_loop(server.wl_display);
 	for (int i = 0; i < 8; i++) {
 		wl_event_loop_dispatch(loop, 30);
 	}
@@ -486,11 +442,9 @@ static void test_session_lock_cancels_bindings(void) {
 	char *argv[4];
 	bool replay = false;
 	append_argv(argv, "locked-repeat");
-	CHECK(shale_bindings_add(&server, "super+Left", argv, 3, err,
-				 sizeof(err)));
+	CHECK(shale_bindings_add(&server, "super+Left", argv, 3, err, sizeof(err)));
 	shale_config_set(&server, "bindings.repeat_delay_ms", "20");
-	CHECK(shale_bindings_handle_key(&server, WLR_MODIFIER_LOGO,
-					XKB_KEY_Left, false, &replay));
+	CHECK(shale_bindings_handle_key(&server, WLR_MODIFIER_LOGO, XKB_KEY_Left, false, &replay));
 	CHECK(wait_for_marker("locked-repeat", 1000));
 	CHECK(server.hkd.repeat_binding != NULL);
 	/* Simulate the independent lock state after a client has disappeared.
@@ -498,30 +452,25 @@ static void test_session_lock_cancels_bindings(void) {
 	 */
 	server.session_locked = true;
 	server.session_lock = NULL;
-	struct wl_event_loop *loop =
-	    wl_display_get_event_loop(server.wl_display);
+	struct wl_event_loop *loop = wl_display_get_event_loop(server.wl_display);
 	for (int i = 0; i < 4; i++) {
 		wl_event_loop_dispatch(loop, 30);
 	}
 	CHECK(marker_size("locked-repeat") == 1);
 	CHECK(server.hkd.repeat_binding == NULL);
-	CHECK(!shale_bindings_handle_key(&server, WLR_MODIFIER_LOGO,
-					 XKB_KEY_Left, false, &replay));
+	CHECK(!shale_bindings_handle_key(&server, WLR_MODIFIER_LOGO, XKB_KEY_Left, false, &replay));
 	CHECK(!replay);
 	/* A prefix must not survive locking and execute its suffix on unlock.
 	 */
 	server.session_locked = false;
 	touch_argv(argv, "locked-chain");
-	CHECK(shale_bindings_add(&server, "super+w:h", argv, 3, err,
-				 sizeof(err)));
-	CHECK(shale_bindings_handle_key(&server, WLR_MODIFIER_LOGO, XKB_KEY_w,
-					false, &replay));
+	CHECK(shale_bindings_add(&server, "super+w:h", argv, 3, err, sizeof(err)));
+	CHECK(shale_bindings_handle_key(&server, WLR_MODIFIER_LOGO, XKB_KEY_w, false, &replay));
 	CHECK(server.hkd.depth != 0);
 	shale_bindings_cancel(&server);
 	CHECK(server.hkd.depth == 0);
 	CHECK(server.hkd.lock_depth == -1);
-	CHECK(
-	    !shale_bindings_handle_key(&server, 0, XKB_KEY_h, false, &replay));
+	CHECK(!shale_bindings_handle_key(&server, 0, XKB_KEY_h, false, &replay));
 	CHECK(!wait_for_marker("locked-chain", 100));
 	teardown_server(&server);
 }

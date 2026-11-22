@@ -45,14 +45,12 @@ static struct shale_desktop *desktop(struct shale_server *s, uint32_t id) {
 }
 static void output_destroyed(struct wl_listener *listener, void *data) {
 	(void)data;
-	struct workspace_group *group =
-	    wl_container_of(listener, group, output_destroy);
+	struct workspace_group *group = wl_container_of(listener, group, output_destroy);
 	group->output = NULL;
 	wl_list_remove(&group->output_destroy.link);
 	wl_list_init(&group->output_destroy.link);
 }
-static struct workspace_group *get_group(struct shale_workspaces *state,
-					 uint32_t id) {
+static struct workspace_group *get_group(struct shale_workspaces *state, uint32_t id) {
 	struct workspace_group *group;
 	wl_list_for_each(group, &state->groups, link) {
 		if (group->id == id) {
@@ -62,8 +60,7 @@ static struct workspace_group *get_group(struct shale_workspaces *state,
 	group = shale_xcalloc(1, sizeof(*group));
 	group->id = id;
 	group->handle = wlr_ext_workspace_group_handle_v1_create(
-	    state->manager,
-	    EXT_WORKSPACE_GROUP_HANDLE_V1_GROUP_CAPABILITIES_CREATE_WORKSPACE);
+	    state->manager, EXT_WORKSPACE_GROUP_HANDLE_V1_GROUP_CAPABILITIES_CREATE_WORKSPACE);
 	if (!group->handle) {
 		free(group);
 		return NULL;
@@ -74,8 +71,7 @@ static struct workspace_group *get_group(struct shale_workspaces *state,
 	wl_list_insert(&state->groups, &group->link);
 	return group;
 }
-static struct workspace *get_workspace(struct shale_workspaces *state,
-				       uint32_t id) {
+static struct workspace *get_workspace(struct shale_workspaces *state, uint32_t id) {
 	struct workspace *entry;
 	wl_list_for_each(entry, &state->workspaces, link) {
 		if (entry->id == id) {
@@ -126,48 +122,40 @@ static void update(void *data) {
 	wl_list_for_each(entry, &state->workspaces, link) {
 		entry->seen = false;
 	}
-	for (struct shale_monitor *m = state->server->mon_head; m;
-	     m = m->next) {
+	for (struct shale_monitor *m = state->server->mon_head; m; m = m->next) {
 		group = get_group(state, m->id);
 		if (!group) {
 			continue;
 		}
 		group->seen = true;
-		struct wlr_output *output =
-		    m->output ? m->output->wlr_output : NULL;
+		struct wlr_output *output = m->output ? m->output->wlr_output : NULL;
 		if (output != group->output) {
 			if (group->output) {
-				wlr_ext_workspace_group_handle_v1_output_leave(
-				    group->handle, group->output);
+				wlr_ext_workspace_group_handle_v1_output_leave(group->handle,
+									       group->output);
 				wl_list_remove(&group->output_destroy.link);
 				wl_list_init(&group->output_destroy.link);
 			}
 			group->output = output;
 			if (output) {
-				wlr_ext_workspace_group_handle_v1_output_enter(
-				    group->handle, output);
-				wl_signal_add(&output->events.destroy,
-					      &group->output_destroy);
+				wlr_ext_workspace_group_handle_v1_output_enter(group->handle,
+									       output);
+				wl_signal_add(&output->events.destroy, &group->output_destroy);
 			}
 		}
 		uint32_t index = 0;
-		for (struct shale_desktop *d = m->desk_head; d;
-		     d = d->next, index++) {
+		for (struct shale_desktop *d = m->desk_head; d; d = d->next, index++) {
 			entry = get_workspace(state, d->id);
 			if (!entry) {
 				continue;
 			}
 			entry->seen = true;
-			wlr_ext_workspace_handle_v1_set_group(entry->handle,
-							      group->handle);
-			wlr_ext_workspace_handle_v1_set_name(entry->handle,
-							     d->name);
-			wlr_ext_workspace_handle_v1_set_coordinates(
-			    entry->handle, &index, 1);
-			wlr_ext_workspace_handle_v1_set_active(entry->handle,
-							       m->desk == d);
-			wlr_ext_workspace_handle_v1_set_urgent(
-			    entry->handle, urgent(state->server, d));
+			wlr_ext_workspace_handle_v1_set_group(entry->handle, group->handle);
+			wlr_ext_workspace_handle_v1_set_name(entry->handle, d->name);
+			wlr_ext_workspace_handle_v1_set_coordinates(entry->handle, &index, 1);
+			wlr_ext_workspace_handle_v1_set_active(entry->handle, m->desk == d);
+			wlr_ext_workspace_handle_v1_set_urgent(entry->handle,
+							       urgent(state->server, d));
 		}
 	}
 	wl_list_for_each_safe(entry, tmp, &state->workspaces, link) {
@@ -191,19 +179,16 @@ static void update(void *data) {
 void shale_workspaces_schedule(struct shale_server *s) {
 	if (s->workspaces && !s->workspaces->idle) {
 		s->workspaces->idle = wl_event_loop_add_idle(
-		    wl_display_get_event_loop(s->wl_display), update,
-		    s->workspaces);
+		    wl_display_get_event_loop(s->wl_display), update, s->workspaces);
 	}
 }
-static struct shale_desktop *
-from_handle(struct shale_server *s,
-	    struct wlr_ext_workspace_handle_v1 *handle) {
+static struct shale_desktop *from_handle(struct shale_server *s,
+					 struct wlr_ext_workspace_handle_v1 *handle) {
 	struct workspace *entry = handle ? handle->data : NULL;
 	return entry ? desktop(s, entry->id) : NULL;
 }
-static struct shale_monitor *
-from_group(struct shale_server *s,
-	   struct wlr_ext_workspace_group_handle_v1 *handle) {
+static struct shale_monitor *from_group(struct shale_server *s,
+					struct wlr_ext_workspace_group_handle_v1 *handle) {
 	struct workspace_group *entry = handle ? handle->data : NULL;
 	return entry ? monitor(s, entry->id) : NULL;
 }
@@ -217,8 +202,7 @@ static bool has_floating(struct shale_server *s, struct shale_desktop *d) {
 	return false;
 }
 static void committed(struct wl_listener *listener, void *data) {
-	struct shale_workspaces *state =
-	    wl_container_of(listener, state, commit);
+	struct shale_workspaces *state = wl_container_of(listener, state, commit);
 	struct shale_server *s = state->server;
 	struct wlr_ext_workspace_v1_commit_event *event = data;
 	if (s->session_locked) {
@@ -237,14 +221,12 @@ static void committed(struct wl_listener *listener, void *data) {
 				break;
 			}
 			for (d = m->desk_head; d; d = d->next) {
-				if (!strcmp(d->name,
-					    request->create_workspace.name)) {
+				if (!strcmp(d->name, request->create_workspace.name)) {
 					break;
 				}
 			}
 			if (!d) {
-				shale_monitor_add_desktop(
-				    s, m, request->create_workspace.name);
+				shale_monitor_add_desktop(s, m, request->create_workspace.name);
 			}
 			break;
 		case WLR_EXT_WORKSPACE_V1_REQUEST_ACTIVATE:
@@ -257,8 +239,7 @@ static void committed(struct wl_listener *listener, void *data) {
 			d = from_handle(s, request->assign.workspace);
 			m = from_group(s, request->assign.group);
 			if (d && m) {
-				shale_desktop_move_to_monitor(s, d, m, err,
-							      sizeof(err));
+				shale_desktop_move_to_monitor(s, d, m, err, sizeof(err));
 			}
 			break;
 		case WLR_EXT_WORKSPACE_V1_REQUEST_REMOVE:

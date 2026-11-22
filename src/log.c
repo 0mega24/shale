@@ -68,8 +68,7 @@ void shale_log_set_file(const char *path) {
 	}
 	log_file = fopen(path, "a");
 	if (log_file == NULL) {
-		shale_log_error("failed to open log file %s: %s", path,
-				strerror(errno));
+		shale_log_error("failed to open log file %s: %s", path, strerror(errno));
 		return;
 	}
 	snprintf(log_file_path, sizeof(log_file_path), "%s", path);
@@ -83,8 +82,7 @@ static void shale_log_rotate_if_needed(size_t next_line_len) {
 	}
 
 	long size = ftell(log_file);
-	if (size < 0 ||
-	    (size_t)size + next_line_len <= SHALE_LOG_ROTATE_BYTES) {
+	if (size < 0 || (size_t)size + next_line_len <= SHALE_LOG_ROTATE_BYTES) {
 		return;
 	}
 
@@ -132,16 +130,13 @@ void shale_log_vlog(enum shale_log_level level, const char *fmt, va_list args) {
 	format_timestamp(stamp, sizeof(stamp));
 	const char *color = level_color(level);
 	const char *reset = color[0] != '\0' ? "\033[0m" : "";
-	fprintf(stderr, "%s%s%s %s %s\n", color, level_prefix(level), reset,
-		stamp, message);
+	fprintf(stderr, "%s%s%s %s %s\n", color, level_prefix(level), reset, stamp, message);
 
 	if (log_file != NULL) {
-		size_t line_len = strlen(level_prefix(level)) + strlen(stamp) +
-				  strlen(message) + 3;
+		size_t line_len = strlen(level_prefix(level)) + strlen(stamp) + strlen(message) + 3;
 		shale_log_rotate_if_needed(line_len);
 		if (log_file != NULL) {
-			fprintf(log_file, "%s %s %s\n", level_prefix(level),
-				stamp, message);
+			fprintf(log_file, "%s %s %s\n", level_prefix(level), stamp, message);
 			fflush(log_file);
 		}
 	}
@@ -161,9 +156,7 @@ void *shale_xcalloc(size_t nmemb, size_t size) {
 	}
 	void *ptr = calloc(nmemb, size);
 	if (ptr == NULL) {
-		shale_log_error(
-		    "out of memory allocating %zu objects of %zu bytes", nmemb,
-		    size);
+		shale_log_error("out of memory allocating %zu objects of %zu bytes", nmemb, size);
 		abort();
 	}
 	return ptr;
@@ -187,8 +180,7 @@ void *shale_xrealloc(void *ptr, size_t size) {
 	}
 	void *new_ptr = realloc(ptr, size);
 	if (new_ptr == NULL) {
-		shale_log_error(
-		    "out of memory resizing allocation to %zu bytes", size);
+		shale_log_error("out of memory resizing allocation to %zu bytes", size);
 		abort();
 	}
 	return new_ptr;

@@ -7,8 +7,7 @@
 
 #include "shale.h"
 
-static struct shale_monitor *make_monitor(struct shale_server *server,
-					  const char *name) {
+static struct shale_monitor *make_monitor(struct shale_server *server, const char *name) {
 	struct shale_monitor *m = shale_xcalloc(1, sizeof(*m));
 	m->server = server;
 	m->id = ++server->next_monitor_id;
@@ -21,8 +20,7 @@ static struct shale_monitor *make_monitor(struct shale_server *server,
 	return m;
 }
 
-static struct shale_desktop *make_desktop(struct shale_server *server,
-					  const char *name) {
+static struct shale_desktop *make_desktop(struct shale_server *server, const char *name) {
 	struct shale_desktop *d = shale_xcalloc(1, sizeof(*d));
 	d->id = ++server->next_desktop_id;
 	const char *safe_name = "Desktop";
@@ -47,13 +45,12 @@ void shale_monitor_init_single(struct shale_server *server) {
 	shale_monitor_add_desktop(server, m, NULL);
 }
 
-static void insert_monitor_sorted(struct shale_server *server,
-				  struct shale_monitor *m) {
+static void insert_monitor_sorted(struct shale_server *server, struct shale_monitor *m) {
 	struct shale_monitor *cur = server->mon_head;
 	while (cur != NULL) {
-		bool before = m->rectangle.y < cur->rectangle.y ||
-			      (m->rectangle.y == cur->rectangle.y &&
-			       m->rectangle.x < cur->rectangle.x);
+		bool before =
+		    m->rectangle.y < cur->rectangle.y ||
+		    (m->rectangle.y == cur->rectangle.y && m->rectangle.x < cur->rectangle.x);
 		if (before) {
 			break;
 		}
@@ -80,11 +77,9 @@ static void insert_monitor_sorted(struct shale_server *server,
 	}
 }
 
-static void cache_output_identity(struct shale_monitor *m,
-				  struct shale_output *output,
+static void cache_output_identity(struct shale_monitor *m, struct shale_output *output,
 				  const char *connector) {
-	struct wlr_output *wlr_output =
-	    output != NULL ? output->wlr_output : NULL;
+	struct wlr_output *wlr_output = output != NULL ? output->wlr_output : NULL;
 	const char *safe_connector = connector != NULL ? connector : "";
 	const char *make = "unknown";
 	const char *model = "unknown";
@@ -99,8 +94,7 @@ static void cache_output_identity(struct shale_monitor *m,
 		if (wlr_output->model != NULL && wlr_output->model[0] != '\0') {
 			model = wlr_output->model;
 		}
-		if (wlr_output->serial != NULL &&
-		    wlr_output->serial[0] != '\0') {
+		if (wlr_output->serial != NULL && wlr_output->serial[0] != '\0') {
 			serial = wlr_output->serial;
 		} else {
 			serial = safe_connector;
@@ -110,24 +104,22 @@ static void cache_output_identity(struct shale_monitor *m,
 	snprintf(m->make, sizeof(m->make), "%s", make);
 	snprintf(m->model, sizeof(m->model), "%s", model);
 	snprintf(m->serial, sizeof(m->serial), "%s", serial);
-	snprintf(m->identity, sizeof(m->identity), "%s:%s:%s", make, model,
-		 serial);
+	snprintf(m->identity, sizeof(m->identity), "%s:%s:%s", make, model, serial);
 }
 
-static void output_identity(struct shale_output *output, const char *connector,
-			    char *identity, size_t identity_len) {
+static void output_identity(struct shale_output *output, const char *connector, char *identity,
+			    size_t identity_len) {
 	struct shale_monitor scratch = {0};
 	cache_output_identity(&scratch, output, connector);
 	snprintf(identity, identity_len, "%s", scratch.identity);
 }
 
-static struct shale_monitor *
-find_output_less_monitor(struct shale_server *server, const char *identity) {
+static struct shale_monitor *find_output_less_monitor(struct shale_server *server,
+						      const char *identity) {
 	/* A suspended or parked monitor must reclaim only its own recreated
 	 * output. DRM connector enumeration order is not stable across resume.
 	 */
-	for (struct shale_monitor *m = server->mon_head; m != NULL;
-	     m = m->next) {
+	for (struct shale_monitor *m = server->mon_head; m != NULL; m = m->next) {
 		if (m->output == NULL && m->identity[0] != '\0' &&
 		    strcmp(m->identity, identity) == 0) {
 			return m;
@@ -135,8 +127,7 @@ find_output_less_monitor(struct shale_server *server, const char *identity) {
 	}
 	/* The single bootstrap monitor has no identity until the first output.
 	 */
-	for (struct shale_monitor *m = server->mon_head; m != NULL;
-	     m = m->next) {
+	for (struct shale_monitor *m = server->mon_head; m != NULL; m = m->next) {
 		if (m->output == NULL && m->identity[0] == '\0') {
 			return m;
 		}
@@ -145,8 +136,7 @@ find_output_less_monitor(struct shale_server *server, const char *identity) {
 }
 
 struct shale_monitor *shale_monitor_bind_output(struct shale_server *server,
-						struct shale_output *output,
-						const char *name,
+						struct shale_output *output, const char *name,
 						struct wlr_box rect) {
 	char identity[256];
 	output_identity(output, name, identity, sizeof(identity));
@@ -187,8 +177,7 @@ struct shale_desktop *shale_focused_desktop(struct shale_server *server) {
 
 /* Adjacent monitor in `dir`: overlapping spans first, then the nearest edge. */
 struct shale_monitor *shale_monitor_in_direction(struct shale_server *server,
-						 struct shale_monitor *from,
-						 enum shale_dir dir) {
+						 struct shale_monitor *from, enum shale_dir dir) {
 	if (from == NULL) {
 		return NULL;
 	}
@@ -196,8 +185,7 @@ struct shale_monitor *shale_monitor_in_direction(struct shale_server *server,
 	bool horizontal = dir == DIR_WEST || dir == DIR_EAST;
 	struct shale_monitor *best = NULL;
 	long best_overlap = 0, best_distance = 0;
-	for (struct shale_monitor *m = server->mon_head; m != NULL;
-	     m = m->next) {
+	for (struct shale_monitor *m = server->mon_head; m != NULL; m = m->next) {
 		if (m == from || m->output == NULL) {
 			continue;
 		}
@@ -245,13 +233,10 @@ struct shale_monitor *shale_monitor_in_direction(struct shale_server *server,
 	return best;
 }
 
-struct shale_monitor *shale_monitor_at(struct shale_server *server, double lx,
-				       double ly) {
-	for (struct shale_monitor *m = server->mon_head; m != NULL;
-	     m = m->next) {
+struct shale_monitor *shale_monitor_at(struct shale_server *server, double lx, double ly) {
+	for (struct shale_monitor *m = server->mon_head; m != NULL; m = m->next) {
 		struct wlr_box r = m->rectangle;
-		if (lx >= r.x && lx < r.x + r.width && ly >= r.y &&
-		    ly < r.y + r.height) {
+		if (lx >= r.x && lx < r.x + r.width && ly >= r.y && ly < r.y + r.height) {
 			return m;
 		}
 	}
@@ -263,14 +248,12 @@ struct shale_monitor *shale_toplevel_monitor(struct shale_server *server,
 	if (toplevel == NULL || toplevel->node == NULL) {
 		return NULL;
 	}
-	struct shale_desktop *d =
-	    shale_node_owning_desktop(server, toplevel->node);
+	struct shale_desktop *d = shale_node_owning_desktop(server, toplevel->node);
 	if (d != NULL) {
 		return d->monitor;
 	}
 	struct wlr_box r = toplevel->node->rectangle;
-	return shale_monitor_at(server, r.x + r.width / 2.0,
-				r.y + r.height / 2.0);
+	return shale_monitor_at(server, r.x + r.width / 2.0, r.y + r.height / 2.0);
 }
 
 /* Insets use transformed, logical output coordinates. Invalid values are
@@ -319,8 +302,7 @@ struct wlr_box shale_desktop_layout_rect(struct shale_desktop *d) {
 	if (d == NULL || d->monitor == NULL) {
 		return (struct wlr_box){0};
 	}
-	if (d->monitor->usable_rectangle.width > 0 &&
-	    d->monitor->usable_rectangle.height > 0) {
+	if (d->monitor->usable_rectangle.width > 0 && d->monitor->usable_rectangle.height > 0) {
 		return d->monitor->usable_rectangle;
 	}
 	return shale_monitor_content_rect(d->monitor);
@@ -334,8 +316,7 @@ struct wlr_box shale_desktop_full_rect(struct shale_desktop *d) {
 }
 
 struct shale_desktop *shale_monitor_add_desktop(struct shale_server *server,
-						struct shale_monitor *m,
-						const char *name) {
+						struct shale_monitor *m, const char *name) {
 	struct shale_desktop *d = make_desktop(server, name);
 	d->monitor = m;
 	if (m->desk_head == NULL) {
@@ -350,16 +331,14 @@ struct shale_desktop *shale_monitor_add_desktop(struct shale_server *server,
 	return d;
 }
 
-static bool remove_empty_desktop(struct shale_monitor *m,
-				 struct shale_desktop *d, char *err,
+static bool remove_empty_desktop(struct shale_monitor *m, struct shale_desktop *d, char *err,
 				 size_t errlen) {
 	if (d->root != NULL) {
 		const char *name = "0";
 		if (d->name[0] != '\0') {
 			name = d->name;
 		}
-		snprintf(err, errlen,
-			 "desktop '%s' is not empty, cannot remove", name);
+		snprintf(err, errlen, "desktop '%s' is not empty, cannot remove", name);
 		return false;
 	}
 	if (d == m->desk) {
@@ -382,14 +361,11 @@ static bool remove_empty_desktop(struct shale_monitor *m,
 	return true;
 }
 
-bool shale_monitor_reset_desktops(struct shale_server *server,
-				  struct shale_monitor *m,
-				  const char names[][64], int name_count,
-				  char *err, size_t errlen) {
+bool shale_monitor_reset_desktops(struct shale_server *server, struct shale_monitor *m,
+				  const char names[][64], int name_count, char *err,
+				  size_t errlen) {
 	if (name_count <= 0) {
-		snprintf(
-		    err, errlen,
-		    "monitor reset-desktops requires at least one desktop");
+		snprintf(err, errlen, "monitor reset-desktops requires at least one desktop");
 		return false;
 	}
 
@@ -423,8 +399,7 @@ static int desktop_count(struct shale_monitor *m) {
 	return count;
 }
 
-static struct shale_desktop *find_desktop_by_name(struct shale_monitor *m,
-						  const char *name) {
+static struct shale_desktop *find_desktop_by_name(struct shale_monitor *m, const char *name) {
 	for (struct shale_desktop *d = m->desk_head; d != NULL; d = d->next) {
 		if (strcmp(d->name, name) == 0) {
 			return d;
@@ -433,13 +408,11 @@ static struct shale_desktop *find_desktop_by_name(struct shale_monitor *m,
 	return NULL;
 }
 
-bool shale_monitor_reorder_desktops(struct shale_monitor *m,
-				    const char names[][64], int name_count,
+bool shale_monitor_reorder_desktops(struct shale_monitor *m, const char names[][64], int name_count,
 				    char *err, size_t errlen) {
 	int count = desktop_count(m);
 	if (name_count != count) {
-		snprintf(err, errlen,
-			 "reorder requires exactly %d desktop names", count);
+		snprintf(err, errlen, "reorder requires exactly %d desktop names", count);
 		return false;
 	}
 
@@ -454,8 +427,7 @@ bool shale_monitor_reorder_desktops(struct shale_monitor *m,
 		}
 		for (int j = 0; j < i; j++) {
 			if (ordered[j] == d) {
-				snprintf(err, errlen, "duplicate desktop '%s'",
-					 names[i]);
+				snprintf(err, errlen, "duplicate desktop '%s'", names[i]);
 				free((void *)ordered);
 				return false;
 			}
@@ -484,12 +456,10 @@ bool shale_monitor_focus(struct shale_server *server, struct shale_monitor *m) {
 		return false;
 	}
 	server->mon = m;
-	if (m->desk != NULL && m->desk->focus != NULL &&
-	    m->desk->focus->client != NULL &&
+	if (m->desk != NULL && m->desk->focus != NULL && m->desk->focus->client != NULL &&
 	    !(m->desk->focus->flags & NODE_FLAG_HIDDEN)) {
-		shale_focus_toplevel(
-		    m->desk->focus->client,
-		    shale_toplevel_surface(m->desk->focus->client));
+		shale_focus_toplevel(m->desk->focus->client,
+				     shale_toplevel_surface(m->desk->focus->client));
 	}
 	shale_tree_relayout_monitor(server, m);
 	return true;
@@ -502,8 +472,8 @@ static void disable_leaf_scene(struct shale_toplevel *toplevel, void *data) {
 	}
 }
 
-static void set_desktop_visible(struct shale_server *server,
-				struct shale_desktop *d, bool visible) {
+static void set_desktop_visible(struct shale_server *server, struct shale_desktop *d,
+				bool visible) {
 	shale_desktop_feedback_set_visible(d, visible);
 	for (struct shale_node *n = shale_first_extrema(d->root); n != NULL;
 	     n = shale_next_leaf(n, d->root)) {
@@ -511,12 +481,10 @@ static void set_desktop_visible(struct shale_server *server,
 			continue;
 		}
 		if (visible && !(n->flags & NODE_FLAG_HIDDEN)) {
-			wlr_scene_node_set_enabled(&n->client->scene_tree->node,
-						   true);
+			wlr_scene_node_set_enabled(&n->client->scene_tree->node, true);
 			shale_toplevel_start_show_animation(n->client);
 		} else {
-			shale_toplevel_start_hide_animation(
-			    n->client, disable_leaf_scene, NULL);
+			shale_toplevel_start_hide_animation(n->client, disable_leaf_scene, NULL);
 		}
 	}
 	struct shale_floating_entry *entry;
@@ -525,21 +493,18 @@ static void set_desktop_visible(struct shale_server *server,
 		    entry->toplevel->scene_tree == NULL) {
 			continue;
 		}
-		if (visible &&
-		    (!entry->toplevel->node ||
-		     !(entry->toplevel->node->flags & NODE_FLAG_HIDDEN))) {
-			wlr_scene_node_set_enabled(
-			    &entry->toplevel->scene_tree->node, true);
+		if (visible && (!entry->toplevel->node ||
+				!(entry->toplevel->node->flags & NODE_FLAG_HIDDEN))) {
+			wlr_scene_node_set_enabled(&entry->toplevel->scene_tree->node, true);
 			shale_toplevel_start_show_animation(entry->toplevel);
 		} else {
-			shale_toplevel_start_hide_animation(
-			    entry->toplevel, disable_leaf_scene, NULL);
+			shale_toplevel_start_hide_animation(entry->toplevel, disable_leaf_scene,
+							    NULL);
 		}
 	}
 }
 
-static void update_monitor_desktop_ownership(struct shale_server *server,
-					     struct shale_monitor *m) {
+static void update_monitor_desktop_ownership(struct shale_server *server, struct shale_monitor *m) {
 	for (struct shale_desktop *d = m->desk_head; d != NULL; d = d->next) {
 		d->monitor = m;
 		set_desktop_visible(server, d, d == m->desk);
@@ -548,14 +513,12 @@ static void update_monitor_desktop_ownership(struct shale_server *server,
 
 static struct shale_monitor *fallback_monitor(struct shale_server *server,
 					      struct shale_monitor *removed) {
-	for (struct shale_monitor *m = server->mon_head; m != NULL;
-	     m = m->next) {
+	for (struct shale_monitor *m = server->mon_head; m != NULL; m = m->next) {
 		if (m != removed && m->output != NULL) {
 			return m;
 		}
 	}
-	for (struct shale_monitor *m = server->mon_head; m != NULL;
-	     m = m->next) {
+	for (struct shale_monitor *m = server->mon_head; m != NULL; m = m->next) {
 		if (m != removed) {
 			return m;
 		}
@@ -563,8 +526,7 @@ static struct shale_monitor *fallback_monitor(struct shale_server *server,
 	return NULL;
 }
 
-static void unlink_monitor(struct shale_server *server,
-			   struct shale_monitor *m) {
+static void unlink_monitor(struct shale_server *server, struct shale_monitor *m) {
 	if (m->prev != NULL) {
 		m->prev->next = m->next;
 	} else {
@@ -625,32 +587,27 @@ static void migrate_floating_toplevels(struct shale_server *server,
 			continue;
 		}
 		struct shale_node *n = toplevel->node;
-		n->rectangle.x =
-		    clamp_axis(n->rectangle.x, n->rectangle.width, dest_box.x,
-			       dest_box.x + dest_box.width);
-		n->rectangle.y =
-		    clamp_axis(n->rectangle.y, n->rectangle.height, dest_box.y,
-			       dest_box.y + dest_box.height);
+		n->rectangle.x = clamp_axis(n->rectangle.x, n->rectangle.width, dest_box.x,
+					    dest_box.x + dest_box.width);
+		n->rectangle.y = clamp_axis(n->rectangle.y, n->rectangle.height, dest_box.y,
+					    dest_box.y + dest_box.height);
 		if (toplevel->scene_tree != NULL) {
 			shale_toplevel_apply_outer_box(toplevel, n->rectangle);
-			shale_border_update(
-			    toplevel,
-			    server->seat != NULL &&
-				server->seat->keyboard_state.focused_surface ==
-				    shale_toplevel_surface(toplevel));
+			shale_border_update(toplevel,
+					    server->seat != NULL &&
+						server->seat->keyboard_state.focused_surface ==
+						    shale_toplevel_surface(toplevel));
 		}
 	}
 }
 
-void shale_monitor_unbind_output(struct shale_server *server,
-				 struct shale_monitor *m) {
+void shale_monitor_unbind_output(struct shale_server *server, struct shale_monitor *m) {
 	if (m == NULL) {
 		return;
 	}
 
 	if (m->role[0] != '\0') {
-		struct shale_monitor_role *role =
-		    shale_monitor_role_find_by_name(server, m->role);
+		struct shale_monitor_role *role = shale_monitor_role_find_by_name(server, m->role);
 		if (role != NULL) {
 			switch (shale_monitor_role_get_policy(role)) {
 			case ROLE_POLICY_PARK:
@@ -724,10 +681,8 @@ void shale_monitor_unbind_output(struct shale_server *server,
 	shale_tree_relayout_monitor(server, dest);
 }
 
-bool shale_monitor_swap_desktops(struct shale_server *server,
-				 struct shale_monitor *a,
-				 struct shale_monitor *b, char *err,
-				 size_t errlen) {
+bool shale_monitor_swap_desktops(struct shale_server *server, struct shale_monitor *a,
+				 struct shale_monitor *b, char *err, size_t errlen) {
 	if (a == NULL || b == NULL) {
 		snprintf(err, errlen, "no such monitor");
 		return false;
@@ -753,21 +708,17 @@ bool shale_monitor_swap_desktops(struct shale_server *server,
 	return true;
 }
 
-static void focus_desktop_window(struct shale_server *server,
-				 struct shale_desktop *d) {
+static void focus_desktop_window(struct shale_server *server, struct shale_desktop *d) {
 	struct shale_node *n = d->focus;
 	if (n == NULL || n->client == NULL || (n->flags & NODE_FLAG_HIDDEN)) {
-		for (n = shale_first_extrema(d->root); n != NULL;
-		     n = shale_next_leaf(n, d->root)) {
-			if (n->client != NULL &&
-			    !(n->flags & NODE_FLAG_HIDDEN)) {
+		for (n = shale_first_extrema(d->root); n != NULL; n = shale_next_leaf(n, d->root)) {
+			if (n->client != NULL && !(n->flags & NODE_FLAG_HIDDEN)) {
 				break;
 			}
 		}
 	}
 	if (n != NULL && n->client != NULL) {
-		shale_focus_toplevel(n->client,
-				     shale_toplevel_surface(n->client));
+		shale_focus_toplevel(n->client, shale_toplevel_surface(n->client));
 		return;
 	}
 	struct shale_floating_entry *entry;
@@ -775,19 +726,16 @@ static void focus_desktop_window(struct shale_server *server,
 		if (entry->desktop == d && entry->toplevel != NULL &&
 		    entry->toplevel->node != NULL &&
 		    !(entry->toplevel->node->flags & NODE_FLAG_HIDDEN)) {
-			shale_focus_toplevel(
-			    entry->toplevel,
-			    shale_toplevel_surface(entry->toplevel));
+			shale_focus_toplevel(entry->toplevel,
+					     shale_toplevel_surface(entry->toplevel));
 			return;
 		}
 	}
-	if (server->seat == NULL || server->session_locked ||
-	    shale_layer_focus_exclusive(server)) {
+	if (server->seat == NULL || server->session_locked || shale_layer_focus_exclusive(server)) {
 		return;
 	}
 	struct shale_toplevel *previous = server->focused_toplevel;
-	struct wlr_surface *surface =
-	    server->seat->keyboard_state.focused_surface;
+	struct wlr_surface *surface = server->seat->keyboard_state.focused_surface;
 	server->focused_toplevel = NULL;
 	wlr_seat_keyboard_notify_clear_focus(server->seat);
 	if (previous != NULL) {
@@ -825,10 +773,8 @@ bool shale_desktop_focus(struct shale_server *server, struct shale_desktop *d) {
 	return true;
 }
 
-bool shale_desktop_move_to_monitor(struct shale_server *server,
-				   struct shale_desktop *d,
-				   struct shale_monitor *dest, char *err,
-				   size_t errlen) {
+bool shale_desktop_move_to_monitor(struct shale_server *server, struct shale_desktop *d,
+				   struct shale_monitor *dest, char *err, size_t errlen) {
 	if (d == NULL || d->monitor == NULL || dest == NULL) {
 		snprintf(err, errlen, "no such desktop or monitor");
 		return false;
@@ -889,8 +835,7 @@ bool shale_desktop_move_to_monitor(struct shale_server *server,
 
 bool shale_desktop_swap(struct shale_server *server, struct shale_desktop *a,
 			struct shale_desktop *b, char *err, size_t errlen) {
-	if (a == NULL || b == NULL || a->monitor == NULL ||
-	    b->monitor == NULL) {
+	if (a == NULL || b == NULL || a->monitor == NULL || b->monitor == NULL) {
 		snprintf(err, errlen, "no such desktop");
 		return false;
 	}
@@ -980,8 +925,8 @@ bool shale_desktop_swap(struct shale_server *server, struct shale_desktop *a,
 	return true;
 }
 
-bool shale_desktop_remove(struct shale_server *server, struct shale_desktop *d,
-			  char *err, size_t errlen) {
+bool shale_desktop_remove(struct shale_server *server, struct shale_desktop *d, char *err,
+			  size_t errlen) {
 	if (d == NULL || d->monitor == NULL) {
 		snprintf(err, errlen, "no such desktop");
 		return false;
@@ -992,8 +937,7 @@ bool shale_desktop_remove(struct shale_server *server, struct shale_desktop *d,
 		if (d->name[0] != '\0') {
 			name = d->name;
 		}
-		snprintf(err, errlen,
-			 "desktop '%s' is not empty, cannot remove", name);
+		snprintf(err, errlen, "desktop '%s' is not empty, cannot remove", name);
 		return false;
 	}
 	if (d->prev == NULL && d->next == NULL) {
@@ -1029,8 +973,7 @@ bool shale_monitor_matches_name(struct shale_monitor *m, const char *name) {
 	}
 	char identity[256];
 	shale_monitor_identity_string(m, identity, sizeof(identity));
-	return strcmp(name, m->name) == 0 ||
-	       strcmp(name, shale_monitor_connector(m)) == 0 ||
+	return strcmp(name, m->name) == 0 || strcmp(name, shale_monitor_connector(m)) == 0 ||
 	       strcmp(name, identity) == 0;
 }
 
@@ -1042,8 +985,7 @@ static bool monitor_usable(struct shale_monitor *m) {
 struct shale_monitor *shale_primary_monitor(struct shale_server *server) {
 	const char *want = shale_config_get(server, "monitor.primary");
 	struct shale_monitor *first = NULL;
-	for (struct shale_monitor *m = server->mon_head; m != NULL;
-	     m = m->next) {
+	for (struct shale_monitor *m = server->mon_head; m != NULL; m = m->next) {
 		if (!monitor_usable(m)) {
 			continue;
 		}
@@ -1068,8 +1010,7 @@ void shale_primary_monitor_refresh(struct shale_server *server) {
 	if (m == NULL) {
 		return;
 	}
-	struct shale_event e = {.type = EVENT_MONITOR_PRIMARY,
-				.monitor_id = m->id};
+	struct shale_event e = {.type = EVENT_MONITOR_PRIMARY, .monitor_id = m->id};
 	shale_monitor_identity_string(m, e.str_val, sizeof(e.str_val));
 	shale_ipc_emit(server, &e);
 }
@@ -1085,8 +1026,7 @@ const char *shale_monitor_connector(struct shale_monitor *m) {
 	return m != NULL ? m->connector : "";
 }
 
-struct shale_monitor_identity
-shale_monitor_identity_parts(struct shale_monitor *m) {
+struct shale_monitor_identity shale_monitor_identity_parts(struct shale_monitor *m) {
 	struct shale_monitor_identity id;
 	struct wlr_output *o = NULL;
 	if (m != NULL && m->output != NULL) {
@@ -1100,17 +1040,14 @@ shale_monitor_identity_parts(struct shale_monitor *m) {
 	if (o != NULL && o->model != NULL && o->model[0] != '\0') {
 		id.model = o->model;
 	}
-	id.serial = m != NULL && m->serial[0] != '\0'
-			? m->serial
-			: shale_monitor_connector(m);
+	id.serial = m != NULL && m->serial[0] != '\0' ? m->serial : shale_monitor_connector(m);
 	if (o != NULL && o->serial != NULL && o->serial[0] != '\0') {
 		id.serial = o->serial;
 	}
 	return id;
 }
 
-void shale_monitor_identity_string(struct shale_monitor *m, char *out,
-				   size_t outlen) {
+void shale_monitor_identity_string(struct shale_monitor *m, char *out, size_t outlen) {
 	struct shale_monitor_identity id = shale_monitor_identity_parts(m);
 	snprintf(out, outlen, "%s:%s:%s", id.make, id.model, id.serial);
 }

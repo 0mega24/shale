@@ -27,8 +27,7 @@ struct json_value {
 struct json_value *json_parse(const char *text, char *err, size_t errlen);
 void json_free(struct json_value *v);
 
-const struct json_value *json_object_get(const struct json_value *v,
-					 const char *key);
+const struct json_value *json_object_get(const struct json_value *v, const char *key);
 const char *json_object_get_string(const struct json_value *v, const char *key);
 
 #endif

@@ -19,8 +19,7 @@ struct toplevel_drag {
 	struct wlr_data_source *source;
 	struct wlr_xdg_toplevel *toplevel;
 	struct wlr_drag *drag;
-	struct wl_listener source_destroy, map, unmap, toplevel_destroy, drop,
-	    drag_destroy;
+	struct wl_listener source_destroy, map, unmap, toplevel_destroy, drop, drag_destroy;
 	struct wl_list link;
 	int32_t x_offset, y_offset;
 	bool ongoing, dropped, moving, ended;
@@ -34,13 +33,11 @@ struct shale_toplevel_drags {
 	struct wl_list drags, resources;
 };
 static struct shale_toplevel *managed(struct toplevel_drag *entry) {
-	struct wlr_scene_tree *tree =
-	    entry->toplevel ? entry->toplevel->base->data : NULL;
+	struct wlr_scene_tree *tree = entry->toplevel ? entry->toplevel->base->data : NULL;
 	return tree ? tree->node.data : NULL;
 }
 static struct shale_desktop *original_desktop(struct toplevel_drag *entry) {
-	for (struct shale_monitor *m = entry->owner->server->mon_head; m;
-	     m = m->next) {
+	for (struct shale_monitor *m = entry->owner->server->mon_head; m; m = m->next) {
 		for (struct shale_desktop *d = m->desk_head; d; d = d->next) {
 			if (d->id == entry->original_desktop) {
 				return d;
@@ -52,8 +49,7 @@ static struct shale_desktop *original_desktop(struct toplevel_drag *entry) {
 static void stop_move(struct toplevel_drag *entry, bool cancelled) {
 	struct shale_server *s = entry->owner->server;
 	struct shale_toplevel *top = managed(entry);
-	if (s->dnd_toplevel_tree && top &&
-	    s->dnd_toplevel_tree == top->scene_tree) {
+	if (s->dnd_toplevel_tree && top && s->dnd_toplevel_tree == top->scene_tree) {
 		s->dnd_toplevel_tree = NULL;
 	}
 	if (!entry->moving || !top || !top->node) {
@@ -71,15 +67,13 @@ static void stop_move(struct toplevel_drag *entry, bool cancelled) {
 				top->floating_entry = NULL;
 			}
 			top->node->state = entry->original_state;
-			shale_tree_reattach_toplevel_on_desktop(s, top,
-								desktop);
+			shale_tree_reattach_toplevel_on_desktop(s, top, desktop);
 			shale_tree_relayout_monitor(s, desktop->monitor);
 		} else {
 			if (desktop && top->floating_entry) {
 				top->floating_entry->desktop = desktop;
 			}
-			shale_toplevel_apply_outer_box_immediate(
-			    top, entry->original_box);
+			shale_toplevel_apply_outer_box_immediate(top, entry->original_box);
 			if (entry->original_state == NODE_FULLSCREEN) {
 				shale_tree_set_fullscreen(s, top, true);
 			}
@@ -106,10 +100,9 @@ void shale_toplevel_drag_update(struct shale_server *s) {
 		if (!entry->moving) {
 			entry->original_state = top->node->state;
 			entry->original_box = top->node->rectangle;
-			struct shale_desktop *d =
-			    top->floating_entry
-				? top->floating_entry->desktop
-				: shale_node_owning_desktop(s, top->node);
+			struct shale_desktop *d = top->floating_entry
+						      ? top->floating_entry->desktop
+						      : shale_node_owning_desktop(s, top->node);
 			entry->original_desktop = d ? d->id : 0;
 			if (top->node->state == NODE_FULLSCREEN) {
 				shale_tree_set_fullscreen(s, top, false);
@@ -150,8 +143,7 @@ static void unmapped(struct wl_listener *listener, void *data) {
 }
 static void toplevel_destroyed(struct wl_listener *listener, void *data) {
 	(void)data;
-	struct toplevel_drag *entry =
-	    wl_container_of(listener, entry, toplevel_destroy);
+	struct toplevel_drag *entry = wl_container_of(listener, entry, toplevel_destroy);
 	detach(entry);
 }
 static void mapped(struct wl_listener *listener, void *data) {
@@ -169,8 +161,7 @@ static void dropped(struct wl_listener *listener, void *data) {
 }
 static void drag_destroyed(struct wl_listener *listener, void *data) {
 	(void)data;
-	struct toplevel_drag *entry =
-	    wl_container_of(listener, entry, drag_destroy);
+	struct toplevel_drag *entry = wl_container_of(listener, entry, drag_destroy);
 	stop_move(entry, !entry->dropped);
 	entry->ongoing = false;
 	entry->ended = true;
@@ -196,12 +187,10 @@ static void free_entry(struct toplevel_drag *entry) {
 }
 static void source_destroyed(struct wl_listener *listener, void *data) {
 	(void)data;
-	struct toplevel_drag *entry =
-	    wl_container_of(listener, entry, source_destroy);
+	struct toplevel_drag *entry = wl_container_of(listener, entry, source_destroy);
 	free_entry(entry);
 }
-void shale_toplevel_drag_started(struct shale_server *s,
-				 struct wlr_drag *drag) {
+void shale_toplevel_drag_started(struct shale_server *s, struct wlr_drag *drag) {
 	struct shale_toplevel_drags *owner = s->toplevel_drags;
 	if (!owner) {
 		return;
@@ -223,23 +212,21 @@ void shale_toplevel_drag_started(struct shale_server *s,
 		break;
 	}
 }
-struct wlr_scene_tree *shale_toplevel_drag_tree(struct shale_server *s,
-						struct wlr_seat *seat) {
+struct wlr_scene_tree *shale_toplevel_drag_tree(struct shale_server *s, struct wlr_seat *seat) {
 	if (!s->toplevel_drags) {
 		return NULL;
 	}
 	struct toplevel_drag *entry;
 	wl_list_for_each(entry, &s->toplevel_drags->drags, link) {
 		struct shale_toplevel *top = managed(entry);
-		if (entry->moving && entry->ongoing && entry->drag &&
-		    entry->drag->seat == seat && top) {
+		if (entry->moving && entry->ongoing && entry->drag && entry->drag->seat == seat &&
+		    top) {
 			return top->scene_tree;
 		}
 	}
 	return NULL;
 }
-bool shale_toplevel_drag_selection_allowed(struct shale_server *s,
-					   struct wlr_data_source *source) {
+bool shale_toplevel_drag_selection_allowed(struct shale_server *s, struct wlr_data_source *source) {
 	if (!s->toplevel_drags || !source) {
 		return true;
 	}
@@ -248,9 +235,8 @@ bool shale_toplevel_drag_selection_allowed(struct shale_server *s,
 		if (entry->source != source) {
 			continue;
 		}
-		wl_resource_post_error(
-		    entry->source_resource, WL_DATA_SOURCE_ERROR_INVALID_SOURCE,
-		    "toplevel-drag sources cannot be used as selections");
+		wl_resource_post_error(entry->source_resource, WL_DATA_SOURCE_ERROR_INVALID_SOURCE,
+				       "toplevel-drag sources cannot be used as selections");
 		return false;
 	}
 	return true;
@@ -264,13 +250,11 @@ static void resource_destroyed(struct wl_resource *resource) {
 	entry->resource = NULL;
 	/* Keep source ownership until source destruction, preventing reuse. */
 }
-static void destroy_drag(struct wl_client *client,
-			 struct wl_resource *resource) {
+static void destroy_drag(struct wl_client *client, struct wl_resource *resource) {
 	(void)client;
 	struct toplevel_drag *entry = wl_resource_get_user_data(resource);
 	if (entry && !entry->ended) {
-		wl_resource_post_error(resource,
-				       XDG_TOPLEVEL_DRAG_V1_ERROR_ONGOING_DRAG,
+		wl_resource_post_error(resource, XDG_TOPLEVEL_DRAG_V1_ERROR_ONGOING_DRAG,
 				       "drag is ongoing");
 		return;
 	}
@@ -279,17 +263,15 @@ static void destroy_drag(struct wl_client *client,
 /* Signature fixed by xdg_toplevel_drag_v1. */
 /* NOLINTBEGIN(bugprone-easily-swappable-parameters) */
 static void attach(struct wl_client *client, struct wl_resource *resource,
-		   struct wl_resource *toplevel_resource, int32_t x,
-		   int32_t y) {
+		   struct wl_resource *toplevel_resource, int32_t x, int32_t y) {
 	(void)client;
 	struct toplevel_drag *entry = wl_resource_get_user_data(resource);
 	if (!entry) {
 		return;
 	}
 	if (entry->toplevel) {
-		wl_resource_post_error(
-		    resource, XDG_TOPLEVEL_DRAG_V1_ERROR_TOPLEVEL_ATTACHED,
-		    "toplevel already attached");
+		wl_resource_post_error(resource, XDG_TOPLEVEL_DRAG_V1_ERROR_TOPLEVEL_ATTACHED,
+				       "toplevel already attached");
 		return;
 	}
 	entry->toplevel = wlr_xdg_toplevel_from_resource(toplevel_resource);
@@ -302,29 +284,24 @@ static void attach(struct wl_client *client, struct wl_resource *resource,
 	entry->unmap.notify = unmapped;
 	entry->toplevel_destroy.notify = toplevel_destroyed;
 	wl_signal_add(&entry->toplevel->base->surface->events.map, &entry->map);
-	wl_signal_add(&entry->toplevel->base->surface->events.unmap,
-		      &entry->unmap);
-	wl_signal_add(&entry->toplevel->events.destroy,
-		      &entry->toplevel_destroy);
+	wl_signal_add(&entry->toplevel->base->surface->events.unmap, &entry->unmap);
+	wl_signal_add(&entry->toplevel->events.destroy, &entry->toplevel_destroy);
 	shale_toplevel_drag_update(entry->owner->server);
 }
 /* NOLINTEND(bugprone-easily-swappable-parameters) */
-static const struct xdg_toplevel_drag_v1_interface drag_impl = {
-    .destroy = destroy_drag, .attach = attach};
-static void destroy_manager(struct wl_client *client,
-			    struct wl_resource *resource) {
+static const struct xdg_toplevel_drag_v1_interface drag_impl = {.destroy = destroy_drag,
+								.attach = attach};
+static void destroy_manager(struct wl_client *client, struct wl_resource *resource) {
 	(void)client;
 	wl_resource_destroy(resource);
 }
-static void get_drag(struct wl_client *client, struct wl_resource *resource,
-		     uint32_t id, struct wl_resource *source_resource) {
-	struct shale_toplevel_drags *owner =
-	    wl_resource_get_user_data(resource);
+static void get_drag(struct wl_client *client, struct wl_resource *resource, uint32_t id,
+		     struct wl_resource *source_resource) {
+	struct shale_toplevel_drags *owner = wl_resource_get_user_data(resource);
 	if (!owner) {
 		return;
 	}
-	struct client_source_020 *source =
-	    wl_resource_get_user_data(source_resource);
+	struct client_source_020 *source = wl_resource_get_user_data(source_resource);
 	struct toplevel_drag *entry;
 	bool duplicate = false;
 	wl_list_for_each(entry, &owner->drags, link) {
@@ -332,26 +309,22 @@ static void get_drag(struct wl_client *client, struct wl_resource *resource,
 			duplicate = true;
 		}
 	}
-	if (!source || source->resource != source_resource ||
-	    source->finalized || duplicate) {
-		wl_resource_post_error(
-		    resource, XDG_TOPLEVEL_DRAG_MANAGER_V1_ERROR_INVALID_SOURCE,
-		    "invalid or reused data source");
+	if (!source || source->resource != source_resource || source->finalized || duplicate) {
+		wl_resource_post_error(resource, XDG_TOPLEVEL_DRAG_MANAGER_V1_ERROR_INVALID_SOURCE,
+				       "invalid or reused data source");
 		return;
 	}
 	entry = shale_xcalloc(1, sizeof(*entry));
 	entry->owner = owner;
 	entry->source = &source->base;
 	entry->source_resource = source_resource;
-	entry->resource =
-	    wl_resource_create(client, &xdg_toplevel_drag_v1_interface, 1, id);
+	entry->resource = wl_resource_create(client, &xdg_toplevel_drag_v1_interface, 1, id);
 	if (!entry->resource) {
 		free(entry);
 		wl_client_post_no_memory(client);
 		return;
 	}
-	wl_resource_set_implementation(entry->resource, &drag_impl, entry,
-				       resource_destroyed);
+	wl_resource_set_implementation(entry->resource, &drag_impl, entry, resource_destroyed);
 	entry->source_destroy.notify = source_destroyed;
 	wl_signal_add(&entry->source->events.destroy, &entry->source_destroy);
 	wl_list_insert(&owner->drags, &entry->link);
@@ -361,18 +334,15 @@ static const struct xdg_toplevel_drag_manager_v1_interface manager_impl = {
 static void manager_destroyed(struct wl_resource *resource) {
 	wl_list_remove(wl_resource_get_link(resource));
 }
-static void bind_manager(struct wl_client *client, void *data, uint32_t version,
-			 uint32_t id) {
+static void bind_manager(struct wl_client *client, void *data, uint32_t version, uint32_t id) {
 	struct shale_toplevel_drags *owner = data;
-	struct wl_resource *resource =
-	    wl_resource_create(client, &xdg_toplevel_drag_manager_v1_interface,
-			       (int)version, (int)id);
+	struct wl_resource *resource = wl_resource_create(
+	    client, &xdg_toplevel_drag_manager_v1_interface, (int)version, (int)id);
 	if (!resource) {
 		wl_client_post_no_memory(client);
 		return;
 	}
-	wl_resource_set_implementation(resource, &manager_impl, owner,
-				       manager_destroyed);
+	wl_resource_set_implementation(resource, &manager_impl, owner, manager_destroyed);
 	wl_list_insert(&owner->resources, wl_resource_get_link(resource));
 }
 bool shale_toplevel_drag_init(struct shale_server *s) {
@@ -380,9 +350,8 @@ bool shale_toplevel_drag_init(struct shale_server *s) {
 	owner->server = s;
 	wl_list_init(&owner->drags);
 	wl_list_init(&owner->resources);
-	owner->global = wl_global_create(
-	    s->wl_display, &xdg_toplevel_drag_manager_v1_interface, 1, owner,
-	    bind_manager);
+	owner->global = wl_global_create(s->wl_display, &xdg_toplevel_drag_manager_v1_interface, 1,
+					 owner, bind_manager);
 	if (!owner->global) {
 		free(owner);
 		return false;

@@ -7,8 +7,7 @@
 
 #include "shale.h"
 
-void shale_xwayland_constrain_size(struct shale_toplevel *top,
-				   struct wlr_box *box) {
+void shale_xwayland_constrain_size(struct shale_toplevel *top, struct wlr_box *box) {
 	struct wlr_xwayland_surface *x = top->xwayland_surface;
 	if (!x || !x->size_hints) {
 		return;
@@ -23,8 +22,7 @@ void shale_xwayland_constrain_size(struct shale_toplevel *top,
 		}
 	}
 	if (h->flags & XCB_ICCCM_SIZE_HINT_P_MAX_SIZE) {
-		if (h->max_width > 0 && h->max_width >= h->min_width &&
-		    box->width > h->max_width) {
+		if (h->max_width > 0 && h->max_width >= h->min_width && box->width > h->max_width) {
 			box->width = h->max_width;
 		}
 		if (h->max_height > 0 && h->max_height >= h->min_height &&
@@ -34,24 +32,20 @@ void shale_xwayland_constrain_size(struct shale_toplevel *top,
 	}
 }
 void shale_xwayland_frame_extents(struct shale_toplevel *top, int border) {
-	if (!top->xwayland_surface ||
-	    top->xwayland_surface->override_redirect ||
+	if (!top->xwayland_surface || top->xwayland_surface->override_redirect ||
 	    !top->server->xwayland ||
-	    (top->xwayland_frame_extents_set &&
-	     top->applied_border_width == border)) {
+	    (top->xwayland_frame_extents_set && top->applied_border_width == border)) {
 		return;
 	}
 	struct shale_server *s = top->server;
-	xcb_connection_t *connection =
-	    wlr_xwayland_get_xwm_connection(s->xwayland);
+	xcb_connection_t *connection = wlr_xwayland_get_xwm_connection(s->xwayland);
 	if (!connection) {
 		return;
 	}
 	if (!s->xwayland_frame_extents_atom) {
 		const char *name = "_NET_FRAME_EXTENTS";
 		xcb_intern_atom_reply_t *r = xcb_intern_atom_reply(
-		    connection,
-		    xcb_intern_atom(connection, 0, strlen(name), name), NULL);
+		    connection, xcb_intern_atom(connection, 0, strlen(name), name), NULL);
 		if (!r) {
 			return;
 		}
@@ -59,55 +53,45 @@ void shale_xwayland_frame_extents(struct shale_toplevel *top, int border) {
 		free(r);
 	}
 	uint32_t extents[4] = {border, border, border, border};
-	xcb_change_property(
-	    connection, XCB_PROP_MODE_REPLACE, top->xwayland_surface->window_id,
-	    s->xwayland_frame_extents_atom, XCB_ATOM_CARDINAL, 32, 4, extents);
+	xcb_change_property(connection, XCB_PROP_MODE_REPLACE, top->xwayland_surface->window_id,
+			    s->xwayland_frame_extents_atom, XCB_ATOM_CARDINAL, 32, 4, extents);
 	xcb_flush(connection);
 	top->xwayland_frame_extents_set = true;
 }
 
 static void xwayland_surface_commit(struct wl_listener *listener, void *data) {
 	(void)data;
-	struct shale_toplevel *toplevel =
-	    wl_container_of(listener, toplevel, commit);
+	struct shale_toplevel *toplevel = wl_container_of(listener, toplevel, commit);
 	if (toplevel->node != NULL) {
 		shale_overview_mark_dirty(toplevel->server, toplevel->node->id);
 	}
 }
 
 bool shale_xwayland_wants_focus(struct shale_toplevel *top) {
-	if (!top->xwayland_surface ||
-	    !top->xwayland_surface->override_redirect) {
+	if (!top->xwayland_surface || !top->xwayland_surface->override_redirect) {
 		return true;
 	}
 	char value[32];
-	if (shale_rule_match_option(top->server, top, "focus", value,
-				    sizeof(value))) {
-		if (!strcmp(value, "true") || !strcmp(value, "on") ||
-		    !strcmp(value, "1")) {
+	if (shale_rule_match_option(top->server, top, "focus", value, sizeof(value))) {
+		if (!strcmp(value, "true") || !strcmp(value, "on") || !strcmp(value, "1")) {
 			return true;
 		}
-		if (!strcmp(value, "false") || !strcmp(value, "off") ||
-		    !strcmp(value, "0")) {
+		if (!strcmp(value, "false") || !strcmp(value, "off") || !strcmp(value, "0")) {
 			return false;
 		}
 	}
 	struct wlr_xwayland_surface *x = top->xwayland_surface;
-	if (x->hints && (x->hints->flags & XCB_ICCCM_WM_HINT_INPUT) &&
-	    !x->hints->input) {
+	if (x->hints && (x->hints->flags & XCB_ICCCM_WM_HINT_INPUT) && !x->hints->input) {
 		return false;
 	}
 	return wlr_xwayland_surface_override_redirect_wants_focus(x);
 }
 
-static void xwayland_surface_grab_focus(struct wl_listener *listener,
-					void *data) {
+static void xwayland_surface_grab_focus(struct wl_listener *listener, void *data) {
 	(void)data;
-	struct shale_toplevel *top =
-	    wl_container_of(listener, top, xwayland_grab_focus);
+	struct shale_toplevel *top = wl_container_of(listener, top, xwayland_grab_focus);
 	if (top->scene_tree && top->scene_tree->node.enabled &&
-	    top->xwayland_surface->override_redirect &&
-	    shale_xwayland_wants_focus(top)) {
+	    top->xwayland_surface->override_redirect && shale_xwayland_wants_focus(top)) {
 		shale_focus_toplevel(top, top->xwayland_surface->surface);
 	}
 }
@@ -122,10 +106,9 @@ void shale_xwayland_set_activated(struct shale_toplevel *top, bool activated) {
 	struct wlr_xwayland_surface *x = top->xwayland_surface;
 	bool unmanaged = x->override_redirect;
 	char value[32];
-	bool explicit_focus = shale_rule_match_option(top->server, top, "focus",
-						      value, sizeof(value)) &&
-			      (!strcmp(value, "true") || !strcmp(value, "on") ||
-			       !strcmp(value, "1"));
+	bool explicit_focus =
+	    shale_rule_match_option(top->server, top, "focus", value, sizeof(value)) &&
+	    (!strcmp(value, "true") || !strcmp(value, "on") || !strcmp(value, "1"));
 	if (unmanaged && explicit_focus) {
 		x->override_redirect = false;
 	}
@@ -152,8 +135,7 @@ static void xwayland_toplevel_unmap(struct shale_toplevel *toplevel) {
 		return;
 	}
 	if (!toplevel->close_snapshot_started) {
-		toplevel->close_snapshot_started =
-		    shale_toplevel_start_close_snapshot(toplevel);
+		toplevel->close_snapshot_started = shale_toplevel_start_close_snapshot(toplevel);
 	}
 	shale_foreign_toplevel_destroy(toplevel);
 	shale_toplevel_reset_animation_state(toplevel);
@@ -161,12 +143,10 @@ static void xwayland_toplevel_unmap(struct shale_toplevel *toplevel) {
 		shale_reset_cursor_mode(toplevel->server);
 	}
 	shale_layer_forget_toplevel(toplevel->server, toplevel);
-	if (toplevel->node != NULL &&
-	    toplevel->server->move_chord.node_id == toplevel->node->id) {
+	if (toplevel->node != NULL && toplevel->server->move_chord.node_id == toplevel->node->id) {
 		shale_move_chord_cancel(toplevel->server);
 	}
-	if (toplevel->scratchpad_entry != NULL ||
-	    toplevel->floating_entry != NULL) {
+	if (toplevel->scratchpad_entry != NULL || toplevel->floating_entry != NULL) {
 		shale_focus_fallback(toplevel->server, toplevel);
 	}
 	if (toplevel == toplevel->server->focused_toplevel) {
@@ -184,15 +164,13 @@ static void xwayland_toplevel_unmap(struct shale_toplevel *toplevel) {
 }
 
 static void xwayland_surface_unmap(struct wl_listener *listener, void *data) {
-	struct shale_toplevel *toplevel =
-	    wl_container_of(listener, toplevel, unmap);
+	struct shale_toplevel *toplevel = wl_container_of(listener, toplevel, unmap);
 	(void)data;
 	xwayland_toplevel_unmap(toplevel);
 }
 
 static void xwayland_surface_map(struct wl_listener *listener, void *data) {
-	struct shale_toplevel *toplevel =
-	    wl_container_of(listener, toplevel, map);
+	struct shale_toplevel *toplevel = wl_container_of(listener, toplevel, map);
 	(void)data;
 
 	if (toplevel->xwayland_surface == NULL) {
@@ -200,18 +178,16 @@ static void xwayland_surface_map(struct wl_listener *listener, void *data) {
 	}
 	if (toplevel->xwayland_surface->override_redirect) {
 		struct wlr_xwayland_surface *x = toplevel->xwayland_surface;
-		shale_log_debug(
-		    "xwayland popup: xid=%u hints=%u input=%d focus=%d",
-		    x->window_id, x->hints ? x->hints->flags : 0,
-		    x->hints ? (int)x->hints->input : -1,
-		    shale_xwayland_wants_focus(toplevel));
+		shale_log_debug("xwayland popup: xid=%u hints=%u input=%d focus=%d", x->window_id,
+				x->hints ? x->hints->flags : 0,
+				x->hints ? (int)x->hints->input : -1,
+				shale_xwayland_wants_focus(toplevel));
 		wlr_scene_node_set_position(&toplevel->scene_tree->node,
 					    toplevel->xwayland_surface->x,
 					    toplevel->xwayland_surface->y);
 		wlr_scene_node_set_enabled(&toplevel->scene_tree->node, true);
 		if (shale_xwayland_wants_focus(toplevel)) {
-			shale_focus_toplevel(
-			    toplevel, toplevel->xwayland_surface->surface);
+			shale_focus_toplevel(toplevel, toplevel->xwayland_surface->surface);
 		}
 		shale_output_schedule_all_frames(toplevel->server);
 		return;
@@ -224,15 +200,13 @@ static void xwayland_surface_map(struct wl_listener *listener, void *data) {
 	if (x->fullscreen) {
 		shale_toplevel_request_fullscreen(toplevel, true, NULL);
 	}
-	if (x->demands_attention ||
-	    (x->hints && (x->hints->flags & XCB_ICCCM_WM_HINT_X_URGENCY))) {
+	if (x->demands_attention || (x->hints && (x->hints->flags & XCB_ICCCM_WM_HINT_X_URGENCY))) {
 		shale_toplevel_request_attention(toplevel, "x11-initial-hints");
 	}
 }
 
 static void xwayland_toplevel_dissociate(struct shale_toplevel *toplevel) {
-	if (toplevel->xwayland_surface != NULL &&
-	    toplevel->xwayland_surface->surface != NULL) {
+	if (toplevel->xwayland_surface != NULL && toplevel->xwayland_surface->surface != NULL) {
 		wl_list_remove(&toplevel->map.link);
 		wl_list_remove(&toplevel->unmap.link);
 		wl_list_remove(&toplevel->commit.link);
@@ -255,36 +229,29 @@ static void xwayland_toplevel_dissociate(struct shale_toplevel *toplevel) {
 	 * reuses menu XIDs with fresh wl_surfaces). Only the independent scene
 	 * root is owned here; destroying the cached child is a double free. */
 	if (toplevel->image_capture_scene != NULL) {
-		wlr_scene_node_destroy(
-		    &toplevel->image_capture_scene->tree.node);
+		wlr_scene_node_destroy(&toplevel->image_capture_scene->tree.node);
 		toplevel->image_capture_scene = NULL;
 		toplevel->image_capture_tree = NULL;
 		toplevel->image_capture_source = NULL;
 	}
 }
 
-static void xwayland_surface_dissociate(struct wl_listener *listener,
-					void *data) {
-	struct shale_toplevel *toplevel =
-	    wl_container_of(listener, toplevel, dissociate);
+static void xwayland_surface_dissociate(struct wl_listener *listener, void *data) {
+	struct shale_toplevel *toplevel = wl_container_of(listener, toplevel, dissociate);
 	(void)data;
 	xwayland_toplevel_dissociate(toplevel);
 }
 
-static void xwayland_surface_associate(struct wl_listener *listener,
-				       void *data) {
-	struct shale_toplevel *toplevel =
-	    wl_container_of(listener, toplevel, associate);
+static void xwayland_surface_associate(struct wl_listener *listener, void *data) {
+	struct shale_toplevel *toplevel = wl_container_of(listener, toplevel, associate);
 	(void)data;
 
-	if (toplevel->xwayland_surface == NULL ||
-	    toplevel->xwayland_surface->surface == NULL) {
+	if (toplevel->xwayland_surface == NULL || toplevel->xwayland_surface->surface == NULL) {
 		return;
 	}
 	toplevel->scene_tree = wlr_scene_tree_create(shale_fx_layer(
-	    toplevel->server, toplevel->xwayland_surface->override_redirect
-				  ? SHALE_FX_UI
-				  : SHALE_FX_TILED_NORMAL));
+	    toplevel->server,
+	    toplevel->xwayland_surface->override_redirect ? SHALE_FX_UI : SHALE_FX_TILED_NORMAL));
 	if (toplevel->scene_tree == NULL) {
 		return;
 	}
@@ -295,8 +262,7 @@ static void xwayland_surface_associate(struct wl_listener *listener,
 	}
 	/* Capture snapshots on unmap before scene helper teardown. */
 	toplevel->unmap.notify = xwayland_surface_unmap;
-	wl_signal_add(&toplevel->xwayland_surface->surface->events.unmap,
-		      &toplevel->unmap);
+	wl_signal_add(&toplevel->xwayland_surface->surface->events.unmap, &toplevel->unmap);
 	toplevel->content_tree = wlr_scene_subsurface_tree_create(
 	    toplevel->scene_tree, toplevel->xwayland_surface->surface);
 	if (toplevel->content_tree == NULL) {
@@ -312,13 +278,11 @@ static void xwayland_surface_associate(struct wl_listener *listener,
 		}
 		if (toplevel->image_capture_scene) {
 			toplevel->image_capture_tree =
-			    wlr_scene_subsurface_tree_create(
-				&toplevel->image_capture_scene->tree,
-				toplevel->xwayland_surface->surface);
+			    wlr_scene_subsurface_tree_create(&toplevel->image_capture_scene->tree,
+							     toplevel->xwayland_surface->surface);
 		}
 	}
-	if (!toplevel->server->session_locked &&
-	    toplevel->image_capture_tree == NULL) {
+	if (!toplevel->server->session_locked && toplevel->image_capture_tree == NULL) {
 		wl_list_remove(&toplevel->unmap.link);
 		wlr_scene_node_destroy(&toplevel->scene_tree->node);
 		toplevel->scene_tree = NULL;
@@ -331,17 +295,13 @@ static void xwayland_surface_associate(struct wl_listener *listener,
 	wlr_scene_node_set_enabled(&toplevel->scene_tree->node, false);
 
 	toplevel->map.notify = xwayland_surface_map;
-	wl_signal_add(&toplevel->xwayland_surface->surface->events.map,
-		      &toplevel->map);
+	wl_signal_add(&toplevel->xwayland_surface->surface->events.map, &toplevel->map);
 	toplevel->commit.notify = xwayland_surface_commit;
-	wl_signal_add(&toplevel->xwayland_surface->surface->events.commit,
-		      &toplevel->commit);
+	wl_signal_add(&toplevel->xwayland_surface->surface->events.commit, &toplevel->commit);
 }
 
-static void xwayland_surface_request_configure(struct wl_listener *listener,
-					       void *data) {
-	struct shale_toplevel *toplevel =
-	    wl_container_of(listener, toplevel, request_configure);
+static void xwayland_surface_request_configure(struct wl_listener *listener, void *data) {
+	struct shale_toplevel *toplevel = wl_container_of(listener, toplevel, request_configure);
 	struct wlr_xwayland_surface_configure_event *event = data;
 
 	if (toplevel->xwayland_surface == NULL) {
@@ -349,8 +309,7 @@ static void xwayland_surface_request_configure(struct wl_listener *listener,
 	}
 	struct wlr_xwayland_surface *x = toplevel->xwayland_surface;
 	if (x->override_redirect || !toplevel->node) {
-		wlr_xwayland_surface_configure(x, event->x, event->y,
-					       event->width, event->height);
+		wlr_xwayland_surface_configure(x, event->x, event->y, event->width, event->height);
 		return;
 	}
 	if (toplevel->node->state != NODE_FLOATING || toplevel->maximized) {
@@ -382,10 +341,8 @@ static void xwayland_surface_request_configure(struct wl_listener *listener,
 	shale_toplevel_apply_outer_box(toplevel, box);
 }
 
-static void xwayland_surface_request_activate(struct wl_listener *listener,
-					      void *data) {
-	struct shale_toplevel *toplevel =
-	    wl_container_of(listener, toplevel, request_activate);
+static void xwayland_surface_request_activate(struct wl_listener *listener, void *data) {
+	struct shale_toplevel *toplevel = wl_container_of(listener, toplevel, request_activate);
 	(void)data;
 	/* wlroots does not expose a validated input token for this request.
 	 * Permit focus within the already foreground transient family (Wine
@@ -393,14 +350,11 @@ static void xwayland_surface_request_activate(struct wl_listener *listener,
 	 * background application merely because it sent _NET_ACTIVE_WINDOW. */
 	struct shale_toplevel *focused = toplevel->server->focused_toplevel;
 	struct wlr_xwayland_surface *x = toplevel->xwayland_surface;
-	struct wlr_xwayland_surface *current =
-	    focused ? focused->xwayland_surface : NULL;
-	struct wlr_surface *keyboard_focus =
-	    toplevel->server->seat->keyboard_state.focused_surface;
-	bool foreground = focused && focused->scene_tree &&
-			  focused->scene_tree->node.enabled && keyboard_focus &&
-			  wlr_surface_get_root_surface(keyboard_focus) ==
-			      shale_toplevel_surface(focused);
+	struct wlr_xwayland_surface *current = focused ? focused->xwayland_surface : NULL;
+	struct wlr_surface *keyboard_focus = toplevel->server->seat->keyboard_state.focused_surface;
+	bool foreground =
+	    focused && focused->scene_tree && focused->scene_tree->node.enabled && keyboard_focus &&
+	    wlr_surface_get_root_surface(keyboard_focus) == shale_toplevel_surface(focused);
 	bool family = false;
 	if (foreground && current && x->pid > 0 && x->pid == current->pid) {
 		struct wlr_xwayland_surface *root = x, *other = current;
@@ -413,55 +367,44 @@ static void xwayland_surface_request_activate(struct wl_listener *listener,
 		family = root == other;
 	}
 	struct shale_desktop *owner =
-	    toplevel->floating_entry
-		? toplevel->floating_entry->desktop
-		: shale_node_owning_desktop(toplevel->server, toplevel->node);
-	bool visible = owner && owner->monitor &&
-		       owner->monitor->desk == owner && toplevel->scene_tree &&
-		       toplevel->scene_tree->node.enabled;
+	    toplevel->floating_entry ? toplevel->floating_entry->desktop
+				     : shale_node_owning_desktop(toplevel->server, toplevel->node);
+	bool visible = owner && owner->monitor && owner->monitor->desk == owner &&
+		       toplevel->scene_tree && toplevel->scene_tree->node.enabled;
 	if (family && visible && shale_toplevel_activate_visible(toplevel)) {
 		return;
 	}
 	shale_toplevel_request_attention(toplevel, "x11-activation-request");
 }
 
-static void xwayland_surface_request_fullscreen(struct wl_listener *listener,
-						void *data) {
-	struct shale_toplevel *toplevel =
-	    wl_container_of(listener, toplevel, request_fullscreen);
+static void xwayland_surface_request_fullscreen(struct wl_listener *listener, void *data) {
+	struct shale_toplevel *toplevel = wl_container_of(listener, toplevel, request_fullscreen);
 	(void)data;
 	shale_tree_set_fullscreen(toplevel->server, toplevel,
 				  toplevel->xwayland_surface->fullscreen);
 	shale_foreign_toplevel_update(toplevel);
 }
 
-static void xwayland_surface_set_title(struct wl_listener *listener,
-				       void *data) {
+static void xwayland_surface_set_title(struct wl_listener *listener, void *data) {
 	(void)data;
-	struct shale_toplevel *toplevel =
-	    wl_container_of(listener, toplevel, set_title);
+	struct shale_toplevel *toplevel = wl_container_of(listener, toplevel, set_title);
 	shale_foreign_toplevel_update(toplevel);
 }
 
-static void xwayland_surface_set_class(struct wl_listener *listener,
-				       void *data) {
+static void xwayland_surface_set_class(struct wl_listener *listener, void *data) {
 	(void)data;
-	struct shale_toplevel *toplevel =
-	    wl_container_of(listener, toplevel, set_class);
+	struct shale_toplevel *toplevel = wl_container_of(listener, toplevel, set_class);
 	shale_foreign_toplevel_update(toplevel);
 }
 
-static void xwayland_surface_set_parent(struct wl_listener *listener,
-					void *data) {
+static void xwayland_surface_set_parent(struct wl_listener *listener, void *data) {
 	(void)data;
 	struct shale_toplevel *top = wl_container_of(listener, top, set_parent);
 	shale_foreign_toplevel_update(top);
 }
-static void xwayland_surface_size_hints(struct wl_listener *listener,
-					void *data) {
+static void xwayland_surface_size_hints(struct wl_listener *listener, void *data) {
 	(void)data;
-	struct shale_toplevel *top =
-	    wl_container_of(listener, top, xwayland_size_hints);
+	struct shale_toplevel *top = wl_container_of(listener, top, xwayland_size_hints);
 	if (!top->node || top->node->state != NODE_FLOATING || top->maximized) {
 		return;
 	}
@@ -488,8 +431,7 @@ void shale_xwayland_reconfigure_decorations(struct shale_toplevel *top) {
 		/* Preserve client geometry across decoration changes, including
 		 * pending ConfigureRequests, instead of interpreting the old
 		 * outer box as content. */
-		int old = top->applied_border_width,
-		    next = shale_toplevel_border_width(top);
+		int old = top->applied_border_width, next = shale_toplevel_border_width(top);
 		struct wlr_box box = top->node->rectangle;
 		box.x += old - next;
 		box.y += old - next;
@@ -498,8 +440,7 @@ void shale_xwayland_reconfigure_decorations(struct shale_toplevel *top) {
 		if (old != next) {
 			shale_toplevel_apply_outer_box_immediate(top, box);
 		}
-	} else if (top->applied_border_width !=
-		   shale_toplevel_border_width(top)) {
+	} else if (top->applied_border_width != shale_toplevel_border_width(top)) {
 		shale_tree_relayout(top->server);
 	}
 	shale_border_update(top, shale_toplevel_is_focused(top->server, top));
@@ -507,29 +448,23 @@ void shale_xwayland_reconfigure_decorations(struct shale_toplevel *top) {
 	shale_output_schedule_all_frames(top->server);
 }
 
-static void xwayland_surface_decorations(struct wl_listener *listener,
-					 void *data) {
+static void xwayland_surface_decorations(struct wl_listener *listener, void *data) {
 	(void)data;
-	struct shale_toplevel *top =
-	    wl_container_of(listener, top, xwayland_decorations);
+	struct shale_toplevel *top = wl_container_of(listener, top, xwayland_decorations);
 	shale_xwayland_reconfigure_decorations(top);
 }
 
 static void xwayland_surface_hints(struct wl_listener *listener, void *data) {
 	(void)data;
-	struct shale_toplevel *top =
-	    wl_container_of(listener, top, xwayland_hints);
+	struct shale_toplevel *top = wl_container_of(listener, top, xwayland_hints);
 	if (top->xwayland_surface->hints &&
-	    (top->xwayland_surface->hints->flags &
-	     XCB_ICCCM_WM_HINT_X_URGENCY)) {
+	    (top->xwayland_surface->hints->flags & XCB_ICCCM_WM_HINT_X_URGENCY)) {
 		shale_toplevel_request_attention(top, "x11-wm-hints");
 	}
 }
-static void xwayland_surface_attention(struct wl_listener *listener,
-				       void *data) {
+static void xwayland_surface_attention(struct wl_listener *listener, void *data) {
 	(void)data;
-	struct shale_toplevel *top =
-	    wl_container_of(listener, top, xwayland_attention);
+	struct shale_toplevel *top = wl_container_of(listener, top, xwayland_attention);
 	if (top->xwayland_surface->demands_attention) {
 		shale_toplevel_request_attention(top, "x11-demands-attention");
 	} else {
@@ -538,8 +473,7 @@ static void xwayland_surface_attention(struct wl_listener *listener,
 }
 
 static void xwayland_surface_destroy(struct wl_listener *listener, void *data) {
-	struct shale_toplevel *toplevel =
-	    wl_container_of(listener, toplevel, destroy);
+	struct shale_toplevel *toplevel = wl_container_of(listener, toplevel, destroy);
 	(void)data;
 
 	if (toplevel->scene_tree != NULL) {
@@ -562,13 +496,11 @@ static void xwayland_surface_destroy(struct wl_listener *listener, void *data) {
 			wlr_scene_node_destroy(&toplevel->border[i]->node);
 		}
 		if (toplevel->border_corner[i] != NULL) {
-			wlr_scene_node_destroy(
-			    &toplevel->border_corner[i]->node);
+			wlr_scene_node_destroy(&toplevel->border_corner[i]->node);
 		}
 	}
 	if (toplevel->image_capture_scene != NULL) {
-		wlr_scene_node_destroy(
-		    &toplevel->image_capture_scene->tree.node);
+		wlr_scene_node_destroy(&toplevel->image_capture_scene->tree.node);
 		toplevel->image_capture_scene = NULL;
 		toplevel->image_capture_tree = NULL;
 		toplevel->image_capture_source = NULL;
@@ -596,11 +528,9 @@ static void xwayland_surface_destroy(struct wl_listener *listener, void *data) {
 	free(toplevel);
 }
 
-static void xwayland_surface_geometry(struct wl_listener *listener,
-				      void *data) {
+static void xwayland_surface_geometry(struct wl_listener *listener, void *data) {
 	(void)data;
-	struct shale_toplevel *top =
-	    wl_container_of(listener, top, xwayland_geometry);
+	struct shale_toplevel *top = wl_container_of(listener, top, xwayland_geometry);
 	struct wlr_xwayland_surface *x = top->xwayland_surface;
 	if (x->override_redirect && top->scene_tree) {
 		wlr_scene_node_set_position(&top->scene_tree->node, x->x, x->y);
@@ -609,37 +539,30 @@ static void xwayland_surface_geometry(struct wl_listener *listener,
 }
 static void xwayland_surface_move(struct wl_listener *listener, void *data) {
 	(void)data;
-	struct shale_toplevel *top =
-	    wl_container_of(listener, top, request_move);
+	struct shale_toplevel *top = wl_container_of(listener, top, request_move);
 	if (top->node && top->node->state == NODE_FLOATING &&
 	    top->server->seat->pointer_state.button_count) {
 		shale_begin_interactive(SHALE_CURSOR_MOVE, top, 0);
 	}
 }
 static void xwayland_surface_resize(struct wl_listener *listener, void *data) {
-	struct shale_toplevel *top =
-	    wl_container_of(listener, top, request_resize);
+	struct shale_toplevel *top = wl_container_of(listener, top, request_resize);
 	struct wlr_xwayland_resize_event *event = data;
 	if (top->node && top->node->state == NODE_FLOATING &&
 	    top->server->seat->pointer_state.button_count) {
 		shale_begin_interactive(SHALE_CURSOR_RESIZE, top, event->edges);
 	}
 }
-static void xwayland_surface_maximize(struct wl_listener *listener,
-				      void *data) {
+static void xwayland_surface_maximize(struct wl_listener *listener, void *data) {
 	(void)data;
-	struct shale_toplevel *top =
-	    wl_container_of(listener, top, request_maximize);
+	struct shale_toplevel *top = wl_container_of(listener, top, request_maximize);
 	if (!top->server->session_locked) {
-		shale_toplevel_set_maximized(
-		    top, top->xwayland_surface->maximized_horz ||
-			     top->xwayland_surface->maximized_vert);
+		shale_toplevel_set_maximized(top, top->xwayland_surface->maximized_horz ||
+						      top->xwayland_surface->maximized_vert);
 	}
 }
-static void xwayland_surface_minimize(struct wl_listener *listener,
-				      void *data) {
-	struct shale_toplevel *top =
-	    wl_container_of(listener, top, request_minimize);
+static void xwayland_surface_minimize(struct wl_listener *listener, void *data) {
+	struct shale_toplevel *top = wl_container_of(listener, top, request_minimize);
 	struct wlr_xwayland_minimize_event *event = data;
 	if (!top->server->session_locked) {
 		shale_toplevel_set_minimized(top, event->minimize);
@@ -647,8 +570,7 @@ static void xwayland_surface_minimize(struct wl_listener *listener,
 }
 
 static void new_xwayland_surface(struct wl_listener *listener, void *data) {
-	struct shale_server *server =
-	    wl_container_of(listener, server, new_xwayland_surface);
+	struct shale_server *server = wl_container_of(listener, server, new_xwayland_surface);
 	struct wlr_xwayland_surface *surface = data;
 
 	struct shale_toplevel *toplevel = shale_xcalloc(1, sizeof(*toplevel));
@@ -671,43 +593,31 @@ static void new_xwayland_surface(struct wl_listener *listener, void *data) {
 	toplevel->dissociate.notify = xwayland_surface_dissociate;
 	wl_signal_add(&surface->events.dissociate, &toplevel->dissociate);
 	toplevel->request_configure.notify = xwayland_surface_request_configure;
-	wl_signal_add(&surface->events.request_configure,
-		      &toplevel->request_configure);
+	wl_signal_add(&surface->events.request_configure, &toplevel->request_configure);
 	toplevel->request_move.notify = xwayland_surface_move;
 	wl_signal_add(&surface->events.request_move, &toplevel->request_move);
 	toplevel->request_resize.notify = xwayland_surface_resize;
-	wl_signal_add(&surface->events.request_resize,
-		      &toplevel->request_resize);
+	wl_signal_add(&surface->events.request_resize, &toplevel->request_resize);
 	toplevel->request_maximize.notify = xwayland_surface_maximize;
-	wl_signal_add(&surface->events.request_maximize,
-		      &toplevel->request_maximize);
+	wl_signal_add(&surface->events.request_maximize, &toplevel->request_maximize);
 	toplevel->request_minimize.notify = xwayland_surface_minimize;
-	wl_signal_add(&surface->events.request_minimize,
-		      &toplevel->request_minimize);
+	wl_signal_add(&surface->events.request_minimize, &toplevel->request_minimize);
 	toplevel->xwayland_grab_focus.notify = xwayland_surface_grab_focus;
-	wl_signal_add(&surface->events.grab_focus,
-		      &toplevel->xwayland_grab_focus);
+	wl_signal_add(&surface->events.grab_focus, &toplevel->xwayland_grab_focus);
 	toplevel->xwayland_hints.notify = xwayland_surface_hints;
 	wl_signal_add(&surface->events.set_hints, &toplevel->xwayland_hints);
 	toplevel->xwayland_attention.notify = xwayland_surface_attention;
-	wl_signal_add(&surface->events.request_demands_attention,
-		      &toplevel->xwayland_attention);
+	wl_signal_add(&surface->events.request_demands_attention, &toplevel->xwayland_attention);
 	toplevel->xwayland_size_hints.notify = xwayland_surface_size_hints;
-	wl_signal_add(&surface->events.set_size_hints,
-		      &toplevel->xwayland_size_hints);
+	wl_signal_add(&surface->events.set_size_hints, &toplevel->xwayland_size_hints);
 	toplevel->xwayland_decorations.notify = xwayland_surface_decorations;
-	wl_signal_add(&surface->events.set_decorations,
-		      &toplevel->xwayland_decorations);
+	wl_signal_add(&surface->events.set_decorations, &toplevel->xwayland_decorations);
 	toplevel->xwayland_geometry.notify = xwayland_surface_geometry;
-	wl_signal_add(&surface->events.set_geometry,
-		      &toplevel->xwayland_geometry);
-	toplevel->request_fullscreen.notify =
-	    xwayland_surface_request_fullscreen;
-	wl_signal_add(&surface->events.request_fullscreen,
-		      &toplevel->request_fullscreen);
+	wl_signal_add(&surface->events.set_geometry, &toplevel->xwayland_geometry);
+	toplevel->request_fullscreen.notify = xwayland_surface_request_fullscreen;
+	wl_signal_add(&surface->events.request_fullscreen, &toplevel->request_fullscreen);
 	toplevel->request_activate.notify = xwayland_surface_request_activate;
-	wl_signal_add(&surface->events.request_activate,
-		      &toplevel->request_activate);
+	wl_signal_add(&surface->events.request_activate, &toplevel->request_activate);
 	toplevel->set_title.notify = xwayland_surface_set_title;
 	wl_signal_add(&surface->events.set_title, &toplevel->set_title);
 	toplevel->set_parent.notify = xwayland_surface_set_parent;
@@ -721,8 +631,7 @@ static void new_xwayland_surface(struct wl_listener *listener, void *data) {
  * server are invalid. */
 static void xwayland_ready(struct wl_listener *listener, void *data) {
 	(void)data;
-	struct shale_server *server =
-	    wl_container_of(listener, server, xwayland_ready);
+	struct shale_server *server = wl_container_of(listener, server, xwayland_ready);
 	wlr_xwayland_set_seat(server->xwayland, server->seat);
 	server->xwayland_frame_extents_atom = 0;
 }
@@ -735,35 +644,30 @@ static bool start_xwayland(struct shale_server *server) {
 		shale_log_error("xwayland: compositor/seat not ready");
 		return false;
 	}
-	server->xwayland =
-	    wlr_xwayland_create(server->wl_display, server->compositor, true);
+	server->xwayland = wlr_xwayland_create(server->wl_display, server->compositor, true);
 	if (server->xwayland == NULL) {
 		shale_log_error("xwayland: failed to create lazy server");
 		return true;
 	}
 	wlr_xwayland_set_seat(server->xwayland, server->seat);
 	server->new_xwayland_surface.notify = new_xwayland_surface;
-	wl_signal_add(&server->xwayland->events.new_surface,
-		      &server->new_xwayland_surface);
+	wl_signal_add(&server->xwayland->events.new_surface, &server->new_xwayland_surface);
 	server->xwayland_ready.notify = xwayland_ready;
 	wl_signal_add(&server->xwayland->events.ready, &server->xwayland_ready);
 	if (server->xwayland->display_name != NULL) {
 		setenv("DISPLAY", server->xwayland->display_name, true);
 		shale_session_import_environment();
-		shale_log_info("xwayland: DISPLAY=%s",
-			       server->xwayland->display_name);
+		shale_log_info("xwayland: DISPLAY=%s", server->xwayland->display_name);
 	}
 	return true;
 }
 
 static void unset_xwayland_display(struct shale_server *server) {
-	if (server->xwayland == NULL ||
-	    server->xwayland->display_name == NULL) {
+	if (server->xwayland == NULL || server->xwayland->display_name == NULL) {
 		return;
 	}
 	const char *display = getenv("DISPLAY");
-	if (display != NULL &&
-	    strcmp(display, server->xwayland->display_name) == 0) {
+	if (display != NULL && strcmp(display, server->xwayland->display_name) == 0) {
 		unsetenv("DISPLAY");
 	}
 }
