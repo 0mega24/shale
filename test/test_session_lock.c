@@ -223,7 +223,12 @@ int main(void) {
 		usleep(10000);
 	}
 	CHECK(access(marker, F_OK) == 0);
-	shale_child_reap(&server);
+	/* touch can create the marker before it exits; reap until its entry is gone. */
+	for (int i = 0; i < 100 && !wl_list_empty(&server.children); i++) {
+		shale_child_reap(&server);
+		usleep(10000);
+	}
+	CHECK(wl_list_empty(&server.children));
 	unlink(marker);
 
 	for (size_t i = 0; i < 3; i++) {
