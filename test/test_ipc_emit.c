@@ -1,5 +1,6 @@
 #include <assert.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 #include <sys/socket.h>
 #include <unistd.h>
@@ -67,6 +68,15 @@ static void long_lines(void) {
 		close(fds[i][0]);
 		close(fds[i][1]);
 	}
+	for (struct shale_monitor *m = server.mon_head, *next; m != NULL; m = next) {
+		next = m->next;
+		for (struct shale_desktop *d = m->desk_head, *dnext; d != NULL; d = dnext) {
+			dnext = d->next;
+			free(d);
+		}
+		free(m);
+	}
+	shale_config_finish(&server);
 }
 
 int main(void) {
