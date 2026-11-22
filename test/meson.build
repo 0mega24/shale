@@ -492,6 +492,18 @@ if wayland_client.found()
     suite: 'contract',
   )
 
+  test(
+    'ipc_second_instance',
+    find_program('contract_ipc_second_instance.sh'),
+    depends: [shale_exe, shalec_exe],
+    env: {
+      'SHALE_BIN': shale_exe.full_path(),
+      'SHALEC_BIN': shalec_exe.full_path(),
+    },
+    timeout: 60,
+    suite: 'contract',
+  )
+
   layer_popup_parent_test = find_program('layer_popup_parent.sh')
   test(
     'layer_popup_parent',
