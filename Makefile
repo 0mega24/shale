@@ -37,6 +37,8 @@ endif
 ARGS ?=
 # Contracts use the software renderer, here and in CI, so results do not depend on the GPU.
 export WLR_RENDERER_FORCE_SOFTWARE ?= 1
+# A real session must use the GPU. 'make run WLR_RENDERER_FORCE_SOFTWARE=1' still forces software.
+run run-release: WLR_RENDERER_FORCE_SOFTWARE = 0
 
 C_FILES     = git ls-files -z -- 'src/*.[ch]' 'shalec/*.[ch]' 'test/*.[ch]'
 MESON_TEST  = meson test -C $(B) --print-errorlogs
@@ -71,7 +73,7 @@ run-release: ## Same as run, with the release build
 	scripts/run-session.sh $(RUN_B)-release $(ARGS)
 
 clean: ## Remove every build dir (host and Nix sets)
-	rm -rf build build-release build-asan build-nix build-nix-release build-nix-asan
+	rm -rf build build-release build-asan build-cov build-nix build-nix-release build-nix-asan build-nix-cov
 
 ##@ Quality
 .PHONY: fmt fmt-check comments lint lint-nix lint-actions typos analyze docs-check shell-check
@@ -153,6 +155,37 @@ fix: ## Apply every automatic fix: format, Nix lint fixes
 	$(DEV) statix fix .
 	$(DEV) deadnix --edit flake.nix
 	@echo "Review the changes with 'git diff' before you commit."
+
+##@ Analysis (reports, not gates)
+.PHONY: complexity dupes cppcheck coverage iwyu
+complexity: ## Functions over 100 lines or cyclomatic complexity 20 (lizard)
+	$(DEV) lizard -l c -L 100 -C 20 -w src shalec || true
+
+dupes: ## Duplicated code blocks in src/ and shalec/ (lizard)
+	{ $(DEV) lizard -l c -Eduplicate src shalec || true; } | sed -n '/^Duplicates/,$$p'
+
+# The generated protocol headers have many unused inline functions, so only shale files are shown.
+cppcheck: build ## cppcheck: warnings and unused functions in src/ and shalec/
+	@mkdir -p $(B)/cppcheck
+	$(DEV) cppcheck --project=$(B)/compile_commands.json --cppcheck-build-dir=$(B)/cppcheck \
+	  --file-filter='src/*' --file-filter='shalec/*' -q -j "$$(nproc)" --inline-suppr \
+	  --enable=warning,performance,portability,unusedFunction --suppress=missingIncludeSystem \
+	  --template='{file}:{line}: {severity} {id}: {message}' 2>&1 | { grep -E '^(src|shalec)/' || true; }
+
+# Test failures do not stop the report: the lines they reached still count.
+coverage: $(B)-cov/build.ninja ## Line coverage of the unit and contract suites (HTML in $(B)-cov/coverage/)
+	$(DEV) meson configure $(B)-cov -Db_coverage=true
+	$(DEV) meson compile -C $(B)-cov
+	find $(B)-cov -name '*.gcda' -delete
+	$(DEV) meson test -C $(B)-cov --suite shale:unit --suite shale:contract || true
+	@mkdir -p $(B)-cov/coverage
+	$(DEV) gcovr -r . --object-directory $(B)-cov --filter src/ --filter shalec/ -j "$$(nproc)" \
+	  --html-details $(B)-cov/coverage/index.html --txt $(B)-cov/coverage.txt --print-summary
+
+FILES ?=
+iwyu: build ## include-what-you-use suggestions (FILES="src/tree.c ..."; default: every C file)
+	$(DEV) bash -c 'iwyu_tool.py -p $(B) -j "$$(nproc)" $(or $(FILES),$$(git ls-files "src/*.c" "shalec/*.c")) \
+	  -- -Xiwyu --no_fwd_decls $${NIX_CFLAGS_COMPILE:-}'
 
 ##@ Nix
 .PHONY: nix-build nix-check nix-update

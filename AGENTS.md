@@ -52,9 +52,14 @@ make check-full          # + contracts, static analyzer and ASan/UBSan
 - Style: `docs/STYLE_GUIDE.md` and `.clang-format`. Commits: CONTRIBUTING.md, subject line only.
 
 ## Orchestration (project part)
-- Worktrees: `git worktree add ../shale-<id> -b <id>`; run `meson setup build` inside it.
-- Before merge the orchestrator reruns: compile, `shale:unit`, the three CI gate scripts, clang-format,
-  and `shale:contract` when the change touches compositor behavior. Plus the brief's own "Done when:".
+- Pull requests: one bd task is one tdm space (`tdm new <bd-id> shale`), one branch `<bd-id>` and one
+  pull request. Do not commit to `main`. The pull request body names the bd id, the net line count,
+  and the red and green test results. CI on the pull request is the merge gate. The user merges.
+  After the merge: `tdm delete -d <bd-id>`, delete the remote branch, close the bd task.
+- Lean rules: report the net line count of each change. A new test uses the existing table, matrix or
+  harness and does not copy a setup block. Product code keeps the rule of three.
+- Before merge the orchestrator checks: CI is green, `git status` shows no file outside the task, and
+  the bd acceptance holds. Plus the brief's own "Done when:".
 - Codex workers cannot build here (SceneFX wrap needs network). For comment-only changes, prove
   "no code change" with `gcc -fpreprocessed -dD -E -P` on HEAD and the new file.
 - Brief template: docs/briefs/README.md.
