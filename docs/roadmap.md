@@ -102,6 +102,13 @@ A change with a narrower gate can start when its prerequisite ids are closed.
 
 Each scope or gate change has a dated entry here. Design rationale is in [design notes](design-notes.md).
 
+### 2026-11-22: no line budget gate
+
+The line budget in `make quick` (shale-tzy.2.12) is dropped. It fails each change that adds
+lines, so it blocks normal feature work. Code size is not a defect; copied code is. The line
+targets of 2026-11-20 are the direction of the cleanup, not limits. Each pull request still
+reports its net line count. The copied-code cap (shale-tzy.2.13) stays.
+
 ### 2026-11-22: native responsibility
 
 A feature is native only when it transforms real client surfaces in the scene, owns input or
@@ -117,8 +124,8 @@ of their own (shale-7v6.2). Hidden-window previews need no setting: a window is 
 while a capture session holds it (shale-2cc.13), so OBS window sources and shell previews stay
 live across desktop switches. Tests: a test exists because a user-visible behavior or a promise
 breaks without it; unit tests are for the mission-critical parts; no coverage target
-(shale-tzy.1.29 to .1.31). Line budgets and a copied-code cap become gates (shale-tzy.2.12,
-shale-tzy.2.13); the user approved the build change.
+(shale-tzy.1.29 to .1.31). A copied-code cap becomes a gate (shale-tzy.2.13); the user
+approved the build change.
 
 ### 2026-11-22: pull request workflow
 
@@ -137,9 +144,8 @@ The 32,000-line target of 2026-11-18 is too weak: the 100-column reformat
 targets are counted after the reformat, with `wc -l` over the tracked C files:
 src/ and shalec/ at most 30,000 lines, then 27,000 after the review of tree.c and
 surface.c (shale-tzy.7.23); test/ at most 20,000 (25,564 today). A rewrite is
-allowed when it keeps every feature and removes lines. A line budget in
-`make quick` (shale-tzy.2.12, Makefile change still to be approved) holds the
-counts; a raise needs a dated entry here.
+allowed when it keeps every feature and removes lines. The targets are not a gate
+(2026-11-22: no line budget gate).
 
 Rules for every change: report the net line count; a new test uses the existing
 table, matrix or harness and does not copy a setup block; product code keeps the
