@@ -44,6 +44,8 @@ Goal: a bad config or state file changes nothing. Monitor loss keeps every windo
 
 - Tasks: shale-43k.4, shale-43k.1, shale-43k.2, shale-bf9.8, shale-y9w.1,
   shale-y9w.6, shale-y9w.2, shale-y41.1
+- From the 2026-11-19 audit: shale-bf9.21 (test harness, first), shale-bf9.22 to
+  shale-bf9.25, shale-bf9.33, shale-43k.7, shale-y9w.7 (decision)
 - Exit test: invalid Lua, IPC config and state files leave every old store unchanged (unit and
   contract tests). Removing the last output under each role policy keeps all clients.
   The fail-closed lock passes on real outputs (shale-y41.1).
@@ -99,6 +101,63 @@ A change with a narrower gate can start when its prerequisite ids are closed.
 ## Decision record
 
 Each scope or gate change has a dated entry here. Design rationale is in [design notes](design-notes.md).
+
+### 2026-11-20: line targets and lean rules (label lean)
+
+The 32,000-line target of 2026-11-18 is too weak: the 100-column reformat
+(shale-tzy.2.1) alone takes src/ and shalec/ from 37,727 to 34,652 lines. The new
+targets are counted after the reformat, with `wc -l` over the tracked C files:
+src/ and shalec/ at most 30,000 lines, then 27,000 after the review of tree.c and
+surface.c (shale-tzy.7.23); test/ at most 20,000 (25,564 today). A rewrite is
+allowed when it keeps every feature and removes lines. A line budget in
+`make quick` (shale-tzy.2.12, Makefile change still to be approved) holds the
+counts; a raise needs a dated entry here.
+
+Rules for every change: report the net line count; a new test uses the existing
+table, matrix or harness and does not copy a setup block; product code keeps the
+rule of three (shale-tzy.4.8 writes them into AGENTS.md and CONTRIBUTING.md).
+Protocol XML comes from wayland-protocols and wlr-protocols, not copies in the repo
+(shale-tzy.5.7). The user approved the wlr-protocols dependency on 2026-11-20. The
+nixpkgs package is from 2022 and older than the copies, so a pinned wrap and a
+flake source override give the same commit. The largest measured savings: protocol
+XML about 3,300 lines, the IPC flag table about 1,300 (shale-tzy.6.16), one shared
+test client library about 800 (shale-tzy.5.6).
+
+### 2026-11-19: audit tasks (label audit-2026-11)
+
+An audit of the code, with headless and sanitizer runs, found 40 new items. They
+are in bd with the label `audit-2026-11`; each has the steps to reproduce, the
+acceptance criteria and a done check. Six are P0 and go into M3, because monitor
+loss can crash the compositor or leave the user with no usable focus:
+two use-after-free crashes on unplug (shale-bf9.22, shale-bf9.23), focus left on a
+removed monitor (shale-bf9.24, shale-bf9.25), the documented config example that
+does not load (shale-43k.7), and the decision on what desktops do when a monitor
+leaves and returns (shale-y9w.7). shale-bf9.21 (hotplug helpers and a fixed
+headless identity) comes first: without it no test can reach the reconnect paths.
+
+Two new epics hold work that had no home: shale-fve (one written focus rule) and
+shale-dsz (what the primary monitor controls). Each starts with a decision task
+(shale-fve.1, shale-dsz.1). No new config key or option is in scope until its
+decision task has a dated entry here.
+
+A second pass on the same day (blur, Xwayland, dead code, test harness, static
+analysis) added 20 items with the same label. One is P0 and goes into M3: an X11
+window that becomes override-redirect while mapped crashes the compositor
+(shale-bf9.33). The blur speed tasks (shale-9nc.16 to shale-9nc.19) change no
+config key; the one that changes a default is a decision task (shale-9nc.19).
+
+### 2026-11-18: cleanup epic (shale-tzy)
+
+The code is larger and harder to read than its features need: src/ and shalec/
+have 37,727 lines of C, 39 functions have more than 100 lines, about 25 block
+pairs are copies, and the tests wait with about 170 fixed sleeps. shale-tzy splits
+the cleanup into 93 small tasks in nine groups: tests, gates, feature list from
+code, docs, test layout, duplicates, long functions, headers, dead code. Each task
+is one idea on its own branch and changes no IPC verb, JSON shape, config key or
+Lua API. Target: src/ and shalec/ under 32,000 lines with no feature removed
+(replaced on 2026-11-20, see above).
+Code tasks wait for the 100-column reformat (shale-tzy.2.1), so the code is
+formatted once. Reason: many small safe steps give a large gain without a rewrite.
 
 ### 2026-11-18: make replaces ./dev
 
