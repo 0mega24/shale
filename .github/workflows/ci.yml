@@ -95,12 +95,13 @@ jobs:
     steps:
       - *checkout
       - *cache
-      - name: Load udmabuf
+      - name: Check udmabuf on the runner host
         if: needs.detect.outputs.docs_only != 'true'
-        # wlroots allocates software-renderer buffers from /dev/udmabuf when
-        # there is no GPU. A missing module fails this step, not a test.
-        # Self-hosted runners have udmabuf built into the kernel, where modprobe fails.
-        run: (test -e /dev/udmabuf || sudo modprobe udmabuf) && ls -l /dev/udmabuf
+        # wlroots allocates software-renderer buffers from /dev/udmabuf when there is no GPU.
+        # A missing device fails this step, not a test. The runner is a container on the host
+        # docker and does not see the host /dev, so check through a sibling container, like the
+        # next step. The nixmox hosts build udmabuf into the kernel (CONFIG_UDMABUF=y).
+        run: docker run --rm --device /dev/udmabuf archlinux:base-devel test -c /dev/udmabuf
       - name: Local CI with contract suite
         if: needs.detect.outputs.docs_only != 'true'
         run: >-
