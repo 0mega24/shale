@@ -1098,7 +1098,7 @@ static void emit_reload_error(struct shale_server *server, const char *message) 
 	shale_log_error("config_lua: %s", message);
 	struct shale_event event = {0};
 	event.type = EVENT_CONFIG_RELOAD_ERROR;
-	snprintf(event.lua_error, sizeof(event.lua_error), "%s", message);
+	event.text = message;
 	shale_ipc_emit(server, &event);
 }
 

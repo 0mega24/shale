@@ -467,7 +467,7 @@ struct shale_event {
 	struct wlr_box geometry;
 	bool bool_val;
 	char str_val[256];
-	char lua_error[512]; /* config reload error with source location */
+	const char *text; /* report or reload error; borrowed for the emit call, any length */
 };
 
 struct shale_ipc_connection {

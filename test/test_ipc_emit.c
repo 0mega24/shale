@@ -1,5 +1,6 @@
 #include <assert.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 #include <sys/socket.h>
 #include <unistd.h>
@@ -17,6 +18,65 @@ static void receive_line(int fd, char *line, size_t size) {
 	assert(n > 0);
 	line[n] = '\0';
 	assert(line[n - 1] == '\n');
+}
+
+/* shale-bf9.28: a long reload error or report arrives as one whole line. */
+static void long_lines(void) {
+	struct shale_server server = {0};
+	shale_config_init(&server);
+	wl_list_init(&server.floating.entries);
+	wl_list_init(&server.ipc.connections);
+	shale_scratchpad_init(&server);
+	shale_monitor_init_single(&server);
+	for (int i = 0; i < 20; i++) {
+		char name[32];
+		snprintf(name, sizeof(name), "desktop-with-a-long-name-%02d", i);
+		shale_monitor_add_desktop(&server, server.mon, name);
+	}
+	struct shale_ipc_connection conns[2] = {0};
+	int fds[2][2];
+	for (int i = 0; i < 2; i++) {
+		assert(socketpair(AF_UNIX, SOCK_STREAM | SOCK_CLOEXEC, 0, fds[i]) == 0);
+		conns[i].fd = fds[i][0];
+		conns[i].subscribed = true;
+		conns[i].json = i == 0;
+		conns[i].event_filter_count = 2;
+		strcpy(conns[i].event_filter[0], "config_reload_error");
+		strcpy(conns[i].event_filter[1], "report");
+		wl_list_insert(server.ipc.connections.prev, &conns[i].link);
+	}
+	char text[601];
+	memset(text, 'x', sizeof(text) - 1);
+	text[sizeof(text) - 1] = '\0';
+	struct shale_event error = {.type = EVENT_CONFIG_RELOAD_ERROR, .text = text};
+	shale_ipc_emit(&server, &error);
+
+	/* Each socket holds two lines: the error, then the report that follows every event. */
+	char buf[2][4096];
+	for (int i = 0; i < 2; i++) {
+		receive_line(fds[i][1], buf[i], sizeof(buf[i]));
+	}
+	char *json_report = strchr(buf[0], '\n') + 1;
+	char *terse_report = strchr(buf[1], '\n') + 1;
+	assert(json_report - buf[0] > 600 && strncmp(json_report - 4, "x\"}\n", 4) == 0);
+	assert(strstr(json_report, "desktop-with-a-long-name-19") != NULL);
+	assert((size_t)(terse_report - buf[1]) ==
+	       strlen("config_reload_error ") + strlen(text) + 1);
+	assert(strlen(terse_report) > 400 && strstr(terse_report, "desktop-with-a-long-name-19"));
+	for (int i = 0; i < 2; i++) {
+		wl_list_remove(&conns[i].link);
+		close(fds[i][0]);
+		close(fds[i][1]);
+	}
+	for (struct shale_monitor *m = server.mon_head, *next; m != NULL; m = next) {
+		next = m->next;
+		for (struct shale_desktop *d = m->desk_head, *dnext; d != NULL; d = dnext) {
+			dnext = d->next;
+			free(d);
+		}
+		free(m);
+	}
+	shale_config_finish(&server);
 }
 
 int main(void) {
@@ -70,6 +130,7 @@ int main(void) {
 		close(sockets[i][0]);
 		close(sockets[i][1]);
 	}
+	long_lines();
 	puts("IPC: allocation budgets, mixed-format fanout, filtered reports "
 	     "PASS");
 	return 0;
