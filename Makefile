@@ -37,6 +37,8 @@ endif
 ARGS ?=
 # Contracts use the software renderer, here and in CI, so results do not depend on the GPU.
 export WLR_RENDERER_FORCE_SOFTWARE ?= 1
+# A real session must use the GPU. 'make run WLR_RENDERER_FORCE_SOFTWARE=1' still forces software.
+run run-release: WLR_RENDERER_FORCE_SOFTWARE = 0
 
 C_FILES     = git ls-files -z -- 'src/*.[ch]' 'shalec/*.[ch]' 'test/*.[ch]'
 MESON_TEST  = meson test -C $(B) --print-errorlogs
