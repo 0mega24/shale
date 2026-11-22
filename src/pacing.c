@@ -30,9 +30,7 @@ struct shale_pacing {
 	struct wl_list surfaces, resources;
 	struct wl_event_source *wake;
 };
-static void schedule(struct shale_pacing *owner) {
-	wl_event_source_timer_update(owner->wake, 1);
-}
+static void schedule(struct shale_pacing *owner) { wl_event_source_timer_update(owner->wake, 1); }
 static bool synchronized_subsurface(struct wlr_surface *surface) {
 	struct wlr_subsurface *sub;
 	while ((sub = wlr_subsurface_try_from_wlr_surface(surface))) {
@@ -47,8 +45,7 @@ static bool synchronized_subsurface(struct wlr_surface *surface) {
 	return false;
 }
 static bool can_ignore_barrier(struct pacing_surface *entry) {
-	if (!entry->surface->mapped ||
-	    synchronized_subsurface(entry->surface)) {
+	if (!entry->surface->mapped || synchronized_subsurface(entry->surface)) {
 		return true;
 	}
 	struct wlr_surface_output *output;
@@ -61,8 +58,7 @@ static bool can_ignore_barrier(struct pacing_surface *entry) {
 }
 static int remaining_ms(struct pacing_commit *commit, struct timespec now) {
 	if (!commit->timestamp || commit->seconds < (uint64_t)now.tv_sec ||
-	    (commit->seconds == (uint64_t)now.tv_sec &&
-	     commit->nsec <= (uint32_t)now.tv_nsec)) {
+	    (commit->seconds == (uint64_t)now.tv_sec && commit->nsec <= (uint32_t)now.tv_nsec)) {
 		return 0;
 	}
 	uint64_t seconds = commit->seconds - (uint64_t)now.tv_sec;
@@ -114,24 +110,20 @@ static int wake(void *data) {
 }
 static void client_committed(struct wl_listener *listener, void *data) {
 	(void)data;
-	struct pacing_surface *entry =
-	    wl_container_of(listener, entry, client_commit);
+	struct pacing_surface *entry = wl_container_of(listener, entry, client_commit);
 	/* Ordinary commits carry no pacing state to retain, including after
 	 * a client destroys its FIFO/timing protocol object. */
-	if (!entry->pending_set && !entry->pending_wait &&
-	    !entry->pending_timestamp) {
+	if (!entry->pending_set && !entry->pending_wait && !entry->pending_timestamp) {
 		return;
 	}
 	struct pacing_commit *commit = shale_xcalloc(1, sizeof(*commit));
 	commit->seq = entry->surface->pending.seq;
 	commit->set_barrier = entry->pending_set;
-	commit->wait_barrier =
-	    entry->pending_wait && !synchronized_subsurface(entry->surface);
+	commit->wait_barrier = entry->pending_wait && !synchronized_subsurface(entry->surface);
 	commit->timestamp = entry->pending_timestamp;
 	commit->seconds = entry->seconds;
 	commit->nsec = entry->nsec;
-	entry->pending_set = entry->pending_wait = entry->pending_timestamp =
-	    false;
+	entry->pending_set = entry->pending_wait = entry->pending_timestamp = false;
 	wl_list_insert(entry->commits.prev, &commit->link);
 	if (commit->wait_barrier || commit->timestamp) {
 		commit->locked = true;
@@ -141,8 +133,7 @@ static void client_committed(struct wl_listener *listener, void *data) {
 }
 static void applied(struct wl_listener *listener, void *data) {
 	(void)data;
-	struct pacing_surface *entry =
-	    wl_container_of(listener, entry, applied);
+	struct pacing_surface *entry = wl_container_of(listener, entry, applied);
 	struct pacing_commit *commit, *tmp;
 	bool changed = false;
 	wl_list_for_each_safe(commit, tmp, &entry->commits, link) {
@@ -172,8 +163,7 @@ void shale_pacing_latched(struct shale_server *s, struct wlr_output *output) {
 			continue;
 		}
 		struct wlr_surface_output *surface_output;
-		wl_list_for_each(surface_output,
-				 &entry->surface->current_outputs, link) {
+		wl_list_for_each(surface_output, &entry->surface->current_outputs, link) {
 			if (surface_output->output == output) {
 				entry->barrier = false;
 				if (!wl_list_empty(&entry->commits)) {
@@ -204,12 +194,10 @@ static void surface_destroy(struct pacing_surface *entry) {
 }
 static void surface_destroyed(struct wl_listener *listener, void *data) {
 	(void)data;
-	struct pacing_surface *entry =
-	    wl_container_of(listener, entry, destroy);
+	struct pacing_surface *entry = wl_container_of(listener, entry, destroy);
 	surface_destroy(entry);
 }
-static struct pacing_surface *get_surface(struct shale_pacing *owner,
-					  struct wlr_surface *surface) {
+static struct pacing_surface *get_surface(struct shale_pacing *owner, struct wlr_surface *surface) {
 	struct pacing_surface *entry;
 	wl_list_for_each(entry, &owner->surfaces, link) {
 		if (entry->surface == surface) {
@@ -229,8 +217,7 @@ static struct pacing_surface *get_surface(struct shale_pacing *owner,
 	wl_list_insert(&owner->surfaces, &entry->link);
 	return entry;
 }
-static void destroy_resource(struct wl_client *client,
-			     struct wl_resource *resource) {
+static void destroy_resource(struct wl_client *client, struct wl_resource *resource) {
 	(void)client;
 	wl_resource_destroy(resource);
 }
@@ -246,25 +233,21 @@ static void timer_destroyed(struct wl_resource *resource) {
 		entry->timer = NULL;
 	}
 }
-static void set_barrier(struct wl_client *client,
-			struct wl_resource *resource) {
+static void set_barrier(struct wl_client *client, struct wl_resource *resource) {
 	(void)client;
 	struct pacing_surface *entry = wl_resource_get_user_data(resource);
 	if (!entry) {
-		wl_resource_post_error(resource,
-				       WP_FIFO_V1_ERROR_SURFACE_DESTROYED,
+		wl_resource_post_error(resource, WP_FIFO_V1_ERROR_SURFACE_DESTROYED,
 				       "surface destroyed");
 		return;
 	}
 	entry->pending_set = true;
 }
-static void wait_barrier(struct wl_client *client,
-			 struct wl_resource *resource) {
+static void wait_barrier(struct wl_client *client, struct wl_resource *resource) {
 	(void)client;
 	struct pacing_surface *entry = wl_resource_get_user_data(resource);
 	if (!entry) {
-		wl_resource_post_error(resource,
-				       WP_FIFO_V1_ERROR_SURFACE_DESTROYED,
+		wl_resource_post_error(resource, WP_FIFO_V1_ERROR_SURFACE_DESTROYED,
 				       "surface destroyed");
 		return;
 	}
@@ -272,27 +255,23 @@ static void wait_barrier(struct wl_client *client,
 }
 /* Signature fixed by wp_commit_timer_v1. */
 /* NOLINTBEGIN(bugprone-easily-swappable-parameters) */
-static void set_timestamp(struct wl_client *client,
-			  struct wl_resource *resource, uint32_t hi,
+static void set_timestamp(struct wl_client *client, struct wl_resource *resource, uint32_t hi,
 			  uint32_t lo, uint32_t nsec) {
 	(void)client;
 	struct pacing_surface *entry = wl_resource_get_user_data(resource);
 	if (!entry) {
-		wl_resource_post_error(
-		    resource, WP_COMMIT_TIMER_V1_ERROR_SURFACE_DESTROYED,
-		    "surface destroyed");
+		wl_resource_post_error(resource, WP_COMMIT_TIMER_V1_ERROR_SURFACE_DESTROYED,
+				       "surface destroyed");
 		return;
 	}
 	if (nsec >= 1000000000) {
-		wl_resource_post_error(
-		    resource, WP_COMMIT_TIMER_V1_ERROR_INVALID_TIMESTAMP,
-		    "invalid nanoseconds");
+		wl_resource_post_error(resource, WP_COMMIT_TIMER_V1_ERROR_INVALID_TIMESTAMP,
+				       "invalid nanoseconds");
 		return;
 	}
 	if (entry->pending_timestamp) {
-		wl_resource_post_error(
-		    resource, WP_COMMIT_TIMER_V1_ERROR_TIMESTAMP_EXISTS,
-		    "timestamp already pending");
+		wl_resource_post_error(resource, WP_COMMIT_TIMER_V1_ERROR_TIMESTAMP_EXISTS,
+				       "timestamp already pending");
 		return;
 	}
 	entry->pending_timestamp = true;
@@ -301,13 +280,11 @@ static void set_timestamp(struct wl_client *client,
 }
 /* NOLINTEND(bugprone-easily-swappable-parameters) */
 static const struct wp_fifo_v1_interface fifo_impl = {
-    .set_barrier = set_barrier,
-    .wait_barrier = wait_barrier,
-    .destroy = destroy_resource};
-static const struct wp_commit_timer_v1_interface timer_impl = {
-    .set_timestamp = set_timestamp, .destroy = destroy_resource};
-static void get_fifo(struct wl_client *client, struct wl_resource *resource,
-		     uint32_t id, struct wl_resource *surface_resource) {
+    .set_barrier = set_barrier, .wait_barrier = wait_barrier, .destroy = destroy_resource};
+static const struct wp_commit_timer_v1_interface timer_impl = {.set_timestamp = set_timestamp,
+							       .destroy = destroy_resource};
+static void get_fifo(struct wl_client *client, struct wl_resource *resource, uint32_t id,
+		     struct wl_resource *surface_resource) {
 	struct shale_pacing *owner = wl_resource_get_user_data(resource);
 	if (!owner) {
 		return;
@@ -315,8 +292,7 @@ static void get_fifo(struct wl_client *client, struct wl_resource *resource,
 	struct pacing_surface *entry =
 	    get_surface(owner, wlr_surface_from_resource(surface_resource));
 	if (entry->fifo) {
-		wl_resource_post_error(resource,
-				       WP_FIFO_MANAGER_V1_ERROR_ALREADY_EXISTS,
+		wl_resource_post_error(resource, WP_FIFO_MANAGER_V1_ERROR_ALREADY_EXISTS,
 				       "fifo already exists");
 		return;
 	}
@@ -325,11 +301,10 @@ static void get_fifo(struct wl_client *client, struct wl_resource *resource,
 		wl_client_post_no_memory(client);
 		return;
 	}
-	wl_resource_set_implementation(entry->fifo, &fifo_impl, entry,
-				       fifo_destroyed);
+	wl_resource_set_implementation(entry->fifo, &fifo_impl, entry, fifo_destroyed);
 }
-static void get_timer(struct wl_client *client, struct wl_resource *resource,
-		      uint32_t id, struct wl_resource *surface_resource) {
+static void get_timer(struct wl_client *client, struct wl_resource *resource, uint32_t id,
+		      struct wl_resource *surface_resource) {
 	struct shale_pacing *owner = wl_resource_get_user_data(resource);
 	if (!owner) {
 		return;
@@ -337,53 +312,45 @@ static void get_timer(struct wl_client *client, struct wl_resource *resource,
 	struct pacing_surface *entry =
 	    get_surface(owner, wlr_surface_from_resource(surface_resource));
 	if (entry->timer) {
-		wl_resource_post_error(
-		    resource,
-		    WP_COMMIT_TIMING_MANAGER_V1_ERROR_COMMIT_TIMER_EXISTS,
-		    "timer already exists");
+		wl_resource_post_error(resource,
+				       WP_COMMIT_TIMING_MANAGER_V1_ERROR_COMMIT_TIMER_EXISTS,
+				       "timer already exists");
 		return;
 	}
-	entry->timer =
-	    wl_resource_create(client, &wp_commit_timer_v1_interface, 1, id);
+	entry->timer = wl_resource_create(client, &wp_commit_timer_v1_interface, 1, id);
 	if (!entry->timer) {
 		wl_client_post_no_memory(client);
 		return;
 	}
-	wl_resource_set_implementation(entry->timer, &timer_impl, entry,
-				       timer_destroyed);
+	wl_resource_set_implementation(entry->timer, &timer_impl, entry, timer_destroyed);
 }
-static const struct wp_fifo_manager_v1_interface fifo_manager_impl = {
-    .destroy = destroy_resource, .get_fifo = get_fifo};
-static const struct wp_commit_timing_manager_v1_interface timing_manager_impl =
-    {.destroy = destroy_resource, .get_timer = get_timer};
+static const struct wp_fifo_manager_v1_interface fifo_manager_impl = {.destroy = destroy_resource,
+								      .get_fifo = get_fifo};
+static const struct wp_commit_timing_manager_v1_interface timing_manager_impl = {
+    .destroy = destroy_resource, .get_timer = get_timer};
 static void manager_destroyed(struct wl_resource *resource) {
 	wl_list_remove(wl_resource_get_link(resource));
 }
-static void bind_fifo(struct wl_client *client, void *data, uint32_t version,
-		      uint32_t id) {
-	struct shale_pacing *owner = data;
-	struct wl_resource *resource = wl_resource_create(
-	    client, &wp_fifo_manager_v1_interface, (int)version, (int)id);
-	if (!resource) {
-		wl_client_post_no_memory(client);
-		return;
-	}
-	wl_resource_set_implementation(resource, &fifo_manager_impl, owner,
-				       manager_destroyed);
-	wl_list_insert(&owner->resources, wl_resource_get_link(resource));
-}
-static void bind_timing(struct wl_client *client, void *data, uint32_t version,
-			uint32_t id) {
+static void bind_fifo(struct wl_client *client, void *data, uint32_t version, uint32_t id) {
 	struct shale_pacing *owner = data;
 	struct wl_resource *resource =
-	    wl_resource_create(client, &wp_commit_timing_manager_v1_interface,
-			       (int)version, (int)id);
+	    wl_resource_create(client, &wp_fifo_manager_v1_interface, (int)version, (int)id);
 	if (!resource) {
 		wl_client_post_no_memory(client);
 		return;
 	}
-	wl_resource_set_implementation(resource, &timing_manager_impl, owner,
-				       manager_destroyed);
+	wl_resource_set_implementation(resource, &fifo_manager_impl, owner, manager_destroyed);
+	wl_list_insert(&owner->resources, wl_resource_get_link(resource));
+}
+static void bind_timing(struct wl_client *client, void *data, uint32_t version, uint32_t id) {
+	struct shale_pacing *owner = data;
+	struct wl_resource *resource = wl_resource_create(
+	    client, &wp_commit_timing_manager_v1_interface, (int)version, (int)id);
+	if (!resource) {
+		wl_client_post_no_memory(client);
+		return;
+	}
+	wl_resource_set_implementation(resource, &timing_manager_impl, owner, manager_destroyed);
 	wl_list_insert(&owner->resources, wl_resource_get_link(resource));
 }
 bool shale_pacing_init(struct shale_server *s) {
@@ -391,18 +358,17 @@ bool shale_pacing_init(struct shale_server *s) {
 	owner->server = s;
 	wl_list_init(&owner->surfaces);
 	wl_list_init(&owner->resources);
-	owner->wake = wl_event_loop_add_timer(
-	    wl_display_get_event_loop(s->wl_display), wake, owner);
+	owner->wake =
+	    wl_event_loop_add_timer(wl_display_get_event_loop(s->wl_display), wake, owner);
 	if (!owner->wake) {
 		free(owner);
 		return false;
 	}
 	s->pacing = owner;
-	owner->fifo = wl_global_create(
-	    s->wl_display, &wp_fifo_manager_v1_interface, 1, owner, bind_fifo);
-	owner->timing = wl_global_create(s->wl_display,
-					 &wp_commit_timing_manager_v1_interface,
-					 1, owner, bind_timing);
+	owner->fifo =
+	    wl_global_create(s->wl_display, &wp_fifo_manager_v1_interface, 1, owner, bind_fifo);
+	owner->timing = wl_global_create(s->wl_display, &wp_commit_timing_manager_v1_interface, 1,
+					 owner, bind_timing);
 	if (!owner->fifo || !owner->timing) {
 		shale_pacing_finish(s);
 		return false;

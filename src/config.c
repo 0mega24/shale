@@ -43,8 +43,7 @@ static const struct default_kv defaults[] = {
     {"opacity.enabled", "true"},
     {"opacity.default", "1.0"},
     {"blur.enabled", "false"},
-    {"blur.strength",
-     "-1"}, /* -1 = unset, use full strength; 0-10 = explicit level */
+    {"blur.strength", "-1"}, /* -1 = unset, use full strength; 0-10 = explicit level */
     {"blur.exclude", ""},
     {"blur.xray", "false"},
     /* "wallpaper": tiled windows sample only the cached, preblurred
@@ -168,11 +167,9 @@ static unsigned *scope_counter(struct shale_config *config, const char *key) {
 	return NULL;
 }
 
-static struct shale_config_entry *find_entry(struct shale_server *server,
-					     const char *key) {
+static struct shale_config_entry *find_entry(struct shale_server *server, const char *key) {
 	uint32_t h = key_hash(key);
-	for (struct shale_config_entry *e =
-		 server->config.buckets[h % SHALE_CONFIG_BUCKETS];
+	for (struct shale_config_entry *e = server->config.buckets[h % SHALE_CONFIG_BUCKETS];
 	     e != NULL; e = e->hash_next) {
 		if (e->hash == h && strcmp(e->key, key) == 0) {
 			return e;
@@ -181,8 +178,7 @@ static struct shale_config_entry *find_entry(struct shale_server *server,
 	return NULL;
 }
 
-static struct shale_config_entry *entry_create(struct shale_server *server,
-					       const char *key) {
+static struct shale_config_entry *entry_create(struct shale_server *server, const char *key) {
 	struct shale_config_entry *e = shale_xcalloc(1, sizeof(*e));
 	snprintf(e->key, sizeof(e->key), "%s", key);
 	e->hash = key_hash(e->key);
@@ -198,10 +194,8 @@ static struct shale_config_entry *entry_create(struct shale_server *server,
 	return e;
 }
 
-static void entry_destroy(struct shale_server *server,
-			  struct shale_config_entry *e) {
-	struct shale_config_entry **p =
-	    &server->config.buckets[e->hash % SHALE_CONFIG_BUCKETS];
+static void entry_destroy(struct shale_server *server, struct shale_config_entry *e) {
+	struct shale_config_entry **p = &server->config.buckets[e->hash % SHALE_CONFIG_BUCKETS];
 	while (*p != NULL && *p != e) {
 		p = &(*p)->hash_next;
 	}
@@ -216,13 +210,12 @@ static void entry_destroy(struct shale_server *server,
 	free(e);
 }
 
-static void scoped_key(char *out, size_t out_len, const char *scope,
-		       uint32_t id, const char *key) {
+static void scoped_key(char *out, size_t out_len, const char *scope, uint32_t id, const char *key) {
 	snprintf(out, out_len, "%s:%u:%s", scope, id, key);
 }
 
-static void scoped_key_name(char *out, size_t out_len, const char *scope,
-			    const char *name, const char *key) {
+static void scoped_key_name(char *out, size_t out_len, const char *scope, const char *name,
+			    const char *key) {
 	snprintf(out, out_len, "%s:%s:%s", scope, name, key);
 }
 
@@ -255,8 +248,8 @@ const char *shale_config_get(struct shale_server *server, const char *key) {
 	return e->value;
 }
 
-static bool config_set(struct shale_server *server, const char *key,
-		       bool from_lua, const char *value) {
+static bool config_set(struct shale_server *server, const char *key, bool from_lua,
+		       const char *value) {
 	struct shale_config_entry *e = find_entry(server, key);
 	if (e == NULL) {
 		e = entry_create(server, key);
@@ -281,13 +274,11 @@ static bool config_set(struct shale_server *server, const char *key,
 	return true;
 }
 
-bool shale_config_set(struct shale_server *server, const char *key,
-		      const char *value) {
+bool shale_config_set(struct shale_server *server, const char *key, const char *value) {
 	return config_set(server, key, false, value);
 }
 
-bool shale_config_set_lua(struct shale_server *server, const char *key,
-			  const char *value) {
+bool shale_config_set_lua(struct shale_server *server, const char *key, const char *value) {
 	return config_set(server, key, true, value);
 }
 
@@ -300,10 +291,9 @@ void shale_config_clear_lua_owned(struct shale_server *server) {
 	}
 }
 
-const char *shale_config_get_for_role(struct shale_server *server,
-				      const char *role_name, const char *key) {
-	if (role_name != NULL && role_name[0] != '\0' &&
-	    server->config.scoped_role > 0) {
+const char *shale_config_get_for_role(struct shale_server *server, const char *role_name,
+				      const char *key) {
+	if (role_name != NULL && role_name[0] != '\0' && server->config.scoped_role > 0) {
 		char scoped[256];
 		scoped_key_name(scoped, sizeof(scoped), "role", role_name, key);
 		const char *v = shale_config_get(server, scoped);
@@ -314,15 +304,13 @@ const char *shale_config_get_for_role(struct shale_server *server,
 	return shale_config_get(server, key);
 }
 
-const char *shale_config_get_for_monitor(struct shale_server *server,
-					 struct shale_monitor *m,
+const char *shale_config_get_for_monitor(struct shale_server *server, struct shale_monitor *m,
 					 const char *key) {
 	if (m != NULL) {
 		char scoped[256];
 		const char *v = NULL;
 		if (server->config.scoped_monitor > 0) {
-			scoped_key(scoped, sizeof(scoped), "monitor", m->id,
-				   key);
+			scoped_key(scoped, sizeof(scoped), "monitor", m->id, key);
 			v = shale_config_get(server, scoped);
 		}
 		if (v != NULL) {
@@ -335,15 +323,13 @@ const char *shale_config_get_for_monitor(struct shale_server *server,
 	return shale_config_get(server, key);
 }
 
-const char *shale_config_get_for_desktop(struct shale_server *server,
-					 struct shale_desktop *d,
+const char *shale_config_get_for_desktop(struct shale_server *server, struct shale_desktop *d,
 					 const char *key) {
 	if (d != NULL) {
 		char scoped[256];
 		const char *v = NULL;
 		if (server->config.scoped_desktop > 0) {
-			scoped_key(scoped, sizeof(scoped), "desktop", d->id,
-				   key);
+			scoped_key(scoped, sizeof(scoped), "desktop", d->id, key);
 			v = shale_config_get(server, scoped);
 		}
 		if (v != NULL) {
@@ -354,8 +340,7 @@ const char *shale_config_get_for_desktop(struct shale_server *server,
 	return shale_config_get(server, key);
 }
 
-bool shale_config_set_for_monitor(struct shale_server *server,
-				  struct shale_monitor *m,
+bool shale_config_set_for_monitor(struct shale_server *server, struct shale_monitor *m,
 				  struct shale_config_kv kv) {
 	if (m == NULL) {
 		return false;
@@ -365,8 +350,7 @@ bool shale_config_set_for_monitor(struct shale_server *server,
 	return shale_config_set(server, scoped, kv.value);
 }
 
-bool shale_config_set_for_desktop(struct shale_server *server,
-				  struct shale_desktop *d,
+bool shale_config_set_for_desktop(struct shale_server *server, struct shale_desktop *d,
 				  struct shale_config_kv kv) {
 	if (d == NULL) {
 		return false;
@@ -376,8 +360,7 @@ bool shale_config_set_for_desktop(struct shale_server *server,
 	return shale_config_set(server, scoped, kv.value);
 }
 
-bool shale_config_set_for_monitor_lua(struct shale_server *server,
-				      struct shale_monitor *m,
+bool shale_config_set_for_monitor_lua(struct shale_server *server, struct shale_monitor *m,
 				      struct shale_config_kv kv) {
 	if (m == NULL) {
 		return false;
@@ -387,8 +370,7 @@ bool shale_config_set_for_monitor_lua(struct shale_server *server,
 	return shale_config_set_lua(server, scoped, kv.value);
 }
 
-bool shale_config_set_for_role(struct shale_server *server,
-			       const char *role_name,
+bool shale_config_set_for_role(struct shale_server *server, const char *role_name,
 			       struct shale_config_kv kv) {
 	if (role_name == NULL || role_name[0] == '\0') {
 		return false;
@@ -398,8 +380,7 @@ bool shale_config_set_for_role(struct shale_server *server,
 	return shale_config_set(server, scoped, kv.value);
 }
 
-bool shale_config_set_for_role_lua(struct shale_server *server,
-				   const char *role_name,
+bool shale_config_set_for_role_lua(struct shale_server *server, const char *role_name,
 				   struct shale_config_kv kv) {
 	if (role_name == NULL || role_name[0] == '\0') {
 		return false;
@@ -409,8 +390,7 @@ bool shale_config_set_for_role_lua(struct shale_server *server,
 	return shale_config_set_lua(server, scoped, kv.value);
 }
 
-bool shale_config_set_for_desktop_lua(struct shale_server *server,
-				      struct shale_desktop *d,
+bool shale_config_set_for_desktop_lua(struct shale_server *server, struct shale_desktop *d,
 				      struct shale_config_kv kv) {
 	if (d == NULL) {
 		return false;
@@ -420,8 +400,7 @@ bool shale_config_set_for_desktop_lua(struct shale_server *server,
 	return shale_config_set_lua(server, scoped, kv.value);
 }
 
-double shale_config_get_double(struct shale_server *server, const char *key,
-			       double fallback) {
+double shale_config_get_double(struct shale_server *server, const char *key, double fallback) {
 	const char *v = shale_config_get(server, key);
 	if (v == NULL || v[0] == '\0') {
 		return fallback;
@@ -429,8 +408,7 @@ double shale_config_get_double(struct shale_server *server, const char *key,
 	return atof(v);
 }
 
-int shale_config_get_int(struct shale_server *server, const char *key,
-			 int fallback) {
+int shale_config_get_int(struct shale_server *server, const char *key, int fallback) {
 	const char *v = shale_config_get(server, key);
 	if (v == NULL || v[0] == '\0') {
 		return fallback;
@@ -438,14 +416,12 @@ int shale_config_get_int(struct shale_server *server, const char *key,
 	return atoi(v);
 }
 
-bool shale_config_get_bool(struct shale_server *server, const char *key,
-			   bool fallback) {
+bool shale_config_get_bool(struct shale_server *server, const char *key, bool fallback) {
 	const char *v = shale_config_get(server, key);
 	if (v == NULL || v[0] == '\0') {
 		return fallback;
 	}
-	return strcmp(v, "true") == 0 || strcmp(v, "on") == 0 ||
-	       strcmp(v, "1") == 0;
+	return strcmp(v, "true") == 0 || strcmp(v, "on") == 0 || strcmp(v, "1") == 0;
 }
 
 static void parse_color_value(const char *value, float out[4]) {
@@ -462,13 +438,11 @@ static void parse_color_value(const char *value, float out[4]) {
 	out[3] = (float)a / 255.0f;
 }
 
-void shale_config_get_color(struct shale_server *server, const char *key,
-			    float out[4]) {
+void shale_config_get_color(struct shale_server *server, const char *key, float out[4]) {
 	parse_color_value(shale_config_get(server, key), out);
 }
 
-double shale_config_get_double_for_desktop(struct shale_server *server,
-					   struct shale_desktop *d,
+double shale_config_get_double_for_desktop(struct shale_server *server, struct shale_desktop *d,
 					   const char *key, double fallback) {
 	const char *v = shale_config_get_for_desktop(server, d, key);
 	if (v == NULL || v[0] == '\0') {
@@ -477,9 +451,8 @@ double shale_config_get_double_for_desktop(struct shale_server *server,
 	return atof(v);
 }
 
-int shale_config_get_int_for_desktop(struct shale_server *server,
-				     struct shale_desktop *d, const char *key,
-				     int fallback) {
+int shale_config_get_int_for_desktop(struct shale_server *server, struct shale_desktop *d,
+				     const char *key, int fallback) {
 	const char *v = shale_config_get_for_desktop(server, d, key);
 	if (v == NULL || v[0] == '\0') {
 		return fallback;
@@ -487,19 +460,16 @@ int shale_config_get_int_for_desktop(struct shale_server *server,
 	return atoi(v);
 }
 
-bool shale_config_get_bool_for_desktop(struct shale_server *server,
-				       struct shale_desktop *d, const char *key,
-				       bool fallback) {
+bool shale_config_get_bool_for_desktop(struct shale_server *server, struct shale_desktop *d,
+				       const char *key, bool fallback) {
 	const char *v = shale_config_get_for_desktop(server, d, key);
 	if (v == NULL || v[0] == '\0') {
 		return fallback;
 	}
-	return strcmp(v, "true") == 0 || strcmp(v, "on") == 0 ||
-	       strcmp(v, "1") == 0;
+	return strcmp(v, "true") == 0 || strcmp(v, "on") == 0 || strcmp(v, "1") == 0;
 }
 
-void shale_config_get_color_for_desktop(struct shale_server *server,
-					struct shale_desktop *d,
+void shale_config_get_color_for_desktop(struct shale_server *server, struct shale_desktop *d,
 					const char *key, float out[4]) {
 	parse_color_value(shale_config_get_for_desktop(server, d, key), out);
 }

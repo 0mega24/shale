@@ -27,24 +27,19 @@ static void deactivate(struct shale_constraints *c, bool hint) {
 		return;
 	}
 	struct wlr_pointer_constraint_v1 *constraint = c->active->constraint;
-	c->active =
-	    NULL; /* One-shot deactivation can synchronously free the entry. */
+	c->active = NULL; /* One-shot deactivation can synchronously free the entry. */
 	struct shale_server *s = c->server;
-	if (hint && allowed(s) &&
-	    constraint->type == WLR_POINTER_CONSTRAINT_V1_LOCKED &&
+	if (hint && allowed(s) && constraint->type == WLR_POINTER_CONSTRAINT_V1_LOCKED &&
 	    constraint->current.cursor_hint.enabled &&
 	    s->seat->pointer_state.focused_surface == constraint->surface) {
 		double x = constraint->current.cursor_hint.x;
 		double y = constraint->current.cursor_hint.y;
-		if (pixman_region32_contains_point(
-			&constraint->surface->input_region, (int)x, (int)y,
-			NULL)) {
-			wlr_cursor_warp_closest(
-			    s->cursor, NULL,
-			    s->cursor->x - s->seat->pointer_state.sx + x,
-			    s->cursor->y - s->seat->pointer_state.sy + y);
-			wlr_seat_pointer_notify_motion(s->seat,
-						       shale_now_msec(), x, y);
+		if (pixman_region32_contains_point(&constraint->surface->input_region, (int)x,
+						   (int)y, NULL)) {
+			wlr_cursor_warp_closest(s->cursor, NULL,
+						s->cursor->x - s->seat->pointer_state.sx + x,
+						s->cursor->y - s->seat->pointer_state.sy + y);
+			wlr_seat_pointer_notify_motion(s->seat, shale_now_msec(), x, y);
 		}
 	}
 	wlr_pointer_constraint_v1_send_deactivated(constraint);
@@ -52,8 +47,7 @@ static void deactivate(struct shale_constraints *c, bool hint) {
 static void refresh(struct shale_constraints *c) {
 	struct shale_server *s = c->server;
 	struct wlr_surface *surface = s->seat->pointer_state.focused_surface;
-	if (c->active &&
-	    (!allowed(s) || c->active->constraint->surface != surface)) {
+	if (c->active && (!allowed(s) || c->active->constraint->surface != surface)) {
 		deactivate(c, false);
 	}
 	if (c->active || !allowed(s) || !surface || c->suspended == surface) {
@@ -61,25 +55,21 @@ static void refresh(struct shale_constraints *c) {
 	}
 	struct constraint_entry *entry;
 	wl_list_for_each(entry, &c->entries, link) {
-		struct wlr_pointer_constraint_v1 *constraint =
-		    entry->constraint;
-		if (constraint->seat != s->seat ||
-		    constraint->surface != surface) {
+		struct wlr_pointer_constraint_v1 *constraint = entry->constraint;
+		if (constraint->seat != s->seat || constraint->surface != surface) {
 			continue;
 		}
 		/* The effective region includes the surface input region, even
 		 * when the constraint was created after the last surface
 		 * commit. */
-		pixman_region32_copy(&constraint->region,
-				     &surface->input_region);
+		pixman_region32_copy(&constraint->region, &surface->input_region);
 		if (pixman_region32_not_empty(&constraint->current.region)) {
-			pixman_region32_intersect(&constraint->region,
-						  &constraint->region,
+			pixman_region32_intersect(&constraint->region, &constraint->region,
 						  &constraint->current.region);
 		}
-		if (!pixman_region32_contains_point(
-			&constraint->region, (int)s->seat->pointer_state.sx,
-			(int)s->seat->pointer_state.sy, NULL)) {
+		if (!pixman_region32_contains_point(&constraint->region,
+						    (int)s->seat->pointer_state.sx,
+						    (int)s->seat->pointer_state.sy, NULL)) {
 			continue;
 		}
 		c->active = entry;
@@ -98,31 +88,27 @@ static void entry_destroy(struct constraint_entry *entry) {
 }
 static void destroyed(struct wl_listener *listener, void *data) {
 	(void)data;
-	struct constraint_entry *entry =
-	    wl_container_of(listener, entry, destroy);
+	struct constraint_entry *entry = wl_container_of(listener, entry, destroy);
 	entry_destroy(entry);
 }
 static void region_changed(struct wl_listener *listener, void *data) {
 	(void)data;
-	struct constraint_entry *entry =
-	    wl_container_of(listener, entry, region);
+	struct constraint_entry *entry = wl_container_of(listener, entry, region);
 	struct shale_constraints *c = entry->owner;
 	/* Leaving a newly committed region deactivates rather than trapping
 	 * the pointer outside it. Persistent constraints may activate on
 	 * re-entry. */
 	if (c->active == entry &&
-	    !pixman_region32_contains_point(
-		&entry->constraint->region,
-		(int)c->server->seat->pointer_state.sx,
-		(int)c->server->seat->pointer_state.sy, NULL)) {
+	    !pixman_region32_contains_point(&entry->constraint->region,
+					    (int)c->server->seat->pointer_state.sx,
+					    (int)c->server->seat->pointer_state.sy, NULL)) {
 		deactivate(c, false);
 		return;
 	}
 	refresh(c);
 }
 static void new_constraint(struct wl_listener *listener, void *data) {
-	struct shale_constraints *c =
-	    wl_container_of(listener, c, new_constraint);
+	struct shale_constraints *c = wl_container_of(listener, c, new_constraint);
 	struct wlr_pointer_constraint_v1 *constraint = data;
 	struct constraint_entry *entry = shale_xcalloc(1, sizeof(*entry));
 	entry->owner = c;
@@ -164,8 +150,7 @@ bool shale_constraints_motion(struct shale_server *s, double *dx, double *dy) {
 	}
 	double sx = s->seat->pointer_state.sx, sy = s->seat->pointer_state.sy;
 	double x, y;
-	if (!wlr_region_confine(&constraint->region, sx, sy, sx + *dx, sy + *dy,
-				&x, &y)) {
+	if (!wlr_region_confine(&constraint->region, sx, sy, sx + *dx, sy + *dy, &x, &y)) {
 		return false;
 	}
 	*dx = x - sx;

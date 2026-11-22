@@ -6,13 +6,12 @@
 
 static int failures = 0;
 
-#define CHECK(cond)                                                            \
-	do {                                                                   \
-		if (!(cond)) {                                                 \
-			fprintf(stderr, "FAIL %s:%d: %s\n", __FILE__,          \
-				__LINE__, #cond);                              \
-			failures++;                                            \
-		}                                                              \
+#define CHECK(cond)                                                                                \
+	do {                                                                                       \
+		if (!(cond)) {                                                                     \
+			fprintf(stderr, "FAIL %s:%d: %s\n", __FILE__, __LINE__, #cond);            \
+			failures++;                                                                \
+		}                                                                                  \
 	} while (0)
 
 static struct shale_node *make_leaf(uint32_t id, struct wlr_box box) {
@@ -24,8 +23,7 @@ static struct shale_node *make_leaf(uint32_t id, struct wlr_box box) {
 	return n;
 }
 
-static struct shale_node *make_container(struct shale_node *a,
-					 struct shale_node *b,
+static struct shale_node *make_container(struct shale_node *a, struct shale_node *b,
 					 enum shale_split_type type) {
 	struct shale_node *n = calloc(1, sizeof(*n));
 	n->split_type = type;
@@ -39,12 +37,9 @@ static struct shale_node *make_container(struct shale_node *a,
 
 static void build_grid(struct shale_server *server) {
 	struct shale_node *nw = make_leaf(1, (struct wlr_box){0, 0, 100, 100});
-	struct shale_node *ne =
-	    make_leaf(2, (struct wlr_box){100, 0, 100, 100});
-	struct shale_node *sw =
-	    make_leaf(3, (struct wlr_box){0, 100, 100, 100});
-	struct shale_node *se =
-	    make_leaf(4, (struct wlr_box){100, 100, 100, 100});
+	struct shale_node *ne = make_leaf(2, (struct wlr_box){100, 0, 100, 100});
+	struct shale_node *sw = make_leaf(3, (struct wlr_box){0, 100, 100, 100});
+	struct shale_node *se = make_leaf(4, (struct wlr_box){100, 100, 100, 100});
 
 	struct shale_node *west = make_container(nw, sw, TYPE_HORIZONTAL);
 	struct shale_node *east = make_container(ne, se, TYPE_HORIZONTAL);
@@ -56,8 +51,7 @@ static void build_grid(struct shale_server *server) {
 	shale_monitor_init_single(server);
 	server->mon->desk->root = root;
 	server->mon->desk->focus = nw;
-	snprintf(server->mon->desk->name, sizeof(server->mon->desk->name),
-		 "main");
+	snprintf(server->mon->desk->name, sizeof(server->mon->desk->name), "main");
 	snprintf(server->mon->name, sizeof(server->mon->name), "eDP-1");
 }
 
@@ -177,12 +171,11 @@ static void test_directional_crosses_active_monitors(void) {
 	build_grid(&server);
 	struct shale_output output_a = {0};
 	struct shale_output output_b = {0};
-	struct shale_monitor *monitor_a = shale_monitor_bind_output(
-	    &server, &output_a, "A", (struct wlr_box){0, 0, 200, 200});
-	struct shale_monitor *monitor_b = shale_monitor_bind_output(
-	    &server, &output_b, "B", (struct wlr_box){200, 0, 200, 200});
-	struct shale_node *east =
-	    make_leaf(5, (struct wlr_box){200, 0, 200, 200});
+	struct shale_monitor *monitor_a =
+	    shale_monitor_bind_output(&server, &output_a, "A", (struct wlr_box){0, 0, 200, 200});
+	struct shale_monitor *monitor_b =
+	    shale_monitor_bind_output(&server, &output_b, "B", (struct wlr_box){200, 0, 200, 200});
+	struct shale_node *east = make_leaf(5, (struct wlr_box){200, 0, 200, 200});
 	monitor_b->desk->root = east;
 	monitor_b->desk->focus = east;
 	server.mon = monitor_a;
@@ -286,8 +279,7 @@ static void test_desktop_index_selector(void) {
 	struct shale_server server;
 	build_grid(&server);
 	struct shale_desktop *first = server.mon->desk_head;
-	struct shale_desktop *second =
-	    shale_monitor_add_desktop(&server, server.mon, "two");
+	struct shale_desktop *second = shale_monitor_add_desktop(&server, server.mon, "two");
 
 	struct ipc_selector one = {0};
 	one.present = true;
@@ -332,20 +324,15 @@ static void test_monitor_qualified_desktop_selector(void) {
 	    .ref = SEL_NAME,
 	};
 	snprintf(qualified.name, sizeof(qualified.name), "desk-right/2");
-	CHECK(ipc_selector_resolve_desktop_ptr(&server, &qualified) ==
-	      right_two);
+	CHECK(ipc_selector_resolve_desktop_ptr(&server, &qualified) == right_two);
 	snprintf(qualified.name, sizeof(qualified.name), "next/2");
-	CHECK(ipc_selector_resolve_desktop_ptr(&server, &qualified) ==
-	      right_two);
+	CHECK(ipc_selector_resolve_desktop_ptr(&server, &qualified) == right_two);
 	snprintf(qualified.name, sizeof(qualified.name), "focused/3");
-	CHECK(ipc_selector_resolve_desktop_ptr(&server, &qualified) ==
-	      left->desk);
+	CHECK(ipc_selector_resolve_desktop_ptr(&server, &qualified) == left->desk);
 	snprintf(qualified.name, sizeof(qualified.name), "^2/2");
-	CHECK(ipc_selector_resolve_desktop_ptr(&server, &qualified) ==
-	      right_two);
+	CHECK(ipc_selector_resolve_desktop_ptr(&server, &qualified) == right_two);
 	snprintf(qualified.name, sizeof(qualified.name), "^1/3");
-	CHECK(ipc_selector_resolve_desktop_ptr(&server, &qualified) ==
-	      left->desk);
+	CHECK(ipc_selector_resolve_desktop_ptr(&server, &qualified) == left->desk);
 
 	/* .local must disambiguate duplicate names in favor of the focused
 	 * monitor rather than returning the first global match. */

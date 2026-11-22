@@ -8,8 +8,7 @@ static void animate_dim(struct shale_server *server, double target) {
 	struct shale_idle_state *idle = &server->idle;
 	uint32_t now = shale_now_msec();
 	double from = shale_animation_opacity_at(&idle->dim_animation, now);
-	int duration =
-	    shale_config_get_int(server, "idle.fade_duration_ms", 500);
+	int duration = shale_config_get_int(server, "idle.fade_duration_ms", 500);
 	if (duration < 0) {
 		duration = 0;
 	}
@@ -44,8 +43,7 @@ bool shale_idle_tick(struct shale_server *server, uint32_t now) {
 	}
 	float color[4];
 	memcpy(color, idle->dim_color, sizeof(color));
-	color[3] = (float)(color[3] * shale_animation_opacity_at(
-					  &idle->dim_animation, now));
+	color[3] = (float)(color[3] * shale_animation_opacity_at(&idle->dim_animation, now));
 	wlr_scene_rect_set_color(idle->dim_overlay, color);
 	if (!idle->dim_animation.active && !idle->dim_active) {
 		wlr_scene_node_destroy(&idle->dim_overlay->node);
@@ -61,8 +59,7 @@ static void enter_dim(struct shale_server *server) {
 	}
 	struct wlr_box bounds = {0};
 	bool have_bounds = false;
-	for (struct shale_monitor *m = server->mon_head; m != NULL;
-	     m = m->next) {
+	for (struct shale_monitor *m = server->mon_head; m != NULL; m = m->next) {
 		if (m->output == NULL) {
 			continue;
 		}
@@ -97,17 +94,15 @@ static void enter_dim(struct shale_server *server) {
 	memcpy(idle->dim_color, color, sizeof(color));
 	color[3] = 0.0f;
 	if (idle->dim_overlay == NULL) {
-		idle->dim_overlay =
-		    wlr_scene_rect_create(shale_fx_layer(server, SHALE_FX_UI),
-					  bounds.width, bounds.height, color);
+		idle->dim_overlay = wlr_scene_rect_create(shale_fx_layer(server, SHALE_FX_UI),
+							  bounds.width, bounds.height, color);
 	}
 	if (idle->dim_overlay == NULL) {
 		return;
 	}
 	idle->dim_overlay->accepts_input = false;
 	wlr_scene_rect_set_size(idle->dim_overlay, bounds.width, bounds.height);
-	wlr_scene_node_set_position(&idle->dim_overlay->node, bounds.x,
-				    bounds.y);
+	wlr_scene_node_set_position(&idle->dim_overlay->node, bounds.x, bounds.y);
 	idle->dim_active = true;
 	animate_dim(server, 1.0);
 	shale_session_lock_restack(server);
@@ -129,8 +124,7 @@ static void run_stage(struct shale_server *server, int stage) {
 	} else if (strcmp(entry->action, "off") == 0) {
 		struct shale_output *output;
 		wl_list_for_each(output, &server->outputs, link) {
-			if (output->wlr_output->enabled &&
-			    !output->power_off_pending) {
+			if (output->wlr_output->enabled && !output->power_off_pending) {
 				output->idle_power_off = true;
 				shale_output_set_power(output, false);
 			}
@@ -153,12 +147,11 @@ static int idle_timer_cb(void *data) {
 	}
 	run_stage(server, next);
 	if (next + 1 < idle->entry_count) {
-		uint32_t delay = idle->entries[next + 1].timeout_ms -
-				 idle->entries[next].timeout_ms;
+		uint32_t delay =
+		    idle->entries[next + 1].timeout_ms - idle->entries[next].timeout_ms;
 		/* A zero delay disarms the timer; equal timeouts run back to
 		 * back instead of stalling the remaining stages. */
-		wl_event_source_timer_update(idle->timer,
-					     delay > 0 ? (int)delay : 1);
+		wl_event_source_timer_update(idle->timer, delay > 0 ? (int)delay : 1);
 	}
 	return 0;
 }
@@ -169,8 +162,7 @@ void shale_idle_init(struct shale_server *server) {
 	idle->current_stage = -1;
 	idle->dim_active = false;
 	idle->dim_overlay = NULL;
-	struct wl_event_loop *loop =
-	    wl_display_get_event_loop(server->wl_display);
+	struct wl_event_loop *loop = wl_display_get_event_loop(server->wl_display);
 	idle->timer = wl_event_loop_add_timer(loop, idle_timer_cb, server);
 }
 
@@ -194,8 +186,7 @@ void shale_idle_finish(struct shale_server *server) {
 	}
 }
 
-void shale_idle_set_entries(struct shale_server *server,
-			    const struct shale_idle_entry *entries,
+void shale_idle_set_entries(struct shale_server *server, const struct shale_idle_entry *entries,
 			    int entry_count) {
 	struct shale_idle_state *idle = &server->idle;
 	if (entry_count > SHALE_MAX_IDLE_ENTRIES) {
@@ -225,8 +216,7 @@ void shale_idle_notify_activity(struct shale_server *server) {
 	}
 	if (idle->entry_count > 0) {
 		uint32_t first = idle->entries[0].timeout_ms;
-		wl_event_source_timer_update(idle->timer,
-					     first > 0 ? (int)first : 1);
+		wl_event_source_timer_update(idle->timer, first > 0 ? (int)first : 1);
 	} else {
 		wl_event_source_timer_update(idle->timer, 0);
 	}

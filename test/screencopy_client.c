@@ -26,11 +26,9 @@ static bool frame_ready;
 static bool frame_failed;
 
 /* NOLINTBEGIN(bugprone-easily-swappable-parameters): fixed by libwayland */
-static void output_handle_geometry(void *data, struct wl_output *wl_output,
-				   int32_t x, int32_t y, int32_t phys_w,
-				   int32_t phys_h, int32_t subpixel,
-				   const char *make, const char *model,
-				   int32_t transform) {
+static void output_handle_geometry(void *data, struct wl_output *wl_output, int32_t x, int32_t y,
+				   int32_t phys_w, int32_t phys_h, int32_t subpixel,
+				   const char *make, const char *model, int32_t transform) {
 	/* NOLINTEND(bugprone-easily-swappable-parameters) */
 	(void)data;
 	(void)wl_output;
@@ -44,9 +42,8 @@ static void output_handle_geometry(void *data, struct wl_output *wl_output,
 	(void)transform;
 }
 /* NOLINTBEGIN(bugprone-easily-swappable-parameters): fixed by libwayland */
-static void output_handle_mode(void *data, struct wl_output *wl_output,
-			       uint32_t flags, int32_t w, int32_t h,
-			       int32_t refresh) {
+static void output_handle_mode(void *data, struct wl_output *wl_output, uint32_t flags, int32_t w,
+			       int32_t h, int32_t refresh) {
 	/* NOLINTEND(bugprone-easily-swappable-parameters) */
 	(void)data;
 	(void)wl_output;
@@ -59,14 +56,12 @@ static void output_handle_done(void *data, struct wl_output *wl_output) {
 	(void)data;
 	(void)wl_output;
 }
-static void output_handle_scale(void *data, struct wl_output *wl_output,
-				int32_t factor) {
+static void output_handle_scale(void *data, struct wl_output *wl_output, int32_t factor) {
 	(void)data;
 	(void)wl_output;
 	(void)factor;
 }
-static void output_handle_name(void *data, struct wl_output *wl_output,
-			       const char *name) {
+static void output_handle_name(void *data, struct wl_output *wl_output, const char *name) {
 	(void)wl_output;
 	if (want_output_name != NULL && strcmp(name, want_output_name) == 0) {
 		target_output = data;
@@ -87,24 +82,21 @@ static const struct wl_output_listener output_listener = {
     .description = output_handle_description,
 };
 
-static void registry_global_remove(void *data, struct wl_registry *registry,
-				   uint32_t name) {
+static void registry_global_remove(void *data, struct wl_registry *registry, uint32_t name) {
 	(void)data;
 	(void)registry;
 	(void)name;
 }
 
-static void registry_global(void *data, struct wl_registry *registry,
-			    uint32_t name, const char *interface,
-			    uint32_t version) {
+static void registry_global(void *data, struct wl_registry *registry, uint32_t name,
+			    const char *interface, uint32_t version) {
 	(void)data;
 	(void)version;
 	if (strcmp(interface, wl_shm_interface.name) == 0) {
 		shm = wl_registry_bind(registry, name, &wl_shm_interface, 1);
-	} else if (strcmp(interface,
-			  zwlr_screencopy_manager_v1_interface.name) == 0) {
-		screencopy_manager = wl_registry_bind(
-		    registry, name, &zwlr_screencopy_manager_v1_interface, 1);
+	} else if (strcmp(interface, zwlr_screencopy_manager_v1_interface.name) == 0) {
+		screencopy_manager =
+		    wl_registry_bind(registry, name, &zwlr_screencopy_manager_v1_interface, 1);
 	} else if (strcmp(interface, wl_output_interface.name) == 0) {
 		output_count++;
 		struct wl_output *output =
@@ -122,10 +114,8 @@ static const struct wl_registry_listener registry_listener = {
 };
 
 /* NOLINTBEGIN(bugprone-easily-swappable-parameters): fixed by libwayland */
-static void frame_handle_buffer(void *data,
-				struct zwlr_screencopy_frame_v1 *frame,
-				uint32_t format, uint32_t width,
-				uint32_t height, uint32_t stride) {
+static void frame_handle_buffer(void *data, struct zwlr_screencopy_frame_v1 *frame, uint32_t format,
+				uint32_t width, uint32_t height, uint32_t stride) {
 	/* NOLINTEND(bugprone-easily-swappable-parameters) */
 	(void)data;
 	(void)frame;
@@ -135,18 +125,14 @@ static void frame_handle_buffer(void *data,
 	buf_stride = stride;
 	have_buffer_info = true;
 }
-static void frame_handle_flags(void *data,
-			       struct zwlr_screencopy_frame_v1 *frame,
-			       uint32_t flags) {
+static void frame_handle_flags(void *data, struct zwlr_screencopy_frame_v1 *frame, uint32_t flags) {
 	(void)data;
 	(void)frame;
 	(void)flags;
 }
 /* NOLINTBEGIN(bugprone-easily-swappable-parameters): fixed by libwayland */
-static void frame_handle_ready(void *data,
-			       struct zwlr_screencopy_frame_v1 *frame,
-			       uint32_t tv_sec_hi, uint32_t tv_sec_lo,
-			       uint32_t tv_nsec) {
+static void frame_handle_ready(void *data, struct zwlr_screencopy_frame_v1 *frame,
+			       uint32_t tv_sec_hi, uint32_t tv_sec_lo, uint32_t tv_nsec) {
 	/* NOLINTEND(bugprone-easily-swappable-parameters) */
 	(void)data;
 	(void)frame;
@@ -155,17 +141,14 @@ static void frame_handle_ready(void *data,
 	(void)tv_nsec;
 	frame_ready = true;
 }
-static void frame_handle_failed(void *data,
-				struct zwlr_screencopy_frame_v1 *frame) {
+static void frame_handle_failed(void *data, struct zwlr_screencopy_frame_v1 *frame) {
 	(void)data;
 	(void)frame;
 	frame_failed = true;
 }
 /* NOLINTBEGIN(bugprone-easily-swappable-parameters): fixed by libwayland */
-static void frame_handle_damage(void *data,
-				struct zwlr_screencopy_frame_v1 *frame,
-				uint32_t x, uint32_t y, uint32_t w,
-				uint32_t h) {
+static void frame_handle_damage(void *data, struct zwlr_screencopy_frame_v1 *frame, uint32_t x,
+				uint32_t y, uint32_t w, uint32_t h) {
 	/* NOLINTEND(bugprone-easily-swappable-parameters) */
 	(void)data;
 	(void)frame;
@@ -175,10 +158,8 @@ static void frame_handle_damage(void *data,
 	(void)h;
 }
 /* NOLINTBEGIN(bugprone-easily-swappable-parameters): fixed by libwayland */
-static void frame_handle_linux_dmabuf(void *data,
-				      struct zwlr_screencopy_frame_v1 *frame,
-				      uint32_t format, uint32_t width,
-				      uint32_t height) {
+static void frame_handle_linux_dmabuf(void *data, struct zwlr_screencopy_frame_v1 *frame,
+				      uint32_t format, uint32_t width, uint32_t height) {
 	/* NOLINTEND(bugprone-easily-swappable-parameters) */
 	(void)data;
 	(void)frame;
@@ -186,8 +167,7 @@ static void frame_handle_linux_dmabuf(void *data,
 	(void)width;
 	(void)height;
 }
-static void frame_handle_buffer_done(void *data,
-				     struct zwlr_screencopy_frame_v1 *frame) {
+static void frame_handle_buffer_done(void *data, struct zwlr_screencopy_frame_v1 *frame) {
 	(void)data;
 	(void)frame;
 }
@@ -210,8 +190,7 @@ static int capture_one_frame(struct wl_display *display) {
 	frame_failed = false;
 
 	struct zwlr_screencopy_frame_v1 *frame =
-	    zwlr_screencopy_manager_v1_capture_output(screencopy_manager, 0,
-						      target_output);
+	    zwlr_screencopy_manager_v1_capture_output(screencopy_manager, 0, target_output);
 	zwlr_screencopy_frame_v1_add_listener(frame, &frame_listener, NULL);
 
 	while (!have_buffer_info && !frame_failed) {
@@ -222,8 +201,7 @@ static int capture_one_frame(struct wl_display *display) {
 		}
 	}
 	if (frame_failed) {
-		fprintf(stderr,
-			"screencopy_client: frame failed before buffer info\n");
+		fprintf(stderr, "screencopy_client: frame failed before buffer info\n");
 		zwlr_screencopy_frame_v1_destroy(frame);
 		return 2;
 	}
@@ -231,13 +209,11 @@ static int capture_one_frame(struct wl_display *display) {
 	size_t size = (size_t)buf_stride * buf_height;
 	int fd = memfd_create("shale-screencopy", 0);
 	if (fd < 0 || ftruncate(fd, (off_t)size) != 0) {
-		fprintf(stderr,
-			"screencopy_client: memfd_create/ftruncate failed\n");
+		fprintf(stderr, "screencopy_client: memfd_create/ftruncate failed\n");
 		zwlr_screencopy_frame_v1_destroy(frame);
 		return 1;
 	}
-	uint8_t *pixels =
-	    mmap(NULL, size, PROT_READ | PROT_WRITE, MAP_SHARED, fd, 0);
+	uint8_t *pixels = mmap(NULL, size, PROT_READ | PROT_WRITE, MAP_SHARED, fd, 0);
 	if (pixels == MAP_FAILED) {
 		fprintf(stderr, "screencopy_client: mmap failed\n");
 		zwlr_screencopy_frame_v1_destroy(frame);
@@ -246,8 +222,7 @@ static int capture_one_frame(struct wl_display *display) {
 
 	struct wl_shm_pool *pool = wl_shm_create_pool(shm, fd, (int32_t)size);
 	struct wl_buffer *buffer = wl_shm_pool_create_buffer(
-	    pool, 0, (int32_t)buf_width, (int32_t)buf_height,
-	    (int32_t)buf_stride, buf_format);
+	    pool, 0, (int32_t)buf_width, (int32_t)buf_height, (int32_t)buf_stride, buf_format);
 	wl_shm_pool_destroy(pool);
 	close(fd);
 
@@ -273,22 +248,16 @@ static int capture_one_frame(struct wl_display *display) {
 
 	bool black = true;
 	if (expect_black || expect_not_black) {
-		if (buf_format != WL_SHM_FORMAT_XRGB8888 &&
-		    buf_format != WL_SHM_FORMAT_ARGB8888 &&
-		    buf_format != WL_SHM_FORMAT_XBGR8888 &&
-		    buf_format != WL_SHM_FORMAT_ABGR8888) {
-			fprintf(stderr,
-				"unsupported format %u for pixel assertion\n",
-				buf_format);
+		if (buf_format != WL_SHM_FORMAT_XRGB8888 && buf_format != WL_SHM_FORMAT_ARGB8888 &&
+		    buf_format != WL_SHM_FORMAT_XBGR8888 && buf_format != WL_SHM_FORMAT_ABGR8888) {
+			fprintf(stderr, "unsupported format %u for pixel assertion\n", buf_format);
 			return 1;
 		}
 		for (uint32_t y = 0; y < buf_height; y++) {
 			for (uint32_t x = 0; x < buf_width; x++) {
 				uint32_t pixel;
 				memcpy(&pixel,
-				       (uint8_t *)pixels +
-					   (size_t)y * buf_stride +
-					   (size_t)x * 4,
+				       (uint8_t *)pixels + (size_t)y * buf_stride + (size_t)x * 4,
 				       4);
 				if ((pixel & 0x00ffffff) != 0) {
 					black = false;
@@ -296,9 +265,7 @@ static int capture_one_frame(struct wl_display *display) {
 			}
 		}
 		if ((expect_black && !black) || (expect_not_black && black)) {
-			fprintf(stderr,
-				"capture pixel assertion failed: black=%d\n",
-				black);
+			fprintf(stderr, "capture pixel assertion failed: black=%d\n", black);
 			return 1;
 		}
 	}
@@ -321,8 +288,8 @@ static int capture_one_frame(struct wl_display *display) {
 	double variance = sumsq / (double)n - mean * mean;
 	double stddev = variance > 0 ? sqrt(variance) : 0;
 
-	printf("captured %ux%u mean=%.3f stddev=%.3f min=%u max=%u\n",
-	       buf_width, buf_height, mean, stddev, lo, hi);
+	printf("captured %ux%u mean=%.3f stddev=%.3f min=%u max=%u\n", buf_width, buf_height, mean,
+	       stddev, lo, hi);
 	fflush(stdout);
 
 	munmap(pixels, size);
@@ -375,14 +342,13 @@ int main(int argc, char **argv) {
 	 * name-based selection) arrive before we decide which output to use. */
 	wl_display_roundtrip(display);
 
-	if (shm == NULL || screencopy_manager == NULL ||
-	    target_output == NULL) {
+	if (shm == NULL || screencopy_manager == NULL || target_output == NULL) {
 		fprintf(stderr,
 			"screencopy_client: missing wl_shm=%p "
 			"zwlr_screencopy_manager_v1=%p "
 			"target output=%p (outputs seen=%d)\n",
-			(void *)shm, (void *)screencopy_manager,
-			(void *)target_output, output_count);
+			(void *)shm, (void *)screencopy_manager, (void *)target_output,
+			output_count);
 		return 1;
 	}
 
@@ -396,9 +362,8 @@ int main(int argc, char **argv) {
 		}
 		int ret = capture_one_frame(display);
 		if (ret != 0) {
-			fprintf(stderr,
-				"screencopy_client: frame %d/%d failed\n",
-				i + 1, frame_count);
+			fprintf(stderr, "screencopy_client: frame %d/%d failed\n", i + 1,
+				frame_count);
 			return ret;
 		}
 	}

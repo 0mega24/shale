@@ -54,9 +54,10 @@ void shale_workspace_group_store_clear(struct shale_server *server) {
 	wl_list_init(&server->workspace_groups);
 }
 
-struct shale_monitor_role *shale_monitor_role_declare(
-    struct shale_server *server, struct shale_identity_name id,
-    enum shale_monitor_role_policy policy, const char *fallback_role) {
+struct shale_monitor_role *shale_monitor_role_declare(struct shale_server *server,
+						      struct shale_identity_name id,
+						      enum shale_monitor_role_policy policy,
+						      const char *fallback_role) {
 	const char *identity = id.identity, *name = id.name;
 	struct shale_monitor_role *r;
 	wl_list_for_each(r, &server->monitor_roles, link) {
@@ -78,8 +79,7 @@ found:
 	snprintf(r->fallback_role, sizeof(r->fallback_role), "%s", fb);
 
 	/* Tag an already-connected monitor when its role is declared late. */
-	for (struct shale_monitor *m = server->mon_head; m != NULL;
-	     m = m->next) {
+	for (struct shale_monitor *m = server->mon_head; m != NULL; m = m->next) {
 		if (m->output == NULL) {
 			continue;
 		}
@@ -94,9 +94,8 @@ found:
 	return r;
 }
 
-struct shale_monitor_role *
-shale_monitor_role_find_by_identity(struct shale_server *server,
-				    const char *identity) {
+struct shale_monitor_role *shale_monitor_role_find_by_identity(struct shale_server *server,
+							       const char *identity) {
 	struct shale_monitor_role *r;
 	wl_list_for_each(r, &server->monitor_roles, link) {
 		if (strcmp(r->identity, identity) == 0) {
@@ -106,8 +105,8 @@ shale_monitor_role_find_by_identity(struct shale_server *server,
 	return NULL;
 }
 
-struct shale_monitor_role *
-shale_monitor_role_find_by_name(struct shale_server *server, const char *name) {
+struct shale_monitor_role *shale_monitor_role_find_by_name(struct shale_server *server,
+							   const char *name) {
 	struct shale_monitor_role *r;
 	wl_list_for_each(r, &server->monitor_roles, link) {
 		if (strcmp(r->name, name) == 0) {
@@ -130,24 +129,20 @@ bool shale_monitor_role_is_collapsed(const struct shale_monitor_role *role) {
 	return role->collapsed;
 }
 
-const char *
-shale_monitor_role_get_identity(const struct shale_monitor_role *role) {
+const char *shale_monitor_role_get_identity(const struct shale_monitor_role *role) {
 	return role->identity;
 }
 
-const char *
-shale_monitor_role_get_fallback_role(const struct shale_monitor_role *role) {
+const char *shale_monitor_role_get_fallback_role(const struct shale_monitor_role *role) {
 	return role->fallback_role;
 }
 
-uint32_t shale_monitor_role_get_collapsed_onto_monitor_id(
-    const struct shale_monitor_role *role) {
+uint32_t shale_monitor_role_get_collapsed_onto_monitor_id(const struct shale_monitor_role *role) {
 	return role->collapsed_onto_monitor_id;
 }
 
 void shale_monitor_role_for_each(struct shale_server *server,
-				 void (*fn)(struct shale_monitor_role *role,
-					    void *data),
+				 void (*fn)(struct shale_monitor_role *role, void *data),
 				 void *data) {
 	if (fn == NULL) {
 		return;
@@ -158,12 +153,10 @@ void shale_monitor_role_for_each(struct shale_server *server,
 	}
 }
 
-bool shale_monitor_role_set_policy(struct shale_server *server,
-				   const char *name,
+bool shale_monitor_role_set_policy(struct shale_server *server, const char *name,
 				   enum shale_monitor_role_policy policy,
 				   const char *fallback_role) {
-	struct shale_monitor_role *r =
-	    shale_monitor_role_find_by_name(server, name);
+	struct shale_monitor_role *r = shale_monitor_role_find_by_name(server, name);
 	if (r == NULL) {
 		return false;
 	}
@@ -176,10 +169,11 @@ bool shale_monitor_role_set_policy(struct shale_server *server,
 	return true;
 }
 
-struct shale_workspace_group *
-shale_workspace_group_declare(struct shale_server *server, const char *name,
-			      const char (*member_roles)[64], int member_count,
-			      const char (*member_desktops)[64]) {
+struct shale_workspace_group *shale_workspace_group_declare(struct shale_server *server,
+							    const char *name,
+							    const char (*member_roles)[64],
+							    int member_count,
+							    const char (*member_desktops)[64]) {
 	struct shale_workspace_group *g;
 	wl_list_for_each(g, &server->workspace_groups, link) {
 		if (strcmp(g->name, name) == 0) {
@@ -200,19 +194,16 @@ populate:
 		member_count = 32;
 	}
 	for (int i = 0; i < member_count; i++) {
-		struct shale_workspace_group_member *mem =
-		    shale_xcalloc(1, sizeof(*mem));
-		snprintf(mem->role_name, sizeof(mem->role_name), "%s",
-			 member_roles[i]);
-		snprintf(mem->desktop_name, sizeof(mem->desktop_name), "%s",
-			 member_desktops[i]);
+		struct shale_workspace_group_member *mem = shale_xcalloc(1, sizeof(*mem));
+		snprintf(mem->role_name, sizeof(mem->role_name), "%s", member_roles[i]);
+		snprintf(mem->desktop_name, sizeof(mem->desktop_name), "%s", member_desktops[i]);
 		wl_list_insert(g->members.prev, &mem->link);
 	}
 	return g;
 }
 
-struct shale_workspace_group *
-shale_workspace_group_find(struct shale_server *server, const char *name) {
+struct shale_workspace_group *shale_workspace_group_find(struct shale_server *server,
+							 const char *name) {
 	struct shale_workspace_group *g;
 	wl_list_for_each(g, &server->workspace_groups, link) {
 		if (strcmp(g->name, name) == 0) {
@@ -222,14 +213,13 @@ shale_workspace_group_find(struct shale_server *server, const char *name) {
 	return NULL;
 }
 
-const char *
-shale_workspace_group_get_name(const struct shale_workspace_group *group) {
+const char *shale_workspace_group_get_name(const struct shale_workspace_group *group) {
 	return group->name;
 }
 
-void shale_workspace_group_for_each(
-    struct shale_server *server,
-    void (*fn)(struct shale_workspace_group *group, void *data), void *data) {
+void shale_workspace_group_for_each(struct shale_server *server,
+				    void (*fn)(struct shale_workspace_group *group, void *data),
+				    void *data) {
 	if (fn == NULL) {
 		return;
 	}
@@ -239,22 +229,20 @@ void shale_workspace_group_for_each(
 	}
 }
 
-void shale_workspace_group_member_for_each(
-    struct shale_workspace_group *group,
-    void (*fn)(struct shale_group_member_ref member, void *data), void *data) {
+void shale_workspace_group_member_for_each(struct shale_workspace_group *group,
+					   void (*fn)(struct shale_group_member_ref member,
+						      void *data),
+					   void *data) {
 	if (fn == NULL) {
 		return;
 	}
 	struct shale_workspace_group_member *mem;
 	wl_list_for_each(mem, &group->members, link) {
-		fn((struct shale_group_member_ref){mem->role_name,
-						   mem->desktop_name},
-		   data);
+		fn((struct shale_group_member_ref){mem->role_name, mem->desktop_name}, data);
 	}
 }
 
-void shale_workspace_role_park(struct shale_server *server,
-			       struct shale_monitor *m) {
+void shale_workspace_role_park(struct shale_server *server, struct shale_monitor *m) {
 	m->output = NULL;
 
 	struct shale_event e = {0};
@@ -266,17 +254,14 @@ void shale_workspace_role_park(struct shale_server *server,
 
 /* fallback_monitor() in monitor.c is static; reimplemented here since this
  * file cannot reach it. */
-static struct shale_monitor *
-local_fallback_monitor(struct shale_server *server,
-		       struct shale_monitor *removed) {
-	for (struct shale_monitor *m = server->mon_head; m != NULL;
-	     m = m->next) {
+static struct shale_monitor *local_fallback_monitor(struct shale_server *server,
+						    struct shale_monitor *removed) {
+	for (struct shale_monitor *m = server->mon_head; m != NULL; m = m->next) {
 		if (m != removed && m->output != NULL) {
 			return m;
 		}
 	}
-	for (struct shale_monitor *m = server->mon_head; m != NULL;
-	     m = m->next) {
+	for (struct shale_monitor *m = server->mon_head; m != NULL; m = m->next) {
 		if (m != removed) {
 			return m;
 		}
@@ -284,8 +269,7 @@ local_fallback_monitor(struct shale_server *server,
 	return NULL;
 }
 
-static void unlink_monitor_local(struct shale_server *server,
-				 struct shale_monitor *m) {
+static void unlink_monitor_local(struct shale_server *server, struct shale_monitor *m) {
 	if (m->prev != NULL) {
 		m->prev->next = m->next;
 	} else {
@@ -300,10 +284,9 @@ static void unlink_monitor_local(struct shale_server *server,
 	m->next = NULL;
 }
 
-void shale_workspace_role_collapse(struct shale_server *server,
-				   struct shale_monitor *m, bool permanent) {
-	struct shale_monitor_role *role =
-	    shale_monitor_role_find_by_name(server, m->role);
+void shale_workspace_role_collapse(struct shale_server *server, struct shale_monitor *m,
+				   bool permanent) {
+	struct shale_monitor_role *role = shale_monitor_role_find_by_name(server, m->role);
 	if (role == NULL) {
 		return;
 	}
@@ -311,13 +294,11 @@ void shale_workspace_role_collapse(struct shale_server *server,
 	struct shale_monitor *dest = NULL;
 	if (role->fallback_role[0] != '\0') {
 		struct shale_monitor_role *fbrole =
-		    shale_monitor_role_find_by_name(server,
-						    role->fallback_role);
+		    shale_monitor_role_find_by_name(server, role->fallback_role);
 		if (fbrole != NULL) {
-			for (struct shale_monitor *cand = server->mon_head;
-			     cand != NULL; cand = cand->next) {
-				if (cand->output != NULL &&
-				    strcmp(cand->role, fbrole->name) == 0) {
+			for (struct shale_monitor *cand = server->mon_head; cand != NULL;
+			     cand = cand->next) {
+				if (cand->output != NULL && strcmp(cand->role, fbrole->name) == 0) {
 					dest = cand;
 					break;
 				}
@@ -328,10 +309,9 @@ void shale_workspace_role_collapse(struct shale_server *server,
 		dest = local_fallback_monitor(server, m);
 	}
 	if (dest == NULL) {
-		shale_log_warn(
-		    "workspace_group: no destination monitor for role '%s' "
-		    "collapse",
-		    m->role);
+		shale_log_warn("workspace_group: no destination monitor for role '%s' "
+			       "collapse",
+			       m->role);
 		return;
 	}
 
@@ -382,8 +362,7 @@ void shale_workspace_role_collapse(struct shale_server *server,
 	shale_ipc_emit(server, &e);
 }
 
-static void splice_desktop_onto(struct shale_monitor *dest,
-				struct shale_desktop *d) {
+static void splice_desktop_onto(struct shale_monitor *dest, struct shale_desktop *d) {
 	d->monitor = dest;
 	d->prev = dest->desk_tail;
 	d->next = NULL;
@@ -395,16 +374,14 @@ static void splice_desktop_onto(struct shale_monitor *dest,
 	dest->desk_tail = d;
 }
 
-void shale_workspace_role_restore(struct shale_server *server,
-				  struct shale_monitor_role *role,
+void shale_workspace_role_restore(struct shale_server *server, struct shale_monitor_role *role,
 				  struct shale_monitor *reconnected) {
 	if (!role->collapsed) {
 		return;
 	}
 
 	struct shale_monitor *src = NULL;
-	for (struct shale_monitor *m = server->mon_head; m != NULL;
-	     m = m->next) {
+	for (struct shale_monitor *m = server->mon_head; m != NULL; m = m->next) {
 		if (m->id == role->collapsed_onto_monitor_id) {
 			src = m;
 			break;
@@ -458,12 +435,9 @@ void shale_workspace_role_restore(struct shale_server *server,
 	shale_ipc_emit(server, &e);
 }
 
-bool shale_workspace_role_reclaim(struct shale_server *server,
-				  const char *role_name,
-				  struct shale_monitor *dest, char *err,
-				  size_t errlen) {
-	struct shale_monitor_role *role =
-	    shale_monitor_role_find_by_name(server, role_name);
+bool shale_workspace_role_reclaim(struct shale_server *server, const char *role_name,
+				  struct shale_monitor *dest, char *err, size_t errlen) {
+	struct shale_monitor_role *role = shale_monitor_role_find_by_name(server, role_name);
 	if (role == NULL) {
 		snprintf(err, errlen, "no such role '%s'", role_name);
 		return false;
@@ -471,17 +445,13 @@ bool shale_workspace_role_reclaim(struct shale_server *server,
 
 	/* Reclaim an intact parked ring before scanning tagged collapsed
 	 * entries. */
-	for (struct shale_monitor *m = server->mon_head; m != NULL;
-	     m = m->next) {
-		if (m == dest || m->output != NULL ||
-		    strcmp(m->role, role_name) != 0) {
+	for (struct shale_monitor *m = server->mon_head; m != NULL; m = m->next) {
+		if (m == dest || m->output != NULL || strcmp(m->role, role_name) != 0) {
 			continue;
 		}
-		for (struct shale_desktop *d = m->desk_head; d != NULL;
-		     d = d->next) {
+		for (struct shale_desktop *d = m->desk_head; d != NULL; d = d->next) {
 			if (d->role[0] == '\0') {
-				snprintf(d->role, sizeof(d->role), "%s",
-					 role_name);
+				snprintf(d->role, sizeof(d->role), "%s", role_name);
 			}
 		}
 		if (m->desk_head != NULL) {
@@ -502,8 +472,7 @@ bool shale_workspace_role_reclaim(struct shale_server *server,
 		break;
 	}
 
-	for (struct shale_monitor *m = server->mon_head; m != NULL;
-	     m = m->next) {
+	for (struct shale_monitor *m = server->mon_head; m != NULL; m = m->next) {
 		if (m == dest) {
 			continue;
 		}
@@ -534,10 +503,9 @@ bool shale_workspace_role_reclaim(struct shale_server *server,
 	}
 
 	struct shale_monitor *empty_parked = NULL;
-	for (struct shale_monitor *m = server->mon_head; m != NULL;
-	     m = m->next) {
-		if (m != dest && m->output == NULL &&
-		    strcmp(m->role, role_name) == 0 && m->desk_head == NULL) {
+	for (struct shale_monitor *m = server->mon_head; m != NULL; m = m->next) {
+		if (m != dest && m->output == NULL && strcmp(m->role, role_name) == 0 &&
+		    m->desk_head == NULL) {
 			empty_parked = m;
 			break;
 		}
@@ -563,8 +531,7 @@ bool shale_workspace_role_reclaim(struct shale_server *server,
 }
 
 bool shale_workspace_group_activate(struct shale_server *server,
-				    struct shale_workspace_group *group,
-				    char *err, size_t errlen) {
+				    struct shale_workspace_group *group, char *err, size_t errlen) {
 	(void)err;
 	(void)errlen;
 
@@ -581,10 +548,8 @@ bool shale_workspace_group_activate(struct shale_server *server,
 		}
 
 		struct shale_monitor *live = NULL;
-		for (struct shale_monitor *m = server->mon_head; m != NULL;
-		     m = m->next) {
-			if (m->output != NULL &&
-			    strcmp(m->role, role->name) == 0) {
+		for (struct shale_monitor *m = server->mon_head; m != NULL; m = m->next) {
+			if (m->output != NULL && strcmp(m->role, role->name) == 0) {
 				live = m;
 				break;
 			}
@@ -602,8 +567,7 @@ bool shale_workspace_group_activate(struct shale_server *server,
 			}
 		}
 		if (d == NULL) {
-			d = shale_monitor_add_desktop(server, live,
-						      mem->desktop_name);
+			d = shale_monitor_add_desktop(server, live, mem->desktop_name);
 		}
 
 		if (pair_count < 32) {

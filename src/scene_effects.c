@@ -34,8 +34,7 @@ static const struct wlr_addon_interface effects_impl = {
 
 static void update_opacity(struct buffer_effects *effects) {
 	float client_alpha = 1.0f;
-	struct wlr_scene_surface *surface =
-	    wlr_scene_surface_try_from_buffer(effects->buffer);
+	struct wlr_scene_surface *surface = wlr_scene_surface_try_from_buffer(effects->buffer);
 	if (surface != NULL) {
 		const struct wlr_alpha_modifier_surface_v1_state *alpha =
 		    wlr_alpha_modifier_v1_get_surface_state(surface->surface);
@@ -43,14 +42,12 @@ static void update_opacity(struct buffer_effects *effects) {
 			client_alpha = (float)alpha->multiplier;
 		}
 	}
-	wlr_scene_buffer_set_opacity(effects->buffer,
-				     effects->opacity * client_alpha);
+	wlr_scene_buffer_set_opacity(effects->buffer, effects->opacity * client_alpha);
 }
 
 static void effects_committed(struct wl_listener *listener, void *data) {
 	(void)data;
-	struct buffer_effects *effects =
-	    wl_container_of(listener, effects, commit);
+	struct buffer_effects *effects = wl_container_of(listener, effects, commit);
 	/* The wlroots scene helper has just replaced source/destination state.
 	 */
 	effects->cropped = false;
@@ -62,11 +59,9 @@ static void effects_committed(struct wl_listener *listener, void *data) {
 }
 
 static struct buffer_effects *get_effects(struct wlr_scene_buffer *buffer) {
-	struct wlr_addon *addon =
-	    wlr_addon_find(&buffer->node.addons, NULL, &effects_impl);
+	struct wlr_addon *addon = wlr_addon_find(&buffer->node.addons, NULL, &effects_impl);
 	if (addon != NULL) {
-		struct buffer_effects *effects =
-		    wl_container_of(addon, effects, addon);
+		struct buffer_effects *effects = wl_container_of(addon, effects, addon);
 		return effects;
 	}
 	struct buffer_effects *effects = shale_xcalloc(1, sizeof(*effects));
@@ -75,32 +70,26 @@ static struct buffer_effects *get_effects(struct wlr_scene_buffer *buffer) {
 	pixman_region32_init(&effects->opaque);
 	wl_list_init(&effects->commit.link);
 	/* The buffer addon owns this state and removes its surface listener. */
-	wlr_addon_init(&effects->addon, &buffer->node.addons, NULL,
-		       &effects_impl);
-	struct wlr_scene_surface *surface =
-	    wlr_scene_surface_try_from_buffer(buffer);
+	wlr_addon_init(&effects->addon, &buffer->node.addons, NULL, &effects_impl);
+	struct wlr_scene_surface *surface = wlr_scene_surface_try_from_buffer(buffer);
 	if (surface != NULL) {
 		effects->commit.notify = effects_committed;
-		wl_signal_add(&surface->surface->events.commit,
-			      &effects->commit);
+		wl_signal_add(&surface->surface->events.commit, &effects->commit);
 	}
 	return effects;
 }
 
-void shale_scene_buffer_set_opacity(struct wlr_scene_buffer *buffer,
-				    float opacity) {
+void shale_scene_buffer_set_opacity(struct wlr_scene_buffer *buffer, float opacity) {
 	struct buffer_effects *effects = get_effects(buffer);
 	effects->opacity = opacity;
 	update_opacity(effects);
 }
 
-struct wlr_box
-shale_scene_buffer_get_corner_clip(struct wlr_scene_buffer *buffer) {
+struct wlr_box shale_scene_buffer_get_corner_clip(struct wlr_scene_buffer *buffer) {
 	return get_effects(buffer)->clip;
 }
 
-void shale_scene_buffer_unclip_point(struct wlr_scene_buffer *buffer,
-				     struct shale_dpoint *point) {
+void shale_scene_buffer_unclip_point(struct wlr_scene_buffer *buffer, struct shale_dpoint *point) {
 	struct buffer_effects *effects = get_effects(buffer);
 	if (effects->cropped) {
 		point->x += effects->crop.x;
@@ -156,26 +145,21 @@ void shale_scene_buffer_set_corner_clip(struct wlr_scene_buffer *buffer,
 	 * commits and effect refreshes don't toggle it and damage the buffer.
 	 */
 	bool needs_crop = !wlr_box_equal(&crop, &bounds);
-	effects->original_box =
-	    (struct wlr_box){buffer->node.x, buffer->node.y, width, height};
+	effects->original_box = (struct wlr_box){buffer->node.x, buffer->node.y, width, height};
 	effects->source = buffer->src_box;
 	effects->corners = buffer->corners;
 	effects->crop = crop;
 	pixman_region32_copy(&effects->opaque, &buffer->opaque_region);
 	struct wlr_fbox source = buffer->src_box;
 	if (wlr_fbox_empty(&source)) {
-		source = (struct wlr_fbox){0, 0, buffer->buffer->width,
-					   buffer->buffer->height};
+		source = (struct wlr_fbox){0, 0, buffer->buffer->width, buffer->buffer->height};
 	}
-	struct wlr_fbox normalized = {
-	    (double)crop.x / width, (double)crop.y / height,
-	    (double)crop.width / width, (double)crop.height / height};
-	wlr_fbox_transform(&normalized, &normalized,
-			   wlr_output_transform_invert(buffer->transform), 1,
-			   1);
+	struct wlr_fbox normalized = {(double)crop.x / width, (double)crop.y / height,
+				      (double)crop.width / width, (double)crop.height / height};
+	wlr_fbox_transform(&normalized, &normalized, wlr_output_transform_invert(buffer->transform),
+			   1, 1);
 	struct wlr_fbox cropped_source = {
-	    source.x + normalized.x * source.width,
-	    source.y + normalized.y * source.height,
+	    source.x + normalized.x * source.width, source.y + normalized.y * source.height,
 	    normalized.width * source.width, normalized.height * source.height};
 	wlr_scene_node_set_position(&buffer->node, buffer->node.x + crop.x,
 				    buffer->node.y + crop.y);
@@ -185,8 +169,8 @@ void shale_scene_buffer_set_corner_clip(struct wlr_scene_buffer *buffer,
 	}
 	pixman_region32_t opaque;
 	pixman_region32_init(&opaque);
-	pixman_region32_intersect_rect(&opaque, &effects->opaque, crop.x,
-				       crop.y, crop.width, crop.height);
+	pixman_region32_intersect_rect(&opaque, &effects->opaque, crop.x, crop.y, crop.width,
+				       crop.height);
 	pixman_region32_translate(&opaque, -crop.x, -crop.y);
 	wlr_scene_buffer_set_opaque_region(buffer, &opaque);
 	pixman_region32_fini(&opaque);
@@ -197,28 +181,25 @@ void shale_scene_buffer_set_corner_clip(struct wlr_scene_buffer *buffer,
 	const struct wlr_box *bounds_clip = &effects->clip;
 	bool left = crop.x == bounds_clip->x, top = crop.y == bounds_clip->y;
 	bool right = crop.x + crop.width == bounds_clip->x + bounds_clip->width;
-	bool bottom =
-	    crop.y + crop.height == bounds_clip->y + bounds_clip->height;
+	bool bottom = crop.y + crop.height == bounds_clip->y + bounds_clip->height;
 	wlr_scene_buffer_set_corner_radii(
 	    buffer,
-	    corner_radii_new(
-		left && top && crop.width >= effects->corners.top_left &&
-			crop.height >= effects->corners.top_left
-		    ? effects->corners.top_left
-		    : 0,
-		right && top && crop.width >= effects->corners.top_right &&
-			crop.height >= effects->corners.top_right
-		    ? effects->corners.top_right
-		    : 0,
-		right && bottom &&
-			crop.width >= effects->corners.bottom_right &&
-			crop.height >= effects->corners.bottom_right
-		    ? effects->corners.bottom_right
-		    : 0,
-		left && bottom && crop.width >= effects->corners.bottom_left &&
-			crop.height >= effects->corners.bottom_left
-		    ? effects->corners.bottom_left
-		    : 0));
+	    corner_radii_new(left && top && crop.width >= effects->corners.top_left &&
+				     crop.height >= effects->corners.top_left
+				 ? effects->corners.top_left
+				 : 0,
+			     right && top && crop.width >= effects->corners.top_right &&
+				     crop.height >= effects->corners.top_right
+				 ? effects->corners.top_right
+				 : 0,
+			     right && bottom && crop.width >= effects->corners.bottom_right &&
+				     crop.height >= effects->corners.bottom_right
+				 ? effects->corners.bottom_right
+				 : 0,
+			     left && bottom && crop.width >= effects->corners.bottom_left &&
+				     crop.height >= effects->corners.bottom_left
+				 ? effects->corners.bottom_left
+				 : 0));
 	/* Even without a source crop, restore the pre-clip corner selection. */
 	effects->cropped = true;
 }

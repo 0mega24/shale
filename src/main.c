@@ -84,13 +84,11 @@ static int handle_headless_output_add(int signal_number, void *data) {
 	(void)signal_number;
 	struct shale_server *server = data;
 	struct wlr_backend *headless = NULL;
-	wlr_multi_for_each_backend(server->backend, find_headless_backend,
-				   (void *)&headless);
+	wlr_multi_for_each_backend(server->backend, find_headless_backend, (void *)&headless);
 	if (headless == NULL) {
 		return 0;
 	}
-	struct wlr_output *output =
-	    wlr_headless_add_output(headless, 1280, 720);
+	struct wlr_output *output = wlr_headless_add_output(headless, 1280, 720);
 	if (output == NULL) {
 		return 0;
 	}
@@ -135,11 +133,10 @@ static int handle_lua_reload(int signal_number, void *data) {
 
 /* Routes wlroots' own log output through shale_log so it shares stderr
  * formatting and, when configured, the same rotated on-disk file. */
-static void handle_wlr_log(enum wlr_log_importance importance, const char *fmt,
-			   va_list args) __attribute__((format(printf, 2, 0)));
+static void handle_wlr_log(enum wlr_log_importance importance, const char *fmt, va_list args)
+    __attribute__((format(printf, 2, 0)));
 
-static void handle_wlr_log(enum wlr_log_importance importance, const char *fmt,
-			   va_list args) {
+static void handle_wlr_log(enum wlr_log_importance importance, const char *fmt, va_list args) {
 	enum shale_log_level level;
 	switch (importance) {
 	case WLR_ERROR:
@@ -162,24 +159,16 @@ static bool shale_global_is_privileged(struct shale_server *server,
 	 * Sandboxed applications use portals or their focused seat objects. */
 	const char *name = wl_global_get_interface(global)->name;
 	const char *privileged[] = {
-	    "zwlr_data_control_manager_v1",
-	    "ext_data_control_manager_v1",
-	    "zwlr_output_manager_v1",
-	    "zwlr_output_power_manager_v1",
-	    "zwlr_gamma_control_manager_v1",
-	    "zwlr_layer_shell_v1",
-	    "ext_session_lock_manager_v1",
-	    "zwp_virtual_keyboard_manager_v1",
-	    "zwlr_virtual_pointer_manager_v1",
-	    "zwp_input_method_manager_v2",
-	    "ext_transient_seat_manager_v1",
-	    "zwlr_export_dmabuf_manager_v1",
-	    "wp_drm_lease_device_v1",
-	    "ext_workspace_manager_v1",
+	    "zwlr_data_control_manager_v1",	"ext_data_control_manager_v1",
+	    "zwlr_output_manager_v1",		"zwlr_output_power_manager_v1",
+	    "zwlr_gamma_control_manager_v1",	"zwlr_layer_shell_v1",
+	    "ext_session_lock_manager_v1",	"zwp_virtual_keyboard_manager_v1",
+	    "zwlr_virtual_pointer_manager_v1",	"zwp_input_method_manager_v2",
+	    "ext_transient_seat_manager_v1",	"zwlr_export_dmabuf_manager_v1",
+	    "wp_drm_lease_device_v1",		"ext_workspace_manager_v1",
 	    "zwlr_foreign_toplevel_manager_v1",
 	};
-	for (size_t i = 0; i < sizeof(privileged) / sizeof(privileged[0]);
-	     i++) {
+	for (size_t i = 0; i < sizeof(privileged) / sizeof(privileged[0]); i++) {
 		if (strcmp(name, privileged[i]) == 0) {
 			return true;
 		}
@@ -189,13 +178,9 @@ static bool shale_global_is_privileged(struct shale_server *server,
 	       (server->ext_image_copy_capture_manager != NULL &&
 		global == server->ext_image_copy_capture_manager->global) ||
 	       (server->ext_output_image_capture_source_manager != NULL &&
-		global ==
-		    server->ext_output_image_capture_source_manager->global) ||
-	       (server->ext_foreign_toplevel_image_capture_source_manager !=
-		    NULL &&
-		global ==
-		    server->ext_foreign_toplevel_image_capture_source_manager
-			->global) ||
+		global == server->ext_output_image_capture_source_manager->global) ||
+	       (server->ext_foreign_toplevel_image_capture_source_manager != NULL &&
+		global == server->ext_foreign_toplevel_image_capture_source_manager->global) ||
 	       (server->security_context_manager != NULL &&
 		global == server->security_context_manager->global);
 }
@@ -204,8 +189,8 @@ static bool shale_global_is_privileged(struct shale_server *server,
  * portals, including capture through the desktop portal, which remains an
  * unsandboxed Wayland client. Without this filter they can bind the compositor
  * capture globals directly and bypass user consent. */
-static bool shale_filter_global(const struct wl_client *client,
-				const struct wl_global *global, void *data) {
+static bool shale_filter_global(const struct wl_client *client, const struct wl_global *global,
+				void *data) {
 	struct shale_server *server = data;
 	if (!shale_global_is_privileged(server, global)) {
 		return true;
@@ -213,44 +198,38 @@ static bool shale_filter_global(const struct wl_client *client,
 	if (server->security_context_manager == NULL) {
 		return true;
 	}
-	return wlr_security_context_manager_v1_lookup_client(
-		   server->security_context_manager, client) == NULL;
+	return wlr_security_context_manager_v1_lookup_client(server->security_context_manager,
+							     client) == NULL;
 }
 
-static void handle_ext_foreign_toplevel_image_capture_source_request(
-    struct wl_listener *listener, void *data) {
+static void handle_ext_foreign_toplevel_image_capture_source_request(struct wl_listener *listener,
+								     void *data) {
 	struct shale_server *server =
-	    wl_container_of(listener, server,
-			    ext_foreign_toplevel_image_capture_source_request);
-	struct wlr_ext_foreign_toplevel_image_capture_source_manager_v1_request
-	    *request = data;
+	    wl_container_of(listener, server, ext_foreign_toplevel_image_capture_source_request);
+	struct wlr_ext_foreign_toplevel_image_capture_source_manager_v1_request *request = data;
 	struct shale_toplevel *toplevel = NULL;
 	if (request->toplevel_handle != NULL) {
 		toplevel = request->toplevel_handle->data;
 	}
 	struct wlr_ext_image_capture_source_v1 *source = NULL;
-	if (!server->session_locked && toplevel != NULL &&
-	    toplevel->image_capture_scene != NULL) {
+	if (!server->session_locked && toplevel != NULL && toplevel->image_capture_scene != NULL) {
 		if (toplevel->image_capture_source == NULL) {
 			toplevel->image_capture_source =
 			    wlr_ext_image_capture_source_v1_create_with_scene_node(
 				&toplevel->image_capture_scene->tree.node,
-				wl_display_get_event_loop(server->wl_display),
-				server->allocator, server->renderer);
+				wl_display_get_event_loop(server->wl_display), server->allocator,
+				server->renderer);
 		}
 		source = toplevel->image_capture_source;
 	}
-	wlr_ext_foreign_toplevel_image_capture_source_manager_v1_request_accept(
-	    request, source);
+	wlr_ext_foreign_toplevel_image_capture_source_manager_v1_request_accept(request, source);
 }
 
-static void shale_ext_foreign_toplevel_image_capture_source_finish(
-    struct shale_server *server) {
+static void shale_ext_foreign_toplevel_image_capture_source_finish(struct shale_server *server) {
 	if (server->ext_foreign_toplevel_image_capture_source_manager == NULL) {
 		return;
 	}
-	wl_list_remove(
-	    &server->ext_foreign_toplevel_image_capture_source_request.link);
+	wl_list_remove(&server->ext_foreign_toplevel_image_capture_source_request.link);
 	server->ext_foreign_toplevel_image_capture_source_manager = NULL;
 }
 
@@ -277,8 +256,7 @@ int main(int argc, char *argv[]) {
 	    {0, 0, 0, 0},
 	};
 	int c;
-	while ((c = getopt_long(argc, argv, "ds:l:hv", long_options, NULL)) !=
-	       -1) {
+	while ((c = getopt_long(argc, argv, "ds:l:hv", long_options, NULL)) != -1) {
 		switch (c) {
 		case 'd':
 			shale_log_init(SHALE_LOG_DEBUG);
@@ -294,8 +272,7 @@ int main(int argc, char *argv[]) {
 			print_usage(stdout, argv[0]);
 			return 0;
 		case 'v':
-			printf("shale %s (wlroots %s)\n", SHALE_VERSION,
-			       WLR_VERSION_STR);
+			printf("shale %s (wlroots %s)\n", SHALE_VERSION, WLR_VERSION_STR);
 			return 0;
 		default:
 			print_usage(stderr, argv[0]);
@@ -303,8 +280,7 @@ int main(int argc, char *argv[]) {
 		}
 	}
 	if (optind < argc) {
-		fprintf(stderr, "%s: unexpected argument '%s'\n", argv[0],
-			argv[optind]);
+		fprintf(stderr, "%s: unexpected argument '%s'\n", argv[0], argv[optind]);
 		print_usage(stderr, argv[0]);
 		return 2;
 	}
@@ -325,21 +301,20 @@ int main(int argc, char *argv[]) {
 	wl_list_init(&runtime_headless_outputs);
 
 	server.wl_display = wl_display_create();
-	wl_event_loop_add_signal(wl_display_get_event_loop(server.wl_display),
-				 SIGCHLD, handle_sigchld, &server);
-	wl_event_loop_add_signal(wl_display_get_event_loop(server.wl_display),
-				 SIGTERM, handle_terminate_signal, &server);
-	wl_event_loop_add_signal(wl_display_get_event_loop(server.wl_display),
-				 SIGINT, handle_terminate_signal, &server);
-	wl_event_loop_add_signal(wl_display_get_event_loop(server.wl_display),
-				 SIGUSR2, handle_headless_output_add, &server);
-	wl_event_loop_add_signal(wl_display_get_event_loop(server.wl_display),
-				 SIGHUP, handle_headless_output_remove,
-				 &server);
-	wl_event_loop_add_signal(wl_display_get_event_loop(server.wl_display),
-				 SIGUSR1, handle_lua_reload, &server);
-	server.backend = wlr_backend_autocreate(
-	    wl_display_get_event_loop(server.wl_display), &server.session);
+	wl_event_loop_add_signal(wl_display_get_event_loop(server.wl_display), SIGCHLD,
+				 handle_sigchld, &server);
+	wl_event_loop_add_signal(wl_display_get_event_loop(server.wl_display), SIGTERM,
+				 handle_terminate_signal, &server);
+	wl_event_loop_add_signal(wl_display_get_event_loop(server.wl_display), SIGINT,
+				 handle_terminate_signal, &server);
+	wl_event_loop_add_signal(wl_display_get_event_loop(server.wl_display), SIGUSR2,
+				 handle_headless_output_add, &server);
+	wl_event_loop_add_signal(wl_display_get_event_loop(server.wl_display), SIGHUP,
+				 handle_headless_output_remove, &server);
+	wl_event_loop_add_signal(wl_display_get_event_loop(server.wl_display), SIGUSR1,
+				 handle_lua_reload, &server);
+	server.backend =
+	    wlr_backend_autocreate(wl_display_get_event_loop(server.wl_display), &server.session);
 	if (server.backend == NULL) {
 		shale_log_error("failed to create wlr_backend");
 		return 1;
@@ -361,83 +336,67 @@ int main(int argc, char *argv[]) {
 	 * continue to use the single linux-dmabuf global. */
 	if (wlr_renderer_get_drm_fd(server.renderer) >= 0 &&
 	    !wlr_drm_create(server.wl_display, server.renderer)) {
-		shale_log_error(
-		    "failed to initialize legacy DRM PRIME buffers");
+		shale_log_error("failed to initialize legacy DRM PRIME buffers");
 		return 1;
 	}
 
-	server.allocator =
-	    wlr_allocator_autocreate(server.backend, server.renderer);
+	server.allocator = wlr_allocator_autocreate(server.backend, server.renderer);
 	if (server.allocator == NULL) {
 		shale_log_error("failed to create wlr_allocator");
 		return 1;
 	}
 
-	server.compositor =
-	    wlr_compositor_create(server.wl_display, 5, server.renderer);
+	server.compositor = wlr_compositor_create(server.wl_display, 5, server.renderer);
 	wlr_subcompositor_create(server.wl_display);
 	wlr_data_device_manager_create(server.wl_display);
 	server.viewporter = wlr_viewporter_create(server.wl_display);
-	server.presentation =
-	    wlr_presentation_create(server.wl_display, server.backend, 2);
+	server.presentation = wlr_presentation_create(server.wl_display, server.backend, 2);
 	server.fractional_scale_manager =
 	    wlr_fractional_scale_manager_v1_create(server.wl_display, 1);
 	server.alpha_modifier = wlr_alpha_modifier_v1_create(server.wl_display);
-	server.linux_dmabuf = wlr_linux_dmabuf_v1_create_with_renderer(
-	    server.wl_display, 5, server.renderer);
+	server.linux_dmabuf =
+	    wlr_linux_dmabuf_v1_create_with_renderer(server.wl_display, 5, server.renderer);
 	/* Export only the next newly composed output buffer. The session lock
 	 * layer therefore covers this path just as it covers screencopy. */
 	if (!wlr_export_dmabuf_manager_v1_create(server.wl_display)) {
 		shale_log_error("failed to initialize DMA-BUF output export");
 		return 1;
 	}
-	server.screencopy_manager =
-	    wlr_screencopy_manager_v1_create(server.wl_display);
-	server.foreign_toplevel_manager =
-	    wlr_foreign_toplevel_manager_v1_create(server.wl_display);
+	server.screencopy_manager = wlr_screencopy_manager_v1_create(server.wl_display);
+	server.foreign_toplevel_manager = wlr_foreign_toplevel_manager_v1_create(server.wl_display);
 	server.ext_foreign_toplevel_list =
 	    wlr_ext_foreign_toplevel_list_v1_create(server.wl_display, 1);
 	server.ext_image_copy_capture_manager =
 	    wlr_ext_image_copy_capture_manager_v1_create(server.wl_display, 1);
 	server.ext_output_image_capture_source_manager =
-	    wlr_ext_output_image_capture_source_manager_v1_create(
-		server.wl_display, 1);
+	    wlr_ext_output_image_capture_source_manager_v1_create(server.wl_display, 1);
 	server.ext_foreign_toplevel_image_capture_source_manager =
-	    wlr_ext_foreign_toplevel_image_capture_source_manager_v1_create(
-		server.wl_display, 1);
+	    wlr_ext_foreign_toplevel_image_capture_source_manager_v1_create(server.wl_display, 1);
 	if (server.ext_foreign_toplevel_image_capture_source_manager != NULL) {
-		server.ext_foreign_toplevel_image_capture_source_request
-		    .notify =
+		server.ext_foreign_toplevel_image_capture_source_request.notify =
 		    handle_ext_foreign_toplevel_image_capture_source_request;
 		wl_signal_add(
-		    &server.ext_foreign_toplevel_image_capture_source_manager
-			 ->events.new_request,
+		    &server.ext_foreign_toplevel_image_capture_source_manager->events.new_request,
 		    &server.ext_foreign_toplevel_image_capture_source_request);
 	}
-	server.security_context_manager =
-	    wlr_security_context_manager_v1_create(server.wl_display);
+	server.security_context_manager = wlr_security_context_manager_v1_create(server.wl_display);
 	if (server.security_context_manager == NULL) {
 		shale_log_error("failed to create security context manager");
 		return 1;
 	}
-	wl_display_set_global_filter(server.wl_display, shale_filter_global,
-				     &server);
+	wl_display_set_global_filter(server.wl_display, shale_filter_global, &server);
 	server.single_pixel_buffer_manager =
 	    wlr_single_pixel_buffer_manager_v1_create(server.wl_display);
-	server.gamma_control_manager =
-	    wlr_gamma_control_manager_v1_create(server.wl_display);
-	server.session_lock_manager =
-	    wlr_session_lock_manager_v1_create(server.wl_display);
-	server.data_control_manager =
-	    wlr_data_control_manager_v1_create(server.wl_display);
+	server.gamma_control_manager = wlr_gamma_control_manager_v1_create(server.wl_display);
+	server.session_lock_manager = wlr_session_lock_manager_v1_create(server.wl_display);
+	server.data_control_manager = wlr_data_control_manager_v1_create(server.wl_display);
 	server.idle_notifier = wlr_idle_notifier_v1_create(server.wl_display);
-	server.cursor_shape_manager =
-	    wlr_cursor_shape_manager_v1_create(server.wl_display, 1);
+	server.cursor_shape_manager = wlr_cursor_shape_manager_v1_create(server.wl_display, 1);
 	server.tablet_manager = wlr_tablet_v2_create(server.wl_display);
 
 	server.output_layout = wlr_output_layout_create(server.wl_display);
-	server.xdg_output_manager = wlr_xdg_output_manager_v1_create(
-	    server.wl_display, server.output_layout);
+	server.xdg_output_manager =
+	    wlr_xdg_output_manager_v1_create(server.wl_display, server.output_layout);
 
 	server.scene = wlr_scene_create();
 	if (server.scene == NULL || !shale_fx_scene_init(&server)) {
@@ -453,14 +412,13 @@ int main(int argc, char *argv[]) {
 	    WP_COLOR_MANAGER_V1_TRANSFER_FUNCTION_GAMMA22};
 	const enum wp_color_manager_v1_primaries color_primaries[] = {
 	    WP_COLOR_MANAGER_V1_PRIMARIES_SRGB};
-	struct wlr_color_manager_v1_options color_options = {
-	    .features.parametric = true,
-	    .render_intents = color_intents,
-	    .render_intents_len = 1,
-	    .transfer_functions = color_tfs,
-	    .transfer_functions_len = 1,
-	    .primaries = color_primaries,
-	    .primaries_len = 1};
+	struct wlr_color_manager_v1_options color_options = {.features.parametric = true,
+							     .render_intents = color_intents,
+							     .render_intents_len = 1,
+							     .transfer_functions = color_tfs,
+							     .transfer_functions_len = 1,
+							     .primaries = color_primaries,
+							     .primaries_len = 1};
 	struct wlr_color_manager_v1 *color_manager =
 	    wlr_color_manager_v1_create(server.wl_display, 1, &color_options);
 	if (!color_manager) {
@@ -470,15 +428,12 @@ int main(int argc, char *argv[]) {
 	wlr_scene_set_color_manager_v1(server.scene, color_manager);
 
 	if (server.linux_dmabuf != NULL) {
-		wlr_scene_set_linux_dmabuf_v1(server.scene,
-					      server.linux_dmabuf);
+		wlr_scene_set_linux_dmabuf_v1(server.scene, server.linux_dmabuf);
 	}
 	if (server.gamma_control_manager != NULL) {
-		wlr_scene_set_gamma_control_manager_v1(
-		    server.scene, server.gamma_control_manager);
+		wlr_scene_set_gamma_control_manager_v1(server.scene, server.gamma_control_manager);
 	}
-	server.scene_layout =
-	    wlr_scene_attach_output_layout(server.scene, server.output_layout);
+	server.scene_layout = wlr_scene_attach_output_layout(server.scene, server.output_layout);
 
 	shale_config_init(&server);
 	shale_fx_blur_configure(&server);
@@ -531,8 +486,7 @@ int main(int argc, char *argv[]) {
 		shale_add_headless_outputs(server.backend, extra_outputs);
 	}
 
-	if (getenv("SHALE_RENDER_TIMER") != NULL &&
-	    !wlr_renderer_is_pixman(server.renderer)) {
+	if (getenv("SHALE_RENDER_TIMER") != NULL && !wlr_renderer_is_pixman(server.renderer)) {
 		server.render_timer = wlr_render_timer_create(server.renderer);
 	}
 
@@ -574,8 +528,7 @@ int main(int argc, char *argv[]) {
 	 * before freeing the scene so display teardown cannot call freed
 	 * memory. */
 	if (server.scene->color_manager_v1) {
-		wl_list_remove(
-		    &server.scene->WLR_PRIVATE.color_manager_v1_destroy.link);
+		wl_list_remove(&server.scene->WLR_PRIVATE.color_manager_v1_destroy.link);
 		server.scene->color_manager_v1 = NULL;
 	}
 	wlr_scene_node_destroy(&server.scene->tree.node);

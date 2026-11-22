@@ -8,8 +8,7 @@ static struct wlr_output_mode *expected_mode;
 static int expected_width, expected_height, expected_refresh;
 static unsigned observed;
 static bool inspect_state(struct wlr_backend *backend,
-			  const struct wlr_backend_output_state *states,
-			  size_t len) {
+			  const struct wlr_backend_output_state *states, size_t len) {
 	(void)backend;
 	if (len != 1 || !(states[0].base.committed & WLR_OUTPUT_STATE_MODE)) {
 		return false;
@@ -40,30 +39,25 @@ int main(void) {
 	wl_list_init(&output.modes);
 	struct wlr_output_mode preferred = {
 	    .width = 2560, .height = 1440, .refresh = 60000, .preferred = true};
-	struct wlr_output_mode fast = {
-	    .width = 2560, .height = 1440, .refresh = 144000};
+	struct wlr_output_mode fast = {.width = 2560, .height = 1440, .refresh = 144000};
 	wl_list_insert(&output.modes, &preferred.link);
 	wl_list_insert(&output.modes, &fast.link);
 	struct shale_output wrapper = {.wlr_output = &output};
 	wl_list_insert(&server.outputs, &wrapper.link);
-	struct shale_output_config config = {
-	    .has_mode = true, .width = 2560, .height = 1440};
+	struct shale_output_config config = {.has_mode = true, .width = 2560, .height = 1440};
 	char err[128];
 	expected_mode = &preferred;
-	if (shale_output_configure(&server, &wrapper, &config, err,
-				   sizeof(err))) {
+	if (shale_output_configure(&server, &wrapper, &config, err, sizeof(err))) {
 		return 1;
 	}
 	expected_mode = &fast;
 	config.refresh_mhz = 144000;
-	if (shale_output_configure(&server, &wrapper, &config, err,
-				   sizeof(err))) {
+	if (shale_output_configure(&server, &wrapper, &config, err, sizeof(err))) {
 		return 1;
 	}
 	preferred.preferred = false;
 	config.refresh_mhz = 0;
-	if (shale_output_configure(&server, &wrapper, &config, err,
-				   sizeof(err))) {
+	if (shale_output_configure(&server, &wrapper, &config, err, sizeof(err))) {
 		return 1;
 	}
 	expected_mode = NULL;
@@ -71,8 +65,7 @@ int main(void) {
 	expected_height = 1440;
 	expected_refresh = 75000;
 	config.refresh_mhz = 75000;
-	if (shale_output_configure(&server, &wrapper, &config, err,
-				   sizeof(err))) {
+	if (shale_output_configure(&server, &wrapper, &config, err, sizeof(err))) {
 		return 1;
 	}
 	expected_width = 1920;
@@ -81,8 +74,7 @@ int main(void) {
 	config.width = 1920;
 	config.height = 1080;
 	config.refresh_mhz = 0;
-	if (shale_output_configure(&server, &wrapper, &config, err,
-				   sizeof(err))) {
+	if (shale_output_configure(&server, &wrapper, &config, err, sizeof(err))) {
 		return 1;
 	}
 	wl_list_remove(&wrapper.link);
@@ -90,9 +82,7 @@ int main(void) {
 	wl_list_remove(&fast.link);
 	wlr_backend_finish(&backend);
 	if (observed != 5) {
-		fprintf(stderr,
-			"mode preparation: %u/5 expected states observed\n",
-			observed);
+		fprintf(stderr, "mode preparation: %u/5 expected states observed\n", observed);
 		return 1;
 	}
 	puts("output modes: advertised identity, preferred/highest refresh and "

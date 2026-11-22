@@ -49,14 +49,11 @@ static void end(struct gesture_target *target, uint32_t time, bool cancelled) {
 			continue;
 		}
 		if (target->kind == 0) {
-			zwp_pointer_gesture_swipe_v1_send_end(resource, serial,
-							      time, cancelled);
+			zwp_pointer_gesture_swipe_v1_send_end(resource, serial, time, cancelled);
 		} else if (target->kind == 1) {
-			zwp_pointer_gesture_pinch_v1_send_end(resource, serial,
-							      time, cancelled);
+			zwp_pointer_gesture_pinch_v1_send_end(resource, serial, time, cancelled);
 		} else {
-			zwp_pointer_gesture_hold_v1_send_end(resource, serial,
-							     time, cancelled);
+			zwp_pointer_gesture_hold_v1_send_end(resource, serial, time, cancelled);
 		}
 	}
 	wl_list_remove(&target->client_destroy.link);
@@ -66,8 +63,7 @@ static void end(struct gesture_target *target, uint32_t time, bool cancelled) {
 }
 static void client_destroy(struct wl_listener *listener, void *data) {
 	(void)data;
-	struct gesture_target *target =
-	    wl_container_of(listener, target, client_destroy);
+	struct gesture_target *target = wl_container_of(listener, target, client_destroy);
 	wl_list_remove(&target->client_destroy.link);
 	wl_list_init(&target->client_destroy.link);
 	target->client = NULL;
@@ -82,8 +78,7 @@ void shale_gestures_cancel(struct shale_server *server) {
 	}
 }
 static void focus_changed(struct wl_listener *listener, void *data) {
-	struct shale_gestures *gestures =
-	    wl_container_of(listener, gestures, pointer_focus);
+	struct shale_gestures *gestures = wl_container_of(listener, gestures, pointer_focus);
 	struct wlr_seat_pointer_focus_change_event *event = data;
 	for (unsigned i = 0; i < 3; i++) {
 		if (gestures->targets[i].surface != event->new_surface) {
@@ -91,8 +86,7 @@ static void focus_changed(struct wl_listener *listener, void *data) {
 		}
 	}
 }
-static void begin(struct gesture_target *target, uint32_t time,
-		  uint32_t fingers) {
+static void begin(struct gesture_target *target, uint32_t time, uint32_t fingers) {
 	struct shale_server *server = target->owner->server;
 	shale_gestures_cancel(server);
 	if (!allowed(server) || !server->seat->pointer_state.focused_surface ||
@@ -104,19 +98,18 @@ static void begin(struct gesture_target *target, uint32_t time,
 	target->client_destroy.notify = client_destroy;
 	wl_client_add_destroy_listener(target->client, &target->client_destroy);
 	if (target->kind == 0) {
-		wlr_pointer_gestures_v1_send_swipe_begin(
-		    target->owner->manager, server->seat, time, fingers);
+		wlr_pointer_gestures_v1_send_swipe_begin(target->owner->manager, server->seat, time,
+							 fingers);
 	} else if (target->kind == 1) {
-		wlr_pointer_gestures_v1_send_pinch_begin(
-		    target->owner->manager, server->seat, time, fingers);
+		wlr_pointer_gestures_v1_send_pinch_begin(target->owner->manager, server->seat, time,
+							 fingers);
 	} else {
-		wlr_pointer_gestures_v1_send_hold_begin(
-		    target->owner->manager, server->seat, time, fingers);
+		wlr_pointer_gestures_v1_send_hold_begin(target->owner->manager, server->seat, time,
+							fingers);
 	}
 }
 static void event(struct wl_listener *listener, void *data) {
-	struct gesture_listener *bridge =
-	    wl_container_of(listener, bridge, listener);
+	struct gesture_listener *bridge = wl_container_of(listener, bridge, listener);
 	struct shale_gestures *g = bridge->owner;
 	shale_input_activity(g->server, g->server->seat);
 	if (!allowed(g->server)) {
@@ -132,9 +125,8 @@ static void event(struct wl_listener *listener, void *data) {
 	case 1: {
 		struct wlr_pointer_swipe_update_event *e = data;
 		if (g->targets[0].client) {
-			wlr_pointer_gestures_v1_send_swipe_update(
-			    g->manager, g->server->seat, e->time_msec, e->dx,
-			    e->dy);
+			wlr_pointer_gestures_v1_send_swipe_update(g->manager, g->server->seat,
+								  e->time_msec, e->dx, e->dy);
 		}
 		break;
 	}
@@ -151,9 +143,9 @@ static void event(struct wl_listener *listener, void *data) {
 	case 4: {
 		struct wlr_pointer_pinch_update_event *e = data;
 		if (g->targets[1].client) {
-			wlr_pointer_gestures_v1_send_pinch_update(
-			    g->manager, g->server->seat, e->time_msec, e->dx,
-			    e->dy, e->scale, e->rotation);
+			wlr_pointer_gestures_v1_send_pinch_update(g->manager, g->server->seat,
+								  e->time_msec, e->dx, e->dy,
+								  e->scale, e->rotation);
 		}
 		break;
 	}
@@ -197,21 +189,16 @@ bool shale_gestures_init(struct shale_server *server) {
 	}
 	if (server->cursor) {
 		struct wl_signal *signals[] = {
-		    &server->cursor->events.swipe_begin,
-		    &server->cursor->events.swipe_update,
-		    &server->cursor->events.swipe_end,
-		    &server->cursor->events.pinch_begin,
-		    &server->cursor->events.pinch_update,
-		    &server->cursor->events.pinch_end,
-		    &server->cursor->events.hold_begin,
-		    &server->cursor->events.hold_end};
+		    &server->cursor->events.swipe_begin,  &server->cursor->events.swipe_update,
+		    &server->cursor->events.swipe_end,	  &server->cursor->events.pinch_begin,
+		    &server->cursor->events.pinch_update, &server->cursor->events.pinch_end,
+		    &server->cursor->events.hold_begin,	  &server->cursor->events.hold_end};
 		for (unsigned i = 0; i < 8; i++) {
 			wl_signal_add(signals[i], &g->listeners[i].listener);
 		}
 	}
 	g->pointer_focus.notify = focus_changed;
-	wl_signal_add(&server->seat->pointer_state.events.focus_change,
-		      &g->pointer_focus);
+	wl_signal_add(&server->seat->pointer_state.events.focus_change, &g->pointer_focus);
 	return true;
 }
 void shale_gestures_finish(struct shale_server *server) {

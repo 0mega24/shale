@@ -13,10 +13,8 @@ static bool dir_word(const char *w, int *out) {
 	static const struct {
 		const char *name;
 		enum shale_dir dir;
-	} dirs[] = {{"west", DIR_WEST},
-		    {"east", DIR_EAST},
-		    {"north", DIR_NORTH},
-		    {"south", DIR_SOUTH}};
+	} dirs[] = {
+	    {"west", DIR_WEST}, {"east", DIR_EAST}, {"north", DIR_NORTH}, {"south", DIR_SOUTH}};
 	for (size_t i = 0; i < sizeof(dirs) / sizeof(dirs[0]); i++) {
 		if (strcmp(w, dirs[i].name) == 0) {
 			*out = dirs[i].dir;
@@ -31,38 +29,29 @@ static bool is_filter_word(const char *w) {
 	if (w[0] == '~' || w[0] == '!') {
 		s = w + 1;
 	}
-	return strcmp(s, "floating") == 0 || strcmp(s, "tiled") == 0 ||
-	       strcmp(s, "hidden") == 0 || strcmp(s, "urgent") == 0 ||
-	       strcmp(s, "leaf") == 0 || strcmp(s, "window") == 0 ||
-	       strcmp(s, "sticky") == 0 || strcmp(s, "private") == 0 ||
-	       strcmp(s, "locked") == 0 || strcmp(s, "marked") == 0 ||
-	       strcmp(s, "scratch") == 0;
+	return strcmp(s, "floating") == 0 || strcmp(s, "tiled") == 0 || strcmp(s, "hidden") == 0 ||
+	       strcmp(s, "urgent") == 0 || strcmp(s, "leaf") == 0 || strcmp(s, "window") == 0 ||
+	       strcmp(s, "sticky") == 0 || strcmp(s, "private") == 0 || strcmp(s, "locked") == 0 ||
+	       strcmp(s, "marked") == 0 || strcmp(s, "scratch") == 0;
 }
 
 static bool is_event_type_word(const char *w) {
-	return strcmp(w, "monitor_connect") == 0 ||
-	       strcmp(w, "monitor_disconnect") == 0 ||
-	       strcmp(w, "monitor_focus") == 0 ||
-	       strcmp(w, "monitor_primary") == 0 ||
-	       strcmp(w, "desktop_focus") == 0 ||
-	       strcmp(w, "desktop_layout") == 0 || strcmp(w, "node_add") == 0 ||
-	       strcmp(w, "node_remove") == 0 || strcmp(w, "node_swap") == 0 ||
-	       strcmp(w, "node_transfer") == 0 ||
-	       strcmp(w, "node_focus") == 0 ||
-	       strcmp(w, "node_activate") == 0 ||
+	return strcmp(w, "monitor_connect") == 0 || strcmp(w, "monitor_disconnect") == 0 ||
+	       strcmp(w, "monitor_focus") == 0 || strcmp(w, "monitor_primary") == 0 ||
+	       strcmp(w, "desktop_focus") == 0 || strcmp(w, "desktop_layout") == 0 ||
+	       strcmp(w, "node_add") == 0 || strcmp(w, "node_remove") == 0 ||
+	       strcmp(w, "node_swap") == 0 || strcmp(w, "node_transfer") == 0 ||
+	       strcmp(w, "node_focus") == 0 || strcmp(w, "node_activate") == 0 ||
 	       strcmp(w, "node_presel") == 0 || strcmp(w, "node_stack") == 0 ||
-	       strcmp(w, "node_geometry") == 0 ||
-	       strcmp(w, "node_state") == 0 || strcmp(w, "node_flag") == 0 ||
-	       strcmp(w, "pointer_action") == 0 || strcmp(w, "report") == 0 ||
-	       strcmp(w, "config_reload_error") == 0 ||
+	       strcmp(w, "node_geometry") == 0 || strcmp(w, "node_state") == 0 ||
+	       strcmp(w, "node_flag") == 0 || strcmp(w, "pointer_action") == 0 ||
+	       strcmp(w, "report") == 0 || strcmp(w, "config_reload_error") == 0 ||
 	       strcmp(w, "idle_state") == 0 || strcmp(w, "role_park") == 0 ||
-	       strcmp(w, "role_collapse") == 0 ||
-	       strcmp(w, "role_move_to_fallback") == 0 ||
+	       strcmp(w, "role_collapse") == 0 || strcmp(w, "role_move_to_fallback") == 0 ||
 	       strcmp(w, "role_restore") == 0;
 }
 
-static bool parse_selector(const char *tok, struct ipc_selector *sel, char *err,
-			   size_t errlen) {
+static bool parse_selector(const char *tok, struct ipc_selector *sel, char *err, size_t errlen) {
 	memset(sel, 0, sizeof(*sel));
 	sel->present = true;
 
@@ -123,8 +112,7 @@ static bool parse_selector(const char *tok, struct ipc_selector *sel, char *err,
 			continue;
 		}
 		if (!is_filter_word(seg)) {
-			snprintf(err, errlen, "unknown selector modifier '%s'",
-				 seg);
+			snprintf(err, errlen, "unknown selector modifier '%s'", seg);
 			return false;
 		}
 		if (sel->filter_count >= IPC_MAX_FILTERS) {
@@ -165,8 +153,8 @@ static bool parse_selector(const char *tok, struct ipc_selector *sel, char *err,
 	return true;
 }
 
-static bool parse_node(int argc, char **argv, struct ipc_node_command *out,
-		       char *err, size_t errlen) {
+static bool parse_node(int argc, char **argv, struct ipc_node_command *out, char *err,
+		       size_t errlen) {
 	memset(out, 0, sizeof(*out));
 	int i = 0;
 	if (i < argc && argv[i][0] != '-') {
@@ -191,8 +179,7 @@ static bool parse_node(int argc, char **argv, struct ipc_node_command *out,
 			act->kind = NACT_FOCUS;
 			i++;
 			if (i < argc && argv[i][0] != '-') {
-				if (!parse_selector(argv[i], &act->sel, err,
-						    errlen)) {
+				if (!parse_selector(argv[i], &act->sel, err, errlen)) {
 					return false;
 				}
 				i++;
@@ -203,8 +190,7 @@ static bool parse_node(int argc, char **argv, struct ipc_node_command *out,
 			act->kind = NACT_ACTIVATE;
 			i++;
 			if (i < argc && argv[i][0] != '-') {
-				if (!parse_selector(argv[i], &act->sel, err,
-						    errlen)) {
+				if (!parse_selector(argv[i], &act->sel, err, errlen)) {
 					return false;
 				}
 				i++;
@@ -214,8 +200,7 @@ static bool parse_node(int argc, char **argv, struct ipc_node_command *out,
 		} else if (flag_is(a, "-d", "--to-desktop")) {
 			i++;
 			if (i >= argc) {
-				snprintf(err, errlen,
-					 "-d requires a desktop selector");
+				snprintf(err, errlen, "-d requires a desktop selector");
 				return false;
 			}
 			act->kind = NACT_TO_DESKTOP;
@@ -226,8 +211,7 @@ static bool parse_node(int argc, char **argv, struct ipc_node_command *out,
 		} else if (flag_is(a, "-m", "--to-monitor")) {
 			i++;
 			if (i >= argc) {
-				snprintf(err, errlen,
-					 "-m requires a monitor selector");
+				snprintf(err, errlen, "-m requires a monitor selector");
 				return false;
 			}
 			act->kind = NACT_TO_MONITOR;
@@ -260,8 +244,7 @@ static bool parse_node(int argc, char **argv, struct ipc_node_command *out,
 		} else if (flag_is(a, "-g", "--flag")) {
 			i++;
 			if (i >= argc) {
-				snprintf(err, errlen,
-					 "-g requires FLAG[=on|off|toggle]");
+				snprintf(err, errlen, "-g requires FLAG[=on|off|toggle]");
 				return false;
 			}
 			act->kind = NACT_FLAG;
@@ -282,31 +265,24 @@ static bool parse_node(int argc, char **argv, struct ipc_node_command *out,
 				} else if (strcmp(val, "toggle") == 0) {
 					act->ivalue = 2;
 				} else {
-					snprintf(err, errlen,
-						 "invalid flag value '%s'",
-						 val);
+					snprintf(err, errlen, "invalid flag value '%s'", val);
 					return false;
 				}
 			} else {
 				snprintf(act->str, sizeof(act->str), "%s", v);
 				act->ivalue = 2;
 			}
-			if (strcmp(act->str, "hidden") != 0 &&
-			    strcmp(act->str, "sticky") != 0 &&
-			    strcmp(act->str, "private") != 0 &&
-			    strcmp(act->str, "locked") != 0 &&
-			    strcmp(act->str, "marked") != 0 &&
-			    strcmp(act->str, "urgent") != 0) {
-				snprintf(err, errlen, "unknown node flag '%s'",
-					 act->str);
+			if (strcmp(act->str, "hidden") != 0 && strcmp(act->str, "sticky") != 0 &&
+			    strcmp(act->str, "private") != 0 && strcmp(act->str, "locked") != 0 &&
+			    strcmp(act->str, "marked") != 0 && strcmp(act->str, "urgent") != 0) {
+				snprintf(err, errlen, "unknown node flag '%s'", act->str);
 				return false;
 			}
 			i++;
 		} else if (flag_is(a, "-l", "--layer")) {
 			i++;
 			if (i >= argc) {
-				snprintf(err, errlen,
-					 "-l requires below|normal|above");
+				snprintf(err, errlen, "-l requires below|normal|above");
 				return false;
 			}
 			act->kind = NACT_LAYER;
@@ -317,8 +293,7 @@ static bool parse_node(int argc, char **argv, struct ipc_node_command *out,
 			} else if (strcmp(argv[i], "above") == 0) {
 				act->ivalue = LAYER_ABOVE;
 			} else {
-				snprintf(err, errlen, "invalid layer '%s'",
-					 argv[i]);
+				snprintf(err, errlen, "invalid layer '%s'", argv[i]);
 				return false;
 			}
 			i++;
@@ -338,8 +313,7 @@ static bool parse_node(int argc, char **argv, struct ipc_node_command *out,
 			} else if (strcmp(argv[i], "fullscreen") == 0) {
 				act->ivalue = NODE_FULLSCREEN;
 			} else {
-				snprintf(err, errlen, "invalid state '%s'",
-					 argv[i]);
+				snprintf(err, errlen, "invalid state '%s'", argv[i]);
 				return false;
 			}
 			i++;
@@ -366,8 +340,7 @@ static bool parse_node(int argc, char **argv, struct ipc_node_command *out,
 			} else if (strcmp(v, "south") == 0) {
 				act->d1 = DIR_SOUTH;
 			} else {
-				snprintf(err, errlen,
-					 "invalid presel direction '%s'", v);
+				snprintf(err, errlen, "invalid presel direction '%s'", v);
 				return false;
 			}
 			i++;
@@ -438,9 +411,7 @@ static bool parse_node(int argc, char **argv, struct ipc_node_command *out,
 				} else if (strcmp(argv[i], "west") == 0) {
 					act->ivalue = SHALE_DROP_WEST;
 				} else {
-					snprintf(err, errlen,
-						 "invalid drop zone '%s'",
-						 argv[i]);
+					snprintf(err, errlen, "invalid drop zone '%s'", argv[i]);
 					return false;
 				}
 				i++;
@@ -453,12 +424,9 @@ static bool parse_node(int argc, char **argv, struct ipc_node_command *out,
 			}
 			act->kind = NACT_RESIZE;
 			snprintf(act->str, sizeof(act->str), "%s", argv[i]);
-			if (strcmp(act->str, "left") != 0 &&
-			    strcmp(act->str, "right") != 0 &&
-			    strcmp(act->str, "top") != 0 &&
-			    strcmp(act->str, "bottom") != 0) {
-				snprintf(err, errlen,
-					 "invalid resize side '%s'", act->str);
+			if (strcmp(act->str, "left") != 0 && strcmp(act->str, "right") != 0 &&
+			    strcmp(act->str, "top") != 0 && strcmp(act->str, "bottom") != 0) {
+				snprintf(err, errlen, "invalid resize side '%s'", act->str);
 				return false;
 			}
 			act->d1 = atof(argv[i + 1]);
@@ -467,8 +435,7 @@ static bool parse_node(int argc, char **argv, struct ipc_node_command *out,
 		} else if (flag_is(a, "-F", "--flip")) {
 			i++;
 			if (i >= argc) {
-				snprintf(err, errlen,
-					 "-F requires horizontal|vertical");
+				snprintf(err, errlen, "-F requires horizontal|vertical");
 				return false;
 			}
 			act->kind = NACT_FLIP;
@@ -477,8 +444,7 @@ static bool parse_node(int argc, char **argv, struct ipc_node_command *out,
 			} else if (strcmp(argv[i], "vertical") == 0) {
 				act->ivalue = FLIP_VERTICAL;
 			} else {
-				snprintf(err, errlen, "invalid flip '%s'",
-					 argv[i]);
+				snprintf(err, errlen, "invalid flip '%s'", argv[i]);
 				return false;
 			}
 			i++;
@@ -491,8 +457,7 @@ static bool parse_node(int argc, char **argv, struct ipc_node_command *out,
 		} else if (flag_is(a, "-C", "--circulate")) {
 			i++;
 			if (i >= argc) {
-				snprintf(err, errlen,
-					 "-C requires forward|backward");
+				snprintf(err, errlen, "-C requires forward|backward");
 				return false;
 			}
 			act->kind = NACT_CIRCULATE;
@@ -501,9 +466,7 @@ static bool parse_node(int argc, char **argv, struct ipc_node_command *out,
 			} else if (strcmp(argv[i], "backward") == 0) {
 				act->ivalue = CIRCULATE_BACKWARD;
 			} else {
-				snprintf(err, errlen,
-					 "invalid circulate direction '%s'",
-					 argv[i]);
+				snprintf(err, errlen, "invalid circulate direction '%s'", argv[i]);
 				return false;
 			}
 			i++;
@@ -519,8 +482,7 @@ static bool parse_node(int argc, char **argv, struct ipc_node_command *out,
 		} else if (strcmp(a, "--split") == 0) {
 			i++;
 			if (i + 1 >= argc) {
-				snprintf(err, errlen,
-					 "--split requires DIR COUNT");
+				snprintf(err, errlen, "--split requires DIR COUNT");
 				return false;
 			}
 			act->kind = NACT_SPLIT;
@@ -533,26 +495,21 @@ static bool parse_node(int argc, char **argv, struct ipc_node_command *out,
 			} else if (strcmp(argv[i], "south") == 0) {
 				act->ivalue = DIR_SOUTH;
 			} else {
-				snprintf(err, errlen,
-					 "invalid split direction '%s'",
-					 argv[i]);
+				snprintf(err, errlen, "invalid split direction '%s'", argv[i]);
 				return false;
 			}
 			char *end = NULL;
 			long count = strtol(argv[i + 1], &end, 10);
 			if (*argv[i + 1] == '\0' || *end != '\0') {
-				snprintf(err, errlen,
-					 "--split count must be an integer");
+				snprintf(err, errlen, "--split count must be an integer");
 				return false;
 			}
 			if (count < 2) {
-				snprintf(err, errlen,
-					 "--split count must be at least 2");
+				snprintf(err, errlen, "--split count must be at least 2");
 				return false;
 			}
 			if (count > 256) {
-				snprintf(err, errlen,
-					 "--split count must be at most 256");
+				snprintf(err, errlen, "--split count must be at most 256");
 				return false;
 			}
 			act->d1 = (double)count;
@@ -566,8 +523,7 @@ static bool parse_node(int argc, char **argv, struct ipc_node_command *out,
 	return true;
 }
 
-static bool parse_desktop(int argc, char **argv,
-			  struct ipc_desktop_command *out, char *err,
+static bool parse_desktop(int argc, char **argv, struct ipc_desktop_command *out, char *err,
 			  size_t errlen) {
 	memset(out, 0, sizeof(*out));
 	int i = 0;
@@ -586,16 +542,14 @@ static bool parse_desktop(int argc, char **argv,
 			snprintf(err, errlen, "too many desktop actions");
 			return false;
 		}
-		struct ipc_desktop_action *act =
-		    &out->actions[out->action_count];
+		struct ipc_desktop_action *act = &out->actions[out->action_count];
 		memset(act, 0, sizeof(*act));
 
 		if (flag_is(a, "-f", "--focus")) {
 			act->kind = DACT_FOCUS;
 			i++;
 			if (i < argc && argv[i][0] != '-') {
-				if (!parse_selector(argv[i], &act->sel, err,
-						    errlen)) {
+				if (!parse_selector(argv[i], &act->sel, err, errlen)) {
 					return false;
 				}
 				i++;
@@ -606,8 +560,7 @@ static bool parse_desktop(int argc, char **argv,
 			act->kind = DACT_ACTIVATE;
 			i++;
 			if (i < argc && argv[i][0] != '-') {
-				if (!parse_selector(argv[i], &act->sel, err,
-						    errlen)) {
+				if (!parse_selector(argv[i], &act->sel, err, errlen)) {
 					return false;
 				}
 				i++;
@@ -617,8 +570,7 @@ static bool parse_desktop(int argc, char **argv,
 		} else if (flag_is(a, "-m", "--to-monitor")) {
 			i++;
 			if (i >= argc) {
-				snprintf(err, errlen,
-					 "-m requires a monitor selector");
+				snprintf(err, errlen, "-m requires a monitor selector");
 				return false;
 			}
 			act->kind = DACT_TO_MONITOR;
@@ -640,16 +592,12 @@ static bool parse_desktop(int argc, char **argv,
 		} else if (flag_is(a, "-l", "--layout")) {
 			i++;
 			if (i >= argc) {
-				snprintf(err, errlen,
-					 "-l requires tiled|monocle|next|prev");
+				snprintf(err, errlen, "-l requires tiled|monocle|next|prev");
 				return false;
 			}
-			if (strcmp(argv[i], "tiled") != 0 &&
-			    strcmp(argv[i], "monocle") != 0 &&
-			    strcmp(argv[i], "next") != 0 &&
-			    strcmp(argv[i], "prev") != 0) {
-				snprintf(err, errlen, "invalid layout '%s'",
-					 argv[i]);
+			if (strcmp(argv[i], "tiled") != 0 && strcmp(argv[i], "monocle") != 0 &&
+			    strcmp(argv[i], "next") != 0 && strcmp(argv[i], "prev") != 0) {
+				snprintf(err, errlen, "invalid layout '%s'", argv[i]);
 				return false;
 			}
 			act->kind = DACT_LAYOUT;
@@ -674,8 +622,7 @@ static bool parse_desktop(int argc, char **argv,
 			act->kind = DACT_ADD_VOID;
 			i++;
 			if (i < argc && argv[i][0] != '-') {
-				if (!parse_selector(argv[i], &act->sel, err,
-						    errlen)) {
+				if (!parse_selector(argv[i], &act->sel, err, errlen)) {
 					return false;
 				}
 				i++;
@@ -691,8 +638,7 @@ static bool parse_desktop(int argc, char **argv,
 	return true;
 }
 
-static bool parse_monitor(int argc, char **argv,
-			  struct ipc_monitor_command *out, char *err,
+static bool parse_monitor(int argc, char **argv, struct ipc_monitor_command *out, char *err,
 			  size_t errlen) {
 	memset(out, 0, sizeof(*out));
 	int i = 0;
@@ -711,16 +657,14 @@ static bool parse_monitor(int argc, char **argv,
 			snprintf(err, errlen, "too many monitor actions");
 			return false;
 		}
-		struct ipc_monitor_action *act =
-		    &out->actions[out->action_count];
+		struct ipc_monitor_action *act = &out->actions[out->action_count];
 		memset(act, 0, sizeof(*act));
 
 		if (flag_is(a, "-f", "--focus")) {
 			act->kind = MACT_FOCUS;
 			i++;
 			if (i < argc && argv[i][0] != '-') {
-				if (!parse_selector(argv[i], &act->sel, err,
-						    errlen)) {
+				if (!parse_selector(argv[i], &act->sel, err, errlen)) {
 					return false;
 				}
 				i++;
@@ -730,46 +674,34 @@ static bool parse_monitor(int argc, char **argv,
 		} else if (flag_is(a, "-d", "--reset-desktops")) {
 			act->kind = MACT_RESET_DESKTOPS;
 			i++;
-			while (i < argc && argv[i][0] != '-' &&
-			       act->name_count < IPC_MAX_NAMES) {
-				snprintf(act->names[act->name_count++], 64,
-					 "%s", argv[i]);
+			while (i < argc && argv[i][0] != '-' && act->name_count < IPC_MAX_NAMES) {
+				snprintf(act->names[act->name_count++], 64, "%s", argv[i]);
 				i++;
 			}
 			if (act->name_count == 0) {
-				snprintf(
-				    err, errlen,
-				    "-d requires at least one desktop name");
+				snprintf(err, errlen, "-d requires at least one desktop name");
 				return false;
 			}
 		} else if (flag_is(a, "-a", "--add-desktops")) {
 			act->kind = MACT_ADD_DESKTOPS;
 			i++;
-			while (i < argc && argv[i][0] != '-' &&
-			       act->name_count < IPC_MAX_NAMES) {
-				snprintf(act->names[act->name_count++], 64,
-					 "%s", argv[i]);
+			while (i < argc && argv[i][0] != '-' && act->name_count < IPC_MAX_NAMES) {
+				snprintf(act->names[act->name_count++], 64, "%s", argv[i]);
 				i++;
 			}
 			if (act->name_count == 0) {
-				snprintf(
-				    err, errlen,
-				    "-a requires at least one desktop name");
+				snprintf(err, errlen, "-a requires at least one desktop name");
 				return false;
 			}
 		} else if (flag_is(a, "-o", "--reorder-desktops")) {
 			act->kind = MACT_REORDER_DESKTOPS;
 			i++;
-			while (i < argc && argv[i][0] != '-' &&
-			       act->name_count < IPC_MAX_NAMES) {
-				snprintf(act->names[act->name_count++], 64,
-					 "%s", argv[i]);
+			while (i < argc && argv[i][0] != '-' && act->name_count < IPC_MAX_NAMES) {
+				snprintf(act->names[act->name_count++], 64, "%s", argv[i]);
 				i++;
 			}
 			if (act->name_count == 0) {
-				snprintf(
-				    err, errlen,
-				    "-o requires at least one desktop name");
+				snprintf(err, errlen, "-o requires at least one desktop name");
 				return false;
 			}
 		} else if (flag_is(a, "-s", "--swap")) {
@@ -795,8 +727,7 @@ static bool parse_monitor(int argc, char **argv,
 		} else if (strcmp(a, "--mode") == 0) {
 			i++;
 			if (i >= argc) {
-				snprintf(err, errlen,
-					 "--mode requires WxH@RATEHz");
+				snprintf(err, errlen, "--mode requires WxH@RATEHz");
 				return false;
 			}
 			act->kind = MACT_MODE;
@@ -805,8 +736,7 @@ static bool parse_monitor(int argc, char **argv,
 		} else if (strcmp(a, "--scale") == 0) {
 			i++;
 			if (i >= argc) {
-				snprintf(err, errlen,
-					 "--scale requires a factor");
+				snprintf(err, errlen, "--scale requires a factor");
 				return false;
 			}
 			act->kind = MACT_SCALE;
@@ -817,8 +747,7 @@ static bool parse_monitor(int argc, char **argv,
 				snprintf(err, errlen,
 					 "--scale requires a factor from %.1f "
 					 "to %.1f, got '%s'",
-					 SHALE_OUTPUT_SCALE_MIN,
-					 SHALE_OUTPUT_SCALE_MAX, argv[i]);
+					 SHALE_OUTPUT_SCALE_MIN, SHALE_OUTPUT_SCALE_MAX, argv[i]);
 				return false;
 			}
 			i++;
@@ -830,8 +759,7 @@ static bool parse_monitor(int argc, char **argv,
 			}
 			int x = 0, y = 0;
 			if (sscanf(argv[i], "%d,%d", &x, &y) != 2) {
-				snprintf(err, errlen,
-					 "invalid --pos value '%s'", argv[i]);
+				snprintf(err, errlen, "invalid --pos value '%s'", argv[i]);
 				return false;
 			}
 			act->kind = MACT_POS;
@@ -841,15 +769,12 @@ static bool parse_monitor(int argc, char **argv,
 		} else if (strcmp(a, "--transform") == 0) {
 			i++;
 			if (i >= argc) {
-				snprintf(err, errlen,
-					 "--transform requires a value");
+				snprintf(err, errlen, "--transform requires a value");
 				return false;
 			}
 			enum wl_output_transform transform;
-			if (!shale_output_transform_parse(argv[i],
-							  &transform)) {
-				snprintf(err, errlen, "invalid transform '%s'",
-					 argv[i]);
+			if (!shale_output_transform_parse(argv[i], &transform)) {
+				snprintf(err, errlen, "invalid transform '%s'", argv[i]);
 				return false;
 			}
 			act->kind = MACT_TRANSFORM;
@@ -857,10 +782,9 @@ static bool parse_monitor(int argc, char **argv,
 			i++;
 		} else if (strcmp(a, "--enabled") == 0) {
 			i++;
-			if (i >= argc || (strcmp(argv[i], "true") != 0 &&
-					  strcmp(argv[i], "false") != 0)) {
-				snprintf(err, errlen,
-					 "--enabled requires true or false");
+			if (i >= argc ||
+			    (strcmp(argv[i], "true") != 0 && strcmp(argv[i], "false") != 0)) {
+				snprintf(err, errlen, "--enabled requires true or false");
 				return false;
 			}
 			act->kind = MACT_ENABLED;
@@ -879,8 +803,7 @@ static bool parse_monitor(int argc, char **argv,
 			}
 			act->kind = MACT_MIRROR;
 			act->enabled = strcmp(argv[i], "off") != 0;
-			if (act->enabled &&
-			    !parse_selector(argv[i], &act->sel, err, errlen)) {
+			if (act->enabled && !parse_selector(argv[i], &act->sel, err, errlen)) {
 				return false;
 			}
 			i++;
@@ -893,8 +816,8 @@ static bool parse_monitor(int argc, char **argv,
 	return true;
 }
 
-static bool parse_group(int argc, char **argv, struct ipc_group_command *out,
-			char *err, size_t errlen) {
+static bool parse_group(int argc, char **argv, struct ipc_group_command *out, char *err,
+			size_t errlen) {
 	memset(out, 0, sizeof(*out));
 	int i = 0;
 
@@ -903,59 +826,49 @@ static bool parse_group(int argc, char **argv, struct ipc_group_command *out,
 		if (flag_is(a, "-r", "--role")) {
 			i++;
 			if (i + 1 >= argc) {
-				snprintf(err, errlen,
-					 "-r requires NAME IDENTITY");
+				snprintf(err, errlen, "-r requires NAME IDENTITY");
 				return false;
 			}
 			if (out->action_count >= 8) {
 				snprintf(err, errlen, "too many group actions");
 				return false;
 			}
-			struct ipc_group_action *act =
-			    &out->actions[out->action_count];
+			struct ipc_group_action *act = &out->actions[out->action_count];
 			memset(act, 0, sizeof(*act));
 			act->kind = GACT_DEFINE_ROLE;
-			snprintf(act->role_name, sizeof(act->role_name), "%s",
-				 argv[i]);
-			snprintf(act->identity_or_policy,
-				 sizeof(act->identity_or_policy), "%s",
+			snprintf(act->role_name, sizeof(act->role_name), "%s", argv[i]);
+			snprintf(act->identity_or_policy, sizeof(act->identity_or_policy), "%s",
 				 argv[i + 1]);
 			out->action_count++;
 			i += 2;
 		} else if (strcmp(a, "--policy") == 0) {
 			i++;
 			if (i + 1 >= argc) {
-				snprintf(err, errlen,
-					 "--policy requires NAME POLICY");
+				snprintf(err, errlen, "--policy requires NAME POLICY");
 				return false;
 			}
 			const char *policy = argv[i + 1];
-			if (strcmp(policy, "park") != 0 &&
-			    strcmp(policy, "collapse") != 0 &&
+			if (strcmp(policy, "park") != 0 && strcmp(policy, "collapse") != 0 &&
 			    strcmp(policy, "move_to_fallback") != 0) {
-				snprintf(err, errlen, "invalid policy '%s'",
-					 policy);
+				snprintf(err, errlen, "invalid policy '%s'", policy);
 				return false;
 			}
 			if (out->action_count >= 8) {
 				snprintf(err, errlen, "too many group actions");
 				return false;
 			}
-			struct ipc_group_action *act =
-			    &out->actions[out->action_count];
+			struct ipc_group_action *act = &out->actions[out->action_count];
 			memset(act, 0, sizeof(*act));
 			act->kind = GACT_ROLE_POLICY;
-			snprintf(act->role_name, sizeof(act->role_name), "%s",
-				 argv[i]);
-			snprintf(act->identity_or_policy,
-				 sizeof(act->identity_or_policy), "%s", policy);
+			snprintf(act->role_name, sizeof(act->role_name), "%s", argv[i]);
+			snprintf(act->identity_or_policy, sizeof(act->identity_or_policy), "%s",
+				 policy);
 			out->action_count++;
 			i += 2;
 		} else if (strcmp(a, "--fallback") == 0) {
 			i++;
 			if (i + 1 >= argc) {
-				snprintf(err, errlen,
-					 "--fallback requires NAME ROLE");
+				snprintf(err, errlen, "--fallback requires NAME ROLE");
 				return false;
 			}
 			const char *name = argv[i];
@@ -966,23 +879,18 @@ static bool parse_group(int argc, char **argv, struct ipc_group_command *out,
 			}
 			if (prev != NULL && prev->kind == GACT_ROLE_POLICY &&
 			    strcmp(prev->role_name, name) == 0) {
-				snprintf(prev->fallback_role,
-					 sizeof(prev->fallback_role), "%s",
+				snprintf(prev->fallback_role, sizeof(prev->fallback_role), "%s",
 					 role);
 			} else {
 				if (out->action_count >= 8) {
-					snprintf(err, errlen,
-						 "too many group actions");
+					snprintf(err, errlen, "too many group actions");
 					return false;
 				}
-				struct ipc_group_action *act =
-				    &out->actions[out->action_count];
+				struct ipc_group_action *act = &out->actions[out->action_count];
 				memset(act, 0, sizeof(*act));
 				act->kind = GACT_ROLE_POLICY;
-				snprintf(act->role_name, sizeof(act->role_name),
-					 "%s", name);
-				snprintf(act->fallback_role,
-					 sizeof(act->fallback_role), "%s",
+				snprintf(act->role_name, sizeof(act->role_name), "%s", name);
+				snprintf(act->fallback_role, sizeof(act->fallback_role), "%s",
 					 role);
 				out->action_count++;
 			}
@@ -990,23 +898,19 @@ static bool parse_group(int argc, char **argv, struct ipc_group_command *out,
 		} else if (flag_is(a, "-g", "--group")) {
 			i++;
 			if (i >= argc) {
-				snprintf(err, errlen,
-					 "-g requires NAME MEMBER...");
+				snprintf(err, errlen, "-g requires NAME MEMBER...");
 				return false;
 			}
 			if (out->action_count >= 8) {
 				snprintf(err, errlen, "too many group actions");
 				return false;
 			}
-			struct ipc_group_action *act =
-			    &out->actions[out->action_count];
+			struct ipc_group_action *act = &out->actions[out->action_count];
 			memset(act, 0, sizeof(*act));
 			act->kind = GACT_DEFINE_GROUP;
-			snprintf(act->group_name, sizeof(act->group_name), "%s",
-				 argv[i]);
+			snprintf(act->group_name, sizeof(act->group_name), "%s", argv[i]);
 			i++;
-			while (i < argc && argv[i][0] != '-' &&
-			       act->member_count < IPC_MAX_NAMES) {
+			while (i < argc && argv[i][0] != '-' && act->member_count < IPC_MAX_NAMES) {
 				char *sep = strchr(argv[i], ':');
 				if (sep == NULL) {
 					snprintf(err, errlen,
@@ -1017,64 +921,51 @@ static bool parse_group(int argc, char **argv, struct ipc_group_command *out,
 				}
 				size_t rolelen = (size_t)(sep - argv[i]);
 				if (rolelen >= sizeof(act->member_roles[0])) {
-					rolelen =
-					    sizeof(act->member_roles[0]) - 1;
+					rolelen = sizeof(act->member_roles[0]) - 1;
 				}
-				memcpy(act->member_roles[act->member_count],
-				       argv[i], rolelen);
-				act->member_roles[act->member_count][rolelen] =
-				    '\0';
-				snprintf(
-				    act->member_desktops[act->member_count],
-				    sizeof(act->member_desktops[0]), "%s",
-				    sep + 1);
+				memcpy(act->member_roles[act->member_count], argv[i], rolelen);
+				act->member_roles[act->member_count][rolelen] = '\0';
+				snprintf(act->member_desktops[act->member_count],
+					 sizeof(act->member_desktops[0]), "%s", sep + 1);
 				act->member_count++;
 				i++;
 			}
 			if (act->member_count == 0) {
-				snprintf(err, errlen,
-					 "-g requires at least one member");
+				snprintf(err, errlen, "-g requires at least one member");
 				return false;
 			}
 			out->action_count++;
 		} else if (flag_is(a, "-a", "--activate")) {
 			i++;
 			if (i >= argc) {
-				snprintf(err, errlen,
-					 "-a requires a group NAME");
+				snprintf(err, errlen, "-a requires a group NAME");
 				return false;
 			}
 			if (out->action_count >= 8) {
 				snprintf(err, errlen, "too many group actions");
 				return false;
 			}
-			struct ipc_group_action *act =
-			    &out->actions[out->action_count];
+			struct ipc_group_action *act = &out->actions[out->action_count];
 			memset(act, 0, sizeof(*act));
 			act->kind = GACT_ACTIVATE;
-			snprintf(act->group_name, sizeof(act->group_name), "%s",
-				 argv[i]);
+			snprintf(act->group_name, sizeof(act->group_name), "%s", argv[i]);
 			out->action_count++;
 			i++;
 		} else if (flag_is(a, "-m", "--move")) {
 			i++;
 			if (i + 1 >= argc) {
-				snprintf(err, errlen,
-					 "-m requires ROLE MONITOR_SEL");
+				snprintf(err, errlen, "-m requires ROLE MONITOR_SEL");
 				return false;
 			}
 			if (out->action_count >= 8) {
 				snprintf(err, errlen, "too many group actions");
 				return false;
 			}
-			struct ipc_group_action *act =
-			    &out->actions[out->action_count];
+			struct ipc_group_action *act = &out->actions[out->action_count];
 			memset(act, 0, sizeof(*act));
 			act->kind = GACT_RECLAIM;
-			snprintf(act->role_name, sizeof(act->role_name), "%s",
-				 argv[i]);
-			if (!parse_selector(argv[i + 1], &act->sel, err,
-					    errlen)) {
+			snprintf(act->role_name, sizeof(act->role_name), "%s", argv[i]);
+			if (!parse_selector(argv[i + 1], &act->sel, err, errlen)) {
 				return false;
 			}
 			out->action_count++;
@@ -1087,8 +978,8 @@ static bool parse_group(int argc, char **argv, struct ipc_group_command *out,
 	return true;
 }
 
-static bool parse_query(int argc, char **argv, struct ipc_query_command *out,
-			char *err, size_t errlen) {
+static bool parse_query(int argc, char **argv, struct ipc_query_command *out, char *err,
+			size_t errlen) {
 	memset(out, 0, sizeof(*out));
 	for (int i = 0; i < argc; i++) {
 		const char *a = argv[i];
@@ -1123,37 +1014,31 @@ static bool parse_query(int argc, char **argv, struct ipc_query_command *out,
 		} else if (strcmp(a, "-m") == 0) {
 			i++;
 			if (i >= argc) {
-				snprintf(err, errlen,
-					 "-m requires a monitor selector");
+				snprintf(err, errlen, "-m requires a monitor selector");
 				return false;
 			}
 			out->has_m_sel = true;
-			if (!parse_selector(argv[i], &out->m_sel, err,
-					    errlen)) {
+			if (!parse_selector(argv[i], &out->m_sel, err, errlen)) {
 				return false;
 			}
 		} else if (strcmp(a, "-d") == 0) {
 			i++;
 			if (i >= argc) {
-				snprintf(err, errlen,
-					 "-d requires a desktop selector");
+				snprintf(err, errlen, "-d requires a desktop selector");
 				return false;
 			}
 			out->has_d_sel = true;
-			if (!parse_selector(argv[i], &out->d_sel, err,
-					    errlen)) {
+			if (!parse_selector(argv[i], &out->d_sel, err, errlen)) {
 				return false;
 			}
 		} else if (strcmp(a, "-n") == 0) {
 			i++;
 			if (i >= argc) {
-				snprintf(err, errlen,
-					 "-n requires a node selector");
+				snprintf(err, errlen, "-n requires a node selector");
 				return false;
 			}
 			out->has_n_sel = true;
-			if (!parse_selector(argv[i], &out->n_sel, err,
-					    errlen)) {
+			if (!parse_selector(argv[i], &out->n_sel, err, errlen)) {
 				return false;
 			}
 		} else {
@@ -1161,9 +1046,9 @@ static bool parse_query(int argc, char **argv, struct ipc_query_command *out,
 			return false;
 		}
 	}
-	if (!out->nodes && !out->desktops && !out->monitors && !out->tree &&
-	    !out->history && !out->stack && !out->windows && !out->effects &&
-	    !out->perf && !out->blur && !out->roles && !out->groups) {
+	if (!out->nodes && !out->desktops && !out->monitors && !out->tree && !out->history &&
+	    !out->stack && !out->windows && !out->effects && !out->perf && !out->blur &&
+	    !out->roles && !out->groups) {
 		snprintf(err, errlen,
 			 "query requires at least one of "
 			 "-N/-D/-M/-T/-H/-S/-R/-G/--windows/--effects/--perf/"
@@ -1173,8 +1058,8 @@ static bool parse_query(int argc, char **argv, struct ipc_query_command *out,
 	return true;
 }
 
-static bool parse_rule(int argc, char **argv, struct ipc_rule_command *out,
-		       char *err, size_t errlen) {
+static bool parse_rule(int argc, char **argv, struct ipc_rule_command *out, char *err,
+		       size_t errlen) {
 	memset(out, 0, sizeof(*out));
 	if (argc == 0) {
 		snprintf(err, errlen, "rule requires -a/-r/-l");
@@ -1192,12 +1077,10 @@ static bool parse_rule(int argc, char **argv, struct ipc_rule_command *out,
 		for (int i = 2; i < argc; i++) {
 			if (i > 2) {
 				strncat(out->options_raw, " ",
-					sizeof(out->options_raw) -
-					    strlen(out->options_raw) - 1);
+					sizeof(out->options_raw) - strlen(out->options_raw) - 1);
 			}
 			strncat(out->options_raw, argv[i],
-				sizeof(out->options_raw) -
-				    strlen(out->options_raw) - 1);
+				sizeof(out->options_raw) - strlen(out->options_raw) - 1);
 		}
 		return true;
 	}
@@ -1207,8 +1090,7 @@ static bool parse_rule(int argc, char **argv, struct ipc_rule_command *out,
 			return false;
 		}
 		out->verb = RULE_REMOVE;
-		snprintf(out->remove_arg, sizeof(out->remove_arg), "%s",
-			 argv[1]);
+		snprintf(out->remove_arg, sizeof(out->remove_arg), "%s", argv[1]);
 		return true;
 	}
 	if (flag_is(a, "-l", "--list")) {
@@ -1219,8 +1101,8 @@ static bool parse_rule(int argc, char **argv, struct ipc_rule_command *out,
 	return false;
 }
 
-static bool parse_config(int argc, char **argv, struct ipc_config_command *out,
-			 char *err, size_t errlen) {
+static bool parse_config(int argc, char **argv, struct ipc_config_command *out, char *err,
+			 size_t errlen) {
 	memset(out, 0, sizeof(*out));
 	int i = 0;
 	if (i < argc && strcmp(argv[i], "-r") == 0) {
@@ -1231,11 +1113,9 @@ static bool parse_config(int argc, char **argv, struct ipc_config_command *out,
 		}
 		out->has_scope = true;
 		out->scope_is_role = true;
-		snprintf(out->scope_role_name, sizeof(out->scope_role_name),
-			 "%s", argv[i]);
+		snprintf(out->scope_role_name, sizeof(out->scope_role_name), "%s", argv[i]);
 		i++;
-	} else if (i < argc &&
-		   (strcmp(argv[i], "-m") == 0 || strcmp(argv[i], "-d") == 0)) {
+	} else if (i < argc && (strcmp(argv[i], "-m") == 0 || strcmp(argv[i], "-d") == 0)) {
 		out->scope_is_monitor = strcmp(argv[i], "-m") == 0;
 		i++;
 		if (i >= argc) {
@@ -1264,15 +1144,13 @@ static bool parse_config(int argc, char **argv, struct ipc_config_command *out,
 		i++;
 	}
 	if (i != argc) {
-		snprintf(err, errlen,
-			 "unexpected trailing arguments to config");
+		snprintf(err, errlen, "unexpected trailing arguments to config");
 		return false;
 	}
 	return true;
 }
 
-static bool parse_wm(int argc, char **argv, struct ipc_wm_command *out,
-		     char *err, size_t errlen) {
+static bool parse_wm(int argc, char **argv, struct ipc_wm_command *out, char *err, size_t errlen) {
 	memset(out, 0, sizeof(*out));
 	if (argc == 0) {
 		snprintf(err, errlen, "wm requires a flag");
@@ -1310,22 +1188,19 @@ static bool parse_wm(int argc, char **argv, struct ipc_wm_command *out,
 	}
 	if (strcmp(a, "--bind") == 0) {
 		if (argc < 4) {
-			snprintf(err, errlen,
-				 "--bind requires COMBO -- CMD...");
+			snprintf(err, errlen, "--bind requires COMBO -- CMD...");
 			return false;
 		}
 		if (strcmp(argv[2], "--") != 0) {
-			snprintf(err, errlen,
-				 "--bind requires a literal '--' before CMD");
+			snprintf(err, errlen, "--bind requires a literal '--' before CMD");
 			return false;
 		}
 		out->verb = WM_BIND;
 		snprintf(out->combo, sizeof(out->combo), "%s", argv[1]);
 		out->command_argc = 0;
-		for (int i = 3;
-		     i < argc && out->command_argc < SHALE_MAX_BIND_ARGS; i++) {
-			snprintf(out->command_argv[out->command_argc],
-				 sizeof(out->command_argv[0]), "%s", argv[i]);
+		for (int i = 3; i < argc && out->command_argc < SHALE_MAX_BIND_ARGS; i++) {
+			snprintf(out->command_argv[out->command_argc], sizeof(out->command_argv[0]),
+				 "%s", argv[i]);
 			out->command_argc++;
 		}
 		return true;
@@ -1347,16 +1222,14 @@ static bool parse_wm(int argc, char **argv, struct ipc_wm_command *out,
 	return false;
 }
 
-static bool parse_easymotion(int argc, char **argv,
-			     struct ipc_easymotion_command *out, char *err,
+static bool parse_easymotion(int argc, char **argv, struct ipc_easymotion_command *out, char *err,
 			     size_t errlen) {
 	memset(out, 0, sizeof(*out));
 	size_t used = 0;
 	for (int i = 0; i < argc; i++) {
 		if (i > 0) {
 			if (used + 1 >= sizeof(out->action)) {
-				snprintf(err, errlen,
-					 "easymotion action is too long");
+				snprintf(err, errlen, "easymotion action is too long");
 				return false;
 			}
 			out->action[used++] = ' ';
@@ -1373,8 +1246,7 @@ static bool parse_easymotion(int argc, char **argv,
 	return true;
 }
 
-static bool parse_overview(int argc, char **argv,
-			   struct ipc_overview_command *out, char *err,
+static bool parse_overview(int argc, char **argv, struct ipc_overview_command *out, char *err,
 			   size_t errlen) {
 	memset(out, 0, sizeof(*out));
 	int i = 0;
@@ -1413,8 +1285,7 @@ static bool parse_overview(int argc, char **argv,
 			out->reverse = true;
 			continue;
 		} else {
-			snprintf(err, errlen, "unknown overview flag '%s'",
-				 flag);
+			snprintf(err, errlen, "unknown overview flag '%s'", flag);
 			return false;
 		}
 		if (i >= argc) {
@@ -1426,8 +1297,7 @@ static bool parse_overview(int argc, char **argv,
 	return true;
 }
 
-static bool parse_scratchpad(int argc, char **argv,
-			     struct ipc_scratchpad_command *out, char *err,
+static bool parse_scratchpad(int argc, char **argv, struct ipc_scratchpad_command *out, char *err,
 			     size_t errlen) {
 	memset(out, 0, sizeof(*out));
 	if (argc == 0) {
@@ -1442,16 +1312,14 @@ static bool parse_scratchpad(int argc, char **argv,
 				out->last = true;
 			} else {
 				out->has_profile = true;
-				snprintf(out->profile, sizeof(out->profile),
-					 "%s", argv[1]);
+				snprintf(out->profile, sizeof(out->profile), "%s", argv[1]);
 			}
 		}
 	} else if (strcmp(v, "hide") == 0) {
 		out->verb = SCRATCH_HIDE;
 		if (argc >= 2) {
 			out->has_profile = true;
-			snprintf(out->profile, sizeof(out->profile), "%s",
-				 argv[1]);
+			snprintf(out->profile, sizeof(out->profile), "%s", argv[1]);
 		}
 	} else if (strcmp(v, "hide_focused") == 0) {
 		out->verb = SCRATCH_HIDE_FOCUSED;
@@ -1459,8 +1327,7 @@ static bool parse_scratchpad(int argc, char **argv,
 		out->verb = SCRATCH_CLOSE;
 		if (argc >= 2) {
 			out->has_profile = true;
-			snprintf(out->profile, sizeof(out->profile), "%s",
-				 argv[1]);
+			snprintf(out->profile, sizeof(out->profile), "%s", argv[1]);
 		}
 	} else if (strcmp(v, "cycle") == 0) {
 		out->verb = SCRATCH_CYCLE;
@@ -1473,16 +1340,14 @@ static bool parse_scratchpad(int argc, char **argv,
 				out->last = true;
 			} else {
 				out->has_profile = true;
-				snprintf(out->profile, sizeof(out->profile),
-					 "%s", argv[1]);
+				snprintf(out->profile, sizeof(out->profile), "%s", argv[1]);
 			}
 		}
 	} else if (strcmp(v, "demote") == 0 || strcmp(v, "move") == 0) {
 		out->verb = v[0] == 'd' ? SCRATCH_DEMOTE : SCRATCH_MOVE;
 		if (argc >= 2) {
 			out->has_profile = true;
-			snprintf(out->profile, sizeof(out->profile), "%s",
-				 argv[1]);
+			snprintf(out->profile, sizeof(out->profile), "%s", argv[1]);
 		}
 	} else {
 		snprintf(err, errlen, "unknown scratchpad verb '%s'", v);
@@ -1491,8 +1356,7 @@ static bool parse_scratchpad(int argc, char **argv,
 	return true;
 }
 
-static bool parse_subscribe(int argc, char **argv,
-			    struct ipc_subscribe_command *out, char *err,
+static bool parse_subscribe(int argc, char **argv, struct ipc_subscribe_command *out, char *err,
 			    size_t errlen) {
 	memset(out, 0, sizeof(*out));
 	for (int i = 0; i < argc; i++) {
@@ -1501,22 +1365,19 @@ static bool parse_subscribe(int argc, char **argv,
 			continue;
 		}
 		if (!is_event_type_word(argv[i])) {
-			snprintf(err, errlen, "unknown event type '%s'",
-				 argv[i]);
+			snprintf(err, errlen, "unknown event type '%s'", argv[i]);
 			return false;
 		}
 		if (out->event_type_count >= IPC_MAX_EVENT_TYPES) {
 			snprintf(err, errlen, "too many event types");
 			return false;
 		}
-		snprintf(out->event_types[out->event_type_count++], 32, "%s",
-			 argv[i]);
+		snprintf(out->event_types[out->event_type_count++], 32, "%s", argv[i]);
 	}
 	return true;
 }
 
-bool ipc_parse(int argc, char **argv, struct ipc_command *out, char *errbuf,
-	       size_t errbuf_len) {
+bool ipc_parse(int argc, char **argv, struct ipc_command *out, char *errbuf, size_t errbuf_len) {
 	memset(out, 0, sizeof(*out));
 	if (argc < 1) {
 		snprintf(errbuf, errbuf_len, "empty command");
@@ -1528,38 +1389,31 @@ bool ipc_parse(int argc, char **argv, struct ipc_command *out, char *errbuf,
 
 	if (strcmp(subj, "node") == 0) {
 		out->subject = SUBJ_NODE;
-		return parse_node(rargc, rargv, &out->u.node, errbuf,
-				  errbuf_len);
+		return parse_node(rargc, rargv, &out->u.node, errbuf, errbuf_len);
 	}
 	if (strcmp(subj, "desktop") == 0 || strcmp(subj, "workspace") == 0) {
 		out->subject = SUBJ_DESKTOP;
-		return parse_desktop(rargc, rargv, &out->u.desktop, errbuf,
-				     errbuf_len);
+		return parse_desktop(rargc, rargv, &out->u.desktop, errbuf, errbuf_len);
 	}
 	if (strcmp(subj, "monitor") == 0) {
 		out->subject = SUBJ_MONITOR;
-		return parse_monitor(rargc, rargv, &out->u.monitor, errbuf,
-				     errbuf_len);
+		return parse_monitor(rargc, rargv, &out->u.monitor, errbuf, errbuf_len);
 	}
 	if (strcmp(subj, "group") == 0) {
 		out->subject = SUBJ_GROUP;
-		return parse_group(rargc, rargv, &out->u.group, errbuf,
-				   errbuf_len);
+		return parse_group(rargc, rargv, &out->u.group, errbuf, errbuf_len);
 	}
 	if (strcmp(subj, "query") == 0) {
 		out->subject = SUBJ_QUERY;
-		return parse_query(rargc, rargv, &out->u.query, errbuf,
-				   errbuf_len);
+		return parse_query(rargc, rargv, &out->u.query, errbuf, errbuf_len);
 	}
 	if (strcmp(subj, "rule") == 0) {
 		out->subject = SUBJ_RULE;
-		return parse_rule(rargc, rargv, &out->u.rule, errbuf,
-				  errbuf_len);
+		return parse_rule(rargc, rargv, &out->u.rule, errbuf, errbuf_len);
 	}
 	if (strcmp(subj, "config") == 0) {
 		out->subject = SUBJ_CONFIG;
-		return parse_config(rargc, rargv, &out->u.config, errbuf,
-				    errbuf_len);
+		return parse_config(rargc, rargv, &out->u.config, errbuf, errbuf_len);
 	}
 	if (strcmp(subj, "wm") == 0) {
 		out->subject = SUBJ_WM;
@@ -1567,23 +1421,19 @@ bool ipc_parse(int argc, char **argv, struct ipc_command *out, char *errbuf,
 	}
 	if (strcmp(subj, "easymotion") == 0) {
 		out->subject = SUBJ_EASYMOTION;
-		return parse_easymotion(rargc, rargv, &out->u.easymotion,
-					errbuf, errbuf_len);
+		return parse_easymotion(rargc, rargv, &out->u.easymotion, errbuf, errbuf_len);
 	}
 	if (strcmp(subj, "overview") == 0) {
 		out->subject = SUBJ_OVERVIEW;
-		return parse_overview(rargc, rargv, &out->u.overview, errbuf,
-				      errbuf_len);
+		return parse_overview(rargc, rargv, &out->u.overview, errbuf, errbuf_len);
 	}
 	if (strcmp(subj, "scratchpad") == 0) {
 		out->subject = SUBJ_SCRATCHPAD;
-		return parse_scratchpad(rargc, rargv, &out->u.scratchpad,
-					errbuf, errbuf_len);
+		return parse_scratchpad(rargc, rargv, &out->u.scratchpad, errbuf, errbuf_len);
 	}
 	if (strcmp(subj, "subscribe") == 0) {
 		out->subject = SUBJ_SUBSCRIBE;
-		return parse_subscribe(rargc, rargv, &out->u.subscribe, errbuf,
-				       errbuf_len);
+		return parse_subscribe(rargc, rargv, &out->u.subscribe, errbuf, errbuf_len);
 	}
 	snprintf(errbuf, errbuf_len, "unknown subject '%s'", subj);
 	return false;

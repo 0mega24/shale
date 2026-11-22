@@ -13,9 +13,8 @@ static bool import_environment(bool systemd) {
 	if (systemd) {
 		argv[count++] = "--systemd";
 	}
-	const char *variables[] = {"WAYLAND_DISPLAY", "DISPLAY",
-				   "XDG_CURRENT_DESKTOP", "XDG_SESSION_DESKTOP",
-				   "XDG_SESSION_TYPE"};
+	const char *variables[] = {"WAYLAND_DISPLAY", "DISPLAY", "XDG_CURRENT_DESKTOP",
+				   "XDG_SESSION_DESKTOP", "XDG_SESSION_TYPE"};
 	for (size_t i = 0; i < sizeof(variables) / sizeof(variables[0]); i++) {
 		if (getenv(variables[i])) {
 			argv[count++] = (char *)variables[i];
@@ -27,8 +26,7 @@ static bool import_environment(bool systemd) {
 	pid_t pid;
 	int error = posix_spawnp(&pid, argv[0], NULL, NULL, argv, environ);
 	if (error) {
-		shale_log_error("cannot start session environment import: %s",
-				strerror(error));
+		shale_log_error("cannot start session environment import: %s", strerror(error));
 		return false;
 	}
 	int status;
@@ -50,7 +48,6 @@ bool shale_session_import_environment(void) {
 	if (import_environment(true) || import_environment(false)) {
 		return true;
 	}
-	shale_log_error(
-	    "session environment import failed; check D-Bus portal activation");
+	shale_log_error("session environment import failed; check D-Bus portal activation");
 	return false;
 }

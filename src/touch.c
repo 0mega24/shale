@@ -18,49 +18,41 @@
  * during a tap from being delivered as an accidental drag. */
 #define SHALE_TOUCH_DRAG_THRESHOLD_PX 8.0
 
-static struct wlr_seat_client *
-seat_client_for_surface(struct shale_server *server,
-			struct wlr_surface *surface) {
+static struct wlr_seat_client *seat_client_for_surface(struct shale_server *server,
+						       struct wlr_surface *surface) {
 	struct wl_client *client = wl_resource_get_client(surface->resource);
 	return wlr_seat_client_for_wl_client(server->seat, client);
 }
 
 /* A client that bound wl_touch handles touch itself, toolkit pointer
  * emulation included, exactly like an XI2 client selecting touch events. */
-static bool client_wants_touch(struct shale_server *server,
-			       struct wlr_surface *surface) {
-	struct wlr_seat_client *client =
-	    seat_client_for_surface(server, surface);
+static bool client_wants_touch(struct shale_server *server, struct wlr_surface *surface) {
+	struct wlr_seat_client *client = seat_client_for_surface(server, surface);
 	return client != NULL && !wl_list_empty(&client->touches);
 }
 
-static bool other_contact_active(struct shale_server *server,
-				 struct shale_touch_point *self) {
+static bool other_contact_active(struct shale_server *server, struct shale_touch_point *self) {
 	struct shale_touch_point *point;
 	wl_list_for_each(point, &server->touch_points, link) {
-		if (point != self &&
-		    point->mode != SHALE_TOUCH_CONTACT_IGNORED) {
+		if (point != self && point->mode != SHALE_TOUCH_CONTACT_IGNORED) {
 			return true;
 		}
 	}
 	return false;
 }
 
-static bool emulating_contact_active(struct shale_server *server,
-				     struct shale_touch_point *self) {
+static bool emulating_contact_active(struct shale_server *server, struct shale_touch_point *self) {
 	struct shale_touch_point *point;
 	wl_list_for_each(point, &server->touch_points, link) {
-		if (point != self &&
-		    (point->mode == SHALE_TOUCH_CONTACT_PENDING ||
-		     point->mode == SHALE_TOUCH_CONTACT_DRAGGING)) {
+		if (point != self && (point->mode == SHALE_TOUCH_CONTACT_PENDING ||
+				      point->mode == SHALE_TOUCH_CONTACT_DRAGGING)) {
 			return true;
 		}
 	}
 	return false;
 }
 
-static struct shale_touch_point *touch_point_find(struct shale_server *server,
-						  int32_t touch_id) {
+static struct shale_touch_point *touch_point_find(struct shale_server *server, int32_t touch_id) {
 	struct shale_touch_point *point;
 	wl_list_for_each(point, &server->touch_points, link) {
 		if (point->touch_id == touch_id) {
@@ -76,25 +68,22 @@ static void touch_point_destroy(struct shale_touch_point *point) {
 	free(point);
 }
 
-static void touch_point_handle_surface_destroy(struct wl_listener *listener,
-					       void *data) {
+static void touch_point_handle_surface_destroy(struct wl_listener *listener, void *data) {
 	(void)data;
-	struct shale_touch_point *point =
-	    wl_container_of(listener, point, surface_destroy);
+	struct shale_touch_point *point = wl_container_of(listener, point, surface_destroy);
 	touch_point_destroy(point);
 }
 
 /* Convert a pending contact to a pointer press and refresh focus at the
  * current hit-test location. */
-static void touch_point_press(struct shale_server *server,
-			      struct shale_touch_point *point,
+static void touch_point_press(struct shale_server *server, struct shale_touch_point *point,
 			      uint32_t time_msec, double sx, double sy) {
 	double lx = point->origin_lx + sx;
 	double ly = point->origin_ly + sy;
 	double hit_sx, hit_sy;
 	struct wlr_surface *hit_surface = NULL;
-	struct shale_toplevel *toplevel = shale_desktop_toplevel_at(
-	    server, lx, ly, &hit_surface, &hit_sx, &hit_sy);
+	struct shale_toplevel *toplevel =
+	    shale_desktop_toplevel_at(server, lx, ly, &hit_surface, &hit_sx, &hit_sy);
 	if (toplevel == NULL) {
 		struct shale_monitor *m = shale_monitor_at(server, lx, ly);
 		if (m != NULL) {
@@ -106,19 +95,16 @@ static void touch_point_press(struct shale_server *server,
 	wlr_seat_pointer_notify_button(server->seat, time_msec, BTN_LEFT,
 				       WL_POINTER_BUTTON_STATE_PRESSED);
 	wlr_seat_pointer_notify_frame(server->seat);
-	shale_focus_toplevel(toplevel, hit_surface != NULL ? hit_surface
-							   : point->surface);
+	shale_focus_toplevel(toplevel, hit_surface != NULL ? hit_surface : point->surface);
 }
 
 /* Resolve on every event so hotplug, position, scale and transform changes
  * take effect together. An explicit backend association always wins. */
-static struct wlr_output *touch_output(struct shale_server *server,
-				       struct wlr_touch *touch) {
+static struct wlr_output *touch_output(struct shale_server *server, struct wlr_touch *touch) {
 	struct wlr_output *single = NULL, *internal = NULL;
 	unsigned count = 0, internal_count = 0;
 	for (struct shale_monitor *m = server->mon_head; m; m = m->next) {
-		struct wlr_output *output =
-		    m->output ? m->output->wlr_output : NULL;
+		struct wlr_output *output = m->output ? m->output->wlr_output : NULL;
 		if (!output || !output->enabled) {
 			continue;
 		}
@@ -143,9 +129,8 @@ static struct wlr_output *touch_output(struct shale_server *server,
 	return count == 1 ? single : internal_count == 1 ? internal : NULL;
 }
 
-static bool touch_layout_coords(struct shale_server *server,
-				struct wlr_touch *touch, double x, double y,
-				double *lx, double *ly) {
+static bool touch_layout_coords(struct shale_server *server, struct wlr_touch *touch, double x,
+				double y, double *lx, double *ly) {
 	struct wlr_output *output = touch_output(server, touch);
 	if (!output) {
 		return false;
@@ -167,16 +152,14 @@ static bool touch_layout_coords(struct shale_server *server,
 }
 
 static void cursor_touch_down(struct wl_listener *listener, void *data) {
-	struct shale_server *server =
-	    wl_container_of(listener, server, cursor_touch_down);
+	struct shale_server *server = wl_container_of(listener, server, cursor_touch_down);
 	struct wlr_touch_down_event *event = data;
 	shale_input_note_user_action(server);
 
 	shale_input_activity(server, server->seat);
 
 	double lx, ly;
-	if (!touch_layout_coords(server, event->touch, event->x, event->y, &lx,
-				 &ly)) {
+	if (!touch_layout_coords(server, event->touch, event->x, event->y, &lx, &ly)) {
 		return;
 	}
 
@@ -211,15 +194,13 @@ static void cursor_touch_down(struct wl_listener *listener, void *data) {
 			if (toplevel != NULL) {
 				shale_focus_toplevel(toplevel, surface);
 			} else {
-				struct shale_monitor *m =
-				    shale_monitor_at(server, lx, ly);
+				struct shale_monitor *m = shale_monitor_at(server, lx, ly);
 				if (m != NULL) {
 					shale_monitor_focus(server, m);
 				}
 			}
 		}
-		wlr_seat_touch_notify_down(server->seat, surface,
-					   event->time_msec, event->touch_id,
+		wlr_seat_touch_notify_down(server->seat, surface, event->time_msec, event->touch_id,
 					   sx, sy);
 	} else if (emulating_contact_active(server, point)) {
 		/* X11 emulates the pointer from one touch sequence only. */
@@ -228,30 +209,25 @@ static void cursor_touch_down(struct wl_listener *listener, void *data) {
 		wlr_cursor_warp_closest(server->cursor, NULL, lx, ly);
 		point->mode = SHALE_TOUCH_CONTACT_PENDING;
 		wlr_seat_pointer_notify_enter(server->seat, surface, sx, sy);
-		wlr_seat_pointer_notify_motion(server->seat, event->time_msec,
-					       sx, sy);
+		wlr_seat_pointer_notify_motion(server->seat, event->time_msec, sx, sy);
 		wlr_seat_pointer_notify_frame(server->seat);
 	}
 }
 
 static void cursor_touch_motion(struct wl_listener *listener, void *data) {
-	struct shale_server *server =
-	    wl_container_of(listener, server, cursor_touch_motion);
+	struct shale_server *server = wl_container_of(listener, server, cursor_touch_motion);
 	struct wlr_touch_motion_event *event = data;
 
-	struct shale_touch_point *point =
-	    touch_point_find(server, event->touch_id);
+	struct shale_touch_point *point = touch_point_find(server, event->touch_id);
 	if (point == NULL || point->surface == NULL) {
 		return;
 	}
 
 	double lx, ly;
-	if (!touch_layout_coords(server, event->touch, event->x, event->y, &lx,
-				 &ly)) {
+	if (!touch_layout_coords(server, event->touch, event->x, event->y, &lx, &ly)) {
 		return;
 	}
-	if (shale_dnd_touch_motion(server, event->time_msec,
-				   (struct shale_dpoint){lx, ly},
+	if (shale_dnd_touch_motion(server, event->time_msec, (struct shale_dpoint){lx, ly},
 				   event->touch_id)) {
 		return;
 	}
@@ -267,13 +243,12 @@ static void cursor_touch_motion(struct wl_listener *listener, void *data) {
 	case SHALE_TOUCH_CONTACT_IGNORED:
 		return;
 	case SHALE_TOUCH_CONTACT_REAL:
-		wlr_seat_touch_notify_motion(server->seat, event->time_msec,
-					     event->touch_id, sx, sy);
+		wlr_seat_touch_notify_motion(server->seat, event->time_msec, event->touch_id, sx,
+					     sy);
 		return;
 	case SHALE_TOUCH_CONTACT_DRAGGING:
 		wlr_cursor_warp_closest(server->cursor, NULL, lx, ly);
-		wlr_seat_pointer_notify_motion(server->seat, event->time_msec,
-					       sx, sy);
+		wlr_seat_pointer_notify_motion(server->seat, event->time_msec, sx, sy);
 		wlr_seat_pointer_notify_frame(server->seat);
 		return;
 	case SHALE_TOUCH_CONTACT_PENDING:
@@ -286,34 +261,29 @@ static void cursor_touch_motion(struct wl_listener *listener, void *data) {
 
 	double dx = lx - point->down_lx;
 	double dy = ly - point->down_ly;
-	if (dx * dx + dy * dy >=
-	    SHALE_TOUCH_DRAG_THRESHOLD_PX * SHALE_TOUCH_DRAG_THRESHOLD_PX) {
+	if (dx * dx + dy * dy >= SHALE_TOUCH_DRAG_THRESHOLD_PX * SHALE_TOUCH_DRAG_THRESHOLD_PX) {
 		point->mode = SHALE_TOUCH_CONTACT_DRAGGING;
 		touch_point_press(server, point, event->time_msec, sx, sy);
 	}
 }
 
 static void cursor_touch_up(struct wl_listener *listener, void *data) {
-	struct shale_server *server =
-	    wl_container_of(listener, server, cursor_touch_up);
+	struct shale_server *server = wl_container_of(listener, server, cursor_touch_up);
 	struct wlr_touch_up_event *event = data;
 
-	struct shale_touch_point *point =
-	    touch_point_find(server, event->touch_id);
+	struct shale_touch_point *point = touch_point_find(server, event->touch_id);
 	if (point == NULL) {
 		return;
 	}
 	switch (point->mode) {
 	case SHALE_TOUCH_CONTACT_REAL:
 		if (point->surface != NULL) {
-			wlr_seat_touch_notify_up(server->seat, event->time_msec,
-						 event->touch_id);
+			wlr_seat_touch_notify_up(server->seat, event->time_msec, event->touch_id);
 		}
 		break;
 	case SHALE_TOUCH_CONTACT_DRAGGING:
-		wlr_seat_pointer_notify_button(
-		    server->seat, event->time_msec, BTN_LEFT,
-		    WL_POINTER_BUTTON_STATE_RELEASED);
+		wlr_seat_pointer_notify_button(server->seat, event->time_msec, BTN_LEFT,
+					       WL_POINTER_BUTTON_STATE_RELEASED);
 		wlr_seat_pointer_notify_frame(server->seat);
 		wlr_seat_pointer_clear_focus(server->seat);
 		break;
@@ -321,11 +291,9 @@ static void cursor_touch_up(struct wl_listener *listener, void *data) {
 		if (point->surface != NULL) {
 			double sx = point->last_lx - point->origin_lx;
 			double sy = point->last_ly - point->origin_ly;
-			touch_point_press(server, point, event->time_msec, sx,
-					  sy);
-			wlr_seat_pointer_notify_button(
-			    server->seat, event->time_msec, BTN_LEFT,
-			    WL_POINTER_BUTTON_STATE_RELEASED);
+			touch_point_press(server, point, event->time_msec, sx, sy);
+			wlr_seat_pointer_notify_button(server->seat, event->time_msec, BTN_LEFT,
+						       WL_POINTER_BUTTON_STATE_RELEASED);
 			wlr_seat_pointer_notify_frame(server->seat);
 			wlr_seat_pointer_clear_focus(server->seat);
 		}
@@ -337,12 +305,10 @@ static void cursor_touch_up(struct wl_listener *listener, void *data) {
 }
 
 static void cursor_touch_cancel(struct wl_listener *listener, void *data) {
-	struct shale_server *server =
-	    wl_container_of(listener, server, cursor_touch_cancel);
+	struct shale_server *server = wl_container_of(listener, server, cursor_touch_cancel);
 	struct wlr_touch_cancel_event *event = data;
 
-	struct shale_touch_point *point =
-	    touch_point_find(server, event->touch_id);
+	struct shale_touch_point *point = touch_point_find(server, event->touch_id);
 	if (point == NULL) {
 		return;
 	}
@@ -352,15 +318,13 @@ static void cursor_touch_cancel(struct wl_listener *listener, void *data) {
 			struct wlr_seat_client *seat_client =
 			    seat_client_for_surface(server, point->surface);
 			if (seat_client != NULL) {
-				wlr_seat_touch_notify_cancel(server->seat,
-							     seat_client);
+				wlr_seat_touch_notify_cancel(server->seat, seat_client);
 			}
 		}
 		break;
 	case SHALE_TOUCH_CONTACT_DRAGGING:
-		wlr_seat_pointer_notify_button(
-		    server->seat, event->time_msec, BTN_LEFT,
-		    WL_POINTER_BUTTON_STATE_RELEASED);
+		wlr_seat_pointer_notify_button(server->seat, event->time_msec, BTN_LEFT,
+					       WL_POINTER_BUTTON_STATE_RELEASED);
 		wlr_seat_pointer_notify_frame(server->seat);
 		wlr_seat_pointer_clear_focus(server->seat);
 		break;
@@ -373,8 +337,7 @@ static void cursor_touch_cancel(struct wl_listener *listener, void *data) {
 
 static void cursor_touch_frame(struct wl_listener *listener, void *data) {
 	(void)data;
-	struct shale_server *server =
-	    wl_container_of(listener, server, cursor_touch_frame);
+	struct shale_server *server = wl_container_of(listener, server, cursor_touch_frame);
 	wlr_seat_touch_notify_frame(server->seat);
 }
 
@@ -385,16 +348,14 @@ struct shale_touch_device {
 
 static void touch_device_destroy(struct wl_listener *listener, void *data) {
 	(void)data;
-	struct shale_touch_device *dev =
-	    wl_container_of(listener, dev, destroy);
+	struct shale_touch_device *dev = wl_container_of(listener, dev, destroy);
 	dev->server->touch_device_count--;
 	shale_input_update_capabilities(dev->server);
 	wl_list_remove(&dev->destroy.link);
 	free(dev);
 }
 
-void shale_touch_new_input(struct shale_server *server,
-			   struct wlr_input_device *device) {
+void shale_touch_new_input(struct shale_server *server, struct wlr_input_device *device) {
 	wlr_cursor_attach_input_device(server->cursor, device);
 	server->touch_device_count++;
 
@@ -409,32 +370,25 @@ void shale_touch_init(struct shale_server *server) {
 	server->touch_device_count = 0;
 
 	server->cursor_touch_down.notify = cursor_touch_down;
-	wl_signal_add(&server->cursor->events.touch_down,
-		      &server->cursor_touch_down);
+	wl_signal_add(&server->cursor->events.touch_down, &server->cursor_touch_down);
 	server->cursor_touch_motion.notify = cursor_touch_motion;
-	wl_signal_add(&server->cursor->events.touch_motion,
-		      &server->cursor_touch_motion);
+	wl_signal_add(&server->cursor->events.touch_motion, &server->cursor_touch_motion);
 	server->cursor_touch_up.notify = cursor_touch_up;
-	wl_signal_add(&server->cursor->events.touch_up,
-		      &server->cursor_touch_up);
+	wl_signal_add(&server->cursor->events.touch_up, &server->cursor_touch_up);
 	server->cursor_touch_cancel.notify = cursor_touch_cancel;
-	wl_signal_add(&server->cursor->events.touch_cancel,
-		      &server->cursor_touch_cancel);
+	wl_signal_add(&server->cursor->events.touch_cancel, &server->cursor_touch_cancel);
 	server->cursor_touch_frame.notify = cursor_touch_frame;
-	wl_signal_add(&server->cursor->events.touch_frame,
-		      &server->cursor_touch_frame);
+	wl_signal_add(&server->cursor->events.touch_frame, &server->cursor_touch_frame);
 }
 
 void shale_touch_cancel_all(struct shale_server *server) {
 	struct shale_touch_point *point, *tmp;
 	wl_list_for_each_safe(point, tmp, &server->touch_points, link) {
-		if (point->surface != NULL &&
-		    point->mode == SHALE_TOUCH_CONTACT_REAL) {
+		if (point->surface != NULL && point->mode == SHALE_TOUCH_CONTACT_REAL) {
 			struct wlr_seat_client *client =
 			    seat_client_for_surface(server, point->surface);
 			if (client != NULL) {
-				wlr_seat_touch_notify_cancel(server->seat,
-							     client);
+				wlr_seat_touch_notify_cancel(server->seat, client);
 			}
 		}
 		touch_point_destroy(point);

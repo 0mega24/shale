@@ -8,22 +8,20 @@
 
 static int failures = 0;
 
-#define CHECK(cond)                                                            \
-	do {                                                                   \
-		if (!(cond)) {                                                 \
-			fprintf(stderr, "FAIL %s:%d: %s\n", __FILE__,          \
-				__LINE__, #cond);                              \
-			failures++;                                            \
-		}                                                              \
+#define CHECK(cond)                                                                                \
+	do {                                                                                       \
+		if (!(cond)) {                                                                     \
+			fprintf(stderr, "FAIL %s:%d: %s\n", __FILE__, __LINE__, #cond);            \
+			failures++;                                                                \
+		}                                                                                  \
 	} while (0)
-#define REQUIRE(cond)                                                          \
-	do {                                                                   \
-		if (!(cond)) {                                                 \
-			fprintf(stderr, "FAIL %s:%d: %s\n", __FILE__,          \
-				__LINE__, #cond);                              \
-			failures++;                                            \
-			return;                                                \
-		}                                                              \
+#define REQUIRE(cond)                                                                              \
+	do {                                                                                       \
+		if (!(cond)) {                                                                     \
+			fprintf(stderr, "FAIL %s:%d: %s\n", __FILE__, __LINE__, #cond);            \
+			failures++;                                                                \
+			return;                                                                    \
+		}                                                                                  \
 	} while (0)
 
 static char tmpdir[256];
@@ -141,11 +139,10 @@ static void test_bind_rule_config_staged_and_applied(void) {
 	struct shale_server server;
 	setup_server(&server);
 
-	write_init_lua(
-	    "bind(\"super+Return\", \"true\")\n"
-	    "rule(\"Alacritty\", {state=\"floating\", opacity=\"0.9\"})\n"
-	    "config(\"border_width\", \"9\")\n"
-	    "config{window_gap = 12, split_ratio = 0.4}\n");
+	write_init_lua("bind(\"super+Return\", \"true\")\n"
+		       "rule(\"Alacritty\", {state=\"floating\", opacity=\"0.9\"})\n"
+		       "config(\"border_width\", \"9\")\n"
+		       "config{window_gap = 12, split_ratio = 0.4}\n");
 
 	CHECK(shale_lua_reload(&server));
 
@@ -154,8 +151,7 @@ static void test_bind_rule_config_staged_and_applied(void) {
 	free(list);
 
 	CHECK(rule_count(&server) == 1);
-	struct shale_rule *r =
-	    wl_container_of(server.rules.rules.next, r, link);
+	struct shale_rule *r = wl_container_of(server.rules.rules.next, r, link);
 	CHECK(strcmp(r->pattern, "Alacritty") == 0);
 	CHECK(strstr(r->options, "state=floating") != NULL);
 	CHECK(strstr(r->options, "opacity=0.9") != NULL);
@@ -174,11 +170,9 @@ static void test_reload_clears_removed_binds_preserves_shalec(void) {
 
 	char err[256];
 	char *argv[4] = {"true", NULL, NULL, NULL};
-	CHECK(
-	    shale_bindings_add(&server, "super+z", argv, 1, err, sizeof(err)));
+	CHECK(shale_bindings_add(&server, "super+z", argv, 1, err, sizeof(err)));
 
-	write_init_lua(
-	    "bind(\"super+a\", \"true\")\nbind(\"super+b\", \"true\")\n");
+	write_init_lua("bind(\"super+a\", \"true\")\nbind(\"super+b\", \"true\")\n");
 	CHECK(shale_lua_reload(&server));
 
 	char *list = shale_bindings_list(&server);
@@ -195,8 +189,7 @@ static void test_reload_clears_removed_binds_preserves_shalec(void) {
 	REQUIRE(list != NULL);
 	CHECK(strstr(list, "super+z") != NULL); /* shalec-owned bind survives */
 	CHECK(strstr(list, "super+a") != NULL);
-	CHECK(strstr(list, "super+b") ==
-	      NULL); /* dropped from init.lua, so cleared */
+	CHECK(strstr(list, "super+b") == NULL); /* dropped from init.lua, so cleared */
 	free(list);
 
 	teardown_server(&server);
@@ -227,8 +220,7 @@ static void test_runtime_error_rejects_atomically(void) {
 	struct shale_server server;
 	setup_server(&server);
 
-	write_init_lua(
-	    "bind(\"super+a\", \"true\")\nconfig(\"border_width\", \"3\")\n");
+	write_init_lua("bind(\"super+a\", \"true\")\nconfig(\"border_width\", \"3\")\n");
 	CHECK(shale_lua_reload(&server));
 	const char *before = shale_config_get(&server, "border_width");
 	CHECK(strcmp(before, "3") == 0);
@@ -250,9 +242,8 @@ static void test_config_for_unknown_scope_rejects_whole_reload(void) {
 	struct shale_server server;
 	setup_server(&server);
 
-	write_init_lua(
-	    "bind(\"super+d\", \"true\")\n"
-	    "config_for(\"no-such-monitor\", \"border_width\", \"5\")\n");
+	write_init_lua("bind(\"super+d\", \"true\")\n"
+		       "config_for(\"no-such-monitor\", \"border_width\", \"5\")\n");
 	CHECK(!shale_lua_reload(&server));
 
 	char *list = shale_bindings_list(&server);
@@ -299,21 +290,17 @@ static void test_role_group_staged_and_applied(void) {
 	CHECK(role_count(&server) == 2);
 	CHECK(group_count(&server) == 1);
 
-	struct shale_monitor_role *r =
-	    shale_monitor_role_find_by_name(&server, "laptop");
+	struct shale_monitor_role *r = shale_monitor_role_find_by_name(&server, "laptop");
 	CHECK(r != NULL);
 	CHECK(shale_monitor_role_get_policy(r) == ROLE_POLICY_COLLAPSE);
-	CHECK(strcmp(shale_monitor_role_get_identity(r), "DEL:U2720Q:ABC123") ==
-	      0);
+	CHECK(strcmp(shale_monitor_role_get_identity(r), "DEL:U2720Q:ABC123") == 0);
 	CHECK(strcmp(shale_monitor_role_get_fallback_role(r), "remote") == 0);
 
-	struct shale_monitor_role *r2 =
-	    shale_monitor_role_find_by_name(&server, "remote");
+	struct shale_monitor_role *r2 = shale_monitor_role_find_by_name(&server, "remote");
 	CHECK(r2 != NULL);
 	CHECK(shale_monitor_role_get_policy(r2) == ROLE_POLICY_PARK);
 
-	struct shale_workspace_group *g =
-	    shale_workspace_group_find(&server, "1");
+	struct shale_workspace_group *g = shale_workspace_group_find(&server, "1");
 	CHECK(g != NULL);
 	CHECK(group_member_count(g) == 2);
 
@@ -328,16 +315,13 @@ static void test_role_syntax_error_rejects_atomically(void) {
 	CHECK(shale_lua_reload(&server));
 	CHECK(role_count(&server) == 1);
 
-	write_init_lua(
-	    "role(\"laptop\", {identity=\"X\" -- unbalanced paren\n");
+	write_init_lua("role(\"laptop\", {identity=\"X\" -- unbalanced paren\n");
 	CHECK(!shale_lua_reload(&server));
 
 	CHECK(role_count(&server) == 1);
-	struct shale_monitor_role *r =
-	    shale_monitor_role_find_by_name(&server, "laptop");
+	struct shale_monitor_role *r = shale_monitor_role_find_by_name(&server, "laptop");
 	CHECK(r != NULL);
-	CHECK(strcmp(shale_monitor_role_get_identity(r), "DEL:U2720Q:ABC123") ==
-	      0);
+	CHECK(strcmp(shale_monitor_role_get_identity(r), "DEL:U2720Q:ABC123") == 0);
 
 	teardown_server(&server);
 }
@@ -346,9 +330,8 @@ static void test_role_invalid_policy_rejects_whole_reload(void) {
 	struct shale_server server;
 	setup_server(&server);
 
-	write_init_lua(
-	    "bind(\"super+d\", \"true\")\n"
-	    "role(\"laptop\", {identity=\"X:Y:Z\", policy=\"bogus\"})\n");
+	write_init_lua("bind(\"super+d\", \"true\")\n"
+		       "role(\"laptop\", {identity=\"X:Y:Z\", policy=\"bogus\"})\n");
 	CHECK(!shale_lua_reload(&server));
 
 	char *list = shale_bindings_list(&server);

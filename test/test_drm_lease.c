@@ -5,11 +5,9 @@
 int main(void) {
 	struct shale_server server = {0};
 	struct wlr_output headset = {.non_desktop = true}, monitor = {0};
-	struct wlr_drm_lease_connector_v1 a = {.output = &headset},
-					  b = {.output = &monitor};
+	struct wlr_drm_lease_connector_v1 a = {.output = &headset}, b = {.output = &monitor};
 	struct wlr_drm_lease_connector_v1 *connectors[] = {&a, &b};
-	struct wlr_drm_lease_request_v1 request = {.connectors = connectors,
-						   .n_connectors = 1};
+	struct wlr_drm_lease_request_v1 request = {.connectors = connectors, .n_connectors = 1};
 	assert(shale_drm_lease_allowed(&server, &request));
 	server.session_locked = true;
 	assert(!shale_drm_lease_allowed(&server, &request));

@@ -3,13 +3,11 @@
 
 bool shale_drm_lease_allowed(struct shale_server *server,
 			     struct wlr_drm_lease_request_v1 *request) {
-	if (server->session_locked || request->invalid ||
-	    !request->n_connectors) {
+	if (server->session_locked || request->invalid || !request->n_connectors) {
 		return false;
 	}
 	for (size_t i = 0; i < request->n_connectors; i++) {
-		if (!request->connectors[i] ||
-		    !request->connectors[i]->output ||
+		if (!request->connectors[i] || !request->connectors[i]->output ||
 		    !request->connectors[i]->output->non_desktop) {
 			return false;
 		}
@@ -17,8 +15,7 @@ bool shale_drm_lease_allowed(struct shale_server *server,
 	return true;
 }
 static void requested(struct wl_listener *listener, void *data) {
-	struct shale_server *server =
-	    wl_container_of(listener, server, drm_lease_request);
+	struct shale_server *server = wl_container_of(listener, server, drm_lease_request);
 	struct wlr_drm_lease_request_v1 *request = data;
 	if (!shale_drm_lease_allowed(server, request)) {
 		wlr_drm_lease_request_v1_reject(request);
@@ -33,28 +30,23 @@ void shale_drm_lease_init(struct shale_server *server) {
 	if (!server->backend) {
 		return;
 	}
-	server->drm_lease_manager = wlr_drm_lease_v1_manager_create(
-	    server->wl_display, server->backend);
+	server->drm_lease_manager =
+	    wlr_drm_lease_v1_manager_create(server->wl_display, server->backend);
 	if (!server->drm_lease_manager) {
 		return;
 	}
 	server->drm_lease_request.notify = requested;
-	wl_signal_add(&server->drm_lease_manager->events.request,
-		      &server->drm_lease_request);
+	wl_signal_add(&server->drm_lease_manager->events.request, &server->drm_lease_request);
 }
-bool shale_drm_lease_offer(struct shale_server *server,
-			   struct wlr_output *output) {
+bool shale_drm_lease_offer(struct shale_server *server, struct wlr_output *output) {
 	if (!output->non_desktop) {
 		return false;
 	}
 	/* Never turn a headset into a desktop monitor, even if leasing failed.
 	 */
 	if (!server->drm_lease_manager ||
-	    !wlr_drm_lease_v1_manager_offer_output(server->drm_lease_manager,
-						   output)) {
-		shale_log_error(
-		    "cannot offer non-desktop output %s for DRM lease",
-		    output->name);
+	    !wlr_drm_lease_v1_manager_offer_output(server->drm_lease_manager, output)) {
+		shale_log_error("cannot offer non-desktop output %s for DRM lease", output->name);
 	}
 	return true;
 }

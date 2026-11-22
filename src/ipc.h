@@ -201,8 +201,7 @@ struct ipc_group_command {
 };
 
 struct ipc_query_command {
-	bool nodes, desktops, monitors, tree, history, stack, windows, names,
-	    effects, perf, blur;
+	bool nodes, desktops, monitors, tree, history, stack, windows, names, effects, perf, blur;
 	bool roles, groups;
 	bool json;
 	bool has_m_sel, has_d_sel, has_n_sel;
@@ -317,43 +316,33 @@ struct ipc_command {
 	} u;
 };
 
-bool ipc_parse(int argc, char **argv, struct ipc_command *out, char *errbuf,
-	       size_t errbuf_len);
+bool ipc_parse(int argc, char **argv, struct ipc_command *out, char *errbuf, size_t errbuf_len);
 
 struct shale_node *ipc_selector_resolve_node(struct shale_server *server,
 					     const struct ipc_selector *sel);
-struct shale_desktop *
-ipc_selector_resolve_desktop_ptr(struct shale_server *server,
-				 const struct ipc_selector *sel);
-struct shale_monitor *
-ipc_selector_resolve_monitor_ptr(struct shale_server *server,
-				 const struct ipc_selector *sel);
-bool ipc_selector_resolve_desktop(struct shale_server *server,
-				  const struct ipc_selector *sel);
-bool ipc_selector_resolve_monitor(struct shale_server *server,
-				  const struct ipc_selector *sel);
+struct shale_desktop *ipc_selector_resolve_desktop_ptr(struct shale_server *server,
+						       const struct ipc_selector *sel);
+struct shale_monitor *ipc_selector_resolve_monitor_ptr(struct shale_server *server,
+						       const struct ipc_selector *sel);
+bool ipc_selector_resolve_desktop(struct shale_server *server, const struct ipc_selector *sel);
+bool ipc_selector_resolve_monitor(struct shale_server *server, const struct ipc_selector *sel);
 
-struct ipc_response ipc_exec(struct shale_server *server,
-			     const struct ipc_command *cmd,
+struct ipc_response ipc_exec(struct shale_server *server, const struct ipc_command *cmd,
 			     struct shale_ipc_connection *conn);
 
 char *ipc_json_tree(struct shale_server *server, struct shale_node *root);
 char *ipc_json_history(struct shale_server *server);
 char *ipc_json_stack(struct shale_server *server);
-char *ipc_json_windows(struct shale_server *server,
-		       struct shale_monitor *scope_m,
-		       struct shale_desktop *scope_d,
-		       struct shale_node *scope_node);
-char *ipc_json_monitors(struct shale_server *server,
-			struct shale_monitor *scope_m,
+char *ipc_json_windows(struct shale_server *server, struct shale_monitor *scope_m,
+		       struct shale_desktop *scope_d, struct shale_node *scope_node);
+char *ipc_json_monitors(struct shale_server *server, struct shale_monitor *scope_m,
 			struct shale_desktop *scope_d);
 char *ipc_json_roles(struct shale_server *server);
 char *ipc_json_groups(struct shale_server *server);
 char *ipc_json_blur(struct shale_server *server);
 
 char *shale_wm_dump_state(struct shale_server *server);
-bool shale_wm_load_state(struct shale_server *server, const char *path,
-			 char *err, size_t errlen);
+bool shale_wm_load_state(struct shale_server *server, const char *path, char *err, size_t errlen);
 char *ipc_json_event(const struct shale_event *event);
 
 #endif /* SHALE_IPC_H */

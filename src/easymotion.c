@@ -46,8 +46,7 @@ static int clamp_int(int value, int min, int max) {
 	return value;
 }
 
-static void append_rounded_rect(cairo_t *cr, double x, double y, double w,
-				double h, double r) {
+static void append_rounded_rect(cairo_t *cr, double x, double y, double w, double h, double r) {
 	cairo_new_sub_path(cr);
 	cairo_arc(cr, x + w - r, y + r, r, -G_PI / 2.0, 0);
 	cairo_arc(cr, x + w - r, y + h - r, r, 0, G_PI / 2.0);
@@ -65,10 +64,8 @@ static void label_buffer_destroy(struct wlr_buffer *wlr_buffer) {
 	free(buffer);
 }
 
-static bool label_buffer_begin_data_ptr_access(struct wlr_buffer *wlr_buffer,
-					       uint32_t flags, void **data,
-					       uint32_t *format,
-					       size_t *stride) {
+static bool label_buffer_begin_data_ptr_access(struct wlr_buffer *wlr_buffer, uint32_t flags,
+					       void **data, uint32_t *format, size_t *stride) {
 	struct label_buffer *buffer = wl_container_of(wlr_buffer, buffer, base);
 	if (flags & WLR_BUFFER_DATA_PTR_ACCESS_WRITE) {
 		return false;
@@ -79,9 +76,7 @@ static bool label_buffer_begin_data_ptr_access(struct wlr_buffer *wlr_buffer,
 	return true;
 }
 
-static void label_buffer_end_data_ptr_access(struct wlr_buffer *wlr_buffer) {
-	(void)wlr_buffer;
-}
+static void label_buffer_end_data_ptr_access(struct wlr_buffer *wlr_buffer) { (void)wlr_buffer; }
 
 static const struct wlr_buffer_impl label_buffer_impl = {
     .destroy = label_buffer_destroy,
@@ -117,8 +112,7 @@ static void easymotion_clear(struct shale_server *server) {
 	schedule_overlay_frame(server);
 }
 
-static bool resolve_font_file(const char *font_file, char *out_family,
-			      size_t out_family_len) {
+static bool resolve_font_file(const char *font_file, char *out_family, size_t out_family_len) {
 	static char cached_path[512];
 	static char cached_family[256];
 	static bool cached_ok;
@@ -132,15 +126,13 @@ static bool resolve_font_file(const char *font_file, char *out_family,
 	}
 
 	if (!FcConfigAppFontAddFile(NULL, (const FcChar8 *)font_file)) {
-		shale_log_error("easymotion.font_file: failed to load '%s'",
-				font_file);
+		shale_log_error("easymotion.font_file: failed to load '%s'", font_file);
 		cached_ok = false;
 		return false;
 	}
 
 	int count = 0;
-	FcPattern *pattern =
-	    FcFreeTypeQuery((const FcChar8 *)font_file, 0, NULL, &count);
+	FcPattern *pattern = FcFreeTypeQuery((const FcChar8 *)font_file, 0, NULL, &count);
 	if (pattern == NULL) {
 		shale_log_error("easymotion.font_file: '%s' is not a font "
 				"fontconfig recognizes",
@@ -149,19 +141,14 @@ static bool resolve_font_file(const char *font_file, char *out_family,
 		return false;
 	}
 	FcChar8 *family = NULL;
-	if (FcPatternGetString(pattern, FC_FAMILY, 0, &family) !=
-		FcResultMatch ||
-	    family == NULL) {
-		shale_log_error(
-		    "easymotion.font_file: '%s' has no usable family name",
-		    font_file);
+	if (FcPatternGetString(pattern, FC_FAMILY, 0, &family) != FcResultMatch || family == NULL) {
+		shale_log_error("easymotion.font_file: '%s' has no usable family name", font_file);
 		FcPatternDestroy(pattern);
 		cached_ok = false;
 		return false;
 	}
 
-	snprintf(cached_family, sizeof(cached_family), "%s",
-		 (const char *)family);
+	snprintf(cached_family, sizeof(cached_family), "%s", (const char *)family);
 	snprintf(cached_path, sizeof(cached_path), "%s", font_file);
 	cached_ok = true;
 	FcPatternDestroy(pattern);
@@ -170,12 +157,10 @@ static bool resolve_font_file(const char *font_file, char *out_family,
 	return true;
 }
 
-struct wlr_buffer *shale_easymotion_render_label(struct shale_server *server,
-						 const char *text,
+struct wlr_buffer *shale_easymotion_render_label(struct shale_server *server, const char *text,
 						 struct shale_isize *out_size) {
 	char file_family[256];
-	const char *font_file =
-	    shale_config_get(server, "easymotion.font_file");
+	const char *font_file = shale_config_get(server, "easymotion.font_file");
 	const char *font_family = shale_config_get(server, "easymotion.font");
 	if (resolve_font_file(font_file, file_family, sizeof(file_family))) {
 		font_family = file_family;
@@ -183,35 +168,27 @@ struct wlr_buffer *shale_easymotion_render_label(struct shale_server *server,
 	if (font_family == NULL || font_family[0] == '\0') {
 		font_family = "Sans Bold";
 	}
-	int font_size = clamp_int(
-	    shale_config_get_int(server, "easymotion.font_size", 16), 6, 96);
-	int pad_x = clamp_int(
-	    shale_config_get_int(server, "easymotion.padding_x", 10), 0, 256);
-	int pad_y = clamp_int(
-	    shale_config_get_int(server, "easymotion.padding_y", 5), 0, 256);
-	int min_width = clamp_int(
-	    shale_config_get_int(server, "easymotion.min_width", 28), 1, 1024);
-	int min_height = clamp_int(
-	    shale_config_get_int(server, "easymotion.min_height", 24), 1, 1024);
-	int border_width = clamp_int(
-	    shale_config_get_int(server, "easymotion.border_width", 1), 0, 32);
-	int radius = clamp_int(
-	    shale_config_get_int(server, "easymotion.corner_radius", 5), 0,
-	    128);
+	int font_size = clamp_int(shale_config_get_int(server, "easymotion.font_size", 16), 6, 96);
+	int pad_x = clamp_int(shale_config_get_int(server, "easymotion.padding_x", 10), 0, 256);
+	int pad_y = clamp_int(shale_config_get_int(server, "easymotion.padding_y", 5), 0, 256);
+	int min_width =
+	    clamp_int(shale_config_get_int(server, "easymotion.min_width", 28), 1, 1024);
+	int min_height =
+	    clamp_int(shale_config_get_int(server, "easymotion.min_height", 24), 1, 1024);
+	int border_width =
+	    clamp_int(shale_config_get_int(server, "easymotion.border_width", 1), 0, 32);
+	int radius = clamp_int(shale_config_get_int(server, "easymotion.corner_radius", 5), 0, 128);
 	float bg[4], border[4], fg[4];
 	shale_config_get_color(server, "easymotion.background_color", bg);
 	shale_config_get_color(server, "easymotion.border_color", border);
 	shale_config_get_color(server, "easymotion.text_color", fg);
 
-	cairo_surface_t *measure_surface =
-	    cairo_image_surface_create(CAIRO_FORMAT_ARGB32, 1, 1);
+	cairo_surface_t *measure_surface = cairo_image_surface_create(CAIRO_FORMAT_ARGB32, 1, 1);
 	cairo_t *measure_cr = cairo_create(measure_surface);
 	PangoLayout *layout = pango_cairo_create_layout(measure_cr);
 	char font_desc[256];
-	snprintf(font_desc, sizeof(font_desc), "%.200s %d", font_family,
-		 font_size);
-	PangoFontDescription *font =
-	    pango_font_description_from_string(font_desc);
+	snprintf(font_desc, sizeof(font_desc), "%.200s %d", font_family, font_size);
+	PangoFontDescription *font = pango_font_description_from_string(font_desc);
 	pango_layout_set_font_description(layout, font);
 	pango_layout_set_text(layout, text, -1);
 
@@ -236,8 +213,7 @@ struct wlr_buffer *shale_easymotion_render_label(struct shale_server *server,
 	}
 	wlr_buffer_init(&buffer->base, &label_buffer_impl, width, height);
 
-	buffer->surface =
-	    cairo_image_surface_create(CAIRO_FORMAT_ARGB32, width, height);
+	buffer->surface = cairo_image_surface_create(CAIRO_FORMAT_ARGB32, width, height);
 	if (cairo_surface_status(buffer->surface) != CAIRO_STATUS_SUCCESS) {
 		wlr_buffer_drop(&buffer->base);
 		pango_font_description_free(font);
@@ -265,8 +241,7 @@ struct wlr_buffer *shale_easymotion_render_label(struct shale_server *server,
 
 	if (border_width > 0) {
 		cairo_set_operator(cr, CAIRO_OPERATOR_OVER);
-		cairo_set_source_rgba(cr, border[0], border[1], border[2],
-				      border[3]);
+		cairo_set_source_rgba(cr, border[0], border[1], border[2], border[3]);
 		cairo_set_line_width(cr, border_width);
 		append_rounded_rect(cr, x, y, w, h, draw_radius);
 		cairo_stroke(cr);
@@ -292,12 +267,11 @@ struct wlr_buffer *shale_easymotion_render_label(struct shale_server *server,
 	return &buffer->base;
 }
 
-static bool add_label(struct shale_server *server, struct shale_node *node,
-		      struct wlr_box box, char key, char *err, size_t errlen) {
+static bool add_label(struct shale_server *server, struct shale_node *node, struct wlr_box box,
+		      char key, char *err, size_t errlen) {
 	char text[2] = {key, '\0'};
 	struct shale_isize label_size = {0};
-	struct wlr_buffer *buffer =
-	    shale_easymotion_render_label(server, text, &label_size);
+	struct wlr_buffer *buffer = shale_easymotion_render_label(server, text, &label_size);
 	int width = label_size.width, height = label_size.height;
 	if (buffer == NULL) {
 		snprintf(err, errlen, "failed to render easymotion label");
@@ -308,13 +282,10 @@ static bool add_label(struct shale_server *server, struct shale_node *node,
 	    wlr_scene_buffer_create(server->easymotion.scene_tree, buffer);
 	if (scene_buffer == NULL) {
 		wlr_buffer_drop(buffer);
-		snprintf(err, errlen,
-			 "failed to create easymotion scene buffer");
+		snprintf(err, errlen, "failed to create easymotion scene buffer");
 		return false;
 	}
-	int radius = clamp_int(
-	    shale_config_get_int(server, "easymotion.corner_radius", 5), 0,
-	    128);
+	int radius = clamp_int(shale_config_get_int(server, "easymotion.corner_radius", 5), 0, 128);
 	wlr_scene_buffer_set_corner_radius(scene_buffer, radius);
 	int lx = box.x + box.width / 2 - width / 2;
 	int ly = box.y + box.height / 2 - height / 2;
@@ -336,15 +307,13 @@ static bool add_label(struct shale_server *server, struct shale_node *node,
 }
 
 static bool toplevel_visible(struct shale_toplevel *toplevel) {
-	return toplevel != NULL && toplevel->node != NULL &&
-	       toplevel->scene_tree != NULL &&
+	return toplevel != NULL && toplevel->node != NULL && toplevel->scene_tree != NULL &&
 	       toplevel->scene_tree->node.enabled;
 }
 
 static bool add_node_candidate(struct collect_ctx *ctx, struct shale_node *node,
 			       struct wlr_box box) {
-	if (node == NULL || node->client == NULL ||
-	    !toplevel_visible(node->client)) {
+	if (node == NULL || node->client == NULL || !toplevel_visible(node->client)) {
 		return true;
 	}
 	if (ctx->count >= ctx->max) {
@@ -358,8 +327,7 @@ static bool add_node_candidate(struct collect_ctx *ctx, struct shale_node *node,
 	return true;
 }
 
-static struct wlr_box monocle_slot_box(int index, struct wlr_box area,
-				       int count) {
+static struct wlr_box monocle_slot_box(int index, struct wlr_box area, int count) {
 	int cols = (int)ceil(sqrt((double)count));
 	if (cols < 1) {
 		cols = 1;
@@ -390,10 +358,8 @@ static void add_leaf_candidate(struct shale_node *node, void *data) {
 		return;
 	}
 	struct wlr_box box = node->rectangle;
-	if (ctx->monocle && node->client != NULL &&
-	    toplevel_visible(node->client)) {
-		box = monocle_slot_box(ctx->monocle_index, ctx->monocle_area,
-				       ctx->monocle_count);
+	if (ctx->monocle && node->client != NULL && toplevel_visible(node->client)) {
+		box = monocle_slot_box(ctx->monocle_index, ctx->monocle_area, ctx->monocle_count);
 		ctx->monocle_index++;
 	}
 	if (!add_node_candidate(ctx, node, box)) {
@@ -401,8 +367,7 @@ static void add_leaf_candidate(struct shale_node *node, void *data) {
 	}
 }
 
-static bool collect_labels(struct shale_server *server, char *err,
-			   size_t errlen) {
+static bool collect_labels(struct shale_server *server, char *err, size_t errlen) {
 	/* ctx.err doubles as the abort flag; callers pass stack buffers. */
 	err[0] = '\0';
 	struct collect_ctx ctx = {
@@ -420,8 +385,7 @@ static bool collect_labels(struct shale_server *server, char *err,
 		ctx.monocle = d->layout == DESKTOP_MONOCLE;
 		if (ctx.monocle) {
 			int total = 0;
-			shale_tree_for_each_leaf(
-			    d->root, count_monocle_candidate, &total);
+			shale_tree_for_each_leaf(d->root, count_monocle_candidate, &total);
 			ctx.monocle_index = 0;
 			ctx.monocle_count = total;
 			ctx.monocle_area = shale_desktop_layout_rect(d);
@@ -455,8 +419,7 @@ static bool collect_labels(struct shale_server *server, char *err,
 	return true;
 }
 
-static bool build_action(const char *tmpl, uint32_t node_id, char *out,
-			 size_t outlen) {
+static bool build_action(const char *tmpl, uint32_t node_id, char *out, size_t outlen) {
 	const char *needle = strstr(tmpl, "{}");
 	if (needle == NULL) {
 		return false;
@@ -496,10 +459,8 @@ static int split_words(char *buf, char **argv, int max) {
 
 static void run_action(struct shale_server *server, uint32_t node_id) {
 	char action[768];
-	if (!build_action(server->easymotion.action, node_id, action,
-			  sizeof(action))) {
-		shale_log_error(
-		    "easymotion action is missing '{}' or is too long");
+	if (!build_action(server->easymotion.action, node_id, action, sizeof(action))) {
+		shale_log_error("easymotion action is missing '{}' or is too long");
 		easymotion_clear(server);
 		return;
 	}
@@ -529,24 +490,19 @@ static void run_action(struct shale_server *server, uint32_t node_id) {
 
 void shale_easymotion_init(struct shale_server *server) {
 	wl_list_init(&server->easymotion.labels);
-	snprintf(server->easymotion.keys, sizeof(server->easymotion.keys), "%s",
-		 DEFAULT_KEYS);
+	snprintf(server->easymotion.keys, sizeof(server->easymotion.keys), "%s", DEFAULT_KEYS);
 }
 
-void shale_easymotion_finish(struct shale_server *server) {
-	easymotion_clear(server);
-}
+void shale_easymotion_finish(struct shale_server *server) { easymotion_clear(server); }
 
 void shale_easymotion_ensure_on_top(struct shale_server *server) {
-	if (server->easymotion.active &&
-	    server->easymotion.scene_tree != NULL) {
-		wlr_scene_node_raise_to_top(
-		    &server->easymotion.scene_tree->node);
+	if (server->easymotion.active && server->easymotion.scene_tree != NULL) {
+		wlr_scene_node_raise_to_top(&server->easymotion.scene_tree->node);
 	}
 }
 
-bool shale_easymotion_begin(struct shale_server *server, const char *action,
-			    char *err, size_t errlen) {
+bool shale_easymotion_begin(struct shale_server *server, const char *action, char *err,
+			    size_t errlen) {
 	shale_bindings_stop_repeat(server);
 	if (server->session_locked) {
 		snprintf(err, errlen, "session is locked");
@@ -561,11 +517,11 @@ bool shale_easymotion_begin(struct shale_server *server, const char *action,
 		return false;
 	}
 	easymotion_clear(server);
-	snprintf(server->easymotion.action, sizeof(server->easymotion.action),
-		 "%s", DEFAULT_ACTION);
+	snprintf(server->easymotion.action, sizeof(server->easymotion.action), "%s",
+		 DEFAULT_ACTION);
 	if (action != NULL && action[0] != '\0') {
-		snprintf(server->easymotion.action,
-			 sizeof(server->easymotion.action), "%s", action);
+		snprintf(server->easymotion.action, sizeof(server->easymotion.action), "%s",
+			 action);
 	}
 	if (strstr(server->easymotion.action, "{}") == NULL) {
 		snprintf(err, errlen, "easymotion action must contain '{}'");
@@ -575,11 +531,9 @@ bool shale_easymotion_begin(struct shale_server *server, const char *action,
 	if (keys == NULL || keys[0] == '\0') {
 		keys = DEFAULT_KEYS;
 	}
-	snprintf(server->easymotion.keys, sizeof(server->easymotion.keys), "%s",
-		 keys);
+	snprintf(server->easymotion.keys, sizeof(server->easymotion.keys), "%s", keys);
 
-	server->easymotion.scene_tree =
-	    wlr_scene_tree_create(shale_fx_layer(server, SHALE_FX_UI));
+	server->easymotion.scene_tree = wlr_scene_tree_create(shale_fx_layer(server, SHALE_FX_UI));
 	if (server->easymotion.scene_tree == NULL) {
 		snprintf(err, errlen, "failed to create easymotion overlay");
 		return false;
@@ -594,8 +548,7 @@ bool shale_easymotion_begin(struct shale_server *server, const char *action,
 	return true;
 }
 
-bool shale_easymotion_handle_key(struct shale_server *server,
-				 xkb_keysym_t keysym, bool released) {
+bool shale_easymotion_handle_key(struct shale_server *server, xkb_keysym_t keysym, bool released) {
 	if (!server->easymotion.active) {
 		return false;
 	}

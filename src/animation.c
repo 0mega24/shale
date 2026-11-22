@@ -7,14 +7,14 @@
 
 static double bezier_component(double p1, double p2, double u) {
 	double one_minus_u = 1.0 - u;
-	return 3.0 * one_minus_u * one_minus_u * u * p1 +
-	       3.0 * one_minus_u * u * u * p2 + u * u * u;
+	return 3.0 * one_minus_u * one_minus_u * u * p1 + 3.0 * one_minus_u * u * u * p2 +
+	       u * u * u;
 }
 
 static double bezier_component_deriv(double p1, double p2, double u) {
 	double one_minus_u = 1.0 - u;
-	return 3.0 * one_minus_u * one_minus_u * p1 +
-	       6.0 * one_minus_u * u * (p2 - p1) + 3.0 * u * u * (1.0 - p2);
+	return 3.0 * one_minus_u * one_minus_u * p1 + 6.0 * one_minus_u * u * (p2 - p1) +
+	       3.0 * u * u * (1.0 - p2);
 }
 
 static double solve_bezier_u_for_x(double x1, double x2, double x) {
@@ -89,15 +89,12 @@ bool shale_curve_parse(const char *text, struct shale_curve *out) {
 		return true;
 	}
 	if (strcmp(text, "ease-out") == 0) {
-		*out = (struct shale_curve){
-		    .kind = SHALE_CURVE_EASE_OUT_SMOOTHSTEP};
+		*out = (struct shale_curve){.kind = SHALE_CURVE_EASE_OUT_SMOOTHSTEP};
 		return true;
 	}
 	double x1, y1, x2, y2;
-	if (sscanf(text, "cubic-bezier(%lf,%lf,%lf,%lf)", &x1, &y1, &x2, &y2) ==
-		4 ||
-	    sscanf(text, "cubic-bezier( %lf , %lf , %lf , %lf )", &x1, &y1, &x2,
-		   &y2) == 4) {
+	if (sscanf(text, "cubic-bezier(%lf,%lf,%lf,%lf)", &x1, &y1, &x2, &y2) == 4 ||
+	    sscanf(text, "cubic-bezier( %lf , %lf , %lf , %lf )", &x1, &y1, &x2, &y2) == 4) {
 		if (x1 < 0.0 || x1 > 1.0 || x2 < 0.0 || x2 > 1.0) {
 			return false;
 		}
@@ -113,8 +110,7 @@ bool shale_curve_parse(const char *text, struct shale_curve *out) {
 	return false;
 }
 
-double shale_animation_opacity_at(struct shale_animation_state *animation,
-				  uint32_t now) {
+double shale_animation_opacity_at(struct shale_animation_state *animation, uint32_t now) {
 	uint32_t elapsed = now - animation->start_ms;
 	if (!animation->active || animation->duration_ms == 0 ||
 	    elapsed >= animation->duration_ms) {
@@ -123,6 +119,5 @@ double shale_animation_opacity_at(struct shale_animation_state *animation,
 	}
 	double progress = (double)elapsed / animation->duration_ms;
 	double eased = shale_curve_eval(animation->curve, progress);
-	return animation->opacity_from +
-	       (animation->opacity_to - animation->opacity_from) * eased;
+	return animation->opacity_from + (animation->opacity_to - animation->opacity_from) * eased;
 }

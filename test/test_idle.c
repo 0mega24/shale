@@ -8,22 +8,20 @@
 #include "shale.h"
 
 static int failures;
-#define CHECK(cond)                                                            \
-	do {                                                                   \
-		if (!(cond)) {                                                 \
-			fprintf(stderr, "FAIL %s:%d: %s\n", __FILE__,          \
-				__LINE__, #cond);                              \
-			failures++;                                            \
-		}                                                              \
+#define CHECK(cond)                                                                                \
+	do {                                                                                       \
+		if (!(cond)) {                                                                     \
+			fprintf(stderr, "FAIL %s:%d: %s\n", __FILE__, __LINE__, #cond);            \
+			failures++;                                                                \
+		}                                                                                  \
 	} while (0)
-#define REQUIRE(cond)                                                          \
-	do {                                                                   \
-		if (!(cond)) {                                                 \
-			fprintf(stderr, "FAIL %s:%d: %s\n", __FILE__,          \
-				__LINE__, #cond);                              \
-			failures++;                                            \
-			return 1;                                              \
-		}                                                              \
+#define REQUIRE(cond)                                                                              \
+	do {                                                                                       \
+		if (!(cond)) {                                                                     \
+			fprintf(stderr, "FAIL %s:%d: %s\n", __FILE__, __LINE__, #cond);            \
+			failures++;                                                                \
+			return 1;                                                                  \
+		}                                                                                  \
 	} while (0)
 #define NEAR(a, b) CHECK(fabs((a) - (b)) < .002)
 
@@ -32,8 +30,7 @@ static void stage(struct shale_server *server, const char *action) {
 	snprintf(entry.action, sizeof(entry.action), "%s", action);
 	shale_idle_set_entries(server, &entry, 1);
 	for (int i = 0; i < 10 && server->idle.current_stage < 0; i++) {
-		wl_event_loop_dispatch(
-		    wl_display_get_event_loop(server->wl_display), 10);
+		wl_event_loop_dispatch(wl_display_get_event_loop(server->wl_display), 10);
 	}
 	CHECK(server->idle.current_stage == 0);
 }
@@ -41,8 +38,7 @@ static void stage(struct shale_server *server, const char *action) {
 int main(void) {
 	struct shale_server server = {0};
 	server.wl_display = wl_display_create();
-	server.backend = wlr_headless_backend_create(
-	    wl_display_get_event_loop(server.wl_display));
+	server.backend = wlr_headless_backend_create(wl_display_get_event_loop(server.wl_display));
 	server.scene = wlr_scene_create();
 	server.output_layout = wlr_output_layout_create(server.wl_display);
 	wl_list_init(&server.outputs);
@@ -128,14 +124,12 @@ int main(void) {
 
 	/* Stages sharing a timeout must all run; a zero timer delay would
 	 * disarm the timer and strand the later stage. */
-	struct shale_idle_entry pair[2] = {{.timeout_ms = 1},
-					   {.timeout_ms = 1}};
+	struct shale_idle_entry pair[2] = {{.timeout_ms = 1}, {.timeout_ms = 1}};
 	snprintf(pair[0].action, sizeof(pair[0].action), "dim");
 	snprintf(pair[1].action, sizeof(pair[1].action), "off");
 	shale_idle_set_entries(&server, pair, 2);
 	for (int i = 0; i < 20 && server.idle.current_stage < 1; i++) {
-		wl_event_loop_dispatch(
-		    wl_display_get_event_loop(server.wl_display), 10);
+		wl_event_loop_dispatch(wl_display_get_event_loop(server.wl_display), 10);
 	}
 	CHECK(server.idle.current_stage == 1);
 	CHECK(output.idle_power_off);

@@ -38,8 +38,8 @@ static const struct wl_buffer_listener buffer_listener = {
 };
 
 /* NOLINTBEGIN(bugprone-easily-swappable-parameters): fixed by libwayland */
-static void configure(void *data, struct ext_session_lock_surface_v1 *surface,
-		      uint32_t serial, uint32_t width, uint32_t height) {
+static void configure(void *data, struct ext_session_lock_surface_v1 *surface, uint32_t serial,
+		      uint32_t width, uint32_t height) {
 	/* NOLINTEND(bugprone-easily-swappable-parameters) */
 	struct lock_output *output = data;
 	ext_session_lock_surface_v1_ack_configure(surface, serial);
@@ -57,15 +57,13 @@ static void configure(void *data, struct ext_session_lock_surface_v1 *surface,
 	}
 	struct wl_shm_pool *pool = wl_shm_create_pool(shm, fd, (int32_t)size);
 	struct wl_buffer *buffer = wl_shm_pool_create_buffer(
-	    pool, 0, (int32_t)width, (int32_t)height, (int32_t)width * 4,
-	    WL_SHM_FORMAT_XRGB8888);
+	    pool, 0, (int32_t)width, (int32_t)height, (int32_t)width * 4, WL_SHM_FORMAT_XRGB8888);
 	wl_buffer_add_listener(buffer, &buffer_listener, NULL);
 	wl_shm_pool_destroy(pool);
 	close(fd);
 	munmap(pixels, size);
 	wl_surface_attach(output->surface, buffer, 0, 0);
-	wl_surface_damage(output->surface, 0, 0, (int32_t)width,
-			  (int32_t)height);
+	wl_surface_damage(output->surface, 0, 0, (int32_t)width, (int32_t)height);
 	wl_surface_commit(output->surface);
 	printf("mapped %ux%u\n", width, height);
 	fflush(stdout);
@@ -77,40 +75,35 @@ static const struct ext_session_lock_surface_v1_listener surface_listener = {
 
 static void create_surface(struct lock_output *output) {
 	output->surface = wl_compositor_create_surface(compositor);
-	output->lock_surface = ext_session_lock_v1_get_lock_surface(
-	    lock, output->surface, output->output);
-	ext_session_lock_surface_v1_add_listener(output->lock_surface,
-						 &surface_listener, output);
+	output->lock_surface =
+	    ext_session_lock_v1_get_lock_surface(lock, output->surface, output->output);
+	ext_session_lock_surface_v1_add_listener(output->lock_surface, &surface_listener, output);
 }
 
-static void global(void *data, struct wl_registry *registry, uint32_t name,
-		   const char *interface, uint32_t version) {
+static void global(void *data, struct wl_registry *registry, uint32_t name, const char *interface,
+		   uint32_t version) {
 	(void)data;
 	(void)version;
 	if (strcmp(interface, wl_compositor_interface.name) == 0) {
-		compositor = wl_registry_bind(registry, name,
-					      &wl_compositor_interface, 4);
+		compositor = wl_registry_bind(registry, name, &wl_compositor_interface, 4);
 	} else if (strcmp(interface, wl_shm_interface.name) == 0) {
 		shm = wl_registry_bind(registry, name, &wl_shm_interface, 1);
-	} else if (strcmp(interface,
-			  ext_session_lock_manager_v1_interface.name) == 0) {
-		manager = wl_registry_bind(
-		    registry, name, &ext_session_lock_manager_v1_interface, 1);
+	} else if (strcmp(interface, ext_session_lock_manager_v1_interface.name) == 0) {
+		manager =
+		    wl_registry_bind(registry, name, &ext_session_lock_manager_v1_interface, 1);
 	} else if (strcmp(interface, wl_output_interface.name) == 0) {
 		if (output_count == 16) {
 			exit(1);
 		}
 		struct lock_output *output = &outputs[output_count++];
-		output->output =
-		    wl_registry_bind(registry, name, &wl_output_interface, 1);
+		output->output = wl_registry_bind(registry, name, &wl_output_interface, 1);
 		if (lock != NULL && map_surfaces) {
 			create_surface(output);
 		}
 	}
 }
 
-static void global_remove(void *data, struct wl_registry *registry,
-			  uint32_t name) {
+static void global_remove(void *data, struct wl_registry *registry, uint32_t name) {
 	(void)data;
 	(void)registry;
 	(void)name;
@@ -121,8 +114,7 @@ static const struct wl_registry_listener registry_listener = {
     .global_remove = global_remove,
 };
 
-static void handle_locked(void *data,
-			  struct ext_session_lock_v1 *session_lock) {
+static void handle_locked(void *data, struct ext_session_lock_v1 *session_lock) {
 	(void)data;
 	(void)session_lock;
 	locked = true;
@@ -130,8 +122,7 @@ static void handle_locked(void *data,
 	fflush(stdout);
 }
 
-static void handle_finished(void *data,
-			    struct ext_session_lock_v1 *session_lock) {
+static void handle_finished(void *data, struct ext_session_lock_v1 *session_lock) {
 	(void)data;
 	(void)session_lock;
 	finished = true;
@@ -152,8 +143,8 @@ int main(int argc, char **argv) {
 	}
 	struct wl_registry *registry = wl_display_get_registry(display);
 	wl_registry_add_listener(registry, &registry_listener, NULL);
-	if (wl_display_roundtrip(display) < 0 || manager == NULL ||
-	    compositor == NULL || shm == NULL || output_count == 0) {
+	if (wl_display_roundtrip(display) < 0 || manager == NULL || compositor == NULL ||
+	    shm == NULL || output_count == 0) {
 		return 1;
 	}
 	lock = ext_session_lock_manager_v1_lock(manager);
