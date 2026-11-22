@@ -5,6 +5,23 @@
 
 #include "ipc.h"
 
+/* Pixel arguments are cast to int; this bound keeps the cast defined. */
+#define PIXEL_ARG_MAX 1000000.0
+
+/* A finite number in [min, max] with no trailing text; isfinite() also rejects nan. */
+static bool parse_double(const char *flag, const char *text, double min, double max, double *out,
+			 char *err, size_t errlen) {
+	char *end = NULL;
+	double v = strtod(text, &end);
+	if (end == text || *end != '\0' || !isfinite(v) || v < min || v > max) {
+		snprintf(err, errlen, "%s requires a number from %g to %g, got '%s'", flag, min,
+			 max, text);
+		return false;
+	}
+	*out = v;
+	return true;
+}
+
 static bool flag_is(const char *a, const char *shortf, const char *longf) {
 	return strcmp(a, shortf) == 0 || strcmp(a, longf) == 0;
 }
@@ -351,7 +368,9 @@ static bool parse_node(int argc, char **argv, struct ipc_node_command *out, char
 				return false;
 			}
 			act->kind = NACT_PRESEL_RATIO;
-			act->d1 = atof(argv[i]);
+			if (!parse_double("-o", argv[i], 0.0, 1.0, &act->d1, err, errlen)) {
+				return false;
+			}
 			i++;
 		} else if (flag_is(a, "-r", "--ratio")) {
 			i++;
@@ -360,7 +379,9 @@ static bool parse_node(int argc, char **argv, struct ipc_node_command *out, char
 				return false;
 			}
 			act->kind = NACT_RATIO;
-			act->d1 = atof(argv[i]);
+			if (!parse_double("-r", argv[i], 0.0, 1.0, &act->d1, err, errlen)) {
+				return false;
+			}
 			i++;
 		} else if (flag_is(a, "-v", "--move")) {
 			i++;
@@ -374,8 +395,12 @@ static bool parse_node(int argc, char **argv, struct ipc_node_command *out, char
 				return false;
 			} else {
 				act->kind = NACT_MOVE;
-				act->d1 = atof(argv[i]);
-				act->d2 = atof(argv[i + 1]);
+				if (!parse_double("-v", argv[i], -PIXEL_ARG_MAX, PIXEL_ARG_MAX,
+						  &act->d1, err, errlen) ||
+				    !parse_double("-v", argv[i + 1], -PIXEL_ARG_MAX, PIXEL_ARG_MAX,
+						  &act->d2, err, errlen)) {
+					return false;
+				}
 				i += 2;
 			}
 		} else if (strcmp(a, "--chord") == 0) {
@@ -429,8 +454,12 @@ static bool parse_node(int argc, char **argv, struct ipc_node_command *out, char
 				snprintf(err, errlen, "invalid resize side '%s'", act->str);
 				return false;
 			}
-			act->d1 = atof(argv[i + 1]);
-			act->d2 = atof(argv[i + 2]);
+			if (!parse_double("-z", argv[i + 1], -PIXEL_ARG_MAX, PIXEL_ARG_MAX,
+					  &act->d1, err, errlen) ||
+			    !parse_double("-z", argv[i + 2], -PIXEL_ARG_MAX, PIXEL_ARG_MAX,
+					  &act->d2, err, errlen)) {
+				return false;
+			}
 			i += 3;
 		} else if (flag_is(a, "-F", "--flip")) {
 			i++;
