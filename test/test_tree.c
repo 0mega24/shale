@@ -1621,6 +1621,26 @@ static void test_unplug_monitor_migrates_floating_toplevel(void) {
 	teardown_server(&server);
 }
 
+/* shale-bf9.42: a floating window keeps its desktop from being removed and freed. */
+static void test_desktop_with_floating_window_is_not_empty(void) {
+	struct shale_server server;
+	setup_server(&server, 300, 200);
+	struct shale_desktop *d = shale_monitor_add_desktop(&server, server.mon, "float");
+	struct shale_toplevel toplevel = {0};
+	struct shale_floating_entry entry = {.toplevel = &toplevel, .desktop = d};
+	wl_list_insert(&server.floating.entries, &entry.link);
+	char err[128] = "";
+	const char names[][64] = {"1"};
+
+	CHECK(!shale_desktop_remove(&server, d, err, sizeof(err)));
+	CHECK(strstr(err, "not empty") != NULL);
+	CHECK(!shale_monitor_reset_desktops(&server, server.mon, names, 1, err, sizeof(err)));
+	CHECK(server.mon->desk_tail == d);
+
+	wl_list_remove(&entry.link);
+	teardown_server(&server);
+}
+
 static void test_tree_find_fence(void) {
 	struct shale_node *a = leaf(1);
 	struct shale_node *b = leaf(2);
@@ -1975,6 +1995,7 @@ int main(void) {
 	test_floating_toplevel_monitor_uses_geometry();
 	test_floating_move_changes_desktop_at_monitor_center();
 	test_unplug_monitor_migrates_floating_toplevel();
+	test_desktop_with_floating_window_is_not_empty();
 	test_tree_find_fence();
 	test_tiled_keyboard_resize_adjusts_nearest_fence();
 	test_presel_live_retile();
