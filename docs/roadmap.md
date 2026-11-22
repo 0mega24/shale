@@ -112,6 +112,13 @@ current modes; its UI extensions are closed (shale-2cc.4, .5, .8, .9, .10, .11).
 to Quickshell, which also drops cairo and pango (shale-mux.17). The screenshot and clipboard
 IPC wrappers are dropped (shale-7v6.6). The application rule catalogue goes to the user config
 in shale-desktop (shale-7v6.5).
+Also closed as YAGNI: Overview transition logging (shale-2cc.7) and richer events as a feature
+of their own (shale-7v6.2). Hidden-window previews need no setting: a window is not suspended
+while a capture session holds it (shale-2cc.13), so OBS window sources and shell previews stay
+live across desktop switches. Tests: a test exists because a user-visible behavior or a promise
+breaks without it; unit tests are for the mission-critical parts; no coverage target
+(shale-tzy.1.29 to .1.31). Line budgets and a copied-code cap become gates (shale-tzy.2.12,
+shale-tzy.2.13); the user approved the build change.
 
 ### 2026-11-22: pull request workflow
 

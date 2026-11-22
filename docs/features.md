@@ -22,8 +22,7 @@ Status values:
 | Keyboard move chords | done | Move a window with keys, with the same result as drag and drop. | |
 | Committed and pending geometry | partial | Resize and fullscreen show correct frames while a client is slow to commit. | shale-bf9.10 |
 | BSP overflow policy | done | When a split is too small, the new window floats. Only `float` is accepted. | |
-| Other overflow policies | deferred | Starts only when a real case shows that `float` is wrong. | |
-| Non-BSP layouts | planned | Other layouts through the tested layout-to-scene boundary. | shale-7v6.1 |
+| Scrolling layout | later | A niri-style desktop: an endless strip of columns that scrolls to the focused window. Needs a line budget first. | shale-7v6.1 |
 | Scratchpad | done | Named windows outside the tree that show and hide on command. | shale-9nc.4, shale-9nc.6 |
 | Sticky windows | partial | The flag, selectors and rules exist. The cross-desktop visibility policy is not defined. | shale-7v6.3 |
 | Window rules | done | Match app id, class or title, then set floating, desktop, monitor, effects and other properties. | |
@@ -48,7 +47,7 @@ Status values:
 | --- | --- | --- | --- |
 | Overview modes | partial | Exposé, window switcher, workspace carousel and Activities view on the connected monitors. The native core is frozen at these modes. | shale-2cc.1, shale-2cc.2 |
 | Live previews | partial | Visible previews update while Overview is open. Hidden clients are not forced to repaint. | shale-2cc.3 |
-| Force-live hidden previews | deferred | Opt-in repaint of hidden clients for previews. Needs a user decision. | shale-2cc.12 |
+| Previews of hidden windows | planned | A window keeps drawing while a capture session (OBS, a shell preview) holds it, also on a hidden desktop. | shale-2cc.13 |
 
 ## Effects and animation
 
@@ -72,7 +71,6 @@ Status values:
 | First-run defaults | planned | An installed default `init.lua` that works with an empty user config. | shale-43k.5 |
 | IPC and `shalec` | partial | bspwm-style commands, selectors and queries over a Unix socket. Bounds and framing work is open. | shale-bf9.3, shale-bf9.4, shale-bf9.9 |
 | JSON queries and events | partial | Tree, monitor and effect state as JSON; an event stream for subscribers. | shale-bf9.5, shale-bf9.6 |
-| Richer events | planned | Versioned event payloads that do not break current subscribers. | shale-7v6.2 |
 | State dump and load | partial | Save and restore the window tree. Input validation is open. | shale-bf9.8 |
 | CLI help and version | partial | `--help` and `--version` on `shale` and `shalec`; bad arguments fail. | shale-y41.6 |
 | Logging | done | Info level by default, `-d` for debug, `-l FILE` for a rotated log file. | |
