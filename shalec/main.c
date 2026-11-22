@@ -75,9 +75,12 @@ int main(int argc, char **argv) {
 	if (runtime_dir == NULL) {
 		runtime_dir = "/tmp";
 	}
+	const char *shale_socket = getenv("SHALE_SOCKET");
 	char socket_path[256];
 	int socket_path_written =
-	    snprintf(socket_path, sizeof(socket_path), "%s/shale-socket", runtime_dir);
+	    shale_socket != NULL && shale_socket[0] != '\0'
+		? snprintf(socket_path, sizeof(socket_path), "%s", shale_socket)
+		: snprintf(socket_path, sizeof(socket_path), "%s/shale-socket", runtime_dir);
 	if (socket_path_written < 0 || (size_t)socket_path_written >= sizeof(socket_path)) {
 		fprintf(stderr, "%s: socket path too long\n", argv[0]);
 		return 1;

@@ -1,3 +1,6 @@
+# A shale session exports SHALE_SOCKET. A test must never reach that live compositor.
+add_test_setup('default', env: {'SHALE_SOCKET': ''}, is_default: true)
+
 xwayland_lifecycle_unit = executable('test_xwayland_lifecycle',
   files('test_xwayland_lifecycle.c') + [xdg_shell_protocol_h], dependencies: shale_lib_dep)
 test('xwayland_lifecycle', xwayland_lifecycle_unit, suite: 'unit')
@@ -487,6 +490,18 @@ if wayland_client.found()
       'SHALE_BIN': shale_exe.full_path(),
       'SHALEC_BIN': shalec_exe.full_path(),
       'HEADLESS_CLIENT_BIN': headless_client_exe.full_path(),
+    },
+    timeout: 60,
+    suite: 'contract',
+  )
+
+  test(
+    'ipc_second_instance',
+    find_program('contract_ipc_second_instance.sh'),
+    depends: [shale_exe, shalec_exe],
+    env: {
+      'SHALE_BIN': shale_exe.full_path(),
+      'SHALEC_BIN': shalec_exe.full_path(),
     },
     timeout: 60,
     suite: 'contract',

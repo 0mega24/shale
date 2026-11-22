@@ -213,6 +213,28 @@ static int handle_accept(int fd, uint32_t mask, void *data) {
 	return 0;
 }
 
+static bool unix_addr(struct sockaddr_un *addr, const char *path) {
+	*addr = (struct sockaddr_un){.sun_family = AF_UNIX};
+	size_t len = strlen(path);
+	if (len >= sizeof(addr->sun_path)) {
+		return false;
+	}
+	memcpy(addr->sun_path, path, len + 1);
+	return true;
+}
+
+/* A live shale answers connect(); a stale file left by a crash does not. */
+static bool socket_answers(const char *path) {
+	struct sockaddr_un addr;
+	int fd = socket(AF_UNIX, SOCK_STREAM | SOCK_CLOEXEC, 0);
+	bool answers = fd >= 0 && unix_addr(&addr, path) &&
+		       connect(fd, (struct sockaddr *)&addr, sizeof(addr)) == 0;
+	if (fd >= 0) {
+		close(fd);
+	}
+	return answers;
+}
+
 bool shale_ipc_init(struct shale_server *server) {
 	signal(SIGPIPE, SIG_IGN);
 	wl_list_init(&server->ipc.connections);
@@ -225,6 +247,11 @@ bool shale_ipc_init(struct shale_server *server) {
 	}
 	snprintf(server->ipc.socket_path, sizeof(server->ipc.socket_path), "%s/shale-socket",
 		 runtime_dir);
+	/* Another shale (a nested 'make run') owns the default path: never take it. */
+	if (socket_answers(server->ipc.socket_path)) {
+		snprintf(server->ipc.socket_path, sizeof(server->ipc.socket_path),
+			 "%s/shale-socket-%d", runtime_dir, (int)getpid());
+	}
 
 	unlink(server->ipc.socket_path);
 
@@ -233,14 +260,11 @@ bool shale_ipc_init(struct shale_server *server) {
 		return false;
 	}
 
-	struct sockaddr_un addr = {0};
-	addr.sun_family = AF_UNIX;
-	size_t socket_path_len = strlen(server->ipc.socket_path);
-	if (socket_path_len >= sizeof(addr.sun_path)) {
+	struct sockaddr_un addr;
+	if (!unix_addr(&addr, server->ipc.socket_path)) {
 		close(fd);
 		return false;
 	}
-	memcpy(addr.sun_path, server->ipc.socket_path, socket_path_len + 1);
 
 	if (bind(fd, (struct sockaddr *)&addr, sizeof(addr)) != 0) {
 		close(fd);
@@ -262,6 +286,8 @@ bool shale_ipc_init(struct shale_server *server) {
 		return false;
 	}
 
+	/* Children and the session find this instance, not the default path. */
+	setenv("SHALE_SOCKET", server->ipc.socket_path, true);
 	return true;
 }
 

@@ -20,6 +20,11 @@ config, per-window effect overrides) as first-class spec, not footnotes.
 
 - Socket path: `$XDG_RUNTIME_DIR/shale-socket`, a Unix domain stream
   socket, mode `0600`, owned by the compositor's uid, created at startup.
+  When a running shale already answers on that path (a nested shale), the new
+  instance binds `$XDG_RUNTIME_DIR/shale-socket-<pid>` and never touches the
+  other socket. Shale exports its path as `SHALE_SOCKET` to the programs it
+  starts; `shalec` uses `SHALE_SOCKET` when it is set and not empty, else the
+  default path. Each instance removes only the socket it made.
 - Removed on graceful shutdown (`wm -q`, `wm -R`'s pre-exec cleanup). A
   stale socket file left by a crash is unlinked and replaced by the next
   `shale` start — shale does not refuse to start on a stale socket
