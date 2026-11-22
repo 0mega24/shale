@@ -147,6 +147,7 @@ static void run_command(struct shale_server *server, struct shale_binding *b) {
 	pid_t pid = fork();
 	if (pid == 0) {
 		setsid();
+		shale_child_reset_signals();
 		char *argv[SHALE_MAX_BIND_ARGS + 1];
 		for (int i = 0; i < b->command_argc; i++) {
 			argv[i] = b->command_argv[i];
