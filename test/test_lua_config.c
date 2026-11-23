@@ -53,6 +53,43 @@ static void write_init_lua(const char *contents) {
 	fclose(f);
 }
 
+/* The example in the configuration reference is the fixture, so the docs cannot drift from
+ * what loads. */
+static void write_docs_example(void) {
+	const char *doc_path = getenv("SHALE_CONFIG_DOC");
+	if (doc_path == NULL) {
+		fprintf(stderr, "SHALE_CONFIG_DOC is not set\n");
+		exit(1);
+	}
+	FILE *doc = fopen(doc_path, "r");
+	if (doc == NULL) {
+		fprintf(stderr, "cannot read %s\n", doc_path);
+		exit(1);
+	}
+	static char text[65536];
+	size_t len = fread(text, 1, sizeof(text) - 1, doc);
+	fclose(doc);
+	text[len] = '\0';
+	const char *marker = strstr(text, "Example covering every Lua API:");
+	const char *start = marker != NULL ? strstr(marker, "```lua\n") : NULL;
+	char *end = start != NULL ? strstr(start + 7, "```") : NULL;
+	if (end == NULL) {
+		fprintf(stderr, "no Lua example in %s\n", doc_path);
+		exit(1);
+	}
+	*end = '\0';
+	write_init_lua(start + 7);
+	char path[512];
+	snprintf(path, sizeof(path), "%s/shale/common.lua", tmpdir);
+	FILE *f = fopen(path, "w");
+	if (f == NULL) {
+		fprintf(stderr, "failed to write %s\n", path);
+		exit(1);
+	}
+	fputs("return {terminal = \"foot\"}\n", f);
+	fclose(f);
+}
+
 static void remove_init_lua(void) {
 	char path[512];
 	snprintf(path, sizeof(path), "%s/shale/init.lua", tmpdir);
@@ -79,6 +116,12 @@ static void setup_server(struct shale_server *server) {
 }
 
 static void teardown_server(struct shale_server *server) {
+	/* Autostart entries are private to config_lua.c; each starts with its list link. */
+	while (!wl_list_empty(&server->autostart_commands)) {
+		struct wl_list *link = server->autostart_commands.next;
+		wl_list_remove(link);
+		free(link);
+	}
 	shale_child_reap(server);
 	shale_bindings_finish(server);
 	shale_idle_finish(server);
@@ -372,6 +415,56 @@ static void test_monitor_output_fields_validate_atomically(void) {
 	teardown_server(&server);
 }
 
+/* config_for names the monitor by the name the same file gives it in monitor(). */
+static void test_docs_example_loads_with_monitor_absent(void) {
+	struct shale_server server;
+	setup_server(&server);
+	write_docs_example();
+
+	CHECK(shale_lua_reload(&server));
+	CHECK(strcmp(shale_config_get(&server, "window_gap"), "8") == 0);
+	char *list = shale_bindings_list(&server);
+	CHECK(list != NULL && strstr(list, "super+Return") != NULL);
+	free(list);
+
+	teardown_server(&server);
+}
+
+static void test_docs_example_loads_with_monitor_present(void) {
+	struct shale_server server;
+	setup_server(&server);
+	struct shale_monitor monitor = {.id = 1};
+	snprintf(monitor.name, sizeof(monitor.name), "DP-1");
+	snprintf(monitor.make, sizeof(monitor.make), "DEL");
+	snprintf(monitor.model, sizeof(monitor.model), "U2720Q");
+	snprintf(monitor.serial, sizeof(monitor.serial), "ABC123");
+	server.mon_head = &monitor;
+	write_docs_example();
+
+	CHECK(shale_lua_reload(&server));
+	const char *gap = shale_config_get_for_monitor(&server, &monitor, "window_gap");
+	CHECK(gap != NULL && strcmp(gap, "12") == 0);
+
+	server.mon_head = NULL;
+	teardown_server(&server);
+}
+
+static void test_startup_falls_back_to_default_after_failed_apply(void) {
+	struct shale_server server;
+	setup_server(&server);
+	write_init_lua("bind(\"super+x\", \"true\")\n"
+		       "config_for(\"no-such-monitor\", \"window_gap\", 1)\n");
+
+	shale_lua_init(&server);
+
+	char *list = shale_bindings_list(&server);
+	CHECK(list != NULL && strstr(list, "super+Return") != NULL);
+	CHECK(list != NULL && strstr(list, "super+x") == NULL);
+	free(list);
+
+	teardown_server(&server);
+}
+
 int main(void) {
 	make_tmpdir();
 
@@ -386,6 +479,9 @@ int main(void) {
 	test_role_syntax_error_rejects_atomically();
 	test_role_invalid_policy_rejects_whole_reload();
 	test_monitor_output_fields_validate_atomically();
+	test_docs_example_loads_with_monitor_absent();
+	test_docs_example_loads_with_monitor_present();
+	test_startup_falls_back_to_default_after_failed_apply();
 
 	if (failures > 0) {
 		fprintf(stderr, "%d failure(s)\n", failures);
