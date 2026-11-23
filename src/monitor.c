@@ -625,6 +625,17 @@ void shale_monitor_unbind_output(struct shale_server *server, struct shale_monit
 			switch (shale_monitor_role_get_policy(role)) {
 			case ROLE_POLICY_PARK:
 				shale_workspace_role_park(server, m);
+				for (struct shale_desktop *d = m->desk_head; d != NULL;
+				     d = d->next) {
+					set_desktop_visible(server, d, false);
+				}
+				/* Parked windows have no screen: focus and new windows go to a live
+				 * monitor. */
+				struct shale_monitor *live = fallback_monitor(server, m);
+				if (server->mon == m && live != NULL && live->output != NULL &&
+				    !shale_desktop_focus(server, live->desk)) {
+					server->mon = live;
+				}
 				return;
 			case ROLE_POLICY_COLLAPSE:
 				shale_workspace_role_collapse(server, m, false);
