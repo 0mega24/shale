@@ -354,9 +354,7 @@ void shale_ipc_emit(struct shale_server *server, struct shale_event *event) {
 			iov[0] = (struct iovec){terse, strlen(terse)};
 			iov[1] = (struct iovec){text, strlen(text)};
 		}
-		if (writev(conn->fd, iov, 3) < 0) {
-			ipc_server_close_connection(conn);
-		}
+		ipc_server_send(conn, iov, 3);
 	}
 	free(json);
 
