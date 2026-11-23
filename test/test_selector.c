@@ -365,6 +365,8 @@ static void test_commands_without_monitor(void) {
 	memset(&server, 0, sizeof(server));
 	wl_list_init(&server.floating.entries);
 	shale_config_init(&server);
+	shale_rule_init(&server);
+	shale_bindings_init(&server);
 	struct {
 		char *argv[3];
 		int argc;
@@ -398,6 +400,8 @@ static void test_commands_without_monitor(void) {
 		}
 		free(resp.payload);
 	}
+	shale_bindings_finish(&server);
+	shale_rule_remove_all(&server);
 	shale_config_finish(&server);
 }
 
