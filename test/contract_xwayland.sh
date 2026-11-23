@@ -84,20 +84,29 @@ done
 
 # The step list: one window maps, then is destroyed, with no scenario-specific client.
 display=$(sed -n 's/.*xwayland: DISPLAY=\(:[0-9]*\).*/\1/p' "$SHALE_LOG" | head -n1)
-DISPLAY="$display" timeout 10 "$X11_CLIENT_BIN" map sleep 1500 destroy >"$X11_LOG" 2>&1 &
+[ -n "$display" ] || fail "x11 steps: no xwayland DISPLAY in $SHALE_LOG"
+go="$XDG_RUNTIME_DIR/xstep-go"
+DISPLAY="$display" timeout 10 "$X11_CLIENT_BIN" map wait-file "$go" destroy >"$XDG_RUNTIME_DIR/xstep.log" 2>&1 &
 steps_pid=$!
 i=0
 until "$SHALEC_BIN" query -T | grep -q '"app_id":"XStep"'; do
 	i=$((i + 1))
-	[ "$i" -gt 50 ] && { fail "x11 steps: XStep never mapped: $(cat "$X11_LOG")"; break; }
+	[ "$i" -gt 100 ] && { fail "x11 steps: XStep never mapped: $(cat "$XDG_RUNTIME_DIR/xstep.log")"; break; }
 	sleep 0.05
 done
-wait "$steps_pid" || fail "x11 steps exited with an error: $(cat "$X11_LOG")"
+touch "$go"
+wait "$steps_pid" || fail "x11 steps exited with an error: $(cat "$XDG_RUNTIME_DIR/xstep.log")"
 i=0
 while "$SHALEC_BIN" query -T | grep -q '"app_id":"XStep"'; do
 	i=$((i + 1))
-	[ "$i" -gt 50 ] && { fail "x11 steps: XStep stayed after destroy"; break; }
+	[ "$i" -gt 100 ] && { fail "x11 steps: XStep stayed after destroy"; break; }
 	sleep 0.05
+done
+for bad in "nosuchstep" "override-redirect onn" "move 1 x"; do
+	# shellcheck disable=SC2086 # each case is a word list
+	if DISPLAY="$display" timeout 10 "$X11_CLIENT_BIN" $bad >/dev/null 2>&1; then
+		fail "x11 steps: '$bad' should fail"
+	fi
 done
 
 shale_stop_and_check "$SHALE_PID" "$SHALE_LOG"
