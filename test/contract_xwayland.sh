@@ -102,7 +102,7 @@ while "$SHALEC_BIN" query -T | grep -q '"app_id":"XStep"'; do
 	[ "$i" -gt 100 ] && { fail "x11 steps: XStep stayed after destroy"; break; }
 	sleep 0.05
 done
-for bad in "nosuchstep" "override-redirect onn" "move 1 x"; do
+for bad in "nosuchstep" "override-redirect maybe" "move 1 x"; do
 	# shellcheck disable=SC2086 # each case is a word list
 	if DISPLAY="$display" timeout 10 "$X11_CLIENT_BIN" $bad >/dev/null 2>&1; then
 		fail "x11 steps: '$bad' should fail"

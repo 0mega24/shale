@@ -226,7 +226,7 @@ static int run_steps(xcb_connection_t *c, xcb_screen_t *screen, int argc, char *
 		const char *step = argv[i];
 		const char *a = i + 1 < argc ? argv[i + 1] : "";
 		const char *b = i + 2 < argc ? argv[i + 2] : "";
-		int x, y;
+		int x = 0, y = 0;
 		bool ok = true;
 		if (strcmp(step, "map") == 0) {
 			xcb_map_window(c, win);
