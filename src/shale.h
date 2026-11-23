@@ -472,7 +472,6 @@ struct shale_event {
 
 struct shale_ipc_connection {
 	struct shale_server *server;
-	int fd;
 	struct wl_event_source *source;
 	unsigned char *inbuf;
 	size_t inbuf_len;
@@ -487,6 +486,7 @@ struct shale_ipc_connection {
 	bool subscribed;
 	bool json;
 	char event_filter[32][32];
+	int fd;
 	int event_filter_count;
 	struct wl_list link;
 };
