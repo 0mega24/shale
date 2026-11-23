@@ -1066,6 +1066,7 @@ struct shale_toplevel {
 	struct wl_listener set_class;
 	struct wl_listener associate;
 	struct wl_listener dissociate;
+	struct wl_listener set_override_redirect;
 	struct wl_listener request_configure;
 };
 

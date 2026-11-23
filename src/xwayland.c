@@ -169,10 +169,7 @@ static void xwayland_surface_unmap(struct wl_listener *listener, void *data) {
 	xwayland_toplevel_unmap(toplevel);
 }
 
-static void xwayland_surface_map(struct wl_listener *listener, void *data) {
-	struct shale_toplevel *toplevel = wl_container_of(listener, toplevel, map);
-	(void)data;
-
+static void xwayland_toplevel_map(struct shale_toplevel *toplevel) {
 	if (toplevel->xwayland_surface == NULL) {
 		return;
 	}
@@ -206,8 +203,15 @@ static void xwayland_surface_map(struct wl_listener *listener, void *data) {
 	}
 }
 
+static void xwayland_surface_map(struct wl_listener *listener, void *data) {
+	struct shale_toplevel *toplevel = wl_container_of(listener, toplevel, map);
+	(void)data;
+	xwayland_toplevel_map(toplevel);
+}
+
 static void xwayland_toplevel_dissociate(struct shale_toplevel *toplevel) {
-	if (toplevel->xwayland_surface != NULL && toplevel->xwayland_surface->surface != NULL) {
+	/* Associate links the map, unmap and commit listeners only when it made the scene tree. */
+	if (toplevel->scene_tree != NULL) {
 		wl_list_remove(&toplevel->map.link);
 		wl_list_remove(&toplevel->unmap.link);
 		wl_list_remove(&toplevel->commit.link);
@@ -243,10 +247,7 @@ static void xwayland_surface_dissociate(struct wl_listener *listener, void *data
 	xwayland_toplevel_dissociate(toplevel);
 }
 
-static void xwayland_surface_associate(struct wl_listener *listener, void *data) {
-	struct shale_toplevel *toplevel = wl_container_of(listener, toplevel, associate);
-	(void)data;
-
+static void xwayland_toplevel_associate(struct shale_toplevel *toplevel) {
 	if (toplevel->xwayland_surface == NULL || toplevel->xwayland_surface->surface == NULL) {
 		return;
 	}
@@ -299,6 +300,49 @@ static void xwayland_surface_associate(struct wl_listener *listener, void *data)
 	wl_signal_add(&toplevel->xwayland_surface->surface->events.map, &toplevel->map);
 	toplevel->commit.notify = xwayland_surface_commit;
 	wl_signal_add(&toplevel->xwayland_surface->surface->events.commit, &toplevel->commit);
+}
+
+static void xwayland_surface_associate(struct wl_listener *listener, void *data) {
+	struct shale_toplevel *toplevel = wl_container_of(listener, toplevel, associate);
+	(void)data;
+	xwayland_toplevel_associate(toplevel);
+}
+
+/* wlroots has already flipped override_redirect when this fires, and shale picks the tree or the
+ * unmanaged path by that flag: leave the old role with the old flag, then enter the new one.
+ * shortcut: the new role starts like a first map (rules, desktop, focus); a shared detach path
+ * (shale-tzy.6.5) would keep the desktop. */
+static void xwayland_surface_set_override_redirect(struct wl_listener *listener, void *data) {
+	struct shale_toplevel *toplevel =
+	    wl_container_of(listener, toplevel, set_override_redirect);
+	(void)data;
+	struct shale_server *server = toplevel->server;
+	struct wlr_xwayland_surface *x = toplevel->xwayland_surface;
+	bool associated = x->surface != NULL && toplevel->scene_tree != NULL;
+	bool mapped = associated && x->surface->mapped;
+	bool had_focus = server->focused_toplevel == toplevel;
+	bool now = x->override_redirect;
+	x->override_redirect = !now;
+	if (mapped) {
+		/* The window stays on screen: no close animation. */
+		toplevel->close_snapshot_started = true;
+		xwayland_toplevel_unmap(toplevel);
+	}
+	if (associated) {
+		xwayland_toplevel_dissociate(toplevel);
+	}
+	x->override_redirect = now;
+	if (associated) {
+		xwayland_toplevel_associate(toplevel);
+	}
+	if (mapped && toplevel->scene_tree != NULL) {
+		xwayland_toplevel_map(toplevel);
+	}
+	/* A managed unmap does not clear the seat: the surface lives on as a popup. */
+	if (had_focus && server->focused_toplevel != toplevel && server->seat != NULL &&
+	    server->seat->keyboard_state.focused_surface == x->surface) {
+		wlr_seat_keyboard_clear_focus(server->seat);
+	}
 }
 
 static void xwayland_surface_request_configure(struct wl_listener *listener, void *data) {
@@ -510,6 +554,7 @@ static void xwayland_surface_destroy(struct wl_listener *listener, void *data) {
 	wl_list_remove(&toplevel->destroy.link);
 	wl_list_remove(&toplevel->associate.link);
 	wl_list_remove(&toplevel->dissociate.link);
+	wl_list_remove(&toplevel->set_override_redirect.link);
 	wl_list_remove(&toplevel->request_configure.link);
 	wl_list_remove(&toplevel->request_move.link);
 	wl_list_remove(&toplevel->request_resize.link);
@@ -594,6 +639,8 @@ static void new_xwayland_surface(struct wl_listener *listener, void *data) {
 	wl_signal_add(&surface->events.associate, &toplevel->associate);
 	toplevel->dissociate.notify = xwayland_surface_dissociate;
 	wl_signal_add(&surface->events.dissociate, &toplevel->dissociate);
+	toplevel->set_override_redirect.notify = xwayland_surface_set_override_redirect;
+	wl_signal_add(&surface->events.set_override_redirect, &toplevel->set_override_redirect);
 	toplevel->request_configure.notify = xwayland_surface_request_configure;
 	wl_signal_add(&surface->events.request_configure, &toplevel->request_configure);
 	toplevel->request_move.notify = xwayland_surface_move;
