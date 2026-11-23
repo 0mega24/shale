@@ -205,6 +205,13 @@ static void check_floating_geometry(xcb_connection_t *c, xcb_screen_t *screen,
 	       "requests\n");
 }
 
+static bool parse_int(const char *text, int *value) {
+	char *end;
+	long v = strtol(text, &end, 10);
+	*value = (int)v;
+	return *text != '\0' && *end == '\0';
+}
+
 /* Runs steps on one new window, so an X11 scenario needs no client of its own. */
 static int run_steps(xcb_connection_t *c, xcb_screen_t *screen, int argc, char **argv) {
 	xcb_window_t win = xcb_generate_id(c);
@@ -217,37 +224,65 @@ static int run_steps(xcb_connection_t *c, xcb_screen_t *screen, int argc, char *
 			    sizeof(wm_class), wm_class);
 	for (int i = 0; i < argc; i++) {
 		const char *step = argv[i];
-		int args = argc - i - 1;
+		const char *a = i + 1 < argc ? argv[i + 1] : "";
+		const char *b = i + 2 < argc ? argv[i + 2] : "";
+		int x, y;
+		bool ok = true;
 		if (strcmp(step, "map") == 0) {
 			xcb_map_window(c, win);
 		} else if (strcmp(step, "unmap") == 0) {
 			xcb_unmap_window(c, win);
 		} else if (strcmp(step, "destroy") == 0) {
 			xcb_destroy_window(c, win);
-		} else if (strcmp(step, "override-redirect") == 0 && args >= 1) {
-			uint32_t on = strcmp(argv[++i], "on") == 0;
-			xcb_change_window_attributes(c, win, XCB_CW_OVERRIDE_REDIRECT, &on);
-		} else if (strcmp(step, "move") == 0 && args >= 2) {
-			uint32_t xy[] = {(uint32_t)atoi(argv[i + 1]), (uint32_t)atoi(argv[i + 2])};
+		} else if (strcmp(step, "override-redirect") == 0) {
+			uint32_t on = strcmp(a, "on") == 0;
+			ok = on || strcmp(a, "off") == 0;
+			i++;
+			if (ok) {
+				xcb_change_window_attributes(c, win, XCB_CW_OVERRIDE_REDIRECT, &on);
+			}
+		} else if (strcmp(step, "move") == 0 || strcmp(step, "resize") == 0) {
+			ok = parse_int(a, &x) && parse_int(b, &y);
 			i += 2;
-			xcb_configure_window(c, win, XCB_CONFIG_WINDOW_X | XCB_CONFIG_WINDOW_Y, xy);
-		} else if (strcmp(step, "resize") == 0 && args >= 2) {
-			uint32_t size[] = {(uint32_t)atoi(argv[i + 1]),
-					   (uint32_t)atoi(argv[i + 2])};
-			i += 2;
-			xcb_configure_window(
-			    c, win, XCB_CONFIG_WINDOW_WIDTH | XCB_CONFIG_WINDOW_HEIGHT, size);
+			uint32_t values[] = {(uint32_t)x, (uint32_t)y};
+			uint16_t mask = XCB_CONFIG_WINDOW_X | XCB_CONFIG_WINDOW_Y;
+			if (step[0] == 'r') {
+				mask = XCB_CONFIG_WINDOW_WIDTH | XCB_CONFIG_WINDOW_HEIGHT;
+			}
+			if (ok) {
+				xcb_configure_window(c, win, mask, values);
+			}
 		} else if (strcmp(step, "urgent") == 0) {
 			uint32_t hints[9] = {1u << 8}; /* XUrgencyHint */
 			xcb_change_property(c, XCB_PROP_MODE_REPLACE, win, XCB_ATOM_WM_HINTS,
 					    XCB_ATOM_WM_HINTS, 32, 9, hints);
-		} else if (strcmp(step, "sleep") == 0 && args >= 1) {
-			usleep((useconds_t)atoi(argv[++i]) * 1000);
+		} else if (strcmp(step, "sleep") == 0) {
+			ok = parse_int(a, &x) && x >= 0;
+			i++;
+			if (ok) {
+				usleep((useconds_t)x * 1000);
+			}
+		} else if (strcmp(step, "wait-file") == 0) {
+			/* The test creates the file when it is ready for the next step. */
+			ok = *a != '\0';
+			i++;
+			while (ok && access(a, F_OK) != 0) {
+				usleep(10000);
+			}
 		} else {
-			fprintf(stderr, "x11_client: bad step '%s'\n", step);
+			ok = false;
+		}
+		if (!ok) {
+			fprintf(stderr, "x11_client: bad step or argument at '%s'\n", step);
 			return 2;
 		}
-		xcb_flush(c);
+		/* A round trip reports an X error from this step before the next one. */
+		xcb_generic_error_t *error = xcb_request_check(c, xcb_get_input_focus_checked(c));
+		if (error != NULL || xcb_connection_has_error(c)) {
+			fprintf(stderr, "x11_client: step '%s' failed\n", step);
+			free(error);
+			return 1;
+		}
 		printf("step %s\n", step);
 		fflush(stdout);
 	}
