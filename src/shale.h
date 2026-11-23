@@ -708,6 +708,10 @@ struct shale_server {
 	struct wlr_xwayland *xwayland;
 	struct wl_listener new_xwayland_surface;
 	struct wl_listener xwayland_ready;
+	struct wlr_output_layout *xwayland_layout; /* output_layout moved to start at 0,0 */
+	struct wlr_xdg_output_manager_v1 *xwayland_xdg_output_manager; /* Xwayland's only */
+	struct wl_listener xwayland_layout_change;
+	int xwayland_dx, xwayland_dy; /* X coordinate = layout coordinate + d */
 
 	struct wlr_xdg_shell *xdg_shell;
 	struct wl_listener new_xdg_toplevel;
@@ -1584,6 +1588,7 @@ void shale_xwayland_set_activated(struct shale_toplevel *top, bool activated);
 void shale_xwayland_reconfigure_decorations(struct shale_toplevel *top);
 void shale_xwayland_constrain_size(struct shale_toplevel *top, struct wlr_box *box);
 void shale_xwayland_frame_extents(struct shale_toplevel *top, int border);
+void shale_xwayland_configure(struct shale_toplevel *top, int x, int y, int width, int height);
 bool shale_toplevel_server_decorations(struct shale_toplevel *toplevel);
 int shale_toplevel_border_width(struct shale_toplevel *toplevel);
 void shale_toplevel_apply_outer_box(struct shale_toplevel *toplevel, struct wlr_box box);
