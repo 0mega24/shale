@@ -1624,6 +1624,44 @@ static void test_unplug_monitor_migrates_floating_toplevel(void) {
 	teardown_server(&server);
 }
 
+/* shale-bf9.23: 'group -m' on a parked role moves its desktops; they must point at the
+ * destination, not at the parked monitor that reclaim frees. */
+static void test_reclaim_parked_role_moves_desktops(void) {
+	struct shale_server server;
+	setup_server(&server, 300, 200);
+	shale_workspace_group_store_init(&server);
+
+	struct shale_output out_a = {0};
+	struct shale_output out_b = {0};
+	struct shale_monitor *a =
+	    shale_monitor_bind_output(&server, &out_a, "A", (struct wlr_box){0, 0, 300, 200});
+	struct shale_monitor *b =
+	    shale_monitor_bind_output(&server, &out_b, "B", (struct wlr_box){300, 0, 300, 200});
+	shale_monitor_role_declare(&server, (struct shale_identity_name){"x:y:B", "side"},
+				   ROLE_POLICY_PARK, NULL);
+	snprintf(b->role, sizeof(b->role), "%s", "side");
+	struct shale_desktop *b_desk = b->desk;
+	server.mon = b;
+	shale_tree_insert_receptacle(&server);
+	struct shale_node *b_leaf = b_desk->root;
+
+	server.mon = a;
+	shale_monitor_unbind_output(&server, b);
+	CHECK(b->output == NULL);
+	char err[128] = "";
+	CHECK(shale_workspace_role_reclaim(&server, "side", a, err, sizeof(err)));
+
+	CHECK(server.mon_head == a && server.mon_tail == a);
+	CHECK(a->desk != NULL && a->desk_tail == b_desk);
+	CHECK(strcmp(b_desk->role, "side") == 0);
+	for (struct shale_desktop *d = a->desk_head; d != NULL; d = d->next) {
+		CHECK(d->monitor == a);
+	}
+	CHECK(shale_node_owning_desktop(&server, b_leaf) == b_desk);
+	teardown_server(&server);
+	shale_workspace_group_store_clear(&server);
+}
+
 /* shale-bf9.42: a floating window keeps its desktop from being removed and freed. */
 static void test_desktop_with_floating_window_is_not_empty(void) {
 	struct shale_server server;
@@ -1998,6 +2036,7 @@ int main(void) {
 	test_floating_toplevel_monitor_uses_geometry();
 	test_floating_move_changes_desktop_at_monitor_center();
 	test_unplug_monitor_migrates_floating_toplevel();
+	test_reclaim_parked_role_moves_desktops();
 	test_desktop_with_floating_window_is_not_empty();
 	test_tree_find_fence();
 	test_tiled_keyboard_resize_adjusts_nearest_fence();

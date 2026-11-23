@@ -449,22 +449,17 @@ bool shale_workspace_role_reclaim(struct shale_server *server, const char *role_
 		if (m == dest || m->output != NULL || strcmp(m->role, role_name) != 0) {
 			continue;
 		}
-		for (struct shale_desktop *d = m->desk_head; d != NULL; d = d->next) {
+		if (dest->desk == NULL) {
+			dest->desk = m->desk_head;
+		}
+		struct shale_desktop *d = m->desk_head;
+		while (d != NULL) {
+			struct shale_desktop *next = d->next;
 			if (d->role[0] == '\0') {
 				snprintf(d->role, sizeof(d->role), "%s", role_name);
 			}
-		}
-		if (m->desk_head != NULL) {
-			if (dest->desk_tail != NULL) {
-				dest->desk_tail->next = m->desk_head;
-				m->desk_head->prev = dest->desk_tail;
-			} else {
-				dest->desk_head = m->desk_head;
-			}
-			dest->desk_tail = m->desk_tail;
-			if (dest->desk == NULL) {
-				dest->desk = m->desk_head;
-			}
+			splice_desktop_onto(dest, d);
+			d = next;
 		}
 		m->desk = NULL;
 		m->desk_head = NULL;
