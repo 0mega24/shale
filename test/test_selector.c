@@ -348,6 +348,16 @@ static void test_monitor_qualified_desktop_selector(void) {
 	teardown(&server);
 }
 
+/* All outputs gone: relative desktop selectors resolve to nothing instead of crashing. */
+static void test_next_prev_desktop_without_monitor(void) {
+	struct shale_server server;
+	memset(&server, 0, sizeof(server));
+	struct ipc_selector next = sel_ref(SEL_NEXT);
+	struct ipc_selector prev = sel_ref(SEL_PREV);
+	CHECK(ipc_selector_resolve_desktop_ptr(&server, &next) == NULL);
+	CHECK(ipc_selector_resolve_desktop_ptr(&server, &prev) == NULL);
+}
+
 int main(void) {
 	test_focused();
 	test_directional();
@@ -361,6 +371,7 @@ int main(void) {
 	test_desktop_monitor_selectors();
 	test_desktop_index_selector();
 	test_monitor_qualified_desktop_selector();
+	test_next_prev_desktop_without_monitor();
 
 	if (failures > 0) {
 		fprintf(stderr, "%d failure(s)\n", failures);
