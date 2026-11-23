@@ -318,6 +318,7 @@ void shale_workspace_role_collapse(struct shale_server *server, struct shale_mon
 	char role_name[64];
 	snprintf(role_name, sizeof(role_name), "%s", m->role);
 
+	shale_monitor_hand_over(server, m, dest);
 	for (struct shale_desktop *d = m->desk_head; d != NULL; d = d->next) {
 		d->monitor = dest;
 		if (d->role[0] == '\0') {
