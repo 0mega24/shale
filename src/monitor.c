@@ -150,8 +150,9 @@ struct shale_monitor *shale_monitor_bind_output(struct shale_server *server,
 		insert_monitor_sorted(server, m);
 	} else {
 		m->rectangle = rect;
-		/* Park hid the desktops of this monitor; a session resume never did. */
-		if (!m->session_suspended) {
+		/* Park hid the desktops of this monitor; a session resume or the identity-less
+		 * bootstrap monitor never did. */
+		if (!m->session_suspended && m->identity[0] != '\0') {
 			update_monitor_desktop_ownership(server, m);
 		}
 	}
