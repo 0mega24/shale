@@ -747,6 +747,9 @@ static struct ipc_response exec_desktop(struct shale_server *server,
 					const struct ipc_desktop_command *cmd) {
 	struct shale_monitor *m = shale_focused_monitor(server);
 	struct shale_desktop *d = shale_focused_desktop(server);
+	if (d == NULL) {
+		return resp_err("no desktop: no monitor is connected");
+	}
 	for (int i = 0; i < cmd->action_count; i++) {
 		const struct ipc_desktop_action *act = &cmd->actions[i];
 		switch (act->kind) {
