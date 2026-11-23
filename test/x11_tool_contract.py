@@ -135,6 +135,10 @@ with tempfile.TemporaryDirectory(prefix='shale-overlay-regression-') as director
         clicks = overlay_log.read_text().count('tool-click 10 10')
         ipc('monitor', 'HEADLESS-3', '--pos', '-1280,0')
         time.sleep(.2)
+        # The window stays put on screen; only its X coordinates take the offset.
+        geometry = subprocess.check_output(['xdotool', 'getwindowgeometry', '--shell', tool_xid],
+                                           env=env, text=True)
+        assert 'X=1360' in geometry.split(), geometry
         ipc('node', tool_window['id'], '-v', '-1280', '0')
         time.sleep(.2)
         command('move 90 100 3840 720')
