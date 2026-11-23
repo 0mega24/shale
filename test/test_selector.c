@@ -358,7 +358,7 @@ static void test_next_prev_desktop_without_monitor(void) {
 	CHECK(ipc_selector_resolve_desktop_ptr(&server, &prev) == NULL);
 }
 
-/* All outputs gone: commands on the focused desktop fail, and the state dump has no tree. */
+/* All outputs gone: commands on the focused desktop fail, and the state dump shows an empty tree. */
 static void test_commands_without_monitor(void) {
 	struct shale_server server;
 	memset(&server, 0, sizeof(server));
@@ -393,7 +393,7 @@ static void test_commands_without_monitor(void) {
 		}
 		if (cases[i].status == IPC_OK) {
 			CHECK(resp.payload != NULL &&
-			      strstr(resp.payload, "\"tree\":null") != NULL);
+			      strstr(resp.payload, "\"root\":null") != NULL);
 		}
 		free(resp.payload);
 	}
