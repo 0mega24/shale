@@ -1,6 +1,7 @@
 #!/bin/sh
 # shale-bf9.26: a second shale on the same XDG_RUNTIME_DIR must not take or delete the first
 # one's IPC socket. It binds its own path, exports SHALE_SOCKET and removes only its own socket.
+# shale-70a: the socket path appears only once it accepts clients; slow_listen.so delays listen().
 set -u
 
 SCRIPT_DIR="$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)"
@@ -22,7 +23,8 @@ cleanup() {
 }
 trap cleanup EXIT INT TERM
 
-shale_start "$SHALE_BIN"
+shale_start LD_PRELOAD="$SLOW_LISTEN_SO" "$SHALE_BIN"
+"$SHALEC_BIN" query -M >/dev/null 2>&1 || fail "$SOCKET refused a client: it exists before it listens"
 first_pid=$SHALE_PID
 inode_before=$(ls -i "$SOCKET" | cut -d' ' -f1)
 
