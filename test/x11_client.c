@@ -205,7 +205,57 @@ static void check_floating_geometry(xcb_connection_t *c, xcb_screen_t *screen,
 	       "requests\n");
 }
 
-int main(void) {
+/* Runs steps on one new window, so an X11 scenario needs no client of its own. */
+static int run_steps(xcb_connection_t *c, xcb_screen_t *screen, int argc, char **argv) {
+	xcb_window_t win = xcb_generate_id(c);
+	uint32_t background = screen->black_pixel;
+	xcb_create_window(c, XCB_COPY_FROM_PARENT, win, screen->root, 40, 50, 200, 120, 0,
+			  XCB_WINDOW_CLASS_INPUT_OUTPUT, screen->root_visual, XCB_CW_BACK_PIXEL,
+			  &background);
+	const char wm_class[] = "XStep\0XStep";
+	xcb_change_property(c, XCB_PROP_MODE_REPLACE, win, XCB_ATOM_WM_CLASS, XCB_ATOM_STRING, 8,
+			    sizeof(wm_class), wm_class);
+	for (int i = 0; i < argc; i++) {
+		const char *step = argv[i];
+		int args = argc - i - 1;
+		if (strcmp(step, "map") == 0) {
+			xcb_map_window(c, win);
+		} else if (strcmp(step, "unmap") == 0) {
+			xcb_unmap_window(c, win);
+		} else if (strcmp(step, "destroy") == 0) {
+			xcb_destroy_window(c, win);
+		} else if (strcmp(step, "override-redirect") == 0 && args >= 1) {
+			uint32_t on = strcmp(argv[++i], "on") == 0;
+			xcb_change_window_attributes(c, win, XCB_CW_OVERRIDE_REDIRECT, &on);
+		} else if (strcmp(step, "move") == 0 && args >= 2) {
+			uint32_t xy[] = {(uint32_t)atoi(argv[i + 1]), (uint32_t)atoi(argv[i + 2])};
+			i += 2;
+			xcb_configure_window(c, win, XCB_CONFIG_WINDOW_X | XCB_CONFIG_WINDOW_Y, xy);
+		} else if (strcmp(step, "resize") == 0 && args >= 2) {
+			uint32_t size[] = {(uint32_t)atoi(argv[i + 1]),
+					   (uint32_t)atoi(argv[i + 2])};
+			i += 2;
+			xcb_configure_window(
+			    c, win, XCB_CONFIG_WINDOW_WIDTH | XCB_CONFIG_WINDOW_HEIGHT, size);
+		} else if (strcmp(step, "urgent") == 0) {
+			uint32_t hints[9] = {1u << 8}; /* XUrgencyHint */
+			xcb_change_property(c, XCB_PROP_MODE_REPLACE, win, XCB_ATOM_WM_HINTS,
+					    XCB_ATOM_WM_HINTS, 32, 9, hints);
+		} else if (strcmp(step, "sleep") == 0 && args >= 1) {
+			usleep((useconds_t)atoi(argv[++i]) * 1000);
+		} else {
+			fprintf(stderr, "x11_client: bad step '%s'\n", step);
+			return 2;
+		}
+		xcb_flush(c);
+		printf("step %s\n", step);
+		fflush(stdout);
+	}
+	xcb_disconnect(c);
+	return 0;
+}
+
+int main(int argc, char **argv) {
 	signal(SIGTERM, handle_signal);
 	signal(SIGINT, handle_signal);
 
@@ -233,6 +283,9 @@ int main(void) {
 		xcb_screen_next(&iter);
 	}
 	xcb_screen_t *screen = iter.data;
+	if (argc > 1) {
+		return run_steps(conn, screen, argc - 1, argv + 1);
+	}
 	xcb_window_t win = xcb_generate_id(conn);
 	uint32_t values[] = {
 	    screen->black_pixel,
