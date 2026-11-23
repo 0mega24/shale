@@ -135,6 +135,8 @@ static struct shale_monitor *find_output_less_monitor(struct shale_server *serve
 	return NULL;
 }
 
+static void update_monitor_desktop_ownership(struct shale_server *server, struct shale_monitor *m);
+
 struct shale_monitor *shale_monitor_bind_output(struct shale_server *server,
 						struct shale_output *output, const char *name,
 						struct wlr_box rect) {
@@ -148,6 +150,11 @@ struct shale_monitor *shale_monitor_bind_output(struct shale_server *server,
 		insert_monitor_sorted(server, m);
 	} else {
 		m->rectangle = rect;
+		/* Park hid the desktops of this monitor; a session resume or the identity-less
+		 * bootstrap monitor never did. */
+		if (!m->session_suspended && m->identity[0] != '\0') {
+			update_monitor_desktop_ownership(server, m);
+		}
 	}
 	output->monitor_resumed = m->session_suspended;
 	cache_output_identity(m, output, name);
@@ -614,6 +621,35 @@ static void migrate_floating_toplevels(struct shale_server *server,
 	}
 }
 
+static void focus_desktop_window(struct shale_server *server, struct shale_desktop *d);
+static void clear_keyboard_focus(struct shale_server *server);
+
+/* Parked windows have no screen: hide them, and move focus and new windows to a live monitor. */
+static void park_monitor(struct shale_server *server, struct shale_monitor *m) {
+	struct shale_toplevel *t = server->focused_toplevel;
+	bool had_focus = server->mon == m || (t != NULL && shale_toplevel_monitor(server, t) == m);
+	shale_workspace_role_park(server, m);
+	for (struct shale_desktop *d = m->desk_head; d != NULL; d = d->next) {
+		set_desktop_visible(server, d, false);
+	}
+	if (!had_focus) {
+		return;
+	}
+	struct shale_monitor *live = fallback_monitor(server, m);
+	if (live == NULL || live->output == NULL) {
+		clear_keyboard_focus(server);
+		return;
+	}
+	if (server->mon == m) {
+		server->mon = live;
+	}
+	if (server->mon->desk != NULL) {
+		focus_desktop_window(server, server->mon->desk);
+	} else {
+		clear_keyboard_focus(server);
+	}
+}
+
 void shale_monitor_unbind_output(struct shale_server *server, struct shale_monitor *m) {
 	if (m == NULL) {
 		return;
@@ -624,7 +660,7 @@ void shale_monitor_unbind_output(struct shale_server *server, struct shale_monit
 		if (role != NULL) {
 			switch (shale_monitor_role_get_policy(role)) {
 			case ROLE_POLICY_PARK:
-				shale_workspace_role_park(server, m);
+				park_monitor(server, m);
 				return;
 			case ROLE_POLICY_COLLAPSE:
 				shale_workspace_role_collapse(server, m, false);
@@ -744,6 +780,10 @@ static void focus_desktop_window(struct shale_server *server, struct shale_deskt
 			return;
 		}
 	}
+	clear_keyboard_focus(server);
+}
+
+static void clear_keyboard_focus(struct shale_server *server) {
 	if (server->seat == NULL || server->session_locked || shale_layer_focus_exclusive(server)) {
 		return;
 	}
