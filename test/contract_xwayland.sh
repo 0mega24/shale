@@ -82,26 +82,70 @@ while [ "$("$SHALEC_BIN" query -N 2>/dev/null)" != "" ]; do
 	sleep 0.1
 done
 
-# The step list: one window maps, then is destroyed, with no scenario-specific client.
+# The step list: X11 scenarios with no client of their own. The test creates the wait-file
+# files to let the client go on.
 display=$(sed -n 's/.*xwayland: DISPLAY=\(:[0-9]*\).*/\1/p' "$SHALE_LOG" | head -n1)
 [ -n "$display" ] || fail "x11 steps: no xwayland DISPLAY in $SHALE_LOG"
-go="$XDG_RUNTIME_DIR/xstep-go"
-DISPLAY="$display" timeout 10 "$X11_CLIENT_BIN" map wait-file "$go" destroy >"$XDG_RUNTIME_DIR/xstep.log" 2>&1 &
-steps_pid=$!
-i=0
-until "$SHALEC_BIN" query -T | grep -q '"app_id":"XStep"'; do
-	i=$((i + 1))
-	[ "$i" -gt 100 ] && { fail "x11 steps: XStep never mapped: $(cat "$XDG_RUNTIME_DIR/xstep.log")"; break; }
-	sleep 0.05
-done
-touch "$go"
-wait "$steps_pid" || fail "x11 steps exited with an error: $(cat "$XDG_RUNTIME_DIR/xstep.log")"
-i=0
-while "$SHALEC_BIN" query -T | grep -q '"app_id":"XStep"'; do
-	i=$((i + 1))
-	[ "$i" -gt 100 ] && { fail "x11 steps: XStep stayed after destroy"; break; }
-	sleep 0.05
-done
+XSTEP_LOG="$XDG_RUNTIME_DIR/xstep.log"
+go1="$XDG_RUNTIME_DIR/xstep-go1"
+go2="$XDG_RUNTIME_DIR/xstep-go2"
+
+xstep_start() {
+	rm -f "$go1" "$go2"
+	DISPLAY="$display" timeout 10 "$X11_CLIENT_BIN" "$@" >"$XSTEP_LOG" 2>&1 &
+	steps_pid=$!
+}
+
+# Waits until the XStep window is (yes) or is not (no) a node in query -T.
+wait_xstep() {
+	i=0
+	while :; do
+		have=no
+		"$SHALEC_BIN" query -T | grep -q '"app_id":"XStep"' && have=yes
+		[ "$have" = "$1" ] && return 0
+		i=$((i + 1))
+		[ "$i" -gt 100 ] && { fail "x11 steps: $2: $(cat "$XSTEP_LOG")"; return 1; }
+		sleep 0.05
+	done
+}
+
+wait_step() {
+	i=0
+	until grep -qx "step $1" "$XSTEP_LOG"; do
+		i=$((i + 1))
+		[ "$i" -gt 100 ] && { fail "x11 steps: step $1 never ran: $(cat "$XSTEP_LOG")"; return 1; }
+		sleep 0.05
+	done
+}
+
+xstep_start map wait-file "$go1" destroy
+wait_xstep yes "XStep never mapped"
+touch "$go1"
+wait "$steps_pid" || fail "x11 steps exited with an error: $(cat "$XSTEP_LOG")"
+wait_xstep no "XStep stayed after destroy"
+
+# shale-bf9.33: a mapped window becomes override-redirect, and the reverse. It leaves its old
+# role (tree or unmanaged) and enters the new one.
+xstep_start map wait-file "$go1" override-redirect on move 300 300 wait-file "$go2" destroy
+wait_xstep yes "managed XStep never mapped"
+touch "$go1"
+wait_step move
+wait_xstep no "XStep stayed in the tree after it became override-redirect"
+touch "$go2"
+wait "$steps_pid" || fail "x11 steps (to override-redirect) failed: $(cat "$XSTEP_LOG")"
+wait_xstep no "XStep came back after destroy"
+
+xstep_start override-redirect on map wait-file "$go1" override-redirect off move 300 300 \
+	wait-file "$go2" destroy
+wait_step map
+touch "$go1"
+wait_step move
+wait_xstep yes "XStep never entered the tree after it stopped being override-redirect"
+touch "$go2"
+wait "$steps_pid" || fail "x11 steps (to managed) failed: $(cat "$XSTEP_LOG")"
+wait_xstep no "XStep stayed after destroy"
+"$SHALEC_BIN" query -T >/dev/null || fail "shale stopped answering after the override-redirect steps"
+
 for bad in "nosuchstep" "override-redirect maybe" "move 1 x"; do
 	# shellcheck disable=SC2086 # each case is a word list
 	if DISPLAY="$display" timeout 10 "$X11_CLIENT_BIN" $bad >/dev/null 2>&1; then
