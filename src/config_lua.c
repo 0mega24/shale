@@ -883,14 +883,38 @@ static void move_all_links(struct link_move move) {
 	}
 }
 
+/* A config_for scope that matches a monitor() name in the same file means that monitor, so it
+ * resolves through the identity and is stored until the monitor connects. */
+static const char *config_scope(struct shale_lua_pending *pending,
+				const struct lua_pending_config *c) {
+	struct lua_pending_monitor *mp;
+	wl_list_for_each(mp, &pending->monitors, link) {
+		if (mp->kind == PENDING_MON_NAME && strcmp(mp->str, c->scope_name) == 0) {
+			return mp->identity;
+		}
+	}
+	return c->scope_name;
+}
+
+static bool pending_declares_role(struct shale_lua_pending *pending, const char *name) {
+	struct lua_pending_role *rp;
+	wl_list_for_each(rp, &pending->roles, link) {
+		if (strcmp(rp->name, name) == 0) {
+			return true;
+		}
+	}
+	return false;
+}
+
 static void stage_monitor_profiles(struct shale_lua_pending *pending) {
 	struct shale_server *server = pending->server;
 	struct lua_pending_config *c;
 	wl_list_for_each(c, &pending->configs, link) {
+		const char *scope = config_scope(pending, c);
 		if (c->scope_kind == PENDING_CONFIG_MONITOR_OR_DESKTOP &&
-		    shale_string_is_monitor_identity(c->scope_name)) {
+		    shale_string_is_monitor_identity(scope)) {
 			shale_monitor_profile_add_config(
-			    server, c->scope_name, (struct shale_config_kv){c->key, c->value});
+			    server, scope, (struct shale_config_kv){c->key, c->value});
 		}
 	}
 
@@ -935,11 +959,13 @@ static bool apply_pending(struct shale_lua_pending *pending, char *err, size_t e
 		if (c->scope_kind != PENDING_CONFIG_MONITOR_OR_DESKTOP) {
 			continue;
 		}
+		const char *scope = config_scope(pending, c);
 		struct shale_monitor *m;
 		struct shale_desktop *d;
-		if (!resolve_config_for_scope(server, c->scope_name, &m, &d) &&
-		    !shale_string_is_monitor_identity(c->scope_name) &&
-		    shale_monitor_role_find_by_name(server, c->scope_name) == NULL) {
+		if (!resolve_config_for_scope(server, scope, &m, &d) &&
+		    !shale_string_is_monitor_identity(scope) &&
+		    shale_monitor_role_find_by_name(server, scope) == NULL &&
+		    !pending_declares_role(pending, scope)) {
 			snprintf(err, errlen,
 				 "config_for('%s', ...): no such monitor, "
 				 "desktop, or role",
@@ -1025,10 +1051,11 @@ static bool apply_pending(struct shale_lua_pending *pending, char *err, size_t e
 			shale_config_set_lua(server, c->key, c->value);
 			continue;
 		}
-		bool is_identity = shale_string_is_monitor_identity(c->scope_name);
+		const char *scope = config_scope(pending, c);
+		bool is_identity = shale_string_is_monitor_identity(scope);
 		struct shale_monitor *m;
 		struct shale_desktop *d;
-		if (resolve_config_for_scope(server, c->scope_name, &m, &d)) {
+		if (resolve_config_for_scope(server, scope, &m, &d)) {
 			if (m != NULL) {
 				shale_config_set_for_monitor_lua(
 				    server, m, (struct shale_config_kv){c->key, c->value});
@@ -1037,7 +1064,7 @@ static bool apply_pending(struct shale_lua_pending *pending, char *err, size_t e
 				    server, d, (struct shale_config_kv){c->key, c->value});
 			}
 		} else if (!is_identity) {
-			shale_config_set_for_role_lua(server, c->scope_name,
+			shale_config_set_for_role_lua(server, scope,
 						      (struct shale_config_kv){c->key, c->value});
 		}
 	}
@@ -1138,11 +1165,13 @@ void shale_lua_init(struct shale_server *server) {
 		}
 
 		char apply_err[256];
-		if (!apply_pending(&pending, apply_err, sizeof(apply_err))) {
-			shale_log_error("config_lua: %s", apply_err);
-		}
+		bool applied = apply_pending(&pending, apply_err, sizeof(apply_err));
 		pending_free(&pending);
-		return;
+		if (applied) {
+			return;
+		}
+		/* A rejected config changed nothing, so the next one can load. */
+		shale_log_error("config_lua: %s", apply_err);
 	}
 
 	shale_log_error("config_lua: no init.lua could be loaded; running with "
