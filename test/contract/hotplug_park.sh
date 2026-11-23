@@ -43,6 +43,26 @@ assert d["focused"] and d["visible"] and d["monitor"]["name"] != os.environ["PAR
 		sleep 0.1
 	done
 
+	# The parked monitor comes back with its windows shown, then parks again for the cleanup.
+	kill -USR2 "$SHALE_PID" || fail "hotplug_park: SIGUSR2 failed"
+	i=0
+	until "$SHALEC_BIN" query --windows | python3 -c '
+import json, sys
+w = {x["app_id"]: x for x in json.load(sys.stdin)}
+assert w["ParkB"]["visible"], w["ParkB"]
+' 2>"$XDG_RUNTIME_DIR/park.err"; do
+		i=$((i + 1))
+		[ "$i" -gt 30 ] && { fail "hotplug_park: replug: $(tail -1 "$XDG_RUNTIME_DIR/park.err")"; break; }
+		sleep 0.1
+	done
+	kill -HUP "$SHALE_PID" || fail "hotplug_park: second SIGHUP failed"
+	i=0
+	until "$SHALEC_BIN" query -R --json | grep -q '"name":"park-focus".*"status":"parked"'; do
+		i=$((i + 1))
+		[ "$i" -gt 50 ] && { fail "hotplug_park: role park-focus never parked again"; break; }
+		sleep 0.1
+	done
+
 	kill "$CLIENT_PID" "$CLIENT_PID2" 2>/dev/null
 	wait "$CLIENT_PID" "$CLIENT_PID2" 2>/dev/null
 	CLIENT_PID=""
