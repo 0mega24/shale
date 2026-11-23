@@ -1259,6 +1259,8 @@ bool shale_monitor_focus(struct shale_server *server, struct shale_monitor *m);
 bool shale_monitor_swap_desktops(struct shale_server *server, struct shale_monitor *a,
 				 struct shale_monitor *b, char *err, size_t errlen);
 void shale_monitor_unbind_output(struct shale_server *server, struct shale_monitor *m);
+/* Each desktop of m belongs to m; only m->desk is shown. */
+void shale_monitor_update_desktop_ownership(struct shale_server *server, struct shale_monitor *m);
 /* Before m's desktops move onto dest: keep m's floating windows on dest, hide m's desktops and
  * move focus off m. */
 void shale_monitor_hand_over(struct shale_server *server, struct shale_monitor *m,

@@ -135,8 +135,6 @@ static struct shale_monitor *find_output_less_monitor(struct shale_server *serve
 	return NULL;
 }
 
-static void update_monitor_desktop_ownership(struct shale_server *server, struct shale_monitor *m);
-
 struct shale_monitor *shale_monitor_bind_output(struct shale_server *server,
 						struct shale_output *output, const char *name,
 						struct wlr_box rect) {
@@ -153,7 +151,7 @@ struct shale_monitor *shale_monitor_bind_output(struct shale_server *server,
 		/* Park hid the desktops of this monitor; a session resume or the identity-less
 		 * bootstrap monitor never did. */
 		if (!m->session_suspended && m->identity[0] != '\0') {
-			update_monitor_desktop_ownership(server, m);
+			shale_monitor_update_desktop_ownership(server, m);
 		}
 	}
 	output->monitor_resumed = m->session_suspended;
@@ -524,7 +522,7 @@ static void set_desktop_visible(struct shale_server *server, struct shale_deskto
 	}
 }
 
-static void update_monitor_desktop_ownership(struct shale_server *server, struct shale_monitor *m) {
+void shale_monitor_update_desktop_ownership(struct shale_server *server, struct shale_monitor *m) {
 	for (struct shale_desktop *d = m->desk_head; d != NULL; d = d->next) {
 		d->monitor = m;
 		set_desktop_visible(server, d, d == m->desk);
@@ -772,8 +770,8 @@ bool shale_monitor_swap_desktops(struct shale_server *server, struct shale_monit
 	b->desk_head = head;
 	b->desk_tail = tail;
 
-	update_monitor_desktop_ownership(server, a);
-	update_monitor_desktop_ownership(server, b);
+	shale_monitor_update_desktop_ownership(server, a);
+	shale_monitor_update_desktop_ownership(server, b);
 	shale_tree_relayout_monitor(server, a);
 	shale_tree_relayout_monitor(server, b);
 	return true;
