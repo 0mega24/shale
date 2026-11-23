@@ -62,6 +62,11 @@ static bool is_valid_utf8(const uint8_t *buf, size_t len) {
 }
 
 void ipc_server_close_connection(struct shale_ipc_connection *conn) {
+	/* A command runs on this connection: its handler closes it when the command returns. */
+	if (conn->busy) {
+		conn->dead = true;
+		return;
+	}
 	wl_list_remove(&conn->link);
 	if (conn->source != NULL) {
 		wl_event_source_remove(conn->source);
@@ -112,6 +117,9 @@ static bool flush_output(struct shale_ipc_connection *conn) {
 }
 
 bool ipc_server_send(struct shale_ipc_connection *conn, const struct iovec *iov, int iovcnt) {
+	if (conn->dead) {
+		return false;
+	}
 	size_t total = 0;
 	for (int i = 0; i < iovcnt; i++) {
 		total += iov[i].iov_len;
@@ -238,7 +246,15 @@ static int handle_connection_data(int fd, uint32_t mask, void *data) {
 		if (!ipc_parse(argc, argv, &cmd, errbuf, sizeof(errbuf))) {
 			resp = (struct ipc_response){IPC_PARSE_ERROR, strdup(errbuf)};
 		} else {
+			conn->busy = true;
 			resp = ipc_exec(conn->server, &cmd, conn);
+			conn->busy = false;
+		}
+		if (conn->dead) {
+			free(resp.payload);
+			free(payload);
+			ipc_server_close_connection(conn);
+			return 0;
 		}
 
 		bool sent = send_response(conn, &resp);

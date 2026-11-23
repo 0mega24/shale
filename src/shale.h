@@ -482,6 +482,8 @@ struct shale_ipc_connection {
 	size_t outbuf_len;
 	size_t outbuf_cap;
 	bool close_when_flushed;
+	bool busy;
+	bool dead;
 	bool subscribed;
 	bool json;
 	char event_filter[32][32];
