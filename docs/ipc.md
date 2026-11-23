@@ -1088,12 +1088,6 @@ shalec group -a 1
 `desktop` (§5) — and `group` is an entirely separate, new subject; nothing
 about existing `desktop`/`workspace`/`monitor` semantics changes.
 
-**Known limitation.** Collapse/move splicing only moves tiled desktop-ring
-content correctly today; floating toplevels that were on the disconnecting
-role's monitor are not currently re-clamped into the destination
-monitor's rectangle, so they can end up positioned outside the visible
-area until manually moved. Tracked as a follow-up, not yet fixed.
-
 **Role-scoped config.** Lua's `config_for(role_name, key, value)` resolves
 against a role name when the value isn't a live monitor/desktop selector
 or a bare EDID identity (see `resolve_config_for_scope()` /

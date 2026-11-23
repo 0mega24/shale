@@ -10,6 +10,7 @@ struct shale_monitor_role {
 	char fallback_role[64];
 	bool collapsed;
 	uint32_t collapsed_onto_monitor_id;
+	uint32_t collapsed_desk_id;
 	struct wl_list link; /* server->monitor_roles */
 };
 
@@ -318,6 +319,8 @@ void shale_workspace_role_collapse(struct shale_server *server, struct shale_mon
 	char role_name[64];
 	snprintf(role_name, sizeof(role_name), "%s", m->role);
 
+	shale_monitor_hand_over(server, m, dest);
+	role->collapsed_desk_id = m->desk != NULL ? m->desk->id : 0;
 	for (struct shale_desktop *d = m->desk_head; d != NULL; d = d->next) {
 		d->monitor = dest;
 		if (d->role[0] == '\0') {
@@ -414,15 +417,17 @@ void shale_workspace_role_restore(struct shale_server *server, struct shale_moni
 				}
 			}
 			splice_desktop_onto(reconnected, d);
-			if (first_restored == NULL) {
+			if (first_restored == NULL || d->id == role->collapsed_desk_id) {
 				first_restored = d;
 			}
 		}
 		d = next;
 	}
 
-	if (reconnected->desk == NULL) {
+	/* Collapse hid these desktops: show the one that was current before it. */
+	if (first_restored != NULL) {
 		reconnected->desk = first_restored;
+		shale_monitor_update_desktop_ownership(server, reconnected);
 	}
 
 	role->collapsed = false;

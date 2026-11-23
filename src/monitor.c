@@ -135,8 +135,6 @@ static struct shale_monitor *find_output_less_monitor(struct shale_server *serve
 	return NULL;
 }
 
-static void update_monitor_desktop_ownership(struct shale_server *server, struct shale_monitor *m);
-
 struct shale_monitor *shale_monitor_bind_output(struct shale_server *server,
 						struct shale_output *output, const char *name,
 						struct wlr_box rect) {
@@ -153,7 +151,7 @@ struct shale_monitor *shale_monitor_bind_output(struct shale_server *server,
 		/* Park hid the desktops of this monitor; a session resume or the identity-less
 		 * bootstrap monitor never did. */
 		if (!m->session_suspended && m->identity[0] != '\0') {
-			update_monitor_desktop_ownership(server, m);
+			shale_monitor_update_desktop_ownership(server, m);
 		}
 	}
 	output->monitor_resumed = m->session_suspended;
@@ -524,7 +522,7 @@ static void set_desktop_visible(struct shale_server *server, struct shale_deskto
 	}
 }
 
-static void update_monitor_desktop_ownership(struct shale_server *server, struct shale_monitor *m) {
+void shale_monitor_update_desktop_ownership(struct shale_server *server, struct shale_monitor *m) {
 	for (struct shale_desktop *d = m->desk_head; d != NULL; d = d->next) {
 		d->monitor = m;
 		set_desktop_visible(server, d, d == m->desk);
@@ -624,6 +622,15 @@ static void migrate_floating_toplevels(struct shale_server *server,
 static void focus_desktop_window(struct shale_server *server, struct shale_desktop *d);
 static void clear_keyboard_focus(struct shale_server *server);
 
+/* Focus a window of the focused monitor's desktop, or none. */
+static void focus_monitor_window(struct shale_server *server) {
+	if (server->mon->desk != NULL) {
+		focus_desktop_window(server, server->mon->desk);
+	} else {
+		clear_keyboard_focus(server);
+	}
+}
+
 /* Parked windows have no screen: hide them, and move focus and new windows to a live monitor. */
 static void park_monitor(struct shale_server *server, struct shale_monitor *m) {
 	struct shale_toplevel *t = server->focused_toplevel;
@@ -643,11 +650,27 @@ static void park_monitor(struct shale_server *server, struct shale_monitor *m) {
 	if (server->mon == m) {
 		server->mon = live;
 	}
-	if (server->mon->desk != NULL) {
-		focus_desktop_window(server, server->mon->desk);
-	} else {
-		clear_keyboard_focus(server);
+	focus_monitor_window(server);
+}
+
+void shale_monitor_hand_over(struct shale_server *server, struct shale_monitor *m,
+			     struct shale_monitor *dest) {
+	struct shale_desktop *moved = m->desk_head;
+	/* Before the migration: a moved floating window resolves to dest afterwards. */
+	struct shale_toplevel *t = server->focused_toplevel;
+	bool had_focus = server->mon == m || (t != NULL && shale_toplevel_monitor(server, t) == m);
+	migrate_floating_toplevels(server, m, dest);
+	/* After the migration, which shows the floating windows it moves. */
+	for (struct shale_desktop *d = moved; d != NULL; d = d->next) {
+		set_desktop_visible(server, d, false);
 	}
+	if (!had_focus) {
+		return;
+	}
+	if (server->mon == m) {
+		server->mon = dest;
+	}
+	focus_monitor_window(server);
 }
 
 void shale_monitor_unbind_output(struct shale_server *server, struct shale_monitor *m) {
@@ -750,8 +773,8 @@ bool shale_monitor_swap_desktops(struct shale_server *server, struct shale_monit
 	b->desk_head = head;
 	b->desk_tail = tail;
 
-	update_monitor_desktop_ownership(server, a);
-	update_monitor_desktop_ownership(server, b);
+	shale_monitor_update_desktop_ownership(server, a);
+	shale_monitor_update_desktop_ownership(server, b);
 	shale_tree_relayout_monitor(server, a);
 	shale_tree_relayout_monitor(server, b);
 	return true;
