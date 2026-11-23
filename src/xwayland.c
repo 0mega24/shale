@@ -169,10 +169,7 @@ static void xwayland_surface_unmap(struct wl_listener *listener, void *data) {
 	xwayland_toplevel_unmap(toplevel);
 }
 
-static void xwayland_surface_map(struct wl_listener *listener, void *data) {
-	struct shale_toplevel *toplevel = wl_container_of(listener, toplevel, map);
-	(void)data;
-
+static void xwayland_toplevel_map(struct shale_toplevel *toplevel) {
 	if (toplevel->xwayland_surface == NULL) {
 		return;
 	}
@@ -204,6 +201,12 @@ static void xwayland_surface_map(struct wl_listener *listener, void *data) {
 	if (x->demands_attention || (x->hints && (x->hints->flags & XCB_ICCCM_WM_HINT_X_URGENCY))) {
 		shale_toplevel_request_attention(toplevel, "x11-initial-hints");
 	}
+}
+
+static void xwayland_surface_map(struct wl_listener *listener, void *data) {
+	struct shale_toplevel *toplevel = wl_container_of(listener, toplevel, map);
+	(void)data;
+	xwayland_toplevel_map(toplevel);
 }
 
 static void xwayland_toplevel_dissociate(struct shale_toplevel *toplevel) {
@@ -243,10 +246,7 @@ static void xwayland_surface_dissociate(struct wl_listener *listener, void *data
 	xwayland_toplevel_dissociate(toplevel);
 }
 
-static void xwayland_surface_associate(struct wl_listener *listener, void *data) {
-	struct shale_toplevel *toplevel = wl_container_of(listener, toplevel, associate);
-	(void)data;
-
+static void xwayland_toplevel_associate(struct shale_toplevel *toplevel) {
 	if (toplevel->xwayland_surface == NULL || toplevel->xwayland_surface->surface == NULL) {
 		return;
 	}
@@ -301,6 +301,12 @@ static void xwayland_surface_associate(struct wl_listener *listener, void *data)
 	wl_signal_add(&toplevel->xwayland_surface->surface->events.commit, &toplevel->commit);
 }
 
+static void xwayland_surface_associate(struct wl_listener *listener, void *data) {
+	struct shale_toplevel *toplevel = wl_container_of(listener, toplevel, associate);
+	(void)data;
+	xwayland_toplevel_associate(toplevel);
+}
+
 /* wlroots flips override_redirect on a ConfigureNotify of a mapped window. Shale picks the tree or
  * the unmanaged path by that flag, so leave the old role with the old flag, then enter the new
  * one, as sway does. */
@@ -321,10 +327,10 @@ static void xwayland_surface_set_override_redirect(struct wl_listener *listener,
 	}
 	x->override_redirect = now;
 	if (associated) {
-		xwayland_surface_associate(&toplevel->associate, NULL);
+		xwayland_toplevel_associate(toplevel);
 	}
 	if (mapped) {
-		xwayland_surface_map(&toplevel->map, NULL);
+		xwayland_toplevel_map(toplevel);
 	}
 }
 
