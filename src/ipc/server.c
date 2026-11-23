@@ -14,7 +14,7 @@
 #define MAX_ARGV 64
 #define MAX_MESSAGE_SIZE (1u * 1024 * 1024)
 /* A reader that falls this far behind is disconnected, so it cannot hold shale's memory. */
-#define MAX_QUEUED_OUTPUT (16u * 1024 * 1024)
+#define MAX_QUEUED_OUTPUT ((size_t)16 * 1024 * 1024)
 
 /* RFC 3629: validates the raw byte stream, including embedded NULs (valid
  * one-byte code points used here as argv separators). */
@@ -148,6 +148,9 @@ bool ipc_server_send(struct shale_ipc_connection *conn, const struct iovec *iov,
 	for (int i = 0; i < iovcnt; i++) {
 		size_t skip = sent < iov[i].iov_len ? sent : iov[i].iov_len;
 		sent -= skip;
+		if (skip == iov[i].iov_len) {
+			continue; /* written already, or empty (a response without payload) */
+		}
 		memcpy(conn->outbuf + conn->outbuf_len, (const char *)iov[i].iov_base + skip,
 		       iov[i].iov_len - skip);
 		conn->outbuf_len += iov[i].iov_len - skip;
