@@ -192,6 +192,16 @@ static bool shale_global_is_privileged(struct shale_server *server,
 static bool shale_filter_global(const struct wl_client *client, const struct wl_global *global,
 				void *data) {
 	struct shale_server *server = data;
+	/* Each client sees one xdg-output manager: Xwayland the shifted layout, the rest the real.
+	 */
+	bool xwayland_client = server->xwayland != NULL && server->xwayland->server != NULL &&
+			       client == server->xwayland->server->client;
+	if (global == server->xdg_output_manager->global) {
+		return !xwayland_client;
+	}
+	if (global == server->xwayland_xdg_output_manager->global) {
+		return xwayland_client;
+	}
 	if (!shale_global_is_privileged(server, global)) {
 		return true;
 	}
@@ -397,6 +407,9 @@ int main(int argc, char *argv[]) {
 	server.output_layout = wlr_output_layout_create(server.wl_display);
 	server.xdg_output_manager =
 	    wlr_xdg_output_manager_v1_create(server.wl_display, server.output_layout);
+	server.xwayland_layout = wlr_output_layout_create(server.wl_display);
+	server.xwayland_xdg_output_manager =
+	    wlr_xdg_output_manager_v1_create(server.wl_display, server.xwayland_layout);
 
 	server.scene = wlr_scene_create();
 	if (server.scene == NULL || !shale_fx_scene_init(&server)) {

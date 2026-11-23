@@ -182,9 +182,10 @@ static void xwayland_surface_map(struct wl_listener *listener, void *data) {
 				x->hints ? x->hints->flags : 0,
 				x->hints ? (int)x->hints->input : -1,
 				shale_xwayland_wants_focus(toplevel));
-		wlr_scene_node_set_position(&toplevel->scene_tree->node,
-					    toplevel->xwayland_surface->x,
-					    toplevel->xwayland_surface->y);
+		wlr_scene_node_set_position(
+		    &toplevel->scene_tree->node,
+		    toplevel->xwayland_surface->x - toplevel->server->xwayland_dx,
+		    toplevel->xwayland_surface->y - toplevel->server->xwayland_dy);
 		wlr_scene_node_set_enabled(&toplevel->scene_tree->node, true);
 		if (shale_xwayland_wants_focus(toplevel)) {
 			shale_focus_toplevel(toplevel, toplevel->xwayland_surface->surface);
@@ -324,10 +325,10 @@ static void xwayland_surface_request_configure(struct wl_listener *listener, voi
 	box.width -= 2 * bw;
 	box.height -= 2 * bw;
 	if (event->mask & XCB_CONFIG_WINDOW_X) {
-		box.x = event->x - bw;
+		box.x = event->x - toplevel->server->xwayland_dx - bw;
 	}
 	if (event->mask & XCB_CONFIG_WINDOW_Y) {
-		box.y = event->y - bw;
+		box.y = event->y - toplevel->server->xwayland_dy - bw;
 	}
 	if (event->mask & XCB_CONFIG_WINDOW_WIDTH) {
 		box.width = event->width;
@@ -533,7 +534,8 @@ static void xwayland_surface_geometry(struct wl_listener *listener, void *data) 
 	struct shale_toplevel *top = wl_container_of(listener, top, xwayland_geometry);
 	struct wlr_xwayland_surface *x = top->xwayland_surface;
 	if (x->override_redirect && top->scene_tree) {
-		wlr_scene_node_set_position(&top->scene_tree->node, x->x, x->y);
+		wlr_scene_node_set_position(&top->scene_tree->node, x->x - top->server->xwayland_dx,
+					    x->y - top->server->xwayland_dy);
 		wlr_scene_node_raise_to_top(&top->scene_tree->node);
 	}
 }
@@ -629,6 +631,62 @@ static void new_xwayland_surface(struct wl_listener *listener, void *data) {
 /* Each lazy start is a new X server. wlroots drops the seat when an idle
  * server exits (no clipboard sync after a restart), and atoms from the old
  * server are invalid. */
+void shale_xwayland_configure(struct shale_toplevel *top, int x, int y, int width, int height) {
+	struct shale_server *server = top->server;
+	wlr_xwayland_surface_configure(top->xwayland_surface, (int16_t)(x + server->xwayland_dx),
+				       (int16_t)(y + server->xwayland_dy), (uint16_t)width,
+				       (uint16_t)height);
+}
+
+/* Xwayland's root window covers only non-negative layout space, so an X11 window on an output
+ * left of or above 0,0 gets no input (shale-bf9.43). Xwayland gets the layout moved to start
+ * at 0,0, and X coordinates carry the same offset. */
+static void sync_xwayland_layout(struct shale_server *server) {
+	struct wlr_box box;
+	wlr_output_layout_get_box(server->output_layout, NULL, &box);
+	int dx = box.x < 0 ? -box.x : 0;
+	int dy = box.y < 0 ? -box.y : 0;
+	struct wlr_output_layout_output *layout_output, *tmp;
+	wl_list_for_each_safe(layout_output, tmp, &server->xwayland_layout->outputs, link) {
+		if (wlr_output_layout_get(server->output_layout, layout_output->output) == NULL) {
+			wlr_output_layout_remove(server->xwayland_layout, layout_output->output);
+		}
+	}
+	wl_list_for_each(layout_output, &server->output_layout->outputs, link) {
+		wlr_output_layout_add(server->xwayland_layout, layout_output->output,
+				      layout_output->x + dx, layout_output->y + dy);
+	}
+	if (dx == server->xwayland_dx && dy == server->xwayland_dy) {
+		return;
+	}
+	int move_x = dx - server->xwayland_dx, move_y = dy - server->xwayland_dy;
+	server->xwayland_dx = dx;
+	server->xwayland_dy = dy;
+	/* Windows stay where they are on screen; only their X coordinates change. */
+	struct shale_toplevel *top;
+	wl_list_for_each(top, &server->capture_toplevels, capture_link) {
+		struct wlr_xwayland_surface *x = top->xwayland_surface;
+		if (x == NULL) {
+			continue;
+		}
+		if (x->override_redirect) {
+			if (top->scene_tree != NULL) {
+				wlr_scene_node_set_position(&top->scene_tree->node, x->x - dx,
+							    x->y - dy);
+			}
+			continue;
+		}
+		wlr_xwayland_surface_configure(x, (int16_t)(x->x + move_x),
+					       (int16_t)(x->y + move_y), x->width, x->height);
+	}
+}
+
+static void handle_xwayland_layout_change(struct wl_listener *listener, void *data) {
+	(void)data;
+	struct shale_server *server = wl_container_of(listener, server, xwayland_layout_change);
+	sync_xwayland_layout(server);
+}
+
 static void xwayland_ready(struct wl_listener *listener, void *data) {
 	(void)data;
 	struct shale_server *server = wl_container_of(listener, server, xwayland_ready);
@@ -654,6 +712,9 @@ static bool start_xwayland(struct shale_server *server) {
 	wl_signal_add(&server->xwayland->events.new_surface, &server->new_xwayland_surface);
 	server->xwayland_ready.notify = xwayland_ready;
 	wl_signal_add(&server->xwayland->events.ready, &server->xwayland_ready);
+	server->xwayland_layout_change.notify = handle_xwayland_layout_change;
+	wl_signal_add(&server->output_layout->events.change, &server->xwayland_layout_change);
+	sync_xwayland_layout(server);
 	if (server->xwayland->display_name != NULL) {
 		setenv("DISPLAY", server->xwayland->display_name, true);
 		shale_session_import_environment();
@@ -679,6 +740,7 @@ void shale_xwayland_finish(struct shale_server *server) {
 	unset_xwayland_display(server);
 	wl_list_remove(&server->new_xwayland_surface.link);
 	wl_list_remove(&server->xwayland_ready.link);
+	wl_list_remove(&server->xwayland_layout_change.link);
 	wlr_xwayland_destroy(server->xwayland);
 	server->xwayland = NULL;
 }
