@@ -496,13 +496,15 @@ if wayland_client.found()
     suite: 'contract',
   )
 
+  slow_listen = shared_library('slow_listen', 'slow_listen.c')
   test(
     'ipc_second_instance',
     find_program('contract_ipc_second_instance.sh'),
-    depends: [shale_exe, shalec_exe],
+    depends: [shale_exe, shalec_exe, slow_listen],
     env: {
       'SHALE_BIN': shale_exe.full_path(),
       'SHALEC_BIN': shalec_exe.full_path(),
+      'SLOW_LISTEN_SO': slow_listen.full_path(),
     },
     timeout: 60,
     suite: 'contract',
