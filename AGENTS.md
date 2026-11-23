@@ -54,8 +54,9 @@ make check-full          # + contracts, static analyzer and ASan/UBSan
 ## Orchestration (project part)
 - Pull requests: one bd task is one tdm space (`tdm new <bd-id> shale`), one branch `<bd-id>` and one
   pull request. Do not commit to `main`. The pull request body names the bd id, the net line count,
-  and the red and green test results. CI on the pull request is the merge gate. The user merges.
-  After the merge: `tdm delete -d <bd-id>`, delete the remote branch, close the bd task.
+  and the red and green test results. Each code pull request gets one isolated review
+  (`docs/review.md`). The orchestrator merges when CI is green and no critical or high finding is
+  open. After the merge: `tdm delete -d <bd-id>`, delete the remote branch, close the bd task.
 - Lean rules: report the net line count of each change. A new test uses the existing table, matrix or
   harness and does not copy a setup block. Product code keeps the rule of three.
 - Before merge the orchestrator checks: CI is green, `git status` shows no file outside the task, and

@@ -15,5 +15,6 @@ independent roadmaps.
 - [Project structure and ownership](project-structure.md)
 - [Design rationale and teardown constraints](design-notes.md)
 - [Style guide](STYLE_GUIDE.md)
+- [Code review](review.md)
 - [Testing](testing.md)
 - [Screen and window capture](screen-capture.md)

@@ -102,6 +102,13 @@ A change with a narrower gate can start when its prerequisite ids are closed.
 
 Each scope or gate change has a dated entry here. Design rationale is in [design notes](design-notes.md).
 
+### 2026-11-22: isolated review before merge
+
+Each code pull request gets one review by an agent with fresh context, which sees the diff, the
+bd task and `docs/review.md`, not the author's reasoning. The orchestrator merges when CI is green
+and no critical or high finding is open (user approval). Reason: a second reader catches what the
+author is anchored past, and the merge no longer waits for the user.
+
 ### 2026-11-22: no line budget gate
 
 The line budget in `make quick` (shale-tzy.2.12) is dropped. It fails each change that adds
