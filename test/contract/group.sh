@@ -6,12 +6,9 @@
 # contract/monitor_hotplug.sh for the underlying mechanism).
 #
 # Identity-based reconnect restore (collapse auto-restore, PRD Acceptance
-# Criterion 3) is NOT exercised here: wlr_headless_add_output() assigns each
-# runtime-added output a fresh, never-reused connector name, so the
-# "unknown:unknown:<connector>" fallback identity this harness produces can
-# never match across a disconnect/reconnect cycle -- there is no way to
-# simulate the same physical monitor reappearing without real EDID hardware.
-# Real-hardware validation is out of scope for this PRD (see its Non-Goals).
+# Criterion 3) is not exercised here yet. A re-added headless output takes the
+# lowest free HEADLESS-N name, so add_monitor after remove_monitor brings back the
+# same identity (see monitor_hotplug.sh).
 
 base_mon_json=$("$SHALEC_BIN" query -M --json)
 base_identity=$(printf '%s' "$base_mon_json" |
@@ -38,18 +35,7 @@ esac
 SUB_PID=$!
 sleep 0.3
 
-kill -USR2 "$SHALE_PID" || fail "group.sh: SIGUSR2 (add second headless output) failed"
-i=0
-while true; do
-	after_add_count=$(printf '%s\n' "$("$SHALEC_BIN" query -M)" | grep -c .)
-	[ "$after_add_count" -gt "$before_count" ] && break
-	i=$((i + 1))
-	if [ "$i" -gt 50 ]; then
-		fail "group.sh: monitor count never increased after SIGUSR2"
-		break
-	fi
-	sleep 0.1
-done
+add_monitor
 
 extra_identity=$("$SHALEC_BIN" query -M --json |
 	sed -n 's/.*"identity":{"make":"\([^"]*\)","model":"\([^"]*\)","serial":"\([^"]*\)"}.*/\1:\2:\3/p' |
