@@ -281,7 +281,8 @@ char *shale_wm_dump_state(struct shale_server *server) {
 	struct strbuf sb;
 	sb_init(&sb);
 	sb_append(&sb, "{\"version\":2,\"type\":\"state\",\"tree\":");
-	char *tree_json = ipc_json_tree(server, shale_focused_desktop(server)->root);
+	struct shale_desktop *focused = shale_focused_desktop(server);
+	char *tree_json = ipc_json_tree(server, focused != NULL ? focused->root : NULL);
 	sb_append(&sb, tree_json);
 	free(tree_json);
 	sb_append(&sb, ",");

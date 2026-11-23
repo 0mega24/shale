@@ -358,6 +358,52 @@ static void test_next_prev_desktop_without_monitor(void) {
 	CHECK(ipc_selector_resolve_desktop_ptr(&server, &prev) == NULL);
 }
 
+/* All outputs gone: commands on the focused desktop fail, and the state dump shows an empty tree.
+ */
+static void test_commands_without_monitor(void) {
+	struct shale_server server;
+	memset(&server, 0, sizeof(server));
+	wl_list_init(&server.floating.entries);
+	shale_config_init(&server);
+	shale_rule_init(&server);
+	wl_list_init(&server.hkd.bindings); /* the dump only lists them */
+	struct {
+		char *argv[3];
+		int argc;
+		enum ipc_status status;
+	} cases[] = {
+	    {{"desktop", "-l", "monocle"}, 3, IPC_EXEC_ERROR},
+	    {{"desktop", "-n", "x"}, 3, IPC_EXEC_ERROR},
+	    {{"desktop", "-r"}, 2, IPC_EXEC_ERROR},
+	    {{"node", "-f", "last"}, 3, IPC_EXEC_ERROR},
+	    {{"node", "-f", "next"}, 3, IPC_EXEC_ERROR},
+	    {{"node", "-f", "prev"}, 3, IPC_EXEC_ERROR},
+	    {{"wm", "-d"}, 2, IPC_OK},
+	};
+	for (size_t i = 0; i < sizeof(cases) / sizeof(cases[0]); i++) {
+		struct ipc_command cmd;
+		char err[256];
+		if (!ipc_parse(cases[i].argc, cases[i].argv, &cmd, err, sizeof(err))) {
+			fprintf(stderr, "FAIL case %zu: parse: %s\n", i, err);
+			failures++;
+			continue;
+		}
+		struct ipc_response resp = ipc_exec(&server, &cmd, NULL);
+		if (resp.status != cases[i].status) {
+			fprintf(stderr, "FAIL case %zu (%s %s): status %d\n", i, cases[i].argv[0],
+				cases[i].argv[1], resp.status);
+			failures++;
+		}
+		if (cases[i].status == IPC_OK) {
+			CHECK(resp.payload != NULL &&
+			      strstr(resp.payload, "\"root\":null") != NULL);
+		}
+		free(resp.payload);
+	}
+	shale_rule_remove_all(&server);
+	shale_config_finish(&server);
+}
+
 int main(void) {
 	test_focused();
 	test_directional();
@@ -372,6 +418,7 @@ int main(void) {
 	test_desktop_index_selector();
 	test_monitor_qualified_desktop_selector();
 	test_next_prev_desktop_without_monitor();
+	test_commands_without_monitor();
 
 	if (failures > 0) {
 		fprintf(stderr, "%d failure(s)\n", failures);

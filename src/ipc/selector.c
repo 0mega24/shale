@@ -222,6 +222,7 @@ struct shale_node *ipc_selector_resolve_node(struct shale_server *server,
 					     const struct ipc_selector *sel) {
 	struct shale_node *candidates[MAX_CANDIDATES];
 	int ncand = gather_candidates(server, candidates, MAX_CANDIDATES);
+	struct shale_desktop *focused = shale_focused_desktop(server); /* NULL with no monitor */
 	struct shale_node *result = NULL;
 
 	switch (sel->ref) {
@@ -230,7 +231,9 @@ struct shale_node *ipc_selector_resolve_node(struct shale_server *server,
 		break;
 	}
 	case SEL_LAST:
-		result = shale_history_last_node(shale_focused_desktop(server)->focus);
+		if (focused != NULL) {
+			result = shale_history_last_node(focused->focus);
+		}
 		break;
 	case SEL_NEWEST: {
 		uint32_t best = 0;
@@ -260,17 +263,21 @@ struct shale_node *ipc_selector_resolve_node(struct shale_server *server,
 		return result;
 	}
 	case SEL_NEXT:
-		result = shale_next_leaf(shale_focused_desktop(server)->focus,
-					 shale_focused_desktop(server)->root);
+		if (focused == NULL) {
+			break;
+		}
+		result = shale_next_leaf(focused->focus, focused->root);
 		if (result == NULL) {
-			result = shale_first_extrema(shale_focused_desktop(server)->root);
+			result = shale_first_extrema(focused->root);
 		}
 		break;
 	case SEL_PREV:
-		result = shale_prev_leaf(shale_focused_desktop(server)->focus,
-					 shale_focused_desktop(server)->root);
+		if (focused == NULL) {
+			break;
+		}
+		result = shale_prev_leaf(focused->focus, focused->root);
 		if (result == NULL) {
-			result = shale_second_extrema(shale_focused_desktop(server)->root);
+			result = shale_second_extrema(focused->root);
 		}
 		break;
 	case SEL_DIR:
