@@ -139,8 +139,23 @@ with tempfile.TemporaryDirectory(prefix='shale-overlay-regression-') as director
         geometry = subprocess.check_output(['xdotool', 'getwindowgeometry', '--shell', tool_xid],
                                            env=env, text=True)
         assert 'X=1360' in geometry.split(), geometry
+        # Only Xwayland sees the shifted layout; other clients see the real one.
+        mons = json.loads(ipc('query', '-M', '--json'))
+        assert next(m for m in mons if m['connector'] == 'HEADLESS-3')['rectangle']['x'] == -1280, mons
         ipc('node', tool_window['id'], '-v', '-1280', '0')
         time.sleep(.2)
+        command('move 90 100 3840 720')
+        command('button 1')
+        command('button 0')
+        wait(lambda: overlay_log.read_text().count('tool-click 10 10') > clicks)
+        # Back at 0,0 the offset goes away and the palette still gets clicks.
+        clicks = overlay_log.read_text().count('tool-click 10 10')
+        ipc('node', tool_window['id'], '-v', '1280', '0')
+        ipc('monitor', 'HEADLESS-3', '--pos', '0,0')
+        time.sleep(.2)
+        geometry = subprocess.check_output(['xdotool', 'getwindowgeometry', '--shell', tool_xid],
+                                           env=env, text=True)
+        assert 'X=80' in geometry.split(), geometry
         command('move 90 100 3840 720')
         command('button 1')
         command('button 0')

@@ -628,9 +628,6 @@ static void new_xwayland_surface(struct wl_listener *listener, void *data) {
 	wl_signal_add(&surface->events.set_class, &toplevel->set_class);
 }
 
-/* Each lazy start is a new X server. wlroots drops the seat when an idle
- * server exits (no clipboard sync after a restart), and atoms from the old
- * server are invalid. */
 void shale_xwayland_configure(struct shale_toplevel *top, int x, int y, int width, int height) {
 	struct shale_server *server = top->server;
 	wlr_xwayland_surface_configure(top->xwayland_surface, (int16_t)(x + server->xwayland_dx),
@@ -669,11 +666,8 @@ static void sync_xwayland_layout(struct shale_server *server) {
 		if (x == NULL) {
 			continue;
 		}
+		/* An open menu or tooltip keeps its place on screen until its client moves it. */
 		if (x->override_redirect) {
-			if (top->scene_tree != NULL) {
-				wlr_scene_node_set_position(&top->scene_tree->node, x->x - dx,
-							    x->y - dy);
-			}
 			continue;
 		}
 		wlr_xwayland_surface_configure(x, (int16_t)(x->x + move_x),
@@ -687,6 +681,9 @@ static void handle_xwayland_layout_change(struct wl_listener *listener, void *da
 	sync_xwayland_layout(server);
 }
 
+/* Each lazy start is a new X server. wlroots drops the seat when an idle
+ * server exits (no clipboard sync after a restart), and atoms from the old
+ * server are invalid. */
 static void xwayland_ready(struct wl_listener *listener, void *data) {
 	(void)data;
 	struct shale_server *server = wl_container_of(listener, server, xwayland_ready);
