@@ -82,6 +82,24 @@ while [ "$("$SHALEC_BIN" query -N 2>/dev/null)" != "" ]; do
 	sleep 0.1
 done
 
+# The step list: one window maps, then is destroyed, with no scenario-specific client.
+display=$(sed -n 's/.*xwayland: DISPLAY=\(:[0-9]*\).*/\1/p' "$SHALE_LOG" | head -n1)
+DISPLAY="$display" "$X11_CLIENT_BIN" map sleep 1500 destroy >"$X11_LOG" 2>&1 &
+steps_pid=$!
+i=0
+until "$SHALEC_BIN" query -T | grep -q '"app_id":"XStep"'; do
+	i=$((i + 1))
+	[ "$i" -gt 50 ] && { fail "x11 steps: XStep never mapped: $(cat "$X11_LOG")"; break; }
+	sleep 0.05
+done
+wait "$steps_pid" || fail "x11 steps exited with an error: $(cat "$X11_LOG")"
+i=0
+while "$SHALEC_BIN" query -T | grep -q '"app_id":"XStep"'; do
+	i=$((i + 1))
+	[ "$i" -gt 50 ] && { fail "x11 steps: XStep stayed after destroy"; break; }
+	sleep 0.05
+done
+
 shale_stop_and_check "$SHALE_PID" "$SHALE_LOG"
 SHALE_PID=""
 
