@@ -21,3 +21,4 @@ Session log only, newest last. Status and plans live in bd and `docs/roadmap.md`
 - 2026-11-22: lean dig with 12 Haiku workers filed (shale-bf9.37 to .41, shale-tzy.6.17 to .6.23, .9.7, .9.8, .1.24 to .1.28); pull request workflow; PR #2 (tooling, GPU fix, docs) and PR #3 (shale-tzy.2.1 reformat, C 51,253 -> 47,141 lines) open.
 - 2026-11-22: PR #4 merged (shale-tzy.1.16): the contract job reaches the suite on the nixmox runners; 61 pass, 11 fail (shale-bf9.17).
 - 2026-11-22: line budget gate dropped (PR #6 closed, shale-tzy.2.12 won't-do); the copied-code cap (shale-tzy.2.13) stays.
+- 2026-11-22: PR #16 fixed the CI contract job (headless cursor crash in llvmpipe; no cursor while the lock surface is unmapped). docs/review.md: isolated review per pull request.
