@@ -124,15 +124,34 @@ bool shale_session_lock_surface_allowed(struct shale_server *server, struct wlr_
 	return false;
 }
 
+/* The arrow where no client sets a cursor. A lock with no mapped surface shows a black screen
+ * (fail closed), so it shows no cursor either. */
+void shale_session_lock_default_cursor(struct shale_server *server) {
+	if (server->cursor == NULL || server->cursor_mgr == NULL) {
+		return;
+	}
+	bool hidden = server->session_locked;
+	struct shale_session_lock_surface *surface;
+	wl_list_for_each(surface, &server->session_lock_surfaces, link) {
+		if (surface->lock_surface->surface->mapped) {
+			hidden = false;
+			break;
+		}
+	}
+	if (hidden) {
+		wlr_cursor_unset_image(server->cursor);
+	} else {
+		wlr_cursor_set_xcursor(server->cursor, server->cursor_mgr, "default");
+	}
+}
+
 static void clear_lock_input(struct shale_server *server) {
 	shale_dnd_cancel(server);
 	shale_transient_seats_update(server);
 	shale_bindings_cancel(server);
 	shale_reset_cursor_mode(server);
 	server->suppress_grab_release = XKB_KEY_NoSymbol;
-	if (server->cursor != NULL && server->cursor_mgr != NULL) {
-		wlr_cursor_set_xcursor(server->cursor, server->cursor_mgr, "default");
-	}
+	shale_session_lock_default_cursor(server);
 	shale_touch_cancel_all(server);
 	shale_tablet_cancel_all(server);
 	wlr_seat_pointer_end_grab(server->seat);
@@ -248,6 +267,7 @@ static void lock_surface_map(struct wl_listener *listener, void *data) {
 	server->focused_toplevel = NULL;
 	shale_session_lock_focus_primary(server);
 	shale_session_lock_restack(server);
+	shale_session_lock_default_cursor(server);
 }
 
 static void lock_surface_unmap(struct wl_listener *listener, void *data) {
@@ -261,6 +281,7 @@ static void lock_surface_unmap(struct wl_listener *listener, void *data) {
 		wlr_seat_keyboard_clear_focus(surface->server->seat);
 		shale_session_lock_focus_primary(surface->server);
 	}
+	shale_session_lock_default_cursor(surface->server);
 }
 
 static void lock_surface_commit(struct wl_listener *listener, void *data) {
@@ -326,6 +347,7 @@ static void session_lock_unlock(struct wl_listener *listener, void *data) {
 	struct shale_server *server = wl_container_of(listener, server, session_lock_unlock);
 	clear_lock_input(server);
 	server->session_locked = false;
+	shale_session_lock_default_cursor(server);
 	wlr_scene_node_set_enabled(&server->session_lock_tree->node, false);
 	struct shale_output *output;
 	wl_list_for_each(output, &server->outputs, link) {
