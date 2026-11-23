@@ -130,9 +130,21 @@ with tempfile.TemporaryDirectory(prefix='shale-overlay-regression-') as director
         time.sleep(.2)
         assert green_pixels('restored') == 200 * 120
         assert_client_frame(0)
+        # shale-bf9.43: Xwayland's root covers only non-negative layout space, so shale shifts
+        # the layout back to 0,0. A palette on a monitor moved left of 0,0 still gets clicks.
+        clicks = overlay_log.read_text().count('tool-click 10 10')
+        ipc('monitor', 'HEADLESS-3', '--pos', '-1280,0')
+        time.sleep(.2)
+        ipc('node', tool_window['id'], '-v', '-1280', '0')
+        time.sleep(.2)
+        command('move 90 100 3840 720')
+        command('button 1')
+        command('button 0')
+        wait(lambda: overlay_log.read_text().count('tool-click 10 10') > clicks)
         assert overlay.poll() is None
         print('PASS: fixed client hints, partial configure positions, dynamic Motif/frame extents; '
-              '24000 unrounded content pixels and exact corner/interior pointer delivery; rule override/removal')
+              '24000 unrounded content pixels and exact corner/interior pointer delivery; rule override/removal; '
+              'pointer delivery on a monitor left of 0,0')
     except BaseException:
         for path in Path(directory).glob('*.log'):
             print(path.name, path.read_text()[-2500:])
