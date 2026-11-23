@@ -22,3 +22,4 @@ Session log only, newest last. Status and plans live in bd and `docs/roadmap.md`
 - 2026-11-22: PR #4 merged (shale-tzy.1.16): the contract job reaches the suite on the nixmox runners; 61 pass, 11 fail (shale-bf9.17).
 - 2026-11-22: line budget gate dropped (PR #6 closed, shale-tzy.2.12 won't-do); the copied-code cap (shale-tzy.2.13) stays.
 - 2026-11-22: PR #16 fixed the CI contract job (headless cursor crash in llvmpipe; no cursor while the lock surface is unmapped). docs/review.md: isolated review per pull request.
+- 2026-11-22: merged PRs #18-#23 (bf9.43 Xwayland shadow layout, 43k.7, bf9.37, bf9.21, s06, 70a socket race). PR #24 (bf9.23) is green and waits for a decision on its test type. New beads: 60v, 37h, pnw, m9o, cev, sgg, 6tm.
