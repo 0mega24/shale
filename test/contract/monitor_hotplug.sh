@@ -16,20 +16,7 @@ before_count=$(printf '%s\n' "$("$SHALEC_BIN" query -M)" | grep -c .)
 SUB_PID=$!
 sleep 0.3
 
-kill -USR2 "$SHALE_PID" || fail "SIGUSR2 (runtime headless output add) failed"
-i=0
-while true; do
-	after_add_count=$(printf '%s\n' "$("$SHALEC_BIN" query -M)" | grep -c .)
-	[ "$after_add_count" -gt "$before_count" ] && break
-	i=$((i + 1))
-	if [ "$i" -gt 50 ]; then
-		fail "monitor count never increased after SIGUSR2 (still $after_add_count)"
-		break
-	fi
-	sleep 0.1
-done
-[ "$after_add_count" -eq "$((before_count + 1))" ] ||
-	fail "expected $((before_count + 1)) monitors after SIGUSR2, got $after_add_count"
+add_monitor
 
 i=0
 while ! grep -q '"event":"monitor_connect"' "$SUB_OUT" 2>/dev/null; do
@@ -52,18 +39,7 @@ case "$mon_json_after_add" in
 esac
 
 >"$SUB_OUT"
-kill -HUP "$SHALE_PID" || fail "SIGHUP (runtime headless output remove) failed"
-i=0
-while true; do
-	after_remove_count=$(printf '%s\n' "$("$SHALEC_BIN" query -M)" | grep -c .)
-	[ "$after_remove_count" -eq "$before_count" ] && break
-	i=$((i + 1))
-	if [ "$i" -gt 50 ]; then
-		fail "monitor count never dropped back to $before_count after SIGHUP (still $after_remove_count)"
-		break
-	fi
-	sleep 0.1
-done
+remove_monitor
 
 i=0
 while ! grep -q '"event":"monitor_disconnect"' "$SUB_OUT" 2>/dev/null; do
@@ -116,6 +92,19 @@ kill "$SUB_PID" 2>/dev/null
 wait "$SUB_PID" 2>/dev/null || true
 SUB_PID=""
 
-final_count=$(printf '%s\n' "$("$SHALEC_BIN" query -M)" | grep -c .)
+final_count=$(monitor_count)
 [ "$final_count" -eq "$before_count" ] ||
 	fail "monitor count should be back to baseline $before_count after add+remove twice, got $final_count"
+
+# A monitor that leaves and comes back keeps its identity, so the reconnect paths are reachable.
+identities() {
+	"$SHALEC_BIN" query -M --json | python3 -c 'import json, sys
+print(" ".join(sorted("%(make)s:%(model)s:%(serial)s" % m["identity"] for m in json.load(sys.stdin))))'
+}
+add_monitor
+with_extra=$(identities)
+remove_monitor
+add_monitor
+[ "$(identities)" = "$with_extra" ] ||
+	fail "a re-added headless monitor changed identity: '$with_extra' -> '$(identities)'"
+remove_monitor

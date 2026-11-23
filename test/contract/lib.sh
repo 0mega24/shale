@@ -36,6 +36,35 @@ wait_for_mapped_client() {
 	done
 }
 
+monitor_count() {
+	printf '%s\n' "$("$SHALEC_BIN" query -M)" | grep -c .
+}
+
+wait_for_monitor_count() {
+	i=0
+	while [ "$(monitor_count)" -ne "$1" ]; do
+		i=$((i + 1))
+		if [ "$i" -gt 50 ]; then
+			fail "$2: monitor count stayed $(monitor_count), expected $1"
+			return
+		fi
+		sleep 0.1
+	done
+}
+
+# Headless hotplug: SIGUSR2 adds an output, SIGHUP removes the newest one (src/main.c).
+add_monitor() {
+	count=$(monitor_count)
+	kill -USR2 "$SHALE_PID" || fail "add_monitor: SIGUSR2 failed"
+	wait_for_monitor_count $((count + 1)) add_monitor
+}
+
+remove_monitor() {
+	count=$(monitor_count)
+	kill -HUP "$SHALE_PID" || fail "remove_monitor: SIGHUP failed"
+	wait_for_monitor_count $((count - 1)) remove_monitor
+}
+
 # Extracts "x y width height" from a query -T rectangle field.
 rect_of() {
 	echo "$1" | sed -n 's/.*"rectangle":{"x":\(-\{0,1\}[0-9]*\),"y":\(-\{0,1\}[0-9]*\),"width":\([0-9]*\),"height":\([0-9]*\)}.*/\1 \2 \3 \4/p'

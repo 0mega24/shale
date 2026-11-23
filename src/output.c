@@ -816,9 +816,34 @@ static void output_destroy(struct wl_listener *listener, void *data) {
 	shale_output_management_update(server);
 }
 
+/* wlroots numbers headless outputs from a counter that never goes back, so a headless monitor
+ * that leaves and returns would get a new identity. The lowest free number keeps it, which lets
+ * the contract tests reach the reconnect paths. */
+static void name_headless_output(struct shale_server *server, struct wlr_output *wlr_output) {
+	char name[32];
+	for (int n = 1;; n++) {
+		snprintf(name, sizeof(name), "HEADLESS-%d", n);
+		bool taken = false;
+		struct shale_output *output;
+		wl_list_for_each(output, &server->outputs, link) {
+			if (strcmp(output->wlr_output->name, name) == 0) {
+				taken = true;
+				break;
+			}
+		}
+		if (!taken) {
+			break;
+		}
+	}
+	wlr_output_set_name(wlr_output, name);
+}
+
 static void server_new_output(struct wl_listener *listener, void *data) {
 	struct shale_server *server = wl_container_of(listener, server, new_output);
 	struct wlr_output *wlr_output = data;
+	if (wlr_output_is_headless(wlr_output)) {
+		name_headless_output(server, wlr_output);
+	}
 	if (shale_drm_lease_offer(server, wlr_output)) {
 		return;
 	}
