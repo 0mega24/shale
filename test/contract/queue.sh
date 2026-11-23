@@ -23,3 +23,21 @@ done
 kill "$SUB_PID" 2>/dev/null
 wait "$SUB_PID" 2>/dev/null
 SUB_PID=""
+
+# A subscriber whose own command sends it an event after it stopped reading: shale closes it
+# after the command, not during it.
+python3 - "$SOCKET" <<'PY' || fail "queue: the self-subscribed client script failed"
+import socket, struct, sys, time
+def msg(*argv):
+    p = b"\0".join(a.encode() for a in argv)
+    return struct.pack("=I", len(p)) + p
+s = socket.socket(socket.AF_UNIX)
+s.connect(sys.argv[1])
+s.sendall(msg("subscribe", "desktop_layout"))
+s.recv(64)
+s.shutdown(socket.SHUT_RD)
+s.sendall(msg("desktop", "-l", "next"))
+time.sleep(0.3)
+s.close()
+PY
+timeout 1 "$SHALEC_BIN" desktop -l next >/dev/null || fail "queue: shale stopped answering after a closed subscriber's own command"
