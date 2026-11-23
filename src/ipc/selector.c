@@ -301,11 +301,17 @@ struct shale_desktop *ipc_selector_resolve_desktop_ptr(struct shale_server *serv
 	case SEL_NEWEST:
 		return shale_focused_desktop(server);
 	case SEL_NEXT:
+		if (m == NULL) {
+			return NULL; /* every output is gone */
+		}
 		if (m->desk != NULL && m->desk->next != NULL) {
 			return m->desk->next;
 		}
 		return m->desk_head;
 	case SEL_PREV:
+		if (m == NULL) {
+			return NULL;
+		}
 		if (m->desk != NULL && m->desk->prev != NULL) {
 			return m->desk->prev;
 		}
