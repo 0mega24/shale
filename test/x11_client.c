@@ -276,11 +276,16 @@ static int run_steps(xcb_connection_t *c, xcb_screen_t *screen, int argc, char *
 			fprintf(stderr, "x11_client: bad step or argument at '%s'\n", step);
 			return 2;
 		}
-		/* A round trip reports an X error from this step before the next one. */
-		xcb_generic_error_t *error = xcb_request_check(c, xcb_get_input_focus_checked(c));
-		if (error != NULL || xcb_connection_has_error(c)) {
+		/* After a round trip, an X error from this step is in the event queue. */
+		free(xcb_get_input_focus_reply(c, xcb_get_input_focus(c), NULL));
+		bool failed = xcb_connection_has_error(c);
+		xcb_generic_event_t *event;
+		while ((event = xcb_poll_for_event(c)) != NULL) {
+			failed |= event->response_type == 0;
+			free(event);
+		}
+		if (failed) {
 			fprintf(stderr, "x11_client: step '%s' failed\n", step);
-			free(error);
 			return 1;
 		}
 		printf("step %s\n", step);
