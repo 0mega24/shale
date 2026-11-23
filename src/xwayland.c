@@ -301,6 +301,33 @@ static void xwayland_surface_associate(struct wl_listener *listener, void *data)
 	wl_signal_add(&toplevel->xwayland_surface->surface->events.commit, &toplevel->commit);
 }
 
+/* wlroots flips override_redirect on a ConfigureNotify of a mapped window. Shale picks the tree or
+ * the unmanaged path by that flag, so leave the old role with the old flag, then enter the new
+ * one, as sway does. */
+static void xwayland_surface_set_override_redirect(struct wl_listener *listener, void *data) {
+	struct shale_toplevel *toplevel =
+	    wl_container_of(listener, toplevel, set_override_redirect);
+	(void)data;
+	struct wlr_xwayland_surface *x = toplevel->xwayland_surface;
+	bool associated = x->surface != NULL && toplevel->scene_tree != NULL;
+	bool mapped = associated && x->surface->mapped;
+	bool now = x->override_redirect;
+	x->override_redirect = !now;
+	if (mapped) {
+		xwayland_toplevel_unmap(toplevel);
+	}
+	if (associated) {
+		xwayland_toplevel_dissociate(toplevel);
+	}
+	x->override_redirect = now;
+	if (associated) {
+		xwayland_surface_associate(&toplevel->associate, NULL);
+	}
+	if (mapped) {
+		xwayland_surface_map(&toplevel->map, NULL);
+	}
+}
+
 static void xwayland_surface_request_configure(struct wl_listener *listener, void *data) {
 	struct shale_toplevel *toplevel = wl_container_of(listener, toplevel, request_configure);
 	struct wlr_xwayland_surface_configure_event *event = data;
@@ -510,6 +537,7 @@ static void xwayland_surface_destroy(struct wl_listener *listener, void *data) {
 	wl_list_remove(&toplevel->destroy.link);
 	wl_list_remove(&toplevel->associate.link);
 	wl_list_remove(&toplevel->dissociate.link);
+	wl_list_remove(&toplevel->set_override_redirect.link);
 	wl_list_remove(&toplevel->request_configure.link);
 	wl_list_remove(&toplevel->request_move.link);
 	wl_list_remove(&toplevel->request_resize.link);
@@ -594,6 +622,8 @@ static void new_xwayland_surface(struct wl_listener *listener, void *data) {
 	wl_signal_add(&surface->events.associate, &toplevel->associate);
 	toplevel->dissociate.notify = xwayland_surface_dissociate;
 	wl_signal_add(&surface->events.dissociate, &toplevel->dissociate);
+	toplevel->set_override_redirect.notify = xwayland_surface_set_override_redirect;
+	wl_signal_add(&surface->events.set_override_redirect, &toplevel->set_override_redirect);
 	toplevel->request_configure.notify = xwayland_surface_request_configure;
 	wl_signal_add(&surface->events.request_configure, &toplevel->request_configure);
 	toplevel->request_move.notify = xwayland_surface_move;
