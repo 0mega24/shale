@@ -47,10 +47,9 @@ assert d["focused"] and d["visible"] and d["monitor"]["name"] != os.environ["PAR
 	wait "$CLIENT_PID" "$CLIENT_PID2" 2>/dev/null
 	CLIENT_PID=""
 	CLIENT_PID2=""
-	live_identity=$("$SHALEC_BIN" query -M -m focused --json | python3 -c '
+	live_identity=$("$SHALEC_BIN" query -M --json | python3 -c '
 import json, sys
-m = json.load(sys.stdin)
-i = (m[0] if isinstance(m, list) else m)["identity"]
+i = json.load(sys.stdin)[0]["identity"]
 print("%s:%s:%s" % (i["make"], i["model"], i["serial"]))
 ')
 	"$SHALEC_BIN" group -m park-focus "$live_identity" || fail "hotplug_park: reclaim failed"
