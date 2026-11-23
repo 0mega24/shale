@@ -427,6 +427,20 @@ static void test_docs_example_loads_with_monitor_absent(void) {
 	CHECK(list != NULL && strstr(list, "super+Return") != NULL);
 	free(list);
 
+	/* The monitor connects later: the stored profile names it and applies its scope. */
+	struct wlr_output wlr_output = {
+	    .name = "DP-1", .make = "DEL", .model = "U2720Q", .serial = "ABC123", .enabled = true};
+	struct shale_monitor monitor = {.id = 1};
+	struct shale_output output = {
+	    .server = &server, .wlr_output = &wlr_output, .monitor = &monitor};
+	monitor.output = &output;
+	server.mon_head = &monitor;
+	shale_monitor_profile_apply_logical(&server, &output);
+	CHECK(strcmp(monitor.name, "desk") == 0);
+	const char *gap = shale_config_get_for_monitor(&server, &monitor, "window_gap");
+	CHECK(gap != NULL && strcmp(gap, "12") == 0);
+
+	server.mon_head = NULL;
 	teardown_server(&server);
 }
 

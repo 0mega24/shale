@@ -1171,7 +1171,10 @@ void shale_lua_init(struct shale_server *server) {
 			return;
 		}
 		/* A rejected config changed nothing, so the next one can load. */
-		shale_log_error("config_lua: %s", apply_err);
+		shale_log_error("config_lua: %s: %s",
+				candidates[i].path != NULL ? candidates[i].path
+							   : "built-in default init.lua",
+				apply_err);
 	}
 
 	shale_log_error("config_lua: no init.lua could be loaded; running with "
