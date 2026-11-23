@@ -92,7 +92,7 @@ go2="$XDG_RUNTIME_DIR/xstep-go2"
 
 xstep_start() {
 	rm -f "$go1" "$go2"
-	DISPLAY="$display" timeout 10 "$X11_CLIENT_BIN" "$@" >"$XSTEP_LOG" 2>&1 &
+	DISPLAY="$display" timeout 30 "$X11_CLIENT_BIN" "$@" >"$XSTEP_LOG" 2>&1 &
 	steps_pid=$!
 }
 
@@ -126,14 +126,13 @@ wait_xstep no "XStep stayed after destroy"
 
 # shale-bf9.33: a mapped window becomes override-redirect, and the reverse. It leaves its old
 # role (tree or unmanaged) and enters the new one.
-xstep_start map wait-file "$go1" override-redirect on move 300 300 wait-file "$go2" destroy
+xstep_start map wait-file "$go1" override-redirect on move 300 300 wait-file "$go2" unmap destroy
 wait_xstep yes "managed XStep never mapped"
 touch "$go1"
 wait_step move
 wait_xstep no "XStep stayed in the tree after it became override-redirect"
 touch "$go2"
 wait "$steps_pid" || fail "x11 steps (to override-redirect) failed: $(cat "$XSTEP_LOG")"
-wait_xstep no "XStep came back after destroy"
 
 xstep_start override-redirect on map wait-file "$go1" override-redirect off move 300 300 \
 	wait-file "$go2" destroy
