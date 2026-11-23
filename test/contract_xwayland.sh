@@ -84,7 +84,7 @@ done
 
 # The step list: one window maps, then is destroyed, with no scenario-specific client.
 display=$(sed -n 's/.*xwayland: DISPLAY=\(:[0-9]*\).*/\1/p' "$SHALE_LOG" | head -n1)
-DISPLAY="$display" "$X11_CLIENT_BIN" map sleep 1500 destroy >"$X11_LOG" 2>&1 &
+DISPLAY="$display" timeout 10 "$X11_CLIENT_BIN" map sleep 1500 destroy >"$X11_LOG" 2>&1 &
 steps_pid=$!
 i=0
 until "$SHALEC_BIN" query -T | grep -q '"app_id":"XStep"'; do
