@@ -253,7 +253,11 @@ bool shale_ipc_init(struct shale_server *server) {
 			 "%s/shale-socket-%d", runtime_dir, (int)getpid());
 	}
 
-	unlink(server->ipc.socket_path);
+	/* bind() creates the path before listen(): a client that connects in between gets
+	 * ECONNREFUSED. Bind a temporary path and rename it, so the real path always listens. */
+	char tmp_path[sizeof(server->ipc.socket_path) + 4];
+	snprintf(tmp_path, sizeof(tmp_path), "%s.tmp", server->ipc.socket_path);
+	unlink(tmp_path);
 
 	int fd = socket(AF_UNIX, SOCK_STREAM | SOCK_CLOEXEC | SOCK_NONBLOCK, 0);
 	if (fd < 0) {
@@ -261,7 +265,7 @@ bool shale_ipc_init(struct shale_server *server) {
 	}
 
 	struct sockaddr_un addr;
-	if (!unix_addr(&addr, server->ipc.socket_path)) {
+	if (!unix_addr(&addr, tmp_path)) {
 		close(fd);
 		return false;
 	}
@@ -270,8 +274,9 @@ bool shale_ipc_init(struct shale_server *server) {
 		close(fd);
 		return false;
 	}
-	if (listen(fd, 16) != 0) {
+	if (listen(fd, 16) != 0 || rename(tmp_path, server->ipc.socket_path) != 0) {
 		close(fd);
+		unlink(tmp_path);
 		return false;
 	}
 
