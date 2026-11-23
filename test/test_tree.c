@@ -1652,7 +1652,8 @@ static void test_reclaim_parked_role_moves_desktops(void) {
 	CHECK(shale_workspace_role_reclaim(&server, "side", a, err, sizeof(err)));
 
 	CHECK(server.mon_head == a && server.mon_tail == a);
-	CHECK(a->desk_tail == b_desk);
+	CHECK(a->desk != NULL && a->desk_tail == b_desk);
+	CHECK(strcmp(b_desk->role, "side") == 0);
 	for (struct shale_desktop *d = a->desk_head; d != NULL; d = d->next) {
 		CHECK(d->monitor == a);
 	}
