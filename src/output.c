@@ -1,4 +1,5 @@
 #include <wlr/backend/drm.h>
+#include <wlr/backend/headless.h>
 #include <wlr/types/wlr_tearing_control_v1.h>
 #include <stdlib.h>
 #include <string.h>
@@ -829,6 +830,13 @@ static void server_new_output(struct wl_listener *listener, void *data) {
 	}
 
 	wlr_output_init_render(wlr_output, server->allocator, server->renderer);
+	/* A headless output offers a hardware cursor with no size limit, so wlroots renders the
+	 * cursor into a buffer of the cursor's own size (10x16) from the udmabuf allocator, and
+	 * llvmpipe writes past its end. The fake cursor plane shows nowhere: draw it in the
+	 * frame. */
+	if (wlr_output_is_headless(wlr_output)) {
+		wlr_output_lock_software_cursors(wlr_output, true);
+	}
 
 	struct wlr_output_state state;
 	wlr_output_state_init(&state);

@@ -869,7 +869,7 @@ static void process_cursor_motion(struct shale_server *server, uint32_t time) {
 	struct shale_toplevel *toplevel = shale_desktop_toplevel_at(
 	    server, server->cursor->x, server->cursor->y, &surface, &sx, &sy);
 	if (!toplevel) {
-		wlr_cursor_set_xcursor(server->cursor, server->cursor_mgr, "default");
+		shale_session_lock_default_cursor(server);
 	}
 	if (surface) {
 		wlr_seat_pointer_notify_enter(seat, surface, sx, sy);

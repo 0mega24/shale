@@ -1203,6 +1203,7 @@ void shale_session_lock_output_update(struct shale_output *output);
 /* Gives lock keyboard focus to the primary output's lock surface, else any
  * mapped lock surface. */
 void shale_session_lock_focus_primary(struct shale_server *server);
+void shale_session_lock_default_cursor(struct shale_server *server);
 void shale_mirror_output_init(struct shale_output *output);
 void shale_mirror_output_finish(struct shale_output *output);
 bool shale_output_mirror(struct shale_server *server, struct shale_output *output,
