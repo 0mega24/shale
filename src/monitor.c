@@ -135,6 +135,8 @@ static struct shale_monitor *find_output_less_monitor(struct shale_server *serve
 	return NULL;
 }
 
+static void update_monitor_desktop_ownership(struct shale_server *server, struct shale_monitor *m);
+
 struct shale_monitor *shale_monitor_bind_output(struct shale_server *server,
 						struct shale_output *output, const char *name,
 						struct wlr_box rect) {
@@ -148,6 +150,10 @@ struct shale_monitor *shale_monitor_bind_output(struct shale_server *server,
 		insert_monitor_sorted(server, m);
 	} else {
 		m->rectangle = rect;
+		/* Park hid the desktops of this monitor; a session resume never did. */
+		if (!m->session_suspended) {
+			update_monitor_desktop_ownership(server, m);
+		}
 	}
 	output->monitor_resumed = m->session_suspended;
 	cache_output_identity(m, output, name);
