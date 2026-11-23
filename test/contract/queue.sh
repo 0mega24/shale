@@ -8,10 +8,10 @@ kill -STOP "$SUB_PID"
 stalled=0
 i=0
 while [ "$i" -lt 300 ]; do
-	timeout 1 "$SHALEC_BIN" desktop -l next >/dev/null 2>&1 || stalled=$((stalled + 1))
+	timeout 1 "$SHALEC_BIN" desktop -l next >/dev/null 2>&1 || { stalled=1; break; }
 	i=$((i + 1))
 done
-[ "$stalled" -eq 0 ] || fail "queue: $stalled of 300 commands got no answer while a subscriber was stopped"
+[ "$stalled" -eq 0 ] || fail "queue: command $i got no answer while a subscriber was stopped"
 timeout 1 "$SHALEC_BIN" query -M >/dev/null || fail "queue: query -M got no answer in 1 s"
 kill -CONT "$SUB_PID"
 i=0

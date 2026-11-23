@@ -139,19 +139,26 @@ bool ipc_server_send(struct shale_ipc_connection *conn, const struct iovec *iov,
 	if (sent == total) {
 		return true;
 	}
+	size_t need = total - sent;
 	size_t queued = conn->outbuf_len - conn->outbuf_off;
-	if (queued + total - sent > MAX_QUEUED_OUTPUT) {
+	/* A command connection queues one response of any size; only a subscriber can fall behind
+	 * without end. */
+	if (conn->subscribed && queued + need > MAX_QUEUED_OUTPUT) {
 		ipc_server_close_connection(conn);
 		return false;
 	}
-	if (conn->outbuf_off > 0) {
+	if (conn->outbuf_len + need > conn->outbuf_cap && conn->outbuf_off > 0) {
 		memmove(conn->outbuf, conn->outbuf + conn->outbuf_off, queued);
 		conn->outbuf_off = 0;
 		conn->outbuf_len = queued;
 	}
-	if (conn->outbuf_len + total - sent > conn->outbuf_cap) {
-		conn->outbuf_cap = conn->outbuf_len + total - sent;
-		conn->outbuf = shale_xrealloc(conn->outbuf, conn->outbuf_cap);
+	if (conn->outbuf_len + need > conn->outbuf_cap) {
+		size_t cap = conn->outbuf_cap * 2;
+		if (cap < conn->outbuf_len + need) {
+			cap = conn->outbuf_len + need;
+		}
+		conn->outbuf = shale_xrealloc(conn->outbuf, cap);
+		conn->outbuf_cap = cap;
 	}
 	for (int i = 0; i < iovcnt; i++) {
 		size_t skip = sent < iov[i].iov_len ? sent : iov[i].iov_len;
