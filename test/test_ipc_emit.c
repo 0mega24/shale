@@ -1,4 +1,5 @@
 #include <assert.h>
+#include <fcntl.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -79,6 +80,35 @@ static void long_lines(void) {
 	shale_config_finish(&server);
 }
 
+/* shale-bf9.3: a subscriber that stops reading keeps its connection while its queue is small,
+ * and loses it when the queue passes the limit. */
+static void slow_reader(void) {
+	struct shale_server server = {0};
+	wl_list_init(&server.ipc.connections);
+	struct shale_ipc_connection *conn = shale_xcalloc(1, sizeof(*conn));
+	int fds[2];
+	assert(socketpair(AF_UNIX, SOCK_STREAM | SOCK_CLOEXEC, 0, fds) == 0);
+	assert(fcntl(fds[0], F_SETFL, O_NONBLOCK) == 0);
+	conn->server = &server;
+	conn->fd = fds[0];
+	conn->subscribed = true;
+	conn->event_filter_count = 1;
+	strcpy(conn->event_filter[0], "config_reload_error");
+	wl_list_insert(&server.ipc.connections, &conn->link);
+	static char text[64 * 1024];
+	memset(text, 'x', sizeof(text) - 1);
+	struct shale_event event = {.type = EVENT_CONFIG_RELOAD_ERROR, .text = text};
+	for (int i = 0; i < 16; i++) { /* 1 MiB: more than the socket holds */
+		shale_ipc_emit(&server, &event);
+	}
+	assert(!wl_list_empty(&server.ipc.connections));
+	for (int i = 0; i < 512 && !wl_list_empty(&server.ipc.connections); i++) {
+		shale_ipc_emit(&server, &event);
+	}
+	assert(wl_list_empty(&server.ipc.connections));
+	close(fds[1]);
+}
+
 int main(void) {
 	struct shale_server server = {0};
 	wl_list_init(&server.ipc.connections);
@@ -131,6 +161,7 @@ int main(void) {
 		close(sockets[i][1]);
 	}
 	long_lines();
+	slow_reader();
 	puts("IPC: allocation budgets, mixed-format fanout, filtered reports "
 	     "PASS");
 	return 0;
