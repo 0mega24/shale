@@ -119,6 +119,8 @@ static void teardown_server(struct shale_server *server) {
 	/* Autostart entries are private to config_lua.c; each starts with its list link. */
 	while (!wl_list_empty(&server->autostart_commands)) {
 		struct wl_list *link = server->autostart_commands.next;
+		/* The list unlink in the loop body is invisible to the analyzer. */
+		/* NOLINTNEXTLINE(clang-analyzer-unix.Malloc) */
 		wl_list_remove(link);
 		free(link);
 	}
@@ -440,6 +442,10 @@ static void test_docs_example_loads_with_monitor_absent(void) {
 	const char *gap = shale_config_get_for_monitor(&server, &monitor, "window_gap");
 	CHECK(gap != NULL && strcmp(gap, "12") == 0);
 
+	for (struct shale_desktop *d = monitor.desk_head, *next; d != NULL; d = next) {
+		next = d->next;
+		free(d);
+	}
 	server.mon_head = NULL;
 	teardown_server(&server);
 }
