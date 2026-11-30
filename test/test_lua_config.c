@@ -493,6 +493,7 @@ static void test_config_schema_rejects_bad_values(void) {
 	    "config(\"border_width\", \"banana\")",	 /* not a number */
 	    "config(\"border_width\", \"5px\")",	 /* trailing text */
 	    "config(\"border_width\", \"99999999999\")", /* int overflow */
+	    "config(\"border_width\", 1e20)",		     /* Lua writes 1e+20 */
 	    "config(\"split_ratio\", 0/0)",		 /* NaN */
 	    "config(\"split_ratio\", 1/0)",		 /* inf */
 	    "config(\"split_ratio\", \"0.5x\")",
@@ -533,6 +534,7 @@ static void test_config_schema_rejects_bad_values(void) {
 		       "config(\"animation.layer.dunst\", \"slide-right\")\n"
 		       "config(\"bsp.overflow_policy\", \"float\")\n"
 		       "config(\"mirror.DEL:U2720Q:ABC123\", \"primary\")\n"
+		       "config(\"input.accel_speed\", -0)\n"
 		       "config_for(\"DEL:U2720Q:ABC123\", \"border_width\", 6)\n");
 	CHECK(shale_lua_reload(&server));
 	CHECK(strcmp(shale_config_get(&server, "border_width"), "4") == 0);

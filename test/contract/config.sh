@@ -198,7 +198,7 @@ expect_fail "xwayland scoped config set" "$SHALEC_BIN" config -m focused xwaylan
 "$SHALEC_BIN" config border_width 7 || fail "config border_width 7 failed"
 for bad in "no_such.key 5" "border_width banana" "border_width 5px" "split_ratio nan" \
 	"split_ratio 0.5x" "blur.enabled maybe" "focused_border_color #12345" \
-	"bsp.overflow_policy tile"; do
+	"bsp.overflow_policy tile" "foo:border_width 5"; do
 	# shellcheck disable=SC2086 # each case is key and value
 	EXPECT_FAIL_CONTAINS="" expect_fail "config $bad" "$SHALEC_BIN" config $bad
 done
