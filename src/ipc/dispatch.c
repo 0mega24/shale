@@ -1551,6 +1551,10 @@ static struct ipc_response exec_config(struct shale_server *server,
 		}
 	}
 	if (cmd->has_value) {
+		char err[128];
+		if (!shale_config_check(cmd->key, cmd->value, err, sizeof(err))) {
+			return resp_err("%s", err);
+		}
 		if (cmd->has_scope && cmd->scope_is_role) {
 			if (strcmp(cmd->key, "xwayland.enabled") == 0) {
 				return resp_err("xwayland.enabled cannot be scoped");

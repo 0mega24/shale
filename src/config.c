@@ -1,149 +1,252 @@
+#include <errno.h>
+#include <limits.h>
+#include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
 #include "shale.h"
 
+/* Value types of the schema below. Numbers and booleans may be empty: the getters then use
+ * their fallback. */
+enum config_type {
+	CONFIG_STRING,
+	CONFIG_INT,
+	CONFIG_DOUBLE,
+	CONFIG_BOOL,
+	CONFIG_COLOR,	       /* #RRGGBB or #RRGGBBAA */
+	CONFIG_OVERFLOW_POLICY, /* "float" only, until the F-14 decision */
+};
+
+/* The one config schema: every key, its default and its type. Every write is checked here. */
 struct default_kv {
 	const char *key;
 	const char *value;
+	enum config_type type;
 };
 
 static const struct default_kv defaults[] = {
-    {"border_width", "2"},
-    {"keyboard.rules", ""},
-    {"keyboard.model", ""},
-    {"keyboard.layout", ""},
-    {"keyboard.variant", ""},
-    {"keyboard.options", ""},
-    {"keyboard.repeat_rate", "25"},
-    {"keyboard.repeat_delay_ms", "600"},
-    {"input.tablet_output", ""},
-    {"input.tap_to_click", "true"},
-    {"input.natural_scroll", "false"},
-    {"input.left_handed", "false"},
-    {"input.accel_speed", "0"},
-    {"input.accel_profile", "adaptive"},
-    {"render.allow_tearing", "false"},
-    {"underscan.top", "0"},
-    {"underscan.right", "0"},
-    {"underscan.bottom", "0"},
-    {"underscan.left", "0"},
-    {"window_gap", "0"},
-    {"window_gap_inner", "0"},
-    {"split_ratio", "0.5"},
-    {"borderless_monocle", "true"},
-    {"gapless_monocle", "true"},
-    {"focused_border_color", "#5CC4C4"},
-    {"normal_border_color", "#2F4256"},
-    {"urgent_border_color", "#E5533D"},
-    {"presel_feedback_color", "#5CC4C4"},
-    {"presel_feedback_fill_alpha", "0.12"},
-    {"presel_feedback_mode", "retile"}, /* "retile" or "overlay" */
-    {"opacity.enabled", "true"},
-    {"opacity.default", "1.0"},
-    {"blur.enabled", "false"},
-    {"blur.strength", "-1"}, /* -1 = unset, use full strength; 0-10 = explicit level */
-    {"blur.exclude", ""},
-    {"blur.xray", "false"},
+    {"border_width", "2", CONFIG_INT},
+    {"keyboard.rules", "", CONFIG_STRING},
+    {"keyboard.model", "", CONFIG_STRING},
+    {"keyboard.layout", "", CONFIG_STRING},
+    {"keyboard.variant", "", CONFIG_STRING},
+    {"keyboard.options", "", CONFIG_STRING},
+    {"keyboard.repeat_rate", "25", CONFIG_INT},
+    {"keyboard.repeat_delay_ms", "600", CONFIG_INT},
+    {"input.tablet_output", "", CONFIG_STRING},
+    {"input.tap_to_click", "true", CONFIG_BOOL},
+    {"input.natural_scroll", "false", CONFIG_BOOL},
+    {"input.left_handed", "false", CONFIG_BOOL},
+    {"input.accel_speed", "0", CONFIG_DOUBLE},
+    {"input.accel_profile", "adaptive", CONFIG_STRING},
+    {"render.allow_tearing", "false", CONFIG_BOOL},
+    {"underscan.top", "0", CONFIG_INT},
+    {"underscan.right", "0", CONFIG_INT},
+    {"underscan.bottom", "0", CONFIG_INT},
+    {"underscan.left", "0", CONFIG_INT},
+    {"window_gap", "0", CONFIG_INT},
+    {"window_gap_inner", "0", CONFIG_INT},
+    {"split_ratio", "0.5", CONFIG_DOUBLE},
+    {"borderless_monocle", "true", CONFIG_BOOL},
+    {"gapless_monocle", "true", CONFIG_BOOL},
+    {"focused_border_color", "#5CC4C4", CONFIG_COLOR},
+    {"normal_border_color", "#2F4256", CONFIG_COLOR},
+    {"urgent_border_color", "#E5533D", CONFIG_COLOR},
+    {"presel_feedback_color", "#5CC4C4", CONFIG_COLOR},
+    {"presel_feedback_fill_alpha", "0.12", CONFIG_DOUBLE},
+    {"presel_feedback_mode", "retile", CONFIG_STRING}, /* "retile" or "overlay" */
+    {"opacity.enabled", "true", CONFIG_BOOL},
+    {"opacity.default", "1.0", CONFIG_DOUBLE},
+    {"blur.enabled", "false", CONFIG_BOOL},
+    {"blur.strength", "-1", CONFIG_DOUBLE}, /* -1 = unset, use full strength; 0-10 = explicit level */
+    {"blur.exclude", "", CONFIG_STRING},
+    {"blur.xray", "false", CONFIG_BOOL},
     /* "wallpaper": tiled windows sample only the cached, preblurred
      * background (as SwayFX does), so neighbouring tiles never force a
      * per-frame re-blur.  "exact": also blur neighbours within reach. */
-    {"blur.tiled_backdrop", "wallpaper"},
-    {"blur.ignore_transparent", "false"},
-    {"blur.passes", "3"},
-    {"blur.radius", "5"},
-    {"blur.noise", "0.02"},
-    {"blur.brightness", "0.9"},
-    {"blur.contrast", "0.9"},
-    {"blur.saturation", "1.1"},
-    {"shadow.enabled", "false"},
-    {"shadow.blur_sigma", "20"},
-    {"shadow.offset_x", "0"},
-    {"shadow.offset_y", "0"},
-    {"shadow.color", "#0000007F"},
-    {"dim_inactive.default", "0.0"},
-    {"dim_inactive.unfocused_color", "#000000FF"},
-    {"dim_inactive.urgent_color", "#900000FF"},
-    {"corner.radius", "0"},
-    {"corner.sdf.enabled", "false"},
+    {"blur.tiled_backdrop", "wallpaper", CONFIG_STRING},
+    {"blur.ignore_transparent", "false", CONFIG_BOOL},
+    {"blur.passes", "3", CONFIG_INT},
+    {"blur.radius", "5", CONFIG_INT},
+    {"blur.noise", "0.02", CONFIG_DOUBLE},
+    {"blur.brightness", "0.9", CONFIG_DOUBLE},
+    {"blur.contrast", "0.9", CONFIG_DOUBLE},
+    {"blur.saturation", "1.1", CONFIG_DOUBLE},
+    {"shadow.enabled", "false", CONFIG_BOOL},
+    {"shadow.blur_sigma", "20", CONFIG_DOUBLE},
+    {"shadow.offset_x", "0", CONFIG_INT},
+    {"shadow.offset_y", "0", CONFIG_INT},
+    {"shadow.color", "#0000007F", CONFIG_COLOR},
+    {"dim_inactive.default", "0.0", CONFIG_DOUBLE},
+    {"dim_inactive.unfocused_color", "#000000FF", CONFIG_COLOR},
+    {"dim_inactive.urgent_color", "#900000FF", CONFIG_COLOR},
+    {"corner.radius", "0", CONFIG_INT},
+    {"corner.sdf.enabled", "false", CONFIG_BOOL},
     /* reserved: inert since the SDF pass replaced scene masks */
-    {"corner.mask_color", "#00000000"},
-    {"floating.width_ratio", "0.5"},
-    {"floating.height_ratio", "0.6"},
-    {"animation.window_open", "0"},
-    {"animation.window_close", "0"},
-    {"animation.move", "0"},
-    {"animation.resize", "0"},
-    {"animation.workspace", "0"},
-    {"animation.profile", "default"},
-    {"animation.curve", ""},
-    {"scratchpad.spawn_command", "alacritty --class=shale-scratch"},
-    {"scratchpad.default", ""},
-    {"scratch.width_ratio", "0.5"},
-    {"scratch.height_ratio", "0.5"},
-    {"bindings.chain_timeout_ms", "1000"},
-    {"bindings.repeat_delay_ms", "0"},
-    {"bindings.repeat_interval_ms", "40"},
-    {"navigation.cross_monitor", "false"},
-    {"easymotion.keys", "abcdefghijklmnopqrstuvwxyz"},
-    {"easymotion.font", "Sans Bold"},
-    {"easymotion.font_file", ""},
-    {"easymotion.font_size", "16"},
-    {"easymotion.padding_x", "10"},
-    {"easymotion.padding_y", "5"},
-    {"easymotion.min_width", "28"},
-    {"easymotion.min_height", "24"},
-    {"easymotion.corner_radius", "5"},
-    {"easymotion.border_width", "1"},
-    {"easymotion.background_color", "#0A0D0FE0"},
-    {"easymotion.border_color", "#D9EBFFFF"},
-    {"easymotion.text_color", "#FFFFFFFF"},
-    {"overview.mode", "expose"},
-    {"overview.filter", "all-desktops"},
-    {"overview.layout", "natural"},
-    {"overview.animation", "skippy"},
-    {"overview.blur", "false"},
-    {"overview.focus_follows_mouse", "true"},
-    {"overview.switch_release_key", "Super_L"},
-    {"overview.action", "node -f {}"},
-    {"overview.outer_gap", "32"},
-    {"overview.inner_gap", "20"},
-    {"overview.section_gap", "32"},
-    {"overview.section_label_height", "0"},
-    {"overview.min_preview_short_edge", "48"},
-    {"overview.max_preview_scale", "1.0"},
-    {"overview.dim_color", "#000000A0"},
-    {"overview.selection_color", "#5CC4C4FF"},
-    {"overview.selection_width", "4"},
-    {"overview.workspace_gap", "20"},
-    {"overview.workspace_strip_height", "0.30"},
-    {"overview.activities_strip_height", "0.16"},
-    {"overview.workspace_background_color", "#20242bd9"},
-    {"layout.min_window_width", "80"},
-    {"layout.min_window_height", "60"},
-    {"layout.min_window_width_ratio", "0.10"},
-    {"layout.min_window_height_ratio", "0.10"},
+    {"corner.mask_color", "#00000000", CONFIG_COLOR},
+    {"floating.width_ratio", "0.5", CONFIG_DOUBLE},
+    {"floating.height_ratio", "0.6", CONFIG_DOUBLE},
+    {"animation.window_open", "0", CONFIG_INT},
+    {"animation.window_close", "0", CONFIG_INT},
+    {"animation.move", "0", CONFIG_INT},
+    {"animation.resize", "0", CONFIG_INT},
+    {"animation.workspace", "0", CONFIG_INT},
+    {"animation.profile", "default", CONFIG_STRING},
+    {"animation.curve", "", CONFIG_STRING},
+    {"scratchpad.spawn_command", "alacritty --class=shale-scratch", CONFIG_STRING},
+    {"scratchpad.default", "", CONFIG_STRING},
+    {"scratch.width_ratio", "0.5", CONFIG_DOUBLE},
+    {"scratch.height_ratio", "0.5", CONFIG_DOUBLE},
+    {"bindings.chain_timeout_ms", "1000", CONFIG_INT},
+    {"bindings.repeat_delay_ms", "0", CONFIG_INT},
+    {"bindings.repeat_interval_ms", "40", CONFIG_INT},
+    {"navigation.cross_monitor", "false", CONFIG_BOOL},
+    {"easymotion.keys", "abcdefghijklmnopqrstuvwxyz", CONFIG_STRING},
+    {"easymotion.font", "Sans Bold", CONFIG_STRING},
+    {"easymotion.font_file", "", CONFIG_STRING},
+    {"easymotion.font_size", "16", CONFIG_INT},
+    {"easymotion.padding_x", "10", CONFIG_INT},
+    {"easymotion.padding_y", "5", CONFIG_INT},
+    {"easymotion.min_width", "28", CONFIG_INT},
+    {"easymotion.min_height", "24", CONFIG_INT},
+    {"easymotion.corner_radius", "5", CONFIG_INT},
+    {"easymotion.border_width", "1", CONFIG_INT},
+    {"easymotion.background_color", "#0A0D0FE0", CONFIG_COLOR},
+    {"easymotion.border_color", "#D9EBFFFF", CONFIG_COLOR},
+    {"easymotion.text_color", "#FFFFFFFF", CONFIG_COLOR},
+    {"overview.mode", "expose", CONFIG_STRING},
+    {"overview.filter", "all-desktops", CONFIG_STRING},
+    {"overview.layout", "natural", CONFIG_STRING},
+    {"overview.animation", "skippy", CONFIG_STRING},
+    {"overview.blur", "false", CONFIG_BOOL},
+    {"overview.focus_follows_mouse", "true", CONFIG_BOOL},
+    {"overview.switch_release_key", "Super_L", CONFIG_STRING},
+    {"overview.action", "node -f {}", CONFIG_STRING},
+    {"overview.outer_gap", "32", CONFIG_INT},
+    {"overview.inner_gap", "20", CONFIG_INT},
+    {"overview.section_gap", "32", CONFIG_INT},
+    {"overview.section_label_height", "0", CONFIG_INT},
+    {"overview.min_preview_short_edge", "48", CONFIG_INT},
+    {"overview.max_preview_scale", "1.0", CONFIG_DOUBLE},
+    {"overview.dim_color", "#000000A0", CONFIG_COLOR},
+    {"overview.selection_color", "#5CC4C4FF", CONFIG_COLOR},
+    {"overview.selection_width", "4", CONFIG_INT},
+    {"overview.workspace_gap", "20", CONFIG_INT},
+    {"overview.workspace_strip_height", "0.30", CONFIG_DOUBLE},
+    {"overview.activities_strip_height", "0.16", CONFIG_DOUBLE},
+    {"overview.workspace_background_color", "#20242bd9", CONFIG_COLOR},
+    {"layout.min_window_width", "80", CONFIG_INT},
+    {"layout.min_window_height", "60", CONFIG_INT},
+    {"layout.min_window_width_ratio", "0.10", CONFIG_DOUBLE},
+    {"layout.min_window_height_ratio", "0.10", CONFIG_DOUBLE},
     /* reserved: float is the only overflow behavior (F-14) */
-    {"bsp.overflow_policy", "float"},
-    {"session.vt_switching", "true"},
-    {"pointer_modifier", "super"},
-    {"pointer_action1", "move"},
-    {"pointer_action2", "resize_side"},
-    {"pointer_action3", "resize_corner"},
-    {"pointer_move_preview_color", "#5CC4C4"},
-    {"pointer_move_preview_fill_alpha", "0.35"},
-    {"pointer_move_preview_empty_fill_alpha", "0.14"},
-    {"pointer_move_preview_empty_scale", "0.72"},
-    {"pointer_move_preview_fade_duration_ms", "100"},
-    {"pointer_move_preview_duration_ms", "120"},
-    {"move_step", "20"},
-    {"xwayland.enabled", "true"},
-    {"monitor.primary", ""},
-    {"idle.dim_color", "#00000090"},
-    {"idle.fade_duration_ms", "500"},
-    {"idle.power_fade_duration_ms", "500"},
+    {"bsp.overflow_policy", "float", CONFIG_OVERFLOW_POLICY},
+    {"session.vt_switching", "true", CONFIG_BOOL},
+    {"pointer_modifier", "super", CONFIG_STRING},
+    {"pointer_action1", "move", CONFIG_STRING},
+    {"pointer_action2", "resize_side", CONFIG_STRING},
+    {"pointer_action3", "resize_corner", CONFIG_STRING},
+    {"pointer_move_preview_color", "#5CC4C4", CONFIG_COLOR},
+    {"pointer_move_preview_fill_alpha", "0.35", CONFIG_DOUBLE},
+    {"pointer_move_preview_empty_fill_alpha", "0.14", CONFIG_DOUBLE},
+    {"pointer_move_preview_empty_scale", "0.72", CONFIG_DOUBLE},
+    {"pointer_move_preview_fade_duration_ms", "100", CONFIG_INT},
+    {"pointer_move_preview_duration_ms", "120", CONFIG_INT},
+    {"move_step", "20", CONFIG_INT},
+    {"xwayland.enabled", "true", CONFIG_BOOL},
+    {"monitor.primary", "", CONFIG_STRING},
+    {"idle.dim_color", "#00000090", CONFIG_COLOR},
+    {"idle.fade_duration_ms", "500", CONFIG_INT},
+    {"idle.power_fade_duration_ms", "500", CONFIG_INT},
 };
+
+/* Keys with a name part chosen at runtime; their values are free text. */
+static const char *const dynamic_prefixes[] = {"mirror.", "scratchpad.profile_",
+					       "animation.layer."};
+
+static bool lookup_type(const char *key, enum config_type *type) {
+	for (size_t i = 0; i < sizeof(defaults) / sizeof(defaults[0]); i++) {
+		if (strcmp(defaults[i].key, key) == 0) {
+			*type = defaults[i].type;
+			return true;
+		}
+	}
+	for (size_t i = 0; i < sizeof(dynamic_prefixes) / sizeof(dynamic_prefixes[0]); i++) {
+		size_t len = strlen(dynamic_prefixes[i]);
+		if (strncmp(key, dynamic_prefixes[i], len) == 0 && key[len] != '\0') {
+			*type = CONFIG_STRING;
+			return true;
+		}
+	}
+	return false;
+}
+
+static bool is_hex_digits(const char *s, size_t n) {
+	for (size_t i = 0; i < n; i++) {
+		if (!((s[i] >= '0' && s[i] <= '9') || (s[i] >= 'a' && s[i] <= 'f') ||
+		      (s[i] >= 'A' && s[i] <= 'F'))) {
+			return false;
+		}
+	}
+	return true;
+}
+
+static bool value_fits(enum config_type type, const char *value) {
+	char *end;
+	switch (type) {
+	case CONFIG_STRING:
+		return true;
+	case CONFIG_INT: {
+		if (value[0] == '\0') {
+			return true;
+		}
+		errno = 0;
+		long v = strtol(value, &end, 10);
+		return *end == '\0' && errno == 0 && v >= INT_MIN && v <= INT_MAX;
+	}
+	case CONFIG_DOUBLE: {
+		if (value[0] == '\0') {
+			return true;
+		}
+		/* strtod alone also takes hex, inf and nan. */
+		if (strspn(value, "0123456789+-.eE") != strlen(value)) {
+			return false;
+		}
+		double v = strtod(value, &end);
+		return end != value && *end == '\0' && isfinite(v);
+	}
+	case CONFIG_BOOL:
+		return value[0] == '\0' || strcmp(value, "true") == 0 ||
+		       strcmp(value, "false") == 0 || strcmp(value, "on") == 0 ||
+		       strcmp(value, "off") == 0 || strcmp(value, "1") == 0 ||
+		       strcmp(value, "0") == 0;
+	case CONFIG_COLOR: {
+		size_t len = strlen(value);
+		return value[0] == '#' && (len == 7 || len == 9) && is_hex_digits(value + 1, len - 1);
+	}
+	case CONFIG_OVERFLOW_POLICY:
+		return strcmp(value, "float") == 0;
+	}
+	return false;
+}
+
+bool shale_config_check(const char *key, const char *value, char *err, size_t errlen) {
+	/* A scoped key is "desktop:<id>:key", "monitor:<id>:key" or "role:<name>:key"; base keys
+	 * never contain ':'. */
+	const char *colon = strrchr(key, ':');
+	const char *base = colon != NULL ? colon + 1 : key;
+	enum config_type type;
+	if (!lookup_type(base, &type)) {
+		snprintf(err, errlen, "unknown config key '%s'", base);
+		return false;
+	}
+	if (!value_fits(type, value)) {
+		snprintf(err, errlen, "invalid value '%s' for %s", value, base);
+		return false;
+	}
+	return true;
+}
 
 static uint32_t key_hash(const char *key) {
 	uint32_t h = 2166136261u; /* FNV-1a */
@@ -250,6 +353,10 @@ const char *shale_config_get(struct shale_server *server, const char *key) {
 
 static bool config_set(struct shale_server *server, const char *key, bool from_lua,
 		       const char *value) {
+	char err[128];
+	if (!shale_config_check(key, value, err, sizeof(err))) {
+		return false;
+	}
 	struct shale_config_entry *e = find_entry(server, key);
 	if (e == NULL) {
 		e = entry_create(server, key);

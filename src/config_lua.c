@@ -290,6 +290,14 @@ static void stage_config_kv(struct shale_lua_pending *pending, struct shale_conf
 	}
 }
 
+/* Checks a config write when it is staged, so a bad key or value rejects the whole reload. */
+static void check_config_kv(lua_State *L, struct shale_config_kv kv) {
+	char err[128];
+	if (!shale_config_check(kv.key, kv.value, err, sizeof(err))) {
+		luaL_error(L, "config: %s", err);
+	}
+}
+
 static int l_config(lua_State *L) {
 	struct shale_lua_pending *pending = pending_from_registry(L);
 
@@ -306,6 +314,7 @@ static int l_config(lua_State *L) {
 				return luaL_error(L, "config.%s has an unsupported value type",
 						  key);
 			}
+			check_config_kv(L, (struct shale_config_kv){key, val});
 			stage_config_kv(pending, (struct shale_config_kv){key, val},
 					PENDING_CONFIG_GLOBAL, NULL);
 			lua_pop(L, 1);
@@ -319,6 +328,7 @@ static int l_config(lua_State *L) {
 	if (val == NULL) {
 		return luaL_error(L, "config('%s', value): unsupported value type", key);
 	}
+	check_config_kv(L, (struct shale_config_kv){key, val});
 	stage_config_kv(pending, (struct shale_config_kv){key, val}, PENDING_CONFIG_GLOBAL, NULL);
 	return 0;
 }
@@ -336,6 +346,7 @@ static int l_config_for(lua_State *L) {
 	if (strcmp(key, "xwayland.enabled") == 0) {
 		return luaL_error(L, "xwayland.enabled cannot be scoped");
 	}
+	check_config_kv(L, (struct shale_config_kv){key, val});
 	stage_config_kv(pending, (struct shale_config_kv){key, val},
 			PENDING_CONFIG_MONITOR_OR_DESKTOP, scope);
 	return 0;
