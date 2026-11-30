@@ -10,9 +10,8 @@
 #include <unistd.h>
 
 #include "ipc.h"
+#include "wire.h"
 
-#define MAX_ARGV 64
-#define MAX_MESSAGE_SIZE (1u * 1024 * 1024)
 /* A reader that falls this far behind is disconnected, so it cannot hold shale's memory. */
 #define MAX_QUEUED_OUTPUT ((size_t)16 * 1024 * 1024)
 
@@ -175,13 +174,19 @@ bool ipc_server_send(struct shale_ipc_connection *conn, const struct iovec *iov,
 }
 
 static bool send_response(struct shale_ipc_connection *conn, struct ipc_response *resp) {
+	static const char too_large[] = "response too large";
 	uint8_t status = (uint8_t)resp->status;
-	uint32_t len = 0;
-	if (resp->payload != NULL) {
-		len = (uint32_t)strlen(resp->payload);
+	const char *payload = resp->payload;
+	size_t len = payload != NULL ? strlen(payload) : 0;
+	if (len > IPC_MAX_MESSAGE_SIZE) {
+		status = IPC_EXEC_ERROR;
+		payload = too_large;
+		len = sizeof(too_large) - 1;
 	}
+	unsigned char len_le[4];
+	ipc_put_le32(len_le, (uint32_t)len);
 	struct iovec iov[3] = {
-	    {&status, sizeof(status)}, {&len, sizeof(len)}, {resp->payload, len}};
+	    {&status, sizeof(status)}, {len_le, sizeof(len_le)}, {(void *)payload, len}};
 	return ipc_server_send(conn, iov, 3);
 }
 
@@ -212,16 +217,18 @@ static int handle_connection_data(int fd, uint32_t mask, void *data) {
 	}
 
 	if (conn->inbuf_len + (size_t)n > conn->inbuf_cap) {
-		conn->inbuf_cap = conn->inbuf_len + (size_t)n;
+		/* Doubling: a 1 MiB message costs a few copies, not one per 4 KiB read. */
+		conn->inbuf_cap = conn->inbuf_cap * 2 > conn->inbuf_len + (size_t)n
+				      ? conn->inbuf_cap * 2
+				      : conn->inbuf_len + (size_t)n;
 		conn->inbuf = shale_xrealloc(conn->inbuf, conn->inbuf_cap);
 	}
 	memcpy(conn->inbuf + conn->inbuf_len, chunk, (size_t)n);
 	conn->inbuf_len += (size_t)n;
 
 	while (conn->inbuf_len >= 4) {
-		uint32_t payload_len;
-		memcpy(&payload_len, conn->inbuf, 4);
-		if (payload_len > MAX_MESSAGE_SIZE) {
+		uint32_t payload_len = ipc_get_le32(conn->inbuf);
+		if (payload_len > IPC_MAX_MESSAGE_SIZE) {
 			ipc_server_close_connection(conn);
 			return 0;
 		}
@@ -229,7 +236,9 @@ static int handle_connection_data(int fd, uint32_t mask, void *data) {
 			break;
 		}
 
-		if (!is_valid_utf8(conn->inbuf + 4, payload_len)) {
+		/* Each argument ends in NUL, so a payload with an open last argument is malformed. */
+		if ((payload_len > 0 && conn->inbuf[4 + payload_len - 1] != '\0') ||
+		    !is_valid_utf8(conn->inbuf + 4, payload_len)) {
 			ipc_server_close_connection(conn);
 			return 0;
 		}
@@ -238,11 +247,11 @@ static int handle_connection_data(int fd, uint32_t mask, void *data) {
 		memcpy(payload, conn->inbuf + 4, payload_len);
 		payload[payload_len] = '\0';
 
-		char *argv[MAX_ARGV];
+		char *argv[IPC_MAX_ARGV];
 		int argc = 0;
 		char *p = payload;
 		char *end = payload + payload_len;
-		while (p < end && argc < MAX_ARGV) {
+		while (p < end && argc < IPC_MAX_ARGV) {
 			argv[argc++] = p;
 			p += strlen(p) + 1;
 		}
@@ -250,7 +259,10 @@ static int handle_connection_data(int fd, uint32_t mask, void *data) {
 		struct ipc_command cmd;
 		char errbuf[256];
 		struct ipc_response resp;
-		if (!ipc_parse(argc, argv, &cmd, errbuf, sizeof(errbuf))) {
+		if (p < end) {
+			snprintf(errbuf, sizeof(errbuf), "too many arguments (max %d)", IPC_MAX_ARGV);
+			resp = (struct ipc_response){IPC_PARSE_ERROR, strdup(errbuf)};
+		} else if (!ipc_parse(argc, argv, &cmd, errbuf, sizeof(errbuf))) {
 			resp = (struct ipc_response){IPC_PARSE_ERROR, strdup(errbuf)};
 		} else {
 			conn->busy = true;

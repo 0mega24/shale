@@ -8,6 +8,8 @@
 #include <sys/un.h>
 #include <unistd.h>
 
+#include "ipc/wire.h"
+
 static bool write_all(int fd, const void *buf, size_t len) {
 	const char *p = buf;
 	size_t left = len;
@@ -111,7 +113,7 @@ int main(int argc, char **argv) {
 	size_t payload_len = 0;
 	for (int i = 1; i < argc; i++) {
 		size_t arg_len = strlen(argv[i]) + 1;
-		if (payload_len > UINT32_MAX - arg_len) {
+		if (arg_len > IPC_MAX_MESSAGE_SIZE - payload_len) {
 			fprintf(stderr, "%s: request too large\n", argv[0]);
 			close(fd);
 			return 1;
@@ -131,8 +133,9 @@ int main(int argc, char **argv) {
 		off += l;
 	}
 
-	uint32_t len_le = (uint32_t)payload_len;
-	if (!write_all(fd, &len_le, sizeof(len_le)) || !write_all(fd, payload, payload_len)) {
+	unsigned char len_le[4];
+	ipc_put_le32(len_le, (uint32_t)payload_len);
+	if (!write_all(fd, len_le, sizeof(len_le)) || !write_all(fd, payload, payload_len)) {
 		fprintf(stderr, "%s: failed to send request\n", argv[0]);
 		free(payload);
 		close(fd);
@@ -141,9 +144,16 @@ int main(int argc, char **argv) {
 	free(payload);
 
 	uint8_t status;
-	uint32_t resp_len;
-	if (!read_all(fd, &status, sizeof(status)) || !read_all(fd, &resp_len, sizeof(resp_len))) {
+	unsigned char resp_len_le[4];
+	if (!read_all(fd, &status, sizeof(status)) ||
+	    !read_all(fd, resp_len_le, sizeof(resp_len_le))) {
 		fprintf(stderr, "%s: connection closed before response\n", argv[0]);
+		close(fd);
+		return 1;
+	}
+	uint32_t resp_len = ipc_get_le32(resp_len_le);
+	if (resp_len > IPC_MAX_MESSAGE_SIZE) {
+		fprintf(stderr, "%s: response too large\n", argv[0]);
 		close(fd);
 		return 1;
 	}
