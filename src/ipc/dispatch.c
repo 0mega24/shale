@@ -1553,7 +1553,7 @@ static struct ipc_response exec_config(struct shale_server *server,
 	if (cmd->has_value) {
 		char err[128];
 		if (!shale_config_check((struct shale_config_kv){cmd->key, cmd->value}, err,
-					 sizeof(err))) {
+					sizeof(err))) {
 			return resp_err("%s", err);
 		}
 		if (cmd->has_scope && cmd->scope_is_role) {

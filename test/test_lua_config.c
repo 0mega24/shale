@@ -489,12 +489,12 @@ static void test_startup_falls_back_to_default_after_failed_apply(void) {
  * whole reload and changes nothing. */
 static void test_config_schema_rejects_bad_values(void) {
 	static const char *const bad[] = {
-	    "config(\"border_widht\", 5)",		     /* unknown key */
-	    "config(\"border_width\", \"banana\")",	     /* not a number */
-	    "config(\"border_width\", \"5px\")",	     /* trailing text */
+	    "config(\"border_widht\", 5)",		 /* unknown key */
+	    "config(\"border_width\", \"banana\")",	 /* not a number */
+	    "config(\"border_width\", \"5px\")",	 /* trailing text */
 	    "config(\"border_width\", \"99999999999\")", /* int overflow */
-	    "config(\"split_ratio\", 0/0)",		     /* NaN */
-	    "config(\"split_ratio\", 1/0)",		     /* inf */
+	    "config(\"split_ratio\", 0/0)",		 /* NaN */
+	    "config(\"split_ratio\", 1/0)",		 /* inf */
 	    "config(\"split_ratio\", \"0.5x\")",
 	    "config(\"blur.enabled\", \"maybe\")",
 	    "config(\"focused_border_color\", \"#12345\")",

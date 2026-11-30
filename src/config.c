@@ -14,7 +14,7 @@ enum config_type {
 	CONFIG_INT,
 	CONFIG_DOUBLE,
 	CONFIG_BOOL,
-	CONFIG_COLOR,	       /* #RRGGBB or #RRGGBBAA */
+	CONFIG_COLOR,		/* #RRGGBB or #RRGGBBAA */
 	CONFIG_OVERFLOW_POLICY, /* "float" only, until the F-14 decision */
 };
 
@@ -59,7 +59,8 @@ static const struct default_kv defaults[] = {
     {"opacity.enabled", "true", CONFIG_BOOL},
     {"opacity.default", "1.0", CONFIG_DOUBLE},
     {"blur.enabled", "false", CONFIG_BOOL},
-    {"blur.strength", "-1", CONFIG_DOUBLE}, /* -1 = unset, use full strength; 0-10 = explicit level */
+    {"blur.strength", "-1",
+     CONFIG_DOUBLE}, /* -1 = unset, use full strength; 0-10 = explicit level */
     {"blur.exclude", "", CONFIG_STRING},
     {"blur.xray", "false", CONFIG_BOOL},
     /* "wallpaper": tiled windows sample only the cached, preblurred
@@ -223,7 +224,8 @@ static bool value_fits(enum config_type type, const char *value) {
 		       strcmp(value, "0") == 0;
 	case CONFIG_COLOR: {
 		size_t len = strlen(value);
-		return value[0] == '#' && (len == 7 || len == 9) && is_hex_digits(value + 1, len - 1);
+		return value[0] == '#' && (len == 7 || len == 9) &&
+		       is_hex_digits(value + 1, len - 1);
 	}
 	case CONFIG_OVERFLOW_POLICY:
 		return strcmp(value, "float") == 0;
