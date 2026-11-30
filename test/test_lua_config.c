@@ -518,7 +518,8 @@ static void test_config_schema_rejects_bad_values(void) {
 			fprintf(stderr, "FAIL accepted: %s\n", bad[i]);
 			failures++;
 		}
-		CHECK(strcmp(shale_config_get(&server, "border_width"), "3") == 0);
+		const char *width = shale_config_get(&server, "border_width");
+		CHECK(width != NULL && strcmp(width, "3") == 0);
 		CHECK(shale_config_get(&server, "border_widht") == NULL);
 		teardown_server(&server);
 	}
