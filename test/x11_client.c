@@ -131,13 +131,38 @@ static void set_motif(xcb_connection_t *c, xcb_window_t win, bool border) {
 	xcb_flush(c);
 }
 
+/* Sends a configure the WM must answer, and waits (up to 5 s) for its ConfigureNotify, real or
+ * synthetic. A check that the WM refused a change is only valid after this answer. */
+static void configure_and_wait(xcb_connection_t *c, xcb_window_t win, uint16_t mask,
+			       const uint32_t *values) {
+	xcb_generic_event_t *event;
+	while ((event = xcb_poll_for_event(c)) != NULL) {
+		free(event);
+	}
+	xcb_configure_window(c, win, mask, values);
+	xcb_flush(c);
+	for (int i = 0; i < 500; i++) {
+		while ((event = xcb_poll_for_event(c)) != NULL) {
+			bool answered = (event->response_type & 0x7f) == XCB_CONFIGURE_NOTIFY &&
+					((xcb_configure_notify_event_t *)event)->window == win;
+			free(event);
+			if (answered) {
+				return;
+			}
+		}
+		usleep(10000);
+	}
+	fprintf(stderr, "WM did not answer a configure request\n");
+	exit(4);
+}
+
 static void check_floating_geometry(xcb_connection_t *c, xcb_screen_t *screen,
 				    xcb_window_t parent) {
 	xcb_window_t tool = xcb_generate_id(c);
-	uint32_t background = 0x00ff00;
+	uint32_t attributes[] = {0x00ff00, XCB_EVENT_MASK_STRUCTURE_NOTIFY};
 	xcb_create_window(c, XCB_COPY_FROM_PARENT, tool, screen->root, 80, 90, 196, 116, 0,
-			  XCB_WINDOW_CLASS_INPUT_OUTPUT, screen->root_visual, XCB_CW_BACK_PIXEL,
-			  &background);
+			  XCB_WINDOW_CLASS_INPUT_OUTPUT, screen->root_visual,
+			  XCB_CW_BACK_PIXEL | XCB_CW_EVENT_MASK, attributes);
 	xcb_change_property(c, XCB_PROP_MODE_REPLACE, tool, XCB_ATOM_WM_TRANSIENT_FOR,
 			    XCB_ATOM_WINDOW, 32, 1, &parent);
 	uint32_t hints[18] = {0};
@@ -164,11 +189,10 @@ static void check_floating_geometry(xcb_connection_t *c, xcb_screen_t *screen,
 	}
 	for (int i = 0; i < 4; i++) {
 		uint32_t geometry[] = {80, 90, 210, 130};
-		xcb_configure_window(c, tool,
-				     XCB_CONFIG_WINDOW_X | XCB_CONFIG_WINDOW_Y |
-					 XCB_CONFIG_WINDOW_WIDTH | XCB_CONFIG_WINDOW_HEIGHT,
-				     geometry);
-		xcb_flush(c);
+		configure_and_wait(c, tool,
+				   XCB_CONFIG_WINDOW_X | XCB_CONFIG_WINDOW_Y |
+				       XCB_CONFIG_WINDOW_WIDTH | XCB_CONFIG_WINDOW_HEIGHT,
+				   geometry);
 		assert_geometry(c, tool, (struct geometry){80, 90, 200, 120, 2});
 	}
 	uint32_t move_x = 100;
@@ -176,8 +200,7 @@ static void check_floating_geometry(xcb_connection_t *c, xcb_screen_t *screen,
 	xcb_flush(c);
 	assert_geometry(c, tool, (struct geometry){100, 90, 200, 120, 2});
 	uint32_t height = 130;
-	xcb_configure_window(c, tool, XCB_CONFIG_WINDOW_HEIGHT, &height);
-	xcb_flush(c);
+	configure_and_wait(c, tool, XCB_CONFIG_WINDOW_HEIGHT, &height);
 	assert_geometry(c, tool, (struct geometry){100, 90, 200, 120, 2});
 	uint32_t move_y = 110;
 	xcb_configure_window(c, tool, XCB_CONFIG_WINDOW_Y, &move_y);
