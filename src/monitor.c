@@ -522,13 +522,6 @@ static void set_desktop_visible(struct shale_server *server, struct shale_deskto
 	}
 }
 
-void shale_monitor_update_desktop_ownership(struct shale_server *server, struct shale_monitor *m) {
-	for (struct shale_desktop *d = m->desk_head; d != NULL; d = d->next) {
-		d->monitor = m;
-		set_desktop_visible(server, d, d == m->desk);
-	}
-}
-
 static struct shale_monitor *fallback_monitor(struct shale_server *server,
 					      struct shale_monitor *removed) {
 	for (struct shale_monitor *m = server->mon_head; m != NULL; m = m->next) {
@@ -593,29 +586,56 @@ static int clamp_axis(int pos, int size, int min, int max) {
 	return pos;
 }
 
+static void clamp_floating_toplevel(struct shale_server *server, struct shale_toplevel *toplevel,
+				    struct wlr_box dest_box) {
+	struct shale_node *n = toplevel->node;
+	n->rectangle.x = clamp_axis(n->rectangle.x, n->rectangle.width, dest_box.x,
+				    dest_box.x + dest_box.width);
+	n->rectangle.y = clamp_axis(n->rectangle.y, n->rectangle.height, dest_box.y,
+				    dest_box.y + dest_box.height);
+	if (toplevel->scene_tree != NULL) {
+		shale_toplevel_apply_outer_box(toplevel, n->rectangle);
+		shale_border_update(toplevel, server->seat != NULL &&
+						  server->seat->keyboard_state.focused_surface ==
+						      shale_toplevel_surface(toplevel));
+	}
+}
+
 static void migrate_floating_toplevels(struct shale_server *server,
 				       const struct shale_monitor *removed,
 				       struct shale_monitor *dest) {
 	struct shale_floating_entry *entry;
-	struct wlr_box dest_box = dest->rectangle;
 	wl_list_for_each(entry, &server->floating.entries, link) {
 		struct shale_toplevel *toplevel = entry->toplevel;
 		if (toplevel == NULL || toplevel->node == NULL ||
 		    shale_toplevel_monitor(server, toplevel) != removed) {
 			continue;
 		}
-		struct shale_node *n = toplevel->node;
-		n->rectangle.x = clamp_axis(n->rectangle.x, n->rectangle.width, dest_box.x,
-					    dest_box.x + dest_box.width);
-		n->rectangle.y = clamp_axis(n->rectangle.y, n->rectangle.height, dest_box.y,
-					    dest_box.y + dest_box.height);
-		if (toplevel->scene_tree != NULL) {
-			shale_toplevel_apply_outer_box(toplevel, n->rectangle);
-			shale_border_update(toplevel,
-					    server->seat != NULL &&
-						server->seat->keyboard_state.focused_surface ==
-						    shale_toplevel_surface(toplevel));
+		clamp_floating_toplevel(server, toplevel, dest->rectangle);
+	}
+}
+
+/* A floating window belongs to a monitor by position: move the ones of m's desktops onto m. */
+static void clamp_desktop_floating_toplevels(struct shale_server *server, struct shale_monitor *m) {
+	struct shale_floating_entry *entry;
+	wl_list_for_each(entry, &server->floating.entries, link) {
+		struct shale_toplevel *toplevel = entry->toplevel;
+		if (toplevel == NULL || toplevel->node == NULL || entry->desktop == NULL ||
+		    entry->desktop->monitor != m) {
+			continue;
 		}
+		clamp_floating_toplevel(server, toplevel, m->rectangle);
+	}
+}
+
+void shale_monitor_update_desktop_ownership(struct shale_server *server, struct shale_monitor *m) {
+	for (struct shale_desktop *d = m->desk_head; d != NULL; d = d->next) {
+		d->monitor = m;
+	}
+	/* Before the visibility pass, which shows the moved windows where they now are. */
+	clamp_desktop_floating_toplevels(server, m);
+	for (struct shale_desktop *d = m->desk_head; d != NULL; d = d->next) {
+		set_desktop_visible(server, d, d == m->desk);
 	}
 }
 
