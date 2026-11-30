@@ -34,8 +34,8 @@ static char *repeat(const char *head, const char *unit, size_t n, const char *ta
 
 static void test_numbers(void) {
 	static const char *const good[] = {"0", "-0", "1", "-12", "1.5", "1e3", "1E+3", "2.5e-3"};
-	static const char *const bad[] = {"01", "-01", "1.", ".5", "-", "1e", "1e+", "+1", "0x10",
-					  "inf", "nan", "1e400", "-1e400"};
+	static const char *const bad[] = {"01", "-01",	"1.",  ".5",  "-",     "1e",	"1e+",
+					  "+1", "0x10", "inf", "nan", "1e400", "-1e400"};
 	for (size_t i = 0; i < sizeof(good) / sizeof(good[0]); i++) {
 		if (!parses(good[i])) {
 			fprintf(stderr, "FAIL good number %s\n", good[i]);
@@ -53,13 +53,13 @@ static void test_numbers(void) {
 static void test_unicode(void) {
 	char err[128];
 	CHECK(!parses("\"a\\u0000b\""));
-	CHECK(!parses("\"\\ud83d\""));	     /* lone high surrogate */
-	CHECK(!parses("\"\\ude00\""));	     /* lone low surrogate */
+	CHECK(!parses("\"\\ud83d\""));	      /* lone high surrogate */
+	CHECK(!parses("\"\\ude00\""));	      /* lone low surrogate */
 	CHECK(!parses("\"\\ud83d\\u0041\"")); /* high surrogate, then not a low one */
 
 	/* Non-BMP: an escaped pair and the raw UTF-8 both give U+1F600. */
-	struct json_value *v = json_parse("[\"\\ud83d\\ude00\", \"\xf0\x9f\x98\x80\"]", err,
-					  sizeof(err));
+	struct json_value *v =
+	    json_parse("[\"\\ud83d\\ude00\", \"\xf0\x9f\x98\x80\"]", err, sizeof(err));
 	CHECK(v != NULL);
 	if (v != NULL) {
 		CHECK(strcmp(v->items[0]->string, "\xf0\x9f\x98\x80") == 0);
@@ -92,7 +92,8 @@ static void test_limits(void) {
 static void test_duplicate_keys(void) {
 	/* Policy: the first key wins, so a later copy cannot replace a value seen earlier. */
 	char err[128];
-	struct json_value *v = json_parse("{\"type\":\"state\",\"type\":\"other\"}", err, sizeof(err));
+	struct json_value *v =
+	    json_parse("{\"type\":\"state\",\"type\":\"other\"}", err, sizeof(err));
 	CHECK(v != NULL);
 	CHECK(strcmp(json_object_get_string(v, "type"), "state") == 0);
 	json_free(v);
