@@ -37,6 +37,7 @@ struct lua_pending_config {
 	char value[256];
 	enum lua_pending_config_scope scope_kind;
 	char scope_name[128]; /* empty for global scope */
+	char where[160];      /* "file:line:" of the config call, for reload errors */
 };
 
 struct lua_pending_profile {
@@ -230,6 +231,11 @@ static int l_bind(lua_State *L) {
 	const char *combo = luaL_checkstring(L, 1);
 	const char *command = luaL_checkstring(L, 2);
 
+	char err[128];
+	if (!shale_binding_check(combo, err, sizeof(err))) {
+		return luaL_error(L, "bind('%s'): %s", combo, err);
+	}
+
 	struct lua_pending_bind *b = stage_alloc(&pending->binds, sizeof(*b));
 	SHALE_STR_COPY(b->combo, combo);
 	SHALE_STR_COPY(b->argv[0], "/bin/sh");
@@ -279,9 +285,13 @@ static int l_rule(lua_State *L) {
 	return 0;
 }
 
-static void stage_config_kv(struct shale_lua_pending *pending, struct shale_config_kv kv,
+static void stage_config_kv(lua_State *L, struct shale_config_kv kv,
 			    enum lua_pending_config_scope scope_kind, const char *scope_name) {
+	struct shale_lua_pending *pending = pending_from_registry(L);
 	struct lua_pending_config *c = stage_alloc(&pending->configs, sizeof(*c));
+	luaL_where(L, 1);
+	SHALE_STR_COPY(c->where, lua_tostring(L, -1));
+	lua_pop(L, 1);
 	SHALE_STR_COPY(c->key, kv.key);
 	SHALE_STR_COPY(c->value, kv.value);
 	c->scope_kind = scope_kind;
@@ -299,8 +309,6 @@ static void check_config_kv(lua_State *L, struct shale_config_kv kv) {
 }
 
 static int l_config(lua_State *L) {
-	struct shale_lua_pending *pending = pending_from_registry(L);
-
 	if (lua_type(L, 1) == LUA_TTABLE) {
 		lua_pushnil(L);
 		while (lua_next(L, 1) != 0) {
@@ -315,7 +323,7 @@ static int l_config(lua_State *L) {
 						  key);
 			}
 			check_config_kv(L, (struct shale_config_kv){key, val});
-			stage_config_kv(pending, (struct shale_config_kv){key, val},
+			stage_config_kv(L, (struct shale_config_kv){key, val},
 					PENDING_CONFIG_GLOBAL, NULL);
 			lua_pop(L, 1);
 		}
@@ -329,12 +337,11 @@ static int l_config(lua_State *L) {
 		return luaL_error(L, "config('%s', value): unsupported value type", key);
 	}
 	check_config_kv(L, (struct shale_config_kv){key, val});
-	stage_config_kv(pending, (struct shale_config_kv){key, val}, PENDING_CONFIG_GLOBAL, NULL);
+	stage_config_kv(L, (struct shale_config_kv){key, val}, PENDING_CONFIG_GLOBAL, NULL);
 	return 0;
 }
 
 static int l_config_for(lua_State *L) {
-	struct shale_lua_pending *pending = pending_from_registry(L);
 	const char *scope = luaL_checkstring(L, 1);
 	const char *key = luaL_checkstring(L, 2);
 	char valbuf[256];
@@ -347,8 +354,8 @@ static int l_config_for(lua_State *L) {
 		return luaL_error(L, "xwayland.enabled cannot be scoped");
 	}
 	check_config_kv(L, (struct shale_config_kv){key, val});
-	stage_config_kv(pending, (struct shale_config_kv){key, val},
-			PENDING_CONFIG_MONITOR_OR_DESKTOP, scope);
+	stage_config_kv(L, (struct shale_config_kv){key, val}, PENDING_CONFIG_MONITOR_OR_DESKTOP,
+			scope);
 	return 0;
 }
 
@@ -962,6 +969,64 @@ static void stage_monitor_profiles(struct shale_lua_pending *pending) {
 	}
 }
 
+/* The value a key has after this reload: the last staged global write, else a value not owned by
+ * Lua (Lua-owned values are dropped by the reload), else NULL. Sets *where for a staged write. */
+static const char *candidate_value(struct shale_lua_pending *pending, const char *key,
+				   const char **where) {
+	const char *value = NULL;
+	struct lua_pending_config *c;
+	wl_list_for_each(c, &pending->configs, link) {
+		if (c->scope_kind == PENDING_CONFIG_GLOBAL && strcmp(c->key, key) == 0) {
+			value = c->value;
+			*where = c->where;
+		}
+	}
+	if (value != NULL) {
+		return value;
+	}
+	struct shale_config_entry *e;
+	wl_list_for_each(e, &pending->server->config.entries, link) {
+		if (!e->from_lua && strcmp(e->key, key) == 0) {
+			return e->value;
+		}
+	}
+	return NULL;
+}
+
+struct input_candidate {
+	struct shale_lua_pending *pending;
+	const char *where; /* the last staged input or keyboard write */
+};
+
+static const char *input_candidate_value(void *ctx, const char *key) {
+	struct input_candidate *candidate = ctx;
+	return candidate_value(candidate->pending, key, &candidate->where);
+}
+
+/* Input settings apply after the old Lua state is gone, so check the new set first, with the
+ * same checks as shale_input_reconfigure. Only when the reload writes such a key. */
+static bool check_input(struct shale_lua_pending *pending, char *err, size_t errlen) {
+	bool writes_input = false;
+	struct lua_pending_config *c;
+	wl_list_for_each(c, &pending->configs, link) {
+		writes_input |= c->scope_kind == PENDING_CONFIG_GLOBAL &&
+				(!strncmp(c->key, "keyboard.", 9) || !strncmp(c->key, "input.", 6));
+	}
+	if (!writes_input) {
+		return true;
+	}
+	struct input_candidate candidate = {pending, ""};
+	if (!shale_input_settings_valid(input_candidate_value, &candidate)) {
+		snprintf(err, errlen, "%s keyboard or input settings are invalid (layout '%s')",
+			 candidate.where,
+			 input_candidate_value(&candidate, "keyboard.layout")
+			     ? input_candidate_value(&candidate, "keyboard.layout")
+			     : "");
+		return false;
+	}
+	return true;
+}
+
 static bool apply_pending(struct shale_lua_pending *pending, char *err, size_t errlen) {
 	struct shale_server *server = pending->server;
 
@@ -983,6 +1048,9 @@ static bool apply_pending(struct shale_lua_pending *pending, char *err, size_t e
 				 c->scope_name);
 			return false;
 		}
+	}
+	if (!check_input(pending, err, errlen)) {
+		return false;
 	}
 
 	/* Build the replacement monitor profile store separately. If a live
@@ -1057,6 +1125,7 @@ static bool apply_pending(struct shale_lua_pending *pending, char *err, size_t e
 		shale_anim_profile_store_set(server, p->name, &p->def, true);
 	}
 
+	server->config.defer_input = true;
 	wl_list_for_each(c, &pending->configs, link) {
 		if (c->scope_kind == PENDING_CONFIG_GLOBAL) {
 			shale_config_set_lua(server, c->key, c->value);
@@ -1079,6 +1148,7 @@ static bool apply_pending(struct shale_lua_pending *pending, char *err, size_t e
 						      (struct shale_config_kv){c->key, c->value});
 		}
 	}
+	server->config.defer_input = false;
 
 	struct lua_pending_role *rp;
 	wl_list_for_each(rp, &pending->roles, link) {

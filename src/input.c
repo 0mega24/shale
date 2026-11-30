@@ -38,27 +38,14 @@ struct input_record {
 struct shale_input_state {
 	struct wl_list devices;
 };
-static const char *xkb_option(struct shale_server *s, const char *key) {
-	const char *value = shale_config_get(s, key);
+static const char *config_value(void *ctx, const char *key) { return shale_config_get(ctx, key); }
+static const char *xkb_option(shale_setting_get get, void *ctx, const char *key) {
+	const char *value = get(ctx, key);
 	return value && value[0] ? value : NULL;
 }
-static struct xkb_keymap *configured_keymap(struct shale_server *s) {
-	struct xkb_rule_names names = {.rules = xkb_option(s, "keyboard.rules"),
-				       .model = xkb_option(s, "keyboard.model"),
-				       .layout = xkb_option(s, "keyboard.layout"),
-				       .variant = xkb_option(s, "keyboard.variant"),
-				       .options = xkb_option(s, "keyboard.options")};
-	struct xkb_context *context = xkb_context_new(XKB_CONTEXT_NO_FLAGS);
-	if (!context) {
-		return NULL;
-	}
-	struct xkb_keymap *keymap =
-	    xkb_keymap_new_from_names(context, &names, XKB_KEYMAP_COMPILE_NO_FLAGS);
-	xkb_context_unref(context);
-	return keymap;
-}
-static bool repeat_value(struct shale_server *s, const char *key, int fallback, int *out, int max) {
-	const char *text = shale_config_get(s, key);
+static bool repeat_value(shale_setting_get get, void *ctx, const char *key, int fallback, int *out,
+			 int max) {
+	const char *text = get(ctx, key);
 	if (!text || !text[0]) {
 		*out = fallback;
 		return true;
@@ -71,6 +58,53 @@ static bool repeat_value(struct shale_server *s, const char *key, int fallback, 
 	}
 	*out = (int)value;
 	return true;
+}
+static struct xkb_keymap *keymap_from(shale_setting_get get, void *ctx) {
+	struct xkb_rule_names names = {.rules = xkb_option(get, ctx, "keyboard.rules"),
+				       .model = xkb_option(get, ctx, "keyboard.model"),
+				       .layout = xkb_option(get, ctx, "keyboard.layout"),
+				       .variant = xkb_option(get, ctx, "keyboard.variant"),
+				       .options = xkb_option(get, ctx, "keyboard.options")};
+	struct xkb_context *context = xkb_context_new(XKB_CONTEXT_NO_FLAGS);
+	if (!context) {
+		return NULL;
+	}
+	struct xkb_keymap *keymap =
+	    xkb_keymap_new_from_names(context, &names, XKB_KEYMAP_COMPILE_NO_FLAGS);
+	xkb_context_unref(context);
+	return keymap;
+}
+/* Checks the input settings read through get and compiles their keymap; the caller unrefs it. */
+static bool input_settings(shale_setting_get get, void *ctx, int *rate, int *delay,
+			   struct xkb_keymap **keymap) {
+	const char *speed_text = get(ctx, "input.accel_speed");
+	if (speed_text && speed_text[0]) {
+		char *end;
+		errno = 0;
+		double speed = strtod(speed_text, &end);
+		if (errno || *end || end == speed_text || !isfinite(speed) || speed < -1 ||
+		    speed > 1) {
+			return false;
+		}
+	}
+	const char *profile = get(ctx, "input.accel_profile");
+	if (profile && profile[0] && strcmp(profile, "adaptive") != 0 &&
+	    strcmp(profile, "flat") != 0) {
+		return false;
+	}
+	if (!repeat_value(get, ctx, "keyboard.repeat_rate", 25, rate, 1000) ||
+	    !repeat_value(get, ctx, "keyboard.repeat_delay_ms", 600, delay, 60000)) {
+		return false;
+	}
+	*keymap = keymap_from(get, ctx);
+	return *keymap != NULL;
+}
+bool shale_input_settings_valid(shale_setting_get get, void *ctx) {
+	int rate, delay;
+	struct xkb_keymap *keymap = NULL;
+	bool ok = input_settings(get, ctx, &rate, &delay, &keymap);
+	xkb_keymap_unref(keymap);
+	return ok;
 }
 static void configure_libinput(struct shale_server *s, struct wlr_input_device *input) {
 	if (!wlr_input_device_is_libinput(input)) {
@@ -157,28 +191,10 @@ bool shale_input_reconfigure(struct shale_server *s) {
 	if (!s->input_state) {
 		return true;
 	}
-	const char *speed_text = shale_config_get(s, "input.accel_speed");
-	if (speed_text && speed_text[0]) {
-		char *end;
-		errno = 0;
-		double speed = strtod(speed_text, &end);
-		if (errno || *end || end == speed_text || !isfinite(speed) || speed < -1 ||
-		    speed > 1) {
-			return false;
-		}
-	}
-	const char *profile = shale_config_get(s, "input.accel_profile");
-	if (profile && profile[0] && strcmp(profile, "adaptive") != 0 &&
-	    strcmp(profile, "flat") != 0) {
-		return false;
-	}
 	int rate, delay;
-	if (!repeat_value(s, "keyboard.repeat_rate", 25, &rate, 1000) ||
-	    !repeat_value(s, "keyboard.repeat_delay_ms", 600, &delay, 60000)) {
-		return false;
-	}
-	struct xkb_keymap *keymap = configured_keymap(s);
-	if (!keymap) {
+	struct xkb_keymap *keymap = NULL;
+	if (!input_settings(config_value, s, &rate, &delay, &keymap)) {
+		xkb_keymap_unref(keymap);
 		return false;
 	}
 	struct shale_keyboard *keyboard;
@@ -381,15 +397,15 @@ static void server_new_keyboard(struct shale_server *server, struct wlr_input_de
 	keyboard->wlr_keyboard = wlr_keyboard;
 
 	if (!wlr_input_device_get_virtual_keyboard(device)) {
-		struct xkb_keymap *keymap = configured_keymap(server);
+		struct xkb_keymap *keymap = keymap_from(config_value, server);
 		if (keymap) {
 			wlr_keyboard_set_keymap(wlr_keyboard, keymap);
 			xkb_keymap_unref(keymap);
 		}
 	}
 	int rate = 25, delay = 600;
-	repeat_value(server, "keyboard.repeat_rate", 25, &rate, 1000);
-	repeat_value(server, "keyboard.repeat_delay_ms", 600, &delay, 60000);
+	repeat_value(config_value, server, "keyboard.repeat_rate", 25, &rate, 1000);
+	repeat_value(config_value, server, "keyboard.repeat_delay_ms", 600, &delay, 60000);
 	wlr_keyboard_set_repeat_info(wlr_keyboard, rate, delay);
 
 	keyboard->modifiers.notify = keyboard_handle_modifiers;
