@@ -134,9 +134,9 @@ def run(reply, args):
     return p, got.get("req")
 
 
-# Request length prefix is little-endian: 11 bytes is 0b 00 00 00.
+# Request length prefix is little-endian: 9 bytes is 09 00 00 00.
 p, req = run(bytes([0x00, 0x05, 0x00, 0x00, 0x00]) + b"hello", ["query", "-M"])
-results.append(("shalec_request_le", req == bytes([0x0B, 0x00, 0x00, 0x00]) + b"query\x00-M\x00"))
+results.append(("shalec_request_le", req == bytes([0x09, 0x00, 0x00, 0x00]) + b"query\x00-M\x00"))
 results.append(("shalec_response_le", p.returncode == 0 and p.stdout == b"hello"))
 
 # A response length over 1 MiB is refused before any read of the payload.
