@@ -193,3 +193,17 @@ out=$("$SHALEC_BIN" config -m focused border_width)
 
 EXPECT_FAIL_CONTAINS="cannot be scoped"
 expect_fail "xwayland scoped config set" "$SHALEC_BIN" config -m focused xwayland.enabled false
+
+# shale-bf9.7: one typed schema checks every write. A bad key or value fails and changes nothing.
+"$SHALEC_BIN" config border_width 7 || fail "config border_width 7 failed"
+for bad in "border_widht 5" "border_width banana" "border_width 5px" "split_ratio nan" \
+	"split_ratio 0.5x" "blur.enabled maybe" "focused_border_color #12345" \
+	"bsp.overflow_policy tile"; do
+	# shellcheck disable=SC2086 # each case is key and value
+	EXPECT_FAIL_CONTAINS="" expect_fail "config $bad" "$SHALEC_BIN" config $bad
+done
+out=$("$SHALEC_BIN" config border_width)
+[ "$out" = "7" ] || fail "config border_width changed by a rejected write: '$out'"
+"$SHALEC_BIN" config border_widht >/dev/null 2>&1 && fail "config border_widht exists after a rejected write"
+expect_fail "config -m focused border_width wide" "$SHALEC_BIN" config -m focused border_width wide
+expect_fail "config -m focused border_widht 5" "$SHALEC_BIN" config -m focused border_widht 5

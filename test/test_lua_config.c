@@ -485,6 +485,59 @@ static void test_startup_falls_back_to_default_after_failed_apply(void) {
 	teardown_server(&server);
 }
 
+/* Every write goes through the typed schema in src/config.c: a bad key or value rejects the
+ * whole reload and changes nothing. */
+static void test_config_schema_rejects_bad_values(void) {
+	static const char *const bad[] = {
+	    "config(\"border_widht\", 5)",		     /* unknown key */
+	    "config(\"border_width\", \"banana\")",	     /* not a number */
+	    "config(\"border_width\", \"5px\")",	     /* trailing text */
+	    "config(\"border_width\", \"99999999999\")", /* int overflow */
+	    "config(\"split_ratio\", 0/0)",		     /* NaN */
+	    "config(\"split_ratio\", 1/0)",		     /* inf */
+	    "config(\"split_ratio\", \"0.5x\")",
+	    "config(\"blur.enabled\", \"maybe\")",
+	    "config(\"focused_border_color\", \"#12345\")",
+	    "config(\"focused_border_color\", \"#12345G\")",
+	    "config(\"focused_border_color\", \"red\")",
+	    "config(\"bsp.overflow_policy\", \"tile\")", /* float-only policy (F-14) */
+	    "config{border_width = \"wide\"}",
+	    "config_for(\"DEL:U2720Q:ABC123\", \"border_widht\", 5)",
+	    "config_for(\"DEL:U2720Q:ABC123\", \"border_width\", \"wide\")",
+	};
+	for (size_t i = 0; i < sizeof(bad) / sizeof(bad[0]); i++) {
+		struct shale_server server;
+		setup_server(&server);
+		write_init_lua("config(\"border_width\", 3)\n");
+		REQUIRE(shale_lua_reload(&server));
+
+		char text[256];
+		snprintf(text, sizeof(text), "bind(\"super+q\", \"true\")\n%s\n", bad[i]);
+		write_init_lua(text);
+		if (shale_lua_reload(&server)) {
+			fprintf(stderr, "FAIL accepted: %s\n", bad[i]);
+			failures++;
+		}
+		CHECK(strcmp(shale_config_get(&server, "border_width"), "3") == 0);
+		CHECK(shale_config_get(&server, "border_widht") == NULL);
+		teardown_server(&server);
+	}
+
+	struct shale_server server;
+	setup_server(&server);
+	write_init_lua("config{border_width = 4, split_ratio = 0.25, [\"blur.enabled\"] = true}\n"
+		       "config(\"focused_border_color\", \"#11223344\")\n"
+		       "config(\"normal_border_color\", \"#aabbcc\")\n"
+		       "config(\"keyboard.layout\", \"\")\n"
+		       "config(\"animation.layer.dunst\", \"slide-right\")\n"
+		       "config(\"bsp.overflow_policy\", \"float\")\n"
+		       "config_for(\"DEL:U2720Q:ABC123\", \"border_width\", 6)\n");
+	CHECK(shale_lua_reload(&server));
+	CHECK(strcmp(shale_config_get(&server, "border_width"), "4") == 0);
+	CHECK(strcmp(shale_config_get(&server, "animation.layer.dunst"), "slide-right") == 0);
+	teardown_server(&server);
+}
+
 int main(void) {
 	make_tmpdir();
 
@@ -502,6 +555,7 @@ int main(void) {
 	test_docs_example_loads_with_monitor_absent();
 	test_docs_example_loads_with_monitor_present();
 	test_startup_falls_back_to_default_after_failed_apply();
+	test_config_schema_rejects_bad_values();
 
 	if (failures > 0) {
 		fprintf(stderr, "%d failure(s)\n", failures);
