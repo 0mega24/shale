@@ -38,15 +38,13 @@ struct input_record {
 struct shale_input_state {
 	struct wl_list devices;
 };
-static const char *config_value(void *ctx, const char *key) {
-	return shale_config_get(ctx, key);
-}
+static const char *config_value(void *ctx, const char *key) { return shale_config_get(ctx, key); }
 static const char *xkb_option(shale_setting_get get, void *ctx, const char *key) {
 	const char *value = get(ctx, key);
 	return value && value[0] ? value : NULL;
 }
-static bool repeat_value(shale_setting_get get, void *ctx, const char *key, int fallback,
-			 int *out, int max) {
+static bool repeat_value(shale_setting_get get, void *ctx, const char *key, int fallback, int *out,
+			 int max) {
 	const char *text = get(ctx, key);
 	if (!text || !text[0]) {
 		*out = fallback;

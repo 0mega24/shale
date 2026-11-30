@@ -1018,9 +1018,10 @@ static bool check_input(struct shale_lua_pending *pending, char *err, size_t err
 	struct input_candidate candidate = {pending, ""};
 	if (!shale_input_settings_valid(input_candidate_value, &candidate)) {
 		snprintf(err, errlen, "%s keyboard or input settings are invalid (layout '%s')",
-			 candidate.where, input_candidate_value(&candidate, "keyboard.layout")
-					      ? input_candidate_value(&candidate, "keyboard.layout")
-					      : "");
+			 candidate.where,
+			 input_candidate_value(&candidate, "keyboard.layout")
+			     ? input_candidate_value(&candidate, "keyboard.layout")
+			     : "");
 		return false;
 	}
 	return true;
