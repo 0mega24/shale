@@ -993,27 +993,34 @@ static const char *candidate_value(struct shale_lua_pending *pending, const char
 	return NULL;
 }
 
-/* A keyboard setting is applied after the old Lua state is gone, so check that the new set
- * compiles to a keymap first. Only when the reload writes a keyboard key. */
-static bool check_keymap(struct shale_lua_pending *pending, char *err, size_t errlen) {
-	static const char *const keys[] = {"keyboard.rules", "keyboard.model", "keyboard.layout",
-					   "keyboard.variant", "keyboard.options"};
-	const char *values[5];
-	const char *where = NULL;
-	for (size_t i = 0; i < 5; i++) {
-		values[i] = candidate_value(pending, keys[i], &where);
-		if (values[i] != NULL && values[i][0] == '\0') {
-			values[i] = NULL;
-		}
+struct input_candidate {
+	struct shale_lua_pending *pending;
+	const char *where; /* the last staged input or keyboard write */
+};
+
+static const char *input_candidate_value(void *ctx, const char *key) {
+	struct input_candidate *candidate = ctx;
+	return candidate_value(candidate->pending, key, &candidate->where);
+}
+
+/* Input settings apply after the old Lua state is gone, so check the new set first, with the
+ * same checks as shale_input_reconfigure. Only when the reload writes such a key. */
+static bool check_input(struct shale_lua_pending *pending, char *err, size_t errlen) {
+	bool writes_input = false;
+	struct lua_pending_config *c;
+	wl_list_for_each(c, &pending->configs, link) {
+		writes_input |= c->scope_kind == PENDING_CONFIG_GLOBAL &&
+				(!strncmp(c->key, "keyboard.", 9) || !strncmp(c->key, "input.", 6));
 	}
-	if (where == NULL) {
+	if (!writes_input) {
 		return true;
 	}
-	struct xkb_rule_names names = {values[0], values[1], values[2], values[3], values[4]};
-	if (!shale_input_keymap_compiles(&names)) {
-		snprintf(err, errlen,
-			 "%s keyboard settings do not compile to a keymap (layout '%s')", where,
-			 values[2] != NULL ? values[2] : "");
+	struct input_candidate candidate = {pending, ""};
+	if (!shale_input_settings_valid(input_candidate_value, &candidate)) {
+		snprintf(err, errlen, "%s keyboard or input settings are invalid (layout '%s')",
+			 candidate.where, input_candidate_value(&candidate, "keyboard.layout")
+					      ? input_candidate_value(&candidate, "keyboard.layout")
+					      : "");
 		return false;
 	}
 	return true;
@@ -1041,7 +1048,7 @@ static bool apply_pending(struct shale_lua_pending *pending, char *err, size_t e
 			return false;
 		}
 	}
-	if (!check_keymap(pending, err, errlen)) {
+	if (!check_input(pending, err, errlen)) {
 		return false;
 	}
 
@@ -1117,6 +1124,7 @@ static bool apply_pending(struct shale_lua_pending *pending, char *err, size_t e
 		shale_anim_profile_store_set(server, p->name, &p->def, true);
 	}
 
+	server->config.defer_input = true;
 	wl_list_for_each(c, &pending->configs, link) {
 		if (c->scope_kind == PENDING_CONFIG_GLOBAL) {
 			shale_config_set_lua(server, c->key, c->value);
@@ -1139,6 +1147,7 @@ static bool apply_pending(struct shale_lua_pending *pending, char *err, size_t e
 						      (struct shale_config_kv){c->key, c->value});
 		}
 	}
+	server->config.defer_input = false;
 
 	struct lua_pending_role *rp;
 	wl_list_for_each(rp, &pending->roles, link) {

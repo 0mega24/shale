@@ -410,6 +410,10 @@ struct shale_config {
 	/* Scoped keys ("desktop:", "monitor:", "role:") present, so scoped
 	 * reads can skip building and probing keys that cannot exist. */
 	unsigned scoped_desktop, scoped_monitor, scoped_role;
+
+	/* Set while a Lua reload applies its configs: the reload reconfigures input once at the
+	 * end, so the order of keyboard keys cannot matter. */
+	bool defer_input;
 };
 
 struct shale_rule {
@@ -1647,8 +1651,11 @@ bool shale_bindings_add(struct shale_server *server, const char *combo, char **a
 			char *err, size_t errlen);
 /* True when combo parses as a binding; else false with the reason in err. */
 bool shale_binding_check(const char *combo, char *err, size_t errlen);
-/* True when xkbcommon compiles a keymap from names (NULL fields use the defaults). */
-bool shale_input_keymap_compiles(const struct xkb_rule_names *names);
+/* Reads one config value for a check that runs before the value is stored. */
+typedef const char *(*shale_setting_get)(void *ctx, const char *key);
+/* True when the input and keyboard settings read through get are valid and their keymap
+ * compiles: the same checks shale_input_reconfigure makes. */
+bool shale_input_settings_valid(shale_setting_get get, void *ctx);
 bool shale_bindings_add_lua(struct shale_server *server, const char *combo, char **argv, int argc,
 			    char *err, size_t errlen);
 bool shale_bindings_remove(struct shale_server *server, const char *combo);

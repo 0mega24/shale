@@ -380,7 +380,7 @@ static bool config_set(struct shale_server *server, const char *key, bool from_l
 	snprintf(e->value, sizeof(e->value), "%s", value);
 	e->from_lua = from_lua;
 	if ((!strncmp(key, "keyboard.", 9) || !strncmp(key, "input.", 6)) &&
-	    !shale_input_reconfigure(server)) {
+	    !server->config.defer_input && !shale_input_reconfigure(server)) {
 		snprintf(e->value, sizeof(e->value), "%s", previous);
 		e->from_lua = previous_lua;
 		return false;

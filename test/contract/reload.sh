@@ -22,7 +22,16 @@ done
 
 "$SHALEC_BIN" subscribe config_reload_error >"$RELOAD_EVENTS" 2>&1 &
 reload_sub=$!
-sleep 0.2
+# Warm up: repeat a bad reload until the subscriber reports one, so it is surely connected.
+i=0
+until grep -q config_reload_error "$RELOAD_EVENTS"; do
+	printf 'bind("super+NotAKey", "true")\n' >"$RELOAD_INIT"
+	reload_and_settle
+	sleep 0.1
+	i=$((i + 1))
+	[ "$i" -gt 30 ] && { fail "reload: subscriber never saw a config_reload_error"; break; }
+done
+reload_layout=$("$SHALEC_BIN" config keyboard.layout)
 
 # reload_expect_error <case> <init.lua text> <text the event must contain>
 reload_expect_error() {
@@ -35,11 +44,16 @@ reload_expect_error() {
 		[ "$i" -gt 50 ] && { fail "reload: $1: no config_reload_error event"; return; }
 		sleep 0.05
 	done
+	sleep 0.2
+	[ "$(grep -c config_reload_error "$RELOAD_EVENTS")" -eq $((before + 1)) ] ||
+		fail "reload: $1: expected one config_reload_error event"
 	grep config_reload_error "$RELOAD_EVENTS" | tail -n 1 | grep -q "$3" ||
 		fail "reload: $1: event does not name '$3': $(tail -n 1 "$RELOAD_EVENTS")"
 	out=$("$SHALEC_BIN" config easymotion.font)
 	[ "$out" = "reload-good" ] || fail "reload: $1 changed easymotion.font to '$out'"
 	"$SHALEC_BIN" wm --binds | grep -q "super+F9" || fail "reload: $1 dropped the old binding"
+	out=$("$SHALEC_BIN" config keyboard.layout)
+	[ "$out" = "$reload_layout" ] || fail "reload: $1 changed keyboard.layout to '$out'"
 }
 
 reload_expect_error "bad binding" \
@@ -47,6 +61,19 @@ reload_expect_error "bad binding" \
 reload_expect_error "bad keyboard layout" \
 	'config("easymotion.font", "reload-bad")\nconfig{["keyboard.layout"] = "nosuchlayout"}\n' \
 	"init.lua:2"
+
+# A valid layout set applies whole, whatever order the keys come in: the variant alone does not
+# compile with the default layout.
+printf 'config("keyboard.variant", "phonetic")\nconfig("keyboard.layout", "ru")\n' >"$RELOAD_INIT"
+reload_and_settle
+i=0
+until [ "$("$SHALEC_BIN" config keyboard.layout)" = "ru" ]; do
+	i=$((i + 1))
+	[ "$i" -gt 50 ] && { fail "reload: ru phonetic layout not applied"; break; }
+	sleep 0.05
+done
+out=$("$SHALEC_BIN" config keyboard.variant)
+[ "$out" = "phonetic" ] || fail "reload: keyboard.variant dropped by key order: '$out'"
 
 kill "$reload_sub" 2>/dev/null
 wait "$reload_sub" 2>/dev/null
