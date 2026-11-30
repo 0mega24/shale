@@ -493,7 +493,7 @@ static void test_config_schema_rejects_bad_values(void) {
 	    "config(\"border_width\", \"banana\")",	 /* not a number */
 	    "config(\"border_width\", \"5px\")",	 /* trailing text */
 	    "config(\"border_width\", \"99999999999\")", /* int overflow */
-	    "config(\"border_width\", 1e20)",		     /* Lua writes 1e+20 */
+	    "config(\"border_width\", 1e20)",		 /* Lua writes 1e+20 */
 	    "config(\"split_ratio\", 0/0)",		 /* NaN */
 	    "config(\"split_ratio\", 1/0)",		 /* inf */
 	    "config(\"split_ratio\", \"0.5x\")",
