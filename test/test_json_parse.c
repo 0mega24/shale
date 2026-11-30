@@ -90,12 +90,12 @@ static void test_limits(void) {
 }
 
 static void test_duplicate_keys(void) {
-	/* Policy: the first key wins, so a later copy cannot replace a value seen earlier. */
+	/* Policy: the last key wins, the same as state.c loops that apply every member. */
 	char err[128];
 	struct json_value *v =
 	    json_parse("{\"type\":\"state\",\"type\":\"other\"}", err, sizeof(err));
 	CHECK(v != NULL);
-	CHECK(strcmp(json_object_get_string(v, "type"), "state") == 0);
+	CHECK(strcmp(json_object_get_string(v, "type"), "other") == 0);
 	json_free(v);
 }
 

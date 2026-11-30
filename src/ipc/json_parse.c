@@ -83,7 +83,7 @@ static bool read_hex4(struct parser *ps, unsigned int *cp) {
 }
 
 /* Reads a unicode escape after the 'u': a surrogate pair gives one code point. NUL and lone
- * surrogates are refused, so the result is valid UTF-8 that C strings can hold. */
+ * surrogates are refused, so an escape never ends a C string early or encodes a lone half. */
 static bool read_unicode_escape(struct parser *ps, unsigned int *cp) {
 	if (!read_hex4(ps, cp)) {
 		return false;
@@ -444,9 +444,10 @@ const struct json_value *json_object_get(const struct json_value *v, const char 
 	if (v == NULL || v->type != JSON_OBJECT) {
 		return NULL;
 	}
-	for (size_t i = 0; i < v->count; i++) {
-		if (strcmp(v->keys[i], key) == 0) {
-			return v->items[i];
+	/* Last key wins, as for callers that apply every member in order. */
+	for (size_t i = v->count; i > 0; i--) {
+		if (strcmp(v->keys[i - 1], key) == 0) {
+			return v->items[i - 1];
 		}
 	}
 	return NULL;
