@@ -236,7 +236,8 @@ static int handle_connection_data(int fd, uint32_t mask, void *data) {
 			break;
 		}
 
-		/* Each argument ends in NUL, so a payload with an open last argument is malformed. */
+		/* Each argument ends in NUL, so a payload with an open last argument is malformed.
+		 */
 		if ((payload_len > 0 && conn->inbuf[4 + payload_len - 1] != '\0') ||
 		    !is_valid_utf8(conn->inbuf + 4, payload_len)) {
 			ipc_server_close_connection(conn);
@@ -260,7 +261,8 @@ static int handle_connection_data(int fd, uint32_t mask, void *data) {
 		char errbuf[256];
 		struct ipc_response resp;
 		if (p < end) {
-			snprintf(errbuf, sizeof(errbuf), "too many arguments (max %d)", IPC_MAX_ARGV);
+			snprintf(errbuf, sizeof(errbuf), "too many arguments (max %d)",
+				 IPC_MAX_ARGV);
 			resp = (struct ipc_response){IPC_PARSE_ERROR, strdup(errbuf)};
 		} else if (!ipc_parse(argc, argv, &cmd, errbuf, sizeof(errbuf))) {
 			resp = (struct ipc_response){IPC_PARSE_ERROR, strdup(errbuf)};

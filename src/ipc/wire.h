@@ -2,6 +2,7 @@
 #ifndef SHALE_IPC_WIRE_H
 #define SHALE_IPC_WIRE_H
 
+#include <stddef.h>
 #include <stdint.h>
 
 #define IPC_MAX_MESSAGE_SIZE ((size_t)1024 * 1024)
