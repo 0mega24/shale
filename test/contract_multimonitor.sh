@@ -363,6 +363,15 @@ case "$out" in
 	*) fail "targeted output configuration hit the wrong monitor: '$out'" ;;
 esac
 
+# wlroots re-places the auto-positioned first output; its monitor rect must follow (shale-60v).
+"$SHALEC_BIN" query -M --json | python3 -c '
+import json, sys
+a, b = (m["rectangle"] for m in json.load(sys.stdin))
+apart = (a["x"] + a["width"] <= b["x"] or b["x"] + b["width"] <= a["x"] or
+         a["y"] + a["height"] <= b["y"] or b["y"] + b["height"] <= a["y"])
+sys.exit(0 if apart else "monitor rects overlap: %s %s" % (a, b))
+' || fail "auto-positioned monitor kept a stale rect after a fixed position"
+
 "$SHALEC_BIN" monitor "$second_identity" --enabled false \
 	|| fail "disabling non-final output by identity failed"
 out=$("$SHALEC_BIN" query -M)
