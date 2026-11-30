@@ -615,13 +615,17 @@ static void migrate_floating_toplevels(struct shale_server *server,
 	}
 }
 
-/* A floating window belongs to a monitor by position: move the ones of m's desktops onto m. */
+/* A floating window belongs to a monitor by position: move the ones of m's desktops that sit
+ * elsewhere onto m. A monitor with no size yet has no place to move them to. */
 static void clamp_desktop_floating_toplevels(struct shale_server *server, struct shale_monitor *m) {
+	if (wlr_box_empty(&m->rectangle)) {
+		return;
+	}
 	struct shale_floating_entry *entry;
 	wl_list_for_each(entry, &server->floating.entries, link) {
 		struct shale_toplevel *toplevel = entry->toplevel;
 		if (toplevel == NULL || toplevel->node == NULL || entry->desktop == NULL ||
-		    entry->desktop->monitor != m) {
+		    entry->desktop->monitor != m || shale_toplevel_monitor(server, toplevel) == m) {
 			continue;
 		}
 		clamp_floating_toplevel(server, toplevel, m->rectangle);
