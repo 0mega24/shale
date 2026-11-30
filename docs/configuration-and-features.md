@@ -166,16 +166,23 @@ idle({
 
 ## Runtime configuration keys
 
-There are 84 compiled defaults. The config store currently accepts unknown
-keys and stores all values as strings. Typed readers are deliberately loose:
-integers use `atoi`, numbers use `atof`, and only `true`, `on`, and `1` are
-true for boolean reads. Most numeric safety is applied by the consumer through
-clamping or fallback, not while setting the value. Consequently a misspelled
-key is silently inert and an invalid value may coerce to zero. This is a known
-release-readiness gap, not a supported extension mechanism.
+Every key has a compiled default and a type in one schema (`src/config.c`). Lua `config()`,
+`config_for()`, monitor profiles and IPC `config` check each write against it. A write with an
+unknown key or a value that does not fit the type fails and changes nothing: in Lua the whole
+reload is rejected, over IPC the command returns an error.
 
-Colors use `#RRGGBB` or `#RRGGBBAA`. Malformed colors currently fall back to
-gray rather than rejecting the assignment.
+| Type | Accepted values |
+|---|---|
+| integer | decimal digits with an optional sign, in the 32-bit range, or empty |
+| number | a decimal number (no `nan`, `inf` or hex), or empty |
+| boolean | `true`, `false`, `on`, `off`, `1`, `0`, or empty |
+| color | `#RRGGBB` or `#RRGGBBAA` |
+| `bsp.overflow_policy` | `float` only |
+| text | any value |
+
+An empty number or boolean makes the reader use its built-in fallback. Keys with a runtime name
+part (`mirror.<output>`, `scratchpad.profile_<name>`, `animation.layer.<namespace>`) take text.
+Ranges are still applied by the consumer through clamping.
 
 ### Tree, layout, navigation, and pointer
 

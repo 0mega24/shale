@@ -150,8 +150,14 @@ with tempfile.TemporaryDirectory(prefix='shale-desktop-protocols-') as runtime:
             assert window()['rectangle'] == physical, window()
             command('unfullscreen')
             command('keyboard-release')
-            for value in ['-5', 'junk', '2147483648']:
-                ipc('config', '-m', 'HEADLESS-1', 'underscan.left', value)
+            ipc('config', '-m', 'HEADLESS-1', 'underscan.left', '-5')
+            assert monitor()['content_rectangle'] == physical, monitor()
+            # Not an int: the config schema refuses the write (shale-bf9.7).
+            for value in ['junk', '2147483648']:
+                bad = subprocess.run([env['SHALEC_BIN'], 'config', '-m', 'HEADLESS-1',
+                                      'underscan.left', value], env=env, text=True,
+                                     capture_output=True, timeout=5)
+                assert bad.returncode != 0, (value, bad.stdout)
                 assert monitor()['content_rectangle'] == physical, monitor()
             ipc('config', '-m', 'HEADLESS-1', 'underscan.left', '2147483647')
             ipc('config', '-m', 'HEADLESS-1', 'underscan.right', '2147483647')
