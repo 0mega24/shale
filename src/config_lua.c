@@ -354,8 +354,8 @@ static int l_config_for(lua_State *L) {
 		return luaL_error(L, "xwayland.enabled cannot be scoped");
 	}
 	check_config_kv(L, (struct shale_config_kv){key, val});
-	stage_config_kv(L, (struct shale_config_kv){key, val},
-			PENDING_CONFIG_MONITOR_OR_DESKTOP, scope);
+	stage_config_kv(L, (struct shale_config_kv){key, val}, PENDING_CONFIG_MONITOR_OR_DESKTOP,
+			scope);
 	return 0;
 }
 
@@ -1011,8 +1011,9 @@ static bool check_keymap(struct shale_lua_pending *pending, char *err, size_t er
 	}
 	struct xkb_rule_names names = {values[0], values[1], values[2], values[3], values[4]};
 	if (!shale_input_keymap_compiles(&names)) {
-		snprintf(err, errlen, "%s keyboard settings do not compile to a keymap (layout '%s')",
-			 where, values[2] != NULL ? values[2] : "");
+		snprintf(err, errlen,
+			 "%s keyboard settings do not compile to a keymap (layout '%s')", where,
+			 values[2] != NULL ? values[2] : "");
 		return false;
 	}
 	return true;
