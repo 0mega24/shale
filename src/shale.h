@@ -472,14 +472,21 @@ struct shale_event {
 
 struct shale_ipc_connection {
 	struct shale_server *server;
-	int fd;
 	struct wl_event_source *source;
 	unsigned char *inbuf;
 	size_t inbuf_len;
 	size_t inbuf_cap;
+	unsigned char *outbuf;
+	size_t outbuf_off;
+	size_t outbuf_len;
+	size_t outbuf_cap;
+	bool close_when_flushed;
+	bool busy;
+	bool dead;
 	bool subscribed;
 	bool json;
 	char event_filter[32][32];
+	int fd;
 	int event_filter_count;
 	struct wl_list link;
 };
@@ -1767,6 +1774,9 @@ const char *ipc_event_type_name(enum shale_event_type type);
 bool shale_ipc_init(struct shale_server *server);
 void shale_ipc_finish(struct shale_server *server);
 void ipc_server_close_connection(struct shale_ipc_connection *conn);
+struct iovec;
+/* Writes what the socket takes now and queues the rest. False when it closed the connection. */
+bool ipc_server_send(struct shale_ipc_connection *conn, const struct iovec *iov, int iovcnt);
 
 bool shale_constraints_init(struct shale_server *server);
 void shale_constraints_finish(struct shale_server *server);

@@ -1,9 +1,11 @@
+#define _GNU_SOURCE /* accept4 */
 #include <errno.h>
 #include <signal.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <sys/socket.h>
+#include <sys/uio.h>
 #include <sys/un.h>
 #include <unistd.h>
 
@@ -11,6 +13,8 @@
 
 #define MAX_ARGV 64
 #define MAX_MESSAGE_SIZE (1u * 1024 * 1024)
+/* A reader that falls this far behind is disconnected, so it cannot hold shale's memory. */
+#define MAX_QUEUED_OUTPUT ((size_t)16 * 1024 * 1024)
 
 /* RFC 3629: validates the raw byte stream, including embedded NULs (valid
  * one-byte code points used here as argv separators). */
@@ -58,45 +62,127 @@ static bool is_valid_utf8(const uint8_t *buf, size_t len) {
 }
 
 void ipc_server_close_connection(struct shale_ipc_connection *conn) {
+	/* A command runs on this connection: its handler closes it when the command returns. */
+	if (conn->busy) {
+		conn->dead = true;
+		return;
+	}
 	wl_list_remove(&conn->link);
 	if (conn->source != NULL) {
 		wl_event_source_remove(conn->source);
 	}
 	close(conn->fd);
 	free(conn->inbuf);
+	free(conn->outbuf);
 	free(conn);
 }
 
-static bool write_all(int fd, const void *buf, size_t len) {
-	const char *p = buf;
-	size_t left = len;
-	while (left > 0) {
-		ssize_t n = write(fd, p, left);
-		if (n < 0) {
-			if (errno == EINTR) {
-				continue;
-			}
-			return false;
-		}
-		if (n == 0) {
-			return false;
-		}
-		p += n;
-		left -= (size_t)n;
+static void update_events(struct shale_ipc_connection *conn) {
+	if (conn->source == NULL) {
+		return;
 	}
+	uint32_t mask = conn->close_when_flushed ? 0 : WL_EVENT_READABLE;
+	if (conn->outbuf_len > conn->outbuf_off) {
+		mask |= WL_EVENT_WRITABLE;
+	}
+	wl_event_source_fd_update(conn->source, mask);
+}
+
+/* Writes queued output. False when the connection failed or is done, and was closed. */
+static bool flush_output(struct shale_ipc_connection *conn) {
+	while (conn->outbuf_off < conn->outbuf_len) {
+		ssize_t n = write(conn->fd, conn->outbuf + conn->outbuf_off,
+				  conn->outbuf_len - conn->outbuf_off);
+		if (n < 0 && errno == EINTR) {
+			continue;
+		}
+		if (n < 0 && (errno == EAGAIN || errno == EWOULDBLOCK)) {
+			update_events(conn);
+			return true;
+		}
+		if (n <= 0) {
+			ipc_server_close_connection(conn);
+			return false;
+		}
+		conn->outbuf_off += (size_t)n;
+	}
+	conn->outbuf_off = 0;
+	conn->outbuf_len = 0;
+	if (conn->close_when_flushed) {
+		ipc_server_close_connection(conn);
+		return false;
+	}
+	update_events(conn);
 	return true;
 }
 
-static bool send_response(int fd, struct ipc_response *resp) {
+bool ipc_server_send(struct shale_ipc_connection *conn, const struct iovec *iov, int iovcnt) {
+	if (conn->dead) {
+		return false;
+	}
+	size_t total = 0;
+	for (int i = 0; i < iovcnt; i++) {
+		total += iov[i].iov_len;
+	}
+	size_t sent = 0;
+	/* Queued output goes first, so only an empty queue may write directly. */
+	if (conn->outbuf_len == conn->outbuf_off) {
+		ssize_t n = writev(conn->fd, iov, iovcnt);
+		if (n < 0 && errno != EAGAIN && errno != EWOULDBLOCK && errno != EINTR) {
+			ipc_server_close_connection(conn);
+			return false;
+		}
+		if (n > 0) {
+			sent = (size_t)n;
+		}
+	}
+	if (sent == total) {
+		return true;
+	}
+	size_t need = total - sent;
+	size_t queued = conn->outbuf_len - conn->outbuf_off;
+	/* A command connection queues one response of any size; only a subscriber can fall behind
+	 * without end. */
+	if (conn->subscribed && queued + need > MAX_QUEUED_OUTPUT) {
+		ipc_server_close_connection(conn);
+		return false;
+	}
+	if (conn->outbuf_len + need > conn->outbuf_cap && conn->outbuf_off > 0) {
+		memmove(conn->outbuf, conn->outbuf + conn->outbuf_off, queued);
+		conn->outbuf_off = 0;
+		conn->outbuf_len = queued;
+	}
+	if (conn->outbuf_len + need > conn->outbuf_cap) {
+		size_t cap = conn->outbuf_cap * 2;
+		if (cap < conn->outbuf_len + need) {
+			cap = conn->outbuf_len + need;
+		}
+		conn->outbuf = shale_xrealloc(conn->outbuf, cap);
+		conn->outbuf_cap = cap;
+	}
+	for (int i = 0; i < iovcnt; i++) {
+		size_t skip = sent < iov[i].iov_len ? sent : iov[i].iov_len;
+		sent -= skip;
+		if (skip == iov[i].iov_len) {
+			continue; /* written already, or empty (a response without payload) */
+		}
+		memcpy(conn->outbuf + conn->outbuf_len, (const char *)iov[i].iov_base + skip,
+		       iov[i].iov_len - skip);
+		conn->outbuf_len += iov[i].iov_len - skip;
+	}
+	update_events(conn);
+	return true;
+}
+
+static bool send_response(struct shale_ipc_connection *conn, struct ipc_response *resp) {
 	uint8_t status = (uint8_t)resp->status;
 	uint32_t len = 0;
 	if (resp->payload != NULL) {
 		len = (uint32_t)strlen(resp->payload);
 	}
-	if (!write_all(fd, &status, sizeof(status)) || !write_all(fd, &len, sizeof(len))) {
-		return false;
-	}
-	return len == 0 || write_all(fd, resp->payload, len);
+	struct iovec iov[3] = {
+	    {&status, sizeof(status)}, {&len, sizeof(len)}, {resp->payload, len}};
+	return ipc_server_send(conn, iov, 3);
 }
 
 /* Signature fixed by wl_event_loop_fd_func_t. */
@@ -106,6 +192,12 @@ static int handle_connection_data(int fd, uint32_t mask, void *data) {
 
 	if (mask & (WL_EVENT_HANGUP | WL_EVENT_ERROR)) {
 		ipc_server_close_connection(conn);
+		return 0;
+	}
+	if ((mask & WL_EVENT_WRITABLE) && !flush_output(conn)) {
+		return 0;
+	}
+	if (!(mask & WL_EVENT_READABLE) || conn->close_when_flushed) {
 		return 0;
 	}
 
@@ -161,14 +253,21 @@ static int handle_connection_data(int fd, uint32_t mask, void *data) {
 		if (!ipc_parse(argc, argv, &cmd, errbuf, sizeof(errbuf))) {
 			resp = (struct ipc_response){IPC_PARSE_ERROR, strdup(errbuf)};
 		} else {
+			conn->busy = true;
 			resp = ipc_exec(conn->server, &cmd, conn);
+			conn->busy = false;
+		}
+		if (conn->dead) {
+			free(resp.payload);
+			free(payload);
+			ipc_server_close_connection(conn);
+			return 0;
 		}
 
-		bool sent = send_response(conn->fd, &resp);
+		bool sent = send_response(conn, &resp);
 		free(resp.payload);
 		free(payload);
 		if (!sent) {
-			ipc_server_close_connection(conn);
 			return 0;
 		}
 
@@ -177,7 +276,9 @@ static int handle_connection_data(int fd, uint32_t mask, void *data) {
 		conn->inbuf_len -= consumed;
 
 		if (!conn->subscribed) {
-			ipc_server_close_connection(conn);
+			/* One command per connection: close once the response is out. */
+			conn->close_when_flushed = true;
+			flush_output(conn);
 			return 0;
 		}
 	}
@@ -191,7 +292,7 @@ static int handle_accept(int fd, uint32_t mask, void *data) {
 	struct shale_server *server = data;
 	(void)mask;
 
-	int client_fd = accept(fd, NULL, NULL);
+	int client_fd = accept4(fd, NULL, NULL, SOCK_NONBLOCK | SOCK_CLOEXEC);
 	if (client_fd < 0) {
 		return 0;
 	}

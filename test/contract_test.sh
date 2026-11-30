@@ -32,7 +32,7 @@ CLIENT_PID3=""
 SUB_PID=""
 
 cleanup() {
-	[ -n "$SUB_PID" ] && kill "$SUB_PID" 2>/dev/null
+	[ -n "$SUB_PID" ] && kill -CONT "$SUB_PID" 2>/dev/null && kill "$SUB_PID" 2>/dev/null
 	[ -n "$CLIENT_PID" ] && kill "$CLIENT_PID" 2>/dev/null
 	[ -n "$CLIENT_PID2" ] && kill "$CLIENT_PID2" 2>/dev/null
 	[ -n "$CLIENT_PID3" ] && kill "$CLIENT_PID3" 2>/dev/null
@@ -50,6 +50,7 @@ shale_start "$SHALE_BIN"
 . "$SCRIPT_DIR/contract/wm.sh"
 . "$SCRIPT_DIR/contract/rule.sh"
 . "$SCRIPT_DIR/contract/subscribe.sh"
+. "$SCRIPT_DIR/contract/queue.sh"
 . "$SCRIPT_DIR/contract/monitor.sh"
 . "$SCRIPT_DIR/contract/monitor_hotplug.sh"
 . "$SCRIPT_DIR/contract/hotplug_park.sh"
