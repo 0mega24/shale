@@ -489,7 +489,7 @@ static void test_startup_falls_back_to_default_after_failed_apply(void) {
  * whole reload and changes nothing. */
 static void test_config_schema_rejects_bad_values(void) {
 	static const char *const bad[] = {
-	    "config(\"border_widht\", 5)",		 /* unknown key */
+	    "config(\"no_such.key\", 5)",		 /* unknown key */
 	    "config(\"border_width\", \"banana\")",	 /* not a number */
 	    "config(\"border_width\", \"5px\")",	 /* trailing text */
 	    "config(\"border_width\", \"99999999999\")", /* int overflow */
@@ -502,7 +502,7 @@ static void test_config_schema_rejects_bad_values(void) {
 	    "config(\"focused_border_color\", \"red\")",
 	    "config(\"bsp.overflow_policy\", \"tile\")", /* float-only policy (F-14) */
 	    "config{border_width = \"wide\"}",
-	    "config_for(\"DEL:U2720Q:ABC123\", \"border_widht\", 5)",
+	    "config_for(\"DEL:U2720Q:ABC123\", \"no_such.key\", 5)",
 	    "config_for(\"DEL:U2720Q:ABC123\", \"border_width\", \"wide\")",
 	};
 	for (size_t i = 0; i < sizeof(bad) / sizeof(bad[0]); i++) {
@@ -520,7 +520,7 @@ static void test_config_schema_rejects_bad_values(void) {
 		}
 		const char *width = shale_config_get(&server, "border_width");
 		CHECK(width != NULL && strcmp(width, "3") == 0);
-		CHECK(shale_config_get(&server, "border_widht") == NULL);
+		CHECK(shale_config_get(&server, "no_such.key") == NULL);
 		teardown_server(&server);
 	}
 
