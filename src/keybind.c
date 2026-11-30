@@ -305,6 +305,13 @@ static bool bindings_add(struct shale_server *server, const char *combo, char **
 	return true;
 }
 
+bool shale_binding_check(const char *combo, char *err, size_t errlen) {
+	struct shale_binding *b = shale_xcalloc(1, sizeof(*b));
+	bool ok = parse_combo(combo, b, err, errlen);
+	free(b);
+	return ok;
+}
+
 bool shale_bindings_add(struct shale_server *server, const char *combo, char **argv, int argc,
 			char *err, size_t errlen) {
 	return bindings_add(server, combo, argv, argc, false, err, errlen);

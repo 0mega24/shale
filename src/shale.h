@@ -1645,6 +1645,10 @@ void shale_bindings_finish(struct shale_server *server);
 void shale_bindings_add_defaults(struct shale_server *server);
 bool shale_bindings_add(struct shale_server *server, const char *combo, char **argv, int argc,
 			char *err, size_t errlen);
+/* True when combo parses as a binding; else false with the reason in err. */
+bool shale_binding_check(const char *combo, char *err, size_t errlen);
+/* True when xkbcommon compiles a keymap from names (NULL fields use the defaults). */
+bool shale_input_keymap_compiles(const struct xkb_rule_names *names);
 bool shale_bindings_add_lua(struct shale_server *server, const char *combo, char **argv, int argc,
 			    char *err, size_t errlen);
 bool shale_bindings_remove(struct shale_server *server, const char *combo);

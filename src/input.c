@@ -42,20 +42,28 @@ static const char *xkb_option(struct shale_server *s, const char *key) {
 	const char *value = shale_config_get(s, key);
 	return value && value[0] ? value : NULL;
 }
+static struct xkb_keymap *compile_keymap(const struct xkb_rule_names *names) {
+	struct xkb_context *context = xkb_context_new(XKB_CONTEXT_NO_FLAGS);
+	if (!context) {
+		return NULL;
+	}
+	struct xkb_keymap *keymap =
+	    xkb_keymap_new_from_names(context, names, XKB_KEYMAP_COMPILE_NO_FLAGS);
+	xkb_context_unref(context);
+	return keymap;
+}
 static struct xkb_keymap *configured_keymap(struct shale_server *s) {
 	struct xkb_rule_names names = {.rules = xkb_option(s, "keyboard.rules"),
 				       .model = xkb_option(s, "keyboard.model"),
 				       .layout = xkb_option(s, "keyboard.layout"),
 				       .variant = xkb_option(s, "keyboard.variant"),
 				       .options = xkb_option(s, "keyboard.options")};
-	struct xkb_context *context = xkb_context_new(XKB_CONTEXT_NO_FLAGS);
-	if (!context) {
-		return NULL;
-	}
-	struct xkb_keymap *keymap =
-	    xkb_keymap_new_from_names(context, &names, XKB_KEYMAP_COMPILE_NO_FLAGS);
-	xkb_context_unref(context);
-	return keymap;
+	return compile_keymap(&names);
+}
+bool shale_input_keymap_compiles(const struct xkb_rule_names *names) {
+	struct xkb_keymap *keymap = compile_keymap(names);
+	xkb_keymap_unref(keymap);
+	return keymap != NULL;
 }
 static bool repeat_value(struct shale_server *s, const char *key, int fallback, int *out, int max) {
 	const char *text = shale_config_get(s, key);
