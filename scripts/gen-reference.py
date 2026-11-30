@@ -275,7 +275,7 @@ def config_model(sources):
     config_src = (SRC / 'config.c').read_text()
     table = re.search(r'defaults\[\] = \{(.*?)\n\};', config_src, re.S).group(1)
     defaults = {}
-    for m in re.finditer(r'\{\s*"([^"]+)"\s*,\s*((?:"[^"]*"\s*)+)\}', strip_comments(table)):
+    for m in re.finditer(r'\{\s*"([^"]+)"\s*,\s*((?:"[^"]*"\s*)+)(?:,\s*CONFIG_\w+\s*)?\}', strip_comments(table)):
         defaults[m.group(1)] = ''.join(re.findall(r'"([^"]*)"', m.group(2)))
     reserved = {m.group(2): m.group(1).strip() for m in re.finditer(
         r'/\* reserved: (.*?) \*/\s*\{\s*"([^"]+)"', table, re.S)}

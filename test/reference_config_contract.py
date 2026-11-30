@@ -28,7 +28,7 @@ config_dir.mkdir(parents=True)
 shutil.copy(ROOT / 'contrib/reference-config.lua', config_dir / 'init.lua')
 # Proves the file was evaluated rather than silently skipped.
 with open(config_dir / 'init.lua', 'a') as init:
-    init.write('config("reference.sentinel", "loaded")\n')
+    init.write('config("scratchpad.profile_reference_sentinel", "loaded")\n')
 env = dict(os.environ, XDG_RUNTIME_DIR=str(runtime),
            XDG_CONFIG_HOME=str(runtime / 'config'), WLR_BACKENDS='headless',
            WLR_RENDERER='gles2', WLR_LIBINPUT_NO_DEVICES='1')
@@ -60,7 +60,7 @@ try:
                   if 'lua' in line.lower() and ('error' in line.lower() or 'fail' in line.lower())]
     if lua_errors:
         failures.append(f'Lua reported errors: {lua_errors[:3]}')
-    sentinel = subprocess.run([SHALEC, 'config', 'reference.sentinel'], env=env,
+    sentinel = subprocess.run([SHALEC, 'config', 'scratchpad.profile_reference_sentinel'], env=env,
                               capture_output=True, text=True, timeout=5).stdout.strip()
     if sentinel != 'loaded':
         failures.append(f'init.lua was not evaluated (sentinel={sentinel!r})')

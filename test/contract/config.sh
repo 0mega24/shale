@@ -205,5 +205,5 @@ done
 out=$("$SHALEC_BIN" config border_width)
 [ "$out" = "7" ] || fail "config border_width changed by a rejected write: '$out'"
 "$SHALEC_BIN" config border_widht >/dev/null 2>&1 && fail "config border_widht exists after a rejected write"
-expect_fail "config -m focused border_width wide" "$SHALEC_BIN" config -m focused border_width wide
-expect_fail "config -m focused border_widht 5" "$SHALEC_BIN" config -m focused border_widht 5
+EXPECT_FAIL_CONTAINS="" expect_fail "config -m focused border_width wide" "$SHALEC_BIN" config -m focused border_width wide
+EXPECT_FAIL_CONTAINS="" expect_fail "config -m focused border_widht 5" "$SHALEC_BIN" config -m focused border_widht 5
