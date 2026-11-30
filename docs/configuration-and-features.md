@@ -82,8 +82,10 @@ and the standard Lua libraries are open, so a configuration may use normal Lua
 control flow and `require()` sibling modules. Evaluation is protected by
 `lua_pcall`.
 
-`SIGUSR1` reloads only the user path. A syntax/runtime error emits
-`config_reload_error` and keeps the previous live Lua-owned state. A successful
+`SIGUSR1` reloads only the user path. A syntax/runtime error, an invalid
+config value, a `bind()` chord that does not parse, or keyboard settings that
+do not compile to a keymap emit one `config_reload_error` that names the file
+and line, and keep the previous live Lua-owned state. A successful
 reload replaces Lua-owned configs, rules, bindings, profiles, monitor profiles,
 roles, groups, and idle entries. Direct IPC-owned configs, rules, and bindings
 survive. `autostart()` entries run only on initial startup.
