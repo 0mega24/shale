@@ -83,35 +83,48 @@ struct geometry {
 	int border;
 };
 
-static void assert_geometry(xcb_connection_t *c, xcb_window_t win, struct geometry want) {
-	int x = want.x, y = want.y, width = want.width, height = want.height;
-	int border = want.border;
-	usleep(150000);
+/* True when the window has the geometry and frame extents in want. Prints the mismatch when
+ * report is set. */
+static bool geometry_is(xcb_connection_t *c, xcb_window_t win, struct geometry want,
+			bool report) {
 	xcb_get_geometry_reply_t *g = xcb_get_geometry_reply(c, xcb_get_geometry(c, win), NULL);
-	if (!g || g->x != x || g->y != y || g->width != width || g->height != height ||
-	    g->border_width != 0) {
-		fprintf(stderr, "client geometry expected %d,%d %dx%d; got %d,%d %dx%d\n", x, y,
-			width, height, g ? g->x : 0, g ? g->y : 0, g ? g->width : 0,
-			g ? g->height : 0);
-		exit(5);
+	bool ok = g && g->x == want.x && g->y == want.y && g->width == want.width &&
+		  g->height == want.height && g->border_width == 0;
+	if (!ok && report) {
+		fprintf(stderr, "client geometry expected %d,%d %dx%d; got %d,%d %dx%d\n", want.x,
+			want.y, want.width, want.height, g ? g->x : 0, g ? g->y : 0,
+			g ? g->width : 0, g ? g->height : 0);
 	}
 	free(g);
+	if (!ok) {
+		return false;
+	}
 	xcb_get_property_reply_t *r = xcb_get_property_reply(
 	    c, xcb_get_property(c, 0, win, atom(c, "_NET_FRAME_EXTENTS"), XCB_ATOM_CARDINAL, 0, 4),
 	    NULL);
-	if (!r || xcb_get_property_value_length(r) != 16) {
-		fprintf(stderr, "missing frame extents\n");
-		exit(6);
+	ok = r && xcb_get_property_value_length(r) == 16;
+	for (int i = 0; ok && i < 4; i++) {
+		ok = ((uint32_t *)xcb_get_property_value(r))[i] == (uint32_t)want.border;
 	}
-	uint32_t *extents = xcb_get_property_value(r);
-	for (int i = 0; i < 4; i++) {
-		if (extents[i] != (uint32_t)border) {
-			fprintf(stderr, "frame extents %u expected %d\n", extents[i], border);
-			exit(7);
-		}
+	if (!ok && report) {
+		fprintf(stderr, "frame extents missing or not %d\n", want.border);
 	}
 	free(r);
+	return ok;
 }
+
+/* The WM answers at its own pace, so poll (up to 5 s) instead of a fixed sleep (shale-37h). */
+static void assert_geometry(xcb_connection_t *c, xcb_window_t win, struct geometry want) {
+	for (int i = 0; i < 100; i++) {
+		if (geometry_is(c, win, want, false)) {
+			return;
+		}
+		usleep(50000);
+	}
+	geometry_is(c, win, want, true);
+	exit(5);
+}
+
 static void set_motif(xcb_connection_t *c, xcb_window_t win, bool border) {
 	uint32_t hints[5] = {2, 0, border ? 1 : 0, 0, 0};
 	xcb_atom_t a = atom(c, "_MOTIF_WM_HINTS");
@@ -136,14 +149,20 @@ static void check_floating_geometry(xcb_connection_t *c, xcb_screen_t *screen,
 			    XCB_ATOM_WM_SIZE_HINTS, 32, 18, hints);
 	xcb_map_window(c, tool);
 	xcb_flush(c);
-	usleep(700000);
-	xcb_get_geometry_reply_t *initial =
-	    xcb_get_geometry_reply(c, xcb_get_geometry(c, tool), NULL);
-	if (!initial || initial->width != 200 || initial->height != 120) {
+	/* The fixed hints win over the 196x116 the window asked for; poll, the WM answers at its
+	 * own pace (shale-37h). */
+	bool fixed = false;
+	for (int i = 0; i < 100 && !fixed; i++) {
+		usleep(50000);
+		xcb_get_geometry_reply_t *g =
+		    xcb_get_geometry_reply(c, xcb_get_geometry(c, tool), NULL);
+		fixed = g && g->width == 200 && g->height == 120;
+		free(g);
+	}
+	if (!fixed) {
 		fprintf(stderr, "initial client size did not recover to fixed hints\n");
 		exit(8);
 	}
-	free(initial);
 	for (int i = 0; i < 4; i++) {
 		uint32_t geometry[] = {80, 90, 210, 130};
 		xcb_configure_window(c, tool,
@@ -151,18 +170,6 @@ static void check_floating_geometry(xcb_connection_t *c, xcb_screen_t *screen,
 					 XCB_CONFIG_WINDOW_WIDTH | XCB_CONFIG_WINDOW_HEIGHT,
 				     geometry);
 		xcb_flush(c);
-		usleep(100000);
-		xcb_get_geometry_reply_t *g =
-		    xcb_get_geometry_reply(c, xcb_get_geometry(c, tool), NULL);
-		if (!g || g->width != 200 || g->height != 120) {
-			fprintf(stderr,
-				"floating client size changed on "
-				"configure %d: %dx%d at %d,%d\n",
-				i, g ? g->width : 0, g ? g->height : 0, g ? g->x : 0, g ? g->y : 0);
-			free(g);
-			exit(4);
-		}
-		free(g);
 		assert_geometry(c, tool, (struct geometry){80, 90, 200, 120, 2});
 	}
 	uint32_t move_x = 100;
