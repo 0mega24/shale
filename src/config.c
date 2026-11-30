@@ -236,10 +236,18 @@ static bool value_fits(enum config_type type, const char *value) {
 bool shale_config_check(struct shale_config_kv kv, char *err, size_t errlen) {
 	const char *key = kv.key;
 	const char *value = kv.value;
-	/* A scoped key is "desktop:<id>:key", "monitor:<id>:key" or "role:<name>:key"; base keys
-	 * never contain ':'. */
-	const char *colon = strrchr(key, ':');
-	const char *base = colon != NULL ? colon + 1 : key;
+	/* A scoped key is "desktop:<id>:key", "monitor:<id>:key" or "role:<name>:key". The key
+	 * itself may hold ':' (mirror.MAKE:MODEL:SERIAL), so strip only these prefixes. */
+	static const char *const scopes[] = {"desktop:", "monitor:", "role:"};
+	const char *base = key;
+	for (size_t i = 0; i < sizeof(scopes) / sizeof(scopes[0]); i++) {
+		size_t len = strlen(scopes[i]);
+		const char *rest = strncmp(key, scopes[i], len) == 0 ? strchr(key + len, ':') : NULL;
+		if (rest != NULL) {
+			base = rest + 1;
+			break;
+		}
+	}
 	enum config_type type;
 	if (!lookup_type(base, &type)) {
 		snprintf(err, errlen, "unknown config key '%s'", base);
