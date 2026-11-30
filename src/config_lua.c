@@ -293,7 +293,7 @@ static void stage_config_kv(struct shale_lua_pending *pending, struct shale_conf
 /* Checks a config write when it is staged, so a bad key or value rejects the whole reload. */
 static void check_config_kv(lua_State *L, struct shale_config_kv kv) {
 	char err[128];
-	if (!shale_config_check(kv.key, kv.value, err, sizeof(err))) {
+	if (!shale_config_check(kv, err, sizeof(err))) {
 		luaL_error(L, "config: %s", err);
 	}
 }

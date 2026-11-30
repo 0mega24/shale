@@ -1697,7 +1697,7 @@ void shale_config_finish(struct shale_server *server);
 const char *shale_config_get(struct shale_server *server, const char *key);
 /* Checks key and value against the config schema. False with a message in err when the key is
  * unknown or the value does not fit its type. Every config write calls it. */
-bool shale_config_check(const char *key, const char *value, char *err, size_t errlen);
+bool shale_config_check(struct shale_config_kv kv, char *err, size_t errlen);
 bool shale_config_set(struct shale_server *server, const char *key, const char *value);
 bool shale_config_set_lua(struct shale_server *server, const char *key, const char *value);
 void shale_config_clear_lua_owned(struct shale_server *server);

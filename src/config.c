@@ -231,7 +231,9 @@ static bool value_fits(enum config_type type, const char *value) {
 	return false;
 }
 
-bool shale_config_check(const char *key, const char *value, char *err, size_t errlen) {
+bool shale_config_check(struct shale_config_kv kv, char *err, size_t errlen) {
+	const char *key = kv.key;
+	const char *value = kv.value;
 	/* A scoped key is "desktop:<id>:key", "monitor:<id>:key" or "role:<name>:key"; base keys
 	 * never contain ':'. */
 	const char *colon = strrchr(key, ':');
@@ -354,7 +356,7 @@ const char *shale_config_get(struct shale_server *server, const char *key) {
 static bool config_set(struct shale_server *server, const char *key, bool from_lua,
 		       const char *value) {
 	char err[128];
-	if (!shale_config_check(key, value, err, sizeof(err))) {
+	if (!shale_config_check((struct shale_config_kv){key, value}, err, sizeof(err))) {
 		return false;
 	}
 	struct shale_config_entry *e = find_entry(server, key);
