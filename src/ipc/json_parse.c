@@ -1,4 +1,5 @@
 #include <ctype.h>
+#include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -6,11 +7,17 @@
 #include "json_parse.h"
 #include "log.h"
 
+/* Bounds for untrusted input: recursion depth and total memory. */
+#define JSON_MAX_DEPTH 64
+#define JSON_MAX_NODES 1000000
+
 struct parser {
 	const char *p;
 	char *err;
 	size_t errlen;
 	bool failed;
+	unsigned int depth;
+	size_t nodes;
 };
 
 static void fail(struct parser *ps, const char *msg) {
@@ -42,8 +49,13 @@ static void append_utf8(char **buf, size_t *len, size_t *cap, unsigned int cp) {
 	} else if (cp <= 0x7FF) {
 		enc[n++] = (char)(0xC0 | (cp >> 6));
 		enc[n++] = (char)(0x80 | (cp & 0x3F));
-	} else {
+	} else if (cp <= 0xFFFF) {
 		enc[n++] = (char)(0xE0 | (cp >> 12));
+		enc[n++] = (char)(0x80 | ((cp >> 6) & 0x3F));
+		enc[n++] = (char)(0x80 | (cp & 0x3F));
+	} else {
+		enc[n++] = (char)(0xF0 | (cp >> 18));
+		enc[n++] = (char)(0x80 | ((cp >> 12) & 0x3F));
 		enc[n++] = (char)(0x80 | ((cp >> 6) & 0x3F));
 		enc[n++] = (char)(0x80 | (cp & 0x3F));
 	}
@@ -53,6 +65,55 @@ static void append_utf8(char **buf, size_t *len, size_t *cap, unsigned int cp) {
 	}
 	memcpy(*buf + *len, enc, n);
 	*len += n;
+}
+
+/* Reads the 4 hex digits of a unicode escape. */
+static bool read_hex4(struct parser *ps, unsigned int *cp) {
+	*cp = 0;
+	for (int i = 0; i < 4; i++) {
+		unsigned char h = (unsigned char)ps->p[i];
+		if (!isxdigit(h)) {
+			fail(ps, "invalid \\u escape");
+			return false;
+		}
+		*cp = (*cp << 4) | (unsigned int)(isdigit(h) ? h - '0' : (tolower(h) - 'a' + 10));
+	}
+	ps->p += 4;
+	return true;
+}
+
+/* Reads a unicode escape after the 'u': a surrogate pair gives one code point. NUL and lone
+ * surrogates are refused, so an escape never ends a C string early or encodes a lone half. */
+static bool read_unicode_escape(struct parser *ps, unsigned int *cp) {
+	if (!read_hex4(ps, cp)) {
+		return false;
+	}
+	if (*cp == 0) {
+		fail(ps, "\\u0000 is not allowed");
+		return false;
+	}
+	if (*cp >= 0xDC00 && *cp <= 0xDFFF) {
+		fail(ps, "lone low surrogate");
+		return false;
+	}
+	if (*cp < 0xD800 || *cp > 0xDBFF) {
+		return true;
+	}
+	unsigned int low;
+	if (ps->p[0] != '\\' || ps->p[1] != 'u') {
+		fail(ps, "lone high surrogate");
+		return false;
+	}
+	ps->p += 2;
+	if (!read_hex4(ps, &low)) {
+		return false;
+	}
+	if (low < 0xDC00 || low > 0xDFFF) {
+		fail(ps, "lone high surrogate");
+		return false;
+	}
+	*cp = 0x10000 + ((*cp - 0xD800) << 10) + (low - 0xDC00);
+	return true;
 }
 
 static char *parse_string_raw(struct parser *ps) {
@@ -112,17 +173,11 @@ static char *parse_string_raw(struct parser *ps) {
 				break;
 			case 'u': {
 				ps->p++;
-				unsigned int cp = 0;
-				for (int i = 0; i < 4; i++) {
-					if (!isxdigit((unsigned char)ps->p[i])) {
-						fail(ps, "invalid \\u escape");
-						free(buf);
-						return NULL;
-					}
-					char hex[2] = {ps->p[i], '\0'};
-					cp = (cp << 4) | (unsigned int)strtoul(hex, NULL, 16);
+				unsigned int cp;
+				if (!read_unicode_escape(ps, &cp)) {
+					free(buf);
+					return NULL;
 				}
-				ps->p += 4;
 				append_utf8(&buf, &len, &cap, cp);
 				break;
 			}
@@ -237,14 +292,64 @@ static struct json_value *parse_array(struct parser *ps) {
 	}
 }
 
+/* RFC 8259 number grammar; strtod alone also takes 01, 1., hex, inf and nan. */
+static const char *number_end(const char *q) {
+	if (*q == '-') {
+		q++;
+	}
+	if (*q == '0') {
+		q++;
+	} else if (isdigit((unsigned char)*q)) {
+		while (isdigit((unsigned char)*q)) {
+			q++;
+		}
+	} else {
+		return NULL;
+	}
+	if (*q == '.') {
+		q++;
+		if (!isdigit((unsigned char)*q)) {
+			return NULL;
+		}
+		while (isdigit((unsigned char)*q)) {
+			q++;
+		}
+	}
+	if (*q == 'e' || *q == 'E') {
+		q++;
+		if (*q == '+' || *q == '-') {
+			q++;
+		}
+		if (!isdigit((unsigned char)*q)) {
+			return NULL;
+		}
+		while (isdigit((unsigned char)*q)) {
+			q++;
+		}
+	}
+	return q;
+}
+
+static struct json_value *parse_container(struct parser *ps, bool object) {
+	if (ps->depth == JSON_MAX_DEPTH) {
+		fail(ps, "nesting too deep");
+		return new_value(JSON_NULL);
+	}
+	ps->depth++;
+	struct json_value *v = object ? parse_object(ps) : parse_array(ps);
+	ps->depth--;
+	return v;
+}
+
 static struct json_value *parse_value(struct parser *ps) {
 	skip_ws(ps);
-	char c = *ps->p;
-	if (c == '{') {
-		return parse_object(ps);
+	if (++ps->nodes > JSON_MAX_NODES) {
+		fail(ps, "too many values");
+		return new_value(JSON_NULL);
 	}
-	if (c == '[') {
-		return parse_array(ps);
+	char c = *ps->p;
+	if (c == '{' || c == '[') {
+		return parse_container(ps, c == '{');
 	}
 	if (c == '"') {
 		struct json_value *v = new_value(JSON_STRING);
@@ -268,10 +373,15 @@ static struct json_value *parse_value(struct parser *ps) {
 		return new_value(JSON_NULL);
 	}
 	if (c == '-' || isdigit((unsigned char)c)) {
+		const char *grammar_end = number_end(ps->p);
 		char *end;
 		double d = strtod(ps->p, &end);
-		if (end == ps->p) {
+		if (grammar_end == NULL || end != grammar_end) {
 			fail(ps, "invalid number");
+			return new_value(JSON_NULL);
+		}
+		if (isinf(d)) {
+			fail(ps, "number out of range");
 			return new_value(JSON_NULL);
 		}
 		ps->p = end;
@@ -334,9 +444,10 @@ const struct json_value *json_object_get(const struct json_value *v, const char 
 	if (v == NULL || v->type != JSON_OBJECT) {
 		return NULL;
 	}
-	for (size_t i = 0; i < v->count; i++) {
-		if (strcmp(v->keys[i], key) == 0) {
-			return v->items[i];
+	/* Last key wins, as for callers that apply every member in order. */
+	for (size_t i = v->count; i > 0; i--) {
+		if (strcmp(v->keys[i - 1], key) == 0) {
+			return v->items[i - 1];
 		}
 	}
 	return NULL;
