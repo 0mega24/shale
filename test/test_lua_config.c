@@ -532,10 +532,13 @@ static void test_config_schema_rejects_bad_values(void) {
 		       "config(\"keyboard.layout\", \"\")\n"
 		       "config(\"animation.layer.dunst\", \"slide-right\")\n"
 		       "config(\"bsp.overflow_policy\", \"float\")\n"
+		       "config(\"mirror.DEL:U2720Q:ABC123\", \"primary\")\n"
 		       "config_for(\"DEL:U2720Q:ABC123\", \"border_width\", 6)\n");
 	CHECK(shale_lua_reload(&server));
 	CHECK(strcmp(shale_config_get(&server, "border_width"), "4") == 0);
 	CHECK(strcmp(shale_config_get(&server, "animation.layer.dunst"), "slide-right") == 0);
+	const char *mirror = shale_config_get(&server, "mirror.DEL:U2720Q:ABC123");
+	CHECK(mirror != NULL && strcmp(mirror, "primary") == 0);
 	teardown_server(&server);
 }
 
