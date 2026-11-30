@@ -29,8 +29,8 @@ SUB_PID=""
 python3 - "$SOCKET" <<'PY' || fail "queue: the self-subscribed client script failed"
 import socket, struct, sys, time
 def msg(*argv):
-    p = b"\0".join(a.encode() for a in argv)
-    return struct.pack("=I", len(p)) + p
+    p = b"".join(a.encode() + b"\0" for a in argv)
+    return struct.pack("<I", len(p)) + p
 s = socket.socket(socket.AF_UNIX)
 s.connect(sys.argv[1])
 s.sendall(msg("subscribe", "desktop_layout"))

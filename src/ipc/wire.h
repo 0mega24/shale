@@ -4,7 +4,7 @@
 
 #include <stdint.h>
 
-#define IPC_MAX_MESSAGE_SIZE (1u * 1024 * 1024)
+#define IPC_MAX_MESSAGE_SIZE ((size_t)1024 * 1024)
 #define IPC_MAX_ARGV 64
 
 static inline uint32_t ipc_get_le32(const unsigned char b[4]) {
