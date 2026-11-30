@@ -62,21 +62,25 @@ reload_expect_error "bad keyboard layout" \
 	'config("easymotion.font", "reload-bad")\nconfig{["keyboard.layout"] = "nosuchlayout"}\n' \
 	"init.lua:2"
 
-# A valid layout set applies whole, whatever order the keys come in: the variant alone does not
-# compile with the default layout.
-printf 'config("keyboard.variant", "phonetic")\nconfig("keyboard.layout", "ru")\n' >"$RELOAD_INIT"
+# A valid keyboard set applies whole, whatever the key order. From ru + phonetic (set over IPC),
+# layout fr comes first: fr + phonetic does not compile, fr + "" does.
+"$SHALEC_BIN" config keyboard.layout ru || fail "reload: config keyboard.layout ru failed"
+"$SHALEC_BIN" config keyboard.variant phonetic || fail "reload: config keyboard.variant failed"
+printf 'config("keyboard.layout", "fr")\nconfig("keyboard.variant", "")\n' >"$RELOAD_INIT"
 reload_and_settle
 i=0
-until [ "$("$SHALEC_BIN" config keyboard.layout)" = "ru" ]; do
+until [ "$("$SHALEC_BIN" config keyboard.variant)" = "" ]; do
 	i=$((i + 1))
-	[ "$i" -gt 50 ] && { fail "reload: ru phonetic layout not applied"; break; }
+	[ "$i" -gt 50 ] && { fail "reload: keyboard.variant not applied"; break; }
 	sleep 0.05
 done
-out=$("$SHALEC_BIN" config keyboard.variant)
-[ "$out" = "phonetic" ] || fail "reload: keyboard.variant dropped by key order: '$out'"
+out=$("$SHALEC_BIN" config keyboard.layout)
+[ "$out" = "fr" ] || fail "reload: keyboard.layout dropped by key order: '$out'"
 
 kill "$reload_sub" 2>/dev/null
 wait "$reload_sub" 2>/dev/null
 # An init.lua with no settings drops the Lua-owned state of this subject.
 printf -- '-- empty\n' >"$RELOAD_INIT"
 reload_and_settle
+"$SHALEC_BIN" config keyboard.variant "" >/dev/null
+"$SHALEC_BIN" config keyboard.layout "" >/dev/null
