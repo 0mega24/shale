@@ -1,3 +1,4 @@
+#define _POSIX_C_SOURCE 200809L /* stpcpy */
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -22,13 +23,12 @@ static bool parses(const char *text) {
 }
 
 static char *repeat(const char *head, const char *unit, size_t n, const char *tail) {
-	size_t hl = strlen(head), ul = strlen(unit), tl = strlen(tail);
-	char *s = malloc(hl + ul * n + tl + 1);
-	memcpy(s, head, hl);
+	char *s = malloc(strlen(head) + strlen(unit) * n + strlen(tail) + 1);
+	char *p = stpcpy(s, head);
 	for (size_t i = 0; i < n; i++) {
-		memcpy(s + hl + ul * i, unit, ul);
+		p = stpcpy(p, unit);
 	}
-	memcpy(s + hl + ul * n, tail, tl + 1);
+	stpcpy(p, tail);
 	return s;
 }
 
