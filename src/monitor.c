@@ -589,8 +589,8 @@ static int clamp_axis(int pos, int size, int min, int max) {
 static void clamp_floating_toplevel(struct shale_server *server, struct shale_toplevel *toplevel,
 				    struct wlr_box dest_box) {
 	struct shale_node *n = toplevel->node;
-	n->rectangle.x = clamp_axis(n->rectangle.x, n->rectangle.width, dest_box.x,
-				    dest_box.x + dest_box.width);
+	n->rectangle.x =
+	    clamp_axis(n->rectangle.x, n->rectangle.width, dest_box.x, dest_box.x + dest_box.width);
 	n->rectangle.y = clamp_axis(n->rectangle.y, n->rectangle.height, dest_box.y,
 				    dest_box.y + dest_box.height);
 	if (toplevel->scene_tree != NULL) {
