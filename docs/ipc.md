@@ -64,10 +64,13 @@ bytes  payload   (present only when length > 0)
 - `status = 2` — the grammar parsed but execution failed (bad selector, no
   matching node, etc). Payload is a one-line human-readable error.
 - Malformed frames (truncated length prefix, a length exceeding the 1 MiB
-  maximum message size, non-UTF-8 payload where UTF-8 is required) close
-  the connection rather than returning a status byte.
+  maximum message size, a payload whose last byte is not `\0`, non-UTF-8
+  payload where UTF-8 is required) close the connection rather than
+  returning a status byte.
+- A request with more than 64 arguments gets `status = 1`.
 
-Maximum message size: 1 MiB request, 1 MiB response payload.
+Maximum message size: 1 MiB request, 1 MiB response payload. A response
+that would exceed it is replaced by `status = 2` with `response too large`.
 
 ## 3. Protocol version
 
