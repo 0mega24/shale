@@ -1624,6 +1624,30 @@ static void test_unplug_monitor_migrates_floating_toplevel(void) {
 	teardown_server(&server);
 }
 
+/* A floating window on desktop d; the caller removes f->entry.link before teardown. */
+struct floating_window {
+	struct shale_node node;
+	struct shale_toplevel toplevel;
+	struct shale_floating_entry entry;
+};
+
+static void add_floating_window(struct shale_server *server, struct floating_window *f,
+				struct shale_desktop *d, struct wlr_box box) {
+	*f = (struct floating_window){0};
+	f->node.state = NODE_FLOATING;
+	f->node.rectangle = box;
+	f->toplevel.node = &f->node;
+	f->toplevel.floating_entry = &f->entry;
+	f->entry.toplevel = &f->toplevel;
+	f->entry.desktop = d;
+	wl_list_insert(&server->floating.entries, &f->entry.link);
+}
+
+static bool box_inside(struct wlr_box r, struct wlr_box m) {
+	return r.x >= m.x && r.y >= m.y && r.x + r.width <= m.x + m.width &&
+	       r.y + r.height <= m.y + m.height;
+}
+
 /* shale-bf9.23: 'group -m' on a parked role moves its desktops; they must point at the
  * destination, not at the parked monitor that reclaim frees. */
 static void test_reclaim_parked_role_moves_desktops(void) {
@@ -1644,6 +1668,8 @@ static void test_reclaim_parked_role_moves_desktops(void) {
 	server.mon = b;
 	shale_tree_insert_receptacle(&server);
 	struct shale_node *b_leaf = b_desk->root;
+	struct floating_window f;
+	add_floating_window(&server, &f, b_desk, (struct wlr_box){450, 40, 100, 100});
 
 	server.mon = a;
 	shale_monitor_unbind_output(&server, b);
@@ -1658,6 +1684,43 @@ static void test_reclaim_parked_role_moves_desktops(void) {
 		CHECK(d->monitor == a);
 	}
 	CHECK(shale_node_owning_desktop(&server, b_leaf) == b_desk);
+	/* shale-6tm: the reclaimed floating window must be on screen, not at x=450. */
+	CHECK(box_inside(f.node.rectangle, a->rectangle));
+	wl_list_remove(&f.entry.link);
+	teardown_server(&server);
+	shale_workspace_group_store_clear(&server);
+}
+
+/* shale-6tm: a floating window follows its collapsed role back to the reconnected monitor. */
+static void test_restore_role_moves_floating_window(void) {
+	struct shale_server server;
+	setup_server(&server, 300, 200);
+	shale_workspace_group_store_init(&server);
+
+	struct shale_output out_a = {0};
+	struct shale_output out_b = {0};
+	struct shale_monitor *a =
+	    shale_monitor_bind_output(&server, &out_a, "A", (struct wlr_box){0, 0, 300, 200});
+	struct shale_monitor *b =
+	    shale_monitor_bind_output(&server, &out_b, "B", (struct wlr_box){300, 0, 300, 200});
+	shale_monitor_role_declare(&server, (struct shale_identity_name){"x:y:B", "side"},
+				   ROLE_POLICY_COLLAPSE, NULL);
+	snprintf(b->role, sizeof(b->role), "%s", "side");
+	struct floating_window f;
+	add_floating_window(&server, &f, b->desk, (struct wlr_box){360, 40, 100, 100});
+
+	server.mon = a;
+	shale_monitor_unbind_output(&server, b);
+	CHECK(box_inside(f.node.rectangle, a->rectangle));
+
+	struct shale_output out_c = {0};
+	struct shale_monitor *c =
+	    shale_monitor_bind_output(&server, &out_c, "B", (struct wlr_box){300, 0, 300, 200});
+	shale_workspace_role_restore(&server, shale_monitor_role_find_by_name(&server, "side"), c);
+	CHECK(shale_toplevel_monitor(&server, &f.toplevel) == c);
+	CHECK(box_inside(f.node.rectangle, c->rectangle));
+
+	wl_list_remove(&f.entry.link);
 	teardown_server(&server);
 	shale_workspace_group_store_clear(&server);
 }
@@ -2037,6 +2100,7 @@ int main(void) {
 	test_floating_move_changes_desktop_at_monitor_center();
 	test_unplug_monitor_migrates_floating_toplevel();
 	test_reclaim_parked_role_moves_desktops();
+	test_restore_role_moves_floating_window();
 	test_desktop_with_floating_window_is_not_empty();
 	test_tree_find_fence();
 	test_tiled_keyboard_resize_adjusts_nearest_fence();
