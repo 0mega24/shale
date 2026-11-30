@@ -1691,6 +1691,31 @@ static void test_reclaim_parked_role_moves_desktops(void) {
 	shale_workspace_group_store_clear(&server);
 }
 
+/* shale-6tm review: the ownership pass moves only windows that sit on another monitor. */
+static void test_desktop_ownership_keeps_placed_floating_windows(void) {
+	struct shale_server server;
+	setup_server(&server, 300, 200);
+	struct shale_output out_a = {0};
+	struct shale_output out_b = {0};
+	struct shale_monitor *a =
+	    shale_monitor_bind_output(&server, &out_a, "A", (struct wlr_box){0, 0, 300, 200});
+	struct shale_monitor *b =
+	    shale_monitor_bind_output(&server, &out_b, "B", (struct wlr_box){300, 0, 0, 0});
+	struct floating_window overhang;
+	struct floating_window unsized;
+	add_floating_window(&server, &overhang, a->desk, (struct wlr_box){220, 40, 100, 100});
+	add_floating_window(&server, &unsized, b->desk, (struct wlr_box){360, 40, 100, 100});
+
+	shale_monitor_update_desktop_ownership(&server, a);
+	shale_monitor_update_desktop_ownership(&server, b);
+	CHECK(overhang.node.rectangle.x == 220); /* dragged half off its own monitor */
+	CHECK(unsized.node.rectangle.x == 360);	 /* the monitor has no size yet */
+
+	wl_list_remove(&overhang.entry.link);
+	wl_list_remove(&unsized.entry.link);
+	teardown_server(&server);
+}
+
 /* shale-6tm: a floating window follows its collapsed role back to the reconnected monitor. */
 static void test_restore_role_moves_floating_window(void) {
 	struct shale_server server;
@@ -2101,6 +2126,7 @@ int main(void) {
 	test_unplug_monitor_migrates_floating_toplevel();
 	test_reclaim_parked_role_moves_desktops();
 	test_restore_role_moves_floating_window();
+	test_desktop_ownership_keeps_placed_floating_windows();
 	test_desktop_with_floating_window_is_not_empty();
 	test_tree_find_fence();
 	test_tiled_keyboard_resize_adjusts_nearest_fence();
