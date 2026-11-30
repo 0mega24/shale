@@ -948,8 +948,28 @@ static void server_new_output(struct wl_listener *listener, void *data) {
 	shale_output_management_update(server);
 }
 
+/* wlroots re-places auto-positioned outputs when another output moves; follow every one. */
+static void handle_output_layout_change(struct wl_listener *listener, void *data) {
+	(void)data;
+	struct shale_server *server = wl_container_of(listener, server, output_layout_change);
+	struct shale_output *output;
+	wl_list_for_each(output, &server->outputs, link) {
+		if (output->monitor == NULL ||
+		    wlr_output_layout_get(server->output_layout, output->wlr_output) == NULL) {
+			continue;
+		}
+		struct wlr_box box;
+		wlr_output_layout_get_box(server->output_layout, output->wlr_output, &box);
+		if (!wlr_box_equal(&box, &output->monitor->rectangle)) {
+			shale_output_update_monitor_rect(server, output);
+		}
+	}
+}
+
 void shale_output_init(struct shale_server *server) {
 	wl_list_init(&server->outputs);
+	server->output_layout_change.notify = handle_output_layout_change;
+	wl_signal_add(&server->output_layout->events.change, &server->output_layout_change);
 	server->new_output.notify = server_new_output;
 	wl_signal_add(&server->backend->events.new_output, &server->new_output);
 	if (server->session != NULL) {
@@ -969,4 +989,5 @@ void shale_output_finish(struct shale_server *server) {
 		server->session_listener_attached = false;
 	}
 	wl_list_remove(&server->new_output.link);
+	wl_list_remove(&server->output_layout_change.link);
 }

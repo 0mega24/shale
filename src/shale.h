@@ -845,6 +845,7 @@ struct shale_server {
 	struct wlr_output_manager_v1 *output_manager;
 	struct wl_list outputs;
 	struct wl_listener new_output;
+	struct wl_listener output_layout_change;
 	struct wl_listener session_active;
 	struct wl_event_source *session_resume_idle;
 	struct wl_listener output_manager_apply;
