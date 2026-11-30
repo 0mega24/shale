@@ -72,6 +72,20 @@ results.append(("too_many_args_rejected",
                 reply[:1] == b"\x01" and b"too many arguments" in reply))
 s.close()
 
+# 6. Exactly 64 arguments is the limit, not past it: no "too many arguments" error.
+s = connect()
+payload = b"query\x00" + b"-M\x00" * 63
+s.sendall(struct.pack("<I", len(payload)) + payload)
+reply = b""
+while True:
+    chunk = s.recv(4096)
+    if not chunk:
+        break
+    reply += chunk
+results.append(("sixty_four_args_accepted",
+                len(reply) >= 5 and b"too many arguments" not in reply))
+s.close()
+
 with open(out_path, "w") as f:
     for name, ok in results:
         f.write("%s %s\n" % (name, "OK" if ok else "FAIL"))
