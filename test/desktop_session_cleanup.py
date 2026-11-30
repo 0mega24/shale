@@ -3,8 +3,13 @@
 import os
 import shutil
 import sys
+import types
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 os.environ['INPUT_DRIVER_BIN'] = shutil.which('false')  # the driver exits before it prints 'ready'
+try:
+    import PIL.Image  # noqa: F401
+except ImportError:  # this test never captures, so it must not skip where Pillow is missing (CI)
+    sys.modules['PIL'] = types.SimpleNamespace(Image=None)
 from desktop_session import DesktopSession
 
 session = DesktopSession()
