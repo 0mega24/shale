@@ -85,8 +85,7 @@ struct geometry {
 
 /* True when the window has the geometry and frame extents in want. Prints the mismatch when
  * report is set. */
-static bool geometry_is(xcb_connection_t *c, xcb_window_t win, struct geometry want,
-			bool report) {
+static bool geometry_is(xcb_connection_t *c, xcb_window_t win, struct geometry want, bool report) {
 	xcb_get_geometry_reply_t *g = xcb_get_geometry_reply(c, xcb_get_geometry(c, win), NULL);
 	bool ok = g && g->x == want.x && g->y == want.y && g->width == want.width &&
 		  g->height == want.height && g->border_width == 0;
