@@ -242,7 +242,8 @@ bool shale_config_check(struct shale_config_kv kv, char *err, size_t errlen) {
 	const char *base = key;
 	for (size_t i = 0; i < sizeof(scopes) / sizeof(scopes[0]); i++) {
 		size_t len = strlen(scopes[i]);
-		const char *rest = strncmp(key, scopes[i], len) == 0 ? strchr(key + len, ':') : NULL;
+		const char *rest =
+		    strncmp(key, scopes[i], len) == 0 ? strchr(key + len, ':') : NULL;
 		if (rest != NULL) {
 			base = rest + 1;
 			break;
