@@ -49,6 +49,29 @@ status = s.recv(1)
 results.append(("valid_frame_still_works", len(status) == 1))
 s.close()
 
+# 4. A payload that does not end in NUL is a malformed frame: close, no status byte.
+s = connect()
+payload = b"query\x00-M"
+s.sendall(struct.pack("<I", len(payload)) + payload)
+data = s.recv(16)
+results.append(("unterminated_closes", data == b""))
+s.close()
+
+# 5. More than 64 arguments: a parse error, not a silent cut to 64.
+s = connect()
+payload = b"query\x00" + b"-M\x00" * 64
+s.sendall(struct.pack("<I", len(payload)) + payload)
+s.settimeout(2)
+reply = b""
+while True:
+    chunk = s.recv(4096)
+    if not chunk:
+        break
+    reply += chunk
+results.append(("too_many_args_rejected",
+                reply[:1] == b"\x01" and b"too many arguments" in reply))
+s.close()
+
 with open(out_path, "w") as f:
     for name, ok in results:
         f.write("%s %s\n" % (name, "OK" if ok else "FAIL"))
@@ -62,4 +85,80 @@ else
 			fail "framing: $name"
 		fi
 	done < "$FRAMING_OUT"
+fi
+
+# shalec against a fake server with explicit little-endian byte fixtures.
+python3 - "$SHALEC_BIN" "$XDG_RUNTIME_DIR/framing-fake.sock" "$FRAMING_OUT.shalec" <<'PYEOF'
+import os
+import socket
+import subprocess
+import sys
+import threading
+
+shalec, sock_path, out_path = sys.argv[1], sys.argv[2], sys.argv[3]
+results = []
+
+
+def run(reply, args):
+    """Serve one connection: record the request, send reply bytes."""
+    if os.path.exists(sock_path):
+        os.unlink(sock_path)
+    srv = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+    srv.bind(sock_path)
+    srv.listen(1)
+    srv.settimeout(5)
+    got = {}
+
+    def serve():
+        try:
+            c, _ = srv.accept()
+        except OSError:
+            return
+        c.settimeout(5)
+        data = b""
+        while len(data) < 4 or len(data) < 4 + int.from_bytes(data[:4], "little"):
+            chunk = c.recv(65536)
+            if not chunk:
+                break
+            data += chunk
+        got["req"] = data
+        c.sendall(reply)
+        c.close()
+
+    t = threading.Thread(target=serve)
+    t.start()
+    env = dict(os.environ, SHALE_SOCKET=sock_path)
+    p = subprocess.run([shalec] + args, env=env, capture_output=True, timeout=10)
+    srv.close()
+    t.join(6)
+    return p, got.get("req")
+
+
+# Request length prefix is little-endian: 11 bytes is 0b 00 00 00.
+p, req = run(bytes([0x00, 0x05, 0x00, 0x00, 0x00]) + b"hello", ["query", "-M"])
+results.append(("shalec_request_le", req == bytes([0x0B, 0x00, 0x00, 0x00]) + b"query\x00-M\x00"))
+results.append(("shalec_response_le", p.returncode == 0 and p.stdout == b"hello"))
+
+# A response length over 1 MiB is refused before any read of the payload.
+p, _ = run(bytes([0x00, 0x00, 0x00, 0x20, 0x00]), ["query", "-M"])
+results.append(("shalec_oversized_response", p.returncode == 1 and b"too large" in p.stderr))
+
+# A request over 1 MiB is refused and never sent.
+p, req = run(b"", ["query"] + ["x" * 120000] * 9)
+results.append(("shalec_oversized_request",
+                p.returncode == 1 and b"request too large" in p.stderr and not req))
+
+with open(out_path, "w") as f:
+    for name, ok in results:
+        f.write("%s %s\n" % (name, "OK" if ok else "FAIL"))
+PYEOF
+
+if [ ! -f "$FRAMING_OUT.shalec" ]; then
+	fail "framing: shalec fixture harness produced no output"
+else
+	while read -r name result; do
+		if [ "$result" != "OK" ]; then
+			fail "framing: $name"
+		fi
+	done < "$FRAMING_OUT.shalec"
 fi
