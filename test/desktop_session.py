@@ -5,6 +5,7 @@ import re
 import select
 import signal
 import subprocess
+import sys
 import tempfile
 import time
 try:
@@ -55,6 +56,13 @@ class DesktopSession:
             time.sleep(.025)
 
     def __enter__(self):
+        try:
+            return self.start_session()
+        except BaseException:
+            self.__exit__(*sys.exc_info())  # Python calls __exit__ only after __enter__ returns
+            raise
+
+    def start_session(self):
         bus, _ = self.start(['dbus-daemon','--session','--nofork','--print-address=1'], 'bus', pipe=True)
         assert select.select([bus.stdout], [], [], 5)[0]
         self.env['DBUS_SESSION_BUS_ADDRESS'] = bus.stdout.readline().strip()
