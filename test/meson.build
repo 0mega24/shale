@@ -246,6 +246,9 @@ if wayland_client.found()
       depends: [shale_exe, shalec_exe, input_driver_exe, pattern_client_exe],
       env: {'SHALE_BIN': shale_exe.full_path(), 'SHALEC_BIN': shalec_exe.full_path(),
             'INPUT_DRIVER_BIN': input_driver_exe.full_path(), 'PATTERN_CLIENT_BIN': pattern_client_exe.full_path()})
+    test('desktop_session_cleanup', find_program('desktop_session_cleanup.py'),
+      suite: 'contract', timeout: 30, depends: [shale_exe, shalec_exe],
+      env: {'SHALE_BIN': shale_exe.full_path(), 'SHALEC_BIN': shalec_exe.full_path()})
     test('x11_overlay_input_render', find_program('x11_overlay_contract.py'),
       suite: 'contract', timeout: 30,
       depends: [shale_exe, shalec_exe, input_driver_exe, overlay_client_exe],
