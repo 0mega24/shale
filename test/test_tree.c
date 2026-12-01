@@ -904,6 +904,7 @@ static void test_subsurface_content_transform(void) {
 	top.anim.tracks = SHALE_ANIM_TRACK_SCALE;
 	node->rectangle.width = 50;
 	node->rectangle.height = 50;
+	top.anim.box_from = top.anim.box_to = node->rectangle;
 	shale_effects_apply_toplevel(&top);
 	CHECK(cs->buffer->dst_width == 50);
 	CHECK(ns->buffer->dst_width == 20);
@@ -929,6 +930,7 @@ static void test_subsurface_content_transform(void) {
 	CHECK(nx == 113 && ny == 65);
 	node->rectangle.width = 100;
 	node->rectangle.height = 100;
+	top.anim.box_from = top.anim.box_to = node->rectangle;
 	shale_effects_apply_toplevel(&top);
 	CHECK(cs->buffer->dst_width == 100);
 	CHECK(ns->buffer->node.x == 0 && ns->buffer->node.y == 0);
