@@ -520,6 +520,8 @@ bool shale_workspace_role_reclaim(struct shale_server *server, const char *role_
 
 	role->collapsed = false;
 
+	/* Show only dest's current desktop and move the reclaimed floating windows onto dest. */
+	shale_monitor_update_desktop_ownership(server, dest);
 	shale_tree_relayout_monitor(server, dest);
 
 	struct shale_event e = {0};
