@@ -118,6 +118,7 @@ struct content_transform_ctx {
 	int origin_x, origin_y;
 	int offset_x, offset_y;
 	int dest_w, dest_h;
+	int pad_x, pad_y;
 	double scale_x, scale_y;
 	int radius;
 };
@@ -157,6 +158,8 @@ static void apply_content_surface(struct wlr_surface *surface, int sx, int sy, v
 	if (height < 1) {
 		height = 1;
 	}
+	x += ctx->pad_x;
+	y += ctx->pad_y;
 	content->scale_x =
 	    surface->current.width > 0 ? (double)width / surface->current.width : 1.0;
 	content->scale_y =
@@ -224,6 +227,9 @@ static void sync_toplevel_content(struct shale_toplevel *toplevel, int dest_w, i
 	if (geo.width <= 0 || geo.height <= 0) {
 		return;
 	}
+	/* Scale only inside a scale animation; at rest a client that keeps its own size is drawn
+	 * at native size, centered when smaller and clipped when larger, never stretched. */
+	bool animating = toplevel->anim.active && (toplevel->anim.tracks & SHALE_ANIM_TRACK_SCALE);
 	struct content_transform_ctx ctx = {
 	    .toplevel = toplevel,
 	    .surface = surface,
@@ -231,8 +237,10 @@ static void sync_toplevel_content(struct shale_toplevel *toplevel, int dest_w, i
 	    .offset_y = geo.y,
 	    .dest_w = dest_w,
 	    .dest_h = dest_h,
-	    .scale_x = (double)dest_w / geo.width,
-	    .scale_y = (double)dest_h / geo.height,
+	    .pad_x = animating || geo.width >= dest_w ? 0 : (dest_w - geo.width) / 2,
+	    .pad_y = animating || geo.height >= dest_h ? 0 : (dest_h - geo.height) / 2,
+	    .scale_x = animating ? (double)dest_w / geo.width : 1.0,
+	    .scale_y = animating ? (double)dest_h / geo.height : 1.0,
 	    .radius = clamp_corner_radius(shale_toplevel_effective_corner_radius(toplevel),
 					  (struct shale_isize){dest_w, dest_h}),
 	};
@@ -397,6 +405,7 @@ static void animation_apply_one(struct shale_toplevel *toplevel, uint32_t now, b
 		struct wlr_box box = lerp_box(anim->box_from, anim->box_to, eased);
 		if (done) {
 			box = anim->box_to;
+			anim->active = false; /* the last frame draws the content at rest */
 		}
 		animation_apply_box(toplevel, box);
 	}
