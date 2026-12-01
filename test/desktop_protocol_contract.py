@@ -197,6 +197,15 @@ with tempfile.TemporaryDirectory(prefix='shale-desktop-protocols-') as runtime:
                         point = (box['x'] + 2, box['y'] + box['height'] // 2)
                         assert pixel(point) not in {(255, 0, 0), (0, 0, 255), (0, 255, 0)}, \
                             (state, redraw, box, point, pixel(point))
+            # A popup anchored at the geometry origin follows the centered content.
+            command('geometry-popup')
+            time.sleep(.2)
+            subprocess.run(['grim', '-t', 'ppm', str(path)], env=env, check=True,
+                           capture_output=True, timeout=5)
+            magic, size, maximum, pixels = path.read_bytes().split(b'\n', 3)
+            point = (content['x'] + 10, content['y'] + 10)
+            assert pixel(point) not in {(255, 0, 0), (0, 0, 255), (0, 255, 0)}, \
+                ('popup', box, point, pixel(point))
         if case == 'workspace-focus':
             command('keyboard-keepalive')
             window = next(w for w in json.loads(ipc('query', '--windows'))
