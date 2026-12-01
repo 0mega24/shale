@@ -813,6 +813,15 @@ static void toplevel_start_enter_animation(struct shale_toplevel *toplevel,
 		tracks &= ~SHALE_ANIM_TRACK_SCALE;
 	}
 	if (spec.duration_ms == 0 || tracks == 0) {
+		/* Only a hide sets on_complete; it would disable the window shown now. */
+		if (toplevel->anim.on_complete != NULL) {
+			toplevel->anim.on_complete = NULL;
+			if (have_box) {
+				shale_toplevel_apply_outer_box_immediate(toplevel, target);
+			}
+			toplevel->anim.active = false;
+			toplevel->anim.tracks = 0;
+		}
 		return;
 	}
 	struct shale_animation_state *anim = &toplevel->anim;
