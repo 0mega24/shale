@@ -209,8 +209,6 @@ static void test_instant_show_cancels_running_hide(void) {
 	CHECK(shale_fx_scene_init(&server));
 	shale_anim_profile_store_init(&server);
 	wl_list_init(&server.outputs);
-	shale_config_set(&server, "animation.window_close", "200");
-	shale_config_set(&server, "animation.window_open", "0");
 
 	shale_tree_insert_receptacle(&server);
 	struct shale_node *n = server.mon->desk->root;
@@ -226,6 +224,7 @@ static void test_instant_show_cancels_running_hide(void) {
 
 	shale_toplevel_start_hide_animation(&t, count_hide_done, &hidden);
 	CHECK(t.anim.active && hidden == 0);
+	shale_config_set(&server, "animation.profile", "none");
 	shale_toplevel_start_show_animation(&t);
 	CHECK(!t.anim.active);
 	CHECK(t.anim.on_complete == NULL);
