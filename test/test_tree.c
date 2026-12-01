@@ -195,6 +195,46 @@ static void test_swap_clients_animates_from_previous_locations(void) {
 	teardown_server(&server);
 }
 
+static void count_hide_done(struct shale_toplevel *toplevel, void *data) {
+	(void)toplevel;
+	++*(int *)data;
+}
+
+/* shale-2jy: a show with no animation cancels a hide that is still running. */
+static void test_instant_show_cancels_running_hide(void) {
+	struct shale_server server;
+	setup_server(&server, 200, 100);
+	server.scene = wlr_scene_create();
+	CHECK(server.scene != NULL);
+	CHECK(shale_fx_scene_init(&server));
+	shale_anim_profile_store_init(&server);
+	wl_list_init(&server.outputs);
+	shale_config_set(&server, "animation.window_close", "200");
+	shale_config_set(&server, "animation.window_open", "0");
+
+	shale_tree_insert_receptacle(&server);
+	struct shale_node *n = server.mon->desk->root;
+	struct shale_toplevel t = {.server = &server, .node = n};
+	t.scene_tree = wlr_scene_tree_create(shale_fx_layer(&server, SHALE_FX_TILED_NORMAL));
+	CHECK(t.scene_tree != NULL);
+	wl_list_init(&t.corner_masks);
+	t.corner_masks_initialized = true;
+	n->client = &t;
+	t.last_outer_box = n->rectangle;
+	t.has_outer_box = true;
+	int hidden = 0;
+
+	shale_toplevel_start_hide_animation(&t, count_hide_done, &hidden);
+	CHECK(t.anim.active && hidden == 0);
+	shale_toplevel_start_show_animation(&t);
+	CHECK(!t.anim.active);
+	CHECK(t.anim.on_complete == NULL);
+
+	wlr_scene_node_destroy(&server.scene->tree.node);
+	shale_anim_profile_store_finish(&server);
+	teardown_server(&server);
+}
+
 static void test_tiled_drop_box_uses_five_sway_zones(void) {
 	struct wlr_box target = {10, 20, 100, 100};
 	struct wlr_box preview;
@@ -2094,6 +2134,7 @@ int main(void) {
 	test_equalize_and_balance();
 	test_circulate();
 	test_swap_clients_animates_from_previous_locations();
+	test_instant_show_cancels_running_hide();
 	test_tiled_drop_box_uses_five_sway_zones();
 	test_edge_drop_changes_split_orientation();
 	test_edge_drop_rejects_invalid_split_locations();
