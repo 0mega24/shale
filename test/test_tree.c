@@ -898,7 +898,10 @@ static void test_subsurface_content_transform(void) {
 	CHECK(x == 50 && y == 50);
 
 	/* A visual resize scales descendants around the same geometry origin.
+	 * Only a scale animation scales content; at rest it keeps its native size (shale-pnd).
 	 */
+	top.anim.active = true;
+	top.anim.tracks = SHALE_ANIM_TRACK_SCALE;
 	node->rectangle.width = 50;
 	node->rectangle.height = 50;
 	shale_effects_apply_toplevel(&top);
@@ -929,6 +932,7 @@ static void test_subsurface_content_transform(void) {
 	shale_effects_apply_toplevel(&top);
 	CHECK(cs->buffer->dst_width == 100);
 	CHECK(ns->buffer->node.x == 0 && ns->buffer->node.y == 0);
+	top.anim = (struct shale_animation_state){0};
 	wlr_scene_node_destroy(&server.scene->tree.node);
 	struct wlr_surface *surfaces[] = {&root, &child, &nested, &popup};
 	for (size_t i = 0; i < 4; i++) {
