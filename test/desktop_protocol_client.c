@@ -2911,7 +2911,7 @@ int main(void) {
 			wl_surface_commit(surface);
 			wl_buffer_destroy(pattern);
 		} else if (!strcmp(command, "geometry-popup\n")) {
-			/* A grey popup at the window geometry origin; it stays mapped until exit. */
+			/* A grey popup at the geometry origin; it stays mapped until exit. */
 			struct xdg_positioner *positioner = xdg_wm_base_create_positioner(wm_base);
 			xdg_positioner_set_size(positioner, 40, 40);
 			xdg_positioner_set_anchor_rect(positioner, 0, 0, 1, 1);
@@ -2920,7 +2920,8 @@ int main(void) {
 			struct wl_surface *ps = wl_compositor_create_surface(compositor);
 			struct xdg_surface *px = xdg_wm_base_get_xdg_surface(wm_base, ps);
 			xdg_surface_add_listener(px, &xdg_surface_listener, NULL);
-			struct xdg_popup *popup = xdg_surface_get_popup(px, xdg_surface, positioner);
+			struct xdg_popup *popup =
+			    xdg_surface_get_popup(px, xdg_surface, positioner);
 			popup_configured = false;
 			xdg_popup_add_listener(popup, &popup_listener, NULL);
 			wl_surface_commit(ps);
