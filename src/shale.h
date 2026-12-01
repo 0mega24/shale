@@ -1014,6 +1014,10 @@ struct shale_toplevel {
 	char scratchpad_profile[64];
 
 	char animation_profile_override[64];
+
+	/* Offset of native-size content centered in its box; popups follow it (shale-pnd). */
+	int content_pad_x, content_pad_y;
+
 	struct wlr_box maximize_restore_box;
 	struct wlr_box scratchpad_box;
 	struct wlr_box last_outer_box;

@@ -244,6 +244,8 @@ static void sync_toplevel_content(struct shale_toplevel *toplevel, int dest_w, i
 	    .radius = clamp_corner_radius(shale_toplevel_effective_corner_radius(toplevel),
 					  (struct shale_isize){dest_w, dest_h}),
 	};
+	toplevel->content_pad_x = ctx.pad_x;
+	toplevel->content_pad_y = ctx.pad_y;
 	wlr_scene_node_coords(&toplevel->scene_tree->node, &ctx.origin_x, &ctx.origin_y);
 	wlr_scene_node_for_each_buffer(&toplevel->scene_tree->node, sync_content_buffer, &ctx);
 }
@@ -2539,6 +2541,11 @@ static void popup_sync_tree(struct shale_popup *popup) {
 	    popup->relative != NULL && wlr_scene_node_coords(&popup->relative->node, &x, &y);
 	wlr_scene_node_set_enabled(&popup->tree->node, visible);
 	if (visible) {
+		struct shale_toplevel *toplevel = popup->tree->node.data;
+		if (toplevel != NULL) {
+			x += toplevel->content_pad_x;
+			y += toplevel->content_pad_y;
+		}
 		wlr_scene_node_set_position(&popup->tree->node, x, y);
 	}
 }
