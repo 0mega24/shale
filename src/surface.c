@@ -813,6 +813,17 @@ static void toplevel_start_enter_animation(struct shale_toplevel *toplevel,
 		tracks &= ~SHALE_ANIM_TRACK_SCALE;
 	}
 	if (spec.duration_ms == 0 || tracks == 0) {
+		/* Only a hide sets on_complete; it would disable the window shown now. */
+		if (toplevel->anim.on_complete != NULL) {
+			toplevel->anim = (struct shale_animation_state){0};
+			/* Undo the partial fade and shrink of the cancelled hide. */
+			if (have_box && toplevel->node != NULL) {
+				shale_toplevel_apply_outer_box_immediate(toplevel, target);
+			} else if (have_box) {
+				animation_apply_box(toplevel, target);
+			}
+			shale_effects_apply_toplevel(toplevel);
+		}
 		return;
 	}
 	struct shale_animation_state *anim = &toplevel->anim;
