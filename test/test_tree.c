@@ -151,14 +151,25 @@ static void test_circulate(void) {
 	free_tree(root);
 }
 
+/* A server with a scene, effect layers and animation profiles. */
+static void setup_anim_server(struct shale_server *server, int w, int h) {
+	setup_server(server, w, h);
+	server->scene = wlr_scene_create();
+	CHECK(server->scene != NULL);
+	CHECK(shale_fx_scene_init(server));
+	shale_anim_profile_store_init(server);
+	wl_list_init(&server->outputs);
+}
+
+static void teardown_anim_server(struct shale_server *server) {
+	wlr_scene_node_destroy(&server->scene->tree.node);
+	shale_anim_profile_store_finish(server);
+	teardown_server(server);
+}
+
 static void test_swap_clients_animates_from_previous_locations(void) {
 	struct shale_server server;
-	setup_server(&server, 200, 100);
-	server.scene = wlr_scene_create();
-	CHECK(server.scene != NULL);
-	CHECK(shale_fx_scene_init(&server));
-	shale_anim_profile_store_init(&server);
-	wl_list_init(&server.outputs);
+	setup_anim_server(&server, 200, 100);
 
 	shale_tree_insert_receptacle(&server);
 	shale_tree_insert_receptacle(&server);
@@ -190,9 +201,7 @@ static void test_swap_clients_animates_from_previous_locations(void) {
 	CHECK(a.anim.box_to.x == right->rectangle.x);
 	CHECK(b.anim.box_from.x == b_from.x);
 	CHECK(b.anim.box_to.x == left->rectangle.x);
-	wlr_scene_node_destroy(&server.scene->tree.node);
-	shale_anim_profile_store_finish(&server);
-	teardown_server(&server);
+	teardown_anim_server(&server);
 }
 
 static void count_hide_done(struct shale_toplevel *toplevel, void *data) {
@@ -203,12 +212,7 @@ static void count_hide_done(struct shale_toplevel *toplevel, void *data) {
 /* shale-2jy: a show with no animation cancels a hide that is still running. */
 static void test_instant_show_cancels_running_hide(void) {
 	struct shale_server server;
-	setup_server(&server, 200, 100);
-	server.scene = wlr_scene_create();
-	CHECK(server.scene != NULL);
-	CHECK(shale_fx_scene_init(&server));
-	shale_anim_profile_store_init(&server);
-	wl_list_init(&server.outputs);
+	setup_anim_server(&server, 200, 100);
 
 	shale_tree_insert_receptacle(&server);
 	struct shale_node *n = server.mon->desk->root;
@@ -234,9 +238,7 @@ static void test_instant_show_cancels_running_hide(void) {
 	CHECK(t.anim.on_complete == NULL);
 	CHECK(buffer->opacity == (float)shale_toplevel_effective_opacity(&t));
 
-	wlr_scene_node_destroy(&server.scene->tree.node);
-	shale_anim_profile_store_finish(&server);
-	teardown_server(&server);
+	teardown_anim_server(&server);
 }
 
 static void test_tiled_drop_box_uses_five_sway_zones(void) {
@@ -261,12 +263,7 @@ static void test_tiled_drop_box_uses_five_sway_zones(void) {
 
 static void test_edge_drop_changes_split_orientation(void) {
 	struct shale_server server;
-	setup_server(&server, 400, 300);
-	server.scene = wlr_scene_create();
-	CHECK(server.scene != NULL);
-	CHECK(shale_fx_scene_init(&server));
-	shale_anim_profile_store_init(&server);
-	wl_list_init(&server.outputs);
+	setup_anim_server(&server, 400, 300);
 	struct shale_node *a = leaf(1);
 	struct shale_node *moving = leaf(2);
 	struct shale_node *target = leaf(3);
@@ -296,9 +293,7 @@ static void test_edge_drop_changes_split_orientation(void) {
 	CHECK(toplevel.anim.box_from.y == moving_from.y);
 	CHECK(toplevel.anim.box_to.x == moving->rectangle.x);
 	CHECK(toplevel.anim.box_to.y == moving->rectangle.y);
-	wlr_scene_node_destroy(&server.scene->tree.node);
-	shale_anim_profile_store_finish(&server);
-	teardown_server(&server);
+	teardown_anim_server(&server);
 }
 
 static void test_edge_drop_rejects_invalid_split_locations(void) {
