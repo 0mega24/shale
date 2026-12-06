@@ -38,8 +38,9 @@ Analysis targets write reports. They are not gates and always exit 0 on findings
 
 | Target | Tool | Report |
 | --- | --- | --- |
+| `make size` | wc, git | Line counts per area into `docs/size.md`. |
 | `make complexity` | lizard | Functions over 100 lines or cyclomatic complexity 20. |
-| `make dupes` | lizard | Duplicated code blocks. |
+| `make dupes` | lizard | Duplicated code blocks in `src/`, `shalec/` and `test/`. |
 | `make cppcheck` | cppcheck | Warnings and unused functions. |
 | `make coverage` | gcovr | Line coverage of the unit and contract suites, HTML in `build-nix-cov/coverage/`. |
 | `make iwyu` | include-what-you-use | Includes to add or remove (`FILES="src/tree.c"` for some files). |

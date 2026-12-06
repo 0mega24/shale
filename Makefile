@@ -151,6 +151,7 @@ check: ## Merge gate: quick, then build, lint and unit tests in parallel (the pr
 check-full: check ## check, plus the contracts, the analyzer and the sanitizer run
 	$(DEV) $(MAKE) test-contract
 	$(DEV) $(MAKE) -j2 --output-sync=target analyze sanitize
+	$(DEV) $(MAKE) size dupes coverage
 
 fix: ## Apply every automatic fix: format, Nix lint fixes
 	$(DEV) $(MAKE) fmt
@@ -159,12 +160,26 @@ fix: ## Apply every automatic fix: format, Nix lint fixes
 	@echo "Review the changes with 'git diff' before you commit."
 
 ##@ Analysis (reports, not gates)
-.PHONY: complexity dupes cppcheck coverage iwyu
+.PHONY: size complexity dupes cppcheck coverage iwyu
+# Report only: nothing compares these counts to a limit.
+size: ## Line counts per area into docs/size.md (never gates)
+	@count() { printf '| %s | %s | %s |\n' "$$1" "$$(git ls-files -- "$${@:2}" | wc -l)" \
+	  "$$(git ls-files -z -- "$${@:2}" | xargs -0 -r cat | wc -l)"; }; \
+	{ printf '# Size\n\nLines per area, from `make size`. Report only: nothing compares these to a limit.\n\n'; \
+	  printf '| Area | Files | Lines |\n|---|---:|---:|\n'; \
+	  count 'src/ (top level)' 'src/*' ':!src/ipc/*'; \
+	  count 'src/ipc/' 'src/ipc/*'; \
+	  count 'shalec/' 'shalec/*'; \
+	  count 'test/' 'test/*'; \
+	  count 'scripts/' 'scripts/*'; \
+	  count 'docs/' 'docs/*' ':!docs/size.md'; } > docs/size.md
+	@cat docs/size.md
+
 complexity: ## Functions over 100 lines or cyclomatic complexity 20 (lizard)
 	$(DEV) lizard -l c -L 100 -C 20 -w src shalec || true
 
-dupes: ## Duplicated code blocks in src/ and shalec/ (lizard)
-	{ $(DEV) lizard -l c -Eduplicate src shalec || true; } | sed -n '/^Duplicates/,$$p'
+dupes: ## Duplicated code blocks in src/, shalec/ and test/ (lizard)
+	{ $(DEV) lizard -l c -Eduplicate src shalec test || true; } | sed -n '/^Duplicates/,$$p'
 
 # The generated protocol headers have many unused inline functions, so only shale files are shown.
 cppcheck: build ## cppcheck: warnings and unused functions in src/ and shalec/
