@@ -1,13 +1,7 @@
-#include <assert.h>
-#include <fnmatch.h>
-#include <math.h>
 #include <stdlib.h>
 #include <stdio.h>
 #include <string.h>
-#include <scenefx/types/fx/clipped_region.h>
-#include <wlr/types/wlr_compositor.h>
 #include <wlr/types/wlr_output.h>
-#include <wlr/util/log.h>
 #include <scenefx/types/wlr_scene.h>
 
 #include "geometry.h"

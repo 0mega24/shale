@@ -1,7 +1,6 @@
 #include <assert.h>
 #include <stdlib.h>
 #include <string.h>
-#include <wlr/types/wlr_compositor.h>
 #include <scenefx/types/wlr_scene.h>
 
 #include "shale.h"
