@@ -5,52 +5,8 @@
 #include <string.h>
 
 #include "ipc.h"
+#include "strbuf.h"
 #include "json_parse.h"
-
-struct strbuf {
-	char *data;
-	size_t len;
-	size_t cap;
-};
-
-static void sb_init(struct strbuf *sb) {
-	sb->cap = 256;
-	sb->data = shale_xmalloc(sb->cap);
-	sb->data[0] = '\0';
-	sb->len = 0;
-}
-
-static void sb_ensure(struct strbuf *sb, size_t extra) {
-	if (sb->len + extra + 1 > sb->cap) {
-		while (sb->len + extra + 1 > sb->cap) {
-			sb->cap *= 2;
-		}
-		sb->data = shale_xrealloc(sb->data, sb->cap);
-	}
-}
-
-static void sb_append(struct strbuf *sb, const char *s) {
-	size_t l = strlen(s);
-	sb_ensure(sb, l);
-	memcpy(sb->data + sb->len, s, l + 1);
-	sb->len += l;
-}
-
-static void json_escape_append(struct strbuf *sb, const char *s) {
-	sb_append(sb, "\"");
-	for (const char *p = s; *p != '\0'; p++) {
-		if (*p == '"' || *p == '\\') {
-			char e[3] = {'\\', *p, '\0'};
-			sb_append(sb, e);
-		} else if (*p == '\n') {
-			sb_append(sb, "\\n");
-		} else {
-			char e[2] = {*p, '\0'};
-			sb_append(sb, e);
-		}
-	}
-	sb_append(sb, "\"");
-}
 
 static struct shale_monitor *find_monitor_by_name(struct shale_server *server, const char *name) {
 	for (struct shale_monitor *m = server->mon_head; m != NULL; m = m->next) {
