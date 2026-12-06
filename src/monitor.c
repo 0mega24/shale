@@ -380,22 +380,7 @@ static bool remove_empty_desktop(struct shale_server *server, struct shale_monit
 	if (!require_empty_desktop(server, d, err, errlen)) {
 		return false;
 	}
-	if (d == m->desk) {
-		m->desk = d->next;
-		if (d->prev != NULL) {
-			m->desk = d->prev;
-		}
-	}
-	if (d->prev != NULL) {
-		d->prev->next = d->next;
-	} else {
-		m->desk_head = d->next;
-	}
-	if (d->next != NULL) {
-		d->next->prev = d->prev;
-	} else {
-		m->desk_tail = d->prev;
-	}
+	unlink_desktop(m, d);
 	free(d);
 	return true;
 }
@@ -1028,16 +1013,7 @@ bool shale_desktop_remove(struct shale_server *server, struct shale_desktop *d, 
 		}
 		shale_desktop_focus(server, fallback);
 	}
-	if (d->prev != NULL) {
-		d->prev->next = d->next;
-	} else {
-		m->desk_head = d->next;
-	}
-	if (d->next != NULL) {
-		d->next->prev = d->prev;
-	} else {
-		m->desk_tail = d->prev;
-	}
+	unlink_desktop(m, d);
 	free(d);
 	server->mon = m;
 	shale_tree_relayout(server);
