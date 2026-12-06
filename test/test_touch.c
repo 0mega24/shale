@@ -277,7 +277,6 @@ int main(void) {
 	CHECK(server.touch_device_count == 1);
 	struct wlr_touch elsewhere;
 	wlr_touch_init(&elsewhere, &impl, "elsewhere");
-	elsewhere.output_name = strdup("DP-9");
 	const struct wlr_tablet_impl tablet_impl = {.name = "touch-unit"};
 	struct wlr_tablet tablet;
 	wlr_tablet_init(&tablet, &tablet_impl, "tablet");
@@ -362,7 +361,9 @@ int main(void) {
 	down(&server, &touch, 7, 0.5, 1.5);
 	motion(&server, &touch, 7, 0.25, 0.5);
 	up(&server, &touch, 7);
+	elsewhere.output_name = strdup("DP-9");
 	down(&server, &elsewhere, 8, 0.25, 0.5);
+	wlr_touch_finish(&elsewhere);
 	CHECK(wl_list_empty(&server.touch_points));
 
 	/* Session lock cancels a live real contact. */
@@ -392,13 +393,13 @@ int main(void) {
 	CHECK(wl_list_empty(&server.touch_points));
 	wlr_touch_finish(&touch);
 	CHECK(server.touch_device_count == 0);
-	wlr_touch_finish(&elsewhere);
 	wl_signal_emit_mutable(&pen.events.destroy, &pen);
 	wlr_tablet_finish(&tablet);
 	shale_tablet_finish(&server);
 	shale_touch_finish(&server);
 	wl_list_remove(&surface_listener.link);
 	wlr_cursor_destroy(server.cursor);
+	wlr_scene_node_destroy(&server.scene->tree.node);
 	wl_display_destroy(server.wl_display);
 	wlr_allocator_destroy(allocator);
 	wlr_renderer_destroy(renderer);
