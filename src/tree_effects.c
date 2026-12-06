@@ -412,21 +412,19 @@ static void dim_overlay_update(struct shale_toplevel *toplevel, struct shale_des
 		toplevel->dim_overlay->node.data = toplevel;
 		toplevel->dim_overlay->accepts_input = false;
 	}
-	{
-		const char *dim_color_key = "dim_inactive.unfocused_color";
-		if (urgent) {
-			dim_color_key = "dim_inactive.urgent_color";
-		}
-		float dim_color[4];
-		shale_config_get_color_for_desktop(server, d, dim_color_key, dim_color);
-		double dim_alpha = focused ? 0.0 : shale_toplevel_effective_dim_inactive(toplevel);
-		dim_color[3] = (float)(dim_color[3] * dim_alpha);
-		wlr_scene_rect_set_color(toplevel->dim_overlay, dim_color);
-		wlr_scene_rect_set_size(toplevel->dim_overlay, r.width, r.height);
-		wlr_scene_rect_set_corner_radii(toplevel->dim_overlay, corner_radii_all(radius));
-		wlr_scene_node_set_position(&toplevel->dim_overlay->node, -bw, -bw);
-		wlr_scene_node_raise_to_top(&toplevel->dim_overlay->node);
+	const char *dim_color_key = "dim_inactive.unfocused_color";
+	if (urgent) {
+		dim_color_key = "dim_inactive.urgent_color";
 	}
+	float dim_color[4];
+	shale_config_get_color_for_desktop(server, d, dim_color_key, dim_color);
+	double dim_alpha = focused ? 0.0 : shale_toplevel_effective_dim_inactive(toplevel);
+	dim_color[3] = (float)(dim_color[3] * dim_alpha);
+	wlr_scene_rect_set_color(toplevel->dim_overlay, dim_color);
+	wlr_scene_rect_set_size(toplevel->dim_overlay, r.width, r.height);
+	wlr_scene_rect_set_corner_radii(toplevel->dim_overlay, corner_radii_all(radius));
+	wlr_scene_node_set_position(&toplevel->dim_overlay->node, -bw, -bw);
+	wlr_scene_node_raise_to_top(&toplevel->dim_overlay->node);
 }
 
 static void border_edges_place(struct shale_toplevel *toplevel, struct wlr_box r, int bw,
