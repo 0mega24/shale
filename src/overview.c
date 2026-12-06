@@ -104,19 +104,6 @@ static bool overview_bounds(struct shale_server *server, struct wlr_box *bounds)
 	return have;
 }
 
-static struct shale_desktop *desktop_by_id(struct shale_server *server, uint32_t id) {
-	for (struct shale_monitor *monitor = server->mon_head; monitor != NULL;
-	     monitor = monitor->next) {
-		for (struct shale_desktop *desktop = monitor->desk_head; desktop != NULL;
-		     desktop = desktop->next) {
-			if (desktop->id == id) {
-				return desktop;
-			}
-		}
-	}
-	return NULL;
-}
-
 static void card_buffers_clear(struct shale_overview_card *card) {
 	struct shale_overview_buffer *buffer, *tmp;
 	wl_list_for_each_safe(buffer, tmp, &card->buffers, link) {
@@ -682,7 +669,7 @@ static bool layout_workspace_strip(struct shale_server *server, bool animate) {
 	wl_list_for_each(card, &server->overview.cards, link) {
 		struct shale_overview_workspace *workspace =
 		    workspace_by_id(server, card->desktop_id);
-		struct shale_desktop *desktop = desktop_by_id(server, card->desktop_id);
+		struct shale_desktop *desktop = shale_desktop_find_by_id(server, card->desktop_id);
 		if (workspace == NULL || desktop == NULL || desktop->monitor == NULL) {
 			return false;
 		}
@@ -1582,7 +1569,8 @@ bool shale_overview_tick(struct shale_server *server, uint32_t now) {
 		snprintf(action, sizeof(action), "%s", server->overview.action);
 		overview_destroy(server);
 		if (desktop_id != 0) {
-			struct shale_desktop *desktop = desktop_by_id(server, desktop_id);
+			struct shale_desktop *desktop =
+			    shale_desktop_find_by_id(server, desktop_id);
 			if (desktop != NULL) {
 				shale_desktop_focus(server, desktop);
 				if (desktop->focus != NULL && desktop->focus->client != NULL) {
