@@ -15,12 +15,12 @@ out=$("$SHALEC_BIN" query -D)
 >"$SUB_OUT"
 "$SHALEC_BIN" subscribe desktop_layout --json >"$SUB_OUT" 2>&1 &
 SUB_PID=$!
-sleep 0.3
+subscribe_ready "$SUB_PID"
 "$SHALEC_BIN" desktop -l monocle || fail "desktop -l monocle failed"
-sleep 0.2
 "$SHALEC_BIN" desktop -l next || fail "desktop -l next failed"
-sleep 0.2
 "$SHALEC_BIN" desktop -l prev || fail "desktop -l prev failed"
+wait_until "expected 3 desktop_layout events (monocle, next, prev)" 5 count_matches "$SUB_OUT" '"event":"desktop_layout"' 3
+# A late duplicate event must still reach SUB_OUT before the exact count below (as in reload.sh).
 sleep 0.2
 kill "$SUB_PID" 2>/dev/null
 SUB_PID=""
@@ -50,16 +50,7 @@ void_count=$(printf '%s\n' "$out" | grep -o '"client":null' | wc -l)
 if [ -x "${HEADLESS_CLIENT_BIN:-}" ]; then
 	"$HEADLESS_CLIENT_BIN" >"$CLIENT_LOG" 2>&1 &
 	CLIENT_PID=$!
-	i=0
-	while ! grep -q mapped "$CLIENT_LOG" 2>/dev/null; do
-		i=$((i + 1))
-		if [ "$i" -gt 50 ]; then
-			fail "headless_client never reported mapped for desktop --add-void"
-			cat "$CLIENT_LOG" >&2
-			break
-		fi
-		sleep 0.1
-	done
+	wait_for_mapped_client "$CLIENT_LOG"
 	out=$("$SHALEC_BIN" query -T)
 	void_count_after=$(printf '%s\n' "$out" | grep -o '"client":null' | wc -l)
 	[ "$void_count_after" -ge "$void_count" ] ||
@@ -67,19 +58,7 @@ if [ -x "${HEADLESS_CLIENT_BIN:-}" ]; then
 	kill "$CLIENT_PID" 2>/dev/null
 	wait "$CLIENT_PID" 2>/dev/null || true
 	CLIENT_PID=""
-	i=0
-	while [ "$i" -lt 50 ]; do
-		out=$("$SHALEC_BIN" query -T)
-		case "$out" in
-			*'"title":"shale-contract-test"'*) ;;
-			*) break ;;
-		esac
-		i=$((i + 1))
-		sleep 0.1
-	done
-	case "$out" in
-		*'"title":"shale-contract-test"'*) fail "desktop --add-void client should unmap before continuing, got '$out'" ;;
-	esac
+	wait_until "desktop --add-void client should unmap before continuing" 5 tree_lacks '"title":"shale-contract-test"'
 fi
 
 "$SHALEC_BIN" desktop -m focused || fail "desktop -m focused failed"

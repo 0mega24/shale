@@ -29,39 +29,20 @@ cleanup() {
 }
 trap cleanup EXIT INT TERM
 
+# The sleep is the child process that must not outlive wm -R, not a wait.
 startup="sleep 30 & echo \$! > '$CHILD_PID_FILE'; exit 0"
 shale_start "$SHALE_BIN" -s "$startup"
 
-i=0
-while [ ! -s "$CHILD_PID_FILE" ]; do
-	i=$((i + 1))
-	[ "$i" -le 100 ] || fail "startup child pid was not written"
-	sleep 0.1
-done
+wait_until "startup child pid was not written" 10 test -s "$CHILD_PID_FILE"
 
 child_pid=$(cat "$CHILD_PID_FILE")
 kill -0 "$child_pid" 2>/dev/null || fail "startup child was not running before wm -R"
 
 "$SHALEC_BIN" wm -R || fail "wm -R failed"
 
-i=0
-came_back=0
-while [ "$i" -lt 100 ]; do
-	if "$SHALEC_BIN" wm -g >/dev/null 2>&1; then
-		came_back=1
-		break
-	fi
-	i=$((i + 1))
-	sleep 0.1
-done
-[ "$came_back" -eq 1 ] || fail "shale never came back after wm -R"
+wait_until "shale never came back after wm -R" 10 "$SHALEC_BIN" wm -g
 
-i=0
-while kill -0 "$child_pid" 2>/dev/null; do
-	i=$((i + 1))
-	[ "$i" -le 100 ] || fail "startup child survived wm -R"
-	sleep 0.1
-done
+wait_until "startup child survived wm -R" 10 pid_gone "$child_pid"
 
 shale_stop_and_check "$SHALE_PID" "$SHALE_LOG"
 SHALE_PID=""

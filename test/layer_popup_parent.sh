@@ -26,14 +26,9 @@ shale_start WLR_RENDERER_FORCE_SOFTWARE=1 "$SHALE_BIN"
 
 SHALE_LAYER_NULL_PARENT_POPUP=1 "$LAYER_SHELL_CLIENT_BIN" >"$LAYER_LOG" 2>&1 &
 LAYER_PID=$!
-i=0
-while ! grep -q '^mapped$' "$LAYER_LOG"; do
-	i=$((i + 1))
-	if [ "$i" -gt 100 ] || ! kill -0 "$SHALE_PID" 2>/dev/null; then
-		break
-	fi
-	sleep 0.1
-done
+# Stop early if shale died; the check below reports it.
+wait_until "layer client never mapped" 10 sh -c 'grep -q "^mapped\$" "$1" || ! kill -0 "$2"' _ "$LAYER_LOG" "$SHALE_PID"
+# A crash after the popup maps is a time effect: nothing observable says it is safe.
 sleep 0.3
 
 if ! kill -0 "$SHALE_PID" 2>/dev/null; then

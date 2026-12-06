@@ -30,31 +30,21 @@ shale_start WLR_RENDERER_FORCE_SOFTWARE=1 "$SHALE_BIN"
 
 "$LAYER_SHELL_CLIENT_BIN" >"$LAYER_LOG" 2>&1 &
 LAYER_PID=$!
-i=0
-while ! grep -q '^mapped$' "$LAYER_LOG"; do
-	i=$((i + 1))
-	if [ "$i" -gt 100 ]; then
-		fail "layer-shell client never mapped"
-		cat "$LAYER_LOG" >&2
-		cat "$SHALE_LOG" >&2
-		exit 1
-	fi
-	sleep 0.1
-done
+wait_until "layer-shell client never mapped" 10 grep -q '^mapped$' "$LAYER_LOG" || {
+	cat "$LAYER_LOG" >&2
+	cat "$SHALE_LOG" >&2
+	exit 1
+}
 
 "$HEADLESS_CLIENT_BIN" >"$CLIENT_LOG" 2>&1 &
 CLIENT_PID=$!
 wait_for_mapped_client "$CLIENT_LOG"
 
-i=0
-while [ "$("$SHALEC_BIN" query -N 2>/dev/null | wc -l)" -lt 1 ]; do
-	i=$((i + 1))
-	if [ "$i" -gt 50 ]; then
-		fail "xdg client never appeared in query -N"
-		break
-	fi
-	sleep 0.1
-done
+has_node() {
+	[ -n "$("$SHALEC_BIN" query -N 2>/dev/null)" ]
+}
+wait_until "xdg client never appeared in query -N" 5 has_node
+wait_until "layer exclusive zone should reserve top 32px" 5 focused_has '"rectangle":{"x":0,"y":32,"width":1280,"height":688}'
 
 tree=$("$SHALEC_BIN" query -T -n focused)
 case "$tree" in
@@ -80,7 +70,7 @@ esac
 
 kill "$LAYER_PID" 2>/dev/null
 LAYER_PID=""
-sleep 0.2
+wait_until "usable area should restore after layer client exits" 5 focused_has '"rectangle":{"x":0,"y":0,"width":1280,"height":720}'
 tree=$("$SHALEC_BIN" query -T -n focused)
 case "$tree" in
 	*'"rectangle":{"x":0,"y":0,"width":1280,"height":720}'*) ;;
@@ -108,17 +98,11 @@ mon_count=$(printf '%s\n' "$out" | grep -c .)
 
 SHALE_LAYER_OUTPUT_INDEX=1 "$LAYER_SHELL_CLIENT_BIN" >"$LAYER_LOG" 2>&1 &
 LAYER_PID2=$!
-i=0
-while ! grep -q '^mapped$' "$LAYER_LOG"; do
-	i=$((i + 1))
-	if [ "$i" -gt 100 ]; then
-		fail "multi-output layer-shell client never mapped"
-		cat "$LAYER_LOG" >&2
-		cat "$SHALE_LOG" >&2
-		exit 1
-	fi
-	sleep 0.1
-done
+wait_until "multi-output layer-shell client never mapped" 10 grep -q '^mapped$' "$LAYER_LOG" || {
+	cat "$LAYER_LOG" >&2
+	cat "$SHALE_LOG" >&2
+	exit 1
+}
 
 "$SHALEC_BIN" rule -a LayerMultiProbe monitor=next follow=on ||
 	fail "rule -a LayerMultiProbe monitor=next follow=on failed"

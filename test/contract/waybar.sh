@@ -29,12 +29,12 @@ if [ -x "${HEADLESS_CLIENT_BIN:-}" ]; then
 	"$SHALEC_BIN" subscribe --json node_add node_remove node_focus desktop_focus \
 		>"$WAYBAR_SUB_OUT" 2>&1 &
 	SUB_PID=$!
-	sleep 0.3
+	subscribe_ready "$SUB_PID"
 
 	"$HEADLESS_CLIENT_BIN" >"$CLIENT_LOG3" 2>&1 &
 	CLIENT_PID3=$!
 	wait_for_mapped_client "$CLIENT_LOG3"
-	sleep 0.3
+	wait_until "waybar: node_add never arrived" 5 grep -q '"event":"node_add"' "$WAYBAR_SUB_OUT"
 
 	if ! grep -q '"event":"node_add"' "$WAYBAR_SUB_OUT"; then
 		fail "waybar: subscribe --json never saw node_add for a newly mapped window"
@@ -42,7 +42,7 @@ if [ -x "${HEADLESS_CLIENT_BIN:-}" ]; then
 	fi
 
 	"$SHALEC_BIN" node -f newest.window >/dev/null 2>&1 || fail "waybar: node -f newest.window failed"
-	sleep 0.3
+	wait_until "waybar: node_focus never arrived" 5 grep -q '"event":"node_focus"' "$WAYBAR_SUB_OUT"
 
 	if ! grep -q '"event":"node_focus"' "$WAYBAR_SUB_OUT"; then
 		fail "waybar: subscribe --json never saw node_focus after 'node -f newest.window'"
@@ -52,13 +52,8 @@ if [ -x "${HEADLESS_CLIENT_BIN:-}" ]; then
 	closing_pid="$CLIENT_PID3"
 	kill "$CLIENT_PID3" 2>/dev/null
 	CLIENT_PID3=""
-	i=0
-	while kill -0 "$closing_pid" 2>/dev/null; do
-		i=$((i + 1))
-		[ "$i" -gt 50 ] && break
-		sleep 0.1
-	done
-	sleep 0.3
+	wait_until "waybar: closed client never exited" 5 pid_gone "$closing_pid"
+	wait_until "waybar: node_remove never arrived" 5 grep -q '"event":"node_remove"' "$WAYBAR_SUB_OUT"
 
 	if ! grep -q '"event":"node_remove"' "$WAYBAR_SUB_OUT"; then
 		fail "waybar: subscribe --json never saw node_remove for a closed window"

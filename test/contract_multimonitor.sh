@@ -116,6 +116,7 @@ out=$("$SHALEC_BIN" query -m next -D)
 "$SHALEC_BIN" overview open --mode workspaces ||
 	fail "workspace carousel should span both headless monitors"
 "$SHALEC_BIN" overview close || fail "multi-monitor workspace carousel close failed"
+# The overview close animation (~200 ms) has no observable state, so wait out its time.
 sleep 0.3
 out=$("$SHALEC_BIN" query -d right -D)
 [ "$out" = "right" ] || fail "query -d right -D expected right, got '$out'"
@@ -133,16 +134,8 @@ SHALE_HEADLESS_APP_ID=MonFollow "$SHALEC_BIN" rule -a MonFollow monitor=next fol
 	|| fail "rule -a MonFollow monitor=next follow=on failed"
 SHALE_HEADLESS_APP_ID=MonFollow "$HEADLESS_CLIENT_BIN" >"$CLIENT_LOG" 2>&1 &
 CLIENT_PID=$!
-i=0
-while ! grep -q mapped "$CLIENT_LOG" 2>/dev/null; do
-	i=$((i + 1))
-	if [ "$i" -gt 50 ]; then
-		fail "monitor-follow headless_client never reported mapped"
-		cat "$CLIENT_LOG" >&2
-		break
-	fi
-	sleep 0.1
-done
+wait_for_mapped_client "$CLIENT_LOG"
+wait_until "MonFollow never reached the tree" 5 tree_has '"app_id":"MonFollow"'
 out=$("$SHALEC_BIN" query -T)
 case "$out" in
 	*'"app_id":"MonFollow"'*) ;;
@@ -151,19 +144,7 @@ esac
 kill "$CLIENT_PID" 2>/dev/null
 wait "$CLIENT_PID" 2>/dev/null || true
 CLIENT_PID=""
-i=0
-while [ "$i" -lt 50 ]; do
-	out=$("$SHALEC_BIN" query -T)
-	case "$out" in
-		*'"app_id":"MonFollow"'*) ;;
-		*) break ;;
-	esac
-	i=$((i + 1))
-	sleep 0.1
-done
-case "$out" in
-	*'"app_id":"MonFollow"'*) fail "MonFollow should unmap before monitor follow cleanup continues, got '$out'" ;;
-esac
+wait_until "MonFollow should unmap before monitor follow cleanup continues" 5 tree_lacks '"app_id":"MonFollow"'
 "$SHALEC_BIN" rule -r all || fail "rule -r all after monitor follow rule failed"
 "$SHALEC_BIN" monitor -f prev || fail "monitor -f prev after monitor follow cleanup failed"
 
@@ -171,22 +152,14 @@ SHALE_HEADLESS_APP_ID=MonProbe "$SHALEC_BIN" rule -a MonProbe monitor=next \
 	|| fail "rule -a MonProbe monitor=next failed"
 SHALE_HEADLESS_APP_ID=MonProbe "$HEADLESS_CLIENT_BIN" >"$CLIENT_LOG" 2>&1 &
 CLIENT_PID=$!
-i=0
-while ! grep -q mapped "$CLIENT_LOG" 2>/dev/null; do
-	i=$((i + 1))
-	if [ "$i" -gt 50 ]; then
-		fail "monitor-rule headless_client never reported mapped"
-		cat "$CLIENT_LOG" >&2
-		break
-	fi
-	sleep 0.1
-done
+wait_for_mapped_client "$CLIENT_LOG"
 # Focus remains on the source monitor while MonProbe is routed to the other
 # monitor. A successful open therefore proves collection is global rather than
 # accidentally following only the focused monitor.
 "$SHALEC_BIN" overview open --mode expose ||
 	fail "global expose should collect a window from the non-focused monitor"
 "$SHALEC_BIN" overview close || fail "global expose close failed"
+# The overview close animation (~200 ms) has no observable state, so wait out its time.
 sleep 0.3
 out=$("$SHALEC_BIN" query -T)
 case "$out" in
@@ -194,6 +167,7 @@ case "$out" in
 	*) ;;
 esac
 "$SHALEC_BIN" monitor -f next || fail "monitor -f next after monitor rule failed"
+wait_until "MonProbe never reached the next monitor" 5 tree_has '"app_id":"MonProbe"'
 out=$("$SHALEC_BIN" query -T)
 case "$out" in
 	*'"app_id":"MonProbe"'*) ;;
@@ -202,34 +176,14 @@ esac
 kill "$CLIENT_PID" 2>/dev/null
 wait "$CLIENT_PID" 2>/dev/null || true
 CLIENT_PID=""
-i=0
-while [ "$i" -lt 50 ]; do
-	out=$("$SHALEC_BIN" query -T)
-	case "$out" in
-		*'"app_id":"MonProbe"'*) ;;
-		*) break ;;
-	esac
-	i=$((i + 1))
-	sleep 0.1
-done
-case "$out" in
-	*'"app_id":"MonProbe"'*) fail "MonProbe should unmap before monitor rule cleanup continues, got '$out'" ;;
-esac
+wait_until "MonProbe should unmap before monitor rule cleanup continues" 5 tree_lacks '"app_id":"MonProbe"'
 "$SHALEC_BIN" rule -r all || fail "rule -r all after monitor rule failed"
 "$SHALEC_BIN" monitor -f prev || fail "monitor -f prev after monitor rule cleanup failed"
 
 SHALE_HEADLESS_APP_ID=PreselKeep "$HEADLESS_CLIENT_BIN" >"$CLIENT_LOG" 2>&1 &
 CLIENT_PID=$!
-i=0
-while ! grep -q mapped "$CLIENT_LOG" 2>/dev/null; do
-	i=$((i + 1))
-	if [ "$i" -gt 50 ]; then
-		fail "presel-keep headless_client never reported mapped"
-		cat "$CLIENT_LOG" >&2
-		break
-	fi
-	sleep 0.1
-done
+wait_for_mapped_client "$CLIENT_LOG"
+wait_until "PreselKeep never reached the tree" 5 tree_has PreselKeep
 "$SHALEC_BIN" node -p east || fail "node -p east before desktop rule route failed"
 out=$("$SHALEC_BIN" query -T)
 case "$out" in
@@ -240,16 +194,7 @@ esac
 "$SHALEC_BIN" rule -a PreselRoute desktop=right || fail "rule -a PreselRoute desktop=right failed"
 SHALE_HEADLESS_APP_ID=PreselRoute "$HEADLESS_CLIENT_BIN" >"$CLIENT_LOG2" 2>&1 &
 CLIENT_PID2=$!
-i=0
-while ! grep -q mapped "$CLIENT_LOG2" 2>/dev/null; do
-	i=$((i + 1))
-	if [ "$i" -gt 50 ]; then
-		fail "presel-route headless_client never reported mapped"
-		cat "$CLIENT_LOG2" >&2
-		break
-	fi
-	sleep 0.1
-done
+wait_for_mapped_client "$CLIENT_LOG2"
 out=$("$SHALEC_BIN" query -T)
 case "$out" in
 	*'"app_id":"PreselRoute"'*) fail "desktop=right rule should keep PreselRoute off source monitor, got '$out'" ;;
@@ -260,6 +205,7 @@ case "$out" in
 	*) fail "source presel placeholder should survive desktop=right routed map, got '$out'" ;;
 esac
 "$SHALEC_BIN" monitor -f next || fail "monitor -f next after presel route failed"
+wait_until "PreselRoute never reached the right desktop" 5 tree_has '"app_id":"PreselRoute"'
 out=$("$SHALEC_BIN" query -T)
 case "$out" in
 	*'"app_id":"PreselRoute"'*) ;;
@@ -277,16 +223,8 @@ CLIENT_PID2=""
 "$HEADLESS_CLIENT_BIN" >"$CLIENT_LOG" 2>&1 &
 CLIENT_PID=$!
 
-i=0
-while ! grep -q mapped "$CLIENT_LOG" 2>/dev/null; do
-	i=$((i + 1))
-	if [ "$i" -gt 50 ]; then
-		fail "headless_client never reported mapped"
-		cat "$CLIENT_LOG" >&2
-		break
-	fi
-	sleep 0.1
-done
+wait_for_mapped_client "$CLIENT_LOG"
+wait_until "mapped client never reached the tree" 5 windowed_count_is 1
 
 out=$("$SHALEC_BIN" query -T)
 nid=$(window_ids_of "$out" | sed -n '1p')
@@ -313,16 +251,8 @@ esac
 "$HEADLESS_CLIENT_BIN" >"$CLIENT_LOG2" 2>&1 &
 CLIENT_PID2=$!
 
-i=0
-while ! grep -q mapped "$CLIENT_LOG2" 2>/dev/null; do
-	i=$((i + 1))
-	if [ "$i" -gt 50 ]; then
-		fail "second headless_client never reported mapped"
-		cat "$CLIENT_LOG2" >&2
-		break
-	fi
-	sleep 0.1
-done
+wait_for_mapped_client "$CLIENT_LOG2"
+wait_until "new window after focusing moved node expected 2 windows on destination monitor" 5 windowed_count_is 2
 
 out=$("$SHALEC_BIN" query -T)
 window_count=$(window_ids_of "$out" | grep -c '^0x')

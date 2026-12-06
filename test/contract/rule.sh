@@ -9,30 +9,24 @@ node_count() {
 	fi
 }
 
+node_count_is() {
+	[ "$(node_count)" -eq "$1" ]
+}
+
+node_count_above() {
+	[ "$(node_count)" -gt "$1" ]
+}
+
 wait_for_node_count() {
-	want=$1
-	i=0
-	while [ "$i" -lt 50 ]; do
-		got=$(node_count)
-		[ "$got" -eq "$want" ] && return
-		i=$((i + 1))
-		sleep 0.1
-	done
-	current=$("$SHALEC_BIN" query -N)
-	fail "query -N expected $want nodes, got $got: '$current'"
+	wait_until "query -N expected $1 nodes" 5 node_count_is "$1" ||
+		"$SHALEC_BIN" query -N >&2
 }
 
 stop_rule_client() {
 	[ -n "$CLIENT_PID" ] || return
 	kill "$CLIENT_PID" 2>/dev/null || true
-	i=0
-	while kill -0 "$CLIENT_PID" 2>/dev/null && [ "$i" -lt 20 ]; do
-		i=$((i + 1))
-		sleep 0.1
-	done
-	if kill -0 "$CLIENT_PID" 2>/dev/null; then
-		kill -9 "$CLIENT_PID" 2>/dev/null || true
-	fi
+	wait_until "rule client did not exit after SIGTERM" 5 pid_gone "$CLIENT_PID" ||
+		kill -9 "$CLIENT_PID" 2>/dev/null
 	wait "$CLIENT_PID" 2>/dev/null || true
 	CLIENT_PID=""
 }
@@ -52,6 +46,7 @@ if [ -x "${HEADLESS_CLIENT_BIN:-}" ]; then
 	SHALE_HEADLESS_APP_ID=shale-scratch "$HEADLESS_CLIENT_BIN" >"$CLIENT_LOG" 2>&1 &
 	CLIENT_PID=$!
 	wait_for_mapped_client "$CLIENT_LOG"
+	wait_until "shale-scratch client never reached the tree" 5 node_count_above "$base_nodes"
 	got=$(node_count)
 	[ "$got" -gt "$base_nodes" ] ||
 		fail "shale-scratch app_id without a rule should tile normally; node count stayed $got"
@@ -65,15 +60,11 @@ if [ -x "${HEADLESS_CLIENT_BIN:-}" ]; then
 	SHALE_HEADLESS_APP_ID=FloatProbe "$HEADLESS_CLIENT_BIN" >"$CLIENT_LOG" 2>&1 &
 	CLIENT_PID=$!
 	wait_for_mapped_client "$CLIENT_LOG"
-	i=0
-	while [ "$i" -lt 50 ]; do
-		out=$("$SHALEC_BIN" query -T -n focused)
-		case "$out" in
-			*'"state":"floating"'*'"app_id":"FloatProbe"'*) break ;;
-		esac
-		i=$((i + 1))
-		sleep 0.1
-	done
+	float_probe_floating() {
+		"$SHALEC_BIN" query -T -n focused | grep -q '"state":"floating".*"app_id":"FloatProbe"'
+	}
+	wait_until "state=floating rule should map FloatProbe as floating" 5 float_probe_floating
+	out=$("$SHALEC_BIN" query -T -n focused)
 	case "$out" in
 		*'"state":"floating"'*'"app_id":"FloatProbe"'*) ;;
 		*) fail "state=floating rule should map FloatProbe as floating, got '$out'" ;;
@@ -163,6 +154,7 @@ if [ -x "${HEADLESS_CLIENT_BIN:-}" ]; then
 	SHALE_HEADLESS_APP_ID=CenterProbe "$HEADLESS_CLIENT_BIN" >"$CLIENT_LOG" 2>&1 &
 	CLIENT_PID=$!
 	wait_for_mapped_client "$CLIENT_LOG"
+	wait_until "CenterProbe never became focused" 5 focused_has '"app_id":"CenterProbe"'
 	out=$("$SHALEC_BIN" query -T -n focused)
 	set -- $(rect_of "$out")
 	[ $((2 * $1 + $3)) -eq 1280 ] || fail "center=on floating rule expected horizontally centered rectangle, got '$out'"

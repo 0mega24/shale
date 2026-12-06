@@ -31,21 +31,10 @@ if [ -x "${HEADLESS_CLIENT_BIN:-}" ]; then
 	"$SHALEC_BIN" config scratchpad.profile_regression \
 		"env SHALE_HEADLESS_APP_ID=shale-scratch-regression \"$HEADLESS_CLIENT_BIN\"" || fail "scratch spawn profile failed"
 	"$SHALEC_BIN" scratchpad toggle regression || fail "scratch spawn toggle failed"
-	scratch_promoted=false
-	i=0
-	while [ "$i" -lt 50 ]; do
-		if "$SHALEC_BIN" scratchpad promote regression >/dev/null 2>&1; then
-			scratch_promoted=true
-			break
-		fi
-		i=$((i + 1))
-		sleep 0.1
-	done
-	if [ "$scratch_promoted" = true ]; then
+	if wait_until "newly spawned scratchpad was not visible" 5 "$SHALEC_BIN" scratchpad promote regression; then
 		"$SHALEC_BIN" node -c || fail "close spawned scratch failed"
 		wait_for_node_count "$scratch_node_count"
 	else
-		fail "newly spawned scratchpad was not visible"
 		"$SHALEC_BIN" scratchpad close regression >/dev/null 2>&1 || true
 	fi
 	"$SHALEC_BIN" config scratchpad.profile_regression "" || fail "clear scratch spawn profile failed"

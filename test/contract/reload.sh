@@ -5,6 +5,10 @@ RELOAD_INIT="$XDG_CONFIG_HOME/shale/init.lua"
 RELOAD_EVENTS="$XDG_RUNTIME_DIR/reload-events.out"
 mkdir -p "$XDG_CONFIG_HOME/shale"
 
+count_above() {
+	[ "$(grep -c config_reload_error "$1")" -gt "$2" ]
+}
+
 # Sends SIGUSR1 and waits until shale answers again; the reload runs on its event loop.
 reload_and_settle() {
 	kill -USR1 "$SHALE_PID"
@@ -13,12 +17,10 @@ reload_and_settle() {
 
 printf 'config("easymotion.font", "reload-good")\nbind("super+F9", "true")\n' >"$RELOAD_INIT"
 reload_and_settle
-i=0
-until [ "$("$SHALEC_BIN" config easymotion.font)" = "reload-good" ]; do
-	i=$((i + 1))
-	[ "$i" -gt 50 ] && { fail "reload: good init.lua not applied"; break; }
-	sleep 0.05
-done
+config_is() {
+	[ "$("$SHALEC_BIN" config "$1")" = "$2" ]
+}
+wait_until "reload: good init.lua not applied" 5 config_is easymotion.font reload-good
 
 "$SHALEC_BIN" subscribe config_reload_error >"$RELOAD_EVENTS" 2>&1 &
 reload_sub=$!
@@ -27,7 +29,7 @@ i=0
 until grep -q config_reload_error "$RELOAD_EVENTS"; do
 	printf 'bind("super+NotAKey", "true")\n' >"$RELOAD_INIT"
 	reload_and_settle
-	sleep 0.1
+	sleep 0.1 # retry pacing: each pass sends one more reload until the subscriber is connected
 	i=$((i + 1))
 	[ "$i" -gt 30 ] && { fail "reload: subscriber never saw a config_reload_error"; break; }
 done
@@ -38,12 +40,8 @@ reload_expect_error() {
 	before=$(grep -c config_reload_error "$RELOAD_EVENTS")
 	printf '%b' "$2" >"$RELOAD_INIT"
 	reload_and_settle
-	i=0
-	while [ "$(grep -c config_reload_error "$RELOAD_EVENTS")" -le "$before" ]; do
-		i=$((i + 1))
-		[ "$i" -gt 50 ] && { fail "reload: $1: no config_reload_error event"; return; }
-		sleep 0.05
-	done
+	wait_until "reload: $1: no config_reload_error event" 5 count_above "$RELOAD_EVENTS" "$before" || return
+	# A duplicate event would arrive late, so wait out its time before counting exactly one.
 	sleep 0.2
 	[ "$(grep -c config_reload_error "$RELOAD_EVENTS")" -eq $((before + 1)) ] ||
 		fail "reload: $1: expected one config_reload_error event"
@@ -68,12 +66,7 @@ reload_expect_error "bad keyboard layout" \
 "$SHALEC_BIN" config keyboard.variant phonetic || fail "reload: config keyboard.variant failed"
 printf 'config("keyboard.layout", "fr")\nconfig("keyboard.variant", "")\n' >"$RELOAD_INIT"
 reload_and_settle
-i=0
-until [ "$("$SHALEC_BIN" config keyboard.variant)" = "" ]; do
-	i=$((i + 1))
-	[ "$i" -gt 50 ] && { fail "reload: keyboard.variant not applied"; break; }
-	sleep 0.05
-done
+wait_until "reload: keyboard.variant not applied" 5 config_is keyboard.variant ""
 out=$("$SHALEC_BIN" config keyboard.layout)
 [ "$out" = "fr" ] || fail "reload: keyboard.layout dropped by key order: '$out'"
 

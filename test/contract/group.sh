@@ -33,7 +33,7 @@ esac
 >"$SUB_OUT"
 "$SHALEC_BIN" subscribe monitor_connect role_park role_restore --json >"$SUB_OUT" 2>&1 &
 SUB_PID=$!
-sleep 0.3
+subscribe_ready "$SUB_PID"
 
 add_monitor
 
@@ -70,18 +70,9 @@ esac
 # unlike a plain/unroled disconnect, so `query -M`'s count does NOT drop back
 # to baseline here -- that's the whole point of the policy (PRD Req. 15/19).
 kill -HUP "$SHALE_PID" || fail "group.sh: SIGHUP (remove second headless output) failed"
-sleep 0.3
 
-i=0
-while ! grep -q '"event":"role_park"' "$SUB_OUT" 2>/dev/null; do
-	i=$((i + 1))
-	if [ "$i" -gt 50 ]; then
-		fail "group.sh: subscribe never saw a role_park event after disconnect"
-		cat "$SUB_OUT" >&2
-		break
-	fi
-	sleep 0.1
-done
+wait_until "group.sh: subscribe never saw a role_park event after disconnect" 5 grep -q '"event":"role_park"' "$SUB_OUT" ||
+	cat "$SUB_OUT" >&2
 case "$(cat "$SUB_OUT" 2>/dev/null)" in
 	*'"event":"role_park"'*'"role":"remote"'*) ;;
 	*) fail "role_park event missing role 'remote', got '$(cat "$SUB_OUT" 2>/dev/null)'" ;;
@@ -110,21 +101,13 @@ SUB_PID=""
 >"$SUB_OUT"
 "$SHALEC_BIN" subscribe role_restore --json >"$SUB_OUT" 2>&1 &
 SUB_PID=$!
-sleep 0.3
+subscribe_ready "$SUB_PID"
 
 "$SHALEC_BIN" group -m remote "$base_identity" ||
 	fail "group -m remote <base identity> (reclaim) failed"
 
-i=0
-while ! grep -q '"event":"role_restore"' "$SUB_OUT" 2>/dev/null; do
-	i=$((i + 1))
-	if [ "$i" -gt 50 ]; then
-		fail "group.sh: subscribe never saw a role_restore event after reclaim"
-		cat "$SUB_OUT" >&2
-		break
-	fi
-	sleep 0.1
-done
+wait_until "group.sh: subscribe never saw a role_restore event after reclaim" 5 grep -q '"event":"role_restore"' "$SUB_OUT" ||
+	cat "$SUB_OUT" >&2
 
 kill "$SUB_PID" 2>/dev/null
 wait "$SUB_PID" 2>/dev/null || true

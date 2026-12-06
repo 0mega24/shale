@@ -27,8 +27,8 @@ print(m["name"], "%s:%s:%s" % (i["make"], i["model"], i["serial"]))
 	"$SHALEC_BIN" node -t floating || fail "hotplug_collapse: float CollapseF failed"
 
 	remove_monitor
-	i=0
-	until "$SHALEC_BIN" query --windows | python3 -c '
+	collapse_windows_ok() {
+		"$SHALEC_BIN" query --windows | python3 -c '
 import json, subprocess, sys
 mon = json.loads(subprocess.check_output([sys.argv[1], "query", "-M", "--json"]))[0]
 r = mon["rectangle"]
@@ -38,24 +38,20 @@ assert not b["visible"] and not f["visible"], (b, f)
 fr = f["rectangle"]
 assert r["x"] <= fr["x"] and fr["x"] + fr["width"] <= r["x"] + r["width"], (r, f)
 assert w["CollapseA"]["focused"] and w["CollapseA"]["visible"], w["CollapseA"]
-' "$SHALEC_BIN" 2>"$XDG_RUNTIME_DIR/collapse.err"; do
-		i=$((i + 1))
-		[ "$i" -gt 30 ] && { fail "hotplug_collapse: $(tail -1 "$XDG_RUNTIME_DIR/collapse.err")"; break; }
-		sleep 0.1
-	done
+' "$SHALEC_BIN"
+	}
+	wait_until "hotplug_collapse" 3 collapse_windows_ok
 
 	# The replugged monitor shows the collapsed desktop again, then collapses again for the cleanup.
 	add_monitor
-	i=0
-	until "$SHALEC_BIN" query --windows | python3 -c '
+	collapse_replug_ok() {
+		"$SHALEC_BIN" query --windows | python3 -c '
 import json, sys
 w = {x["app_id"]: x for x in json.load(sys.stdin)}
 assert w["CollapseB"]["visible"], w["CollapseB"]
-' 2>"$XDG_RUNTIME_DIR/collapse.err"; do
-		i=$((i + 1))
-		[ "$i" -gt 30 ] && { fail "hotplug_collapse: replug: $(tail -1 "$XDG_RUNTIME_DIR/collapse.err")"; break; }
-		sleep 0.1
-	done
+'
+	}
+	wait_until "hotplug_collapse: replug" 3 collapse_replug_ok
 	remove_monitor
 
 	kill "$CLIENT_PID" "$CLIENT_PID2" "$CLIENT_PID3" 2>/dev/null

@@ -3,7 +3,7 @@
 >"$SUB_OUT"
 "$SHALEC_BIN" subscribe desktop_layout >"$SUB_OUT" 2>&1 &
 SUB_PID=$!
-sleep 0.3
+subscribe_ready "$SUB_PID"
 kill -STOP "$SUB_PID"
 stalled=0
 i=0
@@ -14,12 +14,10 @@ done
 [ "$stalled" -eq 0 ] || fail "queue: command $i got no answer while a subscriber was stopped"
 timeout 1 "$SHALEC_BIN" query -M >/dev/null || fail "queue: query -M got no answer in 1 s"
 kill -CONT "$SUB_PID"
-i=0
-until [ "$(grep -c '^desktop_layout' "$SUB_OUT")" -ge 300 ]; do
-	i=$((i + 1))
-	[ "$i" -gt 50 ] && { fail "queue: the resumed subscriber got $(grep -c '^desktop_layout' "$SUB_OUT") of 300 events"; break; }
-	sleep 0.1
-done
+got_300_events() {
+	[ "$(grep -c '^desktop_layout' "$SUB_OUT")" -ge 300 ]
+}
+wait_until "queue: the resumed subscriber did not get 300 events" 5 got_300_events
 kill "$SUB_PID" 2>/dev/null
 wait "$SUB_PID" 2>/dev/null
 SUB_PID=""
@@ -37,7 +35,7 @@ s.sendall(msg("subscribe", "desktop_layout"))
 s.recv(64)
 s.shutdown(socket.SHUT_RD)
 s.sendall(msg("desktop", "-l", "next"))
-time.sleep(0.3)
+time.sleep(0.3)  # give shale time to act on the command before the socket closes
 s.close()
 PY
 timeout 1 "$SHALEC_BIN" desktop -l next >/dev/null || fail "queue: shale stopped answering after a closed subscriber's own command"

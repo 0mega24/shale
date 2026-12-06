@@ -31,34 +31,15 @@ else
 	shale_start SHALE_X11_PROBE_COMMAND="$startup" "$SHALE_BIN"
 fi
 
-i=0
-while ! grep -q mapped "$X11_LOG" 2>/dev/null; do
-	i=$((i + 1))
-	if [ "$i" -gt 100 ]; then
-		fail "x11_client never reported mapped"
-		cat "$X11_LOG" >&2
-		cat "$SHALE_LOG" >&2
-		break
-	fi
-	sleep 0.1
-done
+# Xwayland startup is slow on a loaded runner (docs/known-issues.md).
+wait_for_mapped_client "$X11_LOG" 10 || cat "$SHALE_LOG" >&2
 
 # XCB's mapped log precedes compositor association/map processing.
-i=0
-while :; do
-	out=$("$SHALEC_BIN" query -T)
-	case "$out" in
-		*'"app_id":"XProbe"'*'"title":"xwayland-contract"'*) break ;;
-	esac
-	i=$((i + 1))
-	[ "$i" -gt 100 ] && break
-	sleep 0.05
-done
-case "$out" in
-	*'"app_id":"XProbe"'*'"title":"xwayland-contract"'*) ;;
-	*) fail "query -T expected managed Xwayland XProbe client, got '$out'"
-	   cat "$SHALE_LOG" >&2 ;;
-esac
+xprobe_in_tree() {
+	"$SHALEC_BIN" query -T | grep -q '"app_id":"XProbe".*"title":"xwayland-contract"'
+}
+wait_until "query -T expected managed Xwayland XProbe client" 5 xprobe_in_tree ||
+	cat "$SHALE_LOG" >&2
 
 out=$(WAYLAND_DISPLAY=wayland-0 timeout 20 "$EXT_IMAGE_COPY_CLIENT_BIN" XProbe --any-size 2>&1)
 status=$?
@@ -71,16 +52,10 @@ esac
 "$SHALEC_BIN" rule -a XProbe state=floating || fail "rule -a XProbe state=floating failed"
 "$SHALEC_BIN" node -k || fail "node -k on Xwayland client failed"
 
-i=0
-while [ "$("$SHALEC_BIN" query -N 2>/dev/null)" != "" ]; do
-	i=$((i + 1))
-	if [ "$i" -gt 50 ]; then
-		out=$("$SHALEC_BIN" query -T)
-		fail "Xwayland node remained after node -k: '$out'"
-		break
-	fi
-	sleep 0.1
-done
+no_nodes() {
+	[ -z "$("$SHALEC_BIN" query -N 2>/dev/null)" ]
+}
+wait_until "Xwayland node remained after node -k" 5 no_nodes || "$SHALEC_BIN" query -T >&2
 
 # The step list: X11 scenarios with no client of their own. The test creates the wait-file
 # files to let the client go on.
@@ -98,24 +73,16 @@ xstep_start() {
 
 # Waits until the XStep window is (yes) or is not (no) a node in query -T.
 wait_xstep() {
-	i=0
-	while :; do
-		have=no
-		"$SHALEC_BIN" query -T | grep -q '"app_id":"XStep"' && have=yes
-		[ "$have" = "$1" ] && return 0
-		i=$((i + 1))
-		[ "$i" -gt 100 ] && { fail "x11 steps: $2: $(cat "$XSTEP_LOG")"; return 1; }
-		sleep 0.05
-	done
+	if [ "$1" = yes ]; then
+		_wx_check=tree_has
+	else
+		_wx_check=tree_lacks
+	fi
+	wait_until "x11 steps: $2" 5 "$_wx_check" '"app_id":"XStep"' || { cat "$XSTEP_LOG" >&2; return 1; }
 }
 
 wait_step() {
-	i=0
-	until grep -qx "step $1" "$XSTEP_LOG"; do
-		i=$((i + 1))
-		[ "$i" -gt 100 ] && { fail "x11 steps: step $1 never ran: $(cat "$XSTEP_LOG")"; return 1; }
-		sleep 0.05
-	done
+	wait_until "x11 steps: step $1 never ran" 5 grep -qx "step $1" "$XSTEP_LOG" || { cat "$XSTEP_LOG" >&2; return 1; }
 }
 
 xstep_start map wait-file "$go1" destroy

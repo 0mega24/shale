@@ -33,17 +33,7 @@ shale_start "$SHALE_BIN"
 
 wait_for_log() {
 	log=$1
-	i=0
-	while ! grep -q mapped "$log" 2>/dev/null; do
-		i=$((i + 1))
-		if [ "$i" -gt 100 ]; then
-			fail "$log never reported mapped"
-			cat "$log" >&2
-			cat "$SHALE_LOG" >&2
-			return
-		fi
-		sleep 0.1
-	done
+	wait_for_mapped_client "$log" 10 || cat "$SHALE_LOG" >&2
 }
 
 count_nodes() {
@@ -66,15 +56,7 @@ SHALE_HEADLESS_APP_ID=FloatCloseC SHALE_HEADLESS_TITLE=FloatCloseC \
 CLIENT_PID3=$!
 wait_for_log "$CLIENT_LOG3"
 
-i=0
-while [ "$(count_nodes)" -ne 3 ]; do
-	i=$((i + 1))
-	if [ "$i" -gt 50 ]; then
-		fail "expected three mapped nodes, got '$("$SHALEC_BIN" query -T)'"
-		break
-	fi
-	sleep 0.1
-done
+wait_until "expected three mapped nodes" 5 windowed_count_is 3
 
 ids=$(window_ids_of "$("$SHALEC_BIN" query -T)")
 id_a=$(printf '%s\n' "$ids" | sed -n '1p')
@@ -99,15 +81,7 @@ id_c=$(printf '%s\n' "$ids" | sed -n '3p')
 # window instead of leaving the seat unfocused.
 "$SHALEC_BIN" node "$id_b" -f || fail "node -f on floating client failed"
 "$SHALEC_BIN" node "$id_b" -c || fail "node -c on focused floating client failed"
-i=0
-while "$SHALEC_BIN" query -T -n "$id_b" >/dev/null 2>&1; do
-	i=$((i + 1))
-	if [ "$i" -gt 50 ]; then
-		fail "$id_b remained after node -c"
-		break
-	fi
-	sleep 0.1
-done
+wait_until "$id_b remained after node -c" 5 node_gone "$id_b"
 case "$("$SHALEC_BIN" query --windows)" in
 	*'"focused":true'*) ;;
 	*) fail "closing the focused floating window left no window keyboard-focused" ;;
@@ -115,15 +89,7 @@ esac
 
 for id in "$id_a" "$id_c"; do
 	"$SHALEC_BIN" node "$id" -c || fail "node -c $id failed"
-	i=0
-	while "$SHALEC_BIN" query -T -n "$id" >/dev/null 2>&1; do
-		i=$((i + 1))
-		if [ "$i" -gt 50 ]; then
-			fail "$id remained after node -c: '$("$SHALEC_BIN" query -T)'"
-			break
-		fi
-		sleep 0.1
-	done
+	wait_until "$id remained after node -c" 5 node_gone "$id"
 done
 
 out=$("$SHALEC_BIN" query -N)
