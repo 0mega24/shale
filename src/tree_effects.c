@@ -548,7 +548,7 @@ void shale_border_update_box(struct shale_toplevel *toplevel, struct wlr_box r, 
 	int bw = shale_config_get_int_for_desktop(server, d, "border_width", BORDER_WIDTH);
 	if (toplevel->node) {
 		bw = shale_toplevel_border_width(toplevel);
-	} else if (!shale_toplevel_server_decorations(toplevel)) {
+	} else if (bw < 0 || !shale_toplevel_server_decorations(toplevel)) {
 		bw = 0;
 	}
 	hide = hide || bw == 0;

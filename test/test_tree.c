@@ -2150,6 +2150,22 @@ static void test_scratchpad_border_on_undecorated_x11(void) {
 	blur_box_teardown(&f);
 }
 
+/* A negative border_width means no border: a scratchpad window is neither moved nor framed. */
+static void test_scratchpad_negative_border_width(void) {
+	struct blur_box_fixture f;
+	blur_box_setup(&f);
+	f.top.node = NULL;
+	f.server.mon->desk->root = NULL;
+	shale_config_set(&f.server, "border_width", "-3");
+	shale_scratchpad_add(&f.server, &f.top);
+	CHECK(f.top.scene_tree->node.x == f.top.scratchpad_box.x);
+	CHECK(f.top.scene_tree->node.y == f.top.scratchpad_box.y);
+	shale_border_update_box(&f.top, f.top.scratchpad_box, false, false, false);
+	CHECK(!f.top.border[0]->node.enabled);
+	shale_scratchpad_remove(&f.top);
+	blur_box_teardown(&f);
+}
+
 static void test_borderless_x11_effects(void) {
 	struct shale_server server;
 	setup_server(&server, 400, 300);
@@ -2331,6 +2347,7 @@ int main(void) {
 	test_blur_box_floating_over_monocle();
 	test_blur_box_floating_scoped_width();
 	test_scratchpad_border_on_undecorated_x11();
+	test_scratchpad_negative_border_width();
 	test_monitor_rect_independence();
 	test_monitor_bind_output_ordering();
 	test_monitor_resume_rebinds_by_cached_identity();
