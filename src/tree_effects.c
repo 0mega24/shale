@@ -609,6 +609,8 @@ static void rect_apply(struct wlr_scene_rect **rect, enum shale_rects_op op) {
 	}
 }
 
+/* Edges and corners get the same operation, so their order cannot matter. */
+/* NOLINTNEXTLINE(bugprone-easily-swappable-parameters) */
 void shale_border_rects_apply(struct wlr_scene_rect *edges[4], struct wlr_scene_rect *corners[4],
 			      enum shale_rects_op op) {
 	for (int i = 0; i < 4; i++) {
