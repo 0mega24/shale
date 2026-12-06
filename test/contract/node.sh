@@ -102,8 +102,8 @@ if [ -x "${HEADLESS_CLIENT_BIN:-}" ]; then
 	"$SHALEC_BIN" node -C backward || fail "node -C backward failed"
 
 	# Real desktop transfer: add a throwaway empty desktop to move into
-	# (monitor.sh's own reset-desktops coverage already collapsed the ring
-	# back down to a single "phase3" desktop by this point in the suite).
+	# (the ring may hold one desktop or more, depending on the earlier
+	# fragments in this family).
 	"$SHALEC_BIN" monitor -a chat || fail "monitor -a chat (for node -d coverage) failed"
 	nid=$("$SHALEC_BIN" query -T -n focused.window | sed -n 's/.*"id":"\(0x[0-9a-f]*\)".*/\1/p')
 	case "$nid" in
