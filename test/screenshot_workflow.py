@@ -51,7 +51,16 @@ with DesktopSession(config, directory=os.environ.get("SHALE_CAPTURE_DEBUG")) as 
     assert len(files)==1, files
     with Image.open(files[0]) as result:
         assert result.size==(251,181), result.size
-        assert ImageChops.difference(result.convert('RGB'), before.crop((100,100,351,281))).getbbox() is None, 'saved pixels differ from desktop region'
+        # The headless output has no hardware cursor plane, so wlroots paints the software cursor into
+        # every output frame, with or without grim -c. Its arrow tip sits on the corner pixel at the
+        # release point (350,280). The slurp overlay is gone by now, so a fresh capture at the same
+        # pointer position is the exact expected frame; the desktop must differ from `before` only
+        # at that tip.
+        after = session.capture('after')
+        region = (100,100,351,281)
+        assert ImageChops.difference(result.convert('RGB'), after.crop(region)).getbbox() is None, 'saved pixels differ from desktop region'
+        tip = ImageChops.difference(after.crop(region), before.crop(region)).getbbox()
+        assert tip is None or (tip[0] >= 240 and tip[1] >= 170), ('desktop region changed away from the cursor tip', tip)
     process, log = session.start([str(root/'test/fixtures/shale-screenshot')], 'cancel', extra=env)
     # Each output maps a layer surface. Sending Escape before all three
     # configure and keyboard-enter events can lose its press during focus
