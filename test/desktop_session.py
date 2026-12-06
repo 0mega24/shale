@@ -62,7 +62,9 @@ def capture(env, output=None, path=None):
                           check=True, capture_output=True, timeout=10).stdout
     if path:
         Path(path).write_bytes(data)
-    magic, width, height, maximum, pixels = data.split(maxsplit=4)  # grim writes no comments
+    # grim writes P6\n<w> <h>\n255\n; split() alone would also eat whitespace-valued pixel bytes.
+    magic, size, maximum, pixels = data.split(b'\n', 3)
+    width, height = size.split()
     assert magic == b'P6' and maximum == b'255', data[:32]
     width, height = int(width), int(height)
     assert len(pixels) == width * height * 3, (width, height, len(pixels))
@@ -107,7 +109,11 @@ class DesktopSession:
         return p, path
 
     def wait(self, condition, timeout=15):
-        wait_until(condition, timeout)  # __exit__ prints the logs on failure
+        def ready():
+            assert self.compositor.poll() is None, 'compositor exited'
+            return condition()
+
+        wait_until(ready, timeout)  # __exit__ prints the logs on failure
 
     def __enter__(self):
         try:
