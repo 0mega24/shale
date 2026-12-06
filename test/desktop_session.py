@@ -8,11 +8,17 @@ import subprocess
 import sys
 import tempfile
 import time
-try:
-    from PIL import Image
-except ImportError:
-    print('SKIP: Pillow (python-pillow) is not installed')
-    raise SystemExit(77)
+
+
+def wait_until(predicate, timeout=10, desc='condition'):
+    """Poll until predicate() is truthy; fail with desc (text or callable) at the deadline. Returns its value."""
+    deadline = time.monotonic() + timeout
+    while True:
+        value = predicate()
+        if value:
+            return value
+        assert time.monotonic() < deadline, 'timed out after %ss waiting for %s' % (timeout, desc() if callable(desc) else desc)
+        time.sleep(.02)
 
 
 class DesktopSession:
@@ -50,10 +56,7 @@ class DesktopSession:
         return p, path
 
     def wait(self, condition, timeout=15):
-        until = time.monotonic()+timeout
-        while not condition():
-            assert time.monotonic()<until, [(p.name, p.read_text()[-1800:]) for p in self.path.glob('*.log')]
-            time.sleep(.025)
+        wait_until(condition, timeout)  # __exit__ prints the logs on failure
 
     def __enter__(self):
         try:
@@ -79,7 +82,7 @@ class DesktopSession:
         self.driver.stdin.flush()
         assert select.select([self.driver.stdout], [], [], 5)[0]
         assert self.driver.stdout.readline().strip()=='done '+command
-        time.sleep(.07)
+        time.sleep(.07)  # settle: injected input has no completion signal
 
     def ipc(self, *args):
         return subprocess.check_output([self.env['SHALEC_BIN'], *args], env=self.env, text=True)
@@ -87,6 +90,8 @@ class DesktopSession:
     def capture(self, name):
         path = self.path/(name+'.png')
         subprocess.run(['grim',str(path)], env=self.env, check=True, capture_output=True)
+        # Imported here so tests that only use wait_until need no Pillow; capture users check for it.
+        from PIL import Image
         return Image.open(path).convert('RGB')
 
     def __exit__(self, kind, value, traceback):

@@ -1,12 +1,13 @@
 #!/usr/bin/env python3
 """Render and drag an override-redirect overlay across two of three outputs."""
+import json
 import os
 from pathlib import Path
 import re
 import select
 import subprocess
 import tempfile
-import time
+from desktop_session import wait_until
 try:
     from PIL import Image
 except ImportError:
@@ -29,11 +30,10 @@ with tempfile.TemporaryDirectory(prefix='shale-overlay-regression-') as director
         return p
 
     def wait(predicate):
-        deadline = time.monotonic() + 10
-        while not predicate():
-            assert time.monotonic() < deadline
+        def done():
             assert compositor.poll() is None
-            time.sleep(.02)
+            return predicate()
+        wait_until(done)
 
     def driver_line():
         assert select.select([driver.stdout], [], [], 5)[0]
@@ -43,15 +43,18 @@ with tempfile.TemporaryDirectory(prefix='shale-overlay-regression-') as director
         driver.stdin.write(text + '\n')
         driver.stdin.flush()
         assert driver_line() == 'done ' + text
-        time.sleep(.06)
 
-    def green_pixels(label):
-        time.sleep(.1)
-        path = Path(directory) / (label + '.png')
-        subprocess.run(['grim', str(path)], env=env, check=True, capture_output=True)
-        with Image.open(path) as image:
-            assert image.size == (3840, 720)
-            return sum(color == (0, 255, 0) for color in image.convert('RGB').getdata())
+    def green_pixels(label, expected):
+        """Capture until the screen shows `expected` green pixels (a new frame may be pending)."""
+        count = []
+        def capture():
+            path = Path(directory) / (label + '.png')
+            subprocess.run(['grim', str(path)], env=env, check=True, capture_output=True)
+            with Image.open(path) as image:
+                assert image.size == (3840, 720)
+                count[:] = [sum(color == (0, 255, 0) for color in image.convert('RGB').getdata())]
+            return count[0] == expected
+        wait_until(capture, desc=lambda: '%s green pixels, last count %s, want %s' % (label, count, expected))
 
     try:
         Path(directory, 'shale').mkdir()
@@ -66,24 +69,29 @@ with tempfile.TemporaryDirectory(prefix='shale-overlay-regression-') as director
         wait(lambda: 'ready' in overlay_log.read_text())
         driver = start([env['INPUT_DRIVER_BIN']], 'driver', pipe=True)
         assert driver_line() == 'ready'
-        assert green_pixels('before') == 320 * 240
+        green_pixels('before', 320 * 240)
+        if env.get('SHALE_OVERLAY_MENU'):
+            # A key sent before the compositor focuses the menu owner is dropped.
+            # The override-redirect overlay of the other mode is not a listed window.
+            wait(lambda: any(w['focused'] for w in json.loads(
+                subprocess.check_output([env['SHALEC_BIN'], 'query', '--windows'], env=env, text=True))))
         command('key 30 1')
         command('key 30 0')
         wait(lambda: 'keyboard verified' in overlay_log.read_text())
         command('move 1230 80 3840 720')
         command('button 1')
-        assert green_pixels('pressed') == 320 * 240
+        green_pixels('pressed', 320 * 240)
         command('move 1330 160 3840 720')
         command('button 0')
         wait(lambda: 'drag verified' in overlay_log.read_text())
-        assert green_pixels('after') == 320 * 240
+        green_pixels('after', 320 * 240)
         # Wine reuses menu XIDs while Xwayland replaces their wl_surfaces.
         # Teardown may destroy the capture subtree before dissociate runs.
         for attempt in range(1, 13):
             command('key 57 1')
             command('key 57 0')
             wait(lambda: f'remapped {attempt}\n' in overlay_log.read_text())
-            assert green_pixels(f'remapped-{attempt}') == 320 * 240
+            green_pixels(f'remapped-{attempt}', 320 * 240)
         command('key 30 1')
         command('key 30 0')
         assert overlay.poll() is None
