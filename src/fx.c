@@ -35,7 +35,8 @@ static int blur_border_width(struct shale_toplevel *toplevel) {
 					    ? shale_node_owning_desktop(toplevel->server, node)
 					    : shale_focused_desktop(toplevel->server);
 	if (node != NULL &&
-	    ((desktop != NULL && desktop->layout == DESKTOP_MONOCLE &&
+	    ((node->state != NODE_FLOATING && desktop != NULL &&
+	      desktop->layout == DESKTOP_MONOCLE &&
 	      shale_config_get_bool_for_desktop(toplevel->server, desktop, "borderless_monocle",
 						true)) ||
 	     node->state == NODE_FULLSCREEN || (node->flags & NODE_FLAG_BORDERLESS) != 0)) {

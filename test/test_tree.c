@@ -2108,6 +2108,18 @@ static void test_blur_box_no_border_on_undecorated_x11(void) {
 	blur_box_teardown(&f);
 }
 
+/* Monocle hides tiled borders only; a floating window there keeps its border. */
+static void test_blur_box_floating_over_monocle(void) {
+	struct blur_box_fixture f;
+	blur_box_setup(&f);
+	f.server.mon->desk->layout = DESKTOP_MONOCLE;
+	CHECK(blur_box_width(&f) == 100);
+	f.node.state = NODE_FLOATING;
+	CHECK(shale_toplevel_border_width(&f.top) == 3);
+	CHECK(blur_box_width(&f) == 94);
+	blur_box_teardown(&f);
+}
+
 static void test_borderless_x11_effects(void) {
 	struct shale_server server;
 	setup_server(&server, 400, 300);
@@ -2286,6 +2298,7 @@ int main(void) {
 	test_scoped_config_setters_key_and_owner();
 	test_border_rects_apply();
 	test_blur_box_no_border_on_undecorated_x11();
+	test_blur_box_floating_over_monocle();
 	test_monitor_rect_independence();
 	test_monitor_bind_output_ordering();
 	test_monitor_resume_rebinds_by_cached_identity();
