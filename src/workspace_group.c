@@ -253,38 +253,6 @@ void shale_workspace_role_park(struct shale_server *server, struct shale_monitor
 	shale_ipc_emit(server, &e);
 }
 
-/* fallback_monitor() in monitor.c is static; reimplemented here since this
- * file cannot reach it. */
-static struct shale_monitor *local_fallback_monitor(struct shale_server *server,
-						    struct shale_monitor *removed) {
-	for (struct shale_monitor *m = server->mon_head; m != NULL; m = m->next) {
-		if (m != removed && m->output != NULL) {
-			return m;
-		}
-	}
-	for (struct shale_monitor *m = server->mon_head; m != NULL; m = m->next) {
-		if (m != removed) {
-			return m;
-		}
-	}
-	return NULL;
-}
-
-static void unlink_monitor_local(struct shale_server *server, struct shale_monitor *m) {
-	if (m->prev != NULL) {
-		m->prev->next = m->next;
-	} else {
-		server->mon_head = m->next;
-	}
-	if (m->next != NULL) {
-		m->next->prev = m->prev;
-	} else {
-		server->mon_tail = m->prev;
-	}
-	m->prev = NULL;
-	m->next = NULL;
-}
-
 void shale_workspace_role_collapse(struct shale_server *server, struct shale_monitor *m,
 				   bool permanent) {
 	struct shale_monitor_role *role = shale_monitor_role_find_by_name(server, m->role);
@@ -307,7 +275,7 @@ void shale_workspace_role_collapse(struct shale_server *server, struct shale_mon
 		}
 	}
 	if (dest == NULL) {
-		dest = local_fallback_monitor(server, m);
+		dest = shale_monitor_fallback(server, m);
 	}
 	if (dest == NULL) {
 		shale_log_warn("workspace_group: no destination monitor for role '%s' "
@@ -344,7 +312,7 @@ void shale_workspace_role_collapse(struct shale_server *server, struct shale_mon
 	}
 
 	uint32_t dest_id = dest->id;
-	unlink_monitor_local(server, m);
+	shale_monitor_unlink(server, m);
 	m->desk = NULL;
 	m->desk_head = NULL;
 	m->desk_tail = NULL;
@@ -511,7 +479,7 @@ bool shale_workspace_role_reclaim(struct shale_server *server, const char *role_
 		}
 	}
 	if (empty_parked != NULL) {
-		unlink_monitor_local(server, empty_parked);
+		shale_monitor_unlink(server, empty_parked);
 		if (server->mon == empty_parked) {
 			server->mon = dest;
 		}

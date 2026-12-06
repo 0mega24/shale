@@ -1253,6 +1253,9 @@ struct shale_monitor *shale_focused_monitor(struct shale_server *server);
 struct shale_desktop *shale_focused_desktop(struct shale_server *server);
 struct shale_monitor *shale_monitor_in_direction(struct shale_server *server,
 						 struct shale_monitor *from, enum shale_dir dir);
+struct shale_monitor *shale_monitor_fallback(struct shale_server *server,
+					     struct shale_monitor *removed);
+void shale_monitor_unlink(struct shale_server *server, struct shale_monitor *m);
 struct shale_monitor *shale_monitor_at(struct shale_server *server, double lx, double ly);
 struct shale_monitor *shale_toplevel_monitor(struct shale_server *server,
 					     struct shale_toplevel *toplevel);

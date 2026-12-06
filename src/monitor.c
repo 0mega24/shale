@@ -522,8 +522,8 @@ static void set_desktop_visible(struct shale_server *server, struct shale_deskto
 	}
 }
 
-static struct shale_monitor *fallback_monitor(struct shale_server *server,
-					      struct shale_monitor *removed) {
+struct shale_monitor *shale_monitor_fallback(struct shale_server *server,
+					     struct shale_monitor *removed) {
 	for (struct shale_monitor *m = server->mon_head; m != NULL; m = m->next) {
 		if (m != removed && m->output != NULL) {
 			return m;
@@ -537,7 +537,7 @@ static struct shale_monitor *fallback_monitor(struct shale_server *server,
 	return NULL;
 }
 
-static void unlink_monitor(struct shale_server *server, struct shale_monitor *m) {
+void shale_monitor_unlink(struct shale_server *server, struct shale_monitor *m) {
 	if (m->prev != NULL) {
 		m->prev->next = m->next;
 	} else {
@@ -666,7 +666,7 @@ static void park_monitor(struct shale_server *server, struct shale_monitor *m) {
 	if (!had_focus) {
 		return;
 	}
-	struct shale_monitor *live = fallback_monitor(server, m);
+	struct shale_monitor *live = shale_monitor_fallback(server, m);
 	if (live == NULL || live->output == NULL) {
 		clear_keyboard_focus(server);
 		return;
@@ -720,7 +720,7 @@ void shale_monitor_unbind_output(struct shale_server *server, struct shale_monit
 	}
 
 	m->output = NULL;
-	struct shale_monitor *dest = fallback_monitor(server, m);
+	struct shale_monitor *dest = shale_monitor_fallback(server, m);
 	if (dest == NULL) {
 		server->mon = m;
 		return;
@@ -768,7 +768,7 @@ void shale_monitor_unbind_output(struct shale_server *server, struct shale_monit
 		set_desktop_visible(server, dest->desk, true);
 	}
 
-	unlink_monitor(server, m);
+	shale_monitor_unlink(server, m);
 	m->desk = NULL;
 	m->desk_head = NULL;
 	m->desk_tail = NULL;
