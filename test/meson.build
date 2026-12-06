@@ -225,6 +225,10 @@ if wayland_client.found()
   )
   test('pointer_gestures', gesture_unit, suite: 'unit', timeout: 15)
 
+  touch_unit = executable('test_touch', files('test_touch.c') + [xdg_shell_protocol_h],
+    dependencies: [shale_lib_dep, wayland_client])
+  test('touch', touch_unit, suite: 'unit', timeout: 15)
+
   relative_pointer_unit = executable('test_relative_pointer',
     files('test_relative_pointer.c') + [relative_client_h, relative_client_c, xdg_shell_protocol_h],
     dependencies: [shale_lib_dep, wayland_client],
