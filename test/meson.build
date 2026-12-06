@@ -49,6 +49,12 @@ json_parse_unit = executable('test_json_parse',
 )
 test('json_parse', json_parse_unit, suite: 'unit')
 
+ipc_json_unit = executable('test_ipc_json',
+  files('test_ipc_json.c') + [xdg_shell_protocol_h],
+  dependencies: shale_lib_dep,
+)
+test('ipc_json', ipc_json_unit, suite: 'unit')
+
 test_tree_exe = executable(
   'test_tree',
   files('test_tree.c') + [xdg_shell_protocol_h],

@@ -45,6 +45,8 @@ void json_escape_append(struct strbuf *sb, const char *s) {
 			sb_append(sb, e);
 		} else if (*p == '\n') {
 			sb_append(sb, "\\n");
+		} else if ((unsigned char)*p < 0x20) {
+			sb_appendf(sb, "\\u%04x", (unsigned int)(unsigned char)*p);
 		} else {
 			char e[2] = {*p, '\0'};
 			sb_append(sb, e);
