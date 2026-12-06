@@ -103,39 +103,9 @@ static void position_entry(struct shale_server *server, struct shale_toplevel *t
 	shale_effects_apply_toplevel(toplevel);
 }
 
-static void disable_entry_scene(struct shale_toplevel *toplevel, void *data) {
-	(void)data;
-	wlr_scene_node_set_enabled(&toplevel->scene_tree->node, false);
-	shale_border_rects_apply(toplevel->border, toplevel->border_corner, SHALE_RECTS_HIDE);
-	shale_effects_apply_toplevel(toplevel);
-}
-
-static bool entry_hiding(struct shale_toplevel *toplevel) {
-	return toplevel->anim.active && toplevel->anim.on_complete == disable_entry_scene;
-}
-
-static void set_entry_visible(struct shale_toplevel *toplevel, bool visible) {
-	if (visible) {
-		bool entering = !toplevel->scene_tree->node.enabled || entry_hiding(toplevel);
-		wlr_scene_node_set_enabled(&toplevel->scene_tree->node, true);
-		shale_border_rects_apply(toplevel->border, toplevel->border_corner,
-					 SHALE_RECTS_SHOW);
-		shale_effects_apply_toplevel(toplevel);
-		if (entering) {
-			shale_toplevel_start_show_animation(toplevel);
-		}
-		return;
-	}
-	/* Hiding twice would restart the fade from full opacity. */
-	if (!toplevel->scene_tree->node.enabled || entry_hiding(toplevel)) {
-		return;
-	}
-	shale_toplevel_start_hide_animation(toplevel, disable_entry_scene, NULL);
-}
-
 static void hide_entry(struct shale_server *server, struct shale_toplevel *toplevel) {
 	shale_focus_fallback(server, toplevel);
-	set_entry_visible(toplevel, false);
+	shale_toplevel_set_visible(toplevel, false);
 }
 
 static const char *default_profile(struct shale_toplevel *toplevel) {
@@ -173,8 +143,6 @@ void shale_scratchpad_add(struct shale_server *server, struct shale_toplevel *to
 	add_entry(server, toplevel, profile);
 	if (requested) {
 		show_and_focus(server, toplevel);
-	} else {
-		disable_entry_scene(toplevel, NULL);
 	}
 }
 
@@ -207,7 +175,7 @@ static void hide_all_except(struct shale_server *server, struct shale_toplevel *
 	struct shale_scratchpad_entry *entry;
 	wl_list_for_each(entry, &server->scratchpad.entries, link) {
 		if (entry->toplevel != except && entry->toplevel->scene_tree->node.enabled) {
-			set_entry_visible(entry->toplevel, false);
+			shale_toplevel_set_visible(entry->toplevel, false);
 		}
 	}
 }
@@ -228,7 +196,7 @@ void shale_scratchpad_blur(struct shale_server *server, struct wlr_surface *prev
 	wl_list_for_each(entry, &server->scratchpad.entries, link) {
 		if (shale_toplevel_surface(entry->toplevel) == prev_surface &&
 		    entry->toplevel->scene_tree->node.enabled) {
-			set_entry_visible(entry->toplevel, false);
+			shale_toplevel_set_visible(entry->toplevel, false);
 			return;
 		}
 	}
@@ -238,7 +206,7 @@ static void show_and_focus(struct shale_server *server, struct shale_toplevel *t
 	hide_all_except(server, toplevel);
 	/* Resolve the target before the show animation captures its box. */
 	position_entry(server, toplevel, true);
-	set_entry_visible(toplevel, true);
+	shale_toplevel_set_visible(toplevel, true);
 	shale_focus_toplevel(toplevel, shale_toplevel_surface(toplevel));
 	wlr_scene_node_raise_to_top(&toplevel->scene_tree->node);
 	server->scratchpad.last_shown = toplevel;
@@ -350,7 +318,7 @@ void shale_scratchpad_toggle_last(struct shale_server *server) {
 		server->scratchpad.last_shown = NULL;
 		return;
 	}
-	if (toplevel->scene_tree->node.enabled && !entry_hiding(toplevel)) {
+	if (toplevel->scene_tree->node.enabled && !shale_toplevel_hiding(toplevel)) {
 		hide_entry(server, toplevel);
 	} else {
 		show_and_focus(server, toplevel);
@@ -379,7 +347,7 @@ void shale_scratchpad_hide_focused(struct shale_server *server) {
 }
 
 static bool entry_visible(struct shale_scratchpad_entry *entry) {
-	return entry->toplevel->scene_tree->node.enabled && !entry_hiding(entry->toplevel);
+	return entry->toplevel->scene_tree->node.enabled && !shale_toplevel_hiding(entry->toplevel);
 }
 
 static struct shale_scratchpad_entry *find_promote_target(struct shale_server *server,
@@ -428,7 +396,7 @@ bool shale_scratchpad_promote(struct shale_server *server, const char *profile, 
 
 	struct shale_toplevel *toplevel = entry->toplevel;
 	shale_scratchpad_remove(toplevel);
-	set_entry_visible(toplevel, true);
+	shale_toplevel_set_visible(toplevel, true);
 	shale_tree_insert_toplevel(server, toplevel);
 	if (toplevel->node == NULL) {
 		snprintf(err, errlen, "focused workspace cannot accept scratchpad window");

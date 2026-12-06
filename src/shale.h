@@ -1382,6 +1382,8 @@ void shale_toplevel_start_hide_animation(struct shale_toplevel *toplevel,
 					 void (*on_complete)(struct shale_toplevel *toplevel,
 							     void *user_data),
 					 void *user_data);
+bool shale_toplevel_hiding(struct shale_toplevel *toplevel);
+void shale_toplevel_set_visible(struct shale_toplevel *toplevel, bool visible);
 struct shale_desktop *shale_toplevel_config_desktop(struct shale_toplevel *toplevel);
 uint32_t shale_now_msec(void);
 double shale_animation_opacity_at(struct shale_animation_state *animation, uint32_t now);

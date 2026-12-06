@@ -2166,6 +2166,68 @@ static void test_scratchpad_negative_border_width(void) {
 	blur_box_teardown(&f);
 }
 
+static bool any_border_enabled(struct shale_toplevel *t) {
+	for (int i = 0; i < 4; i++) {
+		if (t->border[i]->node.enabled || t->border_corner[i]->node.enabled) {
+			return true;
+		}
+	}
+	return false;
+}
+
+/* Showing a desktop again restarts no animation on its visible windows and brings back no
+ * border that the border rule hides. */
+static void test_desktop_reshow_keeps_window_state(void) {
+	struct blur_box_fixture f;
+	blur_box_setup(&f);
+	shale_anim_profile_store_init(&f.server);
+	struct shale_monitor *m = f.server.mon;
+	struct shale_desktop *home = m->desk;
+	home->layout = DESKTOP_MONOCLE;
+	wl_list_init(&f.top.corner_masks);
+	f.top.corner_masks_initialized = true;
+	shale_border_update(&f.top, false);
+	CHECK(!any_border_enabled(&f.top));
+
+	shale_monitor_update_desktop_ownership(&f.server, m);
+	CHECK(!f.top.anim.active);
+
+	shale_config_set(&f.server, "animation.profile", "none");
+	m->desk = shale_monitor_add_desktop(&f.server, m, "away");
+	shale_monitor_update_desktop_ownership(&f.server, m);
+	CHECK(!f.top.scene_tree->node.enabled);
+	m->desk = home;
+	shale_monitor_update_desktop_ownership(&f.server, m);
+	CHECK(f.top.scene_tree->node.enabled);
+	CHECK(!any_border_enabled(&f.top));
+	shale_anim_profile_store_finish(&f.server);
+	blur_box_teardown(&f);
+}
+
+/* A shown scratchpad window keeps the border its border rule gives it. */
+static void test_scratchpad_show_keeps_hidden_border(void) {
+	struct blur_box_fixture f;
+	blur_box_setup(&f);
+	f.top.node = NULL;
+	f.server.mon->desk->root = NULL;
+	shale_config_set(&f.server, "border_width", "0");
+	shale_config_set(&f.server, "animation.profile", "none");
+	shale_anim_profile_store_init(&f.server);
+	f.server.wl_display = wl_display_create();
+	f.server.seat = wlr_seat_create(f.server.wl_display, "scratch-unit");
+	shale_scratchpad_add(&f.server, &f.top);
+	shale_scratchpad_toggle(&f.server, NULL);
+	CHECK(f.top.scene_tree->node.enabled);
+	CHECK(!any_border_enabled(&f.top));
+	shale_scratchpad_remove(&f.top);
+	wlr_seat_destroy(f.server.seat);
+	f.server.seat = NULL;
+	wl_display_destroy(f.server.wl_display);
+	f.server.wl_display = NULL;
+	shale_anim_profile_store_finish(&f.server);
+	blur_box_teardown(&f);
+}
+
 static void test_borderless_x11_effects(void) {
 	struct shale_server server;
 	setup_server(&server, 400, 300);
@@ -2348,6 +2410,8 @@ int main(void) {
 	test_blur_box_floating_scoped_width();
 	test_scratchpad_border_on_undecorated_x11();
 	test_scratchpad_negative_border_width();
+	test_desktop_reshow_keeps_window_state();
+	test_scratchpad_show_keeps_hidden_border();
 	test_monitor_rect_independence();
 	test_monitor_bind_output_ordering();
 	test_monitor_resume_rebinds_by_cached_identity();

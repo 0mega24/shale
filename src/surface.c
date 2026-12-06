@@ -1524,6 +1524,41 @@ void shale_toplevel_start_hide_animation(struct shale_toplevel *toplevel,
 	animation_schedule(toplevel->server);
 }
 
+static void disable_toplevel_scene(struct shale_toplevel *toplevel, void *data) {
+	(void)data;
+	if (toplevel->scene_tree == NULL) {
+		return;
+	}
+	wlr_scene_node_set_enabled(&toplevel->scene_tree->node, false);
+	shale_effects_apply_toplevel(toplevel);
+}
+
+/* True while the fade of shale_toplevel_set_visible(toplevel, false) runs. */
+bool shale_toplevel_hiding(struct shale_toplevel *toplevel) {
+	return toplevel->anim.active && toplevel->anim.on_complete == disable_toplevel_scene;
+}
+
+/* Only a change of state animates: a visible window does not restart its show animation,
+ * and a hidden or hiding one does not restart its fade. Borders stay with the border rule. */
+void shale_toplevel_set_visible(struct shale_toplevel *toplevel, bool visible) {
+	if (toplevel->scene_tree == NULL) {
+		return;
+	}
+	bool entering = !toplevel->scene_tree->node.enabled || shale_toplevel_hiding(toplevel);
+	if (visible) {
+		wlr_scene_node_set_enabled(&toplevel->scene_tree->node, true);
+		shale_effects_apply_toplevel(toplevel);
+		if (entering) {
+			shale_toplevel_start_show_animation(toplevel);
+		}
+		return;
+	}
+	if (entering) {
+		return;
+	}
+	shale_toplevel_start_hide_animation(toplevel, disable_toplevel_scene, NULL);
+}
+
 /* Send close immediately; retained animation begins when unmap occurs. */
 void shale_toplevel_close(struct shale_toplevel *toplevel) {
 	/* A close request may open a save dialog or be cancelled. Keep the
