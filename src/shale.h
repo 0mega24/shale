@@ -1580,12 +1580,13 @@ void shale_history_for_each(void (*fn)(struct shale_node *n, void *data), void *
 void shale_border_update_box(struct shale_toplevel *toplevel, struct wlr_box box, bool focused,
 			     bool urgent, bool hide);
 void shale_border_update(struct shale_toplevel *toplevel, bool focused);
-/* One operation on the four edges and four corners of a border; NULL slots are skipped. */
+/* One operation on the four edges and four corners of a border; NULL slots are skipped.
+ * DESTROY also sets each slot to NULL. */
 enum shale_rects_op {
 	SHALE_RECTS_SHOW,
 	SHALE_RECTS_HIDE,
 	SHALE_RECTS_RAISE,
-	SHALE_RECTS_DESTROY, /* also sets each slot to NULL */
+	SHALE_RECTS_DESTROY,
 };
 void shale_border_rects_apply(struct wlr_scene_rect *edges[4], struct wlr_scene_rect *corners[4],
 			      enum shale_rects_op op);
