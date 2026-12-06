@@ -134,10 +134,14 @@
             deadnix
             gcovr
             git
+            grim
             include-what-you-use
             nixfmt
+            slurp
             statix
             typos
+            xdotool
+            xprop
             zizmor
             # Pillow: the screenshot and X11 render contracts compare pixels.
             # lizard: function complexity and copies (make complexity, make dupes).

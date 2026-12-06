@@ -102,6 +102,15 @@ A change with a narrower gate can start when its prerequisite ids are closed.
 
 Each scope or gate change has a dated entry here. Design rationale is in [design notes](design-notes.md).
 
+### 2026-12-06: CI runs in the Nix dev shell (shale-ill.1)
+
+CI has three parallel jobs (check, contract, sanitize) that run `make` targets in the same Nix dev
+shell as the laptop and the VMs. The Arch container and `scripts/ci-container.sh` are gone, and so is
+the detect job. The skip gate no longer allows a missing Pillow, grim, slurp or xdotool: that is an
+environment fault and fails. `make analyze` reads only the changed C files on pull requests
+(`BASE=origin/main`); main and the nightly run (`make check-full`) read all files. Reason: one
+environment, no 30 s package install per job, and a PR wall time under one minute.
+
 ### 2026-11-22: isolated review before merge
 
 Each code pull request gets one review by an agent with fresh context, which sees the diff, the
