@@ -35,8 +35,6 @@ deliberately, not automatically.
 - IPC: socket server, command dispatch, event stream, to the frozen spec
   (`src/ipc/*.c`).
 - `shalec`: thin CLI client.
-- `shale-hkd`: sxhkdrc parsing and replay — removed in Phase 4a, superseded
-  by the Lua config core's `bind()`.
 - Rules: pattern matching and effect/placement application (`src/rule.c`).
 - Scratchpad: the separate-list architecture (`src/scratchpad.c`).
 - Config store: key/value with monitor/desktop scoping (`src/config.c`).
@@ -234,14 +232,11 @@ shalec/
 contrib/                     # Session/portal integration and the reference config
 ```
 
-**Removed in Phase 4a:** `contrib/sxhkdrc.example` and `shale-hkd/` (the
-sxhkdrc replay daemon, `shale-hkd/main.c` + `expand.c`) are gone from the
-tree, along with their three registered Meson tests (`shale-hkd:expand`,
-`:load`, `:real_sxhkdrc`). `src/keybind.c`'s bind table is now populated
-either directly over IPC (`wm --bind`) or by `config_lua.c`'s `bind()`,
-both funneling through the same `shale_bindings_add()`/`_add_lua()` pair.
+Key bindings: `src/keybind.c`'s bind table is populated either directly over IPC
+(`wm --bind`) or by `config_lua.c`'s `bind()`, both funneling through the same
+`shale_bindings_add()`/`_add_lua()` pair.
 
-### Lua evaluation lifecycle (Phase 4 Stage 4a)
+### Lua evaluation lifecycle
 
 - A fresh LuaJIT `lua_State` is created for every load attempt (startup
   and every `SIGUSR1` reload) and closed again once that attempt finishes
@@ -273,7 +268,7 @@ both funneling through the same `shale_bindings_add()`/`_add_lua()` pair.
   script error (or `error()` call) is a normal Lua error return, never a
   C-level panic into the compositor.
 
-### Lua API additions (Phase 4 Stage 4b/4c/4d)
+### Lua API
 
 - `profile(name, opts)`: `animation_profile.c` now keeps a runtime,
   name-keyed store (`server->anim_profiles`) seeded from the six compiled-in
@@ -304,10 +299,8 @@ both funneling through the same `shale_bindings_add()`/`_add_lua()` pair.
   `idle.c` re-arms a single `wl_event_source` timer sized to the gap
   between consecutive (ascending-sorted) entries, all measured from one
   shared last-activity instant. `shale_idle_notify_activity()` is called
-  alongside every existing `wlr_idle_notifier_v1_notify_activity()` call
-  site (`src/input.c`, `src/seat.c`) — Stage 4c only adds the
-  timer/notification consumption, the `ext-idle-notify-v1` global and
-  activity plumbing already existed. `"dim"` renders as a scene-wide
+  alongside every `wlr_idle_notifier_v1_notify_activity()` call site
+  (`src/input.c`, `src/seat.c`). `"dim"` renders as a scene-wide
   `wlr_scene_rect` overlay sized to the union of connected monitors'
   rectangles, re-stacked below session-lock surfaces on every entry so it
   never fights `ext-session-lock-v1` for topmost. Its opacity interpolates
@@ -322,25 +315,17 @@ both funneling through the same `shale_bindings_add()`/`_add_lua()` pair.
   transition, including the return to `"active"`.
 - `shale_spawn_command()` (`src/child.c`) is now the one fork/setsid/exec
   path shared by the `-s` startup command, scratchpad, `autostart{}`, and
-  `idle{}`'s non-`"dim"` actions, replacing three near-identical inline
-  copies.
+  `idle{}`'s non-`"dim"` actions.
 - `role(name, opts)` / `group(name, members)`: `workspace_group.c` holds two
   identity/name-keyed stores — monitor roles (identity → name, missing-monitor
   policy, optional fallback role) and workspace groups (name → per-role desktop
   mapping) — both Lua-owned, wholesale cleared and rebuilt on every apply
   alongside `monitor_profile.c`'s store. `shale_monitor_unbind_output()`
   branches to park/collapse/move_to_fallback handling for any role-bound
-  monitor before falling through to the original Phase 5 disconnect path;
+  monitor before falling through to the normal disconnect path;
   `server_new_output()` restores a collapsed role's desktops by identity on
   reconnect. A new `group` IPC subject (`docs/ipc.md` §13) provides full
   parity with the Lua API.
-
-There is no per-file KEEP/REWRITE/DROP table to point to beyond
-the archived project notes, which predates several of these modules
-(`easymotion.c`, `animation.c`, `animation_profile.c`, `session_lock.c`,
-`output_management.c`, `ipc/state.c`, `ipc/json_parse.c` are not
-mentioned there) — treat the archived project notes as the historical v1→v2
-decision record, and this module map as current.
 
 Reload semantic validation and rollback limits are tracked by TD-07 in
 `docs/roadmap.md`; evaluation staging alone is not a full transaction.

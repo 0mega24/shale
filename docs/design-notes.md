@@ -21,8 +21,7 @@ and abort on out-of-memory. This keeps failures explicit and prevents unchecked
 
 ## Lua Config Staging
 
-Phase 4 Stage 4a: the Lua config core (the archived project notes,
-plan-lua-config-core.md). A fresh LuaJIT state is created for every load/reload
+A fresh LuaJIT state is created for every load/reload
 attempt, evaluated once end to end with lua_pcall, and staged into a
 shale_lua_pending struct rather than mutating the live config/rule/binding
 stores directly. Only once the whole script has evaluated without error does
@@ -33,13 +32,12 @@ evaluations.
 
 Default init.lua is used when neither `$XDG_CONFIG_HOME/shale/init.lua` (or
 `~/.config/shale/init.lua`) nor `/etc/xdg/shale/init.lua` exist. It is baked in
-rather than installed, since the tree has no Meson `install()` rules yet. See
-plan-lua-config-core.md's "Default init.lua contents".
+rather than installed, since the tree has no Meson `install()` rules yet.
 
 ## Monitor Profile Store
 
-Phase 4 Stage 4b: the pending monitor-profile store (the archived project notes,
-docs/ipc.md §11). Every monitor()/config_for() Lua declaration that targets an
+The pending monitor-profile store (identity format: docs/ipc.md §11). Every
+monitor()/config_for() Lua declaration that targets an
 identity selector (`<MAKE>:<MODEL>:<SERIAL>`) is recorded here, keyed by identity
 string rather than by shale_monitor. Monitor ids are ephemeral (reused across
 unplug/replug, reassigned per connect), so identity is the only stable key
@@ -157,11 +155,10 @@ window, but that edge case is narrower than named-profile toggle never working.
 
 ## Runtime Headless Hotplug
 
-Test-only runtime output hotplug (the archived project notes Step 5):
-wlroots' headless backend can add/destroy outputs after boot, but shale
-previously only ever added headless outputs at startup
-(`SHALE_HEADLESS_EXTRA_OUTPUTS`), so monitor_connect/monitor_disconnect had no
-contract-test path through `subscribe`. SIGUSR2 adds one headless output; SIGHUP
+Test-only runtime output hotplug. wlroots' headless backend can add and destroy
+outputs after boot. shale adds headless outputs only at startup
+(`SHALE_HEADLESS_EXTRA_OUTPUTS`), so the signals below give monitor_connect and
+monitor_disconnect a contract-test path through `subscribe`. SIGUSR2 adds one headless output; SIGHUP
 drops the most recently runtime-added one.
 
 Both signals are gated on finding a headless backend via wlr_multi_for_each_backend.
