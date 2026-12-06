@@ -475,37 +475,9 @@ static void border_corners_place(struct shale_toplevel *toplevel, struct wlr_box
 				 int radius, const float color[4]) {
 	int content_x = r.x + bw;
 	int content_y = r.y + bw;
-	struct fx_corner_radii radii[4] = {
-	    corner_radii_new(radius, 0, 0, 0),
-	    corner_radii_new(0, radius, 0, 0),
-	    corner_radii_new(0, 0, radius, 0),
-	    corner_radii_new(0, 0, 0, radius),
-	};
-	struct clipped_region clips[4] = {
-	    clipped_region_get_default(),
-	    clipped_region_get_default(),
-	    clipped_region_get_default(),
-	    clipped_region_get_default(),
-	};
-	int inner_radius = positive_or_zero(radius - bw);
-	if (inner_radius > 0) {
-		clips[0] = (struct clipped_region){
-		    .area = {bw, bw, inner_radius, inner_radius},
-		    .corners = corner_radii_new(inner_radius, 0, 0, 0),
-		};
-		clips[1] = (struct clipped_region){
-		    .area = {0, bw, inner_radius, inner_radius},
-		    .corners = corner_radii_new(0, inner_radius, 0, 0),
-		};
-		clips[2] = (struct clipped_region){
-		    .area = {0, 0, inner_radius, inner_radius},
-		    .corners = corner_radii_new(0, 0, inner_radius, 0),
-		};
-		clips[3] = (struct clipped_region){
-		    .area = {bw, 0, inner_radius, inner_radius},
-		    .corners = corner_radii_new(0, 0, 0, inner_radius),
-		};
-	}
+	struct fx_corner_radii radii[4];
+	struct clipped_region clips[4];
+	shale_corner_clips(radius, bw, radii, clips);
 	int corner_x[4] = {
 	    r.x - content_x,
 	    r.x + r.width - radius - content_x,

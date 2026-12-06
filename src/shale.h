@@ -1561,6 +1561,8 @@ bool shale_is_first_child(struct shale_node *n);
 void scene_rect_color_apply_opacity(float color[4], double opacity);
 double desktop_effective_opacity(struct shale_server *server, struct shale_desktop *d);
 struct shale_node *shale_make_node(struct shale_server *server);
+void shale_corner_clips(int radius, int bw, struct fx_corner_radii radii[4],
+			struct clipped_region clips[4]);
 void update_feedback_corner_nodes(struct wlr_scene_rect *corner[4], const struct wlr_box *r,
 				  int radius, int bw, const float color[4]);
 void shale_unlink_from_tree(struct shale_server *server, struct shale_desktop *d,
