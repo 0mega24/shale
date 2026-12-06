@@ -417,6 +417,27 @@ static void test_monitor_output_fields_validate_atomically(void) {
 	teardown_server(&server);
 }
 
+/* Every output field of monitor() reaches the stored profile with its value. */
+static void test_monitor_output_fields_stored(void) {
+	struct shale_server server;
+	setup_server(&server);
+	write_init_lua("monitor(\"DEL:U2720Q:ABC123\", {pos={10, 20}, mode=\"1920x1080@59.94\", "
+		       "scale=1.5, transform=\"flipped-90\", enabled=false})\n");
+	CHECK(shale_lua_reload(&server));
+
+	struct wlr_output wlr_output = {
+	    .name = "DP-1", .make = "DEL", .model = "U2720Q", .serial = "ABC123"};
+	struct shale_output output = {.server = &server, .wlr_output = &wlr_output};
+	struct shale_output_config c;
+	CHECK(shale_monitor_profile_output_config(&server, &output, &c));
+	CHECK(c.has_position && c.x == 10 && c.y == 20);
+	CHECK(c.has_mode && c.width == 1920 && c.height == 1080 && c.refresh_mhz == 59940);
+	CHECK(c.has_scale && c.scale == 1.5);
+	CHECK(c.has_transform && c.transform == WL_OUTPUT_TRANSFORM_FLIPPED_90);
+	CHECK(c.has_enabled && !c.enabled);
+	teardown_server(&server);
+}
+
 /* config_for names the monitor by the name the same file gives it in monitor(). */
 static void test_docs_example_loads_with_monitor_absent(void) {
 	struct shale_server server;
@@ -558,6 +579,7 @@ int main(void) {
 	test_role_syntax_error_rejects_atomically();
 	test_role_invalid_policy_rejects_whole_reload();
 	test_monitor_output_fields_validate_atomically();
+	test_monitor_output_fields_stored();
 	test_docs_example_loads_with_monitor_absent();
 	test_docs_example_loads_with_monitor_present();
 	test_startup_falls_back_to_default_after_failed_apply();

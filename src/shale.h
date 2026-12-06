@@ -1237,21 +1237,33 @@ bool shale_desktop_remove(struct shale_server *server, struct shale_desktop *d, 
 
 void shale_monitor_profile_store_init(struct shale_server *server);
 void shale_monitor_profile_store_clear(struct shale_server *server);
-void shale_monitor_profile_add_pos(struct shale_server *server, const char *identity,
-				   struct shale_ipoint pos);
-void shale_monitor_profile_add_mode(struct shale_server *server, const char *identity,
-				    struct shale_isize size, double refresh_hz);
-void shale_monitor_profile_add_scale(struct shale_server *server, const char *identity,
-				     double scale);
-void shale_monitor_profile_add_transform(struct shale_server *server, const char *identity,
-					 enum wl_output_transform transform);
-void shale_monitor_profile_add_enabled(struct shale_server *server, const char *identity,
-				       bool enabled);
-void shale_monitor_profile_add_desktops(struct shale_server *server, const char *identity,
-					const char names[][64], int name_count);
-void shale_monitor_profile_add_name(struct shale_server *server, struct shale_identity_name id);
-void shale_monitor_profile_add_config(struct shale_server *server, const char *identity,
-				      struct shale_config_kv kv);
+/* One monitor() field; field picks the members that hold its value. */
+enum shale_monitor_profile_field {
+	MON_PROFILE_POS,
+	MON_PROFILE_MODE,
+	MON_PROFILE_SCALE,
+	MON_PROFILE_TRANSFORM,
+	MON_PROFILE_ENABLED,
+	MON_PROFILE_DESKTOPS,
+	MON_PROFILE_NAME,
+	MON_PROFILE_CONFIG,
+};
+struct shale_monitor_profile_value {
+	enum shale_monitor_profile_field field;
+	int x, y;
+	int width, height;
+	double refresh_hz;
+	double scale;
+	enum wl_output_transform transform;
+	bool enabled;
+	char names[32][64];
+	int name_count;
+	char str[128];
+	char key[128];
+	char value[256];
+};
+void shale_monitor_profile_add(struct shale_server *server, const char *identity,
+			       const struct shale_monitor_profile_value *value);
 bool shale_monitor_profile_apply(struct shale_server *server, struct shale_monitor *m, char *err,
 				 size_t errlen);
 bool shale_monitor_profile_apply_resume(struct shale_server *server, struct shale_monitor *m,
