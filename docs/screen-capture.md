@@ -61,9 +61,9 @@ must cover:
 - monitor disable, hotplug, scale, and transform changes during capture;
 - session lock while capture is active.
 
-The in-tree `screencopy_smoke` checks sustained legacy output capture. The
-`ext_image_copy_smoke` test exercises modern foreign-toplevel discovery and
-isolated SHM window capture. Both require a renderer-capable test environment;
+The in-tree `capture_smoke` test checks sustained legacy output capture, then
+exercises modern ext-image-copy output capture, foreign-toplevel discovery and
+isolated SHM window capture. It requires a renderer-capable test environment;
 the SceneFX GLES renderer cannot run in a container with no DRM render node.
 
 ## Security model
