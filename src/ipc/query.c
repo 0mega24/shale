@@ -35,11 +35,13 @@ static void append_node(struct strbuf *sb, struct shale_server *server, struct s
 	sb_appendf(sb,
 		   "\"effects\":{\"opacity\":%.4f,\"corner\":%d,\"blur\":%s,"
 		   "\"animation\":{\"window_open\":%d,\"window_close\":%d,"
-		   "\"move\":%d,\"resize\":%d,\"workspace\":%d,\"profile\":\"%s\"}},",
+		   "\"move\":%d,\"resize\":%d,\"workspace\":%d,\"profile\":",
 		   shale_node_effective_opacity(server, n),
 		   shale_node_effective_corner_radius(server, n), blur_enabled,
 		   animation.window_open, animation.window_close, animation.move, animation.resize,
-		   animation.workspace, animation_profile);
+		   animation.workspace);
+	json_escape_append(sb, animation_profile);
+	sb_append(sb, "}},");
 
 	sb_append(sb, "\"flags\":[");
 	bool first = true;

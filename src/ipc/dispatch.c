@@ -14,6 +14,7 @@
 #include <wlr/util/log.h>
 
 #include "ipc.h"
+#include "strbuf.h"
 
 static struct ipc_response resp_ok(char *payload) { return (struct ipc_response){IPC_OK, payload}; }
 
@@ -121,27 +122,6 @@ static struct blur_tally count_active_blur_nodes(struct shale_server *server) {
 		tally_blur(layer->blur, &t);
 	}
 	return t;
-}
-
-static char *json_escape_string(const char *s) {
-	size_t cap = 64;
-	size_t len = 0;
-	char *out = shale_xcalloc(1, cap);
-	if (s == NULL) {
-		return out;
-	}
-	for (; *s != '\0'; s++) {
-		if (len + 3 >= cap) {
-			cap *= 2;
-			out = shale_xrealloc(out, cap);
-		}
-		if (*s == '"' || *s == '\\') {
-			out[len++] = '\\';
-		}
-		out[len++] = *s;
-		out[len] = '\0';
-	}
-	return out;
 }
 
 static void emit_node_geometry(struct shale_server *server, struct shale_node *n) {
@@ -1279,7 +1259,6 @@ static struct ipc_response exec_query(struct shale_server *server,
 		return resp_ok(ipc_json_windows(server, scope_m, scope_d, windows_scope_node));
 	}
 	if (cmd->effects) {
-		char *buf = shale_xcalloc(1, 4096);
 		const char *rname = renderer_name(server->renderer);
 		bool corner_sdf_enabled =
 		    shale_config_get_bool(server, "corner.sdf.enabled", false);
@@ -1310,8 +1289,10 @@ static struct ipc_response exec_query(struct shale_server *server,
 		if (blur_strength < 0 || blur_strength > 10) {
 			blur_strength = 10;
 		}
-		char *blur_exclude =
-		    json_escape_string(shale_config_get_for_desktop(server, d, "blur.exclude"));
+		const char *blur_exclude = shale_config_get_for_desktop(server, d, "blur.exclude");
+		if (blur_exclude == NULL) {
+			blur_exclude = "";
+		}
 		int blur_excluded = count_blur_excluded(server);
 		int animation_window_open =
 		    shale_config_get_int_for_desktop(server, d, "animation.window_open", 0);
@@ -1356,23 +1337,27 @@ static struct ipc_response exec_query(struct shale_server *server,
 		    animation_resize > 0 || animation_workspace > 0) {
 			animation_text = "true";
 		}
-		snprintf(buf, 4096,
-			 "{\"version\":2,\"type\":\"effects\",\"renderer\":\"%s\","
-			 "\"scenefx_version\":\"0.5.0\","
-			 "\"opacity\":{\"enabled\":%s,\"default\":%.4f},"
-			 "\"blur\":{\"enabled\":%s,\"strength\":%d,\"exclude\":\"%"
-			 "s\","
-			 "\"excluded\":%d},"
-			 "\"corner\":{\"configured_radius\":%d,\"visual\":\"%s\"},"
-			 "\"animation\":{\"enabled\":%s,\"window_open\":%d,"
-			 "\"window_close\":%d,\"move\":%d,\"resize\":%d,"
-			 "\"workspace\":%d,\"profile\":\"%s\"}}",
-			 rname, opacity_text, opacity_default, blur_text, blur_strength,
-			 blur_exclude, blur_excluded, corner_radius, corner_visual, animation_text,
-			 animation_window_open, animation_window_close, animation_move,
-			 animation_resize, animation_workspace, animation_profile);
-		free(blur_exclude);
-		return resp_ok(buf);
+		struct strbuf sb;
+		sb_init(&sb);
+		sb_appendf(&sb,
+			   "{\"version\":2,\"type\":\"effects\",\"renderer\":\"%s\","
+			   "\"scenefx_version\":\"0.5.0\","
+			   "\"opacity\":{\"enabled\":%s,\"default\":%.4f},"
+			   "\"blur\":{\"enabled\":%s,\"strength\":%d,\"exclude\":",
+			   rname, opacity_text, opacity_default, blur_text, blur_strength);
+		json_escape_append(&sb, blur_exclude);
+		sb_appendf(&sb,
+			   ",\"excluded\":%d},"
+			   "\"corner\":{\"configured_radius\":%d,\"visual\":\"%s\"},"
+			   "\"animation\":{\"enabled\":%s,\"window_open\":%d,"
+			   "\"window_close\":%d,\"move\":%d,\"resize\":%d,"
+			   "\"workspace\":%d,\"profile\":",
+			   blur_excluded, corner_radius, corner_visual, animation_text,
+			   animation_window_open, animation_window_close, animation_move,
+			   animation_resize, animation_workspace);
+		json_escape_append(&sb, animation_profile);
+		sb_append(&sb, "}}");
+		return resp_ok(sb.data);
 	}
 	if (cmd->perf) {
 		struct timespec now;
