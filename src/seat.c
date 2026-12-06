@@ -63,10 +63,6 @@ void shale_tiled_move_preview_hide(struct shale_server *server) {
 	}
 }
 
-static bool boxes_equal(struct wlr_box a, struct wlr_box b) {
-	return a.x == b.x && a.y == b.y && a.width == b.width && a.height == b.height;
-}
-
 static int lerp_int(int from, int to, double amount) { return from + (int)((to - from) * amount); }
 
 static void tiled_move_preview_apply(struct shale_server *server, struct wlr_box box,
@@ -204,7 +200,7 @@ void shale_tiled_move_preview_show(struct shale_server *server, struct shale_des
 		    .opacity_to = 1.0,
 		};
 		tiled_move_preview_apply(server, box, fade_duration > 0 ? 0.0f : 1.0f);
-	} else if (!boxes_equal(current_target, box)) {
+	} else if (!wlr_box_equal(&current_target, &box)) {
 		int duration = shale_config_get_int_for_desktop(
 		    server, d, "pointer_move_preview_duration_ms", 120);
 		if (duration < 0) {

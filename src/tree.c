@@ -1559,13 +1559,9 @@ struct shale_animation_effect shale_node_effective_animation(struct shale_server
 	return animation;
 }
 
-static bool box_eq(struct wlr_box a, struct wlr_box b) {
-	return a.x == b.x && a.y == b.y && a.width == b.width && a.height == b.height;
-}
-
 static void emit_node_geometry_if_changed(struct shale_server *server, struct shale_node *n,
 					  struct wlr_box old_rect, struct wlr_box new_rect) {
-	if (n->client == NULL || box_eq(old_rect, new_rect)) {
+	if (n->client == NULL || wlr_box_equal(&old_rect, &new_rect)) {
 		return;
 	}
 	struct shale_desktop *d = config_desktop_for_node(server, n);
