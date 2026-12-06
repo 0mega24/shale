@@ -1,24 +1,16 @@
 #define _GNU_SOURCE
-#include <string.h>
 /* Actual client/server wire test: gesture payload, focus and modal guards. */
-#include <fcntl.h>
-#include <poll.h>
 #include <stdio.h>
 #include <stdlib.h>
-#include <sys/socket.h>
-#include <sys/wait.h>
 #include <unistd.h>
 #include <wayland-client.h>
 #include <wlr/types/wlr_compositor.h>
 #include <wlr/types/wlr_idle_notify_v1.h>
 #include "shale.h"
+#include "client_harness.h"
 #include "pointer-gestures-unstable-v1-client-protocol.h"
 #include <wlr/types/wlr_pointer.h>
 
-static struct wl_compositor *client_compositor;
-static struct wl_seat *client_seat;
-static struct zwp_pointer_gestures_v1 *manager;
-static struct wlr_surface *server_surface;
 static unsigned begins, updates, ends, cancellations;
 static bool valid = true;
 /* NOLINTBEGIN(bugprone-easily-swappable-parameters): fixed by libwayland */
@@ -136,56 +128,17 @@ static void pointer_leave(void *d, struct wl_pointer *p, uint32_t serial, struct
 }
 static const struct wl_pointer_listener pointer_listener = {.enter = pointer_enter,
 							    .leave = pointer_leave};
-static void caps(void *d, struct wl_seat *s, uint32_t c) {
-	(void)d;
-	(void)s;
-	(void)c;
-}
-static const struct wl_seat_listener seat_listener = {.capabilities = caps};
-static void global(void *data, struct wl_registry *registry, uint32_t id, const char *name,
-		   uint32_t version) {
-	(void)data;
-	(void)version;
-	if (!strcmp(name, "wl_compositor")) {
-		client_compositor = wl_registry_bind(registry, id, &wl_compositor_interface, 1);
-	} else if (!strcmp(name, "wl_seat")) {
-		client_seat = wl_registry_bind(registry, id, &wl_seat_interface, 1);
-		wl_seat_add_listener(client_seat, &seat_listener, NULL);
-	} else if (!strcmp(name, "zwp_pointer_gestures_v1")) {
-		manager = wl_registry_bind(registry, id, &zwp_pointer_gestures_v1_interface, 3);
-	}
-}
-static void remove_global(void *d, struct wl_registry *r, uint32_t id) {
-	(void)d;
-	(void)r;
-	(void)id;
-}
-static const struct wl_registry_listener registry_listener = {.global = global,
-							      .global_remove = remove_global};
-static void new_surface(struct wl_listener *listener, void *data) {
-	(void)listener;
-	server_surface = data;
-}
-struct child_fds {
-	int display;
-	int ready;
-	int go;
-};
-
-static int child(struct child_fds fds) {
-	int fd = fds.display, ready = fds.ready, go = fds.go;
-	struct wl_display *display = wl_display_connect_to_fd(fd);
-	if (!display) {
-		return 1;
-	}
-	struct wl_registry *registry = wl_display_get_registry(display);
-	wl_registry_add_listener(registry, &registry_listener, NULL);
-	if (wl_display_roundtrip(display) < 0 || !client_compositor || !client_seat || !manager) {
+static int child(struct harness_fds fds) {
+	int ready = fds.ready, go = fds.go;
+	static struct harness_conn conn = {.seat_version = 1,
+					   .extra_interface = &zwp_pointer_gestures_v1_interface,
+					   .extra_version = 3};
+	if (!harness_conn_open(&conn, fds.displays[0])) {
 		return 2;
 	}
-	struct wl_surface *surface = wl_compositor_create_surface(client_compositor);
-	(void)surface;
-	struct wl_pointer *pointer = wl_seat_get_pointer(client_seat);
+	struct wl_display *display = conn.display;
+	struct zwp_pointer_gestures_v1 *manager = conn.extra;
+	struct wl_pointer *pointer = wl_seat_get_pointer(conn.seat);
 	wl_pointer_add_listener(pointer, &pointer_listener, NULL);
 	struct zwp_pointer_gesture_swipe_v1 *swipe =
 	    zwp_pointer_gestures_v1_get_swipe_gesture(manager, pointer);
@@ -220,45 +173,17 @@ int main(void) {
 	wl_list_init(&server.capture_toplevels);
 	wl_list_init(&server.outputs);
 	wl_list_init(&server.ipc.connections);
-	struct wl_listener surface_listener = {.notify = new_surface};
-	wl_signal_add(&server.compositor->events.new_surface, &surface_listener);
 	if (!shale_protocols_init(&server)) {
 		return 1;
 	}
-	int sockets[2], ready[2], go[2];
-	if (socketpair(AF_UNIX, SOCK_STREAM | SOCK_CLOEXEC, 0, sockets) ||
-	    pipe2(ready, O_CLOEXEC) || pipe2(go, O_CLOEXEC)) {
+	struct client_harness h;
+	if (!harness_start(&h, &server, 1, child)) {
 		return 1;
 	}
-	pid_t pid = fork();
-	if (pid < 0) {
-		return 1;
-	}
-	if (pid == 0) {
-		close(sockets[0]);
-		close(ready[0]);
-		close(go[1]);
-		_exit(child((struct child_fds){sockets[1], ready[1], go[0]}));
-	}
-	close(sockets[1]);
-	close(ready[1]);
-	close(go[0]);
-	struct wl_client *client = wl_client_create(server.wl_display, sockets[0]);
-	if (!client) {
-		return 1;
-	}
-	struct wl_event_loop *loop = wl_display_get_event_loop(server.wl_display);
-	struct pollfd pollfd = {.fd = ready[0], .events = POLLIN};
-	for (unsigned i = 0; i < 500 && poll(&pollfd, 1, 0) == 0; i++) {
-		wl_event_loop_dispatch(loop, 10);
-		wl_display_flush_clients(server.wl_display);
-	}
-	char c;
-	if (!server_surface || poll(&pollfd, 1, 0) != 1 || read(ready[0], &c, 1) != 1) {
-		kill(pid, SIGKILL);
-		waitpid(pid, NULL, 0);
+	if (!harness_wait_ready(&h, server.wl_display) || !h.surface_count) {
 		return 2;
 	}
+	struct wlr_surface *server_surface = h.surfaces[0];
 	wlr_seat_pointer_notify_enter(server.seat, server_surface, 0, 0);
 	struct wlr_pointer_swipe_begin_event sb = {.time_msec = 10, .fingers = 3};
 	struct wlr_pointer_swipe_update_event su = {
@@ -282,33 +207,15 @@ int main(void) {
 	wlr_seat_pointer_clear_focus(server.seat);
 	server.session_locked = true;
 	wl_signal_emit_mutable(&server.cursor->events.swipe_begin, &sb);
-	wl_display_flush_clients(server.wl_display);
-	if (write(go[1], "g", 1) != 1) {
+	if (!harness_go(&h, server.wl_display)) {
 		return 3;
 	}
-	int status = 0;
-	bool exited = false;
-	for (unsigned i = 0; i < 500; i++) {
-		if (waitpid(pid, &status, WNOHANG) == pid) {
-			exited = true;
-			break;
-		}
-		wl_event_loop_dispatch(loop, 10);
-		wl_display_flush_clients(server.wl_display);
-	}
-	if (!exited) {
-		kill(pid, SIGKILL);
-		waitpid(pid, &status, 0);
-	}
+	bool ok = harness_finish(&h, server.wl_display);
 	wl_display_destroy_clients(server.wl_display);
 	shale_protocols_finish(&server);
 	wlr_cursor_destroy(server.cursor);
-	wl_list_remove(&surface_listener.link);
 	wl_display_destroy(server.wl_display);
-	close(ready[0]);
-	close(go[1]);
-	if (!exited || !WIFEXITED(status) || WEXITSTATUS(status) != 0) {
-		fprintf(stderr, "gestures client status %d\n", status);
+	if (!ok) {
 		return 4;
 	}
 	puts("gestures: swipe/pinch/hold payload, focus cancellation and lock "

@@ -212,34 +212,39 @@ static struct shale_toplevel *tool_position(struct shale_tablet_tool *t, uint32_
 	wlr_tablet_v2_tablet_tool_notify_motion(t->tool_v2, sx, sy);
 	return top;
 }
+/* The tool of an event on a known tablet, or NULL after it leaves: out of
+ * proximity, or input not allowed. */
+static struct shale_tablet_tool *event_tool(struct shale_server *s, struct wlr_tablet *w,
+					    struct wlr_tablet_tool *tool, bool out) {
+	struct shale_tablet *tablet = tablet_find(s, w);
+	if (!tablet) {
+		return NULL;
+	}
+	struct shale_tablet_tool *t = tool_for(s, tablet, tool);
+	if (out || !allowed(s)) {
+		tool_out(t);
+		return NULL;
+	}
+	activity(s);
+	return t;
+}
 static void cursor_tablet_tool_proximity(struct wl_listener *l, void *data) {
 	struct shale_server *s = wl_container_of(l, s, cursor_tablet_tool_proximity);
 	struct wlr_tablet_tool_proximity_event *e = data;
-	struct shale_tablet *tablet = tablet_find(s, e->tablet);
-	if (!tablet) {
+	struct shale_tablet_tool *t =
+	    event_tool(s, e->tablet, e->tool, e->state == WLR_TABLET_TOOL_PROXIMITY_OUT);
+	if (!t) {
 		return;
 	}
-	struct shale_tablet_tool *t = tool_for(s, tablet, e->tool);
-	if (e->state == WLR_TABLET_TOOL_PROXIMITY_OUT || !allowed(s)) {
-		tool_out(t);
-		return;
-	}
-	activity(s);
 	tool_position(t, e->time_msec, (struct shale_dpoint){e->x, e->y});
 }
 static void cursor_tablet_tool_axis(struct wl_listener *l, void *data) {
 	struct shale_server *s = wl_container_of(l, s, cursor_tablet_tool_axis);
 	struct wlr_tablet_tool_axis_event *e = data;
-	struct shale_tablet *tablet = tablet_find(s, e->tablet);
-	if (!tablet) {
+	struct shale_tablet_tool *t = event_tool(s, e->tablet, e->tool, false);
+	if (!t) {
 		return;
 	}
-	struct shale_tablet_tool *t = tool_for(s, tablet, e->tool);
-	if (!allowed(s)) {
-		tool_out(t);
-		return;
-	}
-	activity(s);
 	if (e->updated_axes & (WLR_TABLET_TOOL_AXIS_X | WLR_TABLET_TOOL_AXIS_Y)) {
 		tool_position(
 		    t, e->time_msec,
@@ -271,16 +276,10 @@ static void cursor_tablet_tool_axis(struct wl_listener *l, void *data) {
 static void cursor_tablet_tool_tip(struct wl_listener *l, void *data) {
 	struct shale_server *s = wl_container_of(l, s, cursor_tablet_tool_tip);
 	struct wlr_tablet_tool_tip_event *e = data;
-	struct shale_tablet *tablet = tablet_find(s, e->tablet);
-	if (!tablet) {
+	struct shale_tablet_tool *t = event_tool(s, e->tablet, e->tool, false);
+	if (!t) {
 		return;
 	}
-	struct shale_tablet_tool *t = tool_for(s, tablet, e->tool);
-	if (!allowed(s)) {
-		tool_out(t);
-		return;
-	}
-	activity(s);
 	struct shale_toplevel *top =
 	    tool_position(t, e->time_msec, (struct shale_dpoint){e->x, e->y});
 	if (e->state == WLR_TABLET_TOOL_TIP_DOWN) {
@@ -308,16 +307,10 @@ static void cursor_tablet_tool_tip(struct wl_listener *l, void *data) {
 static void cursor_tablet_tool_button(struct wl_listener *l, void *data) {
 	struct shale_server *s = wl_container_of(l, s, cursor_tablet_tool_button);
 	struct wlr_tablet_tool_button_event *e = data;
-	struct shale_tablet *tablet = tablet_find(s, e->tablet);
-	if (!tablet) {
+	struct shale_tablet_tool *t = event_tool(s, e->tablet, e->tool, false);
+	if (!t) {
 		return;
 	}
-	struct shale_tablet_tool *t = tool_for(s, tablet, e->tool);
-	if (!allowed(s)) {
-		tool_out(t);
-		return;
-	}
-	activity(s);
 	if (t->fallback) {
 		uint32_t button = e->button == BTN_STYLUS    ? BTN_RIGHT
 				  : e->button == BTN_STYLUS2 ? BTN_MIDDLE

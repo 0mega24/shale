@@ -354,17 +354,7 @@ static bool require_empty_desktop(struct shale_server *server, const struct shal
 	return empty;
 }
 
-static bool remove_empty_desktop(struct shale_server *server, struct shale_monitor *m,
-				 struct shale_desktop *d, char *err, size_t errlen) {
-	if (!require_empty_desktop(server, d, err, errlen)) {
-		return false;
-	}
-	if (d == m->desk) {
-		m->desk = d->next;
-		if (d->prev != NULL) {
-			m->desk = d->prev;
-		}
-	}
+static void unlink_desktop(struct shale_monitor *m, struct shale_desktop *d) {
 	if (d->prev != NULL) {
 		d->prev->next = d->next;
 	} else {
@@ -375,6 +365,22 @@ static bool remove_empty_desktop(struct shale_server *server, struct shale_monit
 	} else {
 		m->desk_tail = d->prev;
 	}
+	if (m->desk == d) {
+		m->desk = d->next;
+		if (d->prev != NULL) {
+			m->desk = d->prev;
+		}
+	}
+	d->prev = NULL;
+	d->next = NULL;
+}
+
+static bool remove_empty_desktop(struct shale_server *server, struct shale_monitor *m,
+				 struct shale_desktop *d, char *err, size_t errlen) {
+	if (!require_empty_desktop(server, d, err, errlen)) {
+		return false;
+	}
+	unlink_desktop(m, d);
 	free(d);
 	return true;
 }
@@ -532,27 +538,6 @@ void shale_monitor_unlink(struct shale_server *server, struct shale_monitor *m) 
 	}
 	m->prev = NULL;
 	m->next = NULL;
-}
-
-static void unlink_desktop(struct shale_monitor *m, struct shale_desktop *d) {
-	if (d->prev != NULL) {
-		d->prev->next = d->next;
-	} else {
-		m->desk_head = d->next;
-	}
-	if (d->next != NULL) {
-		d->next->prev = d->prev;
-	} else {
-		m->desk_tail = d->prev;
-	}
-	if (m->desk == d) {
-		m->desk = d->next;
-		if (d->prev != NULL) {
-			m->desk = d->prev;
-		}
-	}
-	d->prev = NULL;
-	d->next = NULL;
 }
 
 static int clamp_axis(int pos, int size, int min, int max) {
@@ -1028,16 +1013,7 @@ bool shale_desktop_remove(struct shale_server *server, struct shale_desktop *d, 
 		}
 		shale_desktop_focus(server, fallback);
 	}
-	if (d->prev != NULL) {
-		d->prev->next = d->next;
-	} else {
-		m->desk_head = d->next;
-	}
-	if (d->next != NULL) {
-		d->next->prev = d->prev;
-	} else {
-		m->desk_tail = d->prev;
-	}
+	unlink_desktop(m, d);
 	free(d);
 	server->mon = m;
 	shale_tree_relayout(server);
