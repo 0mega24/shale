@@ -8,11 +8,6 @@ import subprocess
 import sys
 import tempfile
 import time
-try:
-    from PIL import Image
-except ImportError:
-    print('SKIP: Pillow (python-pillow) is not installed')
-    raise SystemExit(77)
 
 
 def wait_until(predicate, timeout=10, desc='condition'):
@@ -95,6 +90,8 @@ class DesktopSession:
     def capture(self, name):
         path = self.path/(name+'.png')
         subprocess.run(['grim',str(path)], env=self.env, check=True, capture_output=True)
+        # Imported here so tests that only use wait_until need no Pillow; capture users check for it.
+        from PIL import Image
         return Image.open(path).convert('RGB')
 
     def __exit__(self, kind, value, traceback):

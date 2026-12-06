@@ -98,6 +98,9 @@ with tempfile.TemporaryDirectory(prefix='shale-overlay-regression-') as director
         parent_xid=subprocess.check_output(['xdotool','search','--class','XProbe'],env=env,text=True).strip().splitlines()[0]
         subprocess.run(['xdotool','windowmove',parent_xid,'0','0','windowsize',parent_xid,'1000','600'],env=env,check=True)
         wait(lambda: 'WIDTH=1000' in xdotool_geometry(parent_xid))
+        # The X geometry changes before Xwayland delivers the resized buffer: wait until the
+        # compositor has the 1000x600 buffer, so the capture below is not a stale frame.
+        wait(lambda: probe()['content_size'] == {'width': 1000, 'height': 600})
         ipc('node','-f',parent['id'])
         green_pixels('parent-focused', lambda n: n == 200 * 120)  # else the parent obscured its tool palette
         tool_xid = re.search(r'tool-ready (\d+)', overlay_log.read_text())[1]
