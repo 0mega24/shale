@@ -31,9 +31,7 @@ static float clamp_float(double value, struct float_range range) {
 
 static int blur_border_width(struct shale_toplevel *toplevel) {
 	struct shale_node *node = toplevel->node;
-	struct shale_desktop *desktop = node != NULL
-					    ? shale_node_owning_desktop(toplevel->server, node)
-					    : shale_focused_desktop(toplevel->server);
+	struct shale_desktop *desktop = config_desktop_for_node(toplevel->server, node);
 	if (node != NULL &&
 	    ((node->state != NODE_FLOATING && desktop != NULL &&
 	      desktop->layout == DESKTOP_MONOCLE &&

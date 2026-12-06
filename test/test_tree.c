@@ -2120,6 +2120,19 @@ static void test_blur_box_floating_over_monocle(void) {
 	blur_box_teardown(&f);
 }
 
+/* A floating node is outside the desktop tree; its blur and border use one desktop's width. */
+static void test_blur_box_floating_scoped_width(void) {
+	struct blur_box_fixture f;
+	blur_box_setup(&f);
+	f.node.state = NODE_FLOATING;
+	f.server.mon->desk->root = NULL;
+	shale_config_set_for_desktop(&f.server, f.server.mon->desk,
+				     (struct shale_config_kv){"border_width", "5"}, false);
+	CHECK(shale_toplevel_border_width(&f.top) == 5);
+	CHECK(blur_box_width(&f) == 90);
+	blur_box_teardown(&f);
+}
+
 /* A scratchpad window (no node) that asks for no border gets none drawn. */
 static void test_scratchpad_border_on_undecorated_x11(void) {
 	struct blur_box_fixture f;
@@ -2316,6 +2329,7 @@ int main(void) {
 	test_border_rects_apply();
 	test_blur_box_no_border_on_undecorated_x11();
 	test_blur_box_floating_over_monocle();
+	test_blur_box_floating_scoped_width();
 	test_scratchpad_border_on_undecorated_x11();
 	test_monitor_rect_independence();
 	test_monitor_bind_output_ordering();
