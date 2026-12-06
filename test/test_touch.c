@@ -293,6 +293,11 @@ int main(void) {
 	pid_t pid = fork();
 	CHECK(pid >= 0);
 	if (pid == 0) {
+		/* Close the parent ends, so a failed parent CHECK gives the child EOF. */
+		close(sock_a[0]);
+		close(sock_b[0]);
+		close(ready[0]);
+		close(go[1]);
 		_exit(child((struct child_fds){sock_a[1], sock_b[1], ready[1], go[0]}));
 	}
 	close(sock_a[1]);
