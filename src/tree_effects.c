@@ -330,41 +330,11 @@ struct shale_animation_effect shale_node_effective_animation(struct shale_server
 	return animation;
 }
 
-void shale_border_update_box(struct shale_toplevel *toplevel, struct wlr_box r, bool focused,
-			     bool urgent, bool hide) {
+/* Parts of shale_border_update_box(); it alone passes bw and radius, in this order. */
+/* NOLINTBEGIN(bugprone-easily-swappable-parameters) */
+static void border_shadow_update(struct shale_toplevel *toplevel, struct shale_desktop *d,
+				 struct wlr_box r, int bw, int radius) {
 	struct shale_server *server = toplevel->server;
-	float color[4];
-	const char *color_key = "normal_border_color";
-	if (urgent) {
-		color_key = "urgent_border_color";
-	}
-	if (focused) {
-		color_key = "focused_border_color";
-	}
-	struct shale_desktop *d = config_desktop_for_node(server, toplevel->node);
-	shale_config_get_color_for_desktop(server, d, color_key, color);
-	scene_rect_color_apply_opacity(color, shale_toplevel_render_opacity(toplevel));
-	int bw = shale_config_get_int_for_desktop(server, d, "border_width", BORDER_WIDTH);
-	if (toplevel->node) {
-		bw = shale_toplevel_border_width(toplevel);
-	}
-	hide = hide || bw == 0;
-
-	int content_radius = shale_toplevel_effective_corner_radius(toplevel);
-	if (toplevel->node != NULL) {
-		content_radius = shale_node_effective_corner_radius(server, toplevel->node);
-	}
-	int radius = content_radius + bw;
-	if (radius < 0) {
-		radius = 0;
-	}
-	if (radius > r.width / 2) {
-		radius = r.width / 2;
-	}
-	if (radius > r.height / 2) {
-		radius = r.height / 2;
-	}
-
 	/* Lazily create effects; restack_toplevel_effects() restores their
 	 * order. */
 	if (toplevel->shadow == NULL) {
@@ -412,7 +382,9 @@ void shale_border_update_box(struct shale_toplevel *toplevel, struct wlr_box r, 
 							    },
 						    });
 	}
+}
 
+static void border_nodes_create(struct shale_toplevel *toplevel, const float color[4]) {
 	if (toplevel->border[0] == NULL) {
 		for (int i = 0; i < 4; i++) {
 			toplevel->border[i] =
@@ -427,6 +399,11 @@ void shale_border_update_box(struct shale_toplevel *toplevel, struct wlr_box r, 
 			wlr_scene_node_lower_to_bottom(&toplevel->border_corner[i]->node);
 		}
 	}
+}
+
+static void dim_overlay_update(struct shale_toplevel *toplevel, struct shale_desktop *d,
+			       struct wlr_box r, int bw, int radius, bool focused, bool urgent) {
+	struct shale_server *server = toplevel->server;
 	if (toplevel->dim_overlay == NULL) {
 		float transparent[4] = {0.0f, 0.0f, 0.0f, 0.0f};
 		toplevel->dim_overlay =
@@ -449,23 +426,10 @@ void shale_border_update_box(struct shale_toplevel *toplevel, struct wlr_box r, 
 		wlr_scene_node_set_position(&toplevel->dim_overlay->node, -bw, -bw);
 		wlr_scene_node_raise_to_top(&toplevel->dim_overlay->node);
 	}
+}
 
-	for (int i = 0; i < 4; i++) {
-		wlr_scene_node_set_enabled(&toplevel->border[i]->node, !hide);
-		wlr_scene_node_set_enabled(&toplevel->border_corner[i]->node, !hide);
-	}
-	if (hide) {
-		for (int i = 0; i < 4; i++) {
-			wlr_scene_rect_set_color(toplevel->border[i], color);
-			wlr_scene_rect_set_color(toplevel->border_corner[i], color);
-			wlr_scene_rect_set_clipped_region(toplevel->border_corner[i],
-							  clipped_region_get_default());
-		}
-		shale_corner_update(toplevel);
-		schedule_toplevel_frame(toplevel);
-		return;
-	}
-
+static void border_edges_place(struct shale_toplevel *toplevel, struct wlr_box r, int bw,
+			       int radius, const float color[4]) {
 	int horizontal_x = r.x;
 	int horizontal_w = r.width;
 	int vertical_y = r.y + bw;
@@ -504,6 +468,12 @@ void shale_border_update_box(struct shale_toplevel *toplevel, struct wlr_box r, 
 	for (int i = 0; i < 4; i++) {
 		wlr_scene_rect_set_color(toplevel->border[i], color);
 	}
+}
+
+static void border_corners_place(struct shale_toplevel *toplevel, struct wlr_box r, int bw,
+				 int radius, const float color[4]) {
+	int content_x = r.x + bw;
+	int content_y = r.y + bw;
 	struct fx_corner_radii radii[4] = {
 	    corner_radii_new(radius, 0, 0, 0),
 	    corner_radii_new(0, radius, 0, 0),
@@ -558,6 +528,66 @@ void shale_border_update_box(struct shale_toplevel *toplevel, struct wlr_box r, 
 		wlr_scene_node_set_position(&toplevel->border_corner[i]->node, corner_x[i],
 					    corner_y[i]);
 	}
+}
+/* NOLINTEND(bugprone-easily-swappable-parameters) */
+
+void shale_border_update_box(struct shale_toplevel *toplevel, struct wlr_box r, bool focused,
+			     bool urgent, bool hide) {
+	struct shale_server *server = toplevel->server;
+	float color[4];
+	const char *color_key = "normal_border_color";
+	if (urgent) {
+		color_key = "urgent_border_color";
+	}
+	if (focused) {
+		color_key = "focused_border_color";
+	}
+	struct shale_desktop *d = config_desktop_for_node(server, toplevel->node);
+	shale_config_get_color_for_desktop(server, d, color_key, color);
+	scene_rect_color_apply_opacity(color, shale_toplevel_render_opacity(toplevel));
+	int bw = shale_config_get_int_for_desktop(server, d, "border_width", BORDER_WIDTH);
+	if (toplevel->node) {
+		bw = shale_toplevel_border_width(toplevel);
+	}
+	hide = hide || bw == 0;
+
+	int content_radius = shale_toplevel_effective_corner_radius(toplevel);
+	if (toplevel->node != NULL) {
+		content_radius = shale_node_effective_corner_radius(server, toplevel->node);
+	}
+	int radius = content_radius + bw;
+	if (radius < 0) {
+		radius = 0;
+	}
+	if (radius > r.width / 2) {
+		radius = r.width / 2;
+	}
+	if (radius > r.height / 2) {
+		radius = r.height / 2;
+	}
+
+	border_shadow_update(toplevel, d, r, bw, radius);
+	border_nodes_create(toplevel, color);
+	dim_overlay_update(toplevel, d, r, bw, radius, focused, urgent);
+
+	for (int i = 0; i < 4; i++) {
+		wlr_scene_node_set_enabled(&toplevel->border[i]->node, !hide);
+		wlr_scene_node_set_enabled(&toplevel->border_corner[i]->node, !hide);
+	}
+	if (hide) {
+		for (int i = 0; i < 4; i++) {
+			wlr_scene_rect_set_color(toplevel->border[i], color);
+			wlr_scene_rect_set_color(toplevel->border_corner[i], color);
+			wlr_scene_rect_set_clipped_region(toplevel->border_corner[i],
+							  clipped_region_get_default());
+		}
+		shale_corner_update(toplevel);
+		schedule_toplevel_frame(toplevel);
+		return;
+	}
+
+	border_edges_place(toplevel, r, bw, radius, color);
+	border_corners_place(toplevel, r, bw, radius, color);
 	shale_corner_update(toplevel);
 	schedule_toplevel_frame(toplevel);
 }
