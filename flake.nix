@@ -66,6 +66,7 @@
             libGL
             wayland
             wayland-protocols
+            wlr-protocols
             wlroots_0_20
             (scenefxFor pkgs)
           ];

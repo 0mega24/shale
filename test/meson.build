@@ -103,10 +103,11 @@ wayland_client = dependency('wayland-client', required: false)
 xcb = dependency('xcb', required: false)
 
 if wayland_client.found()
+  wlr_protocol_dir = dependency('wlr-protocols').get_variable('pkgdatadir') / 'unstable'
   desktop_protocol_generated = []
   desktop_protocol_xmls = [
-    ['wlr-gamma-control-unstable-v1', 'protocol/wlr-gamma-control-unstable-v1.xml'],
-    ['wlr-data-control-unstable-v1', 'protocol/wlr-data-control-unstable-v1.xml'],
+    ['wlr-gamma-control-unstable-v1', wlr_protocol_dir / 'wlr-gamma-control-unstable-v1.xml'],
+    ['wlr-data-control-unstable-v1', wlr_protocol_dir / 'wlr-data-control-unstable-v1.xml'],
     ['viewporter', wl_protocol_dir / 'stable/viewporter/viewporter.xml'],
     ['fractional-scale-v1', wl_protocol_dir / 'staging/fractional-scale/fractional-scale-v1.xml'],
     ['single-pixel-buffer-v1', wl_protocol_dir / 'staging/single-pixel-buffer/single-pixel-buffer-v1.xml'],
@@ -116,7 +117,9 @@ if wayland_client.found()
     ['server-decoration', 'protocol/server-decoration.xml'],
     ['cursor-shape-v1', wl_protocol_dir / 'staging/cursor-shape/cursor-shape-v1.xml'],
     ['tablet-v2', wl_protocol_dir / 'stable/tablet/tablet-v2.xml'],
-    ['wlr-foreign-toplevel-management-unstable-v1', 'protocol/wlr-foreign-toplevel-management-unstable-v1.xml'],
+    ['wlr-foreign-toplevel-management-unstable-v1', wlr_protocol_dir / 'wlr-foreign-toplevel-management-unstable-v1.xml'],
+    # Copy: the packaged wlr-protocols (2022) has layer-shell v4; the client binds v5.
+    # src/meson.build also reads this copy and the output-power-management one.
     ['wlr-layer-shell-unstable-v1', 'protocol/wlr-layer-shell-unstable-v1.xml'],
     ['xdg-activation-v1', wl_protocol_dir / 'staging/xdg-activation/xdg-activation-v1.xml'],
     ['ext-transient-seat-v1', wl_protocol_dir / 'staging/ext-transient-seat/ext-transient-seat-v1.xml'],
@@ -128,14 +131,14 @@ if wayland_client.found()
     ['input-method-unstable-v2', 'protocol/input-method-unstable-v2.xml'],
     ['text-input-unstable-v3', wl_protocol_dir / 'unstable/text-input/text-input-unstable-v3.xml'],
     ['color-management-v1', wl_protocol_dir / 'staging/color-management/color-management-v1.xml'],
-    ['wlr-export-dmabuf-unstable-v1', 'protocol/wlr-export-dmabuf-unstable-v1.xml'],
+    ['wlr-export-dmabuf-unstable-v1', wlr_protocol_dir / 'wlr-export-dmabuf-unstable-v1.xml'],
     ['drm', 'protocol/drm.xml'],
     ['xdg-toplevel-icon-v1', wl_protocol_dir / 'staging/xdg-toplevel-icon/xdg-toplevel-icon-v1.xml'],
     ['xdg-dialog-v1', wl_protocol_dir / 'staging/xdg-dialog/xdg-dialog-v1.xml'],
     ['keyboard-shortcuts-inhibit-unstable-v1', wl_protocol_dir / 'unstable/keyboard-shortcuts-inhibit/keyboard-shortcuts-inhibit-unstable-v1.xml'],
     ['virtual-keyboard-unstable-v1', 'protocol/virtual-keyboard-unstable-v1.xml'],
-    ['wlr-virtual-pointer-unstable-v1', 'protocol/wlr-virtual-pointer-unstable-v1.xml'],
-    ['wlr-output-management-unstable-v1', 'protocol/wlr-output-management-unstable-v1.xml'],
+    ['wlr-virtual-pointer-unstable-v1', wlr_protocol_dir / 'wlr-virtual-pointer-unstable-v1.xml'],
+    ['wlr-output-management-unstable-v1', wlr_protocol_dir / 'wlr-output-management-unstable-v1.xml'],
     ['content-type-v1', wl_protocol_dir / 'staging/content-type/content-type-v1.xml'],
     ['ext-data-control-v1', wl_protocol_dir / 'staging/ext-data-control/ext-data-control-v1.xml'],
     ['primary-selection-unstable-v1', wl_protocol_dir / 'unstable/primary-selection/primary-selection-unstable-v1.xml'],
@@ -259,10 +262,7 @@ if wayland_client.found()
     )
   endforeach
 
-  # Vendored copy of subprojects/wlroots/protocol/wlr-screencopy-unstable-v1.xml
-  # (meson's sandbox forbids reaching into a nested subproject's files
-  # directly from the parent project).
-  wlr_screencopy_xml = 'protocol/wlr-screencopy-unstable-v1.xml'
+  wlr_screencopy_xml = wlr_protocol_dir / 'wlr-screencopy-unstable-v1.xml'
   screencopy_client_h = custom_target(
     'wlr-screencopy-unstable-v1-client-protocol.h',
     input: wlr_screencopy_xml,
@@ -289,7 +289,8 @@ if wayland_client.found()
   ]
   ext_capture_client_generated = []
   foreach protocol : ext_capture_protocols
-    protocol_xml = 'protocol/' + protocol + '.xml'
+    # wayland-protocols path: staging/<name without -v1>/<name>.xml
+    protocol_xml = wl_protocol_dir / 'staging' / protocol.substring(0, -3) / protocol + '.xml'
     ext_capture_client_generated += custom_target(
       protocol + '-client-protocol.h',
       input: protocol_xml,
@@ -309,7 +310,7 @@ if wayland_client.found()
     dependencies: [wayland_client],
   )
 
-  security_context_xml = 'protocol/security-context-v1.xml'
+  security_context_xml = wl_protocol_dir / 'staging/security-context/security-context-v1.xml'
   security_context_client_h = custom_target(
     'security-context-v1-client-protocol.h',
     input: security_context_xml,
