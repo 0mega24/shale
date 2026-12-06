@@ -7,12 +7,8 @@ FAILURES=0
 
 . "$SCRIPT_DIR/contract/lib.sh"
 
-export XDG_RUNTIME_DIR="$(mktemp -d)"
-export XDG_CONFIG_HOME="$XDG_RUNTIME_DIR/no-user-config"
-SOCKET="$XDG_RUNTIME_DIR/shale-socket"
-SHALE_LOG="$XDG_RUNTIME_DIR/shale.log"
+shale_env
 
-SHALE_PID=""
 
 cleanup() {
 	[ -n "$SHALE_PID" ] && kill "$SHALE_PID" 2>/dev/null
@@ -44,9 +40,4 @@ out=$("$SHALEC_BIN" query -m next -D)
 shale_stop_and_check "$SHALE_PID" "$SHALE_LOG"
 SHALE_PID=""
 
-if [ "$FAILURES" -gt 0 ]; then
-	echo "$FAILURES failure(s)" >&2
-	exit 1
-fi
-echo "contract_three_monitor: all checks passed"
-exit 0
+finish contract_three_monitor

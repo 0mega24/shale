@@ -9,11 +9,8 @@ FAILURES=0
 . "$SCRIPT_DIR/contract/lib.sh"
 
 unset SHALE_SOCKET
-export XDG_RUNTIME_DIR="$(mktemp -d)"
-export XDG_CONFIG_HOME="$XDG_RUNTIME_DIR/no-user-config"
-SOCKET="$XDG_RUNTIME_DIR/shale-socket"
+shale_env
 SHALE_LOG="$XDG_RUNTIME_DIR/shale-a.log"
-SHALE_PID=""
 SECOND_PID=""
 
 cleanup() {
@@ -28,8 +25,8 @@ shale_start LD_PRELOAD="$SLOW_LISTEN_SO" "$SHALE_BIN"
 first_pid=$SHALE_PID
 inode_before=$(ls -i "$SOCKET" | cut -d' ' -f1)
 
-WLR_BACKENDS=headless WLR_RENDERER=gles2 WLR_LIBINPUT_NO_DEVICES=1 \
-	"$SHALE_BIN" -s 'echo "$SHALE_SOCKET" > "$XDG_RUNTIME_DIR/second-socket"' \
+# shellcheck disable=SC2086 # word splitting of the VAR=value list is intended
+env $HEADLESS_ENV "$SHALE_BIN" -s 'echo "$SHALE_SOCKET" > "$XDG_RUNTIME_DIR/second-socket"' \
 	>"$XDG_RUNTIME_DIR/shale-b.log" 2>&1 &
 SECOND_PID=$!
 wait_until "the second shale never started its startup command with SHALE_SOCKET" 10 test -s "$XDG_RUNTIME_DIR/second-socket" || {

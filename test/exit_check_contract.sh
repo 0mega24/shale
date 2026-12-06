@@ -14,12 +14,8 @@ meta_fail() {
 	META_FAILURES=$((META_FAILURES + 1))
 }
 
-export XDG_RUNTIME_DIR="$(mktemp -d)"
-export XDG_CONFIG_HOME="$XDG_RUNTIME_DIR/no-user-config"
-SOCKET="$XDG_RUNTIME_DIR/shale-socket"
-SHALE_LOG="$XDG_RUNTIME_DIR/shale.log"
+shale_env
 ERR="$XDG_RUNTIME_DIR/helper.err"
-SHALE_PID=""
 
 cleanup() {
 	[ -n "$SHALE_PID" ] && kill -9 "$SHALE_PID" 2>/dev/null
@@ -34,19 +30,7 @@ run_case() {
 	text=$3
 	FAILURES=0
 	rm -f "$SOCKET" "$SHALE_LOG.timeout"
-	WLR_BACKENDS=headless WLR_RENDERER=gles2 WLR_LIBINPUT_NO_DEVICES=1 \
-		"$bin" >"$SHALE_LOG" 2>&1 &
-	SHALE_PID=$!
-	i=0
-	while [ ! -S "$SOCKET" ]; do
-		i=$((i + 1))
-		if [ "$i" -gt 100 ]; then
-			meta_fail "shale never created $SOCKET"
-			cat "$SHALE_LOG" >&2
-			return
-		fi
-		sleep 0.1
-	done
+	shale_start "$bin"
 	shale_stop_and_check "$SHALE_PID" "$SHALE_LOG" 2>"$ERR"
 	rc=$?
 	SHALE_PID=""

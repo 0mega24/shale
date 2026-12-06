@@ -9,11 +9,7 @@ FAILURES=0
 SCRIPT_DIR="$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)"
 . "$SCRIPT_DIR/contract/lib.sh"
 
-export XDG_RUNTIME_DIR="$(mktemp -d)"
-export XDG_CONFIG_HOME="$XDG_RUNTIME_DIR/no-user-config"
-SOCKET="$XDG_RUNTIME_DIR/shale-socket"
-SHALE_LOG="$XDG_RUNTIME_DIR/shale.log"
-SHALE_PID=""
+shale_env
 
 cleanup() {
 	[ -n "$SHALE_PID" ] && kill "$SHALE_PID" 2>/dev/null
@@ -36,8 +32,4 @@ esac
 shale_stop_and_check "$SHALE_PID" "$SHALE_LOG"
 SHALE_PID=""
 
-if [ "$FAILURES" -gt 0 ]; then
-	echo "$FAILURES failure(s)" >&2
-	exit 1
-fi
-echo "security_context_smoke: all checks passed"
+finish security_context_smoke

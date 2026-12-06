@@ -16,16 +16,12 @@ FAILURES=0
 
 . "$SCRIPT_DIR/contract/lib.sh"
 
-export XDG_RUNTIME_DIR="$(mktemp -d)"
-export XDG_CONFIG_HOME="$XDG_RUNTIME_DIR/no-user-config"
-SOCKET="$XDG_RUNTIME_DIR/shale-socket"
-SHALE_LOG="$XDG_RUNTIME_DIR/shale.log"
+shale_env
 SUB_OUT="$XDG_RUNTIME_DIR/subscribe.out"
 CLIENT_LOG="$XDG_RUNTIME_DIR/client.log"
 CLIENT_LOG2="$XDG_RUNTIME_DIR/client2.log"
 CLIENT_LOG3="$XDG_RUNTIME_DIR/client3.log"
 
-SHALE_PID=""
 CLIENT_PID=""
 CLIENT_PID2=""
 CLIENT_PID3=""
@@ -53,9 +49,4 @@ done
 shale_stop_and_check "$SHALE_PID" "$SHALE_LOG"
 SHALE_PID=""
 
-if [ "$FAILURES" -gt 0 ]; then
-	echo "$FAILURES failure(s)" >&2
-	exit 1
-fi
-echo "contract_test: all checks passed"
-exit 0
+finish contract_test
