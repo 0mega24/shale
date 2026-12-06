@@ -8,6 +8,7 @@ import subprocess
 import sys
 import tempfile
 import time
+from desktop_session import wait_until
 
 case = sys.argv[1] if len(sys.argv) > 1 else 'all'
 
@@ -46,13 +47,11 @@ with tempfile.TemporaryDirectory(prefix='shale-desktop-protocols-') as runtime:
         return proc, path
 
     def wait_for(proc, log, marker, timeout=8):
-        deadline = time.monotonic() + timeout
-        while time.monotonic() < deadline:
+        def seen():
             if marker in log.read_text():
-                return
+                return True
             assert proc.poll() is None, (proc.returncode, log.read_text()[-4000:])
-            time.sleep(.02)
-        raise AssertionError((marker, log.read_text()[-5000:]))
+        wait_until(seen, timeout, lambda: (marker, log.read_text()[-5000:]))
 
     def ipc(*args):
         result = subprocess.run([env['SHALEC_BIN'], *args], env=env,
@@ -64,13 +63,11 @@ with tempfile.TemporaryDirectory(prefix='shale-desktop-protocols-') as runtime:
         before = client_log.read_text().count('done ' + text + '\n')
         client.stdin.write(text + '\n')
         client.stdin.flush()
-        deadline = time.monotonic() + 5
-        while time.monotonic() < deadline:
+        def done():
             if client_log.read_text().count('done ' + text + '\n') > before:
-                return
+                return True
             assert client.poll() is None, client_log.read_text()[-4000:]
-            time.sleep(.01)
-        raise AssertionError(client_log.read_text()[-4000:])
+        wait_until(done, 5, lambda: client_log.read_text()[-4000:])
 
     if case == 'urgency':
         config = Path(runtime) / 'config/shale/init.lua'
@@ -87,11 +84,10 @@ with tempfile.TemporaryDirectory(prefix='shale-desktop-protocols-') as runtime:
 
     try:
         compositor, log = start('SHALE_BIN', 'compositor')
-        deadline = time.monotonic() + 10
-        while not (Path(runtime) / 'shale-socket').exists():
+        def socket_up():
             assert compositor.poll() is None, log.read_text()[-4000:]
-            assert time.monotonic() < deadline
-            time.sleep(.02)
+            return (Path(runtime) / 'shale-socket').exists()
+        wait_until(socket_up, 10, 'shale-socket')
         ipc('monitor', '-f', 'HEADLESS-1')
         client, client_log = start('DESKTOP_PROTOCOL_CLIENT_BIN', 'client', {'SHALE_INITIAL_FULLSCREEN': '1'} if case == 'initial-fullscreen' else {'SHALE_TEST_DECORATION': '1'} if case == 'decoration' else {'SHALE_NONMODAL_DIALOG': '1'} if case == 'dialog-default' else None)
         wait_for(client, client_log, 'ready')
@@ -114,17 +110,13 @@ with tempfile.TemporaryDirectory(prefix='shale-desktop-protocols-') as runtime:
             identity = ':'.join(monitor()['identity'][key] for key in ['make', 'model', 'serial'])
             config.write_text(f'config_for({json.dumps(identity)}, "underscan.top", 17)\n')
             compositor.send_signal(signal.SIGUSR1)
-            deadline = time.monotonic() + 3
-            while monitor()['content_rectangle']['y'] != physical['y'] + 17:
-                assert time.monotonic() < deadline, log.read_text()[-4000:]
-                time.sleep(.02)
+            wait_until(lambda: monitor()['content_rectangle']['y'] == physical['y'] + 17, 3,
+                       lambda: log.read_text()[-4000:])
             assert window()['rectangle']['y'] == physical['y'] + 17, window()
             config.write_text('')
             compositor.send_signal(signal.SIGUSR1)
-            deadline = time.monotonic() + 3
-            while monitor()['content_rectangle'] != physical:
-                assert time.monotonic() < deadline, log.read_text()[-4000:]
-                time.sleep(.02)
+            wait_until(lambda: monitor()['content_rectangle'] == physical, 3,
+                       lambda: log.read_text()[-4000:])
             for edge, value in [('top', 30), ('right', 45), ('bottom', 50), ('left', 40)]:
                 ipc('config', '-m', 'HEADLESS-1', 'underscan.' + edge, str(value))
             safe = dict(x=physical['x'] + 40, y=physical['y'] + 30,
@@ -166,7 +158,18 @@ with tempfile.TemporaryDirectory(prefix='shale-desktop-protocols-') as runtime:
             command('geometry-pattern')
             for state in ('tiled', 'floating', 'tiled'):
                 ipc('node', '-t', state)
-                time.sleep(.4)
+                # Settled: the window has the new state, and the box and the whole frame
+                # (no fade or move running) are the same in two captures.
+                boxes, frames = [], []
+                def settled():
+                    w = next(w for w in json.loads(ipc('query', '--windows'))
+                             if w['app_id'] == 'desktop-protocol-test')
+                    boxes.append(w['rectangle'])
+                    frames.append(subprocess.run(['grim', '-t', 'ppm', '-'], env=env, check=True,
+                                                 capture_output=True, timeout=5).stdout)
+                    return (w['state'] == state and len(boxes) > 1 and boxes[-1] == boxes[-2]
+                            and frames[-1] == frames[-2])
+                wait_until(settled, 5, lambda: (state, boxes[-2:]))
                 for redraw in range(5):
                     command('geometry-redraw')
                     window = next(w for w in json.loads(ipc('query', '--windows'))
@@ -199,13 +202,15 @@ with tempfile.TemporaryDirectory(prefix='shale-desktop-protocols-') as runtime:
                             (state, redraw, box, point, pixel(point))
             # A popup anchored at the geometry origin follows the centered content.
             command('geometry-popup')
-            time.sleep(.2)
-            subprocess.run(['grim', '-t', 'ppm', str(path)], env=env, check=True,
-                           capture_output=True, timeout=5)
-            magic, size, maximum, pixels = path.read_bytes().split(b'\n', 3)
             point = (content['x'] + 10, content['y'] + 10)
-            assert pixel(point) not in {(255, 0, 0), (0, 0, 255), (0, 255, 0)}, \
-                ('popup', box, point, pixel(point))
+
+            def popup_drawn():
+                global pixels
+                subprocess.run(['grim', '-t', 'ppm', str(path)], env=env, check=True,
+                               capture_output=True, timeout=5)
+                magic, size, maximum, pixels = path.read_bytes().split(b'\n', 3)
+                return pixel(point) not in {(255, 0, 0), (0, 0, 255), (0, 255, 0)}
+            wait_until(popup_drawn, 5, lambda: ('popup', box, point, pixel(point)))
         if case == 'workspace-focus':
             command('keyboard-keepalive')
             window = next(w for w in json.loads(ipc('query', '--windows'))
@@ -299,20 +304,19 @@ with tempfile.TemporaryDirectory(prefix='shale-desktop-protocols-') as runtime:
         if case in ('all', 'foreign'):
             command('foreign')
         if case in ('all', 'xdg-shell'):
+            def client_fullscreen():
+                command('status')
+                return [l for l in client_log.read_text().splitlines() if l.startswith('state fullscreen=')][-1]
             command('fullscreen')
             command('fullscreen')
-            time.sleep(.1)
-            command('status')
-            assert 'state fullscreen=1' in client_log.read_text()
+            wait_until(lambda: client_fullscreen().startswith('state fullscreen=1'), 5, client_fullscreen)
             command('unfullscreen')
             command('unfullscreen')
-            time.sleep(.1)
-            command('status')
-            assert 'state fullscreen=0' in client_log.read_text()
+            wait_until(lambda: client_fullscreen().startswith('state fullscreen=0'), 5, client_fullscreen)
             assert json.loads(ipc('query', '-T'))['root']['state'] == 'tiled'
             ipc('node', '-c')
             wait_for(client, client_log, 'close-request')
-            time.sleep(2.2)
+            time.sleep(2.2)  # nothing happens: the client ignores close-request and must survive the compositor's grace period
             assert client.poll() is None
             assert 'desktop-protocol-test' in ipc('query', '-T')
             command('fullscreen')
@@ -329,7 +333,7 @@ with tempfile.TemporaryDirectory(prefix='shale-desktop-protocols-') as runtime:
             command('fullscreen')
             command('inhibit')
             command('watchidle')
-            time.sleep(.5)
+            time.sleep(.5)  # nothing happens: an inhibited idle notifier must not fire
             assert 'idle-idled' not in client_log.read_text()
             ipc('monitor', 'HEADLESS-1', '-a', 'idle-other')
             ipc('desktop', '-f', 'idle-other')
@@ -338,11 +342,10 @@ with tempfile.TemporaryDirectory(prefix='shale-desktop-protocols-') as runtime:
             wait_for(client, client_log, 'idle-resumed')
             before = client_log.read_text().count('idle-idled')
             command('uninhibit')
-            deadline = time.monotonic() + 5
-            while client_log.read_text().count('idle-idled') == before:
+            def idled_again():
                 assert client.poll() is None, client_log.read_text()[-4000:]
-                assert time.monotonic() < deadline, client_log.read_text()
-                time.sleep(.02)
+                return client_log.read_text().count('idle-idled') > before
+            wait_until(idled_again, 5, lambda: client_log.read_text())
         if case in ('all', 'bell'):
             other, other_log = start('HEADLESS_CLIENT_BIN', 'bell-focus',
                                     {'SHALE_HEADLESS_APP_ID': 'bell-focus'})
@@ -364,6 +367,9 @@ with tempfile.TemporaryDirectory(prefix='shale-desktop-protocols-') as runtime:
         if case in ('all', 'registry'):
             command('registry')
         if case in ('all', 'layer-focus'):
+            # The open animation scales the layer node after the pointer entered it,
+            # so the click hit-test can miss (shale-3sw). This case tests focus, not animation.
+            ipc('config', 'animation.layer.protocol-layer-test', 'none')
             command('keyboard-keepalive')
             window = next(w for w in json.loads(ipc('query', '--windows')) if w['app_id'] == 'desktop-protocol-test')
             command('layer-demand')
@@ -437,20 +443,19 @@ with tempfile.TemporaryDirectory(prefix='shale-desktop-protocols-') as runtime:
                 return walk(json.loads(ipc('query', '-n', target, '-T')))
             other, other_log = start('HEADLESS_CLIENT_BIN', 'other')
             wait_for(other, other_log, 'mapped')
-            deadline = time.monotonic() + 5
-            while not any(w['focused'] and w['app_id'] != 'desktop-protocol-test' for w in json.loads(ipc('query', '--windows'))):
-                assert time.monotonic() < deadline
-                time.sleep(.02)
+            wait_until(lambda: any(w['focused'] and w['app_id'] != 'desktop-protocol-test'
+                                   for w in json.loads(ipc('query', '--windows'))), 5, 'other window focused')
             ipc('config', 'urgent_border_color', '#E5533D')
             ipc('config', 'focused_border_color', '#3366CC')
             ipc('node', target, '-g', 'urgent=on')
             assert 'urgent' in target_node()['flags']
             box = target_node()['rectangle']
             path = Path(runtime) / 'urgent.png'
-            time.sleep(.6)
-            subprocess.run(['grim', str(path)], env=env, check=True)
-            with Image.open(path) as image:
-                assert image.convert('RGB').getpixel((box['x']+1, box['y'] + box['height']//2)) == (229, 83, 61), (box, sorted(image.convert('RGB').getcolors(image.width*image.height), reverse=True)[:12])
+            def urgent_border_drawn():
+                subprocess.run(['grim', str(path)], env=env, check=True)
+                with Image.open(path) as image:
+                    return image.convert('RGB').getpixel((box['x']+1, box['y'] + box['height']//2)) == (229, 83, 61)
+            wait_until(urgent_border_drawn, 5, lambda: ('urgent border', box))
             # Click acknowledges urgency; the wire client verifies real input.
             command('virtual-pointer')
             assert 'urgent' not in target_node()['flags']
@@ -465,10 +470,7 @@ with tempfile.TemporaryDirectory(prefix='shale-desktop-protocols-') as runtime:
             ipc('node', target, '-g', 'urgent=on')
             subprocess.run([env['INPUT_DRIVER_BIN']], input='key 30 1\nkey 30 0\nquit\n',
                            env=env, text=True, check=True, capture_output=True)
-            deadline = time.monotonic() + 5
-            while 'urgent' in target_node()['flags']:
-                assert time.monotonic() < deadline
-                time.sleep(.02)
+            wait_until(lambda: 'urgent' not in target_node()['flags'], 5, 'urgent cleared by key binding')
             # A denied activation while already focused must not re-arm urgency.
             command('activation-no-serial')
             command('activate')
@@ -599,7 +601,7 @@ with tempfile.TemporaryDirectory(prefix='shale-desktop-protocols-') as runtime:
         if case in ('all', 'icon'):
             command('icon')
             ipc('overview')
-            time.sleep(.15)
+            time.sleep(.15)  # no IPC state shows the overview animation; give it time to run before the toggle back
             command('unicon')
             ipc('overview')
         if case == 'dialog-default':
@@ -622,7 +624,7 @@ with tempfile.TemporaryDirectory(prefix='shale-desktop-protocols-') as runtime:
         if case in ('all', 'shortcuts'):
             ipc('wm', '--bind', 'a', '--', env['SHALEC_BIN'], 'config', 'border_width', '17')
             command('shortcuts')
-            time.sleep(.1)
+            time.sleep(.1)  # nothing happens: the inhibited binding must not run
             assert ipc('config', 'border_width').strip() == '2'
             ipc('wm', '--unbind', 'a')
         if case in ('all', 'virtual-keyboard'):
