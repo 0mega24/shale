@@ -2120,6 +2120,23 @@ static void test_blur_box_floating_over_monocle(void) {
 	blur_box_teardown(&f);
 }
 
+/* A scratchpad window (no node) that asks for no border gets none drawn. */
+static void test_scratchpad_border_on_undecorated_x11(void) {
+	struct blur_box_fixture f;
+	blur_box_setup(&f);
+	f.top.node = NULL;
+	f.server.mon->desk->root = NULL;
+	struct wlr_box box = {0, 0, 100, 80};
+	shale_border_update_box(&f.top, box, false, false, false);
+	CHECK(f.top.border[0]->node.enabled);
+	f.top.xwayland_surface = &f.x11;
+	f.x11.decorations = WLR_XWAYLAND_SURFACE_DECORATIONS_NO_BORDER;
+	shale_border_update_box(&f.top, box, false, false, false);
+	CHECK(!f.top.border[0]->node.enabled && !f.top.border_corner[0]->node.enabled);
+	CHECK(blur_box_width(&f) == 100);
+	blur_box_teardown(&f);
+}
+
 static void test_borderless_x11_effects(void) {
 	struct shale_server server;
 	setup_server(&server, 400, 300);
@@ -2299,6 +2316,7 @@ int main(void) {
 	test_border_rects_apply();
 	test_blur_box_no_border_on_undecorated_x11();
 	test_blur_box_floating_over_monocle();
+	test_scratchpad_border_on_undecorated_x11();
 	test_monitor_rect_independence();
 	test_monitor_bind_output_ordering();
 	test_monitor_resume_rebinds_by_cached_identity();
