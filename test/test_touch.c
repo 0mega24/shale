@@ -157,6 +157,7 @@ static bool conn_open(struct conn *c, int fd, bool wants_touch) {
 
 /* Surface-local coordinates: A spans layout x 0..50, B spans 50..100. */
 static const char *const expect_a = "d1@25,50 d2@10,20 m1@30,50 f u1 c d6@25,50 c d9@25,50 ";
+
 static const char *const expect_b =
     /* tap: hover on down, press+release on up, then leave */
     "e@25,50 b110:1 b110:0 l "
@@ -165,14 +166,21 @@ static const char *const expect_b =
     /* tablet: tip and stylus button map to left/right; proximity-out releases both */
     "e@25,50 b110:1 b111:1 b110:0 b111:0 ";
 
-static int child(int fd_a, int fd_b, int ready, int go) {
+struct child_fds {
+	int a;
+	int b;
+	int ready;
+	int go;
+};
+
+static int child(struct child_fds fds) {
 	static struct conn a, b;
-	if (!conn_open(&a, fd_a, true) || !conn_open(&b, fd_b, false) ||
-	    write(ready, "r", 1) != 1) {
+	if (!conn_open(&a, fds.a, true) || !conn_open(&b, fds.b, false) ||
+	    write(fds.ready, "r", 1) != 1) {
 		return 2;
 	}
 	char ch;
-	if (read(go, &ch, 1) != 1 || wl_display_roundtrip(a.display) < 0 ||
+	if (read(fds.go, &ch, 1) != 1 || wl_display_roundtrip(a.display) < 0 ||
 	    wl_display_roundtrip(b.display) < 0) {
 		return 3;
 	}
@@ -286,7 +294,7 @@ int main(void) {
 	pid_t pid = fork();
 	CHECK(pid >= 0);
 	if (pid == 0) {
-		_exit(child(sock_a[1], sock_b[1], ready[1], go[0]));
+		_exit(child((struct child_fds){sock_a[1], sock_b[1], ready[1], go[0]}));
 	}
 	close(sock_a[1]);
 	close(sock_b[1]);
