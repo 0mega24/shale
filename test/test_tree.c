@@ -1300,16 +1300,57 @@ static void test_scoped_config_drives_layout(void) {
 	CHECK(n->rectangle.width == 200);
 
 	shale_config_set_for_monitor(&server, server.mon,
-				     (struct shale_config_kv){"window_gap", "10"});
+				     (struct shale_config_kv){"window_gap", "10"}, false);
 	shale_tree_relayout(&server);
 	CHECK(n->rectangle.x == 10);
 	CHECK(n->rectangle.width == 180);
 
 	shale_config_set_for_desktop(&server, server.mon->desk,
-				     (struct shale_config_kv){"window_gap", "20"});
+				     (struct shale_config_kv){"window_gap", "20"}, false);
 	shale_tree_relayout(&server);
 	CHECK(n->rectangle.x == 20);
 	CHECK(n->rectangle.width == 160);
+	teardown_server(&server);
+}
+
+/* Each scope setter writes its scoped key; only the Lua ones are cleared on reload. */
+static void test_scoped_config_setters_key_and_owner(void) {
+	struct shale_server server;
+	setup_server(&server, 200, 100);
+	struct shale_monitor *m = server.mon;
+	struct shale_desktop *d = m->desk;
+	struct shale_config_kv ipc = {"window_gap", "7"};
+	struct shale_config_kv lua = {"window_gap_inner", "9"};
+
+	CHECK(shale_config_set_for_monitor(&server, m, ipc, false));
+	CHECK(shale_config_set_for_monitor(&server, m, lua, true));
+	CHECK(shale_config_set_for_desktop(&server, d, ipc, false));
+	CHECK(shale_config_set_for_desktop(&server, d, lua, true));
+	CHECK(shale_config_set_for_role(&server, "dock", ipc, false));
+	CHECK(shale_config_set_for_role(&server, "dock", lua, true));
+	CHECK(!shale_config_set_for_monitor(&server, NULL, ipc, false));
+	CHECK(!shale_config_set_for_desktop(&server, NULL, lua, true));
+	CHECK(!shale_config_set_for_role(&server, "", ipc, false));
+	CHECK(!shale_config_set_for_role(&server, NULL, lua, true));
+
+	char key[64];
+	snprintf(key, sizeof(key), "monitor:%u:window_gap_inner", m->id);
+	CHECK(strcmp(shale_config_get(&server, key), "9") == 0);
+	snprintf(key, sizeof(key), "desktop:%u:window_gap", d->id);
+	CHECK(strcmp(shale_config_get(&server, key), "7") == 0);
+	CHECK(strcmp(shale_config_get(&server, "role:dock:window_gap_inner"), "9") == 0);
+
+	shale_config_clear_lua_owned(&server);
+	snprintf(key, sizeof(key), "monitor:%u:window_gap_inner", m->id);
+	CHECK(shale_config_get(&server, key) == NULL);
+	snprintf(key, sizeof(key), "desktop:%u:window_gap_inner", d->id);
+	CHECK(shale_config_get(&server, key) == NULL);
+	CHECK(shale_config_get(&server, "role:dock:window_gap_inner") == NULL);
+	snprintf(key, sizeof(key), "monitor:%u:window_gap", m->id);
+	CHECK(strcmp(shale_config_get(&server, key), "7") == 0);
+	snprintf(key, sizeof(key), "desktop:%u:window_gap", d->id);
+	CHECK(strcmp(shale_config_get(&server, key), "7") == 0);
+	CHECK(strcmp(shale_config_get(&server, "role:dock:window_gap"), "7") == 0);
 	teardown_server(&server);
 }
 
@@ -2165,6 +2206,7 @@ int main(void) {
 	test_layout_minimum_size_clamps_split();
 	test_split_leaf_even_builds_nested_slots();
 	test_scoped_config_drives_layout();
+	test_scoped_config_setters_key_and_owner();
 	test_monitor_rect_independence();
 	test_monitor_bind_output_ordering();
 	test_monitor_resume_rebinds_by_cached_identity();

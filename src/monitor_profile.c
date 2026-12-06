@@ -260,8 +260,8 @@ found:;
 			snprintf(m->name, sizeof(m->name), "%.63s", a->str);
 			break;
 		case MON_PROFILE_CONFIG:
-			shale_config_set_for_monitor_lua(
-			    server, m, (struct shale_config_kv){a->key, a->value});
+			shale_config_set_for_monitor(
+			    server, m, (struct shale_config_kv){a->key, a->value}, true);
 			break;
 		case MON_PROFILE_POS:
 		case MON_PROFILE_MODE:

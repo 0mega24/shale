@@ -1137,15 +1137,15 @@ static bool apply_pending(struct shale_lua_pending *pending, char *err, size_t e
 		struct shale_desktop *d;
 		if (resolve_config_for_scope(server, scope, &m, &d)) {
 			if (m != NULL) {
-				shale_config_set_for_monitor_lua(
-				    server, m, (struct shale_config_kv){c->key, c->value});
+				shale_config_set_for_monitor(
+				    server, m, (struct shale_config_kv){c->key, c->value}, true);
 			} else {
-				shale_config_set_for_desktop_lua(
-				    server, d, (struct shale_config_kv){c->key, c->value});
+				shale_config_set_for_desktop(
+				    server, d, (struct shale_config_kv){c->key, c->value}, true);
 			}
 		} else if (!is_identity) {
-			shale_config_set_for_role_lua(server, scope,
-						      (struct shale_config_kv){c->key, c->value});
+			shale_config_set_for_role(server, scope,
+						  (struct shale_config_kv){c->key, c->value}, true);
 		}
 	}
 	server->config.defer_input = false;

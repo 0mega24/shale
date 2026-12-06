@@ -1666,18 +1666,13 @@ const char *shale_config_get_for_desktop(struct shale_server *server, struct sha
 					 const char *key);
 const char *shale_config_get_for_role(struct shale_server *server, const char *role_name,
 				      const char *key);
+/* from_lua marks the entry as owned by the Lua config, so a reload clears it. */
 bool shale_config_set_for_monitor(struct shale_server *server, struct shale_monitor *m,
-				  struct shale_config_kv kv);
+				  struct shale_config_kv kv, bool from_lua);
 bool shale_config_set_for_desktop(struct shale_server *server, struct shale_desktop *d,
-				  struct shale_config_kv kv);
-bool shale_config_set_for_monitor_lua(struct shale_server *server, struct shale_monitor *m,
-				      struct shale_config_kv kv);
-bool shale_config_set_for_desktop_lua(struct shale_server *server, struct shale_desktop *d,
-				      struct shale_config_kv kv);
+				  struct shale_config_kv kv, bool from_lua);
 bool shale_config_set_for_role(struct shale_server *server, const char *role_name,
-			       struct shale_config_kv kv);
-bool shale_config_set_for_role_lua(struct shale_server *server, const char *role_name,
-				   struct shale_config_kv kv);
+			       struct shale_config_kv kv, bool from_lua);
 double shale_config_get_double(struct shale_server *server, const char *key, double fallback);
 int shale_config_get_int(struct shale_server *server, const char *key, int fallback);
 bool shale_config_get_bool(struct shale_server *server, const char *key, bool fallback);
