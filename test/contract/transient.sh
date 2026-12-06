@@ -9,29 +9,13 @@ if [ -x "${HEADLESS_CLIENT_BIN:-}" ]; then
 	SHALE_HEADLESS_CHILD=1 "$HEADLESS_CLIENT_BIN" >"$CLIENT_LOG3" 2>&1 &
 	CLIENT_PID3=$!
 
-	i=0
-	while ! grep -q child-mapped "$CLIENT_LOG3" 2>/dev/null; do
-		i=$((i + 1))
-		if [ "$i" -gt 50 ]; then
-			fail "transient: headless_client's child toplevel never reported child-mapped"
-			cat "$CLIENT_LOG3" >&2
-			break
-		fi
-		sleep 0.1
-	done
+	wait_until "transient: headless_client's child toplevel never reported child-mapped" 5 grep -q child-mapped "$CLIENT_LOG3" ||
+		cat "$CLIENT_LOG3" >&2
 
 	# Client roundtrip/log output can precede compositor map/focus completion.
 	# Wait for the actual child, retaining the focus and geometry assertions.
-	i=0
-	while :; do
-		out=$("$SHALEC_BIN" query -T -n focused)
-		case "$out" in
-			*'"title":"shale-contract-test-child"'*) break ;;
-		esac
-		i=$((i + 1))
-		[ "$i" -ge 100 ] && break
-		sleep 0.05
-	done
+	wait_until "transient: child toplevel never became focused" 5 focused_has '"title":"shale-contract-test-child"'
+	out=$("$SHALEC_BIN" query -T -n focused)
 	case "$out" in
 		*'"title":"shale-contract-test-child"'*'"state":"floating"'*) ;;
 		*'"state":"floating"'*'"title":"shale-contract-test-child"'*) ;;

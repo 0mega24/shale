@@ -19,20 +19,7 @@ fi
 
 "$SHALEC_BIN" wm -R || fail "wm -R (restart-hard) failed"
 
-i=0
-came_back=0
-while [ "$i" -lt 100 ]; do
-	if "$SHALEC_BIN" wm -g >/dev/null 2>&1; then
-		came_back=1
-		break
-	fi
-	i=$((i + 1))
-	sleep 0.1
-done
-if [ "$came_back" -ne 1 ]; then
-	fail "shale never came back up after wm -R"
-	cat "$SHALE_LOG" >&2
-fi
+wait_until "shale never came back up after wm -R" 10 "$SHALEC_BIN" wm -g || cat "$SHALE_LOG" >&2
 
 out=$("$SHALEC_BIN" query -D)
 [ "$out" = "Desktop" ] || fail "wm -R expected desktop state to reset to default 'Desktop', got '$out'"

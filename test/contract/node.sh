@@ -5,16 +5,8 @@ if [ -x "${HEADLESS_CLIENT_BIN:-}" ]; then
 	"$HEADLESS_CLIENT_BIN" >"$CLIENT_LOG" 2>&1 &
 	CLIENT_PID=$!
 
-	i=0
-	while ! grep -q mapped "$CLIENT_LOG" 2>/dev/null; do
-		i=$((i + 1))
-		if [ "$i" -gt 50 ]; then
-			fail "headless_client never reported mapped"
-			cat "$CLIENT_LOG" >&2
-			break
-		fi
-		sleep 0.1
-	done
+	wait_for_mapped_client "$CLIENT_LOG"
+	wait_until "first client never reached the tree" 5 windowed_count_is 1
 
 	out=$("$SHALEC_BIN" query -N)
 	case "$out" in
@@ -239,7 +231,7 @@ if [ -x "${HEADLESS_CLIENT_BIN:-}" ]; then
 	>"$SUB_OUT"
 	"$SHALEC_BIN" subscribe node_stack --json >"$SUB_OUT" 2>&1 &
 	SUB_PID=$!
-	sleep 0.3
+	subscribe_ready "$SUB_PID"
 	for side in below normal above; do
 		"$SHALEC_BIN" node -l "$side" || fail "node -l $side failed"
 		out=$("$SHALEC_BIN" query -T -n focused)
@@ -248,7 +240,7 @@ if [ -x "${HEADLESS_CLIENT_BIN:-}" ]; then
 			*) fail "query -T -n focused after 'node -l $side' expected layer=$side, got '$out'" ;;
 		esac
 	done
-	sleep 0.3
+	wait_until "node_stack position=above never arrived" 5 grep -q '"position":"above"' "$SUB_OUT"
 	kill "$SUB_PID" 2>/dev/null
 	SUB_PID=""
 	if ! grep -q '"event":"node_stack"' "$SUB_OUT"; then
@@ -263,11 +255,10 @@ if [ -x "${HEADLESS_CLIENT_BIN:-}" ]; then
 	>"$SUB_OUT"
 	"$SHALEC_BIN" subscribe node_presel --json >"$SUB_OUT" 2>&1 &
 	SUB_PID=$!
-	sleep 0.3
+	subscribe_ready "$SUB_PID"
 	"$SHALEC_BIN" node -p east || fail "node -p east failed"
-	sleep 0.3
 	"$SHALEC_BIN" node -o 0.75 || fail "node -o 0.75 failed"
-	sleep 0.3
+	wait_until "node_presel ratio=0.7500 never arrived" 5 grep -q '"ratio":0.7500' "$SUB_OUT"
 	kill "$SUB_PID" 2>/dev/null
 	SUB_PID=""
 	if ! grep -q '"event":"node_presel"' "$SUB_OUT"; then
@@ -292,7 +283,7 @@ if [ -x "${HEADLESS_CLIENT_BIN:-}" ]; then
 	>"$SUB_OUT"
 	"$SHALEC_BIN" subscribe node_geometry --json >"$SUB_OUT" 2>&1 &
 	SUB_PID=$!
-	sleep 0.3
+	subscribe_ready "$SUB_PID"
 
 	"$SHALEC_BIN" node -v 15 20 || fail "node -v 15 20 (move) failed"
 	out=$("$SHALEC_BIN" query -T -n focused)
@@ -301,7 +292,7 @@ if [ -x "${HEADLESS_CLIENT_BIN:-}" ]; then
 	[ "$x1" -eq "$((x0 + 15))" ] || fail "node -v move: expected x=$((x0 + 15)), got x=$x1"
 	[ "$y1" -eq "$((y0 + 20))" ] || fail "node -v move: expected y=$((y0 + 20)), got y=$y1"
 
-	sleep 0.3
+	wait_until "node_geometry event never arrived" 5 grep -q '"event":"node_geometry"' "$SUB_OUT"
 	kill "$SUB_PID" 2>/dev/null
 	SUB_PID=""
 	if ! grep -q '"event":"node_geometry"' "$SUB_OUT"; then
@@ -328,16 +319,8 @@ if [ -x "${HEADLESS_CLIENT_BIN:-}" ]; then
 		"$HEADLESS_CLIENT_BIN" >"$CLIENT_LOG2" 2>&1 &
 		CLIENT_PID2=$!
 
-		i=0
-		while ! grep -q mapped "$CLIENT_LOG2" 2>/dev/null; do
-			i=$((i + 1))
-			if [ "$i" -gt 50 ]; then
-				fail "second headless_client never reported mapped"
-				cat "$CLIENT_LOG2" >&2
-				break
-			fi
-			sleep 0.1
-		done
+		wait_for_mapped_client "$CLIENT_LOG2"
+		wait_until "second client never reached the tree" 5 windowed_count_is 2
 
 		"$SHALEC_BIN" node -r 0.3 || fail "node -r 0.3 failed"
 		out=$("$SHALEC_BIN" query -T)
@@ -383,16 +366,8 @@ if [ -x "${HEADLESS_CLIENT_BIN:-}" ]; then
 
 		"$HEADLESS_CLIENT_BIN" >"$CLIENT_LOG3" 2>&1 &
 		CLIENT_PID3=$!
-		i=0
-		while ! grep -q mapped "$CLIENT_LOG3" 2>/dev/null; do
-			i=$((i + 1))
-			if [ "$i" -gt 50 ]; then
-				fail "third headless_client never reported mapped"
-				cat "$CLIENT_LOG3" >&2
-				break
-			fi
-			sleep 0.1
-		done
+		wait_for_mapped_client "$CLIENT_LOG3"
+		wait_until "queued count-split slot should accept mapped client" 5 windowed_count_is 3
 		out=$("$SHALEC_BIN" query -T)
 		windowed=$(printf '%s\n' "$(window_ids_of "$out")" | grep -c '^0x')
 		voids_after_fill=$(printf '%s\n' "$out" | grep -o '"client":null' | wc -l)
@@ -400,15 +375,8 @@ if [ -x "${HEADLESS_CLIENT_BIN:-}" ]; then
 		[ "$voids_after_fill" -eq "$((voids - 1))" ] ||
 			fail "queued count-split slot should be consumed; before=$voids after=$voids_after_fill tree='$out'"
 		"$SHALEC_BIN" node -k || fail "node -k third filled split client failed"
-		i=0
-		while kill -0 "$CLIENT_PID3" 2>/dev/null; do
-			i=$((i + 1))
-			if [ "$i" -gt 50 ]; then
-				fail "third headless_client did not exit after node -k"
-				break
-			fi
-			sleep 0.1
-		done
+		wait_until "third headless_client did not exit after node -k" 5 pid_gone "$CLIENT_PID3"
+
 		CLIENT_PID3=""
 
 		EXPECT_FAIL_CONTAINS="no matching node to focus"
@@ -434,28 +402,15 @@ if [ -x "${HEADLESS_CLIENT_BIN:-}" ]; then
 		# id; targeting id_a by name keeps this deterministic regardless.
 		"$SHALEC_BIN" node -f "$id_a" || fail "node -f $id_a (pick a target for close) failed"
 		"$SHALEC_BIN" node -c || fail "node -c (close cooperative headless_client) failed"
-		i=0
-		while [ "$(window_ids_of "$("$SHALEC_BIN" query -T)" | grep -c '^0x')" -ne "$((before_count - 1))" ]; do
-			i=$((i + 1))
-			if [ "$i" -gt 50 ]; then
-				out=$("$SHALEC_BIN" query -T)
-				after_close=$(printf '%s\n' "$(window_ids_of "$out")" | grep -c '^0x')
-				fail "node -c expected windowed-leaf count to drop from $before_count to $((before_count - 1)), got $after_close"
-				break
-			fi
-			sleep 0.1
-		done
+		wait_until "node -c expected windowed-leaf count to drop from $before_count to $((before_count - 1))" 5 windowed_count_is "$((before_count - 1))"
+
 
 		"$SHALEC_BIN" node newest.window -k || fail "node -k (kill, sends SIGKILL to the client pid) failed"
-		i=0
-		while kill -0 "$CLIENT_PID" 2>/dev/null || kill -0 "$CLIENT_PID2" 2>/dev/null; do
-			i=$((i + 1))
-			if [ "$i" -gt 50 ]; then
-				fail "node -c/node -k never terminated both headless_client processes"
-				break
-			fi
-			sleep 0.1
-		done
+		both_clients_gone() {
+			pid_gone "$CLIENT_PID" && pid_gone "$CLIENT_PID2"
+		}
+		wait_until "node -c/node -k never terminated both headless_client processes" 5 both_clients_gone
+
 		# Reconcile which underlying pid node -k actually killed (swap
 		# above may have moved either client onto id_a) so the trap-based
 		# cleanup doesn't try to kill an already-dead pid or leak the

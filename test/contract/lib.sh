@@ -22,34 +22,80 @@ expect_fail() {
 	esac
 }
 
-wait_for_mapped_client() {
-	log=$1
-	i=0
-	while ! grep -q mapped "$log" 2>/dev/null; do
-		i=$((i + 1))
-		if [ "$i" -gt 50 ]; then
-			fail "headless_client never reported mapped"
-			cat "$log" >&2
-			break
+# wait_until <desc> <timeout-seconds> <command...>: polls the command every
+# 0.05 s until it succeeds. On timeout it fails with desc and the last output.
+wait_until() {
+	_wu_desc=$1
+	_wu_left=$(($2 * 20))
+	shift 2
+	while ! _wu_out=$("$@" 2>&1); do
+		_wu_left=$((_wu_left - 1))
+		if [ "$_wu_left" -le 0 ]; then
+			fail "$_wu_desc (last output: $_wu_out)"
+			return 1
 		fi
-		sleep 0.1
+		sleep 0.05
 	done
+}
+
+wait_for_mapped_client() {
+	wait_until "headless_client never reported mapped" 5 grep -q mapped "$1" ||
+		cat "$1" >&2
 }
 
 monitor_count() {
 	printf '%s\n' "$("$SHALEC_BIN" query -M)" | grep -c .
 }
 
+monitor_count_is() {
+	[ "$(monitor_count)" -eq "$1" ]
+}
+
 wait_for_monitor_count() {
-	i=0
-	while [ "$(monitor_count)" -ne "$1" ]; do
-		i=$((i + 1))
-		if [ "$i" -gt 50 ]; then
-			fail "$2: monitor count stayed $(monitor_count), expected $1"
-			return
-		fi
-		sleep 0.1
-	done
+	wait_until "$2: monitor count stayed $(monitor_count), expected $1" 5 monitor_count_is "$1"
+}
+
+# A zombie child (exited, not yet waited for) counts as gone.
+pid_gone() {
+	! kill -0 "$1" 2>/dev/null || grep -q '^State:[[:space:]]*Z' "/proc/$1/status" 2>/dev/null
+}
+
+has_socket_fd() {
+	ls -l "/proc/$1/fd" 2>/dev/null | grep -q 'socket:'
+}
+
+# Waits until the background `shalec subscribe` with pid $1 is registered.
+# shortcut: shalec prints no ack, so this waits for its connected socket and
+# then one IPC round trip, which shale serves after the earlier connection;
+# upgrade when shalec subscribe can print a ready marker.
+subscribe_ready() {
+	wait_until "subscriber $1 never connected" 5 has_socket_fd "$1" &&
+		"$SHALEC_BIN" query -M >/dev/null
+}
+
+tree_has() {
+	"$SHALEC_BIN" query -T | grep -qF -- "$1"
+}
+
+focused_has() {
+	"$SHALEC_BIN" query -T -n focused | grep -qF -- "$1"
+}
+
+tree_lacks() {
+	! tree_has "$1"
+}
+
+windowed_count_is() {
+	[ "$(window_ids_of "$("$SHALEC_BIN" query -T)" | grep -c '^0x')" -eq "$1" ]
+}
+
+node_gone() {
+	! "$SHALEC_BIN" query -T -n "$1" >/dev/null 2>&1
+}
+
+# count_matches <file> <pattern> <n>: the file has exactly n matching lines.
+count_matches() {
+	[ "$(grep -c -- "$2" "$1")" -eq "$3" ]
 }
 
 # Headless hotplug: SIGUSR2 adds an output, SIGHUP removes the newest one (src/main.c).

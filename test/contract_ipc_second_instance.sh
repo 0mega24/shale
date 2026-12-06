@@ -32,16 +32,10 @@ WLR_BACKENDS=headless WLR_RENDERER=gles2 WLR_LIBINPUT_NO_DEVICES=1 \
 	"$SHALE_BIN" -s 'echo "$SHALE_SOCKET" > "$XDG_RUNTIME_DIR/second-socket"' \
 	>"$XDG_RUNTIME_DIR/shale-b.log" 2>&1 &
 SECOND_PID=$!
-i=0
-while [ ! -s "$XDG_RUNTIME_DIR/second-socket" ]; do
-	i=$((i + 1))
-	if [ "$i" -gt 100 ] || ! kill -0 "$SECOND_PID" 2>/dev/null; then
-		fail "the second shale never started its startup command with SHALE_SOCKET"
-		cat "$XDG_RUNTIME_DIR/shale-b.log" >&2
-		exit 1
-	fi
-	sleep 0.1
-done
+wait_until "the second shale never started its startup command with SHALE_SOCKET" 10 test -s "$XDG_RUNTIME_DIR/second-socket" || {
+	cat "$XDG_RUNTIME_DIR/shale-b.log" >&2
+	exit 1
+}
 second_socket=$(cat "$XDG_RUNTIME_DIR/second-socket")
 
 [ "$second_socket" != "$SOCKET" ] || fail "the second shale reused $SOCKET"

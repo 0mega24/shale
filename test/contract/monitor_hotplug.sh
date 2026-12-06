@@ -14,20 +14,12 @@ before_count=$(printf '%s\n' "$("$SHALEC_BIN" query -M)" | grep -c .)
 >"$SUB_OUT"
 "$SHALEC_BIN" subscribe monitor_connect monitor_disconnect --json >"$SUB_OUT" 2>&1 &
 SUB_PID=$!
-sleep 0.3
+subscribe_ready "$SUB_PID"
 
 add_monitor
 
-i=0
-while ! grep -q '"event":"monitor_connect"' "$SUB_OUT" 2>/dev/null; do
-	i=$((i + 1))
-	if [ "$i" -gt 50 ]; then
-		fail "subscribe --json never saw a monitor_connect event after runtime hotplug"
-		cat "$SUB_OUT" >&2
-		break
-	fi
-	sleep 0.1
-done
+wait_until "subscribe --json never saw a monitor_connect event after runtime hotplug" 5 grep -q '"event":"monitor_connect"' "$SUB_OUT" ||
+	cat "$SUB_OUT" >&2
 case "$(cat "$SUB_OUT" 2>/dev/null)" in
 	*'"event":"monitor_connect"'*'"identity":"unknown:unknown:HEADLESS-'*) ;;
 	*) fail "monitor_connect event missing the expected headless identity fallback, got '$(cat "$SUB_OUT" 2>/dev/null)'" ;;
@@ -41,16 +33,8 @@ esac
 >"$SUB_OUT"
 remove_monitor
 
-i=0
-while ! grep -q '"event":"monitor_disconnect"' "$SUB_OUT" 2>/dev/null; do
-	i=$((i + 1))
-	if [ "$i" -gt 50 ]; then
-		fail "subscribe --json never saw a monitor_disconnect event after runtime unplug"
-		cat "$SUB_OUT" >&2
-		break
-	fi
-	sleep 0.1
-done
+wait_until "subscribe --json never saw a monitor_disconnect event after runtime unplug" 5 grep -q '"event":"monitor_disconnect"' "$SUB_OUT" ||
+	cat "$SUB_OUT" >&2
 case "$(cat "$SUB_OUT" 2>/dev/null)" in
 	*'"event":"monitor_disconnect"'*'"identity":"unknown:unknown:HEADLESS-'*) ;;
 	*) fail "monitor_disconnect event missing the expected headless identity fallback, got '$(cat "$SUB_OUT" 2>/dev/null)'" ;;
@@ -65,29 +49,13 @@ SUB_PID=""
 >"$SUB_OUT"
 "$SHALEC_BIN" subscribe monitor_connect monitor_disconnect >"$SUB_OUT" 2>&1 &
 SUB_PID=$!
-sleep 0.3
+subscribe_ready "$SUB_PID"
 kill -USR2 "$SHALE_PID" || fail "SIGUSR2 (terse-mode hotplug add) failed"
-i=0
-while ! grep -q '^monitor_connect ' "$SUB_OUT" 2>/dev/null; do
-	i=$((i + 1))
-	if [ "$i" -gt 50 ]; then
-		fail "terse subscribe never saw a monitor_connect line after runtime hotplug"
-		cat "$SUB_OUT" >&2
-		break
-	fi
-	sleep 0.1
-done
+wait_until "terse subscribe never saw a monitor_connect line after runtime hotplug" 5 grep -q '^monitor_connect ' "$SUB_OUT" ||
+	cat "$SUB_OUT" >&2
 kill -HUP "$SHALE_PID" || fail "SIGHUP (terse-mode hotplug remove) failed"
-i=0
-while ! grep -q '^monitor_disconnect ' "$SUB_OUT" 2>/dev/null; do
-	i=$((i + 1))
-	if [ "$i" -gt 50 ]; then
-		fail "terse subscribe never saw a monitor_disconnect line after runtime unplug"
-		cat "$SUB_OUT" >&2
-		break
-	fi
-	sleep 0.1
-done
+wait_until "terse subscribe never saw a monitor_disconnect line after runtime unplug" 5 grep -q '^monitor_disconnect ' "$SUB_OUT" ||
+	cat "$SUB_OUT" >&2
 kill "$SUB_PID" 2>/dev/null
 wait "$SUB_PID" 2>/dev/null || true
 SUB_PID=""

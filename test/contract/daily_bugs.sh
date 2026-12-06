@@ -7,12 +7,13 @@ if [ -x "${HEADLESS_CLIENT_BIN:-}" ]; then
 	"$HEADLESS_CLIENT_BIN" >"$CLIENT_LOG" 2>&1 &
 	CLIENT_PID=$!
 	wait_for_mapped_client "$CLIENT_LOG"
+	wait_until "daily bug window never reached the tree" 5 windowed_count_is 1
 	daily_node=$("$SHALEC_BIN" query -N -n focused)
 	"$SHALEC_BIN" node -t floating || fail "float daily bug window"
 	>"$SUB_OUT"
 	"$SHALEC_BIN" subscribe node_transfer desktop_focus report --json >"$SUB_OUT" 2>&1 &
 	SUB_PID=$!
-	sleep 0.3
+	subscribe_ready "$SUB_PID"
 	"$SHALEC_BIN" node -d daily-bugs-b || fail "transfer floating window to inactive workspace"
 	"$SHALEC_BIN" query --windows -d daily-bugs-b | python3 -c '
 import json, sys
@@ -42,7 +43,7 @@ assert windows[0]["visible"] and windows[0]["focused"], windows
 	"$SHALEC_BIN" node "$daily_node" -f || fail "focus tiled window on inactive workspace"
 	out=$("$SHALEC_BIN" query -D -d focused)
 	[ "$out" = daily-bugs-b ] || fail "tiled window focus must activate its workspace, got '$out'"
-	sleep 0.2
+	wait_until "desktop_focus event never arrived" 5 grep -q '"event":"desktop_focus"' "$SUB_OUT"
 	kill "$SUB_PID" 2>/dev/null
 	wait "$SUB_PID" 2>/dev/null || true
 	SUB_PID=""
@@ -61,13 +62,10 @@ PY
 	kill "$CLIENT_PID" 2>/dev/null
 	wait "$CLIENT_PID" 2>/dev/null || true
 	CLIENT_PID=""
-	i=0
-	while [ "$i" -lt 50 ]; do
-		out=$("$SHALEC_BIN" query --windows -d daily-bugs-b)
-		[ "$out" = '[]' ] && break
-		i=$((i + 1))
-		sleep 0.1
-	done
+	b_empty() {
+		[ "$("$SHALEC_BIN" query --windows -d daily-bugs-b)" = '[]' ]
+	}
+	wait_until "daily-bugs-b still has windows after the client exited" 5 b_empty
 	"$SHALEC_BIN" desktop -f "$original_desktop" || fail "restore original workspace"
 	"$SHALEC_BIN" desktop daily-bugs-a -r || fail "remove daily-bugs-a"
 	"$SHALEC_BIN" desktop daily-bugs-b -r || fail "remove daily-bugs-b"

@@ -17,12 +17,14 @@ if [ -x "${HEADLESS_CLIENT_BIN:-}" ]; then
 	"$SHALEC_BIN" overview open --mode expose --layout natural \
 		--filter current-desktop || fail "natural expose open failed"
 	"$SHALEC_BIN" overview close || fail "natural expose close failed"
+	# Close animates (~200 ms) and has no observable end state, so wait out its time.
 	# Let close finish so the next command validates a fresh switch session,
 	# rather than intentionally reversing the in-flight transition.
 	sleep 0.3
 	"$SHALEC_BIN" overview open --mode switch --layout grid --reverse ||
 		fail "reverse switch open failed"
 	"$SHALEC_BIN" overview close || fail "switch close failed"
+	# Same animation wait as above: close has no observable end state.
 	sleep 0.3
 	"$SHALEC_BIN" overview open --mode workspaces ||
 		fail "workspace carousel open failed"

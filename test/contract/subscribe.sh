@@ -6,9 +6,9 @@ expect_fail "subscribe unknown event" "$SHALEC_BIN" subscribe not_an_event
 
 "$SHALEC_BIN" subscribe desktop_layout --json >"$SUB_OUT" 2>&1 &
 SUB_PID=$!
-sleep 0.3
+subscribe_ready "$SUB_PID"
 "$SHALEC_BIN" desktop -l monocle || fail "desktop -l monocle failed"
-sleep 0.3
+wait_until "subscribe --json never saw a desktop_layout event" 5 grep -q '"event":"desktop_layout"' "$SUB_OUT"
 if ! grep -q '"event":"desktop_layout"' "$SUB_OUT"; then
 	fail "subscribe --json never saw a desktop_layout event"
 	cat "$SUB_OUT" >&2
@@ -23,9 +23,9 @@ SUB_PID=""
 >"$SUB_OUT"
 "$SHALEC_BIN" subscribe desktop_layout >"$SUB_OUT" 2>&1 &
 SUB_PID=$!
-sleep 0.3
+subscribe_ready "$SUB_PID"
 "$SHALEC_BIN" desktop -l monocle || fail "desktop -l monocle for terse subscribe failed"
-sleep 0.3
+wait_until "subscribe terse never saw a desktop_layout event" 5 grep -q desktop_layout "$SUB_OUT"
 if ! grep -q 'desktop_layout' "$SUB_OUT"; then
 	fail "subscribe terse never saw a desktop_layout event"
 	cat "$SUB_OUT" >&2
