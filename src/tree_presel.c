@@ -3,6 +3,7 @@
 #include <string.h>
 #include <scenefx/types/wlr_scene.h>
 
+#include "geometry.h"
 #include "shale.h"
 
 static void presel_collapse_receptacle(struct shale_server *server, struct shale_node *target) {
@@ -16,7 +17,7 @@ static void presel_collapse_receptacle(struct shale_server *server, struct shale
 	if (d == NULL) {
 		d = shale_focused_desktop(server);
 	}
-	unlink_from_tree(server, d, ghost);
+	shale_unlink_from_tree(server, d, ghost);
 	free(ghost);
 	if (d->root != NULL) {
 		shale_apply_layout(server, d->root, shale_desktop_layout_rect(d));
@@ -29,8 +30,8 @@ static void presel_split_receptacle(struct shale_server *server, struct shale_no
 	if (d == NULL) {
 		d = shale_focused_desktop(server);
 	}
-	struct shale_node *ghost = make_node(server);
-	struct shale_node *c = make_node(server);
+	struct shale_node *ghost = shale_make_node(server);
+	struct shale_node *c = shale_make_node(server);
 	struct shale_node *par = target->parent;
 	bool target_was_first = shale_is_first_child(target);
 
