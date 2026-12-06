@@ -58,14 +58,14 @@ bool shale_toplevel_server_decorations(struct shale_toplevel *top) {
 	       !(top->xwayland_surface->decorations & WLR_XWAYLAND_SURFACE_DECORATIONS_NO_BORDER);
 }
 
+/* A window without a node (a scratchpad entry) takes the focused desktop's width. */
 int shale_toplevel_border_width(struct shale_toplevel *toplevel) {
-	struct shale_node *n = NULL;
-	if (toplevel != NULL) {
-		n = toplevel->node;
+	if (toplevel == NULL || !shale_toplevel_server_decorations(toplevel)) {
+		return 0;
 	}
-	if (n == NULL || !shale_toplevel_server_decorations(toplevel) ||
-	    node_in_borderless_monocle(toplevel->server, n) || n->state == NODE_FULLSCREEN ||
-	    (n->flags & NODE_FLAG_BORDERLESS) != 0) {
+	struct shale_node *n = toplevel->node;
+	if (n != NULL && (node_in_borderless_monocle(toplevel->server, n) ||
+			  n->state == NODE_FULLSCREEN || (n->flags & NODE_FLAG_BORDERLESS) != 0)) {
 		return 0;
 	}
 	struct shale_desktop *d = config_desktop_for_node(toplevel->server, n);
@@ -545,12 +545,7 @@ void shale_border_update_box(struct shale_toplevel *toplevel, struct wlr_box r, 
 	struct shale_desktop *d = config_desktop_for_node(server, toplevel->node);
 	shale_config_get_color_for_desktop(server, d, color_key, color);
 	scene_rect_color_apply_opacity(color, shale_toplevel_render_opacity(toplevel));
-	int bw = shale_config_get_int_for_desktop(server, d, "border_width", BORDER_WIDTH);
-	if (toplevel->node) {
-		bw = shale_toplevel_border_width(toplevel);
-	} else if (bw < 0 || !shale_toplevel_server_decorations(toplevel)) {
-		bw = 0;
-	}
+	int bw = shale_toplevel_border_width(toplevel);
 	hide = hide || bw == 0;
 
 	int content_radius = shale_toplevel_effective_corner_radius(toplevel);

@@ -88,11 +88,7 @@ static void position_entry(struct shale_server *server, struct shale_toplevel *t
 			   bool focused) {
 	struct wlr_box box = scratchpad_box(server);
 	toplevel->scratchpad_box = box;
-	int bw = shale_config_get_int_for_desktop(server, shale_focused_desktop(server),
-						  "border_width", 2);
-	if (bw < 0 || !shale_toplevel_server_decorations(toplevel)) {
-		bw = 0;
-	}
+	int bw = shale_toplevel_border_width(toplevel);
 	int client_w = 1;
 	if (box.width > bw * 2) {
 		client_w = box.width - bw * 2;

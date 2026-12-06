@@ -56,7 +56,6 @@ struct animation_tick_ctx {
 };
 
 static struct shale_desktop *config_desktop_for_toplevel(struct shale_toplevel *toplevel);
-static int effect_border_width(struct shale_toplevel *toplevel);
 static void unmanage_toplevel(struct shale_toplevel *toplevel);
 static void animation_schedule(struct shale_server *server);
 static int clamp_corner_radius(int radius, struct shale_isize size);
@@ -355,7 +354,7 @@ static void animation_apply_box(struct shale_toplevel *toplevel, struct wlr_box 
 	if (toplevel == NULL || toplevel->scene_tree == NULL) {
 		return;
 	}
-	int bw = effect_border_width(toplevel);
+	int bw = shale_toplevel_border_width(toplevel);
 	int width = 1;
 	if (box.width > bw * 2) {
 		width = box.width - bw * 2;
@@ -911,7 +910,7 @@ bool shale_toplevel_start_close_snapshot(struct shale_toplevel *toplevel) {
 	if (!have_box) {
 		tracks &= ~SHALE_ANIM_TRACK_SCALE;
 	}
-	int bw = effect_border_width(toplevel);
+	int bw = shale_toplevel_border_width(toplevel);
 	struct wlr_box content_from = {
 	    .x = outer_from.x + bw,
 	    .y = outer_from.y + bw,
@@ -938,21 +937,6 @@ static void corner_masks_clear(struct shale_toplevel *toplevel) {
 		wlr_scene_node_destroy(&mask->rect->node);
 		free(mask);
 	}
-}
-
-static int effect_border_width(struct shale_toplevel *toplevel) {
-	if (toplevel == NULL) {
-		return 0;
-	}
-	if (toplevel->node != NULL) {
-		return shale_toplevel_border_width(toplevel);
-	}
-	if (!shale_toplevel_server_decorations(toplevel)) {
-		return 0;
-	}
-	struct shale_desktop *d = shale_focused_desktop(toplevel->server);
-	int bw = shale_config_get_int_for_desktop(toplevel->server, d, "border_width", 2);
-	return bw > 0 ? bw : 0;
 }
 
 static struct shale_desktop *config_desktop_for_toplevel(struct shale_toplevel *toplevel) {
@@ -1081,7 +1065,7 @@ void shale_effects_apply_toplevel(struct shale_toplevel *toplevel) {
 	wlr_scene_node_for_each_buffer(&toplevel->scene_tree->node, set_buffer_opacity, &ctx);
 	shale_fx_blur_toplevel_update(toplevel);
 	struct wlr_box outer = effect_outer_box(toplevel);
-	int crop_bw = effect_border_width(toplevel);
+	int crop_bw = shale_toplevel_border_width(toplevel);
 	int crop_w = outer.width > crop_bw * 2 ? outer.width - crop_bw * 2 : 1;
 	int crop_h = outer.height > crop_bw * 2 ? outer.height - crop_bw * 2 : 1;
 	sync_toplevel_content(toplevel, crop_w, crop_h);
@@ -2170,7 +2154,7 @@ static void resync_floating_box_to_surface_size(struct shale_toplevel *toplevel)
 	if (!changed) {
 		return;
 	}
-	int bw = effect_border_width(toplevel);
+	int bw = shale_toplevel_border_width(toplevel);
 	int want_w = current.width + bw * 2;
 	int want_h = current.height + bw * 2;
 	if (want_w == n->rectangle.width && want_h == n->rectangle.height) {
