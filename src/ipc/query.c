@@ -9,89 +9,7 @@
 #include <wlr/types/wlr_xdg_shell.h>
 
 #include "ipc.h"
-
-struct strbuf {
-	char *data;
-	size_t len;
-	size_t cap;
-};
-
-static void sb_init(struct strbuf *sb) {
-	sb->cap = 256;
-	sb->data = shale_xmalloc(sb->cap);
-	sb->data[0] = '\0';
-	sb->len = 0;
-}
-
-static void sb_ensure(struct strbuf *sb, size_t extra) {
-	if (sb->len + extra + 1 > sb->cap) {
-		while (sb->len + extra + 1 > sb->cap) {
-			sb->cap *= 2;
-		}
-		sb->data = shale_xrealloc(sb->data, sb->cap);
-	}
-}
-
-static void sb_append(struct strbuf *sb, const char *s) {
-	size_t l = strlen(s);
-	sb_ensure(sb, l);
-	memcpy(sb->data + sb->len, s, l + 1);
-	sb->len += l;
-}
-
-static void sb_appendf(struct strbuf *sb, const char *fmt, ...)
-    __attribute__((format(printf, 2, 3)));
-
-static void sb_appendf(struct strbuf *sb, const char *fmt, ...) {
-	char buf[512];
-	va_list ap;
-	va_start(ap, fmt);
-	vsnprintf(buf, sizeof(buf), fmt, ap);
-	va_end(ap);
-	sb_append(sb, buf);
-}
-
-static void json_escape_append(struct strbuf *sb, const char *s) {
-	sb_append(sb, "\"");
-	for (const char *p = s; *p != '\0'; p++) {
-		if (*p == '"' || *p == '\\') {
-			char e[3] = {'\\', *p, '\0'};
-			sb_append(sb, e);
-		} else if (*p == '\n') {
-			sb_append(sb, "\\n");
-		} else {
-			char e[2] = {*p, '\0'};
-			sb_append(sb, e);
-		}
-	}
-	sb_append(sb, "\"");
-}
-
-static const char *state_name(enum shale_node_state s) {
-	switch (s) {
-	case NODE_TILED:
-		return "tiled";
-	case NODE_PSEUDO_TILED:
-		return "pseudo_tiled";
-	case NODE_FLOATING:
-		return "floating";
-	case NODE_FULLSCREEN:
-		return "fullscreen";
-	}
-	return "tiled";
-}
-
-static const char *layer_name(enum shale_layer l) {
-	switch (l) {
-	case LAYER_BELOW:
-		return "below";
-	case LAYER_NORMAL:
-		return "normal";
-	case LAYER_ABOVE:
-		return "above";
-	}
-	return "normal";
-}
+#include "strbuf.h"
 
 static void append_node(struct strbuf *sb, struct shale_server *server, struct shale_node *n) {
 	if (n == NULL) {
@@ -102,8 +20,9 @@ static void append_node(struct strbuf *sb, struct shale_server *server, struct s
 	sb_appendf(sb, "{\"id\":\"0x%x\",", n->id);
 	sb_appendf(sb, "\"rectangle\":{\"x\":%d,\"y\":%d,\"width\":%d,\"height\":%d},",
 		   n->rectangle.x, n->rectangle.y, n->rectangle.width, n->rectangle.height);
-	sb_appendf(sb, "\"state\":\"%s\",\"layer\":\"%s\",", state_name(n->state),
-		   layer_name(n->layer));
+	sb_appendf(sb, "\"state\":\"%s\",\"layer\":\"%s\",",
+		   ipc_name_of(ipc_node_states, n->state, "tiled"),
+		   ipc_name_of(ipc_layers, n->layer, "normal"));
 	struct shale_animation_effect animation = shale_node_effective_animation(server, n);
 	const char *animation_profile = "default";
 	if (n->client != NULL) {
@@ -116,29 +35,22 @@ static void append_node(struct strbuf *sb, struct shale_server *server, struct s
 	sb_appendf(sb,
 		   "\"effects\":{\"opacity\":%.4f,\"corner\":%d,\"blur\":%s,"
 		   "\"animation\":{\"window_open\":%d,\"window_close\":%d,"
-		   "\"move\":%d,\"resize\":%d,\"workspace\":%d,\"profile\":\"%s\"}},",
+		   "\"move\":%d,\"resize\":%d,\"workspace\":%d,\"profile\":",
 		   shale_node_effective_opacity(server, n),
 		   shale_node_effective_corner_radius(server, n), blur_enabled,
 		   animation.window_open, animation.window_close, animation.move, animation.resize,
-		   animation.workspace, animation_profile);
+		   animation.workspace);
+	json_escape_append(sb, animation_profile);
+	sb_append(sb, "}},");
 
-	static const struct {
-		unsigned int bit;
-		const char *name;
-	} flag_names[] = {
-	    {NODE_FLAG_HIDDEN, "hidden"},	  {NODE_FLAG_STICKY, "sticky"},
-	    {NODE_FLAG_PRIVATE, "private"},	  {NODE_FLAG_LOCKED, "locked"},
-	    {NODE_FLAG_MARKED, "marked"},	  {NODE_FLAG_URGENT, "urgent"},
-	    {NODE_FLAG_BORDERLESS, "borderless"},
-	};
 	sb_append(sb, "\"flags\":[");
 	bool first = true;
-	for (size_t i = 0; i < sizeof(flag_names) / sizeof(flag_names[0]); i++) {
-		if (n->flags & flag_names[i].bit) {
+	for (const struct ipc_name *f = ipc_node_flags; f->name != NULL; f++) {
+		if (n->flags & (unsigned int)f->value) {
 			if (!first) {
 				sb_append(sb, ",");
 			}
-			json_escape_append(sb, flag_names[i].name);
+			json_escape_append(sb, f->name);
 			first = false;
 		}
 	}
@@ -400,8 +312,9 @@ static void append_window(struct strbuf *sb, struct shale_server *server, struct
 		title = "";
 	}
 	json_escape_append(sb, title);
-	sb_appendf(sb, ",\"state\":\"%s\",\"layer\":\"%s\",", state_name(n->state),
-		   layer_name(n->layer));
+	sb_appendf(sb, ",\"state\":\"%s\",\"layer\":\"%s\",",
+		   ipc_name_of(ipc_node_states, n->state, "tiled"),
+		   ipc_name_of(ipc_layers, n->layer, "normal"));
 	const char *focused = "false";
 	if (shale_toplevel_is_focused(server, toplevel)) {
 		focused = "true";
@@ -493,18 +406,6 @@ char *ipc_json_windows(struct shale_server *server, struct shale_monitor *scope_
 	return sb.data;
 }
 
-static const char *role_policy_name(enum shale_monitor_role_policy p) {
-	switch (p) {
-	case ROLE_POLICY_PARK:
-		return "park";
-	case ROLE_POLICY_COLLAPSE:
-		return "collapse";
-	case ROLE_POLICY_MOVE_TO_FALLBACK:
-		return "move_to_fallback";
-	}
-	return "park";
-}
-
 static const char *role_status_for(struct shale_server *server, const char *role_name,
 				   bool collapsed, uint32_t *live_monitor_id) {
 	*live_monitor_id = 0;
@@ -549,7 +450,8 @@ static void append_role(struct shale_monitor_role *role, void *data) {
 	sb_append(ctx->sb, ",\"status\":");
 	json_escape_append(ctx->sb, status);
 	sb_append(ctx->sb, ",\"policy\":");
-	json_escape_append(ctx->sb, role_policy_name(shale_monitor_role_get_policy(role)));
+	json_escape_append(ctx->sb, ipc_name_of(ipc_role_policies,
+						(int)shale_monitor_role_get_policy(role), "park"));
 	sb_append(ctx->sb, ",\"fallback_role\":");
 	json_escape_append(ctx->sb, shale_monitor_role_get_fallback_role(role));
 	if (strcmp(status, "live") == 0) {

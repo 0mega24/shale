@@ -330,6 +330,24 @@ bool ipc_selector_resolve_monitor(struct shale_server *server, const struct ipc_
 struct ipc_response ipc_exec(struct shale_server *server, const struct ipc_command *cmd,
 			     struct shale_ipc_connection *conn);
 
+/* An enum value and its IPC word. Each table ends with a NULL name. */
+struct ipc_name {
+	int value;
+	const char *name;
+};
+
+extern const struct ipc_name ipc_node_states[];
+extern const struct ipc_name ipc_layers[];
+extern const struct ipc_name ipc_node_flags[];
+extern const struct ipc_name ipc_dirs[];
+extern const struct ipc_name ipc_layouts[];
+extern const struct ipc_name ipc_role_policies[];
+extern const struct ipc_name ipc_filters[];
+extern const struct ipc_name ipc_event_types[];
+
+const char *ipc_name_of(const struct ipc_name *table, int value, const char *fallback);
+bool ipc_value_of(const struct ipc_name *table, const char *name, int *value);
+
 char *ipc_json_tree(struct shale_server *server, struct shale_node *root);
 char *ipc_json_history(struct shale_server *server);
 char *ipc_json_stack(struct shale_server *server);

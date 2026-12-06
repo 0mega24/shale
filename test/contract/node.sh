@@ -8,6 +8,37 @@ if [ -x "${HEADLESS_CLIENT_BIN:-}" ]; then
 	wait_for_mapped_client "$CLIENT_LOG"
 	wait_until "first client never reached the tree" 5 windowed_count_is 1
 
+	# Free-text config values must reach every JSON reply escaped (shale-bf9.39).
+	old_exclude=$("$SHALEC_BIN" config blur.exclude)
+	old_profile=$("$SHALEC_BIN" config animation.profile)
+	tab=$(printf '\t')
+	exclude="a${tab}b\"c"
+	profile='x"y'
+	"$SHALEC_BIN" config blur.exclude "$exclude" || fail "config blur.exclude with TAB and quote failed"
+	"$SHALEC_BIN" config animation.profile "$profile" || fail "config animation.profile with quote failed"
+	# Each reply must parse and hold the decoded values; containers report "default"
+	# and --windows has no profile field, so a value counts when it is present.
+	for q in --effects -T --windows; do
+		"$SHALEC_BIN" query "$q" | python3 -c '
+import json, sys
+want = {"exclude": sys.argv[1], "profile": sys.argv[2]}
+seen = {}
+def walk(v):
+    if isinstance(v, dict):
+        for k, x in v.items():
+            if k in want:
+                seen.setdefault(k, set()).add(x)
+            walk(x)
+    elif isinstance(v, list):
+        for x in v:
+            walk(x)
+walk(json.load(sys.stdin))
+sys.exit(0 if all(want[k] in vals for k, vals in seen.items()) else 1)
+' "$exclude" "$profile" || fail "query $q with escaped config strings is not valid JSON or lost the values"
+	done
+	"$SHALEC_BIN" config blur.exclude "$old_exclude" || fail "config blur.exclude restore failed"
+	"$SHALEC_BIN" config animation.profile "$old_profile" || fail "config animation.profile restore failed"
+
 	out=$("$SHALEC_BIN" query -N)
 	case "$out" in
 		0x*) ;;

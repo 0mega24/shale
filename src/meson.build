@@ -74,7 +74,9 @@ shale_lib_sources = files(
   'ipc/dispatch.c',
   'ipc/server.c',
   'ipc/json_parse.c',
+  'ipc/names.c',
   'ipc/state.c',
+  'ipc/strbuf.c',
   'keybind.c',
 ) + [xdg_shell_protocol_h, xdg_shell_protocol_c] + pacing_generated + wlroots_generated
 

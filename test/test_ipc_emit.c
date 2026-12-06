@@ -5,6 +5,8 @@
 #include <string.h>
 #include <sys/socket.h>
 #include <unistd.h>
+#include "ipc.h"
+#include "ipc/json_parse.h"
 #include "shale.h"
 
 static unsigned allocations;
@@ -21,14 +23,31 @@ static void receive_line(int fd, char *line, size_t size) {
 	assert(line[n - 1] == '\n');
 }
 
+/* A server with config, one monitor and its desktops, and no IPC connections. */
+static void server_init(struct shale_server *server) {
+	shale_config_init(server);
+	wl_list_init(&server->floating.entries);
+	wl_list_init(&server->ipc.connections);
+	shale_scratchpad_init(server);
+	shale_monitor_init_single(server);
+}
+
+static void server_finish(struct shale_server *server) {
+	for (struct shale_monitor *m = server->mon_head, *next; m != NULL; m = next) {
+		next = m->next;
+		for (struct shale_desktop *d = m->desk_head, *dnext; d != NULL; d = dnext) {
+			dnext = d->next;
+			free(d);
+		}
+		free(m);
+	}
+	shale_config_finish(server);
+}
+
 /* shale-bf9.28: a long reload error or report arrives as one whole line. */
 static void long_lines(void) {
 	struct shale_server server = {0};
-	shale_config_init(&server);
-	wl_list_init(&server.floating.entries);
-	wl_list_init(&server.ipc.connections);
-	shale_scratchpad_init(&server);
-	shale_monitor_init_single(&server);
+	server_init(&server);
 	for (int i = 0; i < 20; i++) {
 		char name[32];
 		snprintf(name, sizeof(name), "desktop-with-a-long-name-%02d", i);
@@ -69,15 +88,54 @@ static void long_lines(void) {
 		close(fds[i][0]);
 		close(fds[i][1]);
 	}
-	for (struct shale_monitor *m = server.mon_head, *next; m != NULL; m = next) {
-		next = m->next;
-		for (struct shale_desktop *d = m->desk_head, *dnext; d != NULL; d = dnext) {
-			dnext = d->next;
-			free(d);
-		}
-		free(m);
+	server_finish(&server);
+}
+
+/* Control characters that a title, rule or desktop name may carry. */
+static const char ctl[] = "a\x01"
+			  "b\x1f"
+			  "c\td\ne";
+
+static bool is_ctl(const char *s) { return s != NULL && strcmp(s, ctl) == 0; }
+
+/* The text parses as JSON: the wm -l loader is strict. */
+static struct json_value *parse_or_die(const char *text) {
+	char err[256];
+	struct json_value *root = json_parse(text, err, sizeof(err));
+	if (root == NULL) {
+		fprintf(stderr, "json_parse: %s\n", err);
 	}
-	shale_config_finish(&server);
+	assert(root != NULL);
+	return root;
+}
+
+/* shale-stp: an event string with control characters is valid JSON. */
+static void event_escapes_control_characters(void) {
+	struct shale_event event = {.type = EVENT_IDLE_STATE};
+	snprintf(event.str_val, sizeof(event.str_val), "%s", ctl);
+	char *json = ipc_json_event(&event);
+	struct json_value *root = parse_or_die(json);
+	assert(is_ctl(json_object_get_string(root, "state")));
+	json_free(root);
+	free(json);
+}
+
+/* shale-stp: a state dump with a control character in a rule loads back. */
+static void state_dump_escapes_control_characters(void) {
+	struct shale_server server = {0};
+	server_init(&server);
+	shale_rule_init(&server);
+	wl_list_init(&server.hkd.bindings);
+	shale_rule_add(&server, ctl, "state=floating");
+	char *dump = shale_wm_dump_state(&server);
+	struct json_value *root = parse_or_die(dump);
+	const struct json_value *rules = json_object_get(root, "rules");
+	assert(rules != NULL && rules->type == JSON_ARRAY && rules->count == 1);
+	assert(is_ctl(json_object_get_string(rules->items[0], "pattern")));
+	json_free(root);
+	free(dump);
+	shale_rule_remove_all(&server);
+	server_finish(&server);
 }
 
 /* shale-bf9.3: a subscriber that stops reading keeps its connection while its queue is small,
@@ -162,7 +220,9 @@ int main(void) {
 	}
 	long_lines();
 	slow_reader();
-	puts("IPC: allocation budgets, mixed-format fanout, filtered reports "
+	event_escapes_control_characters();
+	state_dump_escapes_control_characters();
+	puts("IPC: allocation budgets, mixed-format fanout, filtered reports, json escapes "
 	     "PASS");
 	return 0;
 }
