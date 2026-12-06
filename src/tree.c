@@ -451,7 +451,8 @@ struct shale_desktop *shale_node_owning_desktop(struct shale_server *server, str
 }
 
 /* The detached node survives, but its parent is freed and root can change. */
-void shale_unlink_from_tree(struct shale_server *server, struct shale_desktop *d, struct shale_node *n) {
+void shale_unlink_from_tree(struct shale_server *server, struct shale_desktop *d,
+			    struct shale_node *n) {
 	struct shale_node *p = n->parent;
 
 	if (p == NULL) {
