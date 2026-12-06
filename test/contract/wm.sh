@@ -19,7 +19,7 @@ esac
 # then load the first dump back and confirm it actually took. Capture the
 # live desktop ring first (desktop.sh, which runs before this fragment,
 # renames the sole default desktop to "phase3") so it can be restored
-# exactly, since monitor.sh right after this fragment depends on it.
+# exactly for any fragment after this one in its family.
 orig_desktop_ring=$("$SHALEC_BIN" query -D)
 orig_border_width=$("$SHALEC_BIN" config border_width)
 "$SHALEC_BIN" config border_width 19 || fail "config border_width 19 (pre dump-state) failed"

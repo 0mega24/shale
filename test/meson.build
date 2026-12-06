@@ -356,7 +356,8 @@ if wayland_client.found()
     dependencies: [wayland_client],
   )
   # One row per headless-compositor contract test. `bins` names the helper executables (they become
-  # env vars and build deps); `env` adds fixed variables; `x11` runs it through x11_retry.sh.
+  # env vars and build deps); `env` adds fixed variables; `retry` runs it through x11_retry.sh
+  # (only the two documented Xwayland flakes, docs/known-issues.md).
   # Each contract_* family is one compositor process: fragments in test/contract/ run in the
   # given order (see test/contract_test.sh), so a family names every fragment it depends on.
   slow_listen = shared_library('slow_listen', 'slow_listen.c')
@@ -374,7 +375,7 @@ if wayland_client.found()
   contract_families = {
     'contract_tree': ['overview', 'query', 'desktop', 'config', 'wm', 'rule', 'scratchpad', 'node', 'transient'],
     'contract_events': ['subscribe', 'reload', 'queue'],
-    'contract_monitor': ['overview', 'query', 'desktop', 'monitor', 'monitor_hotplug', 'hotplug_park', 'hotplug_collapse'],
+    'contract_monitor': ['desktop', 'monitor', 'monitor_hotplug', 'hotplug_park', 'hotplug_collapse'],
     'contract_ipc': ['framing', 'client_kill', 'unknown', 'waybar'],
     'contract_groups': ['daily_bugs', 'group'],
     'contract_restart': ['wm_restart_hard'],
@@ -413,14 +414,14 @@ if wayland_client.found()
       {'name': 'screenshot_workflow', 'prog': 'screenshot_workflow.py', 'timeout': 30,
        'bins': ['INPUT_DRIVER_BIN', 'PATTERN_CLIENT_BIN']},
       {'name': 'desktop_session_cleanup', 'prog': 'desktop_session_cleanup.py', 'timeout': 30, 'bins': []},
-      {'name': 'x11_overlay_input_render', 'prog': 'x11_overlay_contract.py', 'timeout': 30, 'x11': true, 'bins': overlay},
-      {'name': 'x11_popup_lifecycle', 'prog': 'x11_overlay_contract.py', 'timeout': 30, 'x11': true, 'bins': overlay,
+      {'name': 'x11_overlay_input_render', 'prog': 'x11_overlay_contract.py', 'timeout': 30, 'bins': overlay},
+      {'name': 'x11_popup_lifecycle', 'prog': 'x11_overlay_contract.py', 'timeout': 30, 'bins': overlay,
        'env': {'SHALE_OVERLAY_MENU': '1'}},
-      {'name': 'x11_tool_input_render', 'prog': 'x11_tool_contract.py', 'timeout': 30, 'x11': true,
+      {'name': 'x11_tool_input_render', 'prog': 'x11_tool_contract.py', 'timeout': 30,
        'bins': ['INPUT_DRIVER_BIN', 'X11_CLIENT_BIN']},
-      {'name': 'contract_xwayland_startup', 'prog': 'contract_xwayland.sh', 'x11': true, 'bins': xwayland,
+      {'name': 'contract_xwayland_startup', 'prog': 'contract_xwayland.sh', 'retry': true, 'bins': xwayland,
        'env': {'SHALE_XWAYLAND_USE_STARTUP': '1'}},
-      {'name': 'contract_xwayland', 'prog': 'contract_xwayland.sh', 'x11': true, 'bins': xwayland},
+      {'name': 'contract_xwayland', 'prog': 'contract_xwayland.sh', 'retry': true, 'bins': xwayland},
     ]
   endif
   x11_retry = find_program('x11_retry.sh')
@@ -434,11 +435,14 @@ if wayland_client.found()
     env += t.get('env', {})
     prog = find_program(t['prog'])
     args = t.get('args', [])
-    if t.get('x11', false)
+    timeout = t.get('timeout', 60)
+    # The rerun shares the meson timeout, so a retried test gets room for two runs.
+    if t.get('retry', false)
       args = [t['name'], prog.full_path()] + args
       prog = x11_retry
+      timeout = timeout * 2
     endif
-    test(t['name'], prog, args: args, depends: deps, env: env, timeout: t.get('timeout', 60), suite: 'contract')
+    test(t['name'], prog, args: args, depends: deps, env: env, timeout: timeout, suite: 'contract')
   endforeach
 endif
 
