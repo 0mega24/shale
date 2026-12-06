@@ -1379,7 +1379,7 @@ static void foreign_request_minimize(struct wl_listener *listener, void *data) {
 	}
 }
 
-void shale_foreign_toplevel_create(struct shale_toplevel *toplevel) {
+static void shale_foreign_toplevel_create(struct shale_toplevel *toplevel) {
 	if (toplevel == NULL) {
 		return;
 	}
@@ -1437,7 +1437,7 @@ void shale_foreign_toplevel_create(struct shale_toplevel *toplevel) {
 	shale_foreign_toplevel_update(toplevel);
 }
 
-pid_t shale_toplevel_pid(struct shale_toplevel *toplevel) {
+static pid_t shale_toplevel_pid(struct shale_toplevel *toplevel) {
 	if (toplevel->xdg_toplevel != NULL) {
 		pid_t pid = 0;
 		struct wl_client *client =

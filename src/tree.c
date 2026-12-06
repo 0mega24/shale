@@ -19,11 +19,11 @@ bool shale_is_leaf(struct shale_node *n) {
 	return n != NULL && n->first_child == NULL && n->second_child == NULL;
 }
 
-bool shale_is_first_child(struct shale_node *n) {
+static bool shale_is_first_child(struct shale_node *n) {
 	return n != NULL && n->parent != NULL && n->parent->first_child == n;
 }
 
-bool shale_is_second_child(struct shale_node *n) {
+static bool shale_is_second_child(struct shale_node *n) {
 	return n != NULL && n->parent != NULL && n->parent->second_child == n;
 }
 
@@ -1391,7 +1391,7 @@ bool shale_node_effective_blur(struct shale_server *server, struct shale_node *n
 	return !shale_node_blur_excluded(server, n);
 }
 
-bool shale_node_effective_blur_xray(struct shale_server *server, struct shale_node *n) {
+static bool shale_node_effective_blur_xray(struct shale_server *server, struct shale_node *n) {
 	if (server == NULL || n == NULL) {
 		return false;
 	}
@@ -1402,8 +1402,8 @@ bool shale_node_effective_blur_xray(struct shale_server *server, struct shale_no
 	return shale_config_get_bool_for_desktop(server, d, "blur.xray", false);
 }
 
-bool shale_node_effective_blur_ignore_transparent(struct shale_server *server,
-						  struct shale_node *n) {
+static bool shale_node_effective_blur_ignore_transparent(struct shale_server *server,
+							 struct shale_node *n) {
 	if (server == NULL || n == NULL) {
 		return false;
 	}
@@ -1414,7 +1414,7 @@ bool shale_node_effective_blur_ignore_transparent(struct shale_server *server,
 	return shale_config_get_bool_for_desktop(server, d, "blur.ignore_transparent", false);
 }
 
-double shale_node_effective_dim_inactive(struct shale_server *server, struct shale_node *n) {
+static double shale_node_effective_dim_inactive(struct shale_server *server, struct shale_node *n) {
 	if (server == NULL || n == NULL) {
 		return 0.0;
 	}
@@ -1511,7 +1511,7 @@ bool shale_toplevel_effective_blur_ignore_transparent(struct shale_toplevel *top
 						 false);
 }
 
-double shale_toplevel_effective_dim_inactive(struct shale_toplevel *toplevel) {
+static double shale_toplevel_effective_dim_inactive(struct shale_toplevel *toplevel) {
 	if (toplevel == NULL) {
 		return 0.0;
 	}

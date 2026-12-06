@@ -1160,7 +1160,6 @@ struct shale_child {
 void shale_output_init(struct shale_server *server);
 void shale_output_finish(struct shale_server *server);
 void shale_output_reconcile_session_resume(struct shale_server *server);
-void shale_output_update_monitor_rect(struct shale_server *server, struct shale_output *output);
 void shale_output_schedule_all_frames(struct shale_server *server);
 void shale_output_set_power(struct shale_output *output, bool enabled);
 bool shale_output_power_tick(struct shale_output *output, uint32_t now);
@@ -1182,7 +1181,6 @@ void shale_fx_blur_configure(struct shale_server *server);
 float shale_fx_blur_node_strength(struct shale_server *server, struct shale_desktop *desktop);
 const char *shale_blur_path_name(enum shale_blur_path path);
 bool shale_blur_path_is_live(enum shale_blur_path path);
-const char *shale_fx_layer_name(enum shale_fx_layer layer);
 void shale_fx_blur_describe_blocker(struct shale_server *server,
 				    const struct shale_blur_stats *stats, char *out, size_t len);
 bool shale_fx_blur_toplevel_create(struct shale_toplevel *toplevel);
@@ -1418,7 +1416,6 @@ void shale_toplevel_close(struct shale_toplevel *toplevel);
 void shale_toplevel_kill(struct shale_toplevel *toplevel);
 /* Starts a retained close snapshot before unmap tears down live content. */
 bool shale_toplevel_start_close_snapshot(struct shale_toplevel *toplevel);
-pid_t shale_toplevel_pid(struct shale_toplevel *toplevel);
 void shale_toplevel_reset_animation_state(struct shale_toplevel *toplevel);
 void shale_toplevel_start_geometry_animation(struct shale_toplevel *toplevel, struct wlr_box from,
 					     struct wlr_box to, uint32_t duration_ms,
@@ -1437,17 +1434,12 @@ uint32_t shale_now_msec(void);
 double shale_animation_opacity_at(struct shale_animation_state *animation, uint32_t now);
 void shale_animation_kick(struct shale_server *server);
 void shale_toplevel_map(struct shale_toplevel *toplevel);
-void shale_foreign_toplevel_create(struct shale_toplevel *toplevel);
 void shale_foreign_toplevel_update(struct shale_toplevel *toplevel);
 void shale_foreign_toplevel_destroy(struct shale_toplevel *toplevel);
 double shale_node_effective_opacity(struct shale_server *server, struct shale_node *n);
 int shale_node_effective_corner_radius(struct shale_server *server, struct shale_node *n);
 bool shale_node_effective_blur(struct shale_server *server, struct shale_node *n);
 bool shale_node_blur_excluded(struct shale_server *server, struct shale_node *n);
-bool shale_node_effective_blur_xray(struct shale_server *server, struct shale_node *n);
-bool shale_node_effective_blur_ignore_transparent(struct shale_server *server,
-						  struct shale_node *n);
-double shale_node_effective_dim_inactive(struct shale_server *server, struct shale_node *n);
 struct shale_animation_effect shale_node_effective_animation(struct shale_server *server,
 							     struct shale_node *n);
 double shale_toplevel_effective_opacity(struct shale_toplevel *toplevel);
@@ -1456,7 +1448,6 @@ int shale_toplevel_effective_corner_radius(struct shale_toplevel *toplevel);
 bool shale_toplevel_effective_blur(struct shale_toplevel *toplevel);
 bool shale_toplevel_effective_blur_xray(struct shale_toplevel *toplevel);
 bool shale_toplevel_effective_blur_ignore_transparent(struct shale_toplevel *toplevel);
-double shale_toplevel_effective_dim_inactive(struct shale_toplevel *toplevel);
 bool shale_toplevel_effective_shadow(struct shale_toplevel *toplevel);
 void shale_effects_apply_toplevel(struct shale_toplevel *toplevel);
 void shale_effects_apply_all(struct shale_server *server);
@@ -1501,8 +1492,6 @@ void shale_begin_interactive(enum shale_cursor_mode mode, struct shale_toplevel 
 void shale_begin_tiled_resize(struct shale_server *server, struct shale_node *n, uint32_t edges);
 
 bool shale_is_leaf(struct shale_node *n);
-bool shale_is_first_child(struct shale_node *n);
-bool shale_is_second_child(struct shale_node *n);
 struct shale_node *shale_brother_tree(struct shale_node *n);
 struct shale_node *shale_first_extrema(struct shale_node *n);
 struct shale_node *shale_second_extrema(struct shale_node *n);
