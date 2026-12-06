@@ -1,7 +1,0 @@
-# 0007 audit-0007: code style and reviewability
-Goal: report where the C code breaks the house style or is hard to review. clang-format is not installed; check by reading.
-Files to read: /home/omega24/projects/shale .wiki/reference/STYLE_GUIDE.md, .clang-format, .clang-tidy, .editorconfig, CONTRIBUTING.md; then src/, src/ipc/, shalec/, test/*.c.
-Check: (1) lines over the .clang-format column limit, mixed tabs/spaces, brace and indent style that clang-format would change (sample: list files most likely to fail "clang-format --dry-run --Werror"); (2) naming against STYLE_GUIDE.md (public shale_ prefix, static helpers, enum/struct names, legacy names like shale_hkd_*); (3) header hygiene: include order, missing include guards, declarations in shale.h that belong to one module, non-static functions used by one file; (4) functions over 100 lines (file:line, length); (5) global/static mutable state; (6) files without a one-paragraph purpose comment at the top.
-Output (last message, you are read-only): one table per check with file:line and a proposed fix; then a ranked top-20 list of fixes for reviewability, each with a size estimate (S/M/L) and the TD id from .wiki/MASTER.md (TD-17..TD-20) when one fits.
-Constraints: read-only; working tree has uncommitted user changes; no build. ASD-STE100 style.
-Done when: every check has a table (empty tables say "none found"), and every row has a file:line you checked.

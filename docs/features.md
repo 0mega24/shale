@@ -107,7 +107,7 @@ Status values:
 
 Do not edit the table by hand. It comes from [wayland-protocols.json](wayland-protocols.json).
 Regenerate it with `python3 scripts/sync-wayland-catalogue.py --features`.
-The [protocol catalogue](wayland-protocols.md) has the details for each entry.
+The [protocol catalogue](wayland-protocols.md) lists the state of each entry.
 
 <!-- protocols:begin -->
 | Protocol | Status | Notes |

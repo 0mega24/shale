@@ -203,30 +203,24 @@ formatted once. Reason: many small safe steps give a large gain without a rewrit
 ### 2026-11-18: make replaces ./dev
 
 The `Makefile` is the one entry point (`make help`), in the same shape as the other
-projects. `./dev` is deleted; its session launch and clang-tidy logic moved to
-`scripts/run-session.sh` and `scripts/clang-tidy.sh`. `make check` (the pre-push
-hook) runs `quick`, then `lint` and the unit suite in parallel. Contracts run in
-`make check-full` until the X11 render contracts pass inside the full suite
-(shale-bf9.20); with Pillow in the dev shell they run locally for the first time.
-The Clang static analyzer takes about 120 of the 130 lint seconds, so it moved
-to `make analyze`, which runs in CI and in `make check-full`. CI runs
-`make quick lint analyze test-unit`, `make test-contract` and `make sanitize` on
-the host toolchain (`DEV=`). New gates: typos, actionlint, zizmor, nixfmt,
-statix and deadnix. Reason: one command set for every repo, and a fast merge gate.
+projects. `make check` (the pre-push hook) runs `quick`, then `lint` and the unit
+suite in parallel. The Clang static analyzer is slow, so it runs in `make analyze`
+and in `make check-full`, not in `make check`. Reason: one command set for every
+repo, and a fast merge gate.
 
 ### 2026-11-13: comment-block gate
 
-`./dev check` (so CI and the pre-push hook) runs
+`make check` (so CI and the pre-push hook) runs
 `scripts/check-comment-blocks.py` on the formatted C sources. It applies the
 definition-block rules in the [style guide](STYLE_GUIDE.md#definition-blocks):
 documented members are spaced out, blocks are not mixed, and trailing notes do
 not wrap. Reason: stacked doc comments between fields hide which field a note is
-for. The baseline fix only adds blank lines and shortens two trailing notes.
+for.
 
 ### 2026-11-12: clang-tidy lint gate
 
-`./dev check` (so CI and the pre-push hook) runs `./dev lint`: clang-tidy with
-`.clang-tidy`, zero warnings, for src/, shalec/ and test/ (task shale-mux.15).
+`make check` (so CI and the pre-push hook) runs `make lint`: clang-tidy with
+`.clang-tidy`, zero warnings, for src/, shalec/ and test/.
 clang-format inserts braces, so braces are a format rule, not a lint rule.
 One check is off: `DeprecatedOrUnsafeBufferHandling` wants C11 Annex K, which
 glibc does not have. Other findings are fixed in the code. NOLINT is only for
