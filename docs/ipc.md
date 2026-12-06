@@ -654,7 +654,7 @@ live logical monitor.
 {
   "version": 2,
   "type": "monitor",
-  "id": "0x02",
+  "id": "0x2",
   "name": "desk-left",
   "connector": "DP-1",
   "identity": {"make": "DEL", "model": "U2720Q", "serial": "ABC123"},
@@ -675,24 +675,24 @@ spawners, status bars) should key off `name`, not `connector`.
 Terse mode (default, bspwm-compatible), space-separated fields, IDs in hex:
 
 ```
-monitor_connect 0x02 DEL:U2720Q:ABC123
-monitor_disconnect 0x02 DEL:U2720Q:ABC123
-monitor_focus 0x02
-monitor_primary 0x02 DEL:U2720Q:ABC123
-desktop_focus 0x02 0x0a
-desktop_layout 0x02 0x0a tiled
-node_add 0x02 0x0a 0x1c 0x1d
-node_remove 0x02 0x0a 0x1c
-node_swap 0x02 0x0a 0x1c 0x2f
-node_transfer 0x02 0x0a 0x1c 0x02 0x0b 0x2f
-node_focus 0x02 0x0a 0x1c
-node_activate 0x02 0x0a 0x1c
-node_presel 0x02 0x0a 0x1c east 0.62
+monitor_connect 0x2 DEL:U2720Q:ABC123
+monitor_disconnect 0x2 DEL:U2720Q:ABC123
+monitor_focus 0x2
+monitor_primary 0x2 DEL:U2720Q:ABC123
+desktop_focus 0x2 0xa
+desktop_layout 0x2 0xa tiled
+node_add 0x2 0xa 0x1c 0x1d
+node_remove 0x2 0xa 0x1c
+node_swap 0x2 0xa 0x1c 0x2f
+node_transfer 0x2 0xa 0x1c 0x2 0xb 0x2f
+node_focus 0x2 0xa 0x1c
+node_activate 0x2 0xa 0x1c
+node_presel 0x2 0xa 0x1c east 0.62
 node_stack 0x1c above
-node_geometry 0x02 0x0a 0x1c 1920x1080+0+0
-node_state 0x02 0x0a 0x1c floating on
-node_flag 0x02 0x0a 0x1c urgent on
-pointer_action 0x02 0x0a 0x1c move_begin
+node_geometry 0x2 0xa 0x1c 1920x1080+0+0
+node_state 0x2 0xa 0x1c floating on
+node_flag 0x2 0xa 0x1c urgent on
+pointer_action 0x2 0xa 0x1c move_begin
 report WMWLMmMFfff:LT:TT:G
 config_reload_error init.lua:12: attempt to call a nil value (global 'bnid')
 idle_state dim
@@ -705,9 +705,9 @@ parses `report` works against `shalec subscribe report` unmodified.
 JSON mode (`--json`), one object per line, same event set:
 
 ```json
-{"event":"node_focus","monitor":"0x02","desktop":"0x0a","node":"0x1c"}
-{"event":"node_presel","monitor":"0x02","desktop":"0x0a","node":"0x1c","dir":"east","ratio":0.62}
-{"event":"node_state","monitor":"0x02","desktop":"0x0a","node":"0x1c","state":"floating","value":true}
+{"event":"node_focus","monitor":"0x2","desktop":"0xa","node":"0x1c"}
+{"event":"node_presel","monitor":"0x2","desktop":"0xa","node":"0x1c","dir":"east","ratio":0.62}
+{"event":"node_state","monitor":"0x2","desktop":"0xa","node":"0x1c","state":"floating","value":true}
 {"event":"config_reload_error","error":"init.lua:12: attempt to call a nil value (global 'bnid')"}
 {"event":"idle_state","state":"dim"}
 ```
