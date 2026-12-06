@@ -15,6 +15,17 @@ except ImportError:
     raise SystemExit(77)
 
 
+def wait_until(predicate, timeout=10, desc='condition'):
+    """Poll until predicate() is truthy; fail with desc (text or callable) at the deadline. Returns its value."""
+    deadline = time.monotonic() + timeout
+    while True:
+        value = predicate()
+        if value:
+            return value
+        assert time.monotonic() < deadline, 'timed out after %ss waiting for %s' % (timeout, desc() if callable(desc) else desc)
+        time.sleep(.02)
+
+
 class DesktopSession:
     def __init__(self, config='', directory=None):
         self.temporary = tempfile.TemporaryDirectory(prefix='shale-desktop-repair-') if directory is None else None
@@ -50,10 +61,7 @@ class DesktopSession:
         return p, path
 
     def wait(self, condition, timeout=15):
-        until = time.monotonic()+timeout
-        while not condition():
-            assert time.monotonic()<until, [(p.name, p.read_text()[-1800:]) for p in self.path.glob('*.log')]
-            time.sleep(.025)
+        wait_until(condition, timeout)  # __exit__ prints the logs on failure
 
     def __enter__(self):
         try:
@@ -79,7 +87,7 @@ class DesktopSession:
         self.driver.stdin.flush()
         assert select.select([self.driver.stdout], [], [], 5)[0]
         assert self.driver.stdout.readline().strip()=='done '+command
-        time.sleep(.07)
+        time.sleep(.07)  # settle: injected input has no completion signal
 
     def ipc(self, *args):
         return subprocess.check_output([self.env['SHALEC_BIN'], *args], env=self.env, text=True)
