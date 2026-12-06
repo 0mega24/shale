@@ -24,5 +24,5 @@ done
 		git ls-files -z -- 'src/*.c' 'shalec/*.c' 'test/*.c'
 	fi
 } |
-	xargs -0 -n 1 -P "$(nproc)" clang-tidy --quiet -p "$build_dir" "${extra[@]}" "$@" 2>&1 |
+	xargs -0r -n 1 -P "$(nproc)" clang-tidy --quiet -p "$build_dir" "${extra[@]}" "$@" 2>&1 |
 	{ grep -v -E '^[0-9]+ warnings? (and [0-9]+ errors? )?generated\.$' || true; }
