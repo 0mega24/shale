@@ -196,6 +196,47 @@ static void test_geometry_kind_exempt_from_fullscreen_scale_guard(struct shale_s
 	CHECK(!(open.tracks & SHALE_ANIM_TRACK_SCALE));
 }
 
+struct opacity_timing_case {
+	const char *name;
+	bool active;
+	uint32_t start_ms, duration_ms, now;
+	double want;
+	bool want_active;
+};
+
+/* Pins the timing rule: linear 0 -> 1, the end frame and later give opacity_to and clear
+ * active, and elapsed time is uint32 so a clock wrap keeps counting forward. */
+static void test_opacity_at_timing(void) {
+	static const struct opacity_timing_case cases[] = {
+	    {"start", true, 1000, 200, 1000, 0.0, true},
+	    {"half", true, 1000, 200, 1100, 0.5, true},
+	    {"last frame before end", true, 1000, 200, 1199, 199.0 / 200.0, true},
+	    {"end", true, 1000, 200, 1200, 1.0, false},
+	    {"after end", true, 1000, 200, 5000, 1.0, false},
+	    {"wrap half", true, UINT32_MAX - 49, 200, 50, 0.5, true},
+	    {"wrap end", true, UINT32_MAX - 49, 200, 150, 1.0, false},
+	    {"zero duration", true, 1000, 0, 1000, 1.0, false},
+	    {"inactive", false, 1000, 200, 1100, 1.0, false},
+	};
+	for (size_t i = 0; i < sizeof(cases) / sizeof(cases[0]); i++) {
+		const struct opacity_timing_case *c = &cases[i];
+		struct shale_animation_state anim = {
+		    .active = c->active,
+		    .start_ms = c->start_ms,
+		    .duration_ms = c->duration_ms,
+		    .curve = {.kind = SHALE_CURVE_LINEAR},
+		    .opacity_from = 0.0,
+		    .opacity_to = 1.0,
+		};
+		double got = shale_animation_opacity_at(&anim, c->now);
+		if (fabs(got - c->want) >= 1e-9 || anim.active != c->want_active) {
+			fprintf(stderr, "FAIL opacity_at %s: got %f active %d\n", c->name, got,
+				anim.active);
+			failures++;
+		}
+	}
+}
+
 int main(void) {
 	test_linear();
 	test_ease_out_smoothstep();
@@ -204,6 +245,7 @@ int main(void) {
 	test_curve_parse_named();
 	test_curve_parse_bezier();
 	test_curve_parse_rejects_malformed();
+	test_opacity_at_timing();
 
 	struct shale_server server = {0};
 	wl_list_init(&server.config.entries);
