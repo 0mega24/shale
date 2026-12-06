@@ -186,4 +186,4 @@ hardware requirement from an old methodology page.
 
 ## Wayland implementation verification — 2026-10-14
 
-The all-58 pass registers 17 unit and 62 contract tests; all 79 pass. Completion evidence records the exact command, source/test hashes and dependency identities. The [protocol catalogue](wayland-protocols.md) maps every entry to its code, protocol-specific log and commits, with remaining acceptance separated from executed checks. The suite includes actual clients and composed captures, synthetic tablet/lease tests and a render-node DRM timeline test; it does not provide physical KMS, NVIDIA, tablet/touchpad, VR or portal/PipeWire acceptance.
+The all-58 pass registers 17 unit and 62 contract tests; all 79 pass. Completion evidence records the exact command, source/test hashes and dependency identities. The [protocol catalogue](wayland-protocols.md) lists the state of every entry; remaining acceptance is separate from executed checks. The suite includes actual clients and composed captures, synthetic tablet/lease tests and a render-node DRM timeline test; it does not provide physical KMS, NVIDIA, tablet/touchpad, VR or portal/PipeWire acceptance.
