@@ -553,11 +553,14 @@ static void close_snapshot_apply_opacity(struct wlr_scene_buffer *buffer, int sx
 	wlr_scene_buffer_set_opacity(buffer, *(float *)data);
 }
 
+/* The from/to pairs keep the field order of struct shale_animation_state. */
+/* NOLINTBEGIN(bugprone-easily-swappable-parameters) */
 bool shale_scene_start_close_snapshot(struct shale_server *server, struct wlr_scene_tree *parent,
 				      struct wlr_scene_node *source_root, struct wlr_box box_from,
 				      struct wlr_box box_to, uint32_t tracks, double opacity_from,
 				      double opacity_to, uint32_t duration_ms,
 				      struct shale_curve curve) {
+	/* NOLINTEND(bugprone-easily-swappable-parameters) */
 	if (server == NULL || parent == NULL || source_root == NULL || tracks == 0 ||
 	    duration_ms == 0) {
 		return false;
@@ -851,9 +854,12 @@ void shale_toplevel_start_show_animation(struct shale_toplevel *toplevel) {
 	toplevel_start_enter_animation(toplevel, SHALE_ANIM_KIND_SHOW);
 }
 
+/* The from/to pairs keep the field order of struct shale_animation_state. */
+/* NOLINTBEGIN(bugprone-easily-swappable-parameters) */
 void shale_toplevel_start_geometry_animation(struct shale_toplevel *toplevel, struct wlr_box from,
 					     struct wlr_box to, uint32_t duration_ms,
 					     struct shale_curve curve) {
+	/* NOLINTEND(bugprone-easily-swappable-parameters) */
 	if (toplevel == NULL || duration_ms == 0) {
 		return;
 	}

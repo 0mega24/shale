@@ -198,10 +198,9 @@ static void test_geometry_kind_exempt_from_fullscreen_scale_guard(struct shale_s
 
 struct opacity_timing_case {
 	const char *name;
-	bool active;
-	uint32_t start_ms, duration_ms, now;
 	double want;
-	bool want_active;
+	uint32_t start_ms, duration_ms, now;
+	bool active, want_active;
 };
 
 /* Pins the timing rule for the raw progress and for the linear 0 -> 1 opacity, the end frame and
@@ -209,15 +208,15 @@ struct opacity_timing_case {
  * forward. */
 static void test_opacity_at_timing(void) {
 	static const struct opacity_timing_case cases[] = {
-	    {"start", true, 1000, 200, 1000, 0.0, true},
-	    {"half", true, 1000, 200, 1100, 0.5, true},
-	    {"last frame before end", true, 1000, 200, 1199, 199.0 / 200.0, true},
-	    {"end", true, 1000, 200, 1200, 1.0, false},
-	    {"after end", true, 1000, 200, 5000, 1.0, false},
-	    {"wrap half", true, UINT32_MAX - 49, 200, 50, 0.5, true},
-	    {"wrap end", true, UINT32_MAX - 49, 200, 150, 1.0, false},
-	    {"zero duration", true, 1000, 0, 1000, 1.0, false},
-	    {"inactive", false, 1000, 200, 1100, 1.0, false},
+	    {"start", 0.0, 1000, 200, 1000, true, true},
+	    {"half", 0.5, 1000, 200, 1100, true, true},
+	    {"last frame before end", 199.0 / 200.0, 1000, 200, 1199, true, true},
+	    {"end", 1.0, 1000, 200, 1200, true, false},
+	    {"after end", 1.0, 1000, 200, 5000, true, false},
+	    {"wrap half", 0.5, UINT32_MAX - 49, 200, 50, true, true},
+	    {"wrap end", 1.0, UINT32_MAX - 49, 200, 150, true, false},
+	    {"zero duration", 1.0, 1000, 0, 1000, true, false},
+	    {"inactive", 1.0, 1000, 200, 1100, false, false},
 	};
 	for (size_t i = 0; i < sizeof(cases) / sizeof(cases[0]); i++) {
 		const struct opacity_timing_case *c = &cases[i];
