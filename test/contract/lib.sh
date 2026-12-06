@@ -24,6 +24,7 @@ expect_fail() {
 
 # wait_until <desc> <timeout-seconds> <command...>: polls the command every
 # 0.05 s until it succeeds. On timeout it fails with desc and the last output.
+# The budget is timeout*20 polls, so a slow command stretches the wall time.
 wait_until() {
 	_wu_desc=$1
 	_wu_left=$(($2 * 20))
