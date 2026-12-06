@@ -483,42 +483,24 @@ bool shale_monitor_focus(struct shale_server *server, struct shale_monitor *m) {
 	return true;
 }
 
-static void disable_leaf_scene(struct shale_toplevel *toplevel, void *data) {
-	(void)data;
-	if (toplevel->scene_tree != NULL) {
-		wlr_scene_node_set_enabled(&toplevel->scene_tree->node, false);
-	}
-}
-
 static void set_desktop_visible(struct shale_server *server, struct shale_desktop *d,
 				bool visible) {
 	shale_desktop_feedback_set_visible(d, visible);
 	for (struct shale_node *n = shale_first_extrema(d->root); n != NULL;
 	     n = shale_next_leaf(n, d->root)) {
-		if (n->client == NULL || n->client->scene_tree == NULL) {
-			continue;
-		}
-		if (visible && !(n->flags & NODE_FLAG_HIDDEN)) {
-			wlr_scene_node_set_enabled(&n->client->scene_tree->node, true);
-			shale_toplevel_start_show_animation(n->client);
-		} else {
-			shale_toplevel_start_hide_animation(n->client, disable_leaf_scene, NULL);
+		if (n->client != NULL) {
+			shale_toplevel_set_visible(n->client,
+						   visible && !(n->flags & NODE_FLAG_HIDDEN));
 		}
 	}
 	struct shale_floating_entry *entry;
 	wl_list_for_each(entry, &server->floating.entries, link) {
-		if (entry->desktop != d || entry->toplevel == NULL ||
-		    entry->toplevel->scene_tree == NULL) {
+		if (entry->desktop != d || entry->toplevel == NULL) {
 			continue;
 		}
-		if (visible && (!entry->toplevel->node ||
-				!(entry->toplevel->node->flags & NODE_FLAG_HIDDEN))) {
-			wlr_scene_node_set_enabled(&entry->toplevel->scene_tree->node, true);
-			shale_toplevel_start_show_animation(entry->toplevel);
-		} else {
-			shale_toplevel_start_hide_animation(entry->toplevel, disable_leaf_scene,
-							    NULL);
-		}
+		struct shale_node *n = entry->toplevel->node;
+		shale_toplevel_set_visible(
+		    entry->toplevel, visible && (n == NULL || !(n->flags & NODE_FLAG_HIDDEN)));
 	}
 }
 

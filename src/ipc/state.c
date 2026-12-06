@@ -400,7 +400,8 @@ bool shale_wm_load_state(struct shale_server *server, const char *path, char *er
 						shale_config_set_for_monitor(
 						    server, m,
 						    (struct shale_config_kv){kv->keys[j],
-									     kv->items[j]->string});
+									     kv->items[j]->string},
+						    false);
 					}
 				}
 			}
@@ -419,7 +420,8 @@ bool shale_wm_load_state(struct shale_server *server, const char *path, char *er
 						shale_config_set_for_desktop(
 						    server, d,
 						    (struct shale_config_kv){kv->keys[j],
-									     kv->items[j]->string});
+									     kv->items[j]->string},
+						    false);
 					}
 				}
 			}

@@ -12,16 +12,7 @@ void destroy_queued_feedback(struct shale_node *n) {
 		wlr_scene_node_destroy(&n->queued_fill->node);
 		n->queued_fill = NULL;
 	}
-	for (int i = 0; i < 4; i++) {
-		if (n->queued_border[i] != NULL) {
-			wlr_scene_node_destroy(&n->queued_border[i]->node);
-			n->queued_border[i] = NULL;
-		}
-		if (n->queued_border_corner[i] != NULL) {
-			wlr_scene_node_destroy(&n->queued_border_corner[i]->node);
-			n->queued_border_corner[i] = NULL;
-		}
-	}
+	shale_border_rects_apply(n->queued_border, n->queued_border_corner, SHALE_RECTS_DESTROY);
 }
 
 void update_feedback_corner_nodes(struct wlr_scene_rect *corner[4], const struct wlr_box *r,
@@ -330,26 +321,13 @@ static void raise_leaf_feedback(struct shale_node *n, void *data) {
 	if (n->queued_fill != NULL) {
 		wlr_scene_node_raise_to_top(&n->queued_fill->node);
 	}
-	for (int i = 0; i < 4; i++) {
-		if (n->queued_border[i] != NULL) {
-			wlr_scene_node_raise_to_top(&n->queued_border[i]->node);
-		}
-		if (n->queued_border_corner[i] != NULL) {
-			wlr_scene_node_raise_to_top(&n->queued_border_corner[i]->node);
-		}
-	}
+	shale_border_rects_apply(n->queued_border, n->queued_border_corner, SHALE_RECTS_RAISE);
 	if (n->presel != NULL) {
 		if (n->presel->fill != NULL) {
 			wlr_scene_node_raise_to_top(&n->presel->fill->node);
 		}
-		for (int i = 0; i < 4; i++) {
-			if (n->presel->border[i] != NULL) {
-				wlr_scene_node_raise_to_top(&n->presel->border[i]->node);
-			}
-			if (n->presel->border_corner[i] != NULL) {
-				wlr_scene_node_raise_to_top(&n->presel->border_corner[i]->node);
-			}
-		}
+		shale_border_rects_apply(n->presel->border, n->presel->border_corner,
+					 SHALE_RECTS_RAISE);
 	}
 }
 
@@ -363,30 +341,19 @@ static void raise_all_feedback(struct shale_server *server) {
 
 static void feedback_set_visible_leaf(struct shale_node *n, void *data) {
 	bool visible = *(bool *)data;
+	enum shale_rects_op op = SHALE_RECTS_HIDE;
+	if (visible) {
+		op = SHALE_RECTS_SHOW;
+	}
 	if (n->queued_fill != NULL) {
 		wlr_scene_node_set_enabled(&n->queued_fill->node, visible);
 	}
-	for (int i = 0; i < 4; i++) {
-		if (n->queued_border[i] != NULL) {
-			wlr_scene_node_set_enabled(&n->queued_border[i]->node, visible);
-		}
-		if (n->queued_border_corner[i] != NULL) {
-			wlr_scene_node_set_enabled(&n->queued_border_corner[i]->node, visible);
-		}
-	}
+	shale_border_rects_apply(n->queued_border, n->queued_border_corner, op);
 	if (n->presel != NULL) {
 		if (n->presel->fill != NULL) {
 			wlr_scene_node_set_enabled(&n->presel->fill->node, visible);
 		}
-		for (int i = 0; i < 4; i++) {
-			if (n->presel->border[i] != NULL) {
-				wlr_scene_node_set_enabled(&n->presel->border[i]->node, visible);
-			}
-			if (n->presel->border_corner[i] != NULL) {
-				wlr_scene_node_set_enabled(&n->presel->border_corner[i]->node,
-							   visible);
-			}
-		}
+		shale_border_rects_apply(n->presel->border, n->presel->border_corner, op);
 	}
 }
 

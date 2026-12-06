@@ -1237,21 +1237,33 @@ bool shale_desktop_remove(struct shale_server *server, struct shale_desktop *d, 
 
 void shale_monitor_profile_store_init(struct shale_server *server);
 void shale_monitor_profile_store_clear(struct shale_server *server);
-void shale_monitor_profile_add_pos(struct shale_server *server, const char *identity,
-				   struct shale_ipoint pos);
-void shale_monitor_profile_add_mode(struct shale_server *server, const char *identity,
-				    struct shale_isize size, double refresh_hz);
-void shale_monitor_profile_add_scale(struct shale_server *server, const char *identity,
-				     double scale);
-void shale_monitor_profile_add_transform(struct shale_server *server, const char *identity,
-					 enum wl_output_transform transform);
-void shale_monitor_profile_add_enabled(struct shale_server *server, const char *identity,
-				       bool enabled);
-void shale_monitor_profile_add_desktops(struct shale_server *server, const char *identity,
-					const char names[][64], int name_count);
-void shale_monitor_profile_add_name(struct shale_server *server, struct shale_identity_name id);
-void shale_monitor_profile_add_config(struct shale_server *server, const char *identity,
-				      struct shale_config_kv kv);
+/* One monitor() field; field picks the members that hold its value. */
+enum shale_monitor_profile_field {
+	MON_PROFILE_POS,
+	MON_PROFILE_MODE,
+	MON_PROFILE_SCALE,
+	MON_PROFILE_TRANSFORM,
+	MON_PROFILE_ENABLED,
+	MON_PROFILE_DESKTOPS,
+	MON_PROFILE_NAME,
+	MON_PROFILE_CONFIG,
+};
+struct shale_monitor_profile_value {
+	enum shale_monitor_profile_field field;
+	int x, y;
+	int width, height;
+	double refresh_hz;
+	double scale;
+	enum wl_output_transform transform;
+	bool enabled;
+	char names[32][64];
+	int name_count;
+	char str[128];
+	char key[128];
+	char value[256];
+};
+void shale_monitor_profile_add(struct shale_server *server, const char *identity,
+			       const struct shale_monitor_profile_value *value);
 bool shale_monitor_profile_apply(struct shale_server *server, struct shale_monitor *m, char *err,
 				 size_t errlen);
 bool shale_monitor_profile_apply_resume(struct shale_server *server, struct shale_monitor *m,
@@ -1370,6 +1382,8 @@ void shale_toplevel_start_hide_animation(struct shale_toplevel *toplevel,
 					 void (*on_complete)(struct shale_toplevel *toplevel,
 							     void *user_data),
 					 void *user_data);
+bool shale_toplevel_hiding(struct shale_toplevel *toplevel);
+void shale_toplevel_set_visible(struct shale_toplevel *toplevel, bool visible);
 struct shale_desktop *shale_toplevel_config_desktop(struct shale_toplevel *toplevel);
 uint32_t shale_now_msec(void);
 double shale_animation_opacity_at(struct shale_animation_state *animation, uint32_t now);
@@ -1566,6 +1580,16 @@ void shale_history_for_each(void (*fn)(struct shale_node *n, void *data), void *
 void shale_border_update_box(struct shale_toplevel *toplevel, struct wlr_box box, bool focused,
 			     bool urgent, bool hide);
 void shale_border_update(struct shale_toplevel *toplevel, bool focused);
+/* One operation on the four edges and four corners of a border; NULL slots are skipped.
+ * DESTROY also sets each slot to NULL. */
+enum shale_rects_op {
+	SHALE_RECTS_SHOW,
+	SHALE_RECTS_HIDE,
+	SHALE_RECTS_RAISE,
+	SHALE_RECTS_DESTROY,
+};
+void shale_border_rects_apply(struct wlr_scene_rect *edges[4], struct wlr_scene_rect *corners[4],
+			      enum shale_rects_op op);
 bool shale_toplevel_is_focused(struct shale_server *server, struct shale_toplevel *toplevel);
 void shale_presel_update(struct shale_server *server, struct shale_node *n);
 void shale_presel_free(struct shale_server *server, struct shale_node *n);
@@ -1666,18 +1690,13 @@ const char *shale_config_get_for_desktop(struct shale_server *server, struct sha
 					 const char *key);
 const char *shale_config_get_for_role(struct shale_server *server, const char *role_name,
 				      const char *key);
+/* from_lua marks the entry as owned by the Lua config, so a reload clears it. */
 bool shale_config_set_for_monitor(struct shale_server *server, struct shale_monitor *m,
-				  struct shale_config_kv kv);
+				  struct shale_config_kv kv, bool from_lua);
 bool shale_config_set_for_desktop(struct shale_server *server, struct shale_desktop *d,
-				  struct shale_config_kv kv);
-bool shale_config_set_for_monitor_lua(struct shale_server *server, struct shale_monitor *m,
-				      struct shale_config_kv kv);
-bool shale_config_set_for_desktop_lua(struct shale_server *server, struct shale_desktop *d,
-				      struct shale_config_kv kv);
+				  struct shale_config_kv kv, bool from_lua);
 bool shale_config_set_for_role(struct shale_server *server, const char *role_name,
-			       struct shale_config_kv kv);
-bool shale_config_set_for_role_lua(struct shale_server *server, const char *role_name,
-				   struct shale_config_kv kv);
+			       struct shale_config_kv kv, bool from_lua);
 double shale_config_get_double(struct shale_server *server, const char *key, double fallback);
 int shale_config_get_int(struct shale_server *server, const char *key, int fallback);
 bool shale_config_get_bool(struct shale_server *server, const char *key, bool fallback);

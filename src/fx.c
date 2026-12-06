@@ -29,22 +29,6 @@ static float clamp_float(double value, struct float_range range) {
 	return (float)value;
 }
 
-static int blur_border_width(struct shale_toplevel *toplevel) {
-	struct shale_node *node = toplevel->node;
-	struct shale_desktop *desktop = node != NULL
-					    ? shale_node_owning_desktop(toplevel->server, node)
-					    : shale_focused_desktop(toplevel->server);
-	if (node != NULL &&
-	    ((desktop != NULL && desktop->layout == DESKTOP_MONOCLE &&
-	      shale_config_get_bool_for_desktop(toplevel->server, desktop, "borderless_monocle",
-						true)) ||
-	     node->state == NODE_FULLSCREEN || (node->flags & NODE_FLAG_BORDERLESS) != 0)) {
-		return 0;
-	}
-	int width = shale_config_get_int_for_desktop(toplevel->server, desktop, "border_width", 2);
-	return width > 0 ? width : 0;
-}
-
 static struct wlr_box blur_outer_box(struct shale_toplevel *toplevel) {
 	return toplevel->node != NULL ? toplevel->node->rectangle : toplevel->scratchpad_box;
 }
@@ -259,7 +243,7 @@ void shale_fx_blur_toplevel_update_box(struct shale_toplevel *toplevel, struct w
 		return;
 	}
 
-	int border = blur_border_width(toplevel);
+	int border = shale_toplevel_border_width(toplevel);
 	int width = outer.width - border * 2;
 	int height = outer.height - border * 2;
 	if (width <= 0 || height <= 0) {

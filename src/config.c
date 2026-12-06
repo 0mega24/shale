@@ -472,63 +472,33 @@ const char *shale_config_get_for_desktop(struct shale_server *server, struct sha
 }
 
 bool shale_config_set_for_monitor(struct shale_server *server, struct shale_monitor *m,
-				  struct shale_config_kv kv) {
+				  struct shale_config_kv kv, bool from_lua) {
 	if (m == NULL) {
 		return false;
 	}
 	char scoped[256];
 	scoped_key(scoped, sizeof(scoped), "monitor", m->id, kv.key);
-	return shale_config_set(server, scoped, kv.value);
+	return config_set(server, scoped, from_lua, kv.value);
 }
 
 bool shale_config_set_for_desktop(struct shale_server *server, struct shale_desktop *d,
-				  struct shale_config_kv kv) {
+				  struct shale_config_kv kv, bool from_lua) {
 	if (d == NULL) {
 		return false;
 	}
 	char scoped[256];
 	scoped_key(scoped, sizeof(scoped), "desktop", d->id, kv.key);
-	return shale_config_set(server, scoped, kv.value);
-}
-
-bool shale_config_set_for_monitor_lua(struct shale_server *server, struct shale_monitor *m,
-				      struct shale_config_kv kv) {
-	if (m == NULL) {
-		return false;
-	}
-	char scoped[256];
-	scoped_key(scoped, sizeof(scoped), "monitor", m->id, kv.key);
-	return shale_config_set_lua(server, scoped, kv.value);
+	return config_set(server, scoped, from_lua, kv.value);
 }
 
 bool shale_config_set_for_role(struct shale_server *server, const char *role_name,
-			       struct shale_config_kv kv) {
+			       struct shale_config_kv kv, bool from_lua) {
 	if (role_name == NULL || role_name[0] == '\0') {
 		return false;
 	}
 	char scoped[256];
 	scoped_key_name(scoped, sizeof(scoped), "role", role_name, kv.key);
-	return shale_config_set(server, scoped, kv.value);
-}
-
-bool shale_config_set_for_role_lua(struct shale_server *server, const char *role_name,
-				   struct shale_config_kv kv) {
-	if (role_name == NULL || role_name[0] == '\0') {
-		return false;
-	}
-	char scoped[256];
-	scoped_key_name(scoped, sizeof(scoped), "role", role_name, kv.key);
-	return shale_config_set_lua(server, scoped, kv.value);
-}
-
-bool shale_config_set_for_desktop_lua(struct shale_server *server, struct shale_desktop *d,
-				      struct shale_config_kv kv) {
-	if (d == NULL) {
-		return false;
-	}
-	char scoped[256];
-	scoped_key(scoped, sizeof(scoped), "desktop", d->id, kv.key);
-	return shale_config_set_lua(server, scoped, kv.value);
+	return config_set(server, scoped, from_lua, kv.value);
 }
 
 double shale_config_get_double(struct shale_server *server, const char *key, double fallback) {

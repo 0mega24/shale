@@ -58,14 +58,14 @@ bool shale_toplevel_server_decorations(struct shale_toplevel *top) {
 	       !(top->xwayland_surface->decorations & WLR_XWAYLAND_SURFACE_DECORATIONS_NO_BORDER);
 }
 
+/* A window without a node (a scratchpad entry) takes the focused desktop's width. */
 int shale_toplevel_border_width(struct shale_toplevel *toplevel) {
-	struct shale_node *n = NULL;
-	if (toplevel != NULL) {
-		n = toplevel->node;
+	if (toplevel == NULL || !shale_toplevel_server_decorations(toplevel)) {
+		return 0;
 	}
-	if (n == NULL || !shale_toplevel_server_decorations(toplevel) ||
-	    node_in_borderless_monocle(toplevel->server, n) || n->state == NODE_FULLSCREEN ||
-	    (n->flags & NODE_FLAG_BORDERLESS) != 0) {
+	struct shale_node *n = toplevel->node;
+	if (n != NULL && (node_in_borderless_monocle(toplevel->server, n) ||
+			  n->state == NODE_FULLSCREEN || (n->flags & NODE_FLAG_BORDERLESS) != 0)) {
 		return 0;
 	}
 	struct shale_desktop *d = config_desktop_for_node(toplevel->server, n);
@@ -545,10 +545,7 @@ void shale_border_update_box(struct shale_toplevel *toplevel, struct wlr_box r, 
 	struct shale_desktop *d = config_desktop_for_node(server, toplevel->node);
 	shale_config_get_color_for_desktop(server, d, color_key, color);
 	scene_rect_color_apply_opacity(color, shale_toplevel_render_opacity(toplevel));
-	int bw = shale_config_get_int_for_desktop(server, d, "border_width", BORDER_WIDTH);
-	if (toplevel->node) {
-		bw = shale_toplevel_border_width(toplevel);
-	}
+	int bw = shale_toplevel_border_width(toplevel);
 	hide = hide || bw == 0;
 
 	int content_radius = shale_toplevel_effective_corner_radius(toplevel);
@@ -570,10 +567,11 @@ void shale_border_update_box(struct shale_toplevel *toplevel, struct wlr_box r, 
 	border_nodes_create(toplevel, color);
 	dim_overlay_update(toplevel, d, r, bw, radius, focused, urgent);
 
-	for (int i = 0; i < 4; i++) {
-		wlr_scene_node_set_enabled(&toplevel->border[i]->node, !hide);
-		wlr_scene_node_set_enabled(&toplevel->border_corner[i]->node, !hide);
+	enum shale_rects_op op = SHALE_RECTS_SHOW;
+	if (hide) {
+		op = SHALE_RECTS_HIDE;
 	}
+	shale_border_rects_apply(toplevel->border, toplevel->border_corner, op);
 	if (hide) {
 		for (int i = 0; i < 4; i++) {
 			wlr_scene_rect_set_color(toplevel->border[i], color);
@@ -590,6 +588,35 @@ void shale_border_update_box(struct shale_toplevel *toplevel, struct wlr_box r, 
 	border_corners_place(toplevel, r, bw, radius, color);
 	shale_corner_update(toplevel);
 	schedule_toplevel_frame(toplevel);
+}
+
+static void rect_apply(struct wlr_scene_rect **rect, enum shale_rects_op op) {
+	if (*rect == NULL) {
+		return;
+	}
+	switch (op) {
+	case SHALE_RECTS_SHOW:
+	case SHALE_RECTS_HIDE:
+		wlr_scene_node_set_enabled(&(*rect)->node, op == SHALE_RECTS_SHOW);
+		break;
+	case SHALE_RECTS_RAISE:
+		wlr_scene_node_raise_to_top(&(*rect)->node);
+		break;
+	case SHALE_RECTS_DESTROY:
+		wlr_scene_node_destroy(&(*rect)->node);
+		*rect = NULL;
+		break;
+	}
+}
+
+/* Edges and corners get the same operation, so their order cannot matter. */
+/* NOLINTNEXTLINE(bugprone-easily-swappable-parameters) */
+void shale_border_rects_apply(struct wlr_scene_rect *edges[4], struct wlr_scene_rect *corners[4],
+			      enum shale_rects_op op) {
+	for (int i = 0; i < 4; i++) {
+		rect_apply(&edges[i], op);
+		rect_apply(&corners[i], op);
+	}
 }
 
 void shale_border_update(struct shale_toplevel *toplevel, bool focused) {

@@ -460,6 +460,30 @@ static void setup_server(struct shale_server *server, int w, int h) {
 	server->mon->rectangle = (struct wlr_box){0, 0, w, h};
 }
 
+/* The border-rect helper skips empty slots and clears the ones it destroys. */
+static void test_border_rects_apply(void) {
+	struct wlr_scene *scene = wlr_scene_create();
+	const float color[4] = {0};
+	struct wlr_scene_rect *edges[4] = {0};
+	struct wlr_scene_rect *corners[4] = {0};
+	edges[0] = wlr_scene_rect_create(&scene->tree, 1, 1, color);
+	edges[1] = wlr_scene_rect_create(&scene->tree, 1, 1, color);
+	corners[3] = wlr_scene_rect_create(&scene->tree, 1, 1, color);
+
+	shale_border_rects_apply(edges, corners, SHALE_RECTS_HIDE);
+	CHECK(!edges[0]->node.enabled && !edges[1]->node.enabled && !corners[3]->node.enabled);
+	shale_border_rects_apply(edges, corners, SHALE_RECTS_SHOW);
+	CHECK(edges[0]->node.enabled && edges[1]->node.enabled && corners[3]->node.enabled);
+	wlr_scene_node_lower_to_bottom(&corners[3]->node);
+	shale_border_rects_apply(edges, corners, SHALE_RECTS_RAISE);
+	struct wlr_scene_node *top = wl_container_of(scene->tree.children.prev, top, link);
+	CHECK(top == &corners[3]->node);
+	shale_border_rects_apply(edges, corners, SHALE_RECTS_DESTROY);
+	CHECK(edges[0] == NULL && edges[1] == NULL && corners[3] == NULL);
+	CHECK(wl_list_empty(&scene->tree.children));
+	wlr_scene_node_destroy(&scene->tree.node);
+}
+
 static void test_fx_scene_layer_order(void) {
 	struct shale_server server = {0};
 	server.scene = wlr_scene_create();
@@ -1300,16 +1324,57 @@ static void test_scoped_config_drives_layout(void) {
 	CHECK(n->rectangle.width == 200);
 
 	shale_config_set_for_monitor(&server, server.mon,
-				     (struct shale_config_kv){"window_gap", "10"});
+				     (struct shale_config_kv){"window_gap", "10"}, false);
 	shale_tree_relayout(&server);
 	CHECK(n->rectangle.x == 10);
 	CHECK(n->rectangle.width == 180);
 
 	shale_config_set_for_desktop(&server, server.mon->desk,
-				     (struct shale_config_kv){"window_gap", "20"});
+				     (struct shale_config_kv){"window_gap", "20"}, false);
 	shale_tree_relayout(&server);
 	CHECK(n->rectangle.x == 20);
 	CHECK(n->rectangle.width == 160);
+	teardown_server(&server);
+}
+
+/* Each scope setter writes its scoped key; only the Lua ones are cleared on reload. */
+static void test_scoped_config_setters_key_and_owner(void) {
+	struct shale_server server;
+	setup_server(&server, 200, 100);
+	struct shale_monitor *m = server.mon;
+	struct shale_desktop *d = m->desk;
+	struct shale_config_kv ipc = {"window_gap", "7"};
+	struct shale_config_kv lua = {"window_gap_inner", "9"};
+
+	CHECK(shale_config_set_for_monitor(&server, m, ipc, false));
+	CHECK(shale_config_set_for_monitor(&server, m, lua, true));
+	CHECK(shale_config_set_for_desktop(&server, d, ipc, false));
+	CHECK(shale_config_set_for_desktop(&server, d, lua, true));
+	CHECK(shale_config_set_for_role(&server, "dock", ipc, false));
+	CHECK(shale_config_set_for_role(&server, "dock", lua, true));
+	CHECK(!shale_config_set_for_monitor(&server, NULL, ipc, false));
+	CHECK(!shale_config_set_for_desktop(&server, NULL, lua, true));
+	CHECK(!shale_config_set_for_role(&server, "", ipc, false));
+	CHECK(!shale_config_set_for_role(&server, NULL, lua, true));
+
+	char key[64];
+	snprintf(key, sizeof(key), "monitor:%u:window_gap_inner", m->id);
+	CHECK(strcmp(shale_config_get(&server, key), "9") == 0);
+	snprintf(key, sizeof(key), "desktop:%u:window_gap", d->id);
+	CHECK(strcmp(shale_config_get(&server, key), "7") == 0);
+	CHECK(strcmp(shale_config_get(&server, "role:dock:window_gap_inner"), "9") == 0);
+
+	shale_config_clear_lua_owned(&server);
+	snprintf(key, sizeof(key), "monitor:%u:window_gap_inner", m->id);
+	CHECK(shale_config_get(&server, key) == NULL);
+	snprintf(key, sizeof(key), "desktop:%u:window_gap_inner", d->id);
+	CHECK(shale_config_get(&server, key) == NULL);
+	CHECK(shale_config_get(&server, "role:dock:window_gap_inner") == NULL);
+	snprintf(key, sizeof(key), "monitor:%u:window_gap", m->id);
+	CHECK(strcmp(shale_config_get(&server, key), "7") == 0);
+	snprintf(key, sizeof(key), "desktop:%u:window_gap", d->id);
+	CHECK(strcmp(shale_config_get(&server, key), "7") == 0);
+	CHECK(strcmp(shale_config_get(&server, "role:dock:window_gap"), "7") == 0);
 	teardown_server(&server);
 }
 
@@ -1990,6 +2055,180 @@ static void test_new_scratchpad_starts_hidden(void) {
 	teardown_server(&server);
 }
 
+/* Blur fills the box inside the drawn border, so a window with no border gets the whole box. */
+struct blur_box_fixture {
+	struct shale_server server;
+	struct wlr_xwayland_surface x11;
+	struct shale_node node;
+	struct shale_toplevel top;
+};
+
+static void blur_box_setup(struct blur_box_fixture *f) {
+	setup_server(&f->server, 400, 300);
+	shale_rule_init(&f->server);
+	wl_list_init(&f->server.outputs);
+	f->server.scene = wlr_scene_create();
+	CHECK(shale_fx_scene_init(&f->server));
+	shale_config_set(&f->server, "blur.enabled", "true");
+	shale_config_set(&f->server, "border_width", "3");
+	f->x11 = (struct wlr_xwayland_surface){.class = "Steam"};
+	f->node =
+	    (struct shale_node){.state = NODE_TILED, .blur = true, .rectangle = {0, 0, 100, 80}};
+	f->top =
+	    (struct shale_toplevel){.server = &f->server, .node = &f->node, .blur_override = true};
+	f->node.client = &f->top;
+	f->server.mon->desk->root = &f->node;
+	f->top.scene_tree = wlr_scene_tree_create(&f->server.scene->tree);
+	f->top.content_tree = wlr_scene_tree_create(f->top.scene_tree);
+	CHECK(shale_fx_blur_toplevel_create(&f->top));
+}
+
+static int blur_box_width(struct blur_box_fixture *f) {
+	shale_fx_blur_toplevel_update_box(&f->top, f->node.rectangle);
+	return f->top.blur->width;
+}
+
+static void blur_box_teardown(struct blur_box_fixture *f) {
+	shale_rule_remove_all(&f->server);
+	wlr_scene_node_destroy(&f->server.scene->tree.node);
+	f->server.mon->desk->root = NULL;
+	teardown_server(&f->server);
+}
+
+static void test_blur_box_no_border_on_undecorated_x11(void) {
+	struct blur_box_fixture f;
+	blur_box_setup(&f);
+	CHECK(blur_box_width(&f) == 94);
+	f.top.xwayland_surface = &f.x11;
+	f.x11.decorations = WLR_XWAYLAND_SURFACE_DECORATIONS_NO_BORDER;
+	CHECK(blur_box_width(&f) == 100);
+	f.x11.decorations = 0;
+	CHECK(blur_box_width(&f) == 94);
+	shale_rule_add(&f.server, "Steam", "border=off");
+	CHECK(blur_box_width(&f) == 100);
+	blur_box_teardown(&f);
+}
+
+/* Monocle hides tiled borders only; a floating window there keeps its border. */
+static void test_blur_box_floating_over_monocle(void) {
+	struct blur_box_fixture f;
+	blur_box_setup(&f);
+	f.server.mon->desk->layout = DESKTOP_MONOCLE;
+	CHECK(blur_box_width(&f) == 100);
+	f.node.state = NODE_FLOATING;
+	CHECK(shale_toplevel_border_width(&f.top) == 3);
+	CHECK(blur_box_width(&f) == 94);
+	blur_box_teardown(&f);
+}
+
+/* A floating node is outside the desktop tree; its blur and border use one desktop's width. */
+static void test_blur_box_floating_scoped_width(void) {
+	struct blur_box_fixture f;
+	blur_box_setup(&f);
+	f.node.state = NODE_FLOATING;
+	f.server.mon->desk->root = NULL;
+	shale_config_set_for_desktop(&f.server, f.server.mon->desk,
+				     (struct shale_config_kv){"border_width", "5"}, false);
+	CHECK(shale_toplevel_border_width(&f.top) == 5);
+	CHECK(blur_box_width(&f) == 90);
+	blur_box_teardown(&f);
+}
+
+/* A scratchpad window (no node) that asks for no border gets none drawn. */
+static void test_scratchpad_border_on_undecorated_x11(void) {
+	struct blur_box_fixture f;
+	blur_box_setup(&f);
+	f.top.node = NULL;
+	f.server.mon->desk->root = NULL;
+	struct wlr_box box = {0, 0, 100, 80};
+	shale_border_update_box(&f.top, box, false, false, false);
+	CHECK(f.top.border[0]->node.enabled);
+	f.top.xwayland_surface = &f.x11;
+	f.x11.decorations = WLR_XWAYLAND_SURFACE_DECORATIONS_NO_BORDER;
+	shale_border_update_box(&f.top, box, false, false, false);
+	CHECK(!f.top.border[0]->node.enabled && !f.top.border_corner[0]->node.enabled);
+	CHECK(blur_box_width(&f) == 100);
+	blur_box_teardown(&f);
+}
+
+/* A negative border_width means no border: a scratchpad window is neither moved nor framed. */
+static void test_scratchpad_negative_border_width(void) {
+	struct blur_box_fixture f;
+	blur_box_setup(&f);
+	f.top.node = NULL;
+	f.server.mon->desk->root = NULL;
+	shale_config_set(&f.server, "border_width", "-3");
+	shale_scratchpad_add(&f.server, &f.top);
+	CHECK(f.top.scene_tree->node.x == f.top.scratchpad_box.x);
+	CHECK(f.top.scene_tree->node.y == f.top.scratchpad_box.y);
+	shale_border_update_box(&f.top, f.top.scratchpad_box, false, false, false);
+	CHECK(!f.top.border[0]->node.enabled);
+	shale_scratchpad_remove(&f.top);
+	blur_box_teardown(&f);
+}
+
+static bool any_border_enabled(struct shale_toplevel *t) {
+	for (int i = 0; i < 4; i++) {
+		if (t->border[i]->node.enabled || t->border_corner[i]->node.enabled) {
+			return true;
+		}
+	}
+	return false;
+}
+
+/* Showing a desktop again restarts no animation on its visible windows and brings back no
+ * border that the border rule hides. */
+static void test_desktop_reshow_keeps_window_state(void) {
+	struct blur_box_fixture f;
+	blur_box_setup(&f);
+	shale_anim_profile_store_init(&f.server);
+	struct shale_monitor *m = f.server.mon;
+	struct shale_desktop *home = m->desk;
+	home->layout = DESKTOP_MONOCLE;
+	wl_list_init(&f.top.corner_masks);
+	f.top.corner_masks_initialized = true;
+	shale_border_update(&f.top, false);
+	CHECK(!any_border_enabled(&f.top));
+
+	shale_monitor_update_desktop_ownership(&f.server, m);
+	CHECK(!f.top.anim.active);
+
+	shale_config_set(&f.server, "animation.profile", "none");
+	m->desk = shale_monitor_add_desktop(&f.server, m, "away");
+	shale_monitor_update_desktop_ownership(&f.server, m);
+	CHECK(!f.top.scene_tree->node.enabled);
+	m->desk = home;
+	shale_monitor_update_desktop_ownership(&f.server, m);
+	CHECK(f.top.scene_tree->node.enabled);
+	CHECK(!any_border_enabled(&f.top));
+	shale_anim_profile_store_finish(&f.server);
+	blur_box_teardown(&f);
+}
+
+/* A shown scratchpad window keeps the border its border rule gives it. */
+static void test_scratchpad_show_keeps_hidden_border(void) {
+	struct blur_box_fixture f;
+	blur_box_setup(&f);
+	f.top.node = NULL;
+	f.server.mon->desk->root = NULL;
+	shale_config_set(&f.server, "border_width", "0");
+	shale_config_set(&f.server, "animation.profile", "none");
+	shale_anim_profile_store_init(&f.server);
+	f.server.wl_display = wl_display_create();
+	f.server.seat = wlr_seat_create(f.server.wl_display, "scratch-unit");
+	shale_scratchpad_add(&f.server, &f.top);
+	shale_scratchpad_toggle(&f.server, NULL);
+	CHECK(f.top.scene_tree->node.enabled);
+	CHECK(!any_border_enabled(&f.top));
+	shale_scratchpad_remove(&f.top);
+	wlr_seat_destroy(f.server.seat);
+	f.server.seat = NULL;
+	wl_display_destroy(f.server.wl_display);
+	f.server.wl_display = NULL;
+	shale_anim_profile_store_finish(&f.server);
+	blur_box_teardown(&f);
+}
+
 static void test_borderless_x11_effects(void) {
 	struct shale_server server;
 	setup_server(&server, 400, 300);
@@ -2165,6 +2404,15 @@ int main(void) {
 	test_layout_minimum_size_clamps_split();
 	test_split_leaf_even_builds_nested_slots();
 	test_scoped_config_drives_layout();
+	test_scoped_config_setters_key_and_owner();
+	test_border_rects_apply();
+	test_blur_box_no_border_on_undecorated_x11();
+	test_blur_box_floating_over_monocle();
+	test_blur_box_floating_scoped_width();
+	test_scratchpad_border_on_undecorated_x11();
+	test_scratchpad_negative_border_width();
+	test_desktop_reshow_keeps_window_state();
+	test_scratchpad_show_keeps_hidden_border();
 	test_monitor_rect_independence();
 	test_monitor_bind_output_ordering();
 	test_monitor_resume_rebinds_by_cached_identity();

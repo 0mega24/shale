@@ -166,10 +166,26 @@ with tempfile.TemporaryDirectory(prefix='shale-overlay-regression-') as director
         command('button 1')
         command('button 0')
         wait(lambda: overlay_log.read_text().count('tool-click 10 10') > clicks)
+        # A scratchpad window keeps its 2 px border inset; with no border it fills the whole box.
+        def xgeometry(xid):
+            values = dict(line.split('=') for line in xdotool_geometry(xid).splitlines())
+            return tuple(int(values[k]) for k in ('X', 'Y', 'WIDTH', 'HEIGHT'))
+        ipc('node', '-f', parent['id'])
+        ipc('scratchpad', 'move', 'probe')
+        wait_until(lambda: xgeometry(parent_xid)[2:] != (1000, 600),
+                   desc=lambda: 'scratchpad geometry, last %s' % (xgeometry(parent_xid),))
+        x, y, w, h = xgeometry(parent_xid)
+        ipc('rule', '-a', 'XProbe', 'border=off')
+        ipc('scratchpad', 'hide', 'probe')
+        ipc('scratchpad', 'toggle', 'probe')
+        wait_until(lambda: xgeometry(parent_xid) == (x - 2, y - 2, w + 4, h + 4),
+                   desc=lambda: 'borderless scratchpad %s, bordered was %s' %
+                   (xgeometry(parent_xid), (x, y, w, h)))
+        ipc('rule', '-r', 'all')
         assert overlay.poll() is None
         print('PASS: fixed client hints, partial configure positions, dynamic Motif/frame extents; '
               '24000 unrounded content pixels and exact corner/interior pointer delivery; rule override/removal; '
-              'pointer delivery on a monitor left of 0,0')
+              'pointer delivery on a monitor left of 0,0; borderless scratchpad fills its box')
     except BaseException:
         for path in Path(directory).glob('*.log'):
             print(path.name, path.read_text()[-2500:])
