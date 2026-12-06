@@ -20,6 +20,8 @@ subscribe_ready "$SUB_PID"
 "$SHALEC_BIN" desktop -l next || fail "desktop -l next failed"
 "$SHALEC_BIN" desktop -l prev || fail "desktop -l prev failed"
 wait_until "expected 3 desktop_layout events (monocle, next, prev)" 5 count_matches "$SUB_OUT" '"event":"desktop_layout"' 3
+# A late duplicate event must still reach SUB_OUT before the exact count below (as in reload.sh).
+sleep 0.2
 kill "$SUB_PID" 2>/dev/null
 SUB_PID=""
 lines=$(grep -c '"event":"desktop_layout"' "$SUB_OUT")

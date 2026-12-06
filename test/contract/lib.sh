@@ -38,9 +38,12 @@ wait_until() {
 	done
 }
 
+# wait_for_mapped_client <log> [timeout-seconds, default 5]
 wait_for_mapped_client() {
-	wait_until "headless_client never reported mapped" 5 grep -q mapped "$1" ||
+	wait_until "client never reported mapped" "${2:-5}" grep -q mapped "$1" || {
 		cat "$1" >&2
+		return 1
+	}
 }
 
 monitor_count() {
@@ -52,7 +55,7 @@ monitor_count_is() {
 }
 
 wait_for_monitor_count() {
-	wait_until "$2: monitor count stayed $(monitor_count), expected $1" 5 monitor_count_is "$1"
+	wait_until "$2: monitor count did not reach $1" 5 monitor_count_is "$1"
 }
 
 # A zombie child (exited, not yet waited for) counts as gone.
@@ -65,9 +68,10 @@ has_socket_fd() {
 }
 
 # Waits until the background `shalec subscribe` with pid $1 is registered.
-# shortcut: shalec prints no ack, so this waits for its connected socket and
-# then one IPC round trip, which shale serves after the earlier connection;
-# upgrade when shalec subscribe can print a ready marker.
+# shortcut: shalec prints no ack. The socket fd exists from socket(), before
+# connect() and the subscribe request, so the round trip after it only narrows
+# the race. A lost race fails a test (a missing event); it cannot pass one
+# wrongly. Upgrade when shalec subscribe can print a ready marker.
 subscribe_ready() {
 	wait_until "subscriber $1 never connected" 5 has_socket_fd "$1" &&
 		"$SHALEC_BIN" query -M >/dev/null

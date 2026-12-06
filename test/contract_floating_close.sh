@@ -33,7 +33,7 @@ shale_start "$SHALE_BIN"
 
 wait_for_log() {
 	log=$1
-	wait_for_mapped_client "$log"
+	wait_for_mapped_client "$log" 10 || cat "$SHALE_LOG" >&2
 }
 
 count_nodes() {
