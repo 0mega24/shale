@@ -92,9 +92,11 @@ lint: build lint-nix lint-actions ## clang-tidy without the analyzer, and the Ni
 	$(call need,clang-tidy)
 	$(DEV) scripts/clang-tidy.sh $(B) --checks=-clang-analyzer-*
 
-analyze: build ## clang-tidy with the Clang static analyzer (slow: about 1 min)
+# BASE (CI sets it on pull requests) limits the run to the .c files changed since that ref.
+BASE ?=
+analyze: build ## clang-tidy with the Clang static analyzer (BASE=origin/main: changed files only)
 	$(call need,clang-tidy)
-	$(DEV) scripts/clang-tidy.sh $(B)
+	$(DEV) scripts/clang-tidy.sh $(B) $(if $(BASE),--changed-since=$(BASE))
 
 # The CI container has no Nix tools; flake.nix changes are checked where Nix is.
 lint-nix: ## nixfmt, statix (anti-patterns) and deadnix (unused code)

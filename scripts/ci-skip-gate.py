@@ -4,18 +4,12 @@
 import json
 import sys
 
-PILLOW_REASON = 'SKIP: Pillow (python-pillow) is not installed'
 DRM_REASON = 'SKIP: no usable DRM render node'
 
-# Test name -> the one SKIP line that is allowed for it. Hosted runners have no
-# DRM device, so wayland_legacy-drm cannot run there; all other renderer tests
-# use the software renderer and fail (not skip) when it is missing.
+# Test name -> the one SKIP line that is allowed for it. Runners have no DRM device, so
+# wayland_legacy-drm cannot run there. A missing tool (Pillow, grim, slurp, xdotool) is an
+# environment fault: it is not allowed and fails the gate.
 ALLOWED = {
-    'screenshot_workflow': PILLOW_REASON,
-    'x11_overlay_input_render': PILLOW_REASON,
-    'x11_popup_lifecycle': PILLOW_REASON,
-    'x11_tool_input_render': PILLOW_REASON,
-    'wayland_urgency': PILLOW_REASON,
     'wayland_legacy-drm': DRM_REASON,
 }
 

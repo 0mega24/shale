@@ -14,113 +14,50 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
+# Each job runs make targets in the Nix dev shell, so a green local run of the same target means a
+# green job. Phase times (setup, build, test) go to the job summary. There is no detect job: a
+# docs-only run costs less than the checkout and diff of a detect job.
 jobs:
-  detect:
+  check:
+    name: check
     if: github.event.pull_request.draft != true
-    runs-on: [self-hosted, nixmox, fast]
-    timeout-minutes: 5
-    outputs:
-      docs_only: ${{ steps.changes.outputs.docs_only }}
+    runs-on: [self-hosted, nixmox, big]
+    timeout-minutes: 10
+    env:
+      BASE: ${{ github.event_name == 'pull_request' && format('origin/{0}', github.base_ref) || '' }}
     steps:
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - &checkout
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
         with:
           fetch-depth: 0
           persist-credentials: false
-      - id: changes
-        env:
-          EVENT_NAME: ${{ github.event_name }}
-          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
-          HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
-        run: |
-          python3 - <<'PY'
-          import os
-          import subprocess
-
-          event = os.environ['EVENT_NAME']
-          base = os.environ['BASE_SHA']
-          head = os.environ['HEAD_SHA']
-          docs_only = False
-          if event != 'workflow_dispatch' and base and base.strip('0'):
-              try:
-                  if event == 'pull_request':
-                      base = subprocess.check_output(['git', 'merge-base', base, head], text=True).strip()
-                  changes = subprocess.check_output(
-                      ['git', 'diff', '--no-renames', '--name-only', '-z', base, head]
-                  ).split(b'\0')[:-1]
-              except subprocess.CalledProcessError:
-                  changes = []  # unknown range (force push): run every gate
-              excluded = {b'docs/ipc.md', b'docs/configuration-and-features.md'}
-              docs_only = bool(changes) and all(
-                  path.startswith(b'docs/briefs/') or
-                  (path.endswith(b'.md') and path not in excluded)
-                  for path in changes
-              )
-          with open(os.environ['GITHUB_OUTPUT'], 'a', encoding='utf-8') as output:
-              print(f'docs_only={str(docs_only).lower()}', file=output)
-          PY
-
-  build:
-    name: build and unprivileged tests
-    if: github.event.pull_request.draft != true
-    needs: detect
-    runs-on: [self-hosted, nixmox, big]
-    timeout-minutes: 30
-    steps:
-      - &checkout
-        name: Check out repository
-        if: needs.detect.outputs.docs_only != 'true'
-        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
-        with:
-          persist-credentials: false
-      - &cache
-        name: Cache Meson downloads
-        if: needs.detect.outputs.docs_only != 'true'
-        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
-        with:
-          path: subprojects/packagecache
-          key: meson-packagecache-${{ hashFiles('subprojects/*.wrap') }}
-      - name: Local CI
-        if: needs.detect.outputs.docs_only != 'true'
-        # --init: tini as PID 1 reaps orphaned processes (test_child needs it).
-        run: >-
-          docker run --rm --init -v "$PWD:/w" -w /w archlinux:base-devel
-          sh scripts/ci-container.sh make quick lint analyze test-unit DEV=
+      - run: scripts/ci-phase.sh setup nix develop -c true
+      - run: scripts/ci-phase.sh build make build
+      - run: scripts/ci-phase.sh check make check
+      # The analyzer reads only the changed files on a pull request, all files on main.
+      - run: scripts/ci-phase.sh analyze make analyze BASE="$BASE"
 
   contract:
-    name: headless IPC contract
+    name: contract
     if: github.event.pull_request.draft != true
-    needs: detect
     runs-on: [self-hosted, nixmox, big]
-    timeout-minutes: 45
+    timeout-minutes: 10
     steps:
       - *checkout
-      - *cache
-      - name: Check udmabuf on the runner host
-        if: needs.detect.outputs.docs_only != 'true'
-        # wlroots allocates software-renderer buffers from /dev/udmabuf when there is no GPU.
-        # A missing device fails this step, not a test. The runner is a container on the host
-        # docker and does not see the host /dev, so check through a sibling container, like the
-        # next step. The nixmox hosts build udmabuf into the kernel (CONFIG_UDMABUF=y).
-        run: docker run --rm --device /dev/udmabuf archlinux:base-devel test -c /dev/udmabuf
-      - name: Local CI with contract suite
-        if: needs.detect.outputs.docs_only != 'true'
-        run: >-
-          docker run --rm --init --device /dev/udmabuf
-          -e WLR_RENDERER_FORCE_SOFTWARE=1 -v "$PWD:/w" -w /w archlinux:base-devel
-          sh scripts/ci-container.sh sh -c
-          'make test-contract DEV= && python3 scripts/ci-skip-gate.py build/meson-logs/testlog.json'
+      # wlroots allocates software-renderer buffers from /dev/udmabuf when there is no GPU.
+      # A missing device fails this step, not a test.
+      - run: test -c /dev/udmabuf
+      - run: scripts/ci-phase.sh setup nix develop -c true
+      - run: scripts/ci-phase.sh build make build
+      - run: scripts/ci-phase.sh test make test-contract
+      - run: python3 scripts/ci-skip-gate.py build-nix/meson-logs/testlog.json
 
   sanitize:
-    name: address and undefined behavior sanitizers
+    name: sanitize
     if: github.event.pull_request.draft != true
-    needs: detect
     runs-on: [self-hosted, nixmox, big]
-    timeout-minutes: 30
+    timeout-minutes: 10
     steps:
       - *checkout
-      - *cache
-      - name: Sanitizer tests
-        if: needs.detect.outputs.docs_only != 'true'
-        run: >-
-          docker run --rm --init -v "$PWD:/w" -w /w archlinux:base-devel
-          sh scripts/ci-container.sh make sanitize DEV=
+      - run: scripts/ci-phase.sh setup nix develop -c true
+      - run: scripts/ci-phase.sh sanitize make sanitize
