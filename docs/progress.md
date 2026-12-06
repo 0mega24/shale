@@ -23,3 +23,4 @@ Session log only, newest last. Status and plans live in bd and `docs/roadmap.md`
 - 2026-11-22: line budget gate dropped (PR #6 closed, shale-tzy.2.12 won't-do); the copied-code cap (shale-tzy.2.13) stays.
 - 2026-11-22: PR #16 fixed the CI contract job (headless cursor crash in llvmpipe; no cursor while the lock surface is unmapped). docs/review.md: isolated review per pull request.
 - 2026-11-22: merged PRs #18-#23 (bf9.43 Xwayland shadow layout, 43k.7, bf9.37, bf9.21, s06, 70a socket race). PR #24 (bf9.23) is green and waits for a decision on its test type. New beads: 60v, 37h, pnw, m9o, cev, sgg, 6tm.
+- 2026-12-06: tightening epic shale-ill done except ill.5 (deferred): PRs #40-#58; CI about 45 s warm in the Nix dev shell; tree.c split; shared helpers for borders, visibility, animation, test harnesses; touch/tablet/subscribe coverage; new beads k8s, iie, qna, 3pm, 882, fjy.
