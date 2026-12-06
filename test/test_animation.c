@@ -204,8 +204,9 @@ struct opacity_timing_case {
 	bool want_active;
 };
 
-/* Pins the timing rule: linear 0 -> 1, the end frame and later give opacity_to and clear
- * active, and elapsed time is uint32 so a clock wrap keeps counting forward. */
+/* Pins the timing rule for the raw progress and for the linear 0 -> 1 opacity, the end frame and
+ * later give opacity_to and clear active, and elapsed time is uint32 so a clock wrap keeps counting
+ * forward. */
 static void test_opacity_at_timing(void) {
 	static const struct opacity_timing_case cases[] = {
 	    {"start", true, 1000, 200, 1000, 0.0, true},
@@ -228,10 +229,12 @@ static void test_opacity_at_timing(void) {
 		    .opacity_from = 0.0,
 		    .opacity_to = 1.0,
 		};
+		double progress = shale_animation_progress(&anim, c->now);
 		double got = shale_animation_opacity_at(&anim, c->now);
-		if (fabs(got - c->want) >= 1e-9 || anim.active != c->want_active) {
-			fprintf(stderr, "FAIL opacity_at %s: got %f active %d\n", c->name, got,
-				anim.active);
+		if (fabs(progress - c->want) >= 1e-9 || fabs(got - c->want) >= 1e-9 ||
+		    anim.active != c->want_active) {
+			fprintf(stderr, "FAIL timing %s: progress %f opacity %f active %d\n",
+				c->name, progress, got, anim.active);
 			failures++;
 		}
 	}

@@ -284,17 +284,6 @@ static uint32_t now_msec(void) {
 	return (uint32_t)(ts.tv_sec * 1000u + ts.tv_nsec / 1000000u);
 }
 
-static double anim_state_progress(const struct shale_animation_state *anim, uint32_t now) {
-	if (anim == NULL || !anim->active || anim->duration_ms == 0) {
-		return 1.0;
-	}
-	uint32_t elapsed = now - anim->start_ms;
-	if (elapsed >= anim->duration_ms) {
-		return 1.0;
-	}
-	return (double)elapsed / (double)anim->duration_ms;
-}
-
 struct wlr_box shale_toplevel_current_animated_box(struct shale_toplevel *toplevel,
 						   struct wlr_box fallback) {
 	if (toplevel == NULL || !toplevel->anim.active ||
@@ -302,7 +291,7 @@ struct wlr_box shale_toplevel_current_animated_box(struct shale_toplevel *toplev
 		return fallback;
 	}
 	const struct shale_animation_state *anim = &toplevel->anim;
-	double raw_t = anim_state_progress(anim, now_msec());
+	double raw_t = shale_animation_progress(anim, now_msec());
 	if (raw_t >= 1.0) {
 		return anim->box_to;
 	}
@@ -336,7 +325,7 @@ double shale_toplevel_render_opacity(struct shale_toplevel *toplevel) {
 		return target;
 	}
 	double eased = shale_curve_eval(toplevel->anim.curve,
-					anim_state_progress(&toplevel->anim, now_msec()));
+					shale_animation_progress(&toplevel->anim, now_msec()));
 	return anim_opacity_at(&toplevel->anim, eased);
 }
 
@@ -391,7 +380,7 @@ static void animation_apply_one(struct shale_toplevel *toplevel, uint32_t now, b
 		return;
 	}
 	struct shale_animation_state *anim = &toplevel->anim;
-	double raw_t = anim_state_progress(anim, now);
+	double raw_t = shale_animation_progress(anim, now);
 	double eased = shale_curve_eval(anim->curve, raw_t);
 	bool done = raw_t >= 1.0;
 
@@ -460,7 +449,7 @@ static void layer_animation_apply_one(struct shale_layer_surface *surface, uint3
 		return;
 	}
 	struct shale_animation_state *anim = &surface->anim;
-	double raw_t = anim_state_progress(anim, now);
+	double raw_t = shale_animation_progress(anim, now);
 	bool done = raw_t >= 1.0;
 	if (anim->tracks & SHALE_ANIM_TRACK_OPACITY) {
 		double eased = shale_curve_eval(anim->curve, raw_t);
@@ -629,7 +618,7 @@ void shale_scene_close_snapshots_finish(struct shale_server *server) {
 
 static void close_snapshot_tick(struct shale_close_snapshot *snap, uint32_t now, bool *any_active) {
 	struct shale_animation_state *anim = &snap->anim;
-	double raw_t = anim_state_progress(anim, now);
+	double raw_t = shale_animation_progress(anim, now);
 	bool done = raw_t >= 1.0;
 	double eased = shale_curve_eval(anim->curve, raw_t);
 

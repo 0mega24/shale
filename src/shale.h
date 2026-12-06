@@ -1386,6 +1386,8 @@ bool shale_toplevel_hiding(struct shale_toplevel *toplevel);
 void shale_toplevel_set_visible(struct shale_toplevel *toplevel, bool visible);
 struct shale_desktop *shale_toplevel_config_desktop(struct shale_toplevel *toplevel);
 uint32_t shale_now_msec(void);
+/* Raw progress 0..1: 1.0 once the duration ends, and for an inactive or zero-length state. */
+double shale_animation_progress(const struct shale_animation_state *anim, uint32_t now);
 double shale_animation_opacity_at(struct shale_animation_state *animation, uint32_t now);
 void shale_animation_kick(struct shale_server *server);
 void shale_toplevel_map(struct shale_toplevel *toplevel);
