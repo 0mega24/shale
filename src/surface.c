@@ -23,6 +23,29 @@
 #include "geometry.h"
 #include "shale.h"
 
+struct shale_popup {
+	struct shale_server *server;
+	struct wl_list link;
+	struct wl_listener reposition;
+	struct wlr_box last_constraint;
+	bool have_constraint;
+	struct wlr_xdg_popup *xdg_popup;
+
+	/* Toplevel popups live in SHALE_FX_POPUP so sibling windows cannot
+	 * cover them; tree follows the parent's content tree. */
+	struct wlr_scene_tree *tree;
+
+	struct wlr_scene_tree *relative;
+	struct wl_listener relative_destroy;
+	struct wl_listener commit;
+	struct wl_listener destroy;
+};
+
+struct shale_corner_mask {
+	struct wlr_scene_rect *rect;
+	struct wl_list link;
+};
+
 struct opacity_ctx {
 	float opacity;
 };

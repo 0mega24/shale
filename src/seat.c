@@ -15,6 +15,14 @@
 #include <wlr/types/wlr_xdg_dialog_v1.h>
 #include "shale.h"
 
+enum shale_pointer_action {
+	POINTER_ACTION_NONE,
+	POINTER_ACTION_FOCUS,
+	POINTER_ACTION_MOVE,
+	POINTER_ACTION_RESIZE_SIDE,
+	POINTER_ACTION_RESIZE_CORNER,
+};
+
 static void emit_pointer_action(struct shale_server *server, struct shale_node *n,
 				const char *action) {
 	if (n == NULL) {

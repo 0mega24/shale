@@ -137,14 +137,6 @@ enum shale_cursor_mode {
 	SHALE_CURSOR_RESIZE_TILED,
 };
 
-enum shale_pointer_action {
-	POINTER_ACTION_NONE,
-	POINTER_ACTION_FOCUS,
-	POINTER_ACTION_MOVE,
-	POINTER_ACTION_RESIZE_SIDE,
-	POINTER_ACTION_RESIZE_CORNER,
-};
-
 struct shale_animation_effect {
 	int window_open;
 	int window_close;
@@ -313,11 +305,6 @@ struct shale_node {
 	bool dim_inactive_override;
 	struct wlr_box saved_geometry; /* retained tiled geometry */
 	bool fullscreen_from_tiled;    /* reattach to BSP on fullscreen exit */
-};
-
-struct shale_corner_mask {
-	struct wlr_scene_rect *rect;
-	struct wl_list link;
 };
 
 /* A floating window lives outside the BSP tree but remains owned by one
@@ -874,18 +861,6 @@ struct shale_layer_surface {
 	struct wl_listener destroy;
 };
 
-struct shale_session_lock_surface {
-	struct wl_list link;
-	struct shale_server *server;
-	struct wlr_session_lock_surface_v1 *lock_surface;
-	struct wlr_scene_tree *scene_tree;
-	int configured_width, configured_height;
-	struct wl_listener map;
-	struct wl_listener unmap;
-	struct wl_listener commit;
-	struct wl_listener destroy;
-};
-
 struct shale_output {
 	struct wl_list link;
 	struct shale_server *server;
@@ -1073,24 +1048,6 @@ struct shale_toplevel {
 	struct wl_listener request_configure;
 };
 
-struct shale_popup {
-	struct shale_server *server;
-	struct wl_list link;
-	struct wl_listener reposition;
-	struct wlr_box last_constraint;
-	bool have_constraint;
-	struct wlr_xdg_popup *xdg_popup;
-
-	/* Toplevel popups live in SHALE_FX_POPUP so sibling windows cannot
-	 * cover them; tree follows the parent's content tree. */
-	struct wlr_scene_tree *tree;
-
-	struct wlr_scene_tree *relative;
-	struct wl_listener relative_destroy;
-	struct wl_listener commit;
-	struct wl_listener destroy;
-};
-
 struct shale_keyboard {
 	struct wl_list link;
 	struct shale_server *server;
@@ -1115,19 +1072,6 @@ enum shale_touch_contact_mode {
 	SHALE_TOUCH_CONTACT_IGNORED,  /* extra contact on a non-touch client */
 };
 
-/* One contact from touch-down through touch-up/cancel. Its initial surface
- * remains the target while the finger moves. */
-struct shale_touch_point {
-	struct wl_list link; /* server->touch_points */
-	int32_t touch_id;
-	struct wlr_surface *surface; /* NULL when contact began off-surface */
-	double origin_lx, origin_ly; /* surface origin in layout coordinates */
-	double down_lx, down_ly;     /* initial layout coordinates */
-	double last_lx, last_ly;     /* latest layout coordinates */
-	enum shale_touch_contact_mode mode;
-	struct wl_listener surface_destroy;
-};
-
 /* One tablet-v2 bridge per WLR_INPUT_DEVICE_TABLET input device. */
 struct shale_tablet {
 	struct wl_list link; /* server->tablets */
@@ -1148,13 +1092,6 @@ struct shale_tablet_tool {
 	struct wlr_tablet_tool *wlr_tool;
 	struct wlr_tablet_v2_tablet_tool *tool_v2;
 	struct wl_listener destroy;
-};
-
-struct shale_child {
-	pid_t pid;
-	pid_t pgid;
-	bool exited;
-	struct wl_list link;
 };
 
 void shale_output_init(struct shale_server *server);
