@@ -1549,6 +1549,11 @@ void unlink_from_tree(struct shale_server *server, struct shale_desktop *d, stru
 struct shale_desktop *config_desktop_for_node(struct shale_server *server, struct shale_node *n);
 int feedback_corner_radius(struct shale_server *server, struct shale_desktop *d,
 			   struct shale_isize size);
+void schedule_toplevel_frame(struct shale_toplevel *toplevel);
+struct wlr_box fit_box_to_bounds(struct wlr_box box, struct wlr_box bounds);
+struct wlr_box default_floating_box(struct shale_server *server, struct shale_toplevel *toplevel,
+				    struct shale_desktop *d);
+void apply_outer_box_with_border(struct shale_toplevel *toplevel, struct wlr_box box, int bw);
 
 void shale_history_add(struct shale_node *n);
 void shale_history_remove(struct shale_node *n);

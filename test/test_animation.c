@@ -181,7 +181,7 @@ static void test_geometry_kind_exempt_from_fullscreen_scale_guard(struct shale_s
 	 * box the size of the whole output tends to look broken). GEOMETRY
 	 * is a different kind: it's the resize tween that plays *while
 	 * transitioning* into/out of fullscreen
-	 * (apply_outer_box_with_border(), src/tree.c), which is exactly what
+	 * (apply_outer_box_with_border(), src/tree_floating.c), which is exactly what
 	 * a smooth fullscreen transition needs -- it must stay exempt, or
 	 * fullscreen can never animate at all. */
 	struct shale_node node = {.state = NODE_FULLSCREEN};
