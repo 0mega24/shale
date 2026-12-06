@@ -10,6 +10,7 @@
 #include <wlr/util/log.h>
 #include <scenefx/types/wlr_scene.h>
 
+#include "geometry.h"
 #include "shale.h"
 
 #define BORDER_WIDTH 2
@@ -24,23 +25,6 @@ bool shale_is_first_child(struct shale_node *n) {
 
 bool shale_is_second_child(struct shale_node *n) {
 	return n != NULL && n->parent != NULL && n->parent->second_child == n;
-}
-
-static int clamp_int(int v, int min, int max) {
-	if (v < min) {
-		return min;
-	}
-	if (v > max) {
-		return max;
-	}
-	return v;
-}
-
-static int max_int(int a, int b) {
-	if (a > b) {
-		return a;
-	}
-	return b;
 }
 
 static int positive_or_one(int v) {

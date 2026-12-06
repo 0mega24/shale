@@ -12,6 +12,7 @@
 #include <xkbcommon/xkbcommon.h>
 
 #include <wlr/types/wlr_xdg_toplevel_icon_v1.h>
+#include "geometry.h"
 #include "ipc.h"
 #include "overview_layout.h"
 
@@ -56,21 +57,6 @@ struct collect_ctx {
 	int count;
 	bool failed;
 };
-
-static int clamp_int(int v, int lo, int hi) { return v < lo ? lo : v > hi ? hi : v; }
-
-static double clamp_double(double v, double lo, double hi) { return v < lo ? lo : v > hi ? hi : v; }
-
-static double lerp(double a, double b, double t) { return a + (b - a) * t; }
-
-static struct wlr_box lerp_box(struct wlr_box a, struct wlr_box b, double t) {
-	return (struct wlr_box){
-	    .x = (int)lround(lerp(a.x, b.x, t)),
-	    .y = (int)lround(lerp(a.y, b.y, t)),
-	    .width = (int)lround(lerp(a.width, b.width, t)),
-	    .height = (int)lround(lerp(a.height, b.height, t)),
-	};
-}
 
 static struct wlr_box centered_scale(struct wlr_box box, double scale) {
 	int w = clamp_int((int)lround(box.width * scale), 1, box.width);

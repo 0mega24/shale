@@ -14,6 +14,7 @@
 #include <wlr/util/log.h>
 #include <xkbcommon/xkbcommon.h>
 
+#include "geometry.h"
 #include "ipc.h"
 
 #define DEFAULT_KEYS "abcdefghijklmnopqrstuvwxyz"
@@ -35,16 +36,6 @@ struct label_buffer {
 	struct wlr_buffer base;
 	cairo_surface_t *surface;
 };
-
-static int clamp_int(int value, int min, int max) {
-	if (value < min) {
-		return min;
-	}
-	if (value > max) {
-		return max;
-	}
-	return value;
-}
 
 static void append_rounded_rect(cairo_t *cr, double x, double y, double w, double h, double r) {
 	cairo_new_sub_path(cr);

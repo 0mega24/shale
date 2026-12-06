@@ -20,6 +20,7 @@
 
 #include <wlr/types/wlr_xdg_dialog_v1.h>
 #include <wlr/types/wlr_xdg_toplevel_icon_v1.h>
+#include "geometry.h"
 #include "shale.h"
 
 struct opacity_ctx {
@@ -260,17 +261,6 @@ static double anim_state_progress(const struct shale_animation_state *anim, uint
 		return 1.0;
 	}
 	return (double)elapsed / (double)anim->duration_ms;
-}
-
-static double lerp(double a, double b, double t) { return a + (b - a) * t; }
-
-static struct wlr_box lerp_box(struct wlr_box a, struct wlr_box b, double t) {
-	return (struct wlr_box){
-	    .x = (int)lround(lerp(a.x, b.x, t)),
-	    .y = (int)lround(lerp(a.y, b.y, t)),
-	    .width = (int)lround(lerp(a.width, b.width, t)),
-	    .height = (int)lround(lerp(a.height, b.height, t)),
-	};
 }
 
 struct wlr_box shale_toplevel_current_animated_box(struct shale_toplevel *toplevel,

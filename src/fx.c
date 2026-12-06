@@ -6,6 +6,7 @@
 #include <wlr/types/wlr_layer_shell_v1.h>
 #include <wlr/types/wlr_output.h>
 
+#include "geometry.h"
 #include "shale.h"
 
 struct blur_mask_search {
@@ -26,16 +27,6 @@ static float clamp_float(double value, struct float_range range) {
 		return (float)range.max;
 	}
 	return (float)value;
-}
-
-static int clamp_int(int value, int minimum, int maximum) {
-	if (value < minimum) {
-		return minimum;
-	}
-	if (value > maximum) {
-		return maximum;
-	}
-	return value;
 }
 
 static int blur_border_width(struct shale_toplevel *toplevel) {
