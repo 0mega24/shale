@@ -41,6 +41,9 @@ static int blur_border_width(struct shale_toplevel *toplevel) {
 	     node->state == NODE_FULLSCREEN || (node->flags & NODE_FLAG_BORDERLESS) != 0)) {
 		return 0;
 	}
+	if (!shale_toplevel_server_decorations(toplevel)) {
+		return 0;
+	}
 	int width = shale_config_get_int_for_desktop(toplevel->server, desktop, "border_width", 2);
 	return width > 0 ? width : 0;
 }

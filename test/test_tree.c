@@ -2054,6 +2054,60 @@ static void test_new_scratchpad_starts_hidden(void) {
 	teardown_server(&server);
 }
 
+/* Blur fills the box inside the drawn border, so a window with no border gets the whole box. */
+struct blur_box_fixture {
+	struct shale_server server;
+	struct wlr_xwayland_surface x11;
+	struct shale_node node;
+	struct shale_toplevel top;
+};
+
+static void blur_box_setup(struct blur_box_fixture *f) {
+	setup_server(&f->server, 400, 300);
+	shale_rule_init(&f->server);
+	wl_list_init(&f->server.outputs);
+	f->server.scene = wlr_scene_create();
+	CHECK(shale_fx_scene_init(&f->server));
+	shale_config_set(&f->server, "blur.enabled", "true");
+	shale_config_set(&f->server, "border_width", "3");
+	f->x11 = (struct wlr_xwayland_surface){.class = "Steam"};
+	f->node =
+	    (struct shale_node){.state = NODE_TILED, .blur = true, .rectangle = {0, 0, 100, 80}};
+	f->top =
+	    (struct shale_toplevel){.server = &f->server, .node = &f->node, .blur_override = true};
+	f->node.client = &f->top;
+	f->server.mon->desk->root = &f->node;
+	f->top.scene_tree = wlr_scene_tree_create(&f->server.scene->tree);
+	f->top.content_tree = wlr_scene_tree_create(f->top.scene_tree);
+	CHECK(shale_fx_blur_toplevel_create(&f->top));
+}
+
+static int blur_box_width(struct blur_box_fixture *f) {
+	shale_fx_blur_toplevel_update_box(&f->top, f->node.rectangle);
+	return f->top.blur->width;
+}
+
+static void blur_box_teardown(struct blur_box_fixture *f) {
+	shale_rule_remove_all(&f->server);
+	wlr_scene_node_destroy(&f->server.scene->tree.node);
+	f->server.mon->desk->root = NULL;
+	teardown_server(&f->server);
+}
+
+static void test_blur_box_no_border_on_undecorated_x11(void) {
+	struct blur_box_fixture f;
+	blur_box_setup(&f);
+	CHECK(blur_box_width(&f) == 94);
+	f.top.xwayland_surface = &f.x11;
+	f.x11.decorations = WLR_XWAYLAND_SURFACE_DECORATIONS_NO_BORDER;
+	CHECK(blur_box_width(&f) == 100);
+	f.x11.decorations = 0;
+	CHECK(blur_box_width(&f) == 94);
+	shale_rule_add(&f.server, "Steam", "border=off");
+	CHECK(blur_box_width(&f) == 100);
+	blur_box_teardown(&f);
+}
+
 static void test_borderless_x11_effects(void) {
 	struct shale_server server;
 	setup_server(&server, 400, 300);
@@ -2231,6 +2285,7 @@ int main(void) {
 	test_scoped_config_drives_layout();
 	test_scoped_config_setters_key_and_owner();
 	test_border_rects_apply();
+	test_blur_box_no_border_on_undecorated_x11();
 	test_monitor_rect_independence();
 	test_monitor_bind_output_ordering();
 	test_monitor_resume_rebinds_by_cached_identity();
