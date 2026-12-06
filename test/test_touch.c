@@ -3,15 +3,11 @@
  * that bound wl_touch, tap/drag pointer fallback for one that did not,
  * cancellation, session-lock cancel and output association. The tablet
  * pointer fallback shares the pointer-only client. */
-#include <fcntl.h>
 #include <linux/input-event-codes.h>
-#include <poll.h>
 #include <stdarg.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#include <sys/socket.h>
-#include <sys/wait.h>
 #include <unistd.h>
 #include <wayland-client.h>
 #include <scenefx/types/wlr_scene.h>
@@ -24,6 +20,7 @@
 #include <wlr/types/wlr_output_layout.h>
 #include <wlr/types/wlr_tablet_v2.h>
 #include "shale.h"
+#include "client_harness.h"
 
 #define CHECK(cond)                                                                                \
 	do {                                                                                       \
@@ -35,9 +32,7 @@
 
 /* One connection of the child: its globals and the events it saw. */
 struct conn {
-	struct wl_display *display;
-	struct wl_compositor *compositor;
-	struct wl_seat *seat;
+	struct harness_conn base;
 	char trace[1024];
 };
 
@@ -119,40 +114,18 @@ static const struct wl_pointer_listener pointer_listener = {.enter = ptr_enter,
 							    .axis_source = ptr_axis_source,
 							    .axis_stop = ptr_axis_stop,
 							    .axis_discrete = ptr_axis_discrete};
-static void global(void *data, struct wl_registry *registry, uint32_t id, const char *name,
-		   uint32_t version) {
-	(void)version;
-	struct conn *c = data;
-	if (!strcmp(name, "wl_compositor")) {
-		c->compositor = wl_registry_bind(registry, id, &wl_compositor_interface, 1);
-	} else if (!strcmp(name, "wl_seat")) {
-		c->seat = wl_registry_bind(registry, id, &wl_seat_interface, 5);
-	}
-}
-static void remove_global(void *d, struct wl_registry *r, uint32_t id) {
-	(void)d, (void)r, (void)id;
-}
-static const struct wl_registry_listener registry_listener = {.global = global,
-							      .global_remove = remove_global};
-
 /* Bind the globals and create one surface; wants_touch picks wl_touch
  * over wl_pointer so shale routes real touch or the pointer fallback. */
 static bool conn_open(struct conn *c, int fd, bool wants_touch) {
-	c->display = wl_display_connect_to_fd(fd);
-	if (!c->display) {
+	if (!harness_conn_open(&c->base, fd, 5, NULL, 0)) {
 		return false;
 	}
-	wl_registry_add_listener(wl_display_get_registry(c->display), &registry_listener, c);
-	if (wl_display_roundtrip(c->display) < 0 || !c->compositor || !c->seat) {
-		return false;
-	}
-	wl_compositor_create_surface(c->compositor);
 	if (wants_touch) {
-		wl_touch_add_listener(wl_seat_get_touch(c->seat), &touch_listener, c);
+		wl_touch_add_listener(wl_seat_get_touch(c->base.seat), &touch_listener, c);
 	} else {
-		wl_pointer_add_listener(wl_seat_get_pointer(c->seat), &pointer_listener, c);
+		wl_pointer_add_listener(wl_seat_get_pointer(c->base.seat), &pointer_listener, c);
 	}
-	return wl_display_roundtrip(c->display) >= 0;
+	return wl_display_roundtrip(c->base.display) >= 0;
 }
 
 /* Surface-local coordinates: A spans layout x 0..50, B spans 50..100. */
@@ -166,22 +139,15 @@ static const char *const expect_b =
     /* tablet: tip and stylus button map to left/right; proximity-out releases both */
     "e@25,50 b110:1 b111:1 b110:0 b111:0 ";
 
-struct child_fds {
-	int a;
-	int b;
-	int ready;
-	int go;
-};
-
-static int child(struct child_fds fds) {
+static int child(struct harness_fds fds) {
 	static struct conn a, b;
-	if (!conn_open(&a, fds.a, true) || !conn_open(&b, fds.b, false) ||
+	if (!conn_open(&a, fds.displays[0], true) || !conn_open(&b, fds.displays[1], false) ||
 	    write(fds.ready, "r", 1) != 1) {
 		return 2;
 	}
 	char ch;
-	if (read(fds.go, &ch, 1) != 1 || wl_display_roundtrip(a.display) < 0 ||
-	    wl_display_roundtrip(b.display) < 0) {
+	if (read(fds.go, &ch, 1) != 1 || wl_display_roundtrip(a.base.display) < 0 ||
+	    wl_display_roundtrip(b.base.display) < 0) {
 		return 3;
 	}
 	int rc = 0;
@@ -193,18 +159,9 @@ static int child(struct child_fds fds) {
 		fprintf(stderr, "pointer client\n got: %s\nwant: %s\n", b.trace, expect_b);
 		rc = 5;
 	}
-	wl_display_disconnect(a.display);
-	wl_display_disconnect(b.display);
+	wl_display_disconnect(a.base.display);
+	wl_display_disconnect(b.base.display);
 	return rc;
-}
-
-static struct wlr_surface *surfaces[2];
-static unsigned surface_count;
-static void new_surface(struct wl_listener *listener, void *data) {
-	(void)listener;
-	if (surface_count < 2) {
-		surfaces[surface_count++] = data;
-	}
 }
 
 /* A client surface without a buffer has no size; give it a 50x100 input
@@ -284,42 +241,14 @@ int main(void) {
 	struct wlr_tablet_tool pen = {.type = WLR_TABLET_TOOL_TYPE_PEN};
 	wl_signal_init(&pen.events.destroy);
 
-	struct wl_listener surface_listener = {.notify = new_surface};
-	wl_signal_add(&server.compositor->events.new_surface, &surface_listener);
-	int sock_a[2], sock_b[2], ready[2], go[2];
-	CHECK(!socketpair(AF_UNIX, SOCK_STREAM | SOCK_CLOEXEC, 0, sock_a) &&
-	      !socketpair(AF_UNIX, SOCK_STREAM | SOCK_CLOEXEC, 0, sock_b) &&
-	      !pipe2(ready, O_CLOEXEC) && !pipe2(go, O_CLOEXEC));
-	pid_t pid = fork();
-	CHECK(pid >= 0);
-	if (pid == 0) {
-		/* Close the parent ends, so a failed parent CHECK gives the child EOF. */
-		close(sock_a[0]);
-		close(sock_b[0]);
-		close(ready[0]);
-		close(go[1]);
-		_exit(child((struct child_fds){sock_a[1], sock_b[1], ready[1], go[0]}));
-	}
-	close(sock_a[1]);
-	close(sock_b[1]);
-	close(ready[1]);
-	close(go[0]);
-	CHECK(wl_client_create(server.wl_display, sock_a[0]) != NULL);
-	CHECK(wl_client_create(server.wl_display, sock_b[0]) != NULL);
-	struct pollfd pollfd = {.fd = ready[0], .events = POLLIN};
-	for (unsigned i = 0; i < 500 && poll(&pollfd, 1, 0) == 0; i++) {
-		wl_event_loop_dispatch(loop, 10);
-		wl_display_flush_clients(server.wl_display);
-	}
-	char ch;
-	if (surface_count != 2 || poll(&pollfd, 1, 0) != 1 || read(ready[0], &ch, 1) != 1) {
-		kill(pid, SIGKILL);
-		waitpid(pid, NULL, 0);
+	struct client_harness h;
+	CHECK(harness_start(&h, &server, 2, child));
+	if (!harness_wait_ready(&h, server.wl_display) || h.surface_count != 2) {
 		fprintf(stderr, "client setup failed\n");
 		return 1;
 	}
-	place(&server, surfaces[0], 0);
-	place(&server, surfaces[1], 50);
+	place(&server, h.surfaces[0], 0);
+	place(&server, h.surfaces[1], 50);
 
 	/* Touch client: two contacts keep their ids; cancel ends the rest. */
 	down(&server, &touch, 1, 0.25, 0.5);
@@ -380,20 +309,9 @@ int main(void) {
 	/* A contact whose surface dies is freed with it. */
 	down(&server, &touch, 9, 0.25, 0.5);
 	CHECK(wl_list_length(&server.touch_points) == 1);
-	wl_display_flush_clients(server.wl_display);
-	CHECK(write(go[1], "g", 1) == 1);
+	CHECK(harness_go(&h, server.wl_display));
 
-	int status = 0;
-	bool exited = false;
-	for (unsigned i = 0; i < 500 && !exited; i++) {
-		exited = waitpid(pid, &status, WNOHANG) == pid;
-		wl_event_loop_dispatch(loop, 10);
-		wl_display_flush_clients(server.wl_display);
-	}
-	if (!exited) {
-		kill(pid, SIGKILL);
-		waitpid(pid, &status, 0);
-	}
+	bool ok = harness_finish(&h, server.wl_display);
 	wl_display_destroy_clients(server.wl_display);
 	CHECK(wl_list_empty(&server.touch_points));
 	wlr_touch_finish(&touch);
@@ -402,13 +320,12 @@ int main(void) {
 	wlr_tablet_finish(&tablet);
 	shale_tablet_finish(&server);
 	shale_touch_finish(&server);
-	wl_list_remove(&surface_listener.link);
 	wlr_cursor_destroy(server.cursor);
 	wlr_scene_node_destroy(&server.scene->tree.node);
 	wl_display_destroy(server.wl_display);
 	wlr_allocator_destroy(allocator);
 	wlr_renderer_destroy(renderer);
-	CHECK(exited && WIFEXITED(status) && WEXITSTATUS(status) == 0);
+	CHECK(ok);
 	puts("touch: ids, multitouch, pointer tap/drag fallback, cancel, lock cancel; "
 	     "tablet pointer fallback releases held buttons PASS");
 	return 0;

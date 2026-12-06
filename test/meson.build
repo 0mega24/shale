@@ -214,23 +214,25 @@ if wayland_client.found()
     input: wl_protocol_dir / 'unstable/pointer-constraints/pointer-constraints-unstable-v1.xml',
     output: 'pointer-constraints-unstable-v1-protocol-client.c',
     command: [wayland_scanner, 'private-code', '@INPUT@', '@OUTPUT@'])
+  # Fork-a-client harness shared by the wire tests below.
+  client_harness = files('client_harness.c', 'client_harness.h')
   constraint_unit = executable('test_pointer_constraints',
-    files('test_pointer_constraints.c') + [constraint_client_h, constraint_client_c, xdg_shell_protocol_h],
+    files('test_pointer_constraints.c') + client_harness + [constraint_client_h, constraint_client_c, xdg_shell_protocol_h],
     dependencies: [shale_lib_dep, wayland_client])
   test('pointer_constraints', constraint_unit, suite: 'unit', timeout: 15)
 
   gesture_unit = executable('test_pointer_gestures',
-    files('test_pointer_gestures.c') + [gesture_client_h, gesture_client_c, xdg_shell_protocol_h],
+    files('test_pointer_gestures.c') + client_harness + [gesture_client_h, gesture_client_c, xdg_shell_protocol_h],
     dependencies: [shale_lib_dep, wayland_client],
   )
   test('pointer_gestures', gesture_unit, suite: 'unit', timeout: 15)
 
-  touch_unit = executable('test_touch', files('test_touch.c') + [xdg_shell_protocol_h],
+  touch_unit = executable('test_touch', files('test_touch.c') + client_harness + [xdg_shell_protocol_h],
     dependencies: [shale_lib_dep, wayland_client])
   test('touch', touch_unit, suite: 'unit', timeout: 15)
 
   relative_pointer_unit = executable('test_relative_pointer',
-    files('test_relative_pointer.c') + [relative_client_h, relative_client_c, xdg_shell_protocol_h],
+    files('test_relative_pointer.c') + client_harness + [relative_client_h, relative_client_c, xdg_shell_protocol_h],
     dependencies: [shale_lib_dep, wayland_client],
   )
   test('relative_pointer', relative_pointer_unit, suite: 'unit', timeout: 15)
