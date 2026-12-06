@@ -11,23 +11,17 @@ static const char ctl[] = "a\x01"
 			  "b\x1f"
 			  "c\td\ne";
 
-/* The text parses as JSON (the wm -l loader is strict) and the string at key round-trips. */
-static void assert_round_trip(const char *text, const char *array, const char *key) {
+static bool is_ctl(const char *s) { return s != NULL && strcmp(s, ctl) == 0; }
+
+/* The text parses as JSON: the wm -l loader is strict. */
+static struct json_value *parse_or_die(const char *text) {
 	char err[256];
 	struct json_value *root = json_parse(text, err, sizeof(err));
 	if (root == NULL) {
 		fprintf(stderr, "json_parse: %s\n", err);
 	}
 	assert(root != NULL);
-	const struct json_value *obj = root;
-	if (array != NULL) {
-		const struct json_value *items = json_object_get(root, array);
-		assert(items != NULL && items->type == JSON_ARRAY && items->count == 1);
-		obj = items->items[0];
-	}
-	const char *got = json_object_get_string(obj, key);
-	assert(got != NULL && strcmp(got, ctl) == 0);
-	json_free(root);
+	return root;
 }
 
 /* shale-stp: an event string with control characters is valid JSON. */
@@ -35,7 +29,9 @@ static void event_escapes_control_characters(void) {
 	struct shale_event event = {.type = EVENT_IDLE_STATE};
 	snprintf(event.str_val, sizeof(event.str_val), "%s", ctl);
 	char *json = ipc_json_event(&event);
-	assert_round_trip(json, NULL, "state");
+	struct json_value *root = parse_or_die(json);
+	assert(is_ctl(json_object_get_string(root, "state")));
+	json_free(root);
 	free(json);
 }
 
@@ -51,7 +47,11 @@ static void state_dump_escapes_control_characters(void) {
 	wl_list_init(&server.hkd.bindings);
 	shale_rule_add(&server, ctl, "state=floating");
 	char *dump = shale_wm_dump_state(&server);
-	assert_round_trip(dump, "rules", "pattern");
+	struct json_value *root = parse_or_die(dump);
+	const struct json_value *rules = json_object_get(root, "rules");
+	assert(rules != NULL && rules->type == JSON_ARRAY && rules->count == 1);
+	assert(is_ctl(json_object_get_string(rules->items[0], "pattern")));
+	json_free(root);
 	free(dump);
 	shale_rule_remove_all(&server);
 	for (struct shale_monitor *m = server.mon_head, *next; m != NULL; m = next) {
