@@ -107,14 +107,7 @@ static void position_entry(struct shale_server *server, struct shale_toplevel *t
 static void disable_entry_scene(struct shale_toplevel *toplevel, void *data) {
 	(void)data;
 	wlr_scene_node_set_enabled(&toplevel->scene_tree->node, false);
-	for (int i = 0; i < 4; i++) {
-		if (toplevel->border[i] != NULL) {
-			wlr_scene_node_set_enabled(&toplevel->border[i]->node, false);
-		}
-		if (toplevel->border_corner[i] != NULL) {
-			wlr_scene_node_set_enabled(&toplevel->border_corner[i]->node, false);
-		}
-	}
+	shale_border_rects_apply(toplevel->border, toplevel->border_corner, SHALE_RECTS_HIDE);
 	shale_effects_apply_toplevel(toplevel);
 }
 
@@ -126,14 +119,8 @@ static void set_entry_visible(struct shale_toplevel *toplevel, bool visible) {
 	if (visible) {
 		bool entering = !toplevel->scene_tree->node.enabled || entry_hiding(toplevel);
 		wlr_scene_node_set_enabled(&toplevel->scene_tree->node, true);
-		for (int i = 0; i < 4; i++) {
-			if (toplevel->border[i] != NULL) {
-				wlr_scene_node_set_enabled(&toplevel->border[i]->node, true);
-			}
-			if (toplevel->border_corner[i] != NULL) {
-				wlr_scene_node_set_enabled(&toplevel->border_corner[i]->node, true);
-			}
-		}
+		shale_border_rects_apply(toplevel->border, toplevel->border_corner,
+					 SHALE_RECTS_SHOW);
 		shale_effects_apply_toplevel(toplevel);
 		if (entering) {
 			shale_toplevel_start_show_animation(toplevel);

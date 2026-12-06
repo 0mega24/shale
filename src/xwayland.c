@@ -536,14 +536,7 @@ static void xwayland_surface_destroy(struct wl_listener *listener, void *data) {
 		toplevel->dim_overlay = NULL;
 		toplevel->shadow = NULL;
 	}
-	for (int i = 0; i < 4; i++) {
-		if (toplevel->border[i] != NULL) {
-			wlr_scene_node_destroy(&toplevel->border[i]->node);
-		}
-		if (toplevel->border_corner[i] != NULL) {
-			wlr_scene_node_destroy(&toplevel->border_corner[i]->node);
-		}
-	}
+	shale_border_rects_apply(toplevel->border, toplevel->border_corner, SHALE_RECTS_DESTROY);
 	if (toplevel->image_capture_scene != NULL) {
 		wlr_scene_node_destroy(&toplevel->image_capture_scene->tree.node);
 		toplevel->image_capture_scene = NULL;

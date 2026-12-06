@@ -570,10 +570,11 @@ void shale_border_update_box(struct shale_toplevel *toplevel, struct wlr_box r, 
 	border_nodes_create(toplevel, color);
 	dim_overlay_update(toplevel, d, r, bw, radius, focused, urgent);
 
-	for (int i = 0; i < 4; i++) {
-		wlr_scene_node_set_enabled(&toplevel->border[i]->node, !hide);
-		wlr_scene_node_set_enabled(&toplevel->border_corner[i]->node, !hide);
+	enum shale_rects_op op = SHALE_RECTS_SHOW;
+	if (hide) {
+		op = SHALE_RECTS_HIDE;
 	}
+	shale_border_rects_apply(toplevel->border, toplevel->border_corner, op);
 	if (hide) {
 		for (int i = 0; i < 4; i++) {
 			wlr_scene_rect_set_color(toplevel->border[i], color);
@@ -590,6 +591,33 @@ void shale_border_update_box(struct shale_toplevel *toplevel, struct wlr_box r, 
 	border_corners_place(toplevel, r, bw, radius, color);
 	shale_corner_update(toplevel);
 	schedule_toplevel_frame(toplevel);
+}
+
+static void rect_apply(struct wlr_scene_rect **rect, enum shale_rects_op op) {
+	if (*rect == NULL) {
+		return;
+	}
+	switch (op) {
+	case SHALE_RECTS_SHOW:
+	case SHALE_RECTS_HIDE:
+		wlr_scene_node_set_enabled(&(*rect)->node, op == SHALE_RECTS_SHOW);
+		break;
+	case SHALE_RECTS_RAISE:
+		wlr_scene_node_raise_to_top(&(*rect)->node);
+		break;
+	case SHALE_RECTS_DESTROY:
+		wlr_scene_node_destroy(&(*rect)->node);
+		*rect = NULL;
+		break;
+	}
+}
+
+void shale_border_rects_apply(struct wlr_scene_rect *edges[4], struct wlr_scene_rect *corners[4],
+			      enum shale_rects_op op) {
+	for (int i = 0; i < 4; i++) {
+		rect_apply(&edges[i], op);
+		rect_apply(&corners[i], op);
+	}
 }
 
 void shale_border_update(struct shale_toplevel *toplevel, bool focused) {

@@ -460,6 +460,29 @@ static void setup_server(struct shale_server *server, int w, int h) {
 	server->mon->rectangle = (struct wlr_box){0, 0, w, h};
 }
 
+/* The border-rect helper skips empty slots and clears the ones it destroys. */
+static void test_border_rects_apply(void) {
+	struct wlr_scene *scene = wlr_scene_create();
+	const float color[4] = {0};
+	struct wlr_scene_rect *edges[4] = {0};
+	struct wlr_scene_rect *corners[4] = {0};
+	edges[0] = wlr_scene_rect_create(&scene->tree, 1, 1, color);
+	edges[1] = wlr_scene_rect_create(&scene->tree, 1, 1, color);
+	corners[3] = wlr_scene_rect_create(&scene->tree, 1, 1, color);
+
+	shale_border_rects_apply(edges, corners, SHALE_RECTS_HIDE);
+	CHECK(!edges[0]->node.enabled && !edges[1]->node.enabled && !corners[3]->node.enabled);
+	shale_border_rects_apply(edges, corners, SHALE_RECTS_SHOW);
+	CHECK(edges[0]->node.enabled && edges[1]->node.enabled && corners[3]->node.enabled);
+	shale_border_rects_apply(edges, corners, SHALE_RECTS_RAISE);
+	struct wlr_scene_node *top = wl_container_of(scene->tree.children.prev, top, link);
+	CHECK(top == &corners[3]->node);
+	shale_border_rects_apply(edges, corners, SHALE_RECTS_DESTROY);
+	CHECK(edges[0] == NULL && edges[1] == NULL && corners[3] == NULL);
+	CHECK(wl_list_empty(&scene->tree.children));
+	wlr_scene_node_destroy(&scene->tree.node);
+}
+
 static void test_fx_scene_layer_order(void) {
 	struct shale_server server = {0};
 	server.scene = wlr_scene_create();
@@ -2207,6 +2230,7 @@ int main(void) {
 	test_split_leaf_even_builds_nested_slots();
 	test_scoped_config_drives_layout();
 	test_scoped_config_setters_key_and_owner();
+	test_border_rects_apply();
 	test_monitor_rect_independence();
 	test_monitor_bind_output_ordering();
 	test_monitor_resume_rebinds_by_cached_identity();

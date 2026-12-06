@@ -244,14 +244,7 @@ void shale_presel_free(struct shale_server *server, struct shale_node *n) {
 	if (n->presel->fill != NULL) {
 		wlr_scene_node_destroy(&n->presel->fill->node);
 	}
-	for (int i = 0; i < 4; i++) {
-		if (n->presel->border[i] != NULL) {
-			wlr_scene_node_destroy(&n->presel->border[i]->node);
-		}
-		if (n->presel->border_corner[i] != NULL) {
-			wlr_scene_node_destroy(&n->presel->border_corner[i]->node);
-		}
-	}
+	shale_border_rects_apply(n->presel->border, n->presel->border_corner, SHALE_RECTS_DESTROY);
 	free(n->presel);
 	n->presel = NULL;
 	struct shale_desktop *d = shale_node_owning_desktop(server, n);
