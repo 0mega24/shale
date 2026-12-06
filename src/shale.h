@@ -1555,6 +1555,9 @@ struct wlr_box fit_box_to_bounds(struct wlr_box box, struct wlr_box bounds);
 struct wlr_box default_floating_box(struct shale_server *server, struct shale_toplevel *toplevel,
 				    struct shale_desktop *d);
 void apply_outer_box_with_border(struct shale_toplevel *toplevel, struct wlr_box box, int bw);
+int min_layout_width(struct shale_server *server, struct shale_desktop *d);
+int min_layout_height(struct shale_server *server, struct shale_desktop *d);
+void destroy_queued_feedback(struct shale_node *n);
 
 void shale_history_add(struct shale_node *n);
 void shale_history_remove(struct shale_node *n);
