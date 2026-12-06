@@ -109,7 +109,7 @@ When `wayland-client` is available, Meson registers:
 - `contract_restart_cleanup`, `contract_floating_close`, `exit_check_contract`;
 - `capture_smoke`, `security_context_smoke`;
 - `session_lock_contract`, a two-output real lock-protocol/capture regression;
-- `layer_popup_parent`, `layer_shell_smoke`, `cli_contract`.
+- `layer_shell_smoke`, `cli_contract`.
 
 Every registered contract script that starts `shale` ends with
 `shale_stop_and_check` (`test/contract/lib.sh`). It sends `shalec wm -q`, waits
