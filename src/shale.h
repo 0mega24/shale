@@ -1536,6 +1536,29 @@ void shale_toplevel_apply_outer_box(struct shale_toplevel *toplevel, struct wlr_
 void shale_toplevel_apply_outer_box_immediate(struct shale_toplevel *toplevel, struct wlr_box box);
 void shale_floating_update_desktop(struct shale_toplevel *toplevel);
 
+/* Helpers that tree.c shares with the tree_*.c files split from it. */
+#define BORDER_WIDTH 2
+bool shale_is_first_child(struct shale_node *n);
+int positive_or_one(int v);
+int positive_or_zero(int v);
+void scene_rect_color_apply_opacity(float color[4], double opacity);
+double desktop_effective_opacity(struct shale_server *server, struct shale_desktop *d);
+struct shale_node *make_node(struct shale_server *server);
+void update_feedback_corner_nodes(struct wlr_scene_rect *corner[4], const struct wlr_box *r,
+				  int radius, int bw, const float color[4]);
+void unlink_from_tree(struct shale_server *server, struct shale_desktop *d, struct shale_node *n);
+struct shale_desktop *config_desktop_for_node(struct shale_server *server, struct shale_node *n);
+int feedback_corner_radius(struct shale_server *server, struct shale_desktop *d,
+			   struct shale_isize size);
+void schedule_toplevel_frame(struct shale_toplevel *toplevel);
+struct wlr_box fit_box_to_bounds(struct wlr_box box, struct wlr_box bounds);
+struct wlr_box default_floating_box(struct shale_server *server, struct shale_toplevel *toplevel,
+				    struct shale_desktop *d);
+void apply_outer_box_with_border(struct shale_toplevel *toplevel, struct wlr_box box, int bw);
+int min_layout_width(struct shale_server *server, struct shale_desktop *d);
+int min_layout_height(struct shale_server *server, struct shale_desktop *d);
+void destroy_queued_feedback(struct shale_node *n);
+
 void shale_history_add(struct shale_node *n);
 void shale_history_remove(struct shale_node *n);
 struct shale_node *shale_history_last_node(struct shale_node *exclude);
