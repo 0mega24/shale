@@ -1540,6 +1540,7 @@ void shale_floating_update_desktop(struct shale_toplevel *toplevel);
 #define BORDER_WIDTH 2
 bool shale_is_first_child(struct shale_node *n);
 int positive_or_one(int v);
+int positive_or_zero(int v);
 void scene_rect_color_apply_opacity(float color[4], double opacity);
 double desktop_effective_opacity(struct shale_server *server, struct shale_desktop *d);
 struct shale_node *make_node(struct shale_server *server);
