@@ -199,6 +199,8 @@ static void terse_catalogue(void) {
 	     "monitor_primary 0x2 DEL:U2720Q:ABC123"},
 	    {{.type = EVENT_DESKTOP_FOCUS, .monitor_id = 2, .desktop_id = 0xa},
 	     "desktop_focus 0x2 0xa"},
+	    {{.type = EVENT_DESKTOP_LAYOUT, .monitor_id = 2, .desktop_id = 0xa, .str_val = "tiled"},
+	     "desktop_layout 0x2 0xa tiled"},
 	    {{.type = EVENT_NODE_ADD,
 	      .monitor_id = 2,
 	      .desktop_id = 0xa,

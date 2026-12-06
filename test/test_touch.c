@@ -312,7 +312,7 @@ int main(void) {
 		wl_display_flush_clients(server.wl_display);
 	}
 	char ch;
-	if (surface_count != 2 || read(ready[0], &ch, 1) != 1) {
+	if (surface_count != 2 || poll(&pollfd, 1, 0) != 1 || read(ready[0], &ch, 1) != 1) {
 		kill(pid, SIGKILL);
 		waitpid(pid, NULL, 0);
 		fprintf(stderr, "client setup failed\n");
