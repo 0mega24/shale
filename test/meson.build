@@ -241,24 +241,6 @@ if wayland_client.found()
   if xcb.found()
     pattern_client_exe = executable('x11_pattern_client', files('x11_pattern_client.c'), dependencies: xcb)
     overlay_client_exe = executable('x11_overlay_client', files('x11_overlay_client.c'), dependencies: xcb)
-    test('screenshot_workflow', find_program('screenshot_workflow.py'),
-      suite: 'contract', timeout: 30,
-      depends: [shale_exe, shalec_exe, input_driver_exe, pattern_client_exe],
-      env: {'SHALE_BIN': shale_exe.full_path(), 'SHALEC_BIN': shalec_exe.full_path(),
-            'INPUT_DRIVER_BIN': input_driver_exe.full_path(), 'PATTERN_CLIENT_BIN': pattern_client_exe.full_path()})
-    test('desktop_session_cleanup', find_program('desktop_session_cleanup.py'),
-      suite: 'contract', timeout: 30, depends: [shale_exe, shalec_exe],
-      env: {'SHALE_BIN': shale_exe.full_path(), 'SHALEC_BIN': shalec_exe.full_path()})
-    test('x11_overlay_input_render', find_program('x11_overlay_contract.py'),
-      suite: 'contract', timeout: 30,
-      depends: [shale_exe, shalec_exe, input_driver_exe, overlay_client_exe],
-      env: {'SHALE_BIN': shale_exe.full_path(), 'SHALEC_BIN': shalec_exe.full_path(),
-            'INPUT_DRIVER_BIN': input_driver_exe.full_path(), 'OVERLAY_CLIENT_BIN': overlay_client_exe.full_path()})
-    test('x11_popup_lifecycle', find_program('x11_overlay_contract.py'),
-      suite: 'contract', timeout: 30,
-      depends: [shale_exe, shalec_exe, input_driver_exe, overlay_client_exe],
-      env: {'SHALE_BIN': shale_exe.full_path(), 'SHALEC_BIN': shalec_exe.full_path(),
-            'INPUT_DRIVER_BIN': input_driver_exe.full_path(), 'OVERLAY_CLIENT_BIN': overlay_client_exe.full_path(), 'SHALE_OVERLAY_MENU': '1'})
   endif
   desktop_protocol_cases = ['shell-map', 'xdg-shell', 'clipboard', 'primary', 'idle', 'power', 'foreign', 'bell', 'registry', 'content-type', 'dmabuf', 'output-scale', 'virtual-pointer', 'virtual-keyboard', 'shortcuts', 'dialog', 'icon', 'legacy-drm', 'export-dmabuf', 'color-management', 'text-input', 'input-method', 'tearing', 'workspace', 'pacing', 'drag-drop', 'drag-invalid', 'toplevel-drag', 'transient-seat', 'activation', 'window-state', 'popup', 'fullscreen-output', 'initial-fullscreen', 'layer-focus', 'foreign-controls', 'cursor-shape', 'subsurface', 'kde-decoration', 'viewport', 'fractional-scale', 'single-pixel', 'alpha', 'presentation', 'decoration', 'wlr-clipboard', 'gamma', 'foreign-parent', 'foreign-idle', 'dialog-default', 'urgency']
   desktop_protocol_cases += ['workspace-focus', 'content-crop', 'underscan']
@@ -373,267 +355,91 @@ if wayland_client.found()
     files('session_lock_client.c') + [session_lock_client_h, session_lock_client_c],
     dependencies: [wayland_client],
   )
-  session_lock_test = find_program('session_lock_contract.py')
-  test(
-    'session_lock_contract',
-    session_lock_test,
-    depends: [shale_exe, shalec_exe, headless_client_exe, session_lock_client_exe,
-      screencopy_client_exe, ext_image_copy_client_exe],
-    env: {
-      'SHALE_BIN': shale_exe.full_path(),
-      'SHALEC_BIN': shalec_exe.full_path(),
-      'HEADLESS_CLIENT_BIN': headless_client_exe.full_path(),
-      'LOCK_CLIENT_BIN': session_lock_client_exe.full_path(),
-      'SCREENCOPY_CLIENT_BIN': screencopy_client_exe.full_path(),
-      'EXT_IMAGE_COPY_CLIENT_BIN': ext_image_copy_client_exe.full_path(),
-    },
-    timeout: 60,
-    suite: 'contract',
-  )
-
-  contract_test = find_program('contract_test.sh')
-  contract_multimonitor_test = find_program('contract_multimonitor.sh')
-  contract_three_monitor_test = find_program('contract_three_monitor.sh')
-  contract_restart_cleanup_test = find_program('contract_restart_cleanup.sh')
-  contract_floating_close_test = find_program('contract_floating_close.sh')
-
-  test(
-    'contract',
-    contract_test,
-    depends: [shale_exe, shalec_exe, headless_client_exe],
-    env: {
-      'SHALE_BIN': shale_exe.full_path(),
-      'SHALEC_BIN': shalec_exe.full_path(),
-      'HEADLESS_CLIENT_BIN': headless_client_exe.full_path(),
-    },
-    timeout: 60,
-    suite: 'contract',
-  )
-  test(
-    'exit_check_contract',
-    find_program('exit_check_contract.sh'),
-    depends: [shale_exe, shalec_exe],
-    env: {
-      'SHALE_BIN': shale_exe.full_path(),
-      'SHALEC_BIN': shalec_exe.full_path(),
-    },
-    timeout: 60,
-    suite: 'contract',
-  )
-  test(
-    'contract_multimonitor',
-    contract_multimonitor_test,
-    depends: [shale_exe, shalec_exe, headless_client_exe],
-    env: {
-      'SHALE_BIN': shale_exe.full_path(),
-      'SHALEC_BIN': shalec_exe.full_path(),
-      'HEADLESS_CLIENT_BIN': headless_client_exe.full_path(),
-    },
-    timeout: 60,
-    suite: 'contract',
-  )
-  test(
-    'contract_three_monitor',
-    contract_three_monitor_test,
-    depends: [shale_exe, shalec_exe, headless_client_exe],
-    env: {
-      'SHALE_BIN': shale_exe.full_path(),
-      'SHALEC_BIN': shalec_exe.full_path(),
-      'HEADLESS_CLIENT_BIN': headless_client_exe.full_path(),
-    },
-    timeout: 60,
-    suite: 'contract',
-  )
-  test(
-    'contract_restart_cleanup',
-    contract_restart_cleanup_test,
-    depends: [shale_exe, shalec_exe],
-    env: {
-      'SHALE_BIN': shale_exe.full_path(),
-      'SHALEC_BIN': shalec_exe.full_path(),
-    },
-    timeout: 60,
-    suite: 'contract',
-  )
-  test(
-    'reference_config_contract',
-    find_program('reference_config_contract.py'),
-    depends: [shale_exe, shalec_exe],
-    env: {
-      'SHALE_BIN': shale_exe.full_path(),
-      'SHALEC_BIN': shalec_exe.full_path(),
-    },
-    timeout: 60,
-    suite: 'contract',
-  )
-  test(
-    'monitor_mirror_contract',
-    find_program('monitor_mirror_contract.py'),
-    depends: [shale_exe, shalec_exe, headless_client_exe, session_lock_client_exe],
-    env: {
-      'SHALE_BIN': shale_exe.full_path(),
-      'SHALEC_BIN': shalec_exe.full_path(),
-      'HEADLESS_CLIENT_BIN': headless_client_exe.full_path(),
-      'LOCK_CLIENT_BIN': session_lock_client_exe.full_path(),
-    },
-    timeout: 60,
-    suite: 'contract',
-  )
-  test(
-    'keyboard_move_contract',
-    find_program('keyboard_move_contract.py'),
-    depends: [shale_exe, shalec_exe, headless_client_exe, input_driver_exe],
-    env: {
-      'SHALE_BIN': shale_exe.full_path(),
-      'SHALEC_BIN': shalec_exe.full_path(),
-      'HEADLESS_CLIENT_BIN': headless_client_exe.full_path(),
-      'INPUT_DRIVER_BIN': input_driver_exe.full_path(),
-    },
-    timeout: 60,
-    suite: 'contract',
-  )
-  test(
-    'contract_floating_close',
-    contract_floating_close_test,
-    depends: [shale_exe, shalec_exe, headless_client_exe],
-    env: {
-      'SHALE_BIN': shale_exe.full_path(),
-      'SHALEC_BIN': shalec_exe.full_path(),
-      'HEADLESS_CLIENT_BIN': headless_client_exe.full_path(),
-    },
-    timeout: 60,
-    suite: 'contract',
-  )
-
+  # One row per headless-compositor contract test. `bins` names the helper executables (they become
+  # env vars and build deps); `env` adds fixed variables; `x11` runs it through x11_retry.sh.
+  # Each contract_* family is one compositor process: fragments in test/contract/ run in the
+  # given order (see test/contract_test.sh), so a family names every fragment it depends on.
   slow_listen = shared_library('slow_listen', 'slow_listen.c')
-  test(
-    'ipc_second_instance',
-    find_program('contract_ipc_second_instance.sh'),
-    depends: [shale_exe, shalec_exe, slow_listen],
-    env: {
-      'SHALE_BIN': shale_exe.full_path(),
-      'SHALEC_BIN': shalec_exe.full_path(),
-      'SLOW_LISTEN_SO': slow_listen.full_path(),
-    },
-    timeout: 60,
-    suite: 'contract',
-  )
-
-  layer_popup_parent_test = find_program('layer_popup_parent.sh')
-  test(
-    'layer_popup_parent',
-    layer_popup_parent_test,
-    depends: [shale_exe, shalec_exe, layer_shell_client_exe],
-    env: {
-      'SHALE_BIN': shale_exe.full_path(),
-      'SHALEC_BIN': shalec_exe.full_path(),
-      'LAYER_SHELL_CLIENT_BIN': layer_shell_client_exe.full_path(),
-    },
-    timeout: 60,
-    suite: 'contract',
-  )
-
-  test('layer_shell_smoke', find_program('layer_shell_smoke.sh'),
-    depends: [shale_exe, shalec_exe, layer_shell_client_exe, headless_client_exe],
-    env: {
-      'SHALE_BIN': shale_exe.full_path(),
-      'SHALEC_BIN': shalec_exe.full_path(),
-      'LAYER_SHELL_CLIENT_BIN': layer_shell_client_exe.full_path(),
-      'HEADLESS_CLIENT_BIN': headless_client_exe.full_path(),
-    },
-    timeout: 60, suite: 'contract')
-
-  screencopy_smoke_test = find_program('screencopy_smoke.sh')
-  test(
-    'screencopy_smoke',
-    screencopy_smoke_test,
-    depends: [shale_exe, shalec_exe, screencopy_client_exe],
-    env: {
-      'SHALE_BIN': shale_exe.full_path(),
-      'SHALEC_BIN': shalec_exe.full_path(),
-      'SCREENCOPY_CLIENT_BIN': screencopy_client_exe.full_path(),
-    },
-    timeout: 60,
-    suite: 'contract',
-  )
-
-  ext_image_copy_smoke_test = find_program('ext_image_copy_smoke.sh')
-  test(
-    'ext_image_copy_smoke',
-    ext_image_copy_smoke_test,
-    depends: [shale_exe, shalec_exe, headless_client_exe, ext_image_copy_client_exe],
-    env: {
-      'SHALE_BIN': shale_exe.full_path(),
-      'SHALEC_BIN': shalec_exe.full_path(),
-      'HEADLESS_CLIENT_BIN': headless_client_exe.full_path(),
-      'EXT_IMAGE_COPY_CLIENT_BIN': ext_image_copy_client_exe.full_path(),
-    },
-    timeout: 60,
-    suite: 'contract',
-  )
-
-  test('ext_output_image_copy_smoke', ext_image_copy_smoke_test,
-    suite: 'contract', timeout: 30,
-    depends: [shale_exe, shalec_exe, headless_client_exe, ext_image_copy_client_exe],
-    env: {'SHALE_BIN': shale_exe.full_path(), 'SHALEC_BIN': shalec_exe.full_path(),
-          'HEADLESS_CLIENT_BIN': headless_client_exe.full_path(),
-          'EXT_IMAGE_COPY_CLIENT_BIN': ext_image_copy_client_exe.full_path(),
-          'SHALE_CAPTURE_OUTPUT': '1'})
-
-  security_context_smoke_test = find_program('security_context_smoke.sh')
-  test(
-    'security_context_smoke',
-    security_context_smoke_test,
-    depends: [shale_exe, shalec_exe, security_context_client_exe],
-    env: {
-      'SHALE_BIN': shale_exe.full_path(),
-      'SHALEC_BIN': shalec_exe.full_path(),
-      'SECURITY_CONTEXT_CLIENT_BIN': security_context_client_exe.full_path(),
-    },
-    timeout: 60,
-    suite: 'contract',
-  )
-endif
-
-if xcb.found()
-  x11_client_exe = executable(
-    'x11_client',
-    files('x11_client.c'),
-    dependencies: [xcb],
-  )
-
-  test('x11_tool_input_render', find_program('x11_tool_contract.py'),
-    suite: 'contract', timeout: 30,
-    depends: [shale_exe, shalec_exe, input_driver_exe, x11_client_exe],
-    env: {'SHALE_BIN': shale_exe.full_path(), 'SHALEC_BIN': shalec_exe.full_path(),
-          'INPUT_DRIVER_BIN': input_driver_exe.full_path(), 'X11_CLIENT_BIN': x11_client_exe.full_path()})
-  contract_xwayland_test = find_program('contract_xwayland.sh')
-  test(
-    'contract_xwayland_startup',
-    contract_xwayland_test,
-    depends: [shale_exe, shalec_exe, x11_client_exe, ext_image_copy_client_exe],
-    env: {
-      'SHALE_BIN': shale_exe.full_path(),
-      'SHALEC_BIN': shalec_exe.full_path(),
-      'X11_CLIENT_BIN': x11_client_exe.full_path(),
-      'EXT_IMAGE_COPY_CLIENT_BIN': ext_image_copy_client_exe.full_path(),
-      'SHALE_XWAYLAND_USE_STARTUP': '1',
-    },
-    timeout: 60, suite: 'contract',
-  )
-  test(
-    'contract_xwayland',
-    contract_xwayland_test,
-    depends: [shale_exe, shalec_exe, x11_client_exe, ext_image_copy_client_exe],
-    env: {
-      'SHALE_BIN': shale_exe.full_path(),
-      'SHALEC_BIN': shalec_exe.full_path(),
-      'X11_CLIENT_BIN': x11_client_exe.full_path(),
-      'EXT_IMAGE_COPY_CLIENT_BIN': ext_image_copy_client_exe.full_path(),
-    },
-    timeout: 60,
-    suite: 'contract',
-  )
+  contract_bins = {
+    'HEADLESS_CLIENT_BIN': headless_client_exe,
+    'INPUT_DRIVER_BIN': input_driver_exe,
+    'LAYER_SHELL_CLIENT_BIN': layer_shell_client_exe,
+    'LOCK_CLIENT_BIN': session_lock_client_exe,
+    'SCREENCOPY_CLIENT_BIN': screencopy_client_exe,
+    'EXT_IMAGE_COPY_CLIENT_BIN': ext_image_copy_client_exe,
+    'SECURITY_CONTEXT_CLIENT_BIN': security_context_client_exe,
+    'SLOW_LISTEN_SO': slow_listen,
+  }
+  headless = ['HEADLESS_CLIENT_BIN']
+  contract_families = {
+    'contract_tree': ['overview', 'query', 'desktop', 'config', 'wm', 'rule', 'scratchpad', 'node', 'transient'],
+    'contract_events': ['subscribe', 'reload', 'queue'],
+    'contract_monitor': ['overview', 'query', 'desktop', 'monitor', 'monitor_hotplug', 'hotplug_park', 'hotplug_collapse'],
+    'contract_ipc': ['framing', 'client_kill', 'unknown', 'waybar'],
+    'contract_groups': ['daily_bugs', 'group'],
+    'contract_restart': ['wm_restart_hard'],
+  }
+  contract_tests = []
+  foreach name, fragments : contract_families
+    contract_tests += {'name': name, 'prog': 'contract_test.sh', 'args': fragments, 'bins': headless}
+  endforeach
+  contract_tests += [
+    {'name': 'session_lock_contract', 'prog': 'session_lock_contract.py',
+     'bins': headless + ['LOCK_CLIENT_BIN', 'SCREENCOPY_CLIENT_BIN', 'EXT_IMAGE_COPY_CLIENT_BIN']},
+    {'name': 'exit_check_contract', 'prog': 'exit_check_contract.sh', 'bins': []},
+    {'name': 'contract_multimonitor', 'prog': 'contract_multimonitor.sh', 'bins': headless},
+    {'name': 'contract_three_monitor', 'prog': 'contract_three_monitor.sh', 'bins': headless},
+    {'name': 'contract_restart_cleanup', 'prog': 'contract_restart_cleanup.sh', 'bins': []},
+    {'name': 'reference_config_contract', 'prog': 'reference_config_contract.py', 'bins': []},
+    {'name': 'monitor_mirror_contract', 'prog': 'monitor_mirror_contract.py', 'bins': headless + ['LOCK_CLIENT_BIN']},
+    {'name': 'keyboard_move_contract', 'prog': 'keyboard_move_contract.py', 'bins': headless + ['INPUT_DRIVER_BIN']},
+    {'name': 'contract_floating_close', 'prog': 'contract_floating_close.sh', 'bins': headless},
+    {'name': 'ipc_second_instance', 'prog': 'contract_ipc_second_instance.sh', 'bins': ['SLOW_LISTEN_SO']},
+    {'name': 'layer_popup_parent', 'prog': 'layer_popup_parent.sh', 'bins': ['LAYER_SHELL_CLIENT_BIN']},
+    {'name': 'layer_shell_smoke', 'prog': 'layer_shell_smoke.sh', 'bins': ['LAYER_SHELL_CLIENT_BIN'] + headless},
+    {'name': 'screencopy_smoke', 'prog': 'screencopy_smoke.sh', 'bins': ['SCREENCOPY_CLIENT_BIN']},
+    {'name': 'ext_image_copy_smoke', 'prog': 'ext_image_copy_smoke.sh', 'bins': headless + ['EXT_IMAGE_COPY_CLIENT_BIN']},
+    {'name': 'ext_output_image_copy_smoke', 'prog': 'ext_image_copy_smoke.sh', 'timeout': 30,
+     'bins': headless + ['EXT_IMAGE_COPY_CLIENT_BIN'], 'env': {'SHALE_CAPTURE_OUTPUT': '1'}},
+    {'name': 'security_context_smoke', 'prog': 'security_context_smoke.sh', 'bins': ['SECURITY_CONTEXT_CLIENT_BIN']},
+  ]
+  if xcb.found()
+    x11_client_exe = executable('x11_client', files('x11_client.c'), dependencies: [xcb])
+    contract_bins += {'PATTERN_CLIENT_BIN': pattern_client_exe, 'OVERLAY_CLIENT_BIN': overlay_client_exe,
+                      'X11_CLIENT_BIN': x11_client_exe}
+    overlay = ['INPUT_DRIVER_BIN', 'OVERLAY_CLIENT_BIN']
+    xwayland = ['X11_CLIENT_BIN', 'EXT_IMAGE_COPY_CLIENT_BIN']
+    contract_tests += [
+      {'name': 'screenshot_workflow', 'prog': 'screenshot_workflow.py', 'timeout': 30,
+       'bins': ['INPUT_DRIVER_BIN', 'PATTERN_CLIENT_BIN']},
+      {'name': 'desktop_session_cleanup', 'prog': 'desktop_session_cleanup.py', 'timeout': 30, 'bins': []},
+      {'name': 'x11_overlay_input_render', 'prog': 'x11_overlay_contract.py', 'timeout': 30, 'x11': true, 'bins': overlay},
+      {'name': 'x11_popup_lifecycle', 'prog': 'x11_overlay_contract.py', 'timeout': 30, 'x11': true, 'bins': overlay,
+       'env': {'SHALE_OVERLAY_MENU': '1'}},
+      {'name': 'x11_tool_input_render', 'prog': 'x11_tool_contract.py', 'timeout': 30, 'x11': true,
+       'bins': ['INPUT_DRIVER_BIN', 'X11_CLIENT_BIN']},
+      {'name': 'contract_xwayland_startup', 'prog': 'contract_xwayland.sh', 'x11': true, 'bins': xwayland,
+       'env': {'SHALE_XWAYLAND_USE_STARTUP': '1'}},
+      {'name': 'contract_xwayland', 'prog': 'contract_xwayland.sh', 'x11': true, 'bins': xwayland},
+    ]
+  endif
+  x11_retry = find_program('x11_retry.sh')
+  foreach t : contract_tests
+    env = {'SHALE_BIN': shale_exe.full_path(), 'SHALEC_BIN': shalec_exe.full_path()}
+    deps = [shale_exe, shalec_exe]
+    foreach key : t['bins']
+      env += {key: contract_bins[key].full_path()}
+      deps += contract_bins[key]
+    endforeach
+    env += t.get('env', {})
+    prog = find_program(t['prog'])
+    args = t.get('args', [])
+    if t.get('x11', false)
+      args = [t['name'], prog.full_path()] + args
+      prog = x11_retry
+    endif
+    test(t['name'], prog, args: args, depends: deps, env: env, timeout: t.get('timeout', 60), suite: 'contract')
+  endforeach
 endif
 
 session_environment_probe = executable('session_environment_probe',

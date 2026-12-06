@@ -10,7 +10,7 @@ It enters `nix develop` when needed; `DEV=` uses the host tools.
 | Lint (clang-tidy, Nix, workflows) | `make lint` | a build | 10 s | yes |
 | Static analyzer | `make analyze` | a build | 1 min | yes |
 | Unit | `make test-unit` | none | 5 s | yes |
-| Contract (headless IPC and protocol) | `make test-contract` | software renderer, no display | 20 s | blocked (shale-bf9.17: no udmabuf on hosted runners) |
+| Contract (headless IPC and protocol) | `make test-contract` | software renderer, no display | 12 s | blocked (shale-bf9.17: no udmabuf on hosted runners) |
 | Merge gate: quick, lint, unit | `make check` | none | about 30 s | pre-push hook |
 | Everything above, plus contract, analyzer, sanitizers | `make check-full` | as contract | about 3 min | no |
 | Sanitizers (ASan, UBSan, unit) | `make sanitize` | none | 1 min | yes |
@@ -104,7 +104,7 @@ SceneFX scene path. Report renderer setup failures explicitly.
 
 When `wayland-client` is available, Meson registers:
 
-- `contract`, the shared-session subject fragments;
+- `contract_tree`, `contract_events`, `contract_monitor`, `contract_ipc`, `contract_groups`, `contract_restart`: the subject fragments of `test/contract/`, one compositor process for each family (families in `test/meson.build`);
 - `contract_multimonitor`, `contract_three_monitor`;
 - `contract_restart_cleanup`, `contract_floating_close`, `exit_check_contract`;
 - `screencopy_smoke`, `ext_image_copy_smoke`, `security_context_smoke`;

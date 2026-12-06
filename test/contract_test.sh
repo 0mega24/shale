@@ -5,9 +5,9 @@
 # subject/verb pair is scripted here -- see the archived project notes Phase 3 scope
 # notes for what's covered.
 #
-# Split by subject under test/contract/ so a failure points at one command
-# family; each fragment is sourced in turn and shares this script's shell
-# state (FAILURES, SHALEC_BIN, SHALE_PID, etc).
+# Split by subject under test/contract/. Usage: contract_test.sh <fragment>...; test/meson.build
+# registers one meson test per family. Fragments are sourced in turn and share this script's
+# shell state (FAILURES, SHALEC_BIN, SHALE_PID, etc).
 set -u
 
 SCRIPT_DIR="$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)"
@@ -43,36 +43,12 @@ trap cleanup EXIT INT TERM
 
 shale_start "$SHALE_BIN"
 
-. "$SCRIPT_DIR/contract/overview.sh"
-. "$SCRIPT_DIR/contract/query.sh"
-. "$SCRIPT_DIR/contract/desktop.sh"
-. "$SCRIPT_DIR/contract/config.sh"
-. "$SCRIPT_DIR/contract/wm.sh"
-. "$SCRIPT_DIR/contract/rule.sh"
-. "$SCRIPT_DIR/contract/subscribe.sh"
-. "$SCRIPT_DIR/contract/reload.sh"
-. "$SCRIPT_DIR/contract/queue.sh"
-. "$SCRIPT_DIR/contract/monitor.sh"
-. "$SCRIPT_DIR/contract/monitor_hotplug.sh"
-. "$SCRIPT_DIR/contract/hotplug_park.sh"
-. "$SCRIPT_DIR/contract/hotplug_collapse.sh"
-. "$SCRIPT_DIR/contract/scratchpad.sh"
-. "$SCRIPT_DIR/contract/node.sh"
-. "$SCRIPT_DIR/contract/transient.sh"
-. "$SCRIPT_DIR/contract/waybar.sh"
-. "$SCRIPT_DIR/contract/framing.sh"
-. "$SCRIPT_DIR/contract/client_kill.sh"
-. "$SCRIPT_DIR/contract/unknown.sh"
-
-# Runs after every other subject fragment: declares/activates roles and
-# groups and creates its own desktops, which would otherwise disturb the
-# fixed desktop-ring/window assumptions baked into the fragments above.
-. "$SCRIPT_DIR/contract/daily_bugs.sh"
-. "$SCRIPT_DIR/contract/group.sh"
-
-# Must run last: wm -R disconnects clients and re-execs the process, so
-# nothing after it can assume prior state (see contract/wm_restart_hard.sh).
-. "$SCRIPT_DIR/contract/wm_restart_hard.sh"
+# Fragments run in the order given. wm_restart_hard re-execs the process (see that fragment),
+# so it must be last; daily_bugs and group create their own desktops, so they go after the
+# fragments that assume the fixed desktop ring.
+for fragment in "$@"; do
+	. "$SCRIPT_DIR/contract/$fragment.sh"
+done
 
 shale_stop_and_check "$SHALE_PID" "$SHALE_LOG"
 SHALE_PID=""
