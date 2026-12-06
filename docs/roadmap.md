@@ -102,6 +102,13 @@ A change with a narrower gate can start when its prerequisite ids are closed.
 
 Each scope or gate change has a dated entry here. Design rationale is in [design notes](design-notes.md).
 
+### 2026-12-06: counted retry for the six Xwayland tests (shale-ill.2, shale-7ak, shale-tzy.1.9)
+
+The six Xwayland tests in docs/known-issues.md run through `test/x11_retry.sh`: one rerun, a
+`RETRY <name>` line in the log, the timeout doubled. No other test gets a retry. Reason: the
+upstream wlroots xwm stall (shale-t4k) hit most CI runs once CI ran the pixel tests, and a hidden
+retry would hide new flakes. Remove the retry when shale-t4k is fixed upstream.
+
 ### 2026-12-06: CI runs in the Nix dev shell (shale-ill.1)
 
 CI has three parallel jobs (check, contract, sanitize) that run `make` targets in the same Nix dev
