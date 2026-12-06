@@ -29,18 +29,14 @@ static void remove_global(void *d, struct wl_registry *r, uint32_t id) {
 static const struct wl_registry_listener registry_listener = {.global = global,
 							      .global_remove = remove_global};
 
-bool harness_conn_open(struct harness_conn *c, int fd, uint32_t seat_version,
-		       const struct wl_interface *extra, uint32_t extra_version) {
-	c->seat_version = seat_version;
-	c->extra_interface = extra;
-	c->extra_version = extra_version;
+bool harness_conn_open(struct harness_conn *c, int fd) {
 	c->display = wl_display_connect_to_fd(fd);
 	if (!c->display) {
 		return false;
 	}
 	wl_registry_add_listener(wl_display_get_registry(c->display), &registry_listener, c);
 	if (wl_display_roundtrip(c->display) < 0 || !c->compositor || !c->seat ||
-	    (extra && !c->extra)) {
+	    (c->extra_interface && !c->extra)) {
 		return false;
 	}
 	c->surface = wl_compositor_create_surface(c->compositor);

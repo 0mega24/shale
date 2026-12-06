@@ -57,9 +57,10 @@ static const struct wl_pointer_listener pointer_listener = {.enter = pointer_ent
 							    .leave = pointer_leave};
 static int child(struct harness_fds fds) {
 	int ready = fds.ready, go = fds.go;
-	static struct harness_conn conn;
-	if (!harness_conn_open(&conn, fds.displays[0], 1, &zwp_pointer_constraints_v1_interface,
-			       1)) {
+	static struct harness_conn conn = {.seat_version = 1,
+					   .extra_interface = &zwp_pointer_constraints_v1_interface,
+					   .extra_version = 1};
+	if (!harness_conn_open(&conn, fds.displays[0])) {
 		return 2;
 	}
 	struct wl_display *display = conn.display;

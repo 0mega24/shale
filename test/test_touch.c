@@ -117,7 +117,8 @@ static const struct wl_pointer_listener pointer_listener = {.enter = ptr_enter,
 /* Bind the globals and create one surface; wants_touch picks wl_touch
  * over wl_pointer so shale routes real touch or the pointer fallback. */
 static bool conn_open(struct conn *c, int fd, bool wants_touch) {
-	if (!harness_conn_open(&c->base, fd, 5, NULL, 0)) {
+	c->base.seat_version = 5;
+	if (!harness_conn_open(&c->base, fd)) {
 		return false;
 	}
 	if (wants_touch) {

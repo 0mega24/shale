@@ -13,7 +13,8 @@
 #define HARNESS_MAX_CLIENTS 2
 
 /* One client connection: wl_compositor, wl_seat, an optional extra global
- * and one surface. */
+ * and one surface. The caller sets seat_version, and extra_interface with
+ * extra_version when it wants the extra global. */
 struct harness_conn {
 	struct wl_display *display;
 	struct wl_compositor *compositor;
@@ -46,10 +47,8 @@ struct harness_fds {
 /* Runs in the child; its result is the exit status. */
 typedef int (*harness_child_fn)(struct harness_fds fds);
 
-/* Binds wl_compositor, wl_seat at seat_version and extra (when not NULL) at
- * extra_version, then creates one surface. */
-bool harness_conn_open(struct harness_conn *c, int fd, uint32_t seat_version,
-		       const struct wl_interface *extra, uint32_t extra_version);
+/* Binds the globals of c, then creates one surface. */
+bool harness_conn_open(struct harness_conn *c, int fd);
 
 bool harness_start(struct client_harness *h, struct shale_server *server, unsigned clients,
 		   harness_child_fn child);
