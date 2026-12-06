@@ -167,6 +167,129 @@ static void slow_reader(void) {
 	close(fds[1]);
 }
 
+/* The terse stream is the bspwm-compatible contract status bars parse (docs/ipc.md event
+ * catalogue). A subscriber without a filter gets every event, each followed by a report. */
+static void terse_catalogue(void) {
+	struct shale_server server = {0};
+	server_init(&server);
+	shale_monitor_add_desktop(&server, server.mon, "web");
+	struct shale_toplevel top = {0};
+	struct shale_node leaf = {.client = &top,
+				  .state = NODE_FLOATING,
+				  .flags = NODE_FLAG_URGENT | NODE_FLAG_LOCKED | NODE_FLAG_MARKED};
+	top.node = &leaf;
+	server.mon->desk->root = &leaf;
+	server.mon->desk->layout = DESKTOP_MONOCLE;
+	server.focused_toplevel = &top;
+	struct shale_ipc_connection conn = {.subscribed = true};
+	int fds[2];
+	assert(socketpair(AF_UNIX, SOCK_STREAM | SOCK_CLOEXEC, 0, fds) == 0);
+	conn.fd = fds[0];
+	wl_list_insert(&server.ipc.connections, &conn.link);
+	static const struct {
+		struct shale_event event;
+		const char *line;
+	} cases[] = {
+	    {{.type = EVENT_MONITOR_CONNECT, .monitor_id = 2, .str_val = "DEL:U2720Q:ABC123"},
+	     "monitor_connect 0x2 DEL:U2720Q:ABC123"},
+	    {{.type = EVENT_MONITOR_DISCONNECT, .monitor_id = 2, .str_val = "DEL:U2720Q:ABC123"},
+	     "monitor_disconnect 0x2 DEL:U2720Q:ABC123"},
+	    {{.type = EVENT_MONITOR_FOCUS, .monitor_id = 2}, "monitor_focus 0x2"},
+	    {{.type = EVENT_MONITOR_PRIMARY, .monitor_id = 2, .str_val = "DEL:U2720Q:ABC123"},
+	     "monitor_primary 0x2 DEL:U2720Q:ABC123"},
+	    {{.type = EVENT_DESKTOP_FOCUS, .monitor_id = 2, .desktop_id = 0xa},
+	     "desktop_focus 0x2 0xa"},
+	    {{.type = EVENT_NODE_ADD,
+	      .monitor_id = 2,
+	      .desktop_id = 0xa,
+	      .node_id = 0x1c,
+	      .node_id_b = 0x1d},
+	     "node_add 0x2 0xa 0x1c 0x1d"},
+	    {{.type = EVENT_NODE_REMOVE, .monitor_id = 2, .desktop_id = 0xa, .node_id = 0x1c},
+	     "node_remove 0x2 0xa 0x1c"},
+	    {{.type = EVENT_NODE_SWAP,
+	      .monitor_id = 2,
+	      .desktop_id = 0xa,
+	      .node_id = 0x1c,
+	      .node_id_b = 0x2f},
+	     "node_swap 0x2 0xa 0x1c 0x2f"},
+	    {{.type = EVENT_NODE_TRANSFER,
+	      .monitor_id = 2,
+	      .desktop_id = 0xa,
+	      .node_id = 0x1c,
+	      .monitor_id_b = 3,
+	      .desktop_id_b = 0xb,
+	      .node_id_b = 0x2f},
+	     "node_transfer 0x2 0xa 0x1c 0x3 0xb 0x2f"},
+	    {{.type = EVENT_NODE_FOCUS, .monitor_id = 2, .desktop_id = 0xa, .node_id = 0x1c},
+	     "node_focus 0x2 0xa 0x1c"},
+	    {{.type = EVENT_NODE_ACTIVATE, .monitor_id = 2, .desktop_id = 0xa, .node_id = 0x1c},
+	     "node_activate 0x2 0xa 0x1c"},
+	    {{.type = EVENT_NODE_PRESEL,
+	      .monitor_id = 2,
+	      .desktop_id = 0xa,
+	      .node_id = 0x1c,
+	      .str_val = "east",
+	      .ratio = 0.62},
+	     "node_presel 0x2 0xa 0x1c east 0.62"},
+	    {{.type = EVENT_NODE_STACK, .node_id = 0x1c, .str_val = "above"},
+	     "node_stack 0x1c above"},
+	    {{.type = EVENT_NODE_GEOMETRY,
+	      .monitor_id = 2,
+	      .desktop_id = 0xa,
+	      .node_id = 0x1c,
+	      .geometry = {0, 0, 1920, 1080}},
+	     "node_geometry 0x2 0xa 0x1c 1920x1080+0+0"},
+	    {{.type = EVENT_NODE_STATE,
+	      .monitor_id = 2,
+	      .desktop_id = 0xa,
+	      .node_id = 0x1c,
+	      .str_val = "floating",
+	      .bool_val = true},
+	     "node_state 0x2 0xa 0x1c floating on"},
+	    {{.type = EVENT_NODE_FLAG,
+	      .monitor_id = 2,
+	      .desktop_id = 0xa,
+	      .node_id = 0x1c,
+	      .str_val = "urgent"},
+	     "node_flag 0x2 0xa 0x1c urgent off"},
+	    {{.type = EVENT_POINTER_ACTION,
+	      .monitor_id = 2,
+	      .desktop_id = 0xa,
+	      .node_id = 0x1c,
+	      .str_val = "move_begin"},
+	     "pointer_action 0x2 0xa 0x1c move_begin"},
+	    {{.type = EVENT_IDLE_STATE, .str_val = "dim"}, "idle_state dim"},
+	    {{.type = EVENT_ROLE_PARK, .monitor_id = 2, .str_val = "main"}, "role_park 0x2 main"},
+	    {{.type = EVENT_ROLE_COLLAPSE, .monitor_id = 2, .str_val = "main"},
+	     "role_collapse 0x2 main"},
+	    {{.type = EVENT_ROLE_MOVE_TO_FALLBACK, .monitor_id = 2, .str_val = "main"},
+	     "role_move_to_fallback 0x2 main"},
+	    {{.type = EVENT_ROLE_RESTORE, .monitor_id = 2, .str_val = "main"},
+	     "role_restore 0x2 main"},
+	};
+	/* Current desktop urgent (u), other free (F), monocle, focused floating with L and M. */
+	char report[64];
+	snprintf(report, sizeof(report), "report WM%xuDesktopFweb:LM:TF:GLM\n", server.mon->id);
+	for (size_t i = 0; i < sizeof(cases) / sizeof(cases[0]); i++) {
+		shale_ipc_emit(&server, (struct shale_event *)&cases[i].event);
+		char buf[512];
+		receive_line(fds[1], buf, sizeof(buf));
+		char *next = strchr(buf, '\n') + 1;
+		next[-1] = '\0';
+		if (strcmp(buf, cases[i].line) != 0 || strcmp(next, report) != 0) {
+			fprintf(stderr, "got: %s\n     %swant: %s\n     %s", buf, next,
+				cases[i].line, report);
+			assert(false);
+		}
+	}
+	wl_list_remove(&conn.link);
+	close(fds[0]);
+	close(fds[1]);
+	server.mon->desk->root = NULL;
+	server_finish(&server);
+}
+
 int main(void) {
 	struct shale_server server = {0};
 	wl_list_init(&server.ipc.connections);
@@ -219,10 +342,11 @@ int main(void) {
 		close(sockets[i][1]);
 	}
 	long_lines();
+	terse_catalogue();
 	slow_reader();
 	event_escapes_control_characters();
 	state_dump_escapes_control_characters();
-	puts("IPC: allocation budgets, mixed-format fanout, filtered reports, json escapes "
-	     "PASS");
+	puts("IPC: allocation budgets, mixed-format fanout, filtered reports, terse catalogue, "
+	     "json escapes PASS");
 	return 0;
 }
