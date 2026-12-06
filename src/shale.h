@@ -1558,14 +1558,15 @@ void shale_floating_update_desktop(struct shale_toplevel *toplevel);
 /* Helpers that tree.c shares with the tree_*.c files split from it. */
 #define BORDER_WIDTH 2
 bool shale_is_first_child(struct shale_node *n);
-int positive_or_one(int v);
-int positive_or_zero(int v);
 void scene_rect_color_apply_opacity(float color[4], double opacity);
 double desktop_effective_opacity(struct shale_server *server, struct shale_desktop *d);
-struct shale_node *make_node(struct shale_server *server);
+struct shale_node *shale_make_node(struct shale_server *server);
+void shale_corner_clips(int radius, int bw, struct fx_corner_radii radii[4],
+			struct clipped_region clips[4]);
 void update_feedback_corner_nodes(struct wlr_scene_rect *corner[4], const struct wlr_box *r,
 				  int radius, int bw, const float color[4]);
-void unlink_from_tree(struct shale_server *server, struct shale_desktop *d, struct shale_node *n);
+void shale_unlink_from_tree(struct shale_server *server, struct shale_desktop *d,
+			    struct shale_node *n);
 struct shale_desktop *config_desktop_for_node(struct shale_server *server, struct shale_node *n);
 int feedback_corner_radius(struct shale_server *server, struct shale_desktop *d,
 			   struct shale_isize size);

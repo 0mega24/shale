@@ -15,28 +15,16 @@ void destroy_queued_feedback(struct shale_node *n) {
 	shale_border_rects_apply(n->queued_border, n->queued_border_corner, SHALE_RECTS_DESTROY);
 }
 
-void update_feedback_corner_nodes(struct wlr_scene_rect *corner[4], const struct wlr_box *r,
-				  int radius, int bw, const float color[4]) {
-	if (radius <= 0) {
-		for (int i = 0; i < 4; i++) {
-			if (corner[i] != NULL) {
-				wlr_scene_node_set_enabled(&corner[i]->node, false);
-			}
-		}
-		return;
+/* Each corner rect rounds its outer arc and clips the inner arc so the border stays bw wide. */
+void shale_corner_clips(int radius, int bw, struct fx_corner_radii radii[4],
+			struct clipped_region clips[4]) {
+	radii[0] = corner_radii_new(radius, 0, 0, 0);
+	radii[1] = corner_radii_new(0, radius, 0, 0);
+	radii[2] = corner_radii_new(0, 0, radius, 0);
+	radii[3] = corner_radii_new(0, 0, 0, radius);
+	for (int i = 0; i < 4; i++) {
+		clips[i] = clipped_region_get_default();
 	}
-	struct fx_corner_radii radii[4] = {
-	    corner_radii_new(radius, 0, 0, 0),
-	    corner_radii_new(0, radius, 0, 0),
-	    corner_radii_new(0, 0, radius, 0),
-	    corner_radii_new(0, 0, 0, radius),
-	};
-	struct clipped_region clips[4] = {
-	    clipped_region_get_default(),
-	    clipped_region_get_default(),
-	    clipped_region_get_default(),
-	    clipped_region_get_default(),
-	};
 	int inner_radius = positive_or_zero(radius - bw);
 	if (inner_radius > 0) {
 		clips[0] = (struct clipped_region){
@@ -56,6 +44,21 @@ void update_feedback_corner_nodes(struct wlr_scene_rect *corner[4], const struct
 		    .corners = corner_radii_new(0, 0, 0, inner_radius),
 		};
 	}
+}
+
+void update_feedback_corner_nodes(struct wlr_scene_rect *corner[4], const struct wlr_box *r,
+				  int radius, int bw, const float color[4]) {
+	if (radius <= 0) {
+		for (int i = 0; i < 4; i++) {
+			if (corner[i] != NULL) {
+				wlr_scene_node_set_enabled(&corner[i]->node, false);
+			}
+		}
+		return;
+	}
+	struct fx_corner_radii radii[4];
+	struct clipped_region clips[4];
+	shale_corner_clips(radius, bw, radii, clips);
 	int x[4] = {r->x, r->x + r->width - radius, r->x + r->width - radius, r->x};
 	int y[4] = {r->y, r->y, r->y + r->height - radius, r->y + r->height - radius};
 	for (int i = 0; i < 4; i++) {

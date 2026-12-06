@@ -5,6 +5,7 @@
 #include <wlr/types/wlr_compositor.h>
 #include <scenefx/types/wlr_scene.h>
 
+#include "geometry.h"
 #include "shale.h"
 
 static double clamp_opacity(double opacity) {
@@ -411,21 +412,19 @@ static void dim_overlay_update(struct shale_toplevel *toplevel, struct shale_des
 		toplevel->dim_overlay->node.data = toplevel;
 		toplevel->dim_overlay->accepts_input = false;
 	}
-	{
-		const char *dim_color_key = "dim_inactive.unfocused_color";
-		if (urgent) {
-			dim_color_key = "dim_inactive.urgent_color";
-		}
-		float dim_color[4];
-		shale_config_get_color_for_desktop(server, d, dim_color_key, dim_color);
-		double dim_alpha = focused ? 0.0 : shale_toplevel_effective_dim_inactive(toplevel);
-		dim_color[3] = (float)(dim_color[3] * dim_alpha);
-		wlr_scene_rect_set_color(toplevel->dim_overlay, dim_color);
-		wlr_scene_rect_set_size(toplevel->dim_overlay, r.width, r.height);
-		wlr_scene_rect_set_corner_radii(toplevel->dim_overlay, corner_radii_all(radius));
-		wlr_scene_node_set_position(&toplevel->dim_overlay->node, -bw, -bw);
-		wlr_scene_node_raise_to_top(&toplevel->dim_overlay->node);
+	const char *dim_color_key = "dim_inactive.unfocused_color";
+	if (urgent) {
+		dim_color_key = "dim_inactive.urgent_color";
 	}
+	float dim_color[4];
+	shale_config_get_color_for_desktop(server, d, dim_color_key, dim_color);
+	double dim_alpha = focused ? 0.0 : shale_toplevel_effective_dim_inactive(toplevel);
+	dim_color[3] = (float)(dim_color[3] * dim_alpha);
+	wlr_scene_rect_set_color(toplevel->dim_overlay, dim_color);
+	wlr_scene_rect_set_size(toplevel->dim_overlay, r.width, r.height);
+	wlr_scene_rect_set_corner_radii(toplevel->dim_overlay, corner_radii_all(radius));
+	wlr_scene_node_set_position(&toplevel->dim_overlay->node, -bw, -bw);
+	wlr_scene_node_raise_to_top(&toplevel->dim_overlay->node);
 }
 
 static void border_edges_place(struct shale_toplevel *toplevel, struct wlr_box r, int bw,
@@ -474,37 +473,9 @@ static void border_corners_place(struct shale_toplevel *toplevel, struct wlr_box
 				 int radius, const float color[4]) {
 	int content_x = r.x + bw;
 	int content_y = r.y + bw;
-	struct fx_corner_radii radii[4] = {
-	    corner_radii_new(radius, 0, 0, 0),
-	    corner_radii_new(0, radius, 0, 0),
-	    corner_radii_new(0, 0, radius, 0),
-	    corner_radii_new(0, 0, 0, radius),
-	};
-	struct clipped_region clips[4] = {
-	    clipped_region_get_default(),
-	    clipped_region_get_default(),
-	    clipped_region_get_default(),
-	    clipped_region_get_default(),
-	};
-	int inner_radius = positive_or_zero(radius - bw);
-	if (inner_radius > 0) {
-		clips[0] = (struct clipped_region){
-		    .area = {bw, bw, inner_radius, inner_radius},
-		    .corners = corner_radii_new(inner_radius, 0, 0, 0),
-		};
-		clips[1] = (struct clipped_region){
-		    .area = {0, bw, inner_radius, inner_radius},
-		    .corners = corner_radii_new(0, inner_radius, 0, 0),
-		};
-		clips[2] = (struct clipped_region){
-		    .area = {0, 0, inner_radius, inner_radius},
-		    .corners = corner_radii_new(0, 0, inner_radius, 0),
-		};
-		clips[3] = (struct clipped_region){
-		    .area = {bw, 0, inner_radius, inner_radius},
-		    .corners = corner_radii_new(0, 0, 0, inner_radius),
-		};
-	}
+	struct fx_corner_radii radii[4];
+	struct clipped_region clips[4];
+	shale_corner_clips(radius, bw, radii, clips);
 	int corner_x[4] = {
 	    r.x - content_x,
 	    r.x + r.width - radius - content_x,

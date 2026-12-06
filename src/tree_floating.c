@@ -1,5 +1,6 @@
 #include <scenefx/types/wlr_scene.h>
 
+#include "geometry.h"
 #include "shale.h"
 
 static double clamp_ratio(double ratio, double fallback) {

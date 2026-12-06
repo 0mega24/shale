@@ -1,13 +1,7 @@
-#include <assert.h>
-#include <fnmatch.h>
-#include <math.h>
 #include <stdlib.h>
 #include <stdio.h>
 #include <string.h>
-#include <scenefx/types/fx/clipped_region.h>
-#include <wlr/types/wlr_compositor.h>
 #include <wlr/types/wlr_output.h>
-#include <wlr/util/log.h>
 #include <scenefx/types/wlr_scene.h>
 
 #include "geometry.h"
@@ -23,20 +17,6 @@ bool shale_is_first_child(struct shale_node *n) {
 
 static bool shale_is_second_child(struct shale_node *n) {
 	return n != NULL && n->parent != NULL && n->parent->second_child == n;
-}
-
-int positive_or_one(int v) {
-	if (v > 0) {
-		return v;
-	}
-	return 1;
-}
-
-int positive_or_zero(int v) {
-	if (v > 0) {
-		return v;
-	}
-	return 0;
 }
 
 void scene_rect_color_apply_opacity(float color[4], double opacity) {
@@ -284,7 +264,7 @@ void shale_circulate_leaves(struct shale_desktop *d, enum shale_circulate_dir di
 	free((void *)leaves);
 }
 
-struct shale_node *make_node(struct shale_server *server) {
+struct shale_node *shale_make_node(struct shale_server *server) {
 	struct shale_node *n = shale_xcalloc(1, sizeof(*n));
 	n->split_ratio = shale_config_get_double(server, "split_ratio", 0.5);
 	n->split_type = TYPE_VERTICAL;
@@ -300,7 +280,7 @@ static struct shale_node *chain_equal_splits(struct shale_server *server,
 	if (index == count - 1) {
 		return leaves[index];
 	}
-	struct shale_node *c = make_node(server);
+	struct shale_node *c = shale_make_node(server);
 	c->split_type = split_type;
 	c->split_ratio = 1.0 / (count - index);
 	c->first_child = leaves[index];
@@ -400,7 +380,7 @@ bool shale_tree_add_floating_toplevel_on_desktop(struct shale_server *server,
 	if (server == NULL || toplevel == NULL || d == NULL || toplevel->node != NULL) {
 		return false;
 	}
-	struct shale_node *n = make_node(server);
+	struct shale_node *n = shale_make_node(server);
 	if (n == NULL) {
 		return false;
 	}
@@ -471,7 +451,8 @@ struct shale_desktop *shale_node_owning_desktop(struct shale_server *server, str
 }
 
 /* The detached node survives, but its parent is freed and root can change. */
-void unlink_from_tree(struct shale_server *server, struct shale_desktop *d, struct shale_node *n) {
+void shale_unlink_from_tree(struct shale_server *server, struct shale_desktop *d,
+			    struct shale_node *n) {
 	struct shale_node *p = n->parent;
 
 	if (p == NULL) {
@@ -516,7 +497,7 @@ static void insert_node_into_tree(struct shale_server *server, struct shale_desk
 	if (f == NULL) {
 		d->root = n;
 	} else {
-		struct shale_node *c = make_node(server);
+		struct shale_node *c = shale_make_node(server);
 		struct shale_node *p = f->parent;
 		bool f_was_first_child = shale_is_first_child(f);
 
@@ -623,7 +604,7 @@ void shale_tree_insert_toplevel_on_desktop(struct shale_server *server,
 		}
 	}
 
-	struct shale_node *n = make_node(server);
+	struct shale_node *n = shale_make_node(server);
 	n->client = toplevel;
 	toplevel->node = n;
 	insert_node_into_tree(server, d, n);
@@ -646,7 +627,7 @@ void shale_tree_remove_toplevel(struct shale_server *server, struct shale_toplev
 	}
 	bool removed_focus = d->focus == n;
 	uint32_t removed_id = n->id;
-	unlink_from_tree(server, d, n);
+	shale_unlink_from_tree(server, d, n);
 	shale_history_remove(n);
 
 	shale_presel_free(server, n);
@@ -672,7 +653,7 @@ bool shale_tree_detach_toplevel(struct shale_server *server, struct shale_toplev
 		d = shale_focused_desktop(server);
 	}
 	n->saved_geometry = n->rectangle;
-	unlink_from_tree(server, d, n);
+	shale_unlink_from_tree(server, d, n);
 	n->parent = NULL;
 	n->first_child = NULL;
 	n->second_child = NULL;
@@ -730,7 +711,7 @@ void shale_tree_remove_floating_toplevel(struct shale_server *server,
 }
 
 void shale_tree_insert_receptacle(struct shale_server *server) {
-	struct shale_node *n = make_node(server);
+	struct shale_node *n = shale_make_node(server);
 	insert_node_into_tree(server, shale_focused_desktop(server), n);
 }
 
@@ -746,7 +727,7 @@ bool shale_tree_insert_void(struct shale_server *server, struct shale_node *targ
 	if (target != NULL) {
 		d->focus = target;
 	}
-	struct shale_node *n = make_node(server);
+	struct shale_node *n = shale_make_node(server);
 	insert_node_into_tree(server, d, n);
 	d->focus = n;
 	if (prev_focus != NULL) {
@@ -783,7 +764,7 @@ bool shale_tree_split_leaf_even(struct shale_server *server, enum shale_dir dir,
 		if (i == target_index) {
 			leaves[i] = target;
 		} else {
-			leaves[i] = make_node(server);
+			leaves[i] = shale_make_node(server);
 		}
 		if (i != target_index) {
 			leaves[i]->accepts_next_client = true;
@@ -844,7 +825,7 @@ void shale_tree_merge_desktops(struct shale_server *server, struct shale_desktop
 		return;
 	}
 
-	struct shale_node *c = make_node(server);
+	struct shale_node *c = shale_make_node(server);
 	if (dest->root->rectangle.width >= dest->root->rectangle.height) {
 		c->split_type = TYPE_VERTICAL;
 	} else {
@@ -926,7 +907,7 @@ bool shale_tree_move_toplevel_to_desktop(struct shale_server *server,
 	}
 
 	shale_presel_free(server, n);
-	unlink_from_tree(server, src, n);
+	shale_unlink_from_tree(server, src, n);
 	n->parent = NULL;
 	n->first_child = NULL;
 	n->second_child = NULL;
@@ -1097,7 +1078,7 @@ bool shale_tree_move_toplevel_to_edge(struct shale_server *server, struct shale_
 	}
 
 	shale_presel_free(server, moving);
-	unlink_from_tree(server, src, moving);
+	shale_unlink_from_tree(server, src, moving);
 	moving->parent = NULL;
 	moving->first_child = NULL;
 	moving->second_child = NULL;
@@ -1106,7 +1087,7 @@ bool shale_tree_move_toplevel_to_edge(struct shale_server *server, struct shale_
 	 * were siblings, so resolve its placement only after the detach. */
 	struct shale_node *old_parent = target->parent;
 	bool target_was_first = shale_is_first_child(target);
-	struct shale_node *split = make_node(server);
+	struct shale_node *split = shale_make_node(server);
 	split->parent = old_parent;
 	split->split_ratio = 0.5;
 	if (zone == SHALE_DROP_WEST || zone == SHALE_DROP_EAST) {
