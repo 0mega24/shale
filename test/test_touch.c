@@ -1,8 +1,10 @@
 #define _GNU_SOURCE
 /* Actual client/server wire test of touch routing: real touch for a client
  * that bound wl_touch, tap/drag pointer fallback for one that did not,
- * cancellation, session-lock cancel and output association. */
+ * cancellation, session-lock cancel and output association. The tablet
+ * pointer fallback shares the pointer-only client. */
 #include <fcntl.h>
+#include <linux/input-event-codes.h>
 #include <poll.h>
 #include <stdarg.h>
 #include <stdio.h>
@@ -14,9 +16,13 @@
 #include <wayland-client.h>
 #include <scenefx/types/wlr_scene.h>
 #include <wlr/backend/headless.h>
+#include <wlr/interfaces/wlr_tablet_tool.h>
 #include <wlr/interfaces/wlr_touch.h>
+#include <wlr/render/allocator.h>
+#include <wlr/render/pixman.h>
 #include <wlr/types/wlr_compositor.h>
 #include <wlr/types/wlr_output_layout.h>
+#include <wlr/types/wlr_tablet_v2.h>
 #include "shale.h"
 
 #define CHECK(cond)                                                                                \
@@ -155,7 +161,9 @@ static const char *const expect_b =
     /* tap: hover on down, press+release on up, then leave */
     "e@25,50 b110:1 b110:0 l "
     /* drag: below threshold only moves, crossing it presses; cancel releases */
-    "e@10,50 m@11,50 m@30,50 b110:1 b110:0 l ";
+    "e@10,50 m@11,50 m@30,50 b110:1 b110:0 l "
+    /* tablet: tip and stylus button map to left/right; proximity-out releases both */
+    "e@25,50 b110:1 b111:1 b110:0 b111:0 ";
 
 static int child(int fd_a, int fd_b, int ready, int go) {
 	static struct conn a, b;
@@ -232,18 +240,22 @@ int main(void) {
 	server.scene = wlr_scene_create();
 	server.output_layout = wlr_output_layout_create(server.wl_display);
 	server.cursor = wlr_cursor_create();
-	/* An output in the cursor's layout needs a renderer for its cursor
-	 * image; touch never reads the cursor position, so give it none. */
-	wlr_cursor_attach_output_layout(server.cursor, wlr_output_layout_create(server.wl_display));
+	wlr_cursor_attach_output_layout(server.cursor, server.output_layout);
 	server.idle.current_stage = -1;
 	wl_list_init(&server.capture_toplevels);
 	wl_list_init(&server.outputs);
 	wl_list_init(&server.ipc.connections);
 	shale_touch_init(&server);
+	server.tablet_manager = wlr_tablet_v2_create(server.wl_display);
+	shale_tablet_init(&server);
 
 	struct wlr_output *wlr_output = wlr_headless_add_output(server.backend, 100, 100);
 	CHECK(wlr_output != NULL);
 	wlr_output->enabled = true;
+	/* The cursor sets an image on each output in its layout. */
+	struct wlr_renderer *renderer = wlr_pixman_renderer_create();
+	struct wlr_allocator *allocator = wlr_allocator_autocreate(server.backend, renderer);
+	CHECK(wlr_output_init_render(wlr_output, allocator, renderer));
 	wlr_output_layout_add(server.output_layout, wlr_output, 0, 0);
 	struct shale_output output = {.server = &server, .wlr_output = wlr_output};
 	/* Empty rectangle: monitor focus policy is not under test here. */
@@ -258,6 +270,12 @@ int main(void) {
 	struct wlr_touch elsewhere;
 	wlr_touch_init(&elsewhere, &impl, "elsewhere");
 	elsewhere.output_name = strdup("DP-9");
+	const struct wlr_tablet_impl tablet_impl = {.name = "touch-unit"};
+	struct wlr_tablet tablet;
+	wlr_tablet_init(&tablet, &tablet_impl, "tablet");
+	shale_tablet_new_input(&server, &tablet.base);
+	struct wlr_tablet_tool pen = {.type = WLR_TABLET_TOOL_TYPE_PEN};
+	wl_signal_init(&pen.events.destroy);
 
 	struct wl_listener surface_listener = {.notify = new_surface};
 	wl_signal_add(&server.compositor->events.new_surface, &surface_listener);
@@ -313,6 +331,25 @@ int main(void) {
 	up(&server, &touch, 5);
 	CHECK(wl_list_empty(&server.touch_points));
 
+	/* Tablet on the pointer-only client: held buttons must not stick. */
+	struct wlr_tablet_tool_proximity_event near = {.tablet = &tablet,
+						       .tool = &pen,
+						       .x = 0.75,
+						       .y = 0.5,
+						       .state = WLR_TABLET_TOOL_PROXIMITY_IN};
+	wl_signal_emit_mutable(&server.cursor->events.tablet_tool_proximity, &near);
+	struct wlr_tablet_tool_tip_event tip = {.tablet = &tablet,
+						.tool = &pen,
+						.x = 0.75,
+						.y = 0.5,
+						.state = WLR_TABLET_TOOL_TIP_DOWN};
+	wl_signal_emit_mutable(&server.cursor->events.tablet_tool_tip, &tip);
+	struct wlr_tablet_tool_button_event button = {
+	    .tablet = &tablet, .tool = &pen, .button = BTN_STYLUS, .state = WLR_BUTTON_PRESSED};
+	wl_signal_emit_mutable(&server.cursor->events.tablet_tool_button, &button);
+	near.state = WLR_TABLET_TOOL_PROXIMITY_OUT;
+	wl_signal_emit_mutable(&server.cursor->events.tablet_tool_proximity, &near);
+
 	/* Off-surface and unknown-output contacts send nothing. */
 	down(&server, &touch, 7, 0.5, 1.5);
 	motion(&server, &touch, 7, 0.25, 0.5);
@@ -348,11 +385,17 @@ int main(void) {
 	wlr_touch_finish(&touch);
 	CHECK(server.touch_device_count == 0);
 	wlr_touch_finish(&elsewhere);
+	wl_signal_emit_mutable(&pen.events.destroy, &pen);
+	wlr_tablet_finish(&tablet);
+	shale_tablet_finish(&server);
 	shale_touch_finish(&server);
 	wl_list_remove(&surface_listener.link);
 	wlr_cursor_destroy(server.cursor);
 	wl_display_destroy(server.wl_display);
+	wlr_allocator_destroy(allocator);
+	wlr_renderer_destroy(renderer);
 	CHECK(exited && WIFEXITED(status) && WEXITSTATUS(status) == 0);
-	puts("touch: ids, multitouch, pointer tap/drag fallback, cancel, lock cancel PASS");
+	puts("touch: ids, multitouch, pointer tap/drag fallback, cancel, lock cancel; "
+	     "tablet pointer fallback releases held buttons PASS");
 	return 0;
 }
