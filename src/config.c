@@ -402,6 +402,17 @@ bool shale_config_set_lua(struct shale_server *server, const char *key, const ch
 	return config_set(server, key, true, value);
 }
 
+void shale_config_applied(struct shale_server *server, const char *key) {
+	if (key == NULL || strncmp(key, "blur.", 5) == 0) {
+		shale_fx_blur_configure(server);
+	}
+	if (key == NULL || strncmp(key, "underscan.", 10) == 0) {
+		shale_layer_configure_all(server);
+	}
+	shale_tree_relayout(server);
+	shale_effects_apply_all(server);
+}
+
 void shale_config_clear_lua_owned(struct shale_server *server) {
 	struct shale_config_entry *e, *tmp;
 	wl_list_for_each_safe(e, tmp, &server->config.entries, link) {

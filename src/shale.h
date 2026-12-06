@@ -1634,6 +1634,8 @@ const char *shale_config_get(struct shale_server *server, const char *key);
 bool shale_config_check(struct shale_config_kv kv, char *err, size_t errlen);
 bool shale_config_set(struct shale_server *server, const char *key, const char *value);
 bool shale_config_set_lua(struct shale_server *server, const char *key, const char *value);
+/* Reapplies what a config write touches. A NULL key means that any key may have changed. */
+void shale_config_applied(struct shale_server *server, const char *key);
 void shale_config_clear_lua_owned(struct shale_server *server);
 const char *shale_config_get_for_monitor(struct shale_server *server, struct shale_monitor *m,
 					 const char *key);

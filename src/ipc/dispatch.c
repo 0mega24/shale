@@ -1517,14 +1517,7 @@ static struct ipc_response exec_config(struct shale_server *server,
 		if (strcmp(cmd->key, "xwayland.enabled") == 0 && !shale_xwayland_update(server)) {
 			return resp_err("failed to update xwayland");
 		}
-		if (strncmp(cmd->key, "underscan.", 10) == 0) {
-			shale_layer_configure_all(server);
-		}
-		if (strncmp(cmd->key, "blur.", 5) == 0) {
-			shale_fx_blur_configure(server);
-		}
-		shale_tree_relayout(server);
-		shale_effects_apply_all(server);
+		shale_config_applied(server, cmd->key);
 		return resp_ok(NULL);
 	}
 	if (cmd->has_scope && cmd->scope_is_role) {
