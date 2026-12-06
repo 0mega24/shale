@@ -936,7 +936,6 @@ struct shale_output {
 	uint32_t lock_commit_seq;
 	bool lock_frame_pending;
 	bool lock_presented;
-	bool corner_sdf_had_draws;
 	bool monitor_resumed;
 	struct wlr_scene_rect *power_overlay;
 	struct shale_animation_state power_animation;
@@ -1326,8 +1325,6 @@ bool shale_monitor_profile_apply(struct shale_server *server, struct shale_monit
 				 size_t errlen);
 bool shale_monitor_profile_apply_resume(struct shale_server *server, struct shale_monitor *m,
 					char *err, size_t errlen);
-bool shale_monitor_profile_apply_output(struct shale_server *server, struct shale_output *output,
-					bool preserve_desktops, char *err, size_t errlen);
 void shale_monitor_profile_apply_logical(struct shale_server *server, struct shale_output *output);
 bool shale_monitor_profile_output_config(struct shale_server *server, struct shale_output *output,
 					 struct shale_output_config *config);
@@ -1846,11 +1843,8 @@ bool shale_dnd_init(struct shale_server *server);
 void shale_dnd_finish(struct shale_server *server);
 void shale_dnd_update(struct shale_server *server);
 void shale_dnd_cancel(struct shale_server *server);
-void shale_dnd_position(struct shale_server *server, double *x, double *y);
 bool shale_dnd_touch_motion(struct shale_server *server, uint32_t time, struct shale_dpoint pos,
 			    int32_t id);
-struct wlr_scene_node *shale_dnd_scene_at(struct shale_server *server, double lx, double ly,
-					  double *sx, double *sy);
 
 struct wlr_data_source;
 bool shale_toplevel_drag_init(struct shale_server *server);

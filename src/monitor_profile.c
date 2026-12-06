@@ -287,11 +287,6 @@ bool shale_monitor_profile_apply_resume(struct shale_server *server, struct shal
 	return monitor_profile_apply(server, m != NULL ? m->output : NULL, true, true, err, errlen);
 }
 
-bool shale_monitor_profile_apply_output(struct shale_server *server, struct shale_output *output,
-					bool preserve_desktops, char *err, size_t errlen) {
-	return monitor_profile_apply(server, output, preserve_desktops, true, err, errlen);
-}
-
 void shale_monitor_profile_apply_logical(struct shale_server *server, struct shale_output *output) {
 	char err[1];
 	monitor_profile_apply(server, output, false, false, err, sizeof(err));

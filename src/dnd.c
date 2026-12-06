@@ -46,10 +46,6 @@ struct wlr_scene_node *shale_dnd_scene_at_for_seat(struct shale_server *s, struc
 	}
 	return node;
 }
-struct wlr_scene_node *shale_dnd_scene_at(struct shale_server *s, double lx, double ly, double *sx,
-					  double *sy) {
-	return shale_dnd_scene_at_for_seat(s, s->seat, lx, ly, sx, sy);
-}
 void shale_dnd_position_for_seat(struct shale_server *s, struct wlr_seat *seat, double *x,
 				 double *y) {
 	struct shale_dnd *d = for_seat(s, seat);
@@ -62,9 +58,6 @@ void shale_dnd_position_for_seat(struct shale_server *s, struct wlr_seat *seat, 
 	} else {
 		*x = *y = 0;
 	}
-}
-void shale_dnd_position(struct shale_server *s, double *x, double *y) {
-	shale_dnd_position_for_seat(s, s->seat, x, y);
 }
 static void cancel_one(struct shale_dnd *d) {
 	if (!d->drag) {
