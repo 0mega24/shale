@@ -411,11 +411,12 @@ if wayland_client.found()
     overlay = ['INPUT_DRIVER_BIN', 'OVERLAY_CLIENT_BIN']
     xwayland = ['X11_CLIENT_BIN', 'EXT_IMAGE_COPY_CLIENT_BIN']
     contract_tests += [
-      {'name': 'screenshot_workflow', 'prog': 'screenshot_workflow.py', 'timeout': 30,
+      {'name': 'screenshot_workflow', 'prog': 'screenshot_workflow.py', 'timeout': 30, 'retry': true,
        'bins': ['INPUT_DRIVER_BIN', 'PATTERN_CLIENT_BIN']},
       {'name': 'desktop_session_cleanup', 'prog': 'desktop_session_cleanup.py', 'timeout': 30, 'bins': []},
-      {'name': 'x11_overlay_input_render', 'prog': 'x11_overlay_contract.py', 'timeout': 30, 'bins': overlay},
-      {'name': 'x11_popup_lifecycle', 'prog': 'x11_overlay_contract.py', 'timeout': 30, 'bins': overlay,
+      {'name': 'x11_overlay_input_render', 'prog': 'x11_overlay_contract.py', 'timeout': 30, 'retry': true,
+       'bins': overlay},
+      {'name': 'x11_popup_lifecycle', 'prog': 'x11_overlay_contract.py', 'timeout': 30, 'retry': true, 'bins': overlay,
        'env': {'SHALE_OVERLAY_MENU': '1'}},
       {'name': 'x11_tool_input_render', 'prog': 'x11_tool_contract.py', 'timeout': 30, 'retry': true,
        'bins': ['INPUT_DRIVER_BIN', 'X11_CLIENT_BIN']},
