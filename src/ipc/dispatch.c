@@ -144,25 +144,6 @@ static char *json_escape_string(const char *s) {
 	return out;
 }
 
-static const char *node_flag_name(unsigned int bit) {
-	switch (bit) {
-	case NODE_FLAG_HIDDEN:
-		return "hidden";
-	case NODE_FLAG_STICKY:
-		return "sticky";
-	case NODE_FLAG_PRIVATE:
-		return "private";
-	case NODE_FLAG_LOCKED:
-		return "locked";
-	case NODE_FLAG_MARKED:
-		return "marked";
-	case NODE_FLAG_URGENT:
-		return "urgent";
-	default:
-		return "";
-	}
-}
-
 static void emit_node_geometry(struct shale_server *server, struct shale_node *n) {
 	struct shale_monitor *m = shale_focused_monitor(server);
 	struct shale_desktop *d = shale_focused_desktop(server);
@@ -177,54 +158,6 @@ static void emit_node_geometry(struct shale_server *server, struct shale_node *n
 	e.node_id = n->id;
 	e.geometry = n->rectangle;
 	shale_ipc_emit(server, &e);
-}
-
-static const char *stack_layer_name(enum shale_layer l) {
-	switch (l) {
-	case LAYER_BELOW:
-		return "below";
-	case LAYER_NORMAL:
-		return "normal";
-	case LAYER_ABOVE:
-		return "above";
-	}
-	return "normal";
-}
-
-static unsigned int node_flag_bit(const char *name) {
-	if (strcmp(name, "hidden") == 0) {
-		return NODE_FLAG_HIDDEN;
-	}
-	if (strcmp(name, "sticky") == 0) {
-		return NODE_FLAG_STICKY;
-	}
-	if (strcmp(name, "private") == 0) {
-		return NODE_FLAG_PRIVATE;
-	}
-	if (strcmp(name, "locked") == 0) {
-		return NODE_FLAG_LOCKED;
-	}
-	if (strcmp(name, "marked") == 0) {
-		return NODE_FLAG_MARKED;
-	}
-	if (strcmp(name, "urgent") == 0) {
-		return NODE_FLAG_URGENT;
-	}
-	return 0;
-}
-
-static const char *dir_name(enum shale_dir d) {
-	switch (d) {
-	case DIR_NORTH:
-		return "north";
-	case DIR_WEST:
-		return "west";
-	case DIR_SOUTH:
-		return "south";
-	case DIR_EAST:
-		return "east";
-	}
-	return "east";
 }
 
 static void emit_node_event(struct shale_server *server, enum shale_event_type type,
@@ -422,7 +355,9 @@ static struct ipc_response exec_node(struct shale_server *server,
 			if (target == NULL) {
 				return resp_err("no matching node");
 			}
-			unsigned int bit = node_flag_bit(act->str);
+			int flag = 0;
+			ipc_value_of(ipc_node_flags, act->str, &flag);
+			unsigned int bit = (unsigned int)flag;
 			bool new_val;
 			if (act->ivalue == 2) {
 				new_val = !(target->flags & bit);
@@ -438,7 +373,7 @@ static struct ipc_response exec_node(struct shale_server *server,
 			e.desktop_id = d->id;
 			e.node_id = target->id;
 			e.bool_val = new_val;
-			snprintf(e.str_val, sizeof(e.str_val), "%s", node_flag_name(bit));
+			snprintf(e.str_val, sizeof(e.str_val), "%s", act->str);
 			shale_ipc_emit(server, &e);
 			break;
 		}
@@ -451,7 +386,7 @@ static struct ipc_response exec_node(struct shale_server *server,
 			e.type = EVENT_NODE_STACK;
 			e.node_id = target->id;
 			snprintf(e.str_val, sizeof(e.str_val), "%s",
-				 stack_layer_name((enum shale_layer)act->ivalue));
+				 ipc_name_of(ipc_layers, act->ivalue, "normal"));
 			shale_ipc_emit(server, &e);
 			break;
 		}
@@ -500,15 +435,8 @@ static struct ipc_response exec_node(struct shale_server *server,
 			e.desktop_id = d->id;
 			e.node_id = target->id;
 			e.bool_val = true;
-			const char *state = "fullscreen";
-			if (target->state == NODE_TILED) {
-				state = "tiled";
-			} else if (target->state == NODE_PSEUDO_TILED) {
-				state = "pseudo_tiled";
-			} else if (target->state == NODE_FLOATING) {
-				state = "floating";
-			}
-			snprintf(e.str_val, sizeof(e.str_val), "%s", state);
+			snprintf(e.str_val, sizeof(e.str_val), "%s",
+				 ipc_name_of(ipc_node_states, (int)target->state, "fullscreen"));
 			shale_ipc_emit(server, &e);
 			break;
 		}
@@ -535,8 +463,9 @@ static struct ipc_response exec_node(struct shale_server *server,
 				e.desktop_id = d->id;
 				e.node_id = target->id;
 				e.ratio = target->presel->split_ratio;
-				snprintf(e.str_val, sizeof(e.str_val), "%s",
-					 dir_name(target->presel->split_dir));
+				snprintf(
+				    e.str_val, sizeof(e.str_val), "%s",
+				    ipc_name_of(ipc_dirs, (int)target->presel->split_dir, "east"));
 				shale_ipc_emit(server, &e);
 			}
 			break;
@@ -559,8 +488,9 @@ static struct ipc_response exec_node(struct shale_server *server,
 				e.desktop_id = d->id;
 				e.node_id = target->id;
 				e.ratio = target->presel->split_ratio;
-				snprintf(e.str_val, sizeof(e.str_val), "%s",
-					 dir_name(target->presel->split_dir));
+				snprintf(
+				    e.str_val, sizeof(e.str_val), "%s",
+				    ipc_name_of(ipc_dirs, (int)target->presel->split_dir, "east"));
 				shale_ipc_emit(server, &e);
 			}
 			break;
@@ -811,11 +741,9 @@ static struct ipc_response exec_desktop(struct shale_server *server,
 					d->layout = DESKTOP_TILED;
 				}
 			} else {
-				if (strcmp(act->str, "monocle") == 0) {
-					d->layout = DESKTOP_MONOCLE;
-				} else {
-					d->layout = DESKTOP_TILED;
-				}
+				int layout = DESKTOP_TILED;
+				ipc_value_of(ipc_layouts, act->str, &layout);
+				d->layout = (enum shale_desktop_layout)layout;
 			}
 			shale_tree_relayout(server);
 			{
@@ -823,11 +751,8 @@ static struct ipc_response exec_desktop(struct shale_server *server,
 				e.type = EVENT_DESKTOP_LAYOUT;
 				e.monitor_id = m->id;
 				e.desktop_id = d->id;
-				const char *layout = "tiled";
-				if (d->layout == DESKTOP_MONOCLE) {
-					layout = "monocle";
-				}
-				snprintf(e.str_val, sizeof(e.str_val), "%s", layout);
+				snprintf(e.str_val, sizeof(e.str_val), "%s",
+					 ipc_name_of(ipc_layouts, (int)d->layout, "tiled"));
 				shale_ipc_emit(server, &e);
 			}
 			break;
@@ -1068,16 +993,6 @@ static struct ipc_response exec_monitor(struct shale_server *server,
 	return resp_ok(NULL);
 }
 
-static enum shale_monitor_role_policy parse_role_policy(const char *s) {
-	if (strcmp(s, "collapse") == 0) {
-		return ROLE_POLICY_COLLAPSE;
-	}
-	if (strcmp(s, "move_to_fallback") == 0) {
-		return ROLE_POLICY_MOVE_TO_FALLBACK;
-	}
-	return ROLE_POLICY_PARK;
-}
-
 static struct shale_monitor *role_live_monitor(struct shale_server *server, const char *role_name) {
 	for (struct shale_monitor *m = server->mon_head; m != NULL; m = m->next) {
 		if (m->output != NULL && strcmp(m->role, role_name) == 0) {
@@ -1119,7 +1034,9 @@ static struct ipc_response exec_group(struct shale_server *server,
 			}
 			enum shale_monitor_role_policy policy = shale_monitor_role_get_policy(role);
 			if (act->identity_or_policy[0] != '\0') {
-				policy = parse_role_policy(act->identity_or_policy);
+				int value = ROLE_POLICY_PARK;
+				ipc_value_of(ipc_role_policies, act->identity_or_policy, &value);
+				policy = (enum shale_monitor_role_policy)value;
 			}
 			shale_monitor_role_set_policy(server, act->role_name, policy,
 						      act->fallback_role);

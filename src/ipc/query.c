@@ -11,32 +11,6 @@
 #include "ipc.h"
 #include "strbuf.h"
 
-static const char *state_name(enum shale_node_state s) {
-	switch (s) {
-	case NODE_TILED:
-		return "tiled";
-	case NODE_PSEUDO_TILED:
-		return "pseudo_tiled";
-	case NODE_FLOATING:
-		return "floating";
-	case NODE_FULLSCREEN:
-		return "fullscreen";
-	}
-	return "tiled";
-}
-
-static const char *layer_name(enum shale_layer l) {
-	switch (l) {
-	case LAYER_BELOW:
-		return "below";
-	case LAYER_NORMAL:
-		return "normal";
-	case LAYER_ABOVE:
-		return "above";
-	}
-	return "normal";
-}
-
 static void append_node(struct strbuf *sb, struct shale_server *server, struct shale_node *n) {
 	if (n == NULL) {
 		sb_append(sb, "null");
@@ -46,8 +20,9 @@ static void append_node(struct strbuf *sb, struct shale_server *server, struct s
 	sb_appendf(sb, "{\"id\":\"0x%x\",", n->id);
 	sb_appendf(sb, "\"rectangle\":{\"x\":%d,\"y\":%d,\"width\":%d,\"height\":%d},",
 		   n->rectangle.x, n->rectangle.y, n->rectangle.width, n->rectangle.height);
-	sb_appendf(sb, "\"state\":\"%s\",\"layer\":\"%s\",", state_name(n->state),
-		   layer_name(n->layer));
+	sb_appendf(sb, "\"state\":\"%s\",\"layer\":\"%s\",",
+		   ipc_name_of(ipc_node_states, n->state, "tiled"),
+		   ipc_name_of(ipc_layers, n->layer, "normal"));
 	struct shale_animation_effect animation = shale_node_effective_animation(server, n);
 	const char *animation_profile = "default";
 	if (n->client != NULL) {
@@ -66,23 +41,14 @@ static void append_node(struct strbuf *sb, struct shale_server *server, struct s
 		   animation.window_open, animation.window_close, animation.move, animation.resize,
 		   animation.workspace, animation_profile);
 
-	static const struct {
-		unsigned int bit;
-		const char *name;
-	} flag_names[] = {
-	    {NODE_FLAG_HIDDEN, "hidden"},	  {NODE_FLAG_STICKY, "sticky"},
-	    {NODE_FLAG_PRIVATE, "private"},	  {NODE_FLAG_LOCKED, "locked"},
-	    {NODE_FLAG_MARKED, "marked"},	  {NODE_FLAG_URGENT, "urgent"},
-	    {NODE_FLAG_BORDERLESS, "borderless"},
-	};
 	sb_append(sb, "\"flags\":[");
 	bool first = true;
-	for (size_t i = 0; i < sizeof(flag_names) / sizeof(flag_names[0]); i++) {
-		if (n->flags & flag_names[i].bit) {
+	for (const struct ipc_name *f = ipc_node_flags; f->name != NULL; f++) {
+		if (n->flags & (unsigned int)f->value) {
 			if (!first) {
 				sb_append(sb, ",");
 			}
-			json_escape_append(sb, flag_names[i].name);
+			json_escape_append(sb, f->name);
 			first = false;
 		}
 	}
@@ -344,8 +310,9 @@ static void append_window(struct strbuf *sb, struct shale_server *server, struct
 		title = "";
 	}
 	json_escape_append(sb, title);
-	sb_appendf(sb, ",\"state\":\"%s\",\"layer\":\"%s\",", state_name(n->state),
-		   layer_name(n->layer));
+	sb_appendf(sb, ",\"state\":\"%s\",\"layer\":\"%s\",",
+		   ipc_name_of(ipc_node_states, n->state, "tiled"),
+		   ipc_name_of(ipc_layers, n->layer, "normal"));
 	const char *focused = "false";
 	if (shale_toplevel_is_focused(server, toplevel)) {
 		focused = "true";
@@ -437,18 +404,6 @@ char *ipc_json_windows(struct shale_server *server, struct shale_monitor *scope_
 	return sb.data;
 }
 
-static const char *role_policy_name(enum shale_monitor_role_policy p) {
-	switch (p) {
-	case ROLE_POLICY_PARK:
-		return "park";
-	case ROLE_POLICY_COLLAPSE:
-		return "collapse";
-	case ROLE_POLICY_MOVE_TO_FALLBACK:
-		return "move_to_fallback";
-	}
-	return "park";
-}
-
 static const char *role_status_for(struct shale_server *server, const char *role_name,
 				   bool collapsed, uint32_t *live_monitor_id) {
 	*live_monitor_id = 0;
@@ -493,7 +448,8 @@ static void append_role(struct shale_monitor_role *role, void *data) {
 	sb_append(ctx->sb, ",\"status\":");
 	json_escape_append(ctx->sb, status);
 	sb_append(ctx->sb, ",\"policy\":");
-	json_escape_append(ctx->sb, role_policy_name(shale_monitor_role_get_policy(role)));
+	json_escape_append(ctx->sb, ipc_name_of(ipc_role_policies,
+						(int)shale_monitor_role_get_policy(role), "park"));
 	sb_append(ctx->sb, ",\"fallback_role\":");
 	json_escape_append(ctx->sb, shale_monitor_role_get_fallback_role(role));
 	if (strcmp(status, "live") == 0) {

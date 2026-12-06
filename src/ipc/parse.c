@@ -26,46 +26,13 @@ static bool flag_is(const char *a, const char *shortf, const char *longf) {
 	return strcmp(a, shortf) == 0 || strcmp(a, longf) == 0;
 }
 
-static bool dir_word(const char *w, int *out) {
-	static const struct {
-		const char *name;
-		enum shale_dir dir;
-	} dirs[] = {
-	    {"west", DIR_WEST}, {"east", DIR_EAST}, {"north", DIR_NORTH}, {"south", DIR_SOUTH}};
-	for (size_t i = 0; i < sizeof(dirs) / sizeof(dirs[0]); i++) {
-		if (strcmp(w, dirs[i].name) == 0) {
-			*out = dirs[i].dir;
-			return true;
-		}
-	}
-	return false;
-}
-
 static bool is_filter_word(const char *w) {
 	const char *s = w;
 	if (w[0] == '~' || w[0] == '!') {
 		s = w + 1;
 	}
-	return strcmp(s, "floating") == 0 || strcmp(s, "tiled") == 0 || strcmp(s, "hidden") == 0 ||
-	       strcmp(s, "urgent") == 0 || strcmp(s, "leaf") == 0 || strcmp(s, "window") == 0 ||
-	       strcmp(s, "sticky") == 0 || strcmp(s, "private") == 0 || strcmp(s, "locked") == 0 ||
-	       strcmp(s, "marked") == 0 || strcmp(s, "scratch") == 0;
-}
-
-static bool is_event_type_word(const char *w) {
-	return strcmp(w, "monitor_connect") == 0 || strcmp(w, "monitor_disconnect") == 0 ||
-	       strcmp(w, "monitor_focus") == 0 || strcmp(w, "monitor_primary") == 0 ||
-	       strcmp(w, "desktop_focus") == 0 || strcmp(w, "desktop_layout") == 0 ||
-	       strcmp(w, "node_add") == 0 || strcmp(w, "node_remove") == 0 ||
-	       strcmp(w, "node_swap") == 0 || strcmp(w, "node_transfer") == 0 ||
-	       strcmp(w, "node_focus") == 0 || strcmp(w, "node_activate") == 0 ||
-	       strcmp(w, "node_presel") == 0 || strcmp(w, "node_stack") == 0 ||
-	       strcmp(w, "node_geometry") == 0 || strcmp(w, "node_state") == 0 ||
-	       strcmp(w, "node_flag") == 0 || strcmp(w, "pointer_action") == 0 ||
-	       strcmp(w, "report") == 0 || strcmp(w, "config_reload_error") == 0 ||
-	       strcmp(w, "idle_state") == 0 || strcmp(w, "role_park") == 0 ||
-	       strcmp(w, "role_collapse") == 0 || strcmp(w, "role_move_to_fallback") == 0 ||
-	       strcmp(w, "role_restore") == 0;
+	int filt;
+	return ipc_value_of(ipc_filters, s, &filt);
 }
 
 static bool parse_selector(const char *tok, struct ipc_selector *sel, char *err, size_t errlen) {
@@ -89,6 +56,7 @@ static bool parse_selector(const char *tok, struct ipc_selector *sel, char *err,
 	}
 
 	int start = 1;
+	int dir;
 	const char *base = segs[0];
 	if (is_filter_word(base)) {
 		sel->ref = SEL_FOCUSED;
@@ -105,18 +73,9 @@ static bool parse_selector(const char *tok, struct ipc_selector *sel, char *err,
 		sel->ref = SEL_NEXT;
 	} else if (strcmp(base, "prev") == 0) {
 		sel->ref = SEL_PREV;
-	} else if (strcmp(base, "west") == 0) {
+	} else if (ipc_value_of(ipc_dirs, base, &dir)) {
 		sel->ref = SEL_DIR;
-		sel->dir = DIR_WEST;
-	} else if (strcmp(base, "east") == 0) {
-		sel->ref = SEL_DIR;
-		sel->dir = DIR_EAST;
-	} else if (strcmp(base, "north") == 0) {
-		sel->ref = SEL_DIR;
-		sel->dir = DIR_NORTH;
-	} else if (strcmp(base, "south") == 0) {
-		sel->ref = SEL_DIR;
-		sel->dir = DIR_SOUTH;
+		sel->dir = (enum shale_dir)dir;
 	} else {
 		sel->ref = SEL_NAME;
 		snprintf(sel->name, sizeof(sel->name), "%s", base);
@@ -143,29 +102,9 @@ static bool parse_selector(const char *tok, struct ipc_selector *sel, char *err,
 		}
 		struct ipc_filter *f = &sel->filters[sel->filter_count++];
 		f->negate = neg;
-		if (strcmp(name, "floating") == 0) {
-			f->filt = FILT_FLOATING;
-		} else if (strcmp(name, "tiled") == 0) {
-			f->filt = FILT_TILED;
-		} else if (strcmp(name, "hidden") == 0) {
-			f->filt = FILT_HIDDEN;
-		} else if (strcmp(name, "urgent") == 0) {
-			f->filt = FILT_URGENT;
-		} else if (strcmp(name, "leaf") == 0) {
-			f->filt = FILT_LEAF;
-		} else if (strcmp(name, "window") == 0) {
-			f->filt = FILT_WINDOW;
-		} else if (strcmp(name, "sticky") == 0) {
-			f->filt = FILT_STICKY;
-		} else if (strcmp(name, "private") == 0) {
-			f->filt = FILT_PRIVATE;
-		} else if (strcmp(name, "locked") == 0) {
-			f->filt = FILT_LOCKED;
-		} else if (strcmp(name, "marked") == 0) {
-			f->filt = FILT_MARKED;
-		} else if (strcmp(name, "scratch") == 0) {
-			f->filt = FILT_SCRATCH;
-		}
+		int filt = 0;
+		ipc_value_of(ipc_filters, name, &filt);
+		f->filt = (enum ipc_sel_filter)filt;
 	}
 	return true;
 }
@@ -289,9 +228,9 @@ static bool parse_node(int argc, char **argv, struct ipc_node_command *out, char
 				snprintf(act->str, sizeof(act->str), "%s", v);
 				act->ivalue = 2;
 			}
-			if (strcmp(act->str, "hidden") != 0 && strcmp(act->str, "sticky") != 0 &&
-			    strcmp(act->str, "private") != 0 && strcmp(act->str, "locked") != 0 &&
-			    strcmp(act->str, "marked") != 0 && strcmp(act->str, "urgent") != 0) {
+			int flag;
+			if (!ipc_value_of(ipc_node_flags, act->str, &flag) ||
+			    flag == NODE_FLAG_BORDERLESS) {
 				snprintf(err, errlen, "unknown node flag '%s'", act->str);
 				return false;
 			}
@@ -303,13 +242,7 @@ static bool parse_node(int argc, char **argv, struct ipc_node_command *out, char
 				return false;
 			}
 			act->kind = NACT_LAYER;
-			if (strcmp(argv[i], "below") == 0) {
-				act->ivalue = LAYER_BELOW;
-			} else if (strcmp(argv[i], "normal") == 0) {
-				act->ivalue = LAYER_NORMAL;
-			} else if (strcmp(argv[i], "above") == 0) {
-				act->ivalue = LAYER_ABOVE;
-			} else {
+			if (!ipc_value_of(ipc_layers, argv[i], &act->ivalue)) {
 				snprintf(err, errlen, "invalid layer '%s'", argv[i]);
 				return false;
 			}
@@ -321,15 +254,7 @@ static bool parse_node(int argc, char **argv, struct ipc_node_command *out, char
 				return false;
 			}
 			act->kind = NACT_STATE;
-			if (strcmp(argv[i], "tiled") == 0) {
-				act->ivalue = NODE_TILED;
-			} else if (strcmp(argv[i], "pseudo_tiled") == 0) {
-				act->ivalue = NODE_PSEUDO_TILED;
-			} else if (strcmp(argv[i], "floating") == 0) {
-				act->ivalue = NODE_FLOATING;
-			} else if (strcmp(argv[i], "fullscreen") == 0) {
-				act->ivalue = NODE_FULLSCREEN;
-			} else {
+			if (!ipc_value_of(ipc_node_states, argv[i], &act->ivalue)) {
 				snprintf(err, errlen, "invalid state '%s'", argv[i]);
 				return false;
 			}
@@ -348,18 +273,12 @@ static bool parse_node(int argc, char **argv, struct ipc_node_command *out, char
 			} else {
 				act->ivalue = 0;
 			}
-			if (strcmp(v, "west") == 0) {
-				act->d1 = DIR_WEST;
-			} else if (strcmp(v, "east") == 0) {
-				act->d1 = DIR_EAST;
-			} else if (strcmp(v, "north") == 0) {
-				act->d1 = DIR_NORTH;
-			} else if (strcmp(v, "south") == 0) {
-				act->d1 = DIR_SOUTH;
-			} else {
+			int dir;
+			if (!ipc_value_of(ipc_dirs, v, &dir)) {
 				snprintf(err, errlen, "invalid presel direction '%s'", v);
 				return false;
 			}
+			act->d1 = dir;
 			i++;
 		} else if (flag_is(a, "-o", "--presel-ratio")) {
 			i++;
@@ -385,7 +304,7 @@ static bool parse_node(int argc, char **argv, struct ipc_node_command *out, char
 			i++;
 		} else if (flag_is(a, "-v", "--move")) {
 			i++;
-			if (i < argc && dir_word(argv[i], &act->ivalue)) {
+			if (i < argc && ipc_value_of(ipc_dirs, argv[i], &act->ivalue)) {
 				act->kind = NACT_MOVE_DIR;
 				i++;
 			} else if (i + 1 >= argc) {
@@ -407,7 +326,7 @@ static bool parse_node(int argc, char **argv, struct ipc_node_command *out, char
 			i++;
 			act->kind = NACT_CHORD;
 			act->ivalue = -1;
-			if (i < argc && dir_word(argv[i], &act->ivalue)) {
+			if (i < argc && ipc_value_of(ipc_dirs, argv[i], &act->ivalue)) {
 				i++;
 			}
 		} else if (flag_is(a, "-D", "--drop")) {
@@ -515,15 +434,7 @@ static bool parse_node(int argc, char **argv, struct ipc_node_command *out, char
 				return false;
 			}
 			act->kind = NACT_SPLIT;
-			if (strcmp(argv[i], "west") == 0) {
-				act->ivalue = DIR_WEST;
-			} else if (strcmp(argv[i], "east") == 0) {
-				act->ivalue = DIR_EAST;
-			} else if (strcmp(argv[i], "north") == 0) {
-				act->ivalue = DIR_NORTH;
-			} else if (strcmp(argv[i], "south") == 0) {
-				act->ivalue = DIR_SOUTH;
-			} else {
+			if (!ipc_value_of(ipc_dirs, argv[i], &act->ivalue)) {
 				snprintf(err, errlen, "invalid split direction '%s'", argv[i]);
 				return false;
 			}
@@ -624,7 +535,8 @@ static bool parse_desktop(int argc, char **argv, struct ipc_desktop_command *out
 				snprintf(err, errlen, "-l requires tiled|monocle|next|prev");
 				return false;
 			}
-			if (strcmp(argv[i], "tiled") != 0 && strcmp(argv[i], "monocle") != 0 &&
+			int layout;
+			if (!ipc_value_of(ipc_layouts, argv[i], &layout) &&
 			    strcmp(argv[i], "next") != 0 && strcmp(argv[i], "prev") != 0) {
 				snprintf(err, errlen, "invalid layout '%s'", argv[i]);
 				return false;
@@ -877,8 +789,8 @@ static bool parse_group(int argc, char **argv, struct ipc_group_command *out, ch
 				return false;
 			}
 			const char *policy = argv[i + 1];
-			if (strcmp(policy, "park") != 0 && strcmp(policy, "collapse") != 0 &&
-			    strcmp(policy, "move_to_fallback") != 0) {
+			int value;
+			if (!ipc_value_of(ipc_role_policies, policy, &value)) {
 				snprintf(err, errlen, "invalid policy '%s'", policy);
 				return false;
 			}
@@ -1393,7 +1305,7 @@ static bool parse_subscribe(int argc, char **argv, struct ipc_subscribe_command 
 			out->json = true;
 			continue;
 		}
-		if (!is_event_type_word(argv[i])) {
+		if (!ipc_value_of(ipc_event_types, argv[i], &(int){0})) {
 			snprintf(err, errlen, "unknown event type '%s'", argv[i]);
 			return false;
 		}

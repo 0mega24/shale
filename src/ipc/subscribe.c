@@ -10,60 +10,7 @@
 #include "strbuf.h"
 
 const char *ipc_event_type_name(enum shale_event_type type) {
-	switch (type) {
-	case EVENT_MONITOR_CONNECT:
-		return "monitor_connect";
-	case EVENT_MONITOR_DISCONNECT:
-		return "monitor_disconnect";
-	case EVENT_MONITOR_FOCUS:
-		return "monitor_focus";
-	case EVENT_MONITOR_PRIMARY:
-		return "monitor_primary";
-	case EVENT_DESKTOP_FOCUS:
-		return "desktop_focus";
-	case EVENT_DESKTOP_LAYOUT:
-		return "desktop_layout";
-	case EVENT_NODE_ADD:
-		return "node_add";
-	case EVENT_NODE_REMOVE:
-		return "node_remove";
-	case EVENT_NODE_SWAP:
-		return "node_swap";
-	case EVENT_NODE_TRANSFER:
-		return "node_transfer";
-	case EVENT_NODE_FOCUS:
-		return "node_focus";
-	case EVENT_NODE_ACTIVATE:
-		return "node_activate";
-	case EVENT_NODE_PRESEL:
-		return "node_presel";
-	case EVENT_NODE_STACK:
-		return "node_stack";
-	case EVENT_NODE_GEOMETRY:
-		return "node_geometry";
-	case EVENT_NODE_STATE:
-		return "node_state";
-	case EVENT_NODE_FLAG:
-		return "node_flag";
-	case EVENT_POINTER_ACTION:
-		return "pointer_action";
-	case EVENT_REPORT:
-		return "report";
-	case EVENT_CONFIG_RELOAD_ERROR:
-		return "config_reload_error";
-	case EVENT_IDLE_STATE:
-		return "idle_state";
-	case EVENT_ROLE_PARK:
-		return "role_park";
-	case EVENT_ROLE_COLLAPSE:
-		return "role_collapse";
-	case EVENT_ROLE_MOVE_TO_FALLBACK:
-		return "role_move_to_fallback";
-	case EVENT_ROLE_RESTORE:
-		return "role_restore";
-	default:
-		return "unknown";
-	}
+	return ipc_name_of(ipc_event_types, (int)type, "unknown");
 }
 
 static void build_terse(const struct shale_event *e, char *out, size_t outlen) {
