@@ -560,7 +560,6 @@ bool shale_scene_start_close_snapshot(struct shale_server *server, struct wlr_sc
 				      struct wlr_box box_to, uint32_t tracks, double opacity_from,
 				      double opacity_to, uint32_t duration_ms,
 				      struct shale_curve curve) {
-	/* NOLINTEND(bugprone-easily-swappable-parameters) */
 	if (server == NULL || parent == NULL || source_root == NULL || tracks == 0 ||
 	    duration_ms == 0) {
 		return false;
@@ -600,6 +599,7 @@ bool shale_scene_start_close_snapshot(struct shale_server *server, struct wlr_sc
 	animation_schedule(server);
 	return true;
 }
+/* NOLINTEND(bugprone-easily-swappable-parameters) */
 
 static void close_snapshot_destroy(struct shale_close_snapshot *snap) {
 	wl_list_remove(&snap->link);
@@ -859,7 +859,6 @@ void shale_toplevel_start_show_animation(struct shale_toplevel *toplevel) {
 void shale_toplevel_start_geometry_animation(struct shale_toplevel *toplevel, struct wlr_box from,
 					     struct wlr_box to, uint32_t duration_ms,
 					     struct shale_curve curve) {
-	/* NOLINTEND(bugprone-easily-swappable-parameters) */
 	if (toplevel == NULL || duration_ms == 0) {
 		return;
 	}
@@ -869,6 +868,7 @@ void shale_toplevel_start_geometry_animation(struct shale_toplevel *toplevel, st
 	anim->box_to = to;
 	animation_schedule(toplevel->server);
 }
+/* NOLINTEND(bugprone-easily-swappable-parameters) */
 
 /* Capture retained content before unmap tears down the live scene. */
 bool shale_toplevel_start_close_snapshot(struct shale_toplevel *toplevel) {

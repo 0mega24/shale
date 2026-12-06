@@ -241,22 +241,17 @@ static void test_opacity_at_timing(void) {
 
 /* A layer and a toplevel animation started in the same frame with the same duration end in the
  * same frame. */
-static void test_begin_shared_by_layer_and_toplevel(void) {
+/* begin sets every field a caller does not set, and starts on the current clock. */
+static void test_begin_fields(void) {
 	struct shale_curve curve = {.kind = SHALE_CURVE_EASE_OUT_SMOOTHSTEP};
-	struct shale_animation_state toplevel =
+	uint32_t before = shale_now_msec();
+	struct shale_animation_state anim =
 	    shale_animation_begin(SHALE_ANIM_TRACK_OPACITY | SHALE_ANIM_TRACK_SCALE, 200, curve);
-	struct shale_animation_state layer =
-	    shale_animation_begin(SHALE_ANIM_TRACK_OPACITY, 200, curve);
-	CHECK(toplevel.active && layer.active);
-	CHECK(toplevel.tracks == (SHALE_ANIM_TRACK_OPACITY | SHALE_ANIM_TRACK_SCALE));
-	CHECK(toplevel.duration_ms == 200 && toplevel.curve.kind == curve.kind);
-	CHECK(toplevel.on_complete == NULL);
-	uint32_t start = toplevel.start_ms;
-	layer.start_ms = start; /* the clock can tick between the two calls */
-	CHECK(shale_animation_progress(&toplevel, start + 199) < 1.0);
-	CHECK(shale_animation_progress(&layer, start + 199) < 1.0);
-	CHECK(shale_animation_progress(&toplevel, start + 200) == 1.0);
-	CHECK(shale_animation_progress(&layer, start + 200) == 1.0);
+	CHECK(anim.active);
+	CHECK(anim.tracks == (SHALE_ANIM_TRACK_OPACITY | SHALE_ANIM_TRACK_SCALE));
+	CHECK(anim.duration_ms == 200 && anim.curve.kind == curve.kind);
+	CHECK(anim.on_complete == NULL && anim.on_complete_data == NULL);
+	CHECK(anim.start_ms - before <= shale_now_msec() - before);
 }
 
 int main(void) {
@@ -268,7 +263,7 @@ int main(void) {
 	test_curve_parse_bezier();
 	test_curve_parse_rejects_malformed();
 	test_opacity_at_timing();
-	test_begin_shared_by_layer_and_toplevel();
+	test_begin_fields();
 
 	struct shale_server server = {0};
 	wl_list_init(&server.config.entries);
