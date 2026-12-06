@@ -21,28 +21,79 @@ def wait_until(predicate, timeout=10, desc='condition'):
         time.sleep(.02)
 
 
+def headless_env(runtime, **extra):
+    """Environment for an isolated headless shale in runtime; never the outer display."""
+    env = dict(os.environ, XDG_RUNTIME_DIR=str(runtime), XDG_CONFIG_HOME=str(Path(runtime, 'config')),
+               WAYLAND_DISPLAY='wayland-0', WLR_BACKENDS='headless', WLR_RENDERER='gles2',
+               WLR_LIBINPUT_NO_DEVICES='1')
+    env.pop('DISPLAY', None)
+    env.update(extra)
+    return env
+
+
+def write_config(env, text):
+    """Write init.lua in the env's XDG_CONFIG_HOME. Returns its path."""
+    path = Path(env['XDG_CONFIG_HOME'], 'shale/init.lua')
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(text)
+    return path
+
+
+def start_shale(env, log, args=()):
+    """Start shale with its output in log and wait for its socket. Fails with the log tail if shale exits."""
+    with open(log, 'w') as stream:
+        server = subprocess.Popen([env['SHALE_BIN'], *args], env=env, stdin=subprocess.DEVNULL,
+                                  stdout=stream, stderr=subprocess.STDOUT)
+    def up():
+        assert server.poll() is None, Path(log).read_text()[-4000:]
+        return Path(env['XDG_RUNTIME_DIR'], 'shale-socket').exists()
+    try:
+        wait_until(up, 10, 'shale-socket')
+    except BaseException:
+        server.kill()
+        server.wait()
+        raise
+    return server
+
+
+def capture(env, output=None, path=None):
+    """One grim frame as (width, height, RGB bytes), of one output or all; also saved to path as PPM."""
+    data = subprocess.run(['grim', '-t', 'ppm', *(['-o', output] if output else []), '-'], env=env,
+                          check=True, capture_output=True, timeout=10).stdout
+    if path:
+        Path(path).write_bytes(data)
+    magic, width, height, maximum, pixels = data.split(maxsplit=4)  # grim writes no comments
+    assert magic == b'P6' and maximum == b'255', data[:32]
+    width, height = int(width), int(height)
+    assert len(pixels) == width * height * 3, (width, height, len(pixels))
+    return width, height, pixels
+
+
+def pixel(frame, x, y):
+    """The (r, g, b) of one pixel of a capture() frame."""
+    width, _, pixels = frame
+    offset = (y * width + x) * 3
+    return tuple(pixels[offset:offset + 3])
+
+
 class DesktopSession:
-    def __init__(self, config='', directory=None):
+    def __init__(self, config='', directory=None, input_first=True):
         self.temporary = tempfile.TemporaryDirectory(prefix='shale-desktop-repair-') if directory is None else None
         self.path = Path(self.temporary.name if self.temporary else directory)
         self.path.mkdir(parents=True, exist_ok=True)
         self.path.chmod(0o700)
         root = Path(__file__).resolve().parents[1]
-        self.env = dict(os.environ, XDG_RUNTIME_DIR=str(self.path),
-                        XDG_CONFIG_HOME=str(self.path/'config'), XDG_CACHE_HOME=str(self.path/'cache'),
-                        XDG_DATA_HOME=str(self.path/'data'), XDG_STATE_HOME=str(self.path/'state'),
-                        WAYLAND_DISPLAY='wayland-0', WLR_BACKENDS='headless', WLR_RENDERER='gles2',
-                        WLR_HEADLESS_OUTPUTS='3', WLR_LIBINPUT_NO_DEVICES='1', SHALE_SESSION='0')
-        self.env.pop('DISPLAY', None)
+        self.env = headless_env(self.path, XDG_CACHE_HOME=str(self.path/'cache'),
+                                XDG_DATA_HOME=str(self.path/'data'), XDG_STATE_HOME=str(self.path/'state'),
+                                WLR_HEADLESS_OUTPUTS='3')
         self.env.pop('SHALE_SESSION', None)
         self.env['SHALE_BIN'] = self.env.get('SHALE_BIN', str(root/'build/src/shale'))
         self.env['SHALEC_BIN'] = self.env.get('SHALEC_BIN', str(root/'build/shalec/shalec'))
         self.env['INPUT_DRIVER_BIN'] = self.env.get('INPUT_DRIVER_BIN', str(root/'build/test/wayland_input_driver'))
+        self.input_first = input_first  # False: the test calls start_input() itself
         self.processes = []
         self.streams = []
-        target = self.path/'config/shale/init.lua'
-        target.parent.mkdir(parents=True, exist_ok=True)
-        target.write_text(config)
+        write_config(self.env, config)
 
     def start(self, args, label, pipe=False, extra=None):
         path = self.path/(label+'.log')
@@ -72,27 +123,32 @@ class DesktopSession:
         self.compositor, log = self.start([self.env['SHALE_BIN']], 'compositor')
         self.wait(lambda: (self.path/'shale-socket').exists() and re.search(r'xwayland: DISPLAY=(:\d+)', log.read_text()))
         self.env['DISPLAY'] = re.search(r'xwayland: DISPLAY=(:\d+)', log.read_text())[1]
+        if self.input_first:
+            self.start_input()
+        return self
+
+    def start_input(self):
+        """Start the virtual pointer and keyboard driver; the X11 contracts start it after their client."""
         self.driver, _ = self.start([self.env['INPUT_DRIVER_BIN']], 'input', pipe=True)
         assert select.select([self.driver.stdout], [], [], 5)[0]
         assert self.driver.stdout.readline().strip()=='ready'
-        return self
 
-    def input(self, command):
+    def input(self, command, settle=.07):
         self.driver.stdin.write(command+'\n')
         self.driver.stdin.flush()
         assert select.select([self.driver.stdout], [], [], 5)[0]
         assert self.driver.stdout.readline().strip()=='done '+command
-        time.sleep(.07)  # settle: injected input has no completion signal
+        time.sleep(settle)  # injected input has no completion signal; 0 when the caller waits on a result
 
     def ipc(self, *args):
         return subprocess.check_output([self.env['SHALEC_BIN'], *args], env=self.env, text=True)
 
     def capture(self, name):
-        path = self.path/(name+'.png')
-        subprocess.run(['grim',str(path)], env=self.env, check=True, capture_output=True)
+        """The whole desktop as a Pillow RGB image; the frame is kept as name.ppm."""
         # Imported here so tests that only use wait_until need no Pillow; capture users check for it.
         from PIL import Image
-        return Image.open(path).convert('RGB')
+        width, height, pixels = capture(self.env, path=self.path/(name+'.ppm'))
+        return Image.frombytes('RGB', (width, height), pixels)
 
     def __exit__(self, kind, value, traceback):
         if kind:

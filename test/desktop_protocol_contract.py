@@ -8,7 +8,7 @@ import subprocess
 import sys
 import tempfile
 import time
-from desktop_session import wait_until
+from desktop_session import capture, headless_env, pixel, start_shale, wait_until, write_config
 
 case = sys.argv[1] if len(sys.argv) > 1 else 'all'
 
@@ -33,9 +33,7 @@ if case == 'legacy-drm':
 processes = []
 streams = []
 with tempfile.TemporaryDirectory(prefix='shale-desktop-protocols-') as runtime:
-    env = dict(os.environ, XDG_RUNTIME_DIR=runtime, XDG_CONFIG_HOME=runtime + '/config',
-               WAYLAND_DISPLAY='wayland-0', WLR_BACKENDS='headless',
-               WLR_HEADLESS_OUTPUTS='2', WLR_RENDERER='gles2', WLR_LIBINPUT_NO_DEVICES='1')
+    env = headless_env(runtime, WLR_HEADLESS_OUTPUTS='2')
 
     def start(binary, label, extra=None):
         path = Path(runtime) / (label + '.log')
@@ -70,24 +68,18 @@ with tempfile.TemporaryDirectory(prefix='shale-desktop-protocols-') as runtime:
         wait_until(done, 5, lambda: client_log.read_text()[-4000:])
 
     if case == 'urgency':
-        config = Path(runtime) / 'config/shale/init.lua'
-        config.parent.mkdir(parents=True)
-        config.write_text('bind("a", "' + runtime + '/focus-target.sh")\n')
+        write_config(env, 'bind("a", "' + runtime + '/focus-target.sh")\n')
 
     if case == 'content-crop':
-        config = Path(runtime) / 'config/shale/init.lua'
-        config.parent.mkdir(parents=True)
-        config.write_text('config("border_width", 0)\n'
+        write_config(env, 'config("border_width", 0)\n'
                           'config("corner.radius", 0)\n'
                           'config("opacity.enabled", false)\n'
                           'config("blur.enabled", false)\n')
 
     try:
-        compositor, log = start('SHALE_BIN', 'compositor')
-        def socket_up():
-            assert compositor.poll() is None, log.read_text()[-4000:]
-            return (Path(runtime) / 'shale-socket').exists()
-        wait_until(socket_up, 10, 'shale-socket')
+        log = Path(runtime) / 'compositor.log'
+        compositor = start_shale(env, log)
+        processes.append(compositor)
         ipc('monitor', '-f', 'HEADLESS-1')
         client, client_log = start('DESKTOP_PROTOCOL_CLIENT_BIN', 'client', {'SHALE_INITIAL_FULLSCREEN': '1'} if case == 'initial-fullscreen' else {'SHALE_TEST_DECORATION': '1'} if case == 'decoration' else {'SHALE_NONMODAL_DIALOG': '1'} if case == 'dialog-default' else None)
         wait_for(client, client_log, 'ready')
@@ -105,10 +97,8 @@ with tempfile.TemporaryDirectory(prefix='shale-desktop-protocols-') as runtime:
                             if m['connector'] == 'HEADLESS-1')
 
             physical = monitor()['rectangle']
-            config = Path(runtime) / 'config/shale/init.lua'
-            config.parent.mkdir(parents=True, exist_ok=True)
             identity = ':'.join(monitor()['identity'][key] for key in ['make', 'model', 'serial'])
-            config.write_text(f'config_for({json.dumps(identity)}, "underscan.top", 17)\n')
+            config = write_config(env, f'config_for({json.dumps(identity)}, "underscan.top", 17)\n')
             compositor.send_signal(signal.SIGUSR1)
             wait_until(lambda: monitor()['content_rectangle']['y'] == physical['y'] + 17, 3,
                        lambda: log.read_text()[-4000:])
@@ -165,8 +155,7 @@ with tempfile.TemporaryDirectory(prefix='shale-desktop-protocols-') as runtime:
                     w = next(w for w in json.loads(ipc('query', '--windows'))
                              if w['app_id'] == 'desktop-protocol-test')
                     boxes.append(w['rectangle'])
-                    frames.append(subprocess.run(['grim', '-t', 'ppm', '-'], env=env, check=True,
-                                                 capture_output=True, timeout=5).stdout)
+                    frames.append(capture(env))
                     return (w['state'] == state and len(boxes) > 1 and boxes[-1] == boxes[-2]
                             and frames[-1] == frames[-2])
                 wait_until(settled, 5, lambda: (state, boxes[-2:]))
@@ -175,42 +164,30 @@ with tempfile.TemporaryDirectory(prefix='shale-desktop-protocols-') as runtime:
                     window = next(w for w in json.loads(ipc('query', '--windows'))
                                   if w['app_id'] == 'desktop-protocol-test')
                     box = window['rectangle']
-                    path = Path(runtime) / 'geometry.ppm'
-                    subprocess.run(['grim', '-t', 'ppm', str(path)], env=env, check=True,
-                                   capture_output=True, timeout=5)
-                    magic, size, maximum, pixels = path.read_bytes().split(b'\n', 3)
-                    assert magic == b'P6' and maximum == b'255'
-                    width, height = map(int, size.split())
-                    assert len(pixels) == width * height * 3
+                    frame = capture(env)
                     # The 320x200 geometry is drawn at native size, centered when the
                     # box is larger, never stretched (shale-pnd).
                     content = {'x': box['x'] + max(0, (box['width'] - 320) // 2),
                                'y': box['y'] + max(0, (box['height'] - 200) // 2),
                                'width': min(320, box['width']), 'height': min(200, box['height'])}
-
-                    def pixel(point):
-                        offset = (point[1] * width + point[0]) * 3
-                        return tuple(pixels[offset:offset + 3])
                     for fraction, expected in ((.1, (255, 0, 0)),
                                                (.9, (0, 0, 255))):
                         point = (content['x'] + int(content['width'] * fraction),
                                  content['y'] + content['height'] // 2)
-                        assert pixel(point) == expected, (state, redraw, box, point, pixel(point))
+                        assert pixel(frame, *point) == expected, (state, redraw, box, point, pixel(frame, *point))
                     if box['width'] > 330:
                         point = (box['x'] + 2, box['y'] + box['height'] // 2)
-                        assert pixel(point) not in {(255, 0, 0), (0, 0, 255), (0, 255, 0)}, \
-                            (state, redraw, box, point, pixel(point))
+                        assert pixel(frame, *point) not in {(255, 0, 0), (0, 0, 255), (0, 255, 0)}, \
+                            (state, redraw, box, point, pixel(frame, *point))
             # A popup anchored at the geometry origin follows the centered content.
             command('geometry-popup')
             point = (content['x'] + 10, content['y'] + 10)
 
             def popup_drawn():
-                global pixels
-                subprocess.run(['grim', '-t', 'ppm', str(path)], env=env, check=True,
-                               capture_output=True, timeout=5)
-                magic, size, maximum, pixels = path.read_bytes().split(b'\n', 3)
-                return pixel(point) not in {(255, 0, 0), (0, 0, 255), (0, 255, 0)}
-            wait_until(popup_drawn, 5, lambda: ('popup', box, point, pixel(point)))
+                global frame
+                frame = capture(env)
+                return pixel(frame, *point) not in {(255, 0, 0), (0, 0, 255), (0, 255, 0)}
+            wait_until(popup_drawn, 5, lambda: ('popup', box, point, pixel(frame, *point)))
         if case == 'workspace-focus':
             command('keyboard-keepalive')
             window = next(w for w in json.loads(ipc('query', '--windows'))
@@ -420,11 +397,6 @@ with tempfile.TemporaryDirectory(prefix='shale-desktop-protocols-') as runtime:
         if case in ('all', 'popup'):
             command('popup')
         if case == 'urgency':
-            try:
-                from PIL import Image
-            except ImportError:
-                print('SKIP: Pillow (python-pillow) is not installed')
-                raise SystemExit(77)
             target = json.loads(ipc('query', '-T'))['root']['id']
             def target_node():
                 def walk(value):
@@ -450,11 +422,8 @@ with tempfile.TemporaryDirectory(prefix='shale-desktop-protocols-') as runtime:
             ipc('node', target, '-g', 'urgent=on')
             assert 'urgent' in target_node()['flags']
             box = target_node()['rectangle']
-            path = Path(runtime) / 'urgent.png'
             def urgent_border_drawn():
-                subprocess.run(['grim', str(path)], env=env, check=True)
-                with Image.open(path) as image:
-                    return image.convert('RGB').getpixel((box['x']+1, box['y'] + box['height']//2)) == (229, 83, 61)
+                return pixel(capture(env), box['x'] + 1, box['y'] + box['height'] // 2) == (229, 83, 61)
             wait_until(urgent_border_drawn, 5, lambda: ('urgent border', box))
             # Click acknowledges urgency; the wire client verifies real input.
             command('virtual-pointer')
