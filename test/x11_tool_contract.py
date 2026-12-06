@@ -84,7 +84,11 @@ with tempfile.TemporaryDirectory(prefix='shale-overlay-regression-') as director
         assert green_pixels('clicked') == 200 * 120
         def ipc(*args):
             return subprocess.check_output([env['SHALEC_BIN'], *args], env=env, text=True)
-        parent=next(w for w in json.loads(ipc('query','--windows')) if w['app_id']=='XProbe')
+        def probe():
+            return next((w for w in json.loads(ipc('query', '--windows')) if w['app_id'] == 'XProbe'), None)
+        # The compositor manages XProbe at its own pace: under load the tool window can come first.
+        wait(probe)
+        parent = probe()
         ipc('node',parent['id'],'-t','floating')
         parent_xid=subprocess.check_output(['xdotool','search','--class','XProbe'],env=env,text=True).strip().splitlines()[0]
         subprocess.run(['xdotool','windowmove',parent_xid,'0','0','windowsize',parent_xid,'1000','600'],env=env,check=True)

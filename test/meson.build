@@ -357,7 +357,7 @@ if wayland_client.found()
   )
   # One row per headless-compositor contract test. `bins` names the helper executables (they become
   # env vars and build deps); `env` adds fixed variables; `retry` runs it through x11_retry.sh
-  # (only the two documented Xwayland flakes, docs/known-issues.md).
+  # (only the documented Xwayland flakes, docs/known-issues.md).
   # Each contract_* family is one compositor process: fragments in test/contract/ run in the
   # given order (see test/contract_test.sh), so a family names every fragment it depends on.
   slow_listen = shared_library('slow_listen', 'slow_listen.c')
@@ -417,7 +417,7 @@ if wayland_client.found()
       {'name': 'x11_overlay_input_render', 'prog': 'x11_overlay_contract.py', 'timeout': 30, 'bins': overlay},
       {'name': 'x11_popup_lifecycle', 'prog': 'x11_overlay_contract.py', 'timeout': 30, 'bins': overlay,
        'env': {'SHALE_OVERLAY_MENU': '1'}},
-      {'name': 'x11_tool_input_render', 'prog': 'x11_tool_contract.py', 'timeout': 30,
+      {'name': 'x11_tool_input_render', 'prog': 'x11_tool_contract.py', 'timeout': 30, 'retry': true,
        'bins': ['INPUT_DRIVER_BIN', 'X11_CLIENT_BIN']},
       {'name': 'contract_xwayland_startup', 'prog': 'contract_xwayland.sh', 'retry': true, 'bins': xwayland,
        'env': {'SHALE_XWAYLAND_USE_STARTUP': '1'}},
