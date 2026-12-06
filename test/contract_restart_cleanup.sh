@@ -11,13 +11,8 @@ fail() {
 	exit 1
 }
 
-XDG_RUNTIME_DIR="$(mktemp -d)"
-export XDG_RUNTIME_DIR
-export XDG_CONFIG_HOME="$XDG_RUNTIME_DIR/no-user-config"
-SOCKET="$XDG_RUNTIME_DIR/shale-socket"
-SHALE_LOG="$XDG_RUNTIME_DIR/shale.log"
+shale_env
 CHILD_PID_FILE="$XDG_RUNTIME_DIR/startup-child.pid"
-SHALE_PID=""
 
 cleanup() {
 	[ -n "$SHALE_PID" ] && kill "$SHALE_PID" 2>/dev/null

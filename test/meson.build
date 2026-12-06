@@ -401,12 +401,9 @@ if wayland_client.found()
     {'name': 'keyboard_move_contract', 'prog': 'keyboard_move_contract.py', 'bins': headless + ['INPUT_DRIVER_BIN']},
     {'name': 'contract_floating_close', 'prog': 'contract_floating_close.sh', 'bins': headless},
     {'name': 'ipc_second_instance', 'prog': 'contract_ipc_second_instance.sh', 'bins': ['SLOW_LISTEN_SO']},
-    {'name': 'layer_popup_parent', 'prog': 'layer_popup_parent.sh', 'bins': ['LAYER_SHELL_CLIENT_BIN']},
     {'name': 'layer_shell_smoke', 'prog': 'layer_shell_smoke.sh', 'bins': ['LAYER_SHELL_CLIENT_BIN'] + headless},
-    {'name': 'screencopy_smoke', 'prog': 'screencopy_smoke.sh', 'bins': ['SCREENCOPY_CLIENT_BIN']},
-    {'name': 'ext_image_copy_smoke', 'prog': 'ext_image_copy_smoke.sh', 'bins': headless + ['EXT_IMAGE_COPY_CLIENT_BIN']},
-    {'name': 'ext_output_image_copy_smoke', 'prog': 'ext_image_copy_smoke.sh', 'timeout': 30,
-     'bins': headless + ['EXT_IMAGE_COPY_CLIENT_BIN'], 'env': {'SHALE_CAPTURE_OUTPUT': '1'}},
+    {'name': 'capture_smoke', 'prog': 'capture_smoke.sh',
+     'bins': headless + ['SCREENCOPY_CLIENT_BIN', 'EXT_IMAGE_COPY_CLIENT_BIN']},
     {'name': 'security_context_smoke', 'prog': 'security_context_smoke.sh', 'bins': ['SECURITY_CONTEXT_CLIENT_BIN']},
   ]
   if xcb.found()

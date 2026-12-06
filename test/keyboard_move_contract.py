@@ -13,8 +13,8 @@ import subprocess
 import sys
 import tempfile
 import time
+from desktop_session import headless_env, start_shale
 
-SHALE = os.environ['SHALE_BIN']
 SHALEC = os.environ['SHALEC_BIN']
 CLIENT = os.environ['HEADLESS_CLIENT_BIN']
 DRIVER = os.environ['INPUT_DRIVER_BIN']
@@ -87,22 +87,10 @@ def monitor(app):
 
 
 runtime = tempfile.mkdtemp(prefix='shale-keyboard-move-')
-env = dict(os.environ, XDG_RUNTIME_DIR=runtime,
-           XDG_CONFIG_HOME=os.path.join(runtime, 'no-config'),
-           WLR_BACKENDS='headless', WLR_RENDERER='gles2',
-           WLR_LIBINPUT_NO_DEVICES='1', SHALE_HEADLESS_EXTRA_OUTPUTS='1')
-env.pop('WAYLAND_DISPLAY', None)
-env.pop('DISPLAY', None)
-log = open(os.path.join(runtime, 'shale.log'), 'w')
-server = subprocess.Popen([SHALE], env=env, stdout=log, stderr=log)
+env = headless_env(runtime, SHALE_HEADLESS_EXTRA_OUTPUTS='1')
+server = start_shale(env, os.path.join(runtime, 'shale.log'))
 clients = []
 try:
-    socket = os.path.join(runtime, 'shale-socket')
-    until = time.monotonic() + 10
-    while not os.path.exists(socket):
-        assert time.monotonic() < until, 'shale never created its socket'
-        time.sleep(0.05)
-    env['WAYLAND_DISPLAY'] = 'wayland-0'
 
     spawn('A')
     spawn('B')
@@ -221,7 +209,6 @@ finally:
         server.wait(timeout=5)
     except subprocess.TimeoutExpired:
         server.kill()
-    log.close()
 
 if failures:
     print(open(os.path.join(runtime, 'shale.log')).read()[-3000:], file=sys.stderr)

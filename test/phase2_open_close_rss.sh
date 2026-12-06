@@ -14,6 +14,8 @@ SCRIPT_DIR="$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)"
 SHALE_BIN=${SHALE_BIN:-"$SCRIPT_DIR/../build/src/shale"}
 CLIENT_BIN=${CLIENT_BIN:-"$SCRIPT_DIR/../build/test/headless_client"}
 CYCLES=${CYCLES:-100}
+FAILURES=0
+. "$SCRIPT_DIR/contract/lib.sh"
 
 for bin in "$SHALE_BIN" "$CLIENT_BIN"; do
 	if [ ! -x "$bin" ]; then
@@ -22,11 +24,7 @@ for bin in "$SHALE_BIN" "$CLIENT_BIN"; do
 	fi
 done
 
-export XDG_RUNTIME_DIR="$(mktemp -d)"
-export XDG_CONFIG_HOME="$XDG_RUNTIME_DIR/no-user-config"
-SOCKET="$XDG_RUNTIME_DIR/shale-socket"
-SHALE_LOG="$XDG_RUNTIME_DIR/shale.log"
-SHALE_PID=""
+shale_env
 
 cleanup() {
 	[ -n "$SHALE_PID" ] && kill "$SHALE_PID" 2>/dev/null
@@ -34,20 +32,7 @@ cleanup() {
 }
 trap cleanup EXIT INT TERM
 
-WLR_BACKENDS=headless WLR_RENDERER=gles2 WLR_LIBINPUT_NO_DEVICES=1 \
-	"$SHALE_BIN" >"$SHALE_LOG" 2>&1 &
-SHALE_PID=$!
-
-i=0
-while [ ! -S "$SOCKET" ]; do
-	i=$((i + 1))
-	if [ "$i" -gt 100 ]; then
-		echo "shale never created $SOCKET" >&2
-		cat "$SHALE_LOG" >&2
-		exit 1
-	fi
-	sleep 0.1
-done
+shale_start "$SHALE_BIN"
 
 rss_kb() {
 	awk '/^Rss:/ { sum += $2 } END { print sum + 0 }' "/proc/$SHALE_PID/smaps"

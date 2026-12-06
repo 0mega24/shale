@@ -7,15 +7,13 @@ config is proven loadable rather than assumed.
 """
 import json
 import os
-import shutil
 import subprocess
 import sys
 import tempfile
-import time
 from pathlib import Path
+from desktop_session import headless_env, start_shale, write_config
 
 ROOT = Path(__file__).resolve().parents[1]
-SHALE = os.environ['SHALE_BIN']
 SHALEC = os.environ['SHALEC_BIN']
 
 model = json.loads(subprocess.run(
@@ -23,20 +21,12 @@ model = json.loads(subprocess.run(
     check=True, capture_output=True, text=True).stdout)
 
 runtime = Path(tempfile.mkdtemp(prefix='shale-reference-config-'))
-config_dir = runtime / 'config/shale'
-config_dir.mkdir(parents=True)
-shutil.copy(ROOT / 'contrib/reference-config.lua', config_dir / 'init.lua')
-# Proves the file was evaluated rather than silently skipped.
-with open(config_dir / 'init.lua', 'a') as init:
-    init.write('config("scratchpad.profile_reference_sentinel", "loaded")\n')
-env = dict(os.environ, XDG_RUNTIME_DIR=str(runtime),
-           XDG_CONFIG_HOME=str(runtime / 'config'), WLR_BACKENDS='headless',
-           WLR_RENDERER='gles2', WLR_LIBINPUT_NO_DEVICES='1')
-env.pop('WAYLAND_DISPLAY', None)
-env.pop('DISPLAY', None)
+env = headless_env(runtime)
+# The sentinel proves the file was evaluated rather than silently skipped.
+write_config(env, (ROOT / 'contrib/reference-config.lua').read_text() +
+             'config("scratchpad.profile_reference_sentinel", "loaded")\n')
 log_path = runtime / 'shale.log'
-log = log_path.open('w')
-server = subprocess.Popen([SHALE], env=env, stdout=log, stderr=log)
+server = start_shale(env, log_path)
 failures = []
 
 
@@ -50,12 +40,6 @@ def same(actual, expected):
 
 
 try:
-    socket = runtime / 'shale-socket'
-    until = time.monotonic() + 10
-    while not socket.exists():
-        assert server.poll() is None, log_path.read_text()[-2000:]
-        assert time.monotonic() < until, 'shale never created its socket'
-        time.sleep(0.05)
     lua_errors = [line for line in log_path.read_text().splitlines()
                   if 'lua' in line.lower() and ('error' in line.lower() or 'fail' in line.lower())]
     if lua_errors:
@@ -78,7 +62,6 @@ finally:
         server.wait(timeout=5)
     except subprocess.TimeoutExpired:
         server.kill()
-    log.close()
 
 for failure in failures:
     print('FAIL:', failure, file=sys.stderr)

@@ -5,14 +5,10 @@ SCRIPT_DIR="$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)"
 FAILURES=0
 . "$SCRIPT_DIR/contract/lib.sh"
 
-export XDG_RUNTIME_DIR="$(mktemp -d)"
-export XDG_CONFIG_HOME="$XDG_RUNTIME_DIR/no-user-config"
-SOCKET="$XDG_RUNTIME_DIR/shale-socket"
-SHALE_LOG="$XDG_RUNTIME_DIR/shale.log"
+shale_env
 LAYER_LOG="$XDG_RUNTIME_DIR/layer.log"
 CLIENT_LOG="$XDG_RUNTIME_DIR/client.log"
 
-SHALE_PID=""
 LAYER_PID=""
 LAYER_PID2=""
 CLIENT_PID=""
@@ -83,9 +79,7 @@ shale_stop_and_check "$SHALE_PID" "$SHALE_LOG"
 SHALE_PID=""
 
 rm -rf "$XDG_RUNTIME_DIR"
-export XDG_RUNTIME_DIR="$(mktemp -d)"
-export XDG_CONFIG_HOME="$XDG_RUNTIME_DIR/no-user-config"
-SOCKET="$XDG_RUNTIME_DIR/shale-socket"
+shale_env
 SHALE_LOG="$XDG_RUNTIME_DIR/shale-multi.log"
 LAYER_LOG="$XDG_RUNTIME_DIR/layer-multi.log"
 CLIENT_LOG="$XDG_RUNTIME_DIR/client-multi.log"
@@ -115,12 +109,29 @@ case "$tree" in
 	*) fail "layer exclusive zone should apply to second output only, got '$tree'" ;;
 esac
 
+# Regression: an xdg_popup with a NULL parent passed to
+# zwlr_layer_surface_v1.get_popup must not crash shale (bd shale-bf9.15).
+POPUP_LOG="$XDG_RUNTIME_DIR/layer-popup.log"
+SHALE_LAYER_NULL_PARENT_POPUP=1 "$LAYER_SHELL_CLIENT_BIN" >"$POPUP_LOG" 2>&1 &
+LAYER_PID=$!
+# Stop early if shale died; the check below reports it.
+wait_until "layer client never mapped" 10 sh -c 'grep -q "^mapped\$" "$1" || ! kill -0 "$2"' _ "$POPUP_LOG" "$SHALE_PID"
+# A crash after the popup maps is a time effect: nothing observable says it is safe.
+sleep 0.3
+
+if ! kill -0 "$SHALE_PID" 2>/dev/null; then
+	wait "$SHALE_PID"
+	echo "shale exited (status $?) after a NULL-parent layer popup" >&2
+	cat "$SHALE_LOG" "$POPUP_LOG" >&2
+	SHALE_PID=""
+	exit 1
+fi
+"$SHALEC_BIN" query -M >/dev/null || {
+	echo "shale IPC dead after layer popup" >&2
+	exit 1
+}
+
 shale_stop_and_check "$SHALE_PID" "$SHALE_LOG"
 SHALE_PID=""
 
-if [ "$FAILURES" -gt 0 ]; then
-	echo "$FAILURES failure(s)" >&2
-	exit 1
-fi
-echo "layer_shell_smoke: all checks passed"
-exit 0
+finish layer_shell_smoke

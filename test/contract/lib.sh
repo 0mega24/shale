@@ -135,6 +135,22 @@ window_ids_of() {
 		sed -n 's/^{"id":"\(0x[0-9a-f]*\)".*/\1/p'
 }
 
+# Makes a fresh runtime dir with no user config for one compositor. Sets
+# XDG_RUNTIME_DIR, XDG_CONFIG_HOME, SOCKET, SHALE_LOG and SHALE_PID. The
+# caller's cleanup trap removes $XDG_RUNTIME_DIR.
+shale_env() {
+	XDG_RUNTIME_DIR="$(mktemp -d)"
+	export XDG_RUNTIME_DIR
+	export XDG_CONFIG_HOME="$XDG_RUNTIME_DIR/no-user-config"
+	SOCKET="$XDG_RUNTIME_DIR/shale-socket"
+	SHALE_LOG="$XDG_RUNTIME_DIR/shale.log"
+	SHALE_PID=""
+}
+
+# The headless test backend, for env(1): env $HEADLESS_ENV <command>. A variable, not a function:
+# a backgrounded function runs in a subshell, so $! would not be the compositor's pid.
+HEADLESS_ENV="WLR_BACKENDS=headless WLR_RENDERER=gles2 WLR_LIBINPUT_NO_DEVICES=1"
+
 # Starts a headless shale as a child of this shell and waits for $SOCKET.
 # The log goes to $SHALE_LOG. Sets SHALE_PID. Arguments go to env(1), so
 # extra variables come first, then the binary and its arguments:
@@ -142,8 +158,8 @@ window_ids_of() {
 # If the socket does not appear in 10 s, or shale exits first, it prints the
 # log and exits 1.
 shale_start() {
-	env WLR_BACKENDS=headless WLR_RENDERER=gles2 WLR_LIBINPUT_NO_DEVICES=1 \
-		"$@" >"$SHALE_LOG" 2>&1 &
+	# shellcheck disable=SC2086 # word splitting of the VAR=value list is intended
+	env $HEADLESS_ENV "$@" >"$SHALE_LOG" 2>&1 &
 	SHALE_PID=$!
 	_ss_i=0
 	while [ ! -S "$SOCKET" ]; do
@@ -205,4 +221,14 @@ shale_stop_and_check() {
 		tail -n 50 "$_ssc_log" >&2
 	fi
 	[ "$_ssc_ok" -eq 1 ]
+}
+
+# Ends a test: exits 1 if any check failed, else prints "<name>: all checks passed".
+finish() {
+	if [ "$FAILURES" -gt 0 ]; then
+		echo "$FAILURES failure(s)" >&2
+		exit 1
+	fi
+	echo "$1: all checks passed"
+	exit 0
 }

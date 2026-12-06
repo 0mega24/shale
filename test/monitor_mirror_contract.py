@@ -13,9 +13,9 @@ import subprocess
 import sys
 import tempfile
 import time
+from desktop_session import capture, headless_env, start_shale
 
 
-SHALE = os.environ['SHALE_BIN']
 SHALEC = os.environ['SHALEC_BIN']
 CLIENT = os.environ['HEADLESS_CLIENT_BIN']
 LOCKER = os.environ['LOCK_CLIENT_BIN']
@@ -51,22 +51,6 @@ def wait_for(predicate, what, timeout=5):
     return False
 
 
-def capture(output, name):
-    """Raw RGB bytes of one output, via grim's binary PPM."""
-    data = subprocess.run(['grim', '-t', 'ppm', '-o', output, '-'], env=env, check=True,
-                          capture_output=True, timeout=10).stdout
-    fields, pos = [], 0
-    while len(fields) < 4:
-        while data[pos:pos + 1].isspace():
-            pos += 1
-        end = pos
-        while not data[end:end + 1].isspace():
-            end += 1
-        fields.append(data[pos:end])
-        pos = end
-    return data[pos + 1:]
-
-
 def difference(a, b):
     """Mean absolute channel difference, sampled every 97th byte."""
     if len(a) != len(b):
@@ -76,19 +60,9 @@ def difference(a, b):
 
 
 runtime = tempfile.mkdtemp(prefix='shale-mirror-')
-env = dict(os.environ, XDG_RUNTIME_DIR=runtime, XDG_CONFIG_HOME=os.path.join(runtime, 'none'),
-           WLR_BACKENDS='headless', WLR_RENDERER='gles2', WLR_LIBINPUT_NO_DEVICES='1',
-           SHALE_HEADLESS_EXTRA_OUTPUTS='1')
-env.pop('WAYLAND_DISPLAY', None)
-env.pop('DISPLAY', None)
-log = open(os.path.join(runtime, 'shale.log'), 'w')
-server = subprocess.Popen([SHALE], env=env, stdout=log, stderr=log)
+env = headless_env(runtime, SHALE_HEADLESS_EXTRA_OUTPUTS='1')
+server = start_shale(env, os.path.join(runtime, 'shale.log'))
 try:
-    until = time.monotonic() + 10
-    while not os.path.exists(os.path.join(runtime, 'shale-socket')):
-        assert time.monotonic() < until, 'no socket'
-        time.sleep(0.05)
-    env['WAYLAND_DISPLAY'] = 'wayland-0'
     events = subprocess.Popen([SHALEC, 'subscribe', 'monitor_primary'], env=env,
                               stdout=subprocess.PIPE, text=True)
     processes.append(events)
@@ -111,7 +85,7 @@ try:
     processes.append(client)
     assert 'mapped' in client.stdout.readline()
     time.sleep(0.3)
-    source, target = capture('HEADLESS-1', 'src0'), capture('HEADLESS-2', 'dst0')
+    source, target = capture(env, 'HEADLESS-1')[2], capture(env, 'HEADLESS-2')[2]
     check(difference(source, target) > 1, 'before mirroring the outputs show different content')
 
     # The current primary cannot become a mirror's target of itself, and the
@@ -198,7 +172,6 @@ finally:
         server.wait(timeout=5)
     except subprocess.TimeoutExpired:
         server.kill()
-    log.close()
 
 if failures:
     print(open(os.path.join(runtime, 'shale.log')).read()[-2000:], file=sys.stderr)

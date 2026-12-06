@@ -760,7 +760,7 @@
         },
         {
           "path": "evidence/wayland/WL-20.txt",
-          "level": "PASS: contract_xwayland, contract_xwayland_startup, session_lock, session_lock_contract and ext_image_copy_smoke (5/5); X11 window capture and shared lifecycle regression"
+          "level": "PASS: contract_xwayland, contract_xwayland_startup, session_lock, session_lock_contract and capture_smoke (5/5); X11 window capture and shared lifecycle regression"
         }
       ],
       "acceptance": "Both plain and startup-command launch contracts pass; the XCB client verifies maximize/fullscreen EWMH round trips and exercises override-redirect map/move/destroy. Remaining: actual X11 menus/dialogs, mouse move/resize, ICCCM hint combinations, urgency, scaled-output quality and mixed-DPI applications. The expanded X11 contracts additionally copy an actual isolated X11 window frame; five X11/capture/lock regression cases pass.",
@@ -1617,7 +1617,7 @@
         },
         {
           "path": "evidence/wayland/WL-42.txt",
-          "level": "PASS: meson test -C build ext_image_copy_smoke; automated headless behavior only, see remaining acceptance"
+          "level": "PASS: meson test -C build capture_smoke; automated headless behavior only, see remaining acceptance"
         }
       ],
       "acceptance": "Title/app_id changes, stable identity and closed/destroyed lifecycle independently of capture.",
@@ -2062,7 +2062,7 @@
       ],
       "evidence": [
         {
-          "path": "test/screencopy_smoke.sh",
+          "path": "test/capture_smoke.sh",
           "level": "test source; execution evidence, when available, is recorded separately"
         },
         {
@@ -2071,7 +2071,7 @@
         },
         {
           "path": "evidence/wayland/WL-54.txt",
-          "level": "PASS: meson test -C build screencopy_smoke; automated headless behavior only, see remaining acceptance"
+          "level": "PASS: meson test -C build capture_smoke; automated headless behavior only, see remaining acceptance"
         }
       ],
       "acceptance": "SHM/DMA-BUF, damage/cursor/scale/transform and real recording; capture stays protected through lock/hotplug.",
@@ -2100,12 +2100,12 @@
       ],
       "evidence": [
         {
-          "path": "test/ext_image_copy_smoke.sh",
+          "path": "test/capture_smoke.sh",
           "level": "test source; execution evidence, when available, is recorded separately"
         },
         {
           "path": "evidence/wayland/WL-55.txt",
-          "level": "PASS: meson test -C build ext_output_image_copy_smoke; automated headless behavior only, see remaining acceptance"
+          "level": "PASS: meson test -C build capture_smoke; automated headless behavior only, see remaining acceptance"
         }
       ],
       "acceptance": "Multi-frame output capture, cursor, damage, resize/teardown, SHM/DMA-BUF and lock.",
@@ -2148,7 +2148,7 @@
         },
         {
           "path": "evidence/wayland/WL-56.txt",
-          "level": "PASS: meson test -C build ext_image_copy_smoke; automated headless behavior only, see remaining acceptance"
+          "level": "PASS: meson test -C build capture_smoke; automated headless behavior only, see remaining acceptance"
         }
       ],
       "acceptance": "Pixel isolation, hidden/obscured window, resize/close, fences and capture revocation; real PipeWire/OBS remains.",

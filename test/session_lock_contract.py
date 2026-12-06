@@ -1,18 +1,15 @@
 #!/usr/bin/env python3
 """Real lock-protocol and capture regression with two headless outputs."""
-import os
 from pathlib import Path
 import subprocess
 import tempfile
 import time
+from desktop_session import headless_env, start_shale
 
 processes = []
 handles = []
 with tempfile.TemporaryDirectory(prefix='shale-lock-contract-') as runtime:
-    env = dict(os.environ, XDG_RUNTIME_DIR=runtime,
-               XDG_CONFIG_HOME=runtime + '/config', WAYLAND_DISPLAY='wayland-0',
-               WLR_BACKENDS='headless', WLR_HEADLESS_OUTPUTS='2',
-               WLR_RENDERER='gles2', WLR_LIBINPUT_NO_DEVICES='1')
+    env = headless_env(runtime, WLR_HEADLESS_OUTPUTS='2')
 
     def start(binary, label, *args, extra=None):
         log = Path(runtime) / (label + '.log')
@@ -47,14 +44,9 @@ with tempfile.TemporaryDirectory(prefix='shale-lock-contract-') as runtime:
             run('SCREENCOPY_CLIENT_BIN', '--expect-black', name)
 
     try:
-        compositor, compositor_log = start('SHALE_BIN', 'compositor')
-        deadline = time.monotonic() + 10
-        socket = Path(runtime) / 'shale-socket'
-        while not socket.exists() and time.monotonic() < deadline:
-            if compositor.poll() is not None:
-                raise AssertionError(compositor_log.read_text()[-3000:])
-            time.sleep(.02)
-        assert socket.exists(), 'compositor socket timeout'
+        compositor_log = Path(runtime) / 'compositor.log'
+        compositor = start_shale(env, compositor_log)
+        processes.append(compositor)
         run('SHALEC_BIN', 'monitor', 'HEADLESS-1', '-f')
         app, app_log = start('HEADLESS_CLIENT_BIN', 'app',
                              extra={'SHALE_HEADLESS_APP_ID': 'lock-target'})
