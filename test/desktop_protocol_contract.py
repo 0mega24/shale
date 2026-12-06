@@ -179,13 +179,33 @@ with tempfile.TemporaryDirectory(prefix='shale-desktop-protocols-') as runtime:
                     assert magic == b'P6' and maximum == b'255'
                     width, height = map(int, size.split())
                     assert len(pixels) == width * height * 3
+                    # The 320x200 geometry is drawn at native size, centered when the
+                    # box is larger, never stretched (shale-pnd).
+                    content = {'x': box['x'] + max(0, (box['width'] - 320) // 2),
+                               'y': box['y'] + max(0, (box['height'] - 200) // 2),
+                               'width': min(320, box['width']), 'height': min(200, box['height'])}
+
+                    def pixel(point):
+                        offset = (point[1] * width + point[0]) * 3
+                        return tuple(pixels[offset:offset + 3])
                     for fraction, expected in ((.1, (255, 0, 0)),
                                                (.9, (0, 0, 255))):
-                        point = (box['x'] + int(box['width'] * fraction),
-                                 box['y'] + box['height'] // 2)
-                        offset = (point[1] * width + point[0]) * 3
-                        actual = tuple(pixels[offset:offset + 3])
-                        assert actual == expected, (state, redraw, box, point, actual)
+                        point = (content['x'] + int(content['width'] * fraction),
+                                 content['y'] + content['height'] // 2)
+                        assert pixel(point) == expected, (state, redraw, box, point, pixel(point))
+                    if box['width'] > 330:
+                        point = (box['x'] + 2, box['y'] + box['height'] // 2)
+                        assert pixel(point) not in {(255, 0, 0), (0, 0, 255), (0, 255, 0)}, \
+                            (state, redraw, box, point, pixel(point))
+            # A popup anchored at the geometry origin follows the centered content.
+            command('geometry-popup')
+            time.sleep(.2)
+            subprocess.run(['grim', '-t', 'ppm', str(path)], env=env, check=True,
+                           capture_output=True, timeout=5)
+            magic, size, maximum, pixels = path.read_bytes().split(b'\n', 3)
+            point = (content['x'] + 10, content['y'] + 10)
+            assert pixel(point) not in {(255, 0, 0), (0, 0, 255), (0, 255, 0)}, \
+                ('popup', box, point, pixel(point))
         if case == 'workspace-focus':
             command('keyboard-keepalive')
             window = next(w for w in json.loads(ipc('query', '--windows'))
