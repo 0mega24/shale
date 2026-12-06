@@ -26,6 +26,16 @@ static bool flag_is(const char *a, const char *shortf, const char *longf) {
 	return strcmp(a, shortf) == 0 || strcmp(a, longf) == 0;
 }
 
+/* Steps past the flag at argv[*i]; fails with msg when no value follows it. */
+static bool take_arg(int argc, int *i, const char *msg, char *err, size_t errlen) {
+	(*i)++;
+	if (*i >= argc) {
+		snprintf(err, errlen, "%s", msg);
+		return false;
+	}
+	return true;
+}
+
 static bool is_filter_word(const char *w) {
 	const char *s = w;
 	if (w[0] == '~' || w[0] == '!') {
@@ -154,9 +164,7 @@ static bool parse_node(int argc, char **argv, struct ipc_node_command *out, char
 				act->sel = out->target;
 			}
 		} else if (flag_is(a, "-d", "--to-desktop")) {
-			i++;
-			if (i >= argc) {
-				snprintf(err, errlen, "-d requires a desktop selector");
+			if (!take_arg(argc, &i, "-d requires a desktop selector", err, errlen)) {
 				return false;
 			}
 			act->kind = NACT_TO_DESKTOP;
@@ -165,9 +173,7 @@ static bool parse_node(int argc, char **argv, struct ipc_node_command *out, char
 			}
 			i++;
 		} else if (flag_is(a, "-m", "--to-monitor")) {
-			i++;
-			if (i >= argc) {
-				snprintf(err, errlen, "-m requires a monitor selector");
+			if (!take_arg(argc, &i, "-m requires a monitor selector", err, errlen)) {
 				return false;
 			}
 			act->kind = NACT_TO_MONITOR;
@@ -176,9 +182,7 @@ static bool parse_node(int argc, char **argv, struct ipc_node_command *out, char
 			}
 			i++;
 		} else if (flag_is(a, "-n", "--to-node")) {
-			i++;
-			if (i >= argc) {
-				snprintf(err, errlen, "-n requires a selector");
+			if (!take_arg(argc, &i, "-n requires a selector", err, errlen)) {
 				return false;
 			}
 			act->kind = NACT_TO_NODE;
@@ -187,9 +191,7 @@ static bool parse_node(int argc, char **argv, struct ipc_node_command *out, char
 			}
 			i++;
 		} else if (flag_is(a, "-s", "--swap")) {
-			i++;
-			if (i >= argc) {
-				snprintf(err, errlen, "-s requires a selector");
+			if (!take_arg(argc, &i, "-s requires a selector", err, errlen)) {
 				return false;
 			}
 			act->kind = NACT_SWAP;
@@ -198,9 +200,7 @@ static bool parse_node(int argc, char **argv, struct ipc_node_command *out, char
 			}
 			i++;
 		} else if (flag_is(a, "-g", "--flag")) {
-			i++;
-			if (i >= argc) {
-				snprintf(err, errlen, "-g requires FLAG[=on|off|toggle]");
+			if (!take_arg(argc, &i, "-g requires FLAG[=on|off|toggle]", err, errlen)) {
 				return false;
 			}
 			act->kind = NACT_FLAG;
@@ -236,9 +236,7 @@ static bool parse_node(int argc, char **argv, struct ipc_node_command *out, char
 			}
 			i++;
 		} else if (flag_is(a, "-l", "--layer")) {
-			i++;
-			if (i >= argc) {
-				snprintf(err, errlen, "-l requires below|normal|above");
+			if (!take_arg(argc, &i, "-l requires below|normal|above", err, errlen)) {
 				return false;
 			}
 			act->kind = NACT_LAYER;
@@ -248,9 +246,7 @@ static bool parse_node(int argc, char **argv, struct ipc_node_command *out, char
 			}
 			i++;
 		} else if (flag_is(a, "-t", "--state")) {
-			i++;
-			if (i >= argc) {
-				snprintf(err, errlen, "-t requires a state");
+			if (!take_arg(argc, &i, "-t requires a state", err, errlen)) {
 				return false;
 			}
 			act->kind = NACT_STATE;
@@ -260,9 +256,7 @@ static bool parse_node(int argc, char **argv, struct ipc_node_command *out, char
 			}
 			i++;
 		} else if (flag_is(a, "-p", "--presel-dir")) {
-			i++;
-			if (i >= argc) {
-				snprintf(err, errlen, "-p requires [~]DIR");
+			if (!take_arg(argc, &i, "-p requires [~]DIR", err, errlen)) {
 				return false;
 			}
 			act->kind = NACT_PRESEL_DIR;
@@ -281,9 +275,7 @@ static bool parse_node(int argc, char **argv, struct ipc_node_command *out, char
 			act->d1 = dir;
 			i++;
 		} else if (flag_is(a, "-o", "--presel-ratio")) {
-			i++;
-			if (i >= argc) {
-				snprintf(err, errlen, "-o requires a ratio");
+			if (!take_arg(argc, &i, "-o requires a ratio", err, errlen)) {
 				return false;
 			}
 			act->kind = NACT_PRESEL_RATIO;
@@ -292,9 +284,7 @@ static bool parse_node(int argc, char **argv, struct ipc_node_command *out, char
 			}
 			i++;
 		} else if (flag_is(a, "-r", "--ratio")) {
-			i++;
-			if (i >= argc) {
-				snprintf(err, errlen, "-r requires a ratio");
+			if (!take_arg(argc, &i, "-r requires a ratio", err, errlen)) {
 				return false;
 			}
 			act->kind = NACT_RATIO;
@@ -330,11 +320,8 @@ static bool parse_node(int argc, char **argv, struct ipc_node_command *out, char
 				i++;
 			}
 		} else if (flag_is(a, "-D", "--drop")) {
-			i++;
-			if (i >= argc) {
-				snprintf(err, errlen,
-					 "-D requires SEL [north|south|east|"
-					 "west|center]");
+			if (!take_arg(argc, &i, "-D requires SEL [north|south|east|west|center]",
+				      err, errlen)) {
 				return false;
 			}
 			act->kind = NACT_DROP;
@@ -381,9 +368,7 @@ static bool parse_node(int argc, char **argv, struct ipc_node_command *out, char
 			}
 			i += 3;
 		} else if (flag_is(a, "-F", "--flip")) {
-			i++;
-			if (i >= argc) {
-				snprintf(err, errlen, "-F requires horizontal|vertical");
+			if (!take_arg(argc, &i, "-F requires horizontal|vertical", err, errlen)) {
 				return false;
 			}
 			act->kind = NACT_FLIP;
@@ -403,9 +388,7 @@ static bool parse_node(int argc, char **argv, struct ipc_node_command *out, char
 			act->kind = NACT_BALANCE;
 			i++;
 		} else if (flag_is(a, "-C", "--circulate")) {
-			i++;
-			if (i >= argc) {
-				snprintf(err, errlen, "-C requires forward|backward");
+			if (!take_arg(argc, &i, "-C requires forward|backward", err, errlen)) {
 				return false;
 			}
 			act->kind = NACT_CIRCULATE;
@@ -508,9 +491,7 @@ static bool parse_desktop(int argc, char **argv, struct ipc_desktop_command *out
 				act->sel = out->target;
 			}
 		} else if (flag_is(a, "-m", "--to-monitor")) {
-			i++;
-			if (i >= argc) {
-				snprintf(err, errlen, "-m requires a monitor selector");
+			if (!take_arg(argc, &i, "-m requires a monitor selector", err, errlen)) {
 				return false;
 			}
 			act->kind = DACT_TO_MONITOR;
@@ -519,9 +500,7 @@ static bool parse_desktop(int argc, char **argv, struct ipc_desktop_command *out
 			}
 			i++;
 		} else if (flag_is(a, "-s", "--swap")) {
-			i++;
-			if (i >= argc) {
-				snprintf(err, errlen, "-s requires a selector");
+			if (!take_arg(argc, &i, "-s requires a selector", err, errlen)) {
 				return false;
 			}
 			act->kind = DACT_SWAP;
@@ -530,9 +509,8 @@ static bool parse_desktop(int argc, char **argv, struct ipc_desktop_command *out
 			}
 			i++;
 		} else if (flag_is(a, "-l", "--layout")) {
-			i++;
-			if (i >= argc) {
-				snprintf(err, errlen, "-l requires tiled|monocle|next|prev");
+			if (!take_arg(argc, &i, "-l requires tiled|monocle|next|prev", err,
+				      errlen)) {
 				return false;
 			}
 			int layout;
@@ -545,9 +523,7 @@ static bool parse_desktop(int argc, char **argv, struct ipc_desktop_command *out
 			snprintf(act->str, sizeof(act->str), "%s", argv[i]);
 			i++;
 		} else if (flag_is(a, "-n", "--rename")) {
-			i++;
-			if (i >= argc) {
-				snprintf(err, errlen, "-n requires a name");
+			if (!take_arg(argc, &i, "-n requires a name", err, errlen)) {
 				return false;
 			}
 			act->kind = DACT_RENAME;
@@ -646,9 +622,7 @@ static bool parse_monitor(int argc, char **argv, struct ipc_monitor_command *out
 				return false;
 			}
 		} else if (flag_is(a, "-s", "--swap")) {
-			i++;
-			if (i >= argc) {
-				snprintf(err, errlen, "-s requires a selector");
+			if (!take_arg(argc, &i, "-s requires a selector", err, errlen)) {
 				return false;
 			}
 			act->kind = MACT_SWAP;
@@ -657,27 +631,21 @@ static bool parse_monitor(int argc, char **argv, struct ipc_monitor_command *out
 			}
 			i++;
 		} else if (flag_is(a, "-n", "--rename")) {
-			i++;
-			if (i >= argc) {
-				snprintf(err, errlen, "-n requires a name");
+			if (!take_arg(argc, &i, "-n requires a name", err, errlen)) {
 				return false;
 			}
 			act->kind = MACT_RENAME;
 			snprintf(act->str, sizeof(act->str), "%s", argv[i]);
 			i++;
 		} else if (strcmp(a, "--mode") == 0) {
-			i++;
-			if (i >= argc) {
-				snprintf(err, errlen, "--mode requires WxH@RATEHz");
+			if (!take_arg(argc, &i, "--mode requires WxH@RATEHz", err, errlen)) {
 				return false;
 			}
 			act->kind = MACT_MODE;
 			snprintf(act->str, sizeof(act->str), "%s", argv[i]);
 			i++;
 		} else if (strcmp(a, "--scale") == 0) {
-			i++;
-			if (i >= argc) {
-				snprintf(err, errlen, "--scale requires a factor");
+			if (!take_arg(argc, &i, "--scale requires a factor", err, errlen)) {
 				return false;
 			}
 			act->kind = MACT_SCALE;
@@ -693,9 +661,7 @@ static bool parse_monitor(int argc, char **argv, struct ipc_monitor_command *out
 			}
 			i++;
 		} else if (strcmp(a, "--pos") == 0) {
-			i++;
-			if (i >= argc) {
-				snprintf(err, errlen, "--pos requires X,Y");
+			if (!take_arg(argc, &i, "--pos requires X,Y", err, errlen)) {
 				return false;
 			}
 			int x = 0, y = 0;
@@ -708,9 +674,7 @@ static bool parse_monitor(int argc, char **argv, struct ipc_monitor_command *out
 			act->y = y;
 			i++;
 		} else if (strcmp(a, "--transform") == 0) {
-			i++;
-			if (i >= argc) {
-				snprintf(err, errlen, "--transform requires a value");
+			if (!take_arg(argc, &i, "--transform requires a value", err, errlen)) {
 				return false;
 			}
 			enum wl_output_transform transform;
@@ -735,11 +699,9 @@ static bool parse_monitor(int argc, char **argv, struct ipc_monitor_command *out
 			act->kind = MACT_PRIMARY;
 			i++;
 		} else if (strcmp(a, "--mirror") == 0) {
-			i++;
-			if (i >= argc) {
-				snprintf(err, errlen,
-					 "--mirror requires a source monitor "
-					 "selector or off");
+			if (!take_arg(argc, &i,
+				      "--mirror requires a source monitor selector or off", err,
+				      errlen)) {
 				return false;
 			}
 			act->kind = MACT_MIRROR;
@@ -837,9 +799,7 @@ static bool parse_group(int argc, char **argv, struct ipc_group_command *out, ch
 			}
 			i += 2;
 		} else if (flag_is(a, "-g", "--group")) {
-			i++;
-			if (i >= argc) {
-				snprintf(err, errlen, "-g requires NAME MEMBER...");
+			if (!take_arg(argc, &i, "-g requires NAME MEMBER...", err, errlen)) {
 				return false;
 			}
 			if (out->action_count >= 8) {
@@ -877,9 +837,7 @@ static bool parse_group(int argc, char **argv, struct ipc_group_command *out, ch
 			}
 			out->action_count++;
 		} else if (flag_is(a, "-a", "--activate")) {
-			i++;
-			if (i >= argc) {
-				snprintf(err, errlen, "-a requires a group NAME");
+			if (!take_arg(argc, &i, "-a requires a group NAME", err, errlen)) {
 				return false;
 			}
 			if (out->action_count >= 8) {
@@ -953,9 +911,7 @@ static bool parse_query(int argc, char **argv, struct ipc_query_command *out, ch
 		} else if (strcmp(a, "--json") == 0) {
 			out->json = true;
 		} else if (strcmp(a, "-m") == 0) {
-			i++;
-			if (i >= argc) {
-				snprintf(err, errlen, "-m requires a monitor selector");
+			if (!take_arg(argc, &i, "-m requires a monitor selector", err, errlen)) {
 				return false;
 			}
 			out->has_m_sel = true;
@@ -963,9 +919,7 @@ static bool parse_query(int argc, char **argv, struct ipc_query_command *out, ch
 				return false;
 			}
 		} else if (strcmp(a, "-d") == 0) {
-			i++;
-			if (i >= argc) {
-				snprintf(err, errlen, "-d requires a desktop selector");
+			if (!take_arg(argc, &i, "-d requires a desktop selector", err, errlen)) {
 				return false;
 			}
 			out->has_d_sel = true;
@@ -973,9 +927,7 @@ static bool parse_query(int argc, char **argv, struct ipc_query_command *out, ch
 				return false;
 			}
 		} else if (strcmp(a, "-n") == 0) {
-			i++;
-			if (i >= argc) {
-				snprintf(err, errlen, "-n requires a node selector");
+			if (!take_arg(argc, &i, "-n requires a node selector", err, errlen)) {
 				return false;
 			}
 			out->has_n_sel = true;
@@ -1047,9 +999,7 @@ static bool parse_config(int argc, char **argv, struct ipc_config_command *out, 
 	memset(out, 0, sizeof(*out));
 	int i = 0;
 	if (i < argc && strcmp(argv[i], "-r") == 0) {
-		i++;
-		if (i >= argc) {
-			snprintf(err, errlen, "-r requires a ROLE name");
+		if (!take_arg(argc, &i, "-r requires a ROLE name", err, errlen)) {
 			return false;
 		}
 		out->has_scope = true;
