@@ -9,7 +9,6 @@ FAILURES=0
 
 shale_env
 
-
 cleanup() {
 	[ -n "$SHALE_PID" ] && kill "$SHALE_PID" 2>/dev/null
 	rm -rf "$XDG_RUNTIME_DIR"
