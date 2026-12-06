@@ -412,7 +412,7 @@ the complete document.
 
 ### Events
 
-`subscribe` accepts the following 24 event filters. With no filters it receives
+`subscribe` accepts the following 25 event filters. With no filters it receives
 all events.
 
 | Area | Events |
