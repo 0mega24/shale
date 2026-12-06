@@ -196,6 +196,64 @@ static void test_geometry_kind_exempt_from_fullscreen_scale_guard(struct shale_s
 	CHECK(!(open.tracks & SHALE_ANIM_TRACK_SCALE));
 }
 
+struct opacity_timing_case {
+	const char *name;
+	double want;
+	uint32_t start_ms, duration_ms, now;
+	bool active, want_active;
+};
+
+/* Pins the timing rule for the raw progress and for the linear 0 -> 1 opacity, the end frame and
+ * later give opacity_to and clear active, and elapsed time is uint32 so a clock wrap keeps counting
+ * forward. */
+static void test_opacity_at_timing(void) {
+	static const struct opacity_timing_case cases[] = {
+	    {"start", 0.0, 1000, 200, 1000, true, true},
+	    {"half", 0.5, 1000, 200, 1100, true, true},
+	    {"last frame before end", 199.0 / 200.0, 1000, 200, 1199, true, true},
+	    {"end", 1.0, 1000, 200, 1200, true, false},
+	    {"after end", 1.0, 1000, 200, 5000, true, false},
+	    {"wrap half", 0.5, UINT32_MAX - 49, 200, 50, true, true},
+	    {"wrap end", 1.0, UINT32_MAX - 49, 200, 150, true, false},
+	    {"zero duration", 1.0, 1000, 0, 1000, true, false},
+	    {"inactive", 1.0, 1000, 200, 1100, false, false},
+	};
+	for (size_t i = 0; i < sizeof(cases) / sizeof(cases[0]); i++) {
+		const struct opacity_timing_case *c = &cases[i];
+		struct shale_animation_state anim = {
+		    .active = c->active,
+		    .start_ms = c->start_ms,
+		    .duration_ms = c->duration_ms,
+		    .curve = {.kind = SHALE_CURVE_LINEAR},
+		    .opacity_from = 0.0,
+		    .opacity_to = 1.0,
+		};
+		double progress = shale_animation_progress(&anim, c->now);
+		double got = shale_animation_opacity_at(&anim, c->now);
+		if (fabs(progress - c->want) >= 1e-9 || fabs(got - c->want) >= 1e-9 ||
+		    anim.active != c->want_active) {
+			fprintf(stderr, "FAIL timing %s: progress %f opacity %f active %d\n",
+				c->name, progress, got, anim.active);
+			failures++;
+		}
+	}
+}
+
+/* A layer and a toplevel animation started in the same frame with the same duration end in the
+ * same frame. */
+/* begin sets every field a caller does not set, and starts on the current clock. */
+static void test_begin_fields(void) {
+	struct shale_curve curve = {.kind = SHALE_CURVE_EASE_OUT_SMOOTHSTEP};
+	uint32_t before = shale_now_msec();
+	struct shale_animation_state anim =
+	    shale_animation_begin(SHALE_ANIM_TRACK_OPACITY | SHALE_ANIM_TRACK_SCALE, 200, curve);
+	CHECK(anim.active);
+	CHECK(anim.tracks == (SHALE_ANIM_TRACK_OPACITY | SHALE_ANIM_TRACK_SCALE));
+	CHECK(anim.duration_ms == 200 && anim.curve.kind == curve.kind);
+	CHECK(anim.on_complete == NULL && anim.on_complete_data == NULL);
+	CHECK(anim.start_ms - before <= shale_now_msec() - before);
+}
+
 int main(void) {
 	test_linear();
 	test_ease_out_smoothstep();
@@ -204,6 +262,8 @@ int main(void) {
 	test_curve_parse_named();
 	test_curve_parse_bezier();
 	test_curve_parse_rejects_malformed();
+	test_opacity_at_timing();
+	test_begin_fields();
 
 	struct shale_server server = {0};
 	wl_list_init(&server.config.entries);

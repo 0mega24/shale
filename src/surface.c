@@ -284,15 +284,17 @@ static uint32_t now_msec(void) {
 	return (uint32_t)(ts.tv_sec * 1000u + ts.tv_nsec / 1000000u);
 }
 
-static double anim_state_progress(const struct shale_animation_state *anim, uint32_t now) {
-	if (anim == NULL || !anim->active || anim->duration_ms == 0) {
-		return 1.0;
-	}
-	uint32_t elapsed = now - anim->start_ms;
-	if (elapsed >= anim->duration_ms) {
-		return 1.0;
-	}
-	return (double)elapsed / (double)anim->duration_ms;
+/* Eased t of the frame at now; done once the raw progress reaches the end. */
+static double anim_eased(const struct shale_animation_state *anim, uint32_t now, bool *done) {
+	double raw_t = shale_animation_progress(anim, now);
+	*done = raw_t >= 1.0;
+	return shale_curve_eval(anim->curve, raw_t);
+}
+
+/* The last frame lands exactly on the target values. */
+static struct wlr_box anim_frame_box(const struct shale_animation_state *anim, double eased,
+				     bool done) {
+	return done ? anim->box_to : lerp_box(anim->box_from, anim->box_to, eased);
 }
 
 struct wlr_box shale_toplevel_current_animated_box(struct shale_toplevel *toplevel,
@@ -301,13 +303,9 @@ struct wlr_box shale_toplevel_current_animated_box(struct shale_toplevel *toplev
 	    !(toplevel->anim.tracks & SHALE_ANIM_TRACK_SCALE)) {
 		return fallback;
 	}
-	const struct shale_animation_state *anim = &toplevel->anim;
-	double raw_t = anim_state_progress(anim, now_msec());
-	if (raw_t >= 1.0) {
-		return anim->box_to;
-	}
-	double eased = shale_curve_eval(anim->curve, raw_t);
-	return lerp_box(anim->box_from, anim->box_to, eased);
+	bool done;
+	double eased = anim_eased(&toplevel->anim, now_msec(), &done);
+	return anim_frame_box(&toplevel->anim, eased, done);
 }
 
 static double anim_opacity_at(const struct shale_animation_state *anim, double eased) {
@@ -329,6 +327,12 @@ static double anim_opacity_at(const struct shale_animation_state *anim, double e
 	return opacity;
 }
 
+/* The last frame lands exactly on the target values. */
+static double anim_frame_opacity(const struct shale_animation_state *anim, double eased,
+				 bool done) {
+	return done ? anim->opacity_to : anim_opacity_at(anim, eased);
+}
+
 double shale_toplevel_render_opacity(struct shale_toplevel *toplevel) {
 	double target = shale_toplevel_effective_opacity(toplevel);
 	if (toplevel == NULL || !toplevel->anim.active ||
@@ -336,7 +340,7 @@ double shale_toplevel_render_opacity(struct shale_toplevel *toplevel) {
 		return target;
 	}
 	double eased = shale_curve_eval(toplevel->anim.curve,
-					anim_state_progress(&toplevel->anim, now_msec()));
+					shale_animation_progress(&toplevel->anim, now_msec()));
 	return anim_opacity_at(&toplevel->anim, eased);
 }
 
@@ -391,17 +395,12 @@ static void animation_apply_one(struct shale_toplevel *toplevel, uint32_t now, b
 		return;
 	}
 	struct shale_animation_state *anim = &toplevel->anim;
-	double raw_t = anim_state_progress(anim, now);
-	double eased = shale_curve_eval(anim->curve, raw_t);
-	bool done = raw_t >= 1.0;
+	bool done;
+	double eased = anim_eased(anim, now, &done);
 
 	if (anim->tracks & SHALE_ANIM_TRACK_OPACITY) {
-		double opacity = anim_opacity_at(anim, eased);
-		if (done) {
-			opacity = anim->opacity_to;
-		}
 		struct opacity_ctx ctx = {
-		    .opacity = (float)opacity,
+		    .opacity = (float)anim_frame_opacity(anim, eased, done),
 		};
 		wlr_scene_node_for_each_buffer(&toplevel->scene_tree->node, set_buffer_opacity,
 					       &ctx);
@@ -416,9 +415,8 @@ static void animation_apply_one(struct shale_toplevel *toplevel, uint32_t now, b
 		}
 	}
 	if (anim->tracks & (SHALE_ANIM_TRACK_SCALE)) {
-		struct wlr_box box = lerp_box(anim->box_from, anim->box_to, eased);
+		struct wlr_box box = anim_frame_box(anim, eased, done);
 		if (done) {
-			box = anim->box_to;
 			anim->active = false; /* the last frame draws the content at rest */
 		}
 		animation_apply_box(toplevel, box);
@@ -460,23 +458,15 @@ static void layer_animation_apply_one(struct shale_layer_surface *surface, uint3
 		return;
 	}
 	struct shale_animation_state *anim = &surface->anim;
-	double raw_t = anim_state_progress(anim, now);
-	bool done = raw_t >= 1.0;
+	bool done;
+	double eased = anim_eased(anim, now, &done);
 	if (anim->tracks & SHALE_ANIM_TRACK_OPACITY) {
-		double eased = shale_curve_eval(anim->curve, raw_t);
-		float opacity = (float)anim_opacity_at(anim, eased);
-		if (done) {
-			opacity = (float)anim->opacity_to;
-		}
+		float opacity = (float)anim_frame_opacity(anim, eased, done);
 		wlr_scene_node_for_each_buffer(&surface->scene_layer_surface->tree->node,
 					       set_layer_buffer_opacity, &opacity);
 	}
 	if (anim->tracks & SHALE_ANIM_TRACK_SCALE) {
-		struct wlr_box box = anim->box_to;
-		if (!done) {
-			double eased = shale_curve_eval(anim->curve, raw_t);
-			box = lerp_box(anim->box_from, anim->box_to, eased);
-		}
+		struct wlr_box box = anim_frame_box(anim, eased, done);
 		wlr_scene_node_set_position(&surface->scene_layer_surface->tree->node, box.x,
 					    box.y);
 		/* Restore natural sizing after the animation reaches its
@@ -563,6 +553,8 @@ static void close_snapshot_apply_opacity(struct wlr_scene_buffer *buffer, int sx
 	wlr_scene_buffer_set_opacity(buffer, *(float *)data);
 }
 
+/* The from/to pairs keep the field order of struct shale_animation_state. */
+/* NOLINTBEGIN(bugprone-easily-swappable-parameters) */
 bool shale_scene_start_close_snapshot(struct shale_server *server, struct wlr_scene_tree *parent,
 				      struct wlr_scene_node *source_root, struct wlr_box box_from,
 				      struct wlr_box box_to, uint32_t tracks, double opacity_from,
@@ -595,17 +587,11 @@ bool shale_scene_start_close_snapshot(struct shale_server *server, struct wlr_sc
 	}
 	snap->orig_box = box_from;
 	wlr_scene_node_set_position(&snap->tree->node, box_from.x, box_from.y);
-	snap->anim = (struct shale_animation_state){
-	    .active = true,
-	    .tracks = tracks,
-	    .start_ms = now_msec(),
-	    .duration_ms = duration_ms,
-	    .curve = curve,
-	    .opacity_from = opacity_from,
-	    .opacity_to = opacity_to,
-	    .box_from = box_from,
-	    .box_to = box_to,
-	};
+	snap->anim = shale_animation_begin(tracks, duration_ms, curve);
+	snap->anim.opacity_from = opacity_from;
+	snap->anim.opacity_to = opacity_to;
+	snap->anim.box_from = box_from;
+	snap->anim.box_to = box_to;
 	wl_list_insert(&server->close_snapshots, &snap->link);
 	shale_log_debug("close snapshot: captured %d buffer%s at %d,%d %dx%d", snap->buffer_count,
 			snap->buffer_count == 1 ? "" : "s", box_from.x, box_from.y, box_from.width,
@@ -613,6 +599,7 @@ bool shale_scene_start_close_snapshot(struct shale_server *server, struct wlr_sc
 	animation_schedule(server);
 	return true;
 }
+/* NOLINTEND(bugprone-easily-swappable-parameters) */
 
 static void close_snapshot_destroy(struct shale_close_snapshot *snap) {
 	wl_list_remove(&snap->link);
@@ -629,19 +616,16 @@ void shale_scene_close_snapshots_finish(struct shale_server *server) {
 
 static void close_snapshot_tick(struct shale_close_snapshot *snap, uint32_t now, bool *any_active) {
 	struct shale_animation_state *anim = &snap->anim;
-	double raw_t = anim_state_progress(anim, now);
-	bool done = raw_t >= 1.0;
-	double eased = shale_curve_eval(anim->curve, raw_t);
+	bool done;
+	double eased = anim_eased(anim, now, &done);
 
 	if (anim->tracks & SHALE_ANIM_TRACK_OPACITY) {
-		float opacity =
-		    done ? (float)anim->opacity_to : (float)anim_opacity_at(anim, eased);
+		float opacity = (float)anim_frame_opacity(anim, eased, done);
 		wlr_scene_node_for_each_buffer(&snap->tree->node, close_snapshot_apply_opacity,
 					       &opacity);
 	}
 	if (anim->tracks & SHALE_ANIM_TRACK_SCALE) {
-		struct wlr_box box =
-		    done ? anim->box_to : lerp_box(anim->box_from, anim->box_to, eased);
+		struct wlr_box box = anim_frame_box(anim, eased, done);
 		wlr_scene_node_set_position(&snap->tree->node, box.x, box.y);
 		/* Scale all captured buffers around the snapshot's original
 		 * box. */
@@ -850,13 +834,7 @@ static void toplevel_start_enter_animation(struct shale_toplevel *toplevel,
 		return;
 	}
 	struct shale_animation_state *anim = &toplevel->anim;
-	*anim = (struct shale_animation_state){
-	    .active = true,
-	    .tracks = tracks,
-	    .start_ms = now_msec(),
-	    .duration_ms = spec.duration_ms,
-	    .curve = spec.curve,
-	};
+	*anim = shale_animation_begin(tracks, spec.duration_ms, spec.curve);
 	if (tracks & SHALE_ANIM_TRACK_OPACITY) {
 		anim->opacity_from = spec.opacity_from;
 		anim->opacity_to = shale_toplevel_effective_opacity(toplevel);
@@ -876,6 +854,8 @@ void shale_toplevel_start_show_animation(struct shale_toplevel *toplevel) {
 	toplevel_start_enter_animation(toplevel, SHALE_ANIM_KIND_SHOW);
 }
 
+/* The from/to pairs keep the field order of struct shale_animation_state. */
+/* NOLINTBEGIN(bugprone-easily-swappable-parameters) */
 void shale_toplevel_start_geometry_animation(struct shale_toplevel *toplevel, struct wlr_box from,
 					     struct wlr_box to, uint32_t duration_ms,
 					     struct shale_curve curve) {
@@ -883,17 +863,12 @@ void shale_toplevel_start_geometry_animation(struct shale_toplevel *toplevel, st
 		return;
 	}
 	struct shale_animation_state *anim = &toplevel->anim;
-	*anim = (struct shale_animation_state){
-	    .active = true,
-	    .tracks = SHALE_ANIM_TRACK_SCALE,
-	    .start_ms = now_msec(),
-	    .duration_ms = duration_ms,
-	    .curve = curve,
-	    .box_from = from,
-	    .box_to = to,
-	};
+	*anim = shale_animation_begin(SHALE_ANIM_TRACK_SCALE, duration_ms, curve);
+	anim->box_from = from;
+	anim->box_to = to;
 	animation_schedule(toplevel->server);
 }
+/* NOLINTEND(bugprone-easily-swappable-parameters) */
 
 /* Capture retained content before unmap tears down the live scene. */
 bool shale_toplevel_start_close_snapshot(struct shale_toplevel *toplevel) {
@@ -1504,15 +1479,9 @@ void shale_toplevel_start_hide_animation(struct shale_toplevel *toplevel,
 		return;
 	}
 	struct shale_animation_state *anim = &toplevel->anim;
-	*anim = (struct shale_animation_state){
-	    .active = true,
-	    .tracks = tracks,
-	    .start_ms = now_msec(),
-	    .duration_ms = spec.duration_ms,
-	    .curve = spec.curve,
-	    .on_complete = on_complete,
-	    .on_complete_data = user_data,
-	};
+	*anim = shale_animation_begin(tracks, spec.duration_ms, spec.curve);
+	anim->on_complete = on_complete;
+	anim->on_complete_data = user_data;
 	if (tracks & SHALE_ANIM_TRACK_OPACITY) {
 		anim->opacity_from = shale_toplevel_effective_opacity(toplevel);
 		anim->opacity_to = spec.opacity_to;

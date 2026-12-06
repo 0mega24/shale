@@ -110,14 +110,35 @@ bool shale_curve_parse(const char *text, struct shale_curve *out) {
 	return false;
 }
 
+/* Unsigned elapsed time keeps counting forward across a uint32 clock wrap. */
+double shale_animation_progress(const struct shale_animation_state *anim, uint32_t now) {
+	if (anim == NULL || !anim->active || anim->duration_ms == 0) {
+		return 1.0;
+	}
+	uint32_t elapsed = now - anim->start_ms;
+	if (elapsed >= anim->duration_ms) {
+		return 1.0;
+	}
+	return (double)elapsed / (double)anim->duration_ms;
+}
+
+struct shale_animation_state shale_animation_begin(uint32_t tracks, uint32_t duration_ms,
+						   struct shale_curve curve) {
+	return (struct shale_animation_state){
+	    .active = true,
+	    .tracks = tracks,
+	    .start_ms = shale_now_msec(),
+	    .duration_ms = duration_ms,
+	    .curve = curve,
+	};
+}
+
 double shale_animation_opacity_at(struct shale_animation_state *animation, uint32_t now) {
-	uint32_t elapsed = now - animation->start_ms;
-	if (!animation->active || animation->duration_ms == 0 ||
-	    elapsed >= animation->duration_ms) {
+	double progress = shale_animation_progress(animation, now);
+	if (progress >= 1.0) {
 		animation->active = false;
 		return animation->opacity_to;
 	}
-	double progress = (double)elapsed / animation->duration_ms;
 	double eased = shale_curve_eval(animation->curve, progress);
 	return animation->opacity_from + (animation->opacity_to - animation->opacity_from) * eased;
 }
