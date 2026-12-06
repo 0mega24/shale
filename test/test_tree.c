@@ -2167,6 +2167,40 @@ static void test_scratchpad_negative_border_width(void) {
 	blur_box_teardown(&f);
 }
 
+/* Window border corners and feedback corners clip the same inner arc: radius 8, border 3. */
+static void test_corner_clip_regions(void) {
+	static const struct {
+		struct wlr_box area;
+		struct fx_corner_radii radii;
+	} want[4] = {
+	    {{3, 3, 5, 5}, {5, 0, 0, 0}},
+	    {{0, 3, 5, 5}, {0, 5, 0, 0}},
+	    {{0, 0, 5, 5}, {0, 0, 5, 0}},
+	    {{3, 0, 5, 5}, {0, 0, 0, 5}},
+	};
+	struct blur_box_fixture f;
+	blur_box_setup(&f);
+	f.node.corner_radius = 5;
+	f.node.corner_radius_override = true;
+	shale_border_update_box(&f.top, (struct wlr_box){0, 0, 100, 80}, false, false, false);
+	const float color[4] = {1, 1, 1, 1};
+	struct wlr_scene_rect *feedback[4];
+	for (int i = 0; i < 4; i++) {
+		feedback[i] = wlr_scene_rect_create(&f.server.scene->tree, 1, 1, color);
+	}
+	update_feedback_corner_nodes(feedback, &(struct wlr_box){0, 0, 100, 80}, 8, 3, color);
+	for (int i = 0; i < 4; i++) {
+		struct wlr_scene_rect *rects[] = {f.top.border_corner[i], feedback[i]};
+		for (int k = 0; k < 2; k++) {
+			struct clipped_region clip = rects[k]->clipped_region;
+			CHECK(wlr_box_equal(&clip.area, &want[i].area));
+			CHECK(memcmp(&clip.corners, &want[i].radii, sizeof(clip.corners)) == 0);
+			CHECK(rects[k]->width == 8 && rects[k]->height == 8);
+		}
+	}
+	blur_box_teardown(&f);
+}
+
 static bool any_border_enabled(struct shale_toplevel *t) {
 	for (int i = 0; i < 4; i++) {
 		if (t->border[i]->node.enabled || t->border_corner[i]->node.enabled) {
@@ -2369,6 +2403,7 @@ static void test_upstream_buffer_effects(void) {
 }
 
 int main(void) {
+	test_corner_clip_regions();
 	test_upstream_buffer_effects();
 	test_borderless_x11_effects();
 	test_new_scratchpad_starts_hidden();
