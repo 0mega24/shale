@@ -240,6 +240,26 @@ static void test_opacity_at_timing(void) {
 	}
 }
 
+/* A layer and a toplevel animation started in the same frame with the same duration end in the
+ * same frame. */
+static void test_begin_shared_by_layer_and_toplevel(void) {
+	struct shale_curve curve = {.kind = SHALE_CURVE_EASE_OUT_SMOOTHSTEP};
+	struct shale_animation_state toplevel =
+	    shale_animation_begin(SHALE_ANIM_TRACK_OPACITY | SHALE_ANIM_TRACK_SCALE, 200, curve);
+	struct shale_animation_state layer =
+	    shale_animation_begin(SHALE_ANIM_TRACK_OPACITY, 200, curve);
+	CHECK(toplevel.active && layer.active);
+	CHECK(toplevel.tracks == (SHALE_ANIM_TRACK_OPACITY | SHALE_ANIM_TRACK_SCALE));
+	CHECK(toplevel.duration_ms == 200 && toplevel.curve.kind == curve.kind);
+	CHECK(toplevel.on_complete == NULL);
+	uint32_t start = toplevel.start_ms;
+	layer.start_ms = start; /* the clock can tick between the two calls */
+	CHECK(shale_animation_progress(&toplevel, start + 199) < 1.0);
+	CHECK(shale_animation_progress(&layer, start + 199) < 1.0);
+	CHECK(shale_animation_progress(&toplevel, start + 200) == 1.0);
+	CHECK(shale_animation_progress(&layer, start + 200) == 1.0);
+}
+
 int main(void) {
 	test_linear();
 	test_ease_out_smoothstep();
@@ -249,6 +269,7 @@ int main(void) {
 	test_curve_parse_bezier();
 	test_curve_parse_rejects_malformed();
 	test_opacity_at_timing();
+	test_begin_shared_by_layer_and_toplevel();
 
 	struct shale_server server = {0};
 	wl_list_init(&server.config.entries);

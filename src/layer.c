@@ -76,15 +76,9 @@ static void layer_surface_start_open_animation(struct shale_layer_surface *surfa
 		return;
 	}
 	uint32_t tracks = spec->tracks & (SHALE_ANIM_TRACK_OPACITY | SHALE_ANIM_TRACK_SCALE);
-	surface->anim = (struct shale_animation_state){
-	    .active = true,
-	    .tracks = tracks,
-	    .start_ms = shale_now_msec(),
-	    .duration_ms = spec->duration_ms,
-	    .curve = spec->curve,
-	    .opacity_from = 0.0,
-	    .opacity_to = 1.0,
-	};
+	surface->anim = shale_animation_begin(tracks, spec->duration_ms, spec->curve);
+	surface->anim.opacity_from = 0.0;
+	surface->anim.opacity_to = 1.0;
 	if (tracks & SHALE_ANIM_TRACK_SCALE) {
 		struct wlr_box target = layer_current_box(surface);
 		surface->anim.box_from = shale_anim_scaled_offset_box(target, spec);

@@ -122,6 +122,17 @@ double shale_animation_progress(const struct shale_animation_state *anim, uint32
 	return (double)elapsed / (double)anim->duration_ms;
 }
 
+struct shale_animation_state shale_animation_begin(uint32_t tracks, uint32_t duration_ms,
+						   struct shale_curve curve) {
+	return (struct shale_animation_state){
+	    .active = true,
+	    .tracks = tracks,
+	    .start_ms = shale_now_msec(),
+	    .duration_ms = duration_ms,
+	    .curve = curve,
+	};
+}
+
 double shale_animation_opacity_at(struct shale_animation_state *animation, uint32_t now) {
 	double progress = shale_animation_progress(animation, now);
 	if (progress >= 1.0) {
