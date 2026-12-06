@@ -13,6 +13,19 @@
 
 #include "shale.h"
 
+/* One contact from touch-down through touch-up/cancel. Its initial surface
+ * remains the target while the finger moves. */
+struct shale_touch_point {
+	struct wl_list link; /* server->touch_points */
+	int32_t touch_id;
+	struct wlr_surface *surface; /* NULL when contact began off-surface */
+	double origin_lx, origin_ly; /* surface origin in layout coordinates */
+	double down_lx, down_ly;     /* initial layout coordinates */
+	double last_lx, last_ly;     /* latest layout coordinates */
+	enum shale_touch_contact_mode mode;
+	struct wl_listener surface_destroy;
+};
+
 /* Layout-pixel displacement a still-pending single-finger contact must cross
  * before it's treated as a drag instead of a tap. Keeps small finger jitter
  * during a tap from being delivered as an accidental drag. */

@@ -15,6 +15,14 @@
 #include <wlr/types/wlr_xdg_dialog_v1.h>
 #include "shale.h"
 
+enum shale_pointer_action {
+	POINTER_ACTION_NONE,
+	POINTER_ACTION_FOCUS,
+	POINTER_ACTION_MOVE,
+	POINTER_ACTION_RESIZE_SIDE,
+	POINTER_ACTION_RESIZE_CORNER,
+};
+
 static void emit_pointer_action(struct shale_server *server, struct shale_node *n,
 				const char *action) {
 	if (n == NULL) {
@@ -61,10 +69,6 @@ void shale_tiled_move_preview_hide(struct shale_server *server) {
 	if (server->tiled_move_preview != NULL) {
 		wlr_scene_node_set_enabled(&server->tiled_move_preview->node, false);
 	}
-}
-
-static bool boxes_equal(struct wlr_box a, struct wlr_box b) {
-	return a.x == b.x && a.y == b.y && a.width == b.width && a.height == b.height;
 }
 
 static int lerp_int(int from, int to, double amount) { return from + (int)((to - from) * amount); }
@@ -204,7 +208,7 @@ void shale_tiled_move_preview_show(struct shale_server *server, struct shale_des
 		    .opacity_to = 1.0,
 		};
 		tiled_move_preview_apply(server, box, fade_duration > 0 ? 0.0f : 1.0f);
-	} else if (!boxes_equal(current_target, box)) {
+	} else if (!wlr_box_equal(&current_target, &box)) {
 		int duration = shale_config_get_int_for_desktop(
 		    server, d, "pointer_move_preview_duration_ms", 120);
 		if (duration < 0) {

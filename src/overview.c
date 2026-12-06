@@ -12,6 +12,7 @@
 #include <xkbcommon/xkbcommon.h>
 
 #include <wlr/types/wlr_xdg_toplevel_icon_v1.h>
+#include "geometry.h"
 #include "ipc.h"
 #include "overview_layout.h"
 
@@ -57,21 +58,6 @@ struct collect_ctx {
 	bool failed;
 };
 
-static int clamp_int(int v, int lo, int hi) { return v < lo ? lo : v > hi ? hi : v; }
-
-static double clamp_double(double v, double lo, double hi) { return v < lo ? lo : v > hi ? hi : v; }
-
-static double lerp(double a, double b, double t) { return a + (b - a) * t; }
-
-static struct wlr_box lerp_box(struct wlr_box a, struct wlr_box b, double t) {
-	return (struct wlr_box){
-	    .x = (int)lround(lerp(a.x, b.x, t)),
-	    .y = (int)lround(lerp(a.y, b.y, t)),
-	    .width = (int)lround(lerp(a.width, b.width, t)),
-	    .height = (int)lround(lerp(a.height, b.height, t)),
-	};
-}
-
 static struct wlr_box centered_scale(struct wlr_box box, double scale) {
 	int w = clamp_int((int)lround(box.width * scale), 1, box.width);
 	int h = clamp_int((int)lround(box.height * scale), 1, box.height);
@@ -116,19 +102,6 @@ static bool overview_bounds(struct shale_server *server, struct wlr_box *bounds)
 		bounds->height = bottom - bounds->y;
 	}
 	return have;
-}
-
-static struct shale_desktop *desktop_by_id(struct shale_server *server, uint32_t id) {
-	for (struct shale_monitor *monitor = server->mon_head; monitor != NULL;
-	     monitor = monitor->next) {
-		for (struct shale_desktop *desktop = monitor->desk_head; desktop != NULL;
-		     desktop = desktop->next) {
-			if (desktop->id == id) {
-				return desktop;
-			}
-		}
-	}
-	return NULL;
 }
 
 static void card_buffers_clear(struct shale_overview_card *card) {
@@ -696,7 +669,7 @@ static bool layout_workspace_strip(struct shale_server *server, bool animate) {
 	wl_list_for_each(card, &server->overview.cards, link) {
 		struct shale_overview_workspace *workspace =
 		    workspace_by_id(server, card->desktop_id);
-		struct shale_desktop *desktop = desktop_by_id(server, card->desktop_id);
+		struct shale_desktop *desktop = shale_desktop_find_by_id(server, card->desktop_id);
 		if (workspace == NULL || desktop == NULL || desktop->monitor == NULL) {
 			return false;
 		}
@@ -1596,7 +1569,8 @@ bool shale_overview_tick(struct shale_server *server, uint32_t now) {
 		snprintf(action, sizeof(action), "%s", server->overview.action);
 		overview_destroy(server);
 		if (desktop_id != 0) {
-			struct shale_desktop *desktop = desktop_by_id(server, desktop_id);
+			struct shale_desktop *desktop =
+			    shale_desktop_find_by_id(server, desktop_id);
 			if (desktop != NULL) {
 				shale_desktop_focus(server, desktop);
 				if (desktop->focus != NULL && desktop->focus->client != NULL) {

@@ -10,6 +10,7 @@
 #include <wlr/util/log.h>
 #include <scenefx/types/wlr_scene.h>
 
+#include "geometry.h"
 #include "shale.h"
 
 #define BORDER_WIDTH 2
@@ -18,29 +19,12 @@ bool shale_is_leaf(struct shale_node *n) {
 	return n != NULL && n->first_child == NULL && n->second_child == NULL;
 }
 
-bool shale_is_first_child(struct shale_node *n) {
+static bool shale_is_first_child(struct shale_node *n) {
 	return n != NULL && n->parent != NULL && n->parent->first_child == n;
 }
 
-bool shale_is_second_child(struct shale_node *n) {
+static bool shale_is_second_child(struct shale_node *n) {
 	return n != NULL && n->parent != NULL && n->parent->second_child == n;
-}
-
-static int clamp_int(int v, int min, int max) {
-	if (v < min) {
-		return min;
-	}
-	if (v > max) {
-		return max;
-	}
-	return v;
-}
-
-static int max_int(int a, int b) {
-	if (a > b) {
-		return a;
-	}
-	return b;
 }
 
 static int positive_or_one(int v) {
@@ -1407,7 +1391,7 @@ bool shale_node_effective_blur(struct shale_server *server, struct shale_node *n
 	return !shale_node_blur_excluded(server, n);
 }
 
-bool shale_node_effective_blur_xray(struct shale_server *server, struct shale_node *n) {
+static bool shale_node_effective_blur_xray(struct shale_server *server, struct shale_node *n) {
 	if (server == NULL || n == NULL) {
 		return false;
 	}
@@ -1418,8 +1402,8 @@ bool shale_node_effective_blur_xray(struct shale_server *server, struct shale_no
 	return shale_config_get_bool_for_desktop(server, d, "blur.xray", false);
 }
 
-bool shale_node_effective_blur_ignore_transparent(struct shale_server *server,
-						  struct shale_node *n) {
+static bool shale_node_effective_blur_ignore_transparent(struct shale_server *server,
+							 struct shale_node *n) {
 	if (server == NULL || n == NULL) {
 		return false;
 	}
@@ -1430,7 +1414,7 @@ bool shale_node_effective_blur_ignore_transparent(struct shale_server *server,
 	return shale_config_get_bool_for_desktop(server, d, "blur.ignore_transparent", false);
 }
 
-double shale_node_effective_dim_inactive(struct shale_server *server, struct shale_node *n) {
+static double shale_node_effective_dim_inactive(struct shale_server *server, struct shale_node *n) {
 	if (server == NULL || n == NULL) {
 		return 0.0;
 	}
@@ -1527,7 +1511,7 @@ bool shale_toplevel_effective_blur_ignore_transparent(struct shale_toplevel *top
 						 false);
 }
 
-double shale_toplevel_effective_dim_inactive(struct shale_toplevel *toplevel) {
+static double shale_toplevel_effective_dim_inactive(struct shale_toplevel *toplevel) {
 	if (toplevel == NULL) {
 		return 0.0;
 	}
@@ -1575,13 +1559,9 @@ struct shale_animation_effect shale_node_effective_animation(struct shale_server
 	return animation;
 }
 
-static bool box_eq(struct wlr_box a, struct wlr_box b) {
-	return a.x == b.x && a.y == b.y && a.width == b.width && a.height == b.height;
-}
-
 static void emit_node_geometry_if_changed(struct shale_server *server, struct shale_node *n,
 					  struct wlr_box old_rect, struct wlr_box new_rect) {
-	if (n->client == NULL || box_eq(old_rect, new_rect)) {
+	if (n->client == NULL || wlr_box_equal(&old_rect, &new_rect)) {
 		return;
 	}
 	struct shale_desktop *d = config_desktop_for_node(server, n);

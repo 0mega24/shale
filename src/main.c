@@ -361,9 +361,8 @@ int main(int argc, char *argv[]) {
 	wlr_data_device_manager_create(server.wl_display);
 	server.viewporter = wlr_viewporter_create(server.wl_display);
 	server.presentation = wlr_presentation_create(server.wl_display, server.backend, 2);
-	server.fractional_scale_manager =
-	    wlr_fractional_scale_manager_v1_create(server.wl_display, 1);
-	server.alpha_modifier = wlr_alpha_modifier_v1_create(server.wl_display);
+	wlr_fractional_scale_manager_v1_create(server.wl_display, 1);
+	wlr_alpha_modifier_v1_create(server.wl_display);
 	server.linux_dmabuf =
 	    wlr_linux_dmabuf_v1_create_with_renderer(server.wl_display, 5, server.renderer);
 	/* Export only the next newly composed output buffer. The session lock
@@ -395,11 +394,10 @@ int main(int argc, char *argv[]) {
 		return 1;
 	}
 	wl_display_set_global_filter(server.wl_display, shale_filter_global, &server);
-	server.single_pixel_buffer_manager =
-	    wlr_single_pixel_buffer_manager_v1_create(server.wl_display);
+	wlr_single_pixel_buffer_manager_v1_create(server.wl_display);
 	server.gamma_control_manager = wlr_gamma_control_manager_v1_create(server.wl_display);
 	server.session_lock_manager = wlr_session_lock_manager_v1_create(server.wl_display);
-	server.data_control_manager = wlr_data_control_manager_v1_create(server.wl_display);
+	wlr_data_control_manager_v1_create(server.wl_display);
 	server.idle_notifier = wlr_idle_notifier_v1_create(server.wl_display);
 	server.cursor_shape_manager = wlr_cursor_shape_manager_v1_create(server.wl_display, 1);
 	server.tablet_manager = wlr_tablet_v2_create(server.wl_display);

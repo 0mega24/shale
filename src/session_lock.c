@@ -9,6 +9,18 @@
 
 #include "shale.h"
 
+struct shale_session_lock_surface {
+	struct wl_list link;
+	struct shale_server *server;
+	struct wlr_session_lock_surface_v1 *lock_surface;
+	struct wlr_scene_tree *scene_tree;
+	int configured_width, configured_height;
+	struct wl_listener map;
+	struct wl_listener unmap;
+	struct wl_listener commit;
+	struct wl_listener destroy;
+};
+
 static void configure_lock_surface(struct shale_session_lock_surface *surface);
 
 void shale_session_lock_maybe_acknowledge(struct shale_server *server) {

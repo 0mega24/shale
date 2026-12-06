@@ -308,7 +308,8 @@ void shale_output_set_power(struct shale_output *output, bool enabled) {
 	wlr_output_schedule_frame(output->wlr_output);
 }
 
-void shale_output_update_monitor_rect(struct shale_server *server, struct shale_output *output) {
+static void shale_output_update_monitor_rect(struct shale_server *server,
+					     struct shale_output *output) {
 	if (output == NULL || output->monitor == NULL) {
 		return;
 	}

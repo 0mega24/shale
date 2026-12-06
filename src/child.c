@@ -6,6 +6,13 @@
 
 #include "shale.h"
 
+struct shale_child {
+	pid_t pid;
+	pid_t pgid;
+	bool exited;
+	struct wl_list link;
+};
+
 /* Runs in a forked child: exec keeps the signal mask and ignored signals, and shale blocks its
  * event-loop signals and ignores SIGPIPE. */
 void shale_child_reset_signals(void) {

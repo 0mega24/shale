@@ -50,15 +50,12 @@ struct wlr_buffer;
 struct wlr_output;
 struct wlr_output_manager_v1;
 struct ipc_selector;
-struct wlr_alpha_modifier_v1;
 struct wlr_cursor_shape_manager_v1;
-struct wlr_data_control_manager_v1;
 struct wlr_ext_foreign_toplevel_handle_v1;
 struct wlr_ext_foreign_toplevel_image_capture_source_manager_v1;
 struct wlr_ext_foreign_toplevel_list_v1;
 struct wlr_ext_image_copy_capture_manager_v1;
 struct wlr_ext_output_image_capture_source_manager_v1;
-struct wlr_fractional_scale_manager_v1;
 struct wlr_foreign_toplevel_manager_v1;
 struct wlr_foreign_toplevel_handle_v1;
 struct wlr_gamma_control_manager_v1;
@@ -73,7 +70,6 @@ struct wlr_linux_dmabuf_v1;
 struct wlr_presentation;
 struct wlr_screencopy_manager_v1;
 struct wlr_security_context_manager_v1;
-struct wlr_single_pixel_buffer_manager_v1;
 struct wlr_viewporter;
 struct wlr_xdg_activation_v1;
 struct wlr_xdg_output_manager_v1;
@@ -139,14 +135,6 @@ enum shale_cursor_mode {
 	SHALE_CURSOR_RESIZE,
 	SHALE_CURSOR_MOVE_TILED,
 	SHALE_CURSOR_RESIZE_TILED,
-};
-
-enum shale_pointer_action {
-	POINTER_ACTION_NONE,
-	POINTER_ACTION_FOCUS,
-	POINTER_ACTION_MOVE,
-	POINTER_ACTION_RESIZE_SIDE,
-	POINTER_ACTION_RESIZE_CORNER,
 };
 
 struct shale_animation_effect {
@@ -317,11 +305,6 @@ struct shale_node {
 	bool dim_inactive_override;
 	struct wlr_box saved_geometry; /* retained tiled geometry */
 	bool fullscreen_from_tiled;    /* reattach to BSP on fullscreen exit */
-};
-
-struct shale_corner_mask {
-	struct wlr_scene_rect *rect;
-	struct wl_list link;
 };
 
 /* A floating window lives outside the BSP tree but remains owned by one
@@ -687,8 +670,6 @@ struct shale_server {
 	struct wlr_compositor *compositor;
 	struct wlr_viewporter *viewporter;
 	struct wlr_presentation *presentation;
-	struct wlr_fractional_scale_manager_v1 *fractional_scale_manager;
-	struct wlr_alpha_modifier_v1 *alpha_modifier;
 	struct wlr_linux_dmabuf_v1 *linux_dmabuf;
 	struct wlr_screencopy_manager_v1 *screencopy_manager;
 	struct wlr_security_context_manager_v1 *security_context_manager;
@@ -700,10 +681,8 @@ struct shale_server {
 	struct wlr_ext_foreign_toplevel_image_capture_source_manager_v1
 	    *ext_foreign_toplevel_image_capture_source_manager;
 	struct wl_listener ext_foreign_toplevel_image_capture_source_request;
-	struct wlr_single_pixel_buffer_manager_v1 *single_pixel_buffer_manager;
 	struct wlr_gamma_control_manager_v1 *gamma_control_manager;
 	struct wlr_xdg_output_manager_v1 *xdg_output_manager;
-	struct wlr_data_control_manager_v1 *data_control_manager;
 	struct wlr_idle_notifier_v1 *idle_notifier;
 	struct wlr_cursor_shape_manager_v1 *cursor_shape_manager;
 	struct wl_listener request_set_shape;
@@ -882,18 +861,6 @@ struct shale_layer_surface {
 	struct wl_listener destroy;
 };
 
-struct shale_session_lock_surface {
-	struct wl_list link;
-	struct shale_server *server;
-	struct wlr_session_lock_surface_v1 *lock_surface;
-	struct wlr_scene_tree *scene_tree;
-	int configured_width, configured_height;
-	struct wl_listener map;
-	struct wl_listener unmap;
-	struct wl_listener commit;
-	struct wl_listener destroy;
-};
-
 struct shale_output {
 	struct wl_list link;
 	struct shale_server *server;
@@ -936,7 +903,6 @@ struct shale_output {
 	uint32_t lock_commit_seq;
 	bool lock_frame_pending;
 	bool lock_presented;
-	bool corner_sdf_had_draws;
 	bool monitor_resumed;
 	struct wlr_scene_rect *power_overlay;
 	struct shale_animation_state power_animation;
@@ -1082,24 +1048,6 @@ struct shale_toplevel {
 	struct wl_listener request_configure;
 };
 
-struct shale_popup {
-	struct shale_server *server;
-	struct wl_list link;
-	struct wl_listener reposition;
-	struct wlr_box last_constraint;
-	bool have_constraint;
-	struct wlr_xdg_popup *xdg_popup;
-
-	/* Toplevel popups live in SHALE_FX_POPUP so sibling windows cannot
-	 * cover them; tree follows the parent's content tree. */
-	struct wlr_scene_tree *tree;
-
-	struct wlr_scene_tree *relative;
-	struct wl_listener relative_destroy;
-	struct wl_listener commit;
-	struct wl_listener destroy;
-};
-
 struct shale_keyboard {
 	struct wl_list link;
 	struct shale_server *server;
@@ -1124,19 +1072,6 @@ enum shale_touch_contact_mode {
 	SHALE_TOUCH_CONTACT_IGNORED,  /* extra contact on a non-touch client */
 };
 
-/* One contact from touch-down through touch-up/cancel. Its initial surface
- * remains the target while the finger moves. */
-struct shale_touch_point {
-	struct wl_list link; /* server->touch_points */
-	int32_t touch_id;
-	struct wlr_surface *surface; /* NULL when contact began off-surface */
-	double origin_lx, origin_ly; /* surface origin in layout coordinates */
-	double down_lx, down_ly;     /* initial layout coordinates */
-	double last_lx, last_ly;     /* latest layout coordinates */
-	enum shale_touch_contact_mode mode;
-	struct wl_listener surface_destroy;
-};
-
 /* One tablet-v2 bridge per WLR_INPUT_DEVICE_TABLET input device. */
 struct shale_tablet {
 	struct wl_list link; /* server->tablets */
@@ -1159,17 +1094,9 @@ struct shale_tablet_tool {
 	struct wl_listener destroy;
 };
 
-struct shale_child {
-	pid_t pid;
-	pid_t pgid;
-	bool exited;
-	struct wl_list link;
-};
-
 void shale_output_init(struct shale_server *server);
 void shale_output_finish(struct shale_server *server);
 void shale_output_reconcile_session_resume(struct shale_server *server);
-void shale_output_update_monitor_rect(struct shale_server *server, struct shale_output *output);
 void shale_output_schedule_all_frames(struct shale_server *server);
 void shale_output_set_power(struct shale_output *output, bool enabled);
 bool shale_output_power_tick(struct shale_output *output, uint32_t now);
@@ -1191,7 +1118,6 @@ void shale_fx_blur_configure(struct shale_server *server);
 float shale_fx_blur_node_strength(struct shale_server *server, struct shale_desktop *desktop);
 const char *shale_blur_path_name(enum shale_blur_path path);
 bool shale_blur_path_is_live(enum shale_blur_path path);
-const char *shale_fx_layer_name(enum shale_fx_layer layer);
 void shale_fx_blur_describe_blocker(struct shale_server *server,
 				    const struct shale_blur_stats *stats, char *out, size_t len);
 bool shale_fx_blur_toplevel_create(struct shale_toplevel *toplevel);
@@ -1253,6 +1179,9 @@ struct shale_monitor *shale_focused_monitor(struct shale_server *server);
 struct shale_desktop *shale_focused_desktop(struct shale_server *server);
 struct shale_monitor *shale_monitor_in_direction(struct shale_server *server,
 						 struct shale_monitor *from, enum shale_dir dir);
+struct shale_monitor *shale_monitor_fallback(struct shale_server *server,
+					     struct shale_monitor *removed);
+void shale_monitor_unlink(struct shale_server *server, struct shale_monitor *m);
 struct shale_monitor *shale_monitor_at(struct shale_server *server, double lx, double ly);
 struct shale_monitor *shale_toplevel_monitor(struct shale_server *server,
 					     struct shale_toplevel *toplevel);
@@ -1323,8 +1252,6 @@ bool shale_monitor_profile_apply(struct shale_server *server, struct shale_monit
 				 size_t errlen);
 bool shale_monitor_profile_apply_resume(struct shale_server *server, struct shale_monitor *m,
 					char *err, size_t errlen);
-bool shale_monitor_profile_apply_output(struct shale_server *server, struct shale_output *output,
-					bool preserve_desktops, char *err, size_t errlen);
 void shale_monitor_profile_apply_logical(struct shale_server *server, struct shale_output *output);
 bool shale_monitor_profile_output_config(struct shale_server *server, struct shale_output *output,
 					 struct shale_output_config *config);
@@ -1426,7 +1353,6 @@ void shale_toplevel_close(struct shale_toplevel *toplevel);
 void shale_toplevel_kill(struct shale_toplevel *toplevel);
 /* Starts a retained close snapshot before unmap tears down live content. */
 bool shale_toplevel_start_close_snapshot(struct shale_toplevel *toplevel);
-pid_t shale_toplevel_pid(struct shale_toplevel *toplevel);
 void shale_toplevel_reset_animation_state(struct shale_toplevel *toplevel);
 void shale_toplevel_start_geometry_animation(struct shale_toplevel *toplevel, struct wlr_box from,
 					     struct wlr_box to, uint32_t duration_ms,
@@ -1445,17 +1371,12 @@ uint32_t shale_now_msec(void);
 double shale_animation_opacity_at(struct shale_animation_state *animation, uint32_t now);
 void shale_animation_kick(struct shale_server *server);
 void shale_toplevel_map(struct shale_toplevel *toplevel);
-void shale_foreign_toplevel_create(struct shale_toplevel *toplevel);
 void shale_foreign_toplevel_update(struct shale_toplevel *toplevel);
 void shale_foreign_toplevel_destroy(struct shale_toplevel *toplevel);
 double shale_node_effective_opacity(struct shale_server *server, struct shale_node *n);
 int shale_node_effective_corner_radius(struct shale_server *server, struct shale_node *n);
 bool shale_node_effective_blur(struct shale_server *server, struct shale_node *n);
 bool shale_node_blur_excluded(struct shale_server *server, struct shale_node *n);
-bool shale_node_effective_blur_xray(struct shale_server *server, struct shale_node *n);
-bool shale_node_effective_blur_ignore_transparent(struct shale_server *server,
-						  struct shale_node *n);
-double shale_node_effective_dim_inactive(struct shale_server *server, struct shale_node *n);
 struct shale_animation_effect shale_node_effective_animation(struct shale_server *server,
 							     struct shale_node *n);
 double shale_toplevel_effective_opacity(struct shale_toplevel *toplevel);
@@ -1464,7 +1385,6 @@ int shale_toplevel_effective_corner_radius(struct shale_toplevel *toplevel);
 bool shale_toplevel_effective_blur(struct shale_toplevel *toplevel);
 bool shale_toplevel_effective_blur_xray(struct shale_toplevel *toplevel);
 bool shale_toplevel_effective_blur_ignore_transparent(struct shale_toplevel *toplevel);
-double shale_toplevel_effective_dim_inactive(struct shale_toplevel *toplevel);
 bool shale_toplevel_effective_shadow(struct shale_toplevel *toplevel);
 void shale_effects_apply_toplevel(struct shale_toplevel *toplevel);
 void shale_effects_apply_all(struct shale_server *server);
@@ -1509,8 +1429,6 @@ void shale_begin_interactive(enum shale_cursor_mode mode, struct shale_toplevel 
 void shale_begin_tiled_resize(struct shale_server *server, struct shale_node *n, uint32_t edges);
 
 bool shale_is_leaf(struct shale_node *n);
-bool shale_is_first_child(struct shale_node *n);
-bool shale_is_second_child(struct shale_node *n);
 struct shale_node *shale_brother_tree(struct shale_node *n);
 struct shale_node *shale_first_extrema(struct shale_node *n);
 struct shale_node *shale_second_extrema(struct shale_node *n);
@@ -1843,11 +1761,8 @@ bool shale_dnd_init(struct shale_server *server);
 void shale_dnd_finish(struct shale_server *server);
 void shale_dnd_update(struct shale_server *server);
 void shale_dnd_cancel(struct shale_server *server);
-void shale_dnd_position(struct shale_server *server, double *x, double *y);
 bool shale_dnd_touch_motion(struct shale_server *server, uint32_t time, struct shale_dpoint pos,
 			    int32_t id);
-struct wlr_scene_node *shale_dnd_scene_at(struct shale_server *server, double lx, double ly,
-					  double *sx, double *sy);
 
 struct wlr_data_source;
 bool shale_toplevel_drag_init(struct shale_server *server);
