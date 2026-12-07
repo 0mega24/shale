@@ -380,9 +380,11 @@ bool shale_wm_load_state(struct shale_server *server, const char *path, char *er
 		const struct json_value *global = json_object_get(config, "global");
 		if (global != NULL && global->type == JSON_OBJECT) {
 			for (size_t i = 0; i < global->count; i++) {
-				if (global->items[i]->type == JSON_STRING) {
-					shale_config_set(server, global->keys[i],
-							 global->items[i]->string);
+				if (global->items[i]->type == JSON_STRING &&
+				    !shale_config_set(server, global->keys[i],
+						      global->items[i]->string)) {
+					shale_log_warn("load-state: dropped config entry '%s'",
+						       global->keys[i]);
 				}
 			}
 		}

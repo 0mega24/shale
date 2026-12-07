@@ -62,6 +62,17 @@ state-b" ] || fail "wm --load-state expected desktop ring state-a/state-b restor
 "$SHALEC_BIN" monitor -d $orig_desktop_ring \
 	|| fail "monitor -d (desktop ring restore, post load-state) failed"
 
+# A config entry that config_set refuses is dropped on load, and the log names it.
+sed 's/"config":{"global":{/&"no_such.key":"5",/' "$STATE_FILE" >"$STATE_FILE.bad"
+"$SHALEC_BIN" wm --load-state "$STATE_FILE.bad" || fail "wm --load-state with a bad config entry failed"
+grep -q "no_such.key" "$SHALE_LOG" || fail "wm --load-state did not log the dropped no_such.key entry"
+"$SHALEC_BIN" config border_width "$orig_border_width" \
+	|| fail "config border_width restore (post bad load-state) failed"
+"$SHALEC_BIN" rule -r all || fail "rule -r all (post bad load-state) failed"
+"$SHALEC_BIN" wm --unbind "super+y" || fail "wm --unbind super+y (post bad load-state) failed"
+"$SHALEC_BIN" monitor -d $orig_desktop_ring \
+	|| fail "monitor -d (desktop ring restore, post bad load-state) failed"
+
 EXPECT_FAIL_CONTAINS="not a shale state dump"
 BAD_STATE_FILE="$XDG_RUNTIME_DIR/bad-state.json"
 printf '{"version":2,"type":"tree","root":null}' > "$BAD_STATE_FILE"
