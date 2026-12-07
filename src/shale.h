@@ -1397,6 +1397,8 @@ struct shale_animation_state shale_animation_begin(uint32_t tracks, uint32_t dur
 						   struct shale_curve curve);
 double shale_animation_opacity_at(struct shale_animation_state *animation, uint32_t now);
 void shale_animation_kick(struct shale_server *server);
+/* Applies the current layer animation frame now, so input matches it from map on. */
+void shale_layer_animation_apply(struct shale_layer_surface *surface);
 void shale_toplevel_map(struct shale_toplevel *toplevel);
 void shale_foreign_toplevel_update(struct shale_toplevel *toplevel);
 void shale_foreign_toplevel_destroy(struct shale_toplevel *toplevel);

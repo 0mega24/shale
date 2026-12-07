@@ -443,12 +443,31 @@ static void set_layer_buffer_opacity(struct wlr_scene_buffer *buffer, int sx, in
 	wlr_scene_buffer_set_opacity(buffer, *(float *)data);
 }
 
+/* The scene surface helper installs one hook on every surface buffer. */
+static wlr_scene_buffer_point_accepts_input_func_t layer_surface_accepts_input;
+
+/* SceneFX hit-tests in the scaled dest box; map back to surface space as
+ * content_accepts_input does for toplevels. */
+static bool layer_buffer_accepts_input(struct wlr_scene_buffer *buffer, double *sx, double *sy) {
+	struct wlr_surface *surface = wlr_scene_surface_try_from_buffer(buffer)->surface;
+	if (buffer->dst_width > 0 && buffer->dst_height > 0) {
+		*sx *= (double)surface->current.width / buffer->dst_width;
+		*sy *= (double)surface->current.height / buffer->dst_height;
+	}
+	return layer_surface_accepts_input(buffer, sx, sy);
+}
+
 static void set_layer_buffer_dest_size(struct wlr_scene_buffer *buffer, int sx, int sy,
 				       void *data) {
 	(void)sx;
 	(void)sy;
 	struct wlr_box *box = data;
 	wlr_scene_buffer_set_dest_size(buffer, box->width, box->height);
+	if (buffer->point_accepts_input != layer_buffer_accepts_input &&
+	    wlr_scene_surface_try_from_buffer(buffer) != NULL) {
+		layer_surface_accepts_input = buffer->point_accepts_input;
+		buffer->point_accepts_input = layer_buffer_accepts_input;
+	}
 }
 
 static void layer_animation_apply_one(struct shale_layer_surface *surface, uint32_t now,
@@ -481,6 +500,11 @@ static void layer_animation_apply_one(struct shale_layer_surface *surface, uint3
 	} else {
 		*any_active = true;
 	}
+}
+
+void shale_layer_animation_apply(struct shale_layer_surface *surface) {
+	bool any_active = false;
+	layer_animation_apply_one(surface, now_msec(), &any_active);
 }
 
 /* Retained close snapshots animate independently of client-owned surfaces. */

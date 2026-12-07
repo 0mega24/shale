@@ -70,6 +70,11 @@ with tempfile.TemporaryDirectory(prefix='shale-desktop-protocols-') as runtime:
     if case == 'urgency':
         write_config(env, 'bind("a", "' + runtime + '/focus-target.sh")\n')
 
+    if case == 'layer-animated':
+        # Long enough that every click lands inside the open animation (shale-g5c).
+        write_config(env, 'profile("slow-open", {open = {duration_ms = 60000, tracks = {"scale"},'
+                          ' scale_from = 0.5, curve = "linear"}})\n')
+
     if case == 'content-crop':
         write_config(env, 'config("border_width", 0)\n'
                           'config("corner.radius", 0)\n'
@@ -85,7 +90,7 @@ with tempfile.TemporaryDirectory(prefix='shale-desktop-protocols-') as runtime:
         wait_for(client, client_log, 'ready')
         assert case in {'all', 'pointer-constraint', 'underscan', 'content-crop', 'workspace-focus', 'shell-map', 'clipboard', 'primary', 'foreign',
                         'xdg-shell', 'power', 'idle', 'bell', 'registry',
-                        'dmabuf', 'content-type', 'output-scale', 'virtual-pointer', 'virtual-keyboard', 'shortcuts', 'dialog', 'icon', 'legacy-drm', 'export-dmabuf', 'color-management', 'text-input', 'input-method', 'tearing', 'workspace', 'pacing', 'drag-drop', 'drag-invalid', 'toplevel-drag', 'transient-seat', 'activation', 'window-state', 'popup', 'fullscreen-output', 'initial-fullscreen', 'layer-focus', 'foreign-controls', 'cursor-shape', 'subsurface', 'viewport', 'fractional-scale', 'single-pixel', 'alpha', 'presentation', 'decoration', 'kde-decoration', 'wlr-clipboard', 'gamma', 'foreign-parent', 'foreign-idle', 'dialog-default', 'urgency'}, case
+                        'dmabuf', 'content-type', 'output-scale', 'virtual-pointer', 'virtual-keyboard', 'shortcuts', 'dialog', 'icon', 'legacy-drm', 'export-dmabuf', 'color-management', 'text-input', 'input-method', 'tearing', 'workspace', 'pacing', 'drag-drop', 'drag-invalid', 'toplevel-drag', 'transient-seat', 'activation', 'window-state', 'popup', 'fullscreen-output', 'initial-fullscreen', 'layer-focus', 'layer-animated', 'foreign-controls', 'cursor-shape', 'subsurface', 'viewport', 'fractional-scale', 'single-pixel', 'alpha', 'presentation', 'decoration', 'kde-decoration', 'wlr-clipboard', 'gamma', 'foreign-parent', 'foreign-idle', 'dialog-default', 'urgency'}, case
         if case == 'underscan':
             command('keyboard-keepalive')
             def window():
@@ -376,6 +381,14 @@ with tempfile.TemporaryDirectory(prefix='shale-desktop-protocols-') as runtime:
             command('layer-exclusive')
             ipc('node', '-f', window['id'])
             command('layer-assert-self')
+            command('layer-none')
+            command('keyboard-release')
+        if case == 'layer-animated':
+            ipc('config', 'animation.layer.protocol-layer-test', 'slow-open')
+            command('keyboard-keepalive')
+            origin = next(m for m in json.loads(ipc('query', '-M', '--json'))
+                          if m['connector'] == 'HEADLESS-1')['rectangle']['x']
+            command('layer-animated %d' % origin)
             command('layer-none')
             command('keyboard-release')
         if case == 'initial-fullscreen':

@@ -84,6 +84,7 @@ static void layer_surface_start_open_animation(struct shale_layer_surface *surfa
 		surface->anim.box_from = shale_anim_scaled_offset_box(target, spec);
 		surface->anim.box_to = target;
 	}
+	shale_layer_animation_apply(surface);
 	shale_animation_kick(surface->server);
 }
 
