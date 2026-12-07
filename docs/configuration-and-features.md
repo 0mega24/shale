@@ -109,6 +109,23 @@ survive. `autostart()` entries run only on initial startup.
 | `idle` | `idle({{timeout_ms=N, action=STRING}, ...})` | Replaces ordered idle stages. `dim` fades to the dim color; `off` fades displays to black and powers them off until input resumes. Other strings spawn shell commands. |
 | `shale.monitors` | `shale.monitors()` | Returns an array of connected monitor identity strings. |
 
+Length limits, in bytes. A longer value, or more entries than the limit, is a
+config error that names the line and refuses the reload; no value is cut. The
+`config` key and value limits also apply to IPC `config` writes.
+
+| Value | Limit |
+| --- | --- |
+| `bind` combo, `bind` command, `rule` pattern, `config` value, `idle` action | 255 |
+| `rule` options, joined as `key=value key=value ...` | 511 |
+| `autostart` command | 511 |
+| `config` key, `config_for` scope | 127 |
+| `config_for` key | 58 |
+| `monitor` identity and `name`, `role` `identity`, animation `curve` | 127 |
+| `monitor` `mode` | 63 |
+| `profile`, `role`, `group`, role, desktop and `fallback` names | 63 |
+| `monitor` `desktop` list | 32 entries |
+| `idle` stages | 16 entries |
+
 ### Structured Lua values
 
 `monitor(identity, options)` accepts:

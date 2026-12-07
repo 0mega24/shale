@@ -236,6 +236,13 @@ static bool value_fits(enum config_type type, const char *value) {
 bool shale_config_check(struct shale_config_kv kv, char *err, size_t errlen) {
 	const char *key = kv.key;
 	const char *value = kv.value;
+	/* Checked here so Lua and IPC writes both fail instead of storing a truncated entry. */
+	struct shale_config_entry *entry = NULL;
+	if (strlen(key) >= sizeof(entry->key) || strlen(value) >= sizeof(entry->value)) {
+		snprintf(err, errlen, "config key longer than %zu or value longer than %zu bytes",
+			 sizeof(entry->key) - 1, sizeof(entry->value) - 1);
+		return false;
+	}
 	/* A scoped key is "desktop:<id>:key", "monitor:<id>:key" or "role:<name>:key". The key
 	 * itself may hold ':' (mirror.MAKE:MODEL:SERIAL), so strip only these prefixes. */
 	static const char *const scopes[] = {"desktop:", "monitor:", "role:"};

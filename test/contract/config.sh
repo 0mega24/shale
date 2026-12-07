@@ -207,3 +207,9 @@ out=$("$SHALEC_BIN" config border_width)
 "$SHALEC_BIN" config no_such.key >/dev/null 2>&1 && fail "config no_such.key exists after a rejected write"
 EXPECT_FAIL_CONTAINS="" expect_fail "config -m focused border_width wide" "$SHALEC_BIN" config -m focused border_width wide
 EXPECT_FAIL_CONTAINS="" expect_fail "config -m focused no_such.key 5" "$SHALEC_BIN" config -m focused no_such.key 5
+# The bare key (126 bytes) fits, but the scoped key does not fit config_set's limit.
+long_key="animation.layer.$(printf '%0110d' 0 | tr 0 a)"
+for scope in "-m focused" "-d focused"; do
+	# shellcheck disable=SC2086 # scope is flag and selector
+	EXPECT_FAIL_CONTAINS="" expect_fail "config $scope over-limit key" "$SHALEC_BIN" config $scope "$long_key" x
+done
