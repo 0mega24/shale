@@ -370,6 +370,28 @@ bool shale_wm_load_state(struct shale_server *server, const char *path, char *er
 		json_free(root);
 		return false;
 	}
+	for (size_t i = 0; monitors != NULL && i < monitors->count; i++) {
+		const struct json_value *names = json_object_get(monitors->items[i], "desktops");
+		if (names == NULL || names->type != JSON_ARRAY) {
+			continue;
+		}
+		if (names->count > IPC_MAX_NAMES) {
+			snprintf(err, errlen, "monitors[%zu] has more than %d desktops", i,
+				 IPC_MAX_NAMES);
+			json_free(root);
+			return false;
+		}
+		for (size_t j = 0; j < names->count; j++) {
+			/* 64: the desktop name buffer the apply loop below copies into. */
+			if (names->items[j]->type == JSON_STRING &&
+			    strlen(names->items[j]->string) >= 64) {
+				snprintf(err, errlen, "monitors[%zu].desktops[%zu] is too long", i,
+					 j);
+				json_free(root);
+				return false;
+			}
+		}
+	}
 
 	shale_config_reset(server);
 	shale_rule_remove_all(server);

@@ -67,6 +67,14 @@ BAD_STATE_FILE="$XDG_RUNTIME_DIR/bad-state.json"
 printf '{"version":2,"type":"tree","root":null}' > "$BAD_STATE_FILE"
 expect_fail "wm --load-state on a non-state JSON file" "$SHALEC_BIN" wm --load-state "$BAD_STATE_FILE"
 
+# shale-bf9.9.1: a ring over the 32-name limit is refused whole, not cut to 32.
+ring_before=$("$SHALEC_BIN" query -D)
+EXPECT_FAIL_CONTAINS="has more than 32 desktops"
+printf '{"version":2,"type":"state","monitors":[{"name":"x","desktops":[%s"d"]}]}' \
+	"$(printf '"d%s",' $(seq 32))" > "$BAD_STATE_FILE"
+expect_fail "wm --load-state with 33 desktops on a monitor" "$SHALEC_BIN" wm --load-state "$BAD_STATE_FILE"
+[ "$("$SHALEC_BIN" query -D)" = "$ring_before" ] || fail "refused load-state changed the desktop ring"
+
 out=$("$SHALEC_BIN" wm --binds)
 case "$out" in
 	*"super+space -- shalec easymotion"*) ;;

@@ -22,6 +22,39 @@ static bool parse_double(const char *flag, const char *text, double min, double 
 	return true;
 }
 
+/* Copies an argument into a fixed field; refuses it instead of cutting it. */
+static bool copy_arg(char *dst, size_t dstlen, const char *src, char *err, size_t errlen) {
+	size_t len = strlen(src);
+	if (len >= dstlen) {
+		snprintf(err, errlen, "argument '%.24s...' is too long (max %zu bytes)", src,
+			 dstlen - 1);
+		return false;
+	}
+	memcpy(dst, src, len + 1);
+	return true;
+}
+
+/* Reads the desktop names that follow a monitor flag into act->names. */
+static bool take_names(int argc, char **argv, int *i, struct ipc_monitor_action *act,
+		       const char *flag, char *err, size_t errlen) {
+	for (; *i < argc && argv[*i][0] != '-'; (*i)++) {
+		if (act->name_count >= IPC_MAX_NAMES) {
+			snprintf(err, errlen, "%s takes at most %d desktop names", flag,
+				 IPC_MAX_NAMES);
+			return false;
+		}
+		if (!copy_arg(act->names[act->name_count++], sizeof(act->names[0]), argv[*i], err,
+			      errlen)) {
+			return false;
+		}
+	}
+	if (act->name_count == 0) {
+		snprintf(err, errlen, "%s requires at least one desktop name", flag);
+		return false;
+	}
+	return true;
+}
+
 static bool flag_is(const char *a, const char *shortf, const char *longf) {
 	return strcmp(a, shortf) == 0 || strcmp(a, longf) == 0;
 }
@@ -50,7 +83,9 @@ static bool parse_selector(const char *tok, struct ipc_selector *sel, char *err,
 	sel->present = true;
 
 	char buf[256];
-	snprintf(buf, sizeof(buf), "%s", tok);
+	if (!copy_arg(buf, sizeof(buf), tok, err, errlen)) {
+		return false;
+	}
 
 	char *segs[1 + IPC_MAX_FILTERS + 2];
 	int nseg = 0;
@@ -88,7 +123,9 @@ static bool parse_selector(const char *tok, struct ipc_selector *sel, char *err,
 		sel->dir = (enum shale_dir)dir;
 	} else {
 		sel->ref = SEL_NAME;
-		snprintf(sel->name, sizeof(sel->name), "%s", base);
+		if (!copy_arg(sel->name, sizeof(sel->name), base, err, errlen)) {
+			return false;
+		}
 	}
 
 	for (int i = start; i < nseg; i++) {
@@ -225,7 +262,9 @@ static bool parse_node(int argc, char **argv, struct ipc_node_command *out, char
 					return false;
 				}
 			} else {
-				snprintf(act->str, sizeof(act->str), "%s", v);
+				if (!copy_arg(act->str, sizeof(act->str), v, err, errlen)) {
+					return false;
+				}
 				act->ivalue = 2;
 			}
 			int flag;
@@ -354,7 +393,9 @@ static bool parse_node(int argc, char **argv, struct ipc_node_command *out, char
 				return false;
 			}
 			act->kind = NACT_RESIZE;
-			snprintf(act->str, sizeof(act->str), "%s", argv[i]);
+			if (!copy_arg(act->str, sizeof(act->str), argv[i], err, errlen)) {
+				return false;
+			}
 			if (strcmp(act->str, "left") != 0 && strcmp(act->str, "right") != 0 &&
 			    strcmp(act->str, "top") != 0 && strcmp(act->str, "bottom") != 0) {
 				snprintf(err, errlen, "invalid resize side '%s'", act->str);
@@ -520,14 +561,18 @@ static bool parse_desktop(int argc, char **argv, struct ipc_desktop_command *out
 				return false;
 			}
 			act->kind = DACT_LAYOUT;
-			snprintf(act->str, sizeof(act->str), "%s", argv[i]);
+			if (!copy_arg(act->str, sizeof(act->str), argv[i], err, errlen)) {
+				return false;
+			}
 			i++;
 		} else if (flag_is(a, "-n", "--rename")) {
 			if (!take_arg(argc, &i, "-n requires a name", err, errlen)) {
 				return false;
 			}
 			act->kind = DACT_RENAME;
-			snprintf(act->str, sizeof(act->str), "%s", argv[i]);
+			if (!copy_arg(act->str, sizeof(act->str), argv[i], err, errlen)) {
+				return false;
+			}
 			i++;
 		} else if (flag_is(a, "-r", "--remove")) {
 			act->kind = DACT_REMOVE;
@@ -591,34 +636,19 @@ static bool parse_monitor(int argc, char **argv, struct ipc_monitor_command *out
 		} else if (flag_is(a, "-d", "--reset-desktops")) {
 			act->kind = MACT_RESET_DESKTOPS;
 			i++;
-			while (i < argc && argv[i][0] != '-' && act->name_count < IPC_MAX_NAMES) {
-				snprintf(act->names[act->name_count++], 64, "%s", argv[i]);
-				i++;
-			}
-			if (act->name_count == 0) {
-				snprintf(err, errlen, "-d requires at least one desktop name");
+			if (!take_names(argc, argv, &i, act, "-d", err, errlen)) {
 				return false;
 			}
 		} else if (flag_is(a, "-a", "--add-desktops")) {
 			act->kind = MACT_ADD_DESKTOPS;
 			i++;
-			while (i < argc && argv[i][0] != '-' && act->name_count < IPC_MAX_NAMES) {
-				snprintf(act->names[act->name_count++], 64, "%s", argv[i]);
-				i++;
-			}
-			if (act->name_count == 0) {
-				snprintf(err, errlen, "-a requires at least one desktop name");
+			if (!take_names(argc, argv, &i, act, "-a", err, errlen)) {
 				return false;
 			}
 		} else if (flag_is(a, "-o", "--reorder-desktops")) {
 			act->kind = MACT_REORDER_DESKTOPS;
 			i++;
-			while (i < argc && argv[i][0] != '-' && act->name_count < IPC_MAX_NAMES) {
-				snprintf(act->names[act->name_count++], 64, "%s", argv[i]);
-				i++;
-			}
-			if (act->name_count == 0) {
-				snprintf(err, errlen, "-o requires at least one desktop name");
+			if (!take_names(argc, argv, &i, act, "-o", err, errlen)) {
 				return false;
 			}
 		} else if (flag_is(a, "-s", "--swap")) {
@@ -635,14 +665,18 @@ static bool parse_monitor(int argc, char **argv, struct ipc_monitor_command *out
 				return false;
 			}
 			act->kind = MACT_RENAME;
-			snprintf(act->str, sizeof(act->str), "%s", argv[i]);
+			if (!copy_arg(act->str, sizeof(act->str), argv[i], err, errlen)) {
+				return false;
+			}
 			i++;
 		} else if (strcmp(a, "--mode") == 0) {
 			if (!take_arg(argc, &i, "--mode requires WxH@RATEHz", err, errlen)) {
 				return false;
 			}
 			act->kind = MACT_MODE;
-			snprintf(act->str, sizeof(act->str), "%s", argv[i]);
+			if (!copy_arg(act->str, sizeof(act->str), argv[i], err, errlen)) {
+				return false;
+			}
 			i++;
 		} else if (strcmp(a, "--scale") == 0) {
 			if (!take_arg(argc, &i, "--scale requires a factor", err, errlen)) {
@@ -739,9 +773,14 @@ static bool parse_group(int argc, char **argv, struct ipc_group_command *out, ch
 			struct ipc_group_action *act = &out->actions[out->action_count];
 			memset(act, 0, sizeof(*act));
 			act->kind = GACT_DEFINE_ROLE;
-			snprintf(act->role_name, sizeof(act->role_name), "%s", argv[i]);
-			snprintf(act->identity_or_policy, sizeof(act->identity_or_policy), "%s",
-				 argv[i + 1]);
+			if (!copy_arg(act->role_name, sizeof(act->role_name), argv[i], err,
+				      errlen)) {
+				return false;
+			}
+			if (!copy_arg(act->identity_or_policy, sizeof(act->identity_or_policy),
+				      argv[i + 1], err, errlen)) {
+				return false;
+			}
 			out->action_count++;
 			i += 2;
 		} else if (strcmp(a, "--policy") == 0) {
@@ -763,7 +802,10 @@ static bool parse_group(int argc, char **argv, struct ipc_group_command *out, ch
 			struct ipc_group_action *act = &out->actions[out->action_count];
 			memset(act, 0, sizeof(*act));
 			act->kind = GACT_ROLE_POLICY;
-			snprintf(act->role_name, sizeof(act->role_name), "%s", argv[i]);
+			if (!copy_arg(act->role_name, sizeof(act->role_name), argv[i], err,
+				      errlen)) {
+				return false;
+			}
 			snprintf(act->identity_or_policy, sizeof(act->identity_or_policy), "%s",
 				 policy);
 			out->action_count++;
@@ -782,8 +824,10 @@ static bool parse_group(int argc, char **argv, struct ipc_group_command *out, ch
 			}
 			if (prev != NULL && prev->kind == GACT_ROLE_POLICY &&
 			    strcmp(prev->role_name, name) == 0) {
-				snprintf(prev->fallback_role, sizeof(prev->fallback_role), "%s",
-					 role);
+				if (!copy_arg(prev->fallback_role, sizeof(prev->fallback_role),
+					      role, err, errlen)) {
+					return false;
+				}
 			} else {
 				if (out->action_count >= 8) {
 					snprintf(err, errlen, "too many group actions");
@@ -792,9 +836,14 @@ static bool parse_group(int argc, char **argv, struct ipc_group_command *out, ch
 				struct ipc_group_action *act = &out->actions[out->action_count];
 				memset(act, 0, sizeof(*act));
 				act->kind = GACT_ROLE_POLICY;
-				snprintf(act->role_name, sizeof(act->role_name), "%s", name);
-				snprintf(act->fallback_role, sizeof(act->fallback_role), "%s",
-					 role);
+				if (!copy_arg(act->role_name, sizeof(act->role_name), name, err,
+					      errlen)) {
+					return false;
+				}
+				if (!copy_arg(act->fallback_role, sizeof(act->fallback_role), role,
+					      err, errlen)) {
+					return false;
+				}
 				out->action_count++;
 			}
 			i += 2;
@@ -809,9 +858,17 @@ static bool parse_group(int argc, char **argv, struct ipc_group_command *out, ch
 			struct ipc_group_action *act = &out->actions[out->action_count];
 			memset(act, 0, sizeof(*act));
 			act->kind = GACT_DEFINE_GROUP;
-			snprintf(act->group_name, sizeof(act->group_name), "%s", argv[i]);
+			if (!copy_arg(act->group_name, sizeof(act->group_name), argv[i], err,
+				      errlen)) {
+				return false;
+			}
 			i++;
-			while (i < argc && argv[i][0] != '-' && act->member_count < IPC_MAX_NAMES) {
+			while (i < argc && argv[i][0] != '-') {
+				if (act->member_count >= IPC_MAX_NAMES) {
+					snprintf(err, errlen, "-g takes at most %d members",
+						 IPC_MAX_NAMES);
+					return false;
+				}
 				char *sep = strchr(argv[i], ':');
 				if (sep == NULL) {
 					snprintf(err, errlen,
@@ -822,12 +879,18 @@ static bool parse_group(int argc, char **argv, struct ipc_group_command *out, ch
 				}
 				size_t rolelen = (size_t)(sep - argv[i]);
 				if (rolelen >= sizeof(act->member_roles[0])) {
-					rolelen = sizeof(act->member_roles[0]) - 1;
+					snprintf(err, errlen,
+						 "group member role '%.24s...' is too long",
+						 argv[i]);
+					return false;
 				}
 				memcpy(act->member_roles[act->member_count], argv[i], rolelen);
 				act->member_roles[act->member_count][rolelen] = '\0';
-				snprintf(act->member_desktops[act->member_count],
-					 sizeof(act->member_desktops[0]), "%s", sep + 1);
+				if (!copy_arg(act->member_desktops[act->member_count],
+					      sizeof(act->member_desktops[0]), sep + 1, err,
+					      errlen)) {
+					return false;
+				}
 				act->member_count++;
 				i++;
 			}
@@ -847,7 +910,10 @@ static bool parse_group(int argc, char **argv, struct ipc_group_command *out, ch
 			struct ipc_group_action *act = &out->actions[out->action_count];
 			memset(act, 0, sizeof(*act));
 			act->kind = GACT_ACTIVATE;
-			snprintf(act->group_name, sizeof(act->group_name), "%s", argv[i]);
+			if (!copy_arg(act->group_name, sizeof(act->group_name), argv[i], err,
+				      errlen)) {
+				return false;
+			}
 			out->action_count++;
 			i++;
 		} else if (flag_is(a, "-m", "--move")) {
@@ -863,7 +929,10 @@ static bool parse_group(int argc, char **argv, struct ipc_group_command *out, ch
 			struct ipc_group_action *act = &out->actions[out->action_count];
 			memset(act, 0, sizeof(*act));
 			act->kind = GACT_RECLAIM;
-			snprintf(act->role_name, sizeof(act->role_name), "%s", argv[i]);
+			if (!copy_arg(act->role_name, sizeof(act->role_name), argv[i], err,
+				      errlen)) {
+				return false;
+			}
 			if (!parse_selector(argv[i + 1], &act->sel, err, errlen)) {
 				return false;
 			}
@@ -965,15 +1034,23 @@ static bool parse_rule(int argc, char **argv, struct ipc_rule_command *out, char
 			return false;
 		}
 		out->verb = RULE_ADD;
-		snprintf(out->pattern, sizeof(out->pattern), "%s", argv[1]);
-		out->options_raw[0] = '\0';
+		if (!copy_arg(out->pattern, sizeof(out->pattern), argv[1], err, errlen)) {
+			return false;
+		}
+		size_t used = 0;
 		for (int i = 2; i < argc; i++) {
-			if (i > 2) {
-				strncat(out->options_raw, " ",
-					sizeof(out->options_raw) - strlen(out->options_raw) - 1);
+			size_t len = strlen(argv[i]);
+			size_t sep = i > 2 ? 1 : 0;
+			if (used + sep + len >= sizeof(out->options_raw)) {
+				snprintf(err, errlen, "rule options are too long (max %zu bytes)",
+					 sizeof(out->options_raw) - 1);
+				return false;
 			}
-			strncat(out->options_raw, argv[i],
-				sizeof(out->options_raw) - strlen(out->options_raw) - 1);
+			if (sep != 0) {
+				out->options_raw[used++] = ' ';
+			}
+			memcpy(out->options_raw + used, argv[i], len + 1);
+			used += len;
 		}
 		return true;
 	}
@@ -983,7 +1060,9 @@ static bool parse_rule(int argc, char **argv, struct ipc_rule_command *out, char
 			return false;
 		}
 		out->verb = RULE_REMOVE;
-		snprintf(out->remove_arg, sizeof(out->remove_arg), "%s", argv[1]);
+		if (!copy_arg(out->remove_arg, sizeof(out->remove_arg), argv[1], err, errlen)) {
+			return false;
+		}
 		return true;
 	}
 	if (flag_is(a, "-l", "--list")) {
@@ -1004,7 +1083,10 @@ static bool parse_config(int argc, char **argv, struct ipc_config_command *out, 
 		}
 		out->has_scope = true;
 		out->scope_is_role = true;
-		snprintf(out->scope_role_name, sizeof(out->scope_role_name), "%s", argv[i]);
+		if (!copy_arg(out->scope_role_name, sizeof(out->scope_role_name), argv[i], err,
+			      errlen)) {
+			return false;
+		}
 		i++;
 	} else if (i < argc && (strcmp(argv[i], "-m") == 0 || strcmp(argv[i], "-d") == 0)) {
 		out->scope_is_monitor = strcmp(argv[i], "-m") == 0;
@@ -1027,11 +1109,15 @@ static bool parse_config(int argc, char **argv, struct ipc_config_command *out, 
 		snprintf(err, errlen, "config requires a KEY");
 		return false;
 	}
-	snprintf(out->key, sizeof(out->key), "%s", argv[i]);
+	if (!copy_arg(out->key, sizeof(out->key), argv[i], err, errlen)) {
+		return false;
+	}
 	i++;
 	if (i < argc) {
 		out->has_value = true;
-		snprintf(out->value, sizeof(out->value), "%s", argv[i]);
+		if (!copy_arg(out->value, sizeof(out->value), argv[i], err, errlen)) {
+			return false;
+		}
 		i++;
 	}
 	if (i != argc) {
@@ -1058,7 +1144,9 @@ static bool parse_wm(int argc, char **argv, struct ipc_wm_command *out, char *er
 			return false;
 		}
 		out->verb = WM_LOAD_STATE;
-		snprintf(out->arg, sizeof(out->arg), "%s", argv[1]);
+		if (!copy_arg(out->arg, sizeof(out->arg), argv[1], err, errlen)) {
+			return false;
+		}
 		return true;
 	}
 	if (flag_is(a, "-r", "--restart")) {
@@ -1087,11 +1175,20 @@ static bool parse_wm(int argc, char **argv, struct ipc_wm_command *out, char *er
 			return false;
 		}
 		out->verb = WM_BIND;
-		snprintf(out->combo, sizeof(out->combo), "%s", argv[1]);
+		if (!copy_arg(out->combo, sizeof(out->combo), argv[1], err, errlen)) {
+			return false;
+		}
 		out->command_argc = 0;
-		for (int i = 3; i < argc && out->command_argc < SHALE_MAX_BIND_ARGS; i++) {
-			snprintf(out->command_argv[out->command_argc], sizeof(out->command_argv[0]),
-				 "%s", argv[i]);
+		if (argc - 3 > SHALE_MAX_BIND_ARGS) {
+			snprintf(err, errlen, "--bind takes at most %d CMD arguments",
+				 SHALE_MAX_BIND_ARGS);
+			return false;
+		}
+		for (int i = 3; i < argc; i++) {
+			if (!copy_arg(out->command_argv[out->command_argc],
+				      sizeof(out->command_argv[0]), argv[i], err, errlen)) {
+				return false;
+			}
 			out->command_argc++;
 		}
 		return true;
@@ -1102,7 +1199,9 @@ static bool parse_wm(int argc, char **argv, struct ipc_wm_command *out, char *er
 			return false;
 		}
 		out->verb = WM_UNBIND;
-		snprintf(out->arg, sizeof(out->arg), "%s", argv[1]);
+		if (!copy_arg(out->arg, sizeof(out->arg), argv[1], err, errlen)) {
+			return false;
+		}
 		return true;
 	}
 	if (strcmp(a, "--binds") == 0) {
@@ -1183,7 +1282,9 @@ static bool parse_overview(int argc, char **argv, struct ipc_overview_command *o
 			snprintf(err, errlen, "%s requires a value", flag);
 			return false;
 		}
-		snprintf(dest, destlen, "%s", argv[i++]);
+		if (!copy_arg(dest, destlen, argv[i++], err, errlen)) {
+			return false;
+		}
 	}
 	return true;
 }
@@ -1203,14 +1304,19 @@ static bool parse_scratchpad(int argc, char **argv, struct ipc_scratchpad_comman
 				out->last = true;
 			} else {
 				out->has_profile = true;
-				snprintf(out->profile, sizeof(out->profile), "%s", argv[1]);
+				if (!copy_arg(out->profile, sizeof(out->profile), argv[1], err,
+					      errlen)) {
+					return false;
+				}
 			}
 		}
 	} else if (strcmp(v, "hide") == 0) {
 		out->verb = SCRATCH_HIDE;
 		if (argc >= 2) {
 			out->has_profile = true;
-			snprintf(out->profile, sizeof(out->profile), "%s", argv[1]);
+			if (!copy_arg(out->profile, sizeof(out->profile), argv[1], err, errlen)) {
+				return false;
+			}
 		}
 	} else if (strcmp(v, "hide_focused") == 0) {
 		out->verb = SCRATCH_HIDE_FOCUSED;
@@ -1218,7 +1324,9 @@ static bool parse_scratchpad(int argc, char **argv, struct ipc_scratchpad_comman
 		out->verb = SCRATCH_CLOSE;
 		if (argc >= 2) {
 			out->has_profile = true;
-			snprintf(out->profile, sizeof(out->profile), "%s", argv[1]);
+			if (!copy_arg(out->profile, sizeof(out->profile), argv[1], err, errlen)) {
+				return false;
+			}
 		}
 	} else if (strcmp(v, "cycle") == 0) {
 		out->verb = SCRATCH_CYCLE;
@@ -1231,14 +1339,19 @@ static bool parse_scratchpad(int argc, char **argv, struct ipc_scratchpad_comman
 				out->last = true;
 			} else {
 				out->has_profile = true;
-				snprintf(out->profile, sizeof(out->profile), "%s", argv[1]);
+				if (!copy_arg(out->profile, sizeof(out->profile), argv[1], err,
+					      errlen)) {
+					return false;
+				}
 			}
 		}
 	} else if (strcmp(v, "demote") == 0 || strcmp(v, "move") == 0) {
 		out->verb = v[0] == 'd' ? SCRATCH_DEMOTE : SCRATCH_MOVE;
 		if (argc >= 2) {
 			out->has_profile = true;
-			snprintf(out->profile, sizeof(out->profile), "%s", argv[1]);
+			if (!copy_arg(out->profile, sizeof(out->profile), argv[1], err, errlen)) {
+				return false;
+			}
 		}
 	} else {
 		snprintf(err, errlen, "unknown scratchpad verb '%s'", v);

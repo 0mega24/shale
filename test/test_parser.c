@@ -706,7 +706,95 @@ static void test_node_number_arguments(void) {
 	}
 }
 
+/*
+ * shale-bf9.9.1: an argument that does not fit its field, or a list longer than its array, is
+ * refused; nothing runs truncated. "@" in a word becomes `limit` bytes of "a" (fill NULL), or a
+ * lone
+ * "@" becomes `limit` copies of fill. At the limit the parse succeeds; one over it fails.
+ */
+static void test_input_limits(void) {
+	static const struct {
+		const char *argv[7];
+		int argc;
+		int limit;
+		const char *fill;
+	} cases[] = {
+	    {{"node", "@", "-f"}, 3, 127, NULL},
+	    {{"desktop", "-n", "@"}, 3, 63, NULL},
+	    {{"monitor", "-n", "@"}, 3, 63, NULL},
+	    {{"monitor", "--mode", "@"}, 3, 63, NULL},
+	    {{"monitor", "-d", "@"}, 3, 63, NULL},
+	    {{"monitor", "-d", "@"}, 3, IPC_MAX_NAMES, "d"},
+	    {{"monitor", "-a", "@"}, 3, IPC_MAX_NAMES, "d"},
+	    {{"monitor", "-o", "@"}, 3, IPC_MAX_NAMES, "d"},
+	    {{"group", "-r", "@", "id"}, 4, 63, NULL},
+	    {{"group", "-r", "r", "@"}, 4, 127, NULL},
+	    {{"group", "--policy", "@", "park"}, 4, 63, NULL},
+	    {{"group", "--fallback", "@", "r"}, 4, 63, NULL},
+	    {{"group", "--fallback", "r", "@"}, 4, 63, NULL},
+	    {{"group", "--policy", "r", "park", "--fallback", "r", "@"}, 7, 63, NULL},
+	    {{"group", "-g", "@", "r:d"}, 4, 63, NULL},
+	    {{"group", "-g", "g", "@"}, 4, IPC_MAX_NAMES, "r:d"},
+	    {{"group", "-g", "g", "@:d"}, 4, 63, NULL},
+	    {{"group", "-g", "g", "r:@"}, 4, 63, NULL},
+	    {{"rule", "-a", "p", "@", "x"}, 5, 509, NULL},
+	    {{"group", "-a", "@"}, 3, 63, NULL},
+	    {{"group", "-m", "@", "focused"}, 4, 63, NULL},
+	    {{"rule", "-a", "@"}, 3, 255, NULL},
+	    {{"rule", "-a", "p", "@"}, 4, 511, NULL},
+	    {{"rule", "-r", "@"}, 3, 15, NULL},
+	    {{"config", "-r", "@", "k"}, 4, 63, NULL},
+	    {{"config", "@"}, 2, 127, NULL},
+	    {{"config", "k", "@"}, 3, 255, NULL},
+	    {{"wm", "-l", "@"}, 3, 255, NULL},
+	    {{"wm", "--unbind", "@"}, 3, 255, NULL},
+	    {{"wm", "--bind", "@", "--", "x"}, 5, 255, NULL},
+	    {{"wm", "--bind", "c", "--", "@"}, 5, 255, NULL},
+	    {{"wm", "--bind", "c", "--", "@"}, 5, SHALE_MAX_BIND_ARGS, "x"},
+	    {{"overview", "--mode", "@"}, 3, 15, NULL},
+	    {{"overview", "--filter", "@"}, 3, 31, NULL},
+	    {{"overview", "--layout", "@"}, 3, 15, NULL},
+	    {{"overview", "--action", "@"}, 3, 511, NULL},
+	    {{"scratchpad", "toggle", "@"}, 3, 63, NULL},
+	};
+	static char word[1024];
+	static char token[1100];
+	for (size_t i = 0; i < sizeof(cases) / sizeof(cases[0]); i++) {
+		for (int over = 0; over <= 1; over++) {
+			int n = cases[i].limit + over;
+			char *argv[64];
+			int argc = 0;
+			for (int j = 0; j < cases[i].argc; j++) {
+				const char *at = strchr(cases[i].argv[j], '@');
+				if (at == NULL) {
+					argv[argc++] = (char *)cases[i].argv[j];
+				} else if (cases[i].fill == NULL) {
+					memset(word, 'a', (size_t)n);
+					word[n] = '\0';
+					snprintf(token, sizeof(token), "%.*s%s%s",
+						 (int)(at - cases[i].argv[j]), cases[i].argv[j],
+						 word, at + 1);
+					argv[argc++] = token;
+				} else {
+					for (int k = 0; k < n; k++) {
+						argv[argc++] = (char *)cases[i].fill;
+					}
+				}
+			}
+			struct ipc_command cmd;
+			char err[256] = "";
+			bool ok = ipc_parse(argc, argv, &cmd, err, sizeof(err));
+			if (ok != !over) {
+				fprintf(stderr, "FAIL limit case %zu (%s %s, %d): ok=%d err='%s'\n",
+					i, cases[i].argv[0], cases[i].argv[1], n, ok, err);
+				failures++;
+			}
+		}
+	}
+}
+
 int main(void) {
+	test_input_limits();
 	test_node_number_arguments();
 	test_focus_uses_command_target();
 	test_node_focus();
