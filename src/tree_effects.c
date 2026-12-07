@@ -23,6 +23,10 @@ struct shale_desktop *config_desktop_for_node(struct shale_server *server, struc
 	if (d != NULL) {
 		return d;
 	}
+	if (n != NULL && n->client != NULL && n->client->floating_entry != NULL) {
+		return n->client->floating_entry->desktop;
+	}
+	/* A scratchpad entry has no desktop; it shows on the focused one. */
 	return shale_focused_desktop(server);
 }
 

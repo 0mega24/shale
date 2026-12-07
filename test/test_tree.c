@@ -1332,6 +1332,29 @@ static void test_scoped_config_drives_layout(void) {
 	teardown_server(&server);
 }
 
+/* shale-k8s: a floating window on an unfocused desktop uses that desktop's scoped config. */
+static void test_floating_node_uses_own_desktop_config(void) {
+	struct shale_server server;
+	setup_server(&server, 300, 200);
+	struct shale_desktop *other = shale_monitor_add_desktop(&server, server.mon, "other");
+	shale_config_set_for_desktop(&server, server.mon->desk,
+				     (struct shale_config_kv){"border_width", "3"}, false);
+	shale_config_set_for_desktop(&server, other, (struct shale_config_kv){"border_width", "9"},
+				     false);
+	struct shale_node *n = leaf(1);
+	n->state = NODE_FLOATING;
+	struct shale_toplevel top = {.server = &server, .node = n};
+	struct shale_floating_entry entry = {.toplevel = &top, .desktop = other};
+	n->client = &top;
+	top.floating_entry = &entry;
+
+	CHECK(shale_focused_desktop(&server) != other);
+	CHECK(shale_toplevel_border_width(&top) == 9);
+
+	free(n);
+	teardown_server(&server);
+}
+
 /* Each scope setter writes its scoped key; only the Lua ones are cleared on reload. */
 static void test_scoped_config_setters_key_and_owner(void) {
 	struct shale_server server;
@@ -2434,6 +2457,7 @@ int main(void) {
 	test_layout_minimum_size_clamps_split();
 	test_split_leaf_even_builds_nested_slots();
 	test_scoped_config_drives_layout();
+	test_floating_node_uses_own_desktop_config();
 	test_scoped_config_setters_key_and_owner();
 	test_border_rects_apply();
 	test_blur_box_no_border_on_undecorated_x11();
