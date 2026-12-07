@@ -798,7 +798,8 @@ static void test_input_limits(void) {
 static void test_selector_parts_limit(void) {
 	char sel[256] = "focused";
 	for (int parts = 2; parts <= 12; parts++) {
-		strcat(sel, ".local");
+		size_t len = strlen(sel);
+		snprintf(sel + len, sizeof(sel) - len, ".local");
 		char *argv[] = {"node", sel, "-f"};
 		struct ipc_command cmd;
 		char err[256] = "";
