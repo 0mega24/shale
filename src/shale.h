@@ -1228,6 +1228,9 @@ struct shale_monitor_identity shale_monitor_identity_parts(struct shale_monitor 
 void shale_monitor_identity_string(struct shale_monitor *m, char *out, size_t outlen);
 bool shale_string_is_monitor_identity(const char *s);
 bool shale_desktop_focus(struct shale_server *server, struct shale_desktop *d);
+void shale_desktop_note_focus(struct shale_server *server, struct shale_toplevel *toplevel);
+struct shale_toplevel *shale_desktop_focus_target(struct shale_server *server,
+						  struct shale_desktop *d);
 bool shale_desktop_move_to_monitor(struct shale_server *server, struct shale_desktop *d,
 				   struct shale_monitor *dest, char *err, size_t errlen);
 bool shale_desktop_swap(struct shale_server *server, struct shale_desktop *a,

@@ -352,6 +352,30 @@ struct shale_desktop *shale_desktop_find_by_id(struct shale_server *server, uint
 	return NULL;
 }
 
+/* Record a successful focus on the window's desktop, so a desktop switch can return to it. */
+void shale_desktop_note_focus(struct shale_server *server, struct shale_toplevel *toplevel) {
+	if (toplevel->node != NULL && toplevel->floating_entry == NULL) {
+		struct shale_desktop *d = shale_node_owning_desktop(server, toplevel->node);
+		if (d == NULL) {
+			d = shale_focused_desktop(server);
+		}
+		if (d != NULL && d->monitor != NULL) {
+			server->mon = d->monitor;
+		}
+		if (d != NULL) {
+			d->focus = toplevel->node;
+			shale_history_add(toplevel->node);
+		}
+	} else if (toplevel->floating_entry != NULL) {
+		wl_list_remove(&toplevel->floating_entry->link);
+		wl_list_insert(server->floating.entries.prev, &toplevel->floating_entry->link);
+		struct shale_monitor *m = shale_toplevel_monitor(server, toplevel);
+		if (m != NULL) {
+			server->mon = m;
+		}
+	}
+}
+
 void shale_focus_toplevel(struct shale_toplevel *toplevel, struct wlr_surface *surface) {
 	if (toplevel == NULL) {
 		return;
@@ -447,26 +471,7 @@ void shale_focus_toplevel(struct shale_toplevel *toplevel, struct wlr_surface *s
 	shale_border_update(toplevel, true);
 	shale_effects_apply_toplevel(toplevel);
 
-	if (toplevel->node != NULL && toplevel->floating_entry == NULL) {
-		struct shale_desktop *d = shale_node_owning_desktop(server, toplevel->node);
-		if (d == NULL) {
-			d = shale_focused_desktop(server);
-		}
-		if (d != NULL && d->monitor != NULL) {
-			server->mon = d->monitor;
-		}
-		if (d != NULL) {
-			d->focus = toplevel->node;
-			shale_history_add(toplevel->node);
-		}
-	} else if (toplevel->floating_entry != NULL) {
-		wl_list_remove(&toplevel->floating_entry->link);
-		wl_list_insert(server->floating.entries.prev, &toplevel->floating_entry->link);
-		struct shale_monitor *m = shale_toplevel_monitor(server, toplevel);
-		if (m != NULL) {
-			server->mon = m;
-		}
-	}
+	shale_desktop_note_focus(server, toplevel);
 
 	shale_scratchpad_blur(server, prev_surface, root_surface);
 
