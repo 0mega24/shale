@@ -599,6 +599,93 @@ static void test_config_schema_rejects_bad_values(void) {
 	teardown_server(&server);
 }
 
+/* One row per fixed buffer on the Lua path. The snippet sees `s`, a string of n fill bytes, and
+ * n itself. n = max loads; n = max + 1 fails with the line named and the old config kept. */
+static void test_over_limit_values_rejected(void) {
+	static const struct {
+		const char *snippet;
+		char fill;
+		size_t max;
+	} rows[] = {
+	    {"bind(\"super+q\", s)", 'a', 255},
+	    {"rule(s, {state=\"floating\"})", 'a', 255},
+	    {"rule(\"x\", {title=s})", 'a', 505}, /* "title=" + s fills options[512] */
+	    {"config(\"easymotion.keys\", s)", 'a', 255},
+	    {"config{[\"easymotion.keys\"] = s}", 'a', 255},
+	    {"config(\"animation.layer.\" .. s, \"x\")", 'a', 111},
+	    {"config_for(\"A:B:\" .. s, \"border_width\", 1)", 'a', 123},
+	    {"config_for(\"A:B:C\", \"animation.layer.\" .. s, \"x\")", 'a', 42},
+	    {"profile(s, {})", 'a', 63},
+	    {"profile(\"p\", {open={curve=s}})", 'a', 127},
+	    {"monitor(\"A:B:\" .. s, {scale=1})", 'a', 123},
+	    {"monitor(\"A:B:C\", {mode=\"1920x1080@60.\" .. s})", '0', 50},
+	    {"monitor(\"A:B:C\", {desktop={s}})", 'a', 63},
+	    {"monitor(\"A:B:C\", {name=s})", 'a', 127},
+	    {"role(s, {identity=\"A:B:C\"})", 'a', 63},
+	    {"role(\"r\", {identity=\"A:B:\" .. s})", 'a', 123},
+	    {"role(\"r\", {identity=\"A:B:C\", fallback=s})", 'a', 63},
+	    {"group(s, {r=\"1\"})", 'a', 63},
+	    {"group(\"g\", {[s]=\"1\"})", 'a', 63},
+	    {"group(\"g\", {r=s})", 'a', 63},
+	    {"autostart(s)", 'a', 511},
+	    {"idle({{timeout_ms=1, action=s}})", 'a', 255},
+	    {"local t = {} for i = 1, n do t[i] = \"d\" end monitor(\"A:B:C\", {desktop=t})", 'a',
+	     32},
+	    {"local t = {} for i = 1, n do t[i] = {timeout_ms=i, action=\"x\"} end idle(t)", 'a',
+	     16},
+	};
+	char log_path[512];
+	snprintf(log_path, sizeof(log_path), "%s/limit.log", tmpdir);
+	for (size_t i = 0; i < sizeof(rows) / sizeof(rows[0]); i++) {
+		for (size_t n = rows[i].max; n <= rows[i].max + 1; n++) {
+			struct shale_server server;
+			setup_server(&server);
+			write_init_lua("config(\"border_width\", 3)\n");
+			REQUIRE(shale_lua_reload(&server));
+			unlink(log_path);
+			shale_log_set_file(log_path);
+
+			char text[512];
+			snprintf(text, sizeof(text),
+				 "config(\"border_width\", 5) local n = %zu local s = "
+				 "string.rep(\"%c\", n)\n%s\n",
+				 n, rows[i].fill, rows[i].snippet);
+			write_init_lua(text);
+			bool fits = n == rows[i].max;
+			if (shale_lua_reload(&server) != fits) {
+				fprintf(stderr, "FAIL n=%zu %s: %s\n", n,
+					fits ? "refused" : "accepted", rows[i].snippet);
+				failures++;
+			}
+			shale_log_set_file(NULL);
+			const char *width = shale_config_get(&server, "border_width");
+			CHECK(width != NULL && strcmp(width, fits ? "5" : "3") == 0);
+			char log[4096] = {0};
+			FILE *f = fopen(log_path, "r");
+			if (f != NULL) {
+				fread(log, 1, sizeof(log) - 1, f);
+				fclose(f);
+			}
+			if (!fits && strstr(log, "init.lua:2: ") == NULL) {
+				fprintf(stderr, "FAIL no line in error: %s\n", rows[i].snippet);
+				failures++;
+			}
+			teardown_server(&server);
+		}
+	}
+	unlink(log_path);
+
+	/* The IPC path writes through shale_config_set: a key of 128 bytes is refused, not cut. */
+	struct shale_server server;
+	setup_server(&server);
+	char key[160];
+	snprintf(key, sizeof(key), "animation.layer.%0112d", 0);
+	CHECK(!shale_config_set(&server, key, "x"));
+	key[127] = '\0';
+	CHECK(shale_config_set(&server, key, "x"));
+	teardown_server(&server);
+}
+
 int main(void) {
 	make_tmpdir();
 
@@ -619,6 +706,7 @@ int main(void) {
 	test_docs_example_loads_with_monitor_present();
 	test_startup_falls_back_to_default_after_failed_apply();
 	test_config_schema_rejects_bad_values();
+	test_over_limit_values_rejected();
 
 	if (failures > 0) {
 		fprintf(stderr, "%d failure(s)\n", failures);

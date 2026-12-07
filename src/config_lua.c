@@ -12,6 +12,7 @@
 #include "shale.h"
 
 #define SHALE_STR_COPY(dst, src) snprintf((dst), sizeof(dst), "%s", (src))
+#define STAGE_STR(L, dst, src, what) stage_str((L), (what), (dst), sizeof(dst), (src))
 
 struct lua_pending_bind {
 	struct wl_list link;
@@ -188,21 +189,24 @@ static struct shale_lua_pending *pending_from_registry(lua_State *L) {
 	return pending;
 }
 
-static const char *lua_value_to_string(lua_State *L, int idx, char *buf, size_t buflen) {
-	int type = lua_type(L, idx);
-	switch (type) {
+/* Copies a config string into its fixed buffer. A value that does not fit is a config error
+ * that names the line, never a truncated value. */
+static void stage_str(lua_State *L, const char *what, char *dst, size_t size, const char *src) {
+	size_t len = strlen(src);
+	if (len >= size) {
+		luaL_error(L, "%s is longer than %d bytes", what, (int)size - 1);
+	}
+	memcpy(dst, src, len + 1);
+}
+
+/* The result borrows the Lua stack slot; a number is converted in place. */
+static const char *lua_value_to_string(lua_State *L, int idx) {
+	switch (lua_type(L, idx)) {
 	case LUA_TSTRING:
 	case LUA_TNUMBER:
-		snprintf(buf, buflen, "%s", lua_tostring(L, idx));
-		return buf;
-	case LUA_TBOOLEAN: {
-		const char *value = "false";
-		if (lua_toboolean(L, idx)) {
-			value = "true";
-		}
-		snprintf(buf, buflen, "%s", value);
-		return buf;
-	}
+		return lua_tostring(L, idx);
+	case LUA_TBOOLEAN:
+		return lua_toboolean(L, idx) ? "true" : "false";
 	default:
 		return NULL;
 	}
@@ -219,10 +223,10 @@ static int l_bind(lua_State *L) {
 	}
 
 	struct lua_pending_bind *b = stage_alloc(&pending->binds, sizeof(*b));
-	SHALE_STR_COPY(b->combo, combo);
+	STAGE_STR(L, b->combo, combo, "bind combo");
 	SHALE_STR_COPY(b->argv[0], "/bin/sh");
 	SHALE_STR_COPY(b->argv[1], "-c");
-	SHALE_STR_COPY(b->argv[2], command);
+	STAGE_STR(L, b->argv[2], command, "bind command");
 	b->argc = 3;
 	return 0;
 }
@@ -235,7 +239,7 @@ static int l_rule(lua_State *L) {
 	luaL_checktype(L, 2, LUA_TTABLE);
 
 	struct lua_pending_rule *r = stage_alloc(&pending->rules, sizeof(*r));
-	SHALE_STR_COPY(r->pattern, pattern);
+	STAGE_STR(L, r->pattern, pattern, "rule pattern");
 	r->options[0] = '\0';
 
 	lua_pushnil(L);
@@ -246,21 +250,20 @@ static int l_rule(lua_State *L) {
 			return luaL_error(L, "rule() option keys must be strings");
 		}
 		const char *key = lua_tostring(L, -2);
-		char valbuf[128];
-		const char *val = lua_value_to_string(L, -1, valbuf, sizeof(valbuf));
+		const char *val = lua_value_to_string(L, -1);
 		if (val == NULL) {
 			wl_list_remove(&r->link);
 			free(r);
 			return luaL_error(L, "rule() option '%s' has an unsupported value type",
 					  key);
 		}
-		char tok[256];
-		const char *sep = "";
-		if (r->options[0] != '\0') {
-			sep = " ";
+		size_t used = strlen(r->options);
+		size_t room = sizeof(r->options) - used;
+		if ((size_t)snprintf(r->options + used, room, "%s%s=%s", used > 0 ? " " : "", key,
+				     val) >= room) {
+			return luaL_error(L, "rule options are longer than %d bytes",
+					  (int)sizeof(r->options) - 1);
 		}
-		snprintf(tok, sizeof(tok), "%s%s=%s", sep, key, val);
-		strncat(r->options, tok, sizeof(r->options) - strlen(r->options) - 1);
 		lua_pop(L, 1);
 	}
 
@@ -274,11 +277,11 @@ static void stage_config_kv(lua_State *L, struct shale_config_kv kv,
 	luaL_where(L, 1);
 	SHALE_STR_COPY(c->where, lua_tostring(L, -1));
 	lua_pop(L, 1);
-	SHALE_STR_COPY(c->key, kv.key);
-	SHALE_STR_COPY(c->value, kv.value);
+	STAGE_STR(L, c->key, kv.key, "config key");
+	STAGE_STR(L, c->value, kv.value, "config value");
 	c->scope_kind = scope_kind;
 	if (scope_name != NULL) {
-		SHALE_STR_COPY(c->scope_name, scope_name);
+		STAGE_STR(L, c->scope_name, scope_name, "config_for scope");
 	}
 }
 
@@ -298,8 +301,7 @@ static int l_config(lua_State *L) {
 				return luaL_error(L, "config{} keys must be strings");
 			}
 			const char *key = lua_tostring(L, -2);
-			char valbuf[256];
-			const char *val = lua_value_to_string(L, -1, valbuf, sizeof(valbuf));
+			const char *val = lua_value_to_string(L, -1);
 			if (val == NULL) {
 				return luaL_error(L, "config.%s has an unsupported value type",
 						  key);
@@ -313,8 +315,7 @@ static int l_config(lua_State *L) {
 	}
 
 	const char *key = luaL_checkstring(L, 1);
-	char valbuf[256];
-	const char *val = lua_value_to_string(L, 2, valbuf, sizeof(valbuf));
+	const char *val = lua_value_to_string(L, 2);
 	if (val == NULL) {
 		return luaL_error(L, "config('%s', value): unsupported value type", key);
 	}
@@ -326,14 +327,17 @@ static int l_config(lua_State *L) {
 static int l_config_for(lua_State *L) {
 	const char *scope = luaL_checkstring(L, 1);
 	const char *key = luaL_checkstring(L, 2);
-	char valbuf[256];
-	const char *val = lua_value_to_string(L, 3, valbuf, sizeof(valbuf));
+	const char *val = lua_value_to_string(L, 3);
 	if (val == NULL) {
 		return luaL_error(L, "config_for('%s', '%s', value): unsupported value type", scope,
 				  key);
 	}
 	if (strcmp(key, "xwayland.enabled") == 0) {
 		return luaL_error(L, "xwayland.enabled cannot be scoped");
+	}
+	/* The stored key is "role:<name>:<key>"; a 63-byte role name leaves 58 of the 127. */
+	if (strlen(key) > 58) {
+		return luaL_error(L, "config_for key is longer than 58 bytes");
 	}
 	check_config_kv(L, (struct shale_config_kv){key, val});
 	stage_config_kv(L, (struct shale_config_kv){key, val}, PENDING_CONFIG_MONITOR_OR_DESKTOP,
@@ -356,7 +360,7 @@ static bool lua_field_string(lua_State *L, int table_idx, const char *field, cha
 	lua_getfield(L, table_idx, field);
 	bool present = lua_type(L, -1) == LUA_TSTRING;
 	if (present) {
-		snprintf(out, outlen, "%s", lua_tostring(L, -1));
+		stage_str(L, field, out, outlen, lua_tostring(L, -1));
 	}
 	lua_pop(L, 1);
 	return present;
@@ -451,7 +455,7 @@ static int l_profile(lua_State *L) {
 
 	if (p == NULL) {
 		p = stage_alloc(&pending->profiles, sizeof(*p));
-		SHALE_STR_COPY(p->name, name);
+		STAGE_STR(L, p->name, name, "profile name");
 	}
 	p->def = def;
 	return 0;
@@ -468,7 +472,8 @@ static struct lua_pending_monitor *stage_monitor_action(struct shale_lua_pending
 
 static int l_monitor(lua_State *L) {
 	struct shale_lua_pending *pending = pending_from_registry(L);
-	const char *identity = luaL_checkstring(L, 1);
+	char identity[sizeof(((struct lua_pending_monitor *)0)->identity)];
+	STAGE_STR(L, identity, luaL_checkstring(L, 1), "monitor identity");
 	luaL_checktype(L, 2, LUA_TTABLE);
 
 	lua_getfield(L, 2, "pos");
@@ -517,10 +522,14 @@ static int l_monitor(lua_State *L) {
 		struct lua_pending_monitor *a =
 		    stage_monitor_action(pending, identity, MON_PROFILE_DESKTOPS);
 		int len = (int)lua_objlen(L, -1);
-		for (int i = 1; i <= len && a->v.name_count < 32; i++) {
+		if (len > 32) {
+			return luaL_error(L, "monitor('%s', ...): more than 32 desktops", identity);
+		}
+		for (int i = 1; i <= len; i++) {
 			lua_rawgeti(L, -1, i);
-			snprintf(a->v.names[a->v.name_count++], sizeof(a->v.names[0]), "%s",
-				 luaL_checkstring(L, -1));
+			STAGE_STR(L, a->v.names[a->v.name_count], luaL_checkstring(L, -1),
+				  "desktop name");
+			a->v.name_count++;
 			lua_pop(L, 1);
 		}
 	}
@@ -548,14 +557,13 @@ static int l_monitor(lua_State *L) {
 	}
 	lua_pop(L, 1);
 
-	char transform_str[32];
 	lua_getfield(L, 2, "transform");
 	if (!lua_isnil(L, -1)) {
 		if (lua_type(L, -1) != LUA_TSTRING) {
 			return luaL_error(L, "monitor('%s', ...): transform must be a string",
 					  identity);
 		}
-		snprintf(transform_str, sizeof(transform_str), "%s", lua_tostring(L, -1));
+		const char *transform_str = lua_tostring(L, -1);
 		enum wl_output_transform transform;
 		if (!shale_output_transform_parse(transform_str, &transform)) {
 			return luaL_error(L, "monitor('%s', ...): invalid transform '%s'", identity,
@@ -609,7 +617,7 @@ static int l_role(lua_State *L) {
 	lua_field_string(L, 2, "fallback", fallback, sizeof(fallback));
 
 	struct lua_pending_role *a = stage_alloc(&pending->roles, sizeof(*a));
-	SHALE_STR_COPY(a->name, name);
+	STAGE_STR(L, a->name, name, "role name");
 	SHALE_STR_COPY(a->identity, identity);
 	SHALE_STR_COPY(a->policy_str, policy);
 	SHALE_STR_COPY(a->fallback_role, fallback);
@@ -625,7 +633,7 @@ static int l_group(lua_State *L) {
 	luaL_checktype(L, 2, LUA_TTABLE);
 
 	struct lua_pending_group *a = stage_alloc(&pending->groups, sizeof(*a));
-	SHALE_STR_COPY(a->name, name);
+	STAGE_STR(L, a->name, name, "group name");
 
 	lua_pushnil(L);
 	while (lua_next(L, 2) != 0) {
@@ -647,8 +655,8 @@ static int l_group(lua_State *L) {
 		}
 		const char *role_name = lua_tostring(L, -2);
 		const char *desktop_name = lua_tostring(L, -1);
-		SHALE_STR_COPY(a->member_roles[a->member_count], role_name);
-		SHALE_STR_COPY(a->member_desktops[a->member_count], desktop_name);
+		STAGE_STR(L, a->member_roles[a->member_count], role_name, "group role");
+		STAGE_STR(L, a->member_desktops[a->member_count], desktop_name, "group desktop");
 		a->member_count++;
 		lua_pop(L, 1);
 	}
@@ -673,9 +681,9 @@ static int l_shale_monitors(lua_State *L) {
 	return 1;
 }
 
-static void stage_autostart(struct shale_lua_pending *pending, const char *cmd) {
+static void stage_autostart(lua_State *L, struct shale_lua_pending *pending, const char *cmd) {
 	struct lua_pending_autostart *a = stage_alloc(&pending->autostarts, sizeof(*a));
-	SHALE_STR_COPY(a->cmd, cmd);
+	STAGE_STR(L, a->cmd, cmd, "autostart command");
 }
 
 static int l_autostart(lua_State *L) {
@@ -684,12 +692,12 @@ static int l_autostart(lua_State *L) {
 		int len = (int)lua_objlen(L, 1);
 		for (int i = 1; i <= len; i++) {
 			lua_rawgeti(L, 1, i);
-			stage_autostart(pending, luaL_checkstring(L, -1));
+			stage_autostart(L, pending, luaL_checkstring(L, -1));
 			lua_pop(L, 1);
 		}
 		return 0;
 	}
-	stage_autostart(pending, luaL_checkstring(L, 1));
+	stage_autostart(L, pending, luaL_checkstring(L, 1));
 	return 0;
 }
 
@@ -697,8 +705,11 @@ static int l_idle(lua_State *L) {
 	struct shale_lua_pending *pending = pending_from_registry(L);
 	luaL_checktype(L, 1, LUA_TTABLE);
 	int len = (int)lua_objlen(L, 1);
+	if (len > SHALE_MAX_IDLE_ENTRIES) {
+		return luaL_error(L, "idle(): more than %d entries", SHALE_MAX_IDLE_ENTRIES);
+	}
 	pending->idle_entry_count = 0;
-	for (int i = 1; i <= len && pending->idle_entry_count < SHALE_MAX_IDLE_ENTRIES; i++) {
+	for (int i = 1; i <= len; i++) {
 		lua_rawgeti(L, 1, i);
 		luaL_checktype(L, -1, LUA_TTABLE);
 		lua_getfield(L, -1, "timeout_ms");
@@ -708,7 +719,7 @@ static int l_idle(lua_State *L) {
 		const char *action = luaL_checkstring(L, -1);
 		struct shale_idle_entry *e = &pending->idle_entries[pending->idle_entry_count++];
 		e->timeout_ms = (uint32_t)timeout;
-		snprintf(e->action, sizeof(e->action), "%s", action);
+		STAGE_STR(L, e->action, action, "idle action");
 		lua_pop(L, 2); /* action value + the entry table from lua_rawgeti */
 	}
 	for (int i = 1; i < pending->idle_entry_count; i++) {
