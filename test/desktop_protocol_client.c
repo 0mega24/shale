@@ -1,6 +1,7 @@
 #define _GNU_SOURCE
 #include <assert.h>
 #include <fcntl.h>
+#include <math.h>
 #include <poll.h>
 #include <xkbcommon/xkbcommon.h>
 #include <stdbool.h>
@@ -818,10 +819,12 @@ static const struct xdg_popup_listener popup_listener = {
     .configure = popup_configure, .popup_done = popup_done, .repositioned = popup_repositioned};
 static struct zwlr_layer_shell_v1 *layer_manager;
 static struct wl_surface *test_layer_surface, *keyboard_focused_surface, *pointer_focused_surface;
+static double pointer_sx, pointer_sy;
 static struct zwlr_layer_surface_v1 *test_layer;
 static struct wl_buffer *layer_buffer;
 static bool layer_configured;
 static uint32_t layer_width, layer_height;
+static int layer_origin_x; /* layout x of the output the test layer maps on */
 /* NOLINTBEGIN(bugprone-easily-swappable-parameters): fixed by libwayland */
 static void layer_configure(void *d, struct zwlr_layer_surface_v1 *l, uint32_t serial, uint32_t w,
 			    uint32_t h) {
@@ -1039,6 +1042,8 @@ static void pointer_enter(void *d, struct wl_pointer *p, uint32_t serial,
 	(void)y;
 	if (!d) {
 		pointer_focused_surface = surface;
+		pointer_sx = wl_fixed_to_double(x);
+		pointer_sy = wl_fixed_to_double(y);
 	}
 	if (!d) {
 		pointer_enter_serial = serial;
@@ -1062,11 +1067,12 @@ static void pointer_leave(void *d, struct wl_pointer *p, uint32_t serial, struct
 static void pointer_motion(void *d, struct wl_pointer *p, uint32_t time, wl_fixed_t x,
 			   wl_fixed_t y) {
 	/* NOLINTEND(bugprone-easily-swappable-parameters) */
-	(void)d;
 	(void)p;
 	(void)time;
-	(void)x;
-	(void)y;
+	if (!d) {
+		pointer_sx = wl_fixed_to_double(x);
+		pointer_sy = wl_fixed_to_double(y);
+	}
 }
 /* NOLINTBEGIN(bugprone-easily-swappable-parameters): fixed by libwayland */
 static void pointer_button(void *d, struct wl_pointer *p, uint32_t serial, uint32_t time,
@@ -2843,8 +2849,10 @@ int main(void) {
 			wl_buffer_destroy(large_buffer);
 			xdg_toplevel_unset_fullscreen(toplevel);
 		} else if (!strcmp(command, "layer-demand\n") ||
-			   !strcmp(command, "layer-picker\n")) {
+			   !strcmp(command, "layer-picker\n") ||
+			   sscanf(command, "layer-animated %d", &layer_origin_x) == 1) {
 			bool picker = !strcmp(command, "layer-picker\n");
+			bool animated = !strncmp(command, "layer-animated ", 15);
 			layer_configured = false;
 			REQUIRE(layer_manager && keyboard_focused_surface == surface);
 			test_layer_surface = wl_compositor_create_surface(compositor);
@@ -2868,6 +2876,11 @@ int main(void) {
 			}
 			layer_buffer = make_buffer((int)layer_width, (int)layer_height);
 			wl_surface_attach(test_layer_surface, layer_buffer, 0, 0);
+			struct pacing_frame first_frame = {0};
+			if (animated) {
+				wl_callback_add_listener(wl_surface_frame(test_layer_surface),
+							 &pacing_frame_listener, &first_frame);
+			}
 			wl_surface_commit(test_layer_surface);
 			if (picker) {
 				REQUIRE(wl_display_roundtrip(display) >= 0 &&
@@ -2881,7 +2894,13 @@ int main(void) {
 				REQUIRE(wl_display_roundtrip(display) >= 0);
 				struct wl_pointer *pointer = wl_seat_get_pointer(seat);
 				wl_pointer_add_listener(pointer, &pointer_listener, NULL);
-				for (uint32_t x = 20;
+				/* Animated: the first frame applied the scaled box; click its
+				 * centre, which maps to the centre of the unscaled surface. */
+				while (animated && !first_frame.done) {
+					REQUIRE(wl_display_dispatch(display) >= 0);
+				}
+				uint32_t center_x = (uint32_t)layer_origin_x + layer_width / 2;
+				for (uint32_t x = animated ? center_x : 20;
 				     x < 2560 && pointer_focused_surface != test_layer_surface;
 				     x += 64) {
 					zwlr_virtual_pointer_v1_motion_absolute(vp, 1, x, 20, 2560,
@@ -2897,6 +2916,10 @@ int main(void) {
 				zwlr_virtual_pointer_v1_frame(vp);
 				REQUIRE(wl_display_roundtrip(display) >= 0 &&
 					keyboard_focused_surface == test_layer_surface);
+				printf("layer-pointer=%.2f,%.2f\n", pointer_sx, pointer_sy);
+				REQUIRE(!animated ||
+					(fabs(pointer_sx - layer_width / 2.0) <= 1.0 &&
+					 fabs(pointer_sy - layer_height / 2.0) <= 1.0));
 				zwlr_virtual_pointer_v1_destroy(vp);
 			}
 		} else if (!strcmp(command, "layer-exclusive\n")) {
