@@ -476,4 +476,5 @@ test('cli_contract', find_program('cli_contract.sh'), suite: 'contract', timeout
   depends: [shale_exe, shalec_exe])
 
 test('inventory', find_program('inventory.sh'), suite: 'unit', timeout: 10)
+test('verb_coverage_check', find_program('verb_coverage_check.sh'), suite: 'unit', timeout: 10)
 test('comment_blocks_check', python3, args: [files('comment_blocks_check.py')], suite: 'unit', timeout: 10)

@@ -76,7 +76,8 @@ for subject in $subjects; do
 
 	while IFS= read -r flag; do
 		[ -z "$flag" ] && continue
-		if ! printf '%s' "$body" | grep -qF "\"$flag\""; then
+		# A here-string, not a pipe: grep -q exits early and pipefail would count printf's SIGPIPE.
+		if ! grep -qF "\"$flag\"" <<<"$body"; then
 			echo "verb-coverage: ${subject} flag '${flag}' (docs/ipc.md) has no matching literal in ${func}() in $SRC" >&2
 			fail=1
 		fi
