@@ -1350,6 +1350,7 @@ static void test_floating_node_uses_own_desktop_config(void) {
 
 	CHECK(shale_focused_desktop(&server) != other);
 	CHECK(shale_toplevel_border_width(&top) == 9);
+	CHECK(shale_toplevel_config_desktop(&top) == other);
 
 	free(n);
 	teardown_server(&server);

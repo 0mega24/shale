@@ -919,7 +919,7 @@ static struct shale_desktop *config_desktop_for_toplevel(struct shale_toplevel *
 		return NULL;
 	}
 	if (toplevel->node != NULL) {
-		return shale_node_owning_desktop(toplevel->server, toplevel->node);
+		return config_desktop_for_node(toplevel->server, toplevel->node);
 	}
 	return shale_focused_desktop(toplevel->server);
 }
