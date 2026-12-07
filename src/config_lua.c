@@ -73,8 +73,8 @@ struct lua_pending_role {
 struct lua_pending_group {
 	struct wl_list link;
 	char name[64];
-	char member_roles[32][64];
-	char member_desktops[32][64];
+	char member_roles[SHALE_MAX_GROUP_MEMBERS][64];
+	char member_desktops[SHALE_MAX_GROUP_MEMBERS][64];
 	int member_count;
 };
 
@@ -639,9 +639,11 @@ static int l_group(lua_State *L) {
 			free(a);
 			return luaL_error(L, "group('%s', ...): values must be strings", name);
 		}
-		if (a->member_count >= 32) {
-			lua_pop(L, 1);
-			continue;
+		if (a->member_count >= SHALE_MAX_GROUP_MEMBERS) {
+			wl_list_remove(&a->link);
+			free(a);
+			return luaL_error(L, "group('%s', ...): more than %d members", name,
+					  SHALE_MAX_GROUP_MEMBERS);
 		}
 		const char *role_name = lua_tostring(L, -2);
 		const char *desktop_name = lua_tostring(L, -1);
