@@ -62,6 +62,7 @@ static uint32_t pointer_enter_serial;
 #include "keyboard-shortcuts-inhibit-unstable-v1-client-protocol.h"
 #include "virtual-keyboard-unstable-v1-client-protocol.h"
 #include "wlr-virtual-pointer-unstable-v1-client-protocol.h"
+#include "pointer-constraints-unstable-v1-client-protocol.h"
 #include "wlr-output-management-unstable-v1-client-protocol.h"
 
 #include "wlr-foreign-toplevel-management-unstable-v1-client-protocol.h"
@@ -998,6 +999,34 @@ static const struct wl_keyboard_listener keyboard_listener = {
 
 static struct zwlr_virtual_pointer_manager_v1 *virtual_pointer_manager;
 static unsigned pointer_enters, pointer_buttons;
+static struct zwp_pointer_constraints_v1 *constraints_manager;
+static struct zwp_locked_pointer_v1 *pointer_lock;
+static struct zwp_confined_pointer_v1 *pointer_confine;
+static bool constraint_active;
+static void constraint_locked(void *d, struct zwp_locked_pointer_v1 *p) {
+	(void)d;
+	(void)p;
+	constraint_active = true;
+}
+static void constraint_unlocked(void *d, struct zwp_locked_pointer_v1 *p) {
+	(void)d;
+	(void)p;
+	constraint_active = false;
+}
+static void constraint_confined(void *d, struct zwp_confined_pointer_v1 *p) {
+	(void)d;
+	(void)p;
+	constraint_active = true;
+}
+static void constraint_unconfined(void *d, struct zwp_confined_pointer_v1 *p) {
+	(void)d;
+	(void)p;
+	constraint_active = false;
+}
+static const struct zwp_locked_pointer_v1_listener constraint_lock_listener = {
+    .locked = constraint_locked, .unlocked = constraint_unlocked};
+static const struct zwp_confined_pointer_v1_listener constraint_confine_listener = {
+    .confined = constraint_confined, .unconfined = constraint_unconfined};
 /* NOLINTBEGIN(bugprone-easily-swappable-parameters): fixed by libwayland */
 static void pointer_enter(void *d, struct wl_pointer *p, uint32_t serial,
 			  struct wl_surface *surface, wl_fixed_t x, wl_fixed_t y) {
@@ -1434,6 +1463,7 @@ static void registry_global(void *data, struct wl_registry *registry, uint32_t n
 	BIND(zwp_keyboard_shortcuts_inhibit_manager_v1, shortcuts_manager, 1)
 	BIND(zwp_virtual_keyboard_manager_v1, virtual_keyboard_manager, 1)
 	BIND(zwlr_virtual_pointer_manager_v1, virtual_pointer_manager, 2)
+	BIND(zwp_pointer_constraints_v1, constraints_manager, 1)
 #undef BIND
 	if (strcmp(interface, wl_compositor_interface.name) == 0) {
 		compositor = wl_registry_bind(registry, name, &wl_compositor_interface, 4);
@@ -2935,6 +2965,56 @@ int main(void) {
 		} else if (!strcmp(command, "geometry-redraw\n")) {
 			wl_surface_damage_buffer(surface, 0, 0, 360, 240);
 			wl_surface_commit(surface);
+		} else if (!strcmp(command, "pointer-lock\n") ||
+			   !strcmp(command, "pointer-confine\n")) {
+			REQUIRE(constraints_manager && virtual_pointer_manager && !pointer_lock &&
+				!pointer_confine);
+			/* It stays: the last pointer device leaving clears pointer focus. */
+			static struct zwlr_virtual_pointer_v1 *virtual;
+			if (!virtual) {
+				virtual = zwlr_virtual_pointer_manager_v1_create_virtual_pointer(
+				    virtual_pointer_manager, seat);
+			}
+			struct wl_pointer *pointer = wl_seat_get_pointer(seat);
+			wl_pointer_add_listener(pointer, &pointer_listener, NULL);
+			REQUIRE(wl_display_roundtrip(display) >= 0);
+			for (uint32_t y = 20; y < 720 && pointer_focused_surface != surface;
+			     y += 64) {
+				for (uint32_t x = 20;
+				     x < 2560 && pointer_focused_surface != surface; x += 64) {
+					zwlr_virtual_pointer_v1_motion_absolute(virtual, 1, x, y,
+										2560, 720);
+					zwlr_virtual_pointer_v1_frame(virtual);
+					REQUIRE(wl_display_roundtrip(display) >= 0);
+				}
+			}
+			REQUIRE(pointer_focused_surface == surface);
+			if (!strcmp(command, "pointer-lock\n")) {
+				pointer_lock = zwp_pointer_constraints_v1_lock_pointer(
+				    constraints_manager, surface, pointer, NULL,
+				    ZWP_POINTER_CONSTRAINTS_V1_LIFETIME_ONESHOT);
+				zwp_locked_pointer_v1_add_listener(pointer_lock,
+								   &constraint_lock_listener, NULL);
+			} else {
+				pointer_confine = zwp_pointer_constraints_v1_confine_pointer(
+				    constraints_manager, surface, pointer, NULL,
+				    ZWP_POINTER_CONSTRAINTS_V1_LIFETIME_ONESHOT);
+				zwp_confined_pointer_v1_add_listener(
+				    pointer_confine, &constraint_confine_listener, NULL);
+			}
+			REQUIRE(wl_display_roundtrip(display) >= 0);
+			REQUIRE(constraint_active);
+		} else if (!strcmp(command, "pointer-status\n")) {
+			printf("constraint active=%d\n", constraint_active);
+		} else if (!strcmp(command, "pointer-release\n")) {
+			REQUIRE(!constraint_active && (pointer_lock || pointer_confine));
+			if (pointer_lock) {
+				zwp_locked_pointer_v1_destroy(pointer_lock);
+			} else {
+				zwp_confined_pointer_v1_destroy(pointer_confine);
+			}
+			pointer_lock = NULL;
+			pointer_confine = NULL;
 		} else if (!strcmp(command, "status\n")) {
 			printf("state fullscreen=%d close=%d\n", fullscreen, close_seen);
 		} else if (!strcmp(command, "quit\n")) {

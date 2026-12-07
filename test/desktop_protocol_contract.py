@@ -83,7 +83,7 @@ with tempfile.TemporaryDirectory(prefix='shale-desktop-protocols-') as runtime:
         ipc('monitor', '-f', 'HEADLESS-1')
         client, client_log = start('DESKTOP_PROTOCOL_CLIENT_BIN', 'client', {'SHALE_INITIAL_FULLSCREEN': '1'} if case == 'initial-fullscreen' else {'SHALE_TEST_DECORATION': '1'} if case == 'decoration' else {'SHALE_NONMODAL_DIALOG': '1'} if case == 'dialog-default' else None)
         wait_for(client, client_log, 'ready')
-        assert case in {'all', 'underscan', 'content-crop', 'workspace-focus', 'shell-map', 'clipboard', 'primary', 'foreign',
+        assert case in {'all', 'pointer-constraint', 'underscan', 'content-crop', 'workspace-focus', 'shell-map', 'clipboard', 'primary', 'foreign',
                         'xdg-shell', 'power', 'idle', 'bell', 'registry',
                         'dmabuf', 'content-type', 'output-scale', 'virtual-pointer', 'virtual-keyboard', 'shortcuts', 'dialog', 'icon', 'legacy-drm', 'export-dmabuf', 'color-management', 'text-input', 'input-method', 'tearing', 'workspace', 'pacing', 'drag-drop', 'drag-invalid', 'toplevel-drag', 'transient-seat', 'activation', 'window-state', 'popup', 'fullscreen-output', 'initial-fullscreen', 'layer-focus', 'foreign-controls', 'cursor-shape', 'subsurface', 'viewport', 'fractional-scale', 'single-pixel', 'alpha', 'presentation', 'decoration', 'kde-decoration', 'wlr-clipboard', 'gamma', 'foreign-parent', 'foreign-idle', 'dialog-default', 'urgency'}, case
         if case == 'underscan':
@@ -188,7 +188,26 @@ with tempfile.TemporaryDirectory(prefix='shale-desktop-protocols-') as runtime:
                 frame = capture(env)
                 return pixel(frame, *point) not in {(255, 0, 0), (0, 0, 255), (0, 255, 0)}
             wait_until(popup_drawn, 5, lambda: ('popup', box, point, pixel(frame, *point)))
-        if case == 'workspace-focus':
+        if case == 'pointer-constraint':
+            window = next(w for w in json.loads(ipc('query', '--windows'))
+                          if w['app_id'] == 'desktop-protocol-test')
+            origin = window['monitor']['name'] + '/' + window['desktop']['name']
+            ipc('node', '-f', window['id'])
+            ipc('monitor', '-a', 'pointer-away')
+
+            def released():
+                command('pointer-status')
+                return client_log.read_text().rsplit('constraint active=', 1)[1].startswith('0')
+            # Hiding the window that holds a lock or confine releases it
+            # without pointer motion.
+            for constraint, hide in (('lock', ('desktop', '-f', 'pointer-away')),
+                                     ('confine', ('desktop', '-f', 'pointer-away')),
+                                     ('lock', ('node', window['id'], '-d', 'pointer-away'))):
+                ipc('desktop', '-f', origin)
+                command('pointer-' + constraint)
+                ipc(*hide)
+                wait_until(released, 5, lambda: client_log.read_text()[-4000:])
+                command('pointer-release')
             command('keyboard-keepalive')
             window = next(w for w in json.loads(ipc('query', '--windows'))
                           if w['app_id'] == 'desktop-protocol-test')

@@ -1500,6 +1500,7 @@ static void disable_toplevel_scene(struct shale_toplevel *toplevel, void *data) 
 	}
 	wlr_scene_node_set_enabled(&toplevel->scene_tree->node, false);
 	shale_effects_apply_toplevel(toplevel);
+	shale_pointer_rebase(toplevel->server);
 }
 
 /* True while the fade of shale_toplevel_set_visible(toplevel, false) runs. */

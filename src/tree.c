@@ -903,6 +903,7 @@ bool shale_tree_move_toplevel_to_desktop(struct shale_server *server,
 			wlr_scene_node_set_enabled(&toplevel->scene_tree->node, visible);
 		}
 		shale_scene_restack(server);
+		shale_pointer_rebase(server);
 		return true;
 	}
 
@@ -919,6 +920,7 @@ bool shale_tree_move_toplevel_to_desktop(struct shale_server *server,
 	wlr_scene_node_set_enabled(&toplevel->scene_tree->node, visible);
 
 	shale_tree_relayout_monitor(server, dest->monitor);
+	shale_pointer_rebase(server);
 	return true;
 }
 

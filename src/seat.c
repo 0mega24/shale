@@ -856,6 +856,31 @@ void shale_focus_moved_toplevel(struct shale_server *server, struct shale_toplev
 	shale_focus_toplevel(moved, shale_toplevel_surface(moved));
 }
 
+static struct wlr_surface *pointer_enter_at_cursor(struct shale_server *server, double *sx,
+						   double *sy) {
+	struct wlr_surface *surface = NULL;
+	if (!shale_desktop_toplevel_at(server, server->cursor->x, server->cursor->y, &surface, sx,
+				       sy)) {
+		shale_session_lock_default_cursor(server);
+	}
+	if (surface) {
+		wlr_seat_pointer_notify_enter(server->seat, surface, *sx, *sy);
+	} else {
+		wlr_seat_pointer_clear_focus(server->seat);
+	}
+	return surface;
+}
+
+void shale_pointer_rebase(struct shale_server *server) {
+	if (server->seat == NULL || server->cursor == NULL ||
+	    server->cursor_mode != SHALE_CURSOR_PASSTHROUGH ||
+	    server->overview.phase != SHALE_OVERVIEW_HIDDEN) {
+		return;
+	}
+	double sx, sy;
+	pointer_enter_at_cursor(server, &sx, &sy);
+}
+
 static void process_cursor_motion(struct shale_server *server, uint32_t time) {
 	shale_dnd_update(server);
 	shale_input_activity(server, server->seat);
@@ -877,18 +902,8 @@ static void process_cursor_motion(struct shale_server *server, uint32_t time) {
 	}
 
 	double sx, sy;
-	struct wlr_seat *seat = server->seat;
-	struct wlr_surface *surface = NULL;
-	struct shale_toplevel *toplevel = shale_desktop_toplevel_at(
-	    server, server->cursor->x, server->cursor->y, &surface, &sx, &sy);
-	if (!toplevel) {
-		shale_session_lock_default_cursor(server);
-	}
-	if (surface) {
-		wlr_seat_pointer_notify_enter(seat, surface, sx, sy);
-		wlr_seat_pointer_notify_motion(seat, time, sx, sy);
-	} else {
-		wlr_seat_pointer_clear_focus(seat);
+	if (pointer_enter_at_cursor(server, &sx, &sy)) {
+		wlr_seat_pointer_notify_motion(server->seat, time, sx, sy);
 	}
 }
 
