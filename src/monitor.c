@@ -771,8 +771,25 @@ bool shale_monitor_swap_desktops(struct shale_server *server, struct shale_monit
 	return true;
 }
 
+static struct shale_toplevel *last_floating_toplevel(struct shale_server *server,
+						     struct shale_desktop *d) {
+	struct shale_floating_entry *entry;
+	wl_list_for_each_reverse(entry, &server->floating.entries, link) {
+		if (entry->desktop == d && entry->toplevel != NULL &&
+		    entry->toplevel->node != NULL &&
+		    !(entry->toplevel->node->flags & NODE_FLAG_HIDDEN)) {
+			return entry->toplevel;
+		}
+	}
+	return NULL;
+}
+
 struct shale_toplevel *shale_desktop_focus_target(struct shale_server *server,
 						  struct shale_desktop *d) {
+	struct shale_toplevel *floating = last_floating_toplevel(server, d);
+	if (d->focus_floating && floating != NULL) {
+		return floating;
+	}
 	struct shale_node *n = d->focus;
 	if (n == NULL || n->client == NULL || (n->flags & NODE_FLAG_HIDDEN)) {
 		for (n = shale_first_extrema(d->root); n != NULL; n = shale_next_leaf(n, d->root)) {
@@ -784,15 +801,7 @@ struct shale_toplevel *shale_desktop_focus_target(struct shale_server *server,
 	if (n != NULL && n->client != NULL) {
 		return n->client;
 	}
-	struct shale_floating_entry *entry;
-	wl_list_for_each_reverse(entry, &server->floating.entries, link) {
-		if (entry->desktop == d && entry->toplevel != NULL &&
-		    entry->toplevel->node != NULL &&
-		    !(entry->toplevel->node->flags & NODE_FLAG_HIDDEN)) {
-			return entry->toplevel;
-		}
-	}
-	return NULL;
+	return floating;
 }
 
 static void focus_desktop_window(struct shale_server *server, struct shale_desktop *d) {

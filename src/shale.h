@@ -331,6 +331,7 @@ struct shale_desktop {
 	enum shale_desktop_layout layout;
 	struct shale_node *root;
 	struct shale_node *focus;
+	bool focus_floating; /* the last focus here was a floating window, so it wins over focus */
 	struct shale_monitor *monitor;
 	struct shale_desktop *prev;
 	struct shale_desktop *next;
