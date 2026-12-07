@@ -837,6 +837,7 @@ bool shale_desktop_focus(struct shale_server *server, struct shale_desktop *d) {
 	/* Set the active desktop first: focusing a client also activates its
 	 * desktop, and must take the unchanged-desktop path above. */
 	focus_desktop_window(server, d);
+	shale_pointer_rebase(server);
 	return true;
 }
 

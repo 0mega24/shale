@@ -90,6 +90,8 @@ with DesktopSession(input_first=False, config='config("corner.radius", 0)\nconfi
     time.sleep(.15)  # nothing happens: the activation must not steal focus, so there is no state to wait for
     assert ipc('query', '-d', 'focused', '-D').strip() == 'background', ('background X11 activation stole focus', ipc('query', '--windows'))
     assert 'urgent' in json.loads(ipc('query', '-n', tool_window['id'], '-T'))['root']['flags']
+    # A desktop switch rebases pointer focus, so the cursor now shows; keep it off the palette.
+    command('move 600 400 3840 720')
     ipc('desktop', '-f', owner)
     green_pixels('workspace-restored', lambda n: n == 200 * 120)
     ipc('node', tool_window['id'], '-g', 'urgent=on')

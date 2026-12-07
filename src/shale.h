@@ -1444,6 +1444,9 @@ void shale_tablet_finish(struct shale_server *server);
 void shale_focus_fallback(struct shale_server *server, struct shale_toplevel *leaving);
 void shale_focus_toplevel(struct shale_toplevel *toplevel, struct wlr_surface *surface);
 void shale_reset_cursor_mode(struct shale_server *server);
+/* Gives pointer focus to the surface under the cursor after the scene changed
+ * without pointer motion, so a hidden surface keeps no focus or constraint. */
+void shale_pointer_rebase(struct shale_server *server);
 struct shale_toplevel *shale_desktop_toplevel_at(struct shale_server *server, double lx, double ly,
 						 struct wlr_surface **surface, double *sx,
 						 double *sy);
