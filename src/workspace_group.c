@@ -191,8 +191,8 @@ found:
 	free_group_members(g);
 
 populate:
-	if (member_count > 32) {
-		member_count = 32;
+	if (member_count > SHALE_MAX_GROUP_MEMBERS) {
+		member_count = SHALE_MAX_GROUP_MEMBERS;
 	}
 	for (int i = 0; i < member_count; i++) {
 		struct shale_workspace_group_member *mem = shale_xcalloc(1, sizeof(*mem));

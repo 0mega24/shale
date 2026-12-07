@@ -1309,6 +1309,8 @@ void shale_monitor_role_for_each(struct shale_server *server,
 				 void (*fn)(struct shale_monitor_role *role, void *data),
 				 void *data);
 
+#define SHALE_MAX_GROUP_MEMBERS 32
+
 struct shale_workspace_group *shale_workspace_group_declare(struct shale_server *server,
 							    const char *name,
 							    const char (*member_roles)[64],

@@ -104,7 +104,7 @@ survive. `autostart()` entries run only on initial startup.
 | `profile` | `profile(name, definition)` | Creates or extends a named animation profile. |
 | `monitor` | `monitor(identity, options)` | Declares a persistent EDID-keyed output/logical-monitor profile. |
 | `role` | `role(name, options)` | Binds a logical role to a monitor identity and disconnect policy. |
-| `group` | `group(name, {role=desktop, ...})` | Declares a multi-monitor workspace group. |
+| `group` | `group(name, {role=desktop, ...})` | Declares a multi-monitor workspace group. At most 32 members; more refuse the reload. |
 | `autostart` | `autostart(command)` or `autostart({command, ...})` | Stages shell commands to run once after compositor startup. |
 | `idle` | `idle({{timeout_ms=N, action=STRING}, ...})` | Replaces ordered idle stages. `dim` fades to the dim color; `off` fades displays to black and powers them off until input resumes. Other strings spawn shell commands. |
 | `shale.monitors` | `shale.monitors()` | Returns an array of connected monitor identity strings. |

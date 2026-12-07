@@ -388,6 +388,40 @@ static void test_role_invalid_policy_rejects_whole_reload(void) {
 	teardown_server(&server);
 }
 
+static void test_group_over_member_limit_rejects_whole_reload(void) {
+	struct shale_server server;
+	setup_server(&server);
+	char log_path[512];
+	snprintf(log_path, sizeof(log_path), "%s/group-limit.log", tmpdir);
+	shale_log_set_file(log_path);
+
+	write_init_lua("local m = {}\n"
+		       "for i = 1, 32 do m[\"r\" .. i] = \"1\" end\n"
+		       "group(\"full\", m)\n");
+	CHECK(shale_lua_reload(&server));
+	struct shale_workspace_group *g = shale_workspace_group_find(&server, "full");
+	CHECK(g != NULL && group_member_count(g) == 32);
+
+	write_init_lua("local m = {}\n"
+		       "for i = 1, 33 do m[\"r\" .. i] = \"1\" end\n"
+		       "group(\"big\", m)\n");
+	CHECK(!shale_lua_reload(&server));
+	CHECK(shale_workspace_group_find(&server, "big") == NULL);
+	g = shale_workspace_group_find(&server, "full");
+	CHECK(g != NULL && group_member_count(g) == 32);
+
+	shale_log_set_file(NULL);
+	char text[4096] = {0};
+	FILE *f = fopen(log_path, "r");
+	REQUIRE(f != NULL);
+	fread(text, 1, sizeof(text) - 1, f);
+	fclose(f);
+	unlink(log_path);
+	CHECK(strstr(text, "init.lua:3: group('big', ...): more than 32 members") != NULL);
+
+	teardown_server(&server);
+}
+
 static void test_monitor_output_fields_validate_atomically(void) {
 	struct shale_server server;
 	setup_server(&server);
@@ -578,6 +612,7 @@ int main(void) {
 	test_role_group_staged_and_applied();
 	test_role_syntax_error_rejects_atomically();
 	test_role_invalid_policy_rejects_whole_reload();
+	test_group_over_member_limit_rejects_whole_reload();
 	test_monitor_output_fields_validate_atomically();
 	test_monitor_output_fields_stored();
 	test_docs_example_loads_with_monitor_absent();
