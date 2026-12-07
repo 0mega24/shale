@@ -1462,9 +1462,11 @@ static struct ipc_response exec_config(struct shale_server *server,
 			if (strcmp(cmd->key, "xwayland.enabled") == 0) {
 				return resp_err("xwayland.enabled cannot be scoped");
 			}
-			shale_config_set_for_role(server, cmd->scope_role_name,
-						  (struct shale_config_kv){cmd->key, cmd->value},
-						  false);
+			if (!shale_config_set_for_role(
+				server, cmd->scope_role_name,
+				(struct shale_config_kv){cmd->key, cmd->value}, false)) {
+				return resp_err("invalid input configuration");
+			}
 			if (strncmp(cmd->key, "underscan.", 10) == 0) {
 				shale_layer_configure_all(server);
 			}
@@ -1474,14 +1476,12 @@ static struct ipc_response exec_config(struct shale_server *server,
 			if (strcmp(cmd->key, "xwayland.enabled") == 0) {
 				return resp_err("xwayland.enabled cannot be scoped");
 			}
-			if (scope_m != NULL) {
-				shale_config_set_for_monitor(
-				    server, scope_m, (struct shale_config_kv){cmd->key, cmd->value},
-				    false);
-			} else {
-				shale_config_set_for_desktop(
-				    server, scope_d, (struct shale_config_kv){cmd->key, cmd->value},
-				    false);
+			struct shale_config_kv kv = {cmd->key, cmd->value};
+			bool set = scope_m != NULL
+				       ? shale_config_set_for_monitor(server, scope_m, kv, false)
+				       : shale_config_set_for_desktop(server, scope_d, kv, false);
+			if (!set) {
+				return resp_err("invalid input configuration");
 			}
 			if (scope_m != NULL) {
 				shale_tree_relayout_monitor(server, scope_m);
