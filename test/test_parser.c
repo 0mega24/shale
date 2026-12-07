@@ -793,8 +793,27 @@ static void test_input_limits(void) {
 	}
 }
 
+/* A selector with more parts than the parser holds is refused, not cut (a dropped ~floating
+ * filter would make node -c close a floating window). */
+static void test_selector_parts_limit(void) {
+	char sel[256] = "focused";
+	for (int parts = 2; parts <= 12; parts++) {
+		strcat(sel, ".local");
+		char *argv[] = {"node", sel, "-f"};
+		struct ipc_command cmd;
+		char err[256] = "";
+		bool ok = ipc_parse(3, argv, &cmd, err, sizeof(err));
+		if (ok != (parts <= 11)) {
+			fprintf(stderr, "FAIL selector with %d parts: ok=%d err='%s'\n", parts, ok,
+				err);
+			failures++;
+		}
+	}
+}
+
 int main(void) {
 	test_input_limits();
+	test_selector_parts_limit();
 	test_node_number_arguments();
 	test_focus_uses_command_target();
 	test_node_focus();

@@ -361,7 +361,26 @@ bool shale_wm_load_state(struct shale_server *server, const char *path, char *er
 					json_free(root);
 					return false;
 				}
+				if (strlen(command->items[j]->string) >=
+				    sizeof(((struct shale_binding *)0)->command_argv[0])) {
+					snprintf(err, errlen,
+						 "bindings[%zu].command[%zu] is too long", i, j);
+					json_free(root);
+					return false;
+				}
 			}
+		}
+	}
+	for (size_t i = 0; rules != NULL && i < rules->count; i++) {
+		const char *pattern = json_object_get_string(rules->items[i], "pattern");
+		const char *options = json_object_get_string(rules->items[i], "options");
+		if ((pattern != NULL &&
+		     strlen(pattern) >= sizeof(((struct shale_rule *)0)->pattern)) ||
+		    (options != NULL &&
+		     strlen(options) >= sizeof(((struct shale_rule *)0)->options))) {
+			snprintf(err, errlen, "rules[%zu] pattern or options is too long", i);
+			json_free(root);
+			return false;
 		}
 	}
 	const struct json_value *monitors = json_object_get(root, "monitors");
@@ -375,21 +394,25 @@ bool shale_wm_load_state(struct shale_server *server, const char *path, char *er
 		if (names == NULL || names->type != JSON_ARRAY) {
 			continue;
 		}
-		if (names->count > IPC_MAX_NAMES) {
-			snprintf(err, errlen, "monitors[%zu] has more than %d desktops", i,
-				 IPC_MAX_NAMES);
-			json_free(root);
-			return false;
-		}
+		size_t strings = 0;
 		for (size_t j = 0; j < names->count; j++) {
-			/* 64: the desktop name buffer the apply loop below copies into. */
-			if (names->items[j]->type == JSON_STRING &&
-			    strlen(names->items[j]->string) >= 64) {
+			if (names->items[j]->type != JSON_STRING) {
+				continue; /* the apply loop skips these too */
+			}
+			strings++;
+			if (strlen(names->items[j]->string) >=
+			    sizeof(((struct shale_desktop *)0)->name)) {
 				snprintf(err, errlen, "monitors[%zu].desktops[%zu] is too long", i,
 					 j);
 				json_free(root);
 				return false;
 			}
+		}
+		if (strings > IPC_MAX_NAMES) {
+			snprintf(err, errlen, "monitors[%zu] has more than %d desktops", i,
+				 IPC_MAX_NAMES);
+			json_free(root);
+			return false;
 		}
 	}
 

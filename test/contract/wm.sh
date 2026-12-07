@@ -74,6 +74,15 @@ printf '{"version":2,"type":"state","monitors":[{"name":"x","desktops":[%s"d"]}]
 	"$(printf '"d%s",' $(seq 32))" > "$BAD_STATE_FILE"
 expect_fail "wm --load-state with 33 desktops on a monitor" "$SHALEC_BIN" wm --load-state "$BAD_STATE_FILE"
 [ "$("$SHALEC_BIN" query -D)" = "$ring_before" ] || fail "refused load-state changed the desktop ring"
+long64=$(printf "%064d" 0)
+EXPECT_FAIL_CONTAINS="is too long"
+printf '{"version":2,"type":"state","monitors":[{"name":"x","desktops":["%s"]}]}' "$long64" > "$BAD_STATE_FILE"
+expect_fail "wm --load-state with a 64-byte desktop name" "$SHALEC_BIN" wm --load-state "$BAD_STATE_FILE"
+printf '{"version":2,"type":"state","bindings":[{"combo":"super+z","command":["%s"]}]}' "$(printf "%0256d" 0)" > "$BAD_STATE_FILE"
+expect_fail "wm --load-state with a 256-byte binding argument" "$SHALEC_BIN" wm --load-state "$BAD_STATE_FILE"
+printf '{"version":2,"type":"state","rules":[{"pattern":"%s","options":""}]}' "$(printf "%0256d" 0)" > "$BAD_STATE_FILE"
+expect_fail "wm --load-state with a 256-byte rule pattern" "$SHALEC_BIN" wm --load-state "$BAD_STATE_FILE"
+[ "$("$SHALEC_BIN" query -D)" = "$ring_before" ] || fail "refused load-state changed the desktop ring"
 
 out=$("$SHALEC_BIN" wm --binds)
 case "$out" in

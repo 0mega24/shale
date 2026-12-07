@@ -90,9 +90,12 @@ static bool parse_selector(const char *tok, struct ipc_selector *sel, char *err,
 	char *segs[1 + IPC_MAX_FILTERS + 2];
 	int nseg = 0;
 	char *save = NULL;
-	for (char *s = strtok_r(buf, ".", &save);
-	     s != NULL && nseg < (int)(sizeof(segs) / sizeof(segs[0]));
-	     s = strtok_r(NULL, ".", &save)) {
+	for (char *s = strtok_r(buf, ".", &save); s != NULL; s = strtok_r(NULL, ".", &save)) {
+		if (nseg == (int)(sizeof(segs) / sizeof(segs[0]))) {
+			snprintf(err, errlen, "selector has more than %d parts",
+				 (int)(sizeof(segs) / sizeof(segs[0])));
+			return false;
+		}
 		segs[nseg++] = s;
 	}
 	if (nseg == 0) {
@@ -246,7 +249,9 @@ static bool parse_node(int argc, char **argv, struct ipc_node_command *out, char
 			if (eq != NULL) {
 				size_t namelen = (size_t)(eq - v);
 				if (namelen >= sizeof(act->str)) {
-					namelen = sizeof(act->str) - 1;
+					snprintf(err, errlen, "flag name is longer than %zu bytes",
+						 sizeof(act->str) - 1);
+					return false;
 				}
 				memcpy(act->str, v, namelen);
 				act->str[namelen] = '\0';
