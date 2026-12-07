@@ -1164,6 +1164,87 @@ static void test_remove_floating_toplevel_purges_history(void) {
 	teardown_server(&server);
 }
 
+/* shale-7s4: a desktop switch returns focus to the desktop's last focused window. */
+static void init_focus_toplevel(struct shale_server *server, struct shale_toplevel *top) {
+	top->server = server;
+	top->scene_tree = wlr_scene_tree_create(shale_fx_layer(server, SHALE_FX_TILED_NORMAL));
+	wl_list_init(&top->corner_masks);
+	top->corner_masks_initialized = true;
+}
+
+static struct shale_toplevel *add_tiled(struct shale_server *server, struct shale_toplevel *top) {
+	init_focus_toplevel(server, top);
+	shale_tree_insert_receptacle(server);
+	top->node = server->mon->desk->focus;
+	top->node->client = top;
+	return top;
+}
+
+static struct shale_toplevel *add_floating(struct shale_server *server,
+					   struct shale_toplevel *top) {
+	init_focus_toplevel(server, top);
+	top->node = shale_make_node(server);
+	top->node->state = NODE_FLOATING;
+	top->node->client = top;
+	top->floating_entry = calloc(1, sizeof(*top->floating_entry));
+	top->floating_entry->toplevel = top;
+	top->floating_entry->desktop = server->mon->desk;
+	wl_list_insert(server->floating.entries.prev, &top->floating_entry->link);
+	return top;
+}
+
+static void test_desktop_focus_target_skips_closed_and_moved_window(void) {
+	struct shale_server server;
+	setup_anim_server(&server, 300, 100);
+	struct shale_desktop *d = server.mon->desk;
+	struct shale_desktop *other = shale_monitor_add_desktop(&server, server.mon, "other");
+	struct shale_toplevel a = {0}, b = {0}, c = {0};
+	add_tiled(&server, &a);
+	add_tiled(&server, &b);
+	add_tiled(&server, &c);
+
+	shale_desktop_note_focus(&server, &c);
+	server.mon->desk = other; /* switched away: removal does not refocus through the seat */
+	shale_tree_remove_toplevel(&server, &c);
+	CHECK(shale_desktop_focus_target(&server, d) == &b);
+
+	shale_desktop_note_focus(&server, &b);
+	CHECK(shale_tree_detach_toplevel(&server, &b));
+	CHECK(shale_tree_reattach_toplevel_on_desktop(&server, &b, other));
+	CHECK(shale_desktop_focus_target(&server, d) == &a);
+	CHECK(shale_desktop_focus_target(&server, other) == &b);
+	server.mon->desk = d;
+	shale_history_remove(a.node);
+	shale_history_remove(b.node);
+	teardown_anim_server(&server);
+}
+
+static void test_desktop_focus_target_prefers_last_focused_floating(void) {
+	struct shale_server server;
+	setup_anim_server(&server, 300, 100);
+	struct shale_desktop *d = server.mon->desk;
+	struct shale_toplevel f = {0}, g = {0}, a = {0};
+	add_floating(&server, &f);
+	add_floating(&server, &g);
+	CHECK(shale_desktop_focus_target(&server, d) == &g);
+
+	add_tiled(&server, &a);
+	shale_desktop_note_focus(&server, &a);
+	shale_desktop_note_focus(&server, &f);
+	CHECK(shale_desktop_focus_target(&server, d) == &f);
+	shale_desktop_note_focus(&server, &a);
+	CHECK(shale_desktop_focus_target(&server, d) == &a);
+
+	shale_desktop_note_focus(&server, &f);
+	shale_tree_remove_floating_toplevel(&server, &f);
+	struct shale_toplevel *next = shale_desktop_focus_target(&server, d);
+	CHECK(next == &g || next == &a);
+	shale_tree_remove_floating_toplevel(&server, &g);
+	CHECK(shale_desktop_focus_target(&server, d) == &a);
+	shale_history_remove(a.node);
+	teardown_anim_server(&server);
+}
+
 static void test_monocle_layout_receptacles(void) {
 	struct shale_server server;
 	setup_server(&server, 200, 100);
@@ -2453,6 +2534,8 @@ int main(void) {
 	test_reattach_targets_explicit_desktop();
 	test_detach_toplevel_keeps_history_entry();
 	test_remove_floating_toplevel_purges_history();
+	test_desktop_focus_target_skips_closed_and_moved_window();
+	test_desktop_focus_target_prefers_last_focused_floating();
 	test_monocle_layout_receptacles();
 	test_monocle_borderless_suppresses_corner_radius();
 	test_layout_minimum_size_clamps_split();
