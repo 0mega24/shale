@@ -98,22 +98,22 @@ struct shale_autostart_entry {
 	char cmd[512];
 };
 
-_Static_assert(offsetof(struct lua_pending_bind, link) == 0, "stage_alloc requires link first");
-_Static_assert(offsetof(struct lua_pending_rule, link) == 0, "stage_alloc requires link first");
-_Static_assert(offsetof(struct lua_pending_config, link) == 0, "stage_alloc requires link first");
-_Static_assert(offsetof(struct lua_pending_profile, link) == 0, "stage_alloc requires link first");
-_Static_assert(offsetof(struct lua_pending_monitor, link) == 0, "stage_alloc requires link first");
-_Static_assert(offsetof(struct lua_pending_autostart, link) == 0,
-	       "stage_alloc requires link first");
-_Static_assert(offsetof(struct shale_autostart_entry, link) == 0,
-	       "stage_alloc requires link first");
-_Static_assert(offsetof(struct lua_pending_role, link) == 0, "stage_alloc requires link first");
-_Static_assert(offsetof(struct lua_pending_group, link) == 0, "stage_alloc requires link first");
+_Static_assert(offsetof(struct lua_pending_bind, link) == 0, "stage_link requires link first");
+_Static_assert(offsetof(struct lua_pending_rule, link) == 0, "stage_link requires link first");
+_Static_assert(offsetof(struct lua_pending_config, link) == 0, "stage_link requires link first");
+_Static_assert(offsetof(struct lua_pending_profile, link) == 0, "stage_link requires link first");
+_Static_assert(offsetof(struct lua_pending_monitor, link) == 0, "stage_link requires link first");
+_Static_assert(offsetof(struct lua_pending_autostart, link) == 0, "stage_link requires link first");
+_Static_assert(offsetof(struct shale_autostart_entry, link) == 0, "stage_link requires link first");
+_Static_assert(offsetof(struct lua_pending_role, link) == 0, "stage_link requires link first");
+_Static_assert(offsetof(struct lua_pending_group, link) == 0, "stage_link requires link first");
 
-static void *stage_alloc(struct wl_list *list, size_t size) {
+/* Callers fill obj on the C stack and link a copy as the last step: a Lua error that a pcall
+ * catches then leaves nothing staged and nothing to free. */
+static void stage_link(struct wl_list *list, const void *obj, size_t size) {
 	struct wl_list *link = shale_xcalloc(1, size);
+	memcpy(link, obj, size);
 	wl_list_insert(list->prev, link);
-	return link;
 }
 
 static const char *default_init_lua = "bind(\"super+Return\", \"foot\")\n"
@@ -222,12 +222,12 @@ static int l_bind(lua_State *L) {
 		return luaL_error(L, "bind('%s'): %s", combo, err);
 	}
 
-	struct lua_pending_bind *b = stage_alloc(&pending->binds, sizeof(*b));
-	STAGE_STR(L, b->combo, combo, "bind combo");
-	SHALE_STR_COPY(b->argv[0], "/bin/sh");
-	SHALE_STR_COPY(b->argv[1], "-c");
-	STAGE_STR(L, b->argv[2], command, "bind command");
-	b->argc = 3;
+	struct lua_pending_bind b = {.argc = 3};
+	STAGE_STR(L, b.combo, combo, "bind combo");
+	SHALE_STR_COPY(b.argv[0], "/bin/sh");
+	SHALE_STR_COPY(b.argv[1], "-c");
+	STAGE_STR(L, b.argv[2], command, "bind command");
+	stage_link(&pending->binds, &b, sizeof(b));
 	return 0;
 }
 
@@ -238,51 +238,46 @@ static int l_rule(lua_State *L) {
 	const char *pattern = luaL_checkstring(L, 1);
 	luaL_checktype(L, 2, LUA_TTABLE);
 
-	struct lua_pending_rule *r = stage_alloc(&pending->rules, sizeof(*r));
-	STAGE_STR(L, r->pattern, pattern, "rule pattern");
-	r->options[0] = '\0';
+	struct lua_pending_rule r = {0};
+	STAGE_STR(L, r.pattern, pattern, "rule pattern");
 
 	lua_pushnil(L);
 	while (lua_next(L, 2) != 0) {
 		if (lua_type(L, -2) != LUA_TSTRING) {
-			wl_list_remove(&r->link);
-			free(r);
 			return luaL_error(L, "rule() option keys must be strings");
 		}
 		const char *key = lua_tostring(L, -2);
 		const char *val = lua_value_to_string(L, -1);
 		if (val == NULL) {
-			wl_list_remove(&r->link);
-			free(r);
 			return luaL_error(L, "rule() option '%s' has an unsupported value type",
 					  key);
 		}
-		size_t used = strlen(r->options);
-		size_t room = sizeof(r->options) - used;
-		if ((size_t)snprintf(r->options + used, room, "%s%s=%s", used > 0 ? " " : "", key,
+		size_t used = strlen(r.options);
+		size_t room = sizeof(r.options) - used;
+		if ((size_t)snprintf(r.options + used, room, "%s%s=%s", used > 0 ? " " : "", key,
 				     val) >= room) {
 			return luaL_error(L, "rule options are longer than %d bytes",
-					  (int)sizeof(r->options) - 1);
+					  (int)sizeof(r.options) - 1);
 		}
 		lua_pop(L, 1);
 	}
-
+	stage_link(&pending->rules, &r, sizeof(r));
 	return 0;
 }
 
 static void stage_config_kv(lua_State *L, struct shale_config_kv kv,
 			    enum lua_pending_config_scope scope_kind, const char *scope_name) {
 	struct shale_lua_pending *pending = pending_from_registry(L);
-	struct lua_pending_config *c = stage_alloc(&pending->configs, sizeof(*c));
+	struct lua_pending_config c = {.scope_kind = scope_kind};
 	luaL_where(L, 1);
-	SHALE_STR_COPY(c->where, lua_tostring(L, -1));
+	SHALE_STR_COPY(c.where, lua_tostring(L, -1));
 	lua_pop(L, 1);
-	STAGE_STR(L, c->key, kv.key, "config key");
-	STAGE_STR(L, c->value, kv.value, "config value");
-	c->scope_kind = scope_kind;
+	STAGE_STR(L, c.key, kv.key, "config key");
+	STAGE_STR(L, c.value, kv.value, "config value");
 	if (scope_name != NULL) {
-		STAGE_STR(L, c->scope_name, scope_name, "config_for scope");
+		STAGE_STR(L, c.scope_name, scope_name, "config_for scope");
 	}
+	stage_link(&pending->configs, &c, sizeof(c));
 }
 
 /* Checks a config write when it is staged, so a bad key or value rejects the whole reload. */
@@ -454,20 +449,20 @@ static int l_profile(lua_State *L) {
 	}
 
 	if (p == NULL) {
-		p = stage_alloc(&pending->profiles, sizeof(*p));
-		STAGE_STR(L, p->name, name, "profile name");
+		struct lua_pending_profile staged = {.def = def};
+		STAGE_STR(L, staged.name, name, "profile name");
+		stage_link(&pending->profiles, &staged, sizeof(staged));
+		return 0;
 	}
 	p->def = def;
 	return 0;
 }
 
-static struct lua_pending_monitor *stage_monitor_action(struct shale_lua_pending *pending,
-							const char *identity,
-							enum shale_monitor_profile_field field) {
-	struct lua_pending_monitor *a = stage_alloc(&pending->monitors, sizeof(*a));
-	SHALE_STR_COPY(a->identity, identity);
-	a->v.field = field;
-	return a;
+static void stage_monitor_action(struct shale_lua_pending *pending, const char *identity,
+				 const struct shale_monitor_profile_value *v) {
+	struct lua_pending_monitor a = {.v = *v};
+	SHALE_STR_COPY(a.identity, identity);
+	stage_link(&pending->monitors, &a, sizeof(a));
 }
 
 static int l_monitor(lua_State *L) {
@@ -484,10 +479,9 @@ static int l_monitor(lua_State *L) {
 		lua_rawgeti(L, -1, 2);
 		int y = (int)luaL_checknumber(L, -1);
 		lua_pop(L, 1);
-		struct lua_pending_monitor *a =
-		    stage_monitor_action(pending, identity, MON_PROFILE_POS);
-		a->v.x = x;
-		a->v.y = y;
+		stage_monitor_action(pending, identity,
+				     &(struct shale_monitor_profile_value){
+					 .field = MON_PROFILE_POS, .x = x, .y = y});
 	}
 	lua_pop(L, 1);
 
@@ -510,36 +504,35 @@ static int l_monitor(lua_State *L) {
 						  identity, mode_str);
 			}
 		}
-		struct lua_pending_monitor *a =
-		    stage_monitor_action(pending, identity, MON_PROFILE_MODE);
-		a->v.width = w;
-		a->v.height = h;
-		a->v.refresh_hz = rate;
+		stage_monitor_action(
+		    pending, identity,
+		    &(struct shale_monitor_profile_value){
+			.field = MON_PROFILE_MODE, .width = w, .height = h, .refresh_hz = rate});
 	}
 
 	lua_getfield(L, 2, "desktop");
 	if (lua_type(L, -1) == LUA_TTABLE) {
-		struct lua_pending_monitor *a =
-		    stage_monitor_action(pending, identity, MON_PROFILE_DESKTOPS);
+		struct shale_monitor_profile_value v = {.field = MON_PROFILE_DESKTOPS};
 		int len = (int)lua_objlen(L, -1);
 		if (len > 32) {
 			return luaL_error(L, "monitor('%s', ...): more than 32 desktops", identity);
 		}
 		for (int i = 1; i <= len; i++) {
 			lua_rawgeti(L, -1, i);
-			STAGE_STR(L, a->v.names[a->v.name_count], luaL_checkstring(L, -1),
+			STAGE_STR(L, v.names[v.name_count], luaL_checkstring(L, -1),
 				  "desktop name");
-			a->v.name_count++;
+			v.name_count++;
 			lua_pop(L, 1);
 		}
+		stage_monitor_action(pending, identity, &v);
 	}
 	lua_pop(L, 1);
 
 	char name_str[128];
 	if (lua_field_string(L, 2, "name", name_str, sizeof(name_str))) {
-		struct lua_pending_monitor *a =
-		    stage_monitor_action(pending, identity, MON_PROFILE_NAME);
-		SHALE_STR_COPY(a->v.str, name_str);
+		struct shale_monitor_profile_value v = {.field = MON_PROFILE_NAME};
+		SHALE_STR_COPY(v.str, name_str);
+		stage_monitor_action(pending, identity, &v);
 	}
 
 	lua_getfield(L, 2, "scale");
@@ -551,9 +544,9 @@ static int l_monitor(lua_State *L) {
 					  "from %.1f to %.1f",
 					  identity, SHALE_OUTPUT_SCALE_MIN, SHALE_OUTPUT_SCALE_MAX);
 		}
-		struct lua_pending_monitor *a =
-		    stage_monitor_action(pending, identity, MON_PROFILE_SCALE);
-		a->v.scale = scale;
+		stage_monitor_action(pending, identity,
+				     &(struct shale_monitor_profile_value){
+					 .field = MON_PROFILE_SCALE, .scale = scale});
 	}
 	lua_pop(L, 1);
 
@@ -569,9 +562,9 @@ static int l_monitor(lua_State *L) {
 			return luaL_error(L, "monitor('%s', ...): invalid transform '%s'", identity,
 					  transform_str);
 		}
-		struct lua_pending_monitor *a =
-		    stage_monitor_action(pending, identity, MON_PROFILE_TRANSFORM);
-		a->v.transform = transform;
+		stage_monitor_action(pending, identity,
+				     &(struct shale_monitor_profile_value){
+					 .field = MON_PROFILE_TRANSFORM, .transform = transform});
 	}
 	lua_pop(L, 1);
 
@@ -581,9 +574,10 @@ static int l_monitor(lua_State *L) {
 			return luaL_error(L, "monitor('%s', ...): enabled must be boolean",
 					  identity);
 		}
-		struct lua_pending_monitor *a =
-		    stage_monitor_action(pending, identity, MON_PROFILE_ENABLED);
-		a->v.enabled = lua_toboolean(L, -1);
+		stage_monitor_action(
+		    pending, identity,
+		    &(struct shale_monitor_profile_value){.field = MON_PROFILE_ENABLED,
+							  .enabled = lua_toboolean(L, -1)});
 	}
 	lua_pop(L, 1);
 
@@ -616,11 +610,12 @@ static int l_role(lua_State *L) {
 	fallback[0] = '\0';
 	lua_field_string(L, 2, "fallback", fallback, sizeof(fallback));
 
-	struct lua_pending_role *a = stage_alloc(&pending->roles, sizeof(*a));
-	STAGE_STR(L, a->name, name, "role name");
-	SHALE_STR_COPY(a->identity, identity);
-	SHALE_STR_COPY(a->policy_str, policy);
-	SHALE_STR_COPY(a->fallback_role, fallback);
+	struct lua_pending_role a = {0};
+	STAGE_STR(L, a.name, name, "role name");
+	SHALE_STR_COPY(a.identity, identity);
+	SHALE_STR_COPY(a.policy_str, policy);
+	SHALE_STR_COPY(a.fallback_role, fallback);
+	stage_link(&pending->roles, &a, sizeof(a));
 
 	return 0;
 }
@@ -632,35 +627,29 @@ static int l_group(lua_State *L) {
 	const char *name = luaL_checkstring(L, 1);
 	luaL_checktype(L, 2, LUA_TTABLE);
 
-	struct lua_pending_group *a = stage_alloc(&pending->groups, sizeof(*a));
-	STAGE_STR(L, a->name, name, "group name");
+	struct lua_pending_group a = {0};
+	STAGE_STR(L, a.name, name, "group name");
 
 	lua_pushnil(L);
 	while (lua_next(L, 2) != 0) {
 		if (lua_type(L, -2) != LUA_TSTRING) {
-			wl_list_remove(&a->link);
-			free(a);
 			return luaL_error(L, "group('%s', ...): keys must be strings", name);
 		}
 		if (lua_type(L, -1) != LUA_TSTRING) {
-			wl_list_remove(&a->link);
-			free(a);
 			return luaL_error(L, "group('%s', ...): values must be strings", name);
 		}
-		if (a->member_count >= SHALE_MAX_GROUP_MEMBERS) {
-			wl_list_remove(&a->link);
-			free(a);
+		if (a.member_count >= SHALE_MAX_GROUP_MEMBERS) {
 			return luaL_error(L, "group('%s', ...): more than %d members", name,
 					  SHALE_MAX_GROUP_MEMBERS);
 		}
 		const char *role_name = lua_tostring(L, -2);
 		const char *desktop_name = lua_tostring(L, -1);
-		STAGE_STR(L, a->member_roles[a->member_count], role_name, "group role");
-		STAGE_STR(L, a->member_desktops[a->member_count], desktop_name, "group desktop");
-		a->member_count++;
+		STAGE_STR(L, a.member_roles[a.member_count], role_name, "group role");
+		STAGE_STR(L, a.member_desktops[a.member_count], desktop_name, "group desktop");
+		a.member_count++;
 		lua_pop(L, 1);
 	}
-
+	stage_link(&pending->groups, &a, sizeof(a));
 	return 0;
 }
 
@@ -682,8 +671,9 @@ static int l_shale_monitors(lua_State *L) {
 }
 
 static void stage_autostart(lua_State *L, struct shale_lua_pending *pending, const char *cmd) {
-	struct lua_pending_autostart *a = stage_alloc(&pending->autostarts, sizeof(*a));
-	STAGE_STR(L, a->cmd, cmd, "autostart command");
+	struct lua_pending_autostart a;
+	STAGE_STR(L, a.cmd, cmd, "autostart command");
+	stage_link(&pending->autostarts, &a, sizeof(a));
 }
 
 static int l_autostart(lua_State *L) {
@@ -708,7 +698,7 @@ static int l_idle(lua_State *L) {
 	if (len > SHALE_MAX_IDLE_ENTRIES) {
 		return luaL_error(L, "idle(): more than %d entries", SHALE_MAX_IDLE_ENTRIES);
 	}
-	pending->idle_entry_count = 0;
+	struct shale_idle_entry entries[SHALE_MAX_IDLE_ENTRIES];
 	for (int i = 1; i <= len; i++) {
 		lua_rawgeti(L, 1, i);
 		luaL_checktype(L, -1, LUA_TTABLE);
@@ -717,11 +707,12 @@ static int l_idle(lua_State *L) {
 		lua_pop(L, 1);
 		lua_getfield(L, -1, "action");
 		const char *action = luaL_checkstring(L, -1);
-		struct shale_idle_entry *e = &pending->idle_entries[pending->idle_entry_count++];
-		e->timeout_ms = (uint32_t)timeout;
-		STAGE_STR(L, e->action, action, "idle action");
+		entries[i - 1].timeout_ms = (uint32_t)timeout;
+		STAGE_STR(L, entries[i - 1].action, action, "idle action");
 		lua_pop(L, 2); /* action value + the entry table from lua_rawgeti */
 	}
+	memcpy(pending->idle_entries, entries, (size_t)len * sizeof(entries[0]));
+	pending->idle_entry_count = len;
 	for (int i = 1; i < pending->idle_entry_count; i++) {
 		struct shale_idle_entry key = pending->idle_entries[i];
 		int j = i - 1;
@@ -1143,9 +1134,9 @@ static bool apply_pending(struct shale_lua_pending *pending, char *err, size_t e
 	if (!server->autostart_ran) {
 		struct lua_pending_autostart *a;
 		wl_list_for_each(a, &pending->autostarts, link) {
-			struct shale_autostart_entry *entry =
-			    stage_alloc(&server->autostart_commands, sizeof(*entry));
-			SHALE_STR_COPY(entry->cmd, a->cmd);
+			struct shale_autostart_entry entry;
+			SHALE_STR_COPY(entry.cmd, a->cmd);
+			stage_link(&server->autostart_commands, &entry, sizeof(entry));
 		}
 	}
 

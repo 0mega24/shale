@@ -686,6 +686,55 @@ static void test_over_limit_values_rejected(void) {
 	teardown_server(&server);
 }
 
+/* A pcall that catches an over-limit error stages nothing: no cut or empty object is applied,
+ * and the rest of init.lua still loads. */
+static void test_pcall_over_limit_stages_nothing(void) {
+	static const char *rows[] = {
+	    "pcall(rule, \"x\", {a=s})",
+	    "pcall(rule, s, {state=\"floating\"})",
+	    "pcall(group, \"g\", {r=s})",
+	    "pcall(group, s, {r=\"1\"})",
+	    "pcall(bind, s:sub(1, 300), \"foot\")",
+	    "pcall(bind, \"super+y\", s)",
+	    "pcall(role, s, {identity=\"A:B:C\"})",
+	    "pcall(config, \"easymotion.keys\", s)",
+	    "pcall(autostart, s)",
+	    "pcall(idle, {{timeout_ms=5, action=s}})",
+	};
+	static const char *base = "config(\"border_width\", 5) bind(\"super+z\", \"true\") "
+				  "idle({{timeout_ms=1000, action=\"x\"}}) local s = "
+				  "string.rep(\"a\", 600)\n";
+	struct shale_server server;
+	setup_server(&server);
+	write_init_lua(base);
+	REQUIRE(shale_lua_reload(&server));
+	char *want = shale_bindings_list(&server);
+	REQUIRE(want != NULL);
+	for (size_t i = 0; i < sizeof(rows) / sizeof(rows[0]); i++) {
+		char text[1024];
+		snprintf(text, sizeof(text), "%s%s\n", base, rows[i]);
+		write_init_lua(text);
+		if (!shale_lua_reload(&server)) {
+			fprintf(stderr, "FAIL reload refused: %s\n", rows[i]);
+			failures++;
+		}
+		char *binds = shale_bindings_list(&server);
+		const char *keys = shale_config_get(&server, "easymotion.keys");
+		if (rule_count(&server) != 0 || group_count(&server) != 0 ||
+		    role_count(&server) != 0 || binds == NULL || strcmp(binds, want) != 0 ||
+		    !wl_list_empty(&server.autostart_commands) || server.idle.entry_count != 1 ||
+		    server.idle.entries[0].timeout_ms != 1000 ||
+		    strcmp(shale_config_get(&server, "border_width"), "5") != 0 || keys == NULL ||
+		    strcmp(keys, "abcdefghijklmnopqrstuvwxyz") != 0) {
+			fprintf(stderr, "FAIL staged after pcall: %s\n", rows[i]);
+			failures++;
+		}
+		free(binds);
+	}
+	free(want);
+	teardown_server(&server);
+}
+
 int main(void) {
 	make_tmpdir();
 
@@ -707,6 +756,7 @@ int main(void) {
 	test_startup_falls_back_to_default_after_failed_apply();
 	test_config_schema_rejects_bad_values();
 	test_over_limit_values_rejected();
+	test_pcall_over_limit_stages_nothing();
 
 	if (failures > 0) {
 		fprintf(stderr, "%d failure(s)\n", failures);
