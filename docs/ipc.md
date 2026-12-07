@@ -68,6 +68,18 @@ bytes  payload   (present only when length > 0)
   payload where UTF-8 is required) close the connection rather than
   returning a status byte.
 - A request with more than 64 arguments gets `status = 1`.
+- An argument longer than its field, or a list longer than its limit, gets
+  `status = 1`; no command runs with a cut value. Limits in bytes: role,
+  group, desktop, monitor and scratchpad profile names 63; `monitor --mode` and
+  `desktop -l` 63; selectors 127 (each name part), 255 (whole) and 11 dot parts; `group -r` identity 127; `config`
+  key 127, value 255; `rule -a` pattern 255, options 511 (joined with
+  spaces); `rule -r` 15; `wm -l` file, `--bind`/`--unbind` combo and each
+  `--bind` CMD argument 255; `overview` `--mode`/`--layout` 15,
+  `--filter` 31, `--action` 511. Counts: 32 desktop names for
+  `monitor -d/-a/-o`, 32 `-g` members, 16 `--bind` CMD arguments.
+  `wm --load-state` refuses a `monitors[].desktops` list over 32 names or
+  with a name over 63 bytes, a `bindings[].command` argument over 255 bytes,
+  and a `rules[]` pattern over 255 or options over 511 bytes.
 
 Maximum message size: 1 MiB request, 1 MiB response payload. A response
 that would exceed it is replaced by `status = 2` with `response too large`.
