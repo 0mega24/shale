@@ -4,7 +4,7 @@ from pathlib import Path
 import subprocess
 import tempfile
 import time
-from desktop_session import headless_env, start_shale
+from desktop_session import headless_env, start_shale, wait_until
 
 processes = []
 handles = []
@@ -38,6 +38,13 @@ with tempfile.TemporaryDirectory(prefix='shale-lock-contract-') as runtime:
                                 timeout=8)
         assert result.returncode == expected, (args, result.returncode, result.stdout)
         return result.stdout
+
+    def not_black(name):
+        result = subprocess.run([env['SCREENCOPY_CLIENT_BIN'], '--expect-not-black', name],
+                                env=env, text=True, stdout=subprocess.PIPE,
+                                stderr=subprocess.STDOUT, timeout=8)
+        assert result.returncode == 0 or 'black=1' in result.stdout, result.stdout
+        return result.returncode == 0
 
     def blank_outputs():
         for name in ('HEADLESS-1', 'HEADLESS-2'):
@@ -87,7 +94,9 @@ with tempfile.TemporaryDirectory(prefix='shale-lock-contract-') as runtime:
         recovery, recovery_log = start('LOCK_CLIENT_BIN', 'recovery', '--map')
         wait_for(recovery, recovery_log, 'locked')
         wait_for(recovery, recovery_log, 'mapped')
-        run('SCREENCOPY_CLIENT_BIN', '--expect-not-black', 'HEADLESS-1')
+        # The client prints 'mapped' before its commit reaches a rendered frame.
+        wait_until(lambda: not_black('HEADLESS-1'), timeout=8,
+                   desc='recovery lock surface visible on HEADLESS-1')
         run('EXT_IMAGE_COPY_CLIENT_BIN', 'lock-target', expected=2)
         run('SHALEC_BIN', 'monitor', 'HEADLESS-1', '--scale', '1')
         run('SHALEC_BIN', 'monitor', 'HEADLESS-1', '--transform', 'normal')
