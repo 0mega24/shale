@@ -645,16 +645,44 @@ static void park_monitor(struct shale_server *server, struct shale_monitor *m) {
 }
 
 void shale_monitor_hand_over(struct shale_server *server, struct shale_monitor *m,
-			     struct shale_monitor *dest) {
-	struct shale_desktop *moved = m->desk_head;
+			     struct shale_monitor *dest, bool restorable) {
 	/* Before the migration: a moved floating window resolves to dest afterwards. */
 	struct shale_toplevel *t = server->focused_toplevel;
 	bool had_focus = server->mon == m || (t != NULL && shale_toplevel_monitor(server, t) == m);
 	migrate_floating_toplevels(server, m, dest);
 	/* After the migration, which shows the floating windows it moves. */
-	for (struct shale_desktop *d = moved; d != NULL; d = d->next) {
+	for (struct shale_desktop *d = m->desk_head; d != NULL; d = d->next) {
 		set_desktop_visible(server, d, false);
+		d->monitor = dest;
+		/* A desktop already tagged keeps its first home through a chained unplug. */
+		if (restorable && d->home[0] == '\0') {
+			snprintf(d->home, sizeof(d->home), "%s", m->identity);
+			d->home_visible = d == m->desk;
+		}
 	}
+
+	if (dest->desk_tail != NULL) {
+		dest->desk_tail->next = m->desk_head;
+		if (m->desk_head != NULL) {
+			m->desk_head->prev = dest->desk_tail;
+		}
+	} else {
+		dest->desk_head = m->desk_head;
+	}
+	if (m->desk_tail != NULL) {
+		dest->desk_tail = m->desk_tail;
+	}
+	if (dest->desk == NULL) {
+		dest->desk = m->desk_head;
+		if (dest->desk != NULL) {
+			set_desktop_visible(server, dest->desk, true);
+		}
+	}
+	m->desk = NULL;
+	m->desk_head = NULL;
+	m->desk_tail = NULL;
+	shale_tree_relayout_monitor(server, dest);
+
 	if (!had_focus) {
 		return;
 	}
@@ -687,61 +715,18 @@ void shale_monitor_unbind_output(struct shale_server *server, struct shale_monit
 	}
 
 	m->output = NULL;
-	struct shale_monitor *dest = shale_monitor_fallback(server, m);
+	struct shale_monitor *dest = server->mon;
+	if (dest == NULL || dest == m || dest->output == NULL) {
+		dest = shale_monitor_fallback(server, m);
+	}
 	if (dest == NULL) {
 		server->mon = m;
 		return;
 	}
 
-	struct shale_desktop *moved_focus = m->desk;
-	if (server->mon == m) {
-		server->mon = dest;
-	}
-	migrate_floating_toplevels(server, m, dest);
-	if (moved_focus != NULL && dest->desk != NULL) {
-		unlink_desktop(m, moved_focus);
-		shale_tree_merge_desktops(server, dest->desk, moved_focus);
-		free(moved_focus);
-	} else if (moved_focus != NULL && dest->desk == NULL) {
-		unlink_desktop(m, moved_focus);
-		dest->desk = moved_focus;
-		dest->desk_head = moved_focus;
-		dest->desk_tail = moved_focus;
-		moved_focus->monitor = dest;
-		set_desktop_visible(server, moved_focus, true);
-	}
-
-	for (struct shale_desktop *d = m->desk_head; d != NULL; d = d->next) {
-		d->monitor = dest;
-		set_desktop_visible(server, d, false);
-	}
-
-	if (dest->desk_tail != NULL) {
-		dest->desk_tail->next = m->desk_head;
-		if (m->desk_head != NULL) {
-			m->desk_head->prev = dest->desk_tail;
-		}
-	} else {
-		dest->desk_head = m->desk_head;
-	}
-	if (m->desk_tail != NULL) {
-		dest->desk_tail = m->desk_tail;
-	}
-	if (dest->desk == NULL) {
-		dest->desk = m->desk_head;
-	}
-
-	if (dest->desk != NULL) {
-		set_desktop_visible(server, dest->desk, true);
-	}
-
+	shale_monitor_hand_over(server, m, dest, true);
 	shale_monitor_unlink(server, m);
-	m->desk = NULL;
-	m->desk_head = NULL;
-	m->desk_tail = NULL;
 	free(m);
-
-	shale_tree_relayout_monitor(server, dest);
 }
 
 bool shale_monitor_swap_desktops(struct shale_server *server, struct shale_monitor *a,

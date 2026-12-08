@@ -10,7 +10,7 @@ if [ -x "${HEADLESS_CLIENT_BIN:-}" ]; then
 	SHALE_HEADLESS_APP_ID=GuestTwo "$HEADLESS_CLIENT_BIN" >"$CLIENT_LOG" 2>&1 &
 	CLIENT_PID=$!
 	wait_for_mapped_client "$CLIENT_LOG"
-	# The unplugged monitor's focused desktop merges into the destination; side/2 must be a guest.
+	# side/2 is a hidden guest after the unplug.
 	"$SHALEC_BIN" desktop -f "$hn_side/1" || fail "hotplug_names: focus side/1 failed"
 
 	remove_monitor
@@ -18,7 +18,7 @@ if [ -x "${HEADLESS_CLIENT_BIN:-}" ]; then
 import json, sys
 print({x["app_id"]: x for x in json.load(sys.stdin)}["GuestTwo"]["desktop"]["id"])
 ')
-	[ "$("$SHALEC_BIN" query -D -m "$hn_base" | tr '\n' ' ')" = "1 2 3 2 3 " ] ||
+	[ "$("$SHALEC_BIN" query -D -m "$hn_base" | tr '\n' ' ')" = "1 2 3 1 2 3 " ] ||
 		fail "hotplug_names: guest desktops not on $hn_base"
 	"$SHALEC_BIN" desktop -f "$hn_guest" || fail "hotplug_names: desktop -f $hn_guest failed"
 	hn_guest_focused() {

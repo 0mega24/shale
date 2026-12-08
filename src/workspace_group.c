@@ -301,44 +301,20 @@ void shale_workspace_role_collapse(struct shale_server *server, struct shale_mon
 	char role_name[64];
 	snprintf(role_name, sizeof(role_name), "%s", m->role);
 
-	shale_monitor_hand_over(server, m, dest);
 	role->collapsed_desk_id = m->desk != NULL ? m->desk->id : 0;
 	for (struct shale_desktop *d = m->desk_head; d != NULL; d = d->next) {
-		d->monitor = dest;
 		if (d->role[0] == '\0') {
 			snprintf(d->role, sizeof(d->role), "%s", role_name);
 		}
 	}
-
-	if (dest->desk_tail != NULL) {
-		dest->desk_tail->next = m->desk_head;
-		if (m->desk_head != NULL) {
-			m->desk_head->prev = dest->desk_tail;
-		}
-	} else {
-		dest->desk_head = m->desk_head;
-	}
-	if (m->desk_tail != NULL) {
-		dest->desk_tail = m->desk_tail;
-	}
-	if (dest->desk == NULL) {
-		dest->desk = m->desk_head;
-	}
+	shale_monitor_hand_over(server, m, dest, !permanent);
 
 	uint32_t dest_id = dest->id;
 	shale_monitor_unlink(server, m);
-	m->desk = NULL;
-	m->desk_head = NULL;
-	m->desk_tail = NULL;
-	if (server->mon == m) {
-		server->mon = dest;
-	}
 	free(m);
 
 	role->collapsed = true;
 	role->collapsed_onto_monitor_id = dest_id;
-
-	shale_tree_relayout_monitor(server, dest);
 
 	struct shale_event e = {0};
 	e.type = permanent ? EVENT_ROLE_MOVE_TO_FALLBACK : EVENT_ROLE_COLLAPSE;

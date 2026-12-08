@@ -1692,7 +1692,8 @@ static void test_unplug_focused_monitor_merges_desktops(void) {
 	struct shale_node *a_leaf = a_desk->root;
 	server.mon = b;
 	shale_tree_insert_receptacle(&server);
-	struct shale_node *b_leaf = b->desk->root;
+	struct shale_desktop *b_desk = b->desk;
+	struct shale_node *b_leaf = b_desk->root;
 
 	server.mon = b;
 	shale_monitor_unbind_output(&server, b);
@@ -1701,14 +1702,14 @@ static void test_unplug_focused_monitor_merges_desktops(void) {
 	CHECK(shale_focused_desktop(&server) == a_desk);
 	CHECK(server.mon_head == a && server.mon_tail == a);
 	CHECK(a->prev == NULL && a->next == NULL);
+	/* shale-y9w.1.1: b's ring follows a's as guests; nothing merges. */
 	CHECK(a->desk_head == a_desk);
-	CHECK(a->desk_tail == a_desk);
-	CHECK(a_desk->monitor == a);
-	CHECK(a_desk->root != NULL);
-	CHECK(a_leaf->parent != NULL);
-	CHECK(b_leaf->parent != NULL);
-	CHECK(shale_node_owning_desktop(&server, a_leaf) == a_desk);
-	CHECK(shale_node_owning_desktop(&server, b_leaf) == a_desk);
+	CHECK(a->desk_tail == b_desk);
+	CHECK(a_desk->monitor == a && b_desk->monitor == a);
+	CHECK(a_desk->root == a_leaf && b_desk->root == b_leaf);
+	CHECK(shale_node_owning_desktop(&server, b_leaf) == b_desk);
+	CHECK(a_desk->home[0] == '\0');
+	CHECK(b_desk->home[0] != '\0' && b_desk->home_visible);
 	teardown_server(&server);
 }
 
@@ -1729,7 +1730,8 @@ static void test_unplug_background_monitor_keeps_focus(void) {
 	struct shale_node *a_leaf = a_desk->root;
 	server.mon = b;
 	shale_tree_insert_receptacle(&server);
-	struct shale_node *b_leaf = b->desk->root;
+	struct shale_desktop *b_desk = b->desk;
+	struct shale_node *b_leaf = b_desk->root;
 
 	server.mon = a;
 	shale_monitor_unbind_output(&server, b);
@@ -1737,11 +1739,9 @@ static void test_unplug_background_monitor_keeps_focus(void) {
 	CHECK(server.mon == a);
 	CHECK(a->desk == a_desk);
 	CHECK(a->desk_head == a_desk);
-	CHECK(a->desk_tail == a_desk);
-	CHECK(a_leaf->parent != NULL);
-	CHECK(b_leaf->parent != NULL);
+	CHECK(a->desk_tail == b_desk);
 	CHECK(shale_node_owning_desktop(&server, a_leaf) == a_desk);
-	CHECK(shale_node_owning_desktop(&server, b_leaf) == a_desk);
+	CHECK(shale_node_owning_desktop(&server, b_leaf) == b_desk);
 	teardown_server(&server);
 }
 
@@ -1827,8 +1827,8 @@ static void test_unplug_monitor_migrates_floating_toplevel(void) {
 	CHECK(shale_toplevel_monitor(&server, &toplevel) == b);
 	shale_monitor_unbind_output(&server, b);
 	CHECK(server.mon_head == a && server.mon_tail == a);
-	/* shale-bf9.22: b's visible desktop is merged and freed; the entry must not keep it. */
-	CHECK(entry.desktop == a->desk);
+	/* shale-bf9.22: the entry keeps a live desktop, now a guest on a. */
+	CHECK(entry.desktop->monitor == a);
 	CHECK(shale_toplevel_monitor(&server, &toplevel) == a);
 	CHECK(n.rectangle.x >= a->rectangle.x);
 	CHECK(n.rectangle.x + n.rectangle.width <= a->rectangle.x + a->rectangle.width);

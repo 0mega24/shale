@@ -336,6 +336,11 @@ struct shale_desktop {
 	struct shale_desktop *prev;
 	struct shale_desktop *next;
 	char role[64]; /* empty = not part of a role's ring */
+
+	/* While a guest: the identity of the monitor that owns it. Empty at home. */
+	char home[256];
+
+	bool home_visible; /* it was the visible desktop of its home monitor */
 };
 
 struct shale_monitor {
@@ -360,6 +365,9 @@ struct shale_monitor {
 	struct shale_monitor *next;
 	char role[64]; /* empty = no role bound to this monitor */
 };
+_Static_assert(sizeof(((struct shale_desktop *)0)->home) ==
+		   sizeof(((struct shale_monitor *)0)->identity),
+	       "a desktop's home holds a monitor identity");
 
 struct shale_scratchpad_entry {
 	struct shale_toplevel *toplevel;
@@ -1208,10 +1216,11 @@ bool shale_monitor_swap_desktops(struct shale_server *server, struct shale_monit
 void shale_monitor_unbind_output(struct shale_server *server, struct shale_monitor *m);
 /* Each desktop of m belongs to m; only m->desk is shown. */
 void shale_monitor_update_desktop_ownership(struct shale_server *server, struct shale_monitor *m);
-/* Before m's desktops move onto dest: keep m's floating windows on dest, hide m's desktops and
- * move focus off m. */
+/* Move m's whole ring onto the end of dest's as hidden guests: keep m's floating windows on dest
+ * and move focus off m. restorable tags each untagged desktop with m as its home. The caller
+ * unlinks and frees m. */
 void shale_monitor_hand_over(struct shale_server *server, struct shale_monitor *m,
-			     struct shale_monitor *dest);
+			     struct shale_monitor *dest, bool restorable);
 const char *shale_monitor_connector(struct shale_monitor *m);
 /* The primary monitor: `monitor.primary` names it by name, connector or
  * EDID identity; otherwise the first connected, enabled monitor. */
