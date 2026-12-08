@@ -64,9 +64,9 @@ with DesktopSession(input_first=False, config='config("corner.radius", 0)\nconfi
     parent_xid=subprocess.check_output(['xdotool','search','--class','XProbe'],env=env,text=True).strip().splitlines()[0]
     subprocess.run(['xdotool','windowmove',parent_xid,'0','0','windowsize',parent_xid,'1000','600'],env=env,check=True)
     wait(lambda: 'WIDTH=1000' in xdotool_geometry(parent_xid))
-    # json.loads is the independent decoder: a long title with control bytes, quotes and a
-    # backslash comes back whole (X11, because a Wayland message stops at 4096 bytes).
-    title = ''.join(map(chr, range(1, 32))) + '"q\\b' + 'x' * 5000
+    # json.loads is the independent decoder: a 3000-byte title with control bytes, quotes and a
+    # backslash comes back whole (the foreign-toplevel title event caps it below 4096 bytes).
+    title = ''.join(map(chr, range(1, 32))) + '"q\\b' + 'x' * 3000
     subprocess.run(['xdotool', 'set_window', '--name', title, parent_xid], env=env, check=True)
     wait(lambda: probe()['title'] == title)
     # The X geometry changes before Xwayland delivers the resized buffer: wait until the
