@@ -397,3 +397,14 @@ esac
 "$SHALEC_BIN" rule -r all || fail "rule -r all (final cleanup) failed"
 out=$("$SHALEC_BIN" rule -l)
 [ -z "$out" ] || fail "rule -l after final cleanup expected empty, got '$out'"
+
+# rule -l must list every rule, even when the whole list is longer than 4096 bytes.
+bulk_pad=$(printf 'x%.0s' $(seq 1 190))
+for i in $(seq 1 40); do
+	"$SHALEC_BIN" rule -a "$(printf 'Bulk%02d%s' "$i" "$bulk_pad")" state=floating ||
+		fail "rule -a bulk rule $i failed"
+done
+bulk_out=$("$SHALEC_BIN" rule -l)
+[ "$(printf '%s\n' "$bulk_out" | grep -c ': Bulk')" -eq 40 ] ||
+	fail "rule -l expected all 40 bulk rules, got $(printf '%s\n' "$bulk_out" | grep -c ': Bulk')"
+"$SHALEC_BIN" rule -r all || fail "rule -r all after bulk rule list failed"
