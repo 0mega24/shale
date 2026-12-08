@@ -34,8 +34,6 @@ cache_clean() {
 }
 
 shale_start WLR_RENDERER_FORCE_SOFTWARE=1 "$SHALE_BIN"
-# An open animation that still runs ends at its old box and undoes the arrangement move.
-"$SHALEC_BIN" config animation.profile none || fail "config animation.profile none failed"
 
 mkfifo "$STEP_FIFO"
 SHALE_LAYER_LAYER=bottom SHALE_LAYER_EMPTY_COMMITS=50 "$LAYER_SHELL_CLIENT_BIN" <"$STEP_FIFO" >"$LAYER_LOG" 2>&1 &
