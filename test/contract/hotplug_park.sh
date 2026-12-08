@@ -20,6 +20,9 @@ print(m["name"], "%s:%s:%s" % (i["make"], i["model"], i["serial"]))
 	SHALE_HEADLESS_APP_ID=ParkB "$HEADLESS_CLIENT_BIN" >"$CLIENT_LOG" 2>&1 &
 	CLIENT_PID=$!
 	wait_for_mapped_client "$CLIENT_LOG"
+	# "mapped" can come before the compositor maps ParkB (seen under load, shale-626).
+	# A park before the map puts ParkB on the live monitor.
+	wait_until "hotplug_park: ParkB never focused on $park_name" 5 focused_has '"app_id":"ParkB"'
 
 	kill -HUP "$SHALE_PID" || fail "hotplug_park: SIGHUP failed"
 	wait_until "hotplug_park: role park-focus never parked" 5 role_parked
