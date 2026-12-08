@@ -58,6 +58,23 @@ print({x["name"]: x for x in json.load(sys.stdin)}["restore-side"]["status"])
 ')
 	[ "$hr_role" = "live" ] || fail "hotplug_restore: collapse role is '$hr_role' after replug"
 
+	# A profile that sets pos configures the output before its desktop list: the restore must run
+	# after the list, or the list renames or drops the restored desktops (s3 is not in the list).
+	mkdir -p "$XDG_CONFIG_HOME/shale"
+	printf 'config("easymotion.font", "hr-profile")\nmonitor("%s", {pos = {5000, 0}, desktop = {"s1", "s2"}})\n' \
+		"$hr_identity" >"$XDG_CONFIG_HOME/shale/init.lua"
+	kill -USR1 "$SHALE_PID"
+	hr_reloaded() {
+		[ "$("$SHALEC_BIN" config easymotion.font)" = "hr-profile" ]
+	}
+	wait_until "hotplug_restore: profile reload not applied" 5 hr_reloaded
+	"$SHALEC_BIN" monitor "$hr_side" -d s1 s2 s3 || fail "hotplug_restore: side -d failed"
+	"$SHALEC_BIN" desktop -f "$hr_side/s2" || fail "hotplug_restore: focus side/s2 failed"
+	"$SHALEC_BIN" desktop -f "$hr_base/b3" || fail "hotplug_restore: focus base/b3 failed"
+	remove_monitor
+	add_monitor
+	hr_check "profile pos and desktops" s2 b3
+
 	kill "$CLIENT_PID" 2>/dev/null
 	wait "$CLIENT_PID" 2>/dev/null
 	CLIENT_PID=""

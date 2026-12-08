@@ -348,7 +348,9 @@ static void bind_enabled_output(struct shale_server *server, struct shale_output
 					   output->scene_output);
 	struct wlr_box rect;
 	wlr_output_layout_get_box(server->output_layout, output->wlr_output, &rect);
-	if (output->monitor == NULL) {
+	/* A profile applied by server_new_output also lands here; it restores after the profile. */
+	bool bound_here = output->monitor == NULL;
+	if (bound_here) {
 		shale_monitor_bind_output(server, output, output->wlr_output->name, rect);
 	}
 	if (output->monitor == NULL) {
@@ -361,7 +363,9 @@ static void bind_enabled_output(struct shale_server *server, struct shale_output
 		snprintf(output->monitor->role, sizeof(output->monitor->role), "%s",
 			 shale_monitor_role_get_name(role));
 	}
-	shale_monitor_restore_home(server, output->monitor);
+	if (bound_here) {
+		shale_monitor_restore_home(server, output->monitor);
+	}
 	shale_output_update_monitor_rect(server, output);
 }
 
