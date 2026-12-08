@@ -285,6 +285,12 @@ static struct shale_output *output_for_layer_surface(struct shale_server *server
 	return NULL;
 }
 
+/* The output blur cache holds what lies below the windows: these layers. */
+static bool layer_under_blur_cache(enum zwlr_layer_shell_v1_layer layer) {
+	return layer == ZWLR_LAYER_SHELL_V1_LAYER_BACKGROUND ||
+	       layer == ZWLR_LAYER_SHELL_V1_LAYER_BOTTOM;
+}
+
 static void configure_layer_for_output(struct shale_server *server, struct shale_output *output,
 				       enum zwlr_layer_shell_v1_layer layer,
 				       const struct wlr_box *full_area, struct wlr_box *usable_area,
@@ -296,8 +302,14 @@ static void configure_layer_for_output(struct shale_server *server, struct shale
 		    output_for_layer_surface(server, surface->layer_surface) != output) {
 			continue;
 		}
+		struct wlr_box before = layer_current_box(surface);
 		wlr_scene_layer_surface_v1_configure(surface->scene_layer_surface, full_area,
 						     usable_area);
+		/* Another surface's exclusive zone can move this one without its own commit. */
+		struct wlr_box after = layer_current_box(surface);
+		if (layer_under_blur_cache(layer) && !wlr_box_equal(&before, &after)) {
+			shale_fx_blur_output_dirty(output);
+		}
 	}
 }
 
@@ -389,12 +401,6 @@ static bool layer_arrangement_changed(struct shale_layer_surface *surface) {
 	       cur->desired_width != prev->desired_width ||
 	       cur->desired_height != prev->desired_height || cur->layer != prev->layer ||
 	       output != surface->cached_output;
-}
-
-/* The output blur cache holds what lies below the windows: these layers. */
-static bool layer_under_blur_cache(enum zwlr_layer_shell_v1_layer layer) {
-	return layer == ZWLR_LAYER_SHELL_V1_LAYER_BACKGROUND ||
-	       layer == ZWLR_LAYER_SHELL_V1_LAYER_BOTTOM;
 }
 
 static void layer_surface_commit(struct wl_listener *listener, void *data) {
