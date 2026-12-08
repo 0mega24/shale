@@ -171,6 +171,7 @@ src/
 ├── drm_lease.c              # DRM lease protocol wiring
 ├── easymotion.c             # Node labels and modal action dispatch
 ├── fx.c                     # blur policy, scene geometry and blur telemetry
+├── geometry.h               # Inline integer and double clamp helpers
 ├── gestures.c               # Pointer gesture forwarding
 ├── history.c                # Process-global focus history
 ├── idle.c                   # Idle action timers and dim transitions
@@ -209,6 +210,10 @@ src/
 ├── touch.c                  # Touch point routing and pointer fallback
 ├── transient_seat.c         # Transient seat devices, focus and cursor state
 ├── tree.c                   # BSP model, geometry, borders, focus and scene translation
+├── tree_effects.c           # Border rules and Motif hint precedence
+├── tree_floating.c          # Floating box fitting, default placement and outer-box apply
+├── tree_layout.c            # Corner rect geometry for borders and rounded corners
+├── tree_presel.c            # Preselection receptacle split and collapse
 ├── window_state.c           # Window minimized/maximized/fullscreen state requests
 ├── workspace_group.c        # Role and workspace group state plus migration
 ├── workspace_protocol.c     # Workspace protocol publication
@@ -217,12 +222,17 @@ src/
     ├── dispatch.c           # Command execution by subject
     ├── json_parse.c         # Private JSON parser declarations/implementation
     ├── json_parse.h         # Private JSON parser declarations/implementation
+    ├── names.c              # Name/value tables for IPC enums
     ├── parse.c              # CLI token parsing by subject
     ├── query.c              # JSON queries and event serialization
     ├── selector.c           # Node/desktop/monitor selectors
     ├── server.c             # IPC socket transport
+    ├── socket_path.h        # Default IPC socket location, shared with shalec
     ├── state.c              # State dump and restore
-    └── subscribe.c          # Subscriptions, event fanout and reports
+    ├── strbuf.c             # Growable string buffer and UTF-8 checks
+    ├── strbuf.h             # Growable string buffer and JSON string writer
+    ├── subscribe.c          # Subscriptions, event fanout and reports
+    └── wire.h               # IPC wire limits and byte order
 
 shalec/
 ├── main.c                   # Command-line IPC client
@@ -328,3 +338,124 @@ Key bindings: `src/keybind.c`'s bind table is populated either directly over IPC
 
 Reload semantic validation and rollback limits are tracked by TD-07 in
 `docs/roadmap.md`; evaluation staging alone is not a full transaction.
+
+## Repository layout
+
+| Path | Contents |
+|---|---|
+| `Makefile` | Every build, test, lint and check target (`make help`). |
+| `.githooks/` | `pre-push` runs `make check`; `make hooks` enables it. |
+| `flake.nix` | Nix dev shell, package (`nix build`), app (`nix run`) and checks (`nix flake check`). |
+| `src/` | Compositor implementation, shared declarations and library build rules. |
+| `shalec/` | Command-line IPC client and its Meson target. |
+| `test/` | C fixtures, protocol clients, shell/Python drivers and Meson test registration. `contract/` holds shared-session fragments; `protocol/` holds client protocol XML. |
+| `protocol/` | Repository copy of the layer-shell protocol XML. |
+| `scripts/` | Build, launch, reference generation and documentation checks. |
+| `contrib/` | Session and portal integration and the reference Lua configuration. |
+| `subprojects/` | Tracked Meson wrap files for SceneFX, wlroots and wayland-protocols; downloaded source directories are ignored. |
+| `docs/` | Reference docs (see the [index](README.md)) and orchestration files: progress log, known issues, model routing, briefs. |
+| `.github/` | CI workflows and CODEOWNERS rules. |
+
+`meson.build` defines dependencies, protocol generation, subdirectories,
+reference generation and session installation. `flake.nix` and `flake.lock`
+define and pin the Nix development environment. `README.md` is the entry point;
+`CONTRIBUTING.md` gives commit rules; `LICENSE` gives the license terms.
+`.clang-format`, `.clang-tidy` and `.editorconfig` hold tool settings.
+`.gitignore` defines ignored build output and local files.
+
+### Owner groups
+
+`.github/CODEOWNERS` assigns all paths to `@0mega24`. The groups below describe
+functional responsibility. A file can serve more than one subsystem; its group
+identifies its main responsibility.
+
+- **Window model:** `history.c`, `monitor.c`, `scratchpad.c`, `tree.c`,
+  `window_state.c`, `workspace_protocol.c`.
+- **Rendering/protocols:** `animation.c`, `drm_lease.c`, `fx.c`, `idle.c`,
+  `layer.c`, `mirror.c`, `output.c`, `output_management.c`, `pacing.c`,
+  `protocols.c`, `scene_effects.c`, `session_lock.c`, `surface.c`,
+  `syncobj.c`, `xwayland.c`.
+- **Input:** `constraints.c`, `dnd.c`, `gestures.c`, `input.c`,
+  `input_method.c`, `keybind.c`, `move_chord.c`, `seat.c`, `tablet.c`,
+  `text_input.c`, `toplevel_drag.c`, `touch.c`, `transient_seat.c`.
+- **Config/Lua:** `animation_profile.c`, `config.c`, `config_lua.c`,
+  `monitor_profile.c`, `rule.c`, `workspace_group.c`.
+- **Modal UI:** `easymotion.c`, `overview.c`, `overview_layout.c`,
+  `overview_layout.h`.
+- **Runtime/shared:** `child.c`, `log.c`, `log.h`, `main.c`,
+  `session_environment.c`, `shale.h`.
+- **IPC:** `src/ipc/*.c`, `src/ipc/*.h` and `src/ipc.h`.
+- **Client shalec:** `shalec/main.c` and `shalec/meson.build`.
+
+### Tests and registration
+
+`test/meson.build` builds fixtures and clients with `executable()` and
+registers checks with `test(..., suite: ...)`. The top-level `meson.build`
+also registers `reference_drift` in the unit suite. Most C unit fixtures link
+`shale_lib`. Test registration depends on available libraries; inspect a
+configured build with `meson test -C build --list`.
+
+| Suite | Contents | Command |
+|---|---|---|
+| `unit` | Parser, selectors, tree, configuration, input, lifecycle and effects fixtures, plus reference drift. | `meson test -C build --suite shale:unit --print-errorlogs` |
+| `contract` | IPC and Wayland clients, session packaging, CLI behavior and shell/Python session drivers. | `meson test -C build --suite shale:contract --print-errorlogs` |
+| `render` | `blur_render` and `blur_render_large` pixel comparisons. | `meson test -C build --suite shale:render --print-errorlogs` |
+
+Wayland client tests are registered in the `wayland-client` block; X11 tests
+use XCB. Protocol XML generates client headers and C code in the build tree.
+Meson supplies binary paths through test environment variables such as
+`SHALE_BIN` and `SHALEC_BIN`. `test/contract_test.sh` sources the fragments of
+`test/contract/` that a family names, in order. `test/x11_retry.sh` reruns the
+documented Xwayland flakes once. Other files in `test/` include manual TTY,
+memory and performance tools; a file's presence does not register a test.
+See [testing](testing.md) for renderer requirements and manual procedures.
+
+### CI gates
+
+`.github/workflows/ci.yml` runs on pushes, pull requests and manual dispatch.
+Its build job configures Meson, checks C formatting, compiles, runs the unit
+suite and runs the IPC verb, user surface and docs link checks. The separate
+headless contract job runs only on manual dispatch. The workflow does not
+select the render suite.
+
+### Scripts and integration
+
+| Script | Purpose |
+|---|---|
+| `scripts/check-ipc-verb-coverage.sh` | Compare documented IPC verbs with parser literals. |
+| `scripts/check-user-surface-coverage.sh` | Check documentation for user-facing names. |
+| `scripts/check-docs.py` | Check that relative links in the docs resolve. |
+| `scripts/gen-reference.py` | Generate `build/reference.html` and `contrib/reference-config.lua`; check reference drift. |
+| `scripts/reference-page.html` | HTML template for reference generation. |
+| `scripts/install-deps.sh` | Install development dependencies or print commands with `--dry-run`. |
+| `scripts/sync-wayland-catalogue.py` | Update the protocol catalogue from its JSON records. |
+
+`contrib/shale-session.in` and `contrib/wayland-sessions/shale.desktop.in`
+are installed session templates. The portal directories hold desktop portal
+selection and capture settings. `contrib/reference-config.lua` is the
+generated reference configuration. See the
+[contrib setup notes](../contrib/README.md). The desktop shell and user
+configuration live in the separate shale-desktop repository.
+
+`docs/` holds the interface and design references listed in the
+[index](README.md), and the orchestration files (progress log, known issues,
+model routing and briefs). Status and plans are kept in bd and
+`docs/roadmap.md`. The private project history is in the separate
+shale-wiki repository.
+
+### Generated and ignored folders
+
+Meson writes binaries, static libraries, generated protocol code and headers,
+reference HTML, test logs and introspection data into the selected build
+folder. `.gitignore` excludes `build/`, `build-*/` and `builddir/`; use these
+ignored names for build folders. `build*` here describes build output, not a
+tracked source subsystem.
+
+`subprojects/*/` contains downloaded dependency sources or package caches and
+is ignored. The three tracked `.wrap` files specify dependencies; generated
+or downloaded dependency trees are not Shale source files. The ignore rules
+also reserve an exception for `subprojects/packagefiles/`.
+
+Local runtime state and tool caches include `.runtime/`, `.cache/`
+and `__pycache__/`. They are ignored and are not part of the repository layout
+above.
