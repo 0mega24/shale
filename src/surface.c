@@ -60,6 +60,7 @@ static void unmanage_toplevel(struct shale_toplevel *toplevel);
 static void animation_schedule(struct shale_server *server);
 static int clamp_corner_radius(int radius, struct shale_isize size);
 static struct wlr_box effect_outer_box(struct shale_toplevel *toplevel);
+static struct wlr_box toplevel_rest_box(struct shale_toplevel *toplevel);
 void shale_foreign_toplevel_update(struct shale_toplevel *toplevel);
 
 static void set_buffer_opacity(struct wlr_scene_buffer *buffer, int sx, int sy, void *data) {
@@ -100,23 +101,80 @@ static const struct wlr_addon_interface content_surface_impl = {
     .destroy = content_surface_destroy,
 };
 
+static bool scale_animating(const struct shale_toplevel *toplevel) {
+	return toplevel->anim.active && (toplevel->anim.tracks & SHALE_ANIM_TRACK_SCALE);
+}
+
+static struct wlr_box content_geometry(struct shale_toplevel *toplevel,
+				       struct wlr_surface *surface) {
+	if (toplevel->xdg_toplevel != NULL) {
+		return toplevel->xdg_toplevel->base->geometry;
+	}
+	return (struct wlr_box){.width = surface->current.width, .height = surface->current.height};
+}
+
+/* At rest a smaller client is centered in its tile, never stretched. */
+static int rest_pad(int geo, int dest) { return geo >= dest ? 0 : (dest - geo) / 2; }
+
+/* Reject the transparent portions of the common rounded boundary. */
+static bool rounded_box_contains(struct wlr_box box, double radius, struct shale_dpoint point) {
+	if (!wlr_box_contains_point(&box, point.x, point.y)) {
+		return false;
+	}
+	double x = point.x - box.x, y = point.y - box.y;
+	double dx = fmax(radius - x, fmax(x - (box.width - radius), 0));
+	double dy = fmax(radius - y, fmax(y - (box.height - radius), 0));
+	return dx * dx + dy * dy <= radius * radius;
+}
+
+/* A scale animation stretches the buffer over the moving tile. Accept only points the content
+ * covers at rest, so a pointer that enters now still hits it when the animation ends. */
+static bool rest_content_contains(struct wlr_scene_buffer *buffer, struct shale_toplevel *toplevel,
+				  struct shale_dpoint point) {
+	struct wlr_surface *root = shale_toplevel_surface(toplevel);
+	if (root == NULL) {
+		return false;
+	}
+	struct wlr_box rest = toplevel_rest_box(toplevel);
+	int bw = shale_toplevel_border_width(toplevel);
+	struct wlr_scene_node *tree = &toplevel->scene_tree->node;
+	int tree_x, tree_y, buffer_x, buffer_y;
+	wlr_scene_node_coords(tree, &tree_x, &tree_y);
+	wlr_scene_node_coords(&buffer->node, &buffer_x, &buffer_y);
+	/* The rest box shares the parent space of the tree, which may itself move. */
+	struct wlr_box dest = {
+	    .x = tree_x - tree->x + rest.x + bw,
+	    .y = tree_y - tree->y + rest.y + bw,
+	    .width = rest.width > bw * 2 ? rest.width - bw * 2 : 1,
+	    .height = rest.height > bw * 2 ? rest.height - bw * 2 : 1,
+	};
+	struct wlr_box geo = content_geometry(toplevel, root);
+	struct wlr_box content = {
+	    .x = dest.x + rest_pad(geo.width, dest.width),
+	    .y = dest.y + rest_pad(geo.height, dest.height),
+	    .width = geo.width < dest.width ? geo.width : dest.width,
+	    .height = geo.height < dest.height ? geo.height : dest.height,
+	};
+	struct shale_dpoint layout = {buffer_x + point.x, buffer_y + point.y};
+	int radius = clamp_corner_radius(shale_toplevel_effective_corner_radius(toplevel),
+					 (struct shale_isize){dest.width, dest.height});
+	return wlr_box_contains_point(&content, layout.x, layout.y) &&
+	       rounded_box_contains(dest, radius, layout);
+}
+
 static bool content_accepts_input(struct wlr_scene_buffer *buffer, double *sx, double *sy) {
 	struct wlr_addon *addon = wlr_addon_find(&buffer->node.addons, NULL, &content_surface_impl);
 	struct content_surface *content = wl_container_of(addon, content, addon);
 	struct shale_dpoint point = {*sx, *sy};
+	if (scale_animating(content->toplevel) &&
+	    !rest_content_contains(buffer, content->toplevel, point)) {
+		return false;
+	}
 	shale_scene_buffer_unclip_point(buffer, &point);
 	*sx = point.x;
 	*sy = point.y;
-	struct wlr_box clip = shale_scene_buffer_get_corner_clip(buffer);
-	if (!wlr_box_contains_point(&clip, *sx, *sy)) {
-		return false;
-	}
-	/* Reject the transparent portions of the common rounded boundary. */
-	double radius = content->radius;
-	double x = *sx - clip.x, y = *sy - clip.y;
-	double dx = fmax(radius - x, fmax(x - (clip.width - radius), 0));
-	double dy = fmax(radius - y, fmax(y - (clip.height - radius), 0));
-	if (dx * dx + dy * dy > radius * radius) {
+	if (!rounded_box_contains(shale_scene_buffer_get_corner_clip(buffer), content->radius,
+				  point)) {
 		return false;
 	}
 	*sx /= content->scale_x;
@@ -243,16 +301,13 @@ static void sync_toplevel_content(struct shale_toplevel *toplevel, int dest_w, i
 	if (surface == NULL) {
 		return;
 	}
-	struct wlr_box geo = {.width = surface->current.width, .height = surface->current.height};
-	if (toplevel->xdg_toplevel != NULL) {
-		geo = toplevel->xdg_toplevel->base->geometry;
-	}
+	struct wlr_box geo = content_geometry(toplevel, surface);
 	if (geo.width <= 0 || geo.height <= 0) {
 		return;
 	}
 	/* Scale only inside a scale animation; at rest a client that keeps its own size is drawn
 	 * at native size, centered when smaller and clipped when larger, never stretched. */
-	bool animating = toplevel->anim.active && (toplevel->anim.tracks & SHALE_ANIM_TRACK_SCALE);
+	bool animating = scale_animating(toplevel);
 	struct content_transform_ctx ctx = {
 	    .toplevel = toplevel,
 	    .surface = surface,
@@ -260,8 +315,8 @@ static void sync_toplevel_content(struct shale_toplevel *toplevel, int dest_w, i
 	    .offset_y = geo.y,
 	    .dest_w = dest_w,
 	    .dest_h = dest_h,
-	    .pad_x = animating || geo.width >= dest_w ? 0 : (dest_w - geo.width) / 2,
-	    .pad_y = animating || geo.height >= dest_h ? 0 : (dest_h - geo.height) / 2,
+	    .pad_x = animating ? 0 : rest_pad(geo.width, dest_w),
+	    .pad_y = animating ? 0 : rest_pad(geo.height, dest_h),
 	    .scale_x = animating ? (double)dest_w / geo.width : 1.0,
 	    .scale_y = animating ? (double)dest_h / geo.height : 1.0,
 	    .radius = clamp_corner_radius(shale_toplevel_effective_corner_radius(toplevel),
@@ -299,8 +354,7 @@ static struct wlr_box anim_frame_box(const struct shale_animation_state *anim, d
 
 struct wlr_box shale_toplevel_current_animated_box(struct shale_toplevel *toplevel,
 						   struct wlr_box fallback) {
-	if (toplevel == NULL || !toplevel->anim.active ||
-	    !(toplevel->anim.tracks & SHALE_ANIM_TRACK_SCALE)) {
+	if (toplevel == NULL || !scale_animating(toplevel)) {
 		return fallback;
 	}
 	bool done;
@@ -961,11 +1015,12 @@ static int clamp_corner_radius(int radius, struct shale_isize size) {
 	return radius;
 }
 
+static struct wlr_box toplevel_rest_box(struct shale_toplevel *toplevel) {
+	return toplevel->node != NULL ? toplevel->node->rectangle : toplevel->scratchpad_box;
+}
+
 static struct wlr_box effect_outer_box(struct shale_toplevel *toplevel) {
-	if (toplevel->node != NULL) {
-		return shale_toplevel_current_animated_box(toplevel, toplevel->node->rectangle);
-	}
-	return shale_toplevel_current_animated_box(toplevel, toplevel->scratchpad_box);
+	return shale_toplevel_current_animated_box(toplevel, toplevel_rest_box(toplevel));
 }
 
 /* Keep effect siblings in explicit bottom-to-top SceneFX order. */
