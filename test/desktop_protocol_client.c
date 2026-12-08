@@ -2714,6 +2714,11 @@ int main(void) {
 					REQUIRE(wl_display_roundtrip(display) >= 0);
 				}
 			}
+			/* Lets the window's open animation end between the enter and the click. */
+			const char *click_delay = getenv("SHALE_TRANSIENT_CLICK_DELAY_MS");
+			if (click_delay != NULL) {
+				usleep((useconds_t)atoi(click_delay) * 1000);
+			}
 			zwlr_virtual_pointer_v1_button(remote_pointer, 2, 272,
 						       WL_POINTER_BUTTON_STATE_PRESSED);
 			zwlr_virtual_pointer_v1_button(remote_pointer, 3, 272,
