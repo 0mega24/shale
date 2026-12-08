@@ -1,0 +1,49 @@
+#!/bin/sh
+# xwayland.enabled false then true must make DISPLAY current again: in shale's
+# environment (seen by spawned programs) and in the session environment import.
+set -u
+
+SCRIPT_DIR="$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)"
+
+FAILURES=0
+
+. "$SCRIPT_DIR/contract/lib.sh"
+
+shale_env
+IMPORT_LOG="$XDG_RUNTIME_DIR/import.log"
+SPAWN_LOG="$XDG_RUNTIME_DIR/spawn.log"
+
+cleanup() {
+	[ -n "$SHALE_PID" ] && kill "$SHALE_PID" 2>/dev/null
+	rm -rf "$XDG_RUNTIME_DIR"
+}
+trap cleanup EXIT INT TERM
+
+# A stand-in for the D-Bus import: it logs the DISPLAY it was started with.
+mkdir -p "$XDG_RUNTIME_DIR/bin"
+printf '#!/bin/sh\necho "DISPLAY=${DISPLAY:-}" >>"%s"\n' "$IMPORT_LOG" \
+	>"$XDG_RUNTIME_DIR/bin/dbus-update-activation-environment"
+chmod +x "$XDG_RUNTIME_DIR/bin/dbus-update-activation-environment"
+
+shale_start SHALE_SESSION=1 PATH="$XDG_RUNTIME_DIR/bin:$PATH" "$SHALE_BIN"
+
+display=$(sed -n 's/^DISPLAY=\(:[0-9]*\)$/\1/p' "$IMPORT_LOG" | head -n1)
+[ -n "$display" ] || fail "first start: import did not see DISPLAY ($(cat "$IMPORT_LOG"))"
+start_imports=$(grep -c "^DISPLAY=$display\$" "$IMPORT_LOG")
+
+"$SHALEC_BIN" config xwayland.enabled false || fail "config xwayland.enabled false failed"
+"$SHALEC_BIN" config xwayland.enabled true || fail "config xwayland.enabled true failed"
+
+imports=$(grep -c "^DISPLAY=$display\$" "$IMPORT_LOG")
+[ "$imports" -eq $((start_imports + 1)) ] || fail "re-enable: expected one more import with $display, got: $(cat "$IMPORT_LOG")"
+
+"$SHALEC_BIN" config scratchpad.spawn_command "echo \"DISPLAY=\${DISPLAY:-}\" >'$SPAWN_LOG'" ||
+	fail "set scratchpad.spawn_command failed"
+"$SHALEC_BIN" scratchpad toggle || fail "scratchpad toggle failed"
+wait_until "spawned program wrote no DISPLAY" 5 grep -q . "$SPAWN_LOG"
+grep -qx "DISPLAY=$display" "$SPAWN_LOG" || fail "spawned program saw: $(cat "$SPAWN_LOG")"
+
+shale_stop_and_check "$SHALE_PID" "$SHALE_LOG"
+SHALE_PID=""
+
+finish contract_xwayland_toggle
