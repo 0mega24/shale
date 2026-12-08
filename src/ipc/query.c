@@ -723,9 +723,10 @@ char *ipc_json_blur(struct shale_server *server) {
 	}
 	sb_append(&sb, "],\"nodes\":[");
 	first = true;
+	int x, y; /* wlr_scene_node_coords is false when the node or an ancestor is disabled. */
 	struct shale_toplevel *top;
 	wl_list_for_each(top, &server->capture_toplevels, capture_link) {
-		if (!top->blur || !top->blur->node.enabled) {
+		if (!top->blur || !wlr_scene_node_coords(&top->blur->node, &x, &y)) {
 			continue;
 		}
 		sb_append(&sb, first ? "{" : ",{");
@@ -744,7 +745,7 @@ char *ipc_json_blur(struct shale_server *server) {
 	}
 	struct shale_layer_surface *layer;
 	wl_list_for_each(layer, &server->layer_surfaces, link) {
-		if (!layer->blur || !layer->blur->node.enabled) {
+		if (!layer->blur || !wlr_scene_node_coords(&layer->blur->node, &x, &y)) {
 			continue;
 		}
 		sb_append(&sb, first ? "{" : ",{");
