@@ -146,6 +146,7 @@ const tabs = [
   ['config', 'Config', model.config.length],
   ['selectors', 'Selectors & events', model.lists.selector_refs.length + model.lists.event_types.length],
   ['lua', 'Lua API', model.lua_globals.length],
+  ['protocols', 'Protocols', model.protocols.length],
   ['problems', 'Drift', model.problems.length],
 ];
 let current = store.get('tab', 'ipc');
@@ -263,6 +264,14 @@ function renderLua(q) {
     $('div', { class: 'chips' }, model.lua_globals.filter(g => matches(q, g)).map(g => $('span', { class: 'chip mono' }, g + '()'))));
 }
 
+function renderProtocols(q) {
+  return $('div', { class: 'card' }, $('h3', {}, 'Wayland protocol globals'),
+    $('p', { class: 'note' }, 'Each wlr_*_create or wl_global_create call that takes the display, from src/.'),
+    $('div', { class: 'tablewrap' }, $('table', {}, $('thead', {}, $('tr', {}, $('th', {}, 'Global'), $('th', {}, 'Source'))),
+      $('tbody', {}, model.protocols.filter(p => matches(q, p.name, p.site)).map(p => $('tr', {},
+        $('td', {}, $('code', {}, p.name)), $('td', {}, $('code', {}, p.site))))))));
+}
+
 function renderProblems(q) {
   if (!model.problems.length) return $('div', { class: 'card' }, $('p', { class: 'empty' },
     'No drift: every parser flag and verb is documented, and every config key has a compiled default, matching fallbacks and documentation.'),
@@ -275,7 +284,7 @@ function renderProblems(q) {
 function render() {
   renderTabs();
   const q = search.value.trim().toLowerCase();
-  const view = { ipc: renderIpc, config: renderConfig, selectors: renderSelectors, lua: renderLua, problems: renderProblems }[current] || renderIpc;
+  const view = { ipc: renderIpc, config: renderConfig, selectors: renderSelectors, lua: renderLua, protocols: renderProtocols, problems: renderProblems }[current] || renderIpc;
   document.getElementById('main').replaceChildren(view(q));
 }
 let timer;

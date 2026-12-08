@@ -329,6 +329,26 @@ def config_model(sources):
     return keys, patterns, docs
 
 
+# ------------------------------------------------------------- protocols
+
+# Each call that passes the wl_display creates a Wayland global, except the three
+# helpers below (a layout, a registry and the Xwayland server take the display too).
+CREATE = re.compile(r'\bwlr_(\w+?)_create(?:_with_\w+)?\(\s*(?:\w+(?:->|\.))*wl_display\b')
+GLOBAL = re.compile(r'\bwl_global_create\(\s*(?:\w+(?:->|\.))*wl_display\s*,\s*&(\w+)_interface')
+NOT_GLOBAL = {'output_layout', 'xdg_foreign_registry', 'xwayland'}
+
+
+def protocol_globals(sources):
+    found = []
+    for path, text in sources.items():
+        hits = [(m.start(), m.group(1)) for m in CREATE.finditer(text)
+                if m.group(1) not in NOT_GLOBAL]
+        hits += [(m.start(), m.group(1)) for m in GLOBAL.finditer(text)]
+        for offset, name in sorted(hits):
+            found.append({'name': name, 'site': f'{path}:{line_of(text, offset)}'})
+    return found
+
+
 # --------------------------------------------------------------- problems
 
 def problems(subjects, ipcdocs, keys, cfgdocs):
@@ -433,6 +453,7 @@ def build_model():
         'config': [dict(v, doc=v['doc']) for _, v in sorted(keys.items())],
         'patterns': sorted(patterns),
         'lua_globals': lua_globals,
+        'protocols': protocol_globals(sources),
         'problems': [dict(zip(('kind', 'item', 'where', 'detail'), p)) for p in found],
     }
 
@@ -462,9 +483,13 @@ def main():
         if not LUA_CONFIG.exists() or LUA_CONFIG.read_text() != render_lua(keys):
             print(f'stale: {LUA_CONFIG.relative_to(ROOT)} — run ninja -C build reference')
             status = 1
+        # Parser sanity: an empty or broken protocol scan must not pass as "no protocols".
+        if not any(p['name'] == 'xdg_shell' for p in model['protocols']):
+            print('protocols: no xdg_shell global found in src/ — the protocol scan is broken')
+            status = 1
         if status == 0:
             print(f"reference ok: {sum(len(s['entries']) for s in model['subjects'])} IPC entries, "
-                  f"{len(model['config'])} config keys")
+                  f"{len(model['config'])} config keys, {len(model['protocols'])} protocol globals")
         return status
     return 0
 
