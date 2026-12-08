@@ -189,3 +189,22 @@ hardware requirement from an old methodology page.
 ## Wayland implementation verification — 2026-10-14
 
 The all-58 pass registers 17 unit and 62 contract tests; all 79 pass. Completion evidence records the exact command, source/test hashes and dependency identities. The [protocol catalogue](wayland-protocols.md) lists the state of every entry; remaining acceptance is separate from executed checks. The suite includes actual clients and composed captures, synthetic tablet/lease tests and a render-node DRM timeline test; it does not provide physical KMS, NVIDIA, tablet/touchpad, VR or portal/PipeWire acceptance.
+
+## Timing baseline — 2026-12-08
+
+Dev-02 (32 cores), `make test`. Unit: 30 tests, 5.0 s wall, 8.7 s summed. Contract: 96 tests, 23.7 s wall, 176.6 s summed. Wall time runs from the first start to the last end of the suite. Two tests report SKIP.
+
+| Test | Seconds |
+|---|---|
+| contract - shale:screenshot_workflow | 20.8 |
+| contract - shale:x11_popup_lifecycle | 10.5 |
+| contract - shale:x11_overlay_input_render | 10.4 |
+| contract - shale:x11_tool_input_render | 7.1 |
+| contract - shale:contract_tree | 5.0 |
+| contract - shale:contract_events | 3.9 |
+| contract - shale:wayland_content-crop | 3.7 |
+| contract - shale:exit_check_contract | 3.6 |
+| contract - shale:contract_monitor | 3.3 |
+| contract - shale:wayland_transient-animated | 3.3 |
+
+Command (reads names and durations only): `python3 -c 'import json;rows=sorted((json.loads(l) for l in open("build-nix/meson-logs/testlog.json") if l.strip()),key=lambda r:-r["duration"]);print("\n".join("| %s | %.1f |"%(r["name"],r["duration"]) for r in rows[:10]))'`
