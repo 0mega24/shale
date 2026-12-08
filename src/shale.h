@@ -1221,6 +1221,8 @@ void shale_monitor_update_desktop_ownership(struct shale_server *server, struct 
  * unlinks and frees m. */
 void shale_monitor_hand_over(struct shale_server *server, struct shale_monitor *m,
 			     struct shale_monitor *dest, bool restorable);
+/* Bring back the desktops whose home is m, drop m's empty desktops, and end m's role collapse. */
+void shale_monitor_restore_home(struct shale_server *server, struct shale_monitor *m);
 const char *shale_monitor_connector(struct shale_monitor *m);
 /* The primary monitor: `monitor.primary` names it by name, connector or
  * EDID identity; otherwise the first connected, enabled monitor. */
@@ -1315,7 +1317,6 @@ bool shale_monitor_role_set_policy(struct shale_server *server, const char *name
 				   const char *fallback_role);
 const char *shale_monitor_role_get_identity(const struct shale_monitor_role *role);
 const char *shale_monitor_role_get_fallback_role(const struct shale_monitor_role *role);
-uint32_t shale_monitor_role_get_collapsed_onto_monitor_id(const struct shale_monitor_role *role);
 void shale_monitor_role_for_each(struct shale_server *server,
 				 void (*fn)(struct shale_monitor_role *role, void *data),
 				 void *data);
@@ -1345,8 +1346,11 @@ void shale_workspace_group_member_for_each(struct shale_workspace_group *group,
 void shale_workspace_role_park(struct shale_server *server, struct shale_monitor *m);
 void shale_workspace_role_collapse(struct shale_server *server, struct shale_monitor *m,
 				   bool permanent);
+/* Ends a collapse: clears the flag and emits role_restore. */
 void shale_workspace_role_restore(struct shale_server *server, struct shale_monitor_role *role,
 				  struct shale_monitor *reconnected);
+/* Append d to dest's ring and clear its home tag. The caller unlinks it first. */
+void shale_desktop_splice_onto(struct shale_monitor *dest, struct shale_desktop *d);
 bool shale_workspace_role_reclaim(struct shale_server *server, const char *role_name,
 				  struct shale_monitor *dest, char *err, size_t errlen);
 bool shale_workspace_group_activate(struct shale_server *server,
@@ -1527,8 +1531,6 @@ void shale_tree_insert_receptacle(struct shale_server *server);
 bool shale_tree_insert_void(struct shale_server *server, struct shale_node *target);
 bool shale_tree_split_leaf_even(struct shale_server *server, enum shale_dir dir,
 				struct shale_node *target, int count);
-void shale_tree_merge_desktops(struct shale_server *server, struct shale_desktop *dest,
-			       struct shale_desktop *src);
 void shale_desktop_feedback_set_visible(struct shale_desktop *d, bool visible);
 void shale_tree_set_fullscreen(struct shale_server *server, struct shale_toplevel *toplevel,
 			       bool enable);

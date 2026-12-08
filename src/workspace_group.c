@@ -9,8 +9,6 @@ struct shale_monitor_role {
 	enum shale_monitor_role_policy policy;
 	char fallback_role[64];
 	bool collapsed;
-	uint32_t collapsed_onto_monitor_id;
-	uint32_t collapsed_desk_id;
 	struct wl_list link; /* server->monitor_roles */
 };
 
@@ -61,8 +59,6 @@ void shale_monitor_role_keep_collapse(struct shale_server *server, struct wl_lis
 		struct shale_monitor_role *r = shale_monitor_role_find_by_name(server, old->name);
 		if (r != NULL && old->collapsed) {
 			r->collapsed = true;
-			r->collapsed_onto_monitor_id = old->collapsed_onto_monitor_id;
-			r->collapsed_desk_id = old->collapsed_desk_id;
 		}
 		wl_list_remove(&old->link);
 		free(old);
@@ -150,10 +146,6 @@ const char *shale_monitor_role_get_identity(const struct shale_monitor_role *rol
 
 const char *shale_monitor_role_get_fallback_role(const struct shale_monitor_role *role) {
 	return role->fallback_role;
-}
-
-uint32_t shale_monitor_role_get_collapsed_onto_monitor_id(const struct shale_monitor_role *role) {
-	return role->collapsed_onto_monitor_id;
 }
 
 void shale_monitor_role_for_each(struct shale_server *server,
@@ -301,7 +293,6 @@ void shale_workspace_role_collapse(struct shale_server *server, struct shale_mon
 	char role_name[64];
 	snprintf(role_name, sizeof(role_name), "%s", m->role);
 
-	role->collapsed_desk_id = m->desk != NULL ? m->desk->id : 0;
 	for (struct shale_desktop *d = m->desk_head; d != NULL; d = d->next) {
 		if (d->role[0] == '\0') {
 			snprintf(d->role, sizeof(d->role), "%s", role_name);
@@ -314,7 +305,6 @@ void shale_workspace_role_collapse(struct shale_server *server, struct shale_mon
 	free(m);
 
 	role->collapsed = true;
-	role->collapsed_onto_monitor_id = dest_id;
 
 	struct shale_event e = {0};
 	e.type = permanent ? EVENT_ROLE_MOVE_TO_FALLBACK : EVENT_ROLE_COLLAPSE;
@@ -323,7 +313,7 @@ void shale_workspace_role_collapse(struct shale_server *server, struct shale_mon
 	shale_ipc_emit(server, &e);
 }
 
-static void splice_desktop_onto(struct shale_monitor *dest, struct shale_desktop *d) {
+void shale_desktop_splice_onto(struct shale_monitor *dest, struct shale_desktop *d) {
 	d->monitor = dest;
 	/* Back home or reclaimed: no guest any more. */
 	d->home[0] = '\0';
@@ -343,56 +333,7 @@ void shale_workspace_role_restore(struct shale_server *server, struct shale_moni
 	if (!role->collapsed) {
 		return;
 	}
-
-	struct shale_monitor *src = NULL;
-	for (struct shale_monitor *m = server->mon_head; m != NULL; m = m->next) {
-		if (m->id == role->collapsed_onto_monitor_id) {
-			src = m;
-			break;
-		}
-	}
-	if (src == NULL) {
-		role->collapsed = false;
-		return;
-	}
-
-	struct shale_desktop *first_restored = NULL;
-	struct shale_desktop *d = src->desk_head;
-	while (d != NULL) {
-		struct shale_desktop *next = d->next;
-		if (strcmp(d->role, role->name) == 0) {
-			if (d->prev != NULL) {
-				d->prev->next = d->next;
-			} else {
-				src->desk_head = d->next;
-			}
-			if (d->next != NULL) {
-				d->next->prev = d->prev;
-			} else {
-				src->desk_tail = d->prev;
-			}
-			if (src->desk == d) {
-				src->desk = d->next;
-				if (d->prev != NULL) {
-					src->desk = d->prev;
-				}
-			}
-			splice_desktop_onto(reconnected, d);
-			if (first_restored == NULL || d->id == role->collapsed_desk_id) {
-				first_restored = d;
-			}
-		}
-		d = next;
-	}
-
-	/* Collapse hid these desktops: show the one that was current before it. */
-	if (first_restored != NULL) {
-		reconnected->desk = first_restored;
-		shale_monitor_update_desktop_ownership(server, reconnected);
-	}
-
 	role->collapsed = false;
-	shale_tree_relayout_monitor(server, reconnected);
 
 	struct shale_event e = {0};
 	e.type = EVENT_ROLE_RESTORE;
@@ -424,7 +365,7 @@ bool shale_workspace_role_reclaim(struct shale_server *server, const char *role_
 			if (d->role[0] == '\0') {
 				snprintf(d->role, sizeof(d->role), "%s", role_name);
 			}
-			splice_desktop_onto(dest, d);
+			shale_desktop_splice_onto(dest, d);
 			d = next;
 		}
 		m->desk = NULL;
@@ -457,7 +398,7 @@ bool shale_workspace_role_reclaim(struct shale_server *server, const char *role_
 						m->desk = d->prev;
 					}
 				}
-				splice_desktop_onto(dest, d);
+				shale_desktop_splice_onto(dest, d);
 			}
 			d = next;
 		}

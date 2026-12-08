@@ -459,12 +459,9 @@ static void append_role(struct shale_monitor_role *role, void *data) {
 	} else {
 		sb_append(ctx->sb, ",\"live_monitor_id\":\"\"");
 	}
-	if (strcmp(status, "collapsed") == 0) {
-		sb_appendf(ctx->sb, ",\"collapsed_onto_monitor_id\":\"0x%x\"",
-			   shale_monitor_role_get_collapsed_onto_monitor_id(role));
-	} else {
-		sb_append(ctx->sb, ",\"collapsed_onto_monitor_id\":\"\"");
-	}
+	/* Kept for the frozen shape: a collapsed role's desktops follow their home tag, not one id.
+	 */
+	sb_append(ctx->sb, ",\"collapsed_onto_monitor_id\":\"\"");
 	sb_append(ctx->sb, "}");
 }
 

@@ -813,51 +813,6 @@ bool shale_tree_split_leaf_even(struct shale_server *server, enum shale_dir dir,
 	return true;
 }
 
-void shale_tree_merge_desktops(struct shale_server *server, struct shale_desktop *dest,
-			       struct shale_desktop *src) {
-	if (dest == NULL || src == NULL) {
-		return;
-	}
-	/* The caller frees src, so floating windows move with it even when src has no tiles. */
-	struct shale_floating_entry *entry;
-	wl_list_for_each(entry, &server->floating.entries, link) {
-		if (entry->desktop == src) {
-			entry->desktop = dest;
-		}
-	}
-	if (src->root == NULL) {
-		return;
-	}
-	if (dest->root == NULL) {
-		dest->root = src->root;
-		dest->focus = src->focus;
-		src->root = NULL;
-		src->focus = NULL;
-		shale_tree_relayout_monitor(server, dest->monitor);
-		return;
-	}
-
-	struct shale_node *c = shale_make_node(server);
-	if (dest->root->rectangle.width >= dest->root->rectangle.height) {
-		c->split_type = TYPE_VERTICAL;
-	} else {
-		c->split_type = TYPE_HORIZONTAL;
-	}
-	c->split_ratio = 0.5;
-	c->first_child = dest->root;
-	c->second_child = src->root;
-	c->first_child->parent = c;
-	c->second_child->parent = c;
-	dest->root = c;
-	dest->focus = shale_first_extrema(src->root);
-	if (src->focus != NULL) {
-		dest->focus = src->focus;
-	}
-	src->root = NULL;
-	src->focus = NULL;
-	shale_tree_relayout_monitor(server, dest->monitor);
-}
-
 bool shale_tree_reattach_toplevel_on_desktop(struct shale_server *server,
 					     struct shale_toplevel *toplevel,
 					     struct shale_desktop *desktop) {

@@ -1965,6 +1965,28 @@ static void test_desktop_ownership_keeps_placed_floating_windows(void) {
 	teardown_server(&server);
 }
 
+/* y9w.9 review: a monitor that holds guests of its own identity (two identical panels) keeps
+ * its empty desktop on restore; the guests are not on another monitor. */
+static void test_restore_home_ignores_own_guests(void) {
+	struct shale_server server;
+	setup_server(&server, 300, 200);
+	struct shale_output out_a = {0};
+	struct shale_output out_b = {0};
+	struct shale_monitor *a =
+	    shale_monitor_bind_output(&server, &out_a, "B", (struct wlr_box){0, 0, 300, 200});
+	struct shale_monitor *b =
+	    shale_monitor_bind_output(&server, &out_b, "B", (struct wlr_box){300, 0, 300, 200});
+	struct shale_desktop *a_desk = a->desk;
+	server.mon = a;
+	shale_monitor_unbind_output(&server, b);
+	CHECK(a->desk_tail->home[0] != '\0');
+
+	shale_monitor_restore_home(&server, a);
+	CHECK(a->desk_head == a_desk);
+	CHECK(a->desk == a_desk);
+	teardown_server(&server);
+}
+
 /* shale-6tm: a floating window follows its collapsed role back to the reconnected monitor. */
 static void test_restore_role_moves_floating_window(void) {
 	struct shale_server server;
@@ -1990,7 +2012,7 @@ static void test_restore_role_moves_floating_window(void) {
 	struct shale_output out_c = {0};
 	struct shale_monitor *c =
 	    shale_monitor_bind_output(&server, &out_c, "B", (struct wlr_box){300, 0, 300, 200});
-	shale_workspace_role_restore(&server, shale_monitor_role_find_by_name(&server, "side"), c);
+	shale_monitor_restore_home(&server, c);
 	CHECK(shale_toplevel_monitor(&server, &f.toplevel) == c);
 	CHECK(box_inside(f.node.rectangle, c->rectangle));
 
@@ -2626,6 +2648,7 @@ int main(void) {
 	test_floating_move_changes_desktop_at_monitor_center();
 	test_unplug_monitor_migrates_floating_toplevel();
 	test_reclaim_parked_role_moves_desktops();
+	test_restore_home_ignores_own_guests();
 	test_restore_role_moves_floating_window();
 	test_desktop_ownership_keeps_placed_floating_windows();
 	test_desktop_with_floating_window_is_not_empty();
