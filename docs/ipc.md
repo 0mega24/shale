@@ -708,6 +708,10 @@ pointer_action 0x2 0xa 0x1c move_begin
 report WMWLMmMFfff:LT:TT:G
 config_reload_error init.lua:12: attempt to call a nil value (global 'bnid')
 idle_state dim
+role_park 0x2 laptop
+role_collapse 0x2 laptop
+role_move_to_fallback 0x2 laptop
+role_restore 0x2 laptop
 ```
 
 `report` is emitted after every state change: the bspwm-style

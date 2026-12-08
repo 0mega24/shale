@@ -147,9 +147,7 @@ def ipc_model(parse_src):
             'entries': extract_parser(parser, body) if parser else [],
         })
     lists = {}
-    for fn, key in (('is_filter_word', 'selector_filters'),
-                    ('is_event_type_word', 'event_types')):
-        lists[key] = re.findall(r'"([^"]+)"', bodies.get(fn, (0, ''))[1])
+    lists['selector_filters'] = re.findall(r'"([^"]+)"', bodies.get('is_filter_word', (0, ''))[1])
     _, selector = bodies.get('parse_selector', (0, ''))
     lists['selector_refs'] = [lit for expr, lit in re.findall(
         r'strcmp\(\s*(base)\s*,\s*"([^"]+)"\s*\)', selector)]
@@ -207,6 +205,23 @@ def ipc_docs():
             if word != '_summary' and not item['desc'] and word in prose:
                 item['desc'] = prose[word]
     return docs
+
+
+def event_names(names_src):
+    """Event type names from the ipc_event_types table (src/ipc/names.c)."""
+    table = re.search(r'ipc_event_types\[\] = \{(.*?)\};', names_src, re.S)
+    return re.findall(r'\{EVENT_\w+, "([^"]+)"\}', table.group(1)) if table else []
+
+
+def event_catalogue():
+    """Event names in the docs/ipc.md catalogue: terse lines and JSON objects."""
+    section = re.search(r'^### Event catalogue\n(.*?)(?=^#{2,3} )', IPC_DOC.read_text(), re.M | re.S)
+    body = section.group(1) if section else ''
+    names = set()
+    for block in re.findall(r'```\n(.*?)```', body, re.S):
+        names.update(re.findall(r'^([a-z_]+)\b', block, re.M))
+    names.update(re.findall(r'"event":"([a-z_]+)"', body))
+    return names
 
 
 # ------------------------------------------------------------------ config
@@ -351,7 +366,7 @@ def protocol_globals(sources):
 
 # --------------------------------------------------------------- problems
 
-def problems(subjects, ipcdocs, keys, cfgdocs):
+def problems(subjects, ipcdocs, keys, cfgdocs, events, catalogue):
     found = []
     for subject in subjects:
         doc = ipcdocs.get(subject['name'], {})
@@ -360,6 +375,12 @@ def problems(subjects, ipcdocs, keys, cfgdocs):
                 found.append(('ipc-undocumented', subject['name'],
                               '/'.join(entry['names']),
                               f'not described in docs/ipc.md under `{subject["name"]}`'))
+    for name in events:
+        if name not in catalogue:
+            found.append(('ipc-event-undocumented', name, '',
+                          'missing from the event catalogue in docs/ipc.md'))
+    for name in sorted(catalogue - set(events)):
+        found.append(('ipc-event-unknown', name, '', 'in the docs/ipc.md event catalogue but not in src/ipc/names.c'))
     for key, entry in sorted(keys.items()):
         if entry['default'] is None:
             found.append(('config-no-default', key, '', 'read in code but missing from the defaults table in src/config.c'))
@@ -432,6 +453,8 @@ def render_html(model):
 def build_model():
     parse_src = strip_comments((SRC / 'ipc/parse.c').read_text())
     subjects, lists = ipc_model(parse_src)
+    events = event_names(strip_comments((SRC / 'ipc/names.c').read_text()))
+    lists['event_types'] = events
     ipcdocs = ipc_docs()
     for subject in subjects:
         doc = ipcdocs.get(subject['name'], {})
@@ -446,7 +469,7 @@ def build_model():
     keys, patterns, cfgdocs = config_model(sources)
     lua_src = sources['src/config_lua.c']
     lua_globals = sorted(set(re.findall(r'lua_setglobal\(\s*\w+\s*,\s*"([^"]+)"', lua_src)))
-    found = problems(subjects, ipcdocs, keys, cfgdocs)
+    found = problems(subjects, ipcdocs, keys, cfgdocs, events, event_catalogue())
     return {
         'subjects': subjects,
         'lists': lists,
