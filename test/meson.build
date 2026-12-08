@@ -410,6 +410,7 @@ if wayland_client.found()
     {'name': 'monitor_mirror_contract', 'prog': 'monitor_mirror_contract.py', 'bins': headless + ['LOCK_CLIENT_BIN']},
     {'name': 'keyboard_move_contract', 'prog': 'keyboard_move_contract.py', 'bins': headless + ['INPUT_DRIVER_BIN']},
     {'name': 'contract_floating_close', 'prog': 'contract_floating_close.sh', 'bins': headless},
+    {'name': 'contract_xwayland_toggle', 'prog': 'contract_xwayland_toggle.sh', 'bins': []},
     {'name': 'ipc_second_instance', 'prog': 'contract_ipc_second_instance.sh', 'bins': ['SLOW_LISTEN_SO']},
     {'name': 'layer_shell_smoke', 'prog': 'layer_shell_smoke.sh', 'bins': ['LAYER_SHELL_CLIENT_BIN'] + headless},
     {'name': 'blur_cache_commits', 'prog': 'blur_cache_commits.sh', 'bins': ['LAYER_SHELL_CLIENT_BIN']},

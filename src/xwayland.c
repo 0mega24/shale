@@ -731,8 +731,22 @@ static void xwayland_ready(struct wl_listener *listener, void *data) {
 	server->xwayland_frame_extents_atom = 0;
 }
 
+static void set_xwayland_display(struct shale_server *server) {
+	if (server->xwayland->display_name != NULL) {
+		setenv("DISPLAY", server->xwayland->display_name, true);
+		shale_session_import_environment();
+		shale_log_info("xwayland: DISPLAY=%s", server->xwayland->display_name);
+	}
+}
+
 static bool start_xwayland(struct shale_server *server) {
+	/* A disable keeps the server but unsets DISPLAY: export it again. */
 	if (server->xwayland != NULL) {
+		const char *display = getenv("DISPLAY");
+		if (display == NULL || server->xwayland->display_name == NULL ||
+		    strcmp(display, server->xwayland->display_name) != 0) {
+			set_xwayland_display(server);
+		}
 		return true;
 	}
 	if (server->compositor == NULL || server->seat == NULL) {
@@ -752,11 +766,7 @@ static bool start_xwayland(struct shale_server *server) {
 	server->xwayland_layout_change.notify = handle_xwayland_layout_change;
 	wl_signal_add(&server->output_layout->events.change, &server->xwayland_layout_change);
 	sync_xwayland_layout(server);
-	if (server->xwayland->display_name != NULL) {
-		setenv("DISPLAY", server->xwayland->display_name, true);
-		shale_session_import_environment();
-		shale_log_info("xwayland: DISPLAY=%s", server->xwayland->display_name);
-	}
+	set_xwayland_display(server);
 	return true;
 }
 
