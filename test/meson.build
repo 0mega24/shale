@@ -387,6 +387,7 @@ if wayland_client.found()
     'contract_groups': ['daily_bugs', 'group'],
     'contract_restart': ['wm_restart_hard'],
     'focus_close_history': ['focus_close_history'],
+    'focus_background_close': ['focus_background_close'],
   }
   contract_tests = []
   foreach name, fragments : contract_families
