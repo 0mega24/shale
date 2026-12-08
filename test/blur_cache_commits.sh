@@ -11,9 +11,11 @@ shale_env
 LAYER_LOG="$XDG_RUNTIME_DIR/layer.log"
 STEP_FIFO="$XDG_RUNTIME_DIR/step"
 LAYER_PID=""
+TOP_PID=""
 
 cleanup() {
 	[ -n "$LAYER_PID" ] && kill "$LAYER_PID" 2>/dev/null
+	[ -n "$TOP_PID" ] && kill "$TOP_PID" 2>/dev/null
 	[ -n "$SHALE_PID" ] && kill "$SHALE_PID" 2>/dev/null
 	rm -rf "$XDG_RUNTIME_DIR"
 }
@@ -28,6 +30,8 @@ cache_clean() {
 }
 
 shale_start WLR_RENDERER_FORCE_SOFTWARE=1 "$SHALE_BIN"
+# An open animation that still runs ends at its old box and undoes the arrangement move.
+"$SHALEC_BIN" config animation.profile none || fail "config animation.profile none failed"
 
 mkfifo "$STEP_FIFO"
 SHALE_LAYER_LAYER=bottom SHALE_LAYER_EMPTY_COMMITS=50 "$LAYER_SHELL_CLIENT_BIN" <"$STEP_FIFO" >"$LAYER_LOG" 2>&1 &
@@ -52,6 +56,19 @@ wait_until "blur cache never rendered after the new buffer" 5 cache_clean
 now=$(blur_field background_rebuilds)
 [ "$now" -eq $((base + 1)) ] ||
 	fail "a new buffer should rebuild the blur cache once, got $((now - base))"
+
+# The top surface's exclusive zone moves the bottom surface; its exit moves it back (shale-45q).
+# A new surface dirties the cache by itself, so only the exit proves the move does.
+TOP_LOG="$XDG_RUNTIME_DIR/top.log"
+SHALE_LAYER_LAYER=top "$LAYER_SHELL_CLIENT_BIN" >"$TOP_LOG" 2>&1 &
+TOP_PID=$!
+wait_until "top layer client never mapped" 10 grep -q '^mapped$' "$TOP_LOG"
+wait_until "blur cache never rendered after the top surface mapped" 5 cache_clean
+now=$(blur_field background_rebuilds)
+kill "$TOP_PID" 2>/dev/null
+TOP_PID=""
+rebuilt() { [ "$(blur_field background_rebuilds)" -gt "$now" ]; }
+wait_until "a bottom surface moved by an exclusive zone did not rebuild the blur cache" 5 rebuilt
 
 exec 3>&-
 kill "$LAYER_PID" 2>/dev/null
