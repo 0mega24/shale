@@ -271,6 +271,10 @@ static int handle_connection_data(int fd, uint32_t mask, void *data) {
 			conn->busy = true;
 			resp = ipc_exec(conn->server, &cmd, conn);
 			conn->busy = false;
+			if (conn->server->ipc.check_model && !shale_model_check(conn->server)) {
+				shale_log_error("model: broken after IPC command '%s'", argv[0]);
+				abort();
+			}
 		}
 		if (conn->dead) {
 			free(resp.payload);
@@ -356,6 +360,8 @@ bool shale_ipc_init(struct shale_server *server) {
 	wl_list_init(&server->ipc.connections);
 	server->ipc.listen_fd = -1;
 	server->ipc.listen_source = NULL;
+	const char *check_model = getenv("SHALE_CHECK_MODEL");
+	server->ipc.check_model = check_model != NULL && strcmp(check_model, "1") == 0;
 
 	snprintf(server->ipc.socket_path, sizeof(server->ipc.socket_path), "%s/" IPC_SOCKET_NAME,
 		 ipc_runtime_dir());

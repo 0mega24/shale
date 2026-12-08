@@ -42,6 +42,7 @@ shale_lib_sources = files(
   'monitor_profile.c',
   'workspace_group.c',
   'tree.c',
+  'model_check.c',
   'tree_presel.c',
   'tree_floating.c',
   'tree_effects.c',

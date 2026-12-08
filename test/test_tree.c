@@ -429,6 +429,7 @@ static void free_tree(struct shale_node *n) {
 }
 
 static void teardown_server(struct shale_server *server) {
+	CHECK(shale_model_check(server));
 	struct shale_monitor *m = server->mon_head;
 	while (m != NULL) {
 		struct shale_monitor *next = m->next;
@@ -1478,6 +1479,25 @@ static void test_scoped_config_setters_key_and_owner(void) {
 	teardown_server(&server);
 }
 
+/* shale-tzy.1.19: the model check passes a sound model and names a broken desktop ring. */
+static void test_model_check_rejects_broken_ring(void) {
+	struct shale_server server;
+	setup_server(&server, 300, 200);
+	struct shale_monitor *m = server.mon;
+	struct shale_desktop *second = shale_monitor_add_desktop(&server, m, "two");
+	CHECK(shale_model_check(&server));
+
+	second->prev = NULL;
+	CHECK(!shale_model_check(&server));
+	second->prev = m->desk_head;
+	CHECK(shale_model_check(&server));
+
+	second->monitor = NULL;
+	CHECK(!shale_model_check(&server));
+	second->monitor = m;
+	teardown_server(&server);
+}
+
 static void test_monitor_rect_independence(void) {
 	struct shale_server server;
 	setup_server(&server, 300, 200);
@@ -1697,6 +1717,7 @@ static void test_unplug_focused_monitor_merges_desktops(void) {
 
 	server.mon = b;
 	shale_monitor_unbind_output(&server, b);
+	CHECK(shale_model_check(&server));
 
 	CHECK(server.mon == a);
 	CHECK(shale_focused_desktop(&server) == a_desk);
@@ -1735,6 +1756,7 @@ static void test_unplug_background_monitor_keeps_focus(void) {
 
 	server.mon = a;
 	shale_monitor_unbind_output(&server, b);
+	CHECK(shale_model_check(&server));
 
 	CHECK(server.mon == a);
 	CHECK(a->desk == a_desk);
@@ -1766,6 +1788,7 @@ static void test_unplug_onto_empty_monitor_shows_visible_desktop(void) {
 
 	server.mon = a;
 	shale_monitor_unbind_output(&server, b);
+	CHECK(shale_model_check(&server));
 	CHECK(a->desk == b_second);
 	CHECK(b_second->home[0] != '\0');
 
@@ -1860,6 +1883,7 @@ static void test_unplug_monitor_migrates_floating_toplevel(void) {
 
 	CHECK(shale_toplevel_monitor(&server, &toplevel) == b);
 	shale_monitor_unbind_output(&server, b);
+	CHECK(shale_model_check(&server));
 	CHECK(server.mon_head == a && server.mon_tail == a);
 	/* shale-bf9.22: the entry keeps a live desktop, now a guest on a. */
 	CHECK(entry.desktop->monitor == a);
@@ -1922,9 +1946,11 @@ static void test_reclaim_parked_role_moves_desktops(void) {
 
 	server.mon = a;
 	shale_monitor_unbind_output(&server, b);
+	CHECK(shale_model_check(&server));
 	CHECK(b->output == NULL);
 	char err[128] = "";
 	CHECK(shale_workspace_role_reclaim(&server, "side", a, err, sizeof(err)));
+	CHECK(shale_model_check(&server));
 
 	CHECK(server.mon_head == a && server.mon_tail == a);
 	CHECK(a->desk != NULL && a->desk_tail == b_desk);
@@ -1979,9 +2005,11 @@ static void test_restore_home_ignores_own_guests(void) {
 	struct shale_desktop *a_desk = a->desk;
 	server.mon = a;
 	shale_monitor_unbind_output(&server, b);
+	CHECK(shale_model_check(&server));
 	CHECK(a->desk_tail->home[0] != '\0');
 
 	shale_monitor_restore_home(&server, a);
+	CHECK(shale_model_check(&server));
 	CHECK(a->desk_head == a_desk);
 	CHECK(a->desk == a_desk);
 	teardown_server(&server);
@@ -2007,12 +2035,14 @@ static void test_restore_role_moves_floating_window(void) {
 
 	server.mon = a;
 	shale_monitor_unbind_output(&server, b);
+	CHECK(shale_model_check(&server));
 	CHECK(box_inside(f.node.rectangle, a->rectangle));
 
 	struct shale_output out_c = {0};
 	struct shale_monitor *c =
 	    shale_monitor_bind_output(&server, &out_c, "B", (struct wlr_box){300, 0, 300, 200});
 	shale_monitor_restore_home(&server, c);
+	CHECK(shale_model_check(&server));
 	CHECK(shale_toplevel_monitor(&server, &f.toplevel) == c);
 	CHECK(box_inside(f.node.rectangle, c->rectangle));
 
@@ -2183,6 +2213,7 @@ static void test_move_toplevel_clears_presel_receptacle(void) {
 	REQUIRE(n->presel != NULL);
 	REQUIRE(n->presel->receptacle != NULL);
 	CHECK(shale_tree_move_toplevel_to_desktop(&server, &fake, dest));
+	CHECK(shale_model_check(&server));
 	CHECK(n->presel == NULL);
 	CHECK(a->desk->root == NULL);
 	CHECK(dest->root == n);
@@ -2214,6 +2245,7 @@ static void test_hidden_tiled_move_stays_hidden(void) {
 	fake.scene_tree = wlr_scene_tree_create(&server.scene->tree);
 
 	CHECK(shale_tree_move_toplevel_to_desktop(&server, &fake, dest));
+	CHECK(shale_model_check(&server));
 	CHECK(dest->root == n);
 	CHECK(!fake.scene_tree->node.enabled);
 	wlr_scene_node_destroy(&server.scene->tree.node);
@@ -2511,6 +2543,7 @@ static void test_floating_workspace_transfer(void) {
 	struct wlr_box box = node->rectangle;
 	struct shale_desktop *dest = shale_monitor_add_desktop(&server, server.mon, "other");
 	CHECK(shale_tree_move_toplevel_to_desktop(&server, &top, dest));
+	CHECK(shale_model_check(&server));
 	CHECK(top.floating_entry->desktop == dest);
 	CHECK(top.node == node && node->state == NODE_FLOATING);
 	CHECK(dest->root == NULL && src->root == NULL);
@@ -2518,6 +2551,7 @@ static void test_floating_workspace_transfer(void) {
 	CHECK(node->rectangle.width == box.width && node->rectangle.height == box.height);
 	CHECK(!top.scene_tree->node.enabled);
 	CHECK(shale_tree_move_toplevel_to_desktop(&server, &top, src));
+	CHECK(shale_model_check(&server));
 	CHECK(top.scene_tree->node.enabled);
 	struct shale_output output = {0};
 	struct shale_monitor *other =
@@ -2527,6 +2561,7 @@ static void test_floating_workspace_transfer(void) {
 	other =
 	    shale_monitor_bind_output(&server, &output2, "B", (struct wlr_box){400, 0, 200, 150});
 	CHECK(shale_tree_move_toplevel_to_desktop(&server, &top, other->desk));
+	CHECK(shale_model_check(&server));
 	CHECK(top.floating_entry->desktop == other->desk);
 	CHECK(top.node->state == NODE_FLOATING && other->desk->root == NULL);
 	CHECK(node->rectangle.x >= 400 && node->rectangle.x + node->rectangle.width <= 600);
@@ -2636,6 +2671,7 @@ int main(void) {
 	test_scratchpad_negative_border_width();
 	test_desktop_reshow_keeps_window_state();
 	test_scratchpad_show_keeps_hidden_border();
+	test_model_check_rejects_broken_ring();
 	test_monitor_rect_independence();
 	test_monitor_bind_output_ordering();
 	test_monitor_resume_rebinds_by_cached_identity();
