@@ -1417,15 +1417,18 @@ static struct ipc_response exec_rule(struct shale_server *server,
 			return resp_ok(NULL);
 		}
 	case RULE_LIST: {
-		char buf[4096] = "";
+		struct strbuf sb;
+		sb_init(&sb);
 		struct shale_rule *rule;
 		wl_list_for_each(rule, &server->rules.rules, link) {
-			char line[sizeof(rule->pattern) + sizeof(rule->options) + 32];
-			snprintf(line, sizeof(line), "%u: %s %s\n", rule->index, rule->pattern,
-				 rule->options);
-			strncat(buf, line, sizeof(buf) - strlen(buf) - 1);
+			/* sb_appendf formats into 512 bytes; a rule line can be longer. */
+			sb_appendf(&sb, "%u: ", rule->index);
+			sb_append(&sb, rule->pattern);
+			sb_append(&sb, " ");
+			sb_append(&sb, rule->options);
+			sb_append(&sb, "\n");
 		}
-		return resp_ok(strdup(buf));
+		return resp_ok(sb.data);
 	}
 	}
 	return resp_err("unknown rule verb");
