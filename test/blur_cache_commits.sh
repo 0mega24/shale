@@ -30,7 +30,7 @@ cache_clean() {
 shale_start WLR_RENDERER_FORCE_SOFTWARE=1 "$SHALE_BIN"
 
 mkfifo "$STEP_FIFO"
-SHALE_LAYER_EMPTY_COMMITS=50 "$LAYER_SHELL_CLIENT_BIN" <"$STEP_FIFO" >"$LAYER_LOG" 2>&1 &
+SHALE_LAYER_LAYER=bottom SHALE_LAYER_EMPTY_COMMITS=50 "$LAYER_SHELL_CLIENT_BIN" <"$STEP_FIFO" >"$LAYER_LOG" 2>&1 &
 LAYER_PID=$!
 exec 3>"$STEP_FIFO"
 wait_until "layer-shell client never mapped" 10 grep -q '^mapped$' "$LAYER_LOG" || {
