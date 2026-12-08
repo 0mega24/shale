@@ -266,10 +266,10 @@ function renderLua(q) {
 
 function renderProtocols(q) {
   return $('div', { class: 'card' }, $('h3', {}, 'Wayland protocol globals'),
-    $('p', { class: 'note' }, 'Each wlr_*_create or wl_global_create call that takes the display, from src/. Privileged globals are hidden from sandboxed clients.'),
-    $('div', { class: 'tablewrap' }, $('table', {}, $('thead', {}, $('tr', {}, $('th', {}, 'Global'), $('th', {}, 'Privileged'), $('th', {}, 'Source'))),
+    $('p', { class: 'note' }, 'Each wlr_*_create or wl_global_create call that takes the display, from src/.'),
+    $('div', { class: 'tablewrap' }, $('table', {}, $('thead', {}, $('tr', {}, $('th', {}, 'Global'), $('th', {}, 'Source'))),
       $('tbody', {}, model.protocols.filter(p => matches(q, p.name, p.site)).map(p => $('tr', {},
-        $('td', {}, $('code', {}, p.name)), $('td', {}, p.privileged ? 'yes' : ''), $('td', {}, $('code', {}, p.site))))))));
+        $('td', {}, $('code', {}, p.name)), $('td', {}, $('code', {}, p.site))))))));
 }
 
 function renderProblems(q) {

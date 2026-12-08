@@ -338,28 +338,14 @@ GLOBAL = re.compile(r'\bwl_global_create\(\s*(?:\w+(?:->|\.))*wl_display\s*,\s*&
 NOT_GLOBAL = {'output_layout', 'xdg_foreign_registry', 'xwayland'}
 
 
-def privileged_names(main_src):
-    """Interface names in shale_global_is_privileged().
-
-    Matched by name only: identity-gated globals (screencopy, image copy) are not flagged.
-    """
-    block = re.search(r'privileged\[\] = \{(.*?)\};', main_src, re.S).group(1)
-    return re.findall(r'"(\w+)"', block)
-
-
-def protocol_globals(sources, privileged):
+def protocol_globals(sources):
     found = []
     for path, text in sources.items():
         hits = [(m.start(), m.group(1)) for m in CREATE.finditer(text)
                 if m.group(1) not in NOT_GLOBAL]
         hits += [(m.start(), m.group(1)) for m in GLOBAL.finditer(text)]
         for offset, name in sorted(hits):
-            # The wlr_ name drops the protocol prefix, so match the interface by suffix.
-            found.append({
-                'name': name,
-                'site': f'{path}:{line_of(text, offset)}',
-                'privileged': any(p == name or p.endswith('_' + name) for p in privileged),
-            })
+            found.append({'name': name, 'site': f'{path}:{line_of(text, offset)}'})
     return found
 
 
@@ -467,7 +453,7 @@ def build_model():
         'config': [dict(v, doc=v['doc']) for _, v in sorted(keys.items())],
         'patterns': sorted(patterns),
         'lua_globals': lua_globals,
-        'protocols': protocol_globals(sources, privileged_names(sources['src/main.c'])),
+        'protocols': protocol_globals(sources),
         'problems': [dict(zip(('kind', 'item', 'where', 'detail'), p)) for p in found],
     }
 
