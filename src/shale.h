@@ -1287,6 +1287,8 @@ struct shale_workspace_group;
 
 void shale_workspace_group_store_init(struct shale_server *server);
 void shale_workspace_group_store_clear(struct shale_server *server);
+/* Reload: copy the collapse state of old_roles onto the roles of the same name, then free them. */
+void shale_monitor_role_keep_collapse(struct shale_server *server, struct wl_list *old_roles);
 
 struct shale_monitor_role *shale_monitor_role_declare(struct shale_server *server,
 						      struct shale_identity_name id,
