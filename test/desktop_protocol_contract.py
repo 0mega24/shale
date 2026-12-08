@@ -232,6 +232,7 @@ with tempfile.TemporaryDirectory(prefix='shale-desktop-protocols-') as runtime:
             wait_until(lambda: all(w['id'] != other_id
                                    for w in json.loads(ipc('query', '--windows'))), 5,
                        lambda: ipc('query', '--windows'))
+        if case == 'workspace-focus':
             command('keyboard-keepalive')
             window = next(w for w in json.loads(ipc('query', '--windows'))
                           if w['app_id'] == 'desktop-protocol-test')
