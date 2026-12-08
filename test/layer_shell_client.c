@@ -252,8 +252,13 @@ int main(void) {
 		fprintf(stderr, "layer_shell_client: failed to create surface\n");
 		return 1;
 	}
-	struct zwlr_layer_surface_v1 *layer_surface = layer_shell_get_layer_surface(
-	    layer_shell, surface, output, ZWLR_LAYER_SHELL_V1_LAYER_TOP, "shale-layer-smoke");
+	/* SHALE_LAYER_EMPTY_COMMITS=N: a bottom-layer widget; see blur_cache_commits.sh. */
+	const char *empty_commits = getenv("SHALE_LAYER_EMPTY_COMMITS");
+	struct zwlr_layer_surface_v1 *layer_surface =
+	    layer_shell_get_layer_surface(layer_shell, surface, output,
+					  empty_commits != NULL ? ZWLR_LAYER_SHELL_V1_LAYER_BOTTOM
+								: ZWLR_LAYER_SHELL_V1_LAYER_TOP,
+					  "shale-layer-smoke");
 	layer_surface_add_listener(layer_surface, &layer_surface_listener, NULL);
 	layer_surface_set_size(layer_surface, 0, 32);
 	layer_surface_set_anchor(layer_surface, ZWLR_LAYER_SURFACE_V1_ANCHOR_TOP |
@@ -296,6 +301,26 @@ int main(void) {
 	wl_display_roundtrip(display);
 	printf("mapped\n");
 	fflush(stdout);
+	struct wl_buffer *next = NULL;
+	if (empty_commits != NULL) {
+		/* Each step waits for a line on stdin, so the test reads the counters between them.
+		 */
+		getchar();
+		for (int i = atoi(empty_commits); i > 0; i--) {
+			wl_surface_commit(surface);
+			wl_display_roundtrip(display);
+		}
+		printf("empty-done\n");
+		fflush(stdout);
+		getchar();
+		next = make_buffer((int)configured_width, (int)configured_height);
+		wl_surface_attach(surface, next, 0, 0);
+		wl_surface_damage(surface, 0, 0, (int)configured_width, (int)configured_height);
+		wl_surface_commit(surface);
+		wl_display_roundtrip(display);
+		printf("buffer-done\n");
+		fflush(stdout);
+	}
 
 	while (running && wl_display_dispatch(display) != -1) {
 	}
@@ -306,6 +331,9 @@ int main(void) {
 	layer_surface_destroy(layer_surface);
 	wl_surface_destroy(surface);
 	wl_buffer_destroy(buffer);
+	if (next != NULL) {
+		wl_buffer_destroy(next);
+	}
 	wl_display_disconnect(display);
 	return 0;
 }
