@@ -325,6 +325,9 @@ void shale_workspace_role_collapse(struct shale_server *server, struct shale_mon
 
 static void splice_desktop_onto(struct shale_monitor *dest, struct shale_desktop *d) {
 	d->monitor = dest;
+	/* Back home or reclaimed: no guest any more. */
+	d->home[0] = '\0';
+	d->home_visible = false;
 	d->prev = dest->desk_tail;
 	d->next = NULL;
 	if (dest->desk_tail != NULL) {

@@ -1745,6 +1745,40 @@ static void test_unplug_background_monitor_keeps_focus(void) {
 	teardown_server(&server);
 }
 
+/* shale-y9w.1.1: a monitor with no desktops shows the unplugged visible desktop, and a guest
+ * that the user moves loses its home tag. */
+static void test_unplug_onto_empty_monitor_shows_visible_desktop(void) {
+	struct shale_server server;
+	setup_server(&server, 300, 200);
+
+	struct shale_output out_a = {0};
+	struct shale_output out_b = {0};
+	struct shale_monitor *a =
+	    shale_monitor_bind_output(&server, &out_a, "A", (struct wlr_box){0, 0, 300, 200});
+	struct shale_monitor *b =
+	    shale_monitor_bind_output(&server, &out_b, "B", (struct wlr_box){300, 0, 300, 200});
+	struct shale_desktop *a_only = a->desk;
+	a->desk = NULL;
+	a->desk_head = NULL;
+	a->desk_tail = NULL;
+	struct shale_desktop *b_second = shale_monitor_add_desktop(&server, b, "2");
+	b->desk = b_second;
+
+	server.mon = a;
+	shale_monitor_unbind_output(&server, b);
+	CHECK(a->desk == b_second);
+	CHECK(b_second->home[0] != '\0');
+
+	struct shale_output out_c = {0};
+	struct shale_monitor *c =
+	    shale_monitor_bind_output(&server, &out_c, "C", (struct wlr_box){300, 0, 300, 200});
+	char err[64];
+	CHECK(shale_desktop_move_to_monitor(&server, b_second, c, err, sizeof(err)));
+	CHECK(b_second->home[0] == '\0' && !b_second->home_visible);
+	free(a_only);
+	teardown_server(&server);
+}
+
 static void test_floating_toplevel_monitor_uses_geometry(void) {
 	struct shale_server server;
 	setup_server(&server, 300, 200);
@@ -2587,6 +2621,7 @@ int main(void) {
 	test_monitor_at_uses_global_rectangles();
 	test_unplug_focused_monitor_merges_desktops();
 	test_unplug_background_monitor_keeps_focus();
+	test_unplug_onto_empty_monitor_shows_visible_desktop();
 	test_floating_toplevel_monitor_uses_geometry();
 	test_floating_move_changes_desktop_at_monitor_center();
 	test_unplug_monitor_migrates_floating_toplevel();

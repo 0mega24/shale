@@ -649,6 +649,7 @@ void shale_monitor_hand_over(struct shale_server *server, struct shale_monitor *
 	/* Before the migration: a moved floating window resolves to dest afterwards. */
 	struct shale_toplevel *t = server->focused_toplevel;
 	bool had_focus = server->mon == m || (t != NULL && shale_toplevel_monitor(server, t) == m);
+	struct shale_desktop *visible = m->desk;
 	migrate_floating_toplevels(server, m, dest);
 	/* After the migration, which shows the floating windows it moves. */
 	for (struct shale_desktop *d = m->desk_head; d != NULL; d = d->next) {
@@ -673,7 +674,7 @@ void shale_monitor_hand_over(struct shale_server *server, struct shale_monitor *
 		dest->desk_tail = m->desk_tail;
 	}
 	if (dest->desk == NULL) {
-		dest->desk = m->desk_head;
+		dest->desk = visible != NULL ? visible : m->desk_head;
 		if (dest->desk != NULL) {
 			set_desktop_visible(server, dest->desk, true);
 		}
@@ -688,6 +689,11 @@ void shale_monitor_hand_over(struct shale_server *server, struct shale_monitor *
 	}
 	if (server->mon == m) {
 		server->mon = dest;
+	}
+	/* A parked or suspended dest has no screen to focus on. */
+	if (dest->output == NULL) {
+		clear_keyboard_focus(server);
+		return;
 	}
 	focus_monitor_window(server);
 }
@@ -881,6 +887,9 @@ bool shale_desktop_move_to_monitor(struct shale_server *server, struct shale_des
 	}
 
 	d->monitor = dest;
+	/* The user chose its monitor: it is no guest any more. */
+	d->home[0] = '\0';
+	d->home_visible = false;
 	d->prev = dest->desk_tail;
 	d->next = NULL;
 	if (dest->desk_tail != NULL) {
