@@ -10,6 +10,7 @@
 #include <unistd.h>
 
 #include "ipc.h"
+#include "socket_path.h"
 #include "wire.h"
 
 /* A reader that falls this far behind is disconnected, so it cannot hold shale's memory. */
@@ -356,16 +357,12 @@ bool shale_ipc_init(struct shale_server *server) {
 	server->ipc.listen_fd = -1;
 	server->ipc.listen_source = NULL;
 
-	const char *runtime_dir = getenv("XDG_RUNTIME_DIR");
-	if (runtime_dir == NULL) {
-		runtime_dir = "/tmp";
-	}
-	snprintf(server->ipc.socket_path, sizeof(server->ipc.socket_path), "%s/shale-socket",
-		 runtime_dir);
+	snprintf(server->ipc.socket_path, sizeof(server->ipc.socket_path), "%s/" IPC_SOCKET_NAME,
+		 ipc_runtime_dir());
 	/* Another shale (a nested 'make run') owns the default path: never take it. */
 	if (socket_answers(server->ipc.socket_path)) {
 		snprintf(server->ipc.socket_path, sizeof(server->ipc.socket_path),
-			 "%s/shale-socket-%d", runtime_dir, (int)getpid());
+			 "%s/" IPC_SOCKET_NAME "-%d", ipc_runtime_dir(), (int)getpid());
 	}
 
 	/* bind() creates the path before listen(): a client that connects in between gets

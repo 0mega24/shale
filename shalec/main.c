@@ -8,6 +8,7 @@
 #include <sys/un.h>
 #include <unistd.h>
 
+#include "ipc/socket_path.h"
 #include "ipc/wire.h"
 
 static bool write_all(int fd, const void *buf, size_t len) {
@@ -73,16 +74,13 @@ int main(int argc, char **argv) {
 		return 0;
 	}
 
-	const char *runtime_dir = getenv("XDG_RUNTIME_DIR");
-	if (runtime_dir == NULL) {
-		runtime_dir = "/tmp";
-	}
 	const char *shale_socket = getenv("SHALE_SOCKET");
 	char socket_path[256];
 	int socket_path_written =
 	    shale_socket != NULL && shale_socket[0] != '\0'
 		? snprintf(socket_path, sizeof(socket_path), "%s", shale_socket)
-		: snprintf(socket_path, sizeof(socket_path), "%s/shale-socket", runtime_dir);
+		: snprintf(socket_path, sizeof(socket_path), "%s/" IPC_SOCKET_NAME,
+			   ipc_runtime_dir());
 	if (socket_path_written < 0 || (size_t)socket_path_written >= sizeof(socket_path)) {
 		fprintf(stderr, "%s: socket path too long\n", argv[0]);
 		return 1;
