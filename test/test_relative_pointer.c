@@ -23,25 +23,6 @@ static void motion(void *data, struct zwp_relative_pointer_v1 *relative, uint32_
 }
 static const struct zwp_relative_pointer_v1_listener relative_listener = {.relative_motion =
 									      motion};
-/* NOLINTBEGIN(bugprone-easily-swappable-parameters): fixed by libwayland */
-static void pointer_enter(void *d, struct wl_pointer *p, uint32_t serial, struct wl_surface *s,
-			  wl_fixed_t x, wl_fixed_t y) {
-	/* NOLINTEND(bugprone-easily-swappable-parameters) */
-	(void)d;
-	(void)p;
-	(void)serial;
-	(void)s;
-	(void)x;
-	(void)y;
-}
-static void pointer_leave(void *d, struct wl_pointer *p, uint32_t serial, struct wl_surface *s) {
-	(void)d;
-	(void)p;
-	(void)serial;
-	(void)s;
-}
-static const struct wl_pointer_listener pointer_listener = {.enter = pointer_enter,
-							    .leave = pointer_leave};
 static int child(struct harness_fds fds) {
 	int ready = fds.ready, go = fds.go;
 	static struct harness_conn conn = {.seat_version = 1,
@@ -54,7 +35,7 @@ static int child(struct harness_fds fds) {
 	struct wl_display *display = conn.display;
 	struct zwp_relative_pointer_manager_v1 *manager = conn.extra;
 	struct wl_pointer *pointer = wl_seat_get_pointer(conn.seat);
-	wl_pointer_add_listener(pointer, &pointer_listener, NULL);
+	wl_pointer_add_listener(pointer, &harness_pointer_listener, NULL);
 	struct zwp_relative_pointer_v1 *relative =
 	    zwp_relative_pointer_manager_v1_get_relative_pointer(manager, pointer);
 	zwp_relative_pointer_v1_add_listener(relative, &relative_listener, NULL);

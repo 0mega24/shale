@@ -36,25 +36,6 @@ static const struct zwp_locked_pointer_v1_listener lock_listener = {.locked = lo
 								    .unlocked = unlocked};
 static const struct zwp_confined_pointer_v1_listener confine_listener = {.confined = confined,
 									 .unconfined = unconfined};
-/* NOLINTBEGIN(bugprone-easily-swappable-parameters): fixed by libwayland */
-static void pointer_enter(void *d, struct wl_pointer *p, uint32_t serial, struct wl_surface *s,
-			  wl_fixed_t x, wl_fixed_t y) {
-	/* NOLINTEND(bugprone-easily-swappable-parameters) */
-	(void)d;
-	(void)p;
-	(void)serial;
-	(void)s;
-	(void)x;
-	(void)y;
-}
-static void pointer_leave(void *d, struct wl_pointer *p, uint32_t serial, struct wl_surface *s) {
-	(void)d;
-	(void)p;
-	(void)serial;
-	(void)s;
-}
-static const struct wl_pointer_listener pointer_listener = {.enter = pointer_enter,
-							    .leave = pointer_leave};
 static int child(struct harness_fds fds) {
 	int ready = fds.ready, go = fds.go;
 	static struct harness_conn conn = {.seat_version = 1,
@@ -67,7 +48,7 @@ static int child(struct harness_fds fds) {
 	struct wl_surface *surface = conn.surface;
 	struct zwp_pointer_constraints_v1 *manager = conn.extra;
 	struct wl_pointer *pointer = wl_seat_get_pointer(conn.seat);
-	wl_pointer_add_listener(pointer, &pointer_listener, NULL);
+	wl_pointer_add_listener(pointer, &harness_pointer_listener, NULL);
 	struct wl_region *region = wl_compositor_create_region(conn.compositor);
 	wl_region_add(region, 20, 20, 20, 20);
 	struct zwp_locked_pointer_v1 *lock = zwp_pointer_constraints_v1_lock_pointer(
