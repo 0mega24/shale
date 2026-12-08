@@ -26,8 +26,10 @@ else
 	shale_start SHALE_X11_PROBE_COMMAND="$startup" "$SHALE_BIN"
 fi
 
-# Xwayland startup is slow on a loaded runner (docs/known-issues.md).
-wait_for_mapped_client "$X11_LOG" 10 || cat "$SHALE_LOG" >&2
+# Xwayland startup is slow on a loaded runner (docs/known-issues.md). Shale starts the client,
+# so wait_for_mapped_client (which needs it as $!) does not apply; the log here is fresh.
+wait_until "X11 client never reported mapped" 10 grep -q mapped "$X11_LOG" ||
+	cat "$X11_LOG" "$SHALE_LOG" >&2
 
 # XCB's mapped log precedes compositor association/map processing.
 xprobe_in_tree() {

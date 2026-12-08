@@ -39,9 +39,16 @@ wait_until() {
 	done
 }
 
-# wait_for_mapped_client <log> [timeout-seconds, default 5]
+# wait_for_mapped_client <log> [timeout-seconds, default 5]: call it right after
+# `client >log &`. The logs are reused, so a "mapped" line counts only once the client ($!) has
+# its stdout on <log>: the fork truncates <log> late under load (shale-itd). The client prints
+# "mapped" after a roundtrip, so the compositor has mapped the window by then.
+client_logged_mapped() {
+	[ "/proc/$2/fd/1" -ef "$1" ] && grep -q mapped "$1"
+}
+
 wait_for_mapped_client() {
-	wait_until "client never reported mapped" "${2:-5}" grep -q mapped "$1" || {
+	wait_until "client never reported mapped" "${2:-5}" client_logged_mapped "$1" "$!" || {
 		cat "$1" >&2
 		return 1
 	}
