@@ -28,14 +28,9 @@ out=$("$SHALEC_BIN" query -M)
 mon_count=$(printf '%s\n' "$out" | grep -c .)
 [ "$mon_count" -eq 2 ] || fail "expected 2 headless monitors, got $mon_count: $out"
 
-# docs/ipc.md §11's "<MAKE>:<MODEL>:<SERIAL>" identity selector form
-# (the archived project notes Step 5). Headless outputs have no real
-# EDID, so each falls back to "unknown:unknown:<connector>" -- still two
-# distinct, real identity strings since the two headless connectors differ,
-# which is exactly the fallback case docs/ipc.md §11 documents ("stable
-# within one boot"). This only tests the SELECTOR form against a currently-
-# connected monitor; the pending-profile store for a not-yet-connected
-# identity is Stage 4b work (the archived project notes), not implemented yet.
+# docs/ipc.md §11 identity selector "<MAKE>:<MODEL>:<SERIAL>". Headless outputs have no
+# EDID, so they fall back to "unknown:unknown:<connector>", which is still distinct per
+# output. Only the selector for a connected monitor is tested here.
 mon_json=$("$SHALEC_BIN" query -M --json)
 identities=$(printf '%s' "$mon_json" | python3 -c '
 import json, sys
@@ -155,7 +150,6 @@ wait_for_mapped_client "$CLIENT_LOG"
 "$SHALEC_BIN" overview open --mode expose ||
 	fail "global expose should collect a window from the non-focused monitor"
 "$SHALEC_BIN" overview close || fail "global expose close failed"
-# The overview close animation (~200 ms) has no observable state, so wait out its time.
 sleep 0.3
 out=$("$SHALEC_BIN" query -T)
 case "$out" in

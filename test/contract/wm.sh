@@ -54,7 +54,6 @@ out=$("$SHALEC_BIN" query -D)
 [ "$out" = "state-a
 state-b" ] || fail "wm --load-state expected desktop ring state-a/state-b restored, got '$out'"
 
-# Clean up the probe state so later fragments see what they expect.
 "$SHALEC_BIN" config border_width "$orig_border_width" \
 	|| fail "config border_width restore (post load-state) failed"
 "$SHALEC_BIN" rule -r all || fail "rule -r all (post load-state) failed"

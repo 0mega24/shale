@@ -128,14 +128,9 @@ rect_of() {
 	echo "$1" | sed -n 's/.*"rectangle":{"x":\(-\{0,1\}[0-9]*\),"y":\(-\{0,1\}[0-9]*\),"width":\([0-9]*\),"height":\([0-9]*\)}.*/\1 \2 \3 \4/p'
 }
 
-# Extracts the hex ids of windowed (client != null) leaves from a query -T
-# JSON blob, one per line. Splitting on every "{"id": boundary breaks the
-# flattened JSON into one chunk per node (leaf or container, since both
-# start that way), so each chunk holds only that node's own fields before
-# its children's -- safe to grep within a chunk without tripping over the
-# nested "rectangle"/child braces. Distinct from `query -N`, which lists
-# every leaf including empty receptacles inserted by
-# `node -i`/`--insert-receptacle` or presel.
+# Extracts the hex ids of windowed (client != null) leaves from a query -T JSON blob.
+# Each chunk split on "{"id": holds only that node's own fields, so the grep cannot
+# match a child's "rectangle". Unlike `query -N`, empty receptacles are skipped.
 window_ids_of() {
 	printf '%s' "$1" | sed 's/{"id":"/\n{"id":"/g' |
 		grep '"type":"leaf"' | grep -v '"client":null' |
@@ -201,7 +196,6 @@ shale_stop_and_check() {
 		sleep "${SHALE_EXIT_TIMEOUT:-10}" &
 		s=$!
 		wait "$s"
-		# Only flag and kill if shale is still alive at the deadline.
 		if kill -0 "$_ssc_pid" 2>/dev/null; then
 			: >"$_ssc_flag"
 			kill -9 "$_ssc_pid" 2>/dev/null

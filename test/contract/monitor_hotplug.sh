@@ -1,13 +1,8 @@
-# monitor subject: runtime headless output hotplug
-# (the archived project notes Step 5). Contract-tests
-# monitor_connect/monitor_disconnect over `subscribe` for the first time --
-# previously build-verified/manually verified only (see the archived project notes
-# Phase 3), since there was no way to add or remove a headless output after
-# boot. src/main.c's SIGUSR2/SIGHUP handlers are test-only scaffolding (not
-# in docs/ipc.md, no man page): they find the headless backend at runtime
-# via wlr_multi_for_each_backend and add/destroy a wlr_headless output,
-# which drives the real server_new_output()/output_destroy() emit sites in
-# src/output.c exactly like a real hotplug would.
+# monitor subject: runtime headless output hotplug. Tests monitor_connect and
+# monitor_disconnect over `subscribe`.
+#
+# src/main.c's SIGUSR2/SIGHUP handlers are test-only (not in docs/ipc.md). They add
+# or destroy a headless output, which drives the real emit sites in src/output.c.
 
 before_count=$(printf '%s\n' "$("$SHALEC_BIN" query -M)" | grep -c .)
 
