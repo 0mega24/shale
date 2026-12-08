@@ -1730,6 +1730,17 @@ static const struct zxdg_imported_v2_listener import_listener = {
 			return 1;                                                                  \
 		}                                                                                  \
 	} while (0)
+/* Moves the pointer over the grid, up to 50 passes, until `done` holds. A scale animation
+ * takes input only where its rest and animated boxes overlap, so one pass can end too early. */
+#define SCAN_POINTER_UNTIL(display, vp, time, x0, y0, y1, done)                                    \
+	for (int pass_ = 0; pass_ < 50 && !(done); pass_++)                                        \
+		for (uint32_t y_ = (y0); y_ < (y1) && !(done); y_ += 64)                           \
+			for (uint32_t x_ = (x0); x_ < 2560 && !(done); x_ += 64) {                 \
+				zwlr_virtual_pointer_v1_motion_absolute(vp, time, x_, y_, 2560,    \
+									720);                      \
+				zwlr_virtual_pointer_v1_frame(vp);                                 \
+				REQUIRE(wl_display_roundtrip(display) >= 0);                       \
+			}
 static int transfer(struct wl_display *display, bool use_primary) {
 	int fds[2];
 	REQUIRE(pipe2(fds, O_CLOEXEC | O_NONBLOCK) == 0);
@@ -2330,17 +2341,7 @@ int main(void) {
 				 * animation. Until it ends, only its rest content takes input, and
 				 * one pass can end first (shale-emq), so scan again until the drag
 				 * enters. */
-				for (int pass = 0; pass < 50 && !drag_enters; pass++) {
-					for (uint32_t y = 20; y < 720 && !drag_enters; y += 64) {
-						for (uint32_t x = 20; x < 2560 && !drag_enters;
-						     x += 64) {
-							zwlr_virtual_pointer_v1_motion_absolute(
-							    virtual, 3, x, y, 2560, 720);
-							zwlr_virtual_pointer_v1_frame(virtual);
-							REQUIRE(wl_display_roundtrip(display) >= 0);
-						}
-					}
-				}
+				SCAN_POINTER_UNTIL(display, virtual, 3, 20, 20, 720, drag_enters);
 				REQUIRE(wl_display_roundtrip(display) >= 0);
 			}
 			zwlr_virtual_pointer_v1_button(virtual, 4, 272,
@@ -2713,14 +2714,7 @@ int main(void) {
 				probe.caps == WL_SEAT_CAPABILITY_POINTER);
 			struct wl_pointer *pointer = wl_seat_get_pointer(remote_seat);
 			wl_pointer_add_listener(pointer, &pointer_listener, &probe);
-			for (uint32_t y = 20; y < 720 && !probe.enters; y += 64) {
-				for (uint32_t x = 20; x < 2560 && !probe.enters; x += 64) {
-					zwlr_virtual_pointer_v1_motion_absolute(remote_pointer, 1,
-										x, y, 2560, 720);
-					zwlr_virtual_pointer_v1_frame(remote_pointer);
-					REQUIRE(wl_display_roundtrip(display) >= 0);
-				}
-			}
+			SCAN_POINTER_UNTIL(display, remote_pointer, 1, 20, 20, 720, probe.enters);
 			/* Lets the window's open animation end between the enter and the click. */
 			const char *click_delay = getenv("SHALE_TRANSIENT_CLICK_DELAY_MS");
 			if (click_delay != NULL) {
@@ -2912,14 +2906,8 @@ int main(void) {
 					REQUIRE(wl_display_dispatch(display) >= 0);
 				}
 				uint32_t center_x = (uint32_t)layer_origin_x + layer_width / 2;
-				for (uint32_t x = animated ? center_x : 20;
-				     x < 2560 && pointer_focused_surface != test_layer_surface;
-				     x += 64) {
-					zwlr_virtual_pointer_v1_motion_absolute(vp, 1, x, 20, 2560,
-										720);
-					zwlr_virtual_pointer_v1_frame(vp);
-					REQUIRE(wl_display_roundtrip(display) >= 0);
-				}
+				SCAN_POINTER_UNTIL(display, vp, 1, animated ? center_x : 20, 20, 21,
+						   pointer_focused_surface == test_layer_surface);
 				REQUIRE(pointer_focused_surface == test_layer_surface);
 				zwlr_virtual_pointer_v1_button(vp, 2, 272,
 							       WL_POINTER_BUTTON_STATE_PRESSED);
@@ -3064,16 +3052,8 @@ int main(void) {
 			struct wl_pointer *pointer = wl_seat_get_pointer(seat);
 			wl_pointer_add_listener(pointer, &pointer_listener, NULL);
 			REQUIRE(wl_display_roundtrip(display) >= 0);
-			for (uint32_t y = 20; y < 720 && pointer_focused_surface != surface;
-			     y += 64) {
-				for (uint32_t x = 20;
-				     x < 2560 && pointer_focused_surface != surface; x += 64) {
-					zwlr_virtual_pointer_v1_motion_absolute(virtual, 1, x, y,
-										2560, 720);
-					zwlr_virtual_pointer_v1_frame(virtual);
-					REQUIRE(wl_display_roundtrip(display) >= 0);
-				}
-			}
+			SCAN_POINTER_UNTIL(display, virtual, 1, 20, 20, 720,
+					   pointer_focused_surface == surface);
 			REQUIRE(pointer_focused_surface == surface);
 			if (!strcmp(command, "pointer-lock\n")) {
 				pointer_lock = zwp_pointer_constraints_v1_lock_pointer(
