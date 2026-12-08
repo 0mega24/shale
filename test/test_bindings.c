@@ -81,26 +81,23 @@ static void test_combo_parse_forms(void) {
 	char err[256];
 	char *argv[4];
 
-	touch_argv(argv, "m1");
-	CHECK(shale_bindings_add(&server, "super+shift+q", argv, 3, err, sizeof(err)));
-	touch_argv(argv, "m2");
-	CHECK(shale_bindings_add(&server, "super+w:h", argv, 3, err, sizeof(err)));
-	touch_argv(argv, "m3");
-	CHECK(shale_bindings_add(&server, "super+apostrophe;r", argv, 3, err, sizeof(err)));
-	touch_argv(argv, "m4");
-	CHECK(shale_bindings_add(&server, "~super+space", argv, 3, err, sizeof(err)));
-	touch_argv(argv, "m5");
-	CHECK(shale_bindings_add(&server, "super+@space", argv, 3, err, sizeof(err)));
-	touch_argv(argv, "m6");
-	CHECK(shale_bindings_add(&server, "mod1+ctrl+lock+a", argv, 3, err, sizeof(err)));
-
-	touch_argv(argv, "bad1");
-	CHECK(!shale_bindings_add(&server, "super+", argv, 3, err, sizeof(err)));
-	touch_argv(argv, "bad2");
-	CHECK(!shale_bindings_add(&server, "notamod+q", argv, 3, err, sizeof(err)));
-	touch_argv(argv, "bad3");
-	CHECK(
-	    !shale_bindings_add(&server, "super+not_a_real_keysym_xyz", argv, 3, err, sizeof(err)));
+	static const struct {
+		const char *combo;
+		bool valid;
+	} cases[] = {
+	    {"super+shift+q", true}, {"super+w:h", true},    {"super+apostrophe;r", true},
+	    {"~super+space", true},  {"super+@space", true}, {"mod1+ctrl+lock+a", true},
+	    {"super+", false},	     {"notamod+q", false},   {"super+not_a_real_keysym_xyz", false},
+	};
+	for (size_t i = 0; i < sizeof(cases) / sizeof(cases[0]); i++) {
+		touch_argv(argv, "combo");
+		bool ok = shale_bindings_add(&server, cases[i].combo, argv, 3, err, sizeof(err));
+		if (ok != cases[i].valid) {
+			fprintf(stderr, "FAIL combo \"%s\" expected %s\n", cases[i].combo,
+				cases[i].valid ? "accept" : "reject");
+			failures++;
+		}
+	}
 
 	teardown_server(&server);
 }
