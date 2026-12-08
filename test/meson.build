@@ -399,6 +399,7 @@ if wayland_client.found()
     'hotplug_merge': ['hotplug_merge'],
     'hotplug_restore': ['hotplug_restore'],
     'hotplug_chain': ['hotplug_chain'],
+    'mapped_client': ['mapped_client'],
   }
   contract_tests = []
   foreach name, fragments : contract_families
