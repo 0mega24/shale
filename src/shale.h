@@ -1367,6 +1367,11 @@ struct wlr_surface *shale_toplevel_surface(struct shale_toplevel *toplevel);
 const char *shale_toplevel_app_id(struct shale_toplevel *toplevel);
 const char *shale_toplevel_instance(struct shale_toplevel *toplevel);
 const char *shale_toplevel_title(struct shale_toplevel *toplevel);
+/* A Wayland message is at most 4096 bytes and libwayland disconnects a client that would get a
+ * longer one. X11 titles have no limit, so foreign-toplevel events carry at most 2048 bytes (room
+ * for the event header), cut at a UTF-8 character start. IPC keeps the full string. */
+#define SHALE_PROTOCOL_STRING_MAX 2048
+const char *shale_protocol_string(const char *s, char buf[SHALE_PROTOCOL_STRING_MAX + 1]);
 void shale_toplevel_set_size(struct shale_toplevel *toplevel, int width, int height);
 void shale_toplevel_request_tiled_size(struct shale_toplevel *toplevel, int width, int height);
 void shale_toplevel_set_activated(struct shale_toplevel *toplevel, bool activated);
