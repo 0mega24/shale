@@ -1,5 +1,6 @@
 #include <assert.h>
 #include <stdio.h>
+#include <string.h>
 
 /* Exercise the event callback itself, including the addon-destruction order
  * observed in the real Wine crash. No X server or display session is needed. */
@@ -40,7 +41,18 @@ int main(void) {
 	surface.override_redirect = false;
 	assert(shale_xwayland_wants_focus(&top));
 	shale_rule_remove_all(&server);
+	/* X11 titles have no length limit: the cut drops a straddling character. */
+	char title[SHALE_PROTOCOL_STRING_MAX + 8];
+	memset(title, 'x', sizeof(title) - 1);
+	title[sizeof(title) - 1] = '\0';
+	memcpy(title + SHALE_PROTOCOL_STRING_MAX - 1, "\xe2\x82\xac", 3);
+	char buf[SHALE_PROTOCOL_STRING_MAX + 1];
+	assert(shale_protocol_string(title, buf) == buf);
+	assert(strlen(buf) == SHALE_PROTOCOL_STRING_MAX - 1 && buf[0] == 'x');
+	title[SHALE_PROTOCOL_STRING_MAX] = '\0';
+	assert(shale_protocol_string(title, buf) == title);
+	assert(strcmp(shale_protocol_string(NULL, buf), "") == 0);
 	puts("PASS: 64 menu capture teardown/remap cycles, both addon orders; "
-	     "no-input popup focus policy");
+	     "no-input popup focus policy; protocol title cut");
 	return 0;
 }

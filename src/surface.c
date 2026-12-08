@@ -1233,6 +1233,24 @@ static void foreign_toplevel_update_output(struct shale_toplevel *toplevel) {
 	}
 }
 
+const char *shale_protocol_string(const char *s, char buf[SHALE_PROTOCOL_STRING_MAX + 1]) {
+	if (s == NULL) {
+		return "";
+	}
+	size_t len = strnlen(s, SHALE_PROTOCOL_STRING_MAX + 1);
+	if (len <= SHALE_PROTOCOL_STRING_MAX) {
+		return s;
+	}
+	len = SHALE_PROTOCOL_STRING_MAX;
+	/* A continuation byte at s[len] means a character straddles the cut. */
+	while (len > 0 && ((unsigned char)s[len] & 0xC0) == 0x80) {
+		len--;
+	}
+	memcpy(buf, s, len);
+	buf[len] = '\0';
+	return buf;
+}
+
 static bool foreign_str_changed(const char *current, const char *next) {
 	return current == NULL || strcmp(current, next) != 0;
 }
@@ -1246,16 +1264,11 @@ void shale_foreign_toplevel_update(struct shale_toplevel *toplevel) {
 	if (toplevel == NULL) {
 		return;
 	}
-	const char *title = shale_toplevel_title(toplevel);
-	const char *app_id = shale_toplevel_app_id(toplevel);
-	const char *safe_title = "";
-	if (title != NULL) {
-		safe_title = title;
-	}
-	const char *safe_app_id = "";
-	if (app_id != NULL) {
-		safe_app_id = app_id;
-	}
+	char title_buf[SHALE_PROTOCOL_STRING_MAX + 1];
+	char app_id_buf[SHALE_PROTOCOL_STRING_MAX + 1];
+	const char *safe_title = shale_protocol_string(shale_toplevel_title(toplevel), title_buf);
+	const char *safe_app_id =
+	    shale_protocol_string(shale_toplevel_app_id(toplevel), app_id_buf);
 	if (toplevel->foreign_handle != NULL) {
 		if (foreign_str_changed(toplevel->foreign_handle->title, safe_title)) {
 			wlr_foreign_toplevel_handle_v1_set_title(toplevel->foreign_handle,
@@ -1429,17 +1442,11 @@ static void shale_foreign_toplevel_create(struct shale_toplevel *toplevel) {
 	}
 	if (toplevel->ext_foreign_handle == NULL &&
 	    toplevel->server->ext_foreign_toplevel_list != NULL) {
-		const char *title = shale_toplevel_title(toplevel);
-		const char *app_id = shale_toplevel_app_id(toplevel);
-		if (title == NULL) {
-			title = "";
-		}
-		if (app_id == NULL) {
-			app_id = "";
-		}
+		char title_buf[SHALE_PROTOCOL_STRING_MAX + 1];
+		char app_id_buf[SHALE_PROTOCOL_STRING_MAX + 1];
 		struct wlr_ext_foreign_toplevel_handle_v1_state state = {
-		    .title = title,
-		    .app_id = app_id,
+		    .title = shale_protocol_string(shale_toplevel_title(toplevel), title_buf),
+		    .app_id = shale_protocol_string(shale_toplevel_app_id(toplevel), app_id_buf),
 		};
 		toplevel->ext_foreign_handle = wlr_ext_foreign_toplevel_handle_v1_create(
 		    toplevel->server->ext_foreign_toplevel_list, &state);
