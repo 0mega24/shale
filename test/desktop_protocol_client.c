@@ -2922,6 +2922,57 @@ int main(void) {
 					 fabs(pointer_sy - layer_height / 2.0) <= 1.0));
 				zwlr_virtual_pointer_v1_destroy(vp);
 			}
+		} else if (!strcmp(command, "layer-push\n")) {
+			/* A newer exclusive surface moves the opening test layer down by 40
+			 * (shale-agg); it must end there, input box included. */
+			struct wl_surface *push_surface = wl_compositor_create_surface(compositor);
+			struct zwlr_layer_surface_v1 *push = zwlr_layer_shell_v1_get_layer_surface(
+			    layer_manager, push_surface, NULL, ZWLR_LAYER_SHELL_V1_LAYER_TOP,
+			    "protocol-layer-push");
+			layer_configured = false;
+			zwlr_layer_surface_v1_add_listener(push, &layer_listener, NULL);
+			zwlr_layer_surface_v1_set_size(push, 0, 40);
+			zwlr_layer_surface_v1_set_anchor(push,
+							 ZWLR_LAYER_SURFACE_V1_ANCHOR_TOP |
+							     ZWLR_LAYER_SURFACE_V1_ANCHOR_LEFT |
+							     ZWLR_LAYER_SURFACE_V1_ANCHOR_RIGHT);
+			zwlr_layer_surface_v1_set_exclusive_zone(push, 40);
+			wl_surface_commit(push_surface);
+			while (!layer_configured) {
+				REQUIRE(wl_display_dispatch(display) >= 0);
+			}
+			struct wl_buffer *push_buffer = make_buffer((int)layer_width, 40);
+			wl_surface_attach(push_surface, push_buffer, 0, 0);
+			struct zwlr_virtual_pointer_v1 *vp =
+			    zwlr_virtual_pointer_manager_v1_create_virtual_pointer(
+				virtual_pointer_manager, seat);
+			struct wl_pointer *pointer = wl_seat_get_pointer(seat);
+			wl_pointer_add_listener(pointer, &pointer_listener, NULL);
+			uint32_t center_x = (uint32_t)layer_origin_x + layer_width / 2;
+			/* One rendered frame per probe: the first runs the animation tick after
+			 * the move, so a hit is never the configure before that tick. */
+			bool settled = false;
+			for (int frame = 0; frame < 180 && !settled; frame++) {
+				struct pacing_frame tick = {0};
+				wl_callback_add_listener(wl_surface_frame(push_surface),
+							 &pacing_frame_listener, &tick);
+				wl_surface_commit(push_surface);
+				while (!tick.done) {
+					REQUIRE(wl_display_dispatch(display) >= 0);
+				}
+				zwlr_virtual_pointer_v1_motion_absolute(
+				    vp, 1, center_x + (uint32_t)(frame & 1), 60, 2560, 720);
+				zwlr_virtual_pointer_v1_frame(vp);
+				REQUIRE(wl_display_roundtrip(display) >= 0);
+				settled = pointer_focused_surface == test_layer_surface &&
+					  fabs(pointer_sy - 20.0) <= 1.0;
+			}
+			printf("layer-push-pointer=%.2f,%.2f\n", pointer_sx, pointer_sy);
+			REQUIRE(settled);
+			zwlr_virtual_pointer_v1_destroy(vp);
+			zwlr_layer_surface_v1_destroy(push);
+			wl_surface_destroy(push_surface);
+			wl_buffer_destroy(push_buffer);
 		} else if (!strcmp(command, "layer-exclusive\n")) {
 			zwlr_layer_surface_v1_set_keyboard_interactivity(
 			    test_layer, ZWLR_LAYER_SURFACE_V1_KEYBOARD_INTERACTIVITY_EXCLUSIVE);

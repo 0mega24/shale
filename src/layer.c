@@ -310,6 +310,11 @@ static void configure_layer_for_output(struct shale_server *server, struct shale
 		if (layer_under_blur_cache(layer) && !wlr_box_equal(&before, &after)) {
 			shale_fx_blur_output_dirty(output);
 		}
+		/* A running open animation must end at the new box, not the old one. */
+		if (surface->anim.active && (surface->anim.tracks & SHALE_ANIM_TRACK_SCALE)) {
+			surface->anim.box_to = after;
+			shale_layer_animation_apply(surface);
+		}
 	}
 }
 
