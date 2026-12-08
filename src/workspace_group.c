@@ -55,6 +55,20 @@ void shale_workspace_group_store_clear(struct shale_server *server) {
 	wl_list_init(&server->workspace_groups);
 }
 
+void shale_monitor_role_keep_collapse(struct shale_server *server, struct wl_list *old_roles) {
+	struct shale_monitor_role *old, *tmp;
+	wl_list_for_each_safe(old, tmp, old_roles, link) {
+		struct shale_monitor_role *r = shale_monitor_role_find_by_name(server, old->name);
+		if (r != NULL && old->collapsed) {
+			r->collapsed = true;
+			r->collapsed_onto_monitor_id = old->collapsed_onto_monitor_id;
+			r->collapsed_desk_id = old->collapsed_desk_id;
+		}
+		wl_list_remove(&old->link);
+		free(old);
+	}
+}
+
 struct shale_monitor_role *shale_monitor_role_declare(struct shale_server *server,
 						      struct shale_identity_name id,
 						      enum shale_monitor_role_policy policy,

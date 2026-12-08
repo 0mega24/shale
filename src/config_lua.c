@@ -1060,6 +1060,9 @@ static bool apply_pending(struct shale_lua_pending *pending, char *err, size_t e
 	shale_bindings_remove_lua_owned(server);
 	shale_rule_remove_lua_owned(server);
 	shale_anim_profile_store_reset(server);
+	/* The roles are declared again below; keep the runtime collapse state of each one. */
+	struct wl_list old_roles;
+	move_all_links((struct link_move){&old_roles, &server->monitor_roles});
 	shale_workspace_group_store_clear(server);
 
 	struct lua_pending_bind *b;
@@ -1123,6 +1126,7 @@ static bool apply_pending(struct shale_lua_pending *pending, char *err, size_t e
 					   (struct shale_identity_name){rp->identity, rp->name},
 					   policy, rp->fallback_role);
 	}
+	shale_monitor_role_keep_collapse(server, &old_roles);
 
 	struct lua_pending_group *gp;
 	wl_list_for_each(gp, &pending->groups, link) {
