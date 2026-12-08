@@ -395,6 +395,7 @@ if wayland_client.found()
     'focus_close_history': ['focus_close_history'],
     'focus_background_close': ['focus_background_close'],
     'reload_keeps_collapse': ['reload_keeps_collapse'],
+    'hotplug_names': ['hotplug_names'],
   }
   contract_tests = []
   foreach name, fragments : contract_families

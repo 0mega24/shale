@@ -329,6 +329,21 @@ struct shale_desktop *ipc_selector_resolve_desktop_ptr(struct shale_server *serv
 		 * remain addressable, including relative focused/next/prev
 		 * monitors. */
 		const char *desktop_name = sel->name;
+		/* `0x<id>` reaches a guest desktop that shares its name after an
+		 * unplug.  Names stay decimal-safe: only the 0x prefix is an id. */
+		if (strncmp(sel->name, "0x", 2) == 0) {
+			char *end;
+			unsigned long id = strtoul(sel->name, &end, 0);
+			for (struct shale_monitor *mon = server->mon_head;
+			     mon != NULL && *end == '\0'; mon = mon->next) {
+				for (struct shale_desktop *d = mon->desk_head; d != NULL;
+				     d = d->next) {
+					if (d->id == id) {
+						return d;
+					}
+				}
+			}
+		}
 		const char *slash = strrchr(sel->name, '/');
 		if (slash != NULL) {
 			char monitor_name[128];
