@@ -87,7 +87,8 @@ struct blur_tally {
 };
 
 static void tally_blur(struct wlr_scene_blur *blur, struct blur_tally *t) {
-	if (blur == NULL || !blur->node.enabled) {
+	int x, y;
+	if (blur == NULL || !wlr_scene_node_coords(&blur->node, &x, &y)) {
 		return;
 	}
 	t->active++;
