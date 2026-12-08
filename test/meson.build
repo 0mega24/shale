@@ -368,11 +368,8 @@ if wayland_client.found()
     files('session_lock_client.c') + [session_lock_client_h, session_lock_client_c],
     dependencies: [wayland_client],
   )
-  # One row per headless-compositor contract test. `bins` names the helper executables (they become
-  # env vars and build deps); `env` adds fixed variables; `retry` runs it through x11_retry.sh
-  # (only the documented Xwayland flakes, docs/known-issues.md).
-  # Each contract_* family is one compositor process: fragments in test/contract/ run in the
-  # given order (see test/contract_test.sh), so a family names every fragment it depends on.
+  # A contract_* family shares one compositor, so it names every fragment it needs.
+  # `retry` covers only the documented Xwayland flakes (docs/known-issues.md).
   slow_listen = shared_library('slow_listen', 'slow_listen.c')
   contract_bins = {
     'HEADLESS_CLIENT_BIN': headless_client_exe,

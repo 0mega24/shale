@@ -11,22 +11,8 @@ project(
 
 cc = meson.get_compiler('c')
 
-# `warning_level`/`werror` are Meson "yielding" built-in options: setting
-# them in this project()'s default_options doesn't just apply to shale's own
-# targets, it becomes the value every wrap-fetched subproject at every
-# nesting depth yields to (libdrm, v4l-utils, seatd, ... -- some of them
-# nested two levels down, under wlroots, where shale has no dependency()/
-# subproject() call of its own to override just that one). Concretely: this
-# used to be `default_options: ['warning_level=3', 'werror=true']` and it
-# broke the build over a vendored third-party warning that isn't shale's
-# code and wasn't introduced by shale (libdrm's xf86drmMode.c format
-# mismatch, then v4l-utils' get_media_devices.c qualifier discard) --
-# confirmed as the actual cause of three separate build failures in a row,
-# none of which ever reached shale's own src/. Scoping an equivalent
-# `-Werror`+warnings bar to shale's own compiled objects via
-# add_project_arguments() (below) gets the same strictness for shale's code
-# without cascading it into vendored dependencies that were never held to
-# it upstream.
+# Keep warning_level/werror out of default_options: they leak into wrap subprojects.
+# The strict flags below are project arguments, so they apply to shale's code only.
 shale_strict_warning_args = cc.get_supported_arguments(
   '-Wall',
   '-Wextra',
