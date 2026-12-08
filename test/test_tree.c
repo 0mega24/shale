@@ -2135,6 +2135,35 @@ static void test_move_toplevel_clears_presel_receptacle(void) {
 	teardown_server(&server);
 }
 
+static void test_hidden_tiled_move_stays_hidden(void) {
+	struct shale_server server;
+	setup_server(&server, 200, 100);
+	server.scene = wlr_scene_create();
+
+	struct shale_output out_a = {0};
+	struct shale_output out_b = {0};
+	struct shale_monitor *a =
+	    shale_monitor_bind_output(&server, &out_a, "A", (struct wlr_box){0, 0, 200, 100});
+	struct shale_monitor *b =
+	    shale_monitor_bind_output(&server, &out_b, "B", (struct wlr_box){200, 0, 200, 100});
+	struct shale_desktop *dest = b->desk;
+
+	shale_tree_insert_receptacle(&server);
+	struct shale_node *n = a->desk->root;
+	n->flags |= NODE_FLAG_HIDDEN;
+
+	struct shale_toplevel fake = {0};
+	fake.server = &server;
+	fake.node = n;
+	fake.scene_tree = wlr_scene_tree_create(&server.scene->tree);
+
+	CHECK(shale_tree_move_toplevel_to_desktop(&server, &fake, dest));
+	CHECK(dest->root == n);
+	CHECK(!fake.scene_tree->node.enabled);
+	wlr_scene_node_destroy(&server.scene->tree.node);
+	teardown_server(&server);
+}
+
 static void test_new_scratchpad_starts_hidden(void) {
 	struct shale_server server;
 	setup_server(&server, 400, 300);
@@ -2570,6 +2599,7 @@ int main(void) {
 	test_presel_live_retile();
 	test_presel_overlay_mode_skips_retile();
 	test_move_toplevel_clears_presel_receptacle();
+	test_hidden_tiled_move_stays_hidden();
 
 	if (failures > 0) {
 		fprintf(stderr, "%d failure(s)\n", failures);
