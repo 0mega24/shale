@@ -703,7 +703,12 @@ void shale_tree_remove_floating_toplevel(struct shale_server *server,
 	if (toplevel == NULL || toplevel->node == NULL) {
 		return;
 	}
+	struct shale_desktop *d = shale_focused_desktop(server);
 	if (toplevel->floating_entry != NULL) {
+		/* Read the owner before the entry is freed. */
+		if (toplevel->floating_entry->desktop != NULL) {
+			d = toplevel->floating_entry->desktop;
+		}
 		wl_list_remove(&toplevel->floating_entry->link);
 		free(toplevel->floating_entry);
 		toplevel->floating_entry = NULL;
@@ -714,7 +719,7 @@ void shale_tree_remove_floating_toplevel(struct shale_server *server,
 	free(toplevel->node);
 	toplevel->node = NULL;
 
-	emit_node_remove(server, shale_focused_desktop(server), removed_id);
+	emit_node_remove(server, d, removed_id);
 }
 
 void shale_tree_insert_receptacle(struct shale_server *server) {

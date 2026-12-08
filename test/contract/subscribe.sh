@@ -33,3 +33,29 @@ fi
 kill "$SUB_PID" 2>/dev/null
 SUB_PID=""
 "$SHALEC_BIN" desktop -l tiled || fail "desktop -l tiled (restore after terse) failed"
+
+# shale-y9w.16: a floating window that closes reports its own desktop, not the focused one.
+add_monitor
+"$SHALEC_BIN" monitor -f HEADLESS-2 || fail "node_remove floating: monitor -f HEADLESS-2 failed"
+>"$SUB_OUT"
+"$SHALEC_BIN" subscribe node_add node_remove >"$SUB_OUT" 2>&1 &
+SUB_PID=$!
+subscribe_ready "$SUB_PID"
+SHALE_HEADLESS_APP_ID=NodeRemoveFloat "$HEADLESS_CLIENT_BIN" >"$CLIENT_LOG" 2>&1 &
+CLIENT_PID=$!
+wait_for_mapped_client "$CLIENT_LOG" 10 || cat "$SHALE_LOG" >&2
+wait_until "subscribe never saw node_add on HEADLESS-2" 5 grep -q '^node_add ' "$SUB_OUT"
+add_desk=$(awk '/^node_add /{print $3; exit}' "$SUB_OUT")
+float_id=$("$SHALEC_BIN" query -N -n focused)
+"$SHALEC_BIN" node "$float_id" -t floating || fail "node -t floating for node_remove case failed"
+"$SHALEC_BIN" monitor -f HEADLESS-1 || fail "node_remove floating: monitor -f HEADLESS-1 failed"
+"$SHALEC_BIN" node "$float_id" -c || fail "node -c on floating window on HEADLESS-2 failed"
+wait_until "subscribe never saw node_remove for the floating window" 5 grep -q '^node_remove ' "$SUB_OUT"
+remove_desk=$(awk '/^node_remove /{print $3; exit}' "$SUB_OUT")
+[ "$remove_desk" = "$add_desk" ] ||
+	fail "node_remove reported desktop $remove_desk, expected the window's desktop $add_desk"
+kill "$SUB_PID" 2>/dev/null
+wait "$SUB_PID" 2>/dev/null || true
+SUB_PID=""
+kill "$CLIENT_PID" 2>/dev/null
+CLIENT_PID=""
