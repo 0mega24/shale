@@ -203,16 +203,35 @@ with tempfile.TemporaryDirectory(prefix='shale-desktop-protocols-') as runtime:
             def released():
                 command('pointer-status')
                 return client_log.read_text().rsplit('constraint active=', 1)[1].startswith('0')
+            # A tiled target on the hidden desktop for the reinsert case.
+            ipc('desktop', '-f', 'pointer-away')
+            other, other_log = start('DESKTOP_PROTOCOL_CLIENT_BIN', 'other')
+            wait_for(other, other_log, 'ready')
+            other_id = next(w['id'] for w in json.loads(ipc('query', '--windows'))
+                            if w['id'] != window['id'])
             # Hiding the window that holds a lock or confine releases it
             # without pointer motion.
-            for constraint, hide in (('lock', ('desktop', '-f', 'pointer-away')),
-                                     ('confine', ('desktop', '-f', 'pointer-away')),
-                                     ('lock', ('node', window['id'], '-d', 'pointer-away'))):
+            for constraint, hide, restore in (
+                    ('lock', ('node', window['id'], '-g', 'hidden=on'),
+                     ('node', window['id'], '-g', 'hidden=off')),
+                    ('lock', ('node', window['id'], '-n', other_id),
+                     ('node', window['id'], '-d', origin)),
+                    ('lock', ('node', window['id'], '-d', 'pointer-away'), None)):
                 ipc('desktop', '-f', origin)
+                # The hide fade of the other window ends in a rebase; let it end first.
+                wait_until(lambda: not any(w['visible'] for w in json.loads(ipc('query', '--windows'))
+                                           if w['id'] == other_id), 5, 'other window hidden')
                 command('pointer-' + constraint)
                 ipc(*hide)
-                wait_until(released, 5, lambda: client_log.read_text()[-4000:])
+                wait_until(released, 5, lambda: (hide, client_log.read_text()[-4000:]))
                 command('pointer-release')
+                if restore:
+                    ipc(*restore)
+            other.stdin.write('quit\n')
+            other.stdin.flush()
+            wait_until(lambda: all(w['id'] != other_id
+                                   for w in json.loads(ipc('query', '--windows'))), 5,
+                       lambda: ipc('query', '--windows'))
             command('keyboard-keepalive')
             window = next(w for w in json.loads(ipc('query', '--windows'))
                           if w['app_id'] == 'desktop-protocol-test')
