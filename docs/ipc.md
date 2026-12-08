@@ -112,6 +112,7 @@ selector grammar unchanged.
 | `west` / `east` / `north` / `south` | directional, node selectors only |
 | `<NAME>` | an explicit desktop or monitor name |
 | `<NAME>.local` | scoped to the current monitor/desktop |
+| `0x<ID>` | a desktop by its id (a window's `desktop.id` in `query --windows`) on any monitor; reaches a guest desktop that shares its name after an unplug |
 | `<MONITOR>/<NAME>` | a desktop name scoped to an explicit monitor; the monitor part may also be `focused`, `next`, `prev`, or an ordinal such as `^2` |
 | `.<modifier>` | a filter, e.g. `.floating`, `.tiled`, `.hidden`, `.urgent`, `.leaf`, `.window` |
 | `.[~\|!]<modifier>` | per-segment negation: prefix any dot-chained modifier with `~` or `!` (both accepted) to require it be false, e.g. `next.local.leaf.!hidden.!scratch` or `focused.~tiled` |
