@@ -3,251 +3,202 @@
 
 #include "shale.h"
 
-enum shale_anim_profile {
-	ANIM_PROFILE_DEFAULT,
-	ANIM_PROFILE_APPEAR,
-	ANIM_PROFILE_SLIDE_RIGHT,
-	ANIM_PROFILE_SLIDE_UP,
-	ANIM_PROFILE_SKIPPY,
-	ANIM_PROFILE_NONE,
-};
-
 #define CURVE_LINEAR {.kind = SHALE_CURVE_LINEAR}
 #define CURVE_EASE_OUT {.kind = SHALE_CURVE_EASE_OUT_SMOOTHSTEP}
 #define CURVE_OPEN {.kind = SHALE_CURVE_CUBIC_BEZIER, .x1 = 0.75, .y1 = 1.5, .x2 = 0.25, .y2 = 1.0}
 #define CURVE_CLOSE {.kind = SHALE_CURVE_CUBIC_BEZIER, .x1 = 0.5, .y1 = 1.25, .x2 = 0.75, .y2 = 0.9}
 
-static const struct shale_anim_profile_def profiles[] = {
-    [ANIM_PROFILE_DEFAULT] =
-	{
-	    .open =
-		{
-		    .tracks = SHALE_ANIM_TRACK_OPACITY | SHALE_ANIM_TRACK_SCALE,
-		    .duration_ms = 400,
-		    .curve = CURVE_OPEN,
-		    .opacity_from = 0.0,
-		    .opacity_to = 1.0,
-		    .scale_from = 0.6,
-		},
-	    .show =
-		{
-		    .tracks = SHALE_ANIM_TRACK_OPACITY | SHALE_ANIM_TRACK_SCALE,
-		    .duration_ms = 400,
-		    .curve = CURVE_OPEN,
-		    .opacity_from = 0.0,
-		    .opacity_to = 1.0,
-		    .scale_from = 0.6,
-		},
-	    .hide =
-		{
-		    .tracks = SHALE_ANIM_TRACK_OPACITY | SHALE_ANIM_TRACK_SCALE,
-		    .duration_ms = 200,
-		    .curve = CURVE_CLOSE,
-		    .opacity_from = 1.0,
-		    .opacity_to = 0.0,
-		    .scale_from = 0.6,
-		},
-	    .close =
-		{
-		    .tracks = SHALE_ANIM_TRACK_OPACITY | SHALE_ANIM_TRACK_SCALE,
-		    .duration_ms = 200,
-		    .curve = CURVE_CLOSE,
-		    .opacity_from = 1.0,
-		    .opacity_to = 0.0,
-		    .scale_from = 0.6,
-		},
-	    .geometry =
-		{
-		    .tracks = SHALE_ANIM_TRACK_SCALE,
-		    .duration_ms = 200,
-		    .curve = CURVE_LINEAR,
-		},
-	},
-    [ANIM_PROFILE_APPEAR] =
-	{
-	    .open =
-		{
-		    .tracks = SHALE_ANIM_TRACK_OPACITY,
-		    .duration_ms = 120,
-		    .curve = CURVE_EASE_OUT,
-		    .opacity_from = 0.0,
-		    .opacity_to = 1.0,
-		},
-	    .show =
-		{
-		    .tracks = SHALE_ANIM_TRACK_OPACITY,
-		    .duration_ms = 120,
-		    .curve = CURVE_EASE_OUT,
-		    .opacity_from = 0.0,
-		    .opacity_to = 1.0,
-		},
-	    .hide =
-		{
-		    .tracks = SHALE_ANIM_TRACK_OPACITY,
-		    .duration_ms = 120,
-		    .curve = CURVE_EASE_OUT,
-		    .opacity_from = 1.0,
-		    .opacity_to = 0.0,
-		},
-	    .close =
-		{
-		    .tracks = SHALE_ANIM_TRACK_OPACITY,
-		    .duration_ms = 120,
-		    .curve = CURVE_EASE_OUT,
-		    .opacity_from = 1.0,
-		    .opacity_to = 0.0,
-		},
-	    .geometry =
-		{0}, /* bars/lockscreens shouldn't visually tween position */
-	},
-    [ANIM_PROFILE_SLIDE_RIGHT] =
-	{
-	    .open =
-		{
-		    .tracks = SHALE_ANIM_TRACK_OPACITY | SHALE_ANIM_TRACK_SCALE,
-		    .duration_ms = 250,
-		    .curve = CURVE_EASE_OUT,
-		    .opacity_from = 0.0,
-		    .opacity_to = 1.0,
-		    .scale_from = 1.0,
-		    .offset_dx = 60,
-		    .offset_dy = 0,
-		},
-	    .show =
-		{
-		    .tracks = SHALE_ANIM_TRACK_OPACITY | SHALE_ANIM_TRACK_SCALE,
-		    .duration_ms = 250,
-		    .curve = CURVE_EASE_OUT,
-		    .opacity_from = 0.0,
-		    .opacity_to = 1.0,
-		    .scale_from = 1.0,
-		    .offset_dx = 60,
-		    .offset_dy = 0,
-		},
-	    .hide =
-		{
-		    .tracks = SHALE_ANIM_TRACK_OPACITY | SHALE_ANIM_TRACK_SCALE,
-		    .duration_ms = 200,
-		    .curve = CURVE_EASE_OUT,
-		    .opacity_from = 1.0,
-		    .opacity_to = 0.0,
-		    .scale_from = 1.0,
-		    .offset_dx = 60,
-		    .offset_dy = 0,
-		},
-	    .close =
-		{
-		    .tracks = SHALE_ANIM_TRACK_OPACITY | SHALE_ANIM_TRACK_SCALE,
-		    .duration_ms = 200,
-		    .curve = CURVE_EASE_OUT,
-		    .opacity_from = 1.0,
-		    .opacity_to = 0.0,
-		    .scale_from = 1.0,
-		    .offset_dx = 60,
-		    .offset_dy = 0,
-		},
-	    .geometry = {0},
-	},
-    [ANIM_PROFILE_SLIDE_UP] =
-	{
-	    .open =
-		{
-		    .tracks = SHALE_ANIM_TRACK_OPACITY | SHALE_ANIM_TRACK_SCALE,
-		    .duration_ms = 150,
-		    .curve = CURVE_EASE_OUT,
-		    .opacity_from = 0.0,
-		    .opacity_to = 1.0,
-		    .scale_from = 1.0,
-		    .offset_dx = 0,
-		    .offset_dy = 20,
-		},
-	    .show =
-		{
-		    .tracks = SHALE_ANIM_TRACK_OPACITY | SHALE_ANIM_TRACK_SCALE,
-		    .duration_ms = 150,
-		    .curve = CURVE_EASE_OUT,
-		    .opacity_from = 0.0,
-		    .opacity_to = 1.0,
-		    .scale_from = 1.0,
-		    .offset_dx = 0,
-		    .offset_dy = 20,
-		},
-	    .hide =
-		{
-		    .tracks = SHALE_ANIM_TRACK_OPACITY | SHALE_ANIM_TRACK_SCALE,
-		    .duration_ms = 150,
-		    .curve = CURVE_EASE_OUT,
-		    .opacity_from = 1.0,
-		    .opacity_to = 0.0,
-		    .scale_from = 1.0,
-		    .offset_dx = 0,
-		    .offset_dy = 20,
-		},
-	    .close =
-		{
-		    .tracks = SHALE_ANIM_TRACK_OPACITY | SHALE_ANIM_TRACK_SCALE,
-		    .duration_ms = 150,
-		    .curve = CURVE_EASE_OUT,
-		    .opacity_from = 1.0,
-		    .opacity_to = 0.0,
-		    .scale_from = 1.0,
-		    .offset_dx = 0,
-		    .offset_dy = 20,
-		},
-	    .geometry = {0},
-	},
-    [ANIM_PROFILE_SKIPPY] =
-	{
-	    .open =
-		{
-		    .tracks = SHALE_ANIM_TRACK_OPACITY | SHALE_ANIM_TRACK_SCALE,
-		    .duration_ms = 200,
-		    .curve = CURVE_EASE_OUT,
-		    .opacity_from = 0.0,
-		    .opacity_to = 1.0,
-		    .scale_from = 0.8,
-		},
-	    .show =
-		{
-		    .tracks = SHALE_ANIM_TRACK_OPACITY | SHALE_ANIM_TRACK_SCALE,
-		    .duration_ms = 200,
-		    .curve = CURVE_EASE_OUT,
-		    .opacity_from = 0.0,
-		    .opacity_to = 1.0,
-		    .scale_from = 0.8,
-		},
-	    .hide =
-		{
-		    .tracks = SHALE_ANIM_TRACK_OPACITY,
-		    .duration_ms = 150,
-		    .curve = CURVE_EASE_OUT,
-		    .opacity_from = 1.0,
-		    .opacity_to = 0.0,
-		},
-	    .close =
-		{
-		    .tracks = SHALE_ANIM_TRACK_OPACITY | SHALE_ANIM_TRACK_SCALE,
-		    .duration_ms = 200,
-		    .curve = CURVE_EASE_OUT,
-		    .opacity_from = 1.0,
-		    .opacity_to = 0.0,
-		    .scale_from = 0.8,
-		},
-	    .geometry =
-		{
-		    .tracks = SHALE_ANIM_TRACK_SCALE,
-		    .duration_ms = 150,
-		    .curve = CURVE_LINEAR,
-		},
-	},
-    [ANIM_PROFILE_NONE] =
-	{
-	    .open = {0},
-	    .show = {0},
-	    .hide = {0},
-	    .close = {0},
-	    .geometry = {0},
-	},
+/* One row per built-in profile. open and show always share one spec. */
+struct builtin_profile {
+	const char *name;
+	struct shale_anim_kind_spec open_show;
+	struct shale_anim_kind_spec hide;
+	struct shale_anim_kind_spec close;
+	struct shale_anim_kind_spec geometry;
+};
+
+static const struct builtin_profile builtins[] = {
+    {
+	.name = "default",
+	.open_show =
+	    {
+		.tracks = SHALE_ANIM_TRACK_OPACITY | SHALE_ANIM_TRACK_SCALE,
+		.duration_ms = 400,
+		.curve = CURVE_OPEN,
+		.opacity_from = 0.0,
+		.opacity_to = 1.0,
+		.scale_from = 0.6,
+	    },
+	.hide =
+	    {
+		.tracks = SHALE_ANIM_TRACK_OPACITY | SHALE_ANIM_TRACK_SCALE,
+		.duration_ms = 200,
+		.curve = CURVE_CLOSE,
+		.opacity_from = 1.0,
+		.opacity_to = 0.0,
+		.scale_from = 0.6,
+	    },
+	.close =
+	    {
+		.tracks = SHALE_ANIM_TRACK_OPACITY | SHALE_ANIM_TRACK_SCALE,
+		.duration_ms = 200,
+		.curve = CURVE_CLOSE,
+		.opacity_from = 1.0,
+		.opacity_to = 0.0,
+		.scale_from = 0.6,
+	    },
+	.geometry =
+	    {
+		.tracks = SHALE_ANIM_TRACK_SCALE,
+		.duration_ms = 200,
+		.curve = CURVE_LINEAR,
+	    },
+    },
+    {
+	.name = "appear",
+	.open_show =
+	    {
+		.tracks = SHALE_ANIM_TRACK_OPACITY,
+		.duration_ms = 120,
+		.curve = CURVE_EASE_OUT,
+		.opacity_from = 0.0,
+		.opacity_to = 1.0,
+	    },
+	.hide =
+	    {
+		.tracks = SHALE_ANIM_TRACK_OPACITY,
+		.duration_ms = 120,
+		.curve = CURVE_EASE_OUT,
+		.opacity_from = 1.0,
+		.opacity_to = 0.0,
+	    },
+	.close =
+	    {
+		.tracks = SHALE_ANIM_TRACK_OPACITY,
+		.duration_ms = 120,
+		.curve = CURVE_EASE_OUT,
+		.opacity_from = 1.0,
+		.opacity_to = 0.0,
+	    },
+	/* bars/lockscreens shouldn't visually tween position */
+	.geometry = {0},
+    },
+    {
+	.name = "slide-right",
+	.open_show =
+	    {
+		.tracks = SHALE_ANIM_TRACK_OPACITY | SHALE_ANIM_TRACK_SCALE,
+		.duration_ms = 250,
+		.curve = CURVE_EASE_OUT,
+		.opacity_from = 0.0,
+		.opacity_to = 1.0,
+		.scale_from = 1.0,
+		.offset_dx = 60,
+		.offset_dy = 0,
+	    },
+	.hide =
+	    {
+		.tracks = SHALE_ANIM_TRACK_OPACITY | SHALE_ANIM_TRACK_SCALE,
+		.duration_ms = 200,
+		.curve = CURVE_EASE_OUT,
+		.opacity_from = 1.0,
+		.opacity_to = 0.0,
+		.scale_from = 1.0,
+		.offset_dx = 60,
+		.offset_dy = 0,
+	    },
+	.close =
+	    {
+		.tracks = SHALE_ANIM_TRACK_OPACITY | SHALE_ANIM_TRACK_SCALE,
+		.duration_ms = 200,
+		.curve = CURVE_EASE_OUT,
+		.opacity_from = 1.0,
+		.opacity_to = 0.0,
+		.scale_from = 1.0,
+		.offset_dx = 60,
+		.offset_dy = 0,
+	    },
+	.geometry = {0},
+    },
+    {
+	.name = "slide-up",
+	.open_show =
+	    {
+		.tracks = SHALE_ANIM_TRACK_OPACITY | SHALE_ANIM_TRACK_SCALE,
+		.duration_ms = 150,
+		.curve = CURVE_EASE_OUT,
+		.opacity_from = 0.0,
+		.opacity_to = 1.0,
+		.scale_from = 1.0,
+		.offset_dx = 0,
+		.offset_dy = 20,
+	    },
+	.hide =
+	    {
+		.tracks = SHALE_ANIM_TRACK_OPACITY | SHALE_ANIM_TRACK_SCALE,
+		.duration_ms = 150,
+		.curve = CURVE_EASE_OUT,
+		.opacity_from = 1.0,
+		.opacity_to = 0.0,
+		.scale_from = 1.0,
+		.offset_dx = 0,
+		.offset_dy = 20,
+	    },
+	.close =
+	    {
+		.tracks = SHALE_ANIM_TRACK_OPACITY | SHALE_ANIM_TRACK_SCALE,
+		.duration_ms = 150,
+		.curve = CURVE_EASE_OUT,
+		.opacity_from = 1.0,
+		.opacity_to = 0.0,
+		.scale_from = 1.0,
+		.offset_dx = 0,
+		.offset_dy = 20,
+	    },
+	.geometry = {0},
+    },
+    {
+	.name = "skippy",
+	.open_show =
+	    {
+		.tracks = SHALE_ANIM_TRACK_OPACITY | SHALE_ANIM_TRACK_SCALE,
+		.duration_ms = 200,
+		.curve = CURVE_EASE_OUT,
+		.opacity_from = 0.0,
+		.opacity_to = 1.0,
+		.scale_from = 0.8,
+	    },
+	.hide =
+	    {
+		.tracks = SHALE_ANIM_TRACK_OPACITY,
+		.duration_ms = 150,
+		.curve = CURVE_EASE_OUT,
+		.opacity_from = 1.0,
+		.opacity_to = 0.0,
+	    },
+	.close =
+	    {
+		.tracks = SHALE_ANIM_TRACK_OPACITY | SHALE_ANIM_TRACK_SCALE,
+		.duration_ms = 200,
+		.curve = CURVE_EASE_OUT,
+		.opacity_from = 1.0,
+		.opacity_to = 0.0,
+		.scale_from = 0.8,
+	    },
+	.geometry =
+	    {
+		.tracks = SHALE_ANIM_TRACK_SCALE,
+		.duration_ms = 150,
+		.curve = CURVE_LINEAR,
+	    },
+    },
+    {
+	.name = "none",
+	.open_show = {0},
+	.hide = {0},
+	.close = {0},
+	.geometry = {0},
+    },
 };
 
 struct shale_anim_profile_entry {
@@ -255,12 +206,6 @@ struct shale_anim_profile_entry {
 	struct shale_anim_profile_def def;
 	bool from_lua;
 	struct wl_list link;
-};
-
-static const char *builtin_names[] = {
-    [ANIM_PROFILE_DEFAULT] = "default",		[ANIM_PROFILE_APPEAR] = "appear",
-    [ANIM_PROFILE_SLIDE_RIGHT] = "slide-right", [ANIM_PROFILE_SLIDE_UP] = "slide-up",
-    [ANIM_PROFILE_SKIPPY] = "skippy",		[ANIM_PROFILE_NONE] = "none",
 };
 
 static struct shale_anim_profile_entry *find_entry(struct shale_server *server, const char *name) {
@@ -283,10 +228,17 @@ void shale_anim_profile_store_finish(struct shale_server *server) {
 
 void shale_anim_profile_store_reset(struct shale_server *server) {
 	shale_anim_profile_store_finish(server);
-	for (size_t i = 0; i < sizeof(builtin_names) / sizeof(builtin_names[0]); i++) {
+	for (size_t i = 0; i < sizeof(builtins) / sizeof(builtins[0]); i++) {
+		const struct builtin_profile *b = &builtins[i];
 		struct shale_anim_profile_entry *entry = shale_xcalloc(1, sizeof(*entry));
-		snprintf(entry->name, sizeof(entry->name), "%s", builtin_names[i]);
-		entry->def = profiles[i];
+		snprintf(entry->name, sizeof(entry->name), "%s", b->name);
+		entry->def = (struct shale_anim_profile_def){
+		    .open = b->open_show,
+		    .show = b->open_show,
+		    .hide = b->hide,
+		    .close = b->close,
+		    .geometry = b->geometry,
+		};
 		entry->from_lua = false;
 		wl_list_insert(server->anim_profiles.prev, &entry->link);
 	}
