@@ -109,25 +109,6 @@ static const struct zwp_pointer_gesture_pinch_v1_listener pinch_listener = {
     .begin = pinch_begin, .update = pinch_update, .end = pinch_end};
 static const struct zwp_pointer_gesture_hold_v1_listener hold_listener = {.begin = hold_begin,
 									  .end = hold_end};
-/* NOLINTBEGIN(bugprone-easily-swappable-parameters): fixed by libwayland */
-static void pointer_enter(void *d, struct wl_pointer *p, uint32_t serial, struct wl_surface *s,
-			  wl_fixed_t x, wl_fixed_t y) {
-	/* NOLINTEND(bugprone-easily-swappable-parameters) */
-	(void)d;
-	(void)p;
-	(void)serial;
-	(void)s;
-	(void)x;
-	(void)y;
-}
-static void pointer_leave(void *d, struct wl_pointer *p, uint32_t serial, struct wl_surface *s) {
-	(void)d;
-	(void)p;
-	(void)serial;
-	(void)s;
-}
-static const struct wl_pointer_listener pointer_listener = {.enter = pointer_enter,
-							    .leave = pointer_leave};
 static int child(struct harness_fds fds) {
 	int ready = fds.ready, go = fds.go;
 	static struct harness_conn conn = {.seat_version = 1,
@@ -139,7 +120,7 @@ static int child(struct harness_fds fds) {
 	struct wl_display *display = conn.display;
 	struct zwp_pointer_gestures_v1 *manager = conn.extra;
 	struct wl_pointer *pointer = wl_seat_get_pointer(conn.seat);
-	wl_pointer_add_listener(pointer, &pointer_listener, NULL);
+	wl_pointer_add_listener(pointer, &harness_pointer_listener, NULL);
 	struct zwp_pointer_gesture_swipe_v1 *swipe =
 	    zwp_pointer_gestures_v1_get_swipe_gesture(manager, pointer);
 	zwp_pointer_gesture_swipe_v1_add_listener(swipe, &swipe_listener, NULL);

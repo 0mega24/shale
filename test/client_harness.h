@@ -55,6 +55,9 @@ bool harness_start(struct client_harness *h, struct shale_server *server, unsign
 bool harness_wait_ready(struct client_harness *h, struct wl_display *display);
 bool harness_go(struct client_harness *h, struct wl_display *display);
 
+/* Ignores pointer enter and leave. A test that needs them adds its own listener. */
+extern const struct wl_pointer_listener harness_pointer_listener;
+
 /* Waits for the child (SIGKILL after 5 s), closes the pipes and removes the
  * surface listener. True when the child exited with status 0. */
 bool harness_finish(struct client_harness *h, struct wl_display *display);

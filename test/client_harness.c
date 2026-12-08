@@ -29,6 +29,26 @@ static void remove_global(void *d, struct wl_registry *r, uint32_t id) {
 static const struct wl_registry_listener registry_listener = {.global = global,
 							      .global_remove = remove_global};
 
+/* NOLINTBEGIN(bugprone-easily-swappable-parameters): fixed by libwayland */
+static void pointer_enter(void *d, struct wl_pointer *p, uint32_t serial, struct wl_surface *s,
+			  wl_fixed_t x, wl_fixed_t y) {
+	/* NOLINTEND(bugprone-easily-swappable-parameters) */
+	(void)d;
+	(void)p;
+	(void)serial;
+	(void)s;
+	(void)x;
+	(void)y;
+}
+static void pointer_leave(void *d, struct wl_pointer *p, uint32_t serial, struct wl_surface *s) {
+	(void)d;
+	(void)p;
+	(void)serial;
+	(void)s;
+}
+const struct wl_pointer_listener harness_pointer_listener = {.enter = pointer_enter,
+							     .leave = pointer_leave};
+
 bool harness_conn_open(struct harness_conn *c, int fd) {
 	c->display = wl_display_connect_to_fd(fd);
 	if (!c->display) {
