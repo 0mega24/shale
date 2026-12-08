@@ -636,9 +636,12 @@ void shale_tree_remove_toplevel(struct shale_server *server, struct shale_toplev
 
 	emit_node_remove(server, d, removed_id);
 	shale_tree_relayout_monitor(server, d->monitor);
-	if (removed_focus && d->monitor != NULL && d->monitor->desk == d && d->focus != NULL &&
-	    d->focus->client != NULL) {
-		shale_focus_toplevel(d->focus->client, shale_toplevel_surface(d->focus->client));
+	if (removed_focus && d->monitor != NULL && d->monitor->desk == d) {
+		/* The last tiled window can leave only floating windows to inherit focus. */
+		struct shale_toplevel *target = shale_desktop_focus_target(server, d);
+		if (target != NULL) {
+			shale_focus_toplevel(target, shale_toplevel_surface(target));
+		}
 	}
 }
 
