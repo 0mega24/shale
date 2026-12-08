@@ -1027,6 +1027,22 @@ void shale_tree_swap_clients(struct shale_server *server, struct shale_node *a,
 	if (ta != NULL) {
 		ta->node = b;
 	}
+	/* A swap across a shown and a hidden desktop moves the drawn state with the client. */
+	bool rebase = false;
+	struct shale_toplevel *moved[] = {tb, ta};
+	struct shale_desktop *dest[] = {desktop_a, desktop_b};
+	for (size_t i = 0; i < 2; i++) {
+		if (moved[i] == NULL || moved[i]->scene_tree == NULL || dest[i] == NULL) {
+			continue;
+		}
+		bool visible = dest[i]->monitor != NULL && dest[i]->monitor->desk == dest[i] &&
+			       !(moved[i]->node->flags & NODE_FLAG_HIDDEN);
+		rebase |= moved[i]->scene_tree->node.enabled && !visible;
+		wlr_scene_node_set_enabled(&moved[i]->scene_tree->node, visible);
+	}
+	if (rebase) {
+		shale_pointer_rebase(server);
+	}
 	if (desktop_a != NULL) {
 		shale_tree_relayout_monitor(server, desktop_a->monitor);
 	}

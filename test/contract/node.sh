@@ -415,6 +415,29 @@ sys.exit(0 if all(want[k] in vals for k, vals in seen.items()) else 1)
 		EXPECT_FAIL_CONTAINS="no matching node to focus"
 		expect_fail "node -f focused.~tiled" "$SHALEC_BIN" node -f focused.~tiled
 
+		# node -s across a shown and a hidden desktop moves the drawn state with the clients (shale-brh).
+		window_visible_is() {
+			"$SHALEC_BIN" query --windows | python3 -c '
+import json, sys
+sys.exit(0 if any(w["id"] == sys.argv[1] and str(w["visible"]).lower() == sys.argv[2]
+                  for w in json.load(sys.stdin)) else 1)
+' "$1" "$2"
+		}
+		"$SHALEC_BIN" monitor -a chat || fail "monitor -a chat (for cross-desktop node -s) failed"
+		"$SHALEC_BIN" node "$id_b" -d chat || fail "node $id_b -d chat (cross-desktop node -s) failed"
+		wait_until "node -d chat should hide $id_b" 5 window_visible_is "$id_b" false
+		# The moved client of the target gets focus, so target the hidden one: chat stays hidden.
+		"$SHALEC_BIN" node "$id_b" -s "$id_a" || fail "node $id_b -s $id_a (cross-desktop swap) failed"
+		wait_until "node -s: the client swapped onto the shown desktop must be drawn" 5 \
+			window_visible_is "$id_a" true
+		wait_until "node -s: the client swapped onto the hidden desktop must not be drawn" 5 \
+			window_visible_is "$id_b" false
+		"$SHALEC_BIN" node "$id_b" -s "$id_a" || fail "node $id_b -s $id_a (swap back) failed"
+		"$SHALEC_BIN" node "$id_b" -d phase3 || fail "node $id_b -d phase3 (restore) failed"
+		"$SHALEC_BIN" desktop -f chat || fail "desktop -f chat (to remove it empty) failed"
+		"$SHALEC_BIN" desktop -r || fail "desktop -r chat (cleanup) failed"
+		"$SHALEC_BIN" desktop -f phase3 || fail "desktop -f phase3 restore (after cross-desktop swap) failed"
+
 		"$SHALEC_BIN" node -f "$id_a" || fail "node -f $id_a (re-focus before swap/swallow) failed"
 		"$SHALEC_BIN" node -s "$id_b" || fail "node -s $id_b (swap) failed"
 		# node -s swaps which client's surface backs id_a/id_b, and
