@@ -480,10 +480,8 @@ void shale_unlink_from_tree(struct shale_server *server, struct shale_desktop *d
 	free(p);
 
 	if (d->focus == n) {
-		d->focus = shale_first_extrema(b);
-		if (d->focus == NULL) {
-			d->focus = shale_history_last_node(n);
-		}
+		struct shale_toplevel *recent = shale_focus_history_tiled(server, d, n->client);
+		d->focus = recent != NULL ? recent->node : shale_first_extrema(b);
 	}
 }
 

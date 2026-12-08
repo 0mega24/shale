@@ -589,6 +589,14 @@ static void fallback_visit(struct shale_node *n, void *data) {
 	}
 }
 
+struct shale_toplevel *shale_focus_history_tiled(struct shale_server *server,
+						 struct shale_desktop *desktop,
+						 struct shale_toplevel *leaving) {
+	struct fallback_search search = {.server = server, .leaving = leaving, .desktop = desktop};
+	shale_history_for_each(fallback_visit, &search);
+	return search.found;
+}
+
 void shale_focus_fallback(struct shale_server *server, struct shale_toplevel *leaving) {
 	if (server->focused_toplevel != leaving) {
 		return;
@@ -615,7 +623,7 @@ void shale_focus_fallback(struct shale_server *server, struct shale_toplevel *le
 		search.found = parent;
 	}
 	if (search.found == NULL && search.desktop != NULL) {
-		shale_history_for_each(fallback_visit, &search);
+		search.found = shale_focus_history_tiled(server, search.desktop, leaving);
 		/* Focus moves floating entries to the tail: newest last. */
 		struct shale_floating_entry *entry;
 		wl_list_for_each_reverse(entry, &server->floating.entries, link) {
