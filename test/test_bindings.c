@@ -391,15 +391,16 @@ static void test_binding_repeat_until_release(void) {
 	for (int i = 0; i < 5; i++) {
 		wl_event_loop_dispatch(loop, 30);
 	}
-	CHECK(marker_size("repeat") >= 2);
+	/* Count forks, not marker bytes: a child forked before the release can
+	 * still write its marker after it under load. */
+	CHECK(wl_list_length(&server.children) >= 2);
 
 	CHECK(shale_bindings_handle_key(&server, WLR_MODIFIER_LOGO, left, true, &replay));
-	usleep(100000);
-	int after_release = marker_size("repeat");
+	int after_release = wl_list_length(&server.children);
 	for (int i = 0; i < 3; i++) {
 		wl_event_loop_dispatch(loop, 30);
 	}
-	CHECK(marker_size("repeat") == after_release);
+	CHECK(wl_list_length(&server.children) == after_release);
 
 	/* Modal input routing may consume the physical release before the
 	 * binding matcher sees it. The input layer uses this explicit cleanup
