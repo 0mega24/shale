@@ -80,6 +80,11 @@ with tempfile.TemporaryDirectory(prefix='shale-desktop-protocols-') as runtime:
         write_config(env, 'profile("slow-open", {open = {duration_ms = 60000, tracks = {"scale"},'
                           ' scale_from = 0.5, curve = "linear"}})\n')
 
+    if case == 'transient-seat':
+        # The open animation stretches the 100x100 buffer over the tile; when it ends early in the
+        # pointer scan, the click hit-test misses the entered point (shale-7pl).
+        write_config(env, 'config("animation.profile", "none")\n')
+
     if case == 'content-crop':
         write_config(env, 'config("border_width", 0)\n'
                           'config("corner.radius", 0)\n'
