@@ -252,19 +252,44 @@ int main(void) {
 		fprintf(stderr, "layer_shell_client: failed to create surface\n");
 		return 1;
 	}
-	/* SHALE_LAYER_EMPTY_COMMITS=N: a bottom-layer widget; see blur_cache_commits.sh. */
+	enum zwlr_layer_shell_v1_layer layer = ZWLR_LAYER_SHELL_V1_LAYER_TOP;
+	const char *layer_env = getenv("SHALE_LAYER_LAYER");
+	if (layer_env != NULL) {
+		static const char *const names[] = {"background", "bottom", "top", "overlay"};
+		int found = -1;
+		for (int i = 0; i < 4; i++) {
+			if (strcmp(layer_env, names[i]) == 0) {
+				found = i;
+			}
+		}
+		if (found < 0) {
+			fprintf(stderr, "layer_shell_client: bad SHALE_LAYER_LAYER\n");
+			return 1;
+		}
+		layer = (enum zwlr_layer_shell_v1_layer)found;
+	}
+	const char *height_env = getenv("SHALE_LAYER_HEIGHT");
+	uint32_t height = 32;
+	if (height_env != NULL) {
+		char *end = NULL;
+		long parsed = strtol(height_env, &end, 10);
+		if (end == height_env || *end != '\0' || parsed <= 0) {
+			fprintf(stderr, "layer_shell_client: bad SHALE_LAYER_HEIGHT\n");
+			return 1;
+		}
+		height = (uint32_t)parsed;
+	}
+
+	/* SHALE_LAYER_EMPTY_COMMITS=N: recommit N times, no new buffer (blur_cache_commits.sh). */
 	const char *empty_commits = getenv("SHALE_LAYER_EMPTY_COMMITS");
 	struct zwlr_layer_surface_v1 *layer_surface =
-	    layer_shell_get_layer_surface(layer_shell, surface, output,
-					  empty_commits != NULL ? ZWLR_LAYER_SHELL_V1_LAYER_BOTTOM
-								: ZWLR_LAYER_SHELL_V1_LAYER_TOP,
-					  "shale-layer-smoke");
+	    layer_shell_get_layer_surface(layer_shell, surface, output, layer, "shale-layer-smoke");
 	layer_surface_add_listener(layer_surface, &layer_surface_listener, NULL);
-	layer_surface_set_size(layer_surface, 0, 32);
+	layer_surface_set_size(layer_surface, 0, height);
 	layer_surface_set_anchor(layer_surface, ZWLR_LAYER_SURFACE_V1_ANCHOR_TOP |
 						    ZWLR_LAYER_SURFACE_V1_ANCHOR_LEFT |
 						    ZWLR_LAYER_SURFACE_V1_ANCHOR_RIGHT);
-	layer_surface_set_exclusive_zone(layer_surface, 32);
+	layer_surface_set_exclusive_zone(layer_surface, (int32_t)height);
 	wl_surface_commit(surface);
 
 	while (!configured && wl_display_dispatch(display) != -1) {
