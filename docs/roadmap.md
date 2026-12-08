@@ -102,6 +102,14 @@ A change with a narrower gate can start when its prerequisite ids are closed.
 
 Each scope or gate change has a dated entry here. Design rationale is in [design notes](design-notes.md).
 
+### 2026-12-08: a monitor that leaves parks its desktops and gets them back (shale-y9w.7)
+
+When a monitor is unplugged and no role names a fallback, its desktops and their windows move to
+the focused monitor. When the same monitor returns, its desktops move back with their windows, in
+the old order, with the old visible desktop current; they replace the bootstrap ring. Desktop names
+may repeat on one monitor while guests are there; a guest desktop is selected by its id. Reason:
+the owner chose it; no window is lost or merged, and nothing is renamed.
+
 ### 2026-12-08: focus after close is most-recent-first (shale-fve.1, shale-fve.3)
 
 When the focused window closes, focus goes to the most recently used visible window on the same
