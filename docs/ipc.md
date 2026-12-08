@@ -1,6 +1,6 @@
 > Reference only. Current scope, implementation status and plans are kept in bd and `docs/roadmap.md`.
 
-# shale IPC specification (v2)
+# shale IPC specification
 
 This is the frozen wire-level and command-level contract for talking to
 the `shale` compositor. It is written to be implementable by someone who
@@ -11,8 +11,7 @@ wrong** — fix the code or open a dated amendment here, never silently
 diverge.
 
 Almost everything below already has a real, contract-tested implementation
-in the current tree (see the archived project notes); this rewrite freezes and
-versions what was previously an evolving reference doc, and folds in the
+in the current tree. This document freezes and versions that contract, and folds in the
 features that landed ad hoc (receptacles, void spaces, count-split, scoped
 config, per-window effect overrides) as first-class spec, not footnotes.
 
@@ -91,11 +90,10 @@ shape (additive JSON fields are not breaking — see §9). `shalec
 --protocol-version` prints it without connecting to a compositor. `wm -g`
 and every `subscribe` connection's first line implicitly assume the
 version the client was built against; there is currently no version
-negotiation handshake — a v2-speaking `shalec` against a pre-v2 `shale` is
+negotiation handshake — a `shalec` built for another protocol version is
 simply unsupported, matching how bspwm/bspc treat version skew.
 
-Current version: **2** (this document). Version 1 was the unversioned,
-unfrozen reference doc this replaces.
+Current version: **2** (this document).
 
 ## 4. Selectors
 
@@ -631,7 +629,7 @@ duration ints. The per-kind/per-track/curve breakdown (`"fade,140ms,easeOut"`-st
 this field once aspired to isn't exposed yet; `profile` plus the five legacy
 durations is the current introspection surface.
 
-### `query --effects` (scenefx-backed, v2 shape)
+### `query --effects` (scenefx-backed)
 
 ```json
 {
@@ -646,8 +644,8 @@ durations is the current introspection surface.
 }
 ```
 
-This replaces v1's shale-owned pass counters (`runs`/`skips`/`dirty`/
-`clean`/`damage_runs`/`damage_skips`) — under scenefx, damage tracking,
+Shale keeps no pass counters (`runs`/`skips`/`dirty`/`clean`/`damage_runs`/`damage_skips`).
+Under scenefx, damage tracking,
 blur and corner compositing are scenefx's responsibility, not shale's.
 `query --effects` reports configured state and what scenefx
 reports back (renderer, its own version string), not shale-side
@@ -731,7 +729,7 @@ JSON mode (`--json`), one object per line, same event set:
 
 `config_reload_error` fires on a `SIGUSR1` reload whenever the candidate
 `init.lua` fails to parse or run; the previous Lua-owned config/rule/bind
-state is left completely untouched (the archived project notes Phase 4 Stage 4a). It
+state is left completely untouched. It
 is not emitted for the initial startup load — a startup failure falls back
 silently (per requirement) to `/etc/xdg/shale/init.lua` and then a
 built-in default, logged to stderr only, since no IPC client can be
@@ -741,8 +739,7 @@ No ordering guarantee is made *between* distinct event types emitted for
 the same logical change beyond what's documented per-event; `report`
 always fires last for a given state change.
 
-`idle_state` fires on entering each `idle{}` stage (the archived project notes Phase 4
-Stage 4c) -- `state` is that stage's `action` string verbatim (`"dim"` or
+`idle_state` fires on entering each `idle{}` stage -- `state` is that stage's `action` string verbatim (`"dim"` or
 whatever command an escalation stage runs, e.g. `"swaylock"`) -- and once
 more with `state` `"active"` when input activity returns from any stage.
 `"dim"` is an internal scene-wide overlay; every other action spawns as a
@@ -759,7 +756,7 @@ logged at `WLR_INFO`; it is not silent.
 
 Status byte `1` (parse) vs `2` (execution) is the contract (§2); payload
 text is informational only, never parsed by a well-behaved client. There
-is no separate numeric error-code table in v2 — status byte + subject/verb
+is no separate numeric error-code table — status byte + subject/verb
 context is sufficient given the one-request-per-connection model, and a
 numeric code table adds a compatibility surface with no real consumer
 today. (Revisit if a client genuinely needs machine-readable error
@@ -986,7 +983,7 @@ the rule option `animation=<profile>` (highest precedence) select one of:
 | `none` | every kind disabled — today's pre-animation instant behavior |
 
 Only `default`'s durations come from a real picom config; the others are
-first-draft placeholders (see the archived project notes/plan history) pending
+first-draft placeholders pending
 tuning against real-world use.
 
 **Resolution precedence** (implemented by `shale_animation_resolve()` in
@@ -1058,7 +1055,7 @@ looks up its role and branches by policy:
 - `park`: the `shale_monitor` struct is kept alive with `output = NULL`
   and its desktop ring intact — it stays addressable by role/identity
   selector and its desktops are untouched, just not shown anywhere, until
-  the same identity reconnects (ordinary Phase 4/5 profile-driven
+  the same identity reconnects (ordinary profile-driven
   reconnect handling applies).
 - `collapse`: the disconnecting monitor's entire desktop ring is spliced
   onto a destination monitor — the role's configured fallback role's live
