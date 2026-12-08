@@ -1,6 +1,6 @@
 > Reference only. Current scope, implementation status and plans are kept in bd and `docs/roadmap.md`.
 
-# Architecture (v2, scenefx-based)
+# Architecture (scenefx-based)
 
 Everything lives in one process. The compositor owns the tree, the input
 grabs, the render loop, and the IPC socket. External programs affect
@@ -77,10 +77,9 @@ bookkeeping.
 windows, then floating windows (layer-ordered `below`/`normal`/`above`
 within that group), then scratchpad windows as the topmost managed group
 when visible, then layer-shell top/overlay, then session-lock, then drag
-icons. This mirrors the real ordering already validated in the v1 tree
-(`shale_scene_restack`) and is reasserted on focus change, relayout,
-state/layer change, layer-shell commit/map/unmap, session-lock map, and
-`node -A`.
+icons. `shale_scene_restack` enforces this order. It is reasserted on focus
+change, relayout, state/layer change, layer-shell commit/map/unmap,
+session-lock map, and `node -A`.
 
 ## Writes are point mutations, not repaints
 
@@ -105,7 +104,7 @@ What shale writes for rendering:
   correct layer tree.
 
 Everything else — damage, presentation timing, GL context, effect
-shaders — is scenefx and wlroots. `src/shaders/` does not exist in v2;
+shaders — is scenefx and wlroots. `src/shaders/` does not exist;
 there is nothing for it to hold.
 
 ## BSP tree design notes (carried forward, not reinvented)
@@ -152,8 +151,8 @@ footnotes.
 
 ## Module map
 
-This reflects the actual tree (`ls src/ src/ipc/`), not the v2 planning
-sketch. The sketch called for a standalone `server.c` and `tree_scene.c`;
+This reflects the actual tree (`ls src/ src/ipc/`), not the earlier
+design sketch. The sketch called for a standalone `server.c` and `tree_scene.c`;
 neither was split out — `main.c` kept session/seat/backend startup, and
 scene sync lives directly in `tree.c`/`surface.c` (see "Writes are point
 mutations" above). A standalone `util/` directory was never split out
