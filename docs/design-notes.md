@@ -174,6 +174,13 @@ because the monitor is freed at unplug and a monitor with no role has no other p
 desktop tagged before keeps its first home through a chained unplug. A permanent move
 (`move_to_fallback`) does not tag.
 
+When a monitor with the same identity returns (`shale_monitor_restore_home`), every desktop whose
+`home` is that identity moves back in ring order, and the one with `home_visible` becomes its
+visible desktop. The returning monitor first drops its empty desktops (the bootstrap and profile
+ones); a desktop with windows stays. A source monitor that lost its visible desktop shows another.
+Keyboard focus changes only when the focused window moved. A collapse role ends here too, so a
+chained collapse returns each desktop to its own monitor and not to a recorded monitor id.
+
 ## Shutdown Ordering
 
 Every quit path (IPC `wm -q`, SIGTERM/SIGINT, or wl_display_run returning for

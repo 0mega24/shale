@@ -360,11 +360,8 @@ static void bind_enabled_output(struct shale_server *server, struct shale_output
 	if (role != NULL) {
 		snprintf(output->monitor->role, sizeof(output->monitor->role), "%s",
 			 shale_monitor_role_get_name(role));
-		if (shale_monitor_role_is_collapsed(role) &&
-		    shale_monitor_role_get_policy(role) == ROLE_POLICY_COLLAPSE) {
-			shale_workspace_role_restore(server, role, output->monitor);
-		}
 	}
+	shale_monitor_restore_home(server, output->monitor);
 	shale_output_update_monitor_rect(server, output);
 }
 
@@ -925,11 +922,8 @@ static void server_new_output(struct wl_listener *listener, void *data) {
 		if (role != NULL) {
 			snprintf(output->monitor->role, sizeof(output->monitor->role), "%s",
 				 shale_monitor_role_get_name(role));
-			if (shale_monitor_role_is_collapsed(role) &&
-			    shale_monitor_role_get_policy(role) == ROLE_POLICY_COLLAPSE) {
-				shale_workspace_role_restore(server, role, output->monitor);
-			}
 		}
+		shale_monitor_restore_home(server, output->monitor);
 	}
 
 	shale_layer_configure_all(server);

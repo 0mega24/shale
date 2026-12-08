@@ -1084,7 +1084,8 @@ role and group state as JSON (`ipc_json_roles()`/`ipc_json_groups()`):
 role objects report `name`, `identity`, `status`
 (`"live"`/`"parked"`/`"collapsed"`/`"missing"`), `policy`
 (`"park"`/`"collapse"`/`"move_to_fallback"`), `fallback_role`,
-`live_monitor_id`, and `collapsed_onto_monitor_id`; group objects report
+`live_monitor_id`, and `collapsed_onto_monitor_id` (always `""`: a collapsed role's
+desktops return by their home tag, not by a monitor id); group objects report
 `name` and a `members` array of `{role, desktop, status}`. Four new event
 types fire on policy transitions — `role_park`, `role_collapse`,
 `role_move_to_fallback`, `role_restore` — each carrying the affected

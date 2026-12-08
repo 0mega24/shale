@@ -1990,7 +1990,7 @@ static void test_restore_role_moves_floating_window(void) {
 	struct shale_output out_c = {0};
 	struct shale_monitor *c =
 	    shale_monitor_bind_output(&server, &out_c, "B", (struct wlr_box){300, 0, 300, 200});
-	shale_workspace_role_restore(&server, shale_monitor_role_find_by_name(&server, "side"), c);
+	shale_monitor_restore_home(&server, c);
 	CHECK(shale_toplevel_monitor(&server, &f.toplevel) == c);
 	CHECK(box_inside(f.node.rectangle, c->rectangle));
 

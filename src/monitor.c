@@ -698,6 +698,86 @@ void shale_monitor_hand_over(struct shale_server *server, struct shale_monitor *
 	focus_monitor_window(server);
 }
 
+static bool has_guest_from(struct shale_server *server, const struct shale_monitor *home) {
+	for (struct shale_monitor *src = server->mon_head; src != NULL; src = src->next) {
+		for (struct shale_desktop *d = src->desk_head; d != NULL; d = d->next) {
+			if (strcmp(d->home, home->identity) == 0) {
+				return true;
+			}
+		}
+	}
+	return false;
+}
+
+/* Move m's guests home in ring order and show the one that was visible there. */
+static void take_guests_home(struct shale_server *server, struct shale_monitor *m) {
+	struct shale_desktop *visible = NULL;
+	for (struct shale_monitor *src = server->mon_head; src != NULL; src = src->next) {
+		if (src == m) {
+			continue;
+		}
+		struct shale_desktop *src_desk = src->desk;
+		struct shale_desktop *d = src->desk_head;
+		while (d != NULL) {
+			struct shale_desktop *next = d->next;
+			if (strcmp(d->home, m->identity) == 0) {
+				if (d->home_visible) {
+					visible = d;
+				}
+				unlink_desktop(src, d);
+				shale_desktop_splice_onto(m, d);
+			}
+			d = next;
+		}
+		if (src->desk == src_desk) {
+			continue;
+		}
+		/* src lost its visible desktop or every desktop; a live monitor needs one to show.
+		 */
+		if (src->desk_head == NULL && src->output != NULL) {
+			src->desk = shale_monitor_add_desktop(server, src, NULL);
+		}
+		if (src->output != NULL) {
+			shale_monitor_update_desktop_ownership(server, src);
+			shale_tree_relayout_monitor(server, src);
+		}
+	}
+	m->desk = visible != NULL ? visible : m->desk_head;
+}
+
+void shale_monitor_restore_home(struct shale_server *server, struct shale_monitor *m) {
+	if (m->identity[0] != '\0' && has_guest_from(server, m)) {
+		struct shale_toplevel *t = server->focused_toplevel;
+		struct shale_monitor *t_mon = shale_toplevel_monitor(server, t);
+		struct shale_desktop *d = m->desk_head;
+		while (d != NULL) {
+			struct shale_desktop *next = d->next;
+			char err[128];
+			/* A desktop with windows stays; only the empty bootstrap or profile ones
+			 * go. */
+			(void)remove_empty_desktop(server, m, d, err, sizeof(err));
+			d = next;
+		}
+		take_guests_home(server, m);
+		shale_monitor_update_desktop_ownership(server, m);
+		shale_tree_relayout_monitor(server, m);
+		if (t != NULL && t_mon != m && shale_toplevel_monitor(server, t) == m) {
+			if (t->scene_tree != NULL && t->scene_tree->node.enabled) {
+				server->mon = m;
+			} else {
+				focus_monitor_window(server);
+			}
+		}
+	}
+	if (m->role[0] == '\0') {
+		return;
+	}
+	struct shale_monitor_role *role = shale_monitor_role_find_by_name(server, m->role);
+	if (role != NULL && shale_monitor_role_get_policy(role) == ROLE_POLICY_COLLAPSE) {
+		shale_workspace_role_restore(server, role, m);
+	}
+}
+
 void shale_monitor_unbind_output(struct shale_server *server, struct shale_monitor *m) {
 	if (m == NULL) {
 		return;
