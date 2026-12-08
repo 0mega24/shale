@@ -165,6 +165,15 @@ Both signals are gated on finding a headless backend via wlr_multi_for_each_back
 On a real session they no-op. This is deliberately test scaffolding, not a
 documented runtime-hotplug API for real hardware.
 
+## Guest Desktop Home
+
+An unplugged monitor hands its whole ring to the focused monitor (`shale_monitor_hand_over`). Each
+moved desktop keeps the identity of the monitor that owned it in `home`, and `home_visible` says if
+it was that monitor's visible desktop. The tag lives on the desktop, not on the monitor or a role,
+because the monitor is freed at unplug and a monitor with no role has no other place to keep it. A
+desktop tagged before keeps its first home through a chained unplug. A permanent move
+(`move_to_fallback`) does not tag.
+
 ## Shutdown Ordering
 
 Every quit path (IPC `wm -q`, SIGTERM/SIGINT, or wl_display_run returning for
