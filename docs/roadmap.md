@@ -102,6 +102,18 @@ A change with a narrower gate can start when its prerequisite ids are closed.
 
 Each scope or gate change has a dated entry here. Design rationale is in [design notes](design-notes.md).
 
+### 2026-12-08: focus after close is most-recent-first (shale-fve.1, shale-fve.3)
+
+When the focused window closes, focus goes to the most recently used visible window on the same
+desktop, tiled or floating (one history search, #77). Position order is used only when the history
+has no candidate. Reason: the owner chose it; it matches what the floating path already did.
+
+### 2026-12-08: behavioral gates run on every pull request without required checks (shale-bf9.2)
+
+The check, contract and sanitize jobs run on every pull request and on main; a pull request merges
+only when all three are green. GitHub required checks are not set: branch protection needs GitHub
+Pro on a private repo. Reason: the merge rule in docs/review.md already gives the same gate.
+
 ### 2026-12-06: counted retry for the six Xwayland tests (shale-ill.2, shale-7ak, shale-tzy.1.9)
 
 The six Xwayland tests in docs/known-issues.md run through `test/x11_retry.sh`: one rerun, a
