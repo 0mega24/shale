@@ -151,7 +151,8 @@ shale_env() {
 
 # The headless test backend, for env(1): env $HEADLESS_ENV <command>. A variable, not a function:
 # a backgrounded function runs in a subshell, so $! would not be the compositor's pid.
-HEADLESS_ENV="WLR_BACKENDS=headless WLR_RENDERER=gles2 WLR_LIBINPUT_NO_DEVICES=1"
+# SHALE_CHECK_MODEL=1 aborts shale at the IPC command that breaks the window model.
+HEADLESS_ENV="WLR_BACKENDS=headless WLR_RENDERER=gles2 WLR_LIBINPUT_NO_DEVICES=1 SHALE_CHECK_MODEL=1"
 
 # Starts a headless shale as a child of this shell and waits for $SOCKET.
 # The log goes to $SHALE_LOG. Sets SHALE_PID. Arguments go to env(1), so

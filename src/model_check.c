@@ -1,0 +1,137 @@
+#include "shale.h"
+
+/* Each check logs the first broken rule and returns false. The prev/next agreement checks
+ * also stop a cycle, so the walks always end. */
+
+static bool check_monitors(struct shale_server *server) {
+	if (server->mon_head != NULL && server->mon_head->prev != NULL) {
+		shale_log_error("model: monitor head %u has a prev", server->mon_head->id);
+		return false;
+	}
+	bool mon_found = server->mon == NULL;
+	struct shale_monitor *last = NULL;
+	for (struct shale_monitor *m = server->mon_head; m != NULL; m = m->next) {
+		if (m->next != NULL && m->next->prev != m) {
+			shale_log_error("model: monitor %u next/prev disagree", m->id);
+			return false;
+		}
+		mon_found = mon_found || m == server->mon;
+		last = m;
+	}
+	if (server->mon_tail != last) {
+		shale_log_error("model: monitor tail is not the last monitor");
+		return false;
+	}
+	if (!mon_found) {
+		shale_log_error("model: focused monitor %u is not in the monitor list",
+				server->mon->id);
+		return false;
+	}
+	return true;
+}
+
+static bool check_ring(struct shale_monitor *m) {
+	if (m->desk_head != NULL && m->desk_head->prev != NULL) {
+		shale_log_error("model: monitor %u desktop head has a prev", m->id);
+		return false;
+	}
+	bool desk_found = m->desk == NULL;
+	struct shale_desktop *last = NULL;
+	for (struct shale_desktop *d = m->desk_head; d != NULL; d = d->next) {
+		if (d->monitor != m) {
+			shale_log_error("model: desktop %u in monitor %u ring has another monitor",
+					d->id, m->id);
+			return false;
+		}
+		if (d->next != NULL && d->next->prev != d) {
+			shale_log_error("model: desktop %u next/prev disagree", d->id);
+			return false;
+		}
+		desk_found = desk_found || d == m->desk;
+		last = d;
+	}
+	if (m->desk_tail != last) {
+		shale_log_error("model: monitor %u desktop tail is not the last desktop", m->id);
+		return false;
+	}
+	if (!desk_found) {
+		shale_log_error("model: monitor %u desk %u is not in its ring", m->id, m->desk->id);
+		return false;
+	}
+	return true;
+}
+
+static bool check_subtree(struct shale_node *n) {
+	if (n->first_child != NULL && n->first_child->parent != n) {
+		shale_log_error("model: node %u first child has another parent", n->id);
+		return false;
+	}
+	if (n->second_child != NULL && n->second_child->parent != n) {
+		shale_log_error("model: node %u second child has another parent", n->id);
+		return false;
+	}
+	if (shale_is_leaf(n) && n->client != NULL && n->client->node != n) {
+		shale_log_error("model: leaf %u toplevel points to another node", n->id);
+		return false;
+	}
+	return (n->first_child == NULL || check_subtree(n->first_child)) &&
+	       (n->second_child == NULL || check_subtree(n->second_child));
+}
+
+static bool check_desktop(struct shale_server *server, struct shale_desktop *d) {
+	if (d->root != NULL && d->root->parent != NULL) {
+		shale_log_error("model: desktop %u root has a parent", d->id);
+		return false;
+	}
+	if (d->root != NULL && !check_subtree(d->root)) {
+		return false;
+	}
+	if (d->focus == NULL) {
+		return true;
+	}
+	if (!shale_is_leaf(d->focus) || shale_node_owning_desktop(server, d->focus) != d) {
+		shale_log_error("model: desktop %u focus %u is not a leaf of it", d->id,
+				d->focus->id);
+		return false;
+	}
+	return true;
+}
+
+static bool desktop_in_ring(struct shale_server *server, struct shale_desktop *target) {
+	for (struct shale_monitor *m = server->mon_head; m != NULL; m = m->next) {
+		for (struct shale_desktop *d = m->desk_head; d != NULL; d = d->next) {
+			if (d == target) {
+				return true;
+			}
+		}
+	}
+	return false;
+}
+
+static bool check_floating(struct shale_server *server) {
+	struct shale_floating_entry *e;
+	wl_list_for_each(e, &server->floating.entries, link) {
+		if (e->desktop != NULL && !desktop_in_ring(server, e->desktop)) {
+			shale_log_error("model: floating entry desktop is not in a ring");
+			return false;
+		}
+	}
+	return true;
+}
+
+bool shale_model_check(struct shale_server *server) {
+	if (!check_monitors(server)) {
+		return false;
+	}
+	for (struct shale_monitor *m = server->mon_head; m != NULL; m = m->next) {
+		if (!check_ring(m)) {
+			return false;
+		}
+		for (struct shale_desktop *d = m->desk_head; d != NULL; d = d->next) {
+			if (!check_desktop(server, d)) {
+				return false;
+			}
+		}
+	}
+	return check_floating(server);
+}

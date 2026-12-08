@@ -492,6 +492,7 @@ struct shale_ipc {
 	struct wl_event_source *listen_source;
 	char socket_path[256];
 	struct wl_list connections; /* shale_ipc_connection.link */
+	bool check_model; /* SHALE_CHECK_MODEL=1: abort on a broken model after each command */
 };
 
 enum shale_chord_flag {
@@ -1517,6 +1518,8 @@ bool shale_tree_reattach_toplevel_on_desktop(struct shale_server *server,
 					     struct shale_toplevel *toplevel,
 					     struct shale_desktop *desktop);
 struct shale_desktop *shale_node_owning_desktop(struct shale_server *server, struct shale_node *n);
+/* Log the first broken monitor, desktop, node or window link and return false. */
+bool shale_model_check(struct shale_server *server);
 bool shale_tree_move_toplevel_to_desktop(struct shale_server *server,
 					 struct shale_toplevel *toplevel,
 					 struct shale_desktop *dest);
