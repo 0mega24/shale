@@ -625,7 +625,13 @@ void shale_tree_remove_toplevel(struct shale_server *server, struct shale_toplev
 	if (d == NULL) {
 		d = shale_focused_desktop(server);
 	}
-	bool removed_focus = d->focus == n;
+	/* Unmap clears focused_toplevel first, and a killed client's surface may leave the seat
+	 * first: an empty seat still counts as this window's focus. */
+	struct wlr_surface *seat_focus =
+	    server->seat != NULL ? server->seat->keyboard_state.focused_surface : NULL;
+	bool had_keyboard = server->focused_toplevel == NULL &&
+			    (seat_focus == NULL || shale_toplevel_is_focused(server, toplevel));
+	bool removed_focus = d->focus == n && had_keyboard;
 	uint32_t removed_id = n->id;
 	shale_unlink_from_tree(server, d, n);
 	shale_history_remove(n);
