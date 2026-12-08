@@ -391,6 +391,12 @@ static bool layer_arrangement_changed(struct shale_layer_surface *surface) {
 	       output != surface->cached_output;
 }
 
+/* The output blur cache holds what lies below the windows: these layers. */
+static bool layer_under_blur_cache(enum zwlr_layer_shell_v1_layer layer) {
+	return layer == ZWLR_LAYER_SHELL_V1_LAYER_BACKGROUND ||
+	       layer == ZWLR_LAYER_SHELL_V1_LAYER_BOTTOM;
+}
+
 static void layer_surface_commit(struct wl_listener *listener, void *data) {
 	struct shale_layer_surface *surface = wl_container_of(listener, surface, commit);
 	(void)data;
@@ -407,14 +413,21 @@ static void layer_surface_commit(struct wl_listener *listener, void *data) {
 		    layer_scene_parent(surface->server, surface->layer_surface->current.layer));
 	}
 	shale_fx_blur_layer_update(surface);
-	if (surface->layer_surface->current.layer == ZWLR_LAYER_SHELL_V1_LAYER_BACKGROUND ||
-	    surface->layer_surface->current.layer == ZWLR_LAYER_SHELL_V1_LAYER_BOTTOM) {
+	bool arranged =
+	    surface->layer_surface->initial_commit || layer_arrangement_changed(surface);
+	/* A widget that commits each frame without new pixels must not rebuild the cache.
+	 * shortcut: only the root surface's damage counts; check subsurfaces if a widget needs it.
+	 */
+	if ((arranged ||
+	     pixman_region32_not_empty(&surface->layer_surface->surface->buffer_damage)) &&
+	    (layer_under_blur_cache(surface->layer_surface->current.layer) ||
+	     layer_under_blur_cache(surface->cached_arrangement.layer))) {
 		struct shale_output *output =
 		    output_for_layer_surface(surface->server, surface->layer_surface);
 		shale_fx_blur_output_dirty(output);
 	}
 	shale_layer_focus_exclusive(surface->server);
-	if (!surface->layer_surface->initial_commit && !layer_arrangement_changed(surface)) {
+	if (!arranged) {
 		return;
 	}
 	surface->cached_arrangement = surface->layer_surface->current;
@@ -494,8 +507,7 @@ static void layer_surface_unmap(struct wl_listener *listener, void *data) {
 	shale_fx_blur_layer_update(surface);
 	struct shale_output *output =
 	    output_for_layer_surface(surface->server, surface->layer_surface);
-	if (surface->layer_surface->current.layer == ZWLR_LAYER_SHELL_V1_LAYER_BACKGROUND ||
-	    surface->layer_surface->current.layer == ZWLR_LAYER_SHELL_V1_LAYER_BOTTOM) {
+	if (layer_under_blur_cache(surface->layer_surface->current.layer)) {
 		shale_fx_blur_output_dirty(output);
 	}
 	restore_layer_focus(surface);
