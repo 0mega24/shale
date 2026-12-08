@@ -927,7 +927,8 @@ bool shale_tree_move_toplevel_to_desktop(struct shale_server *server,
 
 	insert_node_into_tree(server, dest, n);
 
-	bool visible = dest->monitor != NULL && dest->monitor->desk == dest;
+	bool visible =
+	    dest->monitor != NULL && dest->monitor->desk == dest && !(n->flags & NODE_FLAG_HIDDEN);
 	wlr_scene_node_set_enabled(&toplevel->scene_tree->node, visible);
 
 	shale_tree_relayout_monitor(server, dest->monitor);
