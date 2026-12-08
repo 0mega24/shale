@@ -857,7 +857,11 @@ bool shale_tree_reattach_toplevel_on_desktop(struct shale_server *server,
 	insert_node_into_tree(server, desktop, n);
 	bool visible = desktop->monitor != NULL && desktop->monitor->desk == desktop;
 	if (toplevel->scene_tree != NULL) {
+		bool was_visible = toplevel->scene_tree->node.enabled;
 		wlr_scene_node_set_enabled(&toplevel->scene_tree->node, visible);
+		if (was_visible && !visible) {
+			shale_pointer_rebase(server);
+		}
 	}
 	return true;
 }
@@ -1358,6 +1362,9 @@ void shale_tree_set_flag(struct shale_toplevel *toplevel, unsigned int bit, bool
 	if (bit == NODE_FLAG_HIDDEN) {
 		wlr_scene_node_set_enabled(&toplevel->scene_tree->node, !value);
 		shale_effects_apply_toplevel(toplevel);
+		if (changed) {
+			shale_pointer_rebase(toplevel->server);
+		}
 	}
 	if (bit == NODE_FLAG_URGENT && changed) {
 		shale_border_update(toplevel,
