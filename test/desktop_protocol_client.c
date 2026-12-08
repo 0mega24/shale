@@ -2326,12 +2326,19 @@ int main(void) {
 				REQUIRE(wl_display_roundtrip(display) >= 0);
 			}
 			if (top_drag) {
-				for (uint32_t y = 20; y < 720 && !drag_enters; y += 64) {
-					for (uint32_t x = 20; x < 2560 && !drag_enters; x += 64) {
-						zwlr_virtual_pointer_v1_motion_absolute(
-						    virtual, 3, x, y, 2560, 720);
-						zwlr_virtual_pointer_v1_frame(virtual);
-						REQUIRE(wl_display_roundtrip(display) >= 0);
+				/* Floating the dragged window reflows drag-target with a geometry
+				 * animation. Until it ends, only its rest content takes input, and
+				 * one pass can end first (shale-emq), so scan again until the drag
+				 * enters. */
+				for (int pass = 0; pass < 50 && !drag_enters; pass++) {
+					for (uint32_t y = 20; y < 720 && !drag_enters; y += 64) {
+						for (uint32_t x = 20; x < 2560 && !drag_enters;
+						     x += 64) {
+							zwlr_virtual_pointer_v1_motion_absolute(
+							    virtual, 3, x, y, 2560, 720);
+							zwlr_virtual_pointer_v1_frame(virtual);
+							REQUIRE(wl_display_roundtrip(display) >= 0);
+						}
 					}
 				}
 				REQUIRE(wl_display_roundtrip(display) >= 0);
