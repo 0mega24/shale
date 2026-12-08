@@ -60,21 +60,6 @@ static void append_argv(char **argv, const char *marker) {
 	argv[3] = NULL;
 }
 
-static int marker_size(const char *marker) {
-	char path[512];
-	snprintf(path, sizeof(path), "%s/%s", tmpdir, marker);
-	FILE *f = fopen(path, "r");
-	if (f == NULL) {
-		return 0;
-	}
-	int count = 0;
-	while (fgetc(f) != EOF) {
-		count++;
-	}
-	fclose(f);
-	return count;
-}
-
 static void setup_server(struct shale_server *server) {
 	memset(server, 0, sizeof(*server));
 	wl_list_init(&server->children);
@@ -391,15 +376,16 @@ static void test_binding_repeat_until_release(void) {
 	for (int i = 0; i < 5; i++) {
 		wl_event_loop_dispatch(loop, 30);
 	}
-	CHECK(marker_size("repeat") >= 2);
+	/* Count forks, not marker bytes: a child forked before the release can
+	 * still write its marker after it under load. */
+	CHECK(wl_list_length(&server.children) >= 2);
 
 	CHECK(shale_bindings_handle_key(&server, WLR_MODIFIER_LOGO, left, true, &replay));
-	usleep(100000);
-	int after_release = marker_size("repeat");
+	int after_release = wl_list_length(&server.children);
 	for (int i = 0; i < 3; i++) {
 		wl_event_loop_dispatch(loop, 30);
 	}
-	CHECK(marker_size("repeat") == after_release);
+	CHECK(wl_list_length(&server.children) == after_release);
 
 	/* Modal input routing may consume the physical release before the
 	 * binding matcher sees it. The input layer uses this explicit cleanup
@@ -429,7 +415,7 @@ static void test_binding_does_not_repeat_by_default(void) {
 	for (int i = 0; i < 8; i++) {
 		wl_event_loop_dispatch(loop, 30);
 	}
-	CHECK(marker_size("no-repeat") == 1);
+	CHECK(wl_list_length(&server.children) == 1);
 	CHECK(server.hkd.repeat_binding == NULL);
 
 	teardown_server(&server);
@@ -456,7 +442,7 @@ static void test_session_lock_cancels_bindings(void) {
 	for (int i = 0; i < 4; i++) {
 		wl_event_loop_dispatch(loop, 30);
 	}
-	CHECK(marker_size("locked-repeat") == 1);
+	CHECK(wl_list_length(&server.children) == 1);
 	CHECK(server.hkd.repeat_binding == NULL);
 	CHECK(!shale_bindings_handle_key(&server, WLR_MODIFIER_LOGO, XKB_KEY_Left, false, &replay));
 	CHECK(!replay);
