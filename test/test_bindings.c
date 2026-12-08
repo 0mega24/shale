@@ -60,21 +60,6 @@ static void append_argv(char **argv, const char *marker) {
 	argv[3] = NULL;
 }
 
-static int marker_size(const char *marker) {
-	char path[512];
-	snprintf(path, sizeof(path), "%s/%s", tmpdir, marker);
-	FILE *f = fopen(path, "r");
-	if (f == NULL) {
-		return 0;
-	}
-	int count = 0;
-	while (fgetc(f) != EOF) {
-		count++;
-	}
-	fclose(f);
-	return count;
-}
-
 static void setup_server(struct shale_server *server) {
 	memset(server, 0, sizeof(*server));
 	wl_list_init(&server->children);
@@ -430,7 +415,7 @@ static void test_binding_does_not_repeat_by_default(void) {
 	for (int i = 0; i < 8; i++) {
 		wl_event_loop_dispatch(loop, 30);
 	}
-	CHECK(marker_size("no-repeat") == 1);
+	CHECK(wl_list_length(&server.children) == 1);
 	CHECK(server.hkd.repeat_binding == NULL);
 
 	teardown_server(&server);
@@ -457,7 +442,7 @@ static void test_session_lock_cancels_bindings(void) {
 	for (int i = 0; i < 4; i++) {
 		wl_event_loop_dispatch(loop, 30);
 	}
-	CHECK(marker_size("locked-repeat") == 1);
+	CHECK(wl_list_length(&server.children) == 1);
 	CHECK(server.hkd.repeat_binding == NULL);
 	CHECK(!shale_bindings_handle_key(&server, WLR_MODIFIER_LOGO, XKB_KEY_Left, false, &replay));
 	CHECK(!replay);
