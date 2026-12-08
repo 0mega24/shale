@@ -700,6 +700,9 @@ void shale_monitor_hand_over(struct shale_server *server, struct shale_monitor *
 
 static bool has_guest_from(struct shale_server *server, const struct shale_monitor *home) {
 	for (struct shale_monitor *src = server->mon_head; src != NULL; src = src->next) {
+		if (src == home) {
+			continue; /* take_guests_home skips home too: guests already there stay */
+		}
 		for (struct shale_desktop *d = src->desk_head; d != NULL; d = d->next) {
 			if (strcmp(d->home, home->identity) == 0) {
 				return true;
@@ -732,9 +735,9 @@ static void take_guests_home(struct shale_server *server, struct shale_monitor *
 		if (src->desk == src_desk) {
 			continue;
 		}
-		/* src lost its visible desktop or every desktop; a live monitor needs one to show.
-		 */
-		if (src->desk_head == NULL && src->output != NULL) {
+		/* src lost its visible desktop or every desktop; it needs one to show now or on
+		 * return. */
+		if (src->desk_head == NULL) {
 			src->desk = shale_monitor_add_desktop(server, src, NULL);
 		}
 		if (src->output != NULL) {
