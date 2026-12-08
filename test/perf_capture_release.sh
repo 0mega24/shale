@@ -1,14 +1,8 @@
 #!/bin/sh
-# Wraps phase4_tty_daily_drive_release.sh with the actual instrumentation
-# the archived project notes Open Item 2 asked for and never captured:
-# a `perf record -g` CPU profile, an optional `valgrind --tool=massif` heap
-# profile, `intel_gpu_top` GPU-busy sampling, and periodic `shalec query
-# --perf` frame-timing snapshots (avg/max wlr_scene_output_commit us, live
-# blur node count) layered on top of the existing status/events capture.
+# Wraps phase4_tty_daily_drive_release.sh with perf, massif (optional), intel_gpu_top
+# and periodic `shalec query --perf` snapshots.
 #
-# Must be run from a real TTY (DRM/logind seat), same as
-# phase4_tty_daily_drive_release.sh -- this is not runnable from a
-# nested/headless dev shell.
+# Needs a real TTY (DRM/logind seat), like phase4_tty_daily_drive_release.sh.
 set -eu
 
 MODE=perf

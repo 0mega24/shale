@@ -3,30 +3,12 @@
 # capture of an idle output, then ext-image-copy of a whole output and of one
 # foreign toplevel.
 #
-# Sustained wlr-screencopy-v1 capture (Phase 6 caveat closure).
+# Sustained wlr-screencopy-v1 capture: a portal session opens one frame after
+# another over an idle scene, which the single-frame screencopy proof never did.
 #
-# The one existing screencopy proof (screencopy_client.c's original form)
-# only ever captured a single frame and exited -- it never exercised
-# repeated capture over an otherwise-idle scene, which is exactly the
-# real-world Google Meet / OBS / xdg-desktop-portal-wlr pattern: a portal
-# session opens one zwlr_screencopy_frame_v1 per frame, back to back, for
-# as long as the share is live, including through periods where nothing
-# else on screen is damaging/redrawing.
-#
-# That gap let a real bug ship: src/output.c's output_frame() only sent
-# frame_done / rescheduled when wlr_scene_output_commit() returned true.
-# On a failed wlr_output_commit_state() (a transient KMS busy/page-flip
-# condition on real DRM -- headless never hits this, which is why nothing
-# here catches the exact failure mode) there was no retry, so the whole
-# output's frame loop -- not just screencopy -- would silently stall until
-# unrelated damage or input happened to reschedule it. Fixed by retrying
-# via wlr_output_schedule_frame() on a failed commit.
-#
-# This script proves the *scheduling* side of that fix (sustained capture
-# across idle gaps keeps working) using screencopy_client's new "--frames N
-# DELAY_MS" mode. It cannot force a real KMS commit failure under the
-# headless backend, so it does not exercise the failure-retry path itself
-# -- that needs real hardware, same caveat as the rest of Phase 6.
+# src/output.c's output_frame() once stalled the whole output loop after a failed
+# commit (a transient KMS busy condition). Headless never hits that, so this
+# script proves only the scheduling side: capture keeps working across idle gaps.
 
 set -u
 

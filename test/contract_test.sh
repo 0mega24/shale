@@ -1,13 +1,9 @@
 #!/bin/sh
-# Layer 2 contract test (docs/testing.md): drives a real headless `shale`
-# over the real IPC socket with the real `shalec` client, proving the
-# transport/parser/exec/event-bus pipeline works end to end. Not every
-# subject/verb pair is scripted here -- see the archived project notes Phase 3 scope
-# notes for what's covered.
+# Layer 2 contract test (docs/testing.md): a real headless `shale` and the real
+# `shalec` client over the IPC socket. Not every subject/verb pair is covered.
 #
-# Split by subject under test/contract/. Usage: contract_test.sh <fragment>...; test/meson.build
-# registers one meson test per family. Fragments are sourced in turn and share this script's
-# shell state (FAILURES, SHALEC_BIN, SHALE_PID, etc).
+# Usage: contract_test.sh <fragment>...; test/meson.build registers one meson test
+# per family. Fragments share this script's shell state (FAILURES, SHALEC_BIN, ...).
 set -u
 
 SCRIPT_DIR="$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)"

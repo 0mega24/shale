@@ -61,5 +61,4 @@ else
 	done < "$CLIENT_KILL_OUT"
 fi
 
-# Sanity: the shale process itself must still be alive after both kills.
 kill -0 "$SHALE_PID" 2>/dev/null || fail "client_kill: shale process died after mid-request client kill"

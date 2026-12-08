@@ -1,12 +1,6 @@
 #!/bin/sh
-# Generic RSS/CPU sampler for the archived project notes Open Item 3
-# (sway / swayfx / bspwm+picom / shale numeric baseline). Deliberately
-# compositor-agnostic -- it samples a PID by name, not by IPC, so the same
-# script works unmodified across all four targets instead of needing a
-# separate harness per compositor.
-#
-# Usage: run this *while* the target compositor (and, for bspwm, picom) is
-# already up and you are mid-workload. It does not launch anything itself.
+# Compositor-agnostic RSS/CPU sampler: it samples a PID by name, not by IPC.
+# Run it while the target compositor is up. It launches nothing itself.
 #
 #   test/baseline_sample.sh LABEL PROCESS_NAME [DURATION_S] [INTERVAL_S]
 #
