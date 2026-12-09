@@ -250,3 +250,32 @@ arrive before the panel commits its keyboard-focus release. Remember that
 activation on the layer until release, then activate and focus the selected
 window instead of restoring the prior window. This also activates an inactive
 target workspace. Clear queued references when their toplevel unmaps.
+
+## Upstream SceneFX Effects
+Shale owns its opacity and content cropping in `src/scene_effects.c`, using
+public wlroots/SceneFX APIs. Client alpha is multiplied by compositor opacity,
+including after surface commits. Rectangular content boundaries are enforced
+by cropping the source and destination rectangles, and input coordinates are
+translated back before surface hit testing. Snapshots capture cropped buffers.
+Upstream can round buffer corners but does not expose Shale's old shared
+rounded boundary: a child surface covering only part of a window corner may
+remain square there. Internal subsurface seams are not independently rounded.
+
+The custom live-blur cache, shader edits, opacity multiplier field and shared
+clip extension are removed. `query --perf` reports `blur_renderer` rather than
+inventing counters for a cache that upstream does not provide. The blur render
+fixture compares incremental damage with a full redraw through upstream.
+The current scene uses upstream visibility and partial damage; Shale does not
+force full redraws on outputs with blur. Live blur expands damage by its kernel
+footprint. Xray blur can reuse the preblurred backdrop at full strength; a
+configured strength below 10 (other than the default -1) recomputes the kernel.
+Window opacity fades blur alpha independently of strength.
+Static tiled windows blur only the cached, preblurred background by default
+(`blur.tiled_backdrop = "wallpaper"`, as SwayFX does), so content changes never
+re-blur them. `"exact"` also samples neighbouring tiles within the blur's reach,
+which keeps those windows on the per-frame live path. Floating, scratchpad,
+animating and output-spanning windows always use the live path unless xray is
+set. A layer-surface rule `blur_xray = "auto"` uses xray while nothing from
+another client lies under the surface's bounds and live blur once something
+does, so a shell bar stays cached while its drawers blur the windows they
+cover. `shalec query --blur` reports each blur node's path and why.

@@ -76,3 +76,33 @@ Change both pins together.
 `make hooks` sets `core.hooksPath` to `.githooks`. The `pre-push` hook runs
 `make check` and blocks the push when it fails. To skip it for one push, set
 `SHALE_SKIP_PREPUSH=1`.
+
+## SceneFX dependency
+
+Shale uses unmodified upstream SceneFX. Meson prefers an installed
+`scenefx-0.5` with `wlr_scene_blur_set_ignore_alpha_threshold`; older snapshots
+also report 0.5.0, so the public API is checked before selecting the library.
+When no compatible installed library is available, Meson downloads the exact
+upstream commit in `subprojects/scenefx.wrap` (b96cb6c923b8bf721ad11fa2136fe070d9adc2dd,
+latest main verified 2026-10-18). The fallback applies no local patches.
+The dependency uses wlroots 0.20. To install SceneFX independently, build that
+commit with Meson and install it into a prefix on `PKG_CONFIG_PATH`; Shale
+then uses the external pkg-config dependency rather than its fallback source.
+A system package meeting this API floor may be newer than the fallback.
+
+After migrating an existing checkout, preserve the old patched
+`subprojects/scenefx` outside that path before building, so Meson can fetch the
+new fallback. `make run-release` builds and
+launches Shale; no special rotation launcher or LD_LIBRARY_PATH override is
+needed. Screen rotation's blur correction is part of upstream SceneFX. Touch
+coordinates are mapped by Shale to the associated display's current transform,
+position and logical size.
+
+## Logging
+
+Normal startup logs information, warnings and errors, each line as
+`[LEVEL] YYYY-MM-DD HH:MM:SS.mmm message`. Run `shale -d` to enable verbose
+Shale/wlroots logging and periodic frame-commit diagnostics; `query --perf`
+remains available without debug logging. `shale -l FILE` also writes the log to
+FILE, rotated to `FILE.old` at 5 MiB. `shale --help` and `--version` (also on
+`shalec`) print usage and the version; unknown options exit with status 2.
