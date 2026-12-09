@@ -266,7 +266,8 @@ Key bindings: `src/keybind.c`'s bind table is populated either directly over IPC
 - Startup load order: `$XDG_CONFIG_HOME/shale/init.lua` (or
   `~/.config/shale/init.lua`) → `/etc/xdg/shale/init.lua` → a compiled-in
   default `init.lua` string in `config_lua.c`. Each failure is logged to
-  `WLR_ERROR` and falls through to the next; there is no meson `install()`
+  `WLR_ERROR` and kept in `server->config_error` (`wm -d`); a failed user file
+  goes straight to the built-in default, other failures fall through to the next; there is no meson `install()`
   target yet, so the `/etc/xdg` path only ever resolves on a system that
   ships one out of band.
 - `SIGUSR1` reload only retries the user's own `init.lua` — no fallback to

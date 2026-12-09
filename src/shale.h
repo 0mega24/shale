@@ -759,6 +759,7 @@ struct shale_server {
 	bool animation_tick_valid;
 	bool animation_tick_any_active;
 	bool autostart_ran;
+	char config_error[512]; /* last failed init.lua load, "" after a good one (wm -d) */
 	bool session_listener_attached;
 
 	struct shale_config config;

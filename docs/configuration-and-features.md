@@ -86,9 +86,10 @@ control flow and `require()` sibling modules. Evaluation is protected by
 config value, a `bind()` chord that does not parse, or keyboard settings that
 do not compile to a keymap emit one `config_reload_error` that names the file
 and line, and keep the previous live Lua-owned state. At startup the same failures
-make shale skip that file and load the next one in the list above, so one bad
-line in the user `init.lua` starts the session on `/etc/xdg` or the built-in
-configuration; the log names the line. A successful
+reject the file whole: a bad user `init.lua` starts the session on the built-in
+configuration (not `/etc/xdg`), and a bad `/etc/xdg` file falls to the built-in
+one. The log names the line, and `shalec wm -d` shows it as `config_error` until
+a load succeeds. A successful
 reload replaces Lua-owned configs, rules, bindings, profiles, monitor profiles,
 roles, groups, and idle entries. Direct IPC-owned configs, rules, and bindings
 survive. `autostart()` entries run only on initial startup.
