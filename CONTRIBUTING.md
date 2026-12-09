@@ -76,12 +76,19 @@ change or have the right to submit it under the project license, as the
 [Developer Certificate of Origin](https://developercertificate.org/) tells.
 Use `git commit -s` to add the line.
 
+The project owner does not add this line. The owner's commits and the
+project's own agent pull requests use a subject line only.
+
 ## AI-assisted contributions
 
 AI-assisted contributions are welcome. The author must read and test every
 line before submitting it, and must say in the pull request that AI tools
 helped. The author is responsible for the change, the same as for any other
 change.
+
+The project itself is developed with AI coding agents under the owner's
+review. The owner's commits and the project's own agent pull requests do not
+need the AI note.
 
 ## Pull requests
 
