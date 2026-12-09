@@ -509,7 +509,7 @@ multi-buffer cards between source and target boxes using
 `overview.animation` (default `skippy`) without resizing clients. Source commits
 are coalesced to one retained-preview refresh per output frame.
 
-`workspaces` mode is the workspace carousel. It renders every desktop,
+`workspaces` mode is the experimental workspace carousel. It renders every desktop,
 including empty desktops, as an aspect-correct miniature on its owning monitor.
 The active desktop starts selected. Arrow keys, `h/j/k/l`, or Tab move through
 the global monitor/desktop order; Enter, Space, or clicking a miniature jumps to
@@ -520,7 +520,7 @@ or left click focuses the selected window, middle click requests a graceful
 close, and `Escape` cancels without changing focus. Opening, closing, and
 transition interruption are idempotent.
 
-`activities` mode is a GNOME-Activities-style hybrid: a slim workspace
+`activities` mode is an experimental GNOME-Activities-style hybrid: a slim workspace
 switcher strip (no per-window mini previews) sits along the top of each
 monitor, and the same sectioned Exposé mosaic used by `expose` fills the
 remaining area beneath it, grouped by desktop. Clicking a card behaves as in
