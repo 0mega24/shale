@@ -1196,6 +1196,8 @@ struct shale_monitor *shale_monitor_in_direction(struct shale_server *server,
 struct shale_monitor *shale_monitor_fallback(struct shale_server *server,
 					     struct shale_monitor *removed);
 void shale_monitor_unlink(struct shale_server *server, struct shale_monitor *m);
+/* Put m back in the top-left-first order after its position changed. */
+void shale_monitor_sort(struct shale_server *server, struct shale_monitor *m);
 struct shale_monitor *shale_monitor_at(struct shale_server *server, double lx, double ly);
 struct shale_monitor *shale_toplevel_monitor(struct shale_server *server,
 					     struct shale_toplevel *toplevel);
@@ -1222,6 +1224,12 @@ void shale_monitor_update_desktop_ownership(struct shale_server *server, struct 
  * unlinks and frees m. */
 void shale_monitor_hand_over(struct shale_server *server, struct shale_monitor *m,
 			     struct shale_monitor *dest, bool restorable);
+/* Move the desktops of other monitors whose home is `home` or whose role is `role` (NULL: no
+ * match) onto m in ring order. Each source shows a desktop again, m relayouts, and a focused
+ * window that m hides gives focus to the focused monitor. With `home`, m shows the desktop it
+ * showed when it left. */
+void shale_monitor_take_desktops(struct shale_server *server, struct shale_monitor *m,
+				 const char *home, const char *role);
 /* Bring back the desktops whose home is m, drop m's empty desktops, and end m's role collapse. */
 void shale_monitor_restore_home(struct shale_server *server, struct shale_monitor *m);
 const char *shale_monitor_connector(struct shale_monitor *m);
