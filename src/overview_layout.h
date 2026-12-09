@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: BSD-2-Clause
 #ifndef SHALE_OVERVIEW_LAYOUT_H
 #define SHALE_OVERVIEW_LAYOUT_H
 

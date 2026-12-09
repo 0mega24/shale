@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: BSD-2-Clause
 #ifndef SHALE_GEOMETRY_H
 #define SHALE_GEOMETRY_H
 

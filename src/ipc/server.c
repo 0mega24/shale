@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: BSD-2-Clause
 #define _GNU_SOURCE /* accept4 */
 #include <errno.h>
 #include <signal.h>

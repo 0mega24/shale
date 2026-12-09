@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: BSD-2-Clause
 /* Desktop protocol policy. Wire objects belong to wlroots; policy to Shale. */
 #include <stdlib.h>
 #include <wlr/types/wlr_tearing_control_v1.h>

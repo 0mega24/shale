@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: BSD-2-Clause
 #ifndef SHALE_IPC_JSON_PARSE_H
 #define SHALE_IPC_JSON_PARSE_H
 

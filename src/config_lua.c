@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: BSD-2-Clause
 #include <lauxlib.h>
 #include <lua.h>
 #include <luajit.h>

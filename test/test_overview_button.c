@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: BSD-2-Clause
 /* The overview never eats a button release, so wlr_seat never keeps a button
  * held after a click (shale-bf9.18). */
 #include <linux/input-event-codes.h>

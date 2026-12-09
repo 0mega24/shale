@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: BSD-2-Clause
 #include <stdlib.h>
 #include <wlr/types/wlr_data_device.h>
 #include "shale.h"

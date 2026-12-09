@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: BSD-2-Clause
 #include "shale.h"
 
 /* Each check logs the first broken rule and returns false. The prev/next agreement checks

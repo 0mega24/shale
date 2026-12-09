@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: BSD-2-Clause
 /* Desktop-wide sharp/nonrepeating pixels for capture and selection tests. */
 #include <assert.h>
 #include <stdint.h>

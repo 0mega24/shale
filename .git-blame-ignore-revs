@@ -1,3 +1,5 @@
 # Formatting-only commits. Use: git config blame.ignoreRevsFile .git-blame-ignore-revs
 # style: reformat c at 100 columns
 10907cf3c929ec89189ed26a9c614a3bf4e616e3
+# chore(license): add spdx license identifier to c sources
+773904ade5ca720116980161e2aa6f19b81b54e4

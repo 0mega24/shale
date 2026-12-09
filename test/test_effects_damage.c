@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: BSD-2-Clause
 /* Exercise real scene-surface commit listeners without a GPU. Synthetic
  * surfaces omit protocol resources and output enter/leave notifications.
  * This measures compositor damage before blur expansion, not GPU time. */

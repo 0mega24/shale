@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: BSD-2-Clause
 #include <stdlib.h>
 #include <wlr/backend.h>
 #include <wlr/render/drm_syncobj.h>

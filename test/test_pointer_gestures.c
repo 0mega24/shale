@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: BSD-2-Clause
 #define _GNU_SOURCE
 /* Actual client/server wire test: gesture payload, focus and modal guards. */
 #include <stdio.h>
