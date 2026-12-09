@@ -219,7 +219,7 @@ approved the build change.
 
 ### 2026-11-22: pull request workflow
 
-All changes go through pull requests: one bd task, one tdm space, one branch and one pull request,
+All changes go through pull requests: one task, one worktree, one branch and one pull request,
 with CI on the self-hosted runners as the merge gate. The user merges. Reason: each change gets
 its CI run and one revert point. The 100-column reformat (shale-tzy.2.1) merges first, before
 any other code branch opens. A lean dig on the same day (12 read-only workers) estimated about

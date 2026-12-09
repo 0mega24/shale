@@ -1,15 +1,15 @@
 # Code review
 
 Each pull request that changes code, tests or the build gets one review before it merges.
-Docs-only pull requests get a review only when the user asks for one.
+Docs-only pull requests get a review only when the maintainer asks for one.
 
 ## Who reviews
 
-A reviewer with fresh context: an agent that did not write the change (default: Sonnet,
-medium effort; `docs/model-routing.md` can change this). The reviewer gets:
+A reviewer with fresh context: a person or agent that did not write the change. The reviewer
+gets:
 
 - the pull request diff (`gh pr diff <n>`) and read access to the checkout,
-- the bd task (`bd show <id>`): description and acceptance,
+- the task or issue: description and acceptance criteria,
 - this file.
 
 The reviewer does not get the author's reasoning or plan. Its job is to find what the author
@@ -18,7 +18,7 @@ data the change touches), not only the changed lines. It changes no files.
 
 ## What to check, in order
 
-1. **Correct.** Does the change do what the bd task says, for every input?
+1. **Correct.** Does the change do what the task says, for every input?
    - Lifetimes: a pointer to a monitor, desktop, node, toplevel or output that another path
      frees (unplug, `--enabled false`, desktop removal, client death, `wm -R`). Listeners that
      are not removed before the object goes away.
@@ -36,7 +36,7 @@ data the change touches), not only the changed lines. It changes no files.
    both results). It checks a behavior that a user or a promise depends on, at the public
    boundary where it can. It uses the existing table, matrix or harness and is registered in
    `test/meson.build`. A test that only proves wlroots works has no reason to exist.
-4. **Small and in scope.** Only the bd task. No drive-by renames, reformats or refactors. No
+4. **Small and in scope.** Only the task. No drive-by renames, reformats or refactors. No
    new option, layer, interface or generic that nothing needs now. Two similar blocks stay
    copies until the third. Deleting code beats adding it.
 5. **Consistent.** It copies the patterns near it and follows [the style guide](STYLE_GUIDE.md):
@@ -50,7 +50,7 @@ Project rules that block a merge on their own:
   visibility workarounds.
 - Frozen contracts: a change to an IPC verb or JSON shape updates `docs/ipc.md` and its tests;
   a change to a config key updates `docs/configuration-and-features.md`.
-- No new dependency, build-system or CI change without the user's word.
+- No new dependency, build-system or CI change without the maintainer's approval.
 
 ## Findings
 
@@ -65,15 +65,15 @@ result) and a severity. No failure case, no finding. No style taste.
 | low | Naming, comment, small cleanup | Optional; list in the pull request if skipped |
 
 One review pass per pull request. A second pass only when a critical fix changed the design.
-Problems outside the task go into bd as new tasks, not into the pull request.
+Problems outside the task go into new issues, not into the pull request.
 
 ## Merge
 
-The orchestrator merges when all of these hold:
+The maintainer merges when all of these hold:
 
 - CI on the pull request is green.
 - The review has no open critical or high finding.
-- `git status` in the space shows no file outside the task, and the bd acceptance holds.
+- The pull request holds no file outside the task, and the acceptance criteria hold.
 
-After the merge: delete the remote branch and the tdm space on each machine, and close the bd
-task with the pull request number.
+After the merge: delete the topic branch or worktree, and close the task with the pull request
+number.

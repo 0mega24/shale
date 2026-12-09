@@ -193,7 +193,7 @@ The all-58 pass registers 17 unit and 62 contract tests; all 79 pass. Completion
 
 ## Timing baseline — 2026-12-08
 
-Dev-02 (32 cores), `make test`. Unit: 30 tests, 5.0 s wall, 8.7 s summed. Contract: 96 tests, 23.7 s wall, 176.6 s summed. Wall time runs from the first start to the last end of the suite. Two tests report SKIP.
+A 32-core dev machine, `make test`. Unit: 30 tests, 5.0 s wall, 8.7 s summed. Contract: 96 tests, 23.7 s wall, 176.6 s summed. Wall time runs from the first start to the last end of the suite. Two tests report SKIP.
 
 | Test | Seconds |
 |---|---|

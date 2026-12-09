@@ -354,7 +354,7 @@ Reload semantic validation and rollback limits are tracked by TD-07 in
 | `scripts/` | Build, launch, reference generation and documentation checks. |
 | `contrib/` | Session and portal integration and the reference Lua configuration. |
 | `subprojects/` | Tracked Meson wrap files for SceneFX, wlroots and wayland-protocols; downloaded source directories are ignored. |
-| `docs/` | Reference docs (see the [index](README.md)) and orchestration files: progress log, known issues, model routing, briefs. |
+| `docs/` | Reference docs (see the [index](README.md)) and known issues. |
 | `.github/` | CI workflows and CODEOWNERS rules. |
 
 `meson.build` defines dependencies, protocol generation, subdirectories,
@@ -439,9 +439,8 @@ generated reference configuration. See the
 configuration live in a separate shell config.
 
 `docs/` holds the interface and design references listed in the
-[index](README.md), and the orchestration files (progress log, known issues,
-model routing and briefs). Status and plans are kept in bd and
-`docs/roadmap.md`.
+[index](README.md), and the known issues of the tools. Status and plans are
+kept in `docs/roadmap.md`.
 
 ### Generated and ignored folders
 
