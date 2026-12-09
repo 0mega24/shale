@@ -6,8 +6,8 @@ Blocking bugs are defined in [triage](triage.md).
 
 ## 1. Scope
 
-- [ ] Every task with the release milestone label is closed: `bd list --label milestone:m6 --status open` and the same for m1 to m5 show nothing.
-- [ ] No open S1 bug: `bd list --label severity:s1 --status open` shows nothing.
+- [ ] Every issue in the release milestone is closed. For M6: `gh issue list --milestone M6 --state open` shows nothing. Do the same for M1 to M5.
+- [ ] No open S1 bug: `gh issue list --label S1 --state open` shows nothing.
 - [ ] `docs/features.md` matches the release. The protocol table is current:
       `python3 scripts/sync-wayland-catalogue.py --features --check`.
 
@@ -69,4 +69,4 @@ A gate that you cannot run is "not run" with the missing prerequisite. It is nev
 - [ ] `git tag -a vX.Y.Z -m "shale X.Y.Z"` on the release commit.
 - [ ] `git push origin main vX.Y.Z`.
 - [ ] Publish the release notes (changelog section, known bugs, "not run" gates, install steps).
-- [ ] Update the status lines in `docs/roadmap.md` and close the milestone tasks in bd.
+- [ ] Update the status lines in `docs/roadmap.md` and close the release milestone on GitHub.

@@ -4,6 +4,8 @@ bd and `docs/roadmap.md` own every implementation status and work item. These
 pages describe interfaces, design and verification methods; they do not create
 independent roadmaps.
 
+Ids such as `shale-xxx` in these pages are internal tracker ids, not GitHub issue numbers.
+
 - [Roadmap and decision record](roadmap.md)
 - [Features and Wayland protocols](features.md)
 - [Bug triage](triage.md)
