@@ -823,7 +823,13 @@ void shale_monitor_unbind_output(struct shale_server *server, struct shale_monit
 		}
 	}
 
+	/* Last published primary; when it is the one leaving, the focused monitor gets the ring. */
 	struct shale_monitor *dest = server->mon;
+	for (struct shale_monitor *p = server->mon_head; p != NULL; p = p->next) {
+		if (p->id == server->primary_monitor_id && p != m && p->output != NULL) {
+			dest = p;
+		}
+	}
 	if (dest == NULL || dest == m || dest->output == NULL) {
 		dest = shale_monitor_fallback(server, m);
 	}
