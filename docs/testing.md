@@ -14,6 +14,7 @@ It enters `nix develop` when needed; `DEV=` uses the host tools.
 | Merge gate: quick, lint, unit | `make check` | none | about 30 s | pre-push hook |
 | Everything above, plus contract, analyzer, sanitizers | `make check-full` | as contract | about 3 min | no |
 | Sanitizers (ASan, UBSan, unit) | `make sanitize` | none | 1 min | yes |
+| Contracts and the seeded hotplug stress run (`test/hotplug_stress.py`, `HOTPLUG_SEED` replays) on the sanitizer build; fails on any sanitizer report | `make sanitize-contract` (in `check-full`) | as contract | 2 min | no |
 | Render (blur pixel tests) | `make test-render` | working GLES render device | 1 min | no |
 | Manual hardware pass | see [release checklist](release-checklist.md) | real TTY, DRM, input | hours | no |
 

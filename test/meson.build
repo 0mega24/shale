@@ -471,6 +471,11 @@ if wayland_client.found()
     endif
     test(t['name'], prog, args: args, depends: deps, env: env, timeout: timeout, suite: 'contract')
   endforeach
+  # Not in shale:contract: make check-full runs it on the sanitizer build (shale-84p).
+  test('hotplug_stress', find_program('hotplug_stress.py'), suite: 'stress', timeout: 600,
+    depends: [shale_exe, shalec_exe, headless_client_exe],
+    env: {'SHALE_BIN': shale_exe.full_path(), 'SHALEC_BIN': shalec_exe.full_path(),
+          'HEADLESS_CLIENT_BIN': headless_client_exe.full_path()})
 endif
 
 session_environment_probe = executable('session_environment_probe',

@@ -119,7 +119,7 @@ shell-check: ## bash -n on every shell script
 	git ls-files -z -- '*.sh' .githooks/pre-push | xargs -0 -n1 $(DEV) bash -n
 
 ##@ Tests
-.PHONY: test test-unit test-contract test-render sanitize
+.PHONY: test test-unit test-contract test-render sanitize sanitize-contract
 test: build ## Unit and headless contract suites (about 25 s)
 	$(DEV) $(MESON_TEST) --suite shale:unit --suite shale:contract
 
@@ -137,6 +137,18 @@ sanitize: $(B)-asan/build.ninja ## ASan and UBSan build, then the unit suite
 	$(DEV) meson compile -C $(B)-asan
 	LSAN_OPTIONS=$(LSAN_SUPP) $(DEV) meson test -C $(B)-asan --print-errorlogs --suite shale:unit
 
+# Every sanitizer report goes to a file in $(SAN_LOGS), so a report in any process fails the run,
+# also one a test does not check (a client, or a shale that a test kills).
+SAN_LOGS = $(CURDIR)/$(B)-asan/sanitizer-logs
+sanitize-contract: sanitize ## Contracts and the hotplug stress run on the sanitizer build
+	rm -rf $(SAN_LOGS) && mkdir -p $(SAN_LOGS)
+	status=0; ASAN_OPTIONS=detect_leaks=0:halt_on_error=1:verify_asan_link_order=0:log_path=$(SAN_LOGS)/asan \
+	  UBSAN_OPTIONS=halt_on_error=1:print_stacktrace=1:log_path=$(SAN_LOGS)/ubsan \
+	  $(DEV) meson test -C $(B)-asan --print-errorlogs --suite shale:contract --suite shale:stress \
+	  || status=$$?; \
+	if [ -n "$$(ls -A $(SAN_LOGS))" ]; then cat $(SAN_LOGS)/*; echo "error: sanitizer reports above"; exit 1; fi; \
+	exit $$status
+
 ##@ Aggregate
 .PHONY: quick check check-full fix
 # Aggregates enter the dev shell once: each `nix develop` costs about a second.
@@ -148,9 +160,9 @@ check: ## Merge gate: quick, then build, lint and unit tests in parallel (the pr
 	$(DEV) $(MAKE) quick
 	$(DEV) $(MAKE) -j2 --output-sync=target lint test-unit
 
-check-full: check ## check, plus the contracts, the analyzer and the sanitizer run
+check-full: check ## check, plus the contracts, the analyzer and the sanitizer runs
 	$(DEV) $(MAKE) test-contract
-	$(DEV) $(MAKE) -j2 --output-sync=target analyze sanitize
+	$(DEV) $(MAKE) -j2 --output-sync=target analyze sanitize-contract
 	$(DEV) $(MAKE) size dupes coverage
 
 fix: ## Apply every automatic fix: format, Nix lint fixes
