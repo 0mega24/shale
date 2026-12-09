@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: BSD-2-Clause
 #include <wlr/backend/drm.h>
 #include <wlr/backend/headless.h>
 #include <wlr/types/wlr_tearing_control_v1.h>

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: BSD-2-Clause
 #ifndef SHALE_TEST_CLIENT_HARNESS_H
 #define SHALE_TEST_CLIENT_HARNESS_H
 

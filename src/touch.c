@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: BSD-2-Clause
 #include <linux/input-event-codes.h>
 #include <string.h>
 #include <wlr/types/wlr_output.h>

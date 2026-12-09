@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: BSD-2-Clause
 /* Input only in the isolated display provided by the test harness. */
 #define _GNU_SOURCE
 #include <assert.h>

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: BSD-2-Clause
 /* Idle policy is driven by wlroots activity notifications. */
 #include <stdlib.h>
 #include <string.h>

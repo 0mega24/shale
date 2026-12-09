@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: BSD-2-Clause
 /* Synthetic backend events exercise the public bridge and hot-removal.
  * Grab callbacks inspect translated tool payloads without physical hardware. */
 #include <assert.h>

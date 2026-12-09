@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: BSD-2-Clause
 #include <libinput.h>
 #include <linux/input-event-codes.h>
 #include <math.h>

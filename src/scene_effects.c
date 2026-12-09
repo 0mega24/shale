@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: BSD-2-Clause
 /* Shale-owned effects; no extensions to SceneFX structs or renderer code. */
 #include <math.h>
 #include <stdlib.h>

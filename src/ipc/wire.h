@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: BSD-2-Clause
 /* IPC wire limits and byte order (docs/ipc.md §2), shared by shale and shalec. */
 #ifndef SHALE_IPC_WIRE_H
 #define SHALE_IPC_WIRE_H

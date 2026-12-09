@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: BSD-2-Clause
 #define _GNU_SOURCE
 /* Actual client/server wire test of touch routing: real touch for a client
  * that bound wl_touch, tap/drag pointer fallback for one that did not,

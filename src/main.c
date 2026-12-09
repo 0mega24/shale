@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: BSD-2-Clause
 #include <getopt.h>
 #include <signal.h>
 #include <stdio.h>

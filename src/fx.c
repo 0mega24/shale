@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: BSD-2-Clause
 #include <math.h>
 #include <string.h>
 #include <scenefx/types/linked_node.h>
