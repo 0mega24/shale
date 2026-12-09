@@ -1590,6 +1590,9 @@ static struct ipc_response exec_wm(struct shale_server *server, const struct ipc
 					sizeof(bind_err))) {
 			return resp_err("%s", bind_err);
 		}
+		struct shale_binding *added = shale_bindings_find(server, cmd->combo);
+		added->repeat_delay_ms = cmd->repeat_delay_ms;
+		added->repeat_interval_ms = cmd->repeat_interval_ms;
 		return resp_ok(NULL);
 	}
 	case WM_UNBIND:

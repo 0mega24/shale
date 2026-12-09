@@ -401,6 +401,14 @@ press Escape to leave them. Prefix a chord with `@` to match key release or
 set `bindings.repeat_delay_ms` to a positive value to opt into compositor-side
 repeat globally.
 
+`wm --bind COMBO --repeat-delay MS --repeat-interval MS -- CMD...` sets the
+repeat of one binding. Each flag is optional: a flag left out inherits the
+global `bindings.repeat_*` value when the key fires, and `--repeat-delay 0`
+disables repeat for that binding. A negative or non-integer value is an error.
+`wm -d` shows a flag that was given as `repeat_delay_ms` or
+`repeat_interval_ms` in the binding's entry. Any key release,
+Escape in a table and a session lock end a held repeat.
+
 ### `wm` — compositor-level control
 
 | Flag | Args | Description |
@@ -410,7 +418,9 @@ repeat globally.
 | `-R`, `--restart-hard` | | disconnect every client and re-exec the compositor process |
 | `-q`, `--quit` | | terminate the session |
 | `-g`, `--get-status` | | print the bspwm-style status line once |
-| `--bind` | `COMBO -- CMD...` | register a hotkey binding, matched and run by shale itself |
+| `--bind` | `COMBO [--repeat-delay MS] [--repeat-interval MS] -- CMD...` | register a hotkey binding, matched and run by shale itself |
+| `--repeat-delay` | `MS` | with `--bind`: the binding's repeat delay; `0` disables its repeat |
+| `--repeat-interval` | `MS` | with `--bind`: the binding's repeat interval |
 | `--unbind` | `COMBO` | remove a binding |
 | `--binds` | | list all active bindings, one per line: `COMBO -- CMD...` |
 
@@ -433,7 +443,8 @@ repeat globally.
     "desktops": {"<monitor-name>/<desktop-name>": {"<key>": "<value>"}, "...": {}}
   },
   "rules": [{"pattern": "firefox", "options": "state=floating"}],
-  "bindings": [{"combo": "super+j", "command": ["shalec", "easymotion"]}],
+  "bindings": [{"combo": "super+j", "command": ["shalec", "easymotion"]},
+               {"combo": "super+Left", "command": ["sh", "-c", "..."], "repeat_interval_ms": 30}],
   "monitors": [{"name": "desk-left", "desktops": ["1", "2", "3"]}],
   "config_error": "init.lua:2: '=' expected near 'is'"
 }
