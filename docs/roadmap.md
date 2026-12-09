@@ -4,17 +4,20 @@ bd owns each task. This page owns the order, the milestones to 0.1 and the decis
 Feature status is in [features](features.md). Bug triage is in [triage](triage.md).
 The release steps are in the [release checklist](release-checklist.md).
 
-## Status (2026-11-12)
+## Status (2026-12-08)
 
 1. Version 0.1.0 is set in `meson.build` and `flake.nix`. There is no tag and no release yet.
-2. The core is implemented: BSP tree, monitors, Lua config, IPC, Overview, effects and all 58 Wayland catalogue entries.
-3. Correctness debt is open in IPC bounds, JSON, config validation and reload atomicity (shale-bf9, shale-43k).
-4. `make check` is the merge gate (pre-push hook). CI runs it in three jobs; the contract job cannot run on hosted runners yet and does not block a pull request (shale-bf9.17, shale-bf9.2).
+2. The core is implemented: BSP tree, monitors, Lua config, IPC, Overview, effects and all 58
+   Wayland catalogue entries. All proof is headless on a software renderer.
+3. Correctness debt is open in config validation, reload atomicity and monitor roles
+   (shale-43k, shale-y9w).
+4. `make check` is the merge gate (pre-push hook). CI runs check, contract and sanitize on every
+   pull request in about one minute, on self-hosted runners for now (shale-nj1.8).
 5. No hardware pass, package validation or fresh-install test has been done for a release candidate.
 
-## Target: 0.1 (semi-public)
+## Target: 0.1 (public)
 
-Other people can install shale, run it as their session and file useful bugs.
+Other people can install shale, run it as their session and file useful bugs on GitHub Issues.
 0.1 is not a stable release. The IPC and config contracts can still change, with a changelog entry.
 
 In bd, shale-y41.10 is the final gate. The milestones below contain its full
@@ -34,7 +37,8 @@ Goal: a red test blocks a merge, and a test fails when the compositor exits badl
 
 Goal: no client can block, crash or corrupt the compositor through IPC, JSON or config values.
 
-- Tasks: shale-bf9.3, shale-bf9.4, shale-bf9.5, shale-bf9.6, shale-bf9.7, shale-bf9.9, shale-mux.8
+- Tasks: shale-bf9.3, shale-bf9.4, shale-bf9.5, shale-bf9.6, shale-bf9.7, shale-bf9.9 (done),
+  shale-mux.17, shale-mux.8
 - Exit test: the unit tests in each task's acceptance criteria pass under `make sanitize`.
   A stalled reader cannot stop frames. Oversized and malformed frames are rejected before mutation.
 
@@ -42,30 +46,31 @@ Goal: no client can block, crash or corrupt the compositor through IPC, JSON or 
 
 Goal: a bad config or state file changes nothing. Monitor loss keeps every window reachable.
 
-- Tasks: shale-43k.4, shale-43k.1, shale-43k.2, shale-bf9.8, shale-y9w.1,
-  shale-y9w.6, shale-y9w.2, shale-y41.1
+- Tasks: shale-bf9.31, shale-84p, shale-43k.4, shale-43k.1, shale-43k.2, shale-w7x, shale-453,
+  shale-y9w.1, shale-y9w.6, shale-y9w.2, shale-y41.1
 - From the 2026-11-19 audit: shale-bf9.21 (test harness, first), shale-bf9.22 to
   shale-bf9.25, shale-bf9.33, shale-43k.7, shale-y9w.7 (decision)
 - Exit test: invalid Lua, IPC config and state files leave every old store unchanged (unit and
   contract tests). Removing the last output under each role policy keeps all clients.
   The fail-closed lock passes on real outputs (shale-y41.1).
 
-### M4: Geometry, Overview core and fresh builds
+### M4: First run, Overview core and fresh builds
 
-Goal: stable frames during resize, an Overview that does what it shows, and reproducible builds.
+Goal: a usable first run, an Overview that does what it shows, and reproducible builds.
 
-- Tasks: shale-2cc.1, shale-2cc.2, shale-2cc.3, shale-43k.6, shale-bf9.10, shale-bf9.11,
-  shale-bf9.12, shale-bf9.13, shale-43k.3, shale-y9w.3, shale-y9w.5, shale-43k.5,
-  shale-mux.1, shale-9nc.10
-- Exit test: a delayed-commit client shows correct intermediate and settled frames.
-  Fresh system and wrap-fallback builds pass with recorded revisions. Every test helper is
+- Tasks: shale-43k.5, shale-n1f, shale-2cc.1, shale-2cc.2, shale-2cc.3, shale-43k.6,
+  shale-bf9.11, shale-bf9.12, shale-bf9.13, shale-43k.3, shale-y9w.3, shale-y9w.5
+- Exit test: fresh system and wrap-fallback builds pass with recorded revisions. Every test helper is
   registered or retired. An empty user config can launch a terminal and manage windows.
 
 ### M5: Hardware validation
 
 Goal: the desktop works on real hardware with real clients.
 
-- Tasks: shale-y41.3, shale-y41.9, shale-y41.2, shale-y41.8, shale-y41.4, shale-y41.5, shale-bf9.16
+- Tasks: shale-dxz, shale-y41.1, shale-y41.3, shale-y41.9.1, shale-y41.2, shale-y41.8, shale-y41.4,
+  shale-y41.5, shale-bf9.16
+- Start a rough hardware pass early, beside M3: it holds the unknowns (freeze, lock, hotplug,
+  capture).
 - Exit test: each task's hardware matrix row has a dated record (hardware, driver, build,
   workload, result, limits). Freeze reports have a reproduction or a disposition.
   Performance limits are adopted as numbers.
@@ -76,7 +81,7 @@ Goal: the desktop works on real hardware with real clients.
 
 Goal: an exact package that a new user can install and run.
 
-- Tasks: shale-y41.6, shale-y41.7, shale-y41.11, shale-7v6.5, shale-y41.10
+- Tasks: shale-y41.6, shale-y41.7, shale-y41.11, shale-nj1 (public release), shale-y41.10
 - Exit test: the [release checklist](release-checklist.md) passes on the exact candidate,
   on a fresh Arch install with greetd and an empty config. Then tag `v0.1.0`.
 
@@ -84,7 +89,11 @@ Goal: an exact package that a new user can install and run.
 
 These tasks are not in the 0.1 dependency closure. They have the label `milestone:later`.
 
-- Performance (shale-9nc): damage, blur kernel reuse, reconciliation, scratchpad identity and animation.
+- Geometry and capture: shale-bf9.10 (committed and pending geometry), shale-mux.1,
+  shale-9nc.10, shale-y41.9.2.
+- Performance (shale-9nc): damage, blur kernel reuse, reconciliation, scratchpad identity and
+  animation.
+- Daily-driver gaps: VRR (shale-m0e), per-device input settings (shale-484).
 - Maintainability (shale-mux): module boundaries, IPC subject parser, focus ownership, style.
 - Overview extensions (shale-2cc.4 to shale-2cc.12).
 - Group reporting (shale-y9w.4).
@@ -95,12 +104,49 @@ Correctness fixes can pull a later task forward when they need the shared piece 
 ## Gates for new features
 
 A new feature needs scope, prerequisite ids and acceptance criteria in bd and on this page first.
-Broad feature work stays closed until M3 is complete and M4 has a tested geometry boundary.
+Broad feature work stays closed until 0.1 is tagged.
 A change with a narrower gate can start when its prerequisite ids are closed.
 
 ## Decision record
 
 Each scope or gate change has a dated entry here. Design rationale is in [design notes](design-notes.md).
+
+### 2026-12-08: scope cuts and open decisions after the scope audit
+
+An outside audit of the plan and the code (2026-12-08) found that the 0.1 path waited on work that
+does not block a first release, and that bd gate edges, not code, made the order. Owner decisions:
+
+1. EasyMotion moves to the Quickshell shell before 0.1 (shale-mux.17). The `easymotion` verb and
+   its keys do not ship. shale-mux.8 then only bounds the Overview action parser.
+2. `wm --load-state` is removed. It cannot restore the tree and repeats `init.lua`. The state dump
+   stays. shale-bf9.8 and shale-bf9.32 close with it.
+3. Committed and pending geometry (shale-bf9.10), shale-mux.1, shale-9nc.10 and the comparison
+   with sway, swayfx and bspwm (shale-y41.9.2) move after 0.1. The bf9.10 acceptance is an S4
+   cosmetic issue by [triage](triage.md). A wrong frame on real hardware gets its own bug.
+4. Overview is frozen as built (shale-2cc.1): all connected monitors, four modes, current
+   defaults. The carousel and Activities modes are experimental and can later move to the shell.
+5. Lua evaluation has a count hook with a 2 s deadline, and the JIT is off during config
+   evaluation, because LuaJIT does not call hooks in compiled code (shale-43k.4). The error uses
+   the reload-error path.
+6. When the last output goes away, a placeholder monitor keeps all clients. A missing fallback
+   means park. No reject (shale-y9w.6).
+7. The idle timer design stays as built (shale-y41.4.2). The profile API signature is frozen
+   (shale-43k.3.1). The build uses the system LuaJIT, no wrap (shale-bf9.11).
+8. bd `blocks` edges show code order only. Milestone walls use the `milestone:mN` labels.
+   Work after 0.1 and the deep cleanup epics (shale-tzy.5 to shale-tzy.9) are deferred, so
+   `bd ready` shows the 0.1 work.
+
+Open: what the primary monitor controls (shale-dsz.1). The proposal "unplug destination and start
+focus" conflicts with the y9w.7 decision below (the destination is the focused monitor).
+
+### 2026-12-08: 0.1 is public; the history is filtered in place
+
+0.1 is a public release. This repository becomes public after its history is filtered in place
+(git filter-repo): the old wiki folder, the shell config backups, agent briefs and reports, and
+screenshots leave every commit. Public bug reports use GitHub Issues; bd stays the private work
+tracker, and `shale-xxx` ids in the docs are internal. The self-hosted CI runners are removed
+before the switch, because a public pull request must not run code on private machines. CI moves
+to GitHub-hosted runners. The work is the epic "Public release" in bd.
 
 ### 2026-12-08: a monitor that leaves parks its desktops and gets them back (shale-y9w.7)
 
