@@ -196,8 +196,10 @@ no output. It keeps its desktops and every client, `server->mon` points to it, a
 passes. A role has no destination then: `park` parks, and `collapse` or `move_to_fallback` with no
 live fallback role and no other monitor also leaves the monitor in place, as a park does. Lua and
 IPC accept a role with no fallback. `query -M` lists the placeholder with `enabled` false. When the
-same output returns, it binds the placeholder again; other returning monitors take their desktops
-back by the home tag (Guest Desktop Home).
+same output returns, it binds the placeholder again. A monitor with a new identity takes the ring
+of every placeholder as an unplug hands it over, with the home tag, so each placeholder's own output
+takes its desktops back later (Guest Desktop Home, shale-lee). A monitor suspended with its session
+keeps its ring.
 
 ## Shutdown Ordering
 

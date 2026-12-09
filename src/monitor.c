@@ -136,15 +136,42 @@ static struct shale_monitor *find_output_less_monitor(struct shale_server *serve
 	return NULL;
 }
 
+/* Each placeholder hands its ring to m as an unplug does, so the home tag lets its own output
+ * take the desktops back later. A suspended monitor waits for its session to resume. */
+static void adopt_placeholders(struct shale_server *server, struct shale_monitor *m) {
+	struct shale_monitor *p = server->mon_head;
+	while (p != NULL) {
+		struct shale_monitor *next = p->next;
+		if (p != m && !p->session_suspended) {
+			shale_monitor_hand_over(server, p, m, true);
+			shale_monitor_unlink(server, p);
+			free(p);
+		}
+		p = next;
+	}
+	if (m->desk_head == NULL) {
+		shale_monitor_add_desktop(server, m, NULL);
+	}
+}
+
 struct shale_monitor *shale_monitor_bind_output(struct shale_server *server,
 						struct shale_output *output, const char *name,
 						struct wlr_box rect) {
 	char identity[256];
 	output_identity(output, name, identity, sizeof(identity));
 	struct shale_monitor *m = find_output_less_monitor(server, identity);
+	/* After zero outputs, a new monitor takes the placeholders' rings instead of an empty
+	 * desktop (shale-lee). */
+	bool adopt = false;
 	if (m == NULL) {
+		adopt = server->mon_head != NULL;
+		for (struct shale_monitor *p = server->mon_head; p != NULL; p = p->next) {
+			adopt = adopt && p->output == NULL;
+		}
 		m = make_monitor(server, name);
-		shale_monitor_add_desktop(server, m, NULL);
+		if (!adopt) {
+			shale_monitor_add_desktop(server, m, NULL);
+		}
 		m->rectangle = rect;
 		insert_monitor_sorted(server, m);
 	} else {
@@ -162,6 +189,9 @@ struct shale_monitor *shale_monitor_bind_output(struct shale_server *server,
 	m->session_suspended = false;
 	m->output = output;
 	output->monitor = m;
+	if (adopt) {
+		adopt_placeholders(server, m);
+	}
 	if (server->mon == NULL) {
 		server->mon = m;
 	}
