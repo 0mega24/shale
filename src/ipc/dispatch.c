@@ -1551,13 +1551,6 @@ static struct ipc_response exec_wm(struct shale_server *server, const struct ipc
 	switch (cmd->verb) {
 	case WM_DUMP_STATE:
 		return resp_ok(shale_wm_dump_state(server));
-	case WM_LOAD_STATE: {
-		char load_err[256];
-		if (!shale_wm_load_state(server, cmd->arg, load_err, sizeof(load_err))) {
-			return resp_err("%s", load_err);
-		}
-		return resp_ok(NULL);
-	}
 	case WM_RESTART:
 		/* the compositor is the display server, so this resets policy
 		 * state instead of re-exec'ing */

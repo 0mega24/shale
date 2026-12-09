@@ -71,7 +71,7 @@ Status values:
 | First-run defaults | planned | An installed default `init.lua` that works with an empty user config. | shale-43k.5 |
 | IPC and `shalec` | partial | bspwm-style commands, selectors and queries over a Unix socket. Bounds and framing work is open. | shale-bf9.3, shale-bf9.4, shale-bf9.9 |
 | JSON queries and events | partial | Tree, monitor and effect state as JSON; an event stream for subscribers. | shale-bf9.5, shale-bf9.6 |
-| State dump and load | partial | Save and restore the window tree. Input validation is open. | shale-bf9.8 |
+| State dump | done | Dump config, rules, bindings, desktops and the tree as JSON. | |
 | CLI help and version | partial | `--help` and `--version` on `shale` and `shalec`; bad arguments fail. | shale-y41.6 |
 | Logging | done | Info level by default, `-d` for debug, `-l FILE` for a rotated log file. | |
 

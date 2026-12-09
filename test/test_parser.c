@@ -661,6 +661,14 @@ static void test_malformed_inputs(void) {
 		CHECK(!parse(argv, 2, &cmd));
 	}
 	{
+		char *argv[] = {"wm", "--load-state", "x"}; /* shale-w7x: load-state was removed */
+		CHECK(!parse(argv, 3, &cmd));
+	}
+	{
+		char *argv[] = {"wm", "-l", "x"};
+		CHECK(!parse(argv, 3, &cmd));
+	}
+	{
 		char *argv[] = {"scratchpad", "nonsense_verb"};
 		CHECK(!parse(argv, 2, &cmd));
 	}
@@ -746,7 +754,6 @@ static void test_input_limits(void) {
 	    {{"config", "-r", "@", "k"}, 4, 63, NULL},
 	    {{"config", "@"}, 2, 127, NULL},
 	    {{"config", "k", "@"}, 3, 255, NULL},
-	    {{"wm", "-l", "@"}, 3, 255, NULL},
 	    {{"wm", "--unbind", "@"}, 3, 255, NULL},
 	    {{"wm", "--bind", "@", "--", "x"}, 5, 255, NULL},
 	    {{"wm", "--bind", "c", "--", "@"}, 5, 255, NULL},
