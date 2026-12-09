@@ -159,7 +159,8 @@ Test-only runtime output hotplug. wlroots' headless backend can add and destroy
 outputs after boot. shale adds headless outputs only at startup
 (`SHALE_HEADLESS_EXTRA_OUTPUTS`), so the signals below give monitor_connect and
 monitor_disconnect a contract-test path through `subscribe`. SIGUSR2 adds one headless output; SIGHUP
-drops the most recently runtime-added one.
+drops the most recently runtime-added one, else a startup output, so a test can remove the last
+output.
 
 Both signals are gated on finding a headless backend via wlr_multi_for_each_backend.
 On a real session they no-op. This is deliberately test scaffolding, not a
@@ -181,6 +182,22 @@ visible desktop. The returning monitor first drops its empty desktops (the boots
 ones); a desktop with windows stays. A source monitor that lost its visible desktop shows another.
 Keyboard focus changes only when the focused window moved. A collapse role ends here too, so a
 chained collapse returns each desktop to its own monitor and not to a recorded monitor id.
+
+## Monitor Roles and the Last Output
+
+Roles and workspace groups live in their own stores on the server (`server->monitor_roles`,
+`server->workspace_groups`, in `src/workspace_group.c`), parallel to the monitor list. They are
+keyed by identity and role name, because a monitor is freed at unplug and its id is reused; a
+monitor carries only its role name. A role thus outlives its monitor, and a reload rebuilds the
+store and keeps the collapse state (`shale_monitor_role_keep_collapse`).
+
+Zero outputs (shale-y9w.6): when the last output goes away, the monitor stays as a placeholder with
+no output. It keeps its desktops and every client, `server->mon` points to it, and the model check
+passes. A role has no destination then: `park` parks, and `collapse` or `move_to_fallback` with no
+live fallback role and no other monitor also leaves the monitor in place, as a park does. Lua and
+IPC accept a role with no fallback. `query -M` lists the placeholder with `enabled` false. When the
+same output returns, it binds the placeholder again; other returning monitors take their desktops
+back by the home tag (Guest Desktop Home).
 
 ## Shutdown Ordering
 

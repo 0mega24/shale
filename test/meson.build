@@ -69,6 +69,13 @@ test_group_transfer_exe = executable(
 )
 test('group_transfer', test_group_transfer_exe, suite: 'unit')
 
+test_role_policy_exe = executable(
+  'test_role_policy',
+  files('test_role_policy.c') + [xdg_shell_protocol_h],
+  dependencies: shale_lib_dep,
+)
+test('role_policy', test_role_policy_exe, suite: 'unit')
+
 test_animation_exe = executable(
   'test_animation',
   files('test_animation.c') + [xdg_shell_protocol_h],
@@ -403,6 +410,7 @@ if wayland_client.found()
     'hotplug_merge': ['hotplug_merge'],
     'hotplug_restore': ['hotplug_restore'],
     'hotplug_chain': ['hotplug_chain'],
+    'last_output': ['last_output'],
     'group_reclaim_parked': ['group_reclaim_parked'],
     'group_activate_focus': ['group_activate_focus'],
     'monitor_order': ['monitor_order'],
