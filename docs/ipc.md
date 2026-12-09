@@ -72,13 +72,10 @@ bytes  payload   (present only when length > 0)
   group, desktop, monitor and scratchpad profile names 63; `monitor --mode` and
   `desktop -l` 63; selectors 127 (each name part), 255 (whole) and 11 dot parts; `group -r` identity 127; `config`
   key 127, value 255; `rule -a` pattern 255, options 511 (joined with
-  spaces); `rule -r` 15; `wm -l` file, `--bind`/`--unbind` combo and each
+  spaces); `rule -r` 15; `--bind`/`--unbind` combo and each
   `--bind` CMD argument 255; `overview` `--mode`/`--layout` 15,
   `--filter` 31, `--action` 511. Counts: 32 desktop names for
   `monitor -d/-a/-o`, 32 `-g` members, 16 `--bind` CMD arguments.
-  `wm --load-state` refuses a `monitors[].desktops` list over 32 names or
-  with a name over 63 bytes, a `bindings[].command` argument over 255 bytes,
-  and a `rules[]` pattern over 255 or options over 511 bytes.
 
 Maximum message size: 1 MiB request, 1 MiB response payload. A response
 that would exceed it is replaced by `status = 2` with `response too large`.
@@ -409,7 +406,6 @@ repeat globally.
 | Flag | Args | Description |
 |---|---|---|
 | `-d`, `--dump-state` | | dump full compositor state as JSON |
-| `-l`, `--load-state` | `FILE` | replace current state from a dump |
 | `-r`, `--restart` | | reset runtime config/rule/binding state to defaults, in place |
 | `-R`, `--restart-hard` | | disconnect every client and re-exec the compositor process |
 | `-q`, `--quit` | | terminate the session |
@@ -443,33 +439,12 @@ repeat globally.
 ```
 
 `tree` is the same object `query -T` would return for the focused
-desktop, included for introspection/diffing only — **`--load-state`
-ignores it.** A `shale_node` wraps a live client connection (an actual
-mapped Wayland surface); there is no JSON representation of "the process
-that owns this window," so a dumped tree cannot be reconstructed the way
-a desktop name or a config value can. This mirrors `-r`'s existing
-scope: config store, rule store, and bind table are resettable in place;
-the tree, scene graph, and client connections are not.
+desktop. The dump is for introspection and diffing only; shale cannot load
+it back.
 
 `config.monitors`/`config.desktops` key scoped config by the monitor's
 and desktop's *name* rather than shale's internal runtime id (which is
-reassigned on every restart), so a value set with `config -m <SEL> ...`
-round-trips onto whichever currently-connected monitor has that name.
-
-**`-l`/`--load-state FILE` semantics:** reads and validates the whole
-file before changing anything (a malformed dump is rejected with no
-effect on the running state). On success it resets the config/rule/bind
-stores exactly like `-r`, then applies, in order: `config.global`,
-`config.monitors`/`config.desktops` (skipping any monitor/desktop not
-currently connected/present by name — it does not create monitors),
-`rules`, the default bindings (`-r`'s baseline) overridden/extended by
-`bindings`, and finally each `monitors[].desktops` entry through the
-same by-name desktop-ring machinery as `monitor -d` (creates missing
-desktops, renames existing ones, drops trailing empty ones — skipped
-entirely for a monitor not currently connected). `tree` is not applied.
-Fails with a one-line error (file unreadable, invalid JSON, wrong
-`"type"`, unsupported `"version"`) rather than partially applying a bad
-dump.
+reassigned on every restart).
 
 ### `scratchpad` — shale-only extension
 

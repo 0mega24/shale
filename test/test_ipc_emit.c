@@ -98,7 +98,7 @@ static const char ctl[] = "a\x01"
 
 static bool is_ctl(const char *s) { return s != NULL && strcmp(s, ctl) == 0; }
 
-/* The text parses as JSON: the wm -l loader is strict. */
+/* The text parses as JSON. */
 static struct json_value *parse_or_die(const char *text) {
 	char err[256];
 	struct json_value *root = json_parse(text, err, sizeof(err));

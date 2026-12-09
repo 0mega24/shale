@@ -234,7 +234,6 @@ struct ipc_config_command {
 
 enum ipc_wm_verb {
 	WM_DUMP_STATE,
-	WM_LOAD_STATE,
 	WM_RESTART,
 	WM_RESTART_HARD,
 	WM_QUIT,
@@ -246,7 +245,7 @@ enum ipc_wm_verb {
 
 struct ipc_wm_command {
 	enum ipc_wm_verb verb;
-	char arg[256];	 /* load-state file or unbind combo */
+	char arg[256];	 /* unbind combo */
 	char combo[256]; /* bind's COMBO */
 	char command_argv[SHALE_MAX_BIND_ARGS][256];
 	int command_argc;
@@ -360,7 +359,6 @@ char *ipc_json_groups(struct shale_server *server);
 char *ipc_json_blur(struct shale_server *server);
 
 char *shale_wm_dump_state(struct shale_server *server);
-bool shale_wm_load_state(struct shale_server *server, const char *path, char *err, size_t errlen);
 char *ipc_json_event(const struct shale_event *event);
 
 #endif /* SHALE_IPC_H */

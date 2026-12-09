@@ -60,6 +60,7 @@ First release line. History from 2026-07-05 to 2026-11-12 (414 commits, no earli
 
 ### Removed
 
+- `wm --load-state` (`-l`). It could not restore the tree and repeated `init.lua`. `wm --dump-state` stays.
 - `shale-hkd` and sxhkdrc support. The built-in Lua binding core replaces them.
 - The external rules command.
 - Patched SceneFX and the legacy blur pipeline.

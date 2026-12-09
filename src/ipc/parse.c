@@ -1143,17 +1143,6 @@ static bool parse_wm(int argc, char **argv, struct ipc_wm_command *out, char *er
 		out->verb = WM_DUMP_STATE;
 		return true;
 	}
-	if (flag_is(a, "-l", "--load-state")) {
-		if (argc < 2) {
-			snprintf(err, errlen, "-l requires a FILE");
-			return false;
-		}
-		out->verb = WM_LOAD_STATE;
-		if (!copy_arg(out->arg, sizeof(out->arg), argv[1], err, errlen)) {
-			return false;
-		}
-		return true;
-	}
 	if (flag_is(a, "-r", "--restart")) {
 		out->verb = WM_RESTART;
 		return true;
