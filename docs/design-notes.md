@@ -167,7 +167,8 @@ documented runtime-hotplug API for real hardware.
 
 ## Guest Desktop Home
 
-An unplugged monitor hands its whole ring to the focused monitor (`shale_monitor_hand_over`). Each
+An unplugged monitor hands its whole ring to the primary monitor (`shale_monitor_hand_over`), or to
+the focused monitor when the primary is the one that leaves or has no output. Each
 moved desktop keeps the identity of the monitor that owned it in `home`, and `home_visible` says if
 it was that monitor's visible desktop. The tag lives on the desktop, not on the monitor or a role,
 because the monitor is freed at unplug and a monitor with no role has no other place to keep it. A
