@@ -1,0 +1,50 @@
+name: Bug report
+description: Shale does something wrong or crashes.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Report security problems privately, not here. See SECURITY.md.
+  - type: input
+    id: version
+    attributes:
+      label: Shale version
+      description: Output of `shale --version`, or the commit.
+    validations:
+      required: true
+  - type: input
+    id: gpu
+    attributes:
+      label: GPU and driver
+      description: For example "AMD RX 6600, Mesa 25.2" or "NVIDIA RTX 3070, 580.xx". Write "nested" if shale runs inside another session.
+    validations:
+      required: true
+  - type: input
+    id: system
+    attributes:
+      label: Distribution and wlroots/SceneFX source
+      description: For example "Arch, system wlroots, SceneFX wrap" or "Nix flake".
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: The smallest steps and config that show the problem.
+      placeholder: |
+        1. Start shale with ...
+        2. Run `shalec ...`
+        3. ...
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected and actual result
+    validations:
+      required: true
+  - type: textarea
+    id: log
+    attributes:
+      label: Log
+      description: Start shale with `shale -d -l shale.log`, reproduce the problem, then attach `shale.log`. For a crash, add the backtrace.
+      render: text
