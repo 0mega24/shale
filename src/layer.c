@@ -280,6 +280,10 @@ static struct shale_output *output_for_layer_surface(struct shale_server *server
 	if (focused != NULL && focused->output != NULL) {
 		return focused->output;
 	}
+	struct shale_monitor *primary = shale_primary_monitor(server);
+	if (primary != NULL) {
+		return primary->output;
+	}
 	if (!wl_list_empty(&server->outputs)) {
 		return wl_container_of(server->outputs.next, output, link);
 	}

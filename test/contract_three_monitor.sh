@@ -15,11 +15,18 @@ cleanup() {
 }
 trap cleanup EXIT INT TERM
 
+# shale-dsz.3: startup focus goes to the primary monitor, not the first output that binds.
+mkdir -p "$XDG_CONFIG_HOME/shale"
+printf 'config({["monitor.primary"] = "HEADLESS-3"})\n' >"$XDG_CONFIG_HOME/shale/init.lua"
 shale_start SHALE_HEADLESS_EXTRA_OUTPUTS=2 "$SHALE_BIN"
 
 out=$("$SHALEC_BIN" query -M)
 mon_count=$(printf '%s\n' "$out" | grep -c .)
 [ "$mon_count" -eq 3 ] || fail "expected 3 headless monitors, got $mon_count: $out"
+third=$(printf '%s\n' "$out" | sed -n 3p)
+focused=$("$SHALEC_BIN" query -M -m focused)
+[ "$focused" = "$third" ] || fail "startup focus expected primary $third, got '$focused'"
+"$SHALEC_BIN" monitor -f "$(printf '%s\n' "$out" | sed -n 1p)" || fail "monitor -f first failed"
 
 "$SHALEC_BIN" desktop -n alpha || fail "desktop -n alpha on first monitor failed"
 "$SHALEC_BIN" monitor -f next || fail "monitor -f next to second monitor failed"
