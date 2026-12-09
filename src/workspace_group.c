@@ -432,10 +432,20 @@ bool shale_workspace_group_activate(struct shale_server *server,
 		}
 	}
 
+	/* Focus lands on the initiating monitor: its member desktop, else the desktop it shows. */
+	struct shale_monitor *initiator = server->mon;
+	struct shale_desktop *keep = NULL;
+	if (initiator != NULL) {
+		keep = initiator->desk;
+	}
 	for (int i = 0; i < pair_count; i++) {
-		(void)pair_monitor[i];
+		if (pair_monitor[i] == initiator) {
+			keep = pair_desktop[i];
+			continue;
+		}
 		shale_desktop_focus(server, pair_desktop[i]);
 	}
+	shale_desktop_focus(server, keep);
 
 	return true;
 }
