@@ -102,7 +102,7 @@ test_lua_config_exe = executable(
   files('test_lua_config.c') + [xdg_shell_protocol_h],
   dependencies: shale_lib_dep,
 )
-test('lua_config', test_lua_config_exe, suite: 'unit',
+test('lua_config', test_lua_config_exe, suite: 'unit', timeout: 20,
   env: {'SHALE_CONFIG_DOC': meson.project_source_root() / 'docs/configuration-and-features.md'})
 
 wayland_client = dependency('wayland-client', required: false)

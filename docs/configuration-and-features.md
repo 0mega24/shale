@@ -80,7 +80,7 @@ Startup tries, in order:
 The script directory is added to `package.path` as `?.lua` and `?/init.lua`,
 and the standard Lua libraries are open, so a configuration may use normal Lua
 control flow and `require()` sibling modules. Evaluation is protected by
-`lua_pcall`.
+`lua_pcall`. An evaluation that runs longer than 2 s stops with a runtime error.
 
 `SIGUSR1` reloads only the user path. A syntax/runtime error, an invalid
 config value, a `bind()` chord that does not parse, or keyboard settings that
