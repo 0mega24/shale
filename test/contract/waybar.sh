@@ -8,7 +8,7 @@
 #
 # Subscribes to node_add/node_remove alongside node_focus/desktop_focus:
 # these two were found unemitted anywhere in the codebase while first
-# writing this test (see the archived project notes "Event catalogue gap" note)
+# writing this test (see the "Event catalogue gap" note in the project history)
 # and are now wired from the actual tree insert/remove sites in
 # src/tree.c, so a bar module can redraw its window list on window
 # map/unmap without polling. node_stack/node_geometry/pointer_action/

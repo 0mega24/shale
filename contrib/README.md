@@ -9,5 +9,5 @@ Files here are installed or tested by the Meson build.
 - `reference-config.lua`: reference Lua configuration. Meson generates it from
   the source; `meson test reference_drift` fails when it is out of date.
 
-For a full desktop (shell, user configuration, capture helpers), use the
-separate shale-desktop repository.
+For a full desktop (shell, user configuration, capture helpers), use a
+separate shell config.
