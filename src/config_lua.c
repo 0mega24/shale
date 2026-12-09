@@ -421,7 +421,6 @@ static void parse_kind_spec(lua_State *L, int table_idx, struct shale_anim_kind_
 
 static int l_profile(lua_State *L) {
 	struct shale_lua_pending *pending = pending_from_registry(L);
-	struct shale_server *server = pending->server;
 	const char *name = luaL_checkstring(L, 1);
 	luaL_checktype(L, 2, LUA_TTABLE);
 
@@ -437,8 +436,8 @@ static int l_profile(lua_State *L) {
 	struct shale_anim_profile_def def;
 	if (p != NULL) {
 		def = p->def;
-	} else if (!shale_anim_profile_store_get(server, name, &def)) {
-		shale_anim_profile_store_get(server, "default", &def);
+	} else if (!shale_anim_profile_builtin_get(name, &def)) {
+		shale_anim_profile_builtin_get("default", &def);
 	}
 
 	static const char *kind_names[] = {"open", "show", "hide", "close", "geometry"};

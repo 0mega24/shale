@@ -80,6 +80,8 @@ First release line. History from 2026-07-05 to 2026-11-12 (414 commits, no earli
 - IPC: event emission from the real tree sites, bspwm flag letters and `!` negation,
   a 1 MiB frame cap and UTF-8 validation.
 - Child processes are reaped on every quit path.
+- Lua: a reload builds each `profile()` from the built-in, so a field that `init.lua` no longer
+  sets returns to its built-in value.
 
 ### Security
 

@@ -3,6 +3,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <sys/stat.h>
+#include <sys/wait.h>
 #include <time.h>
 #include <unistd.h>
 
@@ -118,6 +119,10 @@ static void setup_server(struct shale_server *server) {
 }
 
 static void teardown_server(struct shale_server *server) {
+	/* autostart() spawns real children; reap them so their watch records are freed. */
+	while (waitpid(-1, NULL, 0) > 0) {
+	}
+	shale_child_reap(server);
 	/* Autostart entries are private to config_lua.c; each starts with its list link. */
 	while (!wl_list_empty(&server->autostart_commands)) {
 		struct wl_list *link = server->autostart_commands.next;
@@ -884,6 +889,96 @@ static void test_whole_candidate_validated_before_swap(void) {
 	}
 }
 
+static struct shale_anim_profile_def profile_def(struct shale_server *server, const char *name) {
+	struct shale_anim_profile_def def = {0};
+	CHECK(shale_anim_profile_store_get(server, name, &def));
+	return def;
+}
+
+/* profile(name, definition) extends each built-in profile kind by kind; a new name starts
+ * from "default". A reload without the call restores the built-in. */
+static void test_profile_extends_each_builtin(void) {
+	static const char *const names[] = {"default",	"appear", "slide-right",
+					    "slide-up", "skippy", "none"};
+	for (size_t i = 0; i < sizeof(names) / sizeof(names[0]); i++) {
+		struct shale_server server;
+		setup_server(&server);
+		struct shale_anim_profile_def builtin = profile_def(&server, names[i]);
+		char lua[128];
+		snprintf(lua, sizeof(lua),
+			 "profile(\"%s\", {close={duration_ms=77}})\n"
+			 "profile(\"custom\", {close={duration_ms=78}})\n",
+			 names[i]);
+		write_init_lua(lua);
+		CHECK(shale_lua_reload(&server));
+		struct shale_anim_profile_def def = profile_def(&server, names[i]);
+		CHECK(def.close.duration_ms == 77);
+		CHECK(def.open.duration_ms == builtin.open.duration_ms);
+		CHECK(def.geometry.duration_ms == builtin.geometry.duration_ms);
+		struct shale_anim_profile_def custom = profile_def(&server, "custom");
+		CHECK(custom.close.duration_ms == 78);
+		CHECK(custom.open.duration_ms == profile_def(&server, "default").open.duration_ms);
+
+		write_init_lua("");
+		CHECK(shale_lua_reload(&server));
+		CHECK(profile_def(&server, names[i]).close.duration_ms ==
+		      builtin.close.duration_ms);
+		struct shale_anim_profile_def gone;
+		CHECK(!shale_anim_profile_store_get(&server, "custom", &gone));
+		teardown_server(&server);
+	}
+}
+
+/* Each load builds a profile from the built-in, not from the previous load: a field that
+ * init.lua no longer sets returns to its built-in value. A failed reload keeps the profile. */
+static void test_profile_startup_reload_lifecycle(void) {
+	struct shale_server server;
+	setup_server(&server);
+	struct shale_anim_profile_def builtin = profile_def(&server, "default");
+	write_init_lua("profile(\"default\", {open={duration_ms=500}})\n"
+		       "profile(\"p\", {open={duration_ms=501}})\n");
+	shale_lua_init(&server);
+	CHECK(server.config_error[0] == '\0');
+	CHECK(profile_def(&server, "default").open.duration_ms == 500);
+	CHECK(profile_def(&server, "p").open.duration_ms == 501);
+
+	write_init_lua("profile(\"default\", {close={duration_ms=50}})\n"
+		       "profile(\"p\", {close={duration_ms=51}})\n");
+	CHECK(shale_lua_reload(&server));
+	CHECK(profile_def(&server, "default").open.duration_ms == builtin.open.duration_ms);
+	CHECK(profile_def(&server, "default").close.duration_ms == 50);
+	CHECK(profile_def(&server, "p").open.duration_ms == builtin.open.duration_ms);
+	CHECK(profile_def(&server, "p").close.duration_ms == 51);
+
+	write_init_lua("profile(\"default\", {close={duration_ms=9}})\nerror(\"boom\")\n");
+	CHECK(!shale_lua_reload(&server));
+	CHECK(profile_def(&server, "default").close.duration_ms == 50);
+	CHECK(profile_def(&server, "p").close.duration_ms == 51);
+	teardown_server(&server);
+}
+
+static int autostart_count(struct shale_server *server) {
+	return wl_list_length(&server->autostart_commands);
+}
+
+/* autostart() commands stage on the startup load only; a reload adds none. */
+static void test_autostart_runs_once(void) {
+	struct shale_server server;
+	setup_server(&server);
+	write_init_lua("autostart({\"true\", \"true\"})\n");
+	shale_lua_init(&server);
+	CHECK(autostart_count(&server) == 2);
+	shale_autostart_run(&server);
+	CHECK(server.autostart_ran);
+
+	write_init_lua("autostart(\"true\")\n");
+	CHECK(shale_lua_reload(&server));
+	CHECK(autostart_count(&server) == 2);
+	shale_autostart_run(&server);
+	CHECK(autostart_count(&server) == 2);
+	teardown_server(&server);
+}
+
 int main(void) {
 	make_tmpdir();
 
@@ -909,6 +1004,9 @@ int main(void) {
 	test_over_limit_values_rejected();
 	test_pcall_over_limit_stages_nothing();
 	test_whole_candidate_validated_before_swap();
+	test_profile_extends_each_builtin();
+	test_profile_startup_reload_lifecycle();
+	test_autostart_runs_once();
 
 	if (failures > 0) {
 		fprintf(stderr, "%d failure(s)\n", failures);
