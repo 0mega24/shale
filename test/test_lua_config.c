@@ -3,6 +3,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <sys/stat.h>
+#include <sys/wait.h>
 #include <time.h>
 #include <unistd.h>
 
@@ -118,6 +119,10 @@ static void setup_server(struct shale_server *server) {
 }
 
 static void teardown_server(struct shale_server *server) {
+	/* autostart() spawns real children; reap them so their watch records are freed. */
+	while (waitpid(-1, NULL, 0) > 0) {
+	}
+	shale_child_reap(server);
 	/* Autostart entries are private to config_lua.c; each starts with its list link. */
 	while (!wl_list_empty(&server->autostart_commands)) {
 		struct wl_list *link = server->autostart_commands.next;
