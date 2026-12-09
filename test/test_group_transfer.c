@@ -236,11 +236,25 @@ static void test_move_to_fallback(void) {
 	fixture_finish(&f);
 }
 
+/* shale-kog: a collapse with no live monitor left (shutdown) drops the output all the same. */
+static void test_collapse_without_destination(void) {
+	struct fixture f;
+	fixture_init(&f, ROLE_POLICY_COLLAPSE);
+	struct shale_server *s = &f.server;
+	s->mon = f.b; /* The unit server has no seat to move the focus with. */
+	shale_monitor_unbind_output(s, f.a);
+	shale_monitor_unbind_output(s, f.c);
+	shale_monitor_unbind_output(s, f.b);
+	CHECK(s->mon_head == f.b && f.b->output == NULL);
+	fixture_finish(&f);
+}
+
 int main(void) {
 	test_reclaim_collapsed_fixes_source();
 	test_restore_collapsed_fixes_source();
 	test_reclaim_parked();
 	test_move_to_fallback();
+	test_collapse_without_destination();
 	if (failures != 0) {
 		fprintf(stderr, "%d failure(s)\n", failures);
 		return 1;
