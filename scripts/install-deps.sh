@@ -21,7 +21,7 @@ sudo=()
 
 pacman_pkgs=(
 	base-devel git meson ninja pkgconf
-	wlroots0.20 scenefx0.5 wayland wayland-protocols
+	wlroots0.20 scenefx0.5 wayland wayland-protocols wlr-protocols
 	libxkbcommon libinput pixman cairo pango fontconfig freetype2 luajit
 	libglvnd mesa libdrm seatd libdisplay-info hwdata libliftoff lcms2
 	vulkan-icd-loader glslang
@@ -30,7 +30,8 @@ pacman_pkgs=(
 )
 
 apt_pkgs=(
-	build-essential git meson ninja-build pkg-config cmake
+	build-essential ca-certificates git meson ninja-build pkg-config cmake
+	libwlroots-0.20-dev libscenefx-0.5-dev
 	libwayland-dev libwayland-bin wayland-protocols
 	libxkbcommon-dev libinput-dev libpixman-1-dev libcairo2-dev libpango1.0-dev
 	libfontconfig-dev libfreetype-dev libluajit-5.1-dev
