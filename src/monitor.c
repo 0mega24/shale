@@ -509,7 +509,8 @@ bool shale_monitor_reorder_desktops(struct shale_monitor *m, const char names[][
 }
 
 bool shale_monitor_focus(struct shale_server *server, struct shale_monitor *m) {
-	if (m == NULL) {
+	/* A parked or suspended monitor has no screen: focus there would hide new windows. */
+	if (m == NULL || m->output == NULL) {
 		return false;
 	}
 	server->mon = m;
