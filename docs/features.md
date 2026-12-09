@@ -45,7 +45,7 @@ Status values:
 
 | Feature | Status | Definition | bd |
 | --- | --- | --- | --- |
-| Overview modes | partial | Exposé, window switcher, workspace carousel and Activities view on the connected monitors. The native core is frozen at these modes. | shale-2cc.1, shale-2cc.2 |
+| Overview modes | partial | Exposé, window switcher, workspace carousel and Activities view on all connected monitors. The workspace carousel and Activities view are experimental. The native core is frozen at these modes. | shale-2cc.1, shale-2cc.2 |
 | Live previews | partial | Visible previews update while Overview is open. Hidden clients are not forced to repaint. | shale-2cc.3 |
 | Previews of hidden windows | planned | A window keeps drawing while a capture session (OBS, a shell preview) holds it, also on a hidden desktop. | shale-2cc.13 |
 

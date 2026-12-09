@@ -242,7 +242,7 @@ config({
     ["overview.max_preview_scale"] = 1.0,
     -- integer px: Preferred readability floor; falls back to 1px to keep every window visible
     ["overview.min_preview_short_edge"] = 48,
-    -- enum: Global per-monitor mosaic, centered `switch` filmstrip, `workspaces` carousel, or `activities` hybrid (workspace strip + mosaic)
+    -- enum: Global per-monitor mosaic, centered `switch` filmstrip, `workspaces` carousel, or `activities` hybrid (workspace strip + mosaic); `workspaces` and `activities` are experimental
     ["overview.mode"] = "expose",
     -- integer px: Monitor-edge inset
     ["overview.outer_gap"] = 32,
