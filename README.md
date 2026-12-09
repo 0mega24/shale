@@ -35,19 +35,16 @@ nix build            # result/bin/shale
 nix run              # start shale
 ```
 
-Without Nix, install the dependencies with `scripts/install-deps.sh` (pacman
-or apt; `--dry-run` prints the commands), or install them yourself: a C
-compiler, Meson 1.3+, Ninja, wlroots 0.20, Wayland, wayland-protocols, LuaJIT,
-xkbcommon, Pixman, GLES2, Cairo, Pango, Fontconfig and FreeType. Then:
+Without Nix (Arch, Debian testing):
 
 ```sh
+scripts/install-deps.sh
 meson setup build
 meson compile -C build
 ```
 
-If no compatible SceneFX 0.5 is installed, Meson downloads the pinned upstream
-SceneFX source. The first build then needs network access. `make help` lists
-the developer targets. [docs/building.md](docs/building.md) gives the details.
+The first `meson setup` downloads the pinned SceneFX. Distro notes, the package
+lists and the test commands are in [docs/building.md](docs/building.md).
 
 ## Run
 

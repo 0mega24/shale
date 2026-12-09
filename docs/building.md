@@ -5,10 +5,47 @@
 With Nix, run `nix develop`. The dev shell has every tool and library, and
 `make` enters it by itself when you are not in it.
 
-Without Nix, run `scripts/install-deps.sh` (`--dry-run` prints the commands).
-It supports pacman and apt. Then run make with `DEV=` so it uses the host
-tools: `make check DEV=`. You also need `clang-format` and `clang-tidy`
-(package `clang`).
+### Without Nix
+
+Run `scripts/install-deps.sh` (`--dry-run` prints the commands). It supports
+pacman and apt, and the package lists are in the script. Then build and test
+with plain Meson:
+
+```sh
+scripts/install-deps.sh
+meson setup build
+meson compile -C build
+meson test -C build --suite shale:unit
+```
+
+Meson downloads the pinned SceneFX (`subprojects/scenefx.wrap`) when no
+installed SceneFX has the required API, so the first `meson setup` needs
+network access. To run the make targets on the host tools, use `DEV=`:
+`make check DEV=`. They also need `clang-format` and `clang-tidy` (package
+`clang`).
+
+Verified on 2026-12-08 in clean `archlinux:latest` and `debian:testing`
+containers (30 unit tests pass; `syncobj` skips without a DRM device):
+
+| Distro | wlroots | SceneFX | Extra step |
+| --- | --- | --- | --- |
+| Arch | `wlroots0.20` 0.20.2 | wrap (no `scenefx0.5` package) | `pacman -Sy` first in a fresh container. |
+| Debian testing | `libwlroots-0.20-dev` 0.20.2 | wrap (`libscenefx-0.5-dev` 0.5+ds-1 lacks the API) | Install wlr-protocols from source (below). |
+
+Debian has no `wlr-protocols` package, and the unit tests need it. Install it
+from source before `meson setup`:
+
+```sh
+git clone --depth 1 https://gitlab.freedesktop.org/wlroots/wlr-protocols.git
+sudo make -C wlr-protocols install PREFIX=/usr
+```
+
+Ubuntu 24.04 packages only wlroots 0.17 (`libwlroots-dev`). The `wlroots.wrap`
+fallback builds wlroots 0.20.2 from source, but this path is not verified.
+
+In a container, run the unit tests with an init process (`docker run --init`).
+Without one, the shell is PID 1 and does not reap orphans, so `shale:child`
+fails.
 
 ## Make targets
 
