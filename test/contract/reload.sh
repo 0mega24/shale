@@ -77,3 +77,21 @@ printf -- '-- empty\n' >"$RELOAD_INIT"
 reload_and_settle
 "$SHALEC_BIN" config keyboard.variant "" >/dev/null
 "$SHALEC_BIN" config keyboard.layout "" >/dev/null
+
+# Ownership (shale-43k.2): a reload replaces Lua-owned entries and keeps IPC-owned ones.
+printf 'config("border_width", "7")\nrole("reload-role", {identity="AUO:B140HAN:0"})\n' >"$RELOAD_INIT"
+reload_and_settle
+wait_until "reload: border_width from init.lua not applied" 5 config_is border_width 7
+"$SHALEC_BIN" query -R | grep -q reload-role || fail "reload: role from init.lua missing"
+"$SHALEC_BIN" config window_gap 5 || fail "reload: config window_gap 5 failed"
+"$SHALEC_BIN" rule -a ReloadIpcOnly state=floating || fail "reload: rule -a failed"
+printf -- '-- empty\n' >"$RELOAD_INIT"
+reload_and_settle
+wait_until "reload: dropped border_width did not return to its default" 5 config_is border_width 2
+"$SHALEC_BIN" query -R | grep -q reload-role && fail "reload: dropped role survived"
+config_is window_gap 5 || fail "reload: IPC-set window_gap did not survive"
+"$SHALEC_BIN" rule -l | grep -q ReloadIpcOnly || fail "reload: IPC rule did not survive"
+# A restart drops IPC-only state.
+"$SHALEC_BIN" wm -r || fail "reload: wm -r failed"
+config_is window_gap 0 || fail "reload: wm -r kept the IPC-set window_gap"
+"$SHALEC_BIN" rule -l | grep -q ReloadIpcOnly && fail "reload: wm -r kept the IPC rule"

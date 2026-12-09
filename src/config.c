@@ -170,6 +170,15 @@ static const struct default_kv defaults[] = {
 static const char *const dynamic_prefixes[] = {"mirror.", "scratchpad.profile_",
 					       "animation.layer."};
 
+const char *shale_config_default(const char *key) {
+	for (size_t i = 0; i < sizeof(defaults) / sizeof(defaults[0]); i++) {
+		if (strcmp(defaults[i].key, key) == 0) {
+			return defaults[i].value;
+		}
+	}
+	return NULL;
+}
+
 static bool lookup_type(const char *key, enum config_type *type) {
 	for (size_t i = 0; i < sizeof(defaults) / sizeof(defaults[0]); i++) {
 		if (strcmp(defaults[i].key, key) == 0) {
@@ -434,7 +443,15 @@ void shale_config_applied(struct shale_server *server, const char *key) {
 void shale_config_clear_lua_owned(struct shale_server *server) {
 	struct shale_config_entry *e, *tmp;
 	wl_list_for_each_safe(e, tmp, &server->config.entries, link) {
-		if (e->from_lua) {
+		if (!e->from_lua) {
+			continue;
+		}
+		/* A key init.lua no longer sets returns to its built-in default (shale-43k.2). */
+		const char *value = shale_config_default(e->key);
+		if (value != NULL) {
+			snprintf(e->value, sizeof(e->value), "%s", value);
+			e->from_lua = false;
+		} else {
 			entry_destroy(server, e);
 		}
 	}

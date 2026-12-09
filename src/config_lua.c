@@ -959,7 +959,8 @@ static void stage_monitor_profiles(struct shale_lua_pending *pending) {
 }
 
 /* The value a key has after this reload: the last staged global write, else a value not owned by
- * Lua (Lua-owned values are dropped by the reload), else NULL. Sets *where for a staged write. */
+ * Lua, else the built-in default (Lua-owned values are dropped by the reload). Sets *where for a
+ * staged write. */
 static const char *candidate_value(struct shale_lua_pending *pending, const char *key,
 				   const char **where) {
 	const char *value = NULL;
@@ -975,8 +976,8 @@ static const char *candidate_value(struct shale_lua_pending *pending, const char
 	}
 	struct shale_config_entry *e;
 	wl_list_for_each(e, &pending->server->config.entries, link) {
-		if (!e->from_lua && strcmp(e->key, key) == 0) {
-			return e->value;
+		if (strcmp(e->key, key) == 0) {
+			return e->from_lua ? shale_config_default(key) : e->value;
 		}
 	}
 	return NULL;
