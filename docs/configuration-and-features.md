@@ -152,6 +152,19 @@ config error that names the line and refuses the reload; no value is cut. The
 `opacity_from`, `opacity_to`, `scale_from`, `offset_dx`, `offset_dy`, `curve`,
 and `tracks = {"opacity", "scale", "offset"}`.
 
+The signature `profile(name, definition)` is frozen for v0.1 (decision
+2026-12-08). The first argument is a profile name, not a kind: one call sets any
+of the five kinds. The built-in profiles are `default`, `appear`, `slide-right`,
+`slide-up`, `skippy`, and `none`. A call on a built-in name changes only the
+kinds and fields it sets; a new name starts from `default`. Each load builds the
+profile again from the built-in, so a field that `init.lua` no longer sets
+returns to its built-in value. A reload without the call restores the built-in
+profile and removes a Lua-only name.
+
+`profile()` holds animation profiles only. It does not configure effects or
+EasyMotion: effects come from the `blur.*`, `shadow.*` and other effect keys,
+`config_for()` and `rule()`; EasyMotion comes from the `easymotion.*` keys.
+
 `role(name, options)` requires `identity`; `policy` is `park` (default),
 `collapse`, or `move_to_fallback`; `fallback` names another role.
 

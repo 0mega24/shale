@@ -227,19 +227,34 @@ void shale_anim_profile_store_finish(struct shale_server *server) {
 	}
 }
 
+static struct shale_anim_profile_def builtin_def(const struct builtin_profile *b) {
+	return (struct shale_anim_profile_def){
+	    .open = b->open_show,
+	    .show = b->open_show,
+	    .hide = b->hide,
+	    .close = b->close,
+	    .geometry = b->geometry,
+	};
+}
+
+/* Lua builds each profile from this, not from the live store, so each load starts clean. */
+bool shale_anim_profile_builtin_get(const char *name, struct shale_anim_profile_def *out) {
+	for (size_t i = 0; i < sizeof(builtins) / sizeof(builtins[0]); i++) {
+		if (strcmp(builtins[i].name, name) == 0) {
+			*out = builtin_def(&builtins[i]);
+			return true;
+		}
+	}
+	return false;
+}
+
 void shale_anim_profile_store_reset(struct shale_server *server) {
 	shale_anim_profile_store_finish(server);
 	for (size_t i = 0; i < sizeof(builtins) / sizeof(builtins[0]); i++) {
 		const struct builtin_profile *b = &builtins[i];
 		struct shale_anim_profile_entry *entry = shale_xcalloc(1, sizeof(*entry));
 		snprintf(entry->name, sizeof(entry->name), "%s", b->name);
-		entry->def = (struct shale_anim_profile_def){
-		    .open = b->open_show,
-		    .show = b->open_show,
-		    .hide = b->hide,
-		    .close = b->close,
-		    .geometry = b->geometry,
-		};
+		entry->def = builtin_def(b);
 		entry->from_lua = false;
 		wl_list_insert(server->anim_profiles.prev, &entry->link);
 	}

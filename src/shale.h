@@ -1372,6 +1372,7 @@ bool shale_curve_parse(const char *text, struct shale_curve *out);
 
 void shale_anim_profile_store_init(struct shale_server *server);
 void shale_anim_profile_store_reset(struct shale_server *server);
+bool shale_anim_profile_builtin_get(const char *name, struct shale_anim_profile_def *out);
 void shale_anim_profile_store_finish(struct shale_server *server);
 bool shale_anim_profile_store_get(struct shale_server *server, const char *name,
 				  struct shale_anim_profile_def *out);

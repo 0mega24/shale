@@ -288,7 +288,7 @@ Key bindings: `src/keybind.c`'s bind table is populated either directly over IPC
   `shale_anim_profile_resolve_kind()`. `opts` has optional
   `open`/`show`/`hide`/`close`/`geometry` sub-tables; a field left out keeps
   whatever the merge base (this run's own earlier call for the same name,
-  else the live store, else compiled `default`) already had, so overriding
+  else the compiled built-in of that name, else compiled `default`) already had, so overriding
   a built-in only needs to restate the kinds that actually change.
 - `monitor(identity, opts)` / `config_for(identity, key, value)`:
   `monitor_profile.c` holds an identity-keyed (`<MAKE>:<MODEL>:<SERIAL>`,
