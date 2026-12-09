@@ -309,7 +309,7 @@ if wayland_client.found()
   ext_capture_client_generated = []
   foreach protocol : ext_capture_protocols
     # wayland-protocols path: staging/<name without -v1>/<name>.xml
-    protocol_xml = wl_protocol_dir / 'staging' / protocol.substring(0, -3) / protocol + '.xml'
+    protocol_xml = wl_protocol_dir / 'staging' / protocol.substring(0, -3) / (protocol + '.xml')
     ext_capture_client_generated += custom_target(
       protocol + '-client-protocol.h',
       input: protocol_xml,
@@ -507,4 +507,5 @@ test('cli_contract', find_program('cli_contract.sh'), suite: 'contract', timeout
 
 test('inventory', find_program('inventory.sh'), suite: 'unit', timeout: 10)
 test('verb_coverage_check', find_program('verb_coverage_check.sh'), suite: 'unit', timeout: 10)
+test('meson_path_check', find_program('meson_path_check.sh'), suite: 'unit', timeout: 10)
 test('comment_blocks_check', python3, args: [files('comment_blocks_check.py')], suite: 'unit', timeout: 10)
