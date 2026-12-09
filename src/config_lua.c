@@ -937,6 +937,23 @@ static bool pending_declares_role(struct shale_lua_pending *pending, const char 
 	return false;
 }
 
+static bool check_role_names(struct shale_lua_pending *pending, char *err, size_t errlen) {
+	struct lua_pending_role *a;
+	wl_list_for_each(a, &pending->roles, link) {
+		struct lua_pending_role *b;
+		wl_list_for_each(b, &pending->roles, link) {
+			if (strcmp(a->name, b->name) == 0 &&
+			    strcmp(a->identity, b->identity) != 0) {
+				snprintf(err, errlen,
+					 "role('%s', ...): already bound to another monitor",
+					 a->name);
+				return false;
+			}
+		}
+	}
+	return true;
+}
+
 static void stage_monitor_profiles(struct shale_lua_pending *pending) {
 	struct shale_server *server = pending->server;
 	struct lua_pending_config *c;
@@ -1039,6 +1056,9 @@ static bool apply_pending(struct shale_lua_pending *pending, char *err, size_t e
 		}
 	}
 	if (!check_input(pending, err, errlen)) {
+		return false;
+	}
+	if (!check_role_names(pending, err, errlen)) {
 		return false;
 	}
 

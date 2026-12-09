@@ -47,6 +47,12 @@ extra_identity=$("$SHALEC_BIN" query -M --json |
 "$SHALEC_BIN" group --policy remote park ||
 	fail "group --policy remote park failed"
 
+# A role name that another monitor holds is rejected: one name, one role.
+EXPECT_FAIL_CONTAINS="already bound"
+expect_fail "group -r base <remote identity>" "$SHALEC_BIN" group -r base "$extra_identity"
+base_role_count=$("$SHALEC_BIN" query -R --json | grep -o '"name":"base"' | wc -l)
+[ "$base_role_count" -eq 1 ] || fail "query -R --json expected one role named 'base', got $base_role_count"
+
 # --- group declare + activate (PRD Workflow A / Acceptance Criterion 1, 5) ---
 "$SHALEC_BIN" group -g both base:g1 remote:g1 ||
 	fail "group -g both base:g1 remote:g1 failed"
