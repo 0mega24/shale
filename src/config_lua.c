@@ -220,7 +220,7 @@ static const char *lua_value_to_string(lua_State *L, int idx) {
 }
 
 /* Reads bind()'s options table at index 3. A field left out stays -1 and inherits the global
- * value when the key fires; repeat=false wins over the timing fields. */
+ * value when the key fires; repeats=false wins over the timing fields. */
 static void bind_options(lua_State *L, struct lua_pending_bind *b) {
 	if (lua_isnoneornil(L, 3)) {
 		return;
@@ -235,12 +235,12 @@ static void bind_options(lua_State *L, struct lua_pending_bind *b) {
 			field = &b->repeat_delay_ms;
 		} else if (strcmp(key, "repeat_interval_ms") == 0) {
 			field = &b->repeat_interval_ms;
-		} else if (strcmp(key, "repeat") != 0) {
+		} else if (strcmp(key, "repeats") != 0) {
 			luaL_error(L, "bind() has no option '%s'", key);
 		}
 		if (field == NULL) {
 			if (lua_type(L, -1) != LUA_TBOOLEAN) {
-				luaL_error(L, "bind() option 'repeat' must be a boolean");
+				luaL_error(L, "bind() option 'repeats' must be a boolean");
 			}
 			disable = !lua_toboolean(L, -1);
 		} else {

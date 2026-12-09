@@ -78,15 +78,15 @@ reload_and_wait_bind() {
 	kill -USR1 "$SHALE_PID"
 	"$SHALEC_BIN" query -M >/dev/null || fail "repeat: shale stopped answering"
 }
-reload_and_wait_bind "bind(\"F10\", \"$mark\", {[\"repeat\"]=false})\n"
+reload_and_wait_bind "bind(\"F10\", \"$mark\", {repeats=false})\n"
 f10_bound() {
 	"$SHALEC_BIN" wm --binds | grep -q "^F10 -- "
 }
 wait_until "repeat: lua bind F10 not applied" 5 f10_bound
-expect_fires "lua repeat false" "$KEY_F10" 1 1
+expect_fires "lua repeats=false" "$KEY_F10" 1 1
 reload_and_wait_bind "bind(\"F10\", \"$mark\", {repeat_interval_ms=50})\n"
 expect_fires "lua inherits global delay" "$KEY_F10" 4 20
-for bad in '{repeat_delay_ms=-1}' '{repeat_interval_ms="x"}' '{["repeat"]="no"}' '{repeat_dealy_ms=5}' \
+for bad in '{repeat_delay_ms=-1}' '{repeat_interval_ms="x"}' '{repeats="no"}' '{["repeat"]=false}' '{repeat_dealy_ms=5}' \
 	'{repeat_delay_ms=1.5}' '"fast"'; do
 	reload_and_wait_bind "config(\"easymotion.font\", \"repeat-bad\")\nbind(\"F10\", \"true\", $bad)\n"
 	sleep 0.2 # the reload runs on the event loop; query -M above already waited for it
