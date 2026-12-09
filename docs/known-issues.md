@@ -2,6 +2,7 @@
 
 Gotchas for agents: build, test, tooling. Product bugs and debt go in bd.
 
+- The fail-closed session lock is not validated on physical outputs. Source and contract tests pass, but swaylock and hyprlock were not crashed on real hardware, so desktop cover and input and capture lock are unproven through hotplug and client death. Tracked in shale-y41.1 (P0). No workaround: do not rely on the lock as a security boundary yet.
 - Headless contracts in a sandbox can fail with `no DRM FD available`. Use `WLR_RENDERER_FORCE_SOFTWARE=1` outside the sandbox.
 - `.gitignore` hides `.claude/`, `/prd-*.md`, `/plan-*.md`, `docs/whats-next-plan-*.md` and `/temper.txt`. `git status` does not show them.
 - SceneFX `main` after `b96cb6c` (commit `248f696`, gradients) moves `wlr_scene_rect.color` into `fill.solid_color`. Bumping the pin past it needs `src/fx.c` and the idle/session-lock tests ported first.
