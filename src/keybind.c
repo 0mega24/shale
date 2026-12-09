@@ -182,7 +182,10 @@ static int repeat_timer_cb(void *data) {
 		return 0;
 	}
 	run_command(server, hkd->repeat_binding);
-	int interval = shale_config_get_int(server, "bindings.repeat_interval_ms", 40);
+	struct shale_binding *b = hkd->repeat_binding;
+	int interval = b->repeat_interval_ms >= 0
+			   ? b->repeat_interval_ms
+			   : shale_config_get_int(server, "bindings.repeat_interval_ms", 40);
 	if (interval > 0) {
 		wl_event_source_timer_update(hkd->repeat_timer, interval);
 	} else {
@@ -192,8 +195,13 @@ static int repeat_timer_cb(void *data) {
 }
 
 static void start_repeat(struct shale_server *server, struct shale_binding *b) {
-	int delay = shale_config_get_int(server, "bindings.repeat_delay_ms", 0);
-	int interval = shale_config_get_int(server, "bindings.repeat_interval_ms", 40);
+	/* -1 inherits the global value, read when the key fires. */
+	int delay = b->repeat_delay_ms >= 0
+			? b->repeat_delay_ms
+			: shale_config_get_int(server, "bindings.repeat_delay_ms", 0);
+	int interval = b->repeat_interval_ms >= 0
+			   ? b->repeat_interval_ms
+			   : shale_config_get_int(server, "bindings.repeat_interval_ms", 40);
 	if (delay <= 0 || interval <= 0) {
 		stop_repeat(&server->hkd);
 		return;
@@ -301,6 +309,8 @@ static bool bindings_add(struct shale_server *server, const char *combo, char **
 		snprintf(b->command_argv[i], sizeof(b->command_argv[i]), "%s", argv[i]);
 	}
 	b->from_lua = from_lua;
+	b->repeat_delay_ms = -1;
+	b->repeat_interval_ms = -1;
 
 	wl_list_insert(server->hkd.bindings.prev, &b->link);
 	return true;
@@ -321,6 +331,16 @@ bool shale_bindings_add(struct shale_server *server, const char *combo, char **a
 bool shale_bindings_add_lua(struct shale_server *server, const char *combo, char **argv, int argc,
 			    char *err, size_t errlen) {
 	return bindings_add(server, combo, argv, argc, true, err, errlen);
+}
+
+struct shale_binding *shale_bindings_find(struct shale_server *server, const char *combo) {
+	struct shale_binding *b;
+	wl_list_for_each(b, &server->hkd.bindings, link) {
+		if (strcmp(b->combo, combo) == 0) {
+			return b;
+		}
+	}
+	return NULL;
 }
 
 bool shale_bindings_remove(struct shale_server *server, const char *combo) {

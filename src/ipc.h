@@ -250,6 +250,8 @@ struct ipc_wm_command {
 	char combo[256]; /* bind's COMBO */
 	char command_argv[SHALE_MAX_BIND_ARGS][256];
 	int command_argc;
+	int repeat_delay_ms;	/* -1 when --repeat-delay is absent */
+	int repeat_interval_ms; /* -1 when --repeat-interval is absent */
 };
 
 struct ipc_easymotion_command {

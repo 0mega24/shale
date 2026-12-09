@@ -24,6 +24,8 @@ struct lua_pending_bind {
 	char combo[256];
 	char argv[SHALE_MAX_BIND_ARGS][256];
 	int argc;
+	int repeat_delay_ms;
+	int repeat_interval_ms;
 };
 
 struct lua_pending_rule {
@@ -217,6 +219,45 @@ static const char *lua_value_to_string(lua_State *L, int idx) {
 	}
 }
 
+/* Reads bind()'s options table at index 3. A field left out stays -1 and inherits the global
+ * value when the key fires; repeats=false wins over the timing fields. */
+static void bind_options(lua_State *L, struct lua_pending_bind *b) {
+	if (lua_isnoneornil(L, 3)) {
+		return;
+	}
+	luaL_checktype(L, 3, LUA_TTABLE);
+	bool disable = false;
+	lua_pushnil(L);
+	while (lua_next(L, 3) != 0) {
+		const char *key = lua_type(L, -2) == LUA_TSTRING ? lua_tostring(L, -2) : "?";
+		int *field = NULL;
+		if (strcmp(key, "repeat_delay_ms") == 0) {
+			field = &b->repeat_delay_ms;
+		} else if (strcmp(key, "repeat_interval_ms") == 0) {
+			field = &b->repeat_interval_ms;
+		} else if (strcmp(key, "repeats") != 0) {
+			luaL_error(L, "bind() has no option '%s'", key);
+		}
+		if (field == NULL) {
+			if (lua_type(L, -1) != LUA_TBOOLEAN) {
+				luaL_error(L, "bind() option 'repeats' must be a boolean");
+			}
+			disable = !lua_toboolean(L, -1);
+		} else {
+			lua_Number n = lua_type(L, -1) == LUA_TNUMBER ? lua_tonumber(L, -1) : -1;
+			if (!(n >= 0 && n <= INT_MAX && n == floor(n))) {
+				luaL_error(L, "bind() option '%s' must be an integer of 0 or more",
+					   key);
+			}
+			*field = (int)n;
+		}
+		lua_pop(L, 1);
+	}
+	if (disable) {
+		b->repeat_delay_ms = 0;
+	}
+}
+
 static int l_bind(lua_State *L) {
 	struct shale_lua_pending *pending = pending_from_registry(L);
 	const char *combo = luaL_checkstring(L, 1);
@@ -227,7 +268,8 @@ static int l_bind(lua_State *L) {
 		return luaL_error(L, "bind('%s'): %s", combo, err);
 	}
 
-	struct lua_pending_bind b = {.argc = 3};
+	struct lua_pending_bind b = {.argc = 3, .repeat_delay_ms = -1, .repeat_interval_ms = -1};
+	bind_options(L, &b);
 	STAGE_STR(L, b.combo, combo, "bind combo");
 	SHALE_STR_COPY(b.argv[0], "/bin/sh");
 	SHALE_STR_COPY(b.argv[1], "-c");
@@ -1124,7 +1166,11 @@ static bool apply_pending(struct shale_lua_pending *pending, char *err, size_t e
 					    sizeof(bind_err))) {
 			shale_log_error("config_lua: bind('%s', ...) rejected: %s", b->combo,
 					bind_err);
+			continue;
 		}
+		struct shale_binding *added = shale_bindings_find(server, b->combo);
+		added->repeat_delay_ms = b->repeat_delay_ms;
+		added->repeat_interval_ms = b->repeat_interval_ms;
 	}
 
 	struct lua_pending_rule *r;

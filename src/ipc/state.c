@@ -168,7 +168,14 @@ static void append_bindings_section(struct strbuf *sb, struct shale_server *serv
 			}
 			json_escape_append(sb, b->command_argv[i]);
 		}
-		sb_append(sb, "]}");
+		sb_append(sb, "]");
+		if (b->repeat_delay_ms >= 0) {
+			sb_appendf(sb, ",\"repeat_delay_ms\":%d", b->repeat_delay_ms);
+		}
+		if (b->repeat_interval_ms >= 0) {
+			sb_appendf(sb, ",\"repeat_interval_ms\":%d", b->repeat_interval_ms);
+		}
+		sb_append(sb, "}");
 	}
 	sb_append(sb, "]");
 }

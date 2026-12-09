@@ -520,6 +520,8 @@ struct shale_binding {
 	char command_argv[SHALE_MAX_BIND_ARGS][256];
 	int command_argc;
 	bool from_lua;
+	int repeat_delay_ms;	/* -1: bindings.repeat_delay_ms when the key fires */
+	int repeat_interval_ms; /* -1: bindings.repeat_interval_ms when it repeats */
 	struct wl_list link;
 };
 
@@ -1683,6 +1685,7 @@ bool shale_input_settings_valid(shale_setting_get get, void *ctx);
 bool shale_bindings_add_lua(struct shale_server *server, const char *combo, char **argv, int argc,
 			    char *err, size_t errlen);
 bool shale_bindings_remove(struct shale_server *server, const char *combo);
+struct shale_binding *shale_bindings_find(struct shale_server *server, const char *combo);
 void shale_bindings_remove_all(struct shale_server *server);
 void shale_bindings_remove_lua_owned(struct shale_server *server);
 char *shale_bindings_list(struct shale_server *server);

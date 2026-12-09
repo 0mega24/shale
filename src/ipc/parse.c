@@ -1,4 +1,6 @@
 // SPDX-License-Identifier: BSD-2-Clause
+#include <errno.h>
+#include <limits.h>
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -1161,25 +1163,50 @@ static bool parse_wm(int argc, char **argv, struct ipc_wm_command *out, char *er
 		return true;
 	}
 	if (strcmp(a, "--bind") == 0) {
+		const char *usage =
+		    "--bind requires COMBO [--repeat-delay MS] [--repeat-interval MS] -- CMD...";
 		if (argc < 4) {
-			snprintf(err, errlen, "--bind requires COMBO -- CMD...");
-			return false;
-		}
-		if (strcmp(argv[2], "--") != 0) {
-			snprintf(err, errlen, "--bind requires a literal '--' before CMD");
+			snprintf(err, errlen, "%s", usage);
 			return false;
 		}
 		out->verb = WM_BIND;
 		if (!copy_arg(out->combo, sizeof(out->combo), argv[1], err, errlen)) {
 			return false;
 		}
+		out->repeat_delay_ms = -1;
+		out->repeat_interval_ms = -1;
+		int i = 2;
+		for (; i + 1 < argc && strcmp(argv[i], "--") != 0; i += 2) {
+			int *field = NULL;
+			if (strcmp(argv[i], "--repeat-delay") == 0) {
+				field = &out->repeat_delay_ms;
+			} else if (strcmp(argv[i], "--repeat-interval") == 0) {
+				field = &out->repeat_interval_ms;
+			} else {
+				break;
+			}
+			char *end = NULL;
+			errno = 0;
+			long ms = strtol(argv[i + 1], &end, 10);
+			if (*argv[i + 1] == '\0' || *end != '\0' || errno != 0 || ms < 0 ||
+			    ms > INT_MAX) {
+				snprintf(err, errlen, "%s must be an integer of 0 or more",
+					 argv[i]);
+				return false;
+			}
+			*field = (int)ms;
+		}
+		if (i + 1 >= argc || strcmp(argv[i], "--") != 0) {
+			snprintf(err, errlen, "%s", usage);
+			return false;
+		}
 		out->command_argc = 0;
-		if (argc - 3 > SHALE_MAX_BIND_ARGS) {
+		if (argc - i - 1 > SHALE_MAX_BIND_ARGS) {
 			snprintf(err, errlen, "--bind takes at most %d CMD arguments",
 				 SHALE_MAX_BIND_ARGS);
 			return false;
 		}
-		for (int i = 3; i < argc; i++) {
+		for (i++; i < argc; i++) {
 			if (!copy_arg(out->command_argv[out->command_argc],
 				      sizeof(out->command_argv[0]), argv[i], err, errlen)) {
 				return false;

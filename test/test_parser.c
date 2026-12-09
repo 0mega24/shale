@@ -475,6 +475,28 @@ static void test_wm_verbs(void) {
 	struct ipc_command cmd2;
 	CHECK(parse(argv2, 2, &cmd2));
 	CHECK(cmd2.u.wm.verb == WM_BINDS);
+
+	char *plain[] = {"wm", "--bind", "F9", "--", "true"};
+	CHECK(parse(plain, 5, &cmd));
+	CHECK(cmd.u.wm.repeat_delay_ms == -1 && cmd.u.wm.repeat_interval_ms == -1);
+	char *partial[] = {"wm", "--bind", "F9", "--repeat-interval", "50", "--", "true"};
+	CHECK(parse(partial, 7, &cmd));
+	CHECK(cmd.u.wm.repeat_delay_ms == -1 && cmd.u.wm.repeat_interval_ms == 50);
+	CHECK(cmd.u.wm.command_argc == 1 && strcmp(cmd.u.wm.command_argv[0], "true") == 0);
+	char *both[] = {"wm", "--bind", "F9", "--repeat-delay", "0", "--repeat-interval",
+			"9",  "--",	"a"};
+	CHECK(parse(both, 9, &cmd));
+	CHECK(cmd.u.wm.repeat_delay_ms == 0 && cmd.u.wm.repeat_interval_ms == 9);
+	const char *bad_values[] = {"-1", "", "5x", "99999999999"};
+	for (size_t i = 0; i < sizeof(bad_values) / sizeof(bad_values[0]); i++) {
+		char *bad[] = {"wm", "--bind", "F9", "--repeat-delay", (char *)bad_values[i],
+			       "--", "a"};
+		CHECK(!parse(bad, 7, &cmd));
+	}
+	char *unknown[] = {"wm", "--bind", "F9", "--repeat", "5", "--", "a"};
+	CHECK(!parse(unknown, 7, &cmd));
+	char *no_cmd[] = {"wm", "--bind", "F9", "--repeat-delay", "5", "--"};
+	CHECK(!parse(no_cmd, 6, &cmd));
 }
 
 static void test_scratchpad_toggle_last(void) {
