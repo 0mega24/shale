@@ -546,9 +546,15 @@ static void test_docs_example_loads_with_monitor_present(void) {
 	server.mon_head = &monitor;
 	write_docs_example();
 
-	CHECK(shale_lua_reload(&server));
+	/* Startup, not reload: a rejected user file would fall back to the built-in defaults. */
+	shale_lua_init(&server);
+	CHECK(server.config_error[0] == '\0');
 	const char *gap = shale_config_get_for_monitor(&server, &monitor, "window_gap");
 	CHECK(gap != NULL && strcmp(gap, "12") == 0);
+	CHECK(strcmp(shale_config_get(&server, "window_gap"), "8") == 0);
+	char *list = shale_bindings_list(&server);
+	CHECK(list != NULL && strstr(list, "super+Return") != NULL);
+	free(list);
 
 	server.mon_head = NULL;
 	teardown_server(&server);
@@ -765,6 +771,94 @@ static void test_pcall_over_limit_stages_nothing(void) {
 	teardown_server(&server);
 }
 
+/* One snapshot of every Lua-owned store that IPC can show. */
+struct store_snapshot {
+	char *binds;
+	int rules, roles, groups, idle, monitor_profiles;
+	char border_width[32];
+	char fallback[64];
+};
+
+static struct store_snapshot take_snapshot(struct shale_server *server) {
+	struct store_snapshot s = {.binds = shale_bindings_list(server),
+				   .rules = rule_count(server),
+				   .roles = role_count(server),
+				   .groups = group_count(server),
+				   .idle = server->idle.entry_count,
+				   .monitor_profiles = wl_list_length(&server->monitor_profiles)};
+	snprintf(s.border_width, sizeof(s.border_width), "%s",
+		 shale_config_get(server, "border_width"));
+	struct shale_monitor_role *r = shale_monitor_role_find_by_name(server, "side");
+	snprintf(s.fallback, sizeof(s.fallback), "%s",
+		 r != NULL ? shale_monitor_role_get_fallback_role(r) : "");
+	return s;
+}
+
+static bool snapshot_equal(const struct store_snapshot *a, const struct store_snapshot *b) {
+	return a->binds != NULL && b->binds != NULL && strcmp(a->binds, b->binds) == 0 &&
+	       a->rules == b->rules && a->roles == b->roles && a->groups == b->groups &&
+	       a->idle == b->idle && a->monitor_profiles == b->monitor_profiles &&
+	       strcmp(a->border_width, b->border_width) == 0 &&
+	       strcmp(a->fallback, b->fallback) == 0;
+}
+
+/* The candidate is checked as a whole before any store changes: a late error keeps every old
+ * store and reports the error; a reference to a role declared later in the same file loads. */
+static void test_whole_candidate_validated_before_swap(void) {
+	static const char *base = "config(\"border_width\", 3)\n"
+				  "bind(\"super+a\", \"true\")\nbind(\"super+b;c\", \"true\")\n"
+				  "rule(\"foot\", {state=\"floating\"})\n"
+				  "role(\"base\", {identity=\"A:B:C\"})\n"
+				  "role(\"side\", {identity=\"D:E:F\", fallback=\"base\"})\n"
+				  "group(\"g\", {base=\"1\"})\n"
+				  "monitor(\"A:B:C\", {name=\"left\"})\n"
+				  "idle({{timeout_ms=1000, action=\"dim\"}})\n";
+	static const struct {
+		const char *tail;
+		bool loads;
+	} rows[] = {
+	    {"bind(\"super+c\", \"true\")\nbind(\"super+d;super+NotAKey\", \"true\")", false},
+	    {"bind(\"super+NotAKey\", \"true\")", false},
+	    {"config(\"border_width\", 7)\nconfig(\"window_gap\", 4)\nconfig(\"no_such.key\", 1)",
+	     false},
+	    {"config(\"keyboard.layout\", \"nosuchlayout\")", false},
+	    {"config_for(\"later\", \"window_gap\", 5)\nrole(\"later\", {identity=\"G:H:I\"})",
+	     true},
+	    {"role(\"x\", {identity=\"G:H:I\", fallback=\"later\"})\n"
+	     "role(\"later\", {identity=\"J:K:L\"})",
+	     true},
+	    {"group(\"g2\", {later=\"2\"})\nrole(\"later\", {identity=\"G:H:I\"})", true},
+	};
+	for (size_t i = 0; i < sizeof(rows) / sizeof(rows[0]); i++) {
+		struct shale_server server;
+		setup_server(&server);
+		write_init_lua(base);
+		REQUIRE(shale_lua_reload(&server));
+		struct store_snapshot before = take_snapshot(&server);
+
+		char text[1024];
+		snprintf(text, sizeof(text),
+			 "%sconfig(\"border_width\", 9)\n"
+			 "role(\"side\", {identity=\"D:E:F\"})\n%s\n",
+			 base, rows[i].tail);
+		write_init_lua(text);
+		if (shale_lua_reload(&server) != rows[i].loads) {
+			fprintf(stderr, "FAIL %s: %s\n", rows[i].loads ? "refused" : "accepted",
+				rows[i].tail);
+			failures++;
+		}
+		struct store_snapshot after = take_snapshot(&server);
+		if (!rows[i].loads &&
+		    (!snapshot_equal(&before, &after) || server.config_error[0] == '\0')) {
+			fprintf(stderr, "FAIL store changed or no error: %s\n", rows[i].tail);
+			failures++;
+		}
+		free(before.binds);
+		free(after.binds);
+		teardown_server(&server);
+	}
+}
+
 int main(void) {
 	make_tmpdir();
 
@@ -788,6 +882,7 @@ int main(void) {
 	test_config_schema_rejects_bad_values();
 	test_over_limit_values_rejected();
 	test_pcall_over_limit_stages_nothing();
+	test_whole_candidate_validated_before_swap();
 
 	if (failures > 0) {
 		fprintf(stderr, "%d failure(s)\n", failures);
