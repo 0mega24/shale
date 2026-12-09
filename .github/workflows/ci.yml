@@ -21,8 +21,8 @@ jobs:
   check:
     name: check
     if: github.event.pull_request.draft != true
-    runs-on: [self-hosted, nixmox, big]
-    timeout-minutes: 10
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
     env:
       BASE: ${{ github.event_name == 'pull_request' && format('origin/{0}', github.base_ref) || '' }}
     steps:
@@ -31,7 +31,19 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
-      - run: scripts/ci-phase.sh setup nix develop -c true
+      - &install-nix
+        uses: cachix/install-nix-action@382a9ed9481c7c1f94f68b72ef105b3417c73877 # v32.1.0
+        with:
+          github_access_token: ${{ github.token }}
+      # The store is saved only when no cache has the key, so a pull request reuses the cache of main.
+      - &nix-cache
+        uses: nix-community/cache-nix-action@7df957e333c1e5da7721f60227dbba6d06080569 # v7.0.2
+        with:
+          primary-key: nix-${{ runner.os }}-${{ hashFiles('flake.lock') }}
+          restore-prefixes-first-match: nix-${{ runner.os }}-
+          gc-max-store-size-linux: 5G
+      - &dev-shell
+        run: scripts/ci-phase.sh setup nix develop -c true
       - run: scripts/ci-phase.sh build make build
       - run: scripts/ci-phase.sh check make check
       # The analyzer reads only the changed files on a pull request, all files on main.
@@ -40,14 +52,16 @@ jobs:
   contract:
     name: contract
     if: github.event.pull_request.draft != true
-    runs-on: [self-hosted, nixmox, big]
-    timeout-minutes: 10
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
     steps:
       - *checkout
       # wlroots allocates software-renderer buffers from /dev/udmabuf when there is no GPU.
-      # A missing device fails this step, not a test.
-      - run: test -c /dev/udmabuf
-      - run: scripts/ci-phase.sh setup nix develop -c true
+      # Hosted runners have no GPU and do not load the module.
+      - run: sudo modprobe udmabuf && sudo chmod 666 /dev/udmabuf
+      - *install-nix
+      - *nix-cache
+      - *dev-shell
       - run: scripts/ci-phase.sh build make build
       - run: scripts/ci-phase.sh test make test-contract
       - run: python3 scripts/ci-skip-gate.py build-nix/meson-logs/testlog.json
@@ -55,9 +69,11 @@ jobs:
   sanitize:
     name: sanitize
     if: github.event.pull_request.draft != true
-    runs-on: [self-hosted, nixmox, big]
-    timeout-minutes: 10
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
     steps:
       - *checkout
-      - run: scripts/ci-phase.sh setup nix develop -c true
+      - *install-nix
+      - *nix-cache
+      - *dev-shell
       - run: scripts/ci-phase.sh sanitize make sanitize

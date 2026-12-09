@@ -10,10 +10,38 @@ permissions:
 
 jobs:
   check-full:
-    runs-on: [self-hosted, nixmox, big]
-    timeout-minutes: 30
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
     steps:
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - &checkout
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
         with:
           persist-credentials: false
+      # wlroots allocates software-renderer buffers from /dev/udmabuf when there is no GPU.
+      - run: sudo modprobe udmabuf && sudo chmod 666 /dev/udmabuf
+      - &install-nix
+        uses: cachix/install-nix-action@382a9ed9481c7c1f94f68b72ef105b3417c73877 # v32.1.0
+        with:
+          github_access_token: ${{ github.token }}
+      # The store is saved only when no cache has the key, so a pull request reuses the cache of main.
+      - &nix-cache
+        uses: nix-community/cache-nix-action@7df957e333c1e5da7721f60227dbba6d06080569 # v7.0.2
+        with:
+          primary-key: nix-${{ runner.os }}-${{ hashFiles('flake.lock') }}
+          restore-prefixes-first-match: nix-${{ runner.os }}-
+          gc-max-store-size-linux: 5G
+      - &dev-shell
+        run: scripts/ci-phase.sh setup nix develop -c true
       - run: scripts/ci-phase.sh check-full make check-full
+
+  # Reports upstream API changes early. A failure here never blocks a merge.
+  scenefx-main:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    continue-on-error: true
+    steps:
+      - *checkout
+      - *install-nix
+      - *nix-cache
+      - *dev-shell
+      - run: scripts/ci-phase.sh scenefx-main nix develop -c scripts/ci-scenefx-main.sh
