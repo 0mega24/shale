@@ -41,7 +41,13 @@ sudo make -C wlr-protocols install PREFIX=/usr
 ```
 
 Ubuntu 24.04 packages only wlroots 0.17 (`libwlroots-dev`). The `wlroots.wrap`
-fallback builds wlroots 0.20.2 from source, but this path is not verified.
+fallback builds wlroots 0.20.2 from source. Verified on 2026-12-09 in a clean
+`archlinux:latest` container with `meson setup build
+--force-fallback-for=wlroots-0.20,wayland-protocols` (30 unit tests pass): wlroots
+0.20.2 (d783533), wayland-protocols 1.50 (3eab2dc) and SceneFX (b96cb6c) all from
+their wraps, system LuaJIT 2.1.1795877850.
+
+LuaJIT is always the system library (pkg-config `luajit`); there is no wrap.
 
 In a container, run the unit tests with an init process (`docker run --init`).
 Without one, the shell is PID 1 and does not reap orphans, so `shale:child`
@@ -106,7 +112,9 @@ make nix-update           # update flake.lock
 ```
 
 The flake builds SceneFX at the revision in `subprojects/scenefx.wrap`.
-Change both pins together.
+Change both pins together. LuaJIT, wlroots and the other libraries come from the
+nixpkgs pin in `flake.lock`. `nix flake check` passed on 2026-12-09 with nixpkgs
+0490633 (LuaJIT 2.1.1791890110, wlroots 0.20.2).
 
 ## Pre-push hook
 
