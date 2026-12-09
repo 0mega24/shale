@@ -213,6 +213,12 @@ char *shale_wm_dump_state(struct shale_server *server) {
 	append_bindings_section(&sb, server);
 	sb_append(&sb, ",");
 	append_monitors_section(&sb, server);
+	sb_append(&sb, ",\"config_error\":");
+	if (server->config_error[0] != '\0') {
+		json_escape_append(&sb, server->config_error);
+	} else {
+		sb_append(&sb, "null");
+	}
 	sb_append(&sb, "}");
 	return sb.data;
 }

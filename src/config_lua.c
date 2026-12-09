@@ -1194,6 +1194,7 @@ void shale_autostart_run(struct shale_server *server) {
 
 static void emit_reload_error(struct shale_server *server, const char *message) {
 	shale_log_error("config_lua: %s", message);
+	snprintf(server->config_error, sizeof(server->config_error), "%s", message);
 	struct shale_event event = {0};
 	event.type = EVENT_CONFIG_RELOAD_ERROR;
 	event.text = message;
@@ -1212,8 +1213,9 @@ void shale_lua_init(struct shale_server *server) {
 	    {"/etc/xdg/shale/init.lua", NULL},
 	    {NULL, default_init_lua},
 	};
+	const size_t count = sizeof(candidates) / sizeof(candidates[0]);
 
-	for (size_t i = 0; i < sizeof(candidates) / sizeof(candidates[0]); i++) {
+	for (size_t i = 0; i < count; i++) {
 		struct shale_lua_pending pending;
 		pending_init(&pending, server);
 		char err[512];
@@ -1225,27 +1227,21 @@ void shale_lua_init(struct shale_server *server) {
 			pending_free(&pending);
 			continue;
 		}
-		if (result == LUA_LOAD_ERROR) {
-			const char *path_name = "built-in default init.lua";
-			if (candidates[i].path != NULL) {
-				path_name = candidates[i].path;
-			}
-			shale_log_error("config_lua: failed to load %s: %s", path_name, err);
-			pending_free(&pending);
-			continue;
-		}
-
-		char apply_err[256];
-		bool applied = apply_pending(&pending, apply_err, sizeof(apply_err));
+		bool applied = result == LUA_LOAD_OK && apply_pending(&pending, err, sizeof(err));
 		pending_free(&pending);
 		if (applied) {
 			return;
 		}
 		/* A rejected config changed nothing, so the next one can load. */
-		shale_log_error("config_lua: %s: %s",
+		shale_log_error("config_lua: failed to load %s: %s",
 				candidates[i].path != NULL ? candidates[i].path
 							   : "built-in default init.lua",
-				apply_err);
+				err);
+		snprintf(server->config_error, sizeof(server->config_error), "%s", err);
+		/* A broken user file starts on the built-in defaults (shale-453). */
+		if (i == 0) {
+			i = count - 2;
+		}
 	}
 
 	shale_log_error("config_lua: no init.lua could be loaded; running with "
@@ -1275,7 +1271,9 @@ bool shale_lua_reload(struct shale_server *server) {
 
 	char apply_err[256];
 	bool ok = apply_pending(&pending, apply_err, sizeof(apply_err));
-	if (!ok) {
+	if (ok) {
+		server->config_error[0] = '\0';
+	} else {
 		emit_reload_error(server, apply_err);
 	}
 	pending_free(&pending);

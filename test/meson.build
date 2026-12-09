@@ -419,6 +419,7 @@ if wayland_client.found()
     {'name': 'contract_multimonitor', 'prog': 'contract_multimonitor.sh', 'bins': headless},
     {'name': 'contract_three_monitor', 'prog': 'contract_three_monitor.sh', 'bins': headless},
     {'name': 'contract_restart_cleanup', 'prog': 'contract_restart_cleanup.sh', 'bins': []},
+    {'name': 'contract_startup_config_error', 'prog': 'contract_startup_config_error.sh', 'bins': []},
     {'name': 'reference_config_contract', 'prog': 'reference_config_contract.py', 'bins': []},
     {'name': 'monitor_mirror_contract', 'prog': 'monitor_mirror_contract.py', 'bins': headless + ['LOCK_CLIENT_BIN']},
     {'name': 'keyboard_move_contract', 'prog': 'keyboard_move_contract.py', 'bins': headless + ['INPUT_DRIVER_BIN']},

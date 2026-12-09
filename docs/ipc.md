@@ -434,12 +434,14 @@ repeat globally.
   },
   "rules": [{"pattern": "firefox", "options": "state=floating"}],
   "bindings": [{"combo": "super+j", "command": ["shalec", "easymotion"]}],
-  "monitors": [{"name": "desk-left", "desktops": ["1", "2", "3"]}]
+  "monitors": [{"name": "desk-left", "desktops": ["1", "2", "3"]}],
+  "config_error": "init.lua:2: '=' expected near 'is'"
 }
 ```
 
 `tree` is the same object `query -T` would return for the focused
-desktop. The dump is for introspection and diffing only; shale cannot load
+desktop. `config_error` is the error of the last failed `init.lua` load (startup
+or reload), or `null` when the last load succeeded. The dump is for introspection and diffing only; shale cannot load
 it back.
 
 `config.monitors`/`config.desktops` key scoped config by the monitor's
@@ -705,10 +707,10 @@ JSON mode (`--json`), one object per line, same event set:
 `config_reload_error` fires on a `SIGUSR1` reload whenever the candidate
 `init.lua` fails to parse or run; the previous Lua-owned config/rule/bind
 state is left completely untouched. It
-is not emitted for the initial startup load — a startup failure falls back
-silently (per requirement) to `/etc/xdg/shale/init.lua` and then a
-built-in default, logged to stderr only, since no IPC client can be
-subscribed yet at that point in startup.
+is not emitted for the initial startup load, since no IPC client can be
+subscribed yet at that point in startup. A user `init.lua` that fails at
+startup is rejected whole: shale starts on the built-in default, logs the
+error, and `wm -d` shows it as `config_error`.
 
 No ordering guarantee is made *between* distinct event types emitted for
 the same logical change beyond what's documented per-event; `report`
