@@ -1,5 +1,6 @@
 #include <lauxlib.h>
 #include <lua.h>
+#include <luajit.h>
 #include <lualib.h>
 #include <limits.h>
 #include <math.h>
@@ -7,12 +8,15 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <time.h>
 
 #include "ipc.h"
 #include "shale.h"
 
 #define SHALE_STR_COPY(dst, src) snprintf((dst), sizeof(dst), "%s", (src))
 #define STAGE_STR(L, dst, src, what) stage_str((L), (what), (dst), sizeof(dst), (src))
+#define EVAL_DEADLINE_SEC 2
+#define EVAL_HOOK_COUNT 10000
 
 struct lua_pending_bind {
 	struct wl_list link;
@@ -798,6 +802,23 @@ static void add_require_path(lua_State *L, const char *script_path) {
 	lua_pop(L, 1);
 }
 
+/* Only one evaluation runs at a time: the compositor is single-threaded and the state closes
+ * before load_and_run returns. */
+static struct timespec eval_deadline;
+
+static void eval_deadline_hook(lua_State *L, lua_Debug *ar) {
+	(void)ar;
+	struct timespec now;
+	clock_gettime(CLOCK_MONOTONIC, &now);
+	if (now.tv_sec > eval_deadline.tv_sec ||
+	    (now.tv_sec == eval_deadline.tv_sec && now.tv_nsec >= eval_deadline.tv_nsec)) {
+		/* Raise on every instruction from now on, so code that catches the error with
+		 * pcall cannot run on. */
+		lua_sethook(L, eval_deadline_hook, LUA_MASKCOUNT, 1);
+		luaL_error(L, "config evaluation exceeded %d s", EVAL_DEADLINE_SEC);
+	}
+}
+
 static enum lua_load_result load_and_run(struct shale_server *server, const char *path,
 					 struct shale_lua_pending *pending, char *err,
 					 size_t errlen, const char *inline_source) {
@@ -823,6 +844,12 @@ static enum lua_load_result load_and_run(struct shale_server *server, const char
 	lua_setfield(L, LUA_REGISTRYINDEX, "shale_lua_pending");
 	lua_pushlightuserdata(L, server);
 	lua_setfield(L, LUA_REGISTRYINDEX, "shale_server");
+
+	/* LuaJIT does not call hooks in compiled code; the state lives only for this evaluation. */
+	luaJIT_setmode(L, 0, LUAJIT_MODE_ENGINE | LUAJIT_MODE_OFF);
+	clock_gettime(CLOCK_MONOTONIC, &eval_deadline);
+	eval_deadline.tv_sec += EVAL_DEADLINE_SEC;
+	lua_sethook(L, eval_deadline_hook, LUA_MASKCOUNT, EVAL_HOOK_COUNT);
 
 	int status;
 	if (path != NULL) {

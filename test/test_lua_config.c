@@ -2,6 +2,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <sys/stat.h>
+#include <time.h>
 #include <unistd.h>
 
 #include "shale.h"
@@ -281,6 +282,34 @@ static void test_runtime_error_rejects_atomically(void) {
 	free(list);
 
 	teardown_server(&server);
+}
+
+/* A script that never ends must fail within the 2 s evaluation deadline and keep the old config. */
+static void test_nonterminating_script_rejects_atomically(void) {
+	static const char *const hangs[] = {
+	    "while true do end\n",
+	    "while true do pcall(function() while true do end end) end\n",
+	    "local function f() return 1 + f() end\nf()\n",
+	};
+	for (size_t i = 0; i < sizeof(hangs) / sizeof(hangs[0]); i++) {
+		struct shale_server server;
+		setup_server(&server);
+		write_init_lua("config(\"border_width\", \"3\")\n");
+		CHECK(shale_lua_reload(&server));
+
+		char script[256];
+		snprintf(script, sizeof(script), "config(\"border_width\", \"77\")\n%s", hangs[i]);
+		write_init_lua(script);
+		struct timespec start, end;
+		clock_gettime(CLOCK_MONOTONIC, &start);
+		CHECK(!shale_lua_reload(&server));
+		clock_gettime(CLOCK_MONOTONIC, &end);
+		double secs = (double)(end.tv_sec - start.tv_sec) +
+			      (double)(end.tv_nsec - start.tv_nsec) / 1e9;
+		CHECK(secs < 2.5);
+		CHECK(strcmp(shale_config_get(&server, "border_width"), "3") == 0);
+		teardown_server(&server);
+	}
 }
 
 static void test_config_for_unknown_scope_rejects_whole_reload(void) {
@@ -742,6 +771,7 @@ int main(void) {
 	test_reload_clears_removed_binds_preserves_shalec();
 	test_syntax_error_rejects_atomically();
 	test_runtime_error_rejects_atomically();
+	test_nonterminating_script_rejects_atomically();
 	test_config_for_unknown_scope_rejects_whole_reload();
 	test_missing_init_lua_is_not_an_error();
 	test_startup_default_registers_binds();
