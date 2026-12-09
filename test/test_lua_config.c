@@ -242,6 +242,31 @@ static void test_reload_clears_removed_binds_preserves_shalec(void) {
 	teardown_server(&server);
 }
 
+/* shale-43k.2: a reload replaces only Lua-owned entries; a dropped Lua key returns to its default.
+ */
+static void test_reload_restores_defaults_keeps_ipc_entries(void) {
+	struct shale_server server;
+	setup_server(&server);
+
+	write_init_lua("config(\"border_width\", \"7\")\n"
+		       "role(\"laptop\", {identity=\"AUO:B140HAN:0\"})\n");
+	REQUIRE(shale_lua_reload(&server));
+	CHECK(strcmp(shale_config_get(&server, "border_width"), "7") == 0);
+	CHECK(role_count(&server) == 1);
+	CHECK(shale_config_set(&server, "window_gap", "5"));
+	CHECK(shale_rule_add(&server, "IpcOnly", "state=floating") != 0);
+
+	write_init_lua("-- empty\n");
+	REQUIRE(shale_lua_reload(&server));
+	const char *border = shale_config_get(&server, "border_width");
+	CHECK(border != NULL && strcmp(border, "2") == 0);
+	CHECK(role_count(&server) == 0);
+	CHECK(strcmp(shale_config_get(&server, "window_gap"), "5") == 0);
+	CHECK(rule_count(&server) == 1);
+
+	teardown_server(&server);
+}
+
 static void test_syntax_error_rejects_atomically(void) {
 	struct shale_server server;
 	setup_server(&server);
@@ -864,6 +889,7 @@ int main(void) {
 
 	test_bind_rule_config_staged_and_applied();
 	test_reload_clears_removed_binds_preserves_shalec();
+	test_reload_restores_defaults_keeps_ipc_entries();
 	test_syntax_error_rejects_atomically();
 	test_runtime_error_rejects_atomically();
 	test_nonterminating_script_rejects_atomically();

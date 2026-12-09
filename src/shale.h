@@ -1736,7 +1736,10 @@ bool shale_config_set(struct shale_server *server, const char *key, const char *
 bool shale_config_set_lua(struct shale_server *server, const char *key, const char *value);
 /* Reapplies what a config write touches. A NULL key means that any key may have changed. */
 void shale_config_applied(struct shale_server *server, const char *key);
+/* Lua-owned keys with a built-in default take that default again; other Lua-owned keys go. */
 void shale_config_clear_lua_owned(struct shale_server *server);
+/* The built-in default of a global key, or NULL for a scoped or dynamic key. */
+const char *shale_config_default(const char *key);
 const char *shale_config_get_for_monitor(struct shale_server *server, struct shale_monitor *m,
 					 const char *key);
 const char *shale_config_get_for_desktop(struct shale_server *server, struct shale_desktop *d,

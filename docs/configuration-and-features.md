@@ -95,8 +95,10 @@ configuration (not `/etc/xdg`), and a bad `/etc/xdg` file falls to the built-in
 one. The log names the line, and `shalec wm -d` shows it as `config_error` until
 a load succeeds. A successful
 reload replaces Lua-owned configs, rules, bindings, profiles, monitor profiles,
-roles, groups, and idle entries. Direct IPC-owned configs, rules, and bindings
-survive. `autostart()` entries run only on initial startup.
+roles, groups, and idle entries. A config key that `init.lua` no longer sets
+returns to its built-in default. Direct IPC-owned configs, rules, and bindings
+survive a reload; `wm -r` and a restart drop them. A Lua write to a key takes it
+over from IPC. `autostart()` entries run only on initial startup.
 
 ### Global API
 
