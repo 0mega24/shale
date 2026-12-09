@@ -136,8 +136,8 @@ does not block a first release, and that bd gate edges, not code, made the order
    Work after 0.1 and the deep cleanup epics (shale-tzy.5 to shale-tzy.9) are deferred, so
    `bd ready` shows the 0.1 work.
 
-Open: what the primary monitor controls (shale-dsz.1). The proposal "unplug destination and start
-focus" conflicts with the y9w.7 decision below (the destination is the focused monitor).
+Decided 2026-12-09 (shale-dsz.1): the primary monitor is the unplug destination and the start
+focus; see the y9w.7 entry.
 
 ### 2026-12-08: 0.1 is public; the history is filtered in place
 
