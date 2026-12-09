@@ -28,9 +28,9 @@ with tempfile.TemporaryDirectory(prefix='shale-package-') as temp:
     binary.write_text('#!/usr/bin/env python3\nimport os,json,sys\nprint(json.dumps({"env":dict(os.environ),"args":sys.argv[1:]}))\n')
     binary.chmod(0o755)
     env = dict(os.environ, DBUS_SESSION_BUS_ADDRESS='unix:path=/isolated-test-bus',
-               DISPLAY='old-display', WAYLAND_DISPLAY='old-wayland')
+               DISPLAY='old-display', WAYLAND_DISPLAY='old-wayland', XDG_STATE_HOME=str(stage / 'state'))
     result = json.loads(subprocess.check_output([str(launcher), '-s', 'argument with spaces'], env=env))
-    assert result['args'] == ['-s', 'argument with spaces']
+    assert result['args'] == ['-l', str(stage / 'state/shale/shale.log'), '-s', 'argument with spaces']
     assert result['env']['XDG_CURRENT_DESKTOP'] == 'shale'
     assert result['env']['XDG_SESSION_TYPE'] == 'wayland'
     assert result['env']['SHALE_SESSION'] == '1'
