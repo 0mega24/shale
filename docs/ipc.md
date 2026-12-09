@@ -250,7 +250,7 @@ desktop mutation, focus, rename, or swap.
 
 | Flag | Args | Description |
 |---|---|---|
-| `-r`, `--role` | `NAME IDENTITY` | declare/update a monitor role bound to an EDID identity (new roles default to `park` policy) |
+| `-r`, `--role` | `NAME IDENTITY` | declare/update a monitor role bound to an EDID identity (new roles default to `park` policy). Fails with `role '<NAME>' is already bound to another monitor` when another identity holds `NAME`; the role is unchanged |
 | `--policy` | `NAME POLICY` | set a role's missing-monitor policy: `park`, `collapse`, or `move_to_fallback` |
 | `--fallback` | `NAME ROLE` | set the role to collapse/move onto when its monitor disconnects (combines with a preceding `--policy` for the same role in one command) |
 | `-g`, `--group` | `NAME MEMBER...` | declare/replace a workspace group, each `MEMBER` is `role:desktop` |

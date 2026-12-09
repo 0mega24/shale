@@ -1002,12 +1002,20 @@ static struct ipc_response exec_group(struct shale_server *server,
 	for (int i = 0; i < cmd->action_count; i++) {
 		const struct ipc_group_action *act = &cmd->actions[i];
 		switch (act->kind) {
-		case GACT_DEFINE_ROLE:
+		case GACT_DEFINE_ROLE: {
+			struct shale_monitor_role *held =
+			    shale_monitor_role_find_by_name(server, act->role_name);
+			if (held != NULL && strcmp(shale_monitor_role_get_identity(held),
+						   act->identity_or_policy) != 0) {
+				return resp_err("role '%s' is already bound to another monitor",
+						act->role_name);
+			}
 			shale_monitor_role_declare(
 			    server,
 			    (struct shale_identity_name){act->identity_or_policy, act->role_name},
 			    ROLE_POLICY_PARK, "");
 			break;
+		}
 		case GACT_ROLE_POLICY: {
 			struct shale_monitor_role *role =
 			    shale_monitor_role_find_by_name(server, act->role_name);

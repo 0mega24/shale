@@ -59,6 +59,9 @@ reload_expect_error "bad binding" \
 reload_expect_error "bad keyboard layout" \
 	'config("easymotion.font", "reload-bad")\nconfig{["keyboard.layout"] = "nosuchlayout"}\n' \
 	"init.lua:2"
+reload_expect_error "role name on two identities" \
+	'config("easymotion.font", "reload-bad")\nrole("dup-role", {identity="AUO:B140HAN:0"})\nrole("dup-role", {identity="AUO:B140HAN:1"})\n' \
+	"already bound"
 
 # A valid keyboard set applies whole, whatever the key order. From ru + phonetic (set over IPC),
 # layout fr comes first: fr + phonetic does not compile, fr + "" does.

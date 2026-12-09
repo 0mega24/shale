@@ -153,7 +153,8 @@ config error that names the line and refuses the reload; no value is cut. The
 and `tracks = {"opacity", "scale", "offset"}`.
 
 `role(name, options)` requires `identity`; `policy` is `park` (default),
-`collapse`, or `move_to_fallback`; `fallback` names another role.
+`collapse`, or `move_to_fallback`; `fallback` names another role. One role name
+cannot name two identities: a reload that does so is rejected and the old config stays.
 
 Example covering every Lua API:
 
