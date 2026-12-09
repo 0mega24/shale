@@ -82,6 +82,7 @@ Status values:
 | Session lock | partial | Fail-closed lock: outputs stay covered and input stays blocked if the locker dies. | shale-y41.1 |
 | Idle policy | done | Idle stages, screen dim fade, output power-off and idle inhibitors. | shale-y41.4 |
 | Input device configuration | partial | XKB layout and repeat, libinput settings, hotplug. | shale-y41.2 |
+| Cursor theme and size | done | Set the XCursor theme and size; clients started later get the same values. | shale-n1f |
 | Touch and tablet | partial | Touch, pen and tablet pad input. | shale-bf9.13 |
 | Input methods | partial | IME relay for text input. | shale-y41.5 |
 | Xwayland | partial | X11 applications, including popups and override-redirect windows. | shale-y41.3 |

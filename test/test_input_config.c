@@ -3,6 +3,7 @@
 #include <linux/input-event-codes.h>
 #include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
 #include <wlr/backend/interface.h>
 #include <wlr/interfaces/wlr_keyboard.h>
 #include <wlr/interfaces/wlr_pointer.h>
@@ -37,6 +38,12 @@ int main(void) {
 	assert(!shale_config_set(&server, "input.accel_speed", "nan"));
 	assert(shale_config_set(&server, "input.tap_to_click", "true"));
 	assert(shale_config_set(&server, "input.natural_scroll", "true"));
+	assert(strcmp(shale_config_get(&server, "cursor.theme"), "") == 0);
+	assert(strcmp(shale_config_get(&server, "cursor.size"), "24") == 0);
+	assert(!shale_config_set(&server, "cursor.size", "7"));
+	assert(!shale_config_set(&server, "cursor.size", "257"));
+	assert(shale_config_set(&server, "cursor.size", "256"));
+	assert(shale_config_set(&server, "cursor.theme", "Adwaita"));
 	wlr_keyboard_finish(&second);
 	assert(wlr_seat_get_keyboard(server.seat) == &first);
 	const struct wlr_pointer_impl pointer_impl = {.name = "test"};

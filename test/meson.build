@@ -406,6 +406,7 @@ if wayland_client.found()
     'group_reclaim_parked': ['group_reclaim_parked'],
     'monitor_order': ['monitor_order'],
     'mapped_client': ['mapped_client'],
+    'cursor_settings': ['cursor'],
   }
   contract_tests = []
   foreach name, fragments : contract_families

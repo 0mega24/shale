@@ -17,6 +17,7 @@ enum config_type {
 	CONFIG_BOOL,
 	CONFIG_COLOR,		/* #RRGGBB or #RRGGBBAA */
 	CONFIG_OVERFLOW_POLICY, /* "float" only, until the F-14 decision */
+	CONFIG_CURSOR_SIZE,	/* integer 8 to 256 */
 };
 
 /* The one config schema: every key, its default and its type. Every write is checked here. */
@@ -42,6 +43,8 @@ static const struct default_kv defaults[] = {
     {"input.accel_speed", "0", CONFIG_DOUBLE},
     {"input.accel_profile", "adaptive", CONFIG_STRING},
     {"render.allow_tearing", "false", CONFIG_BOOL},
+    {"cursor.theme", "", CONFIG_STRING},
+    {"cursor.size", "24", CONFIG_CURSOR_SIZE},
     {"underscan.top", "0", CONFIG_INT},
     {"underscan.right", "0", CONFIG_INT},
     {"underscan.bottom", "0", CONFIG_INT},
@@ -230,6 +233,10 @@ static bool value_fits(enum config_type type, const char *value) {
 	}
 	case CONFIG_OVERFLOW_POLICY:
 		return strcmp(value, "float") == 0;
+	case CONFIG_CURSOR_SIZE: {
+		long v = strtol(value, &end, 10);
+		return end != value && *end == '\0' && v >= 8 && v <= 256;
+	}
 	}
 	return false;
 }
@@ -413,6 +420,9 @@ bool shale_config_set_lua(struct shale_server *server, const char *key, const ch
 void shale_config_applied(struct shale_server *server, const char *key) {
 	if (key == NULL || strncmp(key, "blur.", 5) == 0) {
 		shale_fx_blur_configure(server);
+	}
+	if (key == NULL || strncmp(key, "cursor.", 7) == 0) {
+		shale_seat_cursor_configure(server);
 	}
 	if (key == NULL || strncmp(key, "underscan.", 10) == 0) {
 		shale_layer_configure_all(server);

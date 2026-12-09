@@ -115,6 +115,12 @@ config({
     -- boolean: Prefer the GLES2 SDF corner visual path
     ["corner.sdf.enabled"] = false,
 
+    -- cursor
+    -- integer px: Cursor size, 8 to 256, exported as `XCURSOR_SIZE` to clients started later
+    ["cursor.size"] = 24,
+    -- XCursor theme: Compositor cursor theme, exported as `XCURSOR_THEME` to clients started later; empty uses the libxcursor default
+    ["cursor.theme"] = "",
+
     -- dim_inactive
     -- number: Unfocused dim strength, clamped to 0–1
     ["dim_inactive.default"] = 0.0,
