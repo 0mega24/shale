@@ -36,7 +36,7 @@ Status values:
 | Output configuration | done | Mode, position, fractional scale (0.5 to 8), eight transforms, enable and disable. | shale-y41.3 |
 | Mirroring | done | Mirror one output on another, also for overlapping regions. | |
 | Underscan | done | Inset the usable area of an output, for CRT screens. | |
-| Primary monitor | done | Name one monitor as primary. Other settings, such as a mirror source, can refer to it. A monitor without a role that leaves hands its desktops to the primary. | |
+| Primary monitor | done | Name one monitor as primary. Other settings, such as a mirror source, can refer to it. A monitor without a role that leaves hands its desktops to the primary. Focus starts on the primary. | |
 | Monitor identity profiles | partial | Settings follow a monitor by EDID identity, on any port. Physical reconnect is not validated. | shale-y41.8 |
 | Workspace groups and monitor roles | partial | Roles map monitors to purposes. Groups switch desktops on several monitors together. Fallback, park and collapse policy is open. | shale-y9w.1, shale-y9w.2, shale-y9w.3, shale-y9w.6 |
 | Group status reporting | planned | Query and events show group state and each transition. | shale-y9w.4 |

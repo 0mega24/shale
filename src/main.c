@@ -503,6 +503,8 @@ int main(int argc, char *argv[]) {
 	}
 
 	shale_lua_init(&server);
+	/* The first output to bind took focus; with the config applied, start on the primary. */
+	shale_monitor_focus(&server, shale_primary_monitor(&server));
 	if (!shale_ipc_init(&server)) {
 		shale_log_error("failed to start IPC socket");
 		shale_ext_foreign_toplevel_image_capture_source_finish(&server);
