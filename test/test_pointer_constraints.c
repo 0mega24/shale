@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: BSD-2-Clause
 #define _GNU_SOURCE
 /* Test pointer constraints, focus and modal guards over client connections. */
 #include <stdio.h>

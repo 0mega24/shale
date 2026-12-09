@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: BSD-2-Clause
 /* Output mirroring. A mirror leaves the logical layout (no monitor, desktops
  * or layer surfaces) but stays powered, and each of its frames copies the
  * source output's latest committed buffer, letterboxed to the mirror's mode.

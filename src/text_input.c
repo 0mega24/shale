@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: BSD-2-Clause
 #include <stdlib.h>
 #include <wlr/types/wlr_text_input_v3.h>
 #include "shale.h"

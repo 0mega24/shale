@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: BSD-2-Clause
 #include <wlr/types/wlr_drm_lease_v1.h>
 #include "shale.h"
 

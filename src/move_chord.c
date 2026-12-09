@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: BSD-2-Clause
 /* Keyboard drag-and-drop for tiled windows. The first direction picks the
  * drop target the way pointer travel would, the second picks the zone on it
  * (an edge, or Space/Enter for the centre swap). Both stages show the same

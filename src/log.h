@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: BSD-2-Clause
 #ifndef SHALE_LOG_H
 #define SHALE_LOG_H
 

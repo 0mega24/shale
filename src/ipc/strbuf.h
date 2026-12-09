@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: BSD-2-Clause
 /* Growable string buffer and JSON string writer for IPC output. */
 #ifndef SHALE_IPC_STRBUF_H
 #define SHALE_IPC_STRBUF_H
