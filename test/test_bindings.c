@@ -459,6 +459,46 @@ static void test_session_lock_cancels_bindings(void) {
 	teardown_server(&server);
 }
 
+static void test_freed_binding_stops_repeat(void) {
+	enum free_path { REMOVE, REBIND, LUA_RELOAD, REMOVE_ALL };
+	static const enum free_path cases[] = {REMOVE, REBIND, LUA_RELOAD, REMOVE_ALL};
+	for (size_t i = 0; i < sizeof(cases) / sizeof(cases[0]); i++) {
+		struct shale_server server;
+		setup_server(&server);
+		shale_config_set(&server, "bindings.repeat_delay_ms", "20");
+		shale_config_set(&server, "bindings.repeat_interval_ms", "20");
+		char err[256];
+		char *argv[4];
+		bool replay = false;
+		append_argv(argv, "freed-repeat");
+		CHECK(shale_bindings_add_lua(&server, "super+Left", argv, 3, err, sizeof(err)));
+		CHECK(shale_bindings_handle_key(&server, WLR_MODIFIER_LOGO, XKB_KEY_Left, false,
+						&replay));
+		CHECK(server.hkd.repeat_binding != NULL);
+		switch (cases[i]) {
+		case REMOVE:
+			CHECK(shale_bindings_remove(&server, "super+Left"));
+			break;
+		case REBIND:
+			CHECK(shale_bindings_add(&server, "super+Left", argv, 3, err, sizeof(err)));
+			break;
+		case LUA_RELOAD:
+			shale_bindings_remove_lua_owned(&server);
+			break;
+		case REMOVE_ALL:
+			shale_bindings_remove_all(&server);
+			break;
+		}
+		CHECK(server.hkd.repeat_binding == NULL);
+		/* The timer must not read the freed binding (ASan catches it). */
+		struct wl_event_loop *loop = wl_display_get_event_loop(server.wl_display);
+		for (int j = 0; j < 3; j++) {
+			wl_event_loop_dispatch(loop, 30);
+		}
+		teardown_server(&server);
+	}
+}
+
 int main(void) {
 	make_tmpdir();
 
@@ -476,6 +516,7 @@ int main(void) {
 	test_binding_repeat_until_release();
 	test_binding_does_not_repeat_by_default();
 	test_session_lock_cancels_bindings();
+	test_freed_binding_stops_repeat();
 
 	if (failures > 0) {
 		fprintf(stderr, "%d failure(s)\n", failures);

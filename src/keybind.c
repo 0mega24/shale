@@ -210,6 +210,14 @@ static void start_repeat(struct shale_server *server, struct shale_binding *b) {
 	wl_event_source_timer_update(server->hkd.repeat_timer, delay);
 }
 
+static void free_binding(struct shale_hkd_state *hkd, struct shale_binding *b) {
+	if (hkd->repeat_binding == b) {
+		stop_repeat(hkd);
+	}
+	wl_list_remove(&b->link);
+	free(b);
+}
+
 static void append_candidate(struct shale_binding ***arr, int *count, int *cap,
 			     struct shale_binding *b) {
 	if (*count >= *cap) {
@@ -347,8 +355,7 @@ bool shale_bindings_remove(struct shale_server *server, const char *combo) {
 	struct shale_binding *b;
 	wl_list_for_each(b, &server->hkd.bindings, link) {
 		if (strcmp(b->combo, combo) == 0) {
-			wl_list_remove(&b->link);
-			free(b);
+			free_binding(&server->hkd, b);
 			return true;
 		}
 	}
@@ -359,8 +366,7 @@ void shale_bindings_remove_all(struct shale_server *server) {
 	reset_chain(&server->hkd);
 	struct shale_binding *b, *tmp;
 	wl_list_for_each_safe(b, tmp, &server->hkd.bindings, link) {
-		wl_list_remove(&b->link);
-		free(b);
+		free_binding(&server->hkd, b);
 	}
 }
 
@@ -369,8 +375,7 @@ void shale_bindings_remove_lua_owned(struct shale_server *server) {
 	struct shale_binding *b, *tmp;
 	wl_list_for_each_safe(b, tmp, &server->hkd.bindings, link) {
 		if (b->from_lua) {
-			wl_list_remove(&b->link);
-			free(b);
+			free_binding(&server->hkd, b);
 		}
 	}
 }

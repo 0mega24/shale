@@ -72,7 +72,7 @@ expect_fires "local disable" "$KEY_F9" 1 1
 expect_fail "repeat: negative --repeat-delay" \
 	"$SHALEC_BIN" wm --bind F9 --repeat-delay -1 -- sh -c "$mark"
 
-# Lua: the same fields, repeat=false, and a rejected candidate on a bad value.
+# Lua: the same fields, repeats=false, and a rejected candidate on a bad value.
 reload_and_wait_bind() {
 	printf '%b' "$1" >"$REPEAT_INIT"
 	kill -USR1 "$SHALE_PID"
