@@ -1,4 +1,6 @@
 #include <linux/input-event-codes.h>
+#include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 #include <wlr/types/wlr_compositor.h>
 #include <wlr/types/wlr_cursor.h>
@@ -1262,11 +1264,44 @@ static void seat_request_set_shape(struct wl_listener *listener, void *data) {
 	}
 }
 
+/* Recreate the xcursor manager when cursor.theme or cursor.size changed, and export both so
+ * clients started later draw the same cursor. An empty theme is the libxcursor default. */
+void shale_seat_cursor_configure(struct shale_server *server) {
+	if (server->cursor == NULL) {
+		return;
+	}
+	const char *theme = shale_config_get(server, "cursor.theme");
+	if (theme != NULL && theme[0] == '\0') {
+		theme = NULL;
+	}
+	uint32_t size = (uint32_t)shale_config_get_int(server, "cursor.size", 24);
+	struct wlr_xcursor_manager *old = server->cursor_mgr;
+	if (old != NULL && old->size == size &&
+	    (old->name == NULL ? theme == NULL : theme != NULL && strcmp(old->name, theme) == 0)) {
+		return;
+	}
+	server->cursor_mgr = wlr_xcursor_manager_create(theme, size);
+	if (theme != NULL) {
+		setenv("XCURSOR_THEME", theme, true);
+	} else if (old != NULL && old->name != NULL) {
+		/* Only drop a theme shale exported; keep one inherited from the session. */
+		unsetenv("XCURSOR_THEME");
+	}
+	char size_text[16];
+	snprintf(size_text, sizeof(size_text), "%u", size);
+	setenv("XCURSOR_SIZE", size_text, true);
+	if (old != NULL) {
+		/* wlr_cursor keeps a pointer to its xcursor manager: move it before the free. */
+		wlr_cursor_set_xcursor(server->cursor, server->cursor_mgr, "default");
+		wlr_xcursor_manager_destroy(old);
+	}
+}
+
 void shale_seat_init(struct shale_server *server) {
 	server->cursor = wlr_cursor_create();
 	wlr_cursor_attach_output_layout(server->cursor, server->output_layout);
 
-	server->cursor_mgr = wlr_xcursor_manager_create(NULL, 24);
+	shale_seat_cursor_configure(server);
 
 	server->cursor_mode = SHALE_CURSOR_PASSTHROUGH;
 	server->cursor_motion.notify = server_cursor_motion;

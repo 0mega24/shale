@@ -1470,6 +1470,7 @@ void shale_touch_new_input(struct shale_server *server, struct wlr_input_device 
 void shale_tablet_new_input(struct shale_server *server, struct wlr_input_device *device);
 
 void shale_seat_init(struct shale_server *server);
+void shale_seat_cursor_configure(struct shale_server *server);
 void shale_seat_finish(struct shale_server *server);
 void shale_touch_init(struct shale_server *server);
 void shale_touch_finish(struct shale_server *server);
