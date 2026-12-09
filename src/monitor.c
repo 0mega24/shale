@@ -148,6 +148,8 @@ struct shale_monitor *shale_monitor_bind_output(struct shale_server *server,
 		insert_monitor_sorted(server, m);
 	} else {
 		m->rectangle = rect;
+		/* It may come back elsewhere; the layout change came before this bind. */
+		shale_monitor_sort(server, m);
 		/* Park hid the desktops of this monitor; a session resume or the identity-less
 		 * bootstrap monitor never did. */
 		if (!m->session_suspended && m->identity[0] != '\0') {
@@ -540,6 +542,11 @@ void shale_monitor_unlink(struct shale_server *server, struct shale_monitor *m) 
 	m->next = NULL;
 }
 
+void shale_monitor_sort(struct shale_server *server, struct shale_monitor *m) {
+	shale_monitor_unlink(server, m);
+	insert_monitor_sorted(server, m);
+}
+
 static int clamp_axis(int pos, int size, int min, int max) {
 	if (size >= max - min) {
 		return min;
@@ -554,12 +561,17 @@ static int clamp_axis(int pos, int size, int min, int max) {
 }
 
 static void clamp_floating_toplevel(struct shale_server *server, struct shale_toplevel *toplevel,
-				    struct wlr_box dest_box) {
+				    struct shale_monitor *dest) {
 	struct shale_node *n = toplevel->node;
-	n->rectangle.x =
-	    clamp_axis(n->rectangle.x, n->rectangle.width, dest_box.x, dest_box.x + dest_box.width);
-	n->rectangle.y = clamp_axis(n->rectangle.y, n->rectangle.height, dest_box.y,
-				    dest_box.y + dest_box.height);
+	struct wlr_box dest_box = dest->rectangle;
+	if (n->state == NODE_FULLSCREEN) {
+		n->rectangle = shale_monitor_content_rect(dest);
+	} else {
+		n->rectangle.x = clamp_axis(n->rectangle.x, n->rectangle.width, dest_box.x,
+					    dest_box.x + dest_box.width);
+		n->rectangle.y = clamp_axis(n->rectangle.y, n->rectangle.height, dest_box.y,
+					    dest_box.y + dest_box.height);
+	}
 	if (toplevel->scene_tree != NULL) {
 		shale_toplevel_apply_outer_box(toplevel, n->rectangle);
 		shale_border_update(toplevel, server->seat != NULL &&
@@ -578,7 +590,7 @@ static void migrate_floating_toplevels(struct shale_server *server,
 		    shale_toplevel_monitor(server, toplevel) != removed) {
 			continue;
 		}
-		clamp_floating_toplevel(server, toplevel, dest->rectangle);
+		clamp_floating_toplevel(server, toplevel, dest);
 	}
 }
 
@@ -595,7 +607,7 @@ static void clamp_desktop_floating_toplevels(struct shale_server *server, struct
 		    entry->desktop->monitor != m || shale_toplevel_monitor(server, toplevel) == m) {
 			continue;
 		}
-		clamp_floating_toplevel(server, toplevel, m->rectangle);
+		clamp_floating_toplevel(server, toplevel, m);
 	}
 }
 
@@ -701,7 +713,7 @@ void shale_monitor_hand_over(struct shale_server *server, struct shale_monitor *
 static bool has_guest_from(struct shale_server *server, const struct shale_monitor *home) {
 	for (struct shale_monitor *src = server->mon_head; src != NULL; src = src->next) {
 		if (src == home) {
-			continue; /* take_guests_home skips home too: guests already there stay */
+			continue; /* take_desktops skips home too: guests already there stay */
 		}
 		for (struct shale_desktop *d = src->desk_head; d != NULL; d = d->next) {
 			if (strcmp(d->home, home->identity) == 0) {
@@ -712,8 +724,10 @@ static bool has_guest_from(struct shale_server *server, const struct shale_monit
 	return false;
 }
 
-/* Move m's guests home in ring order and show the one that was visible there. */
-static void take_guests_home(struct shale_server *server, struct shale_monitor *m) {
+void shale_monitor_take_desktops(struct shale_server *server, struct shale_monitor *m,
+				 const char *home, const char *role) {
+	struct shale_toplevel *t = server->focused_toplevel;
+	struct shale_monitor *t_mon = shale_toplevel_monitor(server, t);
 	struct shale_desktop *visible = NULL;
 	for (struct shale_monitor *src = server->mon_head; src != NULL; src = src->next) {
 		if (src == m) {
@@ -723,7 +737,8 @@ static void take_guests_home(struct shale_server *server, struct shale_monitor *
 		struct shale_desktop *d = src->desk_head;
 		while (d != NULL) {
 			struct shale_desktop *next = d->next;
-			if (strcmp(d->home, m->identity) == 0) {
+			if ((home != NULL && strcmp(d->home, home) == 0) ||
+			    (role != NULL && strcmp(d->role, role) == 0)) {
 				if (d->home_visible) {
 					visible = d;
 				}
@@ -745,13 +760,24 @@ static void take_guests_home(struct shale_server *server, struct shale_monitor *
 			shale_tree_relayout_monitor(server, src);
 		}
 	}
-	m->desk = visible != NULL ? visible : m->desk_head;
+	/* A monitor that comes home shows the desktop it showed when it left. */
+	if (home != NULL || m->desk == NULL) {
+		m->desk = visible != NULL ? visible : m->desk_head;
+	}
+	shale_monitor_update_desktop_ownership(server, m);
+	shale_tree_relayout_monitor(server, m);
+	if (t != NULL && t_mon != m && shale_toplevel_monitor(server, t) == m) {
+		if (t->scene_tree != NULL && t->scene_tree->node.enabled &&
+		    !shale_toplevel_hiding(t)) {
+			server->mon = m;
+		} else {
+			focus_monitor_window(server);
+		}
+	}
 }
 
 void shale_monitor_restore_home(struct shale_server *server, struct shale_monitor *m) {
 	if (m->identity[0] != '\0' && has_guest_from(server, m)) {
-		struct shale_toplevel *t = server->focused_toplevel;
-		struct shale_monitor *t_mon = shale_toplevel_monitor(server, t);
 		struct shale_desktop *d = m->desk_head;
 		while (d != NULL) {
 			struct shale_desktop *next = d->next;
@@ -761,16 +787,7 @@ void shale_monitor_restore_home(struct shale_server *server, struct shale_monito
 			(void)remove_empty_desktop(server, m, d, err, sizeof(err));
 			d = next;
 		}
-		take_guests_home(server, m);
-		shale_monitor_update_desktop_ownership(server, m);
-		shale_tree_relayout_monitor(server, m);
-		if (t != NULL && t_mon != m && shale_toplevel_monitor(server, t) == m) {
-			if (t->scene_tree != NULL && t->scene_tree->node.enabled) {
-				server->mon = m;
-			} else {
-				focus_monitor_window(server);
-			}
-		}
+		shale_monitor_take_desktops(server, m, m->identity, NULL);
 	}
 	if (m->role[0] == '\0') {
 		return;

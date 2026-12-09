@@ -349,82 +349,32 @@ bool shale_workspace_role_reclaim(struct shale_server *server, const char *role_
 		snprintf(err, errlen, "no such role '%s'", role_name);
 		return false;
 	}
+	if (dest->output == NULL) {
+		snprintf(err, errlen, "monitor has no output");
+		return false;
+	}
 
-	/* Reclaim an intact parked ring before scanning tagged collapsed
-	 * entries. */
+	/* An intact parked ring goes first, then the desktops tagged with the role elsewhere. */
 	for (struct shale_monitor *m = server->mon_head; m != NULL; m = m->next) {
 		if (m == dest || m->output != NULL || strcmp(m->role, role_name) != 0) {
 			continue;
 		}
-		if (dest->desk == NULL) {
-			dest->desk = m->desk_head;
-		}
-		struct shale_desktop *d = m->desk_head;
-		while (d != NULL) {
-			struct shale_desktop *next = d->next;
+		for (struct shale_desktop *d = m->desk_head; d != NULL; d = d->next) {
 			if (d->role[0] == '\0') {
 				snprintf(d->role, sizeof(d->role), "%s", role_name);
 			}
-			shale_desktop_splice_onto(dest, d);
-			d = next;
+			/* Reclaimed: no guest any more. */
+			d->home[0] = '\0';
+			d->home_visible = false;
 		}
-		m->desk = NULL;
-		m->desk_head = NULL;
-		m->desk_tail = NULL;
+		shale_monitor_hand_over(server, m, dest, false);
+		shale_monitor_unlink(server, m);
+		free(m);
 		break;
 	}
-
-	for (struct shale_monitor *m = server->mon_head; m != NULL; m = m->next) {
-		if (m == dest) {
-			continue;
-		}
-		struct shale_desktop *d = m->desk_head;
-		while (d != NULL) {
-			struct shale_desktop *next = d->next;
-			if (strcmp(d->role, role_name) == 0) {
-				if (d->prev != NULL) {
-					d->prev->next = d->next;
-				} else {
-					m->desk_head = d->next;
-				}
-				if (d->next != NULL) {
-					d->next->prev = d->prev;
-				} else {
-					m->desk_tail = d->prev;
-				}
-				if (m->desk == d) {
-					m->desk = d->next;
-					if (d->prev != NULL) {
-						m->desk = d->prev;
-					}
-				}
-				shale_desktop_splice_onto(dest, d);
-			}
-			d = next;
-		}
-	}
-
-	struct shale_monitor *empty_parked = NULL;
-	for (struct shale_monitor *m = server->mon_head; m != NULL; m = m->next) {
-		if (m != dest && m->output == NULL && strcmp(m->role, role_name) == 0 &&
-		    m->desk_head == NULL) {
-			empty_parked = m;
-			break;
-		}
-	}
-	if (empty_parked != NULL) {
-		shale_monitor_unlink(server, empty_parked);
-		if (server->mon == empty_parked) {
-			server->mon = dest;
-		}
-		free(empty_parked);
-	}
+	shale_monitor_take_desktops(server, dest, NULL, role_name);
 
 	role->collapsed = false;
-
-	/* Show only dest's current desktop and move the reclaimed floating windows onto dest. */
-	shale_monitor_update_desktop_ownership(server, dest);
-	shale_tree_relayout_monitor(server, dest);
 
 	struct shale_event e = {0};
 	e.type = EVENT_ROLE_RESTORE;

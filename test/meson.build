@@ -62,6 +62,13 @@ test_tree_exe = executable(
 )
 test('tree', test_tree_exe, suite: 'unit')
 
+test_group_transfer_exe = executable(
+  'test_group_transfer',
+  files('test_group_transfer.c') + [xdg_shell_protocol_h],
+  dependencies: shale_lib_dep,
+)
+test('group_transfer', test_group_transfer_exe, suite: 'unit')
+
 test_animation_exe = executable(
   'test_animation',
   files('test_animation.c') + [xdg_shell_protocol_h],
@@ -396,6 +403,8 @@ if wayland_client.found()
     'hotplug_merge': ['hotplug_merge'],
     'hotplug_restore': ['hotplug_restore'],
     'hotplug_chain': ['hotplug_chain'],
+    'group_reclaim_parked': ['group_reclaim_parked'],
+    'monitor_order': ['monitor_order'],
     'mapped_client': ['mapped_client'],
   }
   contract_tests = []

@@ -315,6 +315,7 @@ static void shale_output_update_monitor_rect(struct shale_server *server,
 	}
 	wlr_output_layout_get_box(server->output_layout, output->wlr_output,
 				  &output->monitor->rectangle);
+	shale_monitor_sort(server, output->monitor);
 	shale_fx_blur_output_update(output);
 	shale_session_lock_output_update(output);
 	output->monitor->usable_rectangle = output->monitor->rectangle;

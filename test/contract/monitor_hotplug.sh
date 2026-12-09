@@ -71,3 +71,17 @@ add_monitor
 [ "$(identities)" = "$with_extra" ] ||
 	fail "a re-added headless monitor changed identity: '$with_extra' -> '$(identities)'"
 remove_monitor
+
+# shale-y9w.14: a monitor that moves takes its top-left-first place in query -M.
+add_monitor
+mh_first=$("$SHALEC_BIN" query -M | head -n1)
+mh_second=$("$SHALEC_BIN" query -M | tail -n1)
+"$SHALEC_BIN" monitor "$mh_first" --pos 1280,0 || fail "monitor_hotplug: move $mh_first failed"
+"$SHALEC_BIN" monitor "$mh_second" --pos 0,0 || fail "monitor_hotplug: move $mh_second failed"
+mh_order=$("$SHALEC_BIN" query -M | tr '\n' ' ')
+[ "$mh_order" = "$mh_second $mh_first " ] || fail "monitor_hotplug: order after move is '$mh_order'"
+"$SHALEC_BIN" monitor "$mh_second" --pos 1280,0 || fail "monitor_hotplug: move $mh_second back failed"
+"$SHALEC_BIN" monitor "$mh_first" --pos 0,0 || fail "monitor_hotplug: move $mh_first back failed"
+mh_order=$("$SHALEC_BIN" query -M | tr '\n' ' ')
+[ "$mh_order" = "$mh_first $mh_second " ] || fail "monitor_hotplug: order after move back is '$mh_order'"
+remove_monitor
