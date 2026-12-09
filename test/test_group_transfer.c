@@ -210,6 +210,10 @@ static void test_reclaim_parked(void) {
 	CHECK(f.b->output == NULL);
 	CHECK(shown(&f.ta) && !shown(&f.tiled) && !shown(&f.floating) && !shown(&f.full));
 	char err[128] = "";
+	/* A monitor with no output cannot take the focus or show the ring. */
+	CHECK(!shale_workspace_role_reclaim(s, "side", f.b, err, sizeof(err)));
+	CHECK(strstr(err, "no output") != NULL);
+	CHECK(f.b->desk_head == f.b1 && s->mon != f.b);
 	struct shale_desktop *c1 = f.c->desk;
 	CHECK(shale_workspace_role_reclaim(s, "side", f.c, err, sizeof(err)));
 	CHECK(shale_model_check(s));
@@ -232,32 +236,11 @@ static void test_move_to_fallback(void) {
 	fixture_finish(&f);
 }
 
-/* y9w.14: a monitor that moves takes its place in the top-left-first order. */
-static void test_monitor_order_follows_position(void) {
-	struct shale_server s;
-	setup_server(&s);
-	struct shale_output out[2] = {0};
-	struct shale_monitor *a =
-	    shale_monitor_bind_output(&s, &out[0], "A", (struct wlr_box){0, 0, 400, 300});
-	struct shale_monitor *b =
-	    shale_monitor_bind_output(&s, &out[1], "B", (struct wlr_box){400, 0, 300, 200});
-	CHECK(s.mon_head == a && s.mon_tail == b);
-	a->rectangle.x = 700;
-	shale_monitor_sort(&s, a);
-	CHECK(s.mon_head == b && b->next == a && a->prev == b && s.mon_tail == a);
-	b->rectangle.y = 400;
-	shale_monitor_sort(&s, b);
-	CHECK(s.mon_head == a && a->next == b && s.mon_tail == b);
-	CHECK(a->prev == NULL && b->next == NULL);
-	teardown_server(&s);
-}
-
 int main(void) {
 	test_reclaim_collapsed_fixes_source();
 	test_restore_collapsed_fixes_source();
 	test_reclaim_parked();
 	test_move_to_fallback();
-	test_monitor_order_follows_position();
 	if (failures != 0) {
 		fprintf(stderr, "%d failure(s)\n", failures);
 		return 1;

@@ -404,6 +404,7 @@ if wayland_client.found()
     'hotplug_restore': ['hotplug_restore'],
     'hotplug_chain': ['hotplug_chain'],
     'group_reclaim_parked': ['group_reclaim_parked'],
+    'monitor_order': ['monitor_order'],
     'mapped_client': ['mapped_client'],
   }
   contract_tests = []

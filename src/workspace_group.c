@@ -349,6 +349,10 @@ bool shale_workspace_role_reclaim(struct shale_server *server, const char *role_
 		snprintf(err, errlen, "no such role '%s'", role_name);
 		return false;
 	}
+	if (dest->output == NULL) {
+		snprintf(err, errlen, "monitor has no output");
+		return false;
+	}
 
 	/* An intact parked ring goes first, then the desktops tagged with the role elsewhere. */
 	for (struct shale_monitor *m = server->mon_head; m != NULL; m = m->next) {
