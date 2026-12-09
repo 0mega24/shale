@@ -302,13 +302,22 @@ int main(void) {
 	wlr_touch_finish(&elsewhere);
 	CHECK(wl_list_empty(&server.touch_points));
 
-	/* Session lock cancels a live real contact. */
+	/* Session lock cancels a live real contact. While locked, its late
+	 * events and new contacts over the desktop send nothing. */
 	down(&server, &touch, 6, 0.25, 0.5);
 	CHECK(wl_list_length(&server.touch_points) == 1);
+	server.session_locked = true;
+	server.session_lock_tree = wlr_scene_tree_create(&server.scene->tree);
 	shale_touch_cancel_all(&server);
 	CHECK(wl_list_empty(&server.touch_points));
+	motion(&server, &touch, 6, 0.30, 0.5);
+	up(&server, &touch, 6);
+	down(&server, &touch, 10, 0.25, 0.5);
+	up(&server, &touch, 10);
+	CHECK(wl_list_empty(&server.touch_points));
+	server.session_locked = false;
 
-	/* A contact whose surface dies is freed with it. */
+	/* After unlock, delivery resumes; a contact whose surface dies is freed with it. */
 	down(&server, &touch, 9, 0.25, 0.5);
 	CHECK(wl_list_length(&server.touch_points) == 1);
 	CHECK(harness_go(&h, server.wl_display));
