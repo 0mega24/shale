@@ -1,0 +1,35 @@
+name: Feature request
+description: Propose a new behavior or option.
+labels: [enhancement]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Shale does not include status bars, widgets, a plugin runtime or third-party extensions.
+        Read docs/features.md ("Out of scope") before you propose a feature.
+  - type: input
+    id: version
+    attributes:
+      label: Shale version
+      description: Output of `shale --version`, or the commit.
+    validations:
+      required: true
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem
+      description: What do you want to do that shale does not let you do now?
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposal
+      description: The behavior, config key or IPC command you propose. Name similar features in other compositors if they exist.
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives
+      description: Can a shell, a script with `shalec` or the Lua config do this now?
