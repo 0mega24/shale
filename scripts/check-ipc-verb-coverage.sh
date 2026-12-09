@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # CI gate: every flag in docs/ipc.md's per-subject flag tables must have a
 # matching literal in the corresponding parse_<subject>() in src/ipc/parse.c.
-# Phase 3 deliverable (the archived project notes): "CI script that parses docs/ipc.md's
+# Phase 3 deliverable: "CI script that parses docs/ipc.md's
 # subject/verb tables and fails the build if the parser doesn't cover every
 # declared row." Scope is the six subjects documented as markdown flag
 # tables (node/desktop/monitor/query/rule/wm); config/scratchpad/easymotion/

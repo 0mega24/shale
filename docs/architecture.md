@@ -435,13 +435,12 @@ are installed session templates. The portal directories hold desktop portal
 selection and capture settings. `contrib/reference-config.lua` is the
 generated reference configuration. See the
 [contrib setup notes](../contrib/README.md). The desktop shell and user
-configuration live in the separate shale-desktop repository.
+configuration live in a separate shell config.
 
 `docs/` holds the interface and design references listed in the
 [index](README.md), and the orchestration files (progress log, known issues,
 model routing and briefs). Status and plans are kept in bd and
-`docs/roadmap.md`. The private project history is in the separate
-shale-wiki repository.
+`docs/roadmap.md`.
 
 ### Generated and ignored folders
 

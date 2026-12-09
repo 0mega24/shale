@@ -80,7 +80,7 @@ def pixel(frame, x, y):
 
 class DesktopSession:
     def __init__(self, config='', directory=None, input_first=True):
-        self.temporary = tempfile.TemporaryDirectory(prefix='shale-desktop-repair-') if directory is None else None
+        self.temporary = tempfile.TemporaryDirectory(prefix='shale-repair-') if directory is None else None
         self.path = Path(self.temporary.name if self.temporary else directory)
         self.path.mkdir(parents=True, exist_ok=True)
         self.path.chmod(0o700)

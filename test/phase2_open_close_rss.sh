@@ -1,5 +1,5 @@
 #!/bin/sh
-# Phase 2 exit-test evidence (the archived project notes): "100 open/close cycles: RSS
+# Phase 2 exit-test evidence: "100 open/close cycles: RSS
 # growth under 10 MB." Not wired into `meson test` (it's a manual smoke, not
 # a pass/fail contract check) -- run directly:
 #

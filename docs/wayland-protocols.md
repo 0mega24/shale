@@ -4,8 +4,8 @@ This table lists the 58 audit entries. An entry is a protocol family, Xwayland o
 portal/session configuration. It is not one global.
 
 Each state is evidence, not a conformance claim. A missing or partial entry is open.
-Per-protocol support is in [features.md](features.md). The per-entry evidence is in the
-private shale-wiki repo.
+Per-protocol support is in [features.md](features.md). The per-entry evidence is kept
+outside this repository.
 
 ## Inventory
 

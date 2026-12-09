@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Render the 58-entry protocol catalogue from vault-owned structured records."""
+"""Render the 58-entry protocol catalogue from the structured records in docs/wayland-protocols.json."""
 import argparse
 import json
 import re
@@ -13,11 +13,12 @@ parser.add_argument('--features', action='store_true',
                     help='only rewrite the protocol table in docs/features.md '
                          '(with --check: only verify it)')
 parser.add_argument('--vault', type=Path,
-                    default=Path.home() / 'Vault/Projects/Shale research')
+                    help='optional folder with a newer wayland-protocols.json and a copy of the '
+                         'rendered catalogue; without it only the repository snapshot is used')
 args = parser.parse_args()
 repo = Path(__file__).resolve().parents[1]
-canonical = args.vault / 'wayland-protocols.json'
 snapshot = repo / 'docs/wayland-protocols.json'
+canonical = args.vault / 'wayland-protocols.json' if args.vault else snapshot
 source = canonical if canonical.exists() else snapshot
 data = json.loads(source.read_text())
 entries = data['entries']
@@ -102,15 +103,15 @@ def render(vault):
         'The inventory includes protocol families, Xwayland and portal/session configuration; it is not 58 independent globals.', '',
         '> Source baseline: ' + data['baseline_commit'] + '. Advertisement, source wiring, automated behavior and hardware acceptance '
         'are different evidence levels. Missing or partial entries remain open. A test file is not a test pass.', '',
-        'Structured source: ' + ('wayland-protocols.json in this vault folder.' if vault else
-        'vault-owned wayland-protocols.json, mirrored here for standalone clones.') +
+        'Structured source: ' + ('wayland-protocols.json in the given folder.' if vault else
+        'wayland-protocols.json, mirrored here for standalone clones.') +
         ' Regenerate with python3 scripts/sync-wayland-catalogue.py; --check verifies both snapshots.', '',
         '## Implementation progress', '',
         str(sum(bool([e for e in row['evidence'] if e['path'].startswith('evidence/wayland/')]) for row in entries)) +
         ' entries have dedicated implementation, fix or verification records. ' +
         str(sum(row['implementation_state'] == 'missing' for row in entries)) +
         ' entries remain unimplemented. This is not a count of fully conformant protocols.', '',
-        'Per-protocol logs live in evidence/wayland/ of the private shale-wiki repo. Each implementation slice has its own Conventional Commit. '
+        'Per-protocol logs are kept outside this repository. Each implementation slice has its own Conventional Commit. '
         'The shared lifecycle and client harness have separate infrastructure commits. '
         'No production session was replaced or restarted.', '',
         '## Inventory', '',
@@ -148,7 +149,7 @@ def render(vault):
 
 targets = [(snapshot, json.dumps(data, indent=2) + '\n'),
            (repo / 'docs/wayland-protocols.md', render(False))]
-if canonical.exists():
+if args.vault:
     targets += [(args.vault / 'Wayland protocol catalogue.md', render(True))]
 for path, content in targets:
     if args.check:
