@@ -2,7 +2,8 @@
 """Optional real Paint.NET acceptance, using a copy of the existing Wine data.
 
 Never runs or modifies the user's prefix. Requires cached paint.nix dependencies.
-Set SHALE_CAPTURE_DEBUG to retain captures/logs from the private desktop.
+Set SHALE_PAINT_FLAKE to the paint.nix flake directory (skipped when unset).
+Set SHALE_CAPTURE_DEBUG to retain captures/logs from the desktop session.
 """
 import json
 import os
@@ -18,6 +19,10 @@ except ImportError:
     raise SystemExit(77)
 from desktop_session import DesktopSession
 
+paint_flake = os.environ.get('SHALE_PAINT_FLAKE')
+if not paint_flake:
+    print('SKIP: set SHALE_PAINT_FLAKE to the paint.nix flake directory')
+    raise SystemExit(77)
 root = Path(__file__).resolve().parents[1]
 with tempfile.TemporaryDirectory(prefix='shale-paint-copy-') as copy:
     home = Path(copy) / 'paint'
@@ -25,7 +30,7 @@ with tempfile.TemporaryDirectory(prefix='shale-paint-copy-') as copy:
     with DesktopSession('config("corner.radius", 12)\nconfig("shadow.enabled", true)\n',
                         directory=os.environ.get('SHALE_CAPTURE_DEBUG')) as s:
         _, log = s.start(['/nix/var/nix/profiles/default/bin/nix', '--extra-experimental-features',
-                           'nix-command flakes', 'run', 'path:/home/slidy/rand/paint.nix'], 'paint',
+                           'nix-command flakes', 'run', 'path:' + paint_flake], 'paint',
                           extra={'PAINTDOTNET_HOME': str(home), 'GDK_BACKEND': 'wayland'})
         def windows():
             return json.loads(s.ipc('query', '--windows'))

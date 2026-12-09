@@ -32,7 +32,7 @@ if case == 'legacy-drm':
         sys.exit(77)
 processes = []
 streams = []
-with tempfile.TemporaryDirectory(prefix='shale-desktop-protocols-') as runtime:
+with tempfile.TemporaryDirectory(prefix='shale-protocols-') as runtime:
     env = headless_env(runtime, WLR_HEADLESS_OUTPUTS='2')
 
     def start(binary, label, extra=None):
