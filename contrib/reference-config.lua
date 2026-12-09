@@ -212,7 +212,7 @@ config({
     ["layout.min_window_width_ratio"] = "0.10",
 
     -- monitor
-    -- monitor name: Primary monitor by name, connector or `MAKE:MODEL:SERIAL`; empty or absent means the first connected monitor. Mirrors are never primary
+    -- monitor name: Primary monitor by name, connector or `MAKE:MODEL:SERIAL`; empty or absent means the top-left monitor (position order). Mirrors are never primary
     ["monitor.primary"] = "",
 
     -- navigation

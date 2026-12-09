@@ -1236,7 +1236,7 @@ void shale_monitor_take_desktops(struct shale_server *server, struct shale_monit
 void shale_monitor_restore_home(struct shale_server *server, struct shale_monitor *m);
 const char *shale_monitor_connector(struct shale_monitor *m);
 /* The primary monitor: `monitor.primary` names it by name, connector or
- * EDID identity; otherwise the first connected, enabled monitor. */
+ * EDID identity; otherwise the top-left enabled monitor. */
 struct shale_monitor *shale_primary_monitor(struct shale_server *server);
 /* Re-resolves the primary after hotplug or config changes and publishes a
  * monitor_primary event when it moved. */
