@@ -271,6 +271,36 @@ activation on the layer until release, then activate and focus the selected
 window instead of restoring the prior window. This also activates an inactive
 target workspace. Clear queued references when their toplevel unmaps.
 
+## Focus Rules
+
+What the code does today for each event that moves keyboard focus or the focused monitor
+(`server->mon`, read through `shale_focused_monitor`). Rows marked **differs** disagree with an
+owner decision (shale-fve.1, 2026-12-08 and 2026-12-09); the code is not changed here. The decisions:
+close focuses the most recently used window on the desktop, tiled or floating; a new window without
+a rule opens on the focused monitor, not the pointer's; the keys `focus_follows_pointer`,
+`pointer_follows_focus` and `pointer_follows_monitor` are added, each off by default (shale-fve.7).
+
+| Event | Keyboard focus goes to | Focused monitor becomes | Code |
+|---|---|---|---|
+| Tiled window closes | The newest tiled window of the history on that desktop, else the first leaf; with no tiled window left, the newest floating one; else none. **Differs:** a floating window used more recently than the newest tiled one loses to it, because the history holds tiled nodes only. | Unchanged | `src/tree.c:shale_tree_remove_toplevel`, `shale_unlink_from_tree`; `src/seat.c:shale_focus_history_tiled`; `src/monitor.c:shale_desktop_focus_target` |
+| Floating window closes | The owning parent, else the newest tiled window of the history, else the newest floating window of the desktop (focus moves a floating entry to the list tail); else none. **Differs:** same tiled-first order as above. | Unchanged | `src/surface.c:unmanage_toplevel`; `src/seat.c:shale_focus_fallback` |
+| Dialog closes | Its parent window when it can take focus, else as a floating close. | Unchanged | `src/seat.c:shale_focus_fallback` |
+| Last window on the desktop closes | None: the seat focus is cleared. | Unchanged | `src/seat.c:shale_focus_fallback`; `src/tree.c:shale_tree_remove_toplevel` |
+| Desktop switch (IPC, protocol, Overview, group) | The floating window when the desktop's last focus was floating, else its remembered tiled node, else the first leaf, else none. | The monitor that owns the desktop | `src/monitor.c:shale_desktop_focus`, `focus_desktop_window`, `shale_desktop_focus_target` |
+| Monitor switch (`monitor -f`, click on empty monitor area) | The remembered tiled node of that monitor's desktop. A remembered floating focus is ignored here (the desktop switch uses it). With no remembered node, keyboard focus stays where it was, so keyboard and monitor can disagree. | The chosen monitor | `src/monitor.c:shale_monitor_focus`; `src/seat.c:server_cursor_button` |
+| Monitor unplug (hand over to the primary or the focused monitor) | If the focused window or monitor was on the leaving monitor: the destination desktop's focus target, else none. Otherwise unchanged. | The destination, only when the leaving monitor was the focused one | `src/monitor.c:shale_monitor_hand_over`, `park_monitor`, `focus_monitor_window` |
+| Monitor returns (desktops come home) | Unchanged, unless the focused window moved back; then it stays focused when visible, else the monitor's desktop focus target. | The returning monitor, only when the focused window moved to it | `src/monitor.c:shale_monitor_take_desktops`, `shale_monitor_restore_home` |
+| Workspace group activation | The member desktop of the initiating monitor (else the desktop it shows); the other members are focused first, so this one is last. | The initiating monitor | `src/workspace_group.c:shale_workspace_group_activate` |
+| New window, no rule | The new window, when the focused desktop is visible. | Unchanged: the window opens on the focused monitor's desktop. Matches the decision. | `src/surface.c:shale_toplevel_map` (`mapped_from`, `shale_focused_desktop`) |
+| New window, rule `monitor` or `desktop` that names another desktop | Unchanged: the new window does not take focus. With rule `follow`, the target desktop is focused and then the window. | Unchanged; with `follow`, the target's monitor | `src/surface.c:shale_toplevel_map` (`allow_focus`, `follow`), `rule_monitor`, `rule_desktop` |
+| New window with an exclusive layer surface focused | None: the activation waits until the layer releases keyboard focus. | Unchanged | `src/surface.c:shale_toplevel_activate_visible`; `src/layer.c:shale_layer_defer_activation` |
+| Layer surface with keyboard interactivity | The layer surface. The focused window is deactivated and remembered, and is restored when the layer releases focus (the desktop's focus node if the window is gone). | Unchanged. A surface without an output is placed on the focused monitor (shale-fve.5 sets one rule). | `src/layer.c:focus_layer`, `restore_layer_focus`, output choice near line 279 |
+| Window asks for activation (xdg-activation, `_NET_ACTIVE_WINDOW`) | The window, when it is mapped and no exclusive layer holds focus; its desktop is made visible first. Otherwise the window is marked urgent only. | The monitor of the window's desktop | `src/surface.c:shale_toplevel_activate_visible`, `shale_toplevel_request_attention` |
+| Pointer moves to another monitor | Unchanged: motion alone changes nothing. This is the default of `focus_follows_pointer = off`. | Unchanged (`pointer_follows_monitor` off). | `src/seat.c` (cursor motion has no focus call) |
+| Pointer click on a window | That window; its desktop is made visible first. | The monitor of the window's desktop | `src/seat.c:server_cursor_button`, `shale_focus_toplevel`, `shale_desktop_note_focus` |
+| Pointer click on empty monitor area | The remembered tiled node of that monitor's desktop (see monitor switch). | That monitor | `src/seat.c:server_cursor_button`; `src/monitor.c:shale_monitor_focus` |
+| Window dragged to another monitor or desktop | The dragged window. | The monitor that now holds it | `src/seat.c:shale_focus_moved_toplevel` |
+
 ## Upstream SceneFX Effects
 Shale owns its opacity and content cropping in `src/scene_effects.c`, using
 public wlroots/SceneFX APIs. Client alpha is multiplied by compositor opacity,

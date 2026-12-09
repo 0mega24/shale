@@ -163,6 +163,22 @@ When the focused window closes, focus goes to the most recently used visible win
 desktop, tiled or floating (one history search, #77). Position order is used only when the history
 has no candidate. Reason: the owner chose it; it matches what the floating path already did.
 
+### 2026-12-09: new windows open on the focused monitor; three pointer and focus keys (shale-fve.1, shale-fve.7)
+
+A new window without a rule opens on the focused monitor, not on the pointer's monitor. This is
+what the code does today. Reason: the owner chose it; the keyboard, not the pointer, says where
+the user works. The focus rules are in [design notes](design-notes.md#focus-rules).
+
+Three config keys are accepted, each a boolean with default off, which keeps today's behavior.
+shale-fve.7 adds them; this entry is their roadmap entry, and none exists in code yet:
+
+- `focus_follows_pointer`: pointer motion over a window gives it keyboard focus.
+- `pointer_follows_focus`: the pointer moves into a window when keyboard focus changes to it.
+- `pointer_follows_monitor`: the pointer moves to the center of a monitor when it becomes the
+  focused monitor.
+
+Reason: the owner chose all three, none on by default; they are the bspwm options of the same names.
+
 ### 2026-12-08: behavioral gates run on every pull request without required checks (shale-bf9.2)
 
 The check, contract and sanitize jobs run on every pull request and on main; a pull request merges
