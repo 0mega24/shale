@@ -103,8 +103,8 @@ static const struct row rows[] = {
     {"move-to-fallback, fallback", ROLE_POLICY_MOVE_TO_FALLBACK, "main"},
 };
 
-static const char *const names[2] = {"A", "B"};
-static const char *const roles[2] = {"main", "side"};
+static const char *const names[3] = {"A", "B", "C"}; /* C: a new identity with no role */
+static const char *const roles[3] = {"main", "side", ""};
 
 /* Bind output i, give the monitor its role, and restore its desktops as output.c does. */
 static struct shale_monitor *plug(struct shale_server *s, const struct row *row,
@@ -119,10 +119,11 @@ static struct shale_monitor *plug(struct shale_server *s, const struct row *row,
 	return m;
 }
 
-/* Remove A and B in the given order, then plug them back in the same order. */
-static void run(const struct row *row, int first) {
+/* Remove A and B in the given order, plug in C first when stranger is set, then plug A and B
+ * back in the same order. */
+static void run(const struct row *row, int first, bool stranger) {
 	struct shale_server s;
-	struct shale_output out[2];
+	struct shale_output out[3];
 	struct shale_toplevel t[2];
 	struct shale_monitor *m[2];
 	setup_server(&s);
@@ -156,6 +157,16 @@ static void run(const struct row *row, int first) {
 		CHECK(tm != NULL && in_list(&s, tm));
 	}
 
+	s.mon = NULL; /* The unit server has no seat to move the focus with. */
+	if (stranger) {
+		struct shale_monitor *c = plug(&s, row, &out[2], 2);
+		CHECK(shale_model_check(&s));
+		/* shale-lee: the only live monitor takes every client of the placeholders. */
+		for (int i = 0; i < 2; i++) {
+			CHECK(shale_toplevel_monitor(&s, &t[i]) == c);
+		}
+		CHECK(c->desk != NULL && c->desk->root != NULL && c->desk->root->client != NULL);
+	}
 	for (int k = 0; k < 2; k++) {
 		plug(&s, row, &out[order[k]], order[k]);
 		CHECK(shale_model_check(&s));
@@ -164,6 +175,10 @@ static void run(const struct row *row, int first) {
 	for (int i = 0; i < 2; i++) {
 		struct shale_monitor *tm = shale_toplevel_monitor(&s, &t[i]);
 		CHECK(tm != NULL && tm->output != NULL);
+		/* A desktop goes home by its tag; a permanent move has none. */
+		if (stranger && row->policy != ROLE_POLICY_MOVE_TO_FALLBACK) {
+			CHECK(tm == out[i].monitor);
+		}
 	}
 	teardown_server(&s);
 }
@@ -171,10 +186,13 @@ static void run(const struct row *row, int first) {
 int main(void) {
 	for (size_t r = 0; r < sizeof(rows) / sizeof(rows[0]); r++) {
 		for (int first = 0; first < 2; first++) {
-			int before = failures;
-			run(&rows[r], first);
-			if (failures != before) {
-				fprintf(stderr, "^ %s, %s first\n", rows[r].name, names[first]);
+			for (int stranger = 0; stranger < 2; stranger++) {
+				int before = failures;
+				run(&rows[r], first, stranger);
+				if (failures != before) {
+					fprintf(stderr, "^ %s, %s first%s\n", rows[r].name,
+						names[first], stranger ? ", stranger" : "");
+				}
 			}
 		}
 	}
