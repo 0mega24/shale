@@ -429,7 +429,7 @@ select the render suite.
 | `scripts/gen-reference.py` | Generate `build/reference.html` and `contrib/reference-config.lua`; check reference drift. |
 | `scripts/reference-page.html` | HTML template for reference generation. |
 | `scripts/install-deps.sh` | Install development dependencies or print commands with `--dry-run`. |
-| `scripts/sync-wayland-catalogue.py` | Update the protocol catalogue from its JSON records. |
+| `scripts/sync-wayland-catalogue.py` | Write the features.md protocol table from the wayland-protocols.md inventory. |
 
 `contrib/shale-session.in` and `contrib/wayland-sessions/shale.desktop.in`
 are installed session templates. The portal directories hold desktop portal

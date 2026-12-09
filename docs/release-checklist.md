@@ -9,7 +9,7 @@ Blocking bugs are defined in [triage](triage.md).
 - [ ] Every issue in the release milestone is closed. For M6: `gh issue list --milestone M6 --state open` shows nothing. Do the same for M1 to M5.
 - [ ] No open S1 bug: `gh issue list --label S1 --state open` shows nothing.
 - [ ] `docs/features.md` matches the release. The protocol table is current:
-      `python3 scripts/sync-wayland-catalogue.py --features --check`.
+      `python3 scripts/sync-wayland-catalogue.py --check`.
 
 ## 2. Version
 
