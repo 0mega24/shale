@@ -803,6 +803,8 @@ void shale_monitor_unbind_output(struct shale_server *server, struct shale_monit
 		return;
 	}
 
+	/* Every path below, also a collapse with no destination, leaves m without the output. */
+	m->output = NULL;
 	if (m->role[0] != '\0') {
 		struct shale_monitor_role *role = shale_monitor_role_find_by_name(server, m->role);
 		if (role != NULL) {
@@ -820,7 +822,6 @@ void shale_monitor_unbind_output(struct shale_server *server, struct shale_monit
 		}
 	}
 
-	m->output = NULL;
 	struct shale_monitor *dest = server->mon;
 	if (dest == NULL || dest == m || dest->output == NULL) {
 		dest = shale_monitor_fallback(server, m);
