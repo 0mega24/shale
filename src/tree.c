@@ -477,12 +477,47 @@ void shale_unlink_from_tree(struct shale_server *server, struct shale_desktop *d
 	}
 
 	n->parent = NULL;
+	/* The tagged root of a collapsed desktop dissolves: its sibling carries the tag on. */
+	if (p->home.role[0] != '\0' && b->home.role[0] == '\0') {
+		b->home = p->home;
+	}
 	shale_presel_free(server, p);
 	free(p);
 
 	if (d->focus == n) {
 		struct shale_toplevel *recent = shale_focus_history_tiled(server, d, n->client);
 		d->focus = recent != NULL ? recent->node : shale_first_extrema(b);
+	}
+}
+
+/* Hang the parentless subtree r on d as one split next to d's root; r keeps its layout. */
+void shale_tree_graft_subtree(struct shale_server *server, struct shale_desktop *d,
+			      struct shale_node *r) {
+	if (d->root == NULL) {
+		d->root = r;
+		d->focus = shale_first_extrema(r);
+		return;
+	}
+	struct shale_node *c = shale_make_node(server);
+	c->split_type =
+	    d->root->rectangle.width >= d->root->rectangle.height ? TYPE_VERTICAL : TYPE_HORIZONTAL;
+	c->first_child = d->root;
+	c->second_child = r;
+	d->root->parent = c;
+	r->parent = c;
+	d->root = c;
+}
+
+/* Cut the subtree r out of d, leaving r parentless. */
+void shale_tree_take_subtree(struct shale_server *server, struct shale_desktop *d,
+			     struct shale_node *r) {
+	bool focus_inside = false;
+	for (struct shale_node *n = d->focus; n != NULL; n = n->parent) {
+		focus_inside |= n == r;
+	}
+	shale_unlink_from_tree(server, d, r);
+	if (focus_inside) {
+		d->focus = shale_first_extrema(d->root);
 	}
 }
 
