@@ -1049,10 +1049,18 @@ looks up its role and branches by policy:
 - `collapse`: the disconnecting monitor's entire desktop ring is spliced
   onto a destination monitor — the role's configured fallback role's live
   monitor if one resolves, else whatever hot-plug fallback the existing
-  disconnect path would have picked. The role is marked collapsed with
+  disconnect path would have picked. A desktop that shares a workspace
+  group with a desktop of that destination is merged into it: its tiled
+  windows become one subtree next to the destination desktop's windows, its
+  floating windows move over, and the empty desktop stays as a hidden guest.
+  The subtree root and each moved floating window keep the role and desktop
+  name they came from. The role is marked collapsed with
   the destination's monitor id recorded, and `server_new_output()`
   automatically restores those desktops back by identity the moment the
-  original monitor reconnects — no manual step required.
+  original monitor reconnects — no manual step required. Then every window
+  that still carries a merged desktop's name returns to it, with the subtree
+  layout; windows moved elsewhere in the meantime stay. `group -m` forgets
+  these names, so nothing returns later.
 - `move_to_fallback`: identical splice onto the destination monitor, but
   the role is *not* auto-restored on reconnect — the desktops stay on the
   fallback monitor until explicitly reclaimed with
