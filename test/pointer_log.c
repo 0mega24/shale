@@ -78,13 +78,21 @@ static void drag_motion(void *data, struct wl_data_device *dev, uint32_t time, w
 	(void)data, (void)dev, (void)time, (void)x, (void)y;
 }
 
+/* Comes with the keyboard focus. */
+static void selection(void *data, struct wl_data_device *dev, struct wl_data_offer *offer) {
+	(void)data, (void)dev, (void)offer;
+	if (strcmp(action, "selection") == 0) {
+		fprintf(stderr, "selection\n");
+	}
+}
+
 static const struct wl_data_device_listener device_listener = {
     .data_offer = drag_offer,
     .enter = drag_enter,
     .leave = drag_leave,
     .motion = drag_motion,
     .drop = drag_leave,
-    .selection = drag_offer,
+    .selection = selection,
 };
 /* NOLINTEND(bugprone-easily-swappable-parameters) */
 

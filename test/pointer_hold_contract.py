@@ -215,6 +215,15 @@ with session:
            [lambda: session.ipc('node', node_b, '-f'), said('menu closed'), to(b), release],
            B=['enter 50 50'])
 
+    # A press gives the focus first: a middle click pastes the selection, which comes with the focus.
+    session.ipc('config', 'focus_follows_pointer', 'false')
+    spawn('S', 'selection')
+    session.ipc('node', node_b, '-f')
+    move(inside('S'))
+    last('S', 'enter 50 50')
+    expect('press on a window without the focus', [press, release],
+           S=['selection', 'button 1', 'button 0'])
+
 if failures:
     sys.exit(1)
 print('pointer_hold_contract: all checks passed')
