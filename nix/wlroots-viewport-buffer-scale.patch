@@ -1,0 +1,11 @@
+--- a/types/wlr_compositor.c
++++ b/types/wlr_compositor.c
+@@ -206,7 +206,7 @@
+ 		}
+ 	}
+ 
+-	if (!pending->viewport.has_src &&
++	if (!pending->viewport.has_src && !pending->viewport.has_dst &&
+ 			(pending->buffer_width % pending->scale != 0 ||
+ 			pending->buffer_height % pending->scale != 0)) {
+ 		// TODO: send WL_SURFACE_ERROR_INVALID_SIZE error to cursor surfaces
