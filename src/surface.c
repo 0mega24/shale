@@ -898,17 +898,6 @@ static void toplevel_start_enter_animation(struct shale_toplevel *toplevel,
 		tracks &= ~SHALE_ANIM_TRACK_SCALE;
 	}
 	if (spec.duration_ms == 0 || tracks == 0) {
-		/* Only a hide sets on_complete; it would disable the window shown now. */
-		if (toplevel->anim.on_complete != NULL) {
-			toplevel->anim = (struct shale_animation_state){0};
-			/* Undo the partial fade and shrink of the cancelled hide. */
-			if (have_box && toplevel->node != NULL) {
-				shale_toplevel_apply_outer_box_immediate(toplevel, target);
-			} else if (have_box) {
-				animation_apply_box(toplevel, target);
-			}
-			shale_effects_apply_toplevel(toplevel);
-		}
 		return;
 	}
 	struct shale_animation_state *anim = &toplevel->anim;
@@ -1607,7 +1596,22 @@ bool shale_toplevel_hiding(struct shale_toplevel *toplevel) {
 }
 
 void shale_toplevel_set_enabled(struct shale_toplevel *toplevel, bool enabled) {
+	bool entering = enabled && !toplevel->scene_tree->node.enabled;
+	if (enabled && shale_toplevel_hiding(toplevel)) {
+		/* The end of the hide would disable the window. Undo its partial shrink. */
+		toplevel->anim = (struct shale_animation_state){0};
+		bool have_box;
+		struct wlr_box box = toplevel_current_box(toplevel, &have_box);
+		if (have_box) {
+			animation_apply_box(toplevel, box);
+		}
+		entering = true;
+	}
 	wlr_scene_node_set_enabled(&toplevel->scene_tree->node, enabled);
+	if (entering) {
+		/* Undo the partial fade of a hide: SceneFX skips a disabled window. */
+		shale_effects_apply_toplevel(toplevel);
+	}
 	shale_xwayland_restack(toplevel->server);
 }
 

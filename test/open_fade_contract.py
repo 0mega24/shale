@@ -20,6 +20,8 @@ CASES = {
     'tiled': (FADE, 'tiled', ['monitor', 'HEADLESS-1', '--scale', '2'], [], None),
     'gap': (SLIDE, 'tiled', ['config', 'window_gap', '200'], [], None),
     'floating': (FADE, 'floating', MOVE, [MOVE, MOVE], 'other'),
+    'sent': (FADE, 'tiled', None, [['node', 'ID', '-d', 'other']], 'other'),
+    'floating, sent': (FADE, 'floating', None, [['node', 'ID', '-d', 'other']], 'other'),
     'floating, no animation': (NONE, 'floating', None, [MOVE], 'other'),
     'fullscreen': (FADE, 'floating', ['node', 'ID', '-t', 'fullscreen'], [['node', 'ID', '-t', 'floating']], 'first'),
 }
