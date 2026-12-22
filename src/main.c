@@ -244,6 +244,49 @@ static void handle_ext_foreign_toplevel_image_capture_source_request(struct wl_l
 	wlr_ext_foreign_toplevel_image_capture_source_manager_v1_request_accept(request, source);
 }
 
+struct capture_session {
+	struct shale_toplevel *toplevel;
+	struct wl_listener destroy;
+};
+
+/* The window outlives its sessions: it destroys its capture source, which ends them, before it is
+ * freed. The next output frame updates the suspended state. */
+static void capture_session_destroyed(struct wl_listener *listener, void *data) {
+	(void)data;
+	struct capture_session *session = wl_container_of(listener, session, destroy);
+	session->toplevel->capture_sessions--;
+	shale_output_schedule_all_frames(session->toplevel->server);
+	wl_list_remove(&session->destroy.link);
+	free(session);
+}
+
+/* A window that a session captures must keep drawing while it is hidden, so count its sessions. */
+static void handle_new_capture_session(struct wl_listener *listener, void *data) {
+	struct shale_server *server = wl_container_of(listener, server, new_capture_session);
+	struct wlr_ext_image_copy_capture_session_v1 *wlr_session = data;
+	struct shale_toplevel *toplevel;
+	wl_list_for_each(toplevel, &server->capture_toplevels, capture_link) {
+		if (toplevel->image_capture_source != wlr_session->source) {
+			continue;
+		}
+		struct capture_session *session = shale_xcalloc(1, sizeof(*session));
+		session->toplevel = toplevel;
+		session->destroy.notify = capture_session_destroyed;
+		wl_signal_add(&wlr_session->events.destroy, &session->destroy);
+		toplevel->capture_sessions++;
+		shale_output_schedule_all_frames(server);
+		return;
+	}
+}
+
+static void shale_image_copy_capture_finish(struct shale_server *server) {
+	if (server->ext_image_copy_capture_manager == NULL) {
+		return;
+	}
+	wl_list_remove(&server->new_capture_session.link);
+	server->ext_image_copy_capture_manager = NULL;
+}
+
 static void shale_ext_foreign_toplevel_image_capture_source_finish(struct shale_server *server) {
 	if (server->ext_foreign_toplevel_image_capture_source_manager == NULL) {
 		return;
@@ -386,6 +429,11 @@ int main(int argc, char *argv[]) {
 	    wlr_ext_foreign_toplevel_list_v1_create(server.wl_display, 1);
 	server.ext_image_copy_capture_manager =
 	    wlr_ext_image_copy_capture_manager_v1_create(server.wl_display, 1);
+	if (server.ext_image_copy_capture_manager != NULL) {
+		server.new_capture_session.notify = handle_new_capture_session;
+		wl_signal_add(&server.ext_image_copy_capture_manager->events.new_session,
+			      &server.new_capture_session);
+	}
 	server.ext_output_image_capture_source_manager =
 	    wlr_ext_output_image_capture_source_manager_v1_create(server.wl_display, 1);
 	server.ext_foreign_toplevel_image_capture_source_manager =
@@ -515,6 +563,7 @@ int main(int argc, char *argv[]) {
 	shale_monitor_focus(&server, shale_primary_monitor(&server));
 	if (!shale_ipc_init(&server)) {
 		shale_log_error("failed to start IPC socket");
+		shale_image_copy_capture_finish(&server);
 		shale_ext_foreign_toplevel_image_capture_source_finish(&server);
 		wl_display_destroy(server.wl_display);
 		return 1;
@@ -567,6 +616,7 @@ int main(int argc, char *argv[]) {
 	shale_surface_finish(&server);
 	shale_layer_shell_finish(&server);
 	shale_session_lock_finish(&server);
+	shale_image_copy_capture_finish(&server);
 	shale_ext_foreign_toplevel_image_capture_source_finish(&server);
 	wl_display_destroy(server.wl_display);
 	return 0;

@@ -342,19 +342,31 @@ int main(int argc, char **argv) {
 	if (buffer == NULL) {
 		return 1;
 	}
-	struct ext_image_copy_capture_frame_v1 *frame =
-	    ext_image_copy_capture_session_v1_create_frame(session);
-	ext_image_copy_capture_frame_v1_add_listener(frame, &frame_listener, NULL);
-	ext_image_copy_capture_frame_v1_attach_buffer(frame, buffer);
-	ext_image_copy_capture_frame_v1_damage_buffer(frame, 0, 0, (int32_t)width, (int32_t)height);
-	ext_image_copy_capture_frame_v1_capture(frame);
-	while (!frame_ready && !frame_failed) {
-		if (wl_display_dispatch(display) == -1) {
-			return 1;
+	/* --frames <n>: n frames in one session. After the first, each waits for new content. */
+	bool many = argc > 3 && !strcmp(argv[2], "--frames");
+	int frames = many ? atoi(argv[3]) : 1;
+	for (int i = 0; i < frames; i++) {
+		frame_ready = false;
+		struct ext_image_copy_capture_frame_v1 *frame =
+		    ext_image_copy_capture_session_v1_create_frame(session);
+		ext_image_copy_capture_frame_v1_add_listener(frame, &frame_listener, NULL);
+		ext_image_copy_capture_frame_v1_attach_buffer(frame, buffer);
+		ext_image_copy_capture_frame_v1_damage_buffer(frame, 0, 0, (int32_t)width,
+							      (int32_t)height);
+		ext_image_copy_capture_frame_v1_capture(frame);
+		while (!frame_ready && !frame_failed) {
+			if (wl_display_dispatch(display) == -1) {
+				return 1;
+			}
 		}
-	}
-	if (frame_failed) {
-		return 2;
+		if (frame_failed) {
+			return 2;
+		}
+		ext_image_copy_capture_frame_v1_destroy(frame);
+		if (many) {
+			printf("frame %d\n", i + 1);
+			fflush(stdout);
+		}
 	}
 
 	uint8_t lo = 255, hi = 0;
@@ -374,7 +386,7 @@ int main(int argc, char **argv) {
 	ext_image_copy_capture_session_v1_destroy(session);
 	ext_image_capture_source_v1_destroy(source);
 	wl_display_disconnect(display);
-	return (argc > 2 && !strcmp(argv[2], "--any-size")) ? (width && height ? 0 : 3)
-	       : capture_output				    ? (width > 100 && height > 100 ? 0 : 3)
+	return (many || (argc > 2 && !strcmp(argv[2], "--any-size"))) ? (width && height ? 0 : 3)
+	       : capture_output ? (width > 100 && height > 100 ? 0 : 3)
 				: (width == 100 && height == 100 ? 0 : 3);
 }

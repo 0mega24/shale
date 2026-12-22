@@ -71,6 +71,7 @@ with tempfile.TemporaryDirectory(prefix='shale-lock-contract-') as runtime:
             'HEADLESS-1', '--expect-black', '--frames', '12', '100')
         wait_for(output_capture, output_capture_log, 'captured')
         wait_for(capture, capture_log, 'capture-session-stopped')
+        wait_for(app, app_log, 'suspended')  # also a window that a capture session held
         assert capture.wait(timeout=3) == 0
         run('EXT_IMAGE_COPY_CLIENT_BIN', 'lock-target', expected=2)
         # The active client owns unlock; concurrent lock attempts are rejected.

@@ -50,8 +50,9 @@ void shale_toplevel_update_window_state(struct shale_toplevel *top) {
 			top->last_bounds_height = box.height;
 			wlr_xdg_toplevel_set_bounds(top->xdg_toplevel, box.width, box.height);
 		}
+		bool hidden = top->minimized || !top->scene_tree->node.enabled;
 		bool suspended =
-		    top->minimized || !top->scene_tree->node.enabled || top->server->session_locked;
+		    top->server->session_locked || (hidden && top->capture_sessions == 0);
 		if (suspended != top->last_suspended) {
 			top->last_suspended = suspended;
 			wlr_xdg_toplevel_set_suspended(top->xdg_toplevel, suspended);
