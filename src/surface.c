@@ -431,7 +431,7 @@ static void animation_apply_box(struct shale_toplevel *toplevel, struct wlr_box 
 	schedule_effect_frame(toplevel->server);
 }
 
-static void anim_finish(struct shale_toplevel *toplevel) {
+void shale_toplevel_finish_animation(struct shale_toplevel *toplevel) {
 	struct shale_animation_state *anim = &toplevel->anim;
 	void (*on_complete)(struct shale_toplevel *, void *) = anim->on_complete;
 	void *on_complete_data = anim->on_complete_data;
@@ -477,7 +477,7 @@ static void animation_apply_one(struct shale_toplevel *toplevel, uint32_t now, b
 	}
 
 	if (done) {
-		anim_finish(toplevel);
+		shale_toplevel_finish_animation(toplevel);
 	} else {
 		*any_active = true;
 	}
@@ -898,17 +898,6 @@ static void toplevel_start_enter_animation(struct shale_toplevel *toplevel,
 		tracks &= ~SHALE_ANIM_TRACK_SCALE;
 	}
 	if (spec.duration_ms == 0 || tracks == 0) {
-		/* Only a hide sets on_complete; it would disable the window shown now. */
-		if (toplevel->anim.on_complete != NULL) {
-			toplevel->anim = (struct shale_animation_state){0};
-			/* Undo the partial fade and shrink of the cancelled hide. */
-			if (have_box && toplevel->node != NULL) {
-				shale_toplevel_apply_outer_box_immediate(toplevel, target);
-			} else if (have_box) {
-				animation_apply_box(toplevel, target);
-			}
-			shale_effects_apply_toplevel(toplevel);
-		}
 		return;
 	}
 	struct shale_animation_state *anim = &toplevel->anim;
@@ -941,7 +930,16 @@ void shale_toplevel_start_geometry_animation(struct shale_toplevel *toplevel, st
 		return;
 	}
 	struct shale_animation_state *anim = &toplevel->anim;
-	*anim = shale_animation_begin(SHALE_ANIM_TRACK_SCALE, duration_ms, curve);
+	if (shale_toplevel_hiding(toplevel)) {
+		/* Not continued: a client that resizes all the time would never be hidden. */
+		shale_toplevel_finish_animation(toplevel);
+	}
+	/* A running fade goes on in the new animation: nothing else sets the full opacity. */
+	uint32_t fade = anim->active ? anim->tracks & SHALE_ANIM_TRACK_OPACITY : 0;
+	double opacity = shale_toplevel_render_opacity(toplevel);
+	*anim = shale_animation_begin(SHALE_ANIM_TRACK_SCALE | fade, duration_ms, curve);
+	anim->opacity_from = opacity;
+	anim->opacity_to = shale_toplevel_effective_opacity(toplevel);
 	anim->box_from = from;
 	anim->box_to = to;
 	animation_schedule(toplevel->server);
@@ -1598,7 +1596,22 @@ bool shale_toplevel_hiding(struct shale_toplevel *toplevel) {
 }
 
 void shale_toplevel_set_enabled(struct shale_toplevel *toplevel, bool enabled) {
+	bool entering = enabled && !toplevel->scene_tree->node.enabled;
+	if (enabled && shale_toplevel_hiding(toplevel)) {
+		/* The end of the hide would disable the window. Undo its partial shrink. */
+		toplevel->anim = (struct shale_animation_state){0};
+		bool have_box;
+		struct wlr_box box = toplevel_current_box(toplevel, &have_box);
+		if (have_box) {
+			animation_apply_box(toplevel, box);
+		}
+		entering = true;
+	}
 	wlr_scene_node_set_enabled(&toplevel->scene_tree->node, enabled);
+	if (entering) {
+		/* Undo the partial fade of a hide: SceneFX skips a disabled window. */
+		shale_effects_apply_toplevel(toplevel);
+	}
 	shale_xwayland_restack(toplevel->server);
 }
 

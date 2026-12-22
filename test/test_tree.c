@@ -205,11 +205,6 @@ static void test_swap_clients_animates_from_previous_locations(void) {
 	teardown_anim_server(&server);
 }
 
-static void count_hide_done(struct shale_toplevel *toplevel, void *data) {
-	(void)toplevel;
-	++*(int *)data;
-}
-
 /* shale-2jy: a show with no animation cancels a hide that is still running. */
 static void test_instant_show_cancels_running_hide(void) {
 	struct shale_server server;
@@ -225,16 +220,16 @@ static void test_instant_show_cancels_running_hide(void) {
 	n->client = &t;
 	t.last_outer_box = n->rectangle;
 	t.has_outer_box = true;
-	int hidden = 0;
 
 	struct wlr_scene_buffer *buffer = wlr_scene_buffer_create(t.scene_tree, NULL);
 	CHECK(buffer != NULL);
 
-	shale_toplevel_start_hide_animation(&t, count_hide_done, &hidden);
-	CHECK(t.anim.active && hidden == 0);
+	shale_toplevel_set_visible(&t, false);
+	CHECK(shale_toplevel_hiding(&t) && t.scene_tree->node.enabled);
 	wlr_scene_buffer_set_opacity(buffer, 0.4f); /* a hide tick in mid-fade */
 	shale_config_set(&server, "animation.profile", "none");
-	shale_toplevel_start_show_animation(&t);
+	shale_toplevel_set_visible(&t, true);
+	CHECK(t.scene_tree->node.enabled);
 	CHECK(!t.anim.active);
 	CHECK(t.anim.on_complete == NULL);
 	CHECK(buffer->opacity == (float)shale_toplevel_effective_opacity(&t));

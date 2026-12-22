@@ -117,6 +117,9 @@ void apply_outer_box_with_border(struct shale_toplevel *toplevel, struct wlr_box
 	int width = positive_or_one(box.width - bw * 2);
 	int height = positive_or_one(box.height - bw * 2);
 	if (!animate) {
+		if (box_changed) {
+			toplevel->anim.box_to = box; /* a running open must end at the new box */
+		}
 		wlr_scene_node_set_position(&toplevel->scene_tree->node, box.x + bw, box.y + bw);
 	}
 	bool is_tiled_state = toplevel->node->state == NODE_TILED ||
@@ -154,11 +157,19 @@ void shale_toplevel_apply_outer_box(struct shale_toplevel *toplevel, struct wlr_
 }
 
 void shale_toplevel_apply_outer_box_immediate(struct shale_toplevel *toplevel, struct wlr_box box) {
+	bool fading = false;
 	if (toplevel != NULL) {
-		toplevel->anim.active = false;
+		fading =
+		    toplevel->anim.active && (toplevel->anim.tracks & SHALE_ANIM_TRACK_OPACITY);
+		if (toplevel->anim.active) {
+			shale_toplevel_finish_animation(toplevel); /* a hide disables the window */
+		}
 		toplevel->has_outer_box = false;
 	}
 	shale_toplevel_apply_outer_box(toplevel, box);
+	if (fading) {
+		shale_effects_apply_toplevel(toplevel); /* the full opacity */
+	}
 }
 
 void shale_floating_update_desktop(struct shale_toplevel *toplevel) {
@@ -173,7 +184,11 @@ void shale_floating_update_desktop(struct shale_toplevel *toplevel) {
 	if (monitor == NULL || monitor->desk == NULL) {
 		return;
 	}
-	toplevel->floating_entry->desktop = monitor->desk;
+	if (toplevel->floating_entry->desktop != monitor->desk) {
+		toplevel->floating_entry->desktop = monitor->desk;
+		/* Its old desktop may be hidden, and the window with it. */
+		shale_toplevel_set_visible(toplevel, !(toplevel->node->flags & NODE_FLAG_HIDDEN));
+	}
 	if (server->focused_toplevel == toplevel) {
 		server->mon = monitor;
 	}
