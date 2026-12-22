@@ -641,6 +641,22 @@ int main(void) {
 	}
 	CHECK(lost == 0);
 
+	/* A pen button that goes up while the session is locked is up. */
+	near.state = WLR_TABLET_TOOL_PROXIMITY_IN;
+	near.x = 0.25;
+	wl_signal_emit_mutable(&server.cursor->events.tablet_tool_proximity, &near);
+	const struct wlr_tablet_v2_tablet_tool *tool_v2 =
+	    ((struct shale_tablet_tool *)pen.data)->tool_v2;
+	struct wlr_tablet_tool_button_event side = {
+	    .tablet = &tablet, .tool = &pen, .button = BTN_STYLUS};
+	for (int state = WLR_BUTTON_PRESSED; state >= WLR_BUTTON_RELEASED; state--) {
+		server.session_locked = state == WLR_BUTTON_RELEASED;
+		side.state = state;
+		wl_signal_emit_mutable(&server.cursor->events.tablet_tool_button, &side);
+		CHECK(tool_v2->num_buttons == (size_t)state);
+	}
+	server.session_locked = false;
+
 	/* A window that has still to draw its size is in the middle of its box, 10 px from the edge
 	 * here. A tap at that edge goes to it, at the place that the point has in the drawn window.
 	 */
