@@ -425,11 +425,6 @@ static struct ipc_response exec_node(struct shale_server *server,
 					shale_tree_float_toplevel(server, tl);
 				} else if ((want == NODE_TILED || want == NODE_PSEUDO_TILED) &&
 					   cur == NODE_FLOATING) {
-					if (tl->floating_entry != NULL) {
-						wl_list_remove(&tl->floating_entry->link);
-						free(tl->floating_entry);
-						tl->floating_entry = NULL;
-					}
 					shale_tree_reattach_toplevel(server, tl);
 					target->state = want;
 					shale_tree_relayout(server);

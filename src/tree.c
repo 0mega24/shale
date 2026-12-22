@@ -914,8 +914,17 @@ bool shale_tree_reattach_toplevel_on_desktop(struct shale_server *server,
 }
 
 bool shale_tree_reattach_toplevel(struct shale_server *server, struct shale_toplevel *toplevel) {
-	return shale_tree_reattach_toplevel_on_desktop(server, toplevel,
-						       shale_focused_desktop(server));
+	struct shale_desktop *d = shale_focused_desktop(server);
+	struct shale_floating_entry *entry = toplevel->floating_entry;
+	if (entry != NULL) {
+		if (entry->desktop != NULL) {
+			d = entry->desktop;
+		}
+		wl_list_remove(&entry->link);
+		free(entry);
+		toplevel->floating_entry = NULL;
+	}
+	return shale_tree_reattach_toplevel_on_desktop(server, toplevel, d);
 }
 
 bool shale_tree_move_toplevel_to_desktop(struct shale_server *server,
