@@ -126,6 +126,7 @@ static void xwayland_toplevel_unmap(struct shale_toplevel *toplevel) {
 	if (toplevel->server->pointer_follow_toplevel == toplevel) {
 		toplevel->server->pointer_follow_toplevel = NULL;
 	}
+	shale_layer_forget_toplevel(toplevel->server, toplevel);
 	shale_pointer_rebase(toplevel->server);
 	if (toplevel->xwayland_surface->override_redirect) {
 		wlr_scene_node_set_enabled(&toplevel->scene_tree->node, false);
@@ -149,7 +150,6 @@ static void xwayland_toplevel_unmap(struct shale_toplevel *toplevel) {
 	if (toplevel == toplevel->server->grabbed_toplevel) {
 		shale_reset_cursor_mode(toplevel->server);
 	}
-	shale_layer_forget_toplevel(toplevel->server, toplevel);
 	if (toplevel->node != NULL && toplevel->server->move_chord.node_id == toplevel->node->id) {
 		shale_move_chord_cancel(toplevel->server);
 	}

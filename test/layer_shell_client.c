@@ -124,6 +124,11 @@ static void layer_surface_set_exclusive_zone(struct zwlr_layer_surface_v1 *surfa
 			       wl_proxy_get_version((struct wl_proxy *)surface), 0, zone);
 }
 
+static void layer_surface_set_keyboard_exclusive(struct zwlr_layer_surface_v1 *surface) {
+	wl_proxy_marshal_flags((struct wl_proxy *)surface, 4, NULL,
+			       wl_proxy_get_version((struct wl_proxy *)surface), 0, 1);
+}
+
 static void layer_surface_get_popup(struct zwlr_layer_surface_v1 *surface,
 				    struct xdg_popup *popup) {
 	wl_proxy_marshal_flags((struct wl_proxy *)surface, 5, NULL,
@@ -314,6 +319,10 @@ int main(void) {
 	layer_surface_set_size(layer_surface, 0, height);
 	layer_surface_set_anchor(layer_surface, anchor);
 	layer_surface_set_exclusive_zone(layer_surface, zone);
+	/* SHALE_LAYER_KEYBOARD: take the keyboard, as a launcher does (x11_stack_contract.py). */
+	if (getenv("SHALE_LAYER_KEYBOARD") != NULL) {
+		layer_surface_set_keyboard_exclusive(layer_surface);
+	}
 	wl_surface_commit(surface);
 
 	while (!configured && wl_display_dispatch(display) != -1) {
