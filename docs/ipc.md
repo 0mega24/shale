@@ -148,7 +148,7 @@ relevant table here, not a parser change.
 |---|---|---|
 | `-f`, `--focus` | `[DIR\|SEL]` | focus a node, optionally by direction or selector |
 | `-a`, `--activate` | `[SEL]` | activate without moving focus history |
-| `-d`, `--to-desktop` | `DESKTOP_SEL` | move the node to a desktop (real tree-membership transfer) |
+| `-d`, `--to-desktop` | `DESKTOP_SEL` | move the node to a desktop (real tree-membership transfer); when `-d`, `-m` or `-n` hides the focused window, a window on the screen gets the focus, or none |
 | `-m`, `--to-monitor` | `MONITOR_SEL` | move the node to a monitor |
 | `-n`, `--to-node` | `SEL` | reinsert a tiled node beside a tiled target, on the target's desktop |
 | `-s`, `--swap` | `SEL` | swap two tiled nodes' positions in their trees |

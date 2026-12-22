@@ -128,8 +128,6 @@ class Walk:
             n = next(n for n, m in self.live().items() if m['name'] == self.focused())
             self.home[w['app_id']] = (n, to['desktop']['name'])
             self.ipc('node', w['id'], '-n', to['id'])
-            self.shown = to['desktop']['name']
-            self.ipc('group', '-a', self.shown)
 
     def preselect(self):
         if windows := self.shared():

@@ -890,6 +890,12 @@ void shale_refocus(struct shale_server *server) {
 	}
 }
 
+void shale_refocus_hidden(struct shale_server *server) {
+	if (monitor_showing(server, server->focused_toplevel) == NULL) {
+		shale_refocus(server);
+	}
+}
+
 void shale_monitor_hand_over(struct shale_server *server, struct shale_monitor *m,
 			     struct shale_monitor *dest, bool restorable) {
 	struct shale_desktop *visible = m->desk;

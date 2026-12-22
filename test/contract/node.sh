@@ -426,6 +426,27 @@ sys.exit(0 if any(w["id"] == sys.argv[1] and str(w["visible"]).lower() == sys.ar
 		"$SHALEC_BIN" monitor -a chat || fail "monitor -a chat (for cross-desktop node -s) failed"
 		"$SHALEC_BIN" node "$id_b" -d chat || fail "node $id_b -d chat (cross-desktop node -s) failed"
 		wait_until "node -d chat should hide $id_b" 5 window_visible_is "$id_b" false
+		# Only a window with no hidden flag, on a shown desktop, is drawn (shale-cyu).
+		for step in "$id_b:-g hidden=on:false" "$id_b:-g hidden=off:false" \
+			"$id_a:-t floating:true" "$id_a:-g hidden=on:false" "$id_a:-t tiled:false" \
+			"$id_b:-d phase3:true" "$id_a:-D $id_b east:false" \
+			"$id_a:-g hidden=off:true" "$id_b:-d chat:false"; do
+			id=${step%%:*} action=${step#*:}
+			# shellcheck disable=SC2086
+			"$SHALEC_BIN" node "$id" ${action%:*} || fail "node $id ${action%:*} failed"
+			window_visible_is "$id" "${step##*:}" || fail "after node $id ${action%:*}: visible is not ${step##*:}"
+		done
+		# A move that hides the focused window gives the focus to a shown one, or to none (shale-r03).
+		for step in "$id_a:-f:$id_a" "$id_a:-n $id_b:" "$id_a:-d phase3:$id_a" "$id_b:-d phase3:$id_a" \
+			"$id_a:-d chat:$id_b" "$id_a:-d phase3:$id_b" "$id_b:-d chat:$id_a"; do
+			id=${step%%:*} action=${step#*:}
+			# shellcheck disable=SC2086
+			"$SHALEC_BIN" node "$id" ${action%:*} || fail "node $id ${action%:*} failed"
+			out=$("$SHALEC_BIN" query --windows | python3 -c '
+import json, sys
+print("".join(w["id"] for w in json.load(sys.stdin) if w["focused"]))')
+			[ "$out" = "${step##*:}" ] || fail "after node $id ${action%:*}: focus is on '$out', want '${step##*:}'"
+		done
 		# The moved client of the target gets focus, so target the hidden one: chat stays hidden.
 		"$SHALEC_BIN" node "$id_b" -s "$id_a" || fail "node $id_b -s $id_a (cross-desktop swap) failed"
 		wait_until "node -s: the client swapped onto the shown desktop must be drawn" 5 \

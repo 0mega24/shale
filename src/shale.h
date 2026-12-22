@@ -1274,6 +1274,8 @@ bool shale_monitor_focus(struct shale_server *server, struct shale_monitor *m);
 /* The last step of a hotplug or group change. A focused window still on screen keeps the keyboard
  * and its monitor is the focused one; else a live monitor is, with a window it shows or none. */
 void shale_refocus(struct shale_server *server);
+/* shale_refocus, only when no screen shows the focused window: the focused monitor stays. */
+void shale_refocus_hidden(struct shale_server *server);
 bool shale_monitor_swap_desktops(struct shale_server *server, struct shale_monitor *a,
 				 struct shale_monitor *b, char *err, size_t errlen);
 void shale_monitor_unbind_output(struct shale_server *server, struct shale_monitor *m);

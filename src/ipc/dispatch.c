@@ -263,6 +263,7 @@ static struct ipc_response exec_node(struct shale_server *server,
 			e.desktop_id_b = dest->id;
 			e.node_id_b = target->id;
 			shale_ipc_emit(server, &e);
+			shale_refocus_hidden(server);
 			break;
 		}
 		case NACT_TO_MONITOR: {
@@ -306,6 +307,7 @@ static struct ipc_response exec_node(struct shale_server *server,
 			e.desktop_id_b = dest_m->desk->id;
 			e.node_id_b = target->id;
 			shale_ipc_emit(server, &e);
+			shale_refocus_hidden(server);
 			break;
 		}
 		case NACT_TO_NODE: {
@@ -332,6 +334,7 @@ static struct ipc_response exec_node(struct shale_server *server,
 			}
 			dest->focus = other;
 			shale_tree_reattach_toplevel_on_desktop(server, tl, dest);
+			shale_refocus_hidden(server);
 			break;
 		}
 		case NACT_SWAP: {
