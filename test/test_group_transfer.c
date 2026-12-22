@@ -249,7 +249,54 @@ static void test_collapse_without_destination(void) {
 	fixture_finish(&f);
 }
 
+/* shale-laz: 'desktop -m' and 'desktop -s' refit fullscreen and maximized windows and bring
+ * floating windows along. */
+static void test_desktop_move_and_swap_refit(void) {
+	struct fixture f;
+	fixture_init(&f, ROLE_POLICY_PARK);
+	struct shale_server *s = &f.server;
+	struct shale_desktop *c1 = f.c->desk;
+	char err[128] = "";
+	CHECK(shale_desktop_move_to_monitor(s, f.b3, f.c, err, sizeof(err)));
+	CHECK(shale_desktop_move_to_monitor(s, f.b2, f.c, err, sizeof(err)));
+	struct wlr_box full = shale_monitor_content_rect(f.c);
+	CHECK(wlr_box_equal(&f.full.node->rectangle, &full));
+	CHECK(box_inside(f.floating.node->rectangle, f.c->rectangle));
+
+	CHECK(shale_desktop_swap(s, f.b3, f.a1, err, sizeof(err)));
+	full = shale_monitor_content_rect(f.a);
+	CHECK(wlr_box_equal(&f.full.node->rectangle, &full));
+
+	shale_toplevel_set_maximized(&f.floating, true);
+	CHECK(shale_desktop_swap(s, f.b2, c1, err, sizeof(err)));
+	CHECK(shale_desktop_move_to_monitor(s, f.b2, f.b, err, sizeof(err)));
+	struct wlr_box usable = shale_desktop_layout_rect(f.b2);
+	CHECK(wlr_box_equal(&f.floating.node->rectangle, &usable));
+	fixture_finish(&f);
+}
+
+/* shale-4jf: the box a fullscreen or maximized window returns to moves with it. */
+static void test_saved_geometry_moves_along(void) {
+	struct fixture f;
+	fixture_init(&f, ROLE_POLICY_MOVE_TO_FALLBACK);
+	struct shale_server *s = &f.server;
+	char err[128] = "";
+	CHECK(shale_desktop_move_to_monitor(s, f.b2, f.c, err, sizeof(err)));
+	shale_tree_set_fullscreen(s, &f.floating, true);
+	shale_monitor_unbind_output(s, f.c);
+	shale_tree_set_fullscreen(s, &f.floating, false);
+	CHECK(box_inside(f.floating.node->rectangle, f.a->rectangle));
+
+	shale_toplevel_set_maximized(&f.floating, true);
+	CHECK(shale_desktop_move_to_monitor(s, f.b2, f.b, err, sizeof(err)));
+	shale_toplevel_set_maximized(&f.floating, false);
+	CHECK(box_inside(f.floating.node->rectangle, f.b->rectangle));
+	fixture_finish(&f);
+}
+
 int main(void) {
+	test_saved_geometry_moves_along();
+	test_desktop_move_and_swap_refit();
 	test_reclaim_collapsed_fixes_source();
 	test_restore_collapsed_fixes_source();
 	test_reclaim_parked();
