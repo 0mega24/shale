@@ -2402,6 +2402,19 @@ static void resync_floating_box_to_surface_size(struct shale_toplevel *toplevel)
 	    .width = want_w,
 	    .height = want_h,
 	};
+	/* A window that grows itself gets the limit of its map: the buttons of a dialog are often
+	 * at its edges. A window that the user made larger stays so. */
+	struct wlr_box bounds = shale_desktop_layout_rect(
+	    toplevel->floating_entry != NULL ? toplevel->floating_entry->desktop : NULL);
+	if (bounds.width > 0 && ((want_w > bounds.width && want_w > n->rectangle.width) ||
+				 (want_h > bounds.height && want_h > n->rectangle.height))) {
+		box = fit_box_to_bounds(box, bounds);
+		if (wlr_box_equal(&box, &n->rectangle)) {
+			/* Ask once; a client that cannot be so small answers with the same size. */
+			shale_toplevel_set_size(toplevel, box.width - bw * 2, box.height - bw * 2);
+			return;
+		}
+	}
 	shale_toplevel_apply_outer_box(toplevel, box);
 	shale_border_update(toplevel, shale_toplevel_is_focused(toplevel->server, toplevel));
 }
