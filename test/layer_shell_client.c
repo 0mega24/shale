@@ -16,6 +16,7 @@ struct zwlr_layer_shell_v1;
 struct zwlr_layer_surface_v1;
 
 static struct wl_compositor *compositor;
+static struct wl_subcompositor *subcompositor;
 static struct wl_shm *shm;
 static struct xdg_wm_base *wm_base;
 static struct zwlr_layer_shell_v1 *layer_shell;
@@ -25,6 +26,7 @@ static bool configured;
 static bool running = true;
 static uint32_t configured_width = 1280;
 static uint32_t configured_height = 32;
+static uint32_t buffer_color = 0xff204860;
 
 enum zwlr_layer_shell_v1_layer {
 	ZWLR_LAYER_SHELL_V1_LAYER_BACKGROUND = 0,
@@ -167,6 +169,8 @@ static void registry_global(void *data, struct wl_registry *registry, uint32_t n
 	(void)data;
 	if (strcmp(interface, wl_compositor_interface.name) == 0) {
 		compositor = wl_registry_bind(registry, name, &wl_compositor_interface, 4);
+	} else if (strcmp(interface, wl_subcompositor_interface.name) == 0) {
+		subcompositor = wl_registry_bind(registry, name, &wl_subcompositor_interface, 1);
 	} else if (strcmp(interface, xdg_wm_base_interface.name) == 0) {
 		wm_base = wl_registry_bind(registry, name, &xdg_wm_base_interface, 1);
 	} else if (strcmp(interface, wl_shm_interface.name) == 0) {
@@ -204,7 +208,7 @@ static struct wl_buffer *make_buffer(int w, int h) {
 		return NULL;
 	}
 	for (int i = 0; i < w * h; i++) {
-		data[i] = 0xff204860;
+		data[i] = buffer_color;
 	}
 	munmap(data, size);
 
@@ -321,6 +325,18 @@ int main(void) {
 		wl_surface_commit(popup_surface);
 	}
 
+	if (getenv("SHALE_LAYER_SUBSURFACE") != NULL && subcompositor != NULL) {
+		/* Green, 320x60 at 320,80, with a buffer of twice that size. */
+		struct wl_surface *child = wl_compositor_create_surface(compositor);
+		struct wl_subsurface *sub =
+		    wl_subcompositor_get_subsurface(subcompositor, child, surface);
+		wl_subsurface_set_position(sub, 320, 80);
+		wl_surface_set_buffer_scale(child, 2);
+		buffer_color = 0xff00ff00;
+		wl_surface_attach(child, make_buffer(640, 120), 0, 0);
+		wl_surface_damage(child, 0, 0, 320, 60);
+		wl_surface_commit(child);
+	}
 	wl_surface_attach(surface, buffer, 0, 0);
 	wl_surface_damage(surface, 0, 0, (int)configured_width, (int)configured_height);
 	wl_surface_commit(surface);

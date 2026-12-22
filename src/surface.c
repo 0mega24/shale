@@ -551,14 +551,29 @@ static bool layer_buffer_accepts_input(struct wlr_scene_buffer *buffer, double *
 	return layer_surface_accepts_input(buffer, sx, sy);
 }
 
-static void set_layer_buffer_dest_size(struct wlr_scene_buffer *buffer, int sx, int sy,
-				       void *data) {
-	(void)sx;
-	(void)sy;
-	struct wlr_box *box = data;
-	wlr_scene_buffer_set_dest_size(buffer, box->width, box->height);
-	if (buffer->point_accepts_input != layer_buffer_accepts_input &&
-	    wlr_scene_surface_try_from_buffer(buffer) != NULL) {
+struct layer_scale {
+	struct wlr_scene_node *root;
+	double x, y;
+};
+
+/* Scale each surface of the layer tree, subsurfaces and popups too, from its own place and size. */
+static void scale_layer_buffer(struct wlr_scene_buffer *buffer, int lx, int ly, void *data) {
+	struct wlr_scene_surface *scene_surface = wlr_scene_surface_try_from_buffer(buffer);
+	if (scene_surface == NULL) {
+		return;
+	}
+	const struct layer_scale *scale = data;
+	struct wlr_scene_node *node = &buffer->node;
+	/* The trees stay where the scene helpers put them; only the buffer node moves. */
+	int at_x = lx - node->x - scale->root->x, at_y = ly - node->y - scale->root->y;
+	int x = (int)lround(at_x * scale->x), y = (int)lround(at_y * scale->y);
+	const struct wlr_surface_state *state = &scene_surface->surface->current;
+	/* Round the edges, not the size: surfaces that touch still touch. */
+	int width = (int)lround((at_x + state->width) * scale->x) - x;
+	int height = (int)lround((at_y + state->height) * scale->y) - y;
+	wlr_scene_node_set_position(node, x - at_x, y - at_y);
+	wlr_scene_buffer_set_dest_size(buffer, width > 1 ? width : 1, height > 1 ? height : 1);
+	if (buffer->point_accepts_input != layer_buffer_accepts_input) {
 		layer_surface_accepts_input = buffer->point_accepts_input;
 		buffer->point_accepts_input = layer_buffer_accepts_input;
 	}
@@ -582,11 +597,12 @@ static void layer_animation_apply_one(struct shale_layer_surface *surface, uint3
 		struct wlr_box box = anim_frame_box(anim, eased, done);
 		wlr_scene_node_set_position(&surface->scene_layer_surface->tree->node, box.x,
 					    box.y);
-		/* Restore natural sizing after the animation reaches its
-		 * target. */
-		struct wlr_box dest_box = done ? (struct wlr_box){0} : box;
-		wlr_scene_node_for_each_buffer(&surface->scene_layer_surface->tree->node,
-					       set_layer_buffer_dest_size, &dest_box);
+		struct layer_scale scale = {
+		    .root = &surface->scene_layer_surface->tree->node,
+		    .x = anim->box_to.width > 0 ? (double)box.width / anim->box_to.width : 1.0,
+		    .y = anim->box_to.height > 0 ? (double)box.height / anim->box_to.height : 1.0,
+		};
+		wlr_scene_node_for_each_buffer(scale.root, scale_layer_buffer, &scale);
 	}
 	if (done) {
 		anim->active = false;
