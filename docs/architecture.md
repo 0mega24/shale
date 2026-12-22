@@ -406,8 +406,7 @@ Wayland client tests are registered in the `wayland-client` block; X11 tests
 use XCB. Protocol XML generates client headers and C code in the build tree.
 Meson supplies binary paths through test environment variables such as
 `SHALE_BIN` and `SHALEC_BIN`. `test/contract_test.sh` sources the fragments of
-`test/contract/` that a family names, in order. `test/x11_retry.sh` reruns the
-documented Xwayland flakes once. Other files in `test/` include manual TTY,
+`test/contract/` that a family names, in order. Other files in `test/` include manual TTY,
 memory and performance tools; a file's presence does not register a test.
 See [testing](testing.md) for renderer requirements and manual procedures.
 
