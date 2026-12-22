@@ -1290,6 +1290,8 @@ void shale_monitor_take_desktops(struct shale_server *server, struct shale_monit
 				 const char *home, const char *role);
 /* Bring back the desktops whose home is m, drop m's empty desktops, and end m's role collapse. */
 void shale_monitor_restore_home(struct shale_server *server, struct shale_monitor *m);
+void shale_monitor_set_rect(struct shale_server *server, struct shale_monitor *m,
+			    struct wlr_box rect);
 const char *shale_monitor_connector(struct shale_monitor *m);
 /* The primary monitor: `monitor.primary` names it by name, connector or
  * EDID identity; otherwise the top-left enabled monitor. */

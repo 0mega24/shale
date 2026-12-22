@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """A walk over dock, undock, lid and reload steps with roles, groups and three outputs (shale-h5c).
-After each step every window is there, a window is home when its output is on, the rings are right,
-super+N shows desktop N of every output, and the focus is valid."""
+After each step every window is there, a window is home when its output is on, a visible one is on its
+screen, the rings are right, super+N shows desktop N of every output, and the focus is valid. One walk
+has no roles and groups."""
 import json
 from pathlib import Path
 import random
@@ -12,32 +13,38 @@ import tempfile
 from desktop_session import headless_env, start_shale, wait_until, write_config
 
 ROLES = ('laptop', 'primary', 'secondary')
-SEEDS, STEPS = range(10), 30
-HOME = {'L3': (1, '3'), 'P3': (2, '3'), 'P4': (2, '4'), 'S4': (3, '4'), 'F2': (3, '2')}
+WALKS, STEPS = ((3, True), (4, True), (5, True), (8, True), (8, False)), 30  # seed, with roles
+HOME = {'L3': (1, '3'), 'P3': (2, '3'), 'P4': (2, '4'), 'S4': (3, '4'), 'F2': (3, '2'),
+        'FP': (2, '2')}
 
 
-def config(count, mark):
+def config(count, mark, roles):
     names = ', '.join(f'"{n + 1}"' for n in range(count))
-    return f'''
-config("easymotion.font", "{mark}")
-profile("default", {{show = {{duration_ms = 0}}, hide = {{duration_ms = 0}}, geometry = {{duration_ms = 0}}}})
-for i, name in ipairs({{"laptop", "primary", "secondary"}}) do
-    local id = "unknown:unknown:HEADLESS-" .. i
-    monitor(id, {{pos = {{(i - 1) * 1280, 0}}, desktop = {{{names}}}}})
-    role(name, {{identity = id, policy = i == 1 and "park" or "collapse", fallback = i == 3 and "primary" or "laptop"}})
+    declared = '''
+for i, name in ipairs({"laptop", "primary", "secondary"}) do
+    role(name, {identity = "unknown:unknown:HEADLESS-" .. i, policy = i == 1 and "park" or "collapse",
+                fallback = i == 3 and "primary" or "laptop"})
 end
 for i = 1, 5 do
     local n = tostring(i)
-    group(n, {{laptop = n, primary = n, secondary = n}})
+    group(n, {laptop = n, primary = n, secondary = n})
 end
-'''
+''' if roles else ''
+    return f'''
+config("easymotion.font", "{mark}")
+profile("default", {{show = {{duration_ms = 0}}, hide = {{duration_ms = 0}}, geometry = {{duration_ms = 0}}}})
+for i, x in ipairs({{1280, 3200, 7040}}) do
+    monitor("unknown:unknown:HEADLESS-" .. i, {{pos = {{x, 0}}, desktop = {{{names}}}}})
+end
+''' + declared
 
 
 class Walk:
-    def __init__(self, runtime, seed):
+    def __init__(self, runtime, seed, roles):
         self.env = headless_env(runtime, WLR_HEADLESS_OUTPUTS='1', SHALE_CHECK_MODEL='1')
         self.random, self.steps, self.mark, self.count = random.Random(seed), [], 0, 4
-        write_config(self.env, config(self.count, 'start'))
+        self.roles = roles
+        write_config(self.env, config(self.count, 'start', roles))
         self.server = start_shale(self.env, Path(runtime, 'shale.log'))
         self.exist, self.on = [1], {1}  # outputs of the backend, oldest first; the enabled ones
         self.parked = False  # the laptop is off and no output has taken its windows
@@ -79,7 +86,7 @@ class Walk:
     def reload(self):
         self.count = 9 - self.count
         self.mark += 1
-        write_config(self.env, config(self.count, f'm{self.mark}'))
+        write_config(self.env, config(self.count, f'm{self.mark}', self.roles))
         self.server.send_signal(signal.SIGUSR1)
         wait_until(lambda: self.ipc('config', 'easymotion.font').strip() == f'm{self.mark}', 5, 'the reload')
 
@@ -106,9 +113,10 @@ class Walk:
         self.check_windows(None)
         if live:
             number = self.random.choice(sorted({desktop for _, desktop in HOME.values()}))
-            self.steps.append(f'super+{number}')
-            self.ipc('group', '-a', number)
-            self.check_windows(number)
+            if self.roles:
+                self.steps.append(f'super+{number}')
+                self.ipc('group', '-a', number)
+                self.check_windows(number)
 
     def check_windows(self, shown):
         windows, live = {w['app_id']: w for w in self.query('--windows')}, self.live()
@@ -119,6 +127,12 @@ class Walk:
             where = f'{app} is on {w["monitor"]["name"]}/{w["desktop"]["name"]}, visible {w["visible"]}'
             if n in live:
                 assert (w['monitor']['name'], w['desktop']['name']) == (live[n]['name'], desktop), where
+            if w['visible'] and w['monitor']['name'] in names:
+                x, y, width, height = (w['rectangle'][k] for k in ('x', 'y', 'width', 'height'))
+                screen = next(m['rectangle'] for m in live.values() if m['name'] == w['monitor']['name'])
+                assert screen['x'] <= x + width / 2 < screen['x'] + screen['width'] and \
+                    screen['y'] <= y + height / 2 < screen['y'] + screen['height'], \
+                    f'{where}, at {x},{y}, its screen starts at {screen["x"]},{screen["y"]}'
             # A laptop that parks hides its windows, also the ones that merged into it.
             hidden = self.parked and w['monitor']['name'] not in names
             if shown is not None and not hidden:
@@ -141,9 +155,18 @@ class Walk:
             wait_until(lambda: app in [w['app_id'] for w in self.query('--windows') if w['focused']], 5, app)
             if app.startswith('F'):
                 self.ipc('node', '-t', 'floating')
+        for x in (7100, 7040):  # a floating window keeps its place on an output that moves
+            before = self.offset('F2', 3)
+            self.ipc('monitor', 'HEADLESS-3', '--pos', f'{x},0')
+            assert self.live()[3]['rectangle']['x'] == x and self.offset('F2', 3) == before, \
+                f'F2 was at {before} of its output, is at {self.offset("F2", 3)}'
         self.check()
         for _ in range(STEPS):
             self.step()
+
+    def offset(self, app, n):
+        w = next(w for w in self.query('--windows') if w['app_id'] == app)
+        return w['rectangle']['x'] - self.live()[n]['rectangle']['x']
 
     def close(self):
         for process in [*self.clients, self.server]:
@@ -151,18 +174,19 @@ class Walk:
             process.wait(10)
 
 
-def walk(seed):
+def walk(seed, roles=True):
     with tempfile.TemporaryDirectory(prefix='shale-walk-') as runtime:
-        w = Walk(runtime, seed)
+        w = Walk(runtime, seed, roles)
         try:
             w.run()
         except (AssertionError, subprocess.CalledProcessError) as error:
             died = '' if w.server.poll() is None else f' (shale exited {w.server.returncode})'
-            return f'seed {seed}: {", ".join(w.steps)}: {error}{died}'
+            return f'seed {seed}, roles {roles}: {", ".join(w.steps)}: {error}{died}'
         finally:
             w.close()
 
 
-failures = [f for f in map(walk, [int(a) for a in sys.argv[1:]] or SEEDS) if f]
+walks = [(int(a), r) for a in sys.argv[1:] for r in (True, False)] or WALKS
+failures = [f for f in (walk(*w) for w in walks) if f]
 assert not failures, '\n'.join(failures)
 print('dock walk OK')

@@ -137,6 +137,33 @@ static struct shale_monitor *find_output_less_monitor(struct shale_server *serve
 	return NULL;
 }
 
+/* The floating windows of m keep their place on it when it moves. A new output has an automatic
+ * position when it binds, and its profile moves it after that. */
+void shale_monitor_set_rect(struct shale_server *server, struct shale_monitor *m,
+			    struct wlr_box rect) {
+	int dx = rect.x - m->rectangle.x, dy = rect.y - m->rectangle.y;
+	m->rectangle = rect;
+	if (dx == 0 && dy == 0) {
+		return;
+	}
+	struct shale_floating_entry *entry;
+	wl_list_for_each(entry, &server->floating.entries, link) {
+		struct shale_toplevel *t = entry->toplevel;
+		if (t == NULL || t->node == NULL || entry->desktop == NULL ||
+		    entry->desktop->monitor != m) {
+			continue;
+		}
+		struct wlr_box *boxes[] = {&t->node->rectangle, &t->node->saved_geometry,
+					   &t->maximize_restore_box};
+		for (size_t i = 0; i < sizeof(boxes) / sizeof(boxes[0]); i++) {
+			boxes[i]->x += dx;
+			boxes[i]->y += dy;
+		}
+		shale_toplevel_apply_outer_box_immediate(t, t->node->rectangle);
+		shale_border_update(t, shale_toplevel_is_focused(server, t));
+	}
+}
+
 static bool has_guest_from(struct shale_server *server, const struct shale_monitor *home) {
 	for (struct shale_monitor *src = server->mon_head; src != NULL; src = src->next) {
 		if (src == home) {
@@ -174,7 +201,7 @@ struct shale_monitor *shale_monitor_bind_output(struct shale_server *server,
 		m->rectangle = rect;
 		insert_monitor_sorted(server, m);
 	} else {
-		m->rectangle = rect;
+		shale_monitor_set_rect(server, m, rect);
 		/* It may come back elsewhere; the layout change came before this bind. */
 		shale_monitor_sort(server, m);
 		/* Park hid the desktops of this monitor; a session resume or the identity-less
@@ -966,6 +993,8 @@ static void take_home(struct shale_server *server, struct shale_monitor *m) {
 
 void shale_monitor_restore_home(struct shale_server *server, struct shale_monitor *m) {
 	take_home(server, m);
+	/* A profile can also give m another size than it had when its windows came home. */
+	shale_monitor_update_desktop_ownership(server, m);
 	shale_refocus(server);
 }
 

@@ -216,6 +216,10 @@ workspace group, and they go home when the lid opens. Without a group they stay 
 desktops, after those of the dock. A monitor with no window of its own and a placeholder with no role
 shows the last desktop of that placeholder. A monitor suspended with its session keeps its ring.
 
+A new output binds at an automatic position, and its profile moves it after that. So the floating
+windows of a monitor move with its rectangle (`shale_monitor_set_rect`), at a bind and at each later
+move. Without this they stay at a place that no output shows (shale-aw8).
+
 An output that goes away leaves the scene first, before its lock cover, its mirrors and its desktops go
 (`output_destroy`, shale-ib0). wlroots drops what a surface holds on an output only through the destroy
 signal of the output, and a surface that enters while that signal runs is not reached: wlroots then aborts.

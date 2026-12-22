@@ -166,11 +166,15 @@ with s:
     command('button 1')
     command('button 0')
     wait(lambda: overlay_log.read_text().count('tool-click 10 10') > clicks)
-    # Back at 0,0 the offset goes away and the palette still gets clicks.
+    # Back at 0,0 the offset goes away and the palette still gets clicks. The output of the palette
+    # has an automatic position: it makes room, and the palette moves with it.
     clicks = overlay_log.read_text().count('tool-click 10 10')
     ipc('node', tool_window['id'], '-v', '1280', '0')
     wait_x(1360)
     ipc('monitor', 'HEADLESS-3', '--pos', '0,0')
+    wait_until(lambda: json.loads(ipc('query', '-n', tool_window['id'], '-T'))['root']['rectangle']['x'] == 1360,
+               desc='the palette on its moved output')
+    ipc('node', tool_window['id'], '-v', '-1280', '0')
     wait_x(80)
     command('move 90 100 3840 720')
     command('button 1')

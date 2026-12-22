@@ -223,7 +223,7 @@ consume them in tree order before normal insertion splits another window.
 | `-n`, `--rename` | `NAME` | rename the monitor |
 | `--mode` | `WxH[@RATE[Hz]]` | set output mode; takes the nearest advertised rate within 0.5 Hz, else tries a custom mode (shale extension) |
 | `--scale` | `FACTOR` | set output scale (shale extension) |
-| `--pos` | `X,Y` | set output position in the layout (shale extension) |
+| `--pos` | `X,Y` | set output position in the layout (shale extension); its floating windows keep their place on it |
 | `--transform` | `VALUE` | set `normal`/`0`, `90`, `180`, `270`, `flipped`, `flipped-90`, `flipped-180`, or `flipped-270` |
 | `--enabled` | `true\|false` | enable or disable the physical output |
 | `--primary` | | make this monitor primary: stored as `monitor.primary` by EDID identity, so it survives reconnects. The primary hosts the lock prompt and is what shells should treat as the main screen |
