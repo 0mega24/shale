@@ -473,6 +473,14 @@ print("".join(w["id"] for w in json.load(sys.stdin) if w["focused"]))')
 			windowed_count_is 2 || fail "node $action on a preselected window lost a window"
 			tree_lacks '"client":null' || fail "node $action left the preselected space behind"
 		done
+		for dir in west east north south; do # the change of the mode ends the space and makes it again
+			"$SHALEC_BIN" node -p "$dir" || fail "node -p $dir before the mode change failed"
+			"$SHALEC_BIN" config presel_feedback_mode overlay || fail "presel_feedback_mode overlay failed"
+			tree_lacks '"client":null' || fail "overlay left the preselected space ($dir) in the tree"
+			"$SHALEC_BIN" config presel_feedback_mode retile || fail "presel_feedback_mode retile failed"
+			tree_has '"client":null' || fail "retile made no preselected space ($dir)"
+			"$SHALEC_BIN" node -p "~$dir" || fail "node -p ~$dir after the mode change failed"
+		done
 		"$SHALEC_BIN" node -D last west >/dev/null 2>&1 # or it is there already
 		for action in "-v east" "-s last" "-D last"; do # the next action is for the same window
 			# shellcheck disable=SC2086
