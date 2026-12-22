@@ -827,6 +827,7 @@ with tempfile.TemporaryDirectory(prefix='shale-protocols-') as runtime:
             # when a shadow is cropped off: the popup starts 10 px left of the window, 20 px down.
             ipc('node', '-t', 'floating')
             command('geometry-pattern')
+            command('geometry-redraw')  # its size counts now, also if the pattern came before the floating size
 
             def popup_placed():
                 shot = capture(env)

@@ -478,7 +478,7 @@ if wayland_client.found()
      'bins': headless + ['INPUT_DRIVER_BIN']},
     {'name': 'pointer_hold_contract', 'prog': 'pointer_hold_contract.py',
      'bins': headless + ['INPUT_DRIVER_BIN', 'LAYER_SHELL_CLIENT_BIN', 'LOCK_CLIENT_BIN']},
-    {'name': 'slow_client_contract', 'prog': 'slow_client_contract.py', 'bins': headless + ['INPUT_DRIVER_BIN']},
+    {'name': 'slow_client_contract', 'prog': 'slow_client_contract.py', 'bins': headless + ['INPUT_DRIVER_BIN', 'DESKTOP_PROTOCOL_CLIENT_BIN']},
     {'name': 'contract_floating_close', 'prog': 'contract_floating_close.sh', 'bins': headless},
     {'name': 'contract_repeat', 'prog': 'contract_test.sh', 'args': ['repeat'],
      'bins': headless + ['INPUT_DRIVER_BIN', 'LOCK_CLIENT_BIN']},
