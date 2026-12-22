@@ -19,6 +19,7 @@ static void presel_collapse_receptacle(struct shale_server *server, struct shale
 		d = shale_focused_desktop(server);
 	}
 	shale_unlink_from_tree(server, d, ghost);
+	destroy_queued_feedback(ghost);
 	free(ghost);
 	if (d->root != NULL) {
 		shale_apply_layout(server, d->root, shale_desktop_layout_rect(d));

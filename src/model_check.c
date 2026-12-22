@@ -75,6 +75,11 @@ static bool check_subtree(struct shale_node *n) {
 		shale_log_error("model: leaf %u toplevel points to another node", n->id);
 		return false;
 	}
+	if (n->presel != NULL && n->presel->receptacle != NULL &&
+	    (!shale_is_leaf(n->presel->receptacle) || n->presel->receptacle->client != NULL)) {
+		shale_log_error("model: receptacle of node %u is not an empty leaf", n->id);
+		return false;
+	}
 	return (n->first_child == NULL || check_subtree(n->first_child)) &&
 	       (n->second_child == NULL || check_subtree(n->second_child));
 }

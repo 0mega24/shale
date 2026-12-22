@@ -451,9 +451,10 @@ struct shale_desktop *shale_node_owning_desktop(struct shale_server *server, str
 	return NULL;
 }
 
-/* The detached node survives, but its parent is freed and root can change. */
+/* The detached node survives, but its preselection and parent are freed and root can change. */
 void shale_unlink_from_tree(struct shale_server *server, struct shale_desktop *d,
 			    struct shale_node *n) {
+	shale_presel_free(server, n);
 	struct shale_node *p = n->parent;
 
 	if (p == NULL) {
@@ -482,6 +483,13 @@ void shale_unlink_from_tree(struct shale_server *server, struct shale_desktop *d
 		b->home = p->home;
 	}
 	shale_presel_free(server, p);
+	/* A pointer resize can hold p. */
+	if (server->resize_fence_v == p) {
+		server->resize_fence_v = NULL;
+	}
+	if (server->resize_fence_h == p) {
+		server->resize_fence_h = NULL;
+	}
 	free(p);
 
 	if (d->focus == n) {
@@ -532,6 +540,14 @@ static void insert_node_into_tree(struct shale_server *server, struct shale_desk
 		d->root = n;
 	} else {
 		struct shale_node *c = shale_make_node(server);
+		bool preselected = f->presel != NULL;
+		enum shale_dir dir = DIR_EAST;
+		if (preselected) {
+			c->split_ratio = f->presel->split_ratio;
+			dir = f->presel->split_dir;
+			/* This can free the parent of f, so it comes before the links are read. */
+			shale_presel_free(server, f);
+		}
 		struct shale_node *p = f->parent;
 		bool f_was_first_child = shale_is_first_child(f);
 
@@ -539,9 +555,8 @@ static void insert_node_into_tree(struct shale_server *server, struct shale_desk
 		f->parent = c;
 		c->parent = p;
 
-		if (f->presel != NULL) {
-			c->split_ratio = f->presel->split_ratio;
-			switch (f->presel->split_dir) {
+		if (preselected) {
+			switch (dir) {
 			case DIR_WEST:
 				c->split_type = TYPE_VERTICAL;
 				c->first_child = n;
@@ -564,7 +579,6 @@ static void insert_node_into_tree(struct shale_server *server, struct shale_desk
 				c->second_child = n;
 				break;
 			}
-			shale_presel_free(server, f);
 		} else {
 			if (f->rectangle.width >= f->rectangle.height) {
 				c->split_type = TYPE_VERTICAL;
@@ -590,6 +604,29 @@ static void insert_node_into_tree(struct shale_server *server, struct shale_desk
 	shale_tree_relayout_monitor(server, d->monitor);
 }
 
+struct shale_node *shale_presel_owner(struct shale_desktop *d, struct shale_node *leaf) {
+	if (d == NULL || leaf->client != NULL) {
+		return NULL;
+	}
+	for (struct shale_node *n = shale_first_extrema(d->root); n != NULL;
+	     n = shale_next_leaf(n, d->root)) {
+		if (n->presel != NULL && n->presel->receptacle == leaf) {
+			return n;
+		}
+	}
+	return NULL;
+}
+
+/* End the preselection that has leaf as its receptacle; leaf stays, as a normal leaf. */
+static void release_receptacle(struct shale_server *server, struct shale_desktop *d,
+			       struct shale_node *leaf) {
+	struct shale_node *owner = shale_presel_owner(d, leaf);
+	if (owner != NULL) {
+		owner->presel->receptacle = NULL;
+		shale_presel_free(server, owner);
+	}
+}
+
 void shale_tree_insert_toplevel_on_desktop(struct shale_server *server,
 					   struct shale_toplevel *toplevel,
 					   struct shale_desktop *d) {
@@ -610,6 +647,7 @@ void shale_tree_insert_toplevel_on_desktop(struct shale_server *server,
 
 	struct shale_node *slot = first_accepting_empty_leaf(d);
 	if (slot != NULL) {
+		release_receptacle(server, d, slot);
 		destroy_queued_feedback(slot);
 		slot->client = toplevel;
 		slot->accepts_next_client = false;
@@ -670,7 +708,6 @@ void shale_tree_remove_toplevel(struct shale_server *server, struct shale_toplev
 	shale_unlink_from_tree(server, d, n);
 	shale_history_remove(n);
 
-	shale_presel_free(server, n);
 	free(n);
 	toplevel->node = NULL;
 
@@ -774,15 +811,16 @@ bool shale_tree_insert_void(struct shale_server *server, struct shale_node *targ
 	if (d == NULL) {
 		return false;
 	}
-	struct shale_node *prev_focus = d->focus;
+	/* The insertion can free the focused leaf: the void then takes the place of a preselection.
+	 */
+	uint32_t prev_focus = d->focus != NULL ? d->focus->id : 0;
 	if (target != NULL) {
 		d->focus = target;
 	}
-	struct shale_node *n = shale_make_node(server);
-	insert_node_into_tree(server, d, n);
-	d->focus = n;
-	if (prev_focus != NULL) {
-		d->focus = prev_focus;
+	insert_node_into_tree(server, d, shale_make_node(server));
+	struct shale_node *prev = shale_tree_find_node(server, prev_focus);
+	if (prev != NULL) {
+		d->focus = prev;
 	}
 	return true;
 }
@@ -919,7 +957,6 @@ bool shale_tree_move_toplevel_to_desktop(struct shale_server *server,
 		return true;
 	}
 
-	shale_presel_free(server, n);
 	shale_unlink_from_tree(server, src, n);
 	n->parent = NULL;
 	n->first_child = NULL;
@@ -973,7 +1010,13 @@ double shale_tree_leaf_area(struct shale_node *n) {
 }
 
 void shale_tree_circulate(struct shale_server *server, enum shale_circulate_dir dir) {
-	shale_circulate_leaves(shale_focused_desktop(server), dir);
+	struct shale_desktop *d = shale_focused_desktop(server);
+	/* A window must not rotate into a receptacle: its preselection still frees that leaf. */
+	for (struct shale_node *n = shale_first_extrema(d->root); n != NULL;
+	     n = shale_next_leaf(n, d->root)) {
+		shale_presel_free(server, n);
+	}
+	shale_circulate_leaves(d, dir);
 	shale_tree_relayout(server);
 }
 
@@ -1026,6 +1069,8 @@ void shale_tree_swap_clients(struct shale_server *server, struct shale_node *a,
 			     struct shale_node *b) {
 	struct shale_desktop *desktop_a = shale_node_owning_desktop(server, a);
 	struct shale_desktop *desktop_b = shale_node_owning_desktop(server, b);
+	release_receptacle(server, desktop_a, a);
+	release_receptacle(server, desktop_b, b);
 	struct shale_toplevel *ta = a->client;
 	struct shale_toplevel *tb = b->client;
 	a->client = tb;
@@ -1111,7 +1156,7 @@ bool shale_tree_move_toplevel_to_edge(struct shale_server *server, struct shale_
 	if (src != dest) {
 		memset(&moving->home, 0, sizeof(moving->home));
 	}
-	shale_presel_free(server, moving);
+	shale_presel_free(server, target);
 	shale_unlink_from_tree(server, src, moving);
 	moving->parent = NULL;
 	moving->first_child = NULL;

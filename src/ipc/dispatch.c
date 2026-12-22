@@ -163,11 +163,31 @@ static void nudge_floating(struct shale_server *server, struct shale_node *n, in
 	emit_node_geometry(server, n);
 }
 
+/* Why n takes no preselection, or NULL when it does. */
+static const char *presel_refusal(struct shale_server *server, struct shale_node *n) {
+	if (n == NULL) {
+		return "no matching node";
+	}
+	if (n->state != NODE_TILED && n->state != NODE_PSEUDO_TILED) {
+		return "node is not tiled";
+	}
+	if (shale_presel_owner(shale_node_owning_desktop(server, n), n) != NULL) {
+		return "node is the space of a preselection";
+	}
+	return NULL;
+}
+
 static struct ipc_response exec_node(struct shale_server *server,
 				     const struct ipc_node_command *cmd) {
 	struct shale_node *target = ipc_selector_resolve_node(server, &cmd->target);
+	uint32_t target_id = target != NULL ? target->id : 0;
+	const char *refusal;
 
 	for (int i = 0; i < cmd->action_count; i++) {
+		if (i > 0) {
+			target = shale_tree_find_node(server,
+						      target_id); /* the last action can free it */
+		}
 		const struct ipc_node_action *act = &cmd->actions[i];
 		switch (act->kind) {
 		case NACT_FOCUS: {
@@ -293,7 +313,8 @@ static struct ipc_response exec_node(struct shale_server *server,
 				return resp_err("no matching node");
 			}
 			struct shale_node *other = ipc_selector_resolve_node(server, &act->sel);
-			if (other == NULL || other == target) {
+			if (other == NULL || other == target ||
+			    (target->presel != NULL && target->presel->receptacle == other)) {
 				return resp_err("no matching node to swallow into");
 			}
 			struct shale_toplevel *tl = target->client;
@@ -326,6 +347,7 @@ static struct ipc_response exec_node(struct shale_server *server,
 			shale_tree_swap_clients(server, target, other);
 			if (moved != NULL && moved->node != NULL) {
 				target = moved->node;
+				target_id = target->id;
 				shale_focus_toplevel(moved, shale_toplevel_surface(moved));
 			}
 			emit_node_event(server, EVENT_NODE_SWAP, target);
@@ -421,8 +443,9 @@ static struct ipc_response exec_node(struct shale_server *server,
 			break;
 		}
 		case NACT_PRESEL_DIR:
-			if (target == NULL) {
-				return resp_err("no matching node");
+			refusal = presel_refusal(server, target);
+			if (refusal != NULL) {
+				return resp_err("%s", refusal);
 			}
 			if (act->ivalue == 1) {
 				shale_presel_free(server, target);
@@ -450,8 +473,9 @@ static struct ipc_response exec_node(struct shale_server *server,
 			}
 			break;
 		case NACT_PRESEL_RATIO:
-			if (target == NULL) {
-				return resp_err("no matching node");
+			refusal = presel_refusal(server, target);
+			if (refusal != NULL) {
+				return resp_err("%s", refusal);
 			}
 			if (target->presel == NULL) {
 				target->presel = shale_xcalloc(1, sizeof(*target->presel));
@@ -511,6 +535,7 @@ static struct ipc_response exec_node(struct shale_server *server,
 			}
 			shale_focus_moved_toplevel(server, moved);
 			target = moved->node;
+			target_id = target->id;
 			emit_node_geometry(server, target);
 			break;
 		}
@@ -544,6 +569,7 @@ static struct ipc_response exec_node(struct shale_server *server,
 			}
 			shale_focus_moved_toplevel(server, moved);
 			target = moved->node;
+			target_id = target->id;
 			emit_node_geometry(server, target);
 			break;
 		}
