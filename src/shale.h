@@ -1470,6 +1470,7 @@ void shale_toplevel_start_hide_animation(struct shale_toplevel *toplevel,
 							     void *user_data),
 					 void *user_data);
 bool shale_toplevel_hiding(struct shale_toplevel *toplevel);
+void shale_toplevel_finish_animation(struct shale_toplevel *toplevel);
 void shale_toplevel_set_visible(struct shale_toplevel *toplevel, bool visible);
 /* Shows or hides the window in the scene at once, without an animation. */
 void shale_toplevel_set_enabled(struct shale_toplevel *toplevel, bool enabled);

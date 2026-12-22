@@ -431,7 +431,7 @@ static void animation_apply_box(struct shale_toplevel *toplevel, struct wlr_box 
 	schedule_effect_frame(toplevel->server);
 }
 
-static void anim_finish(struct shale_toplevel *toplevel) {
+void shale_toplevel_finish_animation(struct shale_toplevel *toplevel) {
 	struct shale_animation_state *anim = &toplevel->anim;
 	void (*on_complete)(struct shale_toplevel *, void *) = anim->on_complete;
 	void *on_complete_data = anim->on_complete_data;
@@ -477,7 +477,7 @@ static void animation_apply_one(struct shale_toplevel *toplevel, uint32_t now, b
 	}
 
 	if (done) {
-		anim_finish(toplevel);
+		shale_toplevel_finish_animation(toplevel);
 	} else {
 		*any_active = true;
 	}
@@ -941,7 +941,16 @@ void shale_toplevel_start_geometry_animation(struct shale_toplevel *toplevel, st
 		return;
 	}
 	struct shale_animation_state *anim = &toplevel->anim;
-	*anim = shale_animation_begin(SHALE_ANIM_TRACK_SCALE, duration_ms, curve);
+	if (shale_toplevel_hiding(toplevel)) {
+		/* Not continued: a client that resizes all the time would never be hidden. */
+		shale_toplevel_finish_animation(toplevel);
+	}
+	/* A running fade goes on in the new animation: nothing else sets the full opacity. */
+	uint32_t fade = anim->active ? anim->tracks & SHALE_ANIM_TRACK_OPACITY : 0;
+	double opacity = shale_toplevel_render_opacity(toplevel);
+	*anim = shale_animation_begin(SHALE_ANIM_TRACK_SCALE | fade, duration_ms, curve);
+	anim->opacity_from = opacity;
+	anim->opacity_to = shale_toplevel_effective_opacity(toplevel);
 	anim->box_from = from;
 	anim->box_to = to;
 	animation_schedule(toplevel->server);

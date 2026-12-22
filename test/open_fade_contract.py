@@ -1,0 +1,87 @@
+#!/usr/bin/env python3
+"""shale-4cn: a window that changes its box in a fade still ends the fade: visible or hidden."""
+from concurrent.futures import ThreadPoolExecutor
+import json
+import os
+from pathlib import Path
+import subprocess
+import tempfile
+from desktop_session import capture, headless_env, pixel, start_shale, wait_until, write_config
+
+# Slow and linear: the change comes in the fade, also on a busy machine.
+SLOW = 'duration_ms=4000, curve="linear"'
+FADE = f'profile("test", {{open={{{SLOW}}}, hide={{{SLOW}}}}})'
+NONE = 'profile("test", {open={duration_ms=0}, show={duration_ms=0}, hide={duration_ms=0}, geometry={duration_ms=0}})'
+MOVE = ['node', 'ID', '-v', '20', '0']
+# name: profile, state of the window, change in the open fade, changes after a switch of the desktop,
+# the desktop that then has the window (it is visible only on the one on screen)
+CASES = {
+    'tiled': (FADE, 'tiled', ['monitor', 'HEADLESS-1', '--scale', '2'], [], None),
+    'floating': (FADE, 'floating', MOVE, [MOVE, MOVE], 'other'),
+    'floating, no animation': (NONE, 'floating', None, [MOVE], 'other'),
+    'fullscreen': (FADE, 'floating', ['node', 'ID', '-t', 'fullscreen'], [['node', 'ID', '-t', 'floating']], 'first'),
+}
+
+
+def run(name, profile, state, change, late, owner):
+    with tempfile.TemporaryDirectory(prefix='shale-fade-') as runtime:
+        env = headless_env(runtime, WLR_HEADLESS_OUTPUTS='1', SHALE_HEADLESS_COLOR='00ff00')
+        write_config(env, f'{profile}\nconfig("animation.profile", "test")\nconfig("xwayland.enabled", "false")\nrule("*", {{state="{state}"}})\n')
+        server = start_shale(env, Path(runtime, 'shale.log'))
+        client = None
+        try:
+            def shalec(*args):
+                return subprocess.check_output([env['SHALEC_BIN'], *args], env=env)
+
+            def window():
+                return json.loads(shalec('query', '--windows'))[0]
+
+            def shown():
+                """The color in the center of the window and 10 px left of it."""
+                box = window()['rectangle']
+                frame = capture(env)
+                scale = frame[0] / json.loads(shalec('query', '-M', '--json'))[0]['rectangle']['width']
+                y = int((box['y'] + box['height'] / 2) * scale)
+                return [pixel(frame, int(x * scale), y) for x in (box['x'] + box['width'] / 2, max(box['x'] - 10, 0))]
+
+            def act(command):
+                shalec(*(str(window()['id']) if arg == 'ID' else arg for arg in command))
+
+            shalec('desktop', '-n', 'first')
+            client = subprocess.Popen([env['HEADLESS_CLIENT_BIN']], env=env, stdin=subprocess.PIPE,
+                                      stdout=subprocess.DEVNULL)
+            wait_until(lambda: json.loads(shalec('query', '--windows')), desc='the window')
+            if change:
+                assert 0 < wait_until(lambda: shown()[0][1], desc='the fade') < 255, 'the fade was over before the change'
+                act(change)
+            wait_until(lambda: shown()[0] == (0, 255, 0), desc=lambda: f'full opacity, last {shown()}')
+            if not late:
+                return
+            shalec('monitor', 'HEADLESS-1', '-a', 'other')
+            shalec('desktop', '-f', 'other')
+            if profile != NONE:
+                assert 0 < wait_until(lambda: 255 - shown()[0][1], desc='the hide') < 255, 'hidden before the change'
+            for command in late:
+                act(command)
+            color = (0, 255, 0) if owner == 'other' else (0, 0, 0)
+            wait_until(lambda: shown()[0] == color, desc=lambda: f'{color} on {owner}, last {shown()}')
+            assert window()['desktop']['name'] == owner, window()['desktop']
+        finally:
+            if client:
+                client.kill()
+                client.wait()
+            server.terminate()
+            server.wait(10)
+
+
+def result(name):
+    try:
+        run(name, *CASES[name])
+    except AssertionError as error:
+        return f'{name}: {error}'
+
+
+with ThreadPoolExecutor() as pool:
+    failed = [error for error in pool.map(result, CASES) if error]
+assert not failed, '\n'.join(failed)
+print('open fade OK')
