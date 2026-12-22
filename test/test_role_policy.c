@@ -339,6 +339,124 @@ static void run_reclaim_with_guests(void) {
 	teardown_server(&s);
 }
 
+/* shale-y9w.3.1: a dock gives a monitor another connector after a replug. The EDID (make, model,
+ * serial) names the monitor, so its windows, shown desktop, focus and role come home. */
+struct replug {
+	const char *name;
+	bool serials;
+	bool both;	     /* the second monitor leaves too, after the first */
+	const char *back[2]; /* the connectors after the replug; they were DP-3 and DP-4 */
+	const char *home[2]; /* without a serial: who has the windows of the first and second */
+};
+
+static const struct replug replugs[] = {
+    {"new connector", true, false, {"DP-5", "DP-4"}, {NULL, NULL}},
+    {"new connectors, both", true, true, {"DP-5", "DP-6"}, {NULL, NULL}},
+    {"swapped connectors", true, true, {"DP-4", "DP-3"}, {NULL, NULL}},
+    {"swapped connectors, no serial", false, true, {"DP-4", "DP-3"}, {"DP-3", "DP-4"}},
+    {"new connectors, no serial", false, true, {"DP-5", "DP-6"}, {NULL, NULL}},
+};
+
+static struct shale_monitor *plug_edid(struct shale_server *s, struct shale_output *out,
+				       struct wlr_output *wlr, int i) {
+	*out = (struct shale_output){.server = s, .wlr_output = wlr};
+	struct shale_monitor *m =
+	    shale_monitor_bind_output(s, out, wlr->name, (struct wlr_box){i * 400, 0, 400, 300});
+	shale_monitor_restore_home(s, m);
+	return m;
+}
+
+static void run_replug(const struct row *row, const struct replug *r, bool groups, int order) {
+	static const char role_names[3][64] = {"laptop", "primary", "secondary"};
+	static const char *const connectors[3] = {"eDP-1", "DP-3", "DP-4"};
+	static const char group_desktops[2][3][64] = {{"1", "1", "1"}, {"2", "2", "2"}};
+	bool stays = row->policy == ROLE_POLICY_MOVE_TO_FALLBACK;
+	struct shale_server s;
+	struct shale_output out[3];
+	struct wlr_output wlr[3];
+	struct shale_toplevel t[3][2];
+	struct shale_monitor *m[3];
+	struct shale_desktop *shown[3];
+	setup_server(&s);
+	for (int i = 0; i < 3; i++) {
+		char *serial = i == 1 ? "S1" : "S2";
+		wlr[i] = (struct wlr_output){.name = (char *)connectors[i],
+					     .make = "DEL",
+					     .model = i == 0 ? "PANEL" : "U2720Q",
+					     .serial = r->serials || i == 0 ? serial : NULL,
+					     .enabled = true};
+		if (row->policy != NO_ROLE) {
+			char identity[64];
+			snprintf(identity, sizeof(identity), "DEL:%s:%s", wlr[i].model,
+				 wlr[i].serial != NULL ? wlr[i].serial : wlr[i].name);
+			const char *fallback =
+			    row->fallback != NULL && i > 0 ? role_names[i - 1] : NULL;
+			shale_monitor_role_declare(
+			    &s, (struct shale_identity_name){identity, role_names[i]},
+			    i == 0 ? ROLE_POLICY_PARK : (enum shale_monitor_role_policy)row->policy,
+			    fallback, false);
+		}
+		m[i] = plug_edid(&s, &out[i], &wlr[i], i);
+		snprintf(m[i]->desk->name, sizeof(m[i]->desk->name), "1");
+		add_window(&s, &t[i][0], m[i]);
+		m[i]->desk = shown[i] = shale_monitor_add_desktop(&s, m[i], "2");
+		add_window(&s, &t[i][1], m[i]);
+	}
+	for (int g = 0; groups && g < 2; g++) {
+		shale_workspace_group_declare(&s, g == 0 ? "1" : "2", role_names, 3,
+					      group_desktops[g], false);
+	}
+	bool named = groups && r->serials && row->policy == ROLE_POLICY_PARK;
+	if (named) {
+		snprintf(m[2]->name, sizeof(m[2]->name), "mine");
+	}
+	s.mon = m[1];
+	s.focused_toplevel = &t[1][1];
+
+	for (int i = 1; i < 2 + r->both; i++) {
+		shale_monitor_unbind_output(&s, out[i].monitor);
+		CHECK(shale_model_check(&s));
+		check_focused_monitor(&s);
+	}
+	for (int k = 0; k < 1 + r->both; k++) {
+		int i = r->both && order == 1 ? 2 - k : 1 + k;
+		wlr[i].name = (char *)r->back[i - 1];
+		m[i] = plug_edid(&s, &out[i], &wlr[i], i);
+		CHECK(shale_model_check(&s));
+		check_focused_monitor(&s);
+		/* The name is the connector, unless the user gave one. */
+		CHECK(strcmp(m[i]->name, named && i == 2 ? "mine" : r->back[i - 1]) == 0);
+	}
+	for (int i = 1; i < 3; i++) {
+		/* A monitor with another identity is a new one: its role waits, and can be fetched.
+		 */
+		if (!r->serials && r->home[i - 1] == NULL && row->policy == ROLE_POLICY_PARK) {
+			CHECK(shale_toplevel_monitor(&s, &t[i][0])->output == NULL);
+			CHECK(shale_workspace_role_reclaim(&s, role_names[i], m[i], NULL, 0));
+			CHECK(shale_toplevel_monitor(&s, &t[i][0]) == m[i]);
+		}
+		for (int w = 0; w < 2; w++) {
+			struct shale_monitor *tm = shale_toplevel_monitor(&s, &t[i][w]);
+			CHECK(tm != NULL && in_list(&s, tm) && tm->output != NULL);
+			if (r->serials && !stays) {
+				CHECK(tm == m[i]);
+			} else if (r->home[i - 1] != NULL && !stays) {
+				CHECK(tm != NULL && strcmp(tm->connector, r->home[i - 1]) == 0);
+			}
+		}
+		if (r->serials && !stays) {
+			CHECK(m[i]->desk == shown[i] && shown[i]->focus == t[i][1].node);
+		}
+		if (r->serials && row->policy != NO_ROLE) {
+			CHECK(strcmp(m[i]->role, role_names[i]) == 0);
+		}
+	}
+	if (r->serials && !stays) {
+		CHECK(s.mon == m[1]); /* the monitor of the focused window */
+	}
+	teardown_server(&s);
+}
+
 int main(void) {
 	run_reclaim_with_guests();
 	run_merge(REPLUG);
@@ -355,6 +473,17 @@ int main(void) {
 						names[first], stranger ? ", stranger" : "");
 				}
 			}
+		}
+	}
+	for (size_t n = 0; n < sizeof(rows) / sizeof(rows[0]) * 20; n++) {
+		const struct row *row = &rows[n / 20];
+		const struct replug *replug = &replugs[n % 5];
+		bool groups = n / 5 % 2 != 0;
+		int order = (int)(n / 10 % 2), before = failures;
+		run_replug(row, replug, groups, order);
+		if (failures != before) {
+			fprintf(stderr, "^ %s, %s%s, order %d\n", row->name, replug->name,
+				groups ? ", groups" : "", order);
 		}
 	}
 	if (failures != 0) {
