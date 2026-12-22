@@ -49,6 +49,12 @@ json_parse_unit = executable('test_json_parse',
 )
 test('json_parse', json_parse_unit, suite: 'unit')
 
+parser_fuzz_unit = executable('test_parser_fuzz',
+  files('test_parser_fuzz.c') + [xdg_shell_protocol_h],
+  dependencies: shale_lib_dep,
+)
+test('parser_fuzz', parser_fuzz_unit, suite: 'unit')
+
 json_writer_unit = executable('test_json_writer',
   files('test_json_writer.c') + [xdg_shell_protocol_h],
   dependencies: shale_lib_dep,
