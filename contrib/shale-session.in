@@ -12,5 +12,13 @@ export SHALE_SESSION=1
 export XDG_CONFIG_DIRS="${XDG_CONFIG_DIRS:-/etc/xdg}:@SHALE_XDG_CONFIG_DIR@"
 export XDG_DATA_DIRS="${XDG_DATA_DIRS:-/usr/local/share:/usr/share}:@SHALE_DATA_DIR@"
 unset DISPLAY WAYLAND_DISPLAY
+# Default log file. getopt keeps the last -l, so a caller's -l still wins. No ulimit here:
+# core dumps follow the session's own limit.
+if [ -z "${SHALE_LOG_FILE:-}" ]; then
+    shale_state_dir="${XDG_STATE_HOME:-$HOME/.local/state}/shale"
+    if mkdir -p -- "$shale_state_dir"; then
+        set -- -l "$shale_state_dir/shale.log" "$@"
+    fi
+fi
 shale_session_bindir=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 exec "$shale_session_bindir/shale" "$@"
