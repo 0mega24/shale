@@ -5,6 +5,8 @@
 
 #include <stddef.h>
 
+struct shale_config_errors;
+
 struct strbuf {
 	char *data;
 	size_t len;
@@ -15,5 +17,6 @@ void sb_init(struct strbuf *sb);
 void sb_append(struct strbuf *sb, const char *s);
 void sb_appendf(struct strbuf *sb, const char *fmt, ...) __attribute__((format(printf, 2, 3)));
 void json_escape_append(struct strbuf *sb, const char *s);
+void ipc_json_append_config_errors(struct strbuf *sb, const struct shale_config_errors *errors);
 
 #endif

@@ -44,16 +44,25 @@ static void make_tmpdir(void) {
 	setenv("XDG_CONFIG_HOME", tmpdir, 1);
 }
 
-static void write_init_lua(const char *contents) {
+struct module {
+	const char *name;
+	const char *lua;
+};
+
+static void write_module(struct module module) {
 	char path[512];
-	snprintf(path, sizeof(path), "%s/shale/init.lua", tmpdir);
+	snprintf(path, sizeof(path), "%s/shale/%s.lua", tmpdir, module.name);
 	FILE *f = fopen(path, "w");
 	if (f == NULL) {
 		fprintf(stderr, "failed to write %s\n", path);
 		exit(1);
 	}
-	fputs(contents, f);
+	fputs(module.lua, f);
 	fclose(f);
+}
+
+static void write_init_lua(const char *contents) {
+	write_module((struct module){"init", contents});
 }
 
 /* The example in the configuration reference is the fixture, so the docs cannot drift from
@@ -82,20 +91,12 @@ static void write_docs_example(void) {
 	}
 	*end = '\0';
 	write_init_lua(start + 7);
-	char path[512];
-	snprintf(path, sizeof(path), "%s/shale/common.lua", tmpdir);
-	FILE *f = fopen(path, "w");
-	if (f == NULL) {
-		fprintf(stderr, "failed to write %s\n", path);
-		exit(1);
-	}
-	fputs("return {terminal = \"foot\"}\n", f);
-	fclose(f);
+	write_module((struct module){"common", "return {terminal = \"foot\"}\n"});
 }
 
-static void remove_init_lua(void) {
+static void remove_module(const char *name) {
 	char path[512];
-	snprintf(path, sizeof(path), "%s/shale/init.lua", tmpdir);
+	snprintf(path, sizeof(path), "%s/shale/%s.lua", tmpdir, name);
 	unlink(path);
 }
 
@@ -112,6 +113,7 @@ static void setup_server(struct shale_server *server) {
 	shale_monitor_profile_store_init(server);
 	shale_workspace_group_store_init(server);
 	wl_list_init(&server->autostart_commands);
+	wl_list_init(&server->lua_modules);
 	shale_rule_init(server);
 	shale_bindings_init(server);
 	shale_scratchpad_init(server);
@@ -132,6 +134,7 @@ static void teardown_server(struct shale_server *server) {
 		free(link);
 	}
 	shale_child_reap(server);
+	shale_lua_finish(server);
 	shale_bindings_finish(server);
 	shale_idle_finish(server);
 	shale_rule_remove_all(server);
@@ -334,6 +337,8 @@ static void test_nonterminating_script_rejects_atomically(void) {
 		struct timespec start, end;
 		clock_gettime(CLOCK_MONOTONIC, &start);
 		CHECK(!shale_lua_reload(&server));
+		CHECK(strstr(server.config_errors.text[0], "init.lua:2: ") != NULL ||
+		      strstr(server.config_errors.text[0], "stack overflow") != NULL);
 		clock_gettime(CLOCK_MONOTONIC, &end);
 		double secs = (double)(end.tv_sec - start.tv_sec) +
 			      (double)(end.tv_nsec - start.tv_nsec) / 1e9;
@@ -343,16 +348,17 @@ static void test_nonterminating_script_rejects_atomically(void) {
 	}
 }
 
-static void test_config_for_unknown_scope_rejects_whole_reload(void) {
+static void test_config_for_unknown_scope_is_skipped(void) {
 	struct shale_server server;
 	setup_server(&server);
 
 	write_init_lua("bind(\"super+d\", \"true\")\n"
 		       "config_for(\"no-such-monitor\", \"border_width\", \"5\")\n");
 	CHECK(!shale_lua_reload(&server));
+	CHECK(strstr(server.config_errors.text[0], "init.lua:2: ") != NULL);
 
 	char *list = shale_bindings_list(&server);
-	CHECK(list != NULL && strstr(list, "super+d") == NULL);
+	CHECK(list != NULL && strstr(list, "super+d") != NULL);
 	free(list);
 
 	teardown_server(&server);
@@ -361,7 +367,7 @@ static void test_config_for_unknown_scope_rejects_whole_reload(void) {
 static void test_missing_init_lua_is_not_an_error(void) {
 	struct shale_server server;
 	setup_server(&server);
-	remove_init_lua();
+	remove_module("init");
 
 	CHECK(shale_lua_reload(&server));
 
@@ -371,7 +377,7 @@ static void test_missing_init_lua_is_not_an_error(void) {
 static void test_startup_default_registers_binds(void) {
 	struct shale_server server;
 	setup_server(&server);
-	remove_init_lua();
+	remove_module("init");
 
 	shale_lua_init(&server);
 
@@ -431,7 +437,7 @@ static void test_role_syntax_error_rejects_atomically(void) {
 	teardown_server(&server);
 }
 
-static void test_role_invalid_policy_rejects_whole_reload(void) {
+static void test_role_invalid_policy_is_skipped(void) {
 	struct shale_server server;
 	setup_server(&server);
 
@@ -440,7 +446,7 @@ static void test_role_invalid_policy_rejects_whole_reload(void) {
 	CHECK(!shale_lua_reload(&server));
 
 	char *list = shale_bindings_list(&server);
-	CHECK(list != NULL && strstr(list, "super+d") == NULL);
+	CHECK(list != NULL && strstr(list, "super+d") != NULL);
 	free(list);
 
 	CHECK(role_count(&server) == 0);
@@ -448,7 +454,7 @@ static void test_role_invalid_policy_rejects_whole_reload(void) {
 	teardown_server(&server);
 }
 
-static void test_group_over_member_limit_rejects_whole_reload(void) {
+static void test_group_over_member_limit_is_skipped(void) {
 	struct shale_server server;
 	setup_server(&server);
 	char log_path[512];
@@ -467,8 +473,7 @@ static void test_group_over_member_limit_rejects_whole_reload(void) {
 		       "group(\"big\", m)\n");
 	CHECK(!shale_lua_reload(&server));
 	CHECK(shale_workspace_group_find(&server, "big") == NULL);
-	g = shale_workspace_group_find(&server, "full");
-	CHECK(g != NULL && group_member_count(g) == 32);
+	CHECK(shale_workspace_group_find(&server, "full") == NULL);
 
 	shale_log_set_file(NULL);
 	char text[4096] = {0};
@@ -482,7 +487,7 @@ static void test_group_over_member_limit_rejects_whole_reload(void) {
 	teardown_server(&server);
 }
 
-static void test_monitor_output_fields_validate_atomically(void) {
+static void test_monitor_output_fields_validate(void) {
 	struct shale_server server;
 	setup_server(&server);
 
@@ -495,8 +500,8 @@ static void test_monitor_output_fields_validate_atomically(void) {
 		       "monitor(\"DEL:U2720Q:ABC123\", {scale=9})\n");
 	CHECK(!shale_lua_reload(&server));
 	char *list = shale_bindings_list(&server);
-	CHECK(list != NULL && strstr(list, "super+m") != NULL);
-	CHECK(list != NULL && strstr(list, "super+n") == NULL);
+	CHECK(list != NULL && strstr(list, "super+m") == NULL);
+	CHECK(list != NULL && strstr(list, "super+n") != NULL);
 	free(list);
 
 	write_init_lua("monitor(\"DEL:U2720Q:ABC123\", {scale=1.25})\n");
@@ -578,7 +583,7 @@ static void test_docs_example_loads_with_monitor_present(void) {
 
 	/* Startup, not reload: a rejected user file would fall back to the built-in defaults. */
 	shale_lua_init(&server);
-	CHECK(server.config_error[0] == '\0');
+	CHECK(server.config_errors.count == 0);
 	const char *gap = shale_config_get_for_monitor(&server, &monitor, "window_gap");
 	CHECK(gap != NULL && strcmp(gap, "12") == 0);
 	CHECK(strcmp(shale_config_get(&server, "window_gap"), "8") == 0);
@@ -590,24 +595,49 @@ static void test_docs_example_loads_with_monitor_present(void) {
 	teardown_server(&server);
 }
 
-static void test_startup_falls_back_to_default_after_failed_apply(void) {
-	struct shale_server server;
-	setup_server(&server);
-	write_init_lua("bind(\"super+x\", \"true\")\n"
-		       "config_for(\"no-such-monitor\", \"window_gap\", 1)\n");
-
-	shale_lua_init(&server);
-
-	char *list = shale_bindings_list(&server);
-	CHECK(list != NULL && strstr(list, "super+Return") != NULL);
-	CHECK(list != NULL && strstr(list, "super+x") == NULL);
-	free(list);
-
-	teardown_server(&server);
+/* A user config is never replaced by the built-in one because of an error in it. The built-in
+ * binds are added only when the load gives no bind at all, or when it had to be stopped. */
+static void test_startup_keeps_what_loaded(void) {
+	static const struct {
+		const char *lua;
+		const char *error;
+		const char *border_width;
+		bool user_bind;
+	} rows[] = {
+	    {"config(\"border_width\", 7)\nbind(\"super+x\", \"true\")\n"
+	     "config_for(\"no-such-monitor\", \"window_gap\", 1)",
+	     "init.lua:3: ", "7", true},
+	    {"config(\"border_width\", 7)\nbind(\"super+x\", \"true\")\nerror(\"boom\")",
+	     "init.lua:3: boom", "7", true},
+	    {"config(\"border_width\", 7)\nbind(\"super+NotAKey\", \"true\")", "init.lua:2: ", "7",
+	     false},
+	    {"config(\"border_width\", 7)\nthis is not lua", "init.lua:2: ", "2", false},
+	    {"config(\"border_width\", 7)\nbind(\"super+x\", \"true\")\nwhile true do end",
+	     "exceeded 2 s", "2", false},
+	};
+	for (size_t i = 0; i < sizeof(rows) / sizeof(rows[0]); i++) {
+		struct shale_server server;
+		setup_server(&server);
+		write_init_lua(rows[i].lua);
+		shale_lua_init(&server);
+		char *list = shale_bindings_list(&server);
+		REQUIRE(list != NULL);
+		if (server.config_errors.count != 1 ||
+		    strstr(server.config_errors.text[0], rows[i].error) == NULL ||
+		    strcmp(shale_config_get(&server, "border_width"), rows[i].border_width) != 0 ||
+		    (strstr(list, "super+x") != NULL) != rows[i].user_bind ||
+		    (strstr(list, "super+Return") != NULL) == rows[i].user_bind) {
+			fprintf(stderr, "FAIL startup row %zu: %d errors, '%s', binds:\n%s", i,
+				server.config_errors.count, server.config_errors.text[0], list);
+			failures++;
+		}
+		free(list);
+		teardown_server(&server);
+	}
 }
 
-/* Every write goes through the typed schema in src/config.c: a bad key or value rejects the
- * whole reload and changes nothing. */
+/* Every write goes through the typed schema in src/config.c: a bad key or value is reported and
+ * skipped, and the rest of the file applies. */
 static void test_config_schema_rejects_bad_values(void) {
 	static const char *const bad[] = {
 	    "config(\"no_such.key\", 5)",		 /* unknown key */
@@ -615,8 +645,11 @@ static void test_config_schema_rejects_bad_values(void) {
 	    "config(\"border_width\", \"5px\")",	 /* trailing text */
 	    "config(\"border_width\", \"99999999999\")", /* int overflow */
 	    "config(\"border_width\", 1e20)",		 /* Lua writes 1e+20 */
-	    "config(\"split_ratio\", 0/0)",		 /* NaN */
-	    "config(\"split_ratio\", 1/0)",		 /* inf */
+	    "config(\"keyboard.repeat_rate\", 1001)",
+	    "config(\"input.accel_speed\", 1.5)",
+	    "config(\"input.accel_profile\", \"fast\")",
+	    "config(\"split_ratio\", 0/0)", /* NaN */
+	    "config(\"split_ratio\", 1/0)", /* inf */
 	    "config(\"split_ratio\", \"0.5x\")",
 	    "config(\"blur.enabled\", \"maybe\")",
 	    "config(\"focused_border_color\", \"#12345\")",
@@ -634,15 +667,21 @@ static void test_config_schema_rejects_bad_values(void) {
 		REQUIRE(shale_lua_reload(&server));
 
 		char text[256];
-		snprintf(text, sizeof(text), "bind(\"super+q\", \"true\")\n%s\n", bad[i]);
+		snprintf(text, sizeof(text), "%s\nbind(\"super+q\", \"true\")\n", bad[i]);
 		write_init_lua(text);
 		if (shale_lua_reload(&server)) {
 			fprintf(stderr, "FAIL accepted: %s\n", bad[i]);
 			failures++;
 		}
+		CHECK(server.config_errors.count == 1);
+		CHECK(strstr(server.config_errors.text[0], "init.lua:1: ") != NULL);
+		/* A skipped key keeps its live value; a key that the file drops does not. */
 		const char *width = shale_config_get(&server, "border_width");
-		CHECK(width != NULL && strcmp(width, "3") == 0);
+		bool skipped = strncmp(bad[i], "config_for", 10) != 0 &&
+			       strstr(bad[i], "border_width") != NULL;
+		CHECK(width != NULL && strcmp(width, skipped ? "3" : "2") == 0);
 		CHECK(shale_config_get(&server, "no_such.key") == NULL);
+		CHECK(shale_bindings_find(&server, "super+q") != NULL);
 		teardown_server(&server);
 	}
 
@@ -666,7 +705,7 @@ static void test_config_schema_rejects_bad_values(void) {
 }
 
 /* One row per fixed buffer on the Lua path. The snippet sees `s`, a string of n fill bytes, and
- * n itself. n = max loads; n = max + 1 fails with the line named and the old config kept. */
+ * n itself. n = max loads; n = max + 1 is skipped with the line named and the rest applied. */
 static void test_over_limit_values_rejected(void) {
 	static const struct {
 		const char *snippet;
@@ -725,7 +764,7 @@ static void test_over_limit_values_rejected(void) {
 			}
 			shale_log_set_file(NULL);
 			const char *width = shale_config_get(&server, "border_width");
-			CHECK(width != NULL && strcmp(width, fits ? "5" : "3") == 0);
+			CHECK(width != NULL && strcmp(width, "5") == 0);
 			char log[4096] = {0};
 			FILE *f = fopen(log_path, "r");
 			if (f != NULL) {
@@ -801,92 +840,538 @@ static void test_pcall_over_limit_stages_nothing(void) {
 	teardown_server(&server);
 }
 
-/* One snapshot of every Lua-owned store that IPC can show. */
-struct store_snapshot {
-	char *binds;
-	int rules, roles, groups, idle, monitor_profiles;
-	char border_width[32];
-	char fallback[64];
-};
-
-static struct store_snapshot take_snapshot(struct shale_server *server) {
-	struct store_snapshot s = {.binds = shale_bindings_list(server),
-				   .rules = rule_count(server),
-				   .roles = role_count(server),
-				   .groups = group_count(server),
-				   .idle = server->idle.entry_count,
-				   .monitor_profiles = wl_list_length(&server->monitor_profiles)};
-	snprintf(s.border_width, sizeof(s.border_width), "%s",
-		 shale_config_get(server, "border_width"));
-	struct shale_monitor_role *r = shale_monitor_role_find_by_name(server, "side");
-	snprintf(s.fallback, sizeof(s.fallback), "%s",
-		 r != NULL ? shale_monitor_role_get_fallback_role(r) : "");
-	return s;
+static bool reported(struct shale_server *server, const char *line, const char *what) {
+	for (int i = 0; i < server->config_errors.count && i < SHALE_MAX_CONFIG_ERRORS; i++) {
+		const char *text = server->config_errors.text[i];
+		if (strstr(text, line) != NULL && strstr(text, what) != NULL) {
+			return true;
+		}
+	}
+	return false;
 }
 
-static bool snapshot_equal(const struct store_snapshot *a, const struct store_snapshot *b) {
-	return a->binds != NULL && b->binds != NULL && strcmp(a->binds, b->binds) == 0 &&
-	       a->rules == b->rules && a->roles == b->roles && a->groups == b->groups &&
-	       a->idle == b->idle && a->monitor_profiles == b->monitor_profiles &&
-	       strcmp(a->border_width, b->border_width) == 0 &&
-	       strcmp(a->fallback, b->fallback) == 0;
-}
-
-/* The candidate is checked as a whole before any store changes: a late error keeps every old
- * store and reports the error; a reference to a role declared later in the same file loads. */
-static void test_whole_candidate_validated_before_swap(void) {
-	static const char *base = "config(\"border_width\", 3)\n"
-				  "bind(\"super+a\", \"true\")\nbind(\"super+b;c\", \"true\")\n"
-				  "rule(\"foot\", {state=\"floating\"})\n"
-				  "role(\"base\", {identity=\"A:B:C\"})\n"
-				  "role(\"side\", {identity=\"D:E:F\", fallback=\"base\"})\n"
-				  "group(\"g\", {base=\"1\"})\n"
-				  "monitor(\"A:B:C\", {name=\"left\"})\n"
-				  "idle({{timeout_ms=1000, action=\"dim\"}})\n";
+/* One bad item on line 2 is reported with its line, and all other items of the file apply. */
+static void test_bad_item_is_skipped(void) {
 	static const struct {
-		const char *tail;
-		bool loads;
+		const char *line;
+		const char *error;
+		const char *kept_bind; /* a bind that the bad line still adds */
 	} rows[] = {
-	    {"bind(\"super+c\", \"true\")\nbind(\"super+d;super+NotAKey\", \"true\")", false},
-	    {"bind(\"super+NotAKey\", \"true\")", false},
-	    {"config(\"border_width\", 7)\nconfig(\"window_gap\", 4)\nconfig(\"no_such.key\", 1)",
-	     false},
-	    {"config(\"keyboard.layout\", \"nosuchlayout\")", false},
-	    {"config_for(\"later\", \"window_gap\", 5)\nrole(\"later\", {identity=\"G:H:I\"})",
-	     true},
-	    {"role(\"x\", {identity=\"G:H:I\", fallback=\"later\"})\n"
-	     "role(\"later\", {identity=\"J:K:L\"})",
-	     true},
-	    {"group(\"g2\", {later=\"2\"})\nrole(\"later\", {identity=\"G:H:I\"})", true},
+	    {"bind(\"super+NotAKey\", \"true\")", "NotAKey", NULL},
+	    {"bind(\"super+c\")", "bad argument #2 to 'bind'", NULL},
+	    {"bind(\"super+c\", \"true\", {no_such=1})", "no_such", "super+c"},
+	    {"bind(\"super+c\", \"true\", {repeat_delay_ms=-1})", "repeat_delay_ms", "super+c"},
+	    {"config{[\"no_such.key\"]=1, [\"window_gap_inner\"]=4}",
+	     "config: unknown config key 'no_such.key'", NULL},
+	    {"config(\"window_gap\", {})", "window_gap", NULL},
+	    {"config(\"keyboard.layout\", \"nosuchlayout\")", "nosuchlayout", NULL},
+	    {"config_for(\"\", \"window_gap\", 1)", "scope", NULL},
+	    {"rule(\"x\", {title={}})", "title", NULL},
+	    {"rule(\"x\")", "bad argument #2 to 'rule'", NULL},
+	    {"monitor(\"G:H:I\", {vrr=true, scale=1})", "monitor('G:H:I', ...): no field 'vrr'",
+	     NULL},
+	    {"monitor(\"G:H:I\", {mode=1920})", "mode", NULL},
+	    {"monitor(\"G:H:I\", {pos={1}})", "pos", NULL},
+	    {"role(\"x\", {identity=\"G:H:I\", policy=\"bogus\"})", "bogus", NULL},
+	    {"role(\"x\", {identity=\"G:H:I\", no_such=1})", "no_such", NULL},
+	    {"role(\"base\", {identity=\"G:H:I\"})", "already bound", NULL},
+	    {"group(\"x\", {base=1})", "group('x', ...)", NULL},
+	    {"profile(\"x\", {no_kind={}})", "no_kind", NULL},
+	    {"profile(\"x\", {open={duration=5}})", "duration", NULL},
+	    {"profile(\"x\", {open={duration_ms=\"long\"}})", "duration_ms", NULL},
+	    {"profile(\"x\", {open={tracks={\"no_track\"}}})",
+	     "profile('x', ...) open: no track 'no_track'", NULL},
+	    {"autostart({{}, \"true\"})", "autostart", NULL},
+	    {"autostart({cmd=\"foo\"})", "autostart(): commands must be a list", NULL},
+	    {"idle({timeout_ms=5, action=\"dim\"})", "idle(): stages must be a list", NULL},
+	    {"monitor(\"G:H:I\", {desktop={}})", "desktop must be a list", NULL},
+	    {"monitor(\"G:H:I\", {desktop={first=\"1\"}})", "desktop must be a list", NULL},
 	};
 	for (size_t i = 0; i < sizeof(rows) / sizeof(rows[0]); i++) {
 		struct shale_server server;
 		setup_server(&server);
-		write_init_lua(base);
-		REQUIRE(shale_lua_reload(&server));
-		struct store_snapshot before = take_snapshot(&server);
-
 		char text[1024];
-		snprintf(text, sizeof(text),
-			 "%sconfig(\"border_width\", 9)\n"
-			 "role(\"side\", {identity=\"D:E:F\"})\n%s\n",
-			 base, rows[i].tail);
+		snprintf(
+		    text, sizeof(text),
+		    "config(\"border_width\", 7) role(\"base\", {identity=\"A:B:C\"})\n%s\n"
+		    "bind(\"super+z\", \"true\") rule(\"foot\", {state=\"floating\"}) "
+		    "autostart(\"true\") group(\"g\", {base=\"1\"}) "
+		    "monitor(\"D:E:F\", {scale=2}) idle({{timeout_ms=1000, action=\"dim\"}})\n",
+		    rows[i].line);
 		write_init_lua(text);
-		if (shale_lua_reload(&server) != rows[i].loads) {
-			fprintf(stderr, "FAIL %s: %s\n", rows[i].loads ? "refused" : "accepted",
-				rows[i].tail);
+		shale_lua_init(&server);
+		if (server.config_errors.count != 1 ||
+		    !reported(&server, "init.lua:2: ", rows[i].error) ||
+		    strcmp(shale_config_get(&server, "border_width"), "7") != 0 ||
+		    shale_bindings_find(&server, "super+z") == NULL ||
+		    (rows[i].kept_bind != NULL &&
+		     shale_bindings_find(&server, rows[i].kept_bind) == NULL) ||
+		    rule_count(&server) < 1 || group_count(&server) != 1 ||
+		    role_count(&server) < 1 || wl_list_empty(&server.monitor_profiles) ||
+		    wl_list_empty(&server.autostart_commands) || server.idle.entry_count != 1) {
+			fprintf(stderr, "FAIL %s: %d errors, '%s'\n", rows[i].line,
+				server.config_errors.count, server.config_errors.text[0]);
 			failures++;
 		}
-		struct store_snapshot after = take_snapshot(&server);
-		if (!rows[i].loads &&
-		    (!snapshot_equal(&before, &after) || server.config_error[0] == '\0')) {
-			fprintf(stderr, "FAIL store changed or no error: %s\n", rows[i].tail);
-			failures++;
-		}
-		free(before.binds);
-		free(after.binds);
 		teardown_server(&server);
 	}
+}
+
+/* An item that a reload skips keeps its live value; the idle list stays as a whole. */
+static void test_live_items_stay(void) {
+	struct shale_server server;
+	setup_server(&server);
+	struct shale_monitor monitor = {.id = 1};
+	snprintf(monitor.make, sizeof(monitor.make), "A");
+	snprintf(monitor.model, sizeof(monitor.model), "B");
+	snprintf(monitor.serial, sizeof(monitor.serial), "C");
+	server.mon_head = &monitor;
+	write_init_lua(
+	    "bind(\"super+a\", \"live\", {repeat_delay_ms=70})\n"
+	    "bind(\"super+b\", \"live\", {repeat_delay_ms=80})\n"
+	    "rule(\"foot\", {state=\"floating\", opacity=0.5})\n"
+	    "rule(\"mpv\", {opacity=0.4})\nrule(\"vlc\", {opacity=0.6})\nrule(\"*\", "
+	    "{opacity=0.3})\n"
+	    "config{border_width=7, [\"keyboard.layout\"]=\"ru\", "
+	    "[\"keyboard.variant\"]=\"phonetic\"}\n"
+	    "config_for(\"A:B:C\", \"border_width\", 8)\nconfig_for(\"D:E:F\", \"border_width\", "
+	    "9)\n"
+	    "monitor(\"D:E:F\", {scale=2, transform=\"90\"})\n"
+	    "role(\"side\", {identity=\"D:E:F\", policy=\"collapse\", fallback=\"base\"})\n"
+	    "group(\"g\", {side=\"1\"})\n"
+	    "profile(\"p\", {open={duration_ms=71}, close={duration_ms=72}})\n"
+	    "idle({{timeout_ms=1000, action=\"dim\"}, {timeout_ms=2000, action=\"lock\"}})\n");
+	REQUIRE(shale_lua_reload(&server));
+
+	write_init_lua(
+	    "local long = string.rep(\"a\", 600)\nbind(\"super+a\", long)\n"
+	    "bind(\"super+b\", \"new\", {repeat_delay_ms=\"x\"})\n"
+	    "rule(\"foot\", {state=\"tiled\", opacity={}})\n"
+	    "rule(\"mpv\", {title=long})\nrule(\"vlc\", {title=long})\nrule(\"*\", {opacity=0.2})\n"
+	    "config{border_width=\"x\", window_gap=3, [\"keyboard.layout\"]=\"nosuchlayout\"}\n"
+	    "config_for(\"A:B:C\", \"border_width\", \"x\")\n"
+	    "config_for(\"D:E:F\", \"border_width\", \"x\")\n"
+	    "monitor(\"D:E:F\", {scale=99, transform=\"180\"})\n"
+	    "role(\"side\", {identity=\"D:E:F\", policy=\"bogus\"})\n"
+	    "group(\"g\", {side=1})\n"
+	    "profile(\"p\", {open={duration_ms=\"x\"}, close={duration_ms=73}})\n"
+	    "idle({{timeout_ms=500, action=\"dim\"}, {timeout_ms=\"x\", action=\"lock\"}})\n");
+	CHECK(!shale_lua_reload(&server));
+	CHECK(server.config_errors.count == 14);
+
+	struct shale_binding *b = shale_bindings_find(&server, "super+a");
+	CHECK(b != NULL && strcmp(b->command_argv[2], "live") == 0 && b->repeat_delay_ms == 70);
+	b = shale_bindings_find(&server, "super+b");
+	CHECK(b != NULL && strcmp(b->command_argv[2], "new") == 0 && b->repeat_delay_ms == 80);
+	static const char *const options[][2] = {{"foot", "opacity=0.5"},
+						 {"mpv", "opacity=0.4"},
+						 {"vlc", "opacity=0.6"},
+						 {"*", "opacity=0.2"}};
+	size_t n = 0;
+	struct shale_rule *r;
+	wl_list_for_each(r, &server.rules.rules, link) { /* the order decides which rule wins */
+		CHECK(n < 4 && strcmp(r->pattern, options[n][0]) == 0 &&
+		      strstr(r->options, options[n][1]) != NULL);
+		n++;
+	}
+	CHECK(n == 4);
+	CHECK(strcmp(shale_config_get(&server, "border_width"), "7") == 0);
+	CHECK(strcmp(shale_config_get(&server, "window_gap"), "3") == 0);
+	CHECK(strcmp(shale_config_get(&server, "keyboard.layout"), "ru") == 0);
+	CHECK(strcmp(shale_config_get(&server, "keyboard.variant"), "phonetic") == 0);
+	CHECK(strcmp(shale_config_get_for_monitor(&server, &monitor, "border_width"), "8") == 0);
+	struct wlr_output wlr_output = {
+	    .name = "DP-1", .make = "D", .model = "E", .serial = "F", .enabled = true};
+	struct shale_monitor late = {.id = 2};
+	struct shale_output output = {.server = &server, .wlr_output = &wlr_output};
+	struct shale_output_config c;
+	CHECK(shale_monitor_profile_output_config(&server, &output, &c));
+	CHECK(c.scale == 2 && c.transform == WL_OUTPUT_TRANSFORM_180);
+	output.monitor = &late;
+	shale_monitor_profile_apply_logical(&server, &output);
+	CHECK(strcmp(shale_config_get_for_monitor(&server, &late, "border_width"), "9") == 0);
+	struct shale_monitor_role *role = shale_monitor_role_find_by_name(&server, "side");
+	CHECK(role != NULL && shale_monitor_role_get_policy(role) == ROLE_POLICY_COLLAPSE &&
+	      strcmp(shale_monitor_role_get_fallback_role(role), "base") == 0);
+	struct shale_workspace_group *g = shale_workspace_group_find(&server, "g");
+	CHECK(g != NULL && group_member_count(g) == 1);
+	struct shale_anim_profile_def def;
+	CHECK(shale_anim_profile_store_get(&server, "p", &def) && def.open.duration_ms == 71 &&
+	      def.close.duration_ms == 73);
+	CHECK(server.idle.entry_count == 2 && server.idle.entries[0].timeout_ms == 1000);
+
+	server.mon_head = NULL;
+	teardown_server(&server);
+}
+
+/* The owner's config: one module per topic, each with a setup() that init.lua calls. The setup
+ * writes V, so a test sees which text of the module ran. */
+static const struct module owner_modules[] = {
+    {"config", "config(\"border_width\", V)"},
+    {"motion", "profile(\"p\", {open={duration_ms=V}})"},
+    {"monitors", "monitor(\"D:E:F\", {pos={V, 0}})"},
+    {"rules", "rule(\"foot\", {corner=V})"},
+    {"keybinds", "bind(\"super+F\" .. V, \"true\") "
+		 "for _, w in ipairs(WORKSPACES) do bind(\"super+\" .. w, \"true\") end"},
+    {"autostart", "autostart(\"exit \" .. V)"},
+    {"idle", "idle({{timeout_ms=V, action=\"dim\"}})"},
+};
+
+#define OWNER_MODULE_COUNT (sizeof(owner_modules) / sizeof(owner_modules[0]))
+#define OWNER_MONITORS 2
+#define OWNER_AUTOSTART 5
+
+#define BREAK_SETUP "error(\"boom\")"
+
+/* broken is Lua code for the module body, or BREAK_SETUP for the end of its setup(). */
+static void write_owner_module(size_t i, int v, const char *broken) {
+	bool in_setup = strcmp(broken, BREAK_SETUP) == 0;
+	const char *head = "";
+	if (strcmp(owner_modules[i].name, "keybinds") == 0) {
+		head = "local WORKSPACES = require(\"monitors\").WORKSPACES\n";
+	}
+	char text[1024];
+	snprintf(text, sizeof(text),
+		 "local V = %d\n%slocal M = {WORKSPACES = {tostring(V)}}\n%s\n"
+		 "function M.setup() %s %s end\nreturn M\n",
+		 v, head, in_setup ? "" : broken, owner_modules[i].lua, in_setup ? broken : "");
+	write_module((struct module){owner_modules[i].name, text});
+}
+
+/* The V that the live config has from module i, or 0. */
+static int owner_value(struct shale_server *server, size_t i) {
+	struct shale_anim_profile_def def;
+	const struct shale_monitor_profile_value *pos;
+	struct shale_rule *r;
+	char combo[16];
+	switch (i) {
+	case 0:
+		return atoi(shale_config_get(server, "border_width"));
+	case 1:
+		return shale_anim_profile_store_get(server, "p", &def) ? (int)def.open.duration_ms
+								       : 0;
+	case OWNER_MONITORS:
+		pos = shale_monitor_profile_find(
+		    server, "D:E:F",
+		    &(struct shale_monitor_profile_value){.field = MON_PROFILE_POS});
+		return pos != NULL ? pos->x : 0;
+	case 3:
+		wl_list_for_each(r, &server->rules.rules, link) {
+			return atoi(r->options + strlen("corner="));
+		}
+		return 0;
+	case 4:
+		for (int v = 5; v <= 9; v++) {
+			snprintf(combo, sizeof(combo), "super+F%d", v);
+			if (shale_bindings_find(server, combo) != NULL) {
+				return v;
+			}
+		}
+		return 0;
+	case OWNER_AUTOSTART:
+		return wl_list_length(&server->autostart_commands);
+	default:
+		return server->idle.entry_count == 1 ? (int)server->idle.entries[0].timeout_ms : 0;
+	}
+}
+
+static bool has_workspace_bind(struct shale_server *server, int v) {
+	char combo[16];
+	snprintf(combo, sizeof(combo), "super+%d", v);
+	return shale_bindings_find(server, combo) != NULL;
+}
+
+/* Each module in turn is broken, at startup and on two reloads: every other module has its new
+ * effect, and on a reload the broken one keeps its live effect. An error in setup() keeps what it
+ * set at startup, and the whole live config on a reload. */
+static void test_owner_config_survives_each_broken_module(void) {
+	static const char *const breaks[] = {
+	    "this is not lua", "bind(\"super+F12\", \"true\") error(\"boom\")", BREAK_SETUP, NULL};
+	char init[512] = "";
+	for (size_t i = 0; i < OWNER_MODULE_COUNT; i++) {
+		size_t used = strlen(init);
+		snprintf(init + used, sizeof(init) - used, "require(\"%s\").setup()\n",
+			 owner_modules[i].name);
+	}
+	write_init_lua(init);
+	for (size_t row = 0; row < OWNER_MODULE_COUNT * 8; row++) {
+		size_t broken = row / 8;
+		const char *how = breaks[row % 4];
+		bool in_setup = row % 4 == 2;
+		bool startup = row % 8 < 4;
+		struct shale_server server;
+		setup_server(&server);
+		/* Load 5 is good (a startup row has none), 6 and 7 are broken, 8 is repaired. */
+		for (int v = startup ? 7 : 5; v <= 8; v++) {
+			bool is_broken = v == 6 || v == 7;
+			for (size_t i = 0; i < OWNER_MODULE_COUNT; i++) {
+				write_owner_module(i, v,
+						   i == broken && is_broken && how ? how : "");
+			}
+			if (is_broken && how == NULL) {
+				remove_module(owner_modules[broken].name);
+			}
+			if (v == (startup ? 7 : 5)) {
+				shale_lua_init(&server);
+				server.autostart_ran = true;
+			} else {
+				CHECK(shale_lua_reload(&server) == !is_broken);
+			}
+			int others = v, own = v;
+			if (is_broken && in_setup && !startup) {
+				others = own = 5;
+			} else if (is_broken && !in_setup) {
+				own = startup ? 0 : 5;
+			}
+			for (size_t i = 0; i < OWNER_MODULE_COUNT; i++) {
+				int want = i == broken ? own : others;
+				if (i == 0 && want == 0) {
+					want = 2; /* the default */
+				}
+				if (i == OWNER_AUTOSTART) { /* only the first load stages it */
+					want = !(startup && !in_setup && broken == OWNER_AUTOSTART);
+				}
+				int got = owner_value(&server, i);
+				if (got != want) {
+					fprintf(stderr,
+						"FAIL %s broken by '%s', load %d: %s has %d, "
+						"want %d\n",
+						owner_modules[broken].name, how ? how : "no file",
+						v, owner_modules[i].name, got, want);
+					failures++;
+				}
+			}
+			int workspace = broken == OWNER_MONITORS ? own : others;
+			CHECK(workspace == 0 || has_workspace_bind(&server, workspace));
+			CHECK(server.config_errors.count == (is_broken ? 1 : 0));
+			CHECK(shale_bindings_find(&server, "super+F12") == NULL);
+		}
+		teardown_server(&server);
+	}
+	for (size_t i = 0; i < OWNER_MODULE_COUNT; i++) {
+		remove_module(owner_modules[i].name);
+	}
+}
+
+/* At startup only a call from init.lua itself is caught: a pcall sees the error as before. */
+static void test_pcall_sees_an_error_in_setup(void) {
+	struct shale_server server;
+	setup_server(&server);
+	write_module((struct module){"inner", "return {setup = function() error(\"boom\") end}\n"});
+	write_module((struct module){
+	    "outer",
+	    "local inner = require(\"inner\")\nreturn {setup = function()\n"
+	    "if not pcall(function() inner.setup() end) then bind(\"super+1\", \"true\") end\n"
+	    "inner.setup()\nend}\n"});
+	write_init_lua(
+	    "if not pcall(require(\"inner\").setup) then bind(\"super+2\", \"true\") end\n"
+	    "require(\"outer\").setup().next()\nbind(\"super+3\", \"true\")\n");
+	shale_lua_init(&server);
+	CHECK(server.config_errors.count == 1);
+	CHECK(reported(&server, "init.lua:2: ", "inner.lua:1: boom"));
+	CHECK(shale_bindings_find(&server, "super+1") != NULL);
+	CHECK(shale_bindings_find(&server, "super+2") != NULL);
+	CHECK(shale_bindings_find(&server, "super+3") != NULL);
+	teardown_server(&server);
+}
+
+/* Modules outside setup(): what a failed module set before its error goes, a module that it loaded
+ * stays, and a later require does not run or report it again. */
+static void test_failed_module_is_skipped(void) {
+	struct shale_server server;
+	setup_server(&server);
+	write_module((struct module){"inner", "bind(\"super+1\", \"true\")\n"
+					      "rule(\"inner\", {state=\"floating\"})\n"});
+	write_module((struct module){
+	    "raises", "bind(\"super+2\", \"true\")\nrule(\"raises\", {state=\"floating\"})\n"
+		      "rule(\"live\", {title={}})\nrequire(\"inner\")\nerror(\"boom\")\n"});
+	write_init_lua(
+	    "local s = require(\"raises\")\nassert(require(\"raises\") == s)\n"
+	    "require(\"inner\")\nrequire(\"missing\")\n"
+	    "if not pcall(require, \"optional\") then bind(\"super+3\", \"true\") end\n");
+	CHECK(!shale_lua_reload(&server));
+	CHECK(server.config_errors.count == 3);
+	CHECK(reported(&server, "raises.lua:3: ", "title"));
+	CHECK(reported(&server, "init.lua:1: ", "raises.lua:5: boom"));
+	CHECK(reported(&server, "init.lua:4: ", "module 'missing' not found"));
+	CHECK(shale_bindings_find(&server, "super+1") != NULL);
+	CHECK(shale_bindings_find(&server, "super+2") == NULL);
+	CHECK(shale_bindings_find(&server, "super+3") != NULL);
+	CHECK(rule_count(&server) == 1);
+
+	/* Two modules that need each other end in an error, not in a loop. */
+	write_module((struct module){"inner", "require(\"raises\")\n"});
+	write_module((struct module){"raises", "require(\"inner\")\n"});
+	write_init_lua("require(\"raises\")\nbind(\"super+4\", \"true\")\n");
+	CHECK(!shale_lua_reload(&server));
+	CHECK(shale_bindings_find(&server, "super+4") != NULL);
+
+	/* The text that worked needs a module that now fails: the live config stays whole. */
+	write_module((struct module){"inner", "bind(\"super+5\", \"true\") return {n = 1}\n"});
+	write_module((struct module){"raises", "bind(\"super+\" .. 5 + require(\"inner\").n, "
+					       "\"true\")\n"});
+	write_init_lua("require(\"raises\")\n");
+	REQUIRE(shale_lua_reload(&server));
+	write_module((struct module){"inner", "return {}\n"});
+	CHECK(!shale_lua_reload(&server));
+	CHECK(shale_bindings_find(&server, "super+5") != NULL);
+	CHECK(shale_bindings_find(&server, "super+6") != NULL);
+	teardown_server(&server);
+}
+
+/* The stand-in of a failed module is an empty value for the config, and never one for shale. */
+static void test_stand_in_of_a_failed_module(void) {
+	static const struct {
+		const char *line;
+		int errors; /* besides the module itself */
+	} rows[] = {
+	    {"for _ in pairs(s.list) do error(\"x\") end s.a.b(1).c = 2 assert(#s == 0)", 0},
+	    {"for _ in s.each() do error(\"x\") end", 0},
+	    {"bind(\"super+\" .. s.key .. \"x\", \"true\")", 1},
+	    {"bind(\"super+c\", \"true\", s)", 1},
+	    {"idle(s)", 1},
+	    {"idle({s})", 1},
+	    {"idle({{timeout_ms=s.min * 60, action=\"dim\"}})", 1},
+	    {"config(s)", 1},
+	    {"config{border_width=s.width}", 1},
+	    {"config_for(\"A:B:C\", s)", 1},
+	    {"rule(\"foot\", s)", 1},
+	    {"rule(\"foot\", {corner=s.corner})", 1},
+	    {"monitor(\"D:E:F\", s)", 1},
+	    {"monitor(\"D:E:F\", {pos=s.pos})", 1},
+	    {"monitor(\"D:E:F\", {desktop=s.names})", 1},
+	    {"profile(\"p\", s)", 1},
+	    {"profile(\"p\", {open=s.open})", 1},
+	    {"profile(\"p\", {open={tracks=s.tracks}})", 1},
+	    {"role(\"r\", s)", 1},
+	    {"group(\"g\", s)", 1},
+	    {"autostart(s)", 1},
+	    {"autostart({s})", 1},
+	};
+	remove_module("gone");
+	for (size_t i = 0; i < sizeof(rows) / sizeof(rows[0]); i++) {
+		struct shale_server server;
+		setup_server(&server);
+		write_init_lua("config(\"border_width\", 5) rule(\"foot\", {corner=5}) "
+			       "monitor(\"D:E:F\", {pos={5, 0}}) "
+			       "profile(\"p\", {open={duration_ms=5}}) group(\"g\", {r=\"1\"}) "
+			       "idle({{timeout_ms=5, action=\"lock\"}})\n");
+		REQUIRE(shale_lua_reload(&server));
+		char text[512];
+		snprintf(text, sizeof(text),
+			 "local s = require(\"gone\")\n%s\n"
+			 "bind(\"super+z\", \"true\")\n",
+			 rows[i].line);
+		write_init_lua(text);
+		shale_lua_reload(&server);
+		bool live = true;
+		if (strstr(rows[i].line, "idle(") != NULL) {
+			live = owner_value(&server, 6) == 5;
+		} else if (strstr(rows[i].line, "config{") != NULL) {
+			live = owner_value(&server, 0) == 5;
+		} else if (strstr(rows[i].line, "rule(") != NULL) {
+			live = owner_value(&server, 3) == 5;
+		} else if (strstr(rows[i].line, "monitor(") != NULL &&
+			   strstr(rows[i].line, "desktop") == NULL) {
+			live = owner_value(&server, OWNER_MONITORS) == 5;
+		} else if (strstr(rows[i].line, "profile(\"p\", s)") != NULL ||
+			   strstr(rows[i].line, "open=s") != NULL) {
+			live = owner_value(&server, 1) == 5;
+		} else if (strstr(rows[i].line, "group(") != NULL) {
+			struct shale_workspace_group *g = shale_workspace_group_find(&server, "g");
+			live = g != NULL && group_member_count(g) == 1;
+		}
+		if (server.config_errors.count != 1 + rows[i].errors || !live ||
+		    shale_bindings_find(&server, "super+z") == NULL) {
+			fprintf(stderr, "FAIL %s: %d errors, live %d, '%s'\n", rows[i].line,
+				server.config_errors.count, live, server.config_errors.text[1]);
+			failures++;
+		}
+		teardown_server(&server);
+	}
+}
+
+/* A role may be declared after the call that names it. */
+static void test_later_role_is_known(void) {
+	static const char *const rows[] = {
+	    "config_for(\"later\", \"window_gap\", 5)\nrole(\"later\", {identity=\"G:H:I\"})",
+	    "role(\"x\", {identity=\"G\", fallback=\"later\"}) role(\"later\", {identity=\"J\"})",
+	    "group(\"g2\", {later=\"2\"})\nrole(\"later\", {identity=\"G:H:I\"})",
+	};
+	for (size_t i = 0; i < sizeof(rows) / sizeof(rows[0]); i++) {
+		struct shale_server server;
+		setup_server(&server);
+		write_init_lua(rows[i]);
+		if (!shale_lua_reload(&server)) {
+			fprintf(stderr, "FAIL %s: %s\n", rows[i], server.config_errors.text[0]);
+			failures++;
+		}
+		CHECK(shale_monitor_role_find_by_name(&server, "later") != NULL);
+		teardown_server(&server);
+	}
+}
+
+/* The outputs keep their live settings, and the store too: a replug must not bring back what the
+ * backend refused. */
+static void test_refused_outputs_leave_the_store(void) {
+	struct shale_server server;
+	setup_server(&server);
+	struct wlr_output wlr_output = {
+	    .name = "DP-1", .make = "D", .model = "E", .serial = "F", .enabled = true};
+	struct shale_output output = {.server = &server, .wlr_output = &wlr_output};
+	wl_list_insert(&server.outputs, &output.link);
+	shale_monitor_profile_add(
+	    &server, "D:E:F",
+	    &(struct shale_monitor_profile_value){.field = MON_PROFILE_POS, .x = 5});
+
+	write_init_lua("monitor(\"D:E:F\", {enabled=false, pos={9, 0}, name=\"new\"})\n"
+		       "monitor(\"G:H:I\", {pos={9, 0}})\nbind(\"super+a\", \"true\")\n");
+	CHECK(!shale_lua_reload(&server));
+	CHECK(server.config_errors.count == 1);
+	struct shale_output_config c;
+	CHECK(shale_monitor_profile_output_config(&server, &output, &c));
+	CHECK(!c.has_enabled && c.has_position && c.x == 5);
+	struct shale_monitor_profile_value want = {.field = MON_PROFILE_NAME};
+	const struct shale_monitor_profile_value *v =
+	    shale_monitor_profile_find(&server, "D:E:F", &want);
+	CHECK(v != NULL && strcmp(v->str, "new") == 0);
+	want.field = MON_PROFILE_POS;
+	v = shale_monitor_profile_find(&server, "G:H:I", &want);
+	CHECK(v != NULL && v->x == 9);
+	CHECK(shale_bindings_find(&server, "super+a") != NULL);
+
+	wl_list_remove(&output.link);
+	teardown_server(&server);
+}
+
+/* The only bind() is bad: a reload adds the built-in binds, as a startup does. */
+static void test_reload_without_a_bind_adds_builtin(void) {
+	struct shale_server server;
+	setup_server(&server);
+	write_init_lua("bind(\"super+a\", \"true\")\n");
+	REQUIRE(shale_lua_reload(&server));
+	write_init_lua("bind(\"super+NotAKey\", \"true\")\n");
+	CHECK(!shale_lua_reload(&server));
+	CHECK(shale_bindings_find(&server, "super+a") == NULL);
+	CHECK(shale_bindings_find(&server, "super+Return") != NULL);
+	teardown_server(&server);
+}
+
+static void test_error_list_is_capped(void) {
+	struct shale_server server;
+	setup_server(&server);
+	write_init_lua("for i = 1, 40 do config(\"no_such.\" .. i, 1) end\n"
+		       "bind(\"super+a\", \"true\")\n");
+	CHECK(!shale_lua_reload(&server));
+	CHECK(server.config_errors.count == 40);
+	CHECK(strstr(server.config_errors.text[0], "no_such.1'") != NULL);
+	CHECK(strstr(server.config_errors.text[SHALE_MAX_CONFIG_ERRORS - 1], "no_such.32'") !=
+	      NULL);
+	CHECK(shale_bindings_find(&server, "super+a") != NULL);
+	write_init_lua("bind(\"super+a\", \"true\")\n");
+	CHECK(shale_lua_reload(&server));
+	CHECK(server.config_errors.count == 0);
+	teardown_server(&server);
 }
 
 static struct shale_anim_profile_def profile_def(struct shale_server *server, const char *name) {
@@ -938,7 +1423,7 @@ static void test_profile_startup_reload_lifecycle(void) {
 	write_init_lua("profile(\"default\", {open={duration_ms=500}})\n"
 		       "profile(\"p\", {open={duration_ms=501}})\n");
 	shale_lua_init(&server);
-	CHECK(server.config_error[0] == '\0');
+	CHECK(server.config_errors.count == 0);
 	CHECK(profile_def(&server, "default").open.duration_ms == 500);
 	CHECK(profile_def(&server, "p").open.duration_ms == 501);
 
@@ -988,22 +1473,31 @@ int main(void) {
 	test_syntax_error_rejects_atomically();
 	test_runtime_error_rejects_atomically();
 	test_nonterminating_script_rejects_atomically();
-	test_config_for_unknown_scope_rejects_whole_reload();
+	test_config_for_unknown_scope_is_skipped();
 	test_missing_init_lua_is_not_an_error();
 	test_startup_default_registers_binds();
 	test_role_group_staged_and_applied();
 	test_role_syntax_error_rejects_atomically();
-	test_role_invalid_policy_rejects_whole_reload();
-	test_group_over_member_limit_rejects_whole_reload();
-	test_monitor_output_fields_validate_atomically();
+	test_role_invalid_policy_is_skipped();
+	test_group_over_member_limit_is_skipped();
+	test_monitor_output_fields_validate();
 	test_monitor_output_fields_stored();
 	test_docs_example_loads_with_monitor_absent();
 	test_docs_example_loads_with_monitor_present();
-	test_startup_falls_back_to_default_after_failed_apply();
+	test_startup_keeps_what_loaded();
 	test_config_schema_rejects_bad_values();
 	test_over_limit_values_rejected();
 	test_pcall_over_limit_stages_nothing();
-	test_whole_candidate_validated_before_swap();
+	test_bad_item_is_skipped();
+	test_live_items_stay();
+	test_owner_config_survives_each_broken_module();
+	test_pcall_sees_an_error_in_setup();
+	test_failed_module_is_skipped();
+	test_stand_in_of_a_failed_module();
+	test_later_role_is_known();
+	test_refused_outputs_leave_the_store();
+	test_reload_without_a_bind_adds_builtin();
+	test_error_list_is_capped();
 	test_profile_extends_each_builtin();
 	test_profile_startup_reload_lifecycle();
 	test_autostart_runs_once();

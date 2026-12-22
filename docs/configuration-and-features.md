@@ -43,7 +43,7 @@ supports role names and disconnected monitor identities through `config_for()`.
 
 ## Keyboard and input devices
 
-Global `keyboard.rules`, `keyboard.model`, `keyboard.layout`, `keyboard.variant` and `keyboard.options` configure native keyboards. Empty strings inherit the corresponding XKB environment defaults. `keyboard.repeat_rate` defaults to 25 characters/second (0 disables client repeat), and `keyboard.repeat_delay_ms` defaults to 600 ms. Changes apply to connected devices and future hotplug; invalid XKB/repeat settings reject and preserve the prior value. Virtual keyboards retain their supplied keymaps. These settings control application repeat; compositor bindings retain their separate `bindings.repeat_*` settings.
+Global `keyboard.rules`, `keyboard.model`, `keyboard.layout`, `keyboard.variant` and `keyboard.options` configure native keyboards. Empty strings inherit the corresponding XKB environment defaults. `keyboard.repeat_rate` defaults to 25 characters/second (0 disables client repeat), and `keyboard.repeat_delay_ms` defaults to 600 ms. Changes apply to connected devices and future hotplug; invalid XKB/repeat settings are refused and the prior value stays. Virtual keyboards retain their supplied keymaps. These settings control application repeat; compositor bindings retain their separate `bindings.repeat_*` settings.
 
 Libinput settings are applied only where the device supports them: `input.tap_to_click=true`, `input.natural_scroll=false`, `input.left_handed=false`, `input.accel_speed=0` (range -1 to 1), and `input.accel_profile="adaptive"` (`"flat"` is also valid). `input.tablet_output=""` uses the full layout; a connected output name maps tablet coordinates there. An unavailable name falls back to the layout and is resolved again on movement. These implementations have synthetic/headless checks; physical touchpad/tablet acceptance remains open.
 
@@ -87,38 +87,62 @@ and the standard Lua libraries are open, so a configuration may use normal Lua
 control flow and `require()` sibling modules. Evaluation is protected by
 `lua_pcall`. An evaluation that runs longer than 2 s stops with a runtime error.
 
-`SIGUSR1` reloads only the user path. A syntax/runtime error, an invalid
-config value, a `bind()` chord that does not parse, or keyboard settings that
-do not compile to a keymap emit one `config_reload_error` that names the file
-and line, and keep the previous live Lua-owned state. At startup the same failures
-reject the file whole: a bad user `init.lua` starts the session on the built-in
-configuration (not `/etc/xdg`), and a bad `/etc/xdg` file falls to the built-in
-one. The log names the line, and `shalec wm -d` shows it as `config_error` until
-a load succeeds. A successful
-reload replaces Lua-owned configs, rules, bindings, profiles, monitor profiles,
-roles, groups, and idle entries. A config key that `init.lua` no longer sets
+`SIGUSR1` reloads only the user path. It replaces Lua-owned configs, rules, bindings, profiles,
+monitor profiles, roles, groups, and idle entries. A config key that `init.lua` no longer sets
 returns to its built-in default. Direct IPC-owned configs, rules, and bindings
 survive a reload; `wm -r` and a restart drop them. A Lua write to a key takes it
 over from IPC. `autostart()` entries run only on initial startup.
+
+An error costs only the item it is in. This is the same at startup and on a reload:
+
+| Error | Result |
+| --- | --- |
+| Unknown key or field, bad value, bad `bind`, `rule`, `role`, `group` or `autostart` entry | That item is skipped, all others apply. In a table (`config{}`, `monitor`, `profile`, `rule` or `bind` options) only the bad field is skipped. |
+| `keyboard.*` keymap settings that do not compile | The five keymap keys are skipped together. |
+| `require()` of a module that does not load, or that raises an error while it loads | What the module set before the error is dropped. Reload: the last good text of the module runs in its place, so its live settings stay. Startup, or a module that never loaded: `require` returns a stand-in (see below). |
+| An error in a function of a module that `init.lua` calls, such as `require("rules").setup()` | Startup: what the function set before the error stays, the call returns the stand-in, and `init.lua` goes on with its next line. Reload: the same as an error in `init.lua` itself. |
+| Bad `idle` entry, or a failed module when no other file calls `idle` | The live idle list stays whole. At startup the good entries apply. |
+| Outputs that the backend refuses | No output changes; names, desktops and all other settings apply. |
+| Syntax error or runtime error in `init.lua` itself | Reload: the live config stays whole. Startup: what was set before the error applies. |
+| More than 2 s of evaluation, or no memory left | Nothing from the file applies: the live config stays, or startup uses the built-in configuration. |
+
+An item that a reload skips keeps its live Lua value, if it has one and the file does not set it
+in another place. Otherwise it gets the default. A startup or reload that ends without a single `bind`
+adds the built-in bindings, so the session is usable.
+
+At startup an error in a module does not reach `init.lua`, so a `pcall` there around a function that
+calls `require("name").setup()` does not see it. `pcall(require("name").setup)` does, and so does every
+`pcall` inside a module. The stand-in is empty for `pairs`, `ipairs` and `#`, and each field, call,
+concatenation or arithmetic on it gives the stand-in again. `config`, `bind`, `idle` and the other
+calls below refuse it: they report the error and skip the item. If the last good text of a module
+fails too, because another module changed, the reload keeps the live config whole.
+
+Each error names the file and line, except for outputs that the backend refuses: that error names
+only the reason. The log and `shalec wm -d` (`config_errors`) show them until the
+next load, and a reload sends one `config_reload_error` event with all of them. Both hold the first
+32 errors and the count of all.
+
+A call through `pcall(config, key, value)` or `pcall(require, name)` returns the error to the
+config and reports nothing. Use it for a key or a module that is not on every machine.
 
 ### Global API
 
 | API | Accepted form | Effect |
 | --- | --- | --- |
-| `bind` | `bind(combo, shell_command[, {repeat_delay_ms=N, repeat_interval_ms=N, repeats=false}])` | Adds a shell-backed key binding. Chords may use `;` one-shot or `:` locked chains, `@` release, and `~` replay prefixes. A repeat field left out inherits the global `bindings.repeat_*` value when the key fires; `repeats=false` (or `repeat_delay_ms=0`) disables repeat for this binding. A negative, non-integer or unknown option rejects the reload. |
+| `bind` | `bind(combo, shell_command[, {repeat_delay_ms=N, repeat_interval_ms=N, repeats=false}])` | Adds a shell-backed key binding. Chords may use `;` one-shot or `:` locked chains, `@` release, and `~` replay prefixes. A repeat field left out inherits the global `bindings.repeat_*` value when the key fires; `repeats=false` (or `repeat_delay_ms=0`) disables repeat for this binding. A negative, non-integer or unknown option is skipped and the key still works. |
 | `rule` | `rule(pattern, {key=value, ...})` | Adds a window/layer rule. String, number, and boolean values are accepted. |
 | `config` | `config(key, value)` or `config({key=value, ...})` | Sets global configuration. Values may be strings, numbers, or booleans. |
 | `config_for` | `config_for(scope, key, value)` | Sets a monitor, desktop, role, or EDID-identity scoped value. |
 | `profile` | `profile(name, definition)` | Creates or extends a named animation profile. |
 | `monitor` | `monitor(identity, options)` | Declares a persistent EDID-keyed output/logical-monitor profile. |
 | `role` | `role(name, options)` | Binds a logical role to a monitor identity and disconnect policy. |
-| `group` | `group(name, {role=desktop, ...})` | Declares a multi-monitor workspace group. At most 32 members; more refuse the reload. |
+| `group` | `group(name, {role=desktop, ...})` | Declares a multi-monitor workspace group. At most 32 members; a larger group is skipped. |
 | `autostart` | `autostart(command)` or `autostart({command, ...})` | Stages shell commands to run once after compositor startup. |
 | `idle` | `idle({{timeout_ms=N, action=STRING}, ...})` | Replaces ordered idle stages. `dim` fades to the dim color; `off` fades displays to black and powers them off until input resumes. Other strings spawn shell commands. |
 | `shale.monitors` | `shale.monitors()` | Returns an array of connected monitor identity strings. |
 
 Length limits, in bytes. A longer value, or more entries than the limit, is a
-config error that names the line and refuses the reload; no value is cut. The
+config error that names the line and skips the item; no value is cut. The
 `config` key and value limits also apply to IPC `config` writes.
 
 | Value | Limit |
@@ -168,7 +192,7 @@ EasyMotion: effects come from the `blur.*`, `shadow.*` and other effect keys,
 
 `role(name, options)` requires `identity`; `policy` is `park` (default),
 `collapse`, or `move_to_fallback`; `fallback` names another role. One role name
-cannot name two identities: a reload that does so is rejected and the old config stays.
+cannot name two identities: the second declaration is skipped.
 
 Example covering every Lua API:
 
@@ -212,8 +236,8 @@ idle({
 
 Every key has a compiled default and a type in one schema (`src/config.c`). Lua `config()`,
 `config_for()`, monitor profiles and IPC `config` check each write against it. A write with an
-unknown key or a value that does not fit the type fails and changes nothing: in Lua the whole
-reload is rejected, over IPC the command returns an error.
+unknown key or a value that does not fit the type fails and changes nothing: in Lua the write is
+reported and skipped, over IPC the command returns an error.
 
 | Type | Accepted values |
 |---|---|
