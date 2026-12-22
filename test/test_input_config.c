@@ -57,6 +57,9 @@ int main(void) {
 	assert(shale_input_reconfigure(&server));
 	assert(third.modifiers.locked & (1u << num));
 	assert(!(first.modifiers.locked & (1u << num)));
+	// At startup the keyboards are there before the config: they get it after the load.
+	shale_input_apply_startup_numlock(&server);
+	assert(first.modifiers.locked & (1u << num));
 	wlr_keyboard_finish(&third);
 	wlr_keyboard_finish(&second);
 	assert(wlr_seat_get_keyboard(server.seat) == &first);
