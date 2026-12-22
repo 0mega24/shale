@@ -1011,7 +1011,6 @@ struct shale_toplevel {
 
 	struct wlr_scene_tree *image_capture_tree;
 	struct wlr_ext_image_capture_source_v1 *image_capture_source;
-	int capture_sessions;
 	struct wlr_scene_blur *blur;
 	struct wlr_scene_shadow *shadow;
 	struct wlr_scene_rect *border[4];	 /* north, south, west, east */
@@ -1029,6 +1028,7 @@ struct shale_toplevel {
 	double dim_inactive;
 	double applied_opacity;
 	struct shale_animation_effect applied_animation;
+	int capture_sessions;
 
 	/* Profile kept across promote/demote so the window keeps its key. */
 	char scratchpad_profile[64];
