@@ -188,10 +188,10 @@ static struct shale_node *find_split(struct shale_node *n, uint32_t id) {
 /* A selector finds only windows and empty leaves. Here the id of a split counts too. */
 static struct shale_node *node_or_split(struct shale_server *server, struct shale_node *target,
 					const struct ipc_selector *sel) {
-	if (target != NULL || sel->ref != SEL_NAME) {
+	uint32_t id;
+	if (target != NULL || sel->ref != SEL_NAME || !ipc_parse_id(sel->name, 0, &id)) {
 		return target;
 	}
-	uint32_t id = (uint32_t)strtoul(sel->name, NULL, 0);
 	for (struct shale_monitor *m = server->mon_head; m != NULL; m = m->next) {
 		for (struct shale_desktop *d = m->desk_head; d != NULL; d = d->next) {
 			struct shale_node *n = find_split(d->root, id);
@@ -1475,9 +1475,9 @@ static struct ipc_response exec_rule(struct shale_server *server,
 			shale_rule_effects_reapply_all(server);
 			return resp_ok(NULL);
 		} else {
-			char *end;
-			unsigned long idx = strtoul(cmd->remove_arg, &end, 10);
-			if (*end != '\0' || !shale_rule_remove(server, (uint32_t)idx)) {
+			uint32_t index;
+			if (!ipc_parse_id(cmd->remove_arg, 10, &index) ||
+			    !shale_rule_remove(server, index)) {
 				return resp_err("no such rule '%s'", cmd->remove_arg);
 			}
 			shale_rule_effects_reapply_all(server);
