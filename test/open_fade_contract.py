@@ -11,12 +11,14 @@ from desktop_session import capture, headless_env, pixel, start_shale, wait_unti
 # Slow and linear: the change comes in the fade, also on a busy machine.
 SLOW = 'duration_ms=4000, curve="linear"'
 FADE = f'profile("test", {{open={{{SLOW}}}, hide={{{SLOW}}}}})'
+SLIDE = f'profile("test", {{open={{{SLOW}, offset_dx=60, tracks={{"opacity", "scale", "offset"}}}}, geometry={{duration_ms=0}}}})'
 NONE = 'profile("test", {open={duration_ms=0}, show={duration_ms=0}, hide={duration_ms=0}, geometry={duration_ms=0}})'
 MOVE = ['node', 'ID', '-v', '20', '0']
 # name: profile, state of the window, change in the open fade, changes after a switch of the desktop,
 # the desktop that then has the window (it is visible only on the one on screen)
 CASES = {
     'tiled': (FADE, 'tiled', ['monitor', 'HEADLESS-1', '--scale', '2'], [], None),
+    'gap': (SLIDE, 'tiled', ['config', 'window_gap', '200'], [], None),
     'floating': (FADE, 'floating', MOVE, [MOVE, MOVE], 'other'),
     'floating, no animation': (NONE, 'floating', None, [MOVE], 'other'),
     'fullscreen': (FADE, 'floating', ['node', 'ID', '-t', 'fullscreen'], [['node', 'ID', '-t', 'floating']], 'first'),
@@ -54,6 +56,9 @@ def run(name, profile, state, change, late, owner):
             if change:
                 assert 0 < wait_until(lambda: shown()[0][1], desc='the fade') < 255, 'the fade was over before the change'
                 act(change)
+                if name == 'gap':
+                    inside, left = wait_until(lambda: (now := shown())[0][1] > 128 and now, desc='half of the fade')
+                    assert inside[1] < 255 and left == (0, 0, 0), f'drawn at the old box, {inside} {left}'
             wait_until(lambda: shown()[0] == (0, 255, 0), desc=lambda: f'full opacity, last {shown()}')
             if not late:
                 return

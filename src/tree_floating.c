@@ -117,6 +117,9 @@ void apply_outer_box_with_border(struct shale_toplevel *toplevel, struct wlr_box
 	int width = positive_or_one(box.width - bw * 2);
 	int height = positive_or_one(box.height - bw * 2);
 	if (!animate) {
+		if (box_changed) {
+			toplevel->anim.box_to = box; /* a running open must end at the new box */
+		}
 		wlr_scene_node_set_position(&toplevel->scene_tree->node, box.x + bw, box.y + bw);
 	}
 	bool is_tiled_state = toplevel->node->state == NODE_TILED ||
