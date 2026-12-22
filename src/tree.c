@@ -891,6 +891,8 @@ bool shale_tree_move_toplevel_to_desktop(struct shale_server *server,
 	if (src == dest) {
 		return true;
 	}
+	/* A window moved off a collapsed desktop stays where the user puts it. */
+	memset(&n->home, 0, sizeof(n->home));
 
 	if (floating != NULL) {
 		floating->desktop = dest;
@@ -1103,6 +1105,9 @@ bool shale_tree_move_toplevel_to_edge(struct shale_server *server, struct shale_
 		return false;
 	}
 
+	if (src != dest) {
+		memset(&moving->home, 0, sizeof(moving->home));
+	}
 	shale_presel_free(server, moving);
 	shale_unlink_from_tree(server, src, moving);
 	moving->parent = NULL;

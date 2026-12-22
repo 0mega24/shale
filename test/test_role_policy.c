@@ -189,9 +189,10 @@ static void run_merge(void) {
 	static const struct row row = {"merge", ROLE_POLICY_COLLAPSE, "main"};
 	static const char roles_1[2][64] = {"main", "side"};
 	static const char desks_1[2][64] = {"1", "1"};
+	static const char desks_3[2][64] = {"3", "3"};
 	struct shale_server s;
 	struct shale_output out[2];
-	struct shale_toplevel t[5];
+	struct shale_toplevel t[6];
 	struct shale_monitor *m[2];
 	setup_server(&s);
 	for (int i = 0; i < 2; i++) {
@@ -203,6 +204,7 @@ static void run_merge(void) {
 		snprintf(m[i]->desk->name, sizeof(m[i]->desk->name), "1");
 	}
 	shale_workspace_group_declare(&s, "1", roles_1, 2, desks_1);
+	shale_workspace_group_declare(&s, "3", roles_1, 2, desks_3);
 	add_window(&s, &t[0], m[0]);
 	add_window(&s, &t[1], m[1]);
 	add_window(&s, &t[2], m[1]);
@@ -210,7 +212,10 @@ static void run_merge(void) {
 	struct shale_desktop *side2 = shale_monitor_add_desktop(&s, m[1], "2"); /* no group */
 	m[1]->desk = side2;
 	add_window(&s, &t[3], m[1]);
+	m[1]->desk = shale_monitor_add_desktop(&s, m[1], "3");
+	add_window(&s, &t[5], m[1]);
 	m[1]->desk = side1;
+	struct shale_desktop *main3 = shale_monitor_add_desktop(&s, m[0], "3");
 	struct shale_desktop *main1 = m[0]->desk;
 	struct shale_desktop *main9 = shale_monitor_add_desktop(&s, m[0], "9");
 	m[0]->desk = main9;
@@ -228,8 +233,11 @@ static void run_merge(void) {
 	/* No shared group: spliced as before. */
 	CHECK(shale_toplevel_monitor(&s, &t[3]) == m[0] &&
 	      shale_node_owning_desktop(&s, t[3].node) == side2 && side2->monitor == m[0]);
-	/* A window the user moves out while collapsed stays out. */
+	/* A window the user moves out while collapsed stays out, also when it is the whole subtree.
+	 */
 	CHECK(shale_tree_move_toplevel_to_desktop(&s, &t[2], main9));
+	CHECK(shale_node_owning_desktop(&s, t[5].node) == main3);
+	CHECK(shale_tree_move_toplevel_to_desktop(&s, &t[5], main9));
 
 	out[1] = (struct shale_output){0};
 	m[1] = plug(&s, &row, &out[1], 1);
@@ -237,6 +245,7 @@ static void run_merge(void) {
 	CHECK(shale_toplevel_monitor(&s, &t[1]) == m[1] && m[1]->desk == side1);
 	CHECK(shale_node_owning_desktop(&s, t[1].node) == side1);
 	CHECK(shale_node_owning_desktop(&s, t[2].node) == main9);
+	CHECK(shale_node_owning_desktop(&s, t[5].node) == main9);
 	CHECK(shale_node_owning_desktop(&s, t[0].node) == main1);
 	CHECK(shale_toplevel_monitor(&s, &t[3]) == m[1]);
 	CHECK(t[1].node->home.role[0] == '\0');
