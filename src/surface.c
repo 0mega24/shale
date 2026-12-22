@@ -2488,6 +2488,8 @@ static void xdg_toplevel_destroy(struct wl_listener *listener, void *data) {
 	(void)data;
 	struct shale_toplevel *toplevel = wl_container_of(listener, toplevel, destroy);
 	unmanage_toplevel(toplevel);
+	/* The xdg_surface, and what a client made for it, can outlive the window. */
+	toplevel->xdg_toplevel->base->data = NULL;
 	wlr_xdg_toplevel_icon_v1_unref(toplevel->icon);
 	toplevel->icon = NULL;
 
@@ -2797,6 +2799,10 @@ static void popup_relative_destroy(struct wl_listener *listener, void *data) {
 	wl_list_remove(&popup->relative_destroy.link);
 	wl_list_init(&popup->relative_destroy.link);
 	popup->relative = NULL;
+	if (popup->tree == NULL) {
+		popup->xdg_popup->base->data =
+		    NULL; /* a nested popup goes with the parent's tree */
+	}
 	popup_sync_tree(popup);
 }
 
@@ -2809,9 +2815,13 @@ static void xdg_popup_destroy(struct wl_listener *listener, void *data) {
 	wl_list_remove(&popup->reposition.link);
 	wl_list_remove(&popup->relative_destroy.link);
 	wl_list_remove(&popup->link);
-	if (popup->tree != NULL) {
-		wlr_scene_node_destroy(&popup->tree->node);
+	/* The xdg_surface outlives the popup, and can get a new one. */
+	struct wlr_scene_tree *tree =
+	    popup->tree != NULL ? popup->tree : popup->xdg_popup->base->data;
+	if (tree != NULL) {
+		wlr_scene_node_destroy(&tree->node);
 	}
+	popup->xdg_popup->base->data = NULL;
 
 	free(popup);
 }
@@ -2836,15 +2846,17 @@ static void server_new_xdg_popup(struct wl_listener *listener, void *data) {
 	if (parent != NULL) {
 		parent_tree = parent->data;
 	}
+	if (parent_tree != NULL) {
+		popup->relative = parent_tree;
+		popup->relative_destroy.notify = popup_relative_destroy;
+		wl_signal_add(&parent_tree->node.events.destroy, &popup->relative_destroy);
+	}
 	/* Nested popups already sit inside their parent's popup tree. A tree
 	 * tagged with a toplevel keeps pointer lookup resolving to it. */
 	if (parent_tree != NULL && parent->role == WLR_XDG_SURFACE_ROLE_TOPLEVEL) {
 		popup->tree = wlr_scene_tree_create(shale_fx_layer(server, SHALE_FX_POPUP));
 		if (popup->tree != NULL) {
 			popup->tree->node.data = parent_tree->node.data;
-			popup->relative = parent_tree;
-			popup->relative_destroy.notify = popup_relative_destroy;
-			wl_signal_add(&parent_tree->node.events.destroy, &popup->relative_destroy);
 			parent_tree = popup->tree;
 			popup_sync_tree(popup);
 		}
