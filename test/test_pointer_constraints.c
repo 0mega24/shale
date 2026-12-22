@@ -108,6 +108,7 @@ int main(void) {
 	pixman_region32_union_rect(&server_surface->input_region, &server_surface->input_region, 0,
 				   0, 100, 100);
 	wlr_seat_pointer_notify_enter(server.seat, server_surface, 30, 30);
+	wlr_seat_keyboard_notify_enter(server.seat, server_surface, NULL, 0, NULL);
 	double dx = 100, dy = 0;
 	if (shale_constraints_motion(&server, &dx, &dy)) {
 		return 10;

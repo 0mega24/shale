@@ -247,6 +247,7 @@ with tempfile.TemporaryDirectory(prefix='shale-protocols-') as runtime:
                 # The hide fade of the other window ends in a rebase; let it end first.
                 wait_until(lambda: not any(w['visible'] for w in json.loads(ipc('query', '--windows'))
                                            if w['id'] == other_id), 5, 'other window hidden')
+                ipc('node', '-f', window['id'])
                 command('pointer-' + constraint)
                 ipc(*hide)
                 wait_until(released, 5, lambda: (hide, client_log.read_text()[-4000:]))

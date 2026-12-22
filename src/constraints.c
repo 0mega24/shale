@@ -16,7 +16,7 @@ struct shale_constraints {
 	struct constraint_entry *active;
 	struct wlr_surface *suspended;
 	struct wl_list entries;
-	struct wl_listener new_constraint, focus;
+	struct wl_listener new_constraint, focus, keyboard_focus;
 };
 static bool allowed(struct shale_server *s) {
 	return s->cursor && !s->session_locked && !s->easymotion.active &&
@@ -45,9 +45,16 @@ static void deactivate(struct shale_constraints *c, bool hint) {
 	}
 	wlr_pointer_constraint_v1_send_deactivated(constraint);
 }
+static struct wlr_surface *root(struct wlr_surface *surface) {
+	return surface ? wlr_surface_get_root_surface(surface) : NULL;
+}
 static void refresh(struct shale_constraints *c) {
 	struct shale_server *s = c->server;
 	struct wlr_surface *surface = s->seat->pointer_state.focused_surface;
+	/* Without the keyboard a window may not hold the pointer: the user went to another one. */
+	if (root(surface) != root(s->seat->keyboard_state.focused_surface)) {
+		surface = NULL;
+	}
 	if (c->active && (!allowed(s) || c->active->constraint->surface != surface)) {
 		deactivate(c, false);
 	}
@@ -129,6 +136,11 @@ static void focus_changed(struct wl_listener *listener, void *data) {
 	}
 	refresh(c);
 }
+static void keyboard_focus_changed(struct wl_listener *listener, void *data) {
+	(void)data;
+	struct shale_constraints *c = wl_container_of(listener, c, keyboard_focus);
+	refresh(c);
+}
 void shale_constraints_release(struct shale_server *s) {
 	if (!s->constraints) {
 		return;
@@ -172,6 +184,8 @@ bool shale_constraints_init(struct shale_server *s) {
 	wl_signal_add(&c->manager->events.new_constraint, &c->new_constraint);
 	c->focus.notify = focus_changed;
 	wl_signal_add(&s->seat->pointer_state.events.focus_change, &c->focus);
+	c->keyboard_focus.notify = keyboard_focus_changed;
+	wl_signal_add(&s->seat->keyboard_state.events.focus_change, &c->keyboard_focus);
 	return true;
 }
 void shale_constraints_finish(struct shale_server *s) {
@@ -186,6 +200,7 @@ void shale_constraints_finish(struct shale_server *s) {
 	}
 	wl_list_remove(&c->new_constraint.link);
 	wl_list_remove(&c->focus.link);
+	wl_list_remove(&c->keyboard_focus.link);
 	free(c);
 	s->constraints = NULL;
 }
