@@ -202,7 +202,12 @@ bool shale_input_reconfigure(struct shale_server *s) {
 	struct shale_keyboard *keyboard;
 	wl_list_for_each(keyboard, &s->keyboards, link) {
 		if (!wlr_input_device_get_virtual_keyboard(&keyboard->wlr_keyboard->base)) {
+			// Setting a keymap clears the locks; a reload must not undo the user's own.
+			struct wlr_keyboard_modifiers *m = &keyboard->wlr_keyboard->modifiers;
+			uint32_t locked = m->locked;
 			wlr_keyboard_set_keymap(keyboard->wlr_keyboard, keymap);
+			wlr_keyboard_notify_modifiers(keyboard->wlr_keyboard, m->depressed,
+						      m->latched, locked, m->group);
 		}
 		wlr_keyboard_set_repeat_info(keyboard->wlr_keyboard, rate, delay);
 	}
