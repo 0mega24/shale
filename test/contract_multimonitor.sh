@@ -264,6 +264,21 @@ case "$out" in
 	*) ;;
 esac
 
+# shale-l8mv: a change shows at once on a monitor without the focus.
+sizes() { # of the two windows there
+	"$SHALEC_BIN" query --windows | python3 -c '
+import json, sys
+print(*sorted("%dx%d" % (w["rectangle"]["width"], w["rectangle"]["height"]) for w in json.load(sys.stdin)))
+'
+}
+start=$(sizes)
+"$SHALEC_BIN" config window_gap 40 || fail "config window_gap 40 failed"
+[ "$(sizes)" != "$start" ] || fail "config window_gap did not change the layout of the other monitor: $start"
+"$SHALEC_BIN" wm --restart || fail "wm --restart failed"
+[ "$(sizes)" = "$start" ] || fail "wm --restart did not change the layout of the other monitor: $(sizes), not $start"
+"$SHALEC_BIN" node "$nid" -r 0.3 || fail "node $nid -r on the other monitor failed"
+[ "$(sizes)" != "$start" ] || fail "node -r did not change the layout of the other monitor: $start"
+
 "$SHALEC_BIN" monitor -f next || fail "monitor -f next before moving original node back failed"
 "$SHALEC_BIN" node -f "$nid" || fail "node -f $nid before moving back failed"
 "$SHALEC_BIN" node -m prev || fail "node -m prev failed"

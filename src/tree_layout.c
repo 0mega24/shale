@@ -561,5 +561,12 @@ void shale_tree_relayout_monitor(struct shale_server *server, struct shale_monit
 }
 
 void shale_tree_relayout(struct shale_server *server) {
-	shale_tree_relayout_monitor(server, shale_focused_monitor(server));
+	for (struct shale_monitor *m = server->mon_head; m != NULL; m = m->next) {
+		shale_tree_relayout_monitor(server, m);
+	}
+}
+
+void shale_tree_relayout_node(struct shale_server *server, struct shale_node *n) {
+	struct shale_desktop *d = shale_node_owning_desktop(server, n);
+	shale_tree_relayout_monitor(server, d != NULL ? d->monitor : NULL);
 }

@@ -1236,7 +1236,7 @@ bool shale_desktop_focus(struct shale_server *server, struct shale_desktop *d) {
 	set_desktop_visible(server, d, true);
 	shale_protocols_update_idle(server);
 	server->mon = m;
-	shale_tree_relayout(server);
+	shale_tree_relayout_monitor(server, m);
 	/* Set the active desktop first: focusing a client also activates its
 	 * desktop, and must take the unchanged-desktop path above. */
 	focus_desktop_window(server, d);
@@ -1434,7 +1434,7 @@ bool shale_desktop_remove(struct shale_server *server, struct shale_desktop *d, 
 	free(d);
 	server->mon = m;
 	shale_pointer_follow(server, false);
-	shale_tree_relayout(server);
+	shale_tree_relayout_monitor(server, m);
 	return true;
 }
 
