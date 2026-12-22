@@ -43,6 +43,7 @@ for m in json.load(sys.stdin):
 			gf_focused=$("$SHALEC_BIN" query -M -m focused)
 			[ "$gf_focused" = "$gf_from" ] ||
 				fail "group_activate_focus: $gf_group from $gf_from focused $gf_focused"
+			wait_until "group_activate_focus: $gf_group from $gf_from" 3 focus_valid
 			# The middle monitor is a member only of gf-pop.
 			case "$gf_group" in
 			gf-pop) ;;

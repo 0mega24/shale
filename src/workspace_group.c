@@ -419,19 +419,10 @@ void shale_workspace_role_collapse(struct shale_server *server, struct shale_mon
 			snprintf(d->role, sizeof(d->role), "%s", role_name);
 		}
 	}
-	struct shale_toplevel *focused = server->focused_toplevel;
-	struct shale_monitor *focused_mon = shale_toplevel_monitor(server, focused);
 	if (!permanent && graft_into_peers(server, m, role_name, dest)) {
 		shale_monitor_update_desktop_ownership(server, dest);
 	}
 	shale_monitor_hand_over(server, m, dest, !permanent);
-	/* A focused window that moved into a shown desktop of dest stays focused. */
-	if (focused != NULL && focused_mon == m &&
-	    shale_toplevel_monitor(server, focused) == dest && focused->scene_tree != NULL &&
-	    focused->scene_tree->node.enabled && !shale_toplevel_hiding(focused)) {
-		server->mon = dest;
-		shale_focus_toplevel(focused, shale_toplevel_surface(focused));
-	}
 
 	uint32_t dest_id = dest->id;
 	shale_monitor_unlink(server, m);
@@ -517,6 +508,7 @@ bool shale_workspace_role_reclaim(struct shale_server *server, const char *role_
 
 	role->collapsed = false;
 	clear_home_tags(server, role_name);
+	shale_refocus(server);
 
 	struct shale_event e = {0};
 	e.type = EVENT_ROLE_RESTORE;
@@ -587,6 +579,7 @@ bool shale_workspace_group_activate(struct shale_server *server,
 		shale_desktop_focus(server, pair_desktop[i]);
 	}
 	shale_desktop_focus(server, keep);
+	shale_refocus(server);
 
 	return true;
 }

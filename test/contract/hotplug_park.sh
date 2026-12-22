@@ -39,6 +39,7 @@ assert d["focused"] and d["visible"] and d["monitor"]["name"] != os.environ["PAR
 '
 	}
 	wait_until "hotplug_park: windows after park" 3 park_windows_ok
+	wait_until "hotplug_park: focus after park" 3 focus_valid
 
 	# The parked monitor comes back with its windows shown, then parks again for the cleanup.
 	kill -USR2 "$SHALE_PID" || fail "hotplug_park: SIGUSR2 failed"
@@ -50,6 +51,7 @@ assert w["ParkB"]["visible"], w["ParkB"]
 '
 	}
 	wait_until "hotplug_park: replug" 3 park_replug_ok
+	wait_until "hotplug_park: focus after replug" 3 focus_valid
 	kill -HUP "$SHALE_PID" || fail "hotplug_park: second SIGHUP failed"
 	wait_until "hotplug_park: role park-focus never parked again" 5 role_parked
 
