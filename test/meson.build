@@ -394,6 +394,7 @@ if wayland_client.found()
   # A contract_* family shares one compositor, so it names every fragment it needs.
   slow_listen = shared_library('slow_listen', 'slow_listen.c')
   fail_backend_start = shared_library('fail_backend_start', 'fail_backend_start.c')
+  fake_edid = shared_library('fake_edid', 'fake_edid.c', dependencies: [wlroots])
   contract_bins = {
     'HEADLESS_CLIENT_BIN': headless_client_exe,
     'INPUT_DRIVER_BIN': input_driver_exe,
@@ -405,6 +406,7 @@ if wayland_client.found()
     'SECURITY_CONTEXT_CLIENT_BIN': security_context_client_exe,
     'SLOW_LISTEN_SO': slow_listen,
     'FAIL_BACKEND_START_SO': fail_backend_start,
+    'FAKE_EDID_SO': fake_edid,
   }
   headless = ['HEADLESS_CLIENT_BIN']
   contract_families = {
@@ -442,7 +444,7 @@ if wayland_client.found()
     {'name': 'session_lock_contract', 'prog': 'session_lock_contract.py',
      'bins': headless + ['LOCK_CLIENT_BIN', 'SCREENCOPY_CLIENT_BIN', 'EXT_IMAGE_COPY_CLIENT_BIN']},
     {'name': 'exit_check_contract', 'prog': 'exit_check_contract.sh', 'bins': []},
-    {'name': 'contract_multimonitor', 'prog': 'contract_multimonitor.sh', 'bins': headless},
+    {'name': 'contract_multimonitor', 'prog': 'contract_multimonitor.sh', 'bins': headless + ['FAKE_EDID_SO']},
     {'name': 'contract_three_monitor', 'prog': 'contract_three_monitor.sh', 'bins': headless},
     {'name': 'contract_restart_cleanup', 'prog': 'contract_restart_cleanup.sh', 'bins': []},
     {'name': 'contract_startup_config_error', 'prog': 'contract_startup_config_error.sh', 'bins': []},

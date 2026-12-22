@@ -673,8 +673,9 @@ live logical monitor.
 
 `name` is the logical, identity-stable name (§11) if one was assigned via
 `monitor -n` against an identity selector, else it defaults to
-`connector`. External tools that want replug-stable targeting (wallpaper
-spawners, status bars) should key off `name`, not `connector`.
+`connector`, and follows it after a replug on another connector. External
+tools that want replug-stable targeting (wallpaper spawners, status bars)
+should assign a `name` and key off it, not `connector`.
 
 ### Event catalogue
 
@@ -857,7 +858,11 @@ the connected display's EDID). This identity is exposed:
 A monitor missing usable EDID fields (rare, but real for some KVMs/
 adapters) falls back to `unknown:unknown:<connector-name>` as its
 identity — stable within one boot, not guaranteed stable across a cable
-move, which is the honest limit of what EDID-less hardware allows.
+move, which is the honest limit of what EDID-less hardware allows. A monitor
+with no serial gets `<MAKE>:<MODEL>:<connector-name>`, with the same limit: on
+another connector it is a new monitor. Its windows then stay where the unplug
+put them; a role with the `park` policy keeps them until the old connector is
+back or `group -m` moves the role.
 
 The identity is cached on the logical monitor rather than borrowed only from
 the current `wlr_output`. This matters during a VT switch: wlroots destroys

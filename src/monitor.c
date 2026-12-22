@@ -211,7 +211,12 @@ struct shale_monitor *shale_monitor_bind_output(struct shale_server *server,
 		}
 	}
 	output->monitor_resumed = m->session_suspended;
+	/* A dock gives a monitor another connector. Its name follows, unless the user gave one. */
+	bool named_by_connector = m->connector[0] != '\0' && strcmp(m->name, m->connector) == 0;
 	cache_output_identity(m, output, name);
+	if (named_by_connector) {
+		snprintf(m->name, sizeof(m->name), "%s", m->connector);
+	}
 	m->session_suspended = false;
 	m->output = output;
 	output->monitor = m;
