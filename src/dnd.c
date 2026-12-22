@@ -165,9 +165,11 @@ static void requested(struct wl_listener *listener, void *data) {
 		       s->overview.phase == SHALE_OVERVIEW_HIDDEN && !s->easymotion.active;
 	bool pointer = allowed && wlr_seat_validate_pointer_grab_serial(dnd->seat, event->origin,
 									event->serial);
+	/* The finger of the serial can be up when the request comes, and a later one down. */
 	bool touch =
 	    !pointer && allowed &&
-	    wlr_seat_validate_touch_grab_serial(dnd->seat, event->origin, event->serial, &point);
+	    wlr_seat_validate_touch_grab_serial(dnd->seat, event->origin, event->serial, &point) &&
+	    point->touch_id == (int32_t)dnd->seat->touch_state.grab_id;
 	if (!pointer && !touch) {
 		if (event->drag->source) {
 			wlr_data_source_destroy(event->drag->source);
