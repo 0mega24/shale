@@ -13,6 +13,7 @@ CONFIG = f'''
 config("border_width", {BORDER})
 config("corner.radius", {RADIUS})
 config("window_gap", {GAP})
+config("animation.profile", "none")
 config("focused_border_color", "#FF0000")
 config("normal_border_color", "#FF0000")
 '''
