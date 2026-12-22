@@ -109,6 +109,19 @@ bool shale_touch_press_held(struct shale_server *server) {
 	return false;
 }
 
+/* The client loses all its contacts. wlroots does not end the drag that one of them holds. */
+static void cancel_client(struct shale_server *server, struct wlr_seat_client *client) {
+	struct wlr_drag *drag = server->seat->drag;
+	if (drag != NULL && drag->grab_type == WLR_DRAG_GRAB_KEYBOARD_TOUCH) {
+		struct wlr_touch_point *finger =
+		    wlr_seat_touch_get_point(server->seat, drag->grab_touch_id);
+		if (finger != NULL && finger->client == client) {
+			shale_drag_cancel(drag);
+		}
+	}
+	wlr_seat_touch_notify_cancel(server->seat, client);
+}
+
 bool shale_touch_claim_press(struct shale_server *server, struct wlr_surface *surface,
 			     uint32_t serial) {
 	struct wlr_touch_point *contact;
@@ -119,7 +132,7 @@ bool shale_touch_claim_press(struct shale_server *server, struct wlr_surface *su
 	if (point == NULL) {
 		return false;
 	}
-	wlr_seat_touch_notify_cancel(server->seat, contact->client);
+	cancel_client(server, contact->client);
 	wlr_seat_pointer_clear_focus(server->seat);
 	wlr_cursor_warp_closest(server->cursor, NULL, point->last_lx, point->last_ly);
 	point->mode = SHALE_TOUCH_CONTACT_DRAGGING;
@@ -371,7 +384,7 @@ static void cursor_touch_cancel(struct wl_listener *listener, void *data) {
 			struct wlr_seat_client *seat_client =
 			    seat_client_for_surface(server, point->surface);
 			if (seat_client != NULL) {
-				wlr_seat_touch_notify_cancel(server->seat, seat_client);
+				cancel_client(server, seat_client);
 			}
 		}
 		break;
