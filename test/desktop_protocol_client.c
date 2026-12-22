@@ -1874,16 +1874,13 @@ int main(void) {
 	xdg_surface_add_listener(xdg_surface, &xdg_surface_listener, NULL);
 	struct xdg_toplevel *toplevel = xdg_surface_get_toplevel(xdg_surface);
 	xdg_toplevel_add_listener(toplevel, &xdg_toplevel_listener, NULL);
-	struct zxdg_toplevel_decoration_v1 *initial_decoration = NULL;
-	if (getenv("SHALE_TEST_DECORATION")) {
-		REQUIRE(decoration_manager);
-		initial_decoration = zxdg_decoration_manager_v1_get_toplevel_decoration(
-		    decoration_manager, toplevel);
-		zxdg_toplevel_decoration_v1_add_listener(initial_decoration, &decoration_listener,
-							 NULL);
-		zxdg_toplevel_decoration_v1_set_mode(initial_decoration,
-						     ZXDG_TOPLEVEL_DECORATION_V1_MODE_CLIENT_SIDE);
-	}
+	/* Real applications have a decoration object, so this client has one in every case. */
+	REQUIRE(decoration_manager);
+	struct zxdg_toplevel_decoration_v1 *initial_decoration =
+	    zxdg_decoration_manager_v1_get_toplevel_decoration(decoration_manager, toplevel);
+	zxdg_toplevel_decoration_v1_add_listener(initial_decoration, &decoration_listener, NULL);
+	zxdg_toplevel_decoration_v1_set_mode(initial_decoration,
+					     ZXDG_TOPLEVEL_DECORATION_V1_MODE_CLIENT_SIDE);
 	if (getenv("SHALE_NONMODAL_DIALOG")) {
 		REQUIRE(dialog_manager);
 		test_dialog = xdg_wm_dialog_v1_get_xdg_dialog(dialog_manager, toplevel);

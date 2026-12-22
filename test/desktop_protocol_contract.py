@@ -108,7 +108,7 @@ with tempfile.TemporaryDirectory(prefix='shale-protocols-') as runtime:
         compositor = start_shale(env, log)
         processes.append(compositor)
         ipc('monitor', '-f', 'HEADLESS-1')
-        client, client_log = start('DESKTOP_PROTOCOL_CLIENT_BIN', 'client', {'SHALE_INITIAL_FULLSCREEN': '1'} if case == 'initial-fullscreen' else {'SHALE_TEST_DECORATION': '1'} if case == 'decoration' else {'SHALE_NONMODAL_DIALOG': '1'} if case == 'dialog-default' else {'SHALE_TRANSIENT_CLICK_DELAY_MS': '2500'} if case == 'transient-animated' else None)
+        client, client_log = start('DESKTOP_PROTOCOL_CLIENT_BIN', 'client', {'SHALE_INITIAL_FULLSCREEN': '1'} if case == 'initial-fullscreen' else {'SHALE_NONMODAL_DIALOG': '1'} if case == 'dialog-default' else {'SHALE_TRANSIENT_CLICK_DELAY_MS': '2500'} if case == 'transient-animated' else None)
         wait_for(client, client_log, 'ready')
         assert case in {'all', 'pointer-constraint', 'underscan', 'content-crop', 'workspace-focus', 'shell-map', 'clipboard', 'primary', 'foreign',
                         'xdg-shell', 'power', 'idle', 'bell', 'registry',
@@ -306,6 +306,14 @@ with tempfile.TemporaryDirectory(prefix='shale-protocols-') as runtime:
             assert abs(monitor['scale'] - 1.5) < 1e-6, monitor
         if case in ('subsurface', 'viewport', 'fractional-scale', 'single-pixel', 'alpha', 'presentation', 'decoration', 'kde-decoration'):
             command(case)
+        if case == 'decoration':
+            # A client that is killed, or that exits, leaves its window and its decoration to the
+            # compositor. The client of this case destroyed the decoration first (shale-wkgf).
+            for end in ('kill', 'quit'):
+                other, other_log = start('DESKTOP_PROTOCOL_CLIENT_BIN', end)
+                wait_for(other, other_log, 'ready')
+                other.kill() if end == 'kill' else other.communicate('quit\n', timeout=5)
+                wait_until(lambda: len(json.loads(ipc('query', '--windows'))) == 1, 5, end)
         if case == 'fractional-scale':
             assert 'preferred-scale=180\n' in client_log.read_text(), client_log.read_text()[-2000:]
         if case in ('all', 'cursor-shape'):

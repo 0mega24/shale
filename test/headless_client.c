@@ -12,6 +12,7 @@
 #include <wayland-client.h>
 
 #include "pointer-constraints-unstable-v1-client-protocol.h"
+#include "xdg-decoration-unstable-v1-client-protocol.h"
 #include "xdg-shell-client-protocol.h"
 
 static struct wl_compositor *compositor;
@@ -30,6 +31,7 @@ static struct wl_seat *seat;
 static struct wl_pointer *seat_pointer;
 static const char *pointer_action; /* SHALE_HEADLESS_POINTER */
 static struct zwp_pointer_constraints_v1 *constraints;
+static struct zxdg_decoration_manager_v1 *decoration_manager;
 
 static void benchmark_frame_done(void *data, struct wl_callback *callback, uint32_t time) {
 	(void)time;
@@ -234,6 +236,9 @@ static void registry_global(void *data, struct wl_registry *registry, uint32_t n
 	} else if (strcmp(interface, zwp_pointer_constraints_v1_interface.name) == 0) {
 		constraints =
 		    wl_registry_bind(registry, name, &zwp_pointer_constraints_v1_interface, 1);
+	} else if (strcmp(interface, zxdg_decoration_manager_v1_interface.name) == 0) {
+		decoration_manager =
+		    wl_registry_bind(registry, name, &zxdg_decoration_manager_v1_interface, 1);
 	}
 }
 
@@ -351,6 +356,13 @@ int main(void) {
 	xdg_surface_add_listener(xdg_surface, &xdg_surface_listener, &configured);
 	struct xdg_toplevel *toplevel = xdg_surface_get_toplevel(xdg_surface);
 	xdg_toplevel_add_listener(toplevel, &xdg_toplevel_listener, NULL);
+	/* As real applications do; a client that is killed leaves it to the compositor
+	 * (shale-wkgf). */
+	struct zxdg_toplevel_decoration_v1 *decoration = NULL;
+	if (decoration_manager != NULL) {
+		decoration = zxdg_decoration_manager_v1_get_toplevel_decoration(decoration_manager,
+										toplevel);
+	}
 	const char *title = getenv("SHALE_HEADLESS_TITLE");
 	const char *app_id = getenv("SHALE_HEADLESS_APP_ID");
 	xdg_toplevel_set_title(toplevel, title != NULL ? title : "shale-contract-test");
@@ -603,6 +615,9 @@ int main(void) {
 	wl_surface_attach(surface, NULL, 0, 0);
 	wl_surface_commit(surface);
 	wl_display_roundtrip(display);
+	if (decoration != NULL) {
+		zxdg_toplevel_decoration_v1_destroy(decoration);
+	}
 	xdg_toplevel_destroy(toplevel);
 	xdg_surface_destroy(xdg_surface);
 	wl_surface_destroy(surface);

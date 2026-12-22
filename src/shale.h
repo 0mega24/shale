@@ -998,7 +998,6 @@ struct shale_toplevel {
 	struct shale_scratchpad_entry *scratchpad_entry;
 	struct shale_floating_entry *floating_entry;
 	struct wlr_xdg_toplevel *xdg_toplevel;
-	struct wlr_xdg_toplevel_decoration_v1 *xdg_decoration;
 	struct wlr_xwayland_surface *xwayland_surface;
 	struct wlr_foreign_toplevel_handle_v1 *foreign_handle;
 	struct wlr_ext_foreign_toplevel_handle_v1 *ext_foreign_handle;

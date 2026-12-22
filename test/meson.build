@@ -185,6 +185,9 @@ if wayland_client.found()
       input: protocol[1], output: protocol[0] + '-protocol-client.c',
       command: [wayland_scanner, 'private-code', '@INPUT@', '@OUTPUT@'],
     )
+    if protocol[0] == 'xdg-decoration-unstable-v1'
+      decoration_client = [desktop_protocol_generated[-2], desktop_protocol_generated[-1]]
+    endif
   endforeach
   xdg_shell_client_h = custom_target(
     'xdg-shell-client-protocol.h',
@@ -217,7 +220,8 @@ if wayland_client.found()
   desktop_protocol_generated += [tablet_client_h, tablet_client_c]
   headless_client_exe = executable(
     'headless_client',
-    files('headless_client.c') + [xdg_shell_client_h, xdg_shell_client_c, constraint_client_h, constraint_client_c],
+    files('headless_client.c') + decoration_client +
+      [xdg_shell_client_h, xdg_shell_client_c, constraint_client_h, constraint_client_c],
     dependencies: [wayland_client],
   )
   layer_shell_client_exe = executable(
