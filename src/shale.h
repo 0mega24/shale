@@ -1603,6 +1603,9 @@ void shale_apply_layout(struct shale_server *server, struct shale_node *n, struc
 void shale_tree_relayout(struct shale_server *server);
 void shale_tree_relayout_monitor(struct shale_server *server, struct shale_monitor *m);
 void shale_scene_restack(struct shale_server *server);
+/* The fullscreen window in front of toplevel on its desktop, or NULL. */
+struct shale_toplevel *shale_toplevel_covered_by(struct shale_server *server,
+						 struct shale_toplevel *toplevel);
 void shale_tree_insert_toplevel(struct shale_server *server, struct shale_toplevel *toplevel);
 void shale_tree_insert_toplevel_on_desktop(struct shale_server *server,
 					   struct shale_toplevel *toplevel,
