@@ -534,10 +534,10 @@ static struct ipc_response exec_node(struct shale_server *server,
 			}
 			break;
 		case NACT_RATIO:
-			if (target == NULL || target->parent == NULL) {
+			if (target == NULL || shale_node_outer(target)->parent == NULL) {
 				return resp_err("node has no parent to set a ratio on");
 			}
-			target->parent->split_ratio = act->d1;
+			shale_node_outer(target)->parent->split_ratio = act->d1;
 			shale_tree_relayout(server);
 			break;
 		case NACT_MOVE:
@@ -675,8 +675,9 @@ static struct ipc_response exec_node(struct shale_server *server,
 			} else if (act->kind == NACT_BALANCE) {
 				shale_balance_tree(tree);
 			} else {
-				bool parent = shale_is_leaf(tree) && tree->parent != NULL;
-				shale_flip_tree(parent ? tree->parent : tree,
+				struct shale_node *split = shale_node_outer(tree)->parent;
+				bool parent = shale_is_leaf(tree) && split != NULL;
+				shale_flip_tree(parent ? split : tree,
 						(enum shale_flip)act->ivalue);
 			}
 			struct shale_desktop *d = shale_node_owning_desktop(server, tree);
@@ -807,7 +808,7 @@ static struct ipc_response exec_desktop(struct shale_server *server,
 			break;
 		}
 		case DACT_RESET:
-			if (target->root != NULL) {
+			if (shale_first_extrema(target->root) != NULL) {
 				return resp_err("desktop is not empty, cannot reset");
 			}
 			shale_tree_insert_void(server, target, NULL);
@@ -818,7 +819,8 @@ static struct ipc_response exec_desktop(struct shale_server *server,
 			    act->sel.ref == SEL_FOCUSED && target != shale_focused_desktop(server);
 			struct shale_node *leaf =
 			    own_leaf ? NULL : ipc_selector_resolve_node(server, &act->sel);
-			if (leaf == NULL && !own_leaf && target->root != NULL) {
+			if (leaf == NULL && !own_leaf &&
+			    shale_first_extrema(target->root) != NULL) {
 				return resp_err("no matching node");
 			}
 			if (!shale_tree_insert_void(server, target, leaf)) {

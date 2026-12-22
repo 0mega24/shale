@@ -524,7 +524,7 @@ static bool on_ring(struct shale_desktop *const *ring, int count, const struct s
 static void merge_desktop(struct shale_server *server, struct shale_desktop *d,
 			  struct shale_desktop *dest) {
 	bool shown = d->monitor->desk == d;
-	bool take_focus = shown || dest->root == NULL;
+	bool take_focus = shown || shale_first_extrema(dest->root) == NULL;
 	struct shale_floating_entry *entry;
 	wl_list_for_each(entry, &server->floating.entries, link) {
 		if (entry->desktop == d) {
@@ -1070,6 +1070,7 @@ static void release_monitor(struct shale_server *server, struct shale_monitor *m
 	if (m->role[0] != '\0') {
 		struct shale_monitor_role *role = shale_monitor_role_find_by_name(server, m->role);
 		if (role != NULL) {
+			shale_tree_drop_places(server, m);
 			switch (shale_monitor_role_get_policy(role)) {
 			case ROLE_POLICY_PARK:
 				shale_workspace_role_park(server, m);

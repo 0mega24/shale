@@ -100,52 +100,61 @@ struct shale_node *shale_brother_tree(struct shale_node *n) {
 	}
 }
 
+bool shale_node_has_space(struct shale_node *n) {
+	if (shale_is_leaf(n)) {
+		return n->place_of == NULL || (n->place_of->state == NODE_FULLSCREEN &&
+					       n->place_of->fullscreen_from_tiled);
+	}
+	return shale_node_has_space(n->first_child) || shale_node_has_space(n->second_child);
+}
+
+struct shale_node *shale_node_outer(struct shale_node *n) {
+	while (n->parent != NULL && !shale_node_has_space(shale_brother_tree(n))) {
+		n = n->parent;
+	}
+	return n;
+}
+
 struct shale_node *shale_first_extrema(struct shale_node *n) {
-	if (n == NULL) {
+	if (n == NULL || n->place_of != NULL) {
 		return NULL;
 	} else if (n->first_child == NULL) {
 		return n;
-	} else {
-		return shale_first_extrema(n->first_child);
 	}
+	struct shale_node *leaf = shale_first_extrema(n->first_child);
+	return leaf != NULL ? leaf : shale_first_extrema(n->second_child);
 }
 
 struct shale_node *shale_second_extrema(struct shale_node *n) {
-	if (n == NULL) {
+	if (n == NULL || n->place_of != NULL) {
 		return NULL;
 	} else if (n->second_child == NULL) {
 		return n;
-	} else {
-		return shale_second_extrema(n->second_child);
 	}
+	struct shale_node *leaf = shale_second_extrema(n->second_child);
+	return leaf != NULL ? leaf : shale_second_extrema(n->first_child);
 }
 
 struct shale_node *shale_next_leaf(struct shale_node *n, const struct shale_node *r) {
-	if (n == NULL) {
-		return NULL;
+	for (; n != NULL && n != r; n = n->parent) {
+		struct shale_node *leaf =
+		    shale_is_first_child(n) ? shale_first_extrema(n->parent->second_child) : NULL;
+		if (leaf != NULL) {
+			return leaf;
+		}
 	}
-	struct shale_node *p = n;
-	while (shale_is_second_child(p) && p != r) {
-		p = p->parent;
-	}
-	if (p == r) {
-		return NULL;
-	}
-	return shale_first_extrema(p->parent->second_child);
+	return NULL;
 }
 
 struct shale_node *shale_prev_leaf(struct shale_node *n, const struct shale_node *r) {
-	if (n == NULL) {
-		return NULL;
+	for (; n != NULL && n != r; n = n->parent) {
+		struct shale_node *leaf =
+		    shale_is_second_child(n) ? shale_second_extrema(n->parent->first_child) : NULL;
+		if (leaf != NULL) {
+			return leaf;
+		}
 	}
-	struct shale_node *p = n;
-	while (shale_is_first_child(p) && p != r) {
-		p = p->parent;
-	}
-	if (p == r) {
-		return NULL;
-	}
-	return shale_second_extrema(p->parent->first_child);
+	return NULL;
 }
 
 void shale_rotate_tree(struct shale_node *n, int deg) {
@@ -203,7 +212,7 @@ int shale_balance_tree(struct shale_node *n) {
 	if (n == NULL) {
 		return 0;
 	} else if (shale_is_leaf(n)) {
-		return 1;
+		return shale_node_has_space(n) ? 1 : 0;
 	} else {
 		int b1 = shale_balance_tree(n->first_child);
 		int b2 = shale_balance_tree(n->second_child);
@@ -447,6 +456,16 @@ struct shale_desktop *shale_node_owning_desktop(struct shale_server *server, str
 	return NULL;
 }
 
+/* A pointer resize can hold the split. */
+static void end_resize(struct shale_server *server, const struct shale_node *split) {
+	if (server->resize_fence_v == split) {
+		server->resize_fence_v = NULL;
+	}
+	if (server->resize_fence_h == split) {
+		server->resize_fence_h = NULL;
+	}
+}
+
 /* The detached node survives, but its preselection and parent are freed and root can change. */
 void shale_unlink_from_tree(struct shale_server *server, struct shale_desktop *d,
 			    struct shale_node *n) {
@@ -462,6 +481,7 @@ void shale_unlink_from_tree(struct shale_server *server, struct shale_desktop *d
 	struct shale_node *b = shale_brother_tree(n);
 	struct shale_node *g = p->parent;
 
+	end_resize(server, shale_node_outer(n)->parent);
 	b->parent = g;
 	if (g != NULL) {
 		if (shale_is_first_child(p)) {
@@ -480,18 +500,76 @@ void shale_unlink_from_tree(struct shale_server *server, struct shale_desktop *d
 		b->home = p->home;
 	}
 	shale_presel_free(server, p);
-	/* A pointer resize can hold p. */
-	if (server->resize_fence_v == p) {
-		server->resize_fence_v = NULL;
-	}
-	if (server->resize_fence_h == p) {
-		server->resize_fence_h = NULL;
-	}
+	end_resize(server, p);
 	free(p);
 
 	if (d->focus == n) {
 		struct shale_toplevel *recent = shale_focus_history(server, d, n->client, true);
 		d->focus = recent != NULL ? recent->node : shale_first_extrema(b);
+		if (d->focus == NULL) {
+			d->focus = shale_first_extrema(d->root); /* b has only places */
+		}
+	}
+}
+
+static void replace_node(struct shale_desktop *d, struct shale_node *old, struct shale_node *n) {
+	n->parent = old->parent;
+	if (old->parent == NULL) {
+		d->root = n;
+	} else if (shale_is_first_child(old)) {
+		old->parent->first_child = n;
+	} else {
+		old->parent->second_child = n;
+	}
+	old->parent = NULL;
+}
+
+/* Take the window out of the tree and keep its place. Its state is set before, because that says
+ * whether the place has space. */
+static void leave_place(struct shale_server *server, struct shale_toplevel *toplevel) {
+	struct shale_node *n = toplevel->node;
+	struct shale_desktop *d = shale_node_owning_desktop(server, n);
+	if (d == NULL) {
+		return;
+	}
+	n->saved_geometry = n->rectangle;
+	shale_presel_free(server, n);
+	n->place = shale_make_node(server);
+	n->place->place_of = n;
+	n->place->rectangle = n->rectangle;
+	replace_node(d, n, n->place);
+	end_resize(server, shale_node_outer(n->place)->parent);
+	if (d->focus == n) {
+		struct shale_toplevel *recent = shale_focus_history(server, d, toplevel, true);
+		d->focus = recent != NULL ? recent->node : shale_first_extrema(d->root);
+	}
+	shale_tree_relayout_monitor(server, d->monitor);
+}
+
+static void drop_place(struct shale_server *server, struct shale_node *n) {
+	struct shale_node *place = n->place;
+	if (place == NULL) {
+		return;
+	}
+	struct shale_desktop *d = shale_node_owning_desktop(server, place);
+	bool had_space = shale_node_has_space(place);
+	n->place = NULL;
+	shale_unlink_from_tree(server, d, place);
+	free(place);
+	if (had_space) {
+		shale_tree_relayout_monitor(server, d->monitor);
+	}
+}
+
+void shale_tree_drop_places(struct shale_server *server, struct shale_monitor *m) {
+	struct shale_floating_entry *entry;
+	wl_list_for_each(entry, &server->floating.entries, link) {
+		struct shale_node *n = entry->toplevel->node;
+		if (n != NULL && n->place != NULL &&
+		    (entry->desktop == NULL || (m != NULL && entry->desktop->monitor == m) ||
+		     shale_node_owning_desktop(server, n->place) != entry->desktop)) {
+			drop_place(server, n);
+		}
 	}
 }
 
@@ -511,6 +589,9 @@ void shale_tree_graft_subtree(struct shale_server *server, struct shale_desktop 
 	d->root->parent = c;
 	r->parent = c;
 	d->root = c;
+	if (d->focus == NULL) {
+		d->focus = shale_first_extrema(r);
+	}
 }
 
 /* Cut the subtree r out of d, leaving r parentless. */
@@ -661,7 +742,8 @@ void shale_tree_insert_toplevel_on_desktop(struct shale_server *server,
 		return;
 	}
 
-	if (f != NULL && shale_is_leaf(f) && f->client == NULL && d->root == f) {
+	if (f != NULL && f->client == NULL && shale_first_extrema(d->root) == f &&
+	    shale_second_extrema(d->root) == f) {
 		f->client = toplevel;
 		toplevel->node = f;
 		shale_tree_relayout_monitor(server, d->monitor);
@@ -758,8 +840,8 @@ bool shale_tree_float_toplevel(struct shale_server *server, struct shale_topleve
 	}
 
 	struct shale_desktop *owner = shale_node_owning_desktop(server, n);
-	shale_tree_detach_toplevel(server, toplevel);
 	n->state = NODE_FLOATING;
+	leave_place(server, toplevel);
 	if (owner == NULL) {
 		owner = shale_focused_desktop(server);
 	}
@@ -793,6 +875,7 @@ void shale_tree_remove_floating_toplevel(struct shale_server *server,
 		toplevel->floating_entry = NULL;
 	}
 	uint32_t removed_id = toplevel->node->id;
+	drop_place(server, toplevel->node);
 	shale_history_remove(server, toplevel->node);
 	shale_presel_free(server, toplevel->node);
 	free(toplevel->node);
@@ -908,7 +991,17 @@ bool shale_tree_reattach_toplevel_on_desktop(struct shale_server *server,
 		return false;
 	}
 
-	insert_node_into_tree(server, desktop, n);
+	struct shale_node *place = n->place;
+	if (place != NULL && shale_node_owning_desktop(server, place) == desktop) {
+		n->place = NULL;
+		replace_node(desktop, place, n);
+		free(place);
+		desktop->focus = n;
+		shale_tree_relayout_monitor(server, desktop->monitor);
+	} else {
+		drop_place(server, n);
+		insert_node_into_tree(server, desktop, n);
+	}
 	bool visible = node_drawn(desktop, n);
 	if (toplevel->scene_tree != NULL) {
 		bool was_visible = toplevel->scene_tree->node.enabled;
@@ -956,6 +1049,7 @@ bool shale_tree_move_toplevel_to_desktop(struct shale_server *server,
 
 	if (floating != NULL) {
 		floating->desktop = dest;
+		shale_tree_drop_places(server, NULL);
 		struct wlr_box box = n->rectangle;
 		struct wlr_box src_box = shale_desktop_layout_rect(src);
 		struct wlr_box dest_box = shale_desktop_layout_rect(dest);
@@ -1044,7 +1138,8 @@ struct shale_node *shale_tree_find_fence(struct shale_node *n, enum shale_dir di
 	if (n == NULL) {
 		return NULL;
 	}
-	for (struct shale_node *p = n->parent; p != NULL; p = p->parent) {
+	for (struct shale_node *p = shale_node_outer(n)->parent; p != NULL;
+	     p = shale_node_outer(p)->parent) {
 		if ((dir == DIR_NORTH && p->split_type == TYPE_HORIZONTAL &&
 		     p->rectangle.y < n->rectangle.y) ||
 		    (dir == DIR_WEST && p->split_type == TYPE_VERTICAL &&
@@ -1167,8 +1262,8 @@ bool shale_tree_can_move_toplevel_to_edge(struct shale_server *server,
 
 	/* Reject an existing sibling order; orthogonal edges still change axis.
 	 */
-	struct shale_node *moving = toplevel->node;
-	if (moving->parent != NULL && moving->parent == target->parent &&
+	struct shale_node *moving = shale_node_outer(toplevel->node);
+	if (moving->parent != NULL && moving->parent == shale_node_outer(target)->parent &&
 	    moving->parent->split_type == split_type) {
 		bool moving_is_first = moving->parent->first_child == moving;
 		bool wants_moving_first = zone == SHALE_DROP_WEST || zone == SHALE_DROP_NORTH;
@@ -1248,6 +1343,8 @@ bool shale_tree_drop_toplevel(struct shale_server *server, struct shale_toplevel
 			      struct shale_node *target, enum shale_tiled_drop_zone zone) {
 	if (toplevel == NULL || toplevel->node == NULL || target == NULL ||
 	    target == toplevel->node || target->client == NULL ||
+	    (toplevel->node->state != NODE_TILED &&
+	     toplevel->node->state != NODE_PSEUDO_TILED) || /* it left the tree during the move */
 	    (target->state != NODE_TILED && target->state != NODE_PSEUDO_TILED)) {
 		return false;
 	}
@@ -1345,7 +1442,7 @@ struct shale_node *shale_tree_drop_target_toward(struct shale_server *server,
 	if (m == NULL || m->desk == NULL || m->desk == d) {
 		return NULL;
 	}
-	if (m->desk->root == NULL) {
+	if (shale_first_extrema(m->desk->root) == NULL) {
 		*empty = m->desk;
 		return NULL;
 	}
@@ -1405,16 +1502,16 @@ void shale_tree_set_fullscreen(struct shale_server *server, struct shale_topleve
 		if (d == NULL) {
 			d = shale_focused_desktop(server);
 		}
+		n->fullscreen_from_tiled = was_tiled;
+		n->state = NODE_FULLSCREEN;
 		if (was_tiled) {
-			shale_tree_detach_toplevel(server, toplevel);
+			leave_place(server, toplevel);
 			struct shale_floating_entry *entry = shale_xcalloc(1, sizeof(*entry));
 			entry->toplevel = toplevel;
 			entry->desktop = d;
 			wl_list_insert(server->floating.entries.prev, &entry->link);
 			toplevel->floating_entry = entry;
 		}
-		n->fullscreen_from_tiled = was_tiled;
-		n->state = NODE_FULLSCREEN;
 		struct wlr_box box = shale_desktop_full_rect(d);
 		shale_toplevel_apply_outer_box(toplevel, box);
 		shale_border_update(toplevel, shale_toplevel_is_focused(server, toplevel));

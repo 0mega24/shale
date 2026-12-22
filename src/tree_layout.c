@@ -136,6 +136,12 @@ static void apply_layout_edges(struct shale_server *server, struct shale_node *n
 	}
 
 	n->rectangle = rect;
+	bool first_has_space = shale_node_has_space(n->first_child);
+	if (!first_has_space || !shale_node_has_space(n->second_child)) {
+		apply_layout_edges(server, first_has_space ? n->first_child : n->second_child, rect,
+				   edges);
+		return;
+	}
 	struct wlr_box first_rect, second_rect;
 	unsigned first_edges, second_edges;
 	struct shale_desktop *d = config_desktop_for_node(server, n);
