@@ -83,6 +83,7 @@ static void stop_move(struct toplevel_drag *entry, bool cancelled) {
 				shale_tree_set_fullscreen(s, top, true);
 			}
 		}
+		shale_refocus(s); /* the window with the focus can be hidden now */
 	} else {
 		shale_floating_update_desktop(top);
 	}

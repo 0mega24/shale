@@ -2272,6 +2272,7 @@ int main(void) {
 			   !strcmp(command, "cursor-shape\n") || !strcmp(command, "drag-drop\n") ||
 			   !strcmp(command, "drag-invalid\n") ||
 			   !strcmp(command, "toplevel-drag\n") ||
+			   !strcmp(command, "toplevel-drag-drop\n") ||
 			   !strcmp(command, "toplevel-drag-cancel\n")) {
 			bool cancels = !strcmp(command, "drag-invalid\n") ||
 				       !strcmp(command, "toplevel-drag-cancel\n");
@@ -2364,17 +2365,21 @@ int main(void) {
 				REQUIRE(wl_display_roundtrip(display) >= 0);
 				REQUIRE(wl_display_roundtrip(display) >= 0);
 			}
-			if (top_drag && cancels) {
-				printf("drag-held\n");
+			bool holds = top_drag && strcmp(command, "toplevel-drag\n") != 0;
+			if (holds) {
+				printf("held %s", command);
 				fflush(stdout);
 				/* The same command again goes on with the drag. */
 				REQUIRE(fgets(command, sizeof(command), stdin));
+				drag_enters = 0;
+				drag_dropped = drag_drop_performed = false;
+				drag_cancelled = drag_finished = false;
+			}
+			if (top_drag && cancels) {
 				zwlr_virtual_pointer_v1_motion_absolute(virtual, 3, 20, 20, 2560,
 									720);
 				zwlr_virtual_pointer_v1_frame(virtual);
 				REQUIRE(wl_display_roundtrip(display) >= 0);
-				drag_enters = 0;
-				drag_dropped = drag_cancelled = false;
 			} else if (top_drag) {
 				/* Floating the dragged window reflows drag-target with a geometry
 				 * animation. Until it ends, only its rest content takes input, and
@@ -2411,6 +2416,8 @@ int main(void) {
 				wl_data_offer_finish(drag_offer);
 				REQUIRE(wl_display_roundtrip(display) >= 0 && drag_finished);
 				wl_data_offer_destroy(drag_offer);
+				/* The focus came back from the target in the drag. */
+				REQUIRE(!holds || keyboard_focused_surface == surface);
 			}
 			if (top_drag) {
 				xdg_toplevel_drag_v1_destroy(top_drag);

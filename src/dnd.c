@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: BSD-2-Clause
 #include <stdlib.h>
 #include <wlr/types/wlr_data_device.h>
+#include <wlr/types/wlr_layer_shell_v1.h>
 #include "shale.h"
 
 struct shale_dnd {
@@ -130,6 +131,19 @@ static void icon_destroyed(struct wl_listener *listener, void *data) {
 	wl_list_remove(&dnd->icon_destroy.link);
 	dnd->icon = NULL;
 }
+/* The seat ignores each focus change in a drag: give the keyboard to the window with the focus. */
+static void restore_keyboard(struct shale_server *s) {
+	struct wlr_surface *kept = s->seat->keyboard_state.focused_surface;
+	struct shale_toplevel *top = s->focused_toplevel;
+	if (top != NULL) {
+		if (kept == NULL ||
+		    wlr_surface_get_root_surface(kept) != shale_toplevel_surface(top)) {
+			shale_focus_toplevel(top, shale_toplevel_surface(top));
+		}
+	} else if (kept != NULL && wlr_layer_surface_v1_try_from_wlr_surface(kept) == NULL) {
+		shale_monitor_focus(s, s->mon);
+	}
+}
 static void destroyed(struct wl_listener *listener, void *data) {
 	(void)data;
 	struct shale_dnd *dnd = wl_container_of(listener, dnd, destroy);
@@ -137,6 +151,9 @@ static void destroyed(struct wl_listener *listener, void *data) {
 	dnd->drag = NULL;
 	if (dnd->icon) {
 		wlr_scene_node_destroy(&dnd->icon->node);
+	}
+	if (dnd->seat == dnd->server->seat) {
+		restore_keyboard(dnd->server);
 	}
 }
 static void requested(struct wl_listener *listener, void *data) {
