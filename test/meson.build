@@ -194,12 +194,12 @@ if wayland_client.found()
   )
   headless_client_exe = executable(
     'headless_client',
-    files('headless_client.c') + [xdg_shell_client_h, xdg_shell_client_c],
+    files('headless_client.c', 'pointer_log.c') + [xdg_shell_client_h, xdg_shell_client_c],
     dependencies: [wayland_client],
   )
   layer_shell_client_exe = executable(
     'layer_shell_client',
-    files('layer_shell_client.c') + [xdg_shell_client_h, xdg_shell_client_c],
+    files('layer_shell_client.c', 'pointer_log.c') + [xdg_shell_client_h, xdg_shell_client_c],
     dependencies: [wayland_client],
   )
   relative_client_h = custom_target(
@@ -442,6 +442,8 @@ if wayland_client.found()
     {'name': 'overview_activation_contract', 'prog': 'overview_activation_contract.py',
      'bins': headless + ['INPUT_DRIVER_BIN']},
     {'name': 'pointer_focus_contract', 'prog': 'pointer_focus_contract.py',
+     'bins': headless + ['INPUT_DRIVER_BIN', 'LAYER_SHELL_CLIENT_BIN', 'LOCK_CLIENT_BIN']},
+    {'name': 'pointer_hold_contract', 'prog': 'pointer_hold_contract.py',
      'bins': headless + ['INPUT_DRIVER_BIN', 'LAYER_SHELL_CLIENT_BIN', 'LOCK_CLIENT_BIN']},
     {'name': 'contract_floating_close', 'prog': 'contract_floating_close.sh', 'bins': headless},
     {'name': 'contract_repeat', 'prog': 'contract_test.sh', 'args': ['repeat'],

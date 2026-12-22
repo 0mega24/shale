@@ -12,6 +12,7 @@ declare -A CLASS=(
 	[lsan.supp]="helper:LeakSanitizer suppressions for make sanitize (upstream leaks only)"
 	[inventory.sh]="helper:this script (registered as test 'inventory')"
 	[desktop_session.py]="helper:imported by screenshot_workflow.py and paint_workflow.py"
+	[pointer_log.h]="helper:included by the clients that use pointer_log.c"
 	[phase4_bspc_path.sh]="manual:makes a bspc shim for init.lua binds (docs/ipc.md)"
 	[phase4_tty_daily_drive_release.sh]="manual:TTY soak with a release build; wrapped by perf_capture_release.sh"
 	[baseline_sample.sh]="manual:RSS and CPU sampler for compositor comparison"

@@ -967,6 +967,15 @@ void shale_pointer_follow(struct shale_server *server, bool by_pointer) {
 	}
 }
 
+/* The surface that got the press keeps the pointer until the last release, also outside its box:
+ * the implicit grab of wl_pointer. wlroots forgets the buttons when the focus changes, so a count
+ * means that the focused surface got the press. A drag and drop enters the surfaces under it. */
+static bool pointer_held(struct wlr_seat *seat) {
+	struct wlr_seat_pointer_state *state = &seat->pointer_state;
+	return state->button_count > 0 && seat->drag == NULL && state->focused_surface != NULL &&
+	       state->focused_surface->mapped;
+}
+
 static void process_cursor_motion(struct shale_server *server, uint32_t time,
 				  struct shale_dpoint from) {
 	shale_dnd_update(server);
@@ -985,6 +994,13 @@ static void process_cursor_motion(struct shale_server *server, uint32_t time,
 		return;
 	} else if (server->cursor_mode == SHALE_CURSOR_MOVE_TILED) {
 		process_tiled_move(server);
+		return;
+	}
+	if (pointer_held(server->seat)) {
+		struct wlr_seat_pointer_state *state = &server->seat->pointer_state;
+		wlr_seat_pointer_notify_motion(server->seat, time,
+					       state->sx + server->cursor->x - from.x,
+					       state->sy + server->cursor->y - from.y);
 		return;
 	}
 
@@ -1150,6 +1166,11 @@ static void server_cursor_button(struct wl_listener *listener, void *data) {
 			finish_tiled_move(server);
 		}
 		shale_reset_cursor_mode(server);
+		if (server->seat->pointer_state.button_count == 0) {
+			/* The end of a hold: the surface under the pointer gets its enter now. */
+			wlr_seat_pointer_notify_frame(server->seat);
+			shale_pointer_rebase(server);
+		}
 		return;
 	}
 

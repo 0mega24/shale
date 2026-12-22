@@ -10,6 +10,7 @@
 #include <unistd.h>
 #include <wayland-client.h>
 
+#include "pointer_log.h"
 #include "xdg-shell-client-protocol.h"
 
 struct zwlr_layer_shell_v1;
@@ -216,6 +217,27 @@ static struct wl_buffer *make_buffer(int w, int h) {
 	return buffer;
 }
 
+static void popup_configure(void *data, struct xdg_surface *xdg, uint32_t serial) {
+	xdg_surface_ack_configure(xdg, serial);
+	wl_surface_attach(data, make_buffer(16, 16), 0, 0);
+	wl_surface_commit(data);
+}
+
+static const struct xdg_surface_listener popup_listener = {.configure = popup_configure};
+
+/* A 16x16 popup with its middle at x, y; the popup has no parent until get_popup assigns one. */
+static void open_popup(struct zwlr_layer_surface_v1 *layer_surface, int x, int y) {
+	struct wl_surface *surface = wl_compositor_create_surface(compositor);
+	struct xdg_surface *xdg = xdg_wm_base_get_xdg_surface(wm_base, surface);
+	xdg_surface_add_listener(xdg, &popup_listener, surface);
+	struct xdg_positioner *positioner = xdg_wm_base_create_positioner(wm_base);
+	xdg_positioner_set_size(positioner, 16, 16);
+	xdg_positioner_set_anchor_rect(positioner, x, y, 1, 1);
+	struct xdg_popup *popup = xdg_surface_get_popup(xdg, NULL, positioner);
+	layer_surface_get_popup(layer_surface, popup);
+	wl_surface_commit(surface);
+}
+
 int main(void) {
 	struct wl_display *display = wl_display_connect(NULL);
 	if (display == NULL) {
@@ -248,6 +270,7 @@ int main(void) {
 	}
 	struct wl_output *output = output_index >= 0 ? outputs[output_index] : NULL;
 
+	pointer_log_start(display);
 	struct wl_surface *surface = wl_compositor_create_surface(compositor);
 	if (surface == NULL) {
 		fprintf(stderr, "layer_shell_client: failed to create surface\n");
@@ -306,25 +329,20 @@ int main(void) {
 		return 1;
 	}
 	if (getenv("SHALE_LAYER_NULL_PARENT_POPUP") != NULL) {
-		/* The popup has no parent until get_popup assigns one. */
 		if (wm_base == NULL) {
 			fprintf(stderr, "layer_shell_client: no xdg_wm_base\n");
 			return 1;
 		}
-		struct wl_surface *popup_surface = wl_compositor_create_surface(compositor);
-		struct xdg_surface *xdg = xdg_wm_base_get_xdg_surface(wm_base, popup_surface);
-		struct xdg_positioner *positioner = xdg_wm_base_create_positioner(wm_base);
-		xdg_positioner_set_size(positioner, 16, 16);
-		xdg_positioner_set_anchor_rect(positioner, 0, 0, 1, 1);
-		struct xdg_popup *popup = xdg_surface_get_popup(xdg, NULL, positioner);
-		layer_surface_get_popup(layer_surface, popup);
-		wl_surface_commit(popup_surface);
+		open_popup(layer_surface, 0, 0);
 	}
 
 	wl_surface_attach(surface, buffer, 0, 0);
 	wl_surface_damage(surface, 0, 0, (int)configured_width, (int)configured_height);
 	wl_surface_commit(surface);
 	wl_display_roundtrip(display);
+	if (getenv("SHALE_LAYER_POPUP") != NULL) {
+		open_popup(layer_surface, 300, 16);
+	}
 	printf("mapped\n");
 	fflush(stdout);
 	struct wl_buffer *next = NULL;
