@@ -58,4 +58,13 @@ while "$SHALEC_BIN" config window_gap >/dev/null 2>&1 || bus_alive; do
 	[ "$i" -lt 100 ] || fail "the nested shale or its D-Bus daemon outlived the script"
 	sleep 0.05
 done
+# Java Swing windows stay blank without this variable. A value of the user stays.
+mkdir -p "$tmp/fake/src"
+printf '#!/bin/sh\necho "$_JAVA_AWT_WM_NONREPARENTING" >%s/java\n' "$tmp" >"$tmp/fake/src/shale"
+chmod +x "$tmp/fake/src/shale"
+for java in "" 0; do
+	_JAVA_AWT_WM_NONREPARENTING=$java "$root/scripts/run-session.sh" "$(realpath --relative-to="$root" "$tmp/fake")" >"$tmp/log" 2>&1 ||
+		fail "the start with a stand-in for shale failed"
+	[ "$(cat "$tmp/java")" = "${java:-1}" ] || fail "Java variable '$java' became '$(cat "$tmp/java")'"
+done
 echo "run-session nested OK"
