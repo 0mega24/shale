@@ -1,6 +1,6 @@
 #!/bin/sh
 # xwayland.enabled false then true must make DISPLAY current again: in shale's
-# environment (seen by spawned programs) and in the session environment import.
+# environment (seen by spawned programs) and in the session environment import. A reload does the same.
 set -u
 
 SCRIPT_DIR="$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)"
@@ -50,6 +50,21 @@ imports=$(grep -c "^DISPLAY=$display\$" "$IMPORT_LOG")
 "$SHALEC_BIN" scratchpad toggle || fail "scratchpad toggle failed"
 wait_until "spawned program wrote no DISPLAY" 5 grep -q . "$SPAWN_LOG"
 grep -qx "DISPLAY=$display" "$SPAWN_LOG" || fail "spawned program saw: $(cat "$SPAWN_LOG")"
+
+# reload_and_spawn <init.lua line> <wanted DISPLAY>: a program started after the reload sees it.
+reload_and_spawn() {
+	rm -f "$SPAWN_LOG"
+	mkdir -p "$XDG_CONFIG_HOME/shale"
+	printf '%s\nconfig("scratchpad.profile_%s", [[echo "DISPLAY=${DISPLAY:-}" >%s]])\n' "$1" "$3" "$SPAWN_LOG" \
+		>"$XDG_CONFIG_HOME/shale/init.lua"
+	kill -USR1 "$SHALE_PID"
+	"$SHALEC_BIN" query -M >/dev/null || fail "reload: shale stopped answering"
+	"$SHALEC_BIN" scratchpad toggle "$3" || fail "scratchpad toggle $3 failed"
+	wait_until "reload with '$1': no program" 5 grep -q . "$SPAWN_LOG"
+	grep -qx "DISPLAY=$2" "$SPAWN_LOG" || fail "reload with '$1': program saw $(cat "$SPAWN_LOG")"
+}
+reload_and_spawn 'config("xwayland.enabled", false)' "" off
+reload_and_spawn "" "$display" on
 
 shale_stop_and_check "$SHALE_PID" "$SHALE_LOG"
 SHALE_PID=""

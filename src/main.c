@@ -137,6 +137,7 @@ static int handle_terminate_signal(int signal_number, void *data) {
 static int handle_lua_reload(int signal_number, void *data) {
 	(void)signal_number;
 	shale_lua_reload(data);
+	shale_xwayland_update(data);
 	return 0;
 }
 

@@ -184,7 +184,7 @@ goes to its default in the same way.
 | `animation.*`, `profile()` | Next animation; one that runs goes on with its old values |
 | `idle.dim_color`, `idle.fade_duration_ms`, `idle.power_fade_duration_ms` | Next dim or power off (the last one from the code) |
 | `render.allow_tearing`, `session.vt_switching` | Next frame or key press (from the code; not tested on hardware) |
-| `xwayland.enabled` | Only at startup. Over IPC it applies at once (shale-niq) |
+| `xwayland.enabled` | At once for new programs; X11 programs that run stay |
 | `autostart()` | Only at startup; a new entry does not run (shale-o2v) |
 | `animation.workspace`, `corner.sdf.enabled`, `corner.mask_color`, `bsp.overflow_policy` | No effect at all (shale-0lw) |
 
