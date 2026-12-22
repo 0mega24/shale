@@ -25,6 +25,8 @@ static int failures;
 		}                                                                                  \
 	} while (0)
 #define NEAR(a, b) CHECK(fabs((a) - (b)) < .002)
+/* After a reversal: the test and the product read the clock one after the other. .1 is 50 ms. */
+#define NEAR_REVERSED(a, b) CHECK(fabs((a) - (b)) < .1)
 
 static void stage(struct shale_server *server, const char *action) {
 	struct shale_idle_entry entry = {.timeout_ms = 1};
@@ -66,10 +68,10 @@ int main(void) {
 	/* Reverse halfway through without jumping to either endpoint. */
 	server.idle.dim_animation.start_ms = shale_now_msec() - 250;
 	shale_idle_notify_activity(&server);
-	NEAR(server.idle.dim_overlay->color[3], .5 * 144.0 / 255);
+	NEAR_REVERSED(server.idle.dim_overlay->color[3], .5 * 144.0 / 255);
 	start = server.idle.dim_animation.start_ms;
 	CHECK(shale_idle_tick(&server, start + 250));
-	NEAR(server.idle.dim_overlay->color[3], .25 * 144.0 / 255);
+	NEAR_REVERSED(server.idle.dim_overlay->color[3], .25 * 144.0 / 255);
 	CHECK(!shale_idle_tick(&server, start + 500));
 	CHECK(server.idle.dim_overlay == NULL);
 
@@ -82,7 +84,7 @@ int main(void) {
 	output.power_animation.start_ms = shale_now_msec() - 250;
 	shale_output_set_power(&output, true);
 	CHECK(!output.power_off_pending);
-	NEAR(output.power_overlay->color[3], .5);
+	NEAR_REVERSED(output.power_overlay->color[3], .5);
 	start = output.power_animation.start_ms;
 	shale_output_power_tick(&output, start + 500);
 	CHECK(output.power_overlay == NULL);
