@@ -468,6 +468,13 @@ bool shale_input_press_held(struct shale_server *server) {
 	return shale_touch_press_held(server);
 }
 
+void shale_input_press_ended(struct shale_server *server) {
+	if (server->grabbed_toplevel != NULL && !shale_input_press_held(server)) {
+		shale_reset_cursor_mode(server);
+	}
+	shale_pointer_rebase_if_due(server);
+}
+
 void shale_input_add_device(struct shale_server *server, struct wlr_input_device *device) {
 	switch (device->type) {
 	case WLR_INPUT_DEVICE_KEYBOARD:

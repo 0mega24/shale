@@ -136,6 +136,7 @@ static bool conn_open(struct conn *c, int fd, bool wants_touch) {
 
 /* Surface-local coordinates: A spans layout x 0..50, B spans 50..100. */
 static const char *const expect_a = "d1@25,50 d2@10,20 m1@30,50 f u1 c "
+				    "d50@3,48 u50 "	       /* beside the picture */
 				    "d40@25,50 c d40@25,50 c " /* the output of the panel */
 				    "d6@25,50 c d9@25,50 ";
 
@@ -154,11 +155,13 @@ static const char *const expect_b =
     "m@45,50 b110:1 b110:0 l e@35,50 "
     "m@25,50 m@35,50 b110:1 b110:0 l e@45,50 "
     "m@35,50 m@45,50 b110:1 b110:0 l e@35,50 "
-    /* a window move ends with the last press: touch, then pen */
-    "m@25,50 b110:1 m@35,50 b110:0 l e@25,50 b110:1 m@35,50 l "
-    "e@35,50 " /* the pen is away: the window under the pointer */
+    /* a window move ends with the last press: touch, the pen out, the pen tip up */
+    "m@25,50 b110:1 m@35,50 b110:0 l e@40,50 m@25,50 b110:1 m@35,50 l "
+    "e@40,50 m@25,50 b110:1 m@35,50 l "
     /* a pen press keeps the pointer over the touch client, and the pen comes back */
-    "m@25,50 b110:1 m@-25,50 b110:0 l e@25,50 "
+    "e@25,50 b110:1 m@-25,50 b110:0 l e@25,50 "
+    /* taps of the finger and the pen beside the picture */
+    "m@3,48 b110:1 b110:0 l e@3,48 b110:1 b110:0 m@25,50 "
     /* the pointer follows the monitor focus away */
     "l ";
 
@@ -338,7 +341,7 @@ int main(void) {
 		fprintf(stderr, "client setup failed\n");
 		return 1;
 	}
-	place(&server, h.surfaces[0], 0);
+	struct wlr_scene_node *node_a = place(&server, h.surfaces[0], 0);
 	struct wlr_scene_node *node_b = place(&server, h.surfaces[1], 50);
 
 	/* Touch client: two contacts keep their ids; cancel ends the rest. */
@@ -441,9 +444,20 @@ int main(void) {
 	}
 	CHECK(lost == 0);
 
-	/* A window move that a client starts ends with the last press, of the pen or of touch. */
-	struct shale_toplevel moved = {.server = &server};
-	for (int pen_last = 0; pen_last < 2; pen_last++) {
+	/* A window move that a client starts follows the pen and the finger, and ends with the last
+	 * press of them. */
+	struct shale_node moved_node = {.state = NODE_FLOATING};
+	struct shale_toplevel moved = {.server = &server,
+				       .node = &moved_node,
+				       .scene_tree = wlr_scene_tree_create(&server.scene->tree)};
+	struct wlr_tablet_tool_axis_event axis = {.tablet = &tablet,
+						  .tool = &pen,
+						  .updated_axes = WLR_TABLET_TOOL_AXIS_X |
+								  WLR_TABLET_TOOL_AXIS_Y,
+						  .y = 0.5};
+	static const enum press_end last_presses[] = {TOUCH_UP, PEN_OUT, PEN_TIP};
+	for (int i = 0; i < 3; i++) {
+		enum press_end last = last_presses[i];
 		near.state = WLR_TABLET_TOOL_PROXIMITY_IN;
 		wl_signal_emit_mutable(&server.cursor->events.tablet_tool_proximity, &near);
 		tip.state = WLR_TABLET_TOOL_TIP_DOWN;
@@ -452,22 +466,39 @@ int main(void) {
 		motion(&server, &touch, 30, 0.85, 0.5);
 		server.grabbed_toplevel = &moved;
 		server.cursor_mode = SHALE_CURSOR_MOVE;
+		moved_node.rectangle = (struct wlr_box){20, 0, 50, 100};
+		server.grab_x = server.cursor->x - 20;
+		axis.x = 0.80;
+		wl_signal_emit_mutable(&server.cursor->events.tablet_tool_axis, &axis);
+		int with_pen = moved_node.rectangle.x;
+		motion(&server, &touch, 30, 0.90, 0.5);
+		if (with_pen != 15 || moved_node.rectangle.x != 25) {
+			fprintf(
+			    stderr,
+			    "a window move: x %d after the pen, not 15; %d after touch, not 25\n",
+			    with_pen, moved_node.rectangle.x);
+			lost++;
+		}
 		near.state = WLR_TABLET_TOOL_PROXIMITY_OUT;
 		for (int n = 0; n < 2; n++) {
 			CHECK(server.cursor_mode == SHALE_CURSOR_MOVE);
-			if (n == pen_last) {
+			if ((n == 1) != (last != TOUCH_UP)) {
+				up(&server, &touch, 30);
+			} else if (last == PEN_TIP) {
+				tip.state = WLR_TABLET_TOOL_TIP_UP;
+				wl_signal_emit_mutable(&server.cursor->events.tablet_tool_tip,
+						       &tip);
+			} else {
 				wl_signal_emit_mutable(&server.cursor->events.tablet_tool_proximity,
 						       &near);
-			} else {
-				up(&server, &touch, 30);
 			}
 		}
 		if (server.cursor_mode != SHALE_CURSOR_PASSTHROUGH) {
-			fprintf(stderr, "%s: the window move goes on\n",
-				pen_last ? "pen out" : "touch up");
+			fprintf(stderr, "%s: the window move goes on\n", press_end_names[last]);
 			lost++;
 		}
 		server.cursor_mode = SHALE_CURSOR_PASSTHROUGH;
+		wl_signal_emit_mutable(&server.cursor->events.tablet_tool_proximity, &near);
 		server.grabbed_toplevel = NULL;
 		wl_event_loop_dispatch(loop, 0);
 	}
@@ -475,13 +506,9 @@ int main(void) {
 	/* A pen press that goes onto a window with tablet support ends with the tip. */
 	near.state = WLR_TABLET_TOOL_PROXIMITY_IN;
 	wl_signal_emit_mutable(&server.cursor->events.tablet_tool_proximity, &near);
+	tip.state = WLR_TABLET_TOOL_TIP_DOWN;
 	wl_signal_emit_mutable(&server.cursor->events.tablet_tool_tip, &tip);
-	struct wlr_tablet_tool_axis_event axis = {.tablet = &tablet,
-						  .tool = &pen,
-						  .updated_axes = WLR_TABLET_TOOL_AXIS_X |
-								  WLR_TABLET_TOOL_AXIS_Y,
-						  .x = 0.25,
-						  .y = 0.5};
+	axis.x = 0.25;
 	wl_signal_emit_mutable(&server.cursor->events.tablet_tool_axis, &axis);
 	tip.state = WLR_TABLET_TOOL_TIP_UP;
 	tip.x = 0.25;
@@ -495,6 +522,45 @@ int main(void) {
 	near.state = WLR_TABLET_TOOL_PROXIMITY_OUT;
 	wl_signal_emit_mutable(&server.cursor->events.tablet_tool_proximity, &near);
 	CHECK(lost == 0);
+
+	/* A window that has still to draw its size is in the middle of its box, 10 px from the edge
+	 * here. A tap at that edge goes to it, at the place that the point has in the drawn window.
+	 */
+	xcb_icccm_wm_hints_t no_focus = {.flags = XCB_ICCCM_WM_HINT_INPUT};
+	struct wlr_xwayland_surface small = {
+	    .override_redirect = true, .hints = &no_focus, .width = 70, .height = 100};
+	struct shale_node leaf = {.rectangle = {0, 0, 70, 100}};
+	struct shale_toplevel growing = {
+	    .server = &server, .node = &leaf, .xwayland_surface = &small};
+	leaf.client = &growing;
+	struct shale_desktop desk = {.root = &leaf};
+	wl_list_init(&server.floating.entries);
+	shale_rule_init(&server);
+	monitor.rectangle = (struct wlr_box){0, 0, 100, 100};
+	monitor.desk = &desk;
+	struct wlr_scene_node *nodes[] = {node_a, node_b};
+	for (int i = 0; i < 2; i++) {
+		int x = nodes[i]->x;
+		wlr_scene_node_set_enabled(nodes[!i], false);
+		wlr_scene_node_set_position(nodes[i], 10, 0);
+		growing.scene_tree = wlr_scene_tree_from_node(nodes[i]);
+		small.surface = h.surfaces[i];
+		down(&server, &touch, 50, 0.05, 0.5);
+		up(&server, &touch, 50);
+		tip.x = near.x = 0.05;
+		tip.state = WLR_TABLET_TOOL_TIP_DOWN;
+		wl_signal_emit_mutable(&server.cursor->events.tablet_tool_tip, &tip);
+		tip.state = WLR_TABLET_TOOL_TIP_UP;
+		wl_signal_emit_mutable(&server.cursor->events.tablet_tool_tip, &tip);
+		wl_signal_emit_mutable(&server.cursor->events.tablet_tool_proximity, &near);
+		wlr_scene_node_set_position(nodes[i], x, 0);
+		wlr_scene_node_set_enabled(nodes[!i], true);
+	}
+	monitor.rectangle = (struct wlr_box){0};
+	monitor.desk = NULL;
+	wlr_cursor_warp_closest(server.cursor, NULL, 75, 50);
+	shale_pointer_rebase(&server);
+	wl_event_loop_dispatch(loop, 0);
 
 	/* Off-surface and unknown-output contacts send nothing. */
 	down(&server, &touch, 7, 0.5, 1.5);

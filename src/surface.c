@@ -216,6 +216,12 @@ bool shale_toplevel_settles_at(struct shale_toplevel *top, double x, double y) {
 	       (scale_animating(top) || awaits_size(top, surface));
 }
 
+struct shale_dpoint shale_toplevel_rest_point(struct shale_toplevel *top, double x, double y) {
+	struct wlr_box box = rest_content_box(top);
+	struct wlr_box geo = content_geometry(top, shale_toplevel_surface(top));
+	return (struct shale_dpoint){x - box.x + geo.x, y - box.y + geo.y};
+}
+
 static void content_committed(struct wl_listener *listener, void *data) {
 	(void)data;
 	struct content_surface *content = wl_container_of(listener, content, commit);

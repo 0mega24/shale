@@ -1547,6 +1547,8 @@ void shale_input_add_device(struct shale_server *server, struct wlr_input_device
 void shale_input_finish(struct shale_server *server);
 /* Whether a pointer button, or a touch or pen press that emulates one, is held. */
 bool shale_input_press_held(struct shale_server *server);
+/* Call after a press of a pen or a finger: the last one ends a window move or resize. */
+void shale_input_press_ended(struct shale_server *server);
 bool shale_touch_press_held(struct shale_server *server);
 void shale_touch_new_input(struct shale_server *server, struct wlr_input_device *device);
 void shale_tablet_new_input(struct shale_server *server, struct wlr_input_device *device);
@@ -1589,6 +1591,8 @@ void shale_pointer_rebase_if_due(struct shale_server *server);
 void shale_pointer_geometry_changed(struct shale_toplevel *toplevel);
 /* Whether the window will have the point, but still moves or its client has not drawn its size. */
 bool shale_toplevel_settles_at(struct shale_toplevel *top, double x, double y);
+/* The surface point at x, y once the window has drawn its size. */
+struct shale_dpoint shale_toplevel_rest_point(struct shale_toplevel *top, double x, double y);
 /* Moves the window in the scene. */
 void shale_toplevel_set_position(struct shale_toplevel *toplevel, int x, int y);
 /* Call after a change of the focused window or monitor. When the current event is done, the
@@ -1598,6 +1602,11 @@ void shale_pointer_follow(struct shale_server *server, bool by_pointer);
 struct shale_toplevel *shale_desktop_toplevel_at(struct shale_server *server, double lx, double ly,
 						 struct wlr_surface **surface, double *sx,
 						 double *sy);
+/* The window at the point; where nothing is drawn, the one that has still to draw there. */
+struct shale_toplevel *shale_window_at(struct shale_server *server, double x, double y,
+				       struct wlr_surface **surface, double *sx, double *sy);
+/* Moves or resizes the grabbed window to the cursor. False when none is grabbed. */
+bool shale_cursor_mode_motion(struct shale_server *server, uint32_t time);
 void shale_begin_interactive(enum shale_cursor_mode mode, struct shale_toplevel *toplevel,
 			     uint32_t edges);
 void shale_begin_tiled_resize(struct shale_server *server, struct shale_node *n, uint32_t edges);
