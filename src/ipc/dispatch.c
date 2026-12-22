@@ -160,7 +160,6 @@ static void nudge_floating(struct shale_server *server, struct shale_node *n, in
 	shale_toplevel_apply_outer_box_immediate(n->client, n->rectangle);
 	shale_floating_update_desktop(n->client);
 	shale_border_update(n->client, shale_toplevel_is_focused(server, n->client));
-	shale_pointer_rebase(server);
 	emit_node_geometry(server, n);
 }
 
@@ -600,7 +599,6 @@ static struct ipc_response exec_node(struct shale_server *server,
 			shale_floating_update_desktop(target->client);
 			shale_border_update(target->client,
 					    shale_toplevel_is_focused(server, target->client));
-			shale_pointer_rebase(server);
 			emit_node_geometry(server, target);
 			break;
 		}

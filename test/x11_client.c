@@ -334,7 +334,6 @@ static bool paste_text(xcb_connection_t *c, xcb_window_t win, const char *text) 
 	return false;
 }
 
-/* Runs steps on one new window, so an X11 scenario needs no client of its own. */
 /* Prints each mapped window, bottom to top, as the X server has it: id and geometry. */
 static bool print_stack(xcb_connection_t *c, xcb_window_t root) {
 	xcb_query_tree_reply_t *tree = xcb_query_tree_reply(c, xcb_query_tree(c, root), NULL);
@@ -378,6 +377,7 @@ static bool wait_press(xcb_connection_t *c, xcb_window_t win) {
 	return false;
 }
 
+/* Runs steps on one new window, so an X11 scenario needs no client of its own. */
 static int run_steps(xcb_connection_t *c, xcb_screen_t *screen, int argc, char **argv) {
 	xcb_window_t win = xcb_generate_id(c);
 	uint32_t background = screen->black_pixel;

@@ -192,9 +192,17 @@ if wayland_client.found()
     output: 'xdg-shell-protocol-client.c',
     command: [wayland_scanner, 'private-code', '@INPUT@', '@OUTPUT@'],
   )
+  constraint_client_h = custom_target('pointer-constraints-unstable-v1-client-protocol.h',
+    input: wl_protocol_dir / 'unstable/pointer-constraints/pointer-constraints-unstable-v1.xml',
+    output: 'pointer-constraints-unstable-v1-client-protocol.h',
+    command: [wayland_scanner, 'client-header', '@INPUT@', '@OUTPUT@'])
+  constraint_client_c = custom_target('pointer-constraints-unstable-v1-protocol-client.c',
+    input: wl_protocol_dir / 'unstable/pointer-constraints/pointer-constraints-unstable-v1.xml',
+    output: 'pointer-constraints-unstable-v1-protocol-client.c',
+    command: [wayland_scanner, 'private-code', '@INPUT@', '@OUTPUT@'])
   headless_client_exe = executable(
     'headless_client',
-    files('headless_client.c') + [xdg_shell_client_h, xdg_shell_client_c],
+    files('headless_client.c') + [xdg_shell_client_h, xdg_shell_client_c, constraint_client_h, constraint_client_c],
     dependencies: [wayland_client],
   )
   layer_shell_client_exe = executable(
@@ -226,14 +234,6 @@ if wayland_client.found()
     output: 'pointer-gestures-unstable-v1-protocol-client.c',
     command: [wayland_scanner, 'private-code', '@INPUT@', '@OUTPUT@'],
   )
-  constraint_client_h = custom_target('pointer-constraints-unstable-v1-client-protocol.h',
-    input: wl_protocol_dir / 'unstable/pointer-constraints/pointer-constraints-unstable-v1.xml',
-    output: 'pointer-constraints-unstable-v1-client-protocol.h',
-    command: [wayland_scanner, 'client-header', '@INPUT@', '@OUTPUT@'])
-  constraint_client_c = custom_target('pointer-constraints-unstable-v1-protocol-client.c',
-    input: wl_protocol_dir / 'unstable/pointer-constraints/pointer-constraints-unstable-v1.xml',
-    output: 'pointer-constraints-unstable-v1-protocol-client.c',
-    command: [wayland_scanner, 'private-code', '@INPUT@', '@OUTPUT@'])
   # Fork-a-client harness shared by the wire tests below.
   client_harness = files('client_harness.c', 'client_harness.h')
   constraint_unit = executable('test_pointer_constraints',
@@ -444,6 +444,8 @@ if wayland_client.found()
      'bins': headless + ['INPUT_DRIVER_BIN']},
     {'name': 'pointer_focus_contract', 'prog': 'pointer_focus_contract.py',
      'bins': headless + ['INPUT_DRIVER_BIN', 'LAYER_SHELL_CLIENT_BIN', 'LOCK_CLIENT_BIN']},
+    {'name': 'pointer_geometry_contract', 'prog': 'pointer_geometry_contract.py',
+     'bins': headless + ['INPUT_DRIVER_BIN']},
     {'name': 'contract_floating_close', 'prog': 'contract_floating_close.sh', 'bins': headless},
     {'name': 'contract_repeat', 'prog': 'contract_test.sh', 'args': ['repeat'],
      'bins': headless + ['INPUT_DRIVER_BIN', 'LOCK_CLIENT_BIN']},

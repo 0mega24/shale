@@ -854,6 +854,8 @@ struct shale_server {
 	struct shale_node *resize_fence_h;
 	double tiled_grab_x, tiled_grab_y;
 
+	struct wl_event_source *pointer_rebase_idle;
+	bool pointer_rebase_due;
 	struct wl_event_source *pointer_follow_idle;
 	const struct shale_toplevel *pointer_follow_toplevel;
 	uint32_t pointer_follow_monitor_id;
@@ -1043,6 +1045,7 @@ struct shale_toplevel {
 	int applied_border_width;
 	int last_synced_content_w;
 	int last_synced_content_h;
+	int16_t x11_x, x11_y;
 	int last_requested_tiled_w;
 	int last_requested_tiled_h;
 	int last_reasserted_tiled_w;
@@ -1064,6 +1067,7 @@ struct shale_toplevel {
 	bool has_outer_box;
 	bool xwayland_frame_extents_set;
 	bool tiled_wiggle_pending;
+	bool x11_moving;
 	bool close_pending;
 	bool close_snapshot_started;
 	bool animation_curve_override_set;
@@ -1546,8 +1550,17 @@ struct shale_toplevel *shale_focus_history(struct shale_server *server,
 void shale_focus_toplevel(struct shale_toplevel *toplevel, struct wlr_surface *surface);
 void shale_reset_cursor_mode(struct shale_server *server);
 /* Gives pointer focus to the surface under the cursor after the scene changed
- * without pointer motion, so a hidden surface keeps no focus or constraint. */
+ * without pointer motion, so a hidden surface keeps no focus or constraint.
+ * Runs once when the current event is done, however many windows changed. */
 void shale_pointer_rebase(struct shale_server *server);
+/* Call when a held button goes up or a client has drawn: runs a lookup that waited for it. */
+void shale_pointer_rebase_if_due(struct shale_server *server);
+/* Call after the window moved or changed its size. In an animation the lookup waits for the end. */
+void shale_pointer_geometry_changed(struct shale_toplevel *toplevel);
+/* Whether the window will have the point, but still moves or its client has not drawn its size. */
+bool shale_toplevel_settles_at(struct shale_toplevel *top, double x, double y);
+/* Moves the window in the scene. */
+void shale_toplevel_set_position(struct shale_toplevel *toplevel, int x, int y);
 /* Call after a change of the focused window or monitor. When the current event is done, the
  * pointer moves there as pointer_follows_focus and pointer_follows_monitor say, unless a
  * pointer, touch or pen (by_pointer) made the change. */

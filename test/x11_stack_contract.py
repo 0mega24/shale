@@ -1,15 +1,16 @@
 #!/usr/bin/env python3
 """The X server has the windows in the order that the screen shows, so a click goes to the window that
-is seen (shale-19l, shale-fzi).
+is seen (shale-19l, shale-fzi, shale-6lb).
 
 Each X11 window has its own colour. After each change the colours of a capture are compared with the
-top X window at the same points: first the two reviewed cases with a real click, then a random walk.
+top X window at the same points: first the reviewed cases with a real click, then a random walk.
 """
 import json
 import os
 import random
 import subprocess
 import sys
+import time
 from desktop_session import DesktopSession, wait_until
 try:
     import PIL  # noqa: F401 -- DesktopSession.capture needs Pillow
@@ -36,14 +37,40 @@ def windows():
     return {w['title']: w for w in json.loads(session.ipc('query', '--windows'))}
 
 
-def spawn(name):
+def spawn(name, presses=9):
     colors[name] = (40 * len(colors) + 40, 200, 90)
     red, green, blue = colors[name]
-    _, logs[name] = session.start([session.env['X11_CLIENT_BIN'], 'name', name, 'color',
-                                   str(red << 16 | green << 8 | blue), 'map', *['press'] * 9], name)
+    client, logs[name] = session.start([session.env['X11_CLIENT_BIN'], 'name', name, 'color',
+                                   str(red << 16 | green << 8 | blue), 'map', *['press'] * presses], name)
     session.wait(lambda: name in windows())
     nodes[name] = windows()[name]['id']
     xids[logs[name].read_text().split()[1]] = name
+    return client
+
+
+def swaps(rounds):
+    """Two tiles of one size change places under a still pointer: each click goes to the one that is there."""
+    clients = {name: spawn(name, rounds) for name in 'PQ'}
+    session.input(f'move 300 300 {WIDTH} {HEIGHT}')
+    wrong = 0
+    for _ in range(rounds):
+        ipc('node', nodes['P'], '-s', nodes['Q'])
+        time.sleep(.02)
+        name = next(n for n, w in windows().items() if w['rectangle']['x'] == 0)
+        before = {n: logs[n].read_text().count('press ') for n in clients}
+        session.input('button 1', settle=0)
+        session.input('button 0', settle=0)
+
+        def got():
+            return [n for n in clients if logs[n].read_text().count('press ') > before[n]]
+        wait_until(got, 5, 'a click after a swap')
+        wrong += got() != [name]
+    for name, client in clients.items():
+        client.kill()
+        session.wait(lambda: name not in windows())
+        del nodes[name], logs[name], colors[name]
+    print(f'swaps: {wrong} of {rounds} clicks went to the wrong window', file=sys.stderr)
+    return not wrong
 
 
 def place(name, x, y, width, height):
@@ -117,6 +144,7 @@ def step(rng):
 ok = True
 with session:
     ipc('monitor', '-d', 'one', 'two')
+    ok &= swaps(200)
     for title in 'TNDA':
         spawn(title)
     place('D', 540, 400, 200, 150)

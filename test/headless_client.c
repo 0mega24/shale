@@ -11,6 +11,7 @@
 #include <unistd.h>
 #include <wayland-client.h>
 
+#include "pointer-constraints-unstable-v1-client-protocol.h"
 #include "xdg-shell-client-protocol.h"
 
 static struct wl_compositor *compositor;
@@ -20,6 +21,14 @@ static bool configured;
 static bool child_configured;
 static bool running = true;
 static bool suspended;
+static double pointer_x, pointer_y;
+static int configured_width, configured_height;
+static struct wl_surface *resizing_surface; /* draws at each configured size */
+static struct xdg_toplevel *resizing_toplevel;
+static struct wl_seat *seat;
+static struct wl_pointer *seat_pointer;
+static const char *pointer_action; /* SHALE_HEADLESS_POINTER */
+static struct zwp_pointer_constraints_v1 *constraints;
 
 static void benchmark_frame_done(void *data, struct wl_callback *callback, uint32_t time) {
 	(void)time;
@@ -37,10 +46,13 @@ static void registry_global_remove(void *data, struct wl_registry *registry, uin
 	(void)name;
 }
 
+static void draw_configured_size(void);
+
 static void xdg_surface_handle_configure(void *data, struct xdg_surface *xdg_surface,
 					 uint32_t serial) {
 	xdg_surface_ack_configure(xdg_surface, serial);
 	*(bool *)data = true;
+	draw_configured_size();
 }
 
 static const struct xdg_surface_listener xdg_surface_listener = {
@@ -53,8 +65,8 @@ static void xdg_toplevel_handle_configure(void *data, struct xdg_toplevel *xdg_t
 	/* NOLINTEND(bugprone-easily-swappable-parameters) */
 	(void)data;
 	(void)xdg_toplevel;
-	(void)width;
-	(void)height;
+	configured_width = width;
+	configured_height = height;
 	bool now = false;
 	uint32_t *state;
 	wl_array_for_each(state, states) {
@@ -106,6 +118,100 @@ static const struct xdg_wm_base_listener wm_base_listener = {
     .ping = wm_base_ping,
 };
 
+/* SHALE_HEADLESS_POINTER: draw at the configured size, and print each enter, leave, release and the
+ * place of each press. With the value "maximize" each press also maximizes or restores the window,
+ * with "resize" it starts a resize of the bottom right corner. With "lock" the client locks the
+ * pointer. */
+static void note(const char *event) {
+	puts(event);
+	fflush(stdout);
+}
+
+/* NOLINTBEGIN(bugprone-easily-swappable-parameters): fixed by libwayland */
+static void pointer_enter(void *data, struct wl_pointer *pointer, uint32_t serial,
+			  struct wl_surface *surface, wl_fixed_t x, wl_fixed_t y) {
+	(void)data;
+	(void)pointer;
+	(void)serial;
+	pointer_x = wl_fixed_to_double(x);
+	pointer_y = wl_fixed_to_double(y);
+	if (surface != NULL) {
+		note("enter");
+	}
+}
+
+static void pointer_leave(void *data, struct wl_pointer *pointer, uint32_t serial,
+			  struct wl_surface *surface) {
+	(void)data;
+	(void)pointer;
+	(void)serial;
+	(void)surface;
+	note("leave");
+}
+
+static void pointer_motion(void *data, struct wl_pointer *pointer, uint32_t time, wl_fixed_t x,
+			   wl_fixed_t y) {
+	pointer_enter(data, pointer, time, NULL, x, y);
+}
+
+static void pointer_button(void *data, struct wl_pointer *pointer, uint32_t serial, uint32_t time,
+			   uint32_t button, uint32_t state) {
+	(void)data;
+	(void)pointer;
+	(void)time;
+	(void)button;
+	if (state == WL_POINTER_BUTTON_STATE_PRESSED) {
+		printf("press %g %g\n", pointer_x, pointer_y);
+		fflush(stdout);
+		static bool maximized;
+		if (strcmp(pointer_action, "resize") == 0) {
+			xdg_toplevel_resize(resizing_toplevel, seat, serial,
+					    XDG_TOPLEVEL_RESIZE_EDGE_BOTTOM_RIGHT);
+		} else if (strcmp(pointer_action, "maximize") == 0) {
+			maximized = !maximized;
+			(maximized ? xdg_toplevel_set_maximized
+				   : xdg_toplevel_unset_maximized)(resizing_toplevel);
+		}
+	} else {
+		note("release");
+	}
+}
+
+static void pointer_axis(void *data, struct wl_pointer *pointer, uint32_t time, uint32_t axis,
+			 wl_fixed_t value) {
+	(void)data;
+	(void)pointer;
+	(void)time;
+	(void)axis;
+	(void)value;
+}
+/* NOLINTEND(bugprone-easily-swappable-parameters) */
+
+static void pointer_locked(void *data, struct zwp_locked_pointer_v1 *lock) {
+	(void)data;
+	(void)lock;
+	note("locked");
+}
+
+static void pointer_unlocked(void *data, struct zwp_locked_pointer_v1 *lock) {
+	(void)data;
+	(void)lock;
+	note("unlocked");
+}
+
+static const struct zwp_locked_pointer_v1_listener lock_listener = {
+    .locked = pointer_locked,
+    .unlocked = pointer_unlocked,
+};
+
+static const struct wl_pointer_listener pointer_listener = {
+    .enter = pointer_enter,
+    .leave = pointer_leave,
+    .motion = pointer_motion,
+    .button = pointer_button,
+    .axis = pointer_axis,
+};
+
 static void registry_global(void *data, struct wl_registry *registry, uint32_t name,
 			    const char *interface, uint32_t version) {
 	(void)data;
@@ -118,6 +224,13 @@ static void registry_global(void *data, struct wl_registry *registry, uint32_t n
 		xdg_wm_base_add_listener(wm_base, &wm_base_listener, NULL);
 	} else if (strcmp(interface, wl_shm_interface.name) == 0) {
 		shm = wl_registry_bind(registry, name, &wl_shm_interface, 1);
+	} else if (strcmp(interface, wl_seat_interface.name) == 0 && pointer_action != NULL) {
+		seat = wl_registry_bind(registry, name, &wl_seat_interface, 1);
+		seat_pointer = wl_seat_get_pointer(seat);
+		wl_pointer_add_listener(seat_pointer, &pointer_listener, NULL);
+	} else if (strcmp(interface, zwp_pointer_constraints_v1_interface.name) == 0) {
+		constraints =
+		    wl_registry_bind(registry, name, &zwp_pointer_constraints_v1_interface, 1);
 	}
 }
 
@@ -191,6 +304,28 @@ static struct wl_buffer *make_buffer(int w, int h) {
 	return buffer;
 }
 
+static void draw_configured_size(void) {
+	static int width, height;
+	static struct wl_buffer *drawn;
+	if (resizing_surface == NULL || configured_width <= 0 || configured_height <= 0 ||
+	    (configured_width == width && configured_height == height)) {
+		return;
+	}
+	width = configured_width;
+	height = configured_height;
+	struct wl_buffer *old = drawn;
+	drawn = make_buffer(width, height);
+	wl_surface_attach(resizing_surface, drawn, 0, 0);
+	wl_surface_damage(resizing_surface, 0, 0, width, height);
+	wl_surface_commit(resizing_surface);
+	if (old != NULL) {
+		wl_buffer_destroy(old);
+	}
+	wl_display_flush(wl_proxy_get_display((struct wl_proxy *)resizing_surface));
+	printf("size %d %d\n", width, height);
+	fflush(stdout);
+}
+
 int main(void) {
 	struct wl_display *display = wl_display_connect(NULL);
 	if (display == NULL) {
@@ -198,6 +333,7 @@ int main(void) {
 		return 1;
 	}
 
+	pointer_action = getenv("SHALE_HEADLESS_POINTER");
 	struct wl_registry *registry = wl_display_get_registry(display);
 	wl_registry_add_listener(registry, &registry_listener, NULL);
 	wl_display_roundtrip(display);
@@ -244,6 +380,18 @@ int main(void) {
 
 	printf("mapped\n");
 	fflush(stdout);
+	if (pointer_action != NULL) {
+		resizing_surface = surface;
+		resizing_toplevel = toplevel;
+		draw_configured_size();
+		if (strcmp(pointer_action, "lock") == 0) {
+			zwp_locked_pointer_v1_add_listener(
+			    zwp_pointer_constraints_v1_lock_pointer(
+				constraints, surface, seat_pointer, NULL,
+				ZWP_POINTER_CONSTRAINTS_V1_LIFETIME_PERSISTENT),
+			    &lock_listener, NULL);
+		}
+	}
 
 	/* Opt-in workloads for test/performance_compare.py. "frames" reuses
 	 * unchanged pixels; "animate" alternates release-synchronized buffers and
