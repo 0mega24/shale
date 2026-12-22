@@ -811,6 +811,7 @@ struct shale_server {
 	struct wl_list workspace_groups;
 	struct wl_list autostart_commands;
 	struct wl_list lua_modules;
+	struct shale_history *history; /* windows by last focus, newest first */
 	bool builtin_binds; /* no bind() applied: the Lua-owned binds are the built-in ones */
 
 	struct shale_idle_state idle;
@@ -1727,10 +1728,11 @@ int min_layout_width(struct shale_server *server, struct shale_desktop *d);
 int min_layout_height(struct shale_server *server, struct shale_desktop *d);
 void destroy_queued_feedback(struct shale_node *n);
 
-void shale_history_add(struct shale_node *n);
-void shale_history_remove(struct shale_node *n);
-struct shale_node *shale_history_last_node(struct shale_node *exclude);
-void shale_history_for_each(void (*fn)(struct shale_node *n, void *data), void *data);
+void shale_history_add(struct shale_server *server, struct shale_node *n);
+void shale_history_remove(struct shale_server *server, struct shale_node *n);
+struct shale_node *shale_history_last_node(struct shale_server *server, struct shale_node *exclude);
+void shale_history_for_each(struct shale_server *server,
+			    void (*fn)(struct shale_node *n, void *data), void *data);
 void shale_border_update_box(struct shale_toplevel *toplevel, struct wlr_box box, bool focused,
 			     bool urgent, bool hide);
 void shale_border_update(struct shale_toplevel *toplevel, bool focused);

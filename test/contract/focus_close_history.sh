@@ -73,3 +73,51 @@ for fch_row in ":c a:c" "b:a b c:b" "b:b a c:a" "b c:a b c:b"; do
 	CLIENT_PID2=""
 	CLIENT_PID=""
 done
+
+# shale-1h2: a desktop keeps its own focus order when it moves. A, B and C are on "moves" and
+# have focus in the order B, A, C; D is on another desktop and has focus after them.
+add_monitor
+fch_name=$("$SHALEC_BIN" query -M | head -n1)
+fch_side=$("$SHALEC_BIN" query -M | tail -n1)
+fch_newest() { # fch_newest: the window of the history that has focus on the shown desktop
+	"$SHALEC_BIN" query --windows | python3 -c '
+import json, sys
+print(*[w["app_id"][-1] for w in json.load(sys.stdin) if w["focused"]])'
+}
+fch_replug() {
+	remove_monitor
+	add_monitor
+}
+for fch_row in "$SHALEC_BIN desktop moves -m $fch_name" "$SHALEC_BIN desktop moves -s other" \
+	"$SHALEC_BIN monitor $fch_name -s $fch_side" "remove_monitor" "fch_replug"; do
+	wait_until "focus_close_history: windows remained before '$fch_row'" 5 windowed_count_is 0
+	[ "$("$SHALEC_BIN" query -M | wc -l)" = 2 ] || add_monitor
+	"$SHALEC_BIN" monitor "$fch_name" -d other || fail "focus_close_history: -d other failed"
+	"$SHALEC_BIN" monitor "$fch_side" -d moves rest || fail "focus_close_history: -d moves failed"
+	fch_pids=""
+	for fch_w in A B C D; do
+		fch_desk=moves
+		[ "$fch_w" != D ] || fch_desk=other
+		"$SHALEC_BIN" desktop -f "$fch_desk" || fail "focus_close_history: show $fch_desk failed"
+		SHALE_HEADLESS_APP_ID=FocusMove$fch_w "$HEADLESS_CLIENT_BIN" >"$CLIENT_LOG" 2>&1 &
+		fch_pids="$fch_pids $!"
+		wait_for_mapped_client "$CLIENT_LOG" 10 || cat "$SHALE_LOG" >&2
+		eval "id_$fch_w=\$(\"\$SHALEC_BIN\" query -N -n focused)"
+	done
+	"$SHALEC_BIN" node "$id_B" -t floating || fail "focus_close_history: float B failed"
+	for fch_id in "$id_B" "$id_A" "$id_C" "$id_D"; do
+		"$SHALEC_BIN" node "$fch_id" -f || fail "focus_close_history: node -f $fch_id failed"
+	done
+	# shellcheck disable=SC2086
+	$fch_row || fail "focus_close_history: '$fch_row' failed"
+	"$SHALEC_BIN" desktop -f moves || fail "focus_close_history: show moves after '$fch_row' failed"
+	for fch_w in C A B; do
+		[ "$(fch_newest)" = "$fch_w" ] ||
+			fail "focus_close_history: '$fch_row': '$(fch_newest)' has focus, not $fch_w"
+		eval "fch_id=\$id_$fch_w"
+		"$SHALEC_BIN" node "$fch_id" -c || fail "focus_close_history: close $fch_w failed"
+		wait_until "focus_close_history: $fch_w remained" 5 node_gone "$fch_id"
+	done
+	# shellcheck disable=SC2086
+	kill $fch_pids 2>/dev/null
+done

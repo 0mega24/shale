@@ -214,11 +214,10 @@ static void append_history_entry(struct shale_node *n, void *data) {
 }
 
 char *ipc_json_history(struct shale_server *server) {
-	(void)server;
 	struct strbuf sb;
 	sb_init(&sb);
 	sb_append(&sb, "[");
-	shale_history_for_each(append_history_entry, &sb);
+	shale_history_for_each(server, append_history_entry, &sb);
 	sb_append(&sb, "]");
 	return sb.data;
 }

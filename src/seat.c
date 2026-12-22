@@ -357,7 +357,7 @@ struct shale_desktop *shale_desktop_find_by_id(struct shale_server *server, uint
 
 /* Record a successful focus on the window's desktop, so a desktop switch can return to it. */
 void shale_desktop_note_focus(struct shale_server *server, struct shale_toplevel *toplevel) {
-	shale_history_add(toplevel->node);
+	shale_history_add(server, toplevel->node);
 	if (toplevel->node != NULL && toplevel->floating_entry == NULL) {
 		struct shale_desktop *d = shale_node_owning_desktop(server, toplevel->node);
 		if (d == NULL) {
@@ -606,7 +606,7 @@ struct shale_toplevel *shale_focus_history(struct shale_server *server,
 					   struct shale_toplevel *leaving, bool tiled_only) {
 	struct fallback_search search = {
 	    .server = server, .leaving = leaving, .desktop = desktop, .tiled_only = tiled_only};
-	shale_history_for_each(fallback_visit, &search);
+	shale_history_for_each(server, fallback_visit, &search);
 	return search.found;
 }
 

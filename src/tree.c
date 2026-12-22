@@ -709,7 +709,7 @@ void shale_tree_remove_toplevel(struct shale_server *server, struct shale_toplev
 	bool removed_focus = d->focus == n && had_keyboard;
 	uint32_t removed_id = n->id;
 	shale_unlink_from_tree(server, d, n);
-	shale_history_remove(n);
+	shale_history_remove(server, n);
 
 	free(n);
 	toplevel->node = NULL;
@@ -793,7 +793,7 @@ void shale_tree_remove_floating_toplevel(struct shale_server *server,
 		toplevel->floating_entry = NULL;
 	}
 	uint32_t removed_id = toplevel->node->id;
-	shale_history_remove(toplevel->node);
+	shale_history_remove(server, toplevel->node);
 	shale_presel_free(server, toplevel->node);
 	free(toplevel->node);
 	toplevel->node = NULL;
