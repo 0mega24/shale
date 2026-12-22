@@ -351,6 +351,11 @@ static struct ipc_response exec_node(struct shale_server *server,
 			}
 			struct shale_toplevel *moved = target->client;
 			shale_tree_swap_clients(server, target, other);
+			if (shale_tree_find_node(server, target_id) == NULL) {
+				/* other took the preselected space, which was the target */
+				target = other;
+				moved = other->client;
+			}
 			if (moved != NULL && moved->node != NULL) {
 				target = moved->node;
 				target_id = target->id;

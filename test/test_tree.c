@@ -2163,6 +2163,56 @@ static void test_presel_live_retile(void) {
 	teardown_server(&server);
 }
 
+/* An empty leaf, a void, a split or a window of another desktop at the preselected space takes it.
+ */
+static void test_presel_space_is_taken(void) {
+	for (int way = 0; way < 4; way++) {
+		struct shale_server server;
+		setup_server(&server, 1200, 600);
+		server.scene = wlr_scene_create();
+		shale_tree_insert_receptacle(&server);
+		struct shale_desktop *d = server.mon->desk;
+		struct shale_node *a = d->root;
+		a->presel = calloc(1, sizeof(*a->presel));
+		a->presel->split_dir = DIR_WEST;
+		a->presel->split_ratio = 0.25;
+
+		/* On a desktop that is not shown, the feedback is not shown either. */
+		struct shale_desktop *other = shale_monitor_add_desktop(&server, server.mon, NULL);
+		server.mon->desk = other;
+		shale_presel_update(&server, a);
+		CHECK(!a->presel->fill->node.enabled && !a->presel->border[0]->node.enabled);
+		server.mon->desk = d;
+
+		struct shale_node *space = a->presel->receptacle;
+		if (way == 0) {
+			d->focus = space;
+			shale_tree_insert_receptacle(&server);
+		} else if (way == 1) {
+			CHECK(shale_tree_insert_void(&server, space));
+		} else if (way == 2) {
+			CHECK(shale_tree_split_leaf_even(&server, DIR_EAST, space, 2));
+		} else {
+			/* The user moved it: it has no way home. A hidden window stays hidden. */
+			struct shale_toplevel window = {.server = &server};
+			window.scene_tree = wlr_scene_tree_create(&server.scene->tree);
+			shale_tree_insert_toplevel_on_desktop(&server, &window, other);
+			struct shale_node *n = window.node;
+			n->flags |= NODE_FLAG_HIDDEN;
+			n->home.role[0] = 'x';
+			shale_tree_swap_clients(&server, n, space);
+			CHECK(d->root->first_child == n && n->home.role[0] == '\0');
+			CHECK(other->root == NULL && !window.scene_tree->node.enabled);
+			n->client = NULL;
+		}
+		CHECK(a->presel == NULL);
+		CHECK(d->root->second_child == a && d->root->split_ratio == 0.25);
+		CHECK(shale_is_leaf(d->root->first_child) == (way != 2));
+		wlr_scene_node_destroy(&server.scene->tree.node);
+		teardown_server(&server);
+	}
+}
+
 static void test_presel_overlay_mode_skips_retile(void) {
 	struct shale_server server;
 	setup_server(&server, 200, 100);
@@ -2701,6 +2751,7 @@ int main(void) {
 	test_tree_find_fence();
 	test_tiled_keyboard_resize_adjusts_nearest_fence();
 	test_presel_live_retile();
+	test_presel_space_is_taken();
 	test_presel_overlay_mode_skips_retile();
 	test_move_toplevel_clears_presel_receptacle();
 	test_hidden_tiled_move_stays_hidden();

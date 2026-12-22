@@ -228,8 +228,12 @@ void shale_presel_update(struct shale_server *server, struct shale_node *n) {
 	}
 	update_feedback_corner_nodes(p->border_corner, &pr, radius, bw, outline_color);
 
+	struct shale_desktop *owner = shale_node_owning_desktop(server, n);
+	if (owner != NULL && (owner->monitor == NULL || owner->monitor->desk != owner)) {
+		wlr_scene_node_set_enabled(&p->fill->node, false);
+		shale_border_rects_apply(p->border, p->border_corner, SHALE_RECTS_HIDE);
+	}
 	if (changed) {
-		struct shale_desktop *owner = shale_node_owning_desktop(server, n);
 		if (owner != NULL) {
 			shale_tree_relayout_monitor(server, owner->monitor);
 		} else {

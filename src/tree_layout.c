@@ -354,12 +354,10 @@ void shale_desktop_feedback_set_visible(struct shale_desktop *d, bool visible) {
 	shale_tree_for_each_leaf(d->root, feedback_set_visible_leaf, &visible);
 }
 
-static void update_borders(struct shale_server *server, struct shale_desktop *d,
-			   struct shale_node *n) {
-	if (n == NULL) {
-		return;
-	}
-	if (shale_is_leaf(n)) {
+/* A preselection update can free or make the parent and the brother of its leaf, not the leaf. */
+static void update_borders(struct shale_server *server, struct shale_desktop *d) {
+	for (struct shale_node *n = shale_first_extrema(d->root); n != NULL;
+	     n = shale_next_leaf(n, d->root)) {
 		update_queued_feedback(server, d, n);
 		if (n->client != NULL) {
 			shale_border_update(n->client,
@@ -368,10 +366,7 @@ static void update_borders(struct shale_server *server, struct shale_desktop *d,
 		if (n->presel != NULL) {
 			shale_presel_update(server, n);
 		}
-		return;
 	}
-	update_borders(server, d, n->first_child);
-	update_borders(server, d, n->second_child);
 }
 
 static void raise_toplevel(struct shale_toplevel *toplevel) {
@@ -555,7 +550,7 @@ void shale_tree_relayout_monitor(struct shale_server *server, struct shale_monit
 	} else {
 		shale_apply_layout(server, d->root, shale_desktop_layout_rect(d));
 	}
-	update_borders(server, d, d->root);
+	update_borders(server, d);
 	shale_scene_restack(server);
 }
 
