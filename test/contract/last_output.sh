@@ -35,8 +35,10 @@ if [ -x "${HEADLESS_CLIENT_BIN:-}" ]; then
 
 	kill -HUP "$SHALE_PID" || fail "last_output: first SIGHUP failed"
 	wait_until "last_output: first unplug" 5 lo_enabled_is 1
+	wait_until "last_output: focus after the first unplug" 3 focus_valid
 	kill -HUP "$SHALE_PID" || fail "last_output: last SIGHUP failed"
 	wait_until "last_output: last unplug" 5 lo_enabled_is 0
+	wait_until "last_output: focus after the last unplug" 3 focus_valid
 	# The placeholder stays in query -M, disabled.
 	monitor_count_is 1 || fail "last_output: $(monitor_count) monitors with no output"
 	wait_until "last_output: window gone with the last output" 3 lo_kept
@@ -44,6 +46,7 @@ if [ -x "${HEADLESS_CLIENT_BIN:-}" ]; then
 	kill -USR2 "$SHALE_PID" || fail "last_output: SIGUSR2 failed"
 	wait_until "last_output: new output" 5 lo_enabled_is 1
 	wait_until "last_output: window gone after the new output" 3 lo_kept
+	wait_until "last_output: LastOut has no focus after the new output" 3 keyboard_on LastOut
 
 	kill "$CLIENT_PID" 2>/dev/null
 	wait "$CLIENT_PID" 2>/dev/null
@@ -67,10 +70,12 @@ print([m["name"] for m in json.load(sys.stdin) if m["connector"] == "HEADLESS-2"
 	wait_until "last_output: unplug of HEADLESS-2" 5 lo_enabled_is 0
 	"$SHALEC_BIN" monitor HEADLESS-1 --enabled true || fail "last_output: enable failed"
 	wait_until "last_output: window stranded on the placeholder" 5 lo_on Stranded HEADLESS-1
+	wait_until "last_output: Stranded has no focus on HEADLESS-1" 3 keyboard_on Stranded
 
 	# The placeholder's own output comes back and takes its desktop home (#95).
 	kill -USR2 "$SHALE_PID" || fail "last_output: SIGUSR2 for HEADLESS-2 failed"
 	wait_until "last_output: window not home on HEADLESS-2" 5 lo_on Stranded HEADLESS-2
+	wait_until "last_output: focus after the return" 3 focus_valid
 
 	kill "$CLIENT_PID2" 2>/dev/null
 	wait "$CLIENT_PID2" 2>/dev/null

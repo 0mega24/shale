@@ -38,9 +38,11 @@ expect_fires() {
 	rm -f "$REPEAT_OUT"
 	hold "$2" 0.6
 	wait_until "repeat: $1: fired fewer than $3 times" 5 count_at_least "$3" || return
+	sleep 0.3 # shells that started before the release write their line
 	n=$(repeat_count)
 	sleep 0.3 # the repeat interval is 50 ms: a missed cancel fires in this time
-	[ "$(repeat_count)" -eq "$n" ] || fail "repeat: $1: fired after the release"
+	after=$(repeat_count)
+	[ "$after" -eq "$n" ] || fail "repeat: $1: fired after the release ($n -> $after)"
 	[ "$n" -le "$4" ] || fail "repeat: $1: fired $n times, at most $4 expected"
 }
 
@@ -108,7 +110,7 @@ held_stops() {
 		echo "key $2 1"
 		sleep 0.4
 		printf '%b' "$3"
-		sleep 0.1 # the driver sends the lines above
+		sleep 0.3 # the driver sends the lines above; shells that run already write their line
 		repeat_count >"$snap"
 		sleep 0.4
 		echo "key $2 0"
@@ -116,10 +118,12 @@ held_stops() {
 	} | "$INPUT_DRIVER_BIN" >/dev/null || fail "repeat: $1: input driver failed"
 	n=$(cat "$snap" 2>/dev/null || echo 0)
 	[ "$n" -ge 2 ] || fail "repeat: $1: the held key did not repeat ($n)"
-	# One fork can still be in flight; a missed cancel adds about 8 lines in 0.4 s.
+	# One line can still come late on a loaded machine; a missed cancel adds about 8 lines in 0.4 s.
 	[ "$(repeat_count)" -le $((n + 1)) ] || fail "repeat: $1: kept repeating ($n -> $(repeat_count))"
 }
 
+# The F8 table must outlive the waits of the chain entry case.
+"$SHALEC_BIN" config bindings.chain_timeout_ms 5000 || fail "repeat: config chain_timeout_ms failed"
 # Any key release ends a held repeat: here F8 enters a locked table while F9 repeats.
 "$SHALEC_BIN" wm --bind F9 -- sh -c "$mark" || fail "repeat: wm --bind F9 failed"
 "$SHALEC_BIN" wm --bind "F8:F10" --repeat-delay 50 -- sh -c "$mark" || fail "repeat: F8:F10 failed"
@@ -137,6 +141,7 @@ REPEAT_LOCK_LOG="$XDG_RUNTIME_DIR/repeat-lock.log"
 	"$LOCK_CLIENT_BIN" --map >"$REPEAT_LOCK_LOG" 2>&1 &
 	echo "$!" >"$XDG_RUNTIME_DIR/repeat-lock.pid"
 	wait_until "repeat: lock: client never locked" 5 grep -q locked "$REPEAT_LOCK_LOG"
+	sleep 0.3 # shells that started before the lock write their line
 	repeat_count >"$XDG_RUNTIME_DIR/repeat-locked.count"
 	sleep 0.4
 	echo "key $KEY_F9 0"
@@ -144,6 +149,6 @@ REPEAT_LOCK_LOG="$XDG_RUNTIME_DIR/repeat-lock.log"
 } | "$INPUT_DRIVER_BIN" >/dev/null || fail "repeat: input driver failed"
 locked_n=$(cat "$XDG_RUNTIME_DIR/repeat-locked.count" 2>/dev/null || echo 0)
 [ "$locked_n" -ge 2 ] || fail "repeat: lock: F9 did not repeat before the lock ($locked_n)"
-# One fork can still be in flight when the lock lands.
+# One line can still come late on a loaded machine.
 [ "$(repeat_count)" -le $((locked_n + 1)) ] || fail "repeat: lock: F9 repeated while locked"
 kill "$(cat "$XDG_RUNTIME_DIR/repeat-lock.pid")" 2>/dev/null || true

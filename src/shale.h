@@ -280,6 +280,13 @@ struct shale_node {
 	struct shale_node *parent;
 	struct shale_toplevel *client;
 
+	/* A subtree root or floating window that a collapse moved: the role and desktop name it
+	 * returns to. Plain names, so nothing dangles. Empty role = at home. */
+	struct {
+		char role[64];
+		char desktop[64];
+	} home;
+
 	enum shale_node_state state;
 	enum shale_layer layer;
 	unsigned int flags; /* enum shale_node_flag bitmask */
@@ -336,17 +343,21 @@ struct shale_desktop {
 	struct shale_monitor *monitor;
 	struct shale_desktop *prev;
 	struct shale_desktop *next;
-	char role[64]; /* empty = not part of a role's ring */
+	uint64_t left_seq; /* order of the last switch away from it; 0 = none */
+	uint32_t left_on;  /* ring of the monitor of that switch */
+	char role[64];	   /* empty = not part of a role's ring */
 
 	/* While a guest: the identity of the monitor that owns it. Empty at home. */
 	char home[256];
 
-	bool home_visible; /* it was the visible desktop of its home monitor */
+	bool home_visible;  /* it was the visible desktop of its home monitor */
+	uint32_t home_ring; /* ring of its home monitor */
 };
 
 struct shale_monitor {
 	struct shale_server *server;
 	uint32_t id;
+	uint32_t ring; /* names its desktops as a set, through a monitor swap and a replug */
 	char name[64];
 	char connector[64];
 	char make[64];
@@ -611,6 +622,7 @@ struct shale_overview {
 	float dim_alpha;
 	bool reverse;
 	bool action_pending;
+	bool pending_by_pointer;
 	uint32_t pending_node_id;
 	uint32_t pending_desktop_id;
 	xkb_keysym_t release_key;
@@ -689,6 +701,7 @@ struct shale_server {
 	struct wlr_foreign_toplevel_manager_v1 *foreign_toplevel_manager;
 	struct wlr_ext_foreign_toplevel_list_v1 *ext_foreign_toplevel_list;
 	struct wlr_ext_image_copy_capture_manager_v1 *ext_image_copy_capture_manager;
+	struct wl_listener new_capture_session;
 	struct wlr_ext_output_image_capture_source_manager_v1
 	    *ext_output_image_capture_source_manager;
 	struct wlr_ext_foreign_toplevel_image_capture_source_manager_v1
@@ -754,6 +767,7 @@ struct shale_server {
 	struct shale_monitor *mon;
 	struct shale_monitor *mon_head;
 	struct shale_monitor *mon_tail;
+	uint64_t desktop_switches;
 	uint32_t primary_monitor_id; /* last published primary, 0 = none */
 	uint32_t next_node_id;
 	uint32_t next_desktop_id;
@@ -824,6 +838,11 @@ struct shale_server {
 	struct shale_node *resize_fence_v;
 	struct shale_node *resize_fence_h;
 	double tiled_grab_x, tiled_grab_y;
+
+	struct wl_event_source *pointer_follow_idle;
+	const struct shale_toplevel *pointer_follow_toplevel;
+	uint32_t pointer_follow_monitor_id;
+	bool pointer_follow_by_pointer;
 
 	struct wlr_scene_rect *tiled_move_preview;
 	struct shale_animation_state tiled_move_preview_anim;
@@ -972,6 +991,7 @@ struct shale_toplevel {
 
 	struct wlr_scene_tree *image_capture_tree;
 	struct wlr_ext_image_capture_source_v1 *image_capture_source;
+	int capture_sessions;
 	struct wlr_scene_blur *blur;
 	struct wlr_scene_shadow *shadow;
 	struct wlr_scene_rect *border[4];	 /* north, south, west, east */
@@ -1203,6 +1223,9 @@ void shale_monitor_unlink(struct shale_server *server, struct shale_monitor *m);
 /* Put m back in the top-left-first order after its position changed. */
 void shale_monitor_sort(struct shale_server *server, struct shale_monitor *m);
 struct shale_monitor *shale_monitor_at(struct shale_server *server, double lx, double ly);
+/* A box with no part on a monitor moves onto home. */
+void shale_monitor_keep_reachable(struct shale_server *server, const struct shale_monitor *home,
+				  struct wlr_box *box);
 struct shale_monitor *shale_toplevel_monitor(struct shale_server *server,
 					     struct shale_toplevel *toplevel);
 struct wlr_box shale_desktop_layout_rect(struct shale_desktop *d);
@@ -1218,20 +1241,22 @@ bool shale_monitor_reset_desktops(struct shale_server *server, struct shale_moni
 bool shale_monitor_reorder_desktops(struct shale_monitor *m, const char names[][64], int name_count,
 				    char *err, size_t errlen);
 bool shale_monitor_focus(struct shale_server *server, struct shale_monitor *m);
+/* The last step of a hotplug or group change. A focused window still on screen keeps the keyboard
+ * and its monitor is the focused one; else a live monitor is, with a window it shows or none. */
+void shale_refocus(struct shale_server *server);
 bool shale_monitor_swap_desktops(struct shale_server *server, struct shale_monitor *a,
 				 struct shale_monitor *b, char *err, size_t errlen);
 void shale_monitor_unbind_output(struct shale_server *server, struct shale_monitor *m);
 /* Each desktop of m belongs to m; only m->desk is shown. */
 void shale_monitor_update_desktop_ownership(struct shale_server *server, struct shale_monitor *m);
-/* Move m's whole ring onto the end of dest's as hidden guests: keep m's floating windows on dest
- * and move focus off m. restorable tags each untagged desktop with m as its home. The caller
- * unlinks and frees m. */
+/* Move m's whole ring onto the end of dest's as hidden guests and keep m's floating windows on
+ * dest. restorable tags each untagged desktop with m as its home. The caller unlinks and frees m,
+ * then calls shale_refocus. */
 void shale_monitor_hand_over(struct shale_server *server, struct shale_monitor *m,
 			     struct shale_monitor *dest, bool restorable);
 /* Move the desktops of other monitors whose home is `home` or whose role is `role` (NULL: no
- * match) onto m in ring order. Each source shows a desktop again, m relayouts, and a focused
- * window that m hides gives focus to the focused monitor. With `home`, m shows the desktop it
- * showed when it left. */
+ * match) onto m in ring order. Each source shows a desktop again and m relayouts. With `home`, m
+ * shows the desktop it showed when it left. The caller calls shale_refocus. */
 void shale_monitor_take_desktops(struct shale_server *server, struct shale_monitor *m,
 				 const char *home, const char *role);
 /* Bring back the desktops whose home is m, drop m's empty desktops, and end m's role collapse. */
@@ -1417,6 +1442,8 @@ void shale_toplevel_start_geometry_animation(struct shale_toplevel *toplevel, st
  * active. Use it as the origin when retargeting an animation. */
 struct wlr_box shale_toplevel_current_animated_box(struct shale_toplevel *toplevel,
 						   struct wlr_box fallback);
+/* The outer box a window has, or moves to while it animates. */
+struct wlr_box shale_toplevel_rest_box(struct shale_toplevel *toplevel);
 void shale_toplevel_start_show_animation(struct shale_toplevel *toplevel);
 void shale_toplevel_start_hide_animation(struct shale_toplevel *toplevel,
 					 void (*on_complete)(struct shale_toplevel *toplevel,
@@ -1471,6 +1498,9 @@ void shale_rule_effects_reapply_all(struct shale_server *server);
 void shale_input_init(struct shale_server *server);
 void shale_input_add_device(struct shale_server *server, struct wlr_input_device *device);
 void shale_input_finish(struct shale_server *server);
+/* Whether a pointer button, or a touch or pen press that emulates one, is held. */
+bool shale_input_press_held(struct shale_server *server);
+bool shale_touch_press_held(struct shale_server *server);
 void shale_touch_new_input(struct shale_server *server, struct wlr_input_device *device);
 void shale_tablet_new_input(struct shale_server *server, struct wlr_input_device *device);
 
@@ -1485,15 +1515,19 @@ void shale_tablet_finish(struct shale_server *server);
 /* Moves focus off a window that is leaving view to the most recently focused
  * visible window on the focused workspace, or clears keyboard focus. */
 void shale_focus_fallback(struct shale_server *server, struct shale_toplevel *leaving);
-/* Most recent tiled window of the history on the desktop that can take focus. */
-struct shale_toplevel *shale_focus_history_tiled(struct shale_server *server,
-						 struct shale_desktop *desktop,
-						 struct shale_toplevel *leaving);
+/* Most recent window of the history on the desktop that can take focus. */
+struct shale_toplevel *shale_focus_history(struct shale_server *server,
+					   struct shale_desktop *desktop,
+					   struct shale_toplevel *leaving, bool tiled_only);
 void shale_focus_toplevel(struct shale_toplevel *toplevel, struct wlr_surface *surface);
 void shale_reset_cursor_mode(struct shale_server *server);
 /* Gives pointer focus to the surface under the cursor after the scene changed
  * without pointer motion, so a hidden surface keeps no focus or constraint. */
 void shale_pointer_rebase(struct shale_server *server);
+/* Call after a change of the focused window or monitor. When the current event is done, the
+ * pointer moves there as pointer_follows_focus and pointer_follows_monitor say, unless a
+ * pointer, touch or pen (by_pointer) made the change. */
+void shale_pointer_follow(struct shale_server *server, bool by_pointer);
 struct shale_toplevel *shale_desktop_toplevel_at(struct shale_server *server, double lx, double ly,
 						 struct wlr_surface **surface, double *sx,
 						 double *sy);
@@ -1615,6 +1649,10 @@ void shale_corner_clips(int radius, int bw, struct fx_corner_radii radii[4],
 			struct clipped_region clips[4]);
 void update_feedback_corner_nodes(struct wlr_scene_rect *corner[4], const struct wlr_box *r,
 				  int radius, int bw, const float color[4]);
+void shale_tree_graft_subtree(struct shale_server *server, struct shale_desktop *d,
+			      struct shale_node *r);
+void shale_tree_take_subtree(struct shale_server *server, struct shale_desktop *d,
+			     struct shale_node *r);
 void shale_unlink_from_tree(struct shale_server *server, struct shale_desktop *d,
 			    struct shale_node *n);
 struct shale_desktop *config_desktop_for_node(struct shale_server *server, struct shale_node *n);
@@ -1784,6 +1822,7 @@ bool shale_rule_match_layer_option(struct shale_server *server, const char *name
 				   const char *key, char *out, size_t out_len);
 
 bool shale_xwayland_update(struct shale_server *server);
+void shale_xwayland_set_root_cursor(struct shale_server *server);
 void shale_xwayland_finish(struct shale_server *server);
 
 void shale_lua_init(struct shale_server *server);

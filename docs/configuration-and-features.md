@@ -47,7 +47,7 @@ Global `keyboard.rules`, `keyboard.model`, `keyboard.layout`, `keyboard.variant`
 
 Libinput settings are applied only where the device supports them: `input.tap_to_click=true`, `input.natural_scroll=false`, `input.left_handed=false`, `input.accel_speed=0` (range -1 to 1), and `input.accel_profile="adaptive"` (`"flat"` is also valid). `input.tablet_output=""` uses the full layout; a connected output name maps tablet coordinates there. An unavailable name falls back to the layout and is resolved again on movement. These implementations have synthetic/headless checks; physical touchpad/tablet acceptance remains open.
 
-`cursor.theme` and `cursor.size` reload the compositor cursor at once and show the default image until the focused client sets its cursor again. Clients started after the change get `XCURSOR_THEME` and `XCURSOR_SIZE`; running clients keep their own cursor.
+`cursor.theme` and `cursor.size` reload the compositor cursor at once and show the default image until the focused client sets its cursor again. Clients started after the change get `XCURSOR_THEME` and `XCURSOR_SIZE`; running clients keep their own cursor. An X11 window that sets no cursor of its own follows the change at once.
 
 `render.allow_tearing=false` is opt-in: when enabled, fullscreen application tearing hints may request an asynchronous DRM commit; unsupported attempts fall back to synchronized presentation. Fractional-scale protocol hints are supported, while output configuration accepts integer scales only. See the [protocol catalogue](wayland-protocols.md) for capability gates and exact validation limits, and [session integration](session-integration.md) for installed login/portal files.
 
@@ -59,6 +59,7 @@ Libinput settings are applied only where the device supports them: `input.tap_to
 | `keyboard.variant` | XKB string | empty | Per-layout variants |
 | `keyboard.options` | XKB string | empty | XKB options, e.g. `caps:escape` |
 | `keyboard.repeat_rate` | integer Hz | `25` | Application key repeat rate; `0` disables client repeat |
+| `keyboard.numlock` | boolean | `false` | Turn Num Lock on when a keyboard appears (startup and hotplug); reloads leave it alone |
 | `keyboard.repeat_delay_ms` | integer ms | `600` | Application key repeat delay |
 | `input.tap_to_click` | boolean | `true` | Touchpad tap-to-click where supported |
 | `input.natural_scroll` | boolean | `false` | Reverse scroll direction where supported |
@@ -255,6 +256,9 @@ Ranges are still applied by the consumer through clamping.
 | `layout.min_window_height_ratio` | number | `0.10` | Output-relative height floor |
 | `bsp.overflow_policy` | enum | `float` | Reserved: no legal split always floats the window today; the key is not read yet |
 | `navigation.cross_monitor` | boolean | `false` | Allow unqualified directional focus to cross outputs |
+| `focus_follows_pointer` | boolean | `false` | The pointer gives keyboard focus to a window it enters |
+| `pointer_follows_focus` | boolean | `false` | A keyboard focus change moves the pointer to the center of the focused window |
+| `pointer_follows_monitor` | boolean | `false` | A monitor focus change moves the pointer to the center of that monitor |
 | `pointer_modifier` | modifier | `super` | `super`, `alt`/`mod1`, `ctrl`/`control`, `shift`, `mod2`–`mod5`, or `hyper` |
 | `pointer_action1` | enum | `move` | Modifier + button 1 action |
 | `pointer_action2` | enum | `resize_side` | Modifier + button 2 action |
@@ -266,6 +270,11 @@ Ranges are still applied by the consumer through clamping.
 | `pointer_move_preview_fade_duration_ms` | integer ms | `100` | Initial preview fade, clamped to 0–500 |
 | `pointer_move_preview_duration_ms` | integer ms | `120` | Preview geometry transition, clamped to 0–500 |
 | `move_step` | integer px | `20` | Distance `node -v DIR` moves a floating window |
+
+A click, a touch or a pen tap never moves the pointer, and a pointer that a focus change moved
+gives no focus. When the window and the monitor change together, `pointer_follows_focus` wins. The
+three keys do nothing while the session is locked, the Overview is open, or a button, a touch or pen
+drag, or a grab (a popup menu, a drag and drop) is held.
 
 Pointer actions other than `move`, `resize_side`, and `resize_corner` resolve
 to no action.

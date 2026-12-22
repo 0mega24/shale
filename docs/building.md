@@ -41,7 +41,7 @@ sudo make -C wlr-protocols install PREFIX=/usr
 ```
 
 Ubuntu 24.04 packages only wlroots 0.17 (`libwlroots-dev`). The `wlroots.wrap`
-fallback builds wlroots 0.20.2 from source. Verified on 2026-12-09 in a clean
+fallback builds wlroots 0.20.3 from source. The wraps were verified on 2026-12-09 in a clean
 `archlinux:latest` container with `meson setup build
 --force-fallback-for=wlroots-0.20,wayland-protocols` (30 unit tests pass): wlroots
 0.20.2 (d783533), wayland-protocols 1.50 (3eab2dc) and SceneFX (b96cb6c) all from
@@ -94,13 +94,25 @@ Analysis targets write reports. They are not gates and always exit 0 on findings
 host GPU drivers. Inside `nix develop` it uses `build-nix/`.
 
 - Inside a running Wayland or X11 session, `make run` starts shale as a
-  nested window. wlroots chooses the backend.
+  nested window. wlroots chooses the backend. It loads your `init.lua`, but
+  `autostart()` and `idle()` do nothing and it has its own D-Bus session, so it
+  cannot change the desktop around it. Programs in it read your config, but
+  a new config file or folder that they make is lost at the next run. `WLR_WL_OUTPUTS=2 make run` opens two
+  windows, one for each monitor; close one to unplug that monitor.
 - On a TTY (no `WAYLAND_DISPLAY` or `DISPLAY`), it uses the DRM and libinput
   backends under `dbus-run-session`. Logs go to `$XDG_RUNTIME_DIR/shale.log`
   (shale) and `$XDG_RUNTIME_DIR/shale-session.log` (autostarted programs).
   Set `SHALE_LOG_FILE` or `SHALE_SESSION_LOG` to change them.
 - `make run-release` uses the release build. `ARGS=--pixman` selects the pixman
   renderer.
+
+Test a change without ending your session, in this order:
+
+1. `make test`: headless, no window.
+2. `make run`: nested, for the look, focus, keys and monitor unplug.
+3. `make run` on a second TTY (Ctrl+Alt+F3, log in): real outputs, touchpad,
+   suspend and lock. The first session keeps running; Ctrl+Alt+F1 goes back.
+4. Start your own session on the new build at the next login.
 
 ## Nix
 

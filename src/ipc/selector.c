@@ -233,7 +233,7 @@ struct shale_node *ipc_selector_resolve_node(struct shale_server *server,
 	}
 	case SEL_LAST:
 		if (focused != NULL) {
-			result = shale_history_last_node(focused->focus);
+			result = shale_history_last_node(focused_node(server, candidates, ncand));
 		}
 		break;
 	case SEL_NEWEST: {

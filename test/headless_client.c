@@ -19,6 +19,7 @@ static struct wl_shm *shm;
 static bool configured;
 static bool child_configured;
 static bool running = true;
+static bool suspended;
 
 static void benchmark_frame_done(void *data, struct wl_callback *callback, uint32_t time) {
 	(void)time;
@@ -54,7 +55,33 @@ static void xdg_toplevel_handle_configure(void *data, struct xdg_toplevel *xdg_t
 	(void)xdg_toplevel;
 	(void)width;
 	(void)height;
-	(void)states;
+	bool now = false;
+	uint32_t *state;
+	wl_array_for_each(state, states) {
+		now |= *state == XDG_TOPLEVEL_STATE_SUSPENDED;
+	}
+	if (now != suspended) {
+		suspended = now;
+		puts(now ? "suspended" : "resumed");
+		fflush(stdout);
+	}
+}
+
+/* NOLINTBEGIN(bugprone-easily-swappable-parameters): fixed by libwayland */
+static void xdg_toplevel_handle_bounds(void *data, struct xdg_toplevel *xdg_toplevel, int32_t width,
+				       int32_t height) {
+	/* NOLINTEND(bugprone-easily-swappable-parameters) */
+	(void)data;
+	(void)xdg_toplevel;
+	(void)width;
+	(void)height;
+}
+
+static void xdg_toplevel_handle_capabilities(void *data, struct xdg_toplevel *xdg_toplevel,
+					     struct wl_array *capabilities) {
+	(void)data;
+	(void)xdg_toplevel;
+	(void)capabilities;
 }
 
 static void xdg_toplevel_handle_close(void *data, struct xdg_toplevel *xdg_toplevel) {
@@ -66,6 +93,8 @@ static void xdg_toplevel_handle_close(void *data, struct xdg_toplevel *xdg_tople
 static const struct xdg_toplevel_listener xdg_toplevel_listener = {
     .configure = xdg_toplevel_handle_configure,
     .close = xdg_toplevel_handle_close,
+    .configure_bounds = xdg_toplevel_handle_bounds,
+    .wm_capabilities = xdg_toplevel_handle_capabilities,
 };
 
 static void wm_base_ping(void *data, struct xdg_wm_base *base, uint32_t serial) {
@@ -80,11 +109,12 @@ static const struct xdg_wm_base_listener wm_base_listener = {
 static void registry_global(void *data, struct wl_registry *registry, uint32_t name,
 			    const char *interface, uint32_t version) {
 	(void)data;
-	(void)version;
 	if (strcmp(interface, wl_compositor_interface.name) == 0) {
 		compositor = wl_registry_bind(registry, name, &wl_compositor_interface, 4);
 	} else if (strcmp(interface, xdg_wm_base_interface.name) == 0) {
-		wm_base = wl_registry_bind(registry, name, &xdg_wm_base_interface, 1);
+		/* Version 6 has the suspended state. */
+		wm_base = wl_registry_bind(registry, name, &xdg_wm_base_interface,
+					   version < 6 ? version : 6);
 		xdg_wm_base_add_listener(wm_base, &wm_base_listener, NULL);
 	} else if (strcmp(interface, wl_shm_interface.name) == 0) {
 		shm = wl_registry_bind(registry, name, &wl_shm_interface, 1);
@@ -216,7 +246,8 @@ int main(void) {
 	fflush(stdout);
 
 	/* Opt-in workloads for test/performance_compare.py. "frames" reuses
-	 * unchanged pixels; "animate" alternates release-synchronized buffers.
+	 * unchanged pixels; "animate" alternates release-synchronized buffers and
+	 * stops while the window is suspended, as browsers do.
 	 * Frame callbacks keep both workloads paced by the compositor. */
 	if (benchmark) {
 		struct benchmark_buffer dynamic[2] = {0};
@@ -245,7 +276,7 @@ int main(void) {
 				if (animate) {
 					struct benchmark_buffer *next =
 					    &dynamic[animation_frame % 2];
-					while (!next->released) {
+					while (!next->released || suspended) {
 						if (wl_display_dispatch(display) < 0) {
 							return 1;
 						}

@@ -4,6 +4,7 @@
 #include <math.h>
 #include <stdio.h>
 #include <string.h>
+#include <wlr/interfaces/wlr_keyboard.h>
 #include <wlr/backend/libinput.h>
 #include <wlr/types/wlr_virtual_keyboard_v1.h>
 #include <stdlib.h>
@@ -390,6 +391,19 @@ static void keyboard_handle_destroy(struct wl_listener *listener, void *data) {
 	free(keyboard);
 }
 
+static void keyboard_lock_numlock(struct wlr_keyboard *wlr_keyboard) {
+	if (!wlr_keyboard->keymap) {
+		return;
+	}
+	xkb_mod_index_t num = xkb_keymap_mod_get_index(wlr_keyboard->keymap, XKB_MOD_NAME_NUM);
+	if (num == XKB_MOD_INVALID) {
+		return;
+	}
+	struct wlr_keyboard_modifiers *m = &wlr_keyboard->modifiers;
+	wlr_keyboard_notify_modifiers(wlr_keyboard, m->depressed, m->latched,
+				      m->locked | (1u << num), m->group);
+}
+
 static void server_new_keyboard(struct shale_server *server, struct wlr_input_device *device) {
 	struct wlr_keyboard *wlr_keyboard = wlr_keyboard_from_input_device(device);
 
@@ -402,6 +416,10 @@ static void server_new_keyboard(struct shale_server *server, struct wlr_input_de
 		if (keymap) {
 			wlr_keyboard_set_keymap(wlr_keyboard, keymap);
 			xkb_keymap_unref(keymap);
+		}
+		// Only when the keyboard appears: a reload must not undo the user's own toggle.
+		if (shale_config_get_bool(server, "keyboard.numlock", false)) {
+			keyboard_lock_numlock(wlr_keyboard);
 		}
 	}
 	int rate = 25, delay = 600;
@@ -423,6 +441,26 @@ static void server_new_keyboard(struct shale_server *server, struct wlr_input_de
 
 static void server_new_pointer(struct shale_server *server, struct wlr_input_device *device) {
 	wlr_cursor_attach_input_device(server->cursor, device);
+}
+
+/* The devices know: the seat's button count restarts when the pointer enters another surface. */
+bool shale_input_press_held(struct shale_server *server) {
+	struct input_record *record;
+	if (server->input_state != NULL) {
+		wl_list_for_each(record, &server->input_state->devices, link) {
+			if (record->device->type == WLR_INPUT_DEVICE_POINTER &&
+			    wlr_pointer_from_input_device(record->device)->button_count > 0) {
+				return true;
+			}
+		}
+	}
+	struct shale_tablet_tool *tool;
+	wl_list_for_each(tool, &server->tablet_tools, link) {
+		if (tool->fallback_down) {
+			return true;
+		}
+	}
+	return shale_touch_press_held(server);
 }
 
 void shale_input_add_device(struct shale_server *server, struct wlr_input_device *device) {

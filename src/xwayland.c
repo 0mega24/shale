@@ -121,6 +121,10 @@ static void xwayland_toplevel_unmap(struct shale_toplevel *toplevel) {
 	if (toplevel->xwayland_surface == NULL) {
 		return;
 	}
+	/* A new window can get this address, and must still count as a focus change. */
+	if (toplevel->server->pointer_follow_toplevel == toplevel) {
+		toplevel->server->pointer_follow_toplevel = NULL;
+	}
 	if (toplevel->xwayland_surface->override_redirect) {
 		wlr_scene_node_set_enabled(&toplevel->scene_tree->node, false);
 		if (toplevel->server->focused_toplevel == toplevel) {
@@ -359,7 +363,10 @@ static void xwayland_surface_request_configure(struct wl_listener *listener, voi
 		return;
 	}
 	if (toplevel->node->state != NODE_FLOATING || toplevel->maximized) {
-		shale_tree_relayout(toplevel->server);
+		/* Shale owns this box: tell the one client that asked, with no layout pass. */
+		struct wlr_box box = toplevel->node->rectangle;
+		int bw = shale_toplevel_border_width(toplevel);
+		shale_toplevel_set_size(toplevel, box.width - 2 * bw, box.height - 2 * bw);
 		return;
 	}
 	/* X11 geometry and size hints describe client content; Shale stores
@@ -384,6 +391,10 @@ static void xwayland_surface_request_configure(struct wl_listener *listener, voi
 	shale_xwayland_constrain_size(toplevel, &box);
 	box.width += 2 * bw;
 	box.height += 2 * bw;
+	struct shale_floating_entry *entry = toplevel->floating_entry;
+	if (entry != NULL && entry->desktop != NULL && entry->desktop->monitor != NULL) {
+		shale_monitor_keep_reachable(toplevel->server, entry->desktop->monitor, &box);
+	}
 	shale_toplevel_apply_outer_box(toplevel, box);
 }
 
@@ -722,6 +733,26 @@ static void handle_xwayland_layout_change(struct wl_listener *listener, void *da
 	sync_xwayland_layout(server);
 }
 
+/* Put the default arrow on the X root window. Without it, an X11 window that sets no cursor of its
+ * own has none to inherit, and Xwayland hides the pointer over it. */
+void shale_xwayland_set_root_cursor(struct shale_server *server) {
+	if (server->xwayland == NULL || wlr_xwayland_get_xwm_connection(server->xwayland) == NULL ||
+	    !wlr_xcursor_manager_load(server->cursor_mgr, 1)) {
+		return;
+	}
+	struct wlr_xcursor *cursor =
+	    wlr_xcursor_manager_get_xcursor(server->cursor_mgr, "default", 1);
+	if (cursor == NULL) {
+		return;
+	}
+	struct wlr_xcursor_image *image = cursor->images[0];
+	struct wlr_buffer *buffer = wlr_xcursor_image_get_buffer(image);
+	if (buffer != NULL) {
+		wlr_xwayland_set_cursor(server->xwayland, buffer, (int32_t)image->hotspot_x,
+					(int32_t)image->hotspot_y);
+	}
+}
+
 /* Each lazy start is a new X server. wlroots drops the seat when an idle
  * server exits (no clipboard sync after a restart), and atoms from the old
  * server are invalid. */
@@ -730,6 +761,7 @@ static void xwayland_ready(struct wl_listener *listener, void *data) {
 	struct shale_server *server = wl_container_of(listener, server, xwayland_ready);
 	wlr_xwayland_set_seat(server->xwayland, server->seat);
 	server->xwayland_frame_extents_atom = 0;
+	shale_xwayland_set_root_cursor(server);
 }
 
 static void set_xwayland_display(struct shale_server *server) {

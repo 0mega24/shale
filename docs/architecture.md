@@ -406,8 +406,7 @@ Wayland client tests are registered in the `wayland-client` block; X11 tests
 use XCB. Protocol XML generates client headers and C code in the build tree.
 Meson supplies binary paths through test environment variables such as
 `SHALE_BIN` and `SHALEC_BIN`. `test/contract_test.sh` sources the fragments of
-`test/contract/` that a family names, in order. `test/x11_retry.sh` reruns the
-documented Xwayland flakes once. Other files in `test/` include manual TTY,
+`test/contract/` that a family names, in order. Other files in `test/` include manual TTY,
 memory and performance tools; a file's presence does not register a test.
 See [testing](testing.md) for renderer requirements and manual procedures.
 
@@ -429,7 +428,7 @@ select the render suite.
 | `scripts/gen-reference.py` | Generate `build/reference.html` and `contrib/reference-config.lua`; check reference drift. |
 | `scripts/reference-page.html` | HTML template for reference generation. |
 | `scripts/install-deps.sh` | Install development dependencies or print commands with `--dry-run`. |
-| `scripts/sync-wayland-catalogue.py` | Update the protocol catalogue from its JSON records. |
+| `scripts/sync-wayland-catalogue.py` | Write the features.md protocol table from the wayland-protocols.md inventory. |
 
 `contrib/shale-session.in` and `contrib/wayland-sessions/shale.desktop.in`
 are installed session templates. The portal directories hold desktop portal

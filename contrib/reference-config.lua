@@ -10,6 +10,8 @@ config({
     ["border_width"] = 2,
     -- boolean: Remove borders in monocle
     ["borderless_monocle"] = true,
+    -- boolean: The pointer gives keyboard focus to a window it enters
+    ["focus_follows_pointer"] = false,
     -- color: Focused window border
     ["focused_border_color"] = "#5CC4C4",
     -- boolean: Remove outer gaps in monocle
@@ -24,6 +26,10 @@ config({
     ["pointer_action2"] = "resize_side",
     -- enum: Modifier + button 3 action
     ["pointer_action3"] = "resize_corner",
+    -- boolean: A keyboard focus change moves the pointer to the center of the focused window
+    ["pointer_follows_focus"] = false,
+    -- boolean: A monitor focus change moves the pointer to the center of that monitor
+    ["pointer_follows_monitor"] = false,
     -- modifier: `super`, `alt`/`mod1`, `ctrl`/`control`, `shift`, `mod2`–`mod5`, or `hyper`
     ["pointer_modifier"] = "super",
     -- color: Tiled drag/drop preview color
@@ -190,6 +196,8 @@ config({
     ["keyboard.layout"] = "",
     -- XKB string: XKB model; empty inherits the environment
     ["keyboard.model"] = "",
+    -- boolean: Turn Num Lock on when a keyboard appears (startup and hotplug); reloads leave it alone
+    ["keyboard.numlock"] = false,
     -- XKB string: XKB options, e.g. `caps:escape`
     ["keyboard.options"] = "",
     -- integer ms: Application key repeat delay

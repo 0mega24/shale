@@ -357,6 +357,7 @@ struct shale_desktop *shale_desktop_find_by_id(struct shale_server *server, uint
 
 /* Record a successful focus on the window's desktop, so a desktop switch can return to it. */
 void shale_desktop_note_focus(struct shale_server *server, struct shale_toplevel *toplevel) {
+	shale_history_add(toplevel->node);
 	if (toplevel->node != NULL && toplevel->floating_entry == NULL) {
 		struct shale_desktop *d = shale_node_owning_desktop(server, toplevel->node);
 		if (d == NULL) {
@@ -368,7 +369,6 @@ void shale_desktop_note_focus(struct shale_server *server, struct shale_toplevel
 		if (d != NULL) {
 			d->focus = toplevel->node;
 			d->focus_floating = false;
-			shale_history_add(toplevel->node);
 		}
 	} else if (toplevel->floating_entry != NULL) {
 		if (toplevel->floating_entry->desktop != NULL) {
@@ -479,6 +479,7 @@ void shale_focus_toplevel(struct shale_toplevel *toplevel, struct wlr_surface *s
 	shale_effects_apply_toplevel(toplevel);
 
 	shale_desktop_note_focus(server, toplevel);
+	shale_pointer_follow(server, false);
 
 	shale_scratchpad_blur(server, prev_surface, root_surface);
 
@@ -573,6 +574,7 @@ struct fallback_search {
 	struct shale_server *server;
 	struct shale_toplevel *leaving;
 	struct shale_desktop *desktop;
+	bool tiled_only;
 	struct shale_toplevel *found;
 };
 
@@ -587,15 +589,19 @@ static void fallback_visit(struct shale_node *n, void *data) {
 	if (search->found != NULL || !fallback_candidate(search, n->client)) {
 		return;
 	}
-	if (shale_node_owning_desktop(search->server, n) == search->desktop) {
+	struct shale_floating_entry *floating = n->client->floating_entry;
+	struct shale_desktop *owner =
+	    floating != NULL ? floating->desktop : shale_node_owning_desktop(search->server, n);
+	if (owner == search->desktop && (floating == NULL || !search->tiled_only)) {
 		search->found = n->client;
 	}
 }
 
-struct shale_toplevel *shale_focus_history_tiled(struct shale_server *server,
-						 struct shale_desktop *desktop,
-						 struct shale_toplevel *leaving) {
-	struct fallback_search search = {.server = server, .leaving = leaving, .desktop = desktop};
+struct shale_toplevel *shale_focus_history(struct shale_server *server,
+					   struct shale_desktop *desktop,
+					   struct shale_toplevel *leaving, bool tiled_only) {
+	struct fallback_search search = {
+	    .server = server, .leaving = leaving, .desktop = desktop, .tiled_only = tiled_only};
 	shale_history_for_each(fallback_visit, &search);
 	return search.found;
 }
@@ -626,7 +632,7 @@ void shale_focus_fallback(struct shale_server *server, struct shale_toplevel *le
 		search.found = parent;
 	}
 	if (search.found == NULL && search.desktop != NULL) {
-		search.found = shale_focus_history_tiled(server, search.desktop, leaving);
+		search.found = shale_focus_history(server, search.desktop, leaving, false);
 		/* Focus moves floating entries to the tail: newest last. */
 		struct shale_floating_entry *entry;
 		wl_list_for_each_reverse(entry, &server->floating.entries, link) {
@@ -649,6 +655,7 @@ void shale_focus_fallback(struct shale_server *server, struct shale_toplevel *le
 	shale_toplevel_set_activated(leaving, false);
 	shale_border_update(leaving, false);
 	wlr_seat_keyboard_clear_focus(server->seat);
+	shale_pointer_follow(server, false);
 }
 
 void shale_reset_cursor_mode(struct shale_server *server) {
@@ -868,10 +875,11 @@ void shale_focus_moved_toplevel(struct shale_server *server, struct shale_toplev
 }
 
 static struct wlr_surface *pointer_enter_at_cursor(struct shale_server *server, double *sx,
-						   double *sy) {
+						   double *sy, struct shale_toplevel **toplevel) {
 	struct wlr_surface *surface = NULL;
-	if (!shale_desktop_toplevel_at(server, server->cursor->x, server->cursor->y, &surface, sx,
-				       sy)) {
+	*toplevel = shale_desktop_toplevel_at(server, server->cursor->x, server->cursor->y,
+					      &surface, sx, sy);
+	if (*toplevel == NULL) {
 		shale_session_lock_default_cursor(server);
 	}
 	if (surface) {
@@ -889,10 +897,72 @@ void shale_pointer_rebase(struct shale_server *server) {
 		return;
 	}
 	double sx, sy;
-	pointer_enter_at_cursor(server, &sx, &sy);
+	struct shale_toplevel *toplevel;
+	pointer_enter_at_cursor(server, &sx, &sy, &toplevel);
 }
 
-static void process_cursor_motion(struct shale_server *server, uint32_t time) {
+/* Whether the pointer may change the focus, or the focus the pointer. */
+static bool pointer_focus_allowed(struct shale_server *server) {
+	return !server->session_locked && !server->easymotion.active && !server->overview.active &&
+	       server->cursor_mode == SHALE_CURSOR_PASSTHROUGH && !shale_input_press_held(server) &&
+	       !wlr_seat_pointer_has_grab(server->seat);
+}
+
+static void pointer_follow(void *data) {
+	struct shale_server *server = data;
+	server->pointer_follow_idle = NULL;
+	bool by_pointer = server->pointer_follow_by_pointer;
+	server->pointer_follow_by_pointer = false;
+
+	struct shale_monitor *m = server->mon;
+	uint32_t monitor_id = m != NULL ? m->id : 0;
+	bool monitor_changed = monitor_id != server->pointer_follow_monitor_id;
+	server->pointer_follow_monitor_id = monitor_id;
+
+	struct shale_toplevel *toplevel = server->focused_toplevel;
+	/* The last window may be freed: compare it, never read it. */
+	bool toplevel_changed = toplevel != server->pointer_follow_toplevel;
+	/* A layer surface only borrows the keyboard: when it gives it back, nothing changed. */
+	if (toplevel != NULL || server->seat->keyboard_state.focused_surface == NULL) {
+		server->pointer_follow_toplevel = toplevel;
+	}
+	if (by_pointer || !pointer_focus_allowed(server)) {
+		return;
+	}
+
+	struct wlr_box box;
+	if (toplevel != NULL && toplevel_changed &&
+	    shale_config_get_bool(server, "pointer_follows_focus", false)) {
+		box = shale_toplevel_rest_box(toplevel);
+	} else if (monitor_changed && m != NULL && m->output != NULL &&
+		   shale_config_get_bool(server, "pointer_follows_monitor", false)) {
+		box = m->rectangle;
+	} else {
+		return;
+	}
+	wlr_cursor_warp_closest(server->cursor, NULL, box.x + box.width / 2.0,
+				box.y + box.height / 2.0);
+	double sx, sy;
+	if (pointer_enter_at_cursor(server, &sx, &sy, &toplevel)) {
+		wlr_seat_pointer_notify_motion(server->seat, shale_now_msec(), sx, sy);
+	}
+	wlr_seat_pointer_notify_frame(server->seat);
+}
+
+void shale_pointer_follow(struct shale_server *server, bool by_pointer) {
+	if (server->cursor == NULL) {
+		return;
+	}
+	server->pointer_follow_by_pointer |= by_pointer;
+	/* One command can pass through several windows and monitors; only the last one counts. */
+	if (server->pointer_follow_idle == NULL) {
+		server->pointer_follow_idle = wl_event_loop_add_idle(
+		    wl_display_get_event_loop(server->wl_display), pointer_follow, server);
+	}
+}
+
+static void process_cursor_motion(struct shale_server *server, uint32_t time,
+				  struct shale_dpoint from) {
 	shale_dnd_update(server);
 	shale_input_activity(server, server->seat);
 	if (shale_overview_handle_motion(server)) {
@@ -913,8 +983,22 @@ static void process_cursor_motion(struct shale_server *server, uint32_t time) {
 	}
 
 	double sx, sy;
-	if (pointer_enter_at_cursor(server, &sx, &sy)) {
+	struct shale_toplevel *toplevel;
+	struct wlr_surface *surface = pointer_enter_at_cursor(server, &sx, &sy, &toplevel);
+	if (surface != NULL) {
 		wlr_seat_pointer_notify_motion(server->seat, time, sx, sy);
+	}
+	/* Only a motion into a window focuses it. Both ends are looked up in the current scene: the
+	 * seat's last surface is stale when a scene change put another window under the pointer. */
+	double from_sx, from_sy;
+	struct wlr_surface *from_surface = NULL;
+	if (toplevel != NULL && toplevel != server->focused_toplevel &&
+	    pointer_focus_allowed(server) &&
+	    shale_config_get_bool(server, "focus_follows_pointer", false) &&
+	    shale_desktop_toplevel_at(server, from.x, from.y, &from_surface, &from_sx, &from_sy) !=
+		toplevel) {
+		shale_pointer_follow(server, true);
+		shale_focus_toplevel(toplevel, surface);
 	}
 }
 
@@ -930,8 +1014,9 @@ static void server_cursor_motion(struct wl_listener *listener, void *data) {
 	if (!shale_constraints_motion(server, &dx, &dy)) {
 		return;
 	}
+	struct shale_dpoint from = {server->cursor->x, server->cursor->y};
 	wlr_cursor_move(server->cursor, &event->pointer->base, dx, dy);
-	process_cursor_motion(server, event->time_msec);
+	process_cursor_motion(server, event->time_msec, from);
 }
 
 static void server_cursor_motion_absolute(struct wl_listener *listener, void *data) {
@@ -945,9 +1030,9 @@ static void server_cursor_motion_absolute(struct wl_listener *listener, void *da
 	if (!shale_constraints_motion(server, &dx, &dy)) {
 		return;
 	}
-	wlr_cursor_warp_closest(server->cursor, &event->pointer->base, server->cursor->x + dx,
-				server->cursor->y + dy);
-	process_cursor_motion(server, event->time_msec);
+	struct shale_dpoint from = {server->cursor->x, server->cursor->y};
+	wlr_cursor_warp_closest(server->cursor, &event->pointer->base, from.x + dx, from.y + dy);
+	process_cursor_motion(server, event->time_msec, from);
 }
 
 /* Pointer actions use conventional button1/2/3 numbering. */
@@ -1025,6 +1110,7 @@ static void server_cursor_button(struct wl_listener *listener, void *data) {
 	if (event->state == WL_POINTER_BUTTON_STATE_PRESSED) {
 		shale_input_note_user_action(server);
 	}
+	shale_pointer_follow(server, true);
 
 	shale_input_activity(server, server->seat);
 	if (server->session_locked) {
@@ -1296,6 +1382,7 @@ void shale_seat_cursor_configure(struct shale_server *server) {
 		wlr_cursor_set_xcursor(server->cursor, server->cursor_mgr, "default");
 		wlr_xcursor_manager_destroy(old);
 	}
+	shale_xwayland_set_root_cursor(server);
 }
 
 void shale_seat_init(struct shale_server *server) {
@@ -1333,6 +1420,10 @@ void shale_seat_init(struct shale_server *server) {
 }
 
 void shale_seat_finish(struct shale_server *server) {
+	if (server->pointer_follow_idle != NULL) {
+		wl_event_source_remove(server->pointer_follow_idle);
+		server->pointer_follow_idle = NULL;
+	}
 	shale_tablet_finish(server);
 	shale_touch_finish(server);
 

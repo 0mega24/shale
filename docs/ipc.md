@@ -196,11 +196,11 @@ own BSP tree.
 |---|---|---|
 | `-f`, `--focus` | `[SEL]` | focus a desktop |
 | `-a`, `--activate` | `[SEL]` | activate without changing focus history |
-| `-m`, `--to-monitor` | `MONITOR_SEL` | move the desktop (and its tree) to a monitor |
+| `-m`, `--to-monitor` | `MONITOR_SEL` | move the desktop (and its tree) to a monitor; the source monitor then shows the desktop it showed before |
 | `-s`, `--swap` | `SEL` | swap two desktops, trees included |
 | `-l`, `--layout` | `tiled\|monocle\|next\|prev` | set the desktop's layout mode, or cycle it |
 | `-n`, `--rename` | `NAME` | rename the desktop |
-| `-r`, `--remove` | | remove the desktop if it's empty |
+| `-r`, `--remove` | | remove the desktop if it's empty; its monitor then shows the desktop it showed before |
 | `-R`, `--reset` | | reset the desktop's tree to a single empty leaf |
 | `--add-void` | `[NODE_SEL]` | add a persistent empty layout region to the desktop, splitting the selected node or the focused leaf |
 
@@ -244,7 +244,8 @@ rejected. A disabled physical output can be targeted for re-enabling by its
 connector or `<MAKE>:<MODEL>:<SERIAL>` identity; relative selectors name only
 enabled logical monitors. `--enabled false` must be issued alone; it cannot be
 combined with other output settings or logical monitor operations such as
-desktop mutation, focus, rename, or swap.
+desktop mutation, focus, rename, or swap. Focus on a monitor with no output (a parked role
+monitor, or a suspended one) is rejected with `monitor has no output`.
 
 ### `group` — hybrid workspace groups & dynamic monitor policy
 
@@ -325,7 +326,8 @@ Lookup order where a desktop context is known: desktop → monitor →
 global. Core keys mirror bspwm's config names unchanged: `border_width`,
 `window_gap`, `split_ratio`, `borderless_monocle`, `gapless_monocle`,
 `focused_border_color`, `normal_border_color`, `urgent_border_color`,
-`presel_feedback_color`, `presel_feedback_fill_alpha`, `pointer_modifier`,
+`presel_feedback_color`, `presel_feedback_fill_alpha`, `focus_follows_pointer`,
+`pointer_follows_focus`, `pointer_follows_monitor`, `pointer_modifier`,
 `pointer_action1/2/3`, `pointer_move_preview_color`, and
 `pointer_move_preview_fill_alpha`. Empty-desktop targets use the quieter
 `pointer_move_preview_empty_fill_alpha` (default 0.14) and a centered fraction
@@ -1048,10 +1050,18 @@ looks up its role and branches by policy:
 - `collapse`: the disconnecting monitor's entire desktop ring is spliced
   onto a destination monitor — the role's configured fallback role's live
   monitor if one resolves, else whatever hot-plug fallback the existing
-  disconnect path would have picked. The role is marked collapsed with
+  disconnect path would have picked. A desktop that shares a workspace
+  group with a desktop of that destination is merged into it: its tiled
+  windows become one subtree next to the destination desktop's windows, its
+  floating windows move over, and the empty desktop stays as a hidden guest.
+  The subtree root and each moved floating window keep the role and desktop
+  name they came from. The role is marked collapsed with
   the destination's monitor id recorded, and `server_new_output()`
   automatically restores those desktops back by identity the moment the
-  original monitor reconnects — no manual step required.
+  original monitor reconnects — no manual step required. Then every window
+  that still carries a merged desktop's name returns to it, with the subtree
+  layout; windows moved elsewhere in the meantime stay. `group -m` forgets
+  these names, so nothing returns later.
 - `move_to_fallback`: identical splice onto the destination monitor, but
   the role is *not* auto-restored on reconnect — the desktops stay on the
   fallback monitor until explicitly reclaimed with

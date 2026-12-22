@@ -179,8 +179,11 @@ desktop tagged before keeps its first home through a chained unplug. A permanent
 When a monitor with the same identity returns (`shale_monitor_restore_home`), every desktop whose
 `home` is that identity moves back in ring order, and the one with `home_visible` becomes its
 visible desktop. The returning monitor first drops its empty desktops (the bootstrap and profile
-ones); a desktop with windows stays. A source monitor that lost its visible desktop shows another.
-Keyboard focus changes only when the focused window moved. A collapse role ends here too, so a
+ones); a desktop with windows stays. A monitor whose visible desktop leaves (a guest that goes home,
+`desktop -m`, `desktop -r`) shows the desktop it showed last before that, else the ring neighbour
+(`desktop_after`). That history belongs to the ring, not to the monitor id: a monitor swap takes it
+along, and a returning monitor gets its old ring back from its guests (`home_ring`).
+The last step is `shale_refocus` (see Focus Rules). A collapse role ends here too, so a
 chained collapse returns each desktop to its own monitor and not to a recorded monitor id.
 
 ## Monitor Roles and the Last Output
@@ -274,32 +277,54 @@ target workspace. Clear queued references when their toplevel unmaps.
 ## Focus Rules
 
 What the code does today for each event that moves keyboard focus or the focused monitor
-(`server->mon`, read through `shale_focused_monitor`). Rows marked **differs** disagree with an
-owner decision (shale-fve.1, 2026-12-08 and 2026-12-09); the code is not changed here. The decisions:
-close focuses the most recently used window on the desktop, tiled or floating; a new window without
-a rule opens on the focused monitor, not the pointer's; the keys `focus_follows_pointer`,
-`pointer_follows_focus` and `pointer_follows_monitor` are added, each off by default (shale-fve.7).
+(`server->mon`, read through `shale_focused_monitor`). Owner decisions (shale-fve.1, 2026-12-08 and
+2026-12-09): close focuses the most recently used window on the desktop, tiled or floating; a new
+window without a rule opens on the focused monitor, not the pointer's; the keys
+`focus_follows_pointer`, `pointer_follows_focus` and `pointer_follows_monitor` exist, each off by
+default (shale-fve.7).
+
+Every hotplug path and group activation ends in `shale_refocus`. The focused window is the
+authority: while a live monitor shows it, it keeps the keyboard and its monitor is the focused one.
+Only when it left the screen does the focused monitor pick a window. A layer surface that has the
+keyboard keeps it.
 
 | Event | Keyboard focus goes to | Focused monitor becomes | Code |
 |---|---|---|---|
-| Tiled window closes | The newest tiled window of the history on that desktop, else the first leaf; with no tiled window left, the newest floating one; else none. **Differs:** a floating window used more recently than the newest tiled one loses to it, because the history holds tiled nodes only. | Unchanged | `src/tree.c:shale_tree_remove_toplevel`, `shale_unlink_from_tree`; `src/seat.c:shale_focus_history_tiled`; `src/monitor.c:shale_desktop_focus_target` |
-| Floating window closes | The owning parent, else the newest tiled window of the history, else the newest floating window of the desktop (focus moves a floating entry to the list tail); else none. **Differs:** same tiled-first order as above. | Unchanged | `src/surface.c:unmanage_toplevel`; `src/seat.c:shale_focus_fallback` |
+| Tiled window closes | The newest window of the history on that desktop, tiled or floating. With none in the history: the first leaf, else the newest floating window, else none. | Unchanged | `src/tree.c:shale_tree_remove_toplevel`, `shale_unlink_from_tree`; `src/seat.c:shale_focus_history`; `src/monitor.c:shale_desktop_focus_target` |
+| Floating window closes | The owning parent, else the newest window of the history on the desktop, tiled or floating, else the newest floating window; else none. | Unchanged | `src/surface.c:unmanage_toplevel`; `src/seat.c:shale_focus_fallback` |
 | Dialog closes | Its parent window when it can take focus, else as a floating close. | Unchanged | `src/seat.c:shale_focus_fallback` |
 | Last window on the desktop closes | None: the seat focus is cleared. | Unchanged | `src/seat.c:shale_focus_fallback`; `src/tree.c:shale_tree_remove_toplevel` |
 | Desktop switch (IPC, protocol, Overview, group) | The floating window when the desktop's last focus was floating, else its remembered tiled node, else the first leaf, else none. | The monitor that owns the desktop | `src/monitor.c:shale_desktop_focus`, `focus_desktop_window`, `shale_desktop_focus_target` |
-| Monitor switch (`monitor -f`, click on empty monitor area) | The remembered tiled node of that monitor's desktop. A remembered floating focus is ignored here (the desktop switch uses it). With no remembered node, keyboard focus stays where it was, so keyboard and monitor can disagree. | The chosen monitor | `src/monitor.c:shale_monitor_focus`; `src/seat.c:server_cursor_button` |
-| Monitor unplug (hand over to the primary or the focused monitor) | If the focused window or monitor was on the leaving monitor: the destination desktop's focus target, else none. Otherwise unchanged. | The destination, only when the leaving monitor was the focused one | `src/monitor.c:shale_monitor_hand_over`, `park_monitor`, `focus_monitor_window` |
-| Monitor returns (desktops come home) | Unchanged, unless the focused window moved back; then it stays focused when visible, else the monitor's desktop focus target. | The returning monitor, only when the focused window moved to it | `src/monitor.c:shale_monitor_take_desktops`, `shale_monitor_restore_home` |
-| Workspace group activation | The member desktop of the initiating monitor (else the desktop it shows); the other members are focused first, so this one is last. | The initiating monitor | `src/workspace_group.c:shale_workspace_group_activate` |
+| Monitor switch (`monitor -f`, click on empty monitor area) | The window a switch to that monitor's desktop focuses (see desktop switch), else none: an empty monitor clears the seat focus. While the Overview is open or a window is dragged or resized, an empty monitor leaves the focus where it was. | The chosen monitor | `src/monitor.c:shale_monitor_focus`, `focus_monitor_window`; `src/seat.c:server_cursor_button` |
+| Shown desktop moves to another monitor (`desktop -m`) or is swapped (`desktop -s`) | Unchanged when the focused window is still on screen, else the window a switch to the focused monitor's desktop focuses, else none. | Unchanged, unless the focused window is now shown on the other monitor | `src/monitor.c:shale_desktop_move_to_monitor`, `shale_desktop_swap`, `shale_refocus` |
+| Monitor unplug (hand over to the primary or the focused monitor) | Unchanged when the focused window is still on screen, also when a collapse merged it into a shown desktop. Else the window a switch to the focused monitor's desktop focuses, else none. With no output left: none. | The monitor that shows the focused window; else the destination when the leaving monitor was the focused one (a park: a monitor with an output) | `src/monitor.c:shale_refocus`, `shale_monitor_unbind_output` |
+| Monitor returns (desktops come home) | The same rule: a focused window still on screen keeps focus, else a window of the focused monitor's desktop, else none. Also after a role reclaim (`group -m`). | The returning monitor, when the focused window moved to it or no other monitor has an output | `src/monitor.c:shale_refocus`, `shale_monitor_restore_home`; `src/workspace_group.c:shale_workspace_role_reclaim` |
+| Workspace group activation | The member desktop of the initiating monitor (else the desktop it shows); the other members are focused first, so this one is last. | The initiating monitor | `src/workspace_group.c:shale_workspace_group_activate`; `src/monitor.c:shale_refocus` |
 | New window, no rule | The new window, when the focused desktop is visible. | Unchanged: the window opens on the focused monitor's desktop. Matches the decision. | `src/surface.c:shale_toplevel_map` (`mapped_from`, `shale_focused_desktop`) |
 | New window, rule `monitor` or `desktop` that names another desktop | Unchanged: the new window does not take focus. With rule `follow`, the target desktop is focused and then the window. | Unchanged; with `follow`, the target's monitor | `src/surface.c:shale_toplevel_map` (`allow_focus`, `follow`), `rule_monitor`, `rule_desktop` |
 | New window with an exclusive layer surface focused | None: the activation waits until the layer releases keyboard focus. | Unchanged | `src/surface.c:shale_toplevel_activate_visible`; `src/layer.c:shale_layer_defer_activation` |
-| Layer surface with keyboard interactivity | The layer surface. The focused window is deactivated and remembered, and is restored when the layer releases focus (the desktop's focus node if the window is gone). | Unchanged. A surface without an output is placed on the focused monitor (shale-fve.5 sets one rule). | `src/layer.c:focus_layer`, `restore_layer_focus`, output choice near line 279 |
+| Layer surface with keyboard interactivity | The layer surface. The focused window is deactivated and remembered, and is restored when the layer releases focus (the desktop's focus node if the window is gone). | Unchanged. A surface without an output is placed on the focused monitor, as a new window is (`shale_focused_monitor`). | `src/layer.c:focus_layer`, `restore_layer_focus`, `output_for_layer_surface` |
 | Window asks for activation (xdg-activation, `_NET_ACTIVE_WINDOW`) | The window, when it is mapped and no exclusive layer holds focus; its desktop is made visible first. Otherwise the window is marked urgent only. | The monitor of the window's desktop | `src/surface.c:shale_toplevel_activate_visible`, `shale_toplevel_request_attention` |
-| Pointer moves to another monitor | Unchanged: motion alone changes nothing. This is the default of `focus_follows_pointer = off`. | Unchanged (`pointer_follows_monitor` off). | `src/seat.c` (cursor motion has no focus call) |
+| Pointer moves to another window or monitor | Unchanged. With `focus_follows_pointer`, the window the pointer enters; an empty area changes nothing. | Unchanged. With `focus_follows_pointer`, the monitor of the entered window. | `src/seat.c:process_cursor_motion` |
 | Pointer click on a window | That window; its desktop is made visible first. | The monitor of the window's desktop | `src/seat.c:server_cursor_button`, `shale_focus_toplevel`, `shale_desktop_note_focus` |
-| Pointer click on empty monitor area | The remembered tiled node of that monitor's desktop (see monitor switch). | That monitor | `src/seat.c:server_cursor_button`; `src/monitor.c:shale_monitor_focus` |
+| Pointer click on empty monitor area | The same window as a monitor switch, else none. | That monitor | `src/seat.c:server_cursor_button`; `src/monitor.c:shale_monitor_focus` |
 | Window dragged to another monitor or desktop | The dragged window. | The monitor that now holds it | `src/seat.c:shale_focus_moved_toplevel` |
+
+The pointer follows the focus in one step, `shale_pointer_follow`, which runs when the current event
+is done. A group activation or a `node -f` on a hidden desktop focuses several windows on the way;
+only the result counts. A focus change by pointer, touch or pen moves no pointer. Focus by pointer
+needs a motion that starts outside the window and ends in it. Both ends are looked up in the current
+scene, so a window that a layout change, an unlock or a pointer move put under the pointer does not
+take the focus at the next small motion. That is what stops a loop with all three keys on.
+
+## Collapse merge
+
+A collapse grafts the role desktop's tiled root into the group peer as one split, so the windows
+keep their layout and the peer's windows keep theirs. The return path needs the origin, so the
+subtree root and each moved floating window carry the role and desktop name (`node->home`). They
+are names, not pointers: a monitor or desktop may be gone when the tag is read. When a tagged root
+dissolves because a window closed, the tag moves to the sibling that takes its place. The empty
+role desktop stays as a guest, so the existing restore path moves it back unchanged.
 
 ## Upstream SceneFX Effects
 Shale owns its opacity and content cropping in `src/scene_effects.c`, using

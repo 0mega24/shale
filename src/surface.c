@@ -61,7 +61,6 @@ static void unmanage_toplevel(struct shale_toplevel *toplevel);
 static void animation_schedule(struct shale_server *server);
 static int clamp_corner_radius(int radius, struct shale_isize size);
 static struct wlr_box effect_outer_box(struct shale_toplevel *toplevel);
-static struct wlr_box toplevel_rest_box(struct shale_toplevel *toplevel);
 void shale_foreign_toplevel_update(struct shale_toplevel *toplevel);
 
 static void set_buffer_opacity(struct wlr_scene_buffer *buffer, int sx, int sy, void *data) {
@@ -136,7 +135,7 @@ static bool rest_content_contains(struct wlr_scene_buffer *buffer, struct shale_
 	if (root == NULL) {
 		return false;
 	}
-	struct wlr_box rest = toplevel_rest_box(toplevel);
+	struct wlr_box rest = shale_toplevel_rest_box(toplevel);
 	int bw = shale_toplevel_border_width(toplevel);
 	struct wlr_scene_node *tree = &toplevel->scene_tree->node;
 	int tree_x, tree_y, buffer_x, buffer_y;
@@ -1016,12 +1015,12 @@ static int clamp_corner_radius(int radius, struct shale_isize size) {
 	return radius;
 }
 
-static struct wlr_box toplevel_rest_box(struct shale_toplevel *toplevel) {
+struct wlr_box shale_toplevel_rest_box(struct shale_toplevel *toplevel) {
 	return toplevel->node != NULL ? toplevel->node->rectangle : toplevel->scratchpad_box;
 }
 
 static struct wlr_box effect_outer_box(struct shale_toplevel *toplevel) {
-	return shale_toplevel_current_animated_box(toplevel, toplevel_rest_box(toplevel));
+	return shale_toplevel_current_animated_box(toplevel, shale_toplevel_rest_box(toplevel));
 }
 
 /* Keep effect siblings in explicit bottom-to-top SceneFX order. */
@@ -1039,6 +1038,16 @@ static void restack_toplevel_effects(struct shale_toplevel *toplevel) {
 		}
 		anchor = &toplevel->shadow->node;
 	}
+	if (toplevel->content_tree != NULL) {
+		if (anchor != NULL) {
+			wlr_scene_node_place_above(&toplevel->content_tree->node, anchor);
+		} else {
+			wlr_scene_node_lower_to_bottom(&toplevel->content_tree->node);
+		}
+		anchor = &toplevel->content_tree->node;
+	}
+	/* Above the content: SceneFX rounds buffers 0.25 px further out than rects, so content on
+	 * top would eat into the inside of the border arc. */
 	for (int i = 0; i < 4; i++) {
 		struct wlr_scene_node *nodes[] = {
 		    toplevel->border[i] != NULL ? &toplevel->border[i]->node : NULL,
@@ -1054,13 +1063,6 @@ static void restack_toplevel_effects(struct shale_toplevel *toplevel) {
 				wlr_scene_node_lower_to_bottom(nodes[j]);
 			}
 			anchor = nodes[j];
-		}
-	}
-	if (toplevel->content_tree != NULL) {
-		if (anchor != NULL) {
-			wlr_scene_node_place_above(&toplevel->content_tree->node, anchor);
-		} else {
-			wlr_scene_node_lower_to_bottom(&toplevel->content_tree->node);
 		}
 	}
 	if (toplevel->dim_overlay != NULL) {
@@ -2056,7 +2058,7 @@ bool shale_toplevel_activate_visible(struct shale_toplevel *top) {
 			shale_desktop_focus(s, d);
 		} else {
 			/* Not shale_monitor_focus(): it refocuses the desktop's
-			 * remembered tiled window first. For a floating X11
+			 * remembered window first. For a floating X11
 			 * modal that bounces focus to its parent, which makes
 			 * Qt request the modal again, forever. */
 			s->mon = d->monitor;
@@ -2195,6 +2197,10 @@ static void unmanage_toplevel(struct shale_toplevel *toplevel) {
 		shale_reset_cursor_mode(toplevel->server);
 	}
 	shale_layer_forget_toplevel(toplevel->server, toplevel);
+	/* A new window can get this address, and must still count as a focus change. */
+	if (toplevel->server->pointer_follow_toplevel == toplevel) {
+		toplevel->server->pointer_follow_toplevel = NULL;
+	}
 	if (toplevel->node != NULL && toplevel->server->move_chord.node_id == toplevel->node->id) {
 		shale_move_chord_cancel(toplevel->server);
 	}

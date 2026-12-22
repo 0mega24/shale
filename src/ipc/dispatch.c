@@ -922,7 +922,9 @@ static struct ipc_response exec_monitor(struct shale_server *server,
 			if (target == NULL) {
 				return resp_err("no such monitor");
 			}
-			shale_monitor_focus(server, target);
+			if (!shale_monitor_focus(server, target)) {
+				return resp_err("monitor has no output");
+			}
 			m = shale_focused_monitor(server);
 			struct shale_event e = {0};
 			e.type = EVENT_MONITOR_FOCUS;

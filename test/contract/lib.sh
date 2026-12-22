@@ -101,6 +101,17 @@ windowed_count_is() {
 	[ "$(window_ids_of "$("$SHALEC_BIN" query -T)" | grep -c '^0x')" -eq "$1" ]
 }
 
+# keyboard_on <app_id|none>: the only focused window is this one and it is visible, or no window
+# has focus.
+keyboard_on() {
+	"$SHALEC_BIN" query --windows | WANT="$1" python3 -c '
+import json, os, sys
+got = [(w["app_id"], w["visible"]) for w in json.load(sys.stdin) if w["focused"]]
+want = os.environ["WANT"]
+assert got == ([] if want == "none" else [(want, True)]), (want, got)
+'
+}
+
 node_gone() {
 	! "$SHALEC_BIN" query -T -n "$1" >/dev/null 2>&1
 }
@@ -110,17 +121,38 @@ count_matches() {
 	[ "$(grep -c -- "$2" "$1")" -eq "$3" ]
 }
 
+# focus_valid: the focused monitor has an output, and the keyboard is on a window it shows, or on
+# none when it shows none. With no output at all, no window has focus.
+focus_valid() {
+	"$SHALEC_BIN" query -M --json >"$XDG_RUNTIME_DIR/fv_monitors.json" &&
+		"$SHALEC_BIN" query --windows | FV_MON="$("$SHALEC_BIN" query -M -m focused)" python3 -c '
+import json, os, sys
+mon = os.environ["FV_MON"]
+live = [m["name"] for m in json.load(open(sys.argv[1])) if m["enabled"]]
+wins = json.load(sys.stdin)
+focused = [w for w in wins if w["focused"]]
+shown = [w for w in wins if w["visible"] and w["monitor"]["name"] == mon]
+if live:
+    assert mon in live, (mon, live)
+    assert len(focused) == (1 if shown else 0) and all(w in shown for w in focused), (mon, wins)
+else:
+    assert not focused, focused
+' "$XDG_RUNTIME_DIR/fv_monitors.json"
+}
+
 # Headless hotplug: SIGUSR2 adds an output, SIGHUP removes the newest one (src/main.c).
 add_monitor() {
 	count=$(monitor_count)
 	kill -USR2 "$SHALE_PID" || fail "add_monitor: SIGUSR2 failed"
 	wait_for_monitor_count $((count + 1)) add_monitor
+	wait_until "add_monitor: focus" 3 focus_valid
 }
 
 remove_monitor() {
 	count=$(monitor_count)
 	kill -HUP "$SHALE_PID" || fail "remove_monitor: SIGHUP failed"
 	wait_for_monitor_count $((count - 1)) remove_monitor
+	wait_until "remove_monitor: focus" 3 focus_valid
 }
 
 # Extracts "x y width height" from a query -T rectangle field.

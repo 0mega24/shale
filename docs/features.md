@@ -47,7 +47,7 @@ Status values:
 | --- | --- | --- | --- |
 | Overview modes | partial | Exposé, window switcher, workspace carousel and Activities view on all connected monitors. The workspace carousel and Activities view are experimental. The native core is frozen at these modes. | shale-2cc.1, shale-2cc.2 |
 | Live previews | partial | Visible previews update while Overview is open. Hidden clients are not forced to repaint. | shale-2cc.3 |
-| Previews of hidden windows | planned | A window keeps drawing while a capture session (OBS, a shell preview) holds it, also on a hidden desktop. | shale-2cc.13 |
+| Previews of hidden windows | partial | A window keeps drawing while a capture session (OBS, a shell preview) holds it, also on a hidden desktop. | shale-2cc.13 |
 
 ## Effects and animation
 
@@ -106,9 +106,8 @@ Status values:
 - **optional**: works only with a build option, a backend or a hardware feature.
 - **not planned**: Shale will not implement it.
 
-Do not edit the table by hand. It comes from [wayland-protocols.json](wayland-protocols.json).
-Regenerate it with `python3 scripts/sync-wayland-catalogue.py --features`.
-The [protocol catalogue](wayland-protocols.md) lists the state of each entry.
+Do not edit the table by hand. It comes from the inventory in [wayland-protocols.md](wayland-protocols.md).
+Regenerate it with `python3 scripts/sync-wayland-catalogue.py`.
 
 <!-- protocols:begin -->
 | Protocol | Status | Notes |

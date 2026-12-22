@@ -36,6 +36,7 @@ static const struct default_kv defaults[] = {
     {"keyboard.options", "", CONFIG_STRING},
     {"keyboard.repeat_rate", "25", CONFIG_INT},
     {"keyboard.repeat_delay_ms", "600", CONFIG_INT},
+    {"keyboard.numlock", "false", CONFIG_BOOL},
     {"input.tablet_output", "", CONFIG_STRING},
     {"input.tap_to_click", "true", CONFIG_BOOL},
     {"input.natural_scroll", "false", CONFIG_BOOL},
@@ -148,6 +149,9 @@ static const struct default_kv defaults[] = {
     /* reserved: float is the only overflow behavior (F-14) */
     {"bsp.overflow_policy", "float", CONFIG_OVERFLOW_POLICY},
     {"session.vt_switching", "true", CONFIG_BOOL},
+    {"focus_follows_pointer", "false", CONFIG_BOOL},
+    {"pointer_follows_focus", "false", CONFIG_BOOL},
+    {"pointer_follows_monitor", "false", CONFIG_BOOL},
     {"pointer_modifier", "super", CONFIG_STRING},
     {"pointer_action1", "move", CONFIG_STRING},
     {"pointer_action2", "resize_side", CONFIG_STRING},

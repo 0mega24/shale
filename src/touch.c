@@ -88,12 +88,23 @@ static void touch_point_handle_surface_destroy(struct wl_listener *listener, voi
 	touch_point_destroy(point);
 }
 
+bool shale_touch_press_held(struct shale_server *server) {
+	struct shale_touch_point *point;
+	wl_list_for_each(point, &server->touch_points, link) {
+		if (point->mode == SHALE_TOUCH_CONTACT_DRAGGING) {
+			return true;
+		}
+	}
+	return false;
+}
+
 /* Convert a pending contact to a pointer press and refresh focus at the
  * current hit-test location. */
 static void touch_point_press(struct shale_server *server, struct shale_touch_point *point,
 			      uint32_t time_msec, double sx, double sy) {
 	double lx = point->origin_lx + sx;
 	double ly = point->origin_ly + sy;
+	shale_pointer_follow(server, true);
 	double hit_sx, hit_sy;
 	struct wlr_surface *hit_surface = NULL;
 	struct shale_toplevel *toplevel =
@@ -205,6 +216,7 @@ static void cursor_touch_down(struct wl_listener *listener, void *data) {
 	if (client_wants_touch(server, surface)) {
 		point->mode = SHALE_TOUCH_CONTACT_REAL;
 		if (!other_contact_active(server, point)) {
+			shale_pointer_follow(server, true);
 			if (toplevel != NULL) {
 				shale_focus_toplevel(toplevel, surface);
 			} else {

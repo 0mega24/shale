@@ -214,6 +214,7 @@ static void overview_destroy(struct shale_server *server) {
 	server->overview.selected_workspace = NULL;
 	server->overview.monitor_id = 0;
 	server->overview.action_pending = false;
+	server->overview.pending_by_pointer = false;
 	server->overview.pending_node_id = 0;
 	server->overview.pending_desktop_id = 0;
 	server->overview.layout_animating = false;
@@ -1179,20 +1180,22 @@ bool shale_overview_open_with_options(struct shale_server *server,
 	return true;
 }
 
-static void commit_selected(struct shale_server *server) {
+static void commit_selected(struct shale_server *server, bool by_pointer) {
 	if (server->overview.selected == NULL) {
 		return;
 	}
 	server->overview.action_pending = true;
+	server->overview.pending_by_pointer = by_pointer;
 	server->overview.pending_node_id = server->overview.selected->node_id;
 	shale_overview_close(server);
 }
 
-static void commit_workspace(struct shale_server *server) {
+static void commit_workspace(struct shale_server *server, bool by_pointer) {
 	if (server->overview.selected_workspace == NULL) {
 		return;
 	}
 	server->overview.pending_desktop_id = server->overview.selected_workspace->desktop_id;
+	server->overview.pending_by_pointer = by_pointer;
 	shale_overview_close(server);
 }
 
@@ -1237,7 +1240,7 @@ bool shale_overview_handle_key(struct shale_server *server, xkb_keysym_t keysym,
 		if (strcmp(server->overview.mode, "switch") == 0 &&
 		    keysym == server->overview.release_key &&
 		    server->overview.phase != SHALE_OVERVIEW_CLOSING) {
-			commit_selected(server);
+			commit_selected(server, false);
 		}
 		return true;
 	}
@@ -1254,7 +1257,7 @@ bool shale_overview_handle_key(struct shale_server *server, xkb_keysym_t keysym,
 		case XKB_KEY_KP_Enter:
 		case XKB_KEY_space:
 			server->overview.suppress_release = keysym;
-			commit_workspace(server);
+			commit_workspace(server, false);
 			break;
 		case XKB_KEY_Tab:
 		case XKB_KEY_Right:
@@ -1283,7 +1286,7 @@ bool shale_overview_handle_key(struct shale_server *server, xkb_keysym_t keysym,
 	case XKB_KEY_KP_Enter:
 	case XKB_KEY_space:
 		server->overview.suppress_release = keysym;
-		commit_selected(server);
+		commit_selected(server, false);
 		break;
 	case XKB_KEY_Tab:
 		select_next(server, 1);
@@ -1369,12 +1372,12 @@ bool shale_overview_handle_button(struct shale_server *server, uint32_t button, 
 		}
 		if (button == BTN_LEFT && has_strip && workspace != NULL) {
 			if (card != NULL) {
-				commit_selected(server);
+				commit_selected(server, true);
 			} else {
-				commit_workspace(server);
+				commit_workspace(server, true);
 			}
 		} else if (button == BTN_LEFT && card != NULL) {
-			commit_selected(server);
+			commit_selected(server, true);
 		} else if (button == BTN_MIDDLE && card != NULL) {
 			dispatch_action(server, "node -c {}", card->node_id);
 			card->dirty = true;
@@ -1564,11 +1567,13 @@ bool shale_overview_tick(struct shale_server *server, uint32_t now) {
 	}
 	if (server->overview.phase == SHALE_OVERVIEW_CLOSING) {
 		bool pending = server->overview.action_pending;
+		bool by_pointer = server->overview.pending_by_pointer;
 		uint32_t node_id = server->overview.pending_node_id;
 		uint32_t desktop_id = server->overview.pending_desktop_id;
 		char action[sizeof(server->overview.action)];
 		snprintf(action, sizeof(action), "%s", server->overview.action);
 		overview_destroy(server);
+		shale_pointer_follow(server, by_pointer);
 		if (desktop_id != 0) {
 			struct shale_desktop *desktop =
 			    shale_desktop_find_by_id(server, desktop_id);

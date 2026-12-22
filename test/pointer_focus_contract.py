@@ -1,0 +1,270 @@
+#!/usr/bin/env python3
+"""focus_follows_pointer, pointer_follows_focus and pointer_follows_monitor (shale-fve.7), and the
+monitor of a new window and of a layer surface without an output (shale-fve.5).
+
+Two headless outputs side by side: A | B tiled on the west one, C alone on the east one. The
+pointer position is read from a capture: only the cursor image has white pixels.
+"""
+import json
+import sys
+import time
+from desktop_session import DesktopSession, wait_until
+try:
+    import PIL  # noqa: F401 -- DesktopSession.capture needs Pillow
+except ImportError:
+    print('SKIP: Pillow (python-pillow) is not installed')
+    raise SystemExit(77)
+
+WIDTH, HEIGHT = 1280, 720
+KEYS = ('focus_follows_pointer', 'pointer_follows_focus', 'pointer_follows_monitor')
+
+session = DesktopSession('config("border_width", 0)\n')
+session.env.update(WLR_HEADLESS_OUTPUTS='1', SHALE_HEADLESS_EXTRA_OUTPUTS='1')
+failures = []
+
+
+def check(cond, message):
+    if not cond:
+        failures.append(message)
+        print('FAIL:', message, file=sys.stderr)
+
+
+def windows():
+    return {w['app_id']: w for w in json.loads(session.ipc('query', '--windows'))}
+
+
+def focused():
+    return next((app for app, w in windows().items() if w['focused']), None)
+
+
+def focused_monitor():
+    return session.ipc('query', '-M', '-m', 'focused').strip()
+
+
+def spawn(app):
+    # The benchmark buffer fills the tile; the client waits on its stdin.
+    client, _ = session.start([session.env['HEADLESS_CLIENT_BIN']], app, pipe=True,
+                  extra={'SHALE_HEADLESS_APP_ID': app, 'SHALE_HEADLESS_BENCHMARK': '1'})
+    session.wait(lambda: focused() == app)
+    return client
+
+
+def close(app, client):
+    client.terminate()
+    session.wait(lambda: app not in windows())
+
+
+def expect_pointer(x, y, what):
+    """The cursor image starts within a few pixels of its hotspot."""
+    seen = []
+
+    def there():
+        red = session.capture('pointer').getchannel('R')
+        seen[:] = [red.point(lambda v: 255 * (v == 255)).getbbox()]
+        return seen[0] and abs(seen[0][0] - x) <= 12 and abs(seen[0][1] - y) <= 12
+    try:
+        wait_until(there, 2)
+    except AssertionError:
+        check(False, f'{what}: pointer not at {x},{y}, cursor box {seen}')
+
+
+def expect_focus(app, what):
+    check(focused() == app, f'{what}: {focused()} has the focus, not {app}')
+
+
+def move(x, y):
+    session.input(f'move {x} {y} {2 * WIDTH} {HEIGHT}')
+
+
+def keys(*on):
+    for key in KEYS:
+        session.ipc('config', key, 'true' if key in on else 'false')
+
+
+def focus(app):
+    session.ipc('node', windows()[app]['id'], '-f')
+    expect_focus(app, 'node -f')
+
+
+def nudge(x, y, what):
+    """A small motion inside one window gives no focus, whatever happened to the scene before."""
+    focus('C')
+    move(x + 4, y)
+    expect_focus('C', 'nudge after ' + what)
+
+
+def overview(*args):
+    session.ipc('overview', *args)
+    time.sleep(.4)  # the open and close animation (~200 ms) has no observable state
+
+
+def lock_session():
+    lock, _ = session.start([session.env['LOCK_CLIENT_BIN'], '--map'], 'lock', pipe=True)
+    wait_until(lambda: lock.stdout.readline().strip() == 'locked', 5, 'the lock')
+    return lock
+
+
+def unlock(lock):
+    lock.stdin.write('unlock\n')
+    lock.stdin.flush()
+    assert lock.wait(timeout=5) == 0
+
+
+with session:
+    west, east = session.ipc('query', '-M').split()
+    move(100, 100)  # over the empty desktop: shale draws its cursor, and the clients keep it
+    session.ipc('monitor', '-f', west)
+    spawn('A')
+    client_b = spawn('B')
+    session.ipc('monitor', '-f', east)
+    spawn('C')
+    # A window takes the pointer once its frame is drawn.
+    session.wait(lambda: all(session.capture('drawn').getpixel((x, 200)) != (0, 0, 0)
+                             for x in (200, 840, 1480)))
+
+    # The pointer is still on the west monitor: the focused monitor gets what names no output.
+    assert windows()['C']['monitor']['name'] == east, windows()['C']
+    layer, _ = session.start([session.env['LAYER_SHELL_CLIENT_BIN']], 'layer')
+    session.wait(lambda: windows()['C']['rectangle']['y'] == 32)
+    assert windows()['A']['rectangle']['y'] == 0, windows()['A']
+    layer.terminate()
+    session.wait(lambda: windows()['C']['rectangle']['y'] == 0)
+
+    center = {'A': (WIDTH // 4, HEIGHT // 2), 'B': (WIDTH * 3 // 4, HEIGHT // 2),
+              'C': (WIDTH * 3 // 2, HEIGHT // 2)}
+
+    # Default: the pointer and the focus do not move each other.
+    for key in KEYS:
+        assert session.ipc('config', key).strip() == 'false', key
+    move(100, 100)
+    expect_focus('C', 'default: motion into A')
+    focus('B')
+    session.ipc('monitor', '-f', east)
+    expect_pointer(100, 100, 'default')
+
+    keys('focus_follows_pointer')
+    move(110, 110)
+    expect_focus('C', 'motion inside a window it was already in')
+    move(700, 100)
+    expect_focus('B', 'motion into B')
+    move(WIDTH + 100, 100)
+    expect_focus('C', 'motion into C')
+    assert focused_monitor() == east, 'focus by pointer takes the monitor along'
+    session.input('button 1')
+    move(700, 100)
+    session.input('button 0')
+    expect_focus('C', 'motion with a button held')
+    overview('open')
+    move(100, 100)
+    expect_focus('C', 'motion in the Overview')
+    overview('close')
+    nudge(100, 100, 'the Overview')
+    unlock(lock_session())
+    nudge(104, 100, 'a lock')
+    session.ipc('node', windows()['A']['id'], '-s', windows()['B']['id'])
+    nudge(108, 100, 'a swap')
+    session.ipc('node', windows()['A']['id'], '-s', windows()['B']['id'])
+    session.ipc('monitor', '-f', west)
+    layer, _ = session.start([session.env['LAYER_SHELL_CLIENT_BIN']], 'layer-west')
+    session.wait(lambda: windows()['A']['rectangle']['y'] == 32)
+    move(100, 10)
+    layer.terminate()
+    session.wait(lambda: windows()['A']['rectangle']['y'] == 0)
+    nudge(100, 10, 'a layer surface closed')
+    move(1000, 100)
+    close('B', client_b)
+    nudge(1000, 100, 'a window closed')
+    session.ipc('monitor', '-f', west)
+    spawn('B')
+
+    keys('focus_follows_pointer', 'pointer_follows_focus')
+    focus('C')
+    move(100, 100)
+    expect_focus('A', 'motion into A, two keys')
+    expect_pointer(100, 100, 'focus by pointer does not move the pointer')
+
+    keys('pointer_follows_focus')
+    focus('C')
+    move(100, 100)
+    for app in ('A', 'B', 'C'):
+        focus(app)
+        expect_pointer(*center[app], f'pointer_follows_focus: {app}')
+    move(700, 100)
+    session.input('button 1')
+    session.input('button 0')
+    expect_focus('B', 'click')
+    expect_pointer(700, 100, 'a click does not move the pointer')
+    session.input('button 1')
+    focus('C')
+    session.input('button 0')
+    expect_pointer(700, 100, 'focus change with a button held')
+    overview('open')
+    focus('A')
+    overview('close')
+    expect_pointer(700, 100, 'focus change in the Overview')
+    # With current-desktop, C is the only card on the east monitor, centred there.
+    overview('open', '--mode', 'expose', '--filter', 'current-desktop')
+    x, y = center['C'][0] + 80, center['C'][1] + 60
+    move(x, y)
+    session.input('button 1')
+    session.input('button 0', settle=.4)
+    expect_focus('C', 'Overview click')
+    expect_pointer(x, y, 'an Overview click does not move the pointer')
+    overview('open', '--mode', 'expose')
+    for key in ('key 15 1', 'key 15 0', 'key 28 1', 'key 28 0'):  # Tab, Return
+        session.input(key)
+    time.sleep(.4)
+    check(focused() in ('A', 'B'), f'Overview Tab+Return: {focused()} has the focus')
+    expect_pointer(*center[focused()], 'an Overview key moves the pointer')
+    # Alone on a desktop, a new window can get the memory of the one that closed.
+    session.ipc('monitor', east, '-a', 'reuse')
+    session.ipc('desktop', '-f', 'reuse')
+    for i in range(4):
+        move(100, 100)
+        client = spawn('D')
+        expect_pointer(*center['C'], f'new window {i} in place of a closed one')
+        close('D', client)
+    session.ipc('desktop', '-f', east + '/' + windows()['C']['desktop']['name'])
+
+    keys('pointer_follows_monitor')
+    session.ipc('monitor', '-f', east)
+    expect_pointer(WIDTH * 3 // 2, HEIGHT // 2, 'pointer_follows_monitor: east')
+    session.ipc('monitor', '-f', west)
+    expect_pointer(WIDTH // 2, HEIGHT // 2, 'pointer_follows_monitor: west')
+    session.ipc('monitor', east, '-a', 'empty')
+    session.ipc('desktop', '-f', 'empty')
+    expect_pointer(WIDTH * 3 // 2, HEIGHT // 2, 'pointer_follows_monitor: empty east desktop')
+    session.ipc('desktop', '-f', east + '/' + windows()['C']['desktop']['name'])
+    move(100, 100)
+    focus('C')
+    expect_pointer(100, 100, 'same monitor')
+
+    # No loop: the moved pointer gives no focus, also not on the next small motion.
+    keys(*KEYS)
+    focus('A')
+    expect_pointer(*center['A'], 'all keys: A')
+    keys('focus_follows_pointer', 'pointer_follows_monitor')
+    focus('C')
+    session.ipc('node', windows()['A']['id'], '-f')
+    expect_pointer(WIDTH // 2, HEIGHT // 2, 'all but pointer_follows_focus: west')
+    move(WIDTH // 2 + 4, HEIGHT // 2)
+    expect_focus('A', 'motion after the monitor moved the pointer onto B')
+
+    # A lock ignores the keys, and the unlock does not catch up.
+    keys('pointer_follows_monitor')
+    move(100, 100)
+    lock = lock_session()
+    session.ipc('monitor', '-f', east)
+    unlock(lock)
+    expect_pointer(100, 100, 'monitor focus while locked')
+
+    keys('pointer_follows_focus')
+    # A press that the pointer device sent twice ends with one release.
+    for button in ('button 1', 'button 1', 'button 0'):
+        session.input(button)
+    focus('C')
+    expect_pointer(*center['C'], 'focus change after a repeated press')
+
+if failures:
+    sys.exit(1)
+print('pointer_focus_contract: all checks passed')

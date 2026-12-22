@@ -383,11 +383,11 @@ if wayland_client.found()
     dependencies: [wayland_client],
   )
   # A contract_* family shares one compositor, so it names every fragment it needs.
-  # `retry` covers only the documented Xwayland flakes (docs/known-issues.md).
   slow_listen = shared_library('slow_listen', 'slow_listen.c')
   contract_bins = {
     'HEADLESS_CLIENT_BIN': headless_client_exe,
     'INPUT_DRIVER_BIN': input_driver_exe,
+    'DESKTOP_PROTOCOL_CLIENT_BIN': desktop_protocol_client_exe,
     'LAYER_SHELL_CLIENT_BIN': layer_shell_client_exe,
     'LOCK_CLIENT_BIN': session_lock_client_exe,
     'SCREENCOPY_CLIENT_BIN': screencopy_client_exe,
@@ -405,6 +405,8 @@ if wayland_client.found()
     'contract_restart': ['wm_restart_hard'],
     'focus_close_history': ['focus_close_history'],
     'focus_background_close': ['focus_background_close'],
+    'focus_monitor_switch': ['focus_monitor_switch'],
+    'desktop_leaves': ['desktop_leaves'],
     'reload_keeps_collapse': ['reload_keeps_collapse'],
     'hotplug_names': ['hotplug_names'],
     'hotplug_merge': ['hotplug_merge'],
@@ -412,6 +414,7 @@ if wayland_client.found()
     'hotplug_chain': ['hotplug_chain'],
     'last_output': ['last_output'],
     'group_reclaim_parked': ['group_reclaim_parked'],
+    'collapse_merge': ['collapse_merge'],
     'group_activate_focus': ['group_activate_focus'],
     'monitor_order': ['monitor_order'],
     'mapped_client': ['mapped_client'],
@@ -430,10 +433,13 @@ if wayland_client.found()
     {'name': 'contract_restart_cleanup', 'prog': 'contract_restart_cleanup.sh', 'bins': []},
     {'name': 'contract_startup_config_error', 'prog': 'contract_startup_config_error.sh', 'bins': []},
     {'name': 'reference_config_contract', 'prog': 'reference_config_contract.py', 'bins': []},
+    {'name': 'border_corner_contract', 'prog': 'border_corner_contract.py', 'bins': headless},
     {'name': 'monitor_mirror_contract', 'prog': 'monitor_mirror_contract.py', 'bins': headless + ['LOCK_CLIENT_BIN']},
     {'name': 'keyboard_move_contract', 'prog': 'keyboard_move_contract.py', 'bins': headless + ['INPUT_DRIVER_BIN']},
     {'name': 'overview_activation_contract', 'prog': 'overview_activation_contract.py',
      'bins': headless + ['INPUT_DRIVER_BIN']},
+    {'name': 'pointer_focus_contract', 'prog': 'pointer_focus_contract.py',
+     'bins': headless + ['INPUT_DRIVER_BIN', 'LAYER_SHELL_CLIENT_BIN', 'LOCK_CLIENT_BIN']},
     {'name': 'contract_floating_close', 'prog': 'contract_floating_close.sh', 'bins': headless},
     {'name': 'contract_repeat', 'prog': 'contract_test.sh', 'args': ['repeat'],
      'bins': headless + ['INPUT_DRIVER_BIN', 'LOCK_CLIENT_BIN']},
@@ -450,23 +456,22 @@ if wayland_client.found()
     contract_bins += {'PATTERN_CLIENT_BIN': pattern_client_exe, 'OVERLAY_CLIENT_BIN': overlay_client_exe,
                       'X11_CLIENT_BIN': x11_client_exe}
     overlay = ['INPUT_DRIVER_BIN', 'OVERLAY_CLIENT_BIN']
-    xwayland = ['X11_CLIENT_BIN', 'EXT_IMAGE_COPY_CLIENT_BIN']
+    xwayland = ['X11_CLIENT_BIN', 'EXT_IMAGE_COPY_CLIENT_BIN', 'DESKTOP_PROTOCOL_CLIENT_BIN']
     contract_tests += [
-      {'name': 'screenshot_workflow', 'prog': 'screenshot_workflow.py', 'timeout': 30, 'retry': true,
+      {'name': 'screenshot_workflow', 'prog': 'screenshot_workflow.py', 'timeout': 30,
        'bins': ['INPUT_DRIVER_BIN', 'PATTERN_CLIENT_BIN']},
       {'name': 'desktop_session_cleanup', 'prog': 'desktop_session_cleanup.py', 'timeout': 30, 'bins': []},
-      {'name': 'x11_overlay_input_render', 'prog': 'x11_overlay_contract.py', 'timeout': 30, 'retry': true,
+      {'name': 'x11_overlay_input_render', 'prog': 'x11_overlay_contract.py', 'timeout': 30,
        'bins': overlay},
-      {'name': 'x11_popup_lifecycle', 'prog': 'x11_overlay_contract.py', 'timeout': 30, 'retry': true, 'bins': overlay,
+      {'name': 'x11_popup_lifecycle', 'prog': 'x11_overlay_contract.py', 'timeout': 30, 'bins': overlay,
        'env': {'SHALE_OVERLAY_MENU': '1'}},
-      {'name': 'x11_tool_input_render', 'prog': 'x11_tool_contract.py', 'timeout': 30, 'retry': true,
+      {'name': 'x11_tool_input_render', 'prog': 'x11_tool_contract.py', 'timeout': 30,
        'bins': ['INPUT_DRIVER_BIN', 'X11_CLIENT_BIN']},
-      {'name': 'contract_xwayland_startup', 'prog': 'contract_xwayland.sh', 'retry': true, 'bins': xwayland,
+      {'name': 'contract_xwayland_startup', 'prog': 'contract_xwayland.sh', 'bins': xwayland,
        'env': {'SHALE_XWAYLAND_USE_STARTUP': '1'}},
-      {'name': 'contract_xwayland', 'prog': 'contract_xwayland.sh', 'retry': true, 'bins': xwayland},
+      {'name': 'contract_xwayland', 'prog': 'contract_xwayland.sh', 'bins': xwayland},
     ]
   endif
-  x11_retry = find_program('x11_retry.sh')
   foreach t : contract_tests
     env = {'SHALE_BIN': shale_exe.full_path(), 'SHALEC_BIN': shalec_exe.full_path()}
     deps = [shale_exe, shalec_exe]
@@ -478,12 +483,6 @@ if wayland_client.found()
     prog = find_program(t['prog'])
     args = t.get('args', [])
     timeout = t.get('timeout', 60)
-    # The rerun shares the meson timeout, so a retried test gets room for two runs.
-    if t.get('retry', false)
-      args = [t['name'], prog.full_path()] + args
-      prog = x11_retry
-      timeout = timeout * 2
-    endif
     test(t['name'], prog, args: args, depends: deps, env: env, timeout: timeout, suite: 'contract')
   endforeach
   # Not in shale:contract: make check-full runs it on the sanitizer build (shale-84p).
@@ -499,6 +498,12 @@ test('session_packaging', find_program('session_packaging.py'), suite: 'contract
   env: ['MESON_BUILD_ROOT=' + meson.project_build_root(),
         'SESSION_ENVIRONMENT_PROBE_BIN=' + session_environment_probe.full_path()],
   depends: [shale_exe, shalec_exe, session_environment_probe])
+test('session_log_default', find_program('session_log_default.sh'), suite: 'unit', timeout: 30,
+  env: ['SHALE_SESSION_TEMPLATE=' + meson.project_source_root() / 'contrib/shale-session.in'])
+
+test('run_session_nested', find_program('run_session_nested.sh'), suite: 'contract', timeout: 30,
+  env: ['MESON_BUILD_ROOT=' + meson.project_build_root(), 'SHALEC_BIN=' + shalec_exe.full_path()],
+  depends: [shale_exe, shalec_exe])
 
 blur_render_test = executable('test_blur_render', files('test_blur_render.c'),
   dependencies: shale_lib_dep)

@@ -31,7 +31,6 @@ make check-full          # + contracts, static analyzer and ASan/UBSan
 - `src/` compositor (`src/ipc/` parser, events, JSON). `shalec/` client. `protocol/` Wayland XML.
 - `test/` unit (`test_*.c`), contract (`contract_*.sh`, `*_contract.py`) and smoke tests; registered in `test/meson.build`.
 - `scripts/` CI gates, reference generation, dev launch. `contrib/` session, portal and reference-config files.
-- `docs/` reference docs and tool gotchas (`docs/known-issues.md`).
 - `subprojects/` wraps only (fetched sources are git-ignored).
 
 ## Rules for this repo

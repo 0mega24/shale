@@ -5,10 +5,53 @@
 
 /* Exercise the event callback itself, including the addon-destruction order
  * observed in the real Wine crash. No X server or display session is needed. */
+/* Count what a ConfigureRequest costs: configures sent and layout passes. */
+#define wlr_xwayland_surface_configure test_configure
+#define shale_tree_relayout test_relayout
+#include "shale.h"
 /* NOLINTNEXTLINE(bugprone-suspicious-include): includes unit under test */
 #include "../src/xwayland.c"
 
+static int configures, relayouts;
+static struct wlr_box configured;
+
+void test_configure(struct wlr_xwayland_surface *surface, int16_t x, int16_t y, uint16_t width,
+		    uint16_t height) {
+	(void)surface;
+	configures++;
+	configured = (struct wlr_box){x, y, width, height};
+}
+
+void test_relayout(struct shale_server *server) {
+	(void)server;
+	relayouts++;
+}
+
+/* shale-bf9.35: a tiled window's request is answered with its box, to that client only. */
+static void test_tiled_configure_request(void) {
+	struct shale_server server = {0};
+	shale_config_init(&server);
+	shale_rule_init(&server);
+	struct wlr_xwayland_surface surface = {0};
+	struct shale_node node = {.state = NODE_TILED, .rectangle = {100, 50, 300, 200}};
+	struct shale_toplevel top = {
+	    .server = &server, .xwayland_surface = &surface, .node = &node};
+	node.client = &top;
+	struct wlr_xwayland_surface_configure_event event = {.width = 40, .height = 30};
+	struct wl_signal request;
+	wl_signal_init(&request);
+	top.request_configure.notify = xwayland_surface_request_configure;
+	wl_signal_add(&request, &top.request_configure);
+	wl_signal_emit(&request, &event);
+	int bw = shale_toplevel_border_width(&top);
+	struct wlr_box want = {100 + bw, 50 + bw, 300 - 2 * bw, 200 - 2 * bw};
+	assert(configures == 1 && relayouts == 0 && wlr_box_equal(&configured, &want));
+	shale_rule_remove_all(&server);
+	shale_config_finish(&server);
+}
+
 int main(void) {
+	test_tiled_configure_request();
 	struct shale_server server = {0};
 	struct wlr_xwayland_surface surface = {0};
 	struct shale_toplevel top = {.server = &server, .xwayland_surface = &surface};

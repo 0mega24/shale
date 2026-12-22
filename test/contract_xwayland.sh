@@ -9,8 +9,10 @@ FAILURES=0
 
 shale_env
 X11_LOG="$XDG_RUNTIME_DIR/x11.log"
+WL_PID=""
 
 cleanup() {
+	[ -n "$WL_PID" ] && kill "$WL_PID" 2>/dev/null
 	[ -n "$SHALE_PID" ] && kill "$SHALE_PID" 2>/dev/null
 	rm -rf "$XDG_RUNTIME_DIR"
 }
@@ -109,12 +111,56 @@ wait "$steps_pid" || fail "x11 steps (to managed) failed: $(cat "$XSTEP_LOG")"
 wait_xstep no "XStep stayed after destroy"
 "$SHALEC_BIN" query -T >/dev/null || fail "shale stopped answering after the override-redirect steps"
 
+# shale-bf9.36: a floating window cannot move itself off every monitor; partly off is its choice.
+"$SHALEC_BIN" rule -a XStep state=floating || fail "rule -a XStep state=floating failed"
+xstep_box() {
+	"$SHALEC_BIN" query --windows | grep -q "\"app_id\":\"XStep\".*\"rectangle\":{$1,"
+}
+xstep_start map wait-file "$go1" move -5000 -5000 wait-file "$go2" move -50 100 sleep 2000 destroy
+wait_until "x11 steps: floating XStep never mapped" 5 xstep_box '"x":[0-9]*,"y":[0-9]*' ||
+	cat "$XSTEP_LOG" >&2
+touch "$go1"
+wait_until "x11 steps: XStep moved off every monitor" 5 xstep_box '"x":0,"y":0' ||
+	"$SHALEC_BIN" query --windows >&2
+touch "$go2"
+wait_until "x11 steps: XStep partly off a monitor was moved" 5 xstep_box '"x":-5[0-9],"y":[0-9]*' ||
+	"$SHALEC_BIN" query --windows >&2
+wait "$steps_pid" || fail "x11 steps (floating move) failed: $(cat "$XSTEP_LOG")"
+"$SHALEC_BIN" rule -r all || fail "rule -r all after the floating move steps failed"
+
 for bad in "nosuchstep" "override-redirect maybe" "move 1 x"; do
 	# shellcheck disable=SC2086 # each case is a word list
 	if DISPLAY="$display" timeout 10 "$X11_CLIENT_BIN" $bad >/dev/null 2>&1; then
 		fail "x11 steps: '$bad' should fail"
 	fi
 done
+
+# shale-bf9.19: Xwayland exits 10 s after its last client and starts again for the next one. That
+# is a new X server: it needs the seat again (clipboard) and has new atom ids. The extra atom
+# makes sure that _NET_FRAME_EXTENTS does not get its old id back by luck.
+wait_until "restart: idle Xwayland never exited" 20 grep -q "Restarting Xwayland (lazy)" "$SHALE_LOG" ||
+	cat "$SHALE_LOG" >&2
+WL_LOG="$XDG_RUNTIME_DIR/wl.log"
+mkfifo "$XDG_RUNTIME_DIR/wl.cmd"
+exec 3<>"$XDG_RUNTIME_DIR/wl.cmd"
+WAYLAND_DISPLAY=wayland-0 "$DESKTOP_PROTOCOL_CLIENT_BIN" <&3 >"$WL_LOG" 2>&1 &
+WL_PID=$!
+wait_until "restart: Wayland client never ready" 5 grep -qx ready "$WL_LOG" || cat "$WL_LOG" >&2
+wl_command() {
+	echo "$1" >&3
+	wait_until "restart: Wayland client: $1" 10 grep -qx "done $1" "$WL_LOG" || cat "$WL_LOG" >&2
+}
+payload=shale-wire-selection-payload # what desktop_protocol_client copies and expects
+xstep_start atom SHALE_SHIFT_ATOM_IDS map extents 2 wait-file "$go1" copy "$payload" \
+	wait-file "$go2" paste "$payload" destroy
+wait_step extents
+# wlroots gives the clipboard only to a focused X11 window.
+wait_until "restart: XStep has no focus" 5 keyboard_on XStep
+touch "$go1"
+wl_command clipboard-read
+wl_command clipboard
+touch "$go2"
+wait "$steps_pid" || fail "restart: x11 steps failed: $(cat "$XSTEP_LOG")"
 
 shale_stop_and_check "$SHALE_PID" "$SHALE_LOG"
 SHALE_PID=""

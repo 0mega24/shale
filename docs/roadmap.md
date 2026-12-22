@@ -107,6 +107,23 @@ A new feature needs scope, prerequisite ids and acceptance criteria in bd and on
 Broad feature work stays closed until 0.1 is tagged.
 A change with a narrower gate can start when its prerequisite ids are closed.
 
+## Daily-driver waves
+
+The owner uses shale every day, so rough edges in daily use come before cleanup. The bd labels
+`wave:1` to `wave:4` hold the tasks. A wave ends when its pull requests are merged and the owner has
+used the build for a day. Test steps: [building](building.md#run-nested-or-on-a-tty).
+
+1. Focus, unplug, borders and X11: shale-bf9.44, shale-fve.6, shale-fve.8, shale-fve.9, shale-laz,
+   shale-4jf, shale-bf9.35, shale-bf9.36, shale-e4q.
+2. Multi-monitor comfort and app problems: shale-fve.5, shale-fve.7, shale-4xr, shale-bf9.41,
+   shale-bf9.19, shale-bf9.16, shale-2cc.13, shale-9yg (X11 windows lost when Xwayland starts),
+   shale-lg0, shale-7mz (monitor modes) and the busy output commits (EBUSY).
+3. Config that fails loudly and softly: shale-5zr (skip the bad item, apply the rest), shale-ggm
+   (`shale --check-config`), shale-8ex (reload without a relogin), shale-5fs, shale-pgk, shale-zcv,
+   shale-m9o, shale-iie, shale-pnw.
+4. Real hardware on a second TTY: shale-y41.1, shale-y41.4.3, shale-y41.8.1, shale-y41.9.1,
+   shale-y41.3.1.
+
 ## Decision record
 
 Each scope or gate change has a dated entry here. Design rationale is in [design notes](design-notes.md).
@@ -148,6 +165,33 @@ tracker, and `shale-xxx` ids in the docs are internal. The self-hosted CI runner
 before the switch, because a public pull request must not run code on private machines. CI moves
 to GitHub-hosted runners. The work is the epic "Public release" in bd.
 
+### 2026-12-21: fail-soft config and `shale --check-config` in wave 3
+
+The owner's dotfiles set a key that the running shale did not know. The reload refused the whole
+config, and a start with it gave a session with no bindings, autostart or monitors. Decided: a bad item is
+reported and skipped, and the rest applies, on reload and at startup (shale-5zr). This replaces the
+all-or-nothing rule of shale-43k.1 and shale-453 when it lands.
+
+The dotfiles and shale are locked apart, so the same error must also show before a deploy. A new
+flag loads a config folder with the real loader, prints each error and exits before the commit. It
+needs no display, so a Nix check can run it (shale-ggm).
+
+### 2026-12-21: wlroots 0.20.3, no test retry (shale-e4q, shale-bf9.20, shale-t4k)
+
+wlroots 0.20.3 has the xwm association and map race fix. 72 runs of the six Xwayland tests on one
+machine: 10 first-try failures with 0.20.2, none with 0.20.3. The wrap and `flake.lock` move to
+0.20.3 and `test/x11_retry.sh` goes. No test gets a retry.
+
+### 2026-12-13: a collapse merges grouped desktops into the fallback's (shale-y9w.17)
+
+When a `collapse` role loses its monitor, each of its desktops that shares a workspace group with a
+desktop of the fallback monitor merges into that desktop: the tiled windows join it as one subtree
+next to the windows there, and floating windows move over. A desktop with no shared group moves
+over as before. When the monitor returns, what still carries the tag goes back to its desktop;
+windows the user moved elsewhere stay. Reason: the owner's laptop and Denon use groups "1" to "0";
+the Denon windows were on extra desktops with the laptop's names, out of reach by group number.
+Owner decision 2026-12-13. `move_to_fallback` does not merge.
+
 ### 2026-12-08: a monitor that leaves parks its desktops and gets them back (shale-y9w.7)
 
 When a monitor is unplugged and no role names a fallback, its desktops and their windows move to
@@ -169,11 +213,12 @@ A new window without a rule opens on the focused monitor, not on the pointer's m
 what the code does today. Reason: the owner chose it; the keyboard, not the pointer, says where
 the user works. The focus rules are in [design notes](design-notes.md#focus-rules).
 
-Three config keys are accepted, each a boolean with default off, which keeps today's behavior.
-shale-fve.7 adds them; this entry is their roadmap entry, and none exists in code yet:
+Three config keys are accepted, each a boolean with default off, which keeps today's behavior
+(shale-fve.7):
 
-- `focus_follows_pointer`: pointer motion over a window gives it keyboard focus.
-- `pointer_follows_focus`: the pointer moves into a window when keyboard focus changes to it.
+- `focus_follows_pointer`: the pointer gives keyboard focus to a window it enters.
+- `pointer_follows_focus`: the pointer moves to the center of a window when keyboard focus changes
+  to it.
 - `pointer_follows_monitor`: the pointer moves to the center of a monitor when it becomes the
   focused monitor.
 
