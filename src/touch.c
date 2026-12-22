@@ -131,10 +131,10 @@ static void touch_point_press(struct shale_server *server, struct shale_touch_po
 	}
 	wlr_seat_pointer_notify_enter(server->seat, point->surface, sx, sy);
 	wlr_seat_pointer_notify_motion(server->seat, time_msec, sx, sy);
+	shale_focus_toplevel(toplevel, hit_surface != NULL ? hit_surface : point->surface);
 	wlr_seat_pointer_notify_button(server->seat, time_msec, BTN_LEFT,
 				       WL_POINTER_BUTTON_STATE_PRESSED);
 	wlr_seat_pointer_notify_frame(server->seat);
-	shale_focus_toplevel(toplevel, hit_surface != NULL ? hit_surface : point->surface);
 }
 
 /* Resolve on every event so hotplug, position, scale and transform changes

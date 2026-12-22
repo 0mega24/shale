@@ -1450,10 +1450,12 @@ static void server_cursor_button(struct wl_listener *listener, void *data) {
 		}
 	}
 
-	shale_pointer_button(server, event->time_msec, event->button, event->state);
+	/* First the focus: with it the client gets the primary selection that a middle click
+	 * pastes. */
 	if (!shale_layer_focus_surface(server, surface)) {
 		shale_focus_toplevel(toplevel, surface);
 	}
+	shale_pointer_button(server, event->time_msec, event->button, event->state);
 }
 
 static void server_cursor_axis(struct wl_listener *listener, void *data) {
