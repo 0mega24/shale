@@ -1383,6 +1383,7 @@ static void server_cursor_button(struct wl_listener *listener, void *data) {
 	}
 	if (server->seat->drag) {
 		shale_pointer_button(server, event->time_msec, event->button, event->state);
+		shale_input_press_ended(server); /* a move beside a drag that a finger holds */
 		return;
 	}
 	if (shale_overview_handle_button(server, event->button,
