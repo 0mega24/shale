@@ -2,11 +2,12 @@
 """A walk over dock, undock, lid and reload steps with roles, groups and three outputs (shale-h5c).
 After each step every window is there, a window is home when its output is on, a visible one is on its
 screen, the rings are right, super+N shows desktop N of every output, and the focus is valid. Windows
-that share a desktop also swap, rotate, float, move and get a new neighbour, and each reload gives
+that share a desktop also swap, rotate, float, move and get a preselection and a new neighbour, and each reload gives
 the roles other names. One walk has no roles and groups."""
 import json
 from pathlib import Path
 import random
+import re
 import signal
 import subprocess
 import sys
@@ -34,6 +35,7 @@ end
 ''' if roles else ''
     return f'''
 config("easymotion.font", "{mark}")
+config("window_gap", 0)
 profile("default", {{show = {{duration_ms = 0}}, hide = {{duration_ms = 0}}, geometry = {{duration_ms = 0}}}})
 for i, x in ipairs({{1280, 3200, 7040}}) do
     monitor("unknown:unknown:HEADLESS-" .. i, {{pos = {{x, 0}}, desktop = {{{names}}}}})
@@ -129,6 +131,12 @@ class Walk:
             self.shown = to['desktop']['name']
             self.ipc('group', '-a', self.shown)
 
+    def preselect(self):
+        if windows := self.shared():
+            w = self.random.choice(windows)
+            self.steps[-1] += f' {w["app_id"]}'
+            self.ipc('node', w['id'], '-p', self.random.choice(('west', 'east', 'north', 'south')))
+
     def new(self):
         """Its home is the desktop it opens on."""
         app = f'N{len(self.home)}'
@@ -153,7 +161,8 @@ class Walk:
             moves += [('unplug', self.unplug)] * 2
         if self.roles:
             moves += [('swap', self.swap), ('rotate', self.rotate), ('float', self.toggle), ('new', self.new),
-                      ('send', self.send)]
+                      ('send', self.send),
+                      ('preselect', self.preselect)]
         name, move = self.random.choice(moves)
         self.steps.append(name)
         move()
@@ -201,6 +210,52 @@ class Walk:
             on_screen = [w for w in windows.values() if w['visible'] and w['monitor']['name'] == name]
             assert bool(focused) == bool(on_screen), f'focus {focused}, on screen {on_screen}'
 
+    def finish(self):
+        """An output is away. Its desktops go to a monitor for good, or the empty ones are removed. Then
+        every output is back."""
+        if not self.on:
+            self.plug()
+        away = [n for n in (1, 2, 3) if n not in self.on]
+        if not away:
+            self.unplug()
+            away = [n for n in (1, 2, 3) if n not in self.on]
+        for w in self.query('--windows'):
+            if w['state'] == 'tiled':
+                self.ipc('node', w['id'], '-p', '~west')
+        gone, target = self.random.choice(away), self.random.choice(sorted(self.on))
+        if stays := self.random.random() < 0.7:
+            role = ROLES[gone - 1] + ('' if self.count == 4 else '-b')
+            self.steps.append(f'group -m {role} {target}')
+            self.ipc('group', '-m', role, self.live()[target]['name'])
+            self.check_full()
+        else:
+            self.steps.append('desktop -r')
+            for d in re.findall(r'"id":"(0x[0-9a-f]+)","name":"\d"', self.ipc('query', '-T')):
+                subprocess.run([self.env['SHALEC_BIN'], 'desktop', d, '-r'], env=self.env, capture_output=True)
+        before = {w['app_id']: (w['monitor']['name'], w['desktop']['name']) for w in self.query('--windows')}
+        for n in self.exist:
+            if n not in self.on:
+                self.switch(n, True)
+        while len(self.exist) < 3:
+            self.plug()
+        live = self.live()
+        for app, w in {w['app_id']: w for w in self.query('--windows')}.items():
+            n, desktop = self.home[app]
+            want = (live[target]['name'], desktop) if stays and n == gone else (live[n]['name'], desktop)
+            is_at = (w['monitor']['name'], w['desktop']['name'])
+            assert is_at == want if stays else is_at[0] == want[0], \
+                f'{app} was at {before[app]}, is at {is_at}, want {want}'
+        self.check_full()
+
+    def check_full(self):
+        """The tiled windows of each screen fill it."""
+        for m in self.live().values():
+            tiled = [w['rectangle'] for w in self.query('--windows') if w['visible'] and w['state'] == 'tiled' and
+                     w['monitor']['name'] == m['name']]
+            area = sum(r['width'] * r['height'] for r in tiled)
+            assert not tiled or area == m['rectangle']['width'] * m['rectangle']['height'], \
+                f'{m["name"]} is not full: {tiled}'
+
     def run(self):
         self.plug()
         self.plug()
@@ -225,6 +280,8 @@ class Walk:
         self.check()
         for _ in range(STEPS):
             self.step()
+        if self.roles:
+            self.finish()
 
     def offset(self, app, n):
         w = next(w for w in self.query('--windows') if w['app_id'] == app)
