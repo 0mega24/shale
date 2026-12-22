@@ -8,7 +8,7 @@ import subprocess
 import sys
 import tempfile
 import time
-from desktop_session import capture, headless_env, pixel, start_shale, wait_until, write_config
+from desktop_session import capture, headless_env, pixel, start_shale, wait_until, write_config, write_cursor_theme
 
 case = sys.argv[1] if len(sys.argv) > 1 else 'all'
 
@@ -86,6 +86,11 @@ with tempfile.TemporaryDirectory(prefix='shale-protocols-') as runtime:
         # pointer scan, the click hit-test misses the entered point (shale-7pl).
         write_config(env, 'config("animation.profile", "none")\n')
 
+    if case == 'transient-cursor':
+        env['XCURSOR_PATH'] = runtime + '/icons'
+        write_cursor_theme(Path(runtime) / 'icons/squares/cursors', (24, 48))
+        write_config(env, 'config("animation.profile", "none")\nconfig("cursor.theme", "squares")\n')
+
     if case == 'transient-animated':
         # The pointer enters during the open animation and clicks after it ends (shale-cb2).
         write_config(env, 'profile("slow-open", {open = {duration_ms = 1500, tracks = {"scale"},'
@@ -107,7 +112,7 @@ with tempfile.TemporaryDirectory(prefix='shale-protocols-') as runtime:
         wait_for(client, client_log, 'ready')
         assert case in {'all', 'pointer-constraint', 'underscan', 'content-crop', 'workspace-focus', 'shell-map', 'clipboard', 'primary', 'foreign',
                         'xdg-shell', 'power', 'idle', 'bell', 'registry',
-                        'dmabuf', 'content-type', 'output-scale', 'virtual-pointer', 'virtual-keyboard', 'shortcuts', 'dialog', 'icon', 'legacy-drm', 'export-dmabuf', 'color-management', 'text-input', 'input-method', 'tearing', 'workspace', 'pacing', 'drag-drop', 'drag-invalid', 'toplevel-drag', 'transient-seat', 'transient-animated', 'activation', 'window-state', 'popup', 'fullscreen-output', 'initial-fullscreen', 'layer-focus', 'layer-animated', 'foreign-controls', 'cursor-shape', 'subsurface', 'viewport', 'fractional-scale', 'single-pixel', 'alpha', 'presentation', 'decoration', 'kde-decoration', 'wlr-clipboard', 'gamma', 'foreign-parent', 'foreign-idle', 'dialog-default', 'urgency', 'layer-moved'}, case
+                        'dmabuf', 'content-type', 'output-scale', 'virtual-pointer', 'virtual-keyboard', 'shortcuts', 'dialog', 'icon', 'legacy-drm', 'export-dmabuf', 'color-management', 'text-input', 'input-method', 'tearing', 'workspace', 'pacing', 'drag-drop', 'drag-invalid', 'toplevel-drag', 'transient-seat', 'transient-animated', 'transient-cursor', 'activation', 'window-state', 'popup', 'fullscreen-output', 'initial-fullscreen', 'layer-focus', 'layer-animated', 'foreign-controls', 'cursor-shape', 'subsurface', 'viewport', 'fractional-scale', 'single-pixel', 'alpha', 'presentation', 'decoration', 'kde-decoration', 'wlr-clipboard', 'gamma', 'foreign-parent', 'foreign-idle', 'dialog-default', 'urgency', 'layer-moved'}, case
         if case == 'underscan':
             command('keyboard-keepalive')
             def window():
@@ -560,6 +565,16 @@ with tempfile.TemporaryDirectory(prefix='shale-protocols-') as runtime:
             before = ipc('query', '-M', '--json')
             command('transient-seat')
             assert ipc('query', '-M', '--json') == before
+        if case == 'transient-cursor':
+            # The pointer is at 600,320 and the cursor is a red square from there.
+            def cursor_is(size):
+                frame = capture(env)
+                red = [pixel(frame, 600 + at, 320 + at) == (255, 0, 0) for at in (10, 30)]
+                return red == [size > 10, size > 30]
+            for step, size in ((['transient-cursor'], 24), (('config', 'cursor.size', '48'), 48),
+                               (['transient-cursor-hide'], 0), (('config', 'cursor.size', '24'), 0)):
+                (command if len(step) == 1 else ipc)(*step)
+                wait_until(lambda: cursor_is(size), 3, f'{step}: a cursor of {size}')
         if case in ('all', 'toplevel-drag'):
             command('toplevel-drag')
             windows = json.loads(ipc('query', '--windows'))

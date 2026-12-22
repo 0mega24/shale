@@ -1505,6 +1505,7 @@ void shale_seat_cursor_configure(struct shale_server *server) {
 		if (hidden) {
 			shale_cursor_hide(server);
 		}
+		shale_transient_seats_cursor_configure(server);
 		wlr_xcursor_manager_destroy(old);
 	}
 	shale_xwayland_set_root_cursor(server);
