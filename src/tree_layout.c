@@ -520,6 +520,7 @@ void shale_scene_restack(struct shale_server *server) {
 	raise_fullscreen_toplevels(server);
 	raise_all_feedback(server);
 	shale_session_lock_restack(server);
+	shale_xwayland_restack(server);
 }
 
 void shale_tree_relayout_monitor(struct shale_server *server, struct shale_monitor *m) {

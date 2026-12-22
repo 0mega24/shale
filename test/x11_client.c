@@ -335,6 +335,49 @@ static bool paste_text(xcb_connection_t *c, xcb_window_t win, const char *text) 
 }
 
 /* Runs steps on one new window, so an X11 scenario needs no client of its own. */
+/* Prints each mapped window, bottom to top, as the X server has it: id and geometry. */
+static bool print_stack(xcb_connection_t *c, xcb_window_t root) {
+	xcb_query_tree_reply_t *tree = xcb_query_tree_reply(c, xcb_query_tree(c, root), NULL);
+	if (tree == NULL) {
+		return false;
+	}
+	xcb_window_t *windows = xcb_query_tree_children(tree);
+	for (int i = 0; i < xcb_query_tree_children_length(tree); i++) {
+		xcb_get_window_attributes_reply_t *state = xcb_get_window_attributes_reply(
+		    c, xcb_get_window_attributes(c, windows[i]), NULL);
+		xcb_get_geometry_reply_t *box =
+		    xcb_get_geometry_reply(c, xcb_get_geometry(c, windows[i]), NULL);
+		if (state != NULL && box != NULL && state->map_state == XCB_MAP_STATE_VIEWABLE) {
+			printf("stack %u %d %d %u %u\n", windows[i], box->x, box->y, box->width,
+			       box->height);
+		}
+		free(state);
+		free(box);
+	}
+	free(tree);
+	return true;
+}
+
+/* Waits for a press in the window and prints its place. */
+static bool wait_press(xcb_connection_t *c, xcb_window_t win) {
+	xcb_flush(c);
+	xcb_generic_event_t *event;
+	while ((event = xcb_wait_for_event(c)) != NULL) {
+		xcb_button_press_event_t *press = (void *)event;
+		bool found =
+		    (event->response_type & 127) == XCB_BUTTON_PRESS && press->event == win;
+		if (found) {
+			printf("press %d %d\n", press->event_x, press->event_y);
+			fflush(stdout);
+		}
+		free(event);
+		if (found) {
+			return true;
+		}
+	}
+	return false;
+}
+
 static int run_steps(xcb_connection_t *c, xcb_screen_t *screen, int argc, char **argv) {
 	xcb_window_t win = xcb_generate_id(c);
 	uint32_t background = screen->black_pixel;
@@ -352,6 +395,20 @@ static int run_steps(xcb_connection_t *c, xcb_screen_t *screen, int argc, char *
 		bool ok = true;
 		if (strcmp(step, "map") == 0) {
 			xcb_map_window(c, win);
+		} else if (strcmp(step, "name") == 0) {
+			i++;
+			set_string_property(c, win, XCB_ATOM_WM_NAME, a);
+			printf("window %u\n", win);
+		} else if (strcmp(step, "color") == 0) {
+			ok = parse_int(a, &x);
+			i++;
+			uint32_t values[] = {(uint32_t)x, XCB_EVENT_MASK_BUTTON_PRESS};
+			xcb_change_window_attributes(c, win, XCB_CW_BACK_PIXEL | XCB_CW_EVENT_MASK,
+						     values);
+		} else if (strcmp(step, "press") == 0) {
+			ok = wait_press(c, win);
+		} else if (strcmp(step, "stack") == 0) {
+			ok = print_stack(c, screen->root);
 		} else if (strcmp(step, "unmap") == 0) {
 			xcb_unmap_window(c, win);
 		} else if (strcmp(step, "destroy") == 0) {
@@ -527,6 +584,13 @@ int main(int argc, char **argv) {
 			xcb_button_press_event_t *button = (void *)event;
 			if (button->event == kept_tool) {
 				printf("tool-click %d %d\n", button->event_x, button->event_y);
+				fflush(stdout);
+			}
+		}
+		if (event && (event->response_type & 127) == XCB_CONFIGURE_NOTIFY) {
+			xcb_configure_notify_event_t *configure = (void *)event;
+			if (kept_tool && configure->above_sibling == kept_tool) {
+				printf("parent-raised\n");
 				fflush(stdout);
 			}
 		}

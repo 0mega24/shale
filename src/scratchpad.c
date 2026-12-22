@@ -140,7 +140,7 @@ void shale_scratchpad_add(struct shale_server *server, struct shale_toplevel *to
 	/* A newly mapped scratchpad has never been shown. Hiding it with a
 	 * fade exposes its initial client geometry for the duration of the
 	 * fade. */
-	wlr_scene_node_set_enabled(&toplevel->scene_tree->node, false);
+	shale_toplevel_set_enabled(toplevel, false);
 	add_entry(server, toplevel, profile);
 	if (requested) {
 		show_and_focus(server, toplevel);
@@ -210,6 +210,7 @@ static void show_and_focus(struct shale_server *server, struct shale_toplevel *t
 	shale_toplevel_set_visible(toplevel, true);
 	shale_focus_toplevel(toplevel, shale_toplevel_surface(toplevel));
 	wlr_scene_node_raise_to_top(&toplevel->scene_tree->node);
+	shale_xwayland_restack(server);
 	server->scratchpad.last_shown = toplevel;
 }
 

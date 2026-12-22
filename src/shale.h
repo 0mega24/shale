@@ -735,6 +735,7 @@ struct shale_server {
 	struct wl_listener new_xwayland_surface;
 	struct wl_listener xwayland_ready;
 	struct wl_event_source *xwm_wake;
+	struct wl_event_source *xwayland_restack_idle;
 	uint64_t xwm_read;			   /* bytes that xcb had read at the last wake */
 	struct wlr_output_layout *xwayland_layout; /* output_layout moved to start at 0,0 */
 	struct wlr_xdg_output_manager_v1 *xwayland_xdg_output_manager; /* Xwayland's only */
@@ -1470,6 +1471,9 @@ void shale_toplevel_start_hide_animation(struct shale_toplevel *toplevel,
 					 void *user_data);
 bool shale_toplevel_hiding(struct shale_toplevel *toplevel);
 void shale_toplevel_set_visible(struct shale_toplevel *toplevel, bool visible);
+/* Shows or hides the window in the scene at once, without an animation. */
+void shale_toplevel_set_enabled(struct shale_toplevel *toplevel, bool enabled);
+struct wlr_scene *shale_capture_scene_create(void);
 struct shale_desktop *shale_toplevel_config_desktop(struct shale_toplevel *toplevel);
 uint32_t shale_now_msec(void);
 /* Raw progress 0..1: 1.0 once the duration ends, and for an inactive or zero-length state. */
@@ -1843,6 +1847,9 @@ bool shale_rule_match_layer_option(struct shale_server *server, const char *name
 				   const char *key, char *out, size_t out_len);
 
 bool shale_xwayland_update(struct shale_server *server);
+/* Call after a change of the window order or of which windows show. When the current event is done,
+ * X gets the order of the scene; nothing is sent when it has it. */
+void shale_xwayland_restack(struct shale_server *server);
 void shale_xwayland_set_root_cursor(struct shale_server *server);
 void shale_xwayland_finish(struct shale_server *server);
 

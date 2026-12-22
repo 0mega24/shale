@@ -486,6 +486,7 @@ int main(int argc, char *argv[]) {
 		shale_log_error("failed to create SceneFX scene layers");
 		return 1;
 	}
+	server.scene->restack_xwayland_surfaces = false; /* shale_xwayland_restack does it */
 	/* SceneFX currently renders its default SDR gamma-2.2/sRGB-primary
 	 * space. Do not advertise HDR, ICC or transformations it cannot
 	 * perform. */

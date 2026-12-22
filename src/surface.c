@@ -1587,7 +1587,7 @@ static void disable_toplevel_scene(struct shale_toplevel *toplevel, void *data) 
 	if (toplevel->scene_tree == NULL) {
 		return;
 	}
-	wlr_scene_node_set_enabled(&toplevel->scene_tree->node, false);
+	shale_toplevel_set_enabled(toplevel, false);
 	shale_effects_apply_toplevel(toplevel);
 	shale_pointer_rebase(toplevel->server);
 }
@@ -1595,6 +1595,11 @@ static void disable_toplevel_scene(struct shale_toplevel *toplevel, void *data) 
 /* True while the fade of shale_toplevel_set_visible(toplevel, false) runs. */
 bool shale_toplevel_hiding(struct shale_toplevel *toplevel) {
 	return toplevel->anim.active && toplevel->anim.on_complete == disable_toplevel_scene;
+}
+
+void shale_toplevel_set_enabled(struct shale_toplevel *toplevel, bool enabled) {
+	wlr_scene_node_set_enabled(&toplevel->scene_tree->node, enabled);
+	shale_xwayland_restack(toplevel->server);
 }
 
 /* Only a change of state animates: a visible window does not restart its show animation,
@@ -1605,7 +1610,7 @@ void shale_toplevel_set_visible(struct shale_toplevel *toplevel, bool visible) {
 	}
 	bool entering = !toplevel->scene_tree->node.enabled || shale_toplevel_hiding(toplevel);
 	if (visible) {
-		wlr_scene_node_set_enabled(&toplevel->scene_tree->node, true);
+		shale_toplevel_set_enabled(toplevel, true);
 		shale_effects_apply_toplevel(toplevel);
 		if (entering) {
 			shale_toplevel_start_show_animation(toplevel);
@@ -1632,7 +1637,7 @@ void shale_toplevel_kill(struct shale_toplevel *toplevel) {
 	toplevel->close_pending = true;
 	toplevel->close_snapshot_started = shale_toplevel_start_close_snapshot(toplevel);
 	if (toplevel->close_snapshot_started && toplevel->scene_tree != NULL) {
-		wlr_scene_node_set_enabled(&toplevel->scene_tree->node, false);
+		shale_toplevel_set_enabled(toplevel, false);
 	}
 	shale_toplevel_kill_now(toplevel);
 }
@@ -2065,7 +2070,7 @@ bool shale_toplevel_activate_visible(struct shale_toplevel *top) {
 		}
 	}
 	if (top->scene_tree) {
-		wlr_scene_node_set_enabled(&top->scene_tree->node, true);
+		shale_toplevel_set_enabled(top, true);
 	}
 	shale_focus_toplevel(top, shale_toplevel_surface(top));
 	shale_tree_set_flag(top, NODE_FLAG_URGENT, false);
@@ -2116,7 +2121,7 @@ void shale_toplevel_map(struct shale_toplevel *toplevel) {
 		shale_tree_insert_toplevel_on_desktop(toplevel->server, toplevel, dest);
 	}
 	bool visible = dest->monitor != NULL && dest->monitor->desk == dest;
-	wlr_scene_node_set_enabled(&toplevel->scene_tree->node, visible);
+	shale_toplevel_set_enabled(toplevel, visible);
 	if (floating && !transient) {
 		shale_tree_float_toplevel(toplevel->server, toplevel);
 		apply_rule_center(toplevel, dest);
@@ -2460,13 +2465,21 @@ static void xdg_toplevel_request_fullscreen(struct wl_listener *listener, void *
 	}
 }
 
+struct wlr_scene *shale_capture_scene_create(void) {
+	struct wlr_scene *scene = wlr_scene_create();
+	if (scene != NULL) {
+		scene->restack_xwayland_surfaces = false; /* a capture must not raise the window */
+	}
+	return scene;
+}
+
 static bool toplevel_capture_create(struct shale_toplevel *toplevel) {
 	/* A persistent X11 menu XID can be temporarily dissociated from its
 	 * wl_surface. Restore its capture scene on associate, not on unlock. */
 	if (toplevel->server->session_locked || !shale_toplevel_surface(toplevel)) {
 		return true;
 	}
-	toplevel->image_capture_scene = wlr_scene_create();
+	toplevel->image_capture_scene = shale_capture_scene_create();
 	if (toplevel->image_capture_scene == NULL) {
 		return false;
 	}
