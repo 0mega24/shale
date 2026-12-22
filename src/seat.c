@@ -1430,12 +1430,12 @@ static void server_cursor_button(struct wl_listener *listener, void *data) {
 		enum shale_pointer_action action = pointer_action_for_button(server, event->button);
 		if (action == POINTER_ACTION_MOVE || action == POINTER_ACTION_RESIZE_SIDE ||
 		    action == POINTER_ACTION_RESIZE_CORNER) {
-			/* Interactive grabs require pointer focus on the
-			 * target. */
+			/* Interactive grabs require pointer focus on the target. The keyboard
+			 * focus goes first: it closes a menu that keeps the pointer from it. */
+			shale_focus_toplevel(toplevel, surface);
 			if (surface != NULL) {
 				wlr_seat_pointer_notify_enter(server->seat, surface, sx, sy);
 			}
-			shale_focus_toplevel(toplevel, surface);
 			struct shale_node *n = toplevel->node;
 			if (action == POINTER_ACTION_MOVE) {
 				if (n->state == NODE_FLOATING) {
@@ -1530,7 +1530,8 @@ static void begin_interactive(enum shale_cursor_mode mode, struct shale_toplevel
 void shale_begin_interactive(enum shale_cursor_mode mode, struct shale_toplevel *toplevel,
 			     uint32_t edges) {
 	struct wlr_surface *focused = toplevel->server->seat->pointer_state.focused_surface;
-	if (shale_toplevel_surface(toplevel) == wlr_surface_get_root_surface(focused)) {
+	if (focused != NULL &&
+	    shale_toplevel_surface(toplevel) == wlr_surface_get_root_surface(focused)) {
 		begin_interactive(mode, toplevel, edges);
 	}
 }

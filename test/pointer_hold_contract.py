@@ -215,6 +215,26 @@ with session:
            [lambda: session.ipc('node', node_b, '-f'), said('menu closed'), to(b), release],
            B=['enter 50 50'])
 
+    # A press with the modifier on another window closes the menu and moves that window.
+    session.ipc('node', node_b, '-t', 'floating')
+    box, start = (windows()[app]['rectangle'] for app in 'MB')
+    move((box['x'] + 60, box['y'] + 60))
+    press()
+    said('menu')()
+    release()
+    grip = inside('B')
+    session.input('modifiers 64')
+    move(grip)
+    press()
+    move((grip[0] + 30, grip[1]))
+    release()
+    session.input('modifiers 0')
+    said('menu closed')()
+    if windows()['B']['rectangle']['x'] != start['x'] + 30:
+        failures.append('move')
+        print(f"FAIL: move with a menu open: {start} {windows()['B']['rectangle']}", file=sys.stderr)
+    session.ipc('node', node_b, '-t', 'tiled')
+
     # A press gives the focus first: a middle click pastes the selection, which comes with the focus.
     session.ipc('config', 'focus_follows_pointer', 'false')
     spawn('S', 'selection')
