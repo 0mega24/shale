@@ -2076,6 +2076,7 @@ void shale_protocols_relative_motion_for_seat(struct shale_server *server, struc
 void shale_text_input_refresh(struct shale_server *server);
 
 bool shale_input_reconfigure(struct shale_server *server);
+void shale_input_apply_startup_numlock(struct shale_server *server);
 void shale_input_update_capabilities(struct shale_server *server);
 
 void shale_input_note_user_action(struct shale_server *server);
