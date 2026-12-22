@@ -557,6 +557,10 @@ struct shale_toplevel *shale_desktop_toplevel_at_for_seat(struct shale_server *s
 	if (cur != NULL) {
 		toplevel = cur->data;
 	}
+	if (toplevel != NULL && shale_toplevel_hiding(toplevel)) { /* its popup or shadow */
+		*surface = NULL;
+		return NULL;
+	}
 	if (*surface == NULL && toplevel != NULL) {
 		*surface = shale_toplevel_surface(toplevel);
 	}
@@ -920,7 +924,8 @@ static bool hit_above(const struct settle_search *search, struct wlr_scene_node 
 static void settle_visit(struct shale_node *n, void *data) {
 	struct settle_search *search = data;
 	struct shale_toplevel *top = n->client;
-	if (top == NULL || top->scene_tree == NULL || !top->scene_tree->node.enabled) {
+	if (top == NULL || top->scene_tree == NULL || !top->scene_tree->node.enabled ||
+	    shale_toplevel_hiding(top)) {
 		return;
 	}
 	search->focused_shown |= search->focused == shale_toplevel_surface(top);
