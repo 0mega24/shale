@@ -460,12 +460,13 @@ print("".join(w["id"] for w in json.load(sys.stdin) if w["focused"]))')
 		"$SHALEC_BIN" desktop -f phase3 || fail "desktop -f phase3 restore (after cross-desktop swap) failed"
 
 		# A preselected space can be taken, or its window can leave: SHALE_CHECK_MODEL checks the tree.
-		# The swap leaves an empty leaf, which keeps the desktop, so it is not removed after.
+		# --add-void leaves an empty leaf, which keeps the desktop, so it is not removed after.
 		"$SHALEC_BIN" monitor -a presel || fail "monitor -a presel failed"
 		"$SHALEC_BIN" node "$id_a" -d presel || fail "node $id_a -d presel failed"
 		"$SHALEC_BIN" node "$id_b" -d presel || fail "node $id_b -d presel failed"
 		"$SHALEC_BIN" desktop -f presel || fail "desktop -f presel failed"
-		for action in "-n last" "last -n focused" "last -D focused west" "-t floating" "-C forward"; do
+		for action in "-n last" "last -n focused" "last -D focused west" "-t floating" "-C forward" \
+			"last -n west" "last -s west" "-s west" "west -s last" "west -s focused"; do
 			"$SHALEC_BIN" node -p west || fail "node -p west before 'node $action' failed"
 			# shellcheck disable=SC2086
 			"$SHALEC_BIN" node $action || fail "node $action on a preselected window failed"
