@@ -146,17 +146,21 @@ with s:
     ipc('rule', '-r', 'all')
     green_pixels('restored', lambda n: n == 200 * 120)
     assert_client_frame(0)
+    def wait_x(x):
+        """A click goes to the place where the X server has the window: wait for each move."""
+        wait_until(lambda: 'X=%d' % x in xdotool_geometry(tool_xid).split(),
+                   desc=lambda: 'X=%d in %s' % (x, xdotool_geometry(tool_xid)))
     # shale-bf9.43: Xwayland's root covers only non-negative layout space, so shale shifts
     # the layout back to 0,0. A palette on a monitor moved left of 0,0 still gets clicks.
     clicks = overlay_log.read_text().count('tool-click 10 10')
     ipc('monitor', 'HEADLESS-3', '--pos', '-1280,0')
     # The window stays put on screen; only its X coordinates take the offset.
-    wait_until(lambda: 'X=1360' in xdotool_geometry(tool_xid).split(),
-               desc=lambda: 'X=1360 in ' + xdotool_geometry(tool_xid))
+    wait_x(1360)
     # Only Xwayland sees the shifted layout; other clients see the real one.
     mons = json.loads(ipc('query', '-M', '--json'))
     assert next(m for m in mons if m['connector'] == 'HEADLESS-3')['rectangle']['x'] == -1280, mons
     ipc('node', tool_window['id'], '-v', '-1280', '0')
+    wait_x(80)
     command('move 90 100 3840 720')
     command('button 1')
     command('button 0')
@@ -164,13 +168,34 @@ with s:
     # Back at 0,0 the offset goes away and the palette still gets clicks.
     clicks = overlay_log.read_text().count('tool-click 10 10')
     ipc('node', tool_window['id'], '-v', '1280', '0')
+    wait_x(1360)
     ipc('monitor', 'HEADLESS-3', '--pos', '0,0')
-    wait_until(lambda: 'X=80' in xdotool_geometry(tool_xid).split(),
-               desc=lambda: 'X=80 in ' + xdotool_geometry(tool_xid))
+    wait_x(80)
     command('move 90 100 3840 720')
     command('button 1')
     command('button 0')
     wait(lambda: overlay_log.read_text().count('tool-click 10 10') > clicks)
+    # shale-6hj: the pointer follows the moved palette to the same point in it. Without a new enter
+    # wlroots drops the motion, and Xwayland clicks at the old place.
+    clicks = overlay_log.read_text().count('tool-click 10 10')
+    ipc('node', tool_window['id'], '-v', '1280', '0')
+    wait_x(1360)
+    command('move 1370 100 3840 720')
+    command('button 1')
+    command('button 0')
+    wait(lambda: overlay_log.read_text().count('tool-click 10 10') > clicks)
+    ipc('node', tool_window['id'], '-v', '-1280', '0')
+    wait_x(80)
+    # The same, but the palette still covers the pointer after the move, so there is no new enter.
+    command('move 130 150 3840 720')
+    ipc('node', tool_window['id'], '-v', '20', '0')
+    wait_x(100)
+    command('move 150 150 3840 720')
+    command('button 1')
+    command('button 0')
+    wait(lambda: 'tool-click 50 60' in overlay_log.read_text())
+    ipc('node', tool_window['id'], '-v', '-20', '0')
+    wait_x(80)
     # A scratchpad window keeps its 2 px border inset; with no border it fills the whole box.
     def xgeometry(xid):
         values = dict(line.split('=') for line in xdotool_geometry(xid).splitlines())
