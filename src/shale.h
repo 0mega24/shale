@@ -1735,6 +1735,8 @@ void shale_border_rects_apply(struct wlr_scene_rect *edges[4], struct wlr_scene_
 bool shale_toplevel_is_focused(struct shale_server *server, struct shale_toplevel *toplevel);
 void shale_presel_update(struct shale_server *server, struct shale_node *n);
 void shale_presel_free(struct shale_server *server, struct shale_node *n);
+/* The node of d whose preselection has leaf as its receptacle, or NULL. */
+struct shale_node *shale_presel_owner(struct shale_desktop *d, struct shale_node *leaf);
 
 void shale_scratchpad_init(struct shale_server *server);
 void shale_scratchpad_add(struct shale_server *server, struct shale_toplevel *toplevel);

@@ -2145,7 +2145,17 @@ static void test_presel_live_retile(void) {
 	CHECK(a->presel->receptacle == second_ghost);
 	CHECK(a->presel->receptacle->parent->split_ratio == 0.75);
 
+	/* The end frees the space with its feedback, and its split, which a pointer resize can
+	 * hold. */
+	struct shale_node *split = a->parent;
+	second_ghost->accepts_next_client = true;
+	shale_tree_relayout(&server);
+	CHECK(second_ghost->queued_fill != NULL);
+	server.resize_fence_v = split;
+	server.resize_fence_h = split;
 	shale_presel_free(&server, a);
+	CHECK(server.resize_fence_v == NULL && server.resize_fence_h == NULL);
+	CHECK(wl_list_empty(&shale_fx_layer(&server, SHALE_FX_UI)->children));
 	CHECK(a->presel == NULL);
 	CHECK(a->rectangle.width == a_width_before);
 	CHECK(a->parent == outer);

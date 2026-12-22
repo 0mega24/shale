@@ -444,7 +444,7 @@ sys.exit(0 if any(w["id"] == sys.argv[1] and str(w["visible"]).lower() == sys.ar
 		"$SHALEC_BIN" node "$id_a" -d presel || fail "node $id_a -d presel failed"
 		"$SHALEC_BIN" node "$id_b" -d presel || fail "node $id_b -d presel failed"
 		"$SHALEC_BIN" desktop -f presel || fail "desktop -f presel failed"
-		for action in "-n last" "last -n focused" "-t floating" "-C forward"; do
+		for action in "-n last" "last -n focused" "last -D focused west" "-t floating" "-C forward"; do
 			"$SHALEC_BIN" node -p west || fail "node -p west before 'node $action' failed"
 			# shellcheck disable=SC2086
 			"$SHALEC_BIN" node $action || fail "node $action on a preselected window failed"
@@ -453,9 +453,25 @@ sys.exit(0 if any(w["id"] == sys.argv[1] and str(w["visible"]).lower() == sys.ar
 			tree_lacks '"client":null' || fail "node $action left the preselected space behind"
 		done
 		"$SHALEC_BIN" node -p west || fail "node -p west before 'node -s west' failed"
+		EXPECT_FAIL_CONTAINS="no matching node to swallow into"
+		expect_fail "node -n into the window's own preselected space" "$SHALEC_BIN" node -n west
+		for action in "-p west" "-o 0.3" "-p ~west"; do
+			EXPECT_FAIL_CONTAINS="node is the space of a preselection"
+			# shellcheck disable=SC2086
+			expect_fail "node west $action (a preselected space)" "$SHALEC_BIN" node west $action
+		done
+		EXPECT_FAIL_CONTAINS="no matching node"
+		expect_fail "node west -C forward -p west (-C ends the space)" \
+			"$SHALEC_BIN" node west -C forward -p west
+		"$SHALEC_BIN" node -p west || fail "node -p west after 'node west -C' failed"
 		"$SHALEC_BIN" node -s west || fail "node -s west (into the preselected space) failed"
+		id=$(window_ids_of "$("$SHALEC_BIN" query -T -n focused)")
 		"$SHALEC_BIN" node -p west || fail "node -p west before the space gets the focus failed"
 		"$SHALEC_BIN" node -f west || fail "node -f west (the preselected space) failed"
+		"$SHALEC_BIN" desktop --add-void "$id" || fail "desktop --add-void beside the preselection failed"
+		"$SHALEC_BIN" node -f "$id" || fail "node -f $id after --add-void failed"
+		"$SHALEC_BIN" node -p west || fail "node -p west before a new window failed"
+		"$SHALEC_BIN" node -f west || fail "node -f west before a new window failed"
 		"$HEADLESS_CLIENT_BIN" >"$CLIENT_LOG3" 2>&1 &
 		CLIENT_PID3=$!
 		wait_for_mapped_client "$CLIENT_LOG3"
