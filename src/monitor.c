@@ -652,6 +652,19 @@ static void clamp_desktop_floating_toplevels(struct shale_server *server, struct
 	}
 }
 
+void shale_monitor_keep_reachable(struct shale_server *server, const struct shale_monitor *home,
+				  struct wlr_box *box) {
+	for (struct shale_monitor *m = server->mon_head; m != NULL; m = m->next) {
+		struct wlr_box part;
+		if (m->output != NULL && wlr_box_intersection(&part, box, &m->rectangle)) {
+			return;
+		}
+	}
+	struct wlr_box r = home->rectangle;
+	box->x = clamp_axis(box->x, box->width, r.x, r.x + r.width);
+	box->y = clamp_axis(box->y, box->height, r.y, r.y + r.height);
+}
+
 void shale_monitor_update_desktop_ownership(struct shale_server *server, struct shale_monitor *m) {
 	for (struct shale_desktop *d = m->desk_head; d != NULL; d = d->next) {
 		d->monitor = m;
