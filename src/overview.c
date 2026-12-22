@@ -1347,7 +1347,7 @@ bool shale_overview_handle_motion(struct shale_server *server) {
 		}
 	}
 	wlr_seat_pointer_clear_focus(server->seat);
-	wlr_cursor_set_xcursor(server->cursor, server->cursor_mgr, "default");
+	shale_cursor_set_xcursor(server, "default");
 	return true;
 }
 

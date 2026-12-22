@@ -425,6 +425,6 @@ void shale_ipc_finish(struct shale_server *server) {
 	}
 	if (server->ipc.listen_fd >= 0) {
 		close(server->ipc.listen_fd);
+		unlink(server->ipc.socket_path);
 	}
-	unlink(server->ipc.socket_path);
 }

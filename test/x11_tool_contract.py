@@ -249,6 +249,8 @@ with s:
     pointer_shown('game-play', False)
     command('move 1505 365 3840 720')
     pointer_shown('game-play-motion', False)
+    ipc('config', 'cursor.size', '24')
+    pointer_shown('game-play-cursor-size', False)
     Path(go[1]).touch()
     pointer_shown('game-menu-again', True)
     Path(go[2]).touch()

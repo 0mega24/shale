@@ -662,6 +662,16 @@ void shale_focus_fallback(struct shale_server *server, struct shale_toplevel *le
 	shale_pointer_follow(server, false);
 }
 
+void shale_cursor_set_xcursor(struct shale_server *server, const char *name) {
+	wlr_cursor_set_xcursor(server->cursor, server->cursor_mgr, name);
+	server->cursor_hidden = false;
+}
+
+void shale_cursor_hide(struct shale_server *server) {
+	wlr_cursor_unset_image(server->cursor);
+	server->cursor_hidden = true;
+}
+
 void shale_reset_cursor_mode(struct shale_server *server) {
 	bool reset_drag_cursor = server->cursor_mode == SHALE_CURSOR_MOVE_TILED;
 	switch (server->cursor_mode) {
@@ -699,7 +709,7 @@ void shale_reset_cursor_mode(struct shale_server *server) {
 	server->resize_fence_h = NULL;
 	shale_tiled_move_preview_end(server);
 	if (reset_drag_cursor) {
-		wlr_cursor_set_xcursor(server->cursor, server->cursor_mgr, "default");
+		shale_cursor_set_xcursor(server, "default");
 	}
 }
 
@@ -1304,8 +1314,7 @@ static void server_cursor_button(struct wl_listener *listener, void *data) {
 					server->cursor_mode = SHALE_CURSOR_MOVE_TILED;
 					server->grabbed_toplevel = toplevel;
 					shale_tiled_move_preview_begin(server);
-					wlr_cursor_set_xcursor(server->cursor, server->cursor_mgr,
-							       "grab");
+					shale_cursor_set_xcursor(server, "grab");
 					wlr_seat_pointer_clear_focus(server->seat);
 					emit_pointer_action(server, n, "move_begin");
 				}
@@ -1425,6 +1434,7 @@ static void seat_request_cursor(struct wl_listener *listener, void *data) {
 	if (focused_client == event->seat_client) {
 		wlr_cursor_set_surface(server->cursor, event->surface, event->hotspot_x,
 				       event->hotspot_y);
+		server->cursor_hidden = event->surface == NULL;
 	}
 }
 
@@ -1458,8 +1468,7 @@ static void seat_request_set_shape(struct wl_listener *listener, void *data) {
 			      event->seat_client->client;
 	}
 	if (focused) {
-		wlr_cursor_set_xcursor(server->cursor, server->cursor_mgr,
-				       wlr_cursor_shape_v1_name(event->shape));
+		shale_cursor_set_xcursor(server, wlr_cursor_shape_v1_name(event->shape));
 	}
 }
 
@@ -1491,7 +1500,11 @@ void shale_seat_cursor_configure(struct shale_server *server) {
 	setenv("XCURSOR_SIZE", size_text, true);
 	if (old != NULL) {
 		/* wlr_cursor keeps a pointer to its xcursor manager: move it before the free. */
-		wlr_cursor_set_xcursor(server->cursor, server->cursor_mgr, "default");
+		bool hidden = server->cursor_hidden;
+		shale_cursor_set_xcursor(server, "default");
+		if (hidden) {
+			shale_cursor_hide(server);
+		}
 		wlr_xcursor_manager_destroy(old);
 	}
 	shale_xwayland_set_root_cursor(server);
