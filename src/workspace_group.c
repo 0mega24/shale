@@ -289,9 +289,13 @@ static struct shale_desktop *group_peer(struct shale_server *server, const char 
 	return NULL;
 }
 
-/* A window that waits for another output keeps that home through a chained unplug. */
-static void tag_home(struct shale_node *n, const char *role, const struct shale_desktop *d) {
-	if (n->home.role[0] != '\0') {
+/* A window that waits for another output keeps that home through a chained unplug. The tag of a
+ * role that is gone or is not collapsed brings nothing back: replace it. */
+static void tag_home(struct shale_server *server, struct shale_node *n, const char *role,
+		     const struct shale_desktop *d) {
+	const struct shale_monitor_role *waits =
+	    shale_monitor_role_find_by_name(server, n->home.role);
+	if (waits != NULL && waits->collapsed) {
 		return;
 	}
 	snprintf(n->home.role, sizeof(n->home.role), "%s", role);
@@ -317,14 +321,14 @@ static bool graft_into_peers(struct shale_server *server, struct shale_monitor *
 			struct shale_node_home home = t->node->home; /* the move clears it */
 			if (shale_tree_move_toplevel_to_desktop(server, t, f)) {
 				t->node->home = home;
-				tag_home(t->node, role_name, d);
+				tag_home(server, t->node, role_name, d);
 			}
 		}
 		struct shale_node *r = d->root;
 		if (r != NULL) {
 			d->root = NULL;
 			d->focus = NULL;
-			tag_home(r, role_name, d);
+			tag_home(server, r, role_name, d);
 			shale_tree_graft_subtree(server, f, r);
 		}
 		grafted = true;

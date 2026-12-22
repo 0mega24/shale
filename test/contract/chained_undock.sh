@@ -38,12 +38,13 @@ print(sum(m["enabled"] for m in json.load(sys.stdin)))
 		kill "-$1" "$SHALE_PID" || fail "chained_undock: SIG$1 failed"
 		wait_until "chained_undock: $2 outputs on after SIG$1" 5 cu_enabled_is "$2"
 	}
-	cu_home() {
+	# cu_at <Floating at> <Tiled at>: output/desktop of both windows.
+	cu_at() {
 		"$SHALEC_BIN" query --windows | python3 -c '
 import json, sys
 got = {w["app_id"]: w["monitor"]["name"] + "/" + w["desktop"]["name"] for w in json.load(sys.stdin)}
-assert got == {"Tiled": "HEADLESS-3/4", "Floating": "HEADLESS-3/3"}, got
-'
+assert got == dict(zip(("Floating", "Tiled"), sys.argv[1:])), got
+' "$@"
 	}
 	"$SHALEC_BIN" monitor HEADLESS-1 --enabled false || fail "chained_undock: lid close failed"
 	cu_signal HUP 1
@@ -51,7 +52,31 @@ assert got == {"Tiled": "HEADLESS-3/4", "Floating": "HEADLESS-3/3"}, got
 	"$SHALEC_BIN" monitor HEADLESS-1 --enabled true || fail "chained_undock: lid open failed"
 	cu_signal USR2 2
 	cu_signal USR2 3
-	wait_until "chained_undock: windows not home after both were off" 3 cu_home
+	wait_until "chained_undock: windows not home after both were off" 3 cu_at HEADLESS-3/3 HEADLESS-3/4
+
+	# A drag to another output is a move by the user, so the window stays there.
+	cu_floating=$("$SHALEC_BIN" query --windows | python3 -c '
+import json, sys
+print({w["app_id"]: w["id"] for w in json.load(sys.stdin)}["Floating"])')
+	"$SHALEC_BIN" desktop -f HEADLESS-1/3 || fail "chained_undock: focus laptop/3 failed"
+	cu_signal HUP 2
+	"$SHALEC_BIN" node "$cu_floating" -v -1280 0 || fail "chained_undock: drag failed"
+	cu_signal USR2 3
+	wait_until "chained_undock: a dragged window left" 3 cu_at Monitor/3 HEADLESS-3/4
+	"$SHALEC_BIN" node "$cu_floating" -d HEADLESS-3/3 || fail "chained_undock: move failed"
+
+	# A reload without the role: its tag is worth nothing, so the windows follow primary.
+	cu_signal HUP 2
+	sed -i -e 's/^\trole(name/\tif i < 3 then role(name/' -e 's/"laptop"})$/& end/' -e 's/, secondary = n//' \
+		"$XDG_CONFIG_HOME/shale/init.lua"
+	kill -USR1 "$SHALE_PID"
+	cu_dropped() {
+		! cu_grouped
+	}
+	wait_until "chained_undock: role not dropped" 5 cu_dropped
+	cu_signal HUP 1
+	cu_signal USR2 2
+	wait_until "chained_undock: windows of a dropped role" 3 cu_at HEADLESS-2/3 HEADLESS-2/4
 
 	kill "$CLIENT_PID" "$CLIENT_PID2" 2>/dev/null
 	wait "$CLIENT_PID" "$CLIENT_PID2" 2>/dev/null

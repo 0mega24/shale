@@ -186,6 +186,7 @@ void shale_floating_update_desktop(struct shale_toplevel *toplevel) {
 	}
 	if (toplevel->floating_entry->desktop != monitor->desk) {
 		toplevel->floating_entry->desktop = monitor->desk;
+		toplevel->node->home = (struct shale_node_home){0}; /* the user moved it */
 		/* Its old desktop may be hidden, and the window with it. */
 		shale_toplevel_set_visible(toplevel, !(toplevel->node->flags & NODE_FLAG_HIDDEN));
 	}
