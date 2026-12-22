@@ -435,8 +435,8 @@ bool shale_output_parse_mode(const char *text, struct shale_output_config *confi
 	}
 	text += end;
 	if (*text == '@') {
-		if (sscanf(text + 1, "%lf%n", &rate, &end) != 1 || !isfinite(rate) || rate <= 0 ||
-		    rate > INT_MAX / 1000.0) {
+		if (sscanf(text + 1, "%lf%n", &rate, &end) != 1 || !isfinite(rate) ||
+		    rate < 0.001 || rate > INT_MAX / 1000.0) {
 			return false;
 		}
 		text += 1 + end;

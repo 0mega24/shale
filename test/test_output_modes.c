@@ -76,6 +76,7 @@ int main(void) {
 	    {"2560x1440Hz", -2, 0},
 	    {"0x1440", -2, 0},
 	    {"2560x1440@-60", -2, 0},
+	    {"2560x1440@0.0004", -2, 0}, /* would round to "no rate" */
 	};
 	unsigned failures = 0;
 	for (size_t i = 0; i < sizeof(cases) / sizeof(cases[0]); i++) {
