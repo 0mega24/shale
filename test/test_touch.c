@@ -136,13 +136,14 @@ static bool conn_open(struct conn *c, int fd, bool wants_touch) {
 }
 
 /* Surface-local coordinates: A spans layout x 0..50, B spans 50..100. */
-static const char *const expect_a = "d1@25,50 d2@10,20 m1@30,50 f u1 c "
-				    "d60@25,50 m60@30,50 c d60@25,50 m60@30,50 c "
-				    "d60@25,50 m60@30,50 m60@40,50 u60 "
-				    "d70@25,50 c d70@25,50 c d70@25,50 c " /* a touch drag */
-				    "d50@3,48 u50 "			   /* beside the picture */
-				    "d40@25,50 c d40@25,50 c " /* the output of the panel */
-				    "d6@25,50 c d9@25,50 ";
+static const char *const expect_a =
+    "d1@25,50 d2@10,20 m1@30,50 f u1 c "
+    "d60@25,50 m60@30,50 c d60@25,50 m60@30,50 c "
+    "d60@25,50 m60@30,50 m60@40,50 u60 "
+    "d70@25,50 c d70@25,50 c d70@25,50 c d70@25,50 u70 " /* a touch drag */
+    "d50@3,48 u50 "					 /* beside the picture */
+    "d40@25,50 c d40@25,50 c "				 /* the output of the panel */
+    "d6@25,50 c d9@25,50 u9 ";
 
 static const char *const expect_b =
     /* tap: hover on down, press+release on up, then leave */
@@ -606,18 +607,19 @@ int main(void) {
 	}
 	CHECK(lost == 0);
 
-	/* A touch drag ends when its client loses the finger that holds it. */
-	static const char *const losses[] = {"the finger is cancelled",
-					     "another finger of the client is cancelled",
-					     "the client moves its window with the same press"};
+	/* A touch drag ends when its client loses the finger that holds it. A drag inside one
+	 * client has no source. */
+	static const char *const losses[] = {
+	    "the finger is cancelled", "another finger of the client is cancelled",
+	    "the client moves its window with the same press", "the finger goes up, no source"};
 	const struct wlr_data_source_impl source_impl = {.send = source_send,
 							 .destroy = source_destroy};
-	for (int i = 0; i < 3; i++) {
+	for (int i = 0; i < 4; i++) {
 		down(&server, &touch, 70, 0.25, 0.5);
 		uint32_t serial = server.seat->touch_state.grab_serial;
 		struct wlr_data_source source;
 		wlr_data_source_init(&source, &source_impl);
-		struct wlr_drag *drag = wlr_drag_create(own_client, &source, NULL);
+		struct wlr_drag *drag = wlr_drag_create(own_client, i < 3 ? &source : NULL, NULL);
 		CHECK(drag != NULL);
 		wlr_seat_start_touch_drag(server.seat, drag, serial,
 					  wlr_seat_touch_get_point(server.seat, 70));
@@ -628,6 +630,9 @@ int main(void) {
 			moved.xdg_toplevel = &own_xdg;
 			shale_client_interactive(SHALE_CURSOR_MOVE, &moved, 0, own_client, serial);
 			moved.xdg_toplevel = NULL;
+		} else if (i == 3) {
+			up(&server, &touch, 70);
+			source.impl = NULL;
 		} else {
 			cancel(&server, &touch, i == 1 ? 71 : 70);
 		}
@@ -776,9 +781,7 @@ int main(void) {
 	CHECK(pointer_follows(&server));
 	/* The window closes under the finger: the contact, and the drag that it holds, end when the
 	 * finger goes up. */
-	struct wlr_data_source source;
-	wlr_data_source_init(&source, &source_impl);
-	wlr_seat_start_touch_drag(server.seat, wlr_drag_create(own_client, &source, NULL),
+	wlr_seat_start_touch_drag(server.seat, wlr_drag_create(own_client, NULL, NULL),
 				  server.seat->touch_state.grab_serial,
 				  wlr_seat_touch_get_point(server.seat, 9));
 	wl_signal_emit_mutable(&h.surfaces[0]->events.destroy, h.surfaces[0]);

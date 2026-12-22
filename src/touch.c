@@ -373,6 +373,13 @@ static void cursor_touch_up(struct wl_listener *listener, void *data) {
 	}
 	switch (point->mode) {
 	case SHALE_TOUCH_CONTACT_REAL:
+		/* A drag inside one client has no source, and wlroots reads it at the up. */
+		drag = server->seat->drag;
+		if (drag != NULL && drag->source == NULL &&
+		    drag->grab_type == WLR_DRAG_GRAB_KEYBOARD_TOUCH &&
+		    drag->grab_touch_id == event->touch_id) {
+			shale_drag_cancel(drag);
+		}
 		wlr_seat_touch_notify_up(server->seat, event->time_msec, event->touch_id);
 		break;
 	case SHALE_TOUCH_CONTACT_PENDING:
