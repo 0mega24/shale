@@ -171,14 +171,15 @@ static const struct default_kv defaults[] = {
     {"idle.power_fade_duration_ms", "500", CONFIG_INT},
 };
 
-/* The number keys that do not take every value of their type. */
+/* The number keys with a range of their own. Every other integer key takes 0 and up. */
 static const struct number_range {
 	const char *key;
 	double min, max;
 } ranges[] = {
-    {"keyboard.repeat_rate", 0, 1000},
-    {"keyboard.repeat_delay_ms", 0, 60000},
-    {"input.accel_speed", -1, 1},
+    {"keyboard.repeat_rate", 0, 1000},	{"keyboard.repeat_delay_ms", 0, 60000},
+    {"input.accel_speed", -1, 1},	{"border_width", 0, 10000},
+    {"window_gap", 0, 10000},		{"window_gap_inner", 0, 10000},
+    {"shadow.offset_x", -10000, 10000}, {"shadow.offset_y", -10000, 10000},
 };
 
 /* Keys with a name part chosen at runtime; their values are free text. */
@@ -212,13 +213,14 @@ static bool lookup_type(const char *key, enum config_type *type) {
 }
 
 /* The range of a number key, or NULL. */
-static const struct number_range *lookup_range(const char *key) {
+static const struct number_range *lookup_range(const char *key, enum config_type type) {
 	for (size_t i = 0; i < sizeof(ranges) / sizeof(ranges[0]); i++) {
 		if (strcmp(ranges[i].key, key) == 0) {
 			return &ranges[i];
 		}
 	}
-	return NULL;
+	static const struct number_range natural = {"", 0, INT_MAX};
+	return type == CONFIG_INT ? &natural : NULL;
 }
 
 static bool is_hex_digits(const char *s, size_t n) {
@@ -310,7 +312,7 @@ bool shale_config_check(struct shale_config_kv kv, char *err, size_t errlen) {
 		snprintf(err, errlen, "invalid value '%s' for %s", value, base);
 		return false;
 	}
-	const struct number_range *range = lookup_range(base);
+	const struct number_range *range = lookup_range(base, type);
 	if (range != NULL && value[0] != '\0' &&
 	    (atof(value) < range->min || atof(value) > range->max)) {
 		snprintf(err, errlen, "%s for %s is not from %g to %g", value, base, range->min,

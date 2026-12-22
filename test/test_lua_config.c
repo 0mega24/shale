@@ -644,7 +644,11 @@ static void test_config_schema_rejects_bad_values(void) {
 	    "config(\"border_width\", \"banana\")",	 /* not a number */
 	    "config(\"border_width\", \"5px\")",	 /* trailing text */
 	    "config(\"border_width\", \"99999999999\")", /* int overflow */
-	    "config(\"border_width\", 1e20)",		 /* Lua writes 1e+20 */
+	    "config(\"border_width\", -1)",
+	    "config(\"border_width\", 10001)",
+	    "config(\"bindings.chain_timeout_ms\", -5)",
+	    "config(\"shadow.offset_x\", -10001)",
+	    "config(\"border_width\", 1e20)", /* Lua writes 1e+20 */
 	    "config(\"keyboard.repeat_rate\", 1001)",
 	    "config(\"input.accel_speed\", 1.5)",
 	    "config(\"input.accel_profile\", \"fast\")",
@@ -695,6 +699,7 @@ static void test_config_schema_rejects_bad_values(void) {
 		       "config(\"bsp.overflow_policy\", \"float\")\n"
 		       "config(\"mirror.DEL:U2720Q:ABC123\", \"primary\")\n"
 		       "config(\"input.accel_speed\", -0)\n"
+		       "config(\"shadow.offset_x\", -4)\n"
 		       "config_for(\"DEL:U2720Q:ABC123\", \"border_width\", 6)\n");
 	CHECK(shale_lua_reload(&server));
 	CHECK(strcmp(shale_config_get(&server, "border_width"), "4") == 0);
@@ -714,14 +719,14 @@ static void test_over_limit_values_rejected(void) {
 	} rows[] = {
 	    {"bind(\"super+q\", s)", 'a', 255},
 	    {"rule(s, {state=\"floating\"})", 'a', 255},
-	    {"rule(\"x\", {title=s})", 'a', 505}, /* "title=" + s fills options[512] */
+	    {"rule(\"x\", {desktop=s})", 'a', 503}, /* "desktop=" + s fills options[512] */
 	    {"config(\"easymotion.keys\", s)", 'a', 255},
 	    {"config{[\"easymotion.keys\"] = s}", 'a', 255},
 	    {"config(\"animation.layer.\" .. s, \"x\")", 'a', 111},
 	    {"config_for(\"A:B:\" .. s, \"border_width\", 1)", 'a', 123},
 	    {"config_for(\"A:B:C\", \"animation.layer.\" .. s, \"x\")", 'a', 42},
 	    {"profile(s, {})", 'a', 63},
-	    {"profile(\"p\", {open={curve=s}})", 'a', 127},
+	    {"profile(\"p\", {open={curve=s .. \"linear\"}})", ' ', 121},
 	    {"monitor(\"A:B:\" .. s, {scale=1})", 'a', 123},
 	    {"monitor(\"A:B:C\", {mode=\"1920x1080@60.\" .. s})", '0', 50},
 	    {"monitor(\"A:B:C\", {desktop={s}})", 'a', 63},
@@ -939,7 +944,7 @@ static void test_live_items_stay(void) {
 	    "monitor(\"D:E:F\", {scale=2, transform=\"90\"})\n"
 	    "role(\"side\", {identity=\"D:E:F\", policy=\"collapse\", fallback=\"base\"})\n"
 	    "group(\"g\", {side=\"1\"})\n"
-	    "profile(\"p\", {open={duration_ms=71}, close={duration_ms=72}})\n"
+	    "profile(\"p\", {open={duration_ms=71}, close={duration_ms=72, curve=\"linear\"}})\n"
 	    "idle({{timeout_ms=1000, action=\"dim\"}, {timeout_ms=2000, action=\"lock\"}})\n");
 	REQUIRE(shale_lua_reload(&server));
 
@@ -947,7 +952,8 @@ static void test_live_items_stay(void) {
 	    "local long = string.rep(\"a\", 600)\nbind(\"super+a\", long)\n"
 	    "bind(\"super+b\", \"new\", {repeat_delay_ms=\"x\"})\n"
 	    "rule(\"foot\", {state=\"tiled\", opacity={}})\n"
-	    "rule(\"mpv\", {title=long})\nrule(\"vlc\", {title=long})\nrule(\"*\", {opacity=0.2})\n"
+	    "rule(\"mpv\", {desktop=long})\nrule(\"vlc\", {desktop=long})\nrule(\"*\", "
+	    "{opacity=0.2})\n"
 	    "config{border_width=\"x\", window_gap=3, [\"keyboard.layout\"]=\"nosuchlayout\"}\n"
 	    "config_for(\"A:B:C\", \"border_width\", \"x\")\n"
 	    "config_for(\"D:E:F\", \"border_width\", \"x\")\n"

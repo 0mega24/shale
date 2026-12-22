@@ -254,7 +254,7 @@ reported and skipped, over IPC the command returns an error.
 
 | Type | Accepted values |
 |---|---|
-| integer | decimal digits with an optional sign, in the 32-bit range, or empty |
+| integer | decimal digits, 0 or more, in the 32-bit range, or empty. `border_width`, `window_gap` and `window_gap_inner` go up to 10000, `shadow.offset_x` and `shadow.offset_y` from -10000 to 10000. |
 | number | a decimal number (no `nan`, `inf` or hex), or empty |
 | boolean | `true`, `false`, `on`, `off`, `1`, `0`, or empty |
 | color | `#RRGGBB` or `#RRGGBBAA` |
