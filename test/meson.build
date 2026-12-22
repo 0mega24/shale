@@ -30,8 +30,9 @@ test_parser_exe = executable(
 )
 test('parser', test_parser_exe, suite: 'unit')
 
+json_parse = files('json_parse.c', 'json_parse.h')
 ipc_emit_unit = executable('test_ipc_emit',
-  files('test_ipc_emit.c') + [xdg_shell_protocol_h],
+  files('test_ipc_emit.c') + json_parse + [xdg_shell_protocol_h],
   dependencies: shale_lib_dep,
   link_args: ['-Wl,--wrap=shale_xmalloc'])
 test('ipc_emit', ipc_emit_unit, suite: 'unit')
@@ -44,19 +45,19 @@ test_selector_exe = executable(
 test('selector', test_selector_exe, suite: 'unit')
 
 json_parse_unit = executable('test_json_parse',
-  files('test_json_parse.c') + [xdg_shell_protocol_h],
+  files('test_json_parse.c') + json_parse + [xdg_shell_protocol_h],
   dependencies: shale_lib_dep,
 )
 test('json_parse', json_parse_unit, suite: 'unit')
 
 parser_fuzz_unit = executable('test_parser_fuzz',
-  files('test_parser_fuzz.c') + [xdg_shell_protocol_h],
+  files('test_parser_fuzz.c') + json_parse + [xdg_shell_protocol_h],
   dependencies: shale_lib_dep,
 )
 test('parser_fuzz', parser_fuzz_unit, suite: 'unit')
 
 json_writer_unit = executable('test_json_writer',
-  files('test_json_writer.c') + [xdg_shell_protocol_h],
+  files('test_json_writer.c') + json_parse + [xdg_shell_protocol_h],
   dependencies: shale_lib_dep,
 )
 test('json_writer', json_writer_unit, suite: 'unit')
@@ -555,9 +556,11 @@ test('idle', idle_unit, suite: 'unit')
 log_unit = executable('test_log', files('test_log.c'), dependencies: shale_lib_dep)
 test('log', log_unit, suite: 'unit')
 
+fail_read = shared_library('fail_read', 'fail_read.c')
 test('cli_contract', find_program('cli_contract.sh'), suite: 'contract', timeout: 30,
-  env: ['SHALE_BIN=' + shale_exe.full_path(), 'SHALEC_BIN=' + shalec_exe.full_path()],
-  depends: [shale_exe, shalec_exe])
+  env: ['SHALE_BIN=' + shale_exe.full_path(), 'SHALEC_BIN=' + shalec_exe.full_path(),
+        'FAIL_READ_SO=' + fail_read.full_path()],
+  depends: [shale_exe, shalec_exe, fail_read])
 
 test('inventory', find_program('inventory.sh'), suite: 'unit', timeout: 10)
 test('verb_coverage_check', find_program('verb_coverage_check.sh'), suite: 'unit', timeout: 10)

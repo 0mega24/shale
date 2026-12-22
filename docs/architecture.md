@@ -226,8 +226,6 @@ src/
 ├── xwayland.c               # X11 toplevel adapter and Xwayland lifetime
 └── ipc/
     ├── dispatch.c           # Command execution by subject
-    ├── json_parse.c         # Private JSON parser declarations/implementation
-    ├── json_parse.h         # Private JSON parser declarations/implementation
     ├── names.c              # Name/value tables for IPC enums
     ├── parse.c              # CLI token parsing by subject
     ├── query.c              # JSON queries and event serialization

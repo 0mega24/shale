@@ -4,7 +4,7 @@
 #include <stdlib.h>
 #include <string.h>
 
-#include "ipc/json_parse.h"
+#include "json_parse.h"
 
 static int failures = 0;
 

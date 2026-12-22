@@ -37,6 +37,11 @@ case "$out" in
 	*Firefox*) ;;
 	*) fail "rule -l expected to contain 'Firefox', got '$out'" ;;
 esac
+rules=$out
+# An index over 32 bits is no rule; its low half was (shale-sm2t).
+EXPECT_FAIL_CONTAINS="no such rule" expect_fail "rule -r over 32 bits" \
+	"$SHALEC_BIN" rule -r "$((${rules%%:*} + 4294967296))"
+[ "$("$SHALEC_BIN" rule -l)" = "$rules" ] || fail "an index over 32 bits removed a rule"
 "$SHALEC_BIN" rule -r all || fail "rule -r all failed"
 out=$("$SHALEC_BIN" rule -l)
 [ -z "$out" ] || fail "rule -l after 'rule -r all' expected empty, got '$out'"

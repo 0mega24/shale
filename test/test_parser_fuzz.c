@@ -7,7 +7,7 @@
 #include <string.h>
 
 #include "ipc.h"
-#include "ipc/json_parse.h"
+#include "json_parse.h"
 #include "ipc/wire.h"
 
 #define ROUNDS 20000
