@@ -298,12 +298,14 @@ static void shale_ext_foreign_toplevel_image_capture_source_finish(struct shale_
 static void print_usage(FILE *out, const char *argv0) {
 	fprintf(out,
 		"Usage: %s [options]\n"
+		"       %s --check-config [<directory or init.lua>]\n"
 		"  -d                 enable debug logging\n"
 		"  -s <command>       run a command once the session starts\n"
 		"  -l <file>          also log to <file> (rotated at 5 MiB)\n"
+		"      --check-config print the errors of a config and exit (1 if there are any)\n"
 		"  -h, --help         show this help\n"
 		"  -v, --version      show the version\n",
-		argv0);
+		argv0, argv0);
 }
 
 int main(int argc, char *argv[]) {
@@ -313,10 +315,12 @@ int main(int argc, char *argv[]) {
 	const char *log_path = getenv("SHALE_LOG_FILE");
 
 	static const struct option long_options[] = {
+	    {"check-config", no_argument, NULL, 'c'},
 	    {"help", no_argument, NULL, 'h'},
 	    {"version", no_argument, NULL, 'v'},
 	    {0, 0, 0, 0},
 	};
+	bool check_config = false;
 	int c;
 	while ((c = getopt_long(argc, argv, "ds:l:hv", long_options, NULL)) != -1) {
 		switch (c) {
@@ -330,6 +334,9 @@ int main(int argc, char *argv[]) {
 		case 'l':
 			log_path = optarg;
 			break;
+		case 'c':
+			check_config = true;
+			break;
 		case 'h':
 			print_usage(stdout, argv[0]);
 			return 0;
@@ -341,10 +348,18 @@ int main(int argc, char *argv[]) {
 			return 2;
 		}
 	}
+	const char *check_path = NULL;
+	if (check_config && optind < argc) {
+		check_path = argv[optind++];
+	}
 	if (optind < argc) {
 		fprintf(stderr, "%s: unexpected argument '%s'\n", argv[0], argv[optind]);
 		print_usage(stderr, argv[0]);
 		return 2;
+	}
+
+	if (check_config) {
+		return shale_lua_check(check_path);
 	}
 
 	/* -l/SHALE_LOG_FILE mirrors all log output (shale's own plus

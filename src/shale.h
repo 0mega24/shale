@@ -1849,6 +1849,9 @@ void shale_xwayland_finish(struct shale_server *server);
 void shale_lua_init(struct shale_server *server);
 void shale_lua_finish(struct shale_server *server);
 bool shale_lua_reload(struct shale_server *server);
+/* shale --check-config: path is a config directory, a file, or NULL for the normal places. Prints
+ * each error on stderr and returns the exit status. */
+int shale_lua_check(const char *path);
 void shale_autostart_run(struct shale_server *server);
 
 void shale_idle_init(struct shale_server *server);
