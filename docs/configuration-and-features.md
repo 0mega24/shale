@@ -91,7 +91,8 @@ control flow and `require()` sibling modules. Evaluation is protected by
 monitor profiles, roles, groups, and idle entries. A config key that `init.lua` no longer sets
 returns to its built-in default. Direct IPC-owned configs, rules, and bindings
 survive a reload; `wm -r` and a restart drop them. A Lua write to a key takes it
-over from IPC. `autostart()` entries run only on initial startup.
+over from IPC. `autostart()` entries run only on initial startup. The next section lists what a reload does to
+the live session.
 
 An error costs only the item it is in. This is the same at startup and on a reload:
 
@@ -149,6 +150,59 @@ broken files are reported, once each, also when a `pcall` takes them:
   last good text runs, as with a plain `require`, and the `pcall` succeeds.
 - `dofile(path)` of a file in the folder of `init.lua`, or below it, that exists and raises an error. The
   `pcall` gets the error.
+
+### What a reload changes at once
+
+"At once" means that open windows and running clients show the new value after the reload. "Next use" means
+that a reload stores the value and the next action of that kind reads it. A key that `init.lua` no longer sets
+goes to its default in the same way.
+
+| Setting | Effect of a reload |
+| --- | --- |
+| `border_width`, `window_gap*`, `underscan.*`, `*_border_color`, `presel_feedback_*`, `borderless_monocle`, `gapless_monocle` | At once |
+| `opacity.*`, `corner.radius`, `shadow.*`, `blur.*`, `dim_inactive.*` | At once |
+| `config_for()` | At once, as the key itself |
+| `cursor.*` | At once for the shale cursor and the X11 root. Running clients keep their own cursor |
+| `keyboard.*` | At once, also for the clients. `keyboard.numlock` only for a keyboard that appears later |
+| `input.*` | At once for each device (from the code; not tested on hardware) |
+| `monitor.primary` | At once |
+| `mirror.<OUTPUT>` | At once. A dropped line does not end the mirror (shale-gb6) |
+| `monitor()` fields | At once. A dropped field or call keeps the last value (shale-pyy) |
+| `monitor()` `desktop` list | At once. The list names the desktops by position. Each reload shows the first desktop (shale-h5c) |
+| `rule()` `opacity`, `corner`, `blur*`, `dim_inactive`, `animation*` | Open windows too. Their border and dimming follow at the next redraw (shale-tay) |
+| `rule()` `border` | Next window (shale-0wq) |
+| `rule()` state, desktop, flags and the other options | Next window |
+| `role()`, `group()` | At once |
+| `idle()` | At once. The idle time starts again, and a dimmed or dark screen lights up (shale-zv2) |
+| `bind()`, `bindings.*` | Next key press |
+| `overview.*` | Next open; an open overview stays and takes new gaps and colors at once |
+| `easymotion.*` | Next open; labels that are shown stay as they are |
+| `split_ratio`, `floating.*`, `layout.min_window_*` | Next window or split; open windows keep their size |
+| `scratch.*_ratio` | Next time a scratchpad is shown |
+| `scratchpad.*` | Next spawn; a running scratchpad stays |
+| `focus_follows_pointer`, `pointer_*`, `navigation.cross_monitor`, `move_step` | Next motion, press, drag or focus change |
+| `animation.*`, `profile()` | Next animation; one that runs goes on with its old values |
+| `idle.dim_color`, `idle.fade_duration_ms`, `idle.power_fade_duration_ms` | Next dim or power off (the last one from the code) |
+| `render.allow_tearing`, `session.vt_switching` | Next frame or key press (from the code; not tested on hardware) |
+| `xwayland.enabled` | Only at startup. Over IPC it applies at once (shale-niq) |
+| `autostart()` | Only at startup; a new entry does not run (shale-o2v) |
+| `animation.workspace`, `corner.sdf.enabled`, `corner.mask_color`, `bsp.overflow_policy` | No effect at all (shale-0lw) |
+
+What stays through a reload: windows with their tree, state, focus and stacking order, the focus history, marks
+and preselections, scratchpads, an open overview or EasyMotion, a window drag, and configs, rules and binds
+that were set over IPC.
+
+What a reload loses:
+
+- the shown desktop, if `monitor()` has a `desktop` list, and desktops that IPC added or renamed there (shale-h5c);
+- roles and groups that were declared over IPC (shale-q0h);
+- an output scale or name that was set over IPC, if `monitor()` sets it too (shale-pma);
+- the IPC value of a key that the file sets; it does not come back when the line is dropped;
+- a started key chain, a locked key table and a held repeat (shale-78s);
+- the elapsed idle time (shale-zv2).
+
+If a reload sets the animation durations to 0 while a window opens or moves, the window can stay drawn at its old
+place until it moves again (shale-neu).
 
 ### Check a config without a session
 
