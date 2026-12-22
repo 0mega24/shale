@@ -2,6 +2,7 @@
 """Render and click a Wine-style undecorated palette; test rule precedence."""
 import json
 import re
+import struct
 import subprocess
 import time
 from pathlib import Path
@@ -12,9 +13,24 @@ except ImportError:
     print('SKIP: Pillow (python-pillow) is not installed')
     raise SystemExit(77)
 
+
+def write_cursor_theme(cursors, sizes):
+    """An Xcursor theme whose default cursor is a red square of each size, hot spot at 0,0."""
+    cursors.mkdir(parents=True)
+    toc, chunks = b'', b''
+    for size in sizes:
+        toc += struct.pack('<3I', 0xfffd0002, size, 16 + 12 * len(sizes) + len(chunks))
+        chunks += struct.pack('<9I', 36, 0xfffd0002, size, 1, size, size, 0, 0, 0)
+        chunks += struct.pack('<I', 0xffff0000) * size * size
+    (cursors/'default').write_bytes(struct.pack('<4s3I', b'Xcur', 16, 0x10000, len(sizes)) + toc + chunks)
+
+
 # This fixture asks for square content and tests Motif border geometry.
 # Rounded styling is independent of Motif and covered by test_tree.
-with DesktopSession(input_first=False, config='config("corner.radius", 0)\nconfig("shadow.enabled", true)\n') as s:
+s = DesktopSession(input_first=False, config='config("corner.radius", 0)\nconfig("shadow.enabled", true)\n')
+s.env['XCURSOR_PATH'] = str(s.path/'icons')
+write_cursor_theme(s.path/'icons/squares/cursors', (24, 48))
+with s:
     env = s.env
 
     def wait(predicate):
@@ -53,10 +69,20 @@ with DesktopSession(input_first=False, config='config("corner.radius", 0)\nconfi
     wait(lambda: 'tool-click 10 10' in overlay_log.read_text())
     # shale-bf9.16: the client sets no cursor, so Xwayland shows the one of the root window.
     green_pixels('pointer', lambda n: 0 < n < 200 * 120)
-    command('move 600 400 3840 720')
-    green_pixels('clicked', lambda n: n == 200 * 120)
     def ipc(*args):
         return subprocess.check_output([env['SHALEC_BIN'], *args], env=env, text=True)
+    # The root cursor follows the config. Until Xwayland sets it, the compositor shows its own new
+    # cursor: enter the window again and wait for the click, which comes after that.
+    for clicks, (key, value, size) in enumerate((('theme', 'squares', 24), ('size', '48', 48)), 1):
+        ipc('config', 'cursor.' + key, value)
+        command('move 600 400 3840 720')
+        command('move 120 120 3840 720')
+        command('button 1')
+        command('button 0')
+        wait(lambda: overlay_log.read_text().count('tool-click 40 30') == clicks)
+        green_pixels('cursor.' + key, lambda n: n == 200 * 120 - size * size)
+    command('move 600 400 3840 720')
+    green_pixels('clicked', lambda n: n == 200 * 120)
     def xdotool_geometry(xid):
         return subprocess.check_output(['xdotool', 'getwindowgeometry', '--shell', xid], env=env, text=True)
     def probe():
