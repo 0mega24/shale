@@ -172,8 +172,9 @@ static bool content_accepts_input(struct wlr_scene_buffer *buffer, double *sx, d
 	struct wlr_addon *addon = wlr_addon_find(&buffer->node.addons, NULL, &content_surface_impl);
 	struct content_surface *content = wl_container_of(addon, content, addon);
 	struct shale_dpoint point = {*sx, *sy};
-	if (scale_animating(content->toplevel) &&
-	    !rest_content_contains(buffer, content->toplevel, point)) {
+	if (shale_toplevel_hiding(content->toplevel) ||
+	    (scale_animating(content->toplevel) &&
+	     !rest_content_contains(buffer, content->toplevel, point))) {
 		return false;
 	}
 	shale_scene_buffer_unclip_point(buffer, &point);
@@ -1684,6 +1685,8 @@ void shale_toplevel_set_visible(struct shale_toplevel *toplevel, bool visible) {
 		return;
 	}
 	shale_toplevel_start_hide_animation(toplevel, disable_toplevel_scene, NULL);
+	shale_xwayland_restack(toplevel->server);
+	shale_pointer_rebase(toplevel->server);
 }
 
 /* Send close immediately; retained animation begins when unmap occurs. */

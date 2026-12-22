@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """The X server has the windows in the order that the screen shows, so a click goes to the window that
-is seen (shale-19l, shale-fzi, shale-6lb).
+is seen (shale-19l, shale-fzi, shale-6lb, shale-1p4).
 
 Each X11 window has its own colour. After each change the colours of a capture are compared with the
 top X window at the same points: first the reviewed cases with a real click, then a random walk.
@@ -22,7 +22,8 @@ SEED, STEPS = int(os.environ.get('SHALE_STACK_SEED', '19')), int(os.environ.get(
 WIDTH, HEIGHT, BORDER = 1280, 720, 2
 STILL = 'profile("still", {' + ', '.join(
     '%s = {duration_ms = 0}' % kind for kind in ('open', 'show', 'hide', 'close', 'geometry')) + '})\n'
-session = DesktopSession(STILL + 'config("animation.profile", "still")\nconfig("border_width", %d)\n'
+session = DesktopSession(STILL + 'profile("slow", {hide = {duration_ms = 3000}, show = {duration_ms = 0}})\n'
+                         'config("animation.profile", "still")\nconfig("border_width", %d)\n'
                          'config("window_gap", 0)\nconfig("corner.radius", 0)\n' % BORDER)
 session.env['WLR_HEADLESS_OUTPUTS'] = '1'
 logs, xids, nodes, colors = {}, {}, {}, {}
@@ -48,6 +49,25 @@ def spawn(name, presses=9):
     return client
 
 
+def still_click(names):
+    """The windows that get a click at the pointer, where it is."""
+    before = {n: logs[n].read_text().count('press ') for n in names}
+    session.input('button 1', settle=0)
+    session.input('button 0', settle=0)
+
+    def got():
+        return [n for n in names if logs[n].read_text().count('press ') > before[n]]
+    wait_until(got, 5, 'a click')
+    return got()
+
+
+def close(clients):
+    for name, client in clients.items():
+        client.kill()
+        session.wait(lambda: name not in windows())
+        del nodes[name], logs[name], colors[name]
+
+
 def swaps(rounds):
     """Two tiles of one size change places under a still pointer: each click goes to the one that is there."""
     clients = {name: spawn(name, rounds) for name in 'PQ'}
@@ -57,20 +77,33 @@ def swaps(rounds):
         ipc('node', nodes['P'], '-s', nodes['Q'])
         time.sleep(.02)
         name = next(n for n, w in windows().items() if w['rectangle']['x'] == 0)
-        before = {n: logs[n].read_text().count('press ') for n in clients}
-        session.input('button 1', settle=0)
-        session.input('button 0', settle=0)
-
-        def got():
-            return [n for n in clients if logs[n].read_text().count('press ') > before[n]]
-        wait_until(got, 5, 'a click after a swap')
-        wrong += got() != [name]
-    for name, client in clients.items():
-        client.kill()
-        session.wait(lambda: name not in windows())
-        del nodes[name], logs[name], colors[name]
+        wrong += still_click(clients) != [name]
+    close(clients)
     print(f'swaps: {wrong} of {rounds} clicks went to the wrong window', file=sys.stderr)
     return not wrong
+
+
+def fades():
+    """A click while the last desktop fades out goes to the window of the new one (shale-1p4)."""
+    clients, good = {}, True
+    for name, desktop in (('P', 'one'), ('Q', 'two')):
+        ipc('desktop', '-f', desktop)
+        clients[name] = spawn(name)
+    place('Q', 200, 200, 300, 200)  # over P, also while it fades
+    ipc('config', 'animation.profile', 'slow')
+    for name, desktop in (('P', 'one'), ('Q', 'two')):
+        start = time.monotonic()
+        ipc('desktop', '-f', desktop)
+        time.sleep(.1)  # X gets the new order
+        got = still_click(clients)
+        assert time.monotonic() - start < 3, 'the fade was over before the click'
+        if got != [name]:
+            print(f'FAIL: fade to desktop {desktop}: the click went to {got}, not to {name}', file=sys.stderr)
+            good = False
+    ipc('config', 'animation.profile', 'still')
+    close(clients)
+    ipc('desktop', '-f', 'one')
+    return good
 
 
 def place(name, x, y, width, height):
@@ -145,6 +178,7 @@ ok = True
 with session:
     ipc('monitor', '-d', 'one', 'two')
     ok &= swaps(200)
+    ok &= fades()
     for title in 'TNDA':
         spawn(title)
     place('D', 540, 400, 200, 150)

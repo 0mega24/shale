@@ -888,9 +888,10 @@ static void collect_x11_window(struct wlr_scene_buffer *buffer, int sx, int sy, 
 	    scene_surface != NULL
 		? wlr_xwayland_surface_try_from_wlr_surface(scene_surface->surface)
 		: NULL;
-	/* A window with no place in the stack yet gets a restack when X maps it. */
+	/* A window with no place in the stack yet gets a restack when X maps it. A window that
+	 * fades out takes no input. */
 	if (surface != NULL && !surface->override_redirect &&
-	    !wl_list_empty(&surface->stack_link)) {
+	    !wl_list_empty(&surface->stack_link) && !shale_toplevel_hiding(surface->data)) {
 		struct wlr_xwayland_surface **slot =
 		    (struct wlr_xwayland_surface **)wl_array_add(data, sizeof(*slot));
 		if (slot != NULL) {
