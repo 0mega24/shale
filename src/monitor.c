@@ -1155,23 +1155,24 @@ static struct shale_toplevel *last_floating_toplevel(struct shale_server *server
 
 struct shale_toplevel *shale_desktop_focus_target(struct shale_server *server,
 						  struct shale_desktop *d) {
-	struct shale_toplevel *floating = last_floating_toplevel(server, d);
-	if (d->focus_floating && floating != NULL) {
-		return floating;
-	}
-	struct shale_node *n = d->focus;
-	if (n == NULL || n->client == NULL || (n->flags & NODE_FLAG_HIDDEN)) {
-		for (n = shale_first_extrema(d->root); n != NULL; n = shale_next_leaf(n, d->root)) {
-			if (n->client != NULL && !(n->flags & NODE_FLAG_HIDDEN)) {
-				break;
+	struct shale_toplevel *target = last_floating_toplevel(server, d);
+	if (!d->focus_floating || target == NULL) {
+		struct shale_node *n = d->focus;
+		if (n == NULL || n->client == NULL || (n->flags & NODE_FLAG_HIDDEN)) {
+			for (n = shale_first_extrema(d->root); n != NULL;
+			     n = shale_next_leaf(n, d->root)) {
+				if (n->client != NULL && !(n->flags & NODE_FLAG_HIDDEN)) {
+					break;
+				}
 			}
 		}
+		if (n != NULL) {
+			target = n->client;
+		}
 	}
-	if (n != NULL && n->client != NULL) {
-		struct shale_toplevel *cover = shale_toplevel_covered_by(server, n->client);
-		return cover != NULL ? cover : n->client;
-	}
-	return floating;
+	struct shale_toplevel *cover =
+	    target != NULL ? shale_toplevel_covered_by(server, target) : NULL;
+	return cover != NULL ? cover : target;
 }
 
 static void focus_desktop_window(struct shale_server *server, struct shale_desktop *d) {
