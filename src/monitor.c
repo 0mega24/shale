@@ -12,6 +12,7 @@ static struct shale_monitor *make_monitor(struct shale_server *server, const cha
 	struct shale_monitor *m = shale_xcalloc(1, sizeof(*m));
 	m->server = server;
 	m->id = ++server->next_monitor_id;
+	m->ring = m->id;
 	const char *safe_name = "Monitor";
 	if (name != NULL) {
 		safe_name = name;
@@ -387,7 +388,29 @@ static bool require_empty_desktop(struct shale_server *server, const struct shal
 	return empty;
 }
 
+/* The desktop m shows when d leaves it: the last one it showed, else the ring neighbour. */
+static struct shale_desktop *desktop_after(struct shale_monitor *m, struct shale_desktop *d) {
+	struct shale_desktop *best = d->prev != NULL ? d->prev : d->next;
+	uint64_t seq = 0;
+	for (struct shale_desktop *c = m->desk_head; c != NULL; c = c->next) {
+		if (c != d && c->left_on == m->ring && c->left_seq > seq) {
+			best = c;
+			seq = c->left_seq;
+		}
+	}
+	return best;
+}
+
+/* Call before m stops to show its desktop: desktop_after finds it again. */
+static void note_desktop_left(struct shale_server *server, struct shale_monitor *m) {
+	m->desk->left_seq = ++server->desktop_switches;
+	m->desk->left_on = m->ring;
+}
+
 static void unlink_desktop(struct shale_monitor *m, struct shale_desktop *d) {
+	if (m->desk == d) {
+		m->desk = desktop_after(m, d);
+	}
 	if (d->prev != NULL) {
 		d->prev->next = d->next;
 	} else {
@@ -397,12 +420,6 @@ static void unlink_desktop(struct shale_monitor *m, struct shale_desktop *d) {
 		d->next->prev = d->prev;
 	} else {
 		m->desk_tail = d->prev;
-	}
-	if (m->desk == d) {
-		m->desk = d->next;
-		if (d->prev != NULL) {
-			m->desk = d->prev;
-		}
 	}
 	d->prev = NULL;
 	d->next = NULL;
@@ -750,6 +767,7 @@ void shale_monitor_hand_over(struct shale_server *server, struct shale_monitor *
 		/* A desktop already tagged keeps its first home through a chained unplug. */
 		if (restorable && d->home[0] == '\0') {
 			snprintf(d->home, sizeof(d->home), "%s", m->identity);
+			d->home_ring = m->ring;
 			d->home_visible = d == m->desk;
 		}
 	}
@@ -809,6 +827,9 @@ void shale_monitor_take_desktops(struct shale_server *server, struct shale_monit
 			    (role != NULL && strcmp(d->role, role) == 0)) {
 				if (d->home_visible) {
 					visible = d;
+				}
+				if (home != NULL) {
+					m->ring = d->home_ring;
 				}
 				unlink_desktop(src, d);
 				shale_desktop_splice_onto(m, d);
@@ -932,6 +953,9 @@ bool shale_monitor_swap_desktops(struct shale_server *server, struct shale_monit
 	b->desk = desk;
 	b->desk_head = head;
 	b->desk_tail = tail;
+	uint32_t ring = a->ring;
+	a->ring = b->ring;
+	b->ring = ring;
 
 	shale_monitor_update_desktop_ownership(server, a);
 	shale_monitor_update_desktop_ownership(server, b);
@@ -1014,6 +1038,7 @@ bool shale_desktop_focus(struct shale_server *server, struct shale_desktop *d) {
 	}
 	if (m->desk != NULL) {
 		set_desktop_visible(server, m->desk, false);
+		note_desktop_left(server, m);
 	}
 	m->desk = d;
 	set_desktop_visible(server, d, true);
@@ -1044,10 +1069,7 @@ bool shale_desktop_move_to_monitor(struct shale_server *server, struct shale_des
 
 	bool was_focused_monitor = server->mon == src;
 	bool was_active = src->desk == d;
-	struct shale_desktop *fallback = d->next;
-	if (d->prev != NULL) {
-		fallback = d->prev;
-	}
+	struct shale_desktop *fallback = desktop_after(src, d);
 
 	if (d->prev != NULL) {
 		d->prev->next = d->next;
@@ -1060,6 +1082,7 @@ bool shale_desktop_move_to_monitor(struct shale_server *server, struct shale_des
 		src->desk_tail = d->prev;
 	}
 	if (was_active) {
+		note_desktop_left(server, src);
 		set_desktop_visible(server, d, false);
 		src->desk = fallback;
 		set_desktop_visible(server, src->desk, true);
@@ -1088,6 +1111,9 @@ bool shale_desktop_move_to_monitor(struct shale_server *server, struct shale_des
 	clamp_desktop_floating_toplevels(server, dest);
 	shale_tree_relayout_monitor(server, src);
 	shale_tree_relayout_monitor(server, dest);
+	if (was_active) {
+		shale_refocus(server);
+	}
 	return true;
 }
 
@@ -1108,6 +1134,12 @@ bool shale_desktop_swap(struct shale_server *server, struct shale_desktop *a,
 	struct shale_desktop *bp = b->prev;
 	struct shale_desktop *bn = b->next;
 
+	if (ma->desk == a) {
+		note_desktop_left(server, ma);
+	}
+	if (mb->desk == b) {
+		note_desktop_left(server, mb);
+	}
 	if (ma == mb) {
 		if (ma->desk == a) {
 			ma->desk = b;
@@ -1182,6 +1214,9 @@ bool shale_desktop_swap(struct shale_server *server, struct shale_desktop *a,
 	if (mb != ma) {
 		shale_tree_relayout_monitor(server, mb);
 	}
+	if (ma->desk == b || mb->desk == a) {
+		shale_refocus(server);
+	}
 	return true;
 }
 
@@ -1200,11 +1235,7 @@ bool shale_desktop_remove(struct shale_server *server, struct shale_desktop *d, 
 		return false;
 	}
 	if (m->desk == d) {
-		struct shale_desktop *fallback = d->next;
-		if (d->prev != NULL) {
-			fallback = d->prev;
-		}
-		shale_desktop_focus(server, fallback);
+		shale_desktop_focus(server, desktop_after(m, d));
 	}
 	unlink_desktop(m, d);
 	free(d);

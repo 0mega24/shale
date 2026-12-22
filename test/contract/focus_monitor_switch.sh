@@ -53,5 +53,17 @@ fms_switch "$fms_base" SwitchA
 fms_switch "$fms_side" SwitchA
 "$SHALEC_BIN" overview close || fail "focus_monitor_switch: overview close failed"
 
+# shale-lg0: the focused desktop is swapped with a hidden one, or moves to a monitor that does not
+# show it: its window loses the keyboard.
+fms_switch "$fms_base" SwitchA
+fms_desk=$("$SHALEC_BIN" query -D -d focused)
+"$SHALEC_BIN" monitor "$fms_base" -a fms-other || fail "focus_monitor_switch: monitor -a failed"
+"$SHALEC_BIN" desktop "$fms_desk" -s fms-other || fail "focus_monitor_switch: desktop -s failed"
+fms_out=$(keyboard_on none 2>&1) || fail "focus_monitor_switch: desktop -s, hidden: $fms_out"
+"$SHALEC_BIN" desktop fms-other -s "$fms_desk" || fail "focus_monitor_switch: desktop -s failed"
+fms_out=$(keyboard_on SwitchA 2>&1) || fail "focus_monitor_switch: desktop -s, shown: $fms_out"
+"$SHALEC_BIN" desktop "$fms_desk" -m "$fms_side" || fail "focus_monitor_switch: desktop -m failed"
+fms_out=$(keyboard_on none 2>&1) || fail "focus_monitor_switch: desktop -m, hidden: $fms_out"
+
 kill "$CLIENT_PID" 2>/dev/null
 CLIENT_PID=""

@@ -599,11 +599,9 @@ void shale_border_update(struct shale_toplevel *toplevel, bool focused) {
 		return;
 	}
 	struct shale_server *server = toplevel->server;
-	struct shale_desktop *d = config_desktop_for_node(server, n);
 	bool hide = !shale_toplevel_server_decorations(toplevel) ||
-		    (d != NULL && d->layout == DESKTOP_MONOCLE &&
-		     shale_config_get_bool_for_desktop(server, d, "borderless_monocle", true)) ||
-		    n->state == NODE_FULLSCREEN || (n->flags & NODE_FLAG_BORDERLESS) != 0;
+		    node_in_borderless_monocle(server, n) || n->state == NODE_FULLSCREEN ||
+		    (n->flags & NODE_FLAG_BORDERLESS) != 0;
 	shale_border_update_box(toplevel, n->rectangle, focused, (n->flags & NODE_FLAG_URGENT) != 0,
 				hide);
 }
