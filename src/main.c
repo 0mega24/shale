@@ -309,6 +309,49 @@ static void print_usage(FILE *out, const char *argv0) {
 		argv0, argv0);
 }
 
+/* The start steps that can fail once the listeners exist. After an error main() shuts down as after
+ * a normal run: wlroots aborts when a listener is left. */
+static bool start(struct shale_server *server) {
+	if (!shale_protocols_init(server)) {
+		shale_log_error("failed to initialize desktop protocols");
+		return false;
+	}
+
+	const char *socket = wl_display_add_socket_auto(server->wl_display);
+	if (!socket) {
+		shale_log_error("failed to add a Wayland socket");
+		return false;
+	}
+	setenv("WAYLAND_DISPLAY", socket, true);
+
+	if (!wlr_backend_start(server->backend)) {
+		shale_log_error("failed to start the backend");
+		return false;
+	}
+
+	const char *extra_outputs_env = getenv("SHALE_HEADLESS_EXTRA_OUTPUTS");
+	int extra_outputs = 0;
+	if (extra_outputs_env != NULL) {
+		extra_outputs = atoi(extra_outputs_env);
+	}
+	if (extra_outputs > 0) {
+		shale_add_headless_outputs(server->backend, extra_outputs);
+	}
+
+	if (getenv("SHALE_RENDER_TIMER") != NULL && !wlr_renderer_is_pixman(server->renderer)) {
+		server->render_timer = wlr_render_timer_create(server->renderer);
+	}
+
+	shale_lua_init(server);
+	/* The first output to bind took focus; with the config applied, start on the primary. */
+	shale_monitor_focus(server, shale_primary_monitor(server));
+	if (!shale_ipc_init(server)) {
+		shale_log_error("failed to start IPC socket");
+		return false;
+	}
+	return true;
+}
+
 int main(int argc, char *argv[]) {
 	shale_log_init(SHALE_LOG_INFO);
 	wlr_log_init(WLR_INFO, handle_wlr_log);
@@ -376,6 +419,7 @@ int main(int argc, char *argv[]) {
 	/* Hotplug can emit IPC events before shale_ipc_init(); see design
 	 * notes. */
 	wl_list_init(&server.ipc.connections);
+	server.ipc.listen_fd = -1;
 	wl_list_init(&runtime_headless_outputs);
 
 	server.wl_display = wl_display_create();
@@ -544,43 +588,8 @@ int main(int argc, char *argv[]) {
 	shale_idle_init(&server);
 	shale_seat_init(&server);
 	shale_input_init(&server);
-	if (!shale_protocols_init(&server)) {
-		shale_log_error("failed to initialize desktop protocols");
-		wl_display_destroy(server.wl_display);
-		return 1;
-	}
-
-	const char *socket = wl_display_add_socket_auto(server.wl_display);
-	if (!socket) {
-		wlr_backend_destroy(server.backend);
-		return 1;
-	}
-	setenv("WAYLAND_DISPLAY", socket, true);
-
-	if (!wlr_backend_start(server.backend)) {
-		wlr_backend_destroy(server.backend);
-		wl_display_destroy(server.wl_display);
-		return 1;
-	}
-
-	const char *extra_outputs_env = getenv("SHALE_HEADLESS_EXTRA_OUTPUTS");
-	int extra_outputs = 0;
-	if (extra_outputs_env != NULL) {
-		extra_outputs = atoi(extra_outputs_env);
-	}
-	if (extra_outputs > 0) {
-		shale_add_headless_outputs(server.backend, extra_outputs);
-	}
-
-	if (getenv("SHALE_RENDER_TIMER") != NULL && !wlr_renderer_is_pixman(server.renderer)) {
-		server.render_timer = wlr_render_timer_create(server.renderer);
-	}
-
-	shale_lua_init(&server);
-	/* The first output to bind took focus; with the config applied, start on the primary. */
-	shale_monitor_focus(&server, shale_primary_monitor(&server));
-	bool ipc_ready = shale_ipc_init(&server);
-	if (ipc_ready) {
+	bool started = start(&server);
+	if (started) {
 		shale_xwayland_update(&server);
 		shale_session_import_environment();
 		if (startup_cmd) {
@@ -588,10 +597,8 @@ int main(int argc, char *argv[]) {
 		}
 		shale_autostart_run(&server);
 
-		shale_log_info("Running shale on WAYLAND_DISPLAY=%s", socket);
+		shale_log_info("Running shale on WAYLAND_DISPLAY=%s", getenv("WAYLAND_DISPLAY"));
 		wl_display_run(server.wl_display);
-	} else {
-		shale_log_error("failed to start IPC socket");
 	}
 
 	shale_child_terminate_all(&server);
@@ -634,5 +641,5 @@ int main(int argc, char *argv[]) {
 	shale_image_copy_capture_finish(&server);
 	shale_ext_foreign_toplevel_image_capture_source_finish(&server);
 	wl_display_destroy(server.wl_display);
-	return ipc_ready ? 0 : 1;
+	return started ? 0 : 1;
 }
