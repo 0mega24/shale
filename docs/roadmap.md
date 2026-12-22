@@ -107,6 +107,20 @@ A new feature needs scope, prerequisite ids and acceptance criteria in bd and on
 Broad feature work stays closed until 0.1 is tagged.
 A change with a narrower gate can start when its prerequisite ids are closed.
 
+## Daily-driver waves
+
+The owner uses shale every day, so rough edges in daily use come before cleanup. The bd labels
+`wave:1` to `wave:4` hold the tasks. A wave ends when its pull requests are merged and the owner has
+used the build for a day. Test steps: [building](building.md#run-nested-or-on-a-tty).
+
+1. Focus, unplug, borders and X11: shale-bf9.44, shale-fve.6, shale-fve.8, shale-fve.9, shale-laz,
+   shale-4jf, shale-bf9.35, shale-bf9.36, shale-e4q.
+2. Multi-monitor comfort and app problems: shale-fve.5, shale-fve.7, shale-4xr, shale-bf9.41,
+   shale-bf9.19, shale-bf9.16, shale-2cc.13 and the busy output commits (EBUSY).
+3. Config that fails loudly: shale-5fs, shale-pgk, shale-zcv, shale-m9o, shale-iie, shale-pnw.
+4. Real hardware on a second TTY: shale-y41.1, shale-y41.4.3, shale-y41.8.1, shale-y41.9.1,
+   shale-y41.3.1.
+
 ## Decision record
 
 Each scope or gate change has a dated entry here. Design rationale is in [design notes](design-notes.md).

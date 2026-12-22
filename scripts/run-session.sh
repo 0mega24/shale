@@ -23,12 +23,43 @@ done
 export PATH="$build_dir/shalec:$PATH"
 export WLR_RENDERER=$renderer
 
+wrap=()
+if [ -n "$timeout_s" ]; then
+	wrap=(timeout --foreground "$timeout_s")
+fi
+command -v dbus-run-session >/dev/null || { echo "run-session: install dbus" >&2; exit 1; }
+
 if [ -n "${WAYLAND_DISPLAY:-}" ] || [ -n "${DISPLAY:-}" ]; then
 	echo "run-session: nested (WAYLAND_DISPLAY=${WAYLAND_DISPLAY:-} DISPLAY=${DISPLAY:-})"
-	exec "$build_dir/src/shale"
+	# The user's autostart and idle actions would act on the outer desktop (its D-Bus display, bar,
+	# lock and suspend). Links keep the config of every program; shale gets a wrapper init.lua. The
+	# folder stays for the next run, so nothing has to outlive the exec to remove it.
+	config=${XDG_CONFIG_HOME:-$HOME/.config}
+	nested=${XDG_RUNTIME_DIR:-/tmp/shale-runtime-$(id -u)}/shale-nested
+	rm -rf -- "$nested"
+	mkdir -p "$nested/shale"
+	if [ -d "$config" ]; then
+		find -H "$config" -mindepth 1 -maxdepth 1 ! -name shale -exec ln -s -t "$nested" -- {} +
+	fi
+	if [ -d "$config/shale" ]; then
+		find -H "$config/shale" -mindepth 1 -maxdepth 1 ! -name init.lua \
+			-exec ln -s -t "$nested/shale" -- {} +
+	fi
+	for init in "$config/shale/init.lua" /etc/xdg/shale/init.lua; do
+		[ -f "$init" ] || continue
+		cat >"$nested/shale/init.lua" <<-EOF
+			autostart = function() end
+			idle = function() end
+			package.path = [[${init%/*}/?.lua;${init%/*}/?/init.lua;]] .. package.path
+			dofile([[$init]])
+		EOF
+		break
+	done
+	export XDG_CONFIG_HOME=$nested
+	# dbus-run-session does not pass a signal on: shale ends with its parent.
+	exec "${wrap[@]}" dbus-run-session -- setpriv --pdeathsig TERM "$build_dir/src/shale"
 fi
 
-command -v dbus-run-session >/dev/null || { echo "run-session: install dbus" >&2; exit 1; }
 if [ -z "${XDG_RUNTIME_DIR:-}" ]; then
 	XDG_RUNTIME_DIR=/run/user/$(id -u)
 	[ -d "$XDG_RUNTIME_DIR" ] || XDG_RUNTIME_DIR=/tmp/shale-runtime-$(id -u)
@@ -43,8 +74,4 @@ session_log=${SHALE_SESSION_LOG:-"$XDG_RUNTIME_DIR/shale-session.log"}
 : >"$session_log"
 echo "shale log:   $log"
 echo "session log: $session_log"
-wrap=()
-if [ -n "$timeout_s" ]; then
-	wrap=(timeout "$timeout_s")
-fi
 exec dbus-run-session -- "${wrap[@]}" "$build_dir/src/shale" -l "$log" >>"$session_log" 2>&1
