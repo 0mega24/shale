@@ -220,13 +220,13 @@ if wayland_client.found()
   desktop_protocol_generated += [tablet_client_h, tablet_client_c]
   headless_client_exe = executable(
     'headless_client',
-    files('headless_client.c') + decoration_client +
+    files('headless_client.c', 'pointer_log.c') + decoration_client +
       [xdg_shell_client_h, xdg_shell_client_c, constraint_client_h, constraint_client_c],
     dependencies: [wayland_client],
   )
   layer_shell_client_exe = executable(
     'layer_shell_client',
-    files('layer_shell_client.c') + [xdg_shell_client_h, xdg_shell_client_c],
+    files('layer_shell_client.c', 'pointer_log.c') + [xdg_shell_client_h, xdg_shell_client_c],
     dependencies: [wayland_client],
   )
   relative_client_h = custom_target(
@@ -475,6 +475,8 @@ if wayland_client.found()
                          'DESKTOP_PROTOCOL_CLIENT_BIN']},
     {'name': 'pointer_geometry_contract', 'prog': 'pointer_geometry_contract.py',
      'bins': headless + ['INPUT_DRIVER_BIN']},
+    {'name': 'pointer_hold_contract', 'prog': 'pointer_hold_contract.py',
+     'bins': headless + ['INPUT_DRIVER_BIN', 'LAYER_SHELL_CLIENT_BIN', 'LOCK_CLIENT_BIN']},
     {'name': 'slow_client_contract', 'prog': 'slow_client_contract.py', 'bins': headless + ['INPUT_DRIVER_BIN']},
     {'name': 'contract_floating_close', 'prog': 'contract_floating_close.sh', 'bins': headless},
     {'name': 'contract_repeat', 'prog': 'contract_test.sh', 'args': ['repeat'],
