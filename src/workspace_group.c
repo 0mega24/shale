@@ -94,14 +94,22 @@ static void rename_role(struct shale_server *server, const char *role,
 		snprintf(n->home.role, sizeof(n->home.role), "%s", to->name);
 	}
 	for (struct shale_monitor *m = server->mon_head; m != NULL; m = m->next) {
-		if (strcmp(m->role, role) == 0) { /* a parked one */
-			snprintf(m->role, sizeof(m->role), "%s", to->name);
-		}
 		for (struct shale_desktop *d = m->desk_head; d != NULL; d = d->next) {
 			if (strcmp(d->role, role) == 0) {
 				snprintf(d->role, sizeof(d->role), "%s", to->name);
 			}
 		}
+	}
+}
+
+/* Each monitor has the role with its identity, or none. */
+static void tag_monitors(struct shale_server *server) {
+	for (struct shale_monitor *m = server->mon_head; m != NULL; m = m->next) {
+		char identity[256];
+		shale_monitor_identity_string(m, identity, sizeof(identity));
+		struct shale_monitor_role *r =
+		    shale_monitor_role_find_by_identity(server, identity);
+		snprintf(m->role, sizeof(m->role), "%s", r != NULL ? r->name : "");
 	}
 }
 
@@ -126,6 +134,7 @@ void shale_workspace_group_store_keep(struct shale_server *server, struct wl_lis
 		}
 		free(old);
 	}
+	tag_monitors(server);
 	struct shale_workspace_group *g, *gtmp;
 	wl_list_for_each_safe(g, gtmp, old_groups, link) {
 		wl_list_remove(&g->link);
@@ -163,19 +172,7 @@ found:
 	}
 	snprintf(r->fallback_role, sizeof(r->fallback_role), "%s", fb);
 
-	/* Tag an already-connected monitor when its role is declared late. */
-	for (struct shale_monitor *m = server->mon_head; m != NULL; m = m->next) {
-		if (m->output == NULL) {
-			continue;
-		}
-		char mid[128];
-		shale_monitor_identity_string(m, mid, sizeof(mid));
-		if (strcmp(mid, r->identity) == 0) {
-			snprintf(m->role, sizeof(m->role), "%s", r->name);
-			break;
-		}
-	}
-
+	tag_monitors(server); /* a role can be declared after its monitor connected */
 	return r;
 }
 

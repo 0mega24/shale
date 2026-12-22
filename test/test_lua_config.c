@@ -1027,6 +1027,41 @@ static void test_live_items_stay(void) {
 	teardown_server(&server);
 }
 
+/* The role of a monitor is the one that has its identity now, or none (shale-kci). */
+static void test_reload_moves_and_drops_roles(void) {
+	static const struct {
+		const char *text;
+		const char *roles[2];
+	} rows[] = {
+	    {"role(\"x\", {identity=\"A:B:C\"}) role(\"y\", {identity=\"D:E:F\"})\n", {"x", "y"}},
+	    {"role(\"y\", {identity=\"A:B:C\"}) role(\"x\", {identity=\"D:E:F\"})\n", {"y", "x"}},
+	    {"role(\"x\", {identity=\"A:B:C\"})\n", {"x", ""}},
+	    {"role(\"x\", {identity=\"D:E:F\"})\n", {"", "x"}},
+	    {"", {"", ""}},
+	};
+	struct shale_server server;
+	setup_server(&server);
+	struct shale_output output = {.server = &server};
+	struct shale_monitor m[2] = {
+	    {.id = 1, .output = &output, .make = "A", .model = "B", .serial = "C"},
+	    {.id = 2, .output = &output, .make = "D", .model = "E", .serial = "F"}};
+	m[0].next = &m[1];
+	server.mon_head = &m[0];
+	for (size_t i = 0; i < sizeof(rows) / sizeof(rows[0]); i++) {
+		write_init_lua(rows[i].text);
+		CHECK(shale_lua_reload(&server));
+		for (int k = 0; k < 2; k++) {
+			if (strcmp(m[k].role, rows[i].roles[k]) != 0) {
+				fprintf(stderr, "FAIL row %zu, monitor %d: role '%s', want '%s'\n",
+					i, k, m[k].role, rows[i].roles[k]);
+				failures++;
+			}
+		}
+	}
+	server.mon_head = NULL;
+	teardown_server(&server);
+}
+
 /* The owner's config: one module per topic, each with a setup() that init.lua calls. The setup
  * writes V, so a test sees which text of the module ran. */
 static const struct module owner_modules[] = {
@@ -2064,6 +2099,7 @@ int main(void) {
 	test_pcall_over_limit_stages_nothing();
 	test_bad_item_is_skipped();
 	test_live_items_stay();
+	test_reload_moves_and_drops_roles();
 	test_owner_config_survives_each_broken_module();
 	test_pcall_sees_an_error_in_setup();
 	test_failed_module_is_skipped();
