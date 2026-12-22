@@ -273,8 +273,8 @@ Ranges are still applied by the consumer through clamping.
 
 A click, a touch or a pen tap never moves the pointer, and a pointer that a focus change moved
 gives no focus. When the window and the monitor change together, `pointer_follows_focus` wins. The
-three keys do nothing while the session is locked, the Overview is open, or a button or a grab (a
-drag, a popup menu) is held.
+three keys do nothing while the session is locked, the Overview is open, or a button, a touch or pen
+drag, or a grab (a popup menu, a drag and drop) is held.
 
 Pointer actions other than `move`, `resize_side`, and `resize_corner` resolve
 to no action.

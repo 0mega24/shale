@@ -139,7 +139,9 @@ static const char *const expect_b =
     /* drag: below threshold only moves, crossing it presses; cancel releases */
     "e@10,50 m@11,50 m@30,50 b110:1 b110:0 l "
     /* tablet: tip and stylus button map to left/right; proximity-out releases both */
-    "e@25,50 b110:1 b111:1 b110:0 b111:0 ";
+    "e@25,50 b110:1 b111:1 b110:0 b111:0 "
+    /* the pointer follows the monitor focus away */
+    "l ";
 
 static int child(struct harness_fds fds) {
 	static struct conn a, b;
@@ -195,8 +197,26 @@ static void cancel(struct shale_server *s, struct wlr_touch *t, int32_t id) {
 	wl_signal_emit_mutable(&s->cursor->events.touch_cancel, &e);
 }
 
+/* Whether a monitor focus change moves the pointer now. */
+static bool pointer_follows(struct shale_server *s) {
+	struct wl_event_loop *loop = wl_display_get_event_loop(s->wl_display);
+	wl_event_loop_dispatch(loop, 0); /* the press before this one marked its own step */
+	wlr_cursor_warp_closest(s->cursor, NULL, 90, 90);
+	s->pointer_follow_monitor_id = 0;
+	shale_pointer_follow(s, false);
+	wl_event_loop_dispatch(loop, 0);
+	return s->cursor->x < 90;
+}
+
+static void grab_enter(struct wlr_seat_pointer_grab *grab, struct wlr_surface *surface, double sx,
+		       double sy) {
+	(void)grab, (void)surface, (void)sx, (void)sy;
+}
+
 int main(void) {
 	struct shale_server server = {0};
+	shale_config_init(&server);
+	shale_config_set(&server, "pointer_follows_monitor", "true");
 	server.wl_display = wl_display_create();
 	struct wl_event_loop *loop = wl_display_get_event_loop(server.wl_display);
 	server.backend = wlr_headless_backend_create(loop);
@@ -226,8 +246,8 @@ int main(void) {
 	wlr_output_layout_add(server.output_layout, wlr_output, 0, 0);
 	struct shale_output output = {.server = &server, .wlr_output = wlr_output};
 	/* Empty rectangle: monitor focus policy is not under test here. */
-	struct shale_monitor monitor = {.server = &server, .output = &output};
-	server.mon_head = &monitor;
+	struct shale_monitor monitor = {.server = &server, .id = 1, .output = &output};
+	server.mon_head = server.mon = &monitor;
 
 	const struct wlr_touch_impl impl = {.name = "touch-unit"};
 	struct wlr_touch touch;
@@ -270,6 +290,7 @@ int main(void) {
 	motion(&server, &touch, 4, 0.61, 0.5);
 	motion(&server, &touch, 5, 0.95, 0.5);
 	motion(&server, &touch, 4, 0.80, 0.5);
+	CHECK(!pointer_follows(&server));
 	cancel(&server, &touch, 4);
 	up(&server, &touch, 5);
 	CHECK(wl_list_empty(&server.touch_points));
@@ -287,6 +308,7 @@ int main(void) {
 						.y = 0.5,
 						.state = WLR_TABLET_TOOL_TIP_DOWN};
 	wl_signal_emit_mutable(&server.cursor->events.tablet_tool_tip, &tip);
+	CHECK(!pointer_follows(&server));
 	struct wlr_tablet_tool_button_event button = {
 	    .tablet = &tablet, .tool = &pen, .button = BTN_STYLUS, .state = WLR_BUTTON_PRESSED};
 	wl_signal_emit_mutable(&server.cursor->events.tablet_tool_button, &button);
@@ -320,6 +342,13 @@ int main(void) {
 	/* After unlock, delivery resumes; a contact whose surface dies is freed with it. */
 	down(&server, &touch, 9, 0.25, 0.5);
 	CHECK(wl_list_length(&server.touch_points) == 1);
+	/* A grab (popup menu, drag) keeps the pointer; without one it follows the monitor. */
+	const struct wlr_pointer_grab_interface grab_impl = {.enter = grab_enter};
+	struct wlr_seat_pointer_grab grab = {.interface = &grab_impl};
+	wlr_seat_pointer_start_grab(server.seat, &grab);
+	CHECK(!pointer_follows(&server));
+	wlr_seat_pointer_end_grab(server.seat);
+	CHECK(pointer_follows(&server));
 	CHECK(harness_go(&h, server.wl_display));
 
 	bool ok = harness_finish(&h, server.wl_display);
@@ -332,6 +361,7 @@ int main(void) {
 	shale_tablet_finish(&server);
 	shale_touch_finish(&server);
 	wlr_cursor_destroy(server.cursor);
+	shale_config_finish(&server);
 	wlr_scene_node_destroy(&server.scene->tree.node);
 	wl_display_destroy(server.wl_display);
 	wlr_allocator_destroy(allocator);

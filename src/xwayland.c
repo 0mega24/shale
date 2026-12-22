@@ -121,6 +121,10 @@ static void xwayland_toplevel_unmap(struct shale_toplevel *toplevel) {
 	if (toplevel->xwayland_surface == NULL) {
 		return;
 	}
+	/* A new window can get this address, and must still count as a focus change. */
+	if (toplevel->server->pointer_follow_toplevel == toplevel) {
+		toplevel->server->pointer_follow_toplevel = NULL;
+	}
 	if (toplevel->xwayland_surface->override_redirect) {
 		wlr_scene_node_set_enabled(&toplevel->scene_tree->node, false);
 		if (toplevel->server->focused_toplevel == toplevel) {

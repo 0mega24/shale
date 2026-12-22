@@ -177,6 +177,12 @@ with session:
     session.ipc('monitor', '-f', west)
     spawn('B')
 
+    keys('focus_follows_pointer', 'pointer_follows_focus')
+    focus('C')
+    move(100, 100)
+    expect_focus('A', 'motion into A, two keys')
+    expect_pointer(100, 100, 'focus by pointer does not move the pointer')
+
     keys('pointer_follows_focus')
     focus('C')
     move(100, 100)
@@ -196,6 +202,29 @@ with session:
     focus('A')
     overview('close')
     expect_pointer(700, 100, 'focus change in the Overview')
+    # With current-desktop, C is the only card on the east monitor, centred there.
+    overview('open', '--mode', 'expose', '--filter', 'current-desktop')
+    x, y = center['C'][0] + 80, center['C'][1] + 60
+    move(x, y)
+    session.input('button 1')
+    session.input('button 0', settle=.4)
+    expect_focus('C', 'Overview click')
+    expect_pointer(x, y, 'an Overview click does not move the pointer')
+    overview('open', '--mode', 'expose')
+    for key in ('key 15 1', 'key 15 0', 'key 28 1', 'key 28 0'):  # Tab, Return
+        session.input(key)
+    time.sleep(.4)
+    check(focused() in ('A', 'B'), f'Overview Tab+Return: {focused()} has the focus')
+    expect_pointer(*center[focused()], 'an Overview key moves the pointer')
+    # Alone on a desktop, a new window can get the memory of the one that closed.
+    session.ipc('monitor', east, '-a', 'reuse')
+    session.ipc('desktop', '-f', 'reuse')
+    for i in range(4):
+        move(100, 100)
+        client = spawn('D')
+        expect_pointer(*center['C'], f'new window {i} in place of a closed one')
+        close('D', client)
+    session.ipc('desktop', '-f', east + '/' + windows()['C']['desktop']['name'])
 
     keys('pointer_follows_monitor')
     session.ipc('monitor', '-f', east)
@@ -228,6 +257,13 @@ with session:
     session.ipc('monitor', '-f', east)
     unlock(lock)
     expect_pointer(100, 100, 'monitor focus while locked')
+
+    keys('pointer_follows_focus')
+    # A press that the pointer device sent twice ends with one release.
+    for button in ('button 1', 'button 1', 'button 0'):
+        session.input(button)
+    focus('C')
+    expect_pointer(*center['C'], 'focus change after a repeated press')
 
 if failures:
     sys.exit(1)

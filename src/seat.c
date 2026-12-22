@@ -901,12 +901,11 @@ void shale_pointer_rebase(struct shale_server *server) {
 	pointer_enter_at_cursor(server, &sx, &sy, &toplevel);
 }
 
-/* Whether the pointer may change the focus, or the focus the pointer. The seat's own button count
- * is no help: it restarts when the pointer enters another surface. */
+/* Whether the pointer may change the focus, or the focus the pointer. */
 static bool pointer_focus_allowed(struct shale_server *server) {
 	return !server->session_locked && !server->easymotion.active && !server->overview.active &&
-	       server->cursor_mode == SHALE_CURSOR_PASSTHROUGH &&
-	       server->pointer_buttons_held == 0 && !wlr_seat_pointer_has_grab(server->seat);
+	       server->cursor_mode == SHALE_CURSOR_PASSTHROUGH && !shale_input_press_held(server) &&
+	       !wlr_seat_pointer_has_grab(server->seat);
 }
 
 static void pointer_follow(void *data) {
@@ -1110,9 +1109,6 @@ static void server_cursor_button(struct wl_listener *listener, void *data) {
 	struct wlr_pointer_button_event *event = data;
 	if (event->state == WL_POINTER_BUTTON_STATE_PRESSED) {
 		shale_input_note_user_action(server);
-		server->pointer_buttons_held++;
-	} else if (server->pointer_buttons_held > 0) {
-		server->pointer_buttons_held--;
 	}
 	shale_pointer_follow(server, true);
 

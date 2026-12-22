@@ -2197,6 +2197,10 @@ static void unmanage_toplevel(struct shale_toplevel *toplevel) {
 		shale_reset_cursor_mode(toplevel->server);
 	}
 	shale_layer_forget_toplevel(toplevel->server, toplevel);
+	/* A new window can get this address, and must still count as a focus change. */
+	if (toplevel->server->pointer_follow_toplevel == toplevel) {
+		toplevel->server->pointer_follow_toplevel = NULL;
+	}
 	if (toplevel->node != NULL && toplevel->server->move_chord.node_id == toplevel->node->id) {
 		shale_move_chord_cancel(toplevel->server);
 	}

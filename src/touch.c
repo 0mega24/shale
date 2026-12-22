@@ -88,6 +88,16 @@ static void touch_point_handle_surface_destroy(struct wl_listener *listener, voi
 	touch_point_destroy(point);
 }
 
+bool shale_touch_press_held(struct shale_server *server) {
+	struct shale_touch_point *point;
+	wl_list_for_each(point, &server->touch_points, link) {
+		if (point->mode == SHALE_TOUCH_CONTACT_DRAGGING) {
+			return true;
+		}
+	}
+	return false;
+}
+
 /* Convert a pending contact to a pointer press and refresh focus at the
  * current hit-test location. */
 static void touch_point_press(struct shale_server *server, struct shale_touch_point *point,

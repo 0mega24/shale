@@ -618,6 +618,7 @@ struct shale_overview {
 	float dim_alpha;
 	bool reverse;
 	bool action_pending;
+	bool pending_by_pointer;
 	uint32_t pending_node_id;
 	uint32_t pending_desktop_id;
 	xkb_keysym_t release_key;
@@ -832,7 +833,6 @@ struct shale_server {
 	struct shale_node *resize_fence_h;
 	double tiled_grab_x, tiled_grab_y;
 
-	unsigned pointer_buttons_held;
 	struct wl_event_source *pointer_follow_idle;
 	const struct shale_toplevel *pointer_follow_toplevel;
 	uint32_t pointer_follow_monitor_id;
@@ -1491,6 +1491,9 @@ void shale_rule_effects_reapply_all(struct shale_server *server);
 void shale_input_init(struct shale_server *server);
 void shale_input_add_device(struct shale_server *server, struct wlr_input_device *device);
 void shale_input_finish(struct shale_server *server);
+/* Whether a pointer button, or a touch or pen press that emulates one, is held. */
+bool shale_input_press_held(struct shale_server *server);
+bool shale_touch_press_held(struct shale_server *server);
 void shale_touch_new_input(struct shale_server *server, struct wlr_input_device *device);
 void shale_tablet_new_input(struct shale_server *server, struct wlr_input_device *device);
 

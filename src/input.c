@@ -443,6 +443,26 @@ static void server_new_pointer(struct shale_server *server, struct wlr_input_dev
 	wlr_cursor_attach_input_device(server->cursor, device);
 }
 
+/* The devices know: the seat's button count restarts when the pointer enters another surface. */
+bool shale_input_press_held(struct shale_server *server) {
+	struct input_record *record;
+	if (server->input_state != NULL) {
+		wl_list_for_each(record, &server->input_state->devices, link) {
+			if (record->device->type == WLR_INPUT_DEVICE_POINTER &&
+			    wlr_pointer_from_input_device(record->device)->button_count > 0) {
+				return true;
+			}
+		}
+	}
+	struct shale_tablet_tool *tool;
+	wl_list_for_each(tool, &server->tablet_tools, link) {
+		if (tool->fallback_down) {
+			return true;
+		}
+	}
+	return shale_touch_press_held(server);
+}
+
 void shale_input_add_device(struct shale_server *server, struct wlr_input_device *device) {
 	switch (device->type) {
 	case WLR_INPUT_DEVICE_KEYBOARD:
