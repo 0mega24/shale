@@ -384,6 +384,7 @@ void shale_layer_configure_all(struct shale_server *server) {
 		shale_tree_relayout_monitor(server, output->monitor);
 	}
 	shale_scene_restack(server);
+	shale_output_schedule_geometry_events(server);
 }
 
 static bool layer_arrangement_changed(struct shale_layer_surface *surface) {

@@ -46,6 +46,7 @@ const struct ipc_name ipc_event_types[] = {
     {EVENT_MONITOR_DISCONNECT, "monitor_disconnect"},
     {EVENT_MONITOR_FOCUS, "monitor_focus"},
     {EVENT_MONITOR_PRIMARY, "monitor_primary"},
+    {EVENT_MONITOR_GEOMETRY, "monitor_geometry"},
     {EVENT_DESKTOP_FOCUS, "desktop_focus"},
     {EVENT_DESKTOP_LAYOUT, "desktop_layout"},
     {EVENT_NODE_ADD, "node_add"},

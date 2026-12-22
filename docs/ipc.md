@@ -668,7 +668,8 @@ live logical monitor.
   "transform": "normal",
   "scale": 1.0000,
   "enabled": true,
-  "rectangle": {"x": 0, "y": 0, "width": 3840, "height": 2160}
+  "rectangle": {"x": 0, "y": 0, "width": 3840, "height": 2160},
+  "content_rectangle": {"x": 0, "y": 0, "width": 3840, "height": 2160}
 }
 ```
 
@@ -687,6 +688,7 @@ monitor_connect 0x2 DEL:U2720Q:ABC123
 monitor_disconnect 0x2 DEL:U2720Q:ABC123
 monitor_focus 0x2
 monitor_primary 0x2 DEL:U2720Q:ABC123
+monitor_geometry 0x2 2560x1440+0+0
 desktop_focus 0x2 0xa
 desktop_layout 0x2 0xa tiled
 node_add 0x2 0xa 0x1c 0x1d
@@ -710,6 +712,14 @@ role_move_to_fallback 0x2 laptop
 role_restore 0x2 laptop
 ```
 
+`monitor_geometry` comes when the `rectangle`, `content_rectangle`, scale or transform of an enabled
+monitor changed (the fields of `query -M --json`), from any source: `monitor`, `config`, a reload or an
+output-management client. All changes of one command or reload give one event per changed monitor, after
+the answer to the command. A new monitor sends its first one after `monitor_connect`. The line has the
+`rectangle`; JSON has both rectangles. For the scale and the transform, query. Panel reservations are not
+part of `content_rectangle` and send no event. A monitor that is disabled, or that returns with the
+geometry it had, sends none.
+
 `desktop_focus` also comes when a changed `desktop` list of `monitor()` applies, on a reload or when an
 output returns: the monitor and the desktop that it shows now. `report` follows it, as after each event.
 
@@ -720,6 +730,7 @@ parses `report` works against `shalec subscribe report` unmodified.
 JSON mode (`--json`), one object per line, same event set:
 
 ```json
+{"event":"monitor_geometry","monitor":"0x2","rectangle":{"x":0,"y":0,"width":2560,"height":1440},"content_rectangle":{"x":0,"y":0,"width":2560,"height":1440}}
 {"event":"node_focus","monitor":"0x2","desktop":"0xa","node":"0x1c"}
 {"event":"node_presel","monitor":"0x2","desktop":"0xa","node":"0x1c","dir":"east","ratio":0.62}
 {"event":"node_state","monitor":"0x2","desktop":"0xa","node":"0x1c","state":"floating","value":true}
