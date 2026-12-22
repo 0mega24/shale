@@ -1020,6 +1020,9 @@ static struct ipc_response exec_group(struct shale_server *server,
 		const struct ipc_group_action *act = &cmd->actions[i];
 		switch (act->kind) {
 		case GACT_DEFINE_ROLE: {
+			if (act->role_name[0] == '\0') {
+				return resp_err("role name is empty");
+			}
 			struct shale_monitor_role *held =
 			    shale_monitor_role_find_by_name(server, act->role_name);
 			if (held != NULL && strcmp(shale_monitor_role_get_identity(held),

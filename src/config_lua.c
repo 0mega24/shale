@@ -1134,6 +1134,9 @@ static int l_role(lua_State *L) {
 
 	struct lua_pending_role a = {.policy = ROLE_POLICY_PARK};
 	STAGE_STR(L, a.name, name, "role name");
+	if (name[0] == '\0') {
+		return luaL_error(L, "role(): name is empty");
+	}
 	if (!lua_field_string(L, 2, "identity", a.identity, sizeof(a.identity))) {
 		return luaL_error(L, "role('%s', ...): 'identity' is required", name);
 	}
