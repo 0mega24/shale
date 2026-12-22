@@ -880,6 +880,10 @@ static void test_bad_item_is_skipped(void) {
 	    {"rule(\"x\", {opacity=\"half\"})", "opacity", NULL},
 	    {"rule(\"x\", {corner=-1})", "corner", NULL},
 	    {"rule(\"x\", {desktop=\"two words\"})", "desktop", NULL},
+	    {"rule(\"x\", {animation_curve=\"bogus\"})", "animation_curve", NULL},
+	    {"config(\"animation.curve\", \"bogus\")", "animation.curve", NULL},
+	    {"profile(\"x\", {open={curve=\"cubic-bezier(9,0,1,1)\"}})",
+	     "profile('x', ...) open: invalid curve", NULL},
 	    {"monitor(\"G:H:I\", {vrr=true, scale=1})", "monitor('G:H:I', ...): no field 'vrr'",
 	     NULL},
 	    {"monitor(\"G:H:I\", {mode=1920})", "mode", NULL},
@@ -967,10 +971,10 @@ static void test_live_items_stay(void) {
 	    "monitor(\"D:E:F\", {scale=99, transform=\"180\"})\n"
 	    "role(\"side\", {identity=\"D:E:F\", policy=\"bogus\"})\n"
 	    "group(\"g\", {side=1})\n"
-	    "profile(\"p\", {open={duration_ms=\"x\"}, close={duration_ms=73}})\n"
+	    "profile(\"p\", {open={duration_ms=\"x\"}, close={duration_ms=73, curve=\"bogus\"}})\n"
 	    "idle({{timeout_ms=500, action=\"dim\"}, {timeout_ms=\"x\", action=\"lock\"}})\n");
 	CHECK(!shale_lua_reload(&server));
-	CHECK(server.config_errors.count == 14);
+	CHECK(server.config_errors.count == 15);
 
 	struct shale_binding *b = shale_bindings_find(&server, "super+a");
 	CHECK(b != NULL && strcmp(b->command_argv[2], "live") == 0 && b->repeat_delay_ms == 70);
@@ -1010,7 +1014,7 @@ static void test_live_items_stay(void) {
 	CHECK(g != NULL && group_member_count(g) == 1);
 	struct shale_anim_profile_def def;
 	CHECK(shale_anim_profile_store_get(&server, "p", &def) && def.open.duration_ms == 71 &&
-	      def.close.duration_ms == 73);
+	      def.close.duration_ms == 73 && def.close.curve.kind == SHALE_CURVE_LINEAR);
 	CHECK(server.idle.entry_count == 2 && server.idle.entries[0].timeout_ms == 1000);
 
 	server.mon_head = NULL;

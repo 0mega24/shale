@@ -774,9 +774,10 @@ static int kind_field_item(lua_State *L) {
 		}
 		STAGE_STR(L, text, lua_tostring(L, 3), "curve");
 		struct shale_curve curve;
-		if (shale_curve_parse(text, &curve)) {
-			*(struct shale_curve *)out = curve;
+		if (!shale_curve_parse(text, &curve)) {
+			return luaL_error(L, "invalid curve '%s'", text);
 		}
+		*(struct shale_curve *)out = curve;
 		break;
 	}
 	case KIND_TRACKS:

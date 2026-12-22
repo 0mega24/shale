@@ -19,6 +19,7 @@ enum config_type {
 	CONFIG_OVERFLOW_POLICY, /* "float" only, until the F-14 decision */
 	CONFIG_CURSOR_SIZE,	/* integer 8 to 256 */
 	CONFIG_ACCEL_PROFILE,	/* "adaptive", "flat" or empty */
+	CONFIG_CURVE,		/* an animation curve, or empty */
 	CONFIG_BOOL_AUTO,	/* a boolean or "auto" */
 	CONFIG_STATE,		/* rule state */
 	CONFIG_LAYER,		/* rule layer */
@@ -103,7 +104,7 @@ static const struct default_kv defaults[] = {
     {"animation.resize", "0", CONFIG_INT},
     {"animation.workspace", "0", CONFIG_INT},
     {"animation.profile", "default", CONFIG_STRING},
-    {"animation.curve", "", CONFIG_STRING},
+    {"animation.curve", "", CONFIG_CURVE},
     {"scratchpad.spawn_command", "alacritty --class=shale-scratch", CONFIG_STRING},
     {"scratchpad.default", "", CONFIG_STRING},
     {"scratch.width_ratio", "0.5", CONFIG_DOUBLE},
@@ -211,7 +212,7 @@ static const struct rule_option {
     {"blur_ignore_transparent", CONFIG_BOOL},
     {"dim_inactive", CONFIG_DOUBLE},
     {"animation", CONFIG_STRING},
-    {"animation_curve", CONFIG_STRING},
+    {"animation_curve", CONFIG_CURVE},
 };
 
 /* Keys with a name part chosen at runtime; their values are free text. */
@@ -298,6 +299,10 @@ static bool value_fits(enum config_type type, const char *value) {
 		size_t len = strlen(value);
 		return value[0] == '#' && (len == 7 || len == 9) &&
 		       is_hex_digits(value + 1, len - 1);
+	}
+	case CONFIG_CURVE: {
+		struct shale_curve curve;
+		return value[0] == '\0' || shale_curve_parse(value, &curve);
 	}
 	case CONFIG_BOOL_AUTO:
 		return strcmp(value, "auto") == 0 || value_fits(CONFIG_BOOL, value);

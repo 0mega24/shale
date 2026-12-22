@@ -175,6 +175,8 @@ item keeps its live value on a reload, `wm -d` and `config_reload_error` list al
 the 2 s deadline and a memory error reject a file whole. A reload runs the last good text of a module
 that broke. At startup an error in a module costs only that module, also in a call like
 `require("rules").setup()`, because the owner's `init.lua` is only such lines.
+Rule options (shale-5fs), animation curves
+(shale-pgk) and integer ranges (shale-iie) are checked in the same schema and reported the same way.
 
 The dotfiles and shale are locked apart, so the same error must also show before a deploy. A new
 flag loads a config folder with the real loader, prints each error and exits before the commit. It

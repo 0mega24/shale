@@ -188,7 +188,8 @@ config error that names the line and skips the item; no value is cut. The
 `profile(name, definition)` recognizes the kinds `open`, `show`, `hide`,
 `close`, and `geometry`. Each kind table may contain `duration_ms`,
 `opacity_from`, `opacity_to`, `scale_from`, `offset_dx`, `offset_dy`, `curve`,
-and `tracks = {"opacity", "scale", "offset"}`.
+and `tracks = {"opacity", "scale", "offset"}`. A `curve` is `linear`, `ease-out` or
+`cubic-bezier(x1,y1,x2,y2)` with x1 and x2 from 0 to 1.
 
 The signature `profile(name, definition)` is frozen for v0.1 (decision
 2026-12-08). The first argument is a profile name, not a kind: one call sets any
