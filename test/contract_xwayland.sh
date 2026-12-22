@@ -86,6 +86,16 @@ wait_step() {
 
 xstep_start map wait-file "$go1" destroy
 wait_xstep yes "XStep never mapped"
+# shale-lv0: a tiled window gets the exact size of its tile, inside the border.
+xstep_fills() {
+	"$SHALEC_BIN" query --windows | python3 -c '
+import json, sys
+w = next(w for w in json.load(sys.stdin) if w["app_id"] == "XStep")
+r, c, b = w["rectangle"], w["content_size"], 2 * int(sys.argv[1])
+sys.exit((r["width"] - b, r["height"] - b) != (c["width"], c["height"]))' "$("$SHALEC_BIN" config border_width)"
+}
+wait_until "x11 steps: tiled XStep does not fill its tile" 5 xstep_fills ||
+	"$SHALEC_BIN" query --windows >&2
 touch "$go1"
 wait "$steps_pid" || fail "x11 steps exited with an error: $(cat "$XSTEP_LOG")"
 wait_xstep no "XStep stayed after destroy"

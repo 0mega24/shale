@@ -2340,7 +2340,8 @@ void shale_toplevel_request_tiled_size(struct shale_toplevel *toplevel, int widt
 	toplevel->last_requested_tiled_h = height;
 	toplevel->last_reasserted_tiled_w = width;
 	toplevel->last_reasserted_tiled_h = height;
-	if (!changed) {
+	/* Only the commit of an xdg_toplevel sends the second step: X11 gets the size at once. */
+	if (!changed || toplevel->xdg_toplevel == NULL) {
 		toplevel->tiled_wiggle_pending = false;
 		shale_toplevel_set_size(toplevel, width, height);
 		return;
