@@ -21,6 +21,7 @@ cat >"$tmp/home/.config/shale/init.lua" <<EOF
 require("look")
 autostart("touch $tmp/autostarted")
 config("window_gap_inner", os.getenv("DBUS_SESSION_BUS_ADDRESS"):find("outer") and 1 or 2)
+os.execute('echo "\$DBUS_SESSION_BUS_ADDRESS" >$tmp/bus')
 idle({{timeout_ms = 200, action = "touch $tmp/idled"}})
 EOF
 unset XDG_CONFIG_HOME DISPLAY SHALE_SOCKET
@@ -42,14 +43,19 @@ sleep 1
 [ -d "$tmp/run/shale-nested/app" ] || fail "the config of other programs is not linked"
 [ ! -e "$tmp/autostarted" ] || fail "autostart ran in a nested session"
 [ ! -e "$tmp/idled" ] || fail "an idle action ran in a nested session"
-# A signal to the script ends the nested shale too.
+bus_alive() {
+	DBUS_SESSION_BUS_ADDRESS=$(cat "$tmp/bus") dbus-send --session --print-reply \
+		--dest=org.freedesktop.DBus / org.freedesktop.DBus.GetId >/dev/null 2>&1
+}
+bus_alive || fail "the nested D-Bus session does not answer"
+# A signal to the script ends the nested shale and its D-Bus daemon too.
 kill "$pid"
 wait "$pid" 2>/dev/null || true
 pid=""
 i=0
-while "$SHALEC_BIN" config window_gap >/dev/null 2>&1; do
+while "$SHALEC_BIN" config window_gap >/dev/null 2>&1 || bus_alive; do
 	i=$((i + 1))
-	[ "$i" -lt 100 ] || fail "the nested shale outlived the script"
+	[ "$i" -lt 100 ] || fail "the nested shale or its D-Bus daemon outlived the script"
 	sleep 0.05
 done
 echo "run-session nested OK"
