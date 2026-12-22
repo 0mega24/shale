@@ -136,6 +136,16 @@ static void layer_surface_destroy(struct zwlr_layer_surface_v1 *surface) {
 			       WL_MARSHAL_FLAG_DESTROY);
 }
 
+static void frame_done(void *data, struct wl_callback *callback, uint32_t time) {
+	(void)time;
+	*(bool *)data = true;
+	wl_callback_destroy(callback);
+}
+
+static const struct wl_callback_listener frame_listener = {
+    .done = frame_done,
+};
+
 static void registry_global_remove(void *data, struct wl_registry *registry, uint32_t name) {
 	(void)data;
 	(void)registry;
@@ -287,14 +297,23 @@ int main(void) {
 
 	/* SHALE_LAYER_EMPTY_COMMITS=N: recommit N times, no new buffer (blur_cache_commits.sh). */
 	const char *empty_commits = getenv("SHALE_LAYER_EMPTY_COMMITS");
+	/* SHALE_LAYER_FRAMES: fill the output and draw frames on command (blur_cache_commits.sh).
+	 */
+	bool frame_mode = getenv("SHALE_LAYER_FRAMES") != NULL;
+	uint32_t anchor = ZWLR_LAYER_SURFACE_V1_ANCHOR_TOP | ZWLR_LAYER_SURFACE_V1_ANCHOR_LEFT |
+			  ZWLR_LAYER_SURFACE_V1_ANCHOR_RIGHT;
+	int32_t zone = (int32_t)height;
+	if (frame_mode) {
+		anchor |= ZWLR_LAYER_SURFACE_V1_ANCHOR_BOTTOM;
+		height = 0;
+		zone = -1;
+	}
 	struct zwlr_layer_surface_v1 *layer_surface =
 	    layer_shell_get_layer_surface(layer_shell, surface, output, layer, "shale-layer-smoke");
 	layer_surface_add_listener(layer_surface, &layer_surface_listener, NULL);
 	layer_surface_set_size(layer_surface, 0, height);
-	layer_surface_set_anchor(layer_surface, ZWLR_LAYER_SURFACE_V1_ANCHOR_TOP |
-						    ZWLR_LAYER_SURFACE_V1_ANCHOR_LEFT |
-						    ZWLR_LAYER_SURFACE_V1_ANCHOR_RIGHT);
-	layer_surface_set_exclusive_zone(layer_surface, (int32_t)height);
+	layer_surface_set_anchor(layer_surface, anchor);
+	layer_surface_set_exclusive_zone(layer_surface, zone);
 	wl_surface_commit(surface);
 
 	while (!configured && wl_display_dispatch(display) != -1) {
@@ -343,6 +362,27 @@ int main(void) {
 	wl_display_roundtrip(display);
 	printf("mapped\n");
 	fflush(stdout);
+	/* "frames N FULL", as in headless_client.c: N frames, each with an 8x16 or a full damage.
+	 */
+	int frames, full;
+	while (frame_mode && scanf(" frames %d %d", &frames, &full) == 2) {
+		for (int i = 0; i < frames; i++) {
+			bool done = false;
+			wl_callback_add_listener(wl_surface_frame(surface), &frame_listener, &done);
+			wl_surface_attach(surface, buffer, 0, 0);
+			if (full) {
+				wl_surface_damage_buffer(surface, 0, 0, (int)configured_width,
+							 (int)configured_height);
+			} else {
+				wl_surface_damage_buffer(surface, 100, 80, 8, 16);
+			}
+			wl_surface_commit(surface);
+			while (!done && wl_display_dispatch(display) != -1) {
+			}
+		}
+		printf("frames done %d\n", frames);
+		fflush(stdout);
+	}
 	struct wl_buffer *next = NULL;
 	if (empty_commits != NULL) {
 		/* Each step waits for a line on stdin, so the test reads the counters between them.
