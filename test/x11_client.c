@@ -257,6 +257,22 @@ static bool wait_extents(xcb_connection_t *c, xcb_window_t win, struct geometry 
 	return false;
 }
 
+/* An empty cursor, or none: the window then shows the cursor of the root window. */
+static void set_cursor(xcb_connection_t *c, xcb_window_t win, bool hidden) {
+	xcb_cursor_t cursor = XCB_CURSOR_NONE;
+	if (hidden) {
+		xcb_pixmap_t empty = xcb_generate_id(c);
+		xcb_gcontext_t gc = xcb_generate_id(c);
+		xcb_rectangle_t pixel = {0, 0, 1, 1};
+		cursor = xcb_generate_id(c);
+		xcb_create_pixmap(c, 1, empty, win, 1, 1);
+		xcb_create_gc(c, gc, empty, 0, NULL); /* the default foreground is 0 */
+		xcb_poly_fill_rectangle(c, empty, gc, 1, &pixel);
+		xcb_create_cursor(c, cursor, empty, empty, 0, 0, 0, 0, 0, 0, 0, 0);
+	}
+	xcb_change_window_attributes(c, win, XCB_CW_CURSOR, &cursor);
+}
+
 /* Owns the clipboard until one client has read text (up to 10 s). The NUL goes along, as in
  * desktop_protocol_client. */
 static bool copy_text(xcb_connection_t *c, xcb_window_t win, const char *text) {
@@ -378,6 +394,15 @@ static int run_steps(xcb_connection_t *c, xcb_screen_t *screen, int argc, char *
 		} else if (strcmp(step, "paste") == 0) {
 			ok = *a != '\0' && paste_text(c, win, a);
 			i++;
+		} else if (strcmp(step, "hide-cursor") == 0 || strcmp(step, "show-cursor") == 0) {
+			set_cursor(c, win, step[0] == 'h');
+		} else if (strcmp(step, "warp") == 0) {
+			ok = parse_int(a, &x) && parse_int(b, &y);
+			i += 2;
+			if (ok) {
+				xcb_warp_pointer(c, XCB_NONE, win, 0, 0, 0, 0, (int16_t)x,
+						 (int16_t)y);
+			}
 		} else if (strcmp(step, "sleep") == 0) {
 			ok = parse_int(a, &x) && x >= 0;
 			i++;

@@ -1301,6 +1301,7 @@ void shale_seat_cursor_configure(struct shale_server *server) {
 		wlr_cursor_set_xcursor(server->cursor, server->cursor_mgr, "default");
 		wlr_xcursor_manager_destroy(old);
 	}
+	shale_xwayland_set_root_cursor(server);
 }
 
 void shale_seat_init(struct shale_server *server) {

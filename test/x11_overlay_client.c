@@ -63,6 +63,15 @@ int main(void) {
 		free(type);
 		free(utility);
 	}
+	/* The test counts the pixels under the pointer: an empty cursor keeps them all visible. */
+	xcb_pixmap_t empty = xcb_generate_id(c);
+	xcb_gcontext_t gc = xcb_generate_id(c);
+	xcb_cursor_t cursor = xcb_generate_id(c);
+	xcb_create_pixmap(c, 1, empty, w, 1, 1);
+	xcb_create_gc(c, gc, empty, 0, NULL); /* the default foreground is 0 */
+	xcb_poly_fill_rectangle(c, empty, gc, 1, &(xcb_rectangle_t){0, 0, 1, 1});
+	xcb_create_cursor(c, cursor, empty, empty, 0, 0, 0, 0, 0, 0, 0, 0);
+	xcb_change_window_attributes(c, w, XCB_CW_CURSOR, &cursor);
 	xcb_map_window(c, w);
 	xcb_flush(c);
 	puts("ready");

@@ -1800,6 +1800,7 @@ bool shale_rule_match_layer_option(struct shale_server *server, const char *name
 				   const char *key, char *out, size_t out_len);
 
 bool shale_xwayland_update(struct shale_server *server);
+void shale_xwayland_set_root_cursor(struct shale_server *server);
 void shale_xwayland_finish(struct shale_server *server);
 
 void shale_lua_init(struct shale_server *server);

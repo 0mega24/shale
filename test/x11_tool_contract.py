@@ -4,6 +4,7 @@ import json
 import re
 import subprocess
 import time
+from pathlib import Path
 from desktop_session import DesktopSession, wait_until
 try:
     import PIL  # noqa: F401 -- DesktopSession.capture needs Pillow
@@ -50,6 +51,9 @@ with DesktopSession(input_first=False, config='config("corner.radius", 0)\nconfi
     command('button 1')
     command('button 0')
     wait(lambda: 'tool-click 10 10' in overlay_log.read_text())
+    # shale-bf9.16: the client sets no cursor, so Xwayland shows the one of the root window.
+    green_pixels('pointer', lambda n: 0 < n < 200 * 120)
+    command('move 600 400 3840 720')
     green_pixels('clicked', lambda n: n == 200 * 120)
     def ipc(*args):
         return subprocess.check_output([env['SHALEC_BIN'], *args], env=env, text=True)
@@ -108,6 +112,7 @@ with DesktopSession(input_first=False, config='config("corner.radius", 0)\nconfi
     subprocess.run(['xdotool', 'windowactivate', tool_xid], env=env, check=True)
     time.sleep(.1)  # nothing happens: activation must not clear urgent, so there is no state to wait for
     assert 'urgent' not in json.loads(ipc('query', '-n', tool_window['id'], '-T'))['root']['flags'], ipc('query', '--windows')
+    command('move 600 400 3840 720')
     # Dynamic explicit rules override Motif and can be removed again.
     ipc('rule', '-a', '*', 'border=on')
     green_pixels('forced-border', lambda n: n > 0)
@@ -156,6 +161,28 @@ with DesktopSession(input_first=False, config='config("corner.radius", 0)\nconfi
                desc=lambda: 'borderless scratchpad %s, bordered was %s' %
                (xgeometry(parent_xid), (x, y, w, h)))
     ipc('rule', '-r', 'all')
+    # shale-bf9.16, what a game does: hide the cursor and warp it, which makes Xwayland lock the
+    # pointer. The pointer stays hidden and comes back with the menu.
+    go = [str(s.path/name) for name in ('go-hide', 'go-show', 'go-end')]
+    game, game_log = s.start([env['X11_CLIENT_BIN'], 'override-redirect', 'on', 'move', '1400', '300', 'map',
+                              'wait-file', go[0], 'hide-cursor', 'warp', '100', '60',
+                              'wait-file', go[1], 'show-cursor', 'wait-file', go[2]], 'game')
+    def pointer_shown(label, shown):
+        """The game window is one color, so a second color near the pointer is the cursor."""
+        wait_until(lambda: (len(s.capture(label).crop((1490, 350, 1530, 390)).getcolors()) > 1) == shown,
+                   desc=lambda: '%s: pointer shown=%s' % (label, shown))
+    wait(lambda: 'step map' in game_log.read_text())
+    command('move 1500 360 3840 720')
+    pointer_shown('game-menu', True)
+    Path(go[0]).touch()
+    wait(lambda: 'step warp' in game_log.read_text())
+    pointer_shown('game-play', False)
+    command('move 1505 365 3840 720')
+    pointer_shown('game-play-motion', False)
+    Path(go[1]).touch()
+    pointer_shown('game-menu-again', True)
+    Path(go[2]).touch()
+    assert game.wait(timeout=5) == 0, game_log.read_text()
     assert overlay.poll() is None
     print('PASS: fixed client hints, partial configure positions, dynamic Motif/frame extents; '
           '24000 unrounded content pixels and exact corner/interior pointer delivery; rule override/removal; '
