@@ -618,6 +618,7 @@ struct shale_overview {
 	float dim_alpha;
 	bool reverse;
 	bool action_pending;
+	bool pending_by_pointer;
 	uint32_t pending_node_id;
 	uint32_t pending_desktop_id;
 	xkb_keysym_t release_key;
@@ -831,6 +832,11 @@ struct shale_server {
 	struct shale_node *resize_fence_v;
 	struct shale_node *resize_fence_h;
 	double tiled_grab_x, tiled_grab_y;
+
+	struct wl_event_source *pointer_follow_idle;
+	const struct shale_toplevel *pointer_follow_toplevel;
+	uint32_t pointer_follow_monitor_id;
+	bool pointer_follow_by_pointer;
 
 	struct wlr_scene_rect *tiled_move_preview;
 	struct shale_animation_state tiled_move_preview_anim;
@@ -1429,6 +1435,8 @@ void shale_toplevel_start_geometry_animation(struct shale_toplevel *toplevel, st
  * active. Use it as the origin when retargeting an animation. */
 struct wlr_box shale_toplevel_current_animated_box(struct shale_toplevel *toplevel,
 						   struct wlr_box fallback);
+/* The outer box a window has, or moves to while it animates. */
+struct wlr_box shale_toplevel_rest_box(struct shale_toplevel *toplevel);
 void shale_toplevel_start_show_animation(struct shale_toplevel *toplevel);
 void shale_toplevel_start_hide_animation(struct shale_toplevel *toplevel,
 					 void (*on_complete)(struct shale_toplevel *toplevel,
@@ -1483,6 +1491,9 @@ void shale_rule_effects_reapply_all(struct shale_server *server);
 void shale_input_init(struct shale_server *server);
 void shale_input_add_device(struct shale_server *server, struct wlr_input_device *device);
 void shale_input_finish(struct shale_server *server);
+/* Whether a pointer button, or a touch or pen press that emulates one, is held. */
+bool shale_input_press_held(struct shale_server *server);
+bool shale_touch_press_held(struct shale_server *server);
 void shale_touch_new_input(struct shale_server *server, struct wlr_input_device *device);
 void shale_tablet_new_input(struct shale_server *server, struct wlr_input_device *device);
 
@@ -1506,6 +1517,10 @@ void shale_reset_cursor_mode(struct shale_server *server);
 /* Gives pointer focus to the surface under the cursor after the scene changed
  * without pointer motion, so a hidden surface keeps no focus or constraint. */
 void shale_pointer_rebase(struct shale_server *server);
+/* Call after a change of the focused window or monitor. When the current event is done, the
+ * pointer moves there as pointer_follows_focus and pointer_follows_monitor say, unless a
+ * pointer, touch or pen (by_pointer) made the change. */
+void shale_pointer_follow(struct shale_server *server, bool by_pointer);
 struct shale_toplevel *shale_desktop_toplevel_at(struct shale_server *server, double lx, double ly,
 						 struct wlr_surface **surface, double *sx,
 						 double *sy);

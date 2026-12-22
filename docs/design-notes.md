@@ -277,8 +277,8 @@ What the code does today for each event that moves keyboard focus or the focused
 (`server->mon`, read through `shale_focused_monitor`). Owner decisions (shale-fve.1, 2026-12-08 and
 2026-12-09): close focuses the most recently used window on the desktop, tiled or floating; a new
 window without a rule opens on the focused monitor, not the pointer's; the keys
-`focus_follows_pointer`, `pointer_follows_focus` and `pointer_follows_monitor` are added, each off
-by default (shale-fve.7).
+`focus_follows_pointer`, `pointer_follows_focus` and `pointer_follows_monitor` exist, each off by
+default (shale-fve.7).
 
 Every hotplug path and group activation ends in `shale_refocus`. The focused window is the
 authority: while a live monitor shows it, it keeps the keyboard and its monitor is the focused one.
@@ -299,12 +299,19 @@ keyboard keeps it.
 | New window, no rule | The new window, when the focused desktop is visible. | Unchanged: the window opens on the focused monitor's desktop. Matches the decision. | `src/surface.c:shale_toplevel_map` (`mapped_from`, `shale_focused_desktop`) |
 | New window, rule `monitor` or `desktop` that names another desktop | Unchanged: the new window does not take focus. With rule `follow`, the target desktop is focused and then the window. | Unchanged; with `follow`, the target's monitor | `src/surface.c:shale_toplevel_map` (`allow_focus`, `follow`), `rule_monitor`, `rule_desktop` |
 | New window with an exclusive layer surface focused | None: the activation waits until the layer releases keyboard focus. | Unchanged | `src/surface.c:shale_toplevel_activate_visible`; `src/layer.c:shale_layer_defer_activation` |
-| Layer surface with keyboard interactivity | The layer surface. The focused window is deactivated and remembered, and is restored when the layer releases focus (the desktop's focus node if the window is gone). | Unchanged. A surface without an output is placed on the focused monitor (shale-fve.5 sets one rule). | `src/layer.c:focus_layer`, `restore_layer_focus`, output choice near line 279 |
+| Layer surface with keyboard interactivity | The layer surface. The focused window is deactivated and remembered, and is restored when the layer releases focus (the desktop's focus node if the window is gone). | Unchanged. A surface without an output is placed on the focused monitor, as a new window is (`shale_focused_monitor`). | `src/layer.c:focus_layer`, `restore_layer_focus`, `output_for_layer_surface` |
 | Window asks for activation (xdg-activation, `_NET_ACTIVE_WINDOW`) | The window, when it is mapped and no exclusive layer holds focus; its desktop is made visible first. Otherwise the window is marked urgent only. | The monitor of the window's desktop | `src/surface.c:shale_toplevel_activate_visible`, `shale_toplevel_request_attention` |
-| Pointer moves to another monitor | Unchanged: motion alone changes nothing. This is the default of `focus_follows_pointer = off`. | Unchanged (`pointer_follows_monitor` off). | `src/seat.c` (cursor motion has no focus call) |
+| Pointer moves to another window or monitor | Unchanged. With `focus_follows_pointer`, the window the pointer enters; an empty area changes nothing. | Unchanged. With `focus_follows_pointer`, the monitor of the entered window. | `src/seat.c:process_cursor_motion` |
 | Pointer click on a window | That window; its desktop is made visible first. | The monitor of the window's desktop | `src/seat.c:server_cursor_button`, `shale_focus_toplevel`, `shale_desktop_note_focus` |
 | Pointer click on empty monitor area | The same window as a monitor switch, else none. | That monitor | `src/seat.c:server_cursor_button`; `src/monitor.c:shale_monitor_focus` |
 | Window dragged to another monitor or desktop | The dragged window. | The monitor that now holds it | `src/seat.c:shale_focus_moved_toplevel` |
+
+The pointer follows the focus in one step, `shale_pointer_follow`, which runs when the current event
+is done. A group activation or a `node -f` on a hidden desktop focuses several windows on the way;
+only the result counts. A focus change by pointer, touch or pen moves no pointer. Focus by pointer
+needs a motion that starts outside the window and ends in it. Both ends are looked up in the current
+scene, so a window that a layout change, an unlock or a pointer move put under the pointer does not
+take the focus at the next small motion. That is what stops a loop with all three keys on.
 
 ## Collapse merge
 

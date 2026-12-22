@@ -286,6 +286,7 @@ static void cursor_tablet_tool_tip(struct wl_listener *l, void *data) {
 	if (e->state == WLR_TABLET_TOOL_TIP_DOWN) {
 		shale_input_note_user_action(s);
 		if (top) {
+			shale_pointer_follow(s, true);
 			shale_focus_toplevel(top, shale_toplevel_surface(top));
 		}
 	}

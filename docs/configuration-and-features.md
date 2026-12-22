@@ -256,6 +256,9 @@ Ranges are still applied by the consumer through clamping.
 | `layout.min_window_height_ratio` | number | `0.10` | Output-relative height floor |
 | `bsp.overflow_policy` | enum | `float` | Reserved: no legal split always floats the window today; the key is not read yet |
 | `navigation.cross_monitor` | boolean | `false` | Allow unqualified directional focus to cross outputs |
+| `focus_follows_pointer` | boolean | `false` | The pointer gives keyboard focus to a window it enters |
+| `pointer_follows_focus` | boolean | `false` | A keyboard focus change moves the pointer to the center of the focused window |
+| `pointer_follows_monitor` | boolean | `false` | A monitor focus change moves the pointer to the center of that monitor |
 | `pointer_modifier` | modifier | `super` | `super`, `alt`/`mod1`, `ctrl`/`control`, `shift`, `mod2`–`mod5`, or `hyper` |
 | `pointer_action1` | enum | `move` | Modifier + button 1 action |
 | `pointer_action2` | enum | `resize_side` | Modifier + button 2 action |
@@ -267,6 +270,11 @@ Ranges are still applied by the consumer through clamping.
 | `pointer_move_preview_fade_duration_ms` | integer ms | `100` | Initial preview fade, clamped to 0–500 |
 | `pointer_move_preview_duration_ms` | integer ms | `120` | Preview geometry transition, clamped to 0–500 |
 | `move_step` | integer px | `20` | Distance `node -v DIR` moves a floating window |
+
+A click, a touch or a pen tap never moves the pointer, and a pointer that a focus change moved
+gives no focus. When the window and the monitor change together, `pointer_follows_focus` wins. The
+three keys do nothing while the session is locked, the Overview is open, or a button, a touch or pen
+drag, or a grab (a popup menu, a drag and drop) is held.
 
 Pointer actions other than `move`, `resize_side`, and `resize_corner` resolve
 to no action.
