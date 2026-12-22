@@ -1047,6 +1047,9 @@ static struct ipc_response exec_group(struct shale_server *server,
 			if (act->role_name[0] == '\0') {
 				return resp_err("role name is empty");
 			}
+			if (strchr(act->role_name, ':') != NULL) {
+				return resp_err("role name '%s' has a ':'", act->role_name);
+			}
 			struct shale_monitor_role *held =
 			    shale_monitor_role_find_by_name(server, act->role_name);
 			if (held != NULL && strcmp(shale_monitor_role_get_identity(held),

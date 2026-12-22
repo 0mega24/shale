@@ -294,7 +294,7 @@ EasyMotion: effects come from the `blur.*`, `shadow.*` and other effect keys,
 
 `role(name, options)` requires `identity`; `policy` is `park` (default),
 `collapse`, or `move_to_fallback`; `fallback` names another role. One role name
-cannot name two identities: the second declaration is skipped.
+cannot name two identities: the second declaration is skipped. A name with a `:` is skipped too.
 
 Example covering every Lua API:
 

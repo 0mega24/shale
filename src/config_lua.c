@@ -1137,6 +1137,9 @@ static int l_role(lua_State *L) {
 	if (name[0] == '\0') {
 		return luaL_error(L, "role(): name is empty");
 	}
+	if (strchr(name, ':') != NULL) {
+		return luaL_error(L, "role('%s', ...): name has a ':'", name);
+	}
 	if (!lua_field_string(L, 2, "identity", a.identity, sizeof(a.identity))) {
 		return luaL_error(L, "role('%s', ...): 'identity' is required", name);
 	}
@@ -2029,8 +2032,39 @@ static void check_keymap(struct shale_lua_pending *pending) {
 	}
 }
 
+/* The last value of an identity wins. Not while the file runs: a module that fails takes its
+ * values back. */
+static void drop_replaced(struct shale_lua_pending *pending) {
+	struct lua_pending_monitor *m, *mtmp, *mlast;
+	wl_list_for_each_safe(m, mtmp, &pending->monitors, link) {
+		wl_list_for_each_reverse(mlast, &pending->monitors, link) {
+			if (mlast->v.field == m->v.field &&
+			    strcmp(mlast->identity, m->identity) == 0) {
+				break;
+			}
+		}
+		if (mlast != m) {
+			wl_list_remove(&m->link);
+			free(m);
+		}
+	}
+	struct lua_pending_role *r, *rtmp, *rlast;
+	wl_list_for_each_safe(r, rtmp, &pending->roles, link) {
+		wl_list_for_each_reverse(rlast, &pending->roles, link) {
+			if (strcmp(rlast->identity, r->identity) == 0) {
+				break;
+			}
+		}
+		if (rlast != r) {
+			wl_list_remove(&r->link);
+			free(r);
+		}
+	}
+}
+
 /* The work that needs the whole file: live values for skipped items, and the keymap. */
 static void resolve_pending(struct shale_lua_pending *pending) {
+	drop_replaced(pending);
 	struct lua_pending_keep *k;
 	wl_list_for_each(k, &pending->keeps, link) {
 		k->fn(pending, k);
@@ -2109,6 +2143,14 @@ static void apply_monitor_profiles(struct shale_lua_pending *pending) {
 		shale_monitor_profile_apply_logical(server, profile_output);
 		if (profile_output->monitor != NULL) {
 			shale_monitor_profile_apply_desktops(server, profile_output->monitor);
+		}
+	}
+	for (struct shale_monitor *m = server->mon_head; m != NULL; m = m->next) {
+		const struct shale_monitor_profile_value *name = shale_monitor_profile_find(
+		    server, m->identity,
+		    &(struct shale_monitor_profile_value){.field = MON_PROFILE_NAME});
+		if (m->output == NULL && name != NULL) { /* parked: config_for sees the new name */
+			SHALE_STR_COPY(m->name, name->str);
 		}
 	}
 }
@@ -2190,7 +2232,8 @@ static void apply_pending(struct shale_lua_pending *pending) {
 		} else if (pending_declares_role(pending, scope)) {
 			shale_config_set_for_role(server, scope,
 						  (struct shale_config_kv){c->key, c->value}, true);
-		} else if (!shale_string_is_monitor_identity(scope)) {
+		} else if (c->where[0] != '\0' && !shale_string_is_monitor_identity(scope)) {
+			/* a kept value has no line: the error that kept it is reported */
 			char err[512];
 			snprintf(err, sizeof(err),
 				 "%sconfig_for('%s', ...): no such monitor, desktop, or role",

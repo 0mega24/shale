@@ -1864,6 +1864,8 @@ bool shale_config_set_for_desktop(struct shale_server *server, struct shale_desk
 				  struct shale_config_kv kv, bool from_lua);
 bool shale_config_set_for_role(struct shale_server *server, const char *role_name,
 			       struct shale_config_kv kv, bool from_lua);
+/* Moves the settings of the role. The names must differ. */
+void shale_config_rename_role(struct shale_server *server, const char *from, const char *to);
 double shale_config_get_double(struct shale_server *server, const char *key, double fallback);
 int shale_config_get_int(struct shale_server *server, const char *key, int fallback);
 bool shale_config_get_bool(struct shale_server *server, const char *key, bool fallback);
