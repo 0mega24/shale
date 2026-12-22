@@ -127,6 +127,22 @@ static bool rounded_box_contains(struct wlr_box box, double radius, struct shale
 	return dx * dx + dy * dy <= radius * radius;
 }
 
+/* The content box of the window at rest, in the layout. */
+static struct wlr_box rest_content_box(struct shale_toplevel *toplevel) {
+	struct wlr_box rest = shale_toplevel_rest_box(toplevel);
+	int bw = shale_toplevel_border_width(toplevel);
+	struct wlr_scene_node *tree = &toplevel->scene_tree->node;
+	int tree_x, tree_y;
+	wlr_scene_node_coords(tree, &tree_x, &tree_y);
+	/* The rest box shares the parent space of the tree, which may itself move. */
+	return (struct wlr_box){
+	    .x = tree_x - tree->x + rest.x + bw,
+	    .y = tree_y - tree->y + rest.y + bw,
+	    .width = rest.width > bw * 2 ? rest.width - bw * 2 : 1,
+	    .height = rest.height > bw * 2 ? rest.height - bw * 2 : 1,
+	};
+}
+
 /* A scale animation stretches the buffer over the moving tile. Accept only points the content
  * covers at rest, so a pointer that enters now still hits it when the animation ends. */
 static bool rest_content_contains(struct wlr_scene_buffer *buffer, struct shale_toplevel *toplevel,
@@ -135,19 +151,9 @@ static bool rest_content_contains(struct wlr_scene_buffer *buffer, struct shale_
 	if (root == NULL) {
 		return false;
 	}
-	struct wlr_box rest = shale_toplevel_rest_box(toplevel);
-	int bw = shale_toplevel_border_width(toplevel);
-	struct wlr_scene_node *tree = &toplevel->scene_tree->node;
-	int tree_x, tree_y, buffer_x, buffer_y;
-	wlr_scene_node_coords(tree, &tree_x, &tree_y);
+	int buffer_x, buffer_y;
 	wlr_scene_node_coords(&buffer->node, &buffer_x, &buffer_y);
-	/* The rest box shares the parent space of the tree, which may itself move. */
-	struct wlr_box dest = {
-	    .x = tree_x - tree->x + rest.x + bw,
-	    .y = tree_y - tree->y + rest.y + bw,
-	    .width = rest.width > bw * 2 ? rest.width - bw * 2 : 1,
-	    .height = rest.height > bw * 2 ? rest.height - bw * 2 : 1,
-	};
+	struct wlr_box dest = rest_content_box(toplevel);
 	struct wlr_box geo = content_geometry(toplevel, root);
 	struct wlr_box content = {
 	    .x = dest.x + rest_pad(geo.width, dest.width),
@@ -182,6 +188,33 @@ static bool content_accepts_input(struct wlr_scene_buffer *buffer, double *sx, d
 	return content->accepts_input == NULL || content->accepts_input(buffer, sx, sy);
 }
 
+void shale_pointer_geometry_changed(struct shale_toplevel *toplevel) {
+	if (scale_animating(toplevel)) {
+		toplevel->server->pointer_rebase_due = true;
+	} else {
+		shale_pointer_rebase(toplevel->server);
+	}
+}
+
+/* Whether the client still has to draw at the size that it was told. */
+static bool awaits_size(struct shale_toplevel *toplevel, struct wlr_surface *surface) {
+	if (toplevel->xdg_toplevel != NULL) {
+		struct wlr_xdg_surface *xdg = toplevel->xdg_toplevel->base;
+		struct wlr_xdg_toplevel_configure *want = &toplevel->xdg_toplevel->scheduled;
+		return xdg->scheduled_serial != xdg->current.configure_serial && want->width > 0 &&
+		       (want->width != xdg->geometry.width || want->height != xdg->geometry.height);
+	}
+	return surface->current.width != toplevel->xwayland_surface->width ||
+	       surface->current.height != toplevel->xwayland_surface->height;
+}
+
+bool shale_toplevel_settles_at(struct shale_toplevel *top, double x, double y) {
+	struct wlr_surface *surface = shale_toplevel_surface(top);
+	struct wlr_box box = rest_content_box(top);
+	return surface != NULL && wlr_box_contains_point(&box, x, y) &&
+	       (scale_animating(top) || awaits_size(top, surface));
+}
+
 static void content_committed(struct wl_listener *listener, void *data) {
 	(void)data;
 	struct content_surface *content = wl_container_of(listener, content, commit);
@@ -190,6 +223,7 @@ static void content_committed(struct wl_listener *listener, void *data) {
 	 * children. */
 	content->transform_valid = false;
 	shale_effects_apply_toplevel(content->toplevel);
+	shale_pointer_rebase_if_due(content->toplevel->server);
 }
 
 struct content_transform_ctx {
@@ -261,6 +295,10 @@ static void apply_content_surface(struct wlr_surface *surface, int sx, int sy, v
 	    wlr_box_equal(&content->clip, &clip) && wlr_fbox_equal(&content->source, &source) &&
 	    content->transform == surface->current.transform && content->radius == ctx->radius) {
 		return;
+	}
+	if (!wlr_box_equal(&content->transform_box, &box) ||
+	    !wlr_box_equal(&content->clip, &clip)) {
+		shale_pointer_geometry_changed(ctx->toplevel);
 	}
 	shale_scene_buffer_restore_clip(buffer);
 	content->transform_valid = true;
@@ -421,7 +459,7 @@ static void animation_apply_box(struct shale_toplevel *toplevel, struct wlr_box 
 	if (box.height > bw * 2) {
 		height = box.height - bw * 2;
 	}
-	wlr_scene_node_set_position(&toplevel->scene_tree->node, box.x + bw, box.y + bw);
+	shale_toplevel_set_position(toplevel, box.x + bw, box.y + bw);
 	sync_toplevel_content(toplevel, width, height);
 	bool focused = shale_toplevel_is_focused(toplevel->server, toplevel);
 	shale_border_update_box(toplevel, box, focused,
@@ -478,6 +516,7 @@ static void animation_apply_one(struct shale_toplevel *toplevel, uint32_t now, b
 
 	if (done) {
 		shale_toplevel_finish_animation(toplevel);
+		shale_pointer_rebase_if_due(toplevel->server);
 	} else {
 		*any_active = true;
 	}

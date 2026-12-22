@@ -89,6 +89,7 @@ static void tool_out(struct shale_tablet_tool *t) {
 	}
 	t->fallback_buttons = 0;
 	t->fallback_down = t->fallback = false;
+	shale_pointer_rebase_if_due(t->server);
 	if (t->tablet) {
 		pads_focus(t, NULL);
 	}
@@ -297,6 +298,7 @@ static void cursor_tablet_tool_tip(struct wl_listener *l, void *data) {
 						   : WL_POINTER_BUTTON_STATE_RELEASED);
 		t->fallback_down = e->state == WLR_TABLET_TOOL_TIP_DOWN;
 		wlr_seat_pointer_notify_frame(s->seat);
+		shale_pointer_rebase_if_due(s);
 	} else if (t->tool_v2) {
 		if (e->state == WLR_TABLET_TOOL_TIP_DOWN) {
 			wlr_tablet_v2_tablet_tool_notify_down(t->tool_v2);
@@ -332,6 +334,7 @@ static void cursor_tablet_tool_button(struct wl_listener *l, void *data) {
 						   ? WL_POINTER_BUTTON_STATE_PRESSED
 						   : WL_POINTER_BUTTON_STATE_RELEASED);
 		wlr_seat_pointer_notify_frame(s->seat);
+		shale_pointer_rebase_if_due(s);
 	} else if (t->tool_v2) {
 		wlr_tablet_v2_tablet_tool_notify_button(
 		    t->tool_v2, e->button,

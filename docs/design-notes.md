@@ -338,6 +338,14 @@ needs a motion that starts outside the window and ends in it. Both ends are look
 scene, so a window that a layout change, an unlock or a pointer move put under the pointer does not
 take the focus at the next small motion. That is what stops a loop with all three keys on.
 
+A window that moves or changes its size under a still pointer gets the pointer at its new place in
+one step too, `shale_pointer_rebase`, however many windows moved. It moves no focus. The lookup
+waits, and the last window keeps the pointer if it is still shown, in two cases. While a button is
+held, it waits for the release: the window that got the press must get its release too. While the
+window that will be under the pointer still moves (an X11 window: until X has moved it too) or has
+not drawn its new size, it waits for that: a pointer that stays inside a window gets no leave, which
+would also end a pointer lock. A lookup that waits runs before a press.
+
 ## Collapse merge
 
 A collapse grafts the role desktop's tiled root into the group peer as one split, so the windows

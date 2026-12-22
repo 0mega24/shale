@@ -18,6 +18,7 @@
  * remains the target while the finger moves. */
 struct shale_touch_point {
 	struct wl_list link; /* server->touch_points */
+	struct shale_server *server;
 	int32_t touch_id;
 	struct wlr_surface *surface; /* NULL when contact began off-surface */
 	double origin_lx, origin_ly; /* surface origin in layout coordinates */
@@ -76,7 +77,16 @@ static struct shale_touch_point *touch_point_find(struct shale_server *server, i
 	return NULL;
 }
 
+/* A drag holds the pointer button, so each end of the contact releases it. */
 static void touch_point_destroy(struct shale_touch_point *point) {
+	struct shale_server *server = point->server;
+	if (point->mode == SHALE_TOUCH_CONTACT_DRAGGING) {
+		wlr_seat_pointer_notify_button(server->seat, shale_now_msec(), BTN_LEFT,
+					       WL_POINTER_BUTTON_STATE_RELEASED);
+		wlr_seat_pointer_notify_frame(server->seat);
+		wlr_seat_pointer_clear_focus(server->seat);
+		shale_pointer_rebase_if_due(server);
+	}
 	wl_list_remove(&point->link);
 	wl_list_remove(&point->surface_destroy.link);
 	free(point);
@@ -194,6 +204,7 @@ static void cursor_touch_down(struct wl_listener *listener, void *data) {
 	    shale_desktop_toplevel_at(server, lx, ly, &surface, &sx, &sy);
 
 	struct shale_touch_point *point = shale_xcalloc(1, sizeof(*point));
+	point->server = server;
 	point->touch_id = event->touch_id;
 	point->surface = surface;
 	point->origin_lx = lx - sx;
@@ -307,23 +318,15 @@ static void cursor_touch_up(struct wl_listener *listener, void *data) {
 			wlr_seat_touch_notify_up(server->seat, event->time_msec, event->touch_id);
 		}
 		break;
-	case SHALE_TOUCH_CONTACT_DRAGGING:
-		wlr_seat_pointer_notify_button(server->seat, event->time_msec, BTN_LEFT,
-					       WL_POINTER_BUTTON_STATE_RELEASED);
-		wlr_seat_pointer_notify_frame(server->seat);
-		wlr_seat_pointer_clear_focus(server->seat);
-		break;
 	case SHALE_TOUCH_CONTACT_PENDING:
 		if (point->surface != NULL) {
 			double sx = point->last_lx - point->origin_lx;
 			double sy = point->last_ly - point->origin_ly;
 			touch_point_press(server, point, event->time_msec, sx, sy);
-			wlr_seat_pointer_notify_button(server->seat, event->time_msec, BTN_LEFT,
-						       WL_POINTER_BUTTON_STATE_RELEASED);
-			wlr_seat_pointer_notify_frame(server->seat);
-			wlr_seat_pointer_clear_focus(server->seat);
+			point->mode = SHALE_TOUCH_CONTACT_DRAGGING;
 		}
 		break;
+	case SHALE_TOUCH_CONTACT_DRAGGING:
 	case SHALE_TOUCH_CONTACT_IGNORED:
 		break;
 	}
@@ -349,11 +352,6 @@ static void cursor_touch_cancel(struct wl_listener *listener, void *data) {
 		}
 		break;
 	case SHALE_TOUCH_CONTACT_DRAGGING:
-		wlr_seat_pointer_notify_button(server->seat, event->time_msec, BTN_LEFT,
-					       WL_POINTER_BUTTON_STATE_RELEASED);
-		wlr_seat_pointer_notify_frame(server->seat);
-		wlr_seat_pointer_clear_focus(server->seat);
-		break;
 	case SHALE_TOUCH_CONTACT_PENDING:
 	case SHALE_TOUCH_CONTACT_IGNORED:
 		break;

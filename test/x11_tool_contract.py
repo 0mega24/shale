@@ -56,6 +56,7 @@ with s:
     overlay, overlay_log = s.start([env['X11_CLIENT_BIN']], 'overlay')
     wait(lambda: 'tool-ready' in overlay_log.read_text())
     s.start_input()
+    command('move 600 400 3840 720')  # else the cursor covers a part of the palette
     green_pixels('before', lambda n: n == 200 * 120)
     # Input at the top-left pixel catches an invisible rounded clip or
     # stale frame/content offset that a rectangle-only assertion misses.
@@ -200,6 +201,16 @@ with s:
     ipc('node', tool_window['id'], '-v', '-20', '0')
     wait_x(80)
     assert overlay_log.read_text().count('parent-raised') == raised, 'the click raised the parent'
+    # shale-6lb: the palette moves itself under the still pointer, where no window was.
+    command('move 1150 300 3840 720')
+    subprocess.run(['xdotool', 'windowmove', tool_xid, '1090', '245'], env=env, check=True)
+    wait_x(1090)
+    time.sleep(.4)  # the geometry animation (~200 ms) has no observable end
+    command('button 1')
+    command('button 0')
+    wait(lambda: 'tool-click 60 55' in overlay_log.read_text())
+    subprocess.run(['xdotool', 'windowmove', tool_xid, '80', '90'], env=env, check=True)
+    wait_x(80)
     # A scratchpad window keeps its 2 px border inset; with no border it fills the whole box.
     def xgeometry(xid):
         values = dict(line.split('=') for line in xdotool_geometry(xid).splitlines())

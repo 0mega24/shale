@@ -28,6 +28,7 @@ with DesktopSession(config, directory=os.environ.get("SHALE_CAPTURE_DEBUG")) as 
     session.wait(lambda: 'DesktopPattern' in session.ipc('query', '--windows'))
     (session.path/'pattern-go').touch()
     session.wait(lambda: 'pattern-ready' in log.read_text())
+    session.input('move 3000 600 3840 720')  # else the cursor shows on the pattern
     time.sleep(.6)
     before = session.capture('desktop')
     print('pattern windows', session.ipc('query', '--windows'))

@@ -98,7 +98,7 @@ static void position_entry(struct shale_server *server, struct shale_toplevel *t
 	if (box.height > bw * 2) {
 		client_h = box.height - bw * 2;
 	}
-	wlr_scene_node_set_position(&toplevel->scene_tree->node, box.x + bw, box.y + bw);
+	shale_toplevel_set_position(toplevel, box.x + bw, box.y + bw);
 	shale_toplevel_set_size(toplevel, client_w, client_h);
 	shale_border_update_box(toplevel, box, focused, false, false);
 	shale_effects_apply_toplevel(toplevel);
