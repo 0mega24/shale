@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""focus_follows_pointer, pointer_follows_focus and pointer_follows_monitor (shale-fve.7).
+"""focus_follows_pointer, pointer_follows_focus and pointer_follows_monitor (shale-fve.7), and the
+monitor of a new window and of a layer surface without an output (shale-fve.5).
 
 Two headless outputs side by side: A | B tiled on the west one, C alone on the east one. The
 pointer position is read from a capture: only the cursor image has white pixels.
@@ -79,6 +80,15 @@ with session:
     # A window takes the pointer once its frame is drawn.
     session.wait(lambda: all(session.capture('drawn').getpixel((x, 200)) != (0, 0, 0)
                              for x in (200, 840, 1480)))
+
+    # The pointer is still on the west monitor: the focused monitor gets what names no output.
+    assert windows()['C']['monitor']['name'] == east, windows()['C']
+    layer, _ = session.start([session.env['LAYER_SHELL_CLIENT_BIN']], 'layer')
+    session.wait(lambda: windows()['C']['rectangle']['y'] == 32)
+    assert windows()['A']['rectangle']['y'] == 0, windows()['A']
+    layer.terminate()
+    session.wait(lambda: windows()['C']['rectangle']['y'] == 0)
+
     center = {'A': (WIDTH // 4, HEIGHT // 2), 'B': (WIDTH * 3 // 4, HEIGHT // 2),
               'C': (WIDTH * 3 // 2, HEIGHT // 2)}
 
