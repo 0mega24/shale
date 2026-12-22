@@ -604,6 +604,10 @@ static void clamp_floating_toplevel(struct shale_server *server, struct shale_to
 		n->rectangle.y = clamp_axis(n->rectangle.y, n->rectangle.height, dest_box.y,
 					    dest_box.y + dest_box.height);
 	}
+	/* A maximized window takes the new monitor's size, not only a place on it. */
+	if (toplevel->maximized) {
+		shale_toplevel_update_window_state(toplevel);
+	}
 	if (toplevel->scene_tree != NULL) {
 		shale_toplevel_apply_outer_box(toplevel, n->rectangle);
 		shale_border_update(toplevel, server->seat != NULL &&
@@ -1045,6 +1049,7 @@ bool shale_desktop_move_to_monitor(struct shale_server *server, struct shale_des
 	if (was_focused_monitor) {
 		server->mon = src;
 	}
+	clamp_desktop_floating_toplevels(server, dest);
 	shale_tree_relayout_monitor(server, src);
 	shale_tree_relayout_monitor(server, dest);
 	return true;
@@ -1135,6 +1140,8 @@ bool shale_desktop_swap(struct shale_server *server, struct shale_desktop *a,
 	b->monitor = ma;
 	set_desktop_visible(server, a, mb->desk == a);
 	set_desktop_visible(server, b, ma->desk == b);
+	clamp_desktop_floating_toplevels(server, ma);
+	clamp_desktop_floating_toplevels(server, mb);
 	shale_tree_relayout_monitor(server, ma);
 	if (mb != ma) {
 		shale_tree_relayout_monitor(server, mb);
