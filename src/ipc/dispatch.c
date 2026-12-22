@@ -180,7 +180,7 @@ static const char *presel_refusal(struct shale_server *server, struct shale_node
 static struct ipc_response exec_node(struct shale_server *server,
 				     const struct ipc_node_command *cmd) {
 	struct shale_node *target = ipc_selector_resolve_node(server, &cmd->target);
-	const uint32_t target_id = target != NULL ? target->id : 0;
+	uint32_t target_id = target != NULL ? target->id : 0;
 	const char *refusal;
 
 	for (int i = 0; i < cmd->action_count; i++) {
@@ -347,6 +347,7 @@ static struct ipc_response exec_node(struct shale_server *server,
 			shale_tree_swap_clients(server, target, other);
 			if (moved != NULL && moved->node != NULL) {
 				target = moved->node;
+				target_id = target->id;
 				shale_focus_toplevel(moved, shale_toplevel_surface(moved));
 			}
 			emit_node_event(server, EVENT_NODE_SWAP, target);
@@ -534,6 +535,7 @@ static struct ipc_response exec_node(struct shale_server *server,
 			}
 			shale_focus_moved_toplevel(server, moved);
 			target = moved->node;
+			target_id = target->id;
 			emit_node_geometry(server, target);
 			break;
 		}
@@ -567,6 +569,7 @@ static struct ipc_response exec_node(struct shale_server *server,
 			}
 			shale_focus_moved_toplevel(server, moved);
 			target = moved->node;
+			target_id = target->id;
 			emit_node_geometry(server, target);
 			break;
 		}

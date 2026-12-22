@@ -452,6 +452,15 @@ sys.exit(0 if any(w["id"] == sys.argv[1] and str(w["visible"]).lower() == sys.ar
 			windowed_count_is 2 || fail "node $action on a preselected window lost a window"
 			tree_lacks '"client":null' || fail "node $action left the preselected space behind"
 		done
+		"$SHALEC_BIN" node -D last west >/dev/null 2>&1 # or it is there already
+		for action in "-v east" "-s last" "-D last"; do # the next action is for the same window
+			# shellcheck disable=SC2086
+			"$SHALEC_BIN" node $action -g marked=on || fail "node $action -g marked=on failed"
+			"$SHALEC_BIN" query -N -n focused.marked >/dev/null || fail "node $action -g marked=on marked another window"
+			for id in focused last; do
+				"$SHALEC_BIN" node "$id" -g marked=off || fail "node $id -g marked=off after 'node $action' failed"
+			done
+		done
 		"$SHALEC_BIN" node -p west || fail "node -p west before 'node -s west' failed"
 		EXPECT_FAIL_CONTAINS="no matching node to swallow into"
 		expect_fail "node -n into the window's own preselected space" "$SHALEC_BIN" node -n west
