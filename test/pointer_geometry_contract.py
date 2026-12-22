@@ -273,8 +273,9 @@ with session:
     session.wait(lambda: 'M' not in windows())
     session.ipc('config', 'animation.profile', 'moving')
     move(600, 100)
-    before = len(presses())
+    before, seen = len(presses()), []
     for i in range(120):
+        seen.append(len(presses()) - before)
         session.ipc('node', windows()['A']['id'], '-r', '0.4' if i % 2 else '0.6')
         session.input('button 1', settle=0)
         session.input('button 0', settle=0)
@@ -283,7 +284,11 @@ with session:
               for app, log in logs.items()}
     if len(presses()) != before + 120 or any(press != release for press, release in counts.values()):
         failures.append('fast clicks')
-        print(f'FAIL: fast clicks: {len(presses()) - before} of 120, presses and releases {counts}', file=sys.stderr)
+        first = len(presses()) - before
+        time.sleep(3)  # a late click comes, a lost one does not
+        print(f'FAIL: fast clicks: {first} of 120, 3 s later {len(presses()) - before}, presses and releases {counts}, '
+              f'missing from about click {[max(i for i, n in enumerate(seen) if i - n <= k) for k in range(120 - first)]}',
+              file=sys.stderr)
 
 if failures:
     sys.exit(1)

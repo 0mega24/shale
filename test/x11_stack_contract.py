@@ -101,7 +101,13 @@ def swaps(rounds):
         ipc('node', nodes['P'], '-s', nodes['Q'])
         time.sleep(.02)
         name = next(n for n, w in windows().items() if w['rectangle']['x'] == 0)
-        wrong += still_click(clients) != [name]
+        got = still_click(clients)
+        if got != [name]:
+            wrong += 1
+            stack = subprocess.check_output([session.env['X11_CLIENT_BIN'], 'stack'], env=session.env, text=True)
+            print(f'FAIL: swap {i} of {rounds} (X stopped: {i >= rounds - 5}): the click at 300,300 went to {got}, not to {name}.',
+                  *(f'{n}: shale {windows()[n]["rectangle"]}, log {logs[n].read_text().splitlines()[-3:]}.' for n in clients),
+                  f'X ids {xids}, X order and boxes {stack.splitlines()}', file=sys.stderr)
     close(clients)
     print(f'swaps: {wrong} of {rounds} clicks went to the wrong window', file=sys.stderr)
     return not wrong
