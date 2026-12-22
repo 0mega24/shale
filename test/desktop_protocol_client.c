@@ -133,7 +133,9 @@ static void foreign_new(void *d, struct zwlr_foreign_toplevel_manager_v1 *m,
 			struct zwlr_foreign_toplevel_handle_v1 *h) {
 	(void)d;
 	(void)m;
-	foreign_handle = h;
+	if (foreign_handle == NULL) { /* this window; the others come later */
+		foreign_handle = h;
+	}
 	zwlr_foreign_toplevel_handle_v1_add_listener(h, &foreign_listener, NULL);
 }
 static void foreign_finished(void *d, struct zwlr_foreign_toplevel_manager_v1 *m) {
@@ -791,6 +793,7 @@ static void activation_done(void *d, struct xdg_activation_token_v1 *token, cons
 static const struct xdg_activation_token_v1_listener activation_listener = {.done =
 										activation_done};
 static bool window_maximized, window_suspended;
+static int window_configures;
 static int configured_width, configured_height, bounds_width, bounds_height;
 static int first_output_x, first_output_y;
 static uint32_t window_capabilities;
@@ -1166,6 +1169,7 @@ static void xdg_toplevel_handle_configure(void *data, struct xdg_toplevel *xdg_t
 	(void)xdg_toplevel;
 	(void)width;
 	(void)height;
+	window_configures++;
 	configured_width = width;
 	configured_height = height;
 	fullscreen = window_maximized = window_suspended = false;
@@ -1888,6 +1892,9 @@ int main(void) {
 	xdg_toplevel_set_app_id(toplevel, "desktop-protocol-test");
 	if (getenv("SHALE_INITIAL_FULLSCREEN")) {
 		xdg_toplevel_set_fullscreen(toplevel, output);
+	}
+	if (getenv("SHALE_INITIAL_MAXIMIZED")) {
+		xdg_toplevel_set_maximized(toplevel);
 	}
 	wl_surface_commit(surface);
 	while (!configured) {
@@ -2889,6 +2896,21 @@ int main(void) {
 			REQUIRE(wl_display_roundtrip(display) >= 0);
 			REQUIRE(wl_display_roundtrip(display) >= 0 && fullscreen);
 			printf("fullscreen-output-origin=%d,%d\n", first_output_x, first_output_y);
+		} else if (!strcmp(command, "maximize-refused\n")) {
+			int before = window_configures;
+			xdg_toplevel_set_maximized(toplevel);
+			REQUIRE(wl_display_roundtrip(display) >= 0);
+			REQUIRE(wl_display_roundtrip(display) >= 0);
+			REQUIRE(window_configures > before && !window_maximized);
+		} else if (!strcmp(command, "maximized\n") || !strcmp(command, "restored\n")) {
+			REQUIRE(wl_display_roundtrip(display) >= 0);
+			REQUIRE(wl_display_roundtrip(display) >= 0);
+			REQUIRE(window_maximized == (command[0] == 'm'));
+		} else if (!strcmp(command, "foreign-maximize\n")) {
+			REQUIRE(foreign_manager && foreign_handle);
+			zwlr_foreign_toplevel_handle_v1_set_maximized(foreign_handle);
+			REQUIRE(wl_display_roundtrip(display) >= 0);
+			REQUIRE(wl_display_roundtrip(display) >= 0 && window_maximized);
 		} else if (!strcmp(command, "maximize\n")) {
 			xdg_toplevel_set_maximized(toplevel);
 			REQUIRE(wl_display_roundtrip(display) >= 0);

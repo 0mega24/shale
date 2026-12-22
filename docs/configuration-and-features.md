@@ -529,7 +529,7 @@ clients, `class` maps to the app ID; Xwayland supplies class and instance.
 | --- | --- | --- |
 | `desktop` | selector | Initial desktop |
 | `monitor` | selector | Initial monitor |
-| `state` | `tiled`, `floating`, `fullscreen`, `scratch` | Initial management state |
+| `state` | `tiled`, `floating`, `fullscreen`, `scratch` | Initial management state; `floating` wins over a window that asks to open maximized |
 | `layer` | `below`, `normal`, `above` | Stacking layer |
 | `follow` | boolean | Follow routed window |
 | `sticky`, `hidden`, `private`, `locked`, `marked`, `urgent`, `center` | boolean | Initial flags/placement behavior |

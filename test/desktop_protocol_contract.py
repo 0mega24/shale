@@ -31,6 +31,8 @@ if case == 'legacy-drm':
         print('SKIP: no usable DRM render node')
         print('legacy-drm skipped: %s' % why, file=sys.stderr)
         sys.exit(77)
+# The state that a window gets which asks for maximize before it opens (shale-qxry).
+initial_maximized = {'initial-maximized': 'tiled', 'initial-maximized-floating': 'floating'}
 processes = []
 streams = []
 with tempfile.TemporaryDirectory(prefix='shale-protocols-') as runtime:
@@ -98,6 +100,9 @@ with tempfile.TemporaryDirectory(prefix='shale-protocols-') as runtime:
                           ' scale_from = 0.5, curve = "linear"}})\n'
                           'config("animation.profile", "slow-open")\n')
 
+    if case == 'initial-maximized-floating':
+        write_config(env, 'rule("desktop-protocol-test:*:*", {state = "floating"})\n')
+
     if case == 'content-crop':
         write_config(env, 'config("border_width", 0)\n'
                           'config("corner.radius", 0)\n'
@@ -109,11 +114,11 @@ with tempfile.TemporaryDirectory(prefix='shale-protocols-') as runtime:
         compositor = start_shale(env, log)
         processes.append(compositor)
         ipc('monitor', '-f', 'HEADLESS-1')
-        client, client_log = start('DESKTOP_PROTOCOL_CLIENT_BIN', 'client', {'SHALE_INITIAL_FULLSCREEN': '1'} if case == 'initial-fullscreen' else {'SHALE_NONMODAL_DIALOG': '1'} if case == 'dialog-default' else {'SHALE_TRANSIENT_CLICK_DELAY_MS': '2500'} if case == 'transient-animated' else None)
+        client, client_log = start('DESKTOP_PROTOCOL_CLIENT_BIN', 'client', {'SHALE_INITIAL_FULLSCREEN': '1'} if case == 'initial-fullscreen' else {'SHALE_INITIAL_MAXIMIZED': '1'} if case in initial_maximized else {'SHALE_NONMODAL_DIALOG': '1'} if case == 'dialog-default' else {'SHALE_TRANSIENT_CLICK_DELAY_MS': '2500'} if case == 'transient-animated' else None)
         wait_for(client, client_log, 'ready')
         assert case in {'all', 'pointer-constraint', 'underscan', 'content-crop', 'workspace-focus', 'shell-map', 'clipboard', 'primary', 'foreign',
                         'xdg-shell', 'power', 'idle', 'bell', 'registry',
-                        'dmabuf', 'content-type', 'output-scale', 'virtual-pointer', 'virtual-keyboard', 'shortcuts', 'dialog', 'icon', 'legacy-drm', 'export-dmabuf', 'color-management', 'text-input', 'input-method', 'tearing', 'workspace', 'pacing', 'drag-drop', 'drag-invalid', 'toplevel-drag', 'transient-seat', 'transient-animated', 'transient-cursor', 'activation', 'window-state', 'popup', 'menu-grab', 'under-fullscreen', 'fullscreen-output', 'initial-fullscreen', 'layer-focus', 'layer-animated', 'foreign-controls', 'cursor-shape', 'subsurface', 'viewport', 'fractional-scale', 'single-pixel', 'alpha', 'presentation', 'decoration', 'kde-decoration', 'wlr-clipboard', 'gamma', 'foreign-parent', 'foreign-idle', 'dialog-default', 'urgency', 'layer-moved'}, case
+                        'dmabuf', 'content-type', 'output-scale', 'virtual-pointer', 'virtual-keyboard', 'shortcuts', 'dialog', 'icon', 'legacy-drm', 'export-dmabuf', 'color-management', 'text-input', 'input-method', 'tearing', 'workspace', 'pacing', 'drag-drop', 'drag-invalid', 'toplevel-drag', 'transient-seat', 'transient-animated', 'transient-cursor', 'activation', 'window-state', 'popup', 'menu-grab', 'under-fullscreen', 'fullscreen-output', 'initial-fullscreen', *initial_maximized, 'layer-focus', 'layer-animated', 'foreign-controls', 'cursor-shape', 'subsurface', 'viewport', 'fractional-scale', 'single-pixel', 'alpha', 'presentation', 'decoration', 'kde-decoration', 'wlr-clipboard', 'gamma', 'foreign-parent', 'foreign-idle', 'dialog-default', 'urgency', 'layer-moved'}, case
         if case == 'underscan':
             command('keyboard-keepalive')
             def window():
@@ -351,6 +356,23 @@ with tempfile.TemporaryDirectory(prefix='shale-protocols-') as runtime:
             assert selected['visible'] and selected['focused'], selected
             assert selected['state'] == 'floating', selected
             command('keyboard-release')
+            # A taskbar maximizes a tiled window: the user asked. Restored under its fullscreen, it has its
+            # space back at once (shale-4lg3).
+            beside, _ = start('HEADLESS_CLIENT_BIN', 'beside', {'SHALE_HEADLESS_APP_ID': 'beside'})
+            def rects():
+                return {w['app_id']: w['rectangle'] for w in json.loads(ipc('query', '--windows'))}
+            wait_until(lambda: 'beside' in rects(), 5, 'the window beside')
+            ipc('node', next(w['id'] for w in json.loads(ipc('query', '--windows')) if w['app_id'] == 'desktop-protocol-test'), '-t', 'tiled')
+            tiled = rects()
+            command('foreign-maximize')
+            assert rects()['beside'] != tiled['beside'], rects()
+            command('fullscreen')
+            command('unmaximize')
+            assert rects()['beside'] == tiled['beside'], rects()
+            command('unfullscreen')
+            assert rects() == tiled, rects()
+            beside.kill()
+            wait_until(lambda: 'beside' not in rects(), 5, 'the window beside closes')
         if case in ('all', 'foreign'):
             command('foreign')
         if case in ('all', 'xdg-shell'):
@@ -447,6 +469,9 @@ with tempfile.TemporaryDirectory(prefix='shale-protocols-') as runtime:
             assert 'state fullscreen=1' in client_log.read_text()
             command('unfullscreen')
             assert next(w for w in json.loads(ipc('query', '--windows')) if w['app_id'] == 'desktop-protocol-test')['state'] == 'tiled'
+        if case in initial_maximized:
+            assert next(w for w in json.loads(ipc('query', '--windows')) if w['app_id'] == 'desktop-protocol-test')['state'] == initial_maximized[case]
+            command('restored')
         if case == 'fullscreen-output':
             command('fullscreen-output')
             expected = next(line.split('=', 1)[1] for line in client_log.read_text().splitlines() if line.startswith('fullscreen-output-origin='))
@@ -464,11 +489,40 @@ with tempfile.TemporaryDirectory(prefix='shale-protocols-') as runtime:
             command('unfullscreen')
             assert next(w for w in json.loads(ipc('query', '--windows')) if w['app_id'] == 'desktop-protocol-test')['state'] == 'tiled'
         if case in ('all', 'window-state'):
+            # A client's maximize is for a floating window, and a state that the user sets ends it (shale-qxry).
+            def main():
+                return next(w for w in json.loads(ipc('query', '--windows')) if w['app_id'] == 'desktop-protocol-test')
+            def bordered():
+                box, frame = main()['rectangle'], capture(env, 'HEADLESS-1')
+                x, y, middle = box['x'] % 1280, box['y'] + box['height'] // 2, box['width'] // 2
+                return pixel(frame, x, y) == pixel(frame, x + box['width'] - 1, y) != pixel(frame, x + middle, y)
+            tiled = main()
+            command('maximize-refused')
+            assert main() == tiled, main()
+            command('fullscreen')
+            command('maximize-refused')
+            command('unfullscreen')
+            assert main() == tiled, main()
+            ipc('node', tiled['id'], '-t', 'floating')
+            floating = main()
             command('maximize')
             command('maximize')
+            assert main()['rectangle'] != floating['rectangle'], main()
+            wait_until(bordered, 3, 'the border of the maximized window')
             command('fullscreen')
             command('unfullscreen')
+            command('maximized')
             command('unmaximize')
+            assert main() == floating, main()
+            wait_until(bordered, 3, 'the border of the restored window')
+            for state in ('floating', 'pseudo_tiled', 'fullscreen', 'tiled'):
+                ipc('node', tiled['id'], '-t', 'floating')
+                command('maximize')
+                ipc('node', tiled['id'], '-t', state)
+                command('restored')
+                assert main()['state'] == state, (state, main())
+                if state in ('floating', 'tiled'):
+                    assert main() == {'floating': floating, 'tiled': tiled}[state], (state, main())
             assert json.loads(ipc('query', '-T'))['root']['state'] == 'tiled'
             windows = json.loads(ipc('query', '--windows'))
             target = next(w for w in windows if w['app_id'] == 'desktop-protocol-test')

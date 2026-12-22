@@ -42,6 +42,7 @@ void shale_toplevel_update_window_state(struct shale_toplevel *top) {
 		}
 		if (memcmp(&top->node->rectangle, &box, sizeof(box)) != 0) {
 			shale_toplevel_apply_outer_box_immediate(top, box);
+			shale_border_update(top, shale_toplevel_is_focused(top->server, top));
 		}
 	}
 	if (top->xdg_toplevel) {
@@ -97,6 +98,7 @@ void shale_toplevel_set_maximized(struct shale_toplevel *top, bool maximized) {
 			shale_tree_relayout_monitor(top->server, d->monitor);
 		} else {
 			shale_toplevel_apply_outer_box_immediate(top, top->maximize_restore_box);
+			shale_border_update(top, shale_toplevel_is_focused(top->server, top));
 		}
 		top->maximized = maximized;
 	}
@@ -111,6 +113,17 @@ void shale_toplevel_set_maximized(struct shale_toplevel *top, bool maximized) {
 	}
 	shale_toplevel_update_window_state(top);
 	shale_scene_restack(top->server);
+}
+/* A client maximizes only a floating window: a tiled one would leave its tile and cover the others.
+ * A refused request is answered too. */
+void shale_toplevel_request_maximized(struct shale_toplevel *top, bool maximized) {
+	struct shale_node *n = top->node;
+	if (n == NULL) { /* asked again at the map */
+		return;
+	}
+	bool floats =
+	    n->state == NODE_FLOATING || (n->state == NODE_FULLSCREEN && !n->fullscreen_from_tiled);
+	shale_toplevel_set_maximized(top, maximized && floats);
 }
 void shale_toplevel_request_fullscreen(struct shale_toplevel *top, bool enabled,
 				       struct wlr_output *output) {

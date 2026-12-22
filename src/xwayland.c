@@ -200,9 +200,6 @@ static void xwayland_toplevel_map(struct shale_toplevel *toplevel) {
 	}
 	shale_toplevel_map(toplevel);
 	struct wlr_xwayland_surface *x = toplevel->xwayland_surface;
-	if (x->maximized_horz || x->maximized_vert) {
-		shale_toplevel_set_maximized(toplevel, true);
-	}
 	if (x->fullscreen) {
 		shale_toplevel_request_fullscreen(toplevel, true, NULL);
 		/* The map can have left the focus on a fullscreen window that is behind it now. */
@@ -614,8 +611,8 @@ static void xwayland_surface_maximize(struct wl_listener *listener, void *data) 
 	(void)data;
 	struct shale_toplevel *top = wl_container_of(listener, top, request_maximize);
 	if (!top->server->session_locked) {
-		shale_toplevel_set_maximized(top, top->xwayland_surface->maximized_horz ||
-						      top->xwayland_surface->maximized_vert);
+		shale_toplevel_request_maximized(top, top->xwayland_surface->maximized_horz ||
+							  top->xwayland_surface->maximized_vert);
 	}
 }
 static void xwayland_surface_minimize(struct wl_listener *listener, void *data) {

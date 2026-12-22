@@ -2057,6 +2057,7 @@ bool shale_toplevel_activate_visible(struct shale_toplevel *toplevel);
 bool shale_session_import_environment(void);
 
 void shale_toplevel_set_maximized(struct shale_toplevel *toplevel, bool maximized);
+void shale_toplevel_request_maximized(struct shale_toplevel *toplevel, bool maximized);
 void shale_toplevel_set_minimized(struct shale_toplevel *toplevel, bool minimized);
 void shale_toplevel_update_window_state(struct shale_toplevel *toplevel);
 void shale_toplevel_request_fullscreen(struct shale_toplevel *toplevel, bool enabled,

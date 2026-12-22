@@ -378,6 +378,18 @@ A place is on the desktop of its window; `SHALE_CHECK_MODEL` checks this. It end
 closes, moves to another desktop or becomes a scratchpad, and when the role of its monitor parks or
 collapses. A window with no place goes in as a new one. A place wins over a preselection.
 
+## Maximize
+
+A maximize request of a client counts only for a floating window. Firefox and others ask for it before
+they map; a tiled window that got it left its tile and covered the other tiles with the gaps
+(shale-qxry). i3, sway and bspwm ignore it for a tiled window too. The request still gets its answer:
+a configure without the maximized state, or a new `_NET_WM_STATE` for an X11 window
+(`shale_toplevel_request_maximized`).
+
+The user decides over the client: `node -t` ends maximize first, and a rule with `state = "floating"`
+wins over a request from before the map. A taskbar (foreign-toplevel) is the user, so it can maximize
+a tiled window; that one floats over the tiles and goes back to its place when it is restored.
+
 ## Collapse merge
 
 A collapse grafts the role desktop's tiled root into the group peer as one split, so the windows
