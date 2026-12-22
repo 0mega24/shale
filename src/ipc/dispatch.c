@@ -1,6 +1,4 @@
 // SPDX-License-Identifier: BSD-2-Clause
-#include <limits.h>
-#include <math.h>
 #include <stdarg.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -783,30 +781,12 @@ static struct ipc_response exec_monitor(struct shale_server *server,
 	for (int i = 0; i < cmd->action_count; i++) {
 		const struct ipc_monitor_action *act = &cmd->actions[i];
 		switch (act->kind) {
-		case MACT_MODE: {
-			int consumed = 0;
-			double rate = 0;
-			int matched =
-			    sscanf(act->str, "%dx%d%n", &config.width, &config.height, &consumed);
-			if (matched != 2 || config.width <= 0 || config.height <= 0) {
+		case MACT_MODE:
+			if (!shale_output_parse_mode(act->str, &config)) {
 				return resp_err("invalid mode '%s'", act->str);
 			}
-			if (act->str[consumed] == '@') {
-				int rate_consumed = 0;
-				if (sscanf(act->str + consumed + 1, "%lf%n", &rate,
-					   &rate_consumed) != 1 ||
-				    !isfinite(rate) || rate <= 0 || rate > INT_MAX / 1000.0 ||
-				    act->str[consumed + 1 + rate_consumed] != '\0') {
-					return resp_err("invalid mode '%s'", act->str);
-				}
-			} else if (act->str[consumed] != '\0') {
-				return resp_err("invalid mode '%s'", act->str);
-			}
-			config.refresh_mhz = (int)(rate * 1000);
-			config.has_mode = true;
 			has_output_action = true;
 			break;
-		}
 		case MACT_SCALE:
 			config.has_scale = true;
 			config.scale = act->scale;

@@ -1142,6 +1142,8 @@ void shale_output_set_power(struct shale_output *output, bool enabled);
 bool shale_output_power_tick(struct shale_output *output, uint32_t now);
 bool shale_output_configure(struct shale_server *server, struct shale_output *output,
 			    const struct shale_output_config *config, char *err, size_t errlen);
+/* "WxH", "WxH@RATE" or "WxH@RATEHz". On failure config is not changed. */
+bool shale_output_parse_mode(const char *text, struct shale_output_config *config);
 bool shale_output_configure_many(struct shale_server *server, struct shale_output **outputs,
 				 const struct shale_output_config *configs, size_t count, char *err,
 				 size_t errlen);
@@ -1306,8 +1308,7 @@ enum shale_monitor_profile_field {
 struct shale_monitor_profile_value {
 	enum shale_monitor_profile_field field;
 	int x, y;
-	int width, height;
-	double refresh_hz;
+	int width, height, refresh_mhz;
 	double scale;
 	enum wl_output_transform transform;
 	bool enabled;

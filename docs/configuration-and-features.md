@@ -141,7 +141,7 @@ config error that names the line and refuses the reload; no value is cut. The
 | Field | Type | Values |
 | --- | --- | --- |
 | `pos` | `{x, y}` | Integer layout coordinates |
-| `mode` | string | `WIDTHxHEIGHT` or `WIDTHxHEIGHT@RATE` |
+| `mode` | string | `WIDTHxHEIGHT`, `WIDTHxHEIGHT@RATE` or `WIDTHxHEIGHT@RATEHz`; takes the nearest advertised rate within 0.5 Hz |
 | `scale` | number | Whole number greater than or equal to 1 in v0.1 |
 | `transform` | string | `normal`/`0`, `90`, `180`, `270`, `flipped`, `flipped-90`, `flipped-180`, `flipped-270` |
 | `enabled` | boolean | Physical output enabled state; the last enabled output is protected |

@@ -79,7 +79,7 @@ bool shale_monitor_profile_output_config(struct shale_server *server, struct sha
 				config->has_mode = true;
 				config->width = a->v.width;
 				config->height = a->v.height;
-				config->refresh_mhz = (int)(a->v.refresh_hz * 1000);
+				config->refresh_mhz = a->v.refresh_mhz;
 				break;
 			case MON_PROFILE_SCALE:
 				config->has_scale = true;
@@ -133,7 +133,7 @@ found:;
 			config.has_mode = true;
 			config.width = a->v.width;
 			config.height = a->v.height;
-			config.refresh_mhz = (int)(a->v.refresh_hz * 1000);
+			config.refresh_mhz = a->v.refresh_mhz;
 			break;
 		case MON_PROFILE_SCALE:
 			config.has_scale = true;
