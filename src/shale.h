@@ -1042,6 +1042,12 @@ struct shale_toplevel {
 	/* Offset of native-size content centered in its box; popups follow it (shale-pnd). */
 	int content_pad_x, content_pad_y;
 
+	/* A window that opened in a tile: that tile, its own box, and when. */
+	struct shale_opened {
+		struct wlr_box tile, box;
+		uint32_t msec;
+	} opened;
+
 	struct wlr_box maximize_restore_box;
 	struct wlr_box scratchpad_box;
 	struct wlr_box last_outer_box;

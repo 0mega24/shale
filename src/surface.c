@@ -2236,7 +2236,10 @@ void shale_toplevel_map(struct shale_toplevel *toplevel) {
 			shale_tree_insert_toplevel_on_desktop(toplevel->server, toplevel, dest);
 		}
 	} else {
+		toplevel->opened.box = transient_floating_box(toplevel, dest);
 		shale_tree_insert_toplevel_on_desktop(toplevel->server, toplevel, dest);
+		toplevel->opened.tile = toplevel->node->rectangle;
+		toplevel->opened.msec = shale_now_msec();
 	}
 	bool visible = dest->monitor != NULL && dest->monitor->desk == dest;
 	shale_toplevel_set_enabled(toplevel, visible);
@@ -2522,16 +2525,20 @@ static void xdg_toplevel_set_app_id(struct wl_listener *listener, void *data) {
 static void xdg_toplevel_set_parent(struct wl_listener *listener, void *data) {
 	(void)data;
 	struct shale_toplevel *top = wl_container_of(listener, top, set_parent);
-	/* GTK gives a parent of another process just after the first frame. Until the window has
-	 * answered the size of its tile it is new, and is placed as at its map. */
-	if (top->node != NULL && top->node->state == NODE_TILED &&
-	    top->xdg_toplevel->parent != NULL && top->xdg_toplevel->current.width == 0) {
-		struct shale_desktop *d = shale_node_owning_desktop(top->server, top->node);
+	/* GTK gives a parent of another process some time after the first frame. A window that is
+	 * still as it opened, with no press or key since then, is placed as at its map. */
+	struct shale_server *server = top->server;
+	if (top->xdg_toplevel->parent != NULL && top->node != NULL &&
+	    top->node->state == NODE_TILED && !wlr_box_empty(&top->opened.box) &&
+	    wlr_box_equal(&top->node->rectangle, &top->opened.tile) &&
+	    (!server->has_user_action ||
+	     (int32_t)(server->last_user_action_msec - top->opened.msec) <= 0)) {
+		struct shale_desktop *d = shale_node_owning_desktop(server, top->node);
 		struct wlr_box box =
-		    fit_box_to_bounds(transient_floating_box(top, d), shale_desktop_layout_rect(d));
-		shale_tree_float_toplevel(top->server, top);
+		    fit_box_to_bounds(top->opened.box, shale_desktop_layout_rect(d));
+		shale_tree_float_toplevel(server, top);
 		shale_toplevel_apply_outer_box_immediate(top, box);
-		shale_border_update(top, shale_toplevel_is_focused(top->server, top));
+		shale_border_update(top, shale_toplevel_is_focused(server, top));
 	}
 	shale_foreign_toplevel_update(top);
 }

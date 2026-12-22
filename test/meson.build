@@ -449,7 +449,7 @@ if wayland_client.found()
   }
   contract_tests = []
   foreach name, fragments : contract_families
-    contract_tests += {'name': name, 'prog': 'contract_test.sh', 'args': fragments, 'bins': headless}
+    contract_tests += {'name': name, 'prog': 'contract_test.sh', 'args': fragments, 'bins': headless + ['INPUT_DRIVER_BIN']}
   endforeach
   contract_tests += [
     {'name': 'session_lock_contract', 'prog': 'session_lock_contract.py',

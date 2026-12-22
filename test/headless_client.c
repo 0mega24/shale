@@ -617,8 +617,9 @@ int main(void) {
 	struct xdg_surface *child_xdg_surface = NULL;
 	struct wl_surface *child_surface = NULL;
 	struct wl_buffer *child_buffer = NULL;
-	const char *child =
-	    getenv("SHALE_HEADLESS_CHILD"); /* "late": its parent comes after its map */
+	/* When the child gets its parent: 1 before its map, "late" after it, "answered" after it
+	 * drew at the size of its tile, "wait" when a byte comes on stdin after that. */
+	const char *child = getenv("SHALE_HEADLESS_CHILD");
 	if (child != NULL) {
 		child_surface = wl_compositor_create_surface(compositor);
 		child_xdg_surface = xdg_wm_base_get_xdg_surface(wm_base, child_surface);
@@ -627,7 +628,9 @@ int main(void) {
 		child_toplevel = xdg_surface_get_toplevel(child_xdg_surface);
 		xdg_toplevel_add_listener(child_toplevel, &xdg_toplevel_listener, NULL);
 		xdg_toplevel_set_title(child_toplevel, "shale-contract-test-child");
-		if (strcmp(child, "late") != 0) {
+		bool waits = strcmp(child, "wait") == 0;
+		bool answers = waits || strcmp(child, "answered") == 0;
+		if (!answers && strcmp(child, "late") != 0) {
 			xdg_toplevel_set_parent(child_toplevel, toplevel);
 		}
 
@@ -641,6 +644,21 @@ int main(void) {
 		wl_surface_attach(child_surface, child_buffer, 0, 0);
 		wl_surface_damage(child_surface, 0, 0, 80, 60);
 		wl_surface_commit(child_surface);
+		if (answers) {
+			child_configured = false;
+			while (!child_configured) {
+				wl_display_dispatch(display);
+			}
+			wl_surface_attach(child_surface, make_buffer(200, 100), 0, 0);
+			wl_surface_damage(child_surface, 0, 0, 200, 100);
+			wl_surface_commit(child_surface);
+			wl_display_roundtrip(display);
+		}
+		if (waits) {
+			printf("child-answered\n");
+			fflush(stdout);
+			(void)getchar();
+		}
 		xdg_toplevel_set_parent(child_toplevel, toplevel);
 		wl_display_roundtrip(display);
 

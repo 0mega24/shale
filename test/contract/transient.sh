@@ -6,8 +6,9 @@
 # force-tiled into a BSP slot. Gated on HEADLESS_CLIENT_BIN like node.sh.
 
 if [ -x "${HEADLESS_CLIENT_BIN:-}" ]; then
-	# GTK gives a parent of another process just after the first frame ("late").
-	for child in 1 late; do
+	# GTK gives a parent of another process just after the first frame ("late"), or after the window
+	# has the size of its tile ("answered").
+	for child in 1 late answered; do
 		SHALE_HEADLESS_CHILD=$child "$HEADLESS_CLIENT_BIN" >"$CLIENT_LOG3" 2>&1 &
 		CLIENT_PID3=$!
 
@@ -28,6 +29,24 @@ if [ -x "${HEADLESS_CLIENT_BIN:-}" ]; then
 			*) fail "transient, $child: expected natural 80x60 child plus 2px border centered as 84x64, got '$out'" ;;
 		esac
 
+		kill "$CLIENT_PID3" 2>/dev/null
+		wait "$CLIENT_PID3" 2>/dev/null
+	done
+	# A window that the user can have seen and used stays in its tile when it gets a parent.
+	mkfifo "$XDG_RUNTIME_DIR/child-go"
+	for used in key command; do
+		SHALE_HEADLESS_CHILD=wait "$HEADLESS_CLIENT_BIN" >"$CLIENT_LOG3" 2>&1 <>"$XDG_RUNTIME_DIR/child-go" &
+		CLIENT_PID3=$!
+		wait_until "transient, $used: the child never got its tile" 5 grep -q child-answered "$CLIENT_LOG3"
+		wait_until "transient, $used: child toplevel never became focused" 5 focused_has '"title":"shale-contract-test-child"'
+		case $used in
+			key) printf 'key 30 1\nkey 30 0\nquit\n' | "$INPUT_DRIVER_BIN" >/dev/null || fail "transient: input driver failed" ;;
+			command) "$SHALEC_BIN" node -r 0.3 || fail "transient: node -r failed" ;;
+		esac
+		echo >"$XDG_RUNTIME_DIR/child-go"
+		wait_until "transient, $used: the child never got its parent" 5 grep -q child-mapped "$CLIENT_LOG3"
+		focused_has '"state":"tiled"' ||
+			fail "transient, $used: expected the child in its tile, got '$("$SHALEC_BIN" query -T -n focused)'"
 		kill "$CLIENT_PID3" 2>/dev/null
 		wait "$CLIENT_PID3" 2>/dev/null
 	done
