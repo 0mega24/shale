@@ -592,17 +592,22 @@ static int clamp_axis(int pos, int size, int min, int max) {
 	return pos;
 }
 
+static void clamp_box(struct wlr_box *box, struct wlr_box bounds) {
+	box->x = clamp_axis(box->x, box->width, bounds.x, bounds.x + bounds.width);
+	box->y = clamp_axis(box->y, box->height, bounds.y, bounds.y + bounds.height);
+}
+
 static void clamp_floating_toplevel(struct shale_server *server, struct shale_toplevel *toplevel,
 				    struct shale_monitor *dest) {
 	struct shale_node *n = toplevel->node;
 	struct wlr_box dest_box = dest->rectangle;
+	/* The boxes that leaving fullscreen or maximize returns to move too. */
+	clamp_box(&n->saved_geometry, dest_box);
+	clamp_box(&toplevel->maximize_restore_box, dest_box);
 	if (n->state == NODE_FULLSCREEN) {
 		n->rectangle = shale_monitor_content_rect(dest);
 	} else {
-		n->rectangle.x = clamp_axis(n->rectangle.x, n->rectangle.width, dest_box.x,
-					    dest_box.x + dest_box.width);
-		n->rectangle.y = clamp_axis(n->rectangle.y, n->rectangle.height, dest_box.y,
-					    dest_box.y + dest_box.height);
+		clamp_box(&n->rectangle, dest_box);
 	}
 	/* A maximized window takes the new monitor's size, not only a place on it. */
 	if (toplevel->maximized) {
