@@ -190,6 +190,14 @@ its own fallback. In a reload a module that worked before runs its last good tex
 is not found stays silent. A loop does too, except when it would cost the settings of a live module: then
 the reload is refused.
 
+### 2026-12-22: an event for monitor geometry (shale-7ycw)
+
+The desktop shell runs `query -M --json` every 2 seconds, because no event tells it that a monitor changed.
+The owner approved one new event before 0.1, `monitor_geometry`. Prerequisites: none. Acceptance: one event
+for each monitor whose rectangle, content rectangle, scale or transform changed, through IPC, Lua, a reload
+or an output-management client; none when nothing changed; format in `docs/ipc.md`; a contract test. Out of
+scope: the area that panels reserve, and an event for `--enabled false`.
+
 ### 2026-12-22: what a reload does to the live session (shale-8ex, first step)
 
 Every setting was measured in headless sessions: a reload with it, a reload without it, and a fresh start to

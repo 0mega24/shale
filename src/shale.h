@@ -358,6 +358,14 @@ struct shale_desktop {
 	uint32_t home_ring; /* ring of its home monitor */
 };
 
+/* What a monitor_geometry event reports a change of. */
+struct shale_monitor_geometry {
+	struct wlr_box rectangle;
+	struct wlr_box content;
+	float scale;
+	enum wl_output_transform transform;
+};
+
 struct shale_monitor {
 	struct shale_server *server;
 	uint32_t id;
@@ -373,6 +381,7 @@ struct shale_monitor {
 	struct wlr_box usable_rectangle;
 	struct shale_output *output;
 	bool session_suspended;
+	struct shale_monitor_geometry sent_geometry; /* of the last monitor_geometry event */
 
 	struct shale_desktop *desk;
 	struct shale_desktop *desk_head;
@@ -463,6 +472,7 @@ enum shale_event_type {
 	EVENT_ROLE_MOVE_TO_FALLBACK,
 	EVENT_ROLE_RESTORE,
 	EVENT_MONITOR_PRIMARY,
+	EVENT_MONITOR_GEOMETRY,
 	SHALE_EVENT_TYPE_COUNT,
 };
 
@@ -486,6 +496,7 @@ struct shale_event {
 	enum shale_dir dir;
 	double ratio;
 	struct wlr_box geometry;
+	struct wlr_box content;
 	bool bool_val;
 	char str_val[256];
 	const char *text; /* report or reload error; borrowed for the emit call, any length */
@@ -885,6 +896,7 @@ struct shale_server {
 	struct wl_listener output_layout_change;
 	struct wl_listener session_active;
 	struct wl_event_source *session_resume_idle;
+	struct wl_event_source *monitor_geometry_idle;
 	struct wl_listener output_manager_apply;
 	struct wl_listener output_manager_test;
 	struct wl_listener output_manager_destroy;
@@ -1169,6 +1181,7 @@ void shale_output_init(struct shale_server *server);
 void shale_output_finish(struct shale_server *server);
 void shale_output_reconcile_session_resume(struct shale_server *server);
 void shale_output_schedule_all_frames(struct shale_server *server);
+void shale_output_schedule_geometry_events(struct shale_server *server);
 void shale_output_set_power(struct shale_output *output, bool enabled);
 bool shale_output_power_tick(struct shale_output *output, uint32_t now);
 bool shale_output_configure(struct shale_server *server, struct shale_output *output,

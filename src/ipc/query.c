@@ -564,6 +564,16 @@ char *ipc_json_event(const struct shale_event *e) {
 	case EVENT_MONITOR_FOCUS:
 		sb_appendf(&sb, ",\"monitor\":\"0x%x\"", e->monitor_id);
 		break;
+	case EVENT_MONITOR_GEOMETRY:
+		sb_appendf(&sb,
+			   ",\"monitor\":\"0x%x\","
+			   "\"rectangle\":{\"x\":%d,\"y\":%d,\"width\":%d,\"height\":%d},"
+			   "\"content_rectangle\":{\"x\":%d,\"y\":%d,\"width\":%d,"
+			   "\"height\":%d}",
+			   e->monitor_id, e->geometry.x, e->geometry.y, e->geometry.width,
+			   e->geometry.height, e->content.x, e->content.y, e->content.width,
+			   e->content.height);
+		break;
 	case EVENT_DESKTOP_FOCUS:
 		sb_appendf(&sb, ",\"monitor\":\"0x%x\",\"desktop\":\"0x%x\"", e->monitor_id,
 			   e->desktop_id);

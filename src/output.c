@@ -204,6 +204,42 @@ static void handle_session_active(struct wl_listener *listener, void *data) {
 	}
 }
 
+static void send_geometry_events(void *data) {
+	struct shale_server *server = data;
+	server->monitor_geometry_idle = NULL;
+	for (struct shale_monitor *m = server->mon_head; m != NULL; m = m->next) {
+		if (m->output == NULL) {
+			continue;
+		}
+		struct shale_monitor_geometry now = {
+		    .rectangle = m->rectangle,
+		    .content = shale_monitor_content_rect(m),
+		    .scale = m->output->wlr_output->scale,
+		    .transform = m->output->wlr_output->transform,
+		};
+		struct shale_monitor_geometry *sent = &m->sent_geometry;
+		if (wlr_box_equal(&now.rectangle, &sent->rectangle) &&
+		    wlr_box_equal(&now.content, &sent->content) && now.scale == sent->scale &&
+		    now.transform == sent->transform) {
+			continue;
+		}
+		*sent = now;
+		struct shale_event e = {.type = EVENT_MONITOR_GEOMETRY,
+					.monitor_id = m->id,
+					.geometry = now.rectangle,
+					.content = now.content};
+		shale_ipc_emit(server, &e);
+	}
+}
+
+/* Idle, so a change that moves several monitors in steps sends one event for each. */
+void shale_output_schedule_geometry_events(struct shale_server *server) {
+	if (server->monitor_geometry_idle == NULL) {
+		server->monitor_geometry_idle = wl_event_loop_add_idle(
+		    wl_display_get_event_loop(server->wl_display), send_geometry_events, server);
+	}
+}
+
 void shale_output_schedule_all_frames(struct shale_server *server) {
 	if (server == NULL) {
 		return;
@@ -1000,6 +1036,10 @@ void shale_output_init(struct shale_server *server) {
 }
 
 void shale_output_finish(struct shale_server *server) {
+	if (server->monitor_geometry_idle != NULL) {
+		wl_event_source_remove(server->monitor_geometry_idle);
+		server->monitor_geometry_idle = NULL;
+	}
 	if (server->session_resume_idle != NULL) {
 		wl_event_source_remove(server->session_resume_idle);
 		server->session_resume_idle = NULL;

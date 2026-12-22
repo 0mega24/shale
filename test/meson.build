@@ -444,6 +444,7 @@ if wayland_client.found()
     'collapse_merge': ['collapse_merge'],
     'group_activate_focus': ['group_activate_focus'],
     'monitor_order': ['monitor_order'],
+    'monitor_geometry': ['monitor_geometry'],
     'mapped_client': ['mapped_client'],
     'cursor_settings': ['cursor'],
   }
