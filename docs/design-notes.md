@@ -179,7 +179,10 @@ desktop tagged before keeps its first home through a chained unplug. A permanent
 When a monitor with the same identity returns (`shale_monitor_restore_home`), every desktop whose
 `home` is that identity moves back in ring order, and the one with `home_visible` becomes its
 visible desktop. The returning monitor first drops its empty desktops (the bootstrap and profile
-ones); a desktop with windows stays. A source monitor that lost its visible desktop shows another.
+ones); a desktop with windows stays. A monitor whose visible desktop leaves (a guest that goes home,
+`desktop -m`, `desktop -r`) shows the desktop it showed last before that, else the ring neighbour
+(`desktop_after`). That history belongs to the ring, not to the monitor id: a monitor swap takes it
+along, and a returning monitor gets its old ring back from its guests (`home_ring`).
 The last step is `shale_refocus` (see Focus Rules). A collapse role ends here too, so a
 chained collapse returns each desktop to its own monitor and not to a recorded monitor id.
 

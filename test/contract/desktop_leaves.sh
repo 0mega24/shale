@@ -11,10 +11,11 @@ dl_show() { # dl_show <desktop>...: show them in turn
 		"$SHALEC_BIN" desktop -f "$dl_desk" || fail "desktop_leaves: desktop -f $dl_desk failed"
 	done
 }
-dl_expect() { # dl_expect <desktop> <what>
-	"$SHALEC_BIN" monitor -f "$dl_name" || fail "desktop_leaves: monitor -f $dl_name failed"
+dl_expect() { # dl_expect <desktop> <what> [monitor]
+	dl_on=${3:-$dl_name}
+	"$SHALEC_BIN" monitor -f "$dl_on" || fail "desktop_leaves: monitor -f $dl_on failed"
 	dl_out=$("$SHALEC_BIN" query -D -d focused)
-	[ "$dl_out" = "$1" ] || fail "desktop_leaves: $2: $dl_name shows '$dl_out', not $1"
+	[ "$dl_out" = "$1" ] || fail "desktop_leaves: $2: $dl_on shows '$dl_out', not $1"
 }
 dl_move() { # dl_move <desktop> <monitor>
 	"$SHALEC_BIN" desktop "$1" -m "$2" || fail "desktop_leaves: desktop $1 -m $2 failed"
@@ -47,3 +48,37 @@ dl_expect d1 "after the guest went home"
 dl_show s2 d1 d5
 "$SHALEC_BIN" desktop d5 -r || fail "desktop_leaves: desktop d5 -r failed"
 dl_expect d1 "after desktop -r"
+
+dl_reset() { # both rings anew, the first desktop of each shown
+	"$SHALEC_BIN" monitor "$dl_side" -d s1 s2 s3 s4 || fail "desktop_leaves: reset $dl_side failed"
+	"$SHALEC_BIN" monitor "$dl_name" -d d1 d2 d3 d4 d5 ||
+		fail "desktop_leaves: reset $dl_name failed"
+}
+
+# The history belongs to the ring: it survives a replug and goes along with a monitor swap.
+dl_reset
+dl_show s1 s4 d1
+remove_monitor
+add_monitor
+dl_move s4 "$dl_name"
+dl_expect s1 "after a replug" "$dl_side"
+
+dl_reset
+dl_show d1 d5
+"$SHALEC_BIN" monitor "$dl_name" -s "$dl_side" || fail "desktop_leaves: monitor -s failed"
+dl_move d5 "$dl_name"
+dl_expect d1 "after a monitor swap" "$dl_side"
+
+# A desktop that a move or a swap hid was shown too.
+dl_reset
+dl_show d1 d5 d3
+dl_move d3 "$dl_side"
+dl_move d3 "$dl_name"
+dl_move d5 "$dl_side"
+dl_expect d3 "after a desktop left and came back"
+
+dl_reset
+dl_show d1 d4 d2
+"$SHALEC_BIN" desktop d2 -s d5 || fail "desktop_leaves: desktop -s failed"
+dl_move d5 "$dl_side"
+dl_expect d2 "after a desktop swap"
