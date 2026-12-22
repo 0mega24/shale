@@ -160,7 +160,8 @@ class Walk:
     def open(self, app):
         self.clients.append(subprocess.Popen([self.env['HEADLESS_CLIENT_BIN']], stdout=subprocess.DEVNULL,
                                              env=self.env | {'SHALE_HEADLESS_APP_ID': app}))
-        wait_until(lambda: app in [w['app_id'] for w in self.query('--windows') if w['focused']], 5, app)
+        wait_until(lambda: app in [w['app_id'] for w in self.query('--windows') if w['focused'] or
+                                       self.shared('fullscreen')], 5, app)
 
     def step(self):
         moves = [('reload', self.reload)]

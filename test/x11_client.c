@@ -399,6 +399,10 @@ static int run_steps(xcb_connection_t *c, xcb_screen_t *screen, int argc, char *
 			i++;
 			set_string_property(c, win, XCB_ATOM_WM_NAME, a);
 			printf("window %u\n", win);
+		} else if (strcmp(step, "fullscreen") == 0) { /* before map: it opens so */
+			xcb_atom_t state = atom(c, "_NET_WM_STATE_FULLSCREEN");
+			xcb_change_property(c, XCB_PROP_MODE_REPLACE, win, atom(c, "_NET_WM_STATE"),
+					    XCB_ATOM_ATOM, 32, 1, &state);
 		} else if (strcmp(step, "color") == 0) {
 			ok = parse_int(a, &x);
 			i++;
