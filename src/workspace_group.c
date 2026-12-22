@@ -87,7 +87,7 @@ static struct shale_node *first_tagged(struct shale_server *server, const char *
 	return NULL;
 }
 
-/* The name that the role of the same monitor has after a reload. */
+/* The name that the role of the same monitor has now. */
 static void rename_tag(struct shale_server *server, const struct wl_list *old_roles,
 		       char (*tag)[64]) {
 	struct shale_monitor_role *old;
@@ -186,8 +186,16 @@ struct shale_monitor_role *shale_monitor_role_declare(struct shale_server *serve
 	snprintf(r->identity, sizeof(r->identity), "%s", identity);
 	wl_list_insert(server->monitor_roles.prev, &r->link);
 
-found:
+found:;
+	struct shale_monitor_role was = *r;
 	snprintf(r->name, sizeof(r->name), "%s", name);
+	/* Not for a new role. A reload has its own old roles: shale_workspace_group_store_keep. */
+	if (!from_lua && was.name[0] != '\0') {
+		struct wl_list renamed;
+		wl_list_init(&renamed);
+		wl_list_insert(&renamed, &was.link);
+		rename_tags(server, &renamed);
+	}
 	r->policy = policy;
 	r->from_lua = from_lua;
 	const char *fb = "";

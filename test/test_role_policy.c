@@ -118,15 +118,11 @@ static const struct row rows[] = {
 static const char *const names[3] = {"A", "B", "C"}; /* C: a new identity with no role */
 static const char *const roles[3] = {"main", "side", ""};
 
-/* Bind output i, give the monitor its role, and restore its desktops as output.c does. */
-static struct shale_monitor *plug(struct shale_server *s, const struct row *row,
-				  struct shale_output *out, int i) {
+/* Bind output i, which gives it its role, and restore its desktops as output.c does. */
+static struct shale_monitor *plug(struct shale_server *s, struct shale_output *out, int i) {
 	*out = (struct shale_output){0};
 	struct shale_monitor *m = shale_monitor_bind_output(
 	    s, out, names[i], (struct wlr_box){i * 400, 0, 400 - i * 100, 300 - i * 100});
-	if (row->policy != NO_ROLE) {
-		snprintf(m->role, sizeof(m->role), "%s", roles[i]);
-	}
 	shale_monitor_restore_home(s, m);
 	return m;
 }
@@ -148,7 +144,7 @@ static void run(const struct row *row, int first, bool stranger) {
 						   (enum shale_monitor_role_policy)row->policy,
 						   i == 1 ? row->fallback : NULL, false);
 		}
-		m[i] = plug(&s, row, &out[i], i);
+		m[i] = plug(&s, &out[i], i);
 		add_window(&s, &t[i], m[i]);
 	}
 	s.mon = m[first];
@@ -170,7 +166,7 @@ static void run(const struct row *row, int first, bool stranger) {
 	}
 
 	if (stranger) {
-		struct shale_monitor *c = plug(&s, row, &out[2], 2);
+		struct shale_monitor *c = plug(&s, &out[2], 2);
 		CHECK(shale_model_check(&s));
 		check_focused_monitor(&s);
 		/* shale-lee: the only live monitor takes every client of the placeholders. */
@@ -180,7 +176,7 @@ static void run(const struct row *row, int first, bool stranger) {
 		CHECK(c->desk != NULL && c->desk->root != NULL && c->desk->root->client != NULL);
 	}
 	for (int k = 0; k < 2; k++) {
-		plug(&s, row, &out[order[k]], order[k]);
+		plug(&s, &out[order[k]], order[k]);
 		CHECK(shale_model_check(&s));
 		check_focused_monitor(&s);
 	}
@@ -198,9 +194,8 @@ static void run(const struct row *row, int first, bool stranger) {
 
 /* shale-y9w.17: a collapse merges each desktop that shares a group with a desktop of the fallback
  * into it as one subtree; the replug takes back what still carries the tag. */
-enum then { REPLUG, RENAME_REPLUG, REMOVE_REPLUG, RECLAIM_REPLUG };
+enum then { REPLUG, RENAME_REPLUG, RENAME_ROLE_REPLUG, REMOVE_REPLUG, RECLAIM_REPLUG };
 static void run_merge(enum then then) {
-	static const struct row row = {"merge", ROLE_POLICY_COLLAPSE, "main"};
 	static const char roles_1[2][64] = {"main", "side"};
 	static const char desks_1[2][64] = {"1", "1"};
 	static const char desks_3[2][64] = {"3", "3"};
@@ -214,7 +209,7 @@ static void run_merge(enum then then) {
 		snprintf(identity, sizeof(identity), "unknown:unknown:%s", names[i]);
 		shale_monitor_role_declare(&s, (struct shale_identity_name){identity, roles[i]},
 					   ROLE_POLICY_COLLAPSE, i == 1 ? "main" : NULL, false);
-		m[i] = plug(&s, &row, &out[i], i);
+		m[i] = plug(&s, &out[i], i);
 		snprintf(m[i]->desk->name, sizeof(m[i]->desk->name), "1");
 	}
 	shale_workspace_group_declare(&s, "1", roles_1, 2, desks_1, false);
@@ -265,7 +260,7 @@ static void run_merge(enum then then) {
 		CHECK(shale_node_owning_desktop(&s, t[1].node) == side1);
 		CHECK(shale_node_owning_desktop(&s, t[0].node) == main1);
 		out[1] = (struct shale_output){0};
-		plug(&s, &row, &out[1], 1);
+		plug(&s, &out[1], 1);
 		CHECK(shale_model_check(&s));
 		CHECK(shale_node_owning_desktop(&s, t[1].node) == side1 && side1->monitor == m[0]);
 		teardown_server(&s);
@@ -282,7 +277,7 @@ static void run_merge(enum then then) {
 		}
 		shale_monitor_unbind_output(&s, out[0].monitor);
 		out[1] = (struct shale_output){0};
-		m[1] = plug(&s, &row, &out[1], 1);
+		m[1] = plug(&s, &out[1], 1);
 		CHECK(shale_model_check(&s));
 		CHECK(shale_toplevel_monitor(&s, &t[1]) == m[1]);
 		CHECK(strcmp(shale_node_owning_desktop(&s, t[1].node)->name, "1") == 0);
@@ -292,8 +287,13 @@ static void run_merge(enum then then) {
 	if (then == RENAME_REPLUG) {
 		snprintf(side1->name, sizeof(side1->name), "x");
 	}
+	if (then == RENAME_ROLE_REPLUG) { /* as 'group -r' does (shale-9b6) */
+		shale_monitor_role_declare(&s,
+					   (struct shale_identity_name){"unknown:unknown:B", "new"},
+					   ROLE_POLICY_COLLAPSE, "main", false);
+	}
 	out[1] = (struct shale_output){0};
-	m[1] = plug(&s, &row, &out[1], 1);
+	m[1] = plug(&s, &out[1], 1);
 	CHECK(shale_model_check(&s));
 	CHECK(shale_toplevel_monitor(&s, &t[1]) == m[1] && m[1]->desk == side1);
 	CHECK(shale_node_owning_desktop(&s, t[1].node) == side1);
@@ -308,8 +308,6 @@ static void run_merge(enum then then) {
 /* shale-d5c: a parked ring can hold the desktops of a third output. A reclaim of the parked role
  * takes them along, and they still go home. */
 static void run_reclaim_with_guests(void) {
-	static const struct row park = {"park", ROLE_POLICY_PARK, NULL};
-	static const struct row no_role = {"no role", NO_ROLE, NULL};
 	struct shale_server s;
 	struct shale_output out[3];
 	struct shale_toplevel t[2];
@@ -318,7 +316,7 @@ static void run_reclaim_with_guests(void) {
 	shale_monitor_role_declare(&s, (struct shale_identity_name){"unknown:unknown:B", "side"},
 				   ROLE_POLICY_PARK, NULL, false);
 	for (int i = 0; i < 3; i++) {
-		m[i] = plug(&s, i < 2 ? &park : &no_role, &out[i], i);
+		m[i] = plug(&s, &out[i], i);
 	}
 	add_window(&s, &t[0], m[1]);
 	add_window(&s, &t[1], m[2]);
@@ -331,7 +329,7 @@ static void run_reclaim_with_guests(void) {
 	CHECK(shale_toplevel_monitor(&s, &t[0]) == m[0] &&
 	      shale_toplevel_monitor(&s, &t[1]) == m[0]);
 	for (int i = 2; i > 0; i--) {
-		m[i] = plug(&s, i < 2 ? &park : &no_role, &out[i], i);
+		m[i] = plug(&s, &out[i], i);
 		CHECK(shale_model_check(&s));
 	}
 	CHECK(shale_toplevel_monitor(&s, &t[1]) == m[2]);
@@ -343,6 +341,7 @@ int main(void) {
 	run_reclaim_with_guests();
 	run_merge(REPLUG);
 	run_merge(RENAME_REPLUG);
+	run_merge(RENAME_ROLE_REPLUG);
 	run_merge(REMOVE_REPLUG);
 	run_merge(RECLAIM_REPLUG);
 	for (size_t r = 0; r < sizeof(rows) / sizeof(rows[0]); r++) {
