@@ -884,6 +884,19 @@ static struct shale_anim_kind_spec toplevel_resolve_kind(struct shale_toplevel *
 	return shale_animation_resolve(kind, toplevel, legacy_dur);
 }
 
+/* Starts an enter or hide animation of the window with this box. A running animation that it
+ * replaces has not placed the window in the box yet, and one without the scale track never will. */
+static struct shale_animation_state *replace_animation(struct shale_toplevel *toplevel,
+						       const struct shale_anim_kind_spec *spec,
+						       uint32_t tracks, struct wlr_box box) {
+	bool unplaced = scale_animating(toplevel) && !(tracks & SHALE_ANIM_TRACK_SCALE);
+	toplevel->anim = shale_animation_begin(tracks, spec->duration_ms, spec->curve);
+	if (unplaced) {
+		animation_apply_box(toplevel, box);
+	}
+	return &toplevel->anim;
+}
+
 /* Shared entry animation for map, scratchpad, and workspace visibility. */
 static void toplevel_start_enter_animation(struct shale_toplevel *toplevel,
 					   enum shale_anim_kind kind) {
@@ -900,8 +913,7 @@ static void toplevel_start_enter_animation(struct shale_toplevel *toplevel,
 	if (spec.duration_ms == 0 || tracks == 0) {
 		return;
 	}
-	struct shale_animation_state *anim = &toplevel->anim;
-	*anim = shale_animation_begin(tracks, spec.duration_ms, spec.curve);
+	struct shale_animation_state *anim = replace_animation(toplevel, &spec, tracks, target);
 	if (tracks & SHALE_ANIM_TRACK_OPACITY) {
 		anim->opacity_from = spec.opacity_from;
 		anim->opacity_to = shale_toplevel_effective_opacity(toplevel);
@@ -1565,8 +1577,7 @@ void shale_toplevel_start_hide_animation(struct shale_toplevel *toplevel,
 		}
 		return;
 	}
-	struct shale_animation_state *anim = &toplevel->anim;
-	*anim = shale_animation_begin(tracks, spec.duration_ms, spec.curve);
+	struct shale_animation_state *anim = replace_animation(toplevel, &spec, tracks, target);
 	anim->on_complete = on_complete;
 	anim->on_complete_data = user_data;
 	if (tracks & SHALE_ANIM_TRACK_OPACITY) {

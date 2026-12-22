@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""shale-4cn: a window that changes its box in a fade still ends the fade: visible or hidden."""
+"""shale-4cn, shale-u6x: a window that changes its box in a fade still ends the fade, visible or
+hidden, and at its new box."""
 from concurrent.futures import ThreadPoolExecutor
 import json
 import os
@@ -13,9 +14,13 @@ SLOW = 'duration_ms=4000, curve="linear"'
 FADE = f'profile("test", {{open={{{SLOW}}}, hide={{{SLOW}}}}})'
 SLIDE = f'profile("test", {{open={{{SLOW}, offset_dx=60, tracks={{"opacity", "scale", "offset"}}}}, geometry={{duration_ms=0}}}})'
 NONE = 'profile("test", {open={duration_ms=0}, show={duration_ms=0}, hide={duration_ms=0}, geometry={duration_ms=0}})'
+PLACE = f'profile("test", {{open={{duration_ms=0}}, show={{duration_ms=200}}, hide={{{SLOW}}}, geometry={{{SLOW}}}}})'
+FULLSCREEN = ['node', 'ID', '-t', 'fullscreen']
+BACK = ['desktop', '-f', 'first']
 MOVE = ['node', 'ID', '-v', '20', '0']
-# name: profile, state of the window, change in the open fade, changes after a switch of the desktop,
-# the desktop that then has the window (it is visible only on the one on screen)
+# name: profile, state of the window, change in the open fade, changes after a switch of the desktop
+# (None waits for the end of the hide), the desktop that then has the window (it is visible only on
+# the one on screen)
 CASES = {
     'tiled': (FADE, 'tiled', ['monitor', 'HEADLESS-1', '--scale', '2'], [], None),
     'gap': (SLIDE, 'tiled', ['config', 'window_gap', '200'], [], None),
@@ -23,7 +28,9 @@ CASES = {
     'sent': (FADE, 'tiled', None, [['node', 'ID', '-d', 'other']], 'other'),
     'floating, sent': (FADE, 'floating', None, [['node', 'ID', '-d', 'other']], 'other'),
     'floating, no animation': (NONE, 'floating', None, [MOVE], 'other'),
-    'fullscreen': (FADE, 'floating', ['node', 'ID', '-t', 'fullscreen'], [['node', 'ID', '-t', 'floating']], 'first'),
+    'fullscreen': (FADE, 'floating', FULLSCREEN, [['node', 'ID', '-t', 'floating']], 'first'),
+    'fullscreen in the hide, back': (PLACE, 'floating', None, [FULLSCREEN, BACK], 'first'),
+    'fullscreen, hidden, back': (PLACE, 'floating', None, [BACK, FULLSCREEN, ['desktop', '-f', 'other'], None, BACK], 'first'),
 }
 
 
@@ -48,6 +55,11 @@ def run(name, profile, state, change, late, owner):
                 y = int((box['y'] + box['height'] / 2) * scale)
                 return [pixel(frame, int(x * scale), y) for x in (box['x'] + box['width'] / 2, max(box['x'] - 10, 0))]
 
+            def around():
+                """The colors across both edges of the content in a fullscreen window."""
+                frame = capture(env)
+                return [pixel(frame, 640 + d, 360 + d) for d in (-60, -40, 40, 60)]
+
             def act(command):
                 shalec(*(str(window()['id']) if arg == 'ID' else arg for arg in command))
 
@@ -69,9 +81,14 @@ def run(name, profile, state, change, late, owner):
             if profile != NONE:
                 assert 0 < wait_until(lambda: 255 - shown()[0][1], desc='the hide') < 255, 'hidden before the change'
             for command in late:
-                act(command)
-            color = (0, 255, 0) if owner == 'other' else (0, 0, 0)
+                if command:
+                    act(command)
+                else:
+                    wait_until(lambda: (colors := capture(env)[2])[::3] == colors[1::3], desc='the end of the hide')  # only the white cursor is left
+            color = (0, 255, 0) if owner == 'other' or BACK in late else (0, 0, 0)
             wait_until(lambda: shown()[0] == color, desc=lambda: f'{color} on {owner}, last {shown()}')
+            if BACK in late:  # the client draws 100x100, which stays in the center of the window
+                wait_until(lambda: around() == [(0, 0, 0), color, color, (0, 0, 0)], 3, lambda: f'the new box, last {around()}')
             assert window()['desktop']['name'] == owner, window()['desktop']
         finally:
             if client:
