@@ -106,6 +106,7 @@ static void tool_cursor(struct wl_listener *l, void *data) {
 		e->seat_client->client &&
 	    e->serial == t->tool_v2->proximity_serial) {
 		wlr_cursor_set_surface(t->server->cursor, e->surface, e->hotspot_x, e->hotspot_y);
+		t->server->cursor_hidden = e->surface == NULL;
 	}
 }
 static void tablet_tool_destroy(struct wl_listener *l, void *data) {

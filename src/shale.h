@@ -859,6 +859,7 @@ struct shale_server {
 
 	struct wl_event_source *pointer_rebase_idle;
 	bool pointer_rebase_due;
+	bool cursor_hidden;
 	struct wl_event_source *pointer_follow_idle;
 	const struct shale_toplevel *pointer_follow_toplevel;
 	uint32_t pointer_follow_monitor_id;
@@ -1561,6 +1562,9 @@ struct shale_toplevel *shale_focus_history(struct shale_server *server,
 					   struct shale_toplevel *leaving, bool tiled_only);
 void shale_focus_toplevel(struct shale_toplevel *toplevel, struct wlr_surface *surface);
 void shale_reset_cursor_mode(struct shale_server *server);
+/* Use these, not the wlr_cursor calls: a theme or size change keeps a hidden cursor hidden. */
+void shale_cursor_set_xcursor(struct shale_server *server, const char *name);
+void shale_cursor_hide(struct shale_server *server);
 /* Gives pointer focus to the surface under the cursor after the scene changed
  * without pointer motion, so a hidden surface keeps no focus or constraint.
  * Runs once when the current event is done, however many windows changed. */
