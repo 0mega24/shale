@@ -443,18 +443,19 @@ clients, `class` maps to the app ID; Xwayland supplies class and instance.
 | `state` | `tiled`, `floating`, `fullscreen`, `scratch` | Initial management state |
 | `layer` | `below`, `normal`, `above` | Stacking layer |
 | `follow` | boolean | Follow routed window |
-| `sticky`, `hidden`, `border`, `center` | boolean | Initial flags/placement behavior |
+| `sticky`, `hidden`, `private`, `locked`, `marked`, `urgent`, `border`, `center` | boolean | Initial flags/placement behavior |
+| `focus` | boolean | Keyboard focus of an override-redirect X11 window |
 | `opacity` | 0–1 | Per-window opacity override |
 | `corner` | non-negative px | Corner-radius override |
 | `blur` | boolean | Blur override |
-| `blur_xray` | boolean | Optimized blur override |
+| `blur_xray` | boolean, `auto` for a layer surface | Optimized blur override |
 | `blur_ignore_transparent` | boolean | Transparent-pixel masking override |
 | `dim_inactive` | 0–1 | Inactive dim override |
 | `animation` | profile name | Per-window profile override |
 | `animation_curve` | curve string | Per-window curve override |
 
-The implementation stores arbitrary rule tokens, but only the options above
-are consumed. Rule changes are reapplied to already managed clients for effect
+Lua `rule()` reports and skips an option that is not in this table, a value that does not fit, and a
+value with a space in it. `shalec rule -a` stores any token and ignores the ones it does not know. Rule changes are reapplied to already managed clients for effect
 and animation fields.
 
 ## IPC command inventory

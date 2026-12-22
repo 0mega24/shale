@@ -19,6 +19,9 @@ enum config_type {
 	CONFIG_OVERFLOW_POLICY, /* "float" only, until the F-14 decision */
 	CONFIG_CURSOR_SIZE,	/* integer 8 to 256 */
 	CONFIG_ACCEL_PROFILE,	/* "adaptive", "flat" or empty */
+	CONFIG_BOOL_AUTO,	/* a boolean or "auto" */
+	CONFIG_STATE,		/* rule state */
+	CONFIG_LAYER,		/* rule layer */
 };
 
 /* The one config schema: every key, its default and its type. Every write is checked here. */
@@ -182,6 +185,35 @@ static const struct number_range {
     {"shadow.offset_x", -10000, 10000}, {"shadow.offset_y", -10000, 10000},
 };
 
+/* The options of a window or layer rule. */
+static const struct rule_option {
+	const char *key;
+	enum config_type type;
+} rule_options[] = {
+    {"desktop", CONFIG_STRING},
+    {"monitor", CONFIG_STRING},
+    {"state", CONFIG_STATE},
+    {"layer", CONFIG_LAYER},
+    {"follow", CONFIG_BOOL},
+    {"focus", CONFIG_BOOL},
+    {"sticky", CONFIG_BOOL},
+    {"private", CONFIG_BOOL},
+    {"locked", CONFIG_BOOL},
+    {"marked", CONFIG_BOOL},
+    {"urgent", CONFIG_BOOL},
+    {"hidden", CONFIG_BOOL},
+    {"border", CONFIG_BOOL},
+    {"center", CONFIG_BOOL},
+    {"opacity", CONFIG_DOUBLE},
+    {"corner", CONFIG_INT},
+    {"blur", CONFIG_BOOL},
+    {"blur_xray", CONFIG_BOOL_AUTO},
+    {"blur_ignore_transparent", CONFIG_BOOL},
+    {"dim_inactive", CONFIG_DOUBLE},
+    {"animation", CONFIG_STRING},
+    {"animation_curve", CONFIG_STRING},
+};
+
 /* Keys with a name part chosen at runtime; their values are free text. */
 static const char *const dynamic_prefixes[] = {"mirror.", "scratchpad.profile_",
 					       "animation.layer."};
@@ -267,6 +299,14 @@ static bool value_fits(enum config_type type, const char *value) {
 		return value[0] == '#' && (len == 7 || len == 9) &&
 		       is_hex_digits(value + 1, len - 1);
 	}
+	case CONFIG_BOOL_AUTO:
+		return strcmp(value, "auto") == 0 || value_fits(CONFIG_BOOL, value);
+	case CONFIG_STATE:
+		return strcmp(value, "tiled") == 0 || strcmp(value, "floating") == 0 ||
+		       strcmp(value, "fullscreen") == 0 || strcmp(value, "scratch") == 0;
+	case CONFIG_LAYER:
+		return strcmp(value, "below") == 0 || strcmp(value, "normal") == 0 ||
+		       strcmp(value, "above") == 0;
 	case CONFIG_ACCEL_PROFILE:
 		return value[0] == '\0' || strcmp(value, "adaptive") == 0 ||
 		       strcmp(value, "flat") == 0;
@@ -277,6 +317,37 @@ static bool value_fits(enum config_type type, const char *value) {
 		return end != value && *end == '\0' && v >= 8 && v <= 256;
 	}
 	}
+	return false;
+}
+
+static bool check_value(struct shale_config_kv kv, enum config_type type, char *err,
+			size_t errlen) {
+	if (!value_fits(type, kv.value)) {
+		snprintf(err, errlen, "invalid value '%s' for %s", kv.value, kv.key);
+		return false;
+	}
+	const struct number_range *range = lookup_range(kv.key, type);
+	if (range != NULL && kv.value[0] != '\0' &&
+	    (atof(kv.value) < range->min || atof(kv.value) > range->max)) {
+		snprintf(err, errlen, "%s for %s is not from %g to %g", kv.value, kv.key,
+			 range->min, range->max);
+		return false;
+	}
+	return true;
+}
+
+bool shale_rule_option_check(struct shale_config_kv kv, char *err, size_t errlen) {
+	/* A rule stores its options as one string with spaces between them. */
+	if (strpbrk(kv.value, " \t") != NULL) {
+		snprintf(err, errlen, "option '%s' has a space in its value", kv.key);
+		return false;
+	}
+	for (size_t i = 0; i < sizeof(rule_options) / sizeof(rule_options[0]); i++) {
+		if (strcmp(rule_options[i].key, kv.key) == 0) {
+			return check_value(kv, rule_options[i].type, err, errlen);
+		}
+	}
+	snprintf(err, errlen, "no option '%s'", kv.key);
 	return false;
 }
 
@@ -308,18 +379,7 @@ bool shale_config_check(struct shale_config_kv kv, char *err, size_t errlen) {
 		snprintf(err, errlen, "unknown config key '%s'", base);
 		return false;
 	}
-	if (!value_fits(type, value)) {
-		snprintf(err, errlen, "invalid value '%s' for %s", value, base);
-		return false;
-	}
-	const struct number_range *range = lookup_range(base, type);
-	if (range != NULL && value[0] != '\0' &&
-	    (atof(value) < range->min || atof(value) > range->max)) {
-		snprintf(err, errlen, "%s for %s is not from %g to %g", value, base, range->min,
-			 range->max);
-		return false;
-	}
-	return true;
+	return check_value((struct shale_config_kv){base, value}, type, err, errlen);
 }
 
 static uint32_t key_hash(const char *key) {

@@ -596,9 +596,14 @@ static int l_rule(lua_State *L) {
 		const char *key = lua_tostring(L, -2);
 		const char *val = lua_value_to_string(L, -1);
 		char live[sizeof(r.options)];
+		char err[384];
 		if (val == NULL) {
-			item_error(L, "rule('%s', ...): option '%s' has an unsupported value type",
-				   pattern, key);
+			snprintf(err, sizeof(err), "option '%.127s' has an unsupported value type",
+				 key);
+		}
+		if (val == NULL || !shale_rule_option_check((struct shale_config_kv){key, val}, err,
+							    sizeof(err))) {
+			item_error(L, "rule('%s', ...): %s", pattern, err);
 			val = live_rule_option(pending->server,
 					       (struct shale_config_kv){key, pattern}, live,
 					       sizeof(live));

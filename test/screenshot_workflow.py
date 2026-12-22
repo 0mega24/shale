@@ -20,7 +20,7 @@ profile("selection", {open={duration_ms=0}, close={duration_ms=0}})
 config("animation.layer.selection", "selection")
 rule("selection", {blur=false})
 rule("*", {blur=true})
-rule("DesktopPattern", {state="floating", border=false, corner_radius=0})
+rule("DesktopPattern", {state="floating", border=false, corner=0})
 '''
 with DesktopSession(config, directory=os.environ.get("SHALE_CAPTURE_DEBUG")) as session:
     root = Path(__file__).resolve().parents[1]

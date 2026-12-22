@@ -873,6 +873,13 @@ static void test_bad_item_is_skipped(void) {
 	    {"config_for(\"\", \"window_gap\", 1)", "scope", NULL},
 	    {"rule(\"x\", {title={}})", "title", NULL},
 	    {"rule(\"x\")", "bad argument #2 to 'rule'", NULL},
+	    {"rule(\"x\", {no_such=1, sticky=true})", "no option 'no_such'", NULL},
+	    {"rule(\"x\", {state=\"floaty\"})", "state", NULL},
+	    {"rule(\"x\", {layer=\"top\"})", "layer", NULL},
+	    {"rule(\"x\", {sticky=\"maybe\"})", "sticky", NULL},
+	    {"rule(\"x\", {opacity=\"half\"})", "opacity", NULL},
+	    {"rule(\"x\", {corner=-1})", "corner", NULL},
+	    {"rule(\"x\", {desktop=\"two words\"})", "desktop", NULL},
 	    {"monitor(\"G:H:I\", {vrr=true, scale=1})", "monitor('G:H:I', ...): no field 'vrr'",
 	     NULL},
 	    {"monitor(\"G:H:I\", {mode=1920})", "mode", NULL},
@@ -951,7 +958,7 @@ static void test_live_items_stay(void) {
 	write_init_lua(
 	    "local long = string.rep(\"a\", 600)\nbind(\"super+a\", long)\n"
 	    "bind(\"super+b\", \"new\", {repeat_delay_ms=\"x\"})\n"
-	    "rule(\"foot\", {state=\"tiled\", opacity={}})\n"
+	    "rule(\"foot\", {state=\"tiled\", opacity=\"half\"})\n"
 	    "rule(\"mpv\", {desktop=long})\nrule(\"vlc\", {desktop=long})\nrule(\"*\", "
 	    "{opacity=0.2})\n"
 	    "config{border_width=\"x\", window_gap=3, [\"keyboard.layout\"]=\"nosuchlayout\"}\n"
