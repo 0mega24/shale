@@ -365,7 +365,8 @@ waits, and the last window keeps the pointer if it is still shown, in two cases.
 held, it waits for the release: the window that got the press must get its release too. While the
 window that will be under the pointer still moves (an X11 window: until X has moved it too) or has
 not drawn its new size, it waits for that: a pointer that stays inside a window gets no leave, which
-would also end a pointer lock. A lookup that waits runs before a press.
+would also end a pointer lock. A lookup that waits runs before a press, and a press does not wait for
+X: the click is for the window on the screen.
 
 ## Place of a window out of the tree
 

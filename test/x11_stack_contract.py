@@ -11,7 +11,9 @@ import random
 import signal
 import subprocess
 import sys
+import threading
 import time
+from pathlib import Path
 from desktop_session import DesktopSession, wait_until
 try:
     import PIL  # noqa: F401 -- DesktopSession.capture needs Pillow
@@ -33,6 +35,13 @@ logs, xids, nodes, colors = {}, {}, {}, {}
 def ipc(*args):
     """Runs a command; the walk also tries some that the state does not allow."""
     subprocess.run([session.env['SHALEC_BIN'], *map(str, args)], env=session.env, capture_output=True)
+
+
+def read(path):
+    try:
+        return path.read_text()
+    except OSError:  # the process is gone
+        return ''
 
 
 def windows():
@@ -76,11 +85,19 @@ def close(clients):
 
 
 def swaps(rounds):
-    """Two tiles of one size change places under a still pointer: each click goes to the one that is there."""
+    """Two tiles of one size change places under a still pointer: each click goes to the one that is there,
+    in the last rounds before the X server has moved them."""
     clients = {name: spawn(name, rounds) for name in 'PQ'}
+    # The X server has the session id of the compositor, and is no child of it.
+    server = next(int(stat.parent.name) for stat in Path('/proc').glob('[0-9]*/stat')
+                  if '(Xwayland)' in (text := read(stat)) and int(text.rsplit(')')[1].split()[3]) == session.compositor.pid)
     session.input(f'move 300 300 {WIDTH} {HEIGHT}')
     wrong = 0
-    for _ in range(rounds):
+    for i in range(rounds):
+        if i >= rounds - 5:
+            os.kill(server, signal.SIGSTOP)
+            # By time: shale can wait for an answer of X, and would then not answer here.
+            threading.Timer(.3, os.kill, (server, signal.SIGCONT)).start()
         ipc('node', nodes['P'], '-s', nodes['Q'])
         time.sleep(.02)
         name = next(n for n, w in windows().items() if w['rectangle']['x'] == 0)
