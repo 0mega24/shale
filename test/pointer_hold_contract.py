@@ -244,6 +244,17 @@ with session:
     expect('press on a window without the focus', [press, release],
            S=['selection', 'button 1', 'button 0'])
 
+    # A menu in a drag takes the release from it: the drag ends, and the next click gives the focus.
+    spawn('D', 'drag', SHALE_HEADLESS_POINTER='menu')
+    move(inside('D'))
+    press()
+    wait_until(lambda: 'button 1\nleave' in logs['D'].read_text(), 5, 'the drag')
+    release()
+    move(inside('B'))
+    press()
+    release()
+    expect_focus('B', 'click after a menu in a drag')
+
 if failures:
     sys.exit(1)
 print('pointer_hold_contract: all checks passed')

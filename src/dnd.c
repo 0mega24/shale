@@ -12,7 +12,7 @@ struct shale_dnd {
 	bool hit_enabled;
 	struct wlr_drag *drag;
 	struct wlr_scene_tree *icon;
-	struct wl_listener request, destroy, icon_destroy, started;
+	struct wl_listener request, destroy, icon_destroy, started, touch_grab;
 	double x, y;
 };
 static struct shale_dnd *for_seat(struct shale_server *s, struct wlr_seat *seat) {
@@ -203,6 +203,14 @@ static void started(struct wl_listener *listener, void *data) {
 	struct shale_dnd *d = wl_container_of(listener, d, started);
 	shale_toplevel_drag_started(d->server, data);
 }
+/* A menu takes the grabs of the seat, touch as the last one. A drag then never gets its release, so
+ * it ends here, and the menu with it. */
+static void touch_grab_begin(struct wl_listener *listener, void *data) {
+	struct shale_dnd *d = wl_container_of(listener, d, touch_grab);
+	if (d->seat->drag != NULL && data != &d->seat->drag->touch_grab) {
+		shale_drag_cancel(d->seat->drag);
+	}
+}
 bool shale_dnd_attach_seat(struct shale_server *s, struct wlr_seat *seat,
 			   struct wlr_cursor *cursor) {
 	struct shale_dnd *d = shale_xcalloc(1, sizeof(*d));
@@ -211,8 +219,10 @@ bool shale_dnd_attach_seat(struct shale_server *s, struct wlr_seat *seat,
 	d->cursor = cursor;
 	d->request.notify = requested;
 	d->started.notify = started;
+	d->touch_grab.notify = touch_grab_begin;
 	wl_signal_add(&seat->events.request_start_drag, &d->request);
 	wl_signal_add(&seat->events.start_drag, &d->started);
+	wl_signal_add(&seat->events.touch_grab_begin, &d->touch_grab);
 	d->next = s->dnd_seats;
 	s->dnd_seats = d;
 	if (seat == s->seat) {
@@ -234,6 +244,7 @@ void shale_dnd_detach_seat(struct shale_server *s, struct wlr_seat *seat) {
 	*link = d->next;
 	wl_list_remove(&d->request.link);
 	wl_list_remove(&d->started.link);
+	wl_list_remove(&d->touch_grab.link);
 	if (s->dnd == d) {
 		s->dnd = NULL;
 	}
