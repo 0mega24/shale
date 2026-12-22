@@ -148,6 +148,16 @@ tracker, and `shale-xxx` ids in the docs are internal. The self-hosted CI runner
 before the switch, because a public pull request must not run code on private machines. CI moves
 to GitHub-hosted runners. The work is the epic "Public release" in bd.
 
+### 2026-12-13: a collapse merges grouped desktops into the fallback's (shale-y9w.17)
+
+When a `collapse` role loses its monitor, each of its desktops that shares a workspace group with a
+desktop of the fallback monitor merges into that desktop: the tiled windows join it as one subtree
+next to the windows there, and floating windows move over. A desktop with no shared group moves
+over as before. When the monitor returns, what still carries the tag goes back to its desktop;
+windows the user moved elsewhere stay. Reason: the owner's laptop and Denon use groups "1" to "0";
+the Denon windows were on extra desktops with the laptop's names, out of reach by group number.
+Owner decision 2026-12-13. `move_to_fallback` does not merge.
+
 ### 2026-12-08: a monitor that leaves parks its desktops and gets them back (shale-y9w.7)
 
 When a monitor is unplugged and no role names a fallback, its desktops and their windows move to

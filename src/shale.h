@@ -280,6 +280,13 @@ struct shale_node {
 	struct shale_node *parent;
 	struct shale_toplevel *client;
 
+	/* A subtree root or floating window that a collapse moved: the role and desktop name it
+	 * returns to. Plain names, so nothing dangles. Empty role = at home. */
+	struct {
+		char role[64];
+		char desktop[64];
+	} home;
+
 	enum shale_node_state state;
 	enum shale_layer layer;
 	unsigned int flags; /* enum shale_node_flag bitmask */
@@ -1615,6 +1622,10 @@ void shale_corner_clips(int radius, int bw, struct fx_corner_radii radii[4],
 			struct clipped_region clips[4]);
 void update_feedback_corner_nodes(struct wlr_scene_rect *corner[4], const struct wlr_box *r,
 				  int radius, int bw, const float color[4]);
+void shale_tree_graft_subtree(struct shale_server *server, struct shale_desktop *d,
+			      struct shale_node *r);
+void shale_tree_take_subtree(struct shale_server *server, struct shale_desktop *d,
+			     struct shale_node *r);
 void shale_unlink_from_tree(struct shale_server *server, struct shale_desktop *d,
 			    struct shale_node *n);
 struct shale_desktop *config_desktop_for_node(struct shale_server *server, struct shale_node *n);

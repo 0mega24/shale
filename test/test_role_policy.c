@@ -68,7 +68,7 @@ static void add_window(struct shale_server *server, struct shale_toplevel *t,
 	struct shale_monitor *mon = server->mon;
 	server->mon = m;
 	shale_tree_insert_receptacle(server);
-	*t = (struct shale_toplevel){.server = server, .node = m->desk->root};
+	*t = (struct shale_toplevel){.server = server, .node = m->desk->focus};
 	t->node->client = t;
 	t->scene_tree = wlr_scene_tree_create(&server->scene->tree);
 	server->mon = mon;
@@ -183,7 +183,77 @@ static void run(const struct row *row, int first, bool stranger) {
 	teardown_server(&s);
 }
 
+/* shale-y9w.17: a collapse merges each desktop that shares a group with a desktop of the fallback
+ * into it as one subtree; the replug takes back what still carries the tag. */
+static void run_merge(void) {
+	static const struct row row = {"merge", ROLE_POLICY_COLLAPSE, "main"};
+	static const char roles_1[2][64] = {"main", "side"};
+	static const char desks_1[2][64] = {"1", "1"};
+	static const char desks_3[2][64] = {"3", "3"};
+	struct shale_server s;
+	struct shale_output out[2];
+	struct shale_toplevel t[6];
+	struct shale_monitor *m[2];
+	setup_server(&s);
+	for (int i = 0; i < 2; i++) {
+		char identity[64];
+		snprintf(identity, sizeof(identity), "unknown:unknown:%s", names[i]);
+		shale_monitor_role_declare(&s, (struct shale_identity_name){identity, roles[i]},
+					   ROLE_POLICY_COLLAPSE, i == 1 ? "main" : NULL);
+		m[i] = plug(&s, &row, &out[i], i);
+		snprintf(m[i]->desk->name, sizeof(m[i]->desk->name), "1");
+	}
+	shale_workspace_group_declare(&s, "1", roles_1, 2, desks_1);
+	shale_workspace_group_declare(&s, "3", roles_1, 2, desks_3);
+	add_window(&s, &t[0], m[0]);
+	add_window(&s, &t[1], m[1]);
+	add_window(&s, &t[2], m[1]);
+	struct shale_desktop *side1 = m[1]->desk;
+	struct shale_desktop *side2 = shale_monitor_add_desktop(&s, m[1], "2"); /* no group */
+	m[1]->desk = side2;
+	add_window(&s, &t[3], m[1]);
+	m[1]->desk = shale_monitor_add_desktop(&s, m[1], "3");
+	add_window(&s, &t[5], m[1]);
+	m[1]->desk = side1;
+	struct shale_desktop *main3 = shale_monitor_add_desktop(&s, m[0], "3");
+	struct shale_desktop *main1 = m[0]->desk;
+	struct shale_desktop *main9 = shale_monitor_add_desktop(&s, m[0], "9");
+	m[0]->desk = main9;
+	add_window(&s, &t[4], m[0]);
+	m[0]->desk = main1;
+	s.mon = m[0];
+
+	shale_monitor_unbind_output(&s, out[1].monitor);
+	CHECK(shale_model_check(&s));
+	/* One subtree on the peer: both windows under one split that carries the home. */
+	struct shale_node *sub = t[1].node->parent;
+	CHECK(sub != NULL && sub == t[2].node->parent && strcmp(sub->home.role, "side") == 0);
+	CHECK(shale_node_owning_desktop(&s, t[1].node) == main1);
+	CHECK(shale_node_owning_desktop(&s, t[0].node) == main1);
+	/* No shared group: spliced as before. */
+	CHECK(shale_toplevel_monitor(&s, &t[3]) == m[0] &&
+	      shale_node_owning_desktop(&s, t[3].node) == side2 && side2->monitor == m[0]);
+	/* A window the user moves out while collapsed stays out, also when it is the whole subtree.
+	 */
+	CHECK(shale_tree_move_toplevel_to_desktop(&s, &t[2], main9));
+	CHECK(shale_node_owning_desktop(&s, t[5].node) == main3);
+	CHECK(shale_tree_move_toplevel_to_desktop(&s, &t[5], main9));
+
+	out[1] = (struct shale_output){0};
+	m[1] = plug(&s, &row, &out[1], 1);
+	CHECK(shale_model_check(&s));
+	CHECK(shale_toplevel_monitor(&s, &t[1]) == m[1] && m[1]->desk == side1);
+	CHECK(shale_node_owning_desktop(&s, t[1].node) == side1);
+	CHECK(shale_node_owning_desktop(&s, t[2].node) == main9);
+	CHECK(shale_node_owning_desktop(&s, t[5].node) == main9);
+	CHECK(shale_node_owning_desktop(&s, t[0].node) == main1);
+	CHECK(shale_toplevel_monitor(&s, &t[3]) == m[1]);
+	CHECK(t[1].node->home.role[0] == '\0');
+	teardown_server(&s);
+}
+
 int main(void) {
+	run_merge();
 	for (size_t r = 0; r < sizeof(rows) / sizeof(rows[0]); r++) {
 		for (int first = 0; first < 2; first++) {
 			for (int stranger = 0; stranger < 2; stranger++) {

@@ -301,6 +301,15 @@ a rule opens on the focused monitor, not the pointer's; the keys `focus_follows_
 | Pointer click on empty monitor area | The remembered tiled node of that monitor's desktop (see monitor switch). | That monitor | `src/seat.c:server_cursor_button`; `src/monitor.c:shale_monitor_focus` |
 | Window dragged to another monitor or desktop | The dragged window. | The monitor that now holds it | `src/seat.c:shale_focus_moved_toplevel` |
 
+## Collapse merge
+
+A collapse grafts the role desktop's tiled root into the group peer as one split, so the windows
+keep their layout and the peer's windows keep theirs. The return path needs the origin, so the
+subtree root and each moved floating window carry the role and desktop name (`node->home`). They
+are names, not pointers: a monitor or desktop may be gone when the tag is read. When a tagged root
+dissolves because a window closed, the tag moves to the sibling that takes its place. The empty
+role desktop stays as a guest, so the existing restore path moves it back unchanged.
+
 ## Upstream SceneFX Effects
 Shale owns its opacity and content cropping in `src/scene_effects.c`, using
 public wlroots/SceneFX APIs. Client alpha is multiplied by compositor opacity,
