@@ -764,7 +764,7 @@ int main(void) {
 	wl_signal_emit_mutable(&lock.events.destroy, NULL);
 	CHECK(!server.session_locked);
 
-	/* After unlock, delivery resumes; a contact whose surface dies is freed with it. */
+	/* After unlock, delivery resumes. */
 	down(&server, &touch, 9, 0.25, 0.5);
 	CHECK(wl_list_length(&server.touch_points) == 1);
 	/* A grab (popup menu, drag) keeps the pointer; without one it follows the monitor. */
@@ -774,6 +774,19 @@ int main(void) {
 	CHECK(!pointer_follows(&server));
 	wlr_seat_pointer_end_grab(server.seat);
 	CHECK(pointer_follows(&server));
+	/* The window closes under the finger: the contact, and the drag that it holds, end when the
+	 * finger goes up. */
+	struct wlr_data_source source;
+	wlr_data_source_init(&source, &source_impl);
+	wlr_seat_start_touch_drag(server.seat, wlr_drag_create(own_client, &source, NULL),
+				  server.seat->touch_state.grab_serial,
+				  wlr_seat_touch_get_point(server.seat, 9));
+	wl_signal_emit_mutable(&h.surfaces[0]->events.destroy, h.surfaces[0]);
+	CHECK(server.seat->drag != NULL);
+	up(&server, &touch, 9);
+	CHECK(server.seat->drag == NULL);
+	CHECK(wlr_seat_touch_num_points(server.seat) == 0);
+	CHECK(wl_list_empty(&server.touch_points));
 	CHECK(harness_go(&h, server.wl_display));
 
 	bool ok = harness_finish(&h, server.wl_display);

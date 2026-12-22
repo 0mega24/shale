@@ -96,6 +96,14 @@ static void touch_point_destroy(struct shale_touch_point *point) {
 static void touch_point_handle_surface_destroy(struct wl_listener *listener, void *data) {
 	(void)data;
 	struct shale_touch_point *point = wl_container_of(listener, point, surface_destroy);
+	if (point->mode == SHALE_TOUCH_CONTACT_REAL) {
+		/* The seat keeps the contact, and a drag that it holds, until the finger goes up.
+		 */
+		wl_list_remove(&point->surface_destroy.link);
+		wl_list_init(&point->surface_destroy.link);
+		point->surface = NULL;
+		return;
+	}
 	touch_point_destroy(point);
 }
 
@@ -120,6 +128,20 @@ static void cancel_client(struct shale_server *server, struct wlr_seat_client *c
 		}
 	}
 	wlr_seat_touch_notify_cancel(server->seat, client);
+}
+
+/* The seat has no contact for a finger that came in a drag, and no surface when the window closed.
+ */
+static void cancel_contact(struct shale_touch_point *point) {
+	struct wlr_touch_point *contact =
+	    wlr_seat_touch_get_point(point->server->seat, point->touch_id);
+	struct wlr_seat_client *client =
+	    point->surface != NULL ? seat_client_for_surface(point->server, point->surface)
+	    : contact != NULL	   ? contact->client
+				   : NULL;
+	if (client != NULL) {
+		cancel_client(point->server, client);
+	}
 }
 
 bool shale_touch_claim_press(struct shale_server *server, struct wlr_surface *surface,
@@ -286,7 +308,7 @@ static void cursor_touch_motion(struct wl_listener *listener, void *data) {
 	struct wlr_touch_motion_event *event = data;
 
 	struct shale_touch_point *point = touch_point_find(server, event->touch_id);
-	if (point == NULL || point->surface == NULL) {
+	if (point == NULL || (point->surface == NULL && point->mode != SHALE_TOUCH_CONTACT_REAL)) {
 		return;
 	}
 
@@ -351,9 +373,7 @@ static void cursor_touch_up(struct wl_listener *listener, void *data) {
 	}
 	switch (point->mode) {
 	case SHALE_TOUCH_CONTACT_REAL:
-		if (point->surface != NULL) {
-			wlr_seat_touch_notify_up(server->seat, event->time_msec, event->touch_id);
-		}
+		wlr_seat_touch_notify_up(server->seat, event->time_msec, event->touch_id);
 		break;
 	case SHALE_TOUCH_CONTACT_PENDING:
 		if (point->surface != NULL) {
@@ -380,13 +400,7 @@ static void cursor_touch_cancel(struct wl_listener *listener, void *data) {
 	}
 	switch (point->mode) {
 	case SHALE_TOUCH_CONTACT_REAL:
-		if (point->surface != NULL) {
-			struct wlr_seat_client *seat_client =
-			    seat_client_for_surface(server, point->surface);
-			if (seat_client != NULL) {
-				cancel_client(server, seat_client);
-			}
-		}
+		cancel_contact(point);
 		break;
 	case SHALE_TOUCH_CONTACT_DRAGGING:
 	case SHALE_TOUCH_CONTACT_PENDING:
@@ -445,12 +459,8 @@ void shale_touch_init(struct shale_server *server) {
 void shale_touch_cancel_all(struct shale_server *server) {
 	struct shale_touch_point *point, *tmp;
 	wl_list_for_each_safe(point, tmp, &server->touch_points, link) {
-		if (point->surface != NULL && point->mode == SHALE_TOUCH_CONTACT_REAL) {
-			struct wlr_seat_client *client =
-			    seat_client_for_surface(server, point->surface);
-			if (client != NULL) {
-				wlr_seat_touch_notify_cancel(server->seat, client);
-			}
+		if (point->mode == SHALE_TOUCH_CONTACT_REAL) {
+			cancel_contact(point);
 		}
 		touch_point_destroy(point);
 	}
