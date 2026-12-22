@@ -169,7 +169,7 @@ goes to its default in the same way.
 | `mirror.<OUTPUT>` | At once. A dropped line does not end the mirror (shale-gb6) |
 | `monitor()` fields | At once. A dropped field or call keeps the last value (shale-pyy) |
 | `monitor()` `desktop` list | Nothing if the list is the same as before, so desktops that IPC added, renamed or removed stay so. A changed list applies at once (see below) |
-| `rule()` `opacity`, `corner`, `blur*`, `dim_inactive`, `animation*` | Open windows too. Their border and dimming follow at the next redraw (shale-tay) |
+| `rule()` `opacity`, `corner`, `blur*`, `dim_inactive`, `animation*` | At once, also over IPC |
 | `rule()` `border` | At once, also over IPC; a tiled window keeps its place and its content gets the room of the border |
 | `rule()` state, desktop, flags and the other options | Next window |
 | `role()`, `group()` | At once |
