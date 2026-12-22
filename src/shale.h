@@ -724,6 +724,8 @@ struct shale_server {
 	struct wlr_xwayland *xwayland;
 	struct wl_listener new_xwayland_surface;
 	struct wl_listener xwayland_ready;
+	struct wl_event_source *xwm_wake;
+	uint64_t xwm_read;			   /* bytes that xcb had read at the last wake */
 	struct wlr_output_layout *xwayland_layout; /* output_layout moved to start at 0,0 */
 	struct wlr_xdg_output_manager_v1 *xwayland_xdg_output_manager; /* Xwayland's only */
 	struct wl_listener xwayland_layout_change;
