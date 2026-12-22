@@ -244,7 +244,8 @@ rejected. A disabled physical output can be targeted for re-enabling by its
 connector or `<MAKE>:<MODEL>:<SERIAL>` identity; relative selectors name only
 enabled logical monitors. `--enabled false` must be issued alone; it cannot be
 combined with other output settings or logical monitor operations such as
-desktop mutation, focus, rename, or swap.
+desktop mutation, focus, rename, or swap. Focus on a monitor with no output (a parked role
+monitor, or a suspended one) is rejected with `monitor has no output`.
 
 ### `group` — hybrid workspace groups & dynamic monitor policy
 
