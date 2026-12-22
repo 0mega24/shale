@@ -190,7 +190,8 @@ so the window remains under the pointer or advances by the exact IPC delta.
 
 `workspace` is accepted as an alias for `desktop`; both names operate on
 the same per-monitor desktop ring, and every desktop/workspace owns its
-own BSP tree.
+own BSP tree. Each action is for the desktop named before the flags, or for the
+focused one without a name; after `-f` or `-a` it is for the desktop they show.
 
 | Flag | Args | Description |
 |---|---|---|
@@ -202,7 +203,7 @@ own BSP tree.
 | `-n`, `--rename` | `NAME` | rename the desktop |
 | `-r`, `--remove` | | remove the desktop if it's empty; its monitor then shows the desktop it showed before |
 | `-R`, `--reset` | | reset the desktop's tree to a single empty leaf |
-| `--add-void` | `[NODE_SEL]` | add a persistent empty layout region to the desktop, splitting the selected node or the focused leaf |
+| `--add-void` | `[NODE_SEL]` | add a persistent empty layout region to the desktop, splitting the selected node or the focused leaf of the desktop |
 
 A **void space** is distinct from a **receptacle**: receptacles are
 placement slots the next matching window may consume; void spaces are

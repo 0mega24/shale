@@ -2189,7 +2189,7 @@ static void test_presel_space_is_taken(void) {
 			d->focus = space;
 			shale_tree_insert_receptacle(&server);
 		} else if (way == 1) {
-			CHECK(shale_tree_insert_void(&server, space));
+			CHECK(shale_tree_insert_void(&server, NULL, space));
 		} else if (way == 2) {
 			CHECK(shale_tree_split_leaf_even(&server, DIR_EAST, space, 2));
 		} else {
