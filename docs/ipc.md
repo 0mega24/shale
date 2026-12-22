@@ -252,7 +252,7 @@ monitor, or a suspended one) is rejected with `monitor has no output`.
 
 | Flag | Args | Description |
 |---|---|---|
-| `-r`, `--role` | `NAME IDENTITY` | declare/update a monitor role bound to an EDID identity (new roles default to `park` policy). Another `NAME` for the same identity renames the role: it keeps its policy and fallback, the groups and fallbacks that name it follow, and windows that wait for its monitor still go home. Fails with `role '<NAME>' is already bound to another monitor` when another identity holds `NAME`; the role is unchanged |
+| `-r`, `--role` | `NAME IDENTITY` | declare/update a monitor role bound to an EDID identity (new roles default to `park` policy). Another `NAME` for the same identity renames the role: it keeps its policy and fallback, the groups, fallbacks and `config -r` settings that name it follow, and windows that wait for its monitor still go home. Fails with `role '<NAME>' is already bound to another monitor` when another identity holds `NAME`; the role is unchanged |
 | `--policy` | `NAME POLICY` | set a role's missing-monitor policy: `park`, `collapse`, or `move_to_fallback` |
 | `--fallback` | `NAME ROLE` | set the role to collapse/move onto when its monitor disconnects (combines with a preceding `--policy` for the same role in one command) |
 | `-g`, `--group` | `NAME MEMBER...` | declare/replace a workspace group, each `MEMBER` is `role:desktop` |

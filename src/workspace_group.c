@@ -206,6 +206,9 @@ found:;
 				rename_tag(server, &renamed, &mem->role_name);
 			}
 		}
+		if (strcmp(was.name, r->name) != 0) {
+			shale_config_rename_role(server, was.name, r->name);
+		}
 	}
 	r->policy = policy;
 	r->from_lua = from_lua;
