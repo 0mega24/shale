@@ -128,6 +128,10 @@ further contacts on such clients are ignored. Each contact remains bound to its
 original surface until touch-up or cancellation, even after moving outside that
 surface. Pen and finger are separate devices; libinput's touch arbitration
 suppresses finger input while a paired pen is in proximity.
+A move or resize that a client starts from an emulated press follows the finger or
+the pen that holds it, and ends with the last such press. A client that has
+`wl_touch` or tablet-v2 asks with the serial of its own press, which Shale does not
+accept yet (shale-ag9d).
 
 ## Output Commit Retry
 

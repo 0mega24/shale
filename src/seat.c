@@ -1179,9 +1179,8 @@ void shale_pointer_button(struct shale_server *server, uint32_t time, uint32_t b
 	}
 }
 
-/* The window at the point; where nothing is drawn, the one that has still to draw there. */
-static struct shale_toplevel *window_at(struct shale_server *server, double x, double y,
-					struct wlr_surface **surface, double *sx, double *sy) {
+struct shale_toplevel *shale_window_at(struct shale_server *server, double x, double y,
+				       struct wlr_surface **surface, double *sx, double *sy) {
 	struct shale_toplevel *hit = shale_desktop_toplevel_at(server, x, y, surface, sx, sy);
 	if (hit != NULL) {
 		return hit;
@@ -1189,13 +1188,32 @@ static struct shale_toplevel *window_at(struct shale_server *server, double x, d
 	struct settle_search search = {.x = x, .y = y};
 	settle_find(server, *surface, &search);
 	if (search.next != NULL) {
-		int tree_x, tree_y;
-		wlr_scene_node_coords(&search.next->scene_tree->node, &tree_x, &tree_y);
+		struct shale_dpoint point = shale_toplevel_rest_point(search.next, x, y);
 		*surface = shale_toplevel_surface(search.next);
-		*sx = x - tree_x;
-		*sy = y - tree_y;
+		*sx = point.x;
+		*sy = point.y;
 	}
 	return search.next;
+}
+
+bool shale_cursor_mode_motion(struct shale_server *server, uint32_t time) {
+	switch (server->cursor_mode) {
+	case SHALE_CURSOR_PASSTHROUGH:
+		return false;
+	case SHALE_CURSOR_MOVE:
+		process_cursor_move(server, time);
+		break;
+	case SHALE_CURSOR_RESIZE:
+		process_cursor_resize(server, time);
+		break;
+	case SHALE_CURSOR_RESIZE_TILED:
+		process_tiled_resize(server);
+		break;
+	case SHALE_CURSOR_MOVE_TILED:
+		process_tiled_move(server);
+		break;
+	}
+	return true;
 }
 
 static void process_cursor_motion(struct shale_server *server, uint32_t time,
@@ -1205,20 +1223,8 @@ static void process_cursor_motion(struct shale_server *server, uint32_t time,
 	if (shale_overview_handle_motion(server)) {
 		return;
 	}
-	if (server->cursor_mode == SHALE_CURSOR_MOVE) {
-		process_cursor_move(server, time);
-		return;
-	} else if (server->cursor_mode == SHALE_CURSOR_RESIZE) {
-		process_cursor_resize(server, time);
-		return;
-	} else if (server->cursor_mode == SHALE_CURSOR_RESIZE_TILED) {
-		process_tiled_resize(server);
-		return;
-	} else if (server->cursor_mode == SHALE_CURSOR_MOVE_TILED) {
-		process_tiled_move(server);
-		return;
-	}
-	if (shale_pointer_hold_motion(server, time, from)) {
+	if (shale_cursor_mode_motion(server, time) ||
+	    shale_pointer_hold_motion(server, time, from)) {
 		return;
 	}
 
@@ -1235,12 +1241,12 @@ static void process_cursor_motion(struct shale_server *server, uint32_t time,
 		return;
 	}
 	if (toplevel == NULL) {
-		toplevel =
-		    window_at(server, server->cursor->x, server->cursor->y, &surface, &sx, &sy);
+		toplevel = shale_window_at(server, server->cursor->x, server->cursor->y, &surface,
+					   &sx, &sy);
 	}
 	struct wlr_surface *from_surface = NULL;
 	if (toplevel != NULL && toplevel != server->focused_toplevel &&
-	    window_at(server, from.x, from.y, &from_surface, &sx, &sy) != toplevel) {
+	    shale_window_at(server, from.x, from.y, &from_surface, &sx, &sy) != toplevel) {
 		shale_pointer_follow(server, true);
 		shale_focus_toplevel(toplevel, surface);
 	}
@@ -1395,7 +1401,7 @@ static void server_cursor_button(struct wl_listener *listener, void *data) {
 	double sx, sy;
 	struct wlr_surface *surface = NULL;
 	struct shale_toplevel *toplevel =
-	    window_at(server, server->cursor->x, server->cursor->y, &surface, &sx, &sy);
+	    shale_window_at(server, server->cursor->x, server->cursor->y, &surface, &sx, &sy);
 	if (toplevel == NULL) {
 		struct shale_monitor *m =
 		    shale_monitor_at(server, server->cursor->x, server->cursor->y);
