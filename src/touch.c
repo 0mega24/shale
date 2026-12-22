@@ -109,6 +109,23 @@ bool shale_touch_press_held(struct shale_server *server) {
 	return false;
 }
 
+bool shale_touch_claim_press(struct shale_server *server, struct wlr_surface *surface,
+			     uint32_t serial) {
+	struct wlr_touch_point *contact;
+	if (!wlr_seat_validate_touch_grab_serial(server->seat, surface, serial, &contact)) {
+		return false;
+	}
+	struct shale_touch_point *point = touch_point_find(server, contact->touch_id);
+	if (point == NULL) {
+		return false;
+	}
+	wlr_seat_touch_notify_cancel(server->seat, contact->client);
+	wlr_seat_pointer_clear_focus(server->seat);
+	wlr_cursor_warp_closest(server->cursor, NULL, point->last_lx, point->last_ly);
+	point->mode = SHALE_TOUCH_CONTACT_DRAGGING;
+	return true;
+}
+
 /* Convert a pending contact to a pointer press and refresh focus at the
  * current hit-test location. */
 static void touch_point_press(struct shale_server *server, struct shale_touch_point *point,
@@ -271,10 +288,8 @@ static void cursor_touch_motion(struct wl_listener *listener, void *data) {
 	double sx = lx - point->origin_lx;
 	double sy = ly - point->origin_ly;
 
-	if (point->mode != SHALE_TOUCH_CONTACT_REAL) {
-		point->last_lx = lx;
-		point->last_ly = ly;
-	}
+	point->last_lx = lx;
+	point->last_ly = ly;
 
 	switch (point->mode) {
 	case SHALE_TOUCH_CONTACT_IGNORED:
