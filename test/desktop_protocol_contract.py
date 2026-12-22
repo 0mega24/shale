@@ -3,6 +3,7 @@
 from collections import Counter
 import json
 import os
+import re
 import signal
 from pathlib import Path
 import subprocess
@@ -827,6 +828,7 @@ with tempfile.TemporaryDirectory(prefix='shale-protocols-') as runtime:
             # when a shadow is cropped off: the popup starts 10 px left of the window, 20 px down.
             ipc('node', '-t', 'floating')
             command('geometry-pattern')
+            command('geometry-redraw')  # its size counts now, also if the pattern came before the floating size
 
             def popup_placed():
                 shot = capture(env)
@@ -872,8 +874,20 @@ with tempfile.TemporaryDirectory(prefix='shale-protocols-') as runtime:
                        if line.startswith('dmabuf-globals=')))
         if case in ('all', 'output-scale'):
             before = json.loads(ipc('query', '-M', '--json'))
+            events_path = Path(runtime) / 'monitor-geometry.out'
+            with open(events_path, 'w') as stream:
+                events = subprocess.Popen([env['SHALEC_BIN'], 'subscribe', 'monitor_geometry'], env=env,
+                                          stdout=stream, stderr=subprocess.STDOUT)
+            processes.append(events)
+            # As subscribe_ready in contract/lib.sh: the query after the sent request sees the subscription.
+            wait_until(lambda: int(re.search(r'wchar: (\d+)', Path(f'/proc/{events.pid}/io').read_text())[1]) > 4,
+                       5, 'the subscribe request')
+            ipc('query', '-M')
             command('output-scale')
             assert json.loads(ipc('query', '-M', '--json')) == before
+            # One event for each applied scale (1.5, 2, 1); the test requests send none.
+            sizes = [line.split()[2].split('+')[0] for line in events_path.read_text().splitlines()]
+            assert sizes == ['853x480', '640x360', '1280x720'], events_path.read_text()
         if case in ('all'):
             command('virtual-keyboard')
         if case in ('all', 'icon'):

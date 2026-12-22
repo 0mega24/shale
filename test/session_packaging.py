@@ -29,11 +29,15 @@ with tempfile.TemporaryDirectory(prefix='shale-package-') as temp:
     binary.chmod(0o755)
     env = dict(os.environ, DBUS_SESSION_BUS_ADDRESS='unix:path=/isolated-test-bus',
                DISPLAY='old-display', WAYLAND_DISPLAY='old-wayland', XDG_STATE_HOME=str(stage / 'state'))
+    env.pop('_JAVA_AWT_WM_NONREPARENTING', None)
     result = json.loads(subprocess.check_output([str(launcher), '-s', 'argument with spaces'], env=env))
     assert result['args'] == ['-l', str(stage / 'state/shale/shale.log'), '-s', 'argument with spaces']
     assert result['env']['XDG_CURRENT_DESKTOP'] == 'shale'
     assert result['env']['XDG_SESSION_TYPE'] == 'wayland'
     assert result['env']['SHALE_SESSION'] == '1'
+    assert result['env']['_JAVA_AWT_WM_NONREPARENTING'] == '1'
+    own = json.loads(subprocess.check_output([str(launcher)], env=dict(env, _JAVA_AWT_WM_NONREPARENTING='0')))
+    assert own['env']['_JAVA_AWT_WM_NONREPARENTING'] == '0'
     assert 'DISPLAY' not in result['env'] and 'WAYLAND_DISPLAY' not in result['env']
     bin_dir = stage / 'fake-bin'
     bin_dir.mkdir()

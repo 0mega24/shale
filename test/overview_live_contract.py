@@ -44,7 +44,7 @@ def run(name, target, dim, shown):
                 """Pixels of this color at full brightness: the window behind the backdrop is darker."""
                 data = capture(env, path=os.environ.get('SHALE_PICTURES') and f"{os.environ['SHALE_PICTURES']}/{name}-{color}.ppm")[2]
                 rgb = bytes.fromhex(color)
-                return sum(data[i:i + 3] == rgb for i in range(0, len(data), 3))
+                return sum(data[i:i + 3] == rgb for i in range(0, len(data), 48))
 
             with log.open('w') as out:
                 client = subprocess.Popen([env['HEADLESS_CLIENT_BIN']], env=env, stdin=subprocess.PIPE, stdout=out, text=True)
@@ -53,7 +53,7 @@ def run(name, target, dim, shown):
                 shalec('monitor', '-a', 'other')
                 shalec('desktop', '-f', 'other')
             shalec('overview', 'open', '--mode', 'activities')
-            wait_until(lambda: card('ffff00') > 1000, desc='the card')
+            wait_until(lambda: card('ffff00') > 60, desc='the card')
             time.sleep(.5)  # the open animation has no observable end
             idle()
             for color in COLORS:
@@ -63,7 +63,7 @@ def run(name, target, dim, shown):
                     time.sleep(1)
                     assert 'painted' not in log.read_text(), 'a hidden client got a frame'
                     return
-                wait_until(lambda: card(color) > 1000, 3, f'{color} on the card')
+                wait_until(lambda: card(color) > 60, 3, f'{color} on the card')
                 wait_until(lambda: f'painted {color}' in log.read_text(), 3, f'the frame callback of {color}')
             time.sleep(.1)
             idle()

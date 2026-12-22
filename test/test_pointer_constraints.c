@@ -77,6 +77,19 @@ static int child(struct harness_fds fds) {
 	}
 	bool ok = confines == 1 && unconfines == 1;
 	zwp_confined_pointer_v1_destroy(confine);
+	/* The region of a one-shot constraint leaves the pointer. */
+	confine = zwp_pointer_constraints_v1_confine_pointer(
+	    manager, surface, pointer, NULL, ZWP_POINTER_CONSTRAINTS_V1_LIFETIME_ONESHOT);
+	zwp_confined_pointer_v1_add_listener(confine, &confine_listener, NULL);
+	wl_region_subtract(region, 20, 20, 20, 20);
+	wl_region_add(region, 60, 60, 20, 20);
+	zwp_confined_pointer_v1_set_region(confine, region);
+	wl_surface_commit(surface);
+	if (wl_display_roundtrip(display) < 0 || wl_display_roundtrip(display) < 0) {
+		return 9;
+	}
+	ok = ok && confines == 2 && unconfines == 2;
+	zwp_confined_pointer_v1_destroy(confine);
 	wl_region_destroy(region);
 	wl_display_roundtrip(display);
 	wl_display_disconnect(display);
@@ -149,6 +162,6 @@ int main(void) {
 		return 4;
 	}
 	puts("constraints: lock, emergency release, confinement clipping and "
-	     "one-shot focus lifecycle PASS");
+	     "one-shot focus and region lifecycle PASS");
 	return 0;
 }

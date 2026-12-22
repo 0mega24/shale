@@ -17,6 +17,7 @@ struct shale_constraints {
 	struct wlr_surface *suspended;
 	struct wl_list entries;
 	struct wl_listener new_constraint, focus, keyboard_focus;
+	struct wl_event_source *region_idle;
 };
 static bool allowed(struct shale_server *s) {
 	return s->cursor && !s->session_locked && !s->easymotion.active &&
@@ -99,21 +100,29 @@ static void destroyed(struct wl_listener *listener, void *data) {
 	struct constraint_entry *entry = wl_container_of(listener, entry, destroy);
 	entry_destroy(entry);
 }
-static void region_changed(struct wl_listener *listener, void *data) {
-	(void)data;
-	struct constraint_entry *entry = wl_container_of(listener, entry, region);
-	struct shale_constraints *c = entry->owner;
+static void region_check(void *data) {
+	struct shale_constraints *c = data;
+	c->region_idle = NULL;
 	/* Leaving a newly committed region deactivates rather than trapping
 	 * the pointer outside it. Persistent constraints may activate on
 	 * re-entry. */
-	if (c->active == entry &&
-	    !pixman_region32_contains_point(&entry->constraint->region,
-					    (int)c->server->seat->pointer_state.sx,
-					    (int)c->server->seat->pointer_state.sy, NULL)) {
+	if (c->active && !pixman_region32_contains_point(
+			     &c->active->constraint->region, (int)c->server->seat->pointer_state.sx,
+			     (int)c->server->seat->pointer_state.sy, NULL)) {
 		deactivate(c, false);
 		return;
 	}
 	refresh(c);
+}
+static void region_changed(struct wl_listener *listener, void *data) {
+	(void)data;
+	struct constraint_entry *entry = wl_container_of(listener, entry, region);
+	struct shale_constraints *c = entry->owner;
+	/* The end of a one-shot constraint frees it, and wlroots aborts on that in this event. */
+	if (!c->region_idle) {
+		c->region_idle = wl_event_loop_add_idle(
+		    wl_display_get_event_loop(c->server->wl_display), region_check, c);
+	}
 }
 static void new_constraint(struct wl_listener *listener, void *data) {
 	struct shale_constraints *c = wl_container_of(listener, c, new_constraint);
@@ -192,6 +201,9 @@ void shale_constraints_finish(struct shale_server *s) {
 	struct shale_constraints *c = s->constraints;
 	if (!c) {
 		return;
+	}
+	if (c->region_idle) {
+		wl_event_source_remove(c->region_idle);
 	}
 	deactivate(c, false);
 	struct constraint_entry *entry, *tmp;

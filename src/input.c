@@ -409,6 +409,19 @@ static void keyboard_lock_numlock(struct wlr_keyboard *wlr_keyboard) {
 				      m->locked | (1u << num), m->group);
 }
 
+/* The backend announces the first keyboards before init.lua is read, so they missed the setting. */
+void shale_input_apply_startup_numlock(struct shale_server *server) {
+	if (!shale_config_get_bool(server, "keyboard.numlock", false)) {
+		return;
+	}
+	struct shale_keyboard *keyboard;
+	wl_list_for_each(keyboard, &server->keyboards, link) {
+		if (!wlr_input_device_get_virtual_keyboard(&keyboard->wlr_keyboard->base)) {
+			keyboard_lock_numlock(keyboard->wlr_keyboard);
+		}
+	}
+}
+
 static void server_new_keyboard(struct shale_server *server, struct wlr_input_device *device) {
 	struct wlr_keyboard *wlr_keyboard = wlr_keyboard_from_input_device(device);
 
@@ -466,6 +479,22 @@ bool shale_input_press_held(struct shale_server *server) {
 		}
 	}
 	return shale_touch_press_held(server);
+}
+
+bool shale_input_claim_press(struct shale_server *server, struct wlr_surface *surface,
+			     uint32_t serial) {
+	return wlr_seat_validate_pointer_grab_serial(server->seat, surface, serial) ||
+	       (server->cursor_mode == SHALE_CURSOR_PASSTHROUGH &&
+		!shale_input_press_held(server) &&
+		(shale_touch_claim_press(server, surface, serial) ||
+		 shale_tablet_claim_press(server, surface, serial)));
+}
+
+void shale_input_press_ended(struct shale_server *server) {
+	if (server->grabbed_toplevel != NULL && !shale_input_press_held(server)) {
+		shale_reset_cursor_mode(server);
+	}
+	shale_pointer_rebase_if_due(server);
 }
 
 void shale_input_add_device(struct shale_server *server, struct wlr_input_device *device) {

@@ -9,6 +9,8 @@ export XDG_CURRENT_DESKTOP=shale
 export XDG_SESSION_DESKTOP=shale
 export XDG_SESSION_TYPE=wayland
 export SHALE_SESSION=1
+# Java draws nothing under a window manager that puts no frame around its windows, unless it is told.
+export _JAVA_AWT_WM_NONREPARENTING="${_JAVA_AWT_WM_NONREPARENTING:-1}"
 export XDG_CONFIG_DIRS="${XDG_CONFIG_DIRS:-/etc/xdg}:@SHALE_XDG_CONFIG_DIR@"
 export XDG_DATA_DIRS="${XDG_DATA_DIRS:-/usr/local/share:/usr/share}:@SHALE_DATA_DIR@"
 unset DISPLAY WAYLAND_DISPLAY

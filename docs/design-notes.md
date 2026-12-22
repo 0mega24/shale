@@ -128,6 +128,13 @@ further contacts on such clients are ignored. Each contact remains bound to its
 original surface until touch-up or cancellation, even after moving outside that
 surface. Pen and finger are separate devices; libinput's touch arbitration
 suppresses finger input while a paired pen is in proximity.
+A move or resize that a client starts from an emulated press follows the finger or
+the pen that holds it, and ends with the last such press. A client that has
+`wl_touch` or tablet-v2 asks with the serial of its own press (GTK, Qt and Chromium
+do). Shale then ends that press for the client, with a touch cancel or a proximity
+out, and it goes on as an emulated press. Shale refuses while another press is held.
+A touch drag ends when its client loses its contacts in this way or by a cancel of the
+device: wlroots keeps such a drag, and then no window gets the keyboard or a touch.
 
 ## Output Commit Retry
 
@@ -343,7 +350,7 @@ keyboard keeps it.
 | Window asks for activation (xdg-activation, `_NET_ACTIVE_WINDOW`) | The window, when it is mapped and no exclusive layer holds focus; its desktop is made visible first. Otherwise the window is marked urgent only. | The monitor of the window's desktop | `src/surface.c:shale_toplevel_activate_visible`, `shale_toplevel_request_attention` |
 | Any of these while a menu (a popup with a grab) is open | As its row says. The menu closes, as at a lock, when the focus goes to another surface or to none: wlroots gives a grab all keys. It stays open when its own window gets the focus. | As its row says | `src/seat.c:shale_keyboard_enter` |
 | Pointer moves to another window or monitor | Unchanged. While a button is held, the surface that got the press keeps the pointer (except in a drag and drop, and in a menu that opened after the press). With `focus_follows_pointer`, the window the pointer enters, also where that window has still to draw its new size; an empty area changes nothing. | Unchanged. With `focus_follows_pointer`, the monitor of the entered window. | `src/seat.c:process_cursor_motion` |
-| Pointer click on a window | That window; its desktop is made visible first. | The monitor of the window's desktop | `src/seat.c:server_cursor_button`, `shale_focus_toplevel`, `shale_desktop_note_focus` |
+| Pointer click on a window | That window, also where it has still to draw its new size; its desktop is made visible first. | The monitor of the window's desktop | `src/seat.c:server_cursor_button`, `shale_focus_toplevel`, `shale_desktop_note_focus` |
 | Pointer click on empty monitor area | The same window as a monitor switch, else none. | That monitor | `src/seat.c:server_cursor_button`; `src/monitor.c:shale_monitor_focus` |
 | Window dragged to another monitor or desktop | The dragged window. | The monitor that now holds it | `src/seat.c:shale_focus_moved_toplevel` |
 
@@ -360,7 +367,8 @@ waits, and the last window keeps the pointer if it is still shown, in two cases.
 held, it waits for the release: the window that got the press must get its release too. While the
 window that will be under the pointer still moves (an X11 window: until X has moved it too) or has
 not drawn its new size, it waits for that: a pointer that stays inside a window gets no leave, which
-would also end a pointer lock. A lookup that waits runs before a press.
+would also end a pointer lock. A lookup that waits runs before a press, and a press does not wait for
+X: the click is for the window on the screen.
 
 ## Place of a window out of the tree
 
@@ -420,7 +428,11 @@ inventing counters for a cache that upstream does not provide. The blur render
 fixture compares incremental damage with a full redraw through upstream.
 The current scene uses upstream visibility and partial damage; Shale does not
 force full redraws on outputs with blur. Live blur expands damage by its kernel
-footprint. Xray blur can reuse the preblurred backdrop at full strength; a
+footprint. SceneFX repaints the whole output for any damage under an enabled
+background cache, so Shale enables the cache only while a visible blur node reads
+it, and renders it again in the first frame that needs it
+(`src/fx.c:shale_fx_blur_prepare_output`).
+Xray blur can reuse the preblurred backdrop at full strength; a
 configured strength below 10 (other than the default -1) recomputes the kernel.
 Window opacity fades blur alpha independently of strength.
 Static tiled windows blur only the cached, preblurred background by default

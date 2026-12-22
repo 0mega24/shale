@@ -587,12 +587,12 @@ the complete document.
 
 ### Events
 
-`subscribe` accepts the following 25 event filters. With no filters it receives
+`subscribe` accepts the following 26 event filters. With no filters it receives
 all events.
 
 | Area | Events |
 | --- | --- |
-| Monitor | `monitor_connect`, `monitor_disconnect`, `monitor_focus`, `monitor_primary` |
+| Monitor | `monitor_connect`, `monitor_disconnect`, `monitor_focus`, `monitor_primary`, `monitor_geometry` |
 | Desktop | `desktop_focus`, `desktop_layout` |
 | Node | `node_add`, `node_remove`, `node_swap`, `node_transfer`, `node_focus`, `node_activate`, `node_presel`, `node_stack`, `node_geometry`, `node_state`, `node_flag` |
 | Input/status | `pointer_action`, `report` |

@@ -358,6 +358,14 @@ struct shale_desktop {
 	uint32_t home_ring; /* ring of its home monitor */
 };
 
+/* What a monitor_geometry event reports a change of. */
+struct shale_monitor_geometry {
+	struct wlr_box rectangle;
+	struct wlr_box content;
+	float scale;
+	enum wl_output_transform transform;
+};
+
 struct shale_monitor {
 	struct shale_server *server;
 	uint32_t id;
@@ -373,6 +381,7 @@ struct shale_monitor {
 	struct wlr_box usable_rectangle;
 	struct shale_output *output;
 	bool session_suspended;
+	struct shale_monitor_geometry sent_geometry; /* of the last monitor_geometry event */
 
 	struct shale_desktop *desk;
 	struct shale_desktop *desk_head;
@@ -463,6 +472,7 @@ enum shale_event_type {
 	EVENT_ROLE_MOVE_TO_FALLBACK,
 	EVENT_ROLE_RESTORE,
 	EVENT_MONITOR_PRIMARY,
+	EVENT_MONITOR_GEOMETRY,
 	SHALE_EVENT_TYPE_COUNT,
 };
 
@@ -486,6 +496,7 @@ struct shale_event {
 	enum shale_dir dir;
 	double ratio;
 	struct wlr_box geometry;
+	struct wlr_box content;
 	bool bool_val;
 	char str_val[256];
 	const char *text; /* report or reload error; borrowed for the emit call, any length */
@@ -734,7 +745,7 @@ struct shale_server {
 	 * global kernel so blur nodes can run at node strength 1.0. */
 	float blur_kernel_strength;
 
-	uint32_t xwayland_frame_extents_atom;
+	uint32_t xwayland_frame_extents_atom, xwayland_wm_state_atom;
 	struct wlr_xwayland *xwayland;
 	struct wl_listener new_xwayland_surface;
 	struct wl_listener xwayland_ready;
@@ -885,6 +896,7 @@ struct shale_server {
 	struct wl_listener output_layout_change;
 	struct wl_listener session_active;
 	struct wl_event_source *session_resume_idle;
+	struct wl_event_source *monitor_geometry_idle;
 	struct wl_listener output_manager_apply;
 	struct wl_listener output_manager_test;
 	struct wl_listener output_manager_destroy;
@@ -1042,6 +1054,12 @@ struct shale_toplevel {
 	/* Offset of native-size content centered in its box; popups follow it (shale-pnd). */
 	int content_pad_x, content_pad_y;
 
+	/* A window that opened in a tile: that tile, its own box, and when. */
+	struct shale_opened {
+		struct wlr_box tile, box;
+		uint32_t msec;
+	} opened;
+
 	struct wlr_box maximize_restore_box;
 	struct wlr_box scratchpad_box;
 	struct wlr_box last_outer_box;
@@ -1091,6 +1109,7 @@ struct shale_toplevel {
 	struct wl_listener xwayland_hints;
 	struct wl_listener xwayland_grab_focus;
 	struct wl_listener xwayland_attention;
+	struct wl_listener xwayland_map_request;
 	struct wl_listener request_maximize;
 	struct wl_listener request_minimize;
 	struct wl_listener request_fullscreen;
@@ -1162,6 +1181,7 @@ void shale_output_init(struct shale_server *server);
 void shale_output_finish(struct shale_server *server);
 void shale_output_reconcile_session_resume(struct shale_server *server);
 void shale_output_schedule_all_frames(struct shale_server *server);
+void shale_output_schedule_geometry_events(struct shale_server *server);
 void shale_output_set_power(struct shale_output *output, bool enabled);
 bool shale_output_power_tick(struct shale_output *output, uint32_t now);
 bool shale_output_configure(struct shale_server *server, struct shale_output *output,
@@ -1546,6 +1566,16 @@ void shale_input_add_device(struct shale_server *server, struct wlr_input_device
 void shale_input_finish(struct shale_server *server);
 /* Whether a pointer button, or a touch or pen press that emulates one, is held. */
 bool shale_input_press_held(struct shale_server *server);
+/* Whether the serial is of the press on the surface. A touch or pen press ends for the client and
+ * goes on as an emulated one. */
+bool shale_input_claim_press(struct shale_server *server, struct wlr_surface *surface,
+			     uint32_t serial);
+bool shale_touch_claim_press(struct shale_server *server, struct wlr_surface *surface,
+			     uint32_t serial);
+bool shale_tablet_claim_press(struct shale_server *server, struct wlr_surface *surface,
+			      uint32_t serial);
+/* Call after a press of a pen or a finger: the last one ends a window move or resize. */
+void shale_input_press_ended(struct shale_server *server);
 bool shale_touch_press_held(struct shale_server *server);
 void shale_touch_new_input(struct shale_server *server, struct wlr_input_device *device);
 void shale_tablet_new_input(struct shale_server *server, struct wlr_input_device *device);
@@ -1588,6 +1618,8 @@ void shale_pointer_rebase_if_due(struct shale_server *server);
 void shale_pointer_geometry_changed(struct shale_toplevel *toplevel);
 /* Whether the window will have the point, but still moves or its client has not drawn its size. */
 bool shale_toplevel_settles_at(struct shale_toplevel *top, double x, double y);
+/* The surface point at x, y once the window has drawn its size. */
+struct shale_dpoint shale_toplevel_rest_point(struct shale_toplevel *top, double x, double y);
 /* Moves the window in the scene. */
 void shale_toplevel_set_position(struct shale_toplevel *toplevel, int x, int y);
 /* Call after a change of the focused window or monitor. When the current event is done, the
@@ -1597,8 +1629,16 @@ void shale_pointer_follow(struct shale_server *server, bool by_pointer);
 struct shale_toplevel *shale_desktop_toplevel_at(struct shale_server *server, double lx, double ly,
 						 struct wlr_surface **surface, double *sx,
 						 double *sy);
+/* The window at the point; where nothing is drawn, the one that has still to draw there. */
+struct shale_toplevel *shale_window_at(struct shale_server *server, double x, double y,
+				       struct wlr_surface **surface, double *sx, double *sy);
+/* Moves or resizes the grabbed window to the cursor. False when none is grabbed. */
+bool shale_cursor_mode_motion(struct shale_server *server, uint32_t time);
 void shale_begin_interactive(enum shale_cursor_mode mode, struct shale_toplevel *toplevel,
 			     uint32_t edges);
+/* A client asks for a move or resize with the serial of its pointer, touch or pen press. */
+void shale_client_interactive(enum shale_cursor_mode mode, struct shale_toplevel *toplevel,
+			      uint32_t edges, struct wlr_seat_client *client, uint32_t serial);
 void shale_begin_tiled_resize(struct shale_server *server, struct shale_node *n, uint32_t edges);
 
 bool shale_is_leaf(struct shale_node *n);
@@ -2004,6 +2044,7 @@ void shale_pacing_latched(struct shale_server *server, struct wlr_output *output
 bool shale_dnd_init(struct shale_server *server);
 void shale_dnd_finish(struct shale_server *server);
 void shale_dnd_update(struct shale_server *server);
+void shale_drag_cancel(struct wlr_drag *drag);
 void shale_dnd_cancel(struct shale_server *server);
 bool shale_dnd_touch_motion(struct shale_server *server, uint32_t time, struct shale_dpoint pos,
 			    int32_t id);
@@ -2048,6 +2089,7 @@ void shale_protocols_relative_motion_for_seat(struct shale_server *server, struc
 void shale_text_input_refresh(struct shale_server *server);
 
 bool shale_input_reconfigure(struct shale_server *server);
+void shale_input_apply_startup_numlock(struct shale_server *server);
 void shale_input_update_capabilities(struct shale_server *server);
 
 void shale_input_note_user_action(struct shale_server *server);

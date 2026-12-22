@@ -276,7 +276,7 @@ monitor, or a suspended one) is rejected with `monitor has no output`.
 | `--windows` | | dump all switchable windows as JSON objects with node ID, app_id, title, state, layer, focus/visibility, geometry, the client's committed `content_size` (at rest Shale draws it at native size inside the box less borders: centered when smaller, clipped at the top-left when larger; only a scale animation scales it), monitor, and desktop (shale extension; useful for rofi script-mode switchers) |
 | `--effects` | | dump scenefx-backed effect state as JSON (shale extension) |
 | `--perf` | | dump live frame-commit timing as JSON: uptime, frame count, fps, avg/max `wlr_scene_output_commit` time in µs, the number of visible blur nodes, where the node and every scene ancestor are enabled (`blur_nodes_active`) and how many of them sample the preblurred background cache (`blur_nodes_cached`) (shale extension; see `output_frame()` in src/output.c for how these are sampled) |
-| `--blur` | | dump blur render state as JSON (shale extension): the folded global kernel (`folded_strength`, `passes`, fractional `radius`, `reach_px` sample reach), per-output background cache state and counters (`frames`, `background_rebuilds`), and one entry per visible blur node (window or layer surface; the node and every scene ancestor enabled) with its `path` (`cached`, `cached:xray`, or `live:<reason>` — `not-tiled`, `animating`, `no-background-cache`, `cross-output`, `backdrop-in-reach`, `reduced-strength`, `layer-surface`), `blocked_by` for `backdrop-in-reach`, and `frames.live`/`frames.cached` counting frames whose damage reached the node and were re-blurred vs served from the cache. Path transitions are also logged at debug level (`shale -d`) as `blur: window 0x… (app) old -> new`. |
+| `--blur` | | dump blur render state as JSON (shale extension): the folded global kernel (`folded_strength`, `passes`, fractional `radius`, `reach_px` sample reach), per-output background cache state (`background_cache` is true only while a visible node reads the cache) and counters (`frames`, `background_rebuilds`), and one entry per visible blur node (window or layer surface; the node and every scene ancestor enabled) with its `path` (`cached`, `cached:xray`, or `live:<reason>` — `not-tiled`, `animating`, `no-background-cache`, `cross-output`, `backdrop-in-reach`, `reduced-strength`, `layer-surface`), `blocked_by` for `backdrop-in-reach`, and `frames.live`/`frames.cached` counting frames whose damage reached the node and were re-blurred vs served from the cache. Path transitions are also logged at debug level (`shale -d`) as `blur: window 0x… (app) old -> new`. |
 | `--json` | | with `-M`, emit the identity-bearing monitor object array from §6 instead of the terse name list; no effect on `-N`/`-D` (still terse) or `-T`/`-H`/`-S`/`--windows`/`--effects`/`--perf`/`--blur` (already JSON) |
 
 > **Deliberate bspc divergence:** `-T`/`--tree` with no `-n` selector dumps
@@ -668,7 +668,8 @@ live logical monitor.
   "transform": "normal",
   "scale": 1.0000,
   "enabled": true,
-  "rectangle": {"x": 0, "y": 0, "width": 3840, "height": 2160}
+  "rectangle": {"x": 0, "y": 0, "width": 3840, "height": 2160},
+  "content_rectangle": {"x": 0, "y": 0, "width": 3840, "height": 2160}
 }
 ```
 
@@ -687,6 +688,7 @@ monitor_connect 0x2 DEL:U2720Q:ABC123
 monitor_disconnect 0x2 DEL:U2720Q:ABC123
 monitor_focus 0x2
 monitor_primary 0x2 DEL:U2720Q:ABC123
+monitor_geometry 0x2 2560x1440+0+0
 desktop_focus 0x2 0xa
 desktop_layout 0x2 0xa tiled
 node_add 0x2 0xa 0x1c 0x1d
@@ -710,6 +712,14 @@ role_move_to_fallback 0x2 laptop
 role_restore 0x2 laptop
 ```
 
+`monitor_geometry` comes when the `rectangle`, `content_rectangle`, scale or transform of an enabled
+monitor changed (the fields of `query -M --json`), from any source: `monitor`, `config`, a reload or an
+output-management client. All changes of one command or reload give one event per changed monitor, after
+the answer to the command. A new monitor sends its first one after `monitor_connect`. The line has the
+`rectangle`; JSON has both rectangles. For the scale and the transform, query. Panel reservations are not
+part of `content_rectangle` and send no event. A monitor that is disabled, or that returns with the
+geometry it had, sends none.
+
 `desktop_focus` also comes when a changed `desktop` list of `monitor()` applies, on a reload or when an
 output returns: the monitor and the desktop that it shows now. `report` follows it, as after each event.
 
@@ -720,6 +730,7 @@ parses `report` works against `shalec subscribe report` unmodified.
 JSON mode (`--json`), one object per line, same event set:
 
 ```json
+{"event":"monitor_geometry","monitor":"0x2","rectangle":{"x":0,"y":0,"width":2560,"height":1440},"content_rectangle":{"x":0,"y":0,"width":2560,"height":1440}}
 {"event":"node_focus","monitor":"0x2","desktop":"0xa","node":"0x1c"}
 {"event":"node_presel","monitor":"0x2","desktop":"0xa","node":"0x1c","dir":"east","ratio":0.62}
 {"event":"node_state","monitor":"0x2","desktop":"0xa","node":"0x1c","state":"floating","value":true}

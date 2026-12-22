@@ -12,7 +12,7 @@ struct shale_dnd {
 	bool hit_enabled;
 	struct wlr_drag *drag;
 	struct wlr_scene_tree *icon;
-	struct wl_listener request, destroy, icon_destroy, started;
+	struct wl_listener request, destroy, icon_destroy, started, touch_grab;
 	double x, y;
 };
 static struct shale_dnd *for_seat(struct shale_server *s, struct wlr_seat *seat) {
@@ -61,11 +61,10 @@ void shale_dnd_position_for_seat(struct shale_server *s, struct wlr_seat *seat, 
 		*x = *y = 0;
 	}
 }
-static void cancel_one(struct shale_dnd *d) {
-	if (!d->drag) {
+void shale_drag_cancel(struct wlr_drag *drag) {
+	if (!drag) {
 		return;
 	}
-	struct wlr_drag *drag = d->drag;
 	if (drag->source) {
 		wlr_data_source_destroy(drag->source);
 	} else {
@@ -74,7 +73,7 @@ static void cancel_one(struct shale_dnd *d) {
 }
 void shale_dnd_cancel(struct shale_server *s) {
 	for (struct shale_dnd *d = s->dnd_seats; d; d = d->next) {
-		cancel_one(d);
+		shale_drag_cancel(d->drag);
 	}
 }
 void shale_dnd_update(struct shale_server *s) {
@@ -166,9 +165,11 @@ static void requested(struct wl_listener *listener, void *data) {
 		       s->overview.phase == SHALE_OVERVIEW_HIDDEN && !s->easymotion.active;
 	bool pointer = allowed && wlr_seat_validate_pointer_grab_serial(dnd->seat, event->origin,
 									event->serial);
+	/* The finger of the serial can be up when the request comes, and a later one down. */
 	bool touch =
 	    !pointer && allowed &&
-	    wlr_seat_validate_touch_grab_serial(dnd->seat, event->origin, event->serial, &point);
+	    wlr_seat_validate_touch_grab_serial(dnd->seat, event->origin, event->serial, &point) &&
+	    point->touch_id == (int32_t)dnd->seat->touch_state.grab_id;
 	if (!pointer && !touch) {
 		if (event->drag->source) {
 			wlr_data_source_destroy(event->drag->source);
@@ -181,7 +182,7 @@ static void requested(struct wl_listener *listener, void *data) {
 		shale_constraints_release(s);
 		shale_gestures_cancel(s);
 	}
-	cancel_one(dnd);
+	shale_drag_cancel(dnd->drag);
 	dnd->drag = event->drag;
 	dnd->destroy.notify = destroyed;
 	wl_signal_add(&dnd->drag->events.destroy, &dnd->destroy);
@@ -204,6 +205,14 @@ static void started(struct wl_listener *listener, void *data) {
 	struct shale_dnd *d = wl_container_of(listener, d, started);
 	shale_toplevel_drag_started(d->server, data);
 }
+/* A menu takes the grabs of the seat, touch as the last one. A drag then never gets its release, so
+ * it ends here, and the menu with it. */
+static void touch_grab_begin(struct wl_listener *listener, void *data) {
+	struct shale_dnd *d = wl_container_of(listener, d, touch_grab);
+	if (d->seat->drag != NULL && data != &d->seat->drag->touch_grab) {
+		shale_drag_cancel(d->seat->drag);
+	}
+}
 bool shale_dnd_attach_seat(struct shale_server *s, struct wlr_seat *seat,
 			   struct wlr_cursor *cursor) {
 	struct shale_dnd *d = shale_xcalloc(1, sizeof(*d));
@@ -212,8 +221,10 @@ bool shale_dnd_attach_seat(struct shale_server *s, struct wlr_seat *seat,
 	d->cursor = cursor;
 	d->request.notify = requested;
 	d->started.notify = started;
+	d->touch_grab.notify = touch_grab_begin;
 	wl_signal_add(&seat->events.request_start_drag, &d->request);
 	wl_signal_add(&seat->events.start_drag, &d->started);
+	wl_signal_add(&seat->events.touch_grab_begin, &d->touch_grab);
 	d->next = s->dnd_seats;
 	s->dnd_seats = d;
 	if (seat == s->seat) {
@@ -231,10 +242,11 @@ void shale_dnd_detach_seat(struct shale_server *s, struct wlr_seat *seat) {
 	}
 	struct shale_dnd *d = *link;
 	/* Cancel while callbacks can still access this record. */
-	cancel_one(d);
+	shale_drag_cancel(d->drag);
 	*link = d->next;
 	wl_list_remove(&d->request.link);
 	wl_list_remove(&d->started.link);
+	wl_list_remove(&d->touch_grab.link);
 	if (s->dnd == d) {
 		s->dnd = NULL;
 	}

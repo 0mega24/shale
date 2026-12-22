@@ -8,9 +8,12 @@ top X window at the same points: first the reviewed cases with a real click, the
 import json
 import os
 import random
+import signal
 import subprocess
 import sys
+import threading
 import time
+from pathlib import Path
 from desktop_session import DesktopSession, wait_until
 try:
     import PIL  # noqa: F401 -- DesktopSession.capture needs Pillow
@@ -34,15 +37,28 @@ def ipc(*args):
     subprocess.run([session.env['SHALEC_BIN'], *map(str, args)], env=session.env, capture_output=True)
 
 
+def read(path):
+    try:
+        return path.read_text()
+    except OSError:  # the process is gone
+        return ''
+
+
 def windows():
     return {w['title']: w for w in json.loads(session.ipc('query', '--windows'))}
 
 
-def spawn(name, presses=9, steps=()):
+def spawn(name, presses=9, steps=(), late=False):
+    """late: shale sees nothing of the window before its map request is there too."""
     colors[name] = (40 * len(colors) + 40, 200, 90)
     red, green, blue = colors[name]
+    if late:
+        os.kill(session.compositor.pid, signal.SIGSTOP)
     client, logs[name] = session.start([session.env['X11_CLIENT_BIN'], 'name', name, 'color',
                                    str(red << 16 | green << 8 | blue), *steps, 'map', *['press'] * presses], name)
+    if late:
+        wait_until(lambda: 'step map' in logs[name].read_text(), 5, name)
+        os.kill(session.compositor.pid, signal.SIGCONT)
     session.wait(lambda: name in windows())
     nodes[name] = windows()[name]['id']
     xids[logs[name].read_text().split()[1]] = name
@@ -69,15 +85,29 @@ def close(clients):
 
 
 def swaps(rounds):
-    """Two tiles of one size change places under a still pointer: each click goes to the one that is there."""
+    """Two tiles of one size change places under a still pointer: each click goes to the one that is there,
+    in the last rounds before the X server has moved them."""
     clients = {name: spawn(name, rounds) for name in 'PQ'}
+    # The X server has the session id of the compositor, and is no child of it.
+    server = next(int(stat.parent.name) for stat in Path('/proc').glob('[0-9]*/stat')
+                  if '(Xwayland)' in (text := read(stat)) and int(text.rsplit(')')[1].split()[3]) == session.compositor.pid)
     session.input(f'move 300 300 {WIDTH} {HEIGHT}')
     wrong = 0
-    for _ in range(rounds):
+    for i in range(rounds):
+        if i >= rounds - 5:
+            os.kill(server, signal.SIGSTOP)
+            # By time: shale can wait for an answer of X, and would then not answer here.
+            threading.Timer(.3, os.kill, (server, signal.SIGCONT)).start()
         ipc('node', nodes['P'], '-s', nodes['Q'])
         time.sleep(.02)
         name = next(n for n, w in windows().items() if w['rectangle']['x'] == 0)
-        wrong += still_click(clients) != [name]
+        got = still_click(clients)
+        if got != [name]:
+            wrong += 1
+            stack = subprocess.check_output([session.env['X11_CLIENT_BIN'], 'stack'], env=session.env, text=True)
+            print(f'FAIL: swap {i} of {rounds} (X stopped: {i >= rounds - 5}): the click at 300,300 went to {got}, not to {name}.',
+                  *(f'{n}: shale {windows()[n]["rectangle"]}, log {logs[n].read_text().splitlines()[-3:]}.' for n in clients),
+                  f'X ids {xids}, X order and boxes {stack.splitlines()}', file=sys.stderr)
     close(clients)
     print(f'swaps: {wrong} of {rounds} clicks went to the wrong window', file=sys.stderr)
     return not wrong
@@ -131,8 +161,8 @@ def over_fullscreen():
     (shale-059y)."""
     clients, good = {'P': spawn('P')}, True
     ipc('node', nodes['P'], '-t', 'fullscreen')
-    for name, steps, want in (('Q', (), 'P'), ('R', ('fullscreen',), 'R')):
-        clients[name] = spawn(name, steps=steps)
+    for name, steps, want in (('Q', (), 'P'), ('R', ('fullscreen',), 'R'), ('S', ('fullscreen',), 'S')):
+        clients[name] = spawn(name, steps=steps, late=name == 'S')  # shale-vbpt
         try:
             wait_until(lambda: [n for n, w in windows().items() if w['focused']] == [want], 2)
         except AssertionError:

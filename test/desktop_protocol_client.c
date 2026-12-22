@@ -1146,8 +1146,12 @@ static void registry_global_remove(void *data, struct wl_registry *registry, uin
 	}
 }
 
+static bool role_gone; /* the listener data of an xdg_surface whose role object is destroyed */
 static void xdg_surface_handle_configure(void *data, struct xdg_surface *xdg_surface,
 					 uint32_t serial) {
+	if (data == &role_gone) {
+		return; /* it was on the way: the compositor takes no ack for it any more */
+	}
 	xdg_surface_ack_configure(xdg_surface, serial);
 	configured = true;
 	/* Surfaces that need their own first configure pass a flag; the shared
@@ -3007,6 +3011,7 @@ int main(void) {
 			REQUIRE(wl_display_roundtrip(display) >= 0);
 			xdg_popup_destroy(nested);
 			xdg_popup_destroy(popup);
+			xdg_surface_set_user_data(px, &role_gone);
 			xdg_toplevel_destroy(xdg_surface_get_toplevel(xdgs[1]));
 			struct xdg_surface *gone[] = {px, xdgs[1]};
 			for (int i = 0; i < 2; i++) {
@@ -3015,6 +3020,7 @@ int main(void) {
 				xdg_popup_destroy(nested);
 			}
 			popup = xdg_surface_get_popup(px, xdg_surface, positioner);
+			xdg_surface_set_user_data(px, NULL);
 			nested = xdg_surface_get_popup(xdgs[0], px, corner);
 			struct wl_surface *shown[] = {ps, surfaces[0]};
 			struct xdg_popup *popups[] = {popup, nested};

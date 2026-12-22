@@ -28,6 +28,10 @@ static void build_terse(const struct shale_event *e, char *out, size_t outlen) {
 	case EVENT_MONITOR_PRIMARY:
 		snprintf(out, outlen, "monitor_primary 0x%x %s", e->monitor_id, e->str_val);
 		break;
+	case EVENT_MONITOR_GEOMETRY:
+		snprintf(out, outlen, "monitor_geometry 0x%x %dx%d+%d+%d", e->monitor_id,
+			 e->geometry.width, e->geometry.height, e->geometry.x, e->geometry.y);
+		break;
 	case EVENT_DESKTOP_FOCUS:
 		snprintf(out, outlen, "desktop_focus 0x%x 0x%x", e->monitor_id, e->desktop_id);
 		break;

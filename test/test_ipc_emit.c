@@ -198,6 +198,8 @@ static void terse_catalogue(void) {
 	    {{.type = EVENT_MONITOR_FOCUS, .monitor_id = 2}, "monitor_focus 0x2"},
 	    {{.type = EVENT_MONITOR_PRIMARY, .monitor_id = 2, .str_val = "DEL:U2720Q:ABC123"},
 	     "monitor_primary 0x2 DEL:U2720Q:ABC123"},
+	    {{.type = EVENT_MONITOR_GEOMETRY, .monitor_id = 2, .geometry = {-1280, 0, 2560, 1440}},
+	     "monitor_geometry 0x2 2560x1440+-1280+0"},
 	    {{.type = EVENT_DESKTOP_FOCUS, .monitor_id = 2, .desktop_id = 0xa},
 	     "desktop_focus 0x2 0xa"},
 	    {{.type = EVENT_DESKTOP_LAYOUT, .monitor_id = 2, .desktop_id = 0xa, .str_val = "tiled"},

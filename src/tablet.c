@@ -22,10 +22,12 @@ struct shale_tablet_pad {
 	struct wlr_surface *surface;
 	struct wl_listener destroy, button, ring, strip, attach, surface_destroy;
 };
-static bool allowed(struct shale_server *s) {
+static bool desktop_shown(struct shale_server *s) {
 	return !s->session_locked && !s->easymotion.active &&
-	       s->overview.phase == SHALE_OVERVIEW_HIDDEN &&
-	       s->cursor_mode == SHALE_CURSOR_PASSTHROUGH;
+	       s->overview.phase == SHALE_OVERVIEW_HIDDEN;
+}
+static bool allowed(struct shale_server *s) {
+	return desktop_shown(s) && s->cursor_mode == SHALE_CURSOR_PASSTHROUGH;
 }
 static void activity(struct shale_server *s) { shale_input_activity(s, s->seat); }
 static void pad_leave(struct shale_tablet_pad *p) {
@@ -70,6 +72,11 @@ static void tool_out(struct shale_tablet_tool *t) {
 			wlr_tablet_v2_tablet_tool_notify_up(t->tool_v2);
 		}
 		wlr_tablet_tool_v2_end_grab(t->tool_v2);
+		while (t->tool_v2->num_buttons > 0) {
+			wlr_send_tablet_v2_tablet_tool_button(
+			    t->tool_v2, t->tool_v2->pressed_buttons[0],
+			    ZWP_TABLET_PAD_V2_BUTTON_STATE_RELEASED);
+		}
 		wlr_tablet_v2_tablet_tool_notify_proximity_out(t->tool_v2);
 	}
 	if (t->fallback_down) {
@@ -88,14 +95,23 @@ static void tool_out(struct shale_tablet_tool *t) {
 	}
 	t->fallback_buttons = 0;
 	t->fallback_down = t->fallback = false;
-	/* A pen event in a window move or resize comes here, so the end of its press does too. */
-	if (t->server->grabbed_toplevel != NULL && !shale_input_press_held(t->server)) {
-		shale_reset_cursor_mode(t->server);
-	}
-	shale_pointer_rebase_if_due(t->server);
+	shale_input_press_ended(t->server);
 	if (t->tablet) {
 		pads_focus(t, NULL);
 	}
+}
+bool shale_tablet_claim_press(struct shale_server *s, struct wlr_surface *surface,
+			      uint32_t serial) {
+	struct shale_tablet_tool *t;
+	wl_list_for_each(t, &s->tablet_tools, link) {
+		if (t->tool_v2 && t->tool_v2->is_down && t->tool_v2->focused_surface == surface &&
+		    t->tool_v2->down_serial == serial) {
+			tool_out(t);
+			t->fallback = t->fallback_down = true;
+			return true;
+		}
+	}
+	return false;
 }
 static void tool_cursor(struct wl_listener *l, void *data) {
 	struct shale_tablet_tool *t = wl_container_of(l, t, set_cursor);
@@ -165,10 +181,13 @@ static struct shale_toplevel *tool_position(struct shale_tablet_tool *t, uint32_
 	wlr_cursor_map_input_to_output(s->cursor, &t->tablet->wlr_tablet->base, mapped);
 	struct shale_dpoint from = {s->cursor->x, s->cursor->y};
 	wlr_cursor_warp_absolute(s->cursor, &t->tablet->wlr_tablet->base, x, y);
+	if (shale_cursor_mode_motion(s, time)) {
+		return NULL;
+	}
 	double sx, sy;
 	struct wlr_surface *surface = NULL;
 	struct shale_toplevel *top =
-	    shale_desktop_toplevel_at(s, s->cursor->x, s->cursor->y, &surface, &sx, &sy);
+	    shale_window_at(s, s->cursor->x, s->cursor->y, &surface, &sx, &sy);
 	if (!t->tool_v2) {
 		return top;
 	}
@@ -230,7 +249,9 @@ static struct shale_tablet_tool *event_tool(struct shale_server *s, struct wlr_t
 		return NULL;
 	}
 	struct shale_tablet_tool *t = tool_for(s, tablet, tool);
-	if (out || !allowed(s)) {
+	/* A window move or resize takes only the pen that holds it. */
+	bool holds = t->fallback_down || t->fallback_buttons;
+	if (out || !(allowed(s) || (holds && desktop_shown(s)))) {
 		tool_out(t);
 		return NULL;
 	}
@@ -305,7 +326,7 @@ static void cursor_tablet_tool_tip(struct wl_listener *l, void *data) {
 					 : WL_POINTER_BUTTON_STATE_RELEASED);
 		t->fallback_down = e->state == WLR_TABLET_TOOL_TIP_DOWN;
 		wlr_seat_pointer_notify_frame(s->seat);
-		shale_pointer_rebase_if_due(s);
+		shale_input_press_ended(s);
 	} else if (t->tool_v2) {
 		if (e->state == WLR_TABLET_TOOL_TIP_DOWN) {
 			wlr_tablet_v2_tablet_tool_notify_down(t->tool_v2);
@@ -341,7 +362,7 @@ static void cursor_tablet_tool_button(struct wl_listener *l, void *data) {
 					 ? WL_POINTER_BUTTON_STATE_PRESSED
 					 : WL_POINTER_BUTTON_STATE_RELEASED);
 		wlr_seat_pointer_notify_frame(s->seat);
-		shale_pointer_rebase_if_due(s);
+		shale_input_press_ended(s);
 	} else if (t->tool_v2) {
 		wlr_tablet_v2_tablet_tool_notify_button(
 		    t->tool_v2, e->button,

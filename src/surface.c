@@ -216,6 +216,12 @@ bool shale_toplevel_settles_at(struct shale_toplevel *top, double x, double y) {
 	       (scale_animating(top) || awaits_size(top, surface));
 }
 
+struct shale_dpoint shale_toplevel_rest_point(struct shale_toplevel *top, double x, double y) {
+	struct wlr_box box = rest_content_box(top);
+	struct wlr_box geo = content_geometry(top, shale_toplevel_surface(top));
+	return (struct shale_dpoint){x - box.x + geo.x, y - box.y + geo.y};
+}
+
 static void content_committed(struct wl_listener *listener, void *data) {
 	(void)data;
 	struct content_surface *content = wl_container_of(listener, content, commit);
@@ -2230,7 +2236,10 @@ void shale_toplevel_map(struct shale_toplevel *toplevel) {
 			shale_tree_insert_toplevel_on_desktop(toplevel->server, toplevel, dest);
 		}
 	} else {
+		toplevel->opened.box = transient_floating_box(toplevel, dest);
 		shale_tree_insert_toplevel_on_desktop(toplevel->server, toplevel, dest);
+		toplevel->opened.tile = toplevel->node->rectangle;
+		toplevel->opened.msec = shale_now_msec();
 	}
 	bool visible = dest->monitor != NULL && dest->monitor->desk == dest;
 	shale_toplevel_set_enabled(toplevel, visible);
@@ -2359,9 +2368,10 @@ static void xdg_toplevel_unmap(struct wl_listener *listener, void *data) {
 
 static void resync_floating_box_to_surface_size(struct shale_toplevel *toplevel) {
 	struct shale_node *n = toplevel->node;
-	struct wlr_xdg_surface *xdg = toplevel->xdg_toplevel->base;
-	/* An answer to an old configure is no wish of the client: the next one is on its way. */
-	if (xdg->scheduled_serial != xdg->current.configure_serial) {
+	struct wlr_xdg_toplevel *xdg = toplevel->xdg_toplevel;
+	/* An answer to an old size is no wish of the client: the next one is on its way. */
+	if (xdg->scheduled.width != xdg->current.width ||
+	    xdg->scheduled.height != xdg->current.height) {
 		return;
 	}
 	struct shale_isize current;
@@ -2395,6 +2405,19 @@ static void resync_floating_box_to_surface_size(struct shale_toplevel *toplevel)
 	    .width = want_w,
 	    .height = want_h,
 	};
+	/* A window that grows itself gets the limit of its map: the buttons of a dialog are often
+	 * at its edges. A window that the user made larger stays so. */
+	struct wlr_box bounds = shale_desktop_layout_rect(
+	    toplevel->floating_entry != NULL ? toplevel->floating_entry->desktop : NULL);
+	if (bounds.width > 0 && ((want_w > bounds.width && want_w > n->rectangle.width) ||
+				 (want_h > bounds.height && want_h > n->rectangle.height))) {
+		box = fit_box_to_bounds(box, bounds);
+		if (wlr_box_equal(&box, &n->rectangle)) {
+			/* Ask once; a client that cannot be so small answers with the same size. */
+			shale_toplevel_set_size(toplevel, box.width - bw * 2, box.height - bw * 2);
+			return;
+		}
+	}
 	shale_toplevel_apply_outer_box(toplevel, box);
 	shale_border_update(toplevel, shale_toplevel_is_focused(toplevel->server, toplevel));
 }
@@ -2502,6 +2525,21 @@ static void xdg_toplevel_set_app_id(struct wl_listener *listener, void *data) {
 static void xdg_toplevel_set_parent(struct wl_listener *listener, void *data) {
 	(void)data;
 	struct shale_toplevel *top = wl_container_of(listener, top, set_parent);
+	/* GTK gives a parent of another process some time after the first frame. A window that is
+	 * still as it opened, with no press or key since then, is placed as at its map. */
+	struct shale_server *server = top->server;
+	if (top->xdg_toplevel->parent != NULL && top->node != NULL &&
+	    top->node->state == NODE_TILED && !wlr_box_empty(&top->opened.box) &&
+	    wlr_box_equal(&top->node->rectangle, &top->opened.tile) &&
+	    (!server->has_user_action ||
+	     (int32_t)(server->last_user_action_msec - top->opened.msec) <= 0)) {
+		struct shale_desktop *d = shale_node_owning_desktop(server, top->node);
+		struct wlr_box box =
+		    fit_box_to_bounds(top->opened.box, shale_desktop_layout_rect(d));
+		shale_tree_float_toplevel(server, top);
+		shale_toplevel_apply_outer_box_immediate(top, box);
+		shale_border_update(top, shale_toplevel_is_focused(server, top));
+	}
 	shale_foreign_toplevel_update(top);
 }
 
@@ -2545,23 +2583,14 @@ static void xdg_toplevel_destroy(struct wl_listener *listener, void *data) {
 static void xdg_toplevel_request_move(struct wl_listener *listener, void *data) {
 	struct shale_toplevel *toplevel = wl_container_of(listener, toplevel, request_move);
 	struct wlr_xdg_toplevel_move_event *event = data;
-	if (event->seat->seat == toplevel->server->seat && toplevel->node != NULL &&
-	    toplevel->node->state == NODE_FLOATING &&
-	    wlr_seat_validate_pointer_grab_serial(
-		toplevel->server->seat, shale_toplevel_surface(toplevel), event->serial)) {
-		shale_begin_interactive(SHALE_CURSOR_MOVE, toplevel, 0);
-	}
+	shale_client_interactive(SHALE_CURSOR_MOVE, toplevel, 0, event->seat, event->serial);
 }
 
 static void xdg_toplevel_request_resize(struct wl_listener *listener, void *data) {
 	struct shale_toplevel *toplevel = wl_container_of(listener, toplevel, request_resize);
 	struct wlr_xdg_toplevel_resize_event *event = data;
-	if (event->seat->seat == toplevel->server->seat && toplevel->node != NULL &&
-	    toplevel->node->state == NODE_FLOATING &&
-	    wlr_seat_validate_pointer_grab_serial(
-		toplevel->server->seat, shale_toplevel_surface(toplevel), event->serial)) {
-		shale_begin_interactive(SHALE_CURSOR_RESIZE, toplevel, event->edges);
-	}
+	shale_client_interactive(SHALE_CURSOR_RESIZE, toplevel, event->edges, event->seat,
+				 event->serial);
 }
 
 static void xdg_toplevel_request_maximize(struct wl_listener *listener, void *data) {

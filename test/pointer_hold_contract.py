@@ -215,6 +215,26 @@ with session:
            [lambda: session.ipc('node', node_b, '-f'), said('menu closed'), to(b), release],
            B=['enter 50 50'])
 
+    # A press with the modifier on another window closes the menu and moves that window.
+    session.ipc('node', node_b, '-t', 'floating')
+    box, start = (windows()[app]['rectangle'] for app in 'MB')
+    move((box['x'] + 60, box['y'] + 60))
+    press()
+    said('menu')()
+    release()
+    grip = inside('B')
+    session.input('modifiers 64')
+    move(grip)
+    press()
+    move((grip[0] + 30, grip[1]))
+    release()
+    session.input('modifiers 0')
+    said('menu closed')()
+    if windows()['B']['rectangle']['x'] != start['x'] + 30:
+        failures.append('move')
+        print(f"FAIL: move with a menu open: {start} {windows()['B']['rectangle']}", file=sys.stderr)
+    session.ipc('node', node_b, '-t', 'tiled')
+
     # A press gives the focus first: a middle click pastes the selection, which comes with the focus.
     session.ipc('config', 'focus_follows_pointer', 'false')
     spawn('S', 'selection')
@@ -223,6 +243,17 @@ with session:
     last('S', 'enter 50 50')
     expect('press on a window without the focus', [press, release],
            S=['selection', 'button 1', 'button 0'])
+
+    # A menu in a drag takes the release from it: the drag ends, and the next click gives the focus.
+    spawn('D', 'drag', SHALE_HEADLESS_POINTER='menu')
+    move(inside('D'))
+    press()
+    wait_until(lambda: 'button 1\nleave' in logs['D'].read_text(), 5, 'the drag')
+    release()
+    move(inside('B'))
+    press()
+    release()
+    expect_focus('B', 'click after a menu in a drag')
 
 if failures:
     sys.exit(1)
