@@ -141,6 +141,7 @@ static const char *const expect_a =
     "d60@25,50 m60@30,50 c d60@25,50 m60@30,50 c "
     "d60@25,50 m60@30,50 m60@40,50 u60 "
     "d70@25,50 c d70@25,50 c d70@25,50 c d70@25,50 u70 " /* a touch drag */
+    "d70@25,50 u70 "					 /* a drag beside a move by the mouse */
     "d50@3,48 u50 "					 /* beside the picture */
     "d40@25,50 c d40@25,50 c "				 /* the output of the panel */
     "d6@25,50 c d9@25,50 u9 ";
@@ -295,20 +296,19 @@ int main(void) {
 	server.wl_display = wl_display_create();
 	struct wl_event_loop *loop = wl_display_get_event_loop(server.wl_display);
 	server.backend = wlr_headless_backend_create(loop);
-	server.seat = wlr_seat_create(server.wl_display, "touch-unit");
-	wlr_seat_set_capabilities(server.seat,
-				  WL_SEAT_CAPABILITY_POINTER | WL_SEAT_CAPABILITY_TOUCH);
 	server.compositor = wlr_compositor_create(server.wl_display, 5, NULL);
 	server.scene = wlr_scene_create();
 	CHECK(shale_fx_scene_init(&server));
 	server.output_layout = wlr_output_layout_create(server.wl_display);
-	server.cursor = wlr_cursor_create();
-	wlr_cursor_attach_output_layout(server.cursor, server.output_layout);
+	server.tablet_manager = wlr_tablet_v2_create(server.wl_display);
+	server.xdg_shell = wlr_xdg_shell_create(server.wl_display, 1);
+	shale_seat_init(&server);
+	wlr_seat_set_capabilities(server.seat,
+				  WL_SEAT_CAPABILITY_POINTER | WL_SEAT_CAPABILITY_TOUCH);
 	server.idle.current_stage = -1;
 	wl_list_init(&server.capture_toplevels);
 	wl_list_init(&server.outputs);
 	wl_list_init(&server.ipc.connections);
-	shale_touch_init(&server);
 	wl_list_init(&server.keyboards);
 	shale_bindings_init(&server);
 	shale_easymotion_init(&server);
@@ -317,8 +317,6 @@ int main(void) {
 	wl_signal_init(&lock_manager.events.new_lock);
 	server.session_lock_manager = &lock_manager;
 	shale_session_lock_init(&server);
-	server.tablet_manager = wlr_tablet_v2_create(server.wl_display);
-	shale_tablet_init(&server);
 
 	struct wlr_output *wlr_output = wlr_headless_add_output(server.backend, 100, 100);
 	CHECK(wlr_output != NULL);
@@ -646,6 +644,26 @@ int main(void) {
 	}
 	CHECK(lost == 0);
 
+	/* A finger holds a drag, and the client moves its window with the mouse: the button ends
+	 * the move. */
+	down(&server, &touch, 70, 0.25, 0.5);
+	wlr_seat_start_touch_drag(server.seat, wlr_drag_create(own_client, NULL, NULL),
+				  server.seat->touch_state.grab_serial,
+				  wlr_seat_touch_get_point(server.seat, 70));
+	wlr_cursor_warp_closest(server.cursor, NULL, 25, 50);
+	struct wlr_pointer_button_event click = {.button = BTN_LEFT,
+						 .state = WL_POINTER_BUTTON_STATE_PRESSED};
+	wl_signal_emit_mutable(&server.cursor->events.button, &click);
+	moved.xdg_toplevel = &own_xdg;
+	shale_client_interactive(SHALE_CURSOR_MOVE, &moved, 0, own_client,
+				 server.seat->pointer_state.grab_serial);
+	moved.xdg_toplevel = NULL;
+	CHECK(server.cursor_mode == SHALE_CURSOR_MOVE);
+	click.state = WL_POINTER_BUTTON_STATE_RELEASED;
+	wl_signal_emit_mutable(&server.cursor->events.button, &click);
+	CHECK(server.cursor_mode == SHALE_CURSOR_PASSTHROUGH);
+	up(&server, &touch, 70);
+
 	/* A pen button that goes up while the session is locked is up. */
 	near.state = WLR_TABLET_TOOL_PROXIMITY_IN;
 	near.x = 0.25;
@@ -799,11 +817,11 @@ int main(void) {
 	CHECK(server.touch_device_count == 0);
 	wl_signal_emit_mutable(&pen.events.destroy, &pen);
 	wlr_tablet_finish(&tablet);
-	shale_tablet_finish(&server);
-	shale_touch_finish(&server);
+	shale_seat_finish(&server);
 	shale_session_lock_finish(&server);
 	shale_bindings_finish(&server);
 	wlr_cursor_destroy(server.cursor);
+	wlr_xcursor_manager_destroy(server.cursor_mgr);
 	shale_config_finish(&server);
 	wlr_scene_node_destroy(&server.scene->tree.node);
 	wl_display_destroy(server.wl_display);
