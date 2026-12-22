@@ -1054,10 +1054,19 @@ static struct ipc_response exec_group(struct shale_server *server,
 				return resp_err("role '%s' is already bound to another monitor",
 						act->role_name);
 			}
+			/* The role of this monitor keeps its policy and fallback. */
+			held = shale_monitor_role_find_by_identity(server, act->identity_or_policy);
+			enum shale_monitor_role_policy policy = ROLE_POLICY_PARK;
+			char fallback[64] = "";
+			if (held != NULL) {
+				policy = shale_monitor_role_get_policy(held);
+				snprintf(fallback, sizeof(fallback), "%s",
+					 shale_monitor_role_get_fallback_role(held));
+			}
 			shale_monitor_role_declare(
 			    server,
 			    (struct shale_identity_name){act->identity_or_policy, act->role_name},
-			    ROLE_POLICY_PARK, "", false);
+			    policy, fallback, false);
 			break;
 		}
 		case GACT_ROLE_POLICY: {
