@@ -555,9 +555,11 @@ test('idle', idle_unit, suite: 'unit')
 log_unit = executable('test_log', files('test_log.c'), dependencies: shale_lib_dep)
 test('log', log_unit, suite: 'unit')
 
+fail_read = shared_library('fail_read', 'fail_read.c')
 test('cli_contract', find_program('cli_contract.sh'), suite: 'contract', timeout: 30,
-  env: ['SHALE_BIN=' + shale_exe.full_path(), 'SHALEC_BIN=' + shalec_exe.full_path()],
-  depends: [shale_exe, shalec_exe])
+  env: ['SHALE_BIN=' + shale_exe.full_path(), 'SHALEC_BIN=' + shalec_exe.full_path(),
+        'FAIL_READ_SO=' + fail_read.full_path()],
+  depends: [shale_exe, shalec_exe, fail_read])
 
 test('inventory', find_program('inventory.sh'), suite: 'unit', timeout: 10)
 test('verb_coverage_check', find_program('verb_coverage_check.sh'), suite: 'unit', timeout: 10)

@@ -32,24 +32,39 @@ static bool write_all(int fd, const void *buf, size_t len) {
 	return true;
 }
 
+static ssize_t read_some(int fd, void *buf, size_t len) {
+	ssize_t n;
+	do {
+		n = read(fd, buf, len);
+	} while (n < 0 && errno == EINTR);
+	return n;
+}
+
+/* On false, errno is 0 when the stream ended. */
 static bool read_all(int fd, void *buf, size_t len) {
 	char *p = buf;
 	size_t left = len;
 	while (left > 0) {
-		ssize_t n = read(fd, p, left);
+		ssize_t n = read_some(fd, p, left);
 		if (n < 0) {
-			if (errno == EINTR) {
-				continue;
-			}
 			return false;
 		}
 		if (n == 0) {
+			errno = 0;
 			return false;
 		}
 		p += n;
 		left -= (size_t)n;
 	}
 	return true;
+}
+
+static void report_read_failure(const char *program, const char *at_end) {
+	if (errno == 0) {
+		fprintf(stderr, "%s: %s\n", program, at_end);
+	} else {
+		perror("read");
+	}
 }
 
 int main(int argc, char **argv) {
@@ -146,7 +161,7 @@ int main(int argc, char **argv) {
 	unsigned char resp_len_le[4];
 	if (!read_all(fd, &status, sizeof(status)) ||
 	    !read_all(fd, resp_len_le, sizeof(resp_len_le))) {
-		fprintf(stderr, "%s: connection closed before response\n", argv[0]);
+		report_read_failure(argv[0], "connection closed before response");
 		close(fd);
 		return 1;
 	}
@@ -166,7 +181,7 @@ int main(int argc, char **argv) {
 			return 1;
 		}
 		if (!read_all(fd, resp_payload, resp_len)) {
-			fprintf(stderr, "%s: connection closed while reading response\n", argv[0]);
+			report_read_failure(argv[0], "connection closed while reading response");
 			free(resp_payload);
 			close(fd);
 			return 1;
@@ -193,9 +208,14 @@ int main(int argc, char **argv) {
 	if (is_subscribe) {
 		char buf[4096];
 		ssize_t n;
-		while ((n = read(fd, buf, sizeof(buf))) > 0) {
+		while ((n = read_some(fd, buf, sizeof(buf))) > 0) {
 			fwrite(buf, 1, (size_t)n, stdout);
 			fflush(stdout);
+		}
+		if (n < 0) {
+			perror("read");
+			close(fd);
+			return 1;
 		}
 	}
 
