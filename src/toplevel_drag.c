@@ -73,6 +73,7 @@ static void stop_move(struct toplevel_drag *entry, bool cancelled) {
 		} else {
 			if (desktop && top->floating_entry) {
 				top->floating_entry->desktop = desktop;
+				shale_tree_drop_places(s, NULL);
 				shale_toplevel_set_visible(
 				    top, desktop->monitor != NULL &&
 					     desktop->monitor->desk == desktop &&
@@ -157,13 +158,33 @@ static void mapped(struct wl_listener *listener, void *data) {
 	struct toplevel_drag *entry = wl_container_of(listener, entry, map);
 	shale_toplevel_drag_update(entry->owner->server);
 }
-static void dropped(struct wl_listener *listener, void *data) {
-	(void)data;
-	struct toplevel_drag *entry = wl_container_of(listener, entry, drop);
+static void end_with_drop(struct toplevel_drag *entry) {
 	entry->dropped = true;
 	entry->ended = true;
 	entry->ongoing = false;
 	stop_move(entry, false);
+}
+static void dropped(struct wl_listener *listener, void *data) {
+	(void)data;
+	struct toplevel_drag *entry = wl_container_of(listener, entry, drop);
+	end_with_drop(entry);
+}
+/* The release that ends a drag. wlroots cancels one that no window accepts and never tells the
+ * source of the drop, so the client would take the window back. Here the window stays: the source
+ * gets the drop first, and the cancel after it. */
+void shale_toplevel_drag_drop(struct shale_server *s, struct wlr_drag *drag) {
+	if (!s->toplevel_drags || !drag->source ||
+	    (drag->focus_client && drag->source->accepted && drag->source->current_dnd_action)) {
+		return;
+	}
+	struct toplevel_drag *entry;
+	wl_list_for_each(entry, &s->toplevel_drags->drags, link) {
+		if (entry->drag == drag && entry->ongoing && entry->toplevel) {
+			wlr_data_source_dnd_drop(drag->source);
+			end_with_drop(entry);
+			return;
+		}
+	}
 }
 static void drag_destroyed(struct wl_listener *listener, void *data) {
 	(void)data;

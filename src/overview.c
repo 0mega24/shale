@@ -179,7 +179,7 @@ static void dispatch_action(struct shale_server *server, const char *tmpl, uint3
 	int argc = split_words(action, argv, 64);
 	struct ipc_command command;
 	char err[256];
-	if (argc == 0 || !ipc_parse(argc, argv, &command, err, sizeof(err))) {
+	if (!ipc_parse(argc, argv, &command, err, sizeof(err))) {
 		shale_log_error("overview action parse failed: %s", err);
 		return;
 	}
@@ -1399,6 +1399,34 @@ void shale_overview_mark_dirty(struct shale_server *server, uint32_t node_id) {
 		}
 	}
 	shale_animation_kick(server);
+}
+
+static void send_frame_done(struct wlr_surface *surface, int sx, int sy, void *data) {
+	(void)sx;
+	(void)sy;
+	wlr_surface_send_frame_done(surface, data);
+}
+
+/* The Overview can cover a window on screen, and the scene paces only what shows. Its card shows,
+ * so the client keeps its frames. A window that is hidden without the Overview gets none. */
+void shale_overview_send_frame_done(struct shale_output *output, struct timespec *now) {
+	struct shale_server *server = output->server;
+	if (!server->overview.active || output->monitor == NULL) {
+		return;
+	}
+	struct shale_overview_card *card;
+	wl_list_for_each(card, &server->overview.cards, link) {
+		struct shale_node *node = shale_tree_find_node(server, card->node_id);
+		if (card->monitor_id != output->monitor->id || node == NULL ||
+		    node->client == NULL || node->client->scene_tree == NULL ||
+		    !node->client->scene_tree->node.enabled) {
+			continue;
+		}
+		struct wlr_surface *surface = shale_toplevel_surface(node->client);
+		if (surface != NULL) {
+			wlr_surface_for_each_surface(surface, send_frame_done, now);
+		}
+	}
 }
 
 void shale_overview_request_rebuild(struct shale_server *server) {

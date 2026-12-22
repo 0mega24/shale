@@ -6,6 +6,9 @@ Two headless outputs side by side: A | B tiled on the west one, C alone on the e
 pointer position is read from a capture: only the cursor image has white pixels.
 """
 import json
+import os
+import re
+import signal
 import sys
 import time
 from desktop_session import DesktopSession, wait_until
@@ -19,7 +22,8 @@ WIDTH, HEIGHT = 1280, 720
 KEYS = ('focus_follows_pointer', 'pointer_follows_focus', 'pointer_follows_monitor')
 
 session = DesktopSession('config("border_width", 0)\n'
-                         'profile("slow", {hide = {duration_ms = 3000}, show = {duration_ms = 0}})\n')
+                         'profile("slow", {hide = {duration_ms = 3000}, show = {duration_ms = 0}, '
+                         'close = {duration_ms = 3000}})\n')
 session.env.update(WLR_HEADLESS_OUTPUTS='1', SHALE_HEADLESS_EXTRA_OUTPUTS='1')
 failures = []
 
@@ -42,10 +46,10 @@ def focused_monitor():
     return session.ipc('query', '-M', '-m', 'focused').strip()
 
 
-def spawn(app):
+def spawn(app, **extra):
     # The benchmark buffer fills the tile; the client waits on its stdin.
     client, _ = session.start([session.env['HEADLESS_CLIENT_BIN']], app, pipe=True,
-                  extra={'SHALE_HEADLESS_APP_ID': app, 'SHALE_HEADLESS_BENCHMARK': '1'})
+                  extra={'SHALE_HEADLESS_APP_ID': app} | (extra or {'SHALE_HEADLESS_BENCHMARK': '1'}))
     session.wait(lambda: focused() == app)
     return client
 
@@ -178,6 +182,29 @@ with session:
     session.ipc('monitor', '-f', west)
     spawn('B')
 
+    # T closes, and S gets its space but has not drawn there yet (shale-e4cf): a motion into that space
+    # focuses S, a motion inside it does not. S gets the keyboard, not the wallpaper that shows there.
+    session.ipc('monitor', '-f', east)
+    wallpaper, _ = session.start([session.env['LAYER_SHELL_CLIENT_BIN']], 'wallpaper', pipe=True,
+                                 extra={'SHALE_LAYER_LAYER': 'background', 'SHALE_LAYER_FRAMES': '1'})
+    slow = spawn('S', SHALE_HEADLESS_POINTER='click', WAYLAND_DEBUG='client')
+    client_t = spawn('T')
+    place = windows()['T']['rectangle']
+    x, y = place['x'] + place['width'] // 2, place['y'] + place['height'] // 2
+    move(x, y)
+    os.kill(slow.pid, signal.SIGSTOP)
+    close('T', client_t)
+    nudge(x, y, 'a window closed and the next one has not drawn')
+    move(100, 100)
+    move(x, y)
+    expect_focus('S', 'motion into a window that has not drawn its new size')
+    os.kill(slow.pid, signal.SIGCONT)
+    # S opened, T closed, and the motion.
+    session.wait(lambda: len(re.findall(r'wl_keyboard#\d+\.enter', (session.path/'S.log').read_text())) == 3)
+    nudge(x, y, 'the window drew its new size')
+    close('S', slow)
+    wallpaper.terminate()
+
     # A desktop with nothing or with D comes on screen while the last one, with C or with a window
     # that has a popup, still fades out: the fading windows take no input (shale-1p4).
     home, profile = windows()['C']['desktop']['name'], session.ipc('config', 'animation.profile').strip()
@@ -212,6 +239,19 @@ with session:
             check(focused() == want and shown == new,
                   f'{act} over {old} that fades out to {new}: the focus is {focused()} on {shown}')
             assert time.monotonic() - start < 3, 'the fade was over before the ' + act
+    # A closed window that fades out over C takes no input either.
+    session.ipc('desktop', '-f', f'{east}/{home}')
+    client_e = spawn('E')
+    # Floating: C keeps its size when E closes, and is drawn below its center.
+    session.ipc('node', windows()['E']['id'], '-t', 'floating')
+    focus('A')
+    move(100, 100)
+    close('E', client_e)
+    start = time.monotonic()
+    focus('A')
+    move(*center['C'])
+    expect_focus('C', 'motion over a closed window that fades out')
+    assert time.monotonic() - start < 3, 'the fade was over before the motion'
     session.ipc('config', 'animation.profile', profile)
     close('D', client_d)
     menu.kill()

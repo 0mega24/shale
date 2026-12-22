@@ -528,6 +528,22 @@ bool shale_config_set_lua(struct shale_server *server, const char *key, const ch
 	return config_set(server, key, true, value);
 }
 
+void shale_config_rename_role(struct shale_server *server, const char *from, const char *to) {
+	char prefix[128];
+	scoped_key_name(prefix, sizeof(prefix), "role", from, "");
+	size_t len = strlen(prefix);
+	struct shale_config_entry *e, *tmp;
+	wl_list_for_each_safe(e, tmp, &server->config.entries, link) {
+		if (strncmp(e->key, prefix, len) == 0) {
+			char key[272];
+			scoped_key_name(key, sizeof(key), "role", to, e->key + len);
+			if (config_set(server, key, e->from_lua, e->value)) {
+				entry_destroy(server, e);
+			} /* else the key is too long now: it waits for the old name */
+		}
+	}
+}
+
 void shale_config_applied(struct shale_server *server, const char *key) {
 	/* A set key reconciles by itself; only a reload can drop one. */
 	if (key == NULL) {

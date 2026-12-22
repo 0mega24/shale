@@ -47,7 +47,7 @@ Global `keyboard.rules`, `keyboard.model`, `keyboard.layout`, `keyboard.variant`
 
 Libinput settings are applied only where the device supports them: `input.tap_to_click=true`, `input.natural_scroll=false`, `input.left_handed=false`, `input.accel_speed=0` (range -1 to 1), and `input.accel_profile="adaptive"` (`"flat"` is also valid). `input.tablet_output=""` uses the full layout; a connected output name maps tablet coordinates there. An unavailable name falls back to the layout and is resolved again on movement. These implementations have synthetic/headless checks; physical touchpad/tablet acceptance remains open.
 
-`cursor.theme` and `cursor.size` reload the compositor cursor at once and show the default image until the focused client sets its cursor again; a cursor that the client hides stays hidden. Clients started after the change get `XCURSOR_THEME` and `XCURSOR_SIZE`; running clients keep their own cursor. An X11 window that sets no cursor of its own follows the change at once.
+`cursor.theme` and `cursor.size` reload the compositor cursor at once and show the default image until the focused client sets its cursor again; a cursor that the client hides stays hidden. Clients started after the change get `XCURSOR_THEME` and `XCURSOR_SIZE`; running clients keep their own cursor. An X11 window that sets no cursor of its own follows the change at once. The cursor of a transient seat (remote desktop) follows too, and keeps its shape.
 
 `render.allow_tearing=false` is opt-in: when enabled, fullscreen application tearing hints may request an asynchronous DRM commit; unsupported attempts fall back to synchronized presentation. Fractional-scale protocol hints are supported, while output configuration accepts integer scales only. See the [protocol catalogue](wayland-protocols.md) for capability gates and exact validation limits, and [session integration](session-integration.md) for installed login/portal files.
 
@@ -294,7 +294,7 @@ EasyMotion: effects come from the `blur.*`, `shadow.*` and other effect keys,
 
 `role(name, options)` requires `identity`; `policy` is `park` (default),
 `collapse`, or `move_to_fallback`; `fallback` names another role. One role name
-cannot name two identities: the second declaration is skipped.
+cannot name two identities: the second declaration is skipped. A name with a `:` is skipped too.
 
 Example covering every Lua API:
 
@@ -529,7 +529,7 @@ clients, `class` maps to the app ID; Xwayland supplies class and instance.
 | --- | --- | --- |
 | `desktop` | selector | Initial desktop |
 | `monitor` | selector | Initial monitor |
-| `state` | `tiled`, `floating`, `fullscreen`, `scratch` | Initial management state |
+| `state` | `tiled`, `floating`, `fullscreen`, `scratch` | Initial management state; `floating` wins over a window that asks to open maximized |
 | `layer` | `below`, `normal`, `above` | Stacking layer |
 | `follow` | boolean | Follow routed window |
 | `sticky`, `hidden`, `private`, `locked`, `marked`, `urgent`, `center` | boolean | Initial flags/placement behavior |

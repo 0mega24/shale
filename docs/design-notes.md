@@ -331,17 +331,18 @@ keyboard keeps it.
 | Last window on the desktop closes | None: the seat focus is cleared. | Unchanged | `src/seat.c:shale_focus_fallback`; `src/tree.c:shale_tree_remove_toplevel` |
 | Desktop switch (IPC, protocol, Overview, group) | The floating window when the desktop's last focus was floating, else its remembered tiled node, else the first leaf, else none. A fullscreen window in front of that window gets the focus instead. | The monitor that owns the desktop | `src/monitor.c:shale_desktop_focus`, `focus_desktop_window`, `shale_desktop_focus_target` |
 | Monitor switch (`monitor -f`, click on empty monitor area) | The window a switch to that monitor's desktop focuses (see desktop switch), else none: an empty monitor clears the seat focus. While the Overview is open or a window is dragged or resized, an empty monitor leaves the focus where it was. | The chosen monitor | `src/monitor.c:shale_monitor_focus`, `focus_monitor_window`; `src/seat.c:server_cursor_button` |
-| Shown desktop moves to another monitor (`desktop -m`) or is swapped (`desktop -s`) | Unchanged when the focused window is still on screen, else the window a switch to the focused monitor's desktop focuses, else none. | Unchanged, unless the focused window is now shown on the other monitor | `src/monitor.c:shale_desktop_move_to_monitor`, `shale_desktop_swap`, `shale_refocus` |
+| Shown desktop moves to another monitor (`desktop -m`) or is swapped (`desktop -s`, `monitor -s`) | Unchanged when the focused window is still on screen, else the window a switch to the focused monitor's desktop focuses, else none. | Unchanged, unless the focused window is now shown on the other monitor | `src/monitor.c:shale_desktop_move_to_monitor`, `shale_desktop_swap`, `shale_monitor_swap_desktops`, `shale_refocus` |
 | Window moves with `node -d`, `-m` or `-n` | Unchanged when the focused window is still on screen, else the window a switch to the focused monitor's desktop focuses, else none. | Unchanged | `src/ipc/dispatch.c:exec_node`; `src/monitor.c:shale_refocus_hidden` |
 | Monitor unplug (hand over to the primary or the focused monitor) | Unchanged when the focused window is still on screen, also when a collapse merged it into a shown desktop. When a fullscreen window now covers it, that one gets the focus. Else the window a switch to the focused monitor's desktop focuses, else none. With no output left: none. | The monitor that shows the focused window; else the destination when the leaving monitor was the focused one (a park: a monitor with an output) | `src/monitor.c:shale_refocus`, `shale_monitor_unbind_output` |
 | Monitor returns (desktops come home) | The same rule: a focused window still on screen keeps focus, else a window of the focused monitor's desktop, else none. Also after a role reclaim (`group -m`). | The returning monitor, when the focused window moved to it or no other monitor has an output | `src/monitor.c:shale_refocus`, `shale_monitor_restore_home`; `src/workspace_group.c:shale_workspace_role_reclaim` |
 | Workspace group activation | The member desktop of the initiating monitor (else the desktop it shows); the other members are focused first, so this one is last. | The initiating monitor | `src/workspace_group.c:shale_workspace_group_activate`; `src/monitor.c:shale_refocus` |
-| New window, no rule | The new window, when the focused desktop is visible. | Unchanged: the window opens on the focused monitor's desktop. Matches the decision. | `src/surface.c:shale_toplevel_map` (`mapped_from`, `shale_focused_desktop`) |
+| New window, no rule | The new window, when the focused desktop is visible. Under a fullscreen window: unchanged, the new one waits there, as after a desktop switch, and an activation token only marks it urgent. Nobody sees it, so the text that a person types would go to it blind. A dialog of the fullscreen window and a window that opens fullscreen are in front, so they get the focus. `node -f` still focuses a covered window. | Unchanged: the window opens on the focused monitor's desktop. Matches the decision. | `src/surface.c:shale_toplevel_map` (`mapped_from`, `shale_focused_desktop`, `shale_toplevel_covered_by`) |
 | New window, rule `monitor` or `desktop` that names another desktop | Unchanged: the new window does not take focus. With rule `follow`, the target desktop is focused and then the window. | Unchanged; with `follow`, the target's monitor | `src/surface.c:shale_toplevel_map` (`allow_focus`, `follow`), `rule_monitor`, `rule_desktop` |
 | New window with an exclusive layer surface focused | None: the activation waits until the layer releases keyboard focus. | Unchanged | `src/surface.c:shale_toplevel_activate_visible`; `src/layer.c:shale_layer_defer_activation` |
 | Layer surface with keyboard interactivity | The layer surface. The focused window is deactivated and remembered, and is restored when the layer releases focus (the desktop's focus node if the window is gone). | Unchanged. A surface without an output is placed on the focused monitor, as a new window is (`shale_focused_monitor`). | `src/layer.c:focus_layer`, `restore_layer_focus`, `output_for_layer_surface` |
 | Window asks for activation (xdg-activation, `_NET_ACTIVE_WINDOW`) | The window, when it is mapped and no exclusive layer holds focus; its desktop is made visible first. Otherwise the window is marked urgent only. | The monitor of the window's desktop | `src/surface.c:shale_toplevel_activate_visible`, `shale_toplevel_request_attention` |
-| Pointer moves to another window or monitor | Unchanged. With `focus_follows_pointer`, the window the pointer enters; an empty area changes nothing. | Unchanged. With `focus_follows_pointer`, the monitor of the entered window. | `src/seat.c:process_cursor_motion` |
+| Any of these while a menu (a popup with a grab) is open | As its row says. The menu closes, as at a lock, when the focus goes to another surface or to none: wlroots gives a grab all keys. It stays open when its own window gets the focus. | As its row says | `src/seat.c:shale_keyboard_enter` |
+| Pointer moves to another window or monitor | Unchanged. While a button is held, the surface that got the press keeps the pointer (except in a drag and drop, and in a menu that opened after the press). With `focus_follows_pointer`, the window the pointer enters, also where that window has still to draw its new size; an empty area changes nothing. | Unchanged. With `focus_follows_pointer`, the monitor of the entered window. | `src/seat.c:process_cursor_motion` |
 | Pointer click on a window | That window; its desktop is made visible first. | The monitor of the window's desktop | `src/seat.c:server_cursor_button`, `shale_focus_toplevel`, `shale_desktop_note_focus` |
 | Pointer click on empty monitor area | The same window as a monitor switch, else none. | That monitor | `src/seat.c:server_cursor_button`; `src/monitor.c:shale_monitor_focus` |
 | Window dragged to another monitor or desktop | The dragged window. | The monitor that now holds it | `src/seat.c:shale_focus_moved_toplevel` |
@@ -360,6 +361,34 @@ held, it waits for the release: the window that got the press must get its relea
 window that will be under the pointer still moves (an X11 window: until X has moved it too) or has
 not drawn its new size, it waits for that: a pointer that stays inside a window gets no leave, which
 would also end a pointer lock. A lookup that waits runs before a press.
+
+## Place of a window out of the tree
+
+A tiled window that floats or goes fullscreen leaves an empty leaf in the tree (`place`, `place_of`),
+and returns into it. Open, close, swap, flip and resize change the tree around the leaf, so it needs no
+update. The leaf of a fullscreen window has its space: the others do not redraw twice for each video.
+The leaf of a floating window has none: `apply_layout_edges` gives the split to the other child.
+
+The walks over the leaves (`shale_first_extrema`, `shale_next_leaf`) skip a place. So no query,
+selector, focus or rotation finds one, and a desktop with only places is empty. What works on the
+split of a node (ratio, flip, resize, a drop on an edge) uses `shale_node_outer`, which goes past the
+splits that do not show.
+
+A place is on the desktop of its window; `SHALE_CHECK_MODEL` checks this. It ends when the window
+closes, moves to another desktop or becomes a scratchpad, and when the role of its monitor parks or
+collapses. A window with no place goes in as a new one. A place wins over a preselection.
+
+## Maximize
+
+A maximize request of a client counts only for a floating window. Firefox and others ask for it before
+they map; a tiled window that got it left its tile and covered the other tiles with the gaps
+(shale-qxry). i3, sway and bspwm ignore it for a tiled window too. The request still gets its answer:
+a configure without the maximized state, or a new `_NET_WM_STATE` for an X11 window
+(`shale_toplevel_request_maximized`).
+
+The user decides over the client: `node -t` ends maximize first, and a rule with `state = "floating"`
+wins over a request from before the map. A taskbar (foreign-toplevel) is the user, so it can maximize
+a tiled window; that one floats over the tiles and goes back to its place when it is restored.
 
 ## Collapse merge
 

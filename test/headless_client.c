@@ -12,9 +12,12 @@
 #include <wayland-client.h>
 
 #include "pointer-constraints-unstable-v1-client-protocol.h"
+#include "pointer_log.h"
+#include "xdg-decoration-unstable-v1-client-protocol.h"
 #include "xdg-shell-client-protocol.h"
 
 static struct wl_compositor *compositor;
+static struct wl_subcompositor *subcompositor;
 static struct xdg_wm_base *wm_base;
 static struct wl_shm *shm;
 static bool configured;
@@ -24,11 +27,13 @@ static bool suspended;
 static double pointer_x, pointer_y;
 static int configured_width, configured_height;
 static struct wl_surface *resizing_surface; /* draws at each configured size */
+static struct xdg_surface *resizing_xdg;
 static struct xdg_toplevel *resizing_toplevel;
 static struct wl_seat *seat;
 static struct wl_pointer *seat_pointer;
 static const char *pointer_action; /* SHALE_HEADLESS_POINTER */
 static struct zwp_pointer_constraints_v1 *constraints;
+static struct zxdg_decoration_manager_v1 *decoration_manager;
 
 static void benchmark_frame_done(void *data, struct wl_callback *callback, uint32_t time) {
 	(void)time;
@@ -47,6 +52,7 @@ static void registry_global_remove(void *data, struct wl_registry *registry, uin
 }
 
 static void draw_configured_size(void);
+static struct wl_buffer *make_buffer(int width, int height);
 
 static void xdg_surface_handle_configure(void *data, struct xdg_surface *xdg_surface,
 					 uint32_t serial) {
@@ -154,6 +160,55 @@ static void pointer_motion(void *data, struct wl_pointer *pointer, uint32_t time
 	pointer_enter(data, pointer, time, NULL, x, y);
 }
 
+static struct xdg_popup *menu;
+static struct xdg_surface *menu_xdg;
+static struct wl_surface *menu_surface;
+
+static void menu_configure(void *data, struct xdg_surface *xdg, uint32_t serial) {
+	(void)data;
+	xdg_surface_ack_configure(xdg, serial);
+	wl_surface_attach(menu_surface, make_buffer(40, 40), 0, 0);
+	wl_surface_commit(menu_surface);
+	wl_display_roundtrip(wl_proxy_get_display((struct wl_proxy *)xdg));
+	note("menu");
+}
+
+static const struct xdg_surface_listener menu_xdg_listener = {.configure = menu_configure};
+
+static void menu_place(void *data, struct xdg_popup *popup, int32_t x, int32_t y, int32_t w,
+		       int32_t h) {
+	(void)data, (void)popup, (void)x, (void)y, (void)w, (void)h;
+}
+
+static void menu_done(void *data, struct xdg_popup *popup) {
+	(void)data;
+	xdg_popup_destroy(popup);
+	xdg_surface_destroy(menu_xdg);
+	wl_surface_destroy(menu_surface);
+	menu = NULL;
+	note("menu closed");
+}
+
+static const struct xdg_popup_listener menu_listener = {.configure = menu_place,
+							.popup_done = menu_done};
+
+/* A 40x40 menu with a grab, in the corner of the window; it closes when the compositor says so. */
+static void menu_open(uint32_t serial) {
+	struct xdg_positioner *positioner = xdg_wm_base_create_positioner(wm_base);
+	xdg_positioner_set_size(positioner, 40, 40);
+	xdg_positioner_set_anchor_rect(positioner, 0, 0, 1, 1);
+	xdg_positioner_set_anchor(positioner, XDG_POSITIONER_ANCHOR_TOP_LEFT);
+	xdg_positioner_set_gravity(positioner, XDG_POSITIONER_GRAVITY_BOTTOM_RIGHT);
+	menu_surface = wl_compositor_create_surface(compositor);
+	menu_xdg = xdg_wm_base_get_xdg_surface(wm_base, menu_surface);
+	xdg_surface_add_listener(menu_xdg, &menu_xdg_listener, NULL);
+	menu = xdg_surface_get_popup(menu_xdg, resizing_xdg, positioner);
+	xdg_popup_add_listener(menu, &menu_listener, NULL);
+	xdg_popup_grab(menu, seat, serial);
+	xdg_positioner_destroy(positioner);
+	wl_surface_commit(menu_surface);
+}
+
 static void pointer_button(void *data, struct wl_pointer *pointer, uint32_t serial, uint32_t time,
 			   uint32_t button, uint32_t state) {
 	(void)data;
@@ -171,6 +226,8 @@ static void pointer_button(void *data, struct wl_pointer *pointer, uint32_t seri
 			maximized = !maximized;
 			(maximized ? xdg_toplevel_set_maximized
 				   : xdg_toplevel_unset_maximized)(resizing_toplevel);
+		} else if (strcmp(pointer_action, "menu") == 0 && menu == NULL) {
+			menu_open(serial);
 		}
 	} else {
 		note("release");
@@ -215,7 +272,9 @@ static const struct wl_pointer_listener pointer_listener = {
 static void registry_global(void *data, struct wl_registry *registry, uint32_t name,
 			    const char *interface, uint32_t version) {
 	(void)data;
-	if (strcmp(interface, wl_compositor_interface.name) == 0) {
+	if (strcmp(interface, wl_subcompositor_interface.name) == 0) {
+		subcompositor = wl_registry_bind(registry, name, &wl_subcompositor_interface, 1);
+	} else if (strcmp(interface, wl_compositor_interface.name) == 0) {
 		compositor = wl_registry_bind(registry, name, &wl_compositor_interface, 4);
 	} else if (strcmp(interface, xdg_wm_base_interface.name) == 0) {
 		/* Version 6 has the suspended state. */
@@ -228,9 +287,13 @@ static void registry_global(void *data, struct wl_registry *registry, uint32_t n
 		seat = wl_registry_bind(registry, name, &wl_seat_interface, 1);
 		seat_pointer = wl_seat_get_pointer(seat);
 		wl_pointer_add_listener(seat_pointer, &pointer_listener, NULL);
+		wl_seat_get_keyboard(seat); /* WAYLAND_DEBUG shows its events */
 	} else if (strcmp(interface, zwp_pointer_constraints_v1_interface.name) == 0) {
 		constraints =
 		    wl_registry_bind(registry, name, &zwp_pointer_constraints_v1_interface, 1);
+	} else if (strcmp(interface, zxdg_decoration_manager_v1_interface.name) == 0) {
+		decoration_manager =
+		    wl_registry_bind(registry, name, &zxdg_decoration_manager_v1_interface, 1);
 	}
 }
 
@@ -343,11 +406,19 @@ int main(void) {
 		return 1;
 	}
 
+	pointer_log_start(display);
 	struct wl_surface *surface = wl_compositor_create_surface(compositor);
 	struct xdg_surface *xdg_surface = xdg_wm_base_get_xdg_surface(wm_base, surface);
 	xdg_surface_add_listener(xdg_surface, &xdg_surface_listener, &configured);
 	struct xdg_toplevel *toplevel = xdg_surface_get_toplevel(xdg_surface);
 	xdg_toplevel_add_listener(toplevel, &xdg_toplevel_listener, NULL);
+	/* As real applications do; a client that is killed leaves it to the compositor
+	 * (shale-wkgf). */
+	struct zxdg_toplevel_decoration_v1 *decoration = NULL;
+	if (decoration_manager != NULL) {
+		decoration = zxdg_decoration_manager_v1_get_toplevel_decoration(decoration_manager,
+										toplevel);
+	}
 	const char *title = getenv("SHALE_HEADLESS_TITLE");
 	const char *app_id = getenv("SHALE_HEADLESS_APP_ID");
 	xdg_toplevel_set_title(toplevel, title != NULL ? title : "shale-contract-test");
@@ -382,6 +453,7 @@ int main(void) {
 	fflush(stdout);
 	if (pointer_action != NULL) {
 		resizing_surface = surface;
+		resizing_xdg = xdg_surface;
 		resizing_toplevel = toplevel;
 		draw_configured_size();
 		if (strcmp(pointer_action, "lock") == 0) {
@@ -470,6 +542,36 @@ int main(void) {
 			}
 		}
 		running = false;
+	}
+
+	/* SHALE_HEADLESS_PAINT: each line on stdin, "root RRGGBB" or "sub RRGGBB", paints the
+	 * window or a desynchronized subsurface, and waits for the frame callback as a video player
+	 * does. */
+	if (getenv("SHALE_HEADLESS_PAINT") != NULL) {
+		struct wl_surface *sub = wl_compositor_create_surface(compositor);
+		struct wl_subsurface *sub_role =
+		    wl_subcompositor_get_subsurface(subcompositor, sub, surface);
+		wl_subsurface_set_desync(sub_role);
+		wl_surface_commit(surface);
+		wl_display_roundtrip(display);
+		printf("ready\n");
+		fflush(stdout);
+		char target[8], color[8], line[32];
+		while (fgets(line, sizeof(line), stdin) != NULL &&
+		       sscanf(line, "%7s %7s", target, color) == 2) {
+			setenv("SHALE_HEADLESS_COLOR", color, 1);
+			struct wl_surface *painted = strcmp(target, "sub") == 0 ? sub : surface;
+			bool done = false;
+			wl_callback_add_listener(wl_surface_frame(painted),
+						 &benchmark_frame_listener, &done);
+			wl_surface_attach(painted, make_buffer(100, 100), 0, 0);
+			wl_surface_damage(painted, 0, 0, 100, 100);
+			wl_surface_commit(painted);
+			while (!done && wl_display_dispatch(display) >= 0) {
+			}
+			printf("painted %s\n", color);
+			fflush(stdout);
+		}
 	}
 
 	const char *recommit_after = getenv("SHALE_HEADLESS_RECOMMIT_AFTER_MS");
@@ -570,6 +672,9 @@ int main(void) {
 	wl_surface_attach(surface, NULL, 0, 0);
 	wl_surface_commit(surface);
 	wl_display_roundtrip(display);
+	if (decoration != NULL) {
+		zxdg_toplevel_decoration_v1_destroy(decoration);
+	}
 	xdg_toplevel_destroy(toplevel);
 	xdg_surface_destroy(xdg_surface);
 	wl_surface_destroy(surface);

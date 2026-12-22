@@ -30,8 +30,9 @@ test_parser_exe = executable(
 )
 test('parser', test_parser_exe, suite: 'unit')
 
+json_parse = files('json_parse.c', 'json_parse.h')
 ipc_emit_unit = executable('test_ipc_emit',
-  files('test_ipc_emit.c') + [xdg_shell_protocol_h],
+  files('test_ipc_emit.c') + json_parse + [xdg_shell_protocol_h],
   dependencies: shale_lib_dep,
   link_args: ['-Wl,--wrap=shale_xmalloc'])
 test('ipc_emit', ipc_emit_unit, suite: 'unit')
@@ -44,13 +45,19 @@ test_selector_exe = executable(
 test('selector', test_selector_exe, suite: 'unit')
 
 json_parse_unit = executable('test_json_parse',
-  files('test_json_parse.c') + [xdg_shell_protocol_h],
+  files('test_json_parse.c') + json_parse + [xdg_shell_protocol_h],
   dependencies: shale_lib_dep,
 )
 test('json_parse', json_parse_unit, suite: 'unit')
 
+parser_fuzz_unit = executable('test_parser_fuzz',
+  files('test_parser_fuzz.c') + json_parse + [xdg_shell_protocol_h],
+  dependencies: shale_lib_dep,
+)
+test('parser_fuzz', parser_fuzz_unit, suite: 'unit')
+
 json_writer_unit = executable('test_json_writer',
-  files('test_json_writer.c') + [xdg_shell_protocol_h],
+  files('test_json_writer.c') + json_parse + [xdg_shell_protocol_h],
   dependencies: shale_lib_dep,
 )
 test('json_writer', json_writer_unit, suite: 'unit')
@@ -178,6 +185,9 @@ if wayland_client.found()
       input: protocol[1], output: protocol[0] + '-protocol-client.c',
       command: [wayland_scanner, 'private-code', '@INPUT@', '@OUTPUT@'],
     )
+    if protocol[0] == 'xdg-decoration-unstable-v1'
+      decoration_client = [desktop_protocol_generated[-2], desktop_protocol_generated[-1]]
+    endif
   endforeach
   xdg_shell_client_h = custom_target(
     'xdg-shell-client-protocol.h',
@@ -210,12 +220,13 @@ if wayland_client.found()
   desktop_protocol_generated += [tablet_client_h, tablet_client_c]
   headless_client_exe = executable(
     'headless_client',
-    files('headless_client.c') + [xdg_shell_client_h, xdg_shell_client_c, constraint_client_h, constraint_client_c],
+    files('headless_client.c', 'pointer_log.c') + decoration_client +
+      [xdg_shell_client_h, xdg_shell_client_c, constraint_client_h, constraint_client_c],
     dependencies: [wayland_client],
   )
   layer_shell_client_exe = executable(
     'layer_shell_client',
-    files('layer_shell_client.c') + [xdg_shell_client_h, xdg_shell_client_c],
+    files('layer_shell_client.c', 'pointer_log.c') + [xdg_shell_client_h, xdg_shell_client_c],
     dependencies: [wayland_client],
   )
   relative_client_h = custom_target(
@@ -280,8 +291,8 @@ if wayland_client.found()
     pattern_client_exe = executable('x11_pattern_client', files('x11_pattern_client.c'), dependencies: xcb)
     overlay_client_exe = executable('x11_overlay_client', files('x11_overlay_client.c'), dependencies: xcb)
   endif
-  desktop_protocol_cases = ['shell-map', 'xdg-shell', 'clipboard', 'primary', 'idle', 'power', 'foreign', 'bell', 'registry', 'content-type', 'dmabuf', 'output-scale', 'virtual-pointer', 'virtual-keyboard', 'shortcuts', 'dialog', 'icon', 'legacy-drm', 'export-dmabuf', 'color-management', 'text-input', 'input-method', 'tearing', 'workspace', 'pacing', 'drag-drop', 'drag-invalid', 'toplevel-drag', 'transient-seat', 'activation', 'window-state', 'popup', 'fullscreen-output', 'initial-fullscreen', 'layer-focus', 'foreign-controls', 'cursor-shape', 'subsurface', 'kde-decoration', 'viewport', 'fractional-scale', 'single-pixel', 'alpha', 'presentation', 'decoration', 'wlr-clipboard', 'gamma', 'foreign-parent', 'foreign-idle', 'dialog-default', 'urgency']
-  desktop_protocol_cases += ['transient-animated', 'layer-animated', 'layer-moved', 'workspace-focus', 'content-crop', 'underscan', 'pointer-constraint']
+  desktop_protocol_cases = ['shell-map', 'xdg-shell', 'clipboard', 'primary', 'idle', 'power', 'foreign', 'bell', 'registry', 'content-type', 'dmabuf', 'output-scale', 'virtual-pointer', 'virtual-keyboard', 'shortcuts', 'dialog', 'icon', 'legacy-drm', 'export-dmabuf', 'color-management', 'text-input', 'input-method', 'tearing', 'workspace', 'pacing', 'drag-drop', 'drag-invalid', 'toplevel-drag', 'transient-seat', 'activation', 'window-state', 'popup', 'menu-grab', 'under-fullscreen', 'fullscreen-output', 'initial-fullscreen', 'initial-maximized', 'initial-maximized-floating', 'layer-focus', 'foreign-controls', 'cursor-shape', 'subsurface', 'kde-decoration', 'viewport', 'fractional-scale', 'single-pixel', 'alpha', 'presentation', 'decoration', 'wlr-clipboard', 'gamma', 'foreign-parent', 'foreign-idle', 'dialog-default', 'urgency']
+  desktop_protocol_cases += ['transient-animated', 'transient-cursor', 'layer-animated', 'layer-moved', 'workspace-focus', 'content-crop', 'underscan', 'pointer-constraint']
   foreach protocol_case : desktop_protocol_cases
     test('wayland_' + protocol_case, find_program('desktop_protocol_contract.py'),
       args: [protocol_case],
@@ -453,7 +464,10 @@ if wayland_client.found()
     {'name': 'border_corner_contract', 'prog': 'border_corner_contract.py', 'bins': headless},
     {'name': 'dock_walk_contract', 'prog': 'dock_walk_contract.py', 'timeout': 120, 'bins': headless},
     {'name': 'open_fade_contract', 'prog': 'open_fade_contract.py', 'bins': headless},
+    {'name': 'overview_live_contract', 'prog': 'overview_live_contract.py', 'bins': headless},
+    {'name': 'layer_scale_contract', 'prog': 'layer_scale_contract.py', 'bins': ['LAYER_SHELL_CLIENT_BIN']},
     {'name': 'monitor_mirror_contract', 'prog': 'monitor_mirror_contract.py', 'bins': headless + ['LOCK_CLIENT_BIN']},
+    {'name': 'tiled_place_contract', 'prog': 'tiled_place_contract.py', 'bins': headless + ['INPUT_DRIVER_BIN']},
     {'name': 'keyboard_move_contract', 'prog': 'keyboard_move_contract.py', 'bins': headless + ['INPUT_DRIVER_BIN']},
     {'name': 'overview_activation_contract', 'prog': 'overview_activation_contract.py',
      'bins': headless + ['INPUT_DRIVER_BIN']},
@@ -462,6 +476,9 @@ if wayland_client.found()
                          'DESKTOP_PROTOCOL_CLIENT_BIN']},
     {'name': 'pointer_geometry_contract', 'prog': 'pointer_geometry_contract.py',
      'bins': headless + ['INPUT_DRIVER_BIN']},
+    {'name': 'pointer_hold_contract', 'prog': 'pointer_hold_contract.py',
+     'bins': headless + ['INPUT_DRIVER_BIN', 'LAYER_SHELL_CLIENT_BIN', 'LOCK_CLIENT_BIN']},
+    {'name': 'slow_client_contract', 'prog': 'slow_client_contract.py', 'bins': headless + ['INPUT_DRIVER_BIN']},
     {'name': 'contract_floating_close', 'prog': 'contract_floating_close.sh', 'bins': headless},
     {'name': 'contract_repeat', 'prog': 'contract_test.sh', 'args': ['repeat'],
      'bins': headless + ['INPUT_DRIVER_BIN', 'LOCK_CLIENT_BIN']},
@@ -492,7 +509,7 @@ if wayland_client.found()
       {'name': 'x11_tool_input_render', 'prog': 'x11_tool_contract.py', 'timeout': 30,
        'bins': ['INPUT_DRIVER_BIN', 'X11_CLIENT_BIN']},
       {'name': 'x11_stack_contract', 'prog': 'x11_stack_contract.py',
-       'bins': ['INPUT_DRIVER_BIN', 'X11_CLIENT_BIN', 'HEADLESS_CLIENT_BIN']},
+       'bins': ['INPUT_DRIVER_BIN', 'X11_CLIENT_BIN', 'HEADLESS_CLIENT_BIN', 'LAYER_SHELL_CLIENT_BIN']},
       {'name': 'contract_xwayland_startup', 'prog': 'contract_xwayland.sh', 'bins': xwayland,
        'env': {'SHALE_XWAYLAND_USE_STARTUP': '1'}},
       {'name': 'contract_xwayland', 'prog': 'contract_xwayland.sh', 'bins': xwayland},
@@ -546,9 +563,11 @@ test('idle', idle_unit, suite: 'unit')
 log_unit = executable('test_log', files('test_log.c'), dependencies: shale_lib_dep)
 test('log', log_unit, suite: 'unit')
 
+fail_read = shared_library('fail_read', 'fail_read.c')
 test('cli_contract', find_program('cli_contract.sh'), suite: 'contract', timeout: 30,
-  env: ['SHALE_BIN=' + shale_exe.full_path(), 'SHALEC_BIN=' + shalec_exe.full_path()],
-  depends: [shale_exe, shalec_exe])
+  env: ['SHALE_BIN=' + shale_exe.full_path(), 'SHALEC_BIN=' + shalec_exe.full_path(),
+        'FAIL_READ_SO=' + fail_read.full_path()],
+  depends: [shale_exe, shalec_exe, fail_read])
 
 test('inventory', find_program('inventory.sh'), suite: 'unit', timeout: 10)
 test('verb_coverage_check', find_program('verb_coverage_check.sh'), suite: 'unit', timeout: 10)

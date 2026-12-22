@@ -165,7 +165,6 @@ print(sum(m["enabled"] for m in json.load(sys.stdin)))
 	wait_until "reload_desktops: dock off" 5 rd_enabled_is 0
 	kill -USR2 "$SHALE_PID"
 	wait_until "reload_desktops: dock on" 5 rd_enabled_is 1
-	rd_base=HEADLESS-1 # the first monitor had the name "Monitor"; the next one is new
 	rd_is "dock on" "3: / 1 2 3 4 1 2 3 4 / A@4 F@4 S@3+*"
 	"$SHALEC_BIN" monitor HEADLESS-1 --enabled true || fail "reload_desktops: enable failed"
 	wait_until "reload_desktops: lid open" 5 rd_enabled_is 2

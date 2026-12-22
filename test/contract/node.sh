@@ -374,6 +374,15 @@ print(json.load(sys.stdin)["root"]["id"])')
 			# shellcheck disable=SC2086
 			expect_fail "node 0xffffff $action" "$SHALEC_BIN" node 0xffffff $action
 		done
+		# An id over 32 bits is no node; its low half was (shale-sm2t).
+		leaf=$("$SHALEC_BIN" query -N -n focused)
+		before=$("$SHALEC_BIN" query -T)
+		for wide in "$((split + 4294967296)) -F horizontal" "${split}x -F horizontal" \
+			"$((leaf + 4294967296)) -g marked=on"; do
+			# shellcheck disable=SC2086
+			expect_fail "node $wide" "$SHALEC_BIN" node $wide
+		done
+		[ "$("$SHALEC_BIN" query -T)" = "$before" ] || fail "an id that is no node changed the tree"
 		"$SHALEC_BIN" node -r 0.3 || fail "node -r 0.3 after 'node SPLIT -E' failed"
 
 		# query -N would also count the standalone receptacle left behind

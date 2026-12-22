@@ -219,6 +219,13 @@ static struct shale_node *resolve_direction(struct shale_server *server,
 	return best;
 }
 
+bool ipc_parse_id(const char *text, int base, uint32_t *id) {
+	char *end;
+	unsigned long value = strtoul(text, &end, base);
+	*id = (uint32_t)value;
+	return end != text && *end == '\0' && value <= UINT32_MAX;
+}
+
 struct shale_node *ipc_selector_resolve_node(struct shale_server *server,
 					     const struct ipc_selector *sel) {
 	struct shale_node *candidates[MAX_CANDIDATES];
@@ -233,7 +240,8 @@ struct shale_node *ipc_selector_resolve_node(struct shale_server *server,
 	}
 	case SEL_LAST:
 		if (focused != NULL) {
-			result = shale_history_last_node(focused_node(server, candidates, ncand));
+			result = shale_history_last_node(server,
+							 focused_node(server, candidates, ncand));
 		}
 		break;
 	case SEL_NEWEST: {
@@ -285,10 +293,9 @@ struct shale_node *ipc_selector_resolve_node(struct shale_server *server,
 		result = resolve_direction(server, sel, candidates, ncand);
 		break;
 	case SEL_NAME: {
-		char *end;
-		unsigned long id = strtoul(sel->name, &end, 0);
-		if (end != sel->name && *end == '\0') {
-			result = shale_tree_find_node(server, (uint32_t)id);
+		uint32_t id;
+		if (ipc_parse_id(sel->name, 0, &id)) {
+			result = shale_tree_find_node(server, id);
 		}
 		break;
 	}

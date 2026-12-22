@@ -21,7 +21,7 @@ struct transient_seat {
 	struct shale_transient_seats *owner;
 	struct wlr_seat *seat;
 	struct wlr_cursor *cursor;
-	struct wlr_xcursor_manager *cursor_mgr;
+	const char *cursor_name; /* NULL: the cursor is a client surface, or hidden */
 	struct wl_list devices, link;
 	struct wl_listener destroy, motion, absolute, button, axis, frame;
 	struct wl_listener cursor_request, shape, selection, primary, focus;
@@ -37,6 +37,14 @@ static bool allowed(struct transient_seat *seat) {
 	struct shale_server *s = seat->owner->server;
 	return !s->session_locked && !s->easymotion.active &&
 	       s->overview.phase == SHALE_OVERVIEW_HIDDEN;
+}
+static void set_cursor(struct transient_seat *seat, const char *name) {
+	seat->cursor_name = name;
+	wlr_cursor_set_xcursor(seat->cursor, seat->owner->server->cursor_mgr, name);
+}
+static void hide_cursor(struct transient_seat *seat) {
+	seat->cursor_name = NULL;
+	wlr_cursor_unset_image(seat->cursor);
 }
 static struct shale_toplevel *toplevel(struct shale_server *s, struct wlr_surface *surface) {
 	if (!surface) {
@@ -165,6 +173,7 @@ static void cursor_requested(struct wl_listener *listener, void *data) {
 	struct transient_seat *seat = wl_container_of(listener, seat, cursor_request);
 	struct wlr_seat_pointer_request_set_cursor_event *event = data;
 	if (allowed(seat) && event->seat_client == seat->seat->pointer_state.focused_client) {
+		seat->cursor_name = NULL;
 		wlr_cursor_set_surface(seat->cursor, event->surface, event->hotspot_x,
 				       event->hotspot_y);
 	}
@@ -175,8 +184,7 @@ static void shape_requested(struct wl_listener *listener, void *data) {
 	if (allowed(seat) &&
 	    event->device_type == WLR_CURSOR_SHAPE_MANAGER_V1_DEVICE_TYPE_POINTER &&
 	    event->seat_client == seat->seat->pointer_state.focused_client) {
-		wlr_cursor_set_xcursor(seat->cursor, seat->cursor_mgr,
-				       wlr_cursor_shape_v1_name(event->shape));
+		set_cursor(seat, wlr_cursor_shape_v1_name(event->shape));
 	}
 }
 static void selection_requested(struct wl_listener *listener, void *data) {
@@ -212,7 +220,7 @@ static void capabilities(struct transient_seat *seat) {
 	wlr_seat_set_capabilities(seat->seat, caps);
 	if (!(caps & WL_SEAT_CAPABILITY_POINTER)) {
 		wlr_seat_pointer_clear_focus(seat->seat);
-		wlr_cursor_unset_image(seat->cursor);
+		hide_cursor(seat);
 	}
 }
 static void remove_device(struct transient_device *device) {
@@ -287,7 +295,7 @@ bool shale_transient_seats_add_device(struct shale_server *s, struct wlr_seat *t
 			if (output) {
 				wlr_cursor_map_input_to_output(seat->cursor, input, output);
 			}
-			wlr_cursor_set_xcursor(seat->cursor, seat->cursor_mgr, "default");
+			set_cursor(seat, "default");
 		}
 		capabilities(seat);
 		return true;
@@ -311,6 +319,17 @@ void shale_transient_seats_reconfigure(struct shale_server *s) {
 		}
 	}
 }
+void shale_transient_seats_cursor_configure(struct shale_server *s) {
+	if (!s->transient_seats) {
+		return;
+	}
+	struct transient_seat *seat;
+	wl_list_for_each(seat, &s->transient_seats->seats, link) {
+		if (seat->cursor_name != NULL) {
+			set_cursor(seat, seat->cursor_name);
+		}
+	}
+}
 void shale_transient_seats_update(struct shale_server *s) {
 	if (!s->transient_seats) {
 		return;
@@ -324,7 +343,7 @@ void shale_transient_seats_update(struct shale_server *s) {
 			       (top && top->scene_tree && !top->scene_tree->node.enabled)))) {
 			wlr_seat_pointer_clear_focus(seat->seat);
 			wlr_seat_keyboard_clear_focus(seat->seat);
-			wlr_cursor_unset_image(seat->cursor);
+			hide_cursor(seat);
 		}
 	}
 }
@@ -353,7 +372,6 @@ static void seat_destroyed(struct wl_listener *listener, void *data) {
 	}
 	wl_list_remove(&seat->link);
 	wlr_cursor_destroy(seat->cursor);
-	wlr_xcursor_manager_destroy(seat->cursor_mgr);
 	free(seat);
 	shale_text_input_refresh(s);
 }
@@ -372,16 +390,12 @@ static void create(struct wl_listener *listener, void *data) {
 	snprintf(name, sizeof(name), "transient-%u", ++owner->next_id);
 	seat->seat = wlr_seat_create(s->wl_display, name);
 	seat->cursor = wlr_cursor_create();
-	seat->cursor_mgr = wlr_xcursor_manager_create(NULL, 24);
-	if (!seat->seat || !seat->cursor || !seat->cursor_mgr) {
+	if (!seat->seat || !seat->cursor) {
 		if (seat->seat) {
 			wlr_seat_destroy(seat->seat);
 		}
 		if (seat->cursor) {
 			wlr_cursor_destroy(seat->cursor);
-		}
-		if (seat->cursor_mgr) {
-			wlr_xcursor_manager_destroy(seat->cursor_mgr);
 		}
 		free(seat);
 		wlr_transient_seat_v1_deny(request);

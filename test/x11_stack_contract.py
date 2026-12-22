@@ -38,11 +38,11 @@ def windows():
     return {w['title']: w for w in json.loads(session.ipc('query', '--windows'))}
 
 
-def spawn(name, presses=9):
+def spawn(name, presses=9, steps=()):
     colors[name] = (40 * len(colors) + 40, 200, 90)
     red, green, blue = colors[name]
     client, logs[name] = session.start([session.env['X11_CLIENT_BIN'], 'name', name, 'color',
-                                   str(red << 16 | green << 8 | blue), 'map', *['press'] * presses], name)
+                                   str(red << 16 | green << 8 | blue), *steps, 'map', *['press'] * presses], name)
     session.wait(lambda: name in windows())
     nodes[name] = windows()[name]['id']
     xids[logs[name].read_text().split()[1]] = name
@@ -126,6 +126,70 @@ def below_closed():
     return good
 
 
+def over_fullscreen():
+    """A new window waits under a fullscreen one, and one that opens fullscreen is in front with the focus
+    (shale-059y)."""
+    clients, good = {'P': spawn('P')}, True
+    ipc('node', nodes['P'], '-t', 'fullscreen')
+    for name, steps, want in (('Q', (), 'P'), ('R', ('fullscreen',), 'R')):
+        clients[name] = spawn(name, steps=steps)
+        try:
+            wait_until(lambda: [n for n, w in windows().items() if w['focused']] == [want], 2)
+        except AssertionError:
+            print(f'FAIL: {name} opens over a fullscreen window: {windows()}', file=sys.stderr)
+            good = False
+    close(clients)
+    return good
+
+
+def maximizes():
+    """An X11 window that asks for maximize stays tiled, before and after its map. A floating one gets it, until
+    the user sets a state (shale-qxry)."""
+    clients = {'P': spawn('P')}
+    go = [os.path.join(session.env['XDG_RUNTIME_DIR'], name) for name in ('go-1', 'go-2')]
+    client, log = session.start(
+        [session.env['X11_CLIENT_BIN'], 'name', 'Q', 'maximized', 'map', 'maximized-is', 'off', 'maximize', 'name',
+         'Q2', 'maximized-is', 'off', 'wait-file', go[0], 'maximize', 'maximized-is', 'on', 'wait-file', go[1],
+         'maximized-is', 'off', 'press'], 'Q')
+
+    def box():
+        return tuple(windows()['Q2']['rectangle'].values())
+    try:
+        session.wait(lambda: 'Q2' in windows())  # it is after the requests
+        tile = (640, 0, 640, 720)
+        for steps, state, want in ((2, None, tile), (3, 'floating', (0, 0, WIDTH, HEIGHT)), (4, 'tiled', tile)):
+            if state:
+                ipc('node', windows()['Q2']['id'], '-t', state)
+                open(go[steps - 3], 'w').close()
+            session.wait(lambda: log.read_text().count('step maximized-is') == steps)
+            assert box() == want, (state, box())
+        good = True
+    except AssertionError as error:
+        print(f'FAIL: an X11 window that maximizes itself: {error} {log.read_text()}', file=sys.stderr)
+        good = False
+    client.kill()
+    session.wait(lambda: not {'Q', 'Q2'} & set(windows()))
+    close(clients)
+    return good
+
+
+def menu_gone():
+    """An X11 menu had the keyboard and closes while a launcher has it: the launcher must not give the
+    keyboard back to the menu (shale-wkqx). The sanitizer build finds the read of the freed window."""
+    ipc('rule', '-a', 'XStep', 'focus=on')
+    menu, log = session.start([session.env['X11_CLIENT_BIN'], 'override-redirect', 'on', 'map', 'press'], 'menu')
+    session.wait(lambda: 'step map' in log.read_text())
+    time.sleep(.3)
+    launcher, log = session.start([session.env['LAYER_SHELL_CLIENT_BIN']], 'launcher', extra={'SHALE_LAYER_KEYBOARD': '1'})
+    session.wait(lambda: 'mapped' in log.read_text())
+    menu.kill()
+    menu.wait()
+    time.sleep(.3)
+    launcher.kill()
+    launcher.wait()
+    ipc('rule', '-r', 'all')
+
+
 def place(name, x, y, width, height):
     """Makes the window a float with this content box."""
     ipc('node', nodes[name], '-t', 'floating')
@@ -200,6 +264,9 @@ with session:
     ok &= swaps(200)
     ok &= fades()
     ok &= below_closed()
+    ok &= over_fullscreen()
+    ok &= maximizes()
+    menu_gone()
     for title in 'TNDA':
         spawn(title)
     place('D', 540, 400, 200, 150)

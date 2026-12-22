@@ -87,7 +87,7 @@ static struct shale_node *first_tagged(struct shale_server *server, const char *
 	return NULL;
 }
 
-/* The name that the role of the same monitor has after a reload. */
+/* The name that the role of the same monitor has now. */
 static void rename_tag(struct shale_server *server, const struct wl_list *old_roles,
 		       char (*tag)[64]) {
 	struct shale_monitor_role *old;
@@ -186,8 +186,30 @@ struct shale_monitor_role *shale_monitor_role_declare(struct shale_server *serve
 	snprintf(r->identity, sizeof(r->identity), "%s", identity);
 	wl_list_insert(server->monitor_roles.prev, &r->link);
 
-found:
+found:;
+	struct shale_monitor_role was = *r;
 	snprintf(r->name, sizeof(r->name), "%s", name);
+	/* Not for a new role. A reload has its own old roles: shale_workspace_group_store_keep. */
+	if (!from_lua && was.name[0] != '\0') {
+		struct wl_list renamed;
+		wl_list_init(&renamed);
+		wl_list_insert(&renamed, &was.link);
+		rename_tags(server, &renamed);
+		struct shale_monitor_role *other;
+		wl_list_for_each(other, &server->monitor_roles, link) {
+			rename_tag(server, &renamed, &other->fallback_role);
+		}
+		struct shale_workspace_group *g;
+		wl_list_for_each(g, &server->workspace_groups, link) {
+			struct shale_workspace_group_member *mem;
+			wl_list_for_each(mem, &g->members, link) {
+				rename_tag(server, &renamed, &mem->role_name);
+			}
+		}
+		if (strcmp(was.name, r->name) != 0) {
+			shale_config_rename_role(server, was.name, r->name);
+		}
+	}
 	r->policy = policy;
 	r->from_lua = from_lua;
 	const char *fb = "";
@@ -500,6 +522,8 @@ static void return_to_desktop(struct shale_server *server, struct shale_desktop 
 			shale_tree_move_toplevel_to_desktop(server, t, d);
 		}
 	}
+	/* A window that floats and stays can have its place in a subtree that went. */
+	shale_tree_drop_places(server, NULL);
 }
 
 /* The desktop of these windows got another name or is gone: they go to the one that m shows. */

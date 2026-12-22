@@ -234,11 +234,7 @@ void shale_presel_update(struct shale_server *server, struct shale_node *n) {
 		shale_border_rects_apply(p->border, p->border_corner, SHALE_RECTS_HIDE);
 	}
 	if (changed) {
-		if (owner != NULL) {
-			shale_tree_relayout_monitor(server, owner->monitor);
-		} else {
-			shale_tree_relayout(server);
-		}
+		shale_tree_relayout_node(server, n);
 	}
 }
 
@@ -253,10 +249,5 @@ void shale_presel_free(struct shale_server *server, struct shale_node *n) {
 	shale_border_rects_apply(n->presel->border, n->presel->border_corner, SHALE_RECTS_DESTROY);
 	free(n->presel);
 	n->presel = NULL;
-	struct shale_desktop *d = shale_node_owning_desktop(server, n);
-	if (d != NULL) {
-		shale_tree_relayout_monitor(server, d->monitor);
-	} else {
-		shale_tree_relayout(server);
-	}
+	shale_tree_relayout_node(server, n);
 }

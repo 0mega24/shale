@@ -35,8 +35,11 @@ static void find_origin(struct wlr_scene_buffer *buffer, int x, int y, void *dat
 	struct surface_origin *origin = data;
 	struct wlr_scene_surface *surface = wlr_scene_surface_try_from_buffer(buffer);
 	if (surface && surface->surface == origin->surface) {
-		origin->x = x;
-		origin->y = y;
+		/* The cursor rectangle counts from the corner of the surface, cropped or not. */
+		struct shale_dpoint cropped = {0, 0};
+		shale_scene_buffer_unclip_point(buffer, &cropped);
+		origin->x = x - (int)cropped.x;
+		origin->y = y - (int)cropped.y;
 		origin->found = true;
 	}
 }

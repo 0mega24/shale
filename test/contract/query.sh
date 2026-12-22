@@ -8,11 +8,11 @@ out=$("$SHALEC_BIN" query -D)
 [ "$out" = "Desktop" ] || fail "query -D expected default desktop 'Desktop', got '$out'"
 
 out=$("$SHALEC_BIN" query -M)
-[ "$out" = "Monitor" ] || fail "query -M expected default monitor 'Monitor', got '$out'"
+[ "$out" = "HEADLESS-1" ] || fail "query -M expected the connector 'HEADLESS-1', got '$out'"
 
 out=$("$SHALEC_BIN" query -M --json)
 case "$out" in
-	*'"version":2'*'"type":"monitor"'*'"name":"Monitor"'*'"identity":{"make":'*'"model":'*'"serial":'*'"rectangle":{'*)
+	*'"version":2'*'"type":"monitor"'*'"name":"HEADLESS-1","connector":"HEADLESS-1"'*'"identity":{"make":'*'"model":'*'"serial":'*'"rectangle":{'*)
 		;;
 	*) fail "query -M --json expected identity-bearing monitor array, got '$out'" ;;
 esac
@@ -69,7 +69,7 @@ out=$("$SHALEC_BIN" query -d focused -D)
 out=$("$SHALEC_BIN" query -m focused -d focused -D)
 [ "$out" = "Desktop" ] || fail "query -m focused -d focused -D expected Desktop, got '$out'"
 out=$("$SHALEC_BIN" query -m focused -M)
-[ "$out" = "Monitor" ] || fail "query -m focused -M expected Monitor, got '$out'"
+[ "$out" = "HEADLESS-1" ] || fail "query -m focused -M expected HEADLESS-1, got '$out'"
 
 EXPECT_FAIL_CONTAINS="no such monitor"
 expect_fail "query -m <bogus> -N" "$SHALEC_BIN" query -m nosuchmon -N

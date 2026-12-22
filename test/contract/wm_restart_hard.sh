@@ -24,6 +24,6 @@ wait_until "shale never came back up after wm -R" 10 "$SHALEC_BIN" wm -g || cat 
 out=$("$SHALEC_BIN" query -D)
 [ "$out" = "Desktop" ] || fail "wm -R expected desktop state to reset to default 'Desktop', got '$out'"
 out=$("$SHALEC_BIN" query -M)
-[ "$out" = "Monitor" ] || fail "wm -R expected monitor state to reset to default 'Monitor', got '$out'"
+[ "$out" = "HEADLESS-1" ] || fail "wm -R expected the monitor to have the name of its connector, got '$out'"
 out=$("$SHALEC_BIN" query -N)
 [ -z "$out" ] || fail "wm -R expected no mapped nodes to survive, got '$out'"

@@ -62,7 +62,7 @@ print({w["app_id"]: w["id"] for w in json.load(sys.stdin)}["Floating"])')
 	cu_signal HUP 2
 	"$SHALEC_BIN" node "$cu_floating" -v -1280 0 || fail "chained_undock: drag failed"
 	cu_signal USR2 3
-	wait_until "chained_undock: a dragged window left" 3 cu_at Monitor/3 HEADLESS-3/4
+	wait_until "chained_undock: a dragged window left" 3 cu_at HEADLESS-1/3 HEADLESS-3/4
 	"$SHALEC_BIN" node "$cu_floating" -d HEADLESS-3/3 || fail "chained_undock: move failed"
 
 	# A reload without the role: its tag is worth nothing, so the windows follow primary.

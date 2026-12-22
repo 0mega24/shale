@@ -38,7 +38,7 @@ struct state_request {
 	bool enable;
 };
 
-static void request_state(xcb_connection_t *c, struct state_request req) {
+static void send_state(xcb_connection_t *c, struct state_request req) {
 	xcb_window_t root = req.root, win = req.win;
 	xcb_atom_t state = req.state;
 	bool enable = req.enable;
@@ -56,24 +56,36 @@ static void request_state(xcb_connection_t *c, struct state_request req) {
 		       XCB_EVENT_MASK_SUBSTRUCTURE_REDIRECT | XCB_EVENT_MASK_SUBSTRUCTURE_NOTIFY,
 		       (char *)&e);
 	xcb_flush(c);
+}
+
+/* Waits until _NET_WM_STATE has the state, or does not have it. */
+static bool wait_state(xcb_connection_t *c, struct state_request req) {
+	xcb_atom_t type = atom(c, "_NET_WM_STATE");
 	for (int i = 0; i < 300; i++) {
 		xcb_get_property_reply_t *r = xcb_get_property_reply(
-		    c, xcb_get_property(c, 0, win, e.type, XCB_ATOM_ATOM, 0, 64), NULL);
+		    c, xcb_get_property(c, 0, req.win, type, XCB_ATOM_ATOM, 0, 64), NULL);
 		bool found = false;
 		if (r) {
 			xcb_atom_t *a = xcb_get_property_value(r);
 			for (int j = 0; j < xcb_get_property_value_length(r) / 4; j++) {
-				found |= a[j] == state;
+				found |= a[j] == req.state;
 			}
 			free(r);
 		}
-		if (found == enable) {
-			return;
+		if (found == req.enable) {
+			return true;
 		}
 		usleep(10000);
 	}
-	fprintf(stderr, "state %u enable %d timed out\n", state, enable);
-	exit(3);
+	fprintf(stderr, "state %u enable %d timed out\n", req.state, req.enable);
+	return false;
+}
+
+static void request_state(xcb_connection_t *c, struct state_request req) {
+	send_state(c, req);
+	if (!wait_state(c, req)) {
+		exit(3);
+	}
 }
 
 struct geometry {
@@ -399,6 +411,22 @@ static int run_steps(xcb_connection_t *c, xcb_screen_t *screen, int argc, char *
 			i++;
 			set_string_property(c, win, XCB_ATOM_WM_NAME, a);
 			printf("window %u\n", win);
+		} else if (strcmp(step, "maximize") == 0) {
+			send_state(c, (struct state_request){
+					  screen->root, win,
+					  atom(c, "_NET_WM_STATE_MAXIMIZED_HORZ"), true});
+		} else if (strcmp(step, "maximized-is") == 0) {
+			ok = wait_state(
+			    c, (struct state_request){screen->root, win,
+						      atom(c, "_NET_WM_STATE_MAXIMIZED_HORZ"),
+						      strcmp(a, "on") == 0});
+			i++;
+		} else if (strcmp(step, "fullscreen") == 0 ||
+			   strcmp(step, "maximized") == 0) { /* before map: it opens so */
+			xcb_atom_t state = atom(c, step[0] == 'f' ? "_NET_WM_STATE_FULLSCREEN"
+								  : "_NET_WM_STATE_MAXIMIZED_HORZ");
+			xcb_change_property(c, XCB_PROP_MODE_REPLACE, win, atom(c, "_NET_WM_STATE"),
+					    XCB_ATOM_ATOM, 32, 1, &state);
 		} else if (strcmp(step, "color") == 0) {
 			ok = parse_int(a, &x);
 			i++;
@@ -548,14 +576,16 @@ int main(int argc, char **argv) {
 	xcb_flush(conn);
 
 	usleep(300000);
-	request_state(conn,
-		      (struct state_request){screen->root, win,
-					     atom(conn, "_NET_WM_STATE_MAXIMIZED_HORZ"), true});
-	request_state(conn,
-		      (struct state_request){screen->root, win,
-					     atom(conn, "_NET_WM_STATE_MAXIMIZED_HORZ"), false});
+	/* A tiled window is not maximized; the fullscreen answer comes after that one. */
+	struct state_request maximize = {screen->root, win,
+					 atom(conn, "_NET_WM_STATE_MAXIMIZED_HORZ"), true};
+	send_state(conn, maximize);
 	request_state(conn, (struct state_request){screen->root, win,
 						   atom(conn, "_NET_WM_STATE_FULLSCREEN"), true});
+	maximize.enable = false;
+	if (!wait_state(conn, maximize)) {
+		return 3;
+	}
 	request_state(conn, (struct state_request){screen->root, win,
 						   atom(conn, "_NET_WM_STATE_FULLSCREEN"), false});
 	xcb_window_t menu = xcb_generate_id(conn);
@@ -573,7 +603,7 @@ int main(int argc, char **argv) {
 	xcb_destroy_window(conn, menu);
 	xcb_flush(conn);
 	check_floating_geometry(conn, screen, win);
-	printf("x11 maximize/fullscreen round trips and override-redirect "
+	printf("x11 fullscreen round trips and override-redirect "
 	       "lifecycle passed\n");
 	printf("mapped\n");
 	fflush(stdout);

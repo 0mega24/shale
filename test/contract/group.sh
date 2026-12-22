@@ -52,6 +52,8 @@ EXPECT_FAIL_CONTAINS="already bound"
 expect_fail "group -r base <remote identity>" "$SHALEC_BIN" group -r base "$extra_identity"
 EXPECT_FAIL_CONTAINS="role name is empty" # it would match each window with no role
 expect_fail "group -r '' <identity>" "$SHALEC_BIN" group -r "" x:y:z
+EXPECT_FAIL_CONTAINS="role name 'a:b' has a ':'" # role:desktop and the config keys split there
+expect_fail "group -r a:b <identity>" "$SHALEC_BIN" group -r a:b x:y:z
 base_role_count=$("$SHALEC_BIN" query -R --json | grep -o '"name":"base"' | wc -l)
 [ "$base_role_count" -eq 1 ] || fail "query -R --json expected one role named 'base', got $base_role_count"
 
@@ -66,6 +68,36 @@ case "$groups_json" in
 	*'"type":"group"'*'"name":"both"'*'"role":"base"'*'"desktop":"g1"'*'"role":"remote"'*'"desktop":"g1"'*) ;;
 	*) fail "query -G --json expected group 'both' with base/remote -> g1 members, got '$groups_json'" ;;
 esac
+
+# shale-l424: a new name for the same monitor keeps the policy and the fallback of the role, and the
+# groups and fallbacks that name the role follow.
+"$SHALEC_BIN" group --policy remote collapse --fallback remote base ||
+	fail "group --policy remote collapse --fallback remote base failed"
+"$SHALEC_BIN" config -r remote window_gap 33 || fail "config -r remote window_gap failed"
+long_key="scratchpad.profile_$(printf 'x%.0s' $(seq 96))" # one byte too long under "remote2"
+"$SHALEC_BIN" config -r remote "$long_key" kept || fail "config -r remote <long key> failed"
+"$SHALEC_BIN" group -r base2 "$base_identity" -r remote2 "$extra_identity" ||
+	fail "group -r with new names failed"
+roles_json=$("$SHALEC_BIN" query -R --json)
+case "$roles_json" in
+	*'"name":"remote2"'*'"policy":"collapse","fallback_role":"base2"'*) ;;
+	*) fail "a renamed role lost its policy or its fallback, got '$roles_json'" ;;
+esac
+groups_json=$("$SHALEC_BIN" query -G --json)
+case "$groups_json" in
+	*'"role":"base2"'*'"role":"remote2"'*) ;;
+	*) fail "group 'both' did not follow the renamed roles, got '$groups_json'" ;;
+esac
+out="$("$SHALEC_BIN" config -r remote2 window_gap) $("$SHALEC_BIN" config -r remote window_gap 2>&1)"
+case "$out" in
+	"33 "*33*) fail "a renamed role left its config under the old name, got '$out'" ;;
+	"33 "*) ;;
+	*) fail "a renamed role lost its config, got '$out'" ;;
+esac
+"$SHALEC_BIN" group -r base "$base_identity" -r remote "$extra_identity" --policy remote park ||
+	fail "group -r with the old names failed"
+out=$("$SHALEC_BIN" config -r remote "$long_key" 2>&1)
+[ "$out" = kept ] || fail "a rename lost the setting that does not fit the new name, got '$out'"
 
 desktops_after_activate=$("$SHALEC_BIN" query -D)
 case "$desktops_after_activate" in

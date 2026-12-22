@@ -13,7 +13,17 @@
 #include "strbuf.h"
 
 static void append_node(struct strbuf *sb, struct shale_server *server, struct shale_node *n) {
-	if (n == NULL) {
+	/* A window out of the tree does not show here, nor its place and the split of that. */
+	while (n != NULL && !shale_is_leaf(n)) {
+		if (shale_first_extrema(n->first_child) == NULL) {
+			n = n->second_child;
+		} else if (shale_first_extrema(n->second_child) == NULL) {
+			n = n->first_child;
+		} else {
+			break;
+		}
+	}
+	if (n == NULL || n->place_of != NULL) {
 		sb_append(sb, "null");
 		return;
 	}
@@ -214,11 +224,10 @@ static void append_history_entry(struct shale_node *n, void *data) {
 }
 
 char *ipc_json_history(struct shale_server *server) {
-	(void)server;
 	struct strbuf sb;
 	sb_init(&sb);
 	sb_append(&sb, "[");
-	shale_history_for_each(append_history_entry, &sb);
+	shale_history_for_each(server, append_history_entry, &sb);
 	sb_append(&sb, "]");
 	return sb.data;
 }

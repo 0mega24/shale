@@ -80,6 +80,12 @@ static bool check_subtree(struct shale_node *n) {
 		shale_log_error("model: receptacle of node %u is not an empty leaf", n->id);
 		return false;
 	}
+	if (n->place != NULL || (n->place_of != NULL && (!shale_is_leaf(n) || n->client != NULL ||
+							 n->place_of->place != n))) {
+		shale_log_error("model: node %u is not the place of a window out of the tree",
+				n->id);
+		return false;
+	}
 	return (n->first_child == NULL || check_subtree(n->first_child)) &&
 	       (n->second_child == NULL || check_subtree(n->second_child));
 }
@@ -119,6 +125,13 @@ static bool check_floating(struct shale_server *server) {
 	wl_list_for_each(e, &server->floating.entries, link) {
 		if (e->desktop != NULL && !desktop_in_ring(server, e->desktop)) {
 			shale_log_error("model: floating entry desktop is not in a ring");
+			return false;
+		}
+		struct shale_node *n = e->toplevel->node;
+		if (n != NULL && n->place != NULL &&
+		    (n->place->place_of != n ||
+		     shale_node_owning_desktop(server, n->place) != e->desktop)) {
+			shale_log_error("model: the place of node %u is not on its desktop", n->id);
 			return false;
 		}
 	}

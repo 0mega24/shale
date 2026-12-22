@@ -8,12 +8,15 @@
 
 #include "shale.h"
 
+/* The name of the bootstrap monitor until its first output. */
+static const char bootstrap_name[] = "Monitor";
+
 static struct shale_monitor *make_monitor(struct shale_server *server, const char *name) {
 	struct shale_monitor *m = shale_xcalloc(1, sizeof(*m));
 	m->server = server;
 	m->id = ++server->next_monitor_id;
 	m->ring = m->id;
-	const char *safe_name = "Monitor";
+	const char *safe_name = bootstrap_name;
 	if (name != NULL) {
 		safe_name = name;
 	}
@@ -212,7 +215,8 @@ struct shale_monitor *shale_monitor_bind_output(struct shale_server *server,
 	}
 	output->monitor_resumed = m->session_suspended;
 	/* A dock gives a monitor another connector. Its name follows, unless the user gave one. */
-	bool named_by_connector = m->connector[0] != '\0' && strcmp(m->name, m->connector) == 0;
+	bool named_by_connector =
+	    strcmp(m->name, m->connector[0] != '\0' ? m->connector : bootstrap_name) == 0;
 	cache_output_identity(m, output, name);
 	if (named_by_connector) {
 		snprintf(m->name, sizeof(m->name), "%s", m->connector);
@@ -490,16 +494,19 @@ bool shale_monitor_reset_desktops(struct shale_server *server, struct shale_moni
 		}
 	}
 
-	while (d != NULL) {
+	uint32_t shown = m->desk->id;
+	bool removed = true;
+	while (d != NULL && removed) {
 		struct shale_desktop *next = d->next;
-		if (!remove_empty_desktop(server, m, d, err, errlen)) {
-			return false;
-		}
+		removed = remove_empty_desktop(server, m, d, err, errlen);
 		d = next;
 	}
-
-	m->desk = m->desk_head;
-	return true;
+	if (m->desk->id != shown) {
+		shale_monitor_update_desktop_ownership(server, m);
+		shale_tree_relayout_monitor(server, m);
+		shale_refocus(server);
+	}
+	return removed;
 }
 
 bool shale_desktop_is_guest(const struct shale_desktop *d) {
@@ -520,7 +527,7 @@ static bool on_ring(struct shale_desktop *const *ring, int count, const struct s
 static void merge_desktop(struct shale_server *server, struct shale_desktop *d,
 			  struct shale_desktop *dest) {
 	bool shown = d->monitor->desk == d;
-	bool take_focus = shown || dest->root == NULL;
+	bool take_focus = shown || shale_first_extrema(dest->root) == NULL;
 	struct shale_floating_entry *entry;
 	wl_list_for_each(entry, &server->floating.entries, link) {
 		if (entry->desktop == d) {
@@ -1066,6 +1073,7 @@ static void release_monitor(struct shale_server *server, struct shale_monitor *m
 	if (m->role[0] != '\0') {
 		struct shale_monitor_role *role = shale_monitor_role_find_by_name(server, m->role);
 		if (role != NULL) {
+			shale_tree_drop_places(server, m);
 			switch (shale_monitor_role_get_policy(role)) {
 			case ROLE_POLICY_PARK:
 				shale_workspace_role_park(server, m);
@@ -1142,6 +1150,7 @@ bool shale_monitor_swap_desktops(struct shale_server *server, struct shale_monit
 	shale_monitor_update_desktop_ownership(server, b);
 	shale_tree_relayout_monitor(server, a);
 	shale_tree_relayout_monitor(server, b);
+	shale_refocus(server);
 	return true;
 }
 
@@ -1196,7 +1205,7 @@ static void clear_keyboard_focus(struct shale_server *server) {
 	struct shale_toplevel *previous = server->focused_toplevel;
 	struct wlr_surface *surface = server->seat->keyboard_state.focused_surface;
 	server->focused_toplevel = NULL;
-	wlr_seat_keyboard_notify_clear_focus(server->seat);
+	shale_keyboard_enter(server, NULL);
 	if (previous != NULL) {
 		shale_toplevel_set_activated(previous, false);
 		shale_border_update(previous, false);
@@ -1227,7 +1236,7 @@ bool shale_desktop_focus(struct shale_server *server, struct shale_desktop *d) {
 	set_desktop_visible(server, d, true);
 	shale_protocols_update_idle(server);
 	server->mon = m;
-	shale_tree_relayout(server);
+	shale_tree_relayout_monitor(server, m);
 	/* Set the active desktop first: focusing a client also activates its
 	 * desktop, and must take the unchanged-desktop path above. */
 	focus_desktop_window(server, d);
@@ -1425,7 +1434,7 @@ bool shale_desktop_remove(struct shale_server *server, struct shale_desktop *d, 
 	free(d);
 	server->mon = m;
 	shale_pointer_follow(server, false);
-	shale_tree_relayout(server);
+	shale_tree_relayout_monitor(server, m);
 	return true;
 }
 

@@ -179,7 +179,7 @@ src/
 ├── fx.c                     # blur policy, scene geometry and blur telemetry
 ├── geometry.h               # Inline integer and double clamp helpers
 ├── gestures.c               # Pointer gesture forwarding
-├── history.c                # Process-global focus history
+├── history.c                # Focus history of the server
 ├── idle.c                   # Idle action timers and dim transitions
 ├── input.c                  # Input registration and keyboard policy
 ├── input_method.c           # IME grabs and popup placement
@@ -226,8 +226,6 @@ src/
 ├── xwayland.c               # X11 toplevel adapter and Xwayland lifetime
 └── ipc/
     ├── dispatch.c           # Command execution by subject
-    ├── json_parse.c         # Private JSON parser declarations/implementation
-    ├── json_parse.h         # Private JSON parser declarations/implementation
     ├── names.c              # Name/value tables for IPC enums
     ├── parse.c              # CLI token parsing by subject
     ├── query.c              # JSON queries and event serialization

@@ -3,53 +3,46 @@
 
 #include "shale.h"
 
-static struct shale_history *history_head;
-static struct shale_history *history_tail;
-
-void shale_history_add(struct shale_node *n) {
+void shale_history_add(struct shale_server *server, struct shale_node *n) {
 	if (n == NULL) {
 		return;
 	}
-	shale_history_remove(n);
+	shale_history_remove(server, n);
 
 	struct shale_history *h = shale_xcalloc(1, sizeof(*h));
 	h->node = n;
-	h->next = history_head;
+	h->next = server->history;
 	h->prev = NULL;
-	if (history_head != NULL) {
-		history_head->prev = h;
+	if (server->history != NULL) {
+		server->history->prev = h;
 	}
-	history_head = h;
-	if (history_tail == NULL) {
-		history_tail = h;
-	}
+	server->history = h;
 }
 
-void shale_history_remove(struct shale_node *n) {
+void shale_history_remove(struct shale_server *server, struct shale_node *n) {
 	if (n == NULL) {
 		return;
 	}
-	for (struct shale_history *h = history_head; h != NULL; h = h->next) {
+	for (struct shale_history *h = server->history; h != NULL; h = h->next) {
 		if (h->node != n) {
 			continue;
 		}
-		if (h->prev != NULL) {
-			h->prev->next = h->next;
+		if (h == server->history) {
+			server->history = h->next;
 		} else {
-			history_head = h->next;
+			h->prev->next = h->next;
 		}
 		if (h->next != NULL) {
 			h->next->prev = h->prev;
-		} else {
-			history_tail = h->prev;
 		}
 		free(h);
 		return;
 	}
 }
 
-struct shale_node *shale_history_last_node(struct shale_node *exclude) {
-	for (struct shale_history *h = history_head; h != NULL; h = h->next) {
+struct shale_node *shale_history_last_node(struct shale_server *server,
+					   struct shale_node *exclude) {
+	for (struct shale_history *h = server->history; h != NULL; h = h->next) {
 		if (h->node != exclude) {
 			return h->node;
 		}
@@ -57,11 +50,12 @@ struct shale_node *shale_history_last_node(struct shale_node *exclude) {
 	return NULL;
 }
 
-void shale_history_for_each(void (*fn)(struct shale_node *n, void *data), void *data) {
+void shale_history_for_each(struct shale_server *server,
+			    void (*fn)(struct shale_node *n, void *data), void *data) {
 	if (fn == NULL) {
 		return;
 	}
-	for (struct shale_history *h = history_head; h != NULL; h = h->next) {
+	for (struct shale_history *h = server->history; h != NULL; h = h->next) {
 		fn(h->node, data);
 	}
 }

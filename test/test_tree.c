@@ -1051,20 +1051,20 @@ static void test_remove_prefers_sibling_before_focus_history(void) {
 	shale_tree_insert_receptacle(&server);
 	struct shale_node *c = server.mon->desk->focus;
 
-	shale_history_add(b);
-	shale_history_add(a);
-	shale_history_add(c);
+	shale_history_add(&server, b);
+	shale_history_add(&server, a);
+	shale_history_add(&server, c);
 
 	struct shale_toplevel fake = {.node = c};
 	shale_tree_remove_toplevel(&server, &fake);
 
 	CHECK(fake.node == NULL);
 	CHECK(server.mon->desk->focus == b);
-	CHECK(shale_history_last_node(c) == a);
+	CHECK(shale_history_last_node(&server, c) == a);
 
-	shale_history_remove(a);
-	shale_history_remove(b);
-	shale_history_remove(c);
+	shale_history_remove(&server, a);
+	shale_history_remove(&server, b);
+	shale_history_remove(&server, c);
 	teardown_server(&server);
 }
 
@@ -1117,14 +1117,18 @@ static void test_detach_toplevel_keeps_history_entry(void) {
 	struct shale_node *b = server.mon->desk->focus;
 	struct shale_toplevel fake = {.node = b};
 
-	shale_history_add(a);
-	shale_history_add(b);
+	shale_history_add(&server, a);
+	shale_history_add(&server, b);
 
 	CHECK(shale_tree_detach_toplevel(&server, &fake));
-	CHECK(shale_history_last_node(a) == b);
+	CHECK(shale_history_last_node(&server, a) == b);
+	struct shale_server other; /* shale-1h2: each server has its own history */
+	setup_server(&other, 200, 100);
+	CHECK(shale_history_last_node(&other, NULL) == NULL);
+	teardown_server(&other);
 
-	shale_history_remove(a);
-	shale_history_remove(b);
+	shale_history_remove(&server, a);
+	shale_history_remove(&server, b);
 	free(b);
 	teardown_server(&server);
 }
@@ -1145,14 +1149,14 @@ static void test_remove_floating_toplevel_purges_history(void) {
 	wl_list_insert(&server.floating.entries, &entry->link);
 	floating.floating_entry = entry;
 
-	shale_history_add(a);
-	shale_history_add(b);
-	shale_history_add(c);
+	shale_history_add(&server, a);
+	shale_history_add(&server, b);
+	shale_history_add(&server, c);
 
 	CHECK(shale_tree_detach_toplevel(&server, &floating));
-	CHECK(shale_history_last_node(c) == b);
+	CHECK(shale_history_last_node(&server, c) == b);
 	shale_tree_remove_floating_toplevel(&server, &floating);
-	CHECK(shale_history_last_node(c) == a);
+	CHECK(shale_history_last_node(&server, c) == a);
 
 	struct shale_toplevel close_c = {.node = c};
 	shale_tree_remove_toplevel(&server, &close_c);
@@ -1213,8 +1217,8 @@ static void test_desktop_focus_target_skips_closed_and_moved_window(void) {
 	CHECK(shale_desktop_focus_target(&server, d) == &a);
 	CHECK(shale_desktop_focus_target(&server, other) == &b);
 	server.mon->desk = d;
-	shale_history_remove(a.node);
-	shale_history_remove(b.node);
+	shale_history_remove(&server, a.node);
+	shale_history_remove(&server, b.node);
 	teardown_anim_server(&server);
 }
 
@@ -1243,7 +1247,7 @@ static void test_desktop_focus_target_prefers_last_focused_floating(void) {
 	CHECK(next == &g || next == &a);
 	shale_tree_remove_floating_toplevel(&server, &g);
 	CHECK(shale_desktop_focus_target(&server, d) == &a);
-	shale_history_remove(a.node);
+	shale_history_remove(&server, a.node);
 	teardown_anim_server(&server);
 }
 

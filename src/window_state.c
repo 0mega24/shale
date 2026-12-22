@@ -42,6 +42,7 @@ void shale_toplevel_update_window_state(struct shale_toplevel *top) {
 		}
 		if (memcmp(&top->node->rectangle, &box, sizeof(box)) != 0) {
 			shale_toplevel_apply_outer_box_immediate(top, box);
+			shale_border_update(top, shale_toplevel_is_focused(top->server, top));
 		}
 	}
 	if (top->xdg_toplevel) {
@@ -82,6 +83,9 @@ void shale_toplevel_set_maximized(struct shale_toplevel *top, bool maximized) {
 			node->fullscreen_from_tiled =
 			    top->maximize_restore_state == NODE_TILED ||
 			    top->maximize_restore_state == NODE_PSEUDO_TILED;
+			if (d) { /* its place has space again */
+				shale_tree_relayout_monitor(top->server, d->monitor);
+			}
 		} else if (d && (top->maximize_restore_state == NODE_TILED ||
 				 top->maximize_restore_state == NODE_PSEUDO_TILED)) {
 			if (top->floating_entry) {
@@ -94,6 +98,7 @@ void shale_toplevel_set_maximized(struct shale_toplevel *top, bool maximized) {
 			shale_tree_relayout_monitor(top->server, d->monitor);
 		} else {
 			shale_toplevel_apply_outer_box_immediate(top, top->maximize_restore_box);
+			shale_border_update(top, shale_toplevel_is_focused(top->server, top));
 		}
 		top->maximized = maximized;
 	}
@@ -108,6 +113,17 @@ void shale_toplevel_set_maximized(struct shale_toplevel *top, bool maximized) {
 	}
 	shale_toplevel_update_window_state(top);
 	shale_scene_restack(top->server);
+}
+/* A client maximizes only a floating window: a tiled one would leave its tile and cover the others.
+ * A refused request is answered too. */
+void shale_toplevel_request_maximized(struct shale_toplevel *top, bool maximized) {
+	struct shale_node *n = top->node;
+	if (n == NULL) { /* asked again at the map */
+		return;
+	}
+	bool floats =
+	    n->state == NODE_FLOATING || (n->state == NODE_FULLSCREEN && !n->fullscreen_from_tiled);
+	shale_toplevel_set_maximized(top, maximized && floats);
 }
 void shale_toplevel_request_fullscreen(struct shale_toplevel *top, bool enabled,
 				       struct wlr_output *output) {
@@ -129,6 +145,7 @@ void shale_toplevel_request_fullscreen(struct shale_toplevel *top, bool enabled,
 					     ? m->rectangle.y - old->monitor->rectangle.y
 					     : 0;
 				top->floating_entry->desktop = m->desk;
+				shale_tree_drop_places(s, NULL);
 				if (top->node->state == NODE_FULLSCREEN) {
 					top->node->saved_geometry.x += dx;
 					top->node->saved_geometry.y += dy;

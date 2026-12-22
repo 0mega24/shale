@@ -10,12 +10,14 @@
 #include <unistd.h>
 #include <wayland-client.h>
 
+#include "pointer_log.h"
 #include "xdg-shell-client-protocol.h"
 
 struct zwlr_layer_shell_v1;
 struct zwlr_layer_surface_v1;
 
 static struct wl_compositor *compositor;
+static struct wl_subcompositor *subcompositor;
 static struct wl_shm *shm;
 static struct xdg_wm_base *wm_base;
 static struct zwlr_layer_shell_v1 *layer_shell;
@@ -25,6 +27,7 @@ static bool configured;
 static bool running = true;
 static uint32_t configured_width = 1280;
 static uint32_t configured_height = 32;
+static uint32_t buffer_color = 0xff204860;
 
 enum zwlr_layer_shell_v1_layer {
 	ZWLR_LAYER_SHELL_V1_LAYER_BACKGROUND = 0,
@@ -122,6 +125,11 @@ static void layer_surface_set_exclusive_zone(struct zwlr_layer_surface_v1 *surfa
 			       wl_proxy_get_version((struct wl_proxy *)surface), 0, zone);
 }
 
+static void layer_surface_set_keyboard_exclusive(struct zwlr_layer_surface_v1 *surface) {
+	wl_proxy_marshal_flags((struct wl_proxy *)surface, 4, NULL,
+			       wl_proxy_get_version((struct wl_proxy *)surface), 0, 1);
+}
+
 static void layer_surface_get_popup(struct zwlr_layer_surface_v1 *surface,
 				    struct xdg_popup *popup) {
 	wl_proxy_marshal_flags((struct wl_proxy *)surface, 5, NULL,
@@ -133,6 +141,16 @@ static void layer_surface_destroy(struct zwlr_layer_surface_v1 *surface) {
 			       wl_proxy_get_version((struct wl_proxy *)surface),
 			       WL_MARSHAL_FLAG_DESTROY);
 }
+
+static void frame_done(void *data, struct wl_callback *callback, uint32_t time) {
+	(void)time;
+	*(bool *)data = true;
+	wl_callback_destroy(callback);
+}
+
+static const struct wl_callback_listener frame_listener = {
+    .done = frame_done,
+};
 
 static void registry_global_remove(void *data, struct wl_registry *registry, uint32_t name) {
 	(void)data;
@@ -167,6 +185,8 @@ static void registry_global(void *data, struct wl_registry *registry, uint32_t n
 	(void)data;
 	if (strcmp(interface, wl_compositor_interface.name) == 0) {
 		compositor = wl_registry_bind(registry, name, &wl_compositor_interface, 4);
+	} else if (strcmp(interface, wl_subcompositor_interface.name) == 0) {
+		subcompositor = wl_registry_bind(registry, name, &wl_subcompositor_interface, 1);
 	} else if (strcmp(interface, xdg_wm_base_interface.name) == 0) {
 		wm_base = wl_registry_bind(registry, name, &xdg_wm_base_interface, 1);
 	} else if (strcmp(interface, wl_shm_interface.name) == 0) {
@@ -204,7 +224,7 @@ static struct wl_buffer *make_buffer(int w, int h) {
 		return NULL;
 	}
 	for (int i = 0; i < w * h; i++) {
-		data[i] = 0xff204860;
+		data[i] = buffer_color;
 	}
 	munmap(data, size);
 
@@ -214,6 +234,27 @@ static struct wl_buffer *make_buffer(int w, int h) {
 	wl_shm_pool_destroy(pool);
 	close(fd);
 	return buffer;
+}
+
+static void popup_configure(void *data, struct xdg_surface *xdg, uint32_t serial) {
+	xdg_surface_ack_configure(xdg, serial);
+	wl_surface_attach(data, make_buffer(16, 16), 0, 0);
+	wl_surface_commit(data);
+}
+
+static const struct xdg_surface_listener popup_listener = {.configure = popup_configure};
+
+/* A 16x16 popup with its middle at x, y; the popup has no parent until get_popup assigns one. */
+static void open_popup(struct zwlr_layer_surface_v1 *layer_surface, int x, int y) {
+	struct wl_surface *surface = wl_compositor_create_surface(compositor);
+	struct xdg_surface *xdg = xdg_wm_base_get_xdg_surface(wm_base, surface);
+	xdg_surface_add_listener(xdg, &popup_listener, surface);
+	struct xdg_positioner *positioner = xdg_wm_base_create_positioner(wm_base);
+	xdg_positioner_set_size(positioner, 16, 16);
+	xdg_positioner_set_anchor_rect(positioner, x, y, 1, 1);
+	struct xdg_popup *popup = xdg_surface_get_popup(xdg, NULL, positioner);
+	layer_surface_get_popup(layer_surface, popup);
+	wl_surface_commit(surface);
 }
 
 int main(void) {
@@ -248,6 +289,7 @@ int main(void) {
 	}
 	struct wl_output *output = output_index >= 0 ? outputs[output_index] : NULL;
 
+	pointer_log_start(display);
 	struct wl_surface *surface = wl_compositor_create_surface(compositor);
 	if (surface == NULL) {
 		fprintf(stderr, "layer_shell_client: failed to create surface\n");
@@ -283,14 +325,27 @@ int main(void) {
 
 	/* SHALE_LAYER_EMPTY_COMMITS=N: recommit N times, no new buffer (blur_cache_commits.sh). */
 	const char *empty_commits = getenv("SHALE_LAYER_EMPTY_COMMITS");
+	/* SHALE_LAYER_FRAMES: fill the output and draw frames on command (blur_cache_commits.sh).
+	 */
+	bool frame_mode = getenv("SHALE_LAYER_FRAMES") != NULL;
+	uint32_t anchor = ZWLR_LAYER_SURFACE_V1_ANCHOR_TOP | ZWLR_LAYER_SURFACE_V1_ANCHOR_LEFT |
+			  ZWLR_LAYER_SURFACE_V1_ANCHOR_RIGHT;
+	int32_t zone = (int32_t)height;
+	if (frame_mode) {
+		anchor |= ZWLR_LAYER_SURFACE_V1_ANCHOR_BOTTOM;
+		height = 0;
+		zone = -1;
+	}
 	struct zwlr_layer_surface_v1 *layer_surface =
 	    layer_shell_get_layer_surface(layer_shell, surface, output, layer, "shale-layer-smoke");
 	layer_surface_add_listener(layer_surface, &layer_surface_listener, NULL);
 	layer_surface_set_size(layer_surface, 0, height);
-	layer_surface_set_anchor(layer_surface, ZWLR_LAYER_SURFACE_V1_ANCHOR_TOP |
-						    ZWLR_LAYER_SURFACE_V1_ANCHOR_LEFT |
-						    ZWLR_LAYER_SURFACE_V1_ANCHOR_RIGHT);
-	layer_surface_set_exclusive_zone(layer_surface, (int32_t)height);
+	layer_surface_set_anchor(layer_surface, anchor);
+	layer_surface_set_exclusive_zone(layer_surface, zone);
+	/* SHALE_LAYER_KEYBOARD: take the keyboard, as a launcher does (x11_stack_contract.py). */
+	if (getenv("SHALE_LAYER_KEYBOARD") != NULL) {
+		layer_surface_set_keyboard_exclusive(layer_surface);
+	}
 	wl_surface_commit(surface);
 
 	while (!configured && wl_display_dispatch(display) != -1) {
@@ -306,27 +361,55 @@ int main(void) {
 		return 1;
 	}
 	if (getenv("SHALE_LAYER_NULL_PARENT_POPUP") != NULL) {
-		/* The popup has no parent until get_popup assigns one. */
 		if (wm_base == NULL) {
 			fprintf(stderr, "layer_shell_client: no xdg_wm_base\n");
 			return 1;
 		}
-		struct wl_surface *popup_surface = wl_compositor_create_surface(compositor);
-		struct xdg_surface *xdg = xdg_wm_base_get_xdg_surface(wm_base, popup_surface);
-		struct xdg_positioner *positioner = xdg_wm_base_create_positioner(wm_base);
-		xdg_positioner_set_size(positioner, 16, 16);
-		xdg_positioner_set_anchor_rect(positioner, 0, 0, 1, 1);
-		struct xdg_popup *popup = xdg_surface_get_popup(xdg, NULL, positioner);
-		layer_surface_get_popup(layer_surface, popup);
-		wl_surface_commit(popup_surface);
+		open_popup(layer_surface, 0, 0);
 	}
 
+	if (getenv("SHALE_LAYER_SUBSURFACE") != NULL && subcompositor != NULL) {
+		/* Green, 320x60 at 320,80, with a buffer of twice that size. */
+		struct wl_surface *child = wl_compositor_create_surface(compositor);
+		struct wl_subsurface *sub =
+		    wl_subcompositor_get_subsurface(subcompositor, child, surface);
+		wl_subsurface_set_position(sub, 320, 80);
+		wl_surface_set_buffer_scale(child, 2);
+		buffer_color = 0xff00ff00;
+		wl_surface_attach(child, make_buffer(640, 120), 0, 0);
+		wl_surface_damage(child, 0, 0, 320, 60);
+		wl_surface_commit(child);
+	}
 	wl_surface_attach(surface, buffer, 0, 0);
 	wl_surface_damage(surface, 0, 0, (int)configured_width, (int)configured_height);
 	wl_surface_commit(surface);
 	wl_display_roundtrip(display);
+	if (getenv("SHALE_LAYER_POPUP") != NULL) {
+		open_popup(layer_surface, 300, 16);
+	}
 	printf("mapped\n");
 	fflush(stdout);
+	/* "frames N FULL", as in headless_client.c: N frames, each with an 8x16 or a full damage.
+	 */
+	int frames, full;
+	while (frame_mode && scanf(" frames %d %d", &frames, &full) == 2) {
+		for (int i = 0; i < frames; i++) {
+			bool done = false;
+			wl_callback_add_listener(wl_surface_frame(surface), &frame_listener, &done);
+			wl_surface_attach(surface, buffer, 0, 0);
+			if (full) {
+				wl_surface_damage_buffer(surface, 0, 0, (int)configured_width,
+							 (int)configured_height);
+			} else {
+				wl_surface_damage_buffer(surface, 100, 80, 8, 16);
+			}
+			wl_surface_commit(surface);
+			while (!done && wl_display_dispatch(display) != -1) {
+			}
+		}
+		printf("frames done %d\n", frames);
+		fflush(stdout);
+	}
 	struct wl_buffer *next = NULL;
 	if (empty_commits != NULL) {
 		/* Each step waits for a line on stdin, so the test reads the counters between them.

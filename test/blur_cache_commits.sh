@@ -1,6 +1,7 @@
 #!/bin/sh
-# A bottom-layer commit without damage must not rebuild the blur cache; a new buffer must
-# rebuild it once (bd shale-9nc.16).
+# Reads the frame and blur counters. A bottom-layer commit without damage must not rebuild the blur
+# cache; a new buffer must rebuild it once (bd shale-9nc.16). An idle compositor must not draw, and
+# new content in a tiled window must reuse the cache (bd shale-tzy.1.21).
 set -u
 
 SCRIPT_DIR="$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)"
@@ -10,6 +11,7 @@ FAILURES=0
 shale_env
 LAYER_LOG="$XDG_RUNTIME_DIR/layer.log"
 STEP_FIFO="$XDG_RUNTIME_DIR/step"
+WIN_FIFO="$XDG_RUNTIME_DIR/win-step"
 LAYER_PID=""
 TOP_PID=""
 WIN_PID=""
@@ -35,7 +37,7 @@ cache_clean() {
 
 shale_start WLR_RENDERER_FORCE_SOFTWARE=1 "$SHALE_BIN"
 
-mkfifo "$STEP_FIFO"
+mkfifo "$STEP_FIFO" "$WIN_FIFO"
 SHALE_LAYER_LAYER=bottom SHALE_LAYER_EMPTY_COMMITS=50 "$LAYER_SHELL_CLIENT_BIN" <"$STEP_FIFO" >"$LAYER_LOG" 2>&1 &
 LAYER_PID=$!
 exec 3>"$STEP_FIFO"
@@ -77,16 +79,66 @@ kill "$LAYER_PID" 2>/dev/null
 LAYER_PID=""
 
 # A blur node under a hidden desktop is not visible and must not count (bd shale-9nc.9).
-perf_blur_active() { "$SHALEC_BIN" query --perf | sed -n 's/.*"blur_nodes_active":\([0-9]*\).*/\1/p'; }
+perf_field() { "$SHALEC_BIN" query --perf | sed -n "s/.*\"$1\":\([0-9]*\).*/\1/p"; }
+perf_blur_active() { perf_field blur_nodes_active; }
 blur_windows() { "$SHALEC_BIN" query --blur | grep -o '"kind":"window"' | wc -l; }
 blur_counts_are() { [ "$(perf_blur_active)" -eq "$1" ] && [ "$(blur_windows)" -eq "$2" ]; }
 "$SHALEC_BIN" monitor -d blur-a blur-b || fail "monitor -d blur-a blur-b failed"
 "$SHALEC_BIN" config blur.enabled true || fail "config blur.enabled true failed"
 "$SHALEC_BIN" rule -a blur-probe blur=on || fail "rule -a blur-probe failed"
-SHALE_HEADLESS_APP_ID=blur-probe "$HEADLESS_CLIENT_BIN" >"$XDG_RUNTIME_DIR/win.log" 2>&1 &
+# 1276x716 fills the tile inside its 2 px border, so shale does not crop it.
+SHALE_HEADLESS_APP_ID=blur-probe SHALE_HEADLESS_BENCHMARK=1 SHALE_HEADLESS_BENCH_SIZE=1276x716 \
+	"$HEADLESS_CLIENT_BIN" <"$WIN_FIFO" >"$XDG_RUNTIME_DIR/win.log" 2>&1 &
 WIN_PID=$!
+exec 4>"$WIN_FIFO"
 wait_for_mapped_client "$XDG_RUNTIME_DIR/win.log" || fail "blurred window never mapped"
 wait_until "a window on the focused desktop should count one blur node" 5 blur_counts_are 1 1
+
+settled() {
+	settled_frames=$(perf_field frames)
+	sleep 0.2
+	[ "$(perf_field frames)" -eq "$settled_frames" ]
+}
+# draw <desc> <fd> <log> <full>: the client on <fd> draws 20 frames, each with a damage of 8x16 or
+# of its full size. Sets DAMAGE, REBUILDS, CACHED and LIVE to what the 20 frames add.
+draw() {
+	wait_until "$1: the compositor never became idle" 5 settled || exit 1
+	DAMAGE=$(perf_field damage_px) REBUILDS=$(blur_field background_rebuilds)
+	CACHED=$(blur_field cached) LIVE=$(blur_field live)
+	drawn=$(($(grep -c '^frames done' "$3") + 1))
+	echo "frames 20 $4" >&"$2"
+	wait_until "$1: the client never drew its frames" 10 count_matches "$3" '^frames done' "$drawn"
+	DAMAGE=$(($(perf_field damage_px) - DAMAGE))
+	REBUILDS=$(($(blur_field background_rebuilds) - REBUILDS))
+	CACHED=$(($(blur_field cached) - CACHED)) LIVE=$(($(blur_field live) - LIVE))
+	echo "$1: 20 frames, damage_px=$DAMAGE rebuilds=$REBUILDS cached=$CACHED live=$LIVE"
+}
+draw "small damage in a tiled window" 4 "$XDG_RUNTIME_DIR/win.log" 0
+[ "$CACHED" -ge 20 ] && [ "$LIVE" -eq 0 ] && [ "$REBUILDS" -eq 0 ] ||
+	fail "new content in a tiled window did not reuse the blur cache"
+[ "$DAMAGE" -eq $((20 * 8 * 16)) ] || fail "small damage in a tiled window repainted $DAMAGE px"
+
+# A full-output bottom surface, as a desktop shell has. SceneFX rebuilds the whole cache for any
+# damage, so today both cases repaint 921600 px in each frame; draw prints the numbers.
+SHALE_LAYER_LAYER=bottom SHALE_LAYER_FRAMES=1 "$LAYER_SHELL_CLIENT_BIN" \
+	<"$STEP_FIFO" >"$LAYER_LOG" 2>&1 &
+LAYER_PID=$!
+exec 3>"$STEP_FIFO"
+wait_until "full-output layer client never mapped" 10 grep -q '^mapped$' "$LAYER_LOG"
+for full in 0 1; do
+	draw "bottom layer under the window, full damage $full" 3 "$LAYER_LOG" "$full"
+	[ "$REBUILDS" -ge 1 ] || fail "new content in a bottom layer did not rebuild the blur cache"
+	[ "$LIVE" -eq 0 ] || fail "new content in a bottom layer made the tiled window blur live"
+done
+wait_until "the compositor never became idle" 5 settled || exit 1
+idle_frames=$(perf_field frames)
+sleep 1
+idle_frames=$(($(perf_field frames) - idle_frames))
+[ "$idle_frames" -eq 0 ] || fail "an idle compositor drew $idle_frames frames in 1 s"
+exec 3>&-
+kill "$LAYER_PID" 2>/dev/null
+LAYER_PID=""
+
 "$SHALEC_BIN" desktop -f blur-b || fail "desktop -f blur-b failed"
 wait_until "a window on a hidden desktop counts as visible blur" 5 blur_counts_are 0 0
 # A rule maps this window straight onto the hidden desktop.

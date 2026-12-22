@@ -126,13 +126,14 @@ static void xwayland_toplevel_unmap(struct shale_toplevel *toplevel) {
 	if (toplevel->server->pointer_follow_toplevel == toplevel) {
 		toplevel->server->pointer_follow_toplevel = NULL;
 	}
+	shale_layer_forget_toplevel(toplevel->server, toplevel);
 	shale_pointer_rebase(toplevel->server);
 	if (toplevel->xwayland_surface->override_redirect) {
 		wlr_scene_node_set_enabled(&toplevel->scene_tree->node, false);
 		if (toplevel->server->focused_toplevel == toplevel) {
 			shale_xwayland_set_activated(toplevel, false);
 			toplevel->server->focused_toplevel = NULL;
-			wlr_seat_keyboard_clear_focus(toplevel->server->seat);
+			shale_keyboard_enter(toplevel->server, NULL);
 			if (toplevel->xwayland_surface->parent &&
 			    toplevel->xwayland_surface->parent->data) {
 				shale_toplevel_activate_visible(
@@ -149,7 +150,6 @@ static void xwayland_toplevel_unmap(struct shale_toplevel *toplevel) {
 	if (toplevel == toplevel->server->grabbed_toplevel) {
 		shale_reset_cursor_mode(toplevel->server);
 	}
-	shale_layer_forget_toplevel(toplevel->server, toplevel);
 	if (toplevel->node != NULL && toplevel->server->move_chord.node_id == toplevel->node->id) {
 		shale_move_chord_cancel(toplevel->server);
 	}
@@ -200,11 +200,10 @@ static void xwayland_toplevel_map(struct shale_toplevel *toplevel) {
 	}
 	shale_toplevel_map(toplevel);
 	struct wlr_xwayland_surface *x = toplevel->xwayland_surface;
-	if (x->maximized_horz || x->maximized_vert) {
-		shale_toplevel_set_maximized(toplevel, true);
-	}
 	if (x->fullscreen) {
 		shale_toplevel_request_fullscreen(toplevel, true, NULL);
+		/* The map can have left the focus on a fullscreen window that is behind it now. */
+		shale_refocus(toplevel->server);
 	}
 	if (x->demands_attention || (x->hints && (x->hints->flags & XCB_ICCCM_WM_HINT_X_URGENCY))) {
 		shale_toplevel_request_attention(toplevel, "x11-initial-hints");
@@ -349,7 +348,7 @@ static void xwayland_surface_set_override_redirect(struct wl_listener *listener,
 	/* A managed unmap does not clear the seat: the surface lives on as a popup. */
 	if (had_focus && server->focused_toplevel != toplevel && server->seat != NULL &&
 	    server->seat->keyboard_state.focused_surface == x->surface) {
-		wlr_seat_keyboard_clear_focus(server->seat);
+		shale_keyboard_enter(server, NULL);
 	}
 }
 
@@ -612,8 +611,8 @@ static void xwayland_surface_maximize(struct wl_listener *listener, void *data) 
 	(void)data;
 	struct shale_toplevel *top = wl_container_of(listener, top, request_maximize);
 	if (!top->server->session_locked) {
-		shale_toplevel_set_maximized(top, top->xwayland_surface->maximized_horz ||
-						      top->xwayland_surface->maximized_vert);
+		shale_toplevel_request_maximized(top, top->xwayland_surface->maximized_horz ||
+							  top->xwayland_surface->maximized_vert);
 	}
 }
 static void xwayland_surface_minimize(struct wl_listener *listener, void *data) {

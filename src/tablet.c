@@ -73,15 +73,14 @@ static void tool_out(struct shale_tablet_tool *t) {
 		wlr_tablet_v2_tablet_tool_notify_proximity_out(t->tool_v2);
 	}
 	if (t->fallback_down) {
-		wlr_seat_pointer_notify_button(t->server->seat, shale_now_msec(), BTN_LEFT,
-					       WL_POINTER_BUTTON_STATE_RELEASED);
+		shale_pointer_button(t->server, shale_now_msec(), BTN_LEFT,
+				     WL_POINTER_BUTTON_STATE_RELEASED);
 		wlr_seat_pointer_notify_frame(t->server->seat);
 	}
 	for (unsigned bit = 0; bit < 32; bit++) {
 		if (t->fallback_buttons & (1u << bit)) {
-			wlr_seat_pointer_notify_button(t->server->seat, shale_now_msec(),
-						       BTN_MOUSE + bit,
-						       WL_POINTER_BUTTON_STATE_RELEASED);
+			shale_pointer_button(t->server, shale_now_msec(), BTN_MOUSE + bit,
+					     WL_POINTER_BUTTON_STATE_RELEASED);
 		}
 	}
 	if (t->fallback_buttons) {
@@ -164,6 +163,7 @@ static struct shale_toplevel *tool_position(struct shale_tablet_tool *t, uint32_
 		}
 	}
 	wlr_cursor_map_input_to_output(s->cursor, &t->tablet->wlr_tablet->base, mapped);
+	struct shale_dpoint from = {s->cursor->x, s->cursor->y};
 	wlr_cursor_warp_absolute(s->cursor, &t->tablet->wlr_tablet->base, x, y);
 	double sx, sy;
 	struct wlr_surface *surface = NULL;
@@ -202,11 +202,11 @@ static struct shale_toplevel *tool_position(struct shale_tablet_tool *t, uint32_
 		}
 		pads_focus(t, NULL);
 		t->fallback = true;
-		if (surface) {
-			wlr_seat_pointer_notify_enter(s->seat, surface, sx, sy);
-			wlr_seat_pointer_notify_motion(s->seat, time, sx, sy);
-		} else {
-			wlr_seat_pointer_clear_focus(s->seat);
+		if (!shale_pointer_hold_motion(s, time, from)) {
+			shale_pointer_enter(s, surface, sx, sy);
+			if (surface) {
+				wlr_seat_pointer_notify_motion(s->seat, time, sx, sy);
+			}
 		}
 		wlr_seat_pointer_notify_frame(s->seat);
 		return top;
@@ -299,10 +299,10 @@ static void cursor_tablet_tool_tip(struct wl_listener *l, void *data) {
 		}
 	}
 	if (t->fallback) {
-		wlr_seat_pointer_notify_button(s->seat, e->time_msec, BTN_LEFT,
-					       e->state == WLR_TABLET_TOOL_TIP_DOWN
-						   ? WL_POINTER_BUTTON_STATE_PRESSED
-						   : WL_POINTER_BUTTON_STATE_RELEASED);
+		shale_pointer_button(s, e->time_msec, BTN_LEFT,
+				     e->state == WLR_TABLET_TOOL_TIP_DOWN
+					 ? WL_POINTER_BUTTON_STATE_PRESSED
+					 : WL_POINTER_BUTTON_STATE_RELEASED);
 		t->fallback_down = e->state == WLR_TABLET_TOOL_TIP_DOWN;
 		wlr_seat_pointer_notify_frame(s->seat);
 		shale_pointer_rebase_if_due(s);
@@ -333,13 +333,13 @@ static void cursor_tablet_tool_button(struct wl_listener *l, void *data) {
 				t->fallback_buttons &= ~(1u << (button - BTN_MOUSE));
 			}
 		}
-		wlr_seat_pointer_notify_button(s->seat, e->time_msec,
-					       e->button == BTN_STYLUS	  ? BTN_RIGHT
-					       : e->button == BTN_STYLUS2 ? BTN_MIDDLE
-									  : e->button,
-					       e->state == WLR_BUTTON_PRESSED
-						   ? WL_POINTER_BUTTON_STATE_PRESSED
-						   : WL_POINTER_BUTTON_STATE_RELEASED);
+		shale_pointer_button(s, e->time_msec,
+				     e->button == BTN_STYLUS	? BTN_RIGHT
+				     : e->button == BTN_STYLUS2 ? BTN_MIDDLE
+								: e->button,
+				     e->state == WLR_BUTTON_PRESSED
+					 ? WL_POINTER_BUTTON_STATE_PRESSED
+					 : WL_POINTER_BUTTON_STATE_RELEASED);
 		wlr_seat_pointer_notify_frame(s->seat);
 		shale_pointer_rebase_if_due(s);
 	} else if (t->tool_v2) {

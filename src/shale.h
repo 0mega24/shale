@@ -313,6 +313,8 @@ struct shale_node {
 	bool dim_inactive_override;
 	struct wlr_box saved_geometry; /* retained tiled geometry */
 	bool fullscreen_from_tiled;    /* reattach to BSP on fullscreen exit */
+	struct shale_node *place;      /* of a window out of the tree: the empty leaf it left */
+	struct shale_node *place_of;   /* of that leaf: the window. Walks over leaves skip it */
 };
 
 /* A floating window lives outside the BSP tree but remains owned by one
@@ -811,6 +813,7 @@ struct shale_server {
 	struct wl_list workspace_groups;
 	struct wl_list autostart_commands;
 	struct wl_list lua_modules;
+	struct shale_history *history; /* windows by last focus, newest first */
 	bool builtin_binds; /* no bind() applied: the Lua-owned binds are the built-in ones */
 
 	struct shale_idle_state idle;
@@ -857,6 +860,7 @@ struct shale_server {
 	struct shale_node *resize_fence_h;
 	double tiled_grab_x, tiled_grab_y;
 
+	const struct wlr_xdg_popup *press_menu; /* the open menu at the press; only compared */
 	struct wl_event_source *pointer_rebase_idle;
 	bool pointer_rebase_due;
 	bool cursor_hidden;
@@ -997,7 +1001,6 @@ struct shale_toplevel {
 	struct shale_scratchpad_entry *scratchpad_entry;
 	struct shale_floating_entry *floating_entry;
 	struct wlr_xdg_toplevel *xdg_toplevel;
-	struct wlr_xdg_toplevel_decoration_v1 *xdg_decoration;
 	struct wlr_xwayland_surface *xwayland_surface;
 	struct wlr_foreign_toplevel_handle_v1 *foreign_handle;
 	struct wlr_ext_foreign_toplevel_handle_v1 *ext_foreign_handle;
@@ -1562,8 +1565,16 @@ void shale_focus_fallback(struct shale_server *server, struct shale_toplevel *le
 struct shale_toplevel *shale_focus_history(struct shale_server *server,
 					   struct shale_desktop *desktop,
 					   struct shale_toplevel *leaving, bool tiled_only);
+struct wlr_surface *shale_popup_owner(struct wlr_surface *surface);
+void shale_keyboard_enter(struct shale_server *server, struct wlr_surface *surface);
 void shale_focus_toplevel(struct shale_toplevel *toplevel, struct wlr_surface *surface);
 void shale_reset_cursor_mode(struct shale_server *server);
+void shale_pointer_enter(struct shale_server *server, struct wlr_surface *surface, double sx,
+			 double sy);
+bool shale_pointer_hold_motion(struct shale_server *server, uint32_t time,
+			       struct shale_dpoint from);
+void shale_pointer_button(struct shale_server *server, uint32_t time, uint32_t button,
+			  enum wl_pointer_button_state state);
 /* Use these, not the wlr_cursor calls: a theme or size change keeps a hidden cursor hidden. */
 void shale_cursor_set_xcursor(struct shale_server *server, const char *name);
 void shale_cursor_hide(struct shale_server *server);
@@ -1592,6 +1603,13 @@ void shale_begin_tiled_resize(struct shale_server *server, struct shale_node *n,
 
 bool shale_is_leaf(struct shale_node *n);
 struct shale_node *shale_brother_tree(struct shale_node *n);
+/* Whether n gets a rectangle: the place of a floating window has none, of a fullscreen one it has.
+ */
+bool shale_node_has_space(struct shale_node *n);
+/* n or the highest split above it that n fills. Its parent is the split that shows beside n. */
+struct shale_node *shale_node_outer(struct shale_node *n);
+/* End the places of the windows that are on another desktop now, and all on m (NULL: none). */
+void shale_tree_drop_places(struct shale_server *server, struct shale_monitor *m);
 struct shale_node *shale_first_extrema(struct shale_node *n);
 struct shale_node *shale_second_extrema(struct shale_node *n);
 struct shale_node *shale_next_leaf(struct shale_node *n, const struct shale_node *r);
@@ -1602,8 +1620,10 @@ void shale_equalize_tree(struct shale_node *n);
 int shale_balance_tree(struct shale_node *n);
 void shale_circulate_leaves(struct shale_desktop *d, enum shale_circulate_dir dir);
 void shale_apply_layout(struct shale_server *server, struct shale_node *n, struct wlr_box rect);
+/* Every monitor, for a global change. A change of one node or desktop takes the ones below. */
 void shale_tree_relayout(struct shale_server *server);
 void shale_tree_relayout_monitor(struct shale_server *server, struct shale_monitor *m);
+void shale_tree_relayout_node(struct shale_server *server, struct shale_node *n);
 void shale_scene_restack(struct shale_server *server);
 /* The fullscreen window in front of toplevel on its desktop, or NULL. */
 struct shale_toplevel *shale_toplevel_covered_by(struct shale_server *server,
@@ -1727,10 +1747,11 @@ int min_layout_width(struct shale_server *server, struct shale_desktop *d);
 int min_layout_height(struct shale_server *server, struct shale_desktop *d);
 void destroy_queued_feedback(struct shale_node *n);
 
-void shale_history_add(struct shale_node *n);
-void shale_history_remove(struct shale_node *n);
-struct shale_node *shale_history_last_node(struct shale_node *exclude);
-void shale_history_for_each(void (*fn)(struct shale_node *n, void *data), void *data);
+void shale_history_add(struct shale_server *server, struct shale_node *n);
+void shale_history_remove(struct shale_server *server, struct shale_node *n);
+struct shale_node *shale_history_last_node(struct shale_server *server, struct shale_node *exclude);
+void shale_history_for_each(struct shale_server *server,
+			    void (*fn)(struct shale_node *n, void *data), void *data);
 void shale_border_update_box(struct shale_toplevel *toplevel, struct wlr_box box, bool focused,
 			     bool urgent, bool hide);
 void shale_border_update(struct shale_toplevel *toplevel, bool focused);
@@ -1824,6 +1845,7 @@ bool shale_overview_handle_button(struct shale_server *server, uint32_t button, 
 void shale_overview_ensure_on_top(struct shale_server *server);
 bool shale_overview_tick(struct shale_server *server, uint32_t now);
 void shale_overview_mark_dirty(struct shale_server *server, uint32_t node_id);
+void shale_overview_send_frame_done(struct shale_output *output, struct timespec *now);
 void shale_overview_request_rebuild(struct shale_server *server);
 
 void shale_child_reset_signals(void);
@@ -1861,6 +1883,8 @@ bool shale_config_set_for_desktop(struct shale_server *server, struct shale_desk
 				  struct shale_config_kv kv, bool from_lua);
 bool shale_config_set_for_role(struct shale_server *server, const char *role_name,
 			       struct shale_config_kv kv, bool from_lua);
+/* Moves the settings of the role. The names must differ. */
+void shale_config_rename_role(struct shale_server *server, const char *from, const char *to);
 double shale_config_get_double(struct shale_server *server, const char *key, double fallback);
 int shale_config_get_int(struct shale_server *server, const char *key, int fallback);
 bool shale_config_get_bool(struct shale_server *server, const char *key, bool fallback);
@@ -2001,6 +2025,7 @@ struct wlr_scene_node *shale_dnd_scene_at_for_seat(struct shale_server *server,
 						   double *sx, double *sy);
 struct wlr_drag;
 void shale_toplevel_drag_started(struct shale_server *server, struct wlr_drag *drag);
+void shale_toplevel_drag_drop(struct shale_server *server, struct wlr_drag *drag);
 struct wlr_scene_tree *shale_toplevel_drag_tree(struct shale_server *server, struct wlr_seat *seat);
 struct shale_toplevel *shale_desktop_toplevel_at_for_seat(struct shale_server *server,
 							  struct wlr_seat *seat, double lx,
@@ -2010,6 +2035,8 @@ struct shale_toplevel *shale_desktop_toplevel_at_for_seat(struct shale_server *s
 bool shale_transient_seats_init(struct shale_server *server);
 void shale_transient_seats_finish(struct shale_server *server);
 void shale_transient_seats_reconfigure(struct shale_server *server);
+/* Moves the cursors to the new server->cursor_mgr; call it before the old one is freed. */
+void shale_transient_seats_cursor_configure(struct shale_server *server);
 void shale_transient_seats_update(struct shale_server *server);
 bool shale_transient_seats_focuses(struct shale_server *server, struct shale_toplevel *toplevel);
 struct wlr_input_device;
@@ -2031,6 +2058,7 @@ bool shale_toplevel_activate_visible(struct shale_toplevel *toplevel);
 bool shale_session_import_environment(void);
 
 void shale_toplevel_set_maximized(struct shale_toplevel *toplevel, bool maximized);
+void shale_toplevel_request_maximized(struct shale_toplevel *toplevel, bool maximized);
 void shale_toplevel_set_minimized(struct shale_toplevel *toplevel, bool minimized);
 void shale_toplevel_update_window_state(struct shale_toplevel *toplevel);
 void shale_toplevel_request_fullscreen(struct shale_toplevel *toplevel, bool enabled,

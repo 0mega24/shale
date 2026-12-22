@@ -224,6 +224,9 @@ static void content_committed(struct wl_listener *listener, void *data) {
 	 * children. */
 	content->transform_valid = false;
 	shale_effects_apply_toplevel(content->toplevel);
+	if (content->toplevel->node != NULL) {
+		shale_overview_mark_dirty(content->toplevel->server, content->toplevel->node->id);
+	}
 	shale_pointer_rebase_if_due(content->toplevel->server);
 }
 
@@ -239,6 +242,44 @@ struct content_transform_ctx {
 	int radius;
 };
 
+static struct content_surface *content_surface_get(struct shale_toplevel *toplevel,
+						   struct wlr_scene_buffer *buffer,
+						   struct wlr_surface *surface) {
+	struct wlr_addon *addon = wlr_addon_find(&buffer->node.addons, NULL, &content_surface_impl);
+	struct content_surface *content;
+	if (addon != NULL) {
+		return wl_container_of(addon, content, addon);
+	}
+	/* Crop state must reset before the content commit listener runs. */
+	shale_scene_buffer_restore_clip(buffer);
+	content = shale_xcalloc(1, sizeof(*content));
+	content->toplevel = toplevel;
+	content->accepts_input = buffer->point_accepts_input;
+	wlr_addon_init(&content->addon, &buffer->node.addons, NULL, &content_surface_impl);
+	content->commit.notify = content_committed;
+	wl_signal_add(&surface->events.commit, &content->commit);
+	buffer->point_accepts_input = content_accepts_input;
+	return content;
+}
+
+/* The iterators of wlroots skip a subsurface that is not mapped yet. Its first commit maps it, and
+ * that commit needs the listener too. */
+static void attach_content(struct shale_toplevel *toplevel, struct wlr_surface *root,
+			   struct wlr_scene_node *node) {
+	if (node->type == WLR_SCENE_NODE_TREE) {
+		struct wlr_scene_node *child;
+		wl_list_for_each(child, &wlr_scene_tree_from_node(node)->children, link) {
+			attach_content(toplevel, root, child);
+		}
+	} else if (node->type == WLR_SCENE_NODE_BUFFER) {
+		struct wlr_scene_buffer *buffer = wlr_scene_buffer_from_node(node);
+		struct wlr_scene_surface *scene = wlr_scene_surface_try_from_buffer(buffer);
+		if (scene != NULL && wlr_surface_get_root_surface(scene->surface) == root) {
+			content_surface_get(toplevel, buffer, scene->surface);
+		}
+	}
+}
+
 static void apply_content_surface(struct wlr_surface *surface, int sx, int sy, void *data) {
 	struct content_transform_ctx *ctx = data;
 	struct wlr_scene_buffer *buffer = ctx->buffer;
@@ -246,22 +287,7 @@ static void apply_content_surface(struct wlr_surface *surface, int sx, int sy, v
 	if (scene_surface == NULL || scene_surface->surface != surface) {
 		return;
 	}
-	struct wlr_addon *addon = wlr_addon_find(&buffer->node.addons, NULL, &content_surface_impl);
-	struct content_surface *content;
-	if (addon == NULL) {
-		/* Crop state must reset before the content commit listener
-		 * runs. */
-		shale_scene_buffer_restore_clip(buffer);
-		content = shale_xcalloc(1, sizeof(*content));
-		content->toplevel = ctx->toplevel;
-		content->accepts_input = buffer->point_accepts_input;
-		wlr_addon_init(&content->addon, &buffer->node.addons, NULL, &content_surface_impl);
-		content->commit.notify = content_committed;
-		wl_signal_add(&surface->events.commit, &content->commit);
-		buffer->point_accepts_input = content_accepts_input;
-	} else {
-		content = wl_container_of(addon, content, addon);
-	}
+	struct content_surface *content = content_surface_get(ctx->toplevel, buffer, surface);
 	/* Round shared edges, so adjacent child surfaces cannot develop gaps.
 	 */
 	int x = (int)lround((sx - ctx->offset_x) * ctx->scale_x);
@@ -364,6 +390,7 @@ static void sync_toplevel_content(struct shale_toplevel *toplevel, int dest_w, i
 	toplevel->content_pad_x = ctx.pad_x;
 	toplevel->content_pad_y = ctx.pad_y;
 	wlr_scene_node_coords(&toplevel->scene_tree->node, &ctx.origin_x, &ctx.origin_y);
+	attach_content(toplevel, surface, &toplevel->scene_tree->node);
 	wlr_scene_node_for_each_buffer(&toplevel->scene_tree->node, sync_content_buffer, &ctx);
 }
 
@@ -551,14 +578,29 @@ static bool layer_buffer_accepts_input(struct wlr_scene_buffer *buffer, double *
 	return layer_surface_accepts_input(buffer, sx, sy);
 }
 
-static void set_layer_buffer_dest_size(struct wlr_scene_buffer *buffer, int sx, int sy,
-				       void *data) {
-	(void)sx;
-	(void)sy;
-	struct wlr_box *box = data;
-	wlr_scene_buffer_set_dest_size(buffer, box->width, box->height);
-	if (buffer->point_accepts_input != layer_buffer_accepts_input &&
-	    wlr_scene_surface_try_from_buffer(buffer) != NULL) {
+struct layer_scale {
+	struct wlr_scene_node *root;
+	double x, y;
+};
+
+/* Scale each surface of the layer tree, subsurfaces and popups too, from its own place and size. */
+static void scale_layer_buffer(struct wlr_scene_buffer *buffer, int lx, int ly, void *data) {
+	struct wlr_scene_surface *scene_surface = wlr_scene_surface_try_from_buffer(buffer);
+	if (scene_surface == NULL) {
+		return;
+	}
+	const struct layer_scale *scale = data;
+	struct wlr_scene_node *node = &buffer->node;
+	/* The trees stay where the scene helpers put them; only the buffer node moves. */
+	int at_x = lx - node->x - scale->root->x, at_y = ly - node->y - scale->root->y;
+	int x = (int)lround(at_x * scale->x), y = (int)lround(at_y * scale->y);
+	const struct wlr_surface_state *state = &scene_surface->surface->current;
+	/* Round the edges, not the size: surfaces that touch still touch. */
+	int width = (int)lround((at_x + state->width) * scale->x) - x;
+	int height = (int)lround((at_y + state->height) * scale->y) - y;
+	wlr_scene_node_set_position(node, x - at_x, y - at_y);
+	wlr_scene_buffer_set_dest_size(buffer, width > 1 ? width : 1, height > 1 ? height : 1);
+	if (buffer->point_accepts_input != layer_buffer_accepts_input) {
 		layer_surface_accepts_input = buffer->point_accepts_input;
 		buffer->point_accepts_input = layer_buffer_accepts_input;
 	}
@@ -582,11 +624,12 @@ static void layer_animation_apply_one(struct shale_layer_surface *surface, uint3
 		struct wlr_box box = anim_frame_box(anim, eased, done);
 		wlr_scene_node_set_position(&surface->scene_layer_surface->tree->node, box.x,
 					    box.y);
-		/* Restore natural sizing after the animation reaches its
-		 * target. */
-		struct wlr_box dest_box = done ? (struct wlr_box){0} : box;
-		wlr_scene_node_for_each_buffer(&surface->scene_layer_surface->tree->node,
-					       set_layer_buffer_dest_size, &dest_box);
+		struct layer_scale scale = {
+		    .root = &surface->scene_layer_surface->tree->node,
+		    .x = anim->box_to.width > 0 ? (double)box.width / anim->box_to.width : 1.0,
+		    .y = anim->box_to.height > 0 ? (double)box.height / anim->box_to.height : 1.0,
+		};
+		wlr_scene_node_for_each_buffer(scale.root, scale_layer_buffer, &scale);
 	}
 	if (done) {
 		anim->active = false;
@@ -625,6 +668,14 @@ struct close_snapshot_capture_ctx {
 	int origin_y;
 };
 
+/* The window is gone: the pointer belongs to what is below its fading picture. */
+static bool close_snapshot_accepts_input(struct wlr_scene_buffer *buffer, double *sx, double *sy) {
+	(void)buffer;
+	(void)sx;
+	(void)sy;
+	return false;
+}
+
 static void close_snapshot_capture_buffer(struct wlr_scene_buffer *buffer, int sx, int sy,
 					  void *data) {
 	struct close_snapshot_capture_ctx *ctx = data;
@@ -636,6 +687,7 @@ static void close_snapshot_capture_buffer(struct wlr_scene_buffer *buffer, int s
 	if (copy == NULL) {
 		return;
 	}
+	copy->point_accepts_input = close_snapshot_accepts_input;
 	int dst_w = buffer->dst_width > 0 ? buffer->dst_width : buffer->buffer->width;
 	int dst_h = buffer->dst_height > 0 ? buffer->dst_height : buffer->buffer->height;
 	wlr_scene_buffer_set_dest_size(copy, dst_w, dst_h);
@@ -2188,9 +2240,12 @@ void shale_toplevel_map(struct shale_toplevel *toplevel) {
 	} else if (shale_rule_match_state(toplevel->server, toplevel, "fullscreen")) {
 		shale_tree_set_fullscreen(toplevel->server, toplevel, true);
 	}
-	if (toplevel->xdg_toplevel && toplevel->xdg_toplevel->requested.maximized) {
-		toplevel->maximized = false;
-		shale_toplevel_set_maximized(toplevel, true);
+	struct wlr_xwayland_surface *x = toplevel->xwayland_surface;
+	toplevel->maximized = false;
+	if (x != NULL
+		? x->maximized_horz || x->maximized_vert
+		: toplevel->xdg_toplevel != NULL && toplevel->xdg_toplevel->requested.maximized) {
+		shale_toplevel_request_maximized(toplevel, !floating); /* the rule decides */
 	}
 	if (toplevel->xdg_toplevel != NULL && toplevel->xdg_toplevel->requested.fullscreen) {
 		apply_requested_fullscreen(toplevel);
@@ -2222,13 +2277,17 @@ void shale_toplevel_map(struct shale_toplevel *toplevel) {
 		shale_desktop_focus(toplevel->server, owner);
 		allow_focus = true;
 	}
-	if (allow_focus &&
+	/* Under a fullscreen window nobody sees it: it waits there, also when a launcher gave it an
+	 * activation token. */
+	bool covered =
+	    toplevel->node != NULL && shale_toplevel_covered_by(toplevel->server, toplevel) != NULL;
+	if (allow_focus && !covered &&
 	    (owner == NULL || owner->monitor == NULL || owner->monitor->desk == owner)) {
 		shale_focus_toplevel(toplevel, shale_toplevel_surface(toplevel));
 	}
 	if (toplevel->activation_pending) {
 		toplevel->activation_pending = false;
-		if (!shale_toplevel_activate_visible(toplevel)) {
+		if (covered || !shale_toplevel_activate_visible(toplevel)) {
 			toplevel->activation_urgent = true;
 		}
 	}
@@ -2300,6 +2359,11 @@ static void xdg_toplevel_unmap(struct wl_listener *listener, void *data) {
 
 static void resync_floating_box_to_surface_size(struct shale_toplevel *toplevel) {
 	struct shale_node *n = toplevel->node;
+	struct wlr_xdg_surface *xdg = toplevel->xdg_toplevel->base;
+	/* An answer to an old configure is no wish of the client: the next one is on its way. */
+	if (xdg->scheduled_serial != xdg->current.configure_serial) {
+		return;
+	}
 	struct shale_isize current;
 	if (!toplevel_geometry_size(toplevel, &current)) {
 		struct wlr_surface *surface = shale_toplevel_surface(toplevel);
@@ -2411,11 +2475,6 @@ static void xdg_toplevel_commit(struct wl_listener *listener, void *data) {
 						WLR_XDG_TOPLEVEL_WM_CAPABILITIES_FULLSCREEN |
 						WLR_XDG_TOPLEVEL_WM_CAPABILITIES_MINIMIZE);
 		wlr_xdg_toplevel_set_size(toplevel->xdg_toplevel, 0, 0);
-		if (toplevel->xdg_decoration != NULL) {
-			wlr_xdg_toplevel_decoration_v1_set_mode(
-			    toplevel->xdg_decoration,
-			    WLR_XDG_TOPLEVEL_DECORATION_V1_MODE_SERVER_SIDE);
-		}
 	} else if (toplevel->node != NULL) {
 		if (toplevel->node->state == NODE_FLOATING && !toplevel->maximized) {
 			resync_floating_box_to_surface_size(toplevel);
@@ -2450,6 +2509,8 @@ static void xdg_toplevel_destroy(struct wl_listener *listener, void *data) {
 	(void)data;
 	struct shale_toplevel *toplevel = wl_container_of(listener, toplevel, destroy);
 	unmanage_toplevel(toplevel);
+	/* The xdg_surface, and what a client made for it, can outlive the window. */
+	toplevel->xdg_toplevel->base->data = NULL;
 	wlr_xdg_toplevel_icon_v1_unref(toplevel->icon);
 	toplevel->icon = NULL;
 
@@ -2506,7 +2567,7 @@ static void xdg_toplevel_request_resize(struct wl_listener *listener, void *data
 static void xdg_toplevel_request_maximize(struct wl_listener *listener, void *data) {
 	(void)data;
 	struct shale_toplevel *top = wl_container_of(listener, top, request_maximize);
-	shale_toplevel_set_maximized(top, top->xdg_toplevel->requested.maximized);
+	shale_toplevel_request_maximized(top, top->xdg_toplevel->requested.maximized);
 	if (top->xdg_toplevel->base->initialized) {
 		wlr_xdg_surface_schedule_configure(top->xdg_toplevel->base);
 	}
@@ -2759,6 +2820,10 @@ static void popup_relative_destroy(struct wl_listener *listener, void *data) {
 	wl_list_remove(&popup->relative_destroy.link);
 	wl_list_init(&popup->relative_destroy.link);
 	popup->relative = NULL;
+	if (popup->tree == NULL) {
+		popup->xdg_popup->base->data =
+		    NULL; /* a nested popup goes with the parent's tree */
+	}
 	popup_sync_tree(popup);
 }
 
@@ -2771,9 +2836,13 @@ static void xdg_popup_destroy(struct wl_listener *listener, void *data) {
 	wl_list_remove(&popup->reposition.link);
 	wl_list_remove(&popup->relative_destroy.link);
 	wl_list_remove(&popup->link);
-	if (popup->tree != NULL) {
-		wlr_scene_node_destroy(&popup->tree->node);
+	/* The xdg_surface outlives the popup, and can get a new one. */
+	struct wlr_scene_tree *tree =
+	    popup->tree != NULL ? popup->tree : popup->xdg_popup->base->data;
+	if (tree != NULL) {
+		wlr_scene_node_destroy(&tree->node);
 	}
+	popup->xdg_popup->base->data = NULL;
 
 	free(popup);
 }
@@ -2798,15 +2867,17 @@ static void server_new_xdg_popup(struct wl_listener *listener, void *data) {
 	if (parent != NULL) {
 		parent_tree = parent->data;
 	}
+	if (parent_tree != NULL) {
+		popup->relative = parent_tree;
+		popup->relative_destroy.notify = popup_relative_destroy;
+		wl_signal_add(&parent_tree->node.events.destroy, &popup->relative_destroy);
+	}
 	/* Nested popups already sit inside their parent's popup tree. A tree
 	 * tagged with a toplevel keeps pointer lookup resolving to it. */
 	if (parent_tree != NULL && parent->role == WLR_XDG_SURFACE_ROLE_TOPLEVEL) {
 		popup->tree = wlr_scene_tree_create(shale_fx_layer(server, SHALE_FX_POPUP));
 		if (popup->tree != NULL) {
 			popup->tree->node.data = parent_tree->node.data;
-			popup->relative = parent_tree;
-			popup->relative_destroy.notify = popup_relative_destroy;
-			wl_signal_add(&parent_tree->node.events.destroy, &popup->relative_destroy);
 			parent_tree = popup->tree;
 			popup_sync_tree(popup);
 		}
@@ -2831,7 +2902,6 @@ static void server_new_xdg_popup(struct wl_listener *listener, void *data) {
 
 struct shale_decoration {
 	struct wlr_xdg_toplevel_decoration_v1 *deco;
-	struct shale_toplevel *toplevel;
 	struct wl_listener request_mode;
 	struct wl_listener destroy;
 };
@@ -2848,9 +2918,6 @@ static void decoration_request_mode(struct wl_listener *listener, void *data) {
 static void decoration_destroy(struct wl_listener *listener, void *data) {
 	(void)data;
 	struct shale_decoration *decoration = wl_container_of(listener, decoration, destroy);
-	if (decoration->toplevel != NULL) {
-		decoration->toplevel->xdg_decoration = NULL;
-	}
 	wl_list_remove(&decoration->request_mode.link);
 	wl_list_remove(&decoration->destroy.link);
 	free(decoration);
@@ -2859,13 +2926,11 @@ static void decoration_destroy(struct wl_listener *listener, void *data) {
 static void server_new_toplevel_decoration(struct wl_listener *listener, void *data) {
 	(void)listener;
 	struct wlr_xdg_toplevel_decoration_v1 *deco = data;
-	struct wlr_scene_tree *tree = deco->toplevel->base->data;
-	struct shale_toplevel *toplevel = tree->node.data;
+	/* The first configure sends it, also when the client asks for no mode. */
+	deco->scheduled_mode = WLR_XDG_TOPLEVEL_DECORATION_V1_MODE_SERVER_SIDE;
 
 	struct shale_decoration *decoration = shale_xcalloc(1, sizeof(*decoration));
 	decoration->deco = deco;
-	decoration->toplevel = toplevel;
-	toplevel->xdg_decoration = deco;
 
 	decoration->request_mode.notify = decoration_request_mode;
 	wl_signal_add(&deco->events.request_mode, &decoration->request_mode);

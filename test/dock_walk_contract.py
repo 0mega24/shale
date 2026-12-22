@@ -2,7 +2,7 @@
 """A walk over dock, undock, lid and reload steps with roles, groups and three outputs (shale-h5c).
 After each step every window is there, a window is home when its output is on, a visible one is on its
 screen, the rings are right, super+N shows desktop N of every output, and the focus is valid. Windows
-that share a desktop also swap, rotate, float, move and get a preselection and a new neighbour, and each reload gives
+that share a desktop also swap, rotate, float, go fullscreen, move and get a preselection and a new neighbour, and each reload gives
 the roles other names. One walk has no roles and groups."""
 import json
 from pathlib import Path
@@ -15,7 +15,7 @@ import tempfile
 from desktop_session import headless_env, start_shale, wait_until, write_config
 
 ROLES = ('laptop', 'primary', 'secondary')
-WALKS, STEPS = ((3, True), (4, True), (5, True), (8, True), (8, False)), 30  # seed, with roles
+WALKS, STEPS = ((3, True), (4, True), (5, True), (8, True), (35, True), (8, False)), 30  # seed, with roles
 HOME = {'L3': (1, '3'), 'P3': (2, '3'), 'P4': (2, '4'), 'S4': (3, '4'), 'F2': (3, '2'),
         'FP': (2, '2')}
 
@@ -117,10 +117,19 @@ class Walk:
         self.ipc('node', '-C', self.random.choice(('forward', 'backward')))
 
     def toggle(self):
-        state, to = self.random.choice((('tiled', 'floating'), ('floating', 'tiled')))
+        """A window that leaves the tree and returns at once is where it was."""
+        state, to = self.random.choice((('tiled', 'floating'), ('floating', 'tiled'), ('tiled', 'fullscreen'),
+                                        ('fullscreen', 'tiled')))
         if windows := self.shared(state):
             w = self.random.choice(windows)
             self.steps[-1] += f' {w["app_id"]} {to}'
+            if state == 'tiled':
+                self.ipc('node', w['id'], '-p', '~west')  # it ends when the window leaves the tree
+                before = {w['app_id']: w['rectangle'] for w in self.shared()}
+                self.ipc('node', w['id'], '-t', to)
+                self.ipc('node', w['id'], '-t', 'tiled')
+                after = {w['app_id']: w['rectangle'] for w in self.shared()}
+                assert after == before, f'{w["app_id"]} {to} and back: {after}, was {before}'
             self.ipc('node', w['id'], '-t', to)
 
     def send(self):
@@ -151,7 +160,8 @@ class Walk:
     def open(self, app):
         self.clients.append(subprocess.Popen([self.env['HEADLESS_CLIENT_BIN']], stdout=subprocess.DEVNULL,
                                              env=self.env | {'SHALE_HEADLESS_APP_ID': app}))
-        wait_until(lambda: app in [w['app_id'] for w in self.query('--windows') if w['focused']], 5, app)
+        wait_until(lambda: app in [w['app_id'] for w in self.query('--windows') if w['focused'] or
+                                       self.shared('fullscreen')], 5, app)
 
     def step(self):
         moves = [('reload', self.reload)]
@@ -223,6 +233,8 @@ class Walk:
             self.unplug()
             away = [n for n in (1, 2, 3) if n not in self.on]
         for w in self.query('--windows'):
+            if w['state'] == 'fullscreen':
+                self.ipc('node', w['id'], '-t', 'tiled')
             if w['state'] == 'tiled':
                 self.ipc('node', w['id'], '-p', '~west')
         gone, target = self.random.choice(away), self.random.choice(sorted(self.on))

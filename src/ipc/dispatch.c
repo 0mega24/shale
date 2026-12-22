@@ -188,10 +188,10 @@ static struct shale_node *find_split(struct shale_node *n, uint32_t id) {
 /* A selector finds only windows and empty leaves. Here the id of a split counts too. */
 static struct shale_node *node_or_split(struct shale_server *server, struct shale_node *target,
 					const struct ipc_selector *sel) {
-	if (target != NULL || sel->ref != SEL_NAME) {
+	uint32_t id;
+	if (target != NULL || sel->ref != SEL_NAME || !ipc_parse_id(sel->name, 0, &id)) {
 		return target;
 	}
-	uint32_t id = (uint32_t)strtoul(sel->name, NULL, 0);
 	for (struct shale_monitor *m = server->mon_head; m != NULL; m = m->next) {
 		for (struct shale_desktop *d = m->desk_head; d != NULL; d = d->next) {
 			struct shale_node *n = find_split(d->root, id);
@@ -440,6 +440,9 @@ static struct ipc_response exec_node(struct shale_server *server,
 			if (tl == NULL) {
 				return resp_err("target has no client");
 			}
+			if (tl->maximized) {
+				shale_toplevel_set_maximized(tl, false);
+			}
 			enum shale_node_state want = (enum shale_node_state)act->ivalue;
 			enum shale_node_state cur = target->state;
 			if (want == NODE_FULLSCREEN && cur == NODE_FULLSCREEN) {
@@ -458,7 +461,7 @@ static struct ipc_response exec_node(struct shale_server *server,
 					   cur == NODE_FLOATING) {
 					shale_tree_reattach_toplevel(server, tl);
 					target->state = want;
-					shale_tree_relayout(server);
+					shale_tree_relayout_node(server, target);
 				} else {
 					target->state = want;
 				}
@@ -534,11 +537,11 @@ static struct ipc_response exec_node(struct shale_server *server,
 			}
 			break;
 		case NACT_RATIO:
-			if (target == NULL || target->parent == NULL) {
+			if (target == NULL || shale_node_outer(target)->parent == NULL) {
 				return resp_err("node has no parent to set a ratio on");
 			}
-			target->parent->split_ratio = act->d1;
-			shale_tree_relayout(server);
+			shale_node_outer(target)->parent->split_ratio = act->d1;
+			shale_tree_relayout_node(server, target);
 			break;
 		case NACT_MOVE:
 			if (target == NULL || target->state != NODE_FLOATING) {
@@ -675,14 +678,12 @@ static struct ipc_response exec_node(struct shale_server *server,
 			} else if (act->kind == NACT_BALANCE) {
 				shale_balance_tree(tree);
 			} else {
-				bool parent = shale_is_leaf(tree) && tree->parent != NULL;
-				shale_flip_tree(parent ? tree->parent : tree,
+				struct shale_node *split = shale_node_outer(tree)->parent;
+				bool parent = shale_is_leaf(tree) && split != NULL;
+				shale_flip_tree(parent ? split : tree,
 						(enum shale_flip)act->ivalue);
 			}
-			struct shale_desktop *d = shale_node_owning_desktop(server, tree);
-			if (d != NULL) {
-				shale_tree_relayout_monitor(server, d->monitor);
-			}
+			shale_tree_relayout_node(server, tree);
 			break;
 		}
 		case NACT_CIRCULATE:
@@ -807,7 +808,7 @@ static struct ipc_response exec_desktop(struct shale_server *server,
 			break;
 		}
 		case DACT_RESET:
-			if (target->root != NULL) {
+			if (shale_first_extrema(target->root) != NULL) {
 				return resp_err("desktop is not empty, cannot reset");
 			}
 			shale_tree_insert_void(server, target, NULL);
@@ -818,7 +819,8 @@ static struct ipc_response exec_desktop(struct shale_server *server,
 			    act->sel.ref == SEL_FOCUSED && target != shale_focused_desktop(server);
 			struct shale_node *leaf =
 			    own_leaf ? NULL : ipc_selector_resolve_node(server, &act->sel);
-			if (leaf == NULL && !own_leaf && target->root != NULL) {
+			if (leaf == NULL && !own_leaf &&
+			    shale_first_extrema(target->root) != NULL) {
 				return resp_err("no matching node");
 			}
 			if (!shale_tree_insert_void(server, target, leaf)) {
@@ -1047,6 +1049,9 @@ static struct ipc_response exec_group(struct shale_server *server,
 			if (act->role_name[0] == '\0') {
 				return resp_err("role name is empty");
 			}
+			if (strchr(act->role_name, ':') != NULL) {
+				return resp_err("role name '%s' has a ':'", act->role_name);
+			}
 			struct shale_monitor_role *held =
 			    shale_monitor_role_find_by_name(server, act->role_name);
 			if (held != NULL && strcmp(shale_monitor_role_get_identity(held),
@@ -1054,10 +1059,19 @@ static struct ipc_response exec_group(struct shale_server *server,
 				return resp_err("role '%s' is already bound to another monitor",
 						act->role_name);
 			}
+			/* The role of this monitor keeps its policy and fallback. */
+			held = shale_monitor_role_find_by_identity(server, act->identity_or_policy);
+			enum shale_monitor_role_policy policy = ROLE_POLICY_PARK;
+			char fallback[64] = "";
+			if (held != NULL) {
+				policy = shale_monitor_role_get_policy(held);
+				snprintf(fallback, sizeof(fallback), "%s",
+					 shale_monitor_role_get_fallback_role(held));
+			}
 			shale_monitor_role_declare(
 			    server,
 			    (struct shale_identity_name){act->identity_or_policy, act->role_name},
-			    ROLE_POLICY_PARK, "", false);
+			    policy, fallback, false);
 			break;
 		}
 		case GACT_ROLE_POLICY: {
@@ -1463,9 +1477,9 @@ static struct ipc_response exec_rule(struct shale_server *server,
 			shale_rule_effects_reapply_all(server);
 			return resp_ok(NULL);
 		} else {
-			char *end;
-			unsigned long idx = strtoul(cmd->remove_arg, &end, 10);
-			if (*end != '\0' || !shale_rule_remove(server, (uint32_t)idx)) {
+			uint32_t index;
+			if (!ipc_parse_id(cmd->remove_arg, 10, &index) ||
+			    !shale_rule_remove(server, index)) {
 				return resp_err("no such rule '%s'", cmd->remove_arg);
 			}
 			shale_rule_effects_reapply_all(server);

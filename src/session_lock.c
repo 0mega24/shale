@@ -170,7 +170,7 @@ static void clear_lock_input(struct shale_server *server) {
 	wlr_seat_pointer_end_grab(server->seat);
 	wlr_seat_keyboard_end_grab(server->seat);
 	wlr_seat_pointer_clear_focus(server->seat);
-	wlr_seat_keyboard_clear_focus(server->seat);
+	shale_keyboard_enter(server, NULL);
 	struct shale_keyboard *keyboard;
 	wl_list_for_each(keyboard, &server->keyboards, link) {
 		memset(keyboard->forwarded_keycodes, 0, sizeof(keyboard->forwarded_keycodes));
@@ -227,16 +227,6 @@ static void configure_lock_surface(struct shale_session_lock_surface *surface) {
 	}
 }
 
-static void lock_focus_surface(struct shale_server *server, struct wlr_surface *wlr_surface) {
-	struct wlr_keyboard *keyboard = wlr_seat_get_keyboard(server->seat);
-	if (keyboard != NULL) {
-		wlr_seat_keyboard_notify_enter(server->seat, wlr_surface, keyboard->keycodes,
-					       keyboard->num_keycodes, &keyboard->modifiers);
-	} else {
-		wlr_seat_keyboard_notify_enter(server->seat, wlr_surface, NULL, 0, NULL);
-	}
-}
-
 /* The password prompt belongs on the primary monitor. Mapping order would
  * otherwise hand focus to whichever lock surface mapped last. */
 void shale_session_lock_focus_primary(struct shale_server *server) {
@@ -256,11 +246,11 @@ void shale_session_lock_focus_primary(struct shale_server *server) {
 		}
 	}
 	if (best == NULL) {
-		wlr_seat_keyboard_clear_focus(server->seat);
+		shale_keyboard_enter(server, NULL);
 		return;
 	}
 	if (server->seat->keyboard_state.focused_surface != best->lock_surface->surface) {
-		lock_focus_surface(server, best->lock_surface->surface);
+		shale_keyboard_enter(server, best->lock_surface->surface);
 	}
 }
 
@@ -291,7 +281,7 @@ static void lock_surface_unmap(struct wl_listener *listener, void *data) {
 	}
 	if (surface->server->seat->keyboard_state.focused_surface ==
 	    surface->lock_surface->surface) {
-		wlr_seat_keyboard_clear_focus(surface->server->seat);
+		shale_keyboard_enter(surface->server, NULL);
 		shale_session_lock_focus_primary(surface->server);
 	}
 	shale_session_lock_default_cursor(surface->server);
@@ -319,7 +309,7 @@ static void lock_surface_destroy(struct wl_listener *listener, void *data) {
 	    server->seat->keyboard_state.focused_surface == surface->lock_surface->surface;
 	free(surface);
 	if (had_focus) {
-		wlr_seat_keyboard_clear_focus(server->seat);
+		shale_keyboard_enter(server, NULL);
 		shale_session_lock_focus_primary(server);
 	}
 }

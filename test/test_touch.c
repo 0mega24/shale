@@ -20,6 +20,7 @@
 #include <wlr/render/pixman.h>
 #include <wlr/types/wlr_compositor.h>
 #include <wlr/types/wlr_output_layout.h>
+#include <wlr/types/wlr_session_lock_v1.h>
 #include <wlr/types/wlr_tablet_v2.h>
 #include "shale.h"
 #include "client_harness.h"
@@ -134,7 +135,9 @@ static bool conn_open(struct conn *c, int fd, bool wants_touch) {
 }
 
 /* Surface-local coordinates: A spans layout x 0..50, B spans 50..100. */
-static const char *const expect_a = "d1@25,50 d2@10,20 m1@30,50 f u1 c d6@25,50 c d9@25,50 ";
+static const char *const expect_a = "d1@25,50 d2@10,20 m1@30,50 f u1 c "
+				    "d40@25,50 c d40@25,50 c " /* the output of the panel */
+				    "d6@25,50 c d9@25,50 ";
 
 static const char *const expect_b =
     /* tap: hover on down, press+release on up, then leave */
@@ -145,7 +148,7 @@ static const char *const expect_b =
     "e@25,50 b110:1 b111:1 b110:0 b110:1 b110:0 b111:0 "
     /* the window moves in a press: its new place comes after the release (pen tip, pen
      * button, pen out, touch up, touch cancel, touch cancel all) */
-    "b110:1 m@35,50 b110:0 "
+    "b110:1 b110:0 m@35,50 "
     "b111:1 b111:0 m@25,50 "
     "b110:1 b111:1 b110:0 b111:0 m@35,50 "
     "m@45,50 b110:1 b110:0 l e@35,50 "
@@ -153,8 +156,9 @@ static const char *const expect_b =
     "m@35,50 m@45,50 b110:1 b110:0 l e@35,50 "
     /* a window move ends with the last press: touch, then pen */
     "m@25,50 b110:1 m@35,50 b110:0 l e@25,50 b110:1 m@35,50 l "
-    /* a pen press goes onto the touch client, and the pen comes back */
-    "e@25,50 b110:1 l e@25,50 "
+    "e@35,50 " /* the pen is away: the window under the pointer */
+    /* a pen press keeps the pointer over the touch client, and the pen comes back */
+    "m@25,50 b110:1 m@-25,50 b110:0 l e@25,50 "
     /* the pointer follows the monitor focus away */
     "l ";
 
@@ -194,6 +198,7 @@ static struct wlr_scene_node *place(struct shale_server *server, struct wlr_surf
 	struct wlr_scene_surface *scene_surface = wlr_scene_surface_create(tree, surface);
 	surface->current.width = 50;
 	surface->current.height = 100;
+	surface->mapped = true;
 	pixman_region32_union_rect(&surface->input_region, &surface->input_region, 0, 0, 50, 100);
 	wlr_scene_buffer_set_dest_size(scene_surface->buffer, 50, 100);
 	return &tree->node;
@@ -220,11 +225,16 @@ static void cancel(struct shale_server *s, struct wlr_touch *t, int32_t id) {
 static bool pointer_follows(struct shale_server *s) {
 	struct wl_event_loop *loop = wl_display_get_event_loop(s->wl_display);
 	wl_event_loop_dispatch(loop, 0); /* the press before this one marked its own step */
+	double x = s->cursor->x, y = s->cursor->y;
 	wlr_cursor_warp_closest(s->cursor, NULL, 90, 90);
 	s->pointer_follow_monitor_id = 0;
 	shale_pointer_follow(s, false);
 	wl_event_loop_dispatch(loop, 0);
-	return s->cursor->x < 90;
+	if (s->cursor->x < 90) {
+		return true;
+	}
+	wlr_cursor_warp_closest(s->cursor, NULL, x, y);
+	return false;
 }
 
 /* The ends of an emulated press. */
@@ -273,6 +283,7 @@ int main(void) {
 				  WL_SEAT_CAPABILITY_POINTER | WL_SEAT_CAPABILITY_TOUCH);
 	server.compositor = wlr_compositor_create(server.wl_display, 5, NULL);
 	server.scene = wlr_scene_create();
+	CHECK(shale_fx_scene_init(&server));
 	server.output_layout = wlr_output_layout_create(server.wl_display);
 	server.cursor = wlr_cursor_create();
 	wlr_cursor_attach_output_layout(server.cursor, server.output_layout);
@@ -281,6 +292,14 @@ int main(void) {
 	wl_list_init(&server.outputs);
 	wl_list_init(&server.ipc.connections);
 	shale_touch_init(&server);
+	wl_list_init(&server.keyboards);
+	shale_bindings_init(&server);
+	shale_easymotion_init(&server);
+	shale_overview_init(&server);
+	struct wlr_session_lock_manager_v1 lock_manager;
+	wl_signal_init(&lock_manager.events.new_lock);
+	server.session_lock_manager = &lock_manager;
+	shale_session_lock_init(&server);
 	server.tablet_manager = wlr_tablet_v2_create(server.wl_display);
 	shale_tablet_init(&server);
 
@@ -296,6 +315,8 @@ int main(void) {
 	/* Empty rectangle: monitor focus policy is not under test here. */
 	struct shale_monitor monitor = {.server = &server, .id = 1, .output = &output};
 	server.mon_head = server.mon = &monitor;
+	wl_list_insert(&server.outputs,
+		       &output.link); /* not presented, so no lock is acknowledged */
 
 	const struct wlr_touch_impl impl = {.name = "touch-unit"};
 	struct wlr_touch touch;
@@ -469,6 +490,7 @@ int main(void) {
 		fprintf(stderr, "pen tip up on the other window: the press is still held\n");
 		lost++;
 	}
+	wl_event_loop_dispatch(loop, 0); /* the other window gets the pointer after the release */
 	wl_signal_emit_mutable(&server.cursor->events.tablet_tool_proximity, &near);
 	near.state = WLR_TABLET_TOOL_PROXIMITY_OUT;
 	wl_signal_emit_mutable(&server.cursor->events.tablet_tool_proximity, &near);
@@ -483,20 +505,64 @@ int main(void) {
 	wlr_touch_finish(&elsewhere);
 	CHECK(wl_list_empty(&server.touch_points));
 
+	/* A panel with no output of its own: the only output, or the only internal one. */
+	struct wlr_output *second = wlr_headless_add_output(server.backend, 100, 100);
+	CHECK(second != NULL && wlr_output_init_render(second, allocator, renderer));
+	wlr_output_layout_add(server.output_layout, second, 100, 0);
+	struct shale_output second_output = {.server = &server, .wlr_output = second};
+	struct shale_monitor second_monitor = {
+	    .server = &server, .id = 2, .output = &second_output};
+	monitor.next = &second_monitor;
+	static const struct {
+		const char *names[2]; /* no second name: that output is off */
+		int maps_to;	      /* 1 or 2; 0 is none */
+	} rows[] = {
+	    {{"DP-1", NULL}, 1},     {{"DP-1", "DP-2"}, 0},   {{"eDP-1", "DP-2"}, 1},
+	    {{"DP-1", "eDP-1"}, 2},  {{"DP-1", "LVDS-1"}, 2}, {{"DP-1", "DSI-1"}, 2},
+	    {{"eDP-1", "DSI-1"}, 0},
+	};
+	char *names[] = {wlr_output->name, second->name};
+	for (size_t i = 0; i < sizeof(rows) / sizeof(rows[0]); i++) {
+		wlr_output->name = (char *)rows[i].names[0];
+		second->name = (char *)rows[i].names[1];
+		second->enabled = second->name != NULL;
+		/* The touch client is there on the first output, and nothing on the second. */
+		down(&server, &touch, 40, 0.25, 0.5);
+		int got = wl_list_empty(&server.touch_points)		      ? 0
+			  : wlr_seat_touch_get_point(server.seat, 40) != NULL ? 1
+									      : 2;
+		if (got != rows[i].maps_to) {
+			fprintf(stderr, "%s, %s: touch goes to output %d, not %d\n",
+				rows[i].names[0], rows[i].names[1] ? rows[i].names[1] : "off", got,
+				rows[i].maps_to);
+			lost++;
+		}
+		cancel(&server, &touch, 40);
+	}
+	CHECK(lost == 0);
+	wlr_output->name = names[0];
+	second->name = names[1];
+	monitor.next = NULL;
+	wlr_output_destroy(second);
+
 	/* Session lock cancels a live real contact. While locked, its late
 	 * events and new contacts over the desktop send nothing. */
 	down(&server, &touch, 6, 0.25, 0.5);
 	CHECK(wl_list_length(&server.touch_points) == 1);
-	server.session_locked = true;
-	server.session_lock_tree = wlr_scene_tree_create(&server.scene->tree);
-	shale_touch_cancel_all(&server);
-	CHECK(wl_list_empty(&server.touch_points));
+	struct wlr_session_lock_v1 lock = {0};
+	wl_signal_init(&lock.events.new_surface);
+	wl_signal_init(&lock.events.unlock);
+	wl_signal_init(&lock.events.destroy);
+	wl_signal_emit_mutable(&lock_manager.events.new_lock, &lock);
+	CHECK(server.session_locked && wl_list_empty(&server.touch_points));
 	motion(&server, &touch, 6, 0.30, 0.5);
 	up(&server, &touch, 6);
 	down(&server, &touch, 10, 0.25, 0.5);
 	up(&server, &touch, 10);
 	CHECK(wl_list_empty(&server.touch_points));
-	server.session_locked = false;
+	wl_signal_emit_mutable(&lock.events.unlock, NULL);
+	wl_signal_emit_mutable(&lock.events.destroy, NULL);
+	CHECK(!server.session_locked);
 
 	/* After unlock, delivery resumes; a contact whose surface dies is freed with it. */
 	down(&server, &touch, 9, 0.25, 0.5);
@@ -519,6 +585,8 @@ int main(void) {
 	wlr_tablet_finish(&tablet);
 	shale_tablet_finish(&server);
 	shale_touch_finish(&server);
+	shale_session_lock_finish(&server);
+	shale_bindings_finish(&server);
 	wlr_cursor_destroy(server.cursor);
 	shale_config_finish(&server);
 	wlr_scene_node_destroy(&server.scene->tree.node);
