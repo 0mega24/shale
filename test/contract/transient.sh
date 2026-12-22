@@ -6,28 +6,31 @@
 # force-tiled into a BSP slot. Gated on HEADLESS_CLIENT_BIN like node.sh.
 
 if [ -x "${HEADLESS_CLIENT_BIN:-}" ]; then
-	SHALE_HEADLESS_CHILD=1 "$HEADLESS_CLIENT_BIN" >"$CLIENT_LOG3" 2>&1 &
-	CLIENT_PID3=$!
+	# GTK gives a parent of another process just after the first frame ("late").
+	for child in 1 late; do
+		SHALE_HEADLESS_CHILD=$child "$HEADLESS_CLIENT_BIN" >"$CLIENT_LOG3" 2>&1 &
+		CLIENT_PID3=$!
 
-	wait_until "transient: headless_client's child toplevel never reported child-mapped" 5 grep -q child-mapped "$CLIENT_LOG3" ||
-		cat "$CLIENT_LOG3" >&2
+		wait_until "transient, $child: headless_client's child toplevel never reported child-mapped" 5 grep -q child-mapped "$CLIENT_LOG3" ||
+			cat "$CLIENT_LOG3" >&2
 
-	# Client roundtrip/log output can precede compositor map/focus completion.
-	# Wait for the actual child, retaining the focus and geometry assertions.
-	wait_until "transient: child toplevel never became focused" 5 focused_has '"title":"shale-contract-test-child"'
-	out=$("$SHALEC_BIN" query -T -n focused)
-	case "$out" in
-		*'"title":"shale-contract-test-child"'*'"state":"floating"'*) ;;
-		*'"state":"floating"'*'"title":"shale-contract-test-child"'*) ;;
-		*) fail "transient: expected the auto-floated child toplevel focused with state=floating, got '$out'" ;;
-	esac
-	case "$out" in
-		*'"width":84,"height":64'*'"title":"shale-contract-test-child"'*) ;;
-		*) fail "transient: expected natural 80x60 child plus 2px border centered as 84x64, got '$out'" ;;
-	esac
+		# Client roundtrip/log output can precede compositor map/focus completion.
+		# Wait for the actual child, retaining the focus and geometry assertions.
+		wait_until "transient, $child: child toplevel never became focused" 5 focused_has '"title":"shale-contract-test-child"'
+		out=$("$SHALEC_BIN" query -T -n focused)
+		case "$out" in
+			*'"title":"shale-contract-test-child"'*'"state":"floating"'*) ;;
+			*'"state":"floating"'*'"title":"shale-contract-test-child"'*) ;;
+			*) fail "transient, $child: expected the auto-floated child toplevel focused with state=floating, got '$out'" ;;
+		esac
+		case "$out" in
+			*'"width":84,"height":64'*'"title":"shale-contract-test-child"'*) ;;
+			*) fail "transient, $child: expected natural 80x60 child plus 2px border centered as 84x64, got '$out'" ;;
+		esac
 
-	kill "$CLIENT_PID3" 2>/dev/null
-	wait "$CLIENT_PID3" 2>/dev/null
+		kill "$CLIENT_PID3" 2>/dev/null
+		wait "$CLIENT_PID3" 2>/dev/null
+	done
 	# A dialog that grows itself over the size of the monitor keeps its buttons in reach.
 	SHALE_HEADLESS_CHILD=1 SHALE_HEADLESS_CHILD_RESIZE=1500x900 "$HEADLESS_CLIENT_BIN" >"$CLIENT_LOG3" 2>&1 &
 	CLIENT_PID3=$!
