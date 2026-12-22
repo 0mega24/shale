@@ -373,6 +373,9 @@ static struct ipc_response exec_node(struct shale_server *server,
 				new_val = act->ivalue == 1;
 			}
 			shale_tree_set_flag(target->client, bit, new_val);
+			if (bit == NODE_FLAG_HIDDEN && new_val && target->client != NULL) {
+				shale_focus_fallback(server, target->client);
+			}
 			struct shale_event e = {0};
 			struct shale_monitor *m = shale_focused_monitor(server);
 			struct shale_desktop *d = shale_focused_desktop(server);
