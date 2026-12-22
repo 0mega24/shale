@@ -80,14 +80,17 @@ static struct shale_touch_point *touch_point_find(struct shale_server *server, i
 /* A drag holds the pointer button, so each end of the contact releases it. */
 static void touch_point_destroy(struct shale_touch_point *point) {
 	struct shale_server *server = point->server;
+	wl_list_remove(&point->link);
 	if (point->mode == SHALE_TOUCH_CONTACT_DRAGGING) {
 		wlr_seat_pointer_notify_button(server->seat, shale_now_msec(), BTN_LEFT,
 					       WL_POINTER_BUTTON_STATE_RELEASED);
 		wlr_seat_pointer_notify_frame(server->seat);
 		wlr_seat_pointer_clear_focus(server->seat);
+		if (server->grabbed_toplevel != NULL && !shale_input_press_held(server)) {
+			shale_reset_cursor_mode(server);
+		}
 		shale_pointer_rebase_if_due(server);
 	}
-	wl_list_remove(&point->link);
 	wl_list_remove(&point->surface_destroy.link);
 	free(point);
 }
