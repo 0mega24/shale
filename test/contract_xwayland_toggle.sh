@@ -27,6 +27,13 @@ chmod +x "$XDG_RUNTIME_DIR/bin/dbus-update-activation-environment"
 
 shale_start SHALE_SESSION=1 PATH="$XDG_RUNTIME_DIR/bin:$PATH" "$SHALE_BIN"
 
+# imports_at_least <count>: at start the IPC socket is there before both imports have run.
+imports_at_least() {
+	[ "$(grep -c . "$IMPORT_LOG" 2>/dev/null)" -ge "$1" ]
+}
+# One import when DISPLAY is set and one when the session is ready.
+wait_until "first start: fewer than two imports" 5 imports_at_least 2
+
 display=$(sed -n 's/^DISPLAY=\(:[0-9]*\)$/\1/p' "$IMPORT_LOG" | head -n1)
 [ -n "$display" ] || fail "first start: import did not see DISPLAY ($(cat "$IMPORT_LOG"))"
 start_imports=$(grep -c "^DISPLAY=$display\$" "$IMPORT_LOG")
@@ -34,6 +41,7 @@ start_imports=$(grep -c "^DISPLAY=$display\$" "$IMPORT_LOG")
 "$SHALEC_BIN" config xwayland.enabled false || fail "config xwayland.enabled false failed"
 "$SHALEC_BIN" config xwayland.enabled true || fail "config xwayland.enabled true failed"
 
+wait_until "re-enable: no import" 5 imports_at_least $((start_imports + 1))
 imports=$(grep -c "^DISPLAY=$display\$" "$IMPORT_LOG")
 [ "$imports" -eq $((start_imports + 1)) ] || fail "re-enable: expected one more import with $display, got: $(cat "$IMPORT_LOG")"
 
