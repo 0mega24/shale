@@ -1870,15 +1870,6 @@ static void toplevel_reset_animation_rule_overrides(struct shale_toplevel *tople
 	toplevel->animation_curve_override_set = false;
 }
 
-static void reapply_rule_effects_leaf(struct shale_node *n, void *data) {
-	(void)data;
-	if (n->client != NULL) {
-		shale_node_reset_rule_effects(n);
-		toplevel_reset_animation_rule_overrides(n->client);
-		shale_toplevel_apply_rule_effects(n->client);
-	}
-}
-
 static void reapply_rule_effects_toplevel(struct shale_toplevel *toplevel) {
 	if (toplevel == NULL) {
 		return;
@@ -1901,6 +1892,13 @@ static void reapply_rule_effects_toplevel(struct shale_toplevel *toplevel) {
 	}
 	toplevel_reset_animation_rule_overrides(toplevel);
 	shale_toplevel_apply_rule_effects(toplevel);
+	/* The border, the shadow and the dimming take the opacity, corner and dim values too. */
+	shale_border_update(toplevel, shale_toplevel_is_focused(toplevel->server, toplevel));
+}
+
+static void reapply_rule_effects_leaf(struct shale_node *n, void *data) {
+	(void)data;
+	reapply_rule_effects_toplevel(n->client);
 }
 
 void shale_rule_effects_reapply_all(struct shale_server *server) {

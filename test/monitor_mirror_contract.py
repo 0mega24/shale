@@ -14,7 +14,7 @@ import subprocess
 import sys
 import tempfile
 import time
-from desktop_session import capture, headless_env, start_shale
+from desktop_session import capture, headless_env, start_shale, write_config
 
 
 SHALEC = os.environ['SHALEC_BIN']
@@ -142,6 +142,11 @@ try:
     check(monitors()['HEADLESS-2']['mirror_of'] == 'HEADLESS-1', 'mirror.<connector>=primary mirrors')
     shalec('config', 'mirror.HEADLESS-2', '')
     check(monitors()['HEADLESS-2']['mirror_of'] is None, 'clearing the key unmirrors')
+    for line, source in (('config("mirror.HEADLESS-2", "HEADLESS-1")', 'HEADLESS-1'), ('', None)):
+        write_config(env, line)
+        server.send_signal(signal.SIGUSR1)
+        wait_for(lambda: monitors()['HEADLESS-2']['mirror_of'] == source,
+                 f'a reload with "{line}" to give mirror_of {source}')
 
     # Placing an output so it overlaps another makes it a region mirror of
     # that output; moving it clear restores it where it was put.

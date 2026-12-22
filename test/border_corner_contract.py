@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""The window border keeps its width along the whole corner arc, on all four corners, and the content
-fills its room when a border rule takes it away."""
+"""The window border keeps its width along the whole corner arc, on all four corners, takes the
+opacity of a rule at once, and gives its room to the content when a rule takes it away."""
 import json
 import math
 import os
@@ -89,12 +89,18 @@ with tempfile.TemporaryDirectory(prefix='shale-corner-') as runtime:
             def check():
                 frame = capture(env)
                 x, y = (left + right) // 2, (top + bottom) // 2
-                return all(pixel(frame, *p) == color
-                           for p in ((left, y), (right, y), (x, top), (x, bottom)))
+                return all(abs(got - want) <= 2
+                           for p in ((left, y), (right, y), (x, top), (x, bottom))
+                           for got, want in zip(pixel(frame, *p), color))
             return check
         border, content = (255, 0, 0), (0, 0, 255)
         no_border = 'rule("*", {border = false})'
+        half = (128, 0, 0)
         for what, change, color in (
+                ('reload adds opacity', lambda: reload('rule("*", {opacity = 0.5})'), half),
+                ('reload drops opacity', lambda: reload(''), border),
+                ('IPC adds opacity', lambda: ipc('rule', '-a', '*', 'opacity=0.5'), half),
+                ('IPC drops opacity', lambda: ipc('rule', '-r', 'all'), border),
                 ('reload adds border=false', lambda: reload(no_border), content),
                 ('an equal reload', lambda: reload(no_border), content),
                 ('a window opens under it', reopen, content),

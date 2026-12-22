@@ -46,9 +46,10 @@ with tempfile.TemporaryDirectory(prefix='shale-protocols-') as runtime:
 
     def wait_for(proc, log, marker, timeout=8):
         def seen():
+            exited = proc.poll() is not None  # before the read: its last lines count
             if marker in log.read_text():
                 return True
-            assert proc.poll() is None, (proc.returncode, log.read_text()[-4000:])
+            assert not exited, (proc.returncode, log.read_text()[-4000:])
         wait_until(seen, timeout, lambda: (marker, log.read_text()[-5000:]))
 
     def ipc(*args):

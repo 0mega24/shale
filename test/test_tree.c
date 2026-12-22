@@ -1932,7 +1932,7 @@ static void test_reclaim_parked_role_moves_desktops(void) {
 	struct shale_monitor *b =
 	    shale_monitor_bind_output(&server, &out_b, "B", (struct wlr_box){300, 0, 300, 200});
 	shale_monitor_role_declare(&server, (struct shale_identity_name){"x:y:B", "side"},
-				   ROLE_POLICY_PARK, NULL);
+				   ROLE_POLICY_PARK, NULL, false);
 	snprintf(b->role, sizeof(b->role), "%s", "side");
 	struct shale_desktop *b_desk = b->desk;
 	server.mon = b;
@@ -2024,7 +2024,7 @@ static void test_restore_role_moves_floating_window(void) {
 	struct shale_monitor *b =
 	    shale_monitor_bind_output(&server, &out_b, "B", (struct wlr_box){300, 0, 300, 200});
 	shale_monitor_role_declare(&server, (struct shale_identity_name){"x:y:B", "side"},
-				   ROLE_POLICY_COLLAPSE, NULL);
+				   ROLE_POLICY_COLLAPSE, NULL, false);
 	snprintf(b->role, sizeof(b->role), "%s", "side");
 	struct floating_window f;
 	add_floating_window(&server, &f, b->desk, (struct wlr_box){360, 40, 100, 100});

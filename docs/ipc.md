@@ -707,6 +707,9 @@ role_move_to_fallback 0x2 laptop
 role_restore 0x2 laptop
 ```
 
+`desktop_focus` also comes when a changed `desktop` list of `monitor()` applies, on a reload or when an
+output returns: the monitor and the desktop that it shows now. `report` follows it, as after each event.
+
 `report` is emitted after every state change: the bspwm-style
 colon-separated status line. Any bspwm-driven polybar/waybar module that
 parses `report` works against `shalec subscribe report` unmodified.

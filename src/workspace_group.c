@@ -10,6 +10,7 @@ struct shale_monitor_role {
 	enum shale_monitor_role_policy policy;
 	char fallback_role[64];
 	bool collapsed;
+	bool from_lua;
 	struct wl_list link; /* server->monitor_roles */
 };
 
@@ -21,6 +22,7 @@ struct shale_workspace_group_member {
 
 struct shale_workspace_group {
 	char name[64];
+	bool from_lua;
 	struct wl_list members; /* shale_workspace_group_member.link */
 	struct wl_list link;	/* server->workspace_groups */
 };
@@ -54,22 +56,38 @@ void shale_workspace_group_store_clear(struct shale_server *server) {
 	wl_list_init(&server->workspace_groups);
 }
 
-void shale_monitor_role_keep_collapse(struct shale_server *server, struct wl_list *old_roles) {
+void shale_workspace_group_store_keep(struct shale_server *server, struct wl_list *old_roles,
+				      struct wl_list *old_groups) {
 	struct shale_monitor_role *old, *tmp;
 	wl_list_for_each_safe(old, tmp, old_roles, link) {
+		wl_list_remove(&old->link);
 		struct shale_monitor_role *r = shale_monitor_role_find_by_name(server, old->name);
+		if (r == NULL && !old->from_lua &&
+		    shale_monitor_role_find_by_identity(server, old->identity) == NULL) {
+			wl_list_insert(server->monitor_roles.prev, &old->link);
+			continue;
+		}
 		if (r != NULL && old->collapsed) {
 			r->collapsed = true;
 		}
-		wl_list_remove(&old->link);
 		free(old);
+	}
+	struct shale_workspace_group *g, *gtmp;
+	wl_list_for_each_safe(g, gtmp, old_groups, link) {
+		wl_list_remove(&g->link);
+		if (!g->from_lua && shale_workspace_group_find(server, g->name) == NULL) {
+			wl_list_insert(server->workspace_groups.prev, &g->link);
+			continue;
+		}
+		free_group_members(g);
+		free(g);
 	}
 }
 
 struct shale_monitor_role *shale_monitor_role_declare(struct shale_server *server,
 						      struct shale_identity_name id,
 						      enum shale_monitor_role_policy policy,
-						      const char *fallback_role) {
+						      const char *fallback_role, bool from_lua) {
 	const char *identity = id.identity, *name = id.name;
 	struct shale_monitor_role *r;
 	wl_list_for_each(r, &server->monitor_roles, link) {
@@ -84,6 +102,7 @@ struct shale_monitor_role *shale_monitor_role_declare(struct shale_server *serve
 found:
 	snprintf(r->name, sizeof(r->name), "%s", name);
 	r->policy = policy;
+	r->from_lua = from_lua;
 	const char *fb = "";
 	if (fallback_role != NULL) {
 		fb = fallback_role;
@@ -177,11 +196,10 @@ bool shale_monitor_role_set_policy(struct shale_server *server, const char *name
 	return true;
 }
 
-struct shale_workspace_group *shale_workspace_group_declare(struct shale_server *server,
-							    const char *name,
-							    const char (*member_roles)[64],
-							    int member_count,
-							    const char (*member_desktops)[64]) {
+struct shale_workspace_group *
+shale_workspace_group_declare(struct shale_server *server, const char *name,
+			      const char (*member_roles)[64], int member_count,
+			      const char (*member_desktops)[64], bool from_lua) {
 	struct shale_workspace_group *g;
 	wl_list_for_each(g, &server->workspace_groups, link) {
 		if (strcmp(g->name, name) == 0) {
@@ -198,6 +216,7 @@ found:
 	free_group_members(g);
 
 populate:
+	g->from_lua = from_lua;
 	if (member_count > SHALE_MAX_GROUP_MEMBERS) {
 		member_count = SHALE_MAX_GROUP_MEMBERS;
 	}

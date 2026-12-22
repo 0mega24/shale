@@ -25,10 +25,11 @@ with tempfile.TemporaryDirectory(prefix='shale-lock-contract-') as runtime:
     def wait_for(process, log, marker, timeout=8):
         deadline = time.monotonic() + timeout
         while time.monotonic() < deadline:
+            exited = process.poll() is not None  # before the read: its last lines count
             text = log.read_text()
             if marker in text:
                 return
-            if process.poll() is not None:
+            if exited:
                 raise AssertionError(f'{log.name}: exited {process.returncode}: {text[-3000:]}')
             time.sleep(.02)
         raise AssertionError(f'{log.name}: missing {marker}: {log.read_text()[-3000:]}')

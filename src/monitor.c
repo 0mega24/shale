@@ -585,6 +585,10 @@ void shale_monitor_apply_desktop_list(struct shale_server *server, struct shale_
 	shale_monitor_update_desktop_ownership(server, m);
 	shale_tree_relayout_monitor(server, m);
 	shale_refocus(server);
+	/* Bars get a report with it, and ext-workspace clients the new desktops. */
+	struct shale_event e = {
+	    .type = EVENT_DESKTOP_FOCUS, .monitor_id = m->id, .desktop_id = m->desk->id};
+	shale_ipc_emit(server, &e);
 }
 
 static int desktop_count(struct shale_monitor *m) {
