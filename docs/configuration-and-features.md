@@ -108,7 +108,8 @@ An error costs only the item it is in. This is the same at startup and on a relo
 
 An item that a reload skips keeps its live Lua value, if it has one and the file does not set it
 in another place. Otherwise it gets the default. A startup or reload that ends without a single `bind`
-adds the built-in bindings, so the session is usable. Keys that are bound over IPC stay as they are.
+adds the built-in bindings, so the session is usable. Keys that are bound over IPC stay as they are, and
+a built-in key that starts an IPC chain (`super+j` with `super+j;x`) is not added.
 
 The stand-in is empty for `pairs`, `ipairs` and `#`, and each field, call, concatenation or arithmetic
 on it gives the stand-in again. `config`, `bind`, `idle` and the other calls below refuse it: they

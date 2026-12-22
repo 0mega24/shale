@@ -1630,7 +1630,8 @@ static char *live_config(struct shale_server *server) {
 /* Random mixes of refused items, nested requires and raises. The sanitizers watch the memory; here
  * a second reload of the same files must change nothing and report the same. */
 static void test_random_reloads(void) {
-	for (uint32_t seed = 1; seed <= 150; seed++) {
+	for (uint32_t run = 1; run <= 151; run++) {
+		uint32_t seed = run <= 150 ? run : 752; /* 752: a bind only in a refused module */
 		random_state = seed * 2654435761U;
 		struct shale_server server;
 		setup_server(&server);
@@ -1698,6 +1699,13 @@ static void test_reload_without_a_bind_adds_builtin(void) {
 	CHECK(b != NULL && !b->from_lua && strcmp(b->command_argv[0], "mine") == 0);
 	b = shale_bindings_find(&server, "super+j");
 	CHECK(b != NULL && b->from_lua);
+
+	/* The single key would fire before the chain of the IPC bind can start. */
+	CHECK(shale_bindings_add(&server, "Super+J;x", argv, 1, err, sizeof(err)));
+	CHECK(!shale_lua_reload(&server));
+	CHECK(shale_bindings_find(&server, "super+j") == NULL);
+	CHECK(shale_bindings_find(&server, "Super+J;x") != NULL);
+	CHECK(shale_bindings_find(&server, "super+k") != NULL);
 	teardown_server(&server);
 }
 

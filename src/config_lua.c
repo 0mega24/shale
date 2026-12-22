@@ -1936,15 +1936,14 @@ static void apply_monitor_profiles(struct shale_lua_pending *pending) {
 static void apply_pending(struct shale_lua_pending *pending) {
 	struct shale_server *server = pending->server;
 	resolve_pending(pending);
-	/* A session without a bind is not usable: the built-in config is only binds. Keys that are
-	 * bound over IPC stay. */
+	/* A session without a bind is not usable: the built-in config is only binds. Keys and
+	 * chains that are bound over IPC stay. */
 	server->builtin_binds = wl_list_empty(&pending->binds);
 	if (server->builtin_binds) {
 		load_and_run(pending, NULL);
 		struct lua_pending_bind *b, *tmp;
 		wl_list_for_each_safe(b, tmp, &pending->binds, link) {
-			const struct shale_binding *live = shale_bindings_find(server, b->combo);
-			if (live != NULL && !live->from_lua) {
+			if (shale_bindings_shadow_ipc(server, b->combo)) {
 				wl_list_remove(&b->link);
 				free(b);
 			}
