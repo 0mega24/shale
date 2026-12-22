@@ -397,12 +397,10 @@ static void border_nodes_create(struct shale_toplevel *toplevel, const float col
 			    wlr_scene_rect_create(toplevel->scene_tree, 0, 0, color);
 			toplevel->border[i]->node.data = toplevel;
 			toplevel->border[i]->accepts_input = false;
-			wlr_scene_node_lower_to_bottom(&toplevel->border[i]->node);
 			toplevel->border_corner[i] =
 			    wlr_scene_rect_create(toplevel->scene_tree, 0, 0, color);
 			toplevel->border_corner[i]->node.data = toplevel;
 			toplevel->border_corner[i]->accepts_input = false;
-			wlr_scene_node_lower_to_bottom(&toplevel->border_corner[i]->node);
 		}
 	}
 }

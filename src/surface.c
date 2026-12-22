@@ -1039,6 +1039,16 @@ static void restack_toplevel_effects(struct shale_toplevel *toplevel) {
 		}
 		anchor = &toplevel->shadow->node;
 	}
+	if (toplevel->content_tree != NULL) {
+		if (anchor != NULL) {
+			wlr_scene_node_place_above(&toplevel->content_tree->node, anchor);
+		} else {
+			wlr_scene_node_lower_to_bottom(&toplevel->content_tree->node);
+		}
+		anchor = &toplevel->content_tree->node;
+	}
+	/* Above the content: SceneFX rounds buffers 0.25 px further out than rects, so content on
+	 * top would eat into the inside of the border arc. */
 	for (int i = 0; i < 4; i++) {
 		struct wlr_scene_node *nodes[] = {
 		    toplevel->border[i] != NULL ? &toplevel->border[i]->node : NULL,
@@ -1054,13 +1064,6 @@ static void restack_toplevel_effects(struct shale_toplevel *toplevel) {
 				wlr_scene_node_lower_to_bottom(nodes[j]);
 			}
 			anchor = nodes[j];
-		}
-	}
-	if (toplevel->content_tree != NULL) {
-		if (anchor != NULL) {
-			wlr_scene_node_place_above(&toplevel->content_tree->node, anchor);
-		} else {
-			wlr_scene_node_lower_to_bottom(&toplevel->content_tree->node);
 		}
 	}
 	if (toplevel->dim_overlay != NULL) {
