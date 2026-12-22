@@ -29,9 +29,9 @@ def mapped(client):
     wait_until(lambda: client.stdout.readline().strip() == 'mapped', 5, 'the client')
 
 
-def spawn(app, action='log'):
+def spawn(app, action='log', **extra):
     client, logs[app] = session.start([session.env['HEADLESS_CLIENT_BIN']], app, pipe=True, extra={
-        'SHALE_HEADLESS_APP_ID': app, 'SHALE_POINTER_LOG': action})
+        'SHALE_HEADLESS_APP_ID': app, 'SHALE_POINTER_LOG': action, **extra})
     mapped(client)
     session.wait(lambda: focused() == app)
     return client
@@ -110,7 +110,7 @@ with session:
     west, east = session.ipc('query', '-M').split()
     move((5, 700))
     session.ipc('monitor', '-f', west)
-    spawn('A')
+    client_a = spawn('A')
     client_b = spawn('B')
     session.ipc('monitor', '-f', east)
     spawn('C')
@@ -179,6 +179,40 @@ with session:
     lock.stdin.flush()
     assert lock.wait(timeout=5) == 0
     expect('after the unlock', [to(c)], C=['enter 90 80'])
+
+    # A press opens a menu, 40x40 in the corner of its window. The window fills its tile.
+    close('A', client_a)
+    session.ipc('monitor', '-f', west)
+    menu = spawn('M', SHALE_HEADLESS_POINTER='menu')
+
+    def said(text):
+        return lambda: wait_until(lambda: menu.stdout.readline().strip() == text, 5, text)
+    box = windows()['M']['rectangle']
+    item, body = ((box['x'] + d, box['y'] + d) for d in (20, 60))
+    b = inside('B')
+    to_b = 'motion %d %d' % (b[0] - box['x'], b[1] - box['y'])
+    move(body)
+    last('M', 'enter 60 60')
+    # The menu gets the pointer and the release, as one that opens on a click does.
+    expect('drag into the menu', [press, said('menu'), to(item), to(b), to(item), release], B=[],
+           M=['button 1', 'leave', 'enter 20 20', 'leave', 'enter 20 20', 'button 0'])
+    expect('hold on the menu', [press, to(body), to(b), release], B=[],
+           M=['button 1', 'motion 60 60', to_b, 'button 0', 'leave'])
+    # The focus goes to another window and closes the menu: the hold goes on.
+    move(body)
+    last('M', 'enter 60 60')
+    node_b = windows()['B']['id']
+    expect('the menu closes in a hold',
+           [press, lambda: session.ipc('node', node_b, '-f'), said('menu closed'), to(b), release],
+           B=['enter 50 50'], M=['button 1', to_b, 'button 0', 'leave'])
+    move(body)
+    press()
+    said('menu')()
+    move(item)
+    last('M', 'enter 20 20')
+    expect('the menu with the pointer closes in a hold',
+           [lambda: session.ipc('node', node_b, '-f'), said('menu closed'), to(b), release],
+           B=['enter 50 50'])
 
 if failures:
     sys.exit(1)

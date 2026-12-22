@@ -394,8 +394,8 @@ struct wlr_surface *shale_popup_owner(struct wlr_surface *surface) {
 	return root;
 }
 
-/* The window of the open menu: the popup that has the keyboard grab. */
-static struct wlr_surface *menu_owner(struct shale_server *server) {
+/* The open menu: the top popup of the keyboard grab. */
+static struct wlr_xdg_popup *open_menu(struct shale_server *server) {
 	if (!wlr_seat_keyboard_has_grab(server->seat)) {
 		return NULL;
 	}
@@ -405,7 +405,7 @@ static struct wlr_surface *menu_owner(struct shale_server *server) {
 		    !wl_list_empty(&grab->popups)) {
 			struct wlr_xdg_popup *popup =
 			    wl_container_of(grab->popups.next, popup, grab_link);
-			return shale_popup_owner(popup->base->surface);
+			return popup;
 		}
 	}
 	return NULL;
@@ -416,7 +416,8 @@ static struct wlr_surface *menu_owner(struct shale_server *server) {
  * keyboard past the grab. */
 void shale_keyboard_enter(struct shale_server *server, struct wlr_surface *surface) {
 	struct wlr_seat *seat = server->seat;
-	struct wlr_surface *owner = menu_owner(server);
+	struct wlr_xdg_popup *menu = open_menu(server);
+	struct wlr_surface *owner = menu != NULL ? shale_popup_owner(menu->base->surface) : NULL;
 	if (owner != NULL && owner != surface) {
 		wlr_seat_keyboard_end_grab(seat);
 	}
@@ -929,6 +930,20 @@ void shale_focus_moved_toplevel(struct shale_server *server, struct shale_toplev
 	shale_focus_toplevel(moved, shale_toplevel_surface(moved));
 }
 
+/* NULL: no surface. In a menu that opened with a press the held button stays pressed, so the item
+ * gets its release: the enter of wlroots goes to the grab too, but forgets the button. */
+void shale_pointer_enter(struct shale_server *server, struct wlr_surface *surface, double sx,
+			 double sy) {
+	struct wlr_seat_pointer_grab *grab = server->seat->pointer_state.grab;
+	if (surface == NULL) {
+		wlr_seat_pointer_clear_focus(server->seat);
+	} else if (open_menu(server) != NULL) {
+		grab->interface->enter(grab, surface, sx, sy);
+	} else {
+		wlr_seat_pointer_notify_enter(server->seat, surface, sx, sy);
+	}
+}
+
 static struct wlr_surface *pointer_enter_at_cursor(struct shale_server *server, double *sx,
 						   double *sy, struct shale_toplevel **toplevel) {
 	struct wlr_surface *surface = NULL;
@@ -937,11 +952,7 @@ static struct wlr_surface *pointer_enter_at_cursor(struct shale_server *server, 
 	if (*toplevel == NULL) {
 		shale_session_lock_default_cursor(server);
 	}
-	if (surface) {
-		wlr_seat_pointer_notify_enter(server->seat, surface, *sx, *sy);
-	} else {
-		wlr_seat_pointer_clear_focus(server->seat);
-	}
+	shale_pointer_enter(server, surface, *sx, *sy);
 	return surface;
 }
 
@@ -1123,11 +1134,35 @@ void shale_pointer_follow(struct shale_server *server, bool by_pointer) {
 
 /* The surface that got the press keeps the pointer until the last release, also outside its box:
  * the implicit grab of wl_pointer. wlroots forgets the buttons when the focus changes, so a count
- * means that the focused surface got the press. A drag and drop enters the surfaces under it. */
-static bool pointer_held(struct wlr_seat *seat) {
-	struct wlr_seat_pointer_state *state = &seat->pointer_state;
-	return state->button_count > 0 && seat->drag == NULL && state->focused_surface != NULL &&
-	       state->focused_surface->mapped;
+ * means that the focused surface got the press. A drag and drop enters the surfaces under it, and
+ * so does a menu that opened after the press. False: the motion is not for a hold. */
+bool shale_pointer_hold_motion(struct shale_server *server, uint32_t time,
+			       struct shale_dpoint from) {
+	struct wlr_seat_pointer_state *state = &server->seat->pointer_state;
+	struct wlr_xdg_popup *menu = open_menu(server);
+	if (state->button_count == 0 || server->seat->drag != NULL ||
+	    state->focused_surface == NULL || !state->focused_surface->mapped ||
+	    (menu != NULL && menu != server->press_menu)) {
+		return false;
+	}
+	wlr_seat_pointer_notify_motion(server->seat, time, state->sx + server->cursor->x - from.x,
+				       state->sy + server->cursor->y - from.y);
+	return true;
+}
+
+/* A button of the pointer, or of a pen that emulates one. The last release ends a hold: the
+ * surface under the pointer gets its enter then. */
+void shale_pointer_button(struct shale_server *server, uint32_t time, uint32_t button,
+			  enum wl_pointer_button_state state) {
+	struct wlr_seat_pointer_state *pointer = &server->seat->pointer_state;
+	if (pointer->button_count == 0) {
+		server->press_menu = open_menu(server);
+	}
+	wlr_seat_pointer_notify_button(server->seat, time, button, state);
+	if (state == WL_POINTER_BUTTON_STATE_RELEASED && pointer->button_count == 0) {
+		wlr_seat_pointer_notify_frame(server->seat);
+		shale_pointer_rebase(server);
+	}
 }
 
 static void process_cursor_motion(struct shale_server *server, uint32_t time,
@@ -1150,11 +1185,7 @@ static void process_cursor_motion(struct shale_server *server, uint32_t time,
 		process_tiled_move(server);
 		return;
 	}
-	if (pointer_held(server->seat)) {
-		struct wlr_seat_pointer_state *state = &server->seat->pointer_state;
-		wlr_seat_pointer_notify_motion(server->seat, time,
-					       state->sx + server->cursor->x - from.x,
-					       state->sy + server->cursor->y - from.y);
+	if (shale_pointer_hold_motion(server, time, from)) {
 		return;
 	}
 
@@ -1317,17 +1348,11 @@ static void server_cursor_button(struct wl_listener *listener, void *data) {
 	}
 
 	if (event->state == WL_POINTER_BUTTON_STATE_RELEASED) {
-		wlr_seat_pointer_notify_button(server->seat, event->time_msec, event->button,
-					       event->state);
+		shale_pointer_button(server, event->time_msec, event->button, event->state);
 		if (server->cursor_mode == SHALE_CURSOR_MOVE_TILED) {
 			finish_tiled_move(server);
 		}
 		shale_reset_cursor_mode(server);
-		if (server->seat->pointer_state.button_count == 0) {
-			/* The end of a hold: the surface under the pointer gets its enter now. */
-			wlr_seat_pointer_notify_frame(server->seat);
-			shale_pointer_rebase(server);
-		}
 		return;
 	}
 
@@ -1397,7 +1422,7 @@ static void server_cursor_button(struct wl_listener *listener, void *data) {
 		}
 	}
 
-	wlr_seat_pointer_notify_button(server->seat, event->time_msec, event->button, event->state);
+	shale_pointer_button(server, event->time_msec, event->button, event->state);
 	if (!shale_layer_focus_surface(server, surface)) {
 		shale_focus_toplevel(toplevel, surface);
 	}
