@@ -1083,7 +1083,10 @@ looks up its role and branches by policy:
 currently live) onto the given monitor selector and clears the role's
 collapsed flag. They stay there when the role's own output returns, also
 when that monitor had them already. Desktops of another output that were guests
-there come along and still go home.
+there come along and still go home. When the target also has a desktop with the
+same name, a later undock and dock of the target, or a reload with another
+desktop list, puts the windows of both in one desktop. A window whose desktop
+was renamed or removed goes to the desktop that the target shows.
 
 **Query & events.** `query -R`/`--roles` and `query -G`/`--groups` dump
 role and group state as JSON (`ipc_json_roles()`/`ipc_json_groups()`):
