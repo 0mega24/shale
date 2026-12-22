@@ -66,6 +66,7 @@ Status values:
 | Feature | Status | Definition | bd |
 | --- | --- | --- | --- |
 | Lua configuration | partial | LuaJIT `init.lua` sets keys, bindings, rules, profiles, roles, autostart and idle. | shale-bf9.7, shale-43k.3 |
+| Config check | done | `shale --check-config [PATH]` prints every error of a config without a session. | shale-ggm |
 | Fail-soft load | done | A bad item in `init.lua` is reported with file and line and skipped; the rest applies, at startup and on reload. | shale-5zr, shale-43k.2, shale-43k.4 |
 | Native key bindings | partial | Chords, chains, modal bindings and key repeat, without an external hotkey daemon. | shale-43k.6 |
 | First-run defaults | planned | An installed default `init.lua` that works with an empty user config. | shale-43k.5 |

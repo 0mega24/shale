@@ -138,6 +138,24 @@ next load, and a reload sends one `config_reload_error` event with all of them. 
 A call through `pcall(config, key, value)` or `pcall(require, name)` returns the error to the
 config and reports nothing. Use it for a key or a module that is not on every machine.
 
+### Check a config without a session
+
+```sh
+shale --check-config                 # the init.lua that a session would load
+shale --check-config ~/dots/shale    # a directory with an init.lua, or a file
+```
+
+This runs the real loader on the file and its `require()` modules, prints each error on its own line
+on stderr, and exits with 1 if there is one, else 0. A file that does not exist is an error; there is
+no fallback to the built-in configuration. It needs no display, GPU, socket or `XDG_RUNTIME_DIR`, so it
+runs in a Nix build. libxkbcommon can add its own lines about a keyboard layout.
+
+`autostart`, `idle` and `bind` commands never run. `os.execute` does nothing and returns 0, and
+`io.popen` returns an empty stream. `os.exit` is an error, because it would end the session. All other Lua code runs as usual, also code that writes files.
+
+It cannot find an error that needs a real output: a mode that the monitor refuses, or a `config_for`
+name that is no monitor, desktop or role. `shale.monitors()` returns an empty list.
+
 ### Global API
 
 | API | Accepted form | Effect |

@@ -10,6 +10,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/stat.h>
 #include <time.h>
 
 #include "ipc.h"
@@ -151,6 +152,7 @@ struct shale_lua_pending {
 	bool keep_live; /* a module failed, and its old text too: reject the reload */
 	bool raise;	/* the config called the API through pcall and handles the error itself */
 	bool fatal;	/* deadline or memory: stop the load, apply nothing */
+	bool check;	/* shale --check-config: print each error, commit nothing */
 };
 
 struct shale_autostart_entry {
@@ -256,16 +258,19 @@ static struct shale_lua_pending *pending_from_registry(lua_State *L) {
 }
 
 /* Adds one error to the list of this load. A control character would break the terse event line. */
-static void report_error(struct shale_server *server, const char *message) {
-	struct shale_config_errors *errors = &server->config_errors;
-	if (errors->count < SHALE_MAX_CONFIG_ERRORS) {
-		char *text = errors->text[errors->count];
-		snprintf(text, sizeof(errors->text[0]), "%s", message);
-		for (char *c = text; *c != '\0'; c++) {
-			if ((unsigned char)*c < ' ') {
-				*c = ' ';
-			}
+static void report_error(struct shale_lua_pending *pending, const char *message) {
+	struct shale_config_errors *errors = &pending->server->config_errors;
+	char text[sizeof(errors->text[0])];
+	snprintf(text, sizeof(text), "%s", message);
+	for (char *c = text; *c != '\0'; c++) {
+		if ((unsigned char)*c < ' ') {
+			*c = ' ';
 		}
+	}
+	if (pending->check) {
+		fprintf(stderr, "%s\n", text);
+	} else if (errors->count < SHALE_MAX_CONFIG_ERRORS) {
+		memcpy(errors->text[errors->count], text, sizeof(text));
 		shale_log_error("config_lua: %s", text);
 	}
 	errors->count++;
@@ -311,8 +316,8 @@ static bool settle(lua_State *L, int status, bool raise, const char *what) {
 	}
 	const char *msg = lua_tostring(L, -1);
 	push_where(L);
-	report_error(pending->server, lua_pushfstring(L, "%s%s%s", lua_tostring(L, -1), what,
-						      msg != NULL ? msg : "unknown Lua error"));
+	report_error(pending, lua_pushfstring(L, "%s%s%s", lua_tostring(L, -1), what,
+					      msg != NULL ? msg : "unknown Lua error"));
 	lua_pop(L, 3);
 	return false;
 }
@@ -1532,8 +1537,9 @@ enum lua_load_result {
 
 static void add_require_path(lua_State *L, const char *script_path) {
 	const char *slash = strrchr(script_path, '/');
-	if (slash == NULL) {
-		return;
+	if (slash == NULL) { /* a file in the current directory */
+		script_path = ".";
+		slash = script_path + 1;
 	}
 	char dir[400];
 	size_t len = (size_t)(slash - script_path);
@@ -1578,6 +1584,20 @@ static void eval_deadline_hook(lua_State *L, lua_Debug *ar) {
 	}
 }
 
+/* For --check-config: commands do not run, and popen gives an empty stream, so that a config which
+ * reads from it goes on. */
+static const char *check_mode_lua = "os.execute = function() return 0 end\n"
+				    "io.popen = function() return io.open('/dev/null', 'r+') end\n";
+
+/* os.exit for --check-config. It returns, so the check finds the errors behind it too. */
+static int l_check_exit(lua_State *L) {
+	push_where(L);
+	lua_pushliteral(L, "os.exit would end the session");
+	lua_concat(L, 2);
+	report_error(pending_from_registry(L), lua_tostring(L, -1));
+	return 0;
+}
+
 /* Reports its errors. A user file starts a new error list; the built-in source (path NULL) adds to
  * the list of the file it replaces. */
 static enum lua_load_result load_and_run(struct shale_lua_pending *pending, const char *path) {
@@ -1594,7 +1614,7 @@ static enum lua_load_result load_and_run(struct shale_lua_pending *pending, cons
 
 	lua_State *L = luaL_newstate();
 	if (L == NULL) {
-		report_error(server, "failed to create Lua state");
+		report_error(pending, "failed to create Lua state");
 		return LUA_LOAD_FATAL;
 	}
 	luaL_openlibs(L);
@@ -1606,6 +1626,13 @@ static enum lua_load_result load_and_run(struct shale_lua_pending *pending, cons
 	lua_setfield(L, LUA_REGISTRYINDEX, "shale_lua_pending");
 	lua_pushlightuserdata(L, server);
 	lua_setfield(L, LUA_REGISTRYINDEX, "shale_server");
+	if (pending->check) {
+		(void)luaL_dostring(L, check_mode_lua);
+		lua_getglobal(L, "os");
+		lua_pushcfunction(L, l_check_exit);
+		lua_setfield(L, -2, "exit");
+		lua_pop(L, 1);
+	}
 
 	/* LuaJIT does not call hooks in compiled code; the state lives only for this evaluation. */
 	luaJIT_setmode(L, 0, LUAJIT_MODE_ENGINE | LUAJIT_MODE_OFF);
@@ -1626,7 +1653,7 @@ static enum lua_load_result load_and_run(struct shale_lua_pending *pending, cons
 	enum lua_load_result result = LUA_LOAD_OK;
 	if (status != LUA_OK || pending->fatal) {
 		const char *msg = status != LUA_OK ? lua_tostring(L, -1) : NULL;
-		report_error(server, msg != NULL ? msg : "unknown Lua error");
+		report_error(pending, msg != NULL ? msg : "unknown Lua error");
 		result = pending->fatal ? LUA_LOAD_FATAL : LUA_LOAD_ERROR;
 	}
 	if (result == LUA_LOAD_OK && pending->keep_live) {
@@ -1824,7 +1851,7 @@ static void check_keymap(struct shale_lua_pending *pending) {
 	char err[512];
 	snprintf(err, sizeof(err), "%skeyboard settings are invalid (layout '%s')", candidate.where,
 		 layout != NULL ? layout : "");
-	report_error(pending->server, err);
+	report_error(pending, err);
 	wl_list_for_each_safe(c, tmp, &pending->configs, link) {
 		if (sets_keymap(c)) {
 			wl_list_remove(&c->link);
@@ -1839,7 +1866,7 @@ static void check_keymap(struct shale_lua_pending *pending) {
 }
 
 /* The checks that need the whole file: live values for skipped items, config_for scopes and the
- * keymap. */
+ * keymap. --check-config has no outputs, so it cannot know the names of monitors and desktops. */
 static void resolve_pending(struct shale_lua_pending *pending) {
 	struct shale_server *server = pending->server;
 	struct lua_pending_keep *k;
@@ -1855,7 +1882,7 @@ static void resolve_pending(struct shale_lua_pending *pending) {
 		const char *scope = config_scope(pending, c);
 		struct shale_monitor *m;
 		struct shale_desktop *d;
-		if (!resolve_config_for_scope(server, scope, &m, &d) &&
+		if (!pending->check && !resolve_config_for_scope(server, scope, &m, &d) &&
 		    !shale_string_is_monitor_identity(scope) &&
 		    shale_monitor_role_find_by_name(server, scope) == NULL &&
 		    !pending_declares_role(pending, scope)) {
@@ -1863,7 +1890,7 @@ static void resolve_pending(struct shale_lua_pending *pending) {
 			snprintf(err, sizeof(err),
 				 "%sconfig_for('%s', ...): no such monitor, desktop, or role",
 				 c->where, c->scope_name);
-			report_error(server, err);
+			report_error(pending, err);
 			wl_list_remove(&c->link);
 			free(c);
 		}
@@ -1928,7 +1955,7 @@ static void apply_monitor_profiles(struct shale_lua_pending *pending) {
 	if (!ok) {
 		char text[300];
 		snprintf(text, sizeof(text), "monitor(): %s", err);
-		report_error(server, text);
+		report_error(pending, text);
 		for (size_t i = 0; i < configured_count; i++) {
 			keep_live_output(pending, profile_outputs[i]);
 		}
@@ -2121,4 +2148,45 @@ bool shale_lua_reload(struct shale_server *server) {
 				    .errors = &server->config_errors};
 	shale_ipc_emit(server, &event);
 	return false;
+}
+
+int shale_lua_check(const char *path) {
+	/* Only the stores that the loader reads: no display, backend or socket. */
+	static struct shale_server server;
+	wl_list_init(&server.outputs);
+	wl_list_init(&server.ipc.connections);
+	wl_list_init(&server.hkd.bindings);
+	wl_list_init(&server.lua_modules);
+	shale_config_init(&server);
+	shale_anim_profile_store_init(&server);
+	shale_monitor_profile_store_init(&server);
+	shale_workspace_group_store_init(&server);
+	shale_rule_init(&server);
+
+	struct shale_lua_pending pending;
+	pending_init(&pending, &server);
+	pending.check = true;
+	pending.startup = true; /* an error in one setup() does not hide the next ones */
+	char file[PATH_MAX];
+	struct stat st;
+	if (path == NULL) {
+		resolve_init_lua_path(file, sizeof(file));
+	} else if (stat(path, &st) == 0 && S_ISDIR(st.st_mode)) {
+		snprintf(file, sizeof(file), "%s/init.lua", path);
+	} else {
+		snprintf(file, sizeof(file), "%s", path);
+	}
+	enum lua_load_result result = load_and_run(&pending, file);
+	if (result == LUA_LOAD_MISSING && path == NULL) {
+		result = load_and_run(&pending, "/etc/xdg/shale/init.lua");
+	}
+	if (result == LUA_LOAD_MISSING) {
+		char err[PATH_MAX + 64];
+		snprintf(err, sizeof(err), "cannot read %s", file);
+		report_error(&pending, err);
+	} else if (result != LUA_LOAD_FATAL) {
+		resolve_pending(&pending);
+	}
+	pending_free(&pending);
+	return server.config_errors.count > 0 ? 1 : 0;
 }
