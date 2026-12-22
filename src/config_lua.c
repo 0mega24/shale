@@ -112,7 +112,7 @@ struct lua_module {
 	struct wl_list link;
 	int module;
 	char name[128];
-	char path[512];
+	char path[PATH_MAX];
 	size_t len;
 	char text[];
 };
@@ -1167,7 +1167,7 @@ static int l_shale_monitors(lua_State *L) {
 		if (m->output == NULL) {
 			continue;
 		}
-		char identity[128];
+		char identity[256];
 		shale_monitor_identity_string(m, identity, sizeof(identity));
 		lua_pushstring(L, identity);
 		lua_rawseti(L, -2, idx++);
@@ -1541,26 +1541,13 @@ static void add_require_path(lua_State *L, const char *script_path) {
 		script_path = ".";
 		slash = script_path + 1;
 	}
-	char dir[400];
-	size_t len = (size_t)(slash - script_path);
-	if (len >= sizeof(dir)) {
-		len = sizeof(dir) - 1;
-	}
-	memcpy(dir, script_path, len);
-	dir[len] = '\0';
-
 	lua_getglobal(L, "package");
-	lua_getfield(L, -1, "path");
-	const char *existing = lua_tostring(L, -1);
-	if (existing == NULL) {
-		existing = "";
-	}
-	char newpath[1024];
-	snprintf(newpath, sizeof(newpath), "%s/\x3f.lua;%s/\x3f/init.lua;%s", dir, dir, existing);
-	lua_pop(L, 1);
-	lua_pushstring(L, newpath);
-	lua_setfield(L, -2, "path");
-	lua_pop(L, 1);
+	lua_pushlstring(L, script_path, (size_t)(slash - script_path));
+	const char *dir = lua_tostring(L, -1);
+	lua_getfield(L, -2, "path");
+	lua_pushfstring(L, "%s/\x3f.lua;%s/\x3f/init.lua;%s", dir, dir, lua_tostring(L, -1));
+	lua_setfield(L, -4, "path");
+	lua_pop(L, 3);
 }
 
 /* Only one evaluation runs at a time: the compositor is single-threaded and the state closes
@@ -2088,7 +2075,7 @@ void shale_autostart_run(struct shale_server *server) {
 }
 
 void shale_lua_init(struct shale_server *server) {
-	char user_path[512];
+	char user_path[PATH_MAX];
 	resolve_init_lua_path(user_path, sizeof(user_path));
 
 	struct shale_lua_pending pending;
@@ -2109,7 +2096,7 @@ void shale_lua_init(struct shale_server *server) {
 void shale_lua_finish(struct shale_server *server) { drop_items(&server->lua_modules, -1); }
 
 bool shale_lua_reload(struct shale_server *server) {
-	char path[512];
+	char path[PATH_MAX];
 	resolve_init_lua_path(path, sizeof(path));
 
 	struct shale_lua_pending pending;

@@ -718,6 +718,7 @@ static void test_over_limit_values_rejected(void) {
 		size_t max;
 	} rows[] = {
 	    {"bind(\"super+q\", s)", 'a', 255},
+	    {"bind(s .. \"a\", \"true\")", '~', 254},
 	    {"rule(s, {state=\"floating\"})", 'a', 255},
 	    {"rule(\"x\", {desktop=s})", 'a', 503}, /* "desktop=" + s fills options[512] */
 	    {"config(\"easymotion.keys\", s)", 'a', 255},
@@ -1435,6 +1436,48 @@ static void test_config_for_the_old_monitor_name(void) {
 	teardown_server(&server);
 }
 
+/* shale.monitors() gives the whole identity; monitor() refuses one that is over its limit. */
+static void test_long_identity_is_not_cut(void) {
+	struct shale_server server;
+	setup_server(&server);
+	char serial[151];
+	memset(serial, 'x', sizeof(serial) - 1);
+	serial[sizeof(serial) - 1] = '\0';
+	struct fake_monitor fake;
+	connect_monitor(&server, &fake, serial);
+	write_init_lua("local id = shale.monitors()[1]\nconfig(\"window_gap\", #id)\n"
+		       "monitor(id, {pos={9, 0}})\n");
+	CHECK(!shale_lua_reload(&server));
+	CHECK(strcmp(shale_config_get(&server, "window_gap"), "154") == 0);
+	CHECK(reported(&server, "init.lua:3: ", "monitor identity"));
+	disconnect_monitor(&server, &fake);
+	teardown_server(&server);
+}
+
+/* A config folder with a long path loads, and so do its modules, also as last good text. */
+static void test_long_config_path(void) {
+	char path[1200];
+	int len = snprintf(path, sizeof(path), "%s", tmpdir);
+	while (len < 1000) {
+		len += snprintf(path + len, sizeof(path) - (size_t)len, "/.");
+	}
+	setenv("XDG_CONFIG_HOME", path, 1);
+	struct shale_server server;
+	setup_server(&server);
+	write_module((struct module){"m", "bind(\"super+1\", \"true\")\n"});
+	write_init_lua("require(\"m\")\nbind(\"super+2\", \"true\")\n");
+	shale_lua_init(&server);
+	CHECK(server.config_errors.count == 0);
+	CHECK(shale_bindings_find(&server, "super+1") != NULL);
+	write_module((struct module){"m", "this is not lua\n"});
+	CHECK(!shale_lua_reload(&server));
+	CHECK(reported(&server, "", "error loading module 'm'"));
+	CHECK(shale_bindings_find(&server, "super+1") != NULL);
+	CHECK(shale_bindings_find(&server, "super+2") != NULL);
+	teardown_server(&server);
+	setenv("XDG_CONFIG_HOME", tmpdir, 1);
+}
+
 /* Both modules break and the outer one raises after it loaded the inner one: the text that worked
  * serves every reload until the files are good again. */
 static void test_last_good_text_survives_failed_reloads(void) {
@@ -1799,6 +1842,8 @@ int main(void) {
 	test_later_role_is_known();
 	test_refused_outputs_leave_the_store();
 	test_config_for_the_old_monitor_name();
+	test_long_identity_is_not_cut();
+	test_long_config_path();
 	test_last_good_text_survives_failed_reloads();
 	test_error_in_a_module_function();
 	test_reload_without_a_bind_adds_builtin();
