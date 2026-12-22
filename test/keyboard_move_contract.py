@@ -59,13 +59,39 @@ def spawn(app_id):
     wait_for(lambda: app_id in windows(), f'{app_id} to map')
 
 
-def press(name):
-    for state in (1, 0):
-        line = f'key {KEYS[name]} {state}'
+def send(*lines):
+    for line in lines:
         driver.stdin.write(line + '\n')
         driver.stdin.flush()
         assert driver.stdout.readline().strip() == 'done ' + line
     time.sleep(0.05)
+
+
+def press(name):
+    send(f'key {KEYS[name]} 1', f'key {KEYS[name]} 0')
+
+
+def pointer_to(app, dx=0):
+    r = rect(app)
+    send(f"move {r['x'] + r['width'] // 2 + dx} {r['y'] + r['height'] // 2} 2560 720")
+
+
+def drag():
+    pointer_to('B')
+    send('modifiers 64', 'button 1')
+    pointer_to('A', 40)
+    pointer_to('A')
+
+
+# How a move starts, and how it ends in a centre drop on A.
+CENTRE_DROPS = {
+    'chord': (lambda: shalec('node', windows()['B']['id'], '--chord', toward_name('B', 'A')), lambda: press('space')),
+    'drag': (drag, lambda: send('button 0', 'modifiers 0')),
+}
+
+
+def toward_name(src, dst):
+    return {'h': 'west', 'j': 'south', 'k': 'north', 'l': 'east'}[toward(src, dst)]
 
 
 def toward(src, dst):
@@ -87,10 +113,14 @@ def monitor(app):
 
 
 runtime = tempfile.mkdtemp(prefix='shale-keyboard-move-')
-env = headless_env(runtime, SHALE_HEADLESS_EXTRA_OUTPUTS='1')
+env = headless_env(runtime, SHALE_HEADLESS_EXTRA_OUTPUTS='1', SHALE_HEADLESS_POINTER='click')
 server = start_shale(env, os.path.join(runtime, 'shale.log'))
 clients = []
 try:
+    driver = subprocess.Popen([DRIVER], env=env, text=True,
+                              stdin=subprocess.PIPE, stdout=subprocess.PIPE)
+    clients.append(driver)
+    assert driver.stdout.readline().strip() == 'ready'
 
     spawn('A')
     spawn('B')
@@ -148,10 +178,6 @@ try:
 
     # Chorded keyboard drops: first key picks the target the way pointer
     # travel would, the second picks its zone, exactly like a drop.
-    driver = subprocess.Popen([DRIVER], env=env, text=True,
-                              stdin=subprocess.PIPE, stdout=subprocess.PIPE)
-    clients.append(driver)
-    assert driver.stdout.readline().strip() == 'ready'
     shalec('node', windows()['A']['id'], '-t', 'tiled')
     wait_for(lambda: windows()['A']['state'] == 'tiled', 'A to tile again')
 
@@ -200,6 +226,18 @@ try:
 
     p = shalec('node', windows()['B']['id'], '--chord', 'west', ok=False)
     check(p.returncode != 0, '--chord toward nothing must be rejected')
+
+    # A window that leaves the tree during its move is not dropped on another one.
+    for way, (start, drop) in CENTRE_DROPS.items():
+        for state in ('fullscreen', 'floating'):
+            layout = (rect('A'), rect('B'))
+            start()
+            shalec('node', windows()['B']['id'], '-t', state)
+            drop()
+            states = (windows()['A']['state'], windows()['B']['state'])
+            check(states == ('tiled', state), f'{way}, {state} before the drop: {states}')
+            shalec('node', windows()['B']['id'], '-t', 'tiled')
+            check((rect('A'), rect('B')) == layout, f'{way}, {state} before the drop: the layout changed')
 
     # A monitor with no tiled window is an empty target, also with a window that is not tiled.
     shalec('monitor', '-f', 'east')

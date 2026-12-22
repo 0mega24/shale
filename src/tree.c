@@ -1343,6 +1343,8 @@ bool shale_tree_drop_toplevel(struct shale_server *server, struct shale_toplevel
 			      struct shale_node *target, enum shale_tiled_drop_zone zone) {
 	if (toplevel == NULL || toplevel->node == NULL || target == NULL ||
 	    target == toplevel->node || target->client == NULL ||
+	    (toplevel->node->state != NODE_TILED &&
+	     toplevel->node->state != NODE_PSEUDO_TILED) || /* it left the tree during the move */
 	    (target->state != NODE_TILED && target->state != NODE_PSEUDO_TILED)) {
 		return false;
 	}
