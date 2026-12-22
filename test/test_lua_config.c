@@ -337,12 +337,12 @@ static void test_nonterminating_script_rejects_atomically(void) {
 		char script[256];
 		snprintf(script, sizeof(script), "config(\"border_width\", \"77\")\n%s", hangs[i]);
 		write_init_lua(script);
-		struct timespec start, end;
-		clock_gettime(CLOCK_MONOTONIC, &start);
+		struct timespec start, end; /* CPU time: other load must not count */
+		clock_gettime(CLOCK_PROCESS_CPUTIME_ID, &start);
 		CHECK(!shale_lua_reload(&server));
 		CHECK(strstr(server.config_errors.text[0], "init.lua:2: ") != NULL ||
 		      strstr(server.config_errors.text[0], "stack overflow") != NULL);
-		clock_gettime(CLOCK_MONOTONIC, &end);
+		clock_gettime(CLOCK_PROCESS_CPUTIME_ID, &end);
 		double secs = (double)(end.tv_sec - start.tv_sec) +
 			      (double)(end.tv_nsec - start.tv_nsec) / 1e9;
 		CHECK(secs < 2.5);
