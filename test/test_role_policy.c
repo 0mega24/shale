@@ -206,7 +206,7 @@ static void run_merge(enum then then) {
 	static const char desks_3[2][64] = {"3", "3"};
 	struct shale_server s;
 	struct shale_output out[2];
-	struct shale_toplevel t[6];
+	struct shale_toplevel t[7];
 	struct shale_monitor *m[2];
 	setup_server(&s);
 	for (int i = 0; i < 2; i++) {
@@ -228,6 +228,7 @@ static void run_merge(enum then then) {
 	add_window(&s, &t[3], m[1]);
 	m[1]->desk = shale_monitor_add_desktop(&s, m[1], "3");
 	add_window(&s, &t[5], m[1]);
+	add_window(&s, &t[6], m[1]);
 	m[1]->desk = side1;
 	struct shale_desktop *main3 = shale_monitor_add_desktop(&s, m[0], "3");
 	struct shale_desktop *main1 = m[0]->desk;
@@ -251,6 +252,11 @@ static void run_merge(enum then then) {
 	 */
 	CHECK(shale_tree_move_toplevel_to_desktop(&s, &t[2], main9));
 	CHECK(shale_node_owning_desktop(&s, t[5].node) == main3);
+	/* The tag of the split goes to the split of the preselection, and not on to t[5]. */
+	t[5].node->presel = calloc(1, sizeof(*t[5].node->presel));
+	t[5].node->presel->split_ratio = 0.5;
+	shale_presel_update(&s, t[5].node);
+	CHECK(shale_tree_move_toplevel_to_desktop(&s, &t[6], main9));
 	CHECK(shale_tree_move_toplevel_to_desktop(&s, &t[5], main9));
 
 	if (then == RECLAIM_REPLUG) { /* onto the monitor that has them already: they stay there */
