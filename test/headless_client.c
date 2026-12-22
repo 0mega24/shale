@@ -287,6 +287,7 @@ static void registry_global(void *data, struct wl_registry *registry, uint32_t n
 		seat = wl_registry_bind(registry, name, &wl_seat_interface, 1);
 		seat_pointer = wl_seat_get_pointer(seat);
 		wl_pointer_add_listener(seat_pointer, &pointer_listener, NULL);
+		wl_seat_get_keyboard(seat); /* WAYLAND_DEBUG shows its events */
 	} else if (strcmp(interface, zwp_pointer_constraints_v1_interface.name) == 0) {
 		constraints =
 		    wl_registry_bind(registry, name, &zwp_pointer_constraints_v1_interface, 1);
