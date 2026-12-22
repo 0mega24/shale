@@ -112,7 +112,7 @@ with tempfile.TemporaryDirectory(prefix='shale-protocols-') as runtime:
         wait_for(client, client_log, 'ready')
         assert case in {'all', 'pointer-constraint', 'underscan', 'content-crop', 'workspace-focus', 'shell-map', 'clipboard', 'primary', 'foreign',
                         'xdg-shell', 'power', 'idle', 'bell', 'registry',
-                        'dmabuf', 'content-type', 'output-scale', 'virtual-pointer', 'virtual-keyboard', 'shortcuts', 'dialog', 'icon', 'legacy-drm', 'export-dmabuf', 'color-management', 'text-input', 'input-method', 'tearing', 'workspace', 'pacing', 'drag-drop', 'drag-invalid', 'toplevel-drag', 'transient-seat', 'transient-animated', 'transient-cursor', 'activation', 'window-state', 'popup', 'fullscreen-output', 'initial-fullscreen', 'layer-focus', 'layer-animated', 'foreign-controls', 'cursor-shape', 'subsurface', 'viewport', 'fractional-scale', 'single-pixel', 'alpha', 'presentation', 'decoration', 'kde-decoration', 'wlr-clipboard', 'gamma', 'foreign-parent', 'foreign-idle', 'dialog-default', 'urgency', 'layer-moved'}, case
+                        'dmabuf', 'content-type', 'output-scale', 'virtual-pointer', 'virtual-keyboard', 'shortcuts', 'dialog', 'icon', 'legacy-drm', 'export-dmabuf', 'color-management', 'text-input', 'input-method', 'tearing', 'workspace', 'pacing', 'drag-drop', 'drag-invalid', 'toplevel-drag', 'transient-seat', 'transient-animated', 'transient-cursor', 'activation', 'window-state', 'popup', 'menu-grab', 'fullscreen-output', 'initial-fullscreen', 'layer-focus', 'layer-animated', 'foreign-controls', 'cursor-shape', 'subsurface', 'viewport', 'fractional-scale', 'single-pixel', 'alpha', 'presentation', 'decoration', 'kde-decoration', 'wlr-clipboard', 'gamma', 'foreign-parent', 'foreign-idle', 'dialog-default', 'urgency', 'layer-moved'}, case
         if case == 'underscan':
             command('keyboard-keepalive')
             def window():
@@ -470,6 +470,73 @@ with tempfile.TemporaryDirectory(prefix='shale-protocols-') as runtime:
             assert next(w for w in json.loads(ipc('query', '--windows')) if w['app_id'] == 'desktop-protocol-test')['visible']
         if case in ('all', 'popup'):
             command('popup')
+        if case == 'menu-grab':
+            # A menu keeps the keyboard until the focus goes to another surface (shale-m1dp).
+            command('keyboard-keepalive')
+            home = ipc('query', '-d', 'focused', '-D').strip()
+            ipc('monitor', 'HEADLESS-1', '-a', 'away', 'empty')
+            ipc('config', 'animation.profile', 'none')
+
+            def window(app):
+                return next((w for w in json.loads(ipc('query', '--windows')) if w['app_id'] == app), None)
+
+            def pointer(text):
+                subprocess.run([env['INPUT_DRIVER_BIN']], input=text + 'quit\n', env=env, text=True,
+                               check=True, capture_output=True)
+            main = window('desktop-protocol-test')
+            box = main['rectangle']
+            menu_x, menu_y = box['x'] + box['width'] // 2 - 40, box['y'] + box['height'] // 2 - 40
+            click = f'move {menu_x} {menu_y} 2560 720\nbutton 1\nbutton 0\n'
+
+            command('menu')
+            ipc('node', main['id'], '-f')
+            command('menu-open')  # its own window
+            ipc('rule', '-a', 'menu-other', 'desktop=away')
+            start('HEADLESS_CLIENT_BIN', 'other', {'SHALE_HEADLESS_APP_ID': 'menu-other'})
+            wait_until(lambda: window('menu-other'), 5, 'the other window')
+            command('menu-open')  # a new window without the focus
+            ipc('config', 'focus_follows_pointer', 'true')
+            pointer(f'move {box["x"] + 5} {box["y"] + 5} 2560 720\n' + click)
+            command('menu-open')  # the pointer on the menu
+            command('layer-assert-main')
+
+            other = window('menu-other')['id']
+            for args, back in ((('desktop', '-f', 'empty'), True), (('desktop', '-f', 'away'), True),
+                               (('node', other, '-f'), True), (('layer-demand', 'layer-exclusive'), False)):
+                if back:
+                    ipc(*args)
+                    command('keyboard-assert-none')
+                else:
+                    for text in args:
+                        command(text)
+                command('menu-closed')
+                if back:
+                    ipc('desktop', '-f', home)
+                else:
+                    command('layer-none')
+                command('layer-assert-main')
+                command('menu')
+            # The menu of a window without the focus: a click on it moves the focus, not the menu.
+            ipc('node', other, '-d', home)
+            command('menu-open')
+            ipc('node', other, '-f')
+            command('menu-closed')
+            command('menu')
+            box = window('desktop-protocol-test')['rectangle']
+            menu_x, menu_y = box['x'] + box['width'] // 2 - 40, box['y'] + box['height'] // 2 - 40
+            pointer(f'move {menu_x} {menu_y} 2560 720\nbutton 1\nbutton 0\n')
+            command('layer-assert-main')
+            command('menu-open')
+            ipc('node', main['id'], '-t', 'floating')
+            command('menu-open')
+            ipc('scratchpad', 'move', 'probe')
+            command('menu-closed')
+            ipc('scratchpad', 'toggle', 'probe')
+            command('layer-assert-main')
+            command('menu')
+            ipc('scratchpad', 'toggle', 'probe')
+            command('keyboard-assert-none')
+            command('menu-closed')
         if case == 'urgency':
             target = json.loads(ipc('query', '-T'))['root']['id']
             def target_node():

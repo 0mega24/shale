@@ -1201,7 +1201,7 @@ static void clear_keyboard_focus(struct shale_server *server) {
 	struct shale_toplevel *previous = server->focused_toplevel;
 	struct wlr_surface *surface = server->seat->keyboard_state.focused_surface;
 	server->focused_toplevel = NULL;
-	wlr_seat_keyboard_notify_clear_focus(server->seat);
+	shale_keyboard_enter(server, NULL);
 	if (previous != NULL) {
 		shale_toplevel_set_activated(previous, false);
 		shale_border_update(previous, false);

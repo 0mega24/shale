@@ -808,9 +808,14 @@ static void popup_configure(void *d, struct xdg_popup *p, int32_t x, int32_t y, 
 	popup_width = w;
 	popup_height = h;
 }
+static bool popup_dismissed;
+static struct xdg_popup *menu;
+static struct xdg_surface *menu_xdg;
+static struct wl_surface *menu_surface;
 static void popup_done(void *d, struct xdg_popup *p) {
 	(void)d;
 	(void)p;
+	popup_dismissed = true;
 }
 static void popup_repositioned(void *d, struct xdg_popup *p, uint32_t token) {
 	(void)d;
@@ -3086,8 +3091,9 @@ int main(void) {
 			wl_surface_damage_buffer(surface, 0, 0, 360, 240);
 			wl_surface_commit(surface);
 			wl_buffer_destroy(pattern);
-		} else if (!strcmp(command, "geometry-popup\n")) {
-			/* A grey popup at the geometry origin; it stays mapped until exit. */
+		} else if (!strcmp(command, "geometry-popup\n") || !strcmp(command, "menu\n")) {
+			/* A grey popup at the geometry origin. A menu has a grab and closes with
+			 * menu-closed, the other stays mapped until exit. */
 			struct xdg_positioner *positioner = xdg_wm_base_create_positioner(wm_base);
 			xdg_positioner_set_size(positioner, 40, 40);
 			xdg_positioner_set_anchor_rect(positioner, 0, 0, 1, 1);
@@ -3098,8 +3104,14 @@ int main(void) {
 			xdg_surface_add_listener(px, &xdg_surface_listener, NULL);
 			struct xdg_popup *popup =
 			    xdg_surface_get_popup(px, xdg_surface, positioner);
-			popup_configured = false;
+			popup_configured = popup_dismissed = false;
 			xdg_popup_add_listener(popup, &popup_listener, NULL);
+			if (!strcmp(command, "menu\n")) {
+				xdg_popup_grab(popup, seat, 0);
+				menu = popup;
+				menu_xdg = px;
+				menu_surface = ps;
+			}
 			wl_surface_commit(ps);
 			while (!popup_configured) {
 				REQUIRE(wl_display_dispatch(display) >= 0);
@@ -3108,6 +3120,13 @@ int main(void) {
 			wl_surface_attach(ps, grey, 0, 0);
 			wl_surface_commit(ps);
 			xdg_positioner_destroy(positioner);
+		} else if (!strcmp(command, "menu-open\n")) {
+			REQUIRE(wl_display_roundtrip(display) >= 0 && !popup_dismissed);
+		} else if (!strcmp(command, "menu-closed\n")) {
+			REQUIRE(wl_display_roundtrip(display) >= 0 && popup_dismissed);
+			xdg_popup_destroy(menu);
+			xdg_surface_destroy(menu_xdg);
+			wl_surface_destroy(menu_surface);
 		} else if (!strcmp(command, "geometry-redraw\n")) {
 			wl_surface_damage_buffer(surface, 0, 0, 360, 240);
 			wl_surface_commit(surface);
