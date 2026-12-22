@@ -138,11 +138,11 @@ static bool layer_rule_bool(struct shale_layer_surface *surface, const char *key
 					   text, sizeof(text))) {
 		return false;
 	}
-	if (strcmp(text, "on") == 0 || strcmp(text, "true") == 0) {
+	if (strcmp(text, "on") == 0 || strcmp(text, "true") == 0 || strcmp(text, "1") == 0) {
 		*value = true;
 		return true;
 	}
-	if (strcmp(text, "off") == 0 || strcmp(text, "false") == 0) {
+	if (strcmp(text, "off") == 0 || strcmp(text, "false") == 0 || strcmp(text, "0") == 0) {
 		*value = false;
 		return true;
 	}

@@ -188,7 +188,8 @@ config error that names the line and skips the item; no value is cut. The
 `profile(name, definition)` recognizes the kinds `open`, `show`, `hide`,
 `close`, and `geometry`. Each kind table may contain `duration_ms`,
 `opacity_from`, `opacity_to`, `scale_from`, `offset_dx`, `offset_dy`, `curve`,
-and `tracks = {"opacity", "scale", "offset"}`.
+and `tracks = {"opacity", "scale", "offset"}`. A `curve` is `linear`, `ease-out` or
+`cubic-bezier(x1,y1,x2,y2)` with x1 and x2 from 0 to 1.
 
 The signature `profile(name, definition)` is frozen for v0.1 (decision
 2026-12-08). The first argument is a profile name, not a kind: one call sets any
@@ -254,7 +255,7 @@ reported and skipped, over IPC the command returns an error.
 
 | Type | Accepted values |
 |---|---|
-| integer | decimal digits with an optional sign, in the 32-bit range, or empty |
+| integer | decimal digits, 0 or more, in the 32-bit range, or empty. `border_width`, `window_gap` and `window_gap_inner` go up to 10000, `shadow.offset_x` and `shadow.offset_y` from -10000 to 10000. |
 | number | a decimal number (no `nan`, `inf` or hex), or empty |
 | boolean | `true`, `false`, `on`, `off`, `1`, `0`, or empty |
 | color | `#RRGGBB` or `#RRGGBBAA` |
@@ -269,7 +270,7 @@ Ranges are still applied by the consumer through clamping.
 
 | Key | Type | Default | Meaning / effective constraints |
 | --- | --- | --- | --- |
-| `border_width` | integer px | `2` | Window and feedback border width; non-positive hides the border |
+| `border_width` | integer px | `2` | Window and feedback border width; `0` hides the border |
 | `underscan.top` | integer px | `0` | Top output inset, before panel reservations |
 | `underscan.right` | integer px | `0` | Right output inset |
 | `underscan.bottom` | integer px | `0` | Bottom output inset |
@@ -342,7 +343,7 @@ to no action.
 | `dim_inactive.default` | number | `0.0` | Unfocused dim strength, clamped to 0–1 |
 | `dim_inactive.unfocused_color` | color | `#000000FF` | Ordinary inactive overlay color |
 | `dim_inactive.urgent_color` | color | `#900000FF` | Urgent inactive overlay color |
-| `corner.radius` | integer px | `0` | Rounded-corner radius; negative becomes zero |
+| `corner.radius` | integer px | `0` | Rounded-corner radius; `0` gives square corners |
 | `corner.sdf.enabled` | boolean | `false` | Prefer the GLES2 SDF corner visual path |
 | `corner.mask_color` | color | `#00000000` | Reserved: inert since the SDF pass replaced scene masks; kept so existing configs load |
 | `animation.window_open` | integer ms | `0` | Legacy open duration extension |
@@ -371,7 +372,7 @@ and animation selection are desktop/monitor/role scope-aware.
 | `scratch.height_ratio` | number | `0.5` | Centered scratchpad height ratio |
 | `bindings.chain_timeout_ms` | integer ms | `1000` | One-shot chain timeout |
 | `bindings.repeat_delay_ms` | integer ms | `0` | Key-repeat initial delay; disabled by default, positive enables repeat globally |
-| `bindings.repeat_interval_ms` | integer ms | `40` | Repeat interval; non-positive disables repeat |
+| `bindings.repeat_interval_ms` | integer ms | `40` | Repeat interval; `0` disables repeat |
 | `easymotion.keys` | string | `abcdefghijklmnopqrstuvwxyz` | Label alphabet; empty falls back to the default alphabet |
 | `easymotion.font` | font family | `Sans Bold` | Pango label font |
 | `easymotion.font_file` | path | empty | Optional `.ttf`/`.otf`; unreadable paths fall back to `font` |
@@ -443,18 +444,19 @@ clients, `class` maps to the app ID; Xwayland supplies class and instance.
 | `state` | `tiled`, `floating`, `fullscreen`, `scratch` | Initial management state |
 | `layer` | `below`, `normal`, `above` | Stacking layer |
 | `follow` | boolean | Follow routed window |
-| `sticky`, `hidden`, `border`, `center` | boolean | Initial flags/placement behavior |
+| `sticky`, `hidden`, `private`, `locked`, `marked`, `urgent`, `border`, `center` | boolean | Initial flags/placement behavior |
+| `focus` | boolean | Keyboard focus of an override-redirect X11 window |
 | `opacity` | 0–1 | Per-window opacity override |
 | `corner` | non-negative px | Corner-radius override |
 | `blur` | boolean | Blur override |
-| `blur_xray` | boolean | Optimized blur override |
+| `blur_xray` | boolean, `auto` for a layer surface | Optimized blur override |
 | `blur_ignore_transparent` | boolean | Transparent-pixel masking override |
 | `dim_inactive` | 0–1 | Inactive dim override |
 | `animation` | profile name | Per-window profile override |
 | `animation_curve` | curve string | Per-window curve override |
 
-The implementation stores arbitrary rule tokens, but only the options above
-are consumed. Rule changes are reapplied to already managed clients for effect
+Lua `rule()` reports and skips an option that is not in this table, a value that does not fit, and a
+value with a space in it. `shalec rule -a` stores any token and ignores the ones it does not know. Rule changes are reapplied to already managed clients for effect
 and animation fields.
 
 ## IPC command inventory
@@ -523,7 +525,7 @@ atomic (TD-07). Read those items before relying on complete reload rollback.
 `underscan.top`, `underscan.right`, `underscan.bottom`, and `underscan.left`
 reserve space inside an output's edges. Values are logical pixels after output
 scale and transform. They default to zero and resolve monitor → role → global;
-desktop overrides do not apply. Invalid or negative values act as zero, and
+desktop overrides do not apply. A negative value is an error, and
 oversized pairs clamp to leave at least one pixel.
 
 For a CRT, use its identity from `shalec query -M --json`:

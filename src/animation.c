@@ -94,9 +94,12 @@ bool shale_curve_parse(const char *text, struct shale_curve *out) {
 		return true;
 	}
 	double x1, y1, x2, y2;
-	if (sscanf(text, "cubic-bezier(%lf,%lf,%lf,%lf)", &x1, &y1, &x2, &y2) == 4 ||
-	    sscanf(text, "cubic-bezier( %lf , %lf , %lf , %lf )", &x1, &y1, &x2, &y2) == 4) {
-		if (x1 < 0.0 || x1 > 1.0 || x2 < 0.0 || x2 > 1.0) {
+	int end = 0; /* set only when the ")" is there */
+	if (sscanf(text, "cubic-bezier( %lf , %lf , %lf , %lf ) %n", &x1, &y1, &x2, &y2, &end) ==
+		4 &&
+	    end > 0 && text[end] == '\0') {
+		if (!(x1 >= 0.0 && x1 <= 1.0 && x2 >= 0.0 && x2 <= 1.0) || !isfinite(y1) ||
+		    !isfinite(y2)) {
 			return false;
 		}
 		*out = (struct shale_curve){

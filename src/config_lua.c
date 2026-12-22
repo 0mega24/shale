@@ -596,9 +596,14 @@ static int l_rule(lua_State *L) {
 		const char *key = lua_tostring(L, -2);
 		const char *val = lua_value_to_string(L, -1);
 		char live[sizeof(r.options)];
+		char err[384];
 		if (val == NULL) {
-			item_error(L, "rule('%s', ...): option '%s' has an unsupported value type",
-				   pattern, key);
+			snprintf(err, sizeof(err), "option '%.127s' has an unsupported value type",
+				 key);
+		}
+		if (val == NULL || !shale_rule_option_check((struct shale_config_kv){key, val}, err,
+							    sizeof(err))) {
+			item_error(L, "rule('%s', ...): %s", pattern, err);
 			val = live_rule_option(pending->server,
 					       (struct shale_config_kv){key, pattern}, live,
 					       sizeof(live));
@@ -769,9 +774,10 @@ static int kind_field_item(lua_State *L) {
 		}
 		STAGE_STR(L, text, lua_tostring(L, 3), "curve");
 		struct shale_curve curve;
-		if (shale_curve_parse(text, &curve)) {
-			*(struct shale_curve *)out = curve;
+		if (!shale_curve_parse(text, &curve)) {
+			return luaL_error(L, "invalid curve '%s'", text);
 		}
+		*(struct shale_curve *)out = curve;
 		break;
 	}
 	case KIND_TRACKS:

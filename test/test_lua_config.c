@@ -644,7 +644,11 @@ static void test_config_schema_rejects_bad_values(void) {
 	    "config(\"border_width\", \"banana\")",	 /* not a number */
 	    "config(\"border_width\", \"5px\")",	 /* trailing text */
 	    "config(\"border_width\", \"99999999999\")", /* int overflow */
-	    "config(\"border_width\", 1e20)",		 /* Lua writes 1e+20 */
+	    "config(\"border_width\", -1)",
+	    "config(\"border_width\", 10001)",
+	    "config(\"bindings.chain_timeout_ms\", -5)",
+	    "config(\"shadow.offset_x\", -10001)",
+	    "config(\"border_width\", 1e20)", /* Lua writes 1e+20 */
 	    "config(\"keyboard.repeat_rate\", 1001)",
 	    "config(\"input.accel_speed\", 1.5)",
 	    "config(\"input.accel_profile\", \"fast\")",
@@ -695,6 +699,7 @@ static void test_config_schema_rejects_bad_values(void) {
 		       "config(\"bsp.overflow_policy\", \"float\")\n"
 		       "config(\"mirror.DEL:U2720Q:ABC123\", \"primary\")\n"
 		       "config(\"input.accel_speed\", -0)\n"
+		       "config(\"shadow.offset_x\", -4)\n"
 		       "config_for(\"DEL:U2720Q:ABC123\", \"border_width\", 6)\n");
 	CHECK(shale_lua_reload(&server));
 	CHECK(strcmp(shale_config_get(&server, "border_width"), "4") == 0);
@@ -714,14 +719,14 @@ static void test_over_limit_values_rejected(void) {
 	} rows[] = {
 	    {"bind(\"super+q\", s)", 'a', 255},
 	    {"rule(s, {state=\"floating\"})", 'a', 255},
-	    {"rule(\"x\", {title=s})", 'a', 505}, /* "title=" + s fills options[512] */
+	    {"rule(\"x\", {desktop=s})", 'a', 503}, /* "desktop=" + s fills options[512] */
 	    {"config(\"easymotion.keys\", s)", 'a', 255},
 	    {"config{[\"easymotion.keys\"] = s}", 'a', 255},
 	    {"config(\"animation.layer.\" .. s, \"x\")", 'a', 111},
 	    {"config_for(\"A:B:\" .. s, \"border_width\", 1)", 'a', 123},
 	    {"config_for(\"A:B:C\", \"animation.layer.\" .. s, \"x\")", 'a', 42},
 	    {"profile(s, {})", 'a', 63},
-	    {"profile(\"p\", {open={curve=s}})", 'a', 127},
+	    {"profile(\"p\", {open={curve=s .. \"linear\"}})", ' ', 121},
 	    {"monitor(\"A:B:\" .. s, {scale=1})", 'a', 123},
 	    {"monitor(\"A:B:C\", {mode=\"1920x1080@60.\" .. s})", '0', 50},
 	    {"monitor(\"A:B:C\", {desktop={s}})", 'a', 63},
@@ -868,6 +873,17 @@ static void test_bad_item_is_skipped(void) {
 	    {"config_for(\"\", \"window_gap\", 1)", "scope", NULL},
 	    {"rule(\"x\", {title={}})", "title", NULL},
 	    {"rule(\"x\")", "bad argument #2 to 'rule'", NULL},
+	    {"rule(\"x\", {no_such=1, sticky=true})", "no option 'no_such'", NULL},
+	    {"rule(\"x\", {state=\"floaty\"})", "state", NULL},
+	    {"rule(\"x\", {layer=\"top\"})", "layer", NULL},
+	    {"rule(\"x\", {sticky=\"maybe\"})", "sticky", NULL},
+	    {"rule(\"x\", {opacity=\"half\"})", "opacity", NULL},
+	    {"rule(\"x\", {corner=-1})", "corner", NULL},
+	    {"rule(\"x\", {desktop=\"two words\"})", "desktop", NULL},
+	    {"rule(\"x\", {animation_curve=\"bogus\"})", "animation_curve", NULL},
+	    {"config(\"animation.curve\", \"bogus\")", "animation.curve", NULL},
+	    {"profile(\"x\", {open={curve=\"cubic-bezier(9,0,1,1)\"}})",
+	     "profile('x', ...) open: invalid curve", NULL},
 	    {"monitor(\"G:H:I\", {vrr=true, scale=1})", "monitor('G:H:I', ...): no field 'vrr'",
 	     NULL},
 	    {"monitor(\"G:H:I\", {mode=1920})", "mode", NULL},
@@ -939,25 +955,26 @@ static void test_live_items_stay(void) {
 	    "monitor(\"D:E:F\", {scale=2, transform=\"90\"})\n"
 	    "role(\"side\", {identity=\"D:E:F\", policy=\"collapse\", fallback=\"base\"})\n"
 	    "group(\"g\", {side=\"1\"})\n"
-	    "profile(\"p\", {open={duration_ms=71}, close={duration_ms=72}})\n"
+	    "profile(\"p\", {open={duration_ms=71}, close={duration_ms=72, curve=\"linear\"}})\n"
 	    "idle({{timeout_ms=1000, action=\"dim\"}, {timeout_ms=2000, action=\"lock\"}})\n");
 	REQUIRE(shale_lua_reload(&server));
 
 	write_init_lua(
 	    "local long = string.rep(\"a\", 600)\nbind(\"super+a\", long)\n"
 	    "bind(\"super+b\", \"new\", {repeat_delay_ms=\"x\"})\n"
-	    "rule(\"foot\", {state=\"tiled\", opacity={}})\n"
-	    "rule(\"mpv\", {title=long})\nrule(\"vlc\", {title=long})\nrule(\"*\", {opacity=0.2})\n"
+	    "rule(\"foot\", {state=\"tiled\", opacity=\"half\"})\n"
+	    "rule(\"mpv\", {desktop=long})\nrule(\"vlc\", {desktop=long})\nrule(\"*\", "
+	    "{opacity=0.2})\n"
 	    "config{border_width=\"x\", window_gap=3, [\"keyboard.layout\"]=\"nosuchlayout\"}\n"
 	    "config_for(\"A:B:C\", \"border_width\", \"x\")\n"
 	    "config_for(\"D:E:F\", \"border_width\", \"x\")\n"
 	    "monitor(\"D:E:F\", {scale=99, transform=\"180\"})\n"
 	    "role(\"side\", {identity=\"D:E:F\", policy=\"bogus\"})\n"
 	    "group(\"g\", {side=1})\n"
-	    "profile(\"p\", {open={duration_ms=\"x\"}, close={duration_ms=73}})\n"
+	    "profile(\"p\", {open={duration_ms=\"x\"}, close={duration_ms=73, curve=\"bogus\"}})\n"
 	    "idle({{timeout_ms=500, action=\"dim\"}, {timeout_ms=\"x\", action=\"lock\"}})\n");
 	CHECK(!shale_lua_reload(&server));
-	CHECK(server.config_errors.count == 14);
+	CHECK(server.config_errors.count == 15);
 
 	struct shale_binding *b = shale_bindings_find(&server, "super+a");
 	CHECK(b != NULL && strcmp(b->command_argv[2], "live") == 0 && b->repeat_delay_ms == 70);
@@ -997,7 +1014,7 @@ static void test_live_items_stay(void) {
 	CHECK(g != NULL && group_member_count(g) == 1);
 	struct shale_anim_profile_def def;
 	CHECK(shale_anim_profile_store_get(&server, "p", &def) && def.open.duration_ms == 71 &&
-	      def.close.duration_ms == 73);
+	      def.close.duration_ms == 73 && def.close.curve.kind == SHALE_CURVE_LINEAR);
 	CHECK(server.idle.entry_count == 2 && server.idle.entries[0].timeout_ms == 1000);
 
 	server.mon_head = NULL;

@@ -1643,11 +1643,11 @@ static bool rule_bool(struct shale_server *server, struct shale_toplevel *toplev
 	if (!shale_rule_match_option(server, toplevel, key, value, sizeof(value))) {
 		return false;
 	}
-	if (strcmp(value, "on") == 0 || strcmp(value, "true") == 0) {
+	if (strcmp(value, "on") == 0 || strcmp(value, "true") == 0 || strcmp(value, "1") == 0) {
 		*out = true;
 		return true;
 	}
-	if (strcmp(value, "off") == 0 || strcmp(value, "false") == 0) {
+	if (strcmp(value, "off") == 0 || strcmp(value, "false") == 0 || strcmp(value, "0") == 0) {
 		*out = false;
 		return true;
 	}
