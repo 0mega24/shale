@@ -1563,6 +1563,8 @@ void shale_focus_fallback(struct shale_server *server, struct shale_toplevel *le
 struct shale_toplevel *shale_focus_history(struct shale_server *server,
 					   struct shale_desktop *desktop,
 					   struct shale_toplevel *leaving, bool tiled_only);
+struct wlr_surface *shale_popup_owner(struct wlr_surface *surface);
+void shale_keyboard_enter(struct shale_server *server, struct wlr_surface *surface);
 void shale_focus_toplevel(struct shale_toplevel *toplevel, struct wlr_surface *surface);
 void shale_reset_cursor_mode(struct shale_server *server);
 /* Use these, not the wlr_cursor calls: a theme or size change keeps a hidden cursor hidden. */

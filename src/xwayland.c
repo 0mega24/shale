@@ -132,7 +132,7 @@ static void xwayland_toplevel_unmap(struct shale_toplevel *toplevel) {
 		if (toplevel->server->focused_toplevel == toplevel) {
 			shale_xwayland_set_activated(toplevel, false);
 			toplevel->server->focused_toplevel = NULL;
-			wlr_seat_keyboard_clear_focus(toplevel->server->seat);
+			shale_keyboard_enter(toplevel->server, NULL);
 			if (toplevel->xwayland_surface->parent &&
 			    toplevel->xwayland_surface->parent->data) {
 				shale_toplevel_activate_visible(
@@ -349,7 +349,7 @@ static void xwayland_surface_set_override_redirect(struct wl_listener *listener,
 	/* A managed unmap does not clear the seat: the surface lives on as a popup. */
 	if (had_focus && server->focused_toplevel != toplevel && server->seat != NULL &&
 	    server->seat->keyboard_state.focused_surface == x->surface) {
-		wlr_seat_keyboard_clear_focus(server->seat);
+		shale_keyboard_enter(server, NULL);
 	}
 }
 

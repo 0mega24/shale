@@ -383,6 +383,54 @@ void shale_desktop_note_focus(struct shale_server *server, struct shale_toplevel
 	}
 }
 
+/* The window or layer surface that a popup, or a popup of a popup, belongs to. */
+struct wlr_surface *shale_popup_owner(struct wlr_surface *surface) {
+	struct wlr_surface *root = wlr_surface_get_root_surface(surface);
+	struct wlr_xdg_popup *popup;
+	while ((popup = wlr_xdg_popup_try_from_wlr_surface(root)) != NULL &&
+	       popup->parent != NULL) {
+		root = wlr_surface_get_root_surface(popup->parent);
+	}
+	return root;
+}
+
+/* The window of the open menu: the popup that has the keyboard grab. */
+static struct wlr_surface *menu_owner(struct shale_server *server) {
+	if (!wlr_seat_keyboard_has_grab(server->seat)) {
+		return NULL;
+	}
+	struct wlr_xdg_popup_grab *grab;
+	wl_list_for_each(grab, &server->xdg_shell->popup_grabs, link) {
+		if (server->seat->keyboard_state.grab == &grab->keyboard_grab &&
+		    !wl_list_empty(&grab->popups)) {
+			struct wlr_xdg_popup *popup =
+			    wl_container_of(grab->popups.next, popup, grab_link);
+			return shale_popup_owner(popup->base->surface);
+		}
+	}
+	return NULL;
+}
+
+/* Each change of the keyboard focus goes through here; NULL: no surface. wlroots ignores an enter
+ * while a menu has its grab: the menu of another window closes first, its own window gets the
+ * keyboard past the grab. */
+void shale_keyboard_enter(struct shale_server *server, struct wlr_surface *surface) {
+	struct wlr_seat *seat = server->seat;
+	struct wlr_surface *owner = menu_owner(server);
+	if (owner != NULL && owner != surface) {
+		wlr_seat_keyboard_end_grab(seat);
+	}
+	if (surface == NULL) {
+		wlr_seat_keyboard_clear_focus(seat);
+		return;
+	}
+	struct wlr_keyboard *keyboard = wlr_seat_get_keyboard(seat);
+	(owner == surface ? wlr_seat_keyboard_enter : wlr_seat_keyboard_notify_enter)(
+	    seat, surface, keyboard != NULL ? keyboard->keycodes : NULL,
+	    keyboard != NULL ? keyboard->num_keycodes : 0,
+	    keyboard != NULL ? &keyboard->modifiers : NULL);
+}
+
 void shale_focus_toplevel(struct shale_toplevel *toplevel, struct wlr_surface *surface) {
 	if (toplevel == NULL) {
 		return;
@@ -452,17 +500,10 @@ void shale_focus_toplevel(struct shale_toplevel *toplevel, struct wlr_surface *s
 	if (!same_surface && prev_toplevel != NULL) {
 		shale_toplevel_set_activated(prev_toplevel, false);
 	}
-	struct wlr_keyboard *keyboard = wlr_seat_get_keyboard(seat);
 	wlr_scene_node_raise_to_top(&toplevel->scene_tree->node);
 	shale_toplevel_set_activated(toplevel, true);
 	if (!same_surface) {
-		if (keyboard != NULL) {
-			wlr_seat_keyboard_notify_enter(seat, root_surface, keyboard->keycodes,
-						       keyboard->num_keycodes,
-						       &keyboard->modifiers);
-		} else {
-			wlr_seat_keyboard_notify_enter(seat, root_surface, NULL, 0, NULL);
-		}
+		shale_keyboard_enter(server, root_surface);
 	}
 	server->focused_toplevel = toplevel;
 	/* Successful user focus acknowledges attention, including a repeat
@@ -658,7 +699,7 @@ void shale_focus_fallback(struct shale_server *server, struct shale_toplevel *le
 	server->focused_toplevel = NULL;
 	shale_toplevel_set_activated(leaving, false);
 	shale_border_update(leaving, false);
-	wlr_seat_keyboard_clear_focus(server->seat);
+	shale_keyboard_enter(server, NULL);
 	shale_pointer_follow(server, false);
 }
 
