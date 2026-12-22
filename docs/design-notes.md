@@ -329,10 +329,10 @@ keyboard keeps it.
 | Floating window closes | The owning parent, else the newest window of the history on the desktop, tiled or floating, else the newest floating window; else none. | Unchanged | `src/surface.c:unmanage_toplevel`; `src/seat.c:shale_focus_fallback` |
 | Dialog closes | Its parent window when it can take focus, else as a floating close. | Unchanged | `src/seat.c:shale_focus_fallback` |
 | Last window on the desktop closes | None: the seat focus is cleared. | Unchanged | `src/seat.c:shale_focus_fallback`; `src/tree.c:shale_tree_remove_toplevel` |
-| Desktop switch (IPC, protocol, Overview, group) | The floating window when the desktop's last focus was floating, else its remembered tiled node, else the first leaf, else none. | The monitor that owns the desktop | `src/monitor.c:shale_desktop_focus`, `focus_desktop_window`, `shale_desktop_focus_target` |
+| Desktop switch (IPC, protocol, Overview, group) | The floating window when the desktop's last focus was floating, else its remembered tiled node, else the first leaf, else none. A fullscreen window in front of that node gets the focus instead. | The monitor that owns the desktop | `src/monitor.c:shale_desktop_focus`, `focus_desktop_window`, `shale_desktop_focus_target` |
 | Monitor switch (`monitor -f`, click on empty monitor area) | The window a switch to that monitor's desktop focuses (see desktop switch), else none: an empty monitor clears the seat focus. While the Overview is open or a window is dragged or resized, an empty monitor leaves the focus where it was. | The chosen monitor | `src/monitor.c:shale_monitor_focus`, `focus_monitor_window`; `src/seat.c:server_cursor_button` |
 | Shown desktop moves to another monitor (`desktop -m`) or is swapped (`desktop -s`) | Unchanged when the focused window is still on screen, else the window a switch to the focused monitor's desktop focuses, else none. | Unchanged, unless the focused window is now shown on the other monitor | `src/monitor.c:shale_desktop_move_to_monitor`, `shale_desktop_swap`, `shale_refocus` |
-| Monitor unplug (hand over to the primary or the focused monitor) | Unchanged when the focused window is still on screen, also when a collapse merged it into a shown desktop. Else the window a switch to the focused monitor's desktop focuses, else none. With no output left: none. | The monitor that shows the focused window; else the destination when the leaving monitor was the focused one (a park: a monitor with an output) | `src/monitor.c:shale_refocus`, `shale_monitor_unbind_output` |
+| Monitor unplug (hand over to the primary or the focused monitor) | Unchanged when the focused window is still on screen, also when a collapse merged it into a shown desktop. When a fullscreen window now covers it, that one gets the focus. Else the window a switch to the focused monitor's desktop focuses, else none. With no output left: none. | The monitor that shows the focused window; else the destination when the leaving monitor was the focused one (a park: a monitor with an output) | `src/monitor.c:shale_refocus`, `shale_monitor_unbind_output` |
 | Monitor returns (desktops come home) | The same rule: a focused window still on screen keeps focus, else a window of the focused monitor's desktop, else none. Also after a role reclaim (`group -m`). | The returning monitor, when the focused window moved to it or no other monitor has an output | `src/monitor.c:shale_refocus`, `shale_monitor_restore_home`; `src/workspace_group.c:shale_workspace_role_reclaim` |
 | Workspace group activation | The member desktop of the initiating monitor (else the desktop it shows); the other members are focused first, so this one is last. | The initiating monitor | `src/workspace_group.c:shale_workspace_group_activate`; `src/monitor.c:shale_refocus` |
 | New window, no rule | The new window, when the focused desktop is visible. | Unchanged: the window opens on the focused monitor's desktop. Matches the decision. | `src/surface.c:shale_toplevel_map` (`mapped_from`, `shale_focused_desktop`) |
@@ -364,9 +364,13 @@ would also end a pointer lock. A lookup that waits runs before a press.
 
 A collapse grafts the role desktop's tiled root into the group peer as one split, so the windows
 keep their layout and the peer's windows keep theirs. The return path needs the origin, so the
-subtree root and each moved floating window carry the role and desktop name (`node->home`). They
-are names, not pointers: a monitor or desktop may be gone when the tag is read. When a tagged root
-dissolves because a window closed, the tag moves to the sibling that takes its place. The empty
+subtree root and each moved window carry the role and desktop name (`node->home`). They
+are names, not pointers: a monitor or desktop may be gone when the tag is read. The tag of the root
+keeps the layout and the tag of a window says whose it is: it moves with the window in a swap or a
+rotation, and a window with no tag that opened inside the subtree stays when the subtree goes home.
+When a tagged root dissolves because a window closed, the tag moves to the split that takes its place.
+A reload that gives the role another name renames the tags. A window whose desktop has another name
+by then goes to the desktop that the returning output shows. The empty
 role desktop stays as a guest, so the existing restore path moves it back unchanged.
 
 ## Upstream SceneFX Effects

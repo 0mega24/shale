@@ -862,6 +862,14 @@ void shale_refocus(struct shale_server *server) {
 	struct shale_monitor *m = monitor_showing(server, server->focused_toplevel);
 	if (m != NULL) {
 		server->mon = m;
+		/* A fullscreen window that came to this desktop can cover the focused one. */
+		struct shale_toplevel *cover =
+		    server->focused_toplevel->scratchpad_entry == NULL
+			? shale_toplevel_covered_by(server, server->focused_toplevel)
+			: NULL;
+		if (cover != NULL) {
+			shale_focus_toplevel(cover, shale_toplevel_surface(cover));
+		}
 		return;
 	}
 	if (!monitor_live(server->mon)) {
@@ -1154,7 +1162,8 @@ struct shale_toplevel *shale_desktop_focus_target(struct shale_server *server,
 		}
 	}
 	if (n != NULL && n->client != NULL) {
-		return n->client;
+		struct shale_toplevel *cover = shale_toplevel_covered_by(server, n->client);
+		return cover != NULL ? cover : n->client;
 	}
 	return floating;
 }

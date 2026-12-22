@@ -327,6 +327,9 @@ static struct ipc_response exec_node(struct shale_server *server,
 				return resp_err("node reinsert requires two tiled nodes");
 			}
 			shale_tree_detach_toplevel(server, tl);
+			if (src != dest) {
+				target->home = (struct shale_node_home){0}; /* the user moved it */
+			}
 			dest->focus = other;
 			shale_tree_reattach_toplevel_on_desktop(server, tl, dest);
 			break;

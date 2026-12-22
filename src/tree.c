@@ -215,6 +215,22 @@ int shale_balance_tree(struct shale_node *n) {
 	}
 }
 
+/* The windows of two leaves change places and take their homes along. */
+static void swap_windows(struct shale_node *a, struct shale_node *b) {
+	struct shale_toplevel *client = a->client;
+	a->client = b->client;
+	b->client = client;
+	struct shale_node_home home = a->home;
+	a->home = b->home;
+	b->home = home;
+	if (a->client != NULL) {
+		a->client->node = a;
+	}
+	if (b->client != NULL) {
+		b->client->node = b;
+	}
+}
+
 void shale_circulate_leaves(struct shale_desktop *d, enum shale_circulate_dir dir) {
 	if (d->root == NULL || shale_is_leaf(d->root)) {
 		return;
@@ -236,30 +252,10 @@ void shale_circulate_leaves(struct shale_desktop *d, enum shale_circulate_dir di
 		leaves[i++] = n;
 	}
 
-	if (dir == CIRCULATE_FORWARD) {
-		struct shale_toplevel *carry = leaves[count - 1]->client;
-		for (int j = count - 1; j > 0; j--) {
-			leaves[j]->client = leaves[j - 1]->client;
-			if (leaves[j]->client != NULL) {
-				leaves[j]->client->node = leaves[j];
-			}
-		}
-		leaves[0]->client = carry;
-		if (leaves[0]->client != NULL) {
-			leaves[0]->client->node = leaves[0];
-		}
-	} else {
-		struct shale_toplevel *carry = leaves[0]->client;
-		for (int j = 0; j < count - 1; j++) {
-			leaves[j]->client = leaves[j + 1]->client;
-			if (leaves[j]->client != NULL) {
-				leaves[j]->client->node = leaves[j];
-			}
-		}
-		leaves[count - 1]->client = carry;
-		if (leaves[count - 1]->client != NULL) {
-			leaves[count - 1]->client->node = leaves[count - 1];
-		}
+	/* Each window moves one leaf on, and the last one goes through all of them to the start. */
+	for (int j = 1; j < count; j++) {
+		int k = dir == CIRCULATE_FORWARD ? count - j : j;
+		swap_windows(leaves[k - 1], leaves[k]);
 	}
 
 	free((void *)leaves);
@@ -478,8 +474,9 @@ void shale_unlink_from_tree(struct shale_server *server, struct shale_desktop *d
 	}
 
 	n->parent = NULL;
-	/* The tagged root of a collapsed desktop dissolves: its sibling carries the tag on. */
-	if (p->home.role[0] != '\0' && b->home.role[0] == '\0') {
+	/* The tagged root of a collapsed desktop dissolves: its sibling carries the tag on. A
+	 * window has its own tag, or it opened here. */
+	if (p->home.role[0] != '\0' && b->home.role[0] == '\0' && !shale_is_leaf(b)) {
 		b->home = p->home;
 	}
 	shale_presel_free(server, p);
@@ -1071,15 +1068,12 @@ void shale_tree_swap_clients(struct shale_server *server, struct shale_node *a,
 	struct shale_desktop *desktop_b = shale_node_owning_desktop(server, b);
 	release_receptacle(server, desktop_a, a);
 	release_receptacle(server, desktop_b, b);
-	struct shale_toplevel *ta = a->client;
-	struct shale_toplevel *tb = b->client;
-	a->client = tb;
-	if (tb != NULL) {
-		tb->node = a;
-	}
-	b->client = ta;
-	if (ta != NULL) {
-		ta->node = b;
+	swap_windows(a, b);
+	struct shale_toplevel *ta = b->client;
+	struct shale_toplevel *tb = a->client;
+	if (desktop_a != desktop_b) {
+		memset(&a->home, 0, sizeof(a->home)); /* the user moved them */
+		memset(&b->home, 0, sizeof(b->home));
 	}
 	/* A swap across a shown and a hidden desktop moves the drawn state with the client. */
 	bool rebase = false;

@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """A walk over dock, undock, lid and reload steps with roles, groups and three outputs (shale-h5c).
 After each step every window is there, a window is home when its output is on, a visible one is on its
-screen, the rings are right, super+N shows desktop N of every output, and the focus is valid. One walk
-has no roles and groups."""
+screen, the rings are right, super+N shows desktop N of every output, and the focus is valid. Windows
+that share a desktop also swap, rotate, float, move and get a new neighbour, and each reload gives
+the roles other names. One walk has no roles and groups."""
 import json
 from pathlib import Path
 import random
@@ -19,15 +20,16 @@ HOME = {'L3': (1, '3'), 'P3': (2, '3'), 'P4': (2, '4'), 'S4': (3, '4'), 'F2': (3
 
 
 def config(count, mark, roles):
+    laptop, primary, secondary = (name if count == 4 else f'{name}-b' for name in ROLES)
     names = ', '.join(f'"{n + 1}"' for n in range(count))
-    declared = '''
-for i, name in ipairs({"laptop", "primary", "secondary"}) do
-    role(name, {identity = "unknown:unknown:HEADLESS-" .. i, policy = i == 1 and "park" or "collapse",
-                fallback = i == 3 and "primary" or "laptop"})
+    declared = f'''
+for i, name in ipairs({{"{laptop}", "{primary}", "{secondary}"}}) do
+    role(name, {{identity = "unknown:unknown:HEADLESS-" .. i, policy = i == 1 and "park" or "collapse",
+                fallback = i == 3 and "{primary}" or "{laptop}"}})
 end
 for i = 1, 5 do
     local n = tostring(i)
-    group(n, {laptop = n, primary = n, secondary = n})
+    group(n, {{["{laptop}"] = n, ["{primary}"] = n, ["{secondary}"] = n}})
 end
 ''' if roles else ''
     return f'''
@@ -48,7 +50,7 @@ class Walk:
         self.server = start_shale(self.env, Path(runtime, 'shale.log'))
         self.exist, self.on = [1], {1}  # outputs of the backend, oldest first; the enabled ones
         self.parked = False  # the laptop is off and no output has taken its windows
-        self.clients = []
+        self.clients, self.home = [], dict(HOME)
 
     def ipc(self, *args):
         return subprocess.check_output([self.env['SHALEC_BIN'], *args], env=self.env, text=True)
@@ -90,6 +92,56 @@ class Walk:
         self.server.send_signal(signal.SIGUSR1)
         wait_until(lambda: self.ipc('config', 'easymotion.font').strip() == f'm{self.mark}', 5, 'the reload')
 
+    def shared(self, state='tiled'):
+        """Windows in this state on the focused desktop, when it is on a screen."""
+        windows = [w for w in self.query('--windows') if w['visible'] and w['state'] == state]
+        return [w for w in windows if self.on and w['monitor']['name'] == self.focused()]
+
+    def focused(self):
+        return self.ipc('query', '-M', '-m', 'focused').strip()
+
+    def swap(self):
+        if len(windows := self.shared()) > 1:
+            a, b = self.random.sample(windows, 2)
+            self.steps[-1] += f' {a["app_id"]} {b["app_id"]}'
+            self.ipc('node', a['id'], '-s', b['id'])
+
+    def rotate(self):
+        self.ipc('node', '-C', self.random.choice(('forward', 'backward')))
+
+    def toggle(self):
+        state, to = self.random.choice((('tiled', 'floating'), ('floating', 'tiled')))
+        if windows := self.shared(state):
+            w = self.random.choice(windows)
+            self.steps[-1] += f' {w["app_id"]} {to}'
+            self.ipc('node', w['id'], '-t', to)
+
+    def send(self):
+        """The desktop it goes to is its home from now on."""
+        there = [w for w in self.query('--windows') if self.on and w['monitor']['name'] == self.focused() and
+                 not w['visible'] and w['state'] == 'tiled']
+        if there and (here := self.shared()):
+            w, to = self.random.choice(here), self.random.choice(there)
+            self.steps[-1] += f' {w["app_id"]} {to["app_id"]}'
+            n = next(n for n, m in self.live().items() if m['name'] == self.focused())
+            self.home[w['app_id']] = (n, to['desktop']['name'])
+            self.ipc('node', w['id'], '-n', to['id'])
+            self.shown = to['desktop']['name']
+            self.ipc('group', '-a', self.shown)
+
+    def new(self):
+        """Its home is the desktop it opens on."""
+        app = f'N{len(self.home)}'
+        if self.on and len(self.home) < 9:
+            n = next(n for n, m in self.live().items() if m['name'] == self.focused())
+            self.home[app] = (n, self.shown)
+            self.open(app)
+
+    def open(self, app):
+        self.clients.append(subprocess.Popen([self.env['HEADLESS_CLIENT_BIN']], stdout=subprocess.DEVNULL,
+                                             env=self.env | {'SHALE_HEADLESS_APP_ID': app}))
+        wait_until(lambda: app in [w['app_id'] for w in self.query('--windows') if w['focused']], 5, app)
+
     def step(self):
         moves = [('reload', self.reload)]
         moves += [(f'on {n}', lambda n=n: self.switch(n, True)) for n in self.exist if n not in self.on]
@@ -99,6 +151,9 @@ class Walk:
             moves += [('plug', self.plug)] * 2
         if self.exist:
             moves += [('unplug', self.unplug)] * 2
+        if self.roles:
+            moves += [('swap', self.swap), ('rotate', self.rotate), ('float', self.toggle), ('new', self.new),
+                      ('send', self.send)]
         name, move = self.random.choice(moves)
         self.steps.append(name)
         move()
@@ -116,13 +171,14 @@ class Walk:
             if self.roles:
                 self.steps.append(f'super+{number}')
                 self.ipc('group', '-a', number)
+                self.shown = number
                 self.check_windows(number)
 
     def check_windows(self, shown):
         windows, live = {w['app_id']: w for w in self.query('--windows')}, self.live()
-        assert windows.keys() == HOME.keys(), f'windows {sorted(windows)}'
+        assert windows.keys() == self.home.keys(), f'windows {sorted(windows)}'
         names = [m['name'] for m in live.values()]
-        for app, (n, desktop) in HOME.items():
+        for app, (n, desktop) in self.home.items():
             w = windows[app]
             where = f'{app} is on {w["monitor"]["name"]}/{w["desktop"]["name"]}, visible {w["visible"]}'
             if n in live:
@@ -150,9 +206,7 @@ class Walk:
         self.plug()
         for app, (n, desktop) in HOME.items():
             self.ipc('desktop', '-f', f'{self.live()[n]["name"]}/{desktop}')
-            self.clients.append(subprocess.Popen([self.env['HEADLESS_CLIENT_BIN']], stdout=subprocess.DEVNULL,
-                                                 env=self.env | {'SHALE_HEADLESS_APP_ID': app}))
-            wait_until(lambda: app in [w['app_id'] for w in self.query('--windows') if w['focused']], 5, app)
+            self.open(app)
             if app.startswith('F'):
                 self.ipc('node', '-t', 'floating')
         for x in (7100, 7040):  # a floating window keeps its place on an output that moves
@@ -160,6 +214,14 @@ class Walk:
             self.ipc('monitor', 'HEADLESS-3', '--pos', f'{x},0')
             assert self.live()[3]['rectangle']['x'] == x and self.offset('F2', 3) == before, \
                 f'F2 was at {before} of its output, is at {self.offset("F2", 3)}'
+        if self.roles:  # a fullscreen window that merges covers the focused one, so it gets the focus
+            ids = {w['app_id']: w['id'] for w in self.query('--windows')}
+            self.ipc('node', ids['F2'], '-t', 'fullscreen')
+            self.ipc('node', ids['FP'], '-f')
+            self.unplug()
+            assert [w['app_id'] for w in self.query('--windows') if w['focused']] == ['F2'], 'F2 has no focus'
+            self.ipc('node', '-t', 'floating')
+            self.plug()
         self.check()
         for _ in range(STEPS):
             self.step()

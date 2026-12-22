@@ -442,6 +442,24 @@ static bool transient_child_of(struct shale_toplevel *child, struct shale_toplev
 	}
 	return false;
 }
+
+struct shale_toplevel *shale_toplevel_covered_by(struct shale_server *server,
+						 struct shale_toplevel *toplevel) {
+	struct shale_desktop *d = toplevel->floating_entry != NULL
+				      ? toplevel->floating_entry->desktop
+				      : shale_node_owning_desktop(server, toplevel->node);
+	struct shale_floating_entry *entry;
+	wl_list_for_each_reverse(entry, &server->floating.entries, link) {
+		struct shale_toplevel *top = entry->toplevel;
+		if (entry->desktop != d || top->node == NULL ||
+		    top->node->state != NODE_FULLSCREEN || (top->node->flags & NODE_FLAG_HIDDEN)) {
+			continue;
+		}
+		return top == toplevel || transient_child_of(toplevel, top) ? NULL : top;
+	}
+	return NULL;
+}
+
 static void raise_transient_children(struct shale_server *server, struct shale_toplevel *parent,
 				     unsigned depth) {
 	if (depth >= 64) {

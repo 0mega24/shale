@@ -198,7 +198,8 @@ static void run(const struct row *row, int first, bool stranger) {
 
 /* shale-y9w.17: a collapse merges each desktop that shares a group with a desktop of the fallback
  * into it as one subtree; the replug takes back what still carries the tag. */
-static void run_merge(void) {
+enum then { REPLUG, RENAME_REPLUG, RECLAIM };
+static void run_merge(enum then then) {
 	static const struct row row = {"merge", ROLE_POLICY_COLLAPSE, "main"};
 	static const char roles_1[2][64] = {"main", "side"};
 	static const char desks_1[2][64] = {"1", "1"};
@@ -252,6 +253,17 @@ static void run_merge(void) {
 	CHECK(shale_node_owning_desktop(&s, t[5].node) == main3);
 	CHECK(shale_tree_move_toplevel_to_desktop(&s, &t[5], main9));
 
+	if (then == RECLAIM) {
+		CHECK(shale_workspace_role_reclaim(&s, "side", m[0], NULL, 0));
+		CHECK(shale_model_check(&s));
+		CHECK(shale_node_owning_desktop(&s, t[1].node) == side1);
+		CHECK(shale_node_owning_desktop(&s, t[0].node) == main1);
+		teardown_server(&s);
+		return;
+	}
+	if (then == RENAME_REPLUG) {
+		snprintf(side1->name, sizeof(side1->name), "x");
+	}
 	out[1] = (struct shale_output){0};
 	m[1] = plug(&s, &row, &out[1], 1);
 	CHECK(shale_model_check(&s));
@@ -266,7 +278,9 @@ static void run_merge(void) {
 }
 
 int main(void) {
-	run_merge();
+	run_merge(REPLUG);
+	run_merge(RENAME_REPLUG);
+	run_merge(RECLAIM);
 	for (size_t r = 0; r < sizeof(rows) / sizeof(rows[0]); r++) {
 		for (int first = 0; first < 2; first++) {
 			for (int stranger = 0; stranger < 2; stranger++) {

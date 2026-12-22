@@ -1061,14 +1061,16 @@ looks up its role and branches by policy:
   group with a desktop of that destination is merged into it: its tiled
   windows become one subtree next to the destination desktop's windows, its
   floating windows move over, and the empty desktop stays as a hidden guest.
-  The subtree root and each moved floating window keep the role and desktop
+  The subtree root and each moved window keep the role and desktop
   name they came from. The role is marked collapsed with
   the destination's monitor id recorded, and `server_new_output()`
   automatically restores those desktops back by identity the moment the
   original monitor reconnects — no manual step required. Then every window
   that still carries a merged desktop's name returns to it, with the subtree
-  layout; windows moved elsewhere in the meantime stay. `group -m` forgets
-  these names, so nothing returns later.
+  layout, also after a swap, a rotation or a change to floating; windows
+  moved to another desktop in the meantime stay, and so do windows that
+  opened next to them. `group -m` returns them to the role's desktops on
+  the given monitor and forgets these names.
 - `move_to_fallback`: identical splice onto the destination monitor, but
   the role is *not* auto-restored on reconnect — the desktops stay on the
   fallback monitor until explicitly reclaimed with
