@@ -142,6 +142,37 @@ def over_fullscreen():
     return good
 
 
+def maximizes():
+    """An X11 window that asks for maximize stays tiled, before and after its map. A floating one gets it, until
+    the user sets a state (shale-qxry)."""
+    clients = {'P': spawn('P')}
+    go = [os.path.join(session.env['XDG_RUNTIME_DIR'], name) for name in ('go-1', 'go-2')]
+    client, log = session.start(
+        [session.env['X11_CLIENT_BIN'], 'name', 'Q', 'maximized', 'map', 'maximized-is', 'off', 'maximize', 'name',
+         'Q2', 'maximized-is', 'off', 'wait-file', go[0], 'maximize', 'maximized-is', 'on', 'wait-file', go[1],
+         'maximized-is', 'off', 'press'], 'Q')
+
+    def box():
+        return tuple(windows()['Q2']['rectangle'].values())
+    try:
+        session.wait(lambda: 'Q2' in windows())  # it is after the requests
+        tile = (640, 0, 640, 720)
+        for steps, state, want in ((2, None, tile), (3, 'floating', (0, 0, WIDTH, HEIGHT)), (4, 'tiled', tile)):
+            if state:
+                ipc('node', windows()['Q2']['id'], '-t', state)
+                open(go[steps - 3], 'w').close()
+            session.wait(lambda: log.read_text().count('step maximized-is') == steps)
+            assert box() == want, (state, box())
+        good = True
+    except AssertionError as error:
+        print(f'FAIL: an X11 window that maximizes itself: {error} {log.read_text()}', file=sys.stderr)
+        good = False
+    client.kill()
+    session.wait(lambda: not {'Q', 'Q2'} & set(windows()))
+    close(clients)
+    return good
+
+
 def menu_gone():
     """An X11 menu had the keyboard and closes while a launcher has it: the launcher must not give the
     keyboard back to the menu (shale-wkqx). The sanitizer build finds the read of the freed window."""
@@ -234,6 +265,7 @@ with session:
     ok &= fades()
     ok &= below_closed()
     ok &= over_fullscreen()
+    ok &= maximizes()
     menu_gone()
     for title in 'TNDA':
         spawn(title)

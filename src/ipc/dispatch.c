@@ -440,6 +440,9 @@ static struct ipc_response exec_node(struct shale_server *server,
 			if (tl == NULL) {
 				return resp_err("target has no client");
 			}
+			if (tl->maximized) {
+				shale_toplevel_set_maximized(tl, false);
+			}
 			enum shale_node_state want = (enum shale_node_state)act->ivalue;
 			enum shale_node_state cur = target->state;
 			if (want == NODE_FULLSCREEN && cur == NODE_FULLSCREEN) {

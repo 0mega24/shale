@@ -231,25 +231,6 @@ try:
             node(app if state else gone, '-t', 'tiled')
             check(f'{app} {state or "closed"} during a resize', layout()['A'][2], width)
 
-    # A maximized window has no space. Restored under its fullscreen it has, at once.
-    fresh()
-    close('A')
-    spawn('M', SHALE_HEADLESS_POINTER='maximize')
-    tiled = layout()
-    x, y, width, height = tiled['M']
-    click = (f'move {x + width // 2} {y + height // 2} 3840 720', 'button 1', 'button 0')
-    pointer(*click)
-    wait_until(lambda: any(layout()[a] != tiled[a] for a in 'BC'), 5, 'maximize')
-    node('M', '-t', 'fullscreen')
-    pointer(*click)
-    try:
-        wait_until(lambda: {a: layout()[a] for a in 'BC'} == {a: tiled[a] for a in 'BC'}, 2, 'restore')
-    except AssertionError:
-        check('restored under fullscreen', layout(), tiled)
-    node('M', '-t', 'tiled')
-    check('restored and tiled', layout(), tiled)
-    close('M')
-
     # A desktop with only places is empty: a new window gets all of it.
     for app in list(clients):
         close(app)

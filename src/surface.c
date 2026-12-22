@@ -2240,9 +2240,12 @@ void shale_toplevel_map(struct shale_toplevel *toplevel) {
 	} else if (shale_rule_match_state(toplevel->server, toplevel, "fullscreen")) {
 		shale_tree_set_fullscreen(toplevel->server, toplevel, true);
 	}
-	if (toplevel->xdg_toplevel && toplevel->xdg_toplevel->requested.maximized) {
-		toplevel->maximized = false;
-		shale_toplevel_set_maximized(toplevel, true);
+	struct wlr_xwayland_surface *x = toplevel->xwayland_surface;
+	toplevel->maximized = false;
+	if (x != NULL
+		? x->maximized_horz || x->maximized_vert
+		: toplevel->xdg_toplevel != NULL && toplevel->xdg_toplevel->requested.maximized) {
+		shale_toplevel_request_maximized(toplevel, !floating); /* the rule decides */
 	}
 	if (toplevel->xdg_toplevel != NULL && toplevel->xdg_toplevel->requested.fullscreen) {
 		apply_requested_fullscreen(toplevel);
@@ -2559,7 +2562,7 @@ static void xdg_toplevel_request_resize(struct wl_listener *listener, void *data
 static void xdg_toplevel_request_maximize(struct wl_listener *listener, void *data) {
 	(void)data;
 	struct shale_toplevel *top = wl_container_of(listener, top, request_maximize);
-	shale_toplevel_set_maximized(top, top->xdg_toplevel->requested.maximized);
+	shale_toplevel_request_maximized(top, top->xdg_toplevel->requested.maximized);
 	if (top->xdg_toplevel->base->initialized) {
 		wlr_xdg_surface_schedule_configure(top->xdg_toplevel->base);
 	}
