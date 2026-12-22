@@ -565,6 +565,20 @@ with tempfile.TemporaryDirectory(prefix='shale-protocols-') as runtime:
             windows = json.loads(ipc('query', '--windows'))
             target = next(w for w in windows if w['app_id'] == 'desktop-protocol-test')
             assert target['state'] == 'floating', target
+            # Its desktop leaves the screen in the drag; a cancel takes the window back there.
+            owner = target['desktop']['name']
+            ipc('monitor', 'HEADLESS-1', '-a', 'drag-away')
+            client.stdin.write('toplevel-drag-cancel\n')
+            client.stdin.flush()
+            wait_for(client, client_log, 'drag-held')
+            ipc('desktop', '-f', 'drag-away')
+            command('toplevel-drag-cancel')
+            def dragged():
+                return next(w for w in json.loads(ipc('query', '--windows')) if w['id'] == target['id'])
+            wait_until(lambda: dragged()['desktop']['name'] == owner and not dragged()['visible'],
+                       2, dragged)
+            ipc('desktop', '-f', owner)
+            assert dragged()['visible'], dragged()
         if case in ('all', 'drag-drop'):
             command('drag-drop')
         if case == 'drag-invalid':

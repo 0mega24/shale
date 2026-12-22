@@ -73,6 +73,10 @@ static void stop_move(struct toplevel_drag *entry, bool cancelled) {
 		} else {
 			if (desktop && top->floating_entry) {
 				top->floating_entry->desktop = desktop;
+				shale_toplevel_set_visible(
+				    top, desktop->monitor != NULL &&
+					     desktop->monitor->desk == desktop &&
+					     !(top->node->flags & NODE_FLAG_HIDDEN));
 			}
 			shale_toplevel_apply_outer_box_immediate(top, entry->original_box);
 			if (entry->original_state == NODE_FULLSCREEN) {
