@@ -1211,6 +1211,9 @@ bool shale_desktop_swap(struct shale_server *server, struct shale_desktop *a,
 	if (mb != ma) {
 		shale_tree_relayout_monitor(server, mb);
 	}
+	if (ma->desk == b || mb->desk == a) {
+		shale_refocus(server);
+	}
 	return true;
 }
 
