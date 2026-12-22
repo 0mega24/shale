@@ -98,6 +98,7 @@ for rc_policy in park collapse move_to_fallback; do
 		[ "$rc_policy" = park ] && rc_home=$rc_side # it stays on its own parked monitor
 		wait_until "$rc_tag: window hidden after the unplug" 5 rc_is RcSide "0 $rc_home"
 		[ -n "$(rc_state RcMain)" ] || fail "$rc_tag: RcMain lost"
+		wait_until "$rc_tag: focus after the unplug" 3 focus_valid
 		if [ "$rc_policy" = park ]; then
 			# A parked monitor has no screen: focus on it is rejected.
 			"$SHALEC_BIN" monitor -f "$rc_side" 2>/dev/null &&
@@ -117,6 +118,7 @@ for rc_policy in park collapse move_to_fallback; do
 		rc_want="1 $rc_side"
 		[ "$rc_policy" = move_to_fallback ] && rc_want="0 $rc_side"
 		wait_until "$rc_tag: window back on the side monitor" 5 rc_is RcSide "$rc_want"
+		wait_until "$rc_tag: focus after the return" 3 focus_valid
 	done
 done
 

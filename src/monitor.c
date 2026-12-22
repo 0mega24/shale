@@ -508,16 +508,28 @@ bool shale_monitor_reorder_desktops(struct shale_monitor *m, const char names[][
 	return true;
 }
 
+static void focus_desktop_window(struct shale_server *server, struct shale_desktop *d);
+static void clear_keyboard_focus(struct shale_server *server);
+
+/* Focus a window of the focused monitor's desktop, or none. */
+static void focus_monitor_window(struct shale_server *server) {
+	if (server->mon->desk != NULL) {
+		focus_desktop_window(server, server->mon->desk);
+	} else {
+		clear_keyboard_focus(server);
+	}
+}
+
 bool shale_monitor_focus(struct shale_server *server, struct shale_monitor *m) {
 	/* A parked or suspended monitor has no screen: focus there would hide new windows. */
 	if (m == NULL || m->output == NULL) {
 		return false;
 	}
 	server->mon = m;
-	if (m->desk != NULL && m->desk->focus != NULL && m->desk->focus->client != NULL &&
-	    !(m->desk->focus->flags & NODE_FLAG_HIDDEN)) {
-		shale_focus_toplevel(m->desk->focus->client,
-				     shale_toplevel_surface(m->desk->focus->client));
+	/* An open Overview or a grabbed window keeps the keyboard when m has no window for it. */
+	bool busy = server->overview.active || server->cursor_mode != SHALE_CURSOR_PASSTHROUGH;
+	if (!busy || (m->desk != NULL && shale_desktop_focus_target(server, m->desk) != NULL)) {
+		focus_monitor_window(server);
 	}
 	shale_tree_relayout_monitor(server, m);
 	return true;
@@ -663,45 +675,57 @@ void shale_monitor_update_desktop_ownership(struct shale_server *server, struct 
 	}
 }
 
-static void focus_desktop_window(struct shale_server *server, struct shale_desktop *d);
-static void clear_keyboard_focus(struct shale_server *server);
-
-/* Focus a window of the focused monitor's desktop, or none. */
-static void focus_monitor_window(struct shale_server *server) {
-	if (server->mon->desk != NULL) {
-		focus_desktop_window(server, server->mon->desk);
-	} else {
-		clear_keyboard_focus(server);
-	}
+/* A suspended monitor counts as live: its output comes back when the session resumes. */
+static bool monitor_live(const struct shale_monitor *m) {
+	return m != NULL && (m->output != NULL || m->session_suspended);
 }
 
-/* Parked windows have no screen: hide them, and move focus and new windows to a live monitor. */
-static void park_monitor(struct shale_server *server, struct shale_monitor *m) {
-	struct shale_toplevel *t = server->focused_toplevel;
-	bool had_focus = server->mon == m || (t != NULL && shale_toplevel_monitor(server, t) == m);
-	shale_workspace_role_park(server, m);
-	for (struct shale_desktop *d = m->desk_head; d != NULL; d = d->next) {
-		set_desktop_visible(server, d, false);
+/* The live monitor that shows t, or NULL. */
+static struct shale_monitor *monitor_showing(struct shale_server *server,
+					     struct shale_toplevel *t) {
+	if (t == NULL) {
+		return NULL;
 	}
-	if (!had_focus) {
+	struct shale_monitor *m = NULL;
+	struct shale_desktop *d = t->floating_entry != NULL
+				      ? t->floating_entry->desktop
+				      : shale_node_owning_desktop(server, t->node);
+	if (t->scratchpad_entry != NULL) {
+		struct wlr_box box = t->scratchpad_box;
+		m = shale_monitor_at(server, box.x + box.width / 2.0, box.y + box.height / 2.0);
+	} else if (d != NULL && d->monitor != NULL && d->monitor->desk == d &&
+		   !(t->node->flags & NODE_FLAG_HIDDEN)) {
+		m = d->monitor;
+	}
+	return monitor_live(m) ? m : NULL;
+}
+
+void shale_refocus(struct shale_server *server) {
+	struct shale_monitor *m = monitor_showing(server, server->focused_toplevel);
+	if (m != NULL) {
+		server->mon = m;
 		return;
 	}
-	struct shale_monitor *live = shale_monitor_fallback(server, m);
-	if (live == NULL || live->output == NULL) {
+	if (!monitor_live(server->mon)) {
+		m = shale_monitor_fallback(server, server->mon);
+		if (m != NULL && m->output != NULL) {
+			server->mon = m;
+		}
+	}
+	/* Without a focused window, a focused surface is a layer surface: it keeps the keyboard. */
+	if (server->seat == NULL || (server->focused_toplevel == NULL &&
+				     server->seat->keyboard_state.focused_surface != NULL)) {
+		return;
+	}
+	if (server->mon == NULL || server->mon->output == NULL) {
 		clear_keyboard_focus(server);
-		return;
+	} else {
+		focus_monitor_window(server);
 	}
-	if (server->mon == m) {
-		server->mon = live;
-	}
-	focus_monitor_window(server);
 }
 
 void shale_monitor_hand_over(struct shale_server *server, struct shale_monitor *m,
 			     struct shale_monitor *dest, bool restorable) {
-	/* Before the migration: a moved floating window resolves to dest afterwards. */
-	struct shale_toplevel *t = server->focused_toplevel;
-	bool had_focus = server->mon == m || (t != NULL && shale_toplevel_monitor(server, t) == m);
 	struct shale_desktop *visible = m->desk;
 	migrate_floating_toplevels(server, m, dest);
 	/* After the migration, which shows the floating windows it moves. */
@@ -736,19 +760,9 @@ void shale_monitor_hand_over(struct shale_server *server, struct shale_monitor *
 	m->desk_head = NULL;
 	m->desk_tail = NULL;
 	shale_tree_relayout_monitor(server, dest);
-
-	if (!had_focus) {
-		return;
-	}
 	if (server->mon == m) {
 		server->mon = dest;
 	}
-	/* A parked or suspended dest has no screen to focus on. */
-	if (dest->output == NULL) {
-		clear_keyboard_focus(server);
-		return;
-	}
-	focus_monitor_window(server);
 }
 
 static bool has_guest_from(struct shale_server *server, const struct shale_monitor *home) {
@@ -767,8 +781,6 @@ static bool has_guest_from(struct shale_server *server, const struct shale_monit
 
 void shale_monitor_take_desktops(struct shale_server *server, struct shale_monitor *m,
 				 const char *home, const char *role) {
-	struct shale_toplevel *t = server->focused_toplevel;
-	struct shale_monitor *t_mon = shale_toplevel_monitor(server, t);
 	struct shale_desktop *visible = NULL;
 	for (struct shale_monitor *src = server->mon_head; src != NULL; src = src->next) {
 		if (src == m) {
@@ -807,14 +819,6 @@ void shale_monitor_take_desktops(struct shale_server *server, struct shale_monit
 	}
 	shale_monitor_update_desktop_ownership(server, m);
 	shale_tree_relayout_monitor(server, m);
-	if (t != NULL && t_mon != m && shale_toplevel_monitor(server, t) == m) {
-		if (t->scene_tree != NULL && t->scene_tree->node.enabled &&
-		    !shale_toplevel_hiding(t)) {
-			server->mon = m;
-		} else {
-			focus_monitor_window(server);
-		}
-	}
 }
 
 void shale_monitor_restore_home(struct shale_server *server, struct shale_monitor *m) {
@@ -830,28 +834,29 @@ void shale_monitor_restore_home(struct shale_server *server, struct shale_monito
 		}
 		shale_monitor_take_desktops(server, m, m->identity, NULL);
 	}
-	if (m->role[0] == '\0') {
-		return;
+	struct shale_monitor_role *role = NULL;
+	if (m->role[0] != '\0') {
+		role = shale_monitor_role_find_by_name(server, m->role);
 	}
-	struct shale_monitor_role *role = shale_monitor_role_find_by_name(server, m->role);
 	if (role != NULL && shale_monitor_role_get_policy(role) == ROLE_POLICY_COLLAPSE) {
 		shale_workspace_role_restore(server, role, m);
 	}
+	shale_refocus(server);
 }
 
-void shale_monitor_unbind_output(struct shale_server *server, struct shale_monitor *m) {
-	if (m == NULL) {
-		return;
-	}
-
-	/* Every path below, also a collapse with no destination, leaves m without the output. */
-	m->output = NULL;
+/* Park m, or give its desktops to another monitor and free it. */
+static void release_monitor(struct shale_server *server, struct shale_monitor *m) {
 	if (m->role[0] != '\0') {
 		struct shale_monitor_role *role = shale_monitor_role_find_by_name(server, m->role);
 		if (role != NULL) {
 			switch (shale_monitor_role_get_policy(role)) {
 			case ROLE_POLICY_PARK:
-				park_monitor(server, m);
+				shale_workspace_role_park(server, m);
+				/* Parked windows have no screen. */
+				for (struct shale_desktop *d = m->desk_head; d != NULL;
+				     d = d->next) {
+					set_desktop_visible(server, d, false);
+				}
 				return;
 			case ROLE_POLICY_COLLAPSE:
 				shale_workspace_role_collapse(server, m, false);
@@ -881,6 +886,16 @@ void shale_monitor_unbind_output(struct shale_server *server, struct shale_monit
 	shale_monitor_hand_over(server, m, dest, true);
 	shale_monitor_unlink(server, m);
 	free(m);
+}
+
+void shale_monitor_unbind_output(struct shale_server *server, struct shale_monitor *m) {
+	if (m == NULL) {
+		return;
+	}
+	/* Every release, also a collapse with no destination, leaves m without the output. */
+	m->output = NULL;
+	release_monitor(server, m);
+	shale_refocus(server);
 }
 
 bool shale_monitor_swap_desktops(struct shale_server *server, struct shale_monitor *a,

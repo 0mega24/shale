@@ -241,11 +241,11 @@ static void test_collapse_without_destination(void) {
 	struct fixture f;
 	fixture_init(&f, ROLE_POLICY_COLLAPSE);
 	struct shale_server *s = &f.server;
-	s->mon = f.b; /* The unit server has no seat to move the focus with. */
+	s->mon = f.a;
 	shale_monitor_unbind_output(s, f.a);
 	shale_monitor_unbind_output(s, f.c);
 	shale_monitor_unbind_output(s, f.b);
-	CHECK(s->mon_head == f.b && f.b->output == NULL);
+	CHECK(s->mon_head == f.b && s->mon == f.b && f.b->output == NULL);
 	fixture_finish(&f);
 }
 

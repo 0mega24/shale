@@ -84,6 +84,17 @@ static bool in_list(struct shale_server *s, struct shale_monitor *want) {
 	return false;
 }
 
+/* The focused monitor is in the list, and has an output when any monitor has one. */
+static void check_focused_monitor(struct shale_server *s) {
+	CHECK(s->mon != NULL && in_list(s, s->mon));
+	if (s->mon == NULL) {
+		return;
+	}
+	for (struct shale_monitor *m = s->mon_head; m != NULL; m = m->next) {
+		CHECK(m->output == NULL || s->mon->output != NULL);
+	}
+}
+
 /* The policy of both roles; NO_ROLE leaves the monitors without a role. */
 enum { NO_ROLE = -1 };
 
@@ -139,16 +150,16 @@ static void run(const struct row *row, int first, bool stranger) {
 		m[i] = plug(&s, row, &out[i], i);
 		add_window(&s, &t[i], m[i]);
 	}
-	s.mon = m[1 - first]; /* The unit server has no seat to move the focus with. */
+	s.mon = m[first];
 	CHECK(shale_model_check(&s));
 
 	int order[2] = {first, 1 - first};
 	for (int k = 0; k < 2; k++) {
 		shale_monitor_unbind_output(&s, out[order[k]].monitor);
 		CHECK(shale_model_check(&s));
+		check_focused_monitor(&s);
 	}
-	/* The placeholder: a focused monitor in the list, no output anywhere, every client kept. */
-	CHECK(s.mon_head != NULL && s.mon != NULL && in_list(&s, s.mon));
+	/* The placeholder: no output anywhere, every client kept. */
 	for (struct shale_monitor *p = s.mon_head; p != NULL; p = p->next) {
 		CHECK(p->output == NULL);
 	}
@@ -157,10 +168,10 @@ static void run(const struct row *row, int first, bool stranger) {
 		CHECK(tm != NULL && in_list(&s, tm));
 	}
 
-	s.mon = NULL; /* The unit server has no seat to move the focus with. */
 	if (stranger) {
 		struct shale_monitor *c = plug(&s, row, &out[2], 2);
 		CHECK(shale_model_check(&s));
+		check_focused_monitor(&s);
 		/* shale-lee: the only live monitor takes every client of the placeholders. */
 		for (int i = 0; i < 2; i++) {
 			CHECK(shale_toplevel_monitor(&s, &t[i]) == c);
@@ -170,6 +181,7 @@ static void run(const struct row *row, int first, bool stranger) {
 	for (int k = 0; k < 2; k++) {
 		plug(&s, row, &out[order[k]], order[k]);
 		CHECK(shale_model_check(&s));
+		check_focused_monitor(&s);
 	}
 	/* Every client is on a monitor with an output again. */
 	for (int i = 0; i < 2; i++) {

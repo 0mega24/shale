@@ -1225,20 +1225,22 @@ bool shale_monitor_reset_desktops(struct shale_server *server, struct shale_moni
 bool shale_monitor_reorder_desktops(struct shale_monitor *m, const char names[][64], int name_count,
 				    char *err, size_t errlen);
 bool shale_monitor_focus(struct shale_server *server, struct shale_monitor *m);
+/* The last step of a hotplug or group change. A focused window still on screen keeps the keyboard
+ * and its monitor is the focused one; else a live monitor is, with a window it shows or none. */
+void shale_refocus(struct shale_server *server);
 bool shale_monitor_swap_desktops(struct shale_server *server, struct shale_monitor *a,
 				 struct shale_monitor *b, char *err, size_t errlen);
 void shale_monitor_unbind_output(struct shale_server *server, struct shale_monitor *m);
 /* Each desktop of m belongs to m; only m->desk is shown. */
 void shale_monitor_update_desktop_ownership(struct shale_server *server, struct shale_monitor *m);
-/* Move m's whole ring onto the end of dest's as hidden guests: keep m's floating windows on dest
- * and move focus off m. restorable tags each untagged desktop with m as its home. The caller
- * unlinks and frees m. */
+/* Move m's whole ring onto the end of dest's as hidden guests and keep m's floating windows on
+ * dest. restorable tags each untagged desktop with m as its home. The caller unlinks and frees m,
+ * then calls shale_refocus. */
 void shale_monitor_hand_over(struct shale_server *server, struct shale_monitor *m,
 			     struct shale_monitor *dest, bool restorable);
 /* Move the desktops of other monitors whose home is `home` or whose role is `role` (NULL: no
- * match) onto m in ring order. Each source shows a desktop again, m relayouts, and a focused
- * window that m hides gives focus to the focused monitor. With `home`, m shows the desktop it
- * showed when it left. */
+ * match) onto m in ring order. Each source shows a desktop again and m relayouts. With `home`, m
+ * shows the desktop it showed when it left. The caller calls shale_refocus. */
 void shale_monitor_take_desktops(struct shale_server *server, struct shale_monitor *m,
 				 const char *home, const char *role);
 /* Bring back the desktops whose home is m, drop m's empty desktops, and end m's role collapse. */
@@ -1492,10 +1494,10 @@ void shale_tablet_finish(struct shale_server *server);
 /* Moves focus off a window that is leaving view to the most recently focused
  * visible window on the focused workspace, or clears keyboard focus. */
 void shale_focus_fallback(struct shale_server *server, struct shale_toplevel *leaving);
-/* Most recent tiled window of the history on the desktop that can take focus. */
-struct shale_toplevel *shale_focus_history_tiled(struct shale_server *server,
-						 struct shale_desktop *desktop,
-						 struct shale_toplevel *leaving);
+/* Most recent window of the history on the desktop that can take focus. */
+struct shale_toplevel *shale_focus_history(struct shale_server *server,
+					   struct shale_desktop *desktop,
+					   struct shale_toplevel *leaving, bool tiled_only);
 void shale_focus_toplevel(struct shale_toplevel *toplevel, struct wlr_surface *surface);
 void shale_reset_cursor_mode(struct shale_server *server);
 /* Gives pointer focus to the surface under the cursor after the scene changed

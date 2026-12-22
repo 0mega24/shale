@@ -405,6 +405,7 @@ if wayland_client.found()
     'contract_restart': ['wm_restart_hard'],
     'focus_close_history': ['focus_close_history'],
     'focus_background_close': ['focus_background_close'],
+    'focus_monitor_switch': ['focus_monitor_switch'],
     'reload_keeps_collapse': ['reload_keeps_collapse'],
     'hotplug_names': ['hotplug_names'],
     'hotplug_merge': ['hotplug_merge'],

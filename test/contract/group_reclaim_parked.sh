@@ -47,6 +47,7 @@ else:
 	wait_until "group_reclaim_parked: base does not show rs1" 3 rp_windows guest
 	"$SHALEC_BIN" group -m reclaim-side "$rp_target_identity" || fail "group_reclaim_parked: group -m failed"
 	wait_until "group_reclaim_parked: windows after reclaim" 3 rp_windows reclaimed
+	wait_until "group_reclaim_parked: focus after reclaim" 3 focus_valid
 
 	kill "$CLIENT_PID" "$CLIENT_PID2" 2>/dev/null
 	wait "$CLIENT_PID" "$CLIENT_PID2" 2>/dev/null

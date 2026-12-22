@@ -485,7 +485,7 @@ void shale_unlink_from_tree(struct shale_server *server, struct shale_desktop *d
 	free(p);
 
 	if (d->focus == n) {
-		struct shale_toplevel *recent = shale_focus_history_tiled(server, d, n->client);
+		struct shale_toplevel *recent = shale_focus_history(server, d, n->client, true);
 		d->focus = recent != NULL ? recent->node : shale_first_extrema(b);
 	}
 }
@@ -677,8 +677,11 @@ void shale_tree_remove_toplevel(struct shale_server *server, struct shale_toplev
 	emit_node_remove(server, d, removed_id);
 	shale_tree_relayout_monitor(server, d->monitor);
 	if (removed_focus && d->monitor != NULL && d->monitor->desk == d) {
-		/* The last tiled window can leave only floating windows to inherit focus. */
-		struct shale_toplevel *target = shale_desktop_focus_target(server, d);
+		/* Windows that never had focus are not in the history. */
+		struct shale_toplevel *target = shale_focus_history(server, d, toplevel, false);
+		if (target == NULL) {
+			target = shale_desktop_focus_target(server, d);
+		}
 		if (target != NULL) {
 			shale_focus_toplevel(target, shale_toplevel_surface(target));
 		}

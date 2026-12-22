@@ -357,6 +357,7 @@ struct shale_desktop *shale_desktop_find_by_id(struct shale_server *server, uint
 
 /* Record a successful focus on the window's desktop, so a desktop switch can return to it. */
 void shale_desktop_note_focus(struct shale_server *server, struct shale_toplevel *toplevel) {
+	shale_history_add(toplevel->node);
 	if (toplevel->node != NULL && toplevel->floating_entry == NULL) {
 		struct shale_desktop *d = shale_node_owning_desktop(server, toplevel->node);
 		if (d == NULL) {
@@ -368,7 +369,6 @@ void shale_desktop_note_focus(struct shale_server *server, struct shale_toplevel
 		if (d != NULL) {
 			d->focus = toplevel->node;
 			d->focus_floating = false;
-			shale_history_add(toplevel->node);
 		}
 	} else if (toplevel->floating_entry != NULL) {
 		if (toplevel->floating_entry->desktop != NULL) {
@@ -573,6 +573,7 @@ struct fallback_search {
 	struct shale_server *server;
 	struct shale_toplevel *leaving;
 	struct shale_desktop *desktop;
+	bool tiled_only;
 	struct shale_toplevel *found;
 };
 
@@ -587,15 +588,19 @@ static void fallback_visit(struct shale_node *n, void *data) {
 	if (search->found != NULL || !fallback_candidate(search, n->client)) {
 		return;
 	}
-	if (shale_node_owning_desktop(search->server, n) == search->desktop) {
+	struct shale_floating_entry *floating = n->client->floating_entry;
+	struct shale_desktop *owner =
+	    floating != NULL ? floating->desktop : shale_node_owning_desktop(search->server, n);
+	if (owner == search->desktop && (floating == NULL || !search->tiled_only)) {
 		search->found = n->client;
 	}
 }
 
-struct shale_toplevel *shale_focus_history_tiled(struct shale_server *server,
-						 struct shale_desktop *desktop,
-						 struct shale_toplevel *leaving) {
-	struct fallback_search search = {.server = server, .leaving = leaving, .desktop = desktop};
+struct shale_toplevel *shale_focus_history(struct shale_server *server,
+					   struct shale_desktop *desktop,
+					   struct shale_toplevel *leaving, bool tiled_only) {
+	struct fallback_search search = {
+	    .server = server, .leaving = leaving, .desktop = desktop, .tiled_only = tiled_only};
 	shale_history_for_each(fallback_visit, &search);
 	return search.found;
 }
@@ -626,7 +631,7 @@ void shale_focus_fallback(struct shale_server *server, struct shale_toplevel *le
 		search.found = parent;
 	}
 	if (search.found == NULL && search.desktop != NULL) {
-		search.found = shale_focus_history_tiled(server, search.desktop, leaving);
+		search.found = shale_focus_history(server, search.desktop, leaving, false);
 		/* Focus moves floating entries to the tail: newest last. */
 		struct shale_floating_entry *entry;
 		wl_list_for_each_reverse(entry, &server->floating.entries, link) {
