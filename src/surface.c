@@ -2522,6 +2522,17 @@ static void xdg_toplevel_set_app_id(struct wl_listener *listener, void *data) {
 static void xdg_toplevel_set_parent(struct wl_listener *listener, void *data) {
 	(void)data;
 	struct shale_toplevel *top = wl_container_of(listener, top, set_parent);
+	/* GTK gives a parent of another process just after the first frame. Until the window has
+	 * answered the size of its tile it is new, and is placed as at its map. */
+	if (top->node != NULL && top->node->state == NODE_TILED &&
+	    top->xdg_toplevel->parent != NULL && top->xdg_toplevel->current.width == 0) {
+		struct shale_desktop *d = shale_node_owning_desktop(top->server, top->node);
+		struct wlr_box box =
+		    fit_box_to_bounds(transient_floating_box(top, d), shale_desktop_layout_rect(d));
+		shale_tree_float_toplevel(top->server, top);
+		shale_toplevel_apply_outer_box_immediate(top, box);
+		shale_border_update(top, shale_toplevel_is_focused(top->server, top));
+	}
 	shale_foreign_toplevel_update(top);
 }
 

@@ -617,7 +617,9 @@ int main(void) {
 	struct xdg_surface *child_xdg_surface = NULL;
 	struct wl_surface *child_surface = NULL;
 	struct wl_buffer *child_buffer = NULL;
-	if (getenv("SHALE_HEADLESS_CHILD") != NULL) {
+	const char *child =
+	    getenv("SHALE_HEADLESS_CHILD"); /* "late": its parent comes after its map */
+	if (child != NULL) {
 		child_surface = wl_compositor_create_surface(compositor);
 		child_xdg_surface = xdg_wm_base_get_xdg_surface(wm_base, child_surface);
 		xdg_surface_add_listener(child_xdg_surface, &xdg_surface_listener,
@@ -625,7 +627,9 @@ int main(void) {
 		child_toplevel = xdg_surface_get_toplevel(child_xdg_surface);
 		xdg_toplevel_add_listener(child_toplevel, &xdg_toplevel_listener, NULL);
 		xdg_toplevel_set_title(child_toplevel, "shale-contract-test-child");
-		xdg_toplevel_set_parent(child_toplevel, toplevel);
+		if (strcmp(child, "late") != 0) {
+			xdg_toplevel_set_parent(child_toplevel, toplevel);
+		}
 
 		child_configured = false;
 		wl_surface_commit(child_surface);
@@ -637,6 +641,7 @@ int main(void) {
 		wl_surface_attach(child_surface, child_buffer, 0, 0);
 		wl_surface_damage(child_surface, 0, 0, 80, 60);
 		wl_surface_commit(child_surface);
+		xdg_toplevel_set_parent(child_toplevel, toplevel);
 		wl_display_roundtrip(display);
 
 		printf("child-mapped\n");
