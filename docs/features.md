@@ -106,9 +106,8 @@ Status values:
 - **optional**: works only with a build option, a backend or a hardware feature.
 - **not planned**: Shale will not implement it.
 
-Do not edit the table by hand. It comes from [wayland-protocols.json](wayland-protocols.json).
-Regenerate it with `python3 scripts/sync-wayland-catalogue.py --features`.
-The [protocol catalogue](wayland-protocols.md) lists the state of each entry.
+Do not edit the table by hand. It comes from the inventory in [wayland-protocols.md](wayland-protocols.md).
+Regenerate it with `python3 scripts/sync-wayland-catalogue.py`.
 
 <!-- protocols:begin -->
 | Protocol | Status | Notes |
