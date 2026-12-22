@@ -999,8 +999,8 @@ static void process_cursor_motion(struct shale_server *server, uint32_t time,
 	double from_sx, from_sy;
 	struct wlr_surface *from_surface = NULL;
 	if (toplevel != NULL && toplevel != server->focused_toplevel &&
-	    pointer_focus_allowed(server) &&
 	    shale_config_get_bool(server, "focus_follows_pointer", false) &&
+	    pointer_focus_allowed(server) &&
 	    shale_desktop_toplevel_at(server, from.x, from.y, &from_surface, &from_sx, &from_sy) !=
 		toplevel) {
 		shale_pointer_follow(server, true);

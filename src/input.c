@@ -461,7 +461,7 @@ bool shale_input_press_held(struct shale_server *server) {
 	}
 	struct shale_tablet_tool *tool;
 	wl_list_for_each(tool, &server->tablet_tools, link) {
-		if (tool->fallback_down) {
+		if (tool->fallback_down || tool->fallback_buttons != 0) {
 			return true;
 		}
 	}

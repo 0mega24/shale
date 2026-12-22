@@ -139,7 +139,7 @@ static const char *const expect_b =
     /* drag: below threshold only moves, crossing it presses; cancel releases */
     "e@10,50 m@11,50 m@30,50 b110:1 b110:0 l "
     /* tablet: tip and stylus button map to left/right; proximity-out releases both */
-    "e@25,50 b110:1 b111:1 b110:0 b111:0 "
+    "e@25,50 b110:1 b111:1 b110:0 b110:1 b110:0 b111:0 "
     /* the pointer follows the monitor focus away */
     "l ";
 
@@ -312,6 +312,12 @@ int main(void) {
 	struct wlr_tablet_tool_button_event button = {
 	    .tablet = &tablet, .tool = &pen, .button = BTN_STYLUS, .state = WLR_BUTTON_PRESSED};
 	wl_signal_emit_mutable(&server.cursor->events.tablet_tool_button, &button);
+	/* The barrel button alone also holds the pointer. */
+	tip.state = WLR_TABLET_TOOL_TIP_UP;
+	wl_signal_emit_mutable(&server.cursor->events.tablet_tool_tip, &tip);
+	CHECK(!pointer_follows(&server));
+	tip.state = WLR_TABLET_TOOL_TIP_DOWN;
+	wl_signal_emit_mutable(&server.cursor->events.tablet_tool_tip, &tip);
 	near.state = WLR_TABLET_TOOL_PROXIMITY_OUT;
 	wl_signal_emit_mutable(&server.cursor->events.tablet_tool_proximity, &near);
 
