@@ -1391,29 +1391,58 @@ static void test_pcall_require_keeps_what_worked(void) {
 	remove_module("opt");
 }
 
-/* dofile of a broken file in the config folder is reported once, also when a pcall gets the error,
- * and the fallback of the config still runs. */
-static void test_broken_dofile_is_reported(void) {
+/* A broken file of a dofile in the config folder, or of a require, is reported once, also when a
+ * pcall gets the error, and the fallback of the config still runs. */
+static void test_error_in_a_pcall_is_reported(void) {
 	static const struct {
 		const char *text; /* of the file; NULL: there is none */
 		const char *init; /* d is dofile, t the path of the file */
 		const char *error;
+		int errors;
 		bool raises; /* init.lua itself ends with the error */
 	} rows[] = {
-	    {"return 1\n", "assert(pcall(d, t)) fallback()", NULL, false},
-	    {NULL, "if not pcall(d, t) then fallback() end", NULL, false},
-	    {"not lua\n", "if not pcall(d, t) then fallback() end", "theme.lua:1: ", false},
+	    {"return 1\n", "assert(pcall(d, t)) fallback()", NULL, 0, false},
+	    {NULL, "if not pcall(d, t) then fallback() end", NULL, 0, false},
+	    {"not lua\n", "if not pcall(d, t) then fallback() end", "theme.lua:1: ", 1, false},
 	    {"\nerror(\"boom\")\n", "if not pcall(d, t) then fallback() end", "theme.lua:2: boom",
-	     false},
-	    {"error({})\n", "if not pcall(d, t) then fallback() end", "theme.lua: ", false},
+	     1, false},
+	    {"error({})\n", "if not pcall(d, t) then fallback() end", "theme.lua: ", 1, false},
 	    {"error(\"boom\")\n", "if not pcall(function() d(t) end) then fallback() end",
-	     "theme.lua:1: boom", false},
-	    {"error(\"boom\")\n", "pcall(d, t) fallback() pcall(d, t)", "theme.lua:1: boom", false},
-	    {"error(\"boom\")\n", "fallback() d(t)", "theme.lua:1: boom", true},
-	    {"error(\"boom\")\n", "require(\"m\").setup() fallback()", "theme.lua:1: boom", false},
+	     "theme.lua:1: boom", 1, false},
+	    {"error(\"boom\")\n", "pcall(d, t) fallback() pcall(d, t)", "theme.lua:1: boom", 1,
+	     false},
+	    {"error(\"boom\")\n", "fallback() d(t)", "theme.lua:1: boom", 1, true},
+	    {"error(\"boom\")\n", "require(\"m\").setup() fallback()", "theme.lua:1: boom", 1,
+	     false},
 	    {"error(\"boom\")\n",
-	     "if not pcall(d, t:gsub(\"theme\", \"../out\")) then fallback() end", NULL, false},
+	     "if not pcall(d, t:gsub(\"theme\", \"../out\")) then fallback() end", NULL, 0, false},
+	    {NULL, "if not pcall(require, \"theme\") then fallback() end", NULL, 0, false},
+	    {"require(\"theme\")\n", "if not pcall(require, \"theme\") then fallback() end", NULL,
+	     0, false},
+	    {"not lua\n", "if not pcall(require, \"theme\") then fallback() end",
+	     "theme.lua:1: ", 1, false},
+	    {"error(\"boom\")\n", "if not pcall(require, \"theme\") then fallback() end",
+	     "theme.lua:1: boom", 1, false},
+	    {"error({})\n", "if not pcall(require, \"theme\") then fallback() end", "theme: ", 1,
+	     false},
+	    {"error(\"boom\")\n", "pcall(require, \"theme\") fallback() pcall(require, \"theme\")",
+	     "theme.lua:1: boom", 1, false},
+	    /* An optional module that is missing, passed on by one that exists. */
+	    {"local ok, e = pcall(require, \"gone\") error(e)\n",
+	     "if not pcall(require, \"theme\") then fallback() end", "'gone' not found", 1, false},
+	    /* It fails only on what it got for the broken module. */
+	    {"if require(\"bad\").n > 3 then end\n",
+	     "if not pcall(require, \"theme\") then fallback() end", "bad.lua:1: bad", 1, false},
+	    {"if require(\"bad\").n > 3 then end\n",
+	     "require(\"bad\") if not pcall(require, \"theme\") then fallback() end",
+	     "bad.lua:1: bad", 1, false},
+	    /* The first of two errors comes back. */
+	    {"error(\"boom\")\n",
+	     "local _, e = pcall(d, t) pcall(require, \"bad\") fallback() error(e)",
+	     "theme.lua:1: boom", 2, true},
 	};
+	remove_module("gone");
+	write_module((struct module){"bad", "error(\"bad\")\n"});
 	write_module((struct module){"../out", "error(\"boom\")\n"});
 	write_module((struct module){"m", "return {setup = function() pcall(dofile, t) end}\n"});
 	for (size_t i = 0; i < sizeof(rows) / sizeof(rows[0]); i++) {
@@ -1435,11 +1464,12 @@ static void test_broken_dofile_is_reported(void) {
 			} else {
 				shale_lua_reload(&server);
 			}
-			bool ok = server.config_errors.count == (rows[i].error != NULL) &&
+			bool ok = server.config_errors.count == rows[i].errors &&
 				  (rows[i].error == NULL || reported(&server, "", rows[i].error));
 			if (!ok || (shale_bindings_find(&server, "super+1") != NULL) !=
 				       (startup || !rows[i].raises)) {
-				fprintf(stderr, "FAIL %s: %d errors, '%s'\n", rows[i].init,
+				fprintf(stderr, "FAIL %s %s: %d errors, '%s'\n",
+					rows[i].text != NULL ? rows[i].text : "-", rows[i].init,
 					server.config_errors.count, server.config_errors.text[0]);
 				failures++;
 			}
@@ -1448,6 +1478,7 @@ static void test_broken_dofile_is_reported(void) {
 	}
 	remove_module("../out");
 	remove_module("m");
+	remove_module("bad");
 	remove_module("theme");
 }
 
@@ -2007,7 +2038,7 @@ int main(void) {
 	test_skipped_rule_outlives_the_outer_module();
 	test_stand_in_of_a_failed_module();
 	test_pcall_require_keeps_what_worked();
-	test_broken_dofile_is_reported();
+	test_error_in_a_pcall_is_reported();
 	test_later_role_is_known();
 	test_refused_outputs_leave_the_store();
 	test_config_for_the_old_monitor_name();

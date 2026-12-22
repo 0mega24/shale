@@ -137,14 +137,17 @@ next load, and a reload sends one `config_reload_error` event with all of them. 
 32 errors and the count of all.
 
 A call through `pcall(config, key, value)` or `pcall(require, name)` returns the error to the
-config and reports nothing. Use it for a key or a module that is not on every machine. Two errors are
-reported also when a `pcall` takes them:
+config and reports nothing. Use it for a key or a module that is not on every machine. The errors of
+broken files are reported, once each, also when a `pcall` takes them:
 
+- `pcall(require, name)` of a module that is found but does not load, or raises an error. The `pcall` gets
+  the error, so the fallback of the config runs. A module that is not found and a loop of modules are not
+  reported. A module that uses the stand-in of another failed module, and then fails, is not reported either:
+  the report of the other one names the cause.
 - `pcall(require, name)` in a reload, for a module of the live config that now fails or is gone: its
-  last good text runs, as with a plain `require`, and the `pcall` succeeds. A loop of modules is no such
-  error.
+  last good text runs, as with a plain `require`, and the `pcall` succeeds.
 - `dofile(path)` of a file in the folder of `init.lua`, or below it, that exists and raises an error. The
-  `pcall` gets the error, so the fallback of the config runs.
+  `pcall` gets the error.
 
 ### Check a config without a session
 
