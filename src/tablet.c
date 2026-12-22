@@ -89,6 +89,10 @@ static void tool_out(struct shale_tablet_tool *t) {
 	}
 	t->fallback_buttons = 0;
 	t->fallback_down = t->fallback = false;
+	/* A pen event in a window move or resize comes here, so the end of its press does too. */
+	if (t->server->grabbed_toplevel != NULL && !shale_input_press_held(t->server)) {
+		shale_reset_cursor_mode(t->server);
+	}
 	shale_pointer_rebase_if_due(t->server);
 	if (t->tablet) {
 		pads_focus(t, NULL);

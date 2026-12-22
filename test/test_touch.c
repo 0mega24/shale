@@ -148,6 +148,10 @@ static const char *const expect_b =
     "m@45,50 b110:1 b110:0 l e@35,50 "
     "m@25,50 m@35,50 b110:1 b110:0 l e@45,50 "
     "m@35,50 m@45,50 b110:1 b110:0 l e@35,50 "
+    /* a window move ends with the last press: touch, then pen */
+    "m@25,50 b110:1 m@35,50 b110:0 l e@25,50 b110:1 m@35,50 l "
+    /* the pen comes back */
+    "e@25,50 "
     /* the pointer follows the monitor focus away */
     "l ";
 
@@ -409,6 +413,42 @@ int main(void) {
 			lost++;
 		}
 	}
+	CHECK(lost == 0);
+
+	/* A window move that a client starts ends with the last press, of the pen or of touch. */
+	struct shale_toplevel moved = {.server = &server};
+	for (int pen_last = 0; pen_last < 2; pen_last++) {
+		near.state = WLR_TABLET_TOOL_PROXIMITY_IN;
+		wl_signal_emit_mutable(&server.cursor->events.tablet_tool_proximity, &near);
+		tip.state = WLR_TABLET_TOOL_TIP_DOWN;
+		wl_signal_emit_mutable(&server.cursor->events.tablet_tool_tip, &tip);
+		down(&server, &touch, 30, 0.75, 0.5);
+		motion(&server, &touch, 30, 0.85, 0.5);
+		server.grabbed_toplevel = &moved;
+		server.cursor_mode = SHALE_CURSOR_MOVE;
+		near.state = WLR_TABLET_TOOL_PROXIMITY_OUT;
+		for (int n = 0; n < 2; n++) {
+			CHECK(server.cursor_mode == SHALE_CURSOR_MOVE);
+			if (n == pen_last) {
+				wl_signal_emit_mutable(&server.cursor->events.tablet_tool_proximity,
+						       &near);
+			} else {
+				up(&server, &touch, 30);
+			}
+		}
+		if (server.cursor_mode != SHALE_CURSOR_PASSTHROUGH) {
+			fprintf(stderr, "%s: the window move goes on\n",
+				pen_last ? "pen out" : "touch up");
+			lost++;
+		}
+		server.cursor_mode = SHALE_CURSOR_PASSTHROUGH;
+		server.grabbed_toplevel = NULL;
+		wl_event_loop_dispatch(loop, 0);
+	}
+	near.state = WLR_TABLET_TOOL_PROXIMITY_IN;
+	wl_signal_emit_mutable(&server.cursor->events.tablet_tool_proximity, &near);
+	near.state = WLR_TABLET_TOOL_PROXIMITY_OUT;
+	wl_signal_emit_mutable(&server.cursor->events.tablet_tool_proximity, &near);
 	CHECK(lost == 0);
 
 	/* Off-surface and unknown-output contacts send nothing. */
