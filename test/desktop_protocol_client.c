@@ -744,7 +744,7 @@ static void drag_source_cancelled(void *d, struct wl_data_source *source) {
 static void drag_source_drop(void *d, struct wl_data_source *source) {
 	(void)d;
 	(void)source;
-	drag_drop_performed = true;
+	drag_drop_performed = !drag_cancelled; /* a client reverts the drag at a cancel */
 }
 static void drag_source_finished(void *d, struct wl_data_source *source) {
 	(void)d;
@@ -2283,8 +2283,10 @@ int main(void) {
 			   !strcmp(command, "drag-invalid\n") ||
 			   !strcmp(command, "toplevel-drag\n") ||
 			   !strcmp(command, "toplevel-drag-drop\n") ||
+			   !strcmp(command, "toplevel-drag-refused\n") ||
 			   !strcmp(command, "toplevel-drag-cancel\n")) {
-			bool cancels = !strcmp(command, "drag-invalid\n") ||
+			bool refused = !strcmp(command, "toplevel-drag-refused\n");
+			bool cancels = refused || !strcmp(command, "drag-invalid\n") ||
 				       !strcmp(command, "toplevel-drag-cancel\n");
 			REQUIRE(virtual_pointer_manager);
 			unsigned enters = pointer_enters, buttons = pointer_buttons;
@@ -2386,6 +2388,10 @@ int main(void) {
 				drag_cancelled = drag_finished = false;
 			}
 			if (top_drag && cancels) {
+				if (!refused) {
+					wl_data_source_destroy(source);
+					source = NULL;
+				}
 				zwlr_virtual_pointer_v1_motion_absolute(virtual, 3, 20, 20, 2560,
 									720);
 				zwlr_virtual_pointer_v1_frame(virtual);
@@ -2403,7 +2409,8 @@ int main(void) {
 			zwlr_virtual_pointer_v1_frame(virtual);
 			REQUIRE(wl_display_roundtrip(display) >= 0);
 			if (is_drag && cancels) {
-				REQUIRE(drag_cancelled && !drag_enters && !drag_dropped);
+				REQUIRE((drag_cancelled || !source) && !drag_enters &&
+					!drag_dropped && drag_drop_performed == refused);
 			} else if (is_drag) {
 				printf("drag: enters=%u drop=%d performed=%d "
 				       "cancelled=%d\n",
@@ -2440,6 +2447,8 @@ int main(void) {
 			}
 			if (source) {
 				wl_data_source_destroy(source);
+			}
+			if (is_drag) {
 				wl_data_device_release(data_device);
 			}
 			REQUIRE(pointer_enters > enters && pointer_buttons >= buttons + 1);

@@ -1159,6 +1159,11 @@ void shale_pointer_button(struct shale_server *server, uint32_t time, uint32_t b
 	if (pointer->button_count == 0) {
 		server->press_menu = open_menu(server);
 	}
+	struct wlr_drag *drag = server->seat->drag;
+	if (drag != NULL && drag->grab_type == WLR_DRAG_GRAB_KEYBOARD_POINTER &&
+	    state == WL_POINTER_BUTTON_STATE_RELEASED && button == pointer->grab_button) {
+		shale_toplevel_drag_drop(server, drag);
+	}
 	wlr_seat_pointer_notify_button(server->seat, time, button, state);
 	if (state == WL_POINTER_BUTTON_STATE_RELEASED && pointer->button_count == 0) {
 		wlr_seat_pointer_notify_frame(server->seat);
@@ -1339,8 +1344,7 @@ static void server_cursor_button(struct wl_listener *listener, void *data) {
 		return;
 	}
 	if (server->seat->drag) {
-		wlr_seat_pointer_notify_button(server->seat, event->time_msec, event->button,
-					       event->state);
+		shale_pointer_button(server, event->time_msec, event->button, event->state);
 		return;
 	}
 	if (shale_overview_handle_button(server, event->button,
