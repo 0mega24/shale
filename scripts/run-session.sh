@@ -56,8 +56,9 @@ if [ -n "${WAYLAND_DISPLAY:-}" ] || [ -n "${DISPLAY:-}" ]; then
 		break
 	done
 	export XDG_CONFIG_HOME=$nested
-	# dbus-run-session does not pass a signal on: shale ends with its parent.
-	exec "${wrap[@]}" dbus-run-session -- setpriv --pdeathsig TERM "$build_dir/src/shale"
+	# dbus-run-session does not pass a signal on: shale and the bus end with their parent.
+	exec "${wrap[@]}" dbus-run-session --dbus-daemon="$root/scripts/dbus-daemon-with-parent.sh" -- \
+		setpriv --pdeathsig TERM "$build_dir/src/shale"
 fi
 
 if [ -z "${XDG_RUNTIME_DIR:-}" ]; then
