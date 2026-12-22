@@ -7,7 +7,7 @@
 #include <sys/socket.h>
 #include <unistd.h>
 #include "ipc.h"
-#include "ipc/json_parse.h"
+#include "json_parse.h"
 #include "shale.h"
 
 static unsigned allocations;

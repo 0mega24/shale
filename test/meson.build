@@ -30,8 +30,9 @@ test_parser_exe = executable(
 )
 test('parser', test_parser_exe, suite: 'unit')
 
+json_parse = files('json_parse.c', 'json_parse.h')
 ipc_emit_unit = executable('test_ipc_emit',
-  files('test_ipc_emit.c') + [xdg_shell_protocol_h],
+  files('test_ipc_emit.c') + json_parse + [xdg_shell_protocol_h],
   dependencies: shale_lib_dep,
   link_args: ['-Wl,--wrap=shale_xmalloc'])
 test('ipc_emit', ipc_emit_unit, suite: 'unit')
@@ -44,19 +45,19 @@ test_selector_exe = executable(
 test('selector', test_selector_exe, suite: 'unit')
 
 json_parse_unit = executable('test_json_parse',
-  files('test_json_parse.c') + [xdg_shell_protocol_h],
+  files('test_json_parse.c') + json_parse + [xdg_shell_protocol_h],
   dependencies: shale_lib_dep,
 )
 test('json_parse', json_parse_unit, suite: 'unit')
 
 parser_fuzz_unit = executable('test_parser_fuzz',
-  files('test_parser_fuzz.c') + [xdg_shell_protocol_h],
+  files('test_parser_fuzz.c') + json_parse + [xdg_shell_protocol_h],
   dependencies: shale_lib_dep,
 )
 test('parser_fuzz', parser_fuzz_unit, suite: 'unit')
 
 json_writer_unit = executable('test_json_writer',
-  files('test_json_writer.c') + [xdg_shell_protocol_h],
+  files('test_json_writer.c') + json_parse + [xdg_shell_protocol_h],
   dependencies: shale_lib_dep,
 )
 test('json_writer', json_writer_unit, suite: 'unit')
