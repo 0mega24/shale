@@ -446,6 +446,7 @@ static void setup_server(struct shale_server *server, int w, int h) {
 	*server = (struct shale_server){0};
 	shale_config_init(server);
 	shale_monitor_profile_store_init(server);
+	shale_workspace_group_store_init(server);
 	wl_list_init(&server->floating.entries);
 	wl_list_init(&server->ipc.connections);
 	shale_scratchpad_init(server);
@@ -1923,7 +1924,6 @@ static bool box_inside(struct wlr_box r, struct wlr_box m) {
 static void test_reclaim_parked_role_moves_desktops(void) {
 	struct shale_server server;
 	setup_server(&server, 300, 200);
-	shale_workspace_group_store_init(&server);
 
 	struct shale_output out_a = {0};
 	struct shale_output out_b = {0};
@@ -2016,7 +2016,6 @@ static void test_restore_home_ignores_own_guests(void) {
 static void test_restore_role_moves_floating_window(void) {
 	struct shale_server server;
 	setup_server(&server, 300, 200);
-	shale_workspace_group_store_init(&server);
 
 	struct shale_output out_a = {0};
 	struct shale_output out_b = {0};

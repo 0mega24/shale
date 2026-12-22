@@ -151,23 +151,7 @@ static bool has_guest_from(struct shale_server *server, const struct shale_monit
 	return false;
 }
 
-/* Each placeholder hands its ring to m as an unplug does, so the home tag lets its own output
- * take the desktops back later. A suspended monitor waits for its session to resume. */
-static void adopt_placeholders(struct shale_server *server, struct shale_monitor *m) {
-	struct shale_monitor *p = server->mon_head;
-	while (p != NULL) {
-		struct shale_monitor *next = p->next;
-		if (p != m && !p->session_suspended) {
-			shale_monitor_hand_over(server, p, m, true);
-			shale_monitor_unlink(server, p);
-			free(p);
-		}
-		p = next;
-	}
-	if (m->desk_head == NULL) {
-		shale_monitor_add_desktop(server, m, NULL);
-	}
-}
+static void adopt_placeholders(struct shale_server *server, struct shale_monitor *m);
 
 struct shale_monitor *shale_monitor_bind_output(struct shale_server *server,
 						struct shale_output *output, const char *name,
@@ -204,6 +188,10 @@ struct shale_monitor *shale_monitor_bind_output(struct shale_server *server,
 	m->session_suspended = false;
 	m->output = output;
 	output->monitor = m;
+	struct shale_monitor_role *role = shale_monitor_role_find_by_identity(server, m->identity);
+	if (role != NULL) {
+		snprintf(m->role, sizeof(m->role), "%s", shale_monitor_role_get_name(role));
+	}
 	if (created && !has_guest_from(server, m)) {
 		shale_monitor_profile_forget_desktops(server, m->identity);
 	}
@@ -951,7 +939,8 @@ void shale_monitor_take_desktops(struct shale_server *server, struct shale_monit
 	shale_tree_relayout_monitor(server, m);
 }
 
-void shale_monitor_restore_home(struct shale_server *server, struct shale_monitor *m) {
+/* The desktops and windows of m come back from the other monitors. */
+static void take_home(struct shale_server *server, struct shale_monitor *m) {
 	if (m->identity[0] != '\0' && has_guest_from(server, m)) {
 		struct shale_desktop *d = m->desk_head;
 		while (d != NULL) {
@@ -968,12 +957,56 @@ void shale_monitor_restore_home(struct shale_server *server, struct shale_monito
 	if (m->role[0] != '\0') {
 		role = shale_monitor_role_find_by_name(server, m->role);
 	}
-	if (role != NULL && shale_monitor_role_get_policy(role) == ROLE_POLICY_COLLAPSE) {
+	if (role != NULL && shale_monitor_role_get_policy(role) != ROLE_POLICY_MOVE_TO_FALLBACK) {
 		shale_workspace_role_restore(server, role, m);
 	}
 	/* After the desktops and their windows are back: the list can be new since then. */
 	shale_monitor_profile_apply_desktops(server, m);
+}
+
+void shale_monitor_restore_home(struct shale_server *server, struct shale_monitor *m) {
+	take_home(server, m);
 	shale_refocus(server);
+}
+
+static bool has_windows(struct shale_server *server, const struct shale_monitor *m) {
+	char err[128];
+	for (struct shale_desktop *d = m->desk_head; d != NULL; d = d->next) {
+		if (!require_empty_desktop(server, d, err, sizeof(err))) {
+			return true;
+		}
+	}
+	return false;
+}
+
+/* m gets its own desktops and windows first, as on each return. Then each placeholder hands its
+ * ring to m as an unplug does, a parked one too, so its own output takes everything back later. A
+ * suspended monitor waits for its session to resume. */
+static void adopt_placeholders(struct shale_server *server, struct shale_monitor *m) {
+	take_home(server, m);
+	for (struct shale_monitor *p = server->mon_head, *next; p != NULL; p = next) {
+		next = p->next;
+		if (p == m || p->session_suspended) {
+			continue;
+		}
+		struct shale_monitor_role *role = shale_monitor_role_find_by_name(server, p->role);
+		if (role != NULL &&
+		    shale_monitor_role_get_policy(role) != ROLE_POLICY_MOVE_TO_FALLBACK) {
+			shale_workspace_role_collapse(server, p, false);
+			continue;
+		}
+		/* Without a window of its own, m shows the last desktop of p. */
+		if (m->desk != NULL && !has_windows(server, m)) {
+			set_desktop_visible(server, m->desk, false);
+			m->desk = NULL;
+		}
+		shale_monitor_hand_over(server, p, m, true);
+		shale_monitor_unlink(server, p);
+		free(p);
+	}
+	if (m->desk_head == NULL) {
+		shale_monitor_add_desktop(server, m, NULL);
+	}
 }
 
 /* Park m, or give its desktops to another monitor and free it. */

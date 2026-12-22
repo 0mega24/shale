@@ -308,7 +308,9 @@ static bool graft_into_peers(struct shale_server *server, struct shale_monitor *
 			     const char *role_name, struct shale_monitor *dest) {
 	bool grafted = false;
 	for (struct shale_desktop *d = m->desk_head; d != NULL; d = d->next) {
-		struct shale_desktop *f = group_peer(server, role_name, d, dest);
+		/* A guest on m goes back to its own role. */
+		const char *role = shale_desktop_is_guest(d) ? d->role : role_name;
+		struct shale_desktop *f = group_peer(server, role, d, dest);
 		if (f == NULL) {
 			continue;
 		}
@@ -321,14 +323,14 @@ static bool graft_into_peers(struct shale_server *server, struct shale_monitor *
 			struct shale_node_home home = t->node->home; /* the move clears it */
 			if (shale_tree_move_toplevel_to_desktop(server, t, f)) {
 				t->node->home = home;
-				tag_home(server, t->node, role_name, d);
+				tag_home(server, t->node, role, d);
 			}
 		}
 		struct shale_node *r = d->root;
 		if (r != NULL) {
 			d->root = NULL;
 			d->focus = NULL;
-			tag_home(server, r, role_name, d);
+			tag_home(server, r, role, d);
 			shale_tree_graft_subtree(server, f, r);
 		}
 		grafted = true;

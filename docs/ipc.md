@@ -1048,7 +1048,9 @@ looks up its role and branches by policy:
   and its desktop ring intact — it stays addressable by role/identity
   selector and its desktops are untouched, just not shown anywhere, until
   the same identity reconnects (ordinary profile-driven
-  reconnect handling applies).
+  reconnect handling applies). When no output is left and another one
+  connects, a parked role collapses onto it as below, until its own output
+  is back.
 - `collapse`: the disconnecting monitor's entire desktop ring is spliced
   onto a destination monitor — the role's configured fallback role's live
   monitor if one resolves, else whatever hot-plug fallback the existing

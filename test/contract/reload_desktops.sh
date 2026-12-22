@@ -26,7 +26,7 @@ if [ -x "${HEADLESS_CLIENT_BIN:-}" ]; then
 	# rd_is <desc> <state>: "focused desktop: base ring / side ring / windows", a window as
 	# app@desktop, + visible, * focused.
 	rd_is() {
-		rd_got="$("$SHALEC_BIN" query -D -d focused): $("$SHALEC_BIN" query -D -m "$rd_base" | tr '\n' ' ')/ $(
+		rd_got="$("$SHALEC_BIN" query -D -d focused): $("$SHALEC_BIN" query -D -m "$rd_base" 2>/dev/null | tr '\n' ' ')/ $(
 			"$SHALEC_BIN" query -D -m "$rd_side" 2>/dev/null | tr '\n' ' ')/ $(
 			"$SHALEC_BIN" query --windows | python3 -c '
 import json, sys
@@ -133,30 +133,38 @@ print({w["app_id"]: w["id"] for w in json.load(sys.stdin)}["S"])')
 	rd_is "swapped rings, new list" "1: 1 2 3 4 / 1 2 3 4 / A@1+* F@1+ S@3"
 	"$SHALEC_BIN" monitor "$rd_base" -s "$rd_side" || fail "reload_desktops: swap back failed"
 
-	# Lid closed, dock off: no output is left. Dock on: the dock takes the rings of both.
+	# Lid closed, dock off: no output is left. Dock on: the dock has its own desktops first and
+	# shows its last one; the laptop's windows are on the dock's desktops of their groups.
 	rd_enabled_is() {
 		"$SHALEC_BIN" query -M --json | python3 -c '
 import json, sys
 print(sum(m["enabled"] for m in json.load(sys.stdin)))
 ' | grep -qx "$1"
 	}
+	"$SHALEC_BIN" desktop -f "$rd_side/3" || fail "reload_desktops: focus side/3 failed"
 	"$SHALEC_BIN" monitor "$rd_base" --enabled false || fail "reload_desktops: disable failed"
 	wait_until "reload_desktops: lid closed" 5 rd_enabled_is 1
 	kill -HUP "$SHALE_PID"
 	wait_until "reload_desktops: dock off" 5 rd_enabled_is 0
 	kill -USR2 "$SHALE_PID"
 	wait_until "reload_desktops: dock on" 5 rd_enabled_is 1
-	rd_got=$("$SHALEC_BIN" query -D -m "$rd_side" | sort | tr '\n' ' ')
-	[ "$rd_got" = "1 1 2 2 3 3 4 4 " ] || fail "reload_desktops: dock on: got '$rd_got'"
-	rd_reload "$rd_four"', "5"' "$rd_four"', "5"' moves
-	rd_got=$("$SHALEC_BIN" query -D -m "$rd_side" | tr '\n' ' ')
-	[ "$rd_got" = "1 2 3 4 5 1 2 3 4 " ] ||
-		fail "reload_desktops: new list after zero outputs: got '$rd_got'"
+	rd_base=HEADLESS-1 # the first monitor had the name "Monitor"; the next one is new
+	rd_is "dock on" "3: / 1 2 3 4 1 2 3 4 / A@4 F@4 S@3+*"
 	"$SHALEC_BIN" monitor HEADLESS-1 --enabled true || fail "reload_desktops: enable failed"
 	wait_until "reload_desktops: lid open" 5 rd_enabled_is 2
-	rd_base=HEADLESS-1 # the first monitor had the name "Monitor"; this is a new one
-	rd_is "lid open" "1: 1 2 3 4 5 / 1 2 3 4 5 / A@1+* F@1+ S@3"
-	rd_s_on "lid open" "$rd_side"
+	rd_is "lid open" "3: 1 2 3 4 / 1 2 3 4 / A@1+ F@1+ S@3+*"
+
+	# No home tag is left: swapped rings take a new list, and the next plain dock cycle shows the
+	# last desktop of the dock.
+	"$SHALEC_BIN" monitor "$rd_base" -s "$rd_side" || fail "reload_desktops: swap failed"
+	rd_reload "$rd_four"', "5"' "$rd_four"', "5"' moves
+	rd_is "swap after zero outputs" "3: 1 2 3 4 5 / 1 2 3 4 5 / A@1+ F@1+ S@3+*"
+	"$SHALEC_BIN" monitor "$rd_base" -s "$rd_side" || fail "reload_desktops: swap back failed"
+	"$SHALEC_BIN" node "$S" -d "$rd_side/2" || fail "reload_desktops: move S to 2 failed"
+	"$SHALEC_BIN" desktop -f "$rd_side/2" || fail "reload_desktops: focus side/2 failed"
+	remove_monitor
+	add_monitor
+	rd_is "next plain dock cycle" "1: 1 2 3 4 5 / 1 2 3 4 5 / A@1+* F@1+ S@2+"
 
 	kill "$CLIENT_PID" "$CLIENT_PID2" "$CLIENT_PID3" 2>/dev/null
 	wait "$CLIENT_PID" "$CLIENT_PID2" "$CLIENT_PID3" 2>/dev/null

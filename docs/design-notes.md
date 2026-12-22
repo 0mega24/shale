@@ -188,7 +188,7 @@ ones); a desktop with windows stays. A monitor whose visible desktop leaves (a g
 `desktop -m`, `desktop -r`) shows the desktop it showed last before that, else the ring neighbour
 (`desktop_after`). That history belongs to the ring, not to the monitor id: a monitor swap takes it
 along, and a returning monitor gets its old ring back from its guests (`home_ring`).
-After that a collapse role gets its merged windows back by desktop name, and then the `desktop` list of its profile applies, if it changed since the output got it last
+After that a role gets its merged windows back by desktop name, and then the `desktop` list of its profile applies, if it changed since the output got it last
 (`server->applied_desktops`, by identity, because the monitor is freed at unplug). A new monitor that takes
 no guests back gets the list in any case.
 The last step is `shale_refocus` (see Focus Rules). The collapse ends here, so a
@@ -207,10 +207,14 @@ no output. It keeps its desktops and every client, `server->mon` points to it, a
 passes. A role has no destination then: `park` parks, and `collapse` or `move_to_fallback` with no
 live fallback role and no other monitor also leaves the monitor in place, as a park does. Lua and
 IPC accept a role with no fallback. `query -M` lists the placeholder with `enabled` false. When the
-same output returns, it binds the placeholder again. A monitor with a new identity takes the ring
-of every placeholder as an unplug hands it over, with the home tag, so each placeholder's own output
-takes its desktops back later (Guest Desktop Home, shale-lee). A monitor suspended with its session
-keeps its ring.
+same output returns, it binds the placeholder again. A monitor with another identity first takes its
+own desktops, windows and new list from the placeholders, as on each return (`adopt_placeholders`,
+shale-aw8). Then each placeholder hands over its ring with the home tag, so its own output takes the
+desktops back later (Guest Desktop Home, shale-lee). A placeholder with a role collapses, also a
+parked one: with the lid closed the dock shows the laptop's windows on its own desktop of the same
+workspace group, and they go home when the lid opens. Without a group they stay on the laptop's
+desktops, after those of the dock. A monitor with no window of its own and a placeholder with no role
+shows the last desktop of that placeholder. A monitor suspended with its session keeps its ring.
 
 An output that goes away leaves the scene first, before its lock cover, its mirrors and its desktops go
 (`output_destroy`, shale-ib0). wlroots drops what a surface holds on an output only through the destroy
