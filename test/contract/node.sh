@@ -438,6 +438,46 @@ sys.exit(0 if any(w["id"] == sys.argv[1] and str(w["visible"]).lower() == sys.ar
 		"$SHALEC_BIN" desktop -r || fail "desktop -r chat (cleanup) failed"
 		"$SHALEC_BIN" desktop -f phase3 || fail "desktop -f phase3 restore (after cross-desktop swap) failed"
 
+		# A preselected space can be taken, or its window can leave: SHALE_CHECK_MODEL checks the tree.
+		# The swap leaves an empty leaf, which keeps the desktop, so it is not removed after.
+		"$SHALEC_BIN" monitor -a presel || fail "monitor -a presel failed"
+		"$SHALEC_BIN" node "$id_a" -d presel || fail "node $id_a -d presel failed"
+		"$SHALEC_BIN" node "$id_b" -d presel || fail "node $id_b -d presel failed"
+		"$SHALEC_BIN" desktop -f presel || fail "desktop -f presel failed"
+		for action in "-n last" "last -n focused" "-t floating" "-C forward"; do
+			"$SHALEC_BIN" node -p west || fail "node -p west before 'node $action' failed"
+			# shellcheck disable=SC2086
+			"$SHALEC_BIN" node $action || fail "node $action on a preselected window failed"
+			"$SHALEC_BIN" node -t tiled || fail "node -t tiled after 'node $action' failed"
+			windowed_count_is 2 || fail "node $action on a preselected window lost a window"
+			tree_lacks '"client":null' || fail "node $action left the preselected space behind"
+		done
+		"$SHALEC_BIN" node -p west || fail "node -p west before 'node -s west' failed"
+		"$SHALEC_BIN" node -s west || fail "node -s west (into the preselected space) failed"
+		"$SHALEC_BIN" node -p west || fail "node -p west before the space gets the focus failed"
+		"$SHALEC_BIN" node -f west || fail "node -f west (the preselected space) failed"
+		"$HEADLESS_CLIENT_BIN" >"$CLIENT_LOG3" 2>&1 &
+		CLIENT_PID3=$!
+		wait_for_mapped_client "$CLIENT_LOG3"
+		wait_until "a new window should take the preselected space" 5 windowed_count_is 3
+		"$SHALEC_BIN" node -k || fail "node -k of the window in the preselected space failed"
+		wait_until "window in the preselected space did not exit" 5 pid_gone "$CLIENT_PID3"
+		CLIENT_PID3=""
+		"$SHALEC_BIN" node -t floating || fail "node -t floating before node -p failed"
+		for action in "-p west" "-o 0.3"; do
+			EXPECT_FAIL_CONTAINS="node is not tiled"
+			# shellcheck disable=SC2086
+			expect_fail "node $action on a floating window" "$SHALEC_BIN" node $action
+		done
+		"$SHALEC_BIN" node -t tiled || fail "node -t tiled after node -p failed"
+		for id in $(window_ids_of "$("$SHALEC_BIN" query -T)"); do
+			"$SHALEC_BIN" node "$id" -d phase3 || fail "node $id -d phase3 (after presel) failed"
+		done
+		"$SHALEC_BIN" desktop -f phase3 || fail "desktop -f phase3 (after presel) failed"
+		before_ids=$(window_ids_of "$("$SHALEC_BIN" query -T)")
+		id_a=$(printf '%s\n' "$before_ids" | sed -n '1p')
+		id_b=$(printf '%s\n' "$before_ids" | sed -n '2p')
+
 		"$SHALEC_BIN" node -f "$id_a" || fail "node -f $id_a (re-focus before swap/swallow) failed"
 		"$SHALEC_BIN" node -s "$id_b" || fail "node -s $id_b (swap) failed"
 		# node -s swaps which client's surface backs id_a/id_b, and

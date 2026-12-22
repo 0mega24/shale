@@ -293,7 +293,8 @@ static struct ipc_response exec_node(struct shale_server *server,
 				return resp_err("no matching node");
 			}
 			struct shale_node *other = ipc_selector_resolve_node(server, &act->sel);
-			if (other == NULL || other == target) {
+			if (other == NULL || other == target ||
+			    (target->presel != NULL && target->presel->receptacle == other)) {
 				return resp_err("no matching node to swallow into");
 			}
 			struct shale_toplevel *tl = target->client;
@@ -424,6 +425,9 @@ static struct ipc_response exec_node(struct shale_server *server,
 			if (target == NULL) {
 				return resp_err("no matching node");
 			}
+			if (target->state != NODE_TILED && target->state != NODE_PSEUDO_TILED) {
+				return resp_err("node is not tiled");
+			}
 			if (act->ivalue == 1) {
 				shale_presel_free(server, target);
 			} else {
@@ -452,6 +456,9 @@ static struct ipc_response exec_node(struct shale_server *server,
 		case NACT_PRESEL_RATIO:
 			if (target == NULL) {
 				return resp_err("no matching node");
+			}
+			if (target->state != NODE_TILED && target->state != NODE_PSEUDO_TILED) {
+				return resp_err("node is not tiled");
 			}
 			if (target->presel == NULL) {
 				target->presel = shale_xcalloc(1, sizeof(*target->presel));
