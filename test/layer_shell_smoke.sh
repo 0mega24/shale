@@ -133,41 +133,11 @@ fi
 
 kill "$LAYER_PID" 2>/dev/null
 LAYER_PID=""
-shale_stop_and_check "$SHALE_PID" "$SHALE_LOG"
-SHALE_PID=""
 
-# A bottom-layer surface rebuilds the blur cache once it maps. A fresh session keeps the other
-# clients out of the count. Recommits (no new buffer) are stepped from a file: one line per step.
-rm -rf "$XDG_RUNTIME_DIR"
-shale_env
-SHALE_LOG="$XDG_RUNTIME_DIR/shale-bottom.log"
-BOTTOM_LOG="$XDG_RUNTIME_DIR/layer-bottom.log"
-STEPS="$XDG_RUNTIME_DIR/layer-bottom-steps"
-shale_start WLR_RENDERER_FORCE_SOFTWARE=1 "$SHALE_BIN"
-# Sums the counters over outputs, so the check does not depend on which output the client takes.
-blur_rebuilds() {
-	"$SHALEC_BIN" query --blur | grep -o '"background_rebuilds":[0-9]*' |
-		awk -F: '{ sum += $2 } END { print sum }'
-}
 # An unknown layer name is refused (the client exits 1; a client that ignores it would hang).
 rc=0
 SHALE_LAYER_LAYER=bogus timeout 5 "$LAYER_SHELL_CLIENT_BIN" >/dev/null 2>&1 || rc=$?
 [ "$rc" -eq 1 ] || fail "SHALE_LAYER_LAYER=bogus should exit 1, got status $rc"
-base=$(blur_rebuilds)
-printf '\n\n' >"$STEPS"
-SHALE_LAYER_LAYER=bottom SHALE_LAYER_EMPTY_COMMITS=3 "$LAYER_SHELL_CLIENT_BIN" <"$STEPS" \
-	>"$BOTTOM_LOG" 2>&1 &
-LAYER_PID=$!
-wait_until "bottom-layer client never committed its buffer" 10 grep -q '^buffer-done$' "$BOTTOM_LOG" || {
-	cat "$BOTTOM_LOG" >&2
-	exit 1
-}
-rebuilt() {
-	[ "$(blur_rebuilds)" -gt "$base" ]
-}
-wait_until "bottom-layer surface should rebuild the blur cache" 5 rebuilt
-kill "$LAYER_PID" 2>/dev/null
-LAYER_PID=""
 
 shale_stop_and_check "$SHALE_PID" "$SHALE_LOG"
 SHALE_PID=""

@@ -438,7 +438,7 @@ static enum shale_blur_path backdrop_path(struct shale_toplevel *top, struct sha
 	if (top->anim.active) {
 		return SHALE_BLUR_PATH_LIVE_ANIMATING;
 	}
-	if (!output->optimized_blur || !output->optimized_blur->node.enabled) {
+	if (!output->optimized_blur) {
 		return SHALE_BLUR_PATH_LIVE_NO_CACHE;
 	}
 	int x, y;
@@ -527,7 +527,7 @@ static enum shale_blur_path layer_backdrop_path(struct shale_layer_surface *self
 						const struct wlr_box *box,
 						struct shale_blur_stats *stats) {
 	stats->blocker = NULL;
-	if (!output->optimized_blur || !output->optimized_blur->node.enabled) {
+	if (!output->optimized_blur) {
 		return SHALE_BLUR_PATH_LIVE_NO_CACHE;
 	}
 	struct wlr_scene_node *own = &self->scene_layer_surface->tree->node;
@@ -648,15 +648,28 @@ static void note_blur_path(struct shale_server *server, const char *kind, const 
 	stats->path = path;
 }
 
+/* SceneFX repaints the whole output for any damage under an enabled cache, so the cache is on only
+ * while a blur node reads it. It holds an old picture when it comes back. */
+static void enable_cache(struct shale_output *output, bool used) {
+	struct wlr_scene_optimized_blur *cache = output->optimized_blur;
+	if (cache == NULL) {
+		return;
+	}
+	if (used != cache->node.enabled) {
+		wlr_scene_node_set_enabled(&cache->node, used);
+		wlr_scene_optimized_blur_mark_dirty(cache);
+	}
+	if (used && cache->dirty) {
+		output->blur_cache_rebuilds++;
+	}
+}
+
 void shale_fx_blur_prepare_output(struct shale_output *output) {
 	if (!output->monitor) {
 		return;
 	}
 	output->blur_frames++;
-	if (output->optimized_blur && output->optimized_blur->node.enabled &&
-	    output->optimized_blur->dirty) {
-		output->blur_cache_rebuilds++;
-	}
+	bool cache_used = false;
 	struct shale_toplevel *top;
 	wl_list_for_each(top, &output->server->capture_toplevels, capture_link) {
 		if (!top->blur || !top->blur->node.enabled) {
@@ -682,6 +695,7 @@ void shale_fx_blur_prepare_output(struct shale_output *output) {
 		top->blur_automatic_cache = path == SHALE_BLUR_PATH_CACHED;
 		wlr_scene_blur_set_should_only_blur_bottom_layer(top->blur,
 								 xray || top->blur_automatic_cache);
+		cache_used |= top->blur->should_only_blur_bottom_layer;
 		if (!shale_blur_path_is_live(path) && top->blur->strength < 1.0f) {
 			path = SHALE_BLUR_PATH_LIVE_STRENGTH;
 		}
@@ -717,6 +731,7 @@ void shale_fx_blur_prepare_output(struct shale_output *output) {
 				   ? SHALE_BLUR_PATH_XRAY
 				   : SHALE_BLUR_PATH_LIVE_LAYER;
 		}
+		cache_used |= layer->blur->should_only_blur_bottom_layer;
 		if (path == SHALE_BLUR_PATH_XRAY && layer->blur->strength < 1.0f) {
 			path = SHALE_BLUR_PATH_LIVE_STRENGTH;
 		}
@@ -724,6 +739,7 @@ void shale_fx_blur_prepare_output(struct shale_output *output) {
 			       &layer->blur_stats, path, old_blocker != layer->blur_stats.blocker);
 		account_blur_frame(output, layer->blur, x, y, &layer->blur_stats);
 	}
+	enable_cache(output, cache_used);
 }
 
 void shale_fx_blur_layer_update(struct shale_layer_surface *surface) {
@@ -799,12 +815,11 @@ void shale_fx_blur_output_update(struct shale_output *output) {
 		wlr_scene_node_set_enabled(node, false);
 		return;
 	}
-	bool stale = !node->enabled || node->x != box.x || node->y != box.y;
-	wlr_scene_node_set_enabled(node, true);
+	bool moved = node->x != box.x || node->y != box.y;
 	wlr_scene_node_set_position(node, box.x, box.y);
 	wlr_scene_optimized_blur_set_size(output->optimized_blur, box.width, box.height);
 	/* The cache holds what lies under it, so a move needs a re-render. */
-	if (stale) {
+	if (moved) {
 		wlr_scene_optimized_blur_mark_dirty(output->optimized_blur);
 	}
 }
