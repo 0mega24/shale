@@ -20,8 +20,13 @@ HOME = {'L3': (1, '3'), 'P3': (2, '3'), 'P4': (2, '4'), 'S4': (3, '4'), 'F2': (3
         'FP': (2, '2')}
 
 
+def names_of(count):
+    """A reload gives each role another name, two of them the old name of another role."""
+    return ROLES if count == 4 else ('primary', 'secondary', 'laptop-b')
+
+
 def config(count, mark, roles):
-    laptop, primary, secondary = (name if count == 4 else f'{name}-b' for name in ROLES)
+    laptop, primary, secondary = names_of(count)
     names = ', '.join(f'"{n + 1}"' for n in range(count))
     declared = f'''
 for i, name in ipairs({{"{laptop}", "{primary}", "{secondary}"}}) do
@@ -222,7 +227,7 @@ class Walk:
                 self.ipc('node', w['id'], '-p', '~west')
         gone, target = self.random.choice(away), self.random.choice(sorted(self.on))
         if stays := self.random.random() < 0.7:
-            role = ROLES[gone - 1] + ('' if self.count == 4 else '-b')
+            role = names_of(self.count)[gone - 1]
             self.steps.append(f'group -m {role} {target}')
             self.ipc('group', '-m', role, self.live()[target]['name'])
             self.check_full()

@@ -87,18 +87,43 @@ static struct shale_node *first_tagged(struct shale_server *server, const char *
 	return NULL;
 }
 
-/* A reload gives role another name: what waits for it waits for that name. */
-static void rename_role(struct shale_server *server, const char *role,
-			const struct shale_monitor_role *to) {
-	for (struct shale_node *n; (n = first_tagged(server, role)) != NULL;) {
-		snprintf(n->home.role, sizeof(n->home.role), "%s", to->name);
+/* The name that the role of the same monitor has after a reload. */
+static void rename_tag(struct shale_server *server, const struct wl_list *old_roles,
+		       char (*tag)[64]) {
+	struct shale_monitor_role *old;
+	wl_list_for_each(old, old_roles, link) {
+		if (strcmp(old->name, *tag) == 0) {
+			struct shale_monitor_role *r =
+			    shale_monitor_role_find_by_identity(server, old->identity);
+			if (r != NULL) {
+				snprintf(*tag, sizeof(*tag), "%s", r->name);
+			}
+			return;
+		}
 	}
+}
+
+static void rename_tree_tags(struct shale_server *server, const struct wl_list *old_roles,
+			     struct shale_node *n) {
+	if (n != NULL) {
+		rename_tag(server, old_roles, &n->home.role);
+		rename_tree_tags(server, old_roles, n->first_child);
+		rename_tree_tags(server, old_roles, n->second_child);
+	}
+}
+
+/* What waits for a monitor waits for its new role name. Each tag is renamed once, because a role
+ * can get the old name of another one. */
+static void rename_tags(struct shale_server *server, const struct wl_list *old_roles) {
 	for (struct shale_monitor *m = server->mon_head; m != NULL; m = m->next) {
 		for (struct shale_desktop *d = m->desk_head; d != NULL; d = d->next) {
-			if (strcmp(d->role, role) == 0) {
-				snprintf(d->role, sizeof(d->role), "%s", to->name);
-			}
+			rename_tag(server, old_roles, &d->role);
+			rename_tree_tags(server, old_roles, d->root);
 		}
+	}
+	struct shale_floating_entry *entry;
+	wl_list_for_each(entry, &server->floating.entries, link) {
+		rename_tree_tags(server, old_roles, entry->toplevel->node);
 	}
 }
 
@@ -115,15 +140,14 @@ static void tag_monitors(struct shale_server *server) {
 
 void shale_workspace_group_store_keep(struct shale_server *server, struct wl_list *old_roles,
 				      struct wl_list *old_groups) {
+	rename_tags(server, old_roles);
 	struct shale_monitor_role *old, *tmp;
 	wl_list_for_each_safe(old, tmp, old_roles, link) {
 		wl_list_remove(&old->link);
-		struct shale_monitor_role *r = shale_monitor_role_find_by_name(server, old->name);
+		struct shale_monitor_role *r =
+		    shale_monitor_role_find_by_identity(server, old->identity);
 		if (r == NULL) {
-			r = shale_monitor_role_find_by_identity(server, old->identity);
-			if (r != NULL) {
-				rename_role(server, old->name, r);
-			}
+			r = shale_monitor_role_find_by_name(server, old->name);
 		}
 		if (r == NULL && !old->from_lua) {
 			wl_list_insert(server->monitor_roles.prev, &old->link);

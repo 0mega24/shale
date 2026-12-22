@@ -370,7 +370,8 @@ are names, not pointers: a monitor or desktop may be gone when the tag is read. 
 keeps the layout and the tag of a window says whose it is: it moves with the window in a swap or a
 rotation, and a window with no tag that opened inside the subtree stays when the subtree goes home.
 When a tagged root dissolves because a window closed, the tag moves to the split that takes its place.
-A reload that gives a role another name renames its tags, when no role has the old name any more. A window whose desktop has another name
+A reload that gives the role of a monitor another name renames its tags, also when another role gets
+the old name: windows go back to the monitor they came from. A window whose desktop has another name
 by then goes to the desktop that the returning output shows. The empty
 role desktop stays as a guest, so the existing restore path moves it back unchanged.
 
