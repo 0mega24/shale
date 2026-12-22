@@ -109,6 +109,23 @@ wait "$steps_pid" || fail "x11 steps (to managed) failed: $(cat "$XSTEP_LOG")"
 wait_xstep no "XStep stayed after destroy"
 "$SHALEC_BIN" query -T >/dev/null || fail "shale stopped answering after the override-redirect steps"
 
+# shale-bf9.36: a floating window cannot move itself off every monitor; partly off is its choice.
+"$SHALEC_BIN" rule -a XStep state=floating || fail "rule -a XStep state=floating failed"
+xstep_box() {
+	"$SHALEC_BIN" query --windows | grep -q "\"app_id\":\"XStep\".*\"rectangle\":{$1,"
+}
+xstep_start map wait-file "$go1" move -5000 -5000 wait-file "$go2" move -50 100 sleep 2000 destroy
+wait_until "x11 steps: floating XStep never mapped" 5 xstep_box '"x":[0-9]*,"y":[0-9]*' ||
+	cat "$XSTEP_LOG" >&2
+touch "$go1"
+wait_until "x11 steps: XStep moved off every monitor" 5 xstep_box '"x":0,"y":0' ||
+	"$SHALEC_BIN" query --windows >&2
+touch "$go2"
+wait_until "x11 steps: XStep partly off a monitor was moved" 5 xstep_box '"x":-5[0-9],"y":[0-9]*' ||
+	"$SHALEC_BIN" query --windows >&2
+wait "$steps_pid" || fail "x11 steps (floating move) failed: $(cat "$XSTEP_LOG")"
+"$SHALEC_BIN" rule -r all || fail "rule -r all after the floating move steps failed"
+
 for bad in "nosuchstep" "override-redirect maybe" "move 1 x"; do
 	# shellcheck disable=SC2086 # each case is a word list
 	if DISPLAY="$display" timeout 10 "$X11_CLIENT_BIN" $bad >/dev/null 2>&1; then

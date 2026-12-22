@@ -359,7 +359,10 @@ static void xwayland_surface_request_configure(struct wl_listener *listener, voi
 		return;
 	}
 	if (toplevel->node->state != NODE_FLOATING || toplevel->maximized) {
-		shale_tree_relayout(toplevel->server);
+		/* Shale owns this box: tell the one client that asked, with no layout pass. */
+		struct wlr_box box = toplevel->node->rectangle;
+		int bw = shale_toplevel_border_width(toplevel);
+		shale_toplevel_set_size(toplevel, box.width - 2 * bw, box.height - 2 * bw);
 		return;
 	}
 	/* X11 geometry and size hints describe client content; Shale stores
@@ -384,6 +387,10 @@ static void xwayland_surface_request_configure(struct wl_listener *listener, voi
 	shale_xwayland_constrain_size(toplevel, &box);
 	box.width += 2 * bw;
 	box.height += 2 * bw;
+	struct shale_floating_entry *entry = toplevel->floating_entry;
+	if (entry != NULL && entry->desktop != NULL && entry->desktop->monitor != NULL) {
+		shale_monitor_keep_reachable(toplevel->server, entry->desktop->monitor, &box);
+	}
 	shale_toplevel_apply_outer_box(toplevel, box);
 }
 
