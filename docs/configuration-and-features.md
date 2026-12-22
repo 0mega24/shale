@@ -166,7 +166,7 @@ goes to its default in the same way.
 | `keyboard.*` | At once, also for the clients. `keyboard.numlock` only for a keyboard that appears later |
 | `input.*` | At once for each device (from the code; not tested on hardware) |
 | `monitor.primary` | At once |
-| `mirror.<OUTPUT>` | At once. A dropped line does not end the mirror (shale-gb6) |
+| `mirror.<OUTPUT>` | At once; a dropped line ends the mirror |
 | `monitor()` fields | At once. A dropped field or call keeps the last value (shale-pyy) |
 | `monitor()` `desktop` list | Nothing if the list is the same as before, so desktops that IPC added, renamed or removed stay so. A changed list applies at once (see below) |
 | `rule()` `opacity`, `corner`, `blur*`, `dim_inactive`, `animation*` | At once, also over IPC |
