@@ -29,7 +29,7 @@ same lifetime or precedence.
 | Animation profiles | `profile()` | Named per-kind track definitions selected by config, rules, or layer namespace |
 | Output profiles | `monitor()` or identity-targeted IPC | EDID-identity keyed; reapplied on reload or reconnect |
 | Bindings | `bind()` or `wm --bind` | Lua-owned bindings are replaced on reload; IPC-owned bindings survive it |
-| Session policy | `autostart()`, `idle()`, `role()`, `group()` | Autostart runs once; idle, roles, and groups are rebuilt from Lua policy |
+| Session policy | `autostart()`, `idle()`, `role()`, `group()` | Autostart runs once; idle, roles, and groups are rebuilt from Lua policy; IPC-owned roles and groups survive |
 
 For effect and layout settings consumed in a desktop context, lookup is:
 
@@ -89,9 +89,9 @@ control flow and `require()` sibling modules. Evaluation is protected by
 
 `SIGUSR1` reloads only the user path. It replaces Lua-owned configs, rules, bindings, profiles,
 monitor profiles, roles, groups, and idle entries. A config key that `init.lua` no longer sets
-returns to its built-in default. Direct IPC-owned configs, rules, and bindings
-survive a reload; `wm -r` and a restart drop them. A Lua write to a key takes it
-over from IPC. `autostart()` entries run only on initial startup. The next section lists what a reload does to
+returns to its built-in default. Direct IPC-owned configs, rules, bindings, roles, and groups
+survive a reload; a restart drops them, and `wm -r` drops the first three. A Lua write to a key,
+role, or group takes it over from IPC. `autostart()` entries run only on initial startup. The next section lists what a reload does to
 the live session.
 
 An error costs only the item it is in. This is the same at startup and on a reload:
@@ -195,12 +195,11 @@ Desktops that an unplugged output left here stay. An output that is unplugged at
 comes back.
 
 What stays through a reload: windows with their tree, state, focus and stacking order, the focus history, marks
-and preselections, scratchpads, an open overview or EasyMotion, a window drag, and configs, rules and binds
-that were set over IPC.
+and preselections, scratchpads, an open overview or EasyMotion, a window drag, and configs, rules, binds,
+roles and groups that were set over IPC.
 
 What a reload loses:
 
-- roles and groups that were declared over IPC (shale-q0h);
 - an output scale or name that was set over IPC, if `monitor()` sets it too (shale-pma);
 - the IPC value of a key that the file sets; it does not come back when the line is dropped;
 - a started key chain, a locked key table and a held repeat (shale-78s);

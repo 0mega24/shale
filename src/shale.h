@@ -1371,13 +1371,15 @@ struct shale_workspace_group;
 
 void shale_workspace_group_store_init(struct shale_server *server);
 void shale_workspace_group_store_clear(struct shale_server *server);
-/* Reload: copy the collapse state of old_roles onto the roles of the same name, then free them. */
-void shale_monitor_role_keep_collapse(struct shale_server *server, struct wl_list *old_roles);
+/* Reload: takes over the lists from before it. Roles and groups from IPC stay, except where
+ * init.lua now declares the same one; a role that is declared again keeps its collapse state. */
+void shale_workspace_group_store_keep(struct shale_server *server, struct wl_list *old_roles,
+				      struct wl_list *old_groups);
 
 struct shale_monitor_role *shale_monitor_role_declare(struct shale_server *server,
 						      struct shale_identity_name id,
 						      enum shale_monitor_role_policy policy,
-						      const char *fallback_role);
+						      const char *fallback_role, bool from_lua);
 struct shale_monitor_role *shale_monitor_role_find_by_identity(struct shale_server *server,
 							       const char *identity);
 struct shale_monitor_role *shale_monitor_role_find_by_name(struct shale_server *server,
@@ -1396,11 +1398,10 @@ void shale_monitor_role_for_each(struct shale_server *server,
 
 #define SHALE_MAX_GROUP_MEMBERS 32
 
-struct shale_workspace_group *shale_workspace_group_declare(struct shale_server *server,
-							    const char *name,
-							    const char (*member_roles)[64],
-							    int member_count,
-							    const char (*member_desktops)[64]);
+struct shale_workspace_group *
+shale_workspace_group_declare(struct shale_server *server, const char *name,
+			      const char (*member_roles)[64], int member_count,
+			      const char (*member_desktops)[64], bool from_lua);
 struct shale_workspace_group *shale_workspace_group_find(struct shale_server *server,
 							 const char *name);
 const char *shale_workspace_group_get_name(const struct shale_workspace_group *group);

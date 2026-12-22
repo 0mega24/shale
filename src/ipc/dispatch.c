@@ -995,7 +995,7 @@ static struct ipc_response exec_group(struct shale_server *server,
 			shale_monitor_role_declare(
 			    server,
 			    (struct shale_identity_name){act->identity_or_policy, act->role_name},
-			    ROLE_POLICY_PARK, "");
+			    ROLE_POLICY_PARK, "", false);
 			break;
 		}
 		case GACT_ROLE_POLICY: {
@@ -1016,7 +1016,8 @@ static struct ipc_response exec_group(struct shale_server *server,
 		}
 		case GACT_DEFINE_GROUP:
 			shale_workspace_group_declare(server, act->group_name, act->member_roles,
-						      act->member_count, act->member_desktops);
+						      act->member_count, act->member_desktops,
+						      false);
 			break;
 		case GACT_ACTIVATE: {
 			struct shale_workspace_group *group =

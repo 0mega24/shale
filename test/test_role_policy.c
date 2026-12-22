@@ -146,7 +146,7 @@ static void run(const struct row *row, int first, bool stranger) {
 			shale_monitor_role_declare(&s,
 						   (struct shale_identity_name){identity, roles[i]},
 						   (enum shale_monitor_role_policy)row->policy,
-						   i == 1 ? row->fallback : NULL);
+						   i == 1 ? row->fallback : NULL, false);
 		}
 		m[i] = plug(&s, row, &out[i], i);
 		add_window(&s, &t[i], m[i]);
@@ -212,12 +212,12 @@ static void run_merge(void) {
 		char identity[64];
 		snprintf(identity, sizeof(identity), "unknown:unknown:%s", names[i]);
 		shale_monitor_role_declare(&s, (struct shale_identity_name){identity, roles[i]},
-					   ROLE_POLICY_COLLAPSE, i == 1 ? "main" : NULL);
+					   ROLE_POLICY_COLLAPSE, i == 1 ? "main" : NULL, false);
 		m[i] = plug(&s, &row, &out[i], i);
 		snprintf(m[i]->desk->name, sizeof(m[i]->desk->name), "1");
 	}
-	shale_workspace_group_declare(&s, "1", roles_1, 2, desks_1);
-	shale_workspace_group_declare(&s, "3", roles_1, 2, desks_3);
+	shale_workspace_group_declare(&s, "1", roles_1, 2, desks_1, false);
+	shale_workspace_group_declare(&s, "3", roles_1, 2, desks_3, false);
 	add_window(&s, &t[0], m[0]);
 	add_window(&s, &t[1], m[1]);
 	add_window(&s, &t[2], m[1]);

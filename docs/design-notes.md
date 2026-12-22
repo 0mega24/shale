@@ -200,7 +200,7 @@ Roles and workspace groups live in their own stores on the server (`server->moni
 `server->workspace_groups`, in `src/workspace_group.c`), parallel to the monitor list. They are
 keyed by identity and role name, because a monitor is freed at unplug and its id is reused; a
 monitor carries only its role name. A role thus outlives its monitor, and a reload rebuilds the
-store and keeps the collapse state (`shale_monitor_role_keep_collapse`).
+store and keeps the collapse state (`shale_workspace_group_store_keep`).
 
 Zero outputs (shale-y9w.6): when the last output goes away, the monitor stays as a placeholder with
 no output. It keeps its desktops and every client, `server->mon` points to it, and the model check
