@@ -7,6 +7,7 @@
 #include <wayland-server-core.h>
 #include <wlr/types/wlr_compositor.h>
 #include <wlr/types/wlr_cursor.h>
+#include <wlr/types/wlr_data_device.h>
 #include <wlr/types/wlr_idle_notify_v1.h>
 #include <wlr/types/wlr_input_device.h>
 #include <wlr/types/wlr_seat.h>
@@ -314,6 +315,12 @@ static void cursor_touch_up(struct wl_listener *listener, void *data) {
 	struct shale_touch_point *point = touch_point_find(server, event->touch_id);
 	if (point == NULL) {
 		return;
+	}
+	struct wlr_drag *drag = server->seat->drag;
+	if (drag != NULL && (drag->grab_type == WLR_DRAG_GRAB_KEYBOARD_TOUCH
+				 ? drag->grab_touch_id == event->touch_id
+				 : point->mode == SHALE_TOUCH_CONTACT_DRAGGING)) {
+		shale_toplevel_drag_drop(server, drag);
 	}
 	switch (point->mode) {
 	case SHALE_TOUCH_CONTACT_REAL:

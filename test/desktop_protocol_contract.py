@@ -783,6 +783,11 @@ with tempfile.TemporaryDirectory(prefix='shale-protocols-') as runtime:
                 command('keyboard-assert-none')
                 ipc('desktop', '-f', owner)
                 assert dragged()['visible'], dragged()
+            # A drop that no window accepts: the window stays where it is.
+            held('toplevel-drag-refused')
+            wait_until(lambda: (dragged()['rectangle']['x'], dragged()['rectangle']['y']) == (12, 12), 2, dragged)
+            assert dragged()['state'] == 'floating', dragged()
+            ipc('node', target['id'], '-d', owner)
             held('toplevel-drag-drop', ('node', target['id'], '-f'))
             command('keyboard-release')
         if case in ('all', 'drag-drop'):

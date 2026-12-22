@@ -2025,6 +2025,7 @@ struct wlr_scene_node *shale_dnd_scene_at_for_seat(struct shale_server *server,
 						   double *sx, double *sy);
 struct wlr_drag;
 void shale_toplevel_drag_started(struct shale_server *server, struct wlr_drag *drag);
+void shale_toplevel_drag_drop(struct shale_server *server, struct wlr_drag *drag);
 struct wlr_scene_tree *shale_toplevel_drag_tree(struct shale_server *server, struct wlr_seat *seat);
 struct shale_toplevel *shale_desktop_toplevel_at_for_seat(struct shale_server *server,
 							  struct wlr_seat *seat, double lx,
