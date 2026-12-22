@@ -4,6 +4,7 @@ the other windows did in between. A | B over C on one output. Fullscreen keeps t
 floating gives it to the others."""
 import json
 import os
+import signal
 import subprocess
 import tempfile
 from desktop_session import headless_env, start_shale, wait_until, write_config
@@ -230,6 +231,27 @@ try:
             pointer(f'move {x + 200} 100 3840 720', 'button 0', 'modifiers 0')
             node(app if state else gone, '-t', 'tiled')
             check(f'{app} {state or "closed"} during a resize', layout()['A'][2], width)
+
+    # B is larger now and has not drawn yet, so it is in the middle of its box. A press beside its picture is a
+    # press on B, for the focus and for a resize.
+    for state in ('tiled', 'floating'):
+        fresh()
+        os.kill(clients['B'].pid, signal.SIGSTOP)
+        node('C', '-t', 'floating')
+        node('C', '-v', '0', '200')
+        if state == 'floating':
+            node('A', '-d', 'two')
+            node('B', '-t', 'floating')
+            node('B', '-z', 'bottom', '0', '200')
+        node('B', '-f')
+        left, top, *_ = layout()['B']
+        for lines in ((), ('modifiers 64',)):
+            node('C', '-f')
+            pointer(f'move {left + 8} {top + 18} 3840 720', *lines, 'button 1')
+            check(f'a press beside {state} B, focus', windows()['B']['focused'], True)
+            pointer(f'move {left + 48} {top + 18} 3840 720', 'button 0', 'modifiers 0')
+        check(f'a resize beside {state} B', layout()['B'][0], left + 40)
+        os.kill(clients['B'].pid, signal.SIGCONT)
 
     # A desktop with only places is empty: a new window gets all of it.
     for app in list(clients):

@@ -33,6 +33,19 @@ void shale_xwayland_constrain_size(struct shale_toplevel *top, struct wlr_box *b
 		}
 	}
 }
+
+static bool intern_atom(xcb_connection_t *connection, const char *name, uint32_t *atom) {
+	if (!*atom) {
+		xcb_intern_atom_reply_t *r = xcb_intern_atom_reply(
+		    connection, xcb_intern_atom(connection, 0, strlen(name), name), NULL);
+		if (r) {
+			*atom = r->atom;
+			free(r);
+		}
+	}
+	return *atom != 0;
+}
+
 void shale_xwayland_frame_extents(struct shale_toplevel *top, int border) {
 	if (!top->xwayland_surface || top->xwayland_surface->override_redirect ||
 	    !top->server->xwayland ||
@@ -41,18 +54,9 @@ void shale_xwayland_frame_extents(struct shale_toplevel *top, int border) {
 	}
 	struct shale_server *s = top->server;
 	xcb_connection_t *connection = wlr_xwayland_get_xwm_connection(s->xwayland);
-	if (!connection) {
+	if (!connection ||
+	    !intern_atom(connection, "_NET_FRAME_EXTENTS", &s->xwayland_frame_extents_atom)) {
 		return;
-	}
-	if (!s->xwayland_frame_extents_atom) {
-		const char *name = "_NET_FRAME_EXTENTS";
-		xcb_intern_atom_reply_t *r = xcb_intern_atom_reply(
-		    connection, xcb_intern_atom(connection, 0, strlen(name), name), NULL);
-		if (!r) {
-			return;
-		}
-		s->xwayland_frame_extents_atom = r->atom;
-		free(r);
 	}
 	uint32_t extents[4] = {border, border, border, border};
 	xcb_change_property(connection, XCB_PROP_MODE_REPLACE, top->xwayland_surface->window_id,
@@ -573,6 +577,7 @@ static void xwayland_surface_destroy(struct wl_listener *listener, void *data) {
 	wl_list_remove(&toplevel->xwayland_hints.link);
 	wl_list_remove(&toplevel->xwayland_grab_focus.link);
 	wl_list_remove(&toplevel->xwayland_attention.link);
+	wl_list_remove(&toplevel->xwayland_map_request.link);
 	wl_list_remove(&toplevel->request_fullscreen.link);
 	wl_list_remove(&toplevel->request_activate.link);
 	wl_list_remove(&toplevel->set_title.link);
@@ -623,6 +628,22 @@ static void xwayland_surface_minimize(struct wl_listener *listener, void *data) 
 	}
 }
 
+/* A client can set its first _NET_WM_STATE before wlroots selects the events of the new window.
+ * wlroots then does not know it, and writes its own empty state over it when the window maps. An
+ * empty append changes nothing, but its PropertyNotify makes wlroots read the property before the
+ * map. */
+static void xwayland_surface_map_request(struct wl_listener *listener, void *data) {
+	(void)data;
+	struct shale_toplevel *top = wl_container_of(listener, top, xwayland_map_request);
+	struct shale_server *s = top->server;
+	xcb_connection_t *connection = wlr_xwayland_get_xwm_connection(s->xwayland);
+	if (connection && intern_atom(connection, "_NET_WM_STATE", &s->xwayland_wm_state_atom)) {
+		xcb_change_property(connection, XCB_PROP_MODE_APPEND,
+				    top->xwayland_surface->window_id, s->xwayland_wm_state_atom,
+				    XCB_ATOM_ATOM, 32, 0, NULL);
+	}
+}
+
 static void new_xwayland_surface(struct wl_listener *listener, void *data) {
 	struct shale_server *server = wl_container_of(listener, server, new_xwayland_surface);
 	struct wlr_xwayland_surface *surface = data;
@@ -664,6 +685,8 @@ static void new_xwayland_surface(struct wl_listener *listener, void *data) {
 	wl_signal_add(&surface->events.set_hints, &toplevel->xwayland_hints);
 	toplevel->xwayland_attention.notify = xwayland_surface_attention;
 	wl_signal_add(&surface->events.request_demands_attention, &toplevel->xwayland_attention);
+	toplevel->xwayland_map_request.notify = xwayland_surface_map_request;
+	wl_signal_add(&surface->events.map_request, &toplevel->xwayland_map_request);
 	toplevel->xwayland_size_hints.notify = xwayland_surface_size_hints;
 	wl_signal_add(&surface->events.set_size_hints, &toplevel->xwayland_size_hints);
 	toplevel->xwayland_decorations.notify = xwayland_surface_decorations;
@@ -830,6 +853,7 @@ static void xwayland_ready(struct wl_listener *listener, void *data) {
 	struct shale_server *server = wl_container_of(listener, server, xwayland_ready);
 	wlr_xwayland_set_seat(server->xwayland, server->seat);
 	server->xwayland_frame_extents_atom = 0;
+	server->xwayland_wm_state_atom = 0;
 	server->xwm_read = 0;
 	shale_xwayland_set_root_cursor(server);
 }

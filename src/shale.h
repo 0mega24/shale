@@ -734,7 +734,7 @@ struct shale_server {
 	 * global kernel so blur nodes can run at node strength 1.0. */
 	float blur_kernel_strength;
 
-	uint32_t xwayland_frame_extents_atom;
+	uint32_t xwayland_frame_extents_atom, xwayland_wm_state_atom;
 	struct wlr_xwayland *xwayland;
 	struct wl_listener new_xwayland_surface;
 	struct wl_listener xwayland_ready;
@@ -1091,6 +1091,7 @@ struct shale_toplevel {
 	struct wl_listener xwayland_hints;
 	struct wl_listener xwayland_grab_focus;
 	struct wl_listener xwayland_attention;
+	struct wl_listener xwayland_map_request;
 	struct wl_listener request_maximize;
 	struct wl_listener request_minimize;
 	struct wl_listener request_fullscreen;
