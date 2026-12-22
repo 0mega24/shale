@@ -187,7 +187,8 @@ checked.
 Added 2026-12-21 (shale-1hl): a `pcall` no longer hides a broken module, or a broken file of the config
 folder that `dofile` runs. Both are reported once, and the `pcall` still gets the error, so a config keeps
 its own fallback. In a reload a module that worked before runs its last good text instead. A module that
-is not found stays silent.
+is not found stays silent. A loop does too, except when it would cost the settings of a live module: then
+the reload is refused.
 
 ### 2026-12-21: wlroots 0.20.3, no test retry (shale-e4q, shale-bf9.20, shale-t4k)
 

@@ -142,7 +142,8 @@ broken files are reported, once each, also when a `pcall` takes them:
 
 - `pcall(require, name)` of a module that is found but does not load, or raises an error. The `pcall` gets
   the error, so the fallback of the config runs. A module that is not found and a loop of modules are not
-  reported. A module that uses the stand-in of another failed module, and then fails, is not reported either:
+  reported. But if a module of the live config hits a loop in a reload and does not load later in it, the
+  loop is reported and the reload changes nothing. A module that uses the stand-in of another failed module, and then fails, is not reported either:
   the report of the other one names the cause.
 - `pcall(require, name)` in a reload, for a module of the live config that now fails or is gone: its
   last good text runs, as with a plain `require`, and the `pcall` succeeds.
