@@ -2015,6 +2015,8 @@ struct shale_toplevel *shale_desktop_toplevel_at_for_seat(struct shale_server *s
 bool shale_transient_seats_init(struct shale_server *server);
 void shale_transient_seats_finish(struct shale_server *server);
 void shale_transient_seats_reconfigure(struct shale_server *server);
+/* Moves the cursors to the new server->cursor_mgr; call it before the old one is freed. */
+void shale_transient_seats_cursor_configure(struct shale_server *server);
 void shale_transient_seats_update(struct shale_server *server);
 bool shale_transient_seats_focuses(struct shale_server *server, struct shale_toplevel *toplevel);
 struct wlr_input_device;

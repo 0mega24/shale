@@ -767,6 +767,7 @@ struct seat_probe {
 };
 static struct ext_transient_seat_manager_v1 *transient_manager;
 static uint32_t transient_id, main_caps;
+static struct wl_pointer *cursor_pointer;
 static bool transient_denied, transient_removed;
 static void transient_ready(void *d, struct ext_transient_seat_v1 *t, uint32_t id) {
 	(void)d;
@@ -2819,6 +2820,29 @@ int main(void) {
 			printf("transient seat: independent pointer/keyboard "
 			       "focus, capabilities and destruction; seat0 "
 			       "untouched\n");
+		} else if (!strcmp(command, "transient-cursor\n")) {
+			/* The pointer of a transient seat stays on the window. */
+			struct ext_transient_seat_v1 *handle =
+			    ext_transient_seat_manager_v1_create(transient_manager);
+			ext_transient_seat_v1_add_listener(handle, &transient_listener, NULL);
+			REQUIRE(wl_display_roundtrip(display) >= 0 && transient_id);
+			struct wl_seat *remote_seat =
+			    wl_registry_bind(registry, transient_id, &wl_seat_interface, 1);
+			struct zwlr_virtual_pointer_v1 *remote_pointer =
+			    zwlr_virtual_pointer_manager_v1_create_virtual_pointer(
+				virtual_pointer_manager, remote_seat);
+			REQUIRE(wl_display_roundtrip(display) >= 0);
+			unsigned enters = pointer_enters;
+			cursor_pointer = wl_seat_get_pointer(remote_seat);
+			wl_pointer_add_listener(cursor_pointer, &pointer_listener, NULL);
+			/* The buffer is in the middle of HEADLESS-1. */
+			zwlr_virtual_pointer_v1_motion_absolute(remote_pointer, 1, 600, 320, 2560,
+								720);
+			zwlr_virtual_pointer_v1_frame(remote_pointer);
+			REQUIRE(wl_display_roundtrip(display) >= 0 && pointer_enters > enters);
+		} else if (!strcmp(command, "transient-cursor-hide\n")) {
+			wl_pointer_set_cursor(cursor_pointer, pointer_enter_serial, NULL, 0, 0);
+			REQUIRE(wl_display_roundtrip(display) >= 0);
 		} else if (!strcmp(command, "activation-token\n") ||
 			   !strcmp(command, "activation-no-serial\n")) {
 			REQUIRE(activation_manager);
