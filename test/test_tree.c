@@ -1231,6 +1231,9 @@ static void test_desktop_focus_target_prefers_last_focused_floating(void) {
 	shale_desktop_note_focus(&server, &a);
 	shale_desktop_note_focus(&server, &f);
 	CHECK(shale_desktop_focus_target(&server, d) == &f);
+	g.node->state = NODE_FULLSCREEN; /* it is in front of f */
+	CHECK(shale_desktop_focus_target(&server, d) == &g);
+	g.node->state = NODE_FLOATING;
 	shale_desktop_note_focus(&server, &a);
 	CHECK(shale_desktop_focus_target(&server, d) == &a);
 
