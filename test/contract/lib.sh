@@ -101,6 +101,17 @@ windowed_count_is() {
 	[ "$(window_ids_of "$("$SHALEC_BIN" query -T)" | grep -c '^0x')" -eq "$1" ]
 }
 
+# keyboard_on <app_id|none>: the only focused window is this one and it is visible, or no window
+# has focus.
+keyboard_on() {
+	"$SHALEC_BIN" query --windows | WANT="$1" python3 -c '
+import json, os, sys
+got = [(w["app_id"], w["visible"]) for w in json.load(sys.stdin) if w["focused"]]
+want = os.environ["WANT"]
+assert got == ([] if want == "none" else [(want, True)]), (want, got)
+'
+}
+
 node_gone() {
 	! "$SHALEC_BIN" query -T -n "$1" >/dev/null 2>&1
 }

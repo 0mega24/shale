@@ -508,16 +508,28 @@ bool shale_monitor_reorder_desktops(struct shale_monitor *m, const char names[][
 	return true;
 }
 
+static void focus_desktop_window(struct shale_server *server, struct shale_desktop *d);
+static void clear_keyboard_focus(struct shale_server *server);
+
+/* Focus a window of the focused monitor's desktop, or none. */
+static void focus_monitor_window(struct shale_server *server) {
+	if (server->mon->desk != NULL) {
+		focus_desktop_window(server, server->mon->desk);
+	} else {
+		clear_keyboard_focus(server);
+	}
+}
+
 bool shale_monitor_focus(struct shale_server *server, struct shale_monitor *m) {
 	/* A parked or suspended monitor has no screen: focus there would hide new windows. */
 	if (m == NULL || m->output == NULL) {
 		return false;
 	}
 	server->mon = m;
-	if (m->desk != NULL && m->desk->focus != NULL && m->desk->focus->client != NULL &&
-	    !(m->desk->focus->flags & NODE_FLAG_HIDDEN)) {
-		shale_focus_toplevel(m->desk->focus->client,
-				     shale_toplevel_surface(m->desk->focus->client));
+	/* An open Overview or a grabbed window keeps the keyboard when m has no window for it. */
+	bool busy = server->overview.active || server->cursor_mode != SHALE_CURSOR_PASSTHROUGH;
+	if (!busy || (m->desk != NULL && shale_desktop_focus_target(server, m->desk) != NULL)) {
+		focus_monitor_window(server);
 	}
 	shale_tree_relayout_monitor(server, m);
 	return true;
@@ -651,18 +663,6 @@ void shale_monitor_update_desktop_ownership(struct shale_server *server, struct 
 	clamp_desktop_floating_toplevels(server, m);
 	for (struct shale_desktop *d = m->desk_head; d != NULL; d = d->next) {
 		set_desktop_visible(server, d, d == m->desk);
-	}
-}
-
-static void focus_desktop_window(struct shale_server *server, struct shale_desktop *d);
-static void clear_keyboard_focus(struct shale_server *server);
-
-/* Focus a window of the focused monitor's desktop, or none. */
-static void focus_monitor_window(struct shale_server *server) {
-	if (server->mon->desk != NULL) {
-		focus_desktop_window(server, server->mon->desk);
-	} else {
-		clear_keyboard_focus(server);
 	}
 }
 

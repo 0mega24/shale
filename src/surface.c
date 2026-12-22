@@ -2056,7 +2056,7 @@ bool shale_toplevel_activate_visible(struct shale_toplevel *top) {
 			shale_desktop_focus(s, d);
 		} else {
 			/* Not shale_monitor_focus(): it refocuses the desktop's
-			 * remembered tiled window first. For a floating X11
+			 * remembered window first. For a floating X11
 			 * modal that bounces focus to its parent, which makes
 			 * Qt request the modal again, forever. */
 			s->mon = d->monitor;
