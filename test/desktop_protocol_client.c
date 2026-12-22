@@ -1755,6 +1755,9 @@ static int transfer(struct wl_display *display, bool use_primary) {
 	close(fds[1]);
 	REQUIRE(wl_display_roundtrip(display) >= 0);
 	REQUIRE(wl_display_roundtrip(display) >= 0);
+	/* An X11 owner answers later than the two roundtrips. */
+	struct pollfd ready = {.fd = fds[0], .events = POLLIN};
+	REQUIRE(poll(&ready, 1, 5000) == 1);
 	char data[sizeof(payload)] = {0};
 	REQUIRE(read(fds[0], data, sizeof(data)) == sizeof(payload));
 	close(fds[0]);
@@ -1977,6 +1980,13 @@ int main(void) {
 			if (test_primary) {
 				REQUIRE(transfer(display, true) == 0);
 			}
+		} else if (!strcmp(command, "clipboard-read\n")) {
+			REQUIRE(device);
+			for (int i = 0; i < 500 && !clipboard_offer; i++) {
+				usleep(10000);
+				REQUIRE(wl_display_roundtrip(display) >= 0);
+			}
+			REQUIRE(transfer(display, false) == 0);
 		} else if (!strcmp(command, "inhibit\n")) {
 			REQUIRE(idle_manager && inhibitor == NULL);
 			inhibitor =

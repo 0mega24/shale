@@ -387,6 +387,7 @@ if wayland_client.found()
   contract_bins = {
     'HEADLESS_CLIENT_BIN': headless_client_exe,
     'INPUT_DRIVER_BIN': input_driver_exe,
+    'DESKTOP_PROTOCOL_CLIENT_BIN': desktop_protocol_client_exe,
     'LAYER_SHELL_CLIENT_BIN': layer_shell_client_exe,
     'LOCK_CLIENT_BIN': session_lock_client_exe,
     'SCREENCOPY_CLIENT_BIN': screencopy_client_exe,
@@ -452,7 +453,7 @@ if wayland_client.found()
     contract_bins += {'PATTERN_CLIENT_BIN': pattern_client_exe, 'OVERLAY_CLIENT_BIN': overlay_client_exe,
                       'X11_CLIENT_BIN': x11_client_exe}
     overlay = ['INPUT_DRIVER_BIN', 'OVERLAY_CLIENT_BIN']
-    xwayland = ['X11_CLIENT_BIN', 'EXT_IMAGE_COPY_CLIENT_BIN']
+    xwayland = ['X11_CLIENT_BIN', 'EXT_IMAGE_COPY_CLIENT_BIN', 'DESKTOP_PROTOCOL_CLIENT_BIN']
     contract_tests += [
       {'name': 'screenshot_workflow', 'prog': 'screenshot_workflow.py', 'timeout': 30,
        'bins': ['INPUT_DRIVER_BIN', 'PATTERN_CLIENT_BIN']},

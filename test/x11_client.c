@@ -84,6 +84,18 @@ struct geometry {
 	int border;
 };
 
+static bool extents_are(xcb_connection_t *c, xcb_window_t win, struct geometry want) {
+	xcb_get_property_reply_t *r = xcb_get_property_reply(
+	    c, xcb_get_property(c, 0, win, atom(c, "_NET_FRAME_EXTENTS"), XCB_ATOM_CARDINAL, 0, 4),
+	    NULL);
+	bool ok = r && xcb_get_property_value_length(r) == 16;
+	for (int i = 0; ok && i < 4; i++) {
+		ok = ((uint32_t *)xcb_get_property_value(r))[i] == (uint32_t)want.border;
+	}
+	free(r);
+	return ok;
+}
+
 /* True when the window has the geometry and frame extents in want. Prints the mismatch when
  * report is set. */
 static bool geometry_is(xcb_connection_t *c, xcb_window_t win, struct geometry want, bool report) {
@@ -99,17 +111,10 @@ static bool geometry_is(xcb_connection_t *c, xcb_window_t win, struct geometry w
 	if (!ok) {
 		return false;
 	}
-	xcb_get_property_reply_t *r = xcb_get_property_reply(
-	    c, xcb_get_property(c, 0, win, atom(c, "_NET_FRAME_EXTENTS"), XCB_ATOM_CARDINAL, 0, 4),
-	    NULL);
-	ok = r && xcb_get_property_value_length(r) == 16;
-	for (int i = 0; ok && i < 4; i++) {
-		ok = ((uint32_t *)xcb_get_property_value(r))[i] == (uint32_t)want.border;
-	}
+	ok = extents_are(c, win, want);
 	if (!ok && report) {
 		fprintf(stderr, "frame extents missing or not %d\n", want.border);
 	}
-	free(r);
 	return ok;
 }
 
@@ -242,6 +247,77 @@ static bool parse_int(const char *text, int *value) {
 	return *text != '\0' && *end == '\0';
 }
 
+static bool wait_extents(xcb_connection_t *c, xcb_window_t win, struct geometry want) {
+	for (int i = 0; i < 100; i++) {
+		if (extents_are(c, win, want)) {
+			return true;
+		}
+		usleep(50000);
+	}
+	return false;
+}
+
+/* Owns the clipboard until one client has read text (up to 10 s). The NUL goes along, as in
+ * desktop_protocol_client. */
+static bool copy_text(xcb_connection_t *c, xcb_window_t win, const char *text) {
+	xcb_atom_t targets = atom(c, "TARGETS"), text_type = atom(c, "TEXT");
+	xcb_set_selection_owner(c, win, atom(c, "CLIPBOARD"), XCB_CURRENT_TIME);
+	xcb_flush(c);
+	bool sent = false;
+	for (int i = 0; i < 1000 && !sent; i++) {
+		xcb_generic_event_t *event = xcb_poll_for_event(c);
+		if (event == NULL) {
+			usleep(10000);
+			continue;
+		}
+		if ((event->response_type & 0x7f) == XCB_SELECTION_REQUEST) {
+			xcb_selection_request_event_t *r = (void *)event;
+			xcb_selection_notify_event_t reply = {.response_type = XCB_SELECTION_NOTIFY,
+							      .time = r->time,
+							      .requestor = r->requestor,
+							      .selection = r->selection,
+							      .target = r->target,
+							      .property = r->property};
+			sent = r->target == text_type;
+			if (sent) {
+				xcb_change_property(c, XCB_PROP_MODE_REPLACE, r->requestor,
+						    r->property, text_type, 8, strlen(text) + 1,
+						    text);
+			} else if (r->target == targets) {
+				xcb_change_property(c, XCB_PROP_MODE_REPLACE, r->requestor,
+						    r->property, XCB_ATOM_ATOM, 32, 1, &text_type);
+			} else {
+				reply.property = XCB_ATOM_NONE;
+			}
+			xcb_send_event(c, 0, r->requestor, 0, (char *)&reply);
+			xcb_flush(c);
+		}
+		free(event);
+	}
+	return sent;
+}
+
+/* Asks for the clipboard until it holds text (up to 5 s): the WM takes it over at its own pace. */
+static bool paste_text(xcb_connection_t *c, xcb_window_t win, const char *text) {
+	xcb_atom_t text_type = atom(c, "TEXT");
+	for (int i = 0; i < 100; i++) {
+		xcb_convert_selection(c, win, atom(c, "CLIPBOARD"), text_type, text_type,
+				      XCB_CURRENT_TIME);
+		xcb_flush(c);
+		usleep(50000);
+		xcb_get_property_reply_t *r = xcb_get_property_reply(
+		    c, xcb_get_property(c, 1, win, text_type, XCB_ATOM_ANY, 0, 64), NULL);
+		int size = (int)strlen(text) + 1;
+		bool same = r && xcb_get_property_value_length(r) == size &&
+			    memcmp(xcb_get_property_value(r), text, size) == 0;
+		free(r);
+		if (same) {
+			return true;
+		}
+	}
+	return false;
+}
+
 /* Runs steps on one new window, so an X11 scenario needs no client of its own. */
 static int run_steps(xcb_connection_t *c, xcb_screen_t *screen, int argc, char **argv) {
 	xcb_window_t win = xcb_generate_id(c);
@@ -286,6 +362,22 @@ static int run_steps(xcb_connection_t *c, xcb_screen_t *screen, int argc, char *
 			uint32_t hints[9] = {1u << 8}; /* XUrgencyHint */
 			xcb_change_property(c, XCB_PROP_MODE_REPLACE, win, XCB_ATOM_WM_HINTS,
 					    XCB_ATOM_WM_HINTS, 32, 9, hints);
+		} else if (strcmp(step, "atom") == 0) {
+			ok = *a != '\0';
+			i++;
+			if (ok) {
+				atom(c, a);
+			}
+		} else if (strcmp(step, "extents") == 0) {
+			ok = parse_int(a, &x) &&
+			     wait_extents(c, win, (struct geometry){.border = x});
+			i++;
+		} else if (strcmp(step, "copy") == 0) {
+			ok = *a != '\0' && copy_text(c, win, a);
+			i++;
+		} else if (strcmp(step, "paste") == 0) {
+			ok = *a != '\0' && paste_text(c, win, a);
+			i++;
 		} else if (strcmp(step, "sleep") == 0) {
 			ok = parse_int(a, &x) && x >= 0;
 			i++;
@@ -303,7 +395,7 @@ static int run_steps(xcb_connection_t *c, xcb_screen_t *screen, int argc, char *
 			ok = false;
 		}
 		if (!ok) {
-			fprintf(stderr, "x11_client: bad step or argument at '%s'\n", step);
+			fprintf(stderr, "x11_client: step or argument failed at '%s'\n", step);
 			return 2;
 		}
 		/* After a round trip, an X error from this step is in the event queue. */
