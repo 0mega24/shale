@@ -1643,6 +1643,55 @@ static void test_config_for_the_old_monitor_name(void) {
 	teardown_server(&server);
 }
 
+/* shale-58u: a scope that means nothing after the load is one error, with its line. */
+static void test_config_for_a_stale_scope(void) {
+	static const struct {
+		const char *init, *where, *error;
+		bool parked;
+	} rows[] = {
+	    {"monitor(\"D:E:F\", {name=\"new\"})\nconfig_for(\"desk\", \"window_gap\", \"bad\")\n",
+	     "init.lua:2: ", "window_gap", false},
+	    {"role(\"a\", {identity=\"G\"})\nrole(\"b\", {identity=\"G\"})\n"
+	     "config_for(\"a\", \"window_gap\", 5)\n",
+	     "init.lua:3: ", "config_for('a', ...): no such monitor", false},
+	    {"monitor(\"D:E:F\", {name=\"new\"})\nconfig_for(\"desk\", \"window_gap\", 5)\n",
+	     "init.lua:2: ", "config_for('desk', ...): no such monitor", true},
+	    {"monitor(\"D:E:F\", {name=\"a\"})\nmonitor(\"D:E:F\", {name=\"new\"})\n"
+	     "config_for(\"a\", \"window_gap\", 5)\n",
+	     "init.lua:3: ", "config_for('a', ...): no such monitor", false},
+	    /* the module fails, so the name that it set does not count */
+	    {"monitor(\"D:E:F\", {name=\"new\"})\nrequire(\"stale\")\n"
+	     "config_for(\"new\", \"window_gap\", 5)\n",
+	     "stale.lua:2: ", "boom", false},
+	};
+	write_module(
+	    (struct module){"stale", "monitor(\"D:E:F\", {name=\"a\"})\nerror(\"boom\")\n"});
+	for (size_t i = 0; i < sizeof(rows) / sizeof(rows[0]); i++) {
+		struct shale_server server;
+		setup_server(&server);
+		struct fake_monitor fake;
+		connect_monitor(&server, &fake, "F");
+		write_init_lua("config_for(\"desk\", \"window_gap\", 5)\n");
+		CHECK(shale_lua_reload(&server));
+		if (rows[i].parked) {
+			fake.output.monitor = NULL;
+			fake.monitor.output = NULL;
+			snprintf(fake.monitor.identity, sizeof(fake.monitor.identity), "D:E:F");
+		}
+		write_init_lua(rows[i].init);
+		CHECK(!shale_lua_reload(&server));
+		if (server.config_errors.count != 1 ||
+		    !reported(&server, rows[i].where, rows[i].error)) {
+			fprintf(stderr, "FAIL row %zu: %d errors, '%s' '%s'\n", i,
+				server.config_errors.count, server.config_errors.text[0],
+				server.config_errors.text[1]);
+			failures++;
+		}
+		disconnect_monitor(&server, &fake);
+		teardown_server(&server);
+	}
+}
+
 /* shale.monitors() gives the whole identity; monitor() refuses one that is over its limit. */
 static void test_long_identity_is_not_cut(void) {
 	struct shale_server server;
@@ -1674,7 +1723,8 @@ static void test_long_config_path(void) {
 	memset(name, 'm', sizeof(name) - 1);
 	struct shale_server server;
 	setup_server(&server);
-	write_module((struct module){name, "bind(\"super+1\", \"true\")\n"});
+	write_module(
+	    (struct module){name, "bind(\"super+1\", \"true\") if n then error(\"boom\") end\n"});
 	write_init_lua("require((\"m\"):rep(200))\nbind(\"super+2\", \"true\")\n");
 	shale_lua_init(&server);
 	CHECK(server.config_errors.count == 0);
@@ -1684,6 +1734,9 @@ static void test_long_config_path(void) {
 	CHECK(reported(&server, "error loading module 'mmm", "m.lua:1: '=' expected"));
 	CHECK(shale_bindings_find(&server, "super+1") != NULL);
 	CHECK(shale_bindings_find(&server, "super+2") != NULL);
+	write_init_lua("n = 1 require((\"m\"):rep(200))\n"); /* an error in the last good text */
+	CHECK(!shale_lua_reload(&server));
+	CHECK(reported(&server, "", "boom") && reported(&server, "", "mmm.lua (last good"));
 	teardown_server(&server);
 	setenv("XDG_CONFIG_HOME", tmpdir, 1);
 }
@@ -2110,6 +2163,7 @@ int main(void) {
 	test_later_role_is_known();
 	test_refused_outputs_leave_the_store();
 	test_config_for_the_old_monitor_name();
+	test_config_for_a_stale_scope();
 	test_long_identity_is_not_cut();
 	test_long_config_path();
 	test_last_good_text_survives_failed_reloads();
