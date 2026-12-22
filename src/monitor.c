@@ -494,16 +494,19 @@ bool shale_monitor_reset_desktops(struct shale_server *server, struct shale_moni
 		}
 	}
 
-	while (d != NULL) {
+	uint32_t shown = m->desk->id;
+	bool removed = true;
+	while (d != NULL && removed) {
 		struct shale_desktop *next = d->next;
-		if (!remove_empty_desktop(server, m, d, err, errlen)) {
-			return false;
-		}
+		removed = remove_empty_desktop(server, m, d, err, errlen);
 		d = next;
 	}
-
-	m->desk = m->desk_head;
-	return true;
+	if (m->desk->id != shown) {
+		shale_monitor_update_desktop_ownership(server, m);
+		shale_tree_relayout_monitor(server, m);
+		shale_refocus(server);
+	}
+	return removed;
 }
 
 bool shale_desktop_is_guest(const struct shale_desktop *d) {

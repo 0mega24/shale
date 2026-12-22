@@ -280,6 +280,33 @@ case "$out" in
 	*) fail "query -T on original monitor expected $nid after node -m prev, got '$out'" ;;
 esac
 
+# shale-jf1n: monitor -d shows what it showed. When that desktop goes, it shows the one before.
+nid_shows() { # FOCUSED
+	"$SHALEC_BIN" query --windows | python3 -c '
+import json, sys
+w = next(w for w in json.load(sys.stdin) if w["id"] == sys.argv[1])
+sys.exit(not (w["visible"] and str(w["focused"]) == sys.argv[2]))
+' "$nid" "$1"
+}
+"$SHALEC_BIN" node "$nid" -d move || fail "node -d move before monitor -d failed"
+"$SHALEC_BIN" desktop -f move || fail "desktop -f move before monitor -d failed"
+"$SHALEC_BIN" monitor -d left move || fail "monitor -d left move failed"
+[ "$("$SHALEC_BIN" query -D -d focused)" = move ] && nid_shows True ||
+	fail "monitor -d changed the desktop that the monitor shows"
+for focused in True False; do
+	[ "$focused" = True ] && state=tiled || state=floating
+	"$SHALEC_BIN" node "$nid" -t "$state" || fail "node -t $state before the shown desktop goes failed"
+	"$SHALEC_BIN" desktop -f move || fail "desktop -f move before the shown desktop goes failed"
+	"$SHALEC_BIN" monitor -a gone || fail "monitor -a gone failed"
+	"$SHALEC_BIN" desktop -f gone || fail "desktop -f gone failed"
+	[ "$focused" = True ] || "$SHALEC_BIN" monitor -f next || fail "monitor -f next failed"
+	"$SHALEC_BIN" monitor "$first_identity" -d left move || fail "monitor -d without the shown desktop failed"
+	nid_shows "$focused" || fail "monitor -d without the shown desktop: move is not shown ($state, focused: $focused)"
+done
+"$SHALEC_BIN" node "$nid" -t tiled || fail "node -t tiled after monitor -d failed"
+"$SHALEC_BIN" node "$nid" -d left || fail "node -d left after monitor -d failed"
+"$SHALEC_BIN" desktop -f left || fail "desktop -f left after monitor -d failed"
+
 "$SHALEC_BIN" monitor "$second_identity" --pos 222,111 \
 	|| fail "targeted monitor position failed"
 out=$("$SHALEC_BIN" query -m "$second_identity" -M --json)
