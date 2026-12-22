@@ -81,6 +81,12 @@ icons. `shale_scene_restack` enforces this order. It is reasserted on focus
 change, relayout, state/layer change, layer-shell commit/map/unmap,
 session-lock map, and `node -A`.
 
+Xwayland sends a click to the top X window at that point, so X must have the
+same order. SceneFX's own X restack is off, because it orders only windows that
+overlap inside a damaged region. `shale_xwayland_restack` compares the scene with
+the X stack once after each event that changes the order or the visible windows,
+and moves only the windows that are out of place.
+
 ## Writes are point mutations, not repaints
 
 The scene graph is retained-mode. Focusing a node doesn't repaint — it

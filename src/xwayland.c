@@ -282,7 +282,7 @@ static void xwayland_toplevel_associate(struct shale_toplevel *toplevel) {
 	}
 	if (!toplevel->server->session_locked) {
 		if (!toplevel->image_capture_scene) {
-			toplevel->image_capture_scene = wlr_scene_create();
+			toplevel->image_capture_scene = shale_capture_scene_create();
 		}
 		if (toplevel->image_capture_scene) {
 			toplevel->image_capture_tree =
@@ -629,7 +629,7 @@ static void new_xwayland_surface(struct wl_listener *listener, void *data) {
 	struct shale_toplevel *toplevel = shale_xcalloc(1, sizeof(*toplevel));
 	toplevel->server = server;
 	toplevel->xwayland_surface = surface;
-	toplevel->image_capture_scene = wlr_scene_create();
+	toplevel->image_capture_scene = shale_capture_scene_create();
 	if (toplevel->image_capture_scene == NULL) {
 		free(toplevel);
 		return;
@@ -765,7 +765,11 @@ static const char wake_event[32] = {XCB_MAP_NOTIFY};
 static bool handle_x11_event(struct wlr_xwayland *xwayland, xcb_generic_event_t *event) {
 	struct shale_server *server = xwayland->data;
 	const xcb_map_notify_event_t *map = (const xcb_map_notify_event_t *)event;
-	if ((event->response_type & 0x7f) != XCB_MAP_NOTIFY || map->window != XCB_WINDOW_NONE) {
+	if ((event->response_type & 0x7f) != XCB_MAP_NOTIFY) {
+		return false;
+	}
+	if (map->window != XCB_WINDOW_NONE) {
+		shale_xwayland_restack(server); /* the xwm puts a new window at the bottom */
 		return false;
 	}
 	server->xwm_read = xcb_total_read(wlr_xwayland_get_xwm_connection(xwayland));
@@ -854,6 +858,53 @@ static bool start_xwayland(struct shale_server *server) {
 	return true;
 }
 
+static void collect_x11_window(struct wlr_scene_buffer *buffer, int sx, int sy, void *data) {
+	(void)sx;
+	(void)sy;
+	struct wlr_scene_surface *scene_surface = wlr_scene_surface_try_from_buffer(buffer);
+	struct wlr_xwayland_surface *surface =
+	    scene_surface != NULL
+		? wlr_xwayland_surface_try_from_wlr_surface(scene_surface->surface)
+		: NULL;
+	/* A window with no place in the stack yet gets a restack when X maps it. */
+	if (surface != NULL && !surface->override_redirect &&
+	    !wl_list_empty(&surface->stack_link)) {
+		struct wlr_xwayland_surface **slot =
+		    (struct wlr_xwayland_surface **)wl_array_add(data, sizeof(*slot));
+		if (slot != NULL) {
+			*slot = surface;
+		}
+	}
+}
+
+/* Xwayland sends a click to the top X window at that point, so X needs the order of the scene.
+ * From the top down each window goes directly below the last one: hidden windows end up at the
+ * bottom, and no step puts a window above one that must cover it. */
+static void restack_x11(void *data) {
+	struct shale_server *server = data;
+	server->xwayland_restack_idle = NULL;
+	struct wl_array order; /* the visible windows, bottom to top */
+	wl_array_init(&order);
+	wlr_scene_node_for_each_buffer(&server->scene->tree.node, collect_x11_window, &order);
+	struct wlr_xwayland_surface **windows = (struct wlr_xwayland_surface **)order.data;
+	struct wlr_xwayland_surface *above = NULL;
+	for (size_t i = order.size / sizeof(*windows); i-- > 0; above = windows[i]) {
+		if (above == NULL) {
+			wlr_xwayland_surface_restack(windows[i], NULL, XCB_STACK_MODE_ABOVE);
+		} else if (windows[i]->stack_link.next != &above->stack_link) {
+			wlr_xwayland_surface_restack(windows[i], above, XCB_STACK_MODE_BELOW);
+		}
+	}
+	wl_array_release(&order);
+}
+
+void shale_xwayland_restack(struct shale_server *server) {
+	if (server->xwayland != NULL && server->xwayland_restack_idle == NULL) {
+		server->xwayland_restack_idle = wl_event_loop_add_idle(
+		    wl_display_get_event_loop(server->wl_display), restack_x11, server);
+	}
+}
+
 static void unset_xwayland_display(struct shale_server *server) {
 	if (server->xwayland == NULL || server->xwayland->display_name == NULL) {
 		return;
@@ -875,6 +926,10 @@ void shale_xwayland_finish(struct shale_server *server) {
 	if (server->xwm_wake != NULL) {
 		wl_event_source_remove(server->xwm_wake);
 		server->xwm_wake = NULL;
+	}
+	if (server->xwayland_restack_idle != NULL) {
+		wl_event_source_remove(server->xwayland_restack_idle);
+		server->xwayland_restack_idle = NULL;
 	}
 	wlr_xwayland_destroy(server->xwayland);
 	server->xwayland = NULL;

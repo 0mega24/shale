@@ -190,12 +190,16 @@ with s:
     command('move 130 150 3840 720')
     ipc('node', tool_window['id'], '-v', '20', '0')
     wait_x(100)
+    # A click must not raise the parent over the palette, not even for a moment: the press would go
+    # to the parent.
+    raised = overlay_log.read_text().count('parent-raised')
     command('move 150 150 3840 720')
     command('button 1')
     command('button 0')
     wait(lambda: 'tool-click 50 60' in overlay_log.read_text())
     ipc('node', tool_window['id'], '-v', '-20', '0')
     wait_x(80)
+    assert overlay_log.read_text().count('parent-raised') == raised, 'the click raised the parent'
     # A scratchpad window keeps its 2 px border inset; with no border it fills the whole box.
     def xgeometry(xid):
         values = dict(line.split('=') for line in xdotool_geometry(xid).splitlines())

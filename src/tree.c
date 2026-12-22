@@ -864,7 +864,7 @@ bool shale_tree_reattach_toplevel_on_desktop(struct shale_server *server,
 	bool visible = desktop->monitor != NULL && desktop->monitor->desk == desktop;
 	if (toplevel->scene_tree != NULL) {
 		bool was_visible = toplevel->scene_tree->node.enabled;
-		wlr_scene_node_set_enabled(&toplevel->scene_tree->node, visible);
+		shale_toplevel_set_enabled(toplevel, visible);
 		if (was_visible && !visible) {
 			shale_pointer_rebase(server);
 		}
@@ -912,7 +912,7 @@ bool shale_tree_move_toplevel_to_desktop(struct shale_server *server,
 		bool visible = dest->monitor != NULL && dest->monitor->desk == dest &&
 			       !(n->flags & NODE_FLAG_HIDDEN);
 		if (toplevel->scene_tree != NULL) {
-			wlr_scene_node_set_enabled(&toplevel->scene_tree->node, visible);
+			shale_toplevel_set_enabled(toplevel, visible);
 		}
 		shale_scene_restack(server);
 		shale_pointer_rebase(server);
@@ -930,7 +930,7 @@ bool shale_tree_move_toplevel_to_desktop(struct shale_server *server,
 
 	bool visible =
 	    dest->monitor != NULL && dest->monitor->desk == dest && !(n->flags & NODE_FLAG_HIDDEN);
-	wlr_scene_node_set_enabled(&toplevel->scene_tree->node, visible);
+	shale_toplevel_set_enabled(toplevel, visible);
 
 	shale_tree_relayout_monitor(server, dest->monitor);
 	shale_pointer_rebase(server);
@@ -1047,7 +1047,7 @@ void shale_tree_swap_clients(struct shale_server *server, struct shale_node *a,
 		bool visible = dest[i]->monitor != NULL && dest[i]->monitor->desk == dest[i] &&
 			       !(moved[i]->node->flags & NODE_FLAG_HIDDEN);
 		rebase |= moved[i]->scene_tree->node.enabled && !visible;
-		wlr_scene_node_set_enabled(&moved[i]->scene_tree->node, visible);
+		shale_toplevel_set_enabled(moved[i], visible);
 	}
 	if (rebase) {
 		shale_pointer_rebase(server);
@@ -1151,7 +1151,7 @@ bool shale_tree_move_toplevel_to_edge(struct shale_server *server, struct shale_
 
 	bool visible = dest->monitor != NULL && dest->monitor->desk == dest;
 	if (toplevel->scene_tree != NULL) {
-		wlr_scene_node_set_enabled(&toplevel->scene_tree->node, visible);
+		shale_toplevel_set_enabled(toplevel, visible);
 	}
 	if (src != dest) {
 		shale_tree_relayout_monitor(server, src->monitor);
@@ -1388,7 +1388,7 @@ void shale_tree_set_flag(struct shale_toplevel *toplevel, unsigned int bit, bool
 		toplevel->node->flags &= ~bit;
 	}
 	if (bit == NODE_FLAG_HIDDEN) {
-		wlr_scene_node_set_enabled(&toplevel->scene_tree->node, !value);
+		shale_toplevel_set_enabled(toplevel, !value);
 		shale_effects_apply_toplevel(toplevel);
 		if (changed) {
 			shale_pointer_rebase(toplevel->server);
