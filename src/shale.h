@@ -1619,6 +1619,7 @@ void shale_tree_for_each_leaf(struct shale_node *root, void (*fn)(struct shale_n
 			      void *data);
 double shale_tree_leaf_area(struct shale_node *n);
 bool shale_tree_detach_toplevel(struct shale_server *server, struct shale_toplevel *toplevel);
+/* A floating window goes into the tree of its own desktop, any other of the focused one. */
 bool shale_tree_reattach_toplevel(struct shale_server *server, struct shale_toplevel *toplevel);
 bool shale_tree_reattach_toplevel_on_desktop(struct shale_server *server,
 					     struct shale_toplevel *toplevel,

@@ -231,6 +231,11 @@ case "$out" in
 	*) ;;
 esac
 
+# shale-7z4: it stays on its own monitor, not on the focused one.
+"$SHALEC_BIN" node "$nid" -t floating || fail "node $nid -t floating failed"
+"$SHALEC_BIN" node "$nid" -t tiled || fail "node $nid -t tiled failed"
+tree_lacks "$nidfield" || fail "node $nid -t tiled moved the window to the focused monitor"
+
 "$SHALEC_BIN" node -f "$nid" || fail "node -f moved node $nid failed"
 out=$("$SHALEC_BIN" query -T)
 case "$out" in

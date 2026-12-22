@@ -612,6 +612,9 @@ bool shale_workspace_role_reclaim(struct shale_server *server, const char *role_
 			continue;
 		}
 		for (struct shale_desktop *d = m->desk_head; d != NULL; d = d->next) {
+			if (shale_desktop_is_guest(d)) {
+				continue; /* of another output: it still goes home */
+			}
 			if (d->role[0] == '\0') {
 				snprintf(d->role, sizeof(d->role), "%s", role_name);
 			}
@@ -621,7 +624,7 @@ bool shale_workspace_role_reclaim(struct shale_server *server, const char *role_
 		struct shale_desktop *first = m->desk_head;
 		shale_monitor_hand_over(server, m, dest, false);
 		for (struct shale_desktop *d = first; d != NULL; d = d->next) {
-			d->guest = false; /* reclaimed */
+			d->guest = d->home[0] != '\0'; /* the others are reclaimed */
 		}
 		shale_monitor_unlink(server, m);
 		free(m);

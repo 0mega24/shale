@@ -50,6 +50,8 @@ extra_identity=$("$SHALEC_BIN" query -M --json |
 # A role name that another monitor holds is rejected: one name, one role.
 EXPECT_FAIL_CONTAINS="already bound"
 expect_fail "group -r base <remote identity>" "$SHALEC_BIN" group -r base "$extra_identity"
+EXPECT_FAIL_CONTAINS="role name is empty" # it would match each window with no role
+expect_fail "group -r '' <identity>" "$SHALEC_BIN" group -r "" x:y:z
 base_role_count=$("$SHALEC_BIN" query -R --json | grep -o '"name":"base"' | wc -l)
 [ "$base_role_count" -eq 1 ] || fail "query -R --json expected one role named 'base', got $base_role_count"
 

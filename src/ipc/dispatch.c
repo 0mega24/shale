@@ -373,6 +373,9 @@ static struct ipc_response exec_node(struct shale_server *server,
 				new_val = act->ivalue == 1;
 			}
 			shale_tree_set_flag(target->client, bit, new_val);
+			if (bit == NODE_FLAG_HIDDEN && new_val && target->client != NULL) {
+				shale_focus_fallback(server, target->client);
+			}
 			struct shale_event e = {0};
 			struct shale_monitor *m = shale_focused_monitor(server);
 			struct shale_desktop *d = shale_focused_desktop(server);
@@ -422,11 +425,6 @@ static struct ipc_response exec_node(struct shale_server *server,
 					shale_tree_float_toplevel(server, tl);
 				} else if ((want == NODE_TILED || want == NODE_PSEUDO_TILED) &&
 					   cur == NODE_FLOATING) {
-					if (tl->floating_entry != NULL) {
-						wl_list_remove(&tl->floating_entry->link);
-						free(tl->floating_entry);
-						tl->floating_entry = NULL;
-					}
 					shale_tree_reattach_toplevel(server, tl);
 					target->state = want;
 					shale_tree_relayout(server);
@@ -1017,6 +1015,9 @@ static struct ipc_response exec_group(struct shale_server *server,
 		const struct ipc_group_action *act = &cmd->actions[i];
 		switch (act->kind) {
 		case GACT_DEFINE_ROLE: {
+			if (act->role_name[0] == '\0') {
+				return resp_err("role name is empty");
+			}
 			struct shale_monitor_role *held =
 			    shale_monitor_role_find_by_name(server, act->role_name);
 			if (held != NULL && strcmp(shale_monitor_role_get_identity(held),
