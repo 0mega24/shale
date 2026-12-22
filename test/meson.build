@@ -136,7 +136,6 @@ if wayland_client.found()
     ['xdg-decoration-unstable-v1', wl_protocol_dir / 'unstable/xdg-decoration/xdg-decoration-unstable-v1.xml'],
     ['server-decoration', 'protocol/server-decoration.xml'],
     ['cursor-shape-v1', wl_protocol_dir / 'staging/cursor-shape/cursor-shape-v1.xml'],
-    ['tablet-v2', wl_protocol_dir / 'stable/tablet/tablet-v2.xml'],
     ['wlr-foreign-toplevel-management-unstable-v1', wlr_protocol_dir / 'wlr-foreign-toplevel-management-unstable-v1.xml'],
     # Copy: the packaged wlr-protocols (2022) has layer-shell v4; the client binds v5.
     # src/meson.build also reads this copy and the output-power-management one.
@@ -200,6 +199,15 @@ if wayland_client.found()
     input: wl_protocol_dir / 'unstable/pointer-constraints/pointer-constraints-unstable-v1.xml',
     output: 'pointer-constraints-unstable-v1-protocol-client.c',
     command: [wayland_scanner, 'private-code', '@INPUT@', '@OUTPUT@'])
+  tablet_client_h = custom_target('tablet-v2-client-protocol.h',
+    input: wl_protocol_dir / 'stable/tablet/tablet-v2.xml',
+    output: 'tablet-v2-client-protocol.h',
+    command: [wayland_scanner, 'client-header', '@INPUT@', '@OUTPUT@'])
+  tablet_client_c = custom_target('tablet-v2-protocol-client.c',
+    input: wl_protocol_dir / 'stable/tablet/tablet-v2.xml',
+    output: 'tablet-v2-protocol-client.c',
+    command: [wayland_scanner, 'private-code', '@INPUT@', '@OUTPUT@'])
+  desktop_protocol_generated += [tablet_client_h, tablet_client_c]
   headless_client_exe = executable(
     'headless_client',
     files('headless_client.c') + [xdg_shell_client_h, xdg_shell_client_c, constraint_client_h, constraint_client_c],
@@ -247,7 +255,8 @@ if wayland_client.found()
   )
   test('pointer_gestures', gesture_unit, suite: 'unit', timeout: 15)
 
-  touch_unit = executable('test_touch', files('test_touch.c') + client_harness + [xdg_shell_protocol_h],
+  touch_unit = executable('test_touch',
+    files('test_touch.c') + client_harness + [tablet_client_h, tablet_client_c, xdg_shell_protocol_h],
     dependencies: [shale_lib_dep, wayland_client])
   test('touch', touch_unit, suite: 'unit', timeout: 15)
 
