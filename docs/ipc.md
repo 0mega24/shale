@@ -1082,7 +1082,8 @@ looks up its role and branches by policy:
 (its only path back): it splices the role's desktops (wherever they
 currently live) onto the given monitor selector and clears the role's
 collapsed flag. They stay there when the role's own output returns, also
-when that monitor had them already.
+when that monitor had them already. Desktops of another output that were guests
+there come along and still go home.
 
 **Query & events.** `query -R`/`--roles` and `query -G`/`--groups` dump
 role and group state as JSON (`ipc_json_roles()`/`ipc_json_groups()`):

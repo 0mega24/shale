@@ -299,7 +299,42 @@ static void run_merge(enum then then) {
 	teardown_server(&s);
 }
 
+/* shale-d5c: a parked ring can hold the desktops of a third output. A reclaim of the parked role
+ * takes them along, and they still go home. */
+static void run_reclaim_with_guests(void) {
+	static const struct row park = {"park", ROLE_POLICY_PARK, NULL};
+	static const struct row no_role = {"no role", NO_ROLE, NULL};
+	struct shale_server s;
+	struct shale_output out[3];
+	struct shale_toplevel t[2];
+	struct shale_monitor *m[3];
+	setup_server(&s);
+	shale_monitor_role_declare(&s, (struct shale_identity_name){"unknown:unknown:B", "side"},
+				   ROLE_POLICY_PARK, NULL, false);
+	for (int i = 0; i < 3; i++) {
+		m[i] = plug(&s, i < 2 ? &park : &no_role, &out[i], i);
+	}
+	add_window(&s, &t[0], m[1]);
+	add_window(&s, &t[1], m[2]);
+	s.mon = m[1];
+	shale_monitor_unbind_output(&s, m[2]);
+	CHECK(shale_toplevel_monitor(&s, &t[1]) == m[1]);
+	shale_monitor_unbind_output(&s, m[1]);
+	CHECK(shale_workspace_role_reclaim(&s, "side", m[0], NULL, 0));
+	CHECK(shale_model_check(&s));
+	CHECK(shale_toplevel_monitor(&s, &t[0]) == m[0] &&
+	      shale_toplevel_monitor(&s, &t[1]) == m[0]);
+	for (int i = 2; i > 0; i--) {
+		m[i] = plug(&s, i < 2 ? &park : &no_role, &out[i], i);
+		CHECK(shale_model_check(&s));
+	}
+	CHECK(shale_toplevel_monitor(&s, &t[1]) == m[2]);
+	CHECK(shale_toplevel_monitor(&s, &t[0]) == m[0]); /* the reclaim is for good */
+	teardown_server(&s);
+}
+
 int main(void) {
+	run_reclaim_with_guests();
 	run_merge(REPLUG);
 	run_merge(RENAME_REPLUG);
 	run_merge(REMOVE_REPLUG);
