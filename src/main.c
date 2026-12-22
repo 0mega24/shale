@@ -579,23 +579,20 @@ int main(int argc, char *argv[]) {
 	shale_lua_init(&server);
 	/* The first output to bind took focus; with the config applied, start on the primary. */
 	shale_monitor_focus(&server, shale_primary_monitor(&server));
-	if (!shale_ipc_init(&server)) {
+	bool ipc_ready = shale_ipc_init(&server);
+	if (ipc_ready) {
+		shale_xwayland_update(&server);
+		shale_session_import_environment();
+		if (startup_cmd) {
+			shale_spawn_command(&server, startup_cmd);
+		}
+		shale_autostart_run(&server);
+
+		shale_log_info("Running shale on WAYLAND_DISPLAY=%s", socket);
+		wl_display_run(server.wl_display);
+	} else {
 		shale_log_error("failed to start IPC socket");
-		shale_image_copy_capture_finish(&server);
-		shale_ext_foreign_toplevel_image_capture_source_finish(&server);
-		wl_display_destroy(server.wl_display);
-		return 1;
 	}
-
-	shale_xwayland_update(&server);
-	shale_session_import_environment();
-	if (startup_cmd) {
-		shale_spawn_command(&server, startup_cmd);
-	}
-	shale_autostart_run(&server);
-
-	shale_log_info("Running shale on WAYLAND_DISPLAY=%s", socket);
-	wl_display_run(server.wl_display);
 
 	shale_child_terminate_all(&server);
 
@@ -637,5 +634,5 @@ int main(int argc, char *argv[]) {
 	shale_image_copy_capture_finish(&server);
 	shale_ext_foreign_toplevel_image_capture_source_finish(&server);
 	wl_display_destroy(server.wl_display);
-	return 0;
+	return ipc_ready ? 0 : 1;
 }

@@ -1,6 +1,7 @@
 #!/bin/sh
 # shale-bf9.26: a second shale on the same XDG_RUNTIME_DIR must not take or delete the first
 # one's IPC socket. It binds its own path, exports SHALE_SOCKET and removes only its own socket.
+# shale-12g: with no usable socket path the start ends with an error and status 1.
 # shale-70a: the socket path appears only once it accepts clients; slow_listen.so delays listen().
 set -u
 
@@ -49,5 +50,12 @@ kill -0 "$first_pid" 2>/dev/null || fail "the first shale is gone"
 
 shale_stop_and_check "$SHALE_PID" "$SHALE_LOG"
 SHALE_PID=""
+
+mkdir -p "$SOCKET.tmp/used"
+# shellcheck disable=SC2086 # word splitting of the VAR=value list is intended
+env $HEADLESS_ENV timeout 10 "$SHALE_BIN" >"$SHALE_LOG" 2>&1
+status=$?
+[ "$status" -eq 1 ] || fail "a start with no usable socket path ended with status $status, not 1"
+grep -q 'failed to start IPC socket' "$SHALE_LOG" || fail "the log does not name the IPC socket"
 [ "$FAILURES" -eq 0 ] && echo "ipc second instance: PASS"
 exit "$FAILURES"
