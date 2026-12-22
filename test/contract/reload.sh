@@ -1,5 +1,5 @@
-# Lua reload subject (shale-43k.8): a reload with a bad binding or keyboard layout fails as a
-# whole, keeps the old config, and one config_reload_error event names the bad line.
+# Lua reload subject (shale-43k.8, shale-5zr): a reload skips a bad item, applies the rest, and one
+# config_reload_error event names the bad line. An error in init.lua itself keeps the old config.
 
 RELOAD_INIT="$XDG_CONFIG_HOME/shale/init.lua"
 RELOAD_EVENTS="$XDG_RUNTIME_DIR/reload-events.out"
@@ -35,7 +35,7 @@ until grep -q config_reload_error "$RELOAD_EVENTS"; do
 done
 reload_layout=$("$SHALEC_BIN" config keyboard.layout)
 
-# reload_expect_error <case> <init.lua text> <text the event must contain>
+# reload_expect_error <case> <init.lua text> <text the event must contain> [easymotion.font after]
 reload_expect_error() {
 	before=$(grep -c config_reload_error "$RELOAD_EVENTS")
 	printf '%b' "$2" >"$RELOAD_INIT"
@@ -48,20 +48,41 @@ reload_expect_error() {
 	grep config_reload_error "$RELOAD_EVENTS" | tail -n 1 | grep -q "$3" ||
 		fail "reload: $1: event does not name '$3': $(tail -n 1 "$RELOAD_EVENTS")"
 	out=$("$SHALEC_BIN" config easymotion.font)
-	[ "$out" = "reload-good" ] || fail "reload: $1 changed easymotion.font to '$out'"
+	[ "$out" = "${4:-reload-good}" ] || fail "reload: $1: easymotion.font is '$out'"
 	"$SHALEC_BIN" wm --binds | grep -q "super+F9" || fail "reload: $1 dropped the old binding"
 	out=$("$SHALEC_BIN" config keyboard.layout)
 	[ "$out" = "$reload_layout" ] || fail "reload: $1 changed keyboard.layout to '$out'"
 }
 
+reload_rest='config("easymotion.font", "reload-rest")\nbind("super+F9", "true")\n'
 reload_expect_error "bad binding" \
-	'config("easymotion.font", "reload-bad")\nbind("super+NotAKey", "true")\n' "init.lua:2"
+	"${reload_rest}bind(\"super+NotAKey\", \"true\")\n" "init.lua:3" reload-rest
 reload_expect_error "bad keyboard layout" \
-	'config("easymotion.font", "reload-bad")\nconfig{["keyboard.layout"] = "nosuchlayout"}\n' \
-	"init.lua:2"
+	"${reload_rest}config{[\"keyboard.layout\"] = \"nosuchlayout\"}\n" "init.lua:3" reload-rest
 reload_expect_error "role name on two identities" \
-	'config("easymotion.font", "reload-bad")\nrole("dup-role", {identity="AUO:B140HAN:0"})\nrole("dup-role", {identity="AUO:B140HAN:1"})\n' \
-	"already bound"
+	"${reload_rest}role(\"dup-role\", {identity=\"AUO:B140HAN:0\"})\nrole(\"dup-role\", {identity=\"AUO:B140HAN:1\"})\n" \
+	"already bound" reload-rest
+# The backend takes the outputs as one commit or not at all; the rest of the file still applies.
+reload_expect_error "refused output commit" \
+	"${reload_rest}for _, id in ipairs(shale.monitors()) do monitor(id, {enabled=false}) end\n" \
+	"last enabled output" reload-rest
+reload_expect_error "error in init.lua" \
+	'config("easymotion.font", "reload-bad")\nerror("boom")\n' "init.lua:2: boom" reload-rest
+
+# All errors of one load go in one JSON event and in wm -d, also for a client that connects later.
+"$SHALEC_BIN" subscribe --json config_reload_error >"$RELOAD_EVENTS.json" 2>&1 &
+reload_json_sub=$!
+printf '%b' "${reload_rest}config(\"no_such.key\", 1)\nconfig(\"border_width\", \"wide\")\n" >"$RELOAD_INIT"
+reload_list='init.lua:3: [^]]*no_such.key[^]]*init.lua:4: [^]]*border_width[^]]*\]'
+reload_json_seen() {
+	reload_and_settle # repeat until the subscriber is connected
+	grep -q "\"error\":\"[^\"]*init.lua:3: .*\"errors\":\[.*$reload_list,\"error_count\":2" "$RELOAD_EVENTS.json"
+}
+wait_until "reload: the JSON event does not list both errors" 5 reload_json_seen
+kill "$reload_json_sub" 2>/dev/null
+wait "$reload_json_sub" 2>/dev/null
+"$SHALEC_BIN" wm -d | grep -q "\"config_errors\":\[.*$reload_list,\"config_error_count\":2" ||
+	fail "reload: wm -d does not list both errors"
 
 # A valid keyboard set applies whole, whatever the key order. From ru + phonetic (set over IPC),
 # layout fr comes first: fr + phonetic does not compile, fr + "" does.

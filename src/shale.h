@@ -462,6 +462,15 @@ enum shale_event_type {
 	SHALE_EVENT_TYPE_COUNT,
 };
 
+#define SHALE_MAX_CONFIG_ERRORS 32
+
+/* What the last init.lua load reported, in order. text holds the first SHALE_MAX_CONFIG_ERRORS,
+ * count is all of them. */
+struct shale_config_errors {
+	char text[SHALE_MAX_CONFIG_ERRORS][512];
+	int count;
+};
+
 struct shale_event {
 	enum shale_event_type type;
 	uint32_t monitor_id;
@@ -476,6 +485,7 @@ struct shale_event {
 	bool bool_val;
 	char str_val[256];
 	const char *text; /* report or reload error; borrowed for the emit call, any length */
+	const struct shale_config_errors *errors; /* reload errors, borrowed like text */
 };
 
 struct shale_ipc_connection {
@@ -778,7 +788,7 @@ struct shale_server {
 	bool animation_tick_valid;
 	bool animation_tick_any_active;
 	bool autostart_ran;
-	char config_error[512]; /* last failed init.lua load, "" after a good one (wm -d) */
+	struct shale_config_errors config_errors; /* wm -d, config_reload_error */
 	bool session_listener_attached;
 
 	struct shale_config config;
@@ -796,6 +806,8 @@ struct shale_server {
 	struct wl_list monitor_roles;
 	struct wl_list workspace_groups;
 	struct wl_list autostart_commands;
+	struct wl_list lua_modules;
+	bool builtin_binds; /* no bind() applied: the Lua-owned binds are the built-in ones */
 
 	struct shale_idle_state idle;
 
@@ -1320,6 +1332,10 @@ struct shale_monitor_profile_value {
 };
 void shale_monitor_profile_add(struct shale_server *server, const char *identity,
 			       const struct shale_monitor_profile_value *value);
+/* The stored value with the field (and the key, for MON_PROFILE_CONFIG) of want, or NULL. */
+const struct shale_monitor_profile_value *
+shale_monitor_profile_find(struct shale_server *server, const char *identity,
+			   const struct shale_monitor_profile_value *want);
 bool shale_monitor_profile_apply(struct shale_server *server, struct shale_monitor *m, char *err,
 				 size_t errlen);
 bool shale_monitor_profile_apply_resume(struct shale_server *server, struct shale_monitor *m,
@@ -1817,6 +1833,7 @@ uint32_t shale_rule_add_lua(struct shale_server *server, const char *pattern, co
 bool shale_rule_remove(struct shale_server *server, uint32_t index);
 void shale_rule_remove_all(struct shale_server *server);
 void shale_rule_remove_lua_owned(struct shale_server *server);
+bool shale_rule_option_value(const char *options, char *out, size_t out_len, const char *key);
 bool shale_rule_match_state(struct shale_server *server, struct shale_toplevel *toplevel,
 			    const char *state);
 bool shale_rule_match_option(struct shale_server *server, struct shale_toplevel *toplevel,

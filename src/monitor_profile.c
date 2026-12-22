@@ -57,6 +57,25 @@ void shale_monitor_profile_add(struct shale_server *server, const char *identity
 	wl_list_insert(p->actions.prev, &a->link);
 }
 
+const struct shale_monitor_profile_value *
+shale_monitor_profile_find(struct shale_server *server, const char *identity,
+			   const struct shale_monitor_profile_value *want) {
+	const struct shale_monitor_profile_value *found = NULL;
+	struct shale_monitor_profile *p;
+	wl_list_for_each(p, &server->monitor_profiles, link) {
+		if (strcmp(p->identity, identity) != 0) {
+			continue;
+		}
+		struct shale_monitor_profile_action *a;
+		wl_list_for_each(a, &p->actions, link) {
+			if (a->v.field == want->field && strcmp(a->v.key, want->key) == 0) {
+				found = &a->v; /* the last one wins */
+			}
+		}
+	}
+	return found;
+}
+
 bool shale_monitor_profile_output_config(struct shale_server *server, struct shale_output *output,
 					 struct shale_output_config *config) {
 	memset(config, 0, sizeof(*config));

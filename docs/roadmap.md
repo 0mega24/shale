@@ -170,7 +170,11 @@ to GitHub-hosted runners. The work is the epic "Public release" in bd.
 The owner's dotfiles set a key that the running shale did not know. The reload refused the whole
 config, and a start with it gave a session with no bindings, autostart or monitors. Decided: a bad item is
 reported and skipped, and the rest applies, on reload and at startup (shale-5zr). This replaces the
-all-or-nothing rule of shale-43k.1 and shale-453 when it lands.
+all-or-nothing rule of shale-43k.1 and shale-453. Implemented 2026-12-21 (shale-5zr): a skipped
+item keeps its live value on a reload, `wm -d` and `config_reload_error` list all errors, and only
+the 2 s deadline and a memory error reject a file whole. A reload runs the last good text of a module
+that broke. At startup an error in a module costs only that module, also in a call like
+`require("rules").setup()`, because the owner's `init.lua` is only such lines.
 
 The dotfiles and shale are locked apart, so the same error must also show before a deploy. A new
 flag loads a config folder with the real loader, prints each error and exits before the commit. It

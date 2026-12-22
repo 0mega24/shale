@@ -509,6 +509,7 @@ int main(int argc, char *argv[]) {
 	shale_monitor_profile_store_init(&server);
 	shale_workspace_group_store_init(&server);
 	wl_list_init(&server.autostart_commands);
+	wl_list_init(&server.lua_modules);
 	shale_rule_init(&server);
 	shale_bindings_init(&server);
 	shale_bindings_add_defaults(&server);

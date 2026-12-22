@@ -10,7 +10,7 @@ Severity is the effect on the user. Set it from the report, before you look at t
 | Severity | Meaning | Example from shale |
 | --- | --- | --- |
 | S1 critical | Security boundary broken, data loss, or the session crashes or freezes. | The lock screen shows the desktop after the locker crashes. |
-| S2 major | A core feature does not work and there is no workaround. | A reload with a bad chord leaves half of the new bindings applied. |
+| S2 major | A core feature does not work and there is no workaround. | A reload drops the bindings of a file that has no error. |
 | S3 minor | A feature is wrong, but a workaround exists. | The cursor stays hidden in Minecraft menus (shale-bf9.16). |
 | S4 cosmetic | Visual or text error with no effect on function. | A one-pixel border wiggle during resize. |
 

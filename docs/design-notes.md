@@ -24,11 +24,10 @@ and abort on out-of-memory. This keeps failures explicit and prevents unchecked
 A fresh LuaJIT state is created for every load/reload
 attempt, evaluated once end to end with lua_pcall, and staged into a
 shale_lua_pending struct rather than mutating the live config/rule/binding
-stores directly. Only once the whole script has evaluated without error does
-shale_lua_apply_pending() clear prior Lua-owned state and commit the staged state
-in one pass. This is what makes a mid-script error leave zero partially-applied
-state, and what makes a reload not need to keep the Lua VM alive between
-evaluations.
+stores directly. After the script ends, apply_pending() clears prior Lua-owned state and
+commits the staged state in one pass. This is what lets a bad item be skipped on its own,
+what makes an error in init.lua itself leave the live state whole on a reload, and what
+makes a reload not need to keep the Lua VM alive between evaluations.
 
 Default init.lua is used when neither `$XDG_CONFIG_HOME/shale/init.lua` (or
 `~/.config/shale/init.lua`) nor `/etc/xdg/shale/init.lua` exist. It is baked in

@@ -1,6 +1,6 @@
 #!/bin/sh
-# shale-453: a user init.lua that fails at startup is rejected whole. Shale starts on the
-# built-in defaults, logs the error and shows it in `wm -d` as config_error.
+# shale-453, shale-5zr: a user init.lua that does not parse gives a session with the built-in
+# binds. With a bad item in it, the rest applies. The log and `wm -d` show each error.
 set -u
 
 SCRIPT_DIR="$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)"
@@ -28,6 +28,32 @@ case "$state" in
 	*) fail "wm -d does not show the init.lua:2 config_error" ;;
 esac
 grep -q 'init.lua:2:' "$SHALE_LOG" || fail "log does not name init.lua:2"
+
+# A new start with an unknown key, a bad value and a broken module: everything else is there.
+shale_stop_and_check "$SHALE_PID" "$SHALE_LOG"
+SHALE_PID=""
+printf 'this is not lua\n' >"$XDG_CONFIG_HOME/shale/broken.lua"
+cat >"$XDG_CONFIG_HOME/shale/init.lua" <<-EOF
+	config("no_such.key", 1)
+	config{border_width = "wide", window_gap = 7}
+	require("broken").setup()
+	bind("super+F9", "true")
+	rule("startup-rule", {state="floating"})
+	monitor("A:B:C", {name="startup"})
+	autostart("touch $XDG_RUNTIME_DIR/autostarted")
+EOF
+shale_start "$SHALE_BIN"
+binds=$("$SHALEC_BIN" wm --binds)
+case "$binds" in *super+F9*) ;; *) fail "bad items cost the binds of init.lua" ;; esac
+case "$binds" in *super+Return*) fail "the built-in binds replaced init.lua" ;; esac
+[ "$("$SHALEC_BIN" config window_gap)" = 7 ] || fail "bad items cost the good config key"
+"$SHALEC_BIN" rule -l | grep -q startup-rule || fail "bad items cost the rule"
+wait_until "bad items cost the autostart" 5 test -e "$XDG_RUNTIME_DIR/autostarted"
+state=$("$SHALEC_BIN" wm -d)
+case "$state" in
+	*'"config_errors":['*init.lua:1:*no_such.key*init.lua:2:*border_width*broken.lua:1:*'"config_error_count":3'*) ;;
+	*) fail "wm -d does not list the three errors: $state" ;;
+esac
 
 # A good reload clears the error.
 printf 'bind("super+F9", "true")\n' >"$XDG_CONFIG_HOME/shale/init.lua"

@@ -18,6 +18,7 @@ enum config_type {
 	CONFIG_COLOR,		/* #RRGGBB or #RRGGBBAA */
 	CONFIG_OVERFLOW_POLICY, /* "float" only, until the F-14 decision */
 	CONFIG_CURSOR_SIZE,	/* integer 8 to 256 */
+	CONFIG_ACCEL_PROFILE,	/* "adaptive", "flat" or empty */
 };
 
 /* The one config schema: every key, its default and its type. Every write is checked here. */
@@ -42,7 +43,7 @@ static const struct default_kv defaults[] = {
     {"input.natural_scroll", "false", CONFIG_BOOL},
     {"input.left_handed", "false", CONFIG_BOOL},
     {"input.accel_speed", "0", CONFIG_DOUBLE},
-    {"input.accel_profile", "adaptive", CONFIG_STRING},
+    {"input.accel_profile", "adaptive", CONFIG_ACCEL_PROFILE},
     {"render.allow_tearing", "false", CONFIG_BOOL},
     {"cursor.theme", "", CONFIG_STRING},
     {"cursor.size", "24", CONFIG_CURSOR_SIZE},
@@ -170,6 +171,16 @@ static const struct default_kv defaults[] = {
     {"idle.power_fade_duration_ms", "500", CONFIG_INT},
 };
 
+/* The number keys that do not take every value of their type. */
+static const struct number_range {
+	const char *key;
+	double min, max;
+} ranges[] = {
+    {"keyboard.repeat_rate", 0, 1000},
+    {"keyboard.repeat_delay_ms", 0, 60000},
+    {"input.accel_speed", -1, 1},
+};
+
 /* Keys with a name part chosen at runtime; their values are free text. */
 static const char *const dynamic_prefixes[] = {"mirror.", "scratchpad.profile_",
 					       "animation.layer."};
@@ -198,6 +209,16 @@ static bool lookup_type(const char *key, enum config_type *type) {
 		}
 	}
 	return false;
+}
+
+/* The range of a number key, or NULL. */
+static const struct number_range *lookup_range(const char *key) {
+	for (size_t i = 0; i < sizeof(ranges) / sizeof(ranges[0]); i++) {
+		if (strcmp(ranges[i].key, key) == 0) {
+			return &ranges[i];
+		}
+	}
+	return NULL;
 }
 
 static bool is_hex_digits(const char *s, size_t n) {
@@ -244,6 +265,9 @@ static bool value_fits(enum config_type type, const char *value) {
 		return value[0] == '#' && (len == 7 || len == 9) &&
 		       is_hex_digits(value + 1, len - 1);
 	}
+	case CONFIG_ACCEL_PROFILE:
+		return value[0] == '\0' || strcmp(value, "adaptive") == 0 ||
+		       strcmp(value, "flat") == 0;
 	case CONFIG_OVERFLOW_POLICY:
 		return strcmp(value, "float") == 0;
 	case CONFIG_CURSOR_SIZE: {
@@ -284,6 +308,13 @@ bool shale_config_check(struct shale_config_kv kv, char *err, size_t errlen) {
 	}
 	if (!value_fits(type, value)) {
 		snprintf(err, errlen, "invalid value '%s' for %s", value, base);
+		return false;
+	}
+	const struct number_range *range = lookup_range(base);
+	if (range != NULL && value[0] != '\0' &&
+	    (atof(value) < range->min || atof(value) > range->max)) {
+		snprintf(err, errlen, "%s for %s is not from %g to %g", value, base, range->min,
+			 range->max);
 		return false;
 	}
 	return true;
