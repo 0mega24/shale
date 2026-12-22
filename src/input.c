@@ -468,6 +468,15 @@ bool shale_input_press_held(struct shale_server *server) {
 	return shale_touch_press_held(server);
 }
 
+bool shale_input_claim_press(struct shale_server *server, struct wlr_surface *surface,
+			     uint32_t serial) {
+	return wlr_seat_validate_pointer_grab_serial(server->seat, surface, serial) ||
+	       (server->cursor_mode == SHALE_CURSOR_PASSTHROUGH &&
+		!shale_input_press_held(server) &&
+		(shale_touch_claim_press(server, surface, serial) ||
+		 shale_tablet_claim_press(server, surface, serial)));
+}
+
 void shale_input_press_ended(struct shale_server *server) {
 	if (server->grabbed_toplevel != NULL && !shale_input_press_held(server)) {
 		shale_reset_cursor_mode(server);

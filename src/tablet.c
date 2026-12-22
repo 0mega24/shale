@@ -95,6 +95,19 @@ static void tool_out(struct shale_tablet_tool *t) {
 		pads_focus(t, NULL);
 	}
 }
+bool shale_tablet_claim_press(struct shale_server *s, struct wlr_surface *surface,
+			      uint32_t serial) {
+	struct shale_tablet_tool *t;
+	wl_list_for_each(t, &s->tablet_tools, link) {
+		if (t->tool_v2 && t->tool_v2->is_down && t->tool_v2->focused_surface == surface &&
+		    t->tool_v2->down_serial == serial) {
+			tool_out(t);
+			t->fallback = t->fallback_down = true;
+			return true;
+		}
+	}
+	return false;
+}
 static void tool_cursor(struct wl_listener *l, void *data) {
 	struct shale_tablet_tool *t = wl_container_of(l, t, set_cursor);
 	struct wlr_tablet_v2_event_cursor *e = data;

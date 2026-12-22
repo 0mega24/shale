@@ -130,8 +130,9 @@ surface. Pen and finger are separate devices; libinput's touch arbitration
 suppresses finger input while a paired pen is in proximity.
 A move or resize that a client starts from an emulated press follows the finger or
 the pen that holds it, and ends with the last such press. A client that has
-`wl_touch` or tablet-v2 asks with the serial of its own press, which Shale does not
-accept yet (shale-ag9d).
+`wl_touch` or tablet-v2 asks with the serial of its own press (GTK, Qt and Chromium
+do). Shale then ends that press for the client, with a touch cancel or a proximity
+out, and it goes on as an emulated press. Shale refuses while another press is held.
 
 ## Output Commit Retry
 

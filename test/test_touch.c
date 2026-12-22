@@ -136,6 +136,8 @@ static bool conn_open(struct conn *c, int fd, bool wants_touch) {
 
 /* Surface-local coordinates: A spans layout x 0..50, B spans 50..100. */
 static const char *const expect_a = "d1@25,50 d2@10,20 m1@30,50 f u1 c "
+				    "d60@25,50 m60@30,50 c d60@25,50 m60@30,50 c "
+				    "d60@25,50 m60@30,50 m60@40,50 u60 "
 				    "d50@3,48 u50 "	       /* beside the picture */
 				    "d40@25,50 c d40@25,50 c " /* the output of the panel */
 				    "d6@25,50 c d9@25,50 ";
@@ -160,6 +162,8 @@ static const char *const expect_b =
     "e@40,50 m@25,50 b110:1 m@35,50 l "
     /* a pen press keeps the pointer over the touch client, and the pen comes back */
     "e@25,50 b110:1 m@-25,50 b110:0 l e@25,50 "
+    /* the touch client moves its window by finger: the pointer goes; then a pen press here */
+    "l e@25,50 b110:1 b110:0 "
     /* taps of the finger and the pen beside the picture */
     "m@3,48 b110:1 b110:0 l e@3,48 b110:1 b110:0 m@25,50 "
     /* the pointer follows the monitor focus away */
@@ -521,6 +525,76 @@ int main(void) {
 	wl_signal_emit_mutable(&server.cursor->events.tablet_tool_proximity, &near);
 	near.state = WLR_TABLET_TOOL_PROXIMITY_OUT;
 	wl_signal_emit_mutable(&server.cursor->events.tablet_tool_proximity, &near);
+	CHECK(lost == 0);
+
+	/* A client that has touch and tablet-v2 asks for the move with the serial of its own press.
+	 */
+	struct wlr_xdg_surface own_base = {.surface = h.surfaces[0]};
+	struct wlr_xdg_toplevel own_xdg = {.base = &own_base};
+	struct wlr_seat_client *own_client = wlr_seat_client_for_wl_client(
+	    server.seat, wl_resource_get_client(h.surfaces[0]->resource));
+	static const struct {
+		const char *name;
+		bool pen, held, escape; /* held: another press is there */
+	} asks[] = {{.name = "finger, escape", .escape = true},
+		    {.name = "finger"},
+		    {.name = "pen", .pen = true},
+		    {.name = "finger, pen held", .held = true}};
+	tip.y = near.y = axis.y = 0.5;
+	for (size_t i = 0; i < sizeof(asks) / sizeof(asks[0]); i++) {
+		bool pen_down = asks[i].pen || asks[i].held;
+		tip.x = near.x = asks[i].pen ? 0.25 : 0.75;
+		if (pen_down) {
+			near.state = WLR_TABLET_TOOL_PROXIMITY_IN;
+			wl_signal_emit_mutable(&server.cursor->events.tablet_tool_proximity, &near);
+			tip.state = WLR_TABLET_TOOL_TIP_DOWN;
+			wl_signal_emit_mutable(&server.cursor->events.tablet_tool_tip, &tip);
+		}
+		if (asks[i].pen) {
+			axis.x = 0.30;
+			wl_signal_emit_mutable(&server.cursor->events.tablet_tool_axis, &axis);
+		} else {
+			down(&server, &touch, 60, 0.25, 0.5);
+			motion(&server, &touch, 60, 0.30, 0.5);
+		}
+		struct shale_tablet_tool *tool = pen.data;
+		uint32_t serial =
+		    asks[i].pen ? tool->tool_v2->down_serial : server.seat->touch_state.grab_serial;
+		moved_node.rectangle = (struct wlr_box){0, 0, 50, 100};
+		moved.xdg_toplevel = &own_xdg;
+		shale_client_interactive(SHALE_CURSOR_MOVE, &moved, 0, own_client, serial + 1);
+		CHECK(server.cursor_mode == SHALE_CURSOR_PASSTHROUGH);
+		shale_client_interactive(SHALE_CURSOR_MOVE, &moved, 0, own_client, serial);
+		moved.xdg_toplevel = NULL; /* its size is not under test */
+		if (asks[i].pen) {
+			axis.x = tip.x = 0.40;
+			wl_signal_emit_mutable(&server.cursor->events.tablet_tool_axis, &axis);
+		} else {
+			motion(&server, &touch, 60, 0.40, 0.5);
+		}
+		int x = moved_node.rectangle.x, want = asks[i].held ? 0 : 10;
+		if (asks[i].escape) {
+			/* Escape ends the move; no other client gets the rest of the contact. */
+			shale_reset_cursor_mode(&server);
+			motion(&server, &touch, 60, 0.45, 0.5);
+		}
+		if (!asks[i].pen) {
+			up(&server, &touch, 60);
+		}
+		if (pen_down) {
+			tip.state = WLR_TABLET_TOOL_TIP_UP;
+			wl_signal_emit_mutable(&server.cursor->events.tablet_tool_tip, &tip);
+			near.state = WLR_TABLET_TOOL_PROXIMITY_OUT;
+		}
+		if (x != want || server.cursor_mode != SHALE_CURSOR_PASSTHROUGH) {
+			fprintf(stderr, "%s: the window that its client moves is at %d, not %d%s\n",
+				asks[i].name, x, want,
+				server.cursor_mode != SHALE_CURSOR_PASSTHROUGH ? ", and moves on"
+									       : "");
+			lost++;
+		}
+		wl_signal_emit_mutable(&server.cursor->events.tablet_tool_proximity, &near);
+	}
 	CHECK(lost == 0);
 
 	/* A window that has still to draw its size is in the middle of its box, 10 px from the edge

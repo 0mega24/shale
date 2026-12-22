@@ -1487,14 +1487,10 @@ static void server_cursor_frame(struct wl_listener *listener, void *data) {
 	wlr_seat_pointer_notify_frame(server->seat);
 }
 
-void shale_begin_interactive(enum shale_cursor_mode mode, struct shale_toplevel *toplevel,
-			     uint32_t edges) {
+static void begin_interactive(enum shale_cursor_mode mode, struct shale_toplevel *toplevel,
+			      uint32_t edges) {
 	struct shale_server *server = toplevel->server;
 	if (server->session_locked) {
-		return;
-	}
-	struct wlr_surface *focused_surface = server->seat->pointer_state.focused_surface;
-	if (shale_toplevel_surface(toplevel) != wlr_surface_get_root_surface(focused_surface)) {
 		return;
 	}
 	server->grabbed_toplevel = toplevel;
@@ -1527,6 +1523,24 @@ void shale_begin_interactive(enum shale_cursor_mode mode, struct shale_toplevel 
 		server->grab_geobox = box;
 
 		server->resize_edges = edges;
+	}
+}
+
+void shale_begin_interactive(enum shale_cursor_mode mode, struct shale_toplevel *toplevel,
+			     uint32_t edges) {
+	struct wlr_surface *focused = toplevel->server->seat->pointer_state.focused_surface;
+	if (shale_toplevel_surface(toplevel) == wlr_surface_get_root_surface(focused)) {
+		begin_interactive(mode, toplevel, edges);
+	}
+}
+
+void shale_client_interactive(enum shale_cursor_mode mode, struct shale_toplevel *toplevel,
+			      uint32_t edges, struct wlr_seat_client *client, uint32_t serial) {
+	struct shale_server *server = toplevel->server;
+	if (client->seat == server->seat && toplevel->node != NULL &&
+	    toplevel->node->state == NODE_FLOATING &&
+	    shale_input_claim_press(server, shale_toplevel_surface(toplevel), serial)) {
+		begin_interactive(mode, toplevel, edges);
 	}
 }
 

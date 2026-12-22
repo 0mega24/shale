@@ -1547,6 +1547,14 @@ void shale_input_add_device(struct shale_server *server, struct wlr_input_device
 void shale_input_finish(struct shale_server *server);
 /* Whether a pointer button, or a touch or pen press that emulates one, is held. */
 bool shale_input_press_held(struct shale_server *server);
+/* Whether the serial is of the press on the surface. A touch or pen press ends for the client and
+ * goes on as an emulated one. */
+bool shale_input_claim_press(struct shale_server *server, struct wlr_surface *surface,
+			     uint32_t serial);
+bool shale_touch_claim_press(struct shale_server *server, struct wlr_surface *surface,
+			     uint32_t serial);
+bool shale_tablet_claim_press(struct shale_server *server, struct wlr_surface *surface,
+			      uint32_t serial);
 /* Call after a press of a pen or a finger: the last one ends a window move or resize. */
 void shale_input_press_ended(struct shale_server *server);
 bool shale_touch_press_held(struct shale_server *server);
@@ -1609,6 +1617,9 @@ struct shale_toplevel *shale_window_at(struct shale_server *server, double x, do
 bool shale_cursor_mode_motion(struct shale_server *server, uint32_t time);
 void shale_begin_interactive(enum shale_cursor_mode mode, struct shale_toplevel *toplevel,
 			     uint32_t edges);
+/* A client asks for a move or resize with the serial of its pointer, touch or pen press. */
+void shale_client_interactive(enum shale_cursor_mode mode, struct shale_toplevel *toplevel,
+			      uint32_t edges, struct wlr_seat_client *client, uint32_t serial);
 void shale_begin_tiled_resize(struct shale_server *server, struct shale_node *n, uint32_t edges);
 
 bool shale_is_leaf(struct shale_node *n);

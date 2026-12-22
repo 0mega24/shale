@@ -277,6 +277,8 @@ try:
     check('a void beside a fullscreen window, a new window', area(layout().values()), SCREEN)
     assert server.poll() is None
 finally:
+    for client in clients.values():
+        client.kill()  # a stopped client does not end by a SIGTERM
     for process in (*clients.values(), driver, server):
         process.terminate()
         process.wait(10)

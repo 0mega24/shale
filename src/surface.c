@@ -2552,23 +2552,14 @@ static void xdg_toplevel_destroy(struct wl_listener *listener, void *data) {
 static void xdg_toplevel_request_move(struct wl_listener *listener, void *data) {
 	struct shale_toplevel *toplevel = wl_container_of(listener, toplevel, request_move);
 	struct wlr_xdg_toplevel_move_event *event = data;
-	if (event->seat->seat == toplevel->server->seat && toplevel->node != NULL &&
-	    toplevel->node->state == NODE_FLOATING &&
-	    wlr_seat_validate_pointer_grab_serial(
-		toplevel->server->seat, shale_toplevel_surface(toplevel), event->serial)) {
-		shale_begin_interactive(SHALE_CURSOR_MOVE, toplevel, 0);
-	}
+	shale_client_interactive(SHALE_CURSOR_MOVE, toplevel, 0, event->seat, event->serial);
 }
 
 static void xdg_toplevel_request_resize(struct wl_listener *listener, void *data) {
 	struct shale_toplevel *toplevel = wl_container_of(listener, toplevel, request_resize);
 	struct wlr_xdg_toplevel_resize_event *event = data;
-	if (event->seat->seat == toplevel->server->seat && toplevel->node != NULL &&
-	    toplevel->node->state == NODE_FLOATING &&
-	    wlr_seat_validate_pointer_grab_serial(
-		toplevel->server->seat, shale_toplevel_surface(toplevel), event->serial)) {
-		shale_begin_interactive(SHALE_CURSOR_RESIZE, toplevel, event->edges);
-	}
+	shale_client_interactive(SHALE_CURSOR_RESIZE, toplevel, event->edges, event->seat,
+				 event->serial);
 }
 
 static void xdg_toplevel_request_maximize(struct wl_listener *listener, void *data) {
