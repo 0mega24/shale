@@ -668,6 +668,14 @@ struct close_snapshot_capture_ctx {
 	int origin_y;
 };
 
+/* The window is gone: the pointer belongs to what is below its fading picture. */
+static bool close_snapshot_accepts_input(struct wlr_scene_buffer *buffer, double *sx, double *sy) {
+	(void)buffer;
+	(void)sx;
+	(void)sy;
+	return false;
+}
+
 static void close_snapshot_capture_buffer(struct wlr_scene_buffer *buffer, int sx, int sy,
 					  void *data) {
 	struct close_snapshot_capture_ctx *ctx = data;
@@ -679,6 +687,7 @@ static void close_snapshot_capture_buffer(struct wlr_scene_buffer *buffer, int s
 	if (copy == NULL) {
 		return;
 	}
+	copy->point_accepts_input = close_snapshot_accepts_input;
 	int dst_w = buffer->dst_width > 0 ? buffer->dst_width : buffer->buffer->width;
 	int dst_h = buffer->dst_height > 0 ? buffer->dst_height : buffer->buffer->height;
 	wlr_scene_buffer_set_dest_size(copy, dst_w, dst_h);

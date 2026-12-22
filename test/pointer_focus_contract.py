@@ -19,7 +19,8 @@ WIDTH, HEIGHT = 1280, 720
 KEYS = ('focus_follows_pointer', 'pointer_follows_focus', 'pointer_follows_monitor')
 
 session = DesktopSession('config("border_width", 0)\n'
-                         'profile("slow", {hide = {duration_ms = 3000}, show = {duration_ms = 0}})\n')
+                         'profile("slow", {hide = {duration_ms = 3000}, show = {duration_ms = 0}, '
+                         'close = {duration_ms = 3000}})\n')
 session.env.update(WLR_HEADLESS_OUTPUTS='1', SHALE_HEADLESS_EXTRA_OUTPUTS='1')
 failures = []
 
@@ -212,6 +213,19 @@ with session:
             check(focused() == want and shown == new,
                   f'{act} over {old} that fades out to {new}: the focus is {focused()} on {shown}')
             assert time.monotonic() - start < 3, 'the fade was over before the ' + act
+    # A closed window that fades out over C takes no input either.
+    session.ipc('desktop', '-f', f'{east}/{home}')
+    client_e = spawn('E')
+    # Floating: C keeps its size when E closes, and is drawn below its center.
+    session.ipc('node', windows()['E']['id'], '-t', 'floating')
+    focus('A')
+    move(100, 100)
+    close('E', client_e)
+    start = time.monotonic()
+    focus('A')
+    move(*center['C'])
+    expect_focus('C', 'motion over a closed window that fades out')
+    assert time.monotonic() - start < 3, 'the fade was over before the motion'
     session.ipc('config', 'animation.profile', profile)
     close('D', client_d)
     menu.kill()
