@@ -1492,10 +1492,10 @@ void shale_tablet_finish(struct shale_server *server);
 /* Moves focus off a window that is leaving view to the most recently focused
  * visible window on the focused workspace, or clears keyboard focus. */
 void shale_focus_fallback(struct shale_server *server, struct shale_toplevel *leaving);
-/* Most recent tiled window of the history on the desktop that can take focus. */
-struct shale_toplevel *shale_focus_history_tiled(struct shale_server *server,
-						 struct shale_desktop *desktop,
-						 struct shale_toplevel *leaving);
+/* Most recent window of the history on the desktop that can take focus. */
+struct shale_toplevel *shale_focus_history(struct shale_server *server,
+					   struct shale_desktop *desktop,
+					   struct shale_toplevel *leaving, bool tiled_only);
 void shale_focus_toplevel(struct shale_toplevel *toplevel, struct wlr_surface *surface);
 void shale_reset_cursor_mode(struct shale_server *server);
 /* Gives pointer focus to the surface under the cursor after the scene changed

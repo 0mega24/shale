@@ -274,16 +274,16 @@ target workspace. Clear queued references when their toplevel unmaps.
 ## Focus Rules
 
 What the code does today for each event that moves keyboard focus or the focused monitor
-(`server->mon`, read through `shale_focused_monitor`). Rows marked **differs** disagree with an
-owner decision (shale-fve.1, 2026-12-08 and 2026-12-09); the code is not changed here. The decisions:
-close focuses the most recently used window on the desktop, tiled or floating; a new window without
-a rule opens on the focused monitor, not the pointer's; the keys `focus_follows_pointer`,
-`pointer_follows_focus` and `pointer_follows_monitor` are added, each off by default (shale-fve.7).
+(`server->mon`, read through `shale_focused_monitor`). Owner decisions (shale-fve.1, 2026-12-08 and
+2026-12-09): close focuses the most recently used window on the desktop, tiled or floating; a new
+window without a rule opens on the focused monitor, not the pointer's; the keys
+`focus_follows_pointer`, `pointer_follows_focus` and `pointer_follows_monitor` are added, each off
+by default (shale-fve.7).
 
 | Event | Keyboard focus goes to | Focused monitor becomes | Code |
 |---|---|---|---|
-| Tiled window closes | The newest tiled window of the history on that desktop, else the first leaf; with no tiled window left, the newest floating one; else none. **Differs:** a floating window used more recently than the newest tiled one loses to it, because the history holds tiled nodes only. | Unchanged | `src/tree.c:shale_tree_remove_toplevel`, `shale_unlink_from_tree`; `src/seat.c:shale_focus_history_tiled`; `src/monitor.c:shale_desktop_focus_target` |
-| Floating window closes | The owning parent, else the newest tiled window of the history, else the newest floating window of the desktop (focus moves a floating entry to the list tail); else none. **Differs:** same tiled-first order as above. | Unchanged | `src/surface.c:unmanage_toplevel`; `src/seat.c:shale_focus_fallback` |
+| Tiled window closes | The newest window of the history on that desktop, tiled or floating. With none in the history: the first leaf, else the newest floating window, else none. | Unchanged | `src/tree.c:shale_tree_remove_toplevel`, `shale_unlink_from_tree`; `src/seat.c:shale_focus_history`; `src/monitor.c:shale_desktop_focus_target` |
+| Floating window closes | The owning parent, else the newest window of the history on the desktop, tiled or floating, else the newest floating window; else none. | Unchanged | `src/surface.c:unmanage_toplevel`; `src/seat.c:shale_focus_fallback` |
 | Dialog closes | Its parent window when it can take focus, else as a floating close. | Unchanged | `src/seat.c:shale_focus_fallback` |
 | Last window on the desktop closes | None: the seat focus is cleared. | Unchanged | `src/seat.c:shale_focus_fallback`; `src/tree.c:shale_tree_remove_toplevel` |
 | Desktop switch (IPC, protocol, Overview, group) | The floating window when the desktop's last focus was floating, else its remembered tiled node, else the first leaf, else none. | The monitor that owns the desktop | `src/monitor.c:shale_desktop_focus`, `focus_desktop_window`, `shale_desktop_focus_target` |
