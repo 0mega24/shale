@@ -370,6 +370,10 @@ static struct wl_buffer *make_buffer(int w, int h) {
 static void draw_configured_size(void) {
 	static int width, height;
 	static struct wl_buffer *drawn;
+	if (getenv("SHALE_HEADLESS_CELLS") != NULL) { /* as a terminal with cells of 9 px */
+		configured_width -= configured_width % 9;
+		configured_height -= configured_height % 9;
+	}
 	if (resizing_surface == NULL || configured_width <= 0 || configured_height <= 0 ||
 	    (configured_width == width && configured_height == height)) {
 		return;
@@ -638,17 +642,18 @@ int main(void) {
 		printf("child-mapped\n");
 		fflush(stdout);
 
-		const char *child_resize_after = getenv("SHALE_HEADLESS_CHILD_RESIZE_AFTER_MS");
-		if (child_resize_after != NULL) {
-			int ms = atoi(child_resize_after);
-			if (ms > 0) {
-				struct timespec ts = {.tv_sec = ms / 1000,
-						      .tv_nsec = (long)(ms % 1000) * 1000000L};
-				nanosleep(&ts, NULL);
+		/* The child takes another size of its own, after it has the first one. */
+		int child_width, child_height;
+		const char *child_resize = getenv("SHALE_HEADLESS_CHILD_RESIZE");
+		if (child_resize != NULL &&
+		    sscanf(child_resize, "%dx%d", &child_width, &child_height) == 2) {
+			child_configured = false;
+			while (!child_configured) {
+				wl_display_dispatch(display);
 			}
-			struct wl_buffer *resized_buffer = make_buffer(120, 90);
+			struct wl_buffer *resized_buffer = make_buffer(child_width, child_height);
 			wl_surface_attach(child_surface, resized_buffer, 0, 0);
-			wl_surface_damage(child_surface, 0, 0, 120, 90);
+			wl_surface_damage(child_surface, 0, 0, child_width, child_height);
 			wl_surface_commit(child_surface);
 			wl_display_roundtrip(display);
 			wl_buffer_destroy(child_buffer);

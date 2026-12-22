@@ -27,6 +27,15 @@ if [ -x "${HEADLESS_CLIENT_BIN:-}" ]; then
 	esac
 
 	kill "$CLIENT_PID3" 2>/dev/null
+	wait "$CLIENT_PID3" 2>/dev/null
+	# A dialog that grows itself over the size of the monitor keeps its buttons in reach.
+	SHALE_HEADLESS_CHILD=1 SHALE_HEADLESS_CHILD_RESIZE=1500x900 "$HEADLESS_CLIENT_BIN" >"$CLIENT_LOG3" 2>&1 &
+	CLIENT_PID3=$!
+	wait_until "transient: the child toplevel never grew" 5 grep -q child-resized "$CLIENT_LOG3"
+	focused_has '"x":0,"y":0,"width":1280,"height":720},"state":"floating"' ||
+		fail "transient: expected a child of 1500x900 in the 1280x720 of the desktop, got '$("$SHALEC_BIN" query -T -n focused)'"
+
+	kill "$CLIENT_PID3" 2>/dev/null
 	CLIENT_PID3=""
 	"$SHALEC_BIN" query -M >/dev/null || fail "transient: server unresponsive after transient auto-float check"
 fi
