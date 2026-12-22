@@ -733,6 +733,26 @@ static void handle_xwayland_layout_change(struct wl_listener *listener, void *da
 	sync_xwayland_layout(server);
 }
 
+/* Put the default arrow on the X root window. Without it, an X11 window that sets no cursor of its
+ * own has none to inherit, and Xwayland hides the pointer over it. */
+void shale_xwayland_set_root_cursor(struct shale_server *server) {
+	if (server->xwayland == NULL || wlr_xwayland_get_xwm_connection(server->xwayland) == NULL ||
+	    !wlr_xcursor_manager_load(server->cursor_mgr, 1)) {
+		return;
+	}
+	struct wlr_xcursor *cursor =
+	    wlr_xcursor_manager_get_xcursor(server->cursor_mgr, "default", 1);
+	if (cursor == NULL) {
+		return;
+	}
+	struct wlr_xcursor_image *image = cursor->images[0];
+	struct wlr_buffer *buffer = wlr_xcursor_image_get_buffer(image);
+	if (buffer != NULL) {
+		wlr_xwayland_set_cursor(server->xwayland, buffer, (int32_t)image->hotspot_x,
+					(int32_t)image->hotspot_y);
+	}
+}
+
 /* Each lazy start is a new X server. wlroots drops the seat when an idle
  * server exits (no clipboard sync after a restart), and atoms from the old
  * server are invalid. */
@@ -741,6 +761,7 @@ static void xwayland_ready(struct wl_listener *listener, void *data) {
 	struct shale_server *server = wl_container_of(listener, server, xwayland_ready);
 	wlr_xwayland_set_seat(server->xwayland, server->seat);
 	server->xwayland_frame_extents_atom = 0;
+	shale_xwayland_set_root_cursor(server);
 }
 
 static void set_xwayland_display(struct shale_server *server) {
