@@ -72,6 +72,11 @@ static void tool_out(struct shale_tablet_tool *t) {
 			wlr_tablet_v2_tablet_tool_notify_up(t->tool_v2);
 		}
 		wlr_tablet_tool_v2_end_grab(t->tool_v2);
+		while (t->tool_v2->num_buttons > 0) {
+			wlr_send_tablet_v2_tablet_tool_button(
+			    t->tool_v2, t->tool_v2->pressed_buttons[0],
+			    ZWP_TABLET_PAD_V2_BUTTON_STATE_RELEASED);
+		}
 		wlr_tablet_v2_tablet_tool_notify_proximity_out(t->tool_v2);
 	}
 	if (t->fallback_down) {
