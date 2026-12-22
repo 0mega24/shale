@@ -52,7 +52,7 @@ else
 endif
 # Upstream headers are not -Wpedantic clean; keep strict warnings for Shale only.
 scenefx = scenefx.as_system('system')
-wayland_server = dependency('wayland-server')
+wayland_server = dependency('wayland-server', version: '>=1.23')
 wayland_protos = dependency('wayland-protocols', version: '>=1.49',
                   fallback: ['wayland-protocols', 'wayland_protocols'])
 wayland_scanner = find_program('wayland-scanner', native: true)

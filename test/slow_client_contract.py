@@ -1,0 +1,55 @@
+#!/usr/bin/env python3
+"""An app that does not read its events for a moment keeps its connection (shale-aanb). libwayland drops a
+client whose event buffer is full, and the default of 4096 bytes is full after some seconds of pointer
+motion. The buffer still has a limit: an app that never reads is dropped, so shale's memory is bounded."""
+import json
+import os
+import signal
+import sys
+import time
+from desktop_session import DesktopSession
+
+BUSY, STEP, LIMIT = 10000, 2000, 80000  # motions: 10 s of a 1000 Hz mouse; per command; over 1 MiB
+
+with DesktopSession() as session:
+    client, log = session.start([session.env['HEADLESS_CLIENT_BIN']], 'slow',
+                                extra={'SHALE_HEADLESS_APP_ID': 'slow', 'SHALE_HEADLESS_POINTER': 'log'})
+
+    def window():
+        return next((w for w in json.loads(session.ipc('query', '--windows')) if w['app_id'] == 'slow'), None)
+
+    session.wait(window)
+    box = window()['rectangle']
+    outputs = [m['rectangle'] for m in json.loads(session.ipc('query', '-M', '--json'))]
+    x, y = box['x'] + box['width'] // 2, box['y'] + box['height'] // 2
+    size = f"{max(o['x'] + o['width'] for o in outputs)} {max(o['y'] + o['height'] for o in outputs)}"
+
+    def flood(count):
+        """Returns the number of motions that filled the buffer, or None."""
+        for sent in range(STEP, count + 1, STEP):
+            session.input(f'flood {STEP} {x} {y} {size}', settle=0)
+            if 'Data too big for buffer' in (session.path / 'compositor.log').read_text():
+                return sent
+        return None
+
+    session.input(f'move {x} {y} {size}')
+    session.wait(lambda: 'enter' in log.read_text())
+    start = time.monotonic()
+    os.kill(client.pid, signal.SIGSTOP)
+    full = flood(BUSY)
+    os.kill(client.pid, signal.SIGCONT)
+    assert full is None, f'{full} motions fill the buffer of an app that is busy'
+    session.input('button 1')
+    session.input('button 0')
+
+    def answered():
+        assert client.poll() is None, 'the app lost its connection while it was busy'
+        return 'press' in log.read_text() and 'release' in log.read_text()
+    session.wait(answered)
+
+    os.kill(client.pid, signal.SIGSTOP)
+    full = flood(LIMIT)
+    os.kill(client.pid, signal.SIGCONT)
+    assert full, f'{LIMIT} motions do not fill the buffer: it has no limit'
+    session.wait(lambda: window() is None)
+    print(f'slow client contract: PASS, full after {full} motions, {time.monotonic() - start:.1f} s', file=sys.stderr)

@@ -460,6 +460,7 @@ if wayland_client.found()
                          'DESKTOP_PROTOCOL_CLIENT_BIN']},
     {'name': 'pointer_geometry_contract', 'prog': 'pointer_geometry_contract.py',
      'bins': headless + ['INPUT_DRIVER_BIN']},
+    {'name': 'slow_client_contract', 'prog': 'slow_client_contract.py', 'bins': headless + ['INPUT_DRIVER_BIN']},
     {'name': 'contract_floating_close', 'prog': 'contract_floating_close.sh', 'bins': headless},
     {'name': 'contract_repeat', 'prog': 'contract_test.sh', 'args': ['repeat'],
      'bins': headless + ['INPUT_DRIVER_BIN', 'LOCK_CLIENT_BIN']},
