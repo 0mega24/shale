@@ -172,7 +172,8 @@ the focused monitor when the primary is the one that leaves or has no output. Ea
 moved desktop keeps the identity of the monitor that owned it in `home`, and `home_visible` says if
 it was that monitor's visible desktop. The tag lives on the desktop, not on the monitor or a role,
 because the monitor is freed at unplug and a monitor with no role has no other place to keep it. A
-desktop tagged before keeps its first home through a chained unplug. A permanent move
+desktop tagged before keeps its first home through a chained unplug. A window that a collapse
+merged into another desktop does the same with its own tag (`home` of the node). A permanent move
 (`move_to_fallback`) does not tag.
 
 When a monitor with the same identity returns (`shale_monitor_restore_home`), every desktop whose

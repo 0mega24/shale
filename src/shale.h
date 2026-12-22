@@ -282,7 +282,7 @@ struct shale_node {
 
 	/* A subtree root or floating window that a collapse moved: the role and desktop name it
 	 * returns to. Plain names, so nothing dangles. Empty role = at home. */
-	struct {
+	struct shale_node_home {
 		char role[64];
 		char desktop[64];
 	} home;

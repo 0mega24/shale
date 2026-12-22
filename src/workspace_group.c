@@ -289,7 +289,11 @@ static struct shale_desktop *group_peer(struct shale_server *server, const char 
 	return NULL;
 }
 
+/* A window that waits for another output keeps that home through a chained unplug. */
 static void tag_home(struct shale_node *n, const char *role, const struct shale_desktop *d) {
+	if (n->home.role[0] != '\0') {
+		return;
+	}
 	snprintf(n->home.role, sizeof(n->home.role), "%s", role);
 	snprintf(n->home.desktop, sizeof(n->home.desktop), "%s", d->name);
 }
@@ -307,8 +311,12 @@ static bool graft_into_peers(struct shale_server *server, struct shale_monitor *
 		struct shale_floating_entry *entry;
 		wl_list_for_each(entry, &server->floating.entries, link) {
 			struct shale_toplevel *t = entry->toplevel;
-			if (entry->desktop == d && t != NULL && t->node != NULL &&
-			    shale_tree_move_toplevel_to_desktop(server, t, f)) {
+			if (entry->desktop != d || t == NULL || t->node == NULL) {
+				continue;
+			}
+			struct shale_node_home home = t->node->home; /* the move clears it */
+			if (shale_tree_move_toplevel_to_desktop(server, t, f)) {
+				t->node->home = home;
 				tag_home(t->node, role_name, d);
 			}
 		}
