@@ -116,8 +116,11 @@ used the build for a day. Test steps: [building](building.md#run-nested-or-on-a-
 1. Focus, unplug, borders and X11: shale-bf9.44, shale-fve.6, shale-fve.8, shale-fve.9, shale-laz,
    shale-4jf, shale-bf9.35, shale-bf9.36, shale-e4q.
 2. Multi-monitor comfort and app problems: shale-fve.5, shale-fve.7, shale-4xr, shale-bf9.41,
-   shale-bf9.19, shale-bf9.16, shale-2cc.13 and the busy output commits (EBUSY).
-3. Config that fails loudly: shale-5fs, shale-pgk, shale-zcv, shale-m9o, shale-iie, shale-pnw.
+   shale-bf9.19, shale-bf9.16, shale-2cc.13, shale-9yg (X11 windows lost when Xwayland starts),
+   shale-lg0, shale-7mz (monitor modes) and the busy output commits (EBUSY).
+3. Config that fails loudly and softly: shale-5zr (skip the bad item, apply the rest), shale-ggm
+   (`shale --check-config`), shale-8ex (reload without a relogin), shale-5fs, shale-pgk, shale-zcv,
+   shale-m9o, shale-iie, shale-pnw.
 4. Real hardware on a second TTY: shale-y41.1, shale-y41.4.3, shale-y41.8.1, shale-y41.9.1,
    shale-y41.3.1.
 
@@ -161,6 +164,17 @@ screenshots leave every commit. Public bug reports use GitHub Issues; bd stays t
 tracker, and `shale-xxx` ids in the docs are internal. The self-hosted CI runners are removed
 before the switch, because a public pull request must not run code on private machines. CI moves
 to GitHub-hosted runners. The work is the epic "Public release" in bd.
+
+### 2026-12-21: fail-soft config and `shale --check-config` in wave 3
+
+The owner's dotfiles set a key that the running shale did not know. The reload refused the whole
+config, and a start with it gave a session with no bindings, autostart or monitors. Decided: a bad item is
+reported and skipped, and the rest applies, on reload and at startup (shale-5zr). This replaces the
+all-or-nothing rule of shale-43k.1 and shale-453 when it lands.
+
+The dotfiles and shale are locked apart, so the same error must also show before a deploy. A new
+flag loads a config folder with the real loader, prints each error and exits before the commit. It
+needs no display, so a Nix check can run it (shale-ggm).
 
 ### 2026-12-21: wlroots 0.20.3, no test retry (shale-e4q, shale-bf9.20, shale-t4k)
 
