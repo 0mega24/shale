@@ -154,6 +154,7 @@ static void destroyed(struct wl_listener *listener, void *data) {
 	}
 	if (dnd->seat == dnd->server->seat) {
 		restore_keyboard(dnd->server);
+		shale_pointer_rebase(dnd->server); /* the drag took the pointer from all windows */
 	}
 }
 static void requested(struct wl_listener *listener, void *data) {
