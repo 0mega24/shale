@@ -224,6 +224,9 @@ static void content_committed(struct wl_listener *listener, void *data) {
 	 * children. */
 	content->transform_valid = false;
 	shale_effects_apply_toplevel(content->toplevel);
+	if (content->toplevel->node != NULL) {
+		shale_overview_mark_dirty(content->toplevel->server, content->toplevel->node->id);
+	}
 	shale_pointer_rebase_if_due(content->toplevel->server);
 }
 
@@ -239,6 +242,44 @@ struct content_transform_ctx {
 	int radius;
 };
 
+static struct content_surface *content_surface_get(struct shale_toplevel *toplevel,
+						   struct wlr_scene_buffer *buffer,
+						   struct wlr_surface *surface) {
+	struct wlr_addon *addon = wlr_addon_find(&buffer->node.addons, NULL, &content_surface_impl);
+	struct content_surface *content;
+	if (addon != NULL) {
+		return wl_container_of(addon, content, addon);
+	}
+	/* Crop state must reset before the content commit listener runs. */
+	shale_scene_buffer_restore_clip(buffer);
+	content = shale_xcalloc(1, sizeof(*content));
+	content->toplevel = toplevel;
+	content->accepts_input = buffer->point_accepts_input;
+	wlr_addon_init(&content->addon, &buffer->node.addons, NULL, &content_surface_impl);
+	content->commit.notify = content_committed;
+	wl_signal_add(&surface->events.commit, &content->commit);
+	buffer->point_accepts_input = content_accepts_input;
+	return content;
+}
+
+/* The iterators of wlroots skip a subsurface that is not mapped yet. Its first commit maps it, and
+ * that commit needs the listener too. */
+static void attach_content(struct shale_toplevel *toplevel, struct wlr_surface *root,
+			   struct wlr_scene_node *node) {
+	if (node->type == WLR_SCENE_NODE_TREE) {
+		struct wlr_scene_node *child;
+		wl_list_for_each(child, &wlr_scene_tree_from_node(node)->children, link) {
+			attach_content(toplevel, root, child);
+		}
+	} else if (node->type == WLR_SCENE_NODE_BUFFER) {
+		struct wlr_scene_buffer *buffer = wlr_scene_buffer_from_node(node);
+		struct wlr_scene_surface *scene = wlr_scene_surface_try_from_buffer(buffer);
+		if (scene != NULL && wlr_surface_get_root_surface(scene->surface) == root) {
+			content_surface_get(toplevel, buffer, scene->surface);
+		}
+	}
+}
+
 static void apply_content_surface(struct wlr_surface *surface, int sx, int sy, void *data) {
 	struct content_transform_ctx *ctx = data;
 	struct wlr_scene_buffer *buffer = ctx->buffer;
@@ -246,22 +287,7 @@ static void apply_content_surface(struct wlr_surface *surface, int sx, int sy, v
 	if (scene_surface == NULL || scene_surface->surface != surface) {
 		return;
 	}
-	struct wlr_addon *addon = wlr_addon_find(&buffer->node.addons, NULL, &content_surface_impl);
-	struct content_surface *content;
-	if (addon == NULL) {
-		/* Crop state must reset before the content commit listener
-		 * runs. */
-		shale_scene_buffer_restore_clip(buffer);
-		content = shale_xcalloc(1, sizeof(*content));
-		content->toplevel = ctx->toplevel;
-		content->accepts_input = buffer->point_accepts_input;
-		wlr_addon_init(&content->addon, &buffer->node.addons, NULL, &content_surface_impl);
-		content->commit.notify = content_committed;
-		wl_signal_add(&surface->events.commit, &content->commit);
-		buffer->point_accepts_input = content_accepts_input;
-	} else {
-		content = wl_container_of(addon, content, addon);
-	}
+	struct content_surface *content = content_surface_get(ctx->toplevel, buffer, surface);
 	/* Round shared edges, so adjacent child surfaces cannot develop gaps.
 	 */
 	int x = (int)lround((sx - ctx->offset_x) * ctx->scale_x);
@@ -364,6 +390,7 @@ static void sync_toplevel_content(struct shale_toplevel *toplevel, int dest_w, i
 	toplevel->content_pad_x = ctx.pad_x;
 	toplevel->content_pad_y = ctx.pad_y;
 	wlr_scene_node_coords(&toplevel->scene_tree->node, &ctx.origin_x, &ctx.origin_y);
+	attach_content(toplevel, surface, &toplevel->scene_tree->node);
 	wlr_scene_node_for_each_buffer(&toplevel->scene_tree->node, sync_content_buffer, &ctx);
 }
 

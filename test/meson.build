@@ -453,6 +453,7 @@ if wayland_client.found()
     {'name': 'border_corner_contract', 'prog': 'border_corner_contract.py', 'bins': headless},
     {'name': 'dock_walk_contract', 'prog': 'dock_walk_contract.py', 'timeout': 120, 'bins': headless},
     {'name': 'open_fade_contract', 'prog': 'open_fade_contract.py', 'bins': headless},
+    {'name': 'overview_live_contract', 'prog': 'overview_live_contract.py', 'bins': headless},
     {'name': 'layer_scale_contract', 'prog': 'layer_scale_contract.py', 'bins': ['LAYER_SHELL_CLIENT_BIN']},
     {'name': 'monitor_mirror_contract', 'prog': 'monitor_mirror_contract.py', 'bins': headless + ['LOCK_CLIENT_BIN']},
     {'name': 'keyboard_move_contract', 'prog': 'keyboard_move_contract.py', 'bins': headless + ['INPUT_DRIVER_BIN']},

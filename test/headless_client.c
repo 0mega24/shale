@@ -15,6 +15,7 @@
 #include "xdg-shell-client-protocol.h"
 
 static struct wl_compositor *compositor;
+static struct wl_subcompositor *subcompositor;
 static struct xdg_wm_base *wm_base;
 static struct wl_shm *shm;
 static bool configured;
@@ -215,7 +216,9 @@ static const struct wl_pointer_listener pointer_listener = {
 static void registry_global(void *data, struct wl_registry *registry, uint32_t name,
 			    const char *interface, uint32_t version) {
 	(void)data;
-	if (strcmp(interface, wl_compositor_interface.name) == 0) {
+	if (strcmp(interface, wl_subcompositor_interface.name) == 0) {
+		subcompositor = wl_registry_bind(registry, name, &wl_subcompositor_interface, 1);
+	} else if (strcmp(interface, wl_compositor_interface.name) == 0) {
 		compositor = wl_registry_bind(registry, name, &wl_compositor_interface, 4);
 	} else if (strcmp(interface, xdg_wm_base_interface.name) == 0) {
 		/* Version 6 has the suspended state. */
@@ -470,6 +473,36 @@ int main(void) {
 			}
 		}
 		running = false;
+	}
+
+	/* SHALE_HEADLESS_PAINT: each line on stdin, "root RRGGBB" or "sub RRGGBB", paints the
+	 * window or a desynchronized subsurface, and waits for the frame callback as a video player
+	 * does. */
+	if (getenv("SHALE_HEADLESS_PAINT") != NULL) {
+		struct wl_surface *sub = wl_compositor_create_surface(compositor);
+		struct wl_subsurface *sub_role =
+		    wl_subcompositor_get_subsurface(subcompositor, sub, surface);
+		wl_subsurface_set_desync(sub_role);
+		wl_surface_commit(surface);
+		wl_display_roundtrip(display);
+		printf("ready\n");
+		fflush(stdout);
+		char target[8], color[8], line[32];
+		while (fgets(line, sizeof(line), stdin) != NULL &&
+		       sscanf(line, "%7s %7s", target, color) == 2) {
+			setenv("SHALE_HEADLESS_COLOR", color, 1);
+			struct wl_surface *painted = strcmp(target, "sub") == 0 ? sub : surface;
+			bool done = false;
+			wl_callback_add_listener(wl_surface_frame(painted),
+						 &benchmark_frame_listener, &done);
+			wl_surface_attach(painted, make_buffer(100, 100), 0, 0);
+			wl_surface_damage(painted, 0, 0, 100, 100);
+			wl_surface_commit(painted);
+			while (!done && wl_display_dispatch(display) >= 0) {
+			}
+			printf("painted %s\n", color);
+			fflush(stdout);
+		}
 	}
 
 	const char *recommit_after = getenv("SHALE_HEADLESS_RECOMMIT_AFTER_MS");

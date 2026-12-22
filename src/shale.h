@@ -1826,6 +1826,7 @@ bool shale_overview_handle_button(struct shale_server *server, uint32_t button, 
 void shale_overview_ensure_on_top(struct shale_server *server);
 bool shale_overview_tick(struct shale_server *server, uint32_t now);
 void shale_overview_mark_dirty(struct shale_server *server, uint32_t node_id);
+void shale_overview_send_frame_done(struct shale_output *output, struct timespec *now);
 void shale_overview_request_rebuild(struct shale_server *server);
 
 void shale_child_reset_signals(void);
