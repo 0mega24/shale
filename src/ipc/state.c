@@ -119,7 +119,7 @@ static void append_config_section(struct strbuf *sb, struct shale_server *server
 					sb_append(sb, ",");
 				}
 				desk_first = false;
-				char qualified[128];
+				char qualified[sizeof(m->name) + sizeof(d->name)];
 				snprintf(qualified, sizeof(qualified), "%s/%s", m->name, d->name);
 				json_escape_append(sb, qualified);
 				sb_append(sb, ":{");

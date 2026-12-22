@@ -393,6 +393,7 @@ if wayland_client.found()
   )
   # A contract_* family shares one compositor, so it names every fragment it needs.
   slow_listen = shared_library('slow_listen', 'slow_listen.c')
+  fail_backend_start = shared_library('fail_backend_start', 'fail_backend_start.c')
   contract_bins = {
     'HEADLESS_CLIENT_BIN': headless_client_exe,
     'INPUT_DRIVER_BIN': input_driver_exe,
@@ -403,6 +404,7 @@ if wayland_client.found()
     'EXT_IMAGE_COPY_CLIENT_BIN': ext_image_copy_client_exe,
     'SECURITY_CONTEXT_CLIENT_BIN': security_context_client_exe,
     'SLOW_LISTEN_SO': slow_listen,
+    'FAIL_BACKEND_START_SO': fail_backend_start,
   }
   headless = ['HEADLESS_CLIENT_BIN']
   contract_families = {
@@ -462,7 +464,8 @@ if wayland_client.found()
     {'name': 'contract_repeat', 'prog': 'contract_test.sh', 'args': ['repeat'],
      'bins': headless + ['INPUT_DRIVER_BIN', 'LOCK_CLIENT_BIN']},
     {'name': 'contract_xwayland_toggle', 'prog': 'contract_xwayland_toggle.sh', 'bins': []},
-    {'name': 'ipc_second_instance', 'prog': 'contract_ipc_second_instance.sh', 'bins': ['SLOW_LISTEN_SO']},
+    {'name': 'ipc_second_instance', 'prog': 'contract_ipc_second_instance.sh',
+     'bins': ['SLOW_LISTEN_SO', 'FAIL_BACKEND_START_SO']},
     {'name': 'layer_shell_smoke', 'prog': 'layer_shell_smoke.sh', 'bins': ['LAYER_SHELL_CLIENT_BIN'] + headless},
     {'name': 'blur_cache_commits', 'prog': 'blur_cache_commits.sh', 'bins': ['LAYER_SHELL_CLIENT_BIN'] + headless},
     {'name': 'capture_smoke', 'prog': 'capture_smoke.sh',
