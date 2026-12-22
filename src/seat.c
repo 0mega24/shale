@@ -962,7 +962,8 @@ void shale_pointer_follow(struct shale_server *server, bool by_pointer) {
 	}
 }
 
-static void process_cursor_motion(struct shale_server *server, uint32_t time) {
+static void process_cursor_motion(struct shale_server *server, uint32_t time,
+				  struct shale_dpoint from) {
 	shale_dnd_update(server);
 	shale_input_activity(server, server->seat);
 	if (shale_overview_handle_motion(server)) {
@@ -982,20 +983,21 @@ static void process_cursor_motion(struct shale_server *server, uint32_t time) {
 		return;
 	}
 
-	struct wlr_surface *previous = server->seat->pointer_state.focused_surface;
 	double sx, sy;
 	struct shale_toplevel *toplevel;
 	struct wlr_surface *surface = pointer_enter_at_cursor(server, &sx, &sy, &toplevel);
 	if (surface != NULL) {
 		wlr_seat_pointer_notify_motion(server->seat, time, sx, sy);
 	}
-	/* Only entering a window focuses it: a window that a layout change or a pointer move by
-	 * focus put under the pointer has it already. */
+	/* Only a motion into a window focuses it. Both ends are looked up in the current scene: the
+	 * seat's last surface is stale when a scene change put another window under the pointer. */
+	double from_sx, from_sy;
+	struct wlr_surface *from_surface = NULL;
 	if (toplevel != NULL && toplevel != server->focused_toplevel &&
-	    (previous == NULL ||
-	     wlr_surface_get_root_surface(previous) != wlr_surface_get_root_surface(surface)) &&
 	    pointer_focus_allowed(server) &&
-	    shale_config_get_bool(server, "focus_follows_pointer", false)) {
+	    shale_config_get_bool(server, "focus_follows_pointer", false) &&
+	    shale_desktop_toplevel_at(server, from.x, from.y, &from_surface, &from_sx, &from_sy) !=
+		toplevel) {
 		shale_pointer_follow(server, true);
 		shale_focus_toplevel(toplevel, surface);
 	}
@@ -1013,8 +1015,9 @@ static void server_cursor_motion(struct wl_listener *listener, void *data) {
 	if (!shale_constraints_motion(server, &dx, &dy)) {
 		return;
 	}
+	struct shale_dpoint from = {server->cursor->x, server->cursor->y};
 	wlr_cursor_move(server->cursor, &event->pointer->base, dx, dy);
-	process_cursor_motion(server, event->time_msec);
+	process_cursor_motion(server, event->time_msec, from);
 }
 
 static void server_cursor_motion_absolute(struct wl_listener *listener, void *data) {
@@ -1028,9 +1031,9 @@ static void server_cursor_motion_absolute(struct wl_listener *listener, void *da
 	if (!shale_constraints_motion(server, &dx, &dy)) {
 		return;
 	}
-	wlr_cursor_warp_closest(server->cursor, &event->pointer->base, server->cursor->x + dx,
-				server->cursor->y + dy);
-	process_cursor_motion(server, event->time_msec);
+	struct shale_dpoint from = {server->cursor->x, server->cursor->y};
+	wlr_cursor_warp_closest(server->cursor, &event->pointer->base, from.x + dx, from.y + dy);
+	process_cursor_motion(server, event->time_msec, from);
 }
 
 /* Pointer actions use conventional button1/2/3 numbering. */

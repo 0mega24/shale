@@ -309,7 +309,8 @@ keyboard keeps it.
 The pointer follows the focus in one step, `shale_pointer_follow`, which runs when the current event
 is done. A group activation or a `node -f` on a hidden desktop focuses several windows on the way;
 only the result counts. A focus change by pointer, touch or pen moves no pointer. Focus by pointer
-needs motion from one surface into a window, so a window that the pointer was moved onto does not
+needs a motion that starts outside the window and ends in it. Both ends are looked up in the current
+scene, so a window that a layout change, an unlock or a pointer move put under the pointer does not
 take the focus at the next small motion. That is what stops a loop with all three keys on.
 
 ## Collapse merge
