@@ -38,11 +38,11 @@ def windows():
     return {w['title']: w for w in json.loads(session.ipc('query', '--windows'))}
 
 
-def spawn(name, presses=9):
+def spawn(name, presses=9, steps=()):
     colors[name] = (40 * len(colors) + 40, 200, 90)
     red, green, blue = colors[name]
     client, logs[name] = session.start([session.env['X11_CLIENT_BIN'], 'name', name, 'color',
-                                   str(red << 16 | green << 8 | blue), 'map', *['press'] * presses], name)
+                                   str(red << 16 | green << 8 | blue), *steps, 'map', *['press'] * presses], name)
     session.wait(lambda: name in windows())
     nodes[name] = windows()[name]['id']
     xids[logs[name].read_text().split()[1]] = name
@@ -123,6 +123,22 @@ def below_closed():
     client.kill()
     session.wait(lambda: 'shale-contract-test' not in windows())
     del logs['W']
+    return good
+
+
+def over_fullscreen():
+    """A new window waits under a fullscreen one, and one that opens fullscreen is in front with the focus
+    (shale-059y)."""
+    clients, good = {'P': spawn('P')}, True
+    ipc('node', nodes['P'], '-t', 'fullscreen')
+    for name, steps, want in (('Q', (), 'P'), ('R', ('fullscreen',), 'R')):
+        clients[name] = spawn(name, steps=steps)
+        try:
+            wait_until(lambda: [n for n, w in windows().items() if w['focused']] == [want], 2)
+        except AssertionError:
+            print(f'FAIL: {name} opens over a fullscreen window: {windows()}', file=sys.stderr)
+            good = False
+    close(clients)
     return good
 
 
@@ -217,6 +233,7 @@ with session:
     ok &= swaps(200)
     ok &= fades()
     ok &= below_closed()
+    ok &= over_fullscreen()
     menu_gone()
     for title in 'TNDA':
         spawn(title)

@@ -2845,6 +2845,25 @@ int main(void) {
 		} else if (!strcmp(command, "transient-cursor-hide\n")) {
 			wl_pointer_set_cursor(cursor_pointer, pointer_enter_serial, NULL, 0, 0);
 			REQUIRE(wl_display_roundtrip(display) >= 0);
+		} else if (!strcmp(command, "activated-window\n")) {
+			/* A launcher gives a new application its token: active before it maps. */
+			struct wl_surface *new_surface = wl_compositor_create_surface(compositor);
+			struct xdg_surface *new_xdg =
+			    xdg_wm_base_get_xdg_surface(wm_base, new_surface);
+			bool new_configured = false;
+			xdg_surface_add_listener(new_xdg, &xdg_surface_listener, &new_configured);
+			struct xdg_toplevel *new_top = xdg_surface_get_toplevel(new_xdg);
+			xdg_toplevel_add_listener(new_top, &xdg_toplevel_listener, NULL);
+			xdg_toplevel_set_app_id(new_top, "activated");
+			xdg_activation_v1_activate(activation_manager, activation_token,
+						   new_surface);
+			wl_surface_commit(new_surface);
+			while (!new_configured) {
+				REQUIRE(wl_display_dispatch(display) >= 0);
+			}
+			wl_surface_attach(new_surface, make_buffer(100, 100), 0, 0);
+			wl_surface_commit(new_surface);
+			REQUIRE(wl_display_roundtrip(display) >= 0);
 		} else if (!strcmp(command, "activation-token\n") ||
 			   !strcmp(command, "activation-no-serial\n")) {
 			REQUIRE(activation_manager);

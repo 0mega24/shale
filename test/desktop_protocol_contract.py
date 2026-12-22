@@ -113,7 +113,7 @@ with tempfile.TemporaryDirectory(prefix='shale-protocols-') as runtime:
         wait_for(client, client_log, 'ready')
         assert case in {'all', 'pointer-constraint', 'underscan', 'content-crop', 'workspace-focus', 'shell-map', 'clipboard', 'primary', 'foreign',
                         'xdg-shell', 'power', 'idle', 'bell', 'registry',
-                        'dmabuf', 'content-type', 'output-scale', 'virtual-pointer', 'virtual-keyboard', 'shortcuts', 'dialog', 'icon', 'legacy-drm', 'export-dmabuf', 'color-management', 'text-input', 'input-method', 'tearing', 'workspace', 'pacing', 'drag-drop', 'drag-invalid', 'toplevel-drag', 'transient-seat', 'transient-animated', 'transient-cursor', 'activation', 'window-state', 'popup', 'menu-grab', 'fullscreen-output', 'initial-fullscreen', 'layer-focus', 'layer-animated', 'foreign-controls', 'cursor-shape', 'subsurface', 'viewport', 'fractional-scale', 'single-pixel', 'alpha', 'presentation', 'decoration', 'kde-decoration', 'wlr-clipboard', 'gamma', 'foreign-parent', 'foreign-idle', 'dialog-default', 'urgency', 'layer-moved'}, case
+                        'dmabuf', 'content-type', 'output-scale', 'virtual-pointer', 'virtual-keyboard', 'shortcuts', 'dialog', 'icon', 'legacy-drm', 'export-dmabuf', 'color-management', 'text-input', 'input-method', 'tearing', 'workspace', 'pacing', 'drag-drop', 'drag-invalid', 'toplevel-drag', 'transient-seat', 'transient-animated', 'transient-cursor', 'activation', 'window-state', 'popup', 'menu-grab', 'under-fullscreen', 'fullscreen-output', 'initial-fullscreen', 'layer-focus', 'layer-animated', 'foreign-controls', 'cursor-shape', 'subsurface', 'viewport', 'fractional-scale', 'single-pixel', 'alpha', 'presentation', 'decoration', 'kde-decoration', 'wlr-clipboard', 'gamma', 'foreign-parent', 'foreign-idle', 'dialog-default', 'urgency', 'layer-moved'}, case
         if case == 'underscan':
             command('keyboard-keepalive')
             def window():
@@ -652,6 +652,38 @@ with tempfile.TemporaryDirectory(prefix='shale-protocols-') as runtime:
             command('activate')
             assert ipc('query', '-d', 'focused', '-D').strip() == 'activation-other'
             ipc('desktop', '-f', owner)
+        if case == 'under-fullscreen':
+            # A new window under a fullscreen one waits there, without the keyboard (shale-059y).
+            def windows():
+                return {w['app_id']: w for w in json.loads(ipc('query', '--windows'))}
+
+            def focused():
+                return [w['app_id'] or w['title'] for w in windows().values() if w['focused']]
+
+            def opens(app, want, extra=None):
+                proc, log = start('HEADLESS_CLIENT_BIN', app, {'SHALE_HEADLESS_APP_ID': app} | (extra or {}))
+                wait_for(proc, log, 'child-mapped' if extra else 'mapped')
+                assert focused() == [want], (app, focused())
+                return proc
+            main = 'desktop-protocol-test'
+            command('virtual-pointer')
+            command('activation-token')
+            ipc('node', windows()[main]['id'], '-t', 'fullscreen')
+            opens('tiled', main)
+            ipc('rule', '-a', 'floats', 'state=floating')
+            opens('floats', main)
+            command('activated-window')
+            assert focused() == [main] and windows()['activated']['visible'], windows()
+            node = json.loads(ipc('query', '-T', '-n', windows()['activated']['id']))['root']
+            assert node['flags'] == ['urgent'], node
+            # In front of it: another fullscreen window, and a dialog of that one.
+            ipc('rule', '-a', 'full', 'state=fullscreen')
+            full = opens('full', 'shale-contract-test-child', {'SHALE_HEADLESS_CHILD': '1'})
+            full.terminate()
+            wait_until(lambda: focused() == [main], 5, focused)
+            opens('full', 'full')
+            ipc('node', windows()['tiled']['id'], '-f')
+            assert focused() == ['tiled'], focused()  # an explicit focus is not changed
         if case in ('all', 'transient-seat', 'transient-animated'):
             before = ipc('query', '-M', '--json')
             command('transient-seat')

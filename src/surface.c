@@ -2265,13 +2265,17 @@ void shale_toplevel_map(struct shale_toplevel *toplevel) {
 		shale_desktop_focus(toplevel->server, owner);
 		allow_focus = true;
 	}
-	if (allow_focus &&
+	/* Under a fullscreen window nobody sees it: it waits there, also when a launcher gave it an
+	 * activation token. */
+	bool covered =
+	    toplevel->node != NULL && shale_toplevel_covered_by(toplevel->server, toplevel) != NULL;
+	if (allow_focus && !covered &&
 	    (owner == NULL || owner->monitor == NULL || owner->monitor->desk == owner)) {
 		shale_focus_toplevel(toplevel, shale_toplevel_surface(toplevel));
 	}
 	if (toplevel->activation_pending) {
 		toplevel->activation_pending = false;
-		if (!shale_toplevel_activate_visible(toplevel)) {
+		if (covered || !shale_toplevel_activate_visible(toplevel)) {
 			toplevel->activation_urgent = true;
 		}
 	}

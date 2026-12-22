@@ -205,6 +205,8 @@ static void xwayland_toplevel_map(struct shale_toplevel *toplevel) {
 	}
 	if (x->fullscreen) {
 		shale_toplevel_request_fullscreen(toplevel, true, NULL);
+		/* The map can have left the focus on a fullscreen window that is behind it now. */
+		shale_refocus(toplevel->server);
 	}
 	if (x->demands_attention || (x->hints && (x->hints->flags & XCB_ICCCM_WM_HINT_X_URGENCY))) {
 		shale_toplevel_request_attention(toplevel, "x11-initial-hints");
