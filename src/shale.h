@@ -347,6 +347,8 @@ struct shale_desktop {
 	uint32_t left_on;  /* ring of the monitor of that switch */
 	char role[64];	   /* empty = not part of a role's ring */
 
+	bool guest; /* came with the ring of another monitor; see shale_desktop_is_guest() */
+
 	/* While a guest: the identity of the monitor that owns it. Empty at home. */
 	char home[256];
 
@@ -804,6 +806,7 @@ struct shale_server {
 
 	struct wl_list anim_profiles;
 	struct wl_list monitor_profiles;
+	struct wl_list applied_desktops; /* desktop list each output got last */
 	struct wl_list monitor_roles;
 	struct wl_list workspace_groups;
 	struct wl_list autostart_commands;
@@ -1008,7 +1011,6 @@ struct shale_toplevel {
 
 	struct wlr_scene_tree *image_capture_tree;
 	struct wlr_ext_image_capture_source_v1 *image_capture_source;
-	int capture_sessions;
 	struct wlr_scene_blur *blur;
 	struct wlr_scene_shadow *shadow;
 	struct wlr_scene_rect *border[4];	 /* north, south, west, east */
@@ -1026,6 +1028,7 @@ struct shale_toplevel {
 	double dim_inactive;
 	double applied_opacity;
 	struct shale_animation_effect applied_animation;
+	int capture_sessions;
 
 	/* Profile kept across promote/demote so the window keeps its key. */
 	char scratchpad_profile[64];
@@ -1257,6 +1260,11 @@ struct shale_desktop *shale_monitor_add_desktop(struct shale_server *server,
 struct shale_monitor *shale_monitor_bind_output(struct shale_server *server,
 						struct shale_output *output, const char *name,
 						struct wlr_box rect);
+/* d came from an unplugged output and waits for its return or a reclaim. */
+bool shale_desktop_is_guest(const struct shale_desktop *d);
+/* Matches the ring by name. Windows of a desktop that is not in names go to the one before it. */
+void shale_monitor_apply_desktop_list(struct shale_server *server, struct shale_monitor *m,
+				      const char names[][64], int count);
 bool shale_monitor_reset_desktops(struct shale_server *server, struct shale_monitor *m,
 				  const char names[][64], int name_count, char *err, size_t errlen);
 bool shale_monitor_reorder_desktops(struct shale_monitor *m, const char names[][64], int name_count,
@@ -1282,6 +1290,8 @@ void shale_monitor_take_desktops(struct shale_server *server, struct shale_monit
 				 const char *home, const char *role);
 /* Bring back the desktops whose home is m, drop m's empty desktops, and end m's role collapse. */
 void shale_monitor_restore_home(struct shale_server *server, struct shale_monitor *m);
+void shale_monitor_set_rect(struct shale_server *server, struct shale_monitor *m,
+			    struct wlr_box rect);
 const char *shale_monitor_connector(struct shale_monitor *m);
 /* The primary monitor: `monitor.primary` names it by name, connector or
  * EDID identity; otherwise the top-left enabled monitor. */
@@ -1343,9 +1353,10 @@ shale_monitor_profile_find(struct shale_server *server, const char *identity,
 			   const struct shale_monitor_profile_value *want);
 bool shale_monitor_profile_apply(struct shale_server *server, struct shale_monitor *m, char *err,
 				 size_t errlen);
-bool shale_monitor_profile_apply_resume(struct shale_server *server, struct shale_monitor *m,
-					char *err, size_t errlen);
 void shale_monitor_profile_apply_logical(struct shale_server *server, struct shale_output *output);
+/* Gives m the desktop list of its profile, unless m has that list already. */
+void shale_monitor_profile_apply_desktops(struct shale_server *server, struct shale_monitor *m);
+void shale_monitor_profile_forget_desktops(struct shale_server *server, const char *identity);
 bool shale_monitor_profile_output_config(struct shale_server *server, struct shale_output *output,
 					 struct shale_output_config *config);
 

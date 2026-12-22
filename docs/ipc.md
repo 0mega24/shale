@@ -223,7 +223,7 @@ consume them in tree order before normal insertion splits another window.
 | `-n`, `--rename` | `NAME` | rename the monitor |
 | `--mode` | `WxH[@RATE[Hz]]` | set output mode; takes the nearest advertised rate within 0.5 Hz, else tries a custom mode (shale extension) |
 | `--scale` | `FACTOR` | set output scale (shale extension) |
-| `--pos` | `X,Y` | set output position in the layout (shale extension) |
+| `--pos` | `X,Y` | set output position in the layout (shale extension); its floating windows keep their place on it |
 | `--transform` | `VALUE` | set `normal`/`0`, `90`, `180`, `270`, `flipped`, `flipped-90`, `flipped-180`, or `flipped-270` |
 | `--enabled` | `true\|false` | enable or disable the physical output |
 | `--primary` | | make this monitor primary: stored as `monitor.primary` by EDID identity, so it survives reconnects. The primary hosts the lock prompt and is what shells should treat as the main screen |
@@ -1048,7 +1048,9 @@ looks up its role and branches by policy:
   and its desktop ring intact — it stays addressable by role/identity
   selector and its desktops are untouched, just not shown anywhere, until
   the same identity reconnects (ordinary profile-driven
-  reconnect handling applies).
+  reconnect handling applies). When no output is left and another one
+  connects, a parked role collapses onto it as below, until its own output
+  is back.
 - `collapse`: the disconnecting monitor's entire desktop ring is spliced
   onto a destination monitor — the role's configured fallback role's live
   monitor if one resolves, else whatever hot-plug fallback the existing

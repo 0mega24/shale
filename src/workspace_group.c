@@ -279,8 +279,8 @@ static struct shale_desktop *group_peer(struct shale_server *server, const char 
 				continue;
 			}
 			for (struct shale_desktop *f = dest->desk_head; f != NULL; f = f->next) {
-				if (strcmp(f->name, mem->desktop_name) == 0 && f->home[0] == '\0' &&
-				    (f->role[0] == '\0' || strcmp(f->role, dest->role) == 0)) {
+				if (strcmp(f->name, mem->desktop_name) == 0 &&
+				    !shale_desktop_is_guest(f)) {
 					return f;
 				}
 			}
@@ -308,7 +308,9 @@ static bool graft_into_peers(struct shale_server *server, struct shale_monitor *
 			     const char *role_name, struct shale_monitor *dest) {
 	bool grafted = false;
 	for (struct shale_desktop *d = m->desk_head; d != NULL; d = d->next) {
-		struct shale_desktop *f = group_peer(server, role_name, d, dest);
+		/* A guest on m goes back to its own role. */
+		const char *role = shale_desktop_is_guest(d) ? d->role : role_name;
+		struct shale_desktop *f = group_peer(server, role, d, dest);
 		if (f == NULL) {
 			continue;
 		}
@@ -321,14 +323,14 @@ static bool graft_into_peers(struct shale_server *server, struct shale_monitor *
 			struct shale_node_home home = t->node->home; /* the move clears it */
 			if (shale_tree_move_toplevel_to_desktop(server, t, f)) {
 				t->node->home = home;
-				tag_home(server, t->node, role_name, d);
+				tag_home(server, t->node, role, d);
 			}
 		}
 		struct shale_node *r = d->root;
 		if (r != NULL) {
 			d->root = NULL;
 			d->focus = NULL;
-			tag_home(server, r, role_name, d);
+			tag_home(server, r, role, d);
 			shale_tree_graft_subtree(server, f, r);
 		}
 		grafted = true;
@@ -452,6 +454,7 @@ void shale_workspace_role_collapse(struct shale_server *server, struct shale_mon
 void shale_desktop_splice_onto(struct shale_monitor *dest, struct shale_desktop *d) {
 	d->monitor = dest;
 	/* Back home or reclaimed: no guest any more. */
+	d->guest = false;
 	d->home[0] = '\0';
 	d->home_visible = false;
 	d->prev = dest->desk_tail;
@@ -471,7 +474,9 @@ void shale_workspace_role_restore(struct shale_server *server, struct shale_moni
 	}
 	role->collapsed = false;
 	for (struct shale_desktop *d = reconnected->desk_head; d != NULL; d = d->next) {
-		return_to_desktop(server, d, role->name);
+		if (!shale_desktop_is_guest(d)) {
+			return_to_desktop(server, d, role->name);
+		}
 	}
 	shale_monitor_update_desktop_ownership(server, reconnected);
 	shale_tree_relayout_monitor(server, reconnected);
@@ -507,11 +512,14 @@ bool shale_workspace_role_reclaim(struct shale_server *server, const char *role_
 			if (d->role[0] == '\0') {
 				snprintf(d->role, sizeof(d->role), "%s", role_name);
 			}
-			/* Reclaimed: no guest any more. */
 			d->home[0] = '\0';
 			d->home_visible = false;
 		}
+		struct shale_desktop *first = m->desk_head;
 		shale_monitor_hand_over(server, m, dest, false);
+		for (struct shale_desktop *d = first; d != NULL; d = d->next) {
+			d->guest = false; /* reclaimed */
+		}
 		shale_monitor_unlink(server, m);
 		free(m);
 		break;

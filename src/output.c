@@ -315,8 +315,9 @@ static void shale_output_update_monitor_rect(struct shale_server *server,
 	if (output == NULL || output->monitor == NULL) {
 		return;
 	}
-	wlr_output_layout_get_box(server->output_layout, output->wlr_output,
-				  &output->monitor->rectangle);
+	struct wlr_box rect;
+	wlr_output_layout_get_box(server->output_layout, output->wlr_output, &rect);
+	shale_monitor_set_rect(server, output->monitor, rect);
 	shale_monitor_sort(server, output->monitor);
 	shale_fx_blur_output_update(output);
 	shale_session_lock_output_update(output);
@@ -358,13 +359,6 @@ static void bind_enabled_output(struct shale_server *server, struct shale_output
 	}
 	if (output->monitor == NULL) {
 		return;
-	}
-	char identity[128];
-	shale_monitor_identity_string(output->monitor, identity, sizeof(identity));
-	struct shale_monitor_role *role = shale_monitor_role_find_by_identity(server, identity);
-	if (role != NULL) {
-		snprintf(output->monitor->role, sizeof(output->monitor->role), "%s",
-			 shale_monitor_role_get_name(role));
 	}
 	if (bound_here) {
 		shale_monitor_restore_home(server, output->monitor);
@@ -946,28 +940,13 @@ static void server_new_output(struct wl_listener *listener, void *data) {
 	wlr_output_layout_get_box(server->output_layout, wlr_output, &rect);
 	shale_monitor_bind_output(server, output, wlr_output->name, rect);
 	char profile_err[256];
-	if (output->monitor_resumed) {
-		if (!shale_monitor_profile_apply_resume(server, output->monitor, profile_err,
-							sizeof(profile_err))) {
-			shale_log_error("monitor profile: %s", profile_err);
-		}
-	} else {
-		if (!shale_monitor_profile_apply(server, output->monitor, profile_err,
-						 sizeof(profile_err))) {
-			shale_log_error("monitor profile: %s", profile_err);
-		}
+	if (!shale_monitor_profile_apply(server, output->monitor, profile_err,
+					 sizeof(profile_err))) {
+		shale_log_error("monitor profile: %s", profile_err);
 	}
 	shale_fx_blur_output_create(output);
 
 	if (output->monitor != NULL) {
-		char identity[128];
-		shale_monitor_identity_string(output->monitor, identity, sizeof(identity));
-		struct shale_monitor_role *role =
-		    shale_monitor_role_find_by_identity(server, identity);
-		if (role != NULL) {
-			snprintf(output->monitor->role, sizeof(output->monitor->role), "%s",
-				 shale_monitor_role_get_name(role));
-		}
 		shale_monitor_restore_home(server, output->monitor);
 	}
 
