@@ -64,10 +64,19 @@ int main(void) {
 	char line[128];
 	uint32_t time = 1;
 	while (fgets(line, sizeof(line), stdin)) {
-		unsigned x, y, w, h, key, state;
+		unsigned x, y, w, h, key, state, n;
 		if (sscanf(line, "move %u %u %u %u", &x, &y, &w, &h) == 4) {
 			zwlr_virtual_pointer_v1_motion_absolute(pointer, time++, x, y, w, h);
 			zwlr_virtual_pointer_v1_frame(pointer);
+		} else if (sscanf(line, "flood %u %u %u %u %u", &n, &x, &y, &w, &h) == 5) {
+			for (unsigned i = 0; i < n; i++) {
+				zwlr_virtual_pointer_v1_motion_absolute(pointer, time++, x + i % 2,
+									y, w, h);
+				zwlr_virtual_pointer_v1_frame(pointer);
+				if (i % 128 == 0) {
+					assert(wl_display_roundtrip(display) >= 0);
+				}
+			}
 		} else if (sscanf(line, "button %u", &state) == 1) {
 			zwlr_virtual_pointer_v1_button(pointer, time++, 272, state);
 			zwlr_virtual_pointer_v1_frame(pointer);

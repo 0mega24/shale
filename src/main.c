@@ -423,6 +423,9 @@ int main(int argc, char *argv[]) {
 	wl_list_init(&runtime_headless_outputs);
 
 	server.wl_display = wl_display_create();
+	/* libwayland drops a client when its event buffer is full. The default of 4096 bytes is
+	 * full after a moment of pointer motion over an app that is busy. */
+	wl_display_set_default_max_buffer_size(server.wl_display, 1 << 20);
 	wl_event_loop_add_signal(wl_display_get_event_loop(server.wl_display), SIGCHLD,
 				 handle_sigchld, &server);
 	wl_event_loop_add_signal(wl_display_get_event_loop(server.wl_display), SIGTERM,
