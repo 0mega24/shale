@@ -413,6 +413,7 @@ if wayland_client.found()
     'hotplug_restore': ['hotplug_restore'],
     'hotplug_chain': ['hotplug_chain'],
     'last_output': ['last_output'],
+    'undock_lid_closed': ['undock_lid_closed'],
     'group_reclaim_parked': ['group_reclaim_parked'],
     'collapse_merge': ['collapse_merge'],
     'group_activate_focus': ['group_activate_focus'],

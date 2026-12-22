@@ -203,6 +203,11 @@ of every placeholder as an unplug hands it over, with the home tag, so each plac
 takes its desktops back later (Guest Desktop Home, shale-lee). A monitor suspended with its session
 keeps its ring.
 
+An output that goes away leaves the scene first, before its lock cover, its mirrors and its desktops go
+(`output_destroy`, shale-ib0). wlroots drops what a surface holds on an output only through the destroy
+signal of the output, and a surface that enters while that signal runs is not reached: wlroots then aborts.
+Each of these steps can show a window at the place of the old output.
+
 ## Shutdown Ordering
 
 Every quit path (IPC `wm -q`, SIGTERM/SIGINT, or wl_display_run returning for
