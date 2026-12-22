@@ -2359,9 +2359,10 @@ static void xdg_toplevel_unmap(struct wl_listener *listener, void *data) {
 
 static void resync_floating_box_to_surface_size(struct shale_toplevel *toplevel) {
 	struct shale_node *n = toplevel->node;
-	struct wlr_xdg_surface *xdg = toplevel->xdg_toplevel->base;
-	/* An answer to an old configure is no wish of the client: the next one is on its way. */
-	if (xdg->scheduled_serial != xdg->current.configure_serial) {
+	struct wlr_xdg_toplevel *xdg = toplevel->xdg_toplevel;
+	/* An answer to an old size is no wish of the client: the next one is on its way. */
+	if (xdg->scheduled.width != xdg->current.width ||
+	    xdg->scheduled.height != xdg->current.height) {
 		return;
 	}
 	struct shale_isize current;
