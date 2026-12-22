@@ -533,27 +533,17 @@ static int l_monitor(lua_State *L) {
 
 	char mode_str[64];
 	if (lua_field_string(L, 2, "mode", mode_str, sizeof(mode_str))) {
-		int w = 0, h = 0;
-		double rate = 0;
-		int consumed = 0;
-		if (sscanf(mode_str, "%dx%d%n", &w, &h, &consumed) != 2 || w <= 0 || h <= 0 ||
-		    (mode_str[consumed] != '\0' && mode_str[consumed] != '@')) {
+		struct shale_output_config mode = {0};
+		if (!shale_output_parse_mode(mode_str, &mode)) {
 			return luaL_error(L, "monitor('%s', ...): invalid mode '%s'", identity,
 					  mode_str);
 		}
-		if (mode_str[consumed] == '@') {
-			int rate_consumed = 0;
-			if (sscanf(mode_str + consumed + 1, "%lf%n", &rate, &rate_consumed) != 1 ||
-			    !isfinite(rate) || rate <= 0 || rate > INT_MAX / 1000.0 ||
-			    mode_str[consumed + 1 + rate_consumed] != '\0') {
-				return luaL_error(L, "monitor('%s', ...): invalid mode '%s'",
-						  identity, mode_str);
-			}
-		}
 		stage_monitor_action(
 		    pending, identity,
-		    &(struct shale_monitor_profile_value){
-			.field = MON_PROFILE_MODE, .width = w, .height = h, .refresh_hz = rate});
+		    &(struct shale_monitor_profile_value){.field = MON_PROFILE_MODE,
+							  .width = mode.width,
+							  .height = mode.height,
+							  .refresh_mhz = mode.refresh_mhz});
 	}
 
 	lua_getfield(L, 2, "desktop");

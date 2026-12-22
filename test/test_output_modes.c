@@ -38,55 +38,74 @@ int main(void) {
 	wl_list_init(&server.outputs);
 	struct wlr_output output = {.enabled = true};
 	wl_list_init(&output.modes);
-	struct wlr_output_mode preferred = {
-	    .width = 2560, .height = 1440, .refresh = 60000, .preferred = true};
-	struct wlr_output_mode fast = {.width = 2560, .height = 1440, .refresh = 144000};
-	wl_list_insert(&output.modes, &preferred.link);
-	wl_list_insert(&output.modes, &fast.link);
 	struct shale_output wrapper = {.wlr_output = &output};
 	wl_list_insert(&server.outputs, &wrapper.link);
-	struct shale_output_config config = {.has_mode = true, .width = 2560, .height = 1440};
-	char err[128];
-	expected_mode = &preferred;
-	if (shale_output_configure(&server, &wrapper, &config, err, sizeof(err))) {
-		return 1;
+	struct wlr_output_mode modes[] = {
+	    {.width = 2560, .height = 1440, .refresh = 59951, .preferred = true},
+	    {.width = 2560, .height = 1440, .refresh = 50000},
+	    {.width = 2560, .height = 1440, .refresh = 119999},
+	    {.width = 1920, .height = 1080, .refresh = 59940},
+	    {.width = 1920, .height = 1080, .refresh = 60000},
+	    {.width = 1280, .height = 720, .refresh = 60000},
+	    {.width = 1280, .height = 720, .refresh = 144000},
+	};
+	const size_t mode_count = sizeof(modes) / sizeof(modes[0]);
+	for (size_t i = 0; i < mode_count; i++) {
+		wl_list_insert(output.modes.prev, &modes[i].link);
 	}
-	expected_mode = &fast;
-	config.refresh_mhz = 144000;
-	if (shale_output_configure(&server, &wrapper, &config, err, sizeof(err))) {
-		return 1;
+	const struct {
+		const char *text;
+		int mode;    /* index in modes, -1 = custom mode, -2 = parse error */
+		int refresh; /* of the custom mode, in mHz */
+	} cases[] = {
+	    {"2560x1440", 0, 0}, /* preferred, not the highest rate */
+	    {"1280x720", 6, 0},	 /* no preferred mode: the highest rate */
+	    {"2560x1440@120", 2, 0},
+	    {"2560x1440@120Hz", 2, 0},
+	    {"2560x1440@119.999", 2, 0},
+	    {"2560x1440@60", 0, 0},
+	    {"1920x1080@59.94", 3, 0},
+	    {"1920x1080@60", 4, 0},
+	    {"2560x1440@75", -1, 75000}, /* no mode is near */
+	    {"2560x1440@119.4", -1, 119400},
+	    {"800x600", -1, 0},
+	    {"2560x1440@", -2, 0},
+	    {"2560x1440@Hz", -2, 0},
+	    {"2560x1440@60hertz", -2, 0},
+	    {"2560x1440@60 Hz", -2, 0},
+	    {"2560x1440Hz", -2, 0},
+	    {"0x1440", -2, 0},
+	    {"2560x1440@-60", -2, 0},
+	    {"2560x1440@0.0004", -2, 0}, /* would round to "no rate" */
+	};
+	unsigned failures = 0;
+	for (size_t i = 0; i < sizeof(cases) / sizeof(cases[0]); i++) {
+		struct shale_output_config config = {0};
+		char err[128];
+		bool parsed = shale_output_parse_mode(cases[i].text, &config);
+		bool ok = parsed == (cases[i].mode != -2) && parsed == config.has_mode;
+		if (ok && parsed) {
+			expected_mode = cases[i].mode >= 0 ? &modes[cases[i].mode] : NULL;
+			expected_width = config.width;
+			expected_height = config.height;
+			expected_refresh = cases[i].refresh;
+			observed = 0;
+			shale_output_configure(&server, &wrapper, &config, err, sizeof(err));
+			ok = observed == 1;
+		}
+		if (!ok) {
+			fprintf(stderr, "output modes: '%s' failed\n", cases[i].text);
+			failures++;
+		}
 	}
-	preferred.preferred = false;
-	config.refresh_mhz = 0;
-	if (shale_output_configure(&server, &wrapper, &config, err, sizeof(err))) {
-		return 1;
-	}
-	expected_mode = NULL;
-	expected_width = 2560;
-	expected_height = 1440;
-	expected_refresh = 75000;
-	config.refresh_mhz = 75000;
-	if (shale_output_configure(&server, &wrapper, &config, err, sizeof(err))) {
-		return 1;
-	}
-	expected_width = 1920;
-	expected_height = 1080;
-	expected_refresh = 0;
-	config.width = 1920;
-	config.height = 1080;
-	config.refresh_mhz = 0;
-	if (shale_output_configure(&server, &wrapper, &config, err, sizeof(err))) {
-		return 1;
+	for (size_t i = 0; i < mode_count; i++) {
+		wl_list_remove(&modes[i].link);
 	}
 	wl_list_remove(&wrapper.link);
-	wl_list_remove(&preferred.link);
-	wl_list_remove(&fast.link);
 	wlr_backend_finish(&backend);
-	if (observed != 5) {
-		fprintf(stderr, "mode preparation: %u/5 expected states observed\n", observed);
+	if (failures > 0) {
 		return 1;
 	}
-	puts("output modes: advertised identity, preferred/highest refresh and "
-	     "custom fallback PASS");
+	puts("output modes: OK");
 	return 0;
 }

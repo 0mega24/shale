@@ -221,7 +221,7 @@ consume them in tree order before normal insertion splits another window.
 | `-o`, `--reorder-desktops` | `NAME...` | reorder the existing ring |
 | `-s`, `--swap` | `SEL` | swap desktop rings between two monitors |
 | `-n`, `--rename` | `NAME` | rename the monitor |
-| `--mode` | `WxH@RATEHz` | set output mode (shale extension) |
+| `--mode` | `WxH[@RATE[Hz]]` | set output mode; takes the nearest advertised rate within 0.5 Hz, else tries a custom mode (shale extension) |
 | `--scale` | `FACTOR` | set output scale (shale extension) |
 | `--pos` | `X,Y` | set output position in the layout (shale extension) |
 | `--transform` | `VALUE` | set `normal`/`0`, `90`, `180`, `270`, `flipped`, `flipped-90`, `flipped-180`, or `flipped-270` |

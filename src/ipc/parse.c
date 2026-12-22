@@ -678,7 +678,7 @@ static bool parse_monitor(int argc, char **argv, struct ipc_monitor_command *out
 			}
 			i++;
 		} else if (strcmp(a, "--mode") == 0) {
-			if (!take_arg(argc, &i, "--mode requires WxH@RATEHz", err, errlen)) {
+			if (!take_arg(argc, &i, "--mode requires WxH[@RATE[Hz]]", err, errlen)) {
 				return false;
 			}
 			act->kind = MACT_MODE;
