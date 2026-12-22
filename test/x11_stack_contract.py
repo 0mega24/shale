@@ -1,15 +1,16 @@
 #!/usr/bin/env python3
 """The X server has the windows in the order that the screen shows, so a click goes to the window that
-is seen (shale-19l, shale-fzi).
+is seen (shale-19l, shale-fzi, shale-6lb, shale-1p4).
 
 Each X11 window has its own colour. After each change the colours of a capture are compared with the
-top X window at the same points: first the two reviewed cases with a real click, then a random walk.
+top X window at the same points: first the reviewed cases with a real click, then a random walk.
 """
 import json
 import os
 import random
 import subprocess
 import sys
+import time
 from desktop_session import DesktopSession, wait_until
 try:
     import PIL  # noqa: F401 -- DesktopSession.capture needs Pillow
@@ -21,7 +22,8 @@ SEED, STEPS = int(os.environ.get('SHALE_STACK_SEED', '19')), int(os.environ.get(
 WIDTH, HEIGHT, BORDER = 1280, 720, 2
 STILL = 'profile("still", {' + ', '.join(
     '%s = {duration_ms = 0}' % kind for kind in ('open', 'show', 'hide', 'close', 'geometry')) + '})\n'
-session = DesktopSession(STILL + 'config("animation.profile", "still")\nconfig("border_width", %d)\n'
+session = DesktopSession(STILL + 'profile("slow", {hide = {duration_ms = 3000}, show = {duration_ms = 0}})\n'
+                         'config("animation.profile", "still")\nconfig("border_width", %d)\n'
                          'config("window_gap", 0)\nconfig("corner.radius", 0)\n' % BORDER)
 session.env['WLR_HEADLESS_OUTPUTS'] = '1'
 logs, xids, nodes, colors = {}, {}, {}, {}
@@ -36,14 +38,92 @@ def windows():
     return {w['title']: w for w in json.loads(session.ipc('query', '--windows'))}
 
 
-def spawn(name):
+def spawn(name, presses=9):
     colors[name] = (40 * len(colors) + 40, 200, 90)
     red, green, blue = colors[name]
-    _, logs[name] = session.start([session.env['X11_CLIENT_BIN'], 'name', name, 'color',
-                                   str(red << 16 | green << 8 | blue), 'map', *['press'] * 9], name)
+    client, logs[name] = session.start([session.env['X11_CLIENT_BIN'], 'name', name, 'color',
+                                   str(red << 16 | green << 8 | blue), 'map', *['press'] * presses], name)
     session.wait(lambda: name in windows())
     nodes[name] = windows()[name]['id']
     xids[logs[name].read_text().split()[1]] = name
+    return client
+
+
+def still_click(names):
+    """The windows that get a click at the pointer, where it is."""
+    before = {n: logs[n].read_text().count('press ') for n in names}
+    session.input('button 1', settle=0)
+    session.input('button 0', settle=0)
+
+    def got():
+        return [n for n in names if logs[n].read_text().count('press ') > before[n]]
+    wait_until(got, 5, 'a click')
+    return got()
+
+
+def close(clients):
+    for name, client in clients.items():
+        client.kill()
+        session.wait(lambda: name not in windows())
+        del nodes[name], logs[name], colors[name]
+
+
+def swaps(rounds):
+    """Two tiles of one size change places under a still pointer: each click goes to the one that is there."""
+    clients = {name: spawn(name, rounds) for name in 'PQ'}
+    session.input(f'move 300 300 {WIDTH} {HEIGHT}')
+    wrong = 0
+    for _ in range(rounds):
+        ipc('node', nodes['P'], '-s', nodes['Q'])
+        time.sleep(.02)
+        name = next(n for n, w in windows().items() if w['rectangle']['x'] == 0)
+        wrong += still_click(clients) != [name]
+    close(clients)
+    print(f'swaps: {wrong} of {rounds} clicks went to the wrong window', file=sys.stderr)
+    return not wrong
+
+
+def fades():
+    """A click while the last desktop fades out goes to the window of the new one (shale-1p4)."""
+    clients, good = {}, True
+    for name, desktop in (('P', 'one'), ('Q', 'two')):
+        ipc('desktop', '-f', desktop)
+        clients[name] = spawn(name)
+    place('Q', 200, 200, 300, 200)  # over P, also while it fades
+    ipc('config', 'animation.profile', 'slow')
+    for name, desktop in (('P', 'one'), ('Q', 'two')):
+        start = time.monotonic()
+        ipc('desktop', '-f', desktop)
+        time.sleep(.1)  # X gets the new order
+        got = still_click(clients)
+        assert time.monotonic() - start < 3, 'the fade was over before the click'
+        if got != [name]:
+            print(f'FAIL: fade to desktop {desktop}: the click went to {got}, not to {name}', file=sys.stderr)
+            good = False
+    ipc('config', 'animation.profile', 'still')
+    close(clients)
+    ipc('desktop', '-f', 'one')
+    return good
+
+
+def below_closed():
+    """A Wayland window below an X11 float that closes gets the next click (shale-9l1)."""
+    client, logs['W'] = session.start([session.env['HEADLESS_CLIENT_BIN']], 'W', extra={'SHALE_HEADLESS_POINTER': 'click'})
+    session.wait(lambda: 'shale-contract-test' in windows())
+    floating = {'P': spawn('P')}
+    place('P', 200, 200, 300, 200)
+    session.wait(lambda: [e for e in logs['W'].read_text().split() if e in ('enter', 'leave')][-1:] == ['leave'])
+    time.sleep(.3)  # P has drawn its size: no lookup is due any more
+    close(floating)
+    try:
+        good = still_click(['W']) == ['W']
+    except AssertionError:
+        good = False
+        print('FAIL: the window below a closed X11 float gets no click', file=sys.stderr)
+    client.kill()
+    session.wait(lambda: 'shale-contract-test' not in windows())
+    del logs['W']
+    return good
 
 
 def place(name, x, y, width, height):
@@ -117,6 +197,9 @@ def step(rng):
 ok = True
 with session:
     ipc('monitor', '-d', 'one', 'two')
+    ok &= swaps(200)
+    ok &= fades()
+    ok &= below_closed()
     for title in 'TNDA':
         spawn(title)
     place('D', 540, 400, 200, 150)

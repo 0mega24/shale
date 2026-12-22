@@ -73,6 +73,8 @@ int main(void) {
 			zwlr_virtual_pointer_v1_frame(pointer);
 		} else if (sscanf(line, "key %u %u", &key, &state) == 2) {
 			zwp_virtual_keyboard_v1_key(keyboard, time++, key, state);
+		} else if (sscanf(line, "modifiers %u", &state) == 1) {
+			zwp_virtual_keyboard_v1_modifiers(keyboard, state, 0, 0, 0);
 		} else if (!strcmp(line, "quit\n")) {
 			break;
 		} else {

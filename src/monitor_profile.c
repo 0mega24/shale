@@ -17,8 +17,16 @@ struct shale_monitor_profile {
 	struct wl_list link;
 };
 
+/* The desktop list that an output got last. It outlives the monitor, which an unplug frees. */
+struct applied_desktops {
+	char identity[256];
+	struct shale_monitor_profile_value v;
+	struct wl_list link;
+};
+
 void shale_monitor_profile_store_init(struct shale_server *server) {
 	wl_list_init(&server->monitor_profiles);
+	wl_list_init(&server->applied_desktops);
 }
 
 void shale_monitor_profile_store_clear(struct shale_server *server) {
@@ -122,8 +130,7 @@ bool shale_monitor_profile_output_config(struct shale_server *server, struct sha
 }
 
 static bool monitor_profile_apply(struct shale_server *server, struct shale_output *output,
-				  bool preserve_desktops, bool apply_output_state, char *err,
-				  size_t errlen) {
+				  bool apply_output_state, char *err, size_t errlen) {
 	if (output == NULL) {
 		return true;
 	}
@@ -182,20 +189,8 @@ found:;
 	struct shale_monitor *m = output->monitor;
 	wl_list_for_each(a, &p->actions, link) {
 		switch (a->v.field) {
-		case MON_PROFILE_DESKTOPS: {
-			if (preserve_desktops) {
-				break;
-			}
-			char desktop_err[256];
-			if (!shale_monitor_reset_desktops(server, m, (const char (*)[64])a->v.names,
-							  a->v.name_count, desktop_err,
-							  sizeof(desktop_err))) {
-				shale_log_error("monitor_profile: %s: %s", identity, desktop_err);
-			}
-			break;
-		}
 		case MON_PROFILE_NAME:
-			snprintf(m->name, sizeof(m->name), "%.63s", a->v.str);
+			snprintf(m->name, sizeof(m->name), "%s", a->v.str);
 			break;
 		case MON_PROFILE_CONFIG:
 			shale_config_set_for_monitor(
@@ -206,6 +201,7 @@ found:;
 		case MON_PROFILE_SCALE:
 		case MON_PROFILE_TRANSFORM:
 		case MON_PROFILE_ENABLED:
+		case MON_PROFILE_DESKTOPS:
 			break;
 		}
 	}
@@ -214,18 +210,56 @@ found:;
 
 bool shale_monitor_profile_apply(struct shale_server *server, struct shale_monitor *m, char *err,
 				 size_t errlen) {
-	return monitor_profile_apply(server, m != NULL ? m->output : NULL, false, true, err,
-				     errlen);
-}
-
-bool shale_monitor_profile_apply_resume(struct shale_server *server, struct shale_monitor *m,
-					char *err, size_t errlen) {
-	/* Reapply KMS placement/mode and scoped settings, but do not rename,
-	 * remove, or refocus entries in the preserved desktop ring. */
-	return monitor_profile_apply(server, m != NULL ? m->output : NULL, true, true, err, errlen);
+	return monitor_profile_apply(server, m != NULL ? m->output : NULL, true, err, errlen);
 }
 
 void shale_monitor_profile_apply_logical(struct shale_server *server, struct shale_output *output) {
 	char err[1];
-	monitor_profile_apply(server, output, false, false, err, sizeof(err));
+	monitor_profile_apply(server, output, false, err, sizeof(err));
+}
+
+static struct applied_desktops *find_applied(struct shale_server *server, const char *identity) {
+	struct applied_desktops *a;
+	wl_list_for_each(a, &server->applied_desktops, link) {
+		if (strcmp(a->identity, identity) == 0) {
+			return a;
+		}
+	}
+	return NULL;
+}
+
+void shale_monitor_profile_forget_desktops(struct shale_server *server, const char *identity) {
+	struct applied_desktops *a = find_applied(server, identity);
+	if (a != NULL) {
+		wl_list_remove(&a->link);
+		free(a);
+	}
+}
+
+static bool same_names(const struct shale_monitor_profile_value *a,
+		       const struct shale_monitor_profile_value *b) {
+	bool same = a->name_count == b->name_count;
+	for (int i = 0; same && i < a->name_count; i++) {
+		same = strcmp(a->names[i], b->names[i]) == 0;
+	}
+	return same;
+}
+
+void shale_monitor_profile_apply_desktops(struct shale_server *server, struct shale_monitor *m) {
+	const struct shale_monitor_profile_value *v = shale_monitor_profile_find(
+	    server, m->identity,
+	    &(struct shale_monitor_profile_value){.field = MON_PROFILE_DESKTOPS});
+	if (v == NULL || v->name_count <= 0) {
+		return;
+	}
+	struct applied_desktops *a = find_applied(server, m->identity);
+	if (a == NULL) {
+		a = shale_xcalloc(1, sizeof(*a));
+		snprintf(a->identity, sizeof(a->identity), "%s", m->identity);
+		wl_list_insert(&server->applied_desktops, &a->link);
+	} else if (same_names(&a->v, v)) {
+		return;
+	}
+	a->v = *v;
+	shale_monitor_apply_desktop_list(server, m, (const char (*)[64])v->names, v->name_count);
 }

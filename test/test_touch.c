@@ -3,7 +3,8 @@
 /* Actual client/server wire test of touch routing: real touch for a client
  * that bound wl_touch, tap/drag pointer fallback for one that did not,
  * cancellation, session-lock cancel and output association. The tablet
- * pointer fallback shares the pointer-only client. */
+ * pointer fallback shares the pointer-only client; the touch client also
+ * takes tablet-v2. */
 #include <linux/input-event-codes.h>
 #include <stdarg.h>
 #include <stdio.h>
@@ -22,6 +23,7 @@
 #include <wlr/types/wlr_tablet_v2.h>
 #include "shale.h"
 #include "client_harness.h"
+#include "tablet-v2-client-protocol.h"
 
 #define CHECK(cond)                                                                                \
 	do {                                                                                       \
@@ -124,6 +126,7 @@ static bool conn_open(struct conn *c, int fd, bool wants_touch) {
 	}
 	if (wants_touch) {
 		wl_touch_add_listener(wl_seat_get_touch(c->base.seat), &touch_listener, c);
+		zwp_tablet_manager_v2_get_tablet_seat(c->base.extra, c->base.seat);
 	} else {
 		wl_pointer_add_listener(wl_seat_get_pointer(c->base.seat), &pointer_listener, c);
 	}
@@ -140,11 +143,25 @@ static const char *const expect_b =
     "e@10,50 m@11,50 m@30,50 b110:1 b110:0 l "
     /* tablet: tip and stylus button map to left/right; proximity-out releases both */
     "e@25,50 b110:1 b111:1 b110:0 b110:1 b110:0 b111:0 "
+    /* the window moves in a press: its new place comes after the release (pen tip, pen
+     * button, pen out, touch up, touch cancel, touch cancel all) */
+    "b110:1 m@35,50 b110:0 "
+    "b111:1 b111:0 m@25,50 "
+    "b110:1 b111:1 b110:0 b111:0 m@35,50 "
+    "m@45,50 b110:1 b110:0 l e@35,50 "
+    "m@25,50 m@35,50 b110:1 b110:0 l e@45,50 "
+    "m@35,50 m@45,50 b110:1 b110:0 l e@35,50 "
+    /* a window move ends with the last press: touch, then pen */
+    "m@25,50 b110:1 m@35,50 b110:0 l e@25,50 b110:1 m@35,50 l "
+    /* a pen press goes onto the touch client, and the pen comes back */
+    "e@25,50 b110:1 l e@25,50 "
     /* the pointer follows the monitor focus away */
     "l ";
 
 static int child(struct harness_fds fds) {
-	static struct conn a, b;
+	static struct conn a = {
+	    .base = {.extra_interface = &zwp_tablet_manager_v2_interface, .extra_version = 1}};
+	static struct conn b;
 	if (!conn_open(&a, fds.displays[0], true) || !conn_open(&b, fds.displays[1], false) ||
 	    write(fds.ready, "r", 1) != 1) {
 		return 2;
@@ -170,7 +187,8 @@ static int child(struct harness_fds fds) {
 
 /* A client surface without a buffer has no size; give it a 50x100 input
  * area at x in the scene so hit testing finds it. */
-static void place(struct shale_server *server, struct wlr_surface *surface, int x) {
+static struct wlr_scene_node *place(struct shale_server *server, struct wlr_surface *surface,
+				    int x) {
 	struct wlr_scene_tree *tree = wlr_scene_tree_create(&server->scene->tree);
 	wlr_scene_node_set_position(&tree->node, x, 0);
 	struct wlr_scene_surface *scene_surface = wlr_scene_surface_create(tree, surface);
@@ -178,6 +196,7 @@ static void place(struct shale_server *server, struct wlr_surface *surface, int 
 	surface->current.height = 100;
 	pixman_region32_union_rect(&surface->input_region, &surface->input_region, 0, 0, 50, 100);
 	wlr_scene_buffer_set_dest_size(scene_surface->buffer, 50, 100);
+	return &tree->node;
 }
 
 static void down(struct shale_server *s, struct wlr_touch *t, int32_t id, double x, double y) {
@@ -206,6 +225,35 @@ static bool pointer_follows(struct shale_server *s) {
 	shale_pointer_follow(s, false);
 	wl_event_loop_dispatch(loop, 0);
 	return s->cursor->x < 90;
+}
+
+/* The ends of an emulated press. */
+enum press_end {
+	PEN_TIP,
+	PEN_BUTTON,
+	PEN_OUT,
+	TOUCH_UP,
+	TOUCH_CANCEL,
+	TOUCH_CANCEL_ALL,
+	PRESS_ENDS
+};
+static const char *const press_end_names[PRESS_ENDS] = {
+    "pen tip", "pen button", "pen out", "touch up", "touch cancel", "touch cancel all"};
+
+/* Move the window under a held press; the pointer lookup waits. */
+static bool move_waits(struct shale_server *s, struct wlr_scene_node *node, int x) {
+	double sx = s->seat->pointer_state.sx;
+	wlr_scene_node_set_position(node, x, 0);
+	shale_pointer_rebase(s);
+	wl_event_loop_dispatch(wl_display_get_event_loop(s->wl_display), 0);
+	return s->seat->pointer_state.sx == sx;
+}
+/* Whether the pointer has its place on the moved window after the release. */
+static bool looked_again(struct shale_server *s, struct wlr_scene_node *node) {
+	wl_event_loop_dispatch(wl_display_get_event_loop(s->wl_display), 0);
+	return s->seat->pointer_state.button_count == 0 &&
+	       s->seat->pointer_state.focused_surface != NULL &&
+	       s->seat->pointer_state.sx == s->cursor->x - node->x;
 }
 
 static void grab_enter(struct wlr_seat_pointer_grab *grab, struct wlr_surface *surface, double sx,
@@ -270,7 +318,7 @@ int main(void) {
 		return 1;
 	}
 	place(&server, h.surfaces[0], 0);
-	place(&server, h.surfaces[1], 50);
+	struct wlr_scene_node *node_b = place(&server, h.surfaces[1], 50);
 
 	/* Touch client: two contacts keep their ids; cancel ends the rest. */
 	down(&server, &touch, 1, 0.25, 0.5);
@@ -320,6 +368,111 @@ int main(void) {
 	wl_signal_emit_mutable(&server.cursor->events.tablet_tool_tip, &tip);
 	near.state = WLR_TABLET_TOOL_PROXIMITY_OUT;
 	wl_signal_emit_mutable(&server.cursor->events.tablet_tool_proximity, &near);
+
+	/* A window that moves in a press: the lookup waits for each kind of release. */
+	int lost = 0;
+	for (int end = 0; end < PRESS_ENDS; end++) {
+		if (end <= PEN_OUT) {
+			near.state = WLR_TABLET_TOOL_PROXIMITY_IN;
+			wl_signal_emit_mutable(&server.cursor->events.tablet_tool_proximity, &near);
+			tip.state = WLR_TABLET_TOOL_TIP_DOWN;
+			button.state = WLR_BUTTON_PRESSED;
+		} else {
+			down(&server, &touch, 20 + end, 0.75, 0.5);
+			motion(&server, &touch, 20 + end, 0.85, 0.5);
+		}
+		if (end == PEN_TIP || end == PEN_OUT) {
+			wl_signal_emit_mutable(&server.cursor->events.tablet_tool_tip, &tip);
+		}
+		if (end == PEN_BUTTON || end == PEN_OUT) {
+			wl_signal_emit_mutable(&server.cursor->events.tablet_tool_button, &button);
+		}
+		bool waits = move_waits(&server, node_b, end % 2 ? 50 : 40);
+		tip.state = WLR_TABLET_TOOL_TIP_UP;
+		button.state = WLR_BUTTON_RELEASED;
+		near.state = WLR_TABLET_TOOL_PROXIMITY_OUT;
+		switch ((enum press_end)end) {
+		case PEN_TIP:
+			wl_signal_emit_mutable(&server.cursor->events.tablet_tool_tip, &tip);
+			break;
+		case PEN_BUTTON:
+			wl_signal_emit_mutable(&server.cursor->events.tablet_tool_button, &button);
+			break;
+		case PEN_OUT:
+			wl_signal_emit_mutable(&server.cursor->events.tablet_tool_proximity, &near);
+			break;
+		case TOUCH_UP:
+			up(&server, &touch, 20 + end);
+			break;
+		case TOUCH_CANCEL:
+			cancel(&server, &touch, 20 + end);
+			break;
+		default:
+			shale_touch_cancel_all(&server);
+		}
+		bool looked = looked_again(&server, node_b);
+		if (!waits || !looked) {
+			fprintf(stderr, "%s: waits %d, looked again %d, buttons held %zu\n",
+				press_end_names[end], waits, looked,
+				server.seat->pointer_state.button_count);
+			lost++;
+		}
+	}
+	CHECK(lost == 0);
+
+	/* A window move that a client starts ends with the last press, of the pen or of touch. */
+	struct shale_toplevel moved = {.server = &server};
+	for (int pen_last = 0; pen_last < 2; pen_last++) {
+		near.state = WLR_TABLET_TOOL_PROXIMITY_IN;
+		wl_signal_emit_mutable(&server.cursor->events.tablet_tool_proximity, &near);
+		tip.state = WLR_TABLET_TOOL_TIP_DOWN;
+		wl_signal_emit_mutable(&server.cursor->events.tablet_tool_tip, &tip);
+		down(&server, &touch, 30, 0.75, 0.5);
+		motion(&server, &touch, 30, 0.85, 0.5);
+		server.grabbed_toplevel = &moved;
+		server.cursor_mode = SHALE_CURSOR_MOVE;
+		near.state = WLR_TABLET_TOOL_PROXIMITY_OUT;
+		for (int n = 0; n < 2; n++) {
+			CHECK(server.cursor_mode == SHALE_CURSOR_MOVE);
+			if (n == pen_last) {
+				wl_signal_emit_mutable(&server.cursor->events.tablet_tool_proximity,
+						       &near);
+			} else {
+				up(&server, &touch, 30);
+			}
+		}
+		if (server.cursor_mode != SHALE_CURSOR_PASSTHROUGH) {
+			fprintf(stderr, "%s: the window move goes on\n",
+				pen_last ? "pen out" : "touch up");
+			lost++;
+		}
+		server.cursor_mode = SHALE_CURSOR_PASSTHROUGH;
+		server.grabbed_toplevel = NULL;
+		wl_event_loop_dispatch(loop, 0);
+	}
+
+	/* A pen press that goes onto a window with tablet support ends with the tip. */
+	near.state = WLR_TABLET_TOOL_PROXIMITY_IN;
+	wl_signal_emit_mutable(&server.cursor->events.tablet_tool_proximity, &near);
+	wl_signal_emit_mutable(&server.cursor->events.tablet_tool_tip, &tip);
+	struct wlr_tablet_tool_axis_event axis = {.tablet = &tablet,
+						  .tool = &pen,
+						  .updated_axes = WLR_TABLET_TOOL_AXIS_X |
+								  WLR_TABLET_TOOL_AXIS_Y,
+						  .x = 0.25,
+						  .y = 0.5};
+	wl_signal_emit_mutable(&server.cursor->events.tablet_tool_axis, &axis);
+	tip.state = WLR_TABLET_TOOL_TIP_UP;
+	tip.x = 0.25;
+	wl_signal_emit_mutable(&server.cursor->events.tablet_tool_tip, &tip);
+	if (shale_input_press_held(&server)) {
+		fprintf(stderr, "pen tip up on the other window: the press is still held\n");
+		lost++;
+	}
+	wl_signal_emit_mutable(&server.cursor->events.tablet_tool_proximity, &near);
+	near.state = WLR_TABLET_TOOL_PROXIMITY_OUT;
+	wl_signal_emit_mutable(&server.cursor->events.tablet_tool_proximity, &near);
+	CHECK(lost == 0);
 
 	/* Off-surface and unknown-output contacts send nothing. */
 	down(&server, &touch, 7, 0.5, 1.5);

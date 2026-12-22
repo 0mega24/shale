@@ -109,7 +109,6 @@ static void apply_layout_edges(struct shale_server *server, struct shale_node *n
 		struct shale_desktop *d = config_desktop_for_node(server, n);
 		int outer = shale_config_get_int_for_desktop(server, d, "window_gap", 0);
 		int inner = shale_config_get_int_for_desktop(server, d, "window_gap_inner", 0);
-		int bw = shale_config_get_int_for_desktop(server, d, "border_width", 2);
 		int gap_left = inner / 2;
 		if (edges & LAYOUT_EDGE_LEFT) {
 			gap_left = outer;
@@ -132,11 +131,7 @@ static void apply_layout_edges(struct shale_server *server, struct shale_node *n
 		struct wlr_box old_rect = n->rectangle;
 		n->rectangle = inset;
 		emit_node_geometry_if_changed(server, n, old_rect, inset);
-		if (n->client == NULL) {
-			return;
-		}
-		struct shale_toplevel *toplevel = n->client;
-		apply_outer_box_with_border(toplevel, inset, bw);
+		shale_toplevel_apply_outer_box(n->client, inset);
 		return;
 	}
 
@@ -186,15 +181,9 @@ static void monocle_leaf(struct shale_node *n, void *data) {
 	struct relayout_ctx *ctx = data;
 	struct shale_server *server = ctx->server;
 	bool gapless = shale_config_get_bool_for_desktop(server, ctx->d, "gapless_monocle", true);
-	bool borderless =
-	    shale_config_get_bool_for_desktop(server, ctx->d, "borderless_monocle", true);
 	int gap = 0;
 	if (!gapless) {
 		gap = shale_config_get_int_for_desktop(server, ctx->d, "window_gap", 0);
-	}
-	int bw = 0;
-	if (!borderless) {
-		bw = shale_config_get_int_for_desktop(server, ctx->d, "border_width", 2);
 	}
 	struct wlr_box rect = shale_desktop_layout_rect(ctx->d);
 	int w = positive_or_one(rect.width - gap * 2);
@@ -203,10 +192,7 @@ static void monocle_leaf(struct shale_node *n, void *data) {
 	struct wlr_box old_rect = n->rectangle;
 	n->rectangle = inset;
 	emit_node_geometry_if_changed(server, n, old_rect, inset);
-	if (n->client == NULL) {
-		return;
-	}
-	apply_outer_box_with_border(n->client, inset, bw);
+	shale_toplevel_apply_outer_box(n->client, inset);
 }
 
 int feedback_corner_radius(struct shale_server *server, struct shale_desktop *d,
@@ -368,12 +354,10 @@ void shale_desktop_feedback_set_visible(struct shale_desktop *d, bool visible) {
 	shale_tree_for_each_leaf(d->root, feedback_set_visible_leaf, &visible);
 }
 
-static void update_borders(struct shale_server *server, struct shale_desktop *d,
-			   struct shale_node *n) {
-	if (n == NULL) {
-		return;
-	}
-	if (shale_is_leaf(n)) {
+/* A preselection update can free or make the parent and the brother of its leaf, not the leaf. */
+static void update_borders(struct shale_server *server, struct shale_desktop *d) {
+	for (struct shale_node *n = shale_first_extrema(d->root); n != NULL;
+	     n = shale_next_leaf(n, d->root)) {
 		update_queued_feedback(server, d, n);
 		if (n->client != NULL) {
 			shale_border_update(n->client,
@@ -382,10 +366,7 @@ static void update_borders(struct shale_server *server, struct shale_desktop *d,
 		if (n->presel != NULL) {
 			shale_presel_update(server, n);
 		}
-		return;
 	}
-	update_borders(server, d, n->first_child);
-	update_borders(server, d, n->second_child);
 }
 
 static void raise_toplevel(struct shale_toplevel *toplevel) {
@@ -456,6 +437,37 @@ static bool transient_child_of(struct shale_toplevel *child, struct shale_toplev
 	}
 	return false;
 }
+
+/* Whether toplevel is top, or a dialog of it, or a dialog of a dialog of it. */
+static bool in_family_of(struct shale_toplevel *toplevel, struct shale_toplevel *top) {
+	struct wlr_xwayland_surface *x = toplevel->xwayland_surface;
+	while (x != NULL && x != top->xwayland_surface) {
+		x = x->parent;
+	}
+	struct wlr_xdg_toplevel *t = toplevel->xdg_toplevel;
+	while (t != NULL && t != top->xdg_toplevel) {
+		t = t->parent;
+	}
+	return toplevel == top || x != NULL || t != NULL;
+}
+
+struct shale_toplevel *shale_toplevel_covered_by(struct shale_server *server,
+						 struct shale_toplevel *toplevel) {
+	struct shale_desktop *d = toplevel->floating_entry != NULL
+				      ? toplevel->floating_entry->desktop
+				      : shale_node_owning_desktop(server, toplevel->node);
+	struct shale_floating_entry *entry;
+	wl_list_for_each_reverse(entry, &server->floating.entries, link) {
+		struct shale_toplevel *top = entry->toplevel;
+		if (entry->desktop != d || top->node == NULL ||
+		    top->node->state != NODE_FULLSCREEN || (top->node->flags & NODE_FLAG_HIDDEN)) {
+			continue;
+		}
+		return in_family_of(toplevel, top) ? NULL : top;
+	}
+	return NULL;
+}
+
 static void raise_transient_children(struct shale_server *server, struct shale_toplevel *parent,
 				     unsigned depth) {
 	if (depth >= 64) {
@@ -538,7 +550,7 @@ void shale_tree_relayout_monitor(struct shale_server *server, struct shale_monit
 	} else {
 		shale_apply_layout(server, d->root, shale_desktop_layout_rect(d));
 	}
-	update_borders(server, d, d->root);
+	update_borders(server, d);
 	shale_scene_restack(server);
 }
 

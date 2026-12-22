@@ -10,6 +10,7 @@ struct shale_monitor_role {
 	enum shale_monitor_role_policy policy;
 	char fallback_role[64];
 	bool collapsed;
+	bool from_lua;
 	struct wl_list link; /* server->monitor_roles */
 };
 
@@ -21,6 +22,7 @@ struct shale_workspace_group_member {
 
 struct shale_workspace_group {
 	char name[64];
+	bool from_lua;
 	struct wl_list members; /* shale_workspace_group_member.link */
 	struct wl_list link;	/* server->workspace_groups */
 };
@@ -54,22 +56,125 @@ void shale_workspace_group_store_clear(struct shale_server *server) {
 	wl_list_init(&server->workspace_groups);
 }
 
-void shale_monitor_role_keep_collapse(struct shale_server *server, struct wl_list *old_roles) {
+static struct shale_node *find_tagged(struct shale_node *n, const char *role, const char *desktop) {
+	if (n == NULL) {
+		return NULL;
+	}
+	if (strcmp(n->home.role, role) == 0 &&
+	    (desktop == NULL || strcmp(n->home.desktop, desktop) == 0)) {
+		return n;
+	}
+	struct shale_node *hit = find_tagged(n->first_child, role, desktop);
+	return hit != NULL ? hit : find_tagged(n->second_child, role, desktop);
+}
+
+static struct shale_node *first_tagged(struct shale_server *server, const char *role) {
+	struct shale_floating_entry *entry;
+	wl_list_for_each(entry, &server->floating.entries, link) {
+		struct shale_toplevel *t = entry->toplevel;
+		if (t != NULL && t->node != NULL && strcmp(t->node->home.role, role) == 0) {
+			return t->node;
+		}
+	}
+	for (struct shale_monitor *m = server->mon_head; m != NULL; m = m->next) {
+		for (struct shale_desktop *d = m->desk_head; d != NULL; d = d->next) {
+			struct shale_node *n = find_tagged(d->root, role, NULL);
+			if (n != NULL) {
+				return n;
+			}
+		}
+	}
+	return NULL;
+}
+
+/* The name that the role of the same monitor has after a reload. */
+static void rename_tag(struct shale_server *server, const struct wl_list *old_roles,
+		       char (*tag)[64]) {
+	struct shale_monitor_role *old;
+	wl_list_for_each(old, old_roles, link) {
+		if (strcmp(old->name, *tag) == 0) {
+			struct shale_monitor_role *r =
+			    shale_monitor_role_find_by_identity(server, old->identity);
+			if (r != NULL) {
+				snprintf(*tag, sizeof(*tag), "%s", r->name);
+			}
+			return;
+		}
+	}
+}
+
+static void rename_tree_tags(struct shale_server *server, const struct wl_list *old_roles,
+			     struct shale_node *n) {
+	if (n != NULL) {
+		rename_tag(server, old_roles, &n->home.role);
+		rename_tree_tags(server, old_roles, n->first_child);
+		rename_tree_tags(server, old_roles, n->second_child);
+	}
+}
+
+/* What waits for a monitor waits for its new role name. Each tag is renamed once, because a role
+ * can get the old name of another one. */
+static void rename_tags(struct shale_server *server, const struct wl_list *old_roles) {
+	for (struct shale_monitor *m = server->mon_head; m != NULL; m = m->next) {
+		for (struct shale_desktop *d = m->desk_head; d != NULL; d = d->next) {
+			rename_tag(server, old_roles, &d->role);
+			rename_tree_tags(server, old_roles, d->root);
+		}
+	}
+	struct shale_floating_entry *entry;
+	wl_list_for_each(entry, &server->floating.entries, link) {
+		rename_tree_tags(server, old_roles, entry->toplevel->node);
+	}
+}
+
+/* Each monitor has the role with its identity, or none. */
+static void tag_monitors(struct shale_server *server) {
+	for (struct shale_monitor *m = server->mon_head; m != NULL; m = m->next) {
+		char identity[256];
+		shale_monitor_identity_string(m, identity, sizeof(identity));
+		struct shale_monitor_role *r =
+		    shale_monitor_role_find_by_identity(server, identity);
+		snprintf(m->role, sizeof(m->role), "%s", r != NULL ? r->name : "");
+	}
+}
+
+void shale_workspace_group_store_keep(struct shale_server *server, struct wl_list *old_roles,
+				      struct wl_list *old_groups) {
+	rename_tags(server, old_roles);
 	struct shale_monitor_role *old, *tmp;
 	wl_list_for_each_safe(old, tmp, old_roles, link) {
-		struct shale_monitor_role *r = shale_monitor_role_find_by_name(server, old->name);
+		wl_list_remove(&old->link);
+		struct shale_monitor_role *r =
+		    shale_monitor_role_find_by_identity(server, old->identity);
+		if (r == NULL) {
+			r = shale_monitor_role_find_by_name(server, old->name);
+		}
+		if (r == NULL && !old->from_lua) {
+			wl_list_insert(server->monitor_roles.prev, &old->link);
+			continue;
+		}
 		if (r != NULL && old->collapsed) {
 			r->collapsed = true;
 		}
-		wl_list_remove(&old->link);
 		free(old);
+	}
+	tag_monitors(server);
+	struct shale_workspace_group *g, *gtmp;
+	wl_list_for_each_safe(g, gtmp, old_groups, link) {
+		wl_list_remove(&g->link);
+		if (!g->from_lua && shale_workspace_group_find(server, g->name) == NULL) {
+			wl_list_insert(server->workspace_groups.prev, &g->link);
+			continue;
+		}
+		free_group_members(g);
+		free(g);
 	}
 }
 
 struct shale_monitor_role *shale_monitor_role_declare(struct shale_server *server,
 						      struct shale_identity_name id,
 						      enum shale_monitor_role_policy policy,
-						      const char *fallback_role) {
+						      const char *fallback_role, bool from_lua) {
 	const char *identity = id.identity, *name = id.name;
 	struct shale_monitor_role *r;
 	wl_list_for_each(r, &server->monitor_roles, link) {
@@ -84,25 +189,14 @@ struct shale_monitor_role *shale_monitor_role_declare(struct shale_server *serve
 found:
 	snprintf(r->name, sizeof(r->name), "%s", name);
 	r->policy = policy;
+	r->from_lua = from_lua;
 	const char *fb = "";
 	if (fallback_role != NULL) {
 		fb = fallback_role;
 	}
 	snprintf(r->fallback_role, sizeof(r->fallback_role), "%s", fb);
 
-	/* Tag an already-connected monitor when its role is declared late. */
-	for (struct shale_monitor *m = server->mon_head; m != NULL; m = m->next) {
-		if (m->output == NULL) {
-			continue;
-		}
-		char mid[128];
-		shale_monitor_identity_string(m, mid, sizeof(mid));
-		if (strcmp(mid, r->identity) == 0) {
-			snprintf(m->role, sizeof(m->role), "%s", r->name);
-			break;
-		}
-	}
-
+	tag_monitors(server); /* a role can be declared after its monitor connected */
 	return r;
 }
 
@@ -177,11 +271,10 @@ bool shale_monitor_role_set_policy(struct shale_server *server, const char *name
 	return true;
 }
 
-struct shale_workspace_group *shale_workspace_group_declare(struct shale_server *server,
-							    const char *name,
-							    const char (*member_roles)[64],
-							    int member_count,
-							    const char (*member_desktops)[64]) {
+struct shale_workspace_group *
+shale_workspace_group_declare(struct shale_server *server, const char *name,
+			      const char (*member_roles)[64], int member_count,
+			      const char (*member_desktops)[64], bool from_lua) {
 	struct shale_workspace_group *g;
 	wl_list_for_each(g, &server->workspace_groups, link) {
 		if (strcmp(g->name, name) == 0) {
@@ -198,6 +291,7 @@ found:
 	free_group_members(g);
 
 populate:
+	g->from_lua = from_lua;
 	if (member_count > SHALE_MAX_GROUP_MEMBERS) {
 		member_count = SHALE_MAX_GROUP_MEMBERS;
 	}
@@ -279,8 +373,8 @@ static struct shale_desktop *group_peer(struct shale_server *server, const char 
 				continue;
 			}
 			for (struct shale_desktop *f = dest->desk_head; f != NULL; f = f->next) {
-				if (strcmp(f->name, mem->desktop_name) == 0 && f->home[0] == '\0' &&
-				    (f->role[0] == '\0' || strcmp(f->role, dest->role) == 0)) {
+				if (strcmp(f->name, mem->desktop_name) == 0 &&
+				    !shale_desktop_is_guest(f)) {
 					return f;
 				}
 			}
@@ -289,7 +383,15 @@ static struct shale_desktop *group_peer(struct shale_server *server, const char 
 	return NULL;
 }
 
-static void tag_home(struct shale_node *n, const char *role, const struct shale_desktop *d) {
+/* A window that waits for another output keeps that home through a chained unplug. The tag of a
+ * role that is gone or is not collapsed brings nothing back: replace it. */
+static void tag_home(struct shale_server *server, struct shale_node *n, const char *role,
+		     const struct shale_desktop *d) {
+	const struct shale_monitor_role *waits =
+	    shale_monitor_role_find_by_name(server, n->home.role);
+	if (waits != NULL && waits->collapsed) {
+		return;
+	}
 	snprintf(n->home.role, sizeof(n->home.role), "%s", role);
 	snprintf(n->home.desktop, sizeof(n->home.desktop), "%s", d->name);
 }
@@ -300,23 +402,36 @@ static bool graft_into_peers(struct shale_server *server, struct shale_monitor *
 			     const char *role_name, struct shale_monitor *dest) {
 	bool grafted = false;
 	for (struct shale_desktop *d = m->desk_head; d != NULL; d = d->next) {
-		struct shale_desktop *f = group_peer(server, role_name, d, dest);
+		/* A guest on m goes back to its own role. */
+		const char *role = shale_desktop_is_guest(d) ? d->role : role_name;
+		struct shale_desktop *f = group_peer(server, role, d, dest);
 		if (f == NULL) {
 			continue;
 		}
 		struct shale_floating_entry *entry;
 		wl_list_for_each(entry, &server->floating.entries, link) {
 			struct shale_toplevel *t = entry->toplevel;
-			if (entry->desktop == d && t != NULL && t->node != NULL &&
-			    shale_tree_move_toplevel_to_desktop(server, t, f)) {
-				tag_home(t->node, role_name, d);
+			if (entry->desktop != d || t == NULL || t->node == NULL) {
+				continue;
+			}
+			struct shale_node_home home = t->node->home; /* the move clears it */
+			if (shale_tree_move_toplevel_to_desktop(server, t, f)) {
+				t->node->home = home;
+				tag_home(server, t->node, role, d);
 			}
 		}
 		struct shale_node *r = d->root;
 		if (r != NULL) {
 			d->root = NULL;
 			d->focus = NULL;
-			tag_home(r, role_name, d);
+			/* The root keeps the layout, each window its own way home. */
+			tag_home(server, r, role, d);
+			for (struct shale_node *n = shale_first_extrema(r); n != NULL;
+			     n = shale_next_leaf(n, r)) {
+				if (n->client != NULL) {
+					tag_home(server, n, role, d);
+				}
+			}
 			shale_tree_graft_subtree(server, f, r);
 		}
 		grafted = true;
@@ -324,28 +439,55 @@ static bool graft_into_peers(struct shale_server *server, struct shale_monitor *
 	return grafted;
 }
 
-static struct shale_node *find_tagged(struct shale_node *n, const char *role, const char *desktop) {
-	if (n == NULL) {
-		return NULL;
+/* The subtree r is home on d. A window in it with no tag opened there while r was away: it goes
+ * back to away. */
+static void settle_subtree(struct shale_server *server, struct shale_desktop *d,
+			   struct shale_node *r, struct shale_desktop *away) {
+	const struct shale_node_home home = r->home;
+	memset(&r->home, 0, sizeof(r->home));
+	if (shale_is_leaf(r)) {
+		return;
 	}
-	if (strcmp(n->home.role, role) == 0 &&
-	    (desktop == NULL || strcmp(n->home.desktop, desktop) == 0)) {
-		return n;
+	struct shale_node *n = shale_first_extrema(r), *next;
+	int count = 0; /* of leaves, because r is freed when only one stays */
+	for (next = n; next != NULL; next = shale_next_leaf(next, r)) {
+		count++;
 	}
-	struct shale_node *hit = find_tagged(n->first_child, role, desktop);
-	return hit != NULL ? hit : find_tagged(n->second_child, role, desktop);
+	for (; count > 0; count--, n = next) {
+		next = shale_next_leaf(n, d->root);
+		if (strcmp(n->home.role, home.role) == 0 &&
+		    strcmp(n->home.desktop, home.desktop) == 0) {
+			memset(&n->home, 0, sizeof(n->home));
+		} else if (n->client != NULL && n->home.role[0] == '\0') {
+			shale_tree_move_toplevel_to_desktop(server, n->client, away);
+		}
+	}
 }
 
-/* Return what still carries d's home tag, wherever it is now, into d. */
+/* The end of a preselection frees leaves and splits, also r: look for r again after it. */
+static bool end_preselection_in(struct shale_server *server, struct shale_node *r) {
+	for (struct shale_node *n = shale_first_extrema(r); n != NULL; n = shale_next_leaf(n, r)) {
+		if (n->presel != NULL) {
+			shale_presel_free(server, n);
+			return true;
+		}
+	}
+	return false;
+}
+
+/* Return what carries the home tag of role's desktop name (NULL: any), wherever it is, into d. */
 static void return_to_desktop(struct shale_server *server, struct shale_desktop *d,
-			      const char *role) {
+			      const char *role, const char *name) {
 	for (struct shale_monitor *m = server->mon_head; m != NULL; m = m->next) {
 		for (struct shale_desktop *f = m->desk_head; f != NULL; f = f->next) {
 			struct shale_node *r;
-			while (f != d && (r = find_tagged(f->root, role, d->name)) != NULL) {
+			while (f != d && (r = find_tagged(f->root, role, name)) != NULL) {
+				if (end_preselection_in(server, r)) {
+					continue;
+				}
 				shale_tree_take_subtree(server, f, r);
-				memset(&r->home, 0, sizeof(r->home));
 				shale_tree_graft_subtree(server, d, r);
+				settle_subtree(server, d, r, f);
 			}
 		}
 	}
@@ -353,30 +495,25 @@ static void return_to_desktop(struct shale_server *server, struct shale_desktop 
 	wl_list_for_each(entry, &server->floating.entries, link) {
 		struct shale_toplevel *t = entry->toplevel;
 		if (t != NULL && t->node != NULL && strcmp(t->node->home.role, role) == 0 &&
-		    strcmp(t->node->home.desktop, d->name) == 0) {
+		    (name == NULL || strcmp(t->node->home.desktop, name) == 0)) {
 			memset(&t->node->home, 0, sizeof(t->node->home));
 			shale_tree_move_toplevel_to_desktop(server, t, d);
 		}
 	}
 }
 
-/* Forget every tag of role: its windows stay where they are. */
-static void clear_home_tags(struct shale_server *server, const char *role) {
-	struct shale_floating_entry *entry;
-	wl_list_for_each(entry, &server->floating.entries, link) {
-		if (entry->toplevel != NULL && entry->toplevel->node != NULL &&
-		    strcmp(entry->toplevel->node->home.role, role) == 0) {
-			memset(&entry->toplevel->node->home, 0,
-			       sizeof(entry->toplevel->node->home));
-		}
+/* The desktop of these windows got another name or is gone: they go to the one that m shows. */
+static void return_rest(struct shale_server *server, struct shale_monitor *m, const char *role) {
+	struct shale_node *n = first_tagged(server, role);
+	if (n == NULL) {
+		return;
 	}
-	for (struct shale_monitor *m = server->mon_head; m != NULL; m = m->next) {
-		for (struct shale_desktop *d = m->desk_head; d != NULL; d = d->next) {
-			struct shale_node *r;
-			while ((r = find_tagged(d->root, role, NULL)) != NULL) {
-				memset(&r->home, 0, sizeof(r->home));
-			}
-		}
+	if (m->desk == NULL) {
+		shale_monitor_add_desktop(server, m, n->home.desktop);
+	}
+	return_to_desktop(server, m->desk, role, NULL);
+	while ((n = first_tagged(server, role)) != NULL) {
+		memset(&n->home, 0, sizeof(n->home)); /* it was there already */
 	}
 }
 
@@ -440,6 +577,7 @@ void shale_workspace_role_collapse(struct shale_server *server, struct shale_mon
 void shale_desktop_splice_onto(struct shale_monitor *dest, struct shale_desktop *d) {
 	d->monitor = dest;
 	/* Back home or reclaimed: no guest any more. */
+	d->guest = false;
 	d->home[0] = '\0';
 	d->home_visible = false;
 	d->prev = dest->desk_tail;
@@ -459,8 +597,11 @@ void shale_workspace_role_restore(struct shale_server *server, struct shale_moni
 	}
 	role->collapsed = false;
 	for (struct shale_desktop *d = reconnected->desk_head; d != NULL; d = d->next) {
-		return_to_desktop(server, d, role->name);
+		if (!shale_desktop_is_guest(d)) {
+			return_to_desktop(server, d, role->name, d->name);
+		}
 	}
+	return_rest(server, reconnected, role->name);
 	shale_monitor_update_desktop_ownership(server, reconnected);
 	shale_tree_relayout_monitor(server, reconnected);
 	for (struct shale_monitor *m = server->mon_head; m != NULL; m = m->next) {
@@ -492,22 +633,41 @@ bool shale_workspace_role_reclaim(struct shale_server *server, const char *role_
 			continue;
 		}
 		for (struct shale_desktop *d = m->desk_head; d != NULL; d = d->next) {
+			if (shale_desktop_is_guest(d)) {
+				continue; /* of another output: it still goes home */
+			}
 			if (d->role[0] == '\0') {
 				snprintf(d->role, sizeof(d->role), "%s", role_name);
 			}
-			/* Reclaimed: no guest any more. */
 			d->home[0] = '\0';
 			d->home_visible = false;
 		}
+		struct shale_desktop *first = m->desk_head;
 		shale_monitor_hand_over(server, m, dest, false);
+		for (struct shale_desktop *d = first; d != NULL; d = d->next) {
+			d->guest = d->home[0] != '\0'; /* the others are reclaimed */
+		}
 		shale_monitor_unlink(server, m);
 		free(m);
 		break;
 	}
 	shale_monitor_take_desktops(server, dest, NULL, role_name);
+	for (struct shale_desktop *d = dest->desk_head; d != NULL; d = d->next) {
+		if (strcmp(d->role, role_name) == 0) {
+			/* It stays here, also when it was a guest on dest before. */
+			d->guest = false;
+			d->home[0] = '\0';
+			d->home_visible = false;
+			return_to_desktop(server, d, role_name, d->name);
+		}
+	}
+	return_rest(server, dest, role_name);
+	shale_monitor_update_desktop_ownership(server, dest);
+	for (struct shale_monitor *m = server->mon_head; m != NULL; m = m->next) {
+		shale_tree_relayout_monitor(server, m);
+	}
 
 	role->collapsed = false;
-	clear_home_tags(server, role_name);
 	shale_refocus(server);
 
 	struct shale_event e = {0};

@@ -148,22 +148,22 @@ relevant table here, not a parser change.
 |---|---|---|
 | `-f`, `--focus` | `[DIR\|SEL]` | focus a node, optionally by direction or selector |
 | `-a`, `--activate` | `[SEL]` | activate without moving focus history |
-| `-d`, `--to-desktop` | `DESKTOP_SEL` | move the node to a desktop (real tree-membership transfer) |
+| `-d`, `--to-desktop` | `DESKTOP_SEL` | move the node to a desktop (real tree-membership transfer); when `-d`, `-m` or `-n` hides the focused window, a window on the screen gets the focus, or none |
 | `-m`, `--to-monitor` | `MONITOR_SEL` | move the node to a monitor |
 | `-n`, `--to-node` | `SEL` | reinsert a tiled node beside a tiled target, on the target's desktop |
 | `-s`, `--swap` | `SEL` | swap two tiled nodes' positions in their trees |
 | `-g`, `--flag` | `FLAG[=on\|off\|toggle]` | set `hidden`, `sticky`, `private`, `locked`, `marked`, `urgent` |
 | `-l`, `--layer` | `below\|normal\|above` | stacking layer |
 | `-t`, `--state` | `tiled\|pseudo_tiled\|floating\|fullscreen` | window state |
-| `-p`, `--presel-dir` | `[~]DIR` | set/cancel preselection direction on a leaf |
-| `-o`, `--presel-ratio` | `RATIO` | set preselection split ratio (0.0-1.0) |
+| `-p`, `--presel-dir` | `[~]DIR` | set/cancel the preselection direction on a tiled window or an empty leaf. The preselection ends when its window leaves the tree, a window, a void or a leaf takes its space (`-n`, `-s` or `-i` at the space, or a new window) or is put beside its window, and with `-C`. A window that takes the space leaves no empty leaf behind. The preselected space itself takes no `-p` or `-o`; a leaf from `-i` does |
+| `-o`, `--presel-ratio` | `RATIO` | set the split ratio (0.0-1.0) of the preselection, on the same nodes as `-p` |
 | `-r`, `--ratio` | `RATIO` | set the split ratio of the node's parent (0.0-1.0) |
 | `-v`, `--move` | `DX DY\|DIR` | `DX DY` (pixels, -1000000 to 1000000) nudges a floating node. `DIR` (`west`/`east`/`north`/`south`) moves like a pointer drag: a tiled node drops onto the neighbour's facing edge, swaps when that order already holds, and at the monitor edge crosses to the adjacent monitor (an empty desktop takes it whole); a floating node moves `move_step` pixels |
 | `-D`, `--drop` | `SEL [ZONE]` | drop a tiled node on a tiled target exactly as a drag does: `center` (default) swaps, `north`/`south`/`east`/`west` reinserts beside the target on that side; rejected when the order already holds or no split fits |
 | `-z`, `--resize` | `SIDE DX DY` | resize a floating side or the nearest tiled split boundary (`DX`, `DY`: pixels, -1000000 to 1000000) |
-| `-F`, `--flip` | `horizontal\|vertical` | mirror children of a container |
-| `-E`, `--equalize` | | reset all split ratios under the node to 0.5 |
-| `-B`, `--balance` | | balance leaf sizes under the node |
+| `-F`, `--flip` | `horizontal\|vertical` | mirror the children of a split: the one whose id is given, or the parent of a window |
+| `-E`, `--equalize` | | reset all split ratios under the node to 0.5; the node is the id of a split from `query -T` |
+| `-B`, `--balance` | | balance leaf sizes under the node, as for `-E` |
 | `-C`, `--circulate` | `forward\|backward` | rotate node order without changing splits |
 | `-c`, `--close` | | send a close request to the client |
 | `-k`, `--kill` | | force-remove the node (`SIGKILL` for the owning client) |
@@ -190,7 +190,8 @@ so the window remains under the pointer or advances by the exact IPC delta.
 
 `workspace` is accepted as an alias for `desktop`; both names operate on
 the same per-monitor desktop ring, and every desktop/workspace owns its
-own BSP tree.
+own BSP tree. Each action is for the desktop named before the flags, or for the
+focused one without a name; after `-f` or `-a` it is for the desktop they show.
 
 | Flag | Args | Description |
 |---|---|---|
@@ -202,7 +203,7 @@ own BSP tree.
 | `-n`, `--rename` | `NAME` | rename the desktop |
 | `-r`, `--remove` | | remove the desktop if it's empty; its monitor then shows the desktop it showed before |
 | `-R`, `--reset` | | reset the desktop's tree to a single empty leaf |
-| `--add-void` | `[NODE_SEL]` | add a persistent empty layout region to the desktop, splitting the selected node or the focused leaf |
+| `--add-void` | `[NODE_SEL]` | add a persistent empty layout region to the desktop, splitting the selected node or the focused leaf of the desktop |
 
 A **void space** is distinct from a **receptacle**: receptacles are
 placement slots the next matching window may consume; void spaces are
@@ -223,7 +224,7 @@ consume them in tree order before normal insertion splits another window.
 | `-n`, `--rename` | `NAME` | rename the monitor |
 | `--mode` | `WxH[@RATE[Hz]]` | set output mode; takes the nearest advertised rate within 0.5 Hz, else tries a custom mode (shale extension) |
 | `--scale` | `FACTOR` | set output scale (shale extension) |
-| `--pos` | `X,Y` | set output position in the layout (shale extension) |
+| `--pos` | `X,Y` | set output position in the layout (shale extension); its floating windows keep their place on it |
 | `--transform` | `VALUE` | set `normal`/`0`, `90`, `180`, `270`, `flipped`, `flipped-90`, `flipped-180`, or `flipped-270` |
 | `--enabled` | `true\|false` | enable or disable the physical output |
 | `--primary` | | make this monitor primary: stored as `monitor.primary` by EDID identity, so it survives reconnects. The primary hosts the lock prompt and is what shells should treat as the main screen |
@@ -672,8 +673,9 @@ live logical monitor.
 
 `name` is the logical, identity-stable name (§11) if one was assigned via
 `monitor -n` against an identity selector, else it defaults to
-`connector`. External tools that want replug-stable targeting (wallpaper
-spawners, status bars) should key off `name`, not `connector`.
+`connector`, and follows it after a replug on another connector. External
+tools that want replug-stable targeting (wallpaper spawners, status bars)
+should assign a `name` and key off it, not `connector`.
 
 ### Event catalogue
 
@@ -706,6 +708,9 @@ role_collapse 0x2 laptop
 role_move_to_fallback 0x2 laptop
 role_restore 0x2 laptop
 ```
+
+`desktop_focus` also comes when a changed `desktop` list of `monitor()` applies, on a reload or when an
+output returns: the monitor and the desktop that it shows now. `report` follows it, as after each event.
 
 `report` is emitted after every state change: the bspwm-style
 colon-separated status line. Any bspwm-driven polybar/waybar module that
@@ -853,7 +858,11 @@ the connected display's EDID). This identity is exposed:
 A monitor missing usable EDID fields (rare, but real for some KVMs/
 adapters) falls back to `unknown:unknown:<connector-name>` as its
 identity — stable within one boot, not guaranteed stable across a cable
-move, which is the honest limit of what EDID-less hardware allows.
+move, which is the honest limit of what EDID-less hardware allows. A monitor
+with no serial gets `<MAKE>:<MODEL>:<connector-name>`, with the same limit: on
+another connector it is a new monitor. Its windows then stay where the unplug
+put them; a role with the `park` policy keeps them until the old connector is
+back or `group -m` moves the role.
 
 The identity is cached on the logical monitor rather than borrowed only from
 the current `wlr_output`. This matters during a VT switch: wlroots destroys
@@ -1048,7 +1057,9 @@ looks up its role and branches by policy:
   and its desktop ring intact — it stays addressable by role/identity
   selector and its desktops are untouched, just not shown anywhere, until
   the same identity reconnects (ordinary profile-driven
-  reconnect handling applies).
+  reconnect handling applies). When no output is left and another one
+  connects, a parked role collapses onto it as below, until its own output
+  is back.
 - `collapse`: the disconnecting monitor's entire desktop ring is spliced
   onto a destination monitor — the role's configured fallback role's live
   monitor if one resolves, else whatever hot-plug fallback the existing
@@ -1056,14 +1067,16 @@ looks up its role and branches by policy:
   group with a desktop of that destination is merged into it: its tiled
   windows become one subtree next to the destination desktop's windows, its
   floating windows move over, and the empty desktop stays as a hidden guest.
-  The subtree root and each moved floating window keep the role and desktop
+  The subtree root and each moved window keep the role and desktop
   name they came from. The role is marked collapsed with
   the destination's monitor id recorded, and `server_new_output()`
   automatically restores those desktops back by identity the moment the
   original monitor reconnects — no manual step required. Then every window
   that still carries a merged desktop's name returns to it, with the subtree
-  layout; windows moved elsewhere in the meantime stay. `group -m` forgets
-  these names, so nothing returns later.
+  layout, also after a swap, a rotation or a change to floating; windows
+  moved to another desktop in the meantime stay, and so do windows that
+  opened next to them. `group -m` returns them to the role's desktops on
+  the given monitor and forgets these names.
 - `move_to_fallback`: identical splice onto the destination monitor, but
   the role is *not* auto-restored on reconnect — the desktops stay on the
   fallback monitor until explicitly reclaimed with
@@ -1074,7 +1087,12 @@ looks up its role and branches by policy:
 `collapse` (before its automatic restore fires) and `move_to_fallback`
 (its only path back): it splices the role's desktops (wherever they
 currently live) onto the given monitor selector and clears the role's
-collapsed flag.
+collapsed flag. They stay there when the role's own output returns, also
+when that monitor had them already. Desktops of another output that were guests
+there come along and still go home. When the target also has a desktop with the
+same name, a later undock and dock of the target, or a reload with another
+desktop list, puts the windows of both in one desktop. A window whose desktop
+was renamed or removed goes to the desktop that the target shows.
 
 **Query & events.** `query -R`/`--roles` and `query -G`/`--groups` dump
 role and group state as JSON (`ipc_json_roles()`/`ipc_json_groups()`):

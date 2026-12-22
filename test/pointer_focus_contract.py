@@ -18,7 +18,8 @@ except ImportError:
 WIDTH, HEIGHT = 1280, 720
 KEYS = ('focus_follows_pointer', 'pointer_follows_focus', 'pointer_follows_monitor')
 
-session = DesktopSession('config("border_width", 0)\n')
+session = DesktopSession('config("border_width", 0)\n'
+                         'profile("slow", {hide = {duration_ms = 3000}, show = {duration_ms = 0}})\n')
 session.env.update(WLR_HEADLESS_OUTPUTS='1', SHALE_HEADLESS_EXTRA_OUTPUTS='1')
 failures = []
 
@@ -176,6 +177,45 @@ with session:
     nudge(1000, 100, 'a window closed')
     session.ipc('monitor', '-f', west)
     spawn('B')
+
+    # A desktop with nothing or with D comes on screen while the last one, with C or with a window
+    # that has a popup, still fades out: the fading windows take no input (shale-1p4).
+    home, profile = windows()['C']['desktop']['name'], session.ipc('config', 'animation.profile').strip()
+    session.ipc('monitor', east, '-a', 'void', 'other', 'menu')
+    session.ipc('desktop', '-f', 'other')
+    client_d = spawn('D')
+    session.ipc('desktop', '-f', 'menu')
+    menu, _ = session.start([session.env['DESKTOP_PROTOCOL_CLIENT_BIN']], 'menu', pipe=True)
+    session.wait(lambda: focused() == 'desktop-protocol-test')
+    menu.stdin.write('geometry-popup\n')
+    menu.stdin.flush()
+    # The content is 100x100 in the center of the window, the popup is at its corner.
+    popup = center['C'][0] - 40, center['C'][1] - 40
+    session.wait(lambda: session.capture('menu').getpixel(popup) == (192, 192, 192))
+    session.ipc('config', 'animation.profile', 'slow')
+    for old, new, want, (x, y) in ((home, 'void', None, center['C']), (home, 'other', 'D', center['C']),
+                                   ('menu', 'void', None, popup)):
+        for act in ('motion', 'click'):
+            keys()
+            session.ipc('desktop', '-f', f'{east}/{old}')
+            # The motion enters the window, the click has the pointer in it already.
+            move(100 if act == 'motion' else x, y)
+            keys('focus_follows_pointer')
+            session.ipc('desktop', '-f', f'{east}/{new}')
+            start = time.monotonic()
+            if act == 'motion':
+                move(x, y)
+            else:
+                session.input('button 1')
+                session.input('button 0')
+            shown = session.ipc('query', '-D', '-d', 'focused').strip()
+            check(focused() == want and shown == new,
+                  f'{act} over {old} that fades out to {new}: the focus is {focused()} on {shown}')
+            assert time.monotonic() - start < 3, 'the fade was over before the ' + act
+    session.ipc('config', 'animation.profile', profile)
+    close('D', client_d)
+    menu.kill()
+    session.ipc('desktop', '-f', f'{east}/{home}')
 
     keys('focus_follows_pointer', 'pointer_follows_focus')
     focus('C')

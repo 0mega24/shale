@@ -1,5 +1,5 @@
 # shale-y9w.10: a config reload keeps the collapse state of a role that init.lua still declares,
-# so a replug after the reload returns the collapsed desktops.
+# so a replug after the reload returns the collapsed desktops. Roles and groups from IPC stay (shale-q0h).
 if [ -x "${HEADLESS_CLIENT_BIN:-}" ]; then
 	add_monitor
 	rkc_ids=$("$SHALEC_BIN" query -M --json | python3 -c '
@@ -54,6 +54,26 @@ assert w["ReloadSide"]["visible"], w["ReloadSide"]
 	rkc_side_is collapsed || fail "reload_keeps_collapse: reload dropped the collapse"
 	add_monitor
 	wait_until "reload_keeps_collapse: replug did not restore" 3 rkc_visible
+
+	# rkc_roles_are <desc> <name=identity ...> / <group ...>
+	rkc_roles_are() {
+		rkc_got=$(python3 -c '
+import json, sys
+roles, groups = map(json.loads, sys.argv[1:])
+print(*sorted(r["name"] + "=" + r["identity"] for r in roles), "/", *sorted(g["name"] for g in groups))
+' "$("$SHALEC_BIN" query -R)" "$("$SHALEC_BIN" query -G)")
+		[ "$rkc_got" = "$2" ] || fail "reload_keeps_collapse: $1: got '$rkc_got', want '$2'"
+	}
+	"$SHALEC_BIN" group -r ipc I:P:C || fail "reload_keeps_collapse: group -r failed"
+	"$SHALEC_BIN" group -g ipcgroup ipc:1 base:1 || fail "reload_keeps_collapse: group -g failed"
+	rkc_reload rkc-3
+	rkc_roles_are "IPC role and group" "base=$rkc_base ipc=I:P:C side=$rkc_side / ipcgroup"
+	printf 'config("easymotion.font", "rkc-4")\nrole("ipc", {identity = "L:U:A"})\ngroup("ipcgroup", {ipc = "1"})\n' >"$rkc_init"
+	kill -USR1 "$SHALE_PID"
+	wait_until "reload_keeps_collapse: reload rkc-4 not applied" 5 rkc_font_is rkc-4
+	rkc_roles_are "the file takes both over" "ipc=L:U:A / ipcgroup"
+	rkc_reload rkc-5
+	rkc_roles_are "and drops them" "base=$rkc_base side=$rkc_side /"
 
 	kill "$CLIENT_PID" 2>/dev/null
 	wait "$CLIENT_PID" 2>/dev/null

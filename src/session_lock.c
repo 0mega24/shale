@@ -152,9 +152,9 @@ void shale_session_lock_default_cursor(struct shale_server *server) {
 		}
 	}
 	if (hidden) {
-		wlr_cursor_unset_image(server->cursor);
+		shale_cursor_hide(server);
 	} else {
-		wlr_cursor_set_xcursor(server->cursor, server->cursor_mgr, "default");
+		shale_cursor_set_xcursor(server, "default");
 	}
 }
 

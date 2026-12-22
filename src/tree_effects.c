@@ -42,8 +42,8 @@ static bool node_in_borderless_monocle(struct shale_server *server, struct shale
 }
 
 /* Explicit border rules take precedence over the client's Motif preference.
- * Keep the preference separate from NODE_FLAG_BORDERLESS so an IPC borderless
- * flag remains independently effective and hint changes cannot erase it. */
+ * Keep the preference separate from NODE_FLAG_BORDERLESS so hint changes
+ * cannot erase the rule. */
 bool shale_toplevel_server_decorations(struct shale_toplevel *top) {
 	if (!top) {
 		return false;

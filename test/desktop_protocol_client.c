@@ -2271,7 +2271,11 @@ int main(void) {
 		} else if (!strcmp(command, "virtual-pointer\n") ||
 			   !strcmp(command, "cursor-shape\n") || !strcmp(command, "drag-drop\n") ||
 			   !strcmp(command, "drag-invalid\n") ||
-			   !strcmp(command, "toplevel-drag\n")) {
+			   !strcmp(command, "toplevel-drag\n") ||
+			   !strcmp(command, "toplevel-drag-drop\n") ||
+			   !strcmp(command, "toplevel-drag-cancel\n")) {
+			bool cancels = !strcmp(command, "drag-invalid\n") ||
+				       !strcmp(command, "toplevel-drag-cancel\n");
 			REQUIRE(virtual_pointer_manager);
 			unsigned enters = pointer_enters, buttons = pointer_buttons;
 			struct zwlr_virtual_pointer_v1 *virtual =
@@ -2325,12 +2329,14 @@ int main(void) {
 				wl_data_source_offer(source, "text/plain");
 				wl_data_source_set_actions(source,
 							   WL_DATA_DEVICE_MANAGER_DND_ACTION_COPY);
-				if (!strcmp(command, "toplevel-drag\n")) {
+				if (!strncmp(command, "toplevel-drag", 13)) {
 					REQUIRE(toplevel_drag_manager);
 					top_drag =
 					    xdg_toplevel_drag_manager_v1_get_xdg_toplevel_drag(
 						toplevel_drag_manager, source);
 					xdg_toplevel_drag_v1_attach(top_drag, toplevel, 8, 8);
+				}
+				if (top_drag && !cancels) {
 					target_surface = wl_compositor_create_surface(compositor);
 					target_xdg =
 					    xdg_wm_base_get_xdg_surface(wm_base, target_surface);
@@ -2359,7 +2365,22 @@ int main(void) {
 				REQUIRE(wl_display_roundtrip(display) >= 0);
 				REQUIRE(wl_display_roundtrip(display) >= 0);
 			}
-			if (top_drag) {
+			bool holds = top_drag && strcmp(command, "toplevel-drag\n") != 0;
+			if (holds) {
+				printf("held %s", command);
+				fflush(stdout);
+				/* The same command again goes on with the drag. */
+				REQUIRE(fgets(command, sizeof(command), stdin));
+				drag_enters = 0;
+				drag_dropped = drag_drop_performed = false;
+				drag_cancelled = drag_finished = false;
+			}
+			if (top_drag && cancels) {
+				zwlr_virtual_pointer_v1_motion_absolute(virtual, 3, 20, 20, 2560,
+									720);
+				zwlr_virtual_pointer_v1_frame(virtual);
+				REQUIRE(wl_display_roundtrip(display) >= 0);
+			} else if (top_drag) {
 				/* Floating the dragged window reflows drag-target with a geometry
 				 * animation. Until it ends, only its rest content takes input, and
 				 * one pass can end first (shale-emq), so scan again until the drag
@@ -2371,7 +2392,7 @@ int main(void) {
 						       WL_POINTER_BUTTON_STATE_RELEASED);
 			zwlr_virtual_pointer_v1_frame(virtual);
 			REQUIRE(wl_display_roundtrip(display) >= 0);
-			if (is_drag && !strcmp(command, "drag-invalid\n")) {
+			if (is_drag && cancels) {
 				REQUIRE(drag_cancelled && !drag_enters && !drag_dropped);
 			} else if (is_drag) {
 				printf("drag: enters=%u drop=%d performed=%d "
@@ -2395,9 +2416,13 @@ int main(void) {
 				wl_data_offer_finish(drag_offer);
 				REQUIRE(wl_display_roundtrip(display) >= 0 && drag_finished);
 				wl_data_offer_destroy(drag_offer);
+				/* The focus came back from the target in the drag. */
+				REQUIRE(!holds || keyboard_focused_surface == surface);
 			}
 			if (top_drag) {
 				xdg_toplevel_drag_v1_destroy(top_drag);
+			}
+			if (target_top) {
 				xdg_toplevel_destroy(target_top);
 				xdg_surface_destroy(target_xdg);
 				wl_surface_destroy(target_surface);

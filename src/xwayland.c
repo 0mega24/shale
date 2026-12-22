@@ -126,6 +126,7 @@ static void xwayland_toplevel_unmap(struct shale_toplevel *toplevel) {
 	if (toplevel->server->pointer_follow_toplevel == toplevel) {
 		toplevel->server->pointer_follow_toplevel = NULL;
 	}
+	shale_pointer_rebase(toplevel->server);
 	if (toplevel->xwayland_surface->override_redirect) {
 		wlr_scene_node_set_enabled(&toplevel->scene_tree->node, false);
 		if (toplevel->server->focused_toplevel == toplevel) {
@@ -190,6 +191,7 @@ static void xwayland_toplevel_map(struct shale_toplevel *toplevel) {
 		    toplevel->xwayland_surface->x - toplevel->server->xwayland_dx,
 		    toplevel->xwayland_surface->y - toplevel->server->xwayland_dy);
 		wlr_scene_node_set_enabled(&toplevel->scene_tree->node, true);
+		shale_pointer_rebase(toplevel->server);
 		if (shale_xwayland_wants_focus(toplevel)) {
 			shale_focus_toplevel(toplevel, toplevel->xwayland_surface->surface);
 		}
@@ -585,7 +587,7 @@ static void xwayland_surface_geometry(struct wl_listener *listener, void *data) 
 	struct shale_toplevel *top = wl_container_of(listener, top, xwayland_geometry);
 	struct wlr_xwayland_surface *x = top->xwayland_surface;
 	if (x->override_redirect && top->scene_tree) {
-		wlr_scene_node_set_position(&top->scene_tree->node, x->x - top->server->xwayland_dx,
+		shale_toplevel_set_position(top, x->x - top->server->xwayland_dx,
 					    x->y - top->server->xwayland_dy);
 		wlr_scene_node_raise_to_top(&top->scene_tree->node);
 	}
@@ -683,9 +685,14 @@ static void new_xwayland_surface(struct wl_listener *listener, void *data) {
 
 void shale_xwayland_configure(struct shale_toplevel *top, int x, int y, int width, int height) {
 	struct shale_server *server = top->server;
-	wlr_xwayland_surface_configure(top->xwayland_surface, (int16_t)(x + server->xwayland_dx),
+	struct wlr_xwayland_surface *surface = top->xwayland_surface;
+	int old_x = surface->x, old_y = surface->y;
+	wlr_xwayland_surface_configure(surface, (int16_t)(x + server->xwayland_dx),
 				       (int16_t)(y + server->xwayland_dy), (uint16_t)width,
 				       (uint16_t)height);
+	top->x11_x = surface->x;
+	top->x11_y = surface->y;
+	top->x11_moving |= surface->x != old_x || surface->y != old_y;
 }
 
 /* Xwayland's root window covers only non-negative layout space, so an X11 window on an output
@@ -762,9 +769,26 @@ void shale_xwayland_set_root_cursor(struct shale_server *server) {
  * bytes mean one more event. */
 static const char wake_event[32] = {XCB_MAP_NOTIFY};
 
+/* Xwayland puts the pointer of an enter or a motion at the place that the window has in X. That
+ * comes over another socket than the move, so a lookup waits until X has moved the window. */
+static void window_configured(struct shale_server *server,
+			      const xcb_configure_notify_event_t *event) {
+	struct shale_toplevel *top;
+	wl_list_for_each(top, &server->capture_toplevels, capture_link) {
+		if (top->x11_moving && top->xwayland_surface->window_id == event->window &&
+		    top->x11_x == event->x && top->x11_y == event->y) {
+			top->x11_moving = false;
+			shale_pointer_rebase_if_due(server);
+		}
+	}
+}
+
 static bool handle_x11_event(struct wlr_xwayland *xwayland, xcb_generic_event_t *event) {
 	struct shale_server *server = xwayland->data;
 	const xcb_map_notify_event_t *map = (const xcb_map_notify_event_t *)event;
+	if ((event->response_type & 0x7f) == XCB_CONFIGURE_NOTIFY) {
+		window_configured(server, (const xcb_configure_notify_event_t *)event);
+	}
 	if ((event->response_type & 0x7f) != XCB_MAP_NOTIFY) {
 		return false;
 	}
@@ -866,9 +890,10 @@ static void collect_x11_window(struct wlr_scene_buffer *buffer, int sx, int sy, 
 	    scene_surface != NULL
 		? wlr_xwayland_surface_try_from_wlr_surface(scene_surface->surface)
 		: NULL;
-	/* A window with no place in the stack yet gets a restack when X maps it. */
+	/* A window with no place in the stack yet gets a restack when X maps it. A window that
+	 * fades out takes no input. */
 	if (surface != NULL && !surface->override_redirect &&
-	    !wl_list_empty(&surface->stack_link)) {
+	    !wl_list_empty(&surface->stack_link) && !shale_toplevel_hiding(surface->data)) {
 		struct wlr_xwayland_surface **slot =
 		    (struct wlr_xwayland_surface **)wl_array_add(data, sizeof(*slot));
 		if (slot != NULL) {

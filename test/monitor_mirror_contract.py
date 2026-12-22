@@ -9,11 +9,14 @@ and never shows the unlocked desktop on the mirror.
 """
 import json
 import os
+from pathlib import Path
+import re
+import signal
 import subprocess
 import sys
 import tempfile
 import time
-from desktop_session import capture, headless_env, start_shale
+from desktop_session import capture, headless_env, start_shale, write_config
 
 
 SHALEC = os.environ['SHALEC_BIN']
@@ -66,6 +69,9 @@ try:
     events = subprocess.Popen([SHALEC, 'subscribe', 'monitor_primary'], env=env,
                               stdout=subprocess.PIPE, text=True)
     processes.append(events)
+    # As subscribe_ready in contract/lib.sh: the query after the sent request sees the subscription.
+    wait_for(lambda: int(re.search(r'wchar: (\d+)', Path(f'/proc/{events.pid}/io').read_text())[1]) > 4,
+             'the subscribe request')
 
     m = monitors()
     check(m['HEADLESS-1']['primary'] and not m['HEADLESS-2']['primary'],
@@ -141,6 +147,11 @@ try:
     check(monitors()['HEADLESS-2']['mirror_of'] == 'HEADLESS-1', 'mirror.<connector>=primary mirrors')
     shalec('config', 'mirror.HEADLESS-2', '')
     check(monitors()['HEADLESS-2']['mirror_of'] is None, 'clearing the key unmirrors')
+    for line, source in (('config("mirror.HEADLESS-2", "HEADLESS-1")', 'HEADLESS-1'), ('', None)):
+        write_config(env, line)
+        server.send_signal(signal.SIGUSR1)
+        wait_for(lambda: monitors()['HEADLESS-2']['mirror_of'] == source,
+                 f'a reload with "{line}" to give mirror_of {source}')
 
     # Placing an output so it overlaps another makes it a region mirror of
     # that output; moving it clear restores it where it was put.
@@ -164,6 +175,25 @@ try:
 
     p = shalec('monitor', 'HEADLESS-1', '--mirror', 'HEADLESS-1', ok=False)
     check(p.returncode != 0, 'an output cannot mirror itself')
+
+    # shale-ib0: unplug the source while it shows a desktop of its mirror. The mirror takes that
+    # desktop back and the source shows its own again, with a window that was never on it: that
+    # window must not enter the source any more.
+    shalec('config', 'animation.profile', 'none')
+    primary = monitors()['HEADLESS-1']['name']
+    shalec('monitor', 'HEADLESS-2', '-d', 'own', 'other')
+    shalec('monitor', primary, '-d', 'guest')
+    shalec('desktop', '-f', 'other')
+    window = json.loads(shalec('query', '--windows').stdout)[0]
+    check(window['monitor']['name'] == primary, f'the window is not on the source: {window}')
+    shalec('node', window['id'], '-d', 'own')
+    shalec('monitor', 'HEADLESS-1', '--mirror', 'HEADLESS-2')
+    shalec('desktop', '-f', 'guest')
+    shalec('desktop', 'other', '-r')
+    server.send_signal(signal.SIGHUP)
+    wait_for(lambda: 'HEADLESS-2' not in shalec('query', '-M', '--json', ok=False).stdout, 'the source to go')
+    time.sleep(.1)
+    check(server.poll() is None, 'shale stays up when the source of a mirror goes')
 finally:
     for proc in processes:
         proc.kill()

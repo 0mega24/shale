@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Real lock-protocol and capture regression with two headless outputs."""
 from pathlib import Path
+import signal
 import subprocess
 import tempfile
 import time
@@ -24,10 +25,11 @@ with tempfile.TemporaryDirectory(prefix='shale-lock-contract-') as runtime:
     def wait_for(process, log, marker, timeout=8):
         deadline = time.monotonic() + timeout
         while time.monotonic() < deadline:
+            exited = process.poll() is not None  # before the read: its last lines count
             text = log.read_text()
             if marker in text:
                 return
-            if process.poll() is not None:
+            if exited:
                 raise AssertionError(f'{log.name}: exited {process.returncode}: {text[-3000:]}')
             time.sleep(.02)
         raise AssertionError(f'{log.name}: missing {marker}: {log.read_text()[-3000:]}')
@@ -107,9 +109,21 @@ with tempfile.TemporaryDirectory(prefix='shale-lock-contract-') as runtime:
         run('EXT_IMAGE_COPY_CLIENT_BIN', 'lock-target')
         run('SCREENCOPY_CLIENT_BIN', '--expect-not-black', 'HEADLESS-1')
         # Shutdown while locked must not crash in lock/listener cleanup.
+        run('SHALEC_BIN', 'config', 'animation.profile', 'none')
+        run('SHALEC_BIN', 'monitor', 'HEADLESS-2', '-f')
         final_locker, final_log = start('LOCK_CLIENT_BIN', 'shutdown-lock')
         wait_for(final_locker, final_log, 'locked')
         blank_outputs()
+        # shale-ib0: unplug an output with a new window under its cover. The cover goes first, and
+        # the window must not enter the output that goes away.
+        covered, covered_log = start('HEADLESS_CLIENT_BIN', 'covered')
+        wait_for(covered, covered_log, 'mapped')
+        compositor.send_signal(signal.SIGHUP)
+        wait_until(lambda: 'HEADLESS-2' not in subprocess.run(
+            [env['SHALEC_BIN'], 'query', '-M'], env=env, text=True, capture_output=True).stdout,
+            desc='the unplug')
+        time.sleep(.1)
+        assert compositor.poll() is None, compositor_log.read_text()[-3000:]
         run('SHALEC_BIN', 'wm', '-q')
         assert compositor.wait(timeout=5) == 0, compositor_log.read_text()[-3000:]
         print('session_lock_contract: blanking, crash, recovery, output changes, '

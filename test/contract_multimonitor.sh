@@ -231,6 +231,11 @@ case "$out" in
 	*) ;;
 esac
 
+# shale-7z4: it stays on its own monitor, not on the focused one.
+"$SHALEC_BIN" node "$nid" -t floating || fail "node $nid -t floating failed"
+"$SHALEC_BIN" node "$nid" -t tiled || fail "node $nid -t tiled failed"
+tree_lacks "$nidfield" || fail "node $nid -t tiled moved the window to the focused monitor"
+
 "$SHALEC_BIN" node -f "$nid" || fail "node -f moved node $nid failed"
 out=$("$SHALEC_BIN" query -T)
 case "$out" in
@@ -305,6 +310,58 @@ case "$out" in
 	*) fail "re-enabled output did not report configured state: '$out'" ;;
 esac
 
+shale_stop_and_check "$SHALE_PID" "$SHALE_LOG"
+SHALE_PID=""
+
+# shale-y9w.3.1: a dock gives its monitors other connectors after a replug. Two monitors of one model
+# leave and swap connectors; each takes back its desktop, window and focus. S1 has a role (park).
+FAKE_EDID="$XDG_RUNTIME_DIR/edid"
+plugged_are() { # each SERIAL@CONNECTOR with an output; a parked monitor has none
+	"$SHALEC_BIN" query -M --json | python3 -c '
+import json, sys
+got = sorted(m["identity"]["serial"] + "@" + m["connector"] for m in json.load(sys.stdin) if m["enabled"])
+assert got == sorted(sys.argv[1:]), got
+' "$@"
+}
+plug_as() { # CONNECTOR SERIAL
+	echo "$1 DEL U2720Q $2" >"$FAKE_EDID"
+	kill -USR2 "$SHALE_PID"
+}
+echo "eDP-1 AUO PANEL L1" >"$FAKE_EDID"
+shale_start LD_PRELOAD="$FAKE_EDID_SO" FAKE_EDID="$FAKE_EDID" "$SHALE_BIN"
+"$SHALEC_BIN" group -r desk DEL:U2720Q:S1 || fail "group -r desk failed"
+plug_as DP-3 S1
+wait_until "S1 is not on DP-3" 5 plugged_are L1@eDP-1 S1@DP-3
+plug_as DP-4 S2
+wait_until "S2 is not on DP-4" 5 plugged_are L1@eDP-1 S1@DP-3 S2@DP-4
+open_docked() { # SERIAL LOG
+	"$SHALEC_BIN" monitor -f "DEL:U2720Q:$1" || fail "monitor -f $1 failed"
+	"$SHALEC_BIN" monitor -a "work-$1" || fail "monitor -a work-$1 failed"
+	"$SHALEC_BIN" desktop -f "work-$1" || fail "desktop -f work-$1 failed"
+	SHALE_HEADLESS_APP_ID="Dock$1" "$HEADLESS_CLIENT_BIN" >"$2" 2>&1 &
+	wait_for_mapped_client "$2"
+}
+open_docked S1 "$CLIENT_LOG"
+CLIENT_PID=$!
+open_docked S2 "$CLIENT_LOG2"
+CLIENT_PID2=$!
+kill -HUP "$SHALE_PID"
+wait_until "S2 did not leave" 5 plugged_are L1@eDP-1 S1@DP-3
+kill -HUP "$SHALE_PID"
+wait_until "S1 did not leave" 5 plugged_are L1@eDP-1
+wait_until "focus after the undock" 3 focus_valid
+plug_as DP-4 S1
+wait_until "S1 is not on DP-4" 5 plugged_are L1@eDP-1 S1@DP-4
+plug_as DP-3 S2
+wait_until "S2 is not on DP-3" 5 plugged_are L1@eDP-1 S1@DP-4 S2@DP-3
+wait_until "focus after the replug" 3 focus_valid
+for back in "DP-4 S1" "DP-3 S2"; do
+	serial=${back#* }
+	"$SHALEC_BIN" monitor -f "${back% *}" || fail "monitor -f ${back% *} after the replug failed"
+	wait_until "the window of $serial has no focus on ${back% *} after the replug" 3 keyboard_on "Dock$serial"
+	out=$("$SHALEC_BIN" query -D -d focused)
+	[ "$out" = "work-$serial" ] || fail "${back% *} shows desktop '$out' after the replug, not work-$serial"
+done
 shale_stop_and_check "$SHALE_PID" "$SHALE_LOG"
 SHALE_PID=""
 

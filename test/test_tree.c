@@ -205,11 +205,6 @@ static void test_swap_clients_animates_from_previous_locations(void) {
 	teardown_anim_server(&server);
 }
 
-static void count_hide_done(struct shale_toplevel *toplevel, void *data) {
-	(void)toplevel;
-	++*(int *)data;
-}
-
 /* shale-2jy: a show with no animation cancels a hide that is still running. */
 static void test_instant_show_cancels_running_hide(void) {
 	struct shale_server server;
@@ -225,16 +220,16 @@ static void test_instant_show_cancels_running_hide(void) {
 	n->client = &t;
 	t.last_outer_box = n->rectangle;
 	t.has_outer_box = true;
-	int hidden = 0;
 
 	struct wlr_scene_buffer *buffer = wlr_scene_buffer_create(t.scene_tree, NULL);
 	CHECK(buffer != NULL);
 
-	shale_toplevel_start_hide_animation(&t, count_hide_done, &hidden);
-	CHECK(t.anim.active && hidden == 0);
+	shale_toplevel_set_visible(&t, false);
+	CHECK(shale_toplevel_hiding(&t) && t.scene_tree->node.enabled);
 	wlr_scene_buffer_set_opacity(buffer, 0.4f); /* a hide tick in mid-fade */
 	shale_config_set(&server, "animation.profile", "none");
-	shale_toplevel_start_show_animation(&t);
+	shale_toplevel_set_visible(&t, true);
+	CHECK(t.scene_tree->node.enabled);
 	CHECK(!t.anim.active);
 	CHECK(t.anim.on_complete == NULL);
 	CHECK(buffer->opacity == (float)shale_toplevel_effective_opacity(&t));
@@ -450,6 +445,8 @@ static void teardown_server(struct shale_server *server) {
 static void setup_server(struct shale_server *server, int w, int h) {
 	*server = (struct shale_server){0};
 	shale_config_init(server);
+	shale_monitor_profile_store_init(server);
+	shale_workspace_group_store_init(server);
 	wl_list_init(&server->floating.entries);
 	wl_list_init(&server->ipc.connections);
 	shale_scratchpad_init(server);
@@ -1234,6 +1231,9 @@ static void test_desktop_focus_target_prefers_last_focused_floating(void) {
 	shale_desktop_note_focus(&server, &a);
 	shale_desktop_note_focus(&server, &f);
 	CHECK(shale_desktop_focus_target(&server, d) == &f);
+	g.node->state = NODE_FULLSCREEN; /* it is in front of f */
+	CHECK(shale_desktop_focus_target(&server, d) == &g);
+	g.node->state = NODE_FLOATING;
 	shale_desktop_note_focus(&server, &a);
 	CHECK(shale_desktop_focus_target(&server, d) == &a);
 
@@ -1927,7 +1927,6 @@ static bool box_inside(struct wlr_box r, struct wlr_box m) {
 static void test_reclaim_parked_role_moves_desktops(void) {
 	struct shale_server server;
 	setup_server(&server, 300, 200);
-	shale_workspace_group_store_init(&server);
 
 	struct shale_output out_a = {0};
 	struct shale_output out_b = {0};
@@ -1936,7 +1935,7 @@ static void test_reclaim_parked_role_moves_desktops(void) {
 	struct shale_monitor *b =
 	    shale_monitor_bind_output(&server, &out_b, "B", (struct wlr_box){300, 0, 300, 200});
 	shale_monitor_role_declare(&server, (struct shale_identity_name){"x:y:B", "side"},
-				   ROLE_POLICY_PARK, NULL);
+				   ROLE_POLICY_PARK, NULL, false);
 	snprintf(b->role, sizeof(b->role), "%s", "side");
 	struct shale_desktop *b_desk = b->desk;
 	server.mon = b;
@@ -2020,7 +2019,6 @@ static void test_restore_home_ignores_own_guests(void) {
 static void test_restore_role_moves_floating_window(void) {
 	struct shale_server server;
 	setup_server(&server, 300, 200);
-	shale_workspace_group_store_init(&server);
 
 	struct shale_output out_a = {0};
 	struct shale_output out_b = {0};
@@ -2029,7 +2027,7 @@ static void test_restore_role_moves_floating_window(void) {
 	struct shale_monitor *b =
 	    shale_monitor_bind_output(&server, &out_b, "B", (struct wlr_box){300, 0, 300, 200});
 	shale_monitor_role_declare(&server, (struct shale_identity_name){"x:y:B", "side"},
-				   ROLE_POLICY_COLLAPSE, NULL);
+				   ROLE_POLICY_COLLAPSE, NULL, false);
 	snprintf(b->role, sizeof(b->role), "%s", "side");
 	struct floating_window f;
 	add_floating_window(&server, &f, b->desk, (struct wlr_box){360, 40, 100, 100});
@@ -2150,12 +2148,72 @@ static void test_presel_live_retile(void) {
 	CHECK(a->presel->receptacle == second_ghost);
 	CHECK(a->presel->receptacle->parent->split_ratio == 0.75);
 
+	/* The end frees the space with its feedback, and its split, which a pointer resize can
+	 * hold. */
+	struct shale_node *split = a->parent;
+	second_ghost->accepts_next_client = true;
+	shale_tree_relayout(&server);
+	CHECK(second_ghost->queued_fill != NULL);
+	server.resize_fence_v = split;
+	server.resize_fence_h = split;
 	shale_presel_free(&server, a);
+	CHECK(server.resize_fence_v == NULL && server.resize_fence_h == NULL);
+	CHECK(wl_list_empty(&shale_fx_layer(&server, SHALE_FX_UI)->children));
 	CHECK(a->presel == NULL);
 	CHECK(a->rectangle.width == a_width_before);
 	CHECK(a->parent == outer);
 	wlr_scene_node_destroy(&server.scene->tree.node);
 	teardown_server(&server);
+}
+
+/* An empty leaf, a void, a split or a window of another desktop at the preselected space takes it.
+ */
+static void test_presel_space_is_taken(void) {
+	for (int way = 0; way < 4; way++) {
+		struct shale_server server;
+		setup_server(&server, 1200, 600);
+		server.scene = wlr_scene_create();
+		shale_tree_insert_receptacle(&server);
+		struct shale_desktop *d = server.mon->desk;
+		struct shale_node *a = d->root;
+		a->presel = calloc(1, sizeof(*a->presel));
+		a->presel->split_dir = DIR_WEST;
+		a->presel->split_ratio = 0.25;
+
+		/* On a desktop that is not shown, the feedback is not shown either. */
+		struct shale_desktop *other = shale_monitor_add_desktop(&server, server.mon, NULL);
+		server.mon->desk = other;
+		shale_presel_update(&server, a);
+		CHECK(!a->presel->fill->node.enabled && !a->presel->border[0]->node.enabled);
+		server.mon->desk = d;
+
+		struct shale_node *space = a->presel->receptacle;
+		if (way == 0) {
+			d->focus = space;
+			shale_tree_insert_receptacle(&server);
+		} else if (way == 1) {
+			CHECK(shale_tree_insert_void(&server, NULL, space));
+		} else if (way == 2) {
+			CHECK(shale_tree_split_leaf_even(&server, DIR_EAST, space, 2));
+		} else {
+			/* The user moved it: it has no way home. A hidden window stays hidden. */
+			struct shale_toplevel window = {.server = &server};
+			window.scene_tree = wlr_scene_tree_create(&server.scene->tree);
+			shale_tree_insert_toplevel_on_desktop(&server, &window, other);
+			struct shale_node *n = window.node;
+			n->flags |= NODE_FLAG_HIDDEN;
+			n->home.role[0] = 'x';
+			shale_tree_swap_clients(&server, n, space);
+			CHECK(d->root->first_child == n && n->home.role[0] == '\0');
+			CHECK(other->root == NULL && !window.scene_tree->node.enabled);
+			n->client = NULL;
+		}
+		CHECK(a->presel == NULL);
+		CHECK(d->root->second_child == a && d->root->split_ratio == 0.25);
+		CHECK(shale_is_leaf(d->root->first_child) == (way != 2));
+		wlr_scene_node_destroy(&server.scene->tree.node);
+		teardown_server(&server);
+	}
 }
 
 static void test_presel_overlay_mode_skips_retile(void) {
@@ -2696,6 +2754,7 @@ int main(void) {
 	test_tree_find_fence();
 	test_tiled_keyboard_resize_adjusts_nearest_fence();
 	test_presel_live_retile();
+	test_presel_space_is_taken();
 	test_presel_overlay_mode_skips_retile();
 	test_move_toplevel_clears_presel_receptacle();
 	test_hidden_tiled_move_stays_hidden();

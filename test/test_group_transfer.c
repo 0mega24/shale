@@ -30,6 +30,7 @@ static void free_tree(struct shale_node *n) {
 static void setup_server(struct shale_server *server) {
 	*server = (struct shale_server){0};
 	shale_config_init(server);
+	shale_monitor_profile_store_init(server);
 	wl_list_init(&server->floating.entries);
 	wl_list_init(&server->ipc.connections);
 	wl_list_init(&server->outputs);
@@ -111,7 +112,8 @@ static void fixture_init(struct fixture *f, enum shale_monitor_role_policy polic
 	f->a = shale_monitor_bind_output(s, &f->out[0], "A", (struct wlr_box){0, 0, 400, 300});
 	f->b = shale_monitor_bind_output(s, &f->out[1], "B", (struct wlr_box){400, 0, 300, 200});
 	f->c = shale_monitor_bind_output(s, &f->out[2], "C", (struct wlr_box){700, 0, 200, 150});
-	shale_monitor_role_declare(s, (struct shale_identity_name){"x:y:B", "side"}, policy, NULL);
+	shale_monitor_role_declare(s, (struct shale_identity_name){"x:y:B", "side"}, policy, NULL,
+				   false);
 	snprintf(f->b->role, sizeof(f->b->role), "%s", "side");
 	f->a1 = f->a->desk;
 	f->b1 = f->b->desk;

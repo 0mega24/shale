@@ -29,7 +29,7 @@ same lifetime or precedence.
 | Animation profiles | `profile()` | Named per-kind track definitions selected by config, rules, or layer namespace |
 | Output profiles | `monitor()` or identity-targeted IPC | EDID-identity keyed; reapplied on reload or reconnect |
 | Bindings | `bind()` or `wm --bind` | Lua-owned bindings are replaced on reload; IPC-owned bindings survive it |
-| Session policy | `autostart()`, `idle()`, `role()`, `group()` | Autostart runs once; idle, roles, and groups are rebuilt from Lua policy |
+| Session policy | `autostart()`, `idle()`, `role()`, `group()` | Autostart runs once; idle, roles, and groups are rebuilt from Lua policy; IPC-owned roles and groups survive |
 
 For effect and layout settings consumed in a desktop context, lookup is:
 
@@ -47,7 +47,7 @@ Global `keyboard.rules`, `keyboard.model`, `keyboard.layout`, `keyboard.variant`
 
 Libinput settings are applied only where the device supports them: `input.tap_to_click=true`, `input.natural_scroll=false`, `input.left_handed=false`, `input.accel_speed=0` (range -1 to 1), and `input.accel_profile="adaptive"` (`"flat"` is also valid). `input.tablet_output=""` uses the full layout; a connected output name maps tablet coordinates there. An unavailable name falls back to the layout and is resolved again on movement. These implementations have synthetic/headless checks; physical touchpad/tablet acceptance remains open.
 
-`cursor.theme` and `cursor.size` reload the compositor cursor at once and show the default image until the focused client sets its cursor again. Clients started after the change get `XCURSOR_THEME` and `XCURSOR_SIZE`; running clients keep their own cursor. An X11 window that sets no cursor of its own follows the change at once.
+`cursor.theme` and `cursor.size` reload the compositor cursor at once and show the default image until the focused client sets its cursor again; a cursor that the client hides stays hidden. Clients started after the change get `XCURSOR_THEME` and `XCURSOR_SIZE`; running clients keep their own cursor. An X11 window that sets no cursor of its own follows the change at once.
 
 `render.allow_tearing=false` is opt-in: when enabled, fullscreen application tearing hints may request an asynchronous DRM commit; unsupported attempts fall back to synchronized presentation. Fractional-scale protocol hints are supported, while output configuration accepts integer scales only. See the [protocol catalogue](wayland-protocols.md) for capability gates and exact validation limits, and [session integration](session-integration.md) for installed login/portal files.
 
@@ -89,9 +89,9 @@ control flow and `require()` sibling modules. Evaluation is protected by
 
 `SIGUSR1` reloads only the user path. It replaces Lua-owned configs, rules, bindings, profiles,
 monitor profiles, roles, groups, and idle entries. A config key that `init.lua` no longer sets
-returns to its built-in default. Direct IPC-owned configs, rules, and bindings
-survive a reload; `wm -r` and a restart drop them. A Lua write to a key takes it
-over from IPC. `autostart()` entries run only on initial startup. The next section lists what a reload does to
+returns to its built-in default. Direct IPC-owned configs, rules, bindings, roles, and groups
+survive a reload; a restart drops them, and `wm -r` drops the first three. A Lua write to a key,
+role, or group takes it over from IPC. `autostart()` entries run only on initial startup. The next section lists what a reload does to
 the live session.
 
 An error costs only the item it is in. This is the same at startup and on a reload:
@@ -166,11 +166,11 @@ goes to its default in the same way.
 | `keyboard.*` | At once, also for the clients. `keyboard.numlock` only for a keyboard that appears later |
 | `input.*` | At once for each device (from the code; not tested on hardware) |
 | `monitor.primary` | At once |
-| `mirror.<OUTPUT>` | At once. A dropped line does not end the mirror (shale-gb6) |
+| `mirror.<OUTPUT>` | At once; a dropped line ends the mirror |
 | `monitor()` fields | At once. A dropped field or call keeps the last value (shale-pyy) |
-| `monitor()` `desktop` list | At once. The list names the desktops by position. Each reload shows the first desktop (shale-h5c) |
-| `rule()` `opacity`, `corner`, `blur*`, `dim_inactive`, `animation*` | Open windows too. Their border and dimming follow at the next redraw (shale-tay) |
-| `rule()` `border` | Next window (shale-0wq) |
+| `monitor()` `desktop` list | Nothing if the list is the same as before, so desktops that IPC added, renamed or removed stay so. A changed list applies at once (see below) |
+| `rule()` `opacity`, `corner`, `blur*`, `dim_inactive`, `animation*` | At once, also over IPC |
+| `rule()` `border` | At once, also over IPC; a tiled window keeps its place and its content gets the room of the border |
 | `rule()` state, desktop, flags and the other options | Next window |
 | `role()`, `group()` | At once |
 | `idle()` | At once. The idle time starts again, and a dimmed or dark screen lights up (shale-zv2) |
@@ -184,18 +184,22 @@ goes to its default in the same way.
 | `animation.*`, `profile()` | Next animation; one that runs goes on with its old values |
 | `idle.dim_color`, `idle.fade_duration_ms`, `idle.power_fade_duration_ms` | Next dim or power off (the last one from the code) |
 | `render.allow_tearing`, `session.vt_switching` | Next frame or key press (from the code; not tested on hardware) |
-| `xwayland.enabled` | Only at startup. Over IPC it applies at once (shale-niq) |
+| `xwayland.enabled` | At once for new programs; X11 programs that run stay |
 | `autostart()` | Only at startup; a new entry does not run (shale-o2v) |
 | `animation.workspace`, `corner.sdf.enabled`, `corner.mask_color`, `bsp.overflow_policy` | No effect at all (shale-0lw) |
 
+A changed `desktop` list replaces the desktops of that output, matched by name: a new name gets an empty desktop, and
+a desktop that is not in the list goes, also one that IPC added. Its windows move to the desktop before it, or to the
+first one in the list. The shown desktop stays; if it goes, the output shows the desktop that got its windows.
+Desktops that an unplugged output left here stay. An output that is unplugged at the reload gets its new list when it
+comes back.
+
 What stays through a reload: windows with their tree, state, focus and stacking order, the focus history, marks
-and preselections, scratchpads, an open overview or EasyMotion, a window drag, and configs, rules and binds
-that were set over IPC.
+and preselections, scratchpads, an open overview or EasyMotion, a window drag, and configs, rules, binds,
+roles and groups that were set over IPC.
 
 What a reload loses:
 
-- the shown desktop, if `monitor()` has a `desktop` list, and desktops that IPC added or renamed there (shale-h5c);
-- roles and groups that were declared over IPC (shale-q0h);
 - an output scale or name that was set over IPC, if `monitor()` sets it too (shale-pma);
 - the IPC value of a key that the file sets; it does not come back when the line is dropped;
 - a started key chain, a locked key table and a held repeat (shale-78s);
@@ -266,7 +270,7 @@ config error that names the line and skips the item; no value is cut. The
 | `scale` | number | Whole number greater than or equal to 1 in v0.1 |
 | `transform` | string | `normal`/`0`, `90`, `180`, `270`, `flipped`, `flipped-90`, `flipped-180`, `flipped-270` |
 | `enabled` | boolean | Physical output enabled state; the last enabled output is protected |
-| `desktop` | string array | Replacement desktop ring |
+| `desktop` | string array | Desktops of the output, in this order |
 | `name` | string | Stable logical output name |
 
 `profile(name, definition)` recognizes the kinds `open`, `show`, `hide`,
@@ -528,7 +532,8 @@ clients, `class` maps to the app ID; Xwayland supplies class and instance.
 | `state` | `tiled`, `floating`, `fullscreen`, `scratch` | Initial management state |
 | `layer` | `below`, `normal`, `above` | Stacking layer |
 | `follow` | boolean | Follow routed window |
-| `sticky`, `hidden`, `private`, `locked`, `marked`, `urgent`, `border`, `center` | boolean | Initial flags/placement behavior |
+| `sticky`, `hidden`, `private`, `locked`, `marked`, `urgent`, `center` | boolean | Initial flags/placement behavior |
+| `border` | boolean | Draw the border; without it the content takes its room. Open windows follow too |
 | `focus` | boolean | Keyboard focus of an override-redirect X11 window |
 | `opacity` | 0–1 | Per-window opacity override |
 | `corner` | non-negative px | Corner-radius override |

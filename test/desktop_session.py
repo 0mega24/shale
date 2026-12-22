@@ -39,8 +39,14 @@ def write_config(env, text):
     return path
 
 
+def wait_answer(env):
+    """Wait until shale answers. After its start it draws the first frames, which takes seconds with the
+    software renderer on a busy machine, and a client that starts then uses up its own timeout (shale-rzt)."""
+    subprocess.run([env['SHALEC_BIN'], 'query', '-M'], env=env, check=True, stdout=subprocess.DEVNULL, timeout=20)
+
+
 def start_shale(env, log, args=()):
-    """Start shale with its output in log and wait for its socket. Fails with the log tail if shale exits."""
+    """Start shale with its output in log and wait until it answers. Fails with the log tail if shale exits."""
     with open(log, 'w') as stream:
         server = subprocess.Popen([env['SHALE_BIN'], *args], env=env, stdin=subprocess.DEVNULL,
                                   stdout=stream, stderr=subprocess.STDOUT)
@@ -49,6 +55,7 @@ def start_shale(env, log, args=()):
         return Path(env['XDG_RUNTIME_DIR'], 'shale-socket').exists()
     try:
         wait_until(up, 10, 'shale-socket')
+        wait_answer(env)
     except BaseException:
         server.kill()
         server.wait()
@@ -129,6 +136,7 @@ class DesktopSession:
         self.compositor, log = self.start([self.env['SHALE_BIN']], 'compositor')
         self.wait(lambda: (self.path/'shale-socket').exists() and re.search(r'xwayland: DISPLAY=(:\d+)', log.read_text()))
         self.env['DISPLAY'] = re.search(r'xwayland: DISPLAY=(:\d+)', log.read_text())[1]
+        wait_answer(self.env)
         if self.input_first:
             self.start_input()
         return self

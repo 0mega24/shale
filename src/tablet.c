@@ -89,6 +89,11 @@ static void tool_out(struct shale_tablet_tool *t) {
 	}
 	t->fallback_buttons = 0;
 	t->fallback_down = t->fallback = false;
+	/* A pen event in a window move or resize comes here, so the end of its press does too. */
+	if (t->server->grabbed_toplevel != NULL && !shale_input_press_held(t->server)) {
+		shale_reset_cursor_mode(t->server);
+	}
+	shale_pointer_rebase_if_due(t->server);
 	if (t->tablet) {
 		pads_focus(t, NULL);
 	}
@@ -101,6 +106,7 @@ static void tool_cursor(struct wl_listener *l, void *data) {
 		e->seat_client->client &&
 	    e->serial == t->tool_v2->proximity_serial) {
 		wlr_cursor_set_surface(t->server->cursor, e->surface, e->hotspot_x, e->hotspot_y);
+		t->server->cursor_hidden = e->surface == NULL;
 	}
 }
 static void tablet_tool_destroy(struct wl_listener *l, void *data) {
@@ -187,7 +193,9 @@ static struct shale_toplevel *tool_position(struct shale_tablet_tool *t, uint32_
 		wlr_tablet_v2_tablet_tool_notify_motion(t->tool_v2, sx, sy);
 		return top;
 	}
-	bool native = surface && wlr_surface_accepts_tablet_v2(surface, t->tablet->tablet_v2);
+	/* A press that began as the pointer stays with the pointer. */
+	bool native = !t->fallback_down && !t->fallback_buttons && surface &&
+		      wlr_surface_accepts_tablet_v2(surface, t->tablet->tablet_v2);
 	if (!native) {
 		if (t->tool_v2->focused_surface) {
 			wlr_tablet_v2_tablet_tool_notify_proximity_out(t->tool_v2);
@@ -297,6 +305,7 @@ static void cursor_tablet_tool_tip(struct wl_listener *l, void *data) {
 						   : WL_POINTER_BUTTON_STATE_RELEASED);
 		t->fallback_down = e->state == WLR_TABLET_TOOL_TIP_DOWN;
 		wlr_seat_pointer_notify_frame(s->seat);
+		shale_pointer_rebase_if_due(s);
 	} else if (t->tool_v2) {
 		if (e->state == WLR_TABLET_TOOL_TIP_DOWN) {
 			wlr_tablet_v2_tablet_tool_notify_down(t->tool_v2);
@@ -332,6 +341,7 @@ static void cursor_tablet_tool_button(struct wl_listener *l, void *data) {
 						   ? WL_POINTER_BUTTON_STATE_PRESSED
 						   : WL_POINTER_BUTTON_STATE_RELEASED);
 		wlr_seat_pointer_notify_frame(s->seat);
+		shale_pointer_rebase_if_due(s);
 	} else if (t->tool_v2) {
 		wlr_tablet_v2_tablet_tool_notify_button(
 		    t->tool_v2, e->button,

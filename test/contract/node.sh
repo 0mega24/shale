@@ -360,6 +360,22 @@ sys.exit(0 if all(want[k] in vals for k, vals in seen.items()) else 1)
 			*) fail "node -r 0.3 expected parent split_ratio 0.3000 in query -T, got '$out'" ;;
 		esac
 
+		# query -T gives the id of a split: -E, -B and -F take it (shale-app).
+		split=$("$SHALEC_BIN" query -T | python3 -c '
+import json, sys
+print(json.load(sys.stdin)["root"]["id"])')
+		for action in "-F horizontal" "-F horizontal" -B -E; do # -E last: it resets the ratios
+			"$SHALEC_BIN" node -r 0.3 || fail "node -r 0.3 before 'node SPLIT $action' failed"
+			before=$("$SHALEC_BIN" query -T)
+			# shellcheck disable=SC2086
+			"$SHALEC_BIN" node "$split" $action || fail "node $split $action failed"
+			[ "$("$SHALEC_BIN" query -T)" != "$before" ] || fail "node $split $action changed nothing"
+			EXPECT_FAIL_CONTAINS="no matching node"
+			# shellcheck disable=SC2086
+			expect_fail "node 0xffffff $action" "$SHALEC_BIN" node 0xffffff $action
+		done
+		"$SHALEC_BIN" node -r 0.3 || fail "node -r 0.3 after 'node SPLIT -E' failed"
+
 		# query -N would also count the standalone receptacle left behind
 		# by 'node -i/--insert-receptacle' above, so use window_ids_of (lib.sh)
 		# to work from the actual windowed leaves instead of raw leaf count.
@@ -415,6 +431,21 @@ sys.exit(0 if all(want[k] in vals for k, vals in seen.items()) else 1)
 		EXPECT_FAIL_CONTAINS="no matching node to focus"
 		expect_fail "node -f focused.~tiled" "$SHALEC_BIN" node -f focused.~tiled
 
+		focus_after() { # focus_after ID:ACTION:FOCUSED_ID...: no FOCUSED_ID = no focus
+			for step in "$@"; do
+				id=${step%%:*} action=${step#*:}
+				# shellcheck disable=SC2086
+				"$SHALEC_BIN" node "$id" ${action%:*} || fail "node $id ${action%:*} failed"
+				out=$("$SHALEC_BIN" query --windows | python3 -c '
+import json, sys
+print("".join(w["id"] for w in json.load(sys.stdin) if w["focused"]))')
+				[ "$out" = "${step##*:}" ] || fail "after node $id ${action%:*}: focus is on '$out', want '${step##*:}'"
+			done
+		}
+		# The hidden flag on the focused window gives the focus away, as a minimize does (shale-l35).
+		focus_after "$id_a:-f:$id_a" "$id_a:-g hidden=on:$id_b" "$id_b:-g hidden=on:" \
+			"$id_a:-g hidden=off:" "$id_b:-g hidden=off:" "$id_b:-f:$id_b"
+
 		# node -s across a shown and a hidden desktop moves the drawn state with the clients (shale-brh).
 		window_visible_is() {
 			"$SHALEC_BIN" query --windows | python3 -c '
@@ -426,6 +457,19 @@ sys.exit(0 if any(w["id"] == sys.argv[1] and str(w["visible"]).lower() == sys.ar
 		"$SHALEC_BIN" monitor -a chat || fail "monitor -a chat (for cross-desktop node -s) failed"
 		"$SHALEC_BIN" node "$id_b" -d chat || fail "node $id_b -d chat (cross-desktop node -s) failed"
 		wait_until "node -d chat should hide $id_b" 5 window_visible_is "$id_b" false
+		# Only a window with no hidden flag, on a shown desktop, is drawn (shale-cyu).
+		for step in "$id_b:-g hidden=on:false" "$id_b:-g hidden=off:false" \
+			"$id_a:-t floating:true" "$id_a:-g hidden=on:false" "$id_a:-t tiled:false" \
+			"$id_b:-d phase3:true" "$id_a:-D $id_b east:false" \
+			"$id_a:-g hidden=off:true" "$id_b:-d chat:false"; do
+			id=${step%%:*} action=${step#*:}
+			# shellcheck disable=SC2086
+			"$SHALEC_BIN" node "$id" ${action%:*} || fail "node $id ${action%:*} failed"
+			window_visible_is "$id" "${step##*:}" || fail "after node $id ${action%:*}: visible is not ${step##*:}"
+		done
+		# A move that hides the focused window gives the focus to a shown one, or to none (shale-r03).
+		focus_after "$id_a:-f:$id_a" "$id_a:-n $id_b:" "$id_a:-d phase3:$id_a" "$id_b:-d phase3:$id_a" \
+			"$id_a:-d chat:$id_b" "$id_a:-d phase3:$id_b" "$id_b:-d chat:$id_a"
 		# The moved client of the target gets focus, so target the hidden one: chat stays hidden.
 		"$SHALEC_BIN" node "$id_b" -s "$id_a" || fail "node $id_b -s $id_a (cross-desktop swap) failed"
 		wait_until "node -s: the client swapped onto the shown desktop must be drawn" 5 \
@@ -437,6 +481,80 @@ sys.exit(0 if any(w["id"] == sys.argv[1] and str(w["visible"]).lower() == sys.ar
 		"$SHALEC_BIN" desktop -f chat || fail "desktop -f chat (to remove it empty) failed"
 		"$SHALEC_BIN" desktop -r || fail "desktop -r chat (cleanup) failed"
 		"$SHALEC_BIN" desktop -f phase3 || fail "desktop -f phase3 restore (after cross-desktop swap) failed"
+
+		# A preselected space can be taken, or its window can leave: SHALE_CHECK_MODEL checks the tree.
+		# --add-void leaves an empty leaf, which keeps the desktop, so it is not removed after.
+		"$SHALEC_BIN" monitor -a presel || fail "monitor -a presel failed"
+		"$SHALEC_BIN" node "$id_a" -d presel || fail "node $id_a -d presel failed"
+		"$SHALEC_BIN" node "$id_b" -d presel || fail "node $id_b -d presel failed"
+		"$SHALEC_BIN" desktop -f presel || fail "desktop -f presel failed"
+		for action in "-n last" "last -n focused" "last -D focused west" "-t floating" "-C forward" \
+			"last -n west" "last -s west" "-s west" "west -s last" "west -s focused"; do
+			"$SHALEC_BIN" node -p west || fail "node -p west before 'node $action' failed"
+			# shellcheck disable=SC2086
+			"$SHALEC_BIN" node $action || fail "node $action on a preselected window failed"
+			"$SHALEC_BIN" node -t tiled || fail "node -t tiled after 'node $action' failed"
+			windowed_count_is 2 || fail "node $action on a preselected window lost a window"
+			tree_lacks '"client":null' || fail "node $action left the preselected space behind"
+		done
+		for dir in west east north south; do # the change of the mode ends the space and makes it again
+			"$SHALEC_BIN" node -p "$dir" || fail "node -p $dir before the mode change failed"
+			"$SHALEC_BIN" config presel_feedback_mode overlay || fail "presel_feedback_mode overlay failed"
+			tree_lacks '"client":null' || fail "overlay left the preselected space ($dir) in the tree"
+			"$SHALEC_BIN" config presel_feedback_mode retile || fail "presel_feedback_mode retile failed"
+			tree_has '"client":null' || fail "retile made no preselected space ($dir)"
+			"$SHALEC_BIN" node -p "~$dir" || fail "node -p ~$dir after the mode change failed"
+		done
+		"$SHALEC_BIN" node -D last west >/dev/null 2>&1 # or it is there already
+		for action in "-v east" "-s last" "-D last"; do # the next action is for the same window
+			# shellcheck disable=SC2086
+			"$SHALEC_BIN" node $action -g marked=on || fail "node $action -g marked=on failed"
+			"$SHALEC_BIN" query -N -n focused.marked >/dev/null || fail "node $action -g marked=on marked another window"
+			for id in focused last; do
+				"$SHALEC_BIN" node "$id" -g marked=off || fail "node $id -g marked=off after 'node $action' failed"
+			done
+		done
+		"$SHALEC_BIN" node -p west || fail "node -p west before 'node -s west' failed"
+		EXPECT_FAIL_CONTAINS="no matching node to swallow into"
+		expect_fail "node -n into the window's own preselected space" "$SHALEC_BIN" node -n west
+		for action in "-p west" "-o 0.3" "-p ~west"; do
+			EXPECT_FAIL_CONTAINS="node is the space of a preselection"
+			# shellcheck disable=SC2086
+			expect_fail "node west $action (a preselected space)" "$SHALEC_BIN" node west $action
+		done
+		EXPECT_FAIL_CONTAINS="no matching node"
+		expect_fail "node west -C forward -p west (-C ends the space)" \
+			"$SHALEC_BIN" node west -C forward -p west
+		"$SHALEC_BIN" node -p west || fail "node -p west after 'node west -C' failed"
+		"$SHALEC_BIN" node -s west || fail "node -s west (into the preselected space) failed"
+		id=$(window_ids_of "$("$SHALEC_BIN" query -T -n focused)")
+		"$SHALEC_BIN" node -p west || fail "node -p west before the space gets the focus failed"
+		"$SHALEC_BIN" node -f west || fail "node -f west (the preselected space) failed"
+		"$SHALEC_BIN" desktop --add-void "$id" || fail "desktop --add-void beside the preselection failed"
+		"$SHALEC_BIN" node -f "$id" || fail "node -f $id after --add-void failed"
+		"$SHALEC_BIN" node -p west || fail "node -p west before a new window failed"
+		"$SHALEC_BIN" node -f west || fail "node -f west before a new window failed"
+		"$HEADLESS_CLIENT_BIN" >"$CLIENT_LOG3" 2>&1 &
+		CLIENT_PID3=$!
+		wait_for_mapped_client "$CLIENT_LOG3"
+		wait_until "a new window should take the preselected space" 5 windowed_count_is 3
+		"$SHALEC_BIN" node -k || fail "node -k of the window in the preselected space failed"
+		wait_until "window in the preselected space did not exit" 5 pid_gone "$CLIENT_PID3"
+		CLIENT_PID3=""
+		"$SHALEC_BIN" node -t floating || fail "node -t floating before node -p failed"
+		for action in "-p west" "-o 0.3"; do
+			EXPECT_FAIL_CONTAINS="node is not tiled"
+			# shellcheck disable=SC2086
+			expect_fail "node $action on a floating window" "$SHALEC_BIN" node $action
+		done
+		"$SHALEC_BIN" node -t tiled || fail "node -t tiled after node -p failed"
+		for id in $(window_ids_of "$("$SHALEC_BIN" query -T)"); do
+			"$SHALEC_BIN" node "$id" -d phase3 || fail "node $id -d phase3 (after presel) failed"
+		done
+		"$SHALEC_BIN" desktop -f phase3 || fail "desktop -f phase3 (after presel) failed"
+		before_ids=$(window_ids_of "$("$SHALEC_BIN" query -T)")
+		id_a=$(printf '%s\n' "$before_ids" | sed -n '1p')
+		id_b=$(printf '%s\n' "$before_ids" | sed -n '2p')
 
 		"$SHALEC_BIN" node -f "$id_a" || fail "node -f $id_a (re-focus before swap/swallow) failed"
 		"$SHALEC_BIN" node -s "$id_b" || fail "node -s $id_b (swap) failed"

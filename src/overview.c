@@ -219,6 +219,7 @@ static void overview_destroy(struct shale_server *server) {
 	server->overview.pending_desktop_id = 0;
 	server->overview.layout_animating = false;
 	server->overview.rebuild_pending = false;
+	shale_pointer_rebase(server);
 	shale_output_schedule_all_frames(server);
 }
 
@@ -1346,7 +1347,7 @@ bool shale_overview_handle_motion(struct shale_server *server) {
 		}
 	}
 	wlr_seat_pointer_clear_focus(server->seat);
-	wlr_cursor_set_xcursor(server->cursor, server->cursor_mgr, "default");
+	shale_cursor_set_xcursor(server, "default");
 	return true;
 }
 

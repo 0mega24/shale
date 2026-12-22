@@ -69,7 +69,7 @@ struct wlr_box default_floating_box(struct shale_server *server, struct shale_to
 	return fit_box_to_bounds(box, bounds);
 }
 
-void apply_outer_box_with_border(struct shale_toplevel *toplevel, struct wlr_box box, int bw) {
+void shale_toplevel_apply_outer_box(struct shale_toplevel *toplevel, struct wlr_box box) {
 	if (toplevel == NULL || toplevel->node == NULL || toplevel->scene_tree == NULL) {
 		return;
 	}
@@ -79,9 +79,7 @@ void apply_outer_box_with_border(struct shale_toplevel *toplevel, struct wlr_box
 	if (box.height < 1) {
 		box.height = 1;
 	}
-	if (bw < 0) {
-		bw = 0;
-	}
+	int bw = shale_toplevel_border_width(toplevel);
 	bool box_changed =
 	    toplevel->has_outer_box &&
 	    (toplevel->last_outer_box.x != box.x || toplevel->last_outer_box.y != box.y ||
@@ -117,7 +115,10 @@ void apply_outer_box_with_border(struct shale_toplevel *toplevel, struct wlr_box
 	int width = positive_or_one(box.width - bw * 2);
 	int height = positive_or_one(box.height - bw * 2);
 	if (!animate) {
-		wlr_scene_node_set_position(&toplevel->scene_tree->node, box.x + bw, box.y + bw);
+		if (box_changed) {
+			toplevel->anim.box_to = box; /* a running open must end at the new box */
+		}
+		shale_toplevel_set_position(toplevel, box.x + bw, box.y + bw);
 	}
 	bool is_tiled_state = toplevel->node->state == NODE_TILED ||
 			      toplevel->node->state == NODE_PSEUDO_TILED ||
@@ -149,16 +150,20 @@ void apply_outer_box_with_border(struct shale_toplevel *toplevel, struct wlr_box
 	}
 }
 
-void shale_toplevel_apply_outer_box(struct shale_toplevel *toplevel, struct wlr_box box) {
-	apply_outer_box_with_border(toplevel, box, shale_toplevel_border_width(toplevel));
-}
-
 void shale_toplevel_apply_outer_box_immediate(struct shale_toplevel *toplevel, struct wlr_box box) {
+	bool fading = false;
 	if (toplevel != NULL) {
-		toplevel->anim.active = false;
+		fading =
+		    toplevel->anim.active && (toplevel->anim.tracks & SHALE_ANIM_TRACK_OPACITY);
+		if (toplevel->anim.active) {
+			shale_toplevel_finish_animation(toplevel); /* a hide disables the window */
+		}
 		toplevel->has_outer_box = false;
 	}
 	shale_toplevel_apply_outer_box(toplevel, box);
+	if (fading) {
+		shale_effects_apply_toplevel(toplevel); /* the full opacity */
+	}
 }
 
 void shale_floating_update_desktop(struct shale_toplevel *toplevel) {
@@ -173,7 +178,12 @@ void shale_floating_update_desktop(struct shale_toplevel *toplevel) {
 	if (monitor == NULL || monitor->desk == NULL) {
 		return;
 	}
-	toplevel->floating_entry->desktop = monitor->desk;
+	if (toplevel->floating_entry->desktop != monitor->desk) {
+		toplevel->floating_entry->desktop = monitor->desk;
+		toplevel->node->home = (struct shale_node_home){0}; /* the user moved it */
+		/* Its old desktop may be hidden, and the window with it. */
+		shale_toplevel_set_visible(toplevel, !(toplevel->node->flags & NODE_FLAG_HIDDEN));
+	}
 	if (server->focused_toplevel == toplevel) {
 		server->mon = monitor;
 	}

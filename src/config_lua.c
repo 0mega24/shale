@@ -112,7 +112,7 @@ struct lua_pending_idle {
 struct lua_module {
 	struct wl_list link;
 	int module;
-	char name[128];
+	char name[PATH_MAX];
 	char path[PATH_MAX];
 	size_t len;
 	char text[];
@@ -1134,6 +1134,9 @@ static int l_role(lua_State *L) {
 
 	struct lua_pending_role a = {.policy = ROLE_POLICY_PARK};
 	STAGE_STR(L, a.name, name, "role name");
+	if (name[0] == '\0') {
+		return luaL_error(L, "role(): name is empty");
+	}
 	if (!lua_field_string(L, 2, "identity", a.identity, sizeof(a.identity))) {
 		return luaL_error(L, "role('%s', ...): 'identity' is required", name);
 	}
@@ -2104,6 +2107,9 @@ static void apply_monitor_profiles(struct shale_lua_pending *pending) {
 	free((void *)profile_outputs);
 	wl_list_for_each(profile_output, &server->outputs, link) {
 		shale_monitor_profile_apply_logical(server, profile_output);
+		if (profile_output->monitor != NULL) {
+			shale_monitor_profile_apply_desktops(server, profile_output->monitor);
+		}
 	}
 }
 
@@ -2129,10 +2135,9 @@ static void apply_pending(struct shale_lua_pending *pending) {
 	shale_bindings_remove_lua_owned(server);
 	shale_rule_remove_lua_owned(server);
 	shale_anim_profile_store_reset(server);
-	/* The roles are declared again below; keep the runtime collapse state of each one. */
-	struct wl_list old_roles;
+	struct wl_list old_roles, old_groups;
 	take_list(&old_roles, &server->monitor_roles);
-	shale_workspace_group_store_clear(server);
+	take_list(&old_groups, &server->workspace_groups);
 
 	struct lua_pending_bind *b;
 	wl_list_for_each(b, &pending->binds, link) {
@@ -2199,16 +2204,16 @@ static void apply_pending(struct shale_lua_pending *pending) {
 	wl_list_for_each(rp, &pending->roles, link) {
 		shale_monitor_role_declare(server,
 					   (struct shale_identity_name){rp->identity, rp->name},
-					   rp->policy, rp->fallback_role);
+					   rp->policy, rp->fallback_role, true);
 	}
-	shale_monitor_role_keep_collapse(server, &old_roles);
 
 	struct lua_pending_group *gp;
 	wl_list_for_each(gp, &pending->groups, link) {
 		shale_workspace_group_declare(
 		    server, gp->name, (const char (*)[64])gp->member_roles, gp->member_count,
-		    (const char (*)[64])gp->member_desktops);
+		    (const char (*)[64])gp->member_desktops, true);
 	}
+	shale_workspace_group_store_keep(server, &old_roles, &old_groups);
 
 	if (!server->autostart_ran) {
 		struct lua_pending_autostart *a;

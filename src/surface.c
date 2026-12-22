@@ -127,6 +127,22 @@ static bool rounded_box_contains(struct wlr_box box, double radius, struct shale
 	return dx * dx + dy * dy <= radius * radius;
 }
 
+/* The content box of the window at rest, in the layout. */
+static struct wlr_box rest_content_box(struct shale_toplevel *toplevel) {
+	struct wlr_box rest = shale_toplevel_rest_box(toplevel);
+	int bw = shale_toplevel_border_width(toplevel);
+	struct wlr_scene_node *tree = &toplevel->scene_tree->node;
+	int tree_x, tree_y;
+	wlr_scene_node_coords(tree, &tree_x, &tree_y);
+	/* The rest box shares the parent space of the tree, which may itself move. */
+	return (struct wlr_box){
+	    .x = tree_x - tree->x + rest.x + bw,
+	    .y = tree_y - tree->y + rest.y + bw,
+	    .width = rest.width > bw * 2 ? rest.width - bw * 2 : 1,
+	    .height = rest.height > bw * 2 ? rest.height - bw * 2 : 1,
+	};
+}
+
 /* A scale animation stretches the buffer over the moving tile. Accept only points the content
  * covers at rest, so a pointer that enters now still hits it when the animation ends. */
 static bool rest_content_contains(struct wlr_scene_buffer *buffer, struct shale_toplevel *toplevel,
@@ -135,19 +151,9 @@ static bool rest_content_contains(struct wlr_scene_buffer *buffer, struct shale_
 	if (root == NULL) {
 		return false;
 	}
-	struct wlr_box rest = shale_toplevel_rest_box(toplevel);
-	int bw = shale_toplevel_border_width(toplevel);
-	struct wlr_scene_node *tree = &toplevel->scene_tree->node;
-	int tree_x, tree_y, buffer_x, buffer_y;
-	wlr_scene_node_coords(tree, &tree_x, &tree_y);
+	int buffer_x, buffer_y;
 	wlr_scene_node_coords(&buffer->node, &buffer_x, &buffer_y);
-	/* The rest box shares the parent space of the tree, which may itself move. */
-	struct wlr_box dest = {
-	    .x = tree_x - tree->x + rest.x + bw,
-	    .y = tree_y - tree->y + rest.y + bw,
-	    .width = rest.width > bw * 2 ? rest.width - bw * 2 : 1,
-	    .height = rest.height > bw * 2 ? rest.height - bw * 2 : 1,
-	};
+	struct wlr_box dest = rest_content_box(toplevel);
 	struct wlr_box geo = content_geometry(toplevel, root);
 	struct wlr_box content = {
 	    .x = dest.x + rest_pad(geo.width, dest.width),
@@ -166,8 +172,9 @@ static bool content_accepts_input(struct wlr_scene_buffer *buffer, double *sx, d
 	struct wlr_addon *addon = wlr_addon_find(&buffer->node.addons, NULL, &content_surface_impl);
 	struct content_surface *content = wl_container_of(addon, content, addon);
 	struct shale_dpoint point = {*sx, *sy};
-	if (scale_animating(content->toplevel) &&
-	    !rest_content_contains(buffer, content->toplevel, point)) {
+	if (shale_toplevel_hiding(content->toplevel) ||
+	    (scale_animating(content->toplevel) &&
+	     !rest_content_contains(buffer, content->toplevel, point))) {
 		return false;
 	}
 	shale_scene_buffer_unclip_point(buffer, &point);
@@ -182,6 +189,33 @@ static bool content_accepts_input(struct wlr_scene_buffer *buffer, double *sx, d
 	return content->accepts_input == NULL || content->accepts_input(buffer, sx, sy);
 }
 
+void shale_pointer_geometry_changed(struct shale_toplevel *toplevel) {
+	if (scale_animating(toplevel)) {
+		toplevel->server->pointer_rebase_due = true;
+	} else {
+		shale_pointer_rebase(toplevel->server);
+	}
+}
+
+/* Whether the client still has to draw at the size that it was told. */
+static bool awaits_size(struct shale_toplevel *toplevel, struct wlr_surface *surface) {
+	if (toplevel->xdg_toplevel != NULL) {
+		struct wlr_xdg_surface *xdg = toplevel->xdg_toplevel->base;
+		struct wlr_xdg_toplevel_configure *want = &toplevel->xdg_toplevel->scheduled;
+		return xdg->scheduled_serial != xdg->current.configure_serial && want->width > 0 &&
+		       (want->width != xdg->geometry.width || want->height != xdg->geometry.height);
+	}
+	return surface->current.width != toplevel->xwayland_surface->width ||
+	       surface->current.height != toplevel->xwayland_surface->height;
+}
+
+bool shale_toplevel_settles_at(struct shale_toplevel *top, double x, double y) {
+	struct wlr_surface *surface = shale_toplevel_surface(top);
+	struct wlr_box box = rest_content_box(top);
+	return surface != NULL && wlr_box_contains_point(&box, x, y) &&
+	       (scale_animating(top) || awaits_size(top, surface));
+}
+
 static void content_committed(struct wl_listener *listener, void *data) {
 	(void)data;
 	struct content_surface *content = wl_container_of(listener, content, commit);
@@ -190,6 +224,7 @@ static void content_committed(struct wl_listener *listener, void *data) {
 	 * children. */
 	content->transform_valid = false;
 	shale_effects_apply_toplevel(content->toplevel);
+	shale_pointer_rebase_if_due(content->toplevel->server);
 }
 
 struct content_transform_ctx {
@@ -261,6 +296,10 @@ static void apply_content_surface(struct wlr_surface *surface, int sx, int sy, v
 	    wlr_box_equal(&content->clip, &clip) && wlr_fbox_equal(&content->source, &source) &&
 	    content->transform == surface->current.transform && content->radius == ctx->radius) {
 		return;
+	}
+	if (!wlr_box_equal(&content->transform_box, &box) ||
+	    !wlr_box_equal(&content->clip, &clip)) {
+		shale_pointer_geometry_changed(ctx->toplevel);
 	}
 	shale_scene_buffer_restore_clip(buffer);
 	content->transform_valid = true;
@@ -421,7 +460,7 @@ static void animation_apply_box(struct shale_toplevel *toplevel, struct wlr_box 
 	if (box.height > bw * 2) {
 		height = box.height - bw * 2;
 	}
-	wlr_scene_node_set_position(&toplevel->scene_tree->node, box.x + bw, box.y + bw);
+	shale_toplevel_set_position(toplevel, box.x + bw, box.y + bw);
 	sync_toplevel_content(toplevel, width, height);
 	bool focused = shale_toplevel_is_focused(toplevel->server, toplevel);
 	shale_border_update_box(toplevel, box, focused,
@@ -431,7 +470,7 @@ static void animation_apply_box(struct shale_toplevel *toplevel, struct wlr_box 
 	schedule_effect_frame(toplevel->server);
 }
 
-static void anim_finish(struct shale_toplevel *toplevel) {
+void shale_toplevel_finish_animation(struct shale_toplevel *toplevel) {
 	struct shale_animation_state *anim = &toplevel->anim;
 	void (*on_complete)(struct shale_toplevel *, void *) = anim->on_complete;
 	void *on_complete_data = anim->on_complete_data;
@@ -477,7 +516,8 @@ static void animation_apply_one(struct shale_toplevel *toplevel, uint32_t now, b
 	}
 
 	if (done) {
-		anim_finish(toplevel);
+		shale_toplevel_finish_animation(toplevel);
+		shale_pointer_rebase_if_due(toplevel->server);
 	} else {
 		*any_active = true;
 	}
@@ -884,6 +924,19 @@ static struct shale_anim_kind_spec toplevel_resolve_kind(struct shale_toplevel *
 	return shale_animation_resolve(kind, toplevel, legacy_dur);
 }
 
+/* Starts an enter or hide animation of the window with this box. A running animation that it
+ * replaces has not placed the window in the box yet, and one without the scale track never will. */
+static struct shale_animation_state *replace_animation(struct shale_toplevel *toplevel,
+						       const struct shale_anim_kind_spec *spec,
+						       uint32_t tracks, struct wlr_box box) {
+	bool unplaced = scale_animating(toplevel) && !(tracks & SHALE_ANIM_TRACK_SCALE);
+	toplevel->anim = shale_animation_begin(tracks, spec->duration_ms, spec->curve);
+	if (unplaced) {
+		animation_apply_box(toplevel, box);
+	}
+	return &toplevel->anim;
+}
+
 /* Shared entry animation for map, scratchpad, and workspace visibility. */
 static void toplevel_start_enter_animation(struct shale_toplevel *toplevel,
 					   enum shale_anim_kind kind) {
@@ -898,21 +951,9 @@ static void toplevel_start_enter_animation(struct shale_toplevel *toplevel,
 		tracks &= ~SHALE_ANIM_TRACK_SCALE;
 	}
 	if (spec.duration_ms == 0 || tracks == 0) {
-		/* Only a hide sets on_complete; it would disable the window shown now. */
-		if (toplevel->anim.on_complete != NULL) {
-			toplevel->anim = (struct shale_animation_state){0};
-			/* Undo the partial fade and shrink of the cancelled hide. */
-			if (have_box && toplevel->node != NULL) {
-				shale_toplevel_apply_outer_box_immediate(toplevel, target);
-			} else if (have_box) {
-				animation_apply_box(toplevel, target);
-			}
-			shale_effects_apply_toplevel(toplevel);
-		}
 		return;
 	}
-	struct shale_animation_state *anim = &toplevel->anim;
-	*anim = shale_animation_begin(tracks, spec.duration_ms, spec.curve);
+	struct shale_animation_state *anim = replace_animation(toplevel, &spec, tracks, target);
 	if (tracks & SHALE_ANIM_TRACK_OPACITY) {
 		anim->opacity_from = spec.opacity_from;
 		anim->opacity_to = shale_toplevel_effective_opacity(toplevel);
@@ -941,7 +982,16 @@ void shale_toplevel_start_geometry_animation(struct shale_toplevel *toplevel, st
 		return;
 	}
 	struct shale_animation_state *anim = &toplevel->anim;
-	*anim = shale_animation_begin(SHALE_ANIM_TRACK_SCALE, duration_ms, curve);
+	if (shale_toplevel_hiding(toplevel)) {
+		/* Not continued: a client that resizes all the time would never be hidden. */
+		shale_toplevel_finish_animation(toplevel);
+	}
+	/* A running fade goes on in the new animation: nothing else sets the full opacity. */
+	uint32_t fade = anim->active ? anim->tracks & SHALE_ANIM_TRACK_OPACITY : 0;
+	double opacity = shale_toplevel_render_opacity(toplevel);
+	*anim = shale_animation_begin(SHALE_ANIM_TRACK_SCALE | fade, duration_ms, curve);
+	anim->opacity_from = opacity;
+	anim->opacity_to = shale_toplevel_effective_opacity(toplevel);
 	anim->box_from = from;
 	anim->box_to = to;
 	animation_schedule(toplevel->server);
@@ -1567,8 +1617,7 @@ void shale_toplevel_start_hide_animation(struct shale_toplevel *toplevel,
 		}
 		return;
 	}
-	struct shale_animation_state *anim = &toplevel->anim;
-	*anim = shale_animation_begin(tracks, spec.duration_ms, spec.curve);
+	struct shale_animation_state *anim = replace_animation(toplevel, &spec, tracks, target);
 	anim->on_complete = on_complete;
 	anim->on_complete_data = user_data;
 	if (tracks & SHALE_ANIM_TRACK_OPACITY) {
@@ -1598,7 +1647,22 @@ bool shale_toplevel_hiding(struct shale_toplevel *toplevel) {
 }
 
 void shale_toplevel_set_enabled(struct shale_toplevel *toplevel, bool enabled) {
+	bool entering = enabled && !toplevel->scene_tree->node.enabled;
+	if (enabled && shale_toplevel_hiding(toplevel)) {
+		/* The end of the hide would disable the window. Undo its partial shrink. */
+		toplevel->anim = (struct shale_animation_state){0};
+		bool have_box;
+		struct wlr_box box = toplevel_current_box(toplevel, &have_box);
+		if (have_box) {
+			animation_apply_box(toplevel, box);
+		}
+		entering = true;
+	}
 	wlr_scene_node_set_enabled(&toplevel->scene_tree->node, enabled);
+	if (entering) {
+		/* Undo the partial fade of a hide: SceneFX skips a disabled window. */
+		shale_effects_apply_toplevel(toplevel);
+	}
 	shale_xwayland_restack(toplevel->server);
 }
 
@@ -1621,6 +1685,8 @@ void shale_toplevel_set_visible(struct shale_toplevel *toplevel, bool visible) {
 		return;
 	}
 	shale_toplevel_start_hide_animation(toplevel, disable_toplevel_scene, NULL);
+	shale_xwayland_restack(toplevel->server);
+	shale_pointer_rebase(toplevel->server);
 }
 
 /* Send close immediately; retained animation begins when unmap occurs. */
@@ -1666,13 +1732,6 @@ static void apply_rule_flag(struct shale_toplevel *toplevel, const char *key, un
 	}
 }
 
-static void apply_rule_border(struct shale_toplevel *toplevel) {
-	bool value;
-	if (rule_bool(toplevel->server, toplevel, "border", &value)) {
-		shale_tree_set_flag(toplevel, NODE_FLAG_BORDERLESS, !value);
-	}
-}
-
 static void apply_rule_center(struct shale_toplevel *toplevel, struct shale_desktop *dest) {
 	bool value;
 	if (!rule_bool(toplevel->server, toplevel, "center", &value) || !value ||
@@ -1694,6 +1753,9 @@ void shale_toplevel_apply_rule_effects(struct shale_toplevel *toplevel) {
 	}
 	struct shale_node *n = toplevel->node;
 
+	bool border = true;
+	rule_bool(toplevel->server, toplevel, "border", &border);
+	shale_tree_set_flag(toplevel, NODE_FLAG_BORDERLESS, !border);
 	char value[64];
 	if (shale_rule_match_option(toplevel->server, toplevel, "opacity", value, sizeof(value))) {
 		double opacity = 1.0;
@@ -1811,15 +1873,6 @@ static void toplevel_reset_animation_rule_overrides(struct shale_toplevel *tople
 	toplevel->animation_curve_override_set = false;
 }
 
-static void reapply_rule_effects_leaf(struct shale_node *n, void *data) {
-	(void)data;
-	if (n->client != NULL) {
-		shale_node_reset_rule_effects(n);
-		toplevel_reset_animation_rule_overrides(n->client);
-		shale_toplevel_apply_rule_effects(n->client);
-	}
-}
-
 static void reapply_rule_effects_toplevel(struct shale_toplevel *toplevel) {
 	if (toplevel == NULL) {
 		return;
@@ -1842,6 +1895,13 @@ static void reapply_rule_effects_toplevel(struct shale_toplevel *toplevel) {
 	}
 	toplevel_reset_animation_rule_overrides(toplevel);
 	shale_toplevel_apply_rule_effects(toplevel);
+	/* The border, the shadow and the dimming take the opacity, corner and dim values too. */
+	shale_border_update(toplevel, shale_toplevel_is_focused(toplevel->server, toplevel));
+}
+
+static void reapply_rule_effects_leaf(struct shale_node *n, void *data) {
+	(void)data;
+	reapply_rule_effects_toplevel(n->client);
 }
 
 void shale_rule_effects_reapply_all(struct shale_server *server) {
@@ -2151,7 +2211,6 @@ void shale_toplevel_map(struct shale_toplevel *toplevel) {
 	apply_rule_flag(toplevel, "marked", NODE_FLAG_MARKED);
 	apply_rule_flag(toplevel, "urgent", NODE_FLAG_URGENT);
 	apply_rule_flag(toplevel, "hidden", NODE_FLAG_HIDDEN);
-	apply_rule_border(toplevel);
 	shale_toplevel_apply_rule_effects(toplevel);
 	shale_foreign_toplevel_create(toplevel);
 	if (toplevel->node == NULL || !toplevel->node->skip_open_animation) {
@@ -2227,6 +2286,7 @@ static void unmanage_toplevel(struct shale_toplevel *toplevel) {
 	}
 	shale_overview_request_rebuild(toplevel->server);
 	corner_masks_clear(toplevel);
+	shale_pointer_rebase(toplevel->server);
 }
 
 static void xdg_toplevel_unmap(struct wl_listener *listener, void *data) {
@@ -2282,7 +2342,8 @@ void shale_toplevel_request_tiled_size(struct shale_toplevel *toplevel, int widt
 	toplevel->last_requested_tiled_h = height;
 	toplevel->last_reasserted_tiled_w = width;
 	toplevel->last_reasserted_tiled_h = height;
-	if (!changed) {
+	/* Only the commit of an xdg_toplevel sends the second step: X11 gets the size at once. */
+	if (!changed || toplevel->xdg_toplevel == NULL) {
 		toplevel->tiled_wiggle_pending = false;
 		shale_toplevel_set_size(toplevel, width, height);
 		return;

@@ -337,12 +337,12 @@ static void test_nonterminating_script_rejects_atomically(void) {
 		char script[256];
 		snprintf(script, sizeof(script), "config(\"border_width\", \"77\")\n%s", hangs[i]);
 		write_init_lua(script);
-		struct timespec start, end;
-		clock_gettime(CLOCK_MONOTONIC, &start);
+		struct timespec start, end; /* CPU time: other load must not count */
+		clock_gettime(CLOCK_PROCESS_CPUTIME_ID, &start);
 		CHECK(!shale_lua_reload(&server));
 		CHECK(strstr(server.config_errors.text[0], "init.lua:2: ") != NULL ||
 		      strstr(server.config_errors.text[0], "stack overflow") != NULL);
-		clock_gettime(CLOCK_MONOTONIC, &end);
+		clock_gettime(CLOCK_PROCESS_CPUTIME_ID, &end);
 		double secs = (double)(end.tv_sec - start.tv_sec) +
 			      (double)(end.tv_nsec - start.tv_nsec) / 1e9;
 		CHECK(secs < 2.5);
@@ -896,6 +896,7 @@ static void test_bad_item_is_skipped(void) {
 	    {"role(\"x\", {identity=\"G:H:I\", policy=\"bogus\"})", "bogus", NULL},
 	    {"role(\"x\", {identity=\"G:H:I\", no_such=1})", "no_such", NULL},
 	    {"role(\"base\", {identity=\"G:H:I\"})", "already bound", NULL},
+	    {"role(\"\", {identity=\"G:H:I\"})", "name is empty", NULL},
 	    {"group(\"x\", {base=1})", "group('x', ...)", NULL},
 	    {"profile(\"x\", {no_kind={}})", "no_kind", NULL},
 	    {"profile(\"x\", {open={duration=5}})", "duration", NULL},
@@ -1022,6 +1023,41 @@ static void test_live_items_stay(void) {
 	      def.close.duration_ms == 73 && def.close.curve.kind == SHALE_CURVE_LINEAR);
 	CHECK(server.idle.entry_count == 2 && server.idle.entries[0].timeout_ms == 1000);
 
+	server.mon_head = NULL;
+	teardown_server(&server);
+}
+
+/* The role of a monitor is the one that has its identity now, or none (shale-kci). */
+static void test_reload_moves_and_drops_roles(void) {
+	static const struct {
+		const char *text;
+		const char *roles[2];
+	} rows[] = {
+	    {"role(\"x\", {identity=\"A:B:C\"}) role(\"y\", {identity=\"D:E:F\"})\n", {"x", "y"}},
+	    {"role(\"y\", {identity=\"A:B:C\"}) role(\"x\", {identity=\"D:E:F\"})\n", {"y", "x"}},
+	    {"role(\"x\", {identity=\"A:B:C\"})\n", {"x", ""}},
+	    {"role(\"x\", {identity=\"D:E:F\"})\n", {"", "x"}},
+	    {"", {"", ""}},
+	};
+	struct shale_server server;
+	setup_server(&server);
+	struct shale_output output = {.server = &server};
+	struct shale_monitor m[2] = {
+	    {.id = 1, .output = &output, .make = "A", .model = "B", .serial = "C"},
+	    {.id = 2, .output = &output, .make = "D", .model = "E", .serial = "F"}};
+	m[0].next = &m[1];
+	server.mon_head = &m[0];
+	for (size_t i = 0; i < sizeof(rows) / sizeof(rows[0]); i++) {
+		write_init_lua(rows[i].text);
+		CHECK(shale_lua_reload(&server));
+		for (int k = 0; k < 2; k++) {
+			if (strcmp(m[k].role, rows[i].roles[k]) != 0) {
+				fprintf(stderr, "FAIL row %zu, monitor %d: role '%s', want '%s'\n",
+					i, k, m[k].role, rows[i].roles[k]);
+				failures++;
+			}
+		}
+	}
 	server.mon_head = NULL;
 	teardown_server(&server);
 }
@@ -1587,19 +1623,19 @@ static void disconnect_monitor(struct shale_server *server, struct fake_monitor 
 	server->mon_head = NULL;
 }
 
-/* The file gives the monitor a new name, and a line still uses the old one. */
+/* The file gives the monitor a new name (the longest), and a line still uses the old one. */
 static void test_config_for_the_old_monitor_name(void) {
 	struct shale_server server;
 	setup_server(&server);
 	struct fake_monitor fake;
 	connect_monitor(&server, &fake, "F");
-	write_init_lua("monitor(\"D:E:F\", {name=\"main\"})\n"
-		       "config_for(\"main\", \"border_width\", 6)\n"
+	write_init_lua("monitor(\"D:E:F\", {name=(\"m\"):rep(127)})\n"
+		       "config_for((\"m\"):rep(127), \"border_width\", 6)\n"
 		       "config_for(\"desk\", \"window_gap\", 5)\n");
 	CHECK(!shale_lua_reload(&server));
 	CHECK(server.config_errors.count == 1);
 	CHECK(reported(&server, "init.lua:3: ", "config_for('desk', ...): no such monitor"));
-	CHECK(strcmp(fake.monitor.name, "main") == 0);
+	CHECK(strlen(fake.monitor.name) == 127);
 	CHECK(strcmp(shale_config_get_for_monitor(&server, &fake.monitor, "border_width"), "6") ==
 	      0);
 	CHECK(shale_config_get(&server, "role:desk:window_gap") == NULL);
@@ -1625,7 +1661,8 @@ static void test_long_identity_is_not_cut(void) {
 	teardown_server(&server);
 }
 
-/* A config folder with a long path loads, and so do its modules, also as last good text. */
+/* A config folder with a long path loads, and so does a module with a long name, also as last
+ * good text. */
 static void test_long_config_path(void) {
 	char path[1200];
 	int len = snprintf(path, sizeof(path), "%s", tmpdir);
@@ -1633,16 +1670,18 @@ static void test_long_config_path(void) {
 		len += snprintf(path + len, sizeof(path) - (size_t)len, "/.");
 	}
 	setenv("XDG_CONFIG_HOME", path, 1);
+	char name[201] = {0};
+	memset(name, 'm', sizeof(name) - 1);
 	struct shale_server server;
 	setup_server(&server);
-	write_module((struct module){"m", "bind(\"super+1\", \"true\")\n"});
-	write_init_lua("require(\"m\")\nbind(\"super+2\", \"true\")\n");
+	write_module((struct module){name, "bind(\"super+1\", \"true\")\n"});
+	write_init_lua("require((\"m\"):rep(200))\nbind(\"super+2\", \"true\")\n");
 	shale_lua_init(&server);
 	CHECK(server.config_errors.count == 0);
 	CHECK(shale_bindings_find(&server, "super+1") != NULL);
-	write_module((struct module){"m", "this is not lua\n"});
+	write_module((struct module){name, "this is not lua\n"});
 	CHECK(!shale_lua_reload(&server));
-	CHECK(reported(&server, "error loading module 'm'", "m.lua:1: '=' expected"));
+	CHECK(reported(&server, "error loading module 'mmm", "m.lua:1: '=' expected"));
 	CHECK(shale_bindings_find(&server, "super+1") != NULL);
 	CHECK(shale_bindings_find(&server, "super+2") != NULL);
 	teardown_server(&server);
@@ -2060,6 +2099,7 @@ int main(void) {
 	test_pcall_over_limit_stages_nothing();
 	test_bad_item_is_skipped();
 	test_live_items_stay();
+	test_reload_moves_and_drops_roles();
 	test_owner_config_survives_each_broken_module();
 	test_pcall_sees_an_error_in_setup();
 	test_failed_module_is_skipped();
