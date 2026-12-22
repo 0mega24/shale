@@ -4,6 +4,7 @@
 #include <math.h>
 #include <stdio.h>
 #include <string.h>
+#include <wlr/interfaces/wlr_keyboard.h>
 #include <wlr/backend/libinput.h>
 #include <wlr/types/wlr_virtual_keyboard_v1.h>
 #include <stdlib.h>
@@ -390,6 +391,19 @@ static void keyboard_handle_destroy(struct wl_listener *listener, void *data) {
 	free(keyboard);
 }
 
+static void keyboard_lock_numlock(struct wlr_keyboard *wlr_keyboard) {
+	if (!wlr_keyboard->keymap) {
+		return;
+	}
+	xkb_mod_index_t num = xkb_keymap_mod_get_index(wlr_keyboard->keymap, XKB_MOD_NAME_NUM);
+	if (num == XKB_MOD_INVALID) {
+		return;
+	}
+	struct wlr_keyboard_modifiers *m = &wlr_keyboard->modifiers;
+	wlr_keyboard_notify_modifiers(wlr_keyboard, m->depressed, m->latched,
+				      m->locked | (1u << num), m->group);
+}
+
 static void server_new_keyboard(struct shale_server *server, struct wlr_input_device *device) {
 	struct wlr_keyboard *wlr_keyboard = wlr_keyboard_from_input_device(device);
 
@@ -402,6 +416,10 @@ static void server_new_keyboard(struct shale_server *server, struct wlr_input_de
 		if (keymap) {
 			wlr_keyboard_set_keymap(wlr_keyboard, keymap);
 			xkb_keymap_unref(keymap);
+		}
+		// Only when the keyboard appears: a reload must not undo the user's own toggle.
+		if (shale_config_get_bool(server, "keyboard.numlock", false)) {
+			keyboard_lock_numlock(wlr_keyboard);
 		}
 	}
 	int rate = 25, delay = 600;
