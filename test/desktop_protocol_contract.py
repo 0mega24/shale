@@ -724,6 +724,20 @@ with tempfile.TemporaryDirectory(prefix='shale-protocols-') as runtime:
             wait_for(client, client_log, 'text-delete-ok')
             assert 'text-commit=stale' not in client_log.read_text()
             wait_for(ime, ime_log, 'ime-popup-rectangle')
+            # The cursor rectangle counts from the corner of the buffer, 20 px outside the window
+            # when a shadow is cropped off: the popup starts 10 px left of the window, 20 px down.
+            ipc('node', '-t', 'floating')
+            command('geometry-pattern')
+
+            def popup_placed():
+                shot = capture(env)
+                corner = shot[2].find(bytes((255, 0, 0)) * 8) // 3
+                left, top = corner % shot[0], corner // shot[0]
+                outside, edge, above, inside = (pixel(shot, left + x, top + y) for x, y in
+                                                ((-12, 22), (-8, 22), (5, 18), (5, 22)))
+                return outside != edge and above == (255, 0, 0) != inside
+            wait_until(popup_placed, 5, 'the input method popup at the text cursor')
+            ipc('node', '-t', 'tiled')
             command('ime-keyboard')
             wait_for(ime, ime_log, 'ime-keys=2')
             other, other_log = start('HEADLESS_CLIENT_BIN', 'ime-other-focus', {'SHALE_HEADLESS_APP_ID': 'ime-other-focus'})
