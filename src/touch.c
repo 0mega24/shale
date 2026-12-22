@@ -94,6 +94,7 @@ static void touch_point_press(struct shale_server *server, struct shale_touch_po
 			      uint32_t time_msec, double sx, double sy) {
 	double lx = point->origin_lx + sx;
 	double ly = point->origin_ly + sy;
+	shale_pointer_follow(server, true);
 	double hit_sx, hit_sy;
 	struct wlr_surface *hit_surface = NULL;
 	struct shale_toplevel *toplevel =
@@ -205,6 +206,7 @@ static void cursor_touch_down(struct wl_listener *listener, void *data) {
 	if (client_wants_touch(server, surface)) {
 		point->mode = SHALE_TOUCH_CONTACT_REAL;
 		if (!other_contact_active(server, point)) {
+			shale_pointer_follow(server, true);
 			if (toplevel != NULL) {
 				shale_focus_toplevel(toplevel, surface);
 			} else {

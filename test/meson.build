@@ -436,6 +436,8 @@ if wayland_client.found()
     {'name': 'keyboard_move_contract', 'prog': 'keyboard_move_contract.py', 'bins': headless + ['INPUT_DRIVER_BIN']},
     {'name': 'overview_activation_contract', 'prog': 'overview_activation_contract.py',
      'bins': headless + ['INPUT_DRIVER_BIN']},
+    {'name': 'pointer_focus_contract', 'prog': 'pointer_focus_contract.py',
+     'bins': headless + ['INPUT_DRIVER_BIN', 'LOCK_CLIENT_BIN']},
     {'name': 'contract_floating_close', 'prog': 'contract_floating_close.sh', 'bins': headless},
     {'name': 'contract_repeat', 'prog': 'contract_test.sh', 'args': ['repeat'],
      'bins': headless + ['INPUT_DRIVER_BIN', 'LOCK_CLIENT_BIN']},

@@ -61,7 +61,6 @@ static void unmanage_toplevel(struct shale_toplevel *toplevel);
 static void animation_schedule(struct shale_server *server);
 static int clamp_corner_radius(int radius, struct shale_isize size);
 static struct wlr_box effect_outer_box(struct shale_toplevel *toplevel);
-static struct wlr_box toplevel_rest_box(struct shale_toplevel *toplevel);
 void shale_foreign_toplevel_update(struct shale_toplevel *toplevel);
 
 static void set_buffer_opacity(struct wlr_scene_buffer *buffer, int sx, int sy, void *data) {
@@ -136,7 +135,7 @@ static bool rest_content_contains(struct wlr_scene_buffer *buffer, struct shale_
 	if (root == NULL) {
 		return false;
 	}
-	struct wlr_box rest = toplevel_rest_box(toplevel);
+	struct wlr_box rest = shale_toplevel_rest_box(toplevel);
 	int bw = shale_toplevel_border_width(toplevel);
 	struct wlr_scene_node *tree = &toplevel->scene_tree->node;
 	int tree_x, tree_y, buffer_x, buffer_y;
@@ -1016,12 +1015,12 @@ static int clamp_corner_radius(int radius, struct shale_isize size) {
 	return radius;
 }
 
-static struct wlr_box toplevel_rest_box(struct shale_toplevel *toplevel) {
+struct wlr_box shale_toplevel_rest_box(struct shale_toplevel *toplevel) {
 	return toplevel->node != NULL ? toplevel->node->rectangle : toplevel->scratchpad_box;
 }
 
 static struct wlr_box effect_outer_box(struct shale_toplevel *toplevel) {
-	return shale_toplevel_current_animated_box(toplevel, toplevel_rest_box(toplevel));
+	return shale_toplevel_current_animated_box(toplevel, shale_toplevel_rest_box(toplevel));
 }
 
 /* Keep effect siblings in explicit bottom-to-top SceneFX order. */

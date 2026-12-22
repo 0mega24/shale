@@ -326,7 +326,8 @@ Lookup order where a desktop context is known: desktop → monitor →
 global. Core keys mirror bspwm's config names unchanged: `border_width`,
 `window_gap`, `split_ratio`, `borderless_monocle`, `gapless_monocle`,
 `focused_border_color`, `normal_border_color`, `urgent_border_color`,
-`presel_feedback_color`, `presel_feedback_fill_alpha`, `pointer_modifier`,
+`presel_feedback_color`, `presel_feedback_fill_alpha`, `focus_follows_pointer`,
+`pointer_follows_focus`, `pointer_follows_monitor`, `pointer_modifier`,
 `pointer_action1/2/3`, `pointer_move_preview_color`, and
 `pointer_move_preview_fill_alpha`. Empty-desktop targets use the quieter
 `pointer_move_preview_empty_fill_alpha` (default 0.14) and a centered fraction

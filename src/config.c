@@ -149,6 +149,9 @@ static const struct default_kv defaults[] = {
     /* reserved: float is the only overflow behavior (F-14) */
     {"bsp.overflow_policy", "float", CONFIG_OVERFLOW_POLICY},
     {"session.vt_switching", "true", CONFIG_BOOL},
+    {"focus_follows_pointer", "false", CONFIG_BOOL},
+    {"pointer_follows_focus", "false", CONFIG_BOOL},
+    {"pointer_follows_monitor", "false", CONFIG_BOOL},
     {"pointer_modifier", "super", CONFIG_STRING},
     {"pointer_action1", "move", CONFIG_STRING},
     {"pointer_action2", "resize_side", CONFIG_STRING},

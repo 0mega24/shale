@@ -1,0 +1,167 @@
+#!/usr/bin/env python3
+"""focus_follows_pointer, pointer_follows_focus and pointer_follows_monitor (shale-fve.7).
+
+Two headless outputs side by side: A | B tiled on the west one, C alone on the east one. The
+pointer position is read from a capture: only the cursor image has white pixels.
+"""
+import json
+import time
+from desktop_session import DesktopSession, wait_until
+try:
+    import PIL  # noqa: F401 -- DesktopSession.capture needs Pillow
+except ImportError:
+    print('SKIP: Pillow (python-pillow) is not installed')
+    raise SystemExit(77)
+
+WIDTH, HEIGHT = 1280, 720
+KEYS = ('focus_follows_pointer', 'pointer_follows_focus', 'pointer_follows_monitor')
+
+session = DesktopSession('config("border_width", 0)\n')
+session.env.update(WLR_HEADLESS_OUTPUTS='1', SHALE_HEADLESS_EXTRA_OUTPUTS='1')
+
+
+def windows():
+    return {w['app_id']: w for w in json.loads(session.ipc('query', '--windows'))}
+
+
+def focused():
+    return next((app for app, w in windows().items() if w['focused']), None)
+
+
+def focused_monitor():
+    return session.ipc('query', '-M', '-m', 'focused').strip()
+
+
+def spawn(app):
+    # The benchmark buffer fills the tile; the client waits on its stdin.
+    session.start([session.env['HEADLESS_CLIENT_BIN']], app, pipe=True,
+                  extra={'SHALE_HEADLESS_APP_ID': app, 'SHALE_HEADLESS_BENCHMARK': '1'})
+    session.wait(lambda: focused() == app)
+
+
+def expect_pointer(x, y, what):
+    """The cursor image starts within a few pixels of its hotspot."""
+    seen = []
+
+    def there():
+        red = session.capture('pointer').getchannel('R')
+        seen[:] = [red.point(lambda v: 255 * (v == 255)).getbbox()]
+        return seen[0] and abs(seen[0][0] - x) <= 12 and abs(seen[0][1] - y) <= 12
+    wait_until(there, 5, lambda: f'{what}: pointer at {x},{y}, last cursor box {seen}')
+
+
+def expect_focus(app, what):
+    assert focused() == app, f'{what}: {focused()} has the focus, not {app}'
+
+
+def move(x, y):
+    session.input(f'move {x} {y} {2 * WIDTH} {HEIGHT}')
+
+
+def keys(*on):
+    for key in KEYS:
+        session.ipc('config', key, 'true' if key in on else 'false')
+
+
+def focus(app):
+    session.ipc('node', windows()[app]['id'], '-f')
+    expect_focus(app, 'node -f')
+
+
+with session:
+    west, east = session.ipc('query', '-M').split()
+    move(100, 100)  # over the empty desktop: shale draws its cursor, and the clients keep it
+    session.ipc('monitor', '-f', west)
+    spawn('A')
+    spawn('B')
+    session.ipc('monitor', '-f', east)
+    spawn('C')
+    # A window takes the pointer once its frame is drawn.
+    session.wait(lambda: all(session.capture('drawn').getpixel((x, 200)) != (0, 0, 0)
+                             for x in (200, 840, 1480)))
+    center = {'A': (WIDTH // 4, HEIGHT // 2), 'B': (WIDTH * 3 // 4, HEIGHT // 2),
+              'C': (WIDTH * 3 // 2, HEIGHT // 2)}
+
+    # Default: the pointer and the focus do not move each other.
+    for key in KEYS:
+        assert session.ipc('config', key).strip() == 'false', key
+    move(100, 100)
+    expect_focus('C', 'default: motion into A')
+    focus('B')
+    session.ipc('monitor', '-f', east)
+    expect_pointer(100, 100, 'default')
+
+    keys('focus_follows_pointer')
+    move(110, 110)
+    expect_focus('C', 'motion inside a window it was already in')
+    move(700, 100)
+    expect_focus('B', 'motion into B')
+    move(WIDTH + 100, 100)
+    expect_focus('C', 'motion into C')
+    assert focused_monitor() == east, 'focus by pointer takes the monitor along'
+    session.input('button 1')
+    move(700, 100)
+    session.input('button 0')
+    expect_focus('C', 'motion with a button held')
+    session.ipc('overview', 'open')
+    move(100, 100)
+    expect_focus('C', 'motion in the Overview')
+    session.ipc('overview', 'close')
+    time.sleep(.3)  # the close animation (~200 ms) has no observable state
+
+    keys('pointer_follows_focus')
+    move(100, 100)
+    for app in ('A', 'B', 'C'):
+        focus(app)
+        expect_pointer(*center[app], f'pointer_follows_focus: {app}')
+    move(700, 100)
+    session.input('button 1')
+    session.input('button 0')
+    expect_focus('B', 'click')
+    expect_pointer(700, 100, 'a click does not move the pointer')
+    session.input('button 1')
+    focus('C')
+    session.input('button 0')
+    expect_pointer(700, 100, 'focus change with a button held')
+    session.ipc('overview', 'open')
+    focus('A')
+    session.ipc('overview', 'close')
+    time.sleep(.3)
+    expect_pointer(700, 100, 'focus change in the Overview')
+
+    keys('pointer_follows_monitor')
+    session.ipc('monitor', '-f', east)
+    expect_pointer(WIDTH * 3 // 2, HEIGHT // 2, 'pointer_follows_monitor: east')
+    session.ipc('monitor', '-f', west)
+    expect_pointer(WIDTH // 2, HEIGHT // 2, 'pointer_follows_monitor: west')
+    session.ipc('monitor', east, '-a', 'empty')
+    session.ipc('desktop', '-f', 'empty')
+    expect_pointer(WIDTH * 3 // 2, HEIGHT // 2, 'pointer_follows_monitor: empty east desktop')
+    session.ipc('desktop', '-f', east + '/' + windows()['C']['desktop']['name'])
+    move(100, 100)
+    focus('C')
+    expect_pointer(100, 100, 'same monitor')
+
+    # No loop: the moved pointer gives no focus, also not on the next small motion.
+    keys(*KEYS)
+    focus('A')
+    expect_pointer(*center['A'], 'all keys: A')
+    keys('focus_follows_pointer', 'pointer_follows_monitor')
+    focus('C')
+    session.ipc('node', windows()['A']['id'], '-f')
+    expect_pointer(WIDTH // 2, HEIGHT // 2, 'all but pointer_follows_focus: west')
+    move(WIDTH // 2 + 4, HEIGHT // 2)
+    expect_focus('A', 'motion after the monitor moved the pointer onto B')
+
+    # A lock ignores the keys, and the unlock does not catch up.
+    keys('pointer_follows_monitor')
+    move(100, 100)
+    lock, log = session.start([session.env['LOCK_CLIENT_BIN'], '--map'], 'lock', pipe=True)
+    wait_until(lambda: lock.stdout.readline().strip() == 'locked', 5, 'the lock')
+    session.ipc('monitor', '-f', east)
+    lock.stdin.write('unlock\n')
+    lock.stdin.flush()
+    assert lock.wait(timeout=5) == 0
+    expect_pointer(100, 100, 'monitor focus while locked')
+
+print('pointer_focus_contract: all checks passed')

@@ -199,11 +199,12 @@ A new window without a rule opens on the focused monitor, not on the pointer's m
 what the code does today. Reason: the owner chose it; the keyboard, not the pointer, says where
 the user works. The focus rules are in [design notes](design-notes.md#focus-rules).
 
-Three config keys are accepted, each a boolean with default off, which keeps today's behavior.
-shale-fve.7 adds them; this entry is their roadmap entry, and none exists in code yet:
+Three config keys are accepted, each a boolean with default off, which keeps today's behavior
+(shale-fve.7):
 
-- `focus_follows_pointer`: pointer motion over a window gives it keyboard focus.
-- `pointer_follows_focus`: the pointer moves into a window when keyboard focus changes to it.
+- `focus_follows_pointer`: the pointer gives keyboard focus to a window it enters.
+- `pointer_follows_focus`: the pointer moves to the center of a window when keyboard focus changes
+  to it.
 - `pointer_follows_monitor`: the pointer moves to the center of a monitor when it becomes the
   focused monitor.
 
