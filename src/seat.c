@@ -1180,15 +1180,22 @@ void shale_pointer_button(struct shale_server *server, uint32_t time, uint32_t b
 }
 
 /* The window at the point; where nothing is drawn, the one that has still to draw there. */
-static struct shale_toplevel *window_at(struct shale_server *server, double x, double y) {
-	double sx, sy;
-	struct wlr_surface *surface = NULL;
-	struct settle_search search = {.x = x, .y = y};
-	struct shale_toplevel *hit = shale_desktop_toplevel_at(server, x, y, &surface, &sx, &sy);
-	if (hit == NULL) {
-		settle_find(server, surface, &search);
+static struct shale_toplevel *window_at(struct shale_server *server, double x, double y,
+					struct wlr_surface **surface, double *sx, double *sy) {
+	struct shale_toplevel *hit = shale_desktop_toplevel_at(server, x, y, surface, sx, sy);
+	if (hit != NULL) {
+		return hit;
 	}
-	return hit != NULL ? hit : search.next;
+	struct settle_search search = {.x = x, .y = y};
+	settle_find(server, *surface, &search);
+	if (search.next != NULL) {
+		int tree_x, tree_y;
+		wlr_scene_node_coords(&search.next->scene_tree->node, &tree_x, &tree_y);
+		*surface = shale_toplevel_surface(search.next);
+		*sx = x - tree_x;
+		*sy = y - tree_y;
+	}
+	return search.next;
 }
 
 static void process_cursor_motion(struct shale_server *server, uint32_t time,
@@ -1228,11 +1235,12 @@ static void process_cursor_motion(struct shale_server *server, uint32_t time,
 		return;
 	}
 	if (toplevel == NULL) {
-		toplevel = window_at(server, server->cursor->x, server->cursor->y);
-		surface = toplevel != NULL ? shale_toplevel_surface(toplevel) : NULL;
+		toplevel =
+		    window_at(server, server->cursor->x, server->cursor->y, &surface, &sx, &sy);
 	}
+	struct wlr_surface *from_surface = NULL;
 	if (toplevel != NULL && toplevel != server->focused_toplevel &&
-	    window_at(server, from.x, from.y) != toplevel) {
+	    window_at(server, from.x, from.y, &from_surface, &sx, &sy) != toplevel) {
 		shale_pointer_follow(server, true);
 		shale_focus_toplevel(toplevel, surface);
 	}
@@ -1386,8 +1394,8 @@ static void server_cursor_button(struct wl_listener *listener, void *data) {
 
 	double sx, sy;
 	struct wlr_surface *surface = NULL;
-	struct shale_toplevel *toplevel = shale_desktop_toplevel_at(
-	    server, server->cursor->x, server->cursor->y, &surface, &sx, &sy);
+	struct shale_toplevel *toplevel =
+	    window_at(server, server->cursor->x, server->cursor->y, &surface, &sx, &sy);
 	if (toplevel == NULL) {
 		struct shale_monitor *m =
 		    shale_monitor_at(server, server->cursor->x, server->cursor->y);
