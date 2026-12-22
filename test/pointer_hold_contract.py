@@ -166,7 +166,8 @@ with session:
     move(inside('B'))
     press()
     last('B', 'leave')
-    expect('drag and drop', [to(c), release], C=['drag-enter 90 80'])
+    # The window under the pointer gets its enter with the drop, without a motion.
+    expect('drag and drop', [to(c), release], C=['drag-enter 90 80', 'enter 90 80'])
 
     # A lock takes the pointer from the pressed window; the hold does not come back with the unlock.
     move(inside('A'))
