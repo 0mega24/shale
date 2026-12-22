@@ -204,6 +204,17 @@ static void append_monitors_section(struct strbuf *sb, struct shale_server *serv
 	sb_append(sb, "]");
 }
 
+void ipc_json_append_config_errors(struct strbuf *sb, const struct shale_config_errors *errors) {
+	sb_append(sb, "[");
+	for (int i = 0; i < errors->count && i < SHALE_MAX_CONFIG_ERRORS; i++) {
+		if (i > 0) {
+			sb_append(sb, ",");
+		}
+		json_escape_append(sb, errors->text[i]);
+	}
+	sb_append(sb, "]");
+}
+
 char *shale_wm_dump_state(struct shale_server *server) {
 	struct strbuf sb;
 	sb_init(&sb);
@@ -221,11 +232,14 @@ char *shale_wm_dump_state(struct shale_server *server) {
 	sb_append(&sb, ",");
 	append_monitors_section(&sb, server);
 	sb_append(&sb, ",\"config_error\":");
-	if (server->config_error[0] != '\0') {
-		json_escape_append(&sb, server->config_error);
+	if (server->config_errors.count > 0) {
+		json_escape_append(&sb, server->config_errors.text[0]);
 	} else {
 		sb_append(&sb, "null");
 	}
+	sb_append(&sb, ",\"config_errors\":");
+	ipc_json_append_config_errors(&sb, &server->config_errors);
+	sb_appendf(&sb, ",\"config_error_count\":%d", server->config_errors.count);
 	sb_append(&sb, "}");
 	return sb.data;
 }

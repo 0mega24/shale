@@ -13,11 +13,20 @@
 
       forAllSystems = f: nixpkgs.lib.genAttrs systems (system: f nixpkgs.legacyPackages.${system});
 
+      # wlroots drops a client whose buffer size is not a multiple of its buffer scale. With a
+      # viewport the scale has no effect on the size, and gpui apps (Zed, Herdr) set both at a
+      # fractional scale, so an odd-sized window ended them.
+      wlrootsFor =
+        pkgs:
+        pkgs.wlroots_0_20.overrideAttrs (old: {
+          patches = (old.patches or [ ]) ++ [ ./nix/wlroots-viewport-buffer-scale.patch ];
+        });
+
       # SceneFX at the revision pinned in subprojects/scenefx.wrap. The nixpkgs 0.5 tag is
       # older than the API floor.
       scenefxFor =
         pkgs:
-        pkgs.scenefx.overrideAttrs {
+        (pkgs.scenefx.override { wlroots_0_20 = wlrootsFor pkgs; }).overrideAttrs {
           version = "0.5.0-b96cb6c";
           src = pkgs.fetchFromGitHub {
             owner = "wlrfx";
@@ -29,7 +38,7 @@
 
       # meson.build probes SceneFX with pkg-config --cflags only. The SceneFX header includes
       # wlroots and libdrm headers that this probe does not see, so expose them to the compiler.
-      cflagsFor = pkgs: "-I${pkgs.wlroots_0_20}/include/wlroots-0.20 -I${pkgs.libdrm.dev}/include/libdrm";
+      cflagsFor = pkgs: "-I${wlrootsFor pkgs}/include/wlroots-0.20 -I${pkgs.libdrm.dev}/include/libdrm";
 
       shaleFor =
         pkgs:
@@ -67,7 +76,7 @@
             wayland
             wayland-protocols
             wlr-protocols
-            wlroots_0_20
+            (wlrootsFor pkgs)
             (scenefxFor pkgs)
           ];
 

@@ -9,4 +9,4 @@ Gotchas for contributors and agents: build, test, tooling. Product bugs and debt
 - clang-tidy may not be on the host PATH. Run `make lint` (it enters nix develop) (CI pins clang-tidy 21.1.6 from PyPI).
 - The pre-push hook runs make check (make enters nix develop). Skip once with SHALE_SKIP_PREPUSH=1. Host and Nix use separate build dirs (build*/ vs build-nix*/).
 - LeakSanitizer: `test/lsan.supp` holds upstream-library leaks only (wlroots 0.20.2 tablet pad groups). `make sanitize` sets LSAN_OPTIONS. Remove an entry after the upstream fix; never suppress a shale function.
-- Use wlroots 0.20.3 or newer. On 0.20.2 an X11 window sometimes never appears (upstream fix ee497c4c, "xwm: fix association/map race"), so the Xwayland tests fail about 1 run in 7.
+- Use wlroots 0.20.3 or newer. On 0.20.2 an X11 window sometimes never appears (upstream fix ee497c4c, "xwm: fix association/map race"). 0.20.3 does not fix all of it: events in the queue of xcb are not read until other X traffic comes (`x11_event_handler` in `xwayland/xwm.c`). Shale wakes the xwm for these (`wake_xwm` in `src/xwayland.c`, shale-9yg). Remove that when wlroots reads the queue itself.

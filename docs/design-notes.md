@@ -24,11 +24,10 @@ and abort on out-of-memory. This keeps failures explicit and prevents unchecked
 A fresh LuaJIT state is created for every load/reload
 attempt, evaluated once end to end with lua_pcall, and staged into a
 shale_lua_pending struct rather than mutating the live config/rule/binding
-stores directly. Only once the whole script has evaluated without error does
-shale_lua_apply_pending() clear prior Lua-owned state and commit the staged state
-in one pass. This is what makes a mid-script error leave zero partially-applied
-state, and what makes a reload not need to keep the Lua VM alive between
-evaluations.
+stores directly. After the script ends, apply_pending() clears prior Lua-owned state and
+commits the staged state in one pass. This is what lets a bad item be skipped on its own,
+what makes an error in init.lua itself leave the live state whole on a reload, and what
+makes a reload not need to keep the Lua VM alive between evaluations.
 
 Default init.lua is used when neither `$XDG_CONFIG_HOME/shale/init.lua` (or
 `~/.config/shale/init.lua`) nor `/etc/xdg/shale/init.lua` exist. It is baked in
@@ -242,6 +241,20 @@ The cached fast path also turned out buggy for a tiled transparent terminal:
 blur was correct while toplevel->anim.active kept it off, then broke once
 anything switched it on after the open animation settled. Root cause remains
 unconfirmed, but the path now has no remaining caller.
+
+## New Binary Without a Relogin
+
+A reload reads the config again; new compositor code needs a new process. That is not planned. It would need:
+
+- Clients that live on. A Wayland connection ends with the process, and wlroots cannot save and restore the
+  protocol objects behind it. A small parent process could keep the listening socket, so that a client
+  can connect again, but only a toolkit that supports this does so. All others exit.
+- Xwayland outside the compositor process, or each X11 program ends too.
+- The seat. The DRM and input devices belong to the libseat session, so the parent process would have to hold
+  it, or the screen goes to the VT in between.
+- The session state. `shalec wm -d` writes the tree, but shale cannot load it. A load would need the
+  desktops, splits and flags, and a way to find the same window again after its client came back.
+- The lock. A restart under a locked screen must start locked, or it opens the session.
 
 ## Child Spawning
 

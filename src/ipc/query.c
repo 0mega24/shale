@@ -653,6 +653,11 @@ char *ipc_json_event(const struct shale_event *e) {
 	case EVENT_CONFIG_RELOAD_ERROR:
 		sb_append(&sb, ",\"error\":");
 		json_escape_append(&sb, e->text);
+		if (e->errors != NULL) {
+			sb_append(&sb, ",\"errors\":");
+			ipc_json_append_config_errors(&sb, e->errors);
+			sb_appendf(&sb, ",\"error_count\":%d", e->errors->count);
+		}
 		break;
 	case EVENT_IDLE_STATE:
 		sb_append(&sb, ",\"state\":");

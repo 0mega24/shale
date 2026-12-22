@@ -2373,13 +2373,13 @@ static void test_scratchpad_border_on_undecorated_x11(void) {
 	blur_box_teardown(&f);
 }
 
-/* A negative border_width means no border: a scratchpad window is neither moved nor framed. */
-static void test_scratchpad_negative_border_width(void) {
+/* border_width 0 means no border: a scratchpad window is neither moved nor framed. */
+static void test_scratchpad_zero_border_width(void) {
 	struct blur_box_fixture f;
 	blur_box_setup(&f);
 	f.top.node = NULL;
 	f.server.mon->desk->root = NULL;
-	shale_config_set(&f.server, "border_width", "-3");
+	shale_config_set(&f.server, "border_width", "0");
 	shale_scratchpad_add(&f.server, &f.top);
 	CHECK(f.top.scene_tree->node.x == f.top.scratchpad_box.x);
 	CHECK(f.top.scene_tree->node.y == f.top.scratchpad_box.y);
@@ -2673,7 +2673,7 @@ int main(void) {
 	test_blur_box_floating_over_monocle();
 	test_blur_box_floating_scoped_width();
 	test_scratchpad_border_on_undecorated_x11();
-	test_scratchpad_negative_border_width();
+	test_scratchpad_zero_border_width();
 	test_desktop_reshow_keeps_window_state();
 	test_scratchpad_show_keeps_hidden_border();
 	test_model_check_rejects_broken_ring();

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: BSD-2-Clause
+#include <poll.h>
 #include <stdlib.h>
 #include <string.h>
 #include <scenefx/types/wlr_scene.h>
@@ -281,7 +282,7 @@ static void xwayland_toplevel_associate(struct shale_toplevel *toplevel) {
 	}
 	if (!toplevel->server->session_locked) {
 		if (!toplevel->image_capture_scene) {
-			toplevel->image_capture_scene = wlr_scene_create();
+			toplevel->image_capture_scene = shale_capture_scene_create();
 		}
 		if (toplevel->image_capture_scene) {
 			toplevel->image_capture_tree =
@@ -628,7 +629,7 @@ static void new_xwayland_surface(struct wl_listener *listener, void *data) {
 	struct shale_toplevel *toplevel = shale_xcalloc(1, sizeof(*toplevel));
 	toplevel->server = server;
 	toplevel->xwayland_surface = surface;
-	toplevel->image_capture_scene = wlr_scene_create();
+	toplevel->image_capture_scene = shale_capture_scene_create();
 	if (toplevel->image_capture_scene == NULL) {
 		free(toplevel);
 		return;
@@ -753,6 +754,51 @@ void shale_xwayland_set_root_cursor(struct shale_server *server) {
 	}
 }
 
+/* wlroots reads X events only when the socket of the xwm is readable, but each reply and each flush
+ * can move events from the socket to the queue of xcb. They then wait there until other X traffic
+ * comes, and a window that maps in that time is lost (shale-9yg). So when xcb read bytes, send the
+ * xwm an event for no window: that makes the socket readable. A flush can move this event to the
+ * queue too, so only its arrival in the xwm proves that the xwm read the queue: until then, more
+ * bytes mean one more event. */
+static const char wake_event[32] = {XCB_MAP_NOTIFY};
+
+static bool handle_x11_event(struct wlr_xwayland *xwayland, xcb_generic_event_t *event) {
+	struct shale_server *server = xwayland->data;
+	const xcb_map_notify_event_t *map = (const xcb_map_notify_event_t *)event;
+	if ((event->response_type & 0x7f) != XCB_MAP_NOTIFY) {
+		return false;
+	}
+	if (map->window != XCB_WINDOW_NONE) {
+		shale_xwayland_restack(server); /* the xwm puts a new window at the bottom */
+		return false;
+	}
+	server->xwm_read = xcb_total_read(wlr_xwayland_get_xwm_connection(xwayland));
+	return true;
+}
+
+static int wake_xwm(void *data) {
+	struct shale_server *server = data;
+	xcb_connection_t *connection = wlr_xwayland_get_xwm_connection(server->xwayland);
+	if (connection == NULL) {
+		return 0;
+	}
+	uint64_t total = xcb_total_read(connection);
+	if (total == server->xwm_read) {
+		return 0;
+	}
+	/* A flush blocks when Xwayland hangs and its socket is full: try again later. */
+	struct pollfd socket = {.fd = xcb_get_file_descriptor(connection), .events = POLLOUT};
+	if (poll(&socket, 1, 0) < 0 || !(socket.revents & POLLOUT)) {
+		wl_event_source_timer_update(server->xwm_wake, 100);
+		return 0;
+	}
+	server->xwm_read = total;
+	xcb_window_t root = xcb_setup_roots_iterator(xcb_get_setup(connection)).data->root;
+	xcb_send_event(connection, false, root, XCB_EVENT_MASK_SUBSTRUCTURE_REDIRECT, wake_event);
+	xcb_flush(connection);
+	return 0;
+}
+
 /* Each lazy start is a new X server. wlroots drops the seat when an idle
  * server exits (no clipboard sync after a restart), and atoms from the old
  * server are invalid. */
@@ -761,6 +807,7 @@ static void xwayland_ready(struct wl_listener *listener, void *data) {
 	struct shale_server *server = wl_container_of(listener, server, xwayland_ready);
 	wlr_xwayland_set_seat(server->xwayland, server->seat);
 	server->xwayland_frame_extents_atom = 0;
+	server->xwm_read = 0;
 	shale_xwayland_set_root_cursor(server);
 }
 
@@ -799,8 +846,63 @@ static bool start_xwayland(struct shale_server *server) {
 	server->xwayland_layout_change.notify = handle_xwayland_layout_change;
 	wl_signal_add(&server->output_layout->events.change, &server->xwayland_layout_change);
 	sync_xwayland_layout(server);
+	server->xwayland->data = server;
+	server->xwayland->user_event_handler = handle_x11_event;
+	/* The loop calls a check source after each dispatch; the timer is only for a new try. */
+	server->xwm_wake = wl_event_loop_add_timer(wl_display_get_event_loop(server->wl_display),
+						   wake_xwm, server);
+	if (server->xwm_wake != NULL) {
+		wl_event_source_check(server->xwm_wake);
+	}
 	set_xwayland_display(server);
 	return true;
+}
+
+static void collect_x11_window(struct wlr_scene_buffer *buffer, int sx, int sy, void *data) {
+	(void)sx;
+	(void)sy;
+	struct wlr_scene_surface *scene_surface = wlr_scene_surface_try_from_buffer(buffer);
+	struct wlr_xwayland_surface *surface =
+	    scene_surface != NULL
+		? wlr_xwayland_surface_try_from_wlr_surface(scene_surface->surface)
+		: NULL;
+	/* A window with no place in the stack yet gets a restack when X maps it. */
+	if (surface != NULL && !surface->override_redirect &&
+	    !wl_list_empty(&surface->stack_link)) {
+		struct wlr_xwayland_surface **slot =
+		    (struct wlr_xwayland_surface **)wl_array_add(data, sizeof(*slot));
+		if (slot != NULL) {
+			*slot = surface;
+		}
+	}
+}
+
+/* Xwayland sends a click to the top X window at that point, so X needs the order of the scene.
+ * From the top down each window goes directly below the last one: hidden windows end up at the
+ * bottom, and no step puts a window above one that must cover it. */
+static void restack_x11(void *data) {
+	struct shale_server *server = data;
+	server->xwayland_restack_idle = NULL;
+	struct wl_array order; /* the visible windows, bottom to top */
+	wl_array_init(&order);
+	wlr_scene_node_for_each_buffer(&server->scene->tree.node, collect_x11_window, &order);
+	struct wlr_xwayland_surface **windows = (struct wlr_xwayland_surface **)order.data;
+	struct wlr_xwayland_surface *above = NULL;
+	for (size_t i = order.size / sizeof(*windows); i-- > 0; above = windows[i]) {
+		if (above == NULL) {
+			wlr_xwayland_surface_restack(windows[i], NULL, XCB_STACK_MODE_ABOVE);
+		} else if (windows[i]->stack_link.next != &above->stack_link) {
+			wlr_xwayland_surface_restack(windows[i], above, XCB_STACK_MODE_BELOW);
+		}
+	}
+	wl_array_release(&order);
+}
+
+void shale_xwayland_restack(struct shale_server *server) {
+	if (server->xwayland != NULL && server->xwayland_restack_idle == NULL) {
+		server->xwayland_restack_idle = wl_event_loop_add_idle(
+		    wl_display_get_event_loop(server->wl_display), restack_x11, server);
+	}
 }
 
 static void unset_xwayland_display(struct shale_server *server) {
@@ -821,6 +923,14 @@ void shale_xwayland_finish(struct shale_server *server) {
 	wl_list_remove(&server->new_xwayland_surface.link);
 	wl_list_remove(&server->xwayland_ready.link);
 	wl_list_remove(&server->xwayland_layout_change.link);
+	if (server->xwm_wake != NULL) {
+		wl_event_source_remove(server->xwm_wake);
+		server->xwm_wake = NULL;
+	}
+	if (server->xwayland_restack_idle != NULL) {
+		wl_event_source_remove(server->xwayland_restack_idle);
+		server->xwayland_restack_idle = NULL;
+	}
 	wlr_xwayland_destroy(server->xwayland);
 	server->xwayland = NULL;
 }

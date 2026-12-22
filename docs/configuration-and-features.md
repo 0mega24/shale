@@ -43,7 +43,7 @@ supports role names and disconnected monitor identities through `config_for()`.
 
 ## Keyboard and input devices
 
-Global `keyboard.rules`, `keyboard.model`, `keyboard.layout`, `keyboard.variant` and `keyboard.options` configure native keyboards. Empty strings inherit the corresponding XKB environment defaults. `keyboard.repeat_rate` defaults to 25 characters/second (0 disables client repeat), and `keyboard.repeat_delay_ms` defaults to 600 ms. Changes apply to connected devices and future hotplug; invalid XKB/repeat settings reject and preserve the prior value. Virtual keyboards retain their supplied keymaps. These settings control application repeat; compositor bindings retain their separate `bindings.repeat_*` settings.
+Global `keyboard.rules`, `keyboard.model`, `keyboard.layout`, `keyboard.variant` and `keyboard.options` configure native keyboards. Empty strings inherit the corresponding XKB environment defaults. `keyboard.repeat_rate` defaults to 25 characters/second (0 disables client repeat), and `keyboard.repeat_delay_ms` defaults to 600 ms. Changes apply to connected devices and future hotplug; invalid XKB/repeat settings are refused and the prior value stays. Virtual keyboards retain their supplied keymaps. These settings control application repeat; compositor bindings retain their separate `bindings.repeat_*` settings.
 
 Libinput settings are applied only where the device supports them: `input.tap_to_click=true`, `input.natural_scroll=false`, `input.left_handed=false`, `input.accel_speed=0` (range -1 to 1), and `input.accel_profile="adaptive"` (`"flat"` is also valid). `input.tablet_output=""` uses the full layout; a connected output name maps tablet coordinates there. An unavailable name falls back to the layout and is resolved again on movement. These implementations have synthetic/headless checks; physical touchpad/tablet acceptance remains open.
 
@@ -87,38 +87,159 @@ and the standard Lua libraries are open, so a configuration may use normal Lua
 control flow and `require()` sibling modules. Evaluation is protected by
 `lua_pcall`. An evaluation that runs longer than 2 s stops with a runtime error.
 
-`SIGUSR1` reloads only the user path. A syntax/runtime error, an invalid
-config value, a `bind()` chord that does not parse, or keyboard settings that
-do not compile to a keymap emit one `config_reload_error` that names the file
-and line, and keep the previous live Lua-owned state. At startup the same failures
-reject the file whole: a bad user `init.lua` starts the session on the built-in
-configuration (not `/etc/xdg`), and a bad `/etc/xdg` file falls to the built-in
-one. The log names the line, and `shalec wm -d` shows it as `config_error` until
-a load succeeds. A successful
-reload replaces Lua-owned configs, rules, bindings, profiles, monitor profiles,
-roles, groups, and idle entries. A config key that `init.lua` no longer sets
+`SIGUSR1` reloads only the user path. It replaces Lua-owned configs, rules, bindings, profiles,
+monitor profiles, roles, groups, and idle entries. A config key that `init.lua` no longer sets
 returns to its built-in default. Direct IPC-owned configs, rules, and bindings
 survive a reload; `wm -r` and a restart drop them. A Lua write to a key takes it
-over from IPC. `autostart()` entries run only on initial startup.
+over from IPC. `autostart()` entries run only on initial startup. The next section lists what a reload does to
+the live session.
+
+An error costs only the item it is in. This is the same at startup and on a reload:
+
+| Error | Result |
+| --- | --- |
+| Unknown key or field, bad value, bad `bind`, `rule`, `role`, `group` or `autostart` entry | That item is skipped, all others apply. In a table (`config{}`, `monitor`, `profile`, `rule` or `bind` options) only the bad field is skipped. |
+| `keyboard.*` keymap settings that do not compile | The five keymap keys are skipped together. |
+| `require()` of a module that does not load, or that raises an error while it loads | What the module set before the error is dropped. Reload: the last good text of the module runs in its place, so its live settings stay. Startup, or a module that never loaded: `require` returns a stand-in (see below). |
+| An error in a function of a module that `init.lua` calls, such as `require("rules").setup()` | Startup: what the function set before the error stays, the call returns the stand-in, and `init.lua` goes on with its next line. Reload: the same as an error in `init.lua` itself. |
+| Bad `idle` entry, or a failed module when no other file calls `idle` | The live idle list stays whole. At startup the good entries apply. |
+| Outputs that the backend refuses | No output changes; names, desktops and all other settings apply. |
+| Syntax error or runtime error in `init.lua` itself | Reload: the live config stays whole. Startup: what was set before the error applies. |
+| More than 2 s of evaluation, or no memory left | Nothing from the file applies: the live config stays, or startup uses the built-in configuration. |
+
+An item that a reload skips keeps its live Lua value, if it has one and the file does not set it
+in another place. Otherwise it gets the default. A startup or reload that ends without a single `bind`
+adds the built-in bindings, so the session is usable. Keys that are bound over IPC stay as they are, and
+a built-in key that starts an IPC chain (`super+j` with `super+j;x`) is not added.
+
+The stand-in is empty for `pairs`, `ipairs` and `#`, and each field, call, concatenation or arithmetic
+on it gives the stand-in again. `config`, `bind`, `idle` and the other calls below refuse it: they
+report the error and skip the item. If the last good text of a module fails too, because another
+module changed, the reload keeps the live config whole.
+
+Limits:
+
+- At startup the caught calls are those of a function that is a direct field of the module table, or
+  the module itself (`require("rules")()`). Calls such as `require("rules").ui.setup()`, and functions
+  behind `__index`, are not: an error in them ends `init.lua`.
+- A `pcall` in `init.lua` around a function that calls `require("name").setup()` does not see the error
+  at startup. `pcall(require("name").setup)` does, and so does every `pcall` inside a module.
+- At startup a module function that runs as a coroutine (`coroutine.wrap(m.fn)`) cannot yield, and an
+  error in it does not reach `resume`.
+- A stand-in is true in a condition. Comparing it (`m.n > 3`) or using it as a loop limit
+  (`for i = 1, m.n`) is an error in the file that does it.
+- `tostring` and `string.format` turn a stand-in into text such as `table: 0x7f...`, `table.concat` into
+  an empty string, and `table.insert` puts the value into it. No error is reported for these.
+- Globals that a module changed before it raised stay changed.
+
+Each error names the file and line, except for outputs that the backend refuses: that error names
+only the reason. The log and `shalec wm -d` (`config_errors`) show them until the
+next load, and a reload sends one `config_reload_error` event with all of them. Both hold the first
+32 errors and the count of all.
+
+A call through `pcall(config, key, value)` or `pcall(require, name)` returns the error to the
+config and reports nothing. Use it for a key or a module that is not on every machine. The errors of
+broken files are reported, once each, also when a `pcall` takes them:
+
+- `pcall(require, name)` of a module that is found but does not load, or raises an error. The `pcall` gets
+  the error, so the fallback of the config runs. A module that is not found and a loop of modules are not
+  reported. But if a module of the live config hits a loop in a reload and does not load later in it, the
+  loop is reported and the reload changes nothing. A module that uses the stand-in of another failed module, and then fails, is not reported either:
+  the report of the other one names the cause.
+- `pcall(require, name)` in a reload, for a module of the live config that now fails or is gone: its
+  last good text runs, as with a plain `require`, and the `pcall` succeeds.
+- `dofile(path)` of a file in the folder of `init.lua`, or below it, that exists and raises an error. The
+  `pcall` gets the error.
+
+### What a reload changes at once
+
+"At once" means that open windows and running clients show the new value after the reload. "Next use" means
+that a reload stores the value and the next action of that kind reads it. A key that `init.lua` no longer sets
+goes to its default in the same way.
+
+| Setting | Effect of a reload |
+| --- | --- |
+| `border_width`, `window_gap*`, `underscan.*`, `*_border_color`, `presel_feedback_*`, `borderless_monocle`, `gapless_monocle` | At once |
+| `opacity.*`, `corner.radius`, `shadow.*`, `blur.*`, `dim_inactive.*` | At once |
+| `config_for()` | At once, as the key itself |
+| `cursor.*` | At once for the shale cursor and the X11 root. Running clients keep their own cursor |
+| `keyboard.*` | At once, also for the clients. `keyboard.numlock` only for a keyboard that appears later |
+| `input.*` | At once for each device (from the code; not tested on hardware) |
+| `monitor.primary` | At once |
+| `mirror.<OUTPUT>` | At once. A dropped line does not end the mirror (shale-gb6) |
+| `monitor()` fields | At once. A dropped field or call keeps the last value (shale-pyy) |
+| `monitor()` `desktop` list | At once. The list names the desktops by position. Each reload shows the first desktop (shale-h5c) |
+| `rule()` `opacity`, `corner`, `blur*`, `dim_inactive`, `animation*` | Open windows too. Their border and dimming follow at the next redraw (shale-tay) |
+| `rule()` `border` | Next window (shale-0wq) |
+| `rule()` state, desktop, flags and the other options | Next window |
+| `role()`, `group()` | At once |
+| `idle()` | At once. The idle time starts again, and a dimmed or dark screen lights up (shale-zv2) |
+| `bind()`, `bindings.*` | Next key press |
+| `overview.*` | Next open; an open overview stays and takes new gaps and colors at once |
+| `easymotion.*` | Next open; labels that are shown stay as they are |
+| `split_ratio`, `floating.*`, `layout.min_window_*` | Next window or split; open windows keep their size |
+| `scratch.*_ratio` | Next time a scratchpad is shown |
+| `scratchpad.*` | Next spawn; a running scratchpad stays |
+| `focus_follows_pointer`, `pointer_*`, `navigation.cross_monitor`, `move_step` | Next motion, press, drag or focus change |
+| `animation.*`, `profile()` | Next animation; one that runs goes on with its old values |
+| `idle.dim_color`, `idle.fade_duration_ms`, `idle.power_fade_duration_ms` | Next dim or power off (the last one from the code) |
+| `render.allow_tearing`, `session.vt_switching` | Next frame or key press (from the code; not tested on hardware) |
+| `xwayland.enabled` | Only at startup. Over IPC it applies at once (shale-niq) |
+| `autostart()` | Only at startup; a new entry does not run (shale-o2v) |
+| `animation.workspace`, `corner.sdf.enabled`, `corner.mask_color`, `bsp.overflow_policy` | No effect at all (shale-0lw) |
+
+What stays through a reload: windows with their tree, state, focus and stacking order, the focus history, marks
+and preselections, scratchpads, an open overview or EasyMotion, a window drag, and configs, rules and binds
+that were set over IPC.
+
+What a reload loses:
+
+- the shown desktop, if `monitor()` has a `desktop` list, and desktops that IPC added or renamed there (shale-h5c);
+- roles and groups that were declared over IPC (shale-q0h);
+- an output scale or name that was set over IPC, if `monitor()` sets it too (shale-pma);
+- the IPC value of a key that the file sets; it does not come back when the line is dropped;
+- a started key chain, a locked key table and a held repeat (shale-78s);
+- the elapsed idle time (shale-zv2).
+
+If a reload sets the animation durations to 0 while a window opens or moves, the window can stay drawn at its old
+place until it moves again (shale-neu).
+
+### Check a config without a session
+
+```sh
+shale --check-config                 # the init.lua that a session would load
+shale --check-config ~/dots/shale    # a directory with an init.lua, or a file
+```
+
+This runs the real loader on the file and its `require()` modules, prints each error on its own line
+on stderr, and exits with 1 if there is one, else 0. A file that does not exist is an error; there is
+no fallback to the built-in configuration. It needs no display, GPU, socket or `XDG_RUNTIME_DIR`, so it
+runs in a Nix build. libxkbcommon can add its own lines about a keyboard layout.
+
+`autostart`, `idle` and `bind` commands never run. `os.execute` does nothing and returns 0, and
+`io.popen` returns an empty stream. `os.exit` is an error, because it would end the session. All other Lua code runs as usual, also code that writes files.
+
+It cannot find an error that needs a real output: a mode that the monitor refuses, or a `config_for`
+name that is no monitor, desktop or role. `shale.monitors()` returns an empty list.
 
 ### Global API
 
 | API | Accepted form | Effect |
 | --- | --- | --- |
-| `bind` | `bind(combo, shell_command[, {repeat_delay_ms=N, repeat_interval_ms=N, repeats=false}])` | Adds a shell-backed key binding. Chords may use `;` one-shot or `:` locked chains, `@` release, and `~` replay prefixes. A repeat field left out inherits the global `bindings.repeat_*` value when the key fires; `repeats=false` (or `repeat_delay_ms=0`) disables repeat for this binding. A negative, non-integer or unknown option rejects the reload. |
+| `bind` | `bind(combo, shell_command[, {repeat_delay_ms=N, repeat_interval_ms=N, repeats=false}])` | Adds a shell-backed key binding. Chords may use `;` one-shot or `:` locked chains, `@` release, and `~` replay prefixes. A repeat field left out inherits the global `bindings.repeat_*` value when the key fires; `repeats=false` (or `repeat_delay_ms=0`) disables repeat for this binding. A negative, non-integer or unknown option is skipped and the key still works. |
 | `rule` | `rule(pattern, {key=value, ...})` | Adds a window/layer rule. String, number, and boolean values are accepted. |
 | `config` | `config(key, value)` or `config({key=value, ...})` | Sets global configuration. Values may be strings, numbers, or booleans. |
-| `config_for` | `config_for(scope, key, value)` | Sets a monitor, desktop, role, or EDID-identity scoped value. |
+| `config_for` | `config_for(scope, key, value)` | Sets a monitor, desktop, role, or EDID-identity scoped value. Names are those after the `monitor` and `role` calls of the same load: the old name of a renamed monitor is an error. |
 | `profile` | `profile(name, definition)` | Creates or extends a named animation profile. |
 | `monitor` | `monitor(identity, options)` | Declares a persistent EDID-keyed output/logical-monitor profile. |
 | `role` | `role(name, options)` | Binds a logical role to a monitor identity and disconnect policy. |
-| `group` | `group(name, {role=desktop, ...})` | Declares a multi-monitor workspace group. At most 32 members; more refuse the reload. |
+| `group` | `group(name, {role=desktop, ...})` | Declares a multi-monitor workspace group. At most 32 members; a larger group is skipped. |
 | `autostart` | `autostart(command)` or `autostart({command, ...})` | Stages shell commands to run once after compositor startup. |
 | `idle` | `idle({{timeout_ms=N, action=STRING}, ...})` | Replaces ordered idle stages. `dim` fades to the dim color; `off` fades displays to black and powers them off until input resumes. Other strings spawn shell commands. |
 | `shale.monitors` | `shale.monitors()` | Returns an array of connected monitor identity strings. |
 
 Length limits, in bytes. A longer value, or more entries than the limit, is a
-config error that names the line and refuses the reload; no value is cut. The
+config error that names the line and skips the item; no value is cut. The
 `config` key and value limits also apply to IPC `config` writes.
 
 | Value | Limit |
@@ -141,7 +262,7 @@ config error that names the line and refuses the reload; no value is cut. The
 | Field | Type | Values |
 | --- | --- | --- |
 | `pos` | `{x, y}` | Integer layout coordinates |
-| `mode` | string | `WIDTHxHEIGHT` or `WIDTHxHEIGHT@RATE` |
+| `mode` | string | `WIDTHxHEIGHT`, `WIDTHxHEIGHT@RATE` or `WIDTHxHEIGHT@RATEHz`; takes the nearest advertised rate within 0.5 Hz, else tries a custom mode |
 | `scale` | number | Whole number greater than or equal to 1 in v0.1 |
 | `transform` | string | `normal`/`0`, `90`, `180`, `270`, `flipped`, `flipped-90`, `flipped-180`, `flipped-270` |
 | `enabled` | boolean | Physical output enabled state; the last enabled output is protected |
@@ -151,7 +272,8 @@ config error that names the line and refuses the reload; no value is cut. The
 `profile(name, definition)` recognizes the kinds `open`, `show`, `hide`,
 `close`, and `geometry`. Each kind table may contain `duration_ms`,
 `opacity_from`, `opacity_to`, `scale_from`, `offset_dx`, `offset_dy`, `curve`,
-and `tracks = {"opacity", "scale", "offset"}`.
+and `tracks = {"opacity", "scale", "offset"}`. A `curve` is `linear`, `ease-out` or
+`cubic-bezier(x1,y1,x2,y2)` with x1 and x2 from 0 to 1.
 
 The signature `profile(name, definition)` is frozen for v0.1 (decision
 2026-12-08). The first argument is a profile name, not a kind: one call sets any
@@ -168,7 +290,7 @@ EasyMotion: effects come from the `blur.*`, `shadow.*` and other effect keys,
 
 `role(name, options)` requires `identity`; `policy` is `park` (default),
 `collapse`, or `move_to_fallback`; `fallback` names another role. One role name
-cannot name two identities: a reload that does so is rejected and the old config stays.
+cannot name two identities: the second declaration is skipped.
 
 Example covering every Lua API:
 
@@ -212,12 +334,12 @@ idle({
 
 Every key has a compiled default and a type in one schema (`src/config.c`). Lua `config()`,
 `config_for()`, monitor profiles and IPC `config` check each write against it. A write with an
-unknown key or a value that does not fit the type fails and changes nothing: in Lua the whole
-reload is rejected, over IPC the command returns an error.
+unknown key or a value that does not fit the type fails and changes nothing: in Lua the write is
+reported and skipped, over IPC the command returns an error.
 
 | Type | Accepted values |
 |---|---|
-| integer | decimal digits with an optional sign, in the 32-bit range, or empty |
+| integer | decimal digits, 0 or more, in the 32-bit range, or empty. `border_width`, `window_gap` and `window_gap_inner` go up to 10000, `shadow.offset_x` and `shadow.offset_y` from -10000 to 10000. |
 | number | a decimal number (no `nan`, `inf` or hex), or empty |
 | boolean | `true`, `false`, `on`, `off`, `1`, `0`, or empty |
 | color | `#RRGGBB` or `#RRGGBBAA` |
@@ -232,7 +354,7 @@ Ranges are still applied by the consumer through clamping.
 
 | Key | Type | Default | Meaning / effective constraints |
 | --- | --- | --- | --- |
-| `border_width` | integer px | `2` | Window and feedback border width; non-positive hides the border |
+| `border_width` | integer px | `2` | Window and feedback border width; `0` hides the border |
 | `underscan.top` | integer px | `0` | Top output inset, before panel reservations |
 | `underscan.right` | integer px | `0` | Right output inset |
 | `underscan.bottom` | integer px | `0` | Bottom output inset |
@@ -305,7 +427,7 @@ to no action.
 | `dim_inactive.default` | number | `0.0` | Unfocused dim strength, clamped to 0–1 |
 | `dim_inactive.unfocused_color` | color | `#000000FF` | Ordinary inactive overlay color |
 | `dim_inactive.urgent_color` | color | `#900000FF` | Urgent inactive overlay color |
-| `corner.radius` | integer px | `0` | Rounded-corner radius; negative becomes zero |
+| `corner.radius` | integer px | `0` | Rounded-corner radius; `0` gives square corners |
 | `corner.sdf.enabled` | boolean | `false` | Prefer the GLES2 SDF corner visual path |
 | `corner.mask_color` | color | `#00000000` | Reserved: inert since the SDF pass replaced scene masks; kept so existing configs load |
 | `animation.window_open` | integer ms | `0` | Legacy open duration extension |
@@ -334,7 +456,7 @@ and animation selection are desktop/monitor/role scope-aware.
 | `scratch.height_ratio` | number | `0.5` | Centered scratchpad height ratio |
 | `bindings.chain_timeout_ms` | integer ms | `1000` | One-shot chain timeout |
 | `bindings.repeat_delay_ms` | integer ms | `0` | Key-repeat initial delay; disabled by default, positive enables repeat globally |
-| `bindings.repeat_interval_ms` | integer ms | `40` | Repeat interval; non-positive disables repeat |
+| `bindings.repeat_interval_ms` | integer ms | `40` | Repeat interval; `0` disables repeat |
 | `easymotion.keys` | string | `abcdefghijklmnopqrstuvwxyz` | Label alphabet; empty falls back to the default alphabet |
 | `easymotion.font` | font family | `Sans Bold` | Pango label font |
 | `easymotion.font_file` | path | empty | Optional `.ttf`/`.otf`; unreadable paths fall back to `font` |
@@ -406,18 +528,19 @@ clients, `class` maps to the app ID; Xwayland supplies class and instance.
 | `state` | `tiled`, `floating`, `fullscreen`, `scratch` | Initial management state |
 | `layer` | `below`, `normal`, `above` | Stacking layer |
 | `follow` | boolean | Follow routed window |
-| `sticky`, `hidden`, `border`, `center` | boolean | Initial flags/placement behavior |
+| `sticky`, `hidden`, `private`, `locked`, `marked`, `urgent`, `border`, `center` | boolean | Initial flags/placement behavior |
+| `focus` | boolean | Keyboard focus of an override-redirect X11 window |
 | `opacity` | 0–1 | Per-window opacity override |
 | `corner` | non-negative px | Corner-radius override |
 | `blur` | boolean | Blur override |
-| `blur_xray` | boolean | Optimized blur override |
+| `blur_xray` | boolean, `auto` for a layer surface | Optimized blur override |
 | `blur_ignore_transparent` | boolean | Transparent-pixel masking override |
 | `dim_inactive` | 0–1 | Inactive dim override |
 | `animation` | profile name | Per-window profile override |
 | `animation_curve` | curve string | Per-window curve override |
 
-The implementation stores arbitrary rule tokens, but only the options above
-are consumed. Rule changes are reapplied to already managed clients for effect
+Lua `rule()` reports and skips an option that is not in this table, a value that does not fit, and a
+value with a space in it. `shalec rule -a` stores any token and ignores the ones it does not know. Rule changes are reapplied to already managed clients for effect
 and animation fields.
 
 ## IPC command inventory
@@ -486,7 +609,7 @@ atomic (TD-07). Read those items before relying on complete reload rollback.
 `underscan.top`, `underscan.right`, `underscan.bottom`, and `underscan.left`
 reserve space inside an output's edges. Values are logical pixels after output
 scale and transform. They default to zero and resolve monitor → role → global;
-desktop overrides do not apply. Invalid or negative values act as zero, and
+desktop overrides do not apply. A negative value is an error, and
 oversized pairs clamp to leave at least one pixel.
 
 For a CRT, use its identity from `shalec query -M --json`:

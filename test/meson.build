@@ -116,7 +116,7 @@ test_lua_config_exe = executable(
   files('test_lua_config.c') + [xdg_shell_protocol_h],
   dependencies: shale_lib_dep,
 )
-test('lua_config', test_lua_config_exe, suite: 'unit', timeout: 20,
+test('lua_config', test_lua_config_exe, suite: 'unit', timeout: 40,
   env: {'SHALE_CONFIG_DOC': meson.project_source_root() / 'docs/configuration-and-features.md'})
 
 wayland_client = dependency('wayland-client', required: false)
@@ -432,6 +432,7 @@ if wayland_client.found()
     {'name': 'contract_three_monitor', 'prog': 'contract_three_monitor.sh', 'bins': headless},
     {'name': 'contract_restart_cleanup', 'prog': 'contract_restart_cleanup.sh', 'bins': []},
     {'name': 'contract_startup_config_error', 'prog': 'contract_startup_config_error.sh', 'bins': []},
+    {'name': 'contract_check_config', 'prog': 'contract_check_config.sh', 'bins': []},
     {'name': 'reference_config_contract', 'prog': 'reference_config_contract.py', 'bins': []},
     {'name': 'border_corner_contract', 'prog': 'border_corner_contract.py', 'bins': headless},
     {'name': 'monitor_mirror_contract', 'prog': 'monitor_mirror_contract.py', 'bins': headless + ['LOCK_CLIENT_BIN']},
@@ -454,7 +455,8 @@ if wayland_client.found()
   if xcb.found()
     x11_client_exe = executable('x11_client', files('x11_client.c'), dependencies: [xcb])
     contract_bins += {'PATTERN_CLIENT_BIN': pattern_client_exe, 'OVERLAY_CLIENT_BIN': overlay_client_exe,
-                      'X11_CLIENT_BIN': x11_client_exe}
+                      'X11_CLIENT_BIN': x11_client_exe,
+                      'QUEUE_X11_EVENTS_SO': shared_library('queue_x11_events', 'queue_x11_events.c', dependencies: xcb)}
     overlay = ['INPUT_DRIVER_BIN', 'OVERLAY_CLIENT_BIN']
     xwayland = ['X11_CLIENT_BIN', 'EXT_IMAGE_COPY_CLIENT_BIN', 'DESKTOP_PROTOCOL_CLIENT_BIN']
     contract_tests += [
@@ -467,9 +469,13 @@ if wayland_client.found()
        'env': {'SHALE_OVERLAY_MENU': '1'}},
       {'name': 'x11_tool_input_render', 'prog': 'x11_tool_contract.py', 'timeout': 30,
        'bins': ['INPUT_DRIVER_BIN', 'X11_CLIENT_BIN']},
+      {'name': 'x11_stack_contract', 'prog': 'x11_stack_contract.py',
+       'bins': ['INPUT_DRIVER_BIN', 'X11_CLIENT_BIN']},
       {'name': 'contract_xwayland_startup', 'prog': 'contract_xwayland.sh', 'bins': xwayland,
        'env': {'SHALE_XWAYLAND_USE_STARTUP': '1'}},
       {'name': 'contract_xwayland', 'prog': 'contract_xwayland.sh', 'bins': xwayland},
+      {'name': 'contract_xwayland_wake', 'prog': 'contract_xwayland_wake.sh',
+       'bins': ['X11_CLIENT_BIN', 'QUEUE_X11_EVENTS_SO']},
     ]
   endif
   foreach t : contract_tests

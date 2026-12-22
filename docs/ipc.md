@@ -221,7 +221,7 @@ consume them in tree order before normal insertion splits another window.
 | `-o`, `--reorder-desktops` | `NAME...` | reorder the existing ring |
 | `-s`, `--swap` | `SEL` | swap desktop rings between two monitors |
 | `-n`, `--rename` | `NAME` | rename the monitor |
-| `--mode` | `WxH@RATEHz` | set output mode (shale extension) |
+| `--mode` | `WxH[@RATE[Hz]]` | set output mode; takes the nearest advertised rate within 0.5 Hz, else tries a custom mode (shale extension) |
 | `--scale` | `FACTOR` | set output scale (shale extension) |
 | `--pos` | `X,Y` | set output position in the layout (shale extension) |
 | `--transform` | `VALUE` | set `normal`/`0`, `90`, `180`, `270`, `flipped`, `flipped-90`, `flipped-180`, or `flipped-270` |
@@ -448,13 +448,17 @@ Escape in a table and a session lock end a held repeat.
   "bindings": [{"combo": "super+j", "command": ["shalec", "easymotion"]},
                {"combo": "super+Left", "command": ["sh", "-c", "..."], "repeat_interval_ms": 30}],
   "monitors": [{"name": "desk-left", "desktops": ["1", "2", "3"]}],
-  "config_error": "init.lua:2: '=' expected near 'is'"
+  "config_error": "init.lua:2: config: unknown config key 'no_such.key'",
+  "config_errors": ["init.lua:2: config: unknown config key 'no_such.key'",
+                    "init.lua:9: bind('super+NotAKey'): unknown keysym 'NotAKey'"],
+  "config_error_count": 2
 }
 ```
 
 `tree` is the same object `query -T` would return for the focused
-desktop. `config_error` is the error of the last failed `init.lua` load (startup
-or reload), or `null` when the last load succeeded. The dump is for introspection and diffing only; shale cannot load
+desktop. `config_errors` lists what the last `init.lua` load (startup or reload) reported, in order:
+the first 32 errors; one over 511 bytes loses its middle, shown as `...`. `config_error_count` counts all of them. `config_error` is the first one, or
+`null` when the load had no error. A shell that connects after startup reads them here. The dump is for introspection and diffing only; shale cannot load
 it back.
 
 `config.monitors`/`config.desktops` key scoped config by the monitor's
@@ -713,17 +717,15 @@ JSON mode (`--json`), one object per line, same event set:
 {"event":"node_focus","monitor":"0x2","desktop":"0xa","node":"0x1c"}
 {"event":"node_presel","monitor":"0x2","desktop":"0xa","node":"0x1c","dir":"east","ratio":0.62}
 {"event":"node_state","monitor":"0x2","desktop":"0xa","node":"0x1c","state":"floating","value":true}
-{"event":"config_reload_error","error":"init.lua:12: attempt to call a nil value (global 'bnid')"}
+{"event":"config_reload_error","error":"init.lua:12: attempt to call global 'bnid' (a nil value)","errors":["init.lua:12: attempt to call global 'bnid' (a nil value)"],"error_count":1}
 {"event":"idle_state","state":"dim"}
 ```
 
-`config_reload_error` fires on a `SIGUSR1` reload whenever the candidate
-`init.lua` fails to parse or run; the previous Lua-owned config/rule/bind
-state is left completely untouched. It
-is not emitted for the initial startup load, since no IPC client can be
-subscribed yet at that point in startup. A user `init.lua` that fails at
-startup is rejected whole: shale starts on the built-in default, logs the
-error, and `wm -d` shows it as `config_error`.
+`config_reload_error` fires once for each `SIGUSR1` reload that reports an error. The bad items are
+skipped and the rest applies; after an error in `init.lua` itself the live state stays (see
+[load and reload](configuration-and-features.md#load-and-reload-behavior)). `error`, and the terse line, is the
+first error. `errors` lists the first 32 in order and `error_count` counts all. Startup sends no event, since
+no client can be subscribed yet: read `config_errors` in `wm -d`.
 
 No ordering guarantee is made *between* distinct event types emitted for
 the same logical change beyond what's documented per-event; `report`

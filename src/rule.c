@@ -109,7 +109,7 @@ static bool pattern_matches(const char *pattern, struct shale_toplevel *toplevel
 	return true;
 }
 
-static bool option_value(const char *options, char *out, size_t out_len, const char *key) {
+bool shale_rule_option_value(const char *options, char *out, size_t out_len, const char *key) {
 	char buf[512];
 	const char *safe_options = "";
 	if (options != NULL) {
@@ -128,7 +128,8 @@ static bool option_value(const char *options, char *out, size_t out_len, const c
 
 static bool options_have_state(const char *options, const char *state) {
 	char value[64];
-	return option_value(options, value, sizeof(value), "state") && strcmp(value, state) == 0;
+	return shale_rule_option_value(options, value, sizeof(value), "state") &&
+	       strcmp(value, state) == 0;
 }
 
 bool shale_rule_match_state(struct shale_server *server, struct shale_toplevel *toplevel,
@@ -148,7 +149,7 @@ bool shale_rule_match_option(struct shale_server *server, struct shale_toplevel 
 	struct shale_rule *rule;
 	wl_list_for_each(rule, &server->rules.rules, link) {
 		if (pattern_matches(rule->pattern, toplevel) &&
-		    option_value(rule->options, out, out_len, key)) {
+		    shale_rule_option_value(rule->options, out, out_len, key)) {
 			return true;
 		}
 	}
@@ -160,7 +161,7 @@ bool shale_rule_match_layer_option(struct shale_server *server, const char *name
 	struct shale_rule *rule;
 	wl_list_for_each(rule, &server->rules.rules, link) {
 		if (match_part((struct glob_subject){rule->pattern, namespace}) &&
-		    option_value(rule->options, out, out_len, key)) {
+		    shale_rule_option_value(rule->options, out, out_len, key)) {
 			return true;
 		}
 	}

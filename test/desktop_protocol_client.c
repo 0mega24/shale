@@ -2047,6 +2047,18 @@ int main(void) {
 			wp_viewport_set_destination(viewport, 100, 100);
 			wl_surface_commit(surface);
 			REQUIRE(wl_display_roundtrip(display) >= 0);
+			// gpui at a fractional scale: a buffer scale of 2, an odd-sized buffer and
+			// a destination but no source. The buffer scale has no effect on the size
+			// then.
+			struct wl_buffer *odd = make_buffer(101, 101);
+			wp_viewport_set_source(viewport, wl_fixed_from_int(-1),
+					       wl_fixed_from_int(-1), wl_fixed_from_int(-1),
+					       wl_fixed_from_int(-1));
+			wl_surface_set_buffer_scale(surface, 2);
+			wl_surface_attach(surface, odd, 0, 0);
+			wl_surface_commit(surface);
+			REQUIRE(wl_display_roundtrip(display) >= 0);
+			wl_surface_set_buffer_scale(surface, 1);
 			wp_viewport_destroy(viewport);
 			wl_surface_commit(surface);
 		} else if (!strcmp(command, "fractional-scale\n")) {

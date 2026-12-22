@@ -896,9 +896,15 @@ void shale_pointer_rebase(struct shale_server *server) {
 	    server->overview.phase != SHALE_OVERVIEW_HIDDEN) {
 		return;
 	}
-	double sx, sy;
+	double sx, sy, dx = 0, dy = 0;
 	struct shale_toplevel *toplevel;
-	pointer_enter_at_cursor(server, &sx, &sy, &toplevel);
+	/* The same surface gets no new enter, so tell it the new point, but not in a pointer lock.
+	 */
+	if (pointer_enter_at_cursor(server, &sx, &sy, &toplevel) &&
+	    shale_constraints_motion(server, &dx, &dy)) {
+		wlr_seat_pointer_notify_motion(server->seat, shale_now_msec(), sx, sy);
+		wlr_seat_pointer_notify_frame(server->seat);
+	}
 }
 
 /* Whether the pointer may change the focus, or the focus the pointer. */
@@ -993,8 +999,8 @@ static void process_cursor_motion(struct shale_server *server, uint32_t time,
 	double from_sx, from_sy;
 	struct wlr_surface *from_surface = NULL;
 	if (toplevel != NULL && toplevel != server->focused_toplevel &&
-	    pointer_focus_allowed(server) &&
 	    shale_config_get_bool(server, "focus_follows_pointer", false) &&
+	    pointer_focus_allowed(server) &&
 	    shale_desktop_toplevel_at(server, from.x, from.y, &from_surface, &from_sx, &from_sy) !=
 		toplevel) {
 		shale_pointer_follow(server, true);

@@ -170,17 +170,50 @@ to GitHub-hosted runners. The work is the epic "Public release" in bd.
 The owner's dotfiles set a key that the running shale did not know. The reload refused the whole
 config, and a start with it gave a session with no bindings, autostart or monitors. Decided: a bad item is
 reported and skipped, and the rest applies, on reload and at startup (shale-5zr). This replaces the
-all-or-nothing rule of shale-43k.1 and shale-453 when it lands.
+all-or-nothing rule of shale-43k.1 and shale-453. Implemented 2026-12-21 (shale-5zr): a skipped
+item keeps its live value on a reload, `wm -d` and `config_reload_error` list all errors, and only
+the 2 s deadline and a memory error reject a file whole. A reload runs the last good text of a module
+that broke. At startup an error in a module costs only that module, also in a call like
+`require("rules").setup()`, because the owner's `init.lua` is only such lines.
+Rule options (shale-5fs), animation curves (shale-pgk) and integer ranges (shale-iie) are checked in
+the same schema and reported the same way.
 
 The dotfiles and shale are locked apart, so the same error must also show before a deploy. A new
 flag loads a config folder with the real loader, prints each error and exits before the commit. It
-needs no display, so a Nix check can run it (shale-ggm).
+needs no display, so a Nix check can run it (shale-ggm). Implemented 2026-12-21: `os.execute` and
+`io.popen` do nothing in this mode, `os.exit` is an error, and names that need a real output are not
+checked.
+
+Added 2026-12-21 (shale-1hl): a `pcall` no longer hides a broken module, or a broken file of the config
+folder that `dofile` runs. Both are reported once, and the `pcall` still gets the error, so a config keeps
+its own fallback. In a reload a module that worked before runs its last good text instead. A module that
+is not found stays silent. A loop does too, except when it would cost the settings of a live module: then
+the reload is refused.
+
+### 2026-12-22: what a reload does to the live session (shale-8ex, first step)
+
+Every setting was measured in headless sessions: a reload with it, a reload without it, and a fresh start to
+compare with. The result is the table "What a reload changes at once" in
+`docs/configuration-and-features.md`. Thirteen gaps have an issue with a proposal; the owner picks which ones to
+close. New code without a relogin is not planned; `docs/design-notes.md` says what it would need.
 
 ### 2026-12-21: wlroots 0.20.3, no test retry (shale-e4q, shale-bf9.20, shale-t4k)
 
-wlroots 0.20.3 has the xwm association and map race fix. 72 runs of the six Xwayland tests on one
-machine: 10 first-try failures with 0.20.2, none with 0.20.3. The wrap and `flake.lock` move to
-0.20.3 and `test/x11_retry.sh` goes. No test gets a retry.
+wlroots 0.20.3 has a fix for the xwm association and map race. 72 runs of the six Xwayland tests on
+one machine: 10 first-try failures with 0.20.2, none with 0.20.3. The wrap and `flake.lock` move to
+0.20.3 and `test/x11_retry.sh` goes. No test gets a retry. Correction: 0.20.3 does not fix all of
+the race; see the next entry.
+
+### 2026-12-21: shale wakes the xwm after X traffic (shale-9yg)
+
+With 0.20.3, 13 and 16 of 72 clients that started Xwayland got no window. The xwm reads X events
+only when its socket is readable, but each reply and each flush can move events from the socket to
+the queue of xcb. The events then wait until other X traffic comes. The reads and flushes are in many
+places in wlroots, so shale does not follow each one: after a dispatch in which xcb read bytes, it
+sends the xwm an event for no window, and the xwm reads its queue. A flush can take this event too,
+so shale sends one more for new bytes until the event arrives in the xwm. An idle session sends
+nothing. Xwayland stays lazy. The rejected choice was to start Xwayland with the session: it then
+runs also when no X11 application does, and the same reads and flushes occur later too.
 
 ### 2026-12-13: a collapse merges grouped desktops into the fallback's (shale-y9w.17)
 

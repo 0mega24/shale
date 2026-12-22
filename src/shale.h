@@ -462,6 +462,15 @@ enum shale_event_type {
 	SHALE_EVENT_TYPE_COUNT,
 };
 
+#define SHALE_MAX_CONFIG_ERRORS 32
+
+/* What the last init.lua load reported, in order. text holds the first SHALE_MAX_CONFIG_ERRORS,
+ * count is all of them. */
+struct shale_config_errors {
+	char text[SHALE_MAX_CONFIG_ERRORS][512];
+	int count;
+};
+
 struct shale_event {
 	enum shale_event_type type;
 	uint32_t monitor_id;
@@ -476,6 +485,7 @@ struct shale_event {
 	bool bool_val;
 	char str_val[256];
 	const char *text; /* report or reload error; borrowed for the emit call, any length */
+	const struct shale_config_errors *errors; /* reload errors, borrowed like text */
 };
 
 struct shale_ipc_connection {
@@ -724,6 +734,9 @@ struct shale_server {
 	struct wlr_xwayland *xwayland;
 	struct wl_listener new_xwayland_surface;
 	struct wl_listener xwayland_ready;
+	struct wl_event_source *xwm_wake;
+	struct wl_event_source *xwayland_restack_idle;
+	uint64_t xwm_read;			   /* bytes that xcb had read at the last wake */
 	struct wlr_output_layout *xwayland_layout; /* output_layout moved to start at 0,0 */
 	struct wlr_xdg_output_manager_v1 *xwayland_xdg_output_manager; /* Xwayland's only */
 	struct wl_listener xwayland_layout_change;
@@ -776,7 +789,7 @@ struct shale_server {
 	bool animation_tick_valid;
 	bool animation_tick_any_active;
 	bool autostart_ran;
-	char config_error[512]; /* last failed init.lua load, "" after a good one (wm -d) */
+	struct shale_config_errors config_errors; /* wm -d, config_reload_error */
 	bool session_listener_attached;
 
 	struct shale_config config;
@@ -794,6 +807,8 @@ struct shale_server {
 	struct wl_list monitor_roles;
 	struct wl_list workspace_groups;
 	struct wl_list autostart_commands;
+	struct wl_list lua_modules;
+	bool builtin_binds; /* no bind() applied: the Lua-owned binds are the built-in ones */
 
 	struct shale_idle_state idle;
 
@@ -1140,6 +1155,8 @@ void shale_output_set_power(struct shale_output *output, bool enabled);
 bool shale_output_power_tick(struct shale_output *output, uint32_t now);
 bool shale_output_configure(struct shale_server *server, struct shale_output *output,
 			    const struct shale_output_config *config, char *err, size_t errlen);
+/* "WxH", "WxH@RATE" or "WxH@RATEHz". On failure config is not changed. */
+bool shale_output_parse_mode(const char *text, struct shale_output_config *config);
 bool shale_output_configure_many(struct shale_server *server, struct shale_output **outputs,
 				 const struct shale_output_config *configs, size_t count, char *err,
 				 size_t errlen);
@@ -1304,8 +1321,7 @@ enum shale_monitor_profile_field {
 struct shale_monitor_profile_value {
 	enum shale_monitor_profile_field field;
 	int x, y;
-	int width, height;
-	double refresh_hz;
+	int width, height, refresh_mhz;
 	double scale;
 	enum wl_output_transform transform;
 	bool enabled;
@@ -1317,6 +1333,10 @@ struct shale_monitor_profile_value {
 };
 void shale_monitor_profile_add(struct shale_server *server, const char *identity,
 			       const struct shale_monitor_profile_value *value);
+/* The stored value with the field (and the key, for MON_PROFILE_CONFIG) of want, or NULL. */
+const struct shale_monitor_profile_value *
+shale_monitor_profile_find(struct shale_server *server, const char *identity,
+			   const struct shale_monitor_profile_value *want);
 bool shale_monitor_profile_apply(struct shale_server *server, struct shale_monitor *m, char *err,
 				 size_t errlen);
 bool shale_monitor_profile_apply_resume(struct shale_server *server, struct shale_monitor *m,
@@ -1451,6 +1471,9 @@ void shale_toplevel_start_hide_animation(struct shale_toplevel *toplevel,
 					 void *user_data);
 bool shale_toplevel_hiding(struct shale_toplevel *toplevel);
 void shale_toplevel_set_visible(struct shale_toplevel *toplevel, bool visible);
+/* Shows or hides the window in the scene at once, without an animation. */
+void shale_toplevel_set_enabled(struct shale_toplevel *toplevel, bool enabled);
+struct wlr_scene *shale_capture_scene_create(void);
 struct shale_desktop *shale_toplevel_config_desktop(struct shale_toplevel *toplevel);
 uint32_t shale_now_msec(void);
 /* Raw progress 0..1: 1.0 once the duration ends, and for an inactive or zero-length state. */
@@ -1724,6 +1747,9 @@ bool shale_bindings_add_lua(struct shale_server *server, const char *combo, char
 			    char *err, size_t errlen);
 bool shale_bindings_remove(struct shale_server *server, const char *combo);
 struct shale_binding *shale_bindings_find(struct shale_server *server, const char *combo);
+/* True when combo and a binding that Lua does not own have the same keys, or one starts the
+ * chain of the other: the shorter one would hide the longer one. */
+bool shale_bindings_shadow_ipc(struct shale_server *server, const char *combo);
 void shale_bindings_remove_all(struct shale_server *server);
 void shale_bindings_remove_lua_owned(struct shale_server *server);
 char *shale_bindings_list(struct shale_server *server);
@@ -1774,6 +1800,7 @@ const char *shale_config_get(struct shale_server *server, const char *key);
 /* Checks key and value against the config schema. False with a message in err when the key is
  * unknown or the value does not fit its type. Every config write calls it. */
 bool shale_config_check(struct shale_config_kv kv, char *err, size_t errlen);
+bool shale_rule_option_check(struct shale_config_kv kv, char *err, size_t errlen);
 bool shale_config_set(struct shale_server *server, const char *key, const char *value);
 bool shale_config_set_lua(struct shale_server *server, const char *key, const char *value);
 /* Reapplies what a config write touches. A NULL key means that any key may have changed. */
@@ -1814,6 +1841,7 @@ uint32_t shale_rule_add_lua(struct shale_server *server, const char *pattern, co
 bool shale_rule_remove(struct shale_server *server, uint32_t index);
 void shale_rule_remove_all(struct shale_server *server);
 void shale_rule_remove_lua_owned(struct shale_server *server);
+bool shale_rule_option_value(const char *options, char *out, size_t out_len, const char *key);
 bool shale_rule_match_state(struct shale_server *server, struct shale_toplevel *toplevel,
 			    const char *state);
 bool shale_rule_match_option(struct shale_server *server, struct shale_toplevel *toplevel,
@@ -1822,12 +1850,18 @@ bool shale_rule_match_layer_option(struct shale_server *server, const char *name
 				   const char *key, char *out, size_t out_len);
 
 bool shale_xwayland_update(struct shale_server *server);
+/* Call after a change of the window order or of which windows show. When the current event is done,
+ * X gets the order of the scene; nothing is sent when it has it. */
+void shale_xwayland_restack(struct shale_server *server);
 void shale_xwayland_set_root_cursor(struct shale_server *server);
 void shale_xwayland_finish(struct shale_server *server);
 
 void shale_lua_init(struct shale_server *server);
 void shale_lua_finish(struct shale_server *server);
 bool shale_lua_reload(struct shale_server *server);
+/* shale --check-config: path is a config directory, a file, or NULL for the normal places. Prints
+ * each error on stderr and returns the exit status. */
+int shale_lua_check(const char *path);
 void shale_autostart_run(struct shale_server *server);
 
 void shale_idle_init(struct shale_server *server);

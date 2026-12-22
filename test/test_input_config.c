@@ -53,6 +53,10 @@ int main(void) {
 	xkb_mod_index_t num = xkb_keymap_mod_get_index(third.keymap, XKB_MOD_NAME_NUM);
 	assert(num != XKB_MOD_INVALID && (third.modifiers.locked & (1u << num)));
 	assert(!(first.modifiers.locked & (1u << num)));
+	// A reload sets the keymap again: each keyboard keeps its own locks.
+	assert(shale_input_reconfigure(&server));
+	assert(third.modifiers.locked & (1u << num));
+	assert(!(first.modifiers.locked & (1u << num)));
 	wlr_keyboard_finish(&third);
 	wlr_keyboard_finish(&second);
 	assert(wlr_seat_get_keyboard(server.seat) == &first);

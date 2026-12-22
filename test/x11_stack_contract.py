@@ -1,0 +1,148 @@
+#!/usr/bin/env python3
+"""The X server has the windows in the order that the screen shows, so a click goes to the window that
+is seen (shale-19l, shale-fzi).
+
+Each X11 window has its own colour. After each change the colours of a capture are compared with the
+top X window at the same points: first the two reviewed cases with a real click, then a random walk.
+"""
+import json
+import os
+import random
+import subprocess
+import sys
+from desktop_session import DesktopSession, wait_until
+try:
+    import PIL  # noqa: F401 -- DesktopSession.capture needs Pillow
+except ImportError:
+    print('SKIP: Pillow (python-pillow) is not installed')
+    raise SystemExit(77)
+
+SEED, STEPS = int(os.environ.get('SHALE_STACK_SEED', '19')), int(os.environ.get('SHALE_STACK_STEPS', '80'))
+WIDTH, HEIGHT, BORDER = 1280, 720, 2
+STILL = 'profile("still", {' + ', '.join(
+    '%s = {duration_ms = 0}' % kind for kind in ('open', 'show', 'hide', 'close', 'geometry')) + '})\n'
+session = DesktopSession(STILL + 'config("animation.profile", "still")\nconfig("border_width", %d)\n'
+                         'config("window_gap", 0)\nconfig("corner.radius", 0)\n' % BORDER)
+session.env['WLR_HEADLESS_OUTPUTS'] = '1'
+logs, xids, nodes, colors = {}, {}, {}, {}
+
+
+def ipc(*args):
+    """Runs a command; the walk also tries some that the state does not allow."""
+    subprocess.run([session.env['SHALEC_BIN'], *map(str, args)], env=session.env, capture_output=True)
+
+
+def windows():
+    return {w['title']: w for w in json.loads(session.ipc('query', '--windows'))}
+
+
+def spawn(name):
+    colors[name] = (40 * len(colors) + 40, 200, 90)
+    red, green, blue = colors[name]
+    _, logs[name] = session.start([session.env['X11_CLIENT_BIN'], 'name', name, 'color',
+                                   str(red << 16 | green << 8 | blue), 'map', *['press'] * 9], name)
+    session.wait(lambda: name in windows())
+    nodes[name] = windows()[name]['id']
+    xids[logs[name].read_text().split()[1]] = name
+
+
+def place(name, x, y, width, height):
+    """Makes the window a float with this content box."""
+    ipc('node', nodes[name], '-t', 'floating')
+    box = windows()[name]['rectangle']
+    ipc('node', nodes[name], '-v', x - box['x'], y - box['y'])
+    ipc('node', nodes[name], '-z', 'right', width - box['width'], 0)
+    ipc('node', nodes[name], '-z', 'bottom', 0, height - box['height'])
+
+
+def differences():
+    """The points where the window on the screen is not the top X window."""
+    image = session.capture('stack')
+    out = subprocess.check_output([session.env['X11_CLIENT_BIN'], 'stack'], env=session.env, text=True)
+    stack = [line.split()[1:] for line in out.splitlines() if line.startswith('stack')]
+    stack = [(xids[xid], *map(int, box)) for xid, *box in stack if xid in xids]
+    names, wrong = {color: name for name, color in colors.items()}, []
+    for x in range(15, WIDTH, 30):
+        for y in range(15, HEIGHT, 30):
+            seen = names.get(image.getpixel((x, y)))
+            top = [name for name, bx, by, bw, bh in stack if bx <= x < bx + bw and by <= y < by + bh]
+            if seen and top[-1:] != [seen]:
+                wrong.append((x, y, seen, top[-1:]))
+    return wrong
+
+
+def same_order(what):
+    last = []
+    try:
+        wait_until(lambda: last.append(differences()) or not last[-1], 2)
+    except AssertionError:
+        print('FAIL: %s: %d points differ, x, y, on the screen, in X: %s' %
+              (what, len(last[-1]), last[-1][:3]), file=sys.stderr)
+        return False
+    return True
+
+
+def click(what, name, x, y):
+    """A click at x, y gets to the window."""
+    before = {n: log.read_text().count('press ') for n, log in logs.items()}
+    session.input(f'move {x} {y} {WIDTH} {HEIGHT}')
+    session.input('button 1', settle=0)
+    session.input('button 0', settle=0)
+
+    def got():
+        return [n for n, log in logs.items() if log.read_text().count('press ') > before[n]]
+    wait_until(got, 5, what)
+    if got() != [name]:
+        print(f'FAIL: {what}: the click went to {got()}, not to {name}', file=sys.stderr)
+    return got() == [name]
+
+
+def step(rng):
+    name = rng.choice(list(nodes))
+    node = ('node', nodes[name])
+    # hidden=off also shows a window of a hidden desktop, with an old buffer: not for this test.
+    shown = windows()[name]['desktop']['name'] == session.ipc('query', '-d', 'focused', '-D').strip()
+    return rng.choice((
+        (*node, '-f'), (*node, '-f'),
+        (*node, '-v', rng.randrange(-200, 200), rng.randrange(-150, 150)),
+        (*node, '-z', rng.choice(('left', 'right')), rng.randrange(-90, 90), 0),
+        (*node, '-l', rng.choice(('below', 'normal', 'above'))),
+        (*node, '-t', rng.choice(('floating', 'floating', 'tiled', 'fullscreen'))),
+        (*node, '-g', 'hidden') if shown else (*node, '-f'),
+        (*node, '-d', rng.choice(('one', 'two'))),
+        ('desktop', '-f', rng.choice(('one', 'one', 'two'))),
+    ))
+
+
+ok = True
+with session:
+    ipc('monitor', '-d', 'one', 'two')
+    for title in 'TNDA':
+        spawn(title)
+    place('D', 540, 400, 200, 150)
+    place('A', 540, 100, 200, 150)
+    ipc('node', nodes['D'], '-v', 20, 0)
+    ipc('node', nodes['T'], '-z', 'right', -30, 0)
+    ipc('node', nodes['A'], '-f')
+    ok &= click('a float over two tiles', 'A', 570, 170)
+    ok &= same_order('a float over two tiles')
+    # C covers B and the window above, B does not touch that window.
+    spawn('B')
+    spawn('C')
+    place('B', 100, 300, 200, 200)
+    place('C', 200, 300, 300, 200)
+    ipc('node', nodes['A'], '-l', 'above')
+    place('A', 450, 300, 200, 150)
+    ipc('node', nodes['B'], '-f')
+    ipc('node', nodes['C'], '-f')
+    ok &= click('a float under a window above', 'C', 250, 400)
+    ok &= same_order('a float under a window above')
+    rng = random.Random(SEED)
+    wrong = 0
+    for i in range(STEPS):
+        command = step(rng)
+        ipc(*command)
+        wrong += not same_order(f'step {i}: {" ".join(map(str, command))}')
+    print(f'random walk, seed {SEED}: {wrong} of {STEPS} steps wrong')
+
+assert ok and not wrong

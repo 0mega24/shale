@@ -351,6 +351,28 @@ struct shale_binding *shale_bindings_find(struct shale_server *server, const cha
 	return NULL;
 }
 
+bool shale_bindings_shadow_ipc(struct shale_server *server, const char *combo) {
+	struct shale_binding key;
+	char err[128];
+	if (!parse_combo(combo, &key, err, sizeof(err))) {
+		return false;
+	}
+	struct shale_binding *b;
+	wl_list_for_each(b, &server->hkd.bindings, link) {
+		int n = b->chord_count < key.chord_count ? b->chord_count : key.chord_count;
+		int i = 0;
+		while (i < n && b->chords[i].keysym == key.chords[i].keysym &&
+		       b->chords[i].modifiers == key.chords[i].modifiers &&
+		       ((b->chords[i].flags ^ key.chords[i].flags) & CHORD_RELEASE) == 0) {
+			i++;
+		}
+		if (i == n && !b->from_lua) {
+			return true;
+		}
+	}
+	return false;
+}
+
 bool shale_bindings_remove(struct shale_server *server, const char *combo) {
 	struct shale_binding *b;
 	wl_list_for_each(b, &server->hkd.bindings, link) {

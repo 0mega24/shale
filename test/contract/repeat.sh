@@ -1,6 +1,6 @@
 # Binding repeat subject (shale-43k.6): per-binding repeat inherits the global bindings.repeat_*
-# values at fire time, a binding can override one or both or disable repeat, a bad Lua value
-# rejects the whole reload, and any key release, Escape or a session lock ends a held repeat.
+# values at fire time, a binding can override one or both or disable repeat, a bad Lua option is
+# skipped and its binding stays, and any key release, Escape or a session lock ends a held repeat.
 # The virtual keyboard sends no key repeat of its own, so each extra line is a compositor repeat.
 
 REPEAT_OUT="$XDG_RUNTIME_DIR/repeat.out"
@@ -74,7 +74,7 @@ expect_fires "local disable" "$KEY_F9" 1 1
 expect_fail "repeat: negative --repeat-delay" \
 	"$SHALEC_BIN" wm --bind F9 --repeat-delay -1 -- sh -c "$mark"
 
-# Lua: the same fields, repeats=false, and a rejected candidate on a bad value.
+# Lua: the same fields, repeats=false, and a bad option that costs only itself.
 reload_and_wait_bind() {
 	printf '%b' "$1" >"$REPEAT_INIT"
 	kill -USR1 "$SHALE_PID"
@@ -88,14 +88,16 @@ wait_until "repeat: lua bind F10 not applied" 5 f10_bound
 expect_fires "lua repeats=false" "$KEY_F10" 1 1
 reload_and_wait_bind "bind(\"F10\", \"$mark\", {repeat_interval_ms=50})\n"
 expect_fires "lua inherits global delay" "$KEY_F10" 4 20
+bad_index=1
 for bad in '{repeat_delay_ms=-1}' '{repeat_interval_ms="x"}' '{repeats="no"}' '{["repeat"]=false}' '{repeat_dealy_ms=5}' \
 	'{repeat_delay_ms=1.5}' '"fast"'; do
-	reload_and_wait_bind "config(\"easymotion.font\", \"repeat-bad\")\nbind(\"F10\", \"true\", $bad)\n"
-	sleep 0.2 # the reload runs on the event loop; query -M above already waited for it
-	[ "$("$SHALEC_BIN" config easymotion.font)" != "repeat-bad" ] ||
-		fail "repeat: lua $bad was applied"
-	"$SHALEC_BIN" wm --binds | grep -q "^F10 -- /bin/sh -c $mark" ||
-		fail "repeat: lua $bad dropped the old binding"
+	reload_and_wait_bind "bind(\"F10\", \"echo $bad_index\", $bad)\n"
+	f10_has_command() {
+		"$SHALEC_BIN" wm --binds | grep -q "^F10 -- /bin/sh -c echo $bad_index\$"
+	}
+	wait_until "repeat: lua $bad cost the binding" 5 f10_has_command
+	"$SHALEC_BIN" wm -d | grep -q '"config_error_count":1' || fail "repeat: lua $bad was not reported"
+	bad_index=$((bad_index + 1))
 done
 printf -- '-- empty\n' >"$REPEAT_INIT"
 kill -USR1 "$SHALE_PID"

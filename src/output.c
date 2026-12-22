@@ -2,6 +2,7 @@
 #include <wlr/backend/drm.h>
 #include <wlr/backend/headless.h>
 #include <wlr/types/wlr_tearing_control_v1.h>
+#include <limits.h>
 #include <stdlib.h>
 #include <string.h>
 #include <time.h>
@@ -402,6 +403,55 @@ void shale_output_sync_configuration(struct shale_server *server, struct shale_o
 	bind_enabled_output(server, output, has_position, x, y);
 }
 
+/* The advertised mode for a request: the nearest rate within 0.5 Hz (a "120 Hz" mode is often
+ * 119.88 or 119.999). Without a rate the preferred mode, then the highest rate. */
+static struct wlr_output_mode *find_mode(struct wlr_output *output,
+					 const struct shale_output_config *config) {
+	struct wlr_output_mode *mode, *match = NULL;
+	wl_list_for_each(mode, &output->modes, link) {
+		if (mode->width != config->width || mode->height != config->height) {
+			continue;
+		}
+		if (config->refresh_mhz > 0) {
+			int off = abs(mode->refresh - config->refresh_mhz);
+			if (off <= 500 &&
+			    (match == NULL || off < abs(match->refresh - config->refresh_mhz))) {
+				match = mode;
+			}
+		} else if (match == NULL || (mode->preferred && !match->preferred) ||
+			   (mode->preferred == match->preferred &&
+			    mode->refresh > match->refresh)) {
+			match = mode;
+		}
+	}
+	return match;
+}
+
+bool shale_output_parse_mode(const char *text, struct shale_output_config *config) {
+	int width, height, end = 0;
+	double rate = 0;
+	if (sscanf(text, "%dx%d%n", &width, &height, &end) != 2 || width <= 0 || height <= 0) {
+		return false;
+	}
+	text += end;
+	if (*text == '@') {
+		if (sscanf(text + 1, "%lf%n", &rate, &end) != 1 || !isfinite(rate) ||
+		    rate < 0.001 || rate > INT_MAX / 1000.0) {
+			return false;
+		}
+		text += 1 + end;
+		text += strcmp(text, "Hz") == 0 ? 2 : 0;
+	}
+	if (*text != '\0') {
+		return false;
+	}
+	config->has_mode = true;
+	config->width = width;
+	config->height = height;
+	config->refresh_mhz = (int)lround(rate * 1000);
+	return true;
+}
+
 bool shale_output_configure(struct shale_server *server, struct shale_output *output,
 			    const struct shale_output_config *config, char *err, size_t errlen) {
 	struct shale_output *outputs[] = {output};
@@ -457,22 +507,7 @@ bool shale_output_configure_many(struct shale_server *server, struct shale_outpu
 			wlr_output_state_set_enabled(&state->base, config->enabled);
 		}
 		if (enabled && config->has_mode) {
-			struct wlr_output_mode *mode, *match = NULL;
-			wl_list_for_each(mode, &state->output->modes, link) {
-				if (mode->width != config->width ||
-				    mode->height != config->height ||
-				    (config->refresh_mhz > 0 &&
-				     mode->refresh != config->refresh_mhz)) {
-					continue;
-				}
-				/* Without refresh, prefer the preferred mode,
-				 * then the highest advertised refresh. */
-				if (match == NULL || (mode->preferred && !match->preferred) ||
-				    (mode->preferred == match->preferred &&
-				     mode->refresh > match->refresh)) {
-					match = mode;
-				}
-			}
+			struct wlr_output_mode *match = find_mode(state->output, config);
 			if (match != NULL) {
 				wlr_output_state_set_mode(&state->base, match);
 			} else {

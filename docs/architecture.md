@@ -81,6 +81,12 @@ icons. `shale_scene_restack` enforces this order. It is reasserted on focus
 change, relayout, state/layer change, layer-shell commit/map/unmap,
 session-lock map, and `node -A`.
 
+Xwayland sends a click to the top X window at that point, so X must have the
+same order. SceneFX's own X restack is off, because it orders only windows that
+overlap inside a damaged region. `shale_xwayland_restack` compares the scene with
+the X stack once after each event that changes the order or the visible windows,
+and moves only the windows that are out of place.
+
 ## Writes are point mutations, not repaints
 
 The scene graph is retained-mode. Focusing a node doesn't repaint — it
@@ -252,11 +258,11 @@ Key bindings: `src/keybind.c`'s bind table is populated either directly over IPC
   — there is no persistent VM held on `shale_server` between reloads.
 - `bind()`/`rule()`/`config()`/`config_for()` never touch the live
   config/rule/bind stores while the script is evaluating; they append to a
-  `struct shale_lua_pending` staging list instead. Only once the whole
-  script returns from `lua_pcall` without error does
-  `apply_pending()` clear prior Lua-owned state and commit the staged
-  state in one pass — a mid-script error therefore leaves zero
-  partially-applied state.
+  `struct shale_lua_pending` staging list instead. Each API call runs in its own
+  `lua_pcall` (`l_api`): an error in it is reported and only that item is skipped.
+  After the script ends, `resolve_pending()` stages the live values of skipped
+  items and does the checks that need the whole file, then `apply_pending()` clears
+  prior Lua-owned state and commits the staged state in one pass.
 - Provenance: `shale_config_entry`/`shale_binding`/`shale_rule` each carry
   a `bool from_lua`. Anything set directly through `shalec` (IPC) is
   `from_lua == false` and survives a Lua reload untouched;
@@ -265,15 +271,16 @@ Key bindings: `src/keybind.c`'s bind table is populated either directly over IPC
   entries.
 - Startup load order: `$XDG_CONFIG_HOME/shale/init.lua` (or
   `~/.config/shale/init.lua`) → `/etc/xdg/shale/init.lua` → a compiled-in
-  default `init.lua` string in `config_lua.c`. Each failure is logged to
-  `WLR_ERROR` and kept in `server->config_error` (`wm -d`); a failed user file
-  goes straight to the built-in default, other failures fall through to the next; there is no meson `install()`
+  default `init.lua` string in `config_lua.c`. Errors are logged and kept in
+  `server->config_errors` (`wm -d`). The built-in string runs when no file exists, when the load hit
+  the deadline or ran out of memory, and when it staged no bind; there is no meson `install()`
   target yet, so the `/etc/xdg` path only ever resolves on a system that
   ships one out of band.
 - `SIGUSR1` reload only retries the user's own `init.lua` — no fallback to
-  `/etc/xdg` or the built-in default, since those are strictly a
-  first-load safety net. A parse/runtime error emits `config_reload_error`
-  over IPC and logs to stderr; the live state is untouched.
+  `/etc/xdg`, since that is strictly a first-load safety net. The built-in binds are added when the
+  load staged none. `server->lua_modules` keeps the source of each module of the applied config; a
+  reload runs it when the file does not load. A reload with errors emits one `config_reload_error`; an
+  error in `init.lua` itself leaves the live state untouched.
 - Crash isolation: every Lua evaluation runs inside `lua_pcall`, so a
   script error (or `error()` call) is a normal Lua error return, never a
   C-level panic into the compositor.

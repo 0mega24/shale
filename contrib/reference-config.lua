@@ -6,7 +6,7 @@
 
 config({
     -- general
-    -- integer px: Window and feedback border width; non-positive hides the border
+    -- integer px: Window and feedback border width; `0` hides the border
     ["border_width"] = 2,
     -- boolean: Remove borders in monocle
     ["borderless_monocle"] = true,
@@ -80,7 +80,7 @@ config({
     ["bindings.chain_timeout_ms"] = 1000,
     -- integer ms: Key-repeat initial delay; disabled by default, positive enables repeat globally
     ["bindings.repeat_delay_ms"] = 0,
-    -- integer ms: Repeat interval; non-positive disables repeat
+    -- integer ms: Repeat interval; `0` disables repeat
     ["bindings.repeat_interval_ms"] = 40,
 
     -- blur
@@ -116,7 +116,7 @@ config({
     -- corner
     -- color: Reserved: inert since the SDF pass replaced scene masks; kept so existing configs load
     ["corner.mask_color"] = "#00000000",
-    -- integer px: Rounded-corner radius; negative becomes zero
+    -- integer px: Rounded-corner radius; `0` gives square corners
     ["corner.radius"] = 0,
     -- boolean: Prefer the GLES2 SDF corner visual path
     ["corner.sdf.enabled"] = false,
