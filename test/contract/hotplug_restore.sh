@@ -75,14 +75,14 @@ print({x["name"]: x for x in json.load(sys.stdin)}["restore-side"]["status"])
 	add_monitor
 	hr_check "profile pos and desktops" s2 b3
 
-	# shale-y9w.13: base shows the focused guest s2 when side returns showing s1. Base shows its
-	# own desktop next to s2 again; the focus does not stay on the window that goes home hidden.
+	# shale-y9w.13: base shows the focused guest s2 when side returns showing s1. Base shows b2
+	# again, which it showed before s2; the focus does not stay on the window that goes home hidden.
 	"$SHALEC_BIN" desktop -f "$hr_side/s1" || fail "hotplug_restore: focus side/s1 failed"
 	"$SHALEC_BIN" desktop -f "$hr_base/b2" || fail "hotplug_restore: focus base/b2 failed"
 	remove_monitor
 	"$SHALEC_BIN" desktop -f "$hr_base/s2" || fail "hotplug_restore: show s2 on base failed"
 	add_monitor
-	hr_check "focused guest" s1 b3
+	hr_check "focused guest" s1 b2
 	hr_focus_ok() {
 		"$SHALEC_BIN" query --windows | python3 -c '
 import json, sys

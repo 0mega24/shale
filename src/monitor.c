@@ -387,7 +387,23 @@ static bool require_empty_desktop(struct shale_server *server, const struct shal
 	return empty;
 }
 
+/* The desktop m shows when d leaves it: the last one it showed, else the ring neighbour. */
+static struct shale_desktop *desktop_after(struct shale_monitor *m, struct shale_desktop *d) {
+	struct shale_desktop *best = d->prev != NULL ? d->prev : d->next;
+	uint64_t seq = 0;
+	for (struct shale_desktop *c = m->desk_head; c != NULL; c = c->next) {
+		if (c != d && c->left_on == m->id && c->left_seq > seq) {
+			best = c;
+			seq = c->left_seq;
+		}
+	}
+	return best;
+}
+
 static void unlink_desktop(struct shale_monitor *m, struct shale_desktop *d) {
+	if (m->desk == d) {
+		m->desk = desktop_after(m, d);
+	}
 	if (d->prev != NULL) {
 		d->prev->next = d->next;
 	} else {
@@ -397,12 +413,6 @@ static void unlink_desktop(struct shale_monitor *m, struct shale_desktop *d) {
 		d->next->prev = d->prev;
 	} else {
 		m->desk_tail = d->prev;
-	}
-	if (m->desk == d) {
-		m->desk = d->next;
-		if (d->prev != NULL) {
-			m->desk = d->prev;
-		}
 	}
 	d->prev = NULL;
 	d->next = NULL;
@@ -1011,6 +1021,8 @@ bool shale_desktop_focus(struct shale_server *server, struct shale_desktop *d) {
 	}
 	if (m->desk != NULL) {
 		set_desktop_visible(server, m->desk, false);
+		m->desk->left_seq = ++server->desktop_switches;
+		m->desk->left_on = m->id;
 	}
 	m->desk = d;
 	set_desktop_visible(server, d, true);
@@ -1041,10 +1053,7 @@ bool shale_desktop_move_to_monitor(struct shale_server *server, struct shale_des
 
 	bool was_focused_monitor = server->mon == src;
 	bool was_active = src->desk == d;
-	struct shale_desktop *fallback = d->next;
-	if (d->prev != NULL) {
-		fallback = d->prev;
-	}
+	struct shale_desktop *fallback = desktop_after(src, d);
 
 	if (d->prev != NULL) {
 		d->prev->next = d->next;
@@ -1197,11 +1206,7 @@ bool shale_desktop_remove(struct shale_server *server, struct shale_desktop *d, 
 		return false;
 	}
 	if (m->desk == d) {
-		struct shale_desktop *fallback = d->next;
-		if (d->prev != NULL) {
-			fallback = d->prev;
-		}
-		shale_desktop_focus(server, fallback);
+		shale_desktop_focus(server, desktop_after(m, d));
 	}
 	unlink_desktop(m, d);
 	free(d);

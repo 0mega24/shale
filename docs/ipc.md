@@ -196,11 +196,11 @@ own BSP tree.
 |---|---|---|
 | `-f`, `--focus` | `[SEL]` | focus a desktop |
 | `-a`, `--activate` | `[SEL]` | activate without changing focus history |
-| `-m`, `--to-monitor` | `MONITOR_SEL` | move the desktop (and its tree) to a monitor |
+| `-m`, `--to-monitor` | `MONITOR_SEL` | move the desktop (and its tree) to a monitor; the source monitor then shows the desktop it showed before |
 | `-s`, `--swap` | `SEL` | swap two desktops, trees included |
 | `-l`, `--layout` | `tiled\|monocle\|next\|prev` | set the desktop's layout mode, or cycle it |
 | `-n`, `--rename` | `NAME` | rename the desktop |
-| `-r`, `--remove` | | remove the desktop if it's empty |
+| `-r`, `--remove` | | remove the desktop if it's empty; its monitor then shows the desktop it showed before |
 | `-R`, `--reset` | | reset the desktop's tree to a single empty leaf |
 | `--add-void` | `[NODE_SEL]` | add a persistent empty layout region to the desktop, splitting the selected node or the focused leaf |
 

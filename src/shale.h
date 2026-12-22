@@ -343,7 +343,9 @@ struct shale_desktop {
 	struct shale_monitor *monitor;
 	struct shale_desktop *prev;
 	struct shale_desktop *next;
-	char role[64]; /* empty = not part of a role's ring */
+	uint64_t left_seq; /* order of the last switch away from it; 0 = none */
+	uint32_t left_on;  /* id of the monitor of that switch */
+	char role[64];	   /* empty = not part of a role's ring */
 
 	/* While a guest: the identity of the monitor that owns it. Empty at home. */
 	char home[256];
@@ -761,6 +763,7 @@ struct shale_server {
 	struct shale_monitor *mon;
 	struct shale_monitor *mon_head;
 	struct shale_monitor *mon_tail;
+	uint64_t desktop_switches;
 	uint32_t primary_monitor_id; /* last published primary, 0 = none */
 	uint32_t next_node_id;
 	uint32_t next_desktop_id;
