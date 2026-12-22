@@ -177,7 +177,9 @@ desktop tagged before keeps its first home through a chained unplug. A window th
 merged into another desktop does the same with its own tag (`home` of the node), as long as its role
 exists and is collapsed. So a window that is alone on its desktop waits on the laptop for its own
 output, and one that shares the desktop goes along with the others. A permanent move
-(`move_to_fallback`) does not tag.
+(`move_to_fallback`) does not tag. A handover marks each desktop as a `guest`, until it comes home or is
+reclaimed; the role tag is only the key for `group -m` and stays after that. A desktop whose `home` is the
+monitor it is on is no guest: after zero outputs an output takes its own desktops from a placeholder.
 
 When a monitor with the same identity returns (`shale_monitor_restore_home`), every desktop whose
 `home` is that identity moves back in ring order, and the one with `home_visible` becomes its
@@ -186,10 +188,10 @@ ones); a desktop with windows stays. A monitor whose visible desktop leaves (a g
 `desktop -m`, `desktop -r`) shows the desktop it showed last before that, else the ring neighbour
 (`desktop_after`). That history belongs to the ring, not to the monitor id: a monitor swap takes it
 along, and a returning monitor gets its old ring back from its guests (`home_ring`).
-After that the `desktop` list of its profile applies, if it changed since the output got it last
+After that a collapse role gets its merged windows back by desktop name, and then the `desktop` list of its profile applies, if it changed since the output got it last
 (`server->applied_desktops`, by identity, because the monitor is freed at unplug). A new monitor that takes
 no guests back gets the list in any case.
-The last step is `shale_refocus` (see Focus Rules). A collapse role ends here too, so a
+The last step is `shale_refocus` (see Focus Rules). The collapse ends here, so a
 chained collapse returns each desktop to its own monitor and not to a recorded monitor id.
 
 ## Monitor Roles and the Last Output

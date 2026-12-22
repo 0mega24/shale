@@ -347,6 +347,8 @@ struct shale_desktop {
 	uint32_t left_on;  /* ring of the monitor of that switch */
 	char role[64];	   /* empty = not part of a role's ring */
 
+	bool guest; /* came with the ring of another monitor; see shale_desktop_is_guest() */
+
 	/* While a guest: the identity of the monitor that owns it. Empty at home. */
 	char home[256];
 
@@ -1258,7 +1260,7 @@ struct shale_desktop *shale_monitor_add_desktop(struct shale_server *server,
 struct shale_monitor *shale_monitor_bind_output(struct shale_server *server,
 						struct shale_output *output, const char *name,
 						struct wlr_box rect);
-/* d belongs to an unplugged output or to another role, not to the ring of its monitor. */
+/* d came from an unplugged output and waits for its return or a reclaim. */
 bool shale_desktop_is_guest(const struct shale_desktop *d);
 /* Matches the ring by name. Windows of a desktop that is not in names go to the one before it. */
 void shale_monitor_apply_desktop_list(struct shale_server *server, struct shale_monitor *m,

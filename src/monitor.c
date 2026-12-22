@@ -483,7 +483,8 @@ bool shale_monitor_reset_desktops(struct shale_server *server, struct shale_moni
 }
 
 bool shale_desktop_is_guest(const struct shale_desktop *d) {
-	return d->home[0] != '\0' || (d->role[0] != '\0' && strcmp(d->role, d->monitor->role) != 0);
+	/* A swap or a placeholder can bring it back to its home without a restore. */
+	return d->guest && strcmp(d->home, d->monitor->identity) != 0;
 }
 
 static bool on_ring(struct shale_desktop *const *ring, int count, const struct shale_desktop *d) {
@@ -536,7 +537,7 @@ void shale_monitor_apply_desktop_list(struct shale_server *server, struct shale_
 		}
 	}
 
-	struct shale_desktop *shown = m->desk, *dest = ring[0], *dropped = NULL;
+	struct shale_desktop *dest = ring[0], *dropped = NULL;
 	for (d = m->desk_head; d != NULL; d = next) {
 		next = d->next;
 		if (on_ring(ring, count, d)) {
@@ -548,8 +549,7 @@ void shale_monitor_apply_desktop_list(struct shale_server *server, struct shale_
 			dropped = d;
 		}
 	}
-	bool moved = m->desk != shown;
-	shown = m->desk;
+	struct shale_desktop *shown = m->desk;
 	for (int i = count - 1; i >= 0; i--) {
 		unlink_desktop(m, ring[i]);
 		ring[i]->next = m->desk_head;
@@ -569,9 +569,7 @@ void shale_monitor_apply_desktop_list(struct shale_server *server, struct shale_
 
 	shale_monitor_update_desktop_ownership(server, m);
 	shale_tree_relayout_monitor(server, m);
-	if (moved) {
-		shale_refocus(server);
-	}
+	shale_refocus(server);
 }
 
 static int desktop_count(struct shale_monitor *m) {
@@ -873,6 +871,7 @@ void shale_monitor_hand_over(struct shale_server *server, struct shale_monitor *
 	for (struct shale_desktop *d = m->desk_head; d != NULL; d = d->next) {
 		set_desktop_visible(server, d, false);
 		d->monitor = dest;
+		d->guest = true;
 		/* A desktop already tagged keeps its first home through a chained unplug. */
 		if (restorable && d->home[0] == '\0') {
 			snprintf(d->home, sizeof(d->home), "%s", m->identity);
@@ -965,8 +964,6 @@ void shale_monitor_restore_home(struct shale_server *server, struct shale_monito
 		}
 		shale_monitor_take_desktops(server, m, m->identity, NULL);
 	}
-	/* After the guests are back: the list can be new since the output went away. */
-	shale_monitor_profile_apply_desktops(server, m);
 	struct shale_monitor_role *role = NULL;
 	if (m->role[0] != '\0') {
 		role = shale_monitor_role_find_by_name(server, m->role);
@@ -974,6 +971,8 @@ void shale_monitor_restore_home(struct shale_server *server, struct shale_monito
 	if (role != NULL && shale_monitor_role_get_policy(role) == ROLE_POLICY_COLLAPSE) {
 		shale_workspace_role_restore(server, role, m);
 	}
+	/* After the desktops and their windows are back: the list can be new since then. */
+	shale_monitor_profile_apply_desktops(server, m);
 	shale_refocus(server);
 }
 
@@ -1187,6 +1186,7 @@ bool shale_desktop_move_to_monitor(struct shale_server *server, struct shale_des
 
 	d->monitor = dest;
 	/* The user chose its monitor: it is no guest any more. */
+	d->guest = false;
 	d->home[0] = '\0';
 	d->home_visible = false;
 	d->prev = dest->desk_tail;

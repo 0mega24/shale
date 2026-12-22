@@ -1,18 +1,19 @@
 # shale-h5c: a reload touches the desktops of an output only when its monitor() desktop list changed.
 # Then the list matches by name, windows of a dropped desktop go to the one before it, and the
-# desktops of an unplugged output stay.
+# desktops of an unplugged output stay, with roles and after zero outputs too.
 if [ -x "${HEADLESS_CLIENT_BIN:-}" ]; then
 	add_monitor
 	rd_base=$("$SHALEC_BIN" query -M | head -n1)
 	rd_side=$("$SHALEC_BIN" query -M | tail -n1)
 	rd_mark=0
+	rd_lua=""
 
 	# rd_reload <base list> <side list> [moves: the focus moves]
 	rd_reload() {
 		rd_mark=$((rd_mark + 1))
 		mkdir -p "$XDG_CONFIG_HOME/shale"
-		printf 'config("easymotion.font", "rd-%s")\nprofile("default", {show = {duration_ms = 0}, hide = {duration_ms = 0}, geometry = {duration_ms = 0}})\nmonitor("unknown:unknown:HEADLESS-1", {desktop = {%s}})\nmonitor("unknown:unknown:HEADLESS-2", {desktop = {%s}})\n' \
-			"$rd_mark" "$1" "$2" >"$XDG_CONFIG_HOME/shale/init.lua"
+		printf 'config("easymotion.font", "rd-%s")\nprofile("default", {show = {duration_ms = 0}, hide = {duration_ms = 0}, geometry = {duration_ms = 0}})\nmonitor("unknown:unknown:HEADLESS-1", {desktop = {%s}})\nmonitor("unknown:unknown:HEADLESS-2", {desktop = {%s}})\n%s\n' \
+			"$rd_mark" "$1" "$2" "$rd_lua" >"$XDG_CONFIG_HOME/shale/init.lua"
 		rd_history=$("$SHALEC_BIN" query -H)
 		kill -USR1 "$SHALE_PID"
 		wait_until "reload_desktops: reload $rd_mark not applied" 5 rd_reloaded
@@ -91,6 +92,71 @@ print({w["app_id"]: w["id"] for w in json.load(sys.stdin)}["A"])')
 	rd_reload '"6", "4", "5"' '"s2", "s3"'
 	add_monitor
 	rd_is "it returns with the same list" "4: 6 4 5 / s2 s3 sx / A@5 F@4+* S@s2+"
+
+	"$SHALEC_BIN" node "$A" -d "$rd_base/4" || fail "reload_desktops: move A to 4 failed"
+	"$SHALEC_BIN" desktop -f "$rd_base/6" || fail "reload_desktops: focus 6 failed"
+	rd_reload '"6", "5"' '"s2", "s3"' moves
+	rd_is "windows come to the shown empty desktop" "6: 6 5 / s2 s3 sx / A@6+* F@6+ S@s2+"
+
+	# rd_s_on <desc> <monitor>: S is on this monitor; both have the same desktop names.
+	rd_s_on() {
+		rd_got=$("$SHALEC_BIN" query --windows | python3 -c '
+import json, sys
+print({w["app_id"]: w["monitor"]["name"] for w in json.load(sys.stdin)}["S"])')
+		[ "$rd_got" = "$2" ] || fail "reload_desktops: $1: S is on '$rd_got', want '$2'"
+	}
+
+	# Docking: the laptop parks, the dock collapses onto it, and both have the same list.
+	rd_lua='monitor("unknown:unknown:HEADLESS-1", {pos = {0, 0}})
+monitor("unknown:unknown:HEADLESS-2", {pos = {1280, 0}})
+role("laptop", {identity = "unknown:unknown:HEADLESS-1", policy = "park"})
+role("primary", {identity = "unknown:unknown:HEADLESS-2", policy = "collapse", fallback = "laptop"})
+for i = 1, 4 do group("g" .. i, {laptop = tostring(i), primary = tostring(5 - i)}) end'
+	rd_four='"1", "2", "3", "4"'
+	S=$("$SHALEC_BIN" query --windows | python3 -c '
+import json, sys
+print({w["app_id"]: w["id"] for w in json.load(sys.stdin)}["S"])')
+	"$SHALEC_BIN" desktop "$rd_side/sx" -r || fail "reload_desktops: remove sx failed"
+	rd_reload "$rd_four" "$rd_four" moves
+	"$SHALEC_BIN" desktop -f "$rd_base/1" || fail "reload_desktops: focus base/1 failed"
+	"$SHALEC_BIN" node "$S" -d "$rd_side/4" || fail "reload_desktops: move S failed"
+	rd_is "dock" "1: 1 2 3 4 / 1 2 3 4 / A@1+* F@1+ S@4"
+	remove_monitor
+	rd_is "undock" "1: 1 2 3 4 1 2 3 4 / / A@1+* F@1+ S@1+"
+	rd_reload '"1", "2", "3"' '"1", "2", "3"'
+	add_monitor
+	rd_is "dock with a shorter list" "1: 1 2 3 / 1 2 3 / A@1+* F@1+ S@3"
+	rd_s_on "dock with a shorter list" "$rd_side"
+
+	"$SHALEC_BIN" monitor "$rd_base" -s "$rd_side" || fail "reload_desktops: swap failed"
+	rd_reload "$rd_four" "$rd_four" moves
+	rd_is "swapped rings, new list" "1: 1 2 3 4 / 1 2 3 4 / A@1+* F@1+ S@3"
+	"$SHALEC_BIN" monitor "$rd_base" -s "$rd_side" || fail "reload_desktops: swap back failed"
+
+	# Lid closed, dock off: no output is left. Dock on: the dock takes the rings of both.
+	rd_enabled_is() {
+		"$SHALEC_BIN" query -M --json | python3 -c '
+import json, sys
+print(sum(m["enabled"] for m in json.load(sys.stdin)))
+' | grep -qx "$1"
+	}
+	"$SHALEC_BIN" monitor "$rd_base" --enabled false || fail "reload_desktops: disable failed"
+	wait_until "reload_desktops: lid closed" 5 rd_enabled_is 1
+	kill -HUP "$SHALE_PID"
+	wait_until "reload_desktops: dock off" 5 rd_enabled_is 0
+	kill -USR2 "$SHALE_PID"
+	wait_until "reload_desktops: dock on" 5 rd_enabled_is 1
+	rd_got=$("$SHALEC_BIN" query -D -m "$rd_side" | sort | tr '\n' ' ')
+	[ "$rd_got" = "1 1 2 2 3 3 4 4 " ] || fail "reload_desktops: dock on: got '$rd_got'"
+	rd_reload "$rd_four"', "5"' "$rd_four"', "5"' moves
+	rd_got=$("$SHALEC_BIN" query -D -m "$rd_side" | tr '\n' ' ')
+	[ "$rd_got" = "1 2 3 4 5 1 2 3 4 " ] ||
+		fail "reload_desktops: new list after zero outputs: got '$rd_got'"
+	"$SHALEC_BIN" monitor HEADLESS-1 --enabled true || fail "reload_desktops: enable failed"
+	wait_until "reload_desktops: lid open" 5 rd_enabled_is 2
+	rd_base=HEADLESS-1 # the first monitor had the name "Monitor"; this is a new one
+	rd_is "lid open" "1: 1 2 3 4 5 / 1 2 3 4 5 / A@1+* F@1+ S@3"
+	rd_s_on "lid open" "$rd_side"
 
 	kill "$CLIENT_PID" "$CLIENT_PID2" "$CLIENT_PID3" 2>/dev/null
 	wait "$CLIENT_PID" "$CLIENT_PID2" "$CLIENT_PID3" 2>/dev/null

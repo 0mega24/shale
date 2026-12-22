@@ -452,6 +452,7 @@ void shale_workspace_role_collapse(struct shale_server *server, struct shale_mon
 void shale_desktop_splice_onto(struct shale_monitor *dest, struct shale_desktop *d) {
 	d->monitor = dest;
 	/* Back home or reclaimed: no guest any more. */
+	d->guest = false;
 	d->home[0] = '\0';
 	d->home_visible = false;
 	d->prev = dest->desk_tail;
@@ -471,7 +472,9 @@ void shale_workspace_role_restore(struct shale_server *server, struct shale_moni
 	}
 	role->collapsed = false;
 	for (struct shale_desktop *d = reconnected->desk_head; d != NULL; d = d->next) {
-		return_to_desktop(server, d, role->name);
+		if (!shale_desktop_is_guest(d)) {
+			return_to_desktop(server, d, role->name);
+		}
 	}
 	shale_monitor_update_desktop_ownership(server, reconnected);
 	shale_tree_relayout_monitor(server, reconnected);
@@ -507,11 +510,14 @@ bool shale_workspace_role_reclaim(struct shale_server *server, const char *role_
 			if (d->role[0] == '\0') {
 				snprintf(d->role, sizeof(d->role), "%s", role_name);
 			}
-			/* Reclaimed: no guest any more. */
 			d->home[0] = '\0';
 			d->home_visible = false;
 		}
+		struct shale_desktop *first = m->desk_head;
 		shale_monitor_hand_over(server, m, dest, false);
+		for (struct shale_desktop *d = first; d != NULL; d = d->next) {
+			d->guest = false; /* reclaimed */
+		}
 		shale_monitor_unlink(server, m);
 		free(m);
 		break;
