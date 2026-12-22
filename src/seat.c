@@ -1020,8 +1020,9 @@ static void settle_find(struct shale_server *server, struct wlr_surface *surface
 /* Looks under the pointer if that is due. It stays due while a button or a grab holds the pointer:
  * the window that got the press must also get its release, even when it is hidden by then. Until
  * the window under the pointer has settled, a shown window keeps the pointer: it may be the same
- * one, and no click is lost. */
-static void pointer_lookup(struct shale_server *server) {
+ * one, and no click is lost. A press does not wait for X: the click is for the window on the
+ * screen, and X takes the point from its corner, wherever X has it. */
+static void pointer_lookup(struct shale_server *server, bool press) {
 	if (!server->pointer_rebase_due || server->cursor_mode != SHALE_CURSOR_PASSTHROUGH ||
 	    server->overview.phase != SHALE_OVERVIEW_HIDDEN ||
 	    server->seat->pointer_state.button_count > 0) {
@@ -1039,7 +1040,7 @@ static void pointer_lookup(struct shale_server *server) {
 	};
 	settle_find(server, surface, &search);
 	bool settles = search.next != NULL || (toplevel != NULL && toplevel->x11_moving);
-	if (settles && search.focused_shown) {
+	if (settles && search.focused_shown && (!press || search.next != NULL)) {
 		return;
 	}
 	server->pointer_rebase_due = settles;
@@ -1055,7 +1056,7 @@ static void pointer_lookup(struct shale_server *server) {
 static void pointer_rebase(void *data) {
 	struct shale_server *server = data;
 	server->pointer_rebase_idle = NULL;
-	pointer_lookup(server);
+	pointer_lookup(server, false);
 }
 
 void shale_pointer_rebase(struct shale_server *server) {
@@ -1359,7 +1360,7 @@ static void server_cursor_button(struct wl_listener *listener, void *data) {
 	struct wlr_pointer_button_event *event = data;
 	if (event->state == WL_POINTER_BUTTON_STATE_PRESSED) {
 		shale_input_note_user_action(server);
-		pointer_lookup(server); /* the press is for the window on the screen */
+		pointer_lookup(server, true);
 	} else {
 		shale_pointer_rebase_if_due(server);
 	}
