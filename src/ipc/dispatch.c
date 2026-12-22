@@ -177,6 +177,32 @@ static const char *presel_refusal(struct shale_server *server, struct shale_node
 	return NULL;
 }
 
+static struct shale_node *find_split(struct shale_node *n, uint32_t id) {
+	if (n == NULL || shale_is_leaf(n)) {
+		return NULL;
+	}
+	struct shale_node *hit = n->id == id ? n : find_split(n->first_child, id);
+	return hit != NULL ? hit : find_split(n->second_child, id);
+}
+
+/* A selector finds only windows and empty leaves. Here the id of a split counts too. */
+static struct shale_node *node_or_split(struct shale_server *server, struct shale_node *target,
+					const struct ipc_selector *sel) {
+	if (target != NULL || sel->ref != SEL_NAME) {
+		return target;
+	}
+	uint32_t id = (uint32_t)strtoul(sel->name, NULL, 0);
+	for (struct shale_monitor *m = server->mon_head; m != NULL; m = m->next) {
+		for (struct shale_desktop *d = m->desk_head; d != NULL; d = d->next) {
+			struct shale_node *n = find_split(d->root, id);
+			if (n != NULL) {
+				return n;
+			}
+		}
+	}
+	return NULL;
+}
+
 static struct ipc_response exec_node(struct shale_server *server,
 				     const struct ipc_node_command *cmd) {
 	struct shale_node *target = ipc_selector_resolve_node(server, &cmd->target);
@@ -637,23 +663,28 @@ static struct ipc_response exec_node(struct shale_server *server,
 			emit_node_geometry(server, target);
 			break;
 		}
-		case NACT_FLIP: {
-			struct shale_node *tgt = target;
-			if (target != NULL && target->parent != NULL) {
-				tgt = target->parent;
+		case NACT_FLIP:
+		case NACT_EQUALIZE:
+		case NACT_BALANCE: {
+			struct shale_node *tree = node_or_split(server, target, &cmd->target);
+			if (tree == NULL) {
+				return resp_err("no matching node");
 			}
-			shale_flip_tree(tgt, (enum shale_flip)act->ivalue);
-			shale_tree_relayout(server);
+			if (act->kind == NACT_EQUALIZE) {
+				shale_equalize_tree(tree);
+			} else if (act->kind == NACT_BALANCE) {
+				shale_balance_tree(tree);
+			} else {
+				bool parent = shale_is_leaf(tree) && tree->parent != NULL;
+				shale_flip_tree(parent ? tree->parent : tree,
+						(enum shale_flip)act->ivalue);
+			}
+			struct shale_desktop *d = shale_node_owning_desktop(server, tree);
+			if (d != NULL) {
+				shale_tree_relayout_monitor(server, d->monitor);
+			}
 			break;
 		}
-		case NACT_EQUALIZE:
-			shale_equalize_tree(target);
-			shale_tree_relayout(server);
-			break;
-		case NACT_BALANCE:
-			shale_balance_tree(target);
-			shale_tree_relayout(server);
-			break;
 		case NACT_CIRCULATE:
 			shale_tree_circulate(server, (enum shale_circulate_dir)act->ivalue);
 			break;

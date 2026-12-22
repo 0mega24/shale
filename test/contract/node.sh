@@ -360,6 +360,22 @@ sys.exit(0 if all(want[k] in vals for k, vals in seen.items()) else 1)
 			*) fail "node -r 0.3 expected parent split_ratio 0.3000 in query -T, got '$out'" ;;
 		esac
 
+		# query -T gives the id of a split: -E, -B and -F take it (shale-app).
+		split=$("$SHALEC_BIN" query -T | python3 -c '
+import json, sys
+print(json.load(sys.stdin)["root"]["id"])')
+		for action in "-F horizontal" "-F horizontal" -B -E; do # -E last: it resets the ratios
+			"$SHALEC_BIN" node -r 0.3 || fail "node -r 0.3 before 'node SPLIT $action' failed"
+			before=$("$SHALEC_BIN" query -T)
+			# shellcheck disable=SC2086
+			"$SHALEC_BIN" node "$split" $action || fail "node $split $action failed"
+			[ "$("$SHALEC_BIN" query -T)" != "$before" ] || fail "node $split $action changed nothing"
+			EXPECT_FAIL_CONTAINS="no matching node"
+			# shellcheck disable=SC2086
+			expect_fail "node 0xffffff $action" "$SHALEC_BIN" node 0xffffff $action
+		done
+		"$SHALEC_BIN" node -r 0.3 || fail "node -r 0.3 after 'node SPLIT -E' failed"
+
 		# query -N would also count the standalone receptacle left behind
 		# by 'node -i/--insert-receptacle' above, so use window_ids_of (lib.sh)
 		# to work from the actual windowed leaves instead of raw leaf count.

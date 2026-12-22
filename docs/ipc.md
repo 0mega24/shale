@@ -161,9 +161,9 @@ relevant table here, not a parser change.
 | `-v`, `--move` | `DX DY\|DIR` | `DX DY` (pixels, -1000000 to 1000000) nudges a floating node. `DIR` (`west`/`east`/`north`/`south`) moves like a pointer drag: a tiled node drops onto the neighbour's facing edge, swaps when that order already holds, and at the monitor edge crosses to the adjacent monitor (an empty desktop takes it whole); a floating node moves `move_step` pixels |
 | `-D`, `--drop` | `SEL [ZONE]` | drop a tiled node on a tiled target exactly as a drag does: `center` (default) swaps, `north`/`south`/`east`/`west` reinserts beside the target on that side; rejected when the order already holds or no split fits |
 | `-z`, `--resize` | `SIDE DX DY` | resize a floating side or the nearest tiled split boundary (`DX`, `DY`: pixels, -1000000 to 1000000) |
-| `-F`, `--flip` | `horizontal\|vertical` | mirror children of a container |
-| `-E`, `--equalize` | | reset all split ratios under the node to 0.5 |
-| `-B`, `--balance` | | balance leaf sizes under the node |
+| `-F`, `--flip` | `horizontal\|vertical` | mirror the children of a split: the one whose id is given, or the parent of a window |
+| `-E`, `--equalize` | | reset all split ratios under the node to 0.5; the node is the id of a split from `query -T` |
+| `-B`, `--balance` | | balance leaf sizes under the node, as for `-E` |
 | `-C`, `--circulate` | `forward\|backward` | rotate node order without changing splits |
 | `-c`, `--close` | | send a close request to the client |
 | `-k`, `--kill` | | force-remove the node (`SIGKILL` for the owning client) |
