@@ -1108,6 +1108,9 @@ bool shale_desktop_move_to_monitor(struct shale_server *server, struct shale_des
 	clamp_desktop_floating_toplevels(server, dest);
 	shale_tree_relayout_monitor(server, src);
 	shale_tree_relayout_monitor(server, dest);
+	if (was_active) {
+		shale_refocus(server);
+	}
 	return true;
 }
 
