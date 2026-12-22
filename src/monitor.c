@@ -1137,6 +1137,7 @@ bool shale_monitor_swap_desktops(struct shale_server *server, struct shale_monit
 	shale_monitor_update_desktop_ownership(server, b);
 	shale_tree_relayout_monitor(server, a);
 	shale_tree_relayout_monitor(server, b);
+	shale_refocus(server);
 	return true;
 }
 
