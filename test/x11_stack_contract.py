@@ -8,6 +8,7 @@ top X window at the same points: first the reviewed cases with a real click, the
 import json
 import os
 import random
+import signal
 import subprocess
 import sys
 import time
@@ -38,11 +39,17 @@ def windows():
     return {w['title']: w for w in json.loads(session.ipc('query', '--windows'))}
 
 
-def spawn(name, presses=9, steps=()):
+def spawn(name, presses=9, steps=(), late=False):
+    """late: shale sees nothing of the window before its map request is there too."""
     colors[name] = (40 * len(colors) + 40, 200, 90)
     red, green, blue = colors[name]
+    if late:
+        os.kill(session.compositor.pid, signal.SIGSTOP)
     client, logs[name] = session.start([session.env['X11_CLIENT_BIN'], 'name', name, 'color',
                                    str(red << 16 | green << 8 | blue), *steps, 'map', *['press'] * presses], name)
+    if late:
+        wait_until(lambda: 'step map' in logs[name].read_text(), 5, name)
+        os.kill(session.compositor.pid, signal.SIGCONT)
     session.wait(lambda: name in windows())
     nodes[name] = windows()[name]['id']
     xids[logs[name].read_text().split()[1]] = name
@@ -131,8 +138,8 @@ def over_fullscreen():
     (shale-059y)."""
     clients, good = {'P': spawn('P')}, True
     ipc('node', nodes['P'], '-t', 'fullscreen')
-    for name, steps, want in (('Q', (), 'P'), ('R', ('fullscreen',), 'R')):
-        clients[name] = spawn(name, steps=steps)
+    for name, steps, want in (('Q', (), 'P'), ('R', ('fullscreen',), 'R'), ('S', ('fullscreen',), 'S')):
+        clients[name] = spawn(name, steps=steps, late=name == 'S')  # shale-vbpt
         try:
             wait_until(lambda: [n for n, w in windows().items() if w['focused']] == [want], 2)
         except AssertionError:
