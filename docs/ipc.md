@@ -217,7 +217,7 @@ consume them in tree order before normal insertion splits another window.
 | Flag | Args | Description |
 |---|---|---|
 | `-f`, `--focus` | `[SEL]` | focus a monitor |
-| `-d`, `--reset-desktops` | `NAME...` | replace the monitor's desktop ring |
+| `-d`, `--reset-desktops` | `NAME...` | replace the monitor's desktop ring: the names go to its desktops in order, more names add desktops, and the rest is removed (an error when one is not empty). The monitor shows the same desktop as before; when that one is removed, the one it showed last |
 | `-a`, `--add-desktops` | `NAME...` | append desktops to the ring |
 | `-o`, `--reorder-desktops` | `NAME...` | reorder the existing ring |
 | `-s`, `--swap` | `SEL` | swap desktop rings between two monitors |

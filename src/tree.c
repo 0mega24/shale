@@ -1130,7 +1130,7 @@ void shale_tree_circulate(struct shale_server *server, enum shale_circulate_dir 
 		shale_presel_free(server, n);
 	}
 	shale_circulate_leaves(d, dir);
-	shale_tree_relayout(server);
+	shale_tree_relayout_monitor(server, d->monitor);
 }
 
 /* Find the nearest ancestor split whose boundary borders n in dir. */
@@ -1532,12 +1532,7 @@ void shale_tree_set_fullscreen(struct shale_server *server, struct shale_topleve
 		}
 		n->state = NODE_TILED;
 		shale_tree_reattach_toplevel_on_desktop(server, toplevel, restore_desktop);
-		struct shale_desktop *d = shale_node_owning_desktop(server, n);
-		if (d != NULL) {
-			shale_tree_relayout_monitor(server, d->monitor);
-		} else {
-			shale_tree_relayout(server);
-		}
+		shale_tree_relayout_node(server, n);
 		shale_effects_apply_toplevel(toplevel);
 		return;
 	}

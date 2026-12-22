@@ -844,7 +844,8 @@ static void process_tiled_resize(struct shale_server *server) {
 		double sr = f->split_ratio + dy / (double)f->rectangle.height;
 		f->split_ratio = clamp_unit_interval(sr);
 	}
-	shale_tree_relayout(server);
+	shale_tree_relayout_node(server, server->resize_fence_v != NULL ? server->resize_fence_v
+									: server->resize_fence_h);
 }
 
 /* Tiled drags preview a target without mutating the BSP tree; release commits

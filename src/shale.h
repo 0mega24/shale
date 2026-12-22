@@ -1620,8 +1620,10 @@ void shale_equalize_tree(struct shale_node *n);
 int shale_balance_tree(struct shale_node *n);
 void shale_circulate_leaves(struct shale_desktop *d, enum shale_circulate_dir dir);
 void shale_apply_layout(struct shale_server *server, struct shale_node *n, struct wlr_box rect);
+/* Every monitor, for a global change. A change of one node or desktop takes the ones below. */
 void shale_tree_relayout(struct shale_server *server);
 void shale_tree_relayout_monitor(struct shale_server *server, struct shale_monitor *m);
+void shale_tree_relayout_node(struct shale_server *server, struct shale_node *n);
 void shale_scene_restack(struct shale_server *server);
 /* The fullscreen window in front of toplevel on its desktop, or NULL. */
 struct shale_toplevel *shale_toplevel_covered_by(struct shale_server *server,

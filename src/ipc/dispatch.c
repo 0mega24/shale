@@ -458,7 +458,7 @@ static struct ipc_response exec_node(struct shale_server *server,
 					   cur == NODE_FLOATING) {
 					shale_tree_reattach_toplevel(server, tl);
 					target->state = want;
-					shale_tree_relayout(server);
+					shale_tree_relayout_node(server, target);
 				} else {
 					target->state = want;
 				}
@@ -538,7 +538,7 @@ static struct ipc_response exec_node(struct shale_server *server,
 				return resp_err("node has no parent to set a ratio on");
 			}
 			shale_node_outer(target)->parent->split_ratio = act->d1;
-			shale_tree_relayout(server);
+			shale_tree_relayout_node(server, target);
 			break;
 		case NACT_MOVE:
 			if (target == NULL || target->state != NODE_FLOATING) {
@@ -680,10 +680,7 @@ static struct ipc_response exec_node(struct shale_server *server,
 				shale_flip_tree(parent ? split : tree,
 						(enum shale_flip)act->ivalue);
 			}
-			struct shale_desktop *d = shale_node_owning_desktop(server, tree);
-			if (d != NULL) {
-				shale_tree_relayout_monitor(server, d->monitor);
-			}
+			shale_tree_relayout_node(server, tree);
 			break;
 		}
 		case NACT_CIRCULATE:
