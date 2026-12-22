@@ -179,7 +179,7 @@ static void dispatch_action(struct shale_server *server, const char *tmpl, uint3
 	int argc = split_words(action, argv, 64);
 	struct ipc_command command;
 	char err[256];
-	if (argc == 0 || !ipc_parse(argc, argv, &command, err, sizeof(err))) {
+	if (!ipc_parse(argc, argv, &command, err, sizeof(err))) {
 		shale_log_error("overview action parse failed: %s", err);
 		return;
 	}
