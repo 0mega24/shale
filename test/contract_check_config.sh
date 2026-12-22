@@ -22,13 +22,14 @@ check() {
 check "$SCRIPT_DIR/../contrib/reference-config.lua"
 [ "$status" -eq 0 ] && [ -z "$out" ] || fail "reference-config.lua: exit $status, '$out'"
 
-# expect_error <case> <init.lua text> <pattern of the one error line>
+# expect_error <case> <init.lua text> <pattern of an error line> [number of error lines, else 1]
 expect_error() {
 	printf '%b' "$2" >"$init"
 	check "$tmp/shale"
 	[ "$status" -eq 1 ] || fail "$1: expected exit 1, got $status"
 	# libxkbcommon adds lines of its own about a layout that it cannot find.
-	[ "$(printf '%s\n' "$out" | grep -c '\.lua:')" -eq 1 ] || fail "$1: expected one line, got '$out'"
+	[ "$(printf '%s\n' "$out" | grep -c '\.lua:')" -eq "${4:-1}" ] ||
+		fail "$1: expected ${4:-1} error lines, got '$out'"
 	printf '%s\n' "$out" | grep -q "$3" || fail "$1: expected '$3', got '$out'"
 }
 printf 'local ok = 1\nerror("broken module")\n' >"$tmp/shale/broken.lua"
@@ -38,6 +39,28 @@ expect_error "syntax error" '\n\nthis is not lua\n' "init.lua:3: "
 expect_error "module error" 'require("broken")\n' "broken.lua:2: broken module"
 expect_error "keymap" 'config("keyboard.layout", "nosuchlayout")\n' "init.lua:1: .*nosuchlayout"
 expect_error "endless loop" 'while true do end\n' "init.lua:1: .*exceeded 2 s"
+# os.exit would end the check early, and a session too.
+printf 'os.exit(0)\n' >"$tmp/shale/exits.lua"
+expect_error "os.exit" 'os.exit(0)\n' "init.lua:1: os.exit"
+expect_error "os.exit in a module" 'require("exits")\n' "exits.lua:1: os.exit"
+expect_error "os.exit in a pcall" 'pcall(os.exit)\n' "init.lua:1: os.exit"
+expect_error "error after os.exit" 'pcall(os.exit) config("no_such.key", 1)\n' "no_such.key" 2
+
+# An error in one setup() does not hide the one in the next module.
+printf 'return {setup = function() error("first") end}\n' >"$tmp/shale/one.lua"
+printf 'return {setup = function() config("no_such.key", 1) end}\n' >"$tmp/shale/two.lua"
+expect_error "two setups" 'require("one").setup()\nrequire("two").setup()\n' "two.lua:1: .*no_such.key" 2
+
+# In the config folder the bare file name works, also for a module that is a folder.
+mkdir -p "$tmp/shale/pkg"
+printf 'return 5\n' >"$tmp/shale/pkg/init.lua"
+printf 'config("border_width", require("pkg"))\n' >"$init"
+cd "$tmp/shale" || exit 1
+for path in init.lua ./init.lua .; do
+	check "$path"
+	[ "$status" -eq 0 ] && [ -z "$out" ] || fail "relative $path: exit $status, '$out'"
+done
+cd "$SCRIPT_DIR" || exit 1
 
 # Every error has its own line, also above the 32 that wm -d keeps.
 printf 'for i = 1, 40 do config("no_such." .. i, 1) end\n' >"$init"

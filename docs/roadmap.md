@@ -181,7 +181,8 @@ the same schema and reported the same way.
 The dotfiles and shale are locked apart, so the same error must also show before a deploy. A new
 flag loads a config folder with the real loader, prints each error and exits before the commit. It
 needs no display, so a Nix check can run it (shale-ggm). Implemented 2026-12-21: `os.execute` and
-`io.popen` do nothing in this mode, and names that need a real output are not checked.
+`io.popen` do nothing in this mode, `os.exit` is an error, and names that need a real output are not
+checked.
 
 ### 2026-12-21: wlroots 0.20.3, no test retry (shale-e4q, shale-bf9.20, shale-t4k)
 

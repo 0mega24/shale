@@ -1537,8 +1537,9 @@ enum lua_load_result {
 
 static void add_require_path(lua_State *L, const char *script_path) {
 	const char *slash = strrchr(script_path, '/');
-	if (slash == NULL) {
-		return;
+	if (slash == NULL) { /* a file in the current directory */
+		script_path = ".";
+		slash = script_path + 1;
 	}
 	char dir[400];
 	size_t len = (size_t)(slash - script_path);
@@ -1588,6 +1589,15 @@ static void eval_deadline_hook(lua_State *L, lua_Debug *ar) {
 static const char *check_mode_lua = "os.execute = function() return 0 end\n"
 				    "io.popen = function() return io.open('/dev/null', 'r+') end\n";
 
+/* os.exit for --check-config. It returns, so the check finds the errors behind it too. */
+static int l_check_exit(lua_State *L) {
+	push_where(L);
+	lua_pushliteral(L, "os.exit would end the session");
+	lua_concat(L, 2);
+	report_error(pending_from_registry(L), lua_tostring(L, -1));
+	return 0;
+}
+
 /* Reports its errors. A user file starts a new error list; the built-in source (path NULL) adds to
  * the list of the file it replaces. */
 static enum lua_load_result load_and_run(struct shale_lua_pending *pending, const char *path) {
@@ -1618,6 +1628,10 @@ static enum lua_load_result load_and_run(struct shale_lua_pending *pending, cons
 	lua_setfield(L, LUA_REGISTRYINDEX, "shale_server");
 	if (pending->check) {
 		(void)luaL_dostring(L, check_mode_lua);
+		lua_getglobal(L, "os");
+		lua_pushcfunction(L, l_check_exit);
+		lua_setfield(L, -2, "exit");
+		lua_pop(L, 1);
 	}
 
 	/* LuaJIT does not call hooks in compiled code; the state lives only for this evaluation. */
