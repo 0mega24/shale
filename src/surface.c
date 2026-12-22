@@ -2286,6 +2286,7 @@ static void unmanage_toplevel(struct shale_toplevel *toplevel) {
 	}
 	shale_overview_request_rebuild(toplevel->server);
 	corner_masks_clear(toplevel);
+	shale_pointer_rebase(toplevel->server);
 }
 
 static void xdg_toplevel_unmap(struct wl_listener *listener, void *data) {

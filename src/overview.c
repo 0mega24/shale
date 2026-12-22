@@ -219,6 +219,7 @@ static void overview_destroy(struct shale_server *server) {
 	server->overview.pending_desktop_id = 0;
 	server->overview.layout_animating = false;
 	server->overview.rebuild_pending = false;
+	shale_pointer_rebase(server);
 	shale_output_schedule_all_frames(server);
 }
 
