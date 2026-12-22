@@ -73,6 +73,7 @@ static void stop_move(struct toplevel_drag *entry, bool cancelled) {
 		} else {
 			if (desktop && top->floating_entry) {
 				top->floating_entry->desktop = desktop;
+				shale_tree_drop_places(s, NULL);
 				shale_toplevel_set_visible(
 				    top, desktop->monitor != NULL &&
 					     desktop->monitor->desk == desktop &&

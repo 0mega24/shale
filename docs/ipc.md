@@ -154,7 +154,7 @@ relevant table here, not a parser change.
 | `-s`, `--swap` | `SEL` | swap two tiled nodes' positions in their trees |
 | `-g`, `--flag` | `FLAG[=on\|off\|toggle]` | set `hidden`, `sticky`, `private`, `locked`, `marked`, `urgent` |
 | `-l`, `--layer` | `below\|normal\|above` | stacking layer |
-| `-t`, `--state` | `tiled\|pseudo_tiled\|floating\|fullscreen` | window state |
+| `-t`, `--state` | `tiled\|pseudo_tiled\|floating\|fullscreen` | window state. A tiled window returns to its place after `fullscreen` or `floating`. The other windows keep their size under a fullscreen window and fill the space of a floating one. |
 | `-p`, `--presel-dir` | `[~]DIR` | set/cancel the preselection direction on a tiled window or an empty leaf. The preselection ends when its window leaves the tree, a window, a void or a leaf takes its space (`-n`, `-s` or `-i` at the space, or a new window) or is put beside its window, and with `-C`. A window that takes the space leaves no empty leaf behind. The preselected space itself takes no `-p` or `-o`; a leaf from `-i` does |
 | `-o`, `--presel-ratio` | `RATIO` | set the split ratio (0.0-1.0) of the preselection, on the same nodes as `-p` |
 | `-r`, `--ratio` | `RATIO` | set the split ratio of the node's parent (0.0-1.0) |
@@ -285,7 +285,8 @@ monitor, or a suspended one) is rejected with `monitor has no output`.
 > are absent from the whole-tree dump — unlike bspwm, where floating
 > nodes remain part of the same tree structure. A floating node is still
 > reachable via `query -T -n <id>` / `-n focused`, and still appears in
-> `query -S`.
+> `query -S`. A fullscreen window is absent too. The place that such a window
+> keeps in the tree (see `node --state`) does not show in any query or selector.
 
 ### `rule` — window rules
 

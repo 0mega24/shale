@@ -310,7 +310,7 @@ static void commit(struct shale_server *server, enum shale_tiled_drop_zone zone)
 	} else {
 		struct shale_desktop *dest =
 		    shale_desktop_find_by_id(server, chord.target_desktop_id);
-		moved = dest != NULL && dest->root == NULL &&
+		moved = dest != NULL && shale_first_extrema(dest->root) == NULL &&
 			shale_tree_move_toplevel_to_desktop(server, moving, dest);
 	}
 	if (moved) {

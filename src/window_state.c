@@ -82,6 +82,9 @@ void shale_toplevel_set_maximized(struct shale_toplevel *top, bool maximized) {
 			node->fullscreen_from_tiled =
 			    top->maximize_restore_state == NODE_TILED ||
 			    top->maximize_restore_state == NODE_PSEUDO_TILED;
+			if (d) { /* its place has space again */
+				shale_tree_relayout_monitor(top->server, d->monitor);
+			}
 		} else if (d && (top->maximize_restore_state == NODE_TILED ||
 				 top->maximize_restore_state == NODE_PSEUDO_TILED)) {
 			if (top->floating_entry) {
@@ -129,6 +132,7 @@ void shale_toplevel_request_fullscreen(struct shale_toplevel *top, bool enabled,
 					     ? m->rectangle.y - old->monitor->rectangle.y
 					     : 0;
 				top->floating_entry->desktop = m->desk;
+				shale_tree_drop_places(s, NULL);
 				if (top->node->state == NODE_FULLSCREEN) {
 					top->node->saved_geometry.x += dx;
 					top->node->saved_geometry.y += dy;

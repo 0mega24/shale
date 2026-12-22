@@ -362,6 +362,22 @@ window that will be under the pointer still moves (an X11 window: until X has mo
 not drawn its new size, it waits for that: a pointer that stays inside a window gets no leave, which
 would also end a pointer lock. A lookup that waits runs before a press.
 
+## Place of a window out of the tree
+
+A tiled window that floats or goes fullscreen leaves an empty leaf in the tree (`place`, `place_of`),
+and returns into it. Open, close, swap, flip and resize change the tree around the leaf, so it needs no
+update. The leaf of a fullscreen window has its space: the others do not redraw twice for each video.
+The leaf of a floating window has none: `apply_layout_edges` gives the split to the other child.
+
+The walks over the leaves (`shale_first_extrema`, `shale_next_leaf`) skip a place. So no query,
+selector, focus or rotation finds one, and a desktop with only places is empty. What works on the
+split of a node (ratio, flip, resize, a drop on an edge) uses `shale_node_outer`, which goes past the
+splits that do not show.
+
+A place is on the desktop of its window; `SHALE_CHECK_MODEL` checks this. It ends when the window
+closes, moves to another desktop or becomes a scratchpad, and when the role of its monitor parks or
+collapses. A window with no place goes in as a new one. A place wins over a preselection.
+
 ## Collapse merge
 
 A collapse grafts the role desktop's tiled root into the group peer as one split, so the windows

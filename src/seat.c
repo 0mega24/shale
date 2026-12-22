@@ -886,8 +886,8 @@ static void process_tiled_move(struct shale_server *server) {
 	struct shale_monitor *dest_m =
 	    shale_monitor_at(server, server->cursor->x, server->cursor->y);
 	struct shale_desktop *src_d = shale_node_owning_desktop(server, current);
-	if (dest_m != NULL && dest_m->desk != NULL && dest_m->desk->root == NULL &&
-	    dest_m->desk != src_d) {
+	if (dest_m != NULL && dest_m->desk != NULL &&
+	    shale_first_extrema(dest_m->desk->root) == NULL && dest_m->desk != src_d) {
 		server->tiled_move_target_node_id = 0;
 		server->tiled_move_target_desktop_id = dest_m->desk->id;
 		server->tiled_move_target_zone = SHALE_DROP_CENTER;
@@ -914,7 +914,7 @@ static void finish_tiled_move(struct shale_server *server) {
 	} else {
 		struct shale_desktop *dest =
 		    shale_desktop_find_by_id(server, server->tiled_move_target_desktop_id);
-		if (dest != NULL && dest->root == NULL) {
+		if (dest != NULL && shale_first_extrema(dest->root) == NULL) {
 			shale_tree_move_toplevel_to_desktop(server, dragged, dest);
 		}
 	}

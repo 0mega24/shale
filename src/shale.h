@@ -313,6 +313,8 @@ struct shale_node {
 	bool dim_inactive_override;
 	struct wlr_box saved_geometry; /* retained tiled geometry */
 	bool fullscreen_from_tiled;    /* reattach to BSP on fullscreen exit */
+	struct shale_node *place;      /* of a window out of the tree: the empty leaf it left */
+	struct shale_node *place_of;   /* of that leaf: the window. Walks over leaves skip it */
 };
 
 /* A floating window lives outside the BSP tree but remains owned by one
@@ -1601,6 +1603,13 @@ void shale_begin_tiled_resize(struct shale_server *server, struct shale_node *n,
 
 bool shale_is_leaf(struct shale_node *n);
 struct shale_node *shale_brother_tree(struct shale_node *n);
+/* Whether n gets a rectangle: the place of a floating window has none, of a fullscreen one it has.
+ */
+bool shale_node_has_space(struct shale_node *n);
+/* n or the highest split above it that n fills. Its parent is the split that shows beside n. */
+struct shale_node *shale_node_outer(struct shale_node *n);
+/* End the places of the windows that are on another desktop now, and all on m (NULL: none). */
+void shale_tree_drop_places(struct shale_server *server, struct shale_monitor *m);
 struct shale_node *shale_first_extrema(struct shale_node *n);
 struct shale_node *shale_second_extrema(struct shale_node *n);
 struct shale_node *shale_next_leaf(struct shale_node *n, const struct shale_node *r);

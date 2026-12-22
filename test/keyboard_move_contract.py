@@ -164,8 +164,7 @@ try:
     check((rect('A'), rect('B')) == layout, 'Escape must cancel the chord')
 
     # Start from A|B so the west-edge drop has to change something.
-    if rect('B')['x'] < rect('A')['x']:
-        shalec('node', windows()['B']['id'], '-D', windows()['A']['id'])
+    shalec('node', windows()['A']['id'], '-D', windows()['B']['id'], 'west')
     wait_for(lambda: rect('A')['x'] < rect('B')['x'] and rect('A')['y'] == rect('B')['y'],
              'A|B before chords')
 
@@ -201,6 +200,18 @@ try:
 
     p = shalec('node', windows()['B']['id'], '--chord', 'west', ok=False)
     check(p.returncode != 0, '--chord toward nothing must be rejected')
+
+    # A monitor with no tiled window is an empty target, also with a window that is not tiled.
+    shalec('monitor', '-f', 'east')
+    spawn('C')
+    for state in ('fullscreen', 'floating'):
+        shalec('node', windows()['C']['id'], '-t', state)
+        for way in ('-v', '--chord'):
+            p = shalec('node', windows()['B']['id'], way, 'east', ok=False)
+            if way == '--chord':
+                press('space')
+            check(p.returncode == 0 and monitor('B') != west_monitor, f'{way} east to a monitor with a {state} window')
+            shalec('node', windows()['B']['id'], '-d', shalec('query', '-D', '-m', west_monitor).stdout.split()[0])
 finally:
     for proc in clients:
         proc.kill()

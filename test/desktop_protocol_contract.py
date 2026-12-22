@@ -34,7 +34,7 @@ if case == 'legacy-drm':
 processes = []
 streams = []
 with tempfile.TemporaryDirectory(prefix='shale-protocols-') as runtime:
-    env = headless_env(runtime, WLR_HEADLESS_OUTPUTS='2')
+    env = headless_env(runtime, WLR_HEADLESS_OUTPUTS='2', SHALE_CHECK_MODEL='1')
 
     def start(binary, label, extra=None):
         path = Path(runtime) / (label + '.log')
@@ -454,6 +454,13 @@ with tempfile.TemporaryDirectory(prefix='shale-protocols-') as runtime:
             window = next(w for w in json.loads(ipc('query', '--windows')) if w['app_id'] == 'desktop-protocol-test')
             assert (window['rectangle']['x'], window['rectangle']['y']) == (x, y), window
             command('fullscreen-output')
+            command('unfullscreen')
+            # From fullscreen on the other output: its place there ends (shale-4lg3).
+            other = next(m for m in json.loads(ipc('query', '-M', '--json')) if m['rectangle']['x'] != x)
+            ipc('node', window['id'], '-m', other['name'], '-t', 'fullscreen')
+            command('fullscreen-output')
+            window = next(w for w in json.loads(ipc('query', '--windows')) if w['app_id'] == 'desktop-protocol-test')
+            assert window['rectangle']['x'] == x, window
             command('unfullscreen')
             assert next(w for w in json.loads(ipc('query', '--windows')) if w['app_id'] == 'desktop-protocol-test')['state'] == 'tiled'
         if case in ('all', 'window-state'):

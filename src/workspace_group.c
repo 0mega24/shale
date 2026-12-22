@@ -522,6 +522,8 @@ static void return_to_desktop(struct shale_server *server, struct shale_desktop 
 			shale_tree_move_toplevel_to_desktop(server, t, d);
 		}
 	}
+	/* A window that floats and stays can have its place in a subtree that went. */
+	shale_tree_drop_places(server, NULL);
 }
 
 /* The desktop of these windows got another name or is gone: they go to the one that m shows. */
