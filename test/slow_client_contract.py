@@ -1,7 +1,10 @@
 #!/usr/bin/env python3
 """An app that does not read its events for a moment keeps its connection (shale-aanb). libwayland drops a
 client whose event buffer is full, and the default of 4096 bytes is full after some seconds of pointer
-motion. The buffer still has a limit: an app that never reads is dropped, so shale's memory is bounded."""
+motion. The buffer still has a limit: an app that never reads is dropped, so shale's memory is bounded.
+
+A floating window that answers two resizes late keeps the last size.
+"""
 import json
 import os
 import signal
@@ -11,7 +14,7 @@ from desktop_session import DesktopSession
 
 BUSY, STEP, LIMIT = 10000, 2000, 80000  # motions: 10 s of a 1000 Hz mouse; per command; over 1 MiB
 
-with DesktopSession() as session:
+with DesktopSession('config("border_width", 0)\n') as session:
     client, log = session.start([session.env['HEADLESS_CLIENT_BIN']], 'slow',
                                 extra={'SHALE_HEADLESS_APP_ID': 'slow', 'SHALE_HEADLESS_POINTER': 'log'})
 
@@ -46,6 +49,21 @@ with DesktopSession() as session:
         assert client.poll() is None, 'the app lost its connection while it was busy'
         return 'press' in log.read_text() and 'release' in log.read_text()
     session.wait(answered)
+
+    session.ipc('node', window()['id'], '-t', 'floating')
+    drawn = lambda: [line for line in log.read_text().splitlines() if line.startswith('size ')]
+    fits = lambda: drawn()[-1] == 'size {width} {height}'.format(**window()['rectangle'])
+    session.wait(fits)
+    before = len(drawn())
+    os.kill(client.pid, signal.SIGSTOP)
+    for grow in ('100', '-40'):
+        session.ipc('node', window()['id'], '-z', 'right', grow, '0')
+    box = window()['rectangle']
+    os.kill(client.pid, signal.SIGCONT)
+    session.wait(lambda: len(drawn()) >= before + 2)
+    time.sleep(.5)  # nothing more may come
+    assert window()['rectangle'] == box and len(drawn()) == before + 2, \
+        f"{box} became {window()['rectangle']}, sizes {drawn()[before:][:6]} of {len(drawn()) - before}"
 
     os.kill(client.pid, signal.SIGSTOP)
     full = flood(LIMIT)
