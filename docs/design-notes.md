@@ -420,7 +420,11 @@ inventing counters for a cache that upstream does not provide. The blur render
 fixture compares incremental damage with a full redraw through upstream.
 The current scene uses upstream visibility and partial damage; Shale does not
 force full redraws on outputs with blur. Live blur expands damage by its kernel
-footprint. Xray blur can reuse the preblurred backdrop at full strength; a
+footprint. SceneFX repaints the whole output for any damage under an enabled
+background cache, so Shale enables the cache only while a visible blur node reads
+it, and renders it again in the first frame that needs it
+(`src/fx.c:shale_fx_blur_prepare_output`).
+Xray blur can reuse the preblurred backdrop at full strength; a
 configured strength below 10 (other than the default -1) recomputes the kernel.
 Window opacity fades blur alpha independently of strength.
 Static tiled windows blur only the cached, preblurred background by default
