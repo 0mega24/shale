@@ -1391,6 +1391,50 @@ static void test_refused_outputs_leave_the_store(void) {
 	teardown_server(&server);
 }
 
+/* A monitor that is connected as D:E:F and named "desk". */
+struct fake_monitor {
+	struct wlr_output wlr_output;
+	struct shale_output output;
+	struct shale_monitor monitor;
+};
+
+static void connect_monitor(struct shale_server *server, struct fake_monitor *fake, char *serial) {
+	*fake = (struct fake_monitor){
+	    .wlr_output =
+		{.name = "DP-1", .make = "D", .model = "E", .serial = serial, .enabled = true},
+	    .output = {.server = server, .wlr_output = &fake->wlr_output},
+	    .monitor = {.server = server, .id = 1, .name = "desk", .output = &fake->output},
+	};
+	fake->output.monitor = &fake->monitor;
+	wl_list_insert(&server->outputs, &fake->output.link);
+	server->mon_head = &fake->monitor;
+}
+
+static void disconnect_monitor(struct shale_server *server, struct fake_monitor *fake) {
+	wl_list_remove(&fake->output.link);
+	server->mon_head = NULL;
+}
+
+/* The file gives the monitor a new name, and a line still uses the old one. */
+static void test_config_for_the_old_monitor_name(void) {
+	struct shale_server server;
+	setup_server(&server);
+	struct fake_monitor fake;
+	connect_monitor(&server, &fake, "F");
+	write_init_lua("monitor(\"D:E:F\", {name=\"main\"})\n"
+		       "config_for(\"main\", \"border_width\", 6)\n"
+		       "config_for(\"desk\", \"window_gap\", 5)\n");
+	CHECK(!shale_lua_reload(&server));
+	CHECK(server.config_errors.count == 1);
+	CHECK(reported(&server, "init.lua:3: ", "config_for('desk', ...): no such monitor"));
+	CHECK(strcmp(fake.monitor.name, "main") == 0);
+	CHECK(strcmp(shale_config_get_for_monitor(&server, &fake.monitor, "border_width"), "6") ==
+	      0);
+	CHECK(shale_config_get(&server, "role:desk:window_gap") == NULL);
+	disconnect_monitor(&server, &fake);
+	teardown_server(&server);
+}
+
 /* Both modules break and the outer one raises after it loaded the inner one: the text that worked
  * serves every reload until the files are good again. */
 static void test_last_good_text_survives_failed_reloads(void) {
@@ -1754,6 +1798,7 @@ int main(void) {
 	test_stand_in_of_a_failed_module();
 	test_later_role_is_known();
 	test_refused_outputs_leave_the_store();
+	test_config_for_the_old_monitor_name();
 	test_last_good_text_survives_failed_reloads();
 	test_error_in_a_module_function();
 	test_reload_without_a_bind_adds_builtin();

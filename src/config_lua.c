@@ -1865,36 +1865,13 @@ static void check_keymap(struct shale_lua_pending *pending) {
 	}
 }
 
-/* The checks that need the whole file: live values for skipped items, config_for scopes and the
- * keymap. --check-config has no outputs, so it cannot know the names of monitors and desktops. */
+/* The work that needs the whole file: live values for skipped items, and the keymap. */
 static void resolve_pending(struct shale_lua_pending *pending) {
-	struct shale_server *server = pending->server;
 	struct lua_pending_keep *k;
 	wl_list_for_each(k, &pending->keeps, link) {
 		k->fn(pending, k);
 	}
 	keep_rules(pending);
-	struct lua_pending_config *c, *tmp;
-	wl_list_for_each_safe(c, tmp, &pending->configs, link) {
-		if (c->scope_kind != PENDING_CONFIG_MONITOR_OR_DESKTOP) {
-			continue;
-		}
-		const char *scope = config_scope(pending, c);
-		struct shale_monitor *m;
-		struct shale_desktop *d;
-		if (!pending->check && !resolve_config_for_scope(server, scope, &m, &d) &&
-		    !shale_string_is_monitor_identity(scope) &&
-		    shale_monitor_role_find_by_name(server, scope) == NULL &&
-		    !pending_declares_role(pending, scope)) {
-			char err[512];
-			snprintf(err, sizeof(err),
-				 "%sconfig_for('%s', ...): no such monitor, desktop, or role",
-				 c->where, c->scope_name);
-			report_error(pending, err);
-			wl_list_remove(&c->link);
-			free(c);
-		}
-	}
 	check_keymap(pending);
 }
 
@@ -2035,7 +2012,6 @@ static void apply_pending(struct shale_lua_pending *pending) {
 			continue;
 		}
 		const char *scope = config_scope(pending, c);
-		bool is_identity = shale_string_is_monitor_identity(scope);
 		struct shale_monitor *m;
 		struct shale_desktop *d;
 		if (resolve_config_for_scope(server, scope, &m, &d)) {
@@ -2046,9 +2022,15 @@ static void apply_pending(struct shale_lua_pending *pending) {
 				shale_config_set_for_desktop(
 				    server, d, (struct shale_config_kv){c->key, c->value}, true);
 			}
-		} else if (!is_identity) {
+		} else if (pending_declares_role(pending, scope)) {
 			shale_config_set_for_role(server, scope,
 						  (struct shale_config_kv){c->key, c->value}, true);
+		} else if (!shale_string_is_monitor_identity(scope)) {
+			char err[512];
+			snprintf(err, sizeof(err),
+				 "%sconfig_for('%s', ...): no such monitor, desktop, or role",
+				 c->where, c->scope_name);
+			report_error(pending, err);
 		}
 	}
 	server->config.defer_input = false;
