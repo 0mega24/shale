@@ -31,8 +31,10 @@ blur_field() {
 	"$SHALEC_BIN" query --blur | sed -n "s/.*\"$1\":\([a-z0-9]*\).*/\1/p"
 }
 
+# Both from one answer: the cache is off while a new layer surface moves the tiled window, and a cache
+# that is off is not dirty.
 cache_clean() {
-	[ "$(blur_field background_cache)" = true ] && [ "$(blur_field background_dirty)" = false ]
+	"$SHALEC_BIN" query --blur | grep -q '"background_cache":true,"background_dirty":false'
 }
 
 shale_start WLR_RENDERER_FORCE_SOFTWARE=1 "$SHALE_BIN"
