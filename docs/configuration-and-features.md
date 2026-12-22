@@ -108,14 +108,27 @@ An error costs only the item it is in. This is the same at startup and on a relo
 
 An item that a reload skips keeps its live Lua value, if it has one and the file does not set it
 in another place. Otherwise it gets the default. A startup or reload that ends without a single `bind`
-adds the built-in bindings, so the session is usable.
+adds the built-in bindings, so the session is usable. Keys that are bound over IPC stay as they are.
 
-At startup an error in a module does not reach `init.lua`, so a `pcall` there around a function that
-calls `require("name").setup()` does not see it. `pcall(require("name").setup)` does, and so does every
-`pcall` inside a module. The stand-in is empty for `pairs`, `ipairs` and `#`, and each field, call,
-concatenation or arithmetic on it gives the stand-in again. `config`, `bind`, `idle` and the other
-calls below refuse it: they report the error and skip the item. If the last good text of a module
-fails too, because another module changed, the reload keeps the live config whole.
+The stand-in is empty for `pairs`, `ipairs` and `#`, and each field, call, concatenation or arithmetic
+on it gives the stand-in again. `config`, `bind`, `idle` and the other calls below refuse it: they
+report the error and skip the item. If the last good text of a module fails too, because another
+module changed, the reload keeps the live config whole.
+
+Limits:
+
+- At startup the caught calls are those of a function that is a direct field of the module table, or
+  the module itself (`require("rules")()`). Calls such as `require("rules").ui.setup()`, and functions
+  behind `__index`, are not: an error in them ends `init.lua`.
+- A `pcall` in `init.lua` around a function that calls `require("name").setup()` does not see the error
+  at startup. `pcall(require("name").setup)` does, and so does every `pcall` inside a module.
+- At startup a module function that runs as a coroutine (`coroutine.wrap(m.fn)`) cannot yield, and an
+  error in it does not reach `resume`.
+- A stand-in is true in a condition. Comparing it (`m.n > 3`) or using it as a loop limit
+  (`for i = 1, m.n`) is an error in the file that does it.
+- `tostring` and `string.format` turn a stand-in into text such as `table: 0x7f...`, `table.concat` into
+  an empty string, and `table.insert` puts the value into it. No error is reported for these.
+- Globals that a module changed before it raised stay changed.
 
 Each error names the file and line, except for outputs that the backend refuses: that error names
 only the reason. The log and `shalec wm -d` (`config_errors`) show them until the

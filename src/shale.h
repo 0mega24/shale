@@ -807,6 +807,7 @@ struct shale_server {
 	struct wl_list workspace_groups;
 	struct wl_list autostart_commands;
 	struct wl_list lua_modules;
+	bool builtin_binds; /* no bind() applied: the Lua-owned binds are the built-in ones */
 
 	struct shale_idle_state idle;
 

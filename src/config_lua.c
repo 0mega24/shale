@@ -145,6 +145,7 @@ struct shale_lua_pending {
 	struct wl_list groups;
 	struct wl_list idles;
 	struct wl_list modules;
+	const struct lua_module *last_good; /* the next module load runs this text, not a file */
 	const char *init_path;
 	bool startup;	/* no live config to fall back on */
 	bool keep_live; /* a module failed, and its old text too: reject the reload */
@@ -432,7 +433,12 @@ static const char *key_name(lua_State *L, int idx) {
 	return lua_type(L, idx) == LUA_TSTRING ? lua_tostring(L, idx) : "?";
 }
 
+/* The live bind() of the keys. A built-in one does not count: kept alone, it would leave a session
+ * with a single bind. */
 static const struct shale_binding *live_bind(struct shale_lua_pending *pending, const char *combo) {
+	if (pending->server->builtin_binds) {
+		return NULL;
+	}
 	const struct shale_binding *live = shale_bindings_find(pending->server, combo);
 	return live != NULL && live->from_lua ? live : NULL;
 }
@@ -1304,9 +1310,28 @@ static void stage_module(struct shale_lua_pending *pending, const struct module_
 	wl_list_insert(pending->modules.prev, &m->link);
 }
 
+/* Compiles the text and stages it as the text of the module that loads now. */
+static int load_module_text(lua_State *L, const struct module_text *from, const char *note) {
+	const char *chunk = lua_pushfstring(L, "@%s%s", from->path, note);
+	if (luaL_loadbuffer(L, from->text, from->len, chunk) != LUA_OK) {
+		return luaL_error(L, "error loading module '%s' from file '%s':\n\t%s", from->name,
+				  from->path, lua_tostring(L, -1));
+	}
+	stage_module(pending_from_registry(L), from);
+	return 1;
+}
+
 /* Replaces the file loader of require(): the same search, and it keeps the text that it runs. */
 static int l_load_module(lua_State *L) {
 	const char *name = luaL_checkstring(L, 1);
+	struct shale_lua_pending *pending = pending_from_registry(L);
+	const struct lua_module *good = pending->last_good;
+	if (good != NULL) {
+		pending->last_good = NULL;
+		return load_module_text(
+		    L, &(struct module_text){good->name, good->path, good->text, good->len},
+		    " (last good)");
+	}
 	lua_getglobal(L, "package");
 	lua_getfield(L, -1, "searchpath");
 	lua_pushvalue(L, 1);
@@ -1336,13 +1361,7 @@ static int l_load_module(lua_State *L) {
 	}
 	size_t len;
 	const char *text = lua_tolstring(L, -1, &len);
-	if (luaL_loadbuffer(L, text, len, lua_pushfstring(L, "@%s", path)) != LUA_OK) {
-		return luaL_error(L, "error loading module '%s' from file '%s':\n\t%s", name, path,
-				  lua_tostring(L, -1));
-	}
-	struct shale_lua_pending *pending = pending_from_registry(L);
-	stage_module(pending, &(struct module_text){name, path, text, len});
-	return 1;
+	return load_module_text(L, &(struct module_text){name, path, text, len}, "");
 }
 
 /* Runs Lua's require of the name at index 1. After an error nothing of the module is left. */
@@ -1370,23 +1389,13 @@ static bool require_last_good(lua_State *L, struct shale_lua_pending *pending) {
 	const char *name = key_name(L, 1);
 	struct lua_module *m;
 	wl_list_for_each(m, &pending->server->lua_modules, link) {
-		if (strcmp(m->name, name) != 0) {
-			continue;
+		if (strcmp(m->name, name) == 0) {
+			pending->last_good = m;
+			bool ok = settle(L, run_require(L, pending), false, "");
+			pending->last_good = NULL;
+			pending->keep_live |= !ok;
+			return ok;
 		}
-		lua_getglobal(L, "package");
-		lua_getfield(L, -1, "preload");
-		if (luaL_loadbuffer(L, m->text, m->len,
-				    lua_pushfstring(L, "@%s (last good)", m->path)) != LUA_OK) {
-			return false;
-		}
-		lua_setfield(L, -3, name);
-		if (settle(L, run_require(L, pending), false, "")) {
-			stage_module(pending,
-				     &(struct module_text){m->name, m->path, m->text, m->len});
-			return true;
-		}
-		pending->keep_live = true;
-		return false;
 	}
 	return false;
 }
@@ -1413,9 +1422,14 @@ static int l_module_function(lua_State *L) {
 	return lua_gettop(L);
 }
 
-/* Puts l_module_function in front of each function in the module table on the stack top. */
+/* Puts l_module_function in front of the module on the stack top if it is a function, or of each
+ * function in it if it is a table. */
 static void guard_module(lua_State *L) {
 	int table = lua_gettop(L);
+	if (lua_isfunction(L, table)) {
+		lua_pushcclosure(L, l_module_function, 1);
+		return;
+	}
 	if (!lua_istable(L, table)) {
 		return;
 	}
@@ -1449,6 +1463,8 @@ static int l_require(lua_State *L) {
 	if (settle(L, run_require(L, pending), raise, "")) {
 		if (pending->startup) {
 			guard_module(L);
+			lua_pushvalue(L, -1);
+			lua_setfield(L, 2, key_name(L, 1));
 		}
 		return 1;
 	}
@@ -1923,9 +1939,19 @@ static void apply_monitor_profiles(struct shale_lua_pending *pending) {
 static void apply_pending(struct shale_lua_pending *pending) {
 	struct shale_server *server = pending->server;
 	resolve_pending(pending);
-	/* A session without a bind is not usable: the built-in config is only binds. */
-	if (wl_list_empty(&pending->binds)) {
+	/* A session without a bind is not usable: the built-in config is only binds. Keys that are
+	 * bound over IPC stay. */
+	server->builtin_binds = wl_list_empty(&pending->binds);
+	if (server->builtin_binds) {
 		load_and_run(pending, NULL);
+		struct lua_pending_bind *b, *tmp;
+		wl_list_for_each_safe(b, tmp, &pending->binds, link) {
+			const struct shale_binding *live = shale_bindings_find(server, b->combo);
+			if (live != NULL && !live->from_lua) {
+				wl_list_remove(&b->link);
+				free(b);
+			}
+		}
 	}
 	apply_monitor_profiles(pending);
 

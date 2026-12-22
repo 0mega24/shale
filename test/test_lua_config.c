@@ -1374,6 +1374,201 @@ static void test_refused_outputs_leave_the_store(void) {
 	teardown_server(&server);
 }
 
+/* Both modules break and the outer one raises after it loaded the inner one: the text that worked
+ * serves every reload until the files are good again. */
+static void test_last_good_text_survives_failed_reloads(void) {
+	struct shale_server server;
+	setup_server(&server);
+	write_module((struct module){"inner", "bind(\"super+1\", \"true\")\n"});
+	write_module((struct module){"outer", "require(\"inner\") bind(\"super+2\", \"true\")\n"});
+	write_init_lua("require(\"outer\")\n");
+	REQUIRE(shale_lua_reload(&server));
+	write_module((struct module){"inner", "this is not lua\n"});
+	write_module((struct module){"outer", "require(\"inner\") error(\"boom\")\n"});
+	for (int i = 0; i < 4; i++) {
+		CHECK(!shale_lua_reload(&server));
+		CHECK(server.config_errors.count == 2);
+		CHECK(shale_bindings_find(&server, "super+1") != NULL);
+		CHECK(shale_bindings_find(&server, "super+2") != NULL);
+	}
+	teardown_server(&server);
+}
+
+/* At startup a module may be one function. */
+static void test_error_in_a_module_function(void) {
+	struct shale_server server;
+	setup_server(&server);
+	write_module((struct module){"inner",
+				     "return function(n) bind(\"super+\" .. n, \"true\") "
+				     "if n == 2 then error(\"boom\") end return n + 1 end\n"});
+	write_init_lua(
+	    "local n = require(\"inner\")(1)\nrequire(\"inner\")(n)\n"
+	    "if not pcall(require(\"inner\"), n) then bind(\"super+3\", \"true\") end\n");
+	shale_lua_init(&server);
+	CHECK(server.config_errors.count == 1);
+	CHECK(reported(&server, "init.lua:2: ", "inner.lua:1: boom"));
+	CHECK(shale_bindings_find(&server, "super+1") != NULL);
+	CHECK(shale_bindings_find(&server, "super+2") != NULL);
+	CHECK(shale_bindings_find(&server, "super+3") != NULL);
+	teardown_server(&server);
+}
+
+static uint32_t random_state;
+
+static uint32_t random_below(uint32_t n) { /* xorshift32: the same files in every run */
+	random_state ^= random_state << 13;
+	random_state ^= random_state >> 17;
+	random_state ^= random_state << 5;
+	return random_state % n;
+}
+
+#define RANDOM_MODULES 5
+
+/* Writes a file of random good items, refused items, nested requires and errors. */
+static void write_random_module(const char *name, bool init) {
+	static const char *const items[] = {
+	    "bind(\"super+%u\", \"true\")",
+	    "bind(\"super+%u\", string.rep(\"x\", 600))",
+	    "bind(\"super+%u\", \"true\", {repeat_delay_ms=\"x\"})",
+	    "rule(\"r%u\", {corner=%u})",
+	    "rule(\"r%u\", {desktop=string.rep(\"x\", 600)})",
+	    "rule(\"r%u\", {opacity={}})",
+	    "config(\"window_gap\", %u)",
+	    "config(\"border_width\", \"x%u\")",
+	    "config_for(\"A:B:%u\", \"border_width\", %u)",
+	    "config_for(\"A:B:%u\", \"border_width\", \"x\")",
+	    "monitor(\"A:B:%u\", {pos={%u, 0}})",
+	    "monitor(\"A:B:%u\", {pos={\"x\"}, scale=99})",
+	    "profile(\"p%u\", {open={duration_ms=%u}})",
+	    "profile(\"p%u\", {open={duration_ms=\"x\"}, close=5})",
+	    "role(\"o%u\", {identity=\"A:B:%u\"})",
+	    "role(\"o%u\", {policy=5})",
+	    "group(\"g%u\", {o1=\"%u\"})",
+	    "group(\"g%u\", {o1=5})",
+	    "idle({{timeout_ms=%u, action=\"dim\"}})",
+	    "idle({{timeout_ms=\"x%u\"}})",
+	    "autostart({\"true\", {}}) -- %u",
+	    "idle(require(\"m%u\"))",
+	    "rule(\"r%u\", require(\"m%u\"))",
+	    "require(\"m%u\")",
+	    "require(\"m%u\")",
+	    "require(\"m%u\").f()",
+	    "pcall(require, \"m%u\")",
+	};
+	char *text = NULL;
+	size_t size = 0;
+	FILE *f = open_memstream(&text, &size);
+	uint32_t count = random_below(12);
+	for (uint32_t i = 0; i < count; i++) {
+		const char *item = items[random_below(sizeof(items) / sizeof(items[0]))];
+		/* One unused argument is fine for the items with one %u. */
+#pragma GCC diagnostic push
+#pragma GCC diagnostic ignored "-Wformat-nonliteral"
+		fprintf(f, item, random_below(RANDOM_MODULES), random_below(9));
+#pragma GCC diagnostic pop
+		fputc('\n', f);
+	}
+	uint32_t end = random_below(init ? 12 : 6);
+	if (end == 0) {
+		fputs("error(\"boom\")\n", f);
+	} else if (end == 1) {
+		fputs("this is not lua\n", f);
+	} else if (!init) {
+		fputs("return {f = function() end}\n", f);
+	}
+	fclose(f);
+	write_module((struct module){name, text});
+	free(text);
+}
+
+/* What a reload may change, as text. */
+static char *live_config(struct shale_server *server) {
+	char *text = NULL;
+	size_t size = 0;
+	FILE *f = open_memstream(&text, &size);
+	char *binds = shale_bindings_list(server);
+	fprintf(f, "%s\ngap %s border %s\n", binds, shale_config_get(server, "window_gap"),
+		shale_config_get(server, "border_width"));
+	free(binds);
+	struct shale_rule *r;
+	wl_list_for_each(r, &server->rules.rules, link) {
+		fprintf(f, "rule %s %s\n", r->pattern, r->options);
+	}
+	for (int i = 0; i < server->idle.entry_count; i++) {
+		fprintf(f, "idle %u\n", server->idle.entries[i].timeout_ms);
+	}
+	for (int i = 0; i < RANDOM_MODULES; i++) {
+		char name[32];
+		snprintf(name, sizeof(name), "p%d", i);
+		struct shale_anim_profile_def def;
+		if (shale_anim_profile_store_get(server, name, &def)) {
+			fprintf(f, "%s %u\n", name, def.open.duration_ms);
+		}
+		snprintf(name, sizeof(name), "o%d", i);
+		struct shale_monitor_role *role = shale_monitor_role_find_by_name(server, name);
+		fprintf(f, "%s %s\n", name, role ? shale_monitor_role_get_identity(role) : "-");
+		snprintf(name, sizeof(name), "g%d", i);
+		fprintf(f, "%s %d\n", name, shale_workspace_group_find(server, name) != NULL);
+		snprintf(name, sizeof(name), "A:B:%d", i);
+		struct shale_monitor_profile_value want = {.field = MON_PROFILE_POS};
+		const struct shale_monitor_profile_value *v =
+		    shale_monitor_profile_find(server, name, &want);
+		fprintf(f, "%s %d", name, v ? v->x : -1);
+		want.field = MON_PROFILE_CONFIG;
+		snprintf(want.key, sizeof(want.key), "border_width");
+		v = shale_monitor_profile_find(server, name, &want);
+		fprintf(f, " %s\n", v ? v->value : "-");
+	}
+	fclose(f);
+	return text;
+}
+
+/* Random mixes of refused items, nested requires and raises. The sanitizers watch the memory; here
+ * a second reload of the same files must change nothing and report the same. */
+static void test_random_reloads(void) {
+	for (uint32_t seed = 1; seed <= 150; seed++) {
+		random_state = seed * 2654435761U;
+		struct shale_server server;
+		setup_server(&server);
+		for (int load = 0; load < 6; load++) {
+			for (int i = 0; i < RANDOM_MODULES; i++) {
+				char name[8];
+				snprintf(name, sizeof(name), "m%d", i);
+				if (random_below(8) == 0) {
+					remove_module(name);
+				} else {
+					write_random_module(name, false);
+				}
+			}
+			write_random_module("init", true);
+			if (load == 0) {
+				shale_lua_init(&server);
+				server.autostart_ran = true;
+				continue;
+			}
+			shale_lua_reload(&server);
+			int errors = server.config_errors.count;
+			char *first = live_config(&server);
+			shale_lua_reload(&server);
+			char *second = live_config(&server);
+			if (strcmp(first, second) != 0 || errors != server.config_errors.count) {
+				fprintf(stderr, "FAIL seed %u load %d: %d and %d errors\n%s---\n%s",
+					seed, load, errors, server.config_errors.count, first,
+					second);
+				failures++;
+			}
+			free(first);
+			free(second);
+		}
+		teardown_server(&server);
+	}
+	for (int i = 0; i < RANDOM_MODULES; i++) {
+		char name[8];
+		snprintf(name, sizeof(name), "m%d", i);
+		remove_module(name);
+	}
+}
+
 /* The only bind() is bad: a reload adds the built-in binds, as a startup does. */
 static void test_reload_without_a_bind_adds_builtin(void) {
 	struct shale_server server;
@@ -1384,6 +1579,21 @@ static void test_reload_without_a_bind_adds_builtin(void) {
 	CHECK(!shale_lua_reload(&server));
 	CHECK(shale_bindings_find(&server, "super+a") == NULL);
 	CHECK(shale_bindings_find(&server, "super+Return") != NULL);
+
+	/* A refused bind on built-in keys does not keep that one bind in place of all of them. */
+	write_init_lua("bind(\"super+h\", string.rep(\"x\", 600))\n");
+	CHECK(!shale_lua_reload(&server));
+	CHECK(shale_bindings_find(&server, "super+Return") != NULL);
+
+	/* A bind set over IPC stays when the built-in config has the same keys. */
+	char *argv[] = {"mine"};
+	char err[128];
+	CHECK(shale_bindings_add(&server, "super+h", argv, 1, err, sizeof(err)));
+	CHECK(!shale_lua_reload(&server));
+	struct shale_binding *b = shale_bindings_find(&server, "super+h");
+	CHECK(b != NULL && !b->from_lua && strcmp(b->command_argv[0], "mine") == 0);
+	b = shale_bindings_find(&server, "super+j");
+	CHECK(b != NULL && b->from_lua);
 	teardown_server(&server);
 }
 
@@ -1527,7 +1737,10 @@ int main(void) {
 	test_stand_in_of_a_failed_module();
 	test_later_role_is_known();
 	test_refused_outputs_leave_the_store();
+	test_last_good_text_survives_failed_reloads();
+	test_error_in_a_module_function();
 	test_reload_without_a_bind_adds_builtin();
+	test_random_reloads();
 	test_error_list_is_capped();
 	test_profile_extends_each_builtin();
 	test_profile_startup_reload_lifecycle();
