@@ -279,8 +279,8 @@ static struct shale_desktop *group_peer(struct shale_server *server, const char 
 				continue;
 			}
 			for (struct shale_desktop *f = dest->desk_head; f != NULL; f = f->next) {
-				if (strcmp(f->name, mem->desktop_name) == 0 && f->home[0] == '\0' &&
-				    (f->role[0] == '\0' || strcmp(f->role, dest->role) == 0)) {
+				if (strcmp(f->name, mem->desktop_name) == 0 &&
+				    !shale_desktop_is_guest(f)) {
 					return f;
 				}
 			}

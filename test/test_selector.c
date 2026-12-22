@@ -49,6 +49,7 @@ static void build_grid(struct shale_server *server) {
 	memset(server, 0, sizeof(*server));
 	wl_list_init(&server->floating.entries);
 	shale_config_init(server);
+	shale_monitor_profile_store_init(server);
 	shale_monitor_init_single(server);
 	server->mon->desk->root = root;
 	server->mon->desk->focus = nw;

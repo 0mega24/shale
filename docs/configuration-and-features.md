@@ -168,7 +168,7 @@ goes to its default in the same way.
 | `monitor.primary` | At once |
 | `mirror.<OUTPUT>` | At once. A dropped line does not end the mirror (shale-gb6) |
 | `monitor()` fields | At once. A dropped field or call keeps the last value (shale-pyy) |
-| `monitor()` `desktop` list | At once. The list names the desktops by position. Each reload shows the first desktop (shale-h5c) |
+| `monitor()` `desktop` list | Nothing if the list is the same as before, so desktops that IPC added, renamed or removed stay so. A changed list applies at once (see below) |
 | `rule()` `opacity`, `corner`, `blur*`, `dim_inactive`, `animation*` | Open windows too. Their border and dimming follow at the next redraw (shale-tay) |
 | `rule()` `border` | At once, also over IPC; a tiled window keeps its place and its content gets the room of the border |
 | `rule()` state, desktop, flags and the other options | Next window |
@@ -188,13 +188,18 @@ goes to its default in the same way.
 | `autostart()` | Only at startup; a new entry does not run (shale-o2v) |
 | `animation.workspace`, `corner.sdf.enabled`, `corner.mask_color`, `bsp.overflow_policy` | No effect at all (shale-0lw) |
 
+A changed `desktop` list replaces the desktops of that output, matched by name: a new name gets an empty desktop, and
+a desktop that is not in the list goes, also one that IPC added. Its windows move to the desktop before it, or to the
+first one in the list. The shown desktop stays; if it goes, the output shows the desktop that got its windows.
+Desktops that an unplugged output left here stay. An output that is unplugged at the reload gets its new list when it
+comes back.
+
 What stays through a reload: windows with their tree, state, focus and stacking order, the focus history, marks
 and preselections, scratchpads, an open overview or EasyMotion, a window drag, and configs, rules and binds
 that were set over IPC.
 
 What a reload loses:
 
-- the shown desktop, if `monitor()` has a `desktop` list, and desktops that IPC added or renamed there (shale-h5c);
 - roles and groups that were declared over IPC (shale-q0h);
 - an output scale or name that was set over IPC, if `monitor()` sets it too (shale-pma);
 - the IPC value of a key that the file sets; it does not come back when the line is dropped;
@@ -266,7 +271,7 @@ config error that names the line and skips the item; no value is cut. The
 | `scale` | number | Whole number greater than or equal to 1 in v0.1 |
 | `transform` | string | `normal`/`0`, `90`, `180`, `270`, `flipped`, `flipped-90`, `flipped-180`, `flipped-270` |
 | `enabled` | boolean | Physical output enabled state; the last enabled output is protected |
-| `desktop` | string array | Replacement desktop ring |
+| `desktop` | string array | Desktops of the output, in this order |
 | `name` | string | Stable logical output name |
 
 `profile(name, definition)` recognizes the kinds `open`, `show`, `hide`,

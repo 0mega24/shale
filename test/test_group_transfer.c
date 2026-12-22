@@ -30,6 +30,7 @@ static void free_tree(struct shale_node *n) {
 static void setup_server(struct shale_server *server) {
 	*server = (struct shale_server){0};
 	shale_config_init(server);
+	shale_monitor_profile_store_init(server);
 	wl_list_init(&server->floating.entries);
 	wl_list_init(&server->ipc.connections);
 	wl_list_init(&server->outputs);

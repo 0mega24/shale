@@ -946,16 +946,9 @@ static void server_new_output(struct wl_listener *listener, void *data) {
 	wlr_output_layout_get_box(server->output_layout, wlr_output, &rect);
 	shale_monitor_bind_output(server, output, wlr_output->name, rect);
 	char profile_err[256];
-	if (output->monitor_resumed) {
-		if (!shale_monitor_profile_apply_resume(server, output->monitor, profile_err,
-							sizeof(profile_err))) {
-			shale_log_error("monitor profile: %s", profile_err);
-		}
-	} else {
-		if (!shale_monitor_profile_apply(server, output->monitor, profile_err,
-						 sizeof(profile_err))) {
-			shale_log_error("monitor profile: %s", profile_err);
-		}
+	if (!shale_monitor_profile_apply(server, output->monitor, profile_err,
+					 sizeof(profile_err))) {
+		shale_log_error("monitor profile: %s", profile_err);
 	}
 	shale_fx_blur_output_create(output);
 

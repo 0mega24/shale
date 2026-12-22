@@ -63,8 +63,9 @@ an opportunity to rescan. Only identities that remain absent then enter normal
 physical-unplug policy.
 
 Monitor profiles still reapply output mode, position, name, and scoped settings
-after a resume. Their desktop-list action is skipped because the existing ring,
-active desktop, focus stack, and window trees are authoritative session state.
+after a resume. The desktop list applies only when it differs from the one that the
+output got last, because the existing ring, active desktop, focus stack, and window
+trees are authoritative session state.
 
 ## CSD Geometry
 
@@ -185,6 +186,9 @@ ones); a desktop with windows stays. A monitor whose visible desktop leaves (a g
 `desktop -m`, `desktop -r`) shows the desktop it showed last before that, else the ring neighbour
 (`desktop_after`). That history belongs to the ring, not to the monitor id: a monitor swap takes it
 along, and a returning monitor gets its old ring back from its guests (`home_ring`).
+After that the `desktop` list of its profile applies, if it changed since the output got it last
+(`server->applied_desktops`, by identity, because the monitor is freed at unplug). A new monitor that takes
+no guests back gets the list in any case.
 The last step is `shale_refocus` (see Focus Rules). A collapse role ends here too, so a
 chained collapse returns each desktop to its own monitor and not to a recorded monitor id.
 

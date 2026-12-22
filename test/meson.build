@@ -408,6 +408,7 @@ if wayland_client.found()
     'focus_monitor_switch': ['focus_monitor_switch'],
     'desktop_leaves': ['desktop_leaves'],
     'reload_keeps_collapse': ['reload_keeps_collapse'],
+    'reload_desktops': ['reload_desktops'],
     'hotplug_names': ['hotplug_names'],
     'hotplug_merge': ['hotplug_merge'],
     'hotplug_restore': ['hotplug_restore'],

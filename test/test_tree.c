@@ -445,6 +445,7 @@ static void teardown_server(struct shale_server *server) {
 static void setup_server(struct shale_server *server, int w, int h) {
 	*server = (struct shale_server){0};
 	shale_config_init(server);
+	shale_monitor_profile_store_init(server);
 	wl_list_init(&server->floating.entries);
 	wl_list_init(&server->ipc.connections);
 	shale_scratchpad_init(server);

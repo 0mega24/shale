@@ -804,6 +804,7 @@ struct shale_server {
 
 	struct wl_list anim_profiles;
 	struct wl_list monitor_profiles;
+	struct wl_list applied_desktops; /* desktop list each output got last */
 	struct wl_list monitor_roles;
 	struct wl_list workspace_groups;
 	struct wl_list autostart_commands;
@@ -1257,6 +1258,11 @@ struct shale_desktop *shale_monitor_add_desktop(struct shale_server *server,
 struct shale_monitor *shale_monitor_bind_output(struct shale_server *server,
 						struct shale_output *output, const char *name,
 						struct wlr_box rect);
+/* d belongs to an unplugged output or to another role, not to the ring of its monitor. */
+bool shale_desktop_is_guest(const struct shale_desktop *d);
+/* Matches the ring by name. Windows of a desktop that is not in names go to the one before it. */
+void shale_monitor_apply_desktop_list(struct shale_server *server, struct shale_monitor *m,
+				      const char names[][64], int count);
 bool shale_monitor_reset_desktops(struct shale_server *server, struct shale_monitor *m,
 				  const char names[][64], int name_count, char *err, size_t errlen);
 bool shale_monitor_reorder_desktops(struct shale_monitor *m, const char names[][64], int name_count,
@@ -1343,9 +1349,10 @@ shale_monitor_profile_find(struct shale_server *server, const char *identity,
 			   const struct shale_monitor_profile_value *want);
 bool shale_monitor_profile_apply(struct shale_server *server, struct shale_monitor *m, char *err,
 				 size_t errlen);
-bool shale_monitor_profile_apply_resume(struct shale_server *server, struct shale_monitor *m,
-					char *err, size_t errlen);
 void shale_monitor_profile_apply_logical(struct shale_server *server, struct shale_output *output);
+/* Gives m the desktop list of its profile, unless m has that list already. */
+void shale_monitor_profile_apply_desktops(struct shale_server *server, struct shale_monitor *m);
+void shale_monitor_profile_forget_desktops(struct shale_server *server, const char *identity);
 bool shale_monitor_profile_output_config(struct shale_server *server, struct shale_output *output,
 					 struct shale_output_config *config);
 

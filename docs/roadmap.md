@@ -195,7 +195,8 @@ the reload is refused.
 Every setting was measured in headless sessions: a reload with it, a reload without it, and a fresh start to
 compare with. The result is the table "What a reload changes at once" in
 `docs/configuration-and-features.md`. Thirteen gaps have an issue with a proposal; the owner picks which ones to
-close. Closed: shale-0wq (`rule()` `border`). New code without a relogin is not planned; `docs/design-notes.md` says what it would need.
+close. Closed: shale-0wq (`rule()` `border`), shale-h5c (the desktop list of `monitor()`). New code without a
+relogin is not planned; `docs/design-notes.md` says what it would need.
 
 ### 2026-12-21: wlroots 0.20.3, no test retry (shale-e4q, shale-bf9.20, shale-t4k)
 
