@@ -35,6 +35,7 @@ struct lua_pending_rule {
 	int module;
 	char pattern[256];
 	char options[512];
+	bool skipped; /* holds the place of a skipped rule: the first match wins */
 };
 
 enum lua_pending_config_scope {
@@ -127,7 +128,6 @@ struct lua_pending_keep {
 	keep_fn fn;
 	char scope[128];
 	char name[256];
-	struct wl_list *rules_prev; /* where a skipped rule was: the first match wins */
 };
 
 struct shale_lua_pending {
@@ -232,15 +232,6 @@ static void drop_items(struct wl_list *list, int module) {
 
 /* Frees what the module staged; a module of -1 is all of them. */
 static void drop_module(struct shale_lua_pending *pending, int module) {
-	struct lua_pending_keep *k;
-	struct lua_pending_rule *r;
-	wl_list_for_each(r, &pending->rules, link) {
-		wl_list_for_each(k, &pending->keeps, link) {
-			if (r->module == module && k->rules_prev == &r->link) {
-				k->rules_prev = r->link.prev;
-			}
-		}
-	}
 	drop_items(&pending->keeps, module);
 	drop_items(&pending->binds, module);
 	drop_items(&pending->rules, module);
@@ -341,7 +332,7 @@ static void item_error(lua_State *L, const char *fmt, ...) {
 
 static void keep_later(struct shale_lua_pending *pending, const char *scope, keep_fn fn,
 		       const char *name) {
-	struct lua_pending_keep keep = {.fn = fn, .rules_prev = pending->rules.prev};
+	struct lua_pending_keep keep = {.fn = fn};
 	if (strlen(scope) >= sizeof(keep.scope) || strlen(name) >= sizeof(keep.name)) {
 		return; /* longer than any live item */
 	}
@@ -530,22 +521,39 @@ static int l_bind(lua_State *L) {
 	return 0;
 }
 
-/* Stages the live rules of the pattern at the place of the skipped one. */
-static void keep_rule(struct shale_lua_pending *pending, const struct lua_pending_keep *keep) {
+static void skip_rule(struct shale_lua_pending *pending, const char *pattern) {
+	struct lua_pending_rule r = {.skipped = true};
+	if (strlen(pattern) < sizeof(r.pattern)) {
+		SHALE_STR_COPY(r.pattern, pattern);
+		STAGE(pending, &pending->rules, r);
+	}
+}
+
+static bool sets_rule(struct shale_lua_pending *pending, const char *pattern) {
 	struct lua_pending_rule *r;
 	wl_list_for_each(r, &pending->rules, link) {
-		if (strcmp(r->pattern, keep->name) == 0) {
-			return;
+		if (!r->skipped && strcmp(r->pattern, pattern) == 0) {
+			return true;
 		}
 	}
-	struct wl_list *next = keep->rules_prev->next;
-	struct shale_rule *live;
-	wl_list_for_each(live, &pending->server->rules.rules, link) {
-		if (live->from_lua && strcmp(live->pattern, keep->name) == 0) {
-			struct lua_pending_rule kept = {0};
-			SHALE_STR_COPY(kept.pattern, live->pattern);
-			SHALE_STR_COPY(kept.options, live->options);
-			STAGE(pending, next, kept);
+	return false;
+}
+
+/* Puts the live rules of the pattern in the place of a skipped one. */
+static void keep_rules(struct shale_lua_pending *pending) {
+	struct lua_pending_rule *r;
+	wl_list_for_each(r, &pending->rules, link) {
+		if (!r->skipped || sets_rule(pending, r->pattern)) {
+			continue;
+		}
+		struct shale_rule *live;
+		wl_list_for_each(live, &pending->server->rules.rules, link) {
+			if (live->from_lua && strcmp(live->pattern, r->pattern) == 0) {
+				struct lua_pending_rule kept = {0};
+				SHALE_STR_COPY(kept.pattern, live->pattern);
+				SHALE_STR_COPY(kept.options, live->options);
+				STAGE(pending, &r->link, kept);
+			}
 		}
 	}
 }
@@ -1237,7 +1245,7 @@ static const struct lua_api {
 	lua_CFunction fn;
 	keep_fn keep;
 } lua_apis[] = {
-    {"bind", l_bind, keep_bind},	  {"rule", l_rule, keep_rule},
+    {"bind", l_bind, keep_bind},	  {"rule", l_rule, NULL},
     {"config", l_config, NULL},		  {"config_for", l_config_for, NULL},
     {"profile", l_profile, keep_profile}, {"monitor", l_monitor, keep_monitor},
     {"role", l_role, keep_role},	  {"group", l_group, keep_group},
@@ -1269,8 +1277,14 @@ static int l_api(lua_State *L) {
 		lua_pushfstring(L, "to '%s'", api->name);
 		luaL_gsub(L, lua_tostring(L, -2), "to '?'", lua_tostring(L, -1));
 	}
-	if (!settle(L, status, raise, "") && api->keep != NULL) {
-		keep_later(pending, "", api->keep, nargs > 0 ? key_name(L, 1) : "");
+	if (settle(L, status, raise, "")) {
+		return 0;
+	}
+	const char *name = nargs > 0 ? key_name(L, 1) : "";
+	if (api->fn == l_rule) {
+		skip_rule(pending, name);
+	} else if (api->keep != NULL) {
+		keep_later(pending, "", api->keep, name);
 	}
 	return 0;
 }
@@ -1807,10 +1821,10 @@ static void check_keymap(struct shale_lua_pending *pending) {
 static void resolve_pending(struct shale_lua_pending *pending) {
 	struct shale_server *server = pending->server;
 	struct lua_pending_keep *k;
-	/* Last first: rules that were skipped at one place then get their file order back. */
-	wl_list_for_each_reverse(k, &pending->keeps, link) {
+	wl_list_for_each(k, &pending->keeps, link) {
 		k->fn(pending, k);
 	}
+	keep_rules(pending);
 	struct lua_pending_config *c, *tmp;
 	wl_list_for_each_safe(c, tmp, &pending->configs, link) {
 		if (c->scope_kind != PENDING_CONFIG_MONITOR_OR_DESKTOP) {
@@ -1944,7 +1958,9 @@ static void apply_pending(struct shale_lua_pending *pending) {
 
 	struct lua_pending_rule *r;
 	wl_list_for_each(r, &pending->rules, link) {
-		shale_rule_add_lua(server, r->pattern, r->options);
+		if (!r->skipped) {
+			shale_rule_add_lua(server, r->pattern, r->options);
+		}
 	}
 
 	struct lua_pending_profile *p;

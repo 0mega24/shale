@@ -1219,6 +1219,36 @@ static void test_failed_module_is_skipped(void) {
 	teardown_server(&server);
 }
 
+/* A module that loads another one, then raises: the place of the inner module's skipped rule does
+ * not depend on the rules of the outer one, which go. */
+static void test_skipped_rule_outlives_the_outer_module(void) {
+	struct shale_server server;
+	setup_server(&server);
+	write_module((struct module){"inner", "rule(\"foot\", {opacity=0.5})\n"});
+	write_module((struct module){"outer", "rule(\"a\", {corner=1}) rule(\"b\", {corner=2})\n"
+					      "require(\"inner\")\n"});
+	write_init_lua("require(\"outer\")\n");
+	REQUIRE(shale_lua_reload(&server));
+
+	write_module(
+	    (struct module){"inner", "rule(\"foot\", {desktop=string.rep(\"x\", 600)})\n"});
+	write_module((struct module){"outer", "rule(\"a\", {corner=1}) rule(\"b\", {corner=2})\n"
+					      "require(\"inner\")\nerror(\"boom\")\n"});
+	for (int i = 0; i < 3; i++) {
+		CHECK(!shale_lua_reload(&server));
+		CHECK(server.config_errors.count == 2);
+		CHECK(rule_count(&server) == 3);
+		bool kept = false;
+		struct shale_rule *r;
+		wl_list_for_each(r, &server.rules.rules, link) {
+			kept |= strcmp(r->pattern, "foot") == 0 &&
+				strcmp(r->options, "opacity=0.5") == 0;
+		}
+		CHECK(kept);
+	}
+	teardown_server(&server);
+}
+
 /* The stand-in of a failed module is an empty value for the config, and never one for shale. */
 static void test_stand_in_of_a_failed_module(void) {
 	static const struct {
@@ -1493,6 +1523,7 @@ int main(void) {
 	test_owner_config_survives_each_broken_module();
 	test_pcall_sees_an_error_in_setup();
 	test_failed_module_is_skipped();
+	test_skipped_rule_outlives_the_outer_module();
 	test_stand_in_of_a_failed_module();
 	test_later_role_is_known();
 	test_refused_outputs_leave_the_store();
