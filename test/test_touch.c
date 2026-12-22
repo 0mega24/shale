@@ -142,6 +142,7 @@ static const char *const expect_a =
     "d60@25,50 m60@30,50 m60@40,50 u60 "
     "d70@25,50 c d70@25,50 c d70@25,50 c d70@25,50 u70 " /* a touch drag */
     "d70@25,50 u70 "					 /* a drag beside a move by the mouse */
+    "d70@25,50 d71@30,50 u70 u71 "			 /* a late request for a drag */
     "d50@3,48 u50 "					 /* beside the picture */
     "d40@25,50 c d40@25,50 c "				 /* the output of the panel */
     "d6@25,50 c d9@25,50 u9 ";
@@ -303,6 +304,7 @@ int main(void) {
 	server.tablet_manager = wlr_tablet_v2_create(server.wl_display);
 	server.xdg_shell = wlr_xdg_shell_create(server.wl_display, 1);
 	shale_seat_init(&server);
+	CHECK(shale_dnd_init(&server));
 	wlr_seat_set_capabilities(server.seat,
 				  WL_SEAT_CAPABILITY_POINTER | WL_SEAT_CAPABILITY_TOUCH);
 	server.idle.current_stage = -1;
@@ -664,6 +666,19 @@ int main(void) {
 	CHECK(server.cursor_mode == SHALE_CURSOR_PASSTHROUGH);
 	up(&server, &touch, 70);
 
+	/* The client asks for a drag when the finger of its serial is up, and a later one down. */
+	down(&server, &touch, 70, 0.25, 0.5);
+	struct wlr_seat_request_start_drag_event late = {
+	    .drag = wlr_drag_create(own_client, NULL, NULL),
+	    .origin = h.surfaces[0],
+	    .serial = server.seat->touch_state.grab_serial};
+	down(&server, &touch, 71, 0.30, 0.5);
+	up(&server, &touch, 70);
+	wl_signal_emit_mutable(&server.seat->events.request_start_drag, &late);
+	up(&server, &touch, 71);
+	CHECK(server.seat->drag == NULL);
+	CHECK(!wlr_seat_keyboard_has_grab(server.seat));
+
 	/* A pen button that goes up while the session is locked is up. */
 	near.state = WLR_TABLET_TOOL_PROXIMITY_IN;
 	near.x = 0.25;
@@ -817,6 +832,7 @@ int main(void) {
 	CHECK(server.touch_device_count == 0);
 	wl_signal_emit_mutable(&pen.events.destroy, &pen);
 	wlr_tablet_finish(&tablet);
+	shale_dnd_finish(&server);
 	shale_seat_finish(&server);
 	shale_session_lock_finish(&server);
 	shale_bindings_finish(&server);
