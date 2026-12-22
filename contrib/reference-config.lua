@@ -190,6 +190,8 @@ config({
     ["keyboard.layout"] = "",
     -- XKB string: XKB model; empty inherits the environment
     ["keyboard.model"] = "",
+    -- boolean: Turn Num Lock on when a keyboard appears (startup and hotplug); reloads leave it alone
+    ["keyboard.numlock"] = false,
     -- XKB string: XKB options, e.g. `caps:escape`
     ["keyboard.options"] = "",
     -- integer ms: Application key repeat delay

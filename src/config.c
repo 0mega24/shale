@@ -36,6 +36,7 @@ static const struct default_kv defaults[] = {
     {"keyboard.options", "", CONFIG_STRING},
     {"keyboard.repeat_rate", "25", CONFIG_INT},
     {"keyboard.repeat_delay_ms", "600", CONFIG_INT},
+    {"keyboard.numlock", "false", CONFIG_BOOL},
     {"input.tablet_output", "", CONFIG_STRING},
     {"input.tap_to_click", "true", CONFIG_BOOL},
     {"input.natural_scroll", "false", CONFIG_BOOL},

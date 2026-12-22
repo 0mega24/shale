@@ -59,6 +59,7 @@ Libinput settings are applied only where the device supports them: `input.tap_to
 | `keyboard.variant` | XKB string | empty | Per-layout variants |
 | `keyboard.options` | XKB string | empty | XKB options, e.g. `caps:escape` |
 | `keyboard.repeat_rate` | integer Hz | `25` | Application key repeat rate; `0` disables client repeat |
+| `keyboard.numlock` | boolean | `false` | Turn Num Lock on when a keyboard appears (startup and hotplug); reloads leave it alone |
 | `keyboard.repeat_delay_ms` | integer ms | `600` | Application key repeat delay |
 | `input.tap_to_click` | boolean | `true` | Touchpad tap-to-click where supported |
 | `input.natural_scroll` | boolean | `false` | Reverse scroll direction where supported |

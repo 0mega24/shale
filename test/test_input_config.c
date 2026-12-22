@@ -44,6 +44,16 @@ int main(void) {
 	assert(!shale_config_set(&server, "cursor.size", "257"));
 	assert(shale_config_set(&server, "cursor.size", "256"));
 	assert(shale_config_set(&server, "cursor.theme", "Adwaita"));
+	// keyboard.numlock locks Num Lock on keyboards that appear later, never on the ones already
+	// there.
+	assert(shale_config_set(&server, "keyboard.numlock", "true"));
+	struct wlr_keyboard third;
+	wlr_keyboard_init(&third, &keyboard_impl, "third");
+	shale_input_add_device(&server, &third.base);
+	xkb_mod_index_t num = xkb_keymap_mod_get_index(third.keymap, XKB_MOD_NAME_NUM);
+	assert(num != XKB_MOD_INVALID && (third.modifiers.locked & (1u << num)));
+	assert(!(first.modifiers.locked & (1u << num)));
+	wlr_keyboard_finish(&third);
 	wlr_keyboard_finish(&second);
 	assert(wlr_seat_get_keyboard(server.seat) == &first);
 	const struct wlr_pointer_impl pointer_impl = {.name = "test"};
@@ -65,7 +75,7 @@ int main(void) {
 		wl_list_remove(&entry->link);
 		free(entry);
 	}
-	puts("input: live layout/repeat, invalid-setting rollback, keyboard "
+	puts("input: live layout/repeat, numlock on hotplug, invalid-setting rollback, keyboard "
 	     "fallback and capability hot-removal PASS; libinput hardware "
 	     "settings untested");
 	return 0;
