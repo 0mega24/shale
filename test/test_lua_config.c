@@ -1588,19 +1588,19 @@ static void disconnect_monitor(struct shale_server *server, struct fake_monitor 
 	server->mon_head = NULL;
 }
 
-/* The file gives the monitor a new name, and a line still uses the old one. */
+/* The file gives the monitor a new name (the longest), and a line still uses the old one. */
 static void test_config_for_the_old_monitor_name(void) {
 	struct shale_server server;
 	setup_server(&server);
 	struct fake_monitor fake;
 	connect_monitor(&server, &fake, "F");
-	write_init_lua("monitor(\"D:E:F\", {name=\"main\"})\n"
-		       "config_for(\"main\", \"border_width\", 6)\n"
+	write_init_lua("monitor(\"D:E:F\", {name=(\"m\"):rep(127)})\n"
+		       "config_for((\"m\"):rep(127), \"border_width\", 6)\n"
 		       "config_for(\"desk\", \"window_gap\", 5)\n");
 	CHECK(!shale_lua_reload(&server));
 	CHECK(server.config_errors.count == 1);
 	CHECK(reported(&server, "init.lua:3: ", "config_for('desk', ...): no such monitor"));
-	CHECK(strcmp(fake.monitor.name, "main") == 0);
+	CHECK(strlen(fake.monitor.name) == 127);
 	CHECK(strcmp(shale_config_get_for_monitor(&server, &fake.monitor, "border_width"), "6") ==
 	      0);
 	CHECK(shale_config_get(&server, "role:desk:window_gap") == NULL);
@@ -1626,7 +1626,8 @@ static void test_long_identity_is_not_cut(void) {
 	teardown_server(&server);
 }
 
-/* A config folder with a long path loads, and so do its modules, also as last good text. */
+/* A config folder with a long path loads, and so does a module with a long name, also as last
+ * good text. */
 static void test_long_config_path(void) {
 	char path[1200];
 	int len = snprintf(path, sizeof(path), "%s", tmpdir);
@@ -1634,16 +1635,18 @@ static void test_long_config_path(void) {
 		len += snprintf(path + len, sizeof(path) - (size_t)len, "/.");
 	}
 	setenv("XDG_CONFIG_HOME", path, 1);
+	char name[201] = {0};
+	memset(name, 'm', sizeof(name) - 1);
 	struct shale_server server;
 	setup_server(&server);
-	write_module((struct module){"m", "bind(\"super+1\", \"true\")\n"});
-	write_init_lua("require(\"m\")\nbind(\"super+2\", \"true\")\n");
+	write_module((struct module){name, "bind(\"super+1\", \"true\")\n"});
+	write_init_lua("require((\"m\"):rep(200))\nbind(\"super+2\", \"true\")\n");
 	shale_lua_init(&server);
 	CHECK(server.config_errors.count == 0);
 	CHECK(shale_bindings_find(&server, "super+1") != NULL);
-	write_module((struct module){"m", "this is not lua\n"});
+	write_module((struct module){name, "this is not lua\n"});
 	CHECK(!shale_lua_reload(&server));
-	CHECK(reported(&server, "error loading module 'm'", "m.lua:1: '=' expected"));
+	CHECK(reported(&server, "error loading module 'mmm", "m.lua:1: '=' expected"));
 	CHECK(shale_bindings_find(&server, "super+1") != NULL);
 	CHECK(shale_bindings_find(&server, "super+2") != NULL);
 	teardown_server(&server);

@@ -112,7 +112,7 @@ struct lua_pending_idle {
 struct lua_module {
 	struct wl_list link;
 	int module;
-	char name[128];
+	char name[PATH_MAX];
 	char path[PATH_MAX];
 	size_t len;
 	char text[];

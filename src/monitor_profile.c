@@ -190,7 +190,7 @@ found:;
 	wl_list_for_each(a, &p->actions, link) {
 		switch (a->v.field) {
 		case MON_PROFILE_NAME:
-			snprintf(m->name, sizeof(m->name), "%.63s", a->v.str);
+			snprintf(m->name, sizeof(m->name), "%s", a->v.str);
 			break;
 		case MON_PROFILE_CONFIG:
 			shale_config_set_for_monitor(

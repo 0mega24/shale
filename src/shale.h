@@ -360,7 +360,7 @@ struct shale_monitor {
 	struct shale_server *server;
 	uint32_t id;
 	uint32_t ring; /* names its desktops as a set, through a monitor swap and a replug */
-	char name[64];
+	char name[128];
 	char connector[64];
 	char make[64];
 	char model[64];
