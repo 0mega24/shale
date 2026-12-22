@@ -106,6 +106,26 @@ def fades():
     return good
 
 
+def below_closed():
+    """A Wayland window below an X11 float that closes gets the next click (shale-9l1)."""
+    client, logs['W'] = session.start([session.env['HEADLESS_CLIENT_BIN']], 'W', extra={'SHALE_HEADLESS_POINTER': 'click'})
+    session.wait(lambda: 'shale-contract-test' in windows())
+    floating = {'P': spawn('P')}
+    place('P', 200, 200, 300, 200)
+    session.wait(lambda: [e for e in logs['W'].read_text().split() if e in ('enter', 'leave')][-1:] == ['leave'])
+    time.sleep(.3)  # P has drawn its size: no lookup is due any more
+    close(floating)
+    try:
+        good = still_click(['W']) == ['W']
+    except AssertionError:
+        good = False
+        print('FAIL: the window below a closed X11 float gets no click', file=sys.stderr)
+    client.kill()
+    session.wait(lambda: 'shale-contract-test' not in windows())
+    del logs['W']
+    return good
+
+
 def place(name, x, y, width, height):
     """Makes the window a float with this content box."""
     ipc('node', nodes[name], '-t', 'floating')
@@ -179,6 +199,7 @@ with session:
     ipc('monitor', '-d', 'one', 'two')
     ok &= swaps(200)
     ok &= fades()
+    ok &= below_closed()
     for title in 'TNDA':
         spawn(title)
     place('D', 540, 400, 200, 150)

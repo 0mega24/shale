@@ -200,6 +200,25 @@ with session:
     session.wait(lambda: windows()['A']['rectangle']['x'] >= 640 and drawn())
     click('swap by the pointer', 960, 360)
 
+    # shale-9l1: the lookup also runs when a floating window closes, and when the Overview closes.
+    session.ipc('rule', '-a', 'F', 'state=floating')
+    move(900, 360)
+    spawn('F')
+    session.wait(lambda: 'enter' in events('F'))
+    node('F', '-c')
+    session.wait(lambda: 'F' not in windows())
+    click('close of a floating window', 900, 360)
+    for what, ratio in (('the Overview', '0.5'), ('a change behind the Overview', '0.8')):
+        session.ipc('overview', 'open')
+        time.sleep(.4)  # the open and close animation (~200 ms) has no observable state
+        node('A', '-r', ratio)
+        session.ipc('overview', 'close')
+        time.sleep(.4)
+        session.wait(drawn)
+        click(what, 900, 360)
+    node('A', '-r', '0.5')
+    session.wait(drawn)
+
     session.ipc('rule', '-a', 'R', 'state=floating')
     session.ipc('rule', '-a', 'M', 'state=floating')
     # Each press on R starts a resize of its bottom right corner, which the release ends.

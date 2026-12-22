@@ -126,6 +126,7 @@ static void xwayland_toplevel_unmap(struct shale_toplevel *toplevel) {
 	if (toplevel->server->pointer_follow_toplevel == toplevel) {
 		toplevel->server->pointer_follow_toplevel = NULL;
 	}
+	shale_pointer_rebase(toplevel->server);
 	if (toplevel->xwayland_surface->override_redirect) {
 		wlr_scene_node_set_enabled(&toplevel->scene_tree->node, false);
 		if (toplevel->server->focused_toplevel == toplevel) {
@@ -190,6 +191,7 @@ static void xwayland_toplevel_map(struct shale_toplevel *toplevel) {
 		    toplevel->xwayland_surface->x - toplevel->server->xwayland_dx,
 		    toplevel->xwayland_surface->y - toplevel->server->xwayland_dy);
 		wlr_scene_node_set_enabled(&toplevel->scene_tree->node, true);
+		shale_pointer_rebase(toplevel->server);
 		if (shale_xwayland_wants_focus(toplevel)) {
 			shale_focus_toplevel(toplevel, toplevel->xwayland_surface->surface);
 		}
