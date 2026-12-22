@@ -34,6 +34,26 @@ kill "$SUB_PID" 2>/dev/null
 SUB_PID=""
 "$SHALEC_BIN" desktop -l tiled || fail "desktop -l tiled (restore after terse) failed"
 
+# shale-xny: subscribe_ready also waits for a subscriber that is slow between socket() and connect().
+>"$SUB_OUT"
+python3 -c '
+import os, socket, sys, time
+s = socket.socket(socket.AF_UNIX)
+time.sleep(1)
+s.connect(sys.argv[1])
+request = b"subscribe\0desktop_layout\0"
+os.write(s.fileno(), len(request).to_bytes(4, "little") + request)
+while data := s.recv(4096):
+    os.write(1, data)
+' "$SOCKET" >"$SUB_OUT" 2>&1 &
+SUB_PID=$!
+subscribe_ready "$SUB_PID"
+"$SHALEC_BIN" desktop -l monocle || fail "desktop -l monocle for a slow subscriber failed"
+wait_until "a slow subscriber missed its first event" 3 grep -aq desktop_layout "$SUB_OUT"
+kill "$SUB_PID" 2>/dev/null
+SUB_PID=""
+"$SHALEC_BIN" desktop -l tiled || fail "desktop -l tiled (restore after slow) failed"
+
 # shale-y9w.16: a floating window that closes reports its own desktop, not the focused one.
 add_monitor
 "$SHALEC_BIN" monitor -f HEADLESS-2 || fail "node_remove floating: monitor -f HEADLESS-2 failed"

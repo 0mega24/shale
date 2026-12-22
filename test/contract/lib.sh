@@ -71,17 +71,16 @@ pid_gone() {
 	! kill -0 "$1" 2>/dev/null || grep -q '^State:[[:space:]]*Z' "/proc/$1/status" 2>/dev/null
 }
 
-has_socket_fd() {
-	ls -l "/proc/$1/fd" 2>/dev/null | grep -q 'socket:'
+# More than the 4-byte length: the only thing a subscriber writes before its first event is the request.
+request_sent() {
+	[ "$(awk '/^wchar:/ { print $2 }' "/proc/$1/io" 2>/dev/null)" -gt 4 ]
 }
 
-# Waits until the background `shalec subscribe` with pid $1 is registered.
-# shortcut: shalec prints no ack. The socket fd exists from socket(), before
-# connect() and the subscribe request, so the round trip after it only narrows
-# the race. A lost race fails a test (a missing event); it cannot pass one
-# wrongly. Upgrade when shalec subscribe can print a ready marker.
+# Waits until shale has the subscription of the background `shalec subscribe` with pid $1. The
+# query connects after the request is sent, and shale takes connections in order, so its answer
+# comes after the subscription.
 subscribe_ready() {
-	wait_until "subscriber $1 never connected" 5 has_socket_fd "$1" &&
+	wait_until "subscriber $1 never sent its request" 5 request_sent "$1" &&
 		"$SHALEC_BIN" query -M >/dev/null
 }
 

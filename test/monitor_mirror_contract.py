@@ -9,6 +9,8 @@ and never shows the unlocked desktop on the mirror.
 """
 import json
 import os
+from pathlib import Path
+import re
 import signal
 import subprocess
 import sys
@@ -67,6 +69,9 @@ try:
     events = subprocess.Popen([SHALEC, 'subscribe', 'monitor_primary'], env=env,
                               stdout=subprocess.PIPE, text=True)
     processes.append(events)
+    # As subscribe_ready in contract/lib.sh: the query after the sent request sees the subscription.
+    wait_for(lambda: int(re.search(r'wchar: (\d+)', Path(f'/proc/{events.pid}/io').read_text())[1]) > 4,
+             'the subscribe request')
 
     m = monitors()
     check(m['HEADLESS-1']['primary'] and not m['HEADLESS-2']['primary'],
