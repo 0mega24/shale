@@ -110,6 +110,15 @@ def stays(what, app, change, duration):
         print(f'FAIL: {what}: {app} got {events(app)[len(before):]}', file=sys.stderr)
 
 
+def beside(app, action):
+    """A new window N takes the focus, and with it the lock of the app; both come back."""
+    spawn('N')
+    if action == 'lock':
+        wait_until(lambda: events(app)[-1] == 'unlocked', desc='the end of the lock with the focus')
+    node(app, '-f')
+    wait_until(lambda: events(app)[-1] == ('locked' if action == 'lock' else 'enter'), desc=app)
+
+
 # What changes, the place of the pointer, the change.
 CASES = (
     ('ratio', (700, 100), lambda: node('A', '-r', '0.6')),
@@ -160,14 +169,14 @@ with session:
         wait_until(lambda: ('locked' if action == 'lock' else 'enter') in events(app), desc=app)
         for profile, duration in (('still', 0), ('moving', .1)):
             session.ipc('config', 'animation.profile', profile)
-            spawn('N')
+            beside(app, action)
             for ratio in ('0.8', '0.3', '0.5'):
                 stays(f'{app} at ratio {ratio}, profile {profile}', app,
                       lambda: node(app, '-r', ratio), duration)
             stays(f'{app} without its neighbour, profile {profile}', app,
                   lambda: (session.ipc('node', windows()['N']['id'], '-c'),
                            session.wait(lambda: 'N' not in windows())), duration)
-            spawn('N')
+            beside(app, action)
             # A float over the tile of N, with the pointer near its corner.
             node(app, '-t', 'floating')
             box = windows()[app]['rectangle']
