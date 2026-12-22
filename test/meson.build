@@ -454,7 +454,8 @@ if wayland_client.found()
   if xcb.found()
     x11_client_exe = executable('x11_client', files('x11_client.c'), dependencies: [xcb])
     contract_bins += {'PATTERN_CLIENT_BIN': pattern_client_exe, 'OVERLAY_CLIENT_BIN': overlay_client_exe,
-                      'X11_CLIENT_BIN': x11_client_exe}
+                      'X11_CLIENT_BIN': x11_client_exe,
+                      'QUEUE_X11_EVENTS_SO': shared_library('queue_x11_events', 'queue_x11_events.c', dependencies: xcb)}
     overlay = ['INPUT_DRIVER_BIN', 'OVERLAY_CLIENT_BIN']
     xwayland = ['X11_CLIENT_BIN', 'EXT_IMAGE_COPY_CLIENT_BIN', 'DESKTOP_PROTOCOL_CLIENT_BIN']
     contract_tests += [
@@ -470,6 +471,8 @@ if wayland_client.found()
       {'name': 'contract_xwayland_startup', 'prog': 'contract_xwayland.sh', 'bins': xwayland,
        'env': {'SHALE_XWAYLAND_USE_STARTUP': '1'}},
       {'name': 'contract_xwayland', 'prog': 'contract_xwayland.sh', 'bins': xwayland},
+      {'name': 'contract_xwayland_wake', 'prog': 'contract_xwayland_wake.sh',
+       'bins': ['X11_CLIENT_BIN', 'QUEUE_X11_EVENTS_SO']},
     ]
   endif
   foreach t : contract_tests
