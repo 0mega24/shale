@@ -2454,11 +2454,6 @@ static void xdg_toplevel_commit(struct wl_listener *listener, void *data) {
 						WLR_XDG_TOPLEVEL_WM_CAPABILITIES_FULLSCREEN |
 						WLR_XDG_TOPLEVEL_WM_CAPABILITIES_MINIMIZE);
 		wlr_xdg_toplevel_set_size(toplevel->xdg_toplevel, 0, 0);
-		if (toplevel->xdg_decoration != NULL) {
-			wlr_xdg_toplevel_decoration_v1_set_mode(
-			    toplevel->xdg_decoration,
-			    WLR_XDG_TOPLEVEL_DECORATION_V1_MODE_SERVER_SIDE);
-		}
 	} else if (toplevel->node != NULL) {
 		if (toplevel->node->state == NODE_FLOATING && !toplevel->maximized) {
 			resync_floating_box_to_surface_size(toplevel);
@@ -2493,6 +2488,8 @@ static void xdg_toplevel_destroy(struct wl_listener *listener, void *data) {
 	(void)data;
 	struct shale_toplevel *toplevel = wl_container_of(listener, toplevel, destroy);
 	unmanage_toplevel(toplevel);
+	/* The xdg_surface, and what a client made for it, can outlive the window. */
+	toplevel->xdg_toplevel->base->data = NULL;
 	wlr_xdg_toplevel_icon_v1_unref(toplevel->icon);
 	toplevel->icon = NULL;
 
@@ -2802,6 +2799,10 @@ static void popup_relative_destroy(struct wl_listener *listener, void *data) {
 	wl_list_remove(&popup->relative_destroy.link);
 	wl_list_init(&popup->relative_destroy.link);
 	popup->relative = NULL;
+	if (popup->tree == NULL) {
+		popup->xdg_popup->base->data =
+		    NULL; /* a nested popup goes with the parent's tree */
+	}
 	popup_sync_tree(popup);
 }
 
@@ -2814,9 +2815,13 @@ static void xdg_popup_destroy(struct wl_listener *listener, void *data) {
 	wl_list_remove(&popup->reposition.link);
 	wl_list_remove(&popup->relative_destroy.link);
 	wl_list_remove(&popup->link);
-	if (popup->tree != NULL) {
-		wlr_scene_node_destroy(&popup->tree->node);
+	/* The xdg_surface outlives the popup, and can get a new one. */
+	struct wlr_scene_tree *tree =
+	    popup->tree != NULL ? popup->tree : popup->xdg_popup->base->data;
+	if (tree != NULL) {
+		wlr_scene_node_destroy(&tree->node);
 	}
+	popup->xdg_popup->base->data = NULL;
 
 	free(popup);
 }
@@ -2841,15 +2846,17 @@ static void server_new_xdg_popup(struct wl_listener *listener, void *data) {
 	if (parent != NULL) {
 		parent_tree = parent->data;
 	}
+	if (parent_tree != NULL) {
+		popup->relative = parent_tree;
+		popup->relative_destroy.notify = popup_relative_destroy;
+		wl_signal_add(&parent_tree->node.events.destroy, &popup->relative_destroy);
+	}
 	/* Nested popups already sit inside their parent's popup tree. A tree
 	 * tagged with a toplevel keeps pointer lookup resolving to it. */
 	if (parent_tree != NULL && parent->role == WLR_XDG_SURFACE_ROLE_TOPLEVEL) {
 		popup->tree = wlr_scene_tree_create(shale_fx_layer(server, SHALE_FX_POPUP));
 		if (popup->tree != NULL) {
 			popup->tree->node.data = parent_tree->node.data;
-			popup->relative = parent_tree;
-			popup->relative_destroy.notify = popup_relative_destroy;
-			wl_signal_add(&parent_tree->node.events.destroy, &popup->relative_destroy);
 			parent_tree = popup->tree;
 			popup_sync_tree(popup);
 		}
@@ -2874,7 +2881,6 @@ static void server_new_xdg_popup(struct wl_listener *listener, void *data) {
 
 struct shale_decoration {
 	struct wlr_xdg_toplevel_decoration_v1 *deco;
-	struct shale_toplevel *toplevel;
 	struct wl_listener request_mode;
 	struct wl_listener destroy;
 };
@@ -2891,9 +2897,6 @@ static void decoration_request_mode(struct wl_listener *listener, void *data) {
 static void decoration_destroy(struct wl_listener *listener, void *data) {
 	(void)data;
 	struct shale_decoration *decoration = wl_container_of(listener, decoration, destroy);
-	if (decoration->toplevel != NULL) {
-		decoration->toplevel->xdg_decoration = NULL;
-	}
 	wl_list_remove(&decoration->request_mode.link);
 	wl_list_remove(&decoration->destroy.link);
 	free(decoration);
@@ -2902,13 +2905,11 @@ static void decoration_destroy(struct wl_listener *listener, void *data) {
 static void server_new_toplevel_decoration(struct wl_listener *listener, void *data) {
 	(void)listener;
 	struct wlr_xdg_toplevel_decoration_v1 *deco = data;
-	struct wlr_scene_tree *tree = deco->toplevel->base->data;
-	struct shale_toplevel *toplevel = tree->node.data;
+	/* The first configure sends it, also when the client asks for no mode. */
+	deco->scheduled_mode = WLR_XDG_TOPLEVEL_DECORATION_V1_MODE_SERVER_SIDE;
 
 	struct shale_decoration *decoration = shale_xcalloc(1, sizeof(*decoration));
 	decoration->deco = deco;
-	decoration->toplevel = toplevel;
-	toplevel->xdg_decoration = deco;
 
 	decoration->request_mode.notify = decoration_request_mode;
 	wl_signal_add(&deco->events.request_mode, &decoration->request_mode);

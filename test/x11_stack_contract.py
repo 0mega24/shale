@@ -126,6 +126,23 @@ def below_closed():
     return good
 
 
+def menu_gone():
+    """An X11 menu had the keyboard and closes while a launcher has it: the launcher must not give the
+    keyboard back to the menu (shale-wkqx). The sanitizer build finds the read of the freed window."""
+    ipc('rule', '-a', 'XStep', 'focus=on')
+    menu, log = session.start([session.env['X11_CLIENT_BIN'], 'override-redirect', 'on', 'map', 'press'], 'menu')
+    session.wait(lambda: 'step map' in log.read_text())
+    time.sleep(.3)
+    launcher, log = session.start([session.env['LAYER_SHELL_CLIENT_BIN']], 'launcher', extra={'SHALE_LAYER_KEYBOARD': '1'})
+    session.wait(lambda: 'mapped' in log.read_text())
+    menu.kill()
+    menu.wait()
+    time.sleep(.3)
+    launcher.kill()
+    launcher.wait()
+    ipc('rule', '-r', 'all')
+
+
 def place(name, x, y, width, height):
     """Makes the window a float with this content box."""
     ipc('node', nodes[name], '-t', 'floating')
@@ -200,6 +217,7 @@ with session:
     ok &= swaps(200)
     ok &= fades()
     ok &= below_closed()
+    menu_gone()
     for title in 'TNDA':
         spawn(title)
     place('D', 540, 400, 200, 150)

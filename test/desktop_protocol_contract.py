@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Wire-level desktop protocol tests against a real isolated compositor."""
+from collections import Counter
 import json
 import os
 import signal
@@ -108,7 +109,7 @@ with tempfile.TemporaryDirectory(prefix='shale-protocols-') as runtime:
         compositor = start_shale(env, log)
         processes.append(compositor)
         ipc('monitor', '-f', 'HEADLESS-1')
-        client, client_log = start('DESKTOP_PROTOCOL_CLIENT_BIN', 'client', {'SHALE_INITIAL_FULLSCREEN': '1'} if case == 'initial-fullscreen' else {'SHALE_TEST_DECORATION': '1'} if case == 'decoration' else {'SHALE_NONMODAL_DIALOG': '1'} if case == 'dialog-default' else {'SHALE_TRANSIENT_CLICK_DELAY_MS': '2500'} if case == 'transient-animated' else None)
+        client, client_log = start('DESKTOP_PROTOCOL_CLIENT_BIN', 'client', {'SHALE_INITIAL_FULLSCREEN': '1'} if case == 'initial-fullscreen' else {'SHALE_NONMODAL_DIALOG': '1'} if case == 'dialog-default' else {'SHALE_TRANSIENT_CLICK_DELAY_MS': '2500'} if case == 'transient-animated' else None)
         wait_for(client, client_log, 'ready')
         assert case in {'all', 'pointer-constraint', 'underscan', 'content-crop', 'workspace-focus', 'shell-map', 'clipboard', 'primary', 'foreign',
                         'xdg-shell', 'power', 'idle', 'bell', 'registry',
@@ -306,6 +307,14 @@ with tempfile.TemporaryDirectory(prefix='shale-protocols-') as runtime:
             assert abs(monitor['scale'] - 1.5) < 1e-6, monitor
         if case in ('subsurface', 'viewport', 'fractional-scale', 'single-pixel', 'alpha', 'presentation', 'decoration', 'kde-decoration'):
             command(case)
+        if case == 'decoration':
+            # A client that is killed, or that exits, leaves its window and its decoration to the
+            # compositor. The client of this case destroyed the decoration first (shale-wkgf).
+            for end in ('kill', 'quit'):
+                other, other_log = start('DESKTOP_PROTOCOL_CLIENT_BIN', end)
+                wait_for(other, other_log, 'ready')
+                other.kill() if end == 'kill' else other.communicate('quit\n', timeout=5)
+                wait_until(lambda: len(json.loads(ipc('query', '--windows'))) == 1, 5, end)
         if case == 'fractional-scale':
             assert 'preferred-scale=180\n' in client_log.read_text(), client_log.read_text()[-2000:]
         if case in ('all', 'cursor-shape'):
@@ -469,6 +478,14 @@ with tempfile.TemporaryDirectory(prefix='shale-protocols-') as runtime:
             ipc('node', '-f', target['id'])
             assert next(w for w in json.loads(ipc('query', '--windows')) if w['app_id'] == 'desktop-protocol-test')['visible']
         if case in ('all', 'popup'):
+            client.stdin.write('popup\n')
+            client.stdin.flush()
+            wait_for(client, client_log, 'popup-again')
+            def popups_drawn():  # half transparent: 240x160 and 40x40 in it, each with its own grey
+                data = capture(env, 'HEADLESS-1')[2]
+                areas = Counter(zip(data[::3], data[1::3], data[2::3])).values()
+                return {240 * 160 - 40 * 40, 40 * 40} <= set(areas)
+            wait_until(popups_drawn, 5, 'the popup and the nested popup that come again')
             command('popup')
         if case == 'menu-grab':
             # A menu keeps the keyboard until the focus goes to another surface (shale-m1dp).
@@ -643,6 +660,7 @@ with tempfile.TemporaryDirectory(prefix='shale-protocols-') as runtime:
                 (command if len(step) == 1 else ipc)(*step)
                 wait_until(lambda: cursor_is(size), 3, f'{step}: a cursor of {size}')
         if case in ('all', 'toplevel-drag'):
+            command('toplevel-drag-unmapped')
             command('toplevel-drag')
             windows = json.loads(ipc('query', '--windows'))
             target = next(w for w in windows if w['app_id'] == 'desktop-protocol-test')

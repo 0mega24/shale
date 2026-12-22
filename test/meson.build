@@ -185,6 +185,9 @@ if wayland_client.found()
       input: protocol[1], output: protocol[0] + '-protocol-client.c',
       command: [wayland_scanner, 'private-code', '@INPUT@', '@OUTPUT@'],
     )
+    if protocol[0] == 'xdg-decoration-unstable-v1'
+      decoration_client = [desktop_protocol_generated[-2], desktop_protocol_generated[-1]]
+    endif
   endforeach
   xdg_shell_client_h = custom_target(
     'xdg-shell-client-protocol.h',
@@ -217,7 +220,8 @@ if wayland_client.found()
   desktop_protocol_generated += [tablet_client_h, tablet_client_c]
   headless_client_exe = executable(
     'headless_client',
-    files('headless_client.c') + [xdg_shell_client_h, xdg_shell_client_c, constraint_client_h, constraint_client_c],
+    files('headless_client.c') + decoration_client +
+      [xdg_shell_client_h, xdg_shell_client_c, constraint_client_h, constraint_client_c],
     dependencies: [wayland_client],
   )
   layer_shell_client_exe = executable(
@@ -502,7 +506,7 @@ if wayland_client.found()
       {'name': 'x11_tool_input_render', 'prog': 'x11_tool_contract.py', 'timeout': 30,
        'bins': ['INPUT_DRIVER_BIN', 'X11_CLIENT_BIN']},
       {'name': 'x11_stack_contract', 'prog': 'x11_stack_contract.py',
-       'bins': ['INPUT_DRIVER_BIN', 'X11_CLIENT_BIN', 'HEADLESS_CLIENT_BIN']},
+       'bins': ['INPUT_DRIVER_BIN', 'X11_CLIENT_BIN', 'HEADLESS_CLIENT_BIN', 'LAYER_SHELL_CLIENT_BIN']},
       {'name': 'contract_xwayland_startup', 'prog': 'contract_xwayland.sh', 'bins': xwayland,
        'env': {'SHALE_XWAYLAND_USE_STARTUP': '1'}},
       {'name': 'contract_xwayland', 'prog': 'contract_xwayland.sh', 'bins': xwayland},

@@ -1874,16 +1874,13 @@ int main(void) {
 	xdg_surface_add_listener(xdg_surface, &xdg_surface_listener, NULL);
 	struct xdg_toplevel *toplevel = xdg_surface_get_toplevel(xdg_surface);
 	xdg_toplevel_add_listener(toplevel, &xdg_toplevel_listener, NULL);
-	struct zxdg_toplevel_decoration_v1 *initial_decoration = NULL;
-	if (getenv("SHALE_TEST_DECORATION")) {
-		REQUIRE(decoration_manager);
-		initial_decoration = zxdg_decoration_manager_v1_get_toplevel_decoration(
-		    decoration_manager, toplevel);
-		zxdg_toplevel_decoration_v1_add_listener(initial_decoration, &decoration_listener,
-							 NULL);
-		zxdg_toplevel_decoration_v1_set_mode(initial_decoration,
-						     ZXDG_TOPLEVEL_DECORATION_V1_MODE_CLIENT_SIDE);
-	}
+	/* Real applications have a decoration object, so this client has one in every case. */
+	REQUIRE(decoration_manager);
+	struct zxdg_toplevel_decoration_v1 *initial_decoration =
+	    zxdg_decoration_manager_v1_get_toplevel_decoration(decoration_manager, toplevel);
+	zxdg_toplevel_decoration_v1_add_listener(initial_decoration, &decoration_listener, NULL);
+	zxdg_toplevel_decoration_v1_set_mode(initial_decoration,
+					     ZXDG_TOPLEVEL_DECORATION_V1_MODE_CLIENT_SIDE);
 	if (getenv("SHALE_NONMODAL_DIALOG")) {
 		REQUIRE(dialog_manager);
 		test_dialog = xdg_wm_dialog_v1_get_xdg_dialog(dialog_manager, toplevel);
@@ -2885,6 +2882,24 @@ int main(void) {
 			REQUIRE(wl_display_roundtrip(display) >= 0 && !window_maximized);
 		} else if (!strcmp(command, "minimize\n")) {
 			xdg_toplevel_set_minimized(toplevel);
+		} else if (!strcmp(command, "toplevel-drag-unmapped\n")) {
+			/* A browser attaches the new window of a torn-off tab before it maps it. */
+			REQUIRE(data_manager && toplevel_drag_manager);
+			struct wl_data_source *source =
+			    wl_data_device_manager_create_data_source(data_manager);
+			struct xdg_toplevel_drag_v1 *drag =
+			    xdg_toplevel_drag_manager_v1_get_xdg_toplevel_drag(
+				toplevel_drag_manager, source);
+			struct wl_surface *tab = wl_compositor_create_surface(compositor);
+			struct xdg_surface *tab_xdg = xdg_wm_base_get_xdg_surface(wm_base, tab);
+			struct xdg_toplevel *tab_top = xdg_surface_get_toplevel(tab_xdg);
+			xdg_toplevel_drag_v1_attach(drag, tab_top, 8, 8);
+			xdg_toplevel_destroy(tab_top);
+			xdg_surface_destroy(tab_xdg);
+			wl_surface_destroy(tab);
+			REQUIRE(wl_display_roundtrip(display) >= 0);
+			wl_data_source_destroy(source);
+			xdg_toplevel_drag_v1_destroy(drag);
 		} else if (!strcmp(command, "popup\n")) {
 			xdg_toplevel_set_fullscreen(toplevel, NULL);
 			REQUIRE(wl_display_roundtrip(display) >= 0);
@@ -2922,9 +2937,61 @@ int main(void) {
 			xdg_popup_reposition(popup, positioner, 42);
 			REQUIRE(wl_display_roundtrip(display) >= 0);
 			REQUIRE(wl_display_roundtrip(display) >= 0 && popup_repositioned_seen);
+			/* An xdg_surface outlives its role object. Then a popup can name a parent
+			 * whose popup or window is gone, and an xdg_surface that gets a new popup
+			 * shows again. */
+			struct xdg_positioner *corner = xdg_wm_base_create_positioner(wm_base);
+			xdg_positioner_set_size(corner, 40, 40);
+			xdg_positioner_set_anchor_rect(corner, 0, 0, 1, 1);
+			xdg_positioner_set_anchor(corner, XDG_POSITIONER_ANCHOR_TOP_LEFT);
+			xdg_positioner_set_gravity(corner, XDG_POSITIONER_GRAVITY_BOTTOM_RIGHT);
+			struct wl_surface *surfaces[2]; /* a nested popup, a window */
+			struct xdg_surface *xdgs[2];
+			for (int i = 0; i < 2; i++) {
+				surfaces[i] = wl_compositor_create_surface(compositor);
+				xdgs[i] = xdg_wm_base_get_xdg_surface(wm_base, surfaces[i]);
+				xdg_surface_add_listener(xdgs[i], &xdg_surface_listener, NULL);
+			}
+			struct xdg_popup *nested = xdg_surface_get_popup(xdgs[0], px, corner);
+			REQUIRE(wl_display_roundtrip(display) >= 0);
+			xdg_popup_destroy(nested);
+			xdg_popup_destroy(popup);
+			xdg_toplevel_destroy(xdg_surface_get_toplevel(xdgs[1]));
+			struct xdg_surface *gone[] = {px, xdgs[1]};
+			for (int i = 0; i < 2; i++) {
+				nested = xdg_surface_get_popup(xdgs[0], gone[i], corner);
+				REQUIRE(wl_display_roundtrip(display) >= 0);
+				xdg_popup_destroy(nested);
+			}
+			popup = xdg_surface_get_popup(px, xdg_surface, positioner);
+			nested = xdg_surface_get_popup(xdgs[0], px, corner);
+			struct wl_surface *shown[] = {ps, surfaces[0]};
+			struct xdg_popup *popups[] = {popup, nested};
+			struct wl_buffer *greys[] = {make_buffer(240, 160), make_buffer(40, 40)};
+			for (int i = 0; i < 2; i++) {
+				xdg_popup_add_listener(popups[i], &popup_listener, NULL);
+				popup_configured = false;
+				wl_surface_commit(shown[i]);
+				while (!popup_configured) {
+					REQUIRE(wl_display_dispatch(display) >= 0);
+				}
+				wl_surface_attach(shown[i], greys[i], 0, 0);
+				wl_surface_commit(shown[i]);
+			}
+			REQUIRE(wl_display_roundtrip(display) >= 0);
+			puts("popup-again");
+			fflush(stdout);
+			REQUIRE(fgets(command, sizeof(command), stdin));
+			xdg_popup_destroy(nested);
 			xdg_popup_destroy(popup);
 			xdg_surface_destroy(px);
 			wl_surface_destroy(ps);
+			for (int i = 0; i < 2; i++) {
+				wl_buffer_destroy(greys[i]);
+				xdg_surface_destroy(xdgs[i]);
+				wl_surface_destroy(surfaces[i]);
+			}
+			xdg_positioner_destroy(corner);
 			xdg_positioner_destroy(positioner);
 			xdg_surface_set_window_geometry(xdg_surface, 0, 0, 100, 100);
 			wl_surface_attach(surface, buffer, 0, 0);
