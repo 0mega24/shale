@@ -1137,6 +1137,9 @@ static int l_role(lua_State *L) {
 	if (name[0] == '\0') {
 		return luaL_error(L, "role(): name is empty");
 	}
+	if (strchr(name, ':') != NULL) {
+		return luaL_error(L, "role('%s', ...): name has a ':'", name);
+	}
 	if (!lua_field_string(L, 2, "identity", a.identity, sizeof(a.identity))) {
 		return luaL_error(L, "role('%s', ...): 'identity' is required", name);
 	}

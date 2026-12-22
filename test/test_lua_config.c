@@ -896,6 +896,7 @@ static void test_bad_item_is_skipped(void) {
 	    {"role(\"x\", {identity=\"G:H:I\", policy=\"bogus\"})", "bogus", NULL},
 	    {"role(\"x\", {identity=\"G:H:I\", no_such=1})", "no_such", NULL},
 	    {"role(\"base\", {identity=\"G:H:I\"})", "already bound", NULL},
+	    {"role(\"a:b\", {identity=\"G:H:I\"})", "name has a ':'", NULL},
 	    {"role(\"\", {identity=\"G:H:I\"})", "name is empty", NULL},
 	    {"group(\"x\", {base=1})", "group('x', ...)", NULL},
 	    {"profile(\"x\", {no_kind={}})", "no_kind", NULL},

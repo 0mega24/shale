@@ -52,6 +52,8 @@ EXPECT_FAIL_CONTAINS="already bound"
 expect_fail "group -r base <remote identity>" "$SHALEC_BIN" group -r base "$extra_identity"
 EXPECT_FAIL_CONTAINS="role name is empty" # it would match each window with no role
 expect_fail "group -r '' <identity>" "$SHALEC_BIN" group -r "" x:y:z
+EXPECT_FAIL_CONTAINS="role name 'a:b' has a ':'" # role:desktop and the config keys split there
+expect_fail "group -r a:b <identity>" "$SHALEC_BIN" group -r a:b x:y:z
 base_role_count=$("$SHALEC_BIN" query -R --json | grep -o '"name":"base"' | wc -l)
 [ "$base_role_count" -eq 1 ] || fail "query -R --json expected one role named 'base', got $base_role_count"
 
