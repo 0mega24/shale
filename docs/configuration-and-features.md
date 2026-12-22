@@ -170,7 +170,7 @@ goes to its default in the same way.
 | `monitor()` fields | At once. A dropped field or call keeps the last value (shale-pyy) |
 | `monitor()` `desktop` list | At once. The list names the desktops by position. Each reload shows the first desktop (shale-h5c) |
 | `rule()` `opacity`, `corner`, `blur*`, `dim_inactive`, `animation*` | Open windows too. Their border and dimming follow at the next redraw (shale-tay) |
-| `rule()` `border` | Next window (shale-0wq) |
+| `rule()` `border` | At once, also over IPC; a tiled window keeps its place and its content gets the room of the border |
 | `rule()` state, desktop, flags and the other options | Next window |
 | `role()`, `group()` | At once |
 | `idle()` | At once. The idle time starts again, and a dimmed or dark screen lights up (shale-zv2) |
@@ -528,7 +528,8 @@ clients, `class` maps to the app ID; Xwayland supplies class and instance.
 | `state` | `tiled`, `floating`, `fullscreen`, `scratch` | Initial management state |
 | `layer` | `below`, `normal`, `above` | Stacking layer |
 | `follow` | boolean | Follow routed window |
-| `sticky`, `hidden`, `private`, `locked`, `marked`, `urgent`, `border`, `center` | boolean | Initial flags/placement behavior |
+| `sticky`, `hidden`, `private`, `locked`, `marked`, `urgent`, `center` | boolean | Initial flags/placement behavior |
+| `border` | boolean | Draw the border; without it the content takes its room. Open windows follow too |
 | `focus` | boolean | Keyboard focus of an override-redirect X11 window |
 | `opacity` | 0–1 | Per-window opacity override |
 | `corner` | non-negative px | Corner-radius override |

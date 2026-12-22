@@ -172,7 +172,7 @@ struct shale_animation_state {
 
 	double opacity_from, opacity_to;
 	double scale_from, scale_to;	 /* uniform scale, box-center anchored */
-	struct wlr_box box_from, box_to; /* same space as apply_outer_box_with_border */
+	struct wlr_box box_from, box_to; /* same space as shale_toplevel_apply_outer_box */
 
 	void (*on_complete)(struct shale_toplevel *toplevel, void *user_data);
 	void *on_complete_data;
@@ -1686,7 +1686,6 @@ void schedule_toplevel_frame(struct shale_toplevel *toplevel);
 struct wlr_box fit_box_to_bounds(struct wlr_box box, struct wlr_box bounds);
 struct wlr_box default_floating_box(struct shale_server *server, struct shale_toplevel *toplevel,
 				    struct shale_desktop *d);
-void apply_outer_box_with_border(struct shale_toplevel *toplevel, struct wlr_box box, int bw);
 int min_layout_width(struct shale_server *server, struct shale_desktop *d);
 int min_layout_height(struct shale_server *server, struct shale_desktop *d);
 void destroy_queued_feedback(struct shale_node *n);
