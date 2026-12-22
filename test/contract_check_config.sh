@@ -37,6 +37,7 @@ expect_error "unknown key" '\nconfig("no_such.key", 1)\n' "init.lua:2: .*no_such
 expect_error "wrong type" 'config{border_width = "wide"}\n' "init.lua:1: .*border_width"
 expect_error "syntax error" '\n\nthis is not lua\n' "init.lua:3: "
 expect_error "module error" 'require("broken")\n' "broken.lua:2: broken module"
+expect_error "module error in a pcall" 'pcall(require, "broken") pcall(require, "gone")\n' "broken.lua:2: broken module"
 expect_error "keymap" 'config("keyboard.layout", "nosuchlayout")\n' "init.lua:1: .*nosuchlayout"
 expect_error "endless loop" 'while true do end\n' "init.lua:1: .*exceeded 2 s"
 # os.exit would end the check early, and a session too.

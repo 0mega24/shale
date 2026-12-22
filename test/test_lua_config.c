@@ -324,7 +324,10 @@ static void test_nonterminating_script_rejects_atomically(void) {
 	    "while true do end\n",
 	    "while true do pcall(function() while true do end end) end\n",
 	    "local function f() return 1 + f() end\nf()\n",
+	    /* A new long error in each round. */
+	    "n = 1e6 while true do n = n + 1 pcall(require, \"big\") end\n",
 	};
+	write_module((struct module){"big", "error(string.rep(\"x\", 10000) .. n, 0)\n"});
 	for (size_t i = 0; i < sizeof(hangs) / sizeof(hangs[0]); i++) {
 		struct shale_server server;
 		setup_server(&server);
@@ -346,6 +349,7 @@ static void test_nonterminating_script_rejects_atomically(void) {
 		CHECK(strcmp(shale_config_get(&server, "border_width"), "3") == 0);
 		teardown_server(&server);
 	}
+	remove_module("big");
 }
 
 static void test_config_for_unknown_scope_is_skipped(void) {
@@ -1339,6 +1343,173 @@ static void test_stand_in_of_a_failed_module(void) {
 	}
 }
 
+/* pcall(require) of an optional module: one that worked and now fails is an error, and the text
+ * that worked runs. One that never loaded is the config's own business. */
+static void test_pcall_require_keeps_what_worked(void) {
+	static const char *const broken[] = {
+	    "this is not lua\n", "error(\"boom\")\n", NULL, "require(\"opt\")\n",
+	    "error(\"loop or previous error loading module x\")\n"};
+	static const char init[] = "local ok, m = pcall(require, \"opt\")\n"
+				   "assert(not pcall(require, \"gone\"))\n"
+				   "bind(\"super+2\", ok and m.cmd or \"fallback\")\n";
+	remove_module("gone");
+	for (size_t i = 0; i < sizeof(broken) / sizeof(broken[0]); i++) {
+		struct shale_server server;
+		setup_server(&server);
+		write_init_lua(init);
+		remove_module("opt");
+		CHECK(shale_lua_reload(&server));
+		struct shale_binding *b = shale_bindings_find(&server, "super+2");
+		CHECK(b != NULL && strcmp(b->command_argv[2], "fallback") == 0);
+
+		write_module((struct module){
+		    "opt", "bind(\"super+1\", \"true\")\n"
+			   "idle({{timeout_ms=5, action=\"lock\"}})\nreturn {cmd = \"good\"}\n"});
+		CHECK(shale_lua_reload(&server));
+		remove_module("opt");
+		if (broken[i] != NULL) {
+			write_module((struct module){"opt", broken[i]});
+		}
+		for (int load = 0; load < 2; load++) {
+			CHECK(!shale_lua_reload(&server));
+			CHECK(server.config_errors.count == 1);
+			CHECK(reported(&server, "init.lua:1: ", "opt"));
+			CHECK(shale_bindings_find(&server, "super+1") != NULL);
+			CHECK(server.idle.entry_count == 1);
+			b = shale_bindings_find(&server, "super+2");
+			CHECK(b != NULL && strcmp(b->command_argv[2], "good") == 0);
+		}
+		teardown_server(&server);
+	}
+
+	/* A loop is no broken module: "a" takes the error, and "opt" loads after it. */
+	struct shale_server server;
+	setup_server(&server);
+	write_module((struct module){"a", "pcall(require, \"opt\")\n"});
+	write_module((struct module){"opt", "require(\"a\") bind(\"super+1\", \"true\")\n"});
+	write_init_lua("require(\"a\") require(\"opt\")\n");
+	for (int load = 0; load < 3; load++) {
+		CHECK(shale_lua_reload(&server));
+		CHECK(shale_bindings_find(&server, "super+1") != NULL);
+	}
+	/* Now nothing loads it after the loop: the live config stays. */
+	write_init_lua("require(\"a\")\n");
+	write_module((struct module){"a", "pcall(require, \"opt\")\n"});
+	write_module((struct module){"opt", "error(require(\"a\"))\n"});
+	CHECK(!shale_lua_reload(&server));
+	CHECK(server.config_errors.count == 1);
+	CHECK(reported(&server, "a.lua:1: ", "loop"));
+	CHECK(shale_bindings_find(&server, "super+1") != NULL);
+	teardown_server(&server);
+	remove_module("a");
+	remove_module("opt");
+}
+
+/* A broken file of a dofile in the config folder, or of a require, is reported once, also when a
+ * pcall gets the error, and the fallback of the config still runs. */
+static void test_error_in_a_pcall_is_reported(void) {
+	static const struct {
+		const char *text; /* of the file; NULL: there is none */
+		const char *init; /* d is dofile, t the path of the file */
+		const char *error;
+		int errors;
+		bool raises; /* init.lua itself ends with the error */
+	} rows[] = {
+	    {"return 1\n", "assert(pcall(d, t)) fallback()", NULL, 0, false},
+	    {NULL, "if not pcall(d, t) then fallback() end", NULL, 0, false},
+	    {"not lua\n", "if not pcall(d, t) then fallback() end", "theme.lua:1: ", 1, false},
+	    {"\nerror(\"boom\")\n", "if not pcall(d, t) then fallback() end", "theme.lua:2: boom",
+	     1, false},
+	    {"error({})\n", "if not pcall(d, t) then fallback() end", "theme.lua: ", 1, false},
+	    {"error(\"boom\")\n", "if not pcall(function() d(t) end) then fallback() end",
+	     "theme.lua:1: boom", 1, false},
+	    {"error(\"boom\")\n", "pcall(d, t) fallback() pcall(d, t)", "theme.lua:1: boom", 1,
+	     false},
+	    {"error(\"boom\")\n", "fallback() d(t)", "theme.lua:1: boom", 1, true},
+	    {"error(\"boom\")\n", "require(\"m\").setup() fallback()", "theme.lua:1: boom", 1,
+	     false},
+	    {"error(\"boom\")\n",
+	     "if not pcall(d, t:gsub(\"theme\", \"../out\")) then fallback() end", NULL, 0, false},
+	    {NULL, "if not pcall(require, \"theme\") then fallback() end", NULL, 0, false},
+	    {"require(\"theme\")\n", "if not pcall(require, \"theme\") then fallback() end", NULL,
+	     0, false},
+	    {"not lua\n", "if not pcall(require, \"theme\") then fallback() end",
+	     "theme.lua:1: ", 1, false},
+	    {"error(\"boom\")\n", "if not pcall(require, \"theme\") then fallback() end",
+	     "theme.lua:1: boom", 1, false},
+	    {"error({})\n", "if not pcall(require, \"theme\") then fallback() end", "theme: ", 1,
+	     false},
+	    {"error(\"boom\")\n", "pcall(require, \"theme\") fallback() pcall(require, \"theme\")",
+	     "theme.lua:1: boom", 1, false},
+	    /* An optional module that is missing, passed on by one that exists. */
+	    {"local ok, e = pcall(require, \"gone\") error(e)\n",
+	     "if not pcall(require, \"theme\") then fallback() end", "'gone' not found", 1, false},
+	    /* It fails only on what it got for the broken module. */
+	    {"if require(\"bad\").n > 3 then end\n",
+	     "if not pcall(require, \"theme\") then fallback() end", "bad.lua:1: bad", 1, false},
+	    {"if require(\"bad\").n > 3 then end\n",
+	     "require(\"bad\") if not pcall(require, \"theme\") then fallback() end",
+	     "bad.lua:1: bad", 1, false},
+	    {"error(string.rep(\"x\", 600) .. (n or 1))\n",
+	     "pcall(d, t) n = 2 pcall(d, t) fallback()", "xxx2", 2, false},
+	    /* Another error whose text holds that of the first one. */
+	    {"error(\"\", 0)\n", "pcall(d, t) fallback() error(\"other\")", "init.lua:3: other", 2,
+	     true},
+	    {"error(\"a\", 0)\n", "pcall(d, t) config(\"no_such.a\", 1) fallback()", "no_such.a", 2,
+	     false},
+	    {"error(\"bad size \" .. (n or 1))\n", "pcall(d, t) n = 12 pcall(d, t) fallback()",
+	     "bad size 12", 2, false},
+	    /* The same error with a traceback, and one that is a table. */
+	    {"error(\"boom\")\n",
+	     "local _, e = xpcall(function() d(t) end, debug.traceback) fallback() error(e, 0)",
+	     "theme.lua:1: boom", 1, true},
+	    {"error({})\n", "local _, e = pcall(d, t) fallback() error(e)", "theme.lua: ", 1, true},
+	    /* The first of two errors comes back. */
+	    {"error(\"boom\")\n",
+	     "local _, e = pcall(d, t) pcall(require, \"bad\") fallback() error(e)",
+	     "theme.lua:1: boom", 2, true},
+	};
+	remove_module("gone");
+	write_module((struct module){"bad", "error(\"bad\")\n"});
+	write_module((struct module){"../out", "error(\"boom\")\n"});
+	write_module((struct module){"m", "return {setup = function() pcall(dofile, t) end}\n"});
+	for (size_t i = 0; i < sizeof(rows) / sizeof(rows[0]); i++) {
+		remove_module("theme");
+		if (rows[i].text != NULL) {
+			write_module((struct module){"theme", rows[i].text});
+		}
+		char text[512];
+		snprintf(text, sizeof(text),
+			 "d, t = dofile, os.getenv(\"XDG_CONFIG_HOME\") .. \"/shale/theme.lua\"\n"
+			 "local function fallback() bind(\"super+1\", \"true\") end\n%s\n",
+			 rows[i].init);
+		write_init_lua(text);
+		for (int startup = 0; startup < 2; startup++) {
+			struct shale_server server;
+			setup_server(&server);
+			if (startup) {
+				shale_lua_init(&server);
+			} else {
+				shale_lua_reload(&server);
+			}
+			bool ok = server.config_errors.count == rows[i].errors &&
+				  (rows[i].error == NULL || reported(&server, "", rows[i].error));
+			if (!ok || (shale_bindings_find(&server, "super+1") != NULL) !=
+				       (startup || !rows[i].raises)) {
+				fprintf(stderr, "FAIL %s %s: %d errors, '%s'\n",
+					rows[i].text != NULL ? rows[i].text : "-", rows[i].init,
+					server.config_errors.count, server.config_errors.text[0]);
+				failures++;
+			}
+			teardown_server(&server);
+		}
+	}
+	remove_module("../out");
+	remove_module("m");
+	remove_module("bad");
+	remove_module("theme");
+}
+
 /* A role may be declared after the call that names it. */
 static void test_later_role_is_known(void) {
 	static const char *const rows[] = {
@@ -1471,7 +1642,7 @@ static void test_long_config_path(void) {
 	CHECK(shale_bindings_find(&server, "super+1") != NULL);
 	write_module((struct module){"m", "this is not lua\n"});
 	CHECK(!shale_lua_reload(&server));
-	CHECK(reported(&server, "", "error loading module 'm'"));
+	CHECK(reported(&server, "error loading module 'm'", "m.lua:1: '=' expected"));
 	CHECK(shale_bindings_find(&server, "super+1") != NULL);
 	CHECK(shale_bindings_find(&server, "super+2") != NULL);
 	teardown_server(&server);
@@ -1894,6 +2065,8 @@ int main(void) {
 	test_failed_module_is_skipped();
 	test_skipped_rule_outlives_the_outer_module();
 	test_stand_in_of_a_failed_module();
+	test_pcall_require_keeps_what_worked();
+	test_error_in_a_pcall_is_reported();
 	test_later_role_is_known();
 	test_refused_outputs_leave_the_store();
 	test_config_for_the_old_monitor_name();

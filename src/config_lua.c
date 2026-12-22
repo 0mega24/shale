@@ -12,6 +12,7 @@
 #include <string.h>
 #include <sys/stat.h>
 #include <time.h>
+#include <unistd.h>
 
 #include "ipc.h"
 #include "shale.h"
@@ -147,6 +148,7 @@ struct shale_lua_pending {
 	struct wl_list idles;
 	struct wl_list modules;
 	const struct lua_module *last_good; /* the next module load runs this text, not a file */
+	int stand_ins;			    /* how often a require gave the stand-in */
 	const char *init_path;
 	bool startup;	/* no live config to fall back on */
 	bool keep_live; /* a module failed, and its old text too: reject the reload */
@@ -261,7 +263,15 @@ static struct shale_lua_pending *pending_from_registry(lua_State *L) {
 static void report_error(struct shale_lua_pending *pending, const char *message) {
 	struct shale_config_errors *errors = &pending->server->config_errors;
 	char text[sizeof(errors->text[0])];
-	snprintf(text, sizeof(text), "%s", message);
+	/* Lua puts the path of a file before the line and the reason: a long error loses its
+	 * middle. */
+	size_t len = strlen(message), half = sizeof(text) / 2;
+	if (len < sizeof(text)) {
+		memcpy(text, message, len + 1);
+	} else {
+		snprintf(text, sizeof(text), "%.*s...%s", (int)half - 4, message,
+			 message + len - half);
+	}
 	for (char *c = text; *c != '\0'; c++) {
 		if ((unsigned char)*c < ' ') {
 			*c = ' ';
@@ -302,6 +312,58 @@ static bool called_by_pcall(lua_State *L) {
 	return same;
 }
 
+/* msg is text, or text after a position ("file:line: ") or before a traceback. */
+static bool holds_error(const char *msg, const char *text) {
+	size_t len = strlen(text);
+	while (strncmp(msg, text, len) != 0 || (msg[len] != '\0' && msg[len] != '\n')) {
+		msg = strstr(msg, ": ");
+		if (msg == NULL) {
+			return false;
+		}
+		msg += 2;
+	}
+	return true;
+}
+
+/* The error on the stack top is one of shale_caught, which the config raises again. */
+static bool is_reported(lua_State *L) {
+	int top = lua_gettop(L);
+	const char *msg = lua_tostring(L, top);
+	bool same = false;
+	lua_getfield(L, LUA_REGISTRYINDEX, "shale_caught");
+	for (int i = (int)lua_objlen(L, -1); i > 0 && !same; i--) {
+		lua_rawgeti(L, top + 1, i);
+		const char *text = lua_tostring(L, -1);
+		same = msg != NULL && text != NULL ? holds_error(msg, text)
+						   : lua_rawequal(L, top, -1) != 0;
+		lua_pop(L, 1);
+	}
+	lua_pop(L, 1);
+	return same;
+}
+
+/* Reports the error on the stack top, which a pcall of the config takes, once: shale_caught holds
+ * the first of them. An empty text would match each later error. */
+static void report_caught(lua_State *L, struct shale_lua_pending *pending, const char *source) {
+	if (is_reported(L)) {
+		return;
+	}
+	int top = lua_gettop(L);
+	const char *msg = lua_tostring(L, top);
+	lua_getfield(L, LUA_REGISTRYINDEX, "shale_caught");
+	int count = (int)lua_objlen(L, -1);
+	if (count < SHALE_MAX_CONFIG_ERRORS && (msg == NULL || msg[0] != '\0')) {
+		lua_pushvalue(L, top);
+		lua_rawseti(L, -2, count + 1);
+	}
+	if (msg == NULL) {
+		msg = lua_pushfstring(L, "%s: unknown Lua error", source);
+	}
+	push_where(L);
+	report_error(pending, lua_pushfstring(L, "%s%s", lua_tostring(L, -1), msg));
+	lua_settop(L, top);
+}
+
 /* Takes the status of a lua_pcall. An error costs only the called item: it is reported with the
  * config line, after what (the call it belongs to), and popped. raise passes it on; a fatal one
  * always goes on. */
@@ -314,11 +376,14 @@ static bool settle(lua_State *L, int status, bool raise, const char *what) {
 	if (pending->fatal || raise) {
 		lua_error(L);
 	}
-	const char *msg = lua_tostring(L, -1);
-	push_where(L);
-	report_error(pending, lua_pushfstring(L, "%s%s%s", lua_tostring(L, -1), what,
-					      msg != NULL ? msg : "unknown Lua error"));
-	lua_pop(L, 3);
+	if (!is_reported(L)) {
+		const char *msg = lua_tostring(L, -1);
+		push_where(L);
+		report_error(pending, lua_pushfstring(L, "%s%s%s", lua_tostring(L, -1), what,
+						      msg != NULL ? msg : "unknown Lua error"));
+		lua_pop(L, 2);
+	}
+	lua_pop(L, 1);
 	return false;
 }
 
@@ -1395,20 +1460,15 @@ static int run_require(lua_State *L, struct shale_lua_pending *pending) {
 	return status;
 }
 
-/* Runs the text that the module had in the live config, if there is one. */
-static bool require_last_good(lua_State *L, struct shale_lua_pending *pending) {
-	const char *name = key_name(L, 1);
-	struct lua_module *m;
+/* The text that the module had in the live config, or NULL. */
+static const struct lua_module *live_module(struct shale_lua_pending *pending, const char *name) {
+	const struct lua_module *m;
 	wl_list_for_each(m, &pending->server->lua_modules, link) {
 		if (strcmp(m->name, name) == 0) {
-			pending->last_good = m;
-			bool ok = settle(L, run_require(L, pending), false, "");
-			pending->last_good = NULL;
-			pending->keep_live |= !ok;
-			return ok;
+			return m;
 		}
 	}
-	return false;
+	return NULL;
 }
 
 /* A function of a module, at startup. An error in a call from init.lua costs only that call; other
@@ -1457,21 +1517,53 @@ static void guard_module(lua_State *L) {
 	}
 }
 
+static bool is_loop_error(lua_State *L) {
+	const char *msg = lua_tostring(L, -1);
+	return msg != NULL && strstr(msg, "loop or previous error loading module") != NULL;
+}
+
+static bool is_missing_error(lua_State *L, const char *name) {
+	const char *msg = lua_tostring(L, -1);
+	const char *want = lua_pushfstring(L, "module '%s' not found:", name);
+	bool same = msg != NULL && strncmp(msg, want, strlen(want)) == 0;
+	lua_pop(L, 1);
+	return same;
+}
+
 /* require() that goes on without a module which does not load: with the last good text of it, else
  * with the stand-in. */
 static int l_require(lua_State *L) {
 	struct shale_lua_pending *pending = pending_from_registry(L);
-	bool raise = called_by_pcall(L);
 	lua_settop(L, 1);
+	const struct lua_module *good = live_module(pending, key_name(L, 1));
+	bool optional = called_by_pcall(L);
 	lua_getfield(L, LUA_REGISTRYINDEX, "_LOADED");
 	lua_getfield(L, 2, key_name(L, 1));
 	if (lua_toboolean(L, -1)) { /* loaded, or an error for a module that loads now */
 		lua_pushvalue(L, lua_upvalueindex(1));
 		lua_pushvalue(L, 1);
 		lua_call(L, 1, 1);
+		pending->stand_ins += is_stand_in(L, -1);
 		return 1;
 	}
-	if (settle(L, run_require(L, pending), raise, "")) {
+	int stand_ins = pending->stand_ins;
+	int status = run_require(L, pending);
+	/* A pcall takes the error of a module that did not work before, and that of a loop: such a
+	 * module can load later. */
+	bool raise = optional && status != LUA_OK && (good == NULL || is_loop_error(L));
+	/* A module that got the stand-in fails because of another one, which is reported. */
+	if (raise && status == LUA_ERRRUN && !pending->fatal && stand_ins == pending->stand_ins &&
+	    !is_loop_error(L) && !is_missing_error(L, key_name(L, 1))) {
+		report_caught(L, pending, key_name(L, 1));
+	}
+	if (raise && good != NULL && !pending->fatal) {
+		lua_getfield(L, LUA_REGISTRYINDEX, "shale_looped");
+		push_where(L);
+		lua_pushfstring(L, "%s%s", lua_tostring(L, -1), lua_tostring(L, -3));
+		lua_setfield(L, -3, good->name);
+		lua_pop(L, 2);
+	}
+	if (settle(L, status, raise, "")) {
 		if (pending->startup) {
 			guard_module(L);
 			lua_pushvalue(L, -1);
@@ -1479,9 +1571,16 @@ static int l_require(lua_State *L) {
 		}
 		return 1;
 	}
-	if (require_last_good(L, pending)) {
-		return 1;
+	if (good != NULL) {
+		pending->last_good = good;
+		bool ok = settle(L, run_require(L, pending), false, "");
+		pending->last_good = NULL;
+		if (ok) {
+			return 1;
+		}
+		pending->keep_live = true;
 	}
+	pending->stand_ins++;
 	push_stand_in(L);
 	if (lua_isstring(L, 1)) {
 		lua_pushvalue(L, -1);
@@ -1492,7 +1591,74 @@ static int l_require(lua_State *L) {
 	return 1;
 }
 
+static char *real_folder(const char *file) {
+	const char *slash = strrchr(file, '/');
+	if (slash == NULL) {
+		return realpath(".", NULL);
+	}
+	char *dir = strndup(file, (size_t)(slash - file) + 1);
+	char *real = dir != NULL ? realpath(dir, NULL) : NULL;
+	free(dir);
+	return real;
+}
+
+/* The file exists and its folder is that of init.lua, or below it. The file may be a link. */
+static bool is_config_file(const struct shale_lua_pending *pending, const char *file) {
+	if (access(file, F_OK) != 0) {
+		return false;
+	}
+	char *config = real_folder(pending->init_path);
+	char *dir = real_folder(file);
+	size_t len = config != NULL ? strlen(config) : 0;
+	bool below = len > 0 && dir != NULL && strncmp(dir, config, len) == 0 &&
+		     (dir[len] == '/' || dir[len] == '\0');
+	free(config);
+	free(dir);
+	return below;
+}
+
+/* dofile() that reports a broken config file even when a pcall takes the error. */
+static int l_dofile(lua_State *L) {
+	struct shale_lua_pending *pending = pending_from_registry(L);
+	lua_settop(L, 1);
+	lua_pushvalue(L, lua_upvalueindex(1));
+	lua_pushvalue(L, 1);
+	int status = lua_pcall(L, 1, LUA_MULTRET, 0);
+	if (status == LUA_OK) {
+		return lua_gettop(L) - 1;
+	}
+	const char *file = lua_tostring(L, 1);
+	if (status == LUA_ERRRUN && !pending->fatal && file != NULL &&
+	    is_config_file(pending, file)) {
+		lua_settop(L, 2);
+		report_caught(L, pending, file);
+	}
+	return lua_error(L);
+}
+
+/* A live module that hit a loop and did not load after it would lose its settings. */
+static void report_looped(lua_State *L, struct shale_lua_pending *pending) {
+	lua_getfield(L, LUA_REGISTRYINDEX, "_LOADED");
+	lua_getfield(L, LUA_REGISTRYINDEX, "shale_looped");
+	int looped = lua_gettop(L);
+	lua_pushnil(L);
+	while (lua_next(L, looped) != 0) {
+		lua_pushvalue(L, -2);
+		lua_rawget(L, looped - 1);
+		if (!lua_toboolean(L, -1)) {
+			report_error(pending, lua_tostring(L, -2));
+			pending->keep_live = true;
+		}
+		lua_pop(L, 2);
+	}
+	lua_pop(L, 2);
+}
+
 static void register_api(lua_State *L) {
+	lua_newtable(L);
+	lua_setfield(L, LUA_REGISTRYINDEX, "shale_caught");
+	lua_newtable(L);
+	lua_setfield(L, LUA_REGISTRYINDEX, "shale_looped");
 	for (size_t i = 0; i < sizeof(lua_apis) / sizeof(lua_apis[0]); i++) {
 		lua_pushlightuserdata(L, (void *)&lua_apis[i]);
 		lua_pushcclosure(L, l_api, 1);
@@ -1503,6 +1669,9 @@ static void register_api(lua_State *L) {
 	lua_getglobal(L, "require");
 	lua_pushcclosure(L, l_require, 1);
 	lua_setglobal(L, "require");
+	lua_getglobal(L, "dofile");
+	lua_pushcclosure(L, l_dofile, 1);
+	lua_setglobal(L, "dofile");
 	lua_getglobal(L, "package");
 	lua_getfield(L, -1, "loaders");
 	lua_pushcfunction(L, l_load_module);
@@ -1640,8 +1809,13 @@ static enum lua_load_result load_and_run(struct shale_lua_pending *pending, cons
 	enum lua_load_result result = LUA_LOAD_OK;
 	if (status != LUA_OK || pending->fatal) {
 		const char *msg = status != LUA_OK ? lua_tostring(L, -1) : NULL;
-		report_error(pending, msg != NULL ? msg : "unknown Lua error");
+		if (status == LUA_OK || !is_reported(L)) {
+			report_error(pending, msg != NULL ? msg : "unknown Lua error");
+		}
 		result = pending->fatal ? LUA_LOAD_FATAL : LUA_LOAD_ERROR;
+	}
+	if (result == LUA_LOAD_OK) {
+		report_looped(L, pending);
 	}
 	if (result == LUA_LOAD_OK && pending->keep_live) {
 		result = LUA_LOAD_ERROR;
