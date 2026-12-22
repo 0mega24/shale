@@ -2333,9 +2333,13 @@ static void test_blur_box_floating_over_monocle(void) {
 	blur_box_setup(&f);
 	f.server.mon->desk->layout = DESKTOP_MONOCLE;
 	CHECK(blur_box_width(&f) == 100);
+	shale_border_update(&f.top, true);
+	CHECK(!f.top.border[0]->node.enabled);
 	f.node.state = NODE_FLOATING;
 	CHECK(shale_toplevel_border_width(&f.top) == 3);
 	CHECK(blur_box_width(&f) == 94);
+	shale_border_update(&f.top, true);
+	CHECK(f.top.border[0]->node.enabled);
 	blur_box_teardown(&f);
 }
 
