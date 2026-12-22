@@ -133,6 +133,8 @@ the pen that holds it, and ends with the last such press. A client that has
 `wl_touch` or tablet-v2 asks with the serial of its own press (GTK, Qt and Chromium
 do). Shale then ends that press for the client, with a touch cancel or a proximity
 out, and it goes on as an emulated press. Shale refuses while another press is held.
+A touch drag ends when its client loses its contacts in this way or by a cancel of the
+device: wlroots keeps such a drag, and then no window gets the keyboard or a touch.
 
 ## Output Commit Retry
 

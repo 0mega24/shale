@@ -19,6 +19,7 @@
 #include <wlr/render/allocator.h>
 #include <wlr/render/pixman.h>
 #include <wlr/types/wlr_compositor.h>
+#include <wlr/types/wlr_data_device.h>
 #include <wlr/types/wlr_output_layout.h>
 #include <wlr/types/wlr_session_lock_v1.h>
 #include <wlr/types/wlr_tablet_v2.h>
@@ -138,7 +139,8 @@ static bool conn_open(struct conn *c, int fd, bool wants_touch) {
 static const char *const expect_a = "d1@25,50 d2@10,20 m1@30,50 f u1 c "
 				    "d60@25,50 m60@30,50 c d60@25,50 m60@30,50 c "
 				    "d60@25,50 m60@30,50 m60@40,50 u60 "
-				    "d50@3,48 u50 "	       /* beside the picture */
+				    "d70@25,50 c d70@25,50 c d70@25,50 c " /* a touch drag */
+				    "d50@3,48 u50 "			   /* beside the picture */
 				    "d40@25,50 c d40@25,50 c " /* the output of the panel */
 				    "d6@25,50 c d9@25,50 ";
 
@@ -164,8 +166,9 @@ static const char *const expect_b =
     "e@25,50 b110:1 m@-25,50 b110:0 l e@25,50 "
     /* the touch client moves its window by finger: the pointer goes; then a pen press here */
     "l e@25,50 b110:1 b110:0 "
-    /* taps of the finger and the pen beside the picture */
-    "m@3,48 b110:1 b110:0 l e@3,48 b110:1 b110:0 m@25,50 "
+    /* a move in a touch drag: the pointer goes; then taps of the finger and the pen beside the
+     * picture */
+    "l e@3,48 b110:1 b110:0 l e@3,48 b110:1 b110:0 m@25,50 "
     /* the pointer follows the monitor focus away */
     "l ";
 
@@ -277,6 +280,12 @@ static void grab_enter(struct wlr_seat_pointer_grab *grab, struct wlr_surface *s
 		       double sy) {
 	(void)grab, (void)surface, (void)sx, (void)sy;
 }
+
+static void source_send(struct wlr_data_source *source, const char *type, int fd) {
+	(void)source, (void)type;
+	close(fd);
+}
+static void source_destroy(struct wlr_data_source *source) { source->impl = NULL; }
 
 int main(void) {
 	struct shale_server server = {0};
@@ -594,6 +603,41 @@ int main(void) {
 			lost++;
 		}
 		wl_signal_emit_mutable(&server.cursor->events.tablet_tool_proximity, &near);
+	}
+	CHECK(lost == 0);
+
+	/* A touch drag ends when its client loses the finger that holds it. */
+	static const char *const losses[] = {"the finger is cancelled",
+					     "another finger of the client is cancelled",
+					     "the client moves its window with the same press"};
+	const struct wlr_data_source_impl source_impl = {.send = source_send,
+							 .destroy = source_destroy};
+	for (int i = 0; i < 3; i++) {
+		down(&server, &touch, 70, 0.25, 0.5);
+		uint32_t serial = server.seat->touch_state.grab_serial;
+		struct wlr_data_source source;
+		wlr_data_source_init(&source, &source_impl);
+		struct wlr_drag *drag = wlr_drag_create(own_client, &source, NULL);
+		CHECK(drag != NULL);
+		wlr_seat_start_touch_drag(server.seat, drag, serial,
+					  wlr_seat_touch_get_point(server.seat, 70));
+		if (i == 1) {
+			down(&server, &touch, 71, 0.30, 0.5);
+		}
+		if (i == 2) {
+			moved.xdg_toplevel = &own_xdg;
+			shale_client_interactive(SHALE_CURSOR_MOVE, &moved, 0, own_client, serial);
+			moved.xdg_toplevel = NULL;
+		} else {
+			cancel(&server, &touch, i == 1 ? 71 : 70);
+		}
+		if (server.seat->drag != NULL || source.impl != NULL) {
+			fprintf(stderr, "%s: the drag %s\n", losses[i],
+				server.seat->drag != NULL ? "goes on" : "does not tell its source");
+			lost++;
+			wlr_data_source_destroy(&source);
+		}
+		up(&server, &touch, 70);
 	}
 	CHECK(lost == 0);
 

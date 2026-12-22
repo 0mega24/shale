@@ -61,11 +61,10 @@ void shale_dnd_position_for_seat(struct shale_server *s, struct wlr_seat *seat, 
 		*x = *y = 0;
 	}
 }
-static void cancel_one(struct shale_dnd *d) {
-	if (!d->drag) {
+void shale_drag_cancel(struct wlr_drag *drag) {
+	if (!drag) {
 		return;
 	}
-	struct wlr_drag *drag = d->drag;
 	if (drag->source) {
 		wlr_data_source_destroy(drag->source);
 	} else {
@@ -74,7 +73,7 @@ static void cancel_one(struct shale_dnd *d) {
 }
 void shale_dnd_cancel(struct shale_server *s) {
 	for (struct shale_dnd *d = s->dnd_seats; d; d = d->next) {
-		cancel_one(d);
+		shale_drag_cancel(d->drag);
 	}
 }
 void shale_dnd_update(struct shale_server *s) {
@@ -181,7 +180,7 @@ static void requested(struct wl_listener *listener, void *data) {
 		shale_constraints_release(s);
 		shale_gestures_cancel(s);
 	}
-	cancel_one(dnd);
+	shale_drag_cancel(dnd->drag);
 	dnd->drag = event->drag;
 	dnd->destroy.notify = destroyed;
 	wl_signal_add(&dnd->drag->events.destroy, &dnd->destroy);
@@ -231,7 +230,7 @@ void shale_dnd_detach_seat(struct shale_server *s, struct wlr_seat *seat) {
 	}
 	struct shale_dnd *d = *link;
 	/* Cancel while callbacks can still access this record. */
-	cancel_one(d);
+	shale_drag_cancel(d->drag);
 	*link = d->next;
 	wl_list_remove(&d->request.link);
 	wl_list_remove(&d->started.link);
