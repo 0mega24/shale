@@ -195,6 +195,17 @@ found:;
 		wl_list_init(&renamed);
 		wl_list_insert(&renamed, &was.link);
 		rename_tags(server, &renamed);
+		struct shale_monitor_role *other;
+		wl_list_for_each(other, &server->monitor_roles, link) {
+			rename_tag(server, &renamed, &other->fallback_role);
+		}
+		struct shale_workspace_group *g;
+		wl_list_for_each(g, &server->workspace_groups, link) {
+			struct shale_workspace_group_member *mem;
+			wl_list_for_each(mem, &g->members, link) {
+				rename_tag(server, &renamed, &mem->role_name);
+			}
+		}
 	}
 	r->policy = policy;
 	r->from_lua = from_lua;

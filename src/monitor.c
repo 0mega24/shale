@@ -8,12 +8,15 @@
 
 #include "shale.h"
 
+/* The name of the bootstrap monitor until its first output. */
+static const char bootstrap_name[] = "Monitor";
+
 static struct shale_monitor *make_monitor(struct shale_server *server, const char *name) {
 	struct shale_monitor *m = shale_xcalloc(1, sizeof(*m));
 	m->server = server;
 	m->id = ++server->next_monitor_id;
 	m->ring = m->id;
-	const char *safe_name = "Monitor";
+	const char *safe_name = bootstrap_name;
 	if (name != NULL) {
 		safe_name = name;
 	}
@@ -212,7 +215,8 @@ struct shale_monitor *shale_monitor_bind_output(struct shale_server *server,
 	}
 	output->monitor_resumed = m->session_suspended;
 	/* A dock gives a monitor another connector. Its name follows, unless the user gave one. */
-	bool named_by_connector = m->connector[0] != '\0' && strcmp(m->name, m->connector) == 0;
+	bool named_by_connector =
+	    strcmp(m->name, m->connector[0] != '\0' ? m->connector : bootstrap_name) == 0;
 	cache_output_identity(m, output, name);
 	if (named_by_connector) {
 		snprintf(m->name, sizeof(m->name), "%s", m->connector);

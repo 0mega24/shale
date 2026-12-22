@@ -67,6 +67,25 @@ case "$groups_json" in
 	*) fail "query -G --json expected group 'both' with base/remote -> g1 members, got '$groups_json'" ;;
 esac
 
+# shale-l424: a new name for the same monitor keeps the policy and the fallback of the role, and the
+# groups and fallbacks that name the role follow.
+"$SHALEC_BIN" group --policy remote collapse --fallback remote base ||
+	fail "group --policy remote collapse --fallback remote base failed"
+"$SHALEC_BIN" group -r base2 "$base_identity" -r remote2 "$extra_identity" ||
+	fail "group -r with new names failed"
+roles_json=$("$SHALEC_BIN" query -R --json)
+case "$roles_json" in
+	*'"name":"remote2"'*'"policy":"collapse","fallback_role":"base2"'*) ;;
+	*) fail "a renamed role lost its policy or its fallback, got '$roles_json'" ;;
+esac
+groups_json=$("$SHALEC_BIN" query -G --json)
+case "$groups_json" in
+	*'"role":"base2"'*'"role":"remote2"'*) ;;
+	*) fail "group 'both' did not follow the renamed roles, got '$groups_json'" ;;
+esac
+"$SHALEC_BIN" group -r base "$base_identity" -r remote "$extra_identity" --policy remote park ||
+	fail "group -r with the old names failed"
+
 desktops_after_activate=$("$SHALEC_BIN" query -D)
 case "$desktops_after_activate" in
 	*g1*) ;;
