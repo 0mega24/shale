@@ -806,8 +806,8 @@ void shale_tree_insert_receptacle(struct shale_server *server) {
 	insert_node_into_tree(server, shale_focused_desktop(server), n);
 }
 
-bool shale_tree_insert_void(struct shale_server *server, struct shale_node *target) {
-	struct shale_desktop *d = shale_focused_desktop(server);
+bool shale_tree_insert_void(struct shale_server *server, struct shale_desktop *d,
+			    struct shale_node *target) {
 	if (target != NULL) {
 		d = shale_node_owning_desktop(server, target);
 	}

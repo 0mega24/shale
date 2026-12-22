@@ -177,6 +177,32 @@ static const char *presel_refusal(struct shale_server *server, struct shale_node
 	return NULL;
 }
 
+static struct shale_node *find_split(struct shale_node *n, uint32_t id) {
+	if (n == NULL || shale_is_leaf(n)) {
+		return NULL;
+	}
+	struct shale_node *hit = n->id == id ? n : find_split(n->first_child, id);
+	return hit != NULL ? hit : find_split(n->second_child, id);
+}
+
+/* A selector finds only windows and empty leaves. Here the id of a split counts too. */
+static struct shale_node *node_or_split(struct shale_server *server, struct shale_node *target,
+					const struct ipc_selector *sel) {
+	if (target != NULL || sel->ref != SEL_NAME) {
+		return target;
+	}
+	uint32_t id = (uint32_t)strtoul(sel->name, NULL, 0);
+	for (struct shale_monitor *m = server->mon_head; m != NULL; m = m->next) {
+		for (struct shale_desktop *d = m->desk_head; d != NULL; d = d->next) {
+			struct shale_node *n = find_split(d->root, id);
+			if (n != NULL) {
+				return n;
+			}
+		}
+	}
+	return NULL;
+}
+
 static struct ipc_response exec_node(struct shale_server *server,
 				     const struct ipc_node_command *cmd) {
 	struct shale_node *target = ipc_selector_resolve_node(server, &cmd->target);
@@ -637,23 +663,28 @@ static struct ipc_response exec_node(struct shale_server *server,
 			emit_node_geometry(server, target);
 			break;
 		}
-		case NACT_FLIP: {
-			struct shale_node *tgt = target;
-			if (target != NULL && target->parent != NULL) {
-				tgt = target->parent;
+		case NACT_FLIP:
+		case NACT_EQUALIZE:
+		case NACT_BALANCE: {
+			struct shale_node *tree = node_or_split(server, target, &cmd->target);
+			if (tree == NULL) {
+				return resp_err("no matching node");
 			}
-			shale_flip_tree(tgt, (enum shale_flip)act->ivalue);
-			shale_tree_relayout(server);
+			if (act->kind == NACT_EQUALIZE) {
+				shale_equalize_tree(tree);
+			} else if (act->kind == NACT_BALANCE) {
+				shale_balance_tree(tree);
+			} else {
+				bool parent = shale_is_leaf(tree) && tree->parent != NULL;
+				shale_flip_tree(parent ? tree->parent : tree,
+						(enum shale_flip)act->ivalue);
+			}
+			struct shale_desktop *d = shale_node_owning_desktop(server, tree);
+			if (d != NULL) {
+				shale_tree_relayout_monitor(server, d->monitor);
+			}
 			break;
 		}
-		case NACT_EQUALIZE:
-			shale_equalize_tree(target);
-			shale_tree_relayout(server);
-			break;
-		case NACT_BALANCE:
-			shale_balance_tree(target);
-			shale_tree_relayout(server);
-			break;
 		case NACT_CIRCULATE:
 			shale_tree_circulate(server, (enum shale_circulate_dir)act->ivalue);
 			break;
@@ -690,28 +721,28 @@ static struct ipc_response exec_node(struct shale_server *server,
 
 static struct ipc_response exec_desktop(struct shale_server *server,
 					const struct ipc_desktop_command *cmd) {
-	struct shale_monitor *m = shale_focused_monitor(server);
-	struct shale_desktop *d = shale_focused_desktop(server);
-	if (d == NULL) {
+	if (shale_focused_desktop(server) == NULL) {
 		return resp_err("no desktop: no monitor is connected");
 	}
+	struct shale_desktop *target = ipc_selector_resolve_desktop_ptr(server, &cmd->target);
 	for (int i = 0; i < cmd->action_count; i++) {
 		const struct ipc_desktop_action *act = &cmd->actions[i];
+		if (target == NULL && act->kind != DACT_FOCUS && act->kind != DACT_ACTIVATE) {
+			return resp_err("no such desktop");
+		}
 		switch (act->kind) {
 		case DACT_FOCUS:
 		case DACT_ACTIVATE: {
-			struct shale_desktop *target =
-			    ipc_selector_resolve_desktop_ptr(server, &act->sel);
+			target = ipc_selector_resolve_desktop_ptr(server, &act->sel);
 			if (target == NULL) {
 				return resp_err("no such desktop");
 			}
 			shale_desktop_focus(server, target);
-			m = shale_focused_monitor(server);
-			d = shale_focused_desktop(server);
+			target = shale_focused_desktop(server);
 			struct shale_event e = {0};
 			e.type = EVENT_DESKTOP_FOCUS;
-			e.monitor_id = m->id;
-			e.desktop_id = d->id;
+			e.monitor_id = target->monitor->id;
+			e.desktop_id = target->id;
 			shale_ipc_emit(server, &e);
 			break;
 		}
@@ -721,28 +752,20 @@ static struct ipc_response exec_desktop(struct shale_server *server,
 			if (dest == NULL) {
 				return resp_err("only one monitor exists");
 			}
-			struct shale_desktop *target =
-			    ipc_selector_resolve_desktop_ptr(server, &cmd->target);
 			char err[256];
 			if (!shale_desktop_move_to_monitor(server, target, dest, err,
 							   sizeof(err))) {
 				return resp_err("%s", err);
 			}
-			m = shale_focused_monitor(server);
-			d = shale_focused_desktop(server);
 			break;
 		}
 		case DACT_SWAP: {
-			struct shale_desktop *target =
-			    ipc_selector_resolve_desktop_ptr(server, &cmd->target);
 			struct shale_desktop *other =
 			    ipc_selector_resolve_desktop_ptr(server, &act->sel);
 			char err[256];
 			if (!shale_desktop_swap(server, target, other, err, sizeof(err))) {
 				return resp_err("%s", err);
 			}
-			m = shale_focused_monitor(server);
-			d = shale_focused_desktop(server);
 			break;
 		}
 		case DACT_LAYOUT: {
@@ -750,54 +773,55 @@ static struct ipc_response exec_desktop(struct shale_server *server,
 			if (cycle) {
 				/* Only two layouts exist, so next/prev both
 				 * toggle. */
-				if (d->layout == DESKTOP_TILED) {
-					d->layout = DESKTOP_MONOCLE;
+				if (target->layout == DESKTOP_TILED) {
+					target->layout = DESKTOP_MONOCLE;
 				} else {
-					d->layout = DESKTOP_TILED;
+					target->layout = DESKTOP_TILED;
 				}
 			} else {
 				int layout = DESKTOP_TILED;
 				ipc_value_of(ipc_layouts, act->str, &layout);
-				d->layout = (enum shale_desktop_layout)layout;
+				target->layout = (enum shale_desktop_layout)layout;
 			}
-			shale_tree_relayout(server);
+			shale_tree_relayout_monitor(server, target->monitor);
 			{
 				struct shale_event e = {0};
 				e.type = EVENT_DESKTOP_LAYOUT;
-				e.monitor_id = m->id;
-				e.desktop_id = d->id;
+				e.monitor_id = target->monitor->id;
+				e.desktop_id = target->id;
 				snprintf(e.str_val, sizeof(e.str_val), "%s",
-					 ipc_name_of(ipc_layouts, (int)d->layout, "tiled"));
+					 ipc_name_of(ipc_layouts, (int)target->layout, "tiled"));
 				shale_ipc_emit(server, &e);
 			}
 			break;
 		}
 		case DACT_RENAME:
-			snprintf(d->name, sizeof(d->name), "%s", act->str);
+			snprintf(target->name, sizeof(target->name), "%s", act->str);
 			break;
 		case DACT_REMOVE: {
-			struct shale_desktop *target =
-			    ipc_selector_resolve_desktop_ptr(server, &cmd->target);
 			char err[256];
 			if (!shale_desktop_remove(server, target, err, sizeof(err))) {
 				return resp_err("%s", err);
 			}
-			m = shale_focused_monitor(server);
-			d = shale_focused_desktop(server);
+			target = NULL;
 			break;
 		}
 		case DACT_RESET:
-			if (d->root != NULL) {
+			if (target->root != NULL) {
 				return resp_err("desktop is not empty, cannot reset");
 			}
-			shale_tree_insert_receptacle(server);
+			shale_tree_insert_void(server, target, NULL);
 			break;
 		case DACT_ADD_VOID: {
-			struct shale_node *target = ipc_selector_resolve_node(server, &act->sel);
-			if (target == NULL && shale_focused_desktop(server)->root != NULL) {
+			/* The default is the focused leaf of the target. */
+			bool own_leaf =
+			    act->sel.ref == SEL_FOCUSED && target != shale_focused_desktop(server);
+			struct shale_node *leaf =
+			    own_leaf ? NULL : ipc_selector_resolve_node(server, &act->sel);
+			if (leaf == NULL && !own_leaf && target->root != NULL) {
 				return resp_err("no matching node");
 			}
-			if (!shale_tree_insert_void(server, target)) {
+			if (!shale_tree_insert_void(server, target, leaf)) {
 				return resp_err("cannot add void space");
 			}
 		} break;

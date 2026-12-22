@@ -161,9 +161,9 @@ relevant table here, not a parser change.
 | `-v`, `--move` | `DX DY\|DIR` | `DX DY` (pixels, -1000000 to 1000000) nudges a floating node. `DIR` (`west`/`east`/`north`/`south`) moves like a pointer drag: a tiled node drops onto the neighbour's facing edge, swaps when that order already holds, and at the monitor edge crosses to the adjacent monitor (an empty desktop takes it whole); a floating node moves `move_step` pixels |
 | `-D`, `--drop` | `SEL [ZONE]` | drop a tiled node on a tiled target exactly as a drag does: `center` (default) swaps, `north`/`south`/`east`/`west` reinserts beside the target on that side; rejected when the order already holds or no split fits |
 | `-z`, `--resize` | `SIDE DX DY` | resize a floating side or the nearest tiled split boundary (`DX`, `DY`: pixels, -1000000 to 1000000) |
-| `-F`, `--flip` | `horizontal\|vertical` | mirror children of a container |
-| `-E`, `--equalize` | | reset all split ratios under the node to 0.5 |
-| `-B`, `--balance` | | balance leaf sizes under the node |
+| `-F`, `--flip` | `horizontal\|vertical` | mirror the children of a split: the one whose id is given, or the parent of a window |
+| `-E`, `--equalize` | | reset all split ratios under the node to 0.5; the node is the id of a split from `query -T` |
+| `-B`, `--balance` | | balance leaf sizes under the node, as for `-E` |
 | `-C`, `--circulate` | `forward\|backward` | rotate node order without changing splits |
 | `-c`, `--close` | | send a close request to the client |
 | `-k`, `--kill` | | force-remove the node (`SIGKILL` for the owning client) |
@@ -190,7 +190,8 @@ so the window remains under the pointer or advances by the exact IPC delta.
 
 `workspace` is accepted as an alias for `desktop`; both names operate on
 the same per-monitor desktop ring, and every desktop/workspace owns its
-own BSP tree.
+own BSP tree. Each action is for the desktop named before the flags, or for the
+focused one without a name; after `-f` or `-a` it is for the desktop they show.
 
 | Flag | Args | Description |
 |---|---|---|
@@ -202,7 +203,7 @@ own BSP tree.
 | `-n`, `--rename` | `NAME` | rename the desktop |
 | `-r`, `--remove` | | remove the desktop if it's empty; its monitor then shows the desktop it showed before |
 | `-R`, `--reset` | | reset the desktop's tree to a single empty leaf |
-| `--add-void` | `[NODE_SEL]` | add a persistent empty layout region to the desktop, splitting the selected node or the focused leaf |
+| `--add-void` | `[NODE_SEL]` | add a persistent empty layout region to the desktop, splitting the selected node or the focused leaf of the desktop |
 
 A **void space** is distinct from a **receptacle**: receptacles are
 placement slots the next matching window may consume; void spaces are
