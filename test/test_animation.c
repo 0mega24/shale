@@ -105,6 +105,10 @@ static void test_curve_parse_rejects_malformed(void) {
 	CHECK(!shale_curve_parse("not-a-curve", &c));
 	CHECK(!shale_curve_parse("cubic-bezier(2.0,0,0,0)", &c));   /* x1 out of [0,1] */
 	CHECK(!shale_curve_parse("cubic-bezier(0.1,0.2,0.3)", &c)); /* too few args */
+	CHECK(!shale_curve_parse("cubic-bezier(nan,0,1,1)", &c));
+	CHECK(!shale_curve_parse("cubic-bezier(0,inf,1,1)", &c));
+	CHECK(!shale_curve_parse("cubic-bezier(0,0,1,1", &c));
+	CHECK(!shale_curve_parse("cubic-bezier(0,0,1,1)junk", &c));
 	CHECK(!shale_curve_parse(NULL, &c));
 }
 

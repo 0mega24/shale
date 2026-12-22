@@ -270,7 +270,7 @@ Ranges are still applied by the consumer through clamping.
 
 | Key | Type | Default | Meaning / effective constraints |
 | --- | --- | --- | --- |
-| `border_width` | integer px | `2` | Window and feedback border width; non-positive hides the border |
+| `border_width` | integer px | `2` | Window and feedback border width; `0` hides the border |
 | `underscan.top` | integer px | `0` | Top output inset, before panel reservations |
 | `underscan.right` | integer px | `0` | Right output inset |
 | `underscan.bottom` | integer px | `0` | Bottom output inset |
@@ -343,7 +343,7 @@ to no action.
 | `dim_inactive.default` | number | `0.0` | Unfocused dim strength, clamped to 0–1 |
 | `dim_inactive.unfocused_color` | color | `#000000FF` | Ordinary inactive overlay color |
 | `dim_inactive.urgent_color` | color | `#900000FF` | Urgent inactive overlay color |
-| `corner.radius` | integer px | `0` | Rounded-corner radius; negative becomes zero |
+| `corner.radius` | integer px | `0` | Rounded-corner radius; `0` gives square corners |
 | `corner.sdf.enabled` | boolean | `false` | Prefer the GLES2 SDF corner visual path |
 | `corner.mask_color` | color | `#00000000` | Reserved: inert since the SDF pass replaced scene masks; kept so existing configs load |
 | `animation.window_open` | integer ms | `0` | Legacy open duration extension |
@@ -372,7 +372,7 @@ and animation selection are desktop/monitor/role scope-aware.
 | `scratch.height_ratio` | number | `0.5` | Centered scratchpad height ratio |
 | `bindings.chain_timeout_ms` | integer ms | `1000` | One-shot chain timeout |
 | `bindings.repeat_delay_ms` | integer ms | `0` | Key-repeat initial delay; disabled by default, positive enables repeat globally |
-| `bindings.repeat_interval_ms` | integer ms | `40` | Repeat interval; non-positive disables repeat |
+| `bindings.repeat_interval_ms` | integer ms | `40` | Repeat interval; `0` disables repeat |
 | `easymotion.keys` | string | `abcdefghijklmnopqrstuvwxyz` | Label alphabet; empty falls back to the default alphabet |
 | `easymotion.font` | font family | `Sans Bold` | Pango label font |
 | `easymotion.font_file` | path | empty | Optional `.ttf`/`.otf`; unreadable paths fall back to `font` |
@@ -525,7 +525,7 @@ atomic (TD-07). Read those items before relying on complete reload rollback.
 `underscan.top`, `underscan.right`, `underscan.bottom`, and `underscan.left`
 reserve space inside an output's edges. Values are logical pixels after output
 scale and transform. They default to zero and resolve monitor → role → global;
-desktop overrides do not apply. Invalid or negative values act as zero, and
+desktop overrides do not apply. A negative value is an error, and
 oversized pairs clamp to leave at least one pixel.
 
 For a CRT, use its identity from `shalec query -M --json`:
