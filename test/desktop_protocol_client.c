@@ -2850,7 +2850,8 @@ int main(void) {
 			struct wl_surface *new_surface = wl_compositor_create_surface(compositor);
 			struct xdg_surface *new_xdg =
 			    xdg_wm_base_get_xdg_surface(wm_base, new_surface);
-			bool new_configured = false;
+			static bool new_configured; /* the window outlives this block */
+			new_configured = false;
 			xdg_surface_add_listener(new_xdg, &xdg_surface_listener, &new_configured);
 			struct xdg_toplevel *new_top = xdg_surface_get_toplevel(new_xdg);
 			xdg_toplevel_add_listener(new_top, &xdg_toplevel_listener, NULL);
