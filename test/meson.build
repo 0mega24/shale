@@ -383,7 +383,6 @@ if wayland_client.found()
     dependencies: [wayland_client],
   )
   # A contract_* family shares one compositor, so it names every fragment it needs.
-  # `retry` covers only the documented Xwayland flakes (docs/known-issues.md).
   slow_listen = shared_library('slow_listen', 'slow_listen.c')
   contract_bins = {
     'HEADLESS_CLIENT_BIN': headless_client_exe,
@@ -455,21 +454,20 @@ if wayland_client.found()
     overlay = ['INPUT_DRIVER_BIN', 'OVERLAY_CLIENT_BIN']
     xwayland = ['X11_CLIENT_BIN', 'EXT_IMAGE_COPY_CLIENT_BIN']
     contract_tests += [
-      {'name': 'screenshot_workflow', 'prog': 'screenshot_workflow.py', 'timeout': 30, 'retry': true,
+      {'name': 'screenshot_workflow', 'prog': 'screenshot_workflow.py', 'timeout': 30,
        'bins': ['INPUT_DRIVER_BIN', 'PATTERN_CLIENT_BIN']},
       {'name': 'desktop_session_cleanup', 'prog': 'desktop_session_cleanup.py', 'timeout': 30, 'bins': []},
-      {'name': 'x11_overlay_input_render', 'prog': 'x11_overlay_contract.py', 'timeout': 30, 'retry': true,
+      {'name': 'x11_overlay_input_render', 'prog': 'x11_overlay_contract.py', 'timeout': 30,
        'bins': overlay},
-      {'name': 'x11_popup_lifecycle', 'prog': 'x11_overlay_contract.py', 'timeout': 30, 'retry': true, 'bins': overlay,
+      {'name': 'x11_popup_lifecycle', 'prog': 'x11_overlay_contract.py', 'timeout': 30, 'bins': overlay,
        'env': {'SHALE_OVERLAY_MENU': '1'}},
-      {'name': 'x11_tool_input_render', 'prog': 'x11_tool_contract.py', 'timeout': 30, 'retry': true,
+      {'name': 'x11_tool_input_render', 'prog': 'x11_tool_contract.py', 'timeout': 30,
        'bins': ['INPUT_DRIVER_BIN', 'X11_CLIENT_BIN']},
-      {'name': 'contract_xwayland_startup', 'prog': 'contract_xwayland.sh', 'retry': true, 'bins': xwayland,
+      {'name': 'contract_xwayland_startup', 'prog': 'contract_xwayland.sh', 'bins': xwayland,
        'env': {'SHALE_XWAYLAND_USE_STARTUP': '1'}},
-      {'name': 'contract_xwayland', 'prog': 'contract_xwayland.sh', 'retry': true, 'bins': xwayland},
+      {'name': 'contract_xwayland', 'prog': 'contract_xwayland.sh', 'bins': xwayland},
     ]
   endif
-  x11_retry = find_program('x11_retry.sh')
   foreach t : contract_tests
     env = {'SHALE_BIN': shale_exe.full_path(), 'SHALEC_BIN': shalec_exe.full_path()}
     deps = [shale_exe, shalec_exe]
@@ -481,12 +479,6 @@ if wayland_client.found()
     prog = find_program(t['prog'])
     args = t.get('args', [])
     timeout = t.get('timeout', 60)
-    # The rerun shares the meson timeout, so a retried test gets room for two runs.
-    if t.get('retry', false)
-      args = [t['name'], prog.full_path()] + args
-      prog = x11_retry
-      timeout = timeout * 2
-    endif
     test(t['name'], prog, args: args, depends: deps, env: env, timeout: timeout, suite: 'contract')
   endforeach
   # Not in shale:contract: make check-full runs it on the sanitizer build (shale-84p).

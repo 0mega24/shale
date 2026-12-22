@@ -48,7 +48,7 @@ First release line. History from 2026-07-05 to 2026-11-12 (414 commits, no earli
 
 ### Changed
 
-- Rendering moved to unpatched upstream SceneFX 0.5 and wlroots 0.20 (pinned to 0.20.2).
+- Rendering moved to unpatched upstream SceneFX 0.5 and wlroots 0.20 (pinned to 0.20.3).
 - The blur pipeline was rebuilt on SceneFX and the old pipeline was removed.
 - Performance: cached background blur for tiled windows, exact backdrop sampling under monocle,
   hashed config store, and one subscription write per event batch.

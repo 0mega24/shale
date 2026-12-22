@@ -41,7 +41,7 @@ sudo make -C wlr-protocols install PREFIX=/usr
 ```
 
 Ubuntu 24.04 packages only wlroots 0.17 (`libwlroots-dev`). The `wlroots.wrap`
-fallback builds wlroots 0.20.2 from source. Verified on 2026-12-09 in a clean
+fallback builds wlroots 0.20.3 from source. The wraps were verified on 2026-12-09 in a clean
 `archlinux:latest` container with `meson setup build
 --force-fallback-for=wlroots-0.20,wayland-protocols` (30 unit tests pass): wlroots
 0.20.2 (d783533), wayland-protocols 1.50 (3eab2dc) and SceneFX (b96cb6c) all from

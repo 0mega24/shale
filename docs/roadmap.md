@@ -148,6 +148,12 @@ tracker, and `shale-xxx` ids in the docs are internal. The self-hosted CI runner
 before the switch, because a public pull request must not run code on private machines. CI moves
 to GitHub-hosted runners. The work is the epic "Public release" in bd.
 
+### 2026-12-21: wlroots 0.20.3, no test retry (shale-e4q, shale-bf9.20, shale-t4k)
+
+wlroots 0.20.3 has the xwm association and map race fix. 72 runs of the six Xwayland tests on one
+machine: 10 first-try failures with 0.20.2, none with 0.20.3. The wrap and `flake.lock` move to
+0.20.3 and `test/x11_retry.sh` goes. No test gets a retry.
+
 ### 2026-12-13: a collapse merges grouped desktops into the fallback's (shale-y9w.17)
 
 When a `collapse` role loses its monitor, each of its desktops that shares a workspace group with a
