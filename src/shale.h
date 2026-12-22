@@ -697,6 +697,7 @@ struct shale_server {
 	struct wlr_foreign_toplevel_manager_v1 *foreign_toplevel_manager;
 	struct wlr_ext_foreign_toplevel_list_v1 *ext_foreign_toplevel_list;
 	struct wlr_ext_image_copy_capture_manager_v1 *ext_image_copy_capture_manager;
+	struct wl_listener new_capture_session;
 	struct wlr_ext_output_image_capture_source_manager_v1
 	    *ext_output_image_capture_source_manager;
 	struct wlr_ext_foreign_toplevel_image_capture_source_manager_v1
@@ -985,6 +986,7 @@ struct shale_toplevel {
 
 	struct wlr_scene_tree *image_capture_tree;
 	struct wlr_ext_image_capture_source_v1 *image_capture_source;
+	int capture_sessions;
 	struct wlr_scene_blur *blur;
 	struct wlr_scene_shadow *shadow;
 	struct wlr_scene_rect *border[4];	 /* north, south, west, east */
