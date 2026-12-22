@@ -112,7 +112,7 @@ struct lua_module {
 	struct wl_list link;
 	int module;
 	char name[128];
-	char path[512];
+	char path[PATH_MAX];
 	size_t len;
 	char text[];
 };
@@ -1167,7 +1167,7 @@ static int l_shale_monitors(lua_State *L) {
 		if (m->output == NULL) {
 			continue;
 		}
-		char identity[128];
+		char identity[256];
 		shale_monitor_identity_string(m, identity, sizeof(identity));
 		lua_pushstring(L, identity);
 		lua_rawseti(L, -2, idx++);
@@ -1541,26 +1541,13 @@ static void add_require_path(lua_State *L, const char *script_path) {
 		script_path = ".";
 		slash = script_path + 1;
 	}
-	char dir[400];
-	size_t len = (size_t)(slash - script_path);
-	if (len >= sizeof(dir)) {
-		len = sizeof(dir) - 1;
-	}
-	memcpy(dir, script_path, len);
-	dir[len] = '\0';
-
 	lua_getglobal(L, "package");
-	lua_getfield(L, -1, "path");
-	const char *existing = lua_tostring(L, -1);
-	if (existing == NULL) {
-		existing = "";
-	}
-	char newpath[1024];
-	snprintf(newpath, sizeof(newpath), "%s/\x3f.lua;%s/\x3f/init.lua;%s", dir, dir, existing);
-	lua_pop(L, 1);
-	lua_pushstring(L, newpath);
-	lua_setfield(L, -2, "path");
-	lua_pop(L, 1);
+	lua_pushlstring(L, script_path, (size_t)(slash - script_path));
+	const char *dir = lua_tostring(L, -1);
+	lua_getfield(L, -2, "path");
+	lua_pushfstring(L, "%s/\x3f.lua;%s/\x3f/init.lua;%s", dir, dir, lua_tostring(L, -1));
+	lua_setfield(L, -4, "path");
+	lua_pop(L, 3);
 }
 
 /* Only one evaluation runs at a time: the compositor is single-threaded and the state closes
@@ -1865,36 +1852,13 @@ static void check_keymap(struct shale_lua_pending *pending) {
 	}
 }
 
-/* The checks that need the whole file: live values for skipped items, config_for scopes and the
- * keymap. --check-config has no outputs, so it cannot know the names of monitors and desktops. */
+/* The work that needs the whole file: live values for skipped items, and the keymap. */
 static void resolve_pending(struct shale_lua_pending *pending) {
-	struct shale_server *server = pending->server;
 	struct lua_pending_keep *k;
 	wl_list_for_each(k, &pending->keeps, link) {
 		k->fn(pending, k);
 	}
 	keep_rules(pending);
-	struct lua_pending_config *c, *tmp;
-	wl_list_for_each_safe(c, tmp, &pending->configs, link) {
-		if (c->scope_kind != PENDING_CONFIG_MONITOR_OR_DESKTOP) {
-			continue;
-		}
-		const char *scope = config_scope(pending, c);
-		struct shale_monitor *m;
-		struct shale_desktop *d;
-		if (!pending->check && !resolve_config_for_scope(server, scope, &m, &d) &&
-		    !shale_string_is_monitor_identity(scope) &&
-		    shale_monitor_role_find_by_name(server, scope) == NULL &&
-		    !pending_declares_role(pending, scope)) {
-			char err[512];
-			snprintf(err, sizeof(err),
-				 "%sconfig_for('%s', ...): no such monitor, desktop, or role",
-				 c->where, c->scope_name);
-			report_error(pending, err);
-			wl_list_remove(&c->link);
-			free(c);
-		}
-	}
 	check_keymap(pending);
 }
 
@@ -1972,15 +1936,14 @@ static void apply_monitor_profiles(struct shale_lua_pending *pending) {
 static void apply_pending(struct shale_lua_pending *pending) {
 	struct shale_server *server = pending->server;
 	resolve_pending(pending);
-	/* A session without a bind is not usable: the built-in config is only binds. Keys that are
-	 * bound over IPC stay. */
+	/* A session without a bind is not usable: the built-in config is only binds. Keys and
+	 * chains that are bound over IPC stay. */
 	server->builtin_binds = wl_list_empty(&pending->binds);
 	if (server->builtin_binds) {
 		load_and_run(pending, NULL);
 		struct lua_pending_bind *b, *tmp;
 		wl_list_for_each_safe(b, tmp, &pending->binds, link) {
-			const struct shale_binding *live = shale_bindings_find(server, b->combo);
-			if (live != NULL && !live->from_lua) {
+			if (shale_bindings_shadow_ipc(server, b->combo)) {
 				wl_list_remove(&b->link);
 				free(b);
 			}
@@ -2035,7 +1998,6 @@ static void apply_pending(struct shale_lua_pending *pending) {
 			continue;
 		}
 		const char *scope = config_scope(pending, c);
-		bool is_identity = shale_string_is_monitor_identity(scope);
 		struct shale_monitor *m;
 		struct shale_desktop *d;
 		if (resolve_config_for_scope(server, scope, &m, &d)) {
@@ -2046,9 +2008,15 @@ static void apply_pending(struct shale_lua_pending *pending) {
 				shale_config_set_for_desktop(
 				    server, d, (struct shale_config_kv){c->key, c->value}, true);
 			}
-		} else if (!is_identity) {
+		} else if (pending_declares_role(pending, scope)) {
 			shale_config_set_for_role(server, scope,
 						  (struct shale_config_kv){c->key, c->value}, true);
+		} else if (!shale_string_is_monitor_identity(scope)) {
+			char err[512];
+			snprintf(err, sizeof(err),
+				 "%sconfig_for('%s', ...): no such monitor, desktop, or role",
+				 c->where, c->scope_name);
+			report_error(pending, err);
 		}
 	}
 	server->config.defer_input = false;
@@ -2106,7 +2074,7 @@ void shale_autostart_run(struct shale_server *server) {
 }
 
 void shale_lua_init(struct shale_server *server) {
-	char user_path[512];
+	char user_path[PATH_MAX];
 	resolve_init_lua_path(user_path, sizeof(user_path));
 
 	struct shale_lua_pending pending;
@@ -2127,7 +2095,7 @@ void shale_lua_init(struct shale_server *server) {
 void shale_lua_finish(struct shale_server *server) { drop_items(&server->lua_modules, -1); }
 
 bool shale_lua_reload(struct shale_server *server) {
-	char path[512];
+	char path[PATH_MAX];
 	resolve_init_lua_path(path, sizeof(path));
 
 	struct shale_lua_pending pending;

@@ -108,7 +108,8 @@ An error costs only the item it is in. This is the same at startup and on a relo
 
 An item that a reload skips keeps its live Lua value, if it has one and the file does not set it
 in another place. Otherwise it gets the default. A startup or reload that ends without a single `bind`
-adds the built-in bindings, so the session is usable. Keys that are bound over IPC stay as they are.
+adds the built-in bindings, so the session is usable. Keys that are bound over IPC stay as they are, and
+a built-in key that starts an IPC chain (`super+j` with `super+j;x`) is not added.
 
 The stand-in is empty for `pairs`, `ipairs` and `#`, and each field, call, concatenation or arithmetic
 on it gives the stand-in again. `config`, `bind`, `idle` and the other calls below refuse it: they
@@ -163,7 +164,7 @@ name that is no monitor, desktop or role. `shale.monitors()` returns an empty li
 | `bind` | `bind(combo, shell_command[, {repeat_delay_ms=N, repeat_interval_ms=N, repeats=false}])` | Adds a shell-backed key binding. Chords may use `;` one-shot or `:` locked chains, `@` release, and `~` replay prefixes. A repeat field left out inherits the global `bindings.repeat_*` value when the key fires; `repeats=false` (or `repeat_delay_ms=0`) disables repeat for this binding. A negative, non-integer or unknown option is skipped and the key still works. |
 | `rule` | `rule(pattern, {key=value, ...})` | Adds a window/layer rule. String, number, and boolean values are accepted. |
 | `config` | `config(key, value)` or `config({key=value, ...})` | Sets global configuration. Values may be strings, numbers, or booleans. |
-| `config_for` | `config_for(scope, key, value)` | Sets a monitor, desktop, role, or EDID-identity scoped value. |
+| `config_for` | `config_for(scope, key, value)` | Sets a monitor, desktop, role, or EDID-identity scoped value. Names are those after the `monitor` and `role` calls of the same load: the old name of a renamed monitor is an error. |
 | `profile` | `profile(name, definition)` | Creates or extends a named animation profile. |
 | `monitor` | `monitor(identity, options)` | Declares a persistent EDID-keyed output/logical-monitor profile. |
 | `role` | `role(name, options)` | Binds a logical role to a monitor identity and disconnect policy. |

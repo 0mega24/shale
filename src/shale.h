@@ -1743,6 +1743,9 @@ bool shale_bindings_add_lua(struct shale_server *server, const char *combo, char
 			    char *err, size_t errlen);
 bool shale_bindings_remove(struct shale_server *server, const char *combo);
 struct shale_binding *shale_bindings_find(struct shale_server *server, const char *combo);
+/* True when combo and a binding that Lua does not own have the same keys, or one starts the
+ * chain of the other: the shorter one would hide the longer one. */
+bool shale_bindings_shadow_ipc(struct shale_server *server, const char *combo);
 void shale_bindings_remove_all(struct shale_server *server);
 void shale_bindings_remove_lua_owned(struct shale_server *server);
 char *shale_bindings_list(struct shale_server *server);

@@ -718,6 +718,7 @@ static void test_over_limit_values_rejected(void) {
 		size_t max;
 	} rows[] = {
 	    {"bind(\"super+q\", s)", 'a', 255},
+	    {"bind(s .. \"a\", \"true\")", '~', 254},
 	    {"rule(s, {state=\"floating\"})", 'a', 255},
 	    {"rule(\"x\", {desktop=s})", 'a', 503}, /* "desktop=" + s fills options[512] */
 	    {"config(\"easymotion.keys\", s)", 'a', 255},
@@ -1391,6 +1392,92 @@ static void test_refused_outputs_leave_the_store(void) {
 	teardown_server(&server);
 }
 
+/* A monitor that is connected as D:E:F and named "desk". */
+struct fake_monitor {
+	struct wlr_output wlr_output;
+	struct shale_output output;
+	struct shale_monitor monitor;
+};
+
+static void connect_monitor(struct shale_server *server, struct fake_monitor *fake, char *serial) {
+	*fake = (struct fake_monitor){
+	    .wlr_output =
+		{.name = "DP-1", .make = "D", .model = "E", .serial = serial, .enabled = true},
+	    .output = {.server = server, .wlr_output = &fake->wlr_output},
+	    .monitor = {.server = server, .id = 1, .name = "desk", .output = &fake->output},
+	};
+	fake->output.monitor = &fake->monitor;
+	wl_list_insert(&server->outputs, &fake->output.link);
+	server->mon_head = &fake->monitor;
+}
+
+static void disconnect_monitor(struct shale_server *server, struct fake_monitor *fake) {
+	wl_list_remove(&fake->output.link);
+	server->mon_head = NULL;
+}
+
+/* The file gives the monitor a new name, and a line still uses the old one. */
+static void test_config_for_the_old_monitor_name(void) {
+	struct shale_server server;
+	setup_server(&server);
+	struct fake_monitor fake;
+	connect_monitor(&server, &fake, "F");
+	write_init_lua("monitor(\"D:E:F\", {name=\"main\"})\n"
+		       "config_for(\"main\", \"border_width\", 6)\n"
+		       "config_for(\"desk\", \"window_gap\", 5)\n");
+	CHECK(!shale_lua_reload(&server));
+	CHECK(server.config_errors.count == 1);
+	CHECK(reported(&server, "init.lua:3: ", "config_for('desk', ...): no such monitor"));
+	CHECK(strcmp(fake.monitor.name, "main") == 0);
+	CHECK(strcmp(shale_config_get_for_monitor(&server, &fake.monitor, "border_width"), "6") ==
+	      0);
+	CHECK(shale_config_get(&server, "role:desk:window_gap") == NULL);
+	disconnect_monitor(&server, &fake);
+	teardown_server(&server);
+}
+
+/* shale.monitors() gives the whole identity; monitor() refuses one that is over its limit. */
+static void test_long_identity_is_not_cut(void) {
+	struct shale_server server;
+	setup_server(&server);
+	char serial[151];
+	memset(serial, 'x', sizeof(serial) - 1);
+	serial[sizeof(serial) - 1] = '\0';
+	struct fake_monitor fake;
+	connect_monitor(&server, &fake, serial);
+	write_init_lua("local id = shale.monitors()[1]\nconfig(\"window_gap\", #id)\n"
+		       "monitor(id, {pos={9, 0}})\n");
+	CHECK(!shale_lua_reload(&server));
+	CHECK(strcmp(shale_config_get(&server, "window_gap"), "154") == 0);
+	CHECK(reported(&server, "init.lua:3: ", "monitor identity"));
+	disconnect_monitor(&server, &fake);
+	teardown_server(&server);
+}
+
+/* A config folder with a long path loads, and so do its modules, also as last good text. */
+static void test_long_config_path(void) {
+	char path[1200];
+	int len = snprintf(path, sizeof(path), "%s", tmpdir);
+	while (len < 1000) {
+		len += snprintf(path + len, sizeof(path) - (size_t)len, "/.");
+	}
+	setenv("XDG_CONFIG_HOME", path, 1);
+	struct shale_server server;
+	setup_server(&server);
+	write_module((struct module){"m", "bind(\"super+1\", \"true\")\n"});
+	write_init_lua("require(\"m\")\nbind(\"super+2\", \"true\")\n");
+	shale_lua_init(&server);
+	CHECK(server.config_errors.count == 0);
+	CHECK(shale_bindings_find(&server, "super+1") != NULL);
+	write_module((struct module){"m", "this is not lua\n"});
+	CHECK(!shale_lua_reload(&server));
+	CHECK(reported(&server, "", "error loading module 'm'"));
+	CHECK(shale_bindings_find(&server, "super+1") != NULL);
+	CHECK(shale_bindings_find(&server, "super+2") != NULL);
+	teardown_server(&server);
+	setenv("XDG_CONFIG_HOME", tmpdir, 1);
+}
+
 /* Both modules break and the outer one raises after it loaded the inner one: the text that worked
  * serves every reload until the files are good again. */
 static void test_last_good_text_survives_failed_reloads(void) {
@@ -1543,7 +1630,8 @@ static char *live_config(struct shale_server *server) {
 /* Random mixes of refused items, nested requires and raises. The sanitizers watch the memory; here
  * a second reload of the same files must change nothing and report the same. */
 static void test_random_reloads(void) {
-	for (uint32_t seed = 1; seed <= 150; seed++) {
+	for (uint32_t run = 1; run <= 151; run++) {
+		uint32_t seed = run <= 150 ? run : 752; /* 752: a bind only in a refused module */
 		random_state = seed * 2654435761U;
 		struct shale_server server;
 		setup_server(&server);
@@ -1586,6 +1674,53 @@ static void test_random_reloads(void) {
 	}
 }
 
+/* A refused output commit costs the output settings only: all else is as without the monitor()
+ * call, at startup and in a reload. */
+static void test_refused_outputs_change_nothing_else(void) {
+	static const char good[] =
+	    "bind(\"super+1\", \"true\")\nrule(\"r1\", {opacity=0.5})\n"
+	    "config{window_gap=7, border_width=4}\nmonitor(\"A:B:1\", {pos={8, 0}})\n"
+	    "config_for(\"A:B:1\", \"border_width\", 6)\nprofile(\"p1\", {open={duration_ms=9}})\n"
+	    "role(\"o1\", {identity=\"D:E:F\"})\ngroup(\"g1\", {o1=\"1\"})\n"
+	    "idle({{timeout_ms=5, action=\"dim\"}})\n";
+	char refused[1024];
+	snprintf(refused, sizeof(refused),
+		 "monitor(\"D:E:F\", {enabled=false, pos={9, 0}, scale=2})\n%s", good);
+	for (int reload = 0; reload < 2; reload++) {
+		struct shale_server server;
+		setup_server(&server);
+		struct fake_monitor fake;
+		connect_monitor(&server, &fake, "F");
+		write_init_lua(good);
+		REQUIRE(shale_lua_reload(&server));
+		char *want = live_config(&server);
+		if (reload == 0) {
+			disconnect_monitor(&server, &fake);
+			teardown_server(&server);
+			setup_server(&server);
+			connect_monitor(&server, &fake, "F");
+		}
+		write_init_lua(refused);
+		if (reload == 0) {
+			shale_lua_init(&server);
+		} else {
+			shale_lua_reload(&server);
+		}
+		CHECK(server.config_errors.count == 1);
+		CHECK(reported(&server, "monitor(): ", "last enabled output"));
+		char *got = live_config(&server);
+		CHECK(strcmp(want, got) == 0);
+		struct shale_output_config c;
+		shale_monitor_profile_output_config(&server, &fake.output, &c);
+		CHECK(!c.has_enabled && !c.has_position && !c.has_scale);
+		CHECK(fake.wlr_output.enabled && strcmp(fake.monitor.name, "desk") == 0);
+		free(want);
+		free(got);
+		disconnect_monitor(&server, &fake);
+		teardown_server(&server);
+	}
+}
+
 /* The only bind() is bad: a reload adds the built-in binds, as a startup does. */
 static void test_reload_without_a_bind_adds_builtin(void) {
 	struct shale_server server;
@@ -1611,6 +1746,13 @@ static void test_reload_without_a_bind_adds_builtin(void) {
 	CHECK(b != NULL && !b->from_lua && strcmp(b->command_argv[0], "mine") == 0);
 	b = shale_bindings_find(&server, "super+j");
 	CHECK(b != NULL && b->from_lua);
+
+	/* The single key would fire before the chain of the IPC bind can start. */
+	CHECK(shale_bindings_add(&server, "Super+J;x", argv, 1, err, sizeof(err)));
+	CHECK(!shale_lua_reload(&server));
+	CHECK(shale_bindings_find(&server, "super+j") == NULL);
+	CHECK(shale_bindings_find(&server, "Super+J;x") != NULL);
+	CHECK(shale_bindings_find(&server, "super+k") != NULL);
 	teardown_server(&server);
 }
 
@@ -1754,8 +1896,12 @@ int main(void) {
 	test_stand_in_of_a_failed_module();
 	test_later_role_is_known();
 	test_refused_outputs_leave_the_store();
+	test_config_for_the_old_monitor_name();
+	test_long_identity_is_not_cut();
+	test_long_config_path();
 	test_last_good_text_survives_failed_reloads();
 	test_error_in_a_module_function();
+	test_refused_outputs_change_nothing_else();
 	test_reload_without_a_bind_adds_builtin();
 	test_random_reloads();
 	test_error_list_is_capped();
