@@ -1394,6 +1394,13 @@ void shale_tree_set_flag(struct shale_toplevel *toplevel, unsigned int bit, bool
 			shale_pointer_rebase(toplevel->server);
 		}
 	}
+	if (bit == NODE_FLAG_BORDERLESS && changed && toplevel->xwayland_surface == NULL) {
+		/* The content takes the room of the border, or gives it back. X11 windows do this
+		 * in shale_xwayland_reconfigure_decorations. */
+		shale_toplevel_apply_outer_box(toplevel, toplevel->node->rectangle);
+		shale_border_update(toplevel,
+				    shale_toplevel_is_focused(toplevel->server, toplevel));
+	}
 	if (bit == NODE_FLAG_URGENT && changed) {
 		shale_border_update(toplevel,
 				    shale_toplevel_is_focused(toplevel->server, toplevel));

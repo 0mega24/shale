@@ -1,8 +1,10 @@
 #!/usr/bin/env python3
-"""The window border keeps its width along the whole corner arc, on all four corners."""
+"""The window border keeps its width along the whole corner arc, on all four corners, and the content
+fills its room when a border rule takes it away."""
 import json
 import math
 import os
+import signal
 from pathlib import Path
 import subprocess
 import tempfile
@@ -14,6 +16,8 @@ config("border_width", {BORDER})
 config("corner.radius", {RADIUS})
 config("window_gap", {GAP})
 config("animation.profile", "none")
+config("borderless_monocle", false)
+config("gapless_monocle", false)
 config("focused_border_color", "#FF0000")
 config("normal_border_color", "#FF0000")
 '''
@@ -63,6 +67,46 @@ with tempfile.TemporaryDirectory(prefix='shale-corner-') as runtime:
                                         angle, RADIUS + BORDER)
                 if abs(width - BORDER) > .1:
                     failures.append(f'{name} at {angle} degrees: {width:.2f} px, want {BORDER}')
+
+        def reload(rule):
+            write_config(env, CONFIG + rule)
+            server.send_signal(signal.SIGUSR1)
+
+        def ipc(*args):
+            subprocess.check_call([env['SHALEC_BIN'], *args], env=env)
+
+        def reopen():
+            global client
+            client.kill()
+            client.wait()
+            wait_until(lambda: not windows(), desc='no window')
+            client = subprocess.Popen([env['HEADLESS_CLIENT_BIN']], env=env, stdin=subprocess.PIPE,
+                                      stdout=subprocess.DEVNULL)
+            wait_until(windows, desc='the window')
+
+        def edges_are(color):
+            """The outer pixel in the middle of each edge."""
+            def check():
+                frame = capture(env)
+                x, y = (left + right) // 2, (top + bottom) // 2
+                return all(pixel(frame, *p) == color
+                           for p in ((left, y), (right, y), (x, top), (x, bottom)))
+            return check
+        border, content = (255, 0, 0), (0, 0, 255)
+        no_border = 'rule("*", {border = false})'
+        for what, change, color in (
+                ('reload adds border=false', lambda: reload(no_border), content),
+                ('an equal reload', lambda: reload(no_border), content),
+                ('a window opens under it', reopen, content),
+                ('reload drops the rule', lambda: reload(''), border),
+                ('IPC adds border=off', lambda: ipc('rule', '-a', '*', 'border=off'), content),
+                ('monocle', lambda: ipc('desktop', '-l', 'monocle'), content),
+                ('IPC drops the rule', lambda: ipc('rule', '-r', 'all'), border)):
+            change()
+            try:
+                wait_until(edges_are(color), 2, f'edges of {color}')
+            except AssertionError as e:
+                failures.append(f'{what}: {e}')
     finally:
         if client:
             client.kill()

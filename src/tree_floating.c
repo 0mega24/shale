@@ -69,7 +69,7 @@ struct wlr_box default_floating_box(struct shale_server *server, struct shale_to
 	return fit_box_to_bounds(box, bounds);
 }
 
-void apply_outer_box_with_border(struct shale_toplevel *toplevel, struct wlr_box box, int bw) {
+void shale_toplevel_apply_outer_box(struct shale_toplevel *toplevel, struct wlr_box box) {
 	if (toplevel == NULL || toplevel->node == NULL || toplevel->scene_tree == NULL) {
 		return;
 	}
@@ -79,9 +79,7 @@ void apply_outer_box_with_border(struct shale_toplevel *toplevel, struct wlr_box
 	if (box.height < 1) {
 		box.height = 1;
 	}
-	if (bw < 0) {
-		bw = 0;
-	}
+	int bw = shale_toplevel_border_width(toplevel);
 	bool box_changed =
 	    toplevel->has_outer_box &&
 	    (toplevel->last_outer_box.x != box.x || toplevel->last_outer_box.y != box.y ||
@@ -150,10 +148,6 @@ void apply_outer_box_with_border(struct shale_toplevel *toplevel, struct wlr_box
 			toplevel->last_synced_content_h = surface->current.height;
 		}
 	}
-}
-
-void shale_toplevel_apply_outer_box(struct shale_toplevel *toplevel, struct wlr_box box) {
-	apply_outer_box_with_border(toplevel, box, shale_toplevel_border_width(toplevel));
 }
 
 void shale_toplevel_apply_outer_box_immediate(struct shale_toplevel *toplevel, struct wlr_box box) {

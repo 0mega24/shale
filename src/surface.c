@@ -1690,13 +1690,6 @@ static void apply_rule_flag(struct shale_toplevel *toplevel, const char *key, un
 	}
 }
 
-static void apply_rule_border(struct shale_toplevel *toplevel) {
-	bool value;
-	if (rule_bool(toplevel->server, toplevel, "border", &value)) {
-		shale_tree_set_flag(toplevel, NODE_FLAG_BORDERLESS, !value);
-	}
-}
-
 static void apply_rule_center(struct shale_toplevel *toplevel, struct shale_desktop *dest) {
 	bool value;
 	if (!rule_bool(toplevel->server, toplevel, "center", &value) || !value ||
@@ -1718,6 +1711,9 @@ void shale_toplevel_apply_rule_effects(struct shale_toplevel *toplevel) {
 	}
 	struct shale_node *n = toplevel->node;
 
+	bool border = true;
+	rule_bool(toplevel->server, toplevel, "border", &border);
+	shale_tree_set_flag(toplevel, NODE_FLAG_BORDERLESS, !border);
 	char value[64];
 	if (shale_rule_match_option(toplevel->server, toplevel, "opacity", value, sizeof(value))) {
 		double opacity = 1.0;
@@ -2175,7 +2171,6 @@ void shale_toplevel_map(struct shale_toplevel *toplevel) {
 	apply_rule_flag(toplevel, "marked", NODE_FLAG_MARKED);
 	apply_rule_flag(toplevel, "urgent", NODE_FLAG_URGENT);
 	apply_rule_flag(toplevel, "hidden", NODE_FLAG_HIDDEN);
-	apply_rule_border(toplevel);
 	shale_toplevel_apply_rule_effects(toplevel);
 	shale_foreign_toplevel_create(toplevel);
 	if (toplevel->node == NULL || !toplevel->node->skip_open_animation) {
