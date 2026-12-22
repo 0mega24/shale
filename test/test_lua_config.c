@@ -1674,6 +1674,53 @@ static void test_random_reloads(void) {
 	}
 }
 
+/* A refused output commit costs the output settings only: all else is as without the monitor()
+ * call, at startup and in a reload. */
+static void test_refused_outputs_change_nothing_else(void) {
+	static const char good[] =
+	    "bind(\"super+1\", \"true\")\nrule(\"r1\", {opacity=0.5})\n"
+	    "config{window_gap=7, border_width=4}\nmonitor(\"A:B:1\", {pos={8, 0}})\n"
+	    "config_for(\"A:B:1\", \"border_width\", 6)\nprofile(\"p1\", {open={duration_ms=9}})\n"
+	    "role(\"o1\", {identity=\"D:E:F\"})\ngroup(\"g1\", {o1=\"1\"})\n"
+	    "idle({{timeout_ms=5, action=\"dim\"}})\n";
+	char refused[1024];
+	snprintf(refused, sizeof(refused),
+		 "monitor(\"D:E:F\", {enabled=false, pos={9, 0}, scale=2})\n%s", good);
+	for (int reload = 0; reload < 2; reload++) {
+		struct shale_server server;
+		setup_server(&server);
+		struct fake_monitor fake;
+		connect_monitor(&server, &fake, "F");
+		write_init_lua(good);
+		REQUIRE(shale_lua_reload(&server));
+		char *want = live_config(&server);
+		if (reload == 0) {
+			disconnect_monitor(&server, &fake);
+			teardown_server(&server);
+			setup_server(&server);
+			connect_monitor(&server, &fake, "F");
+		}
+		write_init_lua(refused);
+		if (reload == 0) {
+			shale_lua_init(&server);
+		} else {
+			shale_lua_reload(&server);
+		}
+		CHECK(server.config_errors.count == 1);
+		CHECK(reported(&server, "monitor(): ", "last enabled output"));
+		char *got = live_config(&server);
+		CHECK(strcmp(want, got) == 0);
+		struct shale_output_config c;
+		shale_monitor_profile_output_config(&server, &fake.output, &c);
+		CHECK(!c.has_enabled && !c.has_position && !c.has_scale);
+		CHECK(fake.wlr_output.enabled && strcmp(fake.monitor.name, "desk") == 0);
+		free(want);
+		free(got);
+		disconnect_monitor(&server, &fake);
+		teardown_server(&server);
+	}
+}
+
 /* The only bind() is bad: a reload adds the built-in binds, as a startup does. */
 static void test_reload_without_a_bind_adds_builtin(void) {
 	struct shale_server server;
@@ -1854,6 +1901,7 @@ int main(void) {
 	test_long_config_path();
 	test_last_good_text_survives_failed_reloads();
 	test_error_in_a_module_function();
+	test_refused_outputs_change_nothing_else();
 	test_reload_without_a_bind_adds_builtin();
 	test_random_reloads();
 	test_error_list_is_capped();
