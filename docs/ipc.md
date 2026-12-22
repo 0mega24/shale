@@ -457,7 +457,7 @@ Escape in a table and a session lock end a held repeat.
 
 `tree` is the same object `query -T` would return for the focused
 desktop. `config_errors` lists what the last `init.lua` load (startup or reload) reported, in order:
-the first 32 errors, each cut at 511 bytes. `config_error_count` counts all of them. `config_error` is the first one, or
+the first 32 errors; one over 511 bytes loses its middle, shown as `...`. `config_error_count` counts all of them. `config_error` is the first one, or
 `null` when the load had no error. A shell that connects after startup reads them here. The dump is for introspection and diffing only; shale cannot load
 it back.
 

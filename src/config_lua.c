@@ -137,7 +137,7 @@ struct lua_pending_keep {
 struct caught_error {
 	struct wl_list link;
 	int module;
-	char text[512];
+	char text[];
 };
 
 struct shale_lua_pending {
@@ -277,7 +277,15 @@ static struct shale_lua_pending *pending_from_registry(lua_State *L) {
 static void report_error(struct shale_lua_pending *pending, const char *message) {
 	struct shale_config_errors *errors = &pending->server->config_errors;
 	char text[sizeof(errors->text[0])];
-	snprintf(text, sizeof(text), "%s", message);
+	/* Lua puts the path of a file before the line and the reason: a long error loses its
+	 * middle. */
+	size_t len = strlen(message), half = sizeof(text) / 2;
+	if (len < sizeof(text)) {
+		memcpy(text, message, len + 1);
+	} else {
+		snprintf(text, sizeof(text), "%.*s...%s", (int)half - 4, message,
+			 message + len - half);
+	}
 	for (char *c = text; *c != '\0'; c++) {
 		if ((unsigned char)*c < ' ') {
 			*c = ' ';
@@ -338,9 +346,10 @@ static void report_caught(lua_State *L, struct shale_lua_pending *pending, const
 	if (!is_reported(pending, msg)) {
 		push_where(L);
 		report_error(pending, lua_pushfstring(L, "%s%s", lua_tostring(L, -1), msg));
-		struct caught_error e = {0};
-		SHALE_STR_COPY(e.text, msg);
-		STAGE(pending, &pending->caught, e);
+		size_t len = strlen(msg) + 1;
+		struct caught_error *e = shale_xcalloc(1, sizeof(*e) + len);
+		memcpy(e->text, msg, len);
+		wl_list_insert(&pending->caught, &e->link);
 	}
 	lua_settop(L, top);
 }

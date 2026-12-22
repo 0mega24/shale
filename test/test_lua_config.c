@@ -1436,6 +1436,8 @@ static void test_error_in_a_pcall_is_reported(void) {
 	    {"if require(\"bad\").n > 3 then end\n",
 	     "require(\"bad\") if not pcall(require, \"theme\") then fallback() end",
 	     "bad.lua:1: bad", 1, false},
+	    {"error(string.rep(\"x\", 600) .. (n or 1))\n",
+	     "pcall(d, t) n = 2 pcall(d, t) fallback()", "xxx2", 2, false},
 	    /* The first of two errors comes back. */
 	    {"error(\"boom\")\n",
 	     "local _, e = pcall(d, t) pcall(require, \"bad\") fallback() error(e)",
@@ -1614,7 +1616,7 @@ static void test_long_config_path(void) {
 	CHECK(shale_bindings_find(&server, "super+1") != NULL);
 	write_module((struct module){"m", "this is not lua\n"});
 	CHECK(!shale_lua_reload(&server));
-	CHECK(reported(&server, "", "error loading module 'm'"));
+	CHECK(reported(&server, "error loading module 'm'", "m.lua:1: '=' expected"));
 	CHECK(shale_bindings_find(&server, "super+1") != NULL);
 	CHECK(shale_bindings_find(&server, "super+2") != NULL);
 	teardown_server(&server);
