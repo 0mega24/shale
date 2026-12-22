@@ -565,20 +565,33 @@ with tempfile.TemporaryDirectory(prefix='shale-protocols-') as runtime:
             windows = json.loads(ipc('query', '--windows'))
             target = next(w for w in windows if w['app_id'] == 'desktop-protocol-test')
             assert target['state'] == 'floating', target
-            # Its desktop leaves the screen in the drag; a cancel takes the window back there.
+            # The focus changes in a drag, and the keyboard is there after it. First the desktop of the
+            # window leaves the screen, and a cancel takes the window back there; then a drop.
             owner = target['desktop']['name']
             ipc('monitor', 'HEADLESS-1', '-a', 'drag-away')
-            client.stdin.write('toplevel-drag-cancel\n')
-            client.stdin.flush()
-            wait_for(client, client_log, 'drag-held')
-            ipc('desktop', '-f', 'drag-away')
-            command('toplevel-drag-cancel')
+
             def dragged():
                 return next(w for w in json.loads(ipc('query', '--windows')) if w['id'] == target['id'])
-            wait_until(lambda: dragged()['desktop']['name'] == owner and not dragged()['visible'],
-                       2, dragged)
-            ipc('desktop', '-f', owner)
-            assert dragged()['visible'], dragged()
+
+            def held(drag, *changes):
+                before = client_log.read_text().count('held ')
+                client.stdin.write(drag + '\n')
+                client.stdin.flush()
+                wait_until(lambda: client_log.read_text().count('held ') > before, 5, drag)
+                for change in changes:
+                    ipc(*change)
+                command(drag)
+            command('keyboard-keepalive')
+            away = ('desktop', '-f', 'drag-away')
+            for changes in ([away], [('node', target['id'], '-d', 'drag-away'), away]):  # then it has the focus
+                held('toplevel-drag-cancel', *changes)
+                wait_until(lambda: dragged()['desktop']['name'] == owner and not dragged()['visible'],
+                           2, dragged)
+                command('keyboard-assert-none')
+                ipc('desktop', '-f', owner)
+                assert dragged()['visible'], dragged()
+            held('toplevel-drag-drop', ('node', target['id'], '-f'))
+            command('keyboard-release')
         if case in ('all', 'drag-drop'):
             command('drag-drop')
         if case == 'drag-invalid':
