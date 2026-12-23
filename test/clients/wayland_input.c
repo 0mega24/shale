@@ -9,8 +9,8 @@
  * - listen pointer|keyboard|touch|pen|relative|gestures|drag|selection|states: says each event from
  * then on.
  * - move, resize, maximize, restore NAME: asks for it, with the last press.
- * - drag NAME [WINDOW|bad|own]: starts a drag of a text, or of a window; bad: without a press; own:
- * without a source, so only for this client.
+ * - drag NAME [WINDOW|bad|own|icon]: starts a drag of a text, or of a window; bad: without a press;
+ * own: without a source, so only for this client; icon: with a picture of 40x40 at the pointer.
  * - drop-source: the source of the drag goes away.
  * - lock-pointer, confine NAME [X Y W H] [once]: inside that part of the window; free ends it. */
 #define _GNU_SOURCE
@@ -540,15 +540,20 @@ static bool cmd_drag(int argc, char **argv) {
 	wl_data_source_add_listener(source, &source_listener, NULL);
 	wl_data_source_offer(source, "text/plain");
 	wl_data_source_set_actions(source, WL_DATA_DEVICE_MANAGER_DND_ACTION_COPY);
-	if (argc > 2 && !bad) {
+	bool with_icon = argc > 2 && strcmp(argv[2], "icon") == 0;
+	if (argc > 2 && !bad && !with_icon) {
 		struct window *window = must(find_window(argv[2]));
 		struct xdg_toplevel_drag_v1 *drag =
 		    xdg_toplevel_drag_manager_v1_get_xdg_toplevel_drag(must(toplevel_drags),
 								       source);
 		xdg_toplevel_drag_v1_attach(drag, window->toplevel, 8, 8);
 	}
-	wl_data_device_start_drag(must(data_device), source, w->surface, NULL,
+	struct wl_surface *icon = with_icon ? wl_compositor_create_surface(must(compositor)) : NULL;
+	wl_data_device_start_drag(must(data_device), source, w->surface, icon,
 				  bad ? 0 : last_serial);
+	if (icon != NULL) {
+		surface_draw(icon, 40, 40, 0x80);
+	}
 	return true;
 }
 

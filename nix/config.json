@@ -929,6 +929,11 @@
    "help": "Draw the border; without it the content takes its room. Open windows follow too"
   },
   {
+   "key": "capture",
+   "type": "bool",
+   "help": "`false`: the window is on the screen, and black in each picture of it; see [private windows](#private-windows). Open windows follow too"
+  },
+  {
    "key": "center",
    "type": "bool",
    "help": "Initial flags/placement behavior"

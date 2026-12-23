@@ -155,6 +155,7 @@ goes to its default in the same way. A line that is the same as before does noth
 | `monitor()` fields | At once. A dropped field or call goes back to what a new screen has: its preferred mode, scale 1, no rotation, a place next to the others, its connector as the name, on. A value that a command set since then stays, and so does the size of an output without a list of modes. A dark screen stays dark and gets a new mode when it wakes |
 | `monitor()` `desktop` list | Nothing if the list is the same as before, so desktops that IPC added, renamed or removed stay so. A changed list applies at once (see below); a dropped one leaves the desktops |
 | `rule()` `opacity`, `corner`, `blur*`, `dim_inactive`, `animation*` | At once, also over IPC |
+| `rule()` `capture` | At once, also over IPC, for a recording that runs too |
 | `rule()` `border` | At once, also over IPC; a tiled window keeps its place and its content gets the room of the border |
 | `rule()` state, desktop, flags and the other options | Next window |
 | `role()`, `group()` | At once. One changed line sets all roles and groups of the file again |
@@ -594,6 +595,7 @@ clients, `class` maps to the app ID; Xwayland supplies class and instance.
 | `follow` | boolean | Follow routed window |
 | `sticky`, `hidden`, `locked`, `marked`, `urgent`, `center` | boolean | Initial flags/placement behavior |
 | `border` | boolean | Draw the border; without it the content takes its room. Open windows follow too |
+| `capture` | boolean | `false`: the window is on the screen, and black in each picture of it; see [private windows](#private-windows). Open windows follow too |
 | `focus` | boolean | Keyboard focus of an override-redirect X11 window |
 | `opacity` | 0–1 | Per-window opacity override |
 | `corner` | non-negative px | Corner-radius override |
@@ -604,9 +606,31 @@ clients, `class` maps to the app ID; Xwayland supplies class and instance.
 | `animation` | profile name | Per-window profile override |
 | `animation_curve` | curve string | Per-window curve override |
 
+For `capture` the title of a window counts as it is now; the other options look at it when the window opens or the rules change.
+
 Lua `rule()` reports and skips an option that is not in this table, a value that does not fit, and a
 value with a space in it. `shalec rule -a` stores any token and ignores the ones it does not know. Rule changes are reapplied to already managed clients for effect
 and animation fields.
+
+### Private windows
+
+```lua
+rule("org.keepassxc.KeePassXC", {capture = false})
+rule("firefox:*:*Private Browsing*", {capture = false})
+```
+
+Such a window looks normal on the screen, in the Overview and on a mirror. In each picture of a screen
+(wlr-screencopy, ext-image-copy-capture, wlr-export-dmabuf) it is black, and so are its popups and X11 menus,
+the popup of an input method, what is dragged out of it, its last picture while it fades out, and the live
+blur of it in other windows. A capture of the window alone gets no picture, and one that runs ends when the
+window gets the rule. A mirror is black as a whole in a recording while its source shows such a window.
+
+- A dialog is a window of its own and needs a rule that matches it too.
+- A title counts from the moment the program sets it, which can be after its first picture. The class has no such gap.
+- X11 programs can read each other's windows through Xwayland. Shale does not see that.
+- `shalec rule -a` takes any value, and one that is no boolean hides the window. In Lua it is an error and the
+  option is skipped, so run `shale --check-config` after an edit.
+- The title and the app ID stay in the window list.
 
 ## CRT underscan
 
