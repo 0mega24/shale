@@ -129,7 +129,9 @@ bool shale_window_focus(struct shale_model *model, shale_id id) {
 	const struct shale_core_subspace *subspace =
 	    shale_core_subspace_find(model, window->subspace);
 	bool covered = window->fullscreen == 0 && place_of(model, id)->covered;
-	if (subspace != NULL && !place_of(model, id)->visible) {
+	/* Behind another one in monocle it is not visible, but its workspace shows already. */
+	if (subspace != NULL && !place_of(model, id)->visible &&
+	    !model->now.subspaces[shale_id_row(subspace->id)].visible) {
 		shale_workspace_touch(model, subspace->workspace);
 	}
 	take_focus(model, window);

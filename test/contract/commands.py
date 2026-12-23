@@ -12,6 +12,7 @@ from stage import Stage  # noqa: E402
 from stream import Stream  # noqa: E402
 
 LINES = 'workspace("home", {"HEADLESS-1"}) workspace("far", {"HEADLESS-1"})'
+SIDE = ' workspace("side", {"HEADLESS-2"})'
 AB, ABC = 'open a; open b', 'open a; open b; open c'
 WIDE = 'Bulk{:02}' + 'x' * 190
 RULE = ('workspace=web monitor=DP-1 state=floating layer=above follow=on sticky=off hidden=off border=on opacity=0.8 '
@@ -235,6 +236,12 @@ MONITORS = [
      'ipc scratchpad toggle p; ipc scratchpad promote p; focus p; box p 2560 0 1280 720'),
 ]
 
+# `home` is on both monitors, and `side` can show on the second one instead.
+SHARED = [
+    ('a focus in monocle leaves the other monitor alone', f'{AB}; ipc subspace -l monocle; ipc subspace -f side; open c; '
+     'node a -f; focus a; is c visible True'),
+]
+
 
 class Commands(Stage):
     def ids(self, args):
@@ -351,7 +358,7 @@ class Commands(Stage):
 def main():
     failed = 0
     one, two = NODE + SUBSPACE + QUERY + RULES + SCRATCHPAD + CONFIG + WM, MONITORS
-    for lines, monitors, rows in (LINES, '1', one), (LINES + ' workspace("side", {"HEADLESS-2"})', '3', two):
+    for lines, monitors, rows in (LINES, '1', one), (LINES + SIDE, '3', two), (LINES.replace('}', '}, {"HEADLESS-2"}', 1) + SIDE, '2', SHARED):
         rows = [row for row in rows if len(sys.argv) == 1 or any(word in row[0] for word in sys.argv[1:])]
         while rows:
             with Commands(lines, WLR_HEADLESS_OUTPUTS=monitors) as stage:
