@@ -112,6 +112,7 @@ programs.shale = {
 | `settings` | `config()`: every key of the [reference](configuration-and-features.md#runtime-configuration-keys) |
 | `mirrors`, `scratchpads`, `layerAnimations` | the keys `mirror.*`, `scratchpad.profile_*` and `animation.layer.*` |
 | `scopes` | `config_for()` |
+| `inputs` | `input()` |
 | `monitors`, `roles`, `groups`, `profiles`, `rules`, `binds`, `autostart`, `idle` | the function of that name |
 | `extraLua`, `luaModules` | Lua at the end of `init.lua`, and files beside it |
 

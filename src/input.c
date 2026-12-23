@@ -1,11 +1,9 @@
 // SPDX-License-Identifier: BSD-2-Clause
 #include <stdbool.h>
 #include <errno.h>
-#include <math.h>
 #include <stdio.h>
 #include <string.h>
 #include <wlr/interfaces/wlr_keyboard.h>
-#include <wlr/backend/libinput.h>
 #include <wlr/types/wlr_virtual_keyboard_v1.h>
 #include <stdlib.h>
 #include <wlr/backend.h>
@@ -18,6 +16,7 @@
 #include <wlr/util/log.h>
 #include <xkbcommon/xkbcommon.h>
 
+#include "input_devices.h"
 #include "shale.h"
 
 void shale_input_note_user_action(struct shale_server *s) {
@@ -31,15 +30,6 @@ void shale_input_activity(struct shale_server *s, struct wlr_seat *seat) {
 	}
 	shale_idle_notify_activity(s);
 }
-struct input_record {
-	struct shale_server *server;
-	struct wlr_input_device *device;
-	struct wl_listener destroy;
-	struct wl_list link;
-};
-struct shale_input_state {
-	struct wl_list devices;
-};
 static const char *config_value(void *ctx, const char *key) { return shale_config_get(ctx, key); }
 static const char *xkb_option(shale_setting_get get, void *ctx, const char *key) {
 	const char *value = get(ctx, key);
@@ -79,21 +69,6 @@ static struct xkb_keymap *keymap_from(shale_setting_get get, void *ctx) {
 /* Checks the input settings read through get and compiles their keymap; the caller unrefs it. */
 static bool input_settings(shale_setting_get get, void *ctx, int *rate, int *delay,
 			   struct xkb_keymap **keymap) {
-	const char *speed_text = get(ctx, "input.accel_speed");
-	if (speed_text && speed_text[0]) {
-		char *end;
-		errno = 0;
-		double speed = strtod(speed_text, &end);
-		if (errno || *end || end == speed_text || !isfinite(speed) || speed < -1 ||
-		    speed > 1) {
-			return false;
-		}
-	}
-	const char *profile = get(ctx, "input.accel_profile");
-	if (profile && profile[0] && strcmp(profile, "adaptive") != 0 &&
-	    strcmp(profile, "flat") != 0) {
-		return false;
-	}
 	if (!repeat_value(get, ctx, "keyboard.repeat_rate", 25, rate, 1000) ||
 	    !repeat_value(get, ctx, "keyboard.repeat_delay_ms", 600, delay, 60000)) {
 		return false;
@@ -107,39 +82,6 @@ bool shale_input_settings_valid(shale_setting_get get, void *ctx) {
 	bool ok = input_settings(get, ctx, &rate, &delay, &keymap);
 	xkb_keymap_unref(keymap);
 	return ok;
-}
-static void configure_libinput(struct shale_server *s, struct wlr_input_device *input) {
-	if (!wlr_input_device_is_libinput(input)) {
-		return;
-	}
-	struct libinput_device *device = wlr_libinput_get_device_handle(input);
-	if (libinput_device_config_tap_get_finger_count(device)) {
-		libinput_device_config_tap_set_enabled(
-		    device, shale_config_get_bool(s, "input.tap_to_click", true)
-				? LIBINPUT_CONFIG_TAP_ENABLED
-				: LIBINPUT_CONFIG_TAP_DISABLED);
-	}
-	if (libinput_device_config_scroll_has_natural_scroll(device)) {
-		libinput_device_config_scroll_set_natural_scroll_enabled(
-		    device, shale_config_get_bool(s, "input.natural_scroll", false));
-	}
-	if (libinput_device_config_left_handed_is_available(device)) {
-		libinput_device_config_left_handed_set(
-		    device, shale_config_get_bool(s, "input.left_handed", false));
-	}
-	if (libinput_device_config_accel_is_available(device)) {
-		double speed = shale_config_get_double(s, "input.accel_speed", 0);
-		if (speed >= -1 && speed <= 1) {
-			libinput_device_config_accel_set_speed(device, speed);
-		}
-		const char *profile = shale_config_get(s, "input.accel_profile");
-		enum libinput_config_accel_profile value =
-		    profile && !strcmp(profile, "flat") ? LIBINPUT_CONFIG_ACCEL_PROFILE_FLAT
-							: LIBINPUT_CONFIG_ACCEL_PROFILE_ADAPTIVE;
-		if (libinput_device_config_accel_get_profiles(device) & value) {
-			libinput_device_config_accel_set_profile(device, value);
-		}
-	}
 }
 void shale_input_update_capabilities(struct shale_server *s) {
 	if (!s->input_state) {
@@ -189,6 +131,14 @@ static void record_destroyed(struct wl_listener *listener, void *data) {
 	free(record);
 	shale_input_update_capabilities(s);
 }
+void shale_input_configure_devices(struct shale_server *s) {
+	struct input_record *record;
+	if (s->input_state != NULL) {
+		wl_list_for_each(record, &s->input_state->devices, link) {
+			shale_input_device_configure(record);
+		}
+	}
+}
 bool shale_input_reconfigure(struct shale_server *s) {
 	if (!s->input_state) {
 		return true;
@@ -213,10 +163,7 @@ bool shale_input_reconfigure(struct shale_server *s) {
 	}
 	xkb_keymap_unref(keymap);
 	shale_transient_seats_reconfigure(s);
-	struct input_record *record;
-	wl_list_for_each(record, &s->input_state->devices, link) {
-		configure_libinput(s, record->device);
-	}
+	shale_input_configure_devices(s);
 	return true;
 }
 
@@ -542,13 +489,16 @@ void shale_input_add_device(struct shale_server *server, struct wlr_input_device
 	case WLR_INPUT_DEVICE_TABLET:
 		shale_tablet_new_input(server, device);
 		break;
+	case WLR_INPUT_DEVICE_SWITCH:
+		shale_trigger_new_switch(server, device);
+		break;
 	default:
 		break;
 	}
-	configure_libinput(server, device);
 	struct input_record *record = shale_xcalloc(1, sizeof(*record));
 	record->server = server;
 	record->device = device;
+	shale_input_device_configure(record);
 	record->destroy.notify = record_destroyed;
 	wl_signal_add(&device->events.destroy, &record->destroy);
 	wl_list_insert(&server->input_state->devices, &record->link);

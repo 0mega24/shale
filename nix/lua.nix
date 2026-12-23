@@ -44,6 +44,13 @@ let
     ) plugins)
     (lib.optionalString (config != { }) (call "config" [ config ]))
     (each (
+      device: s:
+      call "input" [
+        device
+        (clean s)
+      ]
+    ) cfg.inputs)
+    (each (
       name: p:
       call "profile" [
         name

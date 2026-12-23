@@ -7,7 +7,9 @@
  * - pen in|out|down|up|move X Y, pen button CODE STATE, pen axes: one value for each axis
  * - pad attach, pad ring
  * - swipe|pinch|hold begin|update|end
- * - unplug: all of them go away */
+ * - mouse plug|unplug, mouse|touchpad scroll|hscroll DISTANCE STEPS (120 is one step of a wheel)
+ * - lid|tablet_mode on|off
+ * - unplug: the panel, the pen, the pad and the lid go away */
 #define _GNU_SOURCE
 #include <dlfcn.h>
 #include <fcntl.h>
@@ -20,6 +22,7 @@
 #include <wlr/backend.h>
 #include <wlr/backend/session.h>
 #include <wlr/interfaces/wlr_pointer.h>
+#include <wlr/interfaces/wlr_switch.h>
 #include <wlr/interfaces/wlr_tablet_pad.h>
 #include <wlr/interfaces/wlr_tablet_tool.h>
 #include <wlr/interfaces/wlr_touch.h>
@@ -28,7 +31,9 @@ static struct wl_event_loop *loop;
 static struct wlr_touch panel;
 static struct wlr_tablet tablet;
 static struct wlr_tablet_pad pad;
-static struct wlr_pointer touchpad;
+static struct wlr_pointer touchpad, mouse;
+static struct wlr_switch lid;
+static struct wlr_backend *first_backend;
 static struct wlr_tablet_tool pen = {
     .type = WLR_TABLET_TOOL_TYPE_PEN, .pressure = true, .slider = true, .wheel = true};
 
@@ -127,6 +132,33 @@ static void gesture(char kind, const char *what) {
 	}
 }
 
+static const struct wlr_pointer_impl pointer_impl = {.name = "fake"};
+void fake_libinput_plug(const struct wlr_input_device *input); /* fake_libinput.c */
+
+static void pointer_do(struct wlr_pointer *pointer, const char *what, double distance,
+		       double steps) {
+	struct wlr_pointer_axis_event scroll = {.pointer = pointer,
+						.time_msec = 10,
+						.delta = distance,
+						.delta_discrete = (int32_t)steps};
+	if (pointer == &touchpad) {
+		scroll.source = WL_POINTER_AXIS_SOURCE_FINGER;
+	}
+	if (strcmp(what, "hscroll") == 0) {
+		scroll.orientation = WL_POINTER_AXIS_HORIZONTAL_SCROLL;
+	}
+	if (strcmp(what, "plug") == 0) {
+		wlr_pointer_init(pointer, &pointer_impl, "fake mouse");
+		fake_libinput_plug(&pointer->base);
+		wl_signal_emit_mutable(&first_backend->events.new_input, &pointer->base);
+	} else if (strcmp(what, "unplug") == 0) {
+		wlr_pointer_finish(pointer);
+	} else {
+		wl_signal_emit_mutable(&pointer->events.axis, &scroll);
+		wl_signal_emit_mutable(&pointer->events.frame, pointer);
+	}
+}
+
 static void run_line(const char *line) {
 	char device[16] = "", what[32] = "";
 	double a = 0, b = 0, c = 0;
@@ -146,11 +178,25 @@ static void run_line(const char *line) {
 		} else {
 			wl_signal_emit_mutable(&pad.events.ring, &ring);
 		}
+	} else if (strcmp(device, "mouse") == 0) {
+		pointer_do(&mouse, what, a, b);
+	} else if (strcmp(device, "touchpad") == 0) {
+		pointer_do(&touchpad, what, a, b);
+	} else if (strcmp(device, "lid") == 0 || strcmp(device, "tablet_mode") == 0) {
+		struct wlr_switch_toggle_event toggle = {.time_msec = 10};
+		if (device[0] == 't') {
+			toggle.switch_type = WLR_SWITCH_TYPE_TABLET_MODE;
+		}
+		if (strcmp(what, "on") == 0) {
+			toggle.switch_state = WLR_SWITCH_STATE_ON;
+		}
+		wl_signal_emit_mutable(&lid.events.toggle, &toggle);
 	} else if (strcmp(device, "unplug") == 0) {
 		wlr_tablet_finish(&tablet);
 		wl_signal_emit_mutable(&pen.events.destroy, &pen);
 		wlr_tablet_pad_finish(&pad);
 		wlr_touch_finish(&panel);
+		wlr_switch_finish(&lid);
 	} else {
 		gesture(device[0], what);
 	}
@@ -194,13 +240,17 @@ bool wlr_backend_start(struct wlr_backend *backend) {
 	static const struct wlr_touch_impl touch_impl = {.name = "fake"};
 	static const struct wlr_tablet_impl tablet_impl = {.name = "fake"};
 	static const struct wlr_tablet_pad_impl pad_impl = {.name = "fake"};
-	static const struct wlr_pointer_impl pointer_impl = {.name = "fake"};
+	first_backend = backend;
 	wlr_touch_init(&panel, &touch_impl, "fake panel");
 	wlr_tablet_init(&tablet, &tablet_impl, "fake tablet");
 	wlr_tablet_pad_init(&pad, &pad_impl, "fake pad");
 	wlr_pointer_init(&touchpad, &pointer_impl, "fake touchpad");
+	fake_libinput_plug(&touchpad.base);
+	static const struct wlr_switch_impl switch_impl = {.name = "fake"};
+	wlr_switch_init(&lid, &switch_impl, "fake lid");
 	wl_signal_init(&pen.events.destroy);
-	struct wlr_input_device *devices[] = {&panel.base, &tablet.base, &pad.base, &touchpad.base};
+	struct wlr_input_device *devices[] = {&panel.base, &tablet.base, &pad.base, &touchpad.base,
+					      &lid.base};
 	for (size_t i = 0; i < sizeof(devices) / sizeof(devices[0]); i++) {
 		wl_signal_emit_mutable(&backend->events.new_input, devices[i]);
 	}

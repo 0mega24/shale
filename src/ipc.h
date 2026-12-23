@@ -200,7 +200,7 @@ struct ipc_group_command {
 
 struct ipc_query_command {
 	bool nodes, desktops, monitors, tree, history, stack, windows, effects, perf, blur;
-	bool roles, groups;
+	bool roles, groups, devices;
 	bool json;
 	bool has_m_sel, has_d_sel, has_n_sel;
 	struct ipc_selector m_sel, d_sel, n_sel;
@@ -228,6 +228,7 @@ struct ipc_config_command {
 	struct ipc_selector scope;
 	bool scope_is_role;
 	char scope_role_name[64];
+	char device[128]; /* the name or the type of an input device, or empty */
 };
 
 enum ipc_wm_verb {
@@ -352,6 +353,7 @@ char *ipc_json_monitors(struct shale_server *server, struct shale_monitor *scope
 			struct shale_desktop *scope_d);
 char *ipc_json_roles(struct shale_server *server);
 char *ipc_json_groups(struct shale_server *server);
+char *ipc_json_devices(struct shale_server *server);
 char *ipc_json_blur(struct shale_server *server);
 
 char *shale_wm_dump_state(struct shale_server *server);

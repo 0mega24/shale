@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: BSD-2-Clause
 /* The X11 client of the tests. client_loop.h describes how a test talks to it.
  *
- * - open NAME [fixed]: a window with this class; fixed: of one size, so it floats. Says mapped
- * NAME.
+ * - open NAME [fixed|menu]: a window with this class; fixed: of one size, so it floats; menu:
+ * override-redirect. Says mapped NAME.
  * - unmap NAME: takes the window off the screen; open shows it again.
  * - close NAME: destroys it, as an answer to WM_DELETE_WINDOW too. Says closed NAME.
  * - grab NAME, ungrab NAME: this window gets the keyboard and the pointer of all of X11.
@@ -56,7 +56,7 @@ static void window_destroy(struct window **at) {
 	free(w);
 }
 
-static void window_create(const char *name, bool fixed) {
+static void window_create(const char *name, bool fixed, bool menu) {
 	struct window *w = calloc(1, sizeof(*w));
 	if (w == NULL) {
 		fail("out of memory");
@@ -66,7 +66,7 @@ static void window_create(const char *name, bool fixed) {
 	w->next = windows;
 	windows = w;
 	const uint32_t values[] = {
-	    screen->white_pixel,
+	    screen->white_pixel, menu,
 	    XCB_EVENT_MASK_STRUCTURE_NOTIFY |
 		(listening ? XCB_EVENT_MASK_BUTTON_PRESS | XCB_EVENT_MASK_BUTTON_RELEASE |
 				 XCB_EVENT_MASK_KEY_PRESS | XCB_EVENT_MASK_KEY_RELEASE |
@@ -74,7 +74,7 @@ static void window_create(const char *name, bool fixed) {
 			   : 0)};
 	xcb_create_window(connection, XCB_COPY_FROM_PARENT, w->id, screen->root, 40, 50, 200, 150,
 			  0, XCB_WINDOW_CLASS_INPUT_OUTPUT, screen->root_visual,
-			  XCB_CW_BACK_PIXEL | XCB_CW_EVENT_MASK, values);
+			  XCB_CW_BACK_PIXEL | XCB_CW_OVERRIDE_REDIRECT | XCB_CW_EVENT_MASK, values);
 	/* WM_CLASS is the instance and the class, each with its end. */
 	char class[2 * sizeof(w->name)];
 	size_t length = strlen(w->name) + 1;
@@ -103,7 +103,8 @@ static bool run_command(int argc, char **argv) {
 	}
 	if (strcmp(argv[0], "open") == 0) {
 		if (*find_window(argv[1], 0) == NULL) {
-			window_create(argv[1], argc > 2);
+			window_create(argv[1], argc > 2 && argv[2][0] == 'f',
+				      argc > 2 && argv[2][0] == 'm');
 		}
 		xcb_map_window(connection, (*find_window(argv[1], 0))->id);
 		return true;
