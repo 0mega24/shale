@@ -289,6 +289,8 @@ bool shale_model_configure(struct shale_model *model, const struct shale_section
 /* Shows it where it is. When the focused screen is one that no line lists, a hidden workspace opens
  * there and stays. */
 bool shale_workspace_show(struct shale_model *model, shale_id id);
+/* The focused screen shows a hidden workspace when it is blank and no line lists it. */
+void shale_workspace_fill_blank(struct shale_model *model);
 
 /* The section of a workspace that is on the screen, else one that is on another screen, else a
  * parked one. Workspace 0 means all of them. */
