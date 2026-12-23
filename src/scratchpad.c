@@ -106,16 +106,26 @@ static void hide_dialog(struct shale_toplevel *dialog, struct shale_toplevel *to
 	}
 }
 
-/* The dialogs go first: else one of them gets the focus. */
-static void hide_entry(struct shale_server *server, struct shale_toplevel *toplevel) {
-	struct shale_toplevel *focused = server->focused_toplevel;
-	bool in_dialog = focused != toplevel && shale_toplevel_in_family_of(focused, toplevel);
+static void hide_dialogs(struct shale_server *server, struct shale_toplevel *toplevel) {
 	struct shale_toplevel *dialog;
 	wl_list_for_each(dialog, &server->capture_toplevels, capture_link) {
 		if (dialog->node != NULL && shale_toplevel_in_family_of(dialog, toplevel)) {
 			hide_dialog(dialog, toplevel);
 		}
 	}
+}
+
+/* The caller gives the focus to another window. */
+static void hide_family(struct shale_server *server, struct shale_toplevel *toplevel) {
+	hide_dialogs(server, toplevel);
+	shale_toplevel_set_visible(toplevel, false);
+}
+
+/* The dialogs go first: else one of them gets the focus. */
+static void hide_entry(struct shale_server *server, struct shale_toplevel *toplevel) {
+	struct shale_toplevel *focused = server->focused_toplevel;
+	bool in_dialog = focused != toplevel && shale_toplevel_in_family_of(focused, toplevel);
+	hide_dialogs(server, toplevel);
 	shale_focus_fallback(server, toplevel);
 	shale_toplevel_set_visible(toplevel, false);
 	if (in_dialog) {
@@ -212,7 +222,7 @@ void shale_scratchpad_hide_others(struct shale_server *server, struct shale_topl
 		if (shale_toplevel_in_family_of(except, entry->toplevel)) {
 			entry->focus = except->id;
 		} else if (entry->toplevel->scene_tree->node.enabled) {
-			hide_entry(server, entry->toplevel);
+			hide_family(server, entry->toplevel);
 		}
 	}
 }
@@ -233,7 +243,7 @@ void shale_scratchpad_blur(struct shale_server *server, struct wlr_surface *prev
 	wl_list_for_each(entry, &server->scratchpad.entries, link) {
 		if (shale_toplevel_surface(entry->toplevel) == prev_surface &&
 		    entry->toplevel->scene_tree->node.enabled) {
-			hide_entry(server, entry->toplevel);
+			hide_family(server, entry->toplevel);
 			return;
 		}
 	}

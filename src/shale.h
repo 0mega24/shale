@@ -1062,8 +1062,7 @@ struct shale_toplevel {
 	bool events_marked;
 	struct shale_node *node;
 	struct shale_scratchpad_entry *scratchpad_entry;
-	uint32_t
-	    hidden_with; /* a dialog: the scratchpad window that it comes back with; 0 = none */
+	uint32_t hidden_with; /* a dialog: the id of its hidden scratchpad window; 0 = none */
 	struct shale_floating_entry *floating_entry;
 
 	enum shale_node_state state; /* these five last from the map to the unmap */

@@ -1011,7 +1011,7 @@ FAMILY = [
      'bars: close menu; node dialog -f; node second -g hidden=on; ipc scratchpad hide pad; ipc scratchpad toggle pad', 'dialog', 'dialog pad'),
     ('another window gets the focus', 'node second -f; node b -f', 'b', ''),
     ('back after another window', 'ipc scratchpad toggle pad', 'second', ALL),
-    ('another scratchpad', 'ipc scratchpad toggle other', 'other', ''),
+    ('another scratchpad', 'forget; ipc scratchpad toggle other', 'other', ''),
     ('back after another scratchpad', 'ipc scratchpad toggle pad', 'second', ALL),
     ('a dialog opens while it is hidden', 'ipc scratchpad hide pad; node a -f; pad: open late child pad', 'a', 'late!'),
     ('it comes with the others', 'ipc scratchpad toggle pad', 'second', 'dialog late pad second'),
@@ -1030,7 +1030,7 @@ FAMILY = [
 def dialogs(program, kind):
     with Stage() as stage:
         stage.x11_display()
-        three(stage)
+        three(stage, 'keyboard')
         stage.start('bars')
         stage.do('ipc monitor HEADLESS-1 -f; bars: layer bar top 32; bars: layer panel top 32 demand')
         stage.start('other')
@@ -1075,6 +1075,8 @@ def dialogs(program, kind):
                 stage.settle()
             if got != want:
                 wrong.append(f'{what}: (focus, shown, on another screen) is {got}, not {want}')
+            if focus == 'other' and 'focus a' in stage.named['a'].events:
+                wrong.append(f'{what}: the tile gets the keyboard on the way')
             if look:
                 above()
                 stage.do(f'node {focus} -f')
