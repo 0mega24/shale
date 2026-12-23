@@ -1,41 +1,25 @@
 # shale
 
-Shale is a BSP tiling Wayland compositor. It uses wlroots 0.20 and SceneFX 0.5
-(blur, shadows, rounded corners). Its IPC follows the bspwm model: `shalec`
-sends commands and queries and subscribes to events. Configuration is LuaJIT.
+Shale is a tiling Wayland compositor on wlroots 0.20 and SceneFX 0.5. You configure it in Lua and control it with
+`shalec`, whose commands follow bspwm.
 
-## Status
+- Binary space partitioning, with floating, fullscreen, monocle and scratchpad windows.
+- Several monitors: profiles by EDID identity, workspace groups, mirroring, and windows that come home after a replug.
+- Blur, shadows, rounded corners, opacity and animations.
+- `init.lua`: binds, rules, hooks, autostart and idle policy. A reload changes only what changed in the file.
+- A socket for commands and queries, and an event stream with the full state.
+- Xwayland, session lock, screen sharing, touch, tablets and input methods.
 
-Shale is before its 0.1 release. Expect breaking changes.
-
-- The automated tests run headless. Shale is not yet validated on real hardware.
-- NVIDIA GPUs are not validated.
-
-See the [feature list](docs/features.md) for the status of each feature and
-the [roadmap](docs/roadmap.md) for the plans.
-
-## Features
-
-- Binary space partitioning (BSP) tiling, with floating, fullscreen and scratchpad windows.
-- Desktops and multiple monitors, with monitor profiles and workspace groups.
-- SceneFX effects: blur, shadows, rounded corners, opacity and animations.
-- Lua configuration: bindings, window rules, autostart and idle policy.
-- IPC with `shalec`: commands, queries and an event stream.
-- Xwayland, session lock, screen capture and xdg-desktop-portal configuration.
-
-The full list is in [docs/features.md](docs/features.md).
+Shale is before its 0.1 release, so expect breaking changes. It is in daily use, but the checks on real hardware are
+not finished, and nobody has checked NVIDIA.
 
 ## Build
 
-With Nix:
-
 ```sh
-nix develop          # dev shell with every tool
 nix build            # result/bin/shale
-nix run              # start shale
 ```
 
-Without Nix (Arch, Debian testing):
+Without Nix, on Arch or Debian testing:
 
 ```sh
 scripts/install-deps.sh
@@ -43,53 +27,36 @@ meson setup build
 meson compile -C build
 ```
 
-The first `meson setup` downloads the pinned SceneFX. Distro notes, the package
-lists and the test commands are in [docs/building.md](docs/building.md).
+[Build and install](docs/building.md) has the distributions, the NixOS and home-manager modules, and an install that you
+can roll back.
 
 ## Run
 
-- From a display manager: install with `meson install -C build`, then select
-  the **Shale** session. The `shale-session` launcher sets the session
-  environment. See [session integration](docs/session-integration.md).
-- From a TTY: run `shale-session`.
-- Nested: run `shale` (or `make run`) inside a Wayland or X11 session. Shale
-  opens as a window.
-
-`shale -d -l shale.log` writes a verbose log to `shale.log`.
+- In a login manager, choose **Shale**. On a TTY, run `shale-session`. See [the session](docs/session-integration.md).
+- `make run` inside a Wayland or X11 session opens shale in a window.
+- `shale -d -l shale.log` writes a verbose log.
 
 ## Configure
 
-Shale reads `$XDG_CONFIG_HOME/shale/init.lua` (or `~/.config/shale/init.lua`),
-then `/etc/xdg/shale/init.lua`, then its built-in defaults. Start from
-[contrib/reference-config.lua](contrib/reference-config.lua). All keys are in
-the [configuration reference](docs/configuration-and-features.md).
-
-## IPC
+Copy what you want to change from [contrib/reference-config.lua](contrib/reference-config.lua) to
+`~/.config/shale/init.lua`. `shale --check-config` finds mistakes without a session. Every key, rule and hook is in the
+[configuration reference](docs/configuration-and-features.md).
 
 ```sh
-shalec query -T              # print the window tree as JSON
+shalec query -T              # the window tree as JSON
 shalec node -f west          # focus the window to the west
 shalec config border_width 2
+shalec watch                 # the full state, then each change
 ```
 
-The verbs, JSON shapes and events are in the [IPC specification](docs/ipc.md).
+## Out of scope
 
-## Non-goals
+Bars, widgets and labels over windows belong in a shell, on top of `shalec` and the standard protocols. Shale has no
+native plugins and no Wayland protocols of its own.
 
-Shale does not include status bars or widgets, a plugin runtime or
-third-party extensions. Use a separate shell (for example Quickshell or
-Waybar) with `shalec` and the standard Wayland protocols. Shale uses
-unmodified upstream wlroots and SceneFX, with no custom protocols or shaders.
+## More
 
-## Documentation
+All pages are in the [index](docs/README.md). To help, read [CONTRIBUTING.md](CONTRIBUTING.md). Report a security problem
+as [SECURITY.md](SECURITY.md) says. The [code of conduct](CODE_OF_CONDUCT.md) holds for everyone.
 
-- [docs/README.md](docs/README.md): index of the reference docs.
-- [docs/architecture.md](docs/architecture.md) and [docs/design-notes.md](docs/design-notes.md): design.
-- [CONTRIBUTING.md](CONTRIBUTING.md): how to contribute.
-- [SECURITY.md](SECURITY.md): how to report a vulnerability.
-- [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md): community rules.
-
-## License
-
-BSD-2-Clause. See [LICENSE](LICENSE). picom is a design inspiration; Shale
-includes no MPL-2.0 source.
+BSD-2-Clause, see [LICENSE](LICENSE). picom inspired the design; shale has no code of it.
