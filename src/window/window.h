@@ -106,7 +106,8 @@ struct shale_floating_entry {
 	struct wl_list link;
 
 	struct wlr_box placed; /* what core said last. Another box is from the user or the client */
-	shale_id visits;       /* the shown subspace that a sticky window of a hidden one is in */
+	struct wlr_box waits_on; /* its monitor when core refused its box, because that is away */
+	shale_id visits;	 /* the shown subspace that a sticky window of a hidden one is in */
 };
 
 struct shale_floating {

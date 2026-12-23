@@ -262,18 +262,35 @@ static void tell_own_size(struct shale_server *server, struct shale_toplevel *to
 }
 
 /* The user or the client gave the window another box. A guest that only takes another size, as a
- * terminal at another scale, keeps the box from home. */
+ * terminal at another scale, keeps the box from home. Core takes no box while the monitor is away,
+ * and that can come back at another place: the box moves along with it. */
 static void tell_box(struct shale_server *server, struct shale_toplevel *toplevel,
 		     const struct shale_subspace *d) {
 	struct shale_floating_entry *entry = toplevel->floating_entry;
 	const struct wlr_box *box = &toplevel->node->rectangle;
-	if (entry == NULL || toplevel->state != NODE_FLOATING || toplevel->maximized ||
-	    wlr_box_equal(box, &entry->placed) ||
+	if (entry == NULL || toplevel->state != NODE_FLOATING || toplevel->maximized) {
+		return;
+	}
+	struct wlr_box waits_on = entry->waits_on;
+	entry->waits_on = (struct wlr_box){0};
+	if (wlr_box_equal(box, &entry->placed) ||
 	    (d->monitor != d->home && !wlr_box_empty(&entry->placed) &&
 	     same_centre(box, &entry->placed))) {
 		return;
 	}
-	if (shale_window_set_box(&server->model, toplevel->core_window, to_core(*box))) {
+	struct shale_model *model = &server->model;
+	const struct shale_core_monitor *monitor = shale_core_monitor_find(
+	    model, model->now.windows[shale_id_row(toplevel->core_window)].monitor);
+	if (monitor == NULL) {
+		entry->waits_on = wlr_box_empty(&waits_on) ? d->monitor->rectangle : waits_on;
+		return;
+	}
+	struct wlr_box told = *box;
+	if (!wlr_box_empty(&waits_on)) {
+		told.x += monitor->box.x - waits_on.x;
+		told.y += monitor->box.y - waits_on.y;
+	}
+	if (shale_window_set_box(model, toplevel->core_window, to_core(told))) {
 		entry->placed = *box;
 	}
 }

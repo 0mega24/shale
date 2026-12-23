@@ -324,6 +324,13 @@ PARKED = [
      'x.activate $token a; is b focused True; $t.activate s; is b focused True; refused node a -f; is b focused True; '
      'window c; is c focused True; is c visible True; monitors SIGHUP 0; is c focused False; window d; '
      'is d focused False; monitors SIGUSR2 1; is d focused True; is d visible True; is c visible True; monitors SIGUSR2 2'),
+    # HEADLESS-1 is smaller then, so the other monitor comes back at another place
+    ('a waiting window takes another size: it comes back to the same place on its monitor (shale-193m)', 'node a -w side; '
+     'node a -t floating; box a 1600 144 640 432; monitors SIGHUP 1; buffer n 400 300; a.attach n 0 0; a.damage 0 0 400 300; '
+     'a.commit; box a 1720 210 400 300; ipc monitor HEADLESS-1 --scale 2; monitors SIGUSR2 2; box a 1080 210 400 300; '
+     'ipc monitor HEADLESS-1 --scale 1; box a 1720 210 400 300'),
+    ('a waiting window floats, and goes to a monitor that is here (shale-193m)', 'node a -w side; monitors SIGHUP 1; '
+     'node a -t floating; node a -w home; box a 320 144 640 432; monitors SIGUSR2 2'),
 ]
 
 
