@@ -275,6 +275,8 @@ bool shale_screen_disconnect(struct shale_model *model, shale_id id);
 bool shale_screen_set_name(struct shale_model *model, shale_id id, const char *name);
 bool shale_screen_set_area(struct shale_model *model, shale_id id, struct shale_box area);
 bool shale_screen_focus(struct shale_model *model, shale_id id);
+/* The connected screen that had the focus before the focused one, or 0. */
+shale_id shale_screen_find_last(const struct shale_model *model);
 /* It is kept while the screen is away. 0 = none. */
 bool shale_screen_set_primary(struct shale_model *model, shale_id id);
 shale_id shale_screen_find_toward(const struct shale_model *model, shale_id from,
@@ -297,6 +299,11 @@ void shale_workspace_fill_blank(struct shale_model *model);
 shale_id shale_section_find_for(const struct shale_model *model,
 				const struct shale_arrangement *arrangement, shale_id workspace,
 				shale_id screen);
+/* The user is on this visible section now, for shale_section_find_last. */
+void shale_section_touch(struct shale_model *model, shale_id id);
+/* The section that had the focus before `focused`, or 0. Those of one workspace count as one, and a
+ * parked one does not count. */
+shale_id shale_section_find_last(const struct shale_model *model, shale_id focused);
 bool shale_section_swap(struct shale_model *model, shale_id first, shale_id second);
 bool shale_section_set_layout(struct shale_model *model, shale_id id,
 			      enum shale_section_layout layout);

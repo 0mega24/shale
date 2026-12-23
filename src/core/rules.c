@@ -87,12 +87,19 @@ static struct shale_section *find_section(const struct shale_model *model, const
 	return NULL;
 }
 
-/* The section has another workspace now. Each screen that showed the old one shows the new one. */
-static void copy_views(struct shale_model *model, shale_id from, shale_id to) {
+/* The section has another workspace now. Each screen that showed the old one shows the new one. On
+ * its own screen the new one is newer, for when another section of the old one comes there. */
+static void copy_views(struct shale_model *model, const struct shale_section *section,
+		       shale_id to) {
+	shale_id from = section->workspace;
+	shale_id home = model->now.sections[shale_id_row(section->id)].screen;
 	for (uint32_t row = 0; row < model->views.count; row++) {
-		const struct shale_view *view = (const struct shale_view *)model->views.rows + row;
-		if (view->id != 0 && view->workspace == from) {
-			shale_view_touch(model, view->screen, to, view->shown);
+		struct shale_view *view = (struct shale_view *)model->views.rows + row;
+		if (view->id != 0 && view->workspace == from && view->shown > 0) {
+			shale_id screen = view->screen;
+			uint64_t shown = view->shown;
+			view->shown -= screen == home;
+			shale_view_touch(model, screen, to, shown);
 		}
 	}
 }
@@ -114,7 +121,7 @@ static void put_section(struct shale_model *model, const struct shale_rule *rule
 	memcpy(section->preferences, rule->preferences, sizeof(section->preferences));
 	section->preference_count = rule->preference_count;
 	if (!is_new && section->workspace != workspace) {
-		copy_views(model, section->workspace, workspace);
+		copy_views(model, section, workspace);
 	}
 	section->workspace = workspace;
 	section->own_screen = own_screen;

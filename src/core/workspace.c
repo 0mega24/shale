@@ -135,6 +135,31 @@ shale_id shale_section_find_for(const struct shale_model *model,
 	return best != NULL ? best->id : 0;
 }
 
+void shale_section_touch(struct shale_model *model, shale_id id) {
+	const struct shale_section *section = shale_section_find(model, id);
+	if (section != NULL && model->now.sections[shale_id_row(id)].visible) {
+		shale_view_touch(model, model->now.sections[shale_id_row(id)].screen,
+				 section->workspace, ++model->clock);
+	}
+}
+
+shale_id shale_section_find_last(const struct shale_model *model, shale_id focused) {
+	const struct shale_section *now = shale_section_find(model, focused);
+	shale_id last = 0;
+	uint64_t newest = 0;
+	shale_for_each(struct shale_view, view, &model->views) {
+		shale_id section =
+		    shale_section_find_for(model, &model->now, view->workspace, view->screen);
+		if (view->shown > newest && section != 0 &&
+		    model->now.sections[shale_id_row(section)].screen != 0 &&
+		    (now == NULL || view->workspace != now->workspace)) {
+			last = section;
+			newest = view->shown;
+		}
+	}
+	return last;
+}
+
 bool shale_section_set_layout(struct shale_model *model, shale_id id,
 			      enum shale_section_layout layout) {
 	struct shale_section *section = shale_section_find(model, id);

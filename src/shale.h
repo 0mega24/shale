@@ -1315,6 +1315,11 @@ struct shale_desktop *shale_placement_open_blank(struct shale_server *server,
 						 struct shale_monitor *m);
 /* Before a layout: the desktops that m shows side by side get their part of it. */
 void shale_placement_share(struct shale_server *server, struct shale_monitor *m);
+/* The user is on this monitor and its desktop now: the `last` ones are those from before. */
+void shale_placement_tell_focus(struct shale_server *server);
+/* The ones that had the focus before, or NULL. */
+struct shale_monitor *shale_placement_last_monitor(struct shale_server *server);
+struct shale_desktop *shale_placement_last_desktop(struct shale_server *server);
 /* The newest focused monitor that has an output, or NULL. */
 struct shale_monitor *shale_placement_focused(struct shale_server *server);
 bool shale_placement_check(struct shale_server *server);
