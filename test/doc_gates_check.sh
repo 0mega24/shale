@@ -17,6 +17,7 @@ gates || { cat out; echo "the unchanged tree fails"; exit 1; }
 
 name=$(grep -m1 '^Names:' docs/removed.md | cut -d'`' -f2)
 api=docs/configuration-and-features.md
+script=bench # not with its suffix, or this file would count as a caller
 # File, sed script, and the text that the gate must print.
 while IFS='@' read -r file script want; do
 	cp "$file" saved
@@ -37,6 +38,6 @@ $api@s/^| \`autostart\` |/| \`planted\` |/@stale: Lua function planted
 docs/ipc.md@s/^idle_state dim/planted dim/@stale: IPC event planted
 docs/README.md@s/(testing.md)/(review.md)/@docs/testing.md: not in docs/README.md
 docs/architecture.md@s/^## Focus rules/## Focus/@docs/roadmap.md: no heading for architecture.md#focus-rules
-Makefile@s/bench.py/planted.py/@scripts/bench.py: nothing calls it
+Makefile@s/$script.py/planted.py/@scripts/$script.py: nothing calls it
 docs/ipc.md@s/^| \`-f\`, \`--focus\`/| \`-f\`, \`--planted\`/@stale: IPC word node --planted
 CASES
