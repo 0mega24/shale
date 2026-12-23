@@ -643,6 +643,19 @@ DRAGS = [
     ('the finger is up, and a later one is down',
      'finger down 7 a 50 50; finger down 8 a 60 50; finger up 7; a: drag a; finger up 8',
      {'a': 'down 7 50 50; down 8 60 50; up 7; drag-cancelled; up 8'}),
+    ('by pen, to another screen: the drag takes the pen as the pointer',
+     'stylus in a 50 50; stylus down a 50 50; a: drag a; stylus move b 60 60; stylus move s 90 80; stylus up s 90 80; '
+     'stylus out s 90 80',
+     {'a': 'pen-in; pen-motion 50 50; pen-motion 50 50; pen-down; pen-up; pen-out; leave; drag-dropped; '
+           'drag-finished; drag-cancelled',
+      'b': 'drag-enter 60 60; drag-leave',
+      's': 'drag-enter 90 80; drop text/plain; drag-leave; enter 90 80'}),
+    ('the source goes away under the pen, and the next click is a click',
+     'stylus in a 50 50; stylus down a 50 50; a: drag a; stylus move b 60 60; a: drop-source; stylus up b 60 60; '
+     'stylus out b 60 60; to a 70 60; press; release',
+     {'a': 'pen-in; pen-motion 50 50; pen-motion 50 50; pen-down; pen-up; pen-out; '
+           'enter 70 60; press; release',
+      'b': 'drag-enter 60 60; drag-leave; enter 60 60; leave', 's': 'leave'}),
     ('the client moves the window with the same finger',
      'node a -t floating; settle; forget; finger down 7 a 50 50; a: drag a; a: move a; finger motion 7 a 60 50; '
      'where a; finger up 7',
@@ -696,7 +709,7 @@ DRAGS = [
 def drags():
     with Stage() as stage:
         stage.do('ipc desktop -n home')
-        three(stage, 'pointer', 'keyboard', 'touch', 'drag')
+        three(stage, 'pointer', 'keyboard', 'touch', 'pen', 'drag')
         run(stage, DRAGS)
 
 
