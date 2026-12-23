@@ -279,6 +279,10 @@ the pointer, while a button is held, and while the window that will be under the
 drawn its new size: a pointer that stays inside a window gets no leave, which would also end a pointer lock. A
 lookup that waits runs before a press, because the click is for the window on screen.
 
+A window with an active pointer lock or confinement keeps the pointer when shale moves the window away from under it: to
+another monitor, by a swap or by a new layout. The pointer goes to the same place in the window, or to its middle. It
+stays when the user moves the focus or when the window hides.
+
 ## Configuration
 
 Each load of `init.lua` gets a new Lua state. The calls of the file (`bind`, `rule`, `config` and so on) write to a

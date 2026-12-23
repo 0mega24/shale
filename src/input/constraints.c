@@ -165,6 +165,13 @@ void shale_constraints_release(struct shale_server *s) {
 	s->constraints->suspended = s->seat->pointer_state.focused_surface;
 	deactivate(s->constraints, true);
 }
+bool shale_constraints_active(struct shale_server *s) {
+	if (!s->constraints) {
+		return false;
+	}
+	refresh(s->constraints);
+	return s->constraints->active != NULL;
+}
 bool shale_constraints_motion(struct shale_server *s, double *dx, double *dy) {
 	struct shale_constraints *c = s->constraints;
 	if (!c) {
