@@ -1,70 +1,41 @@
-> Reference only. Current scope, implementation status and plans are kept in bd and `docs/roadmap.md`.
+# Configuration
 
-# Configuration and feature reference
+Shale reads the first of these files: `$XDG_CONFIG_HOME/shale/init.lua` (or `~/.config/shale/init.lua`),
+`/etc/xdg/shale/init.lua`, and a small built-in one. [contrib/reference-config.lua](../contrib/reference-config.lua) has
+every key with its default, and `make docs-check` compares the names and defaults on this page with the code.
 
-This is the inventory of Shale's user-facing control surface as implemented in
-the current source tree. It pulls together the Lua API, IPC commands, runtime
-configuration keys, rules, events, that were previously
-spread across `src/`, `docs/ipc.md`, the project roadmap (docs/roadmap.md), and the roadmap.
-
-`docs/ipc.md` remains the normative wire contract. This document is a
-discoverability reference: when it disagrees with the implementation, fix this
-document; when the IPC implementation disagrees with `docs/ipc.md`, fix the
-implementation or amend the protocol specification explicitly.
-
-## Configuration layers and precedence
-
-Shale has several distinct kinds of configuration. They do not all have the
-same lifetime or precedence.
-
-| Layer | Interface | Lifetime and ownership |
-| --- | --- | --- |
-| Runtime defaults | `src/config.c` and built-in bindings | Created on startup and recreated by `wm -r` |
-| Startup fallback | built-in `init.lua` | Evaluated only when no user/system Lua config loads; not rerun by `wm -r` |
-| Animation defaults | built-in named profiles | Created on startup and restored before each successful Lua profile apply |
-| Persistent policy | `~/.config/shale/init.lua` | Evaluated at startup; Lua-owned state is staged and replaced by `SIGUSR1` reload; see TD-07 |
-| Runtime configuration | `shalec config ...` | Immediate, IPC-owned, and preserved across Lua reload |
-| Scoped configuration | `config_for()` or `config -m/-d` | Desktop → monitor → role → global lookup where a desktop context exists |
-| Input devices | `input()` or `config -i` | Name → type → global lookup for each device |
-| Window/layer rules | `rule()` or `shalec rule ...` | Override placement, state, flags, and effects for matching surfaces |
-| Animation profiles | `profile()` | Named per-kind track definitions selected by config, rules, or layer namespace |
-| Output profiles | `monitor()` or identity-targeted IPC | EDID-identity keyed; a changed field applies on reload, all of them on reconnect |
-| Bindings | `bind()` or `wm --bind` | A reload replaces the ones that changed in the file; IPC-owned bindings survive it |
-| Session policy | `autostart()`, `idle()`, `role()`, `group()` | Autostart runs once; idle, roles, and groups are rebuilt from Lua policy; IPC-owned roles and groups survive |
-
-For effect and layout settings consumed in a desktop context, lookup is:
+A setting can be for everything or for a part. The first one that exists counts:
 
 ```text
-desktop override -> monitor override -> monitor-role override -> global value
+desktop -> monitor -> role -> global
+name of an input device -> its type -> global
 ```
 
-IPC exposes global, live-monitor, and live-desktop config. Lua additionally
-supports role names and disconnected monitor identities through `config_for()`.
-`xwayland.enabled` is global-only.
+`config()` sets the global value and `config_for()` one for a monitor, desktop or role, also for a screen that is not
+connected, by its identity. `shalec config` changes a running session, and the change ends with it.
+`xwayland.enabled` is only global.
 
 ## Keyboard and input devices
 
-Global `keyboard.rules`, `keyboard.model`, `keyboard.layout`, `keyboard.variant` and `keyboard.options` configure native keyboards. Empty strings inherit the corresponding XKB environment defaults. `keyboard.repeat_rate` defaults to 25 characters/second (0 disables client repeat), and `keyboard.repeat_delay_ms` defaults to 600 ms. Changes apply to connected devices and future hotplug; invalid XKB/repeat settings are refused and the prior value stays. Virtual keyboards retain their supplied keymaps. These settings control application repeat; compositor bindings retain their separate `bindings.repeat_*` settings.
+A change holds for the devices that are connected and for later ones. A keymap that does not compile is refused, and the old
+one stays. Virtual keyboards keep their own keymap. `keyboard.repeat_*` is the repeat in applications; binds have
+`bindings.repeat_*`. An output name in `input.tablet_output` that is not there means the whole layout.
 
-The `input.*` settings apply to each connected device that has the option, and to one that comes later. An empty
-value is the default of the device. `input()` sets them for one device or for one type of device:
+An `input.*` setting counts only where the device has the option. An empty value is the default of the device.
+`input()` sets them for one device or one type, except `input.tablet_output`:
 
 ```lua
 config("input.natural_scroll", true)
-input("type:touchpad", {tap_to_click = true, disable_while_typing = true, scroll_speed = 0.6})
+input("type:touchpad", {disable_while_typing = true, scroll_speed = 0.6})
 input("Logitech G Pro", {accel_profile = "flat", natural_scroll = false})
 ```
 
-The setting for the name wins over the one for the type, and that over the global one. The types are `keyboard`,
-`pointer`, `touchpad`, `touch`, `tablet`, `tablet_pad` and `switch`; a pointer that knows taps is a `touchpad`.
-`shalec query --devices` shows the name and the type of each device, and what is in effect. An option of `input()`
-that the device does not have is in its `unsupported` list, and in the log once. Over IPC it is
-`shalec config -i "type:touchpad" input.scroll_speed 0.6`. The tests have a touchpad and a mouse that are not real;
-no real device has been tried. `input.tablet_output=""` uses the full layout; a connected output name maps tablet coordinates there. An unavailable name falls back to the layout and is resolved again on movement. It is for all tablets, not for `input()`.
+The types are `keyboard`, `pointer`, `touchpad`, `touch`, `tablet`, `tablet_pad` and `switch`; a pointer that knows taps
+is a `touchpad`. `shalec query --devices` has the name and the type of each device. An option of `input()` that the
+device lacks is in its `unsupported` list, and once in the log.
 
-`cursor.theme` and `cursor.size` reload the compositor cursor at once and show the default image until the focused client sets its cursor again; a cursor that the client hides stays hidden. Clients started after the change get `XCURSOR_THEME` and `XCURSOR_SIZE`; running clients keep their own cursor. An X11 window that sets no cursor of its own follows the change at once. The cursor of a transient seat (remote desktop) follows too, and keeps its shape.
-
-`render.allow_tearing=false` is opt-in: when enabled, fullscreen application tearing hints may request an asynchronous DRM commit; unsupported attempts fall back to synchronized presentation. Fractional-scale protocol hints are supported, and an output takes a scale from 0.5 to 8, also a fraction. See the [protocol catalogue](wayland-protocols.md) for capability gates and exact validation limits, and [session integration](session-integration.md) for installed login/portal files.
+The cursor changes at once, also over an X11 window that sets none and in a remote desktop. Programs that run keep their
+own cursor, and later ones get `XCURSOR_THEME` and `XCURSOR_SIZE`.
 
 | Key | Type | Default | Meaning / effective constraints |
 | --- | --- | --- | --- |
@@ -95,13 +66,6 @@ no real device has been tried. `input.tablet_output=""` uses the full layout; a 
 ## Lua configuration
 
 ### Load and reload behavior
-
-Startup tries, in order:
-
-1. `$XDG_CONFIG_HOME/shale/init.lua`, or `~/.config/shale/init.lua` when
-   `XDG_CONFIG_HOME` is unset;
-2. `/etc/xdg/shale/init.lua`;
-3. the compiled-in minimal configuration in `src/config/lua_load.c`.
 
 The script directory is added to `package.path` as `?.lua` and `?/init.lua`,
 and the standard Lua libraries are open, so a configuration may use normal Lua
@@ -393,10 +357,10 @@ plugin("terminal", {program = "ghostty"})
 and `tracks = {"opacity", "scale", "offset"}`. A `curve` is `linear`, `ease-out` or
 `cubic-bezier(x1,y1,x2,y2)` with x1 and x2 from 0 to 1.
 
-The signature `profile(name, definition)` is frozen for v0.1 (decision
-2026-12-08). The first argument is a profile name, not a kind: one call sets any
-of the five kinds. The built-in profiles are `default`, `appear`, `slide-right`,
-`slide-up`, `skippy`, and `none`. A call on a built-in name changes only the
+The first argument is a profile name, not a kind: one call sets any
+of the five kinds. The built-in profiles are `default` (fade and scale),
+`appear` (only a fast fade, for bars), `slide-right` (notifications), `slide-up` (menus),
+`skippy` (a small, fast scale, for the Overview) and `none`. A call on a built-in name changes only the
 kinds and fields it sets; a new name starts from `default`. Each load builds the
 profile again from the built-in, so a field that `init.lua` no longer sets
 returns to its built-in value. A reload without the call restores the built-in
@@ -644,89 +608,18 @@ Lua `rule()` reports and skips an option that is not in this table, a value that
 value with a space in it. `shalec rule -a` stores any token and ignores the ones it does not know. Rule changes are reapplied to already managed clients for effect
 and animation fields.
 
-## IPC command inventory
-
-The transport is a mode-0600 Unix stream socket at
-`$XDG_RUNTIME_DIR/shale-socket`. Requests are length-prefixed NUL-separated
-argv; ordinary commands are one request per connection. `subscribe` keeps its
-connection open. The protocol version is 2 and messages are capped at 1 MiB.
-
-| Subject | Commands / flags |
-| --- | --- |
-| `node` | focus/activate; move to desktop/monitor/node; swap; flags; layer/state; preselection direction/ratio; split ratio; directional, drop-zone and chorded moves; floating move/resize; flip/equalize/balance/circulate; close/kill; insert receptacle; count-split |
-| `desktop`, `workspace` | focus/activate; move to monitor; swap; layout; rename/remove/reset; add persistent void |
-| `monitor` | focus; reset/add/reorder desktops; swap; rename; mode; scale; position; transform; enable/disable; primary; mirror |
-| `group` | declare role; set missing-monitor policy/fallback; declare/activate group; reclaim/move role |
-| `query` | nodes, desktops, monitors, tree, history, stack, windows, effects, performance; monitor/desktop/node scope; JSON modifier |
-| `rule` | add, remove one/all, list |
-| `config` | global get/set/reset; monitor- or desktop-scoped get/set |
-| `wm` | dump state; soft/hard restart; quit; status; bind/unbind/list bindings |
-| `scratchpad` | toggle, hide, hide focused, close, cycle, list profiles, promote, demote, move |
-| `overview` | open, close, or toggle global Exposé, window-switcher, or workspace-carousel modes |
-| `subscribe` | all or filtered events, terse or newline-delimited JSON |
-
-For exact argument grammar and response schemas, use `docs/ipc.md` §5–§6.
-The read-only JSON surfaces are:
-
-- tree/subtree, focus history, and stacking order;
-- all switchable windows;
-- SceneFX/effect state;
-- live performance counters;
-- identity-bearing monitor objects;
-- runtime state (config, rules, bindings, monitor desktop rings);
-- newline-delimited event objects.
-
-### Events
-
-`subscribe` accepts the following 26 event filters. With no filters it receives
-all events.
-
-| Area | Events |
-| --- | --- |
-| Monitor | `monitor_connect`, `monitor_disconnect`, `monitor_focus`, `monitor_primary`, `monitor_geometry` |
-| Desktop | `desktop_focus`, `desktop_layout` |
-| Node | `node_add`, `node_remove`, `node_swap`, `node_transfer`, `node_focus`, `node_activate`, `node_presel`, `node_stack`, `node_geometry`, `node_state`, `node_flag` |
-| Input/status | `pointer_action`, `report` |
-| Configuration/session | `config_reload_error`, `idle_state` |
-| Workspace roles | `role_park`, `role_collapse`, `role_move_to_fallback`, `role_restore` |
-
-## Feature status and validation
-
-The current inventory, debt, later-stage features and release gates live only in
-`docs/roadmap.md`. This reference specifies available names and values;
-`make docs-check` compares the names with the code.
-
-Unknown keys and semantic value validation remain TD-06. Staging protects
-syntax/runtime evaluation errors, but invalid binding application is not fully
-atomic (TD-07). Read those items before relying on complete reload rollback.
-
 ## CRT underscan
 
-`underscan.top`, `underscan.right`, `underscan.bottom`, and `underscan.left`
-reserve space inside an output's edges. Values are logical pixels after output
-scale and transform. They default to zero and resolve monitor → role → global;
-desktop overrides do not apply. A negative value is an error, and
-oversized pairs clamp to leave at least one pixel.
-
-For a CRT, use its identity from `shalec query -M --json`:
+`underscan.*` keeps the edges of an output free, for a screen that does not show them. The values are logical pixels.
+They can be for a monitor or a role, not for a desktop, and a pair that is too large leaves one pixel.
 
 ```lua
-local CRT = "Sanyo Electric Co.,Ltd.:SANYO HDTV:0x00010000"
+local CRT = "Sanyo Electric Co.,Ltd.:SANYO HDTV:0x00010000" -- from shalec query -M --json
 for _, edge in ipairs({"top", "right", "bottom", "left"}) do
     config_for(CRT, "underscan." .. edge, 40)
 end
 ```
 
-Tune a single edge live with `shalec config -m crt underscan.left 48`.
-Set all four to zero to disable. Tiled and monocle layouts, maximized and
-fullscreen windows, and layer-shell surfaces use the inset area. Existing
-floating windows are fitted into it on reconfiguration; manually moving or
-resizing a floating window remains possible. Fullscreen ignores panel
-reservations but respects underscan. The physical output mode, cursor bounds,
-and session-lock surface coverage remain unchanged. This reserves layout space;
-it does not rescale the final framebuffer or implement driver underscan.
-
-Monitor JSON includes `content_rectangle` in global logical coordinates, before
-panel reservations. Quickshell uses its dimensions for drawers and its origin
-for screenshot and recording coordinates. Session-lock surfaces still cover
-the physical output for security.
+Try one edge live with `shalec config -m crt underscan.left 48`. Windows, also maximized and fullscreen ones, and layer
+surfaces stay inside. The pointer and the lock use the whole screen. The picture is not scaled.
+`query -M --json` has the inner area as `content_rectangle`.

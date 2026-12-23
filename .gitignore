@@ -1,70 +1,29 @@
-# --- build artifacts ---
+# Builds and caches
 build/
 build-*/
 builddir/
-*.o
-*.so
-*.a
-*.out
+/result
+/result-*
 compile_commands.json
-.ninja_log
-.ninja_deps
-
-# --- tool caches ---
 .cache/
 /.runtime/
 __pycache__/
-*.pyc
 
-# --- meson subprojects (wrap-fetched sources, not vendored) ---
-subprojects/*/
-subprojects/*.wrap
+# Only the pins of the dependencies are tracked, not what Meson downloads.
+subprojects/*
 !subprojects/scenefx.wrap
 !subprojects/wlroots.wrap
 !subprojects/wayland-protocols.wrap
 !subprojects/yyjson.wrap
-!subprojects/packagefiles/
-subprojects/packagecache/
-subprojects/.wraplock
 
-# --- editor / OS cruft ---
+# Editors
 .vscode/
 .idea/
 *.swp
-*.swo
-.DS_Store
 
-# --- AI / planning working folders (not part of the shipped project) ---
-DOCS/
-PLANS/
-PLAN/
-NOTES.md
-NOTES/
-SCRATCH/
-scratch/
-output.txt
-test.sh
+# Files of coding agents and plans
 .claude/
-*.claude.md
 .codex/
 .agents/
-
-# --- local VCS state ---
-.strata/*
-
-# --- stray/debris files (not real project content) ---
-/again.txt
-/new.txt
-/temp.txt
-/tmp.txt
-/temper.txt
-
-# --- loose top-level planning docs (drafts, not shipped project docs) ---
 /prd-*.md
 /plan-*.md
-/docs/status.html
-/docs/whats-next-plan-*.md
-
-# nix build output
-/result
-/result-*

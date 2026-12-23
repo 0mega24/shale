@@ -5,8 +5,8 @@ body:
   - type: markdown
     attributes:
       value: |
-        Shale does not include status bars, widgets, a plugin runtime or third-party extensions.
-        Read docs/features.md ("Out of scope") before you propose a feature.
+        Shale does not include bars, widgets or native plugins.
+        Read "Out of scope" in README.md before you propose a feature.
   - type: input
     id: version
     attributes:
