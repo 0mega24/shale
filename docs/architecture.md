@@ -54,7 +54,7 @@ In a name `core_` is the model, and without it is the live object: `struct shale
 ## State records
 
 `src/events/` holds what shale tells others about its state: one record for each monitor, workspace,
-subspace, window and card of the Overview, and one for the focus, the session and the open Overview
+subspace, window and card of the Overview, and one for the focus, the stack, the session and the open Overview
 (`records.h`), in the words of the [roadmap](roadmap.md#words). A window has an `id` for its whole life, and shale never uses one again in the
 same run. The node id changes when a window goes through the scratchpad.
 

@@ -48,7 +48,14 @@ static uint32_t live_monitor(const struct shale_monitor *m) {
 	return m->id;
 }
 
-/* As the lookup under the pointer: the top of the scene first, and no window that hides. */
+/* Space for count lists of all windows. The records borrow it until the next kind is compared. */
+static char *stack_space(struct shale_server *server, size_t count, size_t *size) {
+	*size = ((size_t)wl_list_length(&server->capture_toplevels) + 1) * STACK_ENTRY;
+	return server->events->stacks = shale_xrealloc(server->events->stacks, count * *size);
+}
+
+/* As the lookup under the pointer: the top of the scene first, and no window that hides.
+ * m = NULL: the windows of all monitors. */
 static void write_stack(struct shale_server *server, const struct shale_monitor *m, char *text) {
 	*text = '\0';
 	for (int i = SHALE_FX_LAYER_COUNT - 1; i >= 0; i--) {
@@ -58,10 +65,13 @@ static void write_stack(struct shale_server *server, const struct shale_monitor 
 		struct wlr_scene_node *node;
 		wl_list_for_each_reverse(node, &server->fx_layers[i]->children, link) {
 			struct shale_toplevel *toplevel = node->data;
-			if (toplevel != NULL && toplevel->scene_tree != NULL &&
-			    node == &toplevel->scene_tree->node && node->enabled &&
-			    !shale_toplevel_hiding(toplevel) &&
-			    shale_monitor_showing(server, toplevel) == m) {
+			if (toplevel == NULL || toplevel->scene_tree == NULL ||
+			    node != &toplevel->scene_tree->node || !node->enabled ||
+			    shale_toplevel_hiding(toplevel)) {
+				continue;
+			}
+			const struct shale_monitor *on = shale_monitor_showing(server, toplevel);
+			if (on != NULL && (m == NULL || on == m)) {
 				text += snprintf(text, STACK_ENTRY, "%u,", toplevel->id);
 			}
 		}
@@ -71,14 +81,11 @@ static void write_stack(struct shale_server *server, const struct shale_monitor 
 static void collect_monitors(struct shale_server *server, const struct shale_records *was,
 			     struct shale_records *now) {
 	const struct shale_monitor *primary = shale_primary_monitor(server);
-	/* Space for each monitor to have all windows. The records borrow it until the next turn. */
-	size_t size = ((size_t)wl_list_length(&server->capture_toplevels) + 1) * STACK_ENTRY;
-	size_t monitors = 0;
+	size_t size, monitors = 0;
 	for (struct shale_monitor *m = server->mon_head; m != NULL; m = m->next) {
 		monitors++;
 	}
-	char *stack = server->events->stacks =
-	    shale_xrealloc(server->events->stacks, (monitors + 1) * size);
+	char *stack = stack_space(server, monitors + 1, &size);
 	for (struct shale_monitor *m = server->mon_head; m != NULL; m = m->next) {
 		if (m == server->nowhere) {
 			continue;
@@ -213,6 +220,15 @@ static void collect_focus(struct shale_server *server, const struct shale_record
 	}
 }
 
+static void collect_stack(struct shale_server *server, const struct shale_records *was,
+			  struct shale_records *now) {
+	(void)was;
+	size_t size;
+	char *windows = stack_space(server, 1, &size);
+	write_stack(server, NULL, windows);
+	((struct shale_stack_record *)shale_records_add(now, 1))->windows = windows;
+}
+
 static void collect_session(struct shale_server *server, const struct shale_records *was,
 			    struct shale_records *now) {
 	(void)was;
@@ -308,6 +324,10 @@ static const struct shale_record_field focus_fields[] = {
     FIELD(focus, subspace, ID),
 };
 
+static const struct shale_record_field stack_fields[] = {
+    FIELD(stack, windows, IDS),
+};
+
 static const struct shale_record_field session_fields[] = {
     FIELD(session, locked, BOOL),
     NAMED(session, idle_stage, IDLE, "idle"),
@@ -337,4 +357,5 @@ const struct shale_record_type shale_record_types[SHALE_RECORD_KINDS] = {
     [SHALE_RECORD_SESSION] = TYPE(session, true, collect_session),
     [SHALE_RECORD_CARD] = TYPE(card, false, collect_cards),
     [SHALE_RECORD_OVERVIEW] = TYPE(overview, true, collect_overview),
+    [SHALE_RECORD_STACK] = TYPE(stack, true, collect_stack),
 };

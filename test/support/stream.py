@@ -4,7 +4,7 @@ import select
 import socket
 
 KINDS = ('monitors', 'workspaces', 'subspaces', 'windows', 'cards')
-SINGLES = ('focus', 'session', 'overview')
+SINGLES = ('focus', 'stack', 'session', 'overview')
 
 
 class Stream:
@@ -17,6 +17,7 @@ class Stream:
         assert hello['type'] == 'hello' and hello['protocol'] == 2 and hello['version'], hello
         self.windows = None
         self.asked = 0
+        self.sent = []  # the kinds in each patch
         if watch:
             self.send(b'{"type":"watch"}\n')
 
@@ -49,6 +50,7 @@ class Stream:
         else:
             assert message['type'] == 'patch' and message['revision'] > self.revision, message
             assert any(message.get(key, {}) != {} for key in (*KINDS, *SINGLES)), 'an empty patch'
+            self.sent += message
             for kind in KINDS:
                 for key, value in message.get(kind, {}).items():
                     if value is None:

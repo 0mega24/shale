@@ -3,7 +3,7 @@
 One socket gives the full state of shale, then each change. The words are those of the
 [roadmap](roadmap.md#words). How it works inside: [architecture](architecture.md#state-records).
 
-It has the monitors, workspaces, subspaces and windows, the focus, the session and the open Overview.
+It has the monitors, workspaces, subspaces and windows, the focus, the stack, the session and the open Overview.
 
 ## Socket
 
@@ -30,7 +30,8 @@ shale:  {"type":"full","revision":1,"monitors":{"2":{"id":2,"identity":"unknown:
          "workspaces":{"65536":{"id":65536,"name":"1"},"65537":{"id":65537,"name":"2"}},
          "subspaces":{"11":{"id":11,"name":"1","workspace":65536,"monitor":2,"order":0,"layout":"tiled","shown":true},
          "12":{"id":12,"name":"2","workspace":65537,"monitor":2,"order":1,"layout":"tiled","shown":false}},
-         "windows":{},"cards":{},"focus":{"window":null,"monitor":2,"subspace":11},"overview":null,
+         "windows":{},"cards":{},"focus":{"window":null,"monitor":2,"subspace":11},
+         "stack":{"windows":[]},"overview":null,
          "session":{"locked":false,"idle":null,"chord":null,"config":{"loads":1,"errors":[],"error_count":0}}}
 # an editor opens
 shale:  {"type":"patch","revision":2,"monitors":{"2":{"id":2,"identity":"unknown:unknown:HEADLESS-1",
@@ -42,7 +43,7 @@ shale:  {"type":"patch","revision":2,"monitors":{"2":{"id":2,"identity":"unknown
          "identifier":"f7175e0cdb855a1c793a22cec5b55574","subspace":11,"monitor":2,"node":1,"mode":"tiled",
          "fullscreen":false,"maximized":false,"visible":true,
          "box":{"x":0,"y":0,"width":1280,"height":720},"layer":"normal","flags":[],"private":false}},
-         "focus":{"window":1,"monitor":2,"subspace":11}}
+         "focus":{"window":1,"monitor":2,"subspace":11},"stack":{"windows":[1]}}
 client: {"type":"do","id":"a","args":["node","1","-t","fullscreen"]}
 shale:  {"type":"patch","revision":3,"windows":{"1":{"id":1,"title":"","app_id":"editor",
          "identifier":"f7175e0cdb855a1c793a22cec5b55574","subspace":11,"monitor":2,"node":1,"mode":"tiled",
@@ -57,12 +58,12 @@ shale:  {"type":"patch","revision":4,"monitors":{"2":{"id":2,"identity":"unknown
          "box":{"x":0,"y":0,"width":1280,"height":720},"area":{"x":0,"y":0,"width":1280,"height":720},
          "scale":1.0,"transform":"normal",
          "vrr":{"supported":false,"setting":"off","active":false},"zoom":1.0}},
-         "windows":{"1":null},"focus":{"window":null,"monitor":2,"subspace":11}}
+         "windows":{"1":null},"focus":{"window":null,"monitor":2,"subspace":11},"stack":{"windows":[]}}
 ```
 
 - There is one map for each kind of object. The key is the id. A patch has whole objects, and `null` for one
-  that is gone. So a client only sets and deletes keys. The focus, the session and the Overview are one object
-  each, and a patch replaces it.
+  that is gone. So a client only sets and deletes keys. The focus, the stack, the session and the Overview are
+  one object each, and a patch replaces it.
 - A field that names another object has its id, or `null` for none.
 - The id of a window stays the same for its whole life. Shale does not use it again in the same run.
 - `revision` goes up by one for each turn of shale that changed something. When nothing of it belongs to the
@@ -132,6 +133,10 @@ A box is `{"x","y","width","height"}` in the logical pixels of the whole layout.
 |---|---|
 | `window` | the one with the keyboard. `null` when there is none, or when a panel, a menu of X11 or the lock has it |
 | `monitor`, `subspace` | the focused monitor, also without a window, and the subspace that it shows |
+
+| Stack | |
+|---|---|
+| `windows` | the ids of the windows that all monitors show, the front one first, by the rules of the `stack` of a monitor. A window can hang over the edge of its monitor: only this one tells whether it is in front of a window of the next monitor |
 
 | Session | |
 |---|---|

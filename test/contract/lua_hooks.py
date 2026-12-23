@@ -11,7 +11,7 @@ from session import Session  # noqa: E402
 from stream import Stream  # noqa: E402
 
 KINDS = {'monitor': 'monitors', 'workspace': 'workspaces', 'subspace': 'subspaces', 'window': 'windows',
-         'focus': 'focus', 'session': 'session', 'card': 'cards', 'overview': 'overview'}
+         'focus': 'focus', 'stack': 'stack', 'session': 'session', 'card': 'cards', 'overview': 'overview'}
 # Lua has one empty table and no null in it: plain() below takes the same from the stream.
 HEAD = '''
 local function text(v)
@@ -191,7 +191,7 @@ def main():
             for call in calls:
                 kind, new, old = call['kind'], call.get('new'), call.get('old')
                 told.add((kind, new is not None, old is not None))
-                if kind in ('focus', 'session', 'overview'):
+                if kind in ('focus', 'stack', 'session', 'overview'):
                     assert old == seen[kind], (old, seen[kind])
                     seen[kind] = new
                 else:
@@ -204,7 +204,7 @@ def main():
             last = {call['kind']: call.get('all') for call in calls}  # an earlier turn had another state
             assert last == {kind: seen[kind] for kind in last}, last
         assert told >= {('window', True, False), ('window', True, True), ('window', False, True), ('subspace', True, True),
-                        ('monitor', True, True), ('focus', True, True), ('overview', True, False), ('overview', True, True),
+                        ('monitor', True, True), ('focus', True, True), ('stack', True, True), ('overview', True, False), ('overview', True, True),
                         ('overview', False, True), ('card', True, False), ('card', False, True)}, told
 
         # A bad hook costs only itself: the next one of the same kind works.
