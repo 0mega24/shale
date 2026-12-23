@@ -3,8 +3,10 @@
 import json
 import os
 from pathlib import Path
+import signal
 import subprocess
 import tempfile
+import time
 
 build = Path(os.environ['MESON_BUILD_ROOT'])
 with tempfile.TemporaryDirectory(prefix='shale-package-') as temp:
@@ -64,7 +66,8 @@ with tempfile.TemporaryDirectory(prefix='shale-package-') as temp:
                     'sys.exit(1 if os.environ.get("FAIL_SYSTEMD") and "--systemd" in sys.argv else 0)\n')
     tool.chmod(0o755)
     systemctl = bin_dir / 'systemctl'
-    systemctl.write_text('#!/bin/sh\necho "{\\"systemctl\\":\\"$*\\"}" >>"$IMPORT_TRACE"\n')
+    systemctl.write_text('#!/bin/sh\necho "{\\"systemctl\\":\\"$*\\"}" >>"$IMPORT_TRACE"\n'
+                         'case "$*" in *stop*) exec sleep "${STOP_SECONDS:-0}" ;; esac\n')
     systemctl.chmod(0o755)
     env |= {'PATH': str(bin_dir) + ':' + os.environ['PATH'], 'IMPORT_TRACE': str(trace),
             'WAYLAND_DISPLAY': 'wayland-isolated'}
@@ -77,13 +80,22 @@ with tempfile.TemporaryDirectory(prefix='shale-package-') as temp:
         subprocess.run([probe], env=env, check=True)
         assert not trace.exists(), inherited
     session = ['sh', '-c', 'SHALE_SESSION=$$ exec "$0"', probe]
+    started = '--user --no-block start shale-session.target'
     # The probe starts the session, then imports again as Xwayland does: the target starts once.
     subprocess.run(session, env=env, check=True)
     rows = [json.loads(line) for line in trace.read_text().splitlines()]
     assert [row.get('systemctl') for row in rows] == [
         None, '--user stop graphical-session.target',
-        '--user --no-block start shale-session.target', None], rows
+        started, None], rows
     assert '--systemd' in rows[0]['args'] and rows[0]['wayland'] == 'wayland-isolated'
+    trace.unlink()
+    # A unit that hangs on stop must not hold the login. shale blocks SIGTERM, and a child inherits that.
+    begin = time.monotonic()
+    hung = subprocess.run(session, env=dict(env, STOP_SECONDS='20'), check=True, stderr=subprocess.PIPE, text=True,
+                          preexec_fn=lambda: signal.pthread_sigmask(signal.SIG_BLOCK, [signal.SIGTERM]))
+    assert time.monotonic() - begin < 10, 'the stop has no limit'
+    assert 'did not stop in 5 s' in hung.stderr, hung.stderr
+    assert started in trace.read_text()
     trace.unlink()
     env['FAIL_SYSTEMD'] = '1'
     subprocess.run(session, env=env, check=True)

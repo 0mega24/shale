@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: BSD-2-Clause
 #include <errno.h>
-#include <spawn.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -8,22 +7,27 @@
 #include <unistd.h>
 #include "shale.h"
 
-extern char **environ;
-
-static bool run(char *argv[]) {
-	pid_t pid;
-	int error = posix_spawnp(&pid, argv[0], NULL, NULL, argv, environ);
-	if (error) {
-		shale_log_error("cannot start %s: %s", argv[0], strerror(error));
-		return false;
+/* Returns the exit status, or -1. The child gets a clean signal mask: shale blocks SIGTERM. */
+static int run(char *argv[]) {
+	pid_t pid = fork();
+	if (pid == 0) {
+		shale_child_reset_signals();
+		execvp(argv[0], argv);
+		_exit(127);
 	}
-	int status;
-	while (waitpid(pid, &status, 0) < 0) {
+	int status = -1;
+	while (pid > 0 && waitpid(pid, &status, 0) < 0) {
 		if (errno != EINTR) {
-			return false;
+			return -1;
 		}
 	}
-	return WIFEXITED(status) && WEXITSTATUS(status) == 0;
+	if (pid < 0 || !WIFEXITED(status)) {
+		return -1;
+	}
+	if (WEXITSTATUS(status) == 127) {
+		shale_log_error("cannot start %s", argv[0]);
+	}
+	return WEXITSTATUS(status);
 }
 
 static bool import_environment(bool systemd) {
@@ -43,7 +47,7 @@ static bool import_environment(bool systemd) {
 		}
 	}
 	argv[count] = NULL;
-	return run(argv);
+	return run(argv) == 0;
 }
 
 /* shale-session sets SHALE_SESSION to its own pid, and exec keeps it. A shale inside a session
@@ -76,11 +80,16 @@ void shale_session_start(void) {
 	if (!shale_session_import_environment()) {
 		return;
 	}
-	/* Units of an earlier session hold a dead display. No wait for the start: a unit of the
-	 * target can wait for this compositor, which does not serve clients yet. */
-	run((char *[]){"systemctl", "--user", "stop", "graphical-session.target", NULL});
-	if (!run((char *[]){"systemctl", "--user", "--no-block", "start", "shale-session.target",
-			    NULL})) {
+	/* Units of an earlier session hold a dead display. The screen is black until this returns,
+	 * so a unit that hangs gets 5 s: the start below replaces a stop that is still queued. */
+	if (run((char *[]){"timeout", "5", "systemctl", "--user", "stop",
+			   "graphical-session.target", NULL}) == 124) {
+		shale_log_error("graphical-session.target did not stop in 5 s; starting anyway");
+	}
+	/* No wait for the start: a unit of the target can wait for this compositor, which does not
+	 * serve clients yet. */
+	if (run((char *[]){"systemctl", "--user", "--no-block", "start", "shale-session.target",
+			   NULL}) != 0) {
 		shale_log_error("cannot start shale-session.target; portals may refuse to start");
 	}
 }
