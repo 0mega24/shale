@@ -1343,6 +1343,7 @@ struct shale_monitor *shale_monitor_in_direction(struct shale_server *server,
 /* In server->mon_head, top left first, or not. Also after its position changed. */
 void shale_monitor_set_listed(struct shale_server *server, struct shale_monitor *m, bool listed);
 struct shale_monitor *shale_monitor_at(struct shale_server *server, double lx, double ly);
+void shale_monitor_press(struct shale_server *server, double lx, double ly);
 /* Each place that a floating window has or returns to. */
 void shale_floating_boxes(struct shale_toplevel *t, struct wlr_box *boxes[SHALE_FLOATING_BOXES]);
 /* A box with no part on a monitor moves onto home. */
@@ -1938,6 +1939,7 @@ void shale_scratchpad_hide_all(struct shale_server *server, const char *profile)
 void shale_scratchpad_hide_focused(struct shale_server *server);
 void shale_scratchpad_cycle(struct shale_server *server);
 void shale_scratchpad_list_profiles(struct shale_server *server, char *out, size_t out_len);
+void shale_scratchpad_hide_others(struct shale_server *server, struct shale_toplevel *except);
 void shale_scratchpad_blur(struct shale_server *server, struct wlr_surface *prev_surface,
 			   struct wlr_surface *next_surface);
 bool shale_scratchpad_promote(struct shale_server *server, const char *profile, bool last,
@@ -1980,7 +1982,10 @@ bool shale_bindings_handle_key(struct shale_server *server, uint32_t modifiers, 
 			       bool released, bool *out_replay);
 void shale_bindings_stop_repeat(struct shale_server *server);
 bool shale_bindings_want(struct shale_server *server, uint32_t modifiers, xkb_keysym_t keysym);
-void shale_bindings_run_switch(struct shale_server *server, xkb_keysym_t keysym);
+/* For the lid, tablet mode and gestures: they have no part in a chain. The lock does not stop them
+ * here; gestures.c lets no gesture through while it is locked. */
+bool shale_bindings_have_alone(struct shale_server *server, xkb_keysym_t keysym);
+void shale_bindings_run_alone(struct shale_server *server, xkb_keysym_t keysym);
 
 /* triggers.c: XKB_KEY_NoSymbol when the name is none. */
 xkb_keysym_t shale_trigger_from_name(const char *name);
@@ -1991,6 +1996,18 @@ bool shale_trigger_button(struct shale_server *server,
 			  const struct wlr_pointer_button_event *event);
 bool shale_trigger_axis(struct shale_server *server, const struct wlr_pointer_axis_event *event);
 void shale_trigger_new_switch(struct shale_server *server, struct wlr_input_device *input);
+enum shale_gesture {
+	SHALE_SWIPE_LEFT,
+	SHALE_SWIPE_RIGHT,
+	SHALE_SWIPE_UP,
+	SHALE_SWIPE_DOWN,
+	SHALE_PINCH_IN,
+	SHALE_PINCH_OUT,
+	SHALE_GESTURES,
+};
+xkb_keysym_t shale_gesture_sym(enum shale_gesture gesture, unsigned fingers);
+/* "swipe:3:left"; XKB_KEY_NoSymbol for anything else. */
+xkb_keysym_t shale_gesture_from_name(const char *name);
 
 bool shale_move_chord_begin(struct shale_server *server, struct shale_toplevel *toplevel,
 			    int first_dir, char *err, size_t errlen);
