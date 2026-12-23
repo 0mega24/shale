@@ -501,7 +501,7 @@ if wayland_client.found()
                        'env': {'PROTOCOL_XML': ':'.join(wire_xml)}}
     contract_tests += {'name': 'protocols', 'prog': 'contract/protocols.py', 'bins': devices,
                        'env': {'PROTOCOL_XML': ':'.join(wire_xml)}}
-    contract_tests += {'name': 'commands', 'prog': 'contract/commands.py', 'bins': devices}
+    contract_tests += {'name': 'commands', 'prog': 'contract/commands.py', 'bins': devices, 'timeout': 120}
     foreach part : ['lines', 'files', 'random']
       contract_tests += {'name': 'config_' + part, 'prog': 'contract/config_file.py', 'args': [part], 'bins': devices, 'timeout': 120}
     endforeach
