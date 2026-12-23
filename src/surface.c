@@ -233,19 +233,36 @@ struct shale_dpoint shale_toplevel_rest_point(struct shale_toplevel *top, double
 	return (struct shale_dpoint){x - box.x + geo.x, y - box.y + geo.y};
 }
 
+/* Whether the content is where shale_effects_apply_toplevel would put it. */
+static bool content_is_placed(struct shale_toplevel *toplevel) {
+	if (shale_toplevel_scale_animating(toplevel)) {
+		return false;
+	}
+	struct wlr_box geometry = content_geometry(toplevel, shale_toplevel_surface(toplevel));
+	struct wlr_box box =
+	    box_inset(effect_outer_box(toplevel), shale_toplevel_border_width(toplevel));
+	return wlr_box_equal(&geometry, &toplevel->placed.geometry) &&
+	       box.width == toplevel->placed.box.width && box.height == toplevel->placed.box.height;
+}
+
 static void content_committed(struct wl_listener *listener, void *data) {
-	(void)data;
+	const struct wlr_surface_state *now = &((struct wlr_surface *)data)->current;
 	struct content_surface *content = wl_container_of(listener, content, commit);
 	/* Registered after the scene helper: restore effects after it resets
 	 * the destination size and position, including on desynchronized
 	 * children. */
-	content->transform_valid =
-	    content->transform_valid && shale_scene_buffer_kept(content->buffer);
-	shale_effects_apply_toplevel(content->toplevel);
-	if (content->toplevel->node != NULL) {
-		shale_overview_mark_dirty(content->toplevel->server, content->toplevel->node->id);
+	struct shale_toplevel *toplevel = content->toplevel;
+	bool kept = content->transform_valid && shale_scene_buffer_kept(content->buffer);
+	content->transform_valid = kept;
+	/* New pixels in the same form need no effects again. A subsurface can be new or moved. */
+	if (!kept || !wl_list_empty(&now->subsurfaces_above) ||
+	    !wl_list_empty(&now->subsurfaces_below) || !content_is_placed(toplevel)) {
+		shale_effects_apply_toplevel(toplevel);
 	}
-	shale_pointer_rebase_if_due(content->toplevel->server);
+	if (toplevel->node != NULL) {
+		shale_overview_mark_dirty(toplevel->server, toplevel->node->id);
+	}
+	shale_pointer_rebase_if_due(toplevel->server);
 }
 
 struct content_transform_ctx {
@@ -409,12 +426,18 @@ static void sync_toplevel_content(struct shale_toplevel *toplevel, int dest_w, i
 	    .radius = clamp_corner_radius(shale_toplevel_effective_corner_radius(toplevel),
 					  (struct shale_isize){dest_w, dest_h}),
 	};
+	bool held = false;
 	if (keep_pad && ctx.pad_x > toplevel->content_pad_x) {
 		ctx.pad_x = toplevel->content_pad_x;
+		held = true;
 	}
 	if (keep_pad && ctx.pad_y > toplevel->content_pad_y) {
 		ctx.pad_y = toplevel->content_pad_y;
+		held = true;
 	}
+	toplevel->placed.geometry = geo;
+	toplevel->placed.box =
+	    animating || held ? (struct shale_isize){0} : (struct shale_isize){dest_w, dest_h};
 	toplevel->content_pad_x = ctx.pad_x;
 	toplevel->content_pad_y = ctx.pad_y;
 	wlr_scene_node_coords(&toplevel->scene_tree->node, &ctx.origin_x, &ctx.origin_y);
@@ -2368,11 +2391,9 @@ static void xdg_toplevel_commit(struct wl_listener *listener, void *data) {
 						WLR_XDG_TOPLEVEL_WM_CAPABILITIES_FULLSCREEN |
 						WLR_XDG_TOPLEVEL_WM_CAPABILITIES_MINIMIZE);
 		toplevel_configure_first(toplevel);
-	} else if (toplevel->node != NULL) {
-		if (toplevel->state == NODE_FLOATING && !toplevel->maximized) {
-			resync_floating_box_to_surface_size(toplevel);
-		}
-		shale_effects_apply_toplevel(toplevel);
+	} else if (toplevel->node != NULL && toplevel->state == NODE_FLOATING &&
+		   !toplevel->maximized) {
+		resync_floating_box_to_surface_size(toplevel); /* before content_committed */
 	}
 }
 
