@@ -10,6 +10,7 @@ a default, or with disagreeing defaults is reported as a problem.
   gen-reference.py --html out.html     interactive reference page
   gen-reference.py --json out.json     raw model
   gen-reference.py --lua out.lua       full config with every default
+  gen-reference.py --nix out.json      settings and rule options with their types, for nix/
   gen-reference.py --check             fail on drift (used by meson test)
 """
 import argparse
@@ -24,6 +25,7 @@ SRC = ROOT / 'src'
 IPC_DOC = ROOT / 'docs/ipc.md'
 CONFIG_DOC = ROOT / 'docs/configuration-and-features.md'
 LUA_CONFIG = ROOT / 'contrib/reference-config.lua'
+NIX_CONFIG = ROOT / 'nix/config.json'
 
 
 def strip_comments(text):
@@ -465,6 +467,32 @@ def render_lua(keys):
     return '\n'.join(lines) + '\n'
 
 
+def render_nix(keys):
+    """The types and ranges are those of the schema in src/config.c, which checks every write."""
+    src = strip_comments((SRC / 'config.c').read_text())
+
+    def rows(table, row):
+        return re.findall(row, re.search(table + r'\[\] = \{(.*?)\};', src, re.S).group(1))
+
+    types = dict(rows('defaults', r'"([^"]+)",\s*(?:"[^"]*"\s*)+,\s*CONFIG_(\w+)'))
+    ranges = {key: [float(low), float(high)] for key, low, high in
+              rows('ranges', r'"([^"]+)", (-?[\d.]+), (-?[\d.]+)')}
+    section = CONFIG_DOC.read_text().split('\n## Rules\n', 1)[-1].split('\n## ', 1)[0]
+    rule_help = {name: text.strip() for names, text in
+                 re.findall(r'^\| ([^|]+) \| [^|]+ \| ([^|]+) \|$', section, re.M)
+                 for name in re.findall(r'`(\w+)`', names)}
+    model = {
+        'settings': [{'key': key, 'type': types[key].lower(), 'default': entry['default'],
+                      'help': entry['doc']['desc'] if entry['doc'] else '',
+                      **({'range': ranges[key]} if key in ranges else {})}
+                     for key, entry in sorted(keys.items()) if key in types],
+        'rules': [{'key': key, 'type': kind.lower(), 'help': rule_help.get(key, '')}
+                  for key, kind in rows('rule_options', r'"(\w+)", CONFIG_(\w+)')],
+        'dynamic': rows('dynamic_prefixes', r'"([^"]+)"'),
+    }
+    return json.dumps(model, indent=1) + '\n'
+
+
 def render_html(model):
     data = json.dumps(model, separators=(',', ':')).replace('</', '<\\/')
     return PAGE.replace('/*DATA*/null', data)
@@ -510,8 +538,9 @@ def main():
     ap.add_argument('--html')
     ap.add_argument('--json')
     ap.add_argument('--lua', nargs='?', const=str(LUA_CONFIG))
+    ap.add_argument('--nix', nargs='?', const=str(NIX_CONFIG))
     ap.add_argument('--check', action='store_true',
-                    help='exit 1 on undocumented/defaultless items or a stale reference-config.lua')
+                    help='exit 1 on undocumented/defaultless items or a stale generated file')
     args = ap.parse_args()
     model = build_model()
     if args.json:
@@ -521,14 +550,17 @@ def main():
     keys = {c['key']: c for c in model['config']}
     if args.lua:
         Path(args.lua).write_text(render_lua(keys))
+    if args.nix:
+        Path(args.nix).write_text(render_nix(keys))
     if args.check:
         status = 0
         for p in model['problems']:
             print(f"{p['kind']}: {p['item']} {p['where']} — {p['detail']}".replace('  ', ' '))
             status = 1
-        if not LUA_CONFIG.exists() or LUA_CONFIG.read_text() != render_lua(keys):
-            print(f'stale: {LUA_CONFIG.relative_to(ROOT)} — run ninja -C build reference')
-            status = 1
+        for path, text in ((LUA_CONFIG, render_lua(keys)), (NIX_CONFIG, render_nix(keys))):
+            if not path.exists() or path.read_text() != text:
+                print(f'stale: {path.relative_to(ROOT)} — run ninja -C build reference')
+                status = 1
         # Parser sanity: an empty or broken protocol scan must not pass as "no protocols".
         if not any(p['name'] == 'xdg_shell' for p in model['protocols']):
             print('protocols: no xdg_shell global found in src/ — the protocol scan is broken')

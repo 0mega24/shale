@@ -1,0 +1,249 @@
+# The options that become init.lua, the same for NixOS and home-manager. Settings and rule options come
+# from config.json, which scripts/gen-reference.py writes from the tables in src/config.c.
+{ lib, ... }:
+let
+  inherit (lib) mkOption types;
+  schema = lib.importJSON ./config.json;
+
+  # `null` is "not set": shale then uses its own default.
+  optional =
+    type: description:
+    mkOption {
+      type = types.nullOr type;
+      default = null;
+      inherit description;
+    };
+
+  color = types.strMatching "#[0-9A-Fa-f]{6}([0-9A-Fa-f]{2})?";
+  typeOf =
+    s:
+    let
+      low = lib.elemAt s.range 0;
+      high = lib.elemAt s.range 1;
+    in
+    {
+      inherit (types) bool;
+      bool_auto = types.either types.bool (types.enum [ "auto" ]);
+      int =
+        if s ? range then types.ints.between (builtins.floor low) (builtins.floor high) else types.ints.u32;
+      double = if s ? range then types.numbers.between low high else types.number;
+      cursor_size = types.ints.between 8 256;
+      accel_profile = types.enum [
+        "adaptive"
+        "flat"
+      ];
+      state = types.enum [
+        "tiled"
+        "floating"
+        "fullscreen"
+        "scratch"
+      ];
+      layer = types.enum [
+        "below"
+        "normal"
+        "above"
+      ];
+      inherit color;
+      # shale --check-config reads the curve.
+      curve = types.str;
+      string = types.str;
+    }
+    .${s.type};
+
+  # `blur.enabled` is `settings.blur.enabled`.
+  settingOptions = lib.foldl' lib.recursiveUpdate { } (
+    map (
+      s:
+      lib.setAttrByPath (lib.splitString "." s.key) (
+        optional (typeOf s) s.help
+        // {
+          defaultText = lib.literalMD "not set; shale uses `${
+            if s.default == "" then "\"\"" else s.default
+          }`";
+        }
+      )
+    ) schema.settings
+  );
+  # A group of settings is a submodule, so an unknown name in it is refused too.
+  nested =
+    options:
+    lib.mapAttrs (
+      _: o:
+      if lib.isOption o then
+        o
+      else
+        mkOption {
+          type = types.submodule { options = nested o; };
+          default = { };
+          description = "Settings of this group.";
+        }
+    ) options;
+  settings = types.submodule { options = nested settingOptions; };
+
+  text = types.attrsOf types.str;
+  fields = options: types.submodule { inherit options; };
+
+  bind = fields {
+    command = mkOption {
+      type = types.str;
+      description = "Shell command.";
+    };
+    repeats = optional types.bool "Whether the binding repeats while the key is held.";
+    repeat_delay_ms = optional types.ints.unsigned "Delay before the first repeat; 0 turns repeat off.";
+    repeat_interval_ms = optional types.ints.unsigned "Time between two repeats.";
+  };
+
+  rule = fields (
+    {
+      pattern = mkOption {
+        type = types.str;
+        example = "firefox:*:*";
+        description = "`class`, `class:instance` or `class:instance:title`, with globs.";
+      };
+    }
+    // lib.listToAttrs (map (r: lib.nameValuePair r.key (optional (typeOf r) r.help)) schema.rules)
+  );
+
+  monitor = fields {
+    name = optional types.str "Name of the output for the rest of the config.";
+    mode = optional types.str "`WIDTHxHEIGHT` or `WIDTHxHEIGHT@RATE`.";
+    pos = optional (types.addCheck (types.listOf types.int) (
+      l: lib.length l == 2
+    )) "`[ x y ]` in the layout.";
+    scale = optional types.ints.positive "Whole number.";
+    transform = optional (types.enum [
+      "normal"
+      "90"
+      "180"
+      "270"
+      "flipped"
+      "flipped-90"
+      "flipped-180"
+      "flipped-270"
+    ]) "Rotation.";
+    enabled = optional types.bool "Whether the output is on.";
+    desktop = optional (types.listOf types.str) "Desktops of the output, in this order.";
+  };
+
+  role = fields {
+    identity = mkOption {
+      type = types.str;
+      description = "Identity of the monitor.";
+    };
+    policy = optional (types.enum [
+      "park"
+      "collapse"
+      "move_to_fallback"
+    ]) "What happens to its desktops when the monitor is gone.";
+    fallback = optional types.str "Another role.";
+  };
+
+  idle = fields {
+    timeout_ms = mkOption {
+      type = types.ints.unsigned;
+      description = "Time without input.";
+    };
+    action = mkOption {
+      type = types.str;
+      example = "dim";
+      description = "`dim`, `off` or a shell command.";
+    };
+  };
+
+  animation = fields {
+    duration_ms = optional types.ints.unsigned "Length.";
+    opacity_from = optional types.number "Opacity at the start.";
+    opacity_to = optional types.number "Opacity at the end.";
+    scale_from = optional types.number "Scale at the start.";
+    offset_dx = optional types.number "Horizontal offset at the start.";
+    offset_dy = optional types.number "Vertical offset at the start.";
+    curve = optional types.str "`linear`, `ease-out` or `cubic-bezier(x1,y1,x2,y2)`.";
+    tracks = optional (types.listOf (
+      types.enum [
+        "opacity"
+        "scale"
+        "offset"
+      ]
+    )) "What moves.";
+  };
+  profile = fields (
+    lib.genAttrs [ "open" "show" "hide" "close" "geometry" ] (
+      kind: optional animation "The ${kind} animation."
+    )
+  );
+
+  set =
+    type: example: description:
+    mkOption {
+      type = types.attrsOf type;
+      default = { };
+      inherit example description;
+    };
+  list =
+    type: example: description:
+    mkOption {
+      type = types.listOf type;
+      default = [ ];
+      inherit example description;
+    };
+in
+{
+  options.programs.shale = {
+    settings = mkOption {
+      type = settings;
+      default = { };
+      example = {
+        window_gap = 8;
+        blur.enabled = true;
+      };
+      description = "`config()`: the settings of docs/configuration-and-features.md. One that is left out keeps shale's default.";
+    };
+    scopes = set settings {
+      desk.window_gap = 12;
+    } "`config_for()`: settings for one monitor, desktop or role.";
+    mirrors = set types.str { HDMI-A-1 = "primary"; } "Output that shows the picture of another one.";
+    scratchpads = set types.str {
+      notes = "ghostty -e nvim ~/notes.md";
+    } "Command of each named scratchpad.";
+    layerAnimations = set types.str {
+      "lattice-*" = "none";
+    } "Animation profile for each layer namespace (glob).";
+    profiles = set profile { fast.open.duration_ms = 140; } "`profile()`: animation profiles.";
+    monitors = set monitor {
+      "DEL:U2720Q:ABC123" = {
+        name = "desk";
+        mode = "2560x1440@144";
+      };
+    } "`monitor()`: outputs by identity (`MAKE:MODEL:SERIAL`).";
+    roles = set role { primary.identity = "DEL:U2720Q:ABC123"; } "`role()`: roles of monitors.";
+    groups = set text { work.primary = "1"; } "`group()`: a desktop for each role.";
+    rules = list rule [
+      {
+        pattern = "firefox:*:*";
+        desktop = "2";
+      }
+    ] "`rule()`: window and layer rules, in this order.";
+    binds = set (types.coercedTo types.str (command: { inherit command; }) bind) {
+      "super+Return" = "ghostty";
+    } "`bind()`: a shell command for each key.";
+    autostart = list types.str [ "latticectl start" ] "`autostart()`: commands that run once.";
+    idle = list idle [
+      {
+        timeout_ms = 300000;
+        action = "dim";
+      }
+    ] "`idle()`: what happens after a time without input.";
+    extraLua = mkOption {
+      type = types.lines;
+      default = "";
+      example = ''require("rules").setup()'';
+      description = "Lua at the end of `init.lua`.";
+    };
+    luaModules = mkOption {
+      type = types.attrsOf (types.either types.path types.lines);
+      default = { };
+      example = lib.literalExpression "{ rules = ./rules.lua; }";
+      description = "Lua files beside `init.lua`, for `require` in `extraLua`. The name is without `.lua`.";
+    };
+  };
+}

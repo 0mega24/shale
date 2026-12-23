@@ -183,6 +183,46 @@ leaves one out. `programs.shale.extraPackages` (`xdg-user-dirs`) is a list to re
 manager is your choice. `nix flake check` logs in on a virtual machine and runs `shale-doctor`; it
 needs KVM.
 
+### The configuration in Nix
+
+Both modules write `init.lua` from options, one shape for NixOS (`/etc/xdg/shale`, for users without
+a config of their own) and home-manager (`~/.config/shale`):
+
+```nix
+{
+  imports = [ inputs.shale.homeManagerModules.default ];
+  programs.shale = {
+    enable = true;
+    settings = {
+      window_gap = 8;
+      blur.enabled = true;
+    };
+    monitors."DEL:U2720Q:ABC123".name = "desk";
+    scopes.desk.window_gap = 12;
+    rules = [ { pattern = "firefox:*:*"; desktop = "2"; } ];
+    binds."super+Return" = "ghostty";
+    autostart = [ "waybar" ];
+    idle = [ { timeout_ms = 300000; action = "dim"; } ];
+    luaModules.motion = ./motion.lua;
+    extraLua = "require('motion').setup()";
+  };
+}
+```
+
+| Option | Lua |
+|---|---|
+| `settings` | `config()`: every key of the [reference](configuration-and-features.md#runtime-configuration-keys), `blur.enabled` as `blur.enabled` |
+| `mirrors`, `scratchpads`, `layerAnimations` | the keys `mirror.*`, `scratchpad.profile_*` and `animation.layer.*` |
+| `scopes` | `config_for()` |
+| `monitors`, `roles`, `groups`, `profiles`, `rules`, `binds`, `autostart`, `idle` | the function of that name |
+| `extraLua`, `luaModules` | Lua at the end of `init.lua`, and files beside it |
+
+An unknown name or a wrong type fails the evaluation, and the build runs `shale --check-config` on the
+result. The settings and rule options come from `src/config.c` through `nix/config.json`; `ninja -C build
+reference` writes that file and `make docs-check` fails when it is old. A hand-written `init.lua` works as
+before: without the home-manager module nothing touches it. A reload (`SIGUSR1`) reads only the user's file,
+so a change of the NixOS one needs a new login.
+
 ## Pre-push hook
 
 `make hooks` sets `core.hooksPath` to `.githooks`. The `pre-push` hook runs

@@ -95,7 +95,7 @@ clean: ## Remove every build dir (host and Nix sets)
 .PHONY: fmt fmt-check comments core-includes lint lint-nix lint-actions typos analyze docs-check shell-check
 fmt: ## Format C and Nix files
 	$(C_FILES) | xargs -0 $(DEV) clang-format -i
-	$(DEV) nixfmt flake.nix
+	$(DEV) nixfmt flake.nix nix/*.nix
 
 fmt-check: ## Fail if a C file needs formatting (lint-nix checks the Nix format)
 	$(call need,clang-format)
@@ -122,7 +122,7 @@ analyze: build ## clang-tidy with the Clang static analyzer (BASE=origin/main: c
 # The CI container has no Nix tools; flake.nix changes are checked where Nix is.
 lint-nix: ## nixfmt, statix (anti-patterns) and deadnix (unused code)
 	@$(DEV) bash -euc 'command -v statix >/dev/null || { echo "skip lint-nix: no Nix tools here"; exit 0; }; \
-	  nixfmt --check flake.nix; statix check .; deadnix --fail flake.nix'
+	  nixfmt --check flake.nix nix/*.nix; statix check .; deadnix --fail flake.nix'
 
 lint-actions: ## actionlint (syntax) and zizmor (security) on the workflows
 	$(DEV) actionlint

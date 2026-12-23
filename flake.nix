@@ -103,6 +103,7 @@
       });
 
       nixosModules.default = import ./nix/module.nix self;
+      homeManagerModules.default = import ./nix/home-module.nix self;
 
       apps = forAllSystems (pkgs: {
         default = {
@@ -131,6 +132,8 @@
               "--print-errorlogs"
             ];
           };
+
+          config = import ./nix/config-test.nix { inherit pkgs self; };
 
           nixos = pkgs.testers.runNixOSTest (import ./nix/login-test.nix self.nixosModules.default);
         }

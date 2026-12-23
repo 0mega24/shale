@@ -1,0 +1,148 @@
+# Builds an example config with both modules: what they write, what they refuse, and shale's own check
+# of the result. `nix flake check` runs it.
+{ pkgs, self }:
+let
+  inherit (pkgs) lib;
+  shale = self.packages.${pkgs.stdenv.hostPlatform.system}.default;
+  schema = lib.importJSON ./config.json;
+
+  home =
+    config:
+    (lib.evalModules {
+      specialArgs = { inherit pkgs; };
+      modules = [
+        self.homeManagerModules.default
+        {
+          options.xdg.configFile = lib.mkOption { type = lib.types.attrsOf lib.types.anything; };
+          config.programs.shale = {
+            enable = true;
+          }
+          // config;
+        }
+      ];
+    }).config;
+  written = config: (home config).xdg.configFile."shale/init.lua".source;
+  refused = config: !(builtins.tryEval (builtins.deepSeq (written config) true)).success;
+
+  # Every setting at its default, so each option takes the value that shale has.
+  parse =
+    s:
+    if
+      lib.elem s.type [
+        "int"
+        "double"
+        "bool"
+        "cursor_size"
+      ]
+    then
+      builtins.fromJSON s.default
+    else
+      s.default;
+  defaults = lib.foldl' lib.recursiveUpdate { } (
+    map (s: lib.setAttrByPath (lib.splitString "." s.key) (parse s)) schema.settings
+  );
+
+  example = {
+    settings = {
+      window_gap = 8;
+      blur.enabled = true;
+      focused_border_color = "#112233";
+      keyboard.layout = "us";
+    };
+    scopes.desk.window_gap = 12;
+    mirrors.HDMI-A-1 = "primary";
+    scratchpads.notes = ''sh -c "echo 'a\\b' ]]"'';
+    layerAnimations."lattice-*" = "none";
+    profiles.fast.open = {
+      duration_ms = 140;
+      tracks = [ "opacity" ];
+      curve = "ease-out";
+    };
+    monitors."DEL:U2720Q:ABC123" = {
+      name = "desk";
+      pos = [
+        0
+        (-1440)
+      ];
+      desktop = [
+        "1"
+        "2"
+      ];
+    };
+    roles.primary.identity = "DEL:U2720Q:ABC123";
+    groups.work.primary = "1";
+    rules = [
+      {
+        pattern = "firefox:*:*";
+        desktop = "2";
+        follow = false;
+      }
+      {
+        pattern = "mpv";
+        state = "floating";
+        blur_xray = "auto";
+      }
+    ];
+    binds = {
+      "super+Return" = "ghostty";
+      "super+l" = {
+        command = "latticectl lock";
+        repeats = false;
+      };
+    };
+    autostart = [ "latticectl start" ];
+    idle = [
+      {
+        timeout_ms = 300000;
+        action = "dim";
+      }
+    ];
+    luaModules.extra = "return { setup = function() bind('super+F12', 'true') end }";
+    extraLua = "require('extra').setup()";
+  };
+  expected = pkgs.writeText "init.lua" (lib.readFile ./config-test.lua);
+
+  refusals = {
+    "an unknown setting" = refused { settings.no_such = 1; };
+    "an unknown setting in a group" = refused { settings.blur.no_such = true; };
+    "a wrong type" = refused { settings.window_gap = "wide"; };
+    "a number out of range" = refused { settings.input.accel_speed = 2; };
+    "a color without #" = refused { settings.focused_border_color = "112233"; };
+    "an unknown rule option" = refused {
+      rules = [
+        {
+          pattern = "a";
+          colour = "red";
+        }
+      ];
+    };
+    "a rule without a pattern" = refused { rules = [ { desktop = "1"; } ]; };
+    "a monitor position of one number" = refused { monitors.a.pos = [ 1 ]; };
+    "an unknown setting of a scope" = refused { scopes.desk.no_such = 1; };
+  };
+  failed = lib.attrNames (lib.filterAttrs (_: ok: !ok) refusals);
+
+  nixos =
+    config:
+    (pkgs.nixos {
+      imports = [ self.nixosModules.default ];
+      programs.shale = {
+        enable = true;
+      }
+      // config;
+    }).config.environment.etc;
+in
+assert lib.assertMsg (failed == [ ]) "not refused: ${lib.concatStringsSep ", " failed}";
+assert lib.assertMsg (!(nixos { } ? "xdg/shale")) "NixOS writes a config though nothing is set";
+pkgs.runCommand "shale-config-test" { nativeBuildInputs = [ shale ]; } ''
+  diff ${expected} ${written example}
+  diff ${expected} ${(nixos example)."xdg/shale".source}/init.lua
+  # shale has read every setting at its default, and the file has all of them.
+  test "$(grep -o '\["[a-z_.0-9]*"\] = ' ${
+    written { settings = defaults; }
+  } | wc -l)" = ${toString (lib.length schema.settings)}
+  # What Nix can not see, shale does: the build of a config with a mistake in its Lua fails.
+  mkdir bad && echo 'config("no_such.key", 1)' > bad/init.lua
+  ! shale --check-config bad
+  touch $out
+''
