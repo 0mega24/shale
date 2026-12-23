@@ -235,7 +235,7 @@ of that window gets the focus instead.
 | A monitor returns, or a role is reclaimed (`group -m`) | The same rule | The returning one, when the focused window moved to it or no other has an output |
 | A new window without a rule | The new window, when the focused desktop is visible. Under a fullscreen window it waits: nobody sees it, so what a person types would go to it blind. A dialog of the fullscreen window, or a window that opens fullscreen, is in front and gets it | Unchanged: it opens on the focused monitor, not on that of the pointer |
 | A new window with a rule for another desktop | Unchanged. With `follow`: that desktop, then the window | Unchanged. With `follow`: that of the desktop |
-| A layer surface asks for the keyboard | The layer surface. The window gets it back when the surface lets go, or, after a switch in that time, the window of the desktop | Unchanged. A surface without an output goes to the focused monitor |
+| A layer surface asks for the keyboard | The layer surface. The window gets it back when no layer surface holds it any more, or, after a switch in that time, the window of the desktop | Unchanged. A surface without an output goes to the focused monitor |
 | A window asks for activation (xdg-activation, `_NET_ACTIVE_WINDOW`) | The window, and its desktop shows. While an exclusive layer surface has the keyboard, or without a recent input, it is only marked urgent | That of the window |
 | Unlock | The window of the desktop | Unchanged |
 | The pointer moves | Unchanged. With `focus_follows_pointer`: the window that it enters. An empty area changes nothing | Unchanged, or that of the entered window |
@@ -244,8 +244,9 @@ of that window gets the focus instead.
 
 - **Hidden windows.** An explicit request (`node -f`, a click in a taskbar, an accepted activation) shows a hidden
   window first, unless the session is locked or the window has no screen. A choice of shale never takes one.
-- **Exclusive layer surfaces.** While one holds the keyboard, the last request waits until it lets go, also a
-  scratchpad toggle. A window picker can so choose a window before its panel is gone.
+- **Exclusive layer surfaces.** While one holds the keyboard, the last request waits until no layer holds it. A
+  scratchpad toggle and a new window that would get the focus count as requests too. A window picker can so choose a
+  window before its panel is gone.
 - **Menus.** A popup with a grab gets all keys from wlroots. It closes when the focus goes to another surface or to
   none, and stays open when its own window gets the focus.
 - **A held button.** The surface that got the press keeps the pointer until the release, except in a drag and drop
@@ -258,7 +259,8 @@ in it, both looked up in the current scene. So a window that a layout change or 
 does not take the focus at the next small motion, and the three pointer keys together make no loop.
 
 A window that moves or changes its size under a still pointer gets the pointer in one step too,
-`shale_pointer_rebase`, however many windows moved. It moves no focus. The lookup waits, and the last window keeps
+`shale_pointer_rebase`, however many windows moved. An unlock does the same, so the window under a resting pointer
+has it back at once. It moves no focus. The lookup waits, and the last window keeps
 the pointer, while a button is held, and while the window that will be under the pointer still moves or has not
 drawn its new size: a pointer that stays inside a window gets no leave, which would also end a pointer lock. A
 lookup that waits runs before a press, because the click is for the window on the screen.

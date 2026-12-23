@@ -14,7 +14,7 @@ For contributors:
 
 - [Contributing](../CONTRIBUTING.md), [style guide](STYLE_GUIDE.md) and [code review](review.md)
 - [Architecture](architecture.md): how it works, and why
-- [Testing](testing.md), [performance](performance.md) and [known issues of the tools](known-issues.md)
+- [Testing](testing.md), [performance](performance.md) and [known issues of tools and programs](known-issues.md)
 - [Roadmap and decision record](roadmap.md): it and bd own the plans and the status
 - [Release checklist](release-checklist.md), with the severity of bugs
 

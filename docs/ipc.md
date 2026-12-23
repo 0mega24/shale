@@ -99,7 +99,7 @@ the same on another port. A screen without a usable EDID is `unknown:unknown:<co
 
 | Flag | Args | Description |
 |---|---|---|
-| `-f`, `--focus` | `[DIR\|SEL]` | focus a node, optionally by direction or selector. This shows a hidden window (event `node_flag`), as a click in a taskbar does; while the session is locked it stays hidden. While a layer surface holds the keyboard exclusively the answer is `ok` and the last request waits: when the layer lets go, the desktop of the window is shown and the window gets the focus. A later `desktop -f` or `monitor -f` takes its place |
+| `-f`, `--focus` | `[DIR\|SEL]` | focus a node, optionally by direction or selector. This shows a hidden window (event `node_flag`), as a click in a taskbar does; while the session is locked it stays hidden. While a layer surface holds the keyboard exclusively the answer is `ok` and the last request waits: when no layer holds it any more, the desktop of the window is shown and the window gets the focus. A new window that would get the focus counts as a request too. A later `desktop -f` or `monitor -f` takes its place |
 | `-a`, `--activate` | `[SEL]` | activate without moving focus history |
 | `-d`, `--to-desktop` | `DESKTOP_SEL` | move the node to a desktop (real tree-membership transfer); when `-d`, `-m` or `-n` hides the focused window, a window on the screen gets the focus, or none |
 | `-m`, `--to-monitor` | `MONITOR_SEL` | move the node to a monitor |
@@ -344,7 +344,7 @@ shalec scratchpad move [PROFILE]
 
 ```
 shalec overview [toggle|open|close]
-    [--mode expose|switch|workspaces|activities]
+    [--mode expose|switch]
     [--filter all-desktops|current-desktop|current-app]
     [--layout natural|grid] [--reverse]
     [--action "node -f {}"]
@@ -354,8 +354,6 @@ shalec overview [toggle|open|close]
 |---|---|
 | `expose` | On each monitor, the windows of all its desktops |
 | `switch` | One row in the middle. Each call goes on by one, and the release of `overview.switch_release_key` chooses |
-| `workspaces` | Experimental: each desktop in small, also an empty one |
-| `activities` | Experimental: a strip of the desktops above the windows of `expose` |
 
 Arrows, `h/j/k/l` and Tab move the choice. Enter, Space or a click takes it, a middle click closes the window, and Escape
 leaves. `--action` runs with the ID of the window for `{}`. The settings are the

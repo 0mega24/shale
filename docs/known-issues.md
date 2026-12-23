@@ -1,4 +1,4 @@
-# Known issues of the tools and dependencies
+# Known issues of tools, dependencies and programs
 
 For whoever builds and tests shale. Bugs of shale itself go in issues.
 
@@ -23,3 +23,9 @@ For whoever builds and tests shale. Bugs of shale itself go in issues.
   ([!841](https://gitlab.freedesktop.org/wlroots/wlroots/-/merge_requests/841)). Copy and paste works. Escape does not
   cancel a drag, because `drag_handle_keyboard_key` in `types/data_device/wlr_drag.c` drops every key. Release the button
   over an empty place.
+
+## Programs
+
+- **Firefox can stay too wide** in a narrow tile after quick moves to a screen with scale 2 (162.0.1, 5 of 18 runs): it
+  answers the new size while its own minimum is still too high, and does not shrink when that drops. The tile clips it.
+  Its next size repairs it: resize the tile or move the window.
