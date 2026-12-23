@@ -106,14 +106,12 @@ static void set_answer(struct shale_ipc_connection *conn, const struct ipc_respo
 }
 
 /* The payload has a NUL at its end. */
-struct ipc_response shale_ipc_run(struct shale_server *server, int argc, char **argv,
-				  bool window_ids) {
+struct ipc_response shale_ipc_run(struct shale_server *server, int argc, char **argv) {
 	struct ipc_command command;
 	char error[256];
 	if (!ipc_parse(argc, argv, &command, error, sizeof(error))) {
 		return (struct ipc_response){IPC_PARSE_ERROR, strdup(error)};
 	}
-	command.window_ids = window_ids;
 	return ipc_exec(server, &command);
 }
 
@@ -130,7 +128,7 @@ static struct ipc_response run_payload(struct shale_server *server, char *payloa
 		snprintf(error, sizeof(error), "too many arguments (max %d)", IPC_MAX_ARGV);
 		return (struct ipc_response){IPC_PARSE_ERROR, strdup(error)};
 	}
-	return shale_ipc_run(server, argc, argv, false);
+	return shale_ipc_run(server, argc, argv);
 }
 
 /* Signature fixed by wl_event_loop_fd_func_t. */

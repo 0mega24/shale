@@ -254,7 +254,6 @@ struct ipc_lua_command {
 
 struct ipc_command {
 	enum ipc_subject subject;
-	bool window_ids; /* a number names a window by its lasting id, not a node */
 	union {
 		struct ipc_node_command node;
 		struct ipc_subspace_command subspace;
@@ -274,8 +273,11 @@ bool ipc_parse(int argc, char **argv, struct ipc_command *out, char *errbuf, siz
 
 /* Reads a whole text as an id; false for anything else and for more than 32 bits. */
 bool ipc_parse_id(const char *text, int base, uint32_t *id);
-struct shale_node *ipc_selector_resolve_node(struct shale_server *server,
-					     const struct ipc_selector *sel);
+/* A window, an empty cell, a preselected space or a split, which is in a subspace. */
+struct shale_part ipc_find_part(struct shale_server *server, shale_id id);
+/* Never a split. The id is 0 when nothing matches. */
+struct shale_part ipc_selector_resolve_node(struct shale_server *server,
+					    const struct ipc_selector *sel);
 struct shale_subspace *ipc_selector_resolve_subspace_ptr(struct shale_server *server,
 							 const struct ipc_selector *sel);
 struct shale_monitor *ipc_selector_resolve_monitor_ptr(struct shale_server *server,
@@ -285,11 +287,11 @@ struct shale_output *ipc_selector_resolve_output(struct shale_server *server,
 
 struct ipc_response ipc_exec(struct shale_server *server, const struct ipc_command *cmd);
 
-char *ipc_json_tree(struct shale_server *server, struct shale_node *root);
+char *ipc_json_tree(struct shale_server *server, struct shale_part root);
 char *ipc_json_history(struct shale_server *server);
 char *ipc_json_stack(struct shale_server *server);
 char *ipc_json_windows(struct shale_server *server, struct shale_monitor *scope_m,
-		       struct shale_subspace *scope_d, struct shale_node *scope_node);
+		       struct shale_subspace *scope_d, shale_id only);
 char *ipc_json_monitors(struct shale_server *server, struct shale_monitor *scope_m,
 			struct shale_subspace *scope_d);
 char *ipc_json_workspaces(struct shale_server *server);

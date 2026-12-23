@@ -140,7 +140,8 @@ static void collect_subspaces(struct shale_server *server, const struct shale_re
 			r->monitor = live_monitor(m);
 			r->order = order++;
 			r->name = d->name;
-			r->layout = d->layout;
+			r->layout = shale_subspace_is_monocle(server, d) ? SHALE_LAYOUT_MONOCLE
+									 : SHALE_LAYOUT_TREE;
 			r->shown = shale_subspace_shown(d) && r->monitor != 0;
 		}
 	}
@@ -161,8 +162,8 @@ static enum shale_window_record_mode mode_of(const struct shale_toplevel *toplev
 }
 
 bool shale_window_record_read(struct shale_toplevel *toplevel, struct shale_window_record *r) {
-	const struct shale_node *n = toplevel->node;
-	if (n == NULL && toplevel->scratchpad_entry == NULL) {
+	const struct shale_subspace *d = toplevel->subspace;
+	if (d == NULL && toplevel->scratchpad_entry == NULL) {
 		return false; /* not mapped */
 	}
 	memset(r, 0, sizeof(*r)); /* records are compared as bytes, so no padding may differ */
@@ -178,18 +179,16 @@ bool shale_window_record_read(struct shale_toplevel *toplevel, struct shale_wind
 	r->layer = toplevel->layer;
 	r->flags = toplevel->flags;
 	r->private = toplevel->is_private;
-	if (n == NULL) {
+	if (d == NULL) {
 		r->mode = SHALE_MODE_SCRATCH;
 		r->box = toplevel->scratchpad_box;
 		return true;
 	}
-	const struct shale_subspace *d = shale_toplevel_subspace(toplevel);
-	r->subspace = d != NULL ? d->id : 0;
+	r->subspace = d->id;
 	r->monitor = live_monitor(shale_toplevel_monitor(toplevel->server, toplevel));
-	r->node = n->id;
 	r->mode = mode_of(toplevel);
 	r->fullscreen = toplevel->state == NODE_FULLSCREEN;
-	r->box = n->rectangle;
+	r->box = toplevel->box;
 	return true;
 }
 
@@ -211,7 +210,8 @@ static void collect_focus(struct shale_server *server, const struct shale_record
 	struct shale_focus_record *r = shale_records_add(now, 1);
 	const struct shale_toplevel *toplevel = server->focused_toplevel;
 	/* An X11 menu can have the focus, and is no window. */
-	if (toplevel != NULL && (toplevel->node != NULL || toplevel->scratchpad_entry != NULL)) {
+	if (toplevel != NULL &&
+	    (toplevel->subspace != NULL || toplevel->scratchpad_entry != NULL)) {
 		r->window = toplevel->id;
 	}
 	r->monitor = live_monitor(server->mon);
@@ -315,7 +315,6 @@ static const struct shale_record_field window_fields[] = {
     FIELD(window, identifier, TEXT),
     FIELD(window, subspace, ID),
     FIELD(window, monitor, ID),
-    FIELD(window, node, ID),
     WORDS(window, mode, WORD, modes),
     FIELD(window, fullscreen, BOOL),
     FIELD(window, maximized, BOOL),

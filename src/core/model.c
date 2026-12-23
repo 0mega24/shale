@@ -23,6 +23,7 @@ void shale_model_init(struct shale_model *model) {
 	    .subspaces.row_size = sizeof(struct shale_core_subspace),
 	    .windows.row_size = sizeof(struct shale_window),
 	    .nodes.row_size = sizeof(struct shale_core_node),
+	    .nodes.kind = SHALE_KIND_NODE,
 	    .layout = {.split_ratio = 0.5,
 		       .floating_width = 0.5,
 		       .floating_height = 0.6,

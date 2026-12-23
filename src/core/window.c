@@ -21,7 +21,10 @@ static void enter_subspace(struct shale_model *model, struct shale_window *windo
 static void take_focus(struct shale_model *model, struct shale_window *window) {
 	window->focused = ++model->clock;
 	if (shale_window_is_tiled(window)) {
-		shale_core_subspace_find(model, window->subspace)->cell = window->node;
+		struct shale_core_subspace *subspace =
+		    shale_core_subspace_find(model, window->subspace);
+		subspace->cell = window->node;
+		subspace->chosen_space = 0;
 	}
 	model->focus = window->id;
 	model->focus_covered = false;
@@ -70,6 +73,7 @@ shale_id shale_window_open(struct shale_model *model, struct shale_opening openi
 	}
 	shale_id id = window->id;
 	window->mode = mode;
+	window->opened = ++model->clock;
 	window->hidden = opening.hidden;
 	if (shale_window_find(model, opening.parent) != NULL) {
 		window->parent = opening.parent;
@@ -527,6 +531,7 @@ bool shale_window_move_beside(struct shale_model *model, shale_id id, shale_id t
 }
 
 bool shale_window_move_next_to(struct shale_model *model, shale_id id, shale_id cell) {
+	cell = shale_part_node(model, cell);
 	struct shale_window *window = shale_window_find(model, id);
 	const struct shale_core_subspace *subspace = shale_core_node_find_subspace(model, cell);
 	if (window == NULL || subspace == NULL || !shale_window_is_tiled(window) ||
@@ -619,9 +624,16 @@ static void swap_cells(struct shale_model *model, struct shale_core_node *a,
 }
 
 bool shale_core_node_swap(struct shale_model *model, shale_id first, shale_id second) {
-	struct shale_core_node *a = shale_core_node_find(model, first);
-	struct shale_core_node *b = shale_core_node_find(model, second);
-	if (a == b || !shale_core_node_is_open_cell(model, a) ||
+	bool to_first = (first & SHALE_KIND_MASK) == SHALE_KIND_SPACE;
+	bool to_second = (second & SHALE_KIND_MASK) == SHALE_KIND_SPACE;
+	struct shale_core_node *a = shale_core_node_find(model, shale_part_node(model, first));
+	struct shale_core_node *b = shale_core_node_find(model, shale_part_node(model, second));
+	if (a != NULL && b != NULL && (to_first || to_second)) {
+		const struct shale_core_node *space = to_first ? a : b, *other = to_first ? b : a;
+		return space == other ? shale_core_node_cancel_preselect(model, other->id)
+				      : shale_window_move_next_to(model, other->window, space->id);
+	}
+	if (a == NULL || b == NULL || a == b || !shale_core_node_is_open_cell(model, a) ||
 	    !shale_core_node_is_open_cell(model, b)) {
 		return false;
 	}

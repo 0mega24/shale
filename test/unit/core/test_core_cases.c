@@ -203,6 +203,44 @@ static const struct test_case CASES[] = {
     {"focus the next window, around the end", "one", "open a; open b; open c; next; next",
      "primary 1: a 0,0 500x600, *b 500,0 500x300, c 500,300 500x300"},
 
+    /* parts: what the user sees of the tree. "+a" is the space that a preselects */
+    {"the space is on its side of the window", "one",
+     "open a; open b; parts a|b; preselect b west 0.3; parts a|+b|b; preselect b east 0.3; "
+     "parts a|b|+b",
+     "primary 1: a 0,0 500x600, *b 500,0 150x600"},
+    {"an empty cell and its space are two parts", "one",
+     "open a; empty stay; preselect e1 north 0.5; parts a|+e|e",
+     "primary 1: *a 0,0 500x600, -500,0 500x600"},
+    {"a window that floats or is fullscreen is not in the tree", "one",
+     "open a; open b; open c; float b; parts a|c; fullscreen a; parts c",
+     "primary 1: *a 0,0 1000x600, ~b 250,120 500x360, ~c 500,0 500x600"},
+    {"a hidden one is", "one", "open a; open b; conceal a; parts a|b",
+     "primary 1: *b 500,0 500x600; hidden a"},
+    {"the user can choose a space", "one",
+     "open a; preselect a west 0.3; chosen a; choose +a; chosen +a; choose a; chosen a",
+     "primary 1: *a 300,0 700x600"},
+    {"until the window gets the focus", "one",
+     "open a; preselect a west 0.3; choose +a; focus a; chosen a", "primary 1: *a 300,0 700x600"},
+    {"or the preselection ends", "one",
+     "open a; preselect a west 0.3; choose +a; preselect a cancel; chosen a; refused choose +a",
+     "primary 1: *a 0,0 1000x600"},
+    {"an empty cell in a chosen space is chosen", "one",
+     "open a; preselect a west 0.3; choose +a; empty stay; chosen e",
+     "primary 1: *a 300,0 700x600, -0,0 300x600"},
+    {"a window takes the space of another one", "one",
+     "open a; open b; preselect a west 0.5; swap b +a",
+     "primary 1: a 500,0 500x600, *b 0,0 500x600"},
+    {"in the space of its own the preselection ends", "one",
+     "open a; preselect a west 0.5; swap +a a; parts a", "primary 1: *a 0,0 1000x600"},
+    {"a space splits as a cell of its own", "one",
+     "open a; preselect a west 0.5; split +a west 2; parts e|e|a",
+     "primary 1: *a 500,0 500x600, +0,0 250x600, -250,0 250x600"},
+    {"a flip of a window turns the split that it is in", "one",
+     "open a; open b; open c; flip-at c horizontal",
+     "primary 1: a 0,0 500x600, b 500,300 500x300, *c 500,0 500x300"},
+    {"or its own space", "one", "open a; preselect a north 0.3; flip-at a horizontal; parts a|+a",
+     "primary 1: *a 0,0 1000x420"},
+
     /* workspaces */
     {"a hidden workspace keeps its windows and focus", "one",
      "open a; open b; focus a; show 2; open c; show 1",
@@ -957,6 +995,31 @@ static shale_id find_empty(const struct shale_model *model, shale_id id, int *nu
 	return found != 0 ? found : find_empty(model, node->child[1], number);
 }
 
+/* A window, an empty cell as "e1", or the preselected space of one of them as "+a". */
+static shale_id part_named(const struct world *world, shale_id root, const char *name) {
+	if (name[0] == '+') {
+		shale_id owner = part_named(world, root, name + 1);
+		const struct shale_window *window = shale_window_find(&world->model, owner);
+		return (window != NULL ? window->node : owner) | SHALE_KIND_SPACE;
+	}
+	int number = name[0] == 'e' ? (int)strtol(name + 1, NULL, 10) : 0;
+	return number > 0 ? find_empty(&world->model, root, &number) : window_named(world, name);
+}
+
+static void append_part(const struct world *world, struct shale_part part, char *text,
+			size_t size) {
+	const struct shale_core_node *cell = shale_core_node_find(&world->model, part.node);
+	const char *name = "e";
+	for (int i = 0; i < world->window_count; i++) {
+		if (cell != NULL && world->windows[i] == cell->window) {
+			name = world->names[i];
+		}
+	}
+	size_t length = strlen(text);
+	snprintf(text + length, size - length, "%s%s%s", length > 0 ? "|" : "",
+		 part.kind == SHALE_PART_SPACE ? "+" : "", name);
+}
+
 static bool plug(struct shale_model *model, struct shale_display display, const char *name) {
 	shale_id id = shale_core_monitor_connect(model, display);
 	return id != 0 && shale_core_monitor_set_name(model, id, name);
@@ -1086,7 +1149,8 @@ static bool run_words(struct world *world, char words[5][16]) {
 							     words[1][0] == 'w') != 0;
 	}
 	if (strcmp(verb, "split") == 0) {
-		return shale_core_node_split_even(model, cell, direction_of(words[2]),
+		return shale_core_node_split_even(model, part_named(world, root, words[1]),
+						  direction_of(words[2]),
 						  (int)strtol(words[3], NULL, 10));
 	}
 	if (strcmp(verb, "wait") == 0) {
@@ -1145,7 +1209,27 @@ static bool run_words(struct world *world, char words[5][16]) {
 						 strtod(words[2], NULL));
 	}
 	if (strcmp(verb, "choose") == 0) {
-		return shale_core_node_choose(model, cell != 0 ? cell : empty);
+		return shale_core_node_choose(model, part_named(world, root, words[1]));
+	}
+	if (strcmp(verb, "parts") == 0) { /* the leaves, in order */
+		char text[64] = "";
+		struct shale_part part = {0};
+		while ((part = shale_core_subspace_next_part(model, focused, part.id)).id != 0) {
+			bool found = shale_part_find(model, part.id).kind == part.kind;
+			append_part(world, found ? part : (struct shale_part){0}, text,
+				    sizeof(text));
+		}
+		return strcmp(text, words[1]) == 0;
+	}
+	if (strcmp(verb, "chosen") == 0) {
+		char text[64] = "";
+		append_part(world, shale_core_subspace_find_chosen(model, focused), text,
+			    sizeof(text));
+		return strcmp(text, words[1]) == 0;
+	}
+	if (strcmp(verb, "flip-at") == 0) {
+		return shale_core_node_flip(model, part_named(world, root, words[1]),
+					    words[2][0] == 'h' ? SHALE_HORIZONTAL : SHALE_VERTICAL);
 	}
 	if (subspace != NULL && strcmp(verb, "minimum") == 0) {
 		struct shale_core_subspace_settings settings = subspace->settings;
@@ -1181,8 +1265,9 @@ static bool run_words(struct world *world, char words[5][16]) {
 	if (strcmp(verb, "circulate") == 0) {
 		return shale_core_subspace_rotate_windows(model, focused, words[1][0] == 'f');
 	}
-	if (strcmp(verb, "swap") == 0 && empty != 0) {
-		return shale_core_node_swap(model, cell, empty);
+	if (strcmp(verb, "swap") == 0 && (other == 0 || window == 0)) {
+		return shale_core_node_swap(model, part_named(world, root, words[1]),
+					    part_named(world, root, words[2]));
 	}
 	if (strcmp(verb, "swap") == 0) {
 		return shale_window_swap(model, window, other);

@@ -33,7 +33,6 @@ static bool toplevel_content_size(struct shale_toplevel *toplevel, struct shale_
 }
 
 static void resync_floating_box_to_surface_size(struct shale_toplevel *toplevel) {
-	struct shale_node *n = toplevel->node;
 	struct wlr_xdg_toplevel *xdg = toplevel->xdg_toplevel;
 	/* An answer to an old size is no wish of the client: the next one is on its way. */
 	if (xdg->scheduled.width != xdg->current.width ||
@@ -54,11 +53,11 @@ static void resync_floating_box_to_surface_size(struct shale_toplevel *toplevel)
 	int bw = shale_toplevel_border_width(toplevel);
 	int want_w = current.width + bw * 2;
 	int want_h = current.height + bw * 2;
-	if (want_w == n->rectangle.width && want_h == n->rectangle.height) {
+	if (want_w == toplevel->box.width && want_h == toplevel->box.height) {
 		return;
 	}
-	int cx = n->rectangle.x + n->rectangle.width / 2;
-	int cy = n->rectangle.y + n->rectangle.height / 2;
+	int cx = toplevel->box.x + toplevel->box.width / 2;
+	int cy = toplevel->box.y + toplevel->box.height / 2;
 	struct wlr_box box = {
 	    .x = cx - want_w / 2,
 	    .y = cy - want_h / 2,
@@ -67,12 +66,11 @@ static void resync_floating_box_to_surface_size(struct shale_toplevel *toplevel)
 	};
 	/* A window that grows itself gets the limit of its map: the buttons of a dialog are often
 	 * at its edges. A window that the user made larger stays so. */
-	struct wlr_box bounds = shale_subspace_layout_rect(
-	    toplevel->floating_entry != NULL ? toplevel->floating_entry->subspace : NULL);
-	if (bounds.width > 0 && ((want_w > bounds.width && want_w > n->rectangle.width) ||
-				 (want_h > bounds.height && want_h > n->rectangle.height))) {
+	struct wlr_box bounds = shale_subspace_layout_rect(toplevel->subspace);
+	if (bounds.width > 0 && ((want_w > bounds.width && want_w > toplevel->box.width) ||
+				 (want_h > bounds.height && want_h > toplevel->box.height))) {
 		box = fit_box_to_bounds(box, bounds);
-		if (wlr_box_equal(&box, &n->rectangle)) {
+		if (wlr_box_equal(&box, &toplevel->box)) {
 			/* Ask once; a client that cannot be so small answers with the same size. */
 			wlr_xdg_toplevel_set_size(xdg, box.width - bw * 2, box.height - bw * 2);
 			return;
@@ -85,8 +83,8 @@ static void resync_floating_box_to_surface_size(struct shale_toplevel *toplevel)
 static void xdg_toplevel_commit(struct wl_listener *listener, void *data) {
 	(void)data;
 	struct shale_toplevel *toplevel = wl_container_of(listener, toplevel, commit);
-	if (toplevel->node != NULL) {
-		shale_overview_mark_dirty(toplevel->server, toplevel->node->id);
+	if (toplevel->subspace != NULL) {
+		shale_overview_mark_dirty(toplevel->server, toplevel->id);
 	}
 
 	struct wlr_xdg_surface *xdg = toplevel->xdg_toplevel->base;
@@ -102,7 +100,7 @@ static void xdg_toplevel_commit(struct wl_listener *listener, void *data) {
 						WLR_XDG_TOPLEVEL_WM_CAPABILITIES_FULLSCREEN |
 						WLR_XDG_TOPLEVEL_WM_CAPABILITIES_MINIMIZE);
 		shale_toplevel_configure_first(toplevel);
-	} else if (toplevel->node != NULL && toplevel->state == NODE_FLOATING &&
+	} else if (toplevel->subspace != NULL && toplevel->state == NODE_FLOATING &&
 		   !toplevel->maximized) {
 		resync_floating_box_to_surface_size(toplevel); /* before content_committed */
 	}
@@ -140,12 +138,12 @@ static void xdg_toplevel_set_parent(struct wl_listener *listener, void *data) {
 		top->parent.id = parent != NULL ? parent->id : 0;
 	}
 	shale_placement_tell_parent(top);
-	if (top->xdg_toplevel->parent != NULL && top->node != NULL && top->state == NODE_TILED &&
-	    !wlr_box_empty(&top->opened.box) &&
-	    wlr_box_equal(&top->node->rectangle, &top->opened.tile) &&
+	if (top->xdg_toplevel->parent != NULL && top->subspace != NULL &&
+	    top->state == NODE_TILED && !wlr_box_empty(&top->opened.box) &&
+	    wlr_box_equal(&top->box, &top->opened.tile) &&
 	    (server->user_actions == 0 ||
 	     (int32_t)(server->last_user_action_msec - top->opened.msec) <= 0)) {
-		struct shale_subspace *d = shale_node_owning_subspace(server, top->node);
+		struct shale_subspace *d = top->subspace;
 		struct wlr_box box =
 		    fit_box_to_bounds(top->opened.box, shale_subspace_layout_rect(d));
 		shale_tree_float_toplevel(server, top);
@@ -230,7 +228,6 @@ static void server_new_xdg_toplevel(struct wl_listener *listener, void *data) {
 	struct wlr_xdg_toplevel *xdg_toplevel = data;
 
 	struct shale_toplevel *toplevel = shale_xcalloc(1, sizeof(*toplevel));
-	toplevel->id = ++server->next_window_id;
 	toplevel->server = server;
 	toplevel->xdg_toplevel = xdg_toplevel;
 	toplevel->scene_tree =
@@ -377,7 +374,7 @@ static void xdg_activation_request_activate(struct wl_listener *listener, void *
 	struct activation_evidence *evidence = event->token->data;
 	bool allowed = !shale_input_is_modal(s) && s->cursor_mode == SHALE_CURSOR_PASSTHROUGH &&
 		       (!evidence || evidence->allowed);
-	if (!event->surface->mapped || !top->node) {
+	if (!event->surface->mapped || !top->subspace) {
 		top->activation_pending = allowed;
 		top->activation_urgent = !allowed;
 	} else {

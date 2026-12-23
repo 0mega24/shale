@@ -155,6 +155,7 @@ struct shale_server {
 
 	struct shale_scratchpad scratchpad;
 	struct shale_floating floating;
+	struct wl_list feedbacks; /* shale_feedback.link */
 	struct shale_monitor *mon;
 	struct shale_monitor *mon_head;
 	struct shale_monitor *mon_tail;
@@ -164,20 +165,15 @@ struct shale_server {
 	 * it has some, as the last one, and never in what a client gets. */
 	struct shale_monitor *nowhere;
 
-	struct wl_list subspaces;  /* shale_subspace.line */
-	struct shale_model model;  /* only src/window/placement.c and tree.c change it */
-	struct shale_node **nodes; /* by the row of the core node; only tree_copy.c changes it */
-	uint32_t node_count;
+	struct wl_list subspaces;	 /* shale_subspace.line */
+	struct shale_model model;	 /* only src/window/placement.c and tree.c change it */
 	struct shale_toplevel **windows; /* by the row of the core window; placement.c */
 	uint32_t window_count;
 	struct shale_subspace_line *lines;
 	size_t line_count;
 	bool all_away; /* no monitor was on at the last placement */
 	uint32_t next_line_key;
-	uint32_t next_node_id;
-	uint32_t next_subspace_id;
 	uint32_t next_monitor_id;
-	uint32_t next_window_id;
 	uint32_t animation_tick_ms;
 	bool animation_tick_valid;
 	bool animation_tick_any_active;
@@ -267,7 +263,7 @@ struct shale_server {
 	struct shale_animation_state tiled_move_preview_fade_anim;
 	struct wlr_box tiled_move_preview_box;
 	float tiled_move_preview_color[4];
-	uint32_t tiled_move_target_node_id;
+	shale_id tiled_move_target_id; /* a window */
 	uint32_t tiled_move_target_subspace_id;
 	enum shale_tiled_drop_zone tiled_move_target_zone;
 

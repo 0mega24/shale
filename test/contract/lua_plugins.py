@@ -150,8 +150,8 @@ def focus():
             return places(), focus, float(session.ipc('config', 'dim_inactive.default'))
 
         def work():
-            node = next(w['node'] for w in stream.windows.values() if w['app_id'] == 'work')
-            session.ipc('node', str(node), '-f')
+            window = next(w['id'] for w in stream.windows.values() if w['app_id'] == 'work')
+            session.ipc('node', str(window), '-f')
 
         def ended():
             return done.read_text().count('done') if done.exists() else 0

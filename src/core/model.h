@@ -11,12 +11,14 @@
  * each one is now (calculated, in shale_model.now). Every command below updates `now` before it
  * returns. A command returns false, or id 0, when it changed nothing. */
 
-/* The low 16 bits are the row, the high 16 bits count the reuses of that row. 0 is no object. An id
- * of a removed object finds nothing. */
+/* The low 16 bits are the row, the 14 above them count the reuses of that row. 0 is no object. An
+ * id of a removed object finds nothing. The top two bits tell a node from the rest, so a window and
+ * a node never have the same id. */
 typedef uint32_t shale_id;
 
 enum {
-	SHALE_ROWS_MAX = 65536,	   /* per table */
+	SHALE_ROWS_MAX = 65536, /* per table */
+	SHALE_ROW_REUSES_MAX = 0x3fff,
 	SHALE_NAME_SIZE = 64,	   /* 63 bytes and the end */
 	SHALE_IDENTITY_SIZE = 256, /* 255 bytes and the end */
 	SHALE_PREFERENCES_MAX = 4, /* monitors that one subspace names */
@@ -50,6 +52,7 @@ struct shale_table {
 	uint16_t *generations;
 	uint32_t count, capacity;
 	uint32_t first_free; /* no row before this one is free */
+	shale_id kind;	     /* the top bits of each id */
 	size_t row_size;
 };
 
@@ -87,6 +90,7 @@ struct shale_core_subspace {
 	shale_id id, workspace;
 	shale_id root; /* node */
 	shale_id cell; /* where the last window came or had the focus, or what the user chose */
+	shale_id chosen_space; /* the user chose the preselected space of this cell */
 	shale_id own_monitor;  /* from an "each" line: this monitor comes before the preferences */
 	shale_id last_monitor; /* where the user opened it: for "any", or on an unlisted monitor */
 	uint32_t order;	       /* as in the config */
@@ -109,7 +113,7 @@ struct shale_window {
 	uint64_t fullscreen; /* model clock; 0 = no. It returns to the mode, the cell and the box */
 	struct shale_box box; /* floating, relative to the monitor; width 0 = default */
 	int box_monitor_width, box_monitor_height; /* the monitor size it was set on */
-	uint64_t focused;			   /* model clock */
+	uint64_t opened, focused;		   /* model clock */
 };
 
 /* A split with two children, a cell with one window, or an empty cell. */
@@ -121,6 +125,18 @@ struct shale_core_node {
 	bool preselected;
 	enum shale_direction preselect_direction;
 	double preselect_ratio; /* share of the first one of the cell and the space */
+	uint64_t made;		/* model clock */
+};
+
+/* What the user sees of a subspace and can name in a command. A window has the id of the window,
+ * and the others have that of their node. The preselected space of a cell, and the split that this
+ * space makes, have an id of their own, which goes with the preselection. */
+enum shale_part_kind { SHALE_PART_WINDOW, SHALE_PART_EMPTY, SHALE_PART_SPACE, SHALE_PART_SPLIT };
+struct shale_part {
+	shale_id id;	 /* 0 = none */
+	shale_id node;	 /* of a space: the cell that keeps it. 0 = a window outside the tree */
+	shale_id window; /* 0 = not a window */
+	enum shale_part_kind kind;
 };
 
 struct shale_core_monitor_place {
@@ -213,6 +229,12 @@ struct shale_opening {
 };
 
 static inline uint32_t shale_id_row(shale_id id) { return id & 0xffff; }
+
+/* The kinds of ids, in the top bits. */
+#define SHALE_KIND_NODE 0x80000000U
+#define SHALE_KIND_SPACE 0xc0000000U
+#define SHALE_KIND_SPACE_SPLIT 0x40000000U
+#define SHALE_KIND_MASK 0xc0000000U
 
 /* These two are inline because one calculation calls them thousands of times. */
 static inline void *shale_table_find(const struct shale_table *table, shale_id id) {
@@ -394,6 +416,28 @@ struct shale_target shale_window_find_target(const struct shale_model *model, sh
 					     enum shale_direction direction);
 bool shale_window_swap(struct shale_model *model, shale_id first, shale_id second);
 
+/* The leaves of the tree as the user sees it: tiled windows, empty cells and preselected spaces.
+ * After 0 comes the first one, and after the last one a part with the id 0. */
+struct shale_part shale_core_subspace_next_part(const struct shale_model *model, shale_id subspace,
+						shale_id after);
+/* Also a window outside the tree, and a split. */
+struct shale_part shale_part_find(const struct shale_model *model, shale_id id);
+/* The tree of the subspace as the user sees it: a split, its only leaf, or none. */
+struct shale_part shale_core_subspace_find_root(const struct shale_model *model, shale_id subspace);
+/* The first (0) or the second (1) side of a split. */
+struct shale_part shale_part_find_side(const struct shale_model *model, struct shale_part split,
+				       int side);
+shale_id shale_part_find_subspace(const struct shale_model *model, struct shale_part part);
+/* The box of its cell, or that of the window. */
+struct shale_box shale_part_box(const struct shale_model *model, struct shale_part part);
+/* Some leaf below this node shows. A split shows when there is one on both sides. */
+bool shale_core_node_shows(const struct shale_model *model, shale_id id);
+/* The cell or its preselected space where the next window goes. */
+struct shale_part shale_core_subspace_find_chosen(const struct shale_model *model,
+						  shale_id subspace);
+
+/* The commands below take the id of a part or of a node. */
+
 /* Adds an empty cell beside a cell of the subspace. Beside 0 is where the next window would go. */
 shale_id shale_core_subspace_insert_empty_cell(struct shale_model *model, shale_id subspace,
 					       shale_id beside, bool waits);
@@ -408,7 +452,8 @@ bool shale_core_node_remove_empty(struct shale_model *model, shale_id id);
 bool shale_core_node_preselect(struct shale_model *model, shale_id id, enum shale_direction side,
 			       double ratio);
 bool shale_core_node_cancel_preselect(struct shale_model *model, shale_id id);
-/* The contents of two cells change places: two windows, or a window and nothing. */
+/* The contents of two cells change places: two windows, or a window and nothing. A window takes a
+ * preselected space, and in the one of its own cell that ends. */
 bool shale_core_node_swap(struct shale_model *model, shale_id first, shale_id second);
 
 /* The split that borders the cell on that side, or 0. In monocle none does. */
@@ -421,6 +466,7 @@ bool shale_core_node_set_ratio(struct shale_model *model, shale_id id, double ra
 
 /* For all splits from this node down. The root of a subspace changes the whole subspace. */
 bool shale_core_node_rotate(struct shale_model *model, shale_id id, int degrees);
+/* A leaf turns the split that it is in. */
 bool shale_core_node_flip(struct shale_model *model, shale_id id, enum shale_axis axis);
 bool shale_core_node_equalize(struct shale_model *model, shale_id id);
 bool shale_core_node_balance(struct shale_model *model, shale_id id);

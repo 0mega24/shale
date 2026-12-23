@@ -106,7 +106,8 @@ void shale_toplevel_apply_animated_box(struct shale_toplevel *toplevel, struct w
 	shale_toplevel_sync_content(toplevel, width, height, false);
 	bool focused = shale_toplevel_is_focused(toplevel->server, toplevel);
 	shale_border_update_box(toplevel, box, focused,
-				toplevel->node && (toplevel->flags & NODE_FLAG_URGENT), bw == 0);
+				toplevel->subspace && (toplevel->flags & NODE_FLAG_URGENT),
+				bw == 0);
 	shale_fx_blur_toplevel_update_box(toplevel, box);
 	shale_toplevel_set_position(toplevel, to.x, to.y);
 }
@@ -126,7 +127,7 @@ void shale_toplevel_finish_animation(struct shale_toplevel *toplevel) {
 
 /* It is in a tree, floating or in the scratchpad: not closed, and not an X11 popup. */
 bool shale_toplevel_is_managed(const struct shale_toplevel *toplevel) {
-	return toplevel->node != NULL || toplevel->scratchpad_entry != NULL;
+	return toplevel->subspace != NULL || toplevel->scratchpad_entry != NULL;
 }
 
 static void animation_apply_one(struct shale_toplevel *toplevel, uint32_t now, bool *any_active) {
@@ -530,7 +531,7 @@ void shale_animation_kick(struct shale_server *server) {
 uint32_t shale_now_msec(void) { return now_msec(); }
 
 struct wlr_box shale_toplevel_current_box(struct shale_toplevel *toplevel, bool *ok) {
-	if (toplevel->node != NULL) {
+	if (toplevel->subspace != NULL) {
 		*ok = toplevel->has_outer_box;
 		return toplevel->last_outer_box;
 	}

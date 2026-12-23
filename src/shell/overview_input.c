@@ -14,7 +14,7 @@ static void commit_selected(struct shale_server *server, bool by_pointer) {
 	}
 	server->overview.action_pending = true;
 	server->overview.pending_by_pointer = by_pointer;
-	server->overview.pending_node_id = server->overview.selected->node_id;
+	server->overview.pending_id = server->overview.selected->window_id;
 	shale_overview_close(server);
 }
 
@@ -229,7 +229,7 @@ bool shale_overview_handle_button(struct shale_server *server, uint32_t button, 
 		} else if (button == BTN_LEFT) {
 			shale_overview_close(server);
 		} else if (button == BTN_MIDDLE && card != NULL) {
-			shale_overview_dispatch_action(server, "node -c {}", card->node_id);
+			shale_overview_dispatch_action(server, "node -c {}", card->window_id);
 			card->dirty = true;
 		}
 	}
@@ -244,14 +244,14 @@ static bool require_open(struct shale_server *server, char *err, size_t errlen) 
 	return true;
 }
 
-bool shale_overview_select(struct shale_server *server, uint32_t node_id, char *err,
+bool shale_overview_select(struct shale_server *server, shale_id window_id, char *err,
 			   size_t errlen) {
 	if (!require_open(server, err, errlen)) {
 		return false;
 	}
 	struct shale_overview_card *card;
 	wl_list_for_each(card, &server->overview.cards, link) {
-		if (card->node_id == node_id) {
+		if (window_id != 0 && card->window_id == window_id) {
 			shale_overview_select_card(server, card);
 			return true;
 		}

@@ -72,7 +72,7 @@ For `node`, `subspace` and `monitor`, as in bspwm.
 |---|---|
 | `focused` | the focused node/subspace/monitor (default if omitted) |
 | `last` | the previously focused one. A subspace that waits and a monitor without an output do not count, and the subspaces of one workspace count as one. Without an earlier one the command fails, as for a name that does not exist |
-| `newest` | most recently created (node selectors only) |
+| `newest` | most recently created (node selectors only). A preselected space is as old as its cell |
 | `biggest` | largest by area (node selectors only) |
 | `next` / `prev` | adjacent in the natural ring order |
 | `west` / `east` / `north` / `south` | directional, node selectors only |
@@ -122,6 +122,10 @@ the same on another port. A monitor without a usable EDID is `unknown:unknown:<c
 | `-i`, `--insert-receptacle` | | insert an empty placeholder leaf at the selected position; refused without room for two |
 | `--chord` | `[DIR]` | keyboard drag-and-drop for a tiled node: the next direction key (`h/j/k/l` or arrows) picks the drop target exactly as pointer travel would (the nearest tiled window that way, else the adjacent monitor), and the drag preview highlights it; the following key picks the zone — a direction for that edge, `Space`/`Enter` for the centre swap. `BackSpace` re-picks the target, `Escape` cancels. With `DIR` the target is preselected and one key commits |
 | `--split` | `DIR COUNT` | split the selected leaf into `COUNT` equal slots along `DIR`, preserving the selected leaf and filling the other slots with queued void leaves for upcoming clients |
+
+A window has one id from the moment that it opens until it closes: `query` and the [event stream](stream.md) give the same,
+one in hex and one in decimal, and `node` takes both. A split, an empty cell and a preselected space have an id too, in
+`query -T`.
 
 A direction starts at the focused window and uses what is on the monitor. A window that overlaps the focused one on the
 other axis comes before a diagonal one. It stays on the monitor, unless `navigation.cross_monitor` is set. `.local` keeps it
@@ -197,7 +201,7 @@ and on which monitors. No command changes that.
 
 | Flag | Args | Description |
 |---|---|---|
-| `-N`, `--nodes` | | list matching node IDs, one per line |
+| `-N`, `--nodes` | | list matching ids, one per line |
 | `--subspaces` | | list matching subspace names, one per line |
 | `-M`, `--monitors` | | list matching monitor names, one per line |
 | `-T`, `--tree` | | dump the selected subtree as JSON |
@@ -206,7 +210,7 @@ and on which monitors. No command changes that.
 | `-W`, `--workspaces` | | dump the workspaces as JSON, in the order of the config: `name`, and in `members` for each subspace its `subspace` id, its `monitor` (`null` for none) and `status`: `live`, `parked` (it waits for its monitor) or `unopened` |
 | `--devices` | | dump the input devices as JSON: `name`, `type`, the `settings` in effect without their `input.` (only what the device has), and in `unsupported` what is set for this device or type and it lacks |
 | `-m`, `-w`, `-n` | `SEL` | only what is on this monitor, workspace or node |
-| `--windows` | | dump all switchable windows as JSON objects with node ID, app_id, title, state, layer, focus/visibility, geometry, the client's committed `content_size` (at rest Shale draws it at native size inside the box less borders: centered when smaller, clipped at the top-left when larger; only a scale animation scales it), monitor, and subspace |
+| `--windows` | | dump all switchable windows as JSON objects with id, app_id, title, state, layer, focus/visibility, geometry, the client's committed `content_size` (at rest Shale draws it at native size inside the box less borders: centered when smaller, clipped at the top-left when larger; only a scale animation scales it), monitor, and subspace |
 | `--effects` | | dump the effect settings as JSON |
 | `--perf` | | dump live frame-commit timing as JSON: uptime, frame count, fps, avg/max `wlr_scene_output_commit` time in µs, the number of visible blur nodes, where the node and every scene ancestor are enabled (`blur_nodes_active`) and how many of them sample the preblurred background cache (`blur_nodes_cached`), how often an Overview card was built again for new content of its window (`card_rebuilds`) or got another texture (`card_textures`), how often shale let go of the EGL context so that the driver frees its copies of client pixels (`context_returns`, once in 16 MB), and for each output by connector (`monitors`) its `frames_rendered`, which stands still while nothing on that output changes. `windows` has by the `id` of the [event stream](stream.md#objects) how often each window has sent new state (`commits`), without its subsurfaces: the window that keeps a monitor awake is the one that counts up |
 | `--blur` | | dump blur render state as JSON: the folded global kernel (`folded_strength`, `passes`, fractional `radius`, `reach_px` sample reach), per-output background cache state (`background_cache` is true only while a visible node reads the cache) and counters (`frames`, `background_rebuilds`), and one entry per visible blur node (window or layer surface; the node and every scene ancestor enabled) with its `path` (`cached`, `cached:xray`, or `live:<reason>` — `animating`, `no-background-cache`, `cross-output`, `backdrop-in-reach`, `reduced-strength`, `layer-surface`), `blocked_by` for `backdrop-in-reach`, and `frames.live`/`frames.cached` counting frames whose damage reached the node and were re-blurred vs served from the cache. Path transitions are also logged at debug level (`shale -w`) as `blur: window 0x… (app) old -> new`. |

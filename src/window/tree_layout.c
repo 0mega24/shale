@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: BSD-2-Clause
 #include <scenefx/types/fx/clipped_region.h>
 #include <scenefx/types/wlr_scene.h>
+#include <stdlib.h>
 #include <wlr/xwayland.h>
 
 #include "base/geometry.h"
@@ -10,7 +11,7 @@ struct wlr_box shale_layout_cell(struct shale_server *server, struct shale_subsp
 				 struct wlr_box area, struct wlr_box box) {
 	int outer = shale_config_get_int_for_subspace(server, d, "window_gap", 0);
 	int inner = shale_config_get_int_for_subspace(server, d, "window_gap_inner", 0) / 2;
-	if (d->layout == SUBSPACE_MONOCLE) {
+	if (shale_subspace_is_monocle(server, d)) {
 		bool gapless =
 		    shale_config_get_bool_for_subspace(server, d, "gapless_monocle", true);
 		box = area;
@@ -25,37 +26,50 @@ struct wlr_box shale_layout_cell(struct shale_server *server, struct shale_subsp
 				positive_or_one(box.height - top - bottom)};
 }
 
+/* A box of core in d, with its gaps. */
+static struct wlr_box gapped(struct shale_server *server, struct shale_subspace *d,
+			     struct shale_box box) {
+	struct shale_box area = server->model.now.subspaces[shale_id_row(d->id)].area;
+	return shale_layout_cell(server, d,
+				 (struct wlr_box){area.x, area.y, area.width, area.height},
+				 (struct wlr_box){box.x, box.y, box.width, box.height});
+}
+
+struct wlr_box shale_part_rect(struct shale_server *server, struct shale_part part) {
+	const struct shale_toplevel *window = shale_placement_window(server, part.window);
+	if (window != NULL) {
+		return window->box;
+	}
+	struct shale_subspace *d = shale_part_subspace(server, part);
+	struct shale_box box = shale_part_box(&server->model, part);
+	return d == NULL || part.kind == SHALE_PART_SPLIT
+		   ? (struct wlr_box){box.x, box.y, box.width, box.height}
+		   : gapped(server, d, box);
+}
+
 /* A hidden window gets a new box at once. Without a monitor a window keeps the box that it has. */
-static void place_leaf(struct shale_server *server, struct shale_subspace *d,
-		       struct shale_node *n) {
-	const struct shale_core_subspace_place *subspace =
-	    &server->model.now.subspaces[shale_id_row(d->core_subspace)];
-	const struct shale_core_node_place *cell =
-	    &server->model.now.nodes[shale_id_row(n->core_node)];
-	struct shale_box place = n->space_of != NULL ? cell->preselection : cell->content;
-	struct wlr_box area = {subspace->area.x, subspace->area.y, subspace->area.width,
-			       subspace->area.height};
-	struct wlr_box box = shale_layout_cell(
-	    server, d, area, (struct wlr_box){place.x, place.y, place.width, place.height});
-	struct shale_toplevel *toplevel = n->client;
-	if (subspace->monitor == 0 && !wlr_box_empty(&n->rectangle)) {
+static void place_window(struct shale_server *server, struct shale_subspace *d,
+			 struct shale_toplevel *toplevel, struct shale_part part) {
+	if (server->model.now.subspaces[shale_id_row(d->id)].monitor == 0 &&
+	    !wlr_box_empty(&toplevel->box)) {
 		return;
 	}
-	if (toplevel != NULL && toplevel->state == NODE_PSEUDO_TILED) {
+	struct wlr_box box = gapped(server, d, shale_part_box(&server->model, part));
+	if (toplevel->state == NODE_PSEUDO_TILED) {
 		box = shale_placement_fit(toplevel, box);
 	}
-	bool same = wlr_box_equal(&box, &n->rectangle);
-	n->rectangle = box;
+	bool same = wlr_box_equal(&box, &toplevel->box);
+	toplevel->box = box;
 	if (shale_subspace_shown(d)) {
 		shale_toplevel_apply_outer_box(toplevel, box);
-	} else if (toplevel != NULL && !same) {
+	} else if (!same) {
 		shale_toplevel_apply_outer_box_immediate(toplevel, box);
 		shale_border_update(toplevel, false);
 	}
 }
 
-void shale_feedback_draw(struct shale_server *server, struct shale_subspace *d,
-			 struct shale_feedback *feedback, struct wlr_box box) {
+static void draw_feedback(struct shale_server *server, struct shale_subspace *d,
+			  struct shale_feedback *feedback, struct wlr_box box) {
 	box.width = positive_or_one(box.width);
 	box.height = positive_or_one(box.height);
 
@@ -95,63 +109,60 @@ void shale_feedback_draw(struct shale_server *server, struct shale_subspace *d,
 	wlr_scene_rect_set_corner_radius(feedback->fill, radius);
 	wlr_scene_node_set_position(&feedback->fill->node, box.x, box.y);
 	shale_border_rects_place(feedback->edge, feedback->corner, box, bw, radius, outline_color);
-	bool shown = shale_subspace_shown(d);
-	shale_feedback_apply(feedback, shown ? SHALE_RECTS_SHOW : SHALE_RECTS_HIDE);
-	shale_feedback_apply(feedback, SHALE_RECTS_RAISE);
 }
 
-static void update_queued_feedback(struct shale_server *server, struct shale_subspace *d,
-				   struct shale_node *n) {
-	if (!n->accepts_next_client || n->client != NULL || server->scene == NULL) {
-		shale_feedback_apply(&n->queued, SHALE_RECTS_DESTROY);
-		return;
-	}
-	shale_feedback_draw(server, d, &n->queued, n->rectangle);
-}
-
-static void feedback_apply_leaf(struct shale_node *n, void *data) {
-	enum shale_rects_op op = *(enum shale_rects_op *)data;
-	shale_feedback_apply(&n->queued, op);
-	if (n->presel != NULL) {
-		shale_feedback_apply(&n->presel->feedback, op);
-	}
-}
-
-static void raise_all_feedback(struct shale_server *server) {
-	enum shale_rects_op op = SHALE_RECTS_RAISE;
-	for (struct shale_monitor *m = server->mon_head; m != NULL; m = m->next) {
-		for (struct shale_subspace *d = m->subspace_head; d != NULL; d = d->next) {
-			shale_tree_for_each_leaf(d->root, feedback_apply_leaf, &op);
+static void keep_feedback(struct shale_server *server, struct shale_subspace *d, shale_id id,
+			  struct shale_box box, struct wl_list *kept) {
+	struct shale_feedback *feedback, *found = NULL;
+	wl_list_for_each(feedback, &server->feedbacks, link) {
+		if (feedback->id == id) {
+			found = feedback;
 		}
 	}
+	if (found == NULL) {
+		found = shale_xcalloc(1, sizeof(*found));
+		found->id = id;
+	} else {
+		wl_list_remove(&found->link);
+	}
+	wl_list_insert(kept->prev, &found->link);
+	draw_feedback(server, d, found, gapped(server, d, box));
 }
 
-void shale_subspace_feedback_set_visible(struct shale_subspace *d, bool visible) {
-	if (d == NULL || d->root == NULL) {
+void shale_feedback_update(struct shale_server *server) {
+	if (server->scene == NULL) {
 		return;
 	}
-	enum shale_rects_op op = visible ? SHALE_RECTS_SHOW : SHALE_RECTS_HIDE;
-	shale_tree_for_each_leaf(d->root, feedback_apply_leaf, &op);
-}
-
-static void update_preselection(struct shale_server *server, struct shale_subspace *d,
-				struct shale_node *n) {
-	if (n->presel == NULL || server->scene == NULL) {
-		return;
-	}
-	shale_feedback_draw(server, d, &n->presel->feedback, n->presel->space->rectangle);
-}
-
-static void update_borders(struct shale_server *server, struct shale_subspace *d) {
-	for (struct shale_node *n = shale_first_extrema(d->root); n != NULL;
-	     n = shale_next_leaf(n, d->root)) {
-		update_queued_feedback(server, d, n);
-		if (n->client != NULL) {
-			shale_border_update(n->client,
-					    shale_toplevel_is_focused(server, n->client));
+	struct wl_list kept;
+	wl_list_init(&kept);
+	struct shale_subspace *d;
+	wl_list_for_each(d, &server->subspaces, line) {
+		if (!shale_subspace_shown(d)) {
+			continue;
 		}
-		update_preselection(server, d, n);
+		shale_for_each_part(part, server, d) {
+			if (part.kind == SHALE_PART_SPACE ||
+			    (part.kind == SHALE_PART_EMPTY &&
+			     shale_core_node_find(&server->model, part.node)->waits)) {
+				keep_feedback(server, d, part.id,
+					      shale_part_box(&server->model, part), &kept);
+			}
+		}
 	}
+	struct shale_feedback *feedback;
+	wl_list_for_each(feedback, &server->feedbacks, link) {
+		shale_feedback_apply(feedback, SHALE_RECTS_DESTROY);
+	}
+	shale_feedback_finish(server);
+	wl_list_insert_list(&server->feedbacks, &kept);
+}
+
+void shale_feedback_finish(struct shale_server *server) {
+	struct shale_feedback *feedback, *next;
+	wl_list_for_each_safe(feedback, next, &server->feedbacks, link) {
+		free(feedback);
+	}
+	wl_list_init(&server->feedbacks);
 }
 
 /* The windows from the bottom to the top. One can come more than once: the last place counts. */
@@ -230,28 +241,26 @@ static struct wlr_scene_tree *raise_toplevel(struct wl_array *pile,
 	return tree;
 }
 
-static void raise_tiled(struct wl_array *pile, struct shale_node *n, enum shale_layer layer) {
-	if (n->client != NULL && n->client->scene_tree != NULL && n->client->layer == layer &&
-	    n->client->state != NODE_FLOATING && n->client->scene_tree->node.enabled) {
-		raise_toplevel(pile, n->client);
+static void raise_tiled(struct wl_array *pile, struct shale_toplevel *toplevel,
+			enum shale_layer layer) {
+	if (toplevel != NULL && toplevel->scene_tree != NULL && toplevel->layer == layer &&
+	    toplevel->state != NODE_FLOATING && toplevel->scene_tree->node.enabled) {
+		raise_toplevel(pile, toplevel);
 	}
 }
 
-static void restack_subspace(struct wl_array *pile, struct shale_subspace *d,
-			     enum shale_layer layer) {
-	struct shale_node *monocle_focus = NULL;
-	if (d->layout == SUBSPACE_MONOCLE) {
-		monocle_focus = d->focus;
+static void restack_subspace(struct shale_server *server, struct wl_array *pile,
+			     struct shale_subspace *d, enum shale_layer layer) {
+	shale_id front = 0;
+	if (shale_subspace_is_monocle(server, d)) {
+		front = shale_core_subspace_find_chosen(&server->model, d->id).window;
 	}
-	for (struct shale_node *n = shale_first_extrema(d->root); n != NULL;
-	     n = shale_next_leaf(n, d->root)) {
-		if (n != monocle_focus) {
-			raise_tiled(pile, n, layer);
+	shale_for_each_part(part, server, d) {
+		if (part.window != front) {
+			raise_tiled(pile, shale_placement_window(server, part.window), layer);
 		}
 	}
-	if (monocle_focus != NULL) {
-		raise_tiled(pile, monocle_focus, layer);
-	}
+	raise_tiled(pile, shale_placement_window(server, front), layer);
 }
 
 static void restack_tiled(struct shale_server *server, struct wl_array *pile,
@@ -259,7 +268,7 @@ static void restack_tiled(struct shale_server *server, struct wl_array *pile,
 	for (struct shale_monitor *m = server->mon_head; m != NULL; m = m->next) {
 		for (struct shale_subspace *d = m->subspace_head; d != NULL; d = d->next) {
 			if (shale_subspace_shown(d)) {
-				restack_subspace(pile, d, layer);
+				restack_subspace(server, pile, d, layer);
 			}
 		}
 	}
@@ -285,12 +294,7 @@ struct shale_toplevel *shale_toplevel_parent(const struct shale_toplevel *toplev
 	if (toplevel->xdg_toplevel != NULL &&
 	    (toplevel->xdg_toplevel->parent != NULL ||
 	     toplevel->parent.lost == toplevel->server->user_actions)) {
-		struct shale_toplevel *top;
-		wl_list_for_each(top, &toplevel->server->capture_toplevels, capture_link) {
-			if (top->id == toplevel->parent.id) {
-				return top;
-			}
-		}
+		return shale_placement_window(toplevel->server, toplevel->parent.id);
 	}
 	return NULL;
 }
@@ -312,15 +316,15 @@ bool shale_toplevel_in_family_of(struct shale_toplevel *toplevel, struct shale_t
 
 struct shale_toplevel *shale_toplevel_covered_by(struct shale_server *server,
 						 struct shale_toplevel *toplevel) {
-	struct shale_subspace *d = shale_toplevel_subspace(toplevel);
+	struct shale_subspace *d = toplevel->subspace;
 	struct shale_floating_entry *entry;
 	wl_list_for_each_reverse(entry, &server->floating.entries, link) {
 		struct shale_toplevel *top = entry->toplevel;
 		/* It covers the whole monitor, also the subspaces beside its own. */
-		bool here = entry->subspace == d || (d != NULL && shale_subspace_shown(d) &&
-						     shale_subspace_shown(entry->subspace) &&
-						     entry->subspace->monitor == d->monitor);
-		if (!here || top->node == NULL || top->state != NODE_FULLSCREEN ||
+		bool here = top->subspace == d || (d != NULL && shale_subspace_shown(d) &&
+						   shale_subspace_shown(top->subspace) &&
+						   top->subspace->monitor == d->monitor);
+		if (!here || top->subspace == NULL || top->state != NODE_FULLSCREEN ||
 		    (top->flags & NODE_FLAG_HIDDEN)) {
 			continue;
 		}
@@ -337,10 +341,10 @@ static void raise_transient_children(struct wl_array *pile, struct wlr_scene_tre
 	struct shale_floating_entry *entry;
 	wl_list_for_each(entry, &parent->server->floating.entries, link) {
 		struct shale_toplevel *child = entry->toplevel;
-		/* A scratchpad window has no node: it is above each layer. */
-		if (child == parent || !child->node || !child->scene_tree ||
+		/* A scratchpad window has no subspace: it is above each layer. */
+		if (child == parent || !child->subspace || !child->scene_tree ||
 		    !child->scene_tree->node.enabled ||
-		    (parent->node && child->layer != parent->layer) ||
+		    (parent->subspace && child->layer != parent->layer) ||
 		    !transient_child_of(child, parent)) {
 			continue;
 		}
@@ -357,7 +361,7 @@ static void restack_floating(struct shale_server *server, struct wl_array *pile,
 	struct shale_floating_entry *entry;
 	wl_list_for_each(entry, &server->floating.entries, link) {
 		struct shale_toplevel *toplevel = entry->toplevel;
-		if (toplevel->node != NULL && toplevel->scene_tree != NULL &&
+		if (toplevel->subspace != NULL && toplevel->scene_tree != NULL &&
 		    toplevel->layer == layer && toplevel->scene_tree->node.enabled) {
 			struct wlr_scene_tree *tree = raise_toplevel(pile, toplevel);
 			raise_transient_children(pile, tree, toplevel, 0);
@@ -369,7 +373,7 @@ static void raise_fullscreen_toplevels(struct shale_server *server, struct wl_ar
 	struct shale_floating_entry *entry;
 	wl_list_for_each(entry, &server->floating.entries, link) {
 		struct shale_toplevel *toplevel = entry->toplevel;
-		if (toplevel->node != NULL && toplevel->state == NODE_FULLSCREEN &&
+		if (toplevel->subspace != NULL && toplevel->state == NODE_FULLSCREEN &&
 		    toplevel->scene_tree != NULL && toplevel->scene_tree->node.enabled) {
 			struct wlr_scene_tree *tree = raise_toplevel(pile, toplevel);
 			raise_transient_children(pile, tree, toplevel, 0);
@@ -403,9 +407,24 @@ void shale_scene_restack(struct shale_server *server) {
 	raise_fullscreen_toplevels(server, &pile);
 	pile_settle(&pile);
 	wl_array_release(&pile);
-	raise_all_feedback(server);
 	shale_session_lock_restack(server);
 	shale_xwayland_restack(server);
+}
+
+void shale_tree_sync(struct shale_server *server) {
+	shale_for_each(struct shale_window, window, &server->model.windows) {
+		struct shale_toplevel *toplevel = shale_placement_window(server, window->id);
+		bool tiled =
+		    window->mode == SHALE_WINDOW_TILED || window->mode == SHALE_WINDOW_PSEUDO_TILED;
+		if (toplevel == NULL || !tiled || toplevel->floating_entry != NULL) {
+			continue;
+		}
+		struct shale_subspace *d = shale_placement_subspace(server, window->subspace);
+		if (toplevel->subspace != d) {
+			toplevel->subspace = d;
+			shale_events_mark_window(toplevel);
+		}
+	}
 }
 
 void shale_tree_relayout_monitor(struct shale_server *server, struct shale_monitor *m) {
@@ -414,19 +433,26 @@ void shale_tree_relayout_monitor(struct shale_server *server, struct shale_monit
 	}
 	shale_tree_sync(server);
 	if (m == NULL || m->subspace == NULL) {
+		shale_feedback_update(server);
 		shale_scratchpad_place(server); /* a blank monitor can have one */
 		return;
 	}
 	for (struct shale_subspace *d = m->subspace_head; d != NULL; d = d->next) {
-		for (struct shale_node *n = shale_first_extrema(d->root); n != NULL;
-		     n = shale_next_leaf(n, d->root)) {
-			place_leaf(server, d, n);
-		}
-		if (shale_subspace_shown(d)) {
-			update_borders(server, d);
+		shale_for_each_part(part, server, d) {
+			struct shale_toplevel *toplevel =
+			    shale_placement_window(server, part.window);
+			if (toplevel == NULL) {
+				continue;
+			}
+			place_window(server, d, toplevel, part);
+			if (shale_subspace_shown(d)) {
+				shale_border_update(toplevel,
+						    shale_toplevel_is_focused(server, toplevel));
+			}
 		}
 	}
 	shale_scratchpad_place(server);
+	shale_feedback_update(server);
 	shale_scene_restack(server);
 }
 
@@ -436,7 +462,7 @@ void shale_tree_relayout(struct shale_server *server) {
 	}
 }
 
-void shale_tree_relayout_node(struct shale_server *server, struct shale_node *n) {
-	struct shale_subspace *d = shale_node_owning_subspace(server, n);
+void shale_tree_relayout_part(struct shale_server *server, struct shale_part part) {
+	struct shale_subspace *d = shale_part_subspace(server, part);
 	shale_tree_relayout_monitor(server, d != NULL ? d->monitor : NULL);
 }

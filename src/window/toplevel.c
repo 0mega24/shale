@@ -72,10 +72,8 @@ void shale_toplevel_set_size(struct shale_toplevel *toplevel, int width, int hei
 		}
 	} else if (toplevel->xwayland_surface != NULL) {
 		int bw = shale_toplevel_border_width(toplevel);
-		int x = toplevel->node ? toplevel->node->rectangle.x + bw
-				       : toplevel->scene_tree->node.x;
-		int y = toplevel->node ? toplevel->node->rectangle.y + bw
-				       : toplevel->scene_tree->node.y;
+		int x = toplevel->subspace ? toplevel->box.x + bw : toplevel->scene_tree->node.x;
+		int y = toplevel->subspace ? toplevel->box.y + bw : toplevel->scene_tree->node.y;
 		shale_xwayland_configure(toplevel, x, y, width, height);
 	}
 }

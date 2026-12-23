@@ -5,12 +5,8 @@
 #include <wlr/xwayland.h>
 #include "shale.h"
 
-struct shale_subspace *shale_toplevel_subspace(struct shale_toplevel *top) {
-	return top->floating_entry ? top->floating_entry->subspace
-				   : shale_node_owning_subspace(top->server, top->node);
-}
 void shale_toplevel_set_minimized(struct shale_toplevel *top, bool minimized) {
-	if (!top || !top->node || top->minimized == minimized) {
+	if (!top || !top->subspace || top->minimized == minimized) {
 		return;
 	}
 	top->minimized = minimized;
@@ -37,10 +33,10 @@ void shale_toplevel_demand(struct shale_toplevel *top, int change) {
 	shale_output_schedule_all_frames(top->server);
 }
 bool shale_toplevel_update_window_state(struct shale_toplevel *top) {
-	if (!top->node) {
+	if (!top->subspace) {
 		return false;
 	}
-	struct shale_subspace *d = shale_toplevel_subspace(top);
+	struct shale_subspace *d = top->subspace;
 	if (!d || !d->monitor) {
 		return false;
 	}
@@ -51,7 +47,7 @@ bool shale_toplevel_update_window_state(struct shale_toplevel *top) {
 			shale_tree_float_toplevel(top->server, top);
 			changed = true;
 		}
-		if (memcmp(&top->node->rectangle, &box, sizeof(box)) != 0) {
+		if (memcmp(&top->box, &box, sizeof(box)) != 0) {
 			shale_toplevel_apply_outer_box_immediate(top, box);
 			shale_border_update(top, shale_toplevel_is_focused(top->server, top));
 			changed = true;
@@ -79,11 +75,11 @@ void shale_toplevel_set_maximized(struct shale_toplevel *top, bool maximized) {
 		return;
 	}
 	shale_events_mark_window(top);
-	if (!top->node) {
+	if (!top->subspace) {
 		top->maximized = maximized;
 		return;
 	}
-	struct shale_subspace *d = shale_toplevel_subspace(top);
+	struct shale_subspace *d = top->subspace;
 	if (top->maximized != maximized) {
 		if (maximized) {
 			top->maximize_restore_state =
@@ -129,7 +125,7 @@ void shale_toplevel_set_maximized(struct shale_toplevel *top, bool maximized) {
 /* A client maximizes only a floating window: a tiled one would leave its tile and cover the others.
  * A refused request is answered too. */
 void shale_toplevel_request_maximized(struct shale_toplevel *top, bool maximized) {
-	if (top->node == NULL) { /* asked again at the map */
+	if (top->subspace == NULL) { /* asked again at the map */
 		return;
 	}
 	bool floats = top->state == NODE_FLOATING ||
@@ -138,7 +134,7 @@ void shale_toplevel_request_maximized(struct shale_toplevel *top, bool maximized
 }
 void shale_toplevel_request_fullscreen(struct shale_toplevel *top, bool enabled,
 				       struct wlr_output *output) {
-	if (!top || !top->node) {
+	if (!top || !top->subspace) {
 		return;
 	}
 	struct shale_server *s = top->server;

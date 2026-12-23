@@ -6,8 +6,8 @@
 
 struct shale_overview_card {
 	struct wl_list link;
-	uint32_t node_id, subspace_id, monitor_id;
-	uint32_t window_id; /* the window that it asks to draw; 0: none yet */
+	shale_id window_id; /* the window that it asks to draw; 0: none yet */
+	uint32_t subspace_id, monitor_id;
 	struct wlr_scene_tree *tree, *preview;
 	struct wlr_scene_rect *highlight;
 	struct wlr_scene_shadow *shadow;
@@ -31,13 +31,13 @@ struct shale_toplevel *shale_overview_card_window(struct shale_server *server,
 						  const struct shale_overview_card *card);
 void shale_overview_card_free(struct shale_server *server, struct shale_overview_card *card);
 void shale_overview_dispatch_action(struct shale_server *server, const char *tmpl,
-				    uint32_t node_id);
+				    shale_id window_id);
 void shale_overview_destroy(struct shale_server *server);
 bool shale_overview_card_refresh(struct shale_server *server, struct shale_overview_card *card,
 				 struct shale_toplevel *toplevel);
 bool shale_overview_card_capture(struct shale_overview_card *card, struct shale_toplevel *toplevel);
-bool shale_overview_card_add(struct shale_overview_collect *ctx, struct shale_node *node);
-void shale_overview_collect_leaf(struct shale_node *node, void *data);
+/* Sets ctx->failed when there is no memory for it. NULL is no window. */
+void shale_overview_card_add(struct shale_overview_collect *ctx, struct shale_toplevel *toplevel);
 void shale_overview_card_apply_box(struct shale_server *server, struct shale_overview_card *card,
 				   struct wlr_box box, double opacity);
 void shale_overview_select_card(struct shale_server *server, struct shale_overview_card *selected);

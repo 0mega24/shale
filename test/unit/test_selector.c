@@ -16,68 +16,68 @@ static int failures = 0;
 		}                                                                                  \
 	} while (0)
 
-static struct shale_node *make_leaf(uint32_t id, struct wlr_box box) {
-	struct shale_node *n = calloc(1, sizeof(*n));
-	n->id = id;
-	n->rectangle = box;
-	return n;
+/* Four tiled windows on eDP-1, each 100x100. The first one is chosen. */
+enum { NW, SW, NE, SE };
+static struct shale_toplevel windows[4], extra;
+
+static void init_window(struct shale_server *server, struct shale_toplevel *window) {
+	*window = (struct shale_toplevel){.server = server};
+	window->scene_tree = wlr_scene_tree_create(&server->scene->tree);
 }
 
-static struct shale_node *make_container(struct shale_node *a, struct shale_node *b,
-					 enum shale_split_type type) {
-	struct shale_node *n = calloc(1, sizeof(*n));
-	n->split_type = type;
-	n->split_ratio = 0.5;
-	n->first_child = a;
-	n->second_child = b;
-	a->parent = n;
-	b->parent = n;
-	return n;
+static struct shale_part leaf(struct shale_server *server, int number) {
+	shale_for_each_part(part, server, server->mon->subspace) {
+		if (number-- == 0) {
+			return part;
+		}
+	}
+	return (struct shale_part){0};
 }
 
 static void build_grid(struct shale_server *server) {
-	struct shale_node *nw = make_leaf(1, (struct wlr_box){0, 0, 100, 100});
-	struct shale_node *ne = make_leaf(2, (struct wlr_box){100, 0, 100, 100});
-	struct shale_node *sw = make_leaf(3, (struct wlr_box){0, 100, 100, 100});
-	struct shale_node *se = make_leaf(4, (struct wlr_box){100, 100, 100, 100});
-
-	struct shale_node *west = make_container(nw, sw, TYPE_HORIZONTAL);
-	struct shale_node *east = make_container(ne, se, TYPE_HORIZONTAL);
-	struct shale_node *root = make_container(west, east, TYPE_VERTICAL);
-
 	memset(server, 0, sizeof(*server));
 	wl_list_init(&server->floating.entries);
+	wl_list_init(&server->ipc.connections);
+	wl_list_init(&server->outputs);
+	wl_list_init(&server->rules.rules);
 	shale_config_init(server);
 	shale_monitor_profile_store_init(server);
 	shale_scratchpad_init(server);
 	shale_placement_init(server);
+	server->scene = wlr_scene_create();
+	shale_anim_profile_store_init(server);
 	set_lines(server, "main A,eDP-1,any; two B,desk-right,any");
 	static struct shale_output output;
 	output = (struct shale_output){0};
 	shale_monitor_bind_output(server, &output, "eDP-1", (struct wlr_box){0, 0, 200, 200});
-	server->mon->subspace->root = root;
-	server->mon->subspace->focus = nw;
-	struct shale_node *nodes[] = {nw, ne, sw, se, west, east, root};
-	for (size_t i = 0; i < sizeof(nodes) / sizeof(*nodes); i++) {
-		nodes[i]->subspace = server->mon->subspace;
+	shale_tree_insert_receptacle(server);
+	shale_tree_split_leaf_even(server, DIR_EAST, leaf(server, 0), 2);
+	shale_tree_split_leaf_even(server, DIR_SOUTH, leaf(server, 1), 2);
+	shale_tree_split_leaf_even(server, DIR_SOUTH, leaf(server, 0), 2);
+	for (int i = 0; i < 4; i++) {
+		init_window(server, &windows[i]);
+		shale_tree_insert_toplevel_on_subspace(server, &windows[i], server->mon->subspace);
 	}
+	shale_placement_focus_window(&windows[NW]);
 }
 
-static void free_tree(struct shale_node *n) {
-	if (n == NULL) {
-		return;
-	}
-	free_tree(n->first_child);
-	free_tree(n->second_child);
-	free(n);
+/* A window that floats beside the grid. */
+static void add_floating(struct shale_server *server, struct wlr_box box) {
+	init_window(server, &extra);
+	CHECK(shale_tree_add_floating_toplevel_on_subspace(server, &extra, server->mon->subspace,
+							   box, false));
+	shale_placement_focus_window(&windows[NW]);
 }
 
 static void teardown(struct shale_server *server) {
-	struct shale_subspace *d;
-	wl_list_for_each(d, &server->subspaces, line) {
-		free_tree(d->root);
+	CHECK(shale_model_check(server));
+	if (extra.floating_entry != NULL) {
+		shale_tree_remove_toplevel(server, &extra);
 	}
+	extra = (struct shale_toplevel){0};
 	shale_placement_finish(server);
+	wlr_scene_node_destroy(&server->scene->tree.node);
+	shale_anim_profile_store_finish(server);
 	shale_config_finish(server);
 }
 
@@ -100,8 +100,8 @@ static void test_focused(void) {
 	struct shale_server server;
 	build_grid(&server);
 	struct ipc_selector s = sel_ref(SEL_FOCUSED);
-	struct shale_node *n = ipc_selector_resolve_node(&server, &s);
-	CHECK(n != NULL && n->id == 1);
+	struct shale_part n = ipc_selector_resolve_node(&server, &s);
+	CHECK(n.id == windows[NW].id);
 	teardown(&server);
 }
 
@@ -109,88 +109,54 @@ static void test_directional(void) {
 	struct shale_server server;
 	build_grid(&server);
 	struct ipc_selector east = sel_dir(DIR_EAST);
-	struct shale_node *n = ipc_selector_resolve_node(&server, &east);
-	CHECK(n != NULL && n->id == 2);
+	struct shale_part n = ipc_selector_resolve_node(&server, &east);
+	CHECK(n.id == windows[NE].id);
 
 	struct ipc_selector south = sel_dir(DIR_SOUTH);
 	n = ipc_selector_resolve_node(&server, &south);
-	CHECK(n != NULL && n->id == 3);
+	CHECK(n.id == windows[SW].id);
 	teardown(&server);
 }
 
 static void test_directional_uses_actual_focused_window(void) {
 	struct shale_server server;
 	build_grid(&server);
-	struct shale_node *northeast = shale_tree_find_node(&server, 2);
-	struct shale_toplevel focused = {.node = northeast};
-	server.focused_toplevel = &focused;
-
-	/* A client swap moves the focused window to a different leaf.
-	 * Directional navigation must follow that window, not the subspace's
-	 * stale leaf cache. */
+	/* The keyboard is with another window than the one that core chose: a grab holds it. */
+	server.focused_toplevel = &windows[NE];
 	struct ipc_selector west = sel_dir(DIR_WEST);
-	struct shale_node *n = ipc_selector_resolve_node(&server, &west);
-	CHECK(n != NULL && n->id == 1);
-
+	CHECK(ipc_selector_resolve_node(&server, &west).id == windows[NW].id);
 	struct ipc_selector south = sel_dir(DIR_SOUTH);
-	n = ipc_selector_resolve_node(&server, &south);
-	CHECK(n != NULL && n->id == 4);
+	CHECK(ipc_selector_resolve_node(&server, &south).id == windows[SE].id);
 	teardown(&server);
 }
 
 static void test_directional_filter_is_applied_during_search(void) {
 	struct shale_server server;
 	build_grid(&server);
-	struct shale_node floating_node = {
-	    .id = 5,
-	    .rectangle = {60, 10, 20, 20},
-	};
-	struct shale_toplevel floating_toplevel = {
-	    .node = &floating_node,
-	    .state = NODE_FLOATING,
-	};
-	struct shale_floating_entry entry = {
-	    .toplevel = &floating_toplevel,
-	    .subspace = server.mon->subspace,
-	};
-	floating_node.client = &floating_toplevel;
-	floating_toplevel.floating_entry = &entry;
-	wl_list_insert(server.floating.entries.prev, &entry.link);
-
+	add_floating(&server, (struct wlr_box){60, 40, 20, 20});
 	struct ipc_selector east = sel_dir(DIR_EAST);
+	CHECK(ipc_selector_resolve_node(&server, &east).id == extra.id);
 	east.filter_count = 1;
 	east.filters[0].filt = FILT_TILED;
-	struct shale_node *n = ipc_selector_resolve_node(&server, &east);
-	CHECK(n != NULL && n->id == 2);
-	wl_list_remove(&entry.link);
+	CHECK(ipc_selector_resolve_node(&server, &east).id == windows[NE].id);
 	teardown(&server);
 }
 
 static void test_directional_crosses_active_monitors(void) {
 	struct shale_server server;
 	build_grid(&server);
-	struct shale_subspace *grid = server.mon->subspace;
-	struct shale_node *root = grid->root;
-	struct shale_output output_a = {0};
-	struct shale_output output_b = {0};
-	struct shale_monitor *monitor_a =
-	    shale_monitor_bind_output(&server, &output_a, "A", (struct wlr_box){0, 0, 200, 200});
-	struct shale_monitor *monitor_b =
-	    shale_monitor_bind_output(&server, &output_b, "B", (struct wlr_box){200, 0, 200, 200});
-	struct shale_node *east = make_leaf(5, (struct wlr_box){200, 0, 200, 200});
-	grid->root = root; /* core has no such tree, so the monitors took it away */
-	monitor_b->subspace->root = east;
-	east->subspace = monitor_b->subspace;
-	monitor_b->subspace->focus = east;
-	server.mon = monitor_a;
-	server.mon->subspace->focus = shale_tree_find_node(&server, 2);
+	struct shale_output output = {0};
+	struct shale_monitor *right =
+	    shale_monitor_bind_output(&server, &output, "B", (struct wlr_box){200, 0, 200, 200});
+	struct shale_toplevel east;
+	init_window(&server, &east);
+	shale_tree_insert_toplevel_on_subspace(&server, &east, right->subspace);
+	shale_placement_focus_window(&windows[NE]);
 
 	struct ipc_selector selector = sel_dir(DIR_EAST);
-	struct shale_node *n = ipc_selector_resolve_node(&server, &selector);
-	CHECK(n == NULL);
+	CHECK(ipc_selector_resolve_node(&server, &selector).id == 0);
 	shale_config_set(&server, "navigation.cross_monitor", "true");
-	n = ipc_selector_resolve_node(&server, &selector);
-	CHECK(n == east);
+	CHECK(ipc_selector_resolve_node(&server, &selector).id == east.id);
 	teardown(&server);
 }
 
@@ -198,61 +164,67 @@ static void test_next_prev(void) {
 	struct shale_server server;
 	build_grid(&server);
 	struct ipc_selector next = sel_ref(SEL_NEXT);
-	struct shale_node *n = ipc_selector_resolve_node(&server, &next);
-	CHECK(n != NULL && n->id == 3);
+	struct shale_part n = ipc_selector_resolve_node(&server, &next);
+	CHECK(n.id == windows[SW].id);
 
 	struct ipc_selector prev = sel_ref(SEL_PREV);
 	n = ipc_selector_resolve_node(&server, &prev);
-	CHECK(n != NULL && n->id == 4);
+	CHECK(n.id == windows[SE].id);
 	teardown(&server);
 }
 
 static void test_biggest_with_filter(void) {
 	struct shale_server server;
 	build_grid(&server);
-	struct shale_node *se = shale_tree_find_node(&server, 4);
-	se->rectangle.width = 500;
-	se->rectangle.height = 500;
-
+	add_floating(&server, (struct wlr_box){10, 10, 180, 180});
 	struct ipc_selector big = sel_ref(SEL_BIGGEST);
-	struct shale_node *n = ipc_selector_resolve_node(&server, &big);
-	CHECK(n != NULL && n->id == 4);
+	CHECK(ipc_selector_resolve_node(&server, &big).id == extra.id);
+	big.filter_count = 1;
+	big.filters[0].filt = FILT_TILED;
+	CHECK(ipc_selector_resolve_node(&server, &big).id == windows[NW].id);
+	teardown(&server);
+}
 
-	struct shale_toplevel window = {.node = se, .state = NODE_FLOATING};
-	se->client = &window;
-	struct ipc_selector big_tiled = sel_ref(SEL_BIGGEST);
-	big_tiled.filter_count = 1;
-	big_tiled.filters[0].filt = FILT_TILED;
-	n = ipc_selector_resolve_node(&server, &big_tiled);
-	CHECK(n != NULL && n->id != 4);
+/* A preselected space is as old as its cell, so it is not the newest one. */
+static void test_newest(void) {
+	struct shale_server server;
+	build_grid(&server);
+	enum shale_dir side = DIR_EAST;
+	shale_tree_preselect(&server, shale_toplevel_part(&windows[NW]), &side, NULL);
+	struct ipc_selector newest = sel_ref(SEL_NEWEST);
+	CHECK(ipc_selector_resolve_node(&server, &newest).id == windows[SE].id);
+	add_floating(&server, (struct wlr_box){10, 10, 50, 50});
+	CHECK(ipc_selector_resolve_node(&server, &newest).id == extra.id);
 	teardown(&server);
 }
 
 static void test_negated_filter(void) {
 	struct shale_server server;
 	build_grid(&server);
-	struct shale_node *se = shale_tree_find_node(&server, 4);
-	struct shale_toplevel window = {.node = se, .flags = NODE_FLAG_URGENT};
-	se->client = &window;
-
 	struct ipc_selector s = sel_ref(SEL_FOCUSED);
 	s.filter_count = 1;
 	s.filters[0].filt = FILT_URGENT;
 	s.filters[0].negate = true;
-	struct shale_node *n = ipc_selector_resolve_node(&server, &s);
-	CHECK(n != NULL && n->id == 1);
+	CHECK(ipc_selector_resolve_node(&server, &s).id == windows[NW].id);
+	windows[NW].flags = NODE_FLAG_URGENT;
+	CHECK(ipc_selector_resolve_node(&server, &s).id == 0);
 	teardown(&server);
 }
 
 static void test_name_lookup_by_id(void) {
 	struct shale_server server;
 	build_grid(&server);
-	struct ipc_selector s = {0};
-	s.present = true;
-	s.ref = SEL_NAME;
-	snprintf(s.name, sizeof(s.name), "0x3");
-	struct shale_node *n = ipc_selector_resolve_node(&server, &s);
-	CHECK(n != NULL && n->id == 3);
+	/* The id of a window, and that of an empty cell, which are never the same. */
+	shale_tree_remove_toplevel(&server, &windows[SE]);
+	shale_tree_insert_void(&server, NULL, shale_toplevel_part(&windows[NE]));
+	struct shale_part cell = leaf(&server, 3);
+	CHECK(cell.kind == SHALE_PART_EMPTY && cell.id == cell.node);
+	shale_id ids[] = {windows[SW].id, cell.id};
+	for (int i = 0; i < 2; i++) {
+		struct ipc_selector s = {.present = true, .ref = SEL_NAME};
+		snprintf(s.name, sizeof(s.name), "0x%x", ids[i]);
+		CHECK(ipc_selector_resolve_node(&server, &s).id == ids[i]);
+	}
 	teardown(&server);
 }
 
@@ -313,12 +285,10 @@ static void test_subspace_index_selector(void) {
 static void test_monitor_qualified_subspace_selector(void) {
 	struct shale_server server;
 	build_grid(&server);
-	struct shale_node *root = server.mon->subspace->root;
 	struct shale_monitor *left = server.mon;
 	struct shale_output out_right = {0};
 	struct shale_monitor *right = shale_monitor_bind_output(&server, &out_right, "desk-right",
 								(struct wlr_box){200, 0, 200, 200});
-	left->subspace->root = root; /* core has no such tree, so the monitor took it away */
 	struct shale_subspace *right_two = right->subspace;
 	snprintf(left->subspace->name, sizeof(left->subspace->name), "3");
 	snprintf(right_two->name, sizeof(right_two->name), "2");
@@ -341,7 +311,7 @@ static void test_monitor_qualified_subspace_selector(void) {
 	/* .local must disambiguate duplicate names in favor of the focused
 	 * monitor rather than returning the first global match. */
 	snprintf(left->subspace->name, sizeof(left->subspace->name), "2");
-	server.mon = right;
+	shale_monitor_focus(&server, right);
 	struct ipc_selector local = {
 	    .present = true,
 	    .ref = SEL_NAME,
@@ -412,6 +382,7 @@ int main(void) {
 	test_directional_crosses_active_monitors();
 	test_next_prev();
 	test_biggest_with_filter();
+	test_newest();
 	test_negated_filter();
 	test_name_lookup_by_id();
 	test_subspace_monitor_selectors();

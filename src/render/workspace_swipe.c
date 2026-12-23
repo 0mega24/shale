@@ -35,13 +35,13 @@ static bool leaves(struct shale_server *server, const struct shale_subspace *d,
 }
 
 static bool is_drawn(struct shale_toplevel *top) {
-	return top->node != NULL && shale_node_drawn(shale_toplevel_subspace(top), top->node);
+	return top->subspace != NULL && shale_toplevel_drawn(top);
 }
 
 static void slide_window(struct shale_toplevel *top, const struct shale_subspace *target,
 			 double progress) {
 	struct shale_server *server = top->server;
-	const struct shale_subspace *d = top->node != NULL ? shale_toplevel_subspace(top) : NULL;
+	const struct shale_subspace *d = top->subspace;
 	bool stays = d == NULL || d->monitor == NULL ||
 		     (top->flags & (NODE_FLAG_STICKY | NODE_FLAG_HIDDEN)) != 0;
 	bool comes = !stays && comes_in(server, d, target);
@@ -188,9 +188,8 @@ void shale_workspace_swipe_cut(struct shale_server *server) {
 	}
 	struct shale_toplevel *top;
 	wl_list_for_each(top, &server->capture_toplevels, capture_link) {
-		if (top->slide.active && top->scene_tree != NULL && top->node != NULL) {
-			cut(&top->scene_tree->node,
-			    &shale_toplevel_subspace(top)->monitor->rectangle);
+		if (top->slide.active && top->scene_tree != NULL && top->subspace != NULL) {
+			cut(&top->scene_tree->node, &top->subspace->monitor->rectangle);
 		}
 	}
 }

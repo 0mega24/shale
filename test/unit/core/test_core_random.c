@@ -223,6 +223,25 @@ static void check_places(const struct shale_model *model) {
 	}
 }
 
+/* Down from a part, the leaves are those of shale_core_subspace_next_part, in its order. Returns
+ * the last one. The box of a split goes round those of its sides. */
+static shale_id check_parts(const struct shale_model *model, shale_id subspace,
+			    struct shale_part part, shale_id last) {
+	CHECK(shale_part_find(model, part.id).kind == part.kind);
+	CHECK(shale_part_find_subspace(model, part) == subspace);
+	if (part.kind != SHALE_PART_SPLIT) {
+		CHECK(shale_core_subspace_next_part(model, subspace, last).id == part.id);
+		return part.id;
+	}
+	for (int side = 0; side < 2; side++) {
+		struct shale_part child = shale_part_find_side(model, part, side);
+		CHECK(child.id != 0);
+		CHECK(inside(shale_part_box(model, child), shale_part_box(model, part)));
+		last = check_parts(model, subspace, child, last);
+	}
+	return last;
+}
+
 /* A window that floated from the start has no cell, so cells and windows can differ in number. */
 static void check_subspaces(const struct shale_model *model) {
 	int cells = 0, windows_with_cell = 0, nodes = 0;
@@ -230,6 +249,11 @@ static void check_subspaces(const struct shale_model *model) {
 	shale_for_each(struct shale_core_subspace, subspace, &model->subspaces) {
 		CHECK(!is_unopened(subspace) || subspace->root == 0);
 		CHECK(shale_workspace_find(model, subspace->workspace) != NULL);
+		if (step % 4 == 0) { /* it is slow with sanitizers */
+			struct shale_part top = shale_core_subspace_find_root(model, subspace->id);
+			shale_id last = top.id != 0 ? check_parts(model, subspace->id, top, 0) : 0;
+			CHECK(shale_core_subspace_next_part(model, subspace->id, last).id == 0);
+		}
 		if (subspace->root != 0) {
 			const struct shale_core_node *root =
 			    shale_core_node_find(model, subspace->root);

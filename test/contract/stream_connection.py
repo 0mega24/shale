@@ -54,10 +54,10 @@ def check_state(session):
     session.ipc('scratchpad', 'toggle', 'last')
     session.ipc('scratchpad', 'promote', 'last')
     again = next(w['id'] for w in json.loads(session.ipc('query', '--windows')) if w['title'] == 'one')
-    assert again != node  # a node id changes, so the wait below cannot pass on the old state
+    assert again == node == hex(window['id']), 'the scratchpad gives a window another id'
     stream.catch_up()
     now = stream.windows[str(window['id'])]
-    assert (now['title'], now['node']) == ('one', int(again, 16)), now
+    assert (now['title'], now['mode']) == ('one', 'tiled'), now
     first.terminate()
     stream.until(lambda windows: 'one' not in titles(windows))
     assert str(window['id']) not in stream.windows

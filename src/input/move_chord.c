@@ -49,8 +49,7 @@ static enum shale_tiled_drop_zone dir_zone(enum shale_dir dir) {
 }
 
 static struct shale_toplevel *mover(struct shale_server *server) {
-	struct shale_node *n = shale_tree_find_node(server, server->move_chord.node_id);
-	return n != NULL ? n->client : NULL;
+	return shale_placement_window(server, server->move_chord.window);
 }
 
 static char dir_key(enum shale_dir dir) {
@@ -228,14 +227,14 @@ static void show_targets(struct shale_server *server, struct shale_toplevel *mov
 	}
 	for (size_t i = 0; i < sizeof(all_dirs) / sizeof(all_dirs[0]); i++) {
 		struct shale_subspace *empty = NULL;
-		struct shale_node *target =
+		struct shale_toplevel *target =
 		    shale_tree_drop_target_toward(server, moving, all_dirs[i], &empty);
 		struct shale_subspace *d = empty;
 		struct wlr_box box;
 		float alpha = 0.12f;
 		if (target != NULL) {
-			d = shale_node_owning_subspace(server, target);
-			box = target->rectangle;
+			d = target->subspace;
+			box = target->box;
 			alpha = 0.2f;
 		} else if (empty != NULL) {
 			box = shale_subspace_layout_rect(empty);
@@ -251,21 +250,21 @@ static void show_targets(struct shale_server *server, struct shale_toplevel *mov
 /* Stage two: a bar on each edge that would change the layout, plus the
  * swap badge in the centre preview. */
 static void show_zones(struct shale_server *server, struct shale_toplevel *moving,
-		       struct shale_node *target) {
+		       struct shale_toplevel *target) {
 	if (hints_tree(server) == NULL) {
 		return;
 	}
 	/* Edge badges straddle their bar; keep them clear of the border so
 	 * none pokes past the window. */
-	struct shale_subspace *d = shale_node_owning_subspace(server, target);
-	struct wlr_box r = target->rectangle;
+	struct shale_subspace *d = target->subspace;
+	struct wlr_box r = target->box;
 	struct wlr_box inner = box_inset(r, shale_subspace_border_width(server, d));
 	for (size_t i = 0; i < sizeof(all_dirs) / sizeof(all_dirs[0]); i++) {
 		enum shale_tiled_drop_zone zone = dir_zone(all_dirs[i]);
 		if (!shale_tree_can_move_toplevel_to_edge(server, moving, target, zone)) {
 			continue;
 		}
-		struct wlr_box bar = edge_bar(target->rectangle, zone);
+		struct wlr_box bar = edge_bar(r, zone);
 		hint_fill(server, d, bar.width < bar.height ? bar.width : bar.height, bar, 0.9f);
 		badge(server, bar.x + bar.width / 2, bar.y + bar.height / 2, &inner,
 		      dir_key(all_dirs[i]));
@@ -290,11 +289,10 @@ static bool select_target(struct shale_server *server, enum shale_dir dir) {
 		return false;
 	}
 	struct shale_subspace *empty = NULL;
-	struct shale_node *target = shale_tree_drop_target_toward(server, moving, dir, &empty);
+	struct shale_toplevel *target = shale_tree_drop_target_toward(server, moving, dir, &empty);
 	if (target != NULL) {
-		struct shale_subspace *d = shale_node_owning_subspace(server, target);
 		struct wlr_box preview;
-		struct wlr_box r = target->rectangle;
+		struct wlr_box r = target->box;
 		/* A small centred patch reads as "this window" while leaving
 		 * the edge bars and their badges clear. */
 		preview.width = r.width / 8;
@@ -309,7 +307,7 @@ static bool select_target(struct shale_server *server, enum shale_dir dir) {
 		preview.y = r.y + (r.height - preview.height) / 2;
 		chord->target_id = target->id;
 		chord->target_subspace_id = 0;
-		shale_tiled_move_preview_show(server, d, preview, false);
+		shale_tiled_move_preview_show(server, target->subspace, preview, false);
 		show_zones(server, moving, target);
 		return true;
 	}
@@ -338,12 +336,12 @@ static void commit(struct shale_server *server, enum shale_tiled_drop_zone zone)
 	}
 	bool moved = false;
 	if (chord.target_id != 0) {
-		struct shale_node *target = shale_tree_find_node(server, chord.target_id);
+		struct shale_toplevel *target = shale_placement_window(server, chord.target_id);
 		moved = target != NULL && shale_tree_drop_toplevel(server, moving, target, zone);
 	} else {
 		struct shale_subspace *dest =
 		    shale_subspace_find_by_id(server, chord.target_subspace_id);
-		moved = dest != NULL && shale_first_extrema(dest->root) == NULL &&
+		moved = dest != NULL && !shale_subspace_shows_tiles(server, dest) &&
 			shale_tree_move_toplevel_to_subspace(server, moving, dest);
 	}
 	if (moved) {
@@ -353,8 +351,7 @@ static void commit(struct shale_server *server, enum shale_tiled_drop_zone zone)
 
 bool shale_move_chord_begin(struct shale_server *server, struct shale_toplevel *toplevel,
 			    int first_dir, char *err, size_t errlen) {
-	struct shale_node *n = toplevel != NULL ? toplevel->node : NULL;
-	if (n == NULL || !shale_node_is_tiled(n) || shale_node_owning_subspace(server, n) == NULL) {
+	if (toplevel == NULL || !shale_toplevel_is_tiled(toplevel)) {
 		snprintf(err, errlen, "chord moves need a tiled window");
 		return false;
 	}
@@ -366,7 +363,7 @@ bool shale_move_chord_begin(struct shale_server *server, struct shale_toplevel *
 	shale_tiled_move_preview_begin(server);
 	server->move_chord = (struct shale_move_chord){
 	    .active = true,
-	    .node_id = n->id,
+	    .window = toplevel->id,
 	};
 	if (first_dir >= 0 && !select_target(server, (enum shale_dir)first_dir)) {
 		shale_move_chord_cancel(server);
@@ -403,7 +400,7 @@ bool shale_move_chord_handle_key(struct shale_server *server, xkb_keysym_t sym, 
 		} else if (chord->target_id == 0 ||
 			   shale_tree_can_move_toplevel_to_edge(
 			       server, mover(server),
-			       shale_tree_find_node(server, chord->target_id), dir_zone(dir))) {
+			       shale_placement_window(server, chord->target_id), dir_zone(dir))) {
 			commit(server, dir_zone(dir));
 		}
 	} else if (sym == XKB_KEY_space || sym == XKB_KEY_Return || sym == XKB_KEY_KP_Enter) {

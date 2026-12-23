@@ -12,7 +12,6 @@ struct fx_corner_radii;
 struct shale_subspace;
 struct shale_feedback;
 struct shale_layer_surface;
-struct shale_node;
 struct shale_output;
 struct shale_server;
 struct shale_toplevel;
@@ -172,7 +171,6 @@ struct shale_uploads {
 enum shale_rects_op {
 	SHALE_RECTS_SHOW,
 	SHALE_RECTS_HIDE,
-	SHALE_RECTS_RAISE,
 	SHALE_RECTS_DESTROY,
 };
 
@@ -303,7 +301,6 @@ bool shale_toplevel_effective_blur_ignore_transparent(struct shale_toplevel *top
 bool shale_toplevel_effective_shadow(struct shale_toplevel *toplevel);
 bool shale_toplevel_server_decorations(struct shale_toplevel *toplevel);
 int shale_toplevel_border_width(struct shale_toplevel *toplevel);
-struct shale_subspace *config_subspace_for_node(struct shale_server *server, struct shale_node *n);
 void shale_border_update_box(struct shale_toplevel *toplevel, struct wlr_box box, bool focused,
 			     bool urgent, bool hide);
 void shale_border_update(struct shale_toplevel *toplevel, bool focused);

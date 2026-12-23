@@ -204,12 +204,11 @@ def main():
                 client(*words)
             elif program == 'keys':
                 press(client, words)
-            elif number % 2:  # a number is the window here, and its node on the other socket
+            elif number % 2:  # a number is the same window on both sockets
                 assert (done := stream.do(program, *words))['ok'], (step, done)
                 assert says(stream) == tuple(want), f'{step}: {says(stream)}, not {want}, with the answer'
             else:
-                nodes = {str(window['id']): str(window['node']) for window in stream.windows.values()}
-                session.ipc(program, *(nodes.get(word, word) for word in words))
+                session.ipc(program, *words)
             session.wait(lambda: says(stream) == tuple(want), lambda: f'{step}: {says(stream)}, not {want}')
             # A window draws at its new size, and the next frame moves the cards for that.
             client('sync')
@@ -233,7 +232,7 @@ def main():
         # Enter took the window that the search found: it was hidden, on a workspace that was hidden too.
         session.wait(lambda: stream.focus['window'] == ids['hidden'], lambda: f'the focus {stream.focus}')
         assert stream.windows[str(ids['hidden'])]['flags'] == [], stream.windows
-        session.ipc('node', str(stream.windows[str(ids['pear'])]['node']), '-f')
+        session.ipc('node', str(ids['pear']), '-f')
 
         # A key that the Overview does not use goes to the binds with super: the one that opened it closes it.
         client('modifiers', '64')

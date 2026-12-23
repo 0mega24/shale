@@ -39,7 +39,7 @@ struct shale_subspace_record {
 	uint32_t monitor; /* 0 = parked */
 	uint32_t order;	  /* on its monitor */
 	const char *name;
-	enum shale_subspace_layout layout;
+	enum shale_core_subspace_layout layout;
 	bool shown;
 };
 
@@ -54,7 +54,6 @@ struct shale_window_record {
 	struct shale_record head;
 	uint32_t subspace; /* 0 = scratch */
 	uint32_t monitor;  /* 0 = scratch, or its subspace is parked */
-	uint32_t node;	   /* what a command takes, until stage 6; 0 = scratch */
 	const char *title, *app_id, *identifier;
 	enum shale_window_record_mode mode;
 	bool fullscreen, maximized;

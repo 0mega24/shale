@@ -166,9 +166,8 @@ static bool run_command(const struct input *in, char *err, size_t errlen) {
 }
 
 static struct shale_server server;
-static struct shale_node left, right, root;
 
-/* Two tiled windows, "main" on screen and "web" behind it, on eDP-1. */
+/* Two empty cells on "main", which is on screen and "web" behind it, on eDP-1. */
 static void setup_server(void) {
 	wl_list_init(&server.floating.entries);
 	wl_list_init(&server.outputs);
@@ -178,15 +177,10 @@ static void setup_server(void) {
 	shale_placement_init(&server);
 	snprintf(server.mon->name, sizeof(server.mon->name), "eDP-1");
 	set_lines(&server, "main any; web any");
-	root = (struct shale_node){.id = 1,
-				   .split_ratio = 0.5,
-				   .rectangle = {0, 0, 200, 100},
-				   .first_child = &left,
-				   .second_child = &right};
-	left = (struct shale_node){.id = 2, .rectangle = {0, 0, 100, 100}, .parent = &root};
-	right = (struct shale_node){.id = 3, .rectangle = {100, 0, 100, 100}, .parent = &root};
-	server.mon->subspace->root = &root;
-	server.mon->subspace->focus = &left;
+	shale_core_monitor_set_area(&server.model, server.mon->core_monitor,
+				    (struct shale_box){0, 0, 200, 100});
+	shale_tree_insert_receptacle(&server);
+	shale_tree_insert_receptacle(&server);
 }
 
 static bool run_selector(const struct input *in, char *err, size_t errlen) {

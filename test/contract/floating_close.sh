@@ -66,10 +66,7 @@ id_c=$(printf '%s\n' "$ids" | sed -n '3p')
 
 # Fullscreen the last client too: shale_tree_set_fullscreen() now detaches a
 # tiled window from the BSP tree and gives it a synthetic floating.entries
-# membership (see src/window/tree.c). Closing it while still fullscreen exercises
-# the shale_tree_remove_floating_toplevel() cleanup path instead of
-# shale_tree_remove_toplevel(), which would try (and fail/corrupt state) to
-# unlink an already-detached node from the tree.
+# membership (see src/window/tree.c). Closing it while still fullscreen has to end both.
 "$SHALEC_BIN" node "$id_c" -t fullscreen \
 	|| fail "node -t fullscreen on last client failed"
 

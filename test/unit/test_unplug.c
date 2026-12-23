@@ -42,6 +42,11 @@ static void teardown_server(struct shale_server *server) {
 	shale_config_finish(server);
 }
 
+/* The only leaf of the tree of d, or its root. */
+static shale_id root_of(struct shale_server *server, const struct shale_subspace *d) {
+	return shale_core_subspace_find_root(&server->model, d->id).id;
+}
+
 /* A tiled window on the subspace m shows. */
 static void add_window(struct shale_server *server, struct shale_toplevel *t,
 		       struct shale_monitor *m) {
@@ -111,15 +116,15 @@ static void run(const struct row *row, int first, bool stranger) {
 	int order[2] = {first, 1 - first};
 	struct wlr_box boxes[2] = {0};
 	for (int k = 0; k < 2; k++) {
-		boxes[0] = t[0].node->rectangle;
-		boxes[1] = t[1].node->rectangle;
+		boxes[0] = t[0].box;
+		boxes[1] = t[1].box;
 		shale_monitor_unbind_output(&s, out[order[k]].monitor);
 		CHECK(shale_model_check(&s));
 		check_focused_monitor(&s);
 	}
 	/* With no monitor a window keeps its box. */
-	CHECK(wlr_box_equal(&boxes[0], &t[0].node->rectangle));
-	CHECK(wlr_box_equal(&boxes[1], &t[1].node->rectangle));
+	CHECK(wlr_box_equal(&boxes[0], &t[0].box));
+	CHECK(wlr_box_equal(&boxes[1], &t[1].box));
 	/* The placeholder: no output anywhere, every client kept. */
 	for (struct shale_monitor *p = s.mon_head; p != NULL; p = p->next) {
 		CHECK(p->output == NULL);
@@ -139,8 +144,7 @@ static void run(const struct row *row, int first, bool stranger) {
 		for (int i = 0; i < 2; i++) {
 			CHECK(shale_toplevel_monitor(&s, &t[i]) == c);
 		}
-		CHECK(c->subspace != NULL && c->subspace->root != NULL &&
-		      c->subspace->root->client != NULL);
+		CHECK(c->subspace != NULL && root_of(&s, c->subspace) != 0);
 	}
 	for (int k = 0; k < 2; k++) {
 		plug(&s, &out[order[k]], order[k]);
@@ -175,7 +179,7 @@ static void run_beside(enum then then) {
 	add_window(&s, &t[0], m[0]);
 	add_window(&s, &t[1], m[1]);
 	add_window(&s, &t[2], m[1]);
-	struct shale_node *root = side1->root;
+	shale_id root = root_of(&s, side1);
 	shale_monitor_focus(&s, m[0]);
 
 	shale_monitor_unbind_output(&s, out[1].monitor);
@@ -183,28 +187,29 @@ static void run_beside(enum then then) {
 	CHECK(main1->monitor == m[0] && side1->monitor == m[0] && other->monitor == m[0]);
 	CHECK(shale_subspace_shown(main1) && shale_subspace_shown(side1) &&
 	      !shale_subspace_shown(other));
-	CHECK(m[0]->subspace == main1 && side1->root == root && main1->root == t[0].node);
+	CHECK(m[0]->subspace == main1 && root_of(&s, side1) == root &&
+	      root_of(&s, main1) == t[0].id);
 	/* Each has the half of the monitor, and a point there finds it. */
 	CHECK(main1->area.width == 200 && side1->area.width == 200 && side1->area.x == 200);
-	CHECK(t[1].node->rectangle.x >= 200 && t[0].node->rectangle.x < 200);
+	CHECK(t[1].box.x >= 200 && t[0].box.x < 200);
 	CHECK(shale_subspace_at(&s, 10, 10) == main1 && shale_subspace_at(&s, 390, 10) == side1);
 
 	if (then == SWAP_REPLUG) { /* the windows change places, the subspaces stay */
 		char err[64];
 		CHECK(shale_subspace_swap(&s, main1, side1, err, sizeof(err)));
-		CHECK(main1->root == root && side1->root == t[0].node);
-		CHECK(t[1].node->rectangle.x < 200 && t[0].node->rectangle.x >= 200);
+		CHECK(root_of(&s, main1) == root && root_of(&s, side1) == t[0].id);
+		CHECK(t[1].box.x < 200 && t[0].box.x >= 200);
 	} else if (then == RELOAD_REPLUG) {
 		set_lines(&s, lines);
 		CHECK(shale_subspace_shown(main1) && shale_subspace_shown(side1));
-		CHECK(side1->root == root && main1->root == t[0].node);
+		CHECK(root_of(&s, side1) == root && root_of(&s, main1) == t[0].id);
 	}
 	out[1] = (struct shale_output){0};
 	CHECK(plug(&s, &out[1], 1) == m[1]);
 	CHECK(shale_model_check(&s));
 	CHECK(side1->monitor == m[1] && main1->monitor == m[0]);
 	CHECK(shale_subspace_shown(main1) && m[1]->subspace == side1);
-	CHECK((then == SWAP_REPLUG ? main1 : side1)->root == root);
+	CHECK(root_of(&s, then == SWAP_REPLUG ? main1 : side1) == root);
 	CHECK(wlr_box_empty(&main1->area) && wlr_box_empty(&side1->area));
 	teardown_server(&s);
 }
@@ -287,7 +292,7 @@ static void run_place(const struct place_row *row) {
 	t.scene_tree = wlr_scene_tree_create(&s.scene->tree);
 	shale_tree_add_floating_toplevel_on_subspace(
 	    &s, &t, start->subspace, (struct wlr_box){start->rectangle.x + 50, 0, 100, 100}, false);
-	if (t.node == NULL) {
+	if (t.subspace == NULL) {
 		CHECK(!"the window is missing");
 		return;
 	}
@@ -301,7 +306,7 @@ static void run_place(const struct place_row *row) {
 		CHECK(shale_toplevel_monitor(&s, &t) == host);
 		CHECK(shale_tree_move_toplevel_to_subspace(&s, &t, home->subspace));
 	}
-	struct wlr_box *box = &t.node->rectangle;
+	struct wlr_box *box = &t.box;
 	if (!wlr_box_empty(&row->before)) {
 		*box = row->before;
 		box->x += home->rectangle.x;
@@ -324,9 +329,7 @@ static void run_place(const struct place_row *row) {
 			got.height);
 		failures++;
 	}
-	wl_list_remove(&t.floating_entry->link);
-	free(t.floating_entry);
-	free(t.node);
+	shale_tree_remove_toplevel(&s, &t);
 	teardown_server(&s);
 }
 
@@ -448,7 +451,9 @@ static void run_replug(const struct row *row, const struct replug *r, bool share
 			}
 		}
 		if (r->serials) {
-			CHECK(m[i]->subspace == shown[i] && shown[i]->focus == t[i][1].node);
+			CHECK(m[i]->subspace == shown[i]);
+			CHECK(shale_core_subspace_find_chosen(&s.model, shown[i]->id).id ==
+			      t[i][1].id);
 		}
 	}
 	teardown_server(&s);
@@ -477,11 +482,12 @@ static void change_workspace(struct shale_server *server, struct shale_toplevel 
 }
 static void change_subspace(struct shale_server *server, struct shale_toplevel *window) {
 	(void)window;
-	server->mon->subspace->layout = SUBSPACE_MONOCLE;
+	shale_core_subspace_set_layout(&server->model, server->mon->subspace->id,
+				       SHALE_LAYOUT_MONOCLE);
 }
 static void change_box(struct shale_server *server, struct shale_toplevel *window) {
 	(void)server;
-	window->node->rectangle.x++;
+	window->box.x++;
 }
 static void change_title(struct shale_server *server, struct shale_toplevel *window) {
 	(void)server;
@@ -490,7 +496,7 @@ static void change_title(struct shale_server *server, struct shale_toplevel *win
 }
 static void unmap_window(struct shale_server *server, struct shale_toplevel *window) {
 	(void)server;
-	window->node = NULL;
+	window->subspace = NULL;
 }
 static void destroy_window(struct shale_server *server, struct shale_toplevel *window) {
 	(void)server;
@@ -539,7 +545,6 @@ static void run_unmarked(void) {
 	plug_edid(&s, &out, &wlr, 0);
 	struct shale_toplevel window;
 	add_window(&s, &window, s.mon);
-	window.id = 1;
 	window.xdg_toplevel = &client;
 	/* The client is not real: it has its size already, so shale sends it nothing. */
 	struct wlr_box bounds = shale_subspace_layout_rect(s.mon->subspace);
