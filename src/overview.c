@@ -1125,7 +1125,8 @@ bool shale_overview_open_with_options(struct shale_server *server,
 		}
 		for (struct shale_desktop *desktop = candidate->desk_head; desktop != NULL;
 		     desktop = desktop->next) {
-			if (strcmp(filter, "current-desktop") == 0 && desktop != candidate->desk) {
+			if (strcmp(filter, "current-desktop") == 0 &&
+			    !shale_desktop_shown(desktop)) {
 				continue;
 			}
 			ctx.desktop = desktop;
@@ -1527,7 +1528,7 @@ static bool reconcile_cards(struct shale_server *server) {
 		for (struct shale_desktop *desktop = candidate->desk_head; desktop != NULL;
 		     desktop = desktop->next) {
 			if (strcmp(server->overview.filter, "current-desktop") == 0 &&
-			    desktop != candidate->desk) {
+			    !shale_desktop_shown(desktop)) {
 				continue;
 			}
 			ctx.desktop = desktop;

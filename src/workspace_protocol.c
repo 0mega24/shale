@@ -154,7 +154,8 @@ static void update(void *data) {
 			wlr_ext_workspace_handle_v1_set_group(entry->handle, group->handle);
 			wlr_ext_workspace_handle_v1_set_name(entry->handle, d->name);
 			wlr_ext_workspace_handle_v1_set_coordinates(entry->handle, &index, 1);
-			wlr_ext_workspace_handle_v1_set_active(entry->handle, m->desk == d);
+			wlr_ext_workspace_handle_v1_set_active(entry->handle,
+							       shale_desktop_shown(d));
 			wlr_ext_workspace_handle_v1_set_urgent(entry->handle,
 							       urgent(state->server, d));
 		}

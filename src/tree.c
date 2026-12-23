@@ -799,7 +799,7 @@ void shale_tree_remove_toplevel(struct shale_server *server, struct shale_toplev
 
 	emit_node_remove(server, d, removed_id);
 	shale_tree_relayout_monitor(server, d->monitor);
-	if (removed_focus && d->monitor != NULL && d->monitor->desk == d) {
+	if (removed_focus && shale_desktop_shown(d)) {
 		/* Windows that never had focus are not in the history. */
 		struct shale_toplevel *target = shale_focus_history(server, d, toplevel, false);
 		if (target == NULL) {
@@ -981,7 +981,7 @@ bool shale_tree_split_leaf_even(struct shale_server *server, enum shale_dir dir,
 }
 
 bool shale_node_drawn(const struct shale_desktop *d, const struct shale_node *n) {
-	return d != NULL && shale_monitor_live(d->monitor) && d->monitor->desk == d &&
+	return shale_desktop_shown(d) && shale_monitor_live(d->monitor) &&
 	       !(n->flags & NODE_FLAG_HIDDEN);
 }
 

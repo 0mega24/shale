@@ -1276,6 +1276,10 @@ void shale_monitor_keep_reachable(struct shale_server *server, const struct shal
 				  struct wlr_box *box);
 struct shale_monitor *shale_toplevel_monitor(struct shale_server *server,
 					     struct shale_toplevel *toplevel);
+/* A screen shows it now. Do not compare with monitor->desk, which is where a new window goes. */
+bool shale_desktop_shown(const struct shale_desktop *d);
+/* The shown desktop at the point, or NULL. */
+struct shale_desktop *shale_desktop_at(struct shale_server *server, double lx, double ly);
 struct wlr_box shale_desktop_layout_rect(struct shale_desktop *d);
 struct wlr_box shale_monitor_content_rect(struct shale_monitor *m);
 struct wlr_box shale_desktop_full_rect(struct shale_desktop *d);
