@@ -389,9 +389,9 @@
   },
   {
    "key": "monitor.primary",
-   "type": "string",
+   "type": "list",
    "default": "",
-   "help": "Primary monitor by name, connector or `MAKE:MODEL:SERIAL`; empty or absent means the top-left monitor (position order). Mirrors are never primary. When shale starts it is also the first `wl_output`, which some programs take for fullscreen"
+   "help": "Primary monitor, the best one first, each by name, connector or `MAKE:MODEL:SERIAL`: `{\"desk\", \"laptop\"}`, and over IPC `\"desk; laptop\"`. The first connected one is primary. When none is connected, or without a list, it is the top-left monitor (position order). A monitor that sleeps stays primary, a mirror never is. When shale starts it is also the first `wl_output`, which some programs take for fullscreen"
   },
   {
    "key": "move_step",

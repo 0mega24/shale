@@ -39,6 +39,7 @@ let
       # shale --check-config reads the curve.
       curve = types.str;
       string = types.str;
+      list = types.listOf (types.strMatching "[^;]+");
     }
     .${s.type};
 

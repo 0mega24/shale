@@ -12,6 +12,7 @@
  * their fallback. */
 enum config_type {
 	CONFIG_STRING,
+	CONFIG_LIST, /* names with ';' between them: a vendor can have a comma in its name */
 	CONFIG_INT,
 	CONFIG_DOUBLE,
 	CONFIG_BOOL,
@@ -153,7 +154,7 @@ static const struct default_kv defaults[] = {
     {"pointer_move_preview_duration_ms", "120", CONFIG_INT},
     {"move_step", "20", CONFIG_INT},
     {"xwayland.enabled", "true", CONFIG_BOOL},
-    {"monitor.primary", "", CONFIG_STRING},
+    {"monitor.primary", "", CONFIG_LIST},
     {"idle.dim_color", "#00000090", CONFIG_COLOR},
     {"idle.fade_duration_ms", "500", CONFIG_INT},
     {"idle.power_fade_duration_ms", "500", CONFIG_INT},
@@ -278,6 +279,25 @@ static const struct number_range *lookup_range(const char *key, enum config_type
 	return type == CONFIG_INT ? &natural : NULL;
 }
 
+bool shale_config_is_list(const char *key) {
+	enum config_type type;
+	return lookup_type(key, &type) && type == CONFIG_LIST;
+}
+
+bool shale_config_list_next(const char **list, char *name, size_t size) {
+	if (*list == NULL) {
+		return false;
+	}
+	const char *start = *list + strspn(*list, " ");
+	size_t length = strcspn(start, ";");
+	*list = start[length] == ';' ? start + length + 1 : NULL;
+	while (length > 0 && start[length - 1] == ' ') {
+		length--;
+	}
+	snprintf(name, size, "%.*s", (int)length, start);
+	return true;
+}
+
 static bool is_hex_digits(const char *s, size_t n) {
 	for (size_t i = 0; i < n; i++) {
 		if (!((s[i] >= '0' && s[i] <= '9') || (s[i] >= 'a' && s[i] <= 'f') ||
@@ -294,6 +314,16 @@ static bool value_fits(enum config_type type, const char *value) {
 	case CONFIG_STRING:
 	case CONFIG_CHOICE: /* check_choice has its words */
 		return true;
+	case CONFIG_LIST: {
+		char name[SHALE_MONITOR_IDENTITY_SIZE];
+		for (const char *rest = value[0] != '\0' ? value : NULL;
+		     shale_config_list_next(&rest, name, sizeof(name));) {
+			if (name[0] == '\0') {
+				return false;
+			}
+		}
+		return true;
+	}
 	case CONFIG_INT: {
 		if (value[0] == '\0') {
 			return true;
@@ -609,6 +639,9 @@ void shale_config_applied(struct shale_server *server, const char *key) {
 	}
 	if (key == NULL || strncmp(key, "underscan.", 10) == 0) {
 		shale_layer_configure_all(server);
+	}
+	if (key != NULL && strcmp(key, "monitor.primary") == 0) {
+		shale_placement_update(server); /* a reload does it itself */
 	}
 	if (key == NULL || strncmp(key, "zoom.", 5) == 0) {
 		shale_zoom_configure(server);

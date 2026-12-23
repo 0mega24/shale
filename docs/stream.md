@@ -97,7 +97,7 @@ A box is `{"x","y","width","height"}` in the logical pixels of the whole layout.
 | `connected` | `false` for a monitor that is unplugged, disabled or a mirror while a subspace waits for it. It keeps the values of the last time. Without such a subspace the monitor leaves the stream |
 | `on` | `false` while it is dark, by `idle()` or an output-power client. It is then still `connected`, with its subspaces and windows. Also `false` for one that is not `connected`. It changes at the end of the fade to black, and at the start of the one back |
 | `stack` | the ids of the windows that it shows, the front one first, in the order in which a click finds them. With the box of each window a client knows which one is at a point. A window that starts to hide leaves it at once. Popups, panels and the menus of X11 are not in it |
-| `primary` | the one that `monitor.primary` names, or else the top-left one. A monitor that sleeps stays the primary |
+| `primary` | the first connected one of the list in `monitor.primary`, or else the top-left one. A monitor that sleeps stays the primary |
 | `box`, `area` | the whole monitor, and the part without the underscan |
 | `scale`, `transform` | such as `1.25`, and `normal`, `90`, `flipped-90` |
 | `vrr` | the variable refresh rate: `supported`, the `setting` (`off`, `on`, `fullscreen`) and whether it is `active` now |

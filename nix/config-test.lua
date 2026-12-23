@@ -20,6 +20,10 @@ config({
   ["focused_border_color"] = "#112233",
   ["keyboard.layout"] = "us",
   ["mirror.HDMI-A-1"] = "primary",
+  ["monitor.primary"] = {
+    "desk",
+    "laptop"
+  },
   ["scratchpad.profile_notes"] = "sh -c \"echo 'a\\\\b' ]]\"",
   ["window_gap"] = 8
 })

@@ -271,7 +271,7 @@ def main():
         try_all(stage, 'open', None)
         locker = lock_in_a_hold(stage)
         try_all(stage, 'locked', LOCK)
-        assert 'key - 30 1' in locker.events, locker.events
+        assert 'key HEADLESS-1 30 1' in locker.events, locker.events
         locker.kill()
         try_all(stage, 'the lock client died', BLACK)
         locker = lock(stage)

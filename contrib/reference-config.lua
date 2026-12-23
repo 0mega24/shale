@@ -190,7 +190,7 @@ config({
     ["layout.min_window_width_ratio"] = 0.10,
 
     -- monitor
-    -- monitor name: Primary monitor by name, connector or `MAKE:MODEL:SERIAL`; empty or absent means the top-left monitor (position order). Mirrors are never primary. When shale starts it is also the first `wl_output`, which some programs take for fullscreen
+    -- list of monitors: Primary monitor, the best one first, each by name, connector or `MAKE:MODEL:SERIAL`: `{"desk", "laptop"}`, and over IPC `"desk; laptop"`. The first connected one is primary. When none is connected, or without a list, it is the top-left monitor (position order). A monitor that sleeps stays primary, a mirror never is. When shale starts it is also the first `wl_output`, which some programs take for fullscreen
     ["monitor.primary"] = "",
 
     -- navigation

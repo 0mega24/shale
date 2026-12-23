@@ -36,6 +36,10 @@ pcall(os.exit) config("window_gap_inner", 4) --> os.exit would end the session =
 config("no_such.key", 5) --> config: unknown config key 'no_such.key'
 config{["no_such.key"]=1, ["window_gap_inner"]=4} --> config: unknown config key 'no_such.key' ==> window_gap_inner=4
 config("window_gap", {}) --> config: window_gap has an unsupported value type
+config("monitor.primary", {"a", 1}) --> config: monitor.primary must be a list of names, without a ';'
+config("monitor.primary", {"a;b"}) --> config: monitor.primary must be a list of names, without a ';'
+config("monitor.primary", {x="a"}) --> config: monitor.primary must be a list of names
+config("monitor.primary", {"a", ""}) --> config: invalid value 'a; ' for monitor.primary
 config("border_width", "banana") --> config: invalid value 'banana' for border_width
 config("border_width", "5px") --> config: invalid value '5px' for border_width
 config("border_width", "99999999999") --> config: invalid value '99999999999' for border_width

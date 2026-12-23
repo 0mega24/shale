@@ -51,6 +51,10 @@ let
       blur.enabled = true;
       focused_border_color = "#112233";
       keyboard.layout = "us";
+      monitor.primary = [
+        "desk"
+        "laptop"
+      ];
     };
     scopes.desk.window_gap = 12;
     inputs."type:touchpad" = {

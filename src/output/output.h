@@ -301,9 +301,11 @@ void shale_subspace_set_current(struct shale_server *server, struct shale_subspa
 void shale_monitor_set_rect(struct shale_server *server, struct shale_monitor *m,
 			    struct wlr_box rect);
 const char *shale_monitor_connector(struct shale_monitor *m);
-/* The primary monitor: `monitor.primary` names it by name, connector or
- * EDID identity; otherwise the top-left enabled monitor. */
+/* The first connected one of the list in monitor.primary, or NULL. */
+struct shale_monitor *shale_listed_primary(struct shale_server *server);
+/* That one, else the top-left one. */
 struct shale_monitor *shale_primary_monitor(struct shale_server *server);
+void shale_monitor_make_primary(struct shale_server *server, struct shale_monitor *m);
 bool shale_monitor_matches_name(struct shale_monitor *m, const char *name);
 struct shale_monitor *shale_monitor_find(struct shale_server *server, const char *name);
 struct shale_monitor_identity shale_monitor_identity_parts(struct shale_monitor *m);

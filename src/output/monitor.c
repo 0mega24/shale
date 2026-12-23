@@ -702,21 +702,52 @@ struct shale_monitor *shale_monitor_find(struct shale_server *server, const char
 	return NULL;
 }
 
-struct shale_monitor *shale_primary_monitor(struct shale_server *server) {
-	const char *want = shale_config_get(server, "monitor.primary");
-	struct shale_monitor *first = NULL;
-	for (struct shale_monitor *m = server->mon_head; m != NULL; m = m->next) {
-		if (m->output == NULL) { /* also a mirror and a disabled one */
-			continue;
-		}
-		if (shale_monitor_matches_name(m, want)) {
-			return m;
-		}
-		if (first == NULL) {
-			first = m;
+struct shale_monitor *shale_listed_primary(struct shale_server *server) {
+	const char *list = shale_config_get(server, "monitor.primary");
+	char name[SHALE_MONITOR_IDENTITY_SIZE];
+	while (shale_config_list_next(&list, name, sizeof(name))) {
+		for (struct shale_monitor *m = server->mon_head; m != NULL; m = m->next) {
+			if (m->output != NULL && shale_monitor_matches_name(m, name)) {
+				return m;
+			}
 		}
 	}
-	return first;
+	return NULL;
+}
+
+struct shale_monitor *shale_primary_monitor(struct shale_server *server) {
+	struct shale_monitor *m = shale_listed_primary(server);
+	if (m != NULL) {
+		return m;
+	}
+	m = server->mon_head;
+	while (m != NULL && m->output == NULL) { /* also a mirror and a disabled one */
+		m = m->next;
+	}
+	return m;
+}
+
+/* It comes first in the list, and is there once. What no longer fits falls off the end. */
+void shale_monitor_make_primary(struct shale_server *server, struct shale_monitor *m) {
+	char list[sizeof(((struct shale_config_entry *)NULL)->value)];
+	char name[SHALE_MONITOR_IDENTITY_SIZE];
+	shale_monitor_identity_string(m, list, sizeof(list));
+	if (strchr(list, ';') != NULL) {
+		snprintf(list, sizeof(list), "%s", shale_monitor_connector(m));
+	}
+	const char *old = shale_config_get(server, "monitor.primary");
+	while (shale_config_list_next(&old, name, sizeof(name))) {
+		size_t length = strlen(list);
+		if (name[0] == '\0' || shale_monitor_matches_name(m, name)) {
+			continue;
+		}
+		size_t room = sizeof(list) - length;
+		if ((size_t)snprintf(list + length, room, "; %s", name) >= room) {
+			list[length] = '\0';
+		}
+	}
+	shale_config_set(server, "monitor.primary", list);
+	shale_placement_update(server);
 }
 
 const char *shale_monitor_connector(struct shale_monitor *m) {
