@@ -877,6 +877,7 @@ void shale_tree_remove_floating_toplevel(struct shale_server *server,
 
 void shale_tree_insert_receptacle(struct shale_server *server) {
 	struct shale_node *n = shale_make_node(server);
+	n->accepts_next_client = true;
 	insert_node_into_tree(server, shale_focused_desktop(server), n);
 }
 

@@ -20,7 +20,7 @@ NODE = [
     ('selectors', f'{ABC}; node b -f; says b query -N -n focused; says b query -N -n focused.window; says b query -N -n focused.tiled; '
      'says b query -N -n focused.leaf.!hidden; says b query -N -m focused -d focused -n focused; says c query -N -n last; '
      'says c query -N -n newest; says c query -N -n newest.local; says c query -N -n next; says a query -N -n prev; '
-     'says a query -N -n west; says a query -N -n biggest; refused no_such_node query -T -n focused.floating; '
+     'says a query -N -n west; says c query -N -n south; says a query -N -n biggest; refused no_such_node query -T -n focused.floating; '
      'refused no_such_node query -T -n focused.!leaf; refused no_such_node query -T -n focused.~tiled; '
      'refused no_such_node query -T -n east; refused no_matching_node_to_focus node -f east'),
     ('filters', 'open a; ' + '; '.join(f'refused no_such_node query -T -n newest.{flag}; node a -g {flag}=on; says a query -N -n newest.{flag}; '
@@ -39,7 +39,7 @@ NODE = [
      'tree (c/0.7/b)|a; node root -F horizontal; node root -F vertical; tree a|(b/0.3/c); '
      'node root -B; tree a|0.33|(b/c); node root -E; tree a|(b/c)'),
     ('circulate', f'{ABC}; node -C forward; tree c|(a/b); node -C backward; tree a|(b/c)'),
-    ('an empty cell', 'open a; node -i; tree a|.; says a query -N -n newest.window'),
+    ('an empty cell', 'open a; node -i; tree a|.; says a query -N -n newest.window; open b; tree a|b'),
     ('--split', 'open a; node --split east 3; tree a|0.33|(.|.); open b; tree a|0.33|(b|.); node b --split south 2; tree a|0.33|((b/.)|.)'),
     ('swap', f'{ABC}; node a -s c; tree c|(b/a); focus a; node b -g marked=on; node b -s c; flags b marked; flags c'),
     ('to a node', f'{ABC}; node a -n c; tree b/(c|a)'),
