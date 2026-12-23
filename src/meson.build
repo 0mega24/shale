@@ -39,6 +39,7 @@ shale_lib_sources = files(
   'input_devices.c',
   'seat.c',
   'touch.c',
+  'triggers.c',
   'tablet.c',
   'monitor.c',
   'monitor_profile.c',

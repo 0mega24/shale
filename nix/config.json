@@ -611,7 +611,7 @@
    "key": "pointer_modifier",
    "type": "choice",
    "default": "super",
-   "help": "`super`/`hyper`/`mod4`, `alt`/`mod1`, `ctrl`/`control`, `shift`, `mod3` or `mod5`",
+   "help": "`super`/`hyper`/`mod4`, `alt`/`mod1`, `ctrl`/`control`, `shift`, `mod3` or `mod5`. A bind of the same button wins over `pointer_action1/2/3`",
    "choices": [
     "super",
     "hyper",

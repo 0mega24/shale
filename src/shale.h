@@ -558,6 +558,18 @@ struct shale_hkd_state {
 	struct shale_binding *repeat_binding;
 };
 
+/* What bindings have of a scroll on one axis. */
+struct shale_trigger_scroll {
+	xkb_keysym_t sym;
+	double sum; /* moved since the last step */
+	bool taken; /* a finger movement that no window gets the rest of */
+};
+
+struct shale_triggers {
+	uint32_t buttons; /* held, and no window got the press: bits from BTN_LEFT */
+	struct shale_trigger_scroll scroll[2];
+};
+
 struct shale_move_chord {
 	bool active;
 	uint32_t node_id; /* window being moved */
@@ -847,6 +859,7 @@ struct shale_server {
 
 	enum shale_cursor_mode cursor_mode;
 	xkb_keysym_t suppress_grab_release;
+	struct shale_triggers triggers;
 	uint32_t resize_edges;
 	struct shale_toplevel *focused_toplevel;
 
@@ -1917,6 +1930,18 @@ void shale_binding_chord_text(const struct shale_binding *b, int index, char tex
 bool shale_bindings_handle_key(struct shale_server *server, uint32_t modifiers, xkb_keysym_t keysym,
 			       bool released, bool *out_replay);
 void shale_bindings_stop_repeat(struct shale_server *server);
+bool shale_bindings_want(struct shale_server *server, uint32_t modifiers, xkb_keysym_t keysym);
+void shale_bindings_run_switch(struct shale_server *server, xkb_keysym_t keysym);
+
+/* triggers.c: XKB_KEY_NoSymbol when the name is none. */
+xkb_keysym_t shale_trigger_from_name(const char *name);
+bool shale_trigger_has_release(xkb_keysym_t sym);
+bool shale_trigger_is_switch(xkb_keysym_t sym);
+/* True when a binding took the event, so no window gets it. */
+bool shale_trigger_button(struct shale_server *server,
+			  const struct wlr_pointer_button_event *event);
+bool shale_trigger_axis(struct shale_server *server, const struct wlr_pointer_axis_event *event);
+void shale_trigger_new_switch(struct shale_server *server, struct wlr_input_device *input);
 
 bool shale_move_chord_begin(struct shale_server *server, struct shale_toplevel *toplevel,
 			    int first_dir, char *err, size_t errlen);

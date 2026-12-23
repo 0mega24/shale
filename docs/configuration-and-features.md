@@ -214,7 +214,7 @@ name that is no monitor, desktop or role. `shale.monitors()` returns an empty li
 
 | API | Accepted form | Effect |
 | --- | --- | --- |
-| `bind` | `bind(combo, shell_command or function[, {repeat_delay_ms=N, repeat_interval_ms=N, repeats=false}])` | Adds a key binding that starts a shell command, or calls a [Lua function](#functions). Chords may use `;` one-shot or `:` locked chains, `@` release, and `~` replay prefixes. A repeat field left out inherits the global `bindings.repeat_*` value when the key fires; `repeats=false` (or `repeat_delay_ms=0`) disables repeat for this binding. A negative, non-integer or unknown option is skipped and the key still works. |
+| `bind` | `bind(combo, shell_command or function[, {repeat_delay_ms=N, repeat_interval_ms=N, repeats=false}])` | Binds a key, a mouse button, a scroll, the lid or tablet mode ([names](ipc.md)) to a shell command or a [Lua function](#functions). Chords may use `;` one-shot or `:` locked chains, `@` release, and `~` replay prefixes. A repeat field left out inherits the global `bindings.repeat_*` value when the key fires; `repeats=false` (or `repeat_delay_ms=0`) disables repeat for this binding. A negative, non-integer or unknown option is skipped and the key still works. |
 | `on` | `on(kind, function(new, old) ... end)` | Calls the function after each change of a `screen`, `workspace`, `section`, `window`, the `focus` or the `session`: [hooks](#hooks). |
 | `plugin` | `plugin(name[, {option=value, ...}])` | Runs the folder `plugins/<name>` with the options: [plugins](#plugins). |
 | `rule` | `rule(pattern, {key=value, ...})` | Adds a window/layer rule. String, number, and boolean values are accepted. |
@@ -460,7 +460,7 @@ Ranges are still applied by the consumer through clamping.
 | `focus_follows_pointer` | boolean | `false` | The pointer gives keyboard focus to a window it enters |
 | `pointer_follows_focus` | boolean | `false` | A keyboard focus change moves the pointer to the center of the focused window |
 | `pointer_follows_monitor` | boolean | `false` | A monitor focus change moves the pointer to the center of that monitor |
-| `pointer_modifier` | enum | `super` | `super`/`hyper`/`mod4`, `alt`/`mod1`, `ctrl`/`control`, `shift`, `mod3` or `mod5` |
+| `pointer_modifier` | enum | `super` | `super`/`hyper`/`mod4`, `alt`/`mod1`, `ctrl`/`control`, `shift`, `mod3` or `mod5`. A bind of the same button wins over `pointer_action1/2/3` |
 | `pointer_action1` | enum | `move` | Modifier + button 1: `move`, `resize_side`, `resize_corner`, or `focus`/`none` for a plain click |
 | `pointer_action2` | enum | `resize_side` | Modifier + button 2, the same words |
 | `pointer_action3` | enum | `resize_corner` | Modifier + button 3, the same words |
