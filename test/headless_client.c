@@ -69,10 +69,15 @@ static const struct xdg_surface_listener xdg_surface_listener = {
 static void xdg_toplevel_handle_configure(void *data, struct xdg_toplevel *xdg_toplevel,
 					  int32_t width, int32_t height, struct wl_array *states) {
 	/* NOLINTEND(bugprone-easily-swappable-parameters) */
-	(void)data;
 	(void)xdg_toplevel;
-	configured_width = width;
-	configured_height = height;
+	int *child_size = data;
+	if (child_size != NULL) {
+		child_size[0] = width;
+		child_size[1] = height;
+	} else {
+		configured_width = width;
+		configured_height = height;
+	}
 	bool now = false;
 	uint32_t *state;
 	wl_array_for_each(state, states) {
@@ -450,17 +455,25 @@ int main(void) {
 		}
 	}
 	struct wl_buffer *buffer = make_buffer(buffer_width, buffer_height);
-	wl_surface_attach(surface, buffer, 0, 0);
-	wl_surface_damage(surface, 0, 0, 100, 100);
-	wl_surface_commit(surface);
+	if (pointer_action != NULL) {
+		resizing_surface = surface;
+		resizing_xdg = xdg_surface;
+		resizing_toplevel = toplevel;
+		if (configured_width <= 0 || configured_height <= 0) { /* its own choice */
+			configured_width = buffer_width;
+			configured_height = buffer_height;
+		}
+		draw_configured_size();
+	} else {
+		wl_surface_attach(surface, buffer, 0, 0);
+		wl_surface_damage(surface, 0, 0, 100, 100);
+		wl_surface_commit(surface);
+	}
 	wl_display_roundtrip(display);
 
 	printf("mapped\n");
 	fflush(stdout);
 	if (pointer_action != NULL) {
-		resizing_surface = surface;
-		resizing_xdg = xdg_surface;
-		resizing_toplevel = toplevel;
 		draw_configured_size();
 		if (strcmp(pointer_action, "lock") == 0) {
 			zwp_locked_pointer_v1_add_listener(
@@ -628,7 +641,8 @@ int main(void) {
 	struct wl_surface *child_surface = NULL;
 	struct wl_buffer *child_buffer = NULL;
 	/* When the child gets its parent: 1 before its map, "late" after it, "answered" after it
-	 * drew at the size of its tile, "wait" when a byte comes on stdin after that. */
+	 * drew at the size of its tile, "wait" when a byte comes on stdin after that. "fits" is
+	 * late, and its first frame has the size of its tile, until it may choose. */
 	const char *child = getenv("SHALE_HEADLESS_CHILD");
 	if (child != NULL) {
 		child_surface = wl_compositor_create_surface(compositor);
@@ -636,11 +650,13 @@ int main(void) {
 		xdg_surface_add_listener(child_xdg_surface, &xdg_surface_listener,
 					 &child_configured);
 		child_toplevel = xdg_surface_get_toplevel(child_xdg_surface);
-		xdg_toplevel_add_listener(child_toplevel, &xdg_toplevel_listener, NULL);
+		static int child_size[2];
+		xdg_toplevel_add_listener(child_toplevel, &xdg_toplevel_listener, child_size);
+		bool fits = strcmp(child, "fits") == 0;
 		xdg_toplevel_set_title(child_toplevel, "shale-contract-test-child");
 		bool waits = strcmp(child, "wait") == 0;
 		bool answers = waits || strcmp(child, "answered") == 0;
-		if (!answers && strcmp(child, "late") != 0) {
+		if (!answers && !fits && strcmp(child, "late") != 0) {
 			xdg_toplevel_set_parent(child_toplevel, toplevel);
 		}
 
@@ -651,7 +667,9 @@ int main(void) {
 		}
 
 		child_buffer = make_buffer(80, 60);
-		wl_surface_attach(child_surface, child_buffer, 0, 0);
+		wl_surface_attach(child_surface,
+				  fits ? make_buffer(child_size[0], child_size[1]) : child_buffer,
+				  0, 0);
 		wl_surface_damage(child_surface, 0, 0, 80, 60);
 		/* Before the commit: the configure after it can come in any later roundtrip. */
 		child_configured = false;
@@ -672,6 +690,15 @@ int main(void) {
 		}
 		xdg_toplevel_set_parent(child_toplevel, toplevel);
 		wl_display_roundtrip(display);
+		if (fits) {
+			while (child_size[0] != 0) {
+				wl_display_dispatch(display);
+			}
+			wl_surface_attach(child_surface, child_buffer, 0, 0);
+			wl_surface_damage(child_surface, 0, 0, 80, 60);
+			wl_surface_commit(child_surface);
+			wl_display_roundtrip(display);
+		}
 
 		printf("child-mapped\n");
 		fflush(stdout);

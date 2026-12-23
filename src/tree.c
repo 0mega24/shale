@@ -610,77 +610,53 @@ static struct shale_node *insertion_leaf(struct shale_desktop *d) {
 	return owner != NULL ? owner : d->focus;
 }
 
+/* Puts the new split c in the place of f, with f and the new leaf n in it, n on the side dir. */
+void shale_tree_split(struct shale_desktop *d, struct shale_node *f, struct shale_node *c,
+		      struct shale_node *n, enum shale_dir dir) {
+	replace_node(d, f, c);
+	c->split_type = TYPE_HORIZONTAL;
+	if (dir == DIR_WEST || dir == DIR_EAST) {
+		c->split_type = TYPE_VERTICAL;
+	}
+	c->first_child = f;
+	c->second_child = n;
+	if (dir == DIR_WEST || dir == DIR_NORTH) {
+		c->first_child = n;
+		c->second_child = f;
+	}
+	f->parent = c;
+	n->parent = c;
+}
+
+/* The side of f that the next window gets. */
+static enum shale_dir insertion_side(struct shale_node *f) {
+	if (f->presel != NULL) {
+		return f->presel->split_dir;
+	}
+	if (f->rectangle.width >= f->rectangle.height) {
+		return DIR_EAST;
+	}
+	return DIR_SOUTH;
+}
+
 static void insert_node_into_tree(struct shale_server *server, struct shale_desktop *d,
 				  struct shale_node *n) {
 	struct shale_node *f = insertion_leaf(d);
 	if (f == NULL) {
 		f = d->root;
 	}
-
 	if (f == NULL) {
 		d->root = n;
 	} else {
 		struct shale_node *c = shale_make_node(server);
-		bool preselected = f->presel != NULL;
-		enum shale_dir dir = DIR_EAST;
-		if (preselected) {
+		enum shale_dir side = insertion_side(f);
+		if (f->presel != NULL) {
 			c->split_ratio = f->presel->split_ratio;
-			dir = f->presel->split_dir;
 			/* This can free the parent of f, so it comes before the links are read. */
 			shale_presel_free(server, f);
 		}
-		struct shale_node *p = f->parent;
-		bool f_was_first_child = shale_is_first_child(f);
-
-		n->parent = c;
-		f->parent = c;
-		c->parent = p;
-
-		if (preselected) {
-			switch (dir) {
-			case DIR_WEST:
-				c->split_type = TYPE_VERTICAL;
-				c->first_child = n;
-				c->second_child = f;
-				break;
-			case DIR_EAST:
-				c->split_type = TYPE_VERTICAL;
-				c->first_child = f;
-				c->second_child = n;
-				break;
-			case DIR_NORTH:
-				c->split_type = TYPE_HORIZONTAL;
-				c->first_child = n;
-				c->second_child = f;
-				break;
-			case DIR_SOUTH:
-			default:
-				c->split_type = TYPE_HORIZONTAL;
-				c->first_child = f;
-				c->second_child = n;
-				break;
-			}
-		} else {
-			if (f->rectangle.width >= f->rectangle.height) {
-				c->split_type = TYPE_VERTICAL;
-			} else {
-				c->split_type = TYPE_HORIZONTAL;
-			}
-			c->first_child = f;
-			c->second_child = n;
-		}
-
-		if (p != NULL) {
-			if (f_was_first_child) {
-				p->first_child = c;
-			} else {
-				p->second_child = c;
-			}
-		} else {
-			d->root = c;
-		}
+		shale_tree_split(d, f, c, n, side);
 	}
-
 	d->focus = n;
 	shale_tree_relayout_monitor(server, d->monitor);
 }
@@ -695,56 +671,96 @@ static void release_receptacle(struct shale_server *server, struct shale_desktop
 	}
 }
 
+enum next_place { PLACE_FILL, PLACE_SPLIT, PLACE_FLOAT };
+
+/* Where the next window of d goes: into the empty *leaf, beside *leaf (NULL: the root), or nowhere.
+ */
+static enum next_place next_place(struct shale_server *server, struct shale_desktop *d,
+				  struct shale_node **leaf) {
+	struct shale_node *f = insertion_leaf(d);
+	*leaf = first_accepting_empty_leaf(d);
+	if (f != NULL && f->presel != NULL && f->presel->receptacle != NULL) {
+		*leaf = f->presel->receptacle;
+	} else if (*leaf == NULL && f != NULL && f->client == NULL &&
+		   shale_first_extrema(d->root) == f && shale_second_extrema(d->root) == f) {
+		*leaf = f;
+	}
+	if (*leaf != NULL) {
+		return PLACE_FILL;
+	}
+	*leaf = f;
+	if (f != NULL && !node_has_split_room(server, d, insertion_split_type(f), f, 2)) {
+		*leaf = first_splittable_leaf(server, d, insertion_split_type(f));
+		if (*leaf == NULL) {
+			return PLACE_FLOAT;
+		}
+	}
+	return PLACE_SPLIT;
+}
+
+struct wlr_box shale_tree_next_box(struct shale_server *server, struct shale_toplevel *toplevel,
+				   struct shale_desktop *d, unsigned int flags) {
+	struct shale_node *f;
+	enum next_place kind = next_place(server, d, &f);
+	if (kind == PLACE_FLOAT) {
+		return box_inset(default_floating_box(server, toplevel, d),
+				 shale_desktop_border_width(server, d));
+	}
+	struct shale_node window = {.client = toplevel, .flags = flags};
+	struct shale_node split = {.split_ratio =
+				       shale_config_get_double(server, "split_ratio", 0.5)};
+	struct shale_node *put = &window;
+	if (f == NULL) {
+		f = d->root;
+	}
+	/* The window is in the tree only while its box is calculated. */
+	toplevel->node = &window;
+	if (f == NULL) {
+		d->root = &window;
+	} else if (kind == PLACE_FILL) {
+		replace_node(d, f, &window);
+	} else {
+		if (f->presel != NULL) {
+			split.split_ratio = f->presel->split_ratio;
+		}
+		shale_tree_split(d, f, &split, &window, insertion_side(f));
+		put = &split;
+	}
+	struct wlr_box box = shale_layout_box_of(server, d, &window);
+	box = box_inset(box, shale_toplevel_border_width(toplevel));
+	if (f == NULL) {
+		d->root = NULL;
+	} else {
+		replace_node(d, put, f);
+	}
+	toplevel->node = NULL;
+	return box;
+}
+
 void shale_tree_insert_toplevel_on_desktop(struct shale_server *server,
 					   struct shale_toplevel *toplevel,
 					   struct shale_desktop *d) {
-	struct shale_node *f = insertion_leaf(d);
-
-	if (f != NULL && f->presel != NULL && f->presel->receptacle != NULL) {
-		struct shale_node *ghost = f->presel->receptacle;
-		f->presel->receptacle = NULL;
-		shale_presel_free(server, f);
-
-		ghost->client = toplevel;
-		toplevel->node = ghost;
-		d->focus = ghost;
+	struct shale_node *leaf;
+	switch (next_place(server, d, &leaf)) {
+	case PLACE_FILL:
+		release_receptacle(server, d, leaf);
+		shale_feedback_apply(&leaf->queued, SHALE_RECTS_DESTROY);
+		leaf->client = toplevel;
+		leaf->accepts_next_client = false;
+		toplevel->node = leaf;
+		d->focus = leaf;
 		shale_tree_relayout_monitor(server, d->monitor);
-		emit_node_add(server, d, ghost);
+		emit_node_add(server, d, leaf);
 		return;
-	}
-
-	struct shale_node *slot = first_accepting_empty_leaf(d);
-	if (slot != NULL) {
-		release_receptacle(server, d, slot);
-		shale_feedback_apply(&slot->queued, SHALE_RECTS_DESTROY);
-		slot->client = toplevel;
-		slot->accepts_next_client = false;
-		toplevel->node = slot;
-		d->focus = slot;
-		shale_tree_relayout_monitor(server, d->monitor);
-		emit_node_add(server, d, slot);
+	case PLACE_FLOAT:
+		insert_floating_toplevel_on_desktop(server, toplevel, d);
 		return;
+	case PLACE_SPLIT:
+		break;
 	}
-
-	if (f != NULL && f->client == NULL && shale_first_extrema(d->root) == f &&
-	    shale_second_extrema(d->root) == f) {
-		f->client = toplevel;
-		toplevel->node = f;
-		shale_tree_relayout_monitor(server, d->monitor);
-		emit_node_add(server, d, f);
-		return;
+	if (leaf != insertion_leaf(d)) {
+		d->focus = leaf;
 	}
-
-	if (f != NULL && !node_has_split_room(server, d, insertion_split_type(f), f, 2)) {
-		struct shale_node *s = first_splittable_leaf(server, d, insertion_split_type(f));
-		if (s != NULL) {
-			d->focus = s;
-		} else {
-			insert_floating_toplevel_on_desktop(server, toplevel, d);
-			return;
-		}
-	}
-
 	struct shale_node *n = shale_make_node(server);
 	n->client = toplevel;
 	toplevel->node = n;

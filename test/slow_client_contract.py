@@ -3,6 +3,7 @@
 client whose event buffer is full, and the default of 4096 bytes is full after some seconds of pointer
 motion. The buffer still has a limit: an app that never reads is dropped, so shale's memory is bounded.
 
+A new window draws its first frame at the size of its place, wherever that is (shale-abk6.1).
 A floating window that answers two resizes late keeps the last size.
 One of the user that is larger than the monitor stays so when its client rounds the size.
 One that sets its own size gets it, also when a new state (here the lost focus) is on its way to it.
@@ -16,7 +17,21 @@ from desktop_session import DesktopSession
 
 BUSY, STEP, LIMIT = 10000, 2000, 80000  # motions: 10 s of a 1000 Hz mouse; per command; over 1 MiB
 
-with DesktopSession('config("border_width", 0)\n') as session:
+RULES = '''rule("borderless", {border = false})
+rule("floats", {state = "floating"})
+rule("full", {state = "fullscreen"})
+rule("far", {desktop = "far"})
+'''
+# app: what comes before it opens. Each one opens beside the ones before.
+FIRST_FRAMES = {
+    'alone': [], 'beside': [], 'below': [],
+    'preselected': [('node', '-p', 'west'), ('node', '-o', '0.3')],
+    'overlay': [('config', 'presel_feedback_mode', 'overlay'), ('node', '-p', 'north'), ('node', '-o', '0.7')],
+    'receptacle': [('node', '-i')],
+    'borderless': [], 'floats': [], 'full': [], 'far': [], 'monocle': [('desktop', '-l', 'monocle')],
+}
+
+with DesktopSession('config("border_width", 0)\n' + RULES) as session:
     client, log = session.start([session.env['HEADLESS_CLIENT_BIN']], 'slow',
                                 extra={'SHALE_HEADLESS_APP_ID': 'slow', 'SHALE_HEADLESS_POINTER': 'log'})
 
@@ -94,6 +109,31 @@ with DesktopSession('config("border_width", 0)\n') as session:
     say('tern\n', 'geometry-pattern')
     box = window('desktop-protocol-test')['rectangle']
     assert (box['width'], box['height']) == (320, 200), box
+
+    session.ipc('config', 'border_width', '3')
+    session.ipc('config', 'window_gap', '10')
+    session.ipc('monitor', '-a', 'first-frames', 'far')
+    session.ipc('desktop', '-f', 'first-frames')
+    wrong = []
+    for app, before in FIRST_FRAMES.items():
+        for command in before:
+            session.ipc(*command)
+        _, sizes = session.start([session.env['HEADLESS_CLIENT_BIN']], app, extra={
+            'SHALE_HEADLESS_APP_ID': app, 'SHALE_HEADLESS_POINTER': 'log'})
+        session.wait(lambda: window(app))
+        if app == 'far':
+            session.ipc('desktop', '-f', 'far')
+        time.sleep(.2)  # nothing more may come
+        got = {line for line in sizes.read_text().splitlines() if line.startswith('size ')}
+        if got != {'size {width} {height}'.format(**window(app)['content_size'])} or len(got) != 1:
+            wrong.append(f"{app}: drew {sorted(got)}, and is {window(app)['content_size']}")
+        if app == 'full':
+            session.ipc('node', window(app)['id'], '-c')
+            session.wait(lambda: not window(app))
+        if app == 'far':
+            session.ipc('desktop', '-f', 'first-frames')
+    assert not wrong, '\n'.join(wrong)
+    session.ipc('node', window()['id'], '-f')
 
     os.kill(client.pid, signal.SIGSTOP)
     full = flood(LIMIT)

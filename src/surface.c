@@ -1955,20 +1955,9 @@ static void apply_rule_layer_and_flags(struct shale_toplevel *toplevel) {
 	apply_rule_flag(toplevel, "hidden", NODE_FLAG_HIDDEN);
 }
 
-void shale_toplevel_map(struct shale_toplevel *toplevel) {
-	if (shale_rule_match_state(toplevel->server, toplevel, "scratch")) {
-		shale_scratchpad_add(toplevel->server, toplevel);
-		apply_rule_layer_and_flags(toplevel);
-		return;
-	}
-
-	struct shale_desktop *mapped_from = shale_focused_desktop(toplevel->server);
-	struct shale_desktop *dest = mapped_from;
-	bool floating = shale_rule_match_state(toplevel->server, toplevel, "floating");
-	bool transient = toplevel_is_transient(toplevel) || toplevel_has_fixed_size(toplevel);
-	bool allow_focus = true;
-	bool follow = false;
-	rule_bool(toplevel->server, toplevel, "follow", &follow);
+/* The desktop where the window opens. */
+static struct shale_desktop *map_desktop(struct shale_toplevel *toplevel) {
+	struct shale_desktop *dest = shale_focused_desktop(toplevel->server);
 	char monitor[128];
 	if (shale_rule_match_option(toplevel->server, toplevel, "monitor", monitor,
 				    sizeof(monitor))) {
@@ -1985,14 +1974,71 @@ void shale_toplevel_map(struct shale_toplevel *toplevel) {
 			dest = rule_dest;
 		}
 	}
+	return dest;
+}
+
+/* The first configure has the size of the place that the window will get, so its first frame fits.
+ * A dialog, and a window that shale places by its own size, chooses. */
+static void toplevel_configure_first(struct shale_toplevel *toplevel) {
+	struct shale_server *server = toplevel->server;
+	struct wlr_xdg_toplevel *xdg = toplevel->xdg_toplevel;
+	struct shale_desktop *d = map_desktop(toplevel);
+	struct wlr_box box = {0};
+	bool border = true;
+	rule_bool(server, toplevel, "border", &border);
+	if (d == NULL || shale_rule_match_state(server, toplevel, "scratch") ||
+	    toplevel_is_transient(toplevel) || toplevel_has_fixed_size(toplevel)) {
+		/* box stays empty */
+	} else if (xdg->requested.fullscreen ||
+		   shale_rule_match_state(server, toplevel, "fullscreen")) {
+		box = shale_desktop_full_rect(d);
+		wlr_xdg_toplevel_set_fullscreen(xdg, true);
+	} else if (!shale_rule_match_state(server, toplevel, "floating")) {
+		unsigned int flags = 0;
+		if (!border) {
+			flags = NODE_FLAG_BORDERLESS;
+		}
+		box = shale_tree_next_box(server, toplevel, d, flags);
+		toplevel->last_tiled_edges_sent =
+		    WLR_EDGE_TOP | WLR_EDGE_BOTTOM | WLR_EDGE_LEFT | WLR_EDGE_RIGHT;
+		wlr_xdg_toplevel_set_tiled(xdg, (uint32_t)toplevel->last_tiled_edges_sent);
+	} else if (!xdg->requested.maximized) {
+		box = default_floating_box(server, toplevel, d);
+		if (border) {
+			box = box_inset(box, shale_desktop_border_width(server, d));
+		}
+	}
+	wlr_xdg_toplevel_set_size(xdg, box.width, box.height);
+}
+
+void shale_toplevel_map(struct shale_toplevel *toplevel) {
+	if (shale_rule_match_state(toplevel->server, toplevel, "scratch")) {
+		shale_scratchpad_add(toplevel->server, toplevel);
+		apply_rule_layer_and_flags(toplevel);
+		return;
+	}
+
+	struct shale_desktop *mapped_from = shale_focused_desktop(toplevel->server);
+	struct shale_desktop *dest = map_desktop(toplevel);
+	bool floating = shale_rule_match_state(toplevel->server, toplevel, "floating");
+	bool transient = toplevel_is_transient(toplevel) || toplevel_has_fixed_size(toplevel);
+	bool allow_focus = true;
+	bool follow = false;
+	rule_bool(toplevel->server, toplevel, "follow", &follow);
 	if (dest != mapped_from) {
 		allow_focus = false;
 	}
 	if (transient) {
+		bool had_tile = toplevel->last_tiled_edges_sent != WLR_EDGE_NONE;
 		struct wlr_box box = transient_floating_box(toplevel, dest);
 		if (shale_tree_add_floating_toplevel_on_desktop(toplevel->server, toplevel, dest,
 								box, false)) {
 			toplevel->node->skip_open_animation = true;
+			if (had_tile && toplevel->xdg_toplevel != NULL) {
+				/* It knows only now that it is a dialog: it chooses its size again.
+				 */
+				wlr_xdg_toplevel_set_size(toplevel->xdg_toplevel, 0, 0);
+			}
 		} else {
 			shale_tree_insert_toplevel_on_desktop(toplevel->server, toplevel, dest);
 		}
@@ -2220,8 +2266,11 @@ void shale_toplevel_request_tiled_size(struct shale_toplevel *toplevel, int widt
 	toplevel->last_requested_tiled_h = height;
 	toplevel->last_reasserted_tiled_w = width;
 	toplevel->last_reasserted_tiled_h = height;
+	struct shale_isize drawn;
+	bool fits = toplevel_content_size(toplevel, &drawn) && drawn.width == width &&
+		    drawn.height == height;
 	/* Only the commit of an xdg_toplevel sends the second step: X11 gets the size at once. */
-	if (!changed || toplevel->xdg_toplevel == NULL) {
+	if (!changed || fits || toplevel->xdg_toplevel == NULL) {
 		toplevel->tiled_wiggle_pending = false;
 		shale_toplevel_set_size(toplevel, width, height);
 		return;
@@ -2272,7 +2321,7 @@ static void xdg_toplevel_commit(struct wl_listener *listener, void *data) {
 		    toplevel->xdg_toplevel, WLR_XDG_TOPLEVEL_WM_CAPABILITIES_MAXIMIZE |
 						WLR_XDG_TOPLEVEL_WM_CAPABILITIES_FULLSCREEN |
 						WLR_XDG_TOPLEVEL_WM_CAPABILITIES_MINIMIZE);
-		wlr_xdg_toplevel_set_size(toplevel->xdg_toplevel, 0, 0);
+		toplevel_configure_first(toplevel);
 	} else if (toplevel->node != NULL) {
 		if (toplevel->node->state == NODE_FLOATING && !toplevel->maximized) {
 			resync_floating_box_to_surface_size(toplevel);
@@ -2315,6 +2364,8 @@ static void xdg_toplevel_set_parent(struct wl_listener *listener, void *data) {
 		    fit_box_to_bounds(top->opened.box, shale_desktop_layout_rect(d));
 		shale_tree_float_toplevel(server, top);
 		shale_toplevel_apply_outer_box_immediate(top, box);
+		/* It drew at the size of the tile: it chooses its own, and the box follows. */
+		wlr_xdg_toplevel_set_size(top->xdg_toplevel, 0, 0);
 		shale_border_update(top, shale_toplevel_is_focused(server, top));
 	}
 	shale_foreign_toplevel_update(top);

@@ -7,8 +7,8 @@
 
 if [ -x "${HEADLESS_CLIENT_BIN:-}" ]; then
 	# GTK gives a parent of another process just after the first frame ("late"), or after the window
-	# has the size of its tile ("answered").
-	for child in 1 late answered; do
+	# has the size of its tile ("answered"). One that filled its tile chooses its size again ("fits").
+	for child in 1 late answered fits; do
 		SHALE_HEADLESS_CHILD=$child "$HEADLESS_CLIENT_BIN" >"$CLIENT_LOG3" 2>&1 &
 		CLIENT_PID3=$!
 
