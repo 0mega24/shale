@@ -13,31 +13,30 @@ const char *const shale_lua_monitor_fields[] = {
 
 #define MONITOR_FIELD_COUNT (sizeof(shale_lua_monitor_fields) / sizeof(shale_lua_monitor_fields[0]))
 
-static void stage_monitor_value(struct shale_lua_pending *pending, const char *identity,
-				const struct shale_monitor_profile_value *v) {
-	struct lua_pending_monitor a = {.v = *v};
-	SHALE_STR_COPY(a.identity, identity);
-	STAGE(pending, &pending->monitors, a);
+const struct lua_pending_monitor *shale_lua_find_monitor(const struct shale_lua_pending *set,
+							 const char *identity,
+							 enum shale_monitor_profile_field field) {
+	const struct lua_pending_monitor *m;
+	wl_list_for_each_reverse(m, &set->monitors, link) {
+		if (m->v.field == field && strcmp(m->identity, identity) == 0) {
+			return m;
+		}
+	}
+	return NULL;
 }
 
 void shale_lua_keep_monitor_field(struct shale_lua_pending *pending,
 				  const struct lua_pending_keep *keep) {
-	int field = shale_lua_name_index(shale_lua_monitor_fields, MONITOR_FIELD_COUNT, keep->name);
-	if (field < 0) {
+	int index = shale_lua_name_index(shale_lua_monitor_fields, MONITOR_FIELD_COUNT, keep->name);
+	if (index < 0) {
 		return;
 	}
-	struct lua_pending_monitor *mp;
-	wl_list_for_each(mp, &pending->monitors, link) {
-		if ((int)mp->v.field == field && strcmp(mp->identity, keep->scope) == 0) {
-			return;
-		}
-	}
-	const struct shale_monitor_profile_value *live =
-	    shale_monitor_profile_find(pending->server, keep->scope,
-				       &(struct shale_monitor_profile_value){
-					   .field = (enum shale_monitor_profile_field)field});
-	if (live != NULL) {
-		stage_monitor_value(pending, keep->scope, live);
+	enum shale_monitor_profile_field field = (enum shale_monitor_profile_field)index;
+	const struct lua_pending_monitor *live =
+	    shale_lua_find_monitor(pending->live, keep->scope, field);
+	if (live != NULL && shale_lua_find_monitor(pending, keep->scope, field) == NULL) {
+		struct lua_pending_monitor kept = *live;
+		STAGE(pending, &pending->monitors, kept);
 	}
 }
 
@@ -130,7 +129,10 @@ static int monitor_item(lua_State *L) {
 	case MON_PROFILE_CONFIG:
 		break;
 	}
-	stage_monitor_value(shale_lua_pending_from_registry(L), lua_tostring(L, 1), &v);
+	struct shale_lua_pending *pending = shale_lua_pending_from_registry(L);
+	struct lua_pending_monitor m = {.v = v};
+	SHALE_STR_COPY(m.identity, lua_tostring(L, 1));
+	STAGE(pending, &pending->monitors, m);
 	return 0;
 }
 
@@ -162,21 +164,21 @@ static const char *const role_policies[] = {
 };
 
 void shale_lua_keep_role(struct shale_lua_pending *pending, const struct lua_pending_keep *keep) {
-	const struct shale_monitor_role *live =
-	    shale_monitor_role_find_by_name(pending->server, keep->name);
+	const struct lua_pending_role *r, *live = NULL;
+	wl_list_for_each(r, &pending->live->roles, link) {
+		if (strcmp(r->name, keep->name) == 0) {
+			live = r;
+		}
+	}
 	if (live == NULL) {
 		return;
 	}
-	struct lua_pending_role kept = {.policy = shale_monitor_role_get_policy(live)};
-	SHALE_STR_COPY(kept.name, shale_monitor_role_get_name(live));
-	SHALE_STR_COPY(kept.identity, shale_monitor_role_get_identity(live));
-	SHALE_STR_COPY(kept.fallback_role, shale_monitor_role_get_fallback_role(live));
-	struct lua_pending_role *r;
 	wl_list_for_each(r, &pending->roles, link) {
-		if (strcmp(r->name, kept.name) == 0 || strcmp(r->identity, kept.identity) == 0) {
+		if (strcmp(r->name, live->name) == 0 || strcmp(r->identity, live->identity) == 0) {
 			return;
 		}
 	}
+	struct lua_pending_role kept = *live;
 	STAGE(pending, &pending->roles, kept);
 }
 
@@ -229,26 +231,21 @@ int shale_lua_call_role(lua_State *L) {
 	return 0;
 }
 
-static void keep_group_member(struct shale_group_member_ref member, void *data) {
-	struct lua_pending_group *g = data;
-	SHALE_STR_COPY(g->member_roles[g->member_count], member.role_name);
-	SHALE_STR_COPY(g->member_desktops[g->member_count], member.desktop_name);
-	g->member_count++;
+static const struct lua_pending_group *find_group(const struct shale_lua_pending *set,
+						  const char *name) {
+	const struct lua_pending_group *g;
+	wl_list_for_each_reverse(g, &set->groups, link) {
+		if (strcmp(g->name, name) == 0) {
+			return g;
+		}
+	}
+	return NULL;
 }
 
 void shale_lua_keep_group(struct shale_lua_pending *pending, const struct lua_pending_keep *keep) {
-	struct lua_pending_group *g;
-	wl_list_for_each(g, &pending->groups, link) {
-		if (strcmp(g->name, keep->name) == 0) {
-			return;
-		}
-	}
-	struct shale_workspace_group *live =
-	    shale_workspace_group_find(pending->server, keep->name);
-	if (live != NULL) {
-		struct lua_pending_group kept = {0};
-		SHALE_STR_COPY(kept.name, shale_workspace_group_get_name(live));
-		shale_workspace_group_member_for_each(live, keep_group_member, &kept);
+	const struct lua_pending_group *live = find_group(pending->live, keep->name);
+	if (live != NULL && find_group(pending, keep->name) == NULL) {
+		struct lua_pending_group kept = *live;
 		STAGE(pending, &pending->groups, kept);
 	}
 }

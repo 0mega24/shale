@@ -101,7 +101,7 @@ fx_scene (root), per output
 ├── scratchpad_tree           # always the topmost managed group when visible
 ├── top_layer_tree           # wlr-layer-shell top (waybar)
 ├── overlay_layer_tree       # wlr-layer-shell overlay (notifications)
-├── modal                    # overview and window labels
+├── modal                    # overview
 ├── session_lock_tree        # ext-session-lock-v1 surface
 ├── drag_icon_tree           # drag-and-drop icons
 └── cursor                   # hardware cursor plane where possible
@@ -118,8 +118,8 @@ bookkeeping.
 **Stacking order invariant:** layer-shell background/bottom, then tiled
 windows, then floating windows (layer-ordered `below`/`normal`/`above`
 within that group), then scratchpad windows as the topmost managed group
-when visible, then layer-shell top/overlay, then the overview and the window
-labels, then session-lock, then drag icons. `shale_scene_restack` enforces this order. It is reasserted on focus
+when visible, then layer-shell top/overlay, then the overview,
+then session-lock, then drag icons. `shale_scene_restack` enforces this order. It is reasserted on focus
 change, relayout, state/layer change, layer-shell commit/map/unmap,
 session-lock map, and `node -A`.
 
@@ -227,7 +227,6 @@ src/
 ├── constraints.c            # Pointer constraint lifetime and activation
 ├── dnd.c                    # Drag icon and data-device drag state
 ├── drm_lease.c              # DRM lease protocol wiring
-├── easymotion.c             # Node labels and modal action dispatch
 ├── fx.c                     # blur policy, scene geometry and blur telemetry
 ├── geometry.h               # Inline integer and double clamp helpers
 ├── gestures.c               # Pointer gesture forwarding
@@ -328,15 +327,15 @@ Key bindings: `src/keybind.c`'s bind table is populated either directly over IPC
   config/rule/bind stores while the script is evaluating; they append to a
   `struct shale_lua_pending` staging list instead. Each API call runs in its own
   `lua_pcall` (`l_api`): an error in it is reported and only that item is skipped.
-  After the script ends, `resolve_pending()` stages the live values of skipped
-  items and does the checks that need the whole file, then `apply_pending()` clears
-  prior Lua-owned state and commits the staged state in one pass.
+  After the script ends, `shale_lua_resolve_pending()` stages the last value of skipped
+  items and does the checks that need the whole file. Then `shale_lua_apply_pending()` compares
+  the items with `server->lua_applied`, those of the last load, and applies the differences: a line
+  that did not change touches nothing, so an IPC value, a key chain, a held repeat and the idle time
+  stay. The new items then take the place of `server->lua_applied`.
 - Provenance: `shale_config_entry`/`shale_binding`/`shale_rule` each carry
   a `bool from_lua`. Anything set directly through `shalec` (IPC) is
-  `from_lua == false` and survives a Lua reload untouched;
-  `shale_config_clear_lua_owned()`/`shale_bindings_remove_lua_owned()`/
-  `shale_rule_remove_lua_owned()` only ever remove `from_lua == true`
-  entries.
+  `from_lua == false`. A reload never removes it, and only a new or changed line of the file
+  replaces it.
 - Startup load order: `$XDG_CONFIG_HOME/shale/init.lua` (or
   `~/.config/shale/init.lua`) → `/etc/xdg/shale/init.lua` → a compiled-in
   default `init.lua` string in `config/lua_load.c`. Errors are logged and kept in
@@ -346,7 +345,7 @@ Key bindings: `src/keybind.c`'s bind table is populated either directly over IPC
   ships one out of band.
 - `SIGUSR1` reload only retries the user's own `init.lua` — no fallback to
   `/etc/xdg`, since that is strictly a first-load safety net. The built-in binds are added when the
-  load staged none. `server->lua_modules` keeps the source of each module of the applied config; a
+  load staged none. `server->lua_applied` keeps the source of each module too; a
   reload runs it when the file does not load. A reload with errors emits one `config_reload_error`; an
   error in `init.lua` itself leaves the live state untouched.
 - Crash isolation: every Lua evaluation runs inside `lua_pcall`, so a
@@ -369,15 +368,13 @@ Key bindings: `src/keybind.c`'s bind table is populated either directly over IPC
   `monitor_profile.c` holds an identity-keyed (`<MAKE>:<MODEL>:<SERIAL>`,
   docs/ipc.md §11) pending-profile store, entirely Lua-owned (wholesale
   cleared and rebuilt on every apply). `shale_monitor_profile_apply()` runs
-  both right after a fresh connect (`src/output.c`) and once per
-  already-connected monitor at the end of every Lua apply, so a declaration
-  takes effect immediately if the identity is already live and again on
-  every future reconnect regardless of port. `shale.monitors()` returns the
+  right after a fresh connect (`src/output.c`), regardless of port. A reload
+  applies the changed fields to the monitors that are connected. `shale.monitors()` returns the
   currently connected identities as a plain string array.
 - `autostart{...}`: staged like everything else during evaluation, but only
   ever copied into the persistent `server->autostart_commands` list from
   the very first Lua evaluation (`server->autostart_ran` gates this in
-  `apply_pending()`) — main() calls `shale_autostart_run()` once, after
+  `shale_lua_apply_pending()`) — main() calls `shale_autostart_run()` once, after
   `WAYLAND_DISPLAY` is set and the IPC socket is up, which is always before
   any `SIGUSR1` reload can occur.
 - `idle{{timeout_ms = N, action = "dim" | "off" | "<command>"}, ...}`:
@@ -456,7 +453,7 @@ identifies its main responsibility.
   `text_input.c`, `toplevel_drag.c`, `touch.c`, `transient_seat.c`.
 - **Config/Lua:** `animation_profile.c`, `config.c`, `config/*`,
   `monitor_profile.c`, `rule.c`, `workspace_group.c`.
-- **Modal UI:** `easymotion.c`, `overview.c`, `overview_layout.c`,
+- **Modal UI:** `overview.c`, `overview_layout.c`,
   `overview_layout.h`.
 - **Runtime/shared:** `child.c`, `log.c`, `log.h`, `main.c`,
   `session_environment.c`, `shale.h`.

@@ -5,33 +5,30 @@
 
 #include "config/lua_internal.h"
 
-/* The live bind() of the keys. A built-in one does not count: kept alone, it would leave a session
- * with a single bind. */
-static const struct shale_binding *live_bind(struct shale_lua_pending *pending, const char *combo) {
-	if (pending->server->builtin_binds) {
-		return NULL;
+const struct lua_pending_bind *shale_lua_find_bind(const struct shale_lua_pending *set,
+						   const char *combo) {
+	const struct lua_pending_bind *b;
+	wl_list_for_each_reverse(b, &set->binds, link) {
+		if (strcmp(b->combo, combo) == 0) {
+			return b;
+		}
 	}
-	const struct shale_binding *live = shale_bindings_find(pending->server, combo);
-	return live != NULL && live->from_lua ? live : NULL;
+	return NULL;
+}
+
+/* The bind() of the keys that the last load applied. A built-in one does not count: kept alone, it
+ * would leave a session with a single bind. */
+static const struct lua_pending_bind *live_bind(const struct shale_lua_pending *pending,
+						const char *combo) {
+	return pending->live->builtin_binds ? NULL : shale_lua_find_bind(pending->live, combo);
 }
 
 void shale_lua_keep_bind(struct shale_lua_pending *pending, const struct lua_pending_keep *keep) {
-	struct lua_pending_bind *b;
-	wl_list_for_each(b, &pending->binds, link) {
-		if (strcmp(b->combo, keep->name) == 0) {
-			return;
-		}
+	const struct lua_pending_bind *live = live_bind(pending, keep->name);
+	if (live != NULL && shale_lua_find_bind(pending, keep->name) == NULL) {
+		struct lua_pending_bind kept = *live;
+		STAGE(pending, &pending->binds, kept);
 	}
-	const struct shale_binding *live = live_bind(pending, keep->name);
-	if (live == NULL) {
-		return;
-	}
-	struct lua_pending_bind kept = {.argc = live->command_argc,
-					.repeat_delay_ms = live->repeat_delay_ms,
-					.repeat_interval_ms = live->repeat_interval_ms};
-	SHALE_STR_COPY(kept.combo, live->combo);
-	memcpy(kept.argv, live->command_argv, sizeof(kept.argv));
-	STAGE(pending, &pending->binds, kept);
 }
 
 /* Reads bind()'s options table at index 3. A field left out stays -1 and inherits the global
@@ -45,7 +42,7 @@ static void bind_options(lua_State *L, struct lua_pending_bind *b) {
 		shale_lua_item_error(L, "bind() options must be a table");
 		return;
 	}
-	const struct shale_binding *live =
+	const struct lua_pending_bind *live =
 	    live_bind(shale_lua_pending_from_registry(L), lua_tostring(L, 1));
 	bool disable = false;
 	lua_pushnil(L);
@@ -123,29 +120,34 @@ static bool sets_rule(struct shale_lua_pending *pending, const char *pattern) {
 
 /* Puts the live rules of the pattern in the place of a skipped one. */
 void shale_lua_keep_rules(struct shale_lua_pending *pending) {
-	struct lua_pending_rule *r;
+	struct lua_pending_rule *r, *tmp;
 	wl_list_for_each(r, &pending->rules, link) {
-		if (!r->skipped || sets_rule(pending, r->pattern)) {
+		if (!r->skipped) {
 			continue;
 		}
-		struct shale_rule *live;
-		wl_list_for_each(live, &pending->server->rules.rules, link) {
-			if (live->from_lua && strcmp(live->pattern, r->pattern) == 0) {
-				struct lua_pending_rule kept = {0};
-				SHALE_STR_COPY(kept.pattern, live->pattern);
-				SHALE_STR_COPY(kept.options, live->options);
+		bool set = sets_rule(pending, r->pattern);
+		const struct lua_pending_rule *live;
+		wl_list_for_each(live, &pending->live->rules, link) {
+			if (!set && strcmp(live->pattern, r->pattern) == 0) {
+				struct lua_pending_rule kept = *live;
 				STAGE(pending, &r->link, kept);
 			}
 		}
 	}
+	wl_list_for_each_safe(r, tmp, &pending->rules, link) {
+		if (r->skipped) {
+			wl_list_remove(&r->link);
+			free(r);
+		}
+	}
 }
 
-/* The value a live Lua rule with this pattern has for the option key, or NULL. */
-static const char *live_rule_option(struct shale_server *server, struct shale_config_kv rule,
-				    char *out, size_t out_len) {
-	struct shale_rule *live;
-	wl_list_for_each(live, &server->rules.rules, link) {
-		if (live->from_lua && strcmp(live->pattern, rule.value) == 0 &&
+/* The value that a live rule with this pattern has for the option key, or NULL. */
+static const char *live_rule_option(const struct shale_lua_pending *pending,
+				    struct shale_config_kv rule, char *out, size_t out_len) {
+	const struct lua_pending_rule *live;
+	wl_list_for_each(live, &pending->live->rules, link) {
+		if (strcmp(live->pattern, rule.value) == 0 &&
 		    shale_rule_option_value(live->options, out, out_len, rule.key)) {
 			return out;
 		}
@@ -162,6 +164,10 @@ int shale_lua_call_rule(lua_State *L) {
 
 	struct lua_pending_rule r = {0};
 	STAGE_STR(L, r.pattern, pattern, "rule pattern");
+	/* Sorted, each with a space after it: a table has no order, and a reload compares the text.
+	 */
+	char options[sizeof(r.options) + 1] = "";
+	size_t used = 0;
 
 	lua_pushnil(L);
 	for (; lua_next(L, 2) != 0; lua_pop(L, 1)) {
@@ -181,20 +187,28 @@ int shale_lua_call_rule(lua_State *L) {
 		if (val == NULL || !shale_rule_option_check((struct shale_config_kv){key, val}, err,
 							    sizeof(err))) {
 			shale_lua_item_error(L, "rule('%s', ...): %s", pattern, err);
-			val = live_rule_option(pending->server,
-					       (struct shale_config_kv){key, pattern}, live,
-					       sizeof(live));
+			val = live_rule_option(pending, (struct shale_config_kv){key, pattern},
+					       live, sizeof(live));
 			if (val == NULL) {
 				continue;
 			}
 		}
-		size_t used = strlen(r.options);
-		size_t room = sizeof(r.options) - used;
-		if ((size_t)snprintf(r.options + used, room, "%s%s=%s", used > 0 ? " " : "", key,
-				     val) >= room) {
+		char option[sizeof(options)];
+		size_t len = (size_t)snprintf(option, sizeof(option), "%s=%s ", key, val);
+		if (used + len >= sizeof(options)) {
 			return luaL_error(L, "rule options are longer than %d bytes",
 					  (int)sizeof(r.options) - 1);
 		}
+		size_t at = 0;
+		while (at < used && strcmp(options + at, option) < 0) {
+			at += strcspn(options + at, " ") + 1;
+		}
+		memmove(options + at + len, options + at, used - at + 1);
+		memcpy(options + at, option, len);
+		used += len;
+	}
+	if (used > 0) {
+		memcpy(r.options, options, used - 1);
 	}
 	STAGE(pending, &pending->rules, r);
 	return 0;

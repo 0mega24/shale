@@ -116,9 +116,13 @@
   },
   {
    "key": "blur.tiled_backdrop",
-   "type": "string",
+   "type": "choice",
    "default": "wallpaper",
-   "help": "`wallpaper`: tiled windows blur only the cached background, like SwayFX, so content changes never re-blur (neighbouring tiles no longer tint the outer edge of a window's blur). A tile that moves across others keeps to that too. `exact`: also sample neighbours within the kernel's reach, which keeps those windows on the per-frame live blur path"
+   "help": "`wallpaper`: tiled windows blur only the cached background, like SwayFX, so content changes never re-blur (neighbouring tiles no longer tint the outer edge of a window's blur). A tile that moves across others keeps to that too. `exact`: also sample neighbours within the kernel's reach, which keeps those windows on the per-frame live blur path",
+   "choices": [
+    "wallpaper",
+    "exact"
+   ]
   },
   {
    "key": "blur.xray",
@@ -179,84 +183,6 @@
    "help": "Urgent inactive overlay color"
   },
   {
-   "key": "easymotion.background_color",
-   "type": "color",
-   "default": "#0A0D0FE0",
-   "help": "Label background"
-  },
-  {
-   "key": "easymotion.border_color",
-   "type": "color",
-   "default": "#D9EBFFFF",
-   "help": "Label border"
-  },
-  {
-   "key": "easymotion.border_width",
-   "type": "int",
-   "default": "1",
-   "help": "Clamped to 0\u201332"
-  },
-  {
-   "key": "easymotion.corner_radius",
-   "type": "int",
-   "default": "5",
-   "help": "Clamped to 0\u2013128"
-  },
-  {
-   "key": "easymotion.font",
-   "type": "string",
-   "default": "Sans Bold",
-   "help": "Pango label font"
-  },
-  {
-   "key": "easymotion.font_file",
-   "type": "string",
-   "default": "",
-   "help": "Optional `.ttf`/`.otf`; unreadable paths fall back to `font`"
-  },
-  {
-   "key": "easymotion.font_size",
-   "type": "int",
-   "default": "16",
-   "help": "Clamped to 6\u201396"
-  },
-  {
-   "key": "easymotion.keys",
-   "type": "string",
-   "default": "abcdefghijklmnopqrstuvwxyz",
-   "help": "Label alphabet; empty falls back to the default alphabet"
-  },
-  {
-   "key": "easymotion.min_height",
-   "type": "int",
-   "default": "24",
-   "help": "Clamped to 1\u20131024"
-  },
-  {
-   "key": "easymotion.min_width",
-   "type": "int",
-   "default": "28",
-   "help": "Clamped to 1\u20131024"
-  },
-  {
-   "key": "easymotion.padding_x",
-   "type": "int",
-   "default": "10",
-   "help": "Clamped to 0\u2013256"
-  },
-  {
-   "key": "easymotion.padding_y",
-   "type": "int",
-   "default": "5",
-   "help": "Clamped to 0\u2013256"
-  },
-  {
-   "key": "easymotion.text_color",
-   "type": "color",
-   "default": "#FFFFFFFF",
-   "help": "Label text"
-  },
-  {
    "key": "floating.height_ratio",
    "type": "double",
    "default": "0.6",
@@ -306,9 +232,13 @@
   },
   {
    "key": "input.accel_profile",
-   "type": "accel_profile",
+   "type": "choice",
    "default": "adaptive",
-   "help": "`adaptive` or `flat`"
+   "help": "`adaptive` or `flat`",
+   "choices": [
+    "adaptive",
+    "flat"
+   ]
   },
   {
    "key": "input.accel_speed",
@@ -492,9 +422,14 @@
   },
   {
    "key": "overview.filter",
-   "type": "string",
+   "type": "choice",
    "default": "all-desktops",
-   "help": "`all-desktops`, `current-desktop`, or `current-app`"
+   "help": "`all-desktops`, `current-desktop`, or `current-app`",
+   "choices": [
+    "all-desktops",
+    "current-desktop",
+    "current-app"
+   ]
   },
   {
    "key": "overview.focus_follows_mouse",
@@ -510,9 +445,13 @@
   },
   {
    "key": "overview.layout",
-   "type": "string",
+   "type": "choice",
    "default": "natural",
-   "help": "Spatially stable `natural` placement or common-scale packed `grid`"
+   "help": "Spatially stable `natural` placement or common-scale packed `grid`",
+   "choices": [
+    "natural",
+    "grid"
+   ]
   },
   {
    "key": "overview.max_preview_scale",
@@ -528,9 +467,15 @@
   },
   {
    "key": "overview.mode",
-   "type": "string",
+   "type": "choice",
    "default": "expose",
-   "help": "Global per-monitor mosaic, centered `switch` filmstrip, `workspaces` carousel, or `activities` hybrid (workspace strip + mosaic); `workspaces` and `activities` are experimental"
+   "help": "Global per-monitor mosaic, centered `switch` filmstrip, `workspaces` carousel, or `activities` hybrid (workspace strip + mosaic); `workspaces` and `activities` are experimental",
+   "choices": [
+    "expose",
+    "switch",
+    "workspaces",
+    "activities"
+   ]
   },
   {
    "key": "overview.outer_gap",
@@ -588,21 +533,42 @@
   },
   {
    "key": "pointer_action1",
-   "type": "string",
+   "type": "choice",
    "default": "move",
-   "help": "Modifier + button 1 action"
+   "help": "Modifier + button 1: `move`, `resize_side`, `resize_corner`, or `focus`/`none` for a plain click",
+   "choices": [
+    "move",
+    "resize_side",
+    "resize_corner",
+    "focus",
+    "none"
+   ]
   },
   {
    "key": "pointer_action2",
-   "type": "string",
+   "type": "choice",
    "default": "resize_side",
-   "help": "Modifier + button 2 action"
+   "help": "Modifier + button 2, the same words",
+   "choices": [
+    "move",
+    "resize_side",
+    "resize_corner",
+    "focus",
+    "none"
+   ]
   },
   {
    "key": "pointer_action3",
-   "type": "string",
+   "type": "choice",
    "default": "resize_corner",
-   "help": "Modifier + button 3 action"
+   "help": "Modifier + button 3, the same words",
+   "choices": [
+    "move",
+    "resize_side",
+    "resize_corner",
+    "focus",
+    "none"
+   ]
   },
   {
    "key": "pointer_follows_focus",
@@ -618,9 +584,21 @@
   },
   {
    "key": "pointer_modifier",
-   "type": "string",
+   "type": "choice",
    "default": "super",
-   "help": "`super`, `alt`/`mod1`, `ctrl`/`control`, `shift`, `mod2`\u2013`mod5`, or `hyper`"
+   "help": "`super`/`hyper`/`mod4`, `alt`/`mod1`, `ctrl`/`control`, `shift`, `mod3` or `mod5`",
+   "choices": [
+    "super",
+    "hyper",
+    "mod4",
+    "alt",
+    "mod1",
+    "ctrl",
+    "control",
+    "shift",
+    "mod3",
+    "mod5"
+   ]
   },
   {
    "key": "pointer_move_preview_color",
@@ -672,9 +650,13 @@
   },
   {
    "key": "presel_feedback_mode",
-   "type": "string",
+   "type": "choice",
    "default": "retile",
-   "help": "`retile` creates a live receptacle; `overlay` is visual-only"
+   "help": "`retile` creates a live receptacle; `overlay` is visual-only",
+   "choices": [
+    "retile",
+    "overlay"
+   ]
   },
   {
    "key": "preview.max_fps",
@@ -836,13 +818,24 @@
   },
   {
    "key": "state",
-   "type": "state",
-   "help": "Initial management state; `floating` wins over a window that asks to open maximized"
+   "type": "choice",
+   "help": "Initial management state; `floating` wins over a window that asks to open maximized",
+   "choices": [
+    "tiled",
+    "floating",
+    "fullscreen",
+    "scratch"
+   ]
   },
   {
    "key": "layer",
-   "type": "layer",
-   "help": "Stacking layer"
+   "type": "choice",
+   "help": "Stacking layer",
+   "choices": [
+    "below",
+    "normal",
+    "above"
+   ]
   },
   {
    "key": "follow",

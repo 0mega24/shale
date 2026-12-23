@@ -1942,7 +1942,7 @@ void shale_toplevel_request_attention(struct shale_toplevel *top, const char *re
 	struct wlr_surface *focused =
 	    top->server->seat ? top->server->seat->keyboard_state.focused_surface : NULL;
 	struct shale_desktop *owner = shale_toplevel_desktop(top);
-	bool visible = owner && owner->monitor && owner->monitor->desk == owner;
+	bool visible = shale_desktop_shown(owner);
 	bool acknowledged = visible && focused &&
 			    wlr_surface_get_root_surface(focused) == shale_toplevel_surface(top) &&
 			    top->scene_tree && top->scene_tree->node.enabled &&
@@ -1973,11 +1973,11 @@ bool shale_toplevel_activate_visible(struct shale_toplevel *top) {
 	struct wlr_surface *kb = s->seat->keyboard_state.focused_surface;
 	if (s->focused_toplevel == top && kb &&
 	    wlr_surface_get_root_surface(kb) == shale_toplevel_surface(top) && top->scene_tree &&
-	    top->scene_tree->node.enabled && (!d || !d->monitor || d->monitor->desk == d)) {
+	    top->scene_tree->node.enabled && (!d || !d->monitor || shale_desktop_shown(d))) {
 		return true;
 	}
 	if (d && d->monitor) {
-		if (d->monitor->desk != d) {
+		if (!shale_desktop_shown(d)) {
 			shale_desktop_focus(s, d);
 		} else {
 			/* Not shale_monitor_focus(): it refocuses the desktop's
@@ -2144,7 +2144,7 @@ void shale_toplevel_map(struct shale_toplevel *toplevel) {
 		      ((toplevel->node->flags & NODE_FLAG_HIDDEN) ||
 		       shale_toplevel_covered_by(toplevel->server, toplevel) != NULL);
 	if (allow_focus && !unseen &&
-	    (owner == NULL || owner->monitor == NULL || owner->monitor->desk == owner)) {
+	    (owner == NULL || owner->monitor == NULL || shale_desktop_shown(owner))) {
 		shale_focus_toplevel(toplevel, shale_toplevel_surface(toplevel));
 	}
 	if (toplevel->activation_pending) {

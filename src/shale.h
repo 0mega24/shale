@@ -108,7 +108,7 @@ enum shale_fx_layer {
 	SHALE_FX_FADE,
 	SHALE_FX_OVERLAY,
 	SHALE_FX_UI,
-	SHALE_FX_MODAL, /* overview and window labels: above all that maps meanwhile */
+	SHALE_FX_MODAL, /* overview: above all that maps meanwhile */
 	SHALE_FX_LOCK,
 	SHALE_FX_LAYER_COUNT,
 };
@@ -556,14 +556,6 @@ struct shale_hkd_state {
 	struct shale_binding *repeat_binding;
 };
 
-struct shale_easymotion_label {
-	char key;
-	uint32_t node_id;
-	struct wlr_scene_buffer *scene_buffer;
-	struct wlr_buffer *buffer;
-	struct wl_list link;
-};
-
 struct shale_move_chord {
 	bool active;
 	uint32_t node_id; /* window being moved */
@@ -575,14 +567,6 @@ struct shale_move_chord {
 	uint32_t target_desktop_id;
 
 	struct wlr_scene_tree *hints; /* key badges for the possible motions */
-};
-
-struct shale_easymotion {
-	bool active;
-	char action[512];
-	char keys[128];
-	struct wlr_scene_tree *scene_tree;
-	struct wl_list labels; /* shale_easymotion_label.link */
 };
 
 struct shale_overview_card;
@@ -810,7 +794,6 @@ struct shale_server {
 	struct shale_rule_store rules;
 	struct shale_ipc ipc;
 	struct shale_hkd_state hkd;
-	struct shale_easymotion easymotion;
 	struct shale_move_chord move_chord;
 	struct shale_overview overview;
 	struct wl_event_source *animation_timer;
@@ -822,9 +805,9 @@ struct shale_server {
 	struct wl_list monitor_roles;
 	struct wl_list workspace_groups;
 	struct wl_list autostart_commands;
-	struct wl_list lua_modules;
+	struct shale_lua_pending
+	    *lua_applied;	       /* the items of init.lua that the last load applied */
 	struct shale_history *history; /* windows by last focus, newest first */
-	bool builtin_binds; /* no bind() applied: the Lua-owned binds are the built-in ones */
 
 	struct shale_idle_state idle;
 
@@ -1277,6 +1260,10 @@ void shale_monitor_keep_reachable(struct shale_server *server, const struct shal
 				  struct wlr_box *box);
 struct shale_monitor *shale_toplevel_monitor(struct shale_server *server,
 					     struct shale_toplevel *toplevel);
+/* A screen shows it now. Do not compare with monitor->desk, which is where a new window goes. */
+bool shale_desktop_shown(const struct shale_desktop *d);
+/* The shown desktop at the point, or NULL. */
+struct shale_desktop *shale_desktop_at(struct shale_server *server, double lx, double ly);
 struct wlr_box shale_desktop_layout_rect(struct shale_desktop *d);
 struct wlr_box shale_monitor_content_rect(struct shale_monitor *m);
 struct wlr_box shale_desktop_full_rect(struct shale_desktop *d);
@@ -1374,6 +1361,11 @@ struct shale_monitor_profile_value {
 	char key[128];
 	char value[256];
 };
+bool shale_monitor_profile_value_same(const struct shale_monitor_profile_value *a,
+				      const struct shale_monitor_profile_value *b);
+/* Sets the field in config. Returns false for one that is no setting of the output itself. */
+bool shale_monitor_profile_value_config(const struct shale_monitor_profile_value *v,
+					struct shale_output_config *config);
 void shale_monitor_profile_add(struct shale_server *server, const char *identity,
 			       const struct shale_monitor_profile_value *value);
 /* The stored value with the field (and the key, for MON_PROFILE_CONFIG) of want, or NULL. */
@@ -1885,7 +1877,6 @@ struct shale_binding *shale_bindings_find(struct shale_server *server, const cha
  * chain of the other: the shorter one would hide the longer one. */
 bool shale_bindings_shadow_ipc(struct shale_server *server, const char *combo);
 void shale_bindings_remove_all(struct shale_server *server);
-void shale_bindings_remove_lua_owned(struct shale_server *server);
 /* JSON: [{"keys": "super+q", "command": the arguments with a space between them}, ...] */
 char *shale_bindings_list(struct shale_server *server);
 #define SHALE_BINDING_COMMAND_SIZE ((size_t)SHALE_MAX_BIND_ARGS * 256)
@@ -1898,18 +1889,10 @@ bool shale_bindings_handle_key(struct shale_server *server, uint32_t modifiers, 
 			       bool released, bool *out_replay);
 void shale_bindings_stop_repeat(struct shale_server *server);
 
-void shale_easymotion_init(struct shale_server *server);
-void shale_easymotion_finish(struct shale_server *server);
-bool shale_easymotion_begin(struct shale_server *server, const char *action, char *err,
-			    size_t errlen);
-/* An EasyMotion-styled text badge (font/colours from easymotion.*). */
-struct wlr_buffer *shale_easymotion_render_label(struct shale_server *server, const char *text,
-						 struct shale_isize *out_size);
 bool shale_move_chord_begin(struct shale_server *server, struct shale_toplevel *toplevel,
 			    int first_dir, char *err, size_t errlen);
 bool shale_move_chord_handle_key(struct shale_server *server, xkb_keysym_t sym, bool released);
 void shale_move_chord_cancel(struct shale_server *server);
-bool shale_easymotion_handle_key(struct shale_server *server, xkb_keysym_t keysym, bool released);
 
 void shale_overview_init(struct shale_server *server);
 void shale_overview_finish(struct shale_server *server);
@@ -1945,8 +1928,12 @@ bool shale_config_set(struct shale_server *server, const char *key, const char *
 bool shale_config_set_lua(struct shale_server *server, const char *key, const char *value);
 /* Reapplies what a config write touches. A NULL key means that any key may have changed. */
 void shale_config_applied(struct shale_server *server, const char *key);
-/* Lua-owned keys with a built-in default take that default again; other Lua-owned keys go. */
-void shale_config_clear_lua_owned(struct shale_server *server);
+/* "role:NAME:KEY" with the longest name and key. The store takes keys up to 127 bytes. */
+#define SHALE_SCOPED_KEY_SIZE (SHALE_MONITOR_IDENTITY_SIZE + 136)
+/* Every Lua-owned key that is not in keep takes its built-in default again, or goes when it has
+ * none. Returns true if there was one. */
+bool shale_config_clear_lua_owned(struct shale_server *server, char (*keep)[SHALE_SCOPED_KEY_SIZE],
+				  size_t count);
 /* The built-in default of a global key, or NULL for a scoped or dynamic key. */
 const char *shale_config_default(const char *key);
 const char *shale_config_get_for_monitor(struct shale_server *server, struct shale_monitor *m,
@@ -2009,6 +1996,8 @@ void shale_xwayland_finish(struct shale_server *server);
 void shale_lua_init(struct shale_server *server);
 void shale_lua_finish(struct shale_server *server);
 bool shale_lua_reload(struct shale_server *server);
+/* wm -r drops the configs, rules and binds of init.lua. The next reload sets them again. */
+void shale_lua_forget(struct shale_server *server);
 /* shale --check-config: path is a config directory, a file, or NULL for the normal places. Prints
  * each error on stderr and returns the exit status. */
 int shale_lua_check(const char *path);

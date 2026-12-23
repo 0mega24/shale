@@ -1,5 +1,9 @@
 # overview subject: opening without windows is an error; with a committed
 # toplevel it creates and tears down the retained preview scene idempotently.
+for bad in "--mode gird" "--filter app" "--layout rows"; do
+	# shellcheck disable=SC2086 # each case is option and value
+	EXPECT_FAIL_CONTAINS="not one of" expect_fail "overview open $bad" "$SHALEC_BIN" overview open $bad
+done
 EXPECT_FAIL_CONTAINS="no eligible windows"
 expect_fail "overview open without windows" "$SHALEC_BIN" overview open
 

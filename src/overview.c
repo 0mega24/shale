@@ -930,23 +930,15 @@ static void select_next(struct shale_server *server, int direction) {
 }
 
 static bool options_valid(const struct shale_overview_options *options, char *err, size_t errlen) {
-	const char *mode = options->mode, *filter = options->filter;
-	const char *layout = options->layout, *action = options->action;
-	if (strcmp(mode, "expose") != 0 && strcmp(mode, "switch") != 0 &&
-	    strcmp(mode, "workspaces") != 0 && strcmp(mode, "activities") != 0) {
-		snprintf(err, errlen, "invalid overview mode '%s'", mode);
-		return false;
+	const struct shale_config_kv chosen[] = {{"overview.mode", options->mode},
+						 {"overview.filter", options->filter},
+						 {"overview.layout", options->layout}};
+	for (size_t i = 0; i < sizeof(chosen) / sizeof(chosen[0]); i++) {
+		if (!shale_config_check(chosen[i], err, errlen)) {
+			return false;
+		}
 	}
-	if (strcmp(filter, "all-desktops") != 0 && strcmp(filter, "current-desktop") != 0 &&
-	    strcmp(filter, "current-app") != 0) {
-		snprintf(err, errlen, "invalid overview filter '%s'", filter);
-		return false;
-	}
-	if (strcmp(layout, "grid") != 0 && strcmp(layout, "natural") != 0) {
-		snprintf(err, errlen, "invalid overview layout '%s'", layout);
-		return false;
-	}
-	if (strstr(action, "{}") == NULL) {
+	if (strstr(options->action, "{}") == NULL) {
 		snprintf(err, errlen, "overview action must contain '{}'");
 		return false;
 	}
@@ -1060,10 +1052,6 @@ bool shale_overview_open_with_options(struct shale_server *server,
 		snprintf(err, errlen, "session is locked");
 		return false;
 	}
-	if (server->easymotion.active) {
-		snprintf(err, errlen, "easymotion is active");
-		return false;
-	}
 	if (server->cursor_mode != SHALE_CURSOR_PASSTHROUGH) {
 		snprintf(err, errlen, "interactive move or resize is active");
 		return false;
@@ -1133,7 +1121,8 @@ bool shale_overview_open_with_options(struct shale_server *server,
 		}
 		for (struct shale_desktop *desktop = candidate->desk_head; desktop != NULL;
 		     desktop = desktop->next) {
-			if (strcmp(filter, "current-desktop") == 0 && desktop != candidate->desk) {
+			if (strcmp(filter, "current-desktop") == 0 &&
+			    !shale_desktop_shown(desktop)) {
 				continue;
 			}
 			ctx.desktop = desktop;
@@ -1535,7 +1524,7 @@ static bool reconcile_cards(struct shale_server *server) {
 		for (struct shale_desktop *desktop = candidate->desk_head; desktop != NULL;
 		     desktop = desktop->next) {
 			if (strcmp(server->overview.filter, "current-desktop") == 0 &&
-			    desktop != candidate->desk) {
+			    !shale_desktop_shown(desktop)) {
 				continue;
 			}
 			ctx.desktop = desktop;

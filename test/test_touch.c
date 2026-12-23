@@ -313,7 +313,6 @@ int main(void) {
 	wl_list_init(&server.ipc.connections);
 	wl_list_init(&server.keyboards);
 	shale_bindings_init(&server);
-	shale_easymotion_init(&server);
 	shale_overview_init(&server);
 	struct wlr_session_lock_manager_v1 lock_manager;
 	wl_signal_init(&lock_manager.events.new_lock);
@@ -704,11 +703,11 @@ int main(void) {
 	struct shale_toplevel growing = {
 	    .server = &server, .node = &leaf, .xwayland_surface = &small};
 	leaf.client = &growing;
-	struct shale_desktop desk = {.root = &leaf};
+	struct shale_desktop desk = {.root = &leaf, .monitor = &monitor};
 	wl_list_init(&server.floating.entries);
 	shale_rule_init(&server);
 	monitor.rectangle = (struct wlr_box){0, 0, 100, 100};
-	monitor.desk = &desk;
+	monitor.desk = monitor.desk_head = monitor.desk_tail = &desk;
 	struct wlr_scene_node *nodes[] = {node_a, node_b};
 	for (int i = 0; i < 2; i++) {
 		int x = nodes[i]->x;
@@ -728,7 +727,7 @@ int main(void) {
 		wlr_scene_node_set_enabled(nodes[!i], true);
 	}
 	monitor.rectangle = (struct wlr_box){0};
-	monitor.desk = NULL;
+	monitor.desk = monitor.desk_head = monitor.desk_tail = NULL;
 	wlr_cursor_warp_closest(server.cursor, NULL, 75, 50);
 	shale_pointer_rebase(&server);
 	wl_event_loop_dispatch(loop, 0);

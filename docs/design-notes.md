@@ -24,8 +24,8 @@ and abort on out-of-memory. This keeps failures explicit and prevents unchecked
 A fresh LuaJIT state is created for every load/reload
 attempt, evaluated once end to end with lua_pcall, and staged into a
 shale_lua_pending struct rather than mutating the live config/rule/binding
-stores directly. After the script ends, apply_pending() clears prior Lua-owned state and
-commits the staged state in one pass. This is what lets a bad item be skipped on its own,
+stores directly. After the script ends, the staged items are compared with those of the last load,
+and only the differences go to the live stores. This is what lets a bad item be skipped on its own,
 what makes an error in init.lua itself leave the live state whole on a reload, and what
 makes a reload not need to keep the Lua VM alive between evaluations.
 
@@ -41,15 +41,12 @@ identity selector (`<MAKE>:<MODEL>:<SERIAL>`) is recorded here, keyed by identit
 string rather than by shale_monitor. Monitor ids are ephemeral (reused across
 unplug/replug, reassigned per connect), so identity is the only stable key
 across a physical monitor's whole lifetime. shale_monitor_profile_apply() is
-called both right after a fresh connect (src/output.c) and once per
-already-connected monitor at the end of every Lua apply (src/config/lua_apply.c), so a
-declaration takes effect immediately if the monitor is already live, and again on
-every future reconnect regardless of which port it lands on.
+called right after a fresh connect (src/output.c), regardless of which port it lands on. A
+reload (src/config/lua_apply.c) gives a connected monitor only the fields that changed in the file.
 
 This store is entirely Lua-owned: nothing else in the tree writes to it, so every
 Lua apply (initial load or SIGUSR1 reload) wholesale-clears and rebuilds it from
-that run's monitor()/config_for() calls, the same atomic-replace shape
-src/config/ already uses for binds/rules/config.
+that run's monitor()/config_for() calls.
 
 ## VT Output Preservation
 

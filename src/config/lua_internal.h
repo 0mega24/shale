@@ -99,8 +99,8 @@ struct lua_pending_idle {
 	bool bad; /* a bad entry: the live list stays, if there is one */
 };
 
-/* The text of a module that loaded. The server keeps those of the applied config: a reload runs
- * the old text when the module does not load any more. */
+/* The text of a module that loaded. A reload runs that of the live config when the module does not
+ * load any more. */
 struct lua_module {
 	struct wl_list link;
 	int module;
@@ -126,6 +126,7 @@ struct lua_pending_keep {
 
 struct shale_lua_pending {
 	struct shale_server *server;
+	const struct shale_lua_pending *live; /* what the last load applied */
 	int module; /* the require() that runs now, 0 for init.lua; staged items carry it */
 	int module_count;
 	struct wl_list keeps;
@@ -142,11 +143,12 @@ struct shale_lua_pending {
 	const struct lua_module *last_good; /* the next module load runs this text, not a file */
 	int stand_ins;			    /* how often a require gave the stand-in */
 	const char *init_path;
-	bool startup;	/* no live config to fall back on */
-	bool keep_live; /* a module failed, and its old text too: reject the reload */
-	bool raise;	/* the config called the API through pcall and handles the error itself */
-	bool fatal;	/* deadline or memory: stop the load, apply nothing */
-	bool check;	/* shale --check-config: print each error, commit nothing */
+	bool builtin_binds; /* no bind() in the file: the binds are the built-in ones */
+	bool startup;	    /* no live config to fall back on */
+	bool keep_live;	    /* a module failed, and its old text too: reject the reload */
+	bool raise; /* the config called the API through pcall and handles the error itself */
+	bool fatal; /* deadline or memory: stop the load, apply nothing */
+	bool check; /* shale --check-config: print each error, commit nothing */
 };
 
 /* The head of every staged item. shale_lua_stage_link and shale_lua_drop_items work on it. */
@@ -222,11 +224,16 @@ void shale_lua_keep_bind(struct shale_lua_pending *pending, const struct lua_pen
 int shale_lua_call_bind(lua_State *L);
 void shale_lua_skip_rule(struct shale_lua_pending *pending, const char *pattern);
 void shale_lua_keep_rules(struct shale_lua_pending *pending);
+const struct lua_pending_bind *shale_lua_find_bind(const struct shale_lua_pending *set,
+						   const char *combo);
 int shale_lua_call_rule(lua_State *L);
 
 /* lua_screen.c */
 extern const char *const shale_lua_monitor_fields[];
 
+const struct lua_pending_monitor *shale_lua_find_monitor(const struct shale_lua_pending *set,
+							 const char *identity,
+							 enum shale_monitor_profile_field field);
 void shale_lua_keep_monitor_field(struct shale_lua_pending *pending,
 				  const struct lua_pending_keep *keep);
 void shale_lua_keep_monitor(struct shale_lua_pending *pending, const struct lua_pending_keep *keep);

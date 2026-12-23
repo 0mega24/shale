@@ -92,11 +92,6 @@ yyjson         = dependency('yyjson', version: '>=0.12', fallback: ['yyjson', 'y
                   default_options: ['default_library=static'])
 pixman         = dependency('pixman-1')
 glesv2         = dependency('glesv2')
-cairo          = dependency('cairo')
-pango          = dependency('pango', include_type: 'system')
-pangocairo     = dependency('pangocairo', include_type: 'system')
-fontconfig     = dependency('fontconfig')
-freetype2      = dependency('freetype2')
 xcb_dep        = dependency('xcb')
 
 # --- generated protocol headers ---

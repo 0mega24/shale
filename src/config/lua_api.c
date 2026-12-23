@@ -180,10 +180,10 @@ static void parse_kind_spec(lua_State *L, const char *what, struct shale_anim_ki
 	}
 }
 
-static struct lua_pending_profile *find_pending_profile(struct shale_lua_pending *pending,
-							const char *name) {
-	struct lua_pending_profile *p;
-	wl_list_for_each_reverse(p, &pending->profiles, link) {
+static const struct lua_pending_profile *find_profile(const struct shale_lua_pending *set,
+						      const char *name) {
+	const struct lua_pending_profile *p;
+	wl_list_for_each_reverse(p, &set->profiles, link) {
 		if (strcmp(p->name, name) == 0) {
 			return p;
 		}
@@ -192,10 +192,9 @@ static struct lua_pending_profile *find_pending_profile(struct shale_lua_pending
 }
 
 static void keep_profile(struct shale_lua_pending *pending, const struct lua_pending_keep *keep) {
-	struct lua_pending_profile kept = {0};
-	if (find_pending_profile(pending, keep->name) == NULL &&
-	    shale_anim_profile_store_get(pending->server, keep->name, &kept.def)) {
-		snprintf(kept.name, sizeof(kept.name), "%.63s", keep->name);
+	const struct lua_pending_profile *live = find_profile(pending->live, keep->name);
+	if (live != NULL && find_profile(pending, keep->name) == NULL) {
+		struct lua_pending_profile kept = *live;
 		STAGE(pending, &pending->profiles, kept);
 	}
 }
@@ -206,15 +205,16 @@ static int l_profile(lua_State *L) {
 	STAGE_STR(L, staged.name, luaL_checkstring(L, 1), "profile name");
 	luaL_checktype(L, 2, LUA_TTABLE);
 
-	struct lua_pending_profile *p = find_pending_profile(pending, staged.name);
+	const struct lua_pending_profile *p = find_profile(pending, staged.name);
 	if (p != NULL) {
 		staged.def = p->def;
 	} else if (!shale_anim_profile_builtin_get(staged.name, &staged.def)) {
 		shale_anim_profile_builtin_get("default", &staged.def);
 	}
 	struct shale_anim_profile_def live = staged.def;
-	if (p == NULL) {
-		shale_anim_profile_store_get(pending->server, staged.name, &live);
+	const struct lua_pending_profile *applied = find_profile(pending->live, staged.name);
+	if (p == NULL && applied != NULL) {
+		live = applied->def;
 	}
 
 	static const char *const names[] = {"open", "show", "hide", "close", "geometry"};

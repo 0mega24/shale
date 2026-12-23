@@ -1498,7 +1498,7 @@ static void test_scoped_config_setters_key_and_owner(void) {
 	CHECK(strcmp(shale_config_get(&server, key), "7") == 0);
 	CHECK(strcmp(shale_config_get(&server, "role:dock:window_gap_inner"), "9") == 0);
 
-	shale_config_clear_lua_owned(&server);
+	CHECK(shale_config_clear_lua_owned(&server, NULL, 0));
 	snprintf(key, sizeof(key), "monitor:%u:window_gap_inner", m->id);
 	CHECK(shale_config_get(&server, key) == NULL);
 	snprintf(key, sizeof(key), "desktop:%u:window_gap_inner", d->id);

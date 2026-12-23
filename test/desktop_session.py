@@ -11,6 +11,9 @@ import tempfile
 import time
 
 
+HANG = 20  # s without an answer: far more than a busy machine needs
+
+
 def wait_until(predicate, timeout=10, desc='condition'):
     """Poll until predicate() is truthy; fail with desc (text or callable) at the deadline. Returns its value."""
     deadline = time.monotonic() + timeout
@@ -164,13 +167,13 @@ class DesktopSession:
     def start_input(self):
         """Start the virtual pointer and keyboard driver; the X11 contracts start it after their client."""
         self.driver, _ = self.start([self.env['INPUT_DRIVER_BIN']], 'input', pipe=True)
-        assert select.select([self.driver.stdout], [], [], 5)[0]
+        assert select.select([self.driver.stdout], [], [], HANG)[0]
         assert self.driver.stdout.readline().strip()=='ready'
 
     def input(self, command, settle=.07):
         self.driver.stdin.write(command+'\n')
         self.driver.stdin.flush()
-        assert select.select([self.driver.stdout], [], [], 5)[0]
+        assert select.select([self.driver.stdout], [], [], HANG)[0]
         assert self.driver.stdout.readline().strip()=='done '+command
         time.sleep(settle)  # injected input has no completion signal; 0 when the caller waits on a result
 

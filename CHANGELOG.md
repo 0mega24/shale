@@ -34,7 +34,6 @@ First release line. History from 2026-07-05 to 2026-11-12 (414 commits, no earli
   inactive dim. Automatic blur behind layer surfaces.
 - Window and layer animations with easing profiles; idle dim and power-off fades.
 - Overview: Exposé, window switcher, workspace carousel and Activities view with retained previews.
-- EasyMotion window labels with font selection.
 - Wayland protocols: all 58 catalogue entries, including session lock, screencopy,
   image-copy capture, DMA-BUF export, security context, xdg-activation, foreign toplevel,
   ext-workspace, tablet, pointer constraints, input methods, DRM lease, tearing control,

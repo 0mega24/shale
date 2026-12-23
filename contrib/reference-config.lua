@@ -20,17 +20,17 @@ config({
     ["move_step"] = 20,
     -- color: Unfocused window border
     ["normal_border_color"] = "#2F4256",
-    -- enum: Modifier + button 1 action
+    -- enum: Modifier + button 1: `move`, `resize_side`, `resize_corner`, or `focus`/`none` for a plain click
     ["pointer_action1"] = "move",
-    -- enum: Modifier + button 2 action
+    -- enum: Modifier + button 2, the same words
     ["pointer_action2"] = "resize_side",
-    -- enum: Modifier + button 3 action
+    -- enum: Modifier + button 3, the same words
     ["pointer_action3"] = "resize_corner",
     -- boolean: A keyboard focus change moves the pointer to the center of the focused window
     ["pointer_follows_focus"] = false,
     -- boolean: A monitor focus change moves the pointer to the center of that monitor
     ["pointer_follows_monitor"] = false,
-    -- modifier: `super`, `alt`/`mod1`, `ctrl`/`control`, `shift`, `mod2`–`mod5`, or `hyper`
+    -- enum: `super`/`hyper`/`mod4`, `alt`/`mod1`, `ctrl`/`control`, `shift`, `mod3` or `mod5`
     ["pointer_modifier"] = "super",
     -- color: Tiled drag/drop preview color
     ["pointer_move_preview_color"] = "#5CC4C4",
@@ -102,7 +102,7 @@ config({
     ["blur.saturation"] = 1.1,
     -- number: `-1` means full/default; otherwise 0–10 mapped to 0–1
     ["blur.strength"] = -1,
-    -- string: `wallpaper`: tiled windows blur only the cached background, like SwayFX, so content changes never re-blur (neighbouring tiles no longer tint the outer edge of a window's blur). A tile that moves across others keeps to that too. `exact`: also sample neighbours within the kernel's reach, which keeps those windows on the per-frame live blur path
+    -- enum: `wallpaper`: tiled windows blur only the cached background, like SwayFX, so content changes never re-blur (neighbouring tiles no longer tint the outer edge of a window's blur). A tile that moves across others keeps to that too. `exact`: also sample neighbours within the kernel's reach, which keeps those windows on the per-frame live blur path
     ["blur.tiled_backdrop"] = "wallpaper",
     -- boolean: Use optimized bottom-layer blur sampling
     ["blur.xray"] = false,
@@ -124,34 +124,6 @@ config({
     ["dim_inactive.unfocused_color"] = "#000000FF",
     -- color: Urgent inactive overlay color
     ["dim_inactive.urgent_color"] = "#900000FF",
-
-    -- easymotion
-    -- color: Label background
-    ["easymotion.background_color"] = "#0A0D0FE0",
-    -- color: Label border
-    ["easymotion.border_color"] = "#D9EBFFFF",
-    -- integer px: Clamped to 0–32
-    ["easymotion.border_width"] = 1,
-    -- integer px: Clamped to 0–128
-    ["easymotion.corner_radius"] = 5,
-    -- font family: Pango label font
-    ["easymotion.font"] = "Sans Bold",
-    -- path: Optional `.ttf`/`.otf`; unreadable paths fall back to `font`
-    ["easymotion.font_file"] = "",
-    -- integer px: Clamped to 6–96
-    ["easymotion.font_size"] = 16,
-    -- string: Label alphabet; empty falls back to the default alphabet
-    ["easymotion.keys"] = "abcdefghijklmnopqrstuvwxyz",
-    -- integer px: Clamped to 1–1024
-    ["easymotion.min_height"] = 24,
-    -- integer px: Clamped to 1–1024
-    ["easymotion.min_width"] = 28,
-    -- integer px: Clamped to 0–256
-    ["easymotion.padding_x"] = 10,
-    -- integer px: Clamped to 0–256
-    ["easymotion.padding_y"] = 5,
-    -- color: Label text
-    ["easymotion.text_color"] = "#FFFFFFFF",
 
     -- floating
     -- number: Initial floating height; invalid ratios fall back to default

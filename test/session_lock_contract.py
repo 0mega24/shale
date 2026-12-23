@@ -92,7 +92,6 @@ with tempfile.TemporaryDirectory(prefix='shale-lock-contract-') as runtime:
         blank_outputs()
         assert output_capture.wait(timeout=5) == 0, output_capture_log.read_text()
         assert 'session is locked' in run('SHALEC_BIN', 'overview', expected=1)
-        assert 'session is locked' in run('SHALEC_BIN', 'easymotion', expected=1)
         # After a crash a replacement locker may recover without exposing the
         # desktop. Colored lock surfaces also exercise configure/resize paths.
         recovery, recovery_log = start('LOCK_CLIENT_BIN', 'recovery', '--map')

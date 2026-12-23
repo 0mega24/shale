@@ -13,15 +13,15 @@ for m in json.load(sys.stdin):
 	rkc_init="$XDG_CONFIG_HOME/shale/init.lua"
 	mkdir -p "$XDG_CONFIG_HOME/shale"
 
-	# rkc_reload <mark>: reloads init.lua and waits until its easymotion.font mark is applied.
+	# rkc_reload <mark>: reloads init.lua and waits until its scratchpad.default mark is applied.
 	rkc_reload() {
-		printf 'config("easymotion.font", "%s")\nrole("base", {identity = "%s"})\nrole("side", {identity = "%s", policy = "collapse", fallback = "base"})\n' \
+		printf 'config("scratchpad.default", "%s")\nrole("base", {identity = "%s"})\nrole("side", {identity = "%s", policy = "collapse", fallback = "base"})\n' \
 			"$1" "$rkc_base" "$rkc_side" >"$rkc_init"
 		kill -USR1 "$SHALE_PID"
-		wait_until "reload_keeps_collapse: reload $1 not applied" 5 rkc_font_is "$1"
+		wait_until "reload_keeps_collapse: reload $1 not applied" 5 rkc_mark_is "$1"
 	}
-	rkc_font_is() {
-		[ "$("$SHALEC_BIN" config easymotion.font)" = "$1" ]
+	rkc_mark_is() {
+		[ "$("$SHALEC_BIN" config scratchpad.default)" = "$1" ]
 	}
 	# rkc_side_is <status>: role side has this status.
 	rkc_side_is() {
@@ -67,9 +67,9 @@ print(*sorted(r["name"] + "=" + r["identity"] for r in roles), "/", *sorted(g["n
 	"$SHALEC_BIN" group -g ipcgroup ipc:1 base:1 || fail "reload_keeps_collapse: group -g failed"
 	rkc_reload rkc-3
 	rkc_roles_are "IPC role and group" "base=$rkc_base ipc=I:P:C side=$rkc_side / ipcgroup"
-	printf 'config("easymotion.font", "rkc-4")\nrole("ipc", {identity = "L:U:A"})\ngroup("ipcgroup", {ipc = "1"})\n' >"$rkc_init"
+	printf 'config("scratchpad.default", "rkc-4")\nrole("ipc", {identity = "L:U:A"})\ngroup("ipcgroup", {ipc = "1"})\n' >"$rkc_init"
 	kill -USR1 "$SHALE_PID"
-	wait_until "reload_keeps_collapse: reload rkc-4 not applied" 5 rkc_font_is rkc-4
+	wait_until "reload_keeps_collapse: reload rkc-4 not applied" 5 rkc_mark_is rkc-4
 	rkc_roles_are "the file takes both over" "ipc=L:U:A / ipcgroup"
 	rkc_reload rkc-5
 	rkc_roles_are "and drops them" "base=$rkc_base side=$rkc_side /"

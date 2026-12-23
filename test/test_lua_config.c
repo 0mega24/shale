@@ -114,7 +114,6 @@ static void setup_server(struct shale_server *server) {
 	shale_monitor_profile_store_init(server);
 	shale_workspace_group_store_init(server);
 	wl_list_init(&server->autostart_commands);
-	wl_list_init(&server->lua_modules);
 	shale_rule_init(server);
 	shale_bindings_init(server);
 	shale_scratchpad_init(server);
@@ -708,6 +707,15 @@ static void test_config_schema_rejects_bad_values(void) {
 	    "config(\"keyboard.repeat_rate\", 1001)",
 	    "config(\"input.accel_speed\", 1.5)",
 	    "config(\"input.accel_profile\", \"fast\")",
+	    "config(\"presel_feedback_mode\", \"over\")",
+	    "config(\"blur.tiled_backdrop\", \"wallpaper exact\")", /* two of its words */
+	    "config(\"overview.mode\", \"\")",
+	    "config(\"overview.filter\", \"current\")",
+	    "config(\"overview.layout\", \"Grid\")",
+	    "config(\"pointer_modifier\", \"mod2\")", /* Num Lock never counts */
+	    "config(\"pointer_action1\", \"resize\")",
+	    "config(\"pointer_action2\", \"moves\")",
+	    "config(\"pointer_action3\", \"close\")",
 	    "config(\"split_ratio\", 0/0)", /* NaN */
 	    "config(\"split_ratio\", 1/0)", /* inf */
 	    "config(\"split_ratio\", \"0.5x\")",
@@ -754,6 +762,7 @@ static void test_config_schema_rejects_bad_values(void) {
 		       "config(\"mirror.DEL:U2720Q:ABC123\", \"primary\")\n"
 		       "config(\"input.accel_speed\", -0)\n"
 		       "config(\"shadow.offset_x\", -4)\n"
+		       "config{[\"overview.mode\"] = \"activities\", pointer_action3 = \"none\"}\n"
 		       "config_for(\"DEL:U2720Q:ABC123\", \"border_width\", 6)\n");
 	CHECK(shale_lua_reload(&server));
 	CHECK(strcmp(shale_config_get(&server, "border_width"), "4") == 0);
@@ -775,8 +784,8 @@ static void test_over_limit_values_rejected(void) {
 	    {"bind(s .. \"a\", \"true\")", '~', 254},
 	    {"rule(s, {state=\"floating\"})", 'a', 255},
 	    {"rule(\"x\", {desktop=s})", 'a', 503}, /* "desktop=" + s fills options[512] */
-	    {"config(\"easymotion.keys\", s)", 'a', 255},
-	    {"config{[\"easymotion.keys\"] = s}", 'a', 255},
+	    {"config(\"scratchpad.default\", s)", 'a', 255},
+	    {"config{[\"scratchpad.default\"] = s}", 'a', 255},
 	    {"config(\"animation.layer.\" .. s, \"x\")", 'a', 111},
 	    {"config_for(\"A:B:\" .. s, \"border_width\", 1)", 'a', 251},
 	    {"config_for(\"A:B:C\", \"animation.layer.\" .. s, \"x\")", 'a', 42},
@@ -862,7 +871,7 @@ static void test_pcall_over_limit_stages_nothing(void) {
 	    "pcall(bind, s:sub(1, 300), \"foot\")",
 	    "pcall(bind, \"super+y\", s)",
 	    "pcall(role, s, {identity=\"A:B:C\"})",
-	    "pcall(config, \"easymotion.keys\", s)",
+	    "pcall(config, \"scratchpad.default\", s)",
 	    "pcall(autostart, s)",
 	    "pcall(idle, {{timeout_ms=5, action=s}})",
 	};
@@ -884,13 +893,13 @@ static void test_pcall_over_limit_stages_nothing(void) {
 			failures++;
 		}
 		char *binds = shale_bindings_list(&server);
-		const char *keys = shale_config_get(&server, "easymotion.keys");
+		const char *profile = shale_config_get(&server, "scratchpad.default");
 		if (rule_count(&server) != 0 || group_count(&server) != 0 ||
 		    role_count(&server) != 0 || binds == NULL || strcmp(binds, want) != 0 ||
 		    !wl_list_empty(&server.autostart_commands) || server.idle.entry_count != 1 ||
 		    server.idle.entries[0].timeout_ms != 1000 ||
-		    strcmp(shale_config_get(&server, "border_width"), "5") != 0 || keys == NULL ||
-		    strcmp(keys, "abcdefghijklmnopqrstuvwxyz") != 0) {
+		    strcmp(shale_config_get(&server, "border_width"), "5") != 0 ||
+		    profile == NULL || profile[0] != '\0') {
 			fprintf(stderr, "FAIL staged after pcall: %s\n", rows[i]);
 			failures++;
 		}
@@ -1625,10 +1634,9 @@ static void test_refused_outputs_leave_the_store(void) {
 	struct wlr_output wlr_output = {
 	    .name = "DP-1", .make = "D", .model = "E", .serial = "F", .enabled = true};
 	struct shale_output output = {.server = &server, .wlr_output = &wlr_output};
+	write_init_lua("monitor(\"D:E:F\", {pos={5, 0}})\n");
+	CHECK(shale_lua_reload(&server));
 	wl_list_insert(&server.outputs, &output.link);
-	shale_monitor_profile_add(
-	    &server, "D:E:F",
-	    &(struct shale_monitor_profile_value){.field = MON_PROFILE_POS, .x = 5});
 
 	write_init_lua("monitor(\"D:E:F\", {enabled=false, pos={9, 0}, name=\"new\"})\n"
 		       "monitor(\"G:H:I\", {pos={9, 0}})\nbind(\"super+a\", \"true\")\n");
@@ -1662,7 +1670,11 @@ static void connect_monitor(struct shale_server *server, struct fake_monitor *fa
 	    .wlr_output =
 		{.name = "DP-1", .make = "D", .model = "E", .serial = serial, .enabled = true},
 	    .output = {.server = server, .wlr_output = &fake->wlr_output},
-	    .monitor = {.server = server, .id = 1, .name = "desk", .output = &fake->output},
+	    .monitor = {.server = server,
+			.id = 1,
+			.name = "desk",
+			.identity = "D:E:F",
+			.output = &fake->output},
 	};
 	fake->output.monitor = &fake->monitor;
 	wl_list_insert(&server->outputs, &fake->output.link);
@@ -1970,6 +1982,60 @@ static void test_random_reloads(void) {
 	}
 }
 
+/* A reload applies differences. After any change of the file the config is the one of a new start.
+ */
+static void test_reload_ends_as_a_start(void) {
+	static const char *const items[] = {
+	    "bind(\"super+%u\", \"echo %u\")\n",
+	    "bind(\"super+%u\", \"true\", {repeat_delay_ms=%u})\n",
+	    "rule(\"r%u\", {corner=%u, opacity=0.5, state=\"tiled\"})\n",
+	    "config(\"window_gap\", %u + %u)\n",
+	    "config(\"border_width\", %u + %u)\n",
+	    "config_for(\"A:B:%u\", \"border_width\", %u)\n",
+	    "monitor(\"A:B:%u\", {pos={%u, 0}})\n",
+	    "profile(\"p%u\", {open={duration_ms=%u}})\n",
+	    "role(\"o%u\", {identity=\"A:B:\" .. %u})\n",
+	    "group(\"g%u\", {o1=\"%u\", o2=\"1\"})\n",
+	    "idle({{timeout_ms=%u + %u, action=\"dim\"}})\n",
+	};
+	random_state = 2654435761U;
+	struct shale_server server;
+	setup_server(&server);
+	int compared = 0;
+	for (int load = 0; load < 400; load++) {
+		char text[2048] = "bind(\"super+x\", \"true\")\n";
+		for (uint32_t i = random_below(10); i > 0; i--) {
+			size_t used = strlen(text);
+#pragma GCC diagnostic push
+#pragma GCC diagnostic ignored "-Wformat-nonliteral"
+			snprintf(text + used, sizeof(text) - used,
+				 items[random_below(sizeof(items) / sizeof(items[0]))],
+				 random_below(RANDOM_MODULES), random_below(4));
+#pragma GCC diagnostic pop
+		}
+		write_init_lua(text);
+		if (!shale_lua_reload(&server)) {
+			continue; /* two monitors with one role: the live one stays */
+		}
+		struct shale_server fresh;
+		setup_server(&fresh);
+		shale_lua_init(&fresh);
+		char *want = live_config(&fresh);
+		char *got = live_config(&server);
+		if (strcmp(want, got) != 0) {
+			fprintf(stderr, "FAIL load %d:\n%s--- want\n%s--- got\n%s", load, text,
+				want, got);
+			failures++;
+		}
+		compared++;
+		free(want);
+		free(got);
+		teardown_server(&fresh);
+	}
+	CHECK(compared > 200);
+	teardown_server(&server);
+}
+
 /* A refused output commit costs the output settings only: all else is as without the monitor()
  * call, at startup and in a reload. */
 static void test_refused_outputs_change_nothing_else(void) {
@@ -2204,6 +2270,7 @@ int main(void) {
 	test_refused_outputs_change_nothing_else();
 	test_reload_without_a_bind_adds_builtin();
 	test_random_reloads();
+	test_reload_ends_as_a_start();
 	test_error_list_is_capped();
 	test_profile_extends_each_builtin();
 	test_profile_startup_reload_lifecycle();
