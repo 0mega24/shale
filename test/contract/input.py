@@ -705,6 +705,9 @@ DRAGS = [
     ('over nothing it leaves the last window, and the release drops nothing',
      'to a 50 50; press; a: drag a; to b 90 80; move 1500 300; settle; release',
      {'a': 'enter 50 50; press; leave; drag-cancelled', 'b': 'leave; drag-enter 90 80; drag-leave'}),
+    ('the focus goes to another window in a drag and back: only one is active',
+     'to a 50 50; press; a: drag a; node b -f; node a -f; settle; release',
+     {'a': 'enter 50 50; press; leave; drag-cancelled; enter 50 50'}),
 ]
 
 
