@@ -230,7 +230,6 @@ void shale_tiled_move_preview_show(struct shale_server *server, struct shale_des
 	wlr_scene_node_set_enabled(&server->tiled_move_preview->node, true);
 	wlr_scene_node_raise_to_top(&server->tiled_move_preview->node);
 	if (server->tiled_move_preview_anim.active || server->tiled_move_preview_fade_anim.active) {
-		server->animation_tick_valid = false;
 		shale_animation_kick(server);
 	}
 }

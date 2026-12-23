@@ -51,7 +51,6 @@ struct animation_tick_ctx {
 	bool any_active;
 };
 
-static void animation_schedule(struct shale_server *server);
 static int clamp_corner_radius(int radius, struct shale_isize size);
 static struct wlr_box effect_outer_box(struct shale_toplevel *toplevel);
 
@@ -740,7 +739,7 @@ bool shale_scene_start_close_snapshot(struct shale_server *server, struct wlr_sc
 	shale_log_debug("close snapshot: captured %d buffer%s at %d,%d %dx%d", snap->buffer_count,
 			snap->buffer_count == 1 ? "" : "s", box_from.x, box_from.y, box_from.width,
 			box_from.height);
-	animation_schedule(server);
+	shale_animation_kick(server);
 	return true;
 }
 /* NOLINTEND(bugprone-easily-swappable-parameters) */
@@ -806,11 +805,13 @@ bool shale_animation_tick(struct shale_server *server) {
 		return false;
 	}
 	uint32_t now = now_msec();
-	if (server->animation_tick_valid && server->animation_tick_ms == now) {
+	bool runs = server->animation_tick_any_active || server->overview.active;
+	if (server->animation_tick_valid && (!runs || server->animation_tick_ms == now)) {
 		return server->animation_tick_any_active;
 	}
-	/* The last step of an animation moves too, and one can have only that step. */
-	bool moved = server->animation_tick_any_active || !server->animation_tick_valid;
+	/* First: the end of an animation can start another one. */
+	server->animation_tick_valid = true;
+	server->animation_tick_ms = now;
 	struct animation_tick_ctx ctx = {
 	    .now = now,
 	    .any_active = false,
@@ -835,12 +836,8 @@ bool shale_animation_tick(struct shale_server *server) {
 	if (shale_overview_tick(server, ctx.now)) {
 		ctx.any_active = true;
 	}
-	if (moved || ctx.any_active) {
-		shale_popups_sync(server);
-		shale_input_method_update_popups(server);
-	}
-	server->animation_tick_valid = true;
-	server->animation_tick_ms = now;
+	shale_popups_sync(server);
+	shale_input_method_update_popups(server);
 	server->animation_tick_any_active = ctx.any_active;
 	return ctx.any_active;
 }
@@ -863,9 +860,15 @@ void shale_animation_init(struct shale_server *server) {
 	wl_list_init(&server->close_snapshots);
 }
 
-static void animation_schedule(struct shale_server *server) {
+/* Each start of an animation calls it: a frame looks for animations only after this, or while one
+ * runs. */
+void shale_animation_kick(struct shale_server *server) {
+	if (server == NULL) {
+		return;
+	}
+	server->animation_tick_valid = false;
 	shale_output_schedule_all_frames(server);
-	if (server != NULL && server->animation_timer != NULL) {
+	if (server->animation_timer != NULL) {
 		wl_event_source_timer_update(server->animation_timer, SHALE_ANIMATION_WATCHDOG_MS);
 	}
 }
@@ -882,13 +885,6 @@ void shale_animation_defer_watchdog(struct shale_server *server, bool any_active
 }
 
 uint32_t shale_now_msec(void) { return now_msec(); }
-
-void shale_animation_kick(struct shale_server *server) {
-	if (server != NULL) {
-		server->animation_tick_valid = false;
-	}
-	animation_schedule(server);
-}
 
 static struct wlr_box toplevel_current_box(struct shale_toplevel *toplevel, bool *ok) {
 	if (toplevel->node != NULL) {
@@ -973,7 +969,7 @@ static void toplevel_start_enter_animation(struct shale_toplevel *toplevel,
 		anim->box_from = shale_anim_scaled_offset_box(target, &spec);
 		anim->box_to = target;
 	}
-	animation_schedule(toplevel->server);
+	shale_animation_kick(toplevel->server);
 }
 
 static void toplevel_start_open_animation(struct shale_toplevel *toplevel) {
@@ -1005,7 +1001,7 @@ void shale_toplevel_start_geometry_animation(struct shale_toplevel *toplevel, st
 	anim->opacity_to = shale_toplevel_effective_opacity(toplevel);
 	anim->box_from = from;
 	anim->box_to = to;
-	animation_schedule(toplevel->server);
+	shale_animation_kick(toplevel->server);
 }
 /* NOLINTEND(bugprone-easily-swappable-parameters) */
 
@@ -1572,7 +1568,7 @@ void shale_toplevel_start_hide_animation(struct shale_toplevel *toplevel,
 		anim->box_from = target;
 		anim->box_to = shale_anim_scaled_offset_box(target, &spec);
 	}
-	animation_schedule(toplevel->server);
+	shale_animation_kick(toplevel->server);
 }
 
 static void disable_toplevel_scene(struct shale_toplevel *toplevel, void *data) {
