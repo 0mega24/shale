@@ -261,8 +261,8 @@ try:
     open_overview('--mode', 'expose')
     press('Tab')
     press('Return')
-    wait_for(lambda: focused_app() not in (None, 'A'), 'Tab+Return after unplug to leave A')
-    check(windows()[focused_app()]['visible'], 'activated window after unplug must be visible')
+    # C has the focus before the Return, so wait for B, with both facts from one answer.
+    wait_for(lambda: (b := windows()['B'])['focused'] and b['visible'], 'Tab+Return after unplug to show B')
     settle()
 
     # Plug a monitor in with the overview open: Enter still activates a live, visible window.

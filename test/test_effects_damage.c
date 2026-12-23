@@ -46,6 +46,7 @@ static void run_case(int margin, double opacity) {
 	const int width = 1000, height = 700, iterations = 200;
 	struct shale_server server = {0};
 	wl_list_init(&server.ipc.connections);
+	wl_list_init(&server.popups);
 	shale_config_init(&server);
 	shale_config_set(&server, "border_width", "0");
 	shale_config_set(&server, "corner.radius", "0");

@@ -88,6 +88,7 @@ static void position_entry(struct shale_server *server, struct shale_toplevel *t
 			   bool focused) {
 	struct wlr_box box = scratchpad_box(server);
 	toplevel->scratchpad_box = box;
+	shale_events_mark_window(toplevel);
 	struct wlr_box content = box_inset(box, shale_toplevel_border_width(toplevel));
 	shale_toplevel_set_position(toplevel, content.x, content.y);
 	shale_toplevel_set_size(toplevel, content.width, content.height);
@@ -150,6 +151,7 @@ void shale_scratchpad_remove(struct shale_toplevel *toplevel) {
 	wl_list_remove(&entry->link);
 	free(entry);
 	toplevel->scratchpad_entry = NULL;
+	shale_events_mark_window(toplevel);
 }
 
 static struct shale_scratchpad_entry *find_for_profile(struct shale_server *server,

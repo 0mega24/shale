@@ -25,7 +25,7 @@ struct idle_inhibitor {
 	struct shale_server *server;
 	struct wlr_idle_inhibitor_v1 *inhibitor;
 	struct wl_list link;
-	struct wl_listener destroy;
+	struct wl_listener destroy, map, unmap;
 };
 
 struct shale_protocols {
@@ -89,7 +89,7 @@ bool shale_protocols_update_idle(struct shale_server *server) {
 	if (p == NULL) {
 		return false;
 	}
-	bool inhibited = false;
+	bool inhibited = false, was = p->idle_inhibited;
 	struct idle_inhibitor *entry;
 	if (!server->session_locked) {
 		wl_list_for_each(entry, &p->inhibitors, link) {
@@ -107,7 +107,23 @@ bool shale_protocols_update_idle(struct shale_server *server) {
 		 * timeout instead of immediately executing overdue stages. */
 		shale_idle_notify_activity(server);
 	}
-	return inhibited;
+	return inhibited != was;
+}
+
+bool shale_protocols_idle_inhibited(struct shale_server *server) {
+	return server->protocols != NULL && server->protocols->idle_inhibited;
+}
+
+static void inhibitor_mapped(struct wl_listener *listener, void *data) {
+	(void)data;
+	struct idle_inhibitor *entry = wl_container_of(listener, entry, map);
+	shale_events_mark(entry->server, SHALE_EVENTS_FOCUS);
+}
+
+static void inhibitor_unmapped(struct wl_listener *listener, void *data) {
+	(void)data;
+	struct idle_inhibitor *entry = wl_container_of(listener, entry, unmap);
+	shale_events_mark(entry->server, SHALE_EVENTS_FOCUS);
 }
 
 static void inhibitor_destroy(struct wl_listener *listener, void *data) {
@@ -115,6 +131,8 @@ static void inhibitor_destroy(struct wl_listener *listener, void *data) {
 	struct idle_inhibitor *entry = wl_container_of(listener, entry, destroy);
 	struct shale_server *server = entry->server;
 	wl_list_remove(&entry->destroy.link);
+	wl_list_remove(&entry->map.link);
+	wl_list_remove(&entry->unmap.link);
 	wl_list_remove(&entry->link);
 	free(entry);
 	shale_protocols_update_idle(server);
@@ -128,6 +146,10 @@ static void new_inhibitor(struct wl_listener *listener, void *data) {
 	entry->inhibitor = inhibitor;
 	entry->destroy.notify = inhibitor_destroy;
 	wl_signal_add(&inhibitor->events.destroy, &entry->destroy);
+	entry->map.notify = inhibitor_mapped;
+	wl_signal_add(&inhibitor->surface->events.map, &entry->map);
+	entry->unmap.notify = inhibitor_unmapped;
+	wl_signal_add(&inhibitor->surface->events.unmap, &entry->unmap);
 	wl_list_insert(&p->inhibitors, &entry->link);
 	shale_protocols_update_idle(entry->server);
 }
@@ -431,6 +453,8 @@ void shale_protocols_finish(struct shale_server *server) {
 		struct idle_inhibitor *entry, *tmp;
 		wl_list_for_each_safe(entry, tmp, &server->protocols->inhibitors, link) {
 			wl_list_remove(&entry->destroy.link);
+			wl_list_remove(&entry->map.link);
+			wl_list_remove(&entry->unmap.link);
 			wl_list_remove(&entry->link);
 			free(entry);
 		}

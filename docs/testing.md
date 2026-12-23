@@ -12,12 +12,13 @@ It enters `nix develop` when needed; `DEV=` uses the host tools.
 | Unit | `make test-unit` | none | 5 s | yes |
 | Window model (`src/core`): the unit suite has the named cases and 40,000 random steps; this runs a million steps with sanitizers | `make test-core` | none | about 1 min | no |
 | Contract (headless IPC and protocol) | `make test-contract` | software renderer, no display | 12 s | blocked (shale-bf9.17: no udmabuf on hosted runners) |
+| Random walk (`test/contract/random_session.py`): one seed; `make test-contract` runs 6 and `make check-full` 40 more with sanitizers | `make test-random SEED=N` | as contract | 5 s | as contract |
 | Unit and contract on the release build, which has wlroots and SceneFX in the binary | `make test-release` (in `check-full`) | as contract | 1 min | nightly |
 | Compile of the release build, which `make promote` installs. `-O3` finds warnings that the debug build does not | `make build-release` | none | 25 s from nothing | yes |
 | Merge gate: quick, lint, unit | `make check` | none | about 30 s | pre-push hook |
 | Everything above, plus analyzer and sanitizers | `make check-full` | as contract | about 3 min | no |
 | Sanitizers (ASan, UBSan, unit) | `make sanitize` | none | 1 min | yes |
-| Contracts and the seeded hotplug stress run (`test/hotplug_stress.py`, `HOTPLUG_SEED` replays) on the sanitizer build; fails on any sanitizer report | `make sanitize-contract` (in `check-full`) | as contract | 2 min | no |
+| Contracts and the stress suite on the sanitizer build: 40 random walks and the hotplug run (`test/hotplug_stress.py`, `HOTPLUG_SEED` replays); fails on any sanitizer report | `make sanitize-contract` (in `check-full`) | as contract | 2 min | no |
 | Render (blur pixel tests) | `make test-render` | working GLES render device | 1 min | no |
 | Manual hardware pass | see [release checklist](release-checklist.md) | real TTY, DRM, input | hours | no |
 
@@ -34,9 +35,8 @@ targets first remove each variable whose name ends in `_TOKEN`, `_PASSWORD`, `_S
 a direct `meson test` does not. Unset them yourself before a direct run, and do not share its log.
 
 Every file in `test/` has a class: registered in `test/meson.build`, helper, or
-manual (benchmarks and TTY tools run by hand: `phase2_*`,
-`perf_*`, `performance_*`, `memory_baseline.sh`, `baseline_sample.sh`,
-`phase4_*`, `paint_workflow.py`). `test/inventory.sh` prints the classes and
+manual (tools run by hand: `phase4_*`, `paint_workflow.py`; the benchmark is
+[`make bench`](performance.md)). `test/inventory.sh` prints the classes and
 fails on a file with none; it runs as the `inventory` unit test.
 `make run ARGS="--timeout SECONDS"` starts a real session that ends by itself.
 
@@ -119,6 +119,8 @@ When `wayland-client` is available, Meson registers:
 - `contract_multimonitor`, `contract_three_monitor`;
 - `contract_restart_cleanup`, `contract_floating_close`, `exit_check_contract`;
 - `capture_smoke`, `capture_hidden`, `security_context_smoke`;
+- `random_session_N` for six seeds, random steps on a live shale with Wayland and X11 windows. A failure prints its
+  steps and the command that repeats it. The rules that hold after each step are at the top of the file;
 - `session_lock_contract`, a two-output real lock-protocol/capture regression;
 - `layer_shell_smoke`, `cli_contract`.
 
@@ -129,7 +131,10 @@ death by signal or a non-zero exit status, then prints the last 50 log lines.
 `exit_check_contract` proves this with `test/fixtures/exit_fixture.sh`, which
 aborts or hangs after a real shale exits.
 
-`HEADLESS_ENV` sets `SHALE_CHECK_MODEL=1`: shale then runs `shale_model_check` after each IPC command, logs the first broken monitor, desktop, node or window link, and aborts.
+The shell and the Python sessions set `SHALE_CHECK_MODEL=1`. Shale then runs `shale_model_check` after each
+IPC command, and after each turn of the event loop it looks for a change of a
+[state record](architecture.md#state-records) that nobody marked. It logs the first broken link or the
+changed field, and aborts.
 
 The lock unit models presentation events without rendering. The lock contract
 asserts pixels, locker crash/recovery, capture revocation, output configuration
@@ -156,7 +161,7 @@ success alone.
 
 ## Manual helpers
 
-The RSS, memory, perf, TTY and Xephyr scripts under `test/` are opt-in helpers
+The TTY and Wine scripts under `test/` are opt-in helpers
 (see the class list above). They can start real sessions and should be run from
 the intended TTY/seat. Syntax checking these scripts is not a hardware smoke
 pass. Several still offer misleading Pixman options; see TD-24 before choosing

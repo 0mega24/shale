@@ -43,11 +43,12 @@ static void find_origin(struct wlr_scene_buffer *buffer, int x, int y, void *dat
 		origin->found = true;
 	}
 }
-void shale_input_method_update_popups(struct shale_server *s) {
+bool shale_input_method_update_popups(struct shale_server *s) {
 	struct shale_input_method *ime = s->input_method;
 	if (!ime || wl_list_empty(&ime->popups)) {
-		return;
+		return false;
 	}
+	bool changed = false;
 	struct wlr_text_input_v3 *text = shale_text_input_active(s);
 	struct surface_origin origin = {.surface = text ? text->focused_surface : NULL};
 	if (origin.surface && s->scene) {
@@ -57,6 +58,7 @@ void shale_input_method_update_popups(struct shale_server *s) {
 	wl_list_for_each(entry, &ime->popups, link) {
 		bool visible = text && origin.found && !shale_input_is_modal(s) &&
 			       entry->popup->surface->mapped;
+		changed |= entry->tree->node.enabled != visible;
 		wlr_scene_node_set_enabled(&entry->tree->node, visible);
 		if (!visible) {
 			continue;
@@ -83,6 +85,7 @@ void shale_input_method_update_popups(struct shale_server *s) {
 				y = box.y;
 			}
 		}
+		changed |= entry->tree->node.x != x || entry->tree->node.y != y;
 		wlr_scene_node_set_position(&entry->tree->node, x, y);
 		/* Rectangle is in popup-surface coordinates, not layout
 		 * coordinates. */
@@ -93,8 +96,10 @@ void shale_input_method_update_popups(struct shale_server *s) {
 			wlr_input_popup_surface_v2_send_text_input_rectangle(entry->popup, &cursor);
 			entry->last_rectangle = cursor;
 			entry->has_rectangle = true;
+			changed = true;
 		}
 	}
+	return changed;
 }
 static void synchronize(struct shale_input_method *ime) {
 	if (!ime->method) {

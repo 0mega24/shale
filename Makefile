@@ -95,7 +95,7 @@ clean: ## Remove every build dir (host and Nix sets)
 .PHONY: fmt fmt-check comments core-includes lint lint-nix lint-actions typos analyze docs-check shell-check
 fmt: ## Format C and Nix files
 	$(C_FILES) | xargs -0 $(DEV) clang-format -i
-	$(DEV) nixfmt flake.nix
+	$(DEV) nixfmt flake.nix nix/*.nix
 
 fmt-check: ## Fail if a C file needs formatting (lint-nix checks the Nix format)
 	$(call need,clang-format)
@@ -122,7 +122,7 @@ analyze: build ## clang-tidy with the Clang static analyzer (BASE=origin/main: c
 # The CI container has no Nix tools; flake.nix changes are checked where Nix is.
 lint-nix: ## nixfmt, statix (anti-patterns) and deadnix (unused code)
 	@$(DEV) bash -euc 'command -v statix >/dev/null || { echo "skip lint-nix: no Nix tools here"; exit 0; }; \
-	  nixfmt --check flake.nix; statix check .; deadnix --fail flake.nix'
+	  nixfmt --check flake.nix nix/*.nix; statix check .; deadnix --fail flake.nix'
 
 lint-actions: ## actionlint (syntax) and zizmor (security) on the workflows
 	$(DEV) actionlint
@@ -141,7 +141,7 @@ shell-check: ## bash -n on every shell script
 	git ls-files -z -- '*.sh' .githooks/pre-push contrib/shale-session contrib/shale-doctor | xargs -0 -n1 $(DEV) bash -n
 
 ##@ Tests
-.PHONY: test test-unit test-core test-contract test-release test-render sanitize sanitize-contract
+.PHONY: test test-unit test-core test-contract test-random test-release test-render sanitize sanitize-contract
 test: build ## Unit and headless contract suites (about 25 s)
 	$(DEV) $(MESON_TEST) --suite shale:unit --suite shale:contract
 
@@ -150,6 +150,9 @@ test-unit: build ## Unit suite only
 
 test-contract: build ## Headless IPC and protocol contracts only
 	$(DEV) $(MESON_TEST) --suite shale:contract
+
+test-random: build ## One random walk on a live shale; SEED=N repeats one that failed
+	RANDOM_SEED=$(SEED) $(DEV) $(MESON_TEST) shale:random_session_1
 
 test-release: build-release ## Unit and contract suites on the release build
 	$(DEV) meson test -C $(B)-release --print-errorlogs --suite shale:unit --suite shale:contract
@@ -172,7 +175,7 @@ test-core: $(B)-asan/build.ninja ## A million random steps of src/core on the sa
 # Every sanitizer report goes to a file in $(SAN_LOGS), so a report in any process fails the run,
 # also one a test does not check (a client, or a shale that a test kills).
 SAN_LOGS = $(CURDIR)/$(B)-asan/sanitizer-logs
-sanitize-contract: sanitize ## Contracts and the hotplug stress run on the sanitizer build
+sanitize-contract: sanitize ## Contracts and the stress suite on the sanitizer build
 	rm -rf $(SAN_LOGS) && mkdir -p $(SAN_LOGS)
 	status=0; ASAN_OPTIONS=detect_leaks=0:halt_on_error=1:verify_asan_link_order=0:log_path=$(SAN_LOGS)/asan \
 	  UBSAN_OPTIONS=halt_on_error=1:print_stacktrace=1:log_path=$(SAN_LOGS)/ubsan \
@@ -205,7 +208,11 @@ fix: ## Apply every automatic fix: format, Nix lint fixes
 	@echo "Review the changes with 'git diff' before you commit."
 
 ##@ Analysis (reports, not gates)
-.PHONY: size complexity dupes dupes-check cppcheck coverage iwyu
+.PHONY: size complexity dupes dupes-check cppcheck coverage iwyu bench
+# LOWPRIO=0, or other work on the machine changes the numbers more than it must.
+bench: build-release ## CPU per frame, and wakeups in an idle minute (LOWPRIO=0; docs/performance.md)
+	$(DEV) scripts/bench.py $(B)-release
+
 # Report only: nothing compares these counts to a limit.
 size: ## Line counts per area into docs/size.md (never gates)
 	@count() { printf '| %s | %s | %s |\n' "$$1" "$$(git ls-files -- "$${@:2}" | wc -l)" \

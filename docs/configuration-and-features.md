@@ -49,7 +49,7 @@ Libinput settings are applied only where the device supports them: `input.tap_to
 
 `cursor.theme` and `cursor.size` reload the compositor cursor at once and show the default image until the focused client sets its cursor again; a cursor that the client hides stays hidden. Clients started after the change get `XCURSOR_THEME` and `XCURSOR_SIZE`; running clients keep their own cursor. An X11 window that sets no cursor of its own follows the change at once. The cursor of a transient seat (remote desktop) follows too, and keeps its shape.
 
-`render.allow_tearing=false` is opt-in: when enabled, fullscreen application tearing hints may request an asynchronous DRM commit; unsupported attempts fall back to synchronized presentation. Fractional-scale protocol hints are supported, while output configuration accepts integer scales only. See the [protocol catalogue](wayland-protocols.md) for capability gates and exact validation limits, and [session integration](session-integration.md) for installed login/portal files.
+`render.allow_tearing=false` is opt-in: when enabled, fullscreen application tearing hints may request an asynchronous DRM commit; unsupported attempts fall back to synchronized presentation. Fractional-scale protocol hints are supported, and an output takes a scale from 0.5 to 8, also a fraction. See the [protocol catalogue](wayland-protocols.md) for capability gates and exact validation limits, and [session integration](session-integration.md) for installed login/portal files.
 
 | Key | Type | Default | Meaning / effective constraints |
 | --- | --- | --- | --- |
@@ -266,7 +266,7 @@ config error that names the line and skips the item; no value is cut. The
 | --- | --- | --- |
 | `pos` | `{x, y}` | Integer layout coordinates |
 | `mode` | string | `WIDTHxHEIGHT`, `WIDTHxHEIGHT@RATE` or `WIDTHxHEIGHT@RATEHz`; takes the nearest advertised rate within 0.5 Hz, else tries a custom mode |
-| `scale` | number | Whole number greater than or equal to 1 in v0.1 |
+| `scale` | number | From 0.5 to 8, also a fraction such as 1.5 |
 | `transform` | string | `normal`/`0`, `90`, `180`, `270`, `flipped`, `flipped-90`, `flipped-180`, `flipped-270` |
 | `enabled` | boolean | Physical output enabled state; the last enabled output is protected |
 | `desktop` | string array | Desktops of the output, in this order |
@@ -553,7 +553,7 @@ connection open. The protocol version is 2 and messages are capped at 1 MiB.
 | --- | --- |
 | `node` | focus/activate; move to desktop/monitor/node; swap; flags; layer/state; preselection direction/ratio; split ratio; directional, drop-zone and chorded moves; floating move/resize; flip/equalize/balance/circulate; close/kill; insert receptacle; count-split |
 | `desktop`, `workspace` | focus/activate; move to monitor; swap; layout; rename/remove/reset; add persistent void |
-| `monitor` | focus; reset/add/reorder desktops; swap; rename; mode; integer scale; position; transform; enable/disable; primary; mirror |
+| `monitor` | focus; reset/add/reorder desktops; swap; rename; mode; scale; position; transform; enable/disable; primary; mirror |
 | `group` | declare role; set missing-monitor policy/fallback; declare/activate group; reclaim/move role |
 | `query` | nodes, desktops, monitors, tree, history, stack, windows, effects, performance; monitor/desktop/node scope; JSON modifier |
 | `rule` | add, remove one/all, list |

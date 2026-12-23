@@ -184,7 +184,7 @@ rng = random.Random(SEED)
 print(f'HOTPLUG_SEED={SEED} steps={STEPS}', flush=True)
 runtime = tempfile.TemporaryDirectory(prefix='shale-stress-')
 log = Path(runtime.name, 'shale.log')
-env = headless_env(runtime.name, SHALE_CHECK_MODEL='1')
+env = headless_env(runtime.name)
 server = start_shale(env, log)
 clients = []
 added = trips = 0

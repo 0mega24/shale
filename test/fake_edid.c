@@ -14,8 +14,8 @@ void wlr_output_set_name(struct wlr_output *output, const char *name) {
 	*(void **)&set_name = dlsym(RTLD_NEXT, "wlr_output_set_name");
 	const char *path = getenv("FAKE_EDID");
 	FILE *f = path != NULL ? fopen(path, "r") : NULL;
-	char connector[32], make[32], model[32], serial[32];
-	if (f != NULL && fscanf(f, "%31s %31s %31s %31s", connector, make, model, serial) == 4) {
+	char connector[32], make[256], model[256], serial[256];
+	if (f != NULL && fscanf(f, "%31s %255s %255s %255s", connector, make, model, serial) == 4) {
 		output->make = strdup(make);
 		output->model = strdup(model);
 		output->serial = strdup(serial);

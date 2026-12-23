@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """The window border keeps its width along the whole corner arc, on all four corners, takes the
-opacity of a rule at once, and gives its room to the content when a rule takes it away."""
+opacity of a rule at once, and gives its room to the content when a rule takes it away. It keeps the
+color of the focus when the window starts to float."""
 import json
 import math
 import os
@@ -88,11 +89,18 @@ with tempfile.TemporaryDirectory(prefix='shale-corner-') as runtime:
             """The outer pixel in the middle of each edge."""
             def check():
                 frame = capture(env)
+                box = windows()[0]['rectangle']
+                left, top = box['x'], box['y']
+                right, bottom = left + box['width'] - 1, top + box['height'] - 1
                 x, y = (left + right) // 2, (top + bottom) // 2
                 return all(abs(got - want) <= 2
                            for p in ((left, y), (right, y), (x, top), (x, bottom))
                            for got, want in zip(pixel(frame, *p), color))
             return check
+
+        def floats():
+            ipc('config', 'normal_border_color', '#00FF00')
+            ipc('node', '-t', 'floating')
         border, content = (255, 0, 0), (0, 0, 255)
         no_border = 'rule("*", {border = false})'
         half = (128, 0, 0)
@@ -107,7 +115,8 @@ with tempfile.TemporaryDirectory(prefix='shale-corner-') as runtime:
                 ('reload drops the rule', lambda: reload(''), border),
                 ('IPC adds border=off', lambda: ipc('rule', '-a', '*', 'border=off'), content),
                 ('monocle', lambda: ipc('desktop', '-l', 'monocle'), content),
-                ('IPC drops the rule', lambda: ipc('rule', '-r', 'all'), border)):
+                ('IPC drops the rule', lambda: ipc('rule', '-r', 'all'), border),
+                ('the focused window floats', floats, border)):
             change()
             try:
                 wait_until(edges_are(color), 2, f'edges of {color}')

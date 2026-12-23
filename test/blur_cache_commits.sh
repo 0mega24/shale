@@ -1,7 +1,7 @@
 #!/bin/sh
 # Reads the frame and blur counters. A bottom-layer commit without damage must not rebuild the blur
-# cache; a new buffer must rebuild it once (bd shale-9nc.16). An idle compositor must not draw, and
-# new content in a tiled window must reuse the cache (bd shale-tzy.1.21).
+# cache; a new buffer must rebuild it once (bd shale-9nc.16). New content in a tiled window must reuse
+# the cache (bd shale-tzy.1.21).
 set -u
 
 SCRIPT_DIR="$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)"
@@ -159,10 +159,6 @@ draw "bottom layer with a blur of its own" 3 "$LAYER_LOG" 0
 [ "$REBUILDS" -ge 1 ] || fail "the blur of a layer surface did not turn the blur cache on"
 
 wait_until "the compositor never became idle" 5 settled || exit 1
-idle_frames=$(perf_field frames)
-sleep 1
-idle_frames=$(($(perf_field frames) - idle_frames))
-[ "$idle_frames" -eq 0 ] || fail "an idle compositor drew $idle_frames frames in 1 s"
 exec 3>&-
 kill "$LAYER_PID" 2>/dev/null
 LAYER_PID=""

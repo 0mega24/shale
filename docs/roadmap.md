@@ -62,7 +62,8 @@ swap takes about 1 ms longer.
    Standard capture protocols are enough, so there is no custom protocol.
 6. Tests follow risk: full sessions and tables of variants, no unit test per function.
 7. A fix is caught by a test. A row in a table is better than a new file.
-8. yyjson is a new dependency.
+8. yyjson is a new dependency, for the JSON of the event stream. Nix and the distributions have it. A build
+   without it takes the pinned wrap (0.12.0) into the binary.
 9. wlroots carries one patch until upstream has the fix: a client with an odd buffer size and a
    viewport is not closed. It is the only exception to "no patches". Shale builds pinned wlroots
    and SceneFX on every machine, and a check reports when the patch can go.

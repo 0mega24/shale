@@ -36,6 +36,7 @@ void shale_session_lock_maybe_acknowledge(struct shale_server *server) {
 		}
 	}
 	server->session_lock_acknowledged = true;
+	shale_events_mark(server, SHALE_EVENTS_SESSION);
 	wlr_session_lock_v1_send_locked(server->session_lock);
 }
 
@@ -200,12 +201,6 @@ void shale_session_lock_restack(struct shale_server *server) {
 	}
 	wlr_scene_node_raise_to_top(&shale_fx_layer(server, SHALE_FX_LOCK)->node);
 	wlr_scene_node_raise_to_top(&server->session_lock_tree->node);
-	struct shale_session_lock_surface *surface;
-	wl_list_for_each(surface, &server->session_lock_surfaces, link) {
-		if (surface->scene_tree != NULL) {
-			wlr_scene_node_raise_to_top(&surface->scene_tree->node);
-		}
-	}
 }
 
 static void configure_lock_surface(struct shale_session_lock_surface *surface) {
@@ -347,6 +342,8 @@ static void session_lock_unlock(struct wl_listener *listener, void *data) {
 	struct shale_server *server = wl_container_of(listener, server, session_lock_unlock);
 	clear_lock_input(server);
 	server->session_locked = false;
+	/* The screens too: no window is suspended any more. */
+	shale_events_mark(server, SHALE_EVENTS_SESSION | SHALE_EVENTS_SCREENS);
 	shale_session_lock_default_cursor(server);
 	wlr_scene_node_set_enabled(&server->session_lock_tree->node, false);
 	struct shale_output *output;
@@ -383,6 +380,8 @@ static void new_session_lock(struct wl_listener *listener, void *data) {
 	server->session_locked = true;
 	shale_drm_lease_lock(server);
 	server->session_lock_acknowledged = false;
+	/* The screens too: each window is suspended. */
+	shale_events_mark(server, SHALE_EVENTS_SESSION | SHALE_EVENTS_SCREENS);
 	shale_overview_abort(server);
 	shale_easymotion_finish(server);
 	shale_move_chord_cancel(server);

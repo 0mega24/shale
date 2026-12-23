@@ -109,6 +109,7 @@ enum shale_fx_layer {
 	SHALE_FX_FADE,
 	SHALE_FX_OVERLAY,
 	SHALE_FX_UI,
+	SHALE_FX_MODAL, /* overview and window labels: above all that maps meanwhile */
 	SHALE_FX_LOCK,
 	SHALE_FX_LAYER_COUNT,
 };
@@ -349,14 +350,6 @@ struct shale_desktop {
 	uint32_t home_ring; /* ring of its home monitor */
 };
 
-/* What a monitor_geometry event reports a change of. */
-struct shale_monitor_geometry {
-	struct wlr_box rectangle;
-	struct wlr_box content;
-	float scale;
-	enum wl_output_transform transform;
-};
-
 struct shale_monitor {
 	struct shale_server *server;
 	uint32_t id;
@@ -372,7 +365,6 @@ struct shale_monitor {
 	struct wlr_box usable_rectangle;
 	struct shale_output *output;
 	bool session_suspended;
-	struct shale_monitor_geometry sent_geometry; /* of the last monitor_geometry event */
 
 	struct shale_desktop *desk;
 	struct shale_desktop *desk_head;
@@ -519,6 +511,7 @@ struct shale_ipc {
 	char socket_path[256];
 	struct wl_list connections; /* shale_ipc_connection.link */
 	bool check_model; /* SHALE_CHECK_MODEL=1: abort on a broken model after each command */
+	bool window_ids;  /* of the command that runs */
 };
 
 enum shale_chord_flag {
@@ -554,6 +547,7 @@ struct shale_hkd_state {
 	struct wl_list bindings; /* shale_binding.link */
 	int depth;		 /* 0 = idle, no chain in progress */
 	int lock_depth;		 /* -1 = not locked; else the frozen chain depth */
+	uint32_t chain_changes;	 /* goes up when a chain starts, goes on or ends */
 	struct shale_binding **candidates;
 	int candidate_count;
 	struct shale_binding **lock_candidates;
@@ -697,6 +691,7 @@ struct shale_server {
 	struct shale_constraints *constraints;
 	struct shale_text_inputs *text_inputs;
 	struct shale_workspaces *workspaces;
+	struct shale_events *events;
 	struct shale_pacing *pacing;
 	struct shale_dnd *dnd;
 	struct shale_dnd *dnd_seats;
@@ -801,11 +796,13 @@ struct shale_server {
 	uint32_t next_node_id;
 	uint32_t next_desktop_id;
 	uint32_t next_monitor_id;
+	uint32_t next_window_id;
 	uint32_t animation_tick_ms;
 	bool animation_tick_valid;
 	bool animation_tick_any_active;
 	bool autostart_ran;
 	struct shale_config_errors config_errors; /* wm -d, config_reload_error */
+	uint32_t config_loads;			  /* with or without errors */
 	bool session_listener_attached;
 
 	struct shale_config config;
@@ -896,7 +893,6 @@ struct shale_server {
 	struct wl_listener output_layout_change;
 	struct wl_listener session_active;
 	struct wl_event_source *session_resume_idle;
-	struct wl_event_source *monitor_geometry_idle;
 	struct wl_listener output_manager_apply;
 	struct wl_listener output_manager_test;
 	struct wl_listener output_manager_destroy;
@@ -950,6 +946,9 @@ struct shale_output {
 	/* Failed-commit backoff: retry on a timer instead of immediately. */
 	struct wl_event_source *retry_timer;
 
+	/* No frame before the timer fires, whatever damages the scene. */
+	bool retry_waits;
+
 	struct wlr_buffer *mirror_frame;
 	uint32_t mirror_frames; /* frames committed as a mirror */
 	uint32_t commit_failures;
@@ -962,6 +961,7 @@ struct shale_output {
 	bool mirror_from_config; /* started by a mirror.<name> key */
 	bool mirror_showing;	 /* last mirror frame showed the source */
 	bool mirror_region;
+	bool mirror_stale; /* the mirror must draw at its next frame */
 	struct wl_listener mirror_commit;
 	struct wl_listener frame;
 	struct wl_listener request_state;
@@ -1029,6 +1029,8 @@ struct shale_toplevel {
 	struct wlr_xdg_toplevel_icon_v1 *icon;
 	struct wl_list capture_link;
 	struct shale_server *server;
+	uint32_t id; /* of the window, for its whole life; a node id can change */
+	bool events_marked;
 	struct shale_node *node;
 	struct shale_scratchpad_entry *scratchpad_entry;
 	struct shale_floating_entry *floating_entry;
@@ -1182,7 +1184,6 @@ void shale_output_init(struct shale_server *server);
 void shale_output_finish(struct shale_server *server);
 void shale_output_reconcile_session_resume(struct shale_server *server);
 void shale_output_schedule_all_frames(struct shale_server *server);
-void shale_output_schedule_geometry_events(struct shale_server *server);
 void shale_output_set_power(struct shale_output *output, bool enabled);
 bool shale_output_power_tick(struct shale_output *output, uint32_t now);
 bool shale_output_configure(struct shale_server *server, struct shale_output *output,
@@ -1434,6 +1435,9 @@ shale_workspace_group_declare(struct shale_server *server, const char *name,
 struct shale_workspace_group *shale_workspace_group_find(struct shale_server *server,
 							 const char *name);
 const char *shale_workspace_group_get_name(const struct shale_workspace_group *group);
+uint32_t shale_workspace_group_get_id(const struct shale_workspace_group *group);
+/* The id of the group that d is a part of, or of d itself. The two never collide. */
+uint32_t shale_desktop_workspace(struct shale_server *server, const struct shale_desktop *d);
 void shale_workspace_group_for_each(struct shale_server *server,
 				    void (*fn)(struct shale_workspace_group *group, void *data),
 				    void *data);
@@ -1539,7 +1543,7 @@ void shale_toplevel_scene_destroy(struct shale_toplevel *toplevel);
 void shale_toplevel_capture_destroy(struct shale_toplevel *toplevel);
 /* Puts the window in the lists that taskbars read, once. */
 void shale_foreign_toplevel_create(struct shale_toplevel *toplevel);
-void shale_foreign_toplevel_update(struct shale_toplevel *toplevel);
+bool shale_foreign_toplevel_update(struct shale_toplevel *toplevel);
 bool shale_toplevel_blur_excluded(struct shale_toplevel *toplevel);
 struct shale_animation_effect shale_node_effective_animation(struct shale_server *server,
 							     struct shale_node *n);
@@ -1571,6 +1575,8 @@ void shale_input_add_device(struct shale_server *server, struct wlr_input_device
 void shale_input_finish(struct shale_server *server);
 /* Whether a pointer button, or a touch or pen press that emulates one, is held. */
 bool shale_input_press_held(struct shale_server *server);
+size_t shale_input_forwarded_keys(struct shale_server *server, struct wlr_keyboard *wlr_keyboard,
+				  uint32_t keycodes[WLR_KEYBOARD_KEYS_CAP]);
 bool shale_input_is_modal(const struct shale_server *server);
 /* Whether the serial is of the press on the surface. A touch or pen press ends for the client and
  * goes on as an emulated one. */
@@ -1633,6 +1639,7 @@ bool shale_toplevel_settles_at(struct shale_toplevel *top, double x, double y);
 struct shale_dpoint shale_toplevel_rest_point(struct shale_toplevel *top, double x, double y);
 /* Moves the window in the scene. */
 void shale_toplevel_set_position(struct shale_toplevel *toplevel, int x, int y);
+void shale_toplevel_place_content(struct shale_toplevel *toplevel, struct wlr_box content);
 /* Call after a change of the focused window or monitor. When the current event is done, the
  * pointer moves there as pointer_follows_focus and pointer_follows_monitor say, unless a
  * pointer, touch or pen (by_pointer) made the change. */
@@ -1683,6 +1690,13 @@ void shale_scene_restack(struct shale_server *server);
 struct shale_toplevel *shale_toplevel_covered_by(struct shale_server *server,
 						 struct shale_toplevel *toplevel);
 void shale_tree_insert_toplevel(struct shale_server *server, struct shale_toplevel *toplevel);
+/* The content box that the window would get in the tree of d now, with these node flags. */
+struct wlr_box shale_tree_next_box(struct shale_server *server, struct shale_toplevel *toplevel,
+				   struct shale_desktop *d, unsigned int flags);
+void shale_tree_split(struct shale_desktop *d, struct shale_node *f, struct shale_node *c,
+		      struct shale_node *n, enum shale_dir dir);
+struct wlr_box shale_layout_box_of(struct shale_server *server, struct shale_desktop *d,
+				   const struct shale_node *leaf);
 void shale_tree_insert_toplevel_on_desktop(struct shale_server *server,
 					   struct shale_toplevel *toplevel,
 					   struct shale_desktop *d);
@@ -1695,6 +1709,8 @@ double shale_tree_leaf_area(struct shale_node *n);
 bool shale_tree_detach_toplevel(struct shale_server *server, struct shale_toplevel *toplevel);
 /* A floating window goes into the tree of its own desktop, any other of the focused one. */
 bool shale_tree_reattach_toplevel(struct shale_server *server, struct shale_toplevel *toplevel);
+/* A window is drawn when a screen shows its desktop and it has no hidden flag. */
+bool shale_node_drawn(const struct shale_desktop *d, const struct shale_node *n);
 bool shale_tree_reattach_toplevel_on_desktop(struct shale_server *server,
 					     struct shale_toplevel *toplevel,
 					     struct shale_desktop *desktop);
@@ -1868,6 +1884,12 @@ bool shale_bindings_shadow_ipc(struct shale_server *server, const char *combo);
 void shale_bindings_remove_all(struct shale_server *server);
 void shale_bindings_remove_lua_owned(struct shale_server *server);
 char *shale_bindings_list(struct shale_server *server);
+#define SHALE_BINDING_COMMAND_SIZE ((size_t)SHALE_MAX_BIND_ARGS * 256)
+/* The arguments with a space between them. */
+void shale_binding_command_text(const struct shale_binding *b,
+				char text[SHALE_BINDING_COMMAND_SIZE]);
+/* One chord as the config has it, such as "super+w". */
+void shale_binding_chord_text(const struct shale_binding *b, int index, char text[256]);
 bool shale_bindings_handle_key(struct shale_server *server, uint32_t modifiers, xkb_keysym_t keysym,
 			       bool released, bool *out_replay);
 void shale_bindings_stop_repeat(struct shale_server *server);
@@ -1884,7 +1906,6 @@ bool shale_move_chord_begin(struct shale_server *server, struct shale_toplevel *
 bool shale_move_chord_handle_key(struct shale_server *server, xkb_keysym_t sym, bool released);
 void shale_move_chord_cancel(struct shale_server *server);
 bool shale_easymotion_handle_key(struct shale_server *server, xkb_keysym_t keysym, bool released);
-void shale_easymotion_ensure_on_top(struct shale_server *server);
 
 void shale_overview_init(struct shale_server *server);
 void shale_overview_finish(struct shale_server *server);
@@ -1896,7 +1917,6 @@ void shale_overview_abort(struct shale_server *server);
 bool shale_overview_handle_key(struct shale_server *server, xkb_keysym_t keysym, bool released);
 bool shale_overview_handle_motion(struct shale_server *server);
 bool shale_overview_handle_button(struct shale_server *server, uint32_t button, bool pressed);
-void shale_overview_ensure_on_top(struct shale_server *server);
 bool shale_overview_tick(struct shale_server *server, uint32_t now);
 void shale_overview_mark_dirty(struct shale_server *server, uint32_t node_id);
 void shale_overview_send_frame_done(struct shale_output *output, struct timespec *now);
@@ -1995,7 +2015,8 @@ void shale_idle_set_entries(struct shale_server *server, const struct shale_idle
 			    int entry_count);
 void shale_idle_notify_activity(struct shale_server *server);
 bool shale_idle_tick(struct shale_server *server, uint32_t now);
-bool shale_protocols_update_idle(struct shale_server *server);
+bool shale_protocols_update_idle(struct shale_server *server); /* true: it changed */
+bool shale_protocols_idle_inhibited(struct shale_server *server);
 void shale_protocols_relative_motion(struct shale_server *server, uint32_t time_msec, double dx,
 				     double dy, double raw_dx, double raw_dy);
 bool shale_protocols_shortcuts_inhibited(struct shale_server *server);
@@ -2040,7 +2061,7 @@ struct wl_signal *shale_text_input_signal(struct shale_server *server);
 
 bool shale_input_method_init(struct shale_server *server);
 void shale_input_method_finish(struct shale_server *server);
-void shale_input_method_update_popups(struct shale_server *server);
+bool shale_input_method_update_popups(struct shale_server *server); /* true: one changed */
 bool shale_input_method_key(struct shale_server *server, struct shale_keyboard *keyboard,
 			    struct wlr_keyboard_key_event *event);
 bool shale_input_method_modifiers(struct shale_server *server, struct wlr_keyboard *keyboard);
@@ -2048,6 +2069,23 @@ bool shale_input_method_modifiers(struct shale_server *server, struct wlr_keyboa
 bool shale_workspaces_init(struct shale_server *server);
 void shale_workspaces_finish(struct shale_server *server);
 void shale_workspaces_schedule(struct shale_server *server);
+
+/* The state records of src/events/, as bits. A window (1 << 3) has a mark of its own. */
+enum shale_events_kind {
+	SHALE_EVENTS_SCREENS = 1 << 0,
+	SHALE_EVENTS_WORKSPACES = 1 << 1,
+	SHALE_EVENTS_SECTIONS = 1 << 2,
+	SHALE_EVENTS_FOCUS = 1 << 4,
+	SHALE_EVENTS_SESSION = 1 << 5,
+};
+void shale_events_init(struct shale_server *server);
+void shale_events_finish(struct shale_server *server);
+bool shale_stream_init(struct shale_server *server); /* finishes with the events */
+/* Call after a change of something that a record holds. The records are compared once, when the
+ * turn of the event loop ends. With SHALE_CHECK_MODEL=1 a change that nobody marked aborts. */
+void shale_events_mark(struct shale_server *server, unsigned int kinds);
+void shale_events_mark_window(struct shale_toplevel *toplevel);	  /* NULL: no window */
+void shale_events_forget_window(struct shale_toplevel *toplevel); /* before its memory is freed */
 
 bool shale_syncobj_output_allowed(struct shale_server *server, struct wlr_output *output);
 bool shale_syncobj_init(struct shale_server *server);
@@ -2070,7 +2108,7 @@ bool shale_dnd_init(struct shale_server *server);
 void shale_dnd_finish(struct shale_server *server);
 void shale_dnd_update(struct shale_server *server);
 void shale_drag_cancel(struct wlr_drag *drag);
-void shale_dnd_cancel(struct shale_server *server);
+bool shale_dnd_cancel(struct shale_server *server); /* true: there was a drag */
 bool shale_dnd_touch_motion(struct shale_server *server, uint32_t time, struct shale_dpoint pos,
 			    int32_t id);
 
@@ -2103,7 +2141,7 @@ void shale_transient_seats_finish(struct shale_server *server);
 void shale_transient_seats_reconfigure(struct shale_server *server);
 /* Moves the cursors to the new server->cursor_mgr; call it before the old one is freed. */
 void shale_transient_seats_cursor_configure(struct shale_server *server);
-void shale_transient_seats_update(struct shale_server *server);
+bool shale_transient_seats_update(struct shale_server *server); /* true: one lost its focus */
 bool shale_transient_seats_focuses(struct shale_server *server, struct shale_toplevel *toplevel);
 struct wlr_input_device;
 bool shale_transient_seats_add_device(struct shale_server *server, struct wlr_seat *seat,
@@ -2128,10 +2166,13 @@ void shale_session_start(void);
 void shale_toplevel_set_maximized(struct shale_toplevel *toplevel, bool maximized);
 void shale_toplevel_request_maximized(struct shale_toplevel *toplevel, bool maximized);
 void shale_toplevel_set_minimized(struct shale_toplevel *toplevel, bool minimized);
-void shale_toplevel_update_window_state(struct shale_toplevel *toplevel);
+bool shale_toplevel_update_window_state(struct shale_toplevel *toplevel);
 void shale_toplevel_request_fullscreen(struct shale_toplevel *toplevel, bool enabled,
 				       struct wlr_output *output);
-void shale_shell_update(struct shale_server *server);
+/* Tell the client, the bars and the popups what changed. The events module calls them at the end of
+ * a turn for what was marked. True: something was behind. */
+bool shale_toplevel_sync(struct shale_toplevel *toplevel);
+bool shale_popups_sync(struct shale_server *server);
 void shale_popup_unconstrain(struct shale_server *server, struct wlr_xdg_popup *popup);
 
 bool shale_layer_focus_exclusive(struct shale_server *server);

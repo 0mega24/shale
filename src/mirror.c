@@ -37,11 +37,16 @@ static void release_frame(struct shale_output *source) {
 	}
 }
 
+static void schedule_mirror(struct shale_output *output) {
+	output->mirror_stale = true;
+	wlr_output_schedule_frame(output->wlr_output);
+}
+
 static void schedule_mirrors(struct shale_server *server, struct shale_output *source) {
 	struct shale_output *output;
 	wl_list_for_each(output, &server->outputs, link) {
 		if (output->mirror_source == source) {
-			wlr_output_schedule_frame(output->wlr_output);
+			schedule_mirror(output);
 		}
 	}
 }
@@ -49,6 +54,11 @@ static void schedule_mirrors(struct shale_server *server, struct shale_output *s
 static void source_commit(struct wl_listener *listener, void *data) {
 	struct shale_output *source = wl_container_of(listener, source, mirror_commit);
 	const struct wlr_output_event_commit *event = data;
+	if (source->mirror_source != NULL &&
+	    (event->state->committed & (WLR_OUTPUT_STATE_ENABLED | WLR_OUTPUT_STATE_MODE |
+					WLR_OUTPUT_STATE_SCALE | WLR_OUTPUT_STATE_TRANSFORM))) {
+		schedule_mirror(source);
+	}
 	if (!has_mirrors(source->server, source)) {
 		release_frame(source);
 		return;
@@ -124,7 +134,7 @@ bool shale_output_mirror(struct shale_server *server, struct shale_output *outpu
 	wlr_output_destroy_global(output->wlr_output);
 	output->mirror_frames = 0;
 	wlr_output_schedule_frame(source->wlr_output);
-	wlr_output_schedule_frame(output->wlr_output);
+	schedule_mirror(output);
 	shale_primary_monitor_refresh(server);
 	shale_output_management_update(server);
 	return true;
@@ -212,6 +222,12 @@ void shale_mirror_render(struct shale_output *output) {
 	    server->session_locked && !output->lock_presented && !output->lock_frame_pending;
 	bool show = source->wlr_output->enabled && source->mirror_frame != NULL &&
 		    !output->power_off_pending;
+	/* Each commit brings the next frame event: without this a mirror draws at full rate for
+	 * ever. */
+	if (!output->mirror_stale && !(server->session_locked && !output->lock_presented) &&
+	    !(output->power_off_pending && !output->power_black_committed)) {
+		return;
+	}
 	if (server->session_locked &&
 	    (!source->lock_presented ||
 	     (int32_t)(source->mirror_frame_seq - source->lock_commit_seq) < 0)) {
@@ -297,6 +313,7 @@ void shale_mirror_render(struct shale_output *output) {
 		return;
 	}
 	shale_output_commit_succeeded(output);
+	output->mirror_stale = false;
 	output->mirror_frames++;
 	output->mirror_showing = texture_shown;
 	if (output->power_off_pending && !output->power_animation.active) {
@@ -304,7 +321,7 @@ void shale_mirror_render(struct shale_output *output) {
 	}
 	/* Keep refreshing until a lock-covered source frame is on screen. */
 	if (server->session_locked && !show && source->wlr_output->enabled) {
-		wlr_output_schedule_frame(wo);
+		schedule_mirror(output);
 	}
 }
 
@@ -437,7 +454,7 @@ void shale_mirror_overlap_reconcile(struct shale_server *server) {
 			output->mirror_region = true;
 			output->mirror_x = box.x;
 			output->mirror_y = box.y;
-			wlr_output_schedule_frame(output->wlr_output);
+			schedule_mirror(output);
 			shale_output_management_update(server);
 			continue;
 		}

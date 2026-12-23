@@ -1,0 +1,493 @@
+#!/usr/bin/env python3
+"""Random steps on a live shale. After each step, for each window of a client that lives:
+shale lists it exactly once, it has what its rule and the user gave it, the focus is on a window on a
+screen or on none, a window that somebody records goes on drawing, and a client of the event stream knows
+what the queries say. At the end every window can still
+get the focus. A scene in which nothing changes draws no frame, also in the overview, under the labels, with
+a mirror and while it is locked.
+
+random_session.py SEED [STEPS]; a failure prints the steps and the seed. SHALE_CHECK_MODEL makes shale
+check its own model after each command, and the sanitizer build stops at the first memory error."""
+import os
+import random
+import signal
+import sys
+import time
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]/'support'))
+from session import Failed, Session  # noqa: E402
+from stream import Stream  # noqa: E402
+
+SEED = int(os.environ.get('RANDOM_SEED') or sys.argv[1])
+STEPS = int(sys.argv[2]) if len(sys.argv) > 2 else 150
+MAX_WINDOWS = 7
+# The name of a window starts with its kind, and the rule goes by the name.
+RULES = {
+    'plain': {},
+    'glass': {'opacity': 0.5, 'corner': 9, 'border': 'off'},
+    'top': {'layer': 'above', 'marked': True, 'corner': 3},
+    'dark': {'hidden': True},
+    'pad': {'state': 'scratch', 'layer': 'below', 'border': 'off', 'opacity': 0.7},
+}
+# As fake_edid.so reads them. One is longer than most: 128 bytes did not hold it (shale-abk6.5).
+MONITORS = ['DP-1 Acme One 1', f'DP-2 {"Long" * 15} {"Name" * 15} {"2" * 30}', 'DP-3 Acme Three 3']
+
+
+def lua(value):
+    return f'"{value}"' if isinstance(value, str) else str(value).lower()
+
+
+CONFIG = '\n'.join('rule("%s-*", {%s})' % (kind, ', '.join(f'{k} = {lua(v)}' for k, v in rule.items()))
+                   for kind, rule in RULES.items() if rule)
+# The last one is smaller than the others, as a laptop beside a dock.
+CONFIG += ''.join('\nmonitor("%s", {mode = "1280x720@60", scale = %s, desktop = {"1", "2"}})' % (':'.join(m.split()[1:]), scale)
+                  for m, scale in zip(MONITORS, (1, 1, 1.5)))
+
+
+class Window:
+    def __init__(self, name, client):
+        rule = RULES[name.split('-')[0]]
+        self.name = name
+        self.client = client
+        self.in_scratchpad = rule.get('state') == 'scratch'
+        flags = {flag for flag in ('marked', 'hidden') if rule.get(flag)}
+        self.flags = flags | ({'borderless'} if rule.get('border') == 'off' else set())
+        self.layer = rule.get('layer', 'normal')
+        self.opacity = rule.get('opacity', 1.0)
+        self.corner = rule.get('corner', 0)
+
+
+class Walk:
+    def __init__(self, session, rng):
+        self.session = session
+        self.rng = rng
+        self.windows = {}
+        self.opened = 0
+        self.plugged = [MONITORS[0]]
+        self.locker = None
+        self.loads = 1  # of the config
+        self.recorder = None
+        self.recorded = []
+        self.stream = Stream(session)
+        self.route = random.Random(SEED)  # its own, so that the steps of a seed stay the same
+        session.watch(self.stream.socket, self.stream.catch_up)
+
+    # --- what shale says
+    def listed(self):
+        return self.session.query('--windows')
+
+    def ids(self):
+        return {w['app_id']: w['id'] for w in self.listed()}
+
+    def screens(self):
+        return [m for m in self.session.query('-M', '--json') if m['enabled']]
+
+    def shown(self):
+        """The windows that shale must list."""
+        return sorted(w.name for w in self.windows.values() if not w.in_scratchpad)
+
+    def pick(self):
+        """A window outside the scratchpad, and its id."""
+        name = self.rng.choice(self.shown())
+        return self.windows[name], self.ids()[name]
+
+    def desktop(self):
+        """Of a window by its id, which also finds the guest of another monitor, or of a monitor by its name."""
+        ids = [w['desktop']['id'] for w in self.listed()]
+        if ids and self.rng.random() < 0.5:
+            return self.rng.choice(ids)
+        monitor = self.monitor()
+        return f"{monitor}/{self.rng.choice(self.session.ipc('query', '-D', '-m', monitor).split())}"
+
+    def monitor(self):
+        """Any monitor, also one that waits for its screen."""
+        return self.rng.choice(self.session.query('-M', '--json'))['name']
+
+    def ipc(self, *args):
+        """Over the old socket, or over the stream, where a window goes by its own id."""
+        self.stream.catch_up()
+        ids = {hex(w['node']): str(w['id']) for w in self.stream.windows.values() if w['node']}
+        by_stream = self.route.random() < 0.5
+        if not by_stream or args[0] == 'node' and args[1] not in ids:  # the stream does not have it yet
+            self.session.ipc(*args)
+            return
+        if args[0] == 'node':
+            args = [ids.get(arg, arg) for arg in args]
+        done = self.stream.do(*args)
+        if not done['ok']:
+            raise Failed(f"{args}: {done['error']}")
+
+    def try_ipc(self, *args):
+        """A refusal is an answer too: the rules after the step hold in both cases."""
+        try:
+            self.ipc(*args)
+        except Failed:
+            return False
+        return True
+
+    # --- the rules
+    def draw_recorded(self):
+        """Before a step. A step that hides the window must not take the answer away (shale-abk6.11)."""
+        for window in self.recorded:
+            window.client('draw', window.name)
+        return list(self.recorded)
+
+    def check_recorded(self, drawn):
+        self.recorded = [w for w in self.recorded if w.name in self.windows and not self.locker]
+        for w in [w for w in drawn if w in self.recorded]:
+            self.session.wait(lambda name=w.name, client=w.client: client.take(f'frame {name}'),
+                              f'a frame of {w.name}, which is recorded')
+
+    def check(self):
+        names = self.shown()
+        try:
+            # Xwayland and a killed client tell shale a little later.
+            self.session.wait(lambda: sorted(w['app_id'] for w in self.listed()) == names, 'the windows')
+        except AssertionError as error:
+            raise AssertionError(f'{error}: shale lists {sorted(self.ids())}, not {names}') from None
+        listed = self.listed()
+        screens = {m['connector'] for m in self.screens()}
+        focused = [w for w in listed if w['focused']]
+        assert len(focused) <= 1, f'two windows have the focus: {focused}'
+        for w in focused:
+            assert w['visible'] and self.on_screen(w), f'the focus is on a window that is not shown: {w}'
+        assert len(screens) == len(self.plugged), f'{screens} for {self.plugged}'
+        for w in listed:
+            self.check_traits(self.windows[w['app_id']], w['id'])
+        # A turn between a query and the look at the stream makes them differ once.
+        self.session.wait(lambda: any(self.stream_says() == self.queries_say() for _ in range(3)),
+                          lambda: f'the stream to have {self.queries_say()}, not {self.stream_says()}')
+
+    def queries_say(self):
+        """What the stream has too, in its words."""
+        monitors = self.session.query('-M', '--json')
+        live = {m['id'] for m in monitors if m['enabled']}
+        screens = {int(m['id'], 16): (m['connector'], m['rectangle'], m['content_rectangle'], m['scale'], m['transform'],
+                                     m['primary'])
+                   for m in monitors if m['enabled']}
+        windows = {}
+        focus = None
+        for w in self.listed():
+            windows[w['app_id']] = (w['id'], w['title'], w['state'], w['layer'], w['visible'], w['rectangle'],
+                                    w['desktop']['name'], w['monitor']['id'] if w['monitor'] and w['monitor']['id'] in live else None)
+            focus = w['app_id'] if w['focused'] else focus
+        scratch = sorted(w.name for w in self.windows.values() if w.in_scratchpad)
+        focused = self.session.query('-M', '-m', 'focused', '--json')[0]
+        focused = (focused['id'], self.session.ipc('query', '-D', '-d', 'focused').strip()) if focused['id'] in live else None
+        sections = {int(m['id'], 16): self.session.ipc('query', '-D', '-m', m['name']).split()
+                    for m in monitors if m['enabled']}
+        session = {'locked': self.locker is not None, 'idle': None, 'chord': None,
+                   'config': {'loads': self.loads, 'errors': [], 'error_count': 0}}
+        return screens, sections, windows, scratch, focus, focused, session
+
+    def stream_says(self):
+        self.stream.catch_up()
+
+        def ref(number):
+            return None if number is None else hex(number)
+        screens = {s['id']: (s['connector'], s['box'], s['area'], s['scale'], s['transform'], s['primary'])
+                   for s in self.stream.screens.values() if s['connected']}
+        windows = {w['app_id']: (ref(w['node']), w['title'], 'fullscreen' if w['fullscreen'] else w['mode'], w['layer'],
+                                 w['visible'], w['box'],
+                                 self.stream.sections[str(w['section'])]['name'], ref(w['screen']))
+                   for w in self.stream.windows.values() if w['mode'] != 'scratch'}
+        scratch = sorted(w['app_id'] for w in self.stream.windows.values() if w['mode'] == 'scratch')
+        focus = self.stream.focus
+        window = self.stream.windows[str(focus['window'])]['app_id'] if focus['window'] else None
+        sections = {}
+        for s in sorted(self.stream.sections.values(), key=lambda s: s['order']):
+            assert str(s['workspace']) in self.stream.workspaces, s
+            if s['screen']:
+                sections.setdefault(s['screen'], []).append(s['name'])
+        shown = [s['screen'] for s in self.stream.sections.values() if s['shown']]
+        assert sorted(shown) == sorted(sections), f'the shown sections are on {shown}'
+        focused = (hex(focus['screen']), self.stream.sections[str(focus['section'])]['name']) if focus['screen'] else None
+        return screens, sections, windows, scratch, window, focused, self.stream.session
+
+    def check_rest(self, scene):
+        """Nothing changes, so shale draws no frame: a loop would draw on in each tenth of a second."""
+        end = time.monotonic() + 5
+        frames = None
+        while frames != (now := [self.session.query('--perf')['frames'],
+                                 [m.get('mirror_frames') for m in self.session.query('-M', '--json')]]):
+            assert time.monotonic() < end, f'shale does not stop drawing: {scene}'
+            frames = now
+            time.sleep(.1)
+
+    def on_screen(self, window):
+        return any(m['id'] == window['monitor']['id'] for m in self.screens())
+
+    def check_traits(self, window, node):
+        root = self.session.query('-T', '-n', node)['root']
+        got = (set(root['flags']) - {'urgent'}, root['layer'], root['effects']['opacity'])
+        want = (window.flags, window.layer, window.opacity)
+        assert got == want, f'{window.name} has {got}, not {want}'
+        # A fullscreen window and one that fills a monocle desktop have square corners.
+        assert root['effects']['corner'] in (window.corner, 0), f'{window.name}: {root["effects"]}, not {window.corner}'
+
+    # --- the steps; one that has nothing to act on returns False
+    def open(self):
+        if len(self.windows) == MAX_WINDOWS:
+            return False
+        self.opened += 1
+        name = f'{self.rng.choice(list(RULES))}-{self.opened}'
+        program = self.rng.choice(['WAYLAND_CLIENT_BIN', 'X11_TEST_CLIENT_BIN'])
+        # A client can have two windows.
+        clients = [w.client for w in self.windows.values() if w.client.program == program]
+        if clients and self.rng.random() < 0.3:
+            client = self.rng.choice(clients)
+        else:
+            client = self.session.client(program)
+        client('open', name, *self.rng.choice([[], ['fixed']]))
+        self.windows[name] = Window(name, client)
+        return name
+
+    def close(self):
+        if not self.windows:
+            return False
+        window = self.rng.choice(list(self.windows.values()))
+        if not window.in_scratchpad and self.rng.random() < 0.5:
+            self.ipc('node', self.ids()[window.name], '-c')
+            self.session.wait(lambda: window.client.take(f'closed {window.name}'), 'the client to close')
+        else:
+            window.client('close', window.name)
+        del self.windows[window.name]
+        return window.name
+
+    def kill(self):
+        if not self.windows:
+            return False
+        client = self.rng.choice(list(self.windows.values())).client
+        client.kill()
+        gone = [w.name for w in self.windows.values() if w.client is client]
+        for name in gone:
+            del self.windows[name]
+        return gone
+
+    def move(self):
+        if not self.shown():
+            return False
+        window, node = self.pick()
+        _, other = self.pick()
+        command = self.rng.choice([
+            ('-d', self.desktop()), ('-m', self.monitor()), ('-s', other), ('-n', other),
+            ('-C', self.rng.choice(['forward', 'backward'])),
+            ('-D', other, self.rng.choice(['center', 'east', 'north'])),
+            ('-v', self.rng.choice(['west', 'east', 'north', 'south'])),
+            ('-t', self.rng.choice(['tiled', 'floating', 'fullscreen', 'pseudo_tiled']))])
+        self.try_ipc('node', node, *command)
+        return window.name, command
+
+    def hide(self):
+        if not self.shown():
+            return False
+        window, node = self.pick()
+        self.ipc('node', node, '-g', 'hidden')
+        window.flags ^= {'hidden'}
+        return window.name
+
+    def scratchpad(self):
+        """Into the scratchpad, or out of it."""
+        window = self.rng.choice(list(self.windows.values())) if self.windows else None
+        if window is None or self.locker:
+            return False
+        if window.in_scratchpad:
+            self.promote(window)
+        elif self.focus_window(window):
+            self.ipc('scratchpad', 'demote', window.name)
+            window.in_scratchpad = True
+        return window.name
+
+    def promote(self, window):
+        # A demoted window has its own name as profile, as one that opened there.
+        # One that opened just now can still be on its way, and a toggle also hides.
+        self.session.wait(lambda: self.try_ipc('scratchpad', 'toggle', window.name) and
+                          self.try_ipc('scratchpad', 'promote', window.name), f'{window.name} in the scratchpad')
+        window.in_scratchpad = False
+        window.flags |= {'locked'}
+
+    def focus(self):
+        if not self.shown():
+            return False
+        window, _ = self.pick()
+        self.focus_window(window)
+        return window.name
+
+    def focus_window(self, window):
+        """A window on a screen gets the focus, and is shown when it was hidden. One of a missing screen
+        does not (shale-abk6.7), and none does while the session is locked. Only this shows a window:
+        check() sees a hidden one that shale shows on its own."""
+        node = self.ids()[window.name]
+        self.try_ipc('node', node, '-f')
+        w = next(w for w in self.listed() if w['id'] == node)
+        if self.on_screen(w) and not self.locker:
+            window.flags -= {'hidden'}
+            assert w['focused'], f'{window.name} does not get the focus: {w}'
+        return w['focused']
+
+    def desktops(self):
+        a, b = self.desktop(), self.desktop()
+        command = self.rng.choice([(a, '-f'), (a, '-s', b), (a, '-m', self.monitor()), (a, '-l', 'next')])
+        self.try_ipc('desktop', *command)
+        return command
+
+    def plug(self, monitor=None):
+        missing = [m for m in MONITORS if m not in self.plugged]
+        if not missing:
+            return False
+        monitor = monitor or self.rng.choice(missing)
+        self.edid(monitor)
+        self.plugged.append(monitor)
+        self.session.signal(signal.SIGUSR2)
+        return monitor
+
+    def edid(self, monitor):
+        Path(self.session.env['FAKE_EDID']).write_text(monitor)
+
+    def unplug(self):
+        """The one that came last goes first."""
+        if not self.plugged:
+            return False
+        self.session.signal(signal.SIGHUP)
+        return self.plugged.pop()
+
+    def places(self):
+        """Where each window is. Under a fullscreen window the others keep the size they had, also one that
+        a layout would change, so there the rectangle does not count."""
+        listed = self.listed()
+        full = {w['desktop']['id'] for w in listed if w['state'] == 'fullscreen'}
+        return {w['app_id']: (w['state'], w['desktop']['id'], w['monitor']['name'],
+                              w['desktop']['id'] not in full and w['rectangle']) for w in listed}
+
+    def replug(self):
+        """The same monitor comes back: every window is where it was. Not with the policy
+        move_to_fallback, which leaves them there. The release build does not take a fake identity."""
+        if len(self.plugged) < 2 or os.environ['BUNDLED']:
+            return False
+        connector, *identity = self.plugged[-1].split()
+        policies = {role['identity']: role['policy'] for role in self.session.query('--roles')}
+        if policies.get(':'.join(identity)) == 'move_to_fallback':
+            return False
+        if self.shown():  # so that it has a window
+            self.try_ipc('node', self.pick()[1], '-m', connector)
+        self.check()
+        # A client that draws another size than it was asked for moves its window a little.
+        for _ in range(2):
+            for client in {w.client for w in self.windows.values()}:
+                client('sync')
+        before = self.places()
+        monitor = self.unplug()
+        self.check()
+        self.plug(monitor)
+        self.check()
+        after = self.places()
+        moved = {name: (before[name], after[name]) for name in before if before[name] != after[name]}
+        assert not moved, f'not in their place after {monitor} came back: {moved}'
+        return monitor
+
+    def roles(self):
+        """Gives the plugged monitors a role, each with what happens when it goes."""
+        done = []
+        for i, m in enumerate(self.screens()):
+            identity = ':'.join(m['identity'][key] for key in ('make', 'model', 'serial'))
+            policy = self.rng.choice(['park', 'collapse', 'move_to_fallback'])
+            if self.try_ipc('group', '-r', f'role{i}', identity) and self.try_ipc('group', '--policy', f'role{i}', policy):
+                done.append((f'role{i}', policy))
+        return done
+
+    def record(self):
+        """A window capture, frame after frame. A lock ends it."""
+        names = [name for name in self.shown() if self.windows[name].client.program == 'WAYLAND_CLIENT_BIN'
+                 and self.windows[name] not in self.recorded]
+        if self.locker or not names:
+            return False
+        self.recorder = self.recorder or self.session.client()
+        name = self.rng.choice(names)
+        self.recorder('capture', name)
+        self.recorded.append(self.windows[name])
+        return name
+
+    def reload(self):
+        self.session.signal(signal.SIGUSR1)
+        self.loads += 1
+        return True
+
+    def lock(self):
+        """Locks, or unlocks."""
+        if self.locker:
+            self.locker('unlock')
+            self.locker.kill()
+            self.locker = None
+            return 'unlock'
+        self.locker = self.session.client()
+        self.locker('lock')
+        self.session.wait(lambda: self.locker.take('locked'), 'the lock')
+        return 'lock'
+
+    def finish(self):
+        """Every window is still there for the user: with a screen, shown, it gets the focus."""
+        if self.locker:
+            self.lock()
+        while self.plug():
+            pass
+        self.check()
+        for window in list(self.windows.values()):
+            if window.in_scratchpad:
+                self.promote(window)
+            assert self.focus_window(window), f'{window.name} is lost'
+            self.check()
+        self.check_rest('a desktop')
+        for scene, begin, end in REST:
+            self.session.ipc(*begin)
+            self.check_rest(scene)
+            self.session.ipc(*end)
+        if self.shown() and self.try_ipc('easymotion'):
+            self.check_rest('the labels')
+        self.lock()  # ends the labels
+        self.check_rest('a lock')
+        self.lock()
+
+
+# Scenes at rest: how each begins and ends.
+REST = [('the overview', ('overview', 'open'), ('overview', 'close')),
+        ('a mirror', ('monitor', 'DP-2', '--mirror', 'DP-1'), ('monitor', 'DP-2', '--mirror', 'off'))]
+
+STEP_WEIGHTS = {Walk.open: 6, Walk.close: 2, Walk.kill: 1, Walk.move: 8, Walk.hide: 2, Walk.scratchpad: 2,
+                Walk.focus: 3, Walk.desktops: 3, Walk.plug: 2, Walk.unplug: 1, Walk.replug: 3,
+                Walk.roles: 1, Walk.reload: 1, Walk.lock: 1, Walk.record: 3}
+
+
+def main():
+    rng = random.Random(SEED)
+    edid = Path(os.environ['TMPDIR'], 'edid')
+    edid.write_text(MONITORS[0])
+    done = []
+    try:
+        with Session(CONFIG, FAKE_EDID=str(edid), LD_PRELOAD=os.environ['FAKE_EDID_SO'],
+                     WLR_HEADLESS_OUTPUTS='1') as session:
+            session.x11_display()
+            walk = Walk(session, rng)
+            while len(done) < STEPS:
+                step = rng.choices(list(STEP_WEIGHTS), STEP_WEIGHTS.values())[0]
+                done.append(step.__name__)
+                drawn = walk.draw_recorded()
+                result = step(walk)
+                walk.check_recorded(drawn)
+                if result is False:
+                    done.pop()
+                    continue
+                done[-1] = f'{step.__name__} {result}'
+                walk.check()
+                if len(done) % 10 == 0:
+                    walk.check_rest(done[-1])
+            done.append('finish')
+            walk.finish()
+    except BaseException:
+        print('\n'.join(f'{i}: {step}' for i, step in enumerate(done)), file=sys.stderr)
+        print(f'seed {SEED}, step {len(done) - 1}. Again: make test-random SEED={SEED}', file=sys.stderr)
+        raise
+    print(f'seed {SEED}: {len(done)} steps')
+
+
+main()

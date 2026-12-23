@@ -101,6 +101,12 @@ with tempfile.TemporaryDirectory(prefix='shale-lock-contract-') as runtime:
         # The client prints 'mapped' before its commit reaches a rendered frame.
         wait_until(lambda: not_black('HEADLESS-1'), timeout=8,
                    desc='recovery lock surface visible on HEADLESS-1')
+        # Two lock surfaces that do not change: shale has nothing to draw (shale-abk6.18).
+        def ticks():
+            return sum(map(int, Path(f'/proc/{compositor.pid}/stat').read_text().split()[13:15]))
+        before = ticks()
+        time.sleep(1)
+        assert ticks() - before < 20, f'{ticks() - before} CPU ticks in 1 s of a lock at rest'
         run('EXT_IMAGE_COPY_CLIENT_BIN', 'lock-target', expected=2)
         run('SHALEC_BIN', 'monitor', 'HEADLESS-1', '--scale', '1')
         run('SHALEC_BIN', 'monitor', 'HEADLESS-1', '--transform', 'normal')
@@ -109,7 +115,7 @@ with tempfile.TemporaryDirectory(prefix='shale-lock-contract-') as runtime:
         assert recovery.wait(timeout=5) == 0
         run('EXT_IMAGE_COPY_CLIENT_BIN', 'lock-target')
         run('SCREENCOPY_CLIENT_BIN', '--expect-not-black', 'HEADLESS-1')
-        # An unlock gives the keyboard back to a floating window, and never to a hidden one (shale-abk6.12).
+        # An unlock gives the keyboard back to a floating window, and never to a hidden one (shale-fhid).
         second, second_log = start('HEADLESS_CLIENT_BIN', 'second',
                                    extra={'SHALE_HEADLESS_APP_ID': 'second'})
         wait_for(second, second_log, 'mapped')

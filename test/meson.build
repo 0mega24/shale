@@ -519,12 +519,41 @@ if wayland_client.found()
        'bins': ['INPUT_DRIVER_BIN', 'X11_CLIENT_BIN']},
       {'name': 'x11_stack_contract', 'prog': 'x11_stack_contract.py',
        'bins': ['INPUT_DRIVER_BIN', 'X11_CLIENT_BIN', 'HEADLESS_CLIENT_BIN', 'LAYER_SHELL_CLIENT_BIN']},
+      {'name': 'stream_contract', 'prog': 'stream_contract.py', 'bins': ['X11_CLIENT_BIN', 'HEADLESS_CLIENT_BIN']},
       {'name': 'contract_xwayland_startup', 'prog': 'contract_xwayland.sh', 'bins': xwayland,
        'env': {'SHALE_XWAYLAND_USE_STARTUP': '1'}},
       {'name': 'contract_xwayland', 'prog': 'contract_xwayland.sh', 'bins': xwayland},
       {'name': 'contract_xwayland_wake', 'prog': 'contract_xwayland_wake.sh',
        'bins': ['X11_CLIENT_BIN', 'QUEUE_X11_EVENTS_SO']},
     ]
+  endif
+  # The clients that the new tests share (shale-b8fe.4).
+  wayland_test_client = executable('wayland_test_client',
+    files('clients/wayland_client.c', 'clients/client_loop.c') + ext_capture_client_generated +
+      [xdg_shell_client_h, xdg_shell_client_c, session_lock_client_h, session_lock_client_c],
+    dependencies: wayland_client)
+  if xcb.found()
+    x11_test_client = executable('x11_test_client', files('clients/x11_client.c', 'clients/client_loop.c'),
+      dependencies: xcb)
+    contract_bins += {'WAYLAND_CLIENT_BIN': wayland_test_client, 'X11_TEST_CLIENT_BIN': x11_test_client}
+    contract_tests += {'name': 'stream_changes', 'prog': 'contract/stream.py', 'bins': ['WAYLAND_CLIENT_BIN']}
+    contract_tests += {'name': 'stream_layout', 'prog': 'contract/stream_layout.py', 'bins': ['FAKE_EDID_SO']}
+    if not bundled # a shim that calls wlroots cannot be linked there
+      contract_bins += {'FAIL_COMMIT_SO': shared_library('fail_commit', 'fail_commit.c', dependencies: [wlroots, wayland_server])}
+      contract_tests += {'name': 'failed_commit', 'prog': 'contract/failed_commit.py',
+                         'bins': ['WAYLAND_CLIENT_BIN', 'FAIL_COMMIT_SO']}
+    endif
+    contract_tests += {'name': 'stream_commands', 'prog': 'contract/stream_commands.py', 'bins': ['WAYLAND_CLIENT_BIN']}
+    contract_tests += {'name': 'stream_example', 'prog': 'contract/stream_example.py', 'bins': ['WAYLAND_CLIENT_BIN']}
+    contract_tests += {'name': 'stream_session', 'prog': 'contract/stream_session.py', 'bins': ['WAYLAND_CLIENT_BIN', 'INPUT_DRIVER_BIN']}
+    # One test per seed, so they run at once. These six caught every bug that was planted to try the
+    # walk. The others are in shale:stress, which make check-full runs on the sanitizer build.
+    contract_seeds = [9, 15, 21, 22, 26, 28]
+    foreach seed : range(1, 47)
+      contract_tests += {'name': 'random_session_@0@'.format(seed), 'prog': 'contract/random_session.py',
+                         'args': [seed.to_string()], 'bins': ['WAYLAND_CLIENT_BIN', 'X11_TEST_CLIENT_BIN', 'FAKE_EDID_SO'],
+                         'suite': contract_seeds.contains(seed) ? 'contract' : 'stress', 'timeout': 300}
+    endforeach
   endif
   foreach t : contract_tests
     # BUNDLED: wlroots is in the binary, so an LD_PRELOAD shim cannot replace its functions.
@@ -539,7 +568,8 @@ if wayland_client.found()
     prog = find_program(t['prog'])
     args = t.get('args', [])
     timeout = t.get('timeout', 60)
-    test(t['name'], prog, args: args, depends: deps, env: env, timeout: timeout, suite: 'contract')
+    test(t['name'], prog, args: args, depends: deps, env: env, timeout: timeout,
+      suite: t.get('suite', 'contract'))
   endforeach
   # Not in shale:contract: make check-full runs it on the sanitizer build (shale-84p).
   test('hotplug_stress', find_program('hotplug_stress.py'), suite: 'stress', timeout: 600,

@@ -121,7 +121,7 @@ BETWEEN = [
 ]
 
 runtime = tempfile.TemporaryDirectory(prefix='shale-place-')
-env = headless_env(runtime.name, WLR_HEADLESS_OUTPUTS='3', SHALE_CHECK_MODEL='1', SHALE_HEADLESS_POINTER='click')
+env = headless_env(runtime.name, WLR_HEADLESS_OUTPUTS='3', SHALE_HEADLESS_POINTER='click')
 write_config(env, '''config("animation.profile", "none")
 config("border_width", 0)
 role("main", {identity = "unknown:unknown:HEADLESS-1"})

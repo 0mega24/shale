@@ -88,6 +88,8 @@ libinput       = dependency('libinput')
 # LuaJIT has no maintained Meson wrap upstream, so this stays a plain
 # pkg-config dependency rather than a subprojects/ fallback.
 luajit         = dependency('luajit')
+yyjson         = dependency('yyjson', version: '>=0.12', fallback: ['yyjson', 'yyjson_dep'], include_type: 'system',
+                  default_options: ['default_library=static'])
 pixman         = dependency('pixman-1')
 glesv2         = dependency('glesv2')
 cairo          = dependency('cairo')
@@ -128,7 +130,7 @@ custom_target('reference-html',
   build_always_stale: true,
   build_by_default: true)
 run_target('reference',
-  command: [python3, gen_reference, '--lua', '--html',
+  command: [python3, gen_reference, '--lua', '--nix', '--html',
             meson.current_build_dir() / 'reference.html'])
 test('reference_drift', python3, args: [gen_reference, '--check'], suite: 'unit')
 

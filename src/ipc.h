@@ -300,6 +300,7 @@ struct ipc_subscribe_command {
 
 struct ipc_command {
 	enum ipc_subject subject;
+	bool window_ids; /* a number names a window by its lasting id, not a node */
 	union {
 		struct ipc_node_command node;
 		struct ipc_desktop_command desktop;

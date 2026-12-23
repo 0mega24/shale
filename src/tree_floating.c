@@ -106,12 +106,13 @@ void shale_toplevel_apply_outer_box(struct shale_toplevel *toplevel, struct wlr_
 	shale_xwayland_frame_extents(toplevel, bw);
 	toplevel->applied_border_width = bw;
 	toplevel->node->rectangle = box;
+	shale_events_mark_window(toplevel);
 	struct wlr_box content = box_inset(box, bw);
 	if (!animate) {
 		if (box_changed) {
 			toplevel->anim.box_to = box; /* a running open must end at the new box */
 		}
-		shale_toplevel_set_position(toplevel, content.x, content.y);
+		shale_toplevel_place_content(toplevel, content);
 	}
 	bool is_tiled_state = toplevel->node->state == NODE_TILED ||
 			      toplevel->node->state == NODE_PSEUDO_TILED ||
@@ -173,6 +174,7 @@ void shale_floating_update_desktop(struct shale_toplevel *toplevel) {
 	}
 	if (toplevel->floating_entry->desktop != monitor->desk) {
 		toplevel->floating_entry->desktop = monitor->desk;
+		shale_events_mark_window(toplevel);
 		shale_tree_drop_places(server, NULL);
 		toplevel->node->home = (struct shale_node_home){0}; /* the user moved it */
 		/* Its old desktop may be hidden, and the window with it. */
@@ -180,5 +182,6 @@ void shale_floating_update_desktop(struct shale_toplevel *toplevel) {
 	}
 	if (server->focused_toplevel == toplevel) {
 		server->mon = monitor;
+		shale_events_mark(server, SHALE_EVENTS_FOCUS);
 	}
 }

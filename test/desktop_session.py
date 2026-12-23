@@ -26,7 +26,7 @@ def headless_env(runtime, **extra):
     """Environment for an isolated headless shale in runtime; never the outer display."""
     env = dict(os.environ, XDG_RUNTIME_DIR=str(runtime), XDG_CONFIG_HOME=str(Path(runtime, 'config')),
                WAYLAND_DISPLAY='wayland-0', WLR_BACKENDS='headless', WLR_RENDERER='gles2',
-               WLR_LIBINPUT_NO_DEVICES='1')
+               WLR_LIBINPUT_NO_DEVICES='1', SHALE_CHECK_MODEL='1')
     env.pop('DISPLAY', None)
     env.update(extra)
     return env
@@ -95,6 +95,14 @@ def pixel(frame, x, y):
     width, _, pixels = frame
     offset = (y * width + x) * 3
     return tuple(pixels[offset:offset + 3])
+
+
+def count_color(image, color):
+    """The number of pixels of this color. A mask for each channel: a loop in Python takes 0.5 s a picture."""
+    from PIL import ImageChops
+    red, green, blue = (channel.point([255 * (value == want) for value in range(256)])
+                        for channel, want in zip(image.split(), color))
+    return ImageChops.darker(ImageChops.darker(red, green), blue).histogram()[255]
 
 
 class DesktopSession:

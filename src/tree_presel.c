@@ -34,47 +34,8 @@ static void presel_split_receptacle(struct shale_server *server, struct shale_no
 	}
 	struct shale_node *ghost = shale_make_node(server);
 	struct shale_node *c = shale_make_node(server);
-	struct shale_node *par = target->parent;
-	bool target_was_first = shale_is_first_child(target);
-
-	ghost->parent = c;
-	target->parent = c;
-	c->parent = par;
 	c->split_ratio = p->split_ratio;
-
-	switch (p->split_dir) {
-	case DIR_WEST:
-		c->split_type = TYPE_VERTICAL;
-		c->first_child = ghost;
-		c->second_child = target;
-		break;
-	case DIR_EAST:
-		c->split_type = TYPE_VERTICAL;
-		c->first_child = target;
-		c->second_child = ghost;
-		break;
-	case DIR_NORTH:
-		c->split_type = TYPE_HORIZONTAL;
-		c->first_child = ghost;
-		c->second_child = target;
-		break;
-	case DIR_SOUTH:
-	default:
-		c->split_type = TYPE_HORIZONTAL;
-		c->first_child = target;
-		c->second_child = ghost;
-		break;
-	}
-
-	if (par != NULL) {
-		if (target_was_first) {
-			par->first_child = c;
-		} else {
-			par->second_child = c;
-		}
-	} else {
-		d->root = c;
-	}
+	shale_tree_split(d, target, c, ghost, p->split_dir);
 
 	p->receptacle = ghost;
 	p->applied_dir = p->split_dir;

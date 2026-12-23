@@ -232,7 +232,16 @@ static void append_candidate(struct shale_binding ***arr, int *count, int *cap,
 	(*arr)[(*count)++] = b;
 }
 
+static void chain_changed(struct shale_hkd_state *hkd) {
+	struct shale_server *server = wl_container_of(hkd, server, hkd);
+	hkd->chain_changes++;
+	shale_events_mark(server, SHALE_EVENTS_SESSION);
+}
+
 static void reset_chain(struct shale_hkd_state *hkd) {
+	if (hkd->depth > 0 || hkd->lock_depth >= 0) {
+		chain_changed(hkd);
+	}
 	hkd->depth = 0;
 	hkd->lock_depth = -1;
 	free((void *)hkd->candidates);
@@ -377,6 +386,7 @@ bool shale_bindings_remove(struct shale_server *server, const char *combo) {
 	struct shale_binding *b;
 	wl_list_for_each(b, &server->hkd.bindings, link) {
 		if (strcmp(b->combo, combo) == 0) {
+			reset_chain(&server->hkd); /* a started chord can point to it */
 			free_binding(&server->hkd, b);
 			return true;
 		}
@@ -402,6 +412,27 @@ void shale_bindings_remove_lua_owned(struct shale_server *server) {
 	}
 }
 
+void shale_binding_command_text(const struct shale_binding *b,
+				char text[SHALE_BINDING_COMMAND_SIZE]) {
+	size_t used = 0;
+	text[0] = '\0';
+	for (int i = 0; i < b->command_argc; i++) {
+		if (i > 0) {
+			text[used++] = ' ';
+		}
+		used += (size_t)snprintf(text + used, SHALE_BINDING_COMMAND_SIZE - used, "%s",
+					 b->command_argv[i]);
+	}
+}
+
+void shale_binding_chord_text(const struct shale_binding *b, int index, char text[256]) {
+	const char *start = b->combo;
+	for (int i = 0; i < index; i++) {
+		start += strcspn(start, ";:") + 1;
+	}
+	snprintf(text, sizeof(b->combo), "%.*s", (int)strcspn(start, ";:"), start);
+}
+
 char *shale_bindings_list(struct shale_server *server) {
 	size_t cap = 4096;
 	char *buf = shale_xmalloc(cap);
@@ -409,14 +440,10 @@ char *shale_bindings_list(struct shale_server *server) {
 
 	struct shale_binding *b;
 	wl_list_for_each(b, &server->hkd.bindings, link) {
-		char line[4096];
-		snprintf(line, sizeof(line), "%s --", b->combo);
-		for (int i = 0; i < b->command_argc; i++) {
-			char tok[300];
-			snprintf(tok, sizeof(tok), " %s", b->command_argv[i]);
-			strncat(line, tok, sizeof(line) - strlen(line) - 1);
-		}
-		strncat(line, "\n", sizeof(line) - strlen(line) - 1);
+		char line[sizeof(b->combo) + SHALE_BINDING_COMMAND_SIZE + 8];
+		char command[SHALE_BINDING_COMMAND_SIZE];
+		shale_binding_command_text(b, command);
+		snprintf(line, sizeof(line), "%s -- %s\n", b->combo, command);
 
 		size_t needed = strlen(buf) + strlen(line) + 1;
 		if (needed > cap) {
@@ -508,6 +535,7 @@ bool shale_bindings_handle_key(struct shale_server *server, uint32_t modifiers, 
 		hkd->candidates = cands;
 		hkd->candidate_count = count;
 		hkd->depth = 1;
+		chain_changed(hkd);
 		wl_event_source_timer_update(
 		    hkd->chain_timeout,
 		    shale_config_get_int(server, "bindings.chain_timeout_ms", 1000));
@@ -575,6 +603,7 @@ bool shale_bindings_handle_key(struct shale_server *server, uint32_t modifiers, 
 				hkd->candidate_count = 0;
 			}
 			hkd->depth = check_depth + 1;
+			chain_changed(hkd);
 			wl_event_source_timer_update(hkd->chain_timeout, 0);
 		} else {
 			free((void *)base);
@@ -589,6 +618,7 @@ bool shale_bindings_handle_key(struct shale_server *server, uint32_t modifiers, 
 	}
 
 	free((void *)base);
+	chain_changed(hkd);
 	if (was_locked) {
 		hkd->lock_candidates = next;
 		hkd->lock_candidate_count = next_count;

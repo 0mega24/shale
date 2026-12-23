@@ -1,0 +1,134 @@
+# The event stream
+
+One socket gives the full state of shale, then each change. The words are those of the
+[roadmap](roadmap.md#words). How it works inside: [architecture](architecture.md#state-records).
+
+It has the screens, workspaces, sections and windows, the focus and the session.
+
+## Socket
+
+`$XDG_RUNTIME_DIR/shale-stream`, mode 0600. `SHALE_STREAM` in the environment of the session has the path.
+A second shale in the same runtime folder, such as a nested `make run`, uses `shale-stream-<pid>` and
+leaves the first one alone. A file that a crash left behind is replaced.
+
+## Messages
+
+`shalec watch` prints the state and each change until shale ends. It exits with 1 when shale refused it.
+
+One JSON object on each line, in valid UTF-8. An invalid byte in a title becomes U+FFFD, and a text is cut
+at 2048 bytes. This is a whole exchange on one screen, and `test/contract/stream_example.py` replays it.
+Long lines are wrapped here.
+
+```
+shale:  {"type":"hello","protocol":1,"version":"0.1.0"}
+client: {"type":"watch"}
+shale:  {"type":"full","revision":1,"screens":{"1":{"id":1,"identity":"unknown:unknown:HEADLESS-1",
+         "connector":"HEADLESS-1","name":"main","role":"","connected":true,"primary":true,
+         "box":{"x":0,"y":0,"width":1280,"height":720},"area":{"x":0,"y":0,"width":1280,"height":720},
+         "scale":1.0,"transform":"normal"}},
+         "workspaces":{"2":{"id":2,"name":"1"},"3":{"id":3,"name":"2"}},
+         "sections":{"2":{"id":2,"name":"1","workspace":2,"screen":1,"order":0,"layout":"tiled","shown":true},
+         "3":{"id":3,"name":"2","workspace":3,"screen":1,"order":1,"layout":"tiled","shown":false}},
+         "windows":{},"focus":{"window":null,"screen":1,"section":2},
+         "session":{"locked":false,"idle":null,"chord":null,"config":{"loads":1,"errors":[],"error_count":0}}}
+# an editor opens
+shale:  {"type":"patch","revision":2,"windows":{"1":{"id":1,"title":"","app_id":"editor","section":2,
+         "screen":1,"node":1,"mode":"tiled","fullscreen":false,"maximized":false,"visible":true,
+         "box":{"x":0,"y":0,"width":1280,"height":720},"layer":"normal","flags":[]}},
+         "focus":{"window":1,"screen":1,"section":2}}
+client: {"type":"do","id":"a","args":["node","1","-t","fullscreen"]}
+shale:  {"type":"patch","revision":3,"windows":{"1":{"id":1,"title":"","app_id":"editor","section":2,
+         "screen":1,"node":1,"mode":"tiled","fullscreen":true,"maximized":false,"visible":true,
+         "box":{"x":0,"y":0,"width":1280,"height":720},"layer":"normal","flags":[]}}}
+shale:  {"type":"done","id":"a","ok":true,"output":"","revision":3}
+client: {"type":"do","id":"b","args":["node","99","-f"]}
+shale:  {"type":"done","id":"b","ok":false,"error":"no matching node to focus","revision":3}
+# the editor closes
+shale:  {"type":"patch","revision":4,"windows":{"1":null},"focus":{"window":null,"screen":1,"section":2}}
+```
+
+- There is one map for each kind of object. The key is the id. A patch has whole objects, and `null` for one
+  that is gone. So a client only sets and deletes keys. The focus and the session are one object each, and a
+  patch replaces it.
+- A field that names another object has its id, or `null` for none.
+- The id of a window stays the same for its whole life. Shale does not use it again in the same run.
+- `revision` goes up by one for each turn of shale that changed something. When nothing of it belongs to the
+  stream, shale sends no patch, so a client sees gaps. A patch can repeat an object that looks the same.
+
+## Commands
+
+`do` runs a command and answers with `done`. `args` are the words of `shalec`, 1 to 64 of them
+([ipc](ipc.md)). `subscribe` does not work here.
+
+- A number that names a window is the `id` of the window, not its `node`. A command for `node` does not reach
+  a window in the scratchpad, `scratchpad` does.
+- `id` is any JSON value of the client, and comes back. It is `null` when it was missing.
+- `revision` is the state after the command, and the patches up to it come before the answer. What an app does
+  because of the command, such as to close its window, comes later.
+- A command that fails gets `ok: false` and an `error`, and the connection stays. An `output` is the text that
+  `shalec` prints. It has any length.
+- Shale runs the commands of a client one after the other. It takes the next one when the client has read
+  enough for the last answer to leave, so a client that only writes will block. Read the answer to the last
+  command before you close: shale drops the commands that wait.
+
+## Objects
+
+A box is `{"x","y","width","height"}` in the logical pixels of the whole layout.
+
+| Screen | |
+|---|---|
+| `identity` | make, model and serial, which shale remembers the screen by |
+| `connector`, `name`, `role` | the port, the name for commands, and the role, `""` for none |
+| `connected` | `false` for a screen that is unplugged and whose role parks. It keeps the values of the last time. Without such a role the screen leaves the stream |
+| `primary` | the one that `monitor.primary` or shale chose |
+| `box`, `area` | the whole screen, and the part without the underscan |
+| `scale`, `transform` | such as `1.25`, and `normal`, `90`, `flipped-90` |
+
+| Workspace | |
+|---|---|
+| `name` | of the group, or of the desktop when it is in no group. Such a desktop is a workspace of its own |
+
+| Section | |
+|---|---|
+| `name` | of the desktop, for the commands |
+| `workspace` | the one that it is a part of. A workspace of which no screen is there has no section |
+| `screen` | `null` while it is parked |
+| `order` | its place on its screen, from 0 |
+| `layout` | `tiled` or `monocle` |
+| `shown` | its screen shows it now. Each connected screen shows one |
+
+| Window | |
+|---|---|
+| `title`, `app_id` | of an X11 window: its class |
+| `section`, `screen` | where it is. Both are `null` for a window of the scratchpad, also while it shows. `screen` is `null` while its section is parked |
+| `node` | the id that the commands take today. It changes when the window goes to the scratchpad and back, and leaves in stage 6. `null` in the scratchpad |
+| `mode` | `tiled`, `pseudo_tiled`, `floating` or `scratch`. A fullscreen window has the mode that it returns to |
+| `fullscreen`, `maximized` | |
+| `visible` | on a screen now, also while the animation of its hide runs. Another window can cover it |
+| `box` | where the window belongs, with its borders. An animation does not change it. While its section is hidden this is the box from the last time that it was shown, also when the screen has changed since (shale-abk6.10) |
+| `layer` | `below`, `normal` or `above` |
+| `flags` | a list with any of `hidden`, `sticky`, `locked`, `marked`, `urgent`, `borderless` |
+
+| Focus | |
+|---|---|
+| `window` | the one with the keyboard. `null` when there is none, or when a panel, a menu of X11 or the lock has it |
+| `screen`, `section` | the focused screen, also without a window, and the section that it shows |
+
+| Session | |
+|---|---|
+| `locked` | `true` from the moment that the lock covers each screen, which is when shale tells the lock program so, until the unlock. It stays `true` when the lock program dies. When a new one takes over just after a screen changed, it is `false` until each screen is covered again. Wait for it before a sleep |
+| `idle` | the `action` of the last `idle()` stage that was entered, such as `dim`, or `null` after any input |
+| `chord` | a chord that was started, or `null`. `keys` has the keys so far, `next` the possible next ones, each as `{"key","command"}`. `command` is as `wm --binds` prints it, and `null` when more keys follow |
+| `config` | `loads` goes up with each load of `init.lua`, also a failed one. `errors` has the errors of the last one: the first 32, each up to 511 bytes, and a longer one has `...` in its middle. `error_count` counts all of them, so it is larger than the list when that was cut |
+
+## Rules for a client
+
+- Ignore keys and types that you do not know. A new field or kind does not raise `protocol`. A field that
+  leaves or changes its meaning does.
+- Do not use the order of a map. When an order matters, it is a field.
+- Read all the time. A client that stops reading gets one patch later, from the state that it has to the
+  newest one. States between them are lost, and shale keeps at most one unsent message for it.
+- Keep both directions open. Shale closes the connection when the client closes the one that it writes to.
+- An `error` comes only when the stream is broken: a line that is not a JSON object, a line longer than
+  65,535 bytes, or a first message that is not `watch`. Shale then closes the connection.
+- Shale takes 64 connections at once. One more gets an `error`.

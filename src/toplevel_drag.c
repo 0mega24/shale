@@ -57,6 +57,7 @@ static void stop_move(struct toplevel_drag *entry, bool cancelled) {
 		return;
 	}
 	entry->moving = false;
+	shale_events_mark_window(top);
 	if (cancelled) {
 		struct shale_desktop *desktop = original_desktop(entry);
 		if ((entry->original_state == NODE_TILED ||
@@ -74,10 +75,8 @@ static void stop_move(struct toplevel_drag *entry, bool cancelled) {
 			if (desktop && top->floating_entry) {
 				top->floating_entry->desktop = desktop;
 				shale_tree_drop_places(s, NULL);
-				shale_toplevel_set_visible(
-				    top, desktop->monitor != NULL &&
-					     desktop->monitor->desk == desktop &&
-					     !(top->node->flags & NODE_FLAG_HIDDEN));
+				shale_toplevel_set_visible(top,
+							   shale_node_drawn(desktop, top->node));
 			}
 			shale_toplevel_apply_outer_box_immediate(top, entry->original_box);
 			if (entry->original_state == NODE_FULLSCREEN) {

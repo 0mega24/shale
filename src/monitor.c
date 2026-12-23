@@ -22,6 +22,7 @@ static struct shale_monitor *make_monitor(struct shale_server *server, const cha
 	}
 	snprintf(m->name, sizeof(m->name), "%s", safe_name);
 	m->usable_rectangle = m->rectangle;
+	shale_events_mark(server, SHALE_EVENTS_SCREENS);
 	return m;
 }
 
@@ -34,6 +35,7 @@ static struct shale_desktop *make_desktop(struct shale_server *server, const cha
 	}
 	snprintf(d->name, sizeof(d->name), "%s", safe_name);
 	d->layout = DESKTOP_TILED;
+	shale_events_mark(server, SHALE_EVENTS_SECTIONS | SHALE_EVENTS_WORKSPACES);
 	return d;
 }
 
@@ -126,6 +128,7 @@ void shale_monitor_set_rect(struct shale_server *server, struct shale_monitor *m
 			    struct wlr_box rect) {
 	int dx = rect.x - m->rectangle.x, dy = rect.y - m->rectangle.y;
 	m->rectangle = rect;
+	shale_events_mark(server, SHALE_EVENTS_SCREENS);
 	if (dx == 0 && dy == 0) {
 		return;
 	}
@@ -207,6 +210,8 @@ struct shale_monitor *shale_monitor_bind_output(struct shale_server *server,
 	}
 	m->session_suspended = false;
 	m->output = output;
+	shale_events_mark(server,
+			  SHALE_EVENTS_SCREENS | SHALE_EVENTS_SECTIONS | SHALE_EVENTS_WORKSPACES);
 	output->monitor = m;
 	struct shale_monitor_role *role = shale_monitor_role_find_by_identity(server, m->identity);
 	if (role != NULL) {
@@ -460,6 +465,7 @@ static bool remove_empty_desktop(struct shale_server *server, struct shale_monit
 	}
 	unlink_desktop(m, d);
 	free(d);
+	shale_events_mark(server, SHALE_EVENTS_SECTIONS | SHALE_EVENTS_WORKSPACES);
 	return true;
 }
 
@@ -481,6 +487,7 @@ bool shale_monitor_reset_desktops(struct shale_server *server, struct shale_moni
 		}
 	}
 
+	shale_events_mark(server, SHALE_EVENTS_SECTIONS | SHALE_EVENTS_WORKSPACES);
 	uint32_t shown = m->desk->id;
 	bool removed = true;
 	while (d != NULL && removed) {
@@ -519,6 +526,7 @@ static void merge_desktop(struct shale_server *server, struct shale_desktop *d,
 	wl_list_for_each(entry, &server->floating.entries, link) {
 		if (entry->desktop == d) {
 			entry->desktop = dest;
+			shale_events_mark_window(entry->toplevel);
 		}
 	}
 	if (d->root != NULL) {
@@ -580,6 +588,7 @@ void shale_monitor_apply_desktop_list(struct shale_server *server, struct shale_
 		free(d);
 	}
 	free((void *)ring);
+	shale_events_mark(server, SHALE_EVENTS_SECTIONS | SHALE_EVENTS_WORKSPACES);
 
 	shale_monitor_update_desktop_ownership(server, m);
 	shale_tree_relayout_monitor(server, m);
@@ -634,6 +643,7 @@ bool shale_monitor_reorder_desktops(struct shale_monitor *m, const char names[][
 		ordered[i] = d;
 	}
 
+	shale_events_mark(m->server, SHALE_EVENTS_SECTIONS);
 	m->desk_head = ordered[0];
 	m->desk_tail = ordered[count - 1];
 	for (int i = 0; i < count; i++) {
@@ -668,6 +678,7 @@ bool shale_monitor_focus(struct shale_server *server, struct shale_monitor *m) {
 		return false;
 	}
 	server->mon = m;
+	shale_events_mark(server, SHALE_EVENTS_FOCUS);
 	shale_pointer_follow(server, false);
 	/* An open Overview or a grabbed window keeps the keyboard when m has no window for it. */
 	bool busy = server->overview.active || server->cursor_mode != SHALE_CURSOR_PASSTHROUGH;
@@ -715,6 +726,7 @@ struct shale_monitor *shale_monitor_fallback(struct shale_server *server,
 }
 
 void shale_monitor_unlink(struct shale_server *server, struct shale_monitor *m) {
+	shale_events_mark(server, SHALE_EVENTS_SCREENS);
 	if (m->prev != NULL) {
 		m->prev->next = m->next;
 	} else {
@@ -758,6 +770,7 @@ static void place_floating_toplevel(struct shale_server *server, struct shale_to
 	struct shale_node *n = toplevel->node;
 	if (n->state == NODE_FULLSCREEN) {
 		n->rectangle = shale_monitor_content_rect(dest);
+		shale_events_mark_window(toplevel);
 	}
 	/* A maximized window takes the new monitor's size, not only a place on it. */
 	if (toplevel->maximized) {
@@ -908,6 +921,7 @@ void shale_monitor_keep_reachable(struct shale_server *server, const struct shal
 }
 
 void shale_monitor_update_desktop_ownership(struct shale_server *server, struct shale_monitor *m) {
+	shale_events_mark(server, SHALE_EVENTS_SECTIONS | SHALE_EVENTS_WORKSPACES);
 	for (struct shale_desktop *d = m->desk_head; d != NULL; d = d->next) {
 		d->monitor = m;
 	}
@@ -1017,6 +1031,7 @@ void shale_monitor_hand_over(struct shale_server *server, struct shale_monitor *
 	m->desk = NULL;
 	m->desk_head = NULL;
 	m->desk_tail = NULL;
+	shale_events_mark(server, SHALE_EVENTS_SECTIONS | SHALE_EVENTS_WORKSPACES);
 	shale_tree_relayout_monitor(server, dest);
 	if (server->mon == m) {
 		server->mon = dest;
@@ -1197,6 +1212,7 @@ void shale_monitor_unbind_output(struct shale_server *server, struct shale_monit
 	}
 	/* Every release, also a collapse with no destination, leaves m without the output. */
 	m->output = NULL;
+	shale_events_mark(server, SHALE_EVENTS_SCREENS | SHALE_EVENTS_SECTIONS);
 	release_monitor(server, m);
 	shale_refocus(server);
 }
@@ -1302,6 +1318,7 @@ bool shale_desktop_focus(struct shale_server *server, struct shale_desktop *d) {
 	if (m->desk == d) {
 		bool changed_monitor = server->mon != m;
 		server->mon = m;
+		shale_events_mark(server, SHALE_EVENTS_FOCUS);
 		if (changed_monitor) {
 			focus_desktop_window(server, d);
 		}
@@ -1312,6 +1329,7 @@ bool shale_desktop_focus(struct shale_server *server, struct shale_desktop *d) {
 		note_desktop_left(server, m);
 	}
 	m->desk = d;
+	shale_events_mark(server, SHALE_EVENTS_SECTIONS);
 	set_desktop_visible(server, d, true);
 	shale_protocols_update_idle(server);
 	server->mon = m;
@@ -1346,6 +1364,7 @@ bool shale_desktop_move_to_monitor(struct shale_server *server, struct shale_des
 	}
 
 	bool was_focused_monitor = server->mon == src;
+	shale_events_mark(server, SHALE_EVENTS_SECTIONS | SHALE_EVENTS_WORKSPACES);
 	bool was_active = src->desk == d;
 	struct shale_desktop *fallback = desktop_after(src, d);
 
@@ -1409,6 +1428,7 @@ bool shale_desktop_swap(struct shale_server *server, struct shale_desktop *a,
 	struct shale_desktop *an = a->next;
 	struct shale_desktop *bp = b->prev;
 	struct shale_desktop *bn = b->next;
+	shale_events_mark(server, SHALE_EVENTS_SECTIONS | SHALE_EVENTS_WORKSPACES);
 
 	if (ma->desk == a) {
 		note_desktop_left(server, ma);
@@ -1519,6 +1539,7 @@ bool shale_desktop_remove(struct shale_server *server, struct shale_desktop *d, 
 	}
 	unlink_desktop(m, d);
 	free(d);
+	shale_events_mark(server, SHALE_EVENTS_SECTIONS | SHALE_EVENTS_WORKSPACES);
 	if (shale_monitor_live(m)) {
 		server->mon = m;
 	}
@@ -1566,6 +1587,7 @@ void shale_primary_monitor_refresh(struct shale_server *server) {
 		return;
 	}
 	server->primary_monitor_id = id;
+	shale_events_mark(server, SHALE_EVENTS_SCREENS);
 	shale_session_lock_focus_primary(server);
 	if (m == NULL) {
 		return;

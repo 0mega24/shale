@@ -58,6 +58,31 @@ Lua, so its tests need no session.
 - Limits: 65,536 rows for each table, names of 63 bytes, identities of 255 bytes, 4 screens in the
   list of a section. A command that would pass a limit is refused.
 
+## State records
+
+`src/events/` holds what shale tells others about its state: one record for each screen, workspace,
+section and window, one for the focus and one for the session (`records.h`), in the words of the [roadmap](roadmap.md). A window has an `id` for its
+whole life, and shale never uses one again in the same run. The node id changes when a window goes
+through the scratchpad.
+
+- Code that changes something in a record calls `shale_events_mark()` for a screen, a workspace, a section,
+  the focus or the session, or `shale_events_mark_window()`. When a section goes to another screen, the compare step
+  gives its windows the new screen. A mark costs nothing more until the turn of the event loop
+  ends.
+- Then `compare.c` compares the marked kinds and the marked windows with their last records, once, and
+  sends what changed: `monitor_geometry`, and one patch to each client of the [stream](stream.md).
+- Before that it brings along what follows a window: the state that its client and the bars see, popups,
+  the input-method popup, a drag, the focus of a transient seat and the idle inhibitors. No frame does this
+  work, so a change that these follow needs a mark too.
+- Each record has the revision of the turn that changed it last. A patch is all records that are newer than
+  what the client has, plus the ids that it knows and that are gone. There is no queue: `stream.c` keeps at
+  most one unsent message, one answer to a command and the list of known ids for each client. A command runs at
+  once, and its answer gets the revision when the turn ends. Until the answer is out, shale does not read from
+  that client. `messages.c` writes the JSON.
+- With `SHALE_CHECK_MODEL=1` it compares everything after each turn, and aborts when something changed
+  that nobody marked, or when a follower is not where it belongs. The log names the record and the field.
+- A new field needs a line in the struct, a line in its field table, and a mark where it changes.
+
 ## Scene-graph structure
 
 ```
@@ -76,6 +101,7 @@ fx_scene (root), per output
 ├── scratchpad_tree           # always the topmost managed group when visible
 ├── top_layer_tree           # wlr-layer-shell top (waybar)
 ├── overlay_layer_tree       # wlr-layer-shell overlay (notifications)
+├── modal                    # overview and window labels
 ├── session_lock_tree        # ext-session-lock-v1 surface
 ├── drag_icon_tree           # drag-and-drop icons
 └── cursor                   # hardware cursor plane where possible
@@ -92,8 +118,8 @@ bookkeeping.
 **Stacking order invariant:** layer-shell background/bottom, then tiled
 windows, then floating windows (layer-ordered `below`/`normal`/`above`
 within that group), then scratchpad windows as the topmost managed group
-when visible, then layer-shell top/overlay, then session-lock, then drag
-icons. `shale_scene_restack` enforces this order. It is reasserted on focus
+when visible, then layer-shell top/overlay, then the overview and the window
+labels, then session-lock, then drag icons. `shale_scene_restack` enforces this order. It is reasserted on focus
 change, relayout, state/layer change, layer-shell commit/map/unmap,
 session-lock map, and `node -A`.
 
@@ -116,6 +142,10 @@ The scene graph is retained-mode. Focusing a node doesn't repaint — it
 mutates the scene tree (update border color node, raise a floating window,
 adjust z-index). scenefx recomputes damage from the mutations; the render
 loop itself is scenefx's frame scheduler per output, not shale's.
+
+A scene in which nothing changes draws no frame. Even a raise to the place that a node already has makes
+damage, and the damage makes the next frame, so do no such write in `output_frame`. A mirror has no
+scene: `mirror_stale` says that it must draw. The random walk checks this (`check_rest`).
 
 What shale writes for rendering:
 
@@ -247,6 +277,14 @@ src/
 ├── workspace_group.c        # Role and workspace group state plus migration
 ├── workspace_protocol.c     # Workspace protocol publication
 ├── xwayland.c               # X11 toplevel adapter and Xwayland lifetime
+├── events/                  # state records, compared at the end of an event-loop turn
+│   ├── compare.c
+│   ├── events.h             # what these files share
+│   ├── listen.c             # a socket in the runtime folder, also for ipc/server.c
+│   ├── messages.c           # records as JSON
+│   ├── records.c, records.h
+│   ├── session.c            # the nested parts of the session object
+│   └── stream.c             # the clients of the stream
 └── ipc/
     ├── dispatch.c           # Command execution by subject
     ├── names.c              # Name/value tables for IPC enums
@@ -374,7 +412,7 @@ Reload semantic validation and rollback limits are tracked by TD-07 in
 |---|---|
 | `Makefile` | Every build, test, lint and check target (`make help`). |
 | `.githooks/` | `pre-push` runs `make check`; `make hooks` enables it. |
-| `flake.nix` | Nix dev shell, package (`nix build`), app (`nix run`) and checks (`nix flake check`). `nix/module.nix` is the NixOS module and `nix/login-test.nix` its login test. |
+| `flake.nix` | Nix dev shell, package (`nix build`), app (`nix run`) and checks (`nix flake check`). `nix/module.nix` is the NixOS module and `nix/login-test.nix` its login test; `nix/home-module.nix` is the home-manager module. Both take `nix/options.nix` (from the generated `nix/config.json`), and `nix/lua.nix` writes `init.lua`. |
 | `src/` | Compositor implementation, shared declarations and library build rules. |
 | `shalec/` | Command-line IPC client and its Meson target. |
 | `test/` | C fixtures, protocol clients, shell/Python drivers and Meson test registration. `contract/` holds shared-session fragments; `protocol/` holds client protocol XML. |
@@ -413,7 +451,7 @@ identifies its main responsibility.
   `overview_layout.h`.
 - **Runtime/shared:** `child.c`, `log.c`, `log.h`, `main.c`,
   `session_environment.c`, `shale.h`.
-- **IPC:** `src/ipc/*.c`, `src/ipc/*.h` and `src/ipc.h`.
+- **IPC:** `src/ipc/*.c`, `src/ipc/*.h`, `src/ipc.h` and the state records in `src/events/`.
 - **Client shalec:** `shalec/main.c` and `shalec/meson.build`.
 
 ### Tests and registration
@@ -453,6 +491,7 @@ select the render suite.
 | `scripts/separate-wlroots.sh` | Remove the names from the bundled wlroots that SceneFX defines too. |
 | `scripts/patch-wlroots.sh` | Apply the one wlroots patch to the source of the wrap. |
 | `scripts/check-removed.sh` | Fail when a name from `docs/removed.md` is still in the tree. |
+| `scripts/bench.py` | Measure CPU per frame and wakeups at rest ([performance](performance.md)). |
 | `scripts/check-docs.py` | Check that relative links in the docs resolve. |
 | `scripts/gen-reference.py` | Generate `build/reference.html` and `contrib/reference-config.lua`; check reference drift. |
 | `scripts/reference-page.html` | HTML template for reference generation. |

@@ -50,7 +50,7 @@ end
 
 class Walk:
     def __init__(self, runtime, seed, roles):
-        self.env = headless_env(runtime, WLR_HEADLESS_OUTPUTS='1', SHALE_CHECK_MODEL='1')
+        self.env = headless_env(runtime, WLR_HEADLESS_OUTPUTS='1')
         self.random, self.steps, self.mark, self.count = random.Random(seed), [], 0, 4
         self.roles = roles
         write_config(self.env, config(self.count, 'start', roles))

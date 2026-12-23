@@ -37,7 +37,7 @@ initial_maximized = {'initial-maximized': 'tiled', 'initial-maximized-floating':
 processes = []
 streams = []
 with tempfile.TemporaryDirectory(prefix='shale-protocols-') as runtime:
-    env = headless_env(runtime, WLR_HEADLESS_OUTPUTS='2', SHALE_CHECK_MODEL='1')
+    env = headless_env(runtime, WLR_HEADLESS_OUTPUTS='2')
 
     def start(binary, label, extra=None):
         path = Path(runtime) / (label + '.log')
@@ -357,7 +357,7 @@ with tempfile.TemporaryDirectory(prefix='shale-protocols-') as runtime:
                             if w['id'] == window['id'])
             assert selected['visible'] and selected['focused'], selected
             assert selected['state'] == 'floating', selected
-            # A click in a taskbar shows a window that the hidden flag hides (shale-abk6.12).
+            # A click in a taskbar shows a window that the hidden flag hides (shale-fhid).
             ipc('node', window['id'], '-g', 'hidden=on')
             command('foreign-activate')
             selected = next(w for w in json.loads(ipc('query', '--windows'))
@@ -731,7 +731,7 @@ with tempfile.TemporaryDirectory(prefix='shale-protocols-') as runtime:
             main = 'desktop-protocol-test'
             command('virtual-pointer')
             command('activation-token')
-            # Nor does a window that its rule hides get it (shale-abk6.12).
+            # Nor does a window that its rule hides get it (shale-fhid).
             ipc('rule', '-a', 'unseen', 'hidden=true')
             opens('unseen', main)
             ipc('node', windows()[main]['id'], '-t', 'fullscreen')

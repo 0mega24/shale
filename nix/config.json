@@ -1,0 +1,928 @@
+{
+ "settings": [
+  {
+   "key": "animation.curve",
+   "type": "curve",
+   "default": "",
+   "help": "Global override: `linear`, `ease-out`, or cubic Bezier syntax"
+  },
+  {
+   "key": "animation.move",
+   "type": "int",
+   "default": "0",
+   "help": "Legacy move duration extension"
+  },
+  {
+   "key": "animation.profile",
+   "type": "string",
+   "default": "default",
+   "help": "Default named animation profile"
+  },
+  {
+   "key": "animation.resize",
+   "type": "int",
+   "default": "0",
+   "help": "Legacy resize duration extension"
+  },
+  {
+   "key": "animation.window_close",
+   "type": "int",
+   "default": "0",
+   "help": "Legacy close duration extension"
+  },
+  {
+   "key": "animation.window_open",
+   "type": "int",
+   "default": "0",
+   "help": "Legacy open duration extension"
+  },
+  {
+   "key": "bindings.chain_timeout_ms",
+   "type": "int",
+   "default": "1000",
+   "help": "One-shot chain timeout"
+  },
+  {
+   "key": "bindings.repeat_delay_ms",
+   "type": "int",
+   "default": "0",
+   "help": "Key-repeat initial delay; disabled by default, positive enables repeat globally"
+  },
+  {
+   "key": "bindings.repeat_interval_ms",
+   "type": "int",
+   "default": "40",
+   "help": "Repeat interval; `0` disables repeat"
+  },
+  {
+   "key": "blur.brightness",
+   "type": "double",
+   "default": "0.9",
+   "help": "Blur brightness, clamped to 0\u20132"
+  },
+  {
+   "key": "blur.contrast",
+   "type": "double",
+   "default": "0.9",
+   "help": "Blur contrast, clamped to 0\u20132"
+  },
+  {
+   "key": "blur.enabled",
+   "type": "bool",
+   "default": "false",
+   "help": "Enable SceneFX backdrop blur"
+  },
+  {
+   "key": "blur.exclude",
+   "type": "string",
+   "default": "",
+   "help": "Comma/space separated `app_id=`, `class=`, `instance=`, or `title=` globs"
+  },
+  {
+   "key": "blur.ignore_transparent",
+   "type": "bool",
+   "default": "false",
+   "help": "Mask transparent client pixels out of blur"
+  },
+  {
+   "key": "blur.noise",
+   "type": "double",
+   "default": "0.02",
+   "help": "Blur noise, clamped to 0\u20131"
+  },
+  {
+   "key": "blur.passes",
+   "type": "int",
+   "default": "3",
+   "help": "Global SceneFX pass count, clamped to 0\u201310"
+  },
+  {
+   "key": "blur.radius",
+   "type": "int",
+   "default": "5",
+   "help": "Global SceneFX blur radius, clamped to 0\u201310"
+  },
+  {
+   "key": "blur.saturation",
+   "type": "double",
+   "default": "1.1",
+   "help": "Blur saturation, clamped to 0\u20132"
+  },
+  {
+   "key": "blur.strength",
+   "type": "double",
+   "default": "-1",
+   "help": "`-1` means full/default; otherwise 0\u201310 mapped to 0\u20131"
+  },
+  {
+   "key": "blur.tiled_backdrop",
+   "type": "string",
+   "default": "wallpaper",
+   "help": "`wallpaper`: tiled windows blur only the cached background, like SwayFX, so content changes never re-blur (neighbouring tiles no longer tint the outer edge of a window's blur). `exact`: also sample neighbours within the kernel's reach, which keeps those windows on the per-frame live blur path"
+  },
+  {
+   "key": "blur.xray",
+   "type": "bool",
+   "default": "false",
+   "help": "Use optimized bottom-layer blur sampling"
+  },
+  {
+   "key": "border_width",
+   "type": "int",
+   "default": "2",
+   "help": "Window and feedback border width; `0` hides the border",
+   "range": [
+    0.0,
+    10000.0
+   ]
+  },
+  {
+   "key": "borderless_monocle",
+   "type": "bool",
+   "default": "true",
+   "help": "Remove borders in monocle"
+  },
+  {
+   "key": "corner.radius",
+   "type": "int",
+   "default": "0",
+   "help": "Rounded-corner radius; `0` gives square corners"
+  },
+  {
+   "key": "cursor.size",
+   "type": "cursor_size",
+   "default": "24",
+   "help": "Cursor size, 8 to 256, exported as `XCURSOR_SIZE` to clients started later"
+  },
+  {
+   "key": "cursor.theme",
+   "type": "string",
+   "default": "",
+   "help": "Compositor cursor theme, exported as `XCURSOR_THEME` to clients started later; empty uses the libxcursor default"
+  },
+  {
+   "key": "dim_inactive.default",
+   "type": "double",
+   "default": "0.0",
+   "help": "Unfocused dim strength, clamped to 0\u20131"
+  },
+  {
+   "key": "dim_inactive.unfocused_color",
+   "type": "color",
+   "default": "#000000FF",
+   "help": "Ordinary inactive overlay color"
+  },
+  {
+   "key": "dim_inactive.urgent_color",
+   "type": "color",
+   "default": "#900000FF",
+   "help": "Urgent inactive overlay color"
+  },
+  {
+   "key": "easymotion.background_color",
+   "type": "color",
+   "default": "#0A0D0FE0",
+   "help": "Label background"
+  },
+  {
+   "key": "easymotion.border_color",
+   "type": "color",
+   "default": "#D9EBFFFF",
+   "help": "Label border"
+  },
+  {
+   "key": "easymotion.border_width",
+   "type": "int",
+   "default": "1",
+   "help": "Clamped to 0\u201332"
+  },
+  {
+   "key": "easymotion.corner_radius",
+   "type": "int",
+   "default": "5",
+   "help": "Clamped to 0\u2013128"
+  },
+  {
+   "key": "easymotion.font",
+   "type": "string",
+   "default": "Sans Bold",
+   "help": "Pango label font"
+  },
+  {
+   "key": "easymotion.font_file",
+   "type": "string",
+   "default": "",
+   "help": "Optional `.ttf`/`.otf`; unreadable paths fall back to `font`"
+  },
+  {
+   "key": "easymotion.font_size",
+   "type": "int",
+   "default": "16",
+   "help": "Clamped to 6\u201396"
+  },
+  {
+   "key": "easymotion.keys",
+   "type": "string",
+   "default": "abcdefghijklmnopqrstuvwxyz",
+   "help": "Label alphabet; empty falls back to the default alphabet"
+  },
+  {
+   "key": "easymotion.min_height",
+   "type": "int",
+   "default": "24",
+   "help": "Clamped to 1\u20131024"
+  },
+  {
+   "key": "easymotion.min_width",
+   "type": "int",
+   "default": "28",
+   "help": "Clamped to 1\u20131024"
+  },
+  {
+   "key": "easymotion.padding_x",
+   "type": "int",
+   "default": "10",
+   "help": "Clamped to 0\u2013256"
+  },
+  {
+   "key": "easymotion.padding_y",
+   "type": "int",
+   "default": "5",
+   "help": "Clamped to 0\u2013256"
+  },
+  {
+   "key": "easymotion.text_color",
+   "type": "color",
+   "default": "#FFFFFFFF",
+   "help": "Label text"
+  },
+  {
+   "key": "floating.height_ratio",
+   "type": "double",
+   "default": "0.6",
+   "help": "Initial floating height; invalid ratios fall back to default"
+  },
+  {
+   "key": "floating.width_ratio",
+   "type": "double",
+   "default": "0.5",
+   "help": "Initial floating width; invalid ratios fall back to default"
+  },
+  {
+   "key": "focus_follows_pointer",
+   "type": "bool",
+   "default": "false",
+   "help": "The pointer gives keyboard focus to a window it enters"
+  },
+  {
+   "key": "focused_border_color",
+   "type": "color",
+   "default": "#5CC4C4",
+   "help": "Focused window border"
+  },
+  {
+   "key": "gapless_monocle",
+   "type": "bool",
+   "default": "true",
+   "help": "Remove outer gaps in monocle"
+  },
+  {
+   "key": "idle.dim_color",
+   "type": "color",
+   "default": "#00000090",
+   "help": "Internal full-scene idle dim overlay"
+  },
+  {
+   "key": "idle.fade_duration_ms",
+   "type": "int",
+   "default": "500",
+   "help": "Smooth dim and undim transition; `0` makes it immediate, maximum `60000`"
+  },
+  {
+   "key": "idle.power_fade_duration_ms",
+   "type": "int",
+   "default": "500",
+   "help": "Fade to black before output power-off and fade in after power-on, including output-power protocol requests; `0` makes it immediate, maximum `60000`"
+  },
+  {
+   "key": "input.accel_profile",
+   "type": "accel_profile",
+   "default": "adaptive",
+   "help": "`adaptive` or `flat`"
+  },
+  {
+   "key": "input.accel_speed",
+   "type": "double",
+   "default": "0",
+   "help": "Pointer acceleration, -1 to 1",
+   "range": [
+    -1.0,
+    1.0
+   ]
+  },
+  {
+   "key": "input.left_handed",
+   "type": "bool",
+   "default": "false",
+   "help": "Swap primary/secondary buttons where supported"
+  },
+  {
+   "key": "input.natural_scroll",
+   "type": "bool",
+   "default": "false",
+   "help": "Reverse scroll direction where supported"
+  },
+  {
+   "key": "input.tablet_output",
+   "type": "string",
+   "default": "",
+   "help": "Map tablets to one output; empty uses the whole layout"
+  },
+  {
+   "key": "input.tap_to_click",
+   "type": "bool",
+   "default": "true",
+   "help": "Touchpad tap-to-click where supported"
+  },
+  {
+   "key": "keyboard.layout",
+   "type": "string",
+   "default": "",
+   "help": "Comma-separated layouts, e.g. `us,de`"
+  },
+  {
+   "key": "keyboard.model",
+   "type": "string",
+   "default": "",
+   "help": "XKB model; empty inherits the environment"
+  },
+  {
+   "key": "keyboard.numlock",
+   "type": "bool",
+   "default": "false",
+   "help": "Turn Num Lock on when a keyboard appears (startup and hotplug); reloads leave it alone"
+  },
+  {
+   "key": "keyboard.options",
+   "type": "string",
+   "default": "",
+   "help": "XKB options, e.g. `caps:escape`"
+  },
+  {
+   "key": "keyboard.repeat_delay_ms",
+   "type": "int",
+   "default": "600",
+   "help": "Application key repeat delay",
+   "range": [
+    0.0,
+    60000.0
+   ]
+  },
+  {
+   "key": "keyboard.repeat_rate",
+   "type": "int",
+   "default": "25",
+   "help": "Application key repeat rate; `0` disables client repeat",
+   "range": [
+    0.0,
+    1000.0
+   ]
+  },
+  {
+   "key": "keyboard.rules",
+   "type": "string",
+   "default": "",
+   "help": "XKB rules; empty inherits `XKB_DEFAULT_RULES`"
+  },
+  {
+   "key": "keyboard.variant",
+   "type": "string",
+   "default": "",
+   "help": "Per-layout variants"
+  },
+  {
+   "key": "layout.min_window_height",
+   "type": "int",
+   "default": "60",
+   "help": "Absolute minimum used by split feasibility"
+  },
+  {
+   "key": "layout.min_window_height_ratio",
+   "type": "double",
+   "default": "0.10",
+   "help": "Output-relative height floor"
+  },
+  {
+   "key": "layout.min_window_width",
+   "type": "int",
+   "default": "80",
+   "help": "Absolute minimum used by split feasibility"
+  },
+  {
+   "key": "layout.min_window_width_ratio",
+   "type": "double",
+   "default": "0.10",
+   "help": "Output-relative width floor"
+  },
+  {
+   "key": "monitor.primary",
+   "type": "string",
+   "default": "",
+   "help": "Primary monitor by name, connector or `MAKE:MODEL:SERIAL`; empty or absent means the top-left monitor (position order). Mirrors are never primary"
+  },
+  {
+   "key": "move_step",
+   "type": "int",
+   "default": "20",
+   "help": "Distance `node -v DIR` moves a floating window"
+  },
+  {
+   "key": "navigation.cross_monitor",
+   "type": "bool",
+   "default": "false",
+   "help": "Allow unqualified directional focus to cross outputs"
+  },
+  {
+   "key": "normal_border_color",
+   "type": "color",
+   "default": "#2F4256",
+   "help": "Unfocused window border"
+  },
+  {
+   "key": "opacity.default",
+   "type": "double",
+   "default": "1.0",
+   "help": "Window opacity, clamped to 0\u20131"
+  },
+  {
+   "key": "opacity.enabled",
+   "type": "bool",
+   "default": "true",
+   "help": "Master per-window opacity switch"
+  },
+  {
+   "key": "overview.action",
+   "type": "string",
+   "default": "node -f {}",
+   "help": "Action dispatched after selection; must contain `{}`"
+  },
+  {
+   "key": "overview.activities_strip_height",
+   "type": "double",
+   "default": "0.16",
+   "help": "Fraction of each monitor reserved for the `activities` mode's workspace strip"
+  },
+  {
+   "key": "overview.animation",
+   "type": "string",
+   "default": "skippy",
+   "help": "Open, close, and geometry animation profile"
+  },
+  {
+   "key": "overview.blur",
+   "type": "bool",
+   "default": "false",
+   "help": "SceneFX backdrop blur behind cards"
+  },
+  {
+   "key": "overview.dim_color",
+   "type": "color",
+   "default": "#000000A0",
+   "help": "Backdrop spanning all connected monitors"
+  },
+  {
+   "key": "overview.filter",
+   "type": "string",
+   "default": "all-desktops",
+   "help": "`all-desktops`, `current-desktop`, or `current-app`"
+  },
+  {
+   "key": "overview.focus_follows_mouse",
+   "type": "bool",
+   "default": "true",
+   "help": "Hover changes the stable selection"
+  },
+  {
+   "key": "overview.inner_gap",
+   "type": "int",
+   "default": "20",
+   "help": "Gap between previews"
+  },
+  {
+   "key": "overview.layout",
+   "type": "string",
+   "default": "natural",
+   "help": "Spatially stable `natural` placement or common-scale packed `grid`"
+  },
+  {
+   "key": "overview.max_preview_scale",
+   "type": "double",
+   "default": "1.0",
+   "help": "Maximum preview scale; positive values cap upscaling"
+  },
+  {
+   "key": "overview.min_preview_short_edge",
+   "type": "int",
+   "default": "48",
+   "help": "Preferred readability floor; falls back to 1px to keep every window visible"
+  },
+  {
+   "key": "overview.mode",
+   "type": "string",
+   "default": "expose",
+   "help": "Global per-monitor mosaic, centered `switch` filmstrip, `workspaces` carousel, or `activities` hybrid (workspace strip + mosaic); `workspaces` and `activities` are experimental"
+  },
+  {
+   "key": "overview.outer_gap",
+   "type": "int",
+   "default": "32",
+   "help": "Monitor-edge inset"
+  },
+  {
+   "key": "overview.section_gap",
+   "type": "int",
+   "default": "32",
+   "help": "Gap between desktop sections"
+  },
+  {
+   "key": "overview.section_label_height",
+   "type": "int",
+   "default": "0",
+   "help": "Reserved section-label space"
+  },
+  {
+   "key": "overview.selection_color",
+   "type": "color",
+   "default": "#5CC4C4FF",
+   "help": "Selected-card outline"
+  },
+  {
+   "key": "overview.selection_width",
+   "type": "int",
+   "default": "4",
+   "help": "Selected-card outline width, clamped to 1\u201332"
+  },
+  {
+   "key": "overview.switch_release_key",
+   "type": "string",
+   "default": "Super_L",
+   "help": "Release-to-commit key in switch mode"
+  },
+  {
+   "key": "overview.workspace_background_color",
+   "type": "color",
+   "default": "#20242bd9",
+   "help": "Workspace miniature background"
+  },
+  {
+   "key": "overview.workspace_gap",
+   "type": "int",
+   "default": "20",
+   "help": "Gap between workspace miniatures"
+  },
+  {
+   "key": "overview.workspace_strip_height",
+   "type": "double",
+   "default": "0.30",
+   "help": "Fraction of each monitor reserved for its workspace strip"
+  },
+  {
+   "key": "pointer_action1",
+   "type": "string",
+   "default": "move",
+   "help": "Modifier + button 1 action"
+  },
+  {
+   "key": "pointer_action2",
+   "type": "string",
+   "default": "resize_side",
+   "help": "Modifier + button 2 action"
+  },
+  {
+   "key": "pointer_action3",
+   "type": "string",
+   "default": "resize_corner",
+   "help": "Modifier + button 3 action"
+  },
+  {
+   "key": "pointer_follows_focus",
+   "type": "bool",
+   "default": "false",
+   "help": "A keyboard focus change moves the pointer to the center of the focused window"
+  },
+  {
+   "key": "pointer_follows_monitor",
+   "type": "bool",
+   "default": "false",
+   "help": "A monitor focus change moves the pointer to the center of that monitor"
+  },
+  {
+   "key": "pointer_modifier",
+   "type": "string",
+   "default": "super",
+   "help": "`super`, `alt`/`mod1`, `ctrl`/`control`, `shift`, `mod2`\u2013`mod5`, or `hyper`"
+  },
+  {
+   "key": "pointer_move_preview_color",
+   "type": "color",
+   "default": "#5CC4C4",
+   "help": "Tiled drag/drop preview color"
+  },
+  {
+   "key": "pointer_move_preview_duration_ms",
+   "type": "int",
+   "default": "120",
+   "help": "Preview geometry transition, clamped to 0\u2013500"
+  },
+  {
+   "key": "pointer_move_preview_empty_fill_alpha",
+   "type": "double",
+   "default": "0.14",
+   "help": "Empty-desktop preview alpha, clamped to 0\u20131"
+  },
+  {
+   "key": "pointer_move_preview_empty_scale",
+   "type": "double",
+   "default": "0.72",
+   "help": "Empty target size, clamped to 0.1\u20131"
+  },
+  {
+   "key": "pointer_move_preview_fade_duration_ms",
+   "type": "int",
+   "default": "100",
+   "help": "Initial preview fade, clamped to 0\u2013500"
+  },
+  {
+   "key": "pointer_move_preview_fill_alpha",
+   "type": "double",
+   "default": "0.35",
+   "help": "Occupied-target preview alpha, clamped to 0\u20131"
+  },
+  {
+   "key": "presel_feedback_color",
+   "type": "color",
+   "default": "#5CC4C4",
+   "help": "Preselection outline/fill base"
+  },
+  {
+   "key": "presel_feedback_fill_alpha",
+   "type": "double",
+   "default": "0.12",
+   "help": "Preselection fill alpha"
+  },
+  {
+   "key": "presel_feedback_mode",
+   "type": "string",
+   "default": "retile",
+   "help": "`retile` creates a live receptacle; `overlay` is visual-only"
+  },
+  {
+   "key": "render.allow_tearing",
+   "type": "bool",
+   "default": "false",
+   "help": "Let fullscreen tearing hints request asynchronous commits"
+  },
+  {
+   "key": "scratch.height_ratio",
+   "type": "double",
+   "default": "0.5",
+   "help": "Centered scratchpad height ratio"
+  },
+  {
+   "key": "scratch.width_ratio",
+   "type": "double",
+   "default": "0.5",
+   "help": "Centered scratchpad width ratio"
+  },
+  {
+   "key": "scratchpad.default",
+   "type": "string",
+   "default": "",
+   "help": "Default named scratchpad profile"
+  },
+  {
+   "key": "scratchpad.spawn_command",
+   "type": "string",
+   "default": "alacritty --class=shale-scratch",
+   "help": "Unnamed scratchpad spawn command"
+  },
+  {
+   "key": "session.vt_switching",
+   "type": "bool",
+   "default": "true",
+   "help": "Permit compositor-handled VT switching"
+  },
+  {
+   "key": "shadow.blur_sigma",
+   "type": "double",
+   "default": "20",
+   "help": "Shadow blur sigma; negative becomes zero"
+  },
+  {
+   "key": "shadow.color",
+   "type": "color",
+   "default": "#0000007F",
+   "help": "Shadow color and alpha"
+  },
+  {
+   "key": "shadow.enabled",
+   "type": "bool",
+   "default": "false",
+   "help": "Enable SceneFX window shadows"
+  },
+  {
+   "key": "shadow.offset_x",
+   "type": "int",
+   "default": "0",
+   "help": "Horizontal shadow offset",
+   "range": [
+    -10000.0,
+    10000.0
+   ]
+  },
+  {
+   "key": "shadow.offset_y",
+   "type": "int",
+   "default": "0",
+   "help": "Vertical shadow offset",
+   "range": [
+    -10000.0,
+    10000.0
+   ]
+  },
+  {
+   "key": "split_ratio",
+   "type": "double",
+   "default": "0.5",
+   "help": "Initial split ratio for newly created nodes"
+  },
+  {
+   "key": "underscan.bottom",
+   "type": "int",
+   "default": "0",
+   "help": "Bottom output inset"
+  },
+  {
+   "key": "underscan.left",
+   "type": "int",
+   "default": "0",
+   "help": "Left output inset"
+  },
+  {
+   "key": "underscan.right",
+   "type": "int",
+   "default": "0",
+   "help": "Right output inset"
+  },
+  {
+   "key": "underscan.top",
+   "type": "int",
+   "default": "0",
+   "help": "Top output inset, before panel reservations"
+  },
+  {
+   "key": "urgent_border_color",
+   "type": "color",
+   "default": "#E5533D",
+   "help": "Urgent window border"
+  },
+  {
+   "key": "window_gap",
+   "type": "int",
+   "default": "0",
+   "help": "Outer edge gap",
+   "range": [
+    0.0,
+    10000.0
+   ]
+  },
+  {
+   "key": "window_gap_inner",
+   "type": "int",
+   "default": "0",
+   "help": "Total gap across a sibling split fence",
+   "range": [
+    0.0,
+    10000.0
+   ]
+  },
+  {
+   "key": "xwayland.enabled",
+   "type": "bool",
+   "default": "true",
+   "help": "Start/stop Xwayland; global-only"
+  }
+ ],
+ "rules": [
+  {
+   "key": "desktop",
+   "type": "string",
+   "help": "Initial desktop"
+  },
+  {
+   "key": "monitor",
+   "type": "string",
+   "help": "Initial monitor"
+  },
+  {
+   "key": "state",
+   "type": "state",
+   "help": "Initial management state; `floating` wins over a window that asks to open maximized"
+  },
+  {
+   "key": "layer",
+   "type": "layer",
+   "help": "Stacking layer"
+  },
+  {
+   "key": "follow",
+   "type": "bool",
+   "help": "Follow routed window"
+  },
+  {
+   "key": "focus",
+   "type": "bool",
+   "help": "Keyboard focus of an override-redirect X11 window"
+  },
+  {
+   "key": "sticky",
+   "type": "bool",
+   "help": "Initial flags/placement behavior"
+  },
+  {
+   "key": "locked",
+   "type": "bool",
+   "help": "Initial flags/placement behavior"
+  },
+  {
+   "key": "marked",
+   "type": "bool",
+   "help": "Initial flags/placement behavior"
+  },
+  {
+   "key": "urgent",
+   "type": "bool",
+   "help": "Initial flags/placement behavior"
+  },
+  {
+   "key": "hidden",
+   "type": "bool",
+   "help": "Initial flags/placement behavior"
+  },
+  {
+   "key": "border",
+   "type": "bool",
+   "help": "Draw the border; without it the content takes its room. Open windows follow too"
+  },
+  {
+   "key": "center",
+   "type": "bool",
+   "help": "Initial flags/placement behavior"
+  },
+  {
+   "key": "opacity",
+   "type": "double",
+   "help": "Per-window opacity override"
+  },
+  {
+   "key": "corner",
+   "type": "int",
+   "help": "Corner-radius override"
+  },
+  {
+   "key": "blur",
+   "type": "bool",
+   "help": "Blur override"
+  },
+  {
+   "key": "blur_xray",
+   "type": "bool_auto",
+   "help": "Optimized blur override"
+  },
+  {
+   "key": "blur_ignore_transparent",
+   "type": "bool",
+   "help": "Transparent-pixel masking override"
+  },
+  {
+   "key": "dim_inactive",
+   "type": "double",
+   "help": "Inactive dim override"
+  },
+  {
+   "key": "animation",
+   "type": "string",
+   "help": "Per-window profile override"
+  },
+  {
+   "key": "animation_curve",
+   "type": "curve",
+   "help": "Per-window curve override"
+  }
+ ],
+ "dynamic": [
+  "mirror.",
+  "scratchpad.profile_",
+  "animation.layer."
+ ]
+}

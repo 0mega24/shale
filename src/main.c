@@ -251,11 +251,12 @@ struct capture_session {
 };
 
 /* The window outlives its sessions: it destroys its capture source, which ends them, before it is
- * freed. The next output frame updates the suspended state. */
+ * freed. */
 static void capture_session_destroyed(struct wl_listener *listener, void *data) {
 	(void)data;
 	struct capture_session *session = wl_container_of(listener, session, destroy);
 	session->toplevel->capture_sessions--;
+	shale_events_mark_window(session->toplevel);
 	shale_output_schedule_all_frames(session->toplevel->server);
 	wl_list_remove(&session->destroy.link);
 	free(session);
@@ -275,6 +276,7 @@ static void handle_new_capture_session(struct wl_listener *listener, void *data)
 		session->destroy.notify = capture_session_destroyed;
 		wl_signal_add(&wlr_session->events.destroy, &session->destroy);
 		toplevel->capture_sessions++;
+		shale_events_mark_window(toplevel);
 		shale_output_schedule_all_frames(server);
 		return;
 	}
@@ -348,6 +350,10 @@ static bool start(struct shale_server *server) {
 	shale_monitor_focus(server, shale_primary_monitor(server));
 	if (!shale_ipc_init(server)) {
 		shale_log_error("failed to start IPC socket");
+		return false;
+	}
+	if (!shale_stream_init(server)) {
+		shale_log_error("failed to start the event stream socket");
 		return false;
 	}
 	return true;
@@ -583,6 +589,7 @@ int main(int argc, char *argv[]) {
 	wl_list_init(&server.floating.entries);
 	wl_list_init(&server.capture_toplevels);
 	shale_monitor_init_single(&server);
+	shale_events_init(&server);
 	shale_output_init(&server);
 	shale_output_management_init(&server);
 	shale_scratchpad_init(&server);
@@ -608,6 +615,7 @@ int main(int argc, char *argv[]) {
 
 	shale_child_terminate_all(&server);
 
+	shale_events_finish(&server);
 	shale_lua_finish(&server);
 	shale_idle_finish(&server);
 	shale_ipc_finish(&server);

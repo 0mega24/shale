@@ -144,13 +144,24 @@ static void emit_node_presel(struct shale_server *server, struct shale_node *n) 
 	shale_ipc_emit(server, &e);
 }
 
-static void nudge_floating(struct shale_server *server, struct shale_node *n, int dx, int dy) {
-	n->rectangle.x += dx;
-	n->rectangle.y += dy;
-	shale_toplevel_apply_outer_box_immediate(n->client, n->rectangle);
-	shale_floating_update_desktop(n->client);
+/* The window stays on its desktop, also on a hidden one, until its center is on another monitor. */
+static void place_floating(struct shale_server *server, struct shale_node *n, struct wlr_box box) {
+	n->rectangle = box;
+	shale_toplevel_apply_outer_box_immediate(n->client, box);
+	struct shale_desktop *d = shale_toplevel_desktop(n->client);
+	if (d == NULL || d->monitor != shale_monitor_at(server, box.x + box.width / 2.0,
+							box.y + box.height / 2.0)) {
+		shale_floating_update_desktop(n->client);
+	}
 	shale_border_update(n->client, shale_toplevel_is_focused(server, n->client));
 	emit_node_geometry(server, n);
+}
+
+static void nudge_floating(struct shale_server *server, struct shale_node *n, int dx, int dy) {
+	struct wlr_box box = n->rectangle;
+	box.x += dx;
+	box.y += dy;
+	place_floating(server, n, box);
 }
 
 /* Why n takes no preselection, or NULL when it does. */
@@ -179,7 +190,8 @@ static struct shale_node *find_split(struct shale_node *n, uint32_t id) {
 static struct shale_node *node_or_split(struct shale_server *server, struct shale_node *target,
 					const struct ipc_selector *sel) {
 	uint32_t id;
-	if (target != NULL || sel->ref != SEL_NAME || !ipc_parse_id(sel->name, 0, &id)) {
+	if (target != NULL || sel->ref != SEL_NAME || server->ipc.window_ids ||
+	    !ipc_parse_id(sel->name, 0, &id)) {
 		return target;
 	}
 	for (struct shale_monitor *m = server->mon_head; m != NULL; m = m->next) {
@@ -430,6 +442,7 @@ static struct ipc_response exec_node(struct shale_server *server,
 			if (tl->maximized) {
 				shale_toplevel_set_maximized(tl, false);
 			}
+			shale_events_mark_window(tl);
 			enum shale_node_state want = (enum shale_node_state)act->ivalue;
 			enum shale_node_state cur = target->state;
 			if (want == NODE_FULLSCREEN && cur == NODE_FULLSCREEN) {
@@ -615,12 +628,7 @@ static struct ipc_response exec_node(struct shale_server *server,
 			if (box.height < 1) {
 				box.height = 1;
 			}
-			target->rectangle = box;
-			shale_toplevel_apply_outer_box_immediate(target->client, box);
-			shale_floating_update_desktop(target->client);
-			shale_border_update(target->client,
-					    shale_toplevel_is_focused(server, target->client));
-			emit_node_geometry(server, target);
+			place_floating(server, target, box);
 			break;
 		}
 		case NACT_FLIP:
@@ -743,6 +751,7 @@ static struct ipc_response exec_desktop(struct shale_server *server,
 				ipc_value_of(ipc_layouts, act->str, &layout);
 				target->layout = (enum shale_desktop_layout)layout;
 			}
+			shale_events_mark(server, SHALE_EVENTS_SECTIONS);
 			shale_tree_relayout_monitor(server, target->monitor);
 			{
 				struct shale_event e = {0};
@@ -757,6 +766,7 @@ static struct ipc_response exec_desktop(struct shale_server *server,
 		}
 		case DACT_RENAME:
 			snprintf(target->name, sizeof(target->name), "%s", act->str);
+			shale_events_mark(server, SHALE_EVENTS_SECTIONS | SHALE_EVENTS_WORKSPACES);
 			break;
 		case DACT_REMOVE: {
 			char err[256];
@@ -963,6 +973,7 @@ static struct ipc_response exec_monitor(struct shale_server *server,
 		}
 		case MACT_RENAME:
 			snprintf(m->name, sizeof(m->name), "%s", act->str);
+			shale_events_mark(server, SHALE_EVENTS_SCREENS);
 			break;
 		case MACT_MODE:
 		case MACT_SCALE:
@@ -1742,8 +1753,8 @@ static struct ipc_response exec_subscribe(struct shale_server *server,
 	return resp_ok(NULL);
 }
 
-struct ipc_response ipc_exec(struct shale_server *server, const struct ipc_command *cmd,
-			     struct shale_ipc_connection *conn) {
+static struct ipc_response exec_subject(struct shale_server *server, const struct ipc_command *cmd,
+					struct shale_ipc_connection *conn) {
 	switch (cmd->subject) {
 	case SUBJ_NODE:
 		return exec_node(server, &cmd->u.node);
@@ -1771,4 +1782,17 @@ struct ipc_response ipc_exec(struct shale_server *server, const struct ipc_comma
 		return exec_subscribe(server, &cmd->u.subscribe, conn);
 	}
 	return resp_err("unknown subject");
+}
+
+struct ipc_response ipc_exec(struct shale_server *server, const struct ipc_command *cmd,
+			     struct shale_ipc_connection *conn) {
+	bool outer = server->ipc.window_ids; /* a command can run another one */
+	server->ipc.window_ids = cmd->window_ids;
+	struct ipc_response response = exec_subject(server, cmd, conn);
+	server->ipc.window_ids = outer;
+	if (server->ipc.check_model && !shale_model_check(server)) {
+		shale_log_error("model: broken after a command");
+		abort();
+	}
+	return response;
 }

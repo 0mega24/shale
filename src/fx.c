@@ -393,6 +393,7 @@ static const char *shale_fx_layer_name(enum shale_fx_layer layer) {
 	    [SHALE_FX_FADE] = "fade",
 	    [SHALE_FX_OVERLAY] = "overlay",
 	    [SHALE_FX_UI] = "ui",
+	    [SHALE_FX_MODAL] = "modal",
 	    [SHALE_FX_LOCK] = "lock",
 	};
 	return layer >= 0 && layer < SHALE_FX_LAYER_COUNT && names[layer] ? names[layer]

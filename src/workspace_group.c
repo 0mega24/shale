@@ -21,6 +21,7 @@ struct shale_workspace_group_member {
 };
 
 struct shale_workspace_group {
+	uint32_t id;
 	char name[64];
 	bool from_lua;
 	struct wl_list members; /* shale_workspace_group_member.link */
@@ -30,6 +31,7 @@ struct shale_workspace_group {
 void shale_workspace_group_store_init(struct shale_server *server) {
 	wl_list_init(&server->monitor_roles);
 	wl_list_init(&server->workspace_groups);
+	shale_events_mark(server, SHALE_EVENTS_SECTIONS | SHALE_EVENTS_WORKSPACES);
 }
 
 static void free_group_members(struct shale_workspace_group *g) {
@@ -54,6 +56,7 @@ void shale_workspace_group_store_clear(struct shale_server *server) {
 	}
 	wl_list_init(&server->monitor_roles);
 	wl_list_init(&server->workspace_groups);
+	shale_events_mark(server, SHALE_EVENTS_SECTIONS | SHALE_EVENTS_WORKSPACES);
 }
 
 static struct shale_node *find_tagged(struct shale_node *n, const char *role, const char *desktop) {
@@ -129,6 +132,8 @@ static void rename_tags(struct shale_server *server, const struct wl_list *old_r
 
 /* Each monitor has the role with its identity, or none. */
 static void tag_monitors(struct shale_server *server) {
+	shale_events_mark(server,
+			  SHALE_EVENTS_SCREENS | SHALE_EVENTS_SECTIONS | SHALE_EVENTS_WORKSPACES);
 	for (struct shale_monitor *m = server->mon_head; m != NULL; m = m->next) {
 		char identity[SHALE_MONITOR_IDENTITY_SIZE];
 		shale_monitor_identity_string(m, identity, sizeof(identity));
@@ -162,9 +167,13 @@ void shale_workspace_group_store_keep(struct shale_server *server, struct wl_lis
 	struct shale_workspace_group *g, *gtmp;
 	wl_list_for_each_safe(g, gtmp, old_groups, link) {
 		wl_list_remove(&g->link);
-		if (!g->from_lua && shale_workspace_group_find(server, g->name) == NULL) {
+		struct shale_workspace_group *now = shale_workspace_group_find(server, g->name);
+		if (!g->from_lua && now == NULL) {
 			wl_list_insert(server->workspace_groups.prev, &g->link);
 			continue;
+		}
+		if (now != NULL) {
+			now->id = g->id;
 		}
 		free_group_members(g);
 		free(g);
@@ -304,6 +313,7 @@ shale_workspace_group_declare(struct shale_server *server, const char *name,
 		}
 	}
 	g = shale_xcalloc(1, sizeof(*g));
+	g->id = ++server->next_desktop_id;
 	snprintf(g->name, sizeof(g->name), "%s", name);
 	wl_list_init(&g->members);
 	wl_list_insert(server->workspace_groups.prev, &g->link);
@@ -323,6 +333,7 @@ populate:
 		snprintf(mem->desktop_name, sizeof(mem->desktop_name), "%s", member_desktops[i]);
 		wl_list_insert(g->members.prev, &mem->link);
 	}
+	shale_events_mark(server, SHALE_EVENTS_SECTIONS | SHALE_EVENTS_WORKSPACES);
 	return g;
 }
 
@@ -339,6 +350,28 @@ struct shale_workspace_group *shale_workspace_group_find(struct shale_server *se
 
 const char *shale_workspace_group_get_name(const struct shale_workspace_group *group) {
 	return group->name;
+}
+
+uint32_t shale_workspace_group_get_id(const struct shale_workspace_group *group) {
+	return group->id;
+}
+
+uint32_t shale_desktop_workspace(struct shale_server *server, const struct shale_desktop *d) {
+	const char *role = d->role[0] != '\0' ? d->role : d->monitor->role;
+	if (role[0] == '\0') {
+		return d->id;
+	}
+	struct shale_workspace_group *g;
+	wl_list_for_each(g, &server->workspace_groups, link) {
+		struct shale_workspace_group_member *mem;
+		wl_list_for_each(mem, &g->members, link) {
+			if (strcmp(mem->role_name, role) == 0 &&
+			    strcmp(mem->desktop_name, d->name) == 0) {
+				return g->id;
+			}
+		}
+	}
+	return d->id;
 }
 
 void shale_workspace_group_for_each(struct shale_server *server,
@@ -580,6 +613,7 @@ void shale_workspace_role_collapse(struct shale_server *server, struct shale_mon
 			snprintf(d->role, sizeof(d->role), "%s", role_name);
 		}
 	}
+	shale_events_mark(server, SHALE_EVENTS_SECTIONS | SHALE_EVENTS_WORKSPACES);
 	if (!permanent && graft_into_peers(server, m, role_name, dest)) {
 		shale_monitor_update_desktop_ownership(server, dest);
 	}

@@ -1,0 +1,196 @@
+"""One headless shale for a test, with its clients. A test never sleeps: `wait` looks again after each
+event of shale and each line of a client, and HANG is the only limit on time."""
+import json
+import os
+import selectors
+import signal
+import socket
+import struct
+import subprocess
+import sys
+import tempfile
+import time
+from pathlib import Path
+
+HANG = 30  # seconds without the answer: shale or a client hangs. No result depends on it.
+LOG_TAIL = 60
+
+
+class Failed(Exception):
+    """shale answered a command with an error."""
+
+
+class Client:
+    """A program of test/clients: `client('open', 'a')` returns when shale has handled the command."""
+
+    def __init__(self, session, program):
+        self.session = session
+        self.program = program
+        self.events = []
+        self.buffer = b''
+        self.process = subprocess.Popen([os.environ[program]], env=session.env, stdin=subprocess.PIPE,
+                                        stdout=subprocess.PIPE)
+        os.set_blocking(self.process.stdout.fileno(), False)
+        session.watch(self.process.stdout, self.read)
+        self.answer('the start')
+
+    def read(self):
+        data = self.process.stdout.read()
+        if data == b'':
+            self.session.unwatch(self.process.stdout)
+        self.buffer += data or b''
+        *lines, self.buffer = self.buffer.split(b'\n')
+        self.events += [line.decode() for line in lines]
+
+    def take(self, event):
+        """Removes the event when it is there."""
+        if event in self.events:
+            self.events.remove(event)
+            return True
+        return False
+
+    def answer(self, command):
+        def answered():
+            assert self.process.poll() is None or 'ok' in self.events, f'the client ended at {command}'
+            return self.take('ok')
+        self.session.wait(answered, f'the client to answer {command}')
+
+    def __call__(self, *words):
+        self.process.stdin.write((' '.join(words) + '\n').encode())
+        self.process.stdin.flush()
+        self.answer(' '.join(words))
+
+    def kill(self):
+        self.process.kill()
+        self.process.wait()
+        self.session.unwatch(self.process.stdout)
+
+
+class Session:
+    def __init__(self, config='', **env):
+        self.directory = tempfile.TemporaryDirectory(prefix='shale-')
+        self.path = Path(self.directory.name)
+        self.env = {**os.environ, 'XDG_RUNTIME_DIR': str(self.path), 'XDG_CONFIG_HOME': str(self.path/'config'),
+                    'XDG_CACHE_HOME': str(self.path/'cache'), 'XDG_DATA_HOME': str(self.path/'data'),
+                    'XDG_STATE_HOME': str(self.path/'state'), 'WAYLAND_DISPLAY': 'wayland-0',
+                    'WLR_BACKENDS': 'headless', 'WLR_RENDERER': 'gles2', 'WLR_LIBINPUT_NO_DEVICES': '1',
+                    'SHALE_CHECK_MODEL': '1', **env}
+        for name in ('DISPLAY', 'SHALE_SESSION', 'SHALE_SOCKET'):
+            self.env.pop(name, None)
+        (self.path/'config/shale').mkdir(parents=True)
+        (self.path/'config/shale/init.lua').write_text('config("animation.profile", "none")\n' + config)
+        self.log = self.path/'shale.log'
+        self.selector = selectors.DefaultSelector()
+        self.clients = []
+
+    # --- waiting
+    def watch(self, file, read):
+        self.selector.register(file, selectors.EVENT_READ, read)
+
+    def unwatch(self, file):
+        if file in self.selector.get_map():
+            self.selector.unregister(file)
+
+    def poll(self, timeout=0):
+        """Reads what has arrived."""
+        for key, _ in self.selector.select(timeout):
+            key.data()
+
+    def wait(self, condition, what):
+        """Returns the first true value of condition(). what: a text, or a function that gives it."""
+        end = time.monotonic() + HANG
+        while True:
+            self.poll()
+            value = condition()
+            if value:
+                return value
+            left = end - time.monotonic()
+            assert left > 0, f'hang: waited {HANG} s for {what() if callable(what) else what}'
+            assert self.server.poll() is None, f'shale ended with status {self.server.returncode}'
+            self.poll(left)
+
+    # --- shale
+    def connect(self, *args):
+        """Sends one command and returns the open connection, the status and the answer."""
+        connection = socket.socket(socket.AF_UNIX)
+        connection.settimeout(HANG)
+        connection.connect(str(self.path/'shale-socket'))
+        payload = b''.join(arg.encode() + b'\0' for arg in args)
+        connection.sendall(struct.pack('<I', len(payload)) + payload)
+        stream = connection.makefile('rb')
+        header = stream.read(5)
+        assert len(header) == 5, f'shale closed the connection at {args}'
+        status, length = struct.unpack('<BI', header)
+        return connection, status, stream.read(length).decode()
+
+    def ipc(self, *args):
+        """The answer to a command, as shalec prints it."""
+        self.poll()  # shale drops a subscriber that does not read
+        connection, status, answer = self.connect(*args)
+        connection.close()
+        if status:
+            raise Failed(f'{" ".join(args)}: {answer}')
+        return answer
+
+    def query(self, *args):
+        return json.loads(self.ipc('query', *args))
+
+    def signal(self, number):
+        """Sends a signal and returns when shale has handled it."""
+        self.server.send_signal(number)
+        for _ in range(2):  # shale can read the first command before the signal, not the second
+            self.ipc('query', '-M')
+
+    def read_events(self):
+        if not self.events.recv(1 << 16):
+            self.unwatch(self.events)
+
+    def client(self, program='WAYLAND_CLIENT_BIN'):
+        client = Client(self, program)
+        self.clients.append(client)
+        return client
+
+    def x11_display(self):
+        """The display of Xwayland; X11 clients of this session use it."""
+        for line in self.log.read_text(errors='replace').splitlines():
+            if 'xwayland: DISPLAY=' in line:
+                self.env['DISPLAY'] = line.split('DISPLAY=')[1].split()[0]
+        return self.env['DISPLAY']
+
+    def __enter__(self):
+        with self.log.open('w') as log:
+            self.server = subprocess.Popen([os.environ['SHALE_BIN']], env=self.env, stdin=subprocess.DEVNULL,
+                                           stdout=log, stderr=subprocess.STDOUT)
+        try:
+            end = time.monotonic() + HANG
+            while not (self.path/'shale-socket').exists():  # nothing tells that a socket is there
+                assert self.server.poll() is None and time.monotonic() < end, 'shale does not start'
+                time.sleep(.005)
+            self.events = self.connect('subscribe')[0]
+            self.watch(self.events, self.read_events)
+        except BaseException:
+            self.__exit__(*sys.exc_info())
+            raise
+        return self
+
+    def __exit__(self, kind, value, traceback):
+        try:
+            if kind is None:
+                self.ipc('wm', '-q')
+                status = self.server.wait(HANG)
+                assert status == 0, f'shale ended with status {status}'
+        except BaseException:
+            kind = True
+            raise
+        finally:
+            for process in [client.process for client in self.clients] + [self.server]:
+                if process.poll() is None:
+                    process.send_signal(signal.SIGKILL)
+                process.wait()
+            if kind is not None:
+                print(f'--- the end of the shale log\n{self.tail()}', file=sys.stderr)
+            self.selector.close()
+            self.directory.cleanup()
+
+    def tail(self):
+        return '\n'.join(self.log.read_text(errors='replace').splitlines()[-LOG_TAIL:])

@@ -230,7 +230,6 @@ void shale_tiled_move_preview_show(struct shale_server *server, struct shale_des
 	wlr_scene_node_set_enabled(&server->tiled_move_preview->node, true);
 	wlr_scene_node_raise_to_top(&server->tiled_move_preview->node);
 	if (server->tiled_move_preview_anim.active || server->tiled_move_preview_fade_anim.active) {
-		server->animation_tick_valid = false;
 		shale_animation_kick(server);
 	}
 }
@@ -337,6 +336,7 @@ struct shale_desktop *shale_desktop_find_by_id(struct shale_server *server, uint
 /* Record a successful focus on the window's desktop, so a desktop switch can return to it. */
 void shale_desktop_note_focus(struct shale_server *server, struct shale_toplevel *toplevel) {
 	shale_history_add(server, toplevel->node);
+	shale_events_mark(server, SHALE_EVENTS_FOCUS);
 	if (toplevel->node != NULL && toplevel->floating_entry == NULL) {
 		struct shale_desktop *d = shale_node_owning_desktop(server, toplevel->node);
 		if (d == NULL) {
@@ -397,6 +397,7 @@ void shale_keyboard_enter(struct shale_server *server, struct wlr_surface *surfa
 	struct wlr_seat *seat = server->seat;
 	struct wlr_xdg_popup *menu = open_menu(server);
 	struct wlr_surface *owner = menu != NULL ? shale_popup_owner(menu->base->surface) : NULL;
+	shale_events_mark(server, SHALE_EVENTS_FOCUS);
 	if (owner != NULL && owner != surface) {
 		wlr_seat_keyboard_end_grab(seat);
 	}
@@ -406,10 +407,10 @@ void shale_keyboard_enter(struct shale_server *server, struct wlr_surface *surfa
 		return;
 	}
 	struct wlr_keyboard *keyboard = wlr_seat_get_keyboard(seat);
+	uint32_t keys[WLR_KEYBOARD_KEYS_CAP];
+	size_t count = shale_input_forwarded_keys(server, keyboard, keys);
 	(owner == surface ? wlr_seat_keyboard_enter : wlr_seat_keyboard_notify_enter)(
-	    seat, surface, keyboard != NULL ? keyboard->keycodes : NULL,
-	    keyboard != NULL ? keyboard->num_keycodes : 0,
-	    keyboard != NULL ? &keyboard->modifiers : NULL);
+	    seat, surface, keys, count, keyboard != NULL ? &keyboard->modifiers : NULL);
 }
 
 bool shale_toplevel_has_screen(struct shale_toplevel *toplevel) {

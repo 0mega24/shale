@@ -22,6 +22,7 @@ subprojects/*.wrap
 !subprojects/scenefx.wrap
 !subprojects/wlroots.wrap
 !subprojects/wayland-protocols.wrap
+!subprojects/yyjson.wrap
 !subprojects/packagefiles/
 subprojects/packagecache/
 subprojects/.wraplock

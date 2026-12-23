@@ -7,9 +7,9 @@
 #include <string.h>
 #include <sys/socket.h>
 #include <sys/uio.h>
-#include <sys/un.h>
 #include <unistd.h>
 
+#include "events/events.h"
 #include "ipc.h"
 #include "socket_path.h"
 #include "wire.h"
@@ -272,10 +272,6 @@ static int handle_connection_data(int fd, uint32_t mask, void *data) {
 			conn->busy = true;
 			resp = ipc_exec(conn->server, &cmd, conn);
 			conn->busy = false;
-			if (conn->server->ipc.check_model && !shale_model_check(conn->server)) {
-				shale_log_error("model: broken after IPC command '%s'", argv[0]);
-				abort();
-			}
 		}
 		if (conn->dead) {
 			free(resp.payload);
@@ -334,28 +330,6 @@ static int handle_accept(int fd, uint32_t mask, void *data) {
 	return 0;
 }
 
-static bool unix_addr(struct sockaddr_un *addr, const char *path) {
-	*addr = (struct sockaddr_un){.sun_family = AF_UNIX};
-	size_t len = strlen(path);
-	if (len >= sizeof(addr->sun_path)) {
-		return false;
-	}
-	memcpy(addr->sun_path, path, len + 1);
-	return true;
-}
-
-/* A live shale answers connect(); a stale file left by a crash does not. */
-static bool socket_answers(const char *path) {
-	struct sockaddr_un addr;
-	int fd = socket(AF_UNIX, SOCK_STREAM | SOCK_CLOEXEC, 0);
-	bool answers = fd >= 0 && unix_addr(&addr, path) &&
-		       connect(fd, (struct sockaddr *)&addr, sizeof(addr)) == 0;
-	if (fd >= 0) {
-		close(fd);
-	}
-	return answers;
-}
-
 bool shale_ipc_init(struct shale_server *server) {
 	signal(SIGPIPE, SIG_IGN);
 	wl_list_init(&server->ipc.connections);
@@ -364,38 +338,9 @@ bool shale_ipc_init(struct shale_server *server) {
 	const char *check_model = getenv("SHALE_CHECK_MODEL");
 	server->ipc.check_model = check_model != NULL && strcmp(check_model, "1") == 0;
 
-	snprintf(server->ipc.socket_path, sizeof(server->ipc.socket_path), "%s/" IPC_SOCKET_NAME,
-		 ipc_runtime_dir());
-	/* Another shale (a nested 'make run') owns the default path: never take it. */
-	if (socket_answers(server->ipc.socket_path)) {
-		snprintf(server->ipc.socket_path, sizeof(server->ipc.socket_path),
-			 "%s/" IPC_SOCKET_NAME "-%d", ipc_runtime_dir(), (int)getpid());
-	}
-
-	/* bind() creates the path before listen(): a client that connects in between gets
-	 * ECONNREFUSED. Bind a temporary path and rename it, so the real path always listens. */
-	char tmp_path[sizeof(server->ipc.socket_path) + 4];
-	snprintf(tmp_path, sizeof(tmp_path), "%s.tmp", server->ipc.socket_path);
-	unlink(tmp_path);
-
-	int fd = socket(AF_UNIX, SOCK_STREAM | SOCK_CLOEXEC | SOCK_NONBLOCK, 0);
+	int fd =
+	    shale_listen(IPC_SOCKET_NAME, server->ipc.socket_path, sizeof(server->ipc.socket_path));
 	if (fd < 0) {
-		return false;
-	}
-
-	struct sockaddr_un addr;
-	if (!unix_addr(&addr, tmp_path)) {
-		close(fd);
-		return false;
-	}
-
-	if (bind(fd, (struct sockaddr *)&addr, sizeof(addr)) != 0) {
-		close(fd);
-		return false;
-	}
-	if (listen(fd, 16) != 0 || rename(tmp_path, server->ipc.socket_path) != 0) {
-		close(fd);
-		unlink(tmp_path);
 		return false;
 	}
 

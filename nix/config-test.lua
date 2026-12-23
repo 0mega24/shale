@@ -1,0 +1,60 @@
+-- Written by Nix (programs.shale).
+config({
+  ["animation.layer.lattice-*"] = "none",
+  ["blur.enabled"] = true,
+  ["focused_border_color"] = "#112233",
+  ["keyboard.layout"] = "us",
+  ["mirror.HDMI-A-1"] = "primary",
+  ["scratchpad.profile_notes"] = "sh -c \"echo 'a\\\\b' ]]\"",
+  ["window_gap"] = 8
+})
+profile("fast", {
+  ["open"] = {
+    ["curve"] = "ease-out",
+    ["duration_ms"] = 140,
+    ["tracks"] = {
+      "opacity"
+    }
+  }
+})
+monitor("DEL:U2720Q:ABC123", {
+  ["desktop"] = {
+    "1",
+    "2"
+  },
+  ["name"] = "desk",
+  ["pos"] = {
+    0,
+    -1440
+  },
+  ["scale"] = 1.5
+})
+role("primary", {
+  ["identity"] = "DEL:U2720Q:ABC123"
+})
+group("work", {
+  ["primary"] = "1"
+})
+config_for("desk", "window_gap", 12)
+rule("firefox:*:*", {
+  ["desktop"] = "2",
+  ["follow"] = false
+})
+rule("mpv", {
+  ["blur_xray"] = "auto",
+  ["state"] = "floating"
+})
+bind("super+Return", "ghostty")
+bind("super+l", "latticectl lock", {
+  ["repeats"] = false
+})
+autostart({
+  "latticectl start"
+})
+idle({
+  {
+    ["action"] = "dim",
+    ["timeout_ms"] = 300000
+  }
+})
+require('extra').setup()

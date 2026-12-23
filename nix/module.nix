@@ -10,6 +10,14 @@ self:
 let
   cfg = config.programs.shale;
 
+  files = import ./lua.nix {
+    inherit lib pkgs cfg;
+    shale = cfg.package;
+  };
+  # What options.nix declares, compared with a module where nothing is set.
+  unset = (lib.evalModules { modules = [ ./options.nix ]; }).config.programs.shale;
+  configured = lib.any (name: cfg.${name} != unset.${name}) (lib.attrNames unset);
+
   # The login entry has the full path of the launcher, so the commands need an entry of their own.
   session =
     if cfg.extraSessionCommands == "" then
@@ -31,15 +39,13 @@ let
       };
 in
 {
+  imports = [
+    ./options.nix
+    (import ./package-option.nix self)
+  ];
+
   options.programs.shale = {
     enable = lib.mkEnableOption "the shale Wayland compositor and its session";
-
-    package = lib.mkOption {
-      type = lib.types.package;
-      default = self.packages.${pkgs.stdenv.hostPlatform.system}.default;
-      defaultText = lib.literalExpression "shale.packages.\${system}.default";
-      description = "The shale package.";
-    };
 
     extraSessionCommands = lib.mkOption {
       type = lib.types.lines;
@@ -57,6 +63,8 @@ in
   };
 
   config = lib.mkIf cfg.enable {
+    # Only when something is set: shale reads it for users without a config of their own.
+    environment.etc = lib.mkIf configured { "xdg/shale".source = files; };
     environment.systemPackages = [ session ] ++ cfg.extraPackages;
     systemd.packages = [ session ];
     services = {

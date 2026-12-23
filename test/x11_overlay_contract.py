@@ -3,7 +3,7 @@
 import json
 import os
 import subprocess
-from desktop_session import DesktopSession, wait_until
+from desktop_session import DesktopSession, count_color, wait_until
 try:
     import PIL  # noqa: F401 -- DesktopSession.capture needs Pillow
 except ImportError:
@@ -28,7 +28,7 @@ with DesktopSession(input_first=False, config='' if os.environ.get('SHALE_OVERLA
         def counted():
             image = s.capture(label)
             assert image.size == (3840, 720)
-            count[:] = [sum(color == (0, 255, 0) for color in image.getdata())]
+            count[:] = [count_color(image, (0, 255, 0))]
             return count[0] == expected
         wait_until(counted, desc=lambda: '%s green pixels, last count %s, want %s' % (label, count, expected))
 
