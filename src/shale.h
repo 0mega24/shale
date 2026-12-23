@@ -1949,9 +1949,12 @@ bool shale_config_set(struct shale_server *server, const char *key, const char *
 bool shale_config_set_lua(struct shale_server *server, const char *key, const char *value);
 /* Reapplies what a config write touches. A NULL key means that any key may have changed. */
 void shale_config_applied(struct shale_server *server, const char *key);
-/* Lua-owned keys with a built-in default take that default again; other Lua-owned keys go. */
-/* Every Lua-owned key that is not in keep returns to its default. Returns true if there was one. */
-bool shale_config_clear_lua_owned(struct shale_server *server, char (*keep)[256], size_t count);
+/* "role:NAME:KEY" with the longest name and key. The store takes keys up to 127 bytes. */
+#define SHALE_SCOPED_KEY_SIZE (SHALE_MONITOR_IDENTITY_SIZE + 136)
+/* Every Lua-owned key that is not in keep takes its built-in default again, or goes when it has
+ * none. Returns true if there was one. */
+bool shale_config_clear_lua_owned(struct shale_server *server, char (*keep)[SHALE_SCOPED_KEY_SIZE],
+				  size_t count);
 /* The built-in default of a global key, or NULL for a scoped or dynamic key. */
 const char *shale_config_default(const char *key);
 const char *shale_config_get_for_monitor(struct shale_server *server, struct shale_monitor *m,

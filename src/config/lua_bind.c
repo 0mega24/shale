@@ -121,7 +121,7 @@ static bool sets_rule(struct shale_lua_pending *pending, const char *pattern) {
 /* Puts the live rules of the pattern in the place of a skipped one. */
 void shale_lua_keep_rules(struct shale_lua_pending *pending) {
 	struct lua_pending_rule *r, *tmp;
-	wl_list_for_each_safe(r, tmp, &pending->rules, link) {
+	wl_list_for_each(r, &pending->rules, link) {
 		if (!r->skipped) {
 			continue;
 		}
@@ -133,8 +133,12 @@ void shale_lua_keep_rules(struct shale_lua_pending *pending) {
 				STAGE(pending, &r->link, kept);
 			}
 		}
-		wl_list_remove(&r->link);
-		free(r);
+	}
+	wl_list_for_each_safe(r, tmp, &pending->rules, link) {
+		if (r->skipped) {
+			wl_list_remove(&r->link);
+			free(r);
+		}
 	}
 }
 

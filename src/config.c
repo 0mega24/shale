@@ -551,7 +551,8 @@ void shale_config_applied(struct shale_server *server, const char *key) {
 	shale_effects_apply_all(server);
 }
 
-bool shale_config_clear_lua_owned(struct shale_server *server, char (*keep)[256], size_t count) {
+bool shale_config_clear_lua_owned(struct shale_server *server, char (*keep)[SHALE_SCOPED_KEY_SIZE],
+				  size_t count) {
 	bool cleared = false;
 	struct shale_config_entry *e, *tmp;
 	wl_list_for_each_safe(e, tmp, &server->config.entries, link) {
