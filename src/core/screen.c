@@ -64,6 +64,10 @@ shale_id shale_screen_connect(struct shale_model *model, struct shale_display di
 	} else {
 		shale_model_update(model);
 	}
+	/* A window can be older than the first screen. */
+	shale_for_each(struct shale_window, window, &model->windows) {
+		shale_section_open(model, window->section);
+	}
 	return id;
 }
 

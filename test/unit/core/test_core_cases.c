@@ -47,9 +47,10 @@ static const struct {
     {"4-any", "4:primary 4.b:any"},
     {"laptop", "1:laptop 1.x:each,laptop 2:laptop 2.x:each,laptop 2.t:tv,laptop"},
     {"or-any", "1:primary,any 2:primary,any"},
+    {"tv-line", "1:primary 2:primary 3:tv"},
     {"no-each", "1:laptop 2:laptop"},
     {"dock", "4:laptop 4.b:primary,laptop 4.c:secondary,primary,laptop"},
-    {"only-each", "1:primary 1.x:each"},
+    {"only-each", "1:primary 1.x:each 2:primary"},
 };
 
 /* "*" is the focus and "~" a window below a fullscreen one, then window, box. A workspace follows
@@ -345,6 +346,9 @@ static const struct test_case CASES[] = {
     {"and stays there", "any",
      "open a; plug secondary; screen secondary; show 2; open b; focus a; show 2",
      "primary 1: a 0,0 1000x600; secondary 2: *b 1000,0 1000x600"},
+    {"also when it is hidden there", "any",
+     "open a; show 2; plug secondary; screen secondary; show 1",
+     "primary 1: *a 0,0 1000x600; secondary -"},
     {"a window opens on a blank screen", "any", "plug secondary; screen secondary; open a",
      "primary 1; secondary 2: *a 1000,0 1000x600"},
     {"a window goes to a workspace that is not open", "any", "open a; send a 2",
@@ -381,6 +385,9 @@ static const struct test_case CASES[] = {
     {"a line that turns to any stays where it is", "desktop",
      "show 4; open a; open b 4/secondary; reload 4-any",
      "primary 4: *a 0,0 1000x600; secondary 4: b 1000,0 1000x600; reference -"},
+    {"a line that turns from any goes to its screen", "any",
+     "plug secondary; screen secondary; show 2; open b; reload one",
+     "primary 1; secondary -; hidden b"},
     {"sections of each can go", "laptop", "open a; plug primary; open b 1/primary; reload no-each",
      "laptop 1: *a -1000,0 500x600, b -500,0 500x600; primary -"},
 };
@@ -528,10 +535,50 @@ static const struct test_case SCREEN_CASES[] = {
     {"alone, it serves the session", "laptop",
      "open a; unplug laptop; plug secondary; open b; send a 1/secondary",
      "secondary 1: a 1500,0 500x600, *b 1000,0 500x600"},
-    {"without a line it is blank, also alone", "one", "open a; unplug primary; plug tv",
-     "tv -; parked a"},
-    {"unless the lines end with any", "one", "reload or-any; open a; unplug primary; plug tv",
+    {"it shows a workspace that the user opens there", "one",
+     "open a; plug tv; screen tv; show 2; open b",
+     "primary 1: a 0,0 1000x600; tv 2: *b -2000,0 1000x600"},
+    {"and the next one", "desktop", "show 4; plug tv; screen tv; show 7; open b; show 8",
+     "primary 4; secondary 4; reference 4; tv 8; hidden b"},
+    {"also a parked one", "desktop", "open a; plug tv; unplug primary; screen tv; show 1",
+     "secondary 4; reference 4; tv 1: *a -2000,0 1000x600"},
+    {"one that is visible elsewhere stays there", "one", "open a; plug tv; screen tv; show 1",
+     "primary 1: *a 0,0 1000x600; tv -"},
+    {"what the user opened there goes home while it is away", "one",
+     "plug tv; screen tv; show 2; open b; unplug tv; show 2", "primary 2: *b 0,0 1000x600"},
+    {"and returns with it", "one", "open a; plug tv; screen tv; show 2; open b; unplug tv; plug tv",
+     "primary 1: a 0,0 1000x600; tv 2: *b -2000,0 1000x600"},
+    {"a line with each lists it too", "one",
+     "plug secondary; reload only-each; screen secondary; show 2", "primary 2; secondary 1"},
+    {"it goes home for good when a line lists the screen", "one",
+     "open a; plug tv; screen tv; show 2; open b; reload tv-line; show 1; screen tv",
+     "primary 1: a 0,0 1000x600; tv 3; hidden b"},
+
+    /* no line lists a connected screen: the lines act as if they end with any */
+    {"alone, it gets all sections", "one", "open a; unplug primary; plug tv",
      "tv 1: *a -2000,0 1000x600"},
+    {"each workspace can be used there", "desktop",
+     "unplug primary; unplug secondary; unplug reference; plug tv; show 7; open a; show 4; open b",
+     "tv 4: *b -2000,0 1000x600; hidden a"},
+    {"they go home when a listed screen returns", "one",
+     "open a; unplug primary; plug tv; show 2; open b; plug primary",
+     "primary 1: a 0,0 1000x600; tv -; hidden b"},
+    {"of two, the first one gets them", "one", "open a; plug tv; plug secondary; unplug primary",
+     "tv 1: *a -2000,0 1000x600; secondary -"},
+    {"then the other one", "one", "open a; plug tv; plug secondary; unplug primary; unplug tv",
+     "secondary 1: *a 1000,0 1000x600"},
+    {"they join what the user opened there", "one",
+     "open a; plug tv; screen tv; show 2; open b; unplug primary",
+     "tv 2: *b -2000,0 1000x600; hidden a"},
+    {"and leave it there", "one",
+     "open a; plug tv; screen tv; show 2; open b; unplug primary; show 1; plug primary",
+     "primary 1: *a 0,0 1000x600; tv 2: b -2000,0 1000x600"},
+    {"a reload that lists no connected screen loses nothing", "one",
+     "open a; open b; reload no-each", "primary 1: a 0,0 500x600, *b 500,0 500x600"},
+    {"lines that end with any do the same", "one", "reload or-any; open a; unplug primary; plug tv",
+     "tv 1: *a -2000,0 1000x600"},
+    {"a window that is older than the first screen shows on it", "none", "open a; plug primary",
+     "primary 1: *a 0,0 1000x600"},
 
     /* the config drops a section: its windows move to the first one of the workspace */
     {"also while its screen is away", "desktop",
@@ -741,8 +788,11 @@ static void setup(struct shale_model *model, const char *layout) {
 		} else if (strcmp(layout, "panel") == 0) {
 			display.area = (struct shale_box){0, 30, 1000, 570};
 		}
-		plug(model, display, "primary");
-		configure(model, strcmp(layout, "any") == 0 ? "any" : "one");
+		bool none = strcmp(layout, "none") == 0;
+		if (!none) {
+			plug(model, display, "primary");
+		}
+		configure(model, none || strcmp(layout, "any") == 0 ? "any" : "one");
 	}
 	shale_workspace_show(model, workspace_named(model, "1"));
 }

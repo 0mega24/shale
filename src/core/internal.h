@@ -35,6 +35,9 @@ void shale_section_open(struct shale_model *model, shale_id id);
 /* The screen with the focus. While all are away, the last one that had it. */
 shale_id shale_screen_find_newest(const struct shale_model *model);
 
+/* A line names the screen, or gives it a section with "each". */
+bool shale_screen_is_listed(const struct shale_model *model, shale_id id);
+
 /* The workspace becomes the newest one on each screen that has a section of it. */
 void shale_workspace_touch(struct shale_model *model, shale_id workspace);
 
