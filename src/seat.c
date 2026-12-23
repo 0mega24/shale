@@ -682,10 +682,14 @@ void shale_focus_fallback(struct shale_server *server, struct shale_toplevel *le
 	struct shale_toplevel *parent = NULL;
 	if (leaving->xwayland_surface != NULL && leaving->xwayland_surface->parent != NULL) {
 		parent = leaving->xwayland_surface->parent->data;
-	} else if (leaving->xdg_toplevel != NULL && leaving->xdg_toplevel->parent != NULL) {
+	} else if (leaving->xdg_toplevel != NULL &&
+		   (leaving->xdg_toplevel->parent != NULL ||
+		    leaving->parent.lost == server->user_actions)) {
+		/* A portal takes the parent away right before the unmap: the last one counts until
+		 * a press or key. */
 		struct shale_toplevel *top;
 		wl_list_for_each(top, &server->capture_toplevels, capture_link) {
-			if (top->xdg_toplevel == leaving->xdg_toplevel->parent) {
+			if (top->id == leaving->parent.id) {
 				parent = top;
 				break;
 			}

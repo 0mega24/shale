@@ -773,8 +773,8 @@ struct shale_server {
 	struct wl_listener xdg_activation_request_activate;
 	struct wl_listener xdg_activation_new_token;
 	uint32_t last_user_action_msec;
-	bool has_user_action;
-	bool session_locked; /* independent of the lock client lifetime */
+	uint32_t user_actions; /* how many there were; 0 = none yet */
+	bool session_locked;   /* independent of the lock client lifetime */
 	bool mirror_overlap_reconciling;
 	bool session_lock_acknowledged;
 
@@ -1095,6 +1095,12 @@ struct shale_toplevel {
 	struct shale_node *node;
 	struct shale_scratchpad_entry *scratchpad_entry;
 	uint32_t hidden_with; /* a dialog: the id of its hidden scratchpad window; 0 = none */
+
+	/* The last xdg parent, and the count of user_actions when the client took it away. */
+	struct {
+		uint32_t id, lost;
+	} parent;
+
 	struct shale_floating_entry *floating_entry;
 
 	enum shale_node_state state; /* these five last from the map to the unmap */

@@ -1021,8 +1021,14 @@ FAMILY = [
     ('and on the first one', 'ipc scratchpad hide pad; ipc monitor HEADLESS-1 -f; node a -f; ipc scratchpad toggle pad', 'second', ALL),
     ('the dialog of the dialog closes', 'pad: close second', 'dialog', 'dialog pad'),
     ('the dialog closes', 'pad: close dialog', 'pad', 'pad'),
+    # A portal takes the parent away right before it closes its dialog.
+    ('a dialog loses its parent and closes', 'pad: open portal {kind} pad; pad: parent portal; pad: close portal', 'pad', 'pad'),
     ('the window closes while it is hidden: its dialog is no longer one',
      'pad: open dialog {kind} pad; ipc scratchpad hide pad; pad: close pad', 'a', 'dialog'),
+    ('a dialog of a tile loses its parent and closes', 'a: open portal child a; node b -f; node portal -f; a: parent portal; a: close portal',
+     'a', 'dialog'),
+    ('it was no dialog for a while', 'a: open portal child a; node b -f; node portal -f; a: parent portal; key 30; a: close portal',
+     'b', 'dialog'),
 ]
 
 
@@ -1064,6 +1070,8 @@ def dialogs(program, kind):
             stage.do('ipc scratchpad hide pad')
         screen = 'HEADLESS-1'
         for what, steps, focus, shown in FAMILY:
+            if program[0] == 'X' and 'pad: parent' in steps:
+                continue
             shown = (ALL if kind == 'modal' else '') if shown == KEPT else shown
             want = (('dialog' if kind == 'modal' else 'pad') if focus == MODAL else focus, shown, [])
             steps, *look = steps.split('; above')

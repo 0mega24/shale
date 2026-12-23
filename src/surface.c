@@ -2488,10 +2488,17 @@ static void xdg_toplevel_set_parent(struct wl_listener *listener, void *data) {
 	/* GTK gives a parent of another process some time after the first frame. A window that is
 	 * still as it opened, with no press or key since then, is placed as at its map. */
 	struct shale_server *server = top->server;
+	if (top->xdg_toplevel->parent == NULL) {
+		top->parent.lost = server->user_actions;
+	} else {
+		const struct wlr_scene_tree *tree = top->xdg_toplevel->parent->base->data;
+		const struct shale_toplevel *parent = tree != NULL ? tree->node.data : NULL;
+		top->parent.id = parent != NULL ? parent->id : 0;
+	}
 	if (top->xdg_toplevel->parent != NULL && top->node != NULL && top->state == NODE_TILED &&
 	    !wlr_box_empty(&top->opened.box) &&
 	    wlr_box_equal(&top->node->rectangle, &top->opened.tile) &&
-	    (!server->has_user_action ||
+	    (server->user_actions == 0 ||
 	     (int32_t)(server->last_user_action_msec - top->opened.msec) <= 0)) {
 		struct shale_desktop *d = shale_node_owning_desktop(server, top->node);
 		struct wlr_box box =
@@ -2999,7 +3006,7 @@ static void activation_new_token(struct wl_listener *listener, void *data) {
 	struct wlr_xdg_activation_token_v1 *token = data;
 	struct activation_evidence *evidence = shale_xcalloc(1, sizeof(*evidence));
 	bool recent =
-	    s->has_user_action && (uint32_t)(shale_now_msec() - s->last_user_action_msec) <= 5000;
+	    s->user_actions > 0 && (uint32_t)(shale_now_msec() - s->last_user_action_msec) <= 5000;
 	if (!shale_input_is_modal(s) && recent && token->seat == s->seat &&
 	    s->cursor_mode == SHALE_CURSOR_PASSTHROUGH) {
 		struct wlr_seat_client *keyboard = s->seat->keyboard_state.focused_client;
