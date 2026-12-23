@@ -59,7 +59,7 @@ same run. The node id changes when a window goes through the scratchpad.
 - The Overview and its cards have records only while a client of the stream or a hook follows them. A new client
   gets the full state at the end of the turn, when these are there.
 - Then `compare.c` compares the marked kinds and the marked windows with their last records, once, and
-  sends what changed: `monitor_geometry`, and one patch to each client of the [stream](stream.md).
+  sends what changed: one patch to each client of the [stream](stream.md), and the list of `ext-workspace-v1`.
 - Before that it brings along what follows a window: the state that its client and the bars see, popups,
   the input-method popup, a drag, the focus of a transient seat and the idle inhibitors. No frame does this
   work, so a change that these follow needs a mark too.

@@ -38,12 +38,10 @@ README.md@\$a $name@README.md:
 README.md@\$a $here@README.md:
 docs/removed.md@0,/^Names:/{/^Names:/d}@has no Names line
 docs/removed.md@/^## /d@no entry
-src/ipc/names.c@s/ipc_event_types\[\] = {/renamed[] = {/@empty: IPC event
-src/ipc/names.c@s/"node_swap"/"node_planted"/@undocumented: IPC event node_planted
+src/config/lua_api.c@s/lua_apis\[\] = {/renamed[] = {/@empty: Lua function
 src/ipc/parse.c@s/strcmp(subj, "scratchpad")/strcmp(subj, "planted")/@undocumented: IPC subject planted
 src/config/lua_api.c@s/{"autostart", l_autostart/{"planted", l_autostart/@undocumented: Lua function planted
 $api@s/^| \`autostart\` |/| \`planted\` |/@stale: Lua function planted
-docs/ipc.md@s/^idle_state dim/planted dim/@stale: IPC event planted
 docs/README.md@s/(testing.md)/(review.md)/@docs/testing.md: not in docs/README.md
 docs/architecture.md@s/^## Focus rules/## Focus/@docs/roadmap.md: no heading for architecture.md#focus-rules
 Makefile@s/$script.py/planted.py/@scripts/$script.py: nothing calls it

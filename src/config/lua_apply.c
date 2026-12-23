@@ -522,7 +522,7 @@ static bool apply_configs(struct shale_lua_pending *pending) {
 	return changed;
 }
 
-static bool apply_sections(struct shale_lua_pending *pending) {
+static void apply_sections(struct shale_lua_pending *pending) {
 	size_t count = 0;
 	struct shale_section_line *lines =
 	    shale_xcalloc((size_t)wl_list_length(&pending->sections), sizeof(*lines));
@@ -530,9 +530,8 @@ static bool apply_sections(struct shale_lua_pending *pending) {
 	wl_list_for_each(s, &pending->sections, link) {
 		lines[count++] = s->line;
 	}
-	bool changed = shale_placement_set_lines(pending->server, lines, count);
+	shale_placement_set_lines(pending->server, lines, count);
 	free(lines);
-	return changed;
 }
 
 /* Brings what changed since pending->live to the session. */
@@ -553,16 +552,9 @@ void shale_lua_apply_pending(struct shale_lua_pending *pending) {
 		}
 	}
 	apply_monitors(pending);
-	bool sections_changed = apply_sections(pending);
+	apply_sections(pending);
 	shale_placement_update(server);
 	shale_refocus(server);
-	struct shale_desktop *d = shale_focused_desktop(server);
-	if (sections_changed && d != NULL) {
-		/* Bars get a report with it. */
-		struct shale_event e = {
-		    .type = EVENT_DESKTOP_FOCUS, .monitor_id = d->monitor->id, .desktop_id = d->id};
-		shale_ipc_emit(server, &e);
-	}
 	apply_binds(pending);
 	bool changed = apply_rules(pending);
 	shale_anim_profile_store_reset(server);

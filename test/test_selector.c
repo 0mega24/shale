@@ -380,7 +380,7 @@ static void test_commands_without_monitor(void) {
 			failures++;
 			continue;
 		}
-		struct ipc_response resp = ipc_exec(&server, &cmd, NULL);
+		struct ipc_response resp = ipc_exec(&server, &cmd);
 		if (resp.status != cases[i].status) {
 			fprintf(stderr, "FAIL case %zu (%s %s): status %d\n", i, cases[i].argv[0],
 				cases[i].argv[1], resp.status);

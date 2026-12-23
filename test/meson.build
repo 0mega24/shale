@@ -33,12 +33,6 @@ test_parser_exe = executable(
 test('parser', test_parser_exe, suite: 'unit')
 
 json_parse = files('json_parse.c', 'json_parse.h')
-ipc_emit_unit = executable('test_ipc_emit',
-  files('test_ipc_emit.c') + json_parse + [xdg_shell_protocol_h],
-  dependencies: shale_lib_dep,
-  link_args: ['-Wl,--wrap=shale_xmalloc'])
-test('ipc_emit', ipc_emit_unit, suite: 'unit')
-
 test_selector_exe = executable(
   'test_selector',
   files('test_selector.c') + [xdg_shell_protocol_h],
@@ -365,9 +359,8 @@ if wayland_client.found()
   }
   headless = ['HEADLESS_CLIENT_BIN']
   contract_families = {
-    'contract_events': ['subscribe', 'queue'],
     'contract_monitor': ['monitor', 'monitor_hotplug', 'hotplug_park', 'hotplug_collapse'],
-    'contract_ipc': ['framing', 'client_kill', 'unknown', 'waybar'],
+    'contract_ipc': ['framing', 'client_kill', 'unknown'],
     'contract_groups': ['daily_bugs', 'group'],
     'focus_close_history': ['focus_close_history'],
     'focus_background_close': ['focus_background_close'],

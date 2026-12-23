@@ -51,32 +51,6 @@ static void free_strings(const struct shale_record_type *type, void *row, void *
 	}
 }
 
-static void send_geometry(struct shale_server *server, const struct shale_screen_record *was,
-			  const struct shale_screen_record *now) {
-	if (!now->connected || (was != NULL && wlr_box_equal(&now->box, &was->box) &&
-				wlr_box_equal(&now->area, &was->area) && now->scale == was->scale &&
-				now->transform == was->transform)) {
-		return;
-	}
-	struct shale_event e = {.type = EVENT_MONITOR_GEOMETRY,
-				.monitor_id = now->head.id,
-				.geometry = now->box,
-				.content = now->area};
-	shale_ipc_emit(server, &e);
-}
-
-/* Tells who follows the primary that it is another one now. */
-static void send_primary(struct shale_server *server, const struct shale_screen_record *was,
-			 const struct shale_screen_record *now) {
-	if (!now->primary || (was != NULL && was->primary)) {
-		return;
-	}
-	struct shale_event e = {.type = EVENT_MONITOR_PRIMARY, .monitor_id = now->head.id};
-	snprintf(e.str_val, sizeof(e.str_val), "%s", now->identity);
-	shale_ipc_emit(server, &e);
-	shale_session_lock_focus_primary(server);
-}
-
 /* The windows of a section go to another screen with it, and nobody marks each of them. */
 static void move_windows(struct shale_events *events, const struct shale_section_record *section) {
 	struct shale_records *windows = &events->records[SHALE_RECORD_WINDOW];
@@ -114,8 +88,10 @@ static void compare_record(struct shale_events *events, enum shale_record_kind k
 	now->revision = events->revision + 1;
 	events->changed = true;
 	if (kind == SHALE_RECORD_SCREEN) {
-		send_geometry(events->server, (void *)was, (void *)now);
-		send_primary(events->server, (void *)was, (void *)now);
+		const struct shale_screen_record *old = (void *)was, *screen = (void *)now;
+		if (screen->primary && (old == NULL || !old->primary)) {
+			shale_session_lock_focus_primary(events->server);
+		}
 	} else if (kind == SHALE_RECORD_SECTION) {
 		move_windows(events, (void *)now);
 	}
@@ -234,6 +210,7 @@ static void take_turn(struct shale_events *events) {
 	if (events->changed) {
 		events->changed = false;
 		events->revision++;
+		shale_workspaces_schedule(events->server);
 	}
 	shale_stream_publish(events); /* also without a change: a command can wait for its answer */
 }

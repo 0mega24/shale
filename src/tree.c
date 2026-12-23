@@ -345,36 +345,6 @@ static struct shale_node *first_splittable_leaf(struct shale_server *server,
 	return NULL;
 }
 
-static void emit_node_add(struct shale_server *server, struct shale_desktop *d,
-			  struct shale_node *n) {
-	shale_events_mark_window(n->client);
-	struct shale_event e = {0};
-	e.type = EVENT_NODE_ADD;
-	if (d->monitor != NULL) {
-		e.monitor_id = d->monitor->id;
-	}
-	e.desktop_id = d->id;
-	if (n->parent != NULL) {
-		e.node_id = n->parent->id;
-	}
-	e.node_id_b = n->id;
-	shale_ipc_emit(server, &e);
-}
-
-static void emit_node_remove(struct shale_server *server, struct shale_desktop *d,
-			     uint32_t node_id) {
-	struct shale_event e = {0};
-	e.type = EVENT_NODE_REMOVE;
-	if (d != NULL && d->monitor != NULL) {
-		e.monitor_id = d->monitor->id;
-	}
-	if (d != NULL) {
-		e.desktop_id = d->id;
-	}
-	e.node_id = node_id;
-	shale_ipc_emit(server, &e);
-}
-
 bool shale_tree_add_floating_toplevel_on_desktop(struct shale_server *server,
 						 struct shale_toplevel *toplevel,
 						 struct shale_desktop *d, struct wlr_box box,
@@ -405,12 +375,7 @@ bool shale_tree_add_floating_toplevel_on_desktop(struct shale_server *server,
 			       d->id, n->id);
 	}
 
-	struct shale_event e = shale_node_event(server, EVENT_NODE_STATE, n);
-	e.bool_val = true;
-	snprintf(e.str_val, sizeof(e.str_val), "floating");
-	shale_ipc_emit(server, &e);
-
-	emit_node_add(server, d, n);
+	shale_events_mark_window(toplevel);
 	return true;
 }
 
@@ -734,7 +699,7 @@ void shale_tree_insert_toplevel_on_desktop(struct shale_server *server,
 		toplevel->node = leaf;
 		d->focus = leaf;
 		shale_tree_relayout_monitor(server, d->monitor);
-		emit_node_add(server, d, leaf);
+		shale_events_mark_window(toplevel);
 		return;
 	case PLACE_FLOAT:
 		insert_floating_toplevel_on_desktop(server, toplevel, d);
@@ -749,7 +714,7 @@ void shale_tree_insert_toplevel_on_desktop(struct shale_server *server,
 	n->client = toplevel;
 	toplevel->node = n;
 	insert_node_into_tree(server, d, n);
-	emit_node_add(server, d, n);
+	shale_events_mark_window(toplevel);
 }
 
 void shale_tree_insert_toplevel(struct shale_server *server, struct shale_toplevel *toplevel) {
@@ -774,7 +739,6 @@ void shale_tree_remove_toplevel(struct shale_server *server, struct shale_toplev
 	bool had_keyboard = server->focused_toplevel == NULL &&
 			    (seat_focus == NULL || shale_toplevel_is_focused(server, toplevel));
 	bool removed_focus = d->focus == n && had_keyboard;
-	uint32_t removed_id = n->id;
 	shale_unlink_from_tree(server, d, n);
 	shale_history_remove(server, n);
 
@@ -782,7 +746,6 @@ void shale_tree_remove_toplevel(struct shale_server *server, struct shale_toplev
 	toplevel->node = NULL;
 	shale_events_mark_window(toplevel);
 
-	emit_node_remove(server, d, removed_id);
 	shale_tree_relayout_monitor(server, d->monitor);
 	if (removed_focus && shale_desktop_shown(d)) {
 		/* Windows that never had focus are not in the history. */
@@ -854,25 +817,17 @@ void shale_tree_remove_floating_toplevel(struct shale_server *server,
 	if (toplevel == NULL || toplevel->node == NULL) {
 		return;
 	}
-	struct shale_desktop *d = shale_focused_desktop(server);
 	if (toplevel->floating_entry != NULL) {
-		/* Read the owner before the entry is freed. */
-		if (toplevel->floating_entry->desktop != NULL) {
-			d = toplevel->floating_entry->desktop;
-		}
 		wl_list_remove(&toplevel->floating_entry->link);
 		free(toplevel->floating_entry);
 		toplevel->floating_entry = NULL;
 	}
-	uint32_t removed_id = toplevel->node->id;
 	drop_place(server, toplevel->node);
 	shale_history_remove(server, toplevel->node);
 	shale_presel_free(server, toplevel->node);
 	free(toplevel->node);
 	toplevel->node = NULL;
 	shale_events_mark_window(toplevel);
-
-	emit_node_remove(server, d, removed_id);
 }
 
 void shale_tree_insert_receptacle(struct shale_server *server) {
@@ -1619,6 +1574,5 @@ void shale_tree_set_flag(struct shale_toplevel *toplevel, unsigned int bit, bool
 	if (bit == NODE_FLAG_URGENT && changed) {
 		shale_border_update(toplevel,
 				    shale_toplevel_is_focused(toplevel->server, toplevel));
-		shale_workspaces_schedule(toplevel->server);
 	}
 }

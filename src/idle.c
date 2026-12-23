@@ -109,13 +109,6 @@ static void enter_dim(struct shale_server *server) {
 	shale_session_lock_restack(server);
 }
 
-static void emit_idle_state(struct shale_server *server, const char *state) {
-	struct shale_event e = {0};
-	e.type = EVENT_IDLE_STATE;
-	snprintf(e.str_val, sizeof(e.str_val), "%s", state);
-	shale_ipc_emit(server, &e);
-}
-
 static void run_stage(struct shale_server *server, int stage) {
 	struct shale_idle_state *idle = &server->idle;
 	const struct shale_idle_entry *entry = &idle->entries[stage];
@@ -134,7 +127,6 @@ static void run_stage(struct shale_server *server, int stage) {
 	} else {
 		shale_spawn_command(server, entry->action);
 	}
-	emit_idle_state(server, entry->action);
 }
 
 static int idle_timer_cb(void *data) {
@@ -220,7 +212,6 @@ void shale_idle_notify_activity(struct shale_server *server) {
 				shale_output_set_power(output, true);
 			}
 		}
-		emit_idle_state(server, "active");
 	}
 	if (idle->timer == NULL) {
 		return;

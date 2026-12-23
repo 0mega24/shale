@@ -5,16 +5,6 @@
 #include "geometry.h"
 #include "shale.h"
 
-static void emit_node_geometry_if_changed(struct shale_server *server, struct shale_node *n,
-					  struct wlr_box old_rect, struct wlr_box new_rect) {
-	if (n->client == NULL || wlr_box_equal(&old_rect, &new_rect)) {
-		return;
-	}
-	struct shale_event e = shale_node_event(server, EVENT_NODE_GEOMETRY, n);
-	e.geometry = new_rect;
-	shale_ipc_emit(server, &e);
-}
-
 enum {
 	LAYOUT_EDGE_LEFT = 1 << 0,
 	LAYOUT_EDGE_RIGHT = 1 << 1,
@@ -29,13 +19,11 @@ struct leaf_search {
 	struct wlr_box box;
 };
 
-static void place_leaf(struct shale_server *server, struct shale_node *n, struct wlr_box box) {
+static void place_leaf(struct shale_node *n, struct wlr_box box) {
 	if (n->client != NULL && n->client->state == NODE_PSEUDO_TILED) {
 		box = shale_placement_fit(n->client, box);
 	}
-	struct wlr_box old_rect = n->rectangle;
 	n->rectangle = box;
-	emit_node_geometry_if_changed(server, n, old_rect, box);
 	shale_toplevel_apply_outer_box(n->client, box);
 }
 
@@ -74,7 +62,7 @@ static void apply_layout_edges(struct shale_server *server, struct shale_node *n
 			}
 			return;
 		}
-		place_leaf(server, n, inset);
+		place_leaf(n, inset);
 		return;
 	}
 
@@ -150,7 +138,7 @@ struct wlr_box shale_layout_box_of(struct shale_server *server, struct shale_des
 static void monocle_leaf(struct shale_node *n, void *data) {
 	struct relayout_ctx *ctx = data;
 	struct shale_server *server = ctx->server;
-	place_leaf(server, n, monocle_box(server, ctx->d));
+	place_leaf(n, monocle_box(server, ctx->d));
 }
 
 void shale_feedback_draw(struct shale_server *server, struct shale_desktop *d,

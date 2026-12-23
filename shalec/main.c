@@ -146,7 +146,7 @@ int main(int argc, char **argv) {
 		       "Send a command to the running shale compositor.\n"
 		       "Subjects: node desktop workspace monitor query config "
 		       "rule wm\n"
-		       "          overview scratchpad lua subscribe\n"
+		       "          overview scratchpad lua\n"
 		       "watch prints the state and each change, one JSON object on a line.\n"
 		       "See the shale IPC reference for each subject's "
 		       "flags.\n"
@@ -240,8 +240,6 @@ int main(int argc, char **argv) {
 		resp_payload[resp_len] = '\0';
 	}
 
-	bool is_subscribe = strcmp(argv[1], "subscribe") == 0;
-
 	if (status != 0) {
 		fprintf(stderr, "%s\n", resp_payload != NULL ? resp_payload : "error");
 		free(resp_payload);
@@ -253,20 +251,6 @@ int main(int argc, char **argv) {
 		fputs(resp_payload, stdout);
 	}
 	free(resp_payload);
-
-	if (is_subscribe) {
-		char buf[4096];
-		ssize_t n;
-		while ((n = read_some(fd, buf, sizeof(buf))) > 0) {
-			fwrite(buf, 1, (size_t)n, stdout);
-			fflush(stdout);
-		}
-		if (n < 0) {
-			perror("read");
-			close(fd);
-			return 1;
-		}
-	}
 
 	close(fd);
 	return 0;

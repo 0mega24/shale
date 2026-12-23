@@ -577,18 +577,6 @@ static void test_overview_verbs(void) {
 	CHECK(!parse(extra, 3, &cmd));
 }
 
-static void test_subscribe_json_and_types(void) {
-	char *argv[] = {"subscribe", "node_focus", "node_add", "--json"};
-	struct ipc_command cmd;
-	CHECK(parse(argv, 4, &cmd));
-	CHECK(cmd.u.subscribe.json == true);
-	CHECK(cmd.u.subscribe.event_type_count == 2);
-	CHECK(strcmp(cmd.u.subscribe.event_types[0], "node_focus") == 0);
-
-	char *bad[] = {"subscribe", "not_an_event"};
-	CHECK(!parse(bad, 2, &cmd));
-}
-
 static void test_malformed_inputs(void) {
 	struct ipc_command cmd;
 
@@ -802,7 +790,6 @@ int main(void) {
 	test_scratchpad_demote_move();
 	test_node_move_dir_and_drop();
 	test_overview_verbs();
-	test_subscribe_json_and_types();
 	test_malformed_inputs();
 
 	if (failures > 0) {

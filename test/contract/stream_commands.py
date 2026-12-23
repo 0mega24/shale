@@ -26,8 +26,7 @@ def check_answers(session, client):
             (['wm'] * 65, LIST),
             (['nonsense'], "unknown subject 'nonsense'"),
             (['node', '--nonsense'], "unknown node flag '--nonsense'"),
-            (['node', '4000000000', '-c'], 'no matching node'),
-            (['subscribe'], 'subscribe requires a persistent connection')):
+            (['node', '4000000000', '-c'], 'no matching node')):
         stream.send(json.dumps({'type': 'do', 'id': 1, 'args': args}).encode() + b'\n')
         done = stream.apply()
         assert done == {'type': 'done', 'id': 1, 'ok': False, 'error': error, 'revision': stream.revision}, (args, done)

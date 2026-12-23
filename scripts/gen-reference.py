@@ -169,17 +169,6 @@ def config_doc_names(heading, cell):
     return {n for row in table.splitlines() for n in re.findall(r'`([\w.]+)`', row.split('|')[cell])}
 
 
-def event_catalogue():
-    """Event names in the docs/ipc.md catalogue: terse lines and JSON objects."""
-    section = re.search(r'^### Event catalogue\n(.*?)(?=^#{2,3} |\Z)', IPC_DOC.read_text(), re.M | re.S)
-    body = section.group(1) if section else ''
-    names = set()
-    for block in re.findall(r'```\n(.*?)```', body, re.S):
-        names.update(re.findall(r'^([a-z_]+)\b', block, re.M))
-    names.update(re.findall(r'"event":"([a-z_]+)"', body))
-    return names
-
-
 # ------------------------------------------------------------------ config
 
 STRING = re.compile(r'"((?:[^"\\\n]|\\.)*)"')
@@ -296,11 +285,10 @@ def config_model(sources):
 
 # --------------------------------------------------------------- problems
 
-def problems(subjects, ipcdocs, keys, cfgdocs, events, lua, literals):
+def problems(subjects, ipcdocs, keys, cfgdocs, lua, literals):
     found = []
     # What, the names in the code, the names in the doc, the doc.
     for what, code, doc, where in (
-            ('IPC event', events, event_catalogue(), 'docs/ipc.md'),
             ('IPC subject', set(subjects), set(ipcdocs), 'docs/ipc.md'),
             ('Lua function', lua, config_doc_names('### Global API', 1), CONFIG_DOC.name)):
         if not code:
@@ -422,7 +410,6 @@ def source_of(sources, text):
 def build_model():
     sources = read_sources()
     subjects = ipc_model(source_of(sources, 'strcmp(subj, '))
-    events = set(table_names(source_of(sources, 'ipc_event_types[] = {'), 'ipc_event_types'))
     keys, cfgdocs = config_model(sources)
     lua_src = source_of(sources, 'lua_apis[] = {')
     shale_table = re.findall(r'lua_pushcfunction\(L, shale_lua_call_\w+\);\s*lua_setfield\(L, -2, "(\w+)"\)', lua_src)
@@ -430,7 +417,7 @@ def build_model():
     lua = {*table_names(lua_src, 'lua_apis'), *values, *('shale.' + name for name in shale_table)}
     literals = {lit for text in sources.values() for lit in STRING.findall(text)}
     literals.update(*setting_choices(source_of(sources, CONFIG_TABLE)).values())
-    found = problems(subjects, ipc_docs(), keys, cfgdocs, events, lua, literals)
+    found = problems(subjects, ipc_docs(), keys, cfgdocs, lua, literals)
     return {
         'subjects': subjects,
         'config': [v for _, v in sorted(keys.items())],

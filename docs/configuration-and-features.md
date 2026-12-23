@@ -118,7 +118,7 @@ Limits:
 
 Each error names the file and line, except for outputs that the backend refuses: that error names
 only the reason. The log and `shalec wm -d` (`config_errors`) show them until the
-next load, and a reload sends one `config_reload_error` event with all of them. Both hold the first
+next load, and so does `config` in the session of the [event stream](stream.md#objects). Both hold the first
 32 errors and the count of all.
 
 A call through `pcall(config, key, value)` or `pcall(require, name)` returns the error to the

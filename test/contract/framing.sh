@@ -7,6 +7,7 @@
 FRAMING_OUT="$XDG_RUNTIME_DIR/framing.out"
 
 python3 - "$SOCKET" "$FRAMING_OUT" <<'PYEOF'
+import json
 import socket
 import struct
 import sys
@@ -85,6 +86,32 @@ while True:
 results.append(("sixty_four_args_accepted",
                 len(reply) >= 5 and b"too many arguments" not in reply))
 s.close()
+
+
+def send(*words):
+    s = connect()
+    payload = b"".join(word.encode() + b"\0" for word in words)
+    s.sendall(struct.pack("<I", len(payload)) + payload)
+    return s
+
+
+def answer(s):
+    with s, s.makefile("rb") as reader:
+        status, size = struct.unpack("<BI", reader.read(5))
+        return status, reader.read(size)
+
+
+# 7. An answer that the socket cannot hold waits for its slow reader, and the others do not wait.
+pattern = "a\x01\x1b" * 80
+added = [answer(send("rule", "-a", pattern, "state=floating"))[0] for _ in range(400)]
+slow = send("wm", "-d")
+results.append(("others_answered", answer(send("query", "-M"))[0] == 0))
+status, text = answer(slow)
+results.append(("slow_reader_gets_all", not any(added) and status == 0 and len(text) > 300000
+                and [r["pattern"] for r in json.loads(text)["rules"]].count(pattern) == 400))
+slow = send("wm", "-d")
+slow.close()
+results.append(("answered_after_a_client_left", answer(send("rule", "-r", "all"))[0] == 0))
 
 with open(out_path, "w") as f:
     for name, ok in results:

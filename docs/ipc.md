@@ -12,7 +12,7 @@ names here with the code.
 - `$XDG_RUNTIME_DIR/shale-socket`, a Unix stream socket with mode 0600. When a shale already answers there, a second one
   (nested) takes `shale-socket-<pid>`. Programs that shale starts have the path in `SHALE_SOCKET`, and `shalec` uses it.
 - Shale removes its own socket at the end, and replaces one that a crash left behind.
-- One request for each connection: send it, read the answer, close. Only `subscribe` stays open, after an empty `ok`.
+- One request for each connection: send it, read the answer, close.
 
 ## 2. Wire format
 
@@ -243,7 +243,6 @@ one for its type, then the global one; the device does not have to be connected.
 |---|---|---|
 | `-d`, `--dump-state` | | dump full compositor state as JSON |
 | `-q`, `--quit` | | terminate the session |
-| `-g`, `--get-status` | | print the bspwm-style status line once |
 | `--bind` | `COMBO [--repeat-delay MS] [--repeat-interval MS] -- CMD...` | register a hotkey binding, matched and run by shale itself |
 | `--repeat-delay` | `MS` | with `--bind`: the binding's repeat delay; `0` disables its repeat |
 | `--repeat-interval` | `MS` | with `--bind`: the binding's repeat interval |
@@ -393,14 +392,6 @@ Calls the function that `init.lua` or a plugin named with
 [`command(NAME, function)`](configuration-and-features.md#commands). The answer is the text that it returns. An error in it, a
 call that takes more than 100 ms and an unknown `NAME` are errors with status 2. No `ARGS` has a limit of its own.
 
-### `subscribe` — events
-
-```
-shalec subscribe [EVENT_TYPE...] [--json]
-```
-
-Without a type, all events. `--json` gives one object on each line, with the same facts.
-
 ## 6. JSON
 
 Each answer has `version` and `type` at its root.
@@ -471,57 +462,3 @@ An array of these. A disabled output is not in it. A monitor that lost its outpu
 `name` is the one that `monitor -n` or `monitor()` gave, else the connector. Use it in a script for wallpapers or a bar,
 because a connector changes with the port. The primary one has `"primary": true`. A mirror has `"id": null`, `mirror_of` and
 `mirror_region`.
-
-### Event catalogue
-
-Terse, with IDs in hex:
-
-```
-monitor_connect 0x2 DEL:U2720Q:ABC123
-monitor_disconnect 0x2 DEL:U2720Q:ABC123
-monitor_focus 0x2
-monitor_primary 0x2 DEL:U2720Q:ABC123
-monitor_geometry 0x2 2560x1440+0+0
-desktop_focus 0x2 0xa
-desktop_layout 0x2 0xa tiled
-node_add 0x2 0xa 0x1c 0x1d
-node_remove 0x2 0xa 0x1c
-node_swap 0x2 0xa 0x1c 0x2f
-node_transfer 0x2 0xa 0x1c 0x2 0xb 0x2f
-node_focus 0x2 0xa 0x1c
-node_presel 0x2 0xa 0x1c east 0.62
-node_stack 0x1c above
-node_geometry 0x2 0xa 0x1c 1920x1080+0+0
-node_state 0x2 0xa 0x1c floating on
-node_flag 0x2 0xa 0x1c urgent on
-pointer_action 0x2 0xa 0x1c move_begin
-report WMWLMmMFfff:LT:TT:G
-config_reload_error init.lua:12: attempt to call a nil value (global 'bnid')
-idle_state dim
-```
-
-With `--json`:
-
-```json
-{"event":"monitor_geometry","monitor":"0x2","rectangle":{"x":0,"y":0,"width":2560,"height":1440},"content_rectangle":{"x":0,"y":0,"width":2560,"height":1440}}
-{"event":"node_focus","monitor":"0x2","desktop":"0xa","node":"0x1c"}
-{"event":"node_presel","monitor":"0x2","desktop":"0xa","node":"0x1c","dir":"east","ratio":0.62}
-{"event":"node_state","monitor":"0x2","desktop":"0xa","node":"0x1c","state":"floating","value":true}
-{"event":"config_reload_error","error":"init.lua:12: attempt to call global 'bnid' (a nil value)","errors":["init.lua:12: attempt to call global 'bnid' (a nil value)"],"error_count":1}
-{"event":"idle_state","state":"dim"}
-```
-
-- A `node_*` or `pointer_action` event names the monitor and the desktop of the node, not the focused ones. A window of
-  the scratchpad is on no desktop, so its events name the focused ones. `node_transfer` has the old place, then the new.
-- `monitor_geometry` comes once for each enabled monitor whose `rectangle`, `content_rectangle`, scale or transform
-  changed, from any source, after the answer to the command. Query the scale and the transform. The space of a panel is
-  not part of it. A monitor that is disabled, or that returns as it was, sends none.
-- `desktop_focus` also comes when a reload applies changed `workspace()` lines.
-- `node_state ... floating on` also comes for a new window that floats because no tile has room for it
-  (`layout.min_window_*`).
-- `report` is the status line of bspwm. It comes last, after every change. The order of the other events of one change is
-  not fixed.
-- `config_reload_error` comes once for a reload with errors
-  ([what a reload does](configuration-and-features.md#load-and-reload-behavior)). `error` is the first one, `errors` the
-  first 32, and `error_count` counts all. A start sends none: read `config_errors` in `wm -d`.
-- `idle_state` has the `action` of the `idle()` stage that begins, and `active` after any input.

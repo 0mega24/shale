@@ -226,7 +226,7 @@ static void run_command(struct stream_client *client, yyjson_val *root) {
 	if (read_words(yyjson_obj_get(root, "args"), argv, &argc) &&
 	    ipc_parse(argc, argv, &command, error, sizeof(error))) {
 		command.window_ids = true;
-		response = ipc_exec(server, &command, NULL);
+		response = ipc_exec(server, &command);
 		error[0] = '\0';
 	}
 	const char *text = error;

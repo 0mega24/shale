@@ -425,30 +425,6 @@ struct shale_rule_store {
 	uint32_t next_index;
 };
 
-enum shale_event_type {
-	EVENT_MONITOR_CONNECT,
-	EVENT_MONITOR_DISCONNECT,
-	EVENT_MONITOR_FOCUS,
-	EVENT_DESKTOP_FOCUS,
-	EVENT_DESKTOP_LAYOUT,
-	EVENT_NODE_ADD,
-	EVENT_NODE_REMOVE,
-	EVENT_NODE_SWAP,
-	EVENT_NODE_TRANSFER,
-	EVENT_NODE_FOCUS,
-	EVENT_NODE_PRESEL,
-	EVENT_NODE_STACK,
-	EVENT_NODE_GEOMETRY,
-	EVENT_NODE_STATE,
-	EVENT_NODE_FLAG,
-	EVENT_POINTER_ACTION,
-	EVENT_REPORT,
-	EVENT_CONFIG_RELOAD_ERROR,
-	EVENT_IDLE_STATE,
-	EVENT_MONITOR_PRIMARY,
-	EVENT_MONITOR_GEOMETRY,
-};
-
 #define SHALE_MAX_CONFIG_ERRORS 32
 
 /* What the last init.lua load reported, in order. text holds the first SHALE_MAX_CONFIG_ERRORS,
@@ -458,42 +434,16 @@ struct shale_config_errors {
 	int count;
 };
 
-struct shale_event {
-	enum shale_event_type type;
-	uint32_t monitor_id;
-	uint32_t desktop_id;
-	uint32_t node_id;
-	uint32_t node_id_b;
-	uint32_t monitor_id_b;
-	uint32_t desktop_id_b;
-	enum shale_dir dir;
-	double ratio;
-	struct wlr_box geometry;
-	struct wlr_box content;
-	bool bool_val;
-	char str_val[256];
-	const char *text; /* report or reload error; borrowed for the emit call, any length */
-	const struct shale_config_errors *errors; /* reload errors, borrowed like text */
-};
-
 struct shale_ipc_connection {
 	struct shale_server *server;
 	struct wl_event_source *source;
 	unsigned char *inbuf;
 	size_t inbuf_len;
 	size_t inbuf_cap;
-	unsigned char *outbuf;
-	size_t outbuf_off;
-	size_t outbuf_len;
-	size_t outbuf_cap;
-	bool close_when_flushed;
-	bool busy;
-	bool dead;
-	bool subscribed;
-	bool json;
-	char event_filter[32][32];
+	unsigned char *answer; /* NULL until the command has run */
+	size_t answer_len;
+	size_t written;
 	int fd;
-	int event_filter_count;
 	struct wl_list link;
 };
 
@@ -818,7 +768,7 @@ struct shale_server {
 	bool animation_tick_valid;
 	bool animation_tick_any_active;
 	bool autostart_ran;
-	struct shale_config_errors config_errors; /* wm -d, config_reload_error */
+	struct shale_config_errors config_errors; /* wm -d, the event stream */
 	uint32_t config_loads;			  /* with or without errors */
 	uint32_t config_call_errors;		  /* since the start, beside those of the loads */
 	bool session_listener_attached;
@@ -1353,7 +1303,7 @@ void shale_placement_init(struct shale_server *server);
 void shale_placement_finish(struct shale_server *server);
 /* The lines of the config, or none: then the workspaces 1 to 9 and 0 are for any screen. The next
  * shale_placement_update applies them. True: they changed. */
-bool shale_placement_set_lines(struct shale_server *server, const struct shale_section_line *lines,
+void shale_placement_set_lines(struct shale_server *server, const struct shale_section_line *lines,
 			       size_t count);
 /* Both give the same section, which keeps its windows on a reload. */
 bool shale_section_line_same(const struct shale_section_line *a,
@@ -2214,19 +2164,8 @@ void shale_gestures_cancel(struct shale_server *server);
 bool shale_protocols_init(struct shale_server *server);
 void shale_protocols_finish(struct shale_server *server);
 
-/* An event about n, with the monitor and the desktop that n is on. */
-struct shale_event shale_node_event(struct shale_server *server, enum shale_event_type type,
-				    struct shale_node *n);
-void shale_ipc_emit(struct shale_server *server, struct shale_event *event);
-char *shale_ipc_build_report(struct shale_server *server);
-const char *ipc_event_type_name(enum shale_event_type type);
-
 bool shale_ipc_init(struct shale_server *server);
 void shale_ipc_finish(struct shale_server *server);
-void ipc_server_close_connection(struct shale_ipc_connection *conn);
-struct iovec;
-/* Writes what the socket takes now and queues the rest. False when it closed the connection. */
-bool ipc_server_send(struct shale_ipc_connection *conn, const struct iovec *iov, int iovcnt);
 
 bool shale_constraints_init(struct shale_server *server);
 void shale_constraints_finish(struct shale_server *server);

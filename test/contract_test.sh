@@ -13,7 +13,6 @@ FAILURES=0
 . "$SCRIPT_DIR/contract/lib.sh"
 
 shale_env
-SUB_OUT="$XDG_RUNTIME_DIR/subscribe.out"
 CLIENT_LOG="$XDG_RUNTIME_DIR/client.log"
 CLIENT_LOG2="$XDG_RUNTIME_DIR/client2.log"
 CLIENT_LOG3="$XDG_RUNTIME_DIR/client3.log"
@@ -21,10 +20,8 @@ CLIENT_LOG3="$XDG_RUNTIME_DIR/client3.log"
 CLIENT_PID=""
 CLIENT_PID2=""
 CLIENT_PID3=""
-SUB_PID=""
 
 cleanup() {
-	[ -n "$SUB_PID" ] && kill -CONT "$SUB_PID" 2>/dev/null && kill "$SUB_PID" 2>/dev/null
 	[ -n "$CLIENT_PID" ] && kill "$CLIENT_PID" 2>/dev/null
 	[ -n "$CLIENT_PID2" ] && kill "$CLIENT_PID2" 2>/dev/null
 	[ -n "$CLIENT_PID3" ] && kill "$CLIENT_PID3" 2>/dev/null

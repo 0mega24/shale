@@ -71,19 +71,6 @@ pid_gone() {
 	! kill -0 "$1" 2>/dev/null || grep -q '^State:[[:space:]]*Z' "/proc/$1/status" 2>/dev/null
 }
 
-# More than the 4-byte length: the only thing a subscriber writes before its first event is the request.
-request_sent() {
-	[ "$(awk '/^wchar:/ { print $2 }' "/proc/$1/io" 2>/dev/null)" -gt 4 ]
-}
-
-# Waits until shale has the subscription of the background `shalec subscribe` with pid $1. The
-# query connects after the request is sent, and shale takes connections in order, so its answer
-# comes after the subscription.
-subscribe_ready() {
-	wait_until "subscriber $1 never sent its request" 5 request_sent "$1" &&
-		"$SHALEC_BIN" query -M >/dev/null
-}
-
 tree_has() {
 	"$SHALEC_BIN" query -T | grep -qF -- "$1"
 }

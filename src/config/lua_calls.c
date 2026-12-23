@@ -136,7 +136,7 @@ int shale_lua_call_run(lua_State *L) {
 	command.window_ids = true; /* as in the objects of shale.get() and of the event stream */
 	lua_State *outer = config->caller;
 	config->caller = L;
-	struct ipc_response response = ipc_exec(config->server, &command, NULL);
+	struct ipc_response response = ipc_exec(config->server, &command);
 	config->caller = outer;
 	luaL_where(L, 1);
 	if (response.payload != NULL) {

@@ -27,7 +27,6 @@ enum ipc_subject {
 	SUBJ_OVERVIEW,
 	SUBJ_SCRATCHPAD,
 	SUBJ_LUA,
-	SUBJ_SUBSCRIBE,
 };
 
 enum ipc_sel_ref {
@@ -207,7 +206,6 @@ struct ipc_config_command {
 enum ipc_wm_verb {
 	WM_DUMP_STATE,
 	WM_QUIT,
-	WM_GET_STATUS,
 	WM_BIND,
 	WM_UNBIND,
 	WM_BINDS,
@@ -266,14 +264,6 @@ struct ipc_lua_command {
 	int arg_count;
 };
 
-#define IPC_MAX_EVENT_TYPES 32
-
-struct ipc_subscribe_command {
-	char event_types[IPC_MAX_EVENT_TYPES][32];
-	int event_type_count; /* 0 = all */
-	bool json;
-};
-
 struct ipc_command {
 	enum ipc_subject subject;
 	bool window_ids; /* a number names a window by its lasting id, not a node */
@@ -289,7 +279,6 @@ struct ipc_command {
 		struct ipc_overview_command overview;
 		struct ipc_scratchpad_command scratchpad;
 		struct ipc_lua_command lua;
-		struct ipc_subscribe_command subscribe;
 	} u;
 };
 
@@ -304,8 +293,7 @@ struct shale_desktop *ipc_selector_resolve_desktop_ptr(struct shale_server *serv
 struct shale_monitor *ipc_selector_resolve_monitor_ptr(struct shale_server *server,
 						       const struct ipc_selector *sel);
 
-struct ipc_response ipc_exec(struct shale_server *server, const struct ipc_command *cmd,
-			     struct shale_ipc_connection *conn);
+struct ipc_response ipc_exec(struct shale_server *server, const struct ipc_command *cmd);
 
 /* lua_commands.c */
 struct ipc_response shale_lua_run_command(struct shale_server *server,
@@ -324,7 +312,6 @@ extern const struct ipc_name ipc_dirs[];
 extern const struct ipc_name ipc_layouts[];
 extern const struct ipc_name ipc_vrr_settings[];
 extern const struct ipc_name ipc_filters[];
-extern const struct ipc_name ipc_event_types[];
 
 const char *ipc_name_of(const struct ipc_name *table, int value, const char *fallback);
 bool ipc_value_of(const struct ipc_name *table, const char *name, int *value);
@@ -341,6 +328,5 @@ char *ipc_json_devices(struct shale_server *server);
 char *ipc_json_blur(struct shale_server *server);
 
 char *shale_wm_dump_state(struct shale_server *server);
-char *ipc_json_event(const struct shale_event *event);
 
 #endif /* SHALE_IPC_H */
