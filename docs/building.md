@@ -8,8 +8,9 @@ With Nix, run `nix develop`. The dev shell has every tool and library, and
 ### Without Nix
 
 Run `scripts/install-deps.sh` (`--dry-run` prints the commands). It supports
-pacman and apt, and the package lists are in the script. Then build and test
-with plain Meson:
+pacman and apt, and the package lists are in the script: one for the build, one
+for what a session needs (portals, Xwayland, PipeWire, polkit). It prints the
+optional packages with the reason for each. Then build and test with plain Meson:
 
 ```sh
 scripts/install-deps.sh
@@ -149,7 +150,7 @@ On NixOS the generations do this job.
 ```sh
 make nix-build            # result/bin/shale
 nix run . -- --version
-make nix-check            # package build and unit suite in the sandbox
+make nix-check            # package build, unit suite and a NixOS login in a virtual machine
 make nix-update           # update flake.lock
 ```
 
@@ -157,6 +158,25 @@ The flake builds SceneFX at the revision in `subprojects/scenefx.wrap`.
 Change both pins together. LuaJIT, wlroots and the other libraries come from the
 nixpkgs pin in `flake.lock`. `nix flake check` passed on 2026-12-09 with nixpkgs
 0490633 (LuaJIT 2.1.1791890110, wlroots 0.20.2).
+
+### NixOS
+
+The flake has a module. It adds the login entry, `shale-session.target`, the portals with their
+routes, PipeWire, Xwayland, polkit, dconf and gnome-keyring:
+
+```nix
+{
+  imports = [ inputs.shale.nixosModules.default ];
+  programs.shale.enable = true;
+  # Runs before the session, for example to choose the GPU:
+  programs.shale.extraSessionCommands = "export WLR_DRM_DEVICES=/dev/dri/card1";
+}
+```
+
+Each part is the default of its usual NixOS option, so `services.gnome.gnome-keyring.enable = false`
+leaves one out. `programs.shale.extraPackages` (`xdg-user-dirs`) is a list to replace. The login
+manager is your choice. `nix flake check` logs in on a virtual machine and runs `shale-doctor`; it
+needs KVM.
 
 ## Pre-push hook
 

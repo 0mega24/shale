@@ -4,7 +4,7 @@
   inputs.nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
 
   outputs =
-    { nixpkgs, ... }:
+    { self, nixpkgs, ... }:
     let
       systems = [
         "x86_64-linux"
@@ -85,6 +85,8 @@
           # Tests run in checks.unit.
           doCheck = false;
 
+          passthru.providedSessions = [ "shale" ];
+
           meta = {
             description = "BSP tiling Wayland compositor on wlroots and SceneFX";
             license = pkgs.lib.licenses.bsd2;
@@ -98,6 +100,8 @@
         shale = shaleFor pkgs;
         default = shale;
       });
+
+      nixosModules.default = import ./nix/module.nix self;
 
       apps = forAllSystems (pkgs: {
         default = {
@@ -125,6 +129,8 @@
               "--print-errorlogs"
             ];
           };
+
+          nixos = pkgs.testers.runNixOSTest (import ./nix/login-test.nix self.nixosModules.default);
         }
       );
 
