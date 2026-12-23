@@ -8,8 +8,9 @@
  * - close NAME: destroys it, as an answer to WM_DELETE_WINDOW too. Says closed NAME.
  * - activate NAME: asks for the focus.
  * - grab NAME, ungrab NAME: this window gets the keyboard and the pointer of all of X11.
- * - turn NAME: as a game with the view: it hides the pointer, grabs it and puts it in the middle,
- * so Xwayland locks it. Each new place is then a turn: turn NAME X Y. ungrab ends it.
+ * - turn NAME [raw]: as a game with the view: it hides the pointer, grabs it and puts it in the
+ * middle, so Xwayland locks it. Each new place is then a turn: turn NAME X Y. raw: it reads the raw
+ * motion instead: raw DX DY. ungrab ends it.
  *
  * With listen, each event: press|release NAME X Y, focus|unfocus NAME, key NAME
  * CODE STATE. X11 tells the window manager later: after ok the test waits until shale has the
@@ -18,6 +19,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <xcb/xcb.h>
+#include <xcb/xinput.h>
 
 #include "client_loop.h"
 
@@ -31,7 +33,7 @@ static xcb_connection_t *connection;
 static xcb_screen_t *monitor;
 static struct window *windows;
 static xcb_atom_t protocols, delete_window, active_window;
-static bool listening;
+static bool listening, raw;
 
 static xcb_atom_t atom(const char *name) {
 	xcb_intern_atom_reply_t *reply = xcb_intern_atom_reply(
@@ -159,6 +161,14 @@ static bool run_command(int argc, char **argv) {
 				 XCB_GRAB_MODE_ASYNC, XCB_GRAB_MODE_ASYNC, (*w)->id, cursor,
 				 XCB_CURRENT_TIME);
 		xcb_warp_pointer(connection, XCB_NONE, (*w)->id, 0, 0, 0, 0, 100, 75);
+		raw = argc > 2;
+		struct {
+			xcb_input_event_mask_t head;
+			uint32_t mask;
+		} events = {{XCB_INPUT_DEVICE_ALL_MASTER, 1},
+			    raw ? XCB_INPUT_XI_EVENT_MASK_RAW_MOTION : 0};
+		xcb_input_xi_query_version(connection, 2, 0); /* 2.1 says it twice in a grab */
+		xcb_input_xi_select_events(connection, monitor->root, 1, &events.head);
 	} else if (strcmp(argv[0], "ungrab") == 0) {
 		xcb_ungrab_pointer(connection, XCB_CURRENT_TIME);
 		xcb_ungrab_keyboard(connection, XCB_CURRENT_TIME);
@@ -166,6 +176,20 @@ static bool run_command(int argc, char **argv) {
 		return false;
 	}
 	return true;
+}
+
+static void say_raw(const xcb_input_raw_motion_event_t *event) {
+	double by[2] = {0};
+	const xcb_input_fp3232_t *value = xcb_input_raw_button_press_axisvalues_raw(event);
+	for (int axis = 0; axis < 2; axis++) {
+		if (xcb_input_raw_button_press_valuator_mask(event)[0] & 1u << axis) {
+			by[axis] = value->integral + value->frac / 4294967296.0;
+			value++;
+		}
+	}
+	if (by[0] != 0 || by[1] != 0) {
+		say("raw %g %g", by[0], by[1]);
+	}
 }
 
 /* The events of the pointer and the keyboard have one shape. */
@@ -183,7 +207,7 @@ static void say_input(int type, xcb_generic_event_t *event) {
 	xcb_button_press_event_t *e = (void *)event;
 	static int16_t x, y;
 	if (type == XCB_MOTION_NOTIFY) {
-		if (e->event_x == x && e->event_y == y) {
+		if (raw || (e->event_x == x && e->event_y == y)) {
 			return; /* no turn: X says the place again when the pointer comes back */
 		}
 		x = e->event_x;
@@ -225,6 +249,8 @@ static void prepare(void) {
 			if (*w != NULL && message->data.data32[0] == delete_window) {
 				window_destroy(w);
 			}
+		} else if (type == XCB_GE_GENERIC) {
+			say_raw((void *)event);
 		} else {
 			say_input(type, event);
 		}

@@ -113,10 +113,14 @@ static void region_check(void *data) {
 	c->region_idle = NULL;
 	/* Leaving a newly committed region deactivates rather than trapping
 	 * the pointer outside it. Persistent constraints may activate on
-	 * re-entry. */
-	if (c->active && !pixman_region32_contains_point(
-			     &c->active->constraint->region, (int)c->server->seat->pointer_state.sx,
-			     (int)c->server->seat->pointer_state.sy, NULL)) {
+	 * re-entry. A lock of a whole window stays when the window gets smaller: the pointer goes
+	 * along, and an X11 game with raw input takes a point without a lock for a turn. */
+	bool whole = c->active && c->active->constraint->type == WLR_POINTER_CONSTRAINT_V1_LOCKED &&
+		     !pixman_region32_not_empty(&c->active->constraint->current.region);
+	if (c->active && !whole &&
+	    !pixman_region32_contains_point(&c->active->constraint->region,
+					    (int)c->server->seat->pointer_state.sx,
+					    (int)c->server->seat->pointer_state.sy, NULL)) {
 		deactivate(c, false);
 		return;
 	}

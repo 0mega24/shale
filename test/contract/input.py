@@ -695,10 +695,25 @@ def travels():
                     ('it moves to a smaller monitor', 'ipc monitor HEADLESS-2 --scale 2; node g -m HEADLESS-2 -f; rest; g: free', None),
                     ('which does not show that place: the pointer is in the middle, as that of a game', 'pointer_by 8 0; pointer_by -8 0',
                      {'g': 'relative 8 0; motion 328 180; relative -8 0; motion 320 180'}),
+                    ('it gets smaller again, asks for a place and lets go',
+                     'ipc monitor HEADLESS-2 --scale 1; rest; to g 1200 600; g: lock-pointer g; ipc monitor HEADLESS-2 --scale 2; rest; settle; '
+                     'g: hint g 100 80; g: free; pointer_by 8 0',
+                     {'g': 'motion 1200 600; locked-pointer; motion 100 80; relative 8 0; motion 108 80'}),
                     ('and back', 'g: lock-pointer g; ipc monitor HEADLESS-2 --scale 1; node g -m HEADLESS-1 -f; rest; settle', None),
                     ('it asks for the first monitor, which is the primary', f'g: full g; rest; settle; {MOTION}; where g',
                      {'g': f'{held}; at 1280 0'}),
                     ('that monitor goes away', f'unplug; rest; settle; {MOTION}; where g', {'g': f'{held}; at 0 0'})])
+            else:
+                def free():
+                    stage.do(f'{MOTION}; to g 600 700; press; release; settle')
+                    return 'release 600 700' in stage.news().get('g', '')
+                stage.do('g: ungrab g')
+                stage.until(free, 'Xwayland to end its lock')
+                stage.forget()
+                run(stage, [
+                    ('a game that reads the raw motion takes the pointer at its far corner', f'g: turn g raw; rest; settle; {MOTION}', {'g': 'raw 0 5; raw 0 -5'}),
+                    ('it moves to a smaller monitor', f'ipc monitor HEADLESS-2 --scale 2; node g -m HEADLESS-2 -f; rest; settle; {MOTION}',
+                     {'g': 'raw 0 5; raw 0 -5'})])
 
 
 # --- drags: of a text, and of a window

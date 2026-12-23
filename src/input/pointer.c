@@ -116,7 +116,8 @@ void shale_pointer_send_point(struct shale_server *server, double sx, double sy)
 	double dx = 0, dy = 0;
 	struct wlr_surface *surface = server->seat->pointer_state.focused_surface;
 	if (!shale_constraints_motion(server, &dx, &dy)) {
-		return; /* a pointer lock */
+		wlr_seat_pointer_warp(server->seat, sx, sy); /* a pointer lock: only shale knows */
+		return;
 	}
 	if (surface != NULL && wlr_xwayland_surface_try_from_wlr_surface(surface) != NULL) {
 		wlr_seat_pointer_warp(server->seat, sx - 1, sy); /* wlroots drops an equal point */
