@@ -2006,6 +2006,9 @@ void shale_gestures_cancel(struct shale_server *server);
 bool shale_protocols_init(struct shale_server *server);
 void shale_protocols_finish(struct shale_server *server);
 
+/* An event about n, with the monitor and the desktop that n is on. */
+struct shale_event shale_node_event(struct shale_server *server, enum shale_event_type type,
+				    struct shale_node *n);
 void shale_ipc_emit(struct shale_server *server, struct shale_event *event);
 char *shale_ipc_build_report(struct shale_server *server);
 const char *ipc_event_type_name(enum shale_event_type type);

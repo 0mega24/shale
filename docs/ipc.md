@@ -702,6 +702,10 @@ role_move_to_fallback 0x2 laptop
 role_restore 0x2 laptop
 ```
 
+A `node_*` or `pointer_action` event names the monitor and the desktop that the node is on, not the
+focused ones. A scratchpad window is on no desktop: its events name the focused ones. `node_transfer`
+names the place before the move, then the place after it.
+
 `monitor_geometry` comes when the `rectangle`, `content_rectangle`, scale or transform of an enabled
 monitor changed (the fields of `query -M --json`), from any source: `monitor`, `config`, a reload or an
 output-management client. All changes of one command or reload give one event per changed monitor, after
