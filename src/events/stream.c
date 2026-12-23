@@ -8,7 +8,6 @@
 #include <yyjson.h>
 
 #include "events.h"
-#include "ipc/ipc.h"
 #include "ipc/socket_path.h"
 #include "ipc/wire.h"
 
@@ -220,16 +219,12 @@ static void run_command(struct stream_client *client, yyjson_val *root) {
 	struct shale_server *server = client->events->server;
 	char *argv[IPC_MAX_ARGV];
 	int argc;
-	struct ipc_command command;
 	struct ipc_response response = {IPC_PARSE_ERROR, NULL};
-	char error[256] = "args must be a list of 1 to 64 texts";
-	if (read_words(yyjson_obj_get(root, "args"), argv, &argc) &&
-	    ipc_parse(argc, argv, &command, error, sizeof(error))) {
-		command.window_ids = true;
-		response = ipc_exec(server, &command);
-		error[0] = '\0';
+	const char *text = "args must be a list of 1 to 64 texts";
+	if (read_words(yyjson_obj_get(root, "args"), argv, &argc)) {
+		response = shale_ipc_run(server, argc, argv, true);
+		text = "";
 	}
-	const char *text = error;
 	if (response.payload != NULL) {
 		text = response.payload;
 	}

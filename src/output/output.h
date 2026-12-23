@@ -286,6 +286,7 @@ const char *shale_monitor_connector(struct shale_monitor *m);
  * EDID identity; otherwise the top-left enabled monitor. */
 struct shale_monitor *shale_primary_monitor(struct shale_server *server);
 bool shale_monitor_matches_name(struct shale_monitor *m, const char *name);
+struct shale_monitor *shale_monitor_find(struct shale_server *server, const char *name);
 struct shale_monitor_identity shale_monitor_identity_parts(struct shale_monitor *m);
 void shale_monitor_identity_string(struct shale_monitor *m, char *out, size_t outlen);
 bool shale_string_is_monitor_identity(const char *s);

@@ -1541,7 +1541,8 @@ static struct ipc_response exec_subject(struct shale_server *server,
 	case SUBJ_SCRATCHPAD:
 		return exec_scratchpad(server, &cmd->u.scratchpad);
 	case SUBJ_LUA:
-		return shale_lua_run_command(server, &cmd->u.lua);
+		return shale_lua_run_command(server, cmd->u.lua.name, cmd->u.lua.args,
+					     cmd->u.lua.arg_count);
 	}
 	return resp_err("unknown subject");
 }

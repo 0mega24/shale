@@ -3,7 +3,6 @@
 #include <string.h>
 
 #include "lua_internal.h"
-#include "ipc/ipc.h"
 #include "ipc/strbuf.h"
 
 #define NAME_BYTES "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_-."
@@ -43,17 +42,18 @@ int shale_lua_call_command(lua_State *L) {
 
 struct command_call {
 	int function;
-	const struct ipc_lua_command *words;
+	const char *name;
+	char *const *args;
+	int arg_count;
 	char *answer;
 };
 
 static int call_command(lua_State *L) {
 	struct command_call *call = lua_touserdata(L, 1);
-	const char *name = call->words->name;
 	lua_rawgeti(L, LUA_REGISTRYINDEX, call->function);
 	lua_newtable(L);
-	for (int i = 0; i < call->words->arg_count; i++) {
-		lua_pushstring(L, call->words->args[i]);
+	for (int i = 0; i < call->arg_count; i++) {
+		lua_pushstring(L, call->args[i]);
 		lua_rawseti(L, -2, i + 1);
 	}
 	lua_call(L, 1, 1);
@@ -63,11 +63,11 @@ static int call_command(lua_State *L) {
 	size_t length;
 	const char *text = lua_tolstring(L, -1, &length);
 	if (text == NULL) {
-		return luaL_error(L, "command('%s') returned a %s, not a text", name,
+		return luaL_error(L, "command('%s') returned a %s, not a text", call->name,
 				  luaL_typename(L, -1));
 	}
 	if (strlen(text) != length) {
-		return luaL_error(L, "command('%s') returned a text with a zero byte", name);
+		return luaL_error(L, "command('%s') returned a text with a zero byte", call->name);
 	}
 	call->answer = strdup(text);
 	return 0;
@@ -91,21 +91,22 @@ static struct ipc_response refuse_name(const struct shale_lua_pending *config, c
 }
 
 /* An error goes to the caller, and not into the list of config errors. */
-struct ipc_response shale_lua_run_command(struct shale_server *server,
-					  const struct ipc_lua_command *words) {
+struct ipc_response shale_lua_run_command(struct shale_server *server, const char *name,
+					  char *const *args, int arg_count) {
 	struct shale_lua_pending *config = server->lua_applied;
 	const struct lua_pending_command *command = NULL;
 	if (config != NULL) {
-		command = find_command(config, words->name);
+		command = find_command(config, name);
 	}
 	if (command == NULL) {
-		return refuse_name(config, words->name);
+		return refuse_name(config, name);
 	}
 	if (config->depth == MAX_DEPTH) {
 		return (struct ipc_response){IPC_EXEC_ERROR,
 					     strdup("commands call each other more than 8 deep")};
 	}
-	struct command_call call = {.function = command->function, .words = words};
+	struct command_call call = {
+	    .function = command->function, .name = name, .args = args, .arg_count = arg_count};
 	/* From another function: in its coroutine, and inside its time limit. */
 	lua_State *caller = config->caller;
 	lua_State *L = caller;

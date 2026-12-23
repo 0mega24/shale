@@ -693,6 +693,22 @@ bool shale_monitor_matches_name(struct shale_monitor *m, const char *name) {
 	       strcmp(name, identity) == 0;
 }
 
+/* Names win over connectors, so a monitor renamed to another output's connector stays addressable
+ * by its name. */
+struct shale_monitor *shale_monitor_find(struct shale_server *server, const char *name) {
+	for (struct shale_monitor *m = server->mon_head; m != NULL; m = m->next) {
+		if (strcmp(name, m->name) == 0) {
+			return m;
+		}
+	}
+	for (struct shale_monitor *m = server->mon_head; m != NULL; m = m->next) {
+		if (shale_monitor_matches_name(m, name)) {
+			return m;
+		}
+	}
+	return NULL;
+}
+
 struct shale_monitor *shale_primary_monitor(struct shale_server *server) {
 	const char *want = shale_config_get(server, "monitor.primary");
 	struct shale_monitor *first = NULL;

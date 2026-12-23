@@ -475,19 +475,7 @@ struct shale_monitor *ipc_selector_resolve_monitor_ptr(struct shale_server *serv
 	case SEL_PREV:
 		return previous_monitor(server);
 	case SEL_NAME:
-		/* Names win over connectors, so a monitor renamed to another
-		 * output's connector stays addressable by its name. */
-		for (struct shale_monitor *m = server->mon_head; m != NULL; m = m->next) {
-			if (strcmp(sel->name, m->name) == 0) {
-				return m;
-			}
-		}
-		for (struct shale_monitor *m = server->mon_head; m != NULL; m = m->next) {
-			if (shale_monitor_matches_name(m, sel->name)) {
-				return m;
-			}
-		}
-		return NULL;
+		return shale_monitor_find(server, sel->name);
 	case SEL_DIR:
 		return shale_monitor_in_direction(server, shale_focused_monitor(server), sel->dir);
 	default:
