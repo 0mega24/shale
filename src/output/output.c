@@ -691,6 +691,9 @@ bool shale_output_configure_many(struct shale_server *server, struct shale_outpu
 		if (configs[i].has_vrr) {
 			shale_vrr_set(outputs[i], configs[i].vrr);
 		}
+		if (configs[i].has_enabled) {
+			shale_mirror_reconcile(server); /* the source of one can come or go */
+		}
 	}
 	shale_mirror_overlap_reconcile(server);
 	return true;
@@ -1020,6 +1023,7 @@ static void output_destroy(struct wl_listener *listener, void *data) {
 	wl_list_remove(&output->link);
 	struct shale_server *server = output->server;
 	free(output);
+	shale_mirror_reconcile(server); /* what showed it can have another source */
 	shale_mirror_overlap_reconcile(server);
 	shale_session_lock_maybe_acknowledge(server);
 	shale_output_management_update(server);

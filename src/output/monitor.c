@@ -747,7 +747,7 @@ void shale_monitor_make_primary(struct shale_server *server, struct shale_monito
 		}
 	}
 	shale_config_set(server, "monitor.primary", list);
-	shale_placement_update(server);
+	shale_config_applied(server, "monitor.primary");
 }
 
 const char *shale_monitor_connector(struct shale_monitor *m) {

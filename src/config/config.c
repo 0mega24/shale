@@ -642,6 +642,7 @@ void shale_config_applied(struct shale_server *server, const char *key) {
 	}
 	if (key != NULL && strcmp(key, "monitor.primary") == 0) {
 		shale_placement_update(server); /* a reload does it itself */
+		shale_mirror_reconcile(server); /* one can show the primary monitor */
 	}
 	if (key == NULL || strncmp(key, "zoom.", 5) == 0) {
 		shale_zoom_configure(server);
