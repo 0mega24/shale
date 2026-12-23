@@ -408,10 +408,10 @@ void shale_keyboard_enter(struct shale_server *server, struct wlr_surface *surfa
 		return;
 	}
 	struct wlr_keyboard *keyboard = wlr_seat_get_keyboard(seat);
+	uint32_t keys[WLR_KEYBOARD_KEYS_CAP];
+	size_t count = shale_input_forwarded_keys(server, keyboard, keys);
 	(owner == surface ? wlr_seat_keyboard_enter : wlr_seat_keyboard_notify_enter)(
-	    seat, surface, keyboard != NULL ? keyboard->keycodes : NULL,
-	    keyboard != NULL ? keyboard->num_keycodes : 0,
-	    keyboard != NULL ? &keyboard->modifiers : NULL);
+	    seat, surface, keys, count, keyboard != NULL ? &keyboard->modifiers : NULL);
 }
 
 bool shale_toplevel_has_screen(struct shale_toplevel *toplevel) {

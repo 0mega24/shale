@@ -1570,6 +1570,8 @@ void shale_input_add_device(struct shale_server *server, struct wlr_input_device
 void shale_input_finish(struct shale_server *server);
 /* Whether a pointer button, or a touch or pen press that emulates one, is held. */
 bool shale_input_press_held(struct shale_server *server);
+size_t shale_input_forwarded_keys(struct shale_server *server, struct wlr_keyboard *wlr_keyboard,
+				  uint32_t keycodes[WLR_KEYBOARD_KEYS_CAP]);
 bool shale_input_is_modal(const struct shale_server *server);
 /* Whether the serial is of the press on the surface. A touch or pen press ends for the client and
  * goes on as an emulated one. */
