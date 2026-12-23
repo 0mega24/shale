@@ -510,7 +510,9 @@ void shale_focus_toplevel(struct shale_toplevel *toplevel, struct wlr_surface *s
 	if (!same_surface && prev_toplevel != NULL) {
 		shale_toplevel_set_activated(prev_toplevel, false);
 	}
-	wlr_scene_node_raise_to_top(&toplevel->scene_tree->node);
+	if (toplevel->node == NULL && toplevel->scratchpad_entry == NULL) {
+		wlr_scene_node_raise_to_top(&toplevel->scene_tree->node); /* not in the restack */
+	}
 	shale_toplevel_set_activated(toplevel, true);
 	if (!same_surface) {
 		shale_keyboard_enter(server, root_surface);

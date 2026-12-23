@@ -540,6 +540,7 @@ if wayland_client.found()
       dependencies: xcb)
     contract_bins += {'WAYLAND_CLIENT_BIN': wayland_test_client, 'X11_TEST_CLIENT_BIN': x11_test_client}
     contract_tests += {'name': 'stream_changes', 'prog': 'contract/stream.py', 'bins': ['WAYLAND_CLIENT_BIN']}
+    contract_tests += {'name': 'other_screens', 'prog': 'contract/other_screens.py', 'bins': ['WAYLAND_CLIENT_BIN']}
     contract_tests += {'name': 'preview', 'prog': 'contract/preview.py',
                        'bins': ['WAYLAND_CLIENT_BIN', 'X11_TEST_CLIENT_BIN']}
     contract_tests += {'name': 'stream_layout', 'prog': 'contract/stream_layout.py', 'bins': ['FAKE_EDID_SO']}

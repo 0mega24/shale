@@ -326,6 +326,17 @@ class Walk:
         self.focus_window(window)
         return window.name
 
+    def check_refocus(self, window):
+        """The window has the focus already, and the order of the windows is right: nothing to draw."""
+        def drawn():
+            return self.session.query('--perf')['damage_px']
+        before = None
+        while before != (before := drawn()):
+            time.sleep(.1)
+        self.ipc('node', self.ids()[window.name], '-f')
+        time.sleep(.1)
+        assert drawn() == before, f'the focus for {window.name}, which has it, draws {drawn() - before} pixels'
+
     def focus_window(self, window):
         """A window on a screen gets the focus, and is shown when it was hidden. One of a missing screen
         does not (shale-abk6.7), and none does while the session is locked. Only this shows a window:
@@ -487,6 +498,7 @@ class Walk:
                 self.promote(window)
             assert self.focus_window(window), f'{window.name} is lost'
             self.check()
+            self.check_refocus(window)
         self.check_rest('a desktop')
         source, mirror, _ = (m['name'] for m in self.screens())  # a release build has names of its own
         for scene, begin, end in (('the overview', ('overview', 'open'), ('overview', 'close')),

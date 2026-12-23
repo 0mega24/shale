@@ -245,10 +245,49 @@ static void update_borders(struct shale_server *server, struct shale_desktop *d)
 	}
 }
 
-static void raise_toplevel(struct shale_toplevel *toplevel) {
-	if (toplevel == NULL || toplevel->scene_tree == NULL) {
-		return;
+/* The windows from the bottom to the top. One can come more than once: the last place counts. */
+struct pile_item {
+	struct wlr_scene_node *node;
+	struct wlr_scene_tree *layer;
+};
+
+static void pile_add(struct wl_array *pile, struct shale_toplevel *toplevel,
+		     struct wlr_scene_tree *layer) {
+	struct pile_item *item = wl_array_add(pile, sizeof(*item));
+	if (item != NULL) {
+		*item = (struct pile_item){&toplevel->scene_tree->node, layer};
 	}
+}
+
+/* From the top down, so that a window in its place does not move: each move redraws the window. */
+static void pile_settle(struct wl_array *pile) {
+	struct pile_item *items = pile->data;
+	size_t count = pile->size / sizeof(*items);
+	for (size_t i = count; i-- > 0;) {
+		struct wlr_scene_node *above = NULL;
+		bool placed = false;
+		for (size_t j = i + 1; j < count && !placed; j++) {
+			placed = items[j].node == items[i].node;
+			if (above == NULL && items[j].layer == items[i].layer) {
+				above = items[j].node;
+			}
+		}
+		if (placed) {
+			items[i].layer = NULL;
+			continue;
+		}
+		wlr_scene_node_reparent(items[i].node, items[i].layer);
+		if (above != NULL) {
+			wlr_scene_node_place_below(items[i].node, above);
+		} else {
+			wlr_scene_node_raise_to_top(items[i].node);
+		}
+	}
+}
+
+/* Returns the layer of the window. */
+static struct wlr_scene_tree *raise_toplevel(struct wl_array *pile,
+					     struct shale_toplevel *toplevel) {
 	struct shale_server *server = toplevel->server;
 	struct shale_node *n = toplevel->node;
 	enum shale_fx_layer fx_layer = SHALE_FX_TILED_NORMAL;
@@ -270,11 +309,13 @@ static void raise_toplevel(struct shale_toplevel *toplevel) {
 							  : SHALE_FX_TILED_NORMAL;
 		}
 	}
-	wlr_scene_node_reparent(&toplevel->scene_tree->node, shale_fx_layer(server, fx_layer));
-	wlr_scene_node_raise_to_top(&toplevel->scene_tree->node);
+	struct wlr_scene_tree *tree = shale_fx_layer(server, fx_layer);
+	pile_add(pile, toplevel, tree);
+	return tree;
 }
 
-static void restack_tiled(struct shale_server *server, enum shale_layer layer) {
+static void restack_tiled(struct shale_server *server, struct wl_array *pile,
+			  enum shale_layer layer) {
 	for (struct shale_monitor *m = server->mon_head; m != NULL; m = m->next) {
 		struct shale_desktop *d = m->desk;
 		if (d == NULL) {
@@ -292,14 +333,14 @@ static void restack_tiled(struct shale_server *server, enum shale_layer layer) {
 			if (n->client != NULL && n->client->scene_tree != NULL &&
 			    n->layer == layer && n->state != NODE_FLOATING &&
 			    n->client->scene_tree->node.enabled) {
-				raise_toplevel(n->client);
+				raise_toplevel(pile, n->client);
 			}
 		}
 		if (monocle_focus != NULL && monocle_focus->client != NULL &&
 		    monocle_focus->client->scene_tree != NULL && monocle_focus->layer == layer &&
 		    monocle_focus->state != NODE_FLOATING &&
 		    monocle_focus->client->scene_tree->node.enabled) {
-			raise_toplevel(monocle_focus->client);
+			raise_toplevel(pile, monocle_focus->client);
 		}
 	}
 }
@@ -342,13 +383,13 @@ struct shale_toplevel *shale_toplevel_covered_by(struct shale_server *server,
 	return NULL;
 }
 
-static void raise_transient_children(struct shale_server *server, struct shale_toplevel *parent,
-				     unsigned depth) {
+static void raise_transient_children(struct wl_array *pile, struct wlr_scene_tree *layer,
+				     struct shale_toplevel *parent, unsigned depth) {
 	if (depth >= 64) {
 		return;
 	}
 	struct shale_floating_entry *entry;
-	wl_list_for_each(entry, &server->floating.entries, link) {
+	wl_list_for_each(entry, &parent->server->floating.entries, link) {
 		struct shale_toplevel *child = entry->toplevel;
 		if (child == parent || !child->node || !parent->node || !child->scene_tree ||
 		    !child->scene_tree->node.enabled || child->node->layer != parent->node->layer ||
@@ -358,32 +399,32 @@ static void raise_transient_children(struct shale_server *server, struct shale_t
 		/* Keep transient palettes above their parent, including a
 		 * fullscreen parent, while preserving the MRU order of
 		 * unrelated window families. */
-		wlr_scene_node_reparent(&child->scene_tree->node, parent->scene_tree->node.parent);
-		wlr_scene_node_raise_to_top(&child->scene_tree->node);
-		raise_transient_children(server, child, depth + 1);
+		pile_add(pile, child, layer);
+		raise_transient_children(pile, layer, child, depth + 1);
 	}
 }
 
-static void restack_floating(struct shale_server *server, enum shale_layer layer) {
+static void restack_floating(struct shale_server *server, struct wl_array *pile,
+			     enum shale_layer layer) {
 	struct shale_floating_entry *entry;
 	wl_list_for_each(entry, &server->floating.entries, link) {
 		struct shale_toplevel *toplevel = entry->toplevel;
 		if (toplevel->node != NULL && toplevel->scene_tree != NULL &&
 		    toplevel->node->layer == layer && toplevel->scene_tree->node.enabled) {
-			raise_toplevel(toplevel);
-			raise_transient_children(server, toplevel, 0);
+			struct wlr_scene_tree *tree = raise_toplevel(pile, toplevel);
+			raise_transient_children(pile, tree, toplevel, 0);
 		}
 	}
 }
 
-static void raise_fullscreen_toplevels(struct shale_server *server) {
+static void raise_fullscreen_toplevels(struct shale_server *server, struct wl_array *pile) {
 	struct shale_floating_entry *entry;
 	wl_list_for_each(entry, &server->floating.entries, link) {
 		struct shale_toplevel *toplevel = entry->toplevel;
 		if (toplevel->node != NULL && toplevel->node->state == NODE_FULLSCREEN &&
 		    toplevel->scene_tree != NULL && toplevel->scene_tree->node.enabled) {
-			raise_toplevel(toplevel);
-			raise_transient_children(server, toplevel, 0);
+			struct wlr_scene_tree *tree = raise_toplevel(pile, toplevel);
+			raise_transient_children(pile, tree, toplevel, 0);
 		}
 	}
 }
@@ -392,21 +433,29 @@ void shale_scene_restack(struct shale_server *server) {
 	/* The end of the turn looks at the stacks. The order can change without the focus: a
 	 * request waits behind a launcher. */
 	shale_events_mark(server, 0);
-	restack_tiled(server, LAYER_BELOW);
-	restack_tiled(server, LAYER_NORMAL);
-	restack_tiled(server, LAYER_ABOVE);
-	restack_floating(server, LAYER_BELOW);
-	restack_floating(server, LAYER_NORMAL);
-	restack_floating(server, LAYER_ABOVE);
+	struct wl_array pile;
+	wl_array_init(&pile);
+	restack_tiled(server, &pile, LAYER_BELOW);
+	restack_tiled(server, &pile, LAYER_NORMAL);
+	restack_tiled(server, &pile, LAYER_ABOVE);
+	restack_floating(server, &pile, LAYER_BELOW);
+	restack_floating(server, &pile, LAYER_NORMAL);
+	restack_floating(server, &pile, LAYER_ABOVE);
 	struct shale_scratchpad_entry *scratch;
+	struct shale_toplevel *front = NULL; /* the one that was shown last */
 	wl_list_for_each(scratch, &server->scratchpad.entries, link) {
 		if (scratch->toplevel->scene_tree != NULL &&
 		    scratch->toplevel->scene_tree->node.enabled) {
-			raise_toplevel(scratch->toplevel);
+			raise_toplevel(&pile, scratch->toplevel);
+			front = front == NULL ? scratch->toplevel : front;
 		}
 	}
-	shale_scratchpad_keep_on_top(server);
-	raise_fullscreen_toplevels(server);
+	if (front != NULL) {
+		raise_toplevel(&pile, front);
+	}
+	raise_fullscreen_toplevels(server, &pile);
+	pile_settle(&pile);
+	wl_array_release(&pile);
 	raise_all_feedback(server);
 	shale_session_lock_restack(server);
 	shale_xwayland_restack(server);

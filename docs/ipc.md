@@ -648,7 +648,8 @@ Plain `query -M` (no `--json`) stays terse: monitor names, one per line,
 bspwm-compatible. `--json` returns a JSON array of these objects instead.
 Live monitor objects include their current transform, scale, and enabled state;
 disabled physical outputs are absent until re-enabled because they have no
-live logical monitor.
+live logical monitor. `frames_rendered` counts the frames that shale drew for
+this output; it stands still while nothing on the output changes.
 
 ```json
 {
@@ -661,6 +662,7 @@ live logical monitor.
   "transform": "normal",
   "scale": 1.0000,
   "enabled": true,
+  "frames_rendered": 1234,
   "rectangle": {"x": 0, "y": 0, "width": 3840, "height": 2160},
   "content_rectangle": {"x": 0, "y": 0, "width": 3840, "height": 2160}
 }

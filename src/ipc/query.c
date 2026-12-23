@@ -161,14 +161,15 @@ char *ipc_json_monitors(struct shale_server *server, struct shale_monitor *scope
 		sb_appendf(&sb, ",\"primary\":%s,\"mirror_of\":null",
 			   m == primary ? "true" : "false");
 		sb_appendf(&sb,
-			   ",\"scale\":%.4f,\"enabled\":%s,"
+			   ",\"scale\":%.4f,\"enabled\":%s,\"frames_rendered\":%u,"
 			   "\"rectangle\":{\"x\":%d,\"y\":%d,\"width\":%d,"
 			   "\"height\":%d},\"content_rectangle\":{\"x\":%d,\"y\":%d,"
 			   "\"width\":%d,\"height\":%d}}",
 			   m->output != NULL ? m->output->wlr_output->scale : 1.0,
 			   m->output != NULL && m->output->wlr_output->enabled ? "true" : "false",
-			   m->rectangle.x, m->rectangle.y, m->rectangle.width, m->rectangle.height,
-			   content.x, content.y, content.width, content.height);
+			   m->output != NULL ? m->output->frames_rendered : 0, m->rectangle.x,
+			   m->rectangle.y, m->rectangle.width, m->rectangle.height, content.x,
+			   content.y, content.width, content.height);
 	}
 	/* Mirrors have no logical monitor; list them so shells can tell which
 	 * wl_output only clones another (`mirror_of` is the source connector).
