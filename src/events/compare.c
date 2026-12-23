@@ -160,6 +160,9 @@ static void compare_window(struct shale_events *events, const struct marked_wind
 /* What follows the windows and the input. True: something was behind. */
 static bool sync_followers(struct shale_server *server) {
 	bool changed = shale_popups_sync(server);
+	if (shale_input_is_modal(server)) {
+		changed |= shale_dnd_cancel(server);
+	}
 	return shale_protocols_update_idle(server) || changed;
 }
 
@@ -224,7 +227,7 @@ static int check_turn(void *data) {
 	}
 	if (sync_followers(events->server)) {
 		shale_log_error(
-		    "events: a popup or the idle state is behind its window, and nobody "
+		    "events: what follows the windows (sync_followers) is behind, and nobody "
 		    "called shale_events_mark");
 		abort();
 	}

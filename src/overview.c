@@ -208,6 +208,7 @@ static void overview_destroy(struct shale_server *server) {
 	}
 	server->overview.active = false;
 	server->overview.phase = SHALE_OVERVIEW_HIDDEN;
+	shale_events_mark(server, SHALE_EVENTS_FOCUS);
 	server->overview.blur = NULL;
 	server->overview.dim = NULL;
 	server->overview.selected = NULL;
@@ -942,6 +943,7 @@ static void start_transition(struct shale_server *server, enum shale_overview_ph
 	const struct shale_anim_kind_spec *spec =
 	    shale_anim_profile_resolve_kind(server, profile, kind);
 	server->overview.phase = phase;
+	shale_events_mark(server, SHALE_EVENTS_FOCUS); /* it takes the input: a drag ends */
 	server->overview.transition_start_ms = shale_now_msec();
 	server->overview.transition_duration_ms = spec != NULL ? spec->duration_ms : 0;
 	server->overview.transition_curve =

@@ -93,6 +93,7 @@ static void easymotion_clear(struct shale_server *server) {
 		server->easymotion.scene_tree = NULL;
 	}
 	server->easymotion.active = false;
+	shale_events_mark(server, SHALE_EVENTS_FOCUS);
 	server->easymotion.action[0] = '\0';
 	shale_output_schedule_all_frames(server);
 }
@@ -515,6 +516,7 @@ bool shale_easymotion_begin(struct shale_server *server, const char *action, cha
 		return false;
 	}
 	server->easymotion.active = true;
+	shale_events_mark(server, SHALE_EVENTS_FOCUS); /* it takes the input: a drag ends */
 	wlr_scene_node_raise_to_top(&server->easymotion.scene_tree->node);
 	shale_output_schedule_all_frames(server);
 	return true;

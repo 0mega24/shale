@@ -2106,7 +2106,7 @@ bool shale_dnd_init(struct shale_server *server);
 void shale_dnd_finish(struct shale_server *server);
 void shale_dnd_update(struct shale_server *server);
 void shale_drag_cancel(struct wlr_drag *drag);
-void shale_dnd_cancel(struct shale_server *server);
+bool shale_dnd_cancel(struct shale_server *server); /* true: there was a drag */
 bool shale_dnd_touch_motion(struct shale_server *server, uint32_t time, struct shale_dpoint pos,
 			    int32_t id);
 
