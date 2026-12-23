@@ -429,14 +429,12 @@ void shale_border_update_box(struct shale_toplevel *toplevel, struct wlr_box r, 
 			wlr_scene_rect_set_clipped_region(toplevel->border_corner[i],
 							  clipped_region_get_default());
 		}
-		shale_output_schedule_all_frames(toplevel->server);
 		return;
 	}
 
 	/* The scene tree of the window starts at its content. */
 	shale_border_rects_place(toplevel->border, toplevel->border_corner,
 				 (struct wlr_box){-bw, -bw, r.width, r.height}, bw, radius, color);
-	shale_output_schedule_all_frames(toplevel->server);
 }
 
 static void rect_apply(struct wlr_scene_rect **rect, enum shale_rects_op op) {
