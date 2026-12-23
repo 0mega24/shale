@@ -355,7 +355,7 @@ if wayland_client.found()
   }
   headless = ['HEADLESS_CLIENT_BIN']
   contract_families = {
-    'parts_monitor': ['monitor', 'monitor_hotplug', 'hotplug_park', 'hotplug_collapse'],
+    'parts_monitor': ['monitor', 'monitor_hotplug'],
     'parts_ipc': ['framing', 'client_kill', 'unknown'],
     'parts_workspaces': ['daily_bugs', 'workspace'],
     'focus_close_history': ['focus_close_history'],
@@ -363,14 +363,7 @@ if wayland_client.found()
     'focus_monitor_switch': ['focus_monitor_switch'],
     'subspace_leaves': ['subspace_leaves'],
     'reload_subspaces': ['reload_subspaces'],
-    'hotplug_names': ['hotplug_names'],
-    'hotplug_merge': ['hotplug_merge'],
-    'hotplug_restore': ['hotplug_restore'],
-    'hotplug_chain': ['hotplug_chain'],
-    'chained_undock': ['chained_undock'],
     'last_output': ['last_output'],
-    'undock_lid_closed': ['undock_lid_closed'],
-    'collapse_merge': ['collapse_merge'],
     'workspace_activate_focus': ['workspace_activate_focus'],
     'monitor_order': ['monitor_order'],
     'mapped_client': ['mapped_client'],
@@ -504,6 +497,12 @@ if wayland_client.found()
                        'env': {'PROTOCOL_XML': ':'.join(wire_xml)}}
     contract_tests += {'name': 'lock', 'prog': 'contract/lock.py', 'bins': devices, 'timeout': 120}
     input_tables = ['targets', 'moves', 'stays', 'changes', 'holds', 'focus', 'fades', 'slides', 'undrawn', 'keyboard', 'dialogs', 'dialogs_modal', 'dialogs_x11']
+    if not bundled # they need named monitors. Without a seed it is the table, with one the random walk.
+      foreach seed : ['', '1', '2']
+        contract_tests += {'name': 'replug' + (seed == '' ? '' : '_' + seed), 'prog': 'contract/replug.py',
+                           'args': seed == '' ? [] : [seed], 'bins': devices, 'timeout': 120}
+      endforeach
+    endif
     if not bundled # these need a touch panel, a pen, a touchpad or a named monitor
       input_tables += ['touch', 'panels', 'games', 'travels', 'drags', 'settings', 'triggers', 'gestures', 'follow_1', 'follow_2', 'follow_3', 'follow_4']
     endif
