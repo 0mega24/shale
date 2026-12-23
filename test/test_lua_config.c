@@ -583,6 +583,11 @@ static void test_long_monitor_identity_matches_itself(void) {
 		m->output = NULL;
 		CHECK(shale_monitor_matches_name(m, identity));
 
+		for (struct shale_desktop *d = m->desk_head, *next; d != NULL; d = next) {
+			next = d->next;
+			free(d);
+		}
+		free(m);
 		server.mon_head = NULL;
 		teardown_server(&server);
 	}
