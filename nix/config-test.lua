@@ -5,8 +5,11 @@ rule("firefox:*:*", {
 })
 rule("mpv", {
   ["blur_xray"] = "auto",
+  ["position"] = "-20,100%",
+  ["size"] = "640x50%",
   ["state"] = "floating"
 })
+plugin("focus", {})
 plugin("overruled", {})
 plugin("smart_gaps", {
   ["gap"] = 12

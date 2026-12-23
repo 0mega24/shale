@@ -658,7 +658,10 @@ static struct ipc_response exec_node(struct shale_server *server,
 			if (target == NULL || target->client == NULL) {
 				return resp_err("no matching node");
 			}
-			shale_toplevel_close(target->client);
+			if (!shale_toplevel_close(target->client)) {
+				return resp_err("the window is locked: node -g locked=off unlocks "
+						"it, node -k kills it");
+			}
 			break;
 		case NACT_KILL: {
 			if (target == NULL || target->client == NULL) {
@@ -1706,6 +1709,7 @@ static struct ipc_response exec_scratchpad(struct shale_server *server,
 		return resp_ok(NULL);
 	case SCRATCH_CLOSE: {
 		struct shale_scratchpad_entry *entry, *tmp;
+		bool refused = false;
 		wl_list_for_each_safe(entry, tmp, &server->scratchpad.entries, link) {
 			bool match;
 			if (cmd->has_profile) {
@@ -1715,9 +1719,13 @@ static struct ipc_response exec_scratchpad(struct shale_server *server,
 				    server->seat->keyboard_state.focused_surface;
 				match = shale_toplevel_surface(entry->toplevel) == focused;
 			}
-			if (match) {
-				shale_toplevel_close(entry->toplevel);
+			if (match && !shale_toplevel_close(entry->toplevel)) {
+				refused = true;
 			}
+		}
+		if (refused) {
+			return resp_err("the scratchpad window is locked: promote it, then unlock "
+					"or kill it");
 		}
 		return resp_ok(NULL);
 	}
