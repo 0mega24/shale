@@ -141,6 +141,15 @@ static yyjson_mut_val *box_value(yyjson_mut_doc *doc, const struct wlr_box *box)
 	return object;
 }
 
+static yyjson_mut_val *vrr_value(yyjson_mut_doc *doc, const struct shale_vrr_state *vrr) {
+	yyjson_mut_val *object = yyjson_mut_obj(doc);
+	yyjson_mut_obj_add_bool(doc, object, "supported", vrr->supported);
+	yyjson_mut_obj_add_str(doc, object, "setting",
+			       ipc_name_of(ipc_vrr_settings, (int)vrr->setting, "off"));
+	yyjson_mut_obj_add_bool(doc, object, "active", vrr->active);
+	return object;
+}
+
 static yyjson_mut_val *flags_value(yyjson_mut_doc *doc, const struct ipc_name *words,
 				   unsigned int flags) {
 	yyjson_mut_val *list = yyjson_mut_arr(doc);
@@ -185,6 +194,8 @@ static yyjson_mut_val *field_value(yyjson_mut_doc *doc, const struct shale_event
 	case SHALE_FIELD_TRANSFORM:
 		return yyjson_mut_str(
 		    doc, shale_output_transform_name(*(const enum wl_output_transform *)at));
+	case SHALE_FIELD_VRR:
+		return vrr_value(doc, at);
 	case SHALE_FIELD_WORD:
 		return yyjson_mut_str(doc, ipc_name_of(field->words, *(const int *)at, ""));
 	case SHALE_FIELD_FLAGS:

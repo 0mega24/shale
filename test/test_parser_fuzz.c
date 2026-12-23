@@ -25,7 +25,7 @@ static const char *const commands[] = {
     "desktop ^2/3 -f next -s DP-1/web -l monocle",
     "workspace focused/^1 --add-void DP-1/web",
     "monitor DP-1 -f -n desk --primary",
-    "monitor --mode 1920x1080@59.94Hz --scale 1.5 --pos -1920,0 --transform 90",
+    "monitor --mode 1920x1080@59.94Hz --scale 1.5 --pos -1920,0 --transform 90 --vrr on",
     "monitor DEL:U2720Q:ABC123 --enabled false --mirror off --mirror HDMI-A-1",
     "group -a work -a mail",
     "query -N -D -M -T -H -S -G --windows --effects --perf --blur --json",

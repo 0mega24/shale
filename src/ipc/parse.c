@@ -633,6 +633,14 @@ static bool parse_monitor(int argc, char **argv, struct ipc_monitor_command *out
 			act->kind = MACT_TRANSFORM;
 			act->transform = transform;
 			i++;
+		} else if (strcmp(a, "--vrr") == 0) {
+			i++;
+			if (i >= argc || !ipc_value_of(ipc_vrr_settings, argv[i], &act->vrr)) {
+				snprintf(err, errlen, "--vrr requires off, on or fullscreen");
+				return false;
+			}
+			act->kind = MACT_VRR;
+			i++;
 		} else if (strcmp(a, "--enabled") == 0) {
 			i++;
 			if (i >= argc ||

@@ -60,6 +60,21 @@ static void apply_layout_head(struct shale_server *server,
 	}
 }
 
+/* A client gives every value back, also the one it did not touch: only another one is a setting. */
+static void take_vrr(struct shale_server *server,
+		     const struct wlr_output_configuration_head_v1 *head) {
+	struct shale_output *output = shale_output_from_wlr(server, head->state.output);
+	bool on = head->state.adaptive_sync_enabled;
+	if (output == NULL || !head->state.enabled || on == shale_vrr_is_active(output)) {
+		return;
+	}
+	if (on && !output->wlr_output->adaptive_sync_supported) {
+		shale_log_warn("output %s has no variable refresh rate", output->wlr_output->name);
+		return;
+	}
+	shale_vrr_set(output, on ? SHALE_VRR_ON : SHALE_VRR_OFF);
+}
+
 static bool commit_configuration(struct shale_server *server,
 				 struct wlr_output_configuration_v1 *config, bool test_only) {
 	if (server->backend == NULL) {
@@ -104,7 +119,18 @@ static bool commit_configuration(struct shale_server *server,
 		return false;
 	}
 
-	bool ok = shale_output_commit_states(server, states, states_len, test_only);
+	/* The change of the refresh rate goes with the next frame, so that a mode never fails with
+	 * it. A test tells whether the screen has a variable one at all. */
+	bool possible = true;
+	for (size_t i = 0; i < states_len; i++) {
+		struct wlr_output_state *state = &states[i].base;
+		possible &=
+		    !state->adaptive_sync_enabled || states[i].output->adaptive_sync_supported ||
+		    states[i].output->adaptive_sync_status != WLR_OUTPUT_ADAPTIVE_SYNC_DISABLED;
+		state->committed &= ~(uint32_t)WLR_OUTPUT_STATE_ADAPTIVE_SYNC_ENABLED;
+	}
+	bool ok = (possible || !test_only) &&
+		  shale_output_commit_states(server, states, states_len, test_only);
 	free(states);
 	if (!ok || test_only) {
 		return ok;
@@ -120,6 +146,10 @@ static bool commit_configuration(struct shale_server *server,
 			}
 			apply_layout_head(server, head);
 		}
+	}
+	struct wlr_output_configuration_head_v1 *head;
+	wl_list_for_each(head, &config->heads, link) {
+		take_vrr(server, head);
 	}
 	shale_mirror_overlap_reconcile(server);
 	return true;

@@ -42,7 +42,8 @@ monitor("DEL:U2720Q:ABC123", {
     0,
     -1440
   },
-  ["scale"] = 1.5
+  ["scale"] = 1.5,
+  ["vrr"] = "fullscreen"
 })
 workspace("2", {
   "desk"

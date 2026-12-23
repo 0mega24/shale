@@ -948,6 +948,12 @@ struct shale_layer_surface {
 	struct wl_listener destroy;
 };
 
+enum shale_vrr {
+	SHALE_VRR_OFF,
+	SHALE_VRR_ON,
+	SHALE_VRR_FULLSCREEN, /* while a fullscreen window is on the screen */
+};
+
 struct shale_output {
 	struct wl_list link;
 	struct shale_server *server;
@@ -1017,6 +1023,10 @@ struct shale_output {
 
 	/* The mode that a dark output gets when it wakes. Without a width there is none. */
 	int wake_width, wake_height, wake_refresh_mhz;
+
+	enum shale_vrr vrr; /* the setting */
+	bool vrr_wanted;    /* at the last frame */
+	bool vrr_refused;   /* no new try until the setting, the mode or vrr_wanted changes */
 };
 
 struct shale_output_config {
@@ -1026,6 +1036,8 @@ struct shale_output_config {
 	double scale;
 	bool has_transform;
 	enum wl_output_transform transform;
+	bool has_vrr;
+	enum shale_vrr vrr;
 	bool has_enabled;
 	bool enabled;
 	bool has_position;
@@ -1262,6 +1274,22 @@ struct shale_output *shale_output_resolve(struct shale_server *server,
 					  const struct ipc_selector *sel);
 bool shale_output_transform_parse(const char *value, enum wl_output_transform *transform);
 const char *shale_output_transform_name(enum wl_output_transform transform);
+
+/* src/vrr.c */
+struct shale_vrr_state {
+	bool supported, active;
+	uint8_t setting; /* enum shale_vrr: a part of a stream record can have no padding */
+};
+_Static_assert(sizeof(struct shale_vrr_state) == 3, "padding");
+/* All zero for NULL. */
+struct shale_vrr_state shale_vrr_get_state(const struct shale_output *output);
+bool shale_vrr_is_active(const struct shale_output *output);
+/* The next frame changes the rate. */
+bool shale_vrr_update(struct shale_output *output);
+/* The commit of a frame, with the change. When the screen refuses that, without it. */
+bool shale_vrr_commit(struct shale_output *output, struct wlr_output_state *state);
+void shale_vrr_set(struct shale_output *output, enum shale_vrr setting);
+
 bool shale_fx_scene_init(struct shale_server *server);
 struct wlr_scene_tree *shale_fx_layer(struct shale_server *server, enum shale_fx_layer layer);
 void shale_fx_blur_configure(struct shale_server *server);
@@ -1476,6 +1504,7 @@ enum shale_monitor_profile_field {
 	MON_PROFILE_MODE,
 	MON_PROFILE_SCALE,
 	MON_PROFILE_TRANSFORM,
+	MON_PROFILE_VRR,
 	MON_PROFILE_ENABLED,
 	MON_PROFILE_NAME,
 	MON_PROFILE_CONFIG,
@@ -1486,6 +1515,7 @@ struct shale_monitor_profile_value {
 	int width, height, refresh_mhz;
 	double scale;
 	enum wl_output_transform transform;
+	enum shale_vrr vrr;
 	bool enabled;
 	char str[128];
 	char key[128];

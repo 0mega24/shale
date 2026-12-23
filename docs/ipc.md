@@ -160,6 +160,7 @@ focused or removed.
 | `--scale` | `FACTOR` | set output scale |
 | `--pos` | `X,Y` | set output position in the layout; its floating windows keep their place on it |
 | `--transform` | `VALUE` | set `normal`/`0`, `90`, `180`, `270`, `flipped`, `flipped-90`, `flipped-180`, or `flipped-270` |
+| `--vrr` | `off\|on\|fullscreen` | variable refresh rate: never (default), always, or only while a fullscreen window is on this monitor. See the notes below |
 | `--enabled` | `true\|false` | enable or disable the physical output |
 | `--primary` | | make this monitor primary: stored as `monitor.primary` by EDID identity, so it survives reconnects. The primary hosts the lock prompt and is what shells should treat as the main screen |
 | `--mirror` | `SRC_SEL\|off` | clone `SRC_SEL` onto this output. The mirror leaves the logical layout (its desktops migrate as on disconnect, its layer surfaces are closed and its `wl_output` is withdrawn, so clients see one screen) and shows the source's frames letterboxed to its own mode. `off` restores it as a normal monitor. While locked a mirror stays black until the source has presented its lock-covered frame |
@@ -168,6 +169,12 @@ focused or removed.
   `--enabled false` goes with no other flag.
 - A screen that idle or an output-power client switched off is not disabled: it takes each change and stays dark. A new
   mode shows when it wakes, the rest at once.
+- With `--vrr fullscreen` the rate is fixed while the monitor is locked, has the Overview open or is a mirror, and for a
+  window that only hangs over from another monitor. Without support, `on` and `fullscreen` fail with `<CONNECTOR> has no
+  variable refresh rate`. When the screen refuses the change, it keeps the rate that it has. The log says so once, and the
+  next try comes with another setting or mode, or when a fullscreen window comes or goes.
+- A tool of wlr-output-management that turns adaptive sync on or off sets `on` or `off`. One that only changes something
+  else leaves `fullscreen` as it is.
 - A disabled output and a mirror keep their name, desktops and windows, and are found by name, connector or identity. When
   another monitor takes the name in the meantime, the name is of that one.
 - A focus on a monitor without an output (a section that waits for its screen) fails with `monitor has no output`, and so does one on its
@@ -455,7 +462,8 @@ An array of these. A disabled output is not in it. A monitor that lost its outpu
   "scale": 1.0000,
   "enabled": true,
   "rectangle": {"x": 0, "y": 0, "width": 3840, "height": 2160},
-  "content_rectangle": {"x": 0, "y": 0, "width": 3840, "height": 2160}
+  "content_rectangle": {"x": 0, "y": 0, "width": 3840, "height": 2160},
+  "vrr": {"supported": true, "setting": "fullscreen", "active": false}
 }
 ```
 

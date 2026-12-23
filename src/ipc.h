@@ -139,6 +139,7 @@ enum ipc_monitor_action_kind {
 	MACT_SCALE,
 	MACT_POS,
 	MACT_TRANSFORM,
+	MACT_VRR,
 	MACT_ENABLED,
 	MACT_PRIMARY,
 	MACT_MIRROR,
@@ -151,6 +152,7 @@ struct ipc_monitor_action {
 	double scale;
 	int x, y;
 	int transform;
+	int vrr;
 	bool enabled;
 };
 
@@ -319,6 +321,7 @@ extern const struct ipc_name ipc_layers[];
 extern const struct ipc_name ipc_node_flags[];
 extern const struct ipc_name ipc_dirs[];
 extern const struct ipc_name ipc_layouts[];
+extern const struct ipc_name ipc_vrr_settings[];
 extern const struct ipc_name ipc_filters[];
 extern const struct ipc_name ipc_event_types[];
 

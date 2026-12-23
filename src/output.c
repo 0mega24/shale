@@ -276,6 +276,10 @@ static bool commit_enabled(struct shale_output *output, bool enabled, bool with_
 			 &(struct shale_output_config){.width = output->wake_width,
 						       .height = output->wake_height,
 						       .refresh_mhz = output->wake_refresh_mhz});
+		if (output->wlr_output->adaptive_sync_supported && shale_vrr_is_active(output)) {
+			/* The mode could fail with it. The next frame gets it back. */
+			wlr_output_state_set_adaptive_sync_enabled(&state, false);
+		}
 	}
 	bool ok = wlr_output_commit_state(output->wlr_output, &state);
 	wlr_output_state_finish(&state);
@@ -548,6 +552,24 @@ static void keep_mode(struct shale_output *output, const struct wlr_output_state
 	}
 }
 
+/* A mode is worth more than a variable refresh rate. The next frame tries to get that again. */
+static bool test_states(struct shale_server *server, struct wlr_backend_output_state *states,
+			size_t count) {
+	if (wlr_backend_test(server->backend, states, count)) {
+		return true;
+	}
+	bool changed = false;
+	for (size_t i = 0; i < count; i++) {
+		const struct shale_output *output = shale_output_from_wlr(server, states[i].output);
+		if (output != NULL && output->wlr_output->adaptive_sync_supported &&
+		    shale_vrr_is_active(output)) {
+			wlr_output_state_set_adaptive_sync_enabled(&states[i].base, false);
+			changed = true;
+		}
+	}
+	return changed && wlr_backend_test(server->backend, states, count);
+}
+
 /* wlroots takes a scale and a transform for a dark output, but a mode only together with the power.
  * So the test has both, and the mode waits until the output wakes. */
 bool shale_output_commit_states(struct shale_server *server,
@@ -563,7 +585,7 @@ bool shale_output_commit_states(struct shale_server *server,
 			wlr_output_state_set_enabled(state, true);
 		}
 	}
-	if (server->backend == NULL || !wlr_backend_test(server->backend, states, count)) {
+	if (server->backend == NULL || !test_states(server, states, count)) {
 		return false;
 	}
 	if (test_only) {
@@ -572,14 +594,15 @@ bool shale_output_commit_states(struct shale_server *server,
 	for (size_t i = 0; i < count; i++) {
 		struct wlr_output_state *state = &states[i].base;
 		struct shale_output *output = shale_output_from_wlr(server, states[i].output);
+		if (output != NULL && (state->committed & WLR_OUTPUT_STATE_MODE) != 0) {
+			output->vrr_refused = false;
+		}
 		if (!stays_dark(output, state)) {
 			continue;
 		}
 		if ((state->committed & WLR_OUTPUT_STATE_MODE) != 0) {
 			keep_mode(output, state);
 		}
-		/* shortcut: adaptive sync is dropped here, keep it too when shale has a setting for
-		 * it. */
 		state->committed &= ~(uint32_t)(WLR_OUTPUT_STATE_ENABLED | WLR_OUTPUT_STATE_MODE |
 						WLR_OUTPUT_STATE_ADAPTIVE_SYNC_ENABLED);
 	}
@@ -680,6 +703,11 @@ bool shale_output_configure_many(struct shale_server *server, struct shale_outpu
 			}
 		}
 	}
+	for (size_t i = 0; i < count; i++) {
+		if (configs[i].has_vrr) {
+			shale_vrr_set(outputs[i], configs[i].vrr);
+		}
+	}
 	shale_mirror_overlap_reconcile(server);
 	return true;
 }
@@ -758,7 +786,8 @@ static bool wants_tearing(struct shale_output *output) {
 	return false;
 }
 static bool commit_scene(struct shale_output *output) {
-	if (!wants_tearing(output) || !wlr_backend_is_drm(output->wlr_output->backend)) {
+	bool tears = wants_tearing(output) && wlr_backend_is_drm(output->wlr_output->backend);
+	if (!tears && !shale_vrr_update(output)) {
 		return wlr_scene_output_commit(output->scene_output, NULL);
 	}
 	if (!wlr_scene_output_needs_frame(output->scene_output)) {
@@ -768,14 +797,14 @@ static bool commit_scene(struct shale_output *output) {
 	wlr_output_state_init(&state);
 	bool ok = wlr_scene_output_build_state(output->scene_output, &state, NULL);
 	if (ok) {
-		state.tearing_page_flip = true;
-		if (!wlr_output_test_state(output->wlr_output, &state)) {
+		state.tearing_page_flip = tears;
+		if (tears && !wlr_output_test_state(output->wlr_output, &state)) {
 			state.tearing_page_flip = false;
 		}
-		ok = wlr_output_commit_state(output->wlr_output, &state);
+		ok = shale_vrr_commit(output, &state);
 		if (!ok && state.tearing_page_flip) {
 			state.tearing_page_flip = false;
-			ok = wlr_output_commit_state(output->wlr_output, &state);
+			ok = shale_vrr_commit(output, &state);
 		}
 	}
 	wlr_output_state_finish(&state);
