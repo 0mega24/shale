@@ -534,7 +534,7 @@ void shale_focus_toplevel(struct shale_toplevel *toplevel, struct wlr_surface *s
 	shale_desktop_note_focus(server, toplevel);
 	shale_pointer_follow(server, false);
 
-	shale_scratchpad_blur(server, prev_surface, root_surface);
+	shale_scratchpad_hide_others(server, toplevel);
 
 	shale_scene_restack(server);
 	/* Pointer and protocol focus must notify workspace bars too, rather
@@ -1479,11 +1479,7 @@ static void server_cursor_button(struct wl_listener *listener, void *data) {
 	struct shale_toplevel *toplevel =
 	    shale_window_at(server, server->cursor->x, server->cursor->y, &surface, &sx, &sy);
 	if (toplevel == NULL) {
-		struct shale_monitor *m =
-		    shale_monitor_at(server, server->cursor->x, server->cursor->y);
-		if (m != NULL) {
-			shale_monitor_focus(server, m);
-		}
+		shale_monitor_press(server, server->cursor->x, server->cursor->y);
 	}
 
 	uint32_t mods = 0;
