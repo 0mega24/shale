@@ -716,7 +716,7 @@ static void output_frame(struct wl_listener *listener, void *data) {
 		struct timespec now;
 		clock_gettime(CLOCK_MONOTONIC, &now);
 		wlr_scene_output_send_frame_done(output->scene_output, &now);
-		shale_overview_send_frame_done(output, &now);
+		shale_overview_send_frame_done(output);
 		shale_capture_answer_waiting(output->server);
 		if (animation_active) {
 			wlr_output_schedule_frame(output->wlr_output);

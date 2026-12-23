@@ -366,6 +366,7 @@ Shale-extension namespaces:
 | `scratchpad.*`, `scratch.*` | `spawn_command`, `default`, `profile_<NAME>`; `width_ratio`, `height_ratio` |
 | `easymotion.*` | `keys`, `font`, `font_file`, `font_size`, `padding_x`, `padding_y`, `min_width`, `min_height`, `corner_radius`, `border_width`, `background_color`, `border_color`, `text_color` |
 | `overview.*` | `mode`, `filter`, `layout`, `action`, `animation`, `blur`, `focus_follows_mouse`, `switch_release_key`, `outer_gap`, `inner_gap`, `section_gap`, `section_label_height`, `min_preview_short_edge`, `max_preview_scale`, `dim_color`, `selection_color`, `selection_width`, `workspace_gap`, `workspace_strip_height`, `workspace_background_color` |
+| `preview.*` | `max_fps` |
 | `layout.*` | `min_window_width`, `min_window_height`, `min_window_width_ratio`, `min_window_height_ratio` |
 | `navigation.*` | `cross_monitor` |
 | `session.*` | `vt_switching` |
@@ -525,7 +526,8 @@ across the complete output layout; repeated invocations cycle and releasing
 `overview.switch_release_key` commits. Opening and closing interpolate retained
 multi-buffer cards between source and target boxes using
 `overview.animation` (default `skippy`) without resizing clients. Source commits
-are coalesced to one retained-preview refresh per output frame.
+are coalesced to one retained-preview refresh per output frame. The card of a
+window on a hidden desktop moves too, at most `preview.max_fps` times a second.
 
 `workspaces` mode is the experimental workspace carousel. It renders every desktop,
 including empty desktops, as an aspect-correct miniature on its owning monitor.

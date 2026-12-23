@@ -267,6 +267,10 @@ config({
     -- number: Fraction of each monitor reserved for its workspace strip
     ["overview.workspace_strip_height"] = 0.30,
 
+    -- preview
+    -- integer: Frames per second of a hidden window whose card the Overview shows (1 to 1000). A recording of the window has no such limit
+    ["preview.max_fps"] = 30,
+
     -- render
     -- boolean: Let fullscreen tearing hints request asynchronous commits
     ["render.allow_tearing"] = false,

@@ -2477,7 +2477,7 @@ static void schedule_waiting_surface(struct wlr_scene_buffer *buffer, int sx, in
 void shale_capture_answer_waiting(struct shale_server *server) {
 	struct shale_toplevel *toplevel;
 	wl_list_for_each(toplevel, &server->capture_toplevels, capture_link) {
-		if (toplevel->capture_sessions == 0 || toplevel->image_capture_scene == NULL) {
+		if (toplevel->demand == 0 || toplevel->image_capture_scene == NULL) {
 			continue;
 		}
 		struct wlr_scene_output *capture;

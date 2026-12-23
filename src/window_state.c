@@ -27,6 +27,13 @@ void shale_toplevel_set_minimized(struct shale_toplevel *top, bool minimized) {
 	shale_overview_request_rebuild(s);
 	shale_output_schedule_all_frames(s);
 }
+/* A hidden window draws while somebody asks for it. Each asker adds 1, and takes it back at its
+ * end. */
+void shale_toplevel_demand(struct shale_toplevel *top, int change) {
+	top->demand += change;
+	shale_events_mark_window(top);
+	shale_output_schedule_all_frames(top->server);
+}
 bool shale_toplevel_update_window_state(struct shale_toplevel *top) {
 	if (!top->node) {
 		return false;
@@ -56,8 +63,7 @@ bool shale_toplevel_update_window_state(struct shale_toplevel *top) {
 			changed = true;
 		}
 		bool hidden = top->minimized || !top->scene_tree->node.enabled;
-		bool suspended =
-		    top->server->session_locked || (hidden && top->capture_sessions == 0);
+		bool suspended = top->server->session_locked || (hidden && top->demand == 0);
 		if (suspended != top->last_suspended) {
 			top->last_suspended = suspended;
 			wlr_xdg_toplevel_set_suspended(top->xdg_toplevel, suspended);
