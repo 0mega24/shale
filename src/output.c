@@ -61,24 +61,6 @@ void shale_output_identity_string(const struct wlr_output *output, char *out, si
 	snprintf(out, outlen, "%s:%s:%s", id.make, id.model, id.serial);
 }
 
-static void emit_monitor_hotplug(struct shale_server *server, enum shale_event_type type,
-				 struct wlr_output *wlr_output, uint32_t monitor_id) {
-	struct shale_event e = {0};
-	e.type = type;
-	e.monitor_id = monitor_id;
-	shale_output_identity_string(wlr_output, e.str_val, sizeof(e.str_val));
-	shale_ipc_emit(server, &e);
-}
-
-static void emit_cached_monitor_disconnect(struct shale_server *server,
-					   struct shale_monitor *monitor) {
-	struct shale_event e = {0};
-	e.type = EVENT_MONITOR_DISCONNECT;
-	e.monitor_id = monitor->id;
-	shale_monitor_identity_string(monitor, e.str_val, sizeof(e.str_val));
-	shale_ipc_emit(server, &e);
-}
-
 bool shale_output_transform_parse(const char *value, enum wl_output_transform *transform) {
 	static const struct {
 		const char *name;
@@ -173,7 +155,6 @@ void shale_output_reconcile_session_resume(struct shale_server *server) {
 				       "return; applying "
 				       "disconnect policy",
 				       monitor->identity);
-			emit_cached_monitor_disconnect(server, monitor);
 			shale_monitor_unbind_output(server, monitor);
 		}
 		monitor = next;
@@ -1026,8 +1007,6 @@ static void output_destroy(struct wl_listener *listener, void *data) {
 			shale_log_debug("output %s suspended; preserving monitor %s",
 					output->wlr_output->name, monitor->identity);
 		} else {
-			emit_monitor_hotplug(output->server, EVENT_MONITOR_DISCONNECT,
-					     output->wlr_output, monitor->id);
 			shale_monitor_unbind_output(output->server, monitor);
 		}
 		output->monitor = NULL;
@@ -1146,10 +1125,7 @@ static void server_new_output(struct wl_listener *listener, void *data) {
 	shale_layer_configure_all(server);
 	shale_tree_relayout_monitor(server, output->monitor);
 	shale_session_lock_output_update(output);
-	if (output->monitor != NULL && !output->monitor_resumed) {
-		emit_monitor_hotplug(server, EVENT_MONITOR_CONNECT, wlr_output,
-				     output->monitor->id);
-	} else if (output->monitor != NULL) {
+	if (output->monitor != NULL && output->monitor_resumed) {
 		shale_log_debug("output %s resumed on preserved monitor %s", wlr_output->name,
 				output->monitor->identity);
 	}

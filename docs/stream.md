@@ -13,7 +13,7 @@ leaves the first one alone. A file that a crash left behind is replaced.
 
 ## Messages
 
-`shalec watch` prints the state and each change until shale ends. It exits with 1 when shale refused it.
+`shalec watch` prints the state and each change until shale ends. It exits with 1 when shale refused it or the connection broke.
 
 One JSON object on each line, in valid UTF-8. An invalid byte in a title becomes U+FFFD, and a text is cut
 at 2048 bytes. This is a whole exchange on one screen, and `test/contract/stream_example.py` replays it.
@@ -71,7 +71,7 @@ shale:  {"type":"patch","revision":4,"screens":{"2":{"id":2,"identity":"unknown:
 ## Commands
 
 `do` runs a command and answers with `done`. `args` are the words of `shalec`, 1 to 64 of them
-([ipc](ipc.md)). `subscribe` does not work here. A client that sends no `watch` gets the answers and no state.
+([ipc](ipc.md)). A client that sends no `watch` gets the answers and no state.
 
 - A number that names a window is the `id` of the window, not its `node`. A command for `node` does not reach
   a window in the scratchpad, `scratchpad` does.

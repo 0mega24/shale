@@ -206,7 +206,7 @@ static void dispatch_action(struct shale_server *server, const char *tmpl, uint3
 		shale_log_error("overview action parse failed: %s", err);
 		return;
 	}
-	struct ipc_response response = ipc_exec(server, &command, NULL);
+	struct ipc_response response = ipc_exec(server, &command);
 	if (response.status != IPC_OK) {
 		shale_log_error("overview action failed: %s",
 				response.payload != NULL ? response.payload : "error");

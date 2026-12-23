@@ -164,6 +164,8 @@ def focus():
             while ended() == before:  # no event tells of a file
                 assert time.monotonic() < last, 'nothing tells of the end'
                 time.sleep(0.01)
+            session.ipc('query', '-M')  # the stream has it before this answer
+            session.poll()
 
         def edit():
             init.write_text(init.read_text() + '-- changed\n')

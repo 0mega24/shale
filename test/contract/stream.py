@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """What one step changes in the event stream: exactly these fields of these objects. A command goes over the
-stream too, and its answer comes when the client has the whole change. A `box`, an `area`, a `stack`, a `node` and an
-`identifier` are left out, because the random walk compares them."""
+stream too, and its answer comes when the client has the whole change. A `stack`, a `node` and an `identifier` are left
+out, because the random walk compares them. So are the boxes in ROWS, not in the other tables."""
 import signal
 import sys
 from pathlib import Path
@@ -71,6 +71,8 @@ ROWS = [
     ('node {b} -f', {'focus': {'window': 'b'}}),
     ('scratchpad demote', {'b': SCRATCH, 'focus': {'window': 'a'}}),
     ('desktop one -l monocle', {'one': {'layout': 'monocle'}}),
+    ('desktop one -l next', {'one': {'layout': 'tiled'}}),
+    ('desktop one -l prev', {'one': {'layout': 'monocle'}}),
     ('monitor HEADLESS-2 -n far', {'right': {'name': 'far'}}),
     ('config zoom.max 4', {}),
     ('monitor far --zoom 2.5', {'right': {'zoom': 2.5}}),
@@ -105,10 +107,86 @@ STACKS = [
     ('node {b} -g hidden=off', 'a b c'), ('node {c} -f', 'a b c'), ('scratchpad demote', 'a b'),
     ('scratchpad toggle', 'c a b'), ('scratchpad toggle', 'a b'), ('desktop two -f', ''), ('desktop one -f', 'a b'),
 ]
-LEFT_OUT = ('box', 'area', 'stack', 'node', 'id', 'identifier')
+LEFT_OUT = ('stack', 'node', 'id', 'identifier')
 
 
-def state(stream):
+def box(x, y, width, height):
+    return {'x': x, 'y': y, 'width': width, 'height': height}
+
+
+def place(*whole, area=None, **more):
+    return {'box': box(*whole), 'area': box(*(area or whole)), **more}
+
+
+def loads(count):
+    return {'session': {'config': {'loads': count, 'errors': [], 'error_count': 0}}}
+
+
+# The next two tables have the boxes too, and each step with a change is one patch, any other one none.
+FILES = {'scaled': '''monitor("unknown:unknown:HEADLESS-1", {pos = {0, 0}, scale = 2})
+config_for("unknown:unknown:HEADLESS-1", "underscan.left", 20)''',
+         'more': f'{CONFIG}config("border_width", 0) workspace("four", {{"HEADLESS-1"}})'}
+SECOND = {'identity': 'unknown:unknown:HEADLESS-2', 'connector': 'HEADLESS-2', 'name': 'HEADLESS-2', 'role': '',
+          'connected': True, 'primary': False, 'scale': 1.0, 'transform': 'normal', 'zoom': 1.0,
+          'vrr': {'supported': False, 'setting': 'off', 'active': False}}
+SCREENS = [  # one screen, no window
+    ('monitor HEADLESS-1 --mode 640x480', {'left': place(0, 0, 640, 480)}),
+    ('monitor HEADLESS-1 --mode 640x480', {}),
+    ('monitor HEADLESS-1 --scale 2 --transform 90', {'left': place(0, 0, 240, 320, scale=2.0, transform='90')}),
+    ('monitor HEADLESS-1 --mode 1280x960 --scale 4', {'left': {'scale': 4.0}}),  # it is as large as before
+    ('monitor HEADLESS-1 --mode 1280x720 --scale 1 --transform normal',
+     {'left': place(0, 0, 1280, 720, scale=1.0, transform='normal')}),
+    ('config underscan.top 17', {'left': {'area': box(0, 17, 1280, 703)}}),
+    ('config underscan.top 17', {}),
+    ('config border_width 5', {}),
+    ('config underscan.top 0', {'left': {'area': box(0, 0, 1280, 720)}}),
+    # The automatic place of a new screen follows the one on its left.
+    ('signal SIGUSR2', {'right': place(1280, 0, 1280, 720, **SECOND)}),
+    ('monitor HEADLESS-1 --mode 640x480', {'left': place(0, 0, 640, 480), 'right': place(640, 0, 1280, 720)}),
+    ('reload scaled', {'left': place(0, 0, 320, 240, area=(20, 0, 300, 240), scale=2.0), 'right': place(320, 0, 1280, 720),
+                       **loads(2)}),
+    ('reload scaled', loads(3)),
+    ('monitor HEADLESS-2 --pos 320,100', {'right': place(320, 100, 1280, 720)}),
+    # No workspace waits for it, so it leaves.
+    ('signal SIGHUP', {'right': None}),
+    ('signal SIGUSR2', {'right': place(320, 0, 1280, 720, **SECOND)}),
+]
+# What a command does to a window that the focus is not on: b, on a hidden workspace and on the other screen.
+SHOW_ONE = {'one': {'shown': True}, 'two': {'shown': False}, 'a': {'visible': True}, 'b': {'visible': False},
+            'focus': {'window': 'a', 'section': 'one'}}
+SHOW_TWO = {'one': {'shown': False}, 'two': {'shown': True}, 'a': {'visible': False}, 'b': {'visible': True},
+            'focus': {'window': 'b', 'section': 'two'}}
+AWAY = [  # no border: the client draws its width in steps of 8, and a floating window takes that
+    ('client open a', {'a': {'app_id': 'a', **OPENS, 'box': box(0, 0, 1280, 720)}, 'focus': {'window': 'a'}}),
+    ('client open b', {'b': {'app_id': 'b', **OPENS, 'box': box(640, 0, 640, 720)}, 'a': {'box': box(0, 0, 640, 720)},
+                       'focus': {'window': 'b'}}),
+    ('node {b} -t floating', {'b': {'mode': 'floating', 'box': box(320, 144, 640, 432)}, 'a': {'box': box(0, 0, 1280, 720)}}),
+    ('node {b} -d two', {'b': {'section': 'two', 'visible': False}, 'focus': {'window': 'a'}}),
+    ('node {b} -f', SHOW_TWO),
+    ('node {b} -t tiled', {'b': {'mode': 'tiled', 'box': box(0, 0, 1280, 720)}}),
+    ('desktop one -f', SHOW_ONE),
+    ('node {b} -f', SHOW_TWO),
+    ('desktop one -f', SHOW_ONE),
+    ('node {b} -g marked=on', {'b': {'flags': ['marked']}}),
+    ('node {b} -g marked=off', {'b': {'flags': []}}),
+    ('node {b} -t floating', {'b': {'mode': 'floating', 'box': box(320, 144, 640, 432)}}),
+    ('node {b} -v 5 5', {'b': {'box': box(325, 149, 640, 432)}}),
+    ('node {b} -z right 16 0', {'b': {'box': box(325, 149, 656, 432)}}),
+    ('node {b} -t tiled', {'b': {'mode': 'tiled'}}),  # its box comes when the workspace is shown
+    ('node {b} -d three', {'b': {'section': 'three', 'screen': 'right', 'visible': True, 'box': box(1280, 0, 1024, 576)}}),
+    ('node {b} -g marked=on', {'b': {'flags': ['marked']}}),
+    ('node {b} -g marked=off', {'b': {'flags': []}}),
+    ('node {b} -t floating', {'b': {'mode': 'floating', 'box': box(1536, 115, 512, 345)}}),
+    ('node {b} -v 5 5', {'b': {'box': box(1541, 120, 512, 345)}}),
+    ('node {b} -z right 16 0', {'b': {'box': box(1541, 120, 528, 345)}}),
+    ('client close b', {'b': None}),
+    ('reload more', {'four': {'name': 'four', 'workspace': 'four', 'screen': 'left', 'order': 2, 'layout': 'tiled',
+                              'shown': False}, 'workspace four': {'name': 'four'}, **loads(2)}),
+    ('reload more', loads(3)),
+]
+
+
+def state(stream, boxes):
     """The objects of the stream by name, without what the table leaves out."""
     screens = {s['id']: {'HEADLESS-1': 'left', 'HEADLESS-2': 'right'}[s['connector']] for s in stream.screens.values()}
     sections = {s['id']: s['name'] for s in stream.sections.values()}
@@ -122,7 +200,7 @@ def state(stream):
 
     def named(value):
         return {key: names[key].get(field) if key in names else field for key, field in value.items()
-                if key not in LEFT_OUT}
+                if key not in LEFT_OUT and (boxes or key not in ('box', 'area'))}
     return {name: named(value) for name, value in (objects | {'focus': stream.focus, 'session': stream.session}).items()}
 
 
@@ -147,6 +225,34 @@ def check_stacks(session, stream, client):
         assert names == want, f'{step}: {names}, not {want}'
 
 
+def check(session, rows, boxes=False):
+    client = session.client()
+    stream = Stream(session)
+    stream.apply()
+    was, revision = state(stream, boxes), stream.revision
+    for step, want in rows:
+        ids = {w['app_id']: w['id'] for w in stream.windows.values()}
+        program, *words = step.format(**ids).split()
+        if program not in ('client', 'signal', 'reload'):
+            done = stream.do(program, *words)
+            assert done['ok'], (step, done)
+        else:
+            if program == 'client':
+                client(*words)
+            elif program == 'signal':  # SIGHUP takes the last screen away, SIGUSR2 brings one
+                session.signal(signal.Signals[words[0]])
+            else:
+                (session.path/'config/shale/init.lua').write_text(FILES[words[0]])
+                session.signal(signal.SIGUSR1)
+            session.query('--windows')  # its answer comes after the patches of the step
+            stream.catch_up()
+        now = state(stream, boxes)
+        assert change(was, now) == want, f'{step}: {change(was, now)}, not {want}'
+        if boxes or 'title' in words:
+            assert stream.revision == revision + bool(want), f'{step}: {stream.revision - revision} patches'
+        was, revision = now, stream.revision
+
+
 def main():
     # Also while a window moves or fades: one that hides leaves the stack at the start of its fade.
     for profile in ('none', 'default'):
@@ -154,28 +260,9 @@ def main():
             stream = Stream(session)
             stream.apply()
             check_stacks(session, stream, session.client())
-    with Session(CONFIG, WLR_HEADLESS_OUTPUTS='2') as session:
-        client = session.client()
-        stream = Stream(session)
-        stream.apply()
-        was, revision = state(stream), stream.revision
-        for step, want in ROWS:
-            ids = {w['app_id']: w['id'] for w in stream.windows.values()}
-            program, *words = step.format(**ids).split()
-            if program not in ('client', 'signal'):
-                done = stream.do(program, *words)
-                assert done['ok'], (step, done)
-            else:
-                if program == 'client':
-                    client(*words)
-                else:  # it takes the last screen away
-                    session.signal(signal.Signals[words[0]])
-                session.query('--windows')  # its answer comes after the patches of the step
-                stream.catch_up()
-            now = state(stream)
-            assert change(was, now) == want, f'{step}: {change(was, now)}, not {want}'
-            assert 'title' not in words or stream.revision == revision + 1, f'{step}: more than one patch'
-            was, revision = now, stream.revision
+    for config, screens, rows in ((CONFIG, '2', ROWS), ('', '1', SCREENS), (f'{CONFIG}config("border_width", 0)\n', '2', AWAY)):
+        with Session(config, WLR_HEADLESS_OUTPUTS=screens) as session:
+            check(session, rows, boxes=rows is not ROWS)
 
 
 main()

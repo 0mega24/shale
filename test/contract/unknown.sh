@@ -25,9 +25,6 @@ expect_fail "wm --bogus-flag" "$SHALEC_BIN" wm --bogus-flag
 EXPECT_FAIL_CONTAINS="unknown scratchpad verb"
 expect_fail "scratchpad bogus-verb" "$SHALEC_BIN" scratchpad bogus-verb
 
-EXPECT_FAIL_CONTAINS="unknown event type"
-expect_fail "subscribe bogus-event" "$SHALEC_BIN" subscribe bogus-event
-
 EXPECT_FAIL_CONTAINS="unknown subject"
 expect_fail "bogus-subject entirely" "$SHALEC_BIN" bogus-subject some args
 

@@ -30,13 +30,7 @@ print(*sorted(w["app_id"] + "@" + w["desktop"]["name"] + w["monitor"]["name"][-2
 	rd_side='workspace("s1", {"HEADLESS-2", "any"}) workspace("s2", {"HEADLESS-2", "any"})'
 	rd_123='for n in ("123"):gmatch(".") do workspace(n, {"HEADLESS-1"}) end '
 
-	# shale-xhc: a bar reads only "subscribe report".
-	>"$SUB_OUT"
-	"$SHALEC_BIN" subscribe report >"$SUB_OUT" 2>&1 &
-	SUB_PID=$!
-	subscribe_ready "$SUB_PID"
 	rd_reload "$rd_123$rd_side"
-	wait_until "reload_desktops: no report with the new workspaces" 3 grep -q '^report .*[a-zA-Z]1[a-zA-Z]2[a-zA-Z]3[mM].*s1.s2' "$SUB_OUT"
 	rd_client S HEADLESS-2/s2 "$CLIENT_LOG"
 	CLIENT_PID=$!
 	rd_client A HEADLESS-1/2 "$CLIENT_LOG2"
@@ -47,18 +41,7 @@ print(*sorted(w["app_id"] + "@" + w["desktop"]["name"] + w["monitor"]["name"][-2
 	"$SHALEC_BIN" node -t floating || fail "reload_desktops: float failed"
 	rd_is "start" "3: 1 2 3 / s1 s2 / A@2-1 F@3-1+* S@s2-2+"
 
-	# The layout changes are marks: the same lines send no report between them.
-	"$SHALEC_BIN" desktop -l monocle || fail "reload_desktops: monocle failed"
-	wait_until "reload_desktops: no report of monocle" 3 grep -q ':LM' "$SUB_OUT"
 	rd_reload "$rd_123$rd_side"
-	"$SHALEC_BIN" desktop -l tiled || fail "reload_desktops: tiled failed"
-	rd_tiled_again() {
-		tail -n 1 "$SUB_OUT" | grep -q ':LT'
-	}
-	wait_until "reload_desktops: no report of tiled" 3 rd_tiled_again
-	count_matches "$SUB_OUT" ':LM' 1 || fail "reload_desktops: the same lines sent a report: $(cat "$SUB_OUT")"
-	kill "$SUB_PID" 2>/dev/null
-	SUB_PID=""
 	rd_is "same lines" "3: 1 2 3 / s1 s2 / A@2-1 F@3-1+* S@s2-2+"
 
 	rd_321='for n in ("321"):gmatch(".") do workspace(n, {"HEADLESS-1", "any"}) end '

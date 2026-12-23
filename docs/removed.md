@@ -12,6 +12,30 @@ Before a pin bump, search the repos that use shale too:
 make docs-check USERS="../lattice ../dots"
 ```
 
+## 2026-12-23 `subscribe`, its events and the status line
+
+Last commit with them: 398f0c3.
+Lost: `shalec subscribe` sent events, as text or as JSON, and `report`, the status line of bspwm, which
+`wm -g` printed once. No event told the whole state, so a bar asked again after each one. The stream sends what an
+object is now, not what was done to it. So nothing tells of a swap of two windows as such, of the start and the end of
+a drag, or of a preselection.
+Use instead: `shalec watch`, or the socket of the [event stream](stream.md), and [`on()`](configuration-and-features.md#hooks)
+in the config.
+
+| Before | Now |
+|---|---|
+| `monitor_connect`, `monitor_disconnect`, `monitor_geometry`, `monitor_primary` | a screen: `connected`, `box`, `area`, `scale`, `transform`, `primary` |
+| `monitor_focus`, `desktop_focus`, `node_focus` | the focus: `screen`, `section`, `window` |
+| `desktop_layout` | a section: `layout` |
+| `node_add`, `node_remove`, `node_transfer`, `node_swap` | a window that comes, is `null`, or has another `section`, `screen` or `box` |
+| `node_geometry`, `node_state`, `node_flag`, `node_stack` | a window: `box`, `mode`, `fullscreen`, `flags`, `layer` |
+| `node_presel` | `query -T`: an empty leaf beside the window, with the `split_ratio` |
+| `config_reload_error`, `idle_state` | the session: `config`, `idle` |
+| `report`, `wm -g` | the sections of each screen by `order`, with `shown` and `layout`. One with windows has a window with its id |
+
+Config change: none. A bar or a script that runs `shalec subscribe` stops working: change it first.
+Names: `shalec subscribe` `ipc_event_types` `shale_ipc_emit` `shale_ipc_build_report` `EVENT_NODE_` `EVENT_CONFIG_RELOAD` `WM_GET_STATUS` `--get-status` `wm -g` `subscribe_ready` `config_reload_error` `node_transfer` `node_geometry` `monitor_geometry`
+
 ## 2026-12-23 Roles, groups and desktop lists
 
 Decision: roadmap.md, 2026-12-23. Last commit with them: 5ce8d4f.

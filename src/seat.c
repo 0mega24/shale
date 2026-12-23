@@ -27,16 +27,6 @@ enum shale_pointer_action {
 	POINTER_ACTION_RESIZE_CORNER,
 };
 
-static void emit_pointer_action(struct shale_server *server, struct shale_node *n,
-				const char *action) {
-	if (n == NULL) {
-		return;
-	}
-	struct shale_event e = shale_node_event(server, EVENT_POINTER_ACTION, n);
-	snprintf(e.str_val, sizeof(e.str_val), "%s", action);
-	shale_ipc_emit(server, &e);
-}
-
 void shale_tiled_move_preview_end(struct shale_server *server) {
 	server->tiled_move_target_node_id = 0;
 	server->tiled_move_target_desktop_id = 0;
@@ -403,6 +393,8 @@ void shale_keyboard_enter(struct shale_server *server, struct wlr_surface *surfa
 	struct wlr_seat *seat = server->seat;
 	struct wlr_xdg_popup *menu = open_menu(server);
 	struct wlr_surface *owner = menu != NULL ? shale_popup_owner(menu->base->surface) : NULL;
+	double dx = 0, dy = 0;
+	server->pointer_was_locked |= !shale_constraints_motion(server, &dx, &dy);
 	shale_events_mark(server, SHALE_EVENTS_FOCUS);
 	if (owner != NULL && owner != surface) {
 		wlr_seat_keyboard_end_grab(seat);
@@ -443,9 +435,6 @@ bool shale_toplevel_show_for_focus(struct shale_toplevel *toplevel) {
 	shale_scratchpad_show_family(toplevel);
 	shale_toplevel_set_minimized(toplevel, false);
 	shale_tree_set_flag(toplevel, NODE_FLAG_HIDDEN, false);
-	struct shale_event e = shale_node_event(server, EVENT_NODE_FLAG, toplevel->node);
-	snprintf(e.str_val, sizeof(e.str_val), "hidden");
-	shale_ipc_emit(server, &e);
 	return true;
 }
 
@@ -492,8 +481,6 @@ void shale_focus_toplevel(struct shale_toplevel *toplevel, struct wlr_surface *s
 		toplevel = modal;
 		surface = shale_toplevel_surface(modal);
 	}
-	struct shale_monitor *previous_monitor = shale_focused_monitor(server);
-	struct shale_desktop *previous_desktop = shale_focused_desktop(server);
 	struct shale_desktop *owner = shale_toplevel_desktop(toplevel);
 	/* Explicit focus may target an inactive workspace (IPC or a taskbar).
 	 * Make that workspace visible before delivering keyboard focus. */
@@ -544,25 +531,6 @@ void shale_focus_toplevel(struct shale_toplevel *toplevel, struct wlr_surface *s
 	shale_scratchpad_hide_others(server, toplevel);
 
 	shale_scene_restack(server);
-	/* Pointer and protocol focus must notify workspace bars too, rather
-	 * than relying on the IPC command dispatcher to publish the change. */
-	struct shale_monitor *monitor = shale_focused_monitor(server);
-	struct shale_desktop *desktop = shale_focused_desktop(server);
-	if (monitor != previous_monitor && monitor != NULL) {
-		struct shale_event e = {.type = EVENT_MONITOR_FOCUS, .monitor_id = monitor->id};
-		shale_ipc_emit(server, &e);
-	}
-	if (desktop != NULL && monitor != NULL &&
-	    (desktop != previous_desktop || monitor != previous_monitor)) {
-		struct shale_event e = {.type = EVENT_DESKTOP_FOCUS,
-					.monitor_id = monitor->id,
-					.desktop_id = desktop->id};
-		shale_ipc_emit(server, &e);
-	}
-	if (toplevel->node != NULL) {
-		struct shale_event e = shale_node_event(server, EVENT_NODE_FOCUS, toplevel->node);
-		shale_ipc_emit(server, &e);
-	}
 }
 
 /* By the picture on the screen. */
@@ -737,35 +705,6 @@ void shale_cursor_hide(struct shale_server *server) {
 
 void shale_reset_cursor_mode(struct shale_server *server) {
 	bool reset_drag_cursor = server->cursor_mode == SHALE_CURSOR_MOVE_TILED;
-	switch (server->cursor_mode) {
-	case SHALE_CURSOR_MOVE:
-	case SHALE_CURSOR_MOVE_TILED: {
-		struct shale_node *move_node = NULL;
-		if (server->grabbed_toplevel != NULL) {
-			move_node = server->grabbed_toplevel->node;
-		}
-		emit_pointer_action(server, move_node, "move_end");
-		break;
-	}
-	case SHALE_CURSOR_RESIZE: {
-		struct shale_node *resize_node = NULL;
-		if (server->grabbed_toplevel != NULL) {
-			resize_node = server->grabbed_toplevel->node;
-		}
-		emit_pointer_action(server, resize_node, "resize_end");
-		break;
-	}
-	case SHALE_CURSOR_RESIZE_TILED: {
-		struct shale_node *fence = server->resize_fence_h;
-		if (server->resize_fence_v != NULL) {
-			fence = server->resize_fence_v;
-		}
-		emit_pointer_action(server, fence, "resize_end");
-		break;
-	}
-	case SHALE_CURSOR_PASSTHROUGH:
-		break;
-	}
 	server->cursor_mode = SHALE_CURSOR_PASSTHROUGH;
 	server->grabbed_toplevel = NULL;
 	server->resize_fence_v = NULL;
@@ -956,6 +895,9 @@ void shale_focus_moved_toplevel(struct shale_server *server, struct shale_toplev
 void shale_pointer_enter(struct shale_server *server, struct wlr_surface *surface, double sx,
 			 double sy) {
 	struct wlr_seat_pointer_grab *grab = server->seat->pointer_state.grab;
+	if (surface != server->seat->pointer_state.focused_surface) {
+		server->pointer_was_locked = false;
+	}
 	if (surface == NULL) {
 		shale_xwayland_end_hold(server);
 		wlr_seat_pointer_notify_clear_focus(server->seat);
@@ -1123,12 +1065,16 @@ static void pointer_lookup(struct shale_server *server, bool press) {
 		shale_pointer_enter(server, shale_toplevel_surface(search.next), point.x, point.y);
 		return;
 	}
+	server->pointer_was_locked &= !press;
 	if (!server->pointer_rebase_due) {
 		return;
 	}
 	bool settles = search.next != NULL || (x11 && shale_xwayland_behind(server));
 	if (settles && search.focused_shown && !press) {
 		return;
+	}
+	if (x11 && server->pointer_was_locked && surface == focused) {
+		return; /* A game can still hold the pointer, and takes a point for a motion. */
 	}
 	server->pointer_rebase_due = settles;
 	/* The same surface gets no new enter, so tell it the new point. */
@@ -1314,6 +1260,7 @@ bool shale_cursor_mode_motion(struct shale_server *server, uint32_t time) {
 
 static void process_cursor_motion(struct shale_server *server, uint32_t time,
 				  struct shale_dpoint from) {
+	server->pointer_was_locked = false;
 	shale_zoom_follow(server);
 	shale_dnd_update(server);
 	shale_input_activity(server, server->seat);
@@ -1539,7 +1486,6 @@ static void server_cursor_button(struct wl_listener *listener, void *data) {
 					shale_tiled_move_preview_begin(server);
 					shale_cursor_set_xcursor(server, "grab");
 					wlr_seat_pointer_notify_clear_focus(server->seat);
-					emit_pointer_action(server, n, "move_begin");
 				}
 			} else {
 				bool corner = action == POINTER_ACTION_RESIZE_CORNER;
@@ -1596,11 +1542,6 @@ static void begin_interactive(enum shale_cursor_mode mode, struct shale_toplevel
 	server->cursor_mode = mode;
 	shale_gestures_cancel(server);
 	shale_constraints_release(server);
-	const char *action = "resize_begin";
-	if (mode == SHALE_CURSOR_MOVE) {
-		action = "move_begin";
-	}
-	emit_pointer_action(server, toplevel->node, action);
 
 	if (mode == SHALE_CURSOR_MOVE) {
 		server->grab_x = server->cursor->x - toplevel->node->rectangle.x;
@@ -1663,11 +1604,6 @@ void shale_begin_tiled_resize(struct shale_server *server, struct shale_node *n,
 	server->cursor_mode = SHALE_CURSOR_RESIZE_TILED;
 	shale_gestures_cancel(server);
 	shale_constraints_release(server);
-	struct shale_node *fence = server->resize_fence_h;
-	if (server->resize_fence_v != NULL) {
-		fence = server->resize_fence_v;
-	}
-	emit_pointer_action(server, fence, "resize_begin");
 	server->tiled_grab_x = server->cursor->x;
 	server->tiled_grab_y = server->cursor->y;
 }

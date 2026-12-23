@@ -39,7 +39,6 @@ static const char *const commands[] = {
     "overview open --mode expose --filter current-app --reverse --action node",
     "scratchpad toggle term",
     "lua gap 12 -f",
-    "subscribe node_focus node_add --json",
 };
 
 static const char *const selectors[] = {

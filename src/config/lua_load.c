@@ -284,14 +284,7 @@ bool shale_lua_reload(struct shale_server *server) {
 	}
 	server->config_loads++;
 	shale_events_mark(server, SHALE_EVENTS_SESSION);
-	if (server->config_errors.count == 0) {
-		return true;
-	}
-	struct shale_event event = {.type = EVENT_CONFIG_RELOAD_ERROR,
-				    .text = server->config_errors.text[0],
-				    .errors = &server->config_errors};
-	shale_ipc_emit(server, &event);
-	return false;
+	return server->config_errors.count == 0;
 }
 
 int shale_lua_check(const char *path) {

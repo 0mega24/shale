@@ -919,10 +919,6 @@ static bool parse_wm(int argc, char **argv, struct ipc_wm_command *out, char *er
 		out->verb = WM_QUIT;
 		return true;
 	}
-	if (flag_is(a, "-g", "--get-status")) {
-		out->verb = WM_GET_STATUS;
-		return true;
-	}
 	if (strcmp(a, "--bind") == 0) {
 		const char *usage =
 		    "--bind requires COMBO [--repeat-delay MS] [--repeat-interval MS] -- CMD...";
@@ -1137,27 +1133,6 @@ static bool parse_lua(int argc, char **argv, struct ipc_lua_command *out, char *
 	return true;
 }
 
-static bool parse_subscribe(int argc, char **argv, struct ipc_subscribe_command *out, char *err,
-			    size_t errlen) {
-	memset(out, 0, sizeof(*out));
-	for (int i = 0; i < argc; i++) {
-		if (strcmp(argv[i], "--json") == 0) {
-			out->json = true;
-			continue;
-		}
-		if (!ipc_value_of(ipc_event_types, argv[i], &(int){0})) {
-			snprintf(err, errlen, "unknown event type '%s'", argv[i]);
-			return false;
-		}
-		if (out->event_type_count >= IPC_MAX_EVENT_TYPES) {
-			snprintf(err, errlen, "too many event types");
-			return false;
-		}
-		snprintf(out->event_types[out->event_type_count++], 32, "%s", argv[i]);
-	}
-	return true;
-}
-
 bool ipc_parse(int argc, char **argv, struct ipc_command *out, char *errbuf, size_t errbuf_len) {
 	memset(out, 0, sizeof(*out));
 	if (argc < 1) {
@@ -1211,10 +1186,6 @@ bool ipc_parse(int argc, char **argv, struct ipc_command *out, char *errbuf, siz
 	if (strcmp(subj, "lua") == 0) {
 		out->subject = SUBJ_LUA;
 		return parse_lua(rargc, rargv, &out->u.lua, errbuf, errbuf_len);
-	}
-	if (strcmp(subj, "subscribe") == 0) {
-		out->subject = SUBJ_SUBSCRIBE;
-		return parse_subscribe(rargc, rargv, &out->u.subscribe, errbuf, errbuf_len);
 	}
 	snprintf(errbuf, errbuf_len, "unknown subject '%s'", subj);
 	return false;

@@ -12,6 +12,8 @@ import tempfile
 import time
 from pathlib import Path
 
+from stream import Stream
+
 HANG = 30  # seconds without the answer: shale or a client hangs. No result depends on it.
 LOG_TAIL = 60
 # Meson ends a test with SIGTERM: leave through __exit__, which stops the programs.
@@ -176,7 +178,7 @@ class Session:
 
     def ipc(self, *args):
         """The answer to a command, as shalec prints it."""
-        self.poll()  # shale drops a subscriber that does not read
+        self.poll()  # after a command a test knows what came before it
         connection, status, answer = self.connect(*args)
         connection.close()
         if status:
@@ -196,6 +198,13 @@ class Session:
         if not self.events.recv(1 << 16):
             self.unwatch(self.events)
 
+    def leave_stream(self):
+        """For a test of a stream without a client. After it, `wait` looks again only when a client says something."""
+        self.unwatch(self.events)
+        self.events.close()
+        for _ in range(2):  # as in signal()
+            self.ipc('query', '-M')
+
     def client(self, program='WAYLAND_CLIENT_BIN'):
         client = Client(self, program)
         self.clients.append(client)
@@ -214,10 +223,10 @@ class Session:
                                            stdout=log, stderr=subprocess.STDOUT)
         try:
             end = time.monotonic() + HANG
-            while not (self.path/'shale-socket').exists():  # nothing tells that a socket is there
+            while not (self.path/'shale-stream').exists():  # the last of its sockets. Nothing tells that it is there
                 assert self.server.poll() is None and time.monotonic() < end, 'shale does not start'
                 time.sleep(.005)
-            self.events = self.connect('subscribe')[0]
+            self.events = Stream(self).socket  # each change wakes `wait`
             self.watch(self.events, self.read_events)
         except BaseException:
             self.__exit__(*sys.exc_info())

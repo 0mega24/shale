@@ -250,6 +250,7 @@ def main():
         # Without a client no record changes.
         session.unwatch(stream.socket)
         stream.close()
+        session.leave_stream()
         for step in ('open', 'select focused', 'search apple', 'close'):
             session.ipc('overview', *step.split())
         after = Stream(session)

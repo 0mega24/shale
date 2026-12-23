@@ -41,31 +41,6 @@ const struct ipc_name ipc_filters[] = {
     {FILT_MARKED, "marked"},	 {0, NULL},
 };
 
-const struct ipc_name ipc_event_types[] = {
-    {EVENT_MONITOR_CONNECT, "monitor_connect"},
-    {EVENT_MONITOR_DISCONNECT, "monitor_disconnect"},
-    {EVENT_MONITOR_FOCUS, "monitor_focus"},
-    {EVENT_MONITOR_PRIMARY, "monitor_primary"},
-    {EVENT_MONITOR_GEOMETRY, "monitor_geometry"},
-    {EVENT_DESKTOP_FOCUS, "desktop_focus"},
-    {EVENT_DESKTOP_LAYOUT, "desktop_layout"},
-    {EVENT_NODE_ADD, "node_add"},
-    {EVENT_NODE_REMOVE, "node_remove"},
-    {EVENT_NODE_SWAP, "node_swap"},
-    {EVENT_NODE_TRANSFER, "node_transfer"},
-    {EVENT_NODE_FOCUS, "node_focus"},
-    {EVENT_NODE_PRESEL, "node_presel"},
-    {EVENT_NODE_STACK, "node_stack"},
-    {EVENT_NODE_GEOMETRY, "node_geometry"},
-    {EVENT_NODE_STATE, "node_state"},
-    {EVENT_NODE_FLAG, "node_flag"},
-    {EVENT_POINTER_ACTION, "pointer_action"},
-    {EVENT_REPORT, "report"},
-    {EVENT_CONFIG_RELOAD_ERROR, "config_reload_error"},
-    {EVENT_IDLE_STATE, "idle_state"},
-    {0, NULL},
-};
-
 const char *ipc_name_of(const struct ipc_name *table, int value, const char *fallback) {
 	for (const struct ipc_name *e = table; e->name != NULL; e++) {
 		if (e->value == value) {

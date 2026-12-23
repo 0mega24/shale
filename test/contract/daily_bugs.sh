@@ -1,5 +1,5 @@
 # Regression for the daily-use reports from 2026-10-15. Use real surfaces,
-# command-target syntax (as sent by Quickshell), and report subscriptions.
+# command-target syntax (as sent by Quickshell). contract/stream.py has what the stream says then.
 if [ -x "${HEADLESS_CLIENT_BIN:-}" ]; then
 	workspaces 'for _, n in ipairs{"main", "daily-bugs-a", "daily-bugs-b"} do workspace(n, {"any"}) end'
 	original_desktop=$("$SHALEC_BIN" query -D -d focused)
@@ -10,10 +10,6 @@ if [ -x "${HEADLESS_CLIENT_BIN:-}" ]; then
 	wait_until "daily bug window never reached the tree" 5 windowed_count_is 1
 	daily_node=$("$SHALEC_BIN" query -N -n focused)
 	"$SHALEC_BIN" node -t floating || fail "float daily bug window"
-	>"$SUB_OUT"
-	"$SHALEC_BIN" subscribe node_transfer desktop_focus report --json >"$SUB_OUT" 2>&1 &
-	SUB_PID=$!
-	subscribe_ready "$SUB_PID"
 	"$SHALEC_BIN" node -d daily-bugs-b || fail "transfer floating window to inactive workspace"
 	"$SHALEC_BIN" query --windows -d daily-bugs-b | python3 -c '
 import json, sys
@@ -22,11 +18,6 @@ assert len(windows) == 1, windows
 assert windows[0]["state"] == "floating", windows
 assert not windows[0]["visible"], windows
 ' || fail "floating transfer must preserve state, membership and visibility"
-	out=$("$SHALEC_BIN" wm -g)
-	case "$out" in
-		*Odaily-bugs-b*) ;;
-		*) fail "report must count the floating destination as occupied: '$out'" ;;
-	esac
 	"$SHALEC_BIN" node "$daily_node" -f || fail "focus floating window by command target"
 	out=$("$SHALEC_BIN" query -D -d focused)
 	[ "$out" = daily-bugs-b ] || fail "floating window focus must activate its workspace, got '$out'"
@@ -43,22 +34,6 @@ assert windows[0]["visible"] and windows[0]["focused"], windows
 	"$SHALEC_BIN" node "$daily_node" -f || fail "focus tiled window on inactive workspace"
 	out=$("$SHALEC_BIN" query -D -d focused)
 	[ "$out" = daily-bugs-b ] || fail "tiled window focus must activate its workspace, got '$out'"
-	wait_until "desktop_focus event never arrived" 5 grep -q '"event":"desktop_focus"' "$SUB_OUT"
-	kill "$SUB_PID" 2>/dev/null
-	wait "$SUB_PID" 2>/dev/null || true
-	SUB_PID=""
-	python3 - "$SUB_OUT" <<'PY'
-import json, sys
-rows = [json.loads(line) for line in open(sys.argv[1])]
-transfers = [row for row in rows if row.get('event') == 'node_transfer']
-assert len(transfers) == 1, transfers
-assert transfers[0]['desktop'] != '0x0', transfers
-assert transfers[0]['monitor'] != '0x0', transfers
-assert transfers[0]['desktop'] != transfers[0]['dst_desktop'], transfers
-assert any(row.get('event') == 'desktop_focus' for row in rows), rows
-assert any(row.get('event') == 'report' for row in rows), rows
-PY
-	[ "$?" -eq 0 ] || fail "window focus and transfers must notify workspace subscribers"
 	kill "$CLIENT_PID" 2>/dev/null
 	wait "$CLIENT_PID" 2>/dev/null || true
 	CLIENT_PID=""

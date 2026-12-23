@@ -43,7 +43,7 @@ bool shale_placement_has_line(const struct shale_server *server, const char *wor
 	return false;
 }
 
-bool shale_placement_set_lines(struct shale_server *server, const struct shale_section_line *lines,
+void shale_placement_set_lines(struct shale_server *server, const struct shale_section_line *lines,
 			       size_t count) {
 	static const char *const names[] = {"1", "2", "3", "4", "5", "6", "7", "8", "9", "0"};
 	size_t old_count = server->line_count;
@@ -66,10 +66,7 @@ bool shale_placement_set_lines(struct shale_server *server, const struct shale_s
 			line->key = ++server->next_line_key;
 		}
 	}
-	bool changed = server->line_count != old_count ||
-		       memcmp(server->lines, old, old_count * sizeof(*old)) != 0;
 	free(old);
-	return changed;
 }
 
 void shale_placement_init(struct shale_server *server) {
