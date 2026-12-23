@@ -102,7 +102,7 @@ config({
     ["blur.saturation"] = 1.1,
     -- number: `-1` means full/default; otherwise 0–10 mapped to 0–1
     ["blur.strength"] = -1,
-    -- string: `wallpaper`: tiled windows blur only the cached background, like SwayFX, so content changes never re-blur (neighbouring tiles no longer tint the outer edge of a window's blur). `exact`: also sample neighbours within the kernel's reach, which keeps those windows on the per-frame live blur path
+    -- string: `wallpaper`: tiled windows blur only the cached background, like SwayFX, so content changes never re-blur (neighbouring tiles no longer tint the outer edge of a window's blur). A tile that moves across others keeps to that too. `exact`: also sample neighbours within the kernel's reach, which keeps those windows on the per-frame live blur path
     ["blur.tiled_backdrop"] = "wallpaper",
     -- boolean: Use optimized bottom-layer blur sampling
     ["blur.xray"] = false,

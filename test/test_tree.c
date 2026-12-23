@@ -690,9 +690,12 @@ static void test_blur_cache_preserves_live_backdrops(void) {
 	top.anim.active = true;
 	shale_fx_blur_prepare_output(&output);
 	CHECK(!top.blur->should_only_blur_bottom_layer);
+	/* The cached picture covers the output, so a tile keeps it while it moves. */
+	shale_config_set(&server, "blur.tiled_backdrop", "wallpaper");
+	shale_fx_blur_prepare_output(&output);
+	CHECK(top.blur_stats.path == SHALE_BLUR_PATH_CACHED);
 	top.anim.active = false;
 	/* A floating window blurs what is below it, in both modes. */
-	shale_config_set(&server, "blur.tiled_backdrop", "wallpaper");
 	node.state = NODE_FLOATING;
 	wlr_scene_node_reparent(&top.scene_tree->node,
 				shale_fx_layer(&server, SHALE_FX_FLOATING_NORMAL));

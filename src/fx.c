@@ -420,9 +420,6 @@ static bool on_other_output(struct shale_output *output, const struct wlr_box *b
 static enum shale_blur_path backdrop_path(struct shale_toplevel *top, struct shale_output *output,
 					  struct shale_blur_stats *stats) {
 	stats->blocker = NULL;
-	if (top->anim.active) {
-		return SHALE_BLUR_PATH_LIVE_ANIMATING;
-	}
 	if (!output->optimized_blur) {
 		return SHALE_BLUR_PATH_LIVE_NO_CACHE;
 	}
@@ -437,8 +434,9 @@ static enum shale_blur_path backdrop_path(struct shale_toplevel *top, struct sha
 		return SHALE_BLUR_PATH_LIVE_CROSS_OUTPUT;
 	}
 	/* Tiles never overlap, so what sits behind a tiled window is the
-	 * background; only the kernel's margin reaches into neighbours.
-	 * Dropping that edge bleed lets every tile reuse the cached blur.
+	 * background; only the kernel's margin reaches into neighbours, and
+	 * a tile that moves crosses them for a moment. Dropping both lets
+	 * every tile reuse the cached blur.
 	 * Monocle stacks full-size tiles, so there the windows beneath are
 	 * real backdrop and the exact check below decides. */
 	const char *mode = shale_config_get(output->server, "blur.tiled_backdrop");
@@ -449,6 +447,9 @@ static enum shale_blur_path backdrop_path(struct shale_toplevel *top, struct sha
 	bool stacked = desktop != NULL && desktop->layout == DESKTOP_MONOCLE;
 	if (tiled && !stacked && (mode == NULL || strcmp(mode, "exact") != 0)) {
 		return SHALE_BLUR_PATH_CACHED;
+	}
+	if (top->anim.active) {
+		return SHALE_BLUR_PATH_LIVE_ANIMATING;
 	}
 	int padding = blur_reach(output);
 	box.x -= padding;
