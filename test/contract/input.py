@@ -989,7 +989,8 @@ def settings():
 
 # --- dialogs: a scratchpad window shows while one of its dialogs has the keyboard, and they go and come with it.
 # The steps, who has the focus then, and which of the family show; ! is one that is hidden and urgent. The panel is above the bar. MODAL: the modal dialog, or else the window.
-ALL, MODAL = 'dialog pad second', 'dialog, if modal'
+# KEPT: a modal dialog had the keyboard and so all stay, else none.
+ALL, MODAL, KEPT = 'dialog pad second', 'dialog, if modal', 'all, if modal'
 FAMILY = [
     ('toggled', 'ipc scratchpad toggle pad', 'pad', 'pad'),
     ('a dialog opens', 'pad: open dialog {kind} pad; above', 'dialog', 'dialog pad'),
@@ -1005,8 +1006,9 @@ FAMILY = [
     ('a click on a bar', 'node second -f; move 100 50; press; release', 'second', ALL),
     ('a click on a panel that takes the keyboard', 'move 100 10; press; release', None, ALL),
     ('the same, from the window', 'move 340 300; press; release; move 100 10; press; release', None, ALL),
+    ('a launcher takes the keyboard of the window', 'move 340 300; press; release; bars: layer menu top 32 exclusive', None, KEPT),
     ('a dialog that the user hides stays hidden',
-     'node dialog -f; node second -g hidden=on; ipc scratchpad hide pad; ipc scratchpad toggle pad', 'dialog', 'dialog pad'),
+     'bars: close menu; node dialog -f; node second -g hidden=on; ipc scratchpad hide pad; ipc scratchpad toggle pad', 'dialog', 'dialog pad'),
     ('another window gets the focus', 'node second -f; node b -f', 'b', ''),
     ('back after another window', 'ipc scratchpad toggle pad', 'second', ALL),
     ('another scratchpad', 'ipc scratchpad toggle other', 'other', ''),
@@ -1053,7 +1055,13 @@ def dialogs(program, kind):
                 wrong.append(f'the dialog is not above its window: {pad.events}')
 
         stage.do('ipc monitor HEADLESS-1 -f; node a -f; pad: open pad; node pad -f; ipc scratchpad move pad; node a -f')
+        if program[0] == 'X':  # it draws later, and a press on a place that it has not drawn goes to the window below
+            below = stage.look('HEADLESS-1', 330, 290, 20, 20)
+            stage.do('ipc scratchpad toggle pad')
+            stage.until(lambda: stage.look('HEADLESS-1', 330, 290, 20, 20) != below, 'the first picture of the window')
+            stage.do('ipc scratchpad hide pad')
         for what, steps, focus, shown in FAMILY:
+            shown = (ALL if kind == 'modal' else '') if shown == KEPT else shown
             want = (('dialog' if kind == 'modal' else 'pad') if focus == MODAL else focus, shown, [])
             steps, *look = steps.split('; above')
             stage.do(steps.format(kind=kind))
