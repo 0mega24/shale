@@ -97,6 +97,8 @@ shale_lib_sources = files(
   'shell/idle.c',
   'shell/layer.c',
   'shell/overview.c',
+  'shell/overview_cards.c',
+  'shell/overview_input.c',
   'shell/overview_layout.c',
   'shell/session_lock.c',
   'shell/workspace_protocol.c',
