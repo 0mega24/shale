@@ -20,7 +20,7 @@ enum { STEPS_PER_SEED = 2000, WINDOWS_MAX = 60, SCREENS_MAX = 8 };
 static unsigned seed;
 static int step;
 static uint64_t random_state;
-static long round_trips, shared_screens, parked_windows, empty_cells;
+static long round_trips, shared_screens, parked_windows, empty_cells, preselected_empty_cells;
 
 static _Noreturn void fail(const char *rule, int line) {
 	printf("FAIL line %d: %s\n  seed %u, step %d: test_core_random %d %u\n", line, rule, seed,
@@ -68,6 +68,12 @@ static bool overlap(struct shale_box a, struct shale_box b) {
 static int check_tree(const struct shale_model *model, const struct shale_node *node,
 		      shale_id section) {
 	CHECK(node != NULL);
+	const struct shale_node_place *place = &model->now.nodes[shale_id_row(node->id)];
+	if (node->preselected && place->cells > 0 && place->box.width > 1 &&
+	    place->box.height > 1) {
+		CHECK(place->preselection.width > 0 && place->preselection.height > 0);
+		CHECK(inside(place->preselection, place->box));
+	}
 	if (node->window != 0) {
 		const struct shale_window *window = shale_window_find(model, node->window);
 		CHECK(window != NULL && window->node == node->id && window->section == section);
@@ -75,8 +81,9 @@ static int check_tree(const struct shale_model *model, const struct shale_node *
 		return 1;
 	}
 	if (node->child[0] == 0) {
-		CHECK(node->child[1] == 0 && !node->preselected);
+		CHECK(node->child[1] == 0);
 		empty_cells++;
+		preselected_empty_cells += node->preselected;
 		return 1;
 	}
 	CHECK(!node->waits);
@@ -379,7 +386,14 @@ static enum shale_window_mode random_mode(void) {
 static void change_cell(struct shale_model *model) {
 	shale_id node = pick(&model->nodes);
 	shale_id section = pick(&model->sections);
-	switch (below(6)) {
+	switch (below(8)) {
+	case 6:
+		shale_node_preselect(model, node, (enum shale_direction)below(4),
+				     below(101) / 100.0);
+		break;
+	case 7:
+		shale_node_cancel_preselect(model, node);
+		break;
 	case 0:
 		shale_section_insert_empty_cell(model, section, 0, below(2) == 0);
 		break;
@@ -521,7 +535,7 @@ static void change_window(struct shale_model *model, shale_id window) {
 		shale_window_resize(model, window, direction, below(800) - 400);
 		break;
 	case 7:
-		shale_window_preselect(model, window, direction, below(101) / 100.0);
+		shale_window_move_next_to(model, window, pick(&model->nodes));
 		break;
 	case 8:
 		shale_window_set_mode(model, window, random_mode());
@@ -657,7 +671,8 @@ int main(int argc, char **argv) {
 		}
 	}
 	printf("ok: %ld steps, %ld unplug and replug round trips, %ld shared screens, %ld parked "
-	       "windows, %ld empty cells\n",
-	       done, round_trips, shared_screens, parked_windows, empty_cells);
+	       "windows, %ld empty cells, %ld of them with a preselection\n",
+	       done, round_trips, shared_screens, parked_windows, empty_cells,
+	       preselected_empty_cells);
 	return 0;
 }

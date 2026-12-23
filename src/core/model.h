@@ -109,7 +109,7 @@ struct shale_node {
 	bool waits; /* empty cell: the next window that opens takes it. Otherwise it stays empty */
 	bool preselected;
 	enum shale_direction preselect_direction;
-	double preselect_ratio; /* share of the first one of the window and the space */
+	double preselect_ratio; /* share of the first one of the cell and the space */
 };
 
 struct shale_screen_place {
@@ -305,16 +305,14 @@ bool shale_window_move_to_section(struct shale_model *model, shale_id id, shale_
 /* Next to a tiled window, on that side of it. */
 bool shale_window_move_beside(struct shale_model *model, shale_id id, shale_id target,
 			      enum shale_direction side);
+/* Next to a cell: in its preselected space, or on its longer side. */
+bool shale_window_move_next_to(struct shale_model *model, shale_id id, shale_id cell);
 bool shale_window_move_toward(struct shale_model *model, shale_id id,
 			      enum shale_direction direction);
 bool shale_window_swap(struct shale_model *model, shale_id first, shale_id second);
 /* Moves the split on that side of the window. A positive delta moves it right or down. */
 bool shale_window_resize(struct shale_model *model, shale_id id, enum shale_direction side,
 			 int delta);
-/* The next window of the section opens on that side of this one. */
-bool shale_window_preselect(struct shale_model *model, shale_id id, enum shale_direction side,
-			    double ratio);
-bool shale_window_cancel_preselect(struct shale_model *model, shale_id id);
 
 /* Adds an empty cell beside a cell of the section. Beside 0 is where the next window would go. */
 shale_id shale_section_insert_empty_cell(struct shale_model *model, shale_id section,
@@ -324,6 +322,10 @@ bool shale_node_split_even(struct shale_model *model, shale_id id, enum shale_di
 			   int count);
 bool shale_node_set_waiting(struct shale_model *model, shale_id id, bool waits);
 bool shale_node_remove_empty(struct shale_model *model, shale_id id);
+/* Keeps space on that side of the cell for the next window or cell that goes beside it. */
+bool shale_node_preselect(struct shale_model *model, shale_id id, enum shale_direction side,
+			  double ratio);
+bool shale_node_cancel_preselect(struct shale_model *model, shale_id id);
 /* The contents of two cells change places: two windows, or a window and nothing. */
 bool shale_node_swap(struct shale_model *model, shale_id first, shale_id second);
 

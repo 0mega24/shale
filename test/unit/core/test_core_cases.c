@@ -68,6 +68,9 @@ static const struct test_case CASES[] = {
      "primary 1: a 300,0 700x600, *b 0,0 300x600"},
     {"a preselection to the south", "one", "open a; preselect a south 0.7; open b",
      "primary 1: a 0,0 1000x420, *b 0,420 1000x180"},
+    {"a preselection without room still shows a pixel", "small",
+     "open a; preselect a east 1; open b; preselect b east 1",
+     "primary 1: a 0,0 120x200, *b 120,0 79x200"},
     {"a cancelled preselection has no effect", "one",
      "open a; preselect a west 0.3; preselect a cancel; open b",
      "primary 1: a 0,0 500x600, *b 500,0 500x600"},
@@ -124,6 +127,13 @@ static const struct test_case CASES[] = {
      "open a; preselect a east 0.3; refused circulate forward", "primary 1: *a 0,0 1000x600"},
     {"and back", "one", "open a; open b; open c; circulate backward",
      "primary 1: a 500,300 500x300, b 0,0 500x600, *c 500,0 500x300"},
+    {"next to a window, on its longer side", "one", "open a; open b; next-to a b",
+     "primary 1: a 500,0 500x600, *b 0,0 500x600"},
+    {"or in its preselected space", "one",
+     "open a; open b; open c; preselect a north 0.5; next-to c a",
+     "primary 1: a 0,300 500x300, b 500,0 500x600, *c 0,0 500x300"},
+    {"not next to itself", "one", "open a; open b; refused next-to a a",
+     "primary 1: a 0,0 500x600, *b 500,0 500x600"},
     {"move beside", "one", "open a; open b; beside a b south",
      "primary 1: a 0,300 1000x300, *b 0,0 1000x300"},
     {"move takes the facing edge", "one", "open a; open b; open c; move-toward c west",
@@ -217,6 +227,29 @@ static const struct test_case CASES[] = {
      "primary 1: *a 0,300 1000x300, -0,0 1000x300"},
     {"balance counts it", "one", "open a; empty stay; resize a east 200; balance",
      "primary 1: *a 0,0 500x600, -500,0 500x600"},
+    {"a window goes beside it, on its longer side", "one",
+     "open a; empty stay; open b; next-to b e1",
+     "primary 1: a 0,0 500x600, *b 500,300 500x300, -500,0 500x300"},
+    {"or in the space that it preselects", "one",
+     "open a; empty stay; open b; preselect e1 south 0.3; next-to b e1",
+     "primary 1: a 0,0 500x600, *b 500,180 500x420, -500,0 500x180"},
+    {"the next window goes to the focused window all the same", "one",
+     "open a; empty stay; preselect e1 south 0.3; open b",
+     "primary 1: a 0,0 500x300, *b 0,300 500x300, -500,0 500x600"},
+    {"but alone, its preselection counts", "one", "empty stay; preselect e1 west 0.3; open a",
+     "primary 1: *a 0,0 300x600, -300,0 700x600"},
+    {"a waiting one is filled, and its preselection stays", "one",
+     "empty wait; preselect e1 west 0.3; open a; open b",
+     "primary 1: a 300,0 700x600, *b 0,0 300x600"},
+    {"a cancelled one is gone", "one",
+     "empty stay; refused preselect e1 cancel; preselect e1 west 0.3; preselect e1 cancel; open a",
+     "primary 1: *a 500,0 500x600, -0,0 500x600"},
+    {"rotate and flip turn its preselection", "one",
+     "empty stay; preselect e1 west 0.3; rotate 90; flip horizontal; open a",
+     "primary 1: *a 0,420 1000x180, -0,0 1000x420"},
+    {"beside it needs room too", "small",
+     "open a; empty stay; empty stay; refused next-to a e1; next-to a e2",
+     "primary 1: *a 100,100 100x100, -0,0 100x200, -100,0 100x100"},
     {"a section with only empty cells takes no space as a guest", "desktop",
      "show 4; open a; screen secondary; empty stay; unplug secondary",
      "primary 4: *a 0,0 1000x600; reference 4"},
@@ -595,10 +628,10 @@ static bool run_words(struct world *world, char words[5][16]) {
 	}
 	if (strcmp(verb, "preselect") == 0) {
 		if (strcmp(words[2], "cancel") == 0) {
-			return shale_window_cancel_preselect(model, window);
+			return shale_node_cancel_preselect(model, cell != 0 ? cell : empty);
 		}
-		return shale_window_preselect(model, window, direction_of(words[2]),
-					      strtod(words[3], NULL));
+		return shale_node_preselect(model, cell != 0 ? cell : empty, direction_of(words[2]),
+					    strtod(words[3], NULL));
 	}
 	if (strcmp(verb, "resize") == 0) {
 		return shale_window_resize(model, window, direction_of(words[2]),
@@ -629,6 +662,11 @@ static bool run_words(struct world *world, char words[5][16]) {
 	if (strcmp(verb, "swap-sections") == 0) {
 		return shale_section_swap(model, section_named(model, words[1]),
 					  section_named(model, words[2]));
+	}
+	if (strcmp(verb, "next-to") == 0) {
+		owner = shale_window_find(model, other);
+		return shale_window_move_next_to(model, window,
+						 owner != NULL ? owner->node : empty);
 	}
 	if (strcmp(verb, "beside") == 0) {
 		return shale_window_move_beside(model, window, other, direction_of(words[3]));
