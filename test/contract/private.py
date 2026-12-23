@@ -1,8 +1,10 @@
 #!/usr/bin/env python3
 """A window with the rule capture=off is on the screen and black in each picture of it (shale-t26a.7)."""
 import os
+import signal
 import subprocess
 import sys
+import time
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]/'support'))
@@ -65,6 +67,12 @@ class Screens(Stage):
         width, height = round(box['width'] * scale), round(box['height'] * scale)
         return {'normal': (x, y, w, h), '90': (y, width - x - w, h, w), '180': (width - x - w, height - y - h, w, h),
                 '270': (height - y - h, x, h, w)}[monitor['transform']]
+
+    def still(self):
+        """No screen draws any more."""
+        before = None
+        while before != (before := self.query('--perf')['screens']):
+            time.sleep(.2)
 
     def box(self, name, dx=0, dy=0, w=20, h=20):
         x, y = self.at(name, dx, dy)
@@ -192,6 +200,17 @@ def copies(stage, x):
     assert f'watch {RIGHT} {WHITE}' not in recorder.events, recorder.events
     stage.ipc('rule', '-r', 'all')
     stage.wait(lambda: recorder.take(f'watch {RIGHT} {WHITE}'), 'the mirror in the recording')
+    # A busy recorder misses a frame. It gets the last picture when it asks, also when nothing draws any more
+    recorder('sync')
+    stage.still()
+    os.kill(recorder.process.pid, signal.SIGSTOP)
+    stage.ipc('rule', '-a', 'x', 'capture=off')
+    stage.still()
+    stage.ipc('rule', '-r', 'all')
+    stage.still()
+    os.kill(recorder.process.pid, signal.SIGCONT)
+    stage.wait(lambda: recorder.take(f'watch {RIGHT} {BLACK}'), 'the picture that the busy recorder waited for')
+    stage.wait(lambda: recorder.take(f'watch {RIGHT} {WHITE}'), 'the picture that the busy recorder missed')
     stage.ipc('monitor', RIGHT, '--mirror', 'off')
     recorder.kill()
 
