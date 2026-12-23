@@ -163,6 +163,7 @@
             grim
             include-what-you-use
             nixfmt
+            shellcheck
             slurp
             statix
             typos

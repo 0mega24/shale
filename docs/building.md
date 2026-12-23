@@ -70,6 +70,7 @@ fails.
 | `make check-full` | `check`, plus the contracts, `test-release`, `analyze` (Clang static analyzer) and `sanitize`. |
 | `make fix` | Format and apply automatic lint fixes. |
 | `make hooks` | Set `core.hooksPath` to `.githooks`. |
+| `make check-deps` | Report new wlroots and SceneFX versions ([below](#update-a-pin)). |
 | `make clean` | Remove all build directories (host and Nix sets). |
 
 Host and Nix builds never share a build directory. With the Nix toolchain make
@@ -207,6 +208,20 @@ same names. In one binary the order of the archives would decide which one is us
 memory. `scripts/separate-wlroots.sh` therefore takes `wlr_scene.c` out of the wlroots archive and
 renames the other shared names in it. The unit test `bundled_symbols` fails when a binary has the scene
 code of wlroots.
+
+### Update a pin
+
+`make check-deps` reports newer versions and whether the wlroots patch is still needed.
+`make check-deps ARGS=--build` also compiles with the newest wlroots of this series and SceneFX main,
+and lists every error. The nightly runs it, and a failure there does not fail the nightly.
+
+1. Change one pin: `subprojects/wlroots.wrap`, or `subprojects/scenefx.wrap` with the revision and
+   hash in `flake.nix`. A new wlroots for the Nix package comes with `make nix-update`.
+2. `make check`, then `make test-release`: unit tests and contracts on the pinned libraries.
+3. `make run`: nested, for the look.
+4. `make promote`, then log in again. `make rollback` goes back.
+
+### Tests on a release build
 
 Tests that replace a wlroots function with an `LD_PRELOAD` shim cannot run on a release build. Two
 contracts skip that part there.
