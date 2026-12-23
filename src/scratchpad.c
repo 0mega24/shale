@@ -490,14 +490,3 @@ void shale_scratchpad_cycle(struct shale_server *server) {
 
 	show_and_focus(server, next->toplevel);
 }
-
-void shale_scratchpad_keep_on_top(struct shale_server *server) {
-	struct shale_scratchpad_entry *entry;
-	wl_list_for_each(entry, &server->scratchpad.entries, link) {
-		if (entry->toplevel->scene_tree->node.enabled) {
-			wlr_scene_node_raise_to_top(&entry->toplevel->scene_tree->node);
-			shale_log_debug("scratchpad: reasserted visible entry on top");
-			return;
-		}
-	}
-}

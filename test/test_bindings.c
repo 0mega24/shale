@@ -330,12 +330,36 @@ static void test_release_binding(void) {
 	bool replay = false;
 	xkb_keysym_t space = xkb_keysym_from_name("space", XKB_KEYSYM_CASE_INSENSITIVE);
 
-	bool handled_press = shale_bindings_handle_key(&server, 0, space, false, &replay);
-	CHECK(!handled_press);
+	CHECK(shale_bindings_handle_key(&server, 0, space, false, &replay));
+	CHECK(!replay);
 	CHECK(!wait_for_marker("released", 100));
 
 	CHECK(shale_bindings_handle_key(&server, 0, space, true, &replay));
 	CHECK(wait_for_marker("released", 1000));
+
+	teardown_server(&server);
+}
+
+/* The press of the second chord comes before its release, and must not end the chain. */
+static void test_release_chord_in_chain(void) {
+	struct shale_server server;
+	setup_server(&server);
+	char err[256];
+	char *argv[4];
+	touch_argv(argv, "chain_release");
+	CHECK(shale_bindings_add(&server, "super+w;~@e", argv, 3, err, sizeof(err)));
+
+	bool replay = false;
+	CHECK(shale_bindings_handle_key(&server, WLR_MODIFIER_LOGO, XKB_KEY_w, false, &replay));
+	CHECK(!replay);
+	CHECK(shale_bindings_handle_key(&server, 0, XKB_KEY_w, true, &replay));
+	CHECK(shale_bindings_handle_key(&server, 0, XKB_KEY_e, false, &replay));
+	CHECK(replay);
+	CHECK(server.hkd.depth == 1);
+	CHECK(!wait_for_marker("chain_release", 100));
+	CHECK(shale_bindings_handle_key(&server, 0, XKB_KEY_e, true, &replay));
+	CHECK(wait_for_marker("chain_release", 1000));
+	CHECK(server.hkd.depth == 0);
 
 	teardown_server(&server);
 }
@@ -509,6 +533,7 @@ int main(void) {
 	test_one_shot_chain_abort_and_retry();
 	test_locked_chain();
 	test_release_binding();
+	test_release_chord_in_chain();
 	test_replay_flag();
 	test_binding_repeat_until_release();
 	test_binding_does_not_repeat_by_default();
