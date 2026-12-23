@@ -1,0 +1,82 @@
+#!/usr/bin/env python3
+"""A captured window keeps drawing when it is hidden between its commit and the next frame of its screen
+(shale-abk6.11). It draws as a browser does, one frame for each frame callback, so it stands still for ever when
+nobody answers."""
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]/'support'))
+from stage import Stage  # noqa: E402
+from wire import Wire  # noqa: E402
+
+BOTH = 'screens SIGUSR2 1; screens SIGUSR2 2; modes'
+ROWS = [  # what hides it, the steps, and the steps back
+    ('another desktop', 'ipc desktop -f other', 'ipc desktop -f home'),
+    ('the hidden flag', 'node a -g hidden=on', 'node a -g hidden=off'),
+    ('a move to a hidden desktop', 'node a -d HEADLESS-1/other', 'node a -d HEADLESS-1/home'),
+    ('a fullscreen window', 'node cover -t fullscreen', 'node cover -t tiled'),
+    ('the scratchpad', 'ipc scratchpad hide', 'ipc scratchpad toggle last'),
+    ('an unplug of all screens', 'screens SIGHUP 1; screens SIGHUP 0', BOTH),
+    ('power off', 'power 0', 'power 1'),
+    ('power off with a fade', 'ipc config idle.power_fade_duration_ms 50; power 0',
+     'power 1; ipc config idle.power_fade_duration_ms 0'),
+    ('an unplug that parks it', 'screens SIGHUP 1', 'screens SIGUSR2 2; modes'),
+    ('its screen disabled', 'ipc monitor HEADLESS-2 --enabled false', 'ipc monitor HEADLESS-2 --enabled true')]
+BEFORE = {'the scratchpad': 'node a -f; ipc scratchpad demote; ipc scratchpad toggle last',
+          'an unplug of all screens': 'ipc scratchpad promote last; node a -t tiled',
+          'an unplug that parks it': 'ipc group -r side unknown:unknown:HEADLESS-2; ipc group --policy side park; '
+                                     'node a -m HEADLESS-2 -f'}
+
+
+class Captured(Stage):
+    def modes(self):
+        """A headless screen has no refresh rate until it gets a mode, and then the capture paces the window."""
+        for screen in ('HEADLESS-1', 'HEADLESS-2'):
+            self.ipc('monitor', screen, '--mode', '1280x720@60')
+
+    def power(self, mode):
+        """Of each screen."""
+        for power in 'pq':
+            self.wire(f'{power}.set_mode', mode)
+            self.wire('expect', f'{power}.mode', mode)
+
+    def tool(self):
+        self.wire = Wire(self)
+        for step in ('bind m zwlr_output_power_manager_v1', 'bind o wl_output', 'bind r wl_output 1',
+                     'm.get_output_power p o', 'm.get_output_power q r', 'expect q.mode 1'):
+            self.wire(*step.split(' '))
+
+
+with Captured('config("idle.power_fade_duration_ms", 0)\n') as stage:
+    stage.do('modes; ipc desktop -n home; ipc monitor HEADLESS-1 -a other')
+    stage.open('cover')
+    window = stage.open('a')
+    stage.hand('capture', 'a')
+
+    def frame(what):
+        stage.wait(lambda: window.take('frame a'), f'a frame of the window: {what}')
+    for what, hide, back in ROWS:
+        stage.do(BEFORE.get(what, ''))
+        if what == 'power off':
+            stage.tool()  # shale gives the power of a screen to one tool only
+        for _ in range(4):
+            window('draw', 'a')
+            stage.do(hide)
+            frame(what)
+            window('draw', 'a')
+            frame(f'{what}, and it draws again')
+            stage.do(back)
+    # a browser draws its video on a subsurface
+    wire = Wire(stage)
+    for step in ('window v', 'bind c wl_subcompositor', 'surface b', 'c.get_subsurface u b v', 'u.set_desync',
+                 'buffer red 20 20', 'b.attach red 0 0', 'b.commit', 'v.commit'):
+        wire(*step.split(' '))
+    stage.hand('capture', 'v')
+    for _ in range(4):
+        wire('b.frame', 'done')
+        wire('b.damage', '0', '0', '9', '9')
+        wire('b.commit')
+        stage.do('node v -g hidden=on')
+        wire('expect', 'done.done', '*')
+        stage.do('node v -g hidden=off')
+    assert not any('capture-stopped' in event for event in stage.hand.events), stage.hand.events

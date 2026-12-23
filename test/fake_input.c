@@ -9,13 +9,16 @@
  * - swipe|pinch|hold begin|update|end
  * - mouse plug|unplug, mouse|touchpad scroll|hscroll DISTANCE STEPS (120 is one step of a wheel)
  * - lid|tablet_mode on|off
- * - unplug: the panel, the pen, the pad and the lid go away */
+ * - unplug: the panel, the pen, the pad and the lid go away
+ * - clock SECONDS: so much later for shale, not for the libraries: their timers stay right */
 #define _GNU_SOURCE
 #include <dlfcn.h>
 #include <fcntl.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/auxv.h>
+#include <time.h>
 #include <unistd.h>
 
 #include <wayland-server-core.h>
@@ -36,6 +39,22 @@ static struct wlr_switch lid;
 static struct wlr_backend *first_backend;
 static struct wlr_tablet_tool pen = {
     .type = WLR_TABLET_TOOL_TYPE_PEN, .pressure = true, .slider = true, .wheel = true};
+
+static time_t later; /* seconds */
+
+int clock_gettime(clockid_t id, struct timespec *t) {
+	static int (*real)(clockid_t, struct timespec *);
+	if (real == NULL) {
+		*(void **)&real = dlsym(RTLD_NEXT, "clock_gettime");
+	}
+	Dl_info caller, shale;
+	int result = real(id, t);
+	if (id == CLOCK_MONOTONIC && later != 0 && dladdr(__builtin_return_address(0), &caller) &&
+	    dladdr((void *)getauxval(AT_ENTRY), &shale) && caller.dli_fbase == shale.dli_fbase) {
+		t->tv_sec += later;
+	}
+	return result;
+}
 
 static void touch(const char *what, int id, double x, double y) {
 	if (strcmp(what, "down") == 0) {
@@ -197,6 +216,8 @@ static void run_line(const char *line) {
 		wlr_tablet_pad_finish(&pad);
 		wlr_touch_finish(&panel);
 		wlr_switch_finish(&lid);
+	} else if (strcmp(device, "clock") == 0) {
+		later += strtol(what, NULL, 10);
 	} else {
 		gesture(device[0], what);
 	}
