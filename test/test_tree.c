@@ -442,6 +442,7 @@ static void setup_server(struct shale_server *server, int w, int h) {
 	shale_monitor_profile_store_init(server);
 	shale_workspace_group_store_init(server);
 	wl_list_init(&server->capture_toplevels);
+	wl_list_init(&server->popups);
 	wl_list_init(&server->outputs);
 	wl_list_init(&server->floating.entries);
 	wl_list_init(&server->ipc.connections);
@@ -550,6 +551,7 @@ static void test_fx_blur_precedes_window_content(void) {
 static void test_blur_cache_preserves_live_backdrops(void) {
 	struct shale_server server = {0};
 	wl_list_init(&server.capture_toplevels);
+	wl_list_init(&server.popups);
 	wl_list_init(&server.layer_surfaces);
 	wl_list_init(&server.outputs);
 	wl_list_init(&server.ipc.connections);
@@ -850,7 +852,6 @@ static void test_subsurface_content_transform(void) {
 	};
 	wl_list_init(&server.layer_surfaces);
 	wl_list_init(&server.close_snapshots);
-	wl_list_init(&server.popups);
 	wl_list_insert(&server.capture_toplevels, &top.capture_link);
 	shale_animation_tick(&server);
 	shale_effects_apply_toplevel(&top);

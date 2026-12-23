@@ -390,6 +390,8 @@ static void sync_toplevel_content(struct shale_toplevel *toplevel, int dest_w, i
 	wlr_scene_node_coords(&toplevel->scene_tree->node, &ctx.origin_x, &ctx.origin_y);
 	attach_content(toplevel, surface, &toplevel->scene_tree->node);
 	wlr_scene_node_for_each_buffer(&toplevel->scene_tree->node, sync_content_buffer, &ctx);
+	shale_popups_sync(toplevel->server);
+	shale_input_method_update_popups(toplevel->server);
 }
 
 static bool animation_equal(struct shale_animation_effect a, struct shale_animation_effect b) {
