@@ -272,13 +272,19 @@ void shale_focus_give(struct shale_server *server) {
 	shale_scratchpad_update(server); /* also one that waits for the keyboard shows */
 }
 
-/* A menu of X11 is no window of core: it has the keyboard while the user can see its owner. */
+/* A menu of X11 is no window of core: it has the keyboard while its owner shows on the focused
+ * monitor. */
 static bool menu_stays(const struct shale_toplevel *menu) {
 	const struct shale_toplevel *owner = menu;
 	for (unsigned depth = 0; depth < 64 && owner != NULL && owner->core_window == 0; depth++) {
 		owner = shale_toplevel_parent(owner);
 	}
-	return owner == NULL || owner->core_window == 0 || shale_placement_is_visible(owner);
+	if (owner == NULL || owner->core_window == 0) {
+		return true;
+	}
+	const struct shale_arrangement *now = &owner->server->model.now;
+	const struct shale_window_place *place = &now->windows[shale_id_row(owner->core_window)];
+	return place->visible && place->monitor == now->focus_monitor;
 }
 
 void shale_refocus(struct shale_server *server) {

@@ -240,6 +240,8 @@ MONITORS = [
     # An X11 menu has the keyboard while its window is on the screen, and is no window for a query.
     ('a menu, and its window goes to a hidden workspace', 'open a; x11 x; tell x open m menu x; focus -; node a -g marked=on; focus -; '
      f'node x -w far; focus a; tell x close m; focus a; says home query --subspaces -w focused; {HERE}'),
+    ('a menu, and its window goes to the other monitor', 'open a; x11 x; tell x open m menu x; focus -; node x -w side; focus a; '
+     f'is x visible True; tell x close m; focus a; {HERE}'),
     ('a menu, and its window goes to the scratchpad', 'open a; x11 x; ipc scratchpad demote S; ipc scratchpad toggle S; tell x open m menu x; '
      'ipc scratchpad toggle S; focus a; tell x close m; focus a'),
     ('a sticky window has the focus where nothing else is', 'open a; node a -g sticky=on; ipc subspace -f far; focus a; open b; focus b; '
