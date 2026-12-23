@@ -468,12 +468,6 @@ void shale_easymotion_init(struct shale_server *server) {
 
 void shale_easymotion_finish(struct shale_server *server) { easymotion_clear(server); }
 
-void shale_easymotion_ensure_on_top(struct shale_server *server) {
-	if (server->easymotion.active && server->easymotion.scene_tree != NULL) {
-		wlr_scene_node_raise_to_top(&server->easymotion.scene_tree->node);
-	}
-}
-
 bool shale_easymotion_begin(struct shale_server *server, const char *action, char *err,
 			    size_t errlen) {
 	shale_bindings_stop_repeat(server);
@@ -506,7 +500,8 @@ bool shale_easymotion_begin(struct shale_server *server, const char *action, cha
 	}
 	snprintf(server->easymotion.keys, sizeof(server->easymotion.keys), "%s", keys);
 
-	server->easymotion.scene_tree = wlr_scene_tree_create(shale_fx_layer(server, SHALE_FX_UI));
+	server->easymotion.scene_tree =
+	    wlr_scene_tree_create(shale_fx_layer(server, SHALE_FX_MODAL));
 	if (server->easymotion.scene_tree == NULL) {
 		snprintf(err, errlen, "failed to create easymotion overlay");
 		return false;
@@ -517,7 +512,6 @@ bool shale_easymotion_begin(struct shale_server *server, const char *action, cha
 	}
 	server->easymotion.active = true;
 	shale_events_mark(server, SHALE_EVENTS_FOCUS); /* it takes the input: a drag ends */
-	wlr_scene_node_raise_to_top(&server->easymotion.scene_tree->node);
 	shale_output_schedule_all_frames(server);
 	return true;
 }

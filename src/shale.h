@@ -109,6 +109,7 @@ enum shale_fx_layer {
 	SHALE_FX_FADE,
 	SHALE_FX_OVERLAY,
 	SHALE_FX_UI,
+	SHALE_FX_MODAL, /* overview and window labels: above all that maps meanwhile */
 	SHALE_FX_LOCK,
 	SHALE_FX_LAYER_COUNT,
 };
@@ -1902,7 +1903,6 @@ bool shale_move_chord_begin(struct shale_server *server, struct shale_toplevel *
 bool shale_move_chord_handle_key(struct shale_server *server, xkb_keysym_t sym, bool released);
 void shale_move_chord_cancel(struct shale_server *server);
 bool shale_easymotion_handle_key(struct shale_server *server, xkb_keysym_t keysym, bool released);
-void shale_easymotion_ensure_on_top(struct shale_server *server);
 
 void shale_overview_init(struct shale_server *server);
 void shale_overview_finish(struct shale_server *server);
@@ -1914,7 +1914,6 @@ void shale_overview_abort(struct shale_server *server);
 bool shale_overview_handle_key(struct shale_server *server, xkb_keysym_t keysym, bool released);
 bool shale_overview_handle_motion(struct shale_server *server);
 bool shale_overview_handle_button(struct shale_server *server, uint32_t button, bool pressed);
-void shale_overview_ensure_on_top(struct shale_server *server);
 bool shale_overview_tick(struct shale_server *server, uint32_t now);
 void shale_overview_mark_dirty(struct shale_server *server, uint32_t node_id);
 void shale_overview_send_frame_done(struct shale_output *output, struct timespec *now);

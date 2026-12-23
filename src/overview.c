@@ -1054,7 +1054,7 @@ bool shale_overview_open_with_options(struct shale_server *server,
 	snprintf(server->overview.action, sizeof(server->overview.action), "%s", action);
 	server->overview.app_id[0] = '\0';
 	server->overview.reverse = requested != NULL && requested->reverse;
-	server->overview.scene_tree = wlr_scene_tree_create(shale_fx_layer(server, SHALE_FX_UI));
+	server->overview.scene_tree = wlr_scene_tree_create(shale_fx_layer(server, SHALE_FX_MODAL));
 	if (server->overview.scene_tree == NULL) {
 		snprintf(err, errlen, "failed to create overview overlay");
 		return false;
@@ -1161,7 +1161,6 @@ bool shale_overview_open_with_options(struct shale_server *server,
 		    xkb_keysym_from_name(release, XKB_KEYSYM_CASE_INSENSITIVE);
 	}
 	start_transition(server, SHALE_OVERVIEW_OPENING);
-	wlr_scene_node_raise_to_top(&server->overview.scene_tree->node);
 	shale_pointer_enter(server, NULL, 0, 0);
 	return true;
 }
@@ -1634,10 +1633,4 @@ bool shale_overview_tick(struct shale_server *server, uint32_t now) {
 		}
 	}
 	return server->overview.layout_animating;
-}
-
-void shale_overview_ensure_on_top(struct shale_server *server) {
-	if (server->overview.active && server->overview.scene_tree != NULL) {
-		wlr_scene_node_raise_to_top(&server->overview.scene_tree->node);
-	}
 }
