@@ -54,13 +54,12 @@ class Scene(Session):
         places = [(i % outputs + 1, i // outputs // WINDOWS_PER_SUBSPACE + 1) for i in range(windows)]
         rules = ''.join(f'rule("w{i}", {{workspace = "o{output}d{subspace}", blur = true}})\n'
                         for i, (output, subspace) in enumerate(places))
-        super().__init__(config + rules, WLR_HEADLESS_OUTPUTS=str(outputs), SHALE_CHECK_MODEL='0', **env)
+        lines = ''.join(f'workspace("o{output}d{subspace}", {{"HEADLESS-{output}"}})\n'
+                        for output, subspace in sorted(set(places)))
+        super().__init__(config + lines + rules, WLR_HEADLESS_OUTPUTS=str(outputs), SHALE_CHECK_MODEL='0', **env)
         self.outputs, self.windows, self.places = outputs, windows, places
 
     def fill(self):
-        for output in range(1, self.outputs + 1):
-            subspaces = sorted({f'o{o}d{d}' for o, d in self.places if o == output})
-            self.ipc('monitor', f'HEADLESS-{output}', '-d', *subspaces)
         self.drawer = self.client()
         for i in range(self.windows):
             self.drawer('open', f'w{i}')
