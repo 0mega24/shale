@@ -678,6 +678,7 @@ bool shale_monitor_focus(struct shale_server *server, struct shale_monitor *m) {
 		return false;
 	}
 	server->mon = m;
+	shale_events_mark(server, SHALE_EVENTS_FOCUS);
 	shale_pointer_follow(server, false);
 	/* An open Overview or a grabbed window keeps the keyboard when m has no window for it. */
 	bool busy = server->overview.active || server->cursor_mode != SHALE_CURSOR_PASSTHROUGH;
@@ -955,6 +956,7 @@ static struct shale_monitor *monitor_showing(struct shale_server *server,
 }
 
 void shale_refocus(struct shale_server *server) {
+	shale_events_mark(server, SHALE_EVENTS_FOCUS);
 	shale_pointer_follow(server, false);
 	struct shale_monitor *m = monitor_showing(server, server->focused_toplevel);
 	if (m != NULL) {
@@ -1317,6 +1319,7 @@ bool shale_desktop_focus(struct shale_server *server, struct shale_desktop *d) {
 	if (m->desk == d) {
 		bool changed_monitor = server->mon != m;
 		server->mon = m;
+		shale_events_mark(server, SHALE_EVENTS_FOCUS);
 		if (changed_monitor) {
 			focus_desktop_window(server, d);
 		}
@@ -1585,6 +1588,7 @@ void shale_primary_monitor_refresh(struct shale_server *server) {
 		return;
 	}
 	server->primary_monitor_id = id;
+	shale_events_mark(server, SHALE_EVENTS_SCREENS);
 	shale_session_lock_focus_primary(server);
 	if (m == NULL) {
 		return;

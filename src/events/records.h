@@ -5,8 +5,8 @@
 #include "shale.h"
 
 /* What shale tells others about its state, in the words of docs/roadmap.md: one record for each
- * screen, workspace, section and window. The strings of a new record are borrowed from the live
- * state. */
+ * screen, workspace, section and window, and one for the focus. The strings of a new record are
+ * borrowed from the live state. */
 
 /* Each record starts with it. */
 struct shale_record {
@@ -17,7 +17,7 @@ struct shale_record {
 struct shale_screen_record {
 	struct shale_record head;
 	const char *identity, *connector, *name, *role;
-	bool connected;
+	bool connected, primary;
 	struct wlr_box box, area; /* of the last time that it was connected, as the next line */
 	float scale;
 	enum wl_output_transform transform;
@@ -49,13 +49,22 @@ enum shale_window_record_mode {
 struct shale_window_record {
 	struct shale_record head;
 	uint32_t section; /* 0 = scratch */
+	uint32_t screen;  /* 0 = scratch, or its section is parked */
 	uint32_t node;	  /* what a command takes, until stage 6; 0 = scratch */
 	const char *title, *app_id;
 	enum shale_window_record_mode mode;
 	bool fullscreen, maximized;
+	bool visible; /* also while the animation of its hide runs */
 	struct wlr_box box;
 	enum shale_layer layer;
 	unsigned int flags; /* enum shale_node_flag */
+};
+
+/* There is always one. Its id is 1. */
+struct shale_focus_record {
+	struct shale_record head;
+	uint32_t window; /* 0 = none, or a layer surface has the keyboard */
+	uint32_t screen, section;
 };
 
 enum shale_record_kind {
@@ -63,6 +72,7 @@ enum shale_record_kind {
 	SHALE_RECORD_WORKSPACE,
 	SHALE_RECORD_SECTION,
 	SHALE_RECORD_WINDOW,
+	SHALE_RECORD_FOCUS,
 	SHALE_RECORD_KINDS,
 };
 
@@ -72,10 +82,23 @@ struct shale_records {
 	size_t count, capacity;
 };
 
+enum shale_field_kind {
+	SHALE_FIELD_TEXT,
+	SHALE_FIELD_ID, /* of another record; 0 = none */
+	SHALE_FIELD_NUMBER,
+	SHALE_FIELD_SCALE,
+	SHALE_FIELD_BOOL,
+	SHALE_FIELD_BOX,
+	SHALE_FIELD_TRANSFORM,
+	SHALE_FIELD_WORD,  /* an enum */
+	SHALE_FIELD_FLAGS, /* bits */
+};
+
 struct shale_record_field {
 	const char *name;
 	size_t offset, size;
-	bool string;
+	enum shale_field_kind kind;
+	const struct ipc_name *words; /* of WORD and FLAGS */
 };
 
 struct shale_record_type {
@@ -83,6 +106,7 @@ struct shale_record_type {
 	size_t size;
 	const struct shale_record_field *fields; /* all but the head; strings first */
 	size_t field_count;
+	bool single; /* one record, not a set */
 
 	/* Adds a record for each object of the live state. was: the records before. */
 	void (*collect)(struct shale_server *server, const struct shale_records *was,

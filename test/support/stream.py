@@ -1,0 +1,78 @@
+"""A client of the event stream that keeps the state as a shell does."""
+import json
+import select
+import socket
+
+KINDS = ('screens', 'windows')
+
+
+class Stream:
+    def __init__(self, session, watch=True):
+        self.socket = socket.socket(socket.AF_UNIX)
+        self.socket.settimeout(10)
+        self.socket.connect(str(session.path/'shale-stream'))
+        self.buffer = b''
+        hello = self.read()
+        assert hello['type'] == 'hello' and hello['protocol'] == 1 and hello['version'], hello
+        self.windows = None
+        if watch:
+            self.send(b'{"type":"watch"}\n')
+
+    def send(self, data):
+        self.socket.sendall(data)
+
+    def close(self):
+        self.socket.close()
+
+    def read(self):
+        """The next message, or None when shale has closed the connection."""
+        while b'\n' not in self.buffer:
+            data = self.socket.recv(1 << 16)
+            if not data:
+                return None
+            self.buffer += data
+        line, self.buffer = self.buffer.split(b'\n', 1)
+        return json.loads(line.decode())  # decode() refuses invalid UTF-8
+
+    def apply(self):
+        """Reads one message and changes the state."""
+        message = self.read()
+        if message['type'] == 'full':
+            assert self.windows is None, 'a second full state'
+            self.screens, self.windows, self.focus = message['screens'], message['windows'], message['focus']
+        else:
+            assert message['type'] == 'patch' and message['revision'] > self.revision, message
+            assert any(message.get(key) for key in (*KINDS, 'focus')), 'an empty patch'
+            for kind in KINDS:
+                for key, value in message.get(kind, {}).items():
+                    if value is None:
+                        del getattr(self, kind)[key]  # KeyError: gone, but this client never had it
+                    else:
+                        getattr(self, kind)[key] = value
+            self.focus = message.get('focus', self.focus)
+        assert all(value['id'] == int(key) for kind in KINDS for key, value in getattr(self, kind).items())
+        self.revision = message['revision']
+        return message
+
+    def until(self, condition):
+        while self.windows is None or not condition(self.windows):
+            self.apply()
+
+    def catch_up(self):
+        """Applies what shale has sent. An answer to a command comes after the patches of the turns before it."""
+        while select.select([self.socket], [], [], 0)[0]:
+            data = self.socket.recv(1 << 16)
+            assert data, 'shale closed the stream'
+            self.buffer += data
+        while b'\n' in self.buffer:
+            self.apply()
+
+    def error(self):
+        """The reason why shale closes the connection, which it must do."""
+        try:
+            last = None
+            while (message := self.read()) is not None:
+                last = message
+        except ConnectionResetError:
+            pass
+        return last['message'] if last and last['type'] == 'error' else last

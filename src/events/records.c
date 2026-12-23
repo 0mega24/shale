@@ -4,6 +4,7 @@
 #include <wlr/types/wlr_output.h>
 
 #include "events/records.h"
+#include "ipc.h"
 
 void *shale_records_add(struct shale_records *records, uint32_t id) {
 	if (records->count == records->capacity) {
@@ -36,6 +37,13 @@ void *shale_records_find(const struct shale_records *records, uint32_t id, size_
 
 static const char *text(const char *s) { return s != NULL ? s : ""; }
 
+static uint32_t live_screen(const struct shale_monitor *m) {
+	if (!shale_monitor_live(m)) {
+		return 0;
+	}
+	return m->id;
+}
+
 static void collect_screens(struct shale_server *server, const struct shale_records *was,
 			    struct shale_records *now) {
 	for (struct shale_monitor *m = server->mon_head; m != NULL; m = m->next) {
@@ -45,6 +53,7 @@ static void collect_screens(struct shale_server *server, const struct shale_reco
 		r->name = m->name;
 		r->role = m->role;
 		r->connected = shale_monitor_live(m);
+		r->primary = m->id == server->primary_monitor_id;
 		if (m->output != NULL) {
 			r->box = m->rectangle;
 			r->area = shale_monitor_content_rect(m);
@@ -92,7 +101,7 @@ static void collect_sections(struct shale_server *server, const struct shale_rec
 		for (struct shale_desktop *d = m->desk_head; d != NULL; d = d->next) {
 			struct shale_section_record *r = shale_records_add(now, d->id);
 			r->workspace = shale_desktop_workspace(server, d);
-			r->screen = shale_monitor_live(m) ? m->id : 0;
+			r->screen = live_screen(m);
 			r->order = order++;
 			r->name = d->name;
 			r->layout = d->layout;
@@ -125,6 +134,7 @@ bool shale_window_record_read(struct shale_toplevel *toplevel, struct shale_wind
 	r->title = text(shale_toplevel_title(toplevel));
 	r->app_id = text(shale_toplevel_app_id(toplevel));
 	r->maximized = toplevel->maximized;
+	r->visible = toplevel->scene_tree != NULL && toplevel->scene_tree->node.enabled;
 	if (n == NULL) {
 		r->mode = SHALE_MODE_SCRATCH;
 		r->box = toplevel->scratchpad_box;
@@ -134,6 +144,7 @@ bool shale_window_record_read(struct shale_toplevel *toplevel, struct shale_wind
 	}
 	const struct shale_desktop *d = shale_toplevel_desktop(toplevel);
 	r->section = d != NULL ? d->id : 0;
+	r->screen = live_screen(shale_toplevel_monitor(toplevel->server, toplevel));
 	r->node = n->id;
 	r->mode = mode_of(n);
 	r->fullscreen = n->state == NODE_FULLSCREEN;
@@ -155,39 +166,83 @@ static void collect_windows(struct shale_server *server, const struct shale_reco
 	}
 }
 
-#define FIELD(type, member) {#member, offsetof(type, member), sizeof(((type *)NULL)->member), false}
-#define TEXT(type, member) {#member, offsetof(type, member), sizeof(const char *), true}
+static void collect_focus(struct shale_server *server, const struct shale_records *was,
+			  struct shale_records *now) {
+	(void)was;
+	struct shale_focus_record *r = shale_records_add(now, 1);
+	const struct shale_toplevel *toplevel = server->focused_toplevel;
+	/* An X11 menu can have the focus, and is no window. */
+	if (toplevel != NULL && (toplevel->node != NULL || toplevel->scratchpad_entry != NULL)) {
+		r->window = toplevel->id;
+	}
+	r->screen = live_screen(server->mon);
+	if (r->screen != 0 && server->mon->desk != NULL) {
+		r->section = server->mon->desk->id;
+	}
+}
+
+static const struct ipc_name modes[] = {
+    {SHALE_MODE_TILED, "tiled"},
+    {SHALE_MODE_PSEUDO_TILED, "pseudo_tiled"},
+    {SHALE_MODE_FLOATING, "floating"},
+    {SHALE_MODE_SCRATCH, "scratch"},
+    {0, NULL},
+};
+
+#define FIELD(record, member, kind)                                                                \
+	{#member, offsetof(struct shale_##record##_record, member),                                \
+	 sizeof(((struct shale_##record##_record *)NULL)->member), SHALE_FIELD_##kind, NULL}
+#define WORDS(record, member, kind, words)                                                         \
+	{#member, offsetof(struct shale_##record##_record, member),                                \
+	 sizeof(((struct shale_##record##_record *)NULL)->member), SHALE_FIELD_##kind, words}
 
 static const struct shale_record_field screen_fields[] = {
-    TEXT(struct shale_screen_record, identity),	  TEXT(struct shale_screen_record, connector),
-    TEXT(struct shale_screen_record, name),	  TEXT(struct shale_screen_record, role),
-    FIELD(struct shale_screen_record, connected), FIELD(struct shale_screen_record, box),
-    FIELD(struct shale_screen_record, area),	  FIELD(struct shale_screen_record, scale),
-    FIELD(struct shale_screen_record, transform),
+    FIELD(screen, identity, TEXT),  FIELD(screen, connector, TEXT),
+    FIELD(screen, name, TEXT),	    FIELD(screen, role, TEXT),
+    FIELD(screen, connected, BOOL), FIELD(screen, primary, BOOL),
+    FIELD(screen, box, BOX),	    FIELD(screen, area, BOX),
+    FIELD(screen, scale, SCALE),    FIELD(screen, transform, TRANSFORM),
 };
 static const struct shale_record_field workspace_fields[] = {
-    TEXT(struct shale_workspace_record, name),
+    FIELD(workspace, name, TEXT),
 };
 static const struct shale_record_field section_fields[] = {
-    TEXT(struct shale_section_record, name),	FIELD(struct shale_section_record, workspace),
-    FIELD(struct shale_section_record, screen), FIELD(struct shale_section_record, order),
-    FIELD(struct shale_section_record, layout), FIELD(struct shale_section_record, shown),
+    FIELD(section, name, TEXT),
+    FIELD(section, workspace, ID),
+    FIELD(section, screen, ID),
+    FIELD(section, order, NUMBER),
+    WORDS(section, layout, WORD, ipc_layouts),
+    FIELD(section, shown, BOOL),
 };
 static const struct shale_record_field window_fields[] = {
-    TEXT(struct shale_window_record, title),	  TEXT(struct shale_window_record, app_id),
-    FIELD(struct shale_window_record, section),	  FIELD(struct shale_window_record, node),
-    FIELD(struct shale_window_record, mode),	  FIELD(struct shale_window_record, fullscreen),
-    FIELD(struct shale_window_record, maximized), FIELD(struct shale_window_record, box),
-    FIELD(struct shale_window_record, layer),	  FIELD(struct shale_window_record, flags),
+    FIELD(window, title, TEXT),
+    FIELD(window, app_id, TEXT),
+    FIELD(window, section, ID),
+    FIELD(window, screen, ID),
+    FIELD(window, node, ID),
+    WORDS(window, mode, WORD, modes),
+    FIELD(window, fullscreen, BOOL),
+    FIELD(window, maximized, BOOL),
+    FIELD(window, visible, BOOL),
+    FIELD(window, box, BOX),
+    WORDS(window, layer, WORD, ipc_layers),
+    WORDS(window, flags, FLAGS, ipc_node_flags),
+};
+static const struct shale_record_field focus_fields[] = {
+    FIELD(focus, window, ID),
+    FIELD(focus, screen, ID),
+    FIELD(focus, section, ID),
 };
 
-#define TYPE(word)                                                                                 \
-	{#word, sizeof(struct shale_##word##_record), word##_fields,                               \
-	 sizeof(word##_fields) / sizeof(word##_fields[0]), collect_##word##s}
+#define TYPE(word, single, collect)                                                                \
+	{#word,		sizeof(struct shale_##word##_record),                                      \
+	 word##_fields, sizeof(word##_fields) / sizeof(word##_fields[0]),                          \
+	 single,	collect}
 
 const struct shale_record_type shale_record_types[SHALE_RECORD_KINDS] = {
-    [SHALE_RECORD_SCREEN] = TYPE(screen),
-    [SHALE_RECORD_WORKSPACE] = TYPE(workspace),
-    [SHALE_RECORD_SECTION] = TYPE(section),
-    [SHALE_RECORD_WINDOW] = TYPE(window),
+    [SHALE_RECORD_SCREEN] = TYPE(screen, false, collect_screens),
+    [SHALE_RECORD_WORKSPACE] = TYPE(workspace, false, collect_workspaces),
+    [SHALE_RECORD_SECTION] = TYPE(section, false, collect_sections),
+    [SHALE_RECORD_WINDOW] = TYPE(window, false, collect_windows),
+    [SHALE_RECORD_FOCUS] = TYPE(focus, true, collect_focus),
 };

@@ -6,66 +6,14 @@ from pathlib import Path
 import socket
 import stat
 import struct
+import sys
 from desktop_session import DesktopSession
+
+sys.path.insert(0, str(Path(__file__).resolve().parent/'support'))
+from stream import Stream  # noqa: E402
 
 CLIENT = os.environ['HEADLESS_CLIENT_BIN']
 LIMIT = 64 * 1024
-
-
-class Stream:
-    def __init__(self, session, watch=True):
-        self.socket = socket.socket(socket.AF_UNIX)
-        self.socket.settimeout(10)
-        self.socket.connect(str(session.path/'shale-stream'))
-        self.lines = self.socket.makefile('rb')
-        hello = self.read()
-        assert hello['type'] == 'hello' and hello['protocol'] == 1 and hello['version'], hello
-        self.windows = None
-        if watch:
-            self.send(b'{"type":"watch"}\n')
-
-    def send(self, data):
-        self.socket.sendall(data)
-
-    def close(self):
-        self.lines.close()  # it keeps the connection open too
-        self.socket.close()
-
-    def read(self):
-        line = self.lines.readline()
-        return json.loads(line.decode()) if line else None  # decode() refuses invalid UTF-8
-
-    def apply(self):
-        """Reads one message and changes the state as a shell does."""
-        message = self.read()
-        if message['type'] == 'full':
-            assert self.windows is None, 'a second full state'
-            self.windows = message['windows']
-        else:
-            assert message['type'] == 'patch' and message['revision'] > self.revision, message
-            assert message['windows'], 'an empty patch'
-            for key, value in message['windows'].items():
-                if value is None:
-                    del self.windows[key]  # KeyError: gone, but this client never had it
-                else:
-                    self.windows[key] = value
-        assert all(value['id'] == int(key) for key, value in self.windows.items())
-        self.revision = message['revision']
-        return message
-
-    def until(self, condition):
-        while self.windows is None or not condition(self.windows):
-            self.apply()
-
-    def error(self):
-        """The reason why shale closes the connection, which it must do."""
-        try:
-            last = None
-            while (message := self.read()) is not None:
-                last = message
-        except ConnectionResetError:
-            pass
-        return last['message'] if last and last['type'] == 'error' else last
 
 
 def titles(windows):
@@ -93,7 +41,7 @@ def check_state(session):
     stream = Stream(session)
     assert stream.apply()['type'] == 'full'
     (window,) = stream.windows.values()
-    assert window == {'id': window['id'], 'title': 'one', 'app_id': 'app'}, window
+    assert (window['title'], window['app_id']) == ('one', 'app'), window
     # A title of X11 can have any bytes: a lone one, a cut character, a surrogate, a too long form.
     bad = b'a\xff b\xe2\x82 c\xed\xa0\x80 d\xc0\xaf \xf0\x9f\x98\x80'
     valid = 'a\ufffd b\ufffd\ufffd c\ufffd\ufffd\ufffd d\ufffd\ufffd \U0001f600'
@@ -107,8 +55,9 @@ def check_state(session):
     session.ipc('scratchpad', 'promote', 'last')
     again = next(w['id'] for w in json.loads(session.ipc('query', '--windows')) if w['title'] == 'one')
     assert again != node  # a node id changes, so the wait below cannot pass on the old state
-    stream.apply()
-    assert stream.windows[str(window['id'])] == window
+    stream.catch_up()
+    now = stream.windows[str(window['id'])]
+    assert (now['title'], now['node']) == ('one', int(again, 16)), now
     first.terminate()
     stream.until(lambda windows: 'one' not in titles(windows))
     assert str(window['id']) not in stream.windows
@@ -118,7 +67,9 @@ def check_state(session):
         w['id'] for w in stream.windows.values() if w['title'] != 'two')
     late = Stream(session)
     late.apply()
-    assert late.windows == stream.windows and late.revision == stream.revision
+    stream.catch_up()
+    assert (late.revision, late.screens, late.windows, late.focus) == (
+        stream.revision, stream.screens, stream.windows, stream.focus)
     late.send(b'{"type":"a word of a later version"}\n')
     session.start([CLIENT], 'three', extra={'SHALE_HEADLESS_TITLE': 'three'})
     late.until(lambda windows: 'three' in titles(windows))
@@ -153,7 +104,12 @@ def check_broken(session):
     assert 50 < len(silent) < 70, len(silent)
     for stream in silent:
         stream.close()
-    assert Stream(session).apply()['type'] == 'full'
+    def free():  # shale can see a new connection before the end of the old ones
+        try:
+            return Stream(session).apply()['type'] == 'full'
+        except (AssertionError, ConnectionError):
+            return False
+    session.wait(free)
 
 
 def check_stuck(session, changes):

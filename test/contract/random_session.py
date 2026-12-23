@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Random steps on a live shale. After each step, for each window of a client that lives:
 shale lists it exactly once, it has what its rule and the user gave it, the focus is on a window on a
-screen or on none, and a window that somebody records goes on drawing. At the end every window can still
+screen or on none, a window that somebody records goes on drawing, and a client of the event stream knows
+what the queries say. At the end every window can still
 get the focus.
 
 random_session.py SEED [STEPS]; a failure prints the steps and the seed. SHALE_CHECK_MODEL makes shale
@@ -14,6 +15,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]/'support'))
 from session import Failed, Session  # noqa: E402
+from stream import Stream  # noqa: E402
 
 SEED = int(os.environ.get('RANDOM_SEED') or sys.argv[1])
 STEPS = int(sys.argv[2]) if len(sys.argv) > 2 else 150
@@ -64,6 +66,8 @@ class Walk:
         self.locker = None
         self.recorder = None
         self.recorded = []
+        self.stream = Stream(session)
+        session.watch(self.stream.socket, self.stream.catch_up)
 
     # --- what shale says
     def listed(self):
@@ -133,6 +137,41 @@ class Walk:
         assert len(screens) == len(self.plugged), f'{screens} for {self.plugged}'
         for w in listed:
             self.check_traits(self.windows[w['app_id']], w['id'])
+        # A turn between a query and the look at the stream makes them differ once.
+        self.session.wait(lambda: any(self.stream_says() == self.queries_say() for _ in range(3)),
+                          lambda: f'the stream to have {self.queries_say()}, not {self.stream_says()}')
+
+    def queries_say(self):
+        """What the stream has too, in its words."""
+        monitors = self.session.query('-M', '--json')
+        live = {m['id'] for m in monitors if m['enabled']}
+        screens = {int(m['id'], 16): (m['connector'], m['rectangle'], m['content_rectangle'], m['scale'], m['transform'],
+                                     m['primary'])
+                   for m in monitors if m['enabled']}
+        windows = {}
+        focus = None
+        for w in self.listed():
+            windows[w['app_id']] = (w['id'], w['title'], w['state'], w['layer'], w['visible'], w['rectangle'],
+                                    w['monitor']['id'] if w['monitor'] and w['monitor']['id'] in live else None)
+            focus = w['app_id'] if w['focused'] else focus
+        scratch = sorted(w.name for w in self.windows.values() if w.in_scratchpad)
+        focused = self.session.query('-M', '-m', 'focused', '--json')[0]
+        return screens, windows, scratch, focus, focused['id'] if focused['id'] in live else None
+
+    def stream_says(self):
+        self.stream.catch_up()
+
+        def ref(number):
+            return None if number is None else hex(number)
+        screens = {s['id']: (s['connector'], s['box'], s['area'], s['scale'], s['transform'], s['primary'])
+                   for s in self.stream.screens.values() if s['connected']}
+        windows = {w['app_id']: (ref(w['node']), w['title'], 'fullscreen' if w['fullscreen'] else w['mode'], w['layer'],
+                                 w['visible'], w['box'], ref(w['screen']))
+                   for w in self.stream.windows.values() if w['mode'] != 'scratch'}
+        scratch = sorted(w['app_id'] for w in self.stream.windows.values() if w['mode'] == 'scratch')
+        focus = self.stream.focus
+        window = self.stream.windows[str(focus['window'])]['app_id'] if focus['window'] else None
+        return screens, windows, scratch, window, ref(focus['screen'])
 
     def on_screen(self, window):
         return any(m['id'] == window['monitor']['id'] for m in self.screens())

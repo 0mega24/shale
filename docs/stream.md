@@ -3,7 +3,8 @@
 One socket gives the full state of shale, then each change. The words are those of the
 [roadmap](roadmap.md#words). How it works inside: [architecture](architecture.md#state-records).
 
-The stream grows during stage 2. Today it has the `id`, `title` and `app_id` of each window.
+The stream grows during stage 2. Today it has screens, windows and the focus. Workspaces and sections come
+next, so a `section` is only an id until then.
 
 ## Socket
 
@@ -19,17 +20,48 @@ at 2048 bytes.
 ```
 shale:  {"type":"hello","protocol":1,"version":"0.1.0"}
 client: {"type":"watch"}
-shale:  {"type":"full","revision":41,"windows":{"7":{"id":7,"title":"notes","app_id":"foot"}}}
-shale:  {"type":"patch","revision":42,"windows":{"7":{"id":7,"title":"mail","app_id":"foot"},"9":null}}
+shale:  {"type":"full","revision":41,"screens":{"1":{...}},"windows":{"7":{...}},"focus":{"window":7,"screen":1,"section":2}}
+shale:  {"type":"patch","revision":42,"windows":{"7":{...},"9":null}}
+shale:  {"type":"patch","revision":43,"focus":{"window":null,"screen":1,"section":3}}
 shale:  {"type":"error","message":"not a JSON object"}
 ```
 
 - There is one map for each kind of object. The key is the id. A patch has whole objects, and `null` for one
-  that is gone. So a client only sets and deletes keys.
+  that is gone. So a client only sets and deletes keys. The focus is one object, and a patch replaces it.
+- A field that names another object has its id, or `null` for none.
 - The id of a window stays the same for its whole life. Shale does not use it again in the same run.
 - `revision` goes up by one for each turn of shale that changed something. When nothing of it belongs to the
-  stream, shale sends no patch, so a client sees gaps. A patch can also repeat an object that looks the
-  same, because a field changed that the stream does not have yet.
+  stream, shale sends no patch, so a client sees gaps. A patch can repeat an object that looks the same.
+
+## Objects
+
+A box is `{"x","y","width","height"}` in the logical pixels of the whole layout.
+
+| Screen | |
+|---|---|
+| `identity` | make, model and serial, which shale remembers the screen by |
+| `connector`, `name`, `role` | the port, the name for commands, and the role, `""` for none |
+| `connected` | `false` for a screen that is unplugged and whose role parks. It keeps the values of the last time. Without such a role the screen leaves the stream |
+| `primary` | the one that `monitor.primary` or shale chose |
+| `box`, `area` | the whole screen, and the part without the underscan |
+| `scale`, `transform` | such as `1.25`, and `normal`, `90`, `flipped-90` |
+
+| Window | |
+|---|---|
+| `title`, `app_id` | of an X11 window: its class |
+| `section`, `screen` | where it is. Both are `null` for a window of the scratchpad, also while it shows. `screen` is `null` while its section is parked |
+| `node` | the id that the commands take today. It changes when the window goes to the scratchpad and back, and leaves in stage 6. `null` in the scratchpad |
+| `mode` | `tiled`, `pseudo_tiled`, `floating` or `scratch`. A fullscreen window has the mode that it returns to |
+| `fullscreen`, `maximized` | |
+| `visible` | on a screen now, also while the animation of its hide runs. Another window can cover it |
+| `box` | where the window belongs, with its borders. An animation does not change it |
+| `layer` | `below`, `normal` or `above` |
+| `flags` | a list with any of `hidden`, `sticky`, `locked`, `marked`, `urgent`, `borderless` |
+
+| Focus | |
+|---|---|
+| `window` | the one with the keyboard. `null` when there is none, or when a panel, a menu of X11 or the lock has it |
+| `screen`, `section` | the focused screen, also without a window, and the section that it shows |
 
 ## Rules for a client
 
@@ -43,7 +75,6 @@ shale:  {"type":"error","message":"not a JSON object"}
   65,535 bytes, or a first message that is not `watch`. Shale then closes the connection.
 - Shale takes 64 connections at once. One more gets an `error`.
 
-Decided for the next steps: the focus will be one object of its own, not a flag on each window. A command
-that fails will get a normal reply with the request id of the client, and the connection stays. A moment,
-such as a finished reload, will be a message of type `moment`, because it is not state and has no place in a
-combined patch.
+Decided for the next steps: a command that fails will get a normal reply with the request id of the client,
+and the connection stays. A moment, such as a finished reload, will be a message of type `moment`, because it
+is not state and has no place in a combined patch.
