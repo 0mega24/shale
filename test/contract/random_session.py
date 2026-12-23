@@ -48,6 +48,8 @@ CONFIG = '\n'.join('rule("%s-*", {%s})' % (kind, ', '.join(f'{k} = {lua(v)}' for
 CONFIG += ''.join('\nmonitor("%s", {mode = "1280x720@60", scale = %s%s})' % (':'.join(m.split()[1:]), scale, desktops)
                   for m, scale, desktops in zip(MONITORS, (1, 1, 1.5, 1), [', desktop = {"1", "2"}'] * 3 + ['']))
 CONFIG += '''
+profile("rise", {open = {duration_ms = 300, tracks = {"scale"}, scale_from = 0.5}})
+config("animation.layer.bar", "rise")
 command("hide", function(args)
     shale.run("node", args[1], "-g", "hidden")
     return shale.get("window")[tonumber(args[1])].app_id
@@ -412,6 +414,42 @@ class Walk:
         assert focus and focus['app_id'] == names[0], f'{names} are at {x},{y}, and the click went to {focus}'
         return names
 
+    def menus(self):
+        """A bar or a window with a menu and a submenu. They open, change and close, and the pointer moves over them."""
+        if not self.screens():
+            return False
+        owners = [w for w in self.windows.values() if w.client.program == 'WAYLAND_CLIENT_BIN']
+        owner = self.rng.choice(owners) if owners and self.rng.random() < 0.4 else None
+        client, root = (owner.client, owner.name) if owner else (self.session.client(), 'bar')
+        hand = self.session.client()
+        done, surfaces = [], [root] if owner else []
+        for _ in range(self.rng.randint(10, 30)):
+            act = self.rng.choice(['open', 'open', 'draw', 'size', 'bar', 'close', *['point'] * 6])
+            if act == 'point':
+                hand('pointer', str(self.rng.randrange(700)), str(self.rng.randrange(300)), '1280', '720')
+            elif act == 'bar' and not owner or not surfaces:
+                client('layer', 'bar', self.rng.choice(['top', 'overlay', 'bottom']), str(self.rng.choice([30, 120, 200])))
+                surfaces = surfaces or ['bar']
+            elif act == 'open' and len(surfaces) < 3:
+                surfaces.append(f'menu{len(surfaces)}')
+                box = [str(self.rng.randrange(*at)) for at in ((-50, 400), (-50, 200), (20, 300), (20, 300))]
+                client('popup', surfaces[-1], surfaces[-2], *box)
+            elif act == 'close' and len(surfaces) > bool(owner):
+                client('close', surfaces.pop())
+            elif act == 'draw' and len(surfaces) > bool(owner):
+                client('draw', surfaces[-1])
+            elif act == 'size' and len(surfaces) > 1:
+                client('size', surfaces[-1], str(self.rng.randrange(20, 300)), str(self.rng.randrange(20, 300)))
+            else:
+                continue
+            done.append(act)
+        for name in reversed(surfaces[bool(owner):]):
+            client('close', name)
+        hand.kill()
+        if not owner:
+            client.kill()
+        return root, done
+
     def desktops(self):
         a, b = self.desktop(), self.desktop()
         command = self.rng.choice([(a, '-f'), (a, '-s', b), (a, '-m', self.monitor()), (a, '-l', 'next')])
@@ -583,7 +621,8 @@ class Walk:
 
 STEP_WEIGHTS = {Walk.open: 6, Walk.close: 2, Walk.kill: 1, Walk.move: 8, Walk.hide: 2, Walk.command: 2, Walk.scratchpad: 2,
                 Walk.focus: 3, Walk.click: 3, Walk.desktops: 3, Walk.screen: 2, Walk.plug: 2, Walk.arrange: 1, Walk.unplug: 1,
-                Walk.replug: 3, Walk.roles: 1, Walk.group: 2, Walk.reload: 1, Walk.lock: 1, Walk.record: 3}
+                Walk.replug: 3, Walk.roles: 1, Walk.group: 2, Walk.reload: 1, Walk.lock: 1, Walk.record: 3,
+                Walk.menus: 4}
 
 
 def main():
