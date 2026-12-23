@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: BSD-2-Clause
 #include <limits.h>
 #include <math.h>
+#include <scenefx/types/fx/clipped_region.h>
 #include <stdlib.h>
 #include <string.h>
 #include <wlr/types/wlr_xdg_toplevel_icon_v1.h>
@@ -420,6 +421,12 @@ void shale_overview_card_apply_box(struct shale_server *server, struct shale_ove
 		      0, (box.width < box.height ? box.width : box.height) / 2);
 	wlr_scene_rect_set_size(card->highlight, box.width + border * 2, box.height + border * 2);
 	wlr_scene_rect_set_corner_radius(card->highlight, radius + border);
+	/* A ring: nothing of it shows through the content of a transparent window. */
+	wlr_scene_rect_set_clipped_region(card->highlight,
+					  (struct clipped_region){
+					      .corners = corner_radii_all(radius),
+					      .area = {border, border, box.width, box.height},
+					  });
 	wlr_scene_node_set_position(&card->highlight->node, box.x - border, box.y - border);
 	wlr_scene_shadow_set_size(card->shadow, box.width, box.height);
 	wlr_scene_shadow_set_corner_radius(card->shadow, radius);

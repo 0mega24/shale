@@ -440,6 +440,7 @@ if wayland_client.found()
     x11_test_client = executable('x11_test_client', files('clients/x11_client.c', 'clients/client_loop.c'),
       dependencies: [xcb, dependency('xcb-xinput')])
     contract_bins += {'WAYLAND_CLIENT_BIN': wayland_test_client, 'X11_TEST_CLIENT_BIN': x11_test_client}
+    contract_tests += {'name': 'overview_cards', 'prog': 'contract/overview_cards.py', 'bins': ['WAYLAND_CLIENT_BIN']}
     contract_tests += {'name': 'stream_changes', 'prog': 'contract/stream_changes.py', 'bins': ['WAYLAND_CLIENT_BIN']}
     contract_tests += {'name': 'other_monitors', 'prog': 'contract/other_monitors.py', 'bins': ['WAYLAND_CLIENT_BIN']}
     contract_tests += {'name': 'preview', 'prog': 'contract/preview.py',
