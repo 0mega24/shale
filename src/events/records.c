@@ -46,6 +46,7 @@ static uint32_t live_screen(const struct shale_monitor *m) {
 
 static void collect_screens(struct shale_server *server, const struct shale_records *was,
 			    struct shale_records *now) {
+	const struct shale_monitor *primary = shale_primary_monitor(server);
 	for (struct shale_monitor *m = server->mon_head; m != NULL; m = m->next) {
 		struct shale_screen_record *r = shale_records_add(now, m->id);
 		r->identity = m->identity;
@@ -53,7 +54,7 @@ static void collect_screens(struct shale_server *server, const struct shale_reco
 		r->name = m->name;
 		r->role = m->role;
 		r->connected = shale_monitor_live(m);
-		r->primary = m->id == server->primary_monitor_id;
+		r->primary = m == primary;
 		if (m->output != NULL) {
 			r->box = m->rectangle;
 			r->area = shale_monitor_content_rect(m);

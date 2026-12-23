@@ -80,7 +80,7 @@ A box is `{"x","y","width","height"}` in the logical pixels of the whole layout.
 | `identity` | make, model and serial, which shale remembers the screen by |
 | `connector`, `name`, `role` | the port, the name for commands, and the role, `""` for none |
 | `connected` | `false` for a screen that is unplugged and whose role parks. It keeps the values of the last time. Without such a role the screen leaves the stream |
-| `primary` | the one that `monitor.primary` or shale chose |
+| `primary` | the one that `monitor.primary` names, or else the top-left one. A screen that sleeps stays the primary |
 | `box`, `area` | the whole screen, and the part without the underscan |
 | `scale`, `transform` | such as `1.25`, and `normal`, `90`, `flipped-90` |
 

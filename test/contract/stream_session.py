@@ -118,5 +118,12 @@ def main():
         press(session, 'x')
         becomes('idle', None)
 
+        # The screen sleeps, and stays the primary: a bar does not move to another one.
+        init.write_text(good + 'config("idle.power_fade_duration_ms", 0)\nidle{{timeout_ms = 300, action = "off"}}\n')
+        session.signal(signal.SIGUSR1)
+        session.wait(lambda: not session.query('-M', '--json')[0]['enabled'], 'the screen to be off')
+        stream.catch_up()
+        assert [s['primary'] for s in stream.screens.values()] == [True], stream.screens
+
 
 main()

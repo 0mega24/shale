@@ -1162,8 +1162,11 @@ static void adopt_placeholders(struct shale_server *server, struct shale_monitor
 	}
 }
 
-/* Park m, or give its desktops to another monitor and free it. */
+/* Park m, or give its desktops to another monitor and free it. Each way, also a collapse with no
+ * destination, leaves m without the output. */
 static void release_monitor(struct shale_server *server, struct shale_monitor *m) {
+	struct shale_monitor *primary = shale_primary_monitor(server);
+	m->output = NULL;
 	if (m->role[0] != '\0') {
 		struct shale_monitor_role *role = shale_monitor_role_find_by_name(server, m->role);
 		if (role != NULL) {
@@ -1187,12 +1190,10 @@ static void release_monitor(struct shale_server *server, struct shale_monitor *m
 		}
 	}
 
-	/* Last published primary; when it is the one leaving, the focused monitor gets the ring. */
+	/* When the primary is the one leaving, the focused monitor gets the ring. */
 	struct shale_monitor *dest = server->mon;
-	for (struct shale_monitor *p = server->mon_head; p != NULL; p = p->next) {
-		if (p->id == server->primary_monitor_id && p != m && p->output != NULL) {
-			dest = p;
-		}
+	if (primary != NULL && primary != m) {
+		dest = primary;
 	}
 	if (dest == NULL || dest == m || dest->output == NULL) {
 		dest = shale_monitor_fallback(server, m);
@@ -1211,8 +1212,6 @@ void shale_monitor_unbind_output(struct shale_server *server, struct shale_monit
 	if (m == NULL) {
 		return;
 	}
-	/* Every release, also a collapse with no destination, leaves m without the output. */
-	m->output = NULL;
 	shale_events_mark(server, SHALE_EVENTS_SCREENS | SHALE_EVENTS_SECTIONS);
 	release_monitor(server, m);
 	shale_refocus(server);
@@ -1560,16 +1559,11 @@ bool shale_monitor_matches_name(struct shale_monitor *m, const char *name) {
 	       strcmp(name, identity) == 0;
 }
 
-static bool monitor_usable(struct shale_monitor *m) {
-	return m->output != NULL && m->output->wlr_output->enabled &&
-	       m->output->mirror_source == NULL;
-}
-
 struct shale_monitor *shale_primary_monitor(struct shale_server *server) {
 	const char *want = shale_config_get(server, "monitor.primary");
 	struct shale_monitor *first = NULL;
 	for (struct shale_monitor *m = server->mon_head; m != NULL; m = m->next) {
-		if (!monitor_usable(m)) {
+		if (m->output == NULL) { /* also a mirror and a disabled one */
 			continue;
 		}
 		if (shale_monitor_matches_name(m, want)) {
@@ -1580,23 +1574,6 @@ struct shale_monitor *shale_primary_monitor(struct shale_server *server) {
 		}
 	}
 	return first;
-}
-
-void shale_primary_monitor_refresh(struct shale_server *server) {
-	struct shale_monitor *m = shale_primary_monitor(server);
-	uint32_t id = m != NULL ? m->id : 0;
-	if (id == server->primary_monitor_id) {
-		return;
-	}
-	server->primary_monitor_id = id;
-	shale_events_mark(server, SHALE_EVENTS_SCREENS);
-	shale_session_lock_focus_primary(server);
-	if (m == NULL) {
-		return;
-	}
-	struct shale_event e = {.type = EVENT_MONITOR_PRIMARY, .monitor_id = m->id};
-	shale_monitor_identity_string(m, e.str_val, sizeof(e.str_val));
-	shale_ipc_emit(server, &e);
 }
 
 const char *shale_monitor_connector(struct shale_monitor *m) {

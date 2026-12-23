@@ -791,7 +791,6 @@ struct shale_server {
 	struct shale_monitor *mon_head;
 	struct shale_monitor *mon_tail;
 	uint64_t desktop_switches;
-	uint32_t primary_monitor_id; /* last published primary, 0 = none */
 	uint32_t next_node_id;
 	uint32_t next_desktop_id;
 	uint32_t next_monitor_id;
@@ -1318,9 +1317,6 @@ const char *shale_monitor_connector(struct shale_monitor *m);
 /* The primary monitor: `monitor.primary` names it by name, connector or
  * EDID identity; otherwise the top-left enabled monitor. */
 struct shale_monitor *shale_primary_monitor(struct shale_server *server);
-/* Re-resolves the primary after hotplug or config changes and publishes a
- * monitor_primary event when it moved. */
-void shale_primary_monitor_refresh(struct shale_server *server);
 bool shale_monitor_matches_name(struct shale_monitor *m, const char *name);
 struct shale_monitor_identity {
 	const char *make;
