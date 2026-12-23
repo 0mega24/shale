@@ -141,7 +141,7 @@ static bool layer_shell_ready(struct shale_server *server) {
 	return server != NULL && server->layer_surfaces.next != NULL;
 }
 
-/* Reapply effects to mapped layer surfaces after a Lua config reload. */
+/* Reapply effects to mapped layer surfaces after a rule or a setting changed. */
 void shale_layer_effects_reapply_all(struct shale_server *server) {
 	if (!layer_shell_ready(server)) {
 		return;
