@@ -80,7 +80,7 @@ same run. The node id changes when a window goes through the scratchpad.
 `enum shale_fx_layer` in `shale.h` is the stacking order, from the background to the lock: layer-shell
 background and bottom, the blur cache, tiled, floating, scratchpad, layer-shell top, fullscreen, popups,
 fades, layer-shell overlay, shale's own marks (drag icon, drop preview, input-method popup, idle dim), the Overview,
-the lock. `shale_scene_restack` puts the
+layer surfaces with the rule `above_overview`, the lock. `shale_scene_restack` puts the
 windows of a layer in order after each change of focus, state or layout.
 
 A change is a write to the scene, not a repaint: SceneFX finds the damage and draws. A scene in which nothing

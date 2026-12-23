@@ -242,6 +242,7 @@ static void collect_overview(struct shale_server *server, const struct shale_rec
 	r->filter = server->overview.filter;
 	r->search = server->overview.search;
 	r->selected = shale_overview_get_selected(server);
+	r->move = server->overview.move_ms;
 }
 
 static const struct ipc_name modes[] = {
@@ -319,10 +320,8 @@ static const struct shale_record_field card_fields[] = {
     FIELD(card, box, BOX),
 };
 static const struct shale_record_field overview_fields[] = {
-    FIELD(overview, mode, TEXT),
-    FIELD(overview, filter, TEXT),
-    FIELD(overview, search, TEXT),
-    FIELD(overview, selected, ID),
+    FIELD(overview, mode, TEXT),   FIELD(overview, filter, TEXT), FIELD(overview, search, TEXT),
+    FIELD(overview, selected, ID), FIELD(overview, move, NUMBER),
 };
 
 #define TYPE(word, single, collect)                                                                \

@@ -100,8 +100,13 @@ static bool layer_matches(struct shale_layer_surface *surface,
 	return surface->layer_surface != NULL && surface->layer_surface->current.layer == layer;
 }
 
-static struct wlr_scene_tree *layer_scene_parent(struct shale_server *server,
+static struct wlr_scene_tree *layer_scene_parent(struct shale_layer_surface *surface,
 						 enum zwlr_layer_shell_v1_layer layer) {
+	struct shale_server *server = surface->server;
+	bool above = false;
+	if (shale_layer_rule_bool(surface, "above_overview", &above) && above) {
+		return shale_fx_layer(server, SHALE_FX_ABOVE_MODAL);
+	}
 	switch (layer) {
 	case ZWLR_LAYER_SHELL_V1_LAYER_BACKGROUND:
 		return shale_fx_layer(server, SHALE_FX_BACKGROUND);
@@ -113,6 +118,14 @@ static struct wlr_scene_tree *layer_scene_parent(struct shale_server *server,
 		return shale_fx_layer(server, SHALE_FX_OVERLAY);
 	}
 	return shale_fx_layer(server, SHALE_FX_TOP);
+}
+
+static void place_in_scene(struct shale_layer_surface *surface) {
+	if (surface->scene_layer_surface == NULL || surface->scene_layer_surface->tree == NULL) {
+		return;
+	}
+	wlr_scene_node_reparent(&surface->scene_layer_surface->tree->node,
+				layer_scene_parent(surface, surface->layer_surface->current.layer));
 }
 
 /* Capture layer content before unmap so its close animation can outlive the
@@ -141,15 +154,17 @@ static bool layer_shell_ready(struct shale_server *server) {
 	return server != NULL && server->layer_surfaces.next != NULL;
 }
 
-/* Reapply effects to mapped layer surfaces after a rule or a setting changed. */
+/* Reapply rules to mapped layer surfaces after a rule or a setting changed. */
 void shale_layer_effects_reapply_all(struct shale_server *server) {
 	if (!layer_shell_ready(server)) {
 		return;
 	}
 	struct shale_layer_surface *surface;
 	wl_list_for_each(surface, &server->layer_surfaces, link) {
+		place_in_scene(surface);
 		shale_fx_blur_layer_update(surface);
 	}
+	shale_layer_focus_exclusive(server);
 }
 
 void shale_layer_forget_toplevel(struct shale_server *server, struct shale_toplevel *toplevel) {
@@ -216,8 +231,9 @@ bool shale_layer_focus_exclusive(struct shale_server *s) {
 	}
 	/* A focused launcher must remain visible over fullscreen windows. */
 	if (entry->layer_surface->current.layer == ZWLR_LAYER_SHELL_V1_LAYER_TOP) {
-		wlr_scene_node_reparent(&entry->scene_layer_surface->tree->node,
-					shale_fx_layer(s, SHALE_FX_OVERLAY));
+		wlr_scene_node_reparent(
+		    &entry->scene_layer_surface->tree->node,
+		    layer_scene_parent(entry, ZWLR_LAYER_SHELL_V1_LAYER_OVERLAY));
 	}
 	focus_layer(entry);
 	return true;
@@ -413,11 +429,7 @@ static void layer_surface_commit(struct wl_listener *listener, void *data) {
 		restore_layer_focus(surface);
 	}
 
-	if (surface->scene_layer_surface != NULL && surface->scene_layer_surface->tree != NULL) {
-		wlr_scene_node_reparent(
-		    &surface->scene_layer_surface->tree->node,
-		    layer_scene_parent(surface->server, surface->layer_surface->current.layer));
-	}
+	place_in_scene(surface);
 	shale_fx_blur_layer_update(surface);
 	bool arranged =
 	    surface->layer_surface->initial_commit || layer_arrangement_changed(surface);
@@ -557,7 +569,7 @@ static void server_new_layer_surface(struct wl_listener *listener, void *data) {
 			layer_surface->namespace != NULL ? layer_surface->namespace : "<unnamed>",
 			layer_resolve_profile(surface));
 	surface->scene_layer_surface = wlr_scene_layer_surface_v1_create(
-	    layer_scene_parent(server, layer_surface->pending.layer), layer_surface);
+	    layer_scene_parent(surface, layer_surface->pending.layer), layer_surface);
 	if (surface->scene_layer_surface == NULL) {
 		free(surface);
 		wlr_layer_surface_v1_destroy(layer_surface);
