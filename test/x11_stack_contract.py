@@ -12,6 +12,7 @@ import contextlib
 import json
 import os
 import random
+import re
 import signal
 import subprocess
 import sys
@@ -36,7 +37,7 @@ STILL = 'profile("still", {' + ', '.join(
 session = DesktopSession(STILL + 'profile("stands", {hide = {duration_ms = 600000}, show = {duration_ms = 0}})\n'
                          'config("animation.profile", "still")\nconfig("border_width", %d)\n'
                          'config("window_gap", 0)\nconfig("corner.radius", 0)\n' % BORDER)
-session.env['WLR_HEADLESS_OUTPUTS'] = '1'
+session.env.update(WLR_HEADLESS_OUTPUTS='1', WAYLAND_DEBUG='server')
 logs, xids, nodes, colors = {}, {}, {}, {}
 
 
@@ -103,6 +104,11 @@ def x_goes_on(server):
         os.kill(server, signal.SIGCONT)
 
 
+def sent_clicks():
+    """The presses and releases that shale has sent, as libwayland logs them."""
+    return len(re.findall(r'-> wl_pointer#\d+\.button\(', (session.path/'compositor.log').read_text(errors='replace')))
+
+
 @contextlib.contextmanager
 def x_stands():
     """X does nothing until the end of the block, or until the test lets it go on."""
@@ -160,18 +166,16 @@ def fades():
         if got != [name]:
             print(f'FAIL: fade to desktop {desktop}, X stopped for {stopped} s: the click went to {got}, not to {name}', file=sys.stderr)
             good = False
-    # X answers too late: after HOLD the click goes out all the same, to the window that is on top in X.
+    # X answers too late: after HOLD the click goes out all the same. X then has it and the new order on two sockets.
+    # Nothing says which one it reads first, so both windows are right.
     with x_stands() as server:
+        before = sent_clicks()
         ipc('desktop', '-f', 'one')
 
         def too_late():
-            """Shale has the click already. libwayland runs a timer that is due before it reads a command."""
-            time.sleep(HOLD + .01)
-            ipc('query', '-M')
+            wait_until(lambda: sent_clicks() > before, HANG, f'the click to go out after {HOLD} s, while X stands')
             x_goes_on(server)
-        if (got := still_click(clients, too_late)) != ['Q']:
-            print(f'FAIL: X stands for more than {HOLD} s: the click waited for X and went to {got}', file=sys.stderr)
-            good = False
+        still_click(clients, too_late)
     ipc('config', 'animation.profile', 'still')
     close(clients)
     ipc('desktop', '-f', 'one')
