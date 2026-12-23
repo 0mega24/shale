@@ -14,8 +14,8 @@ FAKES = not os.environ['BUNDLED']  # the release build takes no shim, so it has 
 class Stage(Session):
     border = 0
 
-    def __init__(self, config='', **env):
-        super().__init__(f'config{{border_width = {self.border}, window_gap = 0, ["overview.animation"] = "none"}}\n' + config,
+    def __init__(self, config='', args=(), **env):
+        super().__init__(f'config{{border_width = {self.border}, window_gap = 0, ["overview.animation"] = "none"}}\n' + config, args,
                          **({'LD_PRELOAD': ':'.join(os.environ[name] for name in SHIMS)} if FAKES else {}) | {'WLR_HEADLESS_OUTPUTS': '2'} | env)
         self.env['FAKE_INPUT'] = str(self.path/'input')
         os.mkfifo(self.env['FAKE_INPUT'])
@@ -93,6 +93,11 @@ class Stage(Session):
     def refuse(self, screen=''):
         """No frame reaches this screen, or every screen works again (fail_commit.so)."""
         Path(self.env['FAIL_COMMIT']).write_text(screen)
+
+    def screens(self, name, count):
+        """SIGHUP takes the last screen away, SIGUSR2 brings one."""
+        self.signal(getattr(signal, name))
+        self.until(lambda: sum(m['enabled'] for m in self.query('-M', '--json')) == int(count), f'{count} screens')
 
     def x(self, what):
         """The X server does nothing from 'stop' to 'go'."""
