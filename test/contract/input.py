@@ -104,8 +104,15 @@ def targets():
         for device in DEVICES:
             stage.do('ipc overview open')
             stage.forget()
-            device(stage, a, '', '')
-            stage.expect(f'{device.__name__} in the overview')
+            if device is pointer:  # a click beside the cards closes it, and only then the pointer is in the window
+                stage.move(*a)
+                stage.press()
+                stage.release()
+                stage.expect('a click beside the cards of the overview', a='enter 10 10')
+                stage.move(*HOME)
+            else:
+                device(stage, a, '', '')
+                stage.expect(f'{device.__name__} in the overview')
             stage.do('ipc overview close')
         stage.forget()
         # A monitor that turns, and one that a fullscreen window fills.
