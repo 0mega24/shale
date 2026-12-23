@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: BSD-2-Clause
-#include <stdlib.h>
+#include <math.h>
 #include <wlr/types/wlr_cursor.h>
 
 #include "shale.h"
@@ -19,8 +19,7 @@ void shale_reset_cursor_mode(struct shale_server *server) {
 	bool grabbed = server->cursor_mode != SHALE_CURSOR_PASSTHROUGH;
 	server->cursor_mode = SHALE_CURSOR_PASSTHROUGH;
 	server->grabbed_toplevel = NULL;
-	server->resize_fence_v = NULL;
-	server->resize_fence_h = NULL;
+	server->tiled_resize = (struct shale_tiled_resize){0};
 	shale_tiled_move_preview_end(server);
 	if (reset_drag_cursor) {
 		shale_cursor_set_xcursor(server, "default");
@@ -93,34 +92,30 @@ static void process_cursor_resize(struct shale_server *server, uint32_t time) {
 	}
 }
 
-static double clamp_unit_interval(double value) {
-	if (value < 0.0) {
-		return 0.0;
-	}
-	if (value > 1.0) {
-		return 1.0;
-	}
-	return value;
+/* Where a split is: the edge between its two sides. */
+static int split_position(const struct shale_model *model, const struct shale_core_node *split) {
+	struct shale_box second = model->now.nodes[shale_id_row(split->child[1])].box;
+	return split->stacked ? second.y : second.x;
 }
 
 static void process_tiled_resize(struct shale_server *server) {
-	double dx = server->cursor->x - server->tiled_grab_x;
-	double dy = server->cursor->y - server->tiled_grab_y;
-	server->tiled_grab_x = server->cursor->x;
-	server->tiled_grab_y = server->cursor->y;
-
-	if (server->resize_fence_v != NULL) {
-		struct shale_node *f = server->resize_fence_v;
-		double sr = f->split_ratio + dx / (double)f->rectangle.width;
-		f->split_ratio = clamp_unit_interval(sr);
+	const struct shale_tiled_resize *resize = &server->tiled_resize;
+	const struct shale_window *window = shale_window_find(&server->model, resize->window);
+	if (window == NULL || window->mode == SHALE_WINDOW_FLOATING || window->fullscreen != 0) {
+		return; /* it left the tree during the resize */
 	}
-	if (server->resize_fence_h != NULL) {
-		struct shale_node *f = server->resize_fence_h;
-		double sr = f->split_ratio + dy / (double)f->rectangle.height;
-		f->split_ratio = clamp_unit_interval(sr);
+	for (int i = 0; i < 2; i++) {
+		const struct shale_core_node *split =
+		    shale_core_node_find(&server->model, resize->splits[i]);
+		if (split != NULL) {
+			double pointer = i == 0 ? server->cursor->x : server->cursor->y;
+			int target = (int)lround(pointer + resize->offsets[i]);
+			shale_core_node_move_split(&server->model, split->id,
+						   target - split_position(&server->model, split));
+		}
 	}
-	shale_tree_relayout_node(server, server->resize_fence_v != NULL ? server->resize_fence_v
-									: server->resize_fence_h);
+	struct shale_toplevel *toplevel = shale_placement_window(server, resize->window);
+	shale_tree_relayout_node(server, toplevel->node);
 }
 
 bool shale_cursor_mode_motion(struct shale_server *server, uint32_t time) {
@@ -199,24 +194,34 @@ void shale_client_interactive(enum shale_cursor_mode mode, struct shale_toplevel
 }
 
 void shale_begin_tiled_resize(struct shale_server *server, struct shale_node *n, uint32_t edges) {
-	server->resize_fence_v = NULL;
-	server->resize_fence_h = NULL;
-	if (edges & WLR_EDGE_LEFT) {
-		server->resize_fence_v = shale_tree_find_fence(n, DIR_WEST);
-	} else if (edges & WLR_EDGE_RIGHT) {
-		server->resize_fence_v = shale_tree_find_fence(n, DIR_EAST);
+	const struct {
+		uint32_t edge;
+		int axis;
+		enum shale_direction side;
+	} sides[] = {{WLR_EDGE_LEFT, 0, SHALE_WEST},
+		     {WLR_EDGE_RIGHT, 0, SHALE_EAST},
+		     {WLR_EDGE_TOP, 1, SHALE_NORTH},
+		     {WLR_EDGE_BOTTOM, 1, SHALE_SOUTH}};
+	struct shale_tiled_resize resize = {.window = n->client->core_window};
+	for (size_t i = 0; i < sizeof(sides) / sizeof(sides[0]); i++) {
+		shale_id id =
+		    edges & sides[i].edge
+			? shale_core_node_find_split(&server->model, n->core_node, sides[i].side)
+			: 0;
+		if (id != 0) {
+			int axis = sides[i].axis;
+			const struct shale_core_node *split =
+			    shale_core_node_find(&server->model, id);
+			resize.splits[axis] = id;
+			resize.offsets[axis] = split_position(&server->model, split) -
+					       (axis == 0 ? server->cursor->x : server->cursor->y);
+		}
 	}
-	if (edges & WLR_EDGE_TOP) {
-		server->resize_fence_h = shale_tree_find_fence(n, DIR_NORTH);
-	} else if (edges & WLR_EDGE_BOTTOM) {
-		server->resize_fence_h = shale_tree_find_fence(n, DIR_SOUTH);
-	}
-	if (server->resize_fence_v == NULL && server->resize_fence_h == NULL) {
+	server->tiled_resize = resize;
+	if (resize.splits[0] == 0 && resize.splits[1] == 0) {
 		return;
 	}
 	server->cursor_mode = SHALE_CURSOR_RESIZE_TILED;
 	shale_gestures_cancel(server);
 	shale_constraints_release(server);
-	server->tiled_grab_x = server->cursor->x;
-	server->tiled_grab_y = server->cursor->y;
 }

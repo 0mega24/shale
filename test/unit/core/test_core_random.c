@@ -457,10 +457,54 @@ static enum shale_window_mode random_mode(void) {
 	return below(2) ? SHALE_WINDOW_TILED : (enum shale_window_mode)below(4);
 }
 
+static shale_id node_subspace(const struct shale_model *model, shale_id id) {
+	const struct shale_core_node *node = shale_core_node_find(model, id);
+	while (node != NULL && node->parent != 0) {
+		node = shale_core_node_find(model, node->parent);
+	}
+	shale_for_each(struct shale_core_subspace, subspace, &model->subspaces) {
+		if (node != NULL && subspace->root == node->id) {
+			return subspace->id;
+		}
+	}
+	return 0;
+}
+
+/* The answer changes nothing, and the window that then opens has that box. */
+static void check_next_box(struct shale_model *model, shale_id subspace) {
+	static struct picture before, after;
+	struct shale_box box;
+	take_picture(model, &before);
+	bool tiled = shale_core_subspace_find_next_box(model, subspace, &box);
+	take_picture(model, &after);
+	CHECK(same_picture(&before, &after));
+	shale_id id = shale_window_open(
+	    model, (struct shale_opening){.subspace = subspace, .leaves_focus = true});
+	CHECK((shale_window_find(model, id)->mode == SHALE_WINDOW_TILED) == tiled);
+	CHECK(!tiled || memcmp(&box, &model->now.windows[shale_id_row(id)].box, sizeof(box)) == 0);
+	CHECK(shale_window_close(model, id));
+}
+
 static void change_cell(struct shale_model *model) {
 	shale_id node = pick(&model->nodes);
 	shale_id subspace = pick(&model->subspaces);
-	switch (below(8)) {
+	switch (below(12)) {
+	case 8:
+		CHECK(!shale_core_node_choose(model, node) ||
+		      shale_core_subspace_find_cell(model, node_subspace(model, node)) == node);
+		break;
+	case 9:
+		shale_core_node_set_ratio(model, node, below(101) / 100.0);
+		break;
+	case 10:
+		shale_core_subspace_set_settings(
+		    model, subspace,
+		    (struct shale_core_subspace_settings){below(200), below(200), below(40) / 100.0,
+							  below(40) / 100.0, below(2) == 0});
+		break;
+	case 11:
+		check_next_box(model, subspace);
+		break;
 	case 6:
 		shale_core_node_preselect(model, node, (enum shale_direction)below(4),
 					  below(101) / 100.0);
@@ -617,7 +661,11 @@ static void change_window(struct shale_model *model, shale_id window) {
 		break;
 	case 5:
 	case 6:
-		shale_window_resize(model, window, direction, below(800) - 400);
+		shale_core_node_move_split(
+		    model,
+		    shale_core_node_find_split(model, shale_window_find(model, window)->node,
+					       direction),
+		    below(800) - 400);
 		break;
 	case 7:
 		shale_window_move_next_to(model, window, pick(&model->nodes));

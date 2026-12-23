@@ -70,11 +70,10 @@ static void stop_move(struct toplevel_drag *entry, bool cancelled) {
 			}
 			top->state = entry->original_state;
 			shale_tree_reattach_toplevel_on_subspace(s, top, subspace);
-			shale_tree_relayout_monitor(s, subspace->monitor);
 		} else {
 			if (subspace && top->floating_entry) {
 				top->floating_entry->subspace = subspace;
-				shale_tree_drop_places(s);
+				shale_placement_tell(top);
 				shale_toplevel_set_visible(top,
 							   shale_node_drawn(subspace, top->node));
 			}

@@ -371,6 +371,8 @@ void shale_toplevel_map(struct shale_toplevel *toplevel) {
 	if (dest != mapped_from) {
 		allow_focus = false;
 	}
+	/* A box on a hidden subspace would put a drawn surface on an output. */
+	wlr_scene_node_set_enabled(&toplevel->scene_tree->node, false);
 	if (transient) {
 		bool had_tile = toplevel->last_tiled_edges_sent != WLR_EDGE_NONE;
 		struct wlr_box box = transient_floating_box(toplevel, dest);

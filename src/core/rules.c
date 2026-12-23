@@ -117,6 +117,9 @@ static void put_subspace(struct shale_model *model, const struct shale_rule *rul
 		return;
 	}
 	bool was_any = shale_core_subspace_is_any(subspace);
+	if (is_new) {
+		subspace->settings = (struct shale_core_subspace_settings){80, 60, 0.1, 0.1, false};
+	}
 	memcpy(subspace->key, rule->key, sizeof(subspace->key));
 	memcpy(subspace->preferences, rule->preferences, sizeof(subspace->preferences));
 	subspace->preference_count = rule->preference_count;

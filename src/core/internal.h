@@ -49,7 +49,7 @@ void shale_box_split(struct shale_box box, struct split split, const int cells[2
 		     struct shale_box parts[2]);
 /* Not larger than the area, and inside it. */
 struct shale_box shale_box_pull_in(struct shale_box box, struct shale_box area);
-int shale_core_subspace_min_size(const struct shale_model *model, struct shale_box area,
+int shale_core_subspace_min_size(const struct shale_core_subspace *subspace, struct shale_box area,
 				 bool stacked);
 
 static inline bool shale_direction_is_stacked(enum shale_direction direction) {
@@ -64,6 +64,12 @@ static inline bool shale_direction_is_first(enum shale_direction direction) {
 static inline int shale_box_extent(struct shale_box box, bool stacked) {
 	return stacked ? box.height : box.width;
 }
+
+/* The next split up that has space on both sides. *index: the side where the node is. */
+struct shale_core_node *shale_core_node_split_above(const struct shale_model *model,
+						    const struct shale_core_node *node, int *index);
+bool shale_core_node_has_room(const struct shale_model *model, shale_id subspace, shale_id cell,
+			      bool stacked);
 
 static inline bool shale_core_node_is_empty(const struct shale_core_node *node) {
 	return node->window == 0 && node->child[0] == 0;
@@ -89,10 +95,6 @@ bool shale_core_node_takes_neighbor(const struct shale_model *model,
 				    const struct shale_core_subspace *subspace, shale_id cell);
 bool shale_core_node_insert_next_to(struct shale_model *model, struct shale_window *window,
 				    shale_id cell);
-bool shale_core_node_can_insert_beside(const struct shale_model *model,
-				       const struct shale_window *window,
-				       const struct shale_window *target,
-				       enum shale_direction side);
 /* It can be split and swapped: it is empty, or its window is tiled. */
 bool shale_core_node_is_open_cell(const struct shale_model *model,
 				  const struct shale_core_node *node);

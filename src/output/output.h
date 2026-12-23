@@ -277,9 +277,6 @@ void shale_refocus(struct shale_server *server);
 /* After a window moved: the focused monitor stays, and when the focused window is not on it, the
  * keyboard goes to a window there, or to none. */
 void shale_refocus_monitor(struct shale_server *server);
-/* The windows of d go to dest. */
-void shale_subspace_merge(struct shale_server *server, struct shale_subspace *d,
-			  struct shale_subspace *dest);
 /* The windows of a subspace, not its borders in the tree. */
 void shale_subspace_set_visible(struct shale_server *server, struct shale_subspace *d,
 				bool visible);

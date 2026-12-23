@@ -6,140 +6,52 @@
 #include "base/geometry.h"
 #include "shale.h"
 
-enum {
-	LAYOUT_EDGE_LEFT = 1 << 0,
-	LAYOUT_EDGE_RIGHT = 1 << 1,
-	LAYOUT_EDGE_TOP = 1 << 2,
-	LAYOUT_EDGE_BOTTOM = 1 << 3,
-	LAYOUT_EDGES_ALL = (1 << 4) - 1,
-};
-
-/* With find, only calculates the box of that leaf. */
-struct leaf_search {
-	const struct shale_node *leaf;
-	struct wlr_box box;
-};
-
-static void place_leaf(struct shale_node *n, struct wlr_box box) {
-	if (n->client != NULL && n->client->state == NODE_PSEUDO_TILED) {
-		box = shale_placement_fit(n->client, box);
-	}
-	n->rectangle = box;
-	shale_toplevel_apply_outer_box(n->client, box);
-}
-
-static void apply_layout_edges(struct shale_server *server, struct shale_node *n,
-			       struct wlr_box rect, unsigned edges, struct leaf_search *find) {
-	if (n == NULL) {
-		return;
-	}
-
-	if (shale_is_leaf(n)) {
-		struct shale_subspace *d = config_subspace_for_node(server, n);
-		int outer = shale_config_get_int_for_subspace(server, d, "window_gap", 0);
-		int inner = shale_config_get_int_for_subspace(server, d, "window_gap_inner", 0);
-		int gap_left = inner / 2;
-		if (edges & LAYOUT_EDGE_LEFT) {
-			gap_left = outer;
-		}
-		int gap_right = inner / 2;
-		if (edges & LAYOUT_EDGE_RIGHT) {
-			gap_right = outer;
-		}
-		int gap_top = inner / 2;
-		if (edges & LAYOUT_EDGE_TOP) {
-			gap_top = outer;
-		}
-		int gap_bottom = inner / 2;
-		if (edges & LAYOUT_EDGE_BOTTOM) {
-			gap_bottom = outer;
-		}
-		int w = positive_or_one(rect.width - gap_left - gap_right);
-		int h = positive_or_one(rect.height - gap_top - gap_bottom);
-		struct wlr_box inset = {rect.x + gap_left, rect.y + gap_top, w, h};
-		if (find != NULL) {
-			if (n == find->leaf) {
-				find->box = inset;
-			}
-			return;
-		}
-		place_leaf(n, inset);
-		return;
-	}
-
-	if (find == NULL) {
-		n->rectangle = rect;
-	}
-	bool first_has_space = shale_node_has_space(n->first_child);
-	if (!first_has_space || !shale_node_has_space(n->second_child)) {
-		apply_layout_edges(server, first_has_space ? n->first_child : n->second_child, rect,
-				   edges, find);
-		return;
-	}
-	struct wlr_box first_rect, second_rect;
-	unsigned first_edges, second_edges;
-	struct shale_subspace *d = config_subspace_for_node(server, n);
-	if (n->split_type == TYPE_VERTICAL) {
-		int min_width = min_layout_width(server, d);
-		int fence = (int)(rect.width * n->split_ratio);
-		if (rect.width >= min_width * 2) {
-			fence = clamp_int(fence, min_width, rect.width - min_width);
-		}
-		first_rect = (struct wlr_box){rect.x, rect.y, fence, rect.height};
-		second_rect =
-		    (struct wlr_box){rect.x + fence, rect.y, rect.width - fence, rect.height};
-		first_edges = edges & ~LAYOUT_EDGE_RIGHT;
-		second_edges = edges & ~LAYOUT_EDGE_LEFT;
-	} else {
-		int min_height = min_layout_height(server, d);
-		int fence = (int)(rect.height * n->split_ratio);
-		if (rect.height >= min_height * 2) {
-			fence = clamp_int(fence, min_height, rect.height - min_height);
-		}
-		first_rect = (struct wlr_box){rect.x, rect.y, rect.width, fence};
-		second_rect =
-		    (struct wlr_box){rect.x, rect.y + fence, rect.width, rect.height - fence};
-		first_edges = edges & ~LAYOUT_EDGE_BOTTOM;
-		second_edges = edges & ~LAYOUT_EDGE_TOP;
-	}
-	apply_layout_edges(server, n->first_child, first_rect, first_edges, find);
-	apply_layout_edges(server, n->second_child, second_rect, second_edges, find);
-}
-
-void shale_apply_layout(struct shale_server *server, struct shale_node *n, struct wlr_box rect) {
-	apply_layout_edges(server, n, rect, LAYOUT_EDGES_ALL, NULL);
-}
-
-struct relayout_ctx {
-	struct shale_server *server;
-	struct shale_subspace *d;
-};
-
-static struct wlr_box monocle_box(struct shale_server *server, struct shale_subspace *d) {
-	int gap = 0;
-	if (!shale_config_get_bool_for_subspace(server, d, "gapless_monocle", true)) {
-		gap = shale_config_get_int_for_subspace(server, d, "window_gap", 0);
-	}
-	struct wlr_box rect = shale_subspace_layout_rect(d);
-	int w = positive_or_one(rect.width - gap * 2);
-	int h = positive_or_one(rect.height - gap * 2);
-	return (struct wlr_box){rect.x + gap, rect.y + gap, w, h};
-}
-
-struct wlr_box shale_layout_box_of(struct shale_server *server, struct shale_subspace *d,
-				   const struct shale_node *leaf) {
+struct wlr_box shale_layout_cell(struct shale_server *server, struct shale_subspace *d,
+				 struct wlr_box area, struct wlr_box box) {
+	int outer = shale_config_get_int_for_subspace(server, d, "window_gap", 0);
+	int inner = shale_config_get_int_for_subspace(server, d, "window_gap_inner", 0) / 2;
 	if (d->layout == SUBSPACE_MONOCLE) {
-		return monocle_box(server, d);
+		bool gapless =
+		    shale_config_get_bool_for_subspace(server, d, "gapless_monocle", true);
+		box = area;
+		outer = gapless ? 0 : outer;
 	}
-	struct leaf_search find = {.leaf = leaf};
-	apply_layout_edges(server, d->root, shale_subspace_layout_rect(d), LAYOUT_EDGES_ALL, &find);
-	return find.box;
+	int left = box.x == area.x ? outer : inner;
+	int top = box.y == area.y ? outer : inner;
+	int right = box.x + box.width == area.x + area.width ? outer : inner;
+	int bottom = box.y + box.height == area.y + area.height ? outer : inner;
+	return (struct wlr_box){box.x + left, box.y + top,
+				positive_or_one(box.width - left - right),
+				positive_or_one(box.height - top - bottom)};
 }
 
-static void monocle_leaf(struct shale_node *n, void *data) {
-	struct relayout_ctx *ctx = data;
-	struct shale_server *server = ctx->server;
-	place_leaf(n, monocle_box(server, ctx->d));
+/* A hidden window gets a new box at once. Without a monitor a window keeps the box that it has. */
+static void place_leaf(struct shale_server *server, struct shale_subspace *d,
+		       struct shale_node *n) {
+	const struct shale_core_subspace_place *subspace =
+	    &server->model.now.subspaces[shale_id_row(d->core_subspace)];
+	const struct shale_core_node_place *cell =
+	    &server->model.now.nodes[shale_id_row(n->core_node)];
+	struct shale_box place = n->space_of != NULL ? cell->preselection : cell->content;
+	struct wlr_box area = {subspace->area.x, subspace->area.y, subspace->area.width,
+			       subspace->area.height};
+	struct wlr_box box = shale_layout_cell(
+	    server, d, area, (struct wlr_box){place.x, place.y, place.width, place.height});
+	struct shale_toplevel *toplevel = n->client;
+	if (subspace->monitor == 0 && !wlr_box_empty(&n->rectangle)) {
+		return;
+	}
+	if (toplevel != NULL && toplevel->state == NODE_PSEUDO_TILED) {
+		box = shale_placement_fit(toplevel, box);
+	}
+	bool same = wlr_box_equal(&box, &n->rectangle);
+	n->rectangle = box;
+	if (shale_subspace_shown(d)) {
+		shale_toplevel_apply_outer_box(toplevel, box);
+	} else if (toplevel != NULL && !same) {
+		shale_toplevel_apply_outer_box_immediate(toplevel, box);
+		shale_border_update(toplevel, false);
+	}
 }
 
 void shale_feedback_draw(struct shale_server *server, struct shale_subspace *d,
@@ -222,7 +134,25 @@ void shale_subspace_feedback_set_visible(struct shale_subspace *d, bool visible)
 	shale_tree_for_each_leaf(d->root, feedback_apply_leaf, &op);
 }
 
-/* A preselection update can free or make the parent and the brother of its leaf, not the leaf. */
+/* In the overlay mode the frame lies on the window. */
+static void update_preselection(struct shale_server *server, struct shale_subspace *d,
+				struct shale_node *n) {
+	if (n->presel == NULL || server->scene == NULL) {
+		return;
+	}
+	struct wlr_box box;
+	if (n->presel->space != NULL) {
+		box = n->presel->space->rectangle;
+	} else {
+		struct shale_box space =
+		    server->model.now.nodes[shale_id_row(n->core_node)].preselection;
+		box = shale_layout_cell(
+		    server, d, shale_subspace_layout_rect(d),
+		    (struct wlr_box){space.x, space.y, space.width, space.height});
+	}
+	shale_feedback_draw(server, d, &n->presel->feedback, box);
+}
+
 static void update_borders(struct shale_server *server, struct shale_subspace *d) {
 	for (struct shale_node *n = shale_first_extrema(d->root); n != NULL;
 	     n = shale_next_leaf(n, d->root)) {
@@ -231,9 +161,7 @@ static void update_borders(struct shale_server *server, struct shale_subspace *d
 			shale_border_update(n->client,
 					    shale_toplevel_is_focused(server, n->client));
 		}
-		if (n->presel != NULL) {
-			shale_presel_update(server, n);
-		}
+		update_preselection(server, d, n);
 	}
 }
 
@@ -471,27 +399,21 @@ void shale_scene_restack(struct shale_server *server) {
 	shale_xwayland_restack(server);
 }
 
-static void relayout_subspace(struct shale_server *server, struct shale_subspace *d) {
-	if (d->root == NULL) {
-		return;
-	}
-	struct relayout_ctx ctx = {server, d};
-	if (d->layout == SUBSPACE_MONOCLE) {
-		shale_tree_for_each_leaf(d->root, monocle_leaf, &ctx);
-	} else {
-		shale_apply_layout(server, d->root, shale_subspace_layout_rect(d));
-	}
-	update_borders(server, d);
-}
-
 void shale_tree_relayout_monitor(struct shale_server *server, struct shale_monitor *m) {
+	if (m != NULL) {
+		shale_placement_measure(server, m);
+	}
+	shale_tree_sync(server);
 	if (m == NULL || m->subspace == NULL) {
 		return;
 	}
-	shale_placement_share(server, m);
 	for (struct shale_subspace *d = m->subspace_head; d != NULL; d = d->next) {
+		for (struct shale_node *n = shale_first_extrema(d->root); n != NULL;
+		     n = shale_next_leaf(n, d->root)) {
+			place_leaf(server, d, n);
+		}
 		if (shale_subspace_shown(d)) {
-			relayout_subspace(server, d);
+			update_borders(server, d);
 		}
 	}
 	shale_scene_restack(server);

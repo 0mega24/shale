@@ -12,6 +12,7 @@ from stage import Stage  # noqa: E402
 from stream import Stream  # noqa: E402
 
 LINES = 'workspace("home", {"HEADLESS-1"}) workspace("far", {"HEADLESS-1"})'
+SIDE = ' workspace("side", {"HEADLESS-2"})'
 AB, ABC = 'open a; open b', 'open a; open b; open c'
 WIDE = 'Bulk{:02}' + 'x' * 190
 RULE = ('workspace=web monitor=DP-1 state=floating layer=above follow=on sticky=off hidden=off border=on opacity=0.8 '
@@ -46,6 +47,20 @@ NODE = [
     ('to a node', f'{ABC}; node a -n c; tree b/(c|a)'),
     ('drop', f'{AB}; node a -D b south; tree b/a; node a -D b; tree a/b; refused already node a -D b north'),
     ('move to a side', f'{AB}; node b -v west; tree b|a'),
+    ('windows that opened on a hidden workspace', 'ipc rule -a a workspace=far; ipc rule -a b workspace=far; ipc rule -a c workspace=far; '
+     'open a; open b; open c; is b state tiled; is c state tiled; node c -f; tree a|(b/c); focus c; node c -c; gone c; focus b; tree a|b'),
+    ('half a pixel', f'{AB}; node -r 0.146484375; box a 0 0 188 720; box b 188 0 1092 720'),
+    ('gaps take no room from a split', 'ipc config layout.min_window_width 600; ipc config window_gap 100; open a; open b; is b state tiled; tree a|b'),
+    ('a fullscreen tile that moved has its place there', 'open a; node a -t fullscreen; node a -w far; ipc subspace -f far; open c; '
+     'node a -t tiled; tree a|c'),
+    ('a sticky window keeps its place in the tree', f'{AB}; node a -t floating; node a -g sticky=on; ipc subspace -f far; '
+     'ipc subspace -f home; node a -g sticky=off; node a -t tiled; tree a|b'),
+    ('no room for two', f'{AB}; ipc config layout.min_window_width 700; ipc config layout.min_window_height 400; '
+     'refused no_room_for_two_windows_there node a -n b; refused no_room_for_an_empty_cell_beside_the_focused_one node -i; '
+     'refused no_room_for_an_empty_cell_beside_that_node subspace --add-void a; tree a|b'),
+    ('monocle has no split to resize', f'{AB}; ipc subspace -l monocle; refused monocle_shows_no_split_to_resize node a -z right 40 0; '
+     'ipc subspace -l tiled; tree a|b; node a -z right 40 0; box a 0 0 680 720; box b 680 0 600 720; '
+     'node a -z right 9000 0; box a 0 0 1152 720; box b 1152 0 128 720'),
     # the place of a floating window
     ('move and resize', 'ipc config border_width 0; open a; node -t floating; box a 320 144 640 432; '
      'refused a_number_from_-1000000_to_1000000,_got node -v 2000000 0; node -v 15 20; box a 335 164 640 432; node -z left 16 0; box a 351 164 624 432; node -z bottom 0 12; box a 351 164 624 444'),
@@ -220,6 +235,12 @@ MONITORS = [
      'ipc scratchpad toggle p; ipc scratchpad promote p; focus p; box p 2560 0 1280 720'),
 ]
 
+# `home` is on both monitors, and `side` can show on the second one instead.
+SHARED = [
+    ('a focus in monocle leaves the other monitor alone', f'{AB}; ipc subspace -l monocle; ipc subspace -f side; open c; '
+     'node a -f; focus a; is c visible True'),
+]
+
 
 class Commands(Stage):
     def ids(self, args):
@@ -336,7 +357,7 @@ class Commands(Stage):
 def main():
     failed = 0
     one, two = NODE + SUBSPACE + QUERY + RULES + SCRATCHPAD + CONFIG + WM, MONITORS
-    for lines, monitors, rows in (LINES, '1', one), (LINES + ' workspace("side", {"HEADLESS-2"})', '3', two):
+    for lines, monitors, rows in (LINES, '1', one), (LINES + SIDE, '3', two), (LINES.replace('}', '}, {"HEADLESS-2"}', 1) + SIDE, '2', SHARED):
         rows = [row for row in rows if len(sys.argv) == 1 or any(word in row[0] for word in sys.argv[1:])]
         while rows:
             with Commands(lines, WLR_HEADLESS_OUTPUTS=monitors) as stage:

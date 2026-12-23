@@ -199,7 +199,7 @@ class Walk:
             where = f'{app} is on {w["monitor"]["name"]}/{w["subspace"]["name"]}, visible {w["visible"]}'
             if n in live:
                 assert (w['monitor']['name'], w['subspace']['name']) == (live[n]['name'], subspace), where
-            if w['visible'] and w['monitor']['name'] in names:
+            if (w['visible'] or w['state'] == 'tiled') and w['monitor']['name'] in names:
                 x, y, width, height = (w['rectangle'][k] for k in ('x', 'y', 'width', 'height'))
                 monitor = next(m['rectangle'] for m in live.values() if m['name'] == w['monitor']['name'])
                 assert monitor['x'] <= x + width / 2 < monitor['x'] + monitor['width'] and \
@@ -254,11 +254,12 @@ class Walk:
             self.open(app)
             if app.startswith('F'):
                 self.ipc('node', '-t', 'floating')
-        for x in (7100, 7040):  # a floating window keeps its place on an output that moves
+        for x in (7100, 7040):  # a floating window keeps its place on an output that moves, a hidden tile too
             before = self.offset('F2', 3)
             self.ipc('monitor', 'HEADLESS-3', '--pos', f'{x},0')
             assert self.live()[3]['rectangle']['x'] == x and self.offset('F2', 3) == before, \
                 f'F2 was at {before} of its output, is at {self.offset("F2", 3)}'
+            assert self.offset('S4', 3) == 0, f'S4, on a hidden workspace, is at {self.offset("S4", 3)} of its output'
         before = self.offset('F2', 3)  # and on one that goes and comes back (shale-fhom)
         self.unplug()
         self.plug()

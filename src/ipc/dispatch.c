@@ -146,14 +146,14 @@ static void nudge_floating(struct shale_server *server, struct shale_node *n, in
 }
 
 /* Why n takes no preselection, or NULL when it does. */
-static const char *presel_refusal(struct shale_server *server, struct shale_node *n) {
+static const char *presel_refusal(const struct shale_node *n) {
 	if (n == NULL) {
 		return "no matching node";
 	}
 	if (!shale_node_is_tiled(n)) {
 		return "node is not tiled";
 	}
-	if (shale_presel_owner(shale_node_owning_subspace(server, n), n) != NULL) {
+	if (n->space_of != NULL) {
 		return "node is the space of a preselection";
 	}
 	return NULL;
@@ -216,8 +216,13 @@ static struct ipc_response run_node_actions(struct shale_server *server,
 					if (!shale_subspace_focus(server, d)) {
 						return resp_err("monitor has no output");
 					}
-					d->focus = n;
-					n->accepts_next_client = true;
+					shale_core_node_choose(&server->model, n->core_node);
+					if (n->space_of == NULL) {
+						shale_core_node_set_waiting(&server->model,
+									    n->core_node, true);
+					}
+					d->focus = n; /* a preselected space can have it */
+					shale_tree_relayout_monitor(server, d->monitor);
 				}
 			} else {
 				return resp_err("no matching node to focus");
@@ -271,22 +276,19 @@ static struct ipc_response run_node_actions(struct shale_server *server,
 				return resp_err("no matching node");
 			}
 			struct shale_node *other = ipc_selector_resolve_node(server, &act->sel);
-			if (other == NULL || other == target ||
-			    (target->presel != NULL && target->presel->receptacle == other)) {
+			if (other == NULL || other == target || other->space_of == target) {
 				return resp_err("no matching node to swallow into");
 			}
 			struct shale_toplevel *tl = target->client;
 			if (tl == NULL) {
 				return resp_err("target has no client");
 			}
-			struct shale_subspace *src = shale_node_owning_subspace(server, target);
-			struct shale_subspace *dest = shale_node_owning_subspace(server, other);
-			if (src == NULL || dest == NULL) {
+			if (target->subspace == NULL || other->subspace == NULL) {
 				return resp_err("node reinsert requires two tiled nodes");
 			}
-			shale_tree_detach_toplevel(server, tl);
-			dest->focus = other;
-			shale_tree_reattach_toplevel_on_subspace(server, tl, dest);
+			if (!shale_tree_move_toplevel_next_to(server, tl, other)) {
+				return resp_err("no room for two windows there");
+			}
 			*moved_any = true;
 			break;
 		}
@@ -298,17 +300,13 @@ static struct ipc_response run_node_actions(struct shale_server *server,
 			if (other == NULL || other == target) {
 				return resp_err("no matching node to swap with");
 			}
-			if (shale_node_owning_subspace(server, target) == NULL ||
-			    shale_node_owning_subspace(server, other) == NULL) {
+			if (target->subspace == NULL || other->subspace == NULL) {
 				return resp_err("node swap requires two tiled nodes");
 			}
-			struct shale_toplevel *moved = target->client;
+			/* A window takes a preselected space, also when the space is the target. */
+			struct shale_toplevel *moved =
+			    target->space_of != NULL ? other->client : target->client;
 			shale_tree_swap_clients(server, target, other);
-			if (shale_tree_find_node(server, target_id) == NULL) {
-				/* other took the preselected space, which was the target */
-				target = other;
-				moved = other->client;
-			}
 			if (moved != NULL && moved->node != NULL) {
 				target = moved->node;
 				target_id = target->id;
@@ -374,48 +372,40 @@ static struct ipc_response run_node_actions(struct shale_server *server,
 					   cur == NODE_FLOATING) {
 					tl->state = want; /* first: the restack asks for it */
 					shale_tree_reattach_toplevel(server, tl);
-					shale_tree_relayout_node(server, target);
 				} else {
 					tl->state = want;
-					shale_tree_relayout_node(server, target);
+					shale_placement_tell(tl);
+					shale_tree_relayout_node(server, tl->node);
 				}
 				shale_effects_apply_toplevel(tl);
 			}
 			break;
 		}
 		case NACT_PRESEL_DIR:
-			refusal = presel_refusal(server, target);
+			refusal = presel_refusal(target);
 			if (refusal != NULL) {
 				return resp_err("%s", refusal);
 			}
 			if (act->ivalue == 1) {
-				shale_presel_free(server, target);
+				shale_core_node_cancel_preselect(&server->model, target->core_node);
+				shale_tree_relayout_node(server, target);
 			} else {
-				if (target->presel == NULL) {
-					target->presel = shale_xcalloc(1, sizeof(*target->presel));
-					target->presel->split_ratio = 0.5;
-				}
-				target->presel->split_dir = (enum shale_dir)(int)act->d1;
-				shale_presel_update(server, target);
+				enum shale_dir dir = (enum shale_dir)(int)act->d1;
+				shale_tree_preselect(server, target, &dir, NULL);
 			}
 			break;
 		case NACT_PRESEL_RATIO:
-			refusal = presel_refusal(server, target);
+			refusal = presel_refusal(target);
 			if (refusal != NULL) {
 				return resp_err("%s", refusal);
 			}
-			if (target->presel == NULL) {
-				target->presel = shale_xcalloc(1, sizeof(*target->presel));
-				target->presel->split_dir = DIR_EAST;
-			}
-			target->presel->split_ratio = act->d1;
-			shale_presel_update(server, target);
+			shale_tree_preselect(server, target, NULL, &act->d1);
 			break;
 		case NACT_RATIO:
-			if (target == NULL || shale_node_outer(target)->parent == NULL) {
+			if (target == NULL || !shale_core_node_set_ratio(
+						  &server->model, target->core_node, act->d1)) {
 				return resp_err("node has no parent to set a ratio on");
 			}
-			shale_node_outer(target)->parent->split_ratio = act->d1;
 			shale_tree_relayout_node(server, target);
 			break;
 		case NACT_MOVE:
@@ -503,6 +493,10 @@ static struct ipc_response run_node_actions(struct shale_server *server,
 					dir = DIR_SOUTH;
 					delta = (int)act->d2;
 				}
+				if (target->subspace != NULL &&
+				    target->subspace->layout == SUBSPACE_MONOCLE) {
+					return resp_err("monocle shows no split to resize");
+				}
 				if (!shale_tree_resize_tiled(server, dir, target, delta)) {
 					return resp_err("no tiled split "
 							"boundary on %s side",
@@ -545,21 +539,29 @@ static struct ipc_response run_node_actions(struct shale_server *server,
 				return resp_err("no matching node");
 			}
 			if (act->kind == NACT_EQUALIZE) {
-				shale_equalize_tree(tree);
+				shale_core_node_equalize(&server->model, tree->core_node);
 			} else if (act->kind == NACT_BALANCE) {
-				shale_balance_tree(tree);
+				shale_core_node_balance(&server->model, tree->core_node);
 			} else {
-				struct shale_node *split = shale_node_outer(tree)->parent;
-				bool parent = shale_is_leaf(tree) && split != NULL;
-				shale_flip_tree(parent ? split : tree,
-						(enum shale_flip)act->ivalue);
+				struct shale_node *flipped =
+				    shale_is_leaf(tree) && tree->parent != NULL ? tree->parent
+										: tree;
+				shale_core_node_flip(&server->model, flipped->core_node,
+						     (enum shale_axis)act->ivalue);
 			}
 			shale_tree_relayout_node(server, tree);
 			break;
 		}
-		case NACT_CIRCULATE:
-			shale_tree_circulate(server, (enum shale_circulate_dir)act->ivalue);
+		case NACT_CIRCULATE: {
+			struct shale_subspace *d = shale_focused_subspace(server);
+			if (d != NULL) {
+				shale_core_subspace_rotate_windows(&server->model, d->core_subspace,
+								   act->ivalue ==
+								       CIRCULATE_FORWARD);
+				shale_tree_relayout_monitor(server, d->monitor);
+			}
 			break;
+		}
 		case NACT_CLOSE:
 			if (target == NULL || target->client == NULL) {
 				return resp_err("no matching node");
@@ -580,7 +582,9 @@ static struct ipc_response run_node_actions(struct shale_server *server,
 			if (shale_focused_subspace(server) == NULL) {
 				return resp_err("no such subspace");
 			}
-			shale_tree_insert_receptacle(server);
+			if (!shale_tree_insert_receptacle(server)) {
+				return resp_err("no room for an empty cell beside the focused one");
+			}
 			break;
 		case NACT_SPLIT:
 			if (target == NULL) {
@@ -641,20 +645,13 @@ static struct ipc_response exec_subspace(struct shale_server *server,
 			break;
 		}
 		case SACT_LAYOUT: {
-			bool cycle = strcmp(act->str, "next") == 0 || strcmp(act->str, "prev") == 0;
-			if (cycle) {
-				/* Only two layouts exist, so next/prev both
-				 * toggle. */
-				if (target->layout == SUBSPACE_TILED) {
-					target->layout = SUBSPACE_MONOCLE;
-				} else {
-					target->layout = SUBSPACE_TILED;
-				}
-			} else {
-				int layout = SUBSPACE_TILED;
-				ipc_value_of(ipc_layouts, act->str, &layout);
-				target->layout = (enum shale_subspace_layout)layout;
-			}
+			/* Only two layouts exist, so next/prev both toggle. */
+			int layout =
+			    target->layout == SUBSPACE_TILED ? SUBSPACE_MONOCLE : SUBSPACE_TILED;
+			ipc_value_of(ipc_layouts, act->str, &layout);
+			shale_core_subspace_set_layout(
+			    &server->model, target->core_subspace,
+			    layout == SUBSPACE_MONOCLE ? SHALE_LAYOUT_MONOCLE : SHALE_LAYOUT_TREE);
 			shale_events_mark(server, SHALE_EVENTS_SUBSPACES);
 			shale_tree_relayout_monitor(server, target->monitor);
 			break;
@@ -671,7 +668,7 @@ static struct ipc_response exec_subspace(struct shale_server *server,
 				return resp_err("no matching node");
 			}
 			if (!shale_tree_insert_void(server, target, leaf)) {
-				return resp_err("cannot add void space");
+				return resp_err("no room for an empty cell beside that node");
 			}
 		} break;
 		}

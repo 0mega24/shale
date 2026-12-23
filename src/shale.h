@@ -163,8 +163,12 @@ struct shale_server {
 	 * it has some, as the last one, and never in what a client gets. */
 	struct shale_monitor *nowhere;
 
-	struct wl_list subspaces; /* shale_subspace.line */
-	struct shale_model model; /* only src/window/placement.c changes it */
+	struct wl_list subspaces;  /* shale_subspace.line */
+	struct shale_model model;  /* only src/window/placement.c and tree.c change it */
+	struct shale_node **nodes; /* by the row of the core node; only tree_copy.c changes it */
+	uint32_t node_count;
+	struct shale_toplevel **windows; /* by the row of the core window; placement.c */
+	uint32_t window_count;
 	struct shale_subspace_line *lines;
 	size_t line_count;
 	uint32_t next_line_key;
@@ -244,9 +248,7 @@ struct shale_server {
 	struct shale_toplevel *grabbed_toplevel;
 	double grab_x, grab_y;
 	struct wlr_box grab_geobox;
-	struct shale_node *resize_fence_v;
-	struct shale_node *resize_fence_h;
-	double tiled_grab_x, tiled_grab_y;
+	struct shale_tiled_resize tiled_resize;
 
 	const struct wlr_xdg_popup *press_menu; /* the open menu at the press; only compared */
 	struct shale_dpoint hold_told; /* the place of the pointer that a held surface knows */

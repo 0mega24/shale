@@ -180,7 +180,7 @@ AWAY = [  # no border: the client draws its width in steps of 8, and a floating 
     ('node {b} -t floating', {'b': {'mode': 'floating', 'box': box(320, 144, 640, 432)}}),
     ('node {b} -v 5 5', {'b': {'box': box(325, 149, 640, 432)}}),
     ('node {b} -z right 16 0', {'b': {'box': box(325, 149, 656, 432)}}),
-    ('node {b} -t tiled', {'b': {'mode': 'tiled'}}),  # its box comes when the workspace is shown
+    ('node {b} -t tiled', {'b': {'mode': 'tiled', 'box': box(0, 0, 1280, 720)}}),  # no monitor shows it
     ('node {b} -w three', {'b': {'subspace': 'three', 'monitor': 'right', 'visible': True, 'box': box(1280, 0, 1024, 576)}}),
     ('node {b} -g marked=on', {'b': {'flags': ['marked']}}),
     ('node {b} -g marked=off', {'b': {'flags': []}}),

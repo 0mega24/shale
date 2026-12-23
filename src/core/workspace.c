@@ -181,6 +181,24 @@ bool shale_core_subspace_set_layout(struct shale_model *model, shale_id id,
 	return true;
 }
 
+bool shale_core_subspace_set_settings(struct shale_model *model, shale_id id,
+				      struct shale_core_subspace_settings settings) {
+	struct shale_core_subspace *subspace = shale_core_subspace_find(model, id);
+	if (subspace == NULL) {
+		return false;
+	}
+	const struct shale_core_subspace_settings *now = &subspace->settings;
+	if (now->min_width == settings.min_width && now->min_height == settings.min_height &&
+	    now->min_width_ratio == settings.min_width_ratio &&
+	    now->min_height_ratio == settings.min_height_ratio &&
+	    now->preselect_covers == settings.preselect_covers) {
+		return false;
+	}
+	subspace->settings = settings;
+	shale_model_update(model);
+	return true;
+}
+
 bool shale_core_subspace_swap(struct shale_model *model, shale_id first, shale_id second) {
 	struct shale_core_subspace *a = shale_core_subspace_find(model, first);
 	struct shale_core_subspace *b = shale_core_subspace_find(model, second);
@@ -190,9 +208,11 @@ bool shale_core_subspace_swap(struct shale_model *model, shale_id first, shale_i
 	shale_core_subspace_open(model, first);
 	shale_core_subspace_open(model, second);
 	shale_model_store_focus(model);
-	shale_id root = a->root;
+	shale_id root = a->root, cell = a->cell;
 	a->root = b->root;
+	a->cell = b->cell;
 	b->root = root;
+	b->cell = cell;
 	shale_for_each(struct shale_window, window, &model->windows) {
 		if (window->subspace == first) {
 			window->subspace = second;
