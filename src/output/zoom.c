@@ -175,9 +175,12 @@ static bool step_output(struct shale_output *output, uint32_t now) {
 	uint32_t ms = now - output->zoom_ms;
 	output->zoom_ms = now;
 	bool runs = shale_ramp_runs(&output->zoom_ramp, now);
-	/* A curve can go below 1 on its way. The zoom stays on until the end of the move. */
-	show_level(output, runs ? fmax(ZOOM_LEAST, exp(shale_ramp_at(&output->zoom_ramp, now)))
-				: output->zoom_to);
+	/* A move can go past its ends on its way. The zoom stays on until the end of the move, and
+	 * is above zoom.max only on the way down from there. */
+	double most =
+	    fmax(shale_config_get_double(server, "zoom.max", 1), exp(output->zoom_ramp.from));
+	double level = exp(shale_ramp_at(&output->zoom_ramp, now));
+	show_level(output, runs ? fmax(ZOOM_LEAST, fmin(level, most)) : output->zoom_to);
 	if (output->zoom <= 1) {
 		return runs;
 	}

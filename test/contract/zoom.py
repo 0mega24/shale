@@ -236,6 +236,14 @@ def moves(stage):
         while time.monotonic() - start < 2:
             assert (got := stage.level()) > .99, f'{what}: level {got}'
         stage.zoom('off', duration_ms=0)
+    # And never larger than zoom.max, when the new target is behind it
+    stage.zoom(2, duration_ms=0)
+    stage.zoom(8, duration_ms=3000, curve='linear')
+    stage.until(lambda: stage.level() > 6.5, 'the end of the way in')
+    stage.zoom(6, duration_ms=10000)
+    start = time.monotonic()
+    while time.monotonic() - start < 2:
+        assert (got := stage.level()) < 8.3, f'a new target near the end of the way in: level {got}'
     stage.zoom(8, duration_ms=0)
     stage.zoom('off', duration_ms=3000, curve='linear')
     stage.until(lambda: stage.level() < 1.5, 'the end of the way out')
