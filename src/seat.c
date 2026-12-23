@@ -16,6 +16,7 @@
 #include <wlr/types/wlr_xcursor_manager.h>
 
 #include <wlr/types/wlr_xdg_dialog_v1.h>
+#include "geometry.h"
 #include "shale.h"
 
 enum shale_pointer_action {
@@ -74,8 +75,6 @@ void shale_tiled_move_preview_hide(struct shale_server *server) {
 	}
 }
 
-static int lerp_int(int from, int to, double amount) { return from + (int)((to - from) * amount); }
-
 static void tiled_move_preview_apply(struct shale_server *server, struct wlr_box box,
 				     float opacity) {
 	if (server->tiled_move_preview == NULL) {
@@ -125,12 +124,7 @@ bool shale_tiled_move_preview_tick(struct shale_server *server, uint32_t now) {
 				       : (double)elapsed / geometry->duration_ms;
 		}
 		double eased = shale_curve_eval(geometry->curve, progress);
-		box = (struct wlr_box){
-		    .x = lerp_int(geometry->box_from.x, geometry->box_to.x, eased),
-		    .y = lerp_int(geometry->box_from.y, geometry->box_to.y, eased),
-		    .width = lerp_int(geometry->box_from.width, geometry->box_to.width, eased),
-		    .height = lerp_int(geometry->box_from.height, geometry->box_to.height, eased),
-		};
+		box = lerp_box(geometry->box_from, geometry->box_to, eased);
 		if (progress >= 1.0) {
 			geometry->active = false;
 		}
@@ -433,15 +427,9 @@ void shale_keyboard_enter(struct shale_server *server, struct wlr_surface *surfa
 	    keyboard != NULL ? &keyboard->modifiers : NULL);
 }
 
-static struct shale_desktop *toplevel_desktop(struct shale_toplevel *toplevel) {
-	return toplevel->floating_entry != NULL
-		   ? toplevel->floating_entry->desktop
-		   : shale_node_owning_desktop(toplevel->server, toplevel->node);
-}
-
 bool shale_toplevel_has_screen(struct shale_toplevel *toplevel) {
 	/* A scratchpad window or an X11 menu has no desktop: it shows on the focused monitor. */
-	struct shale_desktop *d = toplevel_desktop(toplevel);
+	struct shale_desktop *d = shale_toplevel_desktop(toplevel);
 	struct shale_monitor *m = d != NULL ? d->monitor : shale_focused_monitor(toplevel->server);
 	return m == NULL || shale_monitor_live(m);
 }
@@ -490,7 +478,7 @@ void shale_focus_toplevel(struct shale_toplevel *toplevel, struct wlr_surface *s
 	}
 	struct shale_monitor *previous_monitor = shale_focused_monitor(server);
 	struct shale_desktop *previous_desktop = shale_focused_desktop(server);
-	struct shale_desktop *owner = toplevel_desktop(toplevel);
+	struct shale_desktop *owner = shale_toplevel_desktop(toplevel);
 	/* Explicit focus may target an inactive workspace (IPC or a taskbar).
 	 * Make that workspace visible before delivering keyboard focus. */
 	if (owner != NULL) {

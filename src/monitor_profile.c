@@ -42,18 +42,33 @@ void shale_monitor_profile_store_clear(struct shale_server *server) {
 	}
 }
 
-static struct shale_monitor_profile *find_or_create(struct shale_server *server,
-						    const char *identity) {
+static struct shale_monitor_profile *find_profile(struct shale_server *server,
+						  const char *identity) {
 	struct shale_monitor_profile *p;
 	wl_list_for_each(p, &server->monitor_profiles, link) {
 		if (strcmp(p->identity, identity) == 0) {
 			return p;
 		}
 	}
-	p = shale_xcalloc(1, sizeof(*p));
-	snprintf(p->identity, sizeof(p->identity), "%s", identity);
-	wl_list_init(&p->actions);
-	wl_list_insert(server->monitor_profiles.prev, &p->link);
+	return NULL;
+}
+
+static struct shale_monitor_profile *find_output_profile(struct shale_server *server,
+							 struct shale_output *output) {
+	char identity[SHALE_MONITOR_IDENTITY_SIZE];
+	shale_output_identity_string(output->wlr_output, identity, sizeof(identity));
+	return find_profile(server, identity);
+}
+
+static struct shale_monitor_profile *find_or_create(struct shale_server *server,
+						    const char *identity) {
+	struct shale_monitor_profile *p = find_profile(server, identity);
+	if (p == NULL) {
+		p = shale_xcalloc(1, sizeof(*p));
+		snprintf(p->identity, sizeof(p->identity), "%s", identity);
+		wl_list_init(&p->actions);
+		wl_list_insert(server->monitor_profiles.prev, &p->link);
+	}
 	return p;
 }
 
@@ -69,16 +84,14 @@ const struct shale_monitor_profile_value *
 shale_monitor_profile_find(struct shale_server *server, const char *identity,
 			   const struct shale_monitor_profile_value *want) {
 	const struct shale_monitor_profile_value *found = NULL;
-	struct shale_monitor_profile *p;
-	wl_list_for_each(p, &server->monitor_profiles, link) {
-		if (strcmp(p->identity, identity) != 0) {
-			continue;
-		}
-		struct shale_monitor_profile_action *a;
-		wl_list_for_each(a, &p->actions, link) {
-			if (a->v.field == want->field && strcmp(a->v.key, want->key) == 0) {
-				found = &a->v; /* the last one wins */
-			}
+	struct shale_monitor_profile *p = find_profile(server, identity);
+	if (p == NULL) {
+		return NULL;
+	}
+	struct shale_monitor_profile_action *a;
+	wl_list_for_each(a, &p->actions, link) {
+		if (a->v.field == want->field && strcmp(a->v.key, want->key) == 0) {
+			found = &a->v; /* the last one wins */
 		}
 	}
 	return found;
@@ -87,95 +100,48 @@ shale_monitor_profile_find(struct shale_server *server, const char *identity,
 bool shale_monitor_profile_output_config(struct shale_server *server, struct shale_output *output,
 					 struct shale_output_config *config) {
 	memset(config, 0, sizeof(*config));
-	char identity[SHALE_MONITOR_IDENTITY_SIZE];
-	shale_output_identity_string(output, identity, sizeof(identity));
-	struct shale_monitor_profile *p;
-	wl_list_for_each(p, &server->monitor_profiles, link) {
-		if (strcmp(p->identity, identity) != 0) {
-			continue;
-		}
-		struct shale_monitor_profile_action *a;
-		wl_list_for_each(a, &p->actions, link) {
-			switch (a->v.field) {
-			case MON_PROFILE_POS:
-				config->has_position = true;
-				config->x = a->v.x;
-				config->y = a->v.y;
-				break;
-			case MON_PROFILE_MODE:
-				config->has_mode = true;
-				config->width = a->v.width;
-				config->height = a->v.height;
-				config->refresh_mhz = a->v.refresh_mhz;
-				break;
-			case MON_PROFILE_SCALE:
-				config->has_scale = true;
-				config->scale = a->v.scale;
-				break;
-			case MON_PROFILE_TRANSFORM:
-				config->has_transform = true;
-				config->transform = a->v.transform;
-				break;
-			case MON_PROFILE_ENABLED:
-				config->has_enabled = true;
-				config->enabled = a->v.enabled;
-				break;
-			default:
-				break;
-			}
-		}
-		return true;
+	struct shale_monitor_profile *p = find_output_profile(server, output);
+	if (p == NULL) {
+		return false;
 	}
-	return false;
-}
-
-static bool monitor_profile_apply(struct shale_server *server, struct shale_output *output,
-				  bool apply_output_state, char *err, size_t errlen) {
-	if (output == NULL) {
-		return true;
-	}
-	char identity[SHALE_MONITOR_IDENTITY_SIZE];
-	shale_output_identity_string(output, identity, sizeof(identity));
-
-	struct shale_monitor_profile *p;
-	wl_list_for_each(p, &server->monitor_profiles, link) {
-		if (strcmp(p->identity, identity) == 0) {
-			goto found;
-		}
-	}
-	return true;
-
-found:;
-	struct shale_output_config config = {0};
 	struct shale_monitor_profile_action *a;
 	wl_list_for_each(a, &p->actions, link) {
 		switch (a->v.field) {
 		case MON_PROFILE_POS:
-			config.has_position = true;
-			config.x = a->v.x;
-			config.y = a->v.y;
+			config->has_position = true;
+			config->x = a->v.x;
+			config->y = a->v.y;
 			break;
 		case MON_PROFILE_MODE:
-			config.has_mode = true;
-			config.width = a->v.width;
-			config.height = a->v.height;
-			config.refresh_mhz = a->v.refresh_mhz;
+			config->has_mode = true;
+			config->width = a->v.width;
+			config->height = a->v.height;
+			config->refresh_mhz = a->v.refresh_mhz;
 			break;
 		case MON_PROFILE_SCALE:
-			config.has_scale = true;
-			config.scale = a->v.scale;
+			config->has_scale = true;
+			config->scale = a->v.scale;
 			break;
 		case MON_PROFILE_TRANSFORM:
-			config.has_transform = true;
-			config.transform = a->v.transform;
+			config->has_transform = true;
+			config->transform = a->v.transform;
 			break;
 		case MON_PROFILE_ENABLED:
-			config.has_enabled = true;
-			config.enabled = a->v.enabled;
+			config->has_enabled = true;
+			config->enabled = a->v.enabled;
 			break;
 		default:
 			break;
 		}
+	}
+	return true;
+}
+
+static bool monitor_profile_apply(struct shale_server *server, struct shale_output *output,
+				  bool apply_output_state, char *err, size_t errlen) {
+	struct shale_output_config config;
+	if (output == NULL || !shale_monitor_profile_output_config(server, output, &config)) {
+		return true;
 	}
 	if (apply_output_state &&
 	    (config.has_position || config.has_mode || config.has_scale || config.has_transform ||
@@ -187,6 +153,8 @@ found:;
 		return true;
 	}
 	struct shale_monitor *m = output->monitor;
+	struct shale_monitor_profile *p = find_output_profile(server, output);
+	struct shale_monitor_profile_action *a;
 	wl_list_for_each(a, &p->actions, link) {
 		switch (a->v.field) {
 		case MON_PROFILE_NAME:

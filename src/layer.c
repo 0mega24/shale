@@ -63,20 +63,26 @@ static struct wlr_box layer_current_box(struct shale_layer_surface *surface) {
 	};
 }
 
-static void layer_surface_start_open_animation(struct shale_layer_surface *surface) {
-	/* Background layers appear directly instead of animating as windows. */
+/* NULL when the surface appears and goes without an animation, as the background layer does. */
+static const struct shale_anim_kind_spec *
+layer_anim_spec(struct shale_layer_surface *surface, enum shale_anim_kind kind, uint32_t *tracks) {
 	if (surface->layer_surface != NULL &&
 	    surface->layer_surface->current.layer == ZWLR_LAYER_SHELL_V1_LAYER_BACKGROUND) {
-		return;
+		return NULL;
 	}
-	const char *profile = layer_resolve_profile(surface);
 	const struct shale_anim_kind_spec *spec =
-	    shale_anim_profile_resolve_kind(surface->server, profile, SHALE_ANIM_KIND_OPEN);
-	if (spec->duration_ms == 0 ||
-	    !(spec->tracks & (SHALE_ANIM_TRACK_OPACITY | SHALE_ANIM_TRACK_SCALE))) {
+	    shale_anim_profile_resolve_kind(surface->server, layer_resolve_profile(surface), kind);
+	*tracks = spec->tracks & (SHALE_ANIM_TRACK_OPACITY | SHALE_ANIM_TRACK_SCALE);
+	return spec->duration_ms == 0 || *tracks == 0 ? NULL : spec;
+}
+
+static void layer_surface_start_open_animation(struct shale_layer_surface *surface) {
+	uint32_t tracks;
+	const struct shale_anim_kind_spec *spec =
+	    layer_anim_spec(surface, SHALE_ANIM_KIND_OPEN, &tracks);
+	if (spec == NULL) {
 		return;
 	}
-	uint32_t tracks = spec->tracks & (SHALE_ANIM_TRACK_OPACITY | SHALE_ANIM_TRACK_SCALE);
 	surface->anim = shale_animation_begin(tracks, spec->duration_ms, spec->curve);
 	surface->anim.opacity_from = 0.0;
 	surface->anim.opacity_to = 1.0;
@@ -112,21 +118,15 @@ static struct wlr_scene_tree *layer_scene_parent(struct shale_server *server,
 /* Capture layer content before unmap so its close animation can outlive the
  * client-owned scene subtree. */
 static void layer_surface_start_close_snapshot(struct shale_layer_surface *surface) {
-	if (surface->layer_surface != NULL &&
-	    surface->layer_surface->current.layer == ZWLR_LAYER_SHELL_V1_LAYER_BACKGROUND) {
-		return;
-	}
 	if (surface->scene_layer_surface == NULL || surface->scene_layer_surface->tree == NULL) {
 		return;
 	}
-	const char *profile = layer_resolve_profile(surface);
+	uint32_t tracks;
 	const struct shale_anim_kind_spec *spec =
-	    shale_anim_profile_resolve_kind(surface->server, profile, SHALE_ANIM_KIND_CLOSE);
-	if (spec->duration_ms == 0 ||
-	    !(spec->tracks & (SHALE_ANIM_TRACK_OPACITY | SHALE_ANIM_TRACK_SCALE))) {
+	    layer_anim_spec(surface, SHALE_ANIM_KIND_CLOSE, &tracks);
+	if (spec == NULL) {
 		return;
 	}
-	uint32_t tracks = spec->tracks & (SHALE_ANIM_TRACK_OPACITY | SHALE_ANIM_TRACK_SCALE);
 	struct wlr_box box_from = layer_current_box(surface);
 	struct wlr_box box_to = (tracks & SHALE_ANIM_TRACK_SCALE)
 				    ? shale_anim_scaled_offset_box(box_from, spec)
@@ -462,9 +462,7 @@ static void layer_surface_map(struct wl_listener *listener, void *data) {
 /* A desktop switch can still be animating the old windows out, so they are
  * enabled and not HIDDEN yet; check the owning desktop is actually shown. */
 static bool toplevel_on_shown_desktop(struct shale_toplevel *top) {
-	struct shale_desktop *d = top->floating_entry
-				      ? top->floating_entry->desktop
-				      : shale_node_owning_desktop(top->server, top->node);
+	struct shale_desktop *d = shale_toplevel_desktop(top);
 	return d != NULL && d->monitor != NULL && d->monitor->desk == d;
 }
 

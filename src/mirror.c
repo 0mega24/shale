@@ -308,13 +308,6 @@ void shale_mirror_render(struct shale_output *output) {
 	}
 }
 
-static void output_identity(struct wlr_output *o, char *out, size_t len) {
-	const char *make = o->make != NULL && o->make[0] != '\0' ? o->make : "unknown";
-	const char *model = o->model != NULL && o->model[0] != '\0' ? o->model : "unknown";
-	const char *serial = o->serial != NULL && o->serial[0] != '\0' ? o->serial : o->name;
-	snprintf(out, len, "%s:%s:%s", make, model, serial);
-}
-
 static const char *mirror_setting(struct shale_server *server, struct shale_output *output) {
 	char key[320], identity[SHALE_MONITOR_IDENTITY_SIZE];
 	snprintf(key, sizeof(key), "mirror.%s", output->wlr_output->name);
@@ -322,7 +315,7 @@ static const char *mirror_setting(struct shale_server *server, struct shale_outp
 	if (value != NULL && value[0] != '\0') {
 		return value;
 	}
-	output_identity(output->wlr_output, identity, sizeof(identity));
+	shale_output_identity_string(output->wlr_output, identity, sizeof(identity));
 	snprintf(key, sizeof(key), "mirror.%s", identity);
 	value = shale_config_get(server, key);
 	return value != NULL && value[0] != '\0' ? value : NULL;
@@ -340,7 +333,7 @@ static struct shale_output *find_source(struct shale_server *server, struct shal
 			continue;
 		}
 		char identity[SHALE_MONITOR_IDENTITY_SIZE];
-		output_identity(output->wlr_output, identity, sizeof(identity));
+		shale_output_identity_string(output->wlr_output, identity, sizeof(identity));
 		if (strcmp(name, output->wlr_output->name) == 0 || strcmp(name, identity) == 0 ||
 		    (output->monitor != NULL &&
 		     shale_monitor_matches_name(output->monitor, name))) {

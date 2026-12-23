@@ -43,28 +43,21 @@ struct wlr_scene_tree *shale_fx_layer(struct shale_server *server, enum shale_fx
 	return server->scene != NULL ? &server->scene->tree : NULL;
 }
 
-static void build_monitor_identity(struct wlr_output *wlr_output, char *out, size_t outlen) {
-	const char *connector = "";
-	if (wlr_output->name != NULL && wlr_output->name[0] != '\0') {
-		connector = wlr_output->name;
-	}
-	const char *make = "unknown";
-	if (wlr_output->make != NULL && wlr_output->make[0] != '\0') {
-		make = wlr_output->make;
-	}
-	const char *model = "unknown";
-	if (wlr_output->model != NULL && wlr_output->model[0] != '\0') {
-		model = wlr_output->model;
-	}
-	const char *serial = connector;
-	if (wlr_output->serial != NULL && wlr_output->serial[0] != '\0') {
-		serial = wlr_output->serial;
-	}
-	snprintf(out, outlen, "%s:%s:%s", make, model, serial);
+static const char *text_or(const char *text, const char *fallback) {
+	return text != NULL && text[0] != '\0' ? text : fallback;
 }
 
-void shale_output_identity_string(struct shale_output *output, char *out, size_t outlen) {
-	build_monitor_identity(output->wlr_output, out, outlen);
+struct shale_monitor_identity shale_output_identity_parts(const struct wlr_output *output) {
+	return (struct shale_monitor_identity){
+	    .make = text_or(output->make, "unknown"),
+	    .model = text_or(output->model, "unknown"),
+	    .serial = text_or(output->serial, text_or(output->name, "")),
+	};
+}
+
+void shale_output_identity_string(const struct wlr_output *output, char *out, size_t outlen) {
+	struct shale_monitor_identity id = shale_output_identity_parts(output);
+	snprintf(out, outlen, "%s:%s:%s", id.make, id.model, id.serial);
 }
 
 static void emit_monitor_hotplug(struct shale_server *server, enum shale_event_type type,
@@ -72,7 +65,7 @@ static void emit_monitor_hotplug(struct shale_server *server, enum shale_event_t
 	struct shale_event e = {0};
 	e.type = type;
 	e.monitor_id = monitor_id;
-	build_monitor_identity(wlr_output, e.str_val, sizeof(e.str_val));
+	shale_output_identity_string(wlr_output, e.str_val, sizeof(e.str_val));
 	shale_ipc_emit(server, &e);
 }
 
@@ -139,7 +132,7 @@ static bool output_matches_name(struct shale_output *output, const char *name) {
 		return true;
 	}
 	char identity[SHALE_MONITOR_IDENTITY_SIZE];
-	build_monitor_identity(output->wlr_output, identity, sizeof(identity));
+	shale_output_identity_string(output->wlr_output, identity, sizeof(identity));
 	return strcmp(identity, name) == 0;
 }
 
@@ -646,9 +639,7 @@ static bool wants_tearing(struct shale_output *output) {
 	struct shale_toplevel *toplevel;
 	wl_list_for_each(toplevel, &s->capture_toplevels, capture_link) {
 		if (!toplevel->node || toplevel->node->state != NODE_FULLSCREEN ||
-		    (toplevel->floating_entry
-			 ? toplevel->floating_entry->desktop
-			 : shale_node_owning_desktop(s, toplevel->node)) != desktop) {
+		    (shale_toplevel_desktop(toplevel)) != desktop) {
 			continue;
 		}
 		struct wlr_surface *surface = shale_toplevel_surface(toplevel);

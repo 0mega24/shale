@@ -326,19 +326,6 @@ static enum shale_split_type insertion_split_type(struct shale_node *n) {
 	return TYPE_VERTICAL;
 }
 
-void schedule_toplevel_frame(struct shale_toplevel *toplevel) {
-	if (toplevel == NULL || toplevel->server == NULL) {
-		return;
-	}
-	if (toplevel->server->outputs.next == NULL || toplevel->server->outputs.prev == NULL) {
-		return;
-	}
-	struct shale_output *output;
-	wl_list_for_each(output, &toplevel->server->outputs, link) {
-		wlr_output_schedule_frame(output->wlr_output);
-	}
-}
-
 static struct shale_node *first_splittable_leaf(struct shale_server *server,
 						struct shale_desktop *d,
 						enum shale_split_type split_type) {
@@ -729,7 +716,7 @@ void shale_tree_insert_toplevel_on_desktop(struct shale_server *server,
 	struct shale_node *slot = first_accepting_empty_leaf(d);
 	if (slot != NULL) {
 		release_receptacle(server, d, slot);
-		destroy_queued_feedback(slot);
+		shale_feedback_apply(&slot->queued, SHALE_RECTS_DESTROY);
 		slot->client = toplevel;
 		slot->accepts_next_client = false;
 		toplevel->node = slot;
@@ -1558,10 +1545,7 @@ void shale_tree_set_flag(struct shale_toplevel *toplevel, unsigned int bit, bool
 		toplevel->node->flags &= ~bit;
 	}
 	if (bit == NODE_FLAG_HIDDEN) {
-		struct shale_desktop *d =
-		    toplevel->floating_entry != NULL
-			? toplevel->floating_entry->desktop
-			: shale_node_owning_desktop(toplevel->server, toplevel->node);
+		struct shale_desktop *d = shale_toplevel_desktop(toplevel);
 		shale_toplevel_set_enabled(toplevel, node_drawn(d, toplevel->node));
 		shale_effects_apply_toplevel(toplevel);
 		if (changed) {

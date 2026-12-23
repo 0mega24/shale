@@ -8,6 +8,7 @@
 #include <wlr/types/wlr_seat.h>
 #include <wlr/util/log.h>
 
+#include "geometry.h"
 #include "shale.h"
 
 struct shale_scratchpad_pending {
@@ -78,28 +79,18 @@ static struct wlr_box scratchpad_box(struct shale_server *server) {
 	    shale_config_get_double_for_desktop(server, d, "scratch.width_ratio", 0.5);
 	double height_ratio =
 	    shale_config_get_double_for_desktop(server, d, "scratch.height_ratio", 0.5);
-	int w = (int)(box.width * width_ratio);
-	int h = (int)(box.height * height_ratio);
-	int x = box.x + (box.width - w) / 2;
-	int y = box.y + (box.height - h) / 2;
-	return (struct wlr_box){x, y, w, h};
+	return box_center_in((struct wlr_box){.width = (int)(box.width * width_ratio),
+					      .height = (int)(box.height * height_ratio)},
+			     box);
 }
 
 static void position_entry(struct shale_server *server, struct shale_toplevel *toplevel,
 			   bool focused) {
 	struct wlr_box box = scratchpad_box(server);
 	toplevel->scratchpad_box = box;
-	int bw = shale_toplevel_border_width(toplevel);
-	int client_w = 1;
-	if (box.width > bw * 2) {
-		client_w = box.width - bw * 2;
-	}
-	int client_h = 1;
-	if (box.height > bw * 2) {
-		client_h = box.height - bw * 2;
-	}
-	shale_toplevel_set_position(toplevel, box.x + bw, box.y + bw);
-	shale_toplevel_set_size(toplevel, client_w, client_h);
+	struct wlr_box content = box_inset(box, shale_toplevel_border_width(toplevel));
+	shale_toplevel_set_position(toplevel, content.x, content.y);
+	shale_toplevel_set_size(toplevel, content.width, content.height);
 	shale_border_update_box(toplevel, box, focused, false, false);
 	shale_effects_apply_toplevel(toplevel);
 }

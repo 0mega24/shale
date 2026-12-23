@@ -333,7 +333,7 @@ keyboard keeps it.
 | Event | Keyboard focus goes to | Focused monitor becomes | Code |
 |---|---|---|---|
 | Tiled window closes | The newest window of the history on that desktop, tiled or floating. With none in the history: the first leaf, else the newest floating window, else none. | Unchanged | `src/tree.c:shale_tree_remove_toplevel`, `shale_unlink_from_tree`; `src/seat.c:shale_focus_history`; `src/monitor.c:shale_desktop_focus_target` |
-| Floating window closes | The owning parent, else the newest window of the history on the desktop, tiled or floating, else the newest floating window; else none. | Unchanged | `src/surface.c:unmanage_toplevel`; `src/seat.c:shale_focus_fallback` |
+| Floating window closes | The owning parent, else the newest window of the history on the desktop, tiled or floating, else the newest floating window; else none. | Unchanged | `src/surface.c:toplevel_unmanage`; `src/seat.c:shale_focus_fallback` |
 | Dialog closes | Its parent window when it can take focus, else as a floating close. | Unchanged | `src/seat.c:shale_focus_fallback` |
 | Last window on the desktop closes | None: the seat focus is cleared. | Unchanged | `src/seat.c:shale_focus_fallback`; `src/tree.c:shale_tree_remove_toplevel` |
 | Desktop switch (IPC, protocol, Overview, group) | The floating window when the desktop's last focus was floating, else its remembered tiled node, else the first leaf, else none. A fullscreen window in front of that window gets the focus instead. | The monitor that owns the desktop | `src/monitor.c:shale_desktop_focus`, `focus_desktop_window`, `shale_desktop_focus_target` |

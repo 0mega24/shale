@@ -76,13 +76,6 @@ static const struct wlr_buffer_impl label_buffer_impl = {
     .end_data_ptr_access = label_buffer_end_data_ptr_access,
 };
 
-static void schedule_overlay_frame(struct shale_server *server) {
-	struct shale_output *output;
-	wl_list_for_each(output, &server->outputs, link) {
-		wlr_output_schedule_frame(output->wlr_output);
-	}
-}
-
 static void easymotion_clear(struct shale_server *server) {
 	struct shale_easymotion_label *label, *tmp;
 	wl_list_for_each_safe(label, tmp, &server->easymotion.labels, link) {
@@ -101,7 +94,7 @@ static void easymotion_clear(struct shale_server *server) {
 	}
 	server->easymotion.active = false;
 	server->easymotion.action[0] = '\0';
-	schedule_overlay_frame(server);
+	shale_output_schedule_all_frames(server);
 }
 
 static bool resolve_font_file(const char *font_file, char *out_family, size_t out_family_len) {
@@ -523,7 +516,7 @@ bool shale_easymotion_begin(struct shale_server *server, const char *action, cha
 	}
 	server->easymotion.active = true;
 	wlr_scene_node_raise_to_top(&server->easymotion.scene_tree->node);
-	schedule_overlay_frame(server);
+	shale_output_schedule_all_frames(server);
 	return true;
 }
 

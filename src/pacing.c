@@ -332,27 +332,26 @@ static const struct wp_commit_timing_manager_v1_interface timing_manager_impl = 
 static void manager_destroyed(struct wl_resource *resource) {
 	wl_list_remove(wl_resource_get_link(resource));
 }
-static void bind_fifo(struct wl_client *client, void *data, uint32_t version, uint32_t id) {
-	struct shale_pacing *owner = data;
-	struct wl_resource *resource =
-	    wl_resource_create(client, &wp_fifo_manager_v1_interface, (int)version, (int)id);
+static void bind_manager(struct wl_client *client, struct shale_pacing *owner,
+			 struct wl_resource *resource, const void *impl) {
 	if (!resource) {
 		wl_client_post_no_memory(client);
 		return;
 	}
-	wl_resource_set_implementation(resource, &fifo_manager_impl, owner, manager_destroyed);
+	wl_resource_set_implementation(resource, impl, owner, manager_destroyed);
 	wl_list_insert(&owner->resources, wl_resource_get_link(resource));
 }
+static void bind_fifo(struct wl_client *client, void *data, uint32_t version, uint32_t id) {
+	bind_manager(
+	    client, data,
+	    wl_resource_create(client, &wp_fifo_manager_v1_interface, (int)version, (int)id),
+	    &fifo_manager_impl);
+}
 static void bind_timing(struct wl_client *client, void *data, uint32_t version, uint32_t id) {
-	struct shale_pacing *owner = data;
-	struct wl_resource *resource = wl_resource_create(
-	    client, &wp_commit_timing_manager_v1_interface, (int)version, (int)id);
-	if (!resource) {
-		wl_client_post_no_memory(client);
-		return;
-	}
-	wl_resource_set_implementation(resource, &timing_manager_impl, owner, manager_destroyed);
-	wl_list_insert(&owner->resources, wl_resource_get_link(resource));
+	bind_manager(client, data,
+		     wl_resource_create(client, &wp_commit_timing_manager_v1_interface,
+					(int)version, (int)id),
+		     &timing_manager_impl);
 }
 bool shale_pacing_init(struct shale_server *s) {
 	struct shale_pacing *owner = shale_xcalloc(1, sizeof(*owner));
