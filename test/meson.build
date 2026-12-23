@@ -462,6 +462,7 @@ if wayland_client.found()
       [xdg_shell_client_h, xdg_shell_client_c, session_lock_client_h, session_lock_client_c,
        constraint_client_h, constraint_client_c, relative_client_h, relative_client_c, gesture_client_h, gesture_client_c],
     dependencies: [wayland_client, xkbcommon])
+  shared_library('gpu_time', 'gpu_time.c', dependencies: [dependency('egl'), dependency('glesv2')]) # make bench ARGS=--effects
   if xcb.found()
     x11_test_client = executable('x11_test_client', files('clients/x11_client.c', 'clients/client_loop.c'),
       dependencies: xcb)
@@ -496,7 +497,7 @@ if wayland_client.found()
                          'suite': seed == 1 ? 'contract' : 'stress', 'timeout': 300}
     endforeach
     devices = ['WAYLAND_CLIENT_BIN', 'X11_TEST_CLIENT_BIN'] + (bundled ? [] : ['FAKE_EDID_SO', 'FAKE_INPUT_SO', 'FAIL_COMMIT_SO'])
-    foreach part : ['rules', 'copies', 'neighbours', 'shapes', 'ends']
+    foreach part : ['rules', 'copies', 'neighbours', 'memory', 'shapes', 'ends']
       contract_tests += {'name': 'private_' + part, 'prog': 'contract/private.py', 'args': [part], 'timeout': 120,
                          'bins': devices + ['SCREENCOPY_CLIENT_BIN'] + (bundled ? [] : ['SCREEN_MEMORY_SO'])}
     endforeach

@@ -2,6 +2,7 @@
 #define _GNU_SOURCE
 #include <fcntl.h>
 #include <math.h>
+#include <stdatomic.h>
 #include <stdbool.h>
 #include <stdint.h>
 #include <stdio.h>
@@ -19,7 +20,7 @@ static struct wl_shm *shm;
 static struct zwlr_screencopy_manager_v1 *screencopy_manager;
 static struct zwlr_export_dmabuf_manager_v1 *export_manager;
 static int area[4], region[4];
-static bool with_damage, exports;
+static bool with_damage, exports, until_changed;
 static struct wl_output *target_output;
 static char *want_output_name;
 static int output_count;
@@ -271,6 +272,19 @@ static const struct zwlr_export_dmabuf_frame_v1_listener export_listener = {
     .cancel = export_cancel,
 };
 
+static bool area_changed(const uint8_t *pixels) {
+	for (int y = area[1]; y < area[1] + area[3]; y++) {
+		const uint32_t *row = (const uint32_t *)(pixels + (size_t)y * buf_stride);
+		for (int x = area[0]; x < area[0] + area[2]; x++) {
+			if ((row[x] & 0xffffff) != 0) {
+				printf("changed to %06x\n", row[x] & 0xffffff);
+				return true;
+			}
+		}
+	}
+	return false;
+}
+
 static int export_one_frame(struct wl_display *display) {
 	struct zwlr_export_dmabuf_frame_v1 *frame =
 	    zwlr_export_dmabuf_manager_v1_capture_output(export_manager, 0, target_output);
@@ -288,6 +302,11 @@ static int export_one_frame(struct wl_display *display) {
 		return 2;
 	}
 	report(memory + export_offset);
+	fflush(stdout);
+	while (until_changed) { /* shale draws later pictures into the same memory */
+		atomic_signal_fence(memory_order_seq_cst);
+		until_changed = !area_changed(memory + export_offset);
+	}
 	return 0;
 }
 
@@ -375,7 +394,8 @@ static int capture_one_frame(struct wl_display *display) {
 int main(int argc, char **argv) {
 	/* OUTPUT --area X Y W H: also prints the color of this area, or mixed. --region X Y W H:
 	 * asks for this part of the output only. --damage: each frame waits for a change.
-	 * --export: one frame of wlr-export-dmabuf instead. */
+	 * --export: one frame of wlr-export-dmabuf instead. --until-changed: then reads that memory
+	 * again and again, and ends when the area is no longer black. */
 	/* Optional trailing "--frames N [DELAY_MS]" repeats the whole
 	 * capture_output/copy/ready cycle N times, each preceded by a sleep,
 	 * to prove sustained capture over an otherwise-idle/undamaged scene
@@ -394,6 +414,10 @@ int main(int argc, char **argv) {
 		}
 		if (strcmp(argv[i], "--damage") == 0) {
 			with_damage = true;
+			continue;
+		}
+		if (strcmp(argv[i], "--until-changed") == 0) {
+			until_changed = true;
 			continue;
 		}
 		if (strcmp(argv[i], "--export") == 0) {
