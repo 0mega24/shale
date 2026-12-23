@@ -124,18 +124,6 @@ out=$("$SHALEC_BIN" config corner.radius)
 out=$("$SHALEC_BIN" config corner.radius)
 [ "$out" = "8" ] || fail "config corner.radius after set expected '8', got '$out'"
 "$SHALEC_BIN" config corner.radius 0 || fail "config corner.radius restore failed"
-out=$("$SHALEC_BIN" config corner.sdf.enabled)
-[ "$out" = "false" ] || fail "config corner.sdf.enabled default expected 'false', got '$out'"
-"$SHALEC_BIN" config corner.sdf.enabled true || fail "config corner.sdf.enabled true failed"
-out=$("$SHALEC_BIN" config corner.sdf.enabled)
-[ "$out" = "true" ] || fail "config corner.sdf.enabled after set expected 'true', got '$out'"
-"$SHALEC_BIN" config corner.sdf.enabled false || fail "config corner.sdf.enabled restore failed"
-out=$("$SHALEC_BIN" config corner.mask_color)
-[ "$out" = "#00000000" ] || fail "config corner.mask_color default expected '#00000000', got '$out'"
-"$SHALEC_BIN" config corner.mask_color "#10182080" || fail "config corner.mask_color set failed"
-out=$("$SHALEC_BIN" config corner.mask_color)
-[ "$out" = "#10182080" ] || fail "config corner.mask_color after set expected '#10182080', got '$out'"
-"$SHALEC_BIN" config corner.mask_color "#00000000" || fail "config corner.mask_color restore failed"
 out=$("$SHALEC_BIN" config blur.enabled)
 [ "$out" = "false" ] || fail "config blur.enabled default expected 'false', got '$out'"
 "$SHALEC_BIN" config blur.enabled true || fail "config blur.enabled true failed"
@@ -166,7 +154,7 @@ out=$("$SHALEC_BIN" config floating.height_ratio)
 out=$("$SHALEC_BIN" config floating.height_ratio)
 [ "$out" = "0.5" ] || fail "config floating.height_ratio after set expected '0.5', got '$out'"
 "$SHALEC_BIN" config floating.height_ratio 0.6 || fail "config floating.height_ratio restore failed"
-for key in animation.window_open animation.window_close animation.move animation.resize animation.workspace; do
+for key in animation.window_open animation.window_close animation.move animation.resize; do
 	out=$("$SHALEC_BIN" config "$key")
 	[ "$out" = "0" ] || fail "config $key default expected '0', got '$out'"
 	"$SHALEC_BIN" config "$key" 125 || fail "config $key 125 failed"
@@ -198,7 +186,7 @@ expect_fail "xwayland scoped config set" "$SHALEC_BIN" config -m focused xwaylan
 "$SHALEC_BIN" config border_width 7 || fail "config border_width 7 failed"
 for bad in "no_such.key 5" "border_width banana" "border_width 5px" "split_ratio nan" \
 	"split_ratio 0.5x" "blur.enabled maybe" "focused_border_color #12345" \
-	"bsp.overflow_policy tile" "foo:border_width 5"; do
+	"foo:border_width 5"; do
 	# shellcheck disable=SC2086 # each case is key and value
 	EXPECT_FAIL_CONTAINS="" expect_fail "config $bad" "$SHALEC_BIN" config $bad
 done

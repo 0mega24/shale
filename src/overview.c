@@ -230,10 +230,6 @@ static void copy_scene_buffer(struct shale_overview_card *card, struct wlr_scene
 		return;
 	}
 	struct shale_overview_buffer *record = shale_xcalloc(1, sizeof(*record));
-	if (record == NULL) {
-		card->capture_failed = true;
-		return;
-	}
 	struct wlr_scene_buffer *copy = wlr_scene_buffer_create(card->preview, NULL);
 	if (copy == NULL) {
 		card->capture_failed = true;
@@ -372,9 +368,6 @@ static bool add_card(struct collect_ctx *ctx, struct shale_node *node) {
 		}
 	}
 	card = shale_xcalloc(1, sizeof(*card));
-	if (card == NULL) {
-		return false;
-	}
 	wl_list_init(&card->buffers);
 	card->node_id = node->id;
 	card->desktop_id = ctx->desktop->id;
@@ -526,9 +519,6 @@ static bool create_workspaces(struct shale_server *server) {
 		     desktop = desktop->next) {
 			struct shale_overview_workspace *workspace =
 			    shale_xcalloc(1, sizeof(*workspace));
-			if (workspace == NULL) {
-				return false;
-			}
 			workspace->desktop_id = desktop->id;
 			workspace->monitor_id = monitor->id;
 			workspace->tree = wlr_scene_tree_create(server->overview.scene_tree);
@@ -758,9 +748,6 @@ static bool build_layout(struct shale_server *server, struct shale_monitor *moni
 		return false;
 	}
 	struct shale_overview_layout_item *items = shale_xcalloc((size_t)count, sizeof(*items));
-	if (items == NULL) {
-		return false;
-	}
 	int i = 0;
 	struct shale_overview_card *card;
 	bool ok = true;
@@ -991,10 +978,6 @@ void shale_overview_abort(struct shale_server *server) {
 	if (server != NULL && server->overview.active) {
 		overview_destroy(server);
 	}
-}
-
-bool shale_overview_open(struct shale_server *server, char *err, size_t errlen) {
-	return shale_overview_open_with_options(server, NULL, err, errlen);
 }
 
 bool shale_overview_open_with_options(struct shale_server *server,

@@ -72,8 +72,6 @@ config({
     ["animation.window_close"] = 0,
     -- integer ms: Legacy open duration extension
     ["animation.window_open"] = 0,
-    -- integer ms: Legacy workspace duration extension
-    ["animation.workspace"] = 0,
 
     -- bindings
     -- integer ms: One-shot chain timeout
@@ -109,17 +107,9 @@ config({
     -- boolean: Use optimized bottom-layer blur sampling
     ["blur.xray"] = false,
 
-    -- bsp
-    -- enum: Reserved: no legal split always floats the window today; the key is not read yet
-    ["bsp.overflow_policy"] = "float",
-
     -- corner
-    -- color: Reserved: inert since the SDF pass replaced scene masks; kept so existing configs load
-    ["corner.mask_color"] = "#00000000",
     -- integer px: Rounded-corner radius; `0` gives square corners
     ["corner.radius"] = 0,
-    -- boolean: Prefer the GLES2 SDF corner visual path
-    ["corner.sdf.enabled"] = false,
 
     -- cursor
     -- integer px: Cursor size, 8 to 256, exported as `XCURSOR_SIZE` to clients started later

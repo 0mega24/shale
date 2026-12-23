@@ -31,9 +31,6 @@ static bool node_matches_filters(struct shale_node *n, const struct ipc_selector
 		case FILT_STICKY:
 			val = (n->flags & NODE_FLAG_STICKY) != 0;
 			break;
-		case FILT_PRIVATE:
-			val = (n->flags & NODE_FLAG_PRIVATE) != 0;
-			break;
 		case FILT_LOCKED:
 			val = (n->flags & NODE_FLAG_LOCKED) != 0;
 			break;
@@ -479,12 +476,4 @@ struct shale_monitor *ipc_selector_resolve_monitor_ptr(struct shale_server *serv
 	default:
 		return NULL;
 	}
-}
-
-bool ipc_selector_resolve_desktop(struct shale_server *server, const struct ipc_selector *sel) {
-	return ipc_selector_resolve_desktop_ptr(server, sel) != NULL;
-}
-
-bool ipc_selector_resolve_monitor(struct shale_server *server, const struct ipc_selector *sel) {
-	return ipc_selector_resolve_monitor_ptr(server, sel) != NULL;
 }

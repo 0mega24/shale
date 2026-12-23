@@ -663,7 +663,6 @@ static void test_config_schema_rejects_bad_values(void) {
 	    "config(\"focused_border_color\", \"#12345\")",
 	    "config(\"focused_border_color\", \"#12345G\")",
 	    "config(\"focused_border_color\", \"red\")",
-	    "config(\"bsp.overflow_policy\", \"tile\")", /* float-only policy (F-14) */
 	    "config{border_width = \"wide\"}",
 	    "config_for(\"DEL:U2720Q:ABC123\", \"no_such.key\", 5)",
 	    "config_for(\"DEL:U2720Q:ABC123\", \"border_width\", \"wide\")",
@@ -700,7 +699,6 @@ static void test_config_schema_rejects_bad_values(void) {
 		       "config(\"normal_border_color\", \"#aabbcc\")\n"
 		       "config(\"keyboard.layout\", \"\")\n"
 		       "config(\"animation.layer.dunst\", \"slide-right\")\n"
-		       "config(\"bsp.overflow_policy\", \"float\")\n"
 		       "config(\"mirror.DEL:U2720Q:ABC123\", \"primary\")\n"
 		       "config(\"input.accel_speed\", -0)\n"
 		       "config(\"shadow.offset_x\", -4)\n"

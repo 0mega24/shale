@@ -339,7 +339,6 @@ int main(void) {
 	struct wlr_touch touch;
 	wlr_touch_init(&touch, &impl, "touch-unit");
 	shale_touch_new_input(&server, &touch.base);
-	CHECK(server.touch_device_count == 1);
 	struct wlr_touch elsewhere;
 	wlr_touch_init(&elsewhere, &impl, "elsewhere");
 	const struct wlr_tablet_impl tablet_impl = {.name = "touch-unit"};
@@ -829,7 +828,6 @@ int main(void) {
 	wl_display_destroy_clients(server.wl_display);
 	CHECK(wl_list_empty(&server.touch_points));
 	wlr_touch_finish(&touch);
-	CHECK(server.touch_device_count == 0);
 	wl_signal_emit_mutable(&pen.events.destroy, &pen);
 	wlr_tablet_finish(&tablet);
 	shale_dnd_finish(&server);

@@ -1,5 +1,3 @@
-# src/render.c and src/shaders/ are dropped (the old custom renderer): scenefx owns
-# damage tracking, blur, and per-window SDF corners now.
 pacing_generated = []
 foreach protocol : [['fifo-v1', 'fifo/fifo-v1.xml'], ['commit-timing-v1', 'commit-timing/commit-timing-v1.xml'], ['xdg-toplevel-drag-v1', 'xdg-toplevel-drag/xdg-toplevel-drag-v1.xml']]
   pacing_generated += custom_target(protocol[0] + '-server-protocol.h',

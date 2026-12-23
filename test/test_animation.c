@@ -180,7 +180,7 @@ static void test_profile_store_set_overrides_and_resets(struct shale_server *ser
 }
 
 static void test_geometry_kind_exempt_from_fullscreen_scale_guard(struct shale_server *server) {
-	/* shale_animation_resolve()'s allow_scale_fullscreen guard strips
+	/* shale_animation_resolve()'s fullscreen guard strips
 	 * SHALE_ANIM_TRACK_SCALE for OPEN/SHOW/HIDE/CLOSE while a node is
 	 * NODE_FULLSCREEN (no built-in profile opts in -- scale-animating a
 	 * box the size of the whole output tends to look broken). GEOMETRY

@@ -68,10 +68,8 @@ struct wlr_session_lock_manager_v1;
 struct wlr_session_lock_v1;
 struct wlr_session_lock_surface_v1;
 struct wlr_linux_dmabuf_v1;
-struct wlr_presentation;
 struct wlr_screencopy_manager_v1;
 struct wlr_security_context_manager_v1;
-struct wlr_viewporter;
 struct wlr_xdg_activation_v1;
 struct wlr_xdg_output_manager_v1;
 struct wlr_tablet_manager_v2;
@@ -143,7 +141,6 @@ struct shale_animation_effect {
 	int window_close;
 	int move;
 	int resize;
-	int workspace;
 };
 
 enum shale_curve_kind {
@@ -171,7 +168,6 @@ struct shale_animation_state {
 	struct shale_curve curve;
 
 	double opacity_from, opacity_to;
-	double scale_from, scale_to;	 /* uniform scale, box-center anchored */
 	struct wlr_box box_from, box_to; /* same space as shale_toplevel_apply_outer_box */
 
 	void (*on_complete)(struct shale_toplevel *toplevel, void *user_data);
@@ -191,9 +187,8 @@ struct shale_anim_kind_spec {
 	uint32_t duration_ms; /* 0 = disabled for this kind */
 	struct shale_curve curve;
 	double opacity_from, opacity_to;
-	double scale_from;	     /* box-center-anchored; scale_to is always 1.0 */
-	int offset_dx, offset_dy;    /* pixels, for slide profiles */
-	bool allow_scale_fullscreen; /* explicit opt-in; no profile sets it */
+	double scale_from;	  /* box-center-anchored, to 1.0 */
+	int offset_dx, offset_dy; /* pixels, for slide profiles */
 };
 
 struct shale_anim_profile_def {
@@ -246,11 +241,10 @@ enum shale_layer {
 enum shale_node_flag {
 	NODE_FLAG_HIDDEN = 1 << 0,
 	NODE_FLAG_STICKY = 1 << 1,
-	NODE_FLAG_PRIVATE = 1 << 2,
-	NODE_FLAG_LOCKED = 1 << 3,
-	NODE_FLAG_MARKED = 1 << 4,
-	NODE_FLAG_URGENT = 1 << 5,
-	NODE_FLAG_BORDERLESS = 1 << 6,
+	NODE_FLAG_LOCKED = 1 << 2,
+	NODE_FLAG_MARKED = 1 << 3,
+	NODE_FLAG_URGENT = 1 << 4,
+	NODE_FLAG_BORDERLESS = 1 << 5,
 };
 
 enum shale_desktop_layout {
@@ -473,7 +467,6 @@ enum shale_event_type {
 	EVENT_ROLE_RESTORE,
 	EVENT_MONITOR_PRIMARY,
 	EVENT_MONITOR_GEOMETRY,
-	SHALE_EVENT_TYPE_COUNT,
 };
 
 #define SHALE_MAX_CONFIG_ERRORS 32
@@ -718,8 +711,6 @@ struct shale_server {
 	struct wlr_render_timer *render_timer;
 	struct wlr_allocator *allocator;
 	struct wlr_compositor *compositor;
-	struct wlr_viewporter *viewporter;
-	struct wlr_presentation *presentation;
 	struct wlr_linux_dmabuf_v1 *linux_dmabuf;
 	struct wlr_screencopy_manager_v1 *screencopy_manager;
 	struct wlr_security_context_manager_v1 *security_context_manager;
@@ -862,7 +853,6 @@ struct shale_server {
 	enum shale_cursor_mode cursor_mode;
 	xkb_keysym_t suppress_grab_release;
 	uint32_t resize_edges;
-	int touch_device_count;
 	struct shale_toplevel *focused_toplevel;
 	struct shale_toplevel *grabbed_toplevel;
 	double grab_x, grab_y;
@@ -1016,7 +1006,6 @@ struct shale_toplevel {
 	struct wlr_xwayland_surface *xwayland_surface;
 	struct wlr_foreign_toplevel_handle_v1 *foreign_handle;
 	struct wlr_ext_foreign_toplevel_handle_v1 *ext_foreign_handle;
-	struct wlr_output *foreign_output;
 	struct wlr_scene_tree *scene_tree;
 	struct wlr_scene_tree *content_tree;
 
@@ -1032,7 +1021,6 @@ struct shale_toplevel {
 	struct wlr_scene_rect *border[4];	 /* north, south, west, east */
 	struct wlr_scene_rect *border_corner[4]; /* nw, ne, se, sw */
 	struct wlr_scene_rect *dim_overlay;
-	struct wl_list corner_masks;
 	struct wl_event_source *close_timeout_timer;
 
 	/* Reconciled from the backdrop before rendering. */
@@ -1079,7 +1067,6 @@ struct shale_toplevel {
 	bool blur_automatic_cache;
 	bool activation_pending, activation_urgent;
 	bool maximized, minimized, last_suspended;
-	bool corner_masks_initialized;
 	bool opacity_override;
 	bool corner_radius_override;
 	bool blur_xray;
@@ -1557,7 +1544,6 @@ bool shale_scene_start_close_snapshot(struct shale_server *server, struct wlr_sc
 				      struct shale_curve curve);
 void shale_scene_close_snapshots_finish(struct shale_server *server);
 void shale_animation_defer_watchdog(struct shale_server *server, bool any_active);
-void shale_corner_update(struct shale_toplevel *toplevel);
 void shale_toplevel_apply_rule_effects(struct shale_toplevel *toplevel);
 void shale_rule_effects_reapply_all(struct shale_server *server);
 
@@ -1873,7 +1859,6 @@ void shale_easymotion_ensure_on_top(struct shale_server *server);
 
 void shale_overview_init(struct shale_server *server);
 void shale_overview_finish(struct shale_server *server);
-bool shale_overview_open(struct shale_server *server, char *err, size_t errlen);
 bool shale_overview_open_with_options(struct shale_server *server,
 				      const struct shale_overview_options *options, char *err,
 				      size_t errlen);

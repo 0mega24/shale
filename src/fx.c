@@ -599,8 +599,8 @@ static void account_blur_frame(struct shale_output *output, struct wlr_scene_blu
 	}
 }
 
-static void describe_blocker(struct shale_server *server, const struct shale_blur_stats *stats,
-			     char *out, size_t len) {
+void shale_fx_blur_describe_blocker(struct shale_server *server,
+				    const struct shale_blur_stats *stats, char *out, size_t len) {
 	if (!stats->blocker) {
 		snprintf(out, len, "none");
 		return;
@@ -629,11 +629,6 @@ static void describe_blocker(struct shale_server *server, const struct shale_blu
 	snprintf(out, len, "%s node", shale_fx_layer_name(stats->blocker_layer));
 }
 
-void shale_fx_blur_describe_blocker(struct shale_server *server,
-				    const struct shale_blur_stats *stats, char *out, size_t len) {
-	describe_blocker(server, stats, out, len);
-}
-
 static void note_blur_path(struct shale_server *server, const char *kind, const char *name,
 			   uint32_t id, struct shale_blur_stats *stats, enum shale_blur_path path,
 			   bool blocker_changed) {
@@ -641,7 +636,7 @@ static void note_blur_path(struct shale_server *server, const char *kind, const 
 		return;
 	}
 	char blocker[160];
-	describe_blocker(server, stats, blocker, sizeof(blocker));
+	shale_fx_blur_describe_blocker(server, stats, blocker, sizeof(blocker));
 	shale_log_debug("blur: %s 0x%x (%s) %s -> %s%s%s", kind, id, name ? name : "?",
 			shale_blur_path_name(stats->path), shale_blur_path_name(path),
 			stats->blocker ? " blocked by " : "", stats->blocker ? blocker : "");
