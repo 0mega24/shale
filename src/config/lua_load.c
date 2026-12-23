@@ -35,6 +35,7 @@ static struct shale_lua_pending *pending_create(struct shale_server *server) {
 	wl_list_init(&pending->binds);
 	wl_list_init(&pending->hooks);
 	wl_list_init(&pending->commands);
+	wl_list_init(&pending->timers);
 	wl_list_init(&pending->rules);
 	wl_list_init(&pending->configs);
 	wl_list_init(&pending->profiles);
@@ -77,6 +78,7 @@ void shale_lua_drop_module(struct shale_lua_pending *pending, int module) {
 	shale_lua_drop_items(&pending->binds, module);
 	shale_lua_drop_items(&pending->hooks, module);
 	shale_lua_drop_items(&pending->commands, module);
+	shale_lua_drop_items(&pending->timers, module);
 	shale_lua_drop_items(&pending->rules, module);
 	shale_lua_drop_items(&pending->configs, module);
 	shale_lua_drop_items(&pending->profiles, module);
@@ -90,6 +92,7 @@ void shale_lua_drop_module(struct shale_lua_pending *pending, int module) {
 
 static void pending_destroy(struct shale_lua_pending *pending) {
 	if (pending->L != NULL) {
+		shale_lua_stop_timers(pending);
 		lua_close(pending->L);
 	}
 	shale_lua_drop_module(pending, -1);
@@ -104,6 +107,7 @@ static void apply(struct shale_lua_pending *pending) {
 	pending->loaded = true;
 	pending_destroy(server->lua_applied);
 	server->lua_applied = pending;
+	shale_lua_start_timers(pending);
 }
 
 void shale_lua_keep_later(struct shale_lua_pending *pending, const char *scope, keep_fn fn,
