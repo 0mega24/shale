@@ -263,6 +263,8 @@ WINDOWS = [
      'node a -t fullscreen; box a 40 30 1195 640; underscan 60 30 45 50; box a 60 30 1175 640; underscan 0 0 0 0; '
      'box a 0 0 1280 720; refused config -m HEADLESS-1 underscan.left -5; '
      'refused config -m HEADLESS-1 underscan.left junk; box a 0 0 1280 720'),
+    ('underscan moves a floating window only for as long as it lasts', 'node a -t floating; box a 320 144 640 432; '
+     'underscan 400 0 0 0; box a 400 144 640 432; underscan 0 0 0 0; box a 320 144 640 432'),
     # who has the keyboard
     ('an empty cell beside the window', 'ipc desktop --add-void focused; ipc node -f biggest.~window; '
      'ipc monitor HEADLESS-1 -a spare; ipc desktop -f spare; is a focused False; ipc desktop -r; is a focused True; ipc monitor -f next; '

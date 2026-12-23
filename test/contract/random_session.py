@@ -460,7 +460,7 @@ class Walk:
 
     def places(self):
         """Where each window is on its screen, which can have another position in the layout. Under a
-        fullscreen window the others keep the size they had, also one that a layout would change, so
+        fullscreen window the tiled ones keep the size they had, also one that a layout would change, so
         there the rectangle does not count, and not on a hidden workspace (shale-abk6.10)."""
         listed = self.listed()
         full = {w['monitor']['id'] for w in listed if w['state'] == 'fullscreen'}
@@ -470,7 +470,7 @@ class Walk:
             box, corner = dict(w['rectangle']), corners.get(w['monitor']['id'])
             if corner:
                 box['x'], box['y'] = box['x'] - corner['x'], box['y'] - corner['y']
-            counts = w['monitor']['id'] not in full and (w['visible'] or w['state'] == 'floating')
+            counts = w['state'] in ('floating', 'fullscreen') or (w['visible'] and w['monitor']['id'] not in full)
             places[w['app_id']] = (w['state'], w['desktop']['id'], w['monitor']['name'], w['visible'], counts and box)
         self.stream.catch_up()
         for m in self.screens():

@@ -102,7 +102,10 @@ static void end_suspension(struct shale_server *server, const struct shale_monit
 	}
 }
 
+static void tell_windows(struct shale_server *server);
+
 shale_id shale_placement_connect(struct shale_server *server, const struct shale_monitor *seen) {
+	tell_windows(server); /* the screen can come back at another place */
 	end_suspension(server, seen);
 	return connect_screen(server, seen);
 }
@@ -201,6 +204,28 @@ static void for_each_window(struct shale_server *server, window_fn fn, void *dat
 	}
 }
 
+static bool same_centre(const struct wlr_box *a, const struct wlr_box *b) {
+	return abs((2 * a->x + a->width) - (2 * b->x + b->width)) <= 2 &&
+	       abs((2 * a->y + a->height) - (2 * b->y + b->height)) <= 2;
+}
+
+/* The user or the client gave the window another box. A guest that only takes another size, as a
+ * terminal at another scale, keeps the box from home. */
+static void tell_box(struct shale_server *server, struct shale_toplevel *toplevel,
+		     const struct shale_desktop *d) {
+	struct shale_floating_entry *entry = toplevel->floating_entry;
+	const struct wlr_box *box = &toplevel->node->rectangle;
+	if (entry == NULL || toplevel->state != NODE_FLOATING || toplevel->maximized ||
+	    wlr_box_equal(box, &entry->placed) ||
+	    (d->monitor != d->home && !wlr_box_empty(&entry->placed) &&
+	     same_centre(box, &entry->placed))) {
+		return;
+	}
+	if (shale_window_set_box(&server->model, toplevel->core_window, to_core(*box))) {
+		entry->placed = *box;
+	}
+}
+
 static void tell_window(struct shale_server *server, struct shale_toplevel *toplevel,
 			const struct shale_desktop *d, void *data) {
 	(void)data;
@@ -216,6 +241,7 @@ static void tell_window(struct shale_server *server, struct shale_toplevel *topl
 								    .mode = mode,
 								    .hidden = hidden,
 								    .leaves_focus = true});
+		tell_box(server, toplevel, d);
 		return;
 	}
 	if (window->section != d->section) {
@@ -225,6 +251,7 @@ static void tell_window(struct shale_server *server, struct shale_toplevel *topl
 		shale_window_set_mode(model, window->id, mode);
 	}
 	shale_window_set_hidden(model, window->id, hidden);
+	tell_box(server, toplevel, d);
 }
 
 static void note_window(struct shale_server *server, struct shale_toplevel *toplevel,
@@ -307,6 +334,88 @@ static struct shale_monitor *monitor_for(struct shale_server *server,
 	}
 	/* While all screens are away it stays where it was. A parked one waits at home. */
 	return all_away(server) && d->monitor != NULL ? d->monitor : d->home;
+}
+
+struct wlr_box shale_placement_box(const struct shale_toplevel *toplevel) {
+	struct shale_model *model = &toplevel->server->model;
+	if (shale_window_find(model, toplevel->core_window) == NULL) {
+		return toplevel->node->rectangle;
+	}
+	struct shale_box box = model->now.windows[shale_id_row(toplevel->core_window)].box;
+	return (struct wlr_box){box.x, box.y, box.width, box.height};
+}
+
+/* The window takes the box that core gives it. */
+static void place_box(struct shale_server *server, struct shale_toplevel *toplevel,
+		      const struct shale_desktop *d, void *data) {
+	(void)data;
+	struct shale_floating_entry *entry = toplevel->floating_entry;
+	if (entry == NULL || shale_window_find(&server->model, toplevel->core_window) == NULL ||
+	    server->model.now.windows[shale_id_row(toplevel->core_window)].screen == 0 ||
+	    d->monitor == NULL || wlr_box_empty(&d->monitor->rectangle)) {
+		return; /* without a screen, or before it has a size, a window waits where it is */
+	}
+	struct wlr_box box = shale_placement_box(toplevel);
+	struct wlr_box content = shale_monitor_content_rect(d->monitor);
+	if (!wlr_box_equal(&content, &d->monitor->rectangle)) {
+		/* The display does not show its edges. */
+		const struct wlr_box *usable = &d->monitor->usable_rectangle;
+		box = fit_box_to_bounds(box, wlr_box_empty(usable) ? content : *usable);
+	}
+	const struct wlr_box *now = &toplevel->node->rectangle;
+	bool moved = !wlr_box_equal(&box, &entry->placed);
+	bool resized = !wlr_box_equal(now, &entry->placed) && same_centre(now, &entry->placed);
+	entry->placed = box;
+	if (moved && resized && toplevel->state == NODE_FLOATING && !toplevel->maximized) {
+		/* The client chose this size while it was a guest: it keeps it. */
+		box = (struct wlr_box){box.x + (box.width - now->width) / 2,
+				       box.y + (box.height - now->height) / 2, now->width,
+				       now->height};
+	}
+	if (toplevel->state == NODE_FULLSCREEN) {
+		box = shale_desktop_full_rect(entry->desktop);
+		moved = !wlr_box_equal(&box, &toplevel->node->rectangle);
+	} else if (toplevel->maximized) {
+		shale_toplevel_update_window_state(toplevel);
+		return;
+	}
+	if (!moved) {
+		return;
+	}
+	toplevel->node->rectangle = box;
+	shale_events_mark_window(toplevel);
+	if (toplevel->scene_tree != NULL) {
+		shale_toplevel_apply_outer_box(toplevel, box);
+		shale_border_update(toplevel, shale_toplevel_is_focused(server, toplevel));
+	}
+}
+
+void shale_placement_tell(struct shale_toplevel *toplevel) {
+	struct shale_desktop *d = shale_toplevel_desktop(toplevel);
+	if (d != NULL && d->section != 0) {
+		tell_window(toplevel->server, toplevel, d, NULL);
+	}
+}
+
+void shale_placement_place(struct shale_toplevel *toplevel) {
+	shale_placement_tell(toplevel);
+	struct shale_desktop *d = shale_toplevel_desktop(toplevel);
+	if (d != NULL) {
+		place_box(toplevel->server, toplevel, d, NULL);
+	}
+}
+
+void shale_placement_move_screen(struct shale_server *server, struct shale_monitor *m,
+				 struct wlr_box rect) {
+	bool known = m->screen != 0 && !wl_list_empty(&server->sections);
+	if (known) {
+		tell_windows(server); /* while the boxes are those of the old place */
+	}
+	m->rectangle = rect;
+	if (known && shale_monitor_live(m)) {
+		connect_screen(server, m);
+		for_each_window(server, place_box, NULL);
+	}
 }
 
 static void append(struct shale_monitor *m, struct shale_desktop *d) {
@@ -432,11 +541,11 @@ static void apply(struct shale_server *server) {
 	wl_list_for_each(d, &server->sections, line) {
 		if (d->came_from != NULL && d->came_from != d->monitor) {
 			d->came_from->rearranged = true;
-			shale_monitor_carry_floating(server, d);
 			for_each_window(server, mark_window, d);
 		}
 	}
 	show_desktops(server);
+	for_each_window(server, place_box, NULL);
 	wl_list_for_each(m, &server->known_monitors, known) {
 		if (m->rearranged || m->shares) {
 			shale_tree_relayout_monitor(server, m);

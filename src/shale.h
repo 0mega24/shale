@@ -293,7 +293,6 @@ struct shale_node {
 };
 
 #define SHALE_MONITOR_IDENTITY_SIZE 256 /* "make:model:serial" and the end */
-enum { SHALE_FLOATING_BOXES = 3 };
 
 /* A floating window lives outside the BSP tree but remains owned by one
  * desktop for visibility and focus management. */
@@ -302,12 +301,7 @@ struct shale_floating_entry {
 	struct shale_desktop *desktop;
 	struct wl_list link;
 
-	/* The monitor that went away under the window. */
-	char home[SHALE_MONITOR_IDENTITY_SIZE];
-
-	/* Its place there and the one it got on the other monitor, each from the corner of that
-	 * monitor, for each box of shale_floating_boxes. */
-	struct wlr_box home_boxes[SHALE_FLOATING_BOXES], guest_boxes[SHALE_FLOATING_BOXES];
+	struct wlr_box placed; /* what core said last. Another box is from the user or the client */
 };
 
 struct shale_floating {
@@ -1070,9 +1064,8 @@ struct shale_toplevel {
 
 	enum shale_node_state state; /* these five last from the map to the unmap */
 	enum shale_layer layer;
-	unsigned int flags;	       /* enum shale_node_flag bitmask */
-	struct wlr_box saved_geometry; /* while fullscreen: the box that it returns to */
-	bool fullscreen_from_tiled;    /* and whether that is its place in the tree */
+	unsigned int flags;	    /* enum shale_node_flag bitmask */
+	bool fullscreen_from_tiled; /* and whether that is its place in the tree */
 
 	struct wlr_xdg_toplevel *xdg_toplevel;
 	struct wlr_xwayland_surface *xwayland_surface;
@@ -1126,7 +1119,6 @@ struct shale_toplevel {
 		uint32_t msec;
 	} opened;
 
-	struct wlr_box maximize_restore_box;
 	struct wlr_box scratchpad_box;
 	struct wlr_box last_outer_box;
 	enum shale_node_state maximize_restore_state;
@@ -1306,6 +1298,13 @@ void shale_monitor_drop_unnamed(struct shale_server *server);
 void shale_placement_init(struct shale_server *server);
 /* Frees the monitors and desktops, but no window or tree. */
 void shale_placement_finish(struct shale_server *server);
+/* Before a change of its desktop or its state: core keeps the box that a floating window has. */
+void shale_placement_tell(struct shale_toplevel *toplevel);
+/* After it: the window takes the box that core gives it there. */
+void shale_placement_place(struct shale_toplevel *toplevel);
+struct wlr_box shale_placement_box(const struct shale_toplevel *toplevel);
+void shale_placement_move_screen(struct shale_server *server, struct shale_monitor *m,
+				 struct wlr_box rect);
 /* The screen of core for an output with the identity, connector and box of `seen`. */
 shale_id shale_placement_connect(struct shale_server *server, const struct shale_monitor *seen);
 /* The one that has the screen, else the one from before the first output, else NULL. */
@@ -1377,8 +1376,6 @@ struct shale_monitor *shale_monitor_in_direction(struct shale_server *server,
 void shale_monitor_set_listed(struct shale_server *server, struct shale_monitor *m, bool listed);
 struct shale_monitor *shale_monitor_at(struct shale_server *server, double lx, double ly);
 void shale_monitor_press(struct shale_server *server, double lx, double ly);
-/* Each place that a floating window has or returns to. */
-void shale_floating_boxes(struct shale_toplevel *t, struct wlr_box *boxes[SHALE_FLOATING_BOXES]);
 /* A box with no part on a monitor moves onto home. */
 void shale_monitor_keep_reachable(struct shale_server *server, const struct shale_monitor *home,
 				  struct wlr_box *box);
@@ -1427,8 +1424,6 @@ bool shale_monitor_swap_desktops(struct shale_server *server, struct shale_monit
 void shale_desktop_set_visible(struct shale_server *server, struct shale_desktop *d, bool visible);
 /* The focus is on this shown desktop, and new windows go there. */
 void shale_desktop_set_current(struct shale_server *server, struct shale_desktop *d);
-/* d has another monitor. Its floating windows go along, and find their old place at home. */
-void shale_monitor_carry_floating(struct shale_server *server, struct shale_desktop *d);
 void shale_monitor_set_rect(struct shale_server *server, struct shale_monitor *m,
 			    struct wlr_box rect);
 const char *shale_monitor_connector(struct shale_monitor *m);

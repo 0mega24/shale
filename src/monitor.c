@@ -150,39 +150,12 @@ static void cache_output_identity(struct shale_monitor *m, const struct wlr_outp
 	shale_output_identity_string(output, m->identity, sizeof(m->identity));
 }
 
-/* Each place that a floating window has or returns to. */
-void shale_floating_boxes(struct shale_toplevel *t, struct wlr_box *boxes[SHALE_FLOATING_BOXES]) {
-	boxes[0] = &t->node->rectangle;
-	boxes[1] = &t->saved_geometry;
-	boxes[2] = &t->maximize_restore_box;
-}
-
 /* The floating windows of m keep their place on it when it moves. A new output has an automatic
  * position when it binds, and its profile moves it after that. */
 void shale_monitor_set_rect(struct shale_server *server, struct shale_monitor *m,
 			    struct wlr_box rect) {
-	int dx = rect.x - m->rectangle.x, dy = rect.y - m->rectangle.y;
-	m->rectangle = rect;
 	shale_events_mark(server, SHALE_EVENTS_SCREENS);
-	if (dx == 0 && dy == 0) {
-		return;
-	}
-	struct shale_floating_entry *entry;
-	wl_list_for_each(entry, &server->floating.entries, link) {
-		struct shale_toplevel *t = entry->toplevel;
-		if (t == NULL || t->node == NULL || entry->desktop == NULL ||
-		    entry->desktop->monitor != m) {
-			continue;
-		}
-		struct wlr_box *boxes[SHALE_FLOATING_BOXES];
-		shale_floating_boxes(t, boxes);
-		for (int i = 0; i < SHALE_FLOATING_BOXES; i++) {
-			boxes[i]->x += dx;
-			boxes[i]->y += dy;
-		}
-		shale_toplevel_apply_outer_box_immediate(t, t->node->rectangle);
-		shale_border_update(t, shale_toplevel_is_focused(server, t));
-	}
+	shale_placement_move_screen(server, m, rect);
 }
 
 struct shale_monitor *shale_monitor_attach_output(struct shale_server *server,
@@ -504,6 +477,7 @@ static void merge_desktop(struct shale_server *server, struct shale_desktop *d,
 	struct shale_floating_entry *entry;
 	wl_list_for_each(entry, &server->floating.entries, link) {
 		if (entry->desktop == d) {
+			shale_placement_tell(entry->toplevel);
 			entry->desktop = dest;
 			shale_events_mark_window(entry->toplevel);
 		}
@@ -681,140 +655,6 @@ static int clamp_axis(int pos, int size, int min, int max) {
 	return pos;
 }
 
-static void clamp_box(struct wlr_box *box, struct wlr_box bounds) {
-	box->x = clamp_axis(box->x, box->width, bounds.x, bounds.x + bounds.width);
-	box->y = clamp_axis(box->y, box->height, bounds.y, bounds.y + bounds.height);
-}
-
-/* Gives the window the boxes that its node has now. */
-static void place_floating_toplevel(struct shale_server *server, struct shale_toplevel *toplevel,
-				    struct shale_monitor *dest) {
-	struct shale_node *n = toplevel->node;
-	if (toplevel->state == NODE_FULLSCREEN) {
-		n->rectangle = shale_monitor_content_rect(dest);
-		shale_events_mark_window(toplevel);
-	}
-	/* A maximized window takes the new monitor's size, not only a place on it. */
-	if (toplevel->maximized) {
-		shale_toplevel_update_window_state(toplevel);
-	}
-	if (toplevel->scene_tree != NULL) {
-		shale_toplevel_apply_outer_box(toplevel, n->rectangle);
-		shale_border_update(toplevel, server->seat != NULL &&
-						  server->seat->keyboard_state.focused_surface ==
-						      shale_toplevel_surface(toplevel));
-	}
-}
-
-static void clamp_floating_toplevel(struct shale_server *server, struct shale_toplevel *toplevel,
-				    struct shale_monitor *dest) {
-	struct wlr_box *boxes[SHALE_FLOATING_BOXES];
-	shale_floating_boxes(toplevel, boxes);
-	for (int i = 0; i < SHALE_FLOATING_BOXES; i++) {
-		clamp_box(boxes[i], dest->rectangle);
-	}
-	place_floating_toplevel(server, toplevel, dest);
-}
-
-static struct wlr_box box_on(const struct wlr_box *box, const struct shale_monitor *m) {
-	return (struct wlr_box){box->x - m->rectangle.x, box->y - m->rectangle.y, box->width,
-				box->height};
-}
-
-/* The same centre: a client that takes another size, as a terminal at another scale, keeps it. */
-static bool same_place(const struct wlr_box *a, const struct wlr_box *b) {
-	return abs((2 * a->x + a->width) - (2 * b->x + b->width)) <= 2 &&
-	       abs((2 * a->y + a->height) - (2 * b->y + b->height)) <= 2;
-}
-
-/* The same place on m as it had at home, also when the client has another size now. */
-static void place_as_home(struct wlr_box *box, const struct wlr_box *home,
-			  const struct shale_monitor *m) {
-	box->x = m->rectangle.x + home->x + (home->width - box->width) / 2;
-	box->y = m->rectangle.y + home->y + (home->height - box->height) / 2;
-}
-
-/* Nobody moved the guest since its desktop came to m. */
-static bool is_guest(struct shale_floating_entry *entry, const struct shale_monitor *m) {
-	struct wlr_box place = box_on(&entry->toplevel->node->rectangle, m);
-	return entry->home[0] != '\0' && same_place(&place, &entry->guest_boxes[0]);
-}
-
-/* The window waits on dest, and keeps its place for the return. */
-static void lodge_floating(struct shale_server *server, struct shale_floating_entry *entry,
-			   const struct shale_monitor *removed, struct shale_monitor *dest) {
-	struct wlr_box *boxes[SHALE_FLOATING_BOXES];
-	shale_floating_boxes(entry->toplevel, boxes);
-	if (!is_guest(entry, removed)) {
-		snprintf(entry->home, sizeof(entry->home), "%s", removed->identity);
-		for (int i = 0; i < SHALE_FLOATING_BOXES; i++) {
-			entry->home_boxes[i] = box_on(boxes[i], removed);
-		}
-	}
-	for (int i = 0; i < SHALE_FLOATING_BOXES; i++) {
-		place_as_home(boxes[i], &entry->home_boxes[i], dest);
-	}
-	clamp_floating_toplevel(server, entry->toplevel, dest);
-	for (int i = 0; i < SHALE_FLOATING_BOXES; i++) {
-		entry->guest_boxes[i] = box_on(boxes[i], dest);
-	}
-}
-
-/* The window is home on m. */
-static void unlodge_floating(struct shale_server *server, struct shale_floating_entry *entry,
-			     const struct shale_monitor *from, struct shale_monitor *m) {
-	struct wlr_box *boxes[SHALE_FLOATING_BOXES];
-	shale_floating_boxes(entry->toplevel, boxes);
-	for (int i = 0; i < SHALE_FLOATING_BOXES; i++) {
-		struct wlr_box *box = boxes[i], place = box_on(box, from);
-		if (same_place(&place, &entry->guest_boxes[i])) {
-			place_as_home(box, &entry->home_boxes[i], m);
-		}
-		/* Its monitor can be smaller now. */
-		if (!wlr_box_contains_point(&m->rectangle, box->x + box->width / 2.0,
-					    box->y + box->height / 2.0)) {
-			clamp_box(box, m->rectangle);
-		}
-	}
-	entry->home[0] = '\0';
-	place_floating_toplevel(server, entry->toplevel, m);
-}
-
-void shale_monitor_carry_floating(struct shale_server *server, struct shale_desktop *d) {
-	const struct shale_monitor *from = d->came_from;
-	struct shale_floating_entry *entry;
-	wl_list_for_each(entry, &server->floating.entries, link) {
-		if (entry->desktop != d || entry->toplevel->node == NULL) {
-			continue;
-		}
-		if (is_guest(entry, from) && strcmp(entry->home, d->monitor->identity) == 0) {
-			unlodge_floating(server, entry, from, d->monitor);
-		} else {
-			lodge_floating(server, entry, from, d->monitor);
-		}
-	}
-}
-
-/* m can have another size than before. A window that is home, or that the user keeps on another
- * monitor, does not wait for it any more. */
-static void settle_floating(struct shale_server *server, struct shale_monitor *m) {
-	struct shale_floating_entry *entry;
-	wl_list_for_each(entry, &server->floating.entries, link) {
-		if (strcmp(entry->home, m->identity) == 0) {
-			entry->home[0] = '\0';
-		}
-		if (entry->desktop == NULL || entry->desktop->monitor != m ||
-		    entry->toplevel->node == NULL || wlr_box_empty(&m->rectangle)) {
-			continue;
-		}
-		struct wlr_box box = entry->toplevel->node->rectangle;
-		if (!wlr_box_contains_point(&m->rectangle, box.x + box.width / 2.0,
-					    box.y + box.height / 2.0)) {
-			clamp_floating_toplevel(server, entry->toplevel, m);
-		}
-	}
-}
-
 void shale_monitor_keep_reachable(struct shale_server *server, const struct shale_monitor *home,
 				  struct wlr_box *box) {
 	for (struct shale_monitor *m = server->mon_head; m != NULL; m = m->next) {
@@ -926,7 +766,6 @@ void shale_monitor_place(struct shale_server *server, struct shale_monitor *m) {
 	for (struct shale_desktop *d = m->desk_head; d != NULL; d = d->next) {
 		shale_desktop_set_visible(server, d, d->drawn);
 	}
-	settle_floating(server, m);
 	const struct shale_monitor_role *role = role_of(server, m);
 	if (m->left && role != NULL && shale_monitor_role_get_policy(role) != ROLE_POLICY_PARK) {
 		struct shale_event e = {.type = EVENT_ROLE_RESTORE, .monitor_id = m->id};
@@ -1114,17 +953,10 @@ static void swap_floating(struct shale_server *server, struct shale_desktop *a,
 		if (entry->toplevel->node == NULL || (entry->desktop != a && entry->desktop != b)) {
 			continue;
 		}
-		struct wlr_box from = entry->desktop->monitor->rectangle;
+		shale_placement_tell(entry->toplevel);
 		entry->desktop = entry->desktop == a ? b : a;
-		struct shale_monitor *m = entry->desktop->monitor;
-		struct wlr_box *boxes[SHALE_FLOATING_BOXES];
-		shale_floating_boxes(entry->toplevel, boxes);
-		for (int i = 0; i < SHALE_FLOATING_BOXES; i++) {
-			boxes[i]->x += m->rectangle.x - from.x;
-			boxes[i]->y += m->rectangle.y - from.y;
-		}
-		entry->home[0] = '\0';
-		clamp_floating_toplevel(server, entry->toplevel, m);
+		shale_events_mark_window(entry->toplevel);
+		shale_placement_place(entry->toplevel);
 	}
 }
 

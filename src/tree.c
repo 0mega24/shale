@@ -1031,26 +1031,10 @@ bool shale_tree_move_toplevel_to_desktop(struct shale_server *server,
 	shale_events_mark_window(toplevel);
 
 	if (floating != NULL) {
+		shale_placement_tell(toplevel);
 		floating->desktop = dest;
-		floating->home[0] = '\0'; /* the same for the monitor it came from */
 		shale_tree_drop_places(server);
-		struct wlr_box src_box = shale_desktop_layout_rect(src);
-		struct wlr_box dest_box = shale_desktop_layout_rect(dest);
-		struct wlr_box *boxes[SHALE_FLOATING_BOXES];
-		shale_floating_boxes(toplevel, boxes);
-		for (int i = 0; i < SHALE_FLOATING_BOXES; i++) {
-			boxes[i]->x += dest_box.x - src_box.x;
-			boxes[i]->y += dest_box.y - src_box.y;
-			*boxes[i] = fit_box_to_bounds(*boxes[i], dest_box);
-		}
-		struct wlr_box box = n->rectangle;
-		if (toplevel->state == NODE_FULLSCREEN) {
-			box = shale_desktop_full_rect(dest);
-		} else if (toplevel->maximized) {
-			box = dest_box;
-		}
-		shale_toplevel_apply_outer_box_immediate(toplevel, box);
-		shale_border_update(toplevel, shale_toplevel_is_focused(server, toplevel));
+		shale_placement_place(toplevel);
 		shale_effects_apply_toplevel(toplevel);
 		if (toplevel->scene_tree != NULL) {
 			shale_toplevel_set_enabled(toplevel, shale_node_drawn(dest, n));
@@ -1484,7 +1468,7 @@ void shale_tree_set_fullscreen(struct shale_server *server, struct shale_topleve
 	shale_events_mark_window(toplevel);
 
 	if (enable) {
-		toplevel->saved_geometry = n->rectangle;
+		shale_placement_tell(toplevel);
 		bool was_tiled = toplevel->floating_entry == NULL;
 		struct shale_desktop *d = was_tiled ? shale_node_owning_desktop(server, n)
 						    : toplevel->floating_entry->desktop;
@@ -1527,7 +1511,7 @@ void shale_tree_set_fullscreen(struct shale_server *server, struct shale_topleve
 	}
 
 	toplevel->state = NODE_FLOATING;
-	struct wlr_box box = toplevel->saved_geometry;
+	struct wlr_box box = shale_placement_box(toplevel);
 	shale_toplevel_apply_outer_box(toplevel, box);
 	shale_border_update(toplevel, shale_toplevel_is_focused(server, toplevel));
 	shale_effects_apply_toplevel(toplevel);
