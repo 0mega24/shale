@@ -77,7 +77,6 @@ static const struct default_kv defaults[] = {
     {"urgent_border_color", "#E5533D", CONFIG_COLOR},
     {"presel_feedback_color", "#5CC4C4", CONFIG_COLOR},
     {"presel_feedback_fill_alpha", "0.12", CONFIG_DOUBLE},
-    {"presel_feedback_mode", "retile", CONFIG_CHOICE},
     {"opacity.enabled", "true", CONFIG_BOOL},
     {"opacity.default", "1.0", CONFIG_DOUBLE},
     {"blur.enabled", "false", CONFIG_BOOL},
@@ -190,7 +189,6 @@ static const struct choice {
     {"input.scroll_method", "none two_finger edge on_button_down"},
     {"input.click_method", "none button_areas clickfinger"},
     {"type", "keyboard pointer touchpad touch tablet tablet_pad switch"}, /* of input() */
-    {"presel_feedback_mode", "retile overlay"},
     {"blur.tiled_backdrop", "wallpaper exact"},
     {"overview.mode", "expose switch"},
     {"overview.filter", "all-workspaces current-workspace current-app"},

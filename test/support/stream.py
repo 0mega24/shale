@@ -84,7 +84,8 @@ class Stream:
         """Applies what shale has sent. An answer to a command comes after the patches of the turns before it."""
         while select.select([self.socket], [], [], 0)[0]:
             data = self.socket.recv(1 << 16)
-            assert data, 'shale closed the stream'
+            if not data:
+                raise EOFError('shale closed the stream')
             self.buffer += data
         while b'\n' in self.buffer:
             self.apply()

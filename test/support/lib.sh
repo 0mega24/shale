@@ -136,7 +136,11 @@ workspaces() {
 }
 
 config_errors() {
-	"$SHALEC_BIN" wm -d | python3 -c 'import json, sys; print(*json.load(sys.stdin)["config_errors"])'
+	PYTHONPATH="$SCRIPT_DIR/../support" python3 -c '
+import os, pathlib, stream, types
+state = stream.Stream(types.SimpleNamespace(path=pathlib.Path(os.environ["XDG_RUNTIME_DIR"])))
+state.apply()
+print(*state.session["config"]["errors"])'
 }
 
 # Headless hotplug: SIGUSR2 adds an output, SIGHUP removes the newest one (src/main.c).

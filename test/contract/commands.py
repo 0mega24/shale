@@ -2,6 +2,7 @@
 """What shale promises a script: each row is commands, and what they answer and change. A name in a row stands for the id
 of the window, and `root` for the top split of the tree. A row starts on the empty subspace `home`; `far` is behind it."""
 import json
+import re
 import sys
 from fnmatch import fnmatchcase
 from pathlib import Path
@@ -91,9 +92,7 @@ NODE = [
          for action, tree in {
              '-n last': 'a|b', 'last -n focused': 'a|b', 'last -D focused west': 'a|b', '-t floating': 'a|b', '-C forward': 'b|a',
              'last -n west': 'a|b', 'last -s west': 'a|b', '-s west': 'a|b', 'west -s last': 'a|b', 'west -s focused': 'a|b'}.items()] + [
-    # the change of the mode ends the space and makes it again
-    ] + [(f'a preselection {side} in the other mode', f'open a; node -p {side}; ipc config presel_feedback_mode overlay; tree a; '
-          f'ipc config presel_feedback_mode retile; tree {tree}; node -p ~{side}; tree a')
+    ] + [(f'a preselection {side}', f'open a; node -p {side}; tree {tree}; node -p ~{side}; tree a')
          for side, tree in {'west': '.|a', 'east': 'a|.', 'north': './a', 'south': 'a/.'}.items()] + [
     ('the space of a preselection', f'{AB}; node -p west; refused no_matching_node_to_swallow_into node -n west; '
      'refused node_is_the_space_of_a_preselection node west -p west; refused node_is_the_space_of_a_preselection node west -o 0.3; '
@@ -140,8 +139,7 @@ QUERY = [
      'get query --effects; has opacity.default 0.75; has blur.enabled true; has blur.strength 5; has blur.exclude app_id=a; '
      'has blur.excluded 1; has corner.configured_radius 8; has animation.enabled true; has animation.profile slide-up'),
     ('text in JSON', 'open a; ipc config blur.exclude a"\\\x01; ipc config animation.profile x"y; get query --effects; '
-     'has blur.exclude a"\\\x01; has animation.profile x"y; get query -T; get query --windows'),
-    ('the state', 'open a; get wm -d; has version 4; has type state; has tree *; has config *; has rules *; has bindings *; has monitors *')]
+     'has blur.exclude a"\\\x01; has animation.profile x"y; get query -T; get query --windows')]
 
 RULES = [
     ('the list', 'ipc rule -a a state=floating; says *a*state=floating rule -l; refused no_such_rule rule -r last+wide; '
@@ -388,11 +386,10 @@ class Commands(Stage):
         except (AssertionError, KeyError, ValueError, Failed) as error:
             return f'{step}: {type(error).__name__} {error}'
 
-    def settings(self):
-        state = json.loads(self.ipc('wm', '-d'))
-        return [state[key] for key in ('config', 'rules', 'bindings')]
+    def lists(self):
+        return self.ipc('rule', '-l'), self.ipc('wm', '--binds')
 
-    def clean(self):
+    def clean(self, steps):
         """Whether shale is as at the start. A setting has no way back, and an empty leaf stays."""
         for client in self.named.values():
             client.kill()
@@ -400,7 +397,7 @@ class Commands(Stage):
         self.wait(lambda: not self.windows(), 'the windows to go')
         self.ipc('rule', '-r', 'all')
         self.ipc('subspace', '-f', 'home')  # and its monitor
-        return not self.query('-T')['root'] and self.settings() == self.first
+        return not self.query('-T')['root'] and self.lists() == self.first and not re.search('ipc config|--primary', steps)
 
 
 def main():
@@ -410,12 +407,12 @@ def main():
         rows = [row for row in rows if len(sys.argv) == 1 or any(word in row[0] for word in sys.argv[1:])]
         while rows:
             with Commands(lines, WLR_HEADLESS_OUTPUTS=monitors) as stage:
-                stage.first = stage.settings()
+                stage.first = stage.lists()
                 clean = True
                 while rows and clean:
                     what, steps = rows.pop(0)
                     error = stage.run(steps)
-                    clean = stage.clean()
+                    clean = stage.clean(steps)
                     if error:
                         failed += 1
                         print(f'RED {what}: {error}'[:900], file=sys.stderr)

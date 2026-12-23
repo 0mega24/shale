@@ -682,7 +682,7 @@ def travels():
             # The game on X11 has its pointer where the click was. So no motion is on its way when the session locks
             run(stage, [('a game', 'g: turn g' if x11 else 'rest; to g 30 40; g: lock-pointer g', None)])
             if x11:  # the lock comes from Xwayland, after the answer of the game
-                stage.wait(lambda: re.search(r'zwp_locked_pointer_v1#\d+\.locked', stage.log.read_text()), 'the lock of the game')  # noqa: B023
+                stage.until(lambda: re.search(r'zwp_locked_pointer_v1#\d+\.locked', stage.log.read_text()), 'the lock of the game')  # noqa: B023
             run(stage, [
                 ('nothing of a locked session', 'hand: lock; heard hand locked; pointer_by 800 0; key 30; press; release',
                  {'g': 'unfocus' if x11 else 'leave; unlocked-pointer; unfocus', 'hand': 'locked'}),
@@ -1342,7 +1342,7 @@ def gestures():
         for bad in ('swipe:2:left', 'swipe:3:in', 'pinch:3:left', 'hold:3', 'F11'):
             (stage.path/'config/shale/init.lua').write_text(f'gesture("{bad}", "true")\ngesture("swipe:4:up", "true")')
             stage.signal(signal.SIGUSR1)
-            errors = json.loads(stage.ipc('wm', '-d'))['config_errors']
+            errors = stage.config_errors()
             assert len(errors) == 1 and f"gesture('{bad}'): no such gesture" in errors[0], errors
             assert keys() == ['swipe:4:up'], bad
 
@@ -1547,8 +1547,8 @@ def focus():
 
 # --- follow: gestures.follow. Three fingers pull the next workspace in: the workspaces with the focus one after the
 # other, the steps, and the windows that show at the end, the one with the focus first. a is tiled, the others are
-# 200x150 in the middle of the monitor.
-FOLLOW = [
+# 200x150 in the middle of the monitor. Each list is a test of its own, as they wait for frames most of the time.
+FOLLOW = [[
     ('slow, over the half', 'one', 'fingers .2 200; fingers .6 900; picture .6 a b; fake swipe end 1200', 'b s'),
     ('slow, less than the half', 'one', 'fingers .2 200; fingers .4 900; picture .4 a b; fake swipe end 1200', 'a s'),
     ('a window that was sent there', 'one', 'a: open g; node g -w two -t tiled; fingers .5 900; shows 656 10 808080; shows 616 10 808080; '
@@ -1558,6 +1558,7 @@ FOLLOW = [
     ('and back', 'two shore', 'fingers -.3 200; picture -.3 t s; fingers -.6 900; fake swipe end 1200', 's b'),
     ('short and fast', 'one', 'fingers .05 20; fingers .1 40; fake swipe end 45', 'b s'),
     ('a click right after it', 'one', 'fingers .6 900; fake swipe end 1200; move 640 360; press; release; heard b release b', 'b s'),
+], [
     ('the window becomes sticky', 'one', 'fingers .6 900; node b -g sticky=on; is_ b visible True; fake swipe end 1200; '
      'key 57; node b -g sticky=off', 'b s'),
     ('the window goes to the other monitor', 'one', 'fingers .6 900; node b -w side; is_ b visible True; fake swipe end 1200; '
@@ -1572,6 +1573,7 @@ FOLLOW = [
     ('a window there', 'new', 'f: open f fixed', 'f s'),
     ('none after the last', 'new', 'fingers .9 900; edge f -115; fake swipe end 910', 'f s'),
     ('two at once', 'one', 'fingers .6 900; fake swipe end 1200; begin; fingers .6 900; fake swipe end 1200', 'c s'),
+], [
     ('a workspace on both monitors', 'three', 'fingers .6 900; picture .6 c d; shows 2340 340 808080; shows 1900 340 000000; fake swipe end 1200', 'd e'),
     ('and back', 'both', 'fingers -.6 900; picture -.6 d c; fake swipe end 1200', 'c e'),
     ('its popup goes along', 'two', 'b: popup menu b 150 100 100 60; heard b mapped menu; shows 760 400 808080; fingers .2 200; '
@@ -1583,6 +1585,7 @@ FOLLOW = [
      'ipc wm --unbind swipe:3:left', 'a s'),
     ('off', 'one', 'to a 30 30; ipc config gestures.follow false; begin; fingers .6 900; fake swipe end 1200; '
      'heard a swipe-end; ipc config gestures.follow true', 'a s'),
+], [
     ('a lock', 'one', 'fingers .6 900; hand: lock; heard hand locked; fake swipe end 1200; hand: unlock', 'a s'),
     ('the overview', 'one', 'fingers .6 900; ipc overview open; fake swipe end 1200; ipc overview close', 'a s'),
     ('none in the overview', 'one', 'ipc overview open; begin; fingers .6 900; fake swipe end 1200; ipc overview close', 'a s'),
@@ -1600,7 +1603,7 @@ FOLLOW = [
      'is_ t visible False; monitors SIGUSR2 2', 'a s'),
     ('without an animation', 'one', 'ipc config animation.profile none; fingers .2 200; fingers .6 900; picture .6 a b; '
      'fake swipe end 1200; settle; ipc config animation.profile default', 'b s'),
-]
+]]
 
 
 class Follow(Stage):
@@ -1679,7 +1682,7 @@ class Follow(Stage):
         assert self.still() == frames, f'a monitor draws for one of {hidden}'
 
 
-def follow():
+def follow(rows):
     config = 'config{["gestures.follow"] = true, ["animation.profile"] = "default"}\n' + ''.join(
         f'workspace("{name}", {{"HEADLESS-{monitor}"}})\n' for name, monitor in
         (('one', 1), ('two', 1), ('three', 1), ('side', 2), ('shore', 2)))
@@ -1693,10 +1696,8 @@ def follow():
             stage.do(f'ipc subspace -f both; ipc monitor -f HEADLESS-{monitor}')
             stage.open(name, 'pointer', fixed=True)
         stage.start('f')
-        stage.stream = Stream(stage)
-        stage.stream.apply()
         wrong = []
-        for what, workspaces, steps, shown in FOLLOW:
+        for what, workspaces, steps, shown in rows:
             stage.at_workspaces(*workspaces.split())
             try:
                 stage.do(('begin; ' if 'fingers' in steps else '') + steps)
@@ -1721,5 +1722,5 @@ TABLES = {'targets': targets, 'moves': moves, 'stays': stays, 'changes': changes
           'dialogs_modal': lambda: dialogs('WAYLAND_CLIENT_BIN', 'modal'),
           'dialogs_x11': lambda: dialogs('X11_TEST_CLIENT_BIN', 'child'), 'touch': touch_and_pen,
           'panels': panels, 'games': games, 'travels': travels, 'drags': drags, 'settings': settings, 'triggers': triggers,
-          'gestures': gestures, 'follow': follow}
+          'gestures': gestures} | {f'follow_{i}': lambda rows=rows: follow(rows) for i, rows in enumerate(FOLLOW, 1)}
 TABLES[sys.argv[1]]()

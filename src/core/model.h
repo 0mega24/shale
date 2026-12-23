@@ -81,7 +81,6 @@ struct shale_workspace {
 struct shale_core_subspace_settings {
 	int min_width, min_height;
 	double min_width_ratio, min_height_ratio; /* of the subspace; the larger minimum counts */
-	bool preselect_covers; /* a preselected space lies on its window, which keeps its size */
 };
 
 struct shale_core_subspace {

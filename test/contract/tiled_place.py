@@ -2,29 +2,21 @@
 """A tiled window that was fullscreen or floating returns to its place in the tree (shale-4lg3), whatever
 the other windows did in between. A | B over C on one output. Fullscreen keeps the space of the window,
 floating gives it to the others."""
-import json
 import os
 import signal
 import subprocess
-import tempfile
 import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]/'support'))
-from desktop_session import headless_env, start_shale, wait_until, write_config  # noqa: E402
+from session import Failed, Keyboard, Session  # noqa: E402
 
 MONITOR = 1280 * 720
 failures = []
 
 
-def ipc(*args):
-    result = subprocess.run([env['SHALEC_BIN'], *args], env=env, text=True, capture_output=True, timeout=5)
-    assert result.returncode == 0, (args, result.stdout, result.stderr)
-    return result.stdout
-
-
 def windows():
-    return {w['app_id']: w for w in json.loads(ipc('query', '--windows'))}
+    return {w['app_id']: w for w in session.query('--windows')}
 
 
 def layout():
@@ -32,25 +24,18 @@ def layout():
 
 
 def spawn(app, **extra):
-    clients[app] = subprocess.Popen([env['HEADLESS_CLIENT_BIN']], env=env | {'SHALE_HEADLESS_APP_ID': app} | extra,
+    clients[app] = subprocess.Popen([os.environ['HEADLESS_CLIENT_BIN']], env=session.env | {'SHALE_HEADLESS_APP_ID': app} | extra,
                                     stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-    wait_until(lambda: app in windows(), 5, app)
+    session.wait(lambda: app in windows(), app)
 
 
 def close(app):
     clients.pop(app).terminate()
-    wait_until(lambda: app not in windows(), 5, app + ' closed')
+    session.wait(lambda: app not in windows(), app + ' closed')
 
 
 def node(app, *args):
     ipc('node', windows()[app]['id'], *args)
-
-
-def pointer(*lines):
-    for line in lines:
-        driver.stdin.write(line + '\n')
-        driver.stdin.flush()
-        assert driver.stdout.readline().strip() == 'done ' + line
 
 
 def area(rects):
@@ -124,23 +109,17 @@ BETWEEN = [
     ('A', 'monocle', lambda: (ipc('subspace', '-l', 'monocle'), ipc('subspace', '-l', 'tiled')), lambda rects: rects),
 ]
 
-runtime = tempfile.TemporaryDirectory(prefix='shale-place-')
-env = headless_env(runtime.name, WLR_HEADLESS_OUTPUTS='3', SHALE_HEADLESS_POINTER='click')
-write_config(env, '''config("animation.profile", "none")
-config("border_width", 0)
+CONFIG = '''config("border_width", 0)
 workspace("one", {"HEADLESS-1"})
 workspace("two", {"HEADLESS-1"})
 workspace("on HEADLESS-2", {"HEADLESS-2"})
 workspace("on HEADLESS-3", {"HEADLESS-3", "HEADLESS-1"})
-''')
+'''
 clients = {}
-server = start_shale(env, os.path.join(runtime.name, 'shale.log'))
-# A client that takes the pointer waits for one.
-driver = subprocess.Popen([env['INPUT_DRIVER_BIN']], env=env, text=True, stdin=subprocess.PIPE, stdout=subprocess.PIPE)
-try:
-    assert driver.stdout.readline().strip() == 'ready'
+with Session(CONFIG, WLR_HEADLESS_OUTPUTS='3', SHALE_HEADLESS_POINTER='click') as session:
+    ipc, pointer = session.ipc, Keyboard(session)  # a client that takes the pointer waits for one
     ipc('monitor', '-f', 'HEADLESS-1')
-    assert json.loads(ipc('query', '-M', '--json'))[1]['rectangle']['x'] == 1280
+    assert session.query('-M', '--json')[1]['rectangle']['x'] == 1280
     for state in ('fullscreen', 'floating'):
         for app, name, action, after in BETWEEN:
             before = fresh()
@@ -152,7 +131,7 @@ try:
             else:
                 check(what + ', the area of the others', area(others.values()), MONITOR)
             check(what + ', query -N', len(ipc('query', '-N').split()), 3)
-            check(what + ', query -T', leaves(json.loads(ipc('query', '-T'))['root']), sorted(set('ABC') - {app}))
+            check(what + ', query -T', leaves(session.query('-T')['root']), sorted(set('ABC') - {app}))
             action()
             node(app, '-t', 'tiled')
             want = after(before)
@@ -194,7 +173,7 @@ try:
             node('B', '-t', state)
             ipc('monitor', output, '--enabled', 'false')
             ipc('monitor', output, '--enabled', 'true')
-            wait_until(lambda: windows()['B']['visible'] or ipc('subspace', '-f', 'on ' + output), 5, output)
+            session.wait(lambda: windows()['B']['visible'] or ipc('subspace', '-f', 'on ' + output), output)
             node('B', '-t', 'tiled')
             rects = layout()
             before, rects = ({app: (x - at['A'][0], *rest) for app, (x, *rest) in at.items()} for at in (before, rects))
@@ -206,7 +185,7 @@ try:
                             ('A', ('-v', 'east'), (512, 768)), ('root', ('-B',), (0, 640))):
         before = fresh()
         node('C', '-t', 'floating')
-        ids = {a: w['id'] for a, w in windows().items()} | {'root': json.loads(ipc('query', '-T'))['root']['id']}
+        ids = {a: w['id'] for a, w in windows().items()} | {'root': session.query('-T')['root']['id']}
         ipc('node', ids[app], *args)
         rects = layout()
         check(f'{args} beside a place', (rects['A'][0], rects['A'][2]), want)
@@ -215,9 +194,11 @@ try:
     fresh()
     ipc('config', 'window_gap', '10')
     node('C', '-t', 'floating')
-    result = subprocess.run([env['SHALEC_BIN'], 'node', windows()['B']['id'], '-z', 'bottom', '0', '-40'], env=env,
-                            capture_output=True, timeout=5)
-    check('a boundary with a place', result.returncode != 0, True)
+    try:
+        node('B', '-z', 'bottom', '0', '-40')
+        failures.append('a boundary with a place moves')
+    except Failed:
+        pass
     ipc('config', 'window_gap', '0')
 
     # A pointer resize ends when its window leaves: it does not change the ratio of the place.
@@ -229,7 +210,7 @@ try:
                 node(gone, '-t', 'floating')
             x = 500 if app == 'A' else 530
             pointer(f'move {x} 100 3840 720', 'modifiers 64', 'button 1', f'move {x + 40} 100 3840 720')
-            wait_until(lambda: layout()['A'][2] != before['A'][2], 5, lambda: f'the resize of {app}, {layout()}, was {before}')
+            session.wait(lambda: layout()['A'][2] != before['A'][2], lambda: f'the resize of {app}, {layout()}, was {before}')
             width = layout()['A'][2]
             node(app, '-t', state) if state else close(app)
             pointer(f'move {x + 200} 100 3840 720', 'button 0', 'modifiers 0')
@@ -262,7 +243,7 @@ try:
         close(app)
     spawn('A')
     node('A', '-t', 'floating')
-    check('only a place, query -T', json.loads(ipc('query', '-T'))['root'], None)
+    check('only a place, query -T', session.query('-T')['root'], None)
     spawn('B')
     check('only a place, a new window', layout()['B'], (0, 0, 1280, 720))
     node('A', '-t', 'tiled')
@@ -279,15 +260,9 @@ try:
     spawn('B')
     node('A', '-t', 'tiled')
     check('a void beside a fullscreen window, a new window', area(layout().values()), MONITOR)
-    assert server.poll() is None
-finally:
     for client in clients.values():
-        client.kill()  # a stopped client does not end by a SIGTERM
-    for process in (*clients.values(), driver, server):
-        process.terminate()
-        process.wait(10)
-    log = open(os.path.join(runtime.name, 'shale.log')).read()
-    runtime.cleanup()
-assert 'model:' not in log, log[-3000:]
+        client.kill()
+        client.wait()
+    pointer.close()
+    assert 'model:' not in session.log.read_text(), session.tail()
 assert not failures, '\n'.join(failures)
-print('tiled place OK')

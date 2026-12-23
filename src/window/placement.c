@@ -1055,7 +1055,6 @@ static double minimum_ratio(struct shale_server *server, struct shale_subspace *
 }
 
 static void tell_settings(struct shale_server *server, struct shale_subspace *d) {
-	const char *preselection = shale_config_get_for_subspace(server, d, "presel_feedback_mode");
 	shale_core_subspace_set_settings(
 	    &server->model, d->core_subspace,
 	    (struct shale_core_subspace_settings){
@@ -1064,8 +1063,7 @@ static void tell_settings(struct shale_server *server, struct shale_subspace *d)
 		.min_height =
 		    shale_config_get_int_for_subspace(server, d, "layout.min_window_height", 60),
 		.min_width_ratio = minimum_ratio(server, d, "layout.min_window_width_ratio"),
-		.min_height_ratio = minimum_ratio(server, d, "layout.min_window_height_ratio"),
-		.preselect_covers = preselection != NULL && strcmp(preselection, "overlay") == 0});
+		.min_height_ratio = minimum_ratio(server, d, "layout.min_window_height_ratio")});
 }
 
 void shale_placement_measure(struct shale_server *server, struct shale_monitor *m) {

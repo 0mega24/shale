@@ -39,10 +39,6 @@ def keys(session):
     return {bind['keys'] for bind in json.loads(session.ipc('wm', '--binds'))} - {'super+Tab'}  # built in
 
 
-def errors(session):
-    return json.loads(session.ipc('wm', '-d'))['config_errors']
-
-
 def write(session, name, text, file='init.lua'):
     folder = session.path/'config/shale/plugins'/name
     folder.mkdir(parents=True, exist_ok=True)
@@ -61,7 +57,7 @@ def broken():
     wrong = []
 
     def look(session, name, want):
-        got = errors(session)
+        got = session.config_errors()
         if len(got) != 1 or want not in got[0]:
             wrong.append(f'{name}: {got}')
         if keys(session) != {'F1', 'F3'}:
@@ -78,7 +74,7 @@ def broken():
             look(session, f'{name}, at the start', want)
             prepare(session)
             session.signal(signal.SIGUSR1)
-            assert errors(session) == [], errors(session)
+            assert session.config_errors() == [], session.config_errors()
             prepare(session, line)
             session.signal(signal.SIGUSR1)
             look(session, f'{name}, in a reload', want)
@@ -89,24 +85,24 @@ def reload():
     with Session() as session:
         prepare(session, 'plugin("bad")', 'return function(options) bind(options.key or "F2", "true") end')
         session.signal(signal.SIGUSR1)
-        assert errors(session) == [] and keys(session) == {'F1', 'F2', 'F3'}, keys(session)
+        assert session.config_errors() == [] and keys(session) == {'F1', 'F2', 'F3'}, keys(session)
         # A file that does not load any more: the last good text runs in its place.
         write(session, 'bad', 'return function(')
         session.signal(signal.SIGUSR1)
-        assert len(errors(session)) == 1 and keys(session) == {'F1', 'F2', 'F3'}, (errors(session), keys(session))
+        assert len(session.config_errors()) == 1 and keys(session) == {'F1', 'F2', 'F3'}, (session.config_errors(), keys(session))
         # What a broken plugin was the first to load is there for the next one that needs it.
         (session.path/'config/shale/shared.lua').write_text('bind("F4", "true")')
         prepare(session, 'plugin("bad") require("shared")', 'return function() require("shared") error("boom") end')
         session.signal(signal.SIGUSR1)
-        assert len(errors(session)) == 1 and keys(session) == {'F1', 'F3', 'F4'}, (errors(session), keys(session))
+        assert len(session.config_errors()) == 1 and keys(session) == {'F1', 'F3', 'F4'}, (session.config_errors(), keys(session))
         # A plugin that is off is not read.
         prepare(session, 'plugin("bad", {enabled = false})')
         session.signal(signal.SIGUSR1)
-        assert errors(session) == [] and keys(session) == {'F1', 'F3'}, (errors(session), keys(session))
+        assert session.config_errors() == [] and keys(session) == {'F1', 'F3'}, (session.config_errors(), keys(session))
         # A plugin that the file does not name any more is gone.
         prepare(session)
         session.signal(signal.SIGUSR1)
-        assert errors(session) == [] and keys(session) == {'F1', 'F3'}, keys(session)
+        assert session.config_errors() == [] and keys(session) == {'F1', 'F3'}, keys(session)
 
 
 def with_plugins(config):
@@ -130,7 +126,7 @@ def smart_gaps():
         assert two[0][0] == 20, two
         client('close', 'two')
         assert boxes() == alone and alone[0][0] == 0, (boxes(), alone)
-        assert errors(session) == [], errors(session)
+        assert session.config_errors() == [], session.config_errors()
 
 
 def focus():
@@ -213,7 +209,7 @@ def focus():
         assert state() == (home, 'work', 0.3), 'a reload brought an old value back'
         connection, status, answer = session.connect('lua', 'focus', 'long')
         connection.close()
-        assert status and 'focus takes a number of minutes' in answer and errors(session) == [], (answer, errors(session))
+        assert status and 'focus takes a number of minutes' in answer and session.config_errors() == [], (answer, session.config_errors())
         assert state()[2] == 0.3, state()
 
 

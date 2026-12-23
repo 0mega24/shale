@@ -240,7 +240,6 @@ struct tiling {
 	const struct shale_model *model;
 	struct shale_arrangement *result;
 	int min_width, min_height;
-	bool preselect_covers;
 };
 
 static int tiling_minimum(const struct tiling *tiling, bool stacked) {
@@ -267,9 +266,7 @@ static void tile_node(const struct tiling *tiling, shale_id id, struct shale_box
 						       tiling_minimum(tiling, stacked)},
 					cells, parts);
 			place->preselection = parts[first ? 0 : 1];
-			if (!tiling->preselect_covers) {
-				box = parts[first ? 1 : 0];
-			}
+			box = parts[first ? 1 : 0];
 		}
 		place->content = box;
 		if (node->window != 0) {
@@ -581,8 +578,7 @@ void shale_arrangement_resolve(const struct shale_model *model, struct shale_arr
 			struct tiling tiling = {
 			    model, result,
 			    shale_core_subspace_min_size(subspace, place->area, false),
-			    shale_core_subspace_min_size(subspace, place->area, true),
-			    subspace->settings.preselect_covers};
+			    shale_core_subspace_min_size(subspace, place->area, true)};
 			tile_node(&tiling, subspace->root, place->area);
 		}
 	}

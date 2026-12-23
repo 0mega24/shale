@@ -103,7 +103,7 @@ class Hooks:
         return text.count('\n')
 
     def errors(self):
-        return json.loads(self.session.ipc('wm', '-d'))['config_errors']
+        return self.session.config_errors()
 
     def lines(self):
         """What the hooks logged since the last call. A second command comes after the end of the turn."""

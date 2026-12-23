@@ -52,7 +52,7 @@ with Stage() as stage:
         init.write_text(base + '\n'.join(binds) + '\n')
         stage.signal(signal.SIGUSR1)
         stage.ipc('config', 'window_gap', '0')  # a reload keeps what the function set
-        return json.loads(stage.ipc('wm', '-d'))['config_error_count']
+        return len(stage.config_errors())
 
     def count():
         return int(stage.ipc('config', 'window_gap'))
@@ -85,7 +85,7 @@ with Stage() as stage:
         ended(options, 1)
 
     stage.ipc('wm', '--bind', 'F11', '--repeat-delay', '50', '--repeat-interval', '60', '--', 'true')
-    bind, = [b for b in json.loads(stage.ipc('wm', '-d'))['bindings'] if b['combo'] == 'F11']
+    bind, = [b for b in json.loads(stage.ipc('wm', '--binds')) if b['keys'] == 'F11']
     assert (bind['repeat_delay_ms'], bind['repeat_interval_ms']) == (50, 60), bind
     try:
         stage.ipc('wm', '--bind', 'F11', '--repeat-delay', '-1', '--', 'true')

@@ -102,10 +102,7 @@ def main():
         def save(*lines):
             (folder/'init.lua').write_text(head + '\n'.join(lines) + '\n')
             session.signal(signal.SIGUSR1)
-            assert errors() == [], errors()
-
-        def errors():
-            return json.loads(session.ipc('wm', '-d'))['config_errors']
+            assert session.config_errors() == [], session.config_errors()
 
         def refused(*words):
             connection, status, answer = session.connect(*words)
@@ -126,15 +123,15 @@ def main():
             press.tap(F1)
             press.tap(F1)  # the same error again is one line in the list
             press.tap(F12)
-            got = errors()
+            got = session.config_errors()
             want = want.replace('LINE', str(head.count('\n') + 1))
             if len(got) != 1 or "bind('F1'): " not in got[0] or want not in got[0]:
                 wrong.append(f'{name}: {got}')
             if int(width()) != before + 1:
                 wrong.append(f'{name}: the next key does not work')
             told = refused('lua', 'bad')  # the caller gets the error, and the list does not
-            if want not in told or errors() != got:
-                wrong.append(f'{name}, as a command: {told}, {errors()}')
+            if want not in told or session.config_errors() != got:
+                wrong.append(f'{name}, as a command: {told}, {session.config_errors()}')
         assert not wrong, '\n' + '\n'.join(wrong)
 
         # shalec lua NAME: the function gets the words as a list, and its text is the answer. Both sockets have it.
@@ -152,7 +149,7 @@ def main():
                 wrong.append(f'{words} over the stream: {answer[:200]}')
             if not (text == want or want.startswith('!') and want[1:] in text):
                 wrong.append(f'{words}: {text[:200]}')
-        assert not wrong and errors() == [], '\n' + '\n'.join([*wrong, *errors()])
+        assert not wrong and session.config_errors() == [], '\n' + '\n'.join([*wrong, *session.config_errors()])
         session.watch(stream.socket, stream.catch_up)
 
         def name():
@@ -166,8 +163,8 @@ def main():
         for code, want in REFUSED:
             (folder/'init.lua').write_text(f'command("ok", function() return "first" end)\n{code}\n')
             session.signal(signal.SIGUSR1)
-            if len(errors()) != 1 or want not in errors()[0] or session.ipc('lua', 'ok') != 'first':
-                wrong.append(f'{code}: {errors()}')
+            if len(session.config_errors()) != 1 or want not in session.config_errors()[0] or session.ipc('lua', 'ok') != 'first':
+                wrong.append(f'{code}: {session.config_errors()}')
         assert not wrong, '\n' + '\n'.join(wrong)
         assert refused('lua', 'call').endswith("no command 'call', there are: ok")
 
@@ -178,7 +175,7 @@ def main():
             for code in codes:
                 press(f'key {code} 1')
             press(*(f'key {code} 0' for code in codes))
-            assert keys not in session.ipc('wm', '--binds') and errors() == [], keys
+            assert keys not in session.ipc('wm', '--binds') and session.config_errors() == [], keys
             press.tap(ESCAPE)
 
         # A call that fails ends the repeat.

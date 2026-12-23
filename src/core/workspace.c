@@ -221,8 +221,7 @@ bool shale_core_subspace_set_settings(struct shale_model *model, shale_id id,
 	const struct shale_core_subspace_settings *now = &subspace->settings;
 	if (now->min_width == settings.min_width && now->min_height == settings.min_height &&
 	    now->min_width_ratio == settings.min_width_ratio &&
-	    now->min_height_ratio == settings.min_height_ratio &&
-	    now->preselect_covers == settings.preselect_covers) {
+	    now->min_height_ratio == settings.min_height_ratio) {
 		return false;
 	}
 	subspace->settings = settings;

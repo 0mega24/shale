@@ -103,13 +103,13 @@ def answer(s):
 
 # 7. An answer that the socket cannot hold waits for its slow reader, and the others do not wait.
 pattern = "a\x01\x1b" * 80
-added = [answer(send("rule", "-a", pattern, "state=floating"))[0] for _ in range(400)]
-slow = send("wm", "-d")
+added = [answer(send("rule", "-a", pattern, "state=floating"))[0] for _ in range(1200)]
+slow = send("rule", "-l")
 results.append(("others_answered", answer(send("query", "-M"))[0] == 0))
 status, text = answer(slow)
 results.append(("slow_reader_gets_all", not any(added) and status == 0 and len(text) > 300000
-                and [r["pattern"] for r in json.loads(text)["rules"]].count(pattern) == 400))
-slow = send("wm", "-d")
+                and text.count(pattern.encode()) == 1200))
+slow = send("rule", "-l")
 slow.close()
 results.append(("answered_after_a_client_left", answer(send("rule", "-r", "all"))[0] == 0))
 

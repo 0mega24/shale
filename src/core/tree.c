@@ -511,8 +511,7 @@ bool shale_core_node_set_ratio(struct shale_model *model, shale_id id, double ra
 		return false;
 	}
 	struct shale_core_node *split = shale_core_node_split_above(model, node, &index);
-	if (node->preselected &&
-	    !shale_core_node_find_subspace(model, id)->settings.preselect_covers) {
+	if (node->preselected) {
 		node->preselect_ratio = ratio;
 	} else if (split != NULL) {
 		split->ratio = ratio;

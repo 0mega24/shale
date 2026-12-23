@@ -134,23 +134,12 @@ void shale_subspace_feedback_set_visible(struct shale_subspace *d, bool visible)
 	shale_tree_for_each_leaf(d->root, feedback_apply_leaf, &op);
 }
 
-/* In the overlay mode the frame lies on the window. */
 static void update_preselection(struct shale_server *server, struct shale_subspace *d,
 				struct shale_node *n) {
 	if (n->presel == NULL || server->scene == NULL) {
 		return;
 	}
-	struct wlr_box box;
-	if (n->presel->space != NULL) {
-		box = n->presel->space->rectangle;
-	} else {
-		struct shale_box space =
-		    server->model.now.nodes[shale_id_row(n->core_node)].preselection;
-		box = shale_layout_cell(
-		    server, d, shale_subspace_layout_rect(d),
-		    (struct wlr_box){space.x, space.y, space.width, space.height});
-	}
-	shale_feedback_draw(server, d, &n->presel->feedback, box);
+	shale_feedback_draw(server, d, &n->presel->feedback, n->presel->space->rectangle);
 }
 
 static void update_borders(struct shale_server *server, struct shale_subspace *d) {

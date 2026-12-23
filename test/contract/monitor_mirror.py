@@ -1,259 +1,136 @@
 #!/usr/bin/env python3
-"""Primary monitor and output mirroring on two headless outputs.
-
-A mirror leaves the logical layout but keeps showing its source's pixels;
-the primary never lands on a mirror; mirrors survive as config
-(`mirror.<connector>`); an output placed overlapping another mirrors that
-region; and locking with a mirror attached both completes
-and never shows the unlocked desktop on the mirror.
-"""
-import json
-import os
-from pathlib import Path
-import re
+"""A mirror leaves the layout and shows its source; it is never the primary monitor, and it stays one through a lock.
+A monitor that is placed over another one mirrors that part. When it is a monitor again, or its source is
+unplugged, each name, subspace and window is where it was. The pictures of a mirror are in zoom.py and private.py."""
 import signal
-import subprocess
 import sys
-import tempfile
 import time
+from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]/'support'))
-from desktop_session import capture, headless_env, start_shale, write_config  # noqa: E402
+from desktop_session import capture  # noqa: E402
+from session import Failed  # noqa: E402
+from stage import Stage  # noqa: E402
+
+LEFT, RIGHT = (f'monitor("unknown:unknown:HEADLESS-{i}", {{name = "%s"%s}}) ' for i in (1, 2))
+NAMES = LEFT % ('left', '') + RIGHT % ('right', '')
+SPACES = NAMES + 'workspace("own", {"HEADLESS-2", "any"}) workspace("guest", {"HEADLESS-1", "any"})'
+AWAY = (('--pos 100,50', '--pos 1280,0'), ('--enabled false', '--enabled true'))
 
 
-SHALEC = os.environ['SHALEC_BIN']
-CLIENT = os.environ['HEADLESS_CLIENT_BIN']
-LOCKER = os.environ['WAYLAND_CLIENT_BIN']
-
-failures = []
-processes = []
-
-
-def check(cond, message):
-    if not cond:
-        failures.append(message)
-        print('FAIL:', message, file=sys.stderr)
-
-
-def shalec(*args, ok=True):
-    p = subprocess.run([SHALEC, *args], env=env, capture_output=True, text=True, timeout=10)
-    if ok and p.returncode != 0:
-        raise AssertionError(f'shalec {args}: {p.stdout}{p.stderr}')
-    return p
-
-
-def monitors():
-    return {m['connector']: m for m in json.loads(shalec('query', '-M', '--json').stdout)}
-
-
-def wait_for(predicate, what, timeout=5):
-    until = time.monotonic() + timeout
-    while time.monotonic() < until:
-        if predicate():
-            return True
-        time.sleep(0.05)
-    check(False, f'timed out waiting for {what}: {monitors()}')
-    return False
-
-
-def difference(a, b):
-    """Mean absolute channel difference, sampled every 97th byte."""
-    if len(a) != len(b):
-        return 255
-    idx = range(0, len(a), 97)
-    return sum(abs(a[i] - b[i]) for i in idx) / len(idx)
-
-
-runtime = tempfile.mkdtemp(prefix='shale-mirror-')
-env = headless_env(runtime, SHALE_HEADLESS_EXTRA_OUTPUTS='1')
-server = start_shale(env, os.path.join(runtime, 'shale.log'))
-try:
-    shalec('monitor', 'HEADLESS-1', '--primary')
-
-    client = subprocess.Popen([CLIENT], env=env, stdout=subprocess.PIPE, text=True)
-    processes.append(client)
-    assert 'mapped' in client.stdout.readline()
-    time.sleep(0.3)
-    source, target = capture(env, 'HEADLESS-1')[2], capture(env, 'HEADLESS-2')[2]
-    check(difference(source, target) > 1, 'before mirroring the outputs show different content')
-
-    # The current primary cannot become a mirror's target of itself, and the
-    # primary falls back off a mirrored output.
-    shalec('monitor', 'HEADLESS-2', '--primary')
-    shalec('monitor', 'HEADLESS-2', '--mirror', 'HEADLESS-1')
-    m = monitors()
-    check(m['HEADLESS-2']['mirror_of'] == 'HEADLESS-1' and m['HEADLESS-2']['id'] is None,
-          f'HEADLESS-2 is listed as a mirror of HEADLESS-1: {m}')
-    check(m['HEADLESS-1']['primary'], 'the primary falls back off the mirrored output')
-    check(shalec('query', '-M').stdout.split() == [m['HEADLESS-1']['name']],
-          'a mirror has no logical monitor')
-    wait_for(lambda: monitors()['HEADLESS-2'].get('mirror_frames', 0) > 0 and
-             monitors()['HEADLESS-2']['mirror_showing'], 'the mirror to render source frames')
-    # Regression: capture clients bind xdg-output for every wl_output; a
-    # mirror must not be advertised (wlroots asserts on non-layout outputs).
-    whole = subprocess.run(['grim', '-t', 'ppm', '-'], env=env, capture_output=True, timeout=10)
-    check(whole.returncode == 0 and server.poll() is None,
-          'monitor capture while mirroring works and shale stays up')
-    gone = subprocess.run(['grim', '-o', 'HEADLESS-2', '-'], env=env, capture_output=True, timeout=10)
-    check(gone.returncode != 0, 'the mirror is not advertised as a separate wl_output')
-
-    # Locking with a mirror attached completes, and the mirror shows the
-    # lock-covered frame. Then nothing changes, so it draws no more.
-    def drawn():
-        return monitors()['HEADLESS-2']['mirror_frames']
-
-    def still():
-        before = drawn()
-        time.sleep(.2)
-        return drawn() == before
-
-    unlocked = drawn()
-    locker = subprocess.Popen([LOCKER], env=env, stdin=subprocess.PIPE,
-                              stdout=subprocess.PIPE, text=True)
-    processes.append(locker)
-    locker.stdin.write('lock\n')
-    locker.stdin.flush()
-    lines = []
-    deadline = time.monotonic() + 8
-    while time.monotonic() < deadline and 'locked' not in lines:
-        line = locker.stdout.readline()
-        if not line:
-            break
-        lines.append(line.strip())
-    check('locked' in lines, f'lock is acknowledged with a mirror attached: {lines}')
-    wait_for(lambda: drawn() > unlocked and monitors()['HEADLESS-2']['mirror_showing'],
-             'the mirror to show the locked source')
-    wait_for(still, 'the mirror of a still, locked monitor to stop drawing')
-    locker.communicate('unlock\n', timeout=5)
-
-    shalec('monitor', 'HEADLESS-2', '--mirror', 'off')
-    m = monitors()
-    check(m['HEADLESS-2']['mirror_of'] is None and m['HEADLESS-2']['id'] is not None,
-          'unmirroring restores the logical monitor')
-    check(m['HEADLESS-2']['primary'], 'the configured primary returns once unmirrored')
-    shalec('monitor', 'HEADLESS-1', '--primary')
-
-    # Config-driven mirrors (what a Lua config or hotplug profile uses).
-    shalec('config', 'mirror.HEADLESS-2', 'primary')
-    check(monitors()['HEADLESS-2']['mirror_of'] == 'HEADLESS-1', 'mirror.<connector>=primary mirrors')
-    server.send_signal(signal.SIGUSR2)
-    wait_for(lambda: 'HEADLESS-3' in monitors(), 'the monitor of a dock')
-    shalec('monitor', 'HEADLESS-3', '--primary')
-    check(monitors()['HEADLESS-2']['mirror_of'] == 'HEADLESS-3', 'it follows another choice of the primary')
-    for on, source in (('false', 'HEADLESS-1'), ('true', 'HEADLESS-3')):
-        shalec('monitor', 'HEADLESS-3', '--enabled', on)
-        check(monitors()['HEADLESS-2']['mirror_of'] == source, f'the primary is enabled {on}: the mirror follows')
-    server.send_signal(signal.SIGHUP)
-    wait_for(lambda: monitors()['HEADLESS-2']['mirror_of'] == 'HEADLESS-1', 'the mirror to follow an unplug')
-    shalec('config', 'mirror.HEADLESS-2', '')
-    check(monitors()['HEADLESS-2']['mirror_of'] is None, 'clearing the key unmirrors')
-    for line, source in (('config("mirror.HEADLESS-2", "HEADLESS-1")', 'HEADLESS-1'), ('', None)):
-        write_config(env, line)
-        server.send_signal(signal.SIGUSR1)
-        wait_for(lambda: monitors()['HEADLESS-2']['mirror_of'] == source,
-                 f'a reload with "{line}" to give mirror_of {source}')
-
-    # Placing an output so it overlaps another makes it a region mirror of
-    # that output; moving it clear restores it where it was put.
-    # Pin HEADLESS-1: wlroots shifts auto-placed outputs out of the way.
-    width = monitors()['HEADLESS-1']['rectangle']['width']
-    shalec('monitor', 'HEADLESS-1', '--pos', '0,0')
-    shalec('monitor', 'HEADLESS-2', '--pos', '100,50')
-    m = monitors()['HEADLESS-2']
-    check(m['mirror_of'] == 'HEADLESS-1' and m.get('mirror_region') and m['id'] is None,
-          f'an overlapping output becomes a region mirror: {m}')
-    check((m['rectangle']['x'], m['rectangle']['y']) == (100, 50),
-          f'a region mirror reports where it was placed: {m}')
-    check(shalec('query', '-M').stdout.split() == [monitors()['HEADLESS-1']['name']],
-          'a region mirror has no logical monitor')
-    wait_for(lambda: monitors()['HEADLESS-2']['mirror_showing'],
-             'the region mirror to render its source')
-    shalec('monitor', 'HEADLESS-2', '--pos', f'{width},0')
-    m = monitors()['HEADLESS-2']
-    check(m['mirror_of'] is None and m['id'] is not None and m['rectangle']['x'] == width,
-          f'moving a region mirror clear restores it at its new position: {m}')
-
-    p = shalec('monitor', 'HEADLESS-1', '--mirror', 'HEADLESS-1', ok=False)
-    check(p.returncode != 0, 'an output cannot mirror itself')
-
-    # shale-ib0: unplug the source while it shows a subspace of its mirror. The mirror takes that
-    # subspace back and the source shows its own again, with a window that was never on it: that
-    # window must not enter the source any more.
-    shalec('config', 'animation.profile', 'none')
-    primary = monitors()['HEADLESS-1']['name']
-
-    def reload(text):
-        write_config(env, text)
-        server.send_signal(signal.SIGUSR1)
-        shalec('query', '-M')
-
-    lines = 'workspace("own", {"HEADLESS-2", "any"}) workspace("guest", {"HEADLESS-1", "any"})\n'
-    reload(lines + 'workspace("other", {"HEADLESS-2"})')
-    shalec('node', json.loads(shalec('query', '--windows').stdout)[0]['id'], '-w', 'guest')
-    shalec('subspace', '-f', 'other')
-    window = json.loads(shalec('query', '--windows').stdout)[0]
-    check(window['monitor']['name'] == primary, f'the window is not on the source: {window}')
-    shalec('node', window['id'], '-w', 'own')
-    shalec('monitor', 'HEADLESS-1', '--mirror', 'HEADLESS-2')
-    shalec('subspace', '-f', 'guest')
-    reload(lines)
-    server.send_signal(signal.SIGHUP)
-    wait_for(lambda: 'HEADLESS-2' not in shalec('query', '-M', '--json', ok=False).stdout, 'the source to go')
-    time.sleep(.1)
-    check(server.poll() is None, 'shale stays up when the source of a mirror goes')
-
-    # shale-abk6.27: its name finds a monitor that has become a mirror or is off, and it comes back with
-    # the name, the subspaces and the windows.
-    side = 'unknown:unknown:HEADLESS-2'
-    server.send_signal(signal.SIGUSR2)
-    wait_for(lambda: 'HEADLESS-2' in monitors(), 'the second monitor to come back')
-    shalec('monitor', 'HEADLESS-1', '--pos', '0,0')
-    write_config(env, f'monitor("{side}", {{name = "file"}})')
-    server.send_signal(signal.SIGUSR1)
-    wait_for(lambda: monitors()['HEADLESS-2']['name'] == 'file', 'the name of the file')
-    window = json.loads(shalec('query', '--windows').stdout)[0]['id']
-    for lists in ('"HEADLESS-2", "any"', '"HEADLESS-2"', '"HEADLESS-2", "HEADLESS-1"'):
-        reload(f'monitor("{side}", {{name = "file"}}) workspace("base", {{"HEADLESS-1"}})'
-               f'workspace("one", {{{lists}}}) workspace("two", {{{lists}}})')
+def comes_back():
+    """Its name finds a monitor that is a mirror or off, and it has its name, subspaces and windows again."""
+    for monitors in ('"HEADLESS-2", "any"', '"HEADLESS-2"', '"HEADLESS-2", "HEADLESS-1"'):
+        yield (f'subspaces for {monitors}', f'reload {LEFT % ("left", "")}{RIGHT % ("file", "")}workspace("base", {{"HEADLESS-1"}}) '
+               f'workspace("one", {{{monitors}}}) workspace("two", {{{monitors}}})', None)
         for name in ('file', 'given'):
-            shalec('monitor', 'HEADLESS-2', '-n', name)
-            shalec('node', window, '-w', name + '/two')
-            for away, back in ((('--pos', '100,50'), ('--pos', f'{width},0')),
-                               (('--enabled', 'false'), ('--enabled', 'true'))):
-                shalec('monitor', name, *away)
-                check(name not in shalec('query', '-M').stdout.split() or lists == '"HEADLESS-2"', f'{name} did not go')
-                p = shalec('monitor', name, *back, ok=False)
-                if p.returncode != 0:
-                    shalec('monitor', 'HEADLESS-2', *back)
-                on = next(w for w in json.loads(shalec('query', '--windows').stdout) if w['id'] == window)
-                got = (p.stdout + p.stderr, monitors()['HEADLESS-2']['name'], on['monitor']['name'], on['subspace']['name'],
-                       shalec('query', '--subspaces', '-m', 'HEADLESS-2').stdout.split())
-                check(got == ('', name, name, 'two', ['one', 'two']), f'{lists}, {away}: {name} came back as {got}')
-    # A reload names it too: a mirror that stays one, then a monitor that it turns on.
-    for away, line, name in ((('--pos', '100,50'), '', 'file2'), (('--enabled', 'false'), ', enabled = true', 'file')):
-        shalec('monitor', 'HEADLESS-2', *away)
-        write_config(env, f'monitor("{side}", {{name = "{name}"{line}}})')
-        server.send_signal(signal.SIGUSR1)
-        wait_for(lambda: shalec('monitor', name, '--pos', f'{width},0', ok=False).returncode == 0, f'the reload to name it {name}')
-        check(monitors()['HEADLESS-2']['name'] == name, f'after a reload with {name}: {monitors()["HEADLESS-2"]}')
-    # Another monitor took the name in the meantime: the name is of that monitor, also after the return.
-    shalec('monitor', 'HEADLESS-2', '-n', 'given')
-    shalec('monitor', 'given', '--pos', '100,50')
-    shalec('monitor', 'HEADLESS-1', '-n', 'given')
-    shalec('monitor', 'given', '--pos', '0,0')
-    check(monitors()['HEADLESS-2']['mirror_region'], 'the name found the mirror, not the monitor that has it now')
-    shalec('monitor', 'HEADLESS-2', '--pos', f'{width},0')
-    check(monitors()['HEADLESS-2']['name'] == 'file', f'two monitors have one name: {monitors()}')
-finally:
-    for proc in processes:
-        proc.kill()
-    server.terminate()
-    try:
-        server.wait(timeout=5)
-    except subprocess.TimeoutExpired:
-        server.kill()
+            for away, back in AWAY:
+                yield (f'{name} after {away}, with {monitors}', f'ipc monitor HEADLESS-2 -n {name}; node a -w {name}/two; '
+                       f'ipc monitor {name} {away}; gone; ipc monitor {name} {back}', f'*left@0,0 {name}@1280,0, a on {name}: one >two')
 
-if failures:
-    print(open(os.path.join(runtime, 'shale.log')).read()[-2000:], file=sys.stderr)
-    sys.exit(1)
-print('monitor_mirror: all checks passed')
+
+# The steps, then each monitor (* the primary one, = a mirror, ~ of a part) and the subspaces beside the window.
+ROWS = [
+    ('at the start', '', '*left@0,0 right@1280,0'),
+    ('the primary one becomes a mirror', 'ipc monitor right --primary; ipc monitor right --mirror left; draws; one_output', '*left@0,0 HEADLESS-2=left'),
+    ('a lock, and nothing changes behind it', 'count; hand: lock; draws; rests; hand: unlock', '*left@0,0 HEADLESS-2=left'),
+    ('a monitor again', 'ipc monitor right --mirror off', 'left@0,0 *right@1280,0'),
+    ('by the setting', 'ipc monitor left --primary; config mirror.HEADLESS-2 primary', '*left@0,0 HEADLESS-2=left'),
+    ('it follows another choice of the primary one', 'monitors SIGUSR2 3; ipc monitor HEADLESS-3 --primary',
+     'left@0,0 HEADLESS-2=HEADLESS-3 *HEADLESS-3@1280,0'),
+    ('that one is off', 'ipc monitor HEADLESS-3 --enabled false', '*left@0,0 HEADLESS-2=left'),
+    ('and on', 'ipc monitor HEADLESS-3 --enabled true', 'left@0,0 HEADLESS-2=HEADLESS-3 *HEADLESS-3@1280,0'),
+    ('and unplugged', 'monitors SIGHUP 2', '*left@0,0 HEADLESS-2=left'),
+    ('without it', 'config mirror.HEADLESS-2', '*left@0,0 right@1280,0'),
+    ('by the file', f'reload {NAMES}config("mirror.HEADLESS-2", "HEADLESS-1")', '*left@0,0 HEADLESS-2=left'),
+    ('not in the file any more', f'reload {NAMES}', '*left@0,0 right@1280,0'),
+    ('over the other one', 'ipc monitor left --pos 0,0; ipc monitor right --pos 100,50; draws', '*left@0,0 HEADLESS-2~left@100,50'),
+    ('beside it', 'ipc monitor right --pos 1280,0', '*left@0,0 right@1280,0'),
+    ('of itself', 'refused left --mirror left', '*left@0,0 right@1280,0'),
+    # shale-ib0: the source shows a subspace of its mirror and goes. The mirror takes that subspace back, and the
+    # source shows its own again, with a window that was never on it: that window does not enter the source.
+    ('a window that was never on right', f'reload {SPACES} workspace("other", {{"HEADLESS-2"}}); a: open a; node a -w guest; ipc subspace -f other',
+     '*left@0,0 right@1280,0, a on left: >guest'),
+    ('the source goes', f'node a -w own; ipc monitor left --mirror right; ipc subspace -f guest; reload {SPACES}; monitors SIGHUP 1',
+     '*left@0,0, a on left: guest >own'),
+    ('and is back', 'monitors SIGUSR2 2; ipc monitor left --pos 0,0', None),
+    *comes_back(),
+    ('a reload names a mirror', f'ipc monitor HEADLESS-2 {AWAY[0][0]}; reload {LEFT % ("left", "")}{RIGHT % ("file2", "")}; ipc monitor file2 --pos 1280,0',
+     '*left@0,0 file2@1280,0, a on left: >2'),
+    ('a reload turns it on', f'ipc monitor HEADLESS-2 --enabled false; reload {LEFT % ("left", "")}{RIGHT % ("file", ", enabled = true")}; '
+     'ipc monitor file --pos 1280,0', '*left@0,0 file@1280,0, a on left: >2'),
+    ('the other one took its name', 'ipc monitor HEADLESS-2 -n given; ipc monitor given --pos 100,50; ipc monitor HEADLESS-1 -n given; '
+     'ipc monitor given --pos 0,0', '*given@0,0 HEADLESS-2~given@100,50, a on given: >2'),
+    ('so it has the one of the file', 'ipc monitor HEADLESS-2 --pos 1280,0', '*given@0,0 file@1280,0, a on given: >2'),
+]
+
+
+class Mirror(Stage):
+    frames = 0
+
+    def all(self):
+        return {m['connector']: m for m in self.query('-M', '--json')}
+
+    def draws(self):
+        """The mirror draws a new frame of its source."""
+        def drawn():
+            mirror = self.all()['HEADLESS-2']
+            return mirror['mirror_showing'] and mirror['mirror_frames'] > self.frames
+        self.until(drawn, self.all)
+        self.frames = 0
+
+    def count(self):
+        self.frames = self.all()['HEADLESS-2']['mirror_frames']
+
+    def rests(self):
+        """It draws no more: nothing tells that, so it gets time to do it."""
+        def still():
+            before = self.all()['HEADLESS-2']['mirror_frames']
+            time.sleep(.2)
+            return self.all()['HEADLESS-2']['mirror_frames'] == before
+        self.until(still, self.all)
+
+    def one_output(self):
+        """No client may get a mirror as an output: wlroots stops when one is not in the layout."""
+        assert capture(self.env)[:2] == (1280, 720)
+
+    def config(self, key, value=''):
+        self.ipc('config', key, value)
+
+    def reload(self, *text):
+        (self.path/'config/shale/init.lua').write_text(STILL + ' '.join(text))
+        self.signal(signal.SIGUSR1)
+
+    def gone(self):
+        monitor = self.all().get('HEADLESS-2')  # one that is off stays while a subspace waits for it
+        assert not (monitor and monitor['id'] and monitor['enabled']), monitor
+
+    def refused(self, *args):
+        try:
+            self.ipc('monitor', *args)
+        except Failed:
+            return
+        raise AssertionError(f'{args} is no error')
+
+    def says(self):
+        found = sorted(self.all().values(), key=lambda m: m['connector'])
+        assert self.ipc('query', '-M').split() == [m['name'] for m in found if m['id'] is not None], found
+        names = {m['connector']: m['name'] for m in found}
+        text = ' '.join('*' * m['primary'] + m['name'] + (('~' if m.get('mirror_region') else '=') + names[m['mirror_of']] if m['mirror_of'] else '') +
+                        ('' if m['mirror_of'] and not m.get('mirror_region') else '@{x},{y}'.format(**m['rectangle'])) for m in found)
+        state = self.state()
+        for window in state.windows.values():
+            spaces = sorted((s for s in state.subspaces.values() if s['monitor'] == window['monitor']), key=lambda s: s['order'])
+            text += f', a on {state.monitors[str(window["monitor"])]["name"]}: ' + ' '.join(
+                '>' * (s['id'] == window['subspace']) + s['name'] for s in spaces)
+        return text
+
+
+STILL = 'config{["animation.profile"] = "none", border_width = 0, window_gap = 0}\n'
+with Mirror(NAMES) as stage:
+    stage.named['hand'] = stage.hand
+    stage.start('a')
+    for what, steps, want in ROWS:
+        stage.do(steps)
+        got = stage.says()
+        assert want in (None, got), f'{what}:\n  got  {got}\n  want {want}'
