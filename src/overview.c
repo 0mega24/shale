@@ -41,6 +41,7 @@ struct shale_overview_card {
 	bool source_visible, dirty, seen, have_bounds, capture_failed;
 	int min_x, min_y, max_x, max_y;
 	int corner_radius;
+	struct wlr_addon private_mark;
 };
 
 struct collect_ctx {
@@ -461,9 +462,20 @@ static bool add_card(struct collect_ctx *ctx, struct shale_node *node) {
 	wlr_scene_node_set_enabled(&card->highlight->node, false);
 	wl_list_insert(ctx->server->overview.cards.prev, &card->link);
 	card->window_id = node->client->id;
+	shale_private_mark(&card->private_mark, &card->tree->node, node->client->is_private);
 	shale_toplevel_demand(node->client, 1);
 	ctx->count++;
 	return true;
+}
+
+void shale_overview_mark_private(struct shale_server *server, struct shale_toplevel *toplevel) {
+	struct shale_overview_card *card;
+	wl_list_for_each(card, &server->overview.cards, link) {
+		if (card->window_id == toplevel->id) {
+			shale_private_mark(&card->private_mark, &card->tree->node,
+					   toplevel->is_private);
+		}
+	}
 }
 
 static void collect_leaf(struct shale_node *node, void *data) {

@@ -949,6 +949,7 @@ static void output_destroy(struct wl_listener *listener, void *data) {
 	}
 	shale_session_lock_output_finish(output);
 	shale_mirror_output_finish(output);
+	shale_private_output_finish(output);
 	if (output->retry_timer != NULL) {
 		wl_event_source_remove(output->retry_timer);
 	}
@@ -1061,7 +1062,8 @@ static void server_new_output(struct wl_listener *listener, void *data) {
 
 	wl_list_insert(&server->outputs, &output->link);
 	shale_session_lock_output_init(output);
-	shale_mirror_output_init(output);
+	shale_mirror_output_init(output); /* it shows the frame, so it comes first */
+	shale_private_output_init(output);
 
 	struct wlr_output_layout_output *l_output =
 	    wlr_output_layout_add_auto(server->output_layout, wlr_output);
