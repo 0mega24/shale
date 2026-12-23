@@ -97,6 +97,8 @@ void shale_effects_apply_all(struct shale_server *server) {
 	struct shale_toplevel *top;
 	wl_list_for_each(top, &server->capture_toplevels, capture_link) {
 		if (shale_toplevel_is_managed(top)) {
+			shale_toplevel_apply_border_width(top);
+			shale_border_refresh(top);
 			shale_effects_apply_toplevel(top);
 		}
 	}

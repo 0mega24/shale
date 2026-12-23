@@ -72,6 +72,10 @@ bool shale_config_check(struct shale_config_kv kv, char *err, size_t errlen);
 bool shale_rule_option_check(struct shale_config_kv kv, char *err, size_t errlen);
 bool shale_config_set(struct shale_server *server, const char *key, const char *value);
 bool shale_config_set_lua(struct shale_server *server, const char *key, const char *value);
+/* Whether the setting is a list of names, as one text: "desk; laptop". */
+bool shale_config_is_list(const char *key);
+/* Takes the next name off the list, without the spaces around it. False at the end. */
+bool shale_config_list_next(const char **list, char *name, size_t size);
 /* Reapplies what a config write touches. A NULL key means that any key may have changed. */
 void shale_config_applied(struct shale_server *server, const char *key);
 /* Every Lua-owned key that is not in keep takes its built-in default again, or goes when it has

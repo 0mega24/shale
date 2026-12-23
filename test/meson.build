@@ -487,6 +487,7 @@ if wayland_client.found()
     contract_tests += {'name': 'zoom', 'prog': 'contract/zoom.py', 'bins': devices}
     contract_tests += {'name': 'overview_above', 'prog': 'contract/overview_above.py', 'bins': devices}
     contract_tests += {'name': 'opacity_range', 'prog': 'contract/opacity_range.py', 'bins': devices}
+    contract_tests += {'name': 'primary', 'prog': 'contract/primary.py', 'bins': devices}
     contract_tests += {'name': 'colors', 'prog': 'contract/colors.py', 'bins': devices}
     contract_tests += {'name': 'rule_options', 'prog': 'contract/rule_options.py', 'bins': devices}
     contract_tests += {'name': 'xwayland', 'prog': 'contract/xwayland.py',

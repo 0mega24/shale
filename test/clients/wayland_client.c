@@ -288,6 +288,12 @@ struct window *find_window(const char *name) {
 }
 
 const char *surface_name(struct wl_surface *surface) {
+	struct monitor *s;
+	wl_list_for_each(s, &monitors, link) {
+		if (s->lock_surface != NULL && s->surface == surface) {
+			return s->name;
+		}
+	}
 	struct window *w = surface != NULL ? wl_surface_get_user_data(surface) : NULL;
 	return w != NULL ? w->name : "-";
 }

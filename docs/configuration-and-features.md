@@ -508,6 +508,7 @@ reported and skipped, over IPC the command returns an error.
 | number | a decimal number (no `nan`, `inf` or hex), or empty |
 | boolean | `true`, `false`, `on`, `off`, `1`, `0`, or empty |
 | color | `#RRGGBB` or `#RRGGBBAA` |
+| list of monitors | `{"desk", "laptop"}` in Lua, a list in Nix, and one text with `;` between the names over IPC |
 | text | any value |
 
 An empty number or boolean makes the reader use its built-in fallback. Keys with a runtime name
@@ -637,7 +638,7 @@ and animation selection can be for a monitor or a workspace.
 | `preview.max_fps` | integer | `30` | Frames per second of a hidden window whose card the Overview shows (1 to 1000). A recording of the window has no such limit |
 | `session.vt_switching` | boolean | `true` | Permit compositor-handled VT switching |
 | `xwayland.enabled` | boolean | `true` | Start/stop Xwayland; global-only |
-| `monitor.primary` | monitor name | empty | Primary monitor by name, connector or `MAKE:MODEL:SERIAL`; empty or absent means the top-left monitor (position order). Mirrors are never primary. When shale starts it is also the first `wl_output`, which some programs take for fullscreen |
+| `monitor.primary` | list of monitors | empty | Primary monitor, the best one first, each by name, connector or `MAKE:MODEL:SERIAL`: `{"desk", "laptop"}`, and over IPC `"desk; laptop"`. The first connected one is primary. When none is connected, or without a list, it is the top-left monitor (position order). A monitor that sleeps stays primary, a mirror never is. When shale starts it is also the first `wl_output`, which some programs take for fullscreen |
 | `idle.dim_color` | color | `#00000090` | Internal full-scene idle dim overlay |
 | `idle.fade_duration_ms` | integer ms | `500` | Smooth dim and undim transition; `0` makes it immediate, maximum `60000` |
 | `idle.power_fade_duration_ms` | integer ms | `500` | Fade to black before output power-off and fade in after power-on, including output-power protocol requests; `0` makes it immediate, maximum `60000` |

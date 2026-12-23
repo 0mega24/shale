@@ -68,14 +68,6 @@ runtime = tempfile.mkdtemp(prefix='shale-mirror-')
 env = headless_env(runtime, SHALE_HEADLESS_EXTRA_OUTPUTS='1')
 server = start_shale(env, os.path.join(runtime, 'shale.log'))
 try:
-    m = monitors()
-    check(m['HEADLESS-1']['primary'] and not m['HEADLESS-2']['primary'],
-          'the first connected monitor is primary by default')
-
-    shalec('monitor', 'HEADLESS-2', '--primary')
-    check(monitors()['HEADLESS-2']['primary'], 'monitor --primary moves the primary')
-    check(shalec('config', 'monitor.primary').stdout.strip().endswith('HEADLESS-2'),
-          'the primary persists as config by identity')
     shalec('monitor', 'HEADLESS-1', '--primary')
 
     client = subprocess.Popen([CLIENT], env=env, stdout=subprocess.PIPE, text=True)
@@ -144,6 +136,15 @@ try:
     # Config-driven mirrors (what a Lua config or hotplug profile uses).
     shalec('config', 'mirror.HEADLESS-2', 'primary')
     check(monitors()['HEADLESS-2']['mirror_of'] == 'HEADLESS-1', 'mirror.<connector>=primary mirrors')
+    server.send_signal(signal.SIGUSR2)
+    wait_for(lambda: 'HEADLESS-3' in monitors(), 'the monitor of a dock')
+    shalec('monitor', 'HEADLESS-3', '--primary')
+    check(monitors()['HEADLESS-2']['mirror_of'] == 'HEADLESS-3', 'it follows another choice of the primary')
+    for on, source in (('false', 'HEADLESS-1'), ('true', 'HEADLESS-3')):
+        shalec('monitor', 'HEADLESS-3', '--enabled', on)
+        check(monitors()['HEADLESS-2']['mirror_of'] == source, f'the primary is enabled {on}: the mirror follows')
+    server.send_signal(signal.SIGHUP)
+    wait_for(lambda: monitors()['HEADLESS-2']['mirror_of'] == 'HEADLESS-1', 'the mirror to follow an unplug')
     shalec('config', 'mirror.HEADLESS-2', '')
     check(monitors()['HEADLESS-2']['mirror_of'] is None, 'clearing the key unmirrors')
     for line, source in (('config("mirror.HEADLESS-2", "HEADLESS-1")', 'HEADLESS-1'), ('', None)):

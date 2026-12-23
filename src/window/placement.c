@@ -526,15 +526,10 @@ static void copy_subspaces(struct shale_server *server, struct wl_list *dropped)
 
 /* What can have changed since the last call and has no call of its own. */
 static void tell_state(struct shale_server *server) {
-	const char *want = shale_config_get(server, "monitor.primary");
-	struct shale_monitor *m;
-	shale_id primary = 0;
-	wl_list_for_each(m, &server->known_monitors, known) {
-		if (primary == 0 && shale_monitor_matches_name(m, want)) {
-			primary = m->core_monitor;
-		}
-	}
-	shale_core_monitor_set_primary(&server->model, primary);
+	/* Not the top-left one: after a replug that can be another one, and the windows would move.
+	 */
+	const struct shale_monitor *primary = shale_listed_primary(server);
+	shale_core_monitor_set_primary(&server->model, primary != NULL ? primary->core_monitor : 0);
 	shale_placement_tell_focus(server);
 	tell_windows(server);
 }

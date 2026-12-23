@@ -9,13 +9,6 @@ if [ -x "${HEADLESS_CLIENT_BIN:-}" ]; then
 	"$SHALEC_BIN" monitor "$mo_side" --pos 0,0 || fail "monitor_order: move side failed"
 	mo_order=$("$SHALEC_BIN" query -M | tr '\n' ' ')
 	[ "$mo_order" = "$mo_side $mo_base " ] || fail "monitor_order: order before park is '$mo_order'"
-	# shale-dsz.4: with no monitor.primary set, the default primary is the top-left monitor.
-	mo_primary=$("$SHALEC_BIN" query -M --json | python3 -c '
-import json, sys
-print(" ".join(m["name"] for m in json.load(sys.stdin) if m.get("primary")))
-')
-	[ "$mo_primary" = "$mo_side" ] || fail "monitor_order: default primary '$mo_primary', not top-left $mo_side"
-
 	kill -HUP "$SHALE_PID" || fail "monitor_order: SIGHUP failed"
 	mo_parked() {
 		"$SHALEC_BIN" query -W | grep -q '"name":"side".*"status":"parked"'

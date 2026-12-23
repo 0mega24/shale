@@ -4,6 +4,23 @@
 
 #include "lua_internal.h"
 
+/* {"desk", "laptop"} as the text "desk; laptop", which stays on the stack. */
+static const char *list_text(lua_State *L, int index, const char *key) {
+	if (!shale_lua_is_list(L, index)) {
+		luaL_error(L, "%s must be a list of names", key);
+	}
+	lua_pushliteral(L, "");
+	for (int i = 1; i <= (int)lua_objlen(L, index); i++) {
+		lua_pushstring(L, i > 1 ? "; " : "");
+		lua_rawgeti(L, index, i);
+		if (lua_type(L, -1) != LUA_TSTRING || strchr(lua_tostring(L, -1), ';') != NULL) {
+			luaL_error(L, "%s must be a list of names, without a ';'", key);
+		}
+		lua_concat(L, 3);
+	}
+	return lua_tostring(L, -1);
+}
+
 /* Checks and stages one config write. Arguments: the config_for scope, "device:" and the device of
  * input(), or nil; the key; the value. */
 static int config_item(lua_State *L) {
@@ -13,7 +30,9 @@ static int config_item(lua_State *L) {
 		return luaL_error(L, "keys must be strings");
 	}
 	const char *key = lua_tostring(L, 2);
-	const char *val = shale_lua_value_to_string(L, 3);
+	const char *val = lua_type(L, 3) == LUA_TTABLE && shale_config_is_list(key)
+			      ? list_text(L, 3, key)
+			      : shale_lua_value_to_string(L, 3);
 	if (val == NULL) {
 		return luaL_error(L, "%s has an unsupported value type", key);
 	}

@@ -25,7 +25,7 @@ trap cleanup EXIT INT TERM
 # shale-dsz.3: startup focus goes to the primary monitor, not the first output that binds.
 # tm_lines <the monitors of the third subspace>
 tm_lines() {
-	echo "config({[\"monitor.primary\"] = \"HEADLESS-3\"}) workspace(\"alpha\", {\"HEADLESS-1\"})
+	echo "config({[\"monitor.primary\"] = {\"gone\", \"HEADLESS-3\"}}) workspace(\"alpha\", {\"HEADLESS-1\"})
 workspace(\"beta\", {\"HEADLESS-2\"}) workspace(\"gamma\", {$1}) workspace(\"gamma-extra\", {$1})"
 }
 mkdir -p "$XDG_CONFIG_HOME/shale"

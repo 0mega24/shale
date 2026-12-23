@@ -12,6 +12,7 @@ from wire import Wire  # noqa: E402
 
 LEFT, RIGHT = 'HEADLESS-1', 'HEADLESS-2'
 CONFIG = '''config("idle.power_fade_duration_ms", 0)
+config("monitor.primary", {{"HEADLESS-2", "HEADLESS-1"}})
 workspace("one", {{"HEADLESS-1"}}) workspace("two", {{"HEADLESS-2"}})
 monitor("unknown:unknown:HEADLESS-1", {{pos = {{0, 0}}, scale = {scale}{more}}})
 monitor("unknown:unknown:HEADLESS-2", {{pos = {{4000, 0}}}})
@@ -113,6 +114,7 @@ def main():
         before = homes()
         power('0')
         dark, = {LEFT, RIGHT} - set(lit())
+        assert dark == RIGHT and monitors()[dark]['primary'], f'{dark} sleeps: {monitors()}'  # its wl_output is the first
         session.ipc('monitor', dark, '--scale', '1.25')
         assert dark not in lit() and monitors()[dark]['scale'] == 1.25 and homes() == before, (monitors(), homes(), before)
         serial = [e for e in wire.events if e.startswith('monitors.done ')][-1].split(' ')[1]

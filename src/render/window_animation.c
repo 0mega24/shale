@@ -146,13 +146,8 @@ static void animation_apply_one(struct shale_toplevel *toplevel, uint32_t now, b
 		shale_fx_blur_toplevel_update(toplevel);
 		if (anim->tracks & SHALE_ANIM_TRACK_SCALE) {
 			/* The box below brings the border too. */
-		} else if (toplevel->node != NULL) {
-			shale_border_update(toplevel,
-					    shale_toplevel_is_focused(toplevel->server, toplevel));
-		} else if (toplevel->scratchpad_entry != NULL) {
-			shale_border_update_box(
-			    toplevel, toplevel->scratchpad_box,
-			    shale_toplevel_is_focused(toplevel->server, toplevel), false, false);
+		} else {
+			shale_border_refresh(toplevel);
 		}
 	}
 	if (anim->tracks & (SHALE_ANIM_TRACK_SCALE)) {
