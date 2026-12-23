@@ -1308,7 +1308,9 @@ SLIDES = [  # q was the right half, and floats in the middle: only the float, bo
 
 def slides():
     still = ', '.join(f'{kind} = {{duration_ms = 0}}' for kind in ('open', 'show', 'hide', 'close'))
-    with Stage(f'config("focus_follows_pointer", true)\nprofile("slow", {{geometry = {{duration_ms = 600000}}, {still}}})\n') as stage:
+    with Stage(f'config("focus_follows_pointer", true)\nprofile("slow", {{geometry = {{duration_ms = 600000}}, {still}}})\n'
+               'profile("grow", {open = {duration_ms = 100000000, curve = "linear", tracks = {"scale"}, scale_from = 0.5}})\n'
+               'config("animation.layer.half", "grow")\n') as stage:
         stage.x11_display()
         stage.open('p', 'pointer')
         stage.start('bar', 'pointer')
@@ -1335,6 +1337,15 @@ def slides():
                      'node p -f; node q -f; heard q focus q; node q -t fullscreen; rest; forget; move 300 16; press; release')
             stage.expect(f'the menu of a panel, {program}', bar='enter menu 8 8; press menu; release menu')
             stage.do('bar: close menu; bar: close bar; q: close q; move 100 60; forget')
+        # A bar that opens is at half its size. New content of it, or of its popup, moves no point before the next frame
+        stage.do('move 2000 300; bar: layer half top 200; bar: popup tip half 100 100 100 60; heard bar mapped tip; forget')
+        for name, place, at in (('half', '600 75', '560 50'), ('tip', '390 110', '40 20')):
+            for drawn in ('', f'bar: draw {name}; ') * 3:
+                stage.do(f'{drawn}move {place}; move 2000 300')
+                stage.settle()
+                got = [event for event in stage.named['bar'].events if not event.startswith('frame')]
+                assert got == [f'enter {name} {at}', f'leave {name}'], f'{drawn}the pointer at {place}: {got}'
+                stage.forget()
 
 
 def holds():

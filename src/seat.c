@@ -582,6 +582,12 @@ static struct shale_toplevel *drawn_toplevel_at(struct shale_server *server, str
 		}
 		return NULL;
 	}
+	/* A commit puts a bar that opens back to its own size until the next step of the animation.
+	 */
+	struct shale_layer_surface *layer;
+	wl_list_for_each(layer, &server->layer_surfaces, link) {
+		shale_layer_animation_apply(layer);
+	}
 	struct wlr_scene_node *node = shale_dnd_scene_at_for_seat(server, seat, lx, ly, sx, sy);
 	if (node == NULL) {
 		return NULL;
