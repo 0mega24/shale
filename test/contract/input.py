@@ -254,14 +254,13 @@ HOLDS = [
     ('a hold goes on over a neighbour and another screen, and the focus stays',
      'to a 50 50; press; to b 60 90; to s 90 80',
      {'a': 'motion 50 50; focus; selection; press; motion 700 90; motion 1370 80',
-      'b': 'focus; selection; unfocus',
       's': 'unfocus'}),
     ('the release: the window below gets the pointer without a motion', 'release',
      {'a': 'release; leave', 's': 'enter 90 80'}),
     ('a hold goes on past the left edge', 'press; to b 60 90; release',
      {'a': 'unfocus', 'b': 'enter 60 90', 's': 'focus; selection; press; motion -580 90; release; leave'}),
     ('a second button holds too', 'press; press 273; release; to a 50 50; release 273',
-     {'a': 'focus; selection; unfocus; enter 50 50',
+     {'a': 'enter 50 50',
       'b': 'focus; selection; press; press 273; release; motion -590 50; release 273; leave',
       's': 'unfocus'}),
     ('a layer', 'bar: layer bar top 32', None),
@@ -348,7 +347,7 @@ FOCUS = [
      None),
     ('a window gets the space of a closed one and has not drawn there: a small motion',
      's: freeze s; t: close t; node a -f; pointer_by 4 0',
-     {'a': 'focus', 'b': 'focus; unfocus', 's': 'focus; unfocus', 't': 'closed'}),
+     {'a': 'focus', 's': 'focus; unfocus', 't': 'closed'}),
     ('a motion into it', 'to a 100 100; move 2500 100', {'a': 'enter 100 100; leave; unfocus', 's': 'focus'}),
     ('it draws', 's: thaw s; rest', {'s': 'enter 1220 100'}),
     # pointer_follows_focus
@@ -361,7 +360,7 @@ FOCUS = [
     ('nor does a change with a button held', 'press; node s -f; release',
      {'b': 'press; unfocus; release', 's': 'focus'}),
     ('nor one in the overview', 'ipc overview open; node a -f; ipc overview close',
-     {'a': 'focus', 'b': 'leave; focus; unfocus; enter 60 100', 's': 'unfocus'}),
+     {'a': 'focus', 'b': 'leave; enter 60 100', 's': 'unfocus'}),
     ('nor a click in the overview',
      'ipc overview open --mode expose --filter current-desktop; to s 700 420; press; release',
      {'a': 'unfocus', 'b': 'leave', 's': 'focus; enter 700 420'}),
@@ -381,7 +380,7 @@ FOCUS = [
     ('an empty desktop on it', 'move 10 10; ipc monitor HEADLESS-1 -f; ipc desktop -f reuse; settle; pointer_by 1 0',
      {'a': 'enter 10 10; focus; leave; unfocus', 'b': 'enter 0 360; leave', 's': 'leave; unfocus'}),
     ('another window of the same screen', 'node s -f; to a 100 100; node s -f; node b -f; to a 100 100; node a -f',
-     {'a': 'enter 100 100; focus; unfocus; leave; enter 100 100; focus',
+     {'a': 'enter 100 100; leave; enter 100 100; focus',
       'b': 'focus; enter 0 360; leave; unfocus',
       's': 'focus; enter 641 360; leave; unfocus'}),
     # They do not chase each other
@@ -390,7 +389,7 @@ FOCUS = [
     ('the monitor puts the pointer on a window that does not have the focus',
      f'{policy(FFP, PFM)}; node s -f; node a -f; pointer_by 4 0',
      {'a': 'focus',
-      'b': 'unfocus; leave; focus; unfocus; enter 0 360; motion 4 360',
+      'b': 'unfocus; leave; enter 0 360; motion 4 360',
       's': 'focus; enter 640 360; unfocus; leave'}),
     ('a lock ignores the keys, and nothing follows after it',
      f'{policy(PFM)}; to a 100 100; hand: lock; heard hand locked; ipc monitor HEADLESS-2 -f; hand: unlock',
@@ -398,6 +397,10 @@ FOCUS = [
     ('a press that the device sent twice counts as one',
      f'{policy(PFF)}; node a -f; press; press; release; node s -f',
      {'a': 'focus; enter 320 360; press; unfocus; leave', 's': 'unfocus; focus; enter 640 360'}),
+    ('two windows on a hidden desktop of the other screen, b had the focus last',
+     f'{policy()}; ipc monitor HEADLESS-1 -a unseen; t: open t; node t -d unseen; node b -d unseen; node b -f; '
+     'node a -f; node s -f', None),
+    ('the other one gets it without a detour over b', 'node t -f', {'s': 'unfocus', 't': 'focus'}),
 ]
 
 # --- touch and pen: a window that takes them gets them, another one gets a pointer
@@ -604,7 +607,7 @@ def games():
 DRAGS = [
     ('a text goes to another client', 'to a 50 50; press; a: drag a; to b 60 60; to s 90 80; settle; release',
      {'a': 'motion 50 50; focus; press; leave; drag-dropped; drag-finished; drag-cancelled',
-      'b': 'focus; unfocus; drag-enter 60 60; drag-leave',
+      'b': 'drag-enter 60 60; drag-leave',
       's': 'unfocus; drag-enter 90 80; drop text/plain; drag-leave; enter 90 80'}),
     ('inside one client', 'to a 50 50; press; a: drag a; pointer_by 5 0; settle; release',
      {'a': 'enter 50 50; press; leave; drag-enter 55 50; drop; drag-dropped; drag-leave; enter 55 50',
@@ -684,6 +687,9 @@ DRAGS = [
     ('a drag still works', 'to a 50 50; press; a: drag a; to b 90 80; settle; release',
      {'a': 'press; leave; drag-dropped; drag-finished; drag-cancelled',
       'b': 'drag-enter 90 80; drop text/plain; drag-leave; enter 90 80'}),
+    ('over nothing it leaves the last window, and the release drops nothing',
+     'to a 50 50; press; a: drag a; to b 90 80; move 1500 300; settle; release',
+     {'a': 'enter 50 50; press; leave; drag-cancelled', 'b': 'leave; drag-enter 90 80; drag-leave'}),
 ]
 
 
