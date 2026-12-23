@@ -6,7 +6,8 @@
 # Bundled third-party files
 
 The license of each bundled file is the license that its own notice names.
-Shale ships no other third-party source code.
+Shale ships no other third-party source code. A release build has wlroots and SceneFX (both MIT) in
+the binary.
 
 | File | Copyright | License |
 |------|-----------|---------|

@@ -22,7 +22,7 @@ chmod +x "$tmp/bin/meson"
 export FAKE_LOG=$tmp/log FAKE_CALLS=$tmp/calls PATH=$tmp/bin:$PATH PLANTED_PLAIN=x
 export DOLT_REMOTE_PASSWORD=x NTFY_TOKEN=x PLANTED_{TOKEN,PASSWORD,SECRET,KEY}=x
 unset MAKEFLAGS MAKELEVEL MFLAGS
-for target in test test-unit test-contract test-render sanitize sanitize-contract coverage; do
+for target in test test-unit test-contract test-release test-render sanitize sanitize-contract coverage; do
 	: >"$FAKE_LOG"
 	: >"$FAKE_CALLS"
 	make -C "$tmp" DEV= B=build "$target" >"$tmp/out" 2>&1 || { cat "$tmp/out"; exit 1; }

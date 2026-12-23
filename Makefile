@@ -60,14 +60,17 @@ help: ## Show this help
 	  /^[a-zA-Z0-9_.-]+:.*?## / {printf "  \033[36m%-16s\033[0m %s\n", $$1, $$2}' $(MAKEFILE_LIST)
 
 ##@ Build
+RELEASE = --buildtype=release --force-fallback-for=wlroots-0.20
 %/build.ninja:
-	$(DEV) meson setup $* $(if $(findstring release,$*),--buildtype=release)
+	$(DEV) meson setup $* $(if $(findstring release,$*),$(RELEASE))
 
 .PHONY: build build-release run run-release clean
 build: $(B)/build.ninja ## Debug build (build-nix/, or build/ with DEV=)
 	$(DEV) meson compile -C $(B)
 
-build-release: $(B)-release/build.ninja ## Release build (build-nix-release/, or build-release/)
+build-release: $(B)-release/build.ninja ## Release build with its own pinned wlroots and SceneFX in the binary (build-release/)
+	@# A folder from before the bundled libraries: meson keeps old subproject options, so start again.
+	grep -q wlroots-separate $(B)-release/build.ninja || $(DEV) meson setup $(B)-release --wipe $(RELEASE)
 	$(DEV) meson compile -C $(B)-release
 
 run: ## Build and start shale: nested in a session, or a DRM session on a TTY (ARGS="--timeout 60")
@@ -131,7 +134,7 @@ shell-check: ## bash -n on every shell script
 	git ls-files -z -- '*.sh' .githooks/pre-push | xargs -0 -n1 $(DEV) bash -n
 
 ##@ Tests
-.PHONY: test test-unit test-core test-contract test-render sanitize sanitize-contract
+.PHONY: test test-unit test-core test-contract test-release test-render sanitize sanitize-contract
 test: build ## Unit and headless contract suites (about 25 s)
 	$(DEV) $(MESON_TEST) --suite shale:unit --suite shale:contract
 
@@ -140,6 +143,9 @@ test-unit: build ## Unit suite only
 
 test-contract: build ## Headless IPC and protocol contracts only
 	$(DEV) $(MESON_TEST) --suite shale:contract
+
+test-release: build-release ## Unit and contract suites on the release build
+	$(DEV) meson test -C $(B)-release --print-errorlogs --suite shale:unit --suite shale:contract
 
 test-render: build ## Blur render tests (needs a GPU render node)
 	$(DEV) $(MESON_TEST) --suite shale:render
@@ -179,8 +185,9 @@ check: ## Merge gate: quick, then build, lint and unit tests in parallel (the pr
 	$(DEV) $(MAKE) quick
 	$(DEV) $(MAKE) -j2 --output-sync=target lint test-unit
 
-check-full: check ## check, plus the contracts, the analyzer and the sanitizer runs
+check-full: check ## check, plus the contracts, the release build, the analyzer and the sanitizer runs
 	$(DEV) $(MAKE) test-contract
+	$(DEV) $(MAKE) test-release
 	$(DEV) $(MAKE) -j2 --output-sync=target analyze sanitize-contract
 	$(DEV) $(MAKE) size dupes coverage
 

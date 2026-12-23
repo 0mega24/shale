@@ -521,7 +521,9 @@ if wayland_client.found()
     ]
   endif
   foreach t : contract_tests
-    env = {'SHALE_BIN': shale_exe.full_path(), 'SHALEC_BIN': shalec_exe.full_path()}
+    # BUNDLED: wlroots is in the binary, so an LD_PRELOAD shim cannot replace its functions.
+    env = {'SHALE_BIN': shale_exe.full_path(), 'SHALEC_BIN': shalec_exe.full_path(),
+           'BUNDLED': bundled ? '1' : ''}
     deps = [shale_exe, shalec_exe]
     foreach key : t['bins']
       env += {key: contract_bins[key].full_path()}
@@ -544,7 +546,8 @@ session_environment_probe = executable('session_environment_probe',
   files('session_environment_probe.c') + [xdg_shell_protocol_h], dependencies: shale_lib_dep)
 test('session_packaging', find_program('session_packaging.py'), suite: 'contract', timeout: 60,
   env: ['MESON_BUILD_ROOT=' + meson.project_build_root(),
-        'SESSION_ENVIRONMENT_PROBE_BIN=' + session_environment_probe.full_path()],
+        'SESSION_ENVIRONMENT_PROBE_BIN=' + session_environment_probe.full_path(),
+        'BUNDLED=' + (bundled ? '1' : '')],
   depends: [shale_exe, shalec_exe, session_environment_probe])
 test('session_log_default', find_program('session_log_default.sh'), suite: 'unit', timeout: 30,
   env: ['SHALE_SESSION_LAUNCHER=' + meson.project_source_root() / 'contrib/shale-session'])
@@ -577,3 +580,8 @@ test('doc_gates_check', find_program('doc_gates_check.sh'), suite: 'unit', timeo
 test('meson_path_check', find_program('meson_path_check.sh'), suite: 'unit', timeout: 10)
 test('make_secrets', find_program('make_secrets.sh'), suite: 'unit', timeout: 10)
 test('comment_blocks_check', python3, args: [files('comment_blocks_check.py')], suite: 'unit', timeout: 10)
+if bundled
+  # After the build of all tests: it reads each test binary of this folder.
+  test('bundled_symbols', find_program('bundled_symbols.sh'), suite: 'unit', timeout: 60,
+    args: [scenefx_archive, wlroots_archive, meson.project_build_root()], depends: shale_exe)
+endif

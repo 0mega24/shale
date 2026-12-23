@@ -46,8 +46,8 @@ data the change touches), not only the changed lines. It changes no files.
 
 Project rules that block a merge on their own:
 
-- No patches, forks or custom shaders for wlroots or SceneFX, and no full-damage or
-  visibility workarounds.
+- No forks or custom shaders for wlroots or SceneFX, no patch that the decision record does not
+  name, and no full-damage or visibility workarounds.
 - Frozen contracts: a change to an IPC verb or JSON shape updates `docs/ipc.md` and its tests;
   a change to a config key updates `docs/configuration-and-features.md`.
 - No new dependency, build-system or CI change without the maintainer's approval.
