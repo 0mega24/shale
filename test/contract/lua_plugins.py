@@ -157,6 +157,15 @@ def focus():
             node = next(w['node'] for w in stream.windows.values() if w['app_id'] == 'work')
             session.ipc('node', str(node), '-f')
 
+        def ended():
+            return done.read_text().count('done') if done.exists() else 0
+
+        def wait_for_end(before):
+            last = time.monotonic() + HANG
+            while ended() == before:  # no event tells of a file
+                assert time.monotonic() < last, 'nothing tells of the end'
+                time.sleep(0.01)
+
         def edit():
             init.write_text(init.read_text() + '-- changed\n')
             session.signal(signal.SIGUSR1)
@@ -181,19 +190,19 @@ def focus():
                 assert state()[2:] == (0.6, ['later', 'one', 'two']), (what, state())
                 if look:
                     session.ipc('desktop', '-f', 'later')
-                before = done.read_text().count('done') if done.exists() else 0
+                before = ended()
                 end()
                 session.wait(lambda: 'later' not in state()[3], lambda: f'{what}: {state()}')
                 want['new'] = 'two' if look else 'one'  # it comes along to the next desktop
                 assert state()[0] == want and state()[2:] == (0.1, ['one', 'two']), (what, look, state())
                 if tells:
-                    end_wait = time.monotonic() + HANG
-                    while not done.exists() or done.read_text().count('done') == before:  # no event tells of a file
-                        assert time.monotonic() < end_wait, 'nothing tells of the end'
+                    wait_for_end(before)
                 for name in ('new', 'dialog', 'elsewhere'):
                     client('close', name)
         work()
+        before = ended()
         assert session.ipc('lua', 'focus', '0.005') == 'focus for 0.005 minutes'
+        wait_for_end(before)
         session.wait(lambda: 'later' not in state()[3], 'the end of the time')
         assert state() == (home, 'work', 0.1, ['one', 'two']), state()
         connection, status, answer = session.connect('lua', 'focus', 'long')
