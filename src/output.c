@@ -758,6 +758,7 @@ static bool wants_tearing(struct shale_output *output) {
 	return false;
 }
 static bool commit_scene(struct shale_output *output) {
+	shale_workspace_swipe_clip(output);
 	if (!wants_tearing(output) || !wlr_backend_is_drm(output->wlr_output->backend)) {
 		return wlr_scene_output_commit(output->scene_output, NULL);
 	}

@@ -315,7 +315,7 @@ static void append_window(struct strbuf *sb, struct shale_server *server, struct
 	}
 	const char *app_id = shale_toplevel_app_id(toplevel);
 	const char *title = shale_toplevel_title(toplevel);
-	bool visible = toplevel->scene_tree != NULL && toplevel->scene_tree->node.enabled;
+	bool visible = shale_toplevel_is_shown(toplevel);
 
 	sb_appendf(sb, "{\"id\":\"0x%x\",", n->id);
 	sb_append(sb, "\"app_id\":");

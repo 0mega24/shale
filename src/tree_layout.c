@@ -479,7 +479,7 @@ void shale_scene_restack(struct shale_server *server) {
 	shale_xwayland_restack(server);
 }
 
-static void relayout_desktop(struct shale_server *server, struct shale_desktop *d) {
+void shale_tree_relayout_desktop(struct shale_server *server, struct shale_desktop *d) {
 	if (d->root == NULL) {
 		return;
 	}
@@ -499,7 +499,7 @@ void shale_tree_relayout_monitor(struct shale_server *server, struct shale_monit
 	shale_placement_share(server, m);
 	for (struct shale_desktop *d = m->desk_head; d != NULL; d = d->next) {
 		if (shale_desktop_shown(d)) {
-			relayout_desktop(server, d);
+			shale_tree_relayout_desktop(server, d);
 		}
 	}
 	shale_scene_restack(server);

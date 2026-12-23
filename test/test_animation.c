@@ -239,7 +239,8 @@ static void test_swipe(void) {
 		}
 		double before = shale_swipe_progress(&swipe, now);
 		double speed = c->rest == 0 ? swipe.speed : 0;
-		shale_swipe_release(&swipe, now += c->rest);
+		uint32_t event = now + c->rest; /* the clock of the device is another one */
+		shale_swipe_release(&swipe, event, now += 5000);
 		if (swipe.goes != c->goes) {
 			fprintf(stderr, "FAIL %s: it goes %s\n", c->name,
 				swipe.goes ? "on" : "back");

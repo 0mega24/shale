@@ -169,13 +169,19 @@ static bool rest_contains(struct shale_toplevel *toplevel, double x, double y) {
 	       rounded_box_contains(dest, radius, (struct shale_dpoint){x, y});
 }
 
+static bool is_swiped(struct shale_toplevel *toplevel) {
+	const struct shale_desktop *d = shale_toplevel_desktop(toplevel);
+	return d != NULL && d->swiped;
+}
+
 static bool content_accepts_input(struct wlr_scene_buffer *buffer, double *sx, double *sy) {
 	struct wlr_addon *addon = wlr_addon_find(&buffer->node.addons, NULL, &content_surface_impl);
 	struct content_surface *content = wl_container_of(addon, content, addon);
 	struct shale_dpoint point = {*sx, *sy};
 	int x, y;
 	wlr_scene_node_coords(&buffer->node, &x, &y);
-	if (shale_toplevel_hiding(content->toplevel) ||
+	/* The pointer rests while the fingers swipe, and what passes below it gets nothing. */
+	if (shale_toplevel_hiding(content->toplevel) || is_swiped(content->toplevel) ||
 	    (shale_toplevel_scale_animating(content->toplevel) &&
 	     !rest_contains(content->toplevel, x + point.x, y + point.y))) {
 		return false;
@@ -475,10 +481,6 @@ static uint32_t now_msec(void) {
 
 /* Eased t of the frame at now; done once the raw progress reaches the end. */
 static double anim_eased(const struct shale_animation_state *anim, uint32_t now, bool *done) {
-	if (anim->swipe != NULL) {
-		*done = false;
-		return shale_swipe_progress(anim->swipe, now);
-	}
 	double raw_t = shale_animation_progress(anim, now);
 	*done = raw_t >= 1.0;
 	return shale_curve_eval(anim->curve, raw_t);
@@ -531,18 +533,18 @@ double shale_toplevel_render_opacity(struct shale_toplevel *toplevel) {
 	    !(toplevel->anim.tracks & SHALE_ANIM_TRACK_OPACITY)) {
 		return target;
 	}
-	bool done;
-	return anim_opacity_at(&toplevel->anim, anim_eased(&toplevel->anim, now_msec(), &done));
+	double eased = shale_curve_eval(toplevel->anim.curve,
+					shale_animation_progress(&toplevel->anim, now_msec()));
+	return anim_opacity_at(&toplevel->anim, eased);
 }
 
 /* Where a window waits while it takes its new size: it moves first along an axis on which it grows,
  * and last along one on which it shrinks. So it never reaches over its old and its new box, which
  * would draw a frame on the screen beside it. */
 static struct shale_ipoint resize_position(const struct shale_animation_state *anim,
-					   const struct wlr_scene_node *node,
-					   struct shale_ipoint to) {
-	return (struct shale_ipoint){anim->box_to.width < anim->box_from.width ? node->x : to.x,
-				     anim->box_to.height < anim->box_from.height ? node->y : to.y};
+					   struct shale_ipoint from, struct shale_ipoint to) {
+	return (struct shale_ipoint){anim->box_to.width < anim->box_from.width ? from.x : to.x,
+				     anim->box_to.height < anim->box_from.height ? from.y : to.y};
 }
 
 static void animation_apply_box(struct shale_toplevel *toplevel, struct wlr_box box) {
@@ -560,7 +562,7 @@ static void animation_apply_box(struct shale_toplevel *toplevel, struct wlr_box 
 	}
 	struct shale_ipoint to = {box.x + bw, box.y + bw};
 	struct shale_ipoint first =
-	    resize_position(&toplevel->anim, &toplevel->scene_tree->node, to);
+	    resize_position(&toplevel->anim, toplevel->place, to);
 	shale_toplevel_set_position(toplevel, first.x, first.y);
 	sync_toplevel_content(toplevel, width, height, false);
 	bool focused = shale_toplevel_is_focused(toplevel->server, toplevel);
@@ -625,8 +627,8 @@ static void animation_apply_one(struct shale_toplevel *toplevel, uint32_t now, b
 	if (done) {
 		shale_toplevel_finish_animation(toplevel);
 		shale_pointer_rebase_if_due(toplevel->server);
-	} else if (anim->swipe == NULL || shale_swipe_settles(anim->swipe, now)) {
-		*any_active = true; /* fingers that rest need no frame */
+	} else {
+		*any_active = true;
 	}
 }
 
@@ -859,8 +861,9 @@ static void close_snapshot_tick(struct shale_close_snapshot *snap, uint32_t now,
 	}
 	if (anim->tracks & SHALE_ANIM_TRACK_SCALE) {
 		struct wlr_box box = anim_frame_box(anim, eased, done);
-		struct shale_ipoint first =
-		    resize_position(anim, &snap->tree->node, (struct shale_ipoint){box.x, box.y});
+		struct shale_ipoint first = resize_position(
+		    anim, (struct shale_ipoint){snap->tree->node.x, snap->tree->node.y},
+		    (struct shale_ipoint){box.x, box.y});
 		wlr_scene_node_set_position(&snap->tree->node, first.x, first.y);
 		/* Scale all captured buffers around the snapshot's original
 		 * box. */
@@ -924,6 +927,9 @@ bool shale_animation_tick(struct shale_server *server) {
 		close_snapshot_tick(snap, ctx.now, &ctx.any_active);
 	}
 	if (shale_tiled_move_preview_tick(server, ctx.now)) {
+		ctx.any_active = true;
+	}
+	if (shale_workspace_swipe_tick(server, ctx.now)) {
 		ctx.any_active = true;
 	}
 	if (shale_overview_tick(server, ctx.now)) {
@@ -1103,8 +1109,8 @@ void shale_toplevel_start_geometry_animation(struct shale_toplevel *toplevel, st
 
 /* Capture retained content before unmap tears down the live scene. */
 static bool toplevel_start_close_snapshot(struct shale_toplevel *toplevel) {
-	if (toplevel->scene_tree == NULL) {
-		return false;
+	if (toplevel->scene_tree == NULL || is_swiped(toplevel)) {
+		return false; /* its picture would stand still in the swipe */
 	}
 	struct shale_anim_kind_spec spec = toplevel_resolve_kind(toplevel, SHALE_ANIM_KIND_CLOSE);
 	if (spec.duration_ms == 0 || spec.tracks == 0) {
@@ -1358,7 +1364,7 @@ static bool foreign_toplevel_update_output(struct shale_toplevel *toplevel) {
 	struct wlr_foreign_toplevel_handle_v1 *handle = toplevel->foreign_handle;
 	struct wlr_foreign_toplevel_handle_v1_output *entry, *tmp;
 	struct wlr_box box = toplevel->node ? toplevel->node->rectangle : (struct wlr_box){0};
-	bool visible = toplevel->scene_tree && toplevel->scene_tree->node.enabled;
+	bool visible = shale_toplevel_is_shown(toplevel);
 	wl_list_for_each_safe(entry, tmp, &handle->outputs, link) {
 		struct wlr_box ob, intersection;
 		wlr_output_layout_get_box(toplevel->server->output_layout, entry->output, &ob);
@@ -1688,6 +1694,11 @@ bool shale_toplevel_hiding(struct shale_toplevel *toplevel) {
 	return toplevel->anim.active && toplevel->anim.on_complete == disable_toplevel_scene;
 }
 
+bool shale_toplevel_is_shown(struct shale_toplevel *toplevel) {
+	return toplevel->scene_tree != NULL && toplevel->scene_tree->node.enabled &&
+	       (!is_swiped(toplevel) || shale_desktop_shown(shale_toplevel_desktop(toplevel)));
+}
+
 void shale_toplevel_set_enabled(struct shale_toplevel *toplevel, bool enabled) {
 	bool entering = enabled && !toplevel->scene_tree->node.enabled;
 	if (enabled && shale_toplevel_hiding(toplevel)) {
@@ -1719,7 +1730,7 @@ void shale_toplevel_set_visible(struct shale_toplevel *toplevel, bool visible) {
 	if (visible) {
 		shale_toplevel_set_enabled(toplevel, true);
 		shale_effects_apply_toplevel(toplevel);
-		if (entering) {
+		if (entering && !is_swiped(toplevel)) {
 			shale_toplevel_start_show_animation(toplevel);
 		}
 		return;
@@ -1727,7 +1738,11 @@ void shale_toplevel_set_visible(struct shale_toplevel *toplevel, bool visible) {
 	if (entering) {
 		return;
 	}
-	shale_toplevel_start_hide_animation(toplevel, disable_toplevel_scene, NULL);
+	if (is_swiped(toplevel)) {
+		disable_toplevel_scene(toplevel, NULL); /* the fingers moved it out */
+	} else {
+		shale_toplevel_start_hide_animation(toplevel, disable_toplevel_scene, NULL);
+	}
 	shale_events_mark_window(toplevel); /* it leaves the stack of its screen */
 	shale_xwayland_restack(toplevel->server);
 	shale_pointer_rebase(toplevel->server);
@@ -2831,6 +2846,10 @@ bool shale_popups_sync(struct shale_server *s) {
 	wl_list_for_each(popup, &s->popups, link) {
 		changed |= popup_sync_tree(popup);
 		struct wlr_box box;
+		struct shale_toplevel *toplevel = popup->tree != NULL ? popup->tree->node.data : NULL;
+		if (toplevel != NULL && is_swiped(toplevel)) {
+			continue; /* its client does not place it again for each step */
+		}
 		if (popup->xdg_popup->base->initialized &&
 		    popup_constraint(s, popup->xdg_popup, &box) &&
 		    (!popup->have_constraint ||

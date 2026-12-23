@@ -332,23 +332,13 @@ static struct shale_monitor *previous_monitor(const struct shale_server *server)
 /* The desktops of m in a ring, with those that nobody used so far after them: they open on m. */
 static struct shale_desktop *next_desktop(struct shale_server *server, struct shale_monitor *m,
 					  bool forward) {
-	struct shale_desktop *next = m->desk == NULL ? NULL
-				     : forward	     ? m->desk->next
-						     : m->desk->prev;
-	struct shale_desktop *d, *first = NULL, *last = NULL;
-	for (d = server->nowhere->desk_head; d != NULL; d = d->next) {
-		if (shale_placement_is_unopened(server, d)) {
-			first = first == NULL ? d : first;
-			last = d;
+	struct shale_desktop *next = shale_desktop_neighbour(server, m->desk, forward);
+	if (next == NULL && !forward && m != server->nowhere) {
+		for (struct shale_desktop *d = server->nowhere->desk_head; d != NULL; d = d->next) {
+			next = shale_placement_is_unopened(server, d) ? d : next;
 		}
 	}
-	if (next != NULL || m == server->nowhere) {
-		return next != NULL ? next : forward ? m->desk_head : m->desk_tail;
-	}
-	if (forward) {
-		return first != NULL ? first : m->desk_head;
-	}
-	return last != NULL ? last : m->desk_tail;
+	return next != NULL ? next : forward ? m->desk_head : m->desk_tail;
 }
 
 struct shale_desktop *ipc_selector_resolve_desktop_ptr(struct shale_server *server,

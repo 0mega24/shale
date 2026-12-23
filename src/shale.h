@@ -170,10 +170,6 @@ struct shale_animation_state {
 	uint32_t duration_ms;
 	struct shale_curve curve;
 
-	/* It takes the progress of this swipe, not that of the clock and the curve. It has no end
-	 * of its own: who started it takes the swipe away. Borrowed. */
-	const struct shale_swipe *swipe;
-
 	double opacity_from, opacity_to;
 	struct wlr_box box_from, box_to; /* same space as shale_toplevel_apply_outer_box */
 
@@ -189,6 +185,17 @@ struct shale_swipe {
 	double moved, speed;		     /* the speed is progress in a ms */
 	uint32_t time;			     /* of the last movement */
 	struct shale_animation_state settle; /* from the release on */
+};
+
+/* The fingers pull another workspace in (workspace_swipe.c). Its desktops, and those that it takes
+ * the place of, are `swiped`. */
+struct shale_workspace_swipe {
+	bool active;
+	bool lands;		   /* it is at its end and puts all in place */
+	bool forward;		   /* the other one comes in from the right */
+	bool next_screens;	   /* there are some: a window is cut at the edge of its own */
+	struct shale_desktop *target; /* NULL: there is none */
+	struct shale_swipe fingers;
 };
 
 enum shale_anim_kind {
@@ -349,6 +356,8 @@ struct shale_desktop {
 	bool beside;	     /* shown next to monitor->desk: both are of one workspace */
 	bool drawn;	     /* its windows are visible */
 	struct wlr_box area; /* its part of the screen, or empty: all of it */
+	bool swiped;	     /* it moves with the fingers, shown or not */
+	int slide;	     /* and is so far to the right of its place */
 };
 
 /* One section, from a workspace() line of the config. */
@@ -709,6 +718,7 @@ struct shale_x11_hold {
 
 struct shale_server {
 	struct shale_gestures *gestures;
+	struct shale_workspace_swipe workspace_swipe;
 	struct shale_constraints *constraints;
 	struct shale_text_inputs *text_inputs;
 	struct shale_workspaces *workspaces;
@@ -1099,6 +1109,7 @@ struct shale_toplevel {
 	struct wlr_foreign_toplevel_handle_v1 *foreign_handle;
 	struct wlr_ext_foreign_toplevel_handle_v1 *ext_foreign_handle;
 	struct wlr_scene_tree *scene_tree;
+	struct shale_ipoint place; /* of scene_tree, without the slide of a swipe */
 	struct wlr_scene_tree *content_tree;
 
 	/* A compositor-decoration-free scene used exclusively for portal window
@@ -1354,6 +1365,8 @@ struct shale_desktop *shale_placement_open_blank(struct shale_server *server,
 struct shale_desktop *shale_placement_target(struct shale_server *server, struct shale_desktop *d);
 /* Before a layout: the desktops that m shows side by side get their part of it. */
 void shale_placement_share(struct shale_server *server, struct shale_monitor *m);
+/* Gives a desktop that a swipe pulls in the boxes that it has once it shows. */
+void shale_placement_lay_out(struct shale_server *server, struct shale_desktop *d);
 /* The user is on this monitor and its desktop now: the `last` ones are those from before. */
 void shale_placement_tell_focus(struct shale_server *server);
 /* The ones that had the focus before, or NULL. */
@@ -1575,6 +1588,8 @@ void shale_toplevel_start_hide_animation(struct shale_toplevel *toplevel,
 							     void *user_data),
 					 void *user_data);
 bool shale_toplevel_hiding(struct shale_toplevel *toplevel);
+/* It is drawn, and not only because a swipe shows a part of its workspace. */
+bool shale_toplevel_is_shown(struct shale_toplevel *toplevel);
 void shale_toplevel_finish_animation(struct shale_toplevel *toplevel);
 void shale_toplevel_set_visible(struct shale_toplevel *toplevel, bool visible);
 /* Shows or hides the window in the scene at once, without an animation. */
@@ -1592,11 +1607,22 @@ double shale_animation_progress(const struct shale_animation_state *anim, uint32
 struct shale_animation_state shale_animation_begin(uint32_t tracks, uint32_t duration_ms,
 						   struct shale_curve curve);
 void shale_swipe_move(struct shale_swipe *swipe, double by, uint32_t time);
-/* The fingers let go: `goes` says where to, and it settles there. */
-void shale_swipe_release(struct shale_swipe *swipe, uint32_t time);
+/* The fingers let go: `goes` says where to, and it settles there from now on. `time` is that of the
+ * event: a device can have a clock of its own. */
+void shale_swipe_release(struct shale_swipe *swipe, uint32_t time, uint32_t now);
 /* From 0 to 1, and a little more where it gives. */
 double shale_swipe_progress(const struct shale_swipe *swipe, uint32_t now);
 bool shale_swipe_settles(const struct shale_swipe *swipe, uint32_t now);
+void shale_workspace_swipe_start(struct shale_server *server, bool forward);
+/* The fingers went so far to the right. */
+void shale_workspace_swipe_move(struct shale_server *server, double dx, uint32_t time);
+void shale_workspace_swipe_release(struct shale_server *server, uint32_t time);
+/* All goes back to its place at once: something else decides what the screen shows. */
+void shale_workspace_swipe_stop(struct shale_server *server);
+/* True while it moves by the clock. */
+bool shale_workspace_swipe_tick(struct shale_server *server, uint32_t now);
+/* Before a frame of this output: a window that leaves its screen does not show on the next one. */
+void shale_workspace_swipe_clip(struct shale_output *output);
 double shale_animation_opacity_at(struct shale_animation_state *animation, uint32_t now);
 void shale_animation_kick(struct shale_server *server);
 /* Applies the current layer animation frame now, so input matches it from map on. */
@@ -1753,6 +1779,7 @@ void shale_apply_layout(struct shale_server *server, struct shale_node *n, struc
 /* Every monitor, for a global change. A change of one node or desktop takes the ones below. */
 void shale_tree_relayout(struct shale_server *server);
 void shale_tree_relayout_monitor(struct shale_server *server, struct shale_monitor *m);
+void shale_tree_relayout_desktop(struct shale_server *server, struct shale_desktop *d);
 void shale_tree_relayout_node(struct shale_server *server, struct shale_node *n);
 void shale_scene_restack(struct shale_server *server);
 /* The fullscreen window in front of toplevel on its desktop, or NULL. */
@@ -1849,6 +1876,10 @@ void shale_tiled_move_preview_end(struct shale_server *server);
  * monitor becomes the focused one. */
 void shale_focus_moved_toplevel(struct shale_server *server, struct shale_toplevel *moved);
 struct shale_desktop *shale_desktop_find_by_id(struct shale_server *server, uint32_t id);
+/* The next or the previous one of its screen, or NULL. After the last one, and after NULL, comes
+ * the first one that is not open yet. */
+struct shale_desktop *shale_desktop_neighbour(struct shale_server *server, struct shale_desktop *d,
+					      bool forward);
 struct wlr_box shale_tiled_empty_drop_box(struct wlr_box box, double scale);
 void shale_toplevel_request_attention(struct shale_toplevel *top, const char *reason);
 bool shale_xwayland_wants_focus(struct shale_toplevel *top);
@@ -2166,6 +2197,8 @@ void shale_protocols_release_shortcuts(struct shale_server *server);
 bool shale_gestures_init(struct shale_server *server);
 void shale_gestures_finish(struct shale_server *server);
 void shale_gestures_cancel(struct shale_server *server);
+/* The end of a swipe does not come: the touchpad is gone, or the pointer does something else. */
+void shale_gestures_let_go(struct shale_server *server);
 bool shale_protocols_init(struct shale_server *server);
 void shale_protocols_finish(struct shale_server *server);
 

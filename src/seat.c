@@ -1155,9 +1155,11 @@ void shale_pointer_rebase_if_due(struct shale_server *server) {
 }
 
 void shale_toplevel_set_position(struct shale_toplevel *toplevel, int x, int y) {
-	struct wlr_scene_node *node = &toplevel->scene_tree->node;
-	if (node->x != x || node->y != y) {
-		wlr_scene_node_set_position(node, x, y);
+	const struct shale_desktop *d = shale_toplevel_desktop(toplevel);
+	bool moves = toplevel->place.x != x || toplevel->place.y != y;
+	toplevel->place = (struct shale_ipoint){x, y};
+	wlr_scene_node_set_position(&toplevel->scene_tree->node, x + (d != NULL ? d->slide : 0), y);
+	if (moves) {
 		shale_pointer_geometry_changed(toplevel);
 	}
 }

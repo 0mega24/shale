@@ -536,17 +536,21 @@ static void mark_window(struct shale_server *server, struct shale_toplevel *topl
 }
 
 /* Side by side with another desktop it has a part of the screen, else all of it. */
-static void set_area(struct shale_server *server, struct shale_desktop *d) {
+static void give_area(struct shale_server *server, struct shale_desktop *d, bool shares) {
 	struct shale_box place = place_of(server, d)->area;
 	struct wlr_box area = {0};
-	assert(d->monitor != NULL);
-	if (d->monitor->shares) {
+	if (shares) {
 		area = (struct wlr_box){place.x, place.y, place.width, place.height};
 	}
 	if (memcmp(&area, &d->area, sizeof(area)) != 0) {
 		d->area = area;
 		for_each_window(server, mark_window, d);
 	}
+}
+
+static void set_area(struct shale_server *server, struct shale_desktop *d) {
+	assert(d->monitor != NULL);
+	give_area(server, d, d->monitor->shares);
 }
 
 static void show_desktops(struct shale_server *server) {
@@ -565,6 +569,7 @@ static void show_desktops(struct shale_server *server) {
 			bool moved = d->came_from != d->monitor;
 			set_area(server, d);
 			if (is_visible(server, d) == visible && (moved || d->drawn != visible)) {
+				shale_workspace_swipe_stop(server);
 				d->drawn = visible;
 				d->monitor->rearranged = true;
 				shale_desktop_set_visible(server, d, visible);
@@ -617,6 +622,7 @@ void shale_placement_update(struct shale_server *server) {
 			shale_screen_set_name(&server->model, m->screen, name);
 		}
 	}
+	shale_workspace_swipe_stop(server);
 	/* The windows of a dropped section go to another one. */
 	tell_windows(server);
 	if (!configure(server)) {
@@ -733,6 +739,17 @@ void shale_placement_share(struct shale_server *server, struct shale_monitor *m)
 	for (struct shale_desktop *d = m->desk_head; d != NULL; d = d->next) {
 		set_area(server, d);
 	}
+}
+
+void shale_placement_lay_out(struct shale_server *server, struct shale_desktop *d) {
+	bool shares = false;
+	struct shale_desktop *other;
+	wl_list_for_each(other, &server->sections, line) {
+		shares |= other != d && other->monitor == d->monitor &&
+			  shale_desktop_workspace(server, other) == shale_desktop_workspace(server, d);
+	}
+	give_area(server, d, shares);
+	shale_tree_relayout_desktop(server, d);
 }
 
 struct shale_monitor *shale_placement_focused(struct shale_server *server) {

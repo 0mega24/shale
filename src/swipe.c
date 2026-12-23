@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: BSD-2-Clause
 /* A swipe that something on the screen follows. It gives a progress from 0 to 1, first by the way
- * of the fingers, and from the release on by the clock, with the speed that the fingers had. Each
- * animation that points at it takes that progress in place of its own clock. */
+ * of the fingers, and from the release on by the clock, with the speed that the fingers had. */
 #include <math.h>
 
 #include "shale.h"
@@ -37,7 +36,8 @@ void shale_swipe_move(struct shale_swipe *swipe, double by, uint32_t time) {
 	swipe->time = time;
 }
 
-void shale_swipe_release(struct shale_swipe *swipe, uint32_t time) {
+/* NOLINTNEXTLINE(bugprone-easily-swappable-parameters) */
+void shale_swipe_release(struct shale_swipe *swipe, uint32_t time, uint32_t now) {
 	double from = fingers_progress(swipe);
 	/* Fingers that rested before they let go have no speed. */
 	double speed = time - swipe->time < SPEED_MS ? swipe->speed : 0;
@@ -56,7 +56,7 @@ void shale_swipe_release(struct shale_swipe *swipe, uint32_t time) {
 				    .y2 = 1};
 	swipe->settle =
 	    (struct shale_animation_state){.active = true,
-					   .start_ms = time,
+					   .start_ms = now,
 					   .duration_ms = (uint32_t)fmax(SETTLE_MIN_MS, ms),
 					   .curve = curve};
 }

@@ -59,7 +59,8 @@ static void write_stack(struct shale_server *server, const struct shale_monitor 
 		wl_list_for_each_reverse(node, &server->fx_layers[i]->children, link) {
 			struct shale_toplevel *toplevel = node->data;
 			if (toplevel != NULL && toplevel->scene_tree != NULL &&
-			    node == &toplevel->scene_tree->node && node->enabled &&
+			    node == &toplevel->scene_tree->node &&
+			    shale_toplevel_is_shown(toplevel) &&
 			    !shale_toplevel_hiding(toplevel) &&
 			    shale_monitor_showing(server, toplevel) == m) {
 				text += snprintf(text, STACK_ENTRY, "%u,", toplevel->id);
@@ -166,7 +167,7 @@ bool shale_window_record_read(struct shale_toplevel *toplevel, struct shale_wind
 	}
 	r->identifier = text_or_empty(r->identifier);
 	r->maximized = toplevel->maximized;
-	r->visible = toplevel->scene_tree != NULL && toplevel->scene_tree->node.enabled;
+	r->visible = shale_toplevel_is_shown(toplevel);
 	r->layer = toplevel->layer;
 	r->flags = toplevel->flags;
 	r->private = toplevel->is_private;

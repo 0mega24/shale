@@ -336,6 +336,20 @@ struct wlr_box shale_desktop_layout_rect(struct shale_desktop *d) {
 	return shale_monitor_content_rect(d->monitor);
 }
 
+struct shale_desktop *shale_desktop_neighbour(struct shale_server *server, struct shale_desktop *d,
+					      bool forward) {
+	struct shale_desktop *next = d == NULL ? NULL : forward ? d->next : d->prev;
+	if (next != NULL || !forward || (d != NULL && d->monitor == server->nowhere)) {
+		return next;
+	}
+	for (next = server->nowhere->desk_head; next != NULL; next = next->next) {
+		if (shale_placement_is_unopened(server, next)) {
+			return next;
+		}
+	}
+	return NULL;
+}
+
 struct wlr_box shale_desktop_full_rect(struct shale_desktop *d) {
 	if (d == NULL || d->monitor == NULL) {
 		return (struct wlr_box){0};

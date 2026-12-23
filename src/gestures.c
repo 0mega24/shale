@@ -22,11 +22,14 @@ struct gesture_listener {
  * fit a real touchpad. */
 #define SWIPE_DISTANCE 80
 #define PINCH_CHANGE 0.2
+#define FOLLOW_DISTANCE 10 /* so short that the picture seems to move at once */
+#define FOLLOW_FINGERS 3
 
 enum hold_back {
 	PASSING, /* it is for the window */
-	WAITING, /* a gesture() can take it: the direction is not known yet */
+	WAITING, /* a gesture() or the workspaces can take it: the direction is not known yet */
 	TAKEN,
+	FOLLOWED, /* the workspaces move with the fingers */
 };
 
 /* Targets map to swipe, pinch and hold; listeners follow signal order. From state on it is the
@@ -39,6 +42,7 @@ struct shale_gestures {
 	struct wl_listener pointer_focus;
 	enum hold_back state;
 	unsigned fingers;
+	bool can_follow;
 	double dx, dy, scale, rotation;
 };
 
@@ -90,6 +94,12 @@ void shale_gestures_cancel(struct shale_server *server) {
 	}
 	for (unsigned i = 0; i < 3; i++) {
 		end(&server->gestures->targets[i], shale_now_msec(), true);
+	}
+}
+void shale_gestures_let_go(struct shale_server *server) {
+	if (server->gestures != NULL && server->gestures->state == FOLLOWED) {
+		server->gestures->state = PASSING;
+		shale_workspace_swipe_release(server, shale_now_msec());
 	}
 }
 static void focus_changed(struct wl_listener *listener, void *data) {
@@ -161,8 +171,10 @@ static void hold_back_begin(struct shale_gestures *g, unsigned kind) {
 	for (int i = 0; i < SHALE_GESTURES; i++) {
 		any |= (i >= SHALE_PINCH_IN) == (kind == 1) && is_bound(g, (enum shale_gesture)i);
 	}
+	g->can_follow = kind == 0 && g->fingers == FOLLOW_FINGERS && allowed(g->server) &&
+			shale_config_get_bool(g->server, "gestures.follow", false);
 	g->state = PASSING;
-	if (any && !shale_protocols_shortcuts_inhibited(g->server)) {
+	if ((any || g->can_follow) && !shale_protocols_shortcuts_inhibited(g->server)) {
 		g->state = WAITING;
 		shale_gestures_cancel(g->server);
 	}
@@ -170,7 +182,19 @@ static void hold_back_begin(struct shale_gestures *g, unsigned kind) {
 
 /* The direction is known once the fingers went far enough. */
 static void hold_back_update(struct shale_gestures *g, unsigned kind, uint32_t time) {
-	bool far = fmax(fabs(g->dx), fabs(g->dy)) >= SWIPE_DISTANCE;
+	double way = fmax(fabs(g->dx), fabs(g->dy));
+	if (g->state == WAITING && g->can_follow && way >= FOLLOW_DISTANCE &&
+	    !is_bound(g, direction(g, kind))) {
+		if (way == fabs(g->dy)) {
+			hand_over(&g->targets[kind], time);
+			return;
+		}
+		g->state = FOLLOWED;
+		shale_workspace_swipe_start(g->server, g->dx < 0);
+		shale_workspace_swipe_move(g->server, g->dx, time);
+		return;
+	}
+	bool far = way >= SWIPE_DISTANCE;
 	if (kind == 1) {
 		far = fabs(g->scale - 1) >= PINCH_CHANGE;
 	}
@@ -188,7 +212,9 @@ static void hold_back_update(struct shale_gestures *g, unsigned kind, uint32_t t
 
 /* A short gesture runs nothing. It is for the window when its direction is not bound. */
 static void hold_back_end(struct shale_gestures *g, unsigned kind, uint32_t time) {
-	if (g->state == WAITING && !is_bound(g, direction(g, kind))) {
+	if (g->state == FOLLOWED) {
+		shale_workspace_swipe_release(g->server, time);
+	} else if (g->state == WAITING && !is_bound(g, direction(g, kind))) {
 		hand_over(&g->targets[kind], time);
 	}
 }
@@ -196,6 +222,7 @@ static void hold_back_end(struct shale_gestures *g, unsigned kind, uint32_t time
 /* True when the window does not get this event. The overview has gestures too: one can close it. */
 static bool hold_back(struct shale_gestures *g, unsigned event_kind, void *data) {
 	if (g->server->session_locked || g->server->cursor_mode != SHALE_CURSOR_PASSTHROUGH) {
+		shale_gestures_let_go(g->server);
 		g->state = PASSING;
 		return false;
 	}
@@ -211,6 +238,10 @@ static bool hold_back(struct shale_gestures *g, unsigned event_kind, void *data)
 		return g->state != PASSING;
 	case 1: {
 		const struct wlr_pointer_swipe_update_event *e = data;
+		if (g->state == FOLLOWED) {
+			shale_workspace_swipe_move(g->server, e->dx, e->time_msec);
+			return true;
+		}
 		g->dx += e->dx;
 		g->dy += e->dy;
 		hold_back_update(g, 0, e->time_msec);
