@@ -53,7 +53,7 @@ print(*sorted(w["app_id"] + "@" + w["desktop"]["name"] + "+" * w["visible"] + "*
 	CLIENT_PID=$!
 	rd_client A "$rd_base/2" "$CLIENT_LOG2"
 	CLIENT_PID2=$!
-	"$SHALEC_BIN" node -g sticky=on || fail "reload_desktops: sticky failed"
+	"$SHALEC_BIN" node -g marked=on || fail "reload_desktops: marked failed"
 	rd_client F "$rd_base/3" "$CLIENT_LOG3"
 	CLIENT_PID3=$!
 	"$SHALEC_BIN" node -t floating || fail "reload_desktops: float failed"
@@ -90,8 +90,8 @@ print({w["app_id"]: w["id"] for w in json.load(sys.stdin)}["A"])')
 	"$SHALEC_BIN" node "$A" -d "$rd_base/1" || fail "reload_desktops: move A failed"
 	rd_reload '"4", "5"' '"s1", "s2"'
 	rd_is "windows go to the desktop before" "4: 4 5 / s2 / A@5 F@4+* S@s2+"
-	"$SHALEC_BIN" query -T -n "$A" | grep -q '"flags":\["sticky"\]' ||
-		fail "reload_desktops: A is not sticky any more"
+	"$SHALEC_BIN" query -T -n "$A" | grep -q '"flags":\["marked"\]' ||
+		fail "reload_desktops: A is not marked any more"
 
 	"$SHALEC_BIN" monitor "$rd_base" -a empty || fail "reload_desktops: add empty failed"
 	"$SHALEC_BIN" desktop -f "$rd_base/empty" || fail "reload_desktops: focus empty failed"

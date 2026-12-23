@@ -410,7 +410,7 @@ static bool require_empty_desktop(struct shale_server *server, const struct shal
 	bool empty = d->root == NULL;
 	struct shale_floating_entry *entry;
 	wl_list_for_each(entry, &server->floating.entries, link) {
-		if (entry->desktop == d) {
+		if (entry->desktop == d && entry->visits == 0) {
 			empty = false;
 			break;
 		}
@@ -834,7 +834,7 @@ static struct shale_toplevel *last_floating_toplevel(struct shale_server *server
 						     struct shale_desktop *d) {
 	struct shale_floating_entry *entry;
 	wl_list_for_each_reverse(entry, &server->floating.entries, link) {
-		if (entry->desktop == d && entry->toplevel != NULL &&
+		if (entry->desktop == d && entry->visits == 0 && entry->toplevel != NULL &&
 		    entry->toplevel->node != NULL && !(entry->toplevel->flags & NODE_FLAG_HIDDEN)) {
 			return entry->toplevel;
 		}

@@ -132,6 +132,10 @@ A floating window can lie across outputs or partly outside of them. It belongs t
 output goes and it comes to one of another size, its box is scaled and pulled into view. It gets its old box back at home,
 unless it was moved.
 
+A `sticky` window floats, and is on each desktop that its output shows. It takes the focus on another desktop only from
+the user. While it is fullscreen it stays on its desktop. `sticky=off` leaves it on the desktop where it is, and a state
+with a tile ends sticky.
+
 A receptacle (`-i`, `--split`) is an empty cell for the next window. A void (`desktop --add-void`) stays empty until it is
 focused or removed.
 

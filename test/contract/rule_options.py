@@ -14,6 +14,7 @@ PLACES = [
     ('px and %', 'w', 'state=floating size=320x100%', (480, 40, 320, 680)),
     ('a size larger than the screen', 'w', 'state=floating size=9000x200', (0, 280, 1280, 200)),
     ('an X11 window', 'x', 'state=floating size=640x400', (320, 180, 640, 400)),
+    ('a sticky window', 'w', 'sticky=on size=640x400', (320, 180, 640, 400)),
     ('a window of one fixed size', 'w fixed', 'size=640x400', (540, 305, 200, 150)),
     ('a dialog', 'w child main', 'size=640x400', (320, 180, 640, 400)),
     ('a tiled window', 'w', 'size=640x400', (640, 40, 640, 680)),

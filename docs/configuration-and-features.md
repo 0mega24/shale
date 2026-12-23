@@ -646,7 +646,8 @@ clients, `class` maps to the app ID; Xwayland supplies class and instance.
 | `layer` | `below`, `normal`, `above` | Stacking layer |
 | `above_overview` | boolean | Of a layer surface: above everything but the lock, the open Overview too. The Overview keeps the keys, the pointer and the touches |
 | `follow` | boolean | Follow routed window |
-| `sticky`, `hidden`, `marked`, `urgent`, `center` | boolean | Initial flags/placement behavior |
+| `sticky` | boolean | The window floats, and is on each desktop that its output shows |
+| `hidden`, `marked`, `urgent`, `center` | boolean | Initial flags/placement behavior |
 | `locked` | boolean | The window opens locked: `node -c`, `scratchpad close` and a taskbar do not close it. `node -k` and the window itself still do. `node -g locked=off` unlocks it |
 | `size` | `WIDTHxHEIGHT`, each in px or % | Size with the border when the window starts to float, or as a scratchpad: `800x600`, `50%x80%`. A % is of the section without the bars. A larger size is cut to that room. A window of one fixed size keeps it |
 | `position` | `X,Y`, each in px or % | Place of a window that has no tile, at the same time as `size` and in the same section. `20,40` is from the left and top edge, `-20,-40` from the right and bottom one. A % is a part of the free room: `50%,100%` is in the middle at the bottom. The window stays in the section. It wins over `center` |

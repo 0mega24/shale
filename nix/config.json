@@ -880,7 +880,7 @@
   {
    "key": "sticky",
    "type": "bool",
-   "help": "Initial flags/placement behavior"
+   "help": "The window floats, and is on each desktop that its output shows"
   },
   {
    "key": "locked",
