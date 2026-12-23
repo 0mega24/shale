@@ -899,7 +899,8 @@ static void clamp_desktop_floating_toplevels(struct shale_server *server, struct
 		if (from != NULL && entry->home[0] != '\0' &&
 		    strcmp(entry->home, m->identity) == 0) {
 			unlodge_floating(server, entry, from, m);
-		} else if (from != NULL && from != m && from->output == NULL) {
+		} else if (from != NULL && from != m && from->output == NULL &&
+			   toplevel->node->home.role[0] != '\0') {
 			/* Its desktop merged into one of m. */
 			lodge_floating(server, entry, from, m);
 		} else if (from != m) {
@@ -1341,10 +1342,16 @@ bool shale_desktop_focus(struct shale_server *server, struct shale_desktop *d) {
 }
 
 /* The user chose its monitor: it is no guest any more. */
-static void forget_home(struct shale_desktop *d) {
+static void forget_home(struct shale_server *server, struct shale_desktop *d) {
 	d->guest = false;
 	d->home[0] = '\0';
 	d->home_visible = false;
+	struct shale_floating_entry *entry;
+	wl_list_for_each(entry, &server->floating.entries, link) {
+		if (entry->desktop == d) {
+			entry->home[0] = '\0';
+		}
+	}
 }
 
 bool shale_desktop_move_to_monitor(struct shale_server *server, struct shale_desktop *d,
@@ -1385,7 +1392,7 @@ bool shale_desktop_move_to_monitor(struct shale_server *server, struct shale_des
 	}
 
 	d->monitor = dest;
-	forget_home(d);
+	forget_home(server, d);
 	d->prev = dest->desk_tail;
 	d->next = NULL;
 	if (dest->desk_tail != NULL) {
@@ -1502,8 +1509,8 @@ bool shale_desktop_swap(struct shale_server *server, struct shale_desktop *a,
 	a->monitor = mb;
 	b->monitor = ma;
 	if (ma != mb) {
-		forget_home(a);
-		forget_home(b);
+		forget_home(server, a);
+		forget_home(server, b);
 	}
 	set_desktop_visible(server, a, mb->desk == a);
 	set_desktop_visible(server, b, ma->desk == b);

@@ -191,8 +191,8 @@ monitor it is on is no guest: after zero outputs an output takes its own desktop
 A floating window gets a place on the other monitor, which can be smaller. Its place at home waits in
 its floating entry, from the corner of that monitor, and it goes back there with its desktop unless the
 user moved it meanwhile (`lodge_floating`, `unlodge_floating`, shale-fhom). The centre decides, because a
-client can take another size on the other monitor. A guest that the user moves to a third monitor has its
-home there from then on.
+client can take another size on the other monitor. A guest that the user moves to a third monitor, alone
+or with its desktop, has its home there from then on.
 
 When a monitor with the same identity returns (`shale_monitor_restore_home`), every desktop whose
 `home` is that identity moves back in ring order, and the one with `home_visible` becomes its
