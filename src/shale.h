@@ -597,6 +597,13 @@ struct shale_overview_options {
 	bool reverse;
 };
 
+struct shale_overview_key {
+	xkb_keysym_t keysym; /* without the modifiers */
+	uint32_t modifiers;
+	const char *text; /* what it types with the modifiers, "" for nothing */
+	bool released;
+};
+
 enum shale_overview_phase {
 	SHALE_OVERVIEW_HIDDEN,
 	SHALE_OVERVIEW_OPENING,
@@ -2031,7 +2038,7 @@ bool shale_overview_open_with_options(struct shale_server *server,
 				      size_t errlen);
 void shale_overview_close(struct shale_server *server);
 void shale_overview_abort(struct shale_server *server);
-bool shale_overview_handle_key(struct shale_server *server, xkb_keysym_t keysym, bool released);
+bool shale_overview_handle_key(struct shale_server *server, const struct shale_overview_key *key);
 bool shale_overview_handle_motion(struct shale_server *server);
 bool shale_overview_handle_button(struct shale_server *server, uint32_t button, bool pressed);
 bool shale_overview_tick(struct shale_server *server, uint32_t now);

@@ -142,7 +142,7 @@ A box is `{"x","y","width","height"}` in the logical pixels of the whole layout.
 |---|---|
 | `mode` | `expose` or `switch` |
 | `filter` | which windows it takes: `all-desktops`, `current-desktop` or `current-app` |
-| `search` | the text of `overview search`, `""` for none |
+| `search` | the text that was typed or came with `overview search`, `""` for none |
 | `selected` | the window that Enter takes. `null` when the search finds none |
 
 ## Rules for a client
