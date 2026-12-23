@@ -27,8 +27,8 @@ same lifetime or precedence.
 | Scoped configuration | `config_for()` or `config -m/-d` | Desktop → monitor → role → global lookup where a desktop context exists |
 | Window/layer rules | `rule()` or `shalec rule ...` | Override placement, state, flags, and effects for matching surfaces |
 | Animation profiles | `profile()` | Named per-kind track definitions selected by config, rules, or layer namespace |
-| Output profiles | `monitor()` or identity-targeted IPC | EDID-identity keyed; reapplied on reload or reconnect |
-| Bindings | `bind()` or `wm --bind` | Lua-owned bindings are replaced on reload; IPC-owned bindings survive it |
+| Output profiles | `monitor()` or identity-targeted IPC | EDID-identity keyed; a changed field applies on reload, all of them on reconnect |
+| Bindings | `bind()` or `wm --bind` | A reload replaces the ones that changed in the file; IPC-owned bindings survive it |
 | Session policy | `autostart()`, `idle()`, `role()`, `group()` | Autostart runs once; idle, roles, and groups are rebuilt from Lua policy; IPC-owned roles and groups survive |
 
 For effect and layout settings consumed in a desktop context, lookup is:
@@ -87,12 +87,12 @@ and the standard Lua libraries are open, so a configuration may use normal Lua
 control flow and `require()` sibling modules. Evaluation is protected by
 `lua_pcall`. An evaluation that runs longer than 2 s stops with a runtime error.
 
-`SIGUSR1` reloads only the user path. It replaces Lua-owned configs, rules, bindings, profiles,
-monitor profiles, roles, groups, and idle entries. A config key that `init.lua` no longer sets
-returns to its built-in default. Direct IPC-owned configs, rules, bindings, roles, and groups
-survive a reload; a restart drops them, and `wm -r` drops the first three. A Lua write to a key,
-role, or group takes it over from IPC. `autostart()` entries run only on initial startup. The next section lists what a reload does to
-the live session.
+`SIGUSR1` reloads only the user path. It compares the file with what the last load applied, and applies
+only what changed: a save without a change does nothing. A config key that `init.lua` no longer sets
+returns to its built-in default. What was set over IPC stays, also for a key that the file sets, until its
+line in the file changes. A restart drops it, and `wm -r` drops configs, rules and bindings, those of the file
+too; the next reload sets the ones of the file again. `autostart()` runs only at startup: a new entry
+in a reload does not run. The next section lists what a reload does to the live session.
 
 An error costs only the item it is in. This is the same at startup and on a reload:
 
@@ -155,7 +155,7 @@ broken files are reported, once each, also when a `pcall` takes them:
 
 "At once" means that open windows and running clients show the new value after the reload. "Next use" means
 that a reload stores the value and the next action of that kind reads it. A key that `init.lua` no longer sets
-goes to its default in the same way.
+goes to its default in the same way. A line that is the same as before does nothing.
 
 | Setting | Effect of a reload |
 | --- | --- |
@@ -172,9 +172,9 @@ goes to its default in the same way.
 | `rule()` `opacity`, `corner`, `blur*`, `dim_inactive`, `animation*` | At once, also over IPC |
 | `rule()` `border` | At once, also over IPC; a tiled window keeps its place and its content gets the room of the border |
 | `rule()` state, desktop, flags and the other options | Next window |
-| `role()`, `group()` | At once |
-| `idle()` | At once. The idle time starts again, and a dimmed or dark screen lights up (shale-zv2) |
-| `bind()`, `bindings.*` | Next key press |
+| `role()`, `group()` | At once. One changed line sets all roles and groups of the file again |
+| `idle()` | At once. The idle time starts again, and a dimmed or dark screen lights up |
+| `bind()`, `bindings.*` | Next key press. A changed or dropped bind ends the chain, the key table or the held repeat that uses it |
 | `overview.*` | Next open; an open overview stays and takes new gaps and colors at once |
 | `preview.max_fps` | At once |
 | `easymotion.*` | Next open; labels that are shown stay as they are |
@@ -186,7 +186,7 @@ goes to its default in the same way.
 | `idle.dim_color`, `idle.fade_duration_ms`, `idle.power_fade_duration_ms` | Next dim or power off (the last one from the code) |
 | `render.allow_tearing`, `session.vt_switching` | Next frame or key press (from the code; not tested on hardware) |
 | `xwayland.enabled` | At once for new programs; X11 programs that run stay |
-| `autostart()` | Only at startup; a new entry does not run (shale-o2v) |
+| `autostart()` | Only at startup; a new entry does not run |
 
 A changed `desktop` list replaces the desktops of that output, matched by name: a new name gets an empty desktop, and
 a desktop that is not in the list goes, also one that IPC added. Its windows move to the desktop before it, or to the
@@ -195,15 +195,15 @@ Desktops that an unplugged output left here stay. An output that is unplugged at
 comes back.
 
 What stays through a reload: windows with their tree, state, focus and stacking order, the focus history, marks
-and preselections, scratchpads, an open overview or EasyMotion, a window drag, and configs, rules, binds,
-roles and groups that were set over IPC.
+and preselections, scratchpads, an open overview or EasyMotion, a window drag, a started key chain, a locked
+key table, a held repeat, the elapsed idle time, and all that was set over IPC: configs, rules, binds, roles,
+groups, and the scale, name and other settings of an output.
 
 What a reload loses:
 
-- an output scale or name that was set over IPC, if `monitor()` sets it too (shale-pma);
-- the IPC value of a key that the file sets; it does not come back when the line is dropped;
-- a started key chain, a locked key table and a held repeat (shale-78s);
-- the elapsed idle time (shale-zv2).
+- the IPC value of a line that changed in the file; it does not come back when the line is dropped;
+- that a command removed a rule, a role or a group of the file, when another `rule()`, or another `role()` or
+  `group()`, changed.
 
 If a reload sets the animation durations to 0 while a window opens or moves, the window can stay drawn at its old
 place until it moves again (shale-neu).

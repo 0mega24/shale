@@ -98,7 +98,7 @@ static int run_require(lua_State *L, struct shale_lua_pending *pending) {
 /* The text that the module had in the live config, or NULL. */
 static const struct lua_module *live_module(struct shale_lua_pending *pending, const char *name) {
 	const struct lua_module *m;
-	wl_list_for_each(m, &pending->server->lua_modules, link) {
+	wl_list_for_each(m, &pending->live->modules, link) {
 		if (strcmp(m->name, name) == 0) {
 			return m;
 		}

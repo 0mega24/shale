@@ -114,7 +114,6 @@ static void setup_server(struct shale_server *server) {
 	shale_monitor_profile_store_init(server);
 	shale_workspace_group_store_init(server);
 	wl_list_init(&server->autostart_commands);
-	wl_list_init(&server->lua_modules);
 	shale_rule_init(server);
 	shale_bindings_init(server);
 	shale_scratchpad_init(server);
@@ -1625,10 +1624,9 @@ static void test_refused_outputs_leave_the_store(void) {
 	struct wlr_output wlr_output = {
 	    .name = "DP-1", .make = "D", .model = "E", .serial = "F", .enabled = true};
 	struct shale_output output = {.server = &server, .wlr_output = &wlr_output};
+	write_init_lua("monitor(\"D:E:F\", {pos={5, 0}})\n");
+	CHECK(shale_lua_reload(&server));
 	wl_list_insert(&server.outputs, &output.link);
-	shale_monitor_profile_add(
-	    &server, "D:E:F",
-	    &(struct shale_monitor_profile_value){.field = MON_PROFILE_POS, .x = 5});
 
 	write_init_lua("monitor(\"D:E:F\", {enabled=false, pos={9, 0}, name=\"new\"})\n"
 		       "monitor(\"G:H:I\", {pos={9, 0}})\nbind(\"super+a\", \"true\")\n");
@@ -1662,7 +1660,11 @@ static void connect_monitor(struct shale_server *server, struct fake_monitor *fa
 	    .wlr_output =
 		{.name = "DP-1", .make = "D", .model = "E", .serial = serial, .enabled = true},
 	    .output = {.server = server, .wlr_output = &fake->wlr_output},
-	    .monitor = {.server = server, .id = 1, .name = "desk", .output = &fake->output},
+	    .monitor = {.server = server,
+			.id = 1,
+			.name = "desk",
+			.identity = "D:E:F",
+			.output = &fake->output},
 	};
 	fake->output.monitor = &fake->monitor;
 	wl_list_insert(&server->outputs, &fake->output.link);
@@ -1970,6 +1972,60 @@ static void test_random_reloads(void) {
 	}
 }
 
+/* A reload applies differences. After any change of the file the config is the one of a new start.
+ */
+static void test_reload_ends_as_a_start(void) {
+	static const char *const items[] = {
+	    "bind(\"super+%u\", \"echo %u\")\n",
+	    "bind(\"super+%u\", \"true\", {repeat_delay_ms=%u})\n",
+	    "rule(\"r%u\", {corner=%u, opacity=0.5, state=\"tiled\"})\n",
+	    "config(\"window_gap\", %u + %u)\n",
+	    "config(\"border_width\", %u + %u)\n",
+	    "config_for(\"A:B:%u\", \"border_width\", %u)\n",
+	    "monitor(\"A:B:%u\", {pos={%u, 0}})\n",
+	    "profile(\"p%u\", {open={duration_ms=%u}})\n",
+	    "role(\"o%u\", {identity=\"A:B:\" .. %u})\n",
+	    "group(\"g%u\", {o1=\"%u\", o2=\"1\"})\n",
+	    "idle({{timeout_ms=%u + %u, action=\"dim\"}})\n",
+	};
+	random_state = 2654435761U;
+	struct shale_server server;
+	setup_server(&server);
+	int compared = 0;
+	for (int load = 0; load < 400; load++) {
+		char text[2048] = "bind(\"super+x\", \"true\")\n";
+		for (uint32_t i = random_below(10); i > 0; i--) {
+			size_t used = strlen(text);
+#pragma GCC diagnostic push
+#pragma GCC diagnostic ignored "-Wformat-nonliteral"
+			snprintf(text + used, sizeof(text) - used,
+				 items[random_below(sizeof(items) / sizeof(items[0]))],
+				 random_below(RANDOM_MODULES), random_below(4));
+#pragma GCC diagnostic pop
+		}
+		write_init_lua(text);
+		if (!shale_lua_reload(&server)) {
+			continue; /* two monitors with one role: the live one stays */
+		}
+		struct shale_server fresh;
+		setup_server(&fresh);
+		shale_lua_init(&fresh);
+		char *want = live_config(&fresh);
+		char *got = live_config(&server);
+		if (strcmp(want, got) != 0) {
+			fprintf(stderr, "FAIL load %d:\n%s--- want\n%s--- got\n%s", load, text,
+				want, got);
+			failures++;
+		}
+		compared++;
+		free(want);
+		free(got);
+		teardown_server(&fresh);
+	}
+	CHECK(compared > 200);
+	teardown_server(&server);
+}
+
 /* A refused output commit costs the output settings only: all else is as without the monitor()
  * call, at startup and in a reload. */
 static void test_refused_outputs_change_nothing_else(void) {
@@ -2204,6 +2260,7 @@ int main(void) {
 	test_refused_outputs_change_nothing_else();
 	test_reload_without_a_bind_adds_builtin();
 	test_random_reloads();
+	test_reload_ends_as_a_start();
 	test_error_list_is_capped();
 	test_profile_extends_each_builtin();
 	test_profile_startup_reload_lifecycle();

@@ -30,8 +30,9 @@ void shale_lua_stage_link(struct wl_list *list, const void *obj, size_t size) {
 	wl_list_insert(list->prev, link);
 }
 
-static void pending_init(struct shale_lua_pending *pending, struct shale_server *server) {
-	*pending = (struct shale_lua_pending){.server = server};
+static struct shale_lua_pending *pending_create(struct shale_server *server) {
+	struct shale_lua_pending *pending = shale_xcalloc(1, sizeof(*pending));
+	pending->server = server;
 	wl_list_init(&pending->keeps);
 	wl_list_init(&pending->binds);
 	wl_list_init(&pending->rules);
@@ -43,6 +44,17 @@ static void pending_init(struct shale_lua_pending *pending, struct shale_server 
 	wl_list_init(&pending->groups);
 	wl_list_init(&pending->idles);
 	wl_list_init(&pending->modules);
+	return pending;
+}
+
+/* The items of a new load, beside those that the last one applied: none before the first. */
+static struct shale_lua_pending *start_load(struct shale_server *server) {
+	if (server->lua_applied == NULL) {
+		server->lua_applied = pending_create(server);
+	}
+	struct shale_lua_pending *pending = pending_create(server);
+	pending->live = server->lua_applied;
+	return pending;
 }
 
 /* Frees the items of the module; -1 is all of them. */
@@ -74,7 +86,19 @@ void shale_lua_drop_module(struct shale_lua_pending *pending, int module) {
 	shale_lua_drop_items(&pending->modules, module);
 }
 
-static void pending_free(struct shale_lua_pending *pending) { shale_lua_drop_module(pending, -1); }
+static void pending_destroy(struct shale_lua_pending *pending) {
+	shale_lua_drop_module(pending, -1);
+	free(pending);
+}
+
+static void apply(struct shale_lua_pending *pending) {
+	struct shale_server *server = pending->server;
+	shale_lua_apply_pending(pending);
+	shale_lua_drop_items(&pending->keeps, -1);
+	pending->live = NULL;
+	pending_destroy(server->lua_applied);
+	server->lua_applied = pending;
+}
 
 void shale_lua_keep_later(struct shale_lua_pending *pending, const char *scope, keep_fn fn,
 			  const char *name) {
@@ -225,38 +249,47 @@ void shale_lua_init(struct shale_server *server) {
 	char user_path[PATH_MAX];
 	resolve_init_lua_path(user_path, sizeof(user_path));
 
-	struct shale_lua_pending pending;
-	pending_init(&pending, server);
-	pending.startup = true;
-	enum lua_load_result result = shale_lua_load_and_run(&pending, user_path);
+	struct shale_lua_pending *pending = start_load(server);
+	pending->startup = true;
+	enum lua_load_result result = shale_lua_load_and_run(pending, user_path);
 	if (result == LUA_LOAD_MISSING) {
-		result = shale_lua_load_and_run(&pending, "/etc/xdg/shale/init.lua");
+		result = shale_lua_load_and_run(pending, "/etc/xdg/shale/init.lua");
 	}
 	if (result == LUA_LOAD_FATAL) {
-		pending_free(&pending);
-		pending_init(&pending, server);
+		pending_destroy(pending);
+		pending = start_load(server);
 	}
-	shale_lua_apply_pending(&pending);
-	pending_free(&pending);
+	apply(pending);
 	server->config_loads++;
 	shale_events_mark(server, SHALE_EVENTS_SESSION);
 }
 
 void shale_lua_finish(struct shale_server *server) {
-	shale_lua_drop_items(&server->lua_modules, -1);
+	if (server->lua_applied != NULL) {
+		pending_destroy(server->lua_applied);
+		server->lua_applied = NULL;
+	}
+}
+
+void shale_lua_forget(struct shale_server *server) {
+	if (server->lua_applied != NULL) {
+		shale_lua_drop_items(&server->lua_applied->binds, -1);
+		shale_lua_drop_items(&server->lua_applied->rules, -1);
+		shale_lua_drop_items(&server->lua_applied->configs, -1);
+	}
 }
 
 bool shale_lua_reload(struct shale_server *server) {
 	char path[PATH_MAX];
 	resolve_init_lua_path(path, sizeof(path));
 
-	struct shale_lua_pending pending;
-	pending_init(&pending, server);
-	enum lua_load_result result = shale_lua_load_and_run(&pending, path);
+	struct shale_lua_pending *pending = start_load(server);
+	enum lua_load_result result = shale_lua_load_and_run(pending, path);
 	if (result == LUA_LOAD_OK) {
-		shale_lua_apply_pending(&pending);
+		apply(pending);
+	} else {
+		pending_destroy(pending);
 	}
-	pending_free(&pending);
 	if (result == LUA_LOAD_MISSING) {
 		return true; /* nothing to reload; not an error */
 	}
@@ -278,17 +311,15 @@ int shale_lua_check(const char *path) {
 	wl_list_init(&server.outputs);
 	wl_list_init(&server.ipc.connections);
 	wl_list_init(&server.hkd.bindings);
-	wl_list_init(&server.lua_modules);
 	shale_config_init(&server);
 	shale_anim_profile_store_init(&server);
 	shale_monitor_profile_store_init(&server);
 	shale_workspace_group_store_init(&server);
 	shale_rule_init(&server);
 
-	struct shale_lua_pending pending;
-	pending_init(&pending, &server);
-	pending.check = true;
-	pending.startup = true; /* an error in one setup() does not hide the next ones */
+	struct shale_lua_pending *pending = start_load(&server);
+	pending->check = true;
+	pending->startup = true; /* an error in one setup() does not hide the next ones */
 	char file[PATH_MAX];
 	struct stat st;
 	if (path == NULL) {
@@ -298,17 +329,18 @@ int shale_lua_check(const char *path) {
 	} else {
 		snprintf(file, sizeof(file), "%s", path);
 	}
-	enum lua_load_result result = shale_lua_load_and_run(&pending, file);
+	enum lua_load_result result = shale_lua_load_and_run(pending, file);
 	if (result == LUA_LOAD_MISSING && path == NULL) {
-		result = shale_lua_load_and_run(&pending, "/etc/xdg/shale/init.lua");
+		result = shale_lua_load_and_run(pending, "/etc/xdg/shale/init.lua");
 	}
 	if (result == LUA_LOAD_MISSING) {
 		char err[PATH_MAX + 64];
 		snprintf(err, sizeof(err), "cannot read %s", file);
-		shale_lua_report_error(&pending, err);
+		shale_lua_report_error(pending, err);
 	} else if (result != LUA_LOAD_FATAL) {
-		shale_lua_resolve_pending(&pending);
+		shale_lua_resolve_pending(pending);
 	}
-	pending_free(&pending);
+	pending_destroy(pending);
+	shale_lua_finish(&server);
 	return server.config_errors.count > 0 ? 1 : 0;
 }

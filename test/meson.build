@@ -551,6 +551,7 @@ if wayland_client.found()
     contract_tests += {'name': 'stream_commands', 'prog': 'contract/stream_commands.py', 'bins': ['WAYLAND_CLIENT_BIN']}
     contract_tests += {'name': 'stream_example', 'prog': 'contract/stream_example.py', 'bins': ['WAYLAND_CLIENT_BIN']}
     contract_tests += {'name': 'stream_session', 'prog': 'contract/stream_session.py', 'bins': ['WAYLAND_CLIENT_BIN', 'INPUT_DRIVER_BIN']}
+    contract_tests += {'name': 'calm_reload', 'prog': 'contract/calm_reload.py', 'bins': ['INPUT_DRIVER_BIN']}
     foreach seed : range(1, 9)
       contract_tests += {'name': 'stream_clients_@0@'.format(seed), 'prog': 'contract/stream_clients.py',
                          'args': [seed.to_string()], 'bins': ['WAYLAND_CLIENT_BIN'],

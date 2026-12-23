@@ -938,11 +938,11 @@ monitor("DEL:U2720Q:ABC123", {
 ```
 
 `scale` is an integer number, `transform` uses the values documented for the
-IPC flag, and `enabled` is a Lua boolean. Invalid values reject the whole Lua
-evaluation. A backend-rejected live output state fails reload and retains the
-previous profile store. Output fields omitted by a later reload are not reset;
+IPC flag, and `enabled` is a Lua boolean. An invalid value costs only its field. When the backend
+refuses the output state, the outputs keep their settings and the rest of the file applies.
+Output fields omitted by a later reload are not reset;
 set the desired replacement explicitly. A live IPC or output-management change
-overrides a persistent profile until the next reload or reconnect.
+overrides a persistent profile until its line in the file changes or the monitor reconnects.
 
 **What "resets to default" on a genuinely new monitor.** An identity never
 seen before gets shale's existing bootstrap behavior: default desktop

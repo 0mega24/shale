@@ -97,6 +97,54 @@ shale_monitor_profile_find(struct shale_server *server, const char *identity,
 	return found;
 }
 
+bool shale_monitor_profile_value_same(const struct shale_monitor_profile_value *a,
+				      const struct shale_monitor_profile_value *b) {
+	bool same = a->field == b->field && a->x == b->x && a->y == b->y && a->width == b->width &&
+		    a->height == b->height && a->refresh_mhz == b->refresh_mhz &&
+		    a->scale == b->scale && a->transform == b->transform &&
+		    a->enabled == b->enabled && a->name_count == b->name_count &&
+		    strcmp(a->str, b->str) == 0 && strcmp(a->key, b->key) == 0 &&
+		    strcmp(a->value, b->value) == 0;
+	for (int i = 0; same && i < a->name_count; i++) {
+		same = strcmp(a->names[i], b->names[i]) == 0;
+	}
+	return same;
+}
+
+bool shale_monitor_profile_value_config(const struct shale_monitor_profile_value *v,
+					struct shale_output_config *config) {
+	switch (v->field) {
+	case MON_PROFILE_POS:
+		config->has_position = true;
+		config->x = v->x;
+		config->y = v->y;
+		return true;
+	case MON_PROFILE_MODE:
+		config->has_mode = true;
+		config->width = v->width;
+		config->height = v->height;
+		config->refresh_mhz = v->refresh_mhz;
+		return true;
+	case MON_PROFILE_SCALE:
+		config->has_scale = true;
+		config->scale = v->scale;
+		return true;
+	case MON_PROFILE_TRANSFORM:
+		config->has_transform = true;
+		config->transform = v->transform;
+		return true;
+	case MON_PROFILE_ENABLED:
+		config->has_enabled = true;
+		config->enabled = v->enabled;
+		return true;
+	case MON_PROFILE_DESKTOPS:
+	case MON_PROFILE_NAME:
+	case MON_PROFILE_CONFIG:
+		break;
+	}
+	return false;
+}
+
 bool shale_monitor_profile_output_config(struct shale_server *server, struct shale_output *output,
 					 struct shale_output_config *config) {
 	memset(config, 0, sizeof(*config));
@@ -106,33 +154,7 @@ bool shale_monitor_profile_output_config(struct shale_server *server, struct sha
 	}
 	struct shale_monitor_profile_action *a;
 	wl_list_for_each(a, &p->actions, link) {
-		switch (a->v.field) {
-		case MON_PROFILE_POS:
-			config->has_position = true;
-			config->x = a->v.x;
-			config->y = a->v.y;
-			break;
-		case MON_PROFILE_MODE:
-			config->has_mode = true;
-			config->width = a->v.width;
-			config->height = a->v.height;
-			config->refresh_mhz = a->v.refresh_mhz;
-			break;
-		case MON_PROFILE_SCALE:
-			config->has_scale = true;
-			config->scale = a->v.scale;
-			break;
-		case MON_PROFILE_TRANSFORM:
-			config->has_transform = true;
-			config->transform = a->v.transform;
-			break;
-		case MON_PROFILE_ENABLED:
-			config->has_enabled = true;
-			config->enabled = a->v.enabled;
-			break;
-		default:
-			break;
-		}
+		shale_monitor_profile_value_config(&a->v, config);
 	}
 	return true;
 }
@@ -224,15 +246,6 @@ void shale_monitor_profile_forget_desktops(struct shale_server *server, const ch
 	}
 }
 
-static bool same_names(const struct shale_monitor_profile_value *a,
-		       const struct shale_monitor_profile_value *b) {
-	bool same = a->name_count == b->name_count;
-	for (int i = 0; same && i < a->name_count; i++) {
-		same = strcmp(a->names[i], b->names[i]) == 0;
-	}
-	return same;
-}
-
 void shale_monitor_profile_apply_desktops(struct shale_server *server, struct shale_monitor *m) {
 	const struct shale_monitor_profile_value *v = shale_monitor_profile_find(
 	    server, m->identity,
@@ -245,7 +258,7 @@ void shale_monitor_profile_apply_desktops(struct shale_server *server, struct sh
 		a = shale_xcalloc(1, sizeof(*a));
 		snprintf(a->identity, sizeof(a->identity), "%s", m->identity);
 		wl_list_insert(&server->applied_desktops, &a->link);
-	} else if (same_names(&a->v, v)) {
+	} else if (shale_monitor_profile_value_same(&a->v, v)) {
 		return;
 	}
 	a->v = *v;
