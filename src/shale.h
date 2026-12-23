@@ -653,6 +653,10 @@ struct shale_perf_stats {
 	 * padding is added by the renderer. */
 	uint64_t damage_px;
 
+	/* New content of a window for its Overview card: the card was built again, or its window
+	 * came with another texture. Most frames need neither. */
+	uint64_t card_rebuilds, card_textures;
+
 	uint64_t commit_ns_total;
 	uint64_t commit_ns_max;
 	uint64_t window_start_ns;
@@ -980,6 +984,7 @@ struct shale_output_config {
 	bool enabled;
 	bool has_position;
 	int x, y;
+	bool auto_position; /* next to the other outputs, as a new one */
 };
 
 /* wp_fractional_scale_v1 tells clients the scale in 1/120 steps, so
@@ -1367,6 +1372,11 @@ bool shale_monitor_profile_value_same(const struct shale_monitor_profile_value *
 				      const struct shale_monitor_profile_value *b);
 /* Sets the field in config. Returns false for one that is no setting of the output itself. */
 bool shale_monitor_profile_value_config(const struct shale_monitor_profile_value *v,
+					struct shale_output_config *config);
+/* Sets the field in config to what a new output has. Returns false when the output does not have
+ * the value v that the file gave it: then a command set another one, and that stays. */
+bool shale_monitor_profile_start_config(struct shale_output *output,
+					const struct shale_monitor_profile_value *v,
 					struct shale_output_config *config);
 void shale_monitor_profile_add(struct shale_server *server, const char *identity,
 			       const struct shale_monitor_profile_value *value);

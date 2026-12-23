@@ -63,9 +63,15 @@ with Session(CONFIG, WLR_HEADLESS_OUTPUTS='2') as session:
     overview('open')
     for name in HIDDEN:
         frame(name, 'its card is shown')
+    def built():
+        perf = session.query('--perf')
+        return perf['card_rebuilds'], perf['card_textures']
+    draws(2)
+    cards = built()
     for act in draws, flips:
         took = seconds(FPS, act)
         assert took > .9 * (FPS - 1) / FPS, f'{FPS} frames in {took:.2f} s, for {FPS} in a second'
+    assert built() == cards, 'new content of the same size builds the card or its texture again'
     overview('close')
     asleep('after the Overview closed')
 

@@ -98,6 +98,19 @@ int main(void) {
 			failures++;
 		}
 	}
+	/* A mode that the file drops: the preferred one again, unless a command set another. */
+	output.width = 1920;
+	output.height = 1080;
+	struct shale_monitor_profile_value file = {
+	    .field = MON_PROFILE_MODE, .width = 1920, .height = 1080};
+	struct shale_output_config start = {0};
+	bool back = shale_monitor_profile_start_config(&wrapper, &file, &start) && start.has_mode &&
+		    start.width == 2560 && start.refresh_mhz == 59951;
+	file.width = 1280;
+	if (!back || shale_monitor_profile_start_config(&wrapper, &file, &start)) {
+		fprintf(stderr, "output modes: a dropped mode failed\n");
+		failures++;
+	}
 	for (size_t i = 0; i < mode_count; i++) {
 		wl_list_remove(&modes[i].link);
 	}
