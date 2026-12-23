@@ -26,7 +26,8 @@ monitor("DEL:U2720Q:ABC123", {
   ["pos"] = {
     0,
     -1440
-  }
+  },
+  ["scale"] = 1.5
 })
 role("primary", {
   ["identity"] = "DEL:U2720Q:ABC123"

@@ -239,8 +239,8 @@ An output positioned overlapping a larger one becomes a region mirror of it
 `--pos` moves it like any monitor.
 
 Mode, scale, transform, enabled state, and position flags in one command are
-validated and committed together. Scale remains restricted to whole numbers
-greater than or equal to 1 for `0.1.0`. Disabling the last enabled output is
+validated and committed together. Scale is a number from
+0.5 to 8, also a fraction such as 1.5. Disabling the last enabled output is
 rejected. A disabled physical output can be targeted for re-enabling by its
 connector or `<MAKE>:<MODEL>:<SERIAL>` identity; relative selectors name only
 enabled logical monitors. `--enabled false` must be issued alone; it cannot be

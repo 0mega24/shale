@@ -14,6 +14,11 @@ let
       inherit description;
     };
 
+  # Whole numbers are an `int` in shale; its parser refuses more than INT_MAX.
+  intMax = 2147483647;
+  count = types.ints.between 0 intMax;
+  coordinate = types.ints.between (-intMax) intMax;
+
   color = types.strMatching "#[0-9A-Fa-f]{6}([0-9A-Fa-f]{2})?";
   typeOf =
     s:
@@ -24,8 +29,7 @@ let
     {
       inherit (types) bool;
       bool_auto = types.either types.bool (types.enum [ "auto" ]);
-      int =
-        if s ? range then types.ints.between (builtins.floor low) (builtins.floor high) else types.ints.u32;
+      int = if s ? range then types.ints.between (builtins.floor low) (builtins.floor high) else count;
       double = if s ? range then types.numbers.between low high else types.number;
       cursor_size = types.ints.between 8 256;
       accel_profile = types.enum [
@@ -89,8 +93,8 @@ let
       description = "Shell command.";
     };
     repeats = optional types.bool "Whether the binding repeats while the key is held.";
-    repeat_delay_ms = optional types.ints.unsigned "Delay before the first repeat; 0 turns repeat off.";
-    repeat_interval_ms = optional types.ints.unsigned "Time between two repeats.";
+    repeat_delay_ms = optional count "Delay before the first repeat; 0 turns repeat off.";
+    repeat_interval_ms = optional count "Time between two repeats.";
   };
 
   rule = fields (
@@ -107,12 +111,13 @@ let
   monitor = fields {
     name = optional types.str "Name of the output for the rest of the config.";
     mode = optional types.str "`WIDTHxHEIGHT` or `WIDTHxHEIGHT@RATE`.";
-    pos = optional (types.addCheck (types.listOf types.int) (
+    pos = optional (types.addCheck (types.listOf coordinate) (
       l: lib.length l == 2
     )) "`[ x y ]` in the layout.";
-    scale = optional types.ints.positive "Whole number.";
+    scale = optional (types.numbers.between 0.5 8) "Scale, also a fraction such as 1.5.";
     transform = optional (types.enum [
       "normal"
+      "0"
       "90"
       "180"
       "270"
@@ -122,7 +127,7 @@ let
       "flipped-270"
     ]) "Rotation.";
     enabled = optional types.bool "Whether the output is on.";
-    desktop = optional (types.listOf types.str) "Desktops of the output, in this order.";
+    desktop = optional (types.nonEmptyListOf types.str) "Desktops of the output, in this order.";
   };
 
   role = fields {
@@ -140,7 +145,7 @@ let
 
   idle = fields {
     timeout_ms = mkOption {
-      type = types.ints.unsigned;
+      type = count;
       description = "Time without input.";
     };
     action = mkOption {
@@ -151,12 +156,12 @@ let
   };
 
   animation = fields {
-    duration_ms = optional types.ints.unsigned "Length.";
+    duration_ms = optional count "Length.";
     opacity_from = optional types.number "Opacity at the start.";
     opacity_to = optional types.number "Opacity at the end.";
     scale_from = optional types.number "Scale at the start.";
-    offset_dx = optional types.number "Horizontal offset at the start.";
-    offset_dy = optional types.number "Vertical offset at the start.";
+    offset_dx = optional coordinate "Horizontal offset at the start, in pixels.";
+    offset_dy = optional coordinate "Vertical offset at the start, in pixels.";
     curve = optional types.str "`linear`, `ease-out` or `cubic-bezier(x1,y1,x2,y2)`.";
     tracks = optional (types.listOf (
       types.enum [
@@ -213,6 +218,7 @@ in
       "DEL:U2720Q:ABC123" = {
         name = "desk";
         mode = "2560x1440@144";
+        scale = 1.5;
       };
     } "`monitor()`: outputs by identity (`MAKE:MODEL:SERIAL`).";
     roles = set role { primary.identity = "DEL:U2720Q:ABC123"; } "`role()`: roles of monitors.";
