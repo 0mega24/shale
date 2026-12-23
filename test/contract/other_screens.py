@@ -1,11 +1,12 @@
 #!/usr/bin/env python3
 """What happens on one screen draws no frame on the others (shale-uhce.3), and an animation goes on when a step
-changes no pixel."""
+changes no pixel. A window is told its size when it has to change it, and only then."""
 import sys
 import time
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]/'support'))
+sys.path[:0] = [str(Path(__file__).resolve().parents[1]/'support'), str(Path(__file__).resolve().parents[1])]
+from desktop_session import capture  # noqa: E402
 from session import HANG, Session  # noqa: E402
 
 RULES = ''.join(f'rule("{screen}{i}", {{desktop = "{screen}"}})\n' for screen in 'abc' for i in range(5))
@@ -76,6 +77,40 @@ with Session('config("blur.enabled", true)\nconfig("opacity.default", 0.9)\n' + 
         wrong.append(f'Escape in the overview: the screens draw {drawn} frames, not one each')
     assert not wrong, '\n'.join(wrong)
     client.kill()
+
+# A window that left the size that it was told, by itself, is told again when shale wants that size (#412).
+AGAIN = {  # the state of the window, and what gives it its size back
+    'a floating window': ('floating', ['node w -v LEFT UP', 'node w -z right WIDTH 0', 'node w -z bottom 0 HEIGHT']),
+    'a tile, in a layout with the same tile': ('tiled', ['desktop -l monocle']),
+    'a tile that floats in the same box': ('tiled', ['node w -t floating']),
+    'in the scratchpad': ('scratch', ['scratchpad toggle w', 'scratchpad toggle w']),
+}
+FULL = 'config("borderless_monocle", false)\nconfig("floating.width_ratio", 1)\nconfig("floating.height_ratio", 1)\n'
+for case, (state, back) in AGAIN.items():
+    with Session(FULL + f'rule("w", {{state = "{state}"}})\n') as session:
+        client = session.client()
+
+        def size():
+            """In the picture: no query knows a window in the scratchpad."""
+            frames(session, .1)
+            width, _, pixels = capture(session.env)
+            inside = [i // 3 for i in range(0, len(pixels), 3) if pixels[i:i + 3] == b'\x80\x80\x80']
+            return [inside[-1] % width - inside[0] % width + 1, inside[-1] // width - inside[0] // width + 1]
+        client('open', 'w')
+        if state == 'scratch':
+            session.ipc('scratchpad', 'toggle', 'w')
+        first = size()
+        client('size', 'w', '400', '300')
+        left = size()
+        assert left == [400, 300] != first, f'{case}: from {first} to {left}'
+        width, height = first[0] - left[0], first[1] - left[1]
+        words = {'LEFT': str(-width//2), 'UP': str(-height//2), 'WIDTH': str(width), 'HEIGHT': str(height)}
+        words |= {'w': w['id'] for w in session.query('--windows')}
+        for command in back:
+            session.ipc(*[words.get(word, word) for word in command.split()])
+        now = size()
+        client.kill()
+        assert now == first, f'{case}: from {first} to {left} by itself, and then {now}'
 
 # An edge moves by a pixel each 50 ms: most steps change nothing, and no frame brings the next one. The timer for that
 # makes a step each 4 ms: about 50 frames. Without it there are 3, and 16 with only the timer that looks each 200 ms.

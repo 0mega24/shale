@@ -1288,8 +1288,13 @@ void shale_toplevel_set_size(struct shale_toplevel *toplevel, int width, int hei
 	}
 	if (toplevel->xdg_toplevel != NULL) {
 		struct wlr_xdg_toplevel *xdg = toplevel->xdg_toplevel;
-		/* wlroots sends each call to the client, and many clients answer with a frame. */
-		if (xdg->scheduled.width != width || xdg->scheduled.height != height) {
+		const struct wlr_box *now = &xdg->base->geometry;
+		const struct shale_isize *answer = &toplevel->answer.size;
+		/* wlroots sends each call to the client, and many clients answer with a frame. A
+		 * client can answer with another size, as a terminal with its cells; only one that
+		 * left its answer by itself is asked again. */
+		if (xdg->scheduled.width != width || xdg->scheduled.height != height ||
+		    now->width != answer->width || now->height != answer->height) {
 			wlr_xdg_toplevel_set_size(xdg, width, height);
 		}
 	} else if (toplevel->xwayland_surface != NULL) {
@@ -2381,7 +2386,14 @@ static void xdg_toplevel_commit(struct wl_listener *listener, void *data) {
 		shale_overview_mark_dirty(toplevel->server, toplevel->node->id);
 	}
 
-	if (toplevel->xdg_toplevel->base->initial_commit) {
+	struct wlr_xdg_surface *xdg = toplevel->xdg_toplevel->base;
+	if (toplevel->answer.serial != xdg->current.configure_serial) {
+		toplevel->answer = (struct shale_answer){
+		    .serial = xdg->current.configure_serial,
+		    .size = {xdg->geometry.width, xdg->geometry.height},
+		};
+	}
+	if (xdg->initial_commit) {
 		wlr_xdg_toplevel_set_wm_capabilities(
 		    toplevel->xdg_toplevel, WLR_XDG_TOPLEVEL_WM_CAPABILITIES_MAXIMIZE |
 						WLR_XDG_TOPLEVEL_WM_CAPABILITIES_FULLSCREEN |

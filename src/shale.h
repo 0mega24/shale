@@ -1131,6 +1131,13 @@ struct shale_toplevel {
 	int applied_border_width;
 	int last_synced_content_w;
 	int last_synced_content_h;
+
+	/* The size that the client drew when it answered a configure. */
+	struct shale_answer {
+		uint32_t serial;
+		struct shale_isize size;
+	} answer;
+
 	int32_t last_tiled_edges_sent;
 	bool blur_automatic_cache;
 	bool activation_pending, activation_urgent;
