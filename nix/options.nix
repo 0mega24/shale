@@ -269,6 +269,9 @@ in
         lua = ''if new.locked and not old.locked then shale.spawn("playerctl pause") end'';
       }
     ] "`on()`: Lua functions that shale calls after a change.";
+    commands = set types.lines {
+      gap = ''shale.run("config", "window_gap", args[1])'';
+    } "`command()`: Lua functions for `shalec lua NAME`, with the words after the name in `args`.";
     autostart = list types.str [ "latticectl start" ] "`autostart()`: commands that run once.";
     idle = list idle [
       {

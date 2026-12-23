@@ -133,61 +133,65 @@ xcb = dependency('xcb', required: false)
 
 if wayland_client.found()
   wlr_protocol_dir = dependency('wlr-protocols').get_variable('pkgdatadir') / 'unstable'
+  # wire.py reads the XML itself.
+  wire_xml = [
+    dependency('wayland-scanner', native: true).get_variable('pkgdatadir') / 'wayland.xml',
+    wl_protocol_dir / 'stable/xdg-shell/xdg-shell.xml',
+    wlr_protocol_dir / 'wlr-gamma-control-unstable-v1.xml',
+    wlr_protocol_dir / 'wlr-data-control-unstable-v1.xml',
+    wl_protocol_dir / 'stable/viewporter/viewporter.xml',
+    wl_protocol_dir / 'staging/fractional-scale/fractional-scale-v1.xml',
+    wl_protocol_dir / 'staging/single-pixel-buffer/single-pixel-buffer-v1.xml',
+    wl_protocol_dir / 'staging/alpha-modifier/alpha-modifier-v1.xml',
+    wl_protocol_dir / 'stable/presentation-time/presentation-time.xml',
+    meson.current_source_dir() / 'protocol/server-decoration.xml',
+    wl_protocol_dir / 'staging/cursor-shape/cursor-shape-v1.xml',
+    wlr_protocol_dir / 'wlr-foreign-toplevel-management-unstable-v1.xml',
+    wl_protocol_dir / 'staging/ext-transient-seat/ext-transient-seat-v1.xml',
+    wl_protocol_dir / 'staging/commit-timing/commit-timing-v1.xml',
+    wl_protocol_dir / 'staging/ext-workspace/ext-workspace-v1.xml',
+    wl_protocol_dir / 'staging/tearing-control/tearing-control-v1.xml',
+    meson.current_source_dir() / 'protocol/input-method-unstable-v2.xml',
+    wl_protocol_dir / 'unstable/text-input/text-input-unstable-v3.xml',
+    wl_protocol_dir / 'staging/color-management/color-management-v1.xml',
+    wl_protocol_dir / 'staging/xdg-toplevel-icon/xdg-toplevel-icon-v1.xml',
+    wl_protocol_dir / 'unstable/keyboard-shortcuts-inhibit/keyboard-shortcuts-inhibit-unstable-v1.xml',
+    wlr_protocol_dir / 'wlr-output-management-unstable-v1.xml',
+    wl_protocol_dir / 'staging/content-type/content-type-v1.xml',
+    wl_protocol_dir / 'staging/ext-data-control/ext-data-control-v1.xml',
+    wl_protocol_dir / 'unstable/primary-selection/primary-selection-unstable-v1.xml',
+    meson.current_source_dir() / 'protocol/wlr-output-power-management-unstable-v1.xml',
+    wl_protocol_dir / 'unstable/xdg-foreign/xdg-foreign-unstable-v2.xml',
+    wl_protocol_dir / 'staging/xdg-system-bell/xdg-system-bell-v1.xml',
+    wl_protocol_dir / 'staging/ext-idle-notify/ext-idle-notify-v1.xml',
+  ]
   desktop_protocol_generated = []
-  desktop_protocol_xmls = [
-    ['wlr-gamma-control-unstable-v1', wlr_protocol_dir / 'wlr-gamma-control-unstable-v1.xml'],
-    ['wlr-data-control-unstable-v1', wlr_protocol_dir / 'wlr-data-control-unstable-v1.xml'],
-    ['viewporter', wl_protocol_dir / 'stable/viewporter/viewporter.xml'],
-    ['fractional-scale-v1', wl_protocol_dir / 'staging/fractional-scale/fractional-scale-v1.xml'],
-    ['single-pixel-buffer-v1', wl_protocol_dir / 'staging/single-pixel-buffer/single-pixel-buffer-v1.xml'],
-    ['alpha-modifier-v1', wl_protocol_dir / 'staging/alpha-modifier/alpha-modifier-v1.xml'],
-    ['presentation-time', wl_protocol_dir / 'stable/presentation-time/presentation-time.xml'],
-    ['xdg-decoration-unstable-v1', wl_protocol_dir / 'unstable/xdg-decoration/xdg-decoration-unstable-v1.xml'],
-    ['server-decoration', 'protocol/server-decoration.xml'],
-    ['cursor-shape-v1', wl_protocol_dir / 'staging/cursor-shape/cursor-shape-v1.xml'],
-    ['wlr-foreign-toplevel-management-unstable-v1', wlr_protocol_dir / 'wlr-foreign-toplevel-management-unstable-v1.xml'],
+  foreach name, xml : {  # the clients in C use these too
+    'xdg-decoration-unstable-v1': wl_protocol_dir / 'unstable/xdg-decoration/xdg-decoration-unstable-v1.xml',
     # Copy: the packaged wlr-protocols (2022) has layer-shell v4; the client binds v5.
     # src/meson.build also reads this copy and the output-power-management one.
-    ['wlr-layer-shell-unstable-v1', 'protocol/wlr-layer-shell-unstable-v1.xml'],
-    ['xdg-activation-v1', wl_protocol_dir / 'staging/xdg-activation/xdg-activation-v1.xml'],
-    ['ext-transient-seat-v1', wl_protocol_dir / 'staging/ext-transient-seat/ext-transient-seat-v1.xml'],
-    ['xdg-toplevel-drag-v1', wl_protocol_dir / 'staging/xdg-toplevel-drag/xdg-toplevel-drag-v1.xml'],
-    ['fifo-v1', wl_protocol_dir / 'staging/fifo/fifo-v1.xml'],
-    ['commit-timing-v1', wl_protocol_dir / 'staging/commit-timing/commit-timing-v1.xml'],
-    ['ext-workspace-v1', wl_protocol_dir / 'staging/ext-workspace/ext-workspace-v1.xml'],
-    ['tearing-control-v1', wl_protocol_dir / 'staging/tearing-control/tearing-control-v1.xml'],
-    ['input-method-unstable-v2', 'protocol/input-method-unstable-v2.xml'],
-    ['text-input-unstable-v3', wl_protocol_dir / 'unstable/text-input/text-input-unstable-v3.xml'],
-    ['color-management-v1', wl_protocol_dir / 'staging/color-management/color-management-v1.xml'],
-    ['wlr-export-dmabuf-unstable-v1', wlr_protocol_dir / 'wlr-export-dmabuf-unstable-v1.xml'],
-    ['drm', 'protocol/drm.xml'],
-    ['xdg-toplevel-icon-v1', wl_protocol_dir / 'staging/xdg-toplevel-icon/xdg-toplevel-icon-v1.xml'],
-    ['xdg-dialog-v1', wl_protocol_dir / 'staging/xdg-dialog/xdg-dialog-v1.xml'],
-    ['keyboard-shortcuts-inhibit-unstable-v1', wl_protocol_dir / 'unstable/keyboard-shortcuts-inhibit/keyboard-shortcuts-inhibit-unstable-v1.xml'],
-    ['virtual-keyboard-unstable-v1', 'protocol/virtual-keyboard-unstable-v1.xml'],
-    ['wlr-virtual-pointer-unstable-v1', wlr_protocol_dir / 'wlr-virtual-pointer-unstable-v1.xml'],
-    ['wlr-output-management-unstable-v1', wlr_protocol_dir / 'wlr-output-management-unstable-v1.xml'],
-    ['content-type-v1', wl_protocol_dir / 'staging/content-type/content-type-v1.xml'],
-    ['ext-data-control-v1', wl_protocol_dir / 'staging/ext-data-control/ext-data-control-v1.xml'],
-    ['primary-selection-unstable-v1', wl_protocol_dir / 'unstable/primary-selection/primary-selection-unstable-v1.xml'],
-    ['idle-inhibit-unstable-v1', wl_protocol_dir / 'unstable/idle-inhibit/idle-inhibit-unstable-v1.xml'],
-    ['wlr-output-power-management-unstable-v1', 'protocol/wlr-output-power-management-unstable-v1.xml'],
-    ['xdg-foreign-unstable-v2', wl_protocol_dir / 'unstable/xdg-foreign/xdg-foreign-unstable-v2.xml'],
-    ['xdg-system-bell-v1', wl_protocol_dir / 'staging/xdg-system-bell/xdg-system-bell-v1.xml'],
-    ['ext-idle-notify-v1', wl_protocol_dir / 'staging/ext-idle-notify/ext-idle-notify-v1.xml'],
-  ]
-  foreach protocol : desktop_protocol_xmls
+    'wlr-layer-shell-unstable-v1': meson.current_source_dir() / 'protocol/wlr-layer-shell-unstable-v1.xml',
+    'wlr-export-dmabuf-unstable-v1': wlr_protocol_dir / 'wlr-export-dmabuf-unstable-v1.xml',
+    'idle-inhibit-unstable-v1': wl_protocol_dir / 'unstable/idle-inhibit/idle-inhibit-unstable-v1.xml',
+    'xdg-activation-v1': wl_protocol_dir / 'staging/xdg-activation/xdg-activation-v1.xml',
+    'xdg-dialog-v1': wl_protocol_dir / 'staging/xdg-dialog/xdg-dialog-v1.xml',
+    'xdg-toplevel-drag-v1': wl_protocol_dir / 'staging/xdg-toplevel-drag/xdg-toplevel-drag-v1.xml',
+    'fifo-v1': wl_protocol_dir / 'staging/fifo/fifo-v1.xml',
+    'virtual-keyboard-unstable-v1': meson.current_source_dir() / 'protocol/virtual-keyboard-unstable-v1.xml',
+    'wlr-virtual-pointer-unstable-v1': wlr_protocol_dir / 'wlr-virtual-pointer-unstable-v1.xml',
+  }
+    wire_xml += xml
     desktop_protocol_generated += custom_target(
-      protocol[0] + '-client-protocol.h',
-      input: protocol[1], output: protocol[0] + '-client-protocol.h',
+      name + '-client-protocol.h',
+      input: xml, output: name + '-client-protocol.h',
       command: [wayland_scanner, 'client-header', '@INPUT@', '@OUTPUT@'],
     )
     desktop_protocol_generated += custom_target(
-      protocol[0] + '-protocol-client.c',
-      input: protocol[1], output: protocol[0] + '-protocol-client.c',
+      name + '-protocol-client.c',
+      input: xml, output: name + '-protocol-client.c',
       command: [wayland_scanner, 'private-code', '@INPUT@', '@OUTPUT@'],
     )
-    if protocol[0] == 'xdg-decoration-unstable-v1'
+    if name == 'xdg-decoration-unstable-v1'
       decoration_client = [desktop_protocol_generated[-2], desktop_protocol_generated[-1]]
     endif
   endforeach
@@ -255,13 +259,6 @@ if wayland_client.found()
     output: 'pointer-gestures-unstable-v1-protocol-client.c',
     command: [wayland_scanner, 'private-code', '@INPUT@', '@OUTPUT@'],
   )
-  desktop_protocol_client_exe = executable(
-    'desktop_protocol_client',
-    files('desktop_protocol_client.c') + desktop_protocol_generated +
-      [xdg_shell_client_h, xdg_shell_client_c],
-    dependencies: [wayland_client, xkbcommon],
-    link_args: ['-lm'],
-  )
   input_driver_exe = executable('wayland_input_driver',
     files('wayland_input_driver.c') + desktop_protocol_generated + [xdg_shell_client_h, xdg_shell_client_c],
     dependencies: [wayland_client, xkbcommon])
@@ -269,23 +266,6 @@ if wayland_client.found()
     pattern_client_exe = executable('x11_pattern_client', files('x11_pattern_client.c'), dependencies: xcb)
     overlay_client_exe = executable('x11_overlay_client', files('x11_overlay_client.c'), dependencies: xcb)
   endif
-  desktop_protocol_cases = ['shell-map', 'xdg-shell', 'clipboard', 'primary', 'idle', 'power', 'foreign', 'bell', 'registry', 'content-type', 'dmabuf', 'output-scale', 'shortcuts', 'dialog', 'icon', 'legacy-drm', 'export-dmabuf', 'color-management', 'text-input', 'input-method', 'tearing', 'workspace', 'pacing', 'transient-seat', 'activation', 'window-state', 'popup', 'under-fullscreen', 'fullscreen-output', 'initial-fullscreen', 'initial-maximized', 'initial-maximized-floating', 'foreign-controls', 'cursor-shape', 'subsurface', 'kde-decoration', 'viewport', 'fractional-scale', 'single-pixel', 'alpha', 'presentation', 'decoration', 'wlr-clipboard', 'gamma', 'foreign-parent', 'foreign-idle', 'dialog-default', 'urgency']
-  desktop_protocol_cases += ['transient-animated', 'transient-cursor', 'layer-animated', 'layer-moved', 'workspace-focus', 'content-crop', 'underscan', 'parked-focus']
-  foreach protocol_case : desktop_protocol_cases
-    test('wayland_' + protocol_case, find_program('desktop_protocol_contract.py'),
-      args: [protocol_case],
-      depends: [shale_exe, shalec_exe, desktop_protocol_client_exe, headless_client_exe, input_driver_exe],
-      env: {
-        'SHALE_BIN': shale_exe.full_path(),
-        'SHALEC_BIN': shalec_exe.full_path(),
-        'DESKTOP_PROTOCOL_CLIENT_BIN': desktop_protocol_client_exe.full_path(),
-        'INPUT_DRIVER_BIN': input_driver_exe.full_path(),
-        'HEADLESS_CLIENT_BIN': headless_client_exe.full_path(),
-      },
-      timeout: 30, suite: 'contract',
-    )
-  endforeach
-
   wlr_screencopy_xml = wlr_protocol_dir / 'wlr-screencopy-unstable-v1.xml'
   screencopy_client_h = custom_target(
     'wlr-screencopy-unstable-v1-client-protocol.h',
@@ -377,7 +357,6 @@ if wayland_client.found()
   contract_bins = {
     'HEADLESS_CLIENT_BIN': headless_client_exe,
     'INPUT_DRIVER_BIN': input_driver_exe,
-    'DESKTOP_PROTOCOL_CLIENT_BIN': desktop_protocol_client_exe,
     'LAYER_SHELL_CLIENT_BIN': layer_shell_client_exe,
     'SCREENCOPY_CLIENT_BIN': screencopy_client_exe,
     'EXT_IMAGE_COPY_CLIENT_BIN': ext_image_copy_client_exe,
@@ -438,7 +417,7 @@ if wayland_client.found()
     {'name': 'keyboard_move_contract', 'prog': 'keyboard_move_contract.py', 'bins': headless + ['INPUT_DRIVER_BIN']},
     {'name': 'overview_activation_contract', 'prog': 'overview_activation_contract.py',
      'bins': headless + ['INPUT_DRIVER_BIN']},
-    {'name': 'slow_client_contract', 'prog': 'slow_client_contract.py', 'bins': headless + ['INPUT_DRIVER_BIN', 'DESKTOP_PROTOCOL_CLIENT_BIN']},
+    {'name': 'slow_client_contract', 'prog': 'slow_client_contract.py', 'bins': headless + ['INPUT_DRIVER_BIN']},
     {'name': 'contract_floating_close', 'prog': 'contract_floating_close.sh', 'bins': headless},
     {'name': 'contract_repeat', 'prog': 'contract_test.sh', 'args': ['repeat'],
      'bins': headless + ['INPUT_DRIVER_BIN', 'WAYLAND_CLIENT_BIN']},
@@ -449,8 +428,6 @@ if wayland_client.found()
     {'name': 'blur_cache_commits', 'prog': 'blur_cache_commits.sh', 'bins': ['LAYER_SHELL_CLIENT_BIN'] + headless},
     {'name': 'capture_smoke', 'prog': 'capture_smoke.sh',
      'bins': headless + ['SCREENCOPY_CLIENT_BIN', 'EXT_IMAGE_COPY_CLIENT_BIN']},
-    {'name': 'capture_hidden', 'prog': 'capture_hidden.sh',
-     'bins': headless + ['EXT_IMAGE_COPY_CLIENT_BIN', 'DESKTOP_PROTOCOL_CLIENT_BIN']},
     {'name': 'security_context_smoke', 'prog': 'security_context_smoke.sh', 'bins': ['SECURITY_CONTEXT_CLIENT_BIN']},
   ]
   if xcb.found()
@@ -459,7 +436,6 @@ if wayland_client.found()
                       'X11_CLIENT_BIN': x11_client_exe,
                       'QUEUE_X11_EVENTS_SO': shared_library('queue_x11_events', 'queue_x11_events.c', dependencies: xcb)}
     overlay = ['INPUT_DRIVER_BIN', 'OVERLAY_CLIENT_BIN']
-    xwayland = ['X11_CLIENT_BIN', 'EXT_IMAGE_COPY_CLIENT_BIN', 'DESKTOP_PROTOCOL_CLIENT_BIN']
     contract_tests += [
       {'name': 'screenshot_workflow', 'prog': 'screenshot_workflow.py', 'timeout': 30,
        'bins': ['INPUT_DRIVER_BIN', 'PATTERN_CLIENT_BIN']},
@@ -471,9 +447,6 @@ if wayland_client.found()
       {'name': 'x11_tool_input_render', 'prog': 'x11_tool_contract.py', 'timeout': 30,
        'bins': ['INPUT_DRIVER_BIN', 'X11_CLIENT_BIN']},
       {'name': 'stream_contract', 'prog': 'stream_contract.py', 'bins': ['X11_CLIENT_BIN', 'HEADLESS_CLIENT_BIN']},
-      {'name': 'contract_xwayland_startup', 'prog': 'contract_xwayland.sh', 'bins': xwayland,
-       'env': {'SHALE_XWAYLAND_USE_STARTUP': '1'}},
-      {'name': 'contract_xwayland', 'prog': 'contract_xwayland.sh', 'bins': xwayland},
       {'name': 'contract_xwayland_wake', 'prog': 'contract_xwayland_wake.sh',
        'bins': ['X11_CLIENT_BIN', 'QUEUE_X11_EVENTS_SO']},
     ]
@@ -516,7 +489,7 @@ if wayland_client.found()
     contract_tests += {'name': 'lua_plugins', 'prog': 'contract/lua_plugins.py', 'bins': ['WAYLAND_CLIENT_BIN']}
     contract_tests += {'name': 'layer_effects', 'prog': 'contract/layer_effects.py', 'bins': ['LAYER_SHELL_CLIENT_BIN']}
     contract_tests += {'name': 'dark_screens', 'prog': 'contract/dark_screens.py',
-                       'bins': ['WAYLAND_CLIENT_BIN', 'DESKTOP_PROTOCOL_CLIENT_BIN']}
+                       'bins': ['WAYLAND_CLIENT_BIN'], 'env': {'PROTOCOL_XML': ':'.join(wire_xml)}}
     contract_tests += {'name': 'lua_calls', 'prog': 'contract/lua_calls.py', 'bins': ['INPUT_DRIVER_BIN']}
     contract_tests += {'name': 'calm_reload', 'prog': 'contract/calm_reload.py', 'bins': ['INPUT_DRIVER_BIN']}
     foreach seed : range(1, 9)
@@ -529,7 +502,15 @@ if wayland_client.found()
       contract_tests += {'name': 'private_' + part, 'prog': 'contract/private.py', 'args': [part], 'timeout': 120,
                          'bins': devices + ['SCREENCOPY_CLIENT_BIN'] + (bundled ? [] : ['SCREEN_MEMORY_SO'])}
     endforeach
+    contract_tests += {'name': 'overview_above', 'prog': 'contract/overview_above.py', 'bins': devices}
     contract_tests += {'name': 'opacity_range', 'prog': 'contract/opacity_range.py', 'bins': devices}
+    contract_tests += {'name': 'contract_xwayland', 'prog': 'contract/xwayland.py',
+                       'bins': devices + ['X11_CLIENT_BIN', 'EXT_IMAGE_COPY_CLIENT_BIN'],
+                       'env': {'PROTOCOL_XML': ':'.join(wire_xml)}}
+    contract_tests += {'name': 'capture_hidden', 'prog': 'contract/capture_hidden.py', 'bins': devices,
+                       'env': {'PROTOCOL_XML': ':'.join(wire_xml)}}
+    contract_tests += {'name': 'protocols', 'prog': 'contract/protocols.py', 'bins': devices,
+                       'env': {'PROTOCOL_XML': ':'.join(wire_xml)}}
     contract_tests += {'name': 'lock', 'prog': 'contract/lock.py', 'bins': devices, 'timeout': 120}
     input_tables = ['targets', 'moves', 'stays', 'changes', 'holds', 'focus', 'fades', 'slides', 'keyboard', 'dialogs']
     if not bundled # these need a touch panel, a pen, a touchpad or a named screen

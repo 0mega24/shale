@@ -87,6 +87,7 @@ struct shale_overview_record {
 	struct shale_record head;
 	const char *mode, *filter, *search;
 	uint32_t selected; /* a window; 0 = none */
+	uint32_t move;	   /* ms that a card takes to a new box */
 };
 
 enum shale_record_kind {

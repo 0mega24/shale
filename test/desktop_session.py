@@ -4,7 +4,6 @@ from pathlib import Path
 import re
 import select
 import signal
-import struct
 import subprocess
 import sys
 import tempfile
@@ -67,17 +66,6 @@ def start_shale(env, log, args=()):
         server.wait()
         raise
     return server
-
-
-def write_cursor_theme(cursors, sizes):
-    """An Xcursor theme whose default cursor is a red square of each size, hot spot at 0,0."""
-    cursors.mkdir(parents=True)
-    toc, chunks = b'', b''
-    for size in sizes:
-        toc += struct.pack('<3I', 0xfffd0002, size, 16 + 12 * len(sizes) + len(chunks))
-        chunks += struct.pack('<9I', 36, 0xfffd0002, size, 1, size, size, 0, 0, 0)
-        chunks += struct.pack('<I', 0xffff0000) * size * size
-    (cursors/'default').write_bytes(struct.pack('<4s3I', b'Xcur', 16, 0x10000, len(sizes)) + toc + chunks)
 
 
 def capture(env, output=None, path=None):

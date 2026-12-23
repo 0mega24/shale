@@ -3,9 +3,12 @@
 import json
 import re
 import subprocess
+import sys
 import time
 from pathlib import Path
-from desktop_session import DesktopSession, count_color, wait_until, write_cursor_theme
+from desktop_session import DesktopSession, count_color, wait_until
+sys.path.insert(0, str(Path(__file__).resolve().parent/'support'))
+from session import write_cursor_theme  # noqa: E402
 try:
     import PIL  # noqa: F401 -- DesktopSession.capture needs Pillow
 except ImportError:

@@ -717,6 +717,8 @@ static bool build_layout(struct shale_server *server, struct shale_monitor *moni
 		server->overview.layout_animating = spec != NULL && spec->duration_ms > 0;
 		server->overview.layout_start_ms = shale_now_msec();
 		server->overview.layout_duration_ms = spec != NULL ? spec->duration_ms : 0;
+		server->overview.move_ms = server->overview.layout_duration_ms;
+		shale_events_mark(server, SHALE_EVENTS_OVERVIEW);
 		shale_animation_kick(server);
 	}
 	return true;
@@ -777,6 +779,7 @@ static void start_transition(struct shale_server *server, enum shale_overview_ph
 	shale_events_mark(server, ALL_RECORDS); /* it takes the input: a drag ends */
 	server->overview.transition_start_ms = shale_now_msec();
 	server->overview.transition_duration_ms = spec != NULL ? spec->duration_ms : 0;
+	server->overview.move_ms = server->overview.transition_duration_ms;
 	server->overview.transition_curve =
 	    spec != NULL ? spec->curve
 			 : (struct shale_curve){.kind = SHALE_CURVE_EASE_OUT_SMOOTHSTEP};

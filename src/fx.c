@@ -117,7 +117,7 @@ static void clear_transparency_mask(struct wlr_scene_blur *blur) {
 	linked_node_destroy(&blur->transparency_mask_source);
 }
 
-static bool layer_rule_bool(struct shale_layer_surface *surface, const char *key, bool *value) {
+bool shale_layer_rule_bool(struct shale_layer_surface *surface, const char *key, bool *value) {
 	char text[32];
 	if (!shale_rule_match_layer_option(surface->server, surface->layer_surface->namespace, key,
 					   text, sizeof(text))) {
@@ -131,7 +131,7 @@ static bool layer_blur_enabled(struct shale_layer_surface *surface) {
 		return false;
 	}
 	bool enabled = false;
-	layer_rule_bool(surface, "blur", &enabled);
+	shale_layer_rule_bool(surface, "blur", &enabled);
 	return enabled;
 }
 
@@ -146,7 +146,7 @@ static bool layer_blur_xray(struct shale_layer_surface *surface) {
 		return true;
 	}
 	bool xray;
-	if (layer_rule_bool(surface, "blur_xray", &xray)) {
+	if (shale_layer_rule_bool(surface, "blur_xray", &xray)) {
 		return xray;
 	}
 	return shale_config_get_bool(surface->server, "blur.xray", false);
@@ -154,7 +154,7 @@ static bool layer_blur_xray(struct shale_layer_surface *surface) {
 
 static bool layer_blur_ignore_transparent(struct shale_layer_surface *surface) {
 	bool ignore;
-	if (layer_rule_bool(surface, "blur_ignore_transparent", &ignore)) {
+	if (shale_layer_rule_bool(surface, "blur_ignore_transparent", &ignore)) {
 		return ignore;
 	}
 	return shale_config_get_bool(surface->server, "blur.ignore_transparent", false);
@@ -392,6 +392,7 @@ static const char *shale_fx_layer_name(enum shale_fx_layer layer) {
 	    [SHALE_FX_OVERLAY] = "overlay",
 	    [SHALE_FX_UI] = "ui",
 	    [SHALE_FX_MODAL] = "modal",
+	    [SHALE_FX_ABOVE_MODAL] = "above-modal",
 	    [SHALE_FX_LOCK] = "lock",
 	};
 	return layer >= 0 && layer < SHALE_FX_LAYER_COUNT && names[layer] ? names[layer]

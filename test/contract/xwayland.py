@@ -1,0 +1,142 @@
+#!/usr/bin/env python3
+"""An X11 client that shale starts by itself, its capture, its change of role, and Xwayland after a restart."""
+import os
+import shlex
+import subprocess
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]/'support'))
+from session import HANG, Client  # noqa: E402
+from stage import Stage  # noqa: E402
+from wire import Wire  # noqa: E402
+
+BORDER = 2  # the probe expects it
+
+
+class Steps(Client):
+    """The steps of x11_client on one new window, XStep. It waits at each 'wait' for go()."""
+
+    def __init__(self, stage, steps):
+        self.session, self.events, self.buffer, self.waits = stage, [], b'', []
+        words = []
+        for word in steps.split():
+            words.append('wait-file' if word == 'wait' else word)
+            if word == 'wait':
+                self.waits.append(stage.path/f'go{len(stage.clients)}-{len(self.waits)}')
+                words.append(str(self.waits[-1]))
+        self.process = subprocess.Popen([os.environ['X11_CLIENT_BIN'], *words], env=stage.env, stdout=subprocess.PIPE)
+        os.set_blocking(self.process.stdout.fileno(), False)
+        stage.watch(self.process.stdout, self.read)
+        stage.clients.append(self)
+
+    def did(self, step):
+        self.session.wait(lambda: self.take(f'step {step}'), f'the step {step}')
+
+    def go(self):
+        self.waits.pop(0).touch()
+
+    def end(self, status=0):
+        assert self.process.wait(HANG) == status, f'{self.process.args} ended with {self.process.returncode}'
+
+
+def there(stage, name='XStep', yes=True):
+    stage.until(lambda: (name in stage.windows()) == yes, f'the window {name}: {yes}')
+
+
+def probed(stage):
+    """The probe has done its own checks: fullscreen, override-redirect, the floating geometry."""
+    stage.until(lambda: (stage.path/'probe').exists() and 'mapped' in (stage.path/'probe').read_text().split(),
+                'the end of the checks of XProbe')
+    there(stage, 'XProbe')
+
+
+def corner(stage, x, y):
+    stage.until(lambda: [stage.windows()['XStep']['rectangle'][side] for side in 'xy'] == [x, y],
+                lambda: f"{x} {y}, not {stage.windows()['XStep']['rectangle']}")
+
+
+def fills(stage):
+    window = stage.windows()['XStep']
+    return all(window['rectangle'][side] == window['content_size'][side] + 2 * BORDER for side in ('width', 'height'))
+
+
+BORDERS = f'config("border_width", {BORDER})\n'
+# The other way to start a program; both need the display of Xwayland. A shell runs it, so no shim (LD_PRELOAD).
+probe = shlex.quote(os.environ['X11_CLIENT_BIN']) + ' >"$XDG_RUNTIME_DIR/probe"'
+with Stage(BORDERS, args=('-s', probe), LD_PRELOAD='') as stage:
+    probed(stage)
+
+with Stage(f'autostart([[{probe}]])\n' + BORDERS, LD_PRELOAD='') as stage:
+    probed(stage)
+    assert stage.windows()['XProbe']['title'] == 'xwayland-contract'
+    capture = subprocess.run([os.environ['EXT_IMAGE_COPY_CLIENT_BIN'], 'XProbe', '--any-size'], env=stage.env,
+                             stdout=subprocess.PIPE, text=True, timeout=HANG, check=True)
+    assert 'captured-window ' in capture.stdout, capture.stdout
+    stage.node('XProbe', '-k')
+    there(stage, 'XProbe', False)
+    stage.x11_display()
+
+    steps = Steps(stage, 'map wait destroy')
+    there(stage)
+    stage.until(lambda: fills(stage), lambda: f"a tile full of {stage.windows()['XStep']}")  # shale-lv0
+    steps.go()
+    steps.end()
+    there(stage, yes=False)
+
+    # shale-bf9.33: a mapped window leaves the tree when it becomes override-redirect, and comes back. wlroots sees
+    # the change with the next configure, so each has a move.
+    steps = Steps(stage, 'map wait override-redirect on move 300 300 wait override-redirect off move 200 200 wait destroy')
+    there(stage)
+    steps.go()
+    steps.did('move')
+    there(stage, yes=False)
+    steps.go()
+    steps.did('move')
+    there(stage)
+    steps.go()
+    steps.end()
+    there(stage, yes=False)
+    steps = Steps(stage, 'override-redirect on map wait override-redirect off move 300 300 wait unmap destroy')
+    steps.did('map')
+    there(stage, yes=False)
+    steps.go()
+    there(stage)
+    steps.go()
+    steps.end()
+    there(stage, yes=False)
+
+    # shale-bf9.36: a floating window cannot move itself off every monitor; partly off is its choice
+    stage.ipc('rule', '-a', 'XStep', 'state=floating')
+    steps = Steps(stage, 'map wait move -5000 -5000 wait move -50 100 wait destroy')
+    there(stage)
+    for x, y in (0, 0), (-50 - BORDER, 100 - BORDER):
+        steps.go()
+        steps.did('move')
+        corner(stage, x, y)
+    steps.go()
+    steps.end()
+    stage.ipc('rule', '-r', 'all')
+
+    for bad in 'nosuchstep', 'override-redirect maybe', 'move 1 x':
+        Steps(stage, bad).end(2)
+
+    # shale-bf9.19: Xwayland ends 10 s after its last client and starts again for the next one. That is a new X
+    # server: it needs the seat again (clipboard) and has new atom ids. The extra atom makes sure that
+    # _NET_FRAME_EXTENTS does not get its old id back by luck.
+    stage.until(lambda: 'Restarting Xwayland (lazy)' in stage.log.read_text(errors='replace'), 'the end of Xwayland')
+    wire = Wire(stage)
+    for step in ('bind s wl_seat', 'bind m ext_data_control_manager_v1', 'm.get_data_device d s'):
+        wire(*step.split(' '))
+    steps = Steps(stage, f'atom SHALE_SHIFT_ATOM_IDS map extents {BORDER} wait copy from-x11 wait paste from-wayland destroy')
+    steps.did('extents')
+    # wlroots gives the clipboard only to a focused X11 window
+    stage.until(lambda: stage.windows()['XStep']['focused'], 'the focus on XStep')
+    steps.go()
+    for step in ('expect d.data_offer $o', 'expect d.selection $o', 'pipe r w', '$o.receive text/plain $w',
+                 'read $r from-x11\0', 'm.create_data_source x', 'x.offer text/plain', 'd.set_selection x'):
+        wire(*step.split(' '))
+    steps.go()
+    for step in 'expect x.send text/plain $fd', 'write $fd from-wayland\0':
+        wire(*step.split(' '))
+    steps.end()
