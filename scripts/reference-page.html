@@ -259,7 +259,7 @@ function renderSelectors(q) {
 
 function renderLua(q) {
   return $('div', { class: 'card' }, $('h3', {}, 'Lua globals'),
-    $('p', { class: 'note' }, 'Registered in src/config_lua.c. See docs/configuration-and-features.md for signatures.'),
+    $('p', { class: 'note' }, 'Registered in src/config/lua_api.c. See docs/configuration-and-features.md for signatures.'),
     $('div', { class: 'chips' }, model.lua_globals.filter(g => matches(q, g)).map(g => $('span', { class: 'chip mono' }, g + '()'))));
 }
 

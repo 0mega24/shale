@@ -1,0 +1,201 @@
+// SPDX-License-Identifier: BSD-2-Clause
+#include <math.h>
+#include <stdio.h>
+#include <string.h>
+
+#include "config/lua_internal.h"
+
+/* The live bind() of the keys. A built-in one does not count: kept alone, it would leave a session
+ * with a single bind. */
+static const struct shale_binding *live_bind(struct shale_lua_pending *pending, const char *combo) {
+	if (pending->server->builtin_binds) {
+		return NULL;
+	}
+	const struct shale_binding *live = shale_bindings_find(pending->server, combo);
+	return live != NULL && live->from_lua ? live : NULL;
+}
+
+void shale_lua_keep_bind(struct shale_lua_pending *pending, const struct lua_pending_keep *keep) {
+	struct lua_pending_bind *b;
+	wl_list_for_each(b, &pending->binds, link) {
+		if (strcmp(b->combo, keep->name) == 0) {
+			return;
+		}
+	}
+	const struct shale_binding *live = live_bind(pending, keep->name);
+	if (live == NULL) {
+		return;
+	}
+	struct lua_pending_bind kept = {.argc = live->command_argc,
+					.repeat_delay_ms = live->repeat_delay_ms,
+					.repeat_interval_ms = live->repeat_interval_ms};
+	SHALE_STR_COPY(kept.combo, live->combo);
+	memcpy(kept.argv, live->command_argv, sizeof(kept.argv));
+	STAGE(pending, &pending->binds, kept);
+}
+
+/* Reads bind()'s options table at index 3. A field left out stays -1 and inherits the global
+ * value when the key fires; repeats=false wins over the timing fields. A bad option is skipped:
+ * its field keeps the live value, and the key still works. */
+static void bind_options(lua_State *L, struct lua_pending_bind *b) {
+	if (lua_isnoneornil(L, 3)) {
+		return;
+	}
+	if (lua_type(L, 3) != LUA_TTABLE) {
+		shale_lua_item_error(L, "bind() options must be a table");
+		return;
+	}
+	const struct shale_binding *live =
+	    live_bind(shale_lua_pending_from_registry(L), lua_tostring(L, 1));
+	bool disable = false;
+	lua_pushnil(L);
+	while (lua_next(L, 3) != 0) {
+		const char *key = shale_lua_key_name(L, -2);
+		lua_Number n = lua_type(L, -1) == LUA_TNUMBER ? lua_tonumber(L, -1) : -1;
+		bool is_ms = n >= 0 && n <= INT_MAX && n == floor(n);
+		if (strcmp(key, "repeats") == 0) {
+			if (lua_type(L, -1) == LUA_TBOOLEAN) {
+				disable = !lua_toboolean(L, -1);
+			} else {
+				shale_lua_item_error(L,
+						     "bind() option 'repeats' must be a boolean");
+				disable = live != NULL && live->repeat_delay_ms == 0;
+			}
+		} else if (strcmp(key, "repeat_delay_ms") == 0 && is_ms) {
+			b->repeat_delay_ms = (int)n;
+		} else if (strcmp(key, "repeat_interval_ms") == 0 && is_ms) {
+			b->repeat_interval_ms = (int)n;
+		} else if (strcmp(key, "repeat_delay_ms") == 0) {
+			shale_lua_item_error(
+			    L, "bind() option '%s' must be an integer of 0 or more", key);
+			b->repeat_delay_ms = live != NULL ? live->repeat_delay_ms : -1;
+		} else if (strcmp(key, "repeat_interval_ms") == 0) {
+			shale_lua_item_error(
+			    L, "bind() option '%s' must be an integer of 0 or more", key);
+			b->repeat_interval_ms = live != NULL ? live->repeat_interval_ms : -1;
+		} else {
+			shale_lua_item_error(L, "bind() has no option '%s'", key);
+		}
+		lua_pop(L, 1);
+	}
+	if (disable) {
+		b->repeat_delay_ms = 0;
+	}
+}
+
+int shale_lua_call_bind(lua_State *L) {
+	struct shale_lua_pending *pending = shale_lua_pending_from_registry(L);
+	const char *combo = luaL_checkstring(L, 1);
+	const char *command = luaL_checkstring(L, 2);
+
+	char err[128];
+	if (!shale_binding_check(combo, err, sizeof(err))) {
+		return luaL_error(L, "bind('%s'): %s", combo, err);
+	}
+
+	struct lua_pending_bind b = {.argc = 3, .repeat_delay_ms = -1, .repeat_interval_ms = -1};
+	bind_options(L, &b);
+	STAGE_STR(L, b.combo, combo, "bind combo");
+	SHALE_STR_COPY(b.argv[0], "/bin/sh");
+	SHALE_STR_COPY(b.argv[1], "-c");
+	STAGE_STR(L, b.argv[2], command, "bind command");
+	STAGE(pending, &pending->binds, b);
+	return 0;
+}
+
+void shale_lua_skip_rule(struct shale_lua_pending *pending, const char *pattern) {
+	struct lua_pending_rule r = {.skipped = true};
+	if (strlen(pattern) < sizeof(r.pattern)) {
+		SHALE_STR_COPY(r.pattern, pattern);
+		STAGE(pending, &pending->rules, r);
+	}
+}
+
+static bool sets_rule(struct shale_lua_pending *pending, const char *pattern) {
+	struct lua_pending_rule *r;
+	wl_list_for_each(r, &pending->rules, link) {
+		if (!r->skipped && strcmp(r->pattern, pattern) == 0) {
+			return true;
+		}
+	}
+	return false;
+}
+
+/* Puts the live rules of the pattern in the place of a skipped one. */
+void shale_lua_keep_rules(struct shale_lua_pending *pending) {
+	struct lua_pending_rule *r;
+	wl_list_for_each(r, &pending->rules, link) {
+		if (!r->skipped || sets_rule(pending, r->pattern)) {
+			continue;
+		}
+		struct shale_rule *live;
+		wl_list_for_each(live, &pending->server->rules.rules, link) {
+			if (live->from_lua && strcmp(live->pattern, r->pattern) == 0) {
+				struct lua_pending_rule kept = {0};
+				SHALE_STR_COPY(kept.pattern, live->pattern);
+				SHALE_STR_COPY(kept.options, live->options);
+				STAGE(pending, &r->link, kept);
+			}
+		}
+	}
+}
+
+/* The value a live Lua rule with this pattern has for the option key, or NULL. */
+static const char *live_rule_option(struct shale_server *server, struct shale_config_kv rule,
+				    char *out, size_t out_len) {
+	struct shale_rule *live;
+	wl_list_for_each(live, &server->rules.rules, link) {
+		if (live->from_lua && strcmp(live->pattern, rule.value) == 0 &&
+		    shale_rule_option_value(live->options, out, out_len, rule.key)) {
+			return out;
+		}
+	}
+	return NULL;
+}
+
+/* rule(pattern, {key=value, ...}): flattens the options table into the same
+ * space-separated "key=value" string shale_rule_add already expects. A bad option is skipped. */
+int shale_lua_call_rule(lua_State *L) {
+	struct shale_lua_pending *pending = shale_lua_pending_from_registry(L);
+	const char *pattern = luaL_checkstring(L, 1);
+	luaL_checktype(L, 2, LUA_TTABLE);
+
+	struct lua_pending_rule r = {0};
+	STAGE_STR(L, r.pattern, pattern, "rule pattern");
+
+	lua_pushnil(L);
+	for (; lua_next(L, 2) != 0; lua_pop(L, 1)) {
+		if (lua_type(L, -2) != LUA_TSTRING) {
+			shale_lua_item_error(L, "rule('%s', ...): option keys must be strings",
+					     pattern);
+			continue;
+		}
+		const char *key = lua_tostring(L, -2);
+		const char *val = shale_lua_value_to_string(L, -1);
+		char live[sizeof(r.options)];
+		char err[384];
+		if (val == NULL) {
+			snprintf(err, sizeof(err), "option '%.127s' has an unsupported value type",
+				 key);
+		}
+		if (val == NULL || !shale_rule_option_check((struct shale_config_kv){key, val}, err,
+							    sizeof(err))) {
+			shale_lua_item_error(L, "rule('%s', ...): %s", pattern, err);
+			val = live_rule_option(pending->server,
+					       (struct shale_config_kv){key, pattern}, live,
+					       sizeof(live));
+			if (val == NULL) {
+				continue;
+			}
+		}
+		size_t used = strlen(r.options);
+		size_t room = sizeof(r.options) - used;
+		if ((size_t)snprintf(r.options + used, room, "%s%s=%s", used > 0 ? " " : "", key,
+				     val) >= room) {
+			return luaL_error(L, "rule options are longer than %d bytes",
+					  (int)sizeof(r.options) - 1);
+		}
+	}
+	STAGE(pending, &pending->rules, r);
+	return 0;
+}

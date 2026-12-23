@@ -80,7 +80,7 @@ Startup tries, in order:
 1. `$XDG_CONFIG_HOME/shale/init.lua`, or `~/.config/shale/init.lua` when
    `XDG_CONFIG_HOME` is unset;
 2. `/etc/xdg/shale/init.lua`;
-3. the compiled-in minimal configuration in `src/config_lua.c`.
+3. the compiled-in minimal configuration in `src/config/lua_load.c`.
 
 The script directory is added to `package.path` as `?.lua` and `?/init.lua`,
 and the standard Lua libraries are open, so a configuration may use normal Lua

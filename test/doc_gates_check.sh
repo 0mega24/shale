@@ -32,7 +32,7 @@ docs/removed.md@/^## /d@no entry
 src/ipc/names.c@s/ipc_event_types\[\] = {/renamed[] = {/@empty: IPC event
 src/ipc/names.c@s/"node_swap"/"node_planted"/@undocumented: IPC event node_planted
 src/ipc/parse.c@s/strcmp(subj, "scratchpad")/strcmp(subj, "planted")/@undocumented: IPC subject planted
-src/config_lua.c@s/{"autostart", l_autostart/{"planted", l_autostart/@undocumented: Lua function planted
+src/config/lua_api.c@s/{"autostart", l_autostart/{"planted", l_autostart/@undocumented: Lua function planted
 $api@s/^| \`autostart\` |/| \`planted\` |/@stale: Lua function planted
 $api@s/\`idle_state\` |\$/\`planted\` |/@stale: IPC event planted
 docs/ipc.md@s/^| \`-f\`, \`--focus\`/| \`-f\`, \`--planted\`/@stale: IPC word node --planted

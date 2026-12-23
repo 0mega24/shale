@@ -1130,6 +1130,6 @@ about existing `desktop`/`workspace`/`monitor` semantics changes.
 **Role-scoped config.** Lua's `config_for(role_name, key, value)` resolves
 against a role name when the value isn't a live monitor/desktop selector
 or a bare EDID identity (see `resolve_config_for_scope()` /
-`shale_config_set_for_role_lua()` in `src/config_lua.c`). There is no
+`shale_config_set_for_role_lua()` in `src/config/lua_apply.c`). There is no
 `shalec config -r` equivalent yet — role-scoped config is currently
 Lua-only.
