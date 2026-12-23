@@ -461,13 +461,13 @@ static void server_new_pointer(struct shale_server *server, struct wlr_input_dev
 	wlr_cursor_attach_input_device(server->cursor, device);
 }
 
-/* The devices know: the seat's button count restarts when the pointer enters another surface. */
 /* The lock, the overview or the window labels have the input, not the windows. */
 bool shale_input_is_modal(const struct shale_server *server) {
 	return server->session_locked || server->easymotion.active ||
 	       server->overview.phase != SHALE_OVERVIEW_HIDDEN;
 }
 
+/* The devices know: the seat's button count restarts when the pointer enters another surface. */
 bool shale_input_press_held(struct shale_server *server) {
 	struct input_record *record;
 	if (server->input_state != NULL) {

@@ -60,7 +60,7 @@ static void test_node_negated_filter(void) {
 }
 
 static void test_node_negated_filter_bang(void) {
-	char *argv[] = {"node", "next.local.leaf.!hidden.!scratch", "-f"};
+	char *argv[] = {"node", "next.local.leaf.!hidden.!marked", "-f"};
 	struct ipc_command cmd;
 	CHECK(parse(argv, 3, &cmd));
 	CHECK(cmd.u.node.target.ref == SEL_NEXT);
@@ -70,7 +70,7 @@ static void test_node_negated_filter_bang(void) {
 	CHECK(cmd.u.node.target.filters[0].negate == false);
 	CHECK(cmd.u.node.target.filters[1].filt == FILT_HIDDEN);
 	CHECK(cmd.u.node.target.filters[1].negate == true);
-	CHECK(cmd.u.node.target.filters[2].filt == FILT_SCRATCH);
+	CHECK(cmd.u.node.target.filters[2].filt == FILT_MARKED);
 	CHECK(cmd.u.node.target.filters[2].negate == true);
 }
 

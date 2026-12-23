@@ -120,8 +120,8 @@ monitor/desktop, that is a leaf and is not hidden." A bare filter word
 Selectors combine: `biggest.local.floating` is valid.
 
 Node selector filter set: `floating`, `tiled`, `hidden`, `urgent`, `leaf`,
-`window`, `sticky`, `locked`, `marked`, `scratch` (always
-evaluates false — scratchpad windows never enter the BSP tree, see §10).
+`window`, `sticky`, `locked`, `marked`. Scratchpad windows never enter the
+BSP tree (§10), so a node selector does not find them.
 
 Monitor selectors additionally accept `<MAKE>:<MODEL>:<SERIAL>`, an
 EDID-derived identity selector — see §11.
@@ -628,7 +628,6 @@ durations is the current introspection surface.
   "version": 2,
   "type": "effects",
   "renderer": "gles2",
-  "scenefx_version": "0.5.0",
   "opacity": {"enabled": true, "default": 0.82},
   "blur": {"enabled": true, "strength": 7, "exclude": "", "excluded": 1},
   "corner": {"configured_radius": 8},
@@ -636,14 +635,8 @@ durations is the current introspection surface.
 }
 ```
 
-Shale keeps no pass counters (`runs`/`skips`/`dirty`/`clean`/`damage_runs`/`damage_skips`).
-Under scenefx, damage tracking,
-blur and corner compositing are scenefx's responsibility, not shale's.
-`query --effects` reports configured state and what scenefx
-reports back (renderer, its own version string), not shale-side
-instrumentation of a pipeline shale no longer owns. If per-effect
-introspection deeper than this is needed later, it's a scenefx feature
-request (see the project roadmap (docs/roadmap.md)), not a reason to reintroduce shale-side counters.
+SceneFX owns damage, blur and corners, so this reports the configured state and the renderer, and no
+pass counters.
 
 ### `query -M --json` monitor object
 
