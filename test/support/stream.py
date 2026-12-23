@@ -4,6 +4,7 @@ import select
 import socket
 
 KINDS = ('screens', 'workspaces', 'sections', 'windows')
+SINGLES = ('focus', 'session')
 
 
 class Stream:
@@ -39,18 +40,19 @@ class Stream:
         message = self.read()
         if message['type'] == 'full':
             assert self.windows is None, 'a second full state'
-            for key in (*KINDS, 'focus'):
+            for key in (*KINDS, *SINGLES):
                 setattr(self, key, message[key])
         else:
             assert message['type'] == 'patch' and message['revision'] > self.revision, message
-            assert any(message.get(key) for key in (*KINDS, 'focus')), 'an empty patch'
+            assert any(message.get(key) for key in (*KINDS, *SINGLES)), 'an empty patch'
             for kind in KINDS:
                 for key, value in message.get(kind, {}).items():
                     if value is None:
                         del getattr(self, kind)[key]  # KeyError: gone, but this client never had it
                     else:
                         getattr(self, kind)[key] = value
-            self.focus = message.get('focus', self.focus)
+            for key in SINGLES:
+                setattr(self, key, message.get(key, getattr(self, key)))
         assert all(value['id'] == int(key) for kind in KINDS for key, value in getattr(self, kind).items())
         self.revision = message['revision']
         return message

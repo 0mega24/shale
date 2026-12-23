@@ -545,6 +545,7 @@ struct shale_hkd_state {
 	struct wl_list bindings; /* shale_binding.link */
 	int depth;		 /* 0 = idle, no chain in progress */
 	int lock_depth;		 /* -1 = not locked; else the frozen chain depth */
+	uint32_t chain_changes;	 /* goes up when a chain starts, goes on or ends */
 	struct shale_binding **candidates;
 	int candidate_count;
 	struct shale_binding **lock_candidates;
@@ -799,6 +800,7 @@ struct shale_server {
 	bool animation_tick_any_active;
 	bool autostart_ran;
 	struct shale_config_errors config_errors; /* wm -d, config_reload_error */
+	uint32_t config_loads;			  /* with or without errors */
 	bool session_listener_attached;
 
 	struct shale_config config;
@@ -1878,6 +1880,12 @@ bool shale_bindings_shadow_ipc(struct shale_server *server, const char *combo);
 void shale_bindings_remove_all(struct shale_server *server);
 void shale_bindings_remove_lua_owned(struct shale_server *server);
 char *shale_bindings_list(struct shale_server *server);
+#define SHALE_BINDING_COMMAND_SIZE ((size_t)SHALE_MAX_BIND_ARGS * 256)
+/* The arguments with a space between them. */
+void shale_binding_command_text(const struct shale_binding *b,
+				char text[SHALE_BINDING_COMMAND_SIZE]);
+/* One chord as the config has it, such as "super+w". */
+void shale_binding_chord_text(const struct shale_binding *b, int index, char text[256]);
 bool shale_bindings_handle_key(struct shale_server *server, uint32_t modifiers, xkb_keysym_t keysym,
 			       bool released, bool *out_replay);
 void shale_bindings_stop_repeat(struct shale_server *server);
@@ -2065,6 +2073,7 @@ enum shale_events_kind {
 	SHALE_EVENTS_WORKSPACES = 1 << 1,
 	SHALE_EVENTS_SECTIONS = 1 << 2,
 	SHALE_EVENTS_FOCUS = 1 << 4,
+	SHALE_EVENTS_SESSION = 1 << 5,
 };
 void shale_events_init(struct shale_server *server);
 void shale_events_finish(struct shale_server *server);

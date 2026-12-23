@@ -2313,6 +2313,8 @@ void shale_lua_init(struct shale_server *server) {
 	}
 	apply_pending(&pending);
 	pending_free(&pending);
+	server->config_loads++;
+	shale_events_mark(server, SHALE_EVENTS_SESSION);
 }
 
 void shale_lua_finish(struct shale_server *server) { drop_items(&server->lua_modules, -1); }
@@ -2331,6 +2333,8 @@ bool shale_lua_reload(struct shale_server *server) {
 	if (result == LUA_LOAD_MISSING) {
 		return true; /* nothing to reload; not an error */
 	}
+	server->config_loads++;
+	shale_events_mark(server, SHALE_EVENTS_SESSION);
 	if (server->config_errors.count == 0) {
 		return true;
 	}

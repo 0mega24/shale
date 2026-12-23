@@ -3,7 +3,8 @@
 One socket gives the full state of shale, then each change. The words are those of the
 [roadmap](roadmap.md#words). How it works inside: [architecture](architecture.md#state-records).
 
-The stream grows during stage 2. Today it has screens, workspaces, sections, windows and the focus.
+The stream grows during stage 2. Today it has screens, workspaces, sections, windows, the
+focus and the session.
 
 ## Socket
 
@@ -20,14 +21,15 @@ at 2048 bytes.
 shale:  {"type":"hello","protocol":1,"version":"0.1.0"}
 client: {"type":"watch"}
 shale:  {"type":"full","revision":41,"screens":{"1":{...}},"workspaces":{"4":{...}},"sections":{"2":{...}},
-         "windows":{"7":{...}},"focus":{"window":7,"screen":1,"section":2}}
+         "windows":{"7":{...}},"focus":{"window":7,"screen":1,"section":2},"session":{...}}
 shale:  {"type":"patch","revision":42,"windows":{"7":{...},"9":null}}
 shale:  {"type":"patch","revision":43,"focus":{"window":null,"screen":1,"section":3}}
 shale:  {"type":"error","message":"not a JSON object"}
 ```
 
 - There is one map for each kind of object. The key is the id. A patch has whole objects, and `null` for one
-  that is gone. So a client only sets and deletes keys. The focus is one object, and a patch replaces it.
+  that is gone. So a client only sets and deletes keys. The focus and the session are one object each, and a
+  patch replaces it.
 - A field that names another object has its id, or `null` for none.
 - The id of a window stays the same for its whole life. Shale does not use it again in the same run.
 - `revision` goes up by one for each turn of shale that changed something. When nothing of it belongs to the
@@ -76,6 +78,13 @@ A box is `{"x","y","width","height"}` in the logical pixels of the whole layout.
 | `window` | the one with the keyboard. `null` when there is none, or when a panel, a menu of X11 or the lock has it |
 | `screen`, `section` | the focused screen, also without a window, and the section that it shows |
 
+| Session | |
+|---|---|
+| `locked` | `true` from the moment that the lock covers each screen, which is when shale tells the lock program so, until the unlock. It stays `true` when the lock program dies. When a new one takes over just after a screen changed, it is `false` until each screen is covered again. Wait for it before a sleep |
+| `idle` | the `action` of the last `idle()` stage that was entered, such as `dim`, or `null` after any input |
+| `chord` | a chord that was started, or `null`. `keys` has the keys so far, `next` the possible next ones, each as `{"key","command"}`. `command` is as `wm --binds` prints it, and `null` when more keys follow |
+| `config` | `loads` goes up with each load of `init.lua`, also a failed one. `errors` has the errors of the last one: the first 32, each up to 511 bytes, and a longer one has `...` in its middle. `error_count` counts all of them, so it is larger than the list when that was cut |
+
 ## Rules for a client
 
 - Ignore keys and types that you do not know. A new field or kind does not raise `protocol`. A field that
@@ -89,5 +98,4 @@ A box is `{"x","y","width","height"}` in the logical pixels of the whole layout.
 - Shale takes 64 connections at once. One more gets an `error`.
 
 Decided for the next steps: a command that fails will get a normal reply with the request id of the client,
-and the connection stays. A moment, such as a finished reload, will be a message of type `moment`, because it
-is not state and has no place in a combined patch.
+and the connection stays.

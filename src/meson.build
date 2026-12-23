@@ -49,6 +49,7 @@ shale_lib_sources = files(
   'events/listen.c',
   'events/messages.c',
   'events/records.c',
+  'events/session.c',
   'events/stream.c',
   'tree_presel.c',
   'tree_floating.c',

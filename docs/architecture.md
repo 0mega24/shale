@@ -61,12 +61,12 @@ Lua, so its tests need no session.
 ## State records
 
 `src/events/` holds what shale tells others about its state: one record for each screen, workspace,
-section and window, and one for the focus (`records.h`), in the words of the [roadmap](roadmap.md). A window has an `id` for its
+section and window, one for the focus and one for the session (`records.h`), in the words of the [roadmap](roadmap.md). A window has an `id` for its
 whole life, and shale never uses one again in the same run. The node id changes when a window goes
 through the scratchpad.
 
-- Code that changes something in a record calls `shale_events_mark()` for a screen, a workspace, a section
-  or the focus, or `shale_events_mark_window()`. When a section goes to another screen, the compare step
+- Code that changes something in a record calls `shale_events_mark()` for a screen, a workspace, a section,
+  the focus or the session, or `shale_events_mark_window()`. When a section goes to another screen, the compare step
   gives its windows the new screen. A mark costs nothing more until the turn of the event loop
   ends.
 - Then `compare.c` compares the marked kinds and the marked windows with their last records, once, and
@@ -273,6 +273,7 @@ src/
 │   ├── listen.c             # a socket in the runtime folder, also for ipc/server.c
 │   ├── messages.c           # records as JSON
 │   ├── records.c, records.h
+│   ├── session.c            # the nested parts of the session object
 │   └── stream.c             # the clients of the stream
 └── ipc/
     ├── dispatch.c           # Command execution by subject

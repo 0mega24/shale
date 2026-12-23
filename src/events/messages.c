@@ -8,9 +8,9 @@
 #include "ipc.h"
 
 /* The kinds that a client gets, in the order of the message. */
-static const enum shale_record_kind sent_kinds[] = {SHALE_RECORD_SCREEN, SHALE_RECORD_WORKSPACE,
+static const enum shale_record_kind sent_kinds[] = {SHALE_RECORD_SCREEN,  SHALE_RECORD_WORKSPACE,
 						    SHALE_RECORD_SECTION, SHALE_RECORD_WINDOW,
-						    SHALE_RECORD_FOCUS};
+						    SHALE_RECORD_FOCUS,	  SHALE_RECORD_SESSION};
 
 #define SENT_KINDS (sizeof(sent_kinds) / sizeof(sent_kinds[0]))
 
@@ -83,7 +83,7 @@ static size_t character_length(const unsigned char *s) {
 static const char replacement[] = {'\xef', '\xbf', '\xbd'}; /* U+FFFD */
 
 /* A client can set any bytes as its title. Each invalid byte becomes U+FFFD. */
-static yyjson_mut_val *text_value(yyjson_mut_doc *doc, const char *text) {
+yyjson_mut_val *shale_text_value(yyjson_mut_doc *doc, const char *text) {
 	char cut[SHALE_PROTOCOL_STRING_MAX + 1],
 	    valid[SHALE_PROTOCOL_STRING_MAX * sizeof(replacement)];
 	const unsigned char *s = (const unsigned char *)shale_protocol_string(text, cut);
@@ -123,11 +123,11 @@ static yyjson_mut_val *flags_value(yyjson_mut_doc *doc, const struct ipc_name *w
 	return list;
 }
 
-static yyjson_mut_val *field_value(yyjson_mut_doc *doc, const struct shale_record_field *field,
-				   const void *at) {
+static yyjson_mut_val *field_value(yyjson_mut_doc *doc, const struct shale_events *events,
+				   const struct shale_record_field *field, const void *at) {
 	switch (field->kind) {
 	case SHALE_FIELD_TEXT:
-		return text_value(doc, *(const char *const *)at);
+		return shale_text_value(doc, *(const char *const *)at);
 	case SHALE_FIELD_ID:
 		if (*(const uint32_t *)at == 0) {
 			return yyjson_mut_null(doc);
@@ -148,11 +148,18 @@ static yyjson_mut_val *field_value(yyjson_mut_doc *doc, const struct shale_recor
 		return yyjson_mut_str(doc, ipc_name_of(field->words, *(const int *)at, ""));
 	case SHALE_FIELD_FLAGS:
 		return flags_value(doc, field->words, *(const unsigned int *)at);
+	case SHALE_FIELD_IDLE:
+		return shale_idle_value(doc, events->server);
+	case SHALE_FIELD_CHORD:
+		return shale_chord_value(doc, events->server);
+	case SHALE_FIELD_CONFIG:
+		return shale_config_value(doc, events->server);
 	}
 	return NULL;
 }
 
-static yyjson_mut_val *record_value(yyjson_mut_doc *doc, const struct shale_record_type *type,
+static yyjson_mut_val *record_value(yyjson_mut_doc *doc, const struct shale_events *events,
+				    const struct shale_record_type *type,
 				    const struct shale_record *record) {
 	yyjson_mut_val *object = yyjson_mut_obj(doc);
 	if (!type->single) {
@@ -162,7 +169,7 @@ static yyjson_mut_val *record_value(yyjson_mut_doc *doc, const struct shale_reco
 		const struct shale_record_field *field = &type->fields[i];
 		yyjson_mut_obj_add_val(
 		    doc, object, field->name,
-		    field_value(doc, field, (const char *)record + field->offset));
+		    field_value(doc, events, field, (const char *)record + field->offset));
 	}
 	return object;
 }
@@ -198,7 +205,7 @@ char *shale_full_message(const struct shale_events *events, size_t *length) {
 		yyjson_mut_val *map = yyjson_mut_obj(doc);
 		for (size_t i = 0; i < records->count; i++) {
 			const struct shale_record *record = shale_records_row(records, i);
-			add_entry(doc, map, record->id, record_value(doc, type, record));
+			add_entry(doc, map, record->id, record_value(doc, events, type, record));
 		}
 		add_kind(doc, root, type, map);
 	}
@@ -219,7 +226,8 @@ char *shale_patch_message(const struct shale_events *events, uint64_t since,
 		for (size_t i = 0; i < records->count; i++) {
 			const struct shale_record *record = shale_records_row(records, i);
 			if (record->revision > since) {
-				add_entry(doc, map, record->id, record_value(doc, type, record));
+				add_entry(doc, map, record->id,
+					  record_value(doc, events, type, record));
 			}
 		}
 		size_t next = 0;
