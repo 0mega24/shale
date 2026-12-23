@@ -1110,6 +1110,13 @@ struct shale_toplevel {
 	/* Offset of native-size content centered in its box; popups follow it (shale-pnd). */
 	int content_pad_x, content_pad_y;
 
+	/* The client's geometry and the content box when the content was placed; no box: place it
+	 * again at the next commit. */
+	struct shale_placed_content {
+		struct wlr_box geometry;
+		struct shale_isize box;
+	} placed;
+
 	/* A window that opened in a tile: that tile, its own box, and when. */
 	struct shale_opened {
 		struct wlr_box tile, box;
