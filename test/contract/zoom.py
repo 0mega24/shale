@@ -207,11 +207,20 @@ def moves(stage):
             want = GREY if before > 4 else BLACK
             assert color == want, f'between level {before} and {after}: {color}, not {want}'
             seen.add(color)
-    # This curve alone needs 6 seconds for the first half level: a held key goes on with the speed that it has
-    before, start = stage.level(), time.monotonic()
+    # This curve alone needs 6 seconds for the first half level: a held key goes on with the speed that it has. The row has
+    # its own move: the one above is near its end when a look took long
+    stage.zoom(2, duration_ms=0)
+    stage.zoom(8, duration_ms=4000, curve='linear')
+    looks, start = [], time.monotonic()
+
+    def look():
+        looks.append((round(time.monotonic() - start, 2), round(stage.level(), 2)))
+        return looks[-1][1]
+    stage.until(lambda: look() > 2.5, lambda: f'the first move, by second and level {looks[:40]}')
+    before, turn = looks[-1][1], time.monotonic()
     stage.zoom(7.9, duration_ms=10000, curve='cubic-bezier(0.9,0,1,0.1)')
-    stage.until(lambda: stage.level() > before + .5, 'the speed of the move before')
-    assert time.monotonic() - start < 4, 'it stopped at the new target, and started again'
+    stage.until(lambda: look() > before + .5, lambda: f'the speed of the move before {before}, by second and level {looks[:40]}')
+    assert time.monotonic() - turn < 4, f'it stopped at the new target, and started again: {looks}'
     before = stage.level()
     stage.zoom(2)
     got = stage.level()
