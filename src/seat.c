@@ -937,7 +937,7 @@ void shale_pointer_enter(struct shale_server *server, struct wlr_surface *surfac
 	struct wlr_seat_pointer_grab *grab = server->seat->pointer_state.grab;
 	if (surface == NULL) {
 		shale_xwayland_end_hold(server);
-		wlr_seat_pointer_clear_focus(server->seat);
+		wlr_seat_pointer_notify_clear_focus(server->seat);
 	} else if (open_menu(server) != NULL) {
 		grab->interface->enter(grab, surface, sx, sy);
 	} else {
