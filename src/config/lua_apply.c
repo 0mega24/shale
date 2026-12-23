@@ -330,6 +330,35 @@ static bool is_live_monitor(const struct shale_lua_pending *pending,
 	return live != NULL && shale_monitor_profile_value_same(&live->v, &m->v);
 }
 
+/* The changed and the dropped fields of the output. Returns false when there are none. */
+static bool changed_output(struct shale_lua_pending *pending, struct shale_output *output,
+			   struct shale_output_config *config) {
+	char identity[SHALE_MONITOR_IDENTITY_SIZE];
+	shale_output_identity_string(output->wlr_output, identity, sizeof(identity));
+	bool changed = false;
+	const struct lua_pending_monitor *m;
+	wl_list_for_each(m, &pending->monitors, link) {
+		if (strcmp(m->identity, identity) == 0 && !is_live_monitor(pending, m)) {
+			changed |= shale_monitor_profile_value_config(&m->v, config);
+		}
+	}
+	wl_list_for_each(m, &pending->live->monitors, link) {
+		if (strcmp(m->identity, identity) == 0 &&
+		    shale_lua_find_monitor(pending, identity, m->v.field) == NULL) {
+			changed |= shale_monitor_profile_start_config(output, &m->v, config);
+		}
+	}
+	if (config->has_enabled && config->enabled && !output->wlr_output->enabled) {
+		/* An output that is off took none of its fields. */
+		wl_list_for_each(m, &pending->monitors, link) {
+			if (strcmp(m->identity, identity) == 0) {
+				shale_monitor_profile_value_config(&m->v, config);
+			}
+		}
+	}
+	return changed;
+}
+
 /* One commit for the changed fields of all outputs. If the backend refuses it, every output stays
  * as it is; the names, desktops and scoped settings still apply. */
 static void apply_outputs(struct shale_lua_pending *pending) {
@@ -341,17 +370,7 @@ static void apply_outputs(struct shale_lua_pending *pending) {
 	size_t count = 0;
 	struct shale_output *output;
 	wl_list_for_each(output, &server->outputs, link) {
-		char identity[SHALE_MONITOR_IDENTITY_SIZE];
-		shale_output_identity_string(output->wlr_output, identity, sizeof(identity));
-		struct lua_pending_monitor *m;
-		bool changed = false;
-		wl_list_for_each(m, &pending->monitors, link) {
-			if (strcmp(m->identity, identity) == 0 && !is_live_monitor(pending, m)) {
-				changed |=
-				    shale_monitor_profile_value_config(&m->v, &configs[count]);
-			}
-		}
-		if (changed) {
+		if (changed_output(pending, output, &configs[count])) {
 			outputs[count++] = output;
 		}
 	}
@@ -366,6 +385,27 @@ static void apply_outputs(struct shale_lua_pending *pending) {
 	}
 	free(configs);
 	free((void *)outputs);
+}
+
+struct screen_name {
+	const char *identity;
+	const char *now;
+	const char *connector;
+};
+
+/* A changed name of the file, the connector for a dropped one, or NULL to keep the name. */
+static const char *changed_name(const struct shale_lua_pending *pending, struct screen_name name) {
+	const struct lua_pending_monitor *want =
+	    shale_lua_find_monitor(pending, name.identity, MON_PROFILE_NAME);
+	const struct lua_pending_monitor *live =
+	    shale_lua_find_monitor(pending->live, name.identity, MON_PROFILE_NAME);
+	if (want != NULL && !is_live_monitor(pending, want)) {
+		return want->v.str;
+	}
+	if (want == NULL && live != NULL && strcmp(live->v.str, name.now) == 0) {
+		return name.connector;
+	}
+	return NULL;
 }
 
 static void apply_monitors(struct shale_lua_pending *pending) {
@@ -388,19 +428,20 @@ static void apply_monitors(struct shale_lua_pending *pending) {
 			char identity[SHALE_MONITOR_IDENTITY_SIZE];
 			shale_output_identity_string(output->wlr_output, identity,
 						     sizeof(identity));
-			const struct lua_pending_monitor *name =
-			    shale_lua_find_monitor(pending, identity, MON_PROFILE_NAME);
-			if (name != NULL && !is_live_monitor(pending, name)) {
-				SHALE_STR_COPY(output->name, name->v.str);
+			const char *name =
+			    changed_name(pending, (struct screen_name){identity, output->name,
+								       output->wlr_output->name});
+			if (name != NULL) {
+				snprintf(output->name, sizeof(output->name), "%s", name);
 			}
 		}
 	}
 	for (struct shale_monitor *m = server->mon_head; m != NULL; m = m->next) {
 		/* Also a parked one: config_for sees the new name. */
-		const struct lua_pending_monitor *name =
-		    shale_lua_find_monitor(pending, m->identity, MON_PROFILE_NAME);
-		if (name != NULL && !is_live_monitor(pending, name)) {
-			SHALE_STR_COPY(m->name, name->v.str);
+		const char *name =
+		    changed_name(pending, (struct screen_name){m->identity, m->name, m->connector});
+		if (name != NULL) {
+			snprintf(m->name, sizeof(m->name), "%s", name);
 			shale_events_mark(server, SHALE_EVENTS_SCREENS);
 		}
 		if (m->output != NULL) {
