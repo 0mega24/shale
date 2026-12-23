@@ -116,7 +116,24 @@ static void pointer_button(UNUSED void *data, UNUSED struct wl_pointer *p, uint3
 }
 
 static void pointer_axis(UNUSED void *data, UNUSED struct wl_pointer *p, UNUSED uint32_t time,
-			 UNUSED uint32_t axis, UNUSED wl_fixed_t value) {}
+			 UNUSED uint32_t axis, wl_fixed_t value) {
+	if (pointed != NULL) {
+		say("scroll %s %g", surface_name(pointed), wl_fixed_to_double(value));
+	}
+}
+
+static void pointer_axis_stop(UNUSED void *data, UNUSED struct wl_pointer *p, UNUSED uint32_t time,
+			      UNUSED uint32_t axis) {
+	if (pointed != NULL) {
+		say("scroll-stop %s", surface_name(pointed));
+	}
+}
+
+static void pointer_frame(UNUSED void *data, UNUSED struct wl_pointer *p) {}
+static void pointer_axis_source(UNUSED void *data, UNUSED struct wl_pointer *p,
+				UNUSED uint32_t from) {}
+static void pointer_axis_discrete(UNUSED void *data, UNUSED struct wl_pointer *p,
+				  UNUSED uint32_t axis, UNUSED int32_t steps) {}
 
 static const struct wl_pointer_listener pointer_listener = {
     .enter = pointer_enter,
@@ -124,6 +141,10 @@ static const struct wl_pointer_listener pointer_listener = {
     .motion = pointer_motion,
     .button = pointer_button,
     .axis = pointer_axis,
+    .frame = pointer_frame,
+    .axis_source = pointer_axis_source,
+    .axis_stop = pointer_axis_stop,
+    .axis_discrete = pointer_axis_discrete,
 };
 
 static void relative_motion(UNUSED void *data, UNUSED struct zwp_relative_pointer_v1 *relative,
@@ -165,12 +186,16 @@ static void keyboard_modifiers(UNUSED void *data, UNUSED struct wl_keyboard *k,
 			       UNUSED uint32_t latched, UNUSED uint32_t locks,
 			       UNUSED uint32_t group) {}
 
+static void keyboard_repeat_info(UNUSED void *data, UNUSED struct wl_keyboard *k,
+				 UNUSED int32_t rate, UNUSED int32_t delay) {}
+
 static const struct wl_keyboard_listener keyboard_listener = {
     .keymap = keyboard_keymap,
     .enter = keyboard_enter,
     .leave = keyboard_leave,
     .key = keyboard_key,
     .modifiers = keyboard_modifiers,
+    .repeat_info = keyboard_repeat_info,
 };
 
 /* --- touch */
@@ -688,7 +713,7 @@ void input_global(struct wl_registry *registry, uint32_t name, const char *inter
 		uint32_t version;
 		void **object;
 	} globals[] = {
-	    {&wl_seat_interface, 1, (void **)&seat},
+	    {&wl_seat_interface, 5, (void **)&seat},
 	    {&zwlr_virtual_pointer_manager_v1_interface, 1, (void **)&virtual_pointers},
 	    {&zwp_virtual_keyboard_manager_v1_interface, 1, (void **)&virtual_keyboards},
 	    {&zwp_tablet_manager_v2_interface, 1, (void **)&tablets},

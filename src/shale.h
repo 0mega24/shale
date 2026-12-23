@@ -550,6 +550,18 @@ struct shale_hkd_state {
 	struct shale_binding *repeat_binding;
 };
 
+/* What bindings have of a scroll on one axis. */
+struct shale_trigger_scroll {
+	xkb_keysym_t sym;
+	double sum; /* moved since the last step */
+	bool taken; /* a finger movement that no window gets the rest of */
+};
+
+struct shale_triggers {
+	uint32_t buttons; /* held, and no window got the press: bits from BTN_LEFT */
+	struct shale_trigger_scroll scroll[2];
+};
+
 struct shale_move_chord {
 	bool active;
 	uint32_t node_id; /* window being moved */
@@ -564,7 +576,6 @@ struct shale_move_chord {
 };
 
 struct shale_overview_card;
-struct shale_overview_workspace;
 
 struct shale_overview_options {
 	const char *mode;
@@ -592,10 +603,8 @@ struct shale_overview {
 	struct wlr_scene_tree *scene_tree;
 	struct wlr_scene_blur *blur;
 	struct wlr_scene_rect *dim;
-	struct wl_list cards;	   /* shale_overview_card.link */
-	struct wl_list workspaces; /* shale_overview_workspace.link */
+	struct wl_list cards; /* shale_overview_card.link */
 	struct shale_overview_card *selected;
-	struct shale_overview_workspace *selected_workspace;
 	uint32_t monitor_id;
 	uint32_t transition_start_ms;
 	uint32_t transition_duration_ms;
@@ -612,7 +621,6 @@ struct shale_overview {
 	bool action_pending;
 	bool pending_by_pointer;
 	uint32_t pending_node_id;
-	uint32_t pending_desktop_id;
 	xkb_keysym_t release_key;
 	xkb_keysym_t suppress_release;
 };
@@ -843,6 +851,7 @@ struct shale_server {
 
 	enum shale_cursor_mode cursor_mode;
 	xkb_keysym_t suppress_grab_release;
+	struct shale_triggers triggers;
 	uint32_t resize_edges;
 	struct shale_toplevel *focused_toplevel;
 
@@ -1922,6 +1931,18 @@ void shale_binding_chord_text(const struct shale_binding *b, int index, char tex
 bool shale_bindings_handle_key(struct shale_server *server, uint32_t modifiers, xkb_keysym_t keysym,
 			       bool released, bool *out_replay);
 void shale_bindings_stop_repeat(struct shale_server *server);
+bool shale_bindings_want(struct shale_server *server, uint32_t modifiers, xkb_keysym_t keysym);
+void shale_bindings_run_switch(struct shale_server *server, xkb_keysym_t keysym);
+
+/* triggers.c: XKB_KEY_NoSymbol when the name is none. */
+xkb_keysym_t shale_trigger_from_name(const char *name);
+bool shale_trigger_has_release(xkb_keysym_t sym);
+bool shale_trigger_is_switch(xkb_keysym_t sym);
+/* True when a binding took the event, so no window gets it. */
+bool shale_trigger_button(struct shale_server *server,
+			  const struct wlr_pointer_button_event *event);
+bool shale_trigger_axis(struct shale_server *server, const struct wlr_pointer_axis_event *event);
+void shale_trigger_new_switch(struct shale_server *server, struct wlr_input_device *input);
 
 bool shale_move_chord_begin(struct shale_server *server, struct shale_toplevel *toplevel,
 			    int first_dir, char *err, size_t errlen);
@@ -1968,6 +1989,15 @@ void shale_config_applied(struct shale_server *server, const char *key);
  * none. Returns true if there was one. */
 bool shale_config_clear_lua_owned(struct shale_server *server, char (*keep)[SHALE_SCOPED_KEY_SIZE],
 				  size_t count);
+/* The key of a setting for one input device. match is its name, or "type:" and its type. */
+void shale_config_device_key(char out[SHALE_SCOPED_KEY_SIZE], const char *match, const char *key);
+struct shale_config_device {
+	const char *name;
+	const char *type; /* or NULL */
+};
+/* The value for the name, else for the type, else the global one. */
+const char *shale_config_get_for_device(struct shale_server *server,
+					struct shale_config_device device, const char *key);
 /* The built-in default of a global key, or NULL for a scoped or dynamic key. */
 const char *shale_config_default(const char *key);
 const char *shale_config_get_for_monitor(struct shale_server *server, struct shale_monitor *m,
@@ -2191,6 +2221,9 @@ void shale_protocols_relative_motion_for_seat(struct shale_server *server, struc
 void shale_text_input_refresh(struct shale_server *server);
 
 bool shale_input_reconfigure(struct shale_server *server);
+void shale_input_configure_devices(struct shale_server *server);
+/* The factor for what this pointer scrolls (input.scroll_speed). */
+double shale_input_scroll_speed(struct shale_server *server, const struct wlr_pointer *pointer);
 void shale_input_apply_startup_numlock(struct shale_server *server);
 void shale_input_update_capabilities(struct shale_server *server);
 

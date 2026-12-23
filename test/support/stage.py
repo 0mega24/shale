@@ -45,7 +45,7 @@ class Stage(Session):
     def start(self, name, *listen, program='WAYLAND_CLIENT_BIN'):
         client = self.named[name] = self.client(program)
         if listen or program == 'X11_TEST_CLIENT_BIN':
-            client('listen', *listen)
+            client('listen', *(device for device in listen if FAKES or device not in ('touch', 'pen')))
         return client
 
     def open(self, name, *listen, program='WAYLAND_CLIENT_BIN', fixed=False):

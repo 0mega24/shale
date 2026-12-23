@@ -108,7 +108,6 @@ int main(void) {
 		free(entry);
 	}
 	puts("input: live layout/repeat, numlock on hotplug, invalid-setting rollback, keyboard "
-	     "fallback and capability hot-removal PASS; libinput hardware "
-	     "settings untested");
+	     "fallback and capability hot-removal PASS");
 	return 0;
 }
