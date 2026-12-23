@@ -1160,7 +1160,7 @@ bool shale_overview_open_with_options(struct shale_server *server,
 	}
 	start_transition(server, SHALE_OVERVIEW_OPENING);
 	wlr_scene_node_raise_to_top(&server->overview.scene_tree->node);
-	wlr_seat_pointer_clear_focus(server->seat);
+	shale_pointer_enter(server, NULL, 0, 0);
 	return true;
 }
 
@@ -1329,7 +1329,7 @@ bool shale_overview_handle_motion(struct shale_server *server) {
 			}
 		}
 	}
-	wlr_seat_pointer_clear_focus(server->seat);
+	shale_pointer_enter(server, NULL, 0, 0);
 	shale_cursor_set_xcursor(server, "default");
 	return true;
 }

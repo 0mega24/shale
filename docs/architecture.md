@@ -102,6 +102,13 @@ overlap inside a damaged region. `shale_xwayland_restack` compares the scene wit
 the X stack once after each event that changes the order or the visible windows,
 and moves only the windows that are out of place.
 
+X reads moves and restacks from the socket of the xwm, and clicks from the Wayland socket, in no fixed
+order. After each change shale sends the xwm an event of its own; when it comes back, X has done
+the change. A press for an X11 window that comes before that waits in shale, with the motions,
+buttons, scrolls and keys after it (`shale_xwayland_hold_press`). Shale itself never waits. If X
+hangs, all of it goes out when the pointer or the keyboard leaves the window, or after 2 s. If the window
+or X goes away, it is dropped.
+
 ## Writes are point mutations, not repaints
 
 The scene graph is retained-mode. Focusing a node doesn't repaint — it

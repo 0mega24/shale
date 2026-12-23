@@ -422,6 +422,7 @@ void shale_keyboard_enter(struct shale_server *server, struct wlr_surface *surfa
 		wlr_seat_keyboard_end_grab(seat);
 	}
 	if (surface == NULL) {
+		shale_xwayland_end_hold(server);
 		wlr_seat_keyboard_clear_focus(seat);
 		return;
 	}
@@ -937,6 +938,7 @@ void shale_pointer_enter(struct shale_server *server, struct wlr_surface *surfac
 			 double sy) {
 	struct wlr_seat_pointer_grab *grab = server->seat->pointer_state.grab;
 	if (surface == NULL) {
+		shale_xwayland_end_hold(server);
 		wlr_seat_pointer_clear_focus(server->seat);
 	} else if (open_menu(server) != NULL) {
 		grab->interface->enter(grab, surface, sx, sy);
@@ -955,6 +957,19 @@ static struct wlr_surface *pointer_enter_at_cursor(struct shale_server *server, 
 	}
 	shale_pointer_enter(server, surface, *sx, *sy);
 	return surface;
+}
+
+void shale_pointer_send_point(struct shale_server *server, double sx, double sy) {
+	double dx = 0, dy = 0;
+	struct wlr_surface *surface = server->seat->pointer_state.focused_surface;
+	if (!shale_constraints_motion(server, &dx, &dy)) {
+		return; /* a pointer lock */
+	}
+	if (surface != NULL && wlr_xwayland_surface_try_from_wlr_surface(surface) != NULL) {
+		wlr_seat_pointer_warp(server->seat, sx - 1, sy); /* wlroots drops an equal point */
+	}
+	wlr_seat_pointer_notify_motion(server->seat, shale_now_msec(), sx, sy);
+	wlr_seat_pointer_notify_frame(server->seat);
 }
 
 struct settle_search {
@@ -1020,15 +1035,15 @@ static void settle_find(struct shale_server *server, struct wlr_surface *surface
 /* Looks under the pointer if that is due. It stays due while a button or a grab holds the pointer:
  * the window that got the press must also get its release, even when it is hidden by then. Until
  * the window under the pointer has settled, a shown window keeps the pointer: it may be the same
- * one, and no click is lost. A press does not wait for X: the click is for the window on the
- * screen, and X takes the point from its corner, wherever X has it. */
+ * one, and no click is lost. A press is for the window on the screen, drawn or not, and waits for X
+ * in shale_xwayland_hold_press. */
 static void pointer_lookup(struct shale_server *server, bool press) {
 	if (!server->pointer_rebase_due || server->cursor_mode != SHALE_CURSOR_PASSTHROUGH ||
 	    server->overview.phase != SHALE_OVERVIEW_HIDDEN ||
 	    server->seat->pointer_state.button_count > 0) {
 		return;
 	}
-	double sx, sy, dx = 0, dy = 0;
+	double sx, sy;
 	struct wlr_surface *surface = NULL, *focused = server->seat->pointer_state.focused_surface;
 	struct shale_toplevel *toplevel = shale_desktop_toplevel_at(
 	    server, server->cursor->x, server->cursor->y, &surface, &sx, &sy);
@@ -1039,17 +1054,22 @@ static void pointer_lookup(struct shale_server *server, bool press) {
 	    .hit = toplevel,
 	};
 	settle_find(server, surface, &search);
-	bool settles = search.next != NULL || (toplevel != NULL && toplevel->x11_moving);
+	bool x11 = toplevel != NULL && toplevel->xwayland_surface != NULL;
+	if (press && toplevel == NULL && search.next != NULL) {
+		/* It has not drawn the point yet, and gets the focus all the same. */
+		struct shale_dpoint point =
+		    shale_toplevel_rest_point(search.next, search.x, search.y);
+		shale_pointer_enter(server, shale_toplevel_surface(search.next), point.x, point.y);
+		return;
+	}
+	bool settles = search.next != NULL || (x11 && shale_xwayland_behind(server));
 	if (settles && search.focused_shown && (!press || search.next != NULL)) {
 		return;
 	}
 	server->pointer_rebase_due = settles;
-	/* The same surface gets no new enter, so tell it the new point, but not in a pointer lock.
-	 */
-	if (pointer_enter_at_cursor(server, &sx, &sy, &toplevel) &&
-	    shale_constraints_motion(server, &dx, &dy)) {
-		wlr_seat_pointer_notify_motion(server->seat, shale_now_msec(), sx, sy);
-		wlr_seat_pointer_notify_frame(server->seat);
+	/* The same surface gets no new enter, so tell it the new point. */
+	if (pointer_enter_at_cursor(server, &sx, &sy, &toplevel)) {
+		shale_pointer_send_point(server, sx, sy);
 	}
 }
 
@@ -1171,6 +1191,9 @@ void shale_pointer_button(struct shale_server *server, uint32_t time, uint32_t b
 	if (drag != NULL && drag->grab_type == WLR_DRAG_GRAB_KEYBOARD_POINTER &&
 	    state == WL_POINTER_BUTTON_STATE_RELEASED && button == pointer->grab_button) {
 		shale_toplevel_drag_drop(server, drag);
+	}
+	if (state == WL_POINTER_BUTTON_STATE_PRESSED) {
+		shale_xwayland_hold_press(server);
 	}
 	wlr_seat_pointer_notify_button(server->seat, time, button, state);
 	if (state == WL_POINTER_BUTTON_STATE_RELEASED && pointer->button_count == 0) {
