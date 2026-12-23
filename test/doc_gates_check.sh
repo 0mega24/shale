@@ -68,6 +68,12 @@ git add -A
 finds src/core/new/planted.c make DEV= core-includes
 finds new/planted.sh test/inventory.sh
 finds test/new/meson.build test/meson_path_check.sh
+# The words and verbs of the style guide, one fault of each kind.
+printf 'enum { PLANTED };\nvoid shale_section_sync(void) {\n}\nvoid shale_listen(void) {\n}\nstatic void find(void) {\n}\nstruct shale_desktops {\n\tint a;\n};\n' >src/new/words.c
+git add -A
+for want in 'PLANTED: a value' 'shale_section_sync: not "sync"' 'shale_listen: a public' 'find: a static' 'shale_desktops: not "desktop"'; do
+	finds "src/new/words.c: $want" make DEV= names
+done
 # The lint, on a tree with this one file: the whole tree needs a build and minutes.
 command -v clang-tidy >/dev/null || { echo "no clang-tidy here: the lint is not checked"; exit 0; }
 git rm -rqf --cached .

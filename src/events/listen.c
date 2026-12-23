@@ -53,7 +53,7 @@ static bool listen_at(int fd, const char *path) {
 	return true;
 }
 
-int shale_listen(const char *name, char *path, size_t path_size) {
+int shale_socket_listen(const char *name, char *path, size_t path_size) {
 	snprintf(path, path_size, "%s/%s", ipc_runtime_dir(), name);
 	/* Another shale (a nested 'make run') owns the default path: never take it. */
 	if (socket_answers(path)) {
