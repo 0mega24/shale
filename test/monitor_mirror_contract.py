@@ -115,8 +115,17 @@ try:
     gone = subprocess.run(['grim', '-o', 'HEADLESS-2', '-'], env=env, capture_output=True, timeout=10)
     check(gone.returncode != 0, 'the mirror is not advertised as a separate wl_output')
 
-    # Locking with a mirror attached completes, and the mirror keeps
-    # presenting (lock-covered) frames.
+    # Locking with a mirror attached completes, and the mirror shows the
+    # lock-covered frame. Then nothing changes, so it draws no more.
+    def drawn():
+        return monitors()['HEADLESS-2']['mirror_frames']
+
+    def still():
+        before = drawn()
+        time.sleep(.2)
+        return drawn() == before
+
+    unlocked = drawn()
     locker = subprocess.Popen([LOCKER, '--map'], env=env, stdin=subprocess.PIPE,
                               stdout=subprocess.PIPE, text=True)
     processes.append(locker)
@@ -128,9 +137,9 @@ try:
             break
         lines.append(line.strip())
     check('locked' in lines, f'lock is acknowledged with a mirror attached: {lines}')
-    frames = monitors()['HEADLESS-2']['mirror_frames']
-    wait_for(lambda: monitors()['HEADLESS-2']['mirror_frames'] > frames,
-             'the mirror to keep presenting while locked')
+    wait_for(lambda: drawn() > unlocked and monitors()['HEADLESS-2']['mirror_showing'],
+             'the mirror to show the locked source')
+    wait_for(still, 'the mirror of a still, locked screen to stop drawing')
     locker.stdin.write('unlock\n')
     locker.stdin.flush()
     locker.wait(timeout=5)
