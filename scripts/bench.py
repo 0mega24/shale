@@ -90,19 +90,23 @@ class Scene(Session):
 class EffectScene(Scene):
     """Five tiled windows and a floating one over them. The floating one draws; it has no focus, so it is dimmed."""
 
-    def __init__(self, effects, mode, shim):
+    def __init__(self, effects, mode, shim, recorded=False, private=False):
         config = ''.join(f'config("{key}", {json.dumps(value)})\n' for key, value in effects.items())
         config += 'config("xwayland.enabled", false)\nrule("top", {state = "floating", blur = true})\n'
+        config += 'rule("w1", {capture = false})\n' if private else ''
         super().__init__(1, WINDOWS_PER_DESKTOP, config, LD_PRELOAD=str(shim))
         self.passes = self.path/'gpu_time'
         self.env['GPU_TIME_FILE'] = str(self.passes)
-        self.mode = mode
+        self.mode, self.recorded = mode, recorded
+        self.passes_per_frame = 2 if private else 1  # shale copies the frame for the recorder
 
     def fill(self):
         self.ipc('monitor', 'HEADLESS-1', '--mode', self.mode)
         super().fill()
         self.drawer('open', 'top')
         self.ipc('node', next(w['id'] for w in self.query('--windows') if w['app_id'] == 'w0'), '-f')
+        if self.recorded:
+            self.client()('watch', 'HEADLESS-1', '0', '0', '1', '1')
 
     def turn(self, name, verb):
         """Of the median frame: GPU ms and pixels drawn. Of the mean frame: pixels damaged and main thread ms."""
@@ -112,9 +116,10 @@ class EffectScene(Scene):
         cpu, after = self.cost()[0] - cpu, self.query('--perf')
         drawn = after['frames_rendered'] - perf['frames_rendered']
         passes = [tuple(map(int, line.split())) for line in self.passes.read_text().splitlines()[seen:]]
-        assert len(passes) == drawn, f'{len(passes)} render passes in {drawn} frames'
-        gpu, pixels = zip(*(p for p in passes if p[0] > 0))
-        return (statistics.median(gpu) / 1e6, statistics.median(pixels),
+        each = self.passes_per_frame
+        assert len(passes) == drawn * each, f'{len(passes)} render passes in {drawn} frames, not {each} in each'
+        gpu, pixels = (sum(statistics.median(p[i] for p in passes[k::each] if p[0] > 0) for k in range(each)) for i in (0, 1))
+        return (gpu / 1e6, pixels,
                 (after['damage_px'] - perf['damage_px']) / drawn, cpu / drawn)
 
 
@@ -182,16 +187,18 @@ def churn():
 def effects(build):
     """All scenes draw in turns, and the fastest turn counts. The small screen shows whether the GPU time follows the area."""
     use(build)
-    big, small, shim = '2560x1440@144', '1280x720@144', build/'test/libgpu_time.so'
+    big, small, huge, shim = '2560x1440@144', '1280x720@144', '3840x2160@144', build/'test/libgpu_time.so'
     scenes = {(name, big): EffectScene(config, big, shim) for name, config in EFFECTS.items()}
     scenes['usual profile', small] = EffectScene(OWNER, small, shim)
+    scenes['nothing, recorded', huge] = EffectScene(PLAIN, huge, shim, recorded=True)
+    scenes['nothing, recorded, a window has capture=false', huge] = EffectScene(PLAIN, huge, shim, recorded=True, private=True)
     rows = [(*scene, 'top') for scene in scenes] + [('usual profile', big, 'w0')]
     cells = {(row, verb): [] for row in rows for verb in FRAMES}
     with contextlib.ExitStack() as stack:
         def start(scene):
             stack.enter_context(scene)
             scene.fill()
-            stack.callback(scene.drawer.kill)
+            stack.callback(lambda: [client.kill() for client in scene.clients])
         with ThreadPoolExecutor() as pool:
             list(pool.map(start, scenes.values()))
         end = time.monotonic() + EFFECT_SECONDS

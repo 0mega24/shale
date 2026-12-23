@@ -37,6 +37,10 @@ window draws, all of it or 8x16 pixels, and the table has a row for each effect,
 profile (opacity 0.9, corners 12, border 2, blur). Shale shows blur only behind a window that is not opaque, so
 compare the blur rows with the opacity row.
 
+Two more rows record a screen of 3840x2160 with ext-image-copy-capture, one of them while another window has the
+rule `capture = false`. Shale then copies each frame and paints that window black: the difference of the two rows is
+the cost of that copy. The recorder reads the picture into memory in both, which is most of their main thread time.
+
 | Column | What it is |
 |---|---|
 | GPU, ms per frame | `GL_EXT_disjoint_timer_query` around the render pass of SceneFX, the median frame of a turn. The upload of the new content is not in it |
@@ -45,7 +49,7 @@ compare the blur rows with the opacity row.
 | Main thread, ms per frame | As above, but with the work of the timer. For the cost of shale itself take `make bench` |
 
 The timer is `test/gpu_time.c`, which the script preloads. It is not installed, and the script stops when the driver
-has no such timer or when a frame has not exactly one render pass.
+has no such timer or when a frame has not exactly one render pass (two with the copy for a recorder).
 
 **Is the number right?**
 
