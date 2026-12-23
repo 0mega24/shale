@@ -202,6 +202,7 @@ static void show_and_focus(struct shale_server *server, struct shale_toplevel *t
 	/* Resolve the target before the show animation captures its box. */
 	position_entry(server, toplevel, true);
 	shale_toplevel_set_visible(toplevel, true);
+	shale_toplevel_show_for_focus(toplevel);
 	shale_focus_toplevel(toplevel, shale_toplevel_surface(toplevel));
 	wlr_scene_node_raise_to_top(&toplevel->scene_tree->node);
 	shale_xwayland_restack(server);

@@ -240,6 +240,15 @@ bool shale_layer_defer_activation(struct shale_toplevel *toplevel) {
 	exclusive(toplevel->server)->pending_activation = toplevel;
 	return true;
 }
+
+void shale_layer_forget_focus(struct shale_server *server) {
+	struct shale_layer_surface *layer = exclusive(server);
+	if (layer != NULL) {
+		layer->pending_activation = NULL;
+		layer->restore_focus = NULL;
+	}
+}
+
 bool shale_layer_focus_surface(struct shale_server *s, struct wlr_surface *surface) {
 	struct shale_layer_surface *entry = layer_for_surface(s, surface);
 	if (!entry || !entry->layer_surface->surface->mapped || s->session_locked ||
@@ -490,13 +499,9 @@ static void restore_layer_focus(struct shale_layer_surface *surface) {
 	    !restore->scene_tree->node.enabled || (restore->node->flags & NODE_FLAG_HIDDEN) ||
 	    !toplevel_on_shown_desktop(restore)) {
 		struct shale_desktop *d = shale_focused_desktop(server);
-		restore = NULL;
-		if (d != NULL && d->focus != NULL && !(d->focus->flags & NODE_FLAG_HIDDEN)) {
-			restore = d->focus->client;
-		}
+		restore = d != NULL ? shale_desktop_focus_target(server, d) : NULL;
 	}
-	if (restore != NULL && restore->node != NULL && restore->scene_tree != NULL &&
-	    !(restore->node->flags & NODE_FLAG_HIDDEN)) {
+	if (restore != NULL) {
 		shale_focus_toplevel(restore, shale_toplevel_surface(restore));
 	} else {
 		shale_keyboard_enter(server, NULL);

@@ -338,6 +338,36 @@ with session:
     focus('C')
     expect_pointer(100, 100, 'same monitor')
 
+    # A launcher holds the keyboard. When it closes, the last request before that counts.
+    keys()
+    home = windows()['A']['desktop']['name']
+    session.ipc('desktop', '-f', west + '/' + home)
+    session.ipc('monitor', west, '-a', 'away')
+    clients = [spawn('H'), spawn('S')]
+    ask_hidden = ('node', '-f', windows()['H']['id'])
+    session.ipc('node', windows()['H']['id'], '-d', west + '/away')
+    session.ipc('scratchpad', 'move', 'pad')
+    toggle = ('scratchpad', 'toggle', 'pad')
+    for requests, want in (([], 'B'), ([ask_hidden], 'H'), ([ask_hidden, ('desktop', '-f', west + '/' + home)], 'B'),
+                           ([('desktop', '-f', west + '/away')], 'H'), ([('monitor', '-f', east)], 'C'),
+                           ([ask_hidden, ('monitor', '-f', east)], 'C'), ([toggle], None),
+                           ([toggle, ask_hidden], 'H'), ([toggle, ('scratchpad', 'hide', 'pad')], 'B')):
+        focus('B')
+        launcher, log = session.start([session.env['LAYER_SHELL_CLIENT_BIN']], 'launcher', extra={'SHALE_LAYER_KEYBOARD': '1'})
+        session.wait(lambda: 'mapped' in log.read_text() and focused() is None)
+        for request in requests:
+            session.ipc(*request)
+        check(focused() is None, f'{requests}: the launcher lost the keyboard')
+        launcher.kill()
+        launcher.wait()
+        expect_focus(want, f'{requests} behind a launcher')
+        if want is None:  # no query names a scratchpad window; a toggle hides it when it has the focus
+            session.ipc(*toggle)
+            expect_focus('B', 'the scratchpad window had no focus')
+    for app, client in zip('HS', clients):
+        close(app, client)
+    session.ipc('desktop', '-f', west + '/' + home)
+
     # No loop: the moved pointer gives no focus, also not on the next small motion.
     keys(*KEYS)
     focus('A')
