@@ -1417,9 +1417,12 @@ static struct ipc_response exec_query(struct shale_server *server,
 			   (unsigned long long)server->perf.frames_rendered,
 			   (unsigned long long)server->perf.damage_px, avg_commit_us, max_commit_us,
 			   blur.active, blur.cached);
-		sb_appendf(&sb, "\"card_rebuilds\":%llu,\"card_textures\":%llu,\"screens\":{",
+		sb_appendf(&sb,
+			   "\"card_rebuilds\":%llu,\"card_textures\":%llu,\"context_returns\":%llu,"
+			   "\"screens\":{",
 			   (unsigned long long)server->perf.card_rebuilds,
-			   (unsigned long long)server->perf.card_textures);
+			   (unsigned long long)server->perf.card_textures,
+			   (unsigned long long)server->perf.context_returns);
 		struct shale_output *output;
 		wl_list_for_each(output, &server->outputs, link) {
 			if (output->link.prev != &server->outputs) {
