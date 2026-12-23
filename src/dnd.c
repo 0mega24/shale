@@ -3,6 +3,7 @@
 #include <stdlib.h>
 #include <wlr/types/wlr_data_device.h>
 #include <wlr/types/wlr_layer_shell_v1.h>
+#include <wlr/types/wlr_xdg_shell.h>
 #include "shale.h"
 
 struct shale_dnd {
@@ -147,6 +148,18 @@ static void restore_keyboard(struct shale_server *s) {
 		shale_monitor_focus(s, s->mon);
 	}
 }
+/* A drag took the grabs of an open menu, and wlroots does not give them back: the menu would get no
+ * keys, and no click elsewhere would close it. */
+static void restore_menu(struct shale_server *s, struct wlr_seat *seat) {
+	struct wlr_xdg_popup_grab *menu;
+	wl_list_for_each(menu, &s->xdg_shell->popup_grabs, link) {
+		if (menu->seat == seat && !wl_list_empty(&menu->popups)) {
+			wlr_seat_pointer_start_grab(seat, &menu->pointer_grab);
+			wlr_seat_keyboard_start_grab(seat, &menu->keyboard_grab);
+			wlr_seat_touch_start_grab(seat, &menu->touch_grab);
+		}
+	}
+}
 static void destroyed(struct wl_listener *listener, void *data) {
 	(void)data;
 	struct shale_dnd *dnd = wl_container_of(listener, dnd, destroy);
@@ -155,6 +168,7 @@ static void destroyed(struct wl_listener *listener, void *data) {
 	if (dnd->icon) {
 		wlr_scene_node_destroy(&dnd->icon->node);
 	}
+	restore_menu(dnd->server, dnd->seat);
 	if (dnd->seat == dnd->server->seat) {
 		restore_keyboard(dnd->server);
 		shale_pointer_rebase(dnd->server); /* the drag took the pointer from all windows */
