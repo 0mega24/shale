@@ -71,9 +71,6 @@ void shale_placement_set_lines(struct shale_server *server, const struct shale_s
 
 void shale_placement_init(struct shale_server *server) {
 	shale_model_init(&server->model);
-	/* The tree of core has no use yet, so it must not float a window that has no room. */
-	server->model.layout.min_width = server->model.layout.min_height = 0;
-	server->model.layout.min_ratio = 0;
 	wl_list_init(&server->known_monitors);
 	wl_list_init(&server->subspaces);
 	server->nowhere = server->mon = make_monitor(server, "");
@@ -218,6 +215,11 @@ static bool configure(struct shale_server *server) {
 		}
 	}
 	bool done = shale_model_configure(&server->model, rules, (uint32_t)server->line_count);
+	/* The tree of core has no use yet, so it must not float a window that has no room. */
+	shale_for_each(struct shale_core_subspace, subspace, &server->model.subspaces) {
+		shale_core_subspace_set_settings(&server->model, subspace->id,
+						 (struct shale_core_subspace_settings){0});
+	}
 	free(lines);
 	free(rules);
 	return done;

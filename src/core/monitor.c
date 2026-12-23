@@ -101,7 +101,8 @@ bool shale_core_monitor_set_name(struct shale_model *model, shale_id id, const c
 
 bool shale_core_monitor_set_area(struct shale_model *model, shale_id id, struct shale_box area) {
 	struct shale_core_monitor *monitor = shale_core_monitor_find(model, id);
-	if (monitor == NULL || !is_area_of(area, monitor->box)) {
+	if (monitor == NULL || !is_area_of(area, monitor->box) ||
+	    memcmp(&area, &monitor->area, sizeof(area)) == 0) {
 		return false;
 	}
 	monitor->area = area;

@@ -201,10 +201,12 @@ static void share_monitor(const struct shale_model *model, struct shale_arrangem
 	}
 }
 
-int shale_core_subspace_min_size(const struct shale_model *model, struct shale_box area,
+int shale_core_subspace_min_size(const struct shale_core_subspace *subspace, struct shale_box area,
 				 bool stacked) {
-	int pixels = stacked ? model->layout.min_height : model->layout.min_width;
-	int share = (int)ceil(shale_box_extent(area, stacked) * model->layout.min_ratio);
+	const struct shale_core_subspace_settings *settings = &subspace->settings;
+	int pixels = stacked ? settings->min_height : settings->min_width;
+	double ratio = stacked ? settings->min_height_ratio : settings->min_width_ratio;
+	int share = (int)ceil(shale_box_extent(area, stacked) * ratio);
 	return pixels > share ? pixels : share;
 }
 
@@ -238,6 +240,7 @@ struct tiling {
 	const struct shale_model *model;
 	struct shale_arrangement *result;
 	int min_width, min_height;
+	bool preselect_covers;
 };
 
 static int tiling_minimum(const struct tiling *tiling, bool stacked) {
@@ -264,8 +267,11 @@ static void tile_node(const struct tiling *tiling, shale_id id, struct shale_box
 						       tiling_minimum(tiling, stacked)},
 					cells, parts);
 			place->preselection = parts[first ? 0 : 1];
-			box = parts[first ? 1 : 0];
+			if (!tiling->preselect_covers) {
+				box = parts[first ? 1 : 0];
+			}
 		}
+		place->content = box;
 		if (node->window != 0) {
 			tiling->result->windows[shale_id_row(node->window)].box = box;
 		}
@@ -338,12 +344,20 @@ static struct shale_box float_window(const struct shale_model *model,
 	return shale_box_pull_in(box, area);
 }
 
+/* Of windows that never had the focus, the one in the chosen cell counts as the newer one. */
+static bool is_newer(const struct shale_model *model, const struct shale_window *window,
+		     const struct shale_window *than) {
+	return window->focused > than->focused ||
+	       (window->focused == than->focused && window->node != 0 &&
+		shale_core_subspace_find(model, window->subspace)->cell == window->node);
+}
+
 /* In monocle the newest focused tiled window is in front. */
 static shale_id monocle_window(const struct shale_model *model, shale_id subspace) {
 	const struct shale_window *front = NULL;
 	shale_for_each(struct shale_window, window, &model->windows) {
 		if (window->subspace == subspace && shale_window_is_tiled(window) &&
-		    !window->hidden && (front == NULL || window->focused > front->focused)) {
+		    !window->hidden && (front == NULL || is_newer(model, window, front))) {
 			front = window;
 		}
 	}
@@ -438,7 +452,7 @@ static const struct shale_window *newest_window(const struct shale_model *model,
 		const struct shale_window_place *place = &result->windows[shale_id_row(window->id)];
 		if (place->visible && !place->covered && place->monitor == monitor &&
 		    result->subspaces[shale_id_row(window->subspace)].visible &&
-		    (newest == NULL || window->focused > newest->focused)) {
+		    (newest == NULL || is_newer(model, window, newest))) {
 			newest = window;
 		}
 	}
@@ -533,8 +547,10 @@ void shale_arrangement_resolve(const struct shale_model *model, struct shale_arr
 		}
 		if (subspace->root != 0) {
 			struct tiling tiling = {
-			    model, result, shale_core_subspace_min_size(model, place->area, false),
-			    shale_core_subspace_min_size(model, place->area, true)};
+			    model, result,
+			    shale_core_subspace_min_size(subspace, place->area, false),
+			    shale_core_subspace_min_size(subspace, place->area, true),
+			    subspace->settings.preselect_covers};
 			tile_node(&tiling, subspace->root, place->area);
 		}
 	}

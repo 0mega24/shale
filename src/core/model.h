@@ -77,14 +77,23 @@ struct shale_workspace {
 	char name[SHALE_NAME_SIZE];
 };
 
+/* What the config can set for one subspace. */
+struct shale_core_subspace_settings {
+	int min_width, min_height;
+	double min_width_ratio, min_height_ratio; /* of the subspace; the larger minimum counts */
+	bool preselect_covers; /* a preselected space lies on its window, which keeps its size */
+};
+
 struct shale_core_subspace {
 	shale_id id, workspace;
-	shale_id root;	       /* node */
+	shale_id root; /* node */
+	shale_id cell; /* where the last window came or had the focus, or what the user chose */
 	shale_id own_monitor;  /* from an "each" line: this monitor comes before the preferences */
 	shale_id last_monitor; /* where the user opened it: for "any", or on an unlisted monitor */
 	uint32_t order;	       /* as in the config */
 	bool dropped;	       /* the config does not have it any more */
 	enum shale_core_subspace_layout layout;
+	struct shale_core_subspace_settings settings;
 	int preference_count;
 	char key[SHALE_NAME_SIZE];
 	char preferences[SHALE_PREFERENCES_MAX][SHALE_NAME_SIZE]; /* monitor names, best first */
@@ -139,6 +148,7 @@ struct shale_window_place {
 struct shale_core_node_place {
 	struct shale_box box;
 	struct shale_box preselection;
+	struct shale_box content; /* of a cell: its box without the preselected space */
 	int cells; /* cells with space in or below this node: tiled windows and empty cells */
 };
 
@@ -155,8 +165,6 @@ struct shale_arrangement {
 };
 
 struct shale_layout_settings {
-	int min_width, min_height;
-	double min_ratio; /* of the subspace; the larger minimum counts */
 	double split_ratio;
 	double floating_width, floating_height; /* default box, as a share of the monitor */
 	double scratch_width, scratch_height;
@@ -322,7 +330,15 @@ shale_id shale_core_subspace_find_last(const struct shale_model *model, shale_id
 bool shale_core_subspace_swap(struct shale_model *model, shale_id first, shale_id second);
 bool shale_core_subspace_set_layout(struct shale_model *model, shale_id id,
 				    enum shale_core_subspace_layout layout);
+bool shale_core_subspace_set_settings(struct shale_model *model, shale_id id,
+				      struct shale_core_subspace_settings settings);
 bool shale_core_subspace_rotate_windows(struct shale_model *model, shale_id id, bool forward);
+/* The cell where the next window goes: beside it, or into it when it is empty and alone. 0 = the
+ * subspace has none. */
+shale_id shale_core_subspace_find_cell(const struct shale_model *model, shale_id id);
+/* The box that the next tiled window would get. False: it would float. */
+bool shale_core_subspace_find_next_box(const struct shale_model *model, shale_id id,
+				       struct shale_box *box);
 
 /* The window takes the focus in the focused subspace, except below a fullscreen window that is not
  * its parent, or as a scratch window. A tiled one floats when no cell has room for two. On a
@@ -353,18 +369,26 @@ bool shale_window_move_to_subspace(struct shale_model *model, shale_id id, shale
 /* Next to a tiled window, on that side of it. */
 bool shale_window_move_beside(struct shale_model *model, shale_id id, shale_id target,
 			      enum shale_direction side);
+/* False also when it is there already, or when the target has no room for two. */
+bool shale_window_can_move_beside(const struct shale_model *model, shale_id id, shale_id target,
+				  enum shale_direction side);
 /* Next to a cell: in its preselected space, or on its longer side. */
 bool shale_window_move_next_to(struct shale_model *model, shale_id id, shale_id cell);
 bool shale_window_move_toward(struct shale_model *model, shale_id id,
 			      enum shale_direction direction);
+/* What a tiled window meets on its way in a direction: a tiled window, or a monitor without one. */
+struct shale_target {
+	shale_id window, monitor;
+};
+struct shale_target shale_window_find_target(const struct shale_model *model, shale_id id,
+					     enum shale_direction direction);
 bool shale_window_swap(struct shale_model *model, shale_id first, shale_id second);
-/* Moves the split on that side of the window. A positive delta moves it right or down. */
-bool shale_window_resize(struct shale_model *model, shale_id id, enum shale_direction side,
-			 int delta);
 
 /* Adds an empty cell beside a cell of the subspace. Beside 0 is where the next window would go. */
 shale_id shale_core_subspace_insert_empty_cell(struct shale_model *model, shale_id subspace,
 					       shale_id beside, bool waits);
+/* The next window goes there. */
+bool shale_core_node_choose(struct shale_model *model, shale_id id);
 /* Splits a cell into equal ones. The new ones wait for windows, on that side of the old one. */
 bool shale_core_node_split_even(struct shale_model *model, shale_id id, enum shale_direction side,
 				int count);
@@ -376,6 +400,14 @@ bool shale_core_node_preselect(struct shale_model *model, shale_id id, enum shal
 bool shale_core_node_cancel_preselect(struct shale_model *model, shale_id id);
 /* The contents of two cells change places: two windows, or a window and nothing. */
 bool shale_core_node_swap(struct shale_model *model, shale_id first, shale_id second);
+
+/* The split that borders the cell on that side, or 0. In monocle none does. */
+shale_id shale_core_node_find_split(const struct shale_model *model, shale_id cell,
+				    enum shale_direction side);
+/* A positive delta moves it right or down. It stops at the minimum size of both sides. */
+bool shale_core_node_move_split(struct shale_model *model, shale_id split, int delta);
+/* Of the split that shows beside the node. A preselected space that takes room counts as one. */
+bool shale_core_node_set_ratio(struct shale_model *model, shale_id id, double ratio);
 
 /* For all splits from this node down. The root of a subspace changes the whole subspace. */
 bool shale_core_node_rotate(struct shale_model *model, shale_id id, int degrees);

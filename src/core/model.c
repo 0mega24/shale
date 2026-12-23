@@ -3,6 +3,7 @@
 #include <string.h>
 
 #include "internal.h"
+#include "base/log.h"
 
 bool shale_text_copy(char *target, size_t size, const char *text) {
 	size_t length = text != NULL ? strlen(text) : 0;
@@ -22,10 +23,7 @@ void shale_model_init(struct shale_model *model) {
 	    .subspaces.row_size = sizeof(struct shale_core_subspace),
 	    .windows.row_size = sizeof(struct shale_window),
 	    .nodes.row_size = sizeof(struct shale_core_node),
-	    .layout = {.min_width = 80,
-		       .min_height = 60,
-		       .min_ratio = 0.1,
-		       .split_ratio = 0.5,
+	    .layout = {.split_ratio = 0.5,
 		       .floating_width = 0.5,
 		       .floating_height = 0.6,
 		       .scratch_width = 0.5,
@@ -43,6 +41,44 @@ void shale_model_finish(struct shale_model *model) {
 	free(model->rules);
 	shale_arrangement_finish(&model->now);
 	*model = (struct shale_model){0};
+}
+
+static struct shale_table copy_table(const struct shale_table *table) {
+	struct shale_table copy = *table;
+	copy.capacity = table->count;
+	copy.rows = shale_xcalloc(table->count, table->row_size);
+	copy.generations = shale_xcalloc(table->count, sizeof(*copy.generations));
+	if (table->count > 0) {
+		memcpy(copy.rows, table->rows, table->count * table->row_size);
+		memcpy(copy.generations, table->generations,
+		       table->count * sizeof(*copy.generations));
+	}
+	return copy;
+}
+
+/* Opens the window in a copy, so that the answer is the box that it gets. */
+bool shale_core_subspace_find_next_box(const struct shale_model *model, shale_id id,
+				       struct shale_box *box) {
+	struct shale_model copy = *model;
+	copy.monitors = copy_table(&model->monitors);
+	copy.views = copy_table(&model->views);
+	copy.workspaces = copy_table(&model->workspaces);
+	copy.subspaces = copy_table(&model->subspaces);
+	copy.windows = copy_table(&model->windows);
+	copy.nodes = copy_table(&model->nodes);
+	copy.rules = NULL;
+	copy.rule_count = 0;
+	copy.now = (struct shale_arrangement){0};
+	shale_model_update(&copy);
+	shale_id window =
+	    shale_window_open(&copy, (struct shale_opening){.subspace = id, .leaves_focus = true});
+	const struct shale_window *opened = shale_window_find(&copy, window);
+	bool tiled = opened != NULL && opened->mode == SHALE_WINDOW_TILED;
+	if (tiled) {
+		*box = copy.now.windows[shale_id_row(window)].box;
+	}
+	shale_model_finish(&copy);
+	return tiled;
 }
 
 void shale_model_update(struct shale_model *model) {

@@ -90,7 +90,28 @@ static const struct test_case CASES[] = {
      "preselect d east 1; open e",
      "primary 1: a 0,0 120x200, b 120,0 77x200, c 197,0 1x200, d 198,0 1x200, *e 199,0 1x200"},
 
+    {"a preselection can lie on its window", "one",
+     "cover; open a; preselect a west 0.3; next-box 0,0 300x600", "primary 1: *a 0,0 1000x600"},
+    {"and then gives its space all the same", "one", "cover; open a; preselect a west 0.3; open b",
+     "primary 1: a 300,0 700x600, *b 0,0 300x600"},
+    {"a subspace has its own minimum", "one", "minimum 600x0; open a; next-box floats; open b",
+     "primary 1: a 0,0 1000x600, *b 250,120 500x360"},
+    {"also as a share for each axis", "one", "minimum 0x0 0.5x0.6; open a; open b; next-box floats",
+     "primary 1: a 0,0 500x600, *b 500,0 500x600"},
+    {"the box of the next window is known before it opens", "one",
+     "next-box 0,0 1000x600; open a; next-box 500,0 500x600; open b; next-box 500,300 500x300; "
+     "monocle; next-box 0,0 1000x600; tree; empty wait; next-box 500,300 500x300",
+     "primary 1: a 0,0 500x600, *b 500,0 500x300, +500,300 500x300"},
+
     /* resize, rotate, flip, balance, equalize */
+    {"a ratio", "one", "open a; open b; ratio b 0.3", "primary 1: a 0,0 300x600, *b 300,0 700x600"},
+    {"of the split that shows", "one", "open a; open b; open c; float c; ratio b 0.3; tile c",
+     "primary 1: a 0,0 300x600, b 300,0 700x300, *c 300,300 700x300"},
+    {"or of the preselected space", "one",
+     "open a; refused ratio a 0.3; preselect a west 0.5; ratio a 0.3; refused ratio a 2",
+     "primary 1: *a 300,0 700x600"},
+    {"no resize in monocle", "one", "open a; open b; monocle; refused resize a east 20; tree",
+     "primary 1: a 0,0 500x600, *b 500,0 500x600"},
     {"resize to the east", "one", "open a; open b; resize a east 20",
      "primary 1: a 0,0 520x600, *b 520,0 480x600"},
     {"resize moves the split that borders the side", "one",
@@ -141,8 +162,25 @@ static const struct test_case CASES[] = {
      "primary 1: a 0,300 500x300, b 500,0 500x600, *c 0,0 500x300"},
     {"not next to itself", "one", "open a; open b; refused next-to a a",
      "primary 1: a 0,0 500x600, *b 500,0 500x600"},
+    {"half a pixel goes to the first side", "one", "open a; open b; ratio b 0.1875",
+     "primary 1: a 0,0 188x600, *b 188,0 812x600"},
     {"move beside", "one", "open a; open b; beside a b south",
      "primary 1: a 0,300 1000x300, *b 0,0 1000x300"},
+    {"balance leaves the split of a window that floats", "one",
+     "open a; open b; open c; ratio c 0.3; float c; balance; tile c",
+     "primary 1: a 0,0 500x600, b 500,0 500x180, *c 500,180 500x420"},
+    {"beside a preselection the same side counts as another place", "one",
+     "open a; open b; preselect b south 0.5; beside a b west",
+     "primary 1: a 0,0 500x600, *b 500,0 500x600"},
+    {"without it that is no move", "one", "open a; open b; refused beside a b west",
+     "primary 1: a 0,0 500x600, *b 500,0 500x600"},
+    {"it needs room for both", "small", "open a; open b; refused beside b a west; beside b a north",
+     "primary 1: a 0,100 200x100, *b 0,0 200x100"},
+    {"monocle has no sides", "one", "open a; open b; monocle; refused beside b a south; tree",
+     "primary 1: a 0,0 500x600, *b 500,0 500x600"},
+    {"a window of a hidden workspace moves among its own", "one",
+     "open a; open b; show 2; open c; move-toward b west; show 1",
+     "primary 1: a 500,0 500x600, *b 0,0 500x600; hidden c"},
     {"move takes the facing edge", "one", "open a; open b; open c; move-toward c west",
      "primary 1: a 0,0 250x600, b 500,0 500x600, *c 250,0 250x600"},
     {"move swaps when that order holds", "one", "open a; open b; move-toward b west",
@@ -153,6 +191,11 @@ static const struct test_case CASES[] = {
     {"move at the edge splits the window there", "desktop",
      "show 4; open a; open b 4/secondary; move-toward a east",
      "primary 4; secondary 4: *a 1000,0 500x600, b 1500,0 500x600; reference 4"},
+    {"or when the edge has no room for two", "small", "open a; open b; open c; move-toward a east",
+     "primary 1: a 100,0 100x100, b 0,0 100x200, *c 100,100 100x100"},
+    {"side by side with another subspace, the window there is the next one", "desktop",
+     "show 4; open a; open b; open c 4/secondary; unplug secondary; move-toward b east",
+     "primary 4: a 0,0 500x600, *b 500,0 250x600, c 750,0 250x600; reference 4"},
     {"move at the last edge", "one", "open a; refused move-toward a east",
      "primary 1: *a 0,0 1000x600"},
     {"focus by direction prefers a shared edge", "one",
@@ -269,8 +312,28 @@ static const struct test_case CASES[] = {
      "primary 1: a 0,0 500x600, *b 500,0 500x600"},
     {"a cell that stays empty does not", "one", "open a; empty stay; open b",
      "primary 1: a 0,0 500x300, *b 0,300 500x300, -500,0 500x600"},
-    {"also not when it is alone", "one", "empty stay; open a",
-     "primary 1: *a 500,0 500x600, -0,0 500x600"},
+    {"but alone it does", "one", "empty stay; open a", "primary 1: *a 0,0 1000x600"},
+    {"also beside the cells of floating windows", "one",
+     "open a; float a; empty stay; open b; tile a", "primary 1: a 0,0 500x600, *b 500,0 500x600"},
+    {"a window opens beside the empty cell that the user chose", "one",
+     "open a; empty stay; refused choose e2; choose e1; open b",
+     "primary 1: a 0,0 500x600, *b 500,300 500x300, -500,0 500x300"},
+    {"when no window had the focus, the neighbour of a closed one is next", "one",
+     "empty stay; empty stay; open a; close a; open b",
+     "primary 1: *b 0,300 500x300, -0,0 500x300, -500,0 500x600"},
+    {"of windows that never had the focus, the last one has it", "one",
+     "open a 2/primary tile behind; open b 2/primary tile behind; open c 2/primary tile behind; "
+     "show 2",
+     "primary 2: a 0,0 500x600, b 500,0 500x300, *c 500,300 500x300"},
+    {"and the neighbour of a closed one is next", "one",
+     "open a 2/primary tile behind; open b 2/primary tile behind; open c 2/primary tile behind; "
+     "show 2; focus c; close c",
+     "primary 2: a 0,0 500x600, *b 500,0 500x600"},
+    {"the next one goes beside a window that opened without the focus", "one",
+     "open a; open b - tile behind; open c",
+     "primary 1: a 0,0 500x600, b 500,0 500x300, *c 500,300 500x300"},
+    {"an empty cell can be resized", "one", "open a; empty stay; resize e1 west -100",
+     "primary 1: *a 0,0 400x600, -400,0 600x600"},
     {"a waiting one alone gives all its space", "one", "empty wait; open a",
      "primary 1: *a 0,0 1000x600"},
     {"a split makes equal waiting cells", "one", "open a; split a east 2",
@@ -279,15 +342,19 @@ static const struct test_case CASES[] = {
      "primary 1: a 667,0 333x600, *b 0,0 333x600, +333,0 334x600"},
     {"no split below the minimum", "small", "open a; refused split a east 3",
      "primary 1: *a 0,0 200x200"},
-    {"a preselection comes first", "one", "open a; empty wait; preselect a west 0.3; open b",
+    {"a preselection comes first", "one",
+     "open a; empty wait; preselect a west 0.3; choose a; open b",
      "primary 1: a 150,0 350x600, *b 0,0 150x600, +500,0 500x600"},
     {"an empty cell takes the preselected space", "one", "open a; preselect a west 0.3; empty stay",
      "primary 1: *a 300,0 700x600, -0,0 300x600"},
     {"a close keeps the empty cell", "one", "open a; open b; empty stay; close b",
      "primary 1: *a 0,0 500x600, -500,0 500x600"},
     {"a moved window leaves the waiting one", "one",
-     "open a; empty wait; open b 2/primary; send b 1",
+     "open a; empty wait; choose a; open b 2/primary; send b 1",
      "primary 1: *a 0,0 500x300, b 0,300 500x300, +500,0 500x600"},
+    {"and goes beside it when it came last", "one",
+     "open a; empty wait; open b 2/primary; send b 1",
+     "primary 1: *a 0,0 500x600, b 500,300 500x300, +500,0 500x300"},
     {"it can start to wait", "one", "open a; empty stay; wait e1; open b",
      "primary 1: a 0,0 500x600, *b 500,0 500x600"},
     {"it can go", "one", "open a; empty stay; remove e1", "primary 1: *a 0,0 1000x600"},
@@ -315,12 +382,12 @@ static const struct test_case CASES[] = {
      "primary 1: a 0,0 500x300, *b 0,300 500x300, -500,0 500x600"},
     {"but alone, its preselection counts", "one", "empty stay; preselect e1 west 0.3; open a",
      "primary 1: *a 0,0 300x600, -300,0 700x600"},
-    {"a waiting one is filled, and its preselection stays", "one",
+    {"also before a waiting one is filled", "one",
      "empty wait; preselect e1 west 0.3; open a; open b",
-     "primary 1: a 300,0 700x600, *b 0,0 300x600"},
+     "primary 1: a 0,0 300x600, *b 300,0 700x600"},
     {"a cancelled one is gone", "one",
      "empty stay; refused preselect e1 cancel; preselect e1 west 0.3; preselect e1 cancel; open a",
-     "primary 1: *a 500,0 500x600, -0,0 500x600"},
+     "primary 1: *a 0,0 1000x600"},
     {"rotate and flip turn its preselection", "one",
      "empty stay; preselect e1 west 0.3; rotate 90; flip horizontal; open a",
      "primary 1: *a 0,420 1000x180, -0,0 1000x420"},
@@ -362,6 +429,9 @@ static const struct test_case CASES[] = {
     /* monocle */
     {"monocle shows the newest window", "one", "open a; open b; monocle",
      "primary 1: *b 0,0 1000x600; hidden a"},
+    {"or the last one that opened, when none had the focus", "one",
+     "show 2; monocle; show 1; open a 2/primary tile behind; open b 2/primary tile behind; show 2",
+     "primary 2: *b 0,0 1000x600; hidden a"},
     {"next goes through the hidden ones", "one", "open a; open b; open c; monocle; next",
      "primary 1: *a 0,0 1000x600; hidden b c"},
     {"the tree comes back with its splits", "one",
@@ -410,6 +480,9 @@ static const struct test_case CASES[] = {
      "open a; sticky a; show 2; sticky a off; show 1", "primary 1; hidden a"},
     {"a tiled sticky window ends it there", "one", "open a; sticky a; show 2; tile a; show 1",
      "primary 1; hidden a"},
+    {"a tile that was sticky returns to its place", "one",
+     "open a; open b; sticky a; show 2; show 1; sticky a off; tile a",
+     "primary 1: a 0,0 500x600, *b 500,0 500x600"},
     {"it follows its subspace on an unplug", "desktop",
      "show 6; open a; sticky a; show 4; unplug secondary",
      "primary 4: a 250,120 500x360; reference 4"},
@@ -455,6 +528,12 @@ static const struct test_case CASES[] = {
     {"and each cell then has the same share", "desktop",
      "show 4; open a; open b; open c 4/secondary; reload no-4b",
      "primary 4: a 0,0 334x600, *b 334,0 333x600, c 667,0 333x600; secondary -; reference 4"},
+    {"but the ratios in each tree stay", "desktop",
+     "show 4; open a; open b; ratio b 0.3; open c 4/secondary; reload no-4b",
+     "primary 4: a 0,0 200x600, *b 200,0 467x600, c 667,0 333x600; secondary -; reference 4"},
+    {"and its empty cells go along", "desktop",
+     "show 4; open a; monitor secondary; empty stay; reload no-4b",
+     "primary 4: a 0,0 500x600, -500,0 500x600; secondary -; reference 4"},
     {"a dropped workspace gives them to the one before it, which then shows", "desktop",
      "show 3; open a; reload one", "primary 2: *a 0,0 1000x600; secondary -; reference -"},
     {"or to the first one", "one", "open a; show 2; open b; show 1; reload second",
@@ -1012,8 +1091,41 @@ static bool run_words(struct world *world, char words[5][16]) {
 						 direction_of(words[2]), strtod(words[3], NULL));
 	}
 	if (strcmp(verb, "resize") == 0) {
-		return shale_window_resize(model, window, direction_of(words[2]),
-					   (int)strtol(words[3], NULL, 10));
+		return shale_core_node_move_split(
+		    model,
+		    shale_core_node_find_split(model, cell != 0 ? cell : empty,
+					       direction_of(words[2])),
+		    (int)strtol(words[3], NULL, 10));
+	}
+	if (strcmp(verb, "ratio") == 0) {
+		return shale_core_node_set_ratio(model, cell != 0 ? cell : empty,
+						 strtod(words[2], NULL));
+	}
+	if (strcmp(verb, "choose") == 0) {
+		return shale_core_node_choose(model, cell != 0 ? cell : empty);
+	}
+	if (subspace != NULL && strcmp(verb, "minimum") == 0) {
+		struct shale_core_subspace_settings settings = subspace->settings;
+		sscanf(words[1], "%dx%d", &settings.min_width, &settings.min_height);
+		sscanf(words[2], "%lfx%lf", &settings.min_width_ratio, &settings.min_height_ratio);
+		return shale_core_subspace_set_settings(model, focused, settings);
+	}
+	if (subspace != NULL && strcmp(verb, "cover") == 0) {
+		struct shale_core_subspace_settings settings = subspace->settings;
+		settings.preselect_covers = true;
+		return shale_core_subspace_set_settings(model, focused, settings);
+	}
+	if (strcmp(verb, "next-box") == 0) {
+		struct shale_box box;
+		char text[32] = "floats";
+		if (shale_core_subspace_find_next_box(model, focused, &box)) {
+			snprintf(text, sizeof(text), "%d,%d %dx%d", box.x, box.y, box.width,
+				 box.height);
+		}
+		char want[32];
+		snprintf(want, sizeof(want), "%s%s%s", words[1], words[2][0] != '\0' ? " " : "",
+			 words[2]);
+		return strcmp(text, want) == 0;
 	}
 	if (strcmp(verb, "rotate") == 0) {
 		return shale_core_node_rotate(model, root, (int)strtol(words[1], NULL, 10));
