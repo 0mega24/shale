@@ -184,8 +184,10 @@ static const struct test_case CASES[] = {
     {"a floating box is scaled to a smaller screen", "desktop",
      "show 4; open a; float a; box a 500,300 400x200; send a 4/reference",
      "primary 4; secondary 4; reference 4: *a 2100,200 400x200"},
-    {"a floating box is pulled into view", "one", "open a; float a; box a 900,500 400x200",
-     "primary 1: *a 600,400 400x200"},
+    {"a floating box can lie partly outside", "one", "open a; float a; box a 700,450 400x200",
+     "primary 1: *a 700,450 400x200"},
+    {"one that is outside comes back with its centre", "one",
+     "open a; float a; box a 3000,-900 400x200", "primary 1: *a 799,-100 400x200"},
 
     {"a window can open floating", "one", "open a; preselect a west 0.3; open b - float; open c",
      "primary 1: a 300,0 700x600, b 250,120 500x360, *c 0,0 300x600"},

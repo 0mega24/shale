@@ -60,6 +60,11 @@ static bool inside(struct shale_box inner, struct shale_box outer) {
 	       inner.y + inner.height <= outer.y + outer.height;
 }
 
+static bool centre_inside(struct shale_box inner, struct shale_box outer) {
+	return inside(
+	    (struct shale_box){inner.x + inner.width / 2, inner.y + inner.height / 2, 1, 1}, outer);
+}
+
 static bool overlap(struct shale_box a, struct shale_box b) {
 	return a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height &&
 	       b.y < a.y + a.height;
@@ -140,7 +145,11 @@ static void check_windows(const struct shale_model *model) {
 			CHECK(cover != 0);
 			continue;
 		}
-		CHECK(inside(place->box, screen->area));
+		if (window->mode == SHALE_WINDOW_FLOATING) {
+			CHECK(centre_inside(place->box, screen->box));
+		} else {
+			CHECK(inside(place->box, screen->area));
+		}
 		if (has_cell_mode) {
 			/* In monocle this also proves that only one is visible. */
 			tiled[tiled_count++] = place->box;
