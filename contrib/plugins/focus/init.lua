@@ -1,0 +1,69 @@
+-- Quiet time: `shalec lua focus 25` gives 25 minutes. The windows without the focus are dimmed, and a new one waits on the
+-- desktop `later`. At the end, or with a second call, all of them come back.
+return function(options)
+    local later = options.desktop or "later"
+    local dim = "dim_inactive.default"
+    local stop -- ends the timer; nil while there is no focus time
+
+    local function find_later()
+        for id, section in pairs(shale.get("section")) do
+            if section.name == later then
+                return id
+            end
+        end
+    end
+
+    local function bring_back()
+        stop = nil
+        local waiting = find_later()
+        if not waiting then
+            return
+        end
+        shale.run("config", dim, shale.run("config", "-d", later, dim))
+        if shale.get("focus").section == waiting then
+            shale.run("desktop", "-f", "prev")
+        end
+        for id, window in pairs(shale.get("window")) do
+            if window.section == waiting then
+                shale.run("node", id, "-d", "focused")
+            end
+        end
+        shale.run("desktop", later, "-r")
+    end
+
+    local function finish()
+        stop()
+        bring_back()
+        shale.spawn(options.done or "notify-send 'The focus time is over'")
+    end
+
+    command("focus", function(args)
+        if stop then
+            finish()
+            return "the focus time is over"
+        end
+        local minutes = assert(tonumber(args[1] or options.minutes or 25), "focus takes a number of minutes")
+        stop = shale.after(minutes * 60000, finish)
+        if not find_later() then
+            shale.run("monitor", "-a", later)
+        end
+        -- The desktop keeps the old value, also through a reload.
+        shale.run("config", "-d", later, dim, shale.run("config", dim))
+        shale.run("config", dim, options.dim or 0.5)
+        return "focus for " .. minutes .. " minutes"
+    end)
+
+    on("window", function(new, old)
+        -- A dialog floats and stays.
+        if stop and new and not old and new.visible and new.mode == "tiled" and new.section ~= find_later() then
+            shale.run("node", new.id, "-d", later)
+        end
+    end)
+
+    -- A reload ended the timer of the old config, and its windows still wait.
+    shale.after(10, function()
+        if not stop then
+            bring_back()
+        end
+    end)
+end

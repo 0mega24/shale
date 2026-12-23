@@ -384,8 +384,15 @@ plugin("terminal", {program = "ghostty"})
 - **Errors:** a broken plugin costs only itself. After an error in its function, or 500 ms of processor time, nothing of
   it is left, and the config goes on. When its file does not load in a reload, the last good text runs.
 
-`contrib/plugins/smart_gaps` is an example: no gap around a window that is alone on its desktop. Copy the folder to
-`plugins/` to use it. With Nix: `programs.shale.plugins.<name>` with `src`, `options` and `enable`.
+Two examples are in `contrib/plugins`. Copy a folder to `plugins/` to use it. With Nix: `programs.shale.plugins.<name>` with
+`src`, `options` and `enable`.
+
+- `smart_gaps`: no gap around a window that is alone on its desktop. It uses `on`.
+- `focus`: a quiet time, with `on`, `command` and `shale.after`. `shalec lua focus 25` dims the windows without the focus for
+  25 minutes. A new window waits on the desktop `later`, and a dialog stays. At the end, with a second `shalec lua focus` or after
+  a reload, the windows come to the desktop that you look at. Options: `minutes` (25), `dim` (0.5), `desktop` (`"later"`) and
+  `done`, the command at the end (`notify-send`). When you take the `plugin` line away in the middle, end it first: nothing else
+  brings the windows back.
 
 ### Structured Lua values
 
