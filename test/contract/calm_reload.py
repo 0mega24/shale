@@ -14,7 +14,7 @@ from stream import Stream  # noqa: E402
 
 SCREEN = 'unknown:unknown:HEADLESS-1'
 LINES = {
-    'other': 'config("easymotion.font", "one")',
+    'other': 'config("scratchpad.spawn_command", "one")',
     'timeout': 'config("bindings.chain_timeout_ms", 600000)',
     'border': 'config("border_width", 3)',
     'scoped': f'config_for("{SCREEN}", "window_gap", 4)',
@@ -111,7 +111,7 @@ def main():
         }
         lost = []
         for name, (enter, holds) in rows.items():
-            for changed in ({}, {'other': f'config("easymotion.font", "{name}")'}):
+            for changed in ({}, {'other': f'config("scratchpad.spawn_command", "{name}")'}):
                 # Each row starts from the file, with no key down and no chain.
                 send(f'key {KEYS["r"]} 0', 'modifiers 0')
                 tap('escape')
@@ -163,4 +163,43 @@ def main():
         driver.wait()
 
 
+def dropped_monitor_fields():
+    """A field of monitor() that the file drops takes the value of a new screen again."""
+    side = 'unknown:unknown:HEADLESS-2'
+    with Session(WLR_HEADLESS_OUTPUTS='2') as session:
+        def save(fields=''):
+            line = f'monitor("{side}", {{{fields}}})\n' if fields else ''
+            (session.path/'config/shale/init.lua').write_text(line)
+            session.signal(signal.SIGUSR1)
+            for screen in json.loads(session.ipc('query', '-M', '--json')):
+                if screen['connector'] == 'HEADLESS-2':
+                    return {key: screen[key] for key in ('name', 'scale', 'transform', 'mirror_of', 'rectangle')}
+
+        start = save()
+        lost = []
+        every = 'name = "side", scale = 2, transform = "90", pos = {0, 900}'
+        # The last two are a mirror of the first screen and a screen that is off.
+        for fields in ('name = "side"', 'scale = 2', 'transform = "90"', 'pos = {0, 900}', every,
+                       'name = "side", pos = {9, 9}, scale = 2', every + ', enabled = false'):
+            assert save(fields) != start, fields
+            back = save()
+            if back != start:
+                lost.append(f'{fields}: dropped, but the screen is {back}')
+        assert not lost, '\n' + '\n'.join(lost)
+
+        # A screen that a reload turns on has all fields of the file, also those that did not change.
+        on = save(every)
+        for away in ('enabled = false', 'enabled = false, ' + every):
+            save(away)
+            assert save(every) == on, away
+        # The value of a command stays.
+        save(every)
+        session.ipc('monitor', 'side', '-n', 'mine')
+        session.ipc('monitor', 'mine', '--scale', '1.5', '--pos', '0,800')
+        got = save()
+        assert (got['name'], got['scale'], got['rectangle']['y']) == ('mine', 1.5, 800), got
+        assert got['transform'] == 'normal', got
+
+
 main()
+dropped_monitor_fields()

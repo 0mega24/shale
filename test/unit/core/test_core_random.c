@@ -98,6 +98,16 @@ static int check_tree(const struct shale_model *model, const struct shale_node *
 	return cells;
 }
 
+/* Also true for the window itself. A loop of parents would not end here. */
+static bool is_dialog_of(const struct shale_model *model, const struct shale_window *window,
+			 shale_id ancestor) {
+	for (int depth = 0; window != NULL && window->id != ancestor; depth++) {
+		CHECK(depth < WINDOWS_MAX);
+		window = shale_window_find(model, window->parent);
+	}
+	return window != NULL;
+}
+
 static void check_windows(const struct shale_model *model) {
 	struct shale_box tiled[WINDOWS_MAX];
 	int tiled_count = 0;
@@ -114,7 +124,8 @@ static void check_windows(const struct shale_model *model) {
 		CHECK(!scratch || (window->node == 0 && window->fullscreen == 0));
 		CHECK(!scratch || place->visible == (model->now.focus == window->id));
 		CHECK(!window->sticky || window->fullscreen != 0 ||
-		      place->visible == (place->screen != 0));
+		      place->visible == (place->screen != 0 && !window->hidden));
+		CHECK(!window->hidden || !place->visible || scratch);
 		parked_windows += place->screen == 0;
 		if (!place->visible) {
 			continue;
@@ -122,7 +133,8 @@ static void check_windows(const struct shale_model *model) {
 		CHECK(place->box.width > 0 && place->box.height > 0);
 		const struct shale_screen *screen = shale_screen_find(model, place->screen);
 		shale_id cover = model->now.screens[shale_id_row(screen->id)].cover;
-		CHECK(place->covered == (cover != 0 && cover != window->id && !scratch));
+		CHECK(place->covered ==
+		      (cover != 0 && !is_dialog_of(model, window, cover) && !scratch));
 		if (window->fullscreen != 0) {
 			CHECK(memcmp(&place->box, &screen->box, sizeof(place->box)) == 0);
 			CHECK(cover != 0);
@@ -290,6 +302,7 @@ static void take_picture(const struct shale_model *model, struct picture *pictur
 	picture_add(picture, now->nodes, now->node_count * sizeof(*now->nodes));
 	const shale_id focus[] = {model->focus, now->focus, now->focus_screen, now->focus_section};
 	picture_add(picture, focus, sizeof(focus));
+	picture_add(picture, &model->primary, sizeof(model->primary));
 }
 
 static bool same_picture(const struct picture *a, const struct picture *b) {
@@ -552,7 +565,16 @@ static void change_section(struct shale_model *model, shale_id window) {
 
 static void change_window(struct shale_model *model, shale_id window) {
 	enum shale_direction direction = (enum shale_direction)below(4);
-	switch (below(13)) {
+	switch (below(16)) {
+	case 13:
+		shale_window_set_parent(model, window, below(2) ? pick(&model->windows) : 0);
+		break;
+	case 14:
+		shale_window_center(model, window, 1 + below(5000), 1 + below(3000));
+		break;
+	case 15:
+		shale_window_set_hidden(model, window, below(2) == 0);
+		break;
 	case 10:
 	case 11:
 		shale_window_set_fullscreen(model, window, below(2) == 0);
@@ -595,7 +617,10 @@ static int random_step(struct shale_model *model) {
 	int action = below(19);
 	if (window == 0 || (action < 4 && window_count(model) < WINDOWS_MAX)) {
 		shale_id section = below(4) ? 0 : pick(&model->sections);
-		CHECK(shale_window_open(model, section, random_mode()) != 0);
+		shale_id parent = below(4) ? 0 : window;
+		CHECK(shale_window_open(model,
+					(struct shale_opening){section, parent, random_mode(),
+							       below(8) == 0, below(8) == 0}) != 0);
 		return 1;
 	}
 	if (action < 5) {
@@ -615,6 +640,9 @@ static int random_step(struct shale_model *model) {
 		shale_window_focus_toward(model, (enum shale_direction)below(4), below(2) == 0);
 		shale_window_focus_next(model, below(2) == 0);
 		shale_screen_focus(model, pick(&model->screens));
+		if (below(8) == 0) {
+			shale_screen_set_primary(model, pick(&model->screens));
+		}
 	} else if (action < 12) {
 		change_window(model, window);
 	} else if (action == 12) {
@@ -682,7 +710,7 @@ static void measure(void) {
 	random_state = 1;
 	setup(&model, true);
 	for (int i = 0; i < WINDOWS; i++) {
-		shale_window_open(&model, pick(&model.sections), SHALE_WINDOW_TILED);
+		shale_window_open(&model, (struct shale_opening){.section = pick(&model.sections)});
 	}
 	clock_gettime(CLOCK_MONOTONIC, &start);
 	for (int i = 0; i < ROUNDS; i++) {

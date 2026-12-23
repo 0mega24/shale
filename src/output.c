@@ -400,6 +400,15 @@ void shale_output_sync_configuration(struct shale_server *server, struct shale_o
 	bind_enabled_output(server, output, has_position, x, y);
 }
 
+static void place_auto(struct shale_server *server, struct shale_output *output) {
+	if (output->mirror_region) {
+		shale_output_unmirror(server, output);
+	}
+	if (wlr_output_layout_get(server->output_layout, output->wlr_output) != NULL) {
+		wlr_output_layout_add_auto(server->output_layout, output->wlr_output);
+	}
+}
+
 /* The advertised mode for a request: the nearest rate within 0.5 Hz (a "120 Hz" mode is often
  * 119.88 or 119.999). Without a rate the preferred mode, then the highest rate. */
 static struct wlr_output_mode *find_mode(struct wlr_output *output,
@@ -547,6 +556,9 @@ bool shale_output_configure_many(struct shale_server *server, struct shale_outpu
 			shale_output_sync_configuration(server, outputs[i], enabled,
 							configs[i].has_position, configs[i].x,
 							configs[i].y);
+			if (configs[i].auto_position) {
+				place_auto(server, outputs[i]);
+			}
 		}
 	}
 	shale_mirror_overlap_reconcile(server);
@@ -701,6 +713,7 @@ static void output_frame(struct wl_listener *listener, void *data) {
 	}
 	bool committed = commit_scene(output);
 	if (committed && needs_render) {
+		output->frames_rendered++;
 		output->server->perf.frames_rendered++;
 		output->server->perf.damage_px += damage_px;
 	}

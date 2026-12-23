@@ -167,8 +167,8 @@ goes to its default in the same way. A line that is the same as before does noth
 | `input.*` | At once for each device (from the code; not tested on hardware) |
 | `monitor.primary` | At once |
 | `mirror.<OUTPUT>` | At once; a dropped line ends the mirror |
-| `monitor()` fields | At once. A dropped field or call keeps the last value (shale-pyy) |
-| `monitor()` `desktop` list | Nothing if the list is the same as before, so desktops that IPC added, renamed or removed stay so. A changed list applies at once (see below) |
+| `monitor()` fields | At once. A dropped field or call goes back to what a new screen has: its preferred mode, scale 1, no rotation, a place next to the others, its connector as the name, on. A value that a command set since then stays, and so does the size of an output without a list of modes |
+| `monitor()` `desktop` list | Nothing if the list is the same as before, so desktops that IPC added, renamed or removed stay so. A changed list applies at once (see below); a dropped one leaves the desktops |
 | `rule()` `opacity`, `corner`, `blur*`, `dim_inactive`, `animation*` | At once, also over IPC |
 | `rule()` `border` | At once, also over IPC; a tiled window keeps its place and its content gets the room of the border |
 | `rule()` state, desktop, flags and the other options | Next window |
@@ -177,7 +177,6 @@ goes to its default in the same way. A line that is the same as before does noth
 | `bind()`, `bindings.*` | Next key press. A changed or dropped bind ends the chain, the key table or the held repeat that uses it |
 | `overview.*` | Next open; an open overview stays and takes new gaps and colors at once |
 | `preview.max_fps` | At once |
-| `easymotion.*` | Next open; labels that are shown stay as they are |
 | `split_ratio`, `floating.*`, `layout.min_window_*` | Next window or split; open windows keep their size |
 | `scratch.*_ratio` | Next time a scratchpad is shown |
 | `scratchpad.*` | Next spawn; a running scratchpad stays |
@@ -195,7 +194,7 @@ Desktops that an unplugged output left here stay. An output that is unplugged at
 comes back.
 
 What stays through a reload: windows with their tree, state, focus and stacking order, the focus history, marks
-and preselections, scratchpads, an open overview or EasyMotion, a window drag, a started key chain, a locked
+and preselections, scratchpads, an open overview, a window drag, a started key chain, a locked
 key table, a held repeat, the elapsed idle time, and all that was set over IPC: configs, rules, binds, roles,
 groups, and the scale, name and other settings of an output.
 
@@ -288,9 +287,8 @@ profile again from the built-in, so a field that `init.lua` no longer sets
 returns to its built-in value. A reload without the call restores the built-in
 profile and removes a Lua-only name.
 
-`profile()` holds animation profiles only. It does not configure effects or
-EasyMotion: effects come from the `blur.*`, `shadow.*` and other effect keys,
-`config_for()` and `rule()`; EasyMotion comes from the `easymotion.*` keys.
+`profile()` holds animation profiles only. Effects come from the `blur.*`, `shadow.*` and other effect keys,
+`config_for()` and `rule()`.
 
 `role(name, options)` requires `identity`; `policy` is `park` (default),
 `collapse`, or `move_to_fallback`; `fallback` names another role. One role name
@@ -445,7 +443,7 @@ The backend-wide blur grading keys (`passes`, `radius`, `noise`, `brightness`,
 `contrast`, `saturation`) are global in practice. Per-window effect defaults
 and animation selection are desktop/monitor/role scope-aware.
 
-### Scratchpad, bindings, EasyMotion, session, and idle
+### Scratchpad, bindings, session, and idle
 
 | Key | Type | Default | Meaning / effective constraints |
 | --- | --- | --- | --- |
@@ -456,19 +454,6 @@ and animation selection are desktop/monitor/role scope-aware.
 | `bindings.chain_timeout_ms` | integer ms | `1000` | One-shot chain timeout |
 | `bindings.repeat_delay_ms` | integer ms | `0` | Key-repeat initial delay; disabled by default, positive enables repeat globally |
 | `bindings.repeat_interval_ms` | integer ms | `40` | Repeat interval; `0` disables repeat |
-| `easymotion.keys` | string | `abcdefghijklmnopqrstuvwxyz` | Label alphabet; empty falls back to the default alphabet |
-| `easymotion.font` | font family | `Sans Bold` | Pango label font |
-| `easymotion.font_file` | path | empty | Optional `.ttf`/`.otf`; unreadable paths fall back to `font` |
-| `easymotion.font_size` | integer px | `16` | Clamped to 6–96 |
-| `easymotion.padding_x` | integer px | `10` | Clamped to 0–256 |
-| `easymotion.padding_y` | integer px | `5` | Clamped to 0–256 |
-| `easymotion.min_width` | integer px | `28` | Clamped to 1–1024 |
-| `easymotion.min_height` | integer px | `24` | Clamped to 1–1024 |
-| `easymotion.corner_radius` | integer px | `5` | Clamped to 0–128 |
-| `easymotion.border_width` | integer px | `1` | Clamped to 0–32 |
-| `easymotion.background_color` | color | `#0A0D0FE0` | Label background |
-| `easymotion.border_color` | color | `#D9EBFFFF` | Label border |
-| `easymotion.text_color` | color | `#FFFFFFFF` | Label text |
 | `overview.mode` | enum | `expose` | Global per-monitor mosaic, centered `switch` filmstrip, `workspaces` carousel, or `activities` hybrid (workspace strip + mosaic); `workspaces` and `activities` are experimental |
 | `overview.filter` | enum | `all-desktops` | `all-desktops`, `current-desktop`, or `current-app` |
 | `overview.layout` | enum | `natural` | Spatially stable `natural` placement or common-scale packed `grid` |
@@ -562,7 +547,6 @@ connection open. The protocol version is 2 and messages are capped at 1 MiB.
 | `config` | global get/set/reset; monitor- or desktop-scoped get/set |
 | `wm` | dump state; soft/hard restart; quit; status; bind/unbind/list bindings |
 | `scratchpad` | toggle, hide, hide focused, close, cycle, list profiles, promote, demote, move |
-| `easymotion` | show labels and dispatch default or `{}`-substituted custom action |
 | `overview` | open, close, or toggle global Exposé, window-switcher, or workspace-carousel modes |
 | `subscribe` | all or filtered events, terse or newline-delimited JSON |
 

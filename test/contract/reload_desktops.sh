@@ -12,7 +12,7 @@ if [ -x "${HEADLESS_CLIENT_BIN:-}" ]; then
 	rd_reload() {
 		rd_mark=$((rd_mark + 1))
 		mkdir -p "$XDG_CONFIG_HOME/shale"
-		printf 'config("easymotion.font", "rd-%s")\nprofile("default", {show = {duration_ms = 0}, hide = {duration_ms = 0}, geometry = {duration_ms = 0}})\nmonitor("unknown:unknown:HEADLESS-1", {desktop = {%s}})\nmonitor("unknown:unknown:HEADLESS-2", {desktop = {%s}})\n%s\n' \
+		printf 'config("scratchpad.default", "rd-%s")\nprofile("default", {show = {duration_ms = 0}, hide = {duration_ms = 0}, geometry = {duration_ms = 0}})\nmonitor("unknown:unknown:HEADLESS-1", {desktop = {%s}})\nmonitor("unknown:unknown:HEADLESS-2", {desktop = {%s}})\n%s\n' \
 			"$rd_mark" "$1" "$2" "$rd_lua" >"$XDG_CONFIG_HOME/shale/init.lua"
 		rd_history=$("$SHALEC_BIN" query -H)
 		kill -USR1 "$SHALE_PID"
@@ -21,7 +21,7 @@ if [ -x "${HEADLESS_CLIENT_BIN:-}" ]; then
 			fail "reload_desktops: reload $rd_mark changed the focus history"
 	}
 	rd_reloaded() {
-		[ "$("$SHALEC_BIN" config easymotion.font)" = "rd-$rd_mark" ]
+		[ "$("$SHALEC_BIN" config scratchpad.default)" = "rd-$rd_mark" ]
 	}
 	# rd_is <desc> <state>: "focused desktop: base ring / side ring / windows", a window as
 	# app@desktop, + visible, * focused.

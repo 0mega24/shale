@@ -145,6 +145,55 @@ bool shale_monitor_profile_value_config(const struct shale_monitor_profile_value
 	return false;
 }
 
+static bool has_place(struct shale_output *output, const struct shale_monitor_profile_value *v) {
+	if (output->mirror_region) {
+		return output->mirror_x == v->x && output->mirror_y == v->y;
+	}
+	const struct wlr_output_layout_output *place =
+	    wlr_output_layout_get(output->server->output_layout, output->wlr_output);
+	return place != NULL && place->x == v->x && place->y == v->y;
+}
+
+bool shale_monitor_profile_start_config(struct shale_output *output,
+					const struct shale_monitor_profile_value *v,
+					struct shale_output_config *config) {
+	struct wlr_output *wlr_output = output->wlr_output;
+	const struct wlr_output_mode *mode;
+	switch (v->field) {
+	case MON_PROFILE_POS:
+		config->auto_position = has_place(output, v);
+		return config->auto_position;
+	case MON_PROFILE_MODE:
+		mode = wlr_output_preferred_mode(wlr_output);
+		if (mode == NULL || wlr_output->width != v->width ||
+		    wlr_output->height != v->height) {
+			return false;
+		}
+		config->has_mode = true;
+		config->width = mode->width;
+		config->height = mode->height;
+		config->refresh_mhz = mode->refresh;
+		return true;
+	case MON_PROFILE_SCALE:
+		config->has_scale = wlr_output->scale == (float)shale_output_scale_round(v->scale);
+		config->scale = 1;
+		return config->has_scale;
+	case MON_PROFILE_TRANSFORM:
+		config->has_transform = wlr_output->transform == v->transform;
+		config->transform = WL_OUTPUT_TRANSFORM_NORMAL;
+		return config->has_transform;
+	case MON_PROFILE_ENABLED:
+		config->has_enabled = !v->enabled && !wlr_output->enabled;
+		config->enabled = true;
+		return config->has_enabled;
+	case MON_PROFILE_DESKTOPS:
+	case MON_PROFILE_NAME:
+	case MON_PROFILE_CONFIG:
+		break;
+	}
+	return false;
+}
+
 bool shale_monitor_profile_output_config(struct shale_server *server, struct shale_output *output,
 					 struct shale_output_config *config) {
 	memset(config, 0, sizeof(*config));

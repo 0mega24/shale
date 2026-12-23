@@ -73,7 +73,8 @@ shale:  {"type":"patch","revision":4,"screens":{"1":{"id":1,"identity":"unknown:
 - A number that names a window is the `id` of the window, not its `node`. A command for `node` does not reach
   a window in the scratchpad, `scratchpad` does.
 - `id` is any JSON value of the client, and comes back. It is `null` when it was missing.
-- `revision` is the state after the command, and the patches up to it come before the answer. What an app does
+- `revision` is the state after the command, and the patches up to it come before the answer. For a client that
+  reads slowly it can be a newer state, the one of the last patch. It never goes back. What an app does
   because of the command, such as to close its window, comes later.
 - A command that fails gets `ok: false` and an `error`, and the connection stays. An `output` is the text that
   `shalec` prints. It has any length.

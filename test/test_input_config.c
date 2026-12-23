@@ -12,20 +12,18 @@
 static void test_modal_states(void) {
 	static const struct {
 		const char *name;
-		bool locked, labels;
+		bool locked;
 		enum shale_overview_phase phase;
 		bool modal;
 	} rows[] = {
-	    {"desktop", false, false, SHALE_OVERVIEW_HIDDEN, false},
-	    {"locked", true, false, SHALE_OVERVIEW_HIDDEN, true},
-	    {"labels", false, true, SHALE_OVERVIEW_HIDDEN, true},
-	    {"overview opening", false, false, SHALE_OVERVIEW_OPENING, true},
-	    {"overview open", false, false, SHALE_OVERVIEW_ACTIVE, true},
-	    {"overview closing", false, false, SHALE_OVERVIEW_CLOSING, true},
+	    {"desktop", false, SHALE_OVERVIEW_HIDDEN, false},
+	    {"locked", true, SHALE_OVERVIEW_HIDDEN, true},
+	    {"overview opening", false, SHALE_OVERVIEW_OPENING, true},
+	    {"overview open", false, SHALE_OVERVIEW_ACTIVE, true},
+	    {"overview closing", false, SHALE_OVERVIEW_CLOSING, true},
 	};
 	for (size_t i = 0; i < sizeof(rows) / sizeof(rows[0]); i++) {
 		struct shale_server server = {.session_locked = rows[i].locked,
-					      .easymotion.active = rows[i].labels,
 					      .overview.phase = rows[i].phase};
 		if (shale_input_is_modal(&server) != rows[i].modal) {
 			fprintf(stderr, "wrong modal state: %s\n", rows[i].name);
