@@ -140,8 +140,10 @@ REPEAT_LOCK_LOG="$XDG_RUNTIME_DIR/repeat-lock.log"
 {
 	echo "key $KEY_F9 1"
 	sleep 0.3
-	"$LOCK_CLIENT_BIN" --map >"$REPEAT_LOCK_LOG" 2>&1 &
+	mkfifo "$XDG_RUNTIME_DIR/repeat-lock.in"
+	"$WAYLAND_CLIENT_BIN" <>"$XDG_RUNTIME_DIR/repeat-lock.in" >"$REPEAT_LOCK_LOG" 2>&1 &
 	echo "$!" >"$XDG_RUNTIME_DIR/repeat-lock.pid"
+	echo lock >"$XDG_RUNTIME_DIR/repeat-lock.in"
 	wait_until "repeat: lock: client never locked" 5 grep -q locked "$REPEAT_LOCK_LOG"
 	sleep 0.3 # shells that started before the lock write their line
 	repeat_count >"$XDG_RUNTIME_DIR/repeat-locked.count"

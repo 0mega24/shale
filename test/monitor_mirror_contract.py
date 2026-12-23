@@ -21,7 +21,7 @@ from desktop_session import capture, headless_env, start_shale, write_config
 
 SHALEC = os.environ['SHALEC_BIN']
 CLIENT = os.environ['HEADLESS_CLIENT_BIN']
-LOCKER = os.environ['LOCK_CLIENT_BIN']
+LOCKER = os.environ['WAYLAND_CLIENT_BIN']
 
 failures = []
 processes = []
@@ -126,9 +126,11 @@ try:
         return drawn() == before
 
     unlocked = drawn()
-    locker = subprocess.Popen([LOCKER, '--map'], env=env, stdin=subprocess.PIPE,
+    locker = subprocess.Popen([LOCKER], env=env, stdin=subprocess.PIPE,
                               stdout=subprocess.PIPE, text=True)
     processes.append(locker)
+    locker.stdin.write('lock\n')
+    locker.stdin.flush()
     lines = []
     deadline = time.monotonic() + 8
     while time.monotonic() < deadline and 'locked' not in lines:
@@ -140,9 +142,7 @@ try:
     wait_for(lambda: drawn() > unlocked and monitors()['HEADLESS-2']['mirror_showing'],
              'the mirror to show the locked source')
     wait_for(still, 'the mirror of a still, locked screen to stop drawing')
-    locker.stdin.write('unlock\n')
-    locker.stdin.flush()
-    locker.wait(timeout=5)
+    locker.communicate('unlock\n', timeout=5)
 
     shalec('monitor', 'HEADLESS-2', '--mirror', 'off')
     m = monitors()

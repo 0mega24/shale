@@ -1,0 +1,216 @@
+"""A session with two screens and a hand: it moves the devices, and the clients say what reaches them."""
+import os
+import signal
+import time
+from pathlib import Path
+
+from session import HANG, Session
+
+LEFT, RIGHT, MIDDLE = 272, 273, 274
+SHIMS = ('FAKE_INPUT_SO', 'FAKE_EDID_SO', 'FAIL_COMMIT_SO')
+FAKES = not os.environ['BUNDLED']  # the release build takes no shim, so it has no touch panel and no pen
+
+
+class Stage(Session):
+    border = 0
+
+    def __init__(self, config='', **env):
+        super().__init__(f'config{{border_width = {self.border}, window_gap = 0, ["overview.animation"] = "none"}}\n' + config,
+                         **({'LD_PRELOAD': ':'.join(os.environ[name] for name in SHIMS)} if FAKES else {}) | {'WLR_HEADLESS_OUTPUTS': '2'} | env)
+        self.env['FAKE_INPUT'] = str(self.path/'input')
+        os.mkfifo(self.env['FAKE_INPUT'])
+        self.pipe = os.open(self.env['FAKE_INPUT'], os.O_RDWR)
+        self.env['FAIL_COMMIT'] = str(self.path/'refused')
+        self.refuse()
+        self.named = {}
+        self.env['BOUND'] = str(self.path/'bound')  # what a binding of the test writes to
+        os.mkfifo(self.env['BOUND'])
+        self.bound = []
+        file = open(os.open(self.env['BOUND'], os.O_RDWR | os.O_NONBLOCK), 'rb', buffering=0)
+        self.watch(file, lambda: self.bound.extend(file.read().splitlines()))
+
+    def __enter__(self):
+        super().__enter__()
+        self.hand = self.client()
+        self.hand('modifiers', '0')  # a seat has a keyboard and a pointer once there is a device
+        self.hand('pointer-by', '0', '0')
+        self.measure()
+        return self
+
+    def __exit__(self, *error):
+        os.close(self.pipe)
+        return super().__exit__(*error)
+
+    # --- the clients: one for each window that the test asks about
+    def start(self, name, *listen, program='WAYLAND_CLIENT_BIN'):
+        client = self.named[name] = self.client(program)
+        if listen or program == 'X11_TEST_CLIENT_BIN':
+            client('listen', *listen)
+        return client
+
+    def open(self, name, *listen, program='WAYLAND_CLIENT_BIN', fixed=False):
+        client = self.start(name, *listen, program=program)
+        client('open', name, *(['fixed'] if fixed else []))
+        self.wait(lambda: name in self.windows(), f'the window {name}')
+        return client
+
+    def windows(self):
+        return {w['app_id']: w for w in self.query('--windows')}
+
+    def node(self, name, *args):
+        return self.ipc('node', self.windows()[name]['id'], *args)
+
+    # --- the devices; a place is in the layout
+    def measure(self):
+        """After a change of the screens."""
+        boxes = [m['rectangle'] for m in self.query('-M', '--json') if m['enabled']]
+        self.width = max(box['x'] + box['width'] for box in boxes)
+        self.height = max(box['y'] + box['height'] for box in boxes)
+
+    def at(self, name, x=10, y=10):
+        """The place of a point in a window."""
+        box = self.windows()[name]['rectangle']
+        return box['x'] + x, box['y'] + y
+
+    def move(self, x, y):
+        self.hand('pointer', str(x), str(y), str(self.width), str(self.height))
+
+    def press(self, button=LEFT):
+        self.hand('button', str(button), '1')
+
+    def release(self, button=LEFT):
+        self.hand('button', str(button), '0')
+
+    def key(self, code):
+        self.hand('key', str(code), '1')
+        self.hand('key', str(code), '0')
+
+    def fake(self, *words):
+        """To fake_input.so. shale reads the line before it answers."""
+        os.write(self.pipe, (' '.join(map(str, words)) + '\n').encode())
+        self.ipc('query', '-M')
+
+    def refuse(self, screen=''):
+        """No frame reaches this screen, or every screen works again (fail_commit.so)."""
+        Path(self.env['FAIL_COMMIT']).write_text(screen)
+
+    def x(self, what):
+        """The X server does nothing from 'stop' to 'go'."""
+        def ours(process):
+            """Only this test has its mount namespace (isolate.sh). Other tests run on the same machine."""
+            try:
+                return ((process/'comm').read_text() == 'Xwayland\n' and
+                        os.readlink(process/'ns/mnt') == os.readlink('/proc/self/ns/mnt'))
+            except OSError:  # it ended, or belongs to another namespace
+                return False
+        server, = filter(ours, Path('/proc').glob('[0-9]*'))
+        os.kill(int(server.name), signal.SIGSTOP if what == 'stop' else signal.SIGCONT)
+
+    # --- what the clients say
+    def settle(self):
+        """What shale did so far has arrived. Twice: Xwayland reads its display between two answers."""
+        for _ in range(2):
+            for client in [self.hand, *self.named.values()]:
+                if client.process.poll() is None:
+                    client('sync')
+
+    def news(self):
+        """The events of each client since the last expect, without its own name."""
+        return {name: '; '.join(' '.join(word for i, word in enumerate(event.split()) if i != 1 or word != name)
+                                for event in client.events)
+                for name, client in self.named.items() if client.events}
+
+    def expect(self, what, **want):
+        """Each client got these events and no others. Some come with a later frame."""
+        want = {name: events for name, events in want.items() if events}
+
+        def arrived():
+            self.settle()
+            got = self.news()
+            wrong = [name for name in got if not f'{want.get(name, "")}; '.startswith(got[name] + '; ')]
+            assert not wrong, f'{what}:\n  got  {got}\n  want {want}'
+            return got == want
+        self.wait(arrived, lambda: f'{what}:\n  got  {self.news()}\n  want {want}')
+        for client in self.named.values():
+            client.events.clear()
+
+    def rest(self):
+        """Each window has drawn at the size of its box; the client draws a width in steps of 8."""
+        def drawn(w):
+            edges = 0 if w['state'] == 'fullscreen' else 2 * self.border
+            width, height = (w['rectangle'][k] - edges for k in ('width', 'height'))
+            return (w['content_size']['width'], w['content_size']['height']) == (width & ~7, height)
+        self.until(lambda: all(drawn(w) for w in self.windows().values() if w['visible']), lambda: 'the size of ' + str(
+            {name: (w['rectangle'], w['content_size']) for name, w in self.windows().items() if not drawn(w)}))
+
+    def forget(self):
+        self.settle()
+        for client in self.named.values():
+            client.events.clear()
+
+    def look(self, screen, *area):
+        """The color of a part of the screen, or 'mixed'."""
+        self.hand('look', screen, *map(str, area))
+        start = f'look {screen} '
+        line = self.wait(lambda: next((e for e in self.hand.events if e.startswith(start)), None), start)
+        self.hand.events.remove(line)
+        return line.removeprefix(start)
+
+    def focused(self):
+        return next((name for name, w in self.windows().items() if w['focused']), None)
+
+    def until(self, condition, what):
+        """Asks again until it is true, for what no event tells."""
+        end = time.monotonic() + HANG
+        while not condition():
+            assert time.monotonic() < end, f'hang: waited {HANG} s for {what() if callable(what) else what}'
+            self.settle()
+
+    def do(self, steps):
+        """'to a 5 5; press; a: draw a; node a -s b; ipc overview open': a method of the stage, or a command for
+        the client before the colon."""
+        for step in filter(None, os.path.expandvars(steps).split('; ')):
+            word, *args = step.split()
+            if word.endswith(':'):
+                client = self.named[word[:-1]]
+                client('sync')  # it has the events of the steps before
+                client(*args)
+                if args[0] == 'open':
+                    self.wait(lambda name=args[1]: name in self.windows(), f'the window {args[1]}')
+            elif word == 'node':
+                ids = {name: w['id'] for name, w in self.windows().items()}
+                self.ipc('node', *(ids.get(arg, arg) for arg in args))
+            else:
+                getattr(self, word)(*args)
+
+    def heard(self, name, *event):
+        """Waits for an event of a client."""
+        self.wait(lambda: ' '.join(event) in self.named[name].events, lambda: f'{event} of {name}, which got {self.named[name].events}')
+
+    def where(self, name, window=None):
+        """The place of its window, or of another window of this client, as an event of it."""
+        x, y = self.at(window or name, 0, 0)
+        self.named[name]('sync')
+        self.named[name].events.append(f'at {x} {y}')
+
+    def to(self, name, x, y):
+        self.move(*self.at(name, int(x), int(y)))
+
+    def pointer_by(self, dx, dy):
+        self.hand('pointer-by', dx, dy)
+
+    def finger(self, what, finger, *place):
+        """down, motion, up or cancel; the place is a window and a point in it."""
+        if place:
+            x, y = self.at(place[0], int(place[1]), int(place[2]))
+            screen = next(m for m in self.query('-M', '--json') if m['enabled'] and
+                          0 <= x - m['rectangle']['x'] < m['rectangle']['width'])
+            box = screen['rectangle']
+            self.fake('panel', screen['connector'])
+            place = (x - box['x']) / box['width'], (y - box['y']) / box['height']
+        self.fake('touch', what, finger, *place)
+
+    def stylus(self, what, name, x, y):
+        """in, out, down, up or move."""
+        x, y = self.at(name, int(x), int(y))
+        self.fake('pen', what, x / self.width, y / self.height)
