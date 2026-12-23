@@ -553,15 +553,14 @@ static void append_blur_stats(struct strbuf *sb, struct shale_server *server,
 char *ipc_json_blur(struct shale_server *server) {
 	struct strbuf sb;
 	sb_init(&sb);
-	const struct blur_data *k = &server->scene->WLR_PRIVATE.blur_data;
+	struct blur_data *k = shale_fx_blur_kernel(server);
 	sb_appendf(&sb,
 		   "{\"version\":4,\"type\":\"blur\",\"kernel\":{"
 		   "\"folded_strength\":%.3f,\"passes\":%d,\"radius\":%.3f,"
 		   "\"reach_px\":%d,\"noise\":%.4f,\"brightness\":%.4f,"
 		   "\"contrast\":%.4f,\"saturation\":%.4f},\"outputs\":[",
-		   server->blur_kernel_strength, k->num_passes, k->radius,
-		   blur_data_calc_size((struct blur_data *)k), k->noise, k->brightness, k->contrast,
-		   k->saturation);
+		   server->blur_kernel_strength, k->num_passes, k->radius, blur_data_calc_size(k),
+		   k->noise, k->brightness, k->contrast, k->saturation);
 	bool first = true;
 	struct shale_output *output;
 	wl_list_for_each(output, &server->outputs, link) {

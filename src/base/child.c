@@ -5,14 +5,8 @@
 #include <sys/wait.h>
 #include <unistd.h>
 
-#include "shale.h"
-
-struct shale_child {
-	pid_t pid;
-	pid_t pgid;
-	bool exited;
-	struct wl_list link;
-};
+#include "log.h"
+#include "process.h"
 
 /* Runs in a forked child: exec keeps the signal mask and ignored signals, and shale blocks its
  * event-loop signals and ignores SIGPIPE. */
@@ -23,7 +17,7 @@ void shale_child_reset_signals(void) {
 	signal(SIGPIPE, SIG_DFL);
 }
 
-pid_t shale_spawn_command(struct shale_server *server, const char *cmd) {
+pid_t shale_spawn_command(struct shale_child **children, const char *cmd) {
 	pid_t pid = fork();
 	if (pid == 0) {
 		setsid();
@@ -31,76 +25,58 @@ pid_t shale_spawn_command(struct shale_server *server, const char *cmd) {
 		execl("/bin/sh", "sh", "-c", cmd, (void *)NULL);
 		_exit(1);
 	} else if (pid > 0) {
-		shale_child_watch(server, pid);
+		shale_child_watch(children, pid);
 	}
 	return pid;
 }
 
-void shale_child_watch(struct shale_server *server, pid_t pid) {
+void shale_child_watch(struct shale_child **children, pid_t pid) {
 	if (pid <= 0) {
 		return;
 	}
 	struct shale_child *child = shale_xcalloc(1, sizeof(*child));
 	child->pid = pid;
-	child->pgid = pid;
-	wl_list_insert(&server->children, &child->link);
+	child->next = *children;
+	*children = child;
 }
 
-static bool child_group_alive(struct shale_child *child) {
-	if (child->pgid <= 0) {
-		return false;
+/* A child leads its own process group, see setsid(). */
+static bool group_alive(pid_t pid) { return kill(-pid, 0) == 0 || errno == EPERM; }
+
+static void signal_groups(const struct shale_child *child, int signal_number) {
+	for (; child != NULL; child = child->next) {
+		kill(-child->pid, signal_number);
 	}
-	if (kill(-child->pgid, 0) == 0) {
-		return true;
-	}
-	return errno == EPERM;
 }
 
-void shale_child_reap(struct shale_server *server) {
-	struct shale_child *child, *tmp;
-	/* The list unlink in the loop body is invisible to the analyzer. */
-	/* NOLINTNEXTLINE(clang-analyzer-unix.Malloc) */
-	wl_list_for_each_safe(child, tmp, &server->children, link) {
-		int status;
-		pid_t rv = -1;
+/* Every 25 ms for up to 500 ms. */
+static void reap_all(struct shale_child **children) {
+	for (int i = 0; i < 20 && *children != NULL; i++) {
+		shale_child_reap(children);
+		usleep(25000);
+	}
+}
+
+void shale_child_reap(struct shale_child **children) {
+	struct shale_child **link = children;
+	while (*link != NULL) {
+		struct shale_child *child = *link;
 		if (!child->exited) {
-			rv = waitpid(child->pid, &status, WNOHANG);
+			pid_t rv = waitpid(child->pid, NULL, WNOHANG);
+			child->exited = rv == child->pid || (rv < 0 && errno == ECHILD);
 		}
-		if (rv == child->pid || (rv < 0 && errno == ECHILD)) {
-			child->exited = true;
-		}
-		if (child->exited && !child_group_alive(child)) {
-			wl_list_remove(&child->link);
+		if (child->exited && !group_alive(child->pid)) {
+			*link = child->next;
 			free(child);
+		} else {
+			link = &child->next;
 		}
 	}
 }
 
-void shale_child_terminate_all(struct shale_server *server) {
-	struct shale_child *child;
-	wl_list_for_each(child, &server->children, link) {
-		if (child->pgid > 0) {
-			kill(-child->pgid, SIGTERM);
-		}
-	}
-
-	/* Reap every 25 ms for up to 500 ms after each signal. */
-	for (int i = 0; i < 20 && !wl_list_empty(&server->children); i++) {
-		shale_child_reap(server);
-		usleep(25000);
-	}
-
-	wl_list_for_each(child, &server->children, link) {
-		/* The list unlink in the loop body is invisible to the
-		 * analyzer. */
-		/* NOLINTNEXTLINE(clang-analyzer-unix.Malloc) */
-		if (child->pgid > 0) {
-			kill(-child->pgid, SIGKILL);
-		}
-	}
-
-	for (int i = 0; i < 20 && !wl_list_empty(&server->children); i++) {
-		shale_child_reap(server);
-		usleep(25000);
-	}
+void shale_child_terminate_all(struct shale_child **children) {
+	signal_groups(*children, SIGTERM);
+	reap_all(children);
+	signal_groups(*children, SIGKILL);
+	reap_all(children);
 }

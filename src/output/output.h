@@ -205,6 +205,8 @@ struct wlr_scene *shale_capture_scene_create(void);
 /* Call after a frame of a monitor, and when a monitor stops having frames. */
 void shale_capture_answer_waiting(struct shale_server *server);
 bool shale_capture_answers(struct wlr_surface *surface, struct wlr_output *capture);
+void shale_capture_init(struct shale_server *server);
+void shale_capture_finish(struct shale_server *server);
 
 /* drm_lease.c */
 void shale_drm_lease_init(struct shale_server *server);
@@ -212,6 +214,10 @@ void shale_drm_lease_finish(struct shale_server *server);
 void shale_drm_lease_lock(struct shale_server *server);
 bool shale_drm_lease_offer(struct shale_server *server, struct wlr_output *output);
 bool shale_drm_lease_allowed(struct shale_server *server, struct wlr_drm_lease_request_v1 *request);
+
+/* headless.c */
+void shale_headless_init(struct shale_server *server);
+void shale_headless_start(struct shale_server *server); /* after the backend */
 
 /* mirror.c */
 void shale_mirror_output_init(struct shale_output *output);
@@ -286,6 +292,7 @@ const char *shale_monitor_connector(struct shale_monitor *m);
  * EDID identity; otherwise the top-left enabled monitor. */
 struct shale_monitor *shale_primary_monitor(struct shale_server *server);
 bool shale_monitor_matches_name(struct shale_monitor *m, const char *name);
+struct shale_monitor *shale_monitor_find(struct shale_server *server, const char *name);
 struct shale_monitor_identity shale_monitor_identity_parts(struct shale_monitor *m);
 void shale_monitor_identity_string(struct shale_monitor *m, char *out, size_t outlen);
 bool shale_string_is_monitor_identity(const char *s);

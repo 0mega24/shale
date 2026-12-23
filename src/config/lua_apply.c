@@ -3,7 +3,6 @@
 #include <stdlib.h>
 #include <string.h>
 
-#include "ipc/ipc.h"
 #include "lua_internal.h"
 
 struct shale_autostart_entry {
@@ -476,12 +475,9 @@ static void stored_key(struct shale_lua_pending *pending, const struct lua_pendi
 		snprintf(out, SHALE_SCOPED_KEY_SIZE, "%s:%s", c->scope_name, c->key);
 		return;
 	}
-	struct ipc_selector sel = {.present = true, .ref = SEL_NAME};
-	if (strcmp(scope, "focused") == 0) {
-		sel.ref = SEL_FOCUSED;
-	}
-	SHALE_STR_COPY(sel.name, scope);
-	const struct shale_monitor *m = ipc_selector_resolve_monitor_ptr(pending->server, &sel);
+	const struct shale_monitor *m = strcmp(scope, "focused") == 0
+					    ? shale_focused_monitor(pending->server)
+					    : shale_monitor_find(pending->server, scope);
 	if (m != NULL) {
 		snprintf(out, SHALE_SCOPED_KEY_SIZE, "monitor:%u:%s", m->id, c->key);
 	} else if (shale_placement_has_line(pending->server, scope)) {
@@ -593,6 +589,6 @@ void shale_autostart_run(struct shale_server *server) {
 	server->autostart_ran = true;
 	struct shale_autostart_entry *entry;
 	wl_list_for_each(entry, &server->autostart_commands, link) {
-		shale_spawn_command(server, entry->cmd);
+		shale_spawn_command(&server->children, entry->cmd);
 	}
 }

@@ -120,6 +120,10 @@ void shale_autostart_run(struct shale_server *server);
 /* Calls the function of the bind. It can remove the bind and change anything that a command can. */
 void shale_lua_run_bind(struct shale_server *server, const struct shale_binding *b);
 
+/* lua_commands.c */
+struct ipc_response shale_lua_run_command(struct shale_server *server, const char *name,
+					  char *const *args, int arg_count);
+
 /* lua_hooks.c */
 /* Calls the functions of on() for what changed in the last turn. call = false: only takes note of
  * it. */

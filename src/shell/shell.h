@@ -110,6 +110,9 @@ void shale_foreign_toplevel_create(struct shale_toplevel *toplevel);
 bool shale_foreign_toplevel_update(struct shale_toplevel *toplevel);
 void shale_foreign_toplevel_destroy(struct shale_toplevel *toplevel);
 
+/* global_filter.c */
+void shale_global_filter_init(struct shale_server *server);
+
 /* idle.c */
 void shale_idle_init(struct shale_server *server);
 void shale_idle_finish(struct shale_server *server);

@@ -20,12 +20,11 @@ foreach protocol : [
 endforeach
 
 # No wlroots, SceneFX, wayland or Lua here: these two libraries get no dependencies.
-shale_base = static_library('shale_base', files('base/log.c'))
+shale_base = static_library('shale_base', files('base/child.c', 'base/log.c', 'base/session_environment.c'),
+  include_directories: include_directories('.'))
 subdir('core')
 
 shale_lib_sources = files(
-  'base/child.c',
-  'base/session_environment.c',
   'config/config.c',
   'config/lua_api.c',
   'config/lua_apply.c',
@@ -75,6 +74,7 @@ shale_lib_sources = files(
   'ipc/strbuf.c',
   'output/capture.c',
   'output/drm_lease.c',
+  'output/headless.c',
   'output/mirror.c',
   'output/monitor.c',
   'output/monitor_profile.c',
@@ -89,12 +89,14 @@ shale_lib_sources = files(
   'render/blur.c',
   'render/blur_path.c',
   'render/context.c',
+  'render/scene.c',
   'render/scene_effects.c',
   'render/syncobj.c',
   'render/tree_effects.c',
   'render/window_animation.c',
   'render/window_effects.c',
   'shell/foreign_toplevel.c',
+  'shell/global_filter.c',
   'shell/idle.c',
   'shell/layer.c',
   'shell/overview.c',

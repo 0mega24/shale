@@ -167,6 +167,10 @@ static bool layer_blur_ignore_transparent(struct shale_layer_surface *surface) {
 	return shale_config_get_bool(surface->server, "blur.ignore_transparent", false);
 }
 
+struct blur_data *shale_fx_blur_kernel(struct shale_server *server) {
+	return &server->scene->WLR_PRIVATE.blur_data;
+}
+
 void shale_fx_blur_configure(struct shale_server *server) {
 	if (server == NULL || server->scene == NULL) {
 		return;
@@ -186,7 +190,7 @@ void shale_fx_blur_configure(struct shale_server *server) {
 	server->blur_kernel_strength = strongest_configured_strength(server);
 	struct blur_data k = fold_blur_strength(base, server->blur_kernel_strength);
 
-	struct blur_data *cur = &server->scene->WLR_PRIVATE.blur_data;
+	struct blur_data *cur = shale_fx_blur_kernel(server);
 	if (cur->num_passes == k.num_passes && cur->radius == k.radius && cur->noise == k.noise &&
 	    cur->brightness == k.brightness && cur->contrast == k.contrast &&
 	    cur->saturation == k.saturation) {

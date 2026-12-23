@@ -6,7 +6,6 @@
 #include <wlr/types/wlr_output.h>
 
 #include "events.h"
-#include "ipc/ipc.h"
 
 void *shale_records_add(struct shale_records *records, uint32_t id) {
 	if (records->count == records->capacity) {

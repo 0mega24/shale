@@ -6,7 +6,6 @@
 #include <string.h>
 
 #include "base/geometry.h"
-#include "ipc/ipc.h"
 #include "overview_cards.h"
 #include "overview_layout.h"
 
@@ -105,13 +104,7 @@ void shale_overview_dispatch_action(struct shale_server *server, const char *tmp
 	}
 	char *argv[64];
 	int argc = split_words(action, argv, 64);
-	struct ipc_command command;
-	char err[256];
-	if (!ipc_parse(argc, argv, &command, err, sizeof(err))) {
-		shale_log_error("overview action parse failed: %s", err);
-		return;
-	}
-	struct ipc_response response = ipc_exec(server, &command);
+	struct ipc_response response = shale_ipc_run(server, argc, argv, false);
 	if (response.status != IPC_OK) {
 		shale_log_error("overview action failed: %s",
 				response.payload != NULL ? response.payload : "error");

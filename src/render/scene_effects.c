@@ -307,3 +307,15 @@ void shale_scene_buffer_set_corner_clip(struct wlr_scene_buffer *buffer, const s
 	/* Even without a source crop, restore the pre-clip corner selection. */
 	effects->cropped = true;
 }
+
+/* wlroots writes new content of a shm client into the texture that is there, unless somebody else
+ * holds the buffer: then each frame gets a new texture. A card shows the content of now, so its
+ * hold does not count, as that of the window itself. */
+void shale_scene_buffer_share_texture(struct wlr_scene_buffer *copy, bool share) {
+	struct wlr_client_buffer *client =
+	    copy->buffer != NULL ? wlr_client_buffer_get(copy->buffer) : NULL;
+	/* wlroots takes back a mark from a single-pixel buffer that it never marked. */
+	if (client != NULL && !copy->WLR_PRIVATE.is_single_pixel_buffer) {
+		client->WLR_PRIVATE.n_ignore_locks += share ? 1 : -1;
+	}
+}

@@ -8,7 +8,6 @@
 #include <time.h>
 
 #include "lua_internal.h"
-#include "ipc/ipc.h"
 #include "ipc/wire.h"
 
 #define LIMIT_HOOK_COUNT 10000
@@ -128,15 +127,10 @@ int shale_lua_call_run(lua_State *L) {
 			return luaL_error(L, "word %d is not UTF-8 text", i + 1);
 		}
 	}
-	struct ipc_command command;
-	char err[256];
-	if (!ipc_parse(argc, argv, &command, err, sizeof(err))) {
-		return luaL_error(L, "%s", err);
-	}
-	command.window_ids = true; /* as in the objects of shale.get() and of the event stream */
 	lua_State *outer = config->caller;
 	config->caller = L;
-	struct ipc_response response = ipc_exec(config->server, &command);
+	/* The ids are those in the objects of shale.get() and of the event stream. */
+	struct ipc_response response = shale_ipc_run(config->server, argc, argv, true);
 	config->caller = outer;
 	luaL_where(L, 1);
 	if (response.payload != NULL) {
@@ -155,7 +149,7 @@ int shale_lua_call_run(lua_State *L) {
 /* shale.spawn("foot"): a shell command that shale does not wait for. */
 int shale_lua_call_spawn(lua_State *L) {
 	struct shale_lua_pending *config = shale_lua_need_call(L, "shale.spawn");
-	if (shale_spawn_command(config->server, luaL_checkstring(L, 1)) < 0) {
+	if (shale_spawn_command(&config->server->children, luaL_checkstring(L, 1)) < 0) {
 		return luaL_error(L, "cannot start a process");
 	}
 	return 0;

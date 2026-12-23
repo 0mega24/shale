@@ -3,7 +3,7 @@
  * cost the monitor one. */
 #include <wlr/types/wlr_output.h>
 
-#include "ipc/ipc.h"
+#include "shale.h"
 #include "shale.h"
 
 bool shale_vrr_is_active(const struct shale_output *output) {

@@ -2,8 +2,12 @@
 #ifndef SHALE_RENDER_RENDER_H
 #define SHALE_RENDER_RENDER_H
 
+#include <math.h>
+#include <wlr/util/box.h>
+
 #include "base/geometry.h"
 
+struct blur_data;
 struct fx_corner_radii;
 struct shale_subspace;
 struct shale_feedback;
@@ -17,6 +21,27 @@ struct wlr_scene_buffer;
 struct wlr_scene_node;
 struct wlr_scene_rect;
 struct wlr_scene_tree;
+
+/* box without a border of this width; at least 1x1. */
+static inline struct wlr_box box_inset(struct wlr_box box, int by) {
+	return (struct wlr_box){box.x + by, box.y + by, positive_or_one(box.width - by * 2),
+				positive_or_one(box.height - by * 2)};
+}
+
+static inline struct wlr_box box_center_in(struct wlr_box box, struct wlr_box bounds) {
+	box.x = bounds.x + (bounds.width - box.width) / 2;
+	box.y = bounds.y + (bounds.height - box.height) / 2;
+	return box;
+}
+
+static inline struct wlr_box lerp_box(struct wlr_box a, struct wlr_box b, double t) {
+	return (struct wlr_box){
+	    .x = (int)lround(lerp(a.x, b.x, t)),
+	    .y = (int)lround(lerp(a.y, b.y, t)),
+	    .width = (int)lround(lerp(a.width, b.width, t)),
+	    .height = (int)lround(lerp(a.height, b.height, t)),
+	};
+}
 
 /* How a blur node gets its backdrop on the most recent frame.  Cached paths
  * sample SceneFX's preblurred background; live paths re-blur the framebuffer
@@ -180,6 +205,8 @@ struct shale_anim_kind_spec shale_animation_resolve(enum shale_anim_kind kind,
 						    int legacy_duration_ms);
 
 /* blur.c */
+/* What the scene blurs with now. */
+struct blur_data *shale_fx_blur_kernel(struct shale_server *server);
 void shale_fx_blur_configure(struct shale_server *server);
 float shale_fx_blur_node_strength(struct shale_server *server, struct shale_subspace *subspace);
 bool shale_fx_blur_toplevel_create(struct shale_toplevel *toplevel);
@@ -203,6 +230,10 @@ void shale_context_init(struct shale_server *server);
 void shale_context_finish(struct shale_server *server);
 void shale_context_keep(struct wlr_output *output);
 
+/* scene.c */
+bool shale_scene_init(struct shale_server *server);
+void shale_scene_finish(struct shale_server *server);
+
 /* scene_effects.c */
 /* Compositor effects implemented against unmodified SceneFX public APIs. */
 void shale_scene_buffer_set_opacity(struct wlr_scene_buffer *buffer, float opacity);
@@ -211,6 +242,8 @@ void shale_scene_buffer_set_corner_clip(struct wlr_scene_buffer *buffer, const s
 					struct fx_corner_radii corners);
 bool shale_scene_buffer_kept(struct wlr_scene_buffer *buffer);
 void shale_scene_buffer_restore_clip(struct wlr_scene_buffer *buffer);
+/* share: the hold of this copy on its buffer does not count. */
+void shale_scene_buffer_share_texture(struct wlr_scene_buffer *copy, bool share);
 void shale_scene_buffer_unclip_point(struct wlr_scene_buffer *buffer, struct shale_dpoint *point);
 
 /* syncobj.c */

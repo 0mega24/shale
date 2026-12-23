@@ -71,12 +71,16 @@ finds() { # the text that the tool must print, the tool
 	grep -qF -- "$want" out || { cat out; echo "no '$want' from: $*"; exit 1; }
 }
 echo '#include <wayland-server-core.h>' >src/core/new/planted.c
+echo '#include <wlr/util/box.h>' >src/base/planted.h
+printf '#include "ipc/ipc.h"\n#include <lauxlib.h>\nint a = b->WLR_PRIVATE.c;\n' >src/window/planted.c
 echo 'true' >test/new/planted.sh
 echo "x = dir / name + '.xml'" >test/new/meson.build
 printf 'static inline int planted(int a) {\n\tif (a)\n\t\treturn 1;\n\treturn 0;\n}\n' >src/new/planted.h
 printf '#include "planted.h"\nint used(void);\nint used(void) {\n\treturn planted(1);\n}\n' >src/new/planted.c
 git add -A
-finds src/core/new/planted.c make DEV= core-includes
+for want in src/core/new/planted.c src/base/planted.h src/window/planted.c:{1,2,3}; do
+	finds "$want:" make DEV= includes
+done
 finds new/planted.sh test/tools/inventory.sh
 finds test/new/meson.build test/tools/meson_path_check.sh
 # The words and verbs of the style guide, one fault of each kind.

@@ -2,7 +2,6 @@
 #include <string.h>
 
 #include "lua_internal.h"
-#include "ipc/ipc.h"
 
 /* The monitor() option of each profile field. */
 const char *const shale_lua_monitor_fields[] = {
