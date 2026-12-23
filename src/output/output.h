@@ -7,7 +7,6 @@
 
 #include "window/window.h"
 
-struct ipc_selector;
 struct wlr_backend_output_state;
 struct wlr_drm_lease_request_v1;
 
@@ -220,12 +219,41 @@ bool shale_capture_answers(struct wlr_surface *surface, struct wlr_output *captu
 void shale_capture_init(struct shale_server *server);
 void shale_capture_finish(struct shale_server *server);
 
+/* configure.c */
+bool shale_output_configure(struct shale_server *server, struct shale_output *output,
+			    const struct shale_output_config *config, char *err, size_t errlen);
+bool shale_output_configure_many(struct shale_server *server, struct shale_output **outputs,
+				 const struct shale_output_config *configs, size_t count, char *err,
+				 size_t errlen);
+bool shale_output_commit_states(struct shale_server *server,
+				struct wlr_backend_output_state *states, size_t count,
+				bool test_only);
+void shale_output_sync_configuration(struct shale_server *server, struct shale_output *output,
+				     bool enabled, bool has_position, int x, int y);
+/* The mode of config in the state: one that the output offers, or a custom one. */
+void shale_output_set_mode(struct wlr_output_state *state, struct wlr_output *output,
+			   const struct shale_output_config *config);
+
 /* drm_lease.c */
 void shale_drm_lease_init(struct shale_server *server);
 void shale_drm_lease_finish(struct shale_server *server);
 void shale_drm_lease_lock(struct shale_server *server);
 bool shale_drm_lease_offer(struct shale_server *server, struct wlr_output *output);
 bool shale_drm_lease_allowed(struct shale_server *server, struct wlr_drm_lease_request_v1 *request);
+
+/* frame.c */
+void shale_output_frame_init(struct shale_output *output);
+void shale_output_frame_finish(struct shale_output *output);
+void shale_output_schedule_all_frames(struct shale_server *server);
+/* Reschedules a frame after a rejected commit, backing off up to 1s so a
+ * lost DRM master or a rejected state cannot spin the compositor. */
+void shale_output_retry_frame(struct shale_output *output);
+void shale_output_commit_succeeded(struct shale_output *output);
+/* Draws the whole monitor again, for its viewers too. */
+void shale_output_redraw(struct shale_output *output);
+/* A swapchain of this size with buffers like those of the monitor. */
+bool shale_output_match_swapchain(struct wlr_output *output, struct wlr_swapchain **chain,
+				  int width, int height);
 
 /* headless.c */
 void shale_headless_init(struct shale_server *server);
@@ -346,42 +374,11 @@ void shale_output_init(struct shale_server *server);
 void shale_output_put_primary_first(struct shale_server *server);
 void shale_output_finish(struct shale_server *server);
 void shale_output_reconcile_session_resume(struct shale_server *server);
-void shale_output_schedule_all_frames(struct shale_server *server);
-void shale_output_set_power(struct shale_output *output, bool enabled);
-void shale_output_forget_power(struct shale_output *output);
 bool shale_output_in_use(const struct shale_output *output);
-bool shale_output_commit_states(struct shale_server *server,
-				struct wlr_backend_output_state *states, size_t count,
-				bool test_only);
 struct shale_output *shale_output_from_wlr(struct shale_server *server,
 					   const struct wlr_output *wlr_output);
-bool shale_output_power_tick(struct shale_output *output, uint32_t now);
-bool shale_output_configure(struct shale_server *server, struct shale_output *output,
-			    const struct shale_output_config *config, char *err, size_t errlen);
-/* "WxH", "WxH@RATE" or "WxH@RATEHz". On failure config is not changed. */
-bool shale_output_parse_mode(const char *text, struct shale_output_config *config);
-bool shale_output_configure_many(struct shale_server *server, struct shale_output **outputs,
-				 const struct shale_output_config *configs, size_t count, char *err,
-				 size_t errlen);
-void shale_output_sync_configuration(struct shale_server *server, struct shale_output *output,
-				     bool enabled, bool has_position, int x, int y);
-struct shale_output *shale_output_resolve(struct shale_server *server,
-					  const struct ipc_selector *sel);
-bool shale_output_transform_parse(const char *value, enum wl_output_transform *transform);
-const char *shale_output_transform_name(enum wl_output_transform transform);
-bool shale_fx_scene_init(struct shale_server *server);
-struct wlr_scene_tree *shale_fx_layer(struct shale_server *server, enum shale_fx_layer layer);
-/* Reschedules a frame after a rejected commit, backing off up to 1s so a
- * lost DRM master or a rejected state cannot spin the compositor. */
-void shale_output_retry_frame(struct shale_output *output);
-/* Draws the whole monitor again, for its viewers too. */
-void shale_output_redraw(struct shale_output *output);
-/* A swapchain of this size with buffers like those of the monitor. */
-bool shale_output_match_swapchain(struct wlr_output *output, struct wlr_swapchain **chain,
-				  int width, int height);
-void shale_output_commit_succeeded(struct shale_output *output);
-struct shale_monitor_identity shale_output_identity_parts(const struct wlr_output *output);
-void shale_output_identity_string(const struct wlr_output *output, char *out, size_t outlen);
+/* Its place or its size in the layout is new: the monitor and all on it follow. */
+void shale_output_update_monitor_rect(struct shale_server *server, struct shale_output *output);
 
 /* output_management.c */
 void shale_output_management_init(struct shale_server *server);
@@ -397,6 +394,11 @@ void shale_pacing_wake(struct shale_server *server);
 /* A surface that is on no monitor was shown in another way. */
 void shale_pacing_shown(struct shale_server *server, struct wlr_surface *surface);
 
+/* power.c */
+void shale_output_set_power(struct shale_output *output, bool enabled);
+void shale_output_forget_power(struct shale_output *output);
+bool shale_output_power_tick(struct shale_output *output, uint32_t now);
+
 /* private.c */
 void shale_private_output_init(struct shale_output *output);
 void shale_private_output_finish(struct shale_output *output);
@@ -409,6 +411,14 @@ void shale_private_finish(struct shale_server *server);
 bool shale_private_surface(struct shale_server *server, struct wlr_surface *surface);
 /* For a copy of a window outside its own tree. The mark ends with the node. */
 void shale_private_mark(struct wlr_addon *mark, struct wlr_scene_node *node, bool is_private);
+
+/* text.c */
+/* "WxH", "WxH@RATE" or "WxH@RATEHz". On failure config is not changed. */
+bool shale_output_parse_mode(const char *text, struct shale_output_config *config);
+bool shale_output_transform_parse(const char *value, enum wl_output_transform *transform);
+const char *shale_output_transform_name(enum wl_output_transform transform);
+struct shale_monitor_identity shale_output_identity_parts(const struct wlr_output *output);
+void shale_output_identity_string(const struct wlr_output *output, char *out, size_t outlen);
 
 /* vrr.c */
 /* All zero for NULL. */

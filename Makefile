@@ -108,13 +108,12 @@ names: ## Words and verbs in the names of new code (docs/STYLE_GUIDE.md)
 	$(DEV) python3 scripts/check-names.py
 
 # The Nix shell puts the wlroots headers on every include path, so the compiler does not see this.
-# output.c resolves a selector of ipc.h until shale_output_resolve() moves to src/ipc.
 includes: ## core and base without wlroots, and ipc.h, Lua and private wlroots fields only in their folders
 	! { git grep -nE '^ *# *include' -- 'src/core/*.[ch]' | grep -vE \
 	    '"(internal|model|base/log)\.h"|<(limits|math|stdbool|stddef|stdint|stdlib|string)\.h>'; \
 	  git grep -nE '^ *# *include' -- 'src/base/*.[ch]' | grep -vE \
 	    '"(geometry|log|process)\.h"|<(errno|limits|math|signal|std[a-z]+|string|time|unistd|sys/(types|wait))\.h>'; \
-	  git grep -nE '^ *# *include.*ipc/ipc\.h' -- src ':!src/ipc' ':!src/output/output.c'; \
+	  git grep -nE '^ *# *include.*ipc/ipc\.h' -- src ':!src/ipc'; \
 	  git grep -nE '^ *# *include.*(lua|lauxlib|lualib|luajit|lua_internal)\.h' -- src ':!src/config'; \
 	  git grep -n WLR_PRIVATE -- src ':!src/render' ':!src/output'; \
 	  true; } | grep .
