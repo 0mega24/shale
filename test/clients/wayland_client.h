@@ -21,6 +21,8 @@ struct window {
 	struct zwlr_layer_surface_v1 *layer;
 	int width, height; /* of the last configure; 0: the client chooses */
 	int drawn_width, drawn_height;
+	int margin;  /* of the buffer around the window */
+	bool cursor; /* blink drew it */
 	bool suspended;
 	bool mapped;
 	bool frozen;	 /* answers no configure until it thaws */

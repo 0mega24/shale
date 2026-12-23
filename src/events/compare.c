@@ -24,8 +24,8 @@ static void own_strings(const struct shale_record_type *type, void *was, void *n
 }
 
 /* The name of the first difference, or NULL. */
-static const char *difference(const struct shale_record_type *type, const char *was,
-			      const char *now) {
+static const char *find_difference(const struct shale_record_type *type, const char *was,
+				   const char *now) {
 	if (was == NULL) {
 		return "is new";
 	}
@@ -106,7 +106,7 @@ static void compare_record(struct shale_events *events, enum shale_record_kind k
 		now->revision = was->revision;
 	}
 	own_strings(type, was, now);
-	const char *what = difference(type, (char *)was, (char *)now);
+	const char *what = find_difference(type, (char *)was, (char *)now);
 	if (what == NULL) {
 		return;
 	}
@@ -125,7 +125,7 @@ static void compare_record(struct shale_events *events, enum shale_record_kind k
 }
 
 /* Compares all records of a kind. */
-static void compare(struct shale_events *events, enum shale_record_kind kind, bool marked) {
+static void compare_kind(struct shale_events *events, enum shale_record_kind kind, bool marked) {
 	const struct shale_record_type *type = &shale_record_types[kind];
 	struct shale_records *was = &events->records[kind], *now = &events->spare[kind];
 	now->count = 0;
@@ -172,7 +172,7 @@ static void compare_window(struct shale_events *events, const struct marked_wind
 }
 
 /* What follows the windows and the input. True: something was behind. */
-static bool sync_followers(struct shale_server *server) {
+static bool update_followers(struct shale_server *server) {
 	bool changed = shale_popups_sync(server);
 	changed |= shale_input_method_update_popups(server);
 	if (shale_input_is_modal(server)) {
@@ -183,7 +183,7 @@ static bool sync_followers(struct shale_server *server) {
 }
 
 /* Before the records are compared: a maximized window takes its new box here. */
-static void sync_marked(struct shale_events *events) {
+static void update_marked(struct shale_events *events) {
 	if (events->marked & (SHALE_EVENTS_SCREENS | SHALE_EVENTS_SECTIONS)) {
 		struct shale_toplevel *toplevel;
 		wl_list_for_each(toplevel, &events->server->capture_toplevels, capture_link) {
@@ -196,18 +196,18 @@ static void sync_marked(struct shale_events *events) {
 			shale_toplevel_sync(events->windows[i].toplevel);
 		}
 	}
-	sync_followers(events->server);
+	update_followers(events->server);
 }
 
 static void take_turn(struct shale_events *events) {
-	sync_marked(events);
+	update_marked(events);
 	/* These are few, and any other change can move the focus or change a stack. */
 	unsigned int marked = events->marked | SHALE_EVENTS_FOCUS | SHALE_EVENTS_SCREENS;
 	events->marked = 0;
 	events->idle = NULL;
 	for (int kind = 0; kind < SHALE_RECORD_KINDS; kind++) {
 		if (marked & (1U << kind)) {
-			compare(events, kind, true);
+			compare_kind(events, kind, true);
 		}
 	}
 	size_t next = 0;
@@ -242,7 +242,7 @@ static void end_turn(void *data) {
 static int check_turn(void *data) {
 	struct shale_events *events = data;
 	for (int kind = 0; kind < SHALE_RECORD_KINDS; kind++) {
-		compare(events, kind, false);
+		compare_kind(events, kind, false);
 	}
 	struct shale_toplevel *toplevel;
 	wl_list_for_each(toplevel, &events->server->capture_toplevels, capture_link) {
@@ -253,9 +253,9 @@ static int check_turn(void *data) {
 			abort();
 		}
 	}
-	if (sync_followers(events->server)) {
+	if (update_followers(events->server)) {
 		shale_log_error(
-		    "events: what follows the windows (sync_followers) is behind, and nobody "
+		    "events: what follows the windows (update_followers) is behind, and nobody "
 		    "called shale_events_mark");
 		abort();
 	}

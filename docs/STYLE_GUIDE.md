@@ -1,89 +1,82 @@
 # Style guide
 
-## Formatting
+Each rule names the command that holds it. The others are for the review.
 
-Use `.clang-format` as the source of truth. The house style is tabs at width
-8, K&R braces, right-aligned pointers, and include order preserved by author.
-`make fmt` formats the sources. `clang-format` also inserts braces around
-every control statement body.
+## Words
 
-`make lint` runs clang-tidy with `.clang-tidy`, without the slow Clang static
-analyzer; `make analyze` adds it. Every warning is an error, and `make check`
-runs lint. Fix the code. A `NOLINTNEXTLINE(<check>)` comment is
-permitted only for a confirmed false positive or a signature that the code does
-not own (Wayland listener callbacks, for example). The comment must give the
-reason.
+One word for each thing, in code, docs and messages.
 
-## Naming
+| Word | Meaning | Not |
+|---|---|---|
+| screen | A display that shale remembers by its identity, also while unplugged. It has a name | `monitor`, `mon`, `role` |
+| output | Only the display of wlroots and its settings | |
+| workspace | What a number key shows. It has one section or more | `group` |
+| section | The part of a workspace for one screen, with its own tiled windows | `desktop`, `desk` |
+| window | One app window, Wayland or X11 | `toplevel`, `tl` |
+| node | A cell of the split tree, or a split. Nothing else | |
 
-Public project symbols use `shale_`. Macros and enum constants use `SHALE_`
-when they are project-scoped. File-local helpers stay unprefixed and `static`.
+- A client is a program that is connected to a socket of shale. It is not a window.
+- "Layer" alone says nothing. A window has a stack level (below, normal, above). A bar is a layer surface. SceneFX
+  draws scene layers.
+- A protocol keeps its own words in the file that has them in its name: `toplevel` in `toplevel_drag.c`.
+
+## Names
+
+| Verb | Meaning | Not |
+|---|---|---|
+| `update` | Calculate the own state again from its inputs, now | `sync`, `refresh`, `reconcile`, `rebase`, `ensure`, `note` |
+| `apply` | Write known values to the scene or to a client | `reapply`, `reconfigure` |
+| `schedule` | Do it when the current event is done, or on the next frame | `kick` |
+| `init`, `finish` | A subsystem starts and ends | |
+| `create`, `destroy` | An object on the heap | |
+| `clear` | Empty a store that stays in use | |
+| `find` | The result can be NULL or 0 | |
+| `get` | Cannot fail | |
+| `is`, `has`, `can` | Returns a bool and changes nothing | |
+| `handle_<event>` | A listener | |
+| `for_each` | Calls a function for each object | |
+
+- A public function is `shale_<object>_<verb>`, with a detail after it if needed: `shale_window_set_box`.
+- A static function has no `shale_` and at least two words: `find_section`. One word cannot be searched for.
+- A value of an enum starts with `SHALE_`.
+- A parameter has the name of its type: `server`, `window`, `section`, `screen`, `node`, `output`.
+
+`make names` holds the "Not" columns above and the first three rules, for each file in a folder of `src/`. The files
+directly in `src/`, `src/config/` and `src/ipc/` are older than the rules. Their code gets the new names when it moves
+to a folder, or it leaves with the [workspace model](roadmap.md#stages). Do not rename it before.
+
+## Format
+
+`make fmt` formats, and `make fmt-check` fails on a difference (`.clang-format`). The order of the includes is yours.
+
+`make lint` runs clang-tidy, and `make analyze` adds the static analyzer. Every warning is an error: fix the code. A
+`NOLINTNEXTLINE(<check>)` with its reason is only for a false positive, or for a signature that the code does not own.
 
 ## Comments
 
-Keep code comments to one or two lines. If a rationale needs more space, move it
-to `docs/architecture.md` and leave a short pointer comment in code.
-
-Use complete sentences for standalone comments. Comments explain current
-behavior or constraints, not the sequence of past fixes.
+A comment says why, in one or two lines and full sentences. It describes the code as it is, not how it was before. A
+longer reason goes in [the architecture page](architecture.md), with a short pointer in the code. Keep each reason for
+safety: the order of a teardown, a workaround for a protocol, a cause that is not proven.
 
 ### Definition blocks
 
-A definition block is a run of members with no blank line between them: struct
-or union fields, enum variants, or a run of file-scope `static` or `const`
-objects.
+A definition block is a run of members without a blank line: the fields of a struct or union, the values of an enum,
+or `static` and `const` objects of a file. `make comments` holds these rules:
 
-- In one block, every member has a comment above it, or no member does.
-- A member with a comment above it gets a blank line before and after it. A
-  fully documented block is spaced out, not stacked.
-- A note on one member goes at the end of its line, within 100 columns (the
-  clang-format limit). Do not wrap it to a second line.
-- A longer note goes in the doc comment of the enclosing struct or enum, or
-  above a const run with a blank line after it. Otherwise, delete it.
-- Function bodies and initializers are not checked. Comments between
-  statements are permitted there.
+- In one block, every member has a comment above it, or none has.
+- A member with a comment above it has a blank line before and after it.
+- A note on one member goes at the end of its line, within 100 columns, and does not wrap.
+- A longer note goes above the whole struct, enum or run of constants.
 
-`scripts/check-comment-blocks.py` checks these rules, and `make check` runs it.
-`NOLINT` and `clang-format on/off` comments are not doc comments.
+Function bodies and initializers are free.
 
-Do not delete safety rationale. Preserve teardown ordering notes, protocol
-workarounds, and unconfirmed-root-cause notes in design docs before trimming.
+## Code
 
-## Control Flow
-
-Use guard clauses and early returns for error handling. Do not introduce
-`goto cleanup` unless an existing local pattern already requires it.
-
-Avoid ternary expressions in new code. Nested ternaries are banned; convert them
-to explicit `if`/`else` before extending nearby code.
-
-## Logging
-
-Use `shale_log_error`, `shale_log_warn`, `shale_log_info`, or
-`shale_log_debug` for Shale-owned messages. Direct `wlr_log()` calls are reserved
-for wlroots itself and should not appear in `src/*.c`.
-
-`wlr_log_init()` still belongs in `main.c` because it controls wlroots internal
-logging. `shale_log_init()` controls Shale's wrapper level and styling.
-
-## Memory
-
-Use `shale_xcalloc`, `shale_xmalloc`, and `shale_xrealloc` in `src/`. These abort
-on out-of-memory because Shale has no recoverable allocation-error propagation
-model today.
-
-Be careful with `realloc`: assign through `shale_xrealloc` only when abort-on-OOM
-semantics are intended and losing the old pointer is acceptable because the
-process exits on failure.
-
-## DRY
-
-Extract repeated boilerplate only when the shared behavior is identical. For
-example, staging-list allocation can be shared, while per-entry field copying in
-Lua config stays local because each entry type has different semantics.
-
-## In-Code Tests
-
-Prefer existing Meson tests for behavior. Use `static_assert` for compile-time
-table or struct invariants, and `assert()` only for internal invariants that
-cannot be caused by user input.
+- Return early. No new `goto`.
+- No ternary in a ternary: write `if` and `else`.
+- Merge a copy only when both must always do the same. `make dupes-check` has a cap on copied code.
+- `shale_log_error`, `_warn`, `_info` and `_debug` write the log. `wlr_log()` is for wlroots.
+- `shale_xcalloc`, `shale_xmalloc` and `shale_xrealloc` get memory in `src/`. They end shale when there is none,
+  because no caller could go on.
+- `static_assert` for what the compiler can know, `assert` for what only a bug can break, never for input of a user or
+  a client. Behavior has a [test](testing.md).

@@ -18,7 +18,7 @@ fi
 # Each scene function that SceneFX has is in a binary with the size of SceneFX's. This also finds a
 # second wlroots archive in the link.
 count=0
-for binary in "$3/src/shale" $(find "$3/test" -maxdepth 1 -type f -name 'test_*' -perm -u+x); do
+for binary in "$3/src/shale" $(find "$3/test" -type f -name 'test_*' -perm -u+x); do
 	symbols "$binary" | join - "$tmp/a" | grep '^wlr_scene_' >"$tmp/binary" || continue
 	count=$((count + 1))
 	if comm -13 "$tmp/scenefx" "$tmp/binary" | grep .; then
