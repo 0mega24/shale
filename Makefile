@@ -249,6 +249,11 @@ iwyu: build ## include-what-you-use suggestions (FILES="src/tree.c ..."; default
 	$(DEV) bash -c 'iwyu_tool.py -p $(B) -j "$$(nproc)" $(or $(FILES),$$(git ls-files "src/*.c" "shalec/*.c")) \
 	  -- -Xiwyu --no_fwd_decls $${NIX_CFLAGS_COMPILE:-}'
 
+##@ Dependencies
+.PHONY: check-deps
+check-deps: ## New wlroots and SceneFX versions, and if the patch is still needed (ARGS=--build compiles with them)
+	$(DEV) scripts/check-deps.sh $(ARGS)
+
 ##@ Nix
 .PHONY: nix-build nix-check nix-update
 nix-build: ## Build the Nix package (result/bin/shale)
