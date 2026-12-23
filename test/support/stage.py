@@ -4,7 +4,7 @@ import signal
 import time
 from pathlib import Path
 
-from session import HANG, Session
+from session import HANG, Session, own_processes
 
 LEFT, RIGHT, MIDDLE = 272, 273, 274
 SHIMS = ('FAKE_INPUT_SO', 'FAKE_EDID_SO', 'FAIL_COMMIT_SO')
@@ -96,15 +96,8 @@ class Stage(Session):
 
     def x(self, what):
         """The X server does nothing from 'stop' to 'go'."""
-        def ours(process):
-            """Only this test has its mount namespace (isolate.sh). Other tests run on the same machine."""
-            try:
-                return ((process/'comm').read_text() == 'Xwayland\n' and
-                        os.readlink(process/'ns/mnt') == os.readlink('/proc/self/ns/mnt'))
-            except OSError:  # it ended, or belongs to another namespace
-                return False
-        server, = filter(ours, Path('/proc').glob('[0-9]*'))
-        os.kill(int(server.name), signal.SIGSTOP if what == 'stop' else signal.SIGCONT)
+        server, = [pid for pid, name in own_processes().items() if name == 'Xwayland']
+        os.kill(server, signal.SIGSTOP if what == 'stop' else signal.SIGCONT)
 
     # --- what the clients say
     def settle(self):
