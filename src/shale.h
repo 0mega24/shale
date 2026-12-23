@@ -2354,4 +2354,13 @@ void shale_toplevel_configure_first(struct shale_toplevel *toplevel);
 void shale_toplevel_unmanage(struct shale_toplevel *toplevel);
 void shale_popup_handle_new(struct wl_listener *listener, void *data);
 
+struct wlr_xdg_popup *shale_seat_open_menu(struct shale_server *server);
+void shale_tiled_move_handle_motion(struct shale_server *server);
+void shale_tiled_move_finish(struct shale_server *server);
+void shale_cursor_handle_motion(struct wl_listener *listener, void *data);
+void shale_cursor_handle_motion_absolute(struct wl_listener *listener, void *data);
+void shale_cursor_handle_button(struct wl_listener *listener, void *data);
+void shale_cursor_handle_axis(struct wl_listener *listener, void *data);
+void shale_cursor_handle_frame(struct wl_listener *listener, void *data);
+
 #endif /* SHALE_H */
