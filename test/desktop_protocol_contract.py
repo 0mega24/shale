@@ -965,16 +965,26 @@ with tempfile.TemporaryDirectory(prefix='shale-protocols-') as runtime:
             ipc('node', '-t', 'tiled')
             command('ime-keyboard')
             wait_for(ime, ime_log, 'ime-keys=2')
-            other, other_log = start('HEADLESS_CLIENT_BIN', 'ime-other-focus', {'SHALE_HEADLESS_APP_ID': 'ime-other-focus'})
+            keys, _ = start('INPUT_DRIVER_BIN', 'ime-held-key')
+            print('key 30 1', file=keys.stdin, flush=True)
+            wait_for(ime, ime_log, 'ime-keys=3')
+            other, other_log = start('HEADLESS_CLIENT_BIN', 'ime-other-focus', {
+                'SHALE_HEADLESS_APP_ID': 'ime-other-focus', 'SHALE_HEADLESS_POINTER': 'log', 'WAYLAND_DEBUG': 'client'})
             wait_for(other, other_log, 'mapped')
             wait_for(ime, ime_log, 'ime-inactive')
             command('text-focus')
             assert 'text-commit=unfocused' not in client_log.read_text()
-            other.terminate()
-            other.wait(timeout=3)
-            command('untext-input')
             ime.terminate()
             ime.wait(timeout=3)
+            # The input method got the press: no other window hears of that key (shale-bfq7).
+            print('key 30 0\nkey 31 1\nkey 31 0', file=keys.stdin, flush=True)
+            wait_for(other, other_log, ', 31, 0)')
+            heard = re.findall(r'wl_keyboard#\d+\.(?:enter|key)\(.*?(\d+, \d|array\[\d+\])\)', other_log.read_text())
+            assert heard == ['array[0]', '31, 1', '31, 0'], heard
+            for client_of_case in (other, keys):
+                client_of_case.terminate()
+                client_of_case.wait(timeout=3)
+            command('untext-input')
         if case in ('all', 'text-input'):
             command('text-input')
             other, other_log = start('HEADLESS_CLIENT_BIN', 'text-focus', {'SHALE_HEADLESS_APP_ID': 'text-focus'})

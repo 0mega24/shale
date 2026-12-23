@@ -72,6 +72,7 @@ with DesktopSession('config("border_width", 0)\n' + RULES) as session:
     fits = lambda: drawn()[-1] == 'size {width} {height}'.format(**window()['rectangle'])
     # A tile draws each new size once, and the last one when two come at once.
     beside, _ = session.start([session.env['HEADLESS_CLIENT_BIN']], 'beside')
+    session.wait(lambda: window()['rectangle'] != box)  # until then the old size still fits
     for ratios in ['0.3'], ['0.6', '0.3', '0.6']:
         session.wait(fits)
         time.sleep(.2)
