@@ -7,6 +7,7 @@ import json
 import signal
 import sys
 import tempfile
+import time
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]/'support'))
@@ -649,8 +650,8 @@ DRAGS = [
      'finger down 7 a 50 50; finger down 8 a 60 50; finger up 7; a: drag a; finger up 8',
      {'a': 'down 7 50 50; down 8 60 50; up 7; drag-cancelled; up 8'}),
     ('by pen, to another screen: the drag takes the pen as the pointer',
-     'stylus in a 50 50; stylus down a 50 50; a: drag a; stylus move b 60 60; stylus move s 90 80; stylus up s 90 80; '
-     'stylus out s 90 80',
+     'stylus in a 50 50; stylus down a 50 50; a: drag a; stylus move b 60 60; stylus move s 90 80; settle; '
+     'stylus up s 90 80; stylus out s 90 80',
      {'a': 'pen-in; pen-motion 50 50; pen-motion 50 50; pen-down; pen-up; pen-out; leave; drag-dropped; '
            'drag-finished; drag-cancelled',
       'b': 'drag-enter 60 60; drag-leave',
@@ -977,6 +978,56 @@ def settings():
         assert MOUSE not in devices()
 
 
+# --- dialogs: a scratchpad window shows while one of its dialogs has the keyboard
+def dialogs():
+    with Stage() as stage:
+        stage.x11_display()
+        three(stage)
+        wrong = []
+        for program, kind in (('WAYLAND_CLIENT_BIN', 'child'), ('WAYLAND_CLIENT_BIN', 'modal'), ('X11_TEST_CLIENT_BIN', 'child')):
+            pad = stage.start('pad', *(['pointer'] if program[0] == 'W' else []), program=program)
+
+            def state():
+                stream = Stream(stage)
+                stream.apply()
+                stream.close()
+                names = {int(key): w['app_id'] for key, w in stream.windows.items()}
+                return names.get(stream.focus['window']), any(w['visible'] for w in stream.windows.values() if w['app_id'] == 'pad')
+
+            def check(what, focus, visible):
+                end = time.monotonic() + 2  # X11 clients hear of the focus later
+                while (got := state()) != (focus, visible) and time.monotonic() < end:
+                    stage.settle()
+                if got != (focus, visible):
+                    wrong.append(f'{program} {kind}, {what}: (focus, visible) is {got}, not {(focus, visible)}')
+
+            def above():
+                stage.forget()
+                stage.do('to dialog 60 60; press; release')
+                stage.until(lambda: any(e.startswith('press') for e in pad.events), 'a press')
+                if not any(e.startswith('press dialog') for e in pad.events):
+                    wrong.append(f'{program} {kind}: the dialog is not above its window: {pad.events}')
+
+            stage.do('ipc monitor HEADLESS-1 -f; node a -f; pad: open pad; node pad -f; ipc scratchpad move pad; ipc scratchpad toggle pad')
+            check('toggled', 'pad', True)
+            stage.do(f'pad: open dialog {kind} pad')
+            check('a dialog opens', 'dialog', True)
+            above()
+            stage.do('pad: open second child dialog')
+            check('a dialog of the dialog', 'second', True)
+            stage.do('pad: close second; node b -f')
+            check('another window gets the focus', 'b', False)
+            stage.do('ipc scratchpad toggle pad')
+            check('toggled again', 'dialog' if kind == 'modal' else 'pad', True)
+            stage.do('node dialog -f')
+            check('back to the dialog', 'dialog', True)
+            above()
+            stage.do('pad: close dialog')
+            check('the dialog closes', 'pad', True)
+            stage.do('pad: close pad')
+        assert not wrong, '\n'.join(wrong)
+
+
 # --- triggers: a binding of a button, of a scroll and of a switch. The combo, the steps, what a gets, and how often
 # the command runs. A wheel moves 15 and 120 for each step.
 SUPER_DOWN, SUPER_UP = 'hand: modifiers 64', 'hand: modifiers 0'
@@ -1243,7 +1294,7 @@ def focus():
 
 
 TABLES = {'targets': targets, 'moves': moves, 'stays': stays, 'changes': changes, 'holds': holds, 'focus': focus,
-          'fades': fades, 'slides': slides, 'keyboard': keyboard, 'touch': touch_and_pen, 'panels': panels,
-          'games': games, 'drags': drags, 'settings': settings, 'triggers': triggers,
+          'fades': fades, 'slides': slides, 'keyboard': keyboard, 'dialogs': dialogs, 'touch': touch_and_pen,
+          'panels': panels, 'games': games, 'drags': drags, 'settings': settings, 'triggers': triggers,
           'gestures': gestures}
 TABLES[sys.argv[1]]()

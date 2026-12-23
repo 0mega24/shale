@@ -1100,6 +1100,13 @@ struct shale_toplevel {
 	/* Offset of native-size content centered in its box; popups follow it (shale-pnd). */
 	int content_pad_x, content_pad_y;
 
+	/* The client's geometry and the content box when the content was placed; no box: place it
+	 * again at the next commit. */
+	struct shale_placed_content {
+		struct wlr_box geometry;
+		struct shale_isize box;
+	} placed;
+
 	/* A window that opened in a tile: that tile, its own box, and when. */
 	struct shale_opened {
 		struct wlr_box tile, box;
@@ -1939,6 +1946,8 @@ void shale_scratchpad_hide_all(struct shale_server *server, const char *profile)
 void shale_scratchpad_hide_focused(struct shale_server *server);
 void shale_scratchpad_cycle(struct shale_server *server);
 void shale_scratchpad_list_profiles(struct shale_server *server, char *out, size_t out_len);
+/* Whether toplevel is top, or a dialog of it, or a dialog of a dialog of it. NULL is not. */
+bool shale_toplevel_in_family_of(struct shale_toplevel *toplevel, struct shale_toplevel *top);
 void shale_scratchpad_hide_others(struct shale_server *server, struct shale_toplevel *except);
 void shale_scratchpad_blur(struct shale_server *server, struct wlr_surface *prev_surface,
 			   struct wlr_surface *next_surface);

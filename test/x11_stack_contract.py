@@ -18,7 +18,7 @@ import sys
 import threading
 import time
 from pathlib import Path
-from desktop_session import DesktopSession, wait_until
+from desktop_session import HANG, DesktopSession, wait_until
 sys.path.insert(0, str(Path(__file__).resolve().parent/'support'))
 from session import own_processes  # noqa: E402
 try:
@@ -30,6 +30,7 @@ except ImportError:
 SEED, STEPS = int(os.environ.get('SHALE_STACK_SEED', '19')), int(os.environ.get('SHALE_STACK_STEPS', '80'))
 SWAPS, STOP = int(os.environ.get('SHALE_STACK_SWAPS', '0')), float(os.environ.get('SHALE_STACK_STOP', '0'))
 WIDTH, HEIGHT, BORDER = 1280, 720, 2
+HOLD = 2  # seconds: a press waits so long for X (HOLD_LIMIT_MS)
 STILL = 'profile("still", {' + ', '.join(
     '%s = {duration_ms = 0}' % kind for kind in ('open', 'show', 'hide', 'close', 'geometry')) + '})\n'
 session = DesktopSession(STILL + 'profile("stands", {hide = {duration_ms = 600000}, show = {duration_ms = 0}})\n'
@@ -65,15 +66,16 @@ def spawn(name, presses=9, steps=(), late=False):
     return client
 
 
-def still_click(names):
-    """The windows that get a click at the pointer, where it is."""
+def still_click(names, then=lambda: None):
+    """The windows that get a click at the pointer, where it is. then: what comes after the click and before its answer."""
     before = {n: logs[n].read_text().count('press ') for n in names}
     session.input('button 1', settle=0)
     session.input('button 0', settle=0)
+    then()
 
     def got():
         return [n for n in names if logs[n].read_text().count('press ') > before[n]]
-    wait_until(got, 5, 'a click')
+    wait_until(got, HANG, 'a click')
     return got()
 
 
@@ -89,15 +91,27 @@ def x_server():
 
 
 def stop_x(seconds, server=None):
-    """X does nothing for this time. The timer ends it, also when shale waits for X and does not answer here."""
+    """X does nothing for this time. The timer ends it, also when shale waits for X and does not answer here.
+    A click then comes at any time, and the test may not count on it that X still stands."""
     server = server or x_server()
     os.kill(server, signal.SIGSTOP)
+    threading.Timer(seconds, x_goes_on, (server,)).start()
 
-    def go_on():
-        with contextlib.suppress(ProcessLookupError):
-            os.kill(server, signal.SIGCONT)
-    threading.Timer(seconds, go_on).start()
-    return server
+
+def x_goes_on(server):
+    with contextlib.suppress(ProcessLookupError):
+        os.kill(server, signal.SIGCONT)
+
+
+@contextlib.contextmanager
+def x_stands():
+    """X does nothing until the end of the block, or until the test lets it go on."""
+    server = x_server()
+    os.kill(server, signal.SIGSTOP)
+    try:
+        yield server
+    finally:
+        x_goes_on(server)
 
 
 def swaps(rounds):
@@ -146,13 +160,18 @@ def fades():
         if got != [name]:
             print(f'FAIL: fade to desktop {desktop}, X stopped for {stopped} s: the click went to {got}, not to {name}', file=sys.stderr)
             good = False
-    # X answers too late: after 2 s the click goes out all the same, to the window that is on top in X.
-    stop_x(2.6)
-    ipc('desktop', '-f', 'one')
-    time.sleep(.1)
-    if (got := still_click(clients)) != ['Q']:
-        print(f'FAIL: X stopped for 2.6 s: the click waited for X and went to {got}', file=sys.stderr)
-        good = False
+    # X answers too late: after HOLD the click goes out all the same, to the window that is on top in X.
+    with x_stands() as server:
+        ipc('desktop', '-f', 'one')
+
+        def too_late():
+            """Shale has the click already. libwayland runs a timer that is due before it reads a command."""
+            time.sleep(HOLD + .01)
+            ipc('query', '-M')
+            x_goes_on(server)
+        if (got := still_click(clients, too_late)) != ['Q']:
+            print(f'FAIL: X stands for more than {HOLD} s: the click waited for X and went to {got}', file=sys.stderr)
+            good = False
     ipc('config', 'animation.profile', 'still')
     close(clients)
     ipc('desktop', '-f', 'one')
@@ -225,24 +244,23 @@ def behind(dies=False):
         except AssertionError:
             print(f"FAIL: X hangs, ctrl-click at 48,48 in P: {[logs[n].read_text().splitlines()[-2:] for n in 'PQ']}", file=sys.stderr)
             good = False
-    server = stop_x(.6)
-    ipc('node', nodes['P'], '-s', nodes['Q'])
-    before = logs['W'].read_text().count('press ')
-    click_at('P')
-    if dies:
-        os.kill(server, signal.SIGKILL)
-        session.wait(lambda: not {'P', 'Q'} & set(windows()))
-    click_at('shale-contract-test')
-    try:
-        wait_until(lambda: logs['W'].read_text().count('press ') > before, .4)
-    except AssertionError:
-        print(f'FAIL: X hangs or dies ({dies}): the Wayland window gets no click', file=sys.stderr)
-        good = False
+    with x_stands() as server:
+        ipc('node', nodes['P'], '-s', nodes['Q'])
+        before = logs['W'].read_text().count('press ')
+        click_at('P')
+        if dies:
+            os.kill(server, signal.SIGKILL)
+            session.wait(lambda: not {'P', 'Q'} & set(windows()))
+        click_at('shale-contract-test')
+        try:  # less than HOLD: after it the click in P waits no more, and this one would come too
+            wait_until(lambda: logs['W'].read_text().count('press ') > before, HOLD - .2)
+        except AssertionError:
+            print(f'FAIL: X hangs or dies ({dies}): the Wayland window gets no click', file=sys.stderr)
+            good = False
     wayland.kill()
     session.wait(lambda: 'shale-contract-test' not in windows())
     del logs['W']
     if not dies:
-        time.sleep(.6)
         close(clients)
     return good
 
@@ -376,7 +394,7 @@ def click(what, name, x, y):
 
     def got():
         return [n for n, log in logs.items() if log.read_text().count('press ') > before[n]]
-    wait_until(got, 5, what)
+    wait_until(got, HANG, what)
     if got() != [name]:
         print(f'FAIL: {what}: the click went to {got()}, not to {name}', file=sys.stderr)
     return got() == [name]
