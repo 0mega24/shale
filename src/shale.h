@@ -384,6 +384,7 @@ struct shale_scratchpad_entry {
 	char profile[64];
 	enum shale_layer layer; /* the window has no node here: these go back to it on promote */
 	unsigned int flags;
+	uint32_t focus; /* the window of its family that had the keyboard last; 0 = none */
 	struct wl_list link;
 };
 
@@ -1061,6 +1062,7 @@ struct shale_toplevel {
 	bool events_marked;
 	struct shale_node *node;
 	struct shale_scratchpad_entry *scratchpad_entry;
+	uint32_t hidden_with; /* a dialog: the scratchpad window that it comes back with; 0 = none */
 	struct shale_floating_entry *floating_entry;
 	struct wlr_xdg_toplevel *xdg_toplevel;
 	struct wlr_xwayland_surface *xwayland_surface;

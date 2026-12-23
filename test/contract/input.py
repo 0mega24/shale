@@ -985,7 +985,7 @@ def settings():
 
 
 # --- dialogs: a scratchpad window shows while one of its dialogs has the keyboard, and they go and come with it.
-# The steps, who has the focus then, and which of the family show. MODAL: the modal dialog, or else the window.
+# The steps, who has the focus then, and which of the family show. The panel is above the bar. MODAL: the modal dialog, or else the window.
 ALL, MODAL = 'dialog pad second', 'dialog, if modal'
 FAMILY = [
     ('toggled', 'ipc scratchpad toggle pad', 'pad', 'pad'),
@@ -995,8 +995,14 @@ FAMILY = [
     ('back, and the focus where it was', 'ipc scratchpad toggle pad; above', 'second', ALL),
     ('a toggle from a dialog hides', 'ipc scratchpad toggle pad', 'a', ''),
     ('and back', 'ipc scratchpad toggle pad', 'second', ALL),
-    ('hidden from the window itself', 'move 330 190; press; release; ipc scratchpad toggle pad', 'a', ''),
+    ('hidden from the window itself', 'move 330 240; press; release; ipc scratchpad toggle pad', 'a', ''),
     ('back to the window', 'ipc scratchpad toggle pad', MODAL, ALL),
+    ('the focus moves in the family', 'node second -f; node dialog -f', 'dialog', ALL),
+    ('and to the window', 'move 330 240; press; release', MODAL, ALL),
+    ('a click on a bar', 'node second -f; move 100 50; press; release', 'second', ALL),
+    ('a click on a panel that takes the keyboard', 'move 100 10; press; release', None, ALL),
+    ('the same, from the window', 'move 330 240; press; release; move 100 10; press; release', None, '{panel}'),
+    ('back after the panel', 'ipc scratchpad toggle pad', MODAL, ALL),
     ('another window gets the focus', 'node second -f; node b -f', 'b', ''),
     ('back after another window', 'ipc scratchpad toggle pad', 'second', ALL),
     ('another scratchpad', 'ipc scratchpad toggle other', 'other', ''),
@@ -1017,6 +1023,8 @@ def dialogs():
     with Stage() as stage:
         stage.x11_display()
         three(stage)
+        stage.start('bars')
+        stage.do('ipc monitor HEADLESS-1 -f; bars: layer bar top 32; bars: layer panel top 32 demand')
         stage.start('other')
         stage.do('other: open other; node other -f; ipc scratchpad move other')
         wrong = []
@@ -1042,6 +1050,8 @@ def dialogs():
 
             stage.do('ipc monitor HEADLESS-1 -f; node a -f; pad: open pad; node pad -f; ipc scratchpad move pad; node a -f')
             for what, steps, focus, shown in FAMILY:
+                # A modal dialog has the keyboard in place of its window, and the panel leaves it alone.
+                shown = shown.replace('{panel}', ALL if kind == 'modal' else '')
                 want = (('dialog' if kind == 'modal' else 'pad') if focus == MODAL else focus, shown, [])
                 steps, *look = steps.split('; above')
                 stage.do(steps.format(kind=kind))
