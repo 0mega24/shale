@@ -1597,6 +1597,9 @@ struct wlr_surface *shale_popup_owner(struct wlr_surface *surface);
 void shale_keyboard_enter(struct shale_server *server, struct wlr_surface *surface);
 /* False: its screen is disconnected, and shale_focus_toplevel leaves the focus where it is. */
 bool shale_toplevel_has_screen(struct shale_toplevel *toplevel);
+/* Before an explicit request for the focus. A choice of shale itself never shows a hidden window,
+ * and shale_focus_toplevel leaves the focus where it is. */
+void shale_toplevel_show_for_focus(struct shale_toplevel *toplevel);
 void shale_focus_toplevel(struct shale_toplevel *toplevel, struct wlr_surface *surface);
 void shale_reset_cursor_mode(struct shale_server *server);
 void shale_pointer_enter(struct shale_server *server, struct wlr_surface *surface, double sx,

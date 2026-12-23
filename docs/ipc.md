@@ -146,7 +146,7 @@ relevant table here, not a parser change.
 
 | Flag | Args | Description |
 |---|---|---|
-| `-f`, `--focus` | `[DIR\|SEL]` | focus a node, optionally by direction or selector |
+| `-f`, `--focus` | `[DIR\|SEL]` | focus a node, optionally by direction or selector. This shows a hidden window (event `node_flag`), as a click in a taskbar does; while the session is locked or a layer surface holds the keyboard it stays hidden |
 | `-a`, `--activate` | `[SEL]` | activate without moving focus history |
 | `-d`, `--to-desktop` | `DESKTOP_SEL` | move the node to a desktop (real tree-membership transfer); when `-d`, `-m` or `-n` hides the focused window, a window on the screen gets the focus, or none |
 | `-m`, `--to-monitor` | `MONITOR_SEL` | move the node to a monitor |

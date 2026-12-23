@@ -140,9 +140,13 @@ static void xwayland_toplevel_unmap(struct shale_toplevel *toplevel) {
 		shale_xwayland_set_activated(toplevel, false);
 		server->focused_toplevel = NULL;
 		shale_keyboard_enter(server, NULL);
-		struct wlr_xwayland_surface *parent = toplevel->xwayland_surface->parent;
-		if (parent != NULL && parent->data != NULL) {
-			shale_toplevel_activate_visible(parent->data);
+		struct wlr_xwayland_surface *x11_parent = toplevel->xwayland_surface->parent;
+		struct shale_toplevel *parent = x11_parent != NULL ? x11_parent->data : NULL;
+		if (parent != NULL && parent->node != NULL &&
+		    (parent->node->flags & NODE_FLAG_HIDDEN)) {
+			shale_refocus(server); /* nobody asked for the hidden parent */
+		} else if (parent != NULL) {
+			shale_toplevel_activate_visible(parent);
 		}
 	}
 }

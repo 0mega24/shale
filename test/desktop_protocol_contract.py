@@ -357,6 +357,13 @@ with tempfile.TemporaryDirectory(prefix='shale-protocols-') as runtime:
                             if w['id'] == window['id'])
             assert selected['visible'] and selected['focused'], selected
             assert selected['state'] == 'floating', selected
+            # A click in a taskbar shows a window that the hidden flag hides (shale-abk6.12).
+            ipc('node', window['id'], '-g', 'hidden=on')
+            command('foreign-activate')
+            selected = next(w for w in json.loads(ipc('query', '--windows'))
+                            if w['id'] == window['id'])
+            assert selected['visible'] and selected['focused'], selected
+            assert not json.loads(ipc('query', '-T', '-n', window['id']))['root']['flags'], 'still hidden'
             command('keyboard-release')
             # A taskbar maximizes a tiled window: the user asked. Restored under its fullscreen, it has its
             # space back at once (shale-4lg3).
@@ -724,6 +731,9 @@ with tempfile.TemporaryDirectory(prefix='shale-protocols-') as runtime:
             main = 'desktop-protocol-test'
             command('virtual-pointer')
             command('activation-token')
+            # Nor does a window that its rule hides get it (shale-abk6.12).
+            ipc('rule', '-a', 'unseen', 'hidden=true')
+            opens('unseen', main)
             ipc('node', windows()[main]['id'], '-t', 'fullscreen')
             opens('tiled', main)
             ipc('rule', '-a', 'floats', 'state=floating')
