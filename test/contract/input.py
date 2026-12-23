@@ -1311,7 +1311,9 @@ def slides():
     still = ', '.join(f'{kind} = {{duration_ms = 0}}' for kind in ('open', 'show', 'hide', 'close'))
     with Stage(f'config("focus_follows_pointer", true)\nprofile("slow", {{geometry = {{duration_ms = 600000}}, {still}}})\n'
                'profile("grow", {open = {duration_ms = 100000000, curve = "linear", tracks = {"scale"}, scale_from = 0.5}})\n'
-               'config("animation.layer.half", "grow")\n') as stage:
+               'config("animation.layer.half", "grow")\n'
+               'profile("open", {open = {duration_ms = 1500, curve = "linear", tracks = {"scale"}, scale_from = 0.5}})\n'
+               'config("animation.layer.opening", "open")\n') as stage:
         stage.x11_display()
         stage.open('p', 'pointer')
         stage.start('bar', 'pointer')
@@ -1347,6 +1349,10 @@ def slides():
                 got = [event for event in stage.named['bar'].events if not event.startswith('frame')]
                 assert got == [f'enter {name} {at}', f'leave {name}'], f'{drawn}the pointer at {place}: {got}'
                 stage.forget()
+        # The pointer moves such a bar between two frames, and its popup goes along: else the model check ends shale.
+        stage.do('bar: layer opening top 200; bar: popup menu opening 100 100 100 60; heard bar mapped menu')
+        for _ in range(100):
+            stage.do('move 600 75; move 2000 300')
 
 
 def undrawn():
