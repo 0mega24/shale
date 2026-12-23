@@ -1946,7 +1946,7 @@ bool shale_overview_set_search(struct shale_server *server, const char *search, 
 /* What the state records have of it. It is open until it starts to close. A card has the id of its
  * window and the place where it rests. */
 bool shale_overview_is_open(const struct shale_server *server);
-uint32_t shale_overview_get_selected(const struct shale_server *server); /* 0 = none */
+uint32_t shale_overview_get_selected(struct shale_server *server); /* 0 = none */
 void shale_overview_for_each_card(struct shale_server *server,
 				  void (*call)(uint32_t window, const struct wlr_box *box,
 					       void *data),

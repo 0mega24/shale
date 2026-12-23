@@ -46,6 +46,7 @@ STEPS = [
     ('overview close', None, None, None, '', None),
     ('overview open --mode switch --filter current-desktop', 'switch', 'current-desktop', '', 'apple pear Pineapple', 'Pineapple'),
     ('overview search ear', 'switch', 'current-desktop', 'ear', 'pear', 'pear'),
+    ('overview search ', 'switch', 'current-desktop', '', 'apple pear Pineapple', 'pear'),
     ('overview close', None, None, None, '', None),
     ('overview open', 'expose', 'all-desktops', '', ALL, 'pear'),
     ('overview close', None, None, None, '', None),
@@ -130,6 +131,7 @@ def main():
             session.wait(lambda: says(stream) == tuple(want), lambda: f'{step}: {says(stream)}, not {want}')
             check_picture(session, stream, step)
             if stream.overview is None:
+                places.clear()
                 continue
             # The same windows have the same places, also after a search took some away.
             where = {id: card['box'] for id, card in stream.cards.items()}
@@ -165,6 +167,11 @@ def main():
         for _ in range(2):  # the second one comes after the end of the turn
             session.ipc('query', '-M')
         assert (session.path/'told').read_text() == f'{ids["pear"]} 4', (session.path/'told').read_text()
+
+        # The first client that comes has them in its full state.
+        first = Stream(session)
+        first.apply()
+        assert first.overview['selected'] == ids['pear'] and len(first.cards) == 4, (first.overview, first.cards)
 
 
 main()

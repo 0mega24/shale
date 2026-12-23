@@ -1223,6 +1223,7 @@ void shale_overview_request_rebuild(struct shale_server *server) {
 		return;
 	}
 	server->overview.rebuild_pending = true;
+	shale_events_mark(server, SHALE_EVENTS_CARDS | SHALE_EVENTS_OVERVIEW);
 	shale_animation_kick(server);
 }
 
@@ -1307,11 +1308,18 @@ bool shale_overview_is_open(const struct shale_server *server) {
 	return server->overview.active && server->overview.phase != SHALE_OVERVIEW_CLOSING;
 }
 
-uint32_t shale_overview_get_selected(const struct shale_server *server) {
-	if (server->overview.selected == NULL) {
+/* The card of a closed window stays until the next frame. */
+static bool has_window(struct shale_server *server, const struct shale_overview_card *card) {
+	const struct shale_toplevel *toplevel = card_window(server, card);
+	return toplevel != NULL && toplevel->node != NULL;
+}
+
+uint32_t shale_overview_get_selected(struct shale_server *server) {
+	const struct shale_overview_card *selected = server->overview.selected;
+	if (selected == NULL || !has_window(server, selected)) {
 		return 0;
 	}
-	return server->overview.selected->window_id;
+	return selected->window_id;
 }
 
 void shale_overview_for_each_card(struct shale_server *server,
@@ -1323,7 +1331,9 @@ void shale_overview_for_each_card(struct shale_server *server,
 	}
 	struct shale_overview_card *card;
 	wl_list_for_each(card, &server->overview.cards, link) {
-		call(card->window_id, &card->target, data);
+		if (has_window(server, card)) {
+			call(card->window_id, &card->target, data);
+		}
 	}
 }
 

@@ -58,6 +58,8 @@ class Stream:
             for key in SINGLES:
                 setattr(self, key, message.get(key, getattr(self, key)))
         assert all(value['id'] == int(key) for kind in KINDS for key, value in getattr(self, kind).items())
+        assert self.cards.keys() <= self.windows.keys(), f'cards {list(self.cards)} of the windows {list(self.windows)}'
+        assert not self.overview or str(self.overview['selected'] or 'None') in [*self.cards, 'None'], (self.overview, self.cards)
         self.revision = message['revision']
         return message
 
