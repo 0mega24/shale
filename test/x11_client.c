@@ -285,8 +285,7 @@ static void set_cursor(xcb_connection_t *c, xcb_window_t win, bool hidden) {
 	xcb_change_window_attributes(c, win, XCB_CW_CURSOR, &cursor);
 }
 
-/* Owns the clipboard until one client has read text (up to 10 s). The NUL goes along, as in
- * desktop_protocol_client. */
+/* Owns the clipboard until one client has read text (up to 10 s). The NUL goes along. */
 static bool copy_text(xcb_connection_t *c, xcb_window_t win, const char *text) {
 	xcb_atom_t targets = atom(c, "TARGETS"), text_type = atom(c, "TEXT");
 	xcb_set_selection_owner(c, win, atom(c, "CLIPBOARD"), XCB_CURRENT_TIME);

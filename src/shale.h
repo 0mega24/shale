@@ -114,7 +114,8 @@ enum shale_fx_layer {
 	SHALE_FX_FADE,
 	SHALE_FX_OVERLAY,
 	SHALE_FX_UI,
-	SHALE_FX_MODAL, /* overview: above all that maps meanwhile */
+	SHALE_FX_MODAL,	      /* overview: above all that maps meanwhile */
+	SHALE_FX_ABOVE_MODAL, /* layer surfaces with the rule above_overview */
 	SHALE_FX_LOCK,
 	SHALE_FX_LAYER_COUNT,
 };
@@ -598,6 +599,13 @@ struct shale_overview_options {
 	bool reverse;
 };
 
+struct shale_overview_key {
+	xkb_keysym_t keysym; /* without the modifiers */
+	uint32_t modifiers;
+	const char *text; /* what it types with the modifiers, "" for nothing */
+	bool released;
+};
+
 enum shale_overview_phase {
 	SHALE_OVERVIEW_HIDDEN,
 	SHALE_OVERVIEW_OPENING,
@@ -622,6 +630,7 @@ struct shale_overview {
 	uint32_t monitor_id;
 	uint32_t transition_start_ms;
 	uint32_t transition_duration_ms;
+	uint32_t move_ms; /* of the last move of the cards to a new target, for the event stream */
 	struct wl_event_source *preview_timer; /* the next frames of hidden windows */
 	bool preview_armed;
 	uint32_t preview_ms; /* the last ones */
@@ -1252,6 +1261,7 @@ void shale_fx_blur_toplevel_update(struct shale_toplevel *toplevel);
 void shale_fx_blur_prepare_output(struct shale_output *output);
 void shale_fx_blur_toplevel_update_box(struct shale_toplevel *toplevel, struct wlr_box outer);
 void shale_fx_blur_layer_update(struct shale_layer_surface *surface);
+bool shale_layer_rule_bool(struct shale_layer_surface *surface, const char *key, bool *value);
 void shale_fx_blur_output_create(struct shale_output *output);
 void shale_fx_blur_output_update(struct shale_output *output);
 void shale_fx_blur_output_destroy(struct shale_output *output);
@@ -2033,7 +2043,7 @@ bool shale_overview_open_with_options(struct shale_server *server,
 				      size_t errlen);
 void shale_overview_close(struct shale_server *server);
 void shale_overview_abort(struct shale_server *server);
-bool shale_overview_handle_key(struct shale_server *server, xkb_keysym_t keysym, bool released);
+bool shale_overview_handle_key(struct shale_server *server, const struct shale_overview_key *key);
 bool shale_overview_handle_motion(struct shale_server *server);
 bool shale_overview_handle_button(struct shale_server *server, uint32_t button, bool pressed);
 bool shale_overview_tick(struct shale_server *server, uint32_t now);

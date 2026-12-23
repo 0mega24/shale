@@ -68,6 +68,12 @@ void input_forget(struct wl_surface *surface) {
 	for (size_t i = 0; i < FINGERS; i++) {
 		fingers[i] = fingers[i] == surface ? NULL : fingers[i];
 	}
+	if (locked != NULL && zwp_locked_pointer_v1_get_user_data(locked) == surface) {
+		zwp_locked_pointer_v1_set_user_data(locked, NULL);
+	}
+	if (confined != NULL && zwp_confined_pointer_v1_get_user_data(confined) == surface) {
+		zwp_confined_pointer_v1_set_user_data(confined, NULL);
+	}
 }
 
 /* wayland-scanner sets the parameters of the listeners. */
@@ -661,8 +667,12 @@ static struct zwp_virtual_keyboard_v1 *keyboard_new(void) {
 	struct zwp_virtual_keyboard_v1 *keyboard =
 	    zwp_virtual_keyboard_manager_v1_create_virtual_keyboard(must(virtual_keyboards), seat);
 	struct xkb_context *context = xkb_context_new(XKB_CONTEXT_NO_FLAGS);
+	const char *layout = getenv("KEY_LAYOUT");
+	if (layout == NULL) {
+		layout = "us";
+	}
 	struct xkb_keymap *keymap = must(xkb_keymap_new_from_names(
-	    context, &(struct xkb_rule_names){.layout = "us"}, XKB_KEYMAP_COMPILE_NO_FLAGS));
+	    context, &(struct xkb_rule_names){.layout = layout}, XKB_KEYMAP_COMPILE_NO_FLAGS));
 	char *text = xkb_keymap_get_as_string(keymap, XKB_KEYMAP_FORMAT_TEXT_V1);
 	size_t size = strlen(text) + 1;
 	int fd = memfd_create("keymap", MFD_CLOEXEC);

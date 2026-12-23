@@ -14,8 +14,8 @@
 #define LIMIT_HOOK_COUNT 10000
 #define CALL_LIMIT_MS 100
 
-/* Only one piece of Lua runs at a time: the compositor is single-threaded, and a call starts no
- * other one. A plugin has its own limit inside that of the load. */
+/* Only one piece of Lua runs at a time: the compositor is single-threaded, and a command that a
+ * call runs is inside its limit. A plugin has its own limit inside that of the load. */
 static struct shale_lua_running running;
 
 static void limit_hook(lua_State *L, lua_Debug *ar) {
@@ -130,7 +130,10 @@ int shale_lua_call_run(lua_State *L) {
 		return luaL_error(L, "%s", err);
 	}
 	command.window_ids = true; /* as in the objects of shale.get() and of the event stream */
+	lua_State *outer = config->caller;
+	config->caller = L;
 	struct ipc_response response = ipc_exec(config->server, &command, NULL);
+	config->caller = outer;
 	luaL_where(L, 1);
 	if (response.payload != NULL) {
 		lua_pushstring(L, response.payload);

@@ -38,6 +38,7 @@ static const char *const commands[] = {
     "wm --unbind super+w;s",
     "overview open --mode expose --filter current-app --layout grid --reverse --action node",
     "scratchpad toggle term",
+    "lua gap 12 -f",
     "subscribe node_focus node_add --json",
 };
 

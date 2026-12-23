@@ -131,6 +131,13 @@ let
         (function "new, old" h.lua)
       ]
     ) cfg.hooks)
+    (each (
+      name: lua:
+      call "command" [
+        name
+        (function "args" lua)
+      ]
+    ) cfg.commands)
     (lib.optionalString (cfg.autostart != [ ]) (call "autostart" [ cfg.autostart ]))
     (lib.optionalString (cfg.idle != [ ]) (call "idle" [ cfg.idle ]))
     (lib.optionalString (cfg.extraLua != "") "${lib.removeSuffix "\n" cfg.extraLua}\n")
