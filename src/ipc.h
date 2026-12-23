@@ -63,8 +63,8 @@ struct ipc_filter {
 struct ipc_selector {
 	bool present; /* token given at all vs. implicit default */
 	enum ipc_sel_ref ref;
-	enum shale_dir dir; /* for SEL_DIR */
-	char name[128];	    /* for SEL_NAME */
+	enum shale_dir dir;			/* for SEL_DIR */
+	char name[SHALE_MONITOR_IDENTITY_SIZE]; /* for SEL_NAME */
 	bool local;
 	struct ipc_filter filters[IPC_MAX_FILTERS];
 	int filter_count;
@@ -186,7 +186,7 @@ struct ipc_group_action {
 	enum ipc_group_action_kind kind;
 	struct ipc_selector sel;
 	char role_name[64];
-	char identity_or_policy[128];
+	char identity_or_policy[SHALE_MONITOR_IDENTITY_SIZE];
 	char fallback_role[64];
 	char group_name[64];
 	char member_roles[IPC_MAX_NAMES][64];

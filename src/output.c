@@ -138,7 +138,7 @@ static bool output_matches_name(struct shale_output *output, const char *name) {
 	if (output->wlr_output->name != NULL && strcmp(output->wlr_output->name, name) == 0) {
 		return true;
 	}
-	char identity[128];
+	char identity[SHALE_MONITOR_IDENTITY_SIZE];
 	build_monitor_identity(output->wlr_output, identity, sizeof(identity));
 	return strcmp(identity, name) == 0;
 }

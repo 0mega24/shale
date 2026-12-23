@@ -381,7 +381,7 @@ struct shale_desktop *ipc_selector_resolve_desktop_ptr(struct shale_server *serv
 				m = NULL;
 				for (struct shale_monitor *candidate = server->mon_head;
 				     candidate != NULL; candidate = candidate->next) {
-					char identity[128];
+					char identity[SHALE_MONITOR_IDENTITY_SIZE];
 					shale_monitor_identity_string(candidate, identity,
 								      sizeof(identity));
 					if (strcmp(candidate->name, monitor_name) == 0 ||

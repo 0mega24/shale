@@ -7,6 +7,7 @@
 #include <time.h>
 #include <unistd.h>
 
+#include "ipc.h"
 #include "shale.h"
 
 static int failures = 0;
@@ -541,6 +542,52 @@ static void test_monitor_output_fields_stored(void) {
 	teardown_server(&server);
 }
 
+/* A monitor with a long identity is found by it everywhere, also after the unplug. */
+static void test_long_monitor_identity_matches_itself(void) {
+	static const int lengths[] = {1, 63, 64, 118, 119, 246};
+	for (size_t i = 0; i < sizeof(lengths) / sizeof(lengths[0]); i++) {
+		struct shale_server server;
+		setup_server(&server);
+		wl_list_init(&server.outputs);
+		char make[248], identity[256];
+		snprintf(make, sizeof(make), "%0*d", lengths[i], 0);
+		snprintf(identity, sizeof(identity), "%s:E:F", make);
+		char lua[1024];
+		snprintf(lua, sizeof(lua),
+			 "monitor(\"%s\", {scale=1.5, name=\"desk\"})\n"
+			 "role(\"r\", {identity=\"%s\"})\n"
+			 "config_for(\"%s\", \"window_gap\", 12)\n",
+			 identity, identity, identity);
+		write_init_lua(lua);
+		CHECK(shale_lua_reload(&server));
+
+		struct wlr_output wlr_output = {
+		    .name = "DP-1", .make = make, .model = "E", .serial = "F", .enabled = true};
+		struct shale_output output = {.server = &server, .wlr_output = &wlr_output};
+		wl_list_insert(&server.outputs, &output.link);
+		struct shale_monitor *m =
+		    shale_monitor_bind_output(&server, &output, "DP-1", (struct wlr_box){0});
+		CHECK(strcmp(m->role, "r") == 0);
+		struct shale_output_config c;
+		CHECK(shale_monitor_profile_output_config(&server, &output, &c) && c.scale == 1.5);
+		shale_monitor_profile_apply_logical(&server, &output);
+		CHECK(strcmp(m->name, "desk") == 0);
+		const char *gap = shale_config_get_for_monitor(&server, m, "window_gap");
+		CHECK(gap != NULL && strcmp(gap, "12") == 0);
+		struct ipc_selector sel = {.present = true, .ref = SEL_NAME};
+		snprintf(sel.name, sizeof(sel.name), "%s", identity);
+		CHECK(shale_output_resolve(&server, &sel) == &output);
+		write_init_lua("config(\"window_gap\", #shale.monitors()[1])\n");
+		CHECK(shale_lua_reload(&server));
+		CHECK(atoi(shale_config_get(&server, "window_gap")) == lengths[i] + 4);
+		m->output = NULL;
+		CHECK(shale_monitor_matches_name(m, identity));
+
+		server.mon_head = NULL;
+		teardown_server(&server);
+	}
+}
+
 /* config_for names the monitor by the name the same file gives it in monitor(). */
 static void test_docs_example_loads_with_monitor_absent(void) {
 	struct shale_server server;
@@ -726,16 +773,16 @@ static void test_over_limit_values_rejected(void) {
 	    {"config(\"easymotion.keys\", s)", 'a', 255},
 	    {"config{[\"easymotion.keys\"] = s}", 'a', 255},
 	    {"config(\"animation.layer.\" .. s, \"x\")", 'a', 111},
-	    {"config_for(\"A:B:\" .. s, \"border_width\", 1)", 'a', 123},
+	    {"config_for(\"A:B:\" .. s, \"border_width\", 1)", 'a', 251},
 	    {"config_for(\"A:B:C\", \"animation.layer.\" .. s, \"x\")", 'a', 42},
 	    {"profile(s, {})", 'a', 63},
 	    {"profile(\"p\", {open={curve=s .. \"linear\"}})", ' ', 121},
-	    {"monitor(\"A:B:\" .. s, {scale=1})", 'a', 123},
+	    {"monitor(\"A:B:\" .. s, {scale=1})", 'a', 251},
 	    {"monitor(\"A:B:C\", {mode=\"1920x1080@60.\" .. s})", '0', 50},
 	    {"monitor(\"A:B:C\", {desktop={s}})", 'a', 63},
 	    {"monitor(\"A:B:C\", {name=s})", 'a', 127},
 	    {"role(s, {identity=\"A:B:C\"})", 'a', 63},
-	    {"role(\"r\", {identity=\"A:B:\" .. s})", 'a', 123},
+	    {"role(\"r\", {identity=\"A:B:\" .. s})", 'a', 251},
 	    {"role(\"r\", {identity=\"A:B:C\", fallback=s})", 'a', 63},
 	    {"group(s, {r=\"1\"})", 'a', 63},
 	    {"group(\"g\", {[s]=\"1\"})", 'a', 63},
@@ -1691,24 +1738,6 @@ static void test_config_for_a_stale_scope(void) {
 	}
 }
 
-/* shale.monitors() gives the whole identity; monitor() refuses one that is over its limit. */
-static void test_long_identity_is_not_cut(void) {
-	struct shale_server server;
-	setup_server(&server);
-	char serial[151];
-	memset(serial, 'x', sizeof(serial) - 1);
-	serial[sizeof(serial) - 1] = '\0';
-	struct fake_monitor fake;
-	connect_monitor(&server, &fake, serial);
-	write_init_lua("local id = shale.monitors()[1]\nconfig(\"window_gap\", #id)\n"
-		       "monitor(id, {pos={9, 0}})\n");
-	CHECK(!shale_lua_reload(&server));
-	CHECK(strcmp(shale_config_get(&server, "window_gap"), "154") == 0);
-	CHECK(reported(&server, "init.lua:3: ", "monitor identity"));
-	disconnect_monitor(&server, &fake);
-	teardown_server(&server);
-}
-
 /* A config folder with a long path loads, and so does a module with a long name, also as last
  * good text. */
 static void test_long_config_path(void) {
@@ -2143,6 +2172,7 @@ int main(void) {
 	test_group_over_member_limit_is_skipped();
 	test_monitor_output_fields_validate();
 	test_monitor_output_fields_stored();
+	test_long_monitor_identity_matches_itself();
 	test_docs_example_loads_with_monitor_absent();
 	test_docs_example_loads_with_monitor_present();
 	test_startup_keeps_what_loaded();
@@ -2163,7 +2193,6 @@ int main(void) {
 	test_refused_outputs_leave_the_store();
 	test_config_for_the_old_monitor_name();
 	test_config_for_a_stale_scope();
-	test_long_identity_is_not_cut();
 	test_long_config_path();
 	test_last_good_text_survives_failed_reloads();
 	test_error_in_a_module_function();

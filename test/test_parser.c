@@ -746,7 +746,7 @@ static void test_input_limits(void) {
 		int limit;
 		const char *fill;
 	} cases[] = {
-	    {{"node", "@", "-f"}, 3, 127, NULL},
+	    {{"node", "@", "-f"}, 3, 255, NULL},
 	    {{"desktop", "-n", "@"}, 3, 63, NULL},
 	    {{"monitor", "-n", "@"}, 3, 63, NULL},
 	    {{"monitor", "--mode", "@"}, 3, 63, NULL},
@@ -755,7 +755,7 @@ static void test_input_limits(void) {
 	    {{"monitor", "-a", "@"}, 3, IPC_MAX_NAMES, "d"},
 	    {{"monitor", "-o", "@"}, 3, IPC_MAX_NAMES, "d"},
 	    {{"group", "-r", "@", "id"}, 4, 63, NULL},
-	    {{"group", "-r", "r", "@"}, 4, 127, NULL},
+	    {{"group", "-r", "r", "@"}, 4, 255, NULL},
 	    {{"group", "--policy", "@", "park"}, 4, 63, NULL},
 	    {{"group", "--fallback", "@", "r"}, 4, 63, NULL},
 	    {{"group", "--fallback", "r", "@"}, 4, 63, NULL},

@@ -944,7 +944,7 @@ static struct ipc_response exec_monitor(struct shale_server *server,
 				return resp_err("only a connected, unmirrored "
 						"monitor can be primary");
 			}
-			char identity[256];
+			char identity[SHALE_MONITOR_IDENTITY_SIZE];
 			shale_monitor_identity_string(m, identity, sizeof(identity));
 			shale_config_set(server, "monitor.primary", identity);
 		}

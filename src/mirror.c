@@ -316,7 +316,7 @@ static void output_identity(struct wlr_output *o, char *out, size_t len) {
 }
 
 static const char *mirror_setting(struct shale_server *server, struct shale_output *output) {
-	char key[320], identity[256];
+	char key[320], identity[SHALE_MONITOR_IDENTITY_SIZE];
 	snprintf(key, sizeof(key), "mirror.%s", output->wlr_output->name);
 	const char *value = shale_config_get(server, key);
 	if (value != NULL && value[0] != '\0') {
@@ -339,7 +339,7 @@ static struct shale_output *find_source(struct shale_server *server, struct shal
 		if (output == mirror) {
 			continue;
 		}
-		char identity[256];
+		char identity[SHALE_MONITOR_IDENTITY_SIZE];
 		output_identity(output->wlr_output, identity, sizeof(identity));
 		if (strcmp(name, output->wlr_output->name) == 0 || strcmp(name, identity) == 0 ||
 		    (output->monitor != NULL &&
