@@ -117,7 +117,7 @@ static struct shale_monitor *find_output_less_monitor(struct shale_server *serve
 
 void shale_floating_boxes(struct shale_toplevel *t, struct wlr_box *boxes[SHALE_FLOATING_BOXES]) {
 	boxes[0] = &t->node->rectangle;
-	boxes[1] = &t->node->saved_geometry;
+	boxes[1] = &t->saved_geometry;
 	boxes[2] = &t->maximize_restore_box;
 }
 
@@ -704,8 +704,8 @@ static void set_desktop_visible(struct shale_server *server, struct shale_deskto
 	for (struct shale_node *n = shale_first_extrema(d->root); n != NULL;
 	     n = shale_next_leaf(n, d->root)) {
 		if (n->client != NULL) {
-			shale_toplevel_set_visible(n->client,
-						   visible && !(n->flags & NODE_FLAG_HIDDEN));
+			shale_toplevel_set_visible(
+			    n->client, visible && !(n->client->flags & NODE_FLAG_HIDDEN));
 		}
 	}
 	struct shale_floating_entry *entry;
@@ -713,9 +713,8 @@ static void set_desktop_visible(struct shale_server *server, struct shale_deskto
 		if (entry->desktop != d || entry->toplevel == NULL) {
 			continue;
 		}
-		struct shale_node *n = entry->toplevel->node;
-		shale_toplevel_set_visible(
-		    entry->toplevel, visible && (n == NULL || !(n->flags & NODE_FLAG_HIDDEN)));
+		shale_toplevel_set_visible(entry->toplevel,
+					   visible && !(entry->toplevel->flags & NODE_FLAG_HIDDEN));
 	}
 }
 
@@ -777,7 +776,7 @@ static void clamp_box(struct wlr_box *box, struct wlr_box bounds) {
 static void place_floating_toplevel(struct shale_server *server, struct shale_toplevel *toplevel,
 				    struct shale_monitor *dest) {
 	struct shale_node *n = toplevel->node;
-	if (n->state == NODE_FULLSCREEN) {
+	if (toplevel->state == NODE_FULLSCREEN) {
 		n->rectangle = shale_monitor_content_rect(dest);
 		shale_events_mark_window(toplevel);
 	}
@@ -956,7 +955,7 @@ struct shale_monitor *shale_monitor_showing(struct shale_server *server, struct 
 	if (t->scratchpad_entry != NULL) {
 		struct wlr_box box = t->scratchpad_box;
 		m = shale_monitor_at(server, box.x + box.width / 2.0, box.y + box.height / 2.0);
-	} else if (shale_desktop_shown(d) && !(t->node->flags & NODE_FLAG_HIDDEN)) {
+	} else if (shale_desktop_shown(d) && !(t->flags & NODE_FLAG_HIDDEN)) {
 		m = d->monitor;
 	}
 	return shale_monitor_live(m) ? m : NULL;
@@ -1259,8 +1258,7 @@ static struct shale_toplevel *last_floating_toplevel(struct shale_server *server
 	struct shale_floating_entry *entry;
 	wl_list_for_each_reverse(entry, &server->floating.entries, link) {
 		if (entry->desktop == d && entry->toplevel != NULL &&
-		    entry->toplevel->node != NULL &&
-		    !(entry->toplevel->node->flags & NODE_FLAG_HIDDEN)) {
+		    entry->toplevel->node != NULL && !(entry->toplevel->flags & NODE_FLAG_HIDDEN)) {
 			return entry->toplevel;
 		}
 	}
@@ -1272,10 +1270,10 @@ struct shale_toplevel *shale_desktop_focus_target(struct shale_server *server,
 	struct shale_toplevel *target = last_floating_toplevel(server, d);
 	if (!d->focus_floating || target == NULL) {
 		struct shale_node *n = d->focus;
-		if (n == NULL || n->client == NULL || (n->flags & NODE_FLAG_HIDDEN)) {
+		if (n == NULL || n->client == NULL || (n->client->flags & NODE_FLAG_HIDDEN)) {
 			for (n = shale_first_extrema(d->root); n != NULL;
 			     n = shale_next_leaf(n, d->root)) {
-				if (n->client != NULL && !(n->flags & NODE_FLAG_HIDDEN)) {
+				if (n->client != NULL && !(n->client->flags & NODE_FLAG_HIDDEN)) {
 					break;
 				}
 			}

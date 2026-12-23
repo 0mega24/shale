@@ -743,7 +743,7 @@ static bool wants_tearing(struct shale_output *output) {
 	}
 	struct shale_toplevel *toplevel;
 	wl_list_for_each(toplevel, &s->capture_toplevels, capture_link) {
-		if (!toplevel->node || toplevel->node->state != NODE_FULLSCREEN ||
+		if (!toplevel->node || toplevel->state != NODE_FULLSCREEN ||
 		    (shale_toplevel_desktop(toplevel)) != desktop) {
 			continue;
 		}

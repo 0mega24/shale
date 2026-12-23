@@ -357,8 +357,7 @@ static void commit(struct shale_server *server, enum shale_tiled_drop_zone zone)
 bool shale_move_chord_begin(struct shale_server *server, struct shale_toplevel *toplevel,
 			    int first_dir, char *err, size_t errlen) {
 	struct shale_node *n = toplevel != NULL ? toplevel->node : NULL;
-	if (n == NULL || (n->state != NODE_TILED && n->state != NODE_PSEUDO_TILED) ||
-	    shale_node_owning_desktop(server, n) == NULL) {
+	if (n == NULL || !shale_node_is_tiled(n) || shale_node_owning_desktop(server, n) == NULL) {
 		snprintf(err, errlen, "chord moves need a tiled window");
 		return false;
 	}

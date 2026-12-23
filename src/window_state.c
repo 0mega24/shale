@@ -44,7 +44,7 @@ bool shale_toplevel_update_window_state(struct shale_toplevel *top) {
 	}
 	bool changed = false;
 	struct wlr_box box = shale_desktop_layout_rect(d);
-	if (top->maximized && top->node->state != NODE_FULLSCREEN) {
+	if (top->maximized && top->state != NODE_FULLSCREEN) {
 		if (!top->floating_entry) {
 			shale_tree_float_toplevel(top->server, top);
 			changed = true;
@@ -81,19 +81,19 @@ void shale_toplevel_set_maximized(struct shale_toplevel *top, bool maximized) {
 		top->maximized = maximized;
 		return;
 	}
-	struct shale_node *node = top->node;
 	struct shale_desktop *d = shale_toplevel_desktop(top);
 	if (top->maximized != maximized) {
 		if (maximized) {
 			top->maximize_restore_state =
-			    node->state == NODE_FULLSCREEN
-				? (node->fullscreen_from_tiled ? NODE_TILED : NODE_FLOATING)
-				: node->state;
-			top->maximize_restore_box =
-			    node->state == NODE_FULLSCREEN ? node->saved_geometry : node->rectangle;
-		} else if (node->state == NODE_FULLSCREEN) {
-			node->saved_geometry = top->maximize_restore_box;
-			node->fullscreen_from_tiled =
+			    top->state == NODE_FULLSCREEN
+				? (top->fullscreen_from_tiled ? NODE_TILED : NODE_FLOATING)
+				: top->state;
+			top->maximize_restore_box = top->state == NODE_FULLSCREEN
+							? top->saved_geometry
+							: top->node->rectangle;
+		} else if (top->state == NODE_FULLSCREEN) {
+			top->saved_geometry = top->maximize_restore_box;
+			top->fullscreen_from_tiled =
 			    top->maximize_restore_state == NODE_TILED ||
 			    top->maximize_restore_state == NODE_PSEUDO_TILED;
 			if (d) { /* its place has space again */
@@ -106,7 +106,7 @@ void shale_toplevel_set_maximized(struct shale_toplevel *top, bool maximized) {
 				free(top->floating_entry);
 				top->floating_entry = NULL;
 			}
-			node->state = top->maximize_restore_state;
+			top->state = top->maximize_restore_state;
 			shale_tree_reattach_toplevel_on_desktop(top->server, top, d);
 			shale_tree_relayout_monitor(top->server, d->monitor);
 		} else {
@@ -130,12 +130,11 @@ void shale_toplevel_set_maximized(struct shale_toplevel *top, bool maximized) {
 /* A client maximizes only a floating window: a tiled one would leave its tile and cover the others.
  * A refused request is answered too. */
 void shale_toplevel_request_maximized(struct shale_toplevel *top, bool maximized) {
-	struct shale_node *n = top->node;
-	if (n == NULL) { /* asked again at the map */
+	if (top->node == NULL) { /* asked again at the map */
 		return;
 	}
-	bool floats =
-	    n->state == NODE_FLOATING || (n->state == NODE_FULLSCREEN && !n->fullscreen_from_tiled);
+	bool floats = top->state == NODE_FLOATING ||
+		      (top->state == NODE_FULLSCREEN && !top->fullscreen_from_tiled);
 	shale_toplevel_set_maximized(top, maximized && floats);
 }
 void shale_toplevel_request_fullscreen(struct shale_toplevel *top, bool enabled,

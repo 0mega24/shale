@@ -174,10 +174,10 @@ static void terse_catalogue(void) {
 	struct shale_server server = {0};
 	server_init(&server);
 	shale_monitor_add_desktop(&server, server.mon, "web");
-	struct shale_toplevel top = {0};
-	struct shale_node leaf = {.client = &top,
-				  .state = NODE_FLOATING,
-				  .flags = NODE_FLAG_URGENT | NODE_FLAG_LOCKED | NODE_FLAG_MARKED};
+	struct shale_toplevel top = {.state = NODE_FLOATING,
+				     .flags =
+					 NODE_FLAG_URGENT | NODE_FLAG_LOCKED | NODE_FLAG_MARKED};
+	struct shale_node leaf = {.client = &top};
 	top.node = &leaf;
 	server.mon->desk->root = &leaf;
 	server.mon->desk->layout = DESKTOP_MONOCLE;

@@ -114,9 +114,9 @@ void shale_toplevel_apply_outer_box(struct shale_toplevel *toplevel, struct wlr_
 		}
 		shale_toplevel_place_content(toplevel, content);
 	}
-	bool is_tiled_state = toplevel->node->state == NODE_TILED ||
-			      toplevel->node->state == NODE_PSEUDO_TILED ||
-			      toplevel->node->state == NODE_FULLSCREEN;
+	bool is_tiled_state = toplevel->state == NODE_TILED ||
+			      toplevel->state == NODE_PSEUDO_TILED ||
+			      toplevel->state == NODE_FULLSCREEN;
 	if (toplevel->xdg_toplevel != NULL) {
 		uint32_t want_tiled_edges =
 		    is_tiled_state
@@ -130,7 +130,7 @@ void shale_toplevel_apply_outer_box(struct shale_toplevel *toplevel, struct wlr_
 	shale_toplevel_set_size(toplevel, content.width, content.height);
 	toplevel->last_outer_box = box;
 	toplevel->has_outer_box = true;
-	if (toplevel->node->state == NODE_FLOATING) {
+	if (toplevel->state == NODE_FLOATING) {
 		struct wlr_surface *surface = shale_toplevel_surface(toplevel);
 		if (surface != NULL && surface->current.width > 0 && surface->current.height > 0) {
 			toplevel->last_synced_content_w = surface->current.width;
@@ -157,7 +157,7 @@ void shale_toplevel_apply_outer_box_immediate(struct shale_toplevel *toplevel, s
 
 void shale_floating_update_desktop(struct shale_toplevel *toplevel) {
 	if (toplevel == NULL || toplevel->server == NULL || toplevel->node == NULL ||
-	    toplevel->floating_entry == NULL || toplevel->node->state != NODE_FLOATING) {
+	    toplevel->floating_entry == NULL || toplevel->state != NODE_FLOATING) {
 		return;
 	}
 	struct shale_server *server = toplevel->server;
@@ -173,7 +173,7 @@ void shale_floating_update_desktop(struct shale_toplevel *toplevel) {
 		shale_tree_drop_places(server, NULL);
 		toplevel->node->home = (struct shale_node_home){0}; /* the user moved it */
 		/* Its old desktop may be hidden, and the window with it. */
-		shale_toplevel_set_visible(toplevel, !(toplevel->node->flags & NODE_FLAG_HIDDEN));
+		shale_toplevel_set_visible(toplevel, !(toplevel->flags & NODE_FLAG_HIDDEN));
 	}
 	if (server->focused_toplevel == toplevel) {
 		server->mon = d->monitor;

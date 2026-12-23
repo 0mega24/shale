@@ -134,7 +134,7 @@ static void desktop_status_leaf(struct shale_node *n, void *data) {
 		return;
 	}
 	ctx->occupied = true;
-	if (n->flags & NODE_FLAG_URGENT) {
+	if (n->client->flags & NODE_FLAG_URGENT) {
 		ctx->urgent = true;
 	}
 }
@@ -209,7 +209,7 @@ char *shale_ipc_build_report(struct shale_server *server) {
 
 	struct shale_toplevel *ft = server->focused_toplevel;
 	if (ft != NULL && ft->node != NULL) {
-		sb_appendf(&sb, ":T%c:G", node_state_letter(ft->node->state));
+		sb_appendf(&sb, ":T%c:G", node_state_letter(ft->state));
 		static const struct {
 			unsigned int bit;
 			char letter;
@@ -219,7 +219,7 @@ char *shale_ipc_build_report(struct shale_server *server) {
 		    {NODE_FLAG_MARKED, 'M'},
 		};
 		for (size_t i = 0; i < sizeof(flag_letters) / sizeof(flag_letters[0]); i++) {
-			if (ft->node->flags & flag_letters[i].bit) {
+			if (ft->flags & flag_letters[i].bit) {
 				sb_appendf(&sb, "%c", flag_letters[i].letter);
 			}
 		}

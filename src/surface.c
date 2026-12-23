@@ -536,8 +536,7 @@ static void animation_apply_box(struct shale_toplevel *toplevel, struct wlr_box 
 	sync_toplevel_content(toplevel, width, height, false);
 	bool focused = shale_toplevel_is_focused(toplevel->server, toplevel);
 	shale_border_update_box(toplevel, box, focused,
-				toplevel->node && (toplevel->node->flags & NODE_FLAG_URGENT),
-				bw == 0);
+				toplevel->node && (toplevel->flags & NODE_FLAG_URGENT), bw == 0);
 	shale_fx_blur_toplevel_update_box(toplevel, box);
 	shale_toplevel_set_position(toplevel, to.x, to.y);
 }
@@ -1390,7 +1389,7 @@ bool shale_foreign_toplevel_update(struct shale_toplevel *toplevel) {
 		    shale_toplevel_is_focused(toplevel->server, toplevel));
 		wlr_foreign_toplevel_handle_v1_set_fullscreen(
 		    toplevel->foreign_handle,
-		    toplevel->node != NULL && toplevel->node->state == NODE_FULLSCREEN);
+		    toplevel->node != NULL && toplevel->state == NODE_FULLSCREEN);
 		wlr_foreign_toplevel_handle_v1_set_maximized(toplevel->foreign_handle,
 							     toplevel->maximized);
 		wlr_foreign_toplevel_handle_v1_set_minimized(toplevel->foreign_handle,
@@ -1730,7 +1729,7 @@ static void apply_rule_flag(struct shale_toplevel *toplevel, const char *key, un
 static void apply_rule_center(struct shale_toplevel *toplevel, struct shale_desktop *dest) {
 	bool value;
 	if (!rule_bool(toplevel->server, toplevel, "center", &value) || !value ||
-	    toplevel->node == NULL || toplevel->node->state != NODE_FLOATING) {
+	    toplevel->node == NULL || toplevel->state != NODE_FLOATING) {
 		return;
 	}
 
@@ -2051,6 +2050,13 @@ static struct shale_desktop *map_desktop(struct shale_toplevel *toplevel) {
 	return dest;
 }
 
+/* A window that maps again starts from nothing. */
+static void toplevel_reset_state(struct shale_toplevel *toplevel) {
+	toplevel->state = NODE_TILED;
+	toplevel->layer = LAYER_NORMAL;
+	toplevel->flags = 0;
+}
+
 /* The first configure has the size of the place that the window will get, so its first frame fits.
  * A dialog, and a window that shale places by its own size, chooses. */
 static void toplevel_configure_first(struct shale_toplevel *toplevel) {
@@ -2060,6 +2066,7 @@ static void toplevel_configure_first(struct shale_toplevel *toplevel) {
 	struct wlr_box box = {0};
 	bool border = true;
 	rule_bool(server, toplevel, "border", &border);
+	toplevel_reset_state(toplevel);
 	if (d != NULL && shale_rule_match_state(server, toplevel, "scratch")) {
 		box =
 		    box_inset(shale_scratchpad_box(server), shale_toplevel_border_width(toplevel));
@@ -2071,11 +2078,10 @@ static void toplevel_configure_first(struct shale_toplevel *toplevel) {
 		box = shale_desktop_full_rect(d);
 		wlr_xdg_toplevel_set_fullscreen(xdg, true);
 	} else if (!shale_rule_match_state(server, toplevel, "floating")) {
-		unsigned int flags = 0;
 		if (!border) {
-			flags = NODE_FLAG_BORDERLESS;
+			toplevel->flags = NODE_FLAG_BORDERLESS;
 		}
-		box = shale_tree_next_box(server, toplevel, d, flags);
+		box = shale_tree_next_box(server, toplevel, d);
 		toplevel->last_tiled_edges_sent =
 		    WLR_EDGE_TOP | WLR_EDGE_BOTTOM | WLR_EDGE_LEFT | WLR_EDGE_RIGHT;
 		wlr_xdg_toplevel_set_tiled(xdg, (uint32_t)toplevel->last_tiled_edges_sent);
@@ -2089,6 +2095,7 @@ static void toplevel_configure_first(struct shale_toplevel *toplevel) {
 }
 
 void shale_toplevel_map(struct shale_toplevel *toplevel) {
+	toplevel_reset_state(toplevel);
 	if (shale_rule_match_state(toplevel->server, toplevel, "scratch")) {
 		shale_scratchpad_add(toplevel->server, toplevel);
 		apply_rule_layer_and_flags(toplevel);
@@ -2101,6 +2108,7 @@ void shale_toplevel_map(struct shale_toplevel *toplevel) {
 	bool transient = toplevel_is_transient(toplevel) || toplevel_has_fixed_size(toplevel);
 	bool allow_focus = true;
 	bool follow = false;
+	bool animate = true;
 	rule_bool(toplevel->server, toplevel, "follow", &follow);
 	if (dest != mapped_from) {
 		allow_focus = false;
@@ -2110,7 +2118,7 @@ void shale_toplevel_map(struct shale_toplevel *toplevel) {
 		struct wlr_box box = transient_floating_box(toplevel, dest);
 		if (shale_tree_add_floating_toplevel_on_desktop(toplevel->server, toplevel, dest,
 								box, false)) {
-			toplevel->node->skip_open_animation = true;
+			animate = false;
 			if (had_tile && toplevel->xdg_toplevel != NULL) {
 				/* It knows only now that it is a dialog: it chooses its size again.
 				 */
@@ -2145,7 +2153,7 @@ void shale_toplevel_map(struct shale_toplevel *toplevel) {
 	apply_rule_layer_and_flags(toplevel);
 	shale_toplevel_apply_rule_effects(toplevel);
 	shale_foreign_toplevel_create(toplevel);
-	if (toplevel->node == NULL || !toplevel->node->skip_open_animation) {
+	if (animate) {
 		toplevel_start_open_animation(toplevel);
 	}
 	shale_effects_apply_toplevel(toplevel);
@@ -2157,7 +2165,7 @@ void shale_toplevel_map(struct shale_toplevel *toplevel) {
 	/* Under a fullscreen window, or with a hidden rule, nobody sees it: it waits there, also
 	 * when a launcher gave it an activation token. */
 	bool unseen = toplevel->node != NULL &&
-		      ((toplevel->node->flags & NODE_FLAG_HIDDEN) ||
+		      ((toplevel->flags & NODE_FLAG_HIDDEN) ||
 		       shale_toplevel_covered_by(toplevel->server, toplevel) != NULL);
 	if (allow_focus && !unseen &&
 	    (owner == NULL || owner->monitor == NULL || shale_desktop_shown(owner)) &&
@@ -2343,7 +2351,7 @@ static void xdg_toplevel_commit(struct wl_listener *listener, void *data) {
 						WLR_XDG_TOPLEVEL_WM_CAPABILITIES_MINIMIZE);
 		toplevel_configure_first(toplevel);
 	} else if (toplevel->node != NULL) {
-		if (toplevel->node->state == NODE_FLOATING && !toplevel->maximized) {
+		if (toplevel->state == NODE_FLOATING && !toplevel->maximized) {
 			resync_floating_box_to_surface_size(toplevel);
 		}
 		shale_effects_apply_toplevel(toplevel);
@@ -2370,8 +2378,8 @@ static void xdg_toplevel_set_parent(struct wl_listener *listener, void *data) {
 	/* GTK gives a parent of another process some time after the first frame. A window that is
 	 * still as it opened, with no press or key since then, is placed as at its map. */
 	struct shale_server *server = top->server;
-	if (top->xdg_toplevel->parent != NULL && top->node != NULL &&
-	    top->node->state == NODE_TILED && !wlr_box_empty(&top->opened.box) &&
+	if (top->xdg_toplevel->parent != NULL && top->node != NULL && top->state == NODE_TILED &&
+	    !wlr_box_empty(&top->opened.box) &&
 	    wlr_box_equal(&top->node->rectangle, &top->opened.tile) &&
 	    (!server->has_user_action ||
 	     (int32_t)(server->last_user_action_msec - top->opened.msec) <= 0)) {
