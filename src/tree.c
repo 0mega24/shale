@@ -1035,6 +1035,7 @@ bool shale_tree_move_toplevel_to_desktop(struct shale_server *server,
 
 	if (floating != NULL) {
 		floating->desktop = dest;
+		floating->home[0] = '\0'; /* the same for the monitor it came from */
 		shale_tree_drop_places(server, NULL);
 		struct wlr_box box = n->rectangle;
 		struct wlr_box src_box = shale_desktop_layout_rect(src);

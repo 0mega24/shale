@@ -526,6 +526,24 @@ if wayland_client.found()
        'bins': ['X11_CLIENT_BIN', 'QUEUE_X11_EVENTS_SO']},
     ]
   endif
+  # The clients that the new tests share (shale-b8fe.4).
+  wayland_test_client = executable('wayland_test_client',
+    files('clients/wayland_client.c', 'clients/client_loop.c') + ext_capture_client_generated +
+      [xdg_shell_client_h, xdg_shell_client_c, session_lock_client_h, session_lock_client_c],
+    dependencies: wayland_client)
+  if xcb.found()
+    x11_test_client = executable('x11_test_client', files('clients/x11_client.c', 'clients/client_loop.c'),
+      dependencies: xcb)
+    contract_bins += {'WAYLAND_CLIENT_BIN': wayland_test_client, 'X11_TEST_CLIENT_BIN': x11_test_client}
+    # One test per seed, so they run at once. These six caught every bug that was planted to try the
+    # walk. The others are in shale:stress, which make check-full runs on the sanitizer build.
+    contract_seeds = [9, 15, 21, 22, 26, 28]
+    foreach seed : range(1, 47)
+      contract_tests += {'name': 'random_session_@0@'.format(seed), 'prog': 'contract/random_session.py',
+                         'args': [seed.to_string()], 'bins': ['WAYLAND_CLIENT_BIN', 'X11_TEST_CLIENT_BIN', 'FAKE_EDID_SO'],
+                         'suite': contract_seeds.contains(seed) ? 'contract' : 'stress', 'timeout': 300}
+    endforeach
+  endif
   foreach t : contract_tests
     # BUNDLED: wlroots is in the binary, so an LD_PRELOAD shim cannot replace its functions.
     env = {'SHALE_BIN': shale_exe.full_path(), 'SHALEC_BIN': shalec_exe.full_path(),
@@ -539,7 +557,8 @@ if wayland_client.found()
     prog = find_program(t['prog'])
     args = t.get('args', [])
     timeout = t.get('timeout', 60)
-    test(t['name'], prog, args: args, depends: deps, env: env, timeout: timeout, suite: 'contract')
+    test(t['name'], prog, args: args, depends: deps, env: env, timeout: timeout,
+      suite: t.get('suite', 'contract'))
   endforeach
   # Not in shale:contract: make check-full runs it on the sanitizer build (shale-84p).
   test('hotplug_stress', find_program('hotplug_stress.py'), suite: 'stress', timeout: 600,

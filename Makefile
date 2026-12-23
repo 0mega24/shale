@@ -141,7 +141,7 @@ shell-check: ## bash -n on every shell script
 	git ls-files -z -- '*.sh' .githooks/pre-push contrib/shale-session contrib/shale-doctor | xargs -0 -n1 $(DEV) bash -n
 
 ##@ Tests
-.PHONY: test test-unit test-core test-contract test-release test-render sanitize sanitize-contract
+.PHONY: test test-unit test-core test-contract test-random test-release test-render sanitize sanitize-contract
 test: build ## Unit and headless contract suites (about 25 s)
 	$(DEV) $(MESON_TEST) --suite shale:unit --suite shale:contract
 
@@ -150,6 +150,9 @@ test-unit: build ## Unit suite only
 
 test-contract: build ## Headless IPC and protocol contracts only
 	$(DEV) $(MESON_TEST) --suite shale:contract
+
+test-random: build ## One random walk on a live shale; SEED=N repeats one that failed
+	RANDOM_SEED=$(SEED) $(DEV) $(MESON_TEST) shale:random_session_1
 
 test-release: build-release ## Unit and contract suites on the release build
 	$(DEV) meson test -C $(B)-release --print-errorlogs --suite shale:unit --suite shale:contract
@@ -172,7 +175,7 @@ test-core: $(B)-asan/build.ninja ## A million random steps of src/core on the sa
 # Every sanitizer report goes to a file in $(SAN_LOGS), so a report in any process fails the run,
 # also one a test does not check (a client, or a shale that a test kills).
 SAN_LOGS = $(CURDIR)/$(B)-asan/sanitizer-logs
-sanitize-contract: sanitize ## Contracts and the hotplug stress run on the sanitizer build
+sanitize-contract: sanitize ## Contracts and the stress suite on the sanitizer build
 	rm -rf $(SAN_LOGS) && mkdir -p $(SAN_LOGS)
 	status=0; ASAN_OPTIONS=detect_leaks=0:halt_on_error=1:verify_asan_link_order=0:log_path=$(SAN_LOGS)/asan \
 	  UBSAN_OPTIONS=halt_on_error=1:print_stacktrace=1:log_path=$(SAN_LOGS)/ubsan \

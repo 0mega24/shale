@@ -109,7 +109,7 @@ with tempfile.TemporaryDirectory(prefix='shale-lock-contract-') as runtime:
         assert recovery.wait(timeout=5) == 0
         run('EXT_IMAGE_COPY_CLIENT_BIN', 'lock-target')
         run('SCREENCOPY_CLIENT_BIN', '--expect-not-black', 'HEADLESS-1')
-        # An unlock gives the keyboard back to a floating window, and never to a hidden one (shale-abk6.12).
+        # An unlock gives the keyboard back to a floating window, and never to a hidden one (shale-fhid).
         second, second_log = start('HEADLESS_CLIENT_BIN', 'second',
                                    extra={'SHALE_HEADLESS_APP_ID': 'second'})
         wait_for(second, second_log, 'mapped')
