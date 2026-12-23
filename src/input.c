@@ -278,6 +278,52 @@ static void keyboard_handle_modifiers(struct wl_listener *listener, void *data) 
 					   &keyboard->wlr_keyboard->modifiers);
 }
 
+static bool key_forwarded(const struct shale_keyboard *keyboard, uint32_t keycode) {
+	return (keyboard->forwarded_keycodes[keycode / 8 % 32] & (1 << (keycode % 8))) != 0;
+}
+
+static void set_key_forwarded(struct shale_keyboard *keyboard, uint32_t keycode, bool forwarded) {
+	uint8_t bit = 1 << (keycode % 8);
+	keyboard->forwarded_keycodes[keycode / 8 % 32] &= ~bit;
+	if (forwarded) {
+		keyboard->forwarded_keycodes[keycode / 8 % 32] |= bit;
+	}
+}
+
+/* The held keys that a window may know of: not those of a binding or of the input method. */
+size_t shale_input_forwarded_keys(struct shale_server *server, struct wlr_keyboard *wlr_keyboard,
+				  uint32_t keycodes[WLR_KEYBOARD_KEYS_CAP]) {
+	size_t count = 0;
+	struct shale_keyboard *keyboard;
+	wl_list_for_each(keyboard, &server->keyboards, link) {
+		if (keyboard->wlr_keyboard != wlr_keyboard) {
+			continue;
+		}
+		for (size_t i = 0; i < wlr_keyboard->num_keycodes; i++) {
+			if (key_forwarded(keyboard, wlr_keyboard->keycodes[i])) {
+				keycodes[count++] = wlr_keyboard->keycodes[i];
+			}
+		}
+	}
+	return count;
+}
+
+/* To the input method or the window with the focus. A release goes only where its press went. */
+static void forward_key(struct shale_keyboard *keyboard, struct wlr_keyboard_key_event *event) {
+	struct shale_server *server = keyboard->server;
+	bool released = event->state == WL_KEYBOARD_KEY_STATE_RELEASED;
+	bool was_forwarded = key_forwarded(keyboard, event->keycode);
+	set_key_forwarded(keyboard, event->keycode, false);
+	if (!was_forwarded || !released) {
+		if (shale_input_method_key(server, keyboard, event) || released) {
+			return;
+		}
+		set_key_forwarded(keyboard, event->keycode, true);
+	}
+	wlr_seat_set_keyboard(server->seat, keyboard->wlr_keyboard);
+	wlr_seat_keyboard_notify_key(server->seat, event->time_msec, event->keycode, event->state);
+}
+
 static void keyboard_handle_key(struct wl_listener *listener, void *data) {
 	struct shale_keyboard *keyboard = wl_container_of(listener, keyboard, key);
 	struct shale_server *server = keyboard->server;
@@ -318,9 +364,7 @@ static void keyboard_handle_key(struct wl_listener *listener, void *data) {
 		}
 		if (!vt_handled && shale_session_lock_surface_allowed(
 				       server, seat->keyboard_state.focused_surface)) {
-			wlr_seat_set_keyboard(seat, keyboard->wlr_keyboard);
-			wlr_seat_keyboard_notify_key(seat, event->time_msec, event->keycode,
-						     event->state);
+			forward_key(keyboard, event);
 		}
 		return;
 	}
@@ -359,30 +403,10 @@ static void keyboard_handle_key(struct wl_listener *listener, void *data) {
 		}
 	}
 
-	uint32_t raw_keycode = event->keycode % (sizeof(keyboard->forwarded_keycodes) * 8);
-	uint8_t *byte = &keyboard->forwarded_keycodes[raw_keycode / 8];
-	uint8_t bit = 1 << (raw_keycode % 8);
-	bool was_forwarded = (*byte & bit) != 0;
-
-	bool send = !handled || forward;
-	if (released && was_forwarded) {
-		send = true;
-	}
-
-	if (send && !(released && was_forwarded) &&
-	    shale_input_method_key(server, keyboard, event)) {
-		*byte &= ~bit;
-		return;
-	}
-	if (!released && send) {
-		*byte |= bit;
+	if (released || !handled || forward) {
+		forward_key(keyboard, event);
 	} else {
-		*byte &= ~bit;
-	}
-
-	if (send) {
-		wlr_seat_set_keyboard(seat, keyboard->wlr_keyboard);
-		wlr_seat_keyboard_notify_key(seat, event->time_msec, event->keycode, event->state);
+		set_key_forwarded(keyboard, event->keycode, false);
 	}
 }
 

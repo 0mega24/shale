@@ -471,7 +471,7 @@ int main(void) {
 		}
 	}
 
-	/* Opt-in workloads for test/performance_compare.py. "frames" reuses
+	/* Opt-in workloads for the blur and capture tests. "frames" reuses
 	 * unchanged pixels; "animate" alternates release-synchronized buffers and
 	 * stops while the window is suspended, as browsers do.
 	 * Frame callbacks keep both workloads paced by the compositor. */

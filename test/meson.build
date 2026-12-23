@@ -538,6 +538,11 @@ if wayland_client.found()
     contract_bins += {'WAYLAND_CLIENT_BIN': wayland_test_client, 'X11_TEST_CLIENT_BIN': x11_test_client}
     contract_tests += {'name': 'stream_changes', 'prog': 'contract/stream.py', 'bins': ['WAYLAND_CLIENT_BIN']}
     contract_tests += {'name': 'stream_layout', 'prog': 'contract/stream_layout.py', 'bins': ['FAKE_EDID_SO']}
+    if not bundled # a shim that calls wlroots cannot be linked there
+      contract_bins += {'FAIL_COMMIT_SO': shared_library('fail_commit', 'fail_commit.c', dependencies: [wlroots, wayland_server])}
+      contract_tests += {'name': 'failed_commit', 'prog': 'contract/failed_commit.py',
+                         'bins': ['WAYLAND_CLIENT_BIN', 'FAIL_COMMIT_SO']}
+    endif
     # One test per seed, so they run at once. These six caught every bug that was planted to try the
     # walk. The others are in shale:stress, which make check-full runs on the sanitizer build.
     contract_seeds = [9, 15, 21, 22, 26, 28]

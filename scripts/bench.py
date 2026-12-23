@@ -1,0 +1,154 @@
+#!/usr/bin/env python3
+"""What shale costs at rest and in each frame, in about a minute. `make bench` runs it on the release
+build; docs/performance.md explains the numbers. A report, not a gate.
+
+bench.py BUILD_DIR [BUILD_DIR]; two builds draw in turns, so other work on the machine hits both"""
+import contextlib
+import itertools
+import json
+import os
+import subprocess
+import sys
+import time
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT/'test/support'))
+from session import Session  # noqa: E402
+
+IDLE_SECONDS = 60
+TURNS = 12  # of each scene
+DRAWS = 40  # in a turn
+WINDOWS_PER_DESKTOP = 5
+CONFIG = 'config("blur.enabled", true)\nconfig("opacity.default", 0.9)\n'
+
+
+class Scene(Session):
+    """Windows on all outputs in turn, five to a desktop; the first desktop of each output is shown."""
+
+    def __init__(self, outputs, windows):
+        places = [(i % outputs + 1, i // outputs // WINDOWS_PER_DESKTOP + 1) for i in range(windows)]
+        rules = ''.join(f'rule("w{i}", {{desktop = "o{output}d{desktop}", blur = true}})\n'
+                        for i, (output, desktop) in enumerate(places))
+        super().__init__(CONFIG + rules, WLR_HEADLESS_OUTPUTS=str(outputs), SHALE_CHECK_MODEL='0')
+        self.outputs, self.windows, self.places = outputs, windows, places
+
+    def fill(self):
+        for output in range(1, self.outputs + 1):
+            desktops = sorted({f'o{o}d{d}' for o, d in self.places if o == output})
+            self.ipc('monitor', f'HEADLESS-{output}', '-d', *desktops)
+        self.drawer = self.client()
+        for i in range(self.windows):
+            self.drawer('open', f'w{i}')
+        shown = sum(w['visible'] for w in self.query('--windows'))
+        assert shown == sum(desktop == 1 for _, desktop in self.places), f'{shown} windows are shown'
+        frames = None
+        while frames != (frames := self.query('--perf')['frames']):  # until nothing draws
+            time.sleep(.5)
+
+    def draw(self, times):
+        """New content in one window of each output, at the pace of the frame callbacks."""
+        names = [f'w{i}' for i in range(self.outputs)]
+        for _ in range(times):
+            for name in names:
+                self.drawer('draw', name)
+            for name in names:
+                self.wait(lambda name=name: self.drawer.take(f'frame {name}'), f'a frame of {name}')
+
+    def cost(self):
+        """CPU ms of the main thread and of all threads, and how often a thread woke up."""
+        cpu, wakeups = {}, 0
+        for task in Path(f'/proc/{self.server.pid}/task').iterdir():
+            cpu[int(task.name)] = int((task/'schedstat').read_text().split()[0]) / 1e6
+            status = (task/'status').read_text()
+            wakeups += int(status.split('\nvoluntary_ctxt_switches:')[1].split()[0])
+        return cpu[self.server.pid], sum(cpu.values()), wakeups
+
+
+def next_pid():
+    """Each process and thread takes the next number, and this PID namespace has only the scene."""
+    pid = os.fork()
+    if pid == 0:
+        os._exit(0)
+    os.waitpid(pid, 0)
+    return pid
+
+
+def idle():
+    with Scene(3, 30) as scene:
+        scene.fill()
+        frames, cost, pid = scene.query('--perf')['frames'], scene.cost(), next_pid()
+        time.sleep(IDLE_SECONDS)
+        started, after = next_pid() - pid - 1, scene.cost()
+        frames = scene.query('--perf')['frames'] - frames
+        scene.drawer.kill()
+        return {'wakeups': after[2] - cost[2], 'cpu_ms': round(after[1] - cost[1], 2),
+                'starts': started, 'frames': frames}
+
+
+def frames(builds):
+    """The fastest turn of a scene counts: other work on the machine only adds to one."""
+    scenes = [Scene(outputs, windows) for outputs in (1, 3) for windows in (5, 30) for _ in builds]
+    turns = {scene: [] for scene in scenes}
+    with contextlib.ExitStack() as stack:
+        for scene, build in zip(scenes, itertools.cycle(builds)):
+            use(build)
+            stack.enter_context(scene)
+            scene.fill()
+            stack.callback(scene.drawer.kill)
+            scene.draw(20)
+        for scene in scenes * TURNS:
+            before, drawn = scene.cost(), scene.query('--perf')['frames_rendered']
+            scene.draw(DRAWS)
+            after = scene.cost()
+            drawn = scene.query('--perf')['frames_rendered'] - drawn
+            turns[scene].append([(after[i] - before[i]) / drawn for i in (0, 1)])
+    print('| Build | Outputs | Windows | Main thread, ms per frame | All threads, ms per frame |\n|---|---|---|---|---|')
+    for (scene, turn), build in zip(turns.items(), itertools.cycle(builds)):
+        main_ms, all_ms = (min(column) for column in zip(*turn))
+        print(f'| {build.name} | {scene.outputs} | {scene.windows} | {main_ms:.3f} | {all_ms:.2f} |')
+
+
+def churn():
+    """Memory and open files after 500 windows that opened and closed; the first 50 fill the caches."""
+    with Scene(1, 0) as scene:
+        client = scene.client()
+
+        def held(windows):
+            for _ in range(windows):
+                client('open', 'w')
+                client('close', 'w')
+            memory = Path(f'/proc/{scene.server.pid}/smaps_rollup').read_text()
+            return int(memory.split('\nPrivate_Dirty:')[1].split()[0]), len(os.listdir(f'/proc/{scene.server.pid}/fd'))
+        before, after = held(50), held(500)
+        client.kill()
+        print(f'\n500 windows opened and closed: {before[0]} KiB of its own before, {after[0]} KiB after; '
+              f'{before[1]} open files before, {after[1]} after')
+
+
+def use(build):
+    os.environ |= {'SHALE_BIN': str(build/'src/shale'), 'WAYLAND_CLIENT_BIN': str(build/'test/wayland_test_client')}
+
+
+def main():
+    if sys.argv[1] == '--idle':
+        print(json.dumps(idle()))
+        return
+    builds = [Path(build).resolve() for build in sys.argv[1:]]
+    rests = []
+    for build in builds:  # beside the others: a scene at rest takes no CPU from them
+        use(build)
+        rests.append(subprocess.Popen(['unshare', '--user', '--map-current-user', '--pid', '--fork', '--mount-proc',
+                                       sys.executable, __file__, '--idle'], stdout=subprocess.PIPE, text=True))
+    frames(builds)
+    for build, rest in zip(builds, rests):
+        use(build)
+        churn()
+        out, _ = rest.communicate()
+        assert rest.returncode == 0, 'the scene at rest failed'
+        result = json.loads(out)
+        print(f'{IDLE_SECONDS} s at rest, 3 outputs, 30 windows: {result["wakeups"]} wakeups, {result["cpu_ms"]} ms of CPU, '
+              f'{result["starts"]} process starts, {result["frames"]} frames')
+
+
+main()

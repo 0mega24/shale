@@ -480,6 +480,7 @@ select the render suite.
 | `scripts/separate-wlroots.sh` | Remove the names from the bundled wlroots that SceneFX defines too. |
 | `scripts/patch-wlroots.sh` | Apply the one wlroots patch to the source of the wrap. |
 | `scripts/check-removed.sh` | Fail when a name from `docs/removed.md` is still in the tree. |
+| `scripts/bench.py` | Measure CPU per frame and wakeups at rest ([performance](performance.md)). |
 | `scripts/check-docs.py` | Check that relative links in the docs resolve. |
 | `scripts/gen-reference.py` | Generate `build/reference.html` and `contrib/reference-config.lua`; check reference drift. |
 | `scripts/reference-page.html` | HTML template for reference generation. |

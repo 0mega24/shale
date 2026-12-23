@@ -24,10 +24,10 @@ MOVE = ['node', 'ID', '-v', '20', '0']
 CASES = {
     'tiled': (FADE, 'tiled', ['monitor', 'HEADLESS-1', '--scale', '2'], [], None),
     'gap': (SLIDE, 'tiled', ['config', 'window_gap', '200'], [], None),
-    'floating': (FADE, 'floating', MOVE, [MOVE, MOVE], 'other'),
+    'floating': (FADE, 'floating', MOVE, [MOVE, MOVE], 'first'),
     'sent': (FADE, 'tiled', None, [['node', 'ID', '-d', 'other']], 'other'),
     'floating, sent': (FADE, 'floating', None, [['node', 'ID', '-d', 'other']], 'other'),
-    'floating, no animation': (NONE, 'floating', None, [MOVE], 'other'),
+    'floating, no animation': (NONE, 'floating', None, [MOVE], 'first'),
     'fullscreen': (FADE, 'floating', FULLSCREEN, [['node', 'ID', '-t', 'floating']], 'first'),
     'fullscreen in the hide, back': (PLACE, 'floating', None, [FULLSCREEN, BACK], 'first'),
     'fullscreen, hidden, back': (PLACE, 'floating', None, [BACK, FULLSCREEN, ['desktop', '-f', 'other'], None, BACK], 'first'),

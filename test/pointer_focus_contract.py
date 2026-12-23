@@ -202,6 +202,23 @@ with session:
     # S opened, T closed, and the motion.
     session.wait(lambda: len(re.findall(r'wl_keyboard#\d+\.enter', (session.path/'S.log').read_text())) == 3)
     nudge(x, y, 'the window drew its new size')
+    # S gets no part of a bound key, also when the binding gives it the focus (shale-bfq7).
+    debug, node = session.path/'S.log', windows()['S']['id']
+    session.ipc('wm', '--bind', 'F9', '--', session.env['SHALEC_BIN'], 'node', node, '-f')
+    for before, want in (('S', []), ('A', ['array[0]'])):
+        focus(before)
+        start = len(debug.read_text())
+        session.input('key 67 1')  # F9
+        session.wait(lambda: focused() == 'S')
+        for key in ('key 67 0', 'key 65 1', 'key 65 0'):  # F7 is free
+            session.input(key)
+        want = want + ['65, 1', '65, 0']
+
+        def got():
+            return re.findall(r'wl_keyboard#\d+\.(?:enter|key)\(.*?(\d+, \d|array\[\d+\])\)', debug.read_text()[start:])
+        session.wait(lambda: got()[-1:] == want[-1:])
+        check(got() == want, f'a binding with the focus on {before}: S got {got()}, not {want}')
+    session.ipc('wm', '--unbind', 'F9')
     close('S', slow)
     wallpaper.terminate()
 
