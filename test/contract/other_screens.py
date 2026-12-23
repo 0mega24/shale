@@ -28,9 +28,9 @@ with Session('config("blur.enabled", true)\nconfig("opacity.default", 0.9)\n' + 
     def frames():
         """Of each screen, once they stand still."""
         before = None
-        while before != (before := [m['frames_rendered'] for m in session.query('-M', '--json')]):
+        while before != (before := session.query('--perf')['screens']):
             time.sleep(.1)
-        return before
+        return [before[f'HEADLESS-{i}']['frames_rendered'] for i in (1, 2, 3)]
 
     ids = {w['app_id']: w['id'] for w in session.query('--windows')}
     session.ipc('node', '-f', ids['a0'])
